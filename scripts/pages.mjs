@@ -2,10 +2,12 @@
 //   docs/patterns/index.html  from docs/patterns.md
 //   docs/agents/index.html    from docs/agents.md
 //   docs/glossary/index.html  from every primer's <dl class="glossary">
+//   the generated blocks of a primer from its summary.json (scripts/summaries.mjs)
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked } from 'marked';
 import { listFiles, read, root } from './lib.mjs';
+import { summaryPages } from './summaries.mjs';
 
 const SITE = 'https://shoito.github.io/rebuilds/';
 const REPO = 'https://github.com/shoito/rebuilds/';
@@ -221,7 +223,7 @@ ${rows}
 }
 
 export function pages() {
-  return [...MD_PAGES.map((p) => [p.out, markdownPage(p)]), [GLOSSARY_OUT, glossaryPage()]];
+  return [...MD_PAGES.map((p) => [p.out, markdownPage(p)]), [GLOSSARY_OUT, glossaryPage()], ...summaryPages()];
 }
 
 export function glossaryStats() {

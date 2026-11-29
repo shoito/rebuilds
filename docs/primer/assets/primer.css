@@ -237,3 +237,34 @@ body.slides .doc-only { display: none; }
 
 /* Read mark on the top page (set by primer.js in this browser) */
 .read-mark { display: inline-block; margin-left: .4em; padding: 0 .45em; font-size: .7em; font-weight: 700; color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; vertical-align: .2em; }
+
+/* Reader levels generated from summary.json (scripts/summaries.mjs) */
+.audience { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.audience a { display: block; padding: 10px 14px; border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius); background: var(--surface); text-decoration: none; color: var(--text); }
+.audience a:hover { background: var(--accent-soft); }
+.audience strong { display: block; color: var(--accent-strong); }
+.audience span { font-size: .85em; color: var(--muted); }
+@media (max-width: 600px) { .audience { grid-template-columns: minmax(0, 1fr); } }
+.summary-points .point-n { margin: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; text-align: center; line-height: 26px; font-size: .9em; }
+.summary-points h3 { margin: .4em 0 .3em; }
+.key-decision { border-left: 4px solid var(--accent); }
+.summary-map text, .decision-map text { fill: var(--text); font-family: var(--font); }
+.summary-map .sm-actor { fill: var(--accent-soft); stroke: var(--accent); }
+.summary-map .sm-ext { fill: var(--surface-2); stroke: var(--border); }
+.summary-map .sm-core { fill: var(--surface); stroke: var(--accent-strong); stroke-width: 2; }
+.summary-map .sm-part { fill: var(--accent-soft); stroke: var(--border); }
+.summary-map .sm-core-title { font-size: 15px; font-weight: 700; fill: var(--accent-strong); }
+.summary-map .sm-line { stroke: var(--muted); stroke-width: 1.5; }
+.summary-map .sm-head { fill: var(--muted); }
+.summary-map .sm-label { fill: var(--muted); }
+.decision-map .dm-head { font-size: 14px; font-weight: 700; fill: var(--muted); }
+.decision-map .dm-rule { stroke: var(--border); }
+.decision-map .dm-q { font-weight: 700; }
+.decision-map .dm-chosen { fill: var(--ok-soft); stroke: var(--ok); }
+.decision-map .dm-rej { fill: var(--muted); }
+.decision-map .dm-cost { fill: var(--warn-soft); stroke: none; }
+.decision-map .dm-adr { font-size: 13px; font-weight: 700; fill: var(--accent); }
+.decision-map a:hover .dm-adr { text-decoration: underline; }
+/* Keep the generated SVG text readable on narrow screens; the figure scrolls sideways instead. */
+.diagram svg.summary-map { min-width: 620px; }
+.diagram svg.decision-map { min-width: 680px; }
