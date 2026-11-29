@@ -38,7 +38,8 @@
   .card h3 a:hover { text-decoration: underline; }
   .card { display: flex; flex-direction: column; }
   .card > p { margin-bottom: 10px; }
-  .card .links { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); font-size: .85em; display: flex; gap: 14px; }
+  .card .links { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); font-size: .85em; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .card .links a { white-space: nowrap; }
   .start { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0 0 36px; padding: 14px 16px; background: var(--accent-soft); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); }
   .start p { margin: 0; flex: 1; min-width: 220px; }
   .start .btn { background: var(--accent); color: #fff; border-color: var(--accent); text-decoration: none; }
