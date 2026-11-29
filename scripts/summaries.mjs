@@ -3,7 +3,7 @@
 //   <!-- generated:summary -->    「5 分で読む要点」: the big-picture SVG, three points, the biggest decision
 //   <!-- generated:decisions -->  「設計の判断の地図」: chosen and rejected options with their cost, as SVG
 // Each block is replaced between `<!-- generated:NAME -->` and `<!-- /generated:NAME -->`.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { listFiles, root } from './lib.mjs';
 
@@ -180,4 +180,15 @@ export function summaryPages() {
     const primer = f.replace(/summary\.json$/, 'index.html');
     return [primer, render(f, readFileSync(path.join(root, primer), 'utf8'))];
   });
+}
+
+// Render one subject only, so parallel authors do not rewrite each other's primers.
+// Usage: node scripts/summaries.mjs <subject-id>
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const id = process.argv[2];
+  const file = `systems/${id}/docs/primer/summary.json`;
+  if (!id || !existsSync(path.join(root, file))) throw new Error(`usage: node scripts/summaries.mjs <subject-id> (needs ${file})`);
+  const primer = file.replace(/summary\.json$/, 'index.html');
+  writeFileSync(path.join(root, primer), render(file, readFileSync(path.join(root, primer), 'utf8')));
+  console.error(`wrote ${primer}`);
 }

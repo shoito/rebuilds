@@ -82,6 +82,7 @@
 | coinbase | [ADR-0073](../systems/coinbase/docs/decisions/0073-osaka-dr-and-market-restart.md) | 大阪で入力の記録を追い続け、再生の終わりを正として板を再開する | 2026-11-15 |
 | coinbase | [ADR-0074](../systems/coinbase/docs/decisions/0074-engine-swap-in-planned-halt-window.md) | エンジンを写しで先に確かめ、予定した板の停止の時間に入れ替える | 2026-11-15 |
 | coinbase | [ADR-0075](../systems/coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定の束として出す | 2026-11-15 |
+| リポジトリ共通 | [ADR-0010](decisions/0010-primer-reader-levels.md) | 前提知識の資料に読み手の 3 段を設け、要点と設計の判断の地図をデータから SVG で作る | 2026-11-29 |
 
 **判断する時点を待つもの**（frontmatter の `decide_after`）
 
@@ -195,6 +196,8 @@
 | DOC-027 | Coinbase | [data-model.md](../systems/coinbase/docs/architecture/data-model.md) 10 節 G2 | `trading_suspended`（order-entry-and-risk.md）は売りも止めるが、kyc-and-accounts.md の DT-KYC-001 の restricted の行は売りを通す | Dev、法務（L7） | 待ち |
 | DOC-028 | Coinbase | [data-model.md](../systems/coinbase/docs/architecture/data-model.md) 10 節 G9 | `journals.idempotency_key` の全期間での一意（ledger-and-balances.md）と、月の分割（capacity.md）が両立しない。データモデルは分割しない `idempotency_keys` 表を足した（Dev の承認待ち） | Dev | 待ち |
 | DOC-029 | Coinbase | [data-model.md](../systems/coinbase/docs/architecture/data-model.md) 10 節 G7・G10 | 日本円の出金の戻り（`fiat_withdrawal_return`）と完了後の組戻しの仕訳の型が型の表にない。ETH の集め直しの記帳先が `crypto_deposit` の借記先と合わない | Dev、財務 | 待ち |
+| DOC-030 | Shopify | [ADR-0002](../systems/shopify/docs/decisions/0002-pods-and-shop-placement.md) の Decision、[ADR-0011](../systems/shopify/docs/decisions/0011-shop-placement-and-rebalancing.md)、[資料](../systems/shopify/docs/primer/index.html) の「ポッド」の節 | ADR-0002 は S1 を「ポッド 4 つと隔離 1 つ」とする。後の ADR-0011 と資料は「共有 4・隔離 1・見張り 1」。ADR-0002 に、ADR-0011 で改めた旨の注記がない | Dev | 待ち |
+| DOC-031 | Notion | [資料](../systems/notion/docs/primer/index.html) の「権限」の節、[ADR-0018](../systems/notion/docs/decisions/0018-permission-levels-and-inheritance.md) | 資料は「水準は本家と同じ 5 段」と書くが、すぐ下の並びは none を含めて 6 つ（ADR-0018 も 6 つの全順序）。none を数えない意味かが読み取れない | Dev | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

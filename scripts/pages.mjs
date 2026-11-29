@@ -232,7 +232,13 @@ export function glossaryStats() {
 }
 
 export function pagesProblems() {
-  return pages()
+  let all;
+  try {
+    all = pages();
+  } catch (e) {
+    return [`scripts/pages.mjs:1: ${e.message}`];
+  }
+  return all
     .filter(([out, html]) => !existsSync(path.join(root, out)) || readFileSync(path.join(root, out), 'utf8') !== html)
     .map(([out]) => `${out}:1: out of date with its source; run \`npm run pages\``);
 }
