@@ -1,9 +1,17 @@
 // Shared helpers for the document checks (ADR-0009).
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// fileURLToPath decodes %20 and non-ASCII characters; URL.pathname does not.
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// True when the module at `url` is the script node was started with (works for paths with spaces,
+// non-ASCII characters and symlinks).
+export function isMain(url) {
+  return Boolean(process.argv[1]) && url === pathToFileURL(realpathSync(process.argv[1])).href;
+}
 
 // Tracked and untracked (not ignored) files, relative to the repo root.
 export function listFiles(patterns) {

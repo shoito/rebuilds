@@ -3,8 +3,9 @@
 // Usage: node .claude/skills/design-review/scripts/scan.mjs
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const systems = path.join(root, 'systems');
 
 function walk(dir) {

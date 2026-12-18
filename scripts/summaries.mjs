@@ -5,7 +5,7 @@
 // Each block is replaced between `<!-- generated:NAME -->` and `<!-- /generated:NAME -->`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { listFiles, root } from './lib.mjs';
+import { isMain, listFiles, root } from './lib.mjs';
 
 const REPO = 'https://github.com/shoito/rebuilds/blob/main/';
 const BLOCKS = ['audience', 'summary', 'decisions'];
@@ -184,7 +184,7 @@ export function summaryPages() {
 
 // Render one subject only, so parallel authors do not rewrite each other's primers.
 // Usage: node scripts/summaries.mjs <subject-id>
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const id = process.argv[2];
   const file = `systems/${id}/docs/primer/summary.json`;
   if (!id || !existsSync(path.join(root, file))) throw new Error(`usage: node scripts/summaries.mjs <subject-id> (needs ${file})`);
