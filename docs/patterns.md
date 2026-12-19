@@ -13,7 +13,7 @@
 | 道筋 | 順 | 身につくこと |
 | --- | --- | --- |
 | はじめの一歩 | Slack → Stripe → GitHub | outbox と配信、冪等と台帳、権限とイベントの配信。どの題材にも出る土台 |
-| お金 | Stripe → Mercari → Airbnb → Shopify | 複式簿記の台帳、預かりと決着、結果の分からない決済、売り越しの防止 |
+| お金 | Stripe → Mercari → Airbnb → Shopify → Coinbase | 複式簿記の台帳、預かりと決着、結果の分からない決済、売り越しの防止、顧客の資産の分別管理と鍵 |
 | 共同編集と同期 | Figma → Notion → Linear → Dropbox → Google Calendar | 権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン |
 | 大量のイベント | X → Datadog → YouTube | ファンアウト、数の集計、時系列の保存、取り込みの割り当て、配信 |
 | 業務のプラットフォーム | Salesforce → ServiceNow → Workday | メタデータ駆動、ワークフローと SLA、有効日付、給与の計算 |

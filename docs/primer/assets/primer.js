@@ -278,11 +278,11 @@
     slack: 'Slack', stripe: 'Stripe', github: 'GitHub', notion: 'Notion', auth0: 'Auth0', figma: 'Figma',
     zoom: 'Zoom', uber: 'Uber', linear: 'Linear', salesforce: 'Salesforce', servicenow: 'ServiceNow',
     workday: 'Workday', x: 'X', 'google-calendar': 'Google カレンダー', dropbox: 'Dropbox', datadog: 'Datadog',
-    shopify: 'Shopify', youtube: 'YouTube', gmail: 'Gmail', mercari: 'メルカリ', airbnb: 'Airbnb',
+    shopify: 'Shopify', youtube: 'YouTube', gmail: 'Gmail', mercari: 'メルカリ', airbnb: 'Airbnb', coinbase: 'Coinbase',
   };
   const PATHS = [
     ['はじめの一歩', ['slack', 'stripe', 'github']],
-    ['お金', ['stripe', 'mercari', 'airbnb', 'shopify']],
+    ['お金', ['stripe', 'mercari', 'airbnb', 'shopify', 'coinbase']],
     ['共同編集と同期', ['figma', 'notion', 'linear', 'dropbox', 'google-calendar']],
     ['大量のイベント', ['x', 'datadog', 'youtube']],
     ['業務のプラットフォーム', ['salesforce', 'servicenow', 'workday']],
