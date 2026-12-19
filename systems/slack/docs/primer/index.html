@@ -23,7 +23,7 @@
 <meta name="description" content="Slack の再構築の設計の文書を読む前に知っておくとよい、チャットの分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
 </head>
 <body>
 <main>
@@ -119,6 +119,34 @@
   <section class="s" id="workspace">
     <h2>ワークスペース・アカウント・メンバー</h2>
     <p>顧客の組織 1 つが 1 つの<a class="t" href="#g-workspace">ワークスペース</a>です。これがテナントの単位です。1 人の人間は、ログインのための<a class="t" href="#g-account">アカウント</a>を 1 つ持ち、所属するワークスペースごとに別の<a class="t" href="#g-member">メンバー</a>になります。表示名・アイコン・ロールはワークスペースごとに違ってよいのです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="テナントの外に 1 人 1 つのアカウントがあり、テナントの中ではワークスペース A のメンバー（admin）とワークスペース B のメンバー（guest_single）に分かれる。ワークスペース A にはアカウントを持たないボットのメンバーもいる">
+        <text x="125" y="24" text-anchor="middle" class="v-small">テナントの外</text>
+        <text x="525" y="24" text-anchor="middle" class="v-small">テナントの中（member_id だけを参照）</text>
+        <line x1="240" y1="36" x2="240" y2="290" class="v-line v-dash"/>
+        <rect x="30" y="120" width="180" height="60" rx="6" class="v-box v-accent v-strong"/>
+        <text x="120" y="145" text-anchor="middle" class="v-strong">アカウント</text>
+        <text x="120" y="167" text-anchor="middle" class="v-small">ログイン用・1 人 1 つ</text>
+        <rect x="280" y="40" width="500" height="110" rx="8" class="v-zone"/>
+        <text x="296" y="62" class="v-title">ワークスペース A</text>
+        <rect x="300" y="76" width="220" height="56" rx="6" class="v-box v-ok"/>
+        <text x="410" y="100" text-anchor="middle">メンバー「佐藤（営業）」</text>
+        <text x="410" y="121" text-anchor="middle" class="v-mono">role: admin</text>
+        <rect x="540" y="76" width="220" height="56" rx="6" class="v-box v-muted"/>
+        <text x="650" y="100" text-anchor="middle">ボットのメンバー</text>
+        <text x="650" y="121" text-anchor="middle" class="v-mono">account_id = NULL</text>
+        <rect x="280" y="170" width="500" height="110" rx="8" class="v-zone"/>
+        <text x="296" y="192" class="v-title">ワークスペース B</text>
+        <rect x="300" y="206" width="220" height="56" rx="6" class="v-box v-ok"/>
+        <text x="410" y="230" text-anchor="middle">メンバー「sato」</text>
+        <text x="410" y="251" text-anchor="middle" class="v-mono">role: guest_single</text>
+        <text x="545" y="230" class="v-small">表示名・アイコン・ロールは</text>
+        <text x="545" y="250" class="v-small">ワークスペースごとに違ってよい</text>
+        <path d="M210,140 C255,140 255,104 296,104" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M210,160 C255,160 255,234 296,234" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+      </svg>
+      <figcaption>1 人は 1 つのアカウントでログインし、ワークスペースごとに別のメンバーになる。テナントの中のデータはメンバーだけを指す</figcaption>
+    </figure>
     <table>
       <tr><th>ロール</th><th>できること（概要）</th></tr>
       <tr><td><code>owner</code></td><td>すべて。主たる所有者（1 人）だけが所有権の移転とワークスペースの削除をできる</td></tr>
@@ -140,6 +168,47 @@
       <div data-tab="DM"><p><a class="t" href="#g-dm">DM</a>（1:1）。<code>kind = dm</code>。名前を持たず、参加者の組（<code>dm_key</code>）で一意です。</p></div>
       <div data-tab="グループ DM"><p>少人数の DM。<code>kind = group_dm</code>。参加者の組が同じなら、同じ場を使い回します。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="4 種類の会話の場を、誰が読めるかで比べた表。参加している人はすべて読める。参加していないメンバーは、owner や admin でもパブリックだけ読め、プライベート・DM・グループ DM は存在が見えない。参加していないゲストはどれも見えない">
+        <text x="110" y="44" text-anchor="middle" class="v-small">読む人 ＼ 種別</text>
+        <rect x="220" y="20" width="130" height="56" rx="6" class="v-box v-ok"/>
+        <text x="285" y="44" text-anchor="middle" class="v-strong">パブリック</text>
+        <text x="285" y="64" text-anchor="middle" class="v-mono">channel</text>
+        <rect x="362" y="20" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="427" y="44" text-anchor="middle" class="v-strong">プライベート</text>
+        <text x="427" y="64" text-anchor="middle" class="v-mono">is_private</text>
+        <rect x="504" y="20" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="569" y="44" text-anchor="middle" class="v-strong">DM</text>
+        <text x="569" y="64" text-anchor="middle" class="v-mono">dm</text>
+        <rect x="646" y="20" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="711" y="44" text-anchor="middle" class="v-strong">グループ DM</text>
+        <text x="711" y="64" text-anchor="middle" class="v-mono">group_dm</text>
+        <rect x="20" y="96" width="180" height="56" rx="6" class="v-box"/>
+        <text x="110" y="129" text-anchor="middle">参加している人</text>
+        <rect x="20" y="164" width="180" height="56" rx="6" class="v-box"/>
+        <text x="110" y="188" text-anchor="middle">参加していない</text>
+        <text x="110" y="208" text-anchor="middle" class="v-small">メンバー（admin も）</text>
+        <rect x="20" y="232" width="180" height="56" rx="6" class="v-box"/>
+        <text x="110" y="256" text-anchor="middle">参加していない</text>
+        <text x="110" y="276" text-anchor="middle" class="v-small">ゲスト</text>
+        <line x1="210" y1="158" x2="780" y2="158" class="v-line v-dash"/>
+        <line x1="210" y1="226" x2="780" y2="226" class="v-line v-dash"/>
+        <text x="285" y="129" text-anchor="middle" class="v-ok v-strong">○ 読める</text>
+        <text x="427" y="129" text-anchor="middle" class="v-ok v-strong">○ 読める</text>
+        <text x="569" y="129" text-anchor="middle" class="v-ok v-strong">○ 読める</text>
+        <text x="711" y="129" text-anchor="middle" class="v-ok v-strong">○ 読める</text>
+        <text x="285" y="190" text-anchor="middle" class="v-ok v-strong">○ 読める</text>
+        <text x="285" y="210" text-anchor="middle" class="v-small">検索・参加も</text>
+        <text x="427" y="197" text-anchor="middle" class="v-ng v-strong">× 見えない</text>
+        <text x="569" y="197" text-anchor="middle" class="v-ng v-strong">× 見えない</text>
+        <text x="711" y="197" text-anchor="middle" class="v-ng v-strong">× 見えない</text>
+        <text x="285" y="265" text-anchor="middle" class="v-ng v-strong">× 見えない</text>
+        <text x="427" y="265" text-anchor="middle" class="v-ng v-strong">× 見えない</text>
+        <text x="569" y="265" text-anchor="middle" class="v-ng v-strong">× 見えない</text>
+        <text x="711" y="265" text-anchor="middle" class="v-ng v-strong">× 見えない</text>
+      </svg>
+      <figcaption>読めるかは「種別 × 参加しているか × ゲストか」で決まる。パブリック以外は、入っていなければ owner・admin でも存在が見えない</figcaption>
+    </figure>
     <p>チャンネルは削除せず<strong>アーカイブ</strong>します。アーカイブ済みのチャンネルは読めますが、投稿できません。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model/conversations.md">data-model/conversations.md</a> の <code>channels</code>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6.4 節の決定表。</div>
   </section>
@@ -147,13 +216,38 @@
   <section class="s" id="messages">
     <h2>メッセージ・スレッド・リアクション</h2>
     <p>Slack のメッセージには、メールや掲示板にない決まりがいくつかあります。</p>
-    <pre class="mermaid">flowchart LR
-  C["チャンネル"] --> P["親のメッセージ"]
-  P --> R1["返信"]
-  P --> R2["返信<br>チャンネルにも送信"]
-  R2 -. "一覧にも出る" .-> C
-  R1 -. "返信への返信はない" .-x X["返信の返信"]
-  P --> E["リアクション<br>絵文字ごとに 1 人 1 回"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="左がチャンネルの一覧、右がスレッド。一覧には親のメッセージ（返信 2 件、リアクション付き）、削除された tombstone、チャンネルにも送信した返信が並ぶ。スレッドは親の下に返信が 1 段だけ並び、返信への返信は作れない">
+        <rect x="20" y="20" width="340" height="300" rx="8" class="v-zone"/>
+        <text x="36" y="44" class="v-title">チャンネルの一覧</text>
+        <rect x="36" y="60" width="308" height="64" rx="6" class="v-box v-accent"/>
+        <text x="52" y="84">親のメッセージ</text>
+        <text x="52" y="108" class="v-small">返信 2 件 →</text>
+        <rect x="236" y="90" width="92" height="26" rx="13" class="v-box v-ok"/>
+        <text x="282" y="108" text-anchor="middle" class="v-small">:+1: 3</text>
+        <rect x="36" y="140" width="308" height="64" rx="6" class="v-box v-muted"/>
+        <text x="52" y="164">このメッセージは削除されました</text>
+        <text x="52" y="188" class="v-small">tombstone：行と seq は残る</text>
+        <rect x="36" y="220" width="308" height="64" rx="6" class="v-box v-accent"/>
+        <text x="52" y="244">返信（チャンネルにも送信）</text>
+        <text x="52" y="268" class="v-small">スレッドの返信が一覧にも出る</text>
+        <rect x="420" y="20" width="360" height="300" rx="8" class="v-zone"/>
+        <text x="436" y="44" class="v-title">スレッド（1 段だけ）</text>
+        <rect x="436" y="60" width="328" height="44" rx="6" class="v-box v-accent v-strong"/>
+        <text x="600" y="87" text-anchor="middle">親のメッセージ</text>
+        <path d="M456,104 V202 M456,142 H472 M456,202 H472" class="v-line"/>
+        <rect x="476" y="120" width="288" height="44" rx="6" class="v-box"/>
+        <text x="620" y="147" text-anchor="middle">返信 1</text>
+        <rect x="476" y="180" width="288" height="44" rx="6" class="v-box v-accent"/>
+        <text x="620" y="207" text-anchor="middle">返信 2（チャンネルにも送信）</text>
+        <path d="M496,224 V272 H512" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+        <rect x="516" y="250" width="248" height="44" rx="6" class="v-box v-ng"/>
+        <text x="640" y="277" text-anchor="middle" class="v-ng">× 返信への返信は作れない</text>
+        <path d="M344,84 C390,84 396,82 432,82" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M472,202 C420,202 400,252 348,252" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+      </svg>
+      <figcaption>スレッドは 1 段だけ。「チャンネルにも送信」した返信は一覧にも出る。削除しても行は tombstone として残る</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong><a class="t" href="#g-thread">スレッド</a>は 1 段だけ。</strong>返信への返信はありません。「チャンネルにも送信」を選ぶと、返信がチャンネルの一覧にも出ます。</li>
       <li data-frag><strong>編集は投稿者だけ。</strong>管理者も他人の本文は直せません（削除はできます）。前の本文は残しません。</li>
@@ -174,6 +268,44 @@
       <tr><td>@channel</td><td>チャンネルの参加者全員</td><td>ゲスト以外</td></tr>
       <tr><td>@everyone</td><td>ワークスペースの全員</td><td>既定のチャンネルで、owner・admin</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="届く範囲の入れ子。いちばん外が @everyone（ワークスペースの全員）、その中が @channel（チャンネルの参加者全員）、その中が @here（参加者のうちアクティブな人）、いちばん内側が @名前（その人だけ）。右に、送れる人の制限を並べる">
+        <rect x="20" y="20" width="520" height="270" rx="10" class="v-box v-muted"/>
+        <text x="36" y="46" class="v-mono v-strong">@everyone</text>
+        <text x="130" y="46" class="v-small">ワークスペースの全員</text>
+        <rect x="50" y="62" width="440" height="210" rx="10" class="v-box"/>
+        <text x="66" y="88" class="v-mono v-strong">@channel</text>
+        <text x="150" y="88" class="v-small">チャンネルの参加者全員</text>
+        <rect x="80" y="104" width="380" height="140" rx="10" class="v-box v-accent"/>
+        <text x="96" y="130" class="v-mono v-strong">@here</text>
+        <text x="150" y="130" class="v-small">参加者のうちアクティブな人</text>
+        <rect x="110" y="146" width="200" height="80" rx="10" class="v-box v-ok v-strong"/>
+        <text x="210" y="180" text-anchor="middle" class="v-mono v-strong">@名前</text>
+        <text x="210" y="204" text-anchor="middle" class="v-small">その人だけ</text>
+        <circle cx="350" cy="180" r="7" class="v-dot"/>
+        <circle cx="380" cy="180" r="7" class="v-dot"/>
+        <circle cx="410" cy="180" r="7" class="v-dot"/>
+        <circle cx="365" cy="206" r="7" class="v-dot"/>
+        <circle cx="395" cy="206" r="7" class="v-dot"/>
+        <circle cx="120" cy="258" r="6" class="v-box"/>
+        <circle cx="146" cy="258" r="6" class="v-box"/>
+        <circle cx="172" cy="258" r="6" class="v-box"/>
+        <circle cx="198" cy="258" r="6" class="v-box"/>
+        <circle cx="515" cy="120" r="6" class="v-box"/>
+        <circle cx="515" cy="146" r="6" class="v-box"/>
+        <circle cx="515" cy="172" r="6" class="v-box"/>
+        <text x="570" y="46" class="v-title">送れる人</text>
+        <text x="570" y="82">@名前：誰でも</text>
+        <text x="570" y="116">@here・@channel：</text>
+        <text x="570" y="136">ゲスト以外</text>
+        <text x="570" y="170">@everyone：</text>
+        <text x="570" y="190">既定のチャンネルで</text>
+        <text x="570" y="210">owner・admin</text>
+        <text x="570" y="248" class="v-small v-warn">参加者 6 人以上なら確認を出す</text>
+        <text x="570" y="270" class="v-small">スレッドの中では通知しない</text>
+      </svg>
+      <figcaption>一斉通知は届く範囲が入れ子になっている。範囲が広いほど、送れる人は限られる</figcaption>
+    </figure>
     <p>本家に合わせて、参加者が 6 人以上のチャンネルで一斉通知を送るときは確認を出し、スレッドの返信の中の一斉通知は通知しません。一斉通知は、メンバーごとの行に展開せず、メッセージの属性として 1 回だけ記録します。</p>
     <div class="quiz" data-answer="3">
       <p class="q">投稿を編集して @佐藤 を書き足しました。佐藤さんにはどうなりますか？</p>
@@ -190,24 +322,37 @@
   <section class="s" id="ordering">
     <h2>なぜ「順序」が難しいのか</h2>
     <p>チャンネルの全員が<strong>同じ順</strong>でメッセージを見る必要があります。時刻で並べればよさそうですが、うまくいきません。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant A as 投稿者 A
-  participant B as 投稿者 B
-  participant D as DB のチャンネルの行
-  participant C as 受信者
-  A->>D: 投稿（行をロック）
-  D-->>A: seq 41
-  B->>D: 投稿（A の後を待つ）
-  D-->>B: seq 42
-  D->>C: seq 41 が届く
-  Note over D,C: 42 の配信が途中で落ちる
-  D->>C: 次の投稿の seq 43 が届く
-  Note over C: 42 が抜けていると分かる
-  C->>D: 41 より後の差分を取る</pre>
-    <div class="compare">
-      <div class="bad" data-frag><h3>時刻（<code>created_at</code>）や ID で並べる</h3><p>サーバーごとに時計がずれる。同じミリ秒の投稿は順が決まらない。そして「間が抜けている」ことを判定できない。</p></div>
-      <div class="good" data-frag><h3>チャンネル内の連番 <a class="t" href="#g-seq"><code>seq</code></a></h3><p>チャンネルの行の <code>last_seq</code> を、投稿と同じトランザクションで 1 増やして採番する。1, 2, 3… と欠番なく並ぶ。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左は時刻で並べた場合。受け取った時刻 .100、.180、.250 の間に欠けがあるかは分からない。右はチャンネル内の連番 seq で並べた場合。41、42、44 と届けば 43 が無いと分かり、差分取得で取り戻せる">
+        <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
+        <text x="205" y="50" text-anchor="middle" class="v-title v-ng">時刻（created_at）で並べる</text>
+        <rect x="44" y="72" width="92" height="44" rx="6" class="v-box"/>
+        <text x="90" y="99" text-anchor="middle" class="v-mono">00.100</text>
+        <rect x="160" y="72" width="92" height="44" rx="6" class="v-box"/>
+        <text x="206" y="99" text-anchor="middle" class="v-mono">00.180</text>
+        <rect x="276" y="72" width="92" height="44" rx="6" class="v-box"/>
+        <text x="322" y="99" text-anchor="middle" class="v-mono">00.250</text>
+        <text x="148" y="100" text-anchor="middle" class="v-ng v-strong">?</text>
+        <text x="264" y="100" text-anchor="middle" class="v-ng v-strong">?</text>
+        <text x="205" y="158" text-anchor="middle">時計はサーバーごとにずれる</text>
+        <text x="205" y="182" text-anchor="middle">同じミリ秒は順が決まらない</text>
+        <text x="205" y="210" text-anchor="middle" class="v-ng v-strong">間の欠けを判定できない</text>
+        <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
+        <text x="595" y="50" text-anchor="middle" class="v-title v-ok">チャンネル内の連番 seq</text>
+        <rect x="430" y="72" width="76" height="44" rx="6" class="v-box"/>
+        <text x="468" y="99" text-anchor="middle" class="v-mono">41</text>
+        <rect x="516" y="72" width="76" height="44" rx="6" class="v-box"/>
+        <text x="554" y="99" text-anchor="middle" class="v-mono">42</text>
+        <rect x="602" y="72" width="76" height="44" rx="6" class="v-line v-ng v-dash"/>
+        <text x="640" y="99" text-anchor="middle" class="v-mono v-ng">43</text>
+        <rect x="688" y="72" width="76" height="44" rx="6" class="v-box"/>
+        <text x="726" y="99" text-anchor="middle" class="v-mono">44</text>
+        <text x="595" y="158" text-anchor="middle">「直前 + 1」でなければ欠け</text>
+        <text x="595" y="182" text-anchor="middle">投稿と同じ tx で last_seq を +1</text>
+        <text x="595" y="210" text-anchor="middle" class="v-ok v-strong">43 だけを差分取得で取り戻す</text>
+      </svg>
+      <figcaption>時刻では抜けに気づけない。連番なら「直前 + 1 か」を見るだけで欠けが分かる</figcaption>
+    </figure>
     <p>連番なら「受け取った <code>seq</code> が直前 + 1 か」だけで欠けを見つけられます。既読の位置・未読数・差分取得も、すべて <code>seq</code> で表せます。編集・削除・リアクションも、<code>seq</code> を 1 つ消費する「イベント」にします。</p><p>代わりに、採番のたびにチャンネルの行をロックします。書き込みが集中するチャンネルでの待ちは、負荷試験で確かめる項目です。</p>
     <div class="quiz" data-answer="2">
       <p class="q">メッセージに付いたリアクションを外しました。チャンネルの <code>seq</code> はどうなりますか？</p>
@@ -221,24 +366,136 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model.md">data-model.md</a> の不変条件 I-2〜I-4。</div>
   </section>
 
+  <section class="s" id="gap">
+    <h2>欠けに気づき、取り戻す</h2>
+    <p>配信の途中でイベントが落ちても、受信者は <code>seq</code> の飛びで自分で気づき、DB から差分を取り直します。2 人が同時に投稿したときの採番から、欠けの回復までを順に見ます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="投稿者 A と B がほぼ同時に投稿し、チャンネルの行のロックで seq 41 と 42 が順に振られる。受信者には 41 が届くが、42 の配信が落ちる。次の 43 が届いたところで 42 の欠けに気づき、after_seq=41 で差分を取り直す">
+        <g data-step="1">
+          <rect x="20" y="40" width="140" height="48" rx="6" class="v-box"/>
+          <text x="90" y="69" text-anchor="middle">投稿者 A</text>
+          <rect x="20" y="150" width="140" height="48" rx="6" class="v-box"/>
+          <text x="90" y="179" text-anchor="middle">投稿者 B</text>
+          <rect x="300" y="40" width="200" height="158" rx="8" class="v-box v-accent v-strong"/>
+          <text x="400" y="110" text-anchor="middle" class="v-strong">チャンネルの行</text>
+          <text x="400" y="134" text-anchor="middle" class="v-mono">last_seq</text>
+          <rect x="640" y="40" width="140" height="44" rx="6" class="v-box"/>
+          <text x="710" y="67" text-anchor="middle">受信者</text>
+        </g>
+        <g data-step="2">
+          <path d="M160,64 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="228" y="56" text-anchor="middle" class="v-label">投稿 → seq 41</text>
+        </g>
+        <g data-step="3">
+          <path d="M160,174 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="228" y="166" text-anchor="middle" class="v-label">ロック待ち → 42</text>
+        </g>
+        <g data-step="4">
+          <path d="M500,116 H636" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="568" y="108" text-anchor="middle" class="v-label">41 が届く</text>
+          <rect x="640" y="100" width="140" height="32" rx="6" class="v-box v-ok"/>
+          <text x="710" y="121" text-anchor="middle" class="v-mono">41</text>
+        </g>
+        <g data-step="5">
+          <path d="M500,156 H564" class="v-line v-ng v-dash"/>
+          <path d="M572,148 L588,164 M588,148 L572,164" class="v-cross"/>
+          <text x="568" y="144" text-anchor="middle" class="v-label v-ng">42 が落ちる</text>
+        </g>
+        <g data-step="6">
+          <path d="M500,196 H636" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="568" y="188" text-anchor="middle" class="v-label">43 が届く</text>
+          <rect x="640" y="140" width="140" height="32" rx="6" class="v-line v-ng v-dash"/>
+          <text x="710" y="161" text-anchor="middle" class="v-ng v-strong">42 が無い</text>
+          <rect x="640" y="180" width="140" height="32" rx="6" class="v-box v-ok"/>
+          <text x="710" y="201" text-anchor="middle" class="v-mono">43</text>
+        </g>
+        <g data-step="7">
+          <path d="M710,212 V256 H400 V202" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="555" y="280" text-anchor="middle" class="v-mono v-ok">GET events?after_seq=41</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>A と B がほぼ同時に投稿する。採番はチャンネルの行の 1 か所で行う。</li>
+        <li>A の投稿が行をロックし、同じトランザクションで <code>last_seq</code> を 1 増やして seq 41 を得る。</li>
+        <li>B は A のコミットを待ってから 42 を得る。同じミリ秒でも順は 1 つに決まる。</li>
+        <li>受信者に 41 が届く。</li>
+        <li>42 の配信が途中で落ちる。配信はベストエフォートなので、これは起こりうる。</li>
+        <li>次の 43 が届く。直前 + 1 ではないので、42 が欠けたと分かる。</li>
+        <li>41 より後の差分を取り、42 を取り戻して seq の順に当てる。</li>
+      </ol>
+      <figcaption>欠けは受信者が自分で気づき、DB から取り戻す。配信の経路に再送の仕組みは要らない</figcaption>
+    </figure>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 6 節（差分取得）。</div>
+  </section>
+
   <section class="s" id="realtime">
     <h2>リアルタイム配信の基本</h2>
     <p>相手の画面にすぐ出すには、サーバーから押し出す（push）経路が要ります。ブラウザとは <a class="t" href="#g-websocket">WebSocket</a> の接続を張りっぱなしにし、その接続を専門に持つ <a class="t" href="#g-gateway">Gateway</a> が配ります。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant S as 送信者
-  participant A as API
-  participant D as DB
-  participant R as Relay
-  participant V as Valkey Pub/Sub
-  participant G as Gateway
-  participant B as 受信者
-  S->>A: POST messages
-  A->>D: 1 tx で message と outbox を書く
-  A-->>S: seq を返す
-  R->>D: outbox を 25ms ごとに読む
-  R->>V: チャンネルへ publish
-  V->>G: 購読している Gateway へ
-  G->>B: WebSocket で push</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="上の段が書き込みの経路：送信者が API に POST し、API が message と outbox を 1 つのトランザクションで DB に書き、seq を返す。下の段が配信の経路：Relay が outbox を 25ms ごとに読み、Valkey の Pub/Sub へ publish し、Gateway が WebSocket で受信者へ push する。配信が落ちても、受信者は DB から差分を取って追いつく">
+        <g data-step="1">
+          <rect x="10" y="14" width="645" height="124" rx="8" class="v-zone"/>
+          <text x="22" y="32" class="v-small">書き込みの経路（同期）</text>
+          <rect x="20" y="44" width="110" height="60" rx="6" class="v-box"/>
+          <text x="75" y="79" text-anchor="middle">送信者</text>
+          <rect x="210" y="44" width="110" height="60" rx="6" class="v-box"/>
+          <text x="265" y="79" text-anchor="middle">API</text>
+          <rect x="440" y="44" width="200" height="60" rx="6" class="v-box v-accent v-strong"/>
+          <text x="540" y="68" text-anchor="middle" class="v-strong">DB（正本）</text>
+          <text x="540" y="90" text-anchor="middle" class="v-small">message ＋ outbox</text>
+          <rect x="10" y="196" width="700" height="114" rx="8" class="v-zone"/>
+          <text x="22" y="300" class="v-small">配信の経路（ベストエフォート）</text>
+          <rect x="20" y="214" width="110" height="60" rx="6" class="v-box"/>
+          <text x="75" y="249" text-anchor="middle">受信者</text>
+          <rect x="190" y="214" width="110" height="60" rx="6" class="v-box"/>
+          <text x="245" y="249" text-anchor="middle">Gateway</text>
+          <rect x="360" y="214" width="140" height="60" rx="6" class="v-box v-muted"/>
+          <text x="430" y="238" text-anchor="middle">Valkey</text>
+          <text x="430" y="260" text-anchor="middle" class="v-small">Pub/Sub</text>
+          <rect x="580" y="214" width="120" height="60" rx="6" class="v-box"/>
+          <text x="640" y="249" text-anchor="middle">Relay</text>
+        </g>
+        <g data-step="2">
+          <path d="M130,64 H206" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="168" y="57" text-anchor="middle" class="v-label">POST</text>
+          <path d="M320,64 H436" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="378" y="57" text-anchor="middle" class="v-label">1 tx で書く</text>
+        </g>
+        <g data-step="3">
+          <path d="M210,90 H134" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+          <text x="170" y="122" text-anchor="middle" class="v-label">seq を返す</text>
+        </g>
+        <g data-step="4">
+          <path d="M620,104 V210" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="632" y="162" class="v-label">25ms ごとに読む</text>
+        </g>
+        <g data-step="5">
+          <path d="M580,244 H504" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="542" y="236" text-anchor="middle" class="v-label">publish</text>
+          <path d="M360,244 H304" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="330" y="236" text-anchor="middle" class="v-label">配る</text>
+        </g>
+        <g data-step="6">
+          <path d="M190,244 H134" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="162" y="236" text-anchor="middle" class="v-label">push</text>
+        </g>
+        <g data-step="7">
+          <path d="M322,252 L338,268 M338,252 L322,268" class="v-cross"/>
+          <path d="M75,214 V164 H520 V108" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="300" y="156" text-anchor="middle" class="v-label v-ok">落ちても DB から差分を取る</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>書き込み（上）と配信（下）は別の経路。DB だけが正本。</li>
+        <li>送信者が POST し、API が message と outbox を 1 つのトランザクションで書く。</li>
+        <li>コミットしたら seq を返す。ここで投稿は確定している。</li>
+        <li>Relay が outbox を 25ms ごとに読む。</li>
+        <li>Valkey の Pub/Sub へ publish する。購読は Gateway のノードごとに 1 回にまとめる。</li>
+        <li>Gateway が WebSocket で受信者へ push する。</li>
+        <li>配信のどこかが落ちても、受信者は seq の飛びに気づき、DB から差分を取って追いつく。</li>
+      </ol>
+      <figcaption>投稿の確定は上の経路だけで決まる。下の経路は速さのためにあり、落ちても正しさは崩れない</figcaption>
+    </figure>
     <p>書き込みの経路（API → DB）と配信の経路（Relay → Gateway）は分かれています。配信は<strong>落としてもよい</strong>ものとして作り、正しさは DB と次の節の差分取得が持ちます（<a href="../../../../docs/primer/index.html#outbox">outbox</a>）。1 投稿を参加者全員の接続へ配ることを<a class="t" href="#g-fanout">ファンアウト</a>と呼び、<a class="t" href="#g-pubsub">Pub/Sub</a> の購読は Gateway のノードごとに 1 回にまとめます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 2 節と 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0013-gateway-scaling-and-presence.md">ADR-0013</a>。</div>
   </section>
@@ -246,16 +503,63 @@
   <section class="s" id="reconnect">
     <h2>接続・切断・差分取得</h2>
     <p>ノート PC を閉じる、電車でトンネルに入る、サーバーをデプロイする。WebSocket は頻繁に切れます。切れても欠けないようにするのが、この設計の要です。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="再接続の流れ。クライアントは手元に seq 41 まで持っている。API から 1 回限りのチケットを受け取り、Gateway に hello で渡す。Gateway は購読してから DB の reader で heads を読み、ready で heads 45 を返す。クライアントは after_seq=41 で差分を取り、42〜45 を当てる。差分が 1,000 件を超えたら最新のページを取り直す">
+        <g data-step="1">
+          <rect x="20" y="30" width="160" height="286" rx="8" class="v-box v-accent"/>
+          <text x="100" y="56" text-anchor="middle" class="v-title">クライアント</text>
+          <rect x="32" y="276" width="136" height="32" rx="6" class="v-box"/>
+          <text x="100" y="297" text-anchor="middle" class="v-mono">手元 seq: 41</text>
+          <rect x="600" y="30" width="180" height="90" rx="6" class="v-box"/>
+          <text x="690" y="80" text-anchor="middle">API</text>
+          <rect x="600" y="160" width="180" height="60" rx="6" class="v-box"/>
+          <text x="690" y="195" text-anchor="middle">Gateway</text>
+          <rect x="600" y="260" width="180" height="56" rx="6" class="v-box v-muted"/>
+          <text x="690" y="284" text-anchor="middle">DB（reader）</text>
+          <text x="690" y="304" text-anchor="middle" class="v-small">heads を読む</text>
+        </g>
+        <g data-step="2">
+          <path d="M180,52 H596" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="390" y="45" text-anchor="middle" class="v-label">チケットを発行（1 回限り・TTL 30 秒）</text>
+          <path d="M600,72 H184" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        </g>
+        <g data-step="3">
+          <path d="M180,176 H596" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="390" y="169" text-anchor="middle" class="v-mono">hello { ticket }</text>
+        </g>
+        <g data-step="4">
+          <path d="M690,220 V256" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="680" y="243" text-anchor="end" class="v-label">購読してから heads を読む</text>
+        </g>
+        <g data-step="5">
+          <path d="M600,204 H184" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="390" y="198" text-anchor="middle" class="v-mono">ready { heads }</text>
+          <rect x="32" y="190" width="136" height="32" rx="6" class="v-box v-warn"/>
+          <text x="100" y="211" text-anchor="middle" class="v-mono">heads: 45</text>
+        </g>
+        <g data-step="6">
+          <path d="M180,104 H596" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="390" y="97" text-anchor="middle" class="v-mono v-ok">GET events?after_seq=41</text>
+          <rect x="32" y="233" width="136" height="32" rx="6" class="v-box v-ok"/>
+          <text x="100" y="254" text-anchor="middle">42〜45 を当てる</text>
+        </g>
+        <g data-step="7">
+          <rect x="220" y="256" width="330" height="56" rx="6" class="v-box v-warn"/>
+          <text x="385" y="280" text-anchor="middle">差分が 1,000 件を超えたら</text>
+          <text x="385" y="301" text-anchor="middle">最新のページを取り直す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>接続が切れた。手元には seq 41 まである。</li>
         <li>API が短命で 1 回限りの<strong>チケット</strong>を発行する。ブラウザの WebSocket はヘッダーを付けられないため、Cookie や Bearer の代わりにこれで認証する。</li>
-        <li>Gateway に接続し、<code>hello</code> でチケットを渡す。Gateway は読めるチャンネルを<strong>購読してから</strong>各チャンネルの <code>last_seq</code> を読む（逆順だと間のイベントを取りこぼす）。</li>
-        <li><code>ready</code> でチャンネルごとの最新の <code>seq</code>（heads）を受け取り、自分の持つ値と比べる。</li>
-        <li>受け取ったイベントの <code>seq</code> が「直前 + 1」でなければ欠けとみなす。</li>
-        <li><code>GET …/events?after_seq=N</code> で差分を取り、<code>seq</code> の順に当てる。重複は <code>seq</code> で捨てる。</li>
+        <li>Gateway に接続し、<code>hello</code> でチケットを渡す。</li>
+        <li>Gateway は読めるチャンネルを<strong>購読してから</strong>、各チャンネルの <code>last_seq</code> を読む（理由は次の節）。</li>
+        <li><code>ready</code> でチャンネルごとの最新の <code>seq</code>（heads）を受け取り、手元の値と比べる。41 と 45 なので 42〜45 が足りない。</li>
+        <li><code>GET …/events?after_seq=41</code> で差分を取り、<code>seq</code> の順に当てる。重複は <code>seq</code> で捨てる。接続中も、受け取った <code>seq</code> が「直前 + 1」でなければ同じように取りに行く。</li>
         <li>差分が 1,000 件を超えたら、差分をあきらめて最新のページを取り直す。</li>
       </ol>
-    </div>
+      <figcaption>再接続は「チケット → hello → ready の heads と比べる → 足りない分だけ取る」の順に進む</figcaption>
+    </figure>
     <p>途中の経路が詰まっても、Gateway はイベントを溜め込まず、その接続を切ります（遅い受信者）。クライアントが差分を取れば追いつけるからです。一斉の再接続に備え、待ち時間にはランダムな揺らぎ（ジッター）を入れます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">Valkey が数秒止まり、その間のイベントが Gateway に届きませんでした。メッセージはどうなりますか？</p>
@@ -267,6 +571,43 @@
       <p class="why">DB だけが正本で、Valkey は失われてよい配信のバスです。Gateway は状態を作らず、DB にも書きません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 3 節・6〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/client.md">client.md</a>（クライアントの同期エンジン）。</div>
+  </section>
+
+  <section class="s" id="subscribe-first">
+    <h2>購読してから読む：隙間を作らない</h2>
+    <p>再接続の 4 段目で、Gateway は「購読を始める」と「<code>last_seq</code> を読む」の 2 つをします。この順を逆にすると、間に起きたイベントがどちらにも入らず、誰も気づかないまま抜けます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="上は逆の順：last_seq を先に読み、その後に seq 51 が起き、それから購読を始めるので 51 を取りこぼす。下は正しい順：先に購読を始め、seq 51 は Gateway が溜めておき、last_seq を読んだ後に届くので取りこぼさない">
+        <text x="790" y="22" text-anchor="end" class="v-small">時間 →</text>
+        <rect x="20" y="40" width="110" height="64" rx="6" class="v-box v-ng"/>
+        <text x="75" y="77" text-anchor="middle" class="v-ng v-strong">逆の順</text>
+        <line x1="150" y1="72" x2="784" y2="72" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="160" y="52" width="160" height="40" rx="6" class="v-box"/>
+        <text x="240" y="77" text-anchor="middle">① last_seq を読む</text>
+        <circle cx="380" cy="72" r="7" class="v-dot v-ng"/>
+        <text x="380" y="46" text-anchor="middle" class="v-small">seq 51 が起きる</text>
+        <text x="380" y="102" text-anchor="middle" class="v-small v-ng">まだ購読していない</text>
+        <rect x="440" y="52" width="150" height="40" rx="6" class="v-box"/>
+        <text x="515" y="77" text-anchor="middle">② 購読を始める</text>
+        <rect x="620" y="52" width="150" height="40" rx="6" class="v-box v-ng"/>
+        <text x="695" y="77" text-anchor="middle" class="v-ng v-strong">51 を取りこぼす</text>
+        <rect x="20" y="160" width="110" height="64" rx="6" class="v-box v-ok"/>
+        <text x="75" y="197" text-anchor="middle" class="v-ok v-strong">正しい順</text>
+        <line x1="150" y1="192" x2="784" y2="192" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="160" y="172" width="160" height="40" rx="6" class="v-box"/>
+        <text x="240" y="197" text-anchor="middle">① 購読を始める</text>
+        <circle cx="380" cy="192" r="7" class="v-dot v-ok"/>
+        <text x="380" y="166" text-anchor="middle" class="v-small">seq 51 が起きる</text>
+        <text x="380" y="222" text-anchor="middle" class="v-small v-ok">Gateway が溜める</text>
+        <rect x="440" y="172" width="150" height="40" rx="6" class="v-box"/>
+        <text x="515" y="197" text-anchor="middle">② last_seq を読む</text>
+        <rect x="620" y="172" width="150" height="40" rx="6" class="v-box v-ok"/>
+        <text x="695" y="197" text-anchor="middle" class="v-ok v-strong">51 も届く</text>
+        <text x="400" y="258" text-anchor="middle" class="v-small">溜めた分は ready の直後に送る。重なった分は seq で捨てる</text>
+      </svg>
+      <figcaption>先に last_seq を読むと、購読を始めるまでの隙間のイベントが抜ける。購読を先にすれば隙間はできない</figcaption>
+    </figure>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 3.1 節「接続の確立」。</div>
   </section>
 
   <section class="s" id="presence">
@@ -283,6 +624,29 @@
       <div class="card"><h3>入力中（typing）</h3><p>「○○さんが入力中…」。3 秒に 1 回まで送り、5 秒で消える。DB も <code>seq</code> も通らず、取りこぼしても取り戻さない。</p></div>
       <div class="card"><h3>端末の操作状態</h3><p>いまどの端末で何を見ているか。「見ている人にはプッシュ通知を送らない」の判定に使う。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="時間の軸の上で、端末が消えた時刻を 0 秒とする。入力中の表示は最後の送信から 5 秒で消える。在席は最後の延長から 90 秒で失効し、offline になる。どちらも DB には書かない">
+        <line x1="200" y1="30" x2="200" y2="170" class="v-line v-dash"/>
+        <text x="200" y="22" text-anchor="middle" class="v-small">端末が消える（0 秒）</text>
+        <rect x="20" y="44" width="150" height="40" rx="6" class="v-box"/>
+        <text x="95" y="69" text-anchor="middle">入力中</text>
+        <rect x="200" y="50" width="30" height="28" rx="4" class="v-box v-accent"/>
+        <text x="242" y="69" class="v-small v-accent">最後の送信から 5 秒で消える（送るのは 3 秒に 1 回まで）</text>
+        <rect x="20" y="104" width="150" height="40" rx="6" class="v-box"/>
+        <text x="95" y="129" text-anchor="middle">在席</text>
+        <rect x="200" y="110" width="540" height="28" rx="4" class="v-box v-warn"/>
+        <text x="470" y="129" text-anchor="middle">最後の延長から 90 秒で失効 → offline</text>
+        <line x1="200" y1="170" x2="760" y2="170" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="200" y="190" text-anchor="middle" class="v-small">0</text>
+        <text x="380" y="190" text-anchor="middle" class="v-small">30 秒</text>
+        <text x="560" y="190" text-anchor="middle" class="v-small">60 秒</text>
+        <text x="740" y="190" text-anchor="middle" class="v-small">90 秒</text>
+        <rect x="20" y="164" width="150" height="40" rx="6" class="v-box v-ng"/>
+        <text x="95" y="189" text-anchor="middle" class="v-ng">DB には書かない</text>
+        <text x="400" y="220" text-anchor="middle" class="v-small">Gateway は接続中、在席の登録を 30 秒ごとに延長する</text>
+      </svg>
+      <figcaption>消えてよい情報は、TTL で勝手に消える。端末が落ちても、入力中は 5 秒、在席は最長 90 秒で消える</figcaption>
+    </figure>
     <p>在席は「誰が誰を見るか」の組み合わせが多く、全員分を配ると重くなります。そこで、画面に出している人（最大 500 人）だけを購読します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 4 節「ストリームの種類」と 9〜10 節。</div>
   </section>
@@ -291,6 +655,42 @@
     <h2>既読・未読とバッジ</h2>
     <p>チャンネルごとに「どこまで読んだか」を 1 つの数（<code>last_read_seq</code>）で持ちます。メッセージごとに既読の行を作るのではありません。</p>
     <pre><code>未読数 ≒ channels.last_seq − channel_members.last_read_seq</code></pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="seq 38 から 47 のマス。41 までが既読で last_read_seq は 41。42 から 47 の 6 つが未読数（近似）で、自分の投稿や絵文字のリアクションも含む。そのうち 44 が自分へのメンションで、メンションのバッジは正確に 1。遅れて届いた 39 までの既読は GREATEST で無視される">
+        <path d="M60,62 V56 H330 V62" class="v-line v-muted"/>
+        <text x="195" y="46" text-anchor="middle" class="v-small">既読（last_read_seq = 41）</text>
+        <path d="M334,62 V56 H740 V62" class="v-line v-accent"/>
+        <text x="537" y="46" text-anchor="middle" class="v-accent v-strong">未読数 ≒ 47 − 41 = 6（近似）</text>
+        <rect x="60" y="72" width="68" height="56" rx="4" class="v-box v-muted"/>
+        <text x="94" y="105" text-anchor="middle" class="v-mono">38</text>
+        <rect x="128" y="72" width="68" height="56" rx="4" class="v-box v-muted"/>
+        <text x="162" y="105" text-anchor="middle" class="v-mono">39</text>
+        <rect x="196" y="72" width="68" height="56" rx="4" class="v-box v-muted"/>
+        <text x="230" y="105" text-anchor="middle" class="v-mono">40</text>
+        <rect x="264" y="72" width="68" height="56" rx="4" class="v-box v-muted v-strong"/>
+        <text x="298" y="105" text-anchor="middle" class="v-mono">41</text>
+        <rect x="332" y="72" width="408" height="56" rx="4" class="v-box v-accent"/>
+        <path d="M400,72 V128 M468,72 V128 M536,72 V128 M604,72 V128 M672,72 V128" class="v-line v-accent"/>
+        <text x="366" y="96" text-anchor="middle" class="v-mono">42</text>
+        <text x="366" y="118" text-anchor="middle" class="v-small">投稿</text>
+        <text x="434" y="96" text-anchor="middle" class="v-mono">43</text>
+        <text x="434" y="118" text-anchor="middle" class="v-small">自分</text>
+        <text x="502" y="96" text-anchor="middle" class="v-mono v-ng v-strong">44</text>
+        <text x="502" y="118" text-anchor="middle" class="v-small v-ng">@自分</text>
+        <text x="570" y="96" text-anchor="middle" class="v-mono">45</text>
+        <text x="570" y="118" text-anchor="middle" class="v-small">絵文字</text>
+        <text x="638" y="96" text-anchor="middle" class="v-mono">46</text>
+        <text x="638" y="118" text-anchor="middle" class="v-small">返信</text>
+        <text x="706" y="96" text-anchor="middle" class="v-mono">47</text>
+        <text x="706" y="118" text-anchor="middle" class="v-small">投稿</text>
+        <path d="M502,132 V160" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="502" y="182" text-anchor="middle" class="v-ng v-strong">メンションのバッジ = 1（正確）</text>
+        <text x="706" y="150" text-anchor="middle" class="v-mono v-small">last_seq = 47</text>
+        <rect x="60" y="208" width="680" height="48" rx="6" class="v-box v-ok"/>
+        <text x="400" y="237" text-anchor="middle">遅れて届いた「39 まで既読」は、GREATEST(41, 39) = 41 で無視される</text>
+      </svg>
+      <figcaption>未読は 2 つの数の差で出す近似。メンションだけは正確に数える。既読の位置は後ろへ戻らない</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="未読数（近似）"><p>差で出すので、自分の投稿・スレッドの返信・リアクションなどのイベントも数に混ざります。「太字にするかどうか」が大事なので、近似で許容しています。</p></div>
       <div data-tab="メンション（正確）"><p>赤いバッジの数は正確に数えます。見落とすと「取りこぼさない」を損なうからです。<code>last_read_seq</code> より後の、自分へのメンションと一斉通知を数えます。DM は未読のすべてをメンションとして数えます。</p></div>
@@ -303,17 +703,71 @@
   <section class="s" id="notify">
     <h2>通知：誰に、どの経路で</h2>
     <p>通知の経路は、アプリ内（開いているタブ）、<a class="t" href="#g-webpush">Web Push</a>、メールの 3 つです。1 つのメッセージについて、受け手ごとに「通知するか」「どの経路か」を次の順に決めます。</p>
-    <div class="stepper">
-      <ol>
-        <li>投稿者本人、チャンネルを読めない人、無効化された人には送らない（送る直前に権限を確かめ直す）。</li>
-        <li>チャンネルをミュートしていれば送らない。</li>
-        <li>通知レベル（すべて / メンションのみ / なし）で許されない理由なら送らない。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 400" role="img" aria-label="受け手ごとに 7 つの条件を上から順に当てはめ、最初に一致した行で経路が決まる。1〜3（本人・読めない・無効化、ミュート、通知レベル）は送らない。4（おやすみモード）はメールだけを終了後に予定する。5（そのチャンネルを表示中）は何も送らない。6（操作中）はアプリ内だけ。7（どれでもない）は Web Push とメール（15 分後）">
+        <g data-step="1">
+          <text x="400" y="22" text-anchor="middle" class="v-small">受け手ごとに上から当てはめ、最初に一致した行で決まる</text>
+          <circle cx="34" cy="60" r="12" class="v-badge"/><text x="34" y="64" text-anchor="middle" class="v-badge-text">1</text>
+          <rect x="56" y="40" width="404" height="40" rx="6" class="v-box"/>
+          <text x="258" y="65" text-anchor="middle">本人・読めない・無効化された人</text>
+          <circle cx="34" cy="110" r="12" class="v-badge"/><text x="34" y="114" text-anchor="middle" class="v-badge-text">2</text>
+          <rect x="56" y="90" width="404" height="40" rx="6" class="v-box"/>
+          <text x="258" y="115" text-anchor="middle">チャンネルをミュートしている</text>
+          <circle cx="34" cy="160" r="12" class="v-badge"/><text x="34" y="164" text-anchor="middle" class="v-badge-text">3</text>
+          <rect x="56" y="140" width="404" height="40" rx="6" class="v-box"/>
+          <text x="258" y="165" text-anchor="middle">通知レベルで許されない理由</text>
+          <circle cx="34" cy="210" r="12" class="v-badge"/><text x="34" y="214" text-anchor="middle" class="v-badge-text">4</text>
+          <rect x="56" y="190" width="404" height="40" rx="6" class="v-box"/>
+          <text x="258" y="215" text-anchor="middle">おやすみモード（DND）の間</text>
+          <circle cx="34" cy="260" r="12" class="v-badge"/><text x="34" y="264" text-anchor="middle" class="v-badge-text">5</text>
+          <rect x="56" y="240" width="404" height="40" rx="6" class="v-box"/>
+          <text x="258" y="265" text-anchor="middle">どこかの端末でそのチャンネルを表示中</text>
+          <circle cx="34" cy="310" r="12" class="v-badge"/><text x="34" y="314" text-anchor="middle" class="v-badge-text">6</text>
+          <rect x="56" y="290" width="404" height="40" rx="6" class="v-box"/>
+          <text x="258" y="315" text-anchor="middle">どこかの端末を操作中（2 分以内）</text>
+          <circle cx="34" cy="360" r="12" class="v-badge"/><text x="34" y="364" text-anchor="middle" class="v-badge-text">7</text>
+          <rect x="56" y="340" width="404" height="40" rx="6" class="v-box"/>
+          <text x="258" y="365" text-anchor="middle">上のどれでもない</text>
+        </g>
+        <g data-step="2">
+          <path d="M460,60 H536" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <path d="M460,110 H536" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <path d="M460,160 H536" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <rect x="540" y="40" width="240" height="140" rx="6" class="v-box v-ng"/>
+          <text x="660" y="105" text-anchor="middle" class="v-ng v-strong">送らない</text>
+          <text x="660" y="127" text-anchor="middle" class="v-small">権限は送る直前に確かめ直す</text>
+        </g>
+        <g data-step="3">
+          <path d="M460,210 H536" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <rect x="540" y="190" width="240" height="40" rx="6" class="v-box v-warn"/>
+          <text x="660" y="215" text-anchor="middle">メールだけ、終了後に予定</text>
+        </g>
+        <g data-step="4">
+          <path d="M460,260 H536" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="540" y="240" width="240" height="40" rx="6" class="v-box v-muted"/>
+          <text x="660" y="265" text-anchor="middle">何も送らない（見ている）</text>
+        </g>
+        <g data-step="5">
+          <path d="M460,310 H536" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="540" y="290" width="240" height="40" rx="6" class="v-box v-accent"/>
+          <text x="660" y="315" text-anchor="middle">アプリ内の通知だけ</text>
+        </g>
+        <g data-step="6">
+          <path d="M460,360 H536" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="540" y="340" width="240" height="40" rx="6" class="v-box v-ok v-strong"/>
+          <text x="660" y="365" text-anchor="middle">Web Push ＋ メール 15 分後</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>1 つのメッセージについて、受け手ごとに 7 つの条件を上から順に当てはめる。</li>
+        <li>投稿者本人、チャンネルを読めない人、無効化された人、ミュートしている人、通知レベル（すべて / メンションのみ / なし）で許されない理由の人には送らない。</li>
         <li><a class="t" href="#g-dnd">おやすみモード</a>の間は、メールだけを終了後に予定する。</li>
         <li>どこかの端末でそのチャンネルを見ていれば、何も送らない。</li>
         <li>どこかの端末を操作中なら、アプリ内だけ。</li>
         <li>それ以外は Web Push を送り、メールを 15 分後（設定による）に予定する。</li>
       </ol>
-    </div>
+      <figcaption>通知は「送らない理由」を上から順に探し、残った人だけに、いま気づける経路で送る</figcaption>
+    </figure>
     <p>Web Push は、ブラウザの提供元が運営する Push サービスを経由します。送り手は <a class="t" href="#g-vapid">VAPID</a> の鍵で名乗り、中身は暗号化します。端末に届くまでの時間は Push サービス次第なので、NFR-010 は「送信まで」を測ります。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/read-state-and-notifications.md">read-state-and-notifications.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0014-sqs-worker-queues-and-notification-delivery.md">ADR-0014</a>。</div>
   </section>
@@ -322,10 +776,61 @@
     <h2>日本語の全文検索</h2>
     <p>日本語は語の間に空白がないので、「どこで語を区切るか」を決めないと索引を作れません。方法は 2 つあります。</p>
     <div class="tabs">
-      <div data-tab="N-gram"><p>文字を機械的に 2 文字ずつ（<a class="t" href="#g-ngram">N-gram</a>）切る。「東京都庁」→「東京」「京都」「都庁」。辞書が要らず、未知語や語の途中でも見つかる。ただし「京都」でも当たってしまうなど、関係のない一致が混ざる。S1 の <a class="t" href="#g-pgbigm">pg_bigm</a> はこちら。</p></div>
+      <div data-tab="N-gram"><p>文字を機械的に 2 文字ずつ（<a class="t" href="#g-ngram">N-gram</a>）切る。「東京都庁」→「東京」「京都」「都庁」。辞書が要らず、未知語や語の途中でも見つかる。ただし「京都」でも当たってしまうなど、関係のない一致が混ざる。S1 の <a class="t" href="#g-pgbigm">pg_bigm</a> はこちら。</p>
+        <figure class="diagram">
+          <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="「東京都庁」を 2 文字ずつずらして切ると「東京」「京都」「都庁」の 3 つになる。検索語「京都」は「京都」の断片と一致するので、京都と関係のない「東京都庁」の投稿が当たってしまう">
+            <text x="188" y="24" text-anchor="middle" class="v-small">投稿の本文</text>
+            <rect x="60" y="36" width="64" height="52" rx="4" class="v-box"/>
+            <text x="92" y="67" text-anchor="middle" class="v-title">東</text>
+            <rect x="124" y="36" width="64" height="52" rx="4" class="v-box"/>
+            <text x="156" y="67" text-anchor="middle" class="v-title">京</text>
+            <rect x="188" y="36" width="64" height="52" rx="4" class="v-box"/>
+            <text x="220" y="67" text-anchor="middle" class="v-title">都</text>
+            <rect x="252" y="36" width="64" height="52" rx="4" class="v-box"/>
+            <text x="284" y="67" text-anchor="middle" class="v-title">庁</text>
+            <rect x="60" y="104" width="128" height="36" rx="18" class="v-box v-muted"/>
+            <text x="124" y="127" text-anchor="middle">東京</text>
+            <rect x="124" y="152" width="128" height="36" rx="18" class="v-box v-warn v-strong"/>
+            <text x="188" y="175" text-anchor="middle">京都</text>
+            <rect x="188" y="200" width="128" height="36" rx="18" class="v-box v-muted"/>
+            <text x="252" y="223" text-anchor="middle">都庁</text>
+            <rect x="500" y="36" width="180" height="52" rx="6" class="v-box v-accent v-strong"/>
+            <text x="590" y="67" text-anchor="middle">検索語「京都」</text>
+            <path d="M590,88 V150 C590,166 560,170 256,170" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+            <text x="600" y="124" class="v-label v-warn">断片が一致</text>
+            <rect x="430" y="196" width="340" height="44" rx="6" class="v-box v-warn"/>
+            <text x="600" y="223" text-anchor="middle">「東京都庁」の投稿が当たる（誤検出）</text>
+          </svg>
+          <figcaption>N-gram は辞書なしで切れるので未知語に強い。ただし語の境目をまたぐ断片でも一致してしまう</figcaption>
+        </figure></div>
       <div data-tab="形態素解析"><p>辞書で意味のある語に切る（<a class="t" href="#g-morph">形態素解析</a>。Sudachi、Kuromoji）。関連度の順位付けに向く。ただし辞書にない語や語の途中は取りこぼす。S2 の OpenSearch では、一致の判定は N-gram、順位付けは Sudachi と使い分ける。</p></div>
     </div>
     <p>もう 1 つの要は権限です。<strong>読めるチャンネルの集合を、検索の条件の中に入れます</strong>。PostgreSQL では、RLS のある表に <code>LIKE</code> をかけると pg_bigm の索引が使われません。そこで検索用の表だけ RLS を外し、関数を通してしか読めないようにしています（ADR-0027）。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左は結果を取ってから除く方式：全チャンネルを検索して 20 件、読めない 3 件を API で除くと 17 件になり、隠れた 3 件の存在が分かってしまう。右は条件の中で絞る方式：読めるチャンネルの集合を条件に入れて検索し、そのまま 20 件を返すので存在は漏れない">
+        <text x="205" y="28" text-anchor="middle" class="v-title v-ng">結果を取ってから除く</text>
+        <rect x="40" y="44" width="330" height="44" rx="6" class="v-box"/>
+        <text x="205" y="71" text-anchor="middle">全チャンネルを検索：20 件</text>
+        <path d="M205,88 V110" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="40" y="114" width="330" height="44" rx="6" class="v-box v-warn"/>
+        <text x="205" y="141" text-anchor="middle">読めない 3 件を API で除く</text>
+        <path d="M205,158 V180" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="40" y="184" width="330" height="44" rx="6" class="v-box v-ng v-strong"/>
+        <text x="205" y="211" text-anchor="middle" class="v-ng">17 件 → 隠れた 3 件があると分かる</text>
+        <text x="595" y="28" text-anchor="middle" class="v-title v-ok">条件の中で絞る</text>
+        <rect x="430" y="44" width="330" height="44" rx="6" class="v-box v-accent"/>
+        <text x="595" y="71" text-anchor="middle">読めるチャンネルの集合を条件に入れる</text>
+        <path d="M595,88 V110" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="430" y="114" width="330" height="44" rx="6" class="v-box"/>
+        <text x="595" y="141" text-anchor="middle">検索：読めるものだけで 20 件</text>
+        <path d="M595,158 V180" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="430" y="184" width="330" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="595" y="211" text-anchor="middle" class="v-ok">そのまま 20 件。存在は漏れない</text>
+        <line x1="400" y1="20" x2="400" y2="236" class="v-line v-dash"/>
+        <text x="400" y="258" text-anchor="middle" class="v-small">件数・ページの切れ目・ハイライトのどれからも、読めない投稿の存在を推測させない</text>
+      </svg>
+      <figcaption>権限は検索の後ではなく、検索の条件の中で効かせる</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">検索の結果を取ってから、読めないチャンネルのものを API で除く。この方式の問題は？</p>
       <div class="opts">
@@ -342,8 +847,58 @@
     <h2>権限：「見えない」は「存在しない」</h2>
     <p>チャットの権限は、ワークスペースのロールと、チャンネルの種別と、そのチャンネルに入っているかの組み合わせで決まります。この判定を<strong>1 つの関数</strong>にまとめ、API・WebSocket の購読・検索・通知のすべてが同じ関数を使います（ADR-0005）。経路ごとに判定を書くと、どこか 1 つが漏れるからです。</p>
     <p>判定は 0〜5 の段を順に進みます。途中で <code>SET LOCAL</code> でテナントを決め、以降の DB の読み書きに RLS を効かせます。</p>
-    <pre><code>0 主体の解決 → 1 テナント → 2 メンバー → SET LOCAL
-→ 3 ワークスペースの操作 → 4 チャンネル → 5 操作・スコープ</code></pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="リクエストは認証ミドルウェアの 0 主体の解決（401）、1 テナント（404）、2 メンバー（404・403）を通り、SET LOCAL でテナントを決める。その後 authorization.ts の 1 つの関数で 3 ワークスペースの操作（403）、4 チャンネル（404）、5 操作・スコープ（403）を判定し、RLS の効いた DB に届く。WebSocket の購読、検索、通知も同じ関数を通る">
+        <rect x="160" y="34" width="470" height="92" rx="8" class="v-zone"/>
+        <text x="172" y="50" class="v-small">認証ミドルウェア</text>
+        <rect x="20" y="60" width="110" height="56" rx="6" class="v-box v-muted"/>
+        <text x="75" y="93" text-anchor="middle">リクエスト</text>
+        <rect x="170" y="60" width="130" height="56" rx="6" class="v-box"/>
+        <text x="235" y="84" text-anchor="middle">0 主体の解決</text>
+        <text x="235" y="105" text-anchor="middle" class="v-small">401</text>
+        <rect x="330" y="60" width="130" height="56" rx="6" class="v-box"/>
+        <text x="395" y="84" text-anchor="middle">1 テナント</text>
+        <text x="395" y="105" text-anchor="middle" class="v-small">404</text>
+        <rect x="490" y="60" width="130" height="56" rx="6" class="v-box"/>
+        <text x="555" y="84" text-anchor="middle">2 メンバー</text>
+        <text x="555" y="105" text-anchor="middle" class="v-small">404・403</text>
+        <rect x="650" y="60" width="130" height="56" rx="6" class="v-box v-warn v-strong"/>
+        <text x="715" y="84" text-anchor="middle" class="v-mono v-strong">SET LOCAL</text>
+        <text x="715" y="105" text-anchor="middle" class="v-small">テナントを決める</text>
+        <path d="M130,88 H166" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M300,88 H326" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M460,88 H486" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M620,88 H646" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M715,116 V146 H235 V186" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <rect x="160" y="164" width="470" height="92" rx="8" class="v-zone"/>
+        <text x="620" y="180" text-anchor="end" class="v-small">authorization.ts の 1 つの関数（ADR-0005）</text>
+        <rect x="170" y="190" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="235" y="214" text-anchor="middle">3 ワークスペース</text>
+        <text x="235" y="235" text-anchor="middle" class="v-small">403</text>
+        <rect x="330" y="190" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="395" y="214" text-anchor="middle">4 チャンネル</text>
+        <text x="395" y="235" text-anchor="middle" class="v-small">404</text>
+        <rect x="490" y="190" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="555" y="214" text-anchor="middle">5 操作・スコープ</text>
+        <text x="555" y="235" text-anchor="middle" class="v-small">403</text>
+        <rect x="650" y="190" width="130" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="715" y="214" text-anchor="middle">DB</text>
+        <text x="715" y="235" text-anchor="middle" class="v-small">RLS が効く</text>
+        <path d="M300,218 H326" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M460,218 H486" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M620,218 H646" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="170" y="284" width="130" height="36" rx="6" class="v-box v-muted"/>
+        <text x="235" y="307" text-anchor="middle" class="v-small">WebSocket の購読</text>
+        <rect x="330" y="284" width="130" height="36" rx="6" class="v-box v-muted"/>
+        <text x="395" y="307" text-anchor="middle" class="v-small">検索</text>
+        <rect x="490" y="284" width="130" height="36" rx="6" class="v-box v-muted"/>
+        <text x="555" y="307" text-anchor="middle" class="v-small">通知</text>
+        <path d="M235,284 V260" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M395,284 V260" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M555,284 V260" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+      </svg>
+      <figcaption>先の段で拒否したら後の段は見ない。3〜5 段は 1 つの関数にまとめ、どの経路もそこを通る</figcaption>
+    </figure>
     <pre class="mermaid">flowchart TD
   Q["チャンネルを読みたい"] --> J{"参加している?"}
   J -- "はい" --> OK["読める"]
@@ -388,6 +943,31 @@
       <li data-frag><strong>エクスポート</strong>：ワークスペースのデータを書き出す。プライベートチャンネルや DM を含むものは上位のプランだけ。</li>
       <li data-frag><strong>削除の流れ</strong>：論理削除で即座に見えなくし、本文を消す。行は非同期の Worker が物理削除する。バックアップの期限が、削除の最終的な期限になる。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="削除の 3 段階を時間の軸に並べる。1 すぐに見えなくなり、本文を消して tombstone を残す。配信・検索・ファイルからも消える。2 保持の Worker が毎日、行を物理削除する。3 バックアップが 35 日で消える。合計で最長 45 日、ワークスペースの削除は最長 75 日。リーガルホールドの対象は 2 の物理削除をせず、別のテーブルに残す">
+        <rect x="20" y="30" width="240" height="60" rx="6" class="v-box v-accent"/>
+        <text x="140" y="55" text-anchor="middle" class="v-strong">① すぐ見えなくなる</text>
+        <text x="140" y="77" text-anchor="middle" class="v-small">本文を消し、tombstone を残す</text>
+        <rect x="280" y="30" width="240" height="60" rx="6" class="v-box"/>
+        <text x="400" y="55" text-anchor="middle" class="v-strong">② 行を物理削除</text>
+        <text x="400" y="77" text-anchor="middle" class="v-small">保持の Worker（毎日）</text>
+        <rect x="540" y="30" width="240" height="60" rx="6" class="v-box v-muted"/>
+        <text x="660" y="55" text-anchor="middle" class="v-strong">③ バックアップから消える</text>
+        <text x="660" y="77" text-anchor="middle" class="v-small">35 日で自動的に</text>
+        <line x1="30" y1="130" x2="780" y2="130" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M140,90 V122 M400,90 V122 M660,90 V122" class="v-line v-dash"/>
+        <circle cx="140" cy="130" r="7" class="v-dot"/>
+        <circle cx="400" cy="130" r="7" class="v-dot"/>
+        <circle cx="660" cy="130" r="7" class="v-dot"/>
+        <text x="140" y="156" text-anchor="middle" class="v-small">配信・検索・ファイルからも消す</text>
+        <text x="530" y="122" text-anchor="middle" class="v-label">35 日</text>
+        <path d="M140,176 V184 H660 V176" class="v-line v-accent"/>
+        <text x="400" y="206" text-anchor="middle" class="v-accent v-strong">合計で最長 45 日（ワークスペースの削除は最長 75 日）</text>
+        <rect x="20" y="230" width="760" height="40" rx="6" class="v-box v-warn"/>
+        <text x="400" y="255" text-anchor="middle">リーガルホールドの対象は ② をしない。画面からは消えても、別のテーブルに残す</text>
+      </svg>
+      <figcaption>利用者にはすぐ消え、行は後で物理削除する。バックアップの期限が、削除の最終的な期限になる</figcaption>
+    </figure>
     <p>日本の個人情報保護法では、ワークスペースの中身は顧客から委託を受けて扱うデータ、アカウントの情報は自ら取得するデータ、という整理で設計しています。</p>
     <div class="callout warn"><span class="label">法務の確認待ち</span>全データのエクスポートで、メンバーへ自動で通知しないこと（本家と同じ既定案）が、個人情報保護法の扱いとして問題ないか。確認が済むまで E8 の <code>workspace-export</code> の spec を承認しません。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0019-data-retention-and-deletion.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/security.md">security.md</a> の 13〜14 節、intent.md の Open questions。</div>
@@ -517,6 +1097,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
 </body>
 </html>

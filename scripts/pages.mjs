@@ -73,7 +73,7 @@ function shell({ out, title, description, body, script = '' }) {
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="${esc(description)}">
 <link rel="icon" href="${up}docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="${up}docs/primer/assets/primer.css">
+<link rel="stylesheet" href="${up}docs/primer/assets/primer.css?v=20261219">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }

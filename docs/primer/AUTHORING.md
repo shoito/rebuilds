@@ -20,6 +20,7 @@
 - ページを足したら `npm run sitemap` で `sitemap.xml` を作り直す（`npm run check` が古さを確かめる）。
 - 読み手の 3 段（5 分で読む要点・20〜30 分の本文・エキスパート向けの設計の判断の地図）は、資料と同じディレクトリの `summary.json` から `npm run pages` で作る。資料には `<!-- generated:audience -->`・`<!-- generated:summary -->`・`<!-- generated:decisions -->` の 3 つの区切り（閉じは `<!-- /generated:… -->`）を置き、その間は手で編集しない。形と生成は `scripts/summaries.mjs`、決定は [ADR-0010](../decisions/0010-primer-reader-levels.md) にある。1 つの題材だけを作り直すときは `node scripts/summaries.mjs <題材>` を使う。
 - 用語集（`dl.glossary`）を変えたら `npm run pages` で用語の索引（`docs/glossary/`）を作り直す。`docs/patterns.md`・`docs/agents.md` を変えたときも同じ（`npm run check` が古さを確かめる）。
+- 共通の CSS・JS は `?v=<日付>` を付けて読む。`primer.css`・`primer.js` を変えたら、全資料と `scripts/pages.mjs` の日付を揃えて上げる（古いキャッシュで図が崩れないように）。
 - favicon は共通の `docs/primer/assets/favicon.svg` を相対パスで読む。
 - 外部から読むのは、このタグと、共通の JS が読む Mermaid（jsdelivr）だけにする。画像は使わず、図は Mermaid かインラインの SVG にする。
 - 本文は日本語で書く。短い文で、です・ます調にする。識別子とコードはそのまま。
@@ -50,7 +51,7 @@
 <meta name="description" content="…">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
 </head>
 <body>
 <main>
@@ -59,7 +60,7 @@
   <section class="s" id="…"><h2>…</h2>…</section>
   …
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
 </body>
 </html>
 ```
@@ -117,7 +118,12 @@ Mermaid は流れと関係の図に向く。次のものは、手描きの SVG�
   - 囲い（境界・領域）：`rect.v-zone`（点線）。
   - 線：`path.v-line`／`line.v-line`。色は箱と同じクラス、`v-dash`（点線）・`v-thick`（太線）。矢印は `marker-end="url(#v-arrow)"`（色付きは `#v-arrow-accent`・`#v-arrow-ok`・`#v-arrow-ng`・`#v-arrow-warn`）。共通の JS が定義する。
   - 文字：既定は 14px。`v-title`（見出し）・`v-label`（線の説明）・`v-small`（注記）・`v-mono`（コード）・`v-strong`。色は `text.v-accent` など。
+  - 揃え：`v-mid`（中央）・`v-end`（右）。
   - 番号の丸：`circle.v-badge` と `text.v-badge-text`。点は `circle.v-dot`、× は `path.v-cross`。
+- 座標の目安：外側の余白 20、箱の高さは 44（1 行）か 56（2 行）、角は `rx="6"`。1 行の箱の文字は上端 + 27、2 行は上端 + 24 と + 44。箱の幅は和文 1 字 14px・英数字 1 字 7.5px で見積もり、左右に 24px 以上の余白を足す。
+- 矢印の付いた線は 1 区間を 1 要素にする（`M… M…` とまとめると、矢印が最後の区間にしか付かない）。
+- 段で変わる値を、同じ位置の文字で上書きしない（検査は全部の段を重ねて調べる）。新しい値は別の位置に箱を足して見せる。
+- 比べる図は、左右に同じ並びの板（`v-box v-ng` と `v-box v-ok`）を置き、結論を下の 1 行に書く。
 - 文字は 12px より小さくしない。1 つの箱の文字は 2 行まで。箱は文字に合わせて広げる。
 - 1 枚に置く箱は 12 個までにする。多くなるなら 2 枚に分けるか、`viz-steps` で段に分ける。
 - `role="img"` と、図の中身を文で言い換えた `aria-label` を必ず付ける。`figcaption` に、図から読み取ってほしいことを 1 文で書く。
