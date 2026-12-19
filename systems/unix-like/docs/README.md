@@ -1,0 +1,21 @@
+# UNIX 系 OS の設計ドキュメント
+
+入口。このリポジトリには設計の文書だけを置き、実装はこの題材の開発リポジトリで行う（[リポジトリ共通の ADR-0005](../../../docs/decisions/0005-design-record-repository.md)）。
+
+| 文書 | 内容 | 持ち主 |
+| --- | --- | --- |
+| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L3）、出典 | PM |
+| [architecture/](architecture/README.md) | 全体像、本家の形と意図した違い、規模の段階（S1〜S3）、費用のモデル、非機能要件、技術スタック、主な決定、リスク、領域の文書の計画、Epic | Dev |
+| [decisions/](decisions/README.md) | ADR の一覧 | Dev |
+| [quality.md](quality.md) | 品質戦略、リスク、POSIX の適合の試験、Linux との差分の試験、落ちても壊れないことの試験（電源断の注入）、性質ベーステスト、テスト計画 | QA |
+| [roadmap.md](roadmap.md) | Epic と Story、エージェントに任せないこと、延期の一覧 | PM |
+| [runbooks/](runbooks/README.md) | SLI と SLO、リリースと切り戻し、アラートと手順、パニックの調べ方、ディスクの破損からの回復 | Ops |
+
+これから作る文書（まだない）：
+
+| 文書 | 内容 | 持ち主 |
+| --- | --- | --- |
+| `architecture/` の領域の文書 | [architecture/README.md](architecture/README.md) の 7 節の各行 | Dev |
+| `architecture/design-log.md` | 決めた経緯 | Dev |
+| `architecture/data-model.md`・`architecture/data-model/` | ディスクの上の形と、カーネルの主な表（プロセスの表、ページの表、ファイルの表）の正本 | Dev |
+| `primer/index.html` | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） | Dev |
