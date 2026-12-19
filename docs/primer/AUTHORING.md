@@ -90,6 +90,8 @@
 | 確認の問い | `<div class="quiz" data-answer="2"><p class="q">…</p><div class="opts"><button>…</button>…</div><p class="why">…</p></div>` | 誤解しやすい点の確認。`data-answer` は 1 から数える |
 | スライドで順に出す | 要素に `data-frag` | スライド表示で → を押すたびに出る |
 | 図 | `<pre class="mermaid">…</pre>` | 流れ・構成・ER |
+| 手描きの図 | `<figure class="diagram"><svg class="viz" viewBox="0 0 800 H" role="img" aria-label="…">…</svg><figcaption>…</figcaption></figure>` | 概念の絵、前後の比較、データの形、時間の流れ（下の「手描きの SVG」） |
+| 順に動く図 | `<figure class="diagram viz-steps">` の SVG の中で `<g data-step="2">`、図の下に `<ol class="viz-cap"><li>…</li></ol>` | 1 段ずつ進む流れ。前・次・再生のボタンが付き、スライドでは → で進む |
 | 囲み | `<div class="callout">`、`callout key`（要点）、`callout warn`（注意） | 要点・注意 |
 | カード | `<div class="cards"><div class="card"><h3>…</h3><p>…</p></div></div>` | 並列の概念 |
 | 比較 | `<div class="compare"><div class="bad">…</div><div class="good">…</div></div>` | 良い例と悪い例 |
@@ -97,6 +99,30 @@
 
 - 確認の問いは、資料全体で 3〜6 個。
 - Mermaid の `erDiagram` では、属性名に `pk`・`fk`・`uk` を使わない（パーサーが拒む）。
+
+## 手描きの SVG
+
+Mermaid は流れと関係の図に向く。次のものは、手描きの SVG（`svg.viz`）で描く。
+
+- 概念の絵：仕組みを 1 枚で見せる（台帳の 2 列、索引の木、リングの上の配置など）。
+- 前後・良し悪しの比較：同じ絵を 2 つ並べ、違うところだけ色を変える。
+- データの形：ビットの配分、キーの並び、時間の軸の上の区間。
+- 時間の流れ：何が、どの順に起きるか。`viz-steps` で 1 段ずつ見せる。
+
+書き方：
+
+- `viewBox` の幅は 800 を基本にする（狭い図は 640）。座標は 1 単位 = 1px で考える。
+- 色はクラスで付け、色の値を直接書かない。テーマの変数に従うため。
+  - 箱：`rect.v-box`、色は `v-accent`（主役）・`v-ok`（正しい・選んだ）・`v-warn`（注意）・`v-ng`（誤り・失敗）・`v-muted`（脇役）を重ねる。枠を太くするのは `v-strong`。
+  - 囲い（境界・領域）：`rect.v-zone`（点線）。
+  - 線：`path.v-line`／`line.v-line`。色は箱と同じクラス、`v-dash`（点線）・`v-thick`（太線）。矢印は `marker-end="url(#v-arrow)"`（色付きは `#v-arrow-accent`・`#v-arrow-ok`・`#v-arrow-ng`・`#v-arrow-warn`）。共通の JS が定義する。
+  - 文字：既定は 14px。`v-title`（見出し）・`v-label`（線の説明）・`v-small`（注記）・`v-mono`（コード）・`v-strong`。色は `text.v-accent` など。
+  - 番号の丸：`circle.v-badge` と `text.v-badge-text`。点は `circle.v-dot`、× は `path.v-cross`。
+- 文字は 12px より小さくしない。1 つの箱の文字は 2 行まで。箱は文字に合わせて広げる。
+- 1 枚に置く箱は 12 個までにする。多くなるなら 2 枚に分けるか、`viz-steps` で段に分ける。
+- `role="img"` と、図の中身を文で言い換えた `aria-label` を必ず付ける。`figcaption` に、図から読み取ってほしいことを 1 文で書く。
+- `viz-steps` では、段 1 に土台（登場する箱）を置き、段 2 から 1 つずつ動きを足す。段は 3〜7 にする。各段の説明を `viz-cap` に書く（段の数と同じ数）。
+- `npm run check` が、文字が箱や図の外にはみ出していないか、文字どうしが重なっていないかを、ブラウザで描いて確かめる（`scripts/svg.mjs`。文字の幅がフォントに依存するため、CI では行わない）。
 
 ## リンク
 

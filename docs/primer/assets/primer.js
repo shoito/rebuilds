@@ -121,6 +121,64 @@
     return api;
   });
 
+  // Shared arrow markers for hand-drawn SVGs (<svg class="viz">): marker-end="url(#v-arrow)" etc.
+  if ($('svg.viz')) {
+    const kinds = { 'v-arrow': 'var(--muted)', 'v-arrow-accent': 'var(--accent)', 'v-arrow-ok': 'var(--ok)', 'v-arrow-ng': 'var(--ng)', 'v-arrow-warn': 'var(--warn)' };
+    const defs = Object.entries(kinds).map(([id, c]) =>
+      `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:${c}"/></marker>`).join('');
+    document.body.insertAdjacentHTML('beforeend', `<svg class="viz-defs" aria-hidden="true" width="0" height="0"><defs>${defs}</defs></svg>`);
+  }
+
+  // Step-by-step SVG: <figure class="diagram viz-steps"><svg class="viz">…<g data-step="2">…</g></svg>
+  // <ol class="viz-cap"><li>step 1</li>…</ol></figure>. Shares the stepper API, so slides advance it too.
+  $$('figure.viz-steps').forEach((box) => {
+    const parts = $$('[data-step]', box).filter((el) => el.closest('svg'));
+    const caps = $$(':scope > ol.viz-cap > li', box);
+    const n = Math.max(caps.length, ...parts.map((el) => Number(el.dataset.step) || 1));
+    if (n < 2) return;
+    let i = 0;
+    let timer = null;
+    const nav = document.createElement('div');
+    nav.className = 'nav';
+    nav.innerHTML = '<button class="btn" data-s="prev">← 前</button><button class="btn" data-s="next">次 →</button><button class="btn" data-s="play">▶ 再生</button><button class="btn" data-s="all">全部</button><span></span>';
+    box.append(nav);
+    const label = $('span', nav);
+    const playBtn = $('[data-s="play"]', nav);
+    const stop = () => { clearInterval(timer); timer = null; playBtn.textContent = '▶ 再生'; };
+    const paint = () => {
+      parts.forEach((el) => {
+        const k = Number(el.dataset.step) - 1;
+        el.classList.toggle('later', k > i);
+        el.classList.toggle('now', k === i && i > 0);
+      });
+      caps.forEach((li, k) => { li.classList.toggle('on', k <= i); li.classList.toggle('cur', k === i); });
+      label.textContent = `${i + 1} / ${n}`;
+    };
+    const api = {
+      box,
+      done: () => i >= n - 1,
+      next: () => { if (i < n - 1) { i++; paint(); } },
+      prev: () => { if (i > 0) { i--; paint(); } },
+      reset: () => { stop(); i = 0; paint(); },
+      finish: () => { stop(); i = n - 1; paint(); },
+    };
+    nav.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.s === 'next') { stop(); api.next(); }
+      if (b.dataset.s === 'prev') { stop(); api.prev(); }
+      if (b.dataset.s === 'all') api.finish();
+      if (b.dataset.s === 'play') {
+        if (timer) { stop(); return; }
+        if (api.done()) { i = 0; paint(); }
+        playBtn.textContent = '❚❚ 止める';
+        timer = setInterval(() => { api.next(); if (api.done()) stop(); }, 1600);
+      }
+    });
+    paint();
+    steppers.push(api);
+  });
+
   // Declared before tabs: selecting the first tab renders Mermaid
   const mermaidBlocks = $$('pre.mermaid');
   mermaidBlocks.forEach((b) => { b.dataset.src = b.textContent; });

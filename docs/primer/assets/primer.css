@@ -269,3 +269,52 @@ body.slides .doc-only { display: none; }
 /* Keep the generated SVG text readable on narrow screens; the figure scrolls sideways instead. */
 .diagram svg.summary-map { min-width: 620px; }
 .diagram svg.decision-map { min-width: 680px; }
+
+/* Hand-drawn SVG kit: <svg class="viz">. Colors follow the theme variables. */
+.viz-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.diagram svg.viz { min-width: 560px; font-family: var(--font); }
+svg.viz text { fill: var(--text); font-size: 14px; }
+svg.viz .v-title { font-size: 15px; font-weight: 700; }
+svg.viz .v-small { font-size: 12px; fill: var(--muted); }
+svg.viz .v-label { font-size: 13px; fill: var(--muted); }
+svg.viz .v-mono { font-family: var(--mono); font-size: 13px; }
+svg.viz .v-strong { font-weight: 700; }
+svg.viz text.v-accent { fill: var(--accent-strong); }
+svg.viz text.v-ok { fill: var(--ok); }
+svg.viz text.v-ng { fill: var(--ng); }
+svg.viz text.v-warn { fill: var(--warn); }
+svg.viz .v-box { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
+svg.viz .v-box.v-accent { fill: var(--accent-soft); stroke: var(--accent); }
+svg.viz .v-box.v-ok { fill: var(--ok-soft); stroke: var(--ok); }
+svg.viz .v-box.v-warn { fill: var(--warn-soft); stroke: var(--warn); }
+svg.viz .v-box.v-ng { fill: var(--ng-soft); stroke: var(--ng); }
+svg.viz .v-box.v-muted { fill: var(--surface-2); stroke: var(--border); }
+svg.viz .v-box.v-strong { stroke-width: 2.2; }
+svg.viz .v-zone { fill: none; stroke: var(--border); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg.viz .v-line { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+svg.viz .v-line.v-accent { stroke: var(--accent); }
+svg.viz .v-line.v-ok { stroke: var(--ok); }
+svg.viz .v-line.v-ng { stroke: var(--ng); }
+svg.viz .v-line.v-warn { stroke: var(--warn); }
+svg.viz .v-line.v-dash { stroke-dasharray: 6 4; }
+svg.viz .v-line.v-thick { stroke-width: 3; }
+svg.viz .v-dot { fill: var(--accent); }
+svg.viz .v-dot.v-ok { fill: var(--ok); }
+svg.viz .v-dot.v-ng { fill: var(--ng); }
+svg.viz .v-dot.v-warn { fill: var(--warn); }
+svg.viz .v-badge { fill: var(--accent); }
+svg.viz .v-badge-text { fill: #fff; font-size: 12px; font-weight: 700; }
+svg.viz .v-cross { stroke: var(--ng); stroke-width: 3; stroke-linecap: round; }
+
+/* Step-by-step SVG: later steps fade out, the current step is outlined. */
+.viz-steps [data-step] { transition: opacity .35s; }
+.viz-steps [data-step].later { opacity: .07; }
+.viz-steps [data-step].now .v-box,
+.viz-steps [data-step].now .v-line { filter: drop-shadow(0 0 3px var(--accent)); }
+.viz-steps .viz-cap { text-align: left; margin: 8px 0 0; padding-left: 1.6em; font-size: .92em; }
+.viz-steps .viz-cap li { opacity: .35; transition: opacity .2s; }
+.viz-steps .viz-cap li.on { opacity: 1; }
+.viz-steps .viz-cap li.cur { font-weight: 600; }
+.viz-steps .viz-cap li.cur::marker { color: var(--accent); }
+.viz-steps .nav { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 10px; font-size: .88em; color: var(--muted); }
+@media print { .viz-steps [data-step].later { opacity: 1; } .viz-steps .nav { display: none; } }

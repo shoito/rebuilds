@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import puppeteer from 'puppeteer-core';
 import { lineOf, read } from './lib.mjs';
 
-const CHROME_CANDIDATES = [
+export const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome',

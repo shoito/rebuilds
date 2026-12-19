@@ -113,6 +113,12 @@ if (!noMermaid) {
   problems.push(...(await mermaidProblems([...md, ...html])));
 }
 
+// 7. Layout of inline SVG figures: text inside its box and the viewBox, no overlaps (scripts/svg.mjs).
+if (!noMermaid) {
+  const { svgProblems } = await import('./svg.mjs');
+  problems.push(...(await svgProblems(html)));
+}
+
 for (const p of problems) console.error(p);
 console.error(problems.length ? `\n${problems.length} problem(s)` : `ok: ${targets.length} file(s) checked`);
 process.exit(problems.length ? 1 : 0);
