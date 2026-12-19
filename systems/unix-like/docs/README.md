@@ -12,10 +12,5 @@
 | [runbooks/](runbooks/README.md) | SLI と SLO、リリースと切り戻し、アラートと手順、パニックの調べ方、ディスクの破損からの回復 | Ops |
 | [architecture/](architecture/README.md) の領域の文書 | 7 節の 16 の領域（起動、メモリ、プロセス、システムコール、シグナル、ファイルシステム、装置、端末、マルチコア、ネットワーク、セキュリティ、ユーザーランド、観測、リリース、適合の試験、容量） | Dev |
 | [architecture/design-log.md](architecture/design-log.md) | 決めた経緯 | Dev |
-
-これから作る文書（まだない）：
-
-| 文書 | 内容 | 持ち主 |
-| --- | --- | --- |
-| `architecture/data-model.md`・`architecture/data-model/` | ディスクの上の形と、カーネルの主な表（プロセスの表、ページの表、ファイルの表）の正本 | Dev |
-| `primer/index.html` | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） | Dev |
+| [architecture/data-model.md](architecture/data-model.md)・[data-model/](architecture/data-model/on-disk-filesystem.md) | ディスクの上の形、カーネルの主な表、ホストの記録の正本 | Dev |
+| [primer/index.html](primer/index.html) | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） | Dev |
