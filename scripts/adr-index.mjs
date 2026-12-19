@@ -2,7 +2,7 @@
 // Usage: node scripts/adr-index.mjs [--check]
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ADR_FILE, adrTitle, frontmatter, listFiles, read, root } from './lib.mjs';
+import { ADR_FILE, adrTitle, frontmatter, isMain, listFiles, read, root } from './lib.mjs';
 
 const START = '<!-- adr-index:start -->';
 const END = '<!-- adr-index:end -->';
@@ -40,7 +40,7 @@ export function adrIndexProblems({ fix = false } = {}) {
   return problems;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const check = process.argv.includes('--check');
   const problems = adrIndexProblems({ fix: !check });
   for (const p of problems) console.error(p);

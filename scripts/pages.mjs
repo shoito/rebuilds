@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked } from 'marked';
-import { listFiles, read, root } from './lib.mjs';
+import { isMain, listFiles, read, root } from './lib.mjs';
 import { summaryPages } from './summaries.mjs';
 
 const SITE = 'https://shoito.github.io/rebuilds/';
@@ -243,7 +243,7 @@ export function pagesProblems() {
     .map(([out]) => `${out}:1: out of date with its source; run \`npm run pages\``);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   for (const [out, html] of pages()) {
     mkdirSync(path.dirname(path.join(root, out)), { recursive: true });
     writeFileSync(path.join(root, out), html);
