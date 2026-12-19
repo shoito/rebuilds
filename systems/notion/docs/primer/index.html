@@ -23,7 +23,7 @@
 <meta name="description" content="Notion の再構築の設計の文書を読む前に知っておくとよい、ブロックのモデル・データベース・CRDT の共同編集・権限の継承・シャーディングの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -119,12 +119,42 @@
   <section class="s" id="blocks">
     <h2>すべてはブロック</h2>
     <p>段落 1 つ、見出し 1 つ、画像 1 つが、それぞれ 1 つの<a class="t" href="#g-block">ブロック</a>です。<strong>ページもブロックの一種</strong>で、データベースの行もページです。どれも同じ表に、同じ形で入ります。</p>
-    <pre class="mermaid">flowchart TD
-  P["page: 議事録"] --> H["heading_1: 決定事項"]
-  P --> L["bulleted_list_item: 予算を承認"]
-  L --> L2["paragraph: 補足（インデントした子）"]
-  P --> C["page: 子ページ"]
-  C --> X["to_do: 資料を送る"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="ページ「議事録」の下に、見出し、箇条書き、子ページが並ぶ。箇条書きの下にインデントした段落、子ページの下に ToDo がある。親から子へは content の矢印、子から親へは parent_id の点線の矢印。点線の囲いは、同じ page_id を持つブロックのまとまりで、議事録と子ページの 2 つに分かれる">
+        <rect x="24" y="10" width="420" height="316" rx="8" class="v-zone"/>
+        <text x="36" y="312" class="v-small">page_id = 議事録</text>
+        <rect x="480" y="100" width="296" height="226" rx="8" class="v-zone"/>
+        <text x="492" y="122" class="v-small">page_id = 子ページ</text>
+        <rect x="130" y="24" width="200" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="230" y="48" class="v-mid v-strong">議事録</text>
+        <text x="230" y="68" class="v-mid v-mono">page</text>
+        <rect x="40" y="140" width="150" height="56" rx="6" class="v-box"/>
+        <text x="115" y="164" class="v-mid">決定事項</text>
+        <text x="115" y="184" class="v-mid v-mono">heading_1</text>
+        <rect x="230" y="140" width="180" height="56" rx="6" class="v-box"/>
+        <text x="320" y="164" class="v-mid">予算を承認</text>
+        <text x="320" y="184" class="v-mid v-mono">bulleted_list_item</text>
+        <rect x="230" y="250" width="180" height="56" rx="6" class="v-box"/>
+        <text x="320" y="274" class="v-mid">補足（インデント）</text>
+        <text x="320" y="294" class="v-mid v-mono">paragraph</text>
+        <rect x="500" y="140" width="180" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="590" y="164" class="v-mid v-strong">子ページ</text>
+        <text x="590" y="184" class="v-mid v-mono">page</text>
+        <rect x="500" y="250" width="180" height="56" rx="6" class="v-box"/>
+        <text x="590" y="274" class="v-mid">資料を送る</text>
+        <text x="590" y="294" class="v-mid v-mono">to_do</text>
+        <path d="M200,80 V108 H115 V136" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M260,80 V108 H300 V136" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M330,52 H590 V136" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="460" y="44" class="v-mid v-label">content（子の並び）</text>
+        <path d="M300,196 V246" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M570,196 V246" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M360,250 V200" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <path d="M630,250 V200" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <text x="640" y="230" class="v-label v-accent">parent_id</text>
+      </svg>
+      <figcaption>ページもブロック。下向きの content と上向きの parent_id を両方持ち、page_id でページごとにまとまる</figcaption>
+    </figure>
     <ul>
       <li data-frag><code>content</code>：子の ID の並び（下向き）。表示の順を決めます。</li>
       <li data-frag><code>parent_id</code>：親の ID（上向き）。権限の継承と、ゴミ箱からの戻し先に使います。</li>
@@ -137,6 +167,36 @@
   <section class="s" id="workspace">
     <h2>ワークスペース・チームスペース・メンバーとゲスト</h2>
     <p><a class="t" href="#g-workspace">ワークスペース</a>は会社やチームの単位で、テナントの境界です。その中を<a class="t" href="#g-teamspace">チームスペース</a>（部署やプロジェクト）と、各人の<strong>プライベート</strong>の領域に分けます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="ワークスペースの囲いの中に、チームスペース「開発」「営業」と、本人だけのプライベートの領域がある。メンバーはワークスペースに所属する。ゲストと連携は外にいて、共有されたページ「仕様書」とその子孫だけに届く">
+        <rect x="20" y="20" width="580" height="240" rx="8" class="v-zone"/>
+        <text x="32" y="42" class="v-small">ワークスペース（テナントの境界）</text>
+        <rect x="40" y="60" width="170" height="56" rx="6" class="v-box"/>
+        <text x="125" y="84" class="v-mid">チームスペース</text>
+        <text x="125" y="104" class="v-mid v-small">開発</text>
+        <rect x="230" y="60" width="170" height="56" rx="6" class="v-box"/>
+        <text x="315" y="84" class="v-mid">チームスペース</text>
+        <text x="315" y="104" class="v-mid v-small">営業</text>
+        <rect x="420" y="60" width="160" height="56" rx="6" class="v-box v-muted"/>
+        <text x="500" y="84" class="v-mid">プライベート</text>
+        <text x="500" y="104" class="v-mid v-small">本人だけ</text>
+        <rect x="40" y="150" width="170" height="44" rx="6" class="v-box v-accent"/>
+        <text x="125" y="177" class="v-mid">ページ「仕様書」</text>
+        <path d="M125,116 V146" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="640" y="60" width="140" height="44" rx="6" class="v-box v-ok"/>
+        <text x="710" y="87" class="v-mid">メンバー</text>
+        <rect x="640" y="150" width="140" height="44" rx="6" class="v-box v-warn"/>
+        <text x="710" y="177" class="v-mid">ゲスト</text>
+        <rect x="640" y="210" width="140" height="44" rx="6" class="v-box v-warn"/>
+        <text x="710" y="237" class="v-mid">連携（bot）</text>
+        <path d="M640,82 H604" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M640,172 H214" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <text x="430" y="164" class="v-mid v-label">共有されたページとその子孫だけ</text>
+        <path d="M640,232 H125 V198" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+        <text x="430" y="224" class="v-mid v-label">明示的に共有されたページだけ</text>
+      </svg>
+      <figcaption>メンバーは中に所属し、ゲストと連携は外から共有されたページにだけ入る</figcaption>
+    </figure>
     <table>
       <tr><th>人</th><th>どう参加するか</th><th>見えるもの</th></tr>
       <tr><td>所有者・メンバー</td><td>ワークスペースに所属する</td><td>チームスペースと、共有されたページ</td></tr>
@@ -150,6 +210,27 @@
   <section class="s" id="editor">
     <h2>ブロックのエディタとリッチテキスト</h2>
     <p>Word のような「1 枚の長い文書」ではなく、<strong>ブロックが縦に並んだ一覧</strong>を編集します。Enter でブロックが分かれ、行頭の Backspace で前のブロックとつながり、ドラッグでブロックごと動きます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 210" role="img" aria-label="画面には「会議は 明日 @メンバー M」と出ている。保存の形は 3 つのスパンの配列：装飾なしの「会議は」、太字の「明日」、メンションの 1 文字。メンションはタイトルを持たず、表示のたびに ID から引く">
+        <text x="20" y="57" class="v-label">画面</text>
+        <rect x="100" y="30" width="600" height="44" rx="6" class="v-box"/>
+        <text x="130" y="57">会議は</text>
+        <text x="186" y="57" class="v-strong">明日</text>
+        <text x="228" y="57" class="v-accent">@メンバー M</text>
+        <text x="20" y="143" class="v-label">保存</text>
+        <rect x="100" y="110" width="600" height="56" rx="4" class="v-box v-accent"/>
+        <path d="M300,110 V166 M500,110 V166" class="v-line v-accent"/>
+        <text x="200" y="134" class="v-mid">会議は</text>
+        <text x="200" y="154" class="v-mid v-small">装飾なし</text>
+        <text x="400" y="134" class="v-mid v-strong">明日</text>
+        <text x="400" y="154" class="v-mid v-mono">bold</text>
+        <text x="600" y="134" class="v-mid v-mono">‣</text>
+        <text x="600" y="154" class="v-mid v-mono">mention: user の ID</text>
+        <path d="M400,74 V106" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="400" y="194" class="v-mid v-small">装飾が同じ範囲が 1 つのスパン。メンションはタイトルを持たず、表示のたびに ID から引く</text>
+      </svg>
+      <figcaption>1 ブロックのテキストは、スパンの配列。だから読めない人にメンション先のタイトルが漏れない</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="リッチテキスト"><p>1 ブロックのテキストは、<a class="t" href="#g-span">スパン</a>の配列で持ちます。装飾（太字・色・リンク）が同じ範囲が 1 つのスパンです。</p>
 <pre><code>[ { "text": "会議は " },
@@ -165,14 +246,50 @@
   <section class="s" id="databases">
     <h2>データベース：行はページ、見え方はビュー</h2>
     <p>Notion のデータベースは、表計算というより「型付きのプロパティを持つページの集まり」です。</p>
-    <pre class="mermaid">flowchart LR
-  P["ページ"] --> D["データベース"]
-  D --> S["データソース<br>(スキーマ)"]
-  S --> R["行 = ページ"]
-  R --> B["行の本文のブロック"]
-  D --> V["ビュー<br>(表・ボードなど)"]
-  V -- "1 つを指す" --> S
-  L["リンクドビュー<br>(別のページ)"] -- "元を指す" --> S</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="左にデータベース、表ビュー、ボードビュー、別のページのリンクドビュー。どれもまん中のデータソースを指す。データソースは、名前・状態・期限の列（スキーマ）と、設計・実装・試験の 3 行を持つ。右は、行の 1 つを開いたページで、本文のブロックを持つ">
+        <rect x="40" y="30" width="180" height="56" rx="6" class="v-box"/>
+        <text x="130" y="54" class="v-mid">データベース</text>
+        <text x="130" y="74" class="v-mid v-small">タイトル・置き場所</text>
+        <rect x="40" y="130" width="180" height="44" rx="6" class="v-box"/>
+        <text x="130" y="157" class="v-mid">表ビュー</text>
+        <rect x="40" y="190" width="180" height="44" rx="6" class="v-box"/>
+        <text x="130" y="217" class="v-mid">ボードビュー</text>
+        <rect x="40" y="250" width="180" height="56" rx="6" class="v-box v-muted"/>
+        <text x="130" y="274" class="v-mid">リンクドビュー</text>
+        <text x="130" y="294" class="v-mid v-small">別のページに置く</text>
+        <rect x="300" y="30" width="280" height="270" rx="8" class="v-box v-accent"/>
+        <text x="440" y="56" class="v-mid v-title">データソース</text>
+        <rect x="320" y="72" width="240" height="128" rx="4" class="v-box"/>
+        <path d="M320,104 H560 M320,136 H560 M320,168 H560 M400,72 V200 M480,72 V200" class="v-line"/>
+        <text x="360" y="93" class="v-mid v-strong">名前</text>
+        <text x="440" y="93" class="v-mid v-strong">状態</text>
+        <text x="520" y="93" class="v-mid v-strong">期限</text>
+        <text x="360" y="125" class="v-mid">設計</text>
+        <text x="440" y="125" class="v-mid">進行中</text>
+        <text x="520" y="125" class="v-mid v-mono">9/30</text>
+        <text x="360" y="157" class="v-mid">実装</text>
+        <text x="440" y="157" class="v-mid">未着手</text>
+        <text x="520" y="157" class="v-mid v-mono">10/15</text>
+        <text x="360" y="189" class="v-mid">試験</text>
+        <text x="440" y="189" class="v-mid">未着手</text>
+        <text x="520" y="189" class="v-mid v-mono">10/31</text>
+        <text x="440" y="232" class="v-mid v-small">列の名前と型 = スキーマ</text>
+        <text x="440" y="254" class="v-mid v-small">行は数十万になることもある</text>
+        <rect x="620" y="96" width="160" height="56" rx="6" class="v-box v-ok"/>
+        <text x="700" y="120" class="v-mid">設計</text>
+        <text x="700" y="140" class="v-mid v-small">本文のブロック</text>
+        <text x="700" y="176" class="v-mid v-label">1 行 = 1 ページ</text>
+        <path d="M220,58 H296" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="258" y="50" class="v-mid v-label">持つ</text>
+        <path d="M220,152 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="260" y="144" class="v-mid v-label">指す</text>
+        <path d="M220,212 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M220,278 H296" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <path d="M560,120 H616" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+      </svg>
+      <figcaption>ビューは見え方の設定だけで、データは 1 つのデータソースにある。行を開くと、それはページ</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>データベース</h3><p>タイトル・アイコン・置き場所を持つ入れ物。ページの中に置きます。</p></div>
       <div class="card" data-frag><h3><a class="t" href="#g-datasource">データソース</a></h3><p>スキーマ（プロパティの名前と型）と行を持つ。2025 年に本家でデータベースから分かれました。</p></div>
@@ -200,6 +317,39 @@
       <div data-tab="ロールアップ"><p>リレーションの先の行のプロパティを集計します（件数・合計・平均・最古の日付など）。「プロジェクトの残りのタスク数」が典型です。ロールアップのロールアップは作れません。</p></div>
       <div data-tab="数式"><p>行ごとに計算するプロパティ（本家の Formulas 2.0）。<code>prop("Tasks").map(current.prop("Status"))</code> のように、リレーションの先もたどれます。参照の深さは 15 層まで。設計では、クライアントとサーバーで同じ評価器を使い、サーバーの値を正とします。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="プロジェクト「リリース」がタスク 3 行につながり、見る人は 3 行目を読めない。左は全行で集計する場合で、残りのタスクが 3 と出て、読めない行の存在が数から漏れる。右は読める行だけで集計する場合で、2 行だけを返し、残りのタスクは 2。読めない行は件数も目印も出さない">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">全行で集計する</text>
+        <rect x="40" y="70" width="120" height="56" rx="6" class="v-box"/>
+        <text x="100" y="94" class="v-mid">リリース</text>
+        <text x="100" y="114" class="v-mid v-small">プロジェクト</text>
+        <rect x="200" y="66" width="170" height="96" rx="4" class="v-box"/>
+        <path d="M200,98 H370 M200,130 H370" class="v-line"/>
+        <text x="285" y="87" class="v-mid">設計</text>
+        <text x="285" y="119" class="v-mid">実装</text>
+        <text x="285" y="151" class="v-mid v-ng">（読めない行）</text>
+        <path d="M160,98 H196" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="40" y="184" width="330" height="44" rx="6" class="v-box"/>
+        <text x="205" y="211" class="v-mid v-ng v-strong">残りのタスク：3</text>
+        <text x="205" y="254" class="v-mid v-ng v-strong">読めない行の存在が数から漏れる</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">読める行だけで集計する</text>
+        <rect x="430" y="70" width="120" height="56" rx="6" class="v-box"/>
+        <text x="490" y="94" class="v-mid">リリース</text>
+        <text x="490" y="114" class="v-mid v-small">プロジェクト</text>
+        <rect x="590" y="66" width="170" height="64" rx="4" class="v-box"/>
+        <path d="M590,98 H760" class="v-line"/>
+        <text x="675" y="87" class="v-mid">設計</text>
+        <text x="675" y="119" class="v-mid">実装</text>
+        <text x="675" y="151" class="v-mid v-small">件数も目印も出さない</text>
+        <path d="M550,98 H586" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="430" y="184" width="330" height="44" rx="6" class="v-box"/>
+        <text x="595" y="211" class="v-mid v-ok v-strong">残りのタスク：2</text>
+        <text x="595" y="254" class="v-mid v-ok v-strong">見る人ごとに値が変わってよい</text>
+      </svg>
+      <figcaption>集計の値も中身の一部。読めない行は、数にも一覧にも入れない（ADR-0017）</figcaption>
+    </figure>
     <div class="callout warn"><span class="label">権限が絡む</span>ロールアップは「見る人が読める行だけ」で計算します。全行で計算した値を、一部の行しか読めない人に返すと、読めない行の存在や値が合計から漏れるためです。</div>
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/databases.md">databases.md</a> の 6〜8・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0015-formula-evaluation-model.md">ADR-0015</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0016-relation-edges-as-single-source.md">0016</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0017-rollups-over-readable-rows-only.md">0017</a>。</p>
   </section>
@@ -212,15 +362,104 @@
       <div data-tab="CRDT"><p><a class="t" href="#g-crdt">CRDT</a> は、どの順で操作を当てても同じ結果になるデータ構造です。文字ごとに一意の ID を振り、位置を「この ID の文字の右」と ID で指します。長いオフラインに強い反面、ページ全体を 1 つの CRDT にすると、サーバーが結果を拒否できません。</p></div>
       <div data-tab="この設計"><p><strong>テキストはブロックごとの CRDT、構造（ブロックの追加・移動・削除）とプロパティはサーバーの順序</strong>で決めます。テキストは必ず合わさり、木の不変条件と権限はサーバーで守れます。本家も 2025 年 7 月から、テキストに CRDT を使っています。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左はテキスト：端末 A と B がオフラインで別々に書き、操作を互いに送り合うと、どの順で当てても同じ文字列に収束する。サーバーは結果を拒否できない。右は構造とプロパティ：端末 1 が A を B の下へ、端末 2 が B を A の下へ移す。サーバーが着いた順に seq を振り、循環になる後着の方を取り消す">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box v-accent"/>
+        <text x="205" y="48" class="v-mid v-title">テキスト：ブロックごとの CRDT</text>
+        <rect x="40" y="70" width="130" height="56" rx="6" class="v-box"/>
+        <text x="105" y="94" class="v-mid">端末 A</text>
+        <text x="105" y="114" class="v-mid v-small">オフラインで書く</text>
+        <rect x="240" y="70" width="130" height="56" rx="6" class="v-box"/>
+        <text x="305" y="94" class="v-mid">端末 B</text>
+        <text x="305" y="114" class="v-mid v-small">同じ文を書く</text>
+        <path d="M170,90 H236" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M240,108 H174" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M105,126 V162" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M305,126 V162" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="40" y="166" width="330" height="56" rx="6" class="v-box v-ok"/>
+        <text x="205" y="190" class="v-mid">どの順で当てても同じ文字列</text>
+        <text x="205" y="210" class="v-mid v-small">サーバーは結果を拒否できない</text>
+        <text x="205" y="254" class="v-mid v-ok v-strong">長いオフラインでも入力を失わない</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box v-accent"/>
+        <text x="595" y="48" class="v-mid v-title">構造とプロパティ：サーバーの順序</text>
+        <rect x="430" y="70" width="130" height="56" rx="6" class="v-box"/>
+        <text x="495" y="94" class="v-mid">端末 1</text>
+        <text x="495" y="114" class="v-mid v-small">A を B の下へ</text>
+        <rect x="630" y="70" width="130" height="56" rx="6" class="v-box"/>
+        <text x="695" y="94" class="v-mid">端末 2</text>
+        <text x="695" y="114" class="v-mid v-small">B を A の下へ</text>
+        <path d="M495,126 V162" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="503" y="149" class="v-label v-mono">seq 1</text>
+        <path d="M695,126 V162" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="703" y="149" class="v-label v-mono">seq 2</text>
+        <rect x="430" y="166" width="330" height="56" rx="6" class="v-box v-ok"/>
+        <text x="595" y="190" class="v-mid">サーバーが着いた順に当てる</text>
+        <text x="595" y="210" class="v-mid v-small">循環になる後着の seq 2 を取り消す</text>
+        <text x="595" y="254" class="v-mid v-ok v-strong">木の規則と権限を検証できる</text>
+      </svg>
+      <figcaption>必ず合わせたいテキストは CRDT、拒否できる必要がある構造はサーバーの順序。1 つのページの中で使い分ける</figcaption>
+    </figure>
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/collaboration.md">collaboration.md</a> の 1〜3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md">ADR-0010</a>。</p>
   </section>
 
   <section class="s" id="text-crdt">
     <h2>テキストの CRDT の中身</h2>
     <p>設計は、列の CRDT に <a class="t" href="#g-fugue">Fugue</a>、書式に <a class="t" href="#g-peritext">Peritext</a> を使います。押さえる点は 4 つです。</p>
-    <pre class="mermaid">flowchart LR
-  C1["あ<br>ID A-1"] --> C2["い<br>ID A-2"] --> C3["う<br>ID B-1<br>消した墓標"] --> C4["え<br>ID A-3"]
-  OP["遅れて届いた操作<br>B-1 の右に お を入れる"] -. "目印が残っている" .-> C3</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="ブロックのテキスト「あいうえ」の各文字に ID A-1、A-2、B-1、A-3 が付いている。B が「う」を消すと、中身だけ消えて ID B-1 は墓標として残る。古いバージョンを基にした操作「B-1 の右に お を入れる」が遅れて届く。添字で指していたら「あいえお」にずれるが、ID で指しているので墓標の B-1 を目印に正しく入り、結果は「あいおえ」になる">
+        <g data-step="1">
+          <text x="40" y="48" class="v-small">ブロックのテキスト</text>
+          <rect x="40" y="60" width="360" height="60" rx="4" class="v-box"/>
+          <path d="M130,60 V120 M220,60 V120 M310,60 V120" class="v-line"/>
+          <text x="85" y="86" class="v-mid v-strong">あ</text>
+          <text x="85" y="108" class="v-mid v-mono">A-1</text>
+          <text x="175" y="86" class="v-mid v-strong">い</text>
+          <text x="175" y="108" class="v-mid v-mono">A-2</text>
+          <text x="265" y="86" class="v-mid v-strong">う</text>
+          <text x="265" y="108" class="v-mid v-mono">B-1</text>
+          <text x="355" y="86" class="v-mid v-strong">え</text>
+          <text x="355" y="108" class="v-mid v-mono">A-3</text>
+        </g>
+        <g data-step="2">
+          <path d="M252,70 L278,96 M278,70 L252,96" class="v-cross"/>
+          <text x="265" y="146" class="v-mid v-label v-ng">墓標：中身を消し、ID は残す</text>
+        </g>
+        <g data-step="3">
+          <rect x="470" y="60" width="290" height="56" rx="6" class="v-box v-accent"/>
+          <text x="615" y="84" class="v-mid">遅れて届いた操作</text>
+          <text x="615" y="104" class="v-mid v-small">B-1 の右に「お」を入れる</text>
+        </g>
+        <g data-step="4">
+          <rect x="470" y="150" width="290" height="56" rx="6" class="v-box v-ng"/>
+          <text x="615" y="174" class="v-mid v-ng">添字なら「3 文字目の後」</text>
+          <text x="615" y="194" class="v-mid v-small">消した後に当てると「あいえお」</text>
+        </g>
+        <g data-step="5">
+          <path d="M615,60 V30 H265 V56" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="40" y="240" width="450" height="60" rx="4" class="v-box"/>
+          <path d="M130,240 V300 M220,240 V300 M310,240 V300 M400,240 V300" class="v-line"/>
+          <text x="85" y="266" class="v-mid">あ</text>
+          <text x="85" y="288" class="v-mid v-mono">A-1</text>
+          <text x="175" y="266" class="v-mid">い</text>
+          <text x="175" y="288" class="v-mid v-mono">A-2</text>
+          <text x="265" y="266" class="v-mid v-small">（墓標）</text>
+          <text x="265" y="288" class="v-mid v-mono">B-1</text>
+          <text x="355" y="266" class="v-mid v-ok v-strong">お</text>
+          <text x="355" y="288" class="v-mid v-mono v-ok">A-4</text>
+          <text x="445" y="266" class="v-mid">え</text>
+          <text x="445" y="288" class="v-mid v-mono">A-3</text>
+          <text x="520" y="276" class="v-ok v-strong">→ 表示は「あいおえ」</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>各文字に <code>(replica_id, counter)</code> の ID が付く。位置は添字ではなく ID で指す。</li>
+        <li>B が「う」を消す。中身の文字は消すが、ID の B-1 は墓標として残す。</li>
+        <li>オフラインだった A の操作が遅れて届く。消す前のバージョンを基に「B-1 の右に お」と書かれている。</li>
+        <li>もし添字で「3 文字目の後」と書いていたら、消した後の「あいえ」に当てて、え の後へずれてしまう。</li>
+        <li>ID で書いてあるので、墓標の B-1 を目印に見つけ、意図どおり う と え の間に入る。</li>
+      </ol>
+      <figcaption>消した文字の ID を墓標で残すから、何か月も前のバージョンを基にした操作でも正しい場所に当たる</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>文字の ID</strong>：<code>(replica_id, counter)</code>。位置を添字でなく ID で指すので、他人の挿入でずれません。カーソルの位置も ID で送ります。</li>
       <li data-frag><strong>墓標</strong>：消した文字は中身だけ消し、ID は<a class="t" href="#g-tombstone">墓標</a>として残します。何か月も前のバージョンを基にした操作でも、アンカーの文字が見つかるようにするためです。</li>
@@ -243,15 +482,64 @@
   <section class="s" id="transactions">
     <h2>変更はトランザクションで送り、ページごとに seq を振る</h2>
     <p>クライアントは操作（ブロックの作成、プロパティの設定、テキストの挿入など）をまとめた<strong>トランザクション</strong>を送ります。サーバーは検証してから確定し、ページごとの連番 <a class="t" href="#g-seq">seq</a> を振ります。</p>
-    <div class="stepper">
-      <ol>
-        <li>打鍵を 100ms ごとにまとめ、端末の待ち行列に保存してから送る。ID（UUIDv7）はクライアントが振る。</li>
-        <li>API が、ページの <code>seq</code> の行をロックする。これがページごとの書き込みの直列化になる。</li>
-        <li>権限・値・木の不変条件を検証し、ブロック・操作のログ・<a href="../../../../docs/primer/index.html#outbox">outbox</a> を 1 つの DB トランザクションで書く。</li>
-        <li>Relay が outbox を読み、そのページを開いている人へ配る。</li>
-        <li>受け手は <code>seq</code> が飛んでいたら欠けを検知し、差分を取り直す。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="端末が打鍵を 100ms ごとにまとめて待ち行列に保存し、API へ送る。API はページの page_seqs の行をロックし、検証してから blocks・page_ops・outbox を 1 つの DB トランザクションで書く。Relay が outbox を読み、そのページを開いている他の端末へ配る。他の端末は seq の飛びで欠けに気づく。再送は tx_counter で適用済みと分かり、二重に当たらない">
+        <g data-step="1">
+          <rect x="20" y="40" width="140" height="56" rx="6" class="v-box"/>
+          <text x="90" y="64" class="v-mid">端末</text>
+          <text x="90" y="84" class="v-mid v-small">未送信の待ち行列</text>
+          <rect x="240" y="40" width="120" height="56" rx="6" class="v-box"/>
+          <text x="300" y="73" class="v-mid">API</text>
+          <rect x="220" y="150" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="300" y="174" class="v-mid v-mono">page_seqs</text>
+          <text x="300" y="194" class="v-mid v-small">ページごとの 1 行</text>
+          <rect x="480" y="40" width="300" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="630" y="64" class="v-mid v-strong">DB（1 トランザクション）</text>
+          <text x="630" y="84" class="v-mid v-mono">blocks・page_ops・outbox</text>
+          <rect x="480" y="240" width="140" height="56" rx="6" class="v-box"/>
+          <text x="550" y="273" class="v-mid">Relay</text>
+          <rect x="20" y="240" width="160" height="56" rx="6" class="v-box"/>
+          <text x="100" y="264" class="v-mid">他の端末</text>
+          <text x="100" y="284" class="v-mid v-small">seq で欠けを検知</text>
+        </g>
+        <g data-step="2">
+          <path d="M160,62 H236" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="198" y="54" class="v-mid v-label">送る</text>
+        </g>
+        <g data-step="3">
+          <path d="M300,96 V146" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="308" y="126" class="v-label">行をロック</text>
+        </g>
+        <g data-step="4">
+          <path d="M360,62 H476" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="418" y="54" class="v-mid v-label">検証して書く</text>
+        </g>
+        <g data-step="5">
+          <path d="M550,96 V236" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="560" y="170" class="v-label">outbox を読む</text>
+        </g>
+        <g data-step="6">
+          <path d="M480,268 H184" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="332" y="260" class="v-mid v-label">開いている人へ配る</text>
+        </g>
+        <g data-step="7">
+          <path d="M160,84 H236" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+          <rect x="20" y="130" width="170" height="56" rx="6" class="v-box v-ok"/>
+          <text x="105" y="154" class="v-mid">再送は一度だけ当たる</text>
+          <text x="105" y="174" class="v-mid v-small v-mono">tx_counter で判定</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>登場するのは、端末・API・ページの採番の行・DB・Relay・同じページを開いている他の端末。</li>
+        <li>打鍵を 100ms ごとに 1 つのトランザクションにまとめ、端末の待ち行列に保存してから送る。ID（UUIDv7）はクライアントが振る。</li>
+        <li>API が、ページの <code>page_seqs</code> の行をロックする。これがページごとの書き込みの直列化になる。</li>
+        <li>権限・値・木の不変条件を検証し、ブロック・操作のログ・<a href="../../../../docs/primer/index.html#outbox">outbox</a> を 1 つの DB トランザクションで書く。ここで seq が確定する。</li>
+        <li>Relay が outbox を読む。</li>
+        <li>そのページを開いている人へ配る。受け手は <code>seq</code> が飛んでいたら欠けに気づき、差分を取り直す。</li>
+        <li>応答が届かず端末が再送しても、端末ごとの連番 <code>tx_counter</code> が適用済みの値以下なら、サーバーは当てずに成功だけを返す。</li>
       </ol>
-    </div>
+      <figcaption>順序はページの行のロックで 1 つに決まり、確定は DB のコミットで決まる。配信と再送は、正しさを崩さない</figcaption>
+    </figure>
     <p>再送で二重に当たらないよう、端末ごとの連番 <code>tx_counter</code> で適用済みを判定します（<a href="../../../../docs/primer/index.html#idempotency">冪等</a>）。入力から他人の画面まで p99 500ms 以内が目標です（NFR-001）。</p>
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/collaboration.md">collaboration.md</a> の 4・7・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0005-transactions-as-unit-of-change.md">ADR-0005</a>。</p>
   </section>
@@ -259,10 +547,52 @@
   <section class="s" id="conflicts">
     <h2>構造の衝突と、兄弟のアンカー</h2>
     <p>ブロックの並びの位置は、添字ではなく「X の後、Y の前」と前後の兄弟の ID で指します（<a class="t" href="#g-anchor">アンカー</a>）。</p>
-    <div class="compare">
-      <div class="bad"><h3>添字</h3><p>「3 番目に挿入」。他の人が先に 1 つ消すと、意図と違う場所に入る。</p></div>
-      <div class="good"><h3>兄弟のアンカー</h3><p>「A の後に挿入」。A があればその直後、なければ後ろの兄弟の直前、どちらもなければ親の末尾。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="兄弟 X、A、B が並ぶ。C を A の直後に入れたいが、その前に他の人が X を消す。左の添字「3 番目に入れる」では、A、B の後ろに C が入り、意図と違う場所になる。右のアンカー「A の後に入れる」では、A、C、B となり、意図どおり A の直後に入る">
+        <rect x="20" y="20" width="370" height="260" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">添字：「3 番目に入れる」</text>
+        <text x="40" y="97" class="v-label">元の並び</text>
+        <rect x="170" y="72" width="180" height="40" rx="4" class="v-box"/>
+        <path d="M230,72 V112 M290,72 V112" class="v-line"/>
+        <text x="200" y="97" class="v-mid">X</text>
+        <text x="260" y="97" class="v-mid">A</text>
+        <text x="320" y="97" class="v-mid">B</text>
+        <text x="40" y="157" class="v-label">先に X が消える</text>
+        <rect x="170" y="132" width="120" height="40" rx="4" class="v-box"/>
+        <path d="M230,132 V172" class="v-line"/>
+        <text x="200" y="157" class="v-mid">A</text>
+        <text x="260" y="157" class="v-mid">B</text>
+        <text x="40" y="217" class="v-label">C を当てる</text>
+        <rect x="170" y="192" width="180" height="40" rx="4" class="v-box"/>
+        <path d="M230,192 V232 M290,192 V232" class="v-line"/>
+        <text x="200" y="217" class="v-mid">A</text>
+        <text x="260" y="217" class="v-mid">B</text>
+        <text x="320" y="217" class="v-mid v-ng v-strong">C</text>
+        <text x="205" y="262" class="v-mid v-ng v-strong">意図と違う場所に入る</text>
+        <rect x="410" y="20" width="370" height="260" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">アンカー：「A の後に入れる」</text>
+        <text x="430" y="97" class="v-label">元の並び</text>
+        <rect x="560" y="72" width="180" height="40" rx="4" class="v-box"/>
+        <path d="M620,72 V112 M680,72 V112" class="v-line"/>
+        <text x="590" y="97" class="v-mid">X</text>
+        <text x="650" y="97" class="v-mid">A</text>
+        <text x="710" y="97" class="v-mid">B</text>
+        <text x="430" y="157" class="v-label">先に X が消える</text>
+        <rect x="560" y="132" width="120" height="40" rx="4" class="v-box"/>
+        <path d="M620,132 V172" class="v-line"/>
+        <text x="590" y="157" class="v-mid">A</text>
+        <text x="650" y="157" class="v-mid">B</text>
+        <text x="430" y="217" class="v-label">C を当てる</text>
+        <rect x="560" y="192" width="180" height="40" rx="4" class="v-box"/>
+        <path d="M620,192 V232 M680,192 V232" class="v-line"/>
+        <text x="590" y="217" class="v-mid">A</text>
+        <text x="650" y="217" class="v-mid v-ok v-strong">C</text>
+        <text x="710" y="217" class="v-mid">B</text>
+        <text x="595" y="262" class="v-mid v-ok v-strong">A の直後に入る</text>
+      </svg>
+      <figcaption>位置を番号でなく「どの兄弟の後か」で書けば、他人の削除や挿入でずれない</figcaption>
+    </figure>
+    <p>アンカーの解き方：<code>after</code> の兄弟があればその直後、なければ <code>before</code> の兄弟の直前、どちらもなければ親の末尾に入れます。</p>
     <p>Figma などが使う<a class="t" href="#g-fracindex">分数インデックス</a>は使いません。サーバーが順序を決める構成では要らないためです。構造とプロパティの競合は、サーバーに着いた順と決まった規則で解きます。</p>
     <table>
       <tr><th>競合</th><th>結果</th></tr>
@@ -303,15 +633,64 @@
     <h2>権限：ページの木を継承する</h2>
     <p>共有の設定（<a class="t" href="#g-acl">ACL</a>）は、設定したページにだけ持ちます。子のページは、親の設定をそのまま受け継ぎます。水準は、権限なし（<code>none</code>）を除いて本家と同じ 5 段です。</p>
     <pre><code>none &lt; can_view &lt; can_comment &lt; can_edit_content &lt; can_edit &lt; full_access</code></pre>
-    <div class="stepper">
-      <ol>
-        <li>ブロックから、属するページ（<code>page_id</code>）を引く。</li>
-        <li>ページから祖先へたどり、<strong>最初に ACL を持つページ</strong>を見つける（自身を含む）。</li>
-        <li>なければ最上位の暗黙の ACL を使う：チームスペースの設定か、プライベートなら本人だけ。</li>
-        <li>見つけた ACL のうち、自分（個人・グループ・チームスペース・ワークスペース）に当たる項目の最大の水準を取る。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="左にページの木：チームスペース「開発」の下に、ACL を持つページ「設計」、その下に ACL を持つページ「API 案」、その下に ACL を持たないページ「メモ」。メモの中のブロック b の権限を、メンバー M について判定する。b から page_id でメモを引き、ACL がないので祖先へたどり、最初に ACL を持つ API 案で止まる。M に当たる項目の最大の水準 can_edit を取り、最後に無効化やゴミ箱などの上限を重ねる">
+        <g data-step="1">
+          <rect x="60" y="30" width="220" height="56" rx="6" class="v-box v-muted"/>
+          <text x="170" y="54" class="v-mid">チームスペース「開発」</text>
+          <text x="170" y="74" class="v-mid v-small">最上位の暗黙の ACL</text>
+          <rect x="60" y="110" width="220" height="56" rx="6" class="v-box"/>
+          <text x="170" y="134" class="v-mid">設計</text>
+          <text x="170" y="154" class="v-mid v-small">ACL あり</text>
+          <rect x="60" y="190" width="220" height="56" rx="6" class="v-box"/>
+          <text x="170" y="214" class="v-mid">API 案</text>
+          <text x="170" y="234" class="v-mid v-small">ACL あり：M は can_edit</text>
+          <rect x="60" y="270" width="220" height="56" rx="6" class="v-box"/>
+          <text x="170" y="294" class="v-mid">メモ</text>
+          <text x="170" y="314" class="v-mid v-small">ACL なし</text>
+          <path d="M170,86 V106" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M170,166 V186" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M170,246 V266" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="330" y="108" class="v-label">水準（右ほど強い）</text>
+          <rect x="330" y="120" width="430" height="40" rx="4" class="v-box"/>
+          <path d="M390,120 V160 M450,120 V160 M530,120 V160 M640,120 V160 M700,120 V160" class="v-line"/>
+          <text x="360" y="145" class="v-mid v-mono">none</text>
+          <text x="420" y="145" class="v-mid v-mono">view</text>
+          <text x="490" y="145" class="v-mid v-mono">comment</text>
+          <text x="585" y="145" class="v-mid v-mono">edit_content</text>
+          <text x="670" y="145" class="v-mid v-mono">edit</text>
+          <text x="730" y="145" class="v-mid v-mono">full</text>
+        </g>
+        <g data-step="2">
+          <rect x="360" y="270" width="140" height="56" rx="6" class="v-box v-accent"/>
+          <text x="430" y="294" class="v-mid">ブロック b</text>
+          <text x="430" y="314" class="v-mid v-small">メモの中の段落</text>
+          <path d="M360,298 H284" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="322" y="290" class="v-mid v-label v-mono">page_id</text>
+        </g>
+        <g data-step="3">
+          <path d="M60,298 H36 V218 H56" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        </g>
+        <g data-step="4">
+          <rect x="54" y="184" width="232" height="68" rx="8" class="v-line v-ok v-thick"/>
+          <path d="M286,218 H670 V164" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="470" y="210" class="v-mid v-label v-ok">M に当たる最大 = can_edit</text>
+        </g>
+        <g data-step="5">
+          <rect x="530" y="250" width="240" height="56" rx="6" class="v-box v-warn"/>
+          <text x="650" y="274" class="v-mid">上限を重ねる（広げない）</text>
+          <text x="650" y="294" class="v-mid v-small">無効化なら none、ゴミ箱など</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ページの木と、権限の水準。ACL（共有の設定）は、設定したページにだけある。</li>
+        <li>ブロック b の権限を調べる。まず b が属するページ（<code>page_id</code>）を引く。</li>
+        <li>メモは ACL を持たないので、祖先へたどる。</li>
+        <li><strong>最初に ACL を持つページ</strong>（API 案）で止まる。そこで自分（個人・グループ・チームスペース・ワークスペース）に当たる項目の最大の水準を取る。どこにもなければ、最上位の暗黙の ACL（チームスペースの設定か、プライベートなら本人だけ）を使う。</li>
         <li>無効化されたメンバー・ゴミ箱・連携の能力などの上限を重ねる。上限は権限を広げない。</li>
       </ol>
-    </div>
+      <figcaption>権限は「上へたどって最初に見つかった ACL」で決まる。その上の祖先（設計・チームスペース）は見ない</figcaption>
+    </figure>
     <p>子で共有を変えると、そのページに ACL ができ、<strong>以後は親の変更を受けません</strong>（継承を置き換える）。判定は <code>can(actor, action, block)</code> の 1 つの関数に集め、画面・API・検索・通知・Webhook のすべてが通ります。</p>
     <div class="quiz" data-answer="2">
       <p class="q">子ページ C で、ある人を個別に追加した。その後、親ページ P の共有から「全員」を外した。C はどうなる？</p>
@@ -334,6 +713,37 @@
       <div data-tab="Web への公開"><p>公開ページは、アプリと別の<a class="t" href="#g-regdomain">登録可能ドメイン</a>（<code>&lt;brand&gt;.site</code>、仮）から、専用の描画サービスで配ります。利用者が作った内容が、アプリのセッションの cookie と同じサイトで動かず、フィッシングの評判もアプリと分けるためです。既定で検索エンジンに載せません（noindex）。</p></div>
       <div data-tab="連携と AI"><p>API の連携は、明示的に共有されたページとその子孫だけを読めます。メンバーの権限は引き継ぎません。AI エージェントには、利用者の委任で動くリモートの <a class="t" href="#g-mcp">MCP</a> サーバーを用意します。Webhook は中身を含めず、配送の時点で権限を判定し直します。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="検索の索引は、主体のキーで絞って p1 から p4 の 4 つの ID を返す。そのうち p3 は、数秒前に権限を失ったが、索引にまだ届いていない。ID で DB を読み直し、判定関数 can を通すと p3 が落ち、p1、p2、p4 だけが残る。表示するタイトルは DB の値を使う">
+        <rect x="20" y="40" width="160" height="56" rx="6" class="v-box"/>
+        <text x="100" y="64" class="v-mid">検索の索引</text>
+        <text x="100" y="84" class="v-mid v-small">主体のキーで絞る</text>
+        <rect x="220" y="46" width="200" height="44" rx="4" class="v-box"/>
+        <path d="M270,46 V90 M320,46 V90 M370,46 V90" class="v-line"/>
+        <text x="245" y="73" class="v-mid v-mono">p1</text>
+        <text x="295" y="73" class="v-mid v-mono">p2</text>
+        <text x="345" y="73" class="v-mid v-mono v-ng">p3</text>
+        <text x="395" y="73" class="v-mid v-mono">p4</text>
+        <text x="320" y="116" class="v-mid v-small">使うのは ID の一覧だけ</text>
+        <rect x="460" y="40" width="160" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="540" y="64" class="v-mid">DB で読み直す</text>
+        <text x="540" y="84" class="v-mid v-mono">can() を通す</text>
+        <rect x="650" y="46" width="132" height="44" rx="4" class="v-box v-ok"/>
+        <path d="M694,46 V90 M738,46 V90" class="v-line v-ok"/>
+        <text x="672" y="73" class="v-mid v-mono">p1</text>
+        <text x="716" y="73" class="v-mid v-mono">p2</text>
+        <text x="760" y="73" class="v-mid v-mono">p4</text>
+        <text x="716" y="116" class="v-mid v-small">表示は DB の値</text>
+        <path d="M180,68 H216" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M420,68 H456" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M620,68 H646" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M345,90 V100 M345,128 V160 H520 V100" class="v-line v-ng v-dash"/>
+        <path d="M512,148 L528,164 M528,148 L512,164" class="v-cross"/>
+        <text x="220" y="196" class="v-ng v-strong">p3：数秒前に権限を失った（索引はまだ古い）</text>
+        <text x="220" y="218" class="v-small">索引だけで出すと、タイトルが漏れる。読み直しで落とす</text>
+      </svg>
+      <figcaption>索引は候補の ID を出すだけ。見せるかどうかと、見せる値は、DB と判定関数が決める</figcaption>
+    </figure>
     <div class="quiz" data-answer="3">
       <p class="q">検索の結果に出すページのタイトルは、どこから取りますか？</p>
       <div class="opts">
@@ -349,23 +759,139 @@
   <section class="s" id="sharding">
     <h2>シャーディング：論理シャードと物理クラスタ</h2>
     <p>1 台の DB に入りきらない量を、複数の DB に分けて持つのが<a class="t" href="#g-shard">シャーディング</a>です。分ける鍵はワークスペースで、1 つの操作が 1 つのシャードで閉じます。</p>
-    <pre class="mermaid">flowchart LR
-  W["workspace_id"] -- "末尾 64 ビット mod 480" --> L["論理シャード shard000 から shard479"]
-  L -- "global.shard_map" --> C1["物理クラスタ 1"]
-  L -. "S2 で分割" .-> C2["物理クラスタ 2..24"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="workspace_id の末尾 64 ビットを 480 で割った余りで、論理シャード shard000 から shard479 のどれかに決まる。例では shard042。論理シャードは global.shard_map で物理クラスタに割り当てる。S1 は物理クラスタ 1 つに 480 シャード、最初の分割で 4 つに 120 ずつ、S2 で 24 クラスタに 20 ずつ。論理シャードの数 480 は変えない">
+        <text x="260" y="24" class="v-small">論理シャード（スキーマ shard000〜shard479）</text>
+        <rect x="20" y="30" width="160" height="56" rx="6" class="v-box v-accent"/>
+        <text x="100" y="54" class="v-mid v-mono">workspace_id</text>
+        <text x="100" y="74" class="v-mid v-small">末尾 64 ビット</text>
+        <path d="M180,58 H256" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="218" y="50" class="v-mid v-label v-mono">mod 480</text>
+        <rect x="260" y="36" width="520" height="44" rx="4" class="v-box"/>
+        <path d="M325,36 V80 M390,36 V80 M455,36 V80 M520,36 V80 M585,36 V80 M650,36 V80 M715,36 V80" class="v-line"/>
+        <text x="292" y="63" class="v-mid v-mono">000</text>
+        <text x="357" y="63" class="v-mid v-mono">001</text>
+        <text x="422" y="63" class="v-mid v-mono">002</text>
+        <text x="487" y="63" class="v-mid">…</text>
+        <text x="552" y="63" class="v-mid v-mono v-ok v-strong">042</text>
+        <text x="617" y="63" class="v-mid">…</text>
+        <text x="682" y="63" class="v-mid v-mono">478</text>
+        <text x="747" y="63" class="v-mid v-mono">479</text>
+        <rect x="520" y="36" width="65" height="44" rx="4" class="v-line v-ok v-thick"/>
+        <path d="M552,80 V116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="562" y="104" class="v-label v-mono">global.shard_map</text>
+        <text x="20" y="140" class="v-strong">S1</text>
+        <text x="20" y="158" class="v-small">1 × 480</text>
+        <rect x="260" y="120" width="520" height="44" rx="6" class="v-box v-ok"/>
+        <text x="520" y="147" class="v-mid">物理クラスタ 1 つに 480 スキーマ</text>
+        <text x="20" y="210" class="v-strong">最初の分割</text>
+        <text x="20" y="228" class="v-small">4 × 120</text>
+        <rect x="260" y="190" width="124" height="44" rx="6" class="v-box"/>
+        <text x="322" y="217" class="v-mid">120</text>
+        <rect x="392" y="190" width="124" height="44" rx="6" class="v-box"/>
+        <text x="454" y="217" class="v-mid">120</text>
+        <rect x="524" y="190" width="124" height="44" rx="6" class="v-box"/>
+        <text x="586" y="217" class="v-mid">120</text>
+        <rect x="656" y="190" width="124" height="44" rx="6" class="v-box"/>
+        <text x="718" y="217" class="v-mid">120</text>
+        <text x="20" y="280" class="v-strong">S2</text>
+        <text x="20" y="298" class="v-small">24 × 20</text>
+        <rect x="260" y="260" width="520" height="44" rx="4" class="v-box"/>
+        <path d="M281.7,260 V304 M303.3,260 V304 M325.0,260 V304 M346.7,260 V304 M368.3,260 V304 M390.0,260 V304 M411.7,260 V304 M433.3,260 V304 M455.0,260 V304 M476.7,260 V304 M498.3,260 V304 M520.0,260 V304 M541.7,260 V304 M563.3,260 V304 M585.0,260 V304 M606.7,260 V304 M628.3,260 V304 M650.0,260 V304 M671.7,260 V304 M693.3,260 V304 M715.0,260 V304 M736.7,260 V304 M758.3,260 V304" class="v-line"/>
+        <text x="520" y="326" class="v-mid v-small">1 マスが 1 つの物理クラスタ。論理シャードの数 480 は変えない</text>
+      </svg>
+      <figcaption>ワークスペースの行き先（論理シャード）は最初から決まっていて、増やすのは物理クラスタだけ。割り当ては表の書き換えで済む</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>論理シャード</strong>：PostgreSQL のスキーマ（<code>shard042.blocks</code> など）。数は 480 で、本家に合わせて S1 から変えません。</li>
       <li data-frag><strong>物理クラスタ</strong>：実際の Aurora。S1 は 1 つに 480 スキーマを全部置き、負荷に応じて 480 を割り切れる数へ増やします。</li>
-      <li data-frag><strong>移し方</strong>：スキーマの束を<a class="t" href="#g-logrep">論理レプリケーション</a>で新しいクラスタへ写し、<a class="t" href="#g-shadowread">影の読み取り</a>で一致を確かめ、書き込みを止める（フェンス）短い時間で切り替えます。</li>
+      <li data-frag><strong>移し方</strong>：スキーマの束を<a class="t" href="#g-logrep">論理レプリケーション</a>で新しいクラスタへ写し、<a class="t" href="#g-shadowread">影の読み取り</a>で一致を確かめ、書き込みを止める（フェンス）短い時間で切り替えます（<a href="#resharding">次の節</a>）。</li>
     </ul>
     <p>テナントの分離は、シャードとは別に <a href="../../../../docs/primer/index.html#tenancy">RLS</a> で行います。同じスキーマに多くのワークスペースが同居するためです。</p>
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/infrastructure.md">infrastructure.md</a> の 3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/data-model.md">data-model.md</a> の 1.2〜1.4 節、ADR-<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0003-workspace-sharding.md">0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0027-shard-router.md">0027</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0028-zero-downtime-resharding.md">0028</a>。</p>
+  </section>
+
+  <section class="s" id="resharding">
+    <h2>止めずに分ける：再シャーディング</h2>
+    <p>物理クラスタを増やすときは、論理シャードの束を新しいクラスタへ写し、利用者の待ちを数秒にとどめて書き込み先を切り替えます。1 回の切り替えは 8〜16 シャードずつです。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 360" role="img" aria-label="API のルーターは shard_map を見て、今は移動元クラスタへ書く。論理レプリケーションで移す束を移動先へ写し、影の読み取りで 1% の問い合わせを移動先にも投げて照合する。切り替えでは、移動元をフェンスして書き込みを最大 10 秒待たせ、追いついたら逆向きの複製を張り、shard_map を移動先に更新する。7 日間は逆向きの複製で戻せる">
+        <g data-step="1">
+          <rect x="290" y="20" width="220" height="56" rx="6" class="v-box v-accent"/>
+          <text x="400" y="44" class="v-mid">API のルーター</text>
+          <text x="400" y="64" class="v-mid v-small v-mono">shard_map を見る</text>
+          <rect x="20" y="180" width="260" height="100" rx="8" class="v-box"/>
+          <text x="150" y="222" class="v-mid v-strong">移動元クラスタ</text>
+          <text x="150" y="246" class="v-mid v-small">移す論理シャードの束</text>
+          <rect x="520" y="180" width="260" height="100" rx="8" class="v-box v-muted"/>
+          <text x="650" y="222" class="v-mid v-strong">移動先クラスタ</text>
+          <text x="650" y="246" class="v-mid v-small">Terraform で新しく作る</text>
+          <path d="M290,48 H150 V176" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="220" y="40" class="v-mid v-label">今の書き込み先</text>
+        </g>
+        <g data-step="2">
+          <path d="M280,212 H516" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="398" y="204" class="v-mid v-label">論理レプリケーションで写す</text>
+        </g>
+        <g data-step="3">
+          <path d="M510,48 H650 V176" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="580" y="40" class="v-mid v-label">影の読み取り 1%</text>
+        </g>
+        <g data-step="4">
+          <path d="M140,118 L160,138 M160,118 L140,138" class="v-cross"/>
+          <rect x="20" y="300" width="260" height="44" rx="6" class="v-box v-ng"/>
+          <text x="150" y="327" class="v-mid v-ng">フェンス：書き込みを止める</text>
+        </g>
+        <g data-step="5">
+          <path d="M520,256 H284" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="402" y="248" class="v-mid v-label">逆向きの複製（7 日戻せる）</text>
+        </g>
+        <g data-step="6">
+          <path d="M400,76 V130 H600 V176" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="500" y="122" class="v-mid v-label v-ok">shard_map を更新</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>マイグレーションを凍結し、移動先のクラスタを作る。ルーターは <code>shard_map</code> を見て、今は移動元へ書く。</li>
+        <li>論理レプリケーションで、移す論理シャードのスキーマを移動先へ初期コピーし、追従させる。</li>
+        <li>行数・チェックサムと影の読み取りで照合する。読み取りの 1% を移動先にも投げ（1 秒遅らせる）、結果は利用者に返さない。</li>
+        <li>切り替え：<code>shard_map</code> を <code>frozen</code> にして書き込みを最大 10 秒待たせ、移動元の書き込み権限を外す（フェンス）。</li>
+        <li>移動先が追いついたことを確かめ、逆向き（移動先 → 移動元）の複製を張る。7 日間は移動元を最新に保ち、戻せるようにする。</li>
+        <li><code>shard_map</code> を移動先に更新する。1〜5 が 10 秒を超えたら、手順を止めて元に戻す。</li>
+      </ol>
+      <figcaption>写して、照合して、短く止めて切り替える。逆向きの複製があるので、切り替えた後も戻せる</figcaption>
+    </figure>
+    <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/infrastructure.md">infrastructure.md</a> の 3.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0028-zero-downtime-resharding.md">ADR-0028</a>。</p>
   </section>
 
   <section class="s" id="lifecycle">
     <h2>同期ブロック・履歴・ゴミ箱と削除</h2>
     <p><a class="t" href="#g-synced">同期ブロック</a>は、同じ中身を複数のページに置く機能です。中身は元の場所に 1 つだけあり、元のページを読めない人には中身を見せません。</p>
     <p>ページの履歴は、30 日分の操作のログと、10 分の休止か 1 時間ごとに作るスナップショットの 2 段で持ちます。復元は「巻き戻し」ではなく、今の値から過去の値へ変える新しいトランザクションです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="削除からの日数の軸。0 から 30 日はゴミ箱で、can_edit 以上の人が戻せる。30 から 60 日は完全に削除の段階で、所有者の依頼で運用者だけが戻せる。60 日に Worker が行と索引を物理削除する。その後もバックアップに最長 35 日残り、95 日で完全に消える">
+        <rect x="40" y="40" width="227" height="56" rx="6" class="v-box v-ok"/>
+        <text x="153" y="64" class="v-mid">ゴミ箱</text>
+        <text x="153" y="84" class="v-mid v-small">can_edit 以上が戻せる</text>
+        <rect x="267" y="40" width="228" height="56" rx="6" class="v-box v-warn"/>
+        <text x="381" y="64" class="v-mid">完全に削除</text>
+        <text x="381" y="84" class="v-mid v-small">運用者だけが戻せる</text>
+        <rect x="495" y="40" width="265" height="56" rx="6" class="v-box v-muted"/>
+        <text x="627" y="64" class="v-mid">バックアップ</text>
+        <text x="627" y="84" class="v-mid v-small">戻せない・最長 35 日</text>
+        <path d="M40,140 H760" class="v-line"/>
+        <path d="M40,132 V148 M267,132 V148 M495,132 V148 M760,132 V148" class="v-line"/>
+        <text x="40" y="168" class="v-mid v-mono">0</text>
+        <text x="267" y="168" class="v-mid v-mono">30 日</text>
+        <text x="495" y="168" class="v-mid v-mono">60 日</text>
+        <text x="760" y="168" class="v-end v-mono">95 日</text>
+        <text x="40" y="194" class="v-small">ゴミ箱へ入れる</text>
+        <text x="267" y="194" class="v-mid v-small">利用者から消える</text>
+        <text x="495" y="194" class="v-mid v-small">行・ファイル・索引を物理削除</text>
+        <text x="760" y="194" class="v-end v-small">バックアップも消える</text>
+      </svg>
+      <figcaption>利用者が戻せる 30 日、運用者が戻せる 30 日、バックアップの 35 日。削除から完全に消えるまで最長 95 日</figcaption>
+    </figure>
     <div class="stepper">
       <ol>
         <li><strong>ゴミ箱</strong>：30 日。<code>can_edit</code> 以上の人が戻せる。</li>
@@ -519,6 +1045,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

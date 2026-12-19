@@ -51,7 +51,7 @@
 <meta name="description" content="…">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -60,7 +60,7 @@
   <section class="s" id="…"><h2>…</h2>…</section>
   …
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>
 ```
@@ -119,7 +119,8 @@ Mermaid は流れと関係の図に向く。次のものは、手描きの SVG�
   - 線：`path.v-line`／`line.v-line`。色は箱と同じクラス、`v-dash`（点線）・`v-thick`（太線）。矢印は `marker-end="url(#v-arrow)"`（色付きは `#v-arrow-accent`・`#v-arrow-ok`・`#v-arrow-ng`・`#v-arrow-warn`）。共通の JS が定義する。
   - 文字：既定は 14px。`v-title`（見出し）・`v-label`（線の説明）・`v-small`（注記）・`v-mono`（コード）・`v-strong`。色は `text.v-accent` など。
   - 揃え：`v-mid`（中央）・`v-end`（右）。
-  - 番号の丸：`circle.v-badge` と `text.v-badge-text`。点は `circle.v-dot`、× は `path.v-cross`。
+  - 文字の一部だけ色を変えるときは `tspan` に同じクラス（`v-accent` など）を付ける。
+  - 番号の丸：`circle.v-badge` と `text.v-badge-text`。白抜きの丸は `circle.v-ring`。点は `circle.v-dot`、× は `path.v-cross`。
 - 座標の目安：外側の余白 20、箱の高さは 44（1 行）か 56（2 行）、角は `rx="6"`。1 行の箱の文字は上端 + 27、2 行は上端 + 24 と + 44。箱の幅は和文 1 字 14px・英数字 1 字 7.5px で見積もり、左右に 24px 以上の余白を足す。
 - 矢印の付いた線は 1 区間を 1 要素にする（`M… M…` とまとめると、矢印が最後の区間にしか付かない）。
 - 段で変わる値を、同じ位置の文字で上書きしない（検査は全部の段を重ねて調べる）。新しい値は別の位置に箱を足して見せる。

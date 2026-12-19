@@ -23,7 +23,7 @@
 <meta name="description" content="Airbnb の再構築の設計の文書を読む前に知っておくとよい、宿泊のマーケットプレイスの登場人物、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期、日付の範囲の検索、位置の秘匿、料金と総額、宿泊税・入湯税・消費税、キャンセルと返金、オーソリと売上の確定・為替・台帳・送金、同時に公開するレビュー、T&amp;S、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -186,7 +186,28 @@
       <tr><td><a class="t" href="#g-prep">準備の日</a></td><td>予約と予約の間に空ける夜。清掃や点検のため</td><td>0 泊（0〜2）</td></tr>
     </table>
     <p>例：最短 2 泊、10 月の土曜は 3 泊から、日曜はチェックインできない、締め切り 18:00。今は 2026-10-10（土）17:30 です。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="規則は最短 2 泊、10 月の土曜は 3 泊から、日曜はチェックインできない、締め切り 18:00。今は 10/10（土）17:30。土曜から 2 泊は min_nights で拒む。土曜から 3 泊は通す。日曜から 2 泊は checkin_day で拒む">
+        <text x="400" y="24" class="v-mid v-small">規則：最短 2 泊・10 月の土曜は 3 泊から・日曜はチェックイン不可・締め切り 18:00</text>
+        <text x="260" y="56" class="v-mid">10/10 土</text>
+        <text x="380" y="56" class="v-mid">10/11 日</text>
+        <text x="500" y="56" class="v-mid">10/12 月</text>
+        <text x="620" y="56" class="v-mid">10/13 火</text>
+        <path d="M200,64 V220 M320,64 V220 M440,64 V220 M560,64 V220 M680,64 V220" class="v-line v-dash"/>
+        <text x="20" y="96">土から 2 泊</text>
+        <rect x="200" y="74" width="240" height="36" rx="6" class="v-box v-ng"/>
+        <text x="690" y="97" class="v-mono v-ng">min_nights</text>
+        <text x="20" y="152">土から 3 泊</text>
+        <rect x="200" y="130" width="360" height="36" rx="6" class="v-box v-ok"/>
+        <text x="690" y="153" class="v-ok v-strong">通す</text>
+        <text x="20" y="208">日から 2 泊</text>
+        <rect x="320" y="186" width="240" height="36" rx="6" class="v-box v-ng"/>
+        <text x="690" y="209" class="v-mono v-ng">checkin_day</text>
+        <text x="400" y="256" class="v-mid v-small">今は 10/10（土）17:30。同じ 3 泊でも 18:00:00 に送れば cutoff で拒む</text>
+      </svg>
+      <figcaption>空いていても、規則の 1 つに外れれば泊まれない。外れた規則は理由のコードで返す</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>要求</th><th>結果</th></tr>
       <tr data-frag><td>10/10（土）〜10/12（月）、2 泊</td><td>拒む：土曜の上書き 3 泊に足りない（<code>min_nights</code>）</td></tr>
       <tr data-frag><td>10/10（土）〜10/13（火）、3 泊</td><td>通す。ただし 18:00:00 に送れば <code>cutoff</code></td></tr>
@@ -204,13 +225,41 @@
       <div data-tab="外部のカレンダー"><p>ホストは同じ部屋を他の掲載先にも出し、<a class="t" href="#g-ical">iCal</a> で予定を取り込みます。取り込みは定期の取得なので、外で売れた夜が、しばらく本システムで空いて見えます。</p></div>
       <div data-tab="その他"><p>ホストのブロック、PMS の API、日程の変更（古い日付と新しい日付を一時的に両方押さえる）、運用の代わりの予約。</p></div>
     </div>
-    <pre class="mermaid">flowchart LR
-  IB["即時予約<br>hold 10 分"] --> SC[("stay_claims<br>1 つの排他の制約")]
-  RQ["リクエスト<br>request 24 時間"] --> SC
-  AL["日程の変更"] --> SC
-  HB["ホストのブロック"] --> SC
-  PMS["PMS の API"] --> SC
-  IC["iCal の取り込み"] --> SC</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="即時予約（仮押さえ 10 分）、リクエスト（24 時間）、日程の変更、ホストのブロック、PMS の API、iCal の取り込みの 6 つの入口が、すべて stay_claims という 1 つの表の行になり、1 つの排他の制約が重なりを拒む。外の掲載先で先に売れた夜は防げないので、取り込みで重なりを見つけて 5 分以内にホストへ知らせる">
+        <rect x="20" y="20" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="45" class="v-mid">即時予約（hold 10 分）</text>
+        <rect x="20" y="68" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="93" class="v-mid">リクエスト（24 時間）</text>
+        <rect x="20" y="116" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="141" class="v-mid">日程の変更</text>
+        <rect x="20" y="164" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="189" class="v-mid">ホストのブロック</text>
+        <rect x="20" y="212" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="237" class="v-mid">PMS の API</text>
+        <rect x="20" y="260" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="285" class="v-mid">iCal の取り込み</text>
+        <path d="M220,40 L326,140" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,88 L326,148" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,136 L326,156" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,184 L326,164" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,232 L326,172" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,280 L326,180" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="330" y="118" width="200" height="84" rx="6" class="v-box v-accent v-strong"/>
+        <text x="430" y="152" class="v-mid v-mono">stay_claims</text>
+        <text x="430" y="178" class="v-mid v-small">1 つの排他の制約</text>
+        <rect x="600" y="40" width="180" height="56" rx="6" class="v-box v-ng"/>
+        <text x="690" y="64" class="v-mid">外の掲載先で</text>
+        <text x="690" y="84" class="v-mid v-small">先に売れた夜</text>
+        <path d="M600,90 L534,130" class="v-line v-ng v-dash"/>
+        <path d="M559,102 L575,118 M575,102 L559,118" class="v-cross"/>
+        <path d="M690,96 V196" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <rect x="600" y="200" width="180" height="56" rx="6" class="v-box v-warn"/>
+        <text x="690" y="224" class="v-mid">重なりを見つけ</text>
+        <text x="690" y="244" class="v-mid v-small">5 分以内にホストへ</text>
+      </svg>
+      <figcaption>入口が 6 つあっても、重なりを拒む場所は 1 つの表の 1 つの制約だけ</figcaption>
+    </figure>
     <p>この設計は、入口の数に依らず、全部を <code>stay_claims</code> という 1 つの表の行にし、重なりを DB に拒ませます（次の節）。ただし<strong>外の掲載先で先に売れた夜</strong>は、本システムが知る前に売れているので防げません。取り込んだ時に重なりを見つけて、5 分以内にホストへ知らせます。</p>
     <div class="compare">
       <div class="bad"><h3>アプリで確かめてから書く</h3><p>「空いているか <code>SELECT</code> → 空いていれば <code>INSERT</code>」は、間に別の要求が割り込めます。入口ごとに確かめの漏れも生まれます。</p></div>
@@ -228,7 +277,68 @@
   block_span  WITH &amp;&amp;     -- overlapping [check_in, check_out + prep_nights)
 ) WHERE (status = 'active')</code></pre>
     <p>準備の日は、各予約の<strong>後ろ</strong>にだけ足します（<a class="t" href="#g-block-span">block_span</a>）。例：準備の日 1、確定した R1 が 10/13〜10/15（2 泊）。R1 の <code>block_span</code> は <code>[10/13, 10/16)</code> です。</p>
-    <table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="日付の軸の上の block_span。準備の日は 1。R1 は 10/13 から 2 泊で、10/15 が準備の日。A は 10/16 から入る。B は 10/15 から始まり R1 の準備の日に重なるので拒む。C は自分の準備の日 10/13 が R1 の初日に重なるので拒む。D は準備の日 10/12 の翌日に R1 が始まるので入る。ホストのブロック E は準備の日を持たず 10/16 から入る">
+        <g data-step="1">
+          <text x="132" y="30" class="v-mid v-small">10/10</text>
+          <text x="196" y="30" class="v-mid v-small">10/11</text>
+          <text x="260" y="30" class="v-mid v-small">10/12</text>
+          <text x="324" y="30" class="v-mid v-small">10/13</text>
+          <text x="388" y="30" class="v-mid v-small">10/14</text>
+          <text x="452" y="30" class="v-mid v-small">10/15</text>
+          <text x="516" y="30" class="v-mid v-small">10/16</text>
+          <text x="580" y="30" class="v-mid v-small">10/17</text>
+          <text x="644" y="30" class="v-mid v-small">10/18</text>
+          <text x="708" y="30" class="v-mid v-small">10/19</text>
+          <path d="M100,38 V300 M164,38 V300 M228,38 V300 M292,38 V300 M356,38 V300 M420,38 V300 M484,38 V300 M548,38 V300 M612,38 V300 M676,38 V300 M740,38 V300" class="v-line v-dash"/>
+          <text x="20" y="66" class="v-strong">R1 確定</text>
+          <rect x="292" y="44" width="128" height="32" rx="4" class="v-box v-accent"/>
+          <text x="356" y="65" class="v-mid">2 泊</text>
+          <path d="M420,44 H484 V76 H420 Z" class="v-line v-warn v-dash"/>
+          <text x="452" y="65" class="v-mid v-small">準備</text>
+        </g>
+        <g data-step="2">
+          <text x="20" y="110">A 入る</text>
+          <rect x="484" y="88" width="128" height="32" rx="4" class="v-box v-ok"/>
+          <path d="M612,88 H676 V120 H612 Z" class="v-line v-warn v-dash"/>
+          <text x="644" y="109" class="v-mid v-small">準備</text>
+        </g>
+        <g data-step="3">
+          <text x="20" y="154" class="v-ng">B 拒む</text>
+          <rect x="420" y="132" width="128" height="32" rx="4" class="v-box v-ng"/>
+          <path d="M548,132 H612 V164 H548 Z" class="v-line v-warn v-dash"/>
+          <text x="580" y="153" class="v-mid v-small">準備</text>
+          <path d="M444,140 L460,156 M460,140 L444,156" class="v-cross"/>
+        </g>
+        <g data-step="4">
+          <text x="20" y="198" class="v-ng">C 拒む</text>
+          <rect x="164" y="176" width="128" height="32" rx="4" class="v-box v-ng"/>
+          <path d="M292,176 H356 V208 H292 Z" class="v-line v-ng v-dash"/>
+          <path d="M316,184 L332,200 M332,184 L316,200" class="v-cross"/>
+        </g>
+        <g data-step="5">
+          <text x="20" y="242">D 入る</text>
+          <rect x="100" y="220" width="128" height="32" rx="4" class="v-box v-ok"/>
+          <path d="M228,220 H292 V252 H228 Z" class="v-line v-warn v-dash"/>
+          <text x="260" y="241" class="v-mid v-small">準備</text>
+        </g>
+        <g data-step="6">
+          <text x="20" y="286">E ブロック</text>
+          <rect x="484" y="264" width="256" height="32" rx="4" class="v-box v-muted"/>
+          <text x="612" y="285" class="v-mid">準備の日なし</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>準備の日は 1。確定した R1 は 10/13 から 2 泊で、<code>block_span</code> は後ろに準備の日を足した <code>[10/13, 10/16)</code>。</li>
+        <li>A（10/16 から 2 泊）は入る。10/15 は R1 の準備の日で、A は 10/16 から。</li>
+        <li>B（10/15 から）は拒む。R1 の準備の日に重なる。</li>
+        <li>C（10/11 から 2 泊）は拒む。C の後ろの準備の日 10/13 が、R1 の初日に重なる。</li>
+        <li>D（10/10 から 2 泊）は入る。D の準備の日 10/12 の翌日に R1 が始まる。</li>
+        <li>ホストのブロック E は準備の日を持たないので、10/16 から入る。</li>
+      </ol>
+      <figcaption>準備の日を後ろにだけ足せば、前後どちらの間も守れる。重なりの判定は DB の排他の制約がする</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>新しい行</th><th>泊</th><th>block_span</th><th>結果</th></tr>
       <tr data-frag><td>A</td><td>[10/16, 10/18)</td><td>[10/16, 10/19)</td><td>入る。10/15 は R1 の準備の日で、A は 10/16 から</td></tr>
       <tr data-frag><td>B</td><td>[10/15, 10/17)</td><td>[10/15, 10/18)</td><td>拒む。10/15 は R1 の準備の日</td></tr>
@@ -249,7 +359,28 @@
       <li><strong>取り込み</strong>：本家は 3 時間ごと、この設計は 15 分ごとに条件つきの GET で取ります。</li>
     </ul>
     <p>外の掲載先で予約が入ってから、本システムで塞がるまでの遅れを足し合わせると次のようになります。</p>
-    <div class="stepper">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="外の掲載先 X で売れてから本システムで塞がるまでの時間の帯。X の書き出しの作り直し（不明）、次の取り込みまで最大 15 分、取得から反映まで p95 1 分。この間に本システムで同じ日付が売れると重なる。重なりは食い違いとして記録し、5 分以内にホストへ知らせ、自動では取り消さない">
+        <text x="20" y="36" class="v-small">X で売れる</text>
+        <text x="620" y="36" class="v-mid v-small">stay_claims に効く</text>
+        <rect x="20" y="48" width="210" height="44" rx="4" class="v-box v-muted"/>
+        <text x="125" y="75" class="v-mid">X の作り直し（不明）</text>
+        <rect x="230" y="48" width="290" height="44" rx="4" class="v-box v-warn"/>
+        <text x="375" y="75" class="v-mid">次の取り込みまで 最大 15 分</text>
+        <rect x="520" y="48" width="100" height="44" rx="4" class="v-box v-accent"/>
+        <text x="570" y="75" class="v-mid">p95 1 分</text>
+        <path d="M620,70 H636" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="640" y="48" width="140" height="44" rx="6" class="v-box v-ok"/>
+        <text x="710" y="75" class="v-mid">塞がる</text>
+        <path d="M20,106 V118 H620 V106" class="v-line v-ng"/>
+        <text x="320" y="140" class="v-mid v-label v-ng">この間に本システムで同じ日付が売れると重なる</text>
+        <rect x="20" y="164" width="760" height="56" rx="6" class="v-box v-warn"/>
+        <text x="400" y="188" class="v-mid">重なりは ical_block に入れず、食い違いとして記録し 5 分以内にホストへ</text>
+        <text x="400" y="208" class="v-mid v-small">本システムの予約は自動で取り消さない（どちらが先に売れたか知れない）</text>
+      </svg>
+      <figcaption>iCal は引くだけなので、遅れの窓が必ず残る。窓の中の重なりは見つけて知らせるしかない</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li>他の掲載先 X で 12/30〜1/2 が売れる。X の書き出しが作り直されるまでの時間は、X が決める（不明）。</li>
         <li>本システムが次に X を取りに行くまで、最大 15 分（揺らぎと失敗の後の待ちで延びる）。</li>
@@ -264,11 +395,34 @@
   <section class="s" id="search">
     <h2>日付の範囲の検索：2 段で絞る</h2>
     <p>「この地図の範囲で、12/30〜1/2 に、4 人で、1 泊 1〜3 万円」で探します。空きは日付の<strong>範囲</strong>の性質なので、チェックインとチェックアウトの組の全部を前もって索引に入れることはできません。最短の泊数はチェックインの日で変わり、準備の日もあり、総額は日付と人数で変わります。そこで、粗く速く絞ってから、正しく確かめます。</p>
-    <pre class="mermaid">flowchart LR
-  Q["地図・日付・人数・価格"] --> S1["ステージ 1：OpenSearch<br>ずらした位置・定員・条件<br>空きの区間が滞在を含むか<br>価格の帯で粗く"]
-  S1 -- "上位 300 件" --> S2["ステージ 2：Valkey の写し<br>泊のビット列と checkStayRules<br>料金の要約で正しく絞る"]
-  S2 -- "順位の式で 18 件" --> R["結果と地図の点"]
-  R -. "予約を押す" .-> DB[("DB の排他の制約<br>ここだけが正しさを守る")]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="検索の条件（地図・日付・人数・価格）を、ステージ 1 の OpenSearch が空きの区間・定員・価格の帯で粗く絞って上位 300 件にし、ステージ 2 が Valkey の空室の写し（泊のビット列）と checkStayRules で正しく絞り、順位の式で 18 件を結果と地図に出す。予約を押すと、DB の排他の制約だけが正しさを守る">
+        <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
+        <text x="95" y="64" class="v-mid">検索の条件</text>
+        <text x="95" y="84" class="v-mid v-small">地図・日付・人数</text>
+        <path d="M170,68 H206" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="210" y="40" width="230" height="56" rx="6" class="v-box v-muted"/>
+        <text x="325" y="64" class="v-mid">ステージ 1：OpenSearch</text>
+        <text x="325" y="84" class="v-mid v-small">空きの区間・定員・価格で粗く</text>
+        <path d="M440,68 H496" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="468" y="60" class="v-mid v-label">300 件</text>
+        <rect x="500" y="40" width="280" height="56" rx="6" class="v-box v-accent"/>
+        <text x="640" y="64" class="v-mid">ステージ 2：Valkey の写し</text>
+        <text x="640" y="84" class="v-mid v-small">泊のビット列と checkStayRules</text>
+        <path d="M640,96 V146" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="652" y="126" class="v-label">順位の式で 18 件</text>
+        <rect x="500" y="150" width="280" height="44" rx="6" class="v-box"/>
+        <text x="640" y="177" class="v-mid">結果と地図の点</text>
+        <path d="M500,172 H444" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="472" y="164" class="v-mid v-label">予約</text>
+        <rect x="210" y="144" width="230" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="325" y="168" class="v-mid">DB の排他の制約</text>
+        <text x="325" y="188" class="v-mid v-small">正しさを守るのはここだけ</text>
+        <text x="400" y="240" class="v-mid v-small">写しは約 2 秒、索引は約 4 秒遅れる。もう泊まれない結果が混ざる割合は 0.5% 未満に保つ</text>
+        <text x="400" y="266" class="v-mid v-strong">粗く速く絞ってから、正しく確かめる。最後は必ず DB</text>
+      </svg>
+      <figcaption>検索は候補を出すだけ。古い結果から押した予約は、支払いの前に 409 で断る</figcaption>
+    </figure>
     <p>ステージ 1 は、各リスティングの<a class="t" href="#g-stay-ranges">空きの区間</a>を、OpenSearch の <code>date_range</code> の欄に入れ、「滞在の範囲を<strong>含む</strong>区間がある」で引きます。ステージ 2 は、<a class="t" href="#g-valkey">Valkey</a> に置いた<a class="t" href="#g-snapshot">空室の写し</a>（2 年分の泊のビット列と規則の要約、平均 250 バイト）を 300 件まとめて取り、同じ <code>checkStayRules</code> で確かめます。</p>
     <p><strong>鮮度</strong>：予約が入ってから、写しが直るまで約 2 秒、索引から消えるまで約 4 秒（目標 p95 10 秒）。その間は、もう泊まれないリスティングが結果に出ます。混ざる割合を 0.5% 未満にし、抜き取りで計ります。</p>
     <div class="quiz" data-answer="3">
@@ -286,6 +440,26 @@
   <section class="s" id="location">
     <h2>位置の秘匿：ずらした点を地図に出す</h2>
     <p>予約の前に正確な住所を見せると、留守の家や一人の部屋が知られます。そこで検索・地図・リスティングの画面には、正確な位置から少し離れた<a class="t" href="#g-approx">ずらした位置</a>だけを出します。正確な位置は、確定した予約のゲストとホストにだけ出します。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="正確な位置を中心に、都市では 300 m から 500 m の輪がある。ずらした点は輪の中に置き、地図にはずらした点を中心に半径 500 m の円を描く。正確な位置は必ずその円の中にある">
+        <circle cx="330" cy="160" r="60" class="v-line v-dash"/>
+        <circle cx="330" cy="160" r="100" class="v-line v-dash"/>
+        <circle cx="386" cy="104" r="100" class="v-line v-accent v-thick"/>
+        <circle cx="330" cy="160" r="6" class="v-dot v-ng"/>
+        <circle cx="386" cy="104" r="7" class="v-dot"/>
+        <path d="M393,100 L515,66" class="v-line v-accent"/>
+        <text x="520" y="70" class="v-label v-accent">ずらした点（地図に出す）</text>
+        <path d="M481,130 L515,146" class="v-line v-accent"/>
+        <text x="520" y="150" class="v-label v-accent">地図の円：半径 500 m</text>
+        <path d="M324,165 L190,232" class="v-line v-ng"/>
+        <text x="184" y="246" class="v-end v-label v-ng">正確な位置（出さない）</text>
+        <path d="M390,240 L515,232" class="v-line"/>
+        <text x="520" y="236" class="v-label">300〜500 m の輪（都市）</text>
+        <text x="520" y="190" class="v-small">ずらした点は輪の中にある</text>
+        <text x="520" y="210" class="v-small">→ 真の位置は必ず地図の円の中</text>
+      </svg>
+      <figcaption>輪の中の点を出し、その点を中心に円を描く。真の位置は円の中にあるが、円の中のどこかは分からない</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>輪の中に置く</h3><p>都市 300〜500 m、郊外 400〜650 m、地方 500〜800 m の輪の中の点です。円でなく輪なので、点が正確な位置のすぐ近くに来ません。</p></div>
       <div class="card" data-frag><h3>作り直さない</h3><p>点は秘密の鍵の HMAC で決め、毎回同じ点を出します。毎回違う点を出すと、多くの点の平均で真の位置を推せるからです。</p></div>
@@ -304,7 +478,41 @@
     <h2>料金と総額：京都の 3 泊の例</h2>
     <p>1 泊の料金は、夜ごとに次の順で最初に当たった値です：日付の上書き → 季節の規則 → 週末の料金（既定は金・土の夜）→ 基本の料金。長期の割引（7 泊以上の週、28 泊以上の月）は大きいほう 1 つだけを泊の和に当てます。清掃料は滞在に 1 回、追加のゲストの料金は泊ごと・人ごとです。</p>
     <p>例：基本 12,000 円、週末 15,000 円、季節の規則「紅葉」14,000 円（週末 17,000 円）、11/28 の上書き 20,000 円。11/27（金）〜11/30 の 3 泊、大人 3 人（2 人まで込み、追加 2,000 円）、清掃料 6,000 円。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="1 泊の料金は日付の上書き、季節の規則、週末の料金、基本の料金の順で最初に当たった値。11/27（金）は季節の週末 17,000 円、11/28（土）は上書き 20,000 円、11/29（日）は季節 14,000 円で、泊の和は 51,000 円。追加のゲスト 6,000 円と清掃料 6,000 円を足して 63,000 円、京都市の宿泊税 3,600 円でゲストの総額は 66,600 円">
+        <rect x="20" y="20" width="160" height="40" rx="6" class="v-box v-accent"/>
+        <text x="100" y="45" class="v-mid">日付の上書き</text>
+        <path d="M180,40 H206" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="210" y="20" width="160" height="40" rx="6" class="v-box v-accent"/>
+        <text x="290" y="45" class="v-mid">季節の規則</text>
+        <path d="M370,40 H396" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="400" y="20" width="160" height="40" rx="6" class="v-box"/>
+        <text x="480" y="45" class="v-mid">週末（金・土）</text>
+        <path d="M560,40 H586" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="590" y="20" width="160" height="40" rx="6" class="v-box v-muted"/>
+        <text x="670" y="45" class="v-mid">基本の料金</text>
+        <text x="400" y="84" class="v-mid v-small">夜ごとに、左から最初に当たった値を使う</text>
+        <rect x="100" y="96" width="200" height="56" rx="6" class="v-box"/>
+        <text x="200" y="120" class="v-mid">11/27（金）</text>
+        <text x="200" y="140" class="v-mid v-small">季節の週末 17,000</text>
+        <rect x="300" y="96" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="120" class="v-mid">11/28（土）</text>
+        <text x="400" y="140" class="v-mid v-small">上書き 20,000</text>
+        <rect x="500" y="96" width="200" height="56" rx="6" class="v-box"/>
+        <text x="600" y="120" class="v-mid">11/29（日）</text>
+        <text x="600" y="140" class="v-mid v-small">季節 14,000</text>
+        <text x="720" y="184" class="v-end v-strong">ゲストの総額 66,600 円</text>
+        <rect x="80" y="196" width="640" height="36" class="v-box v-accent"/>
+        <path d="M570,196 V232 M628,196 V232 M685,196 V232" class="v-line"/>
+        <text x="325" y="219" class="v-mid">泊の和 51,000</text>
+        <text x="599" y="252" class="v-mid v-small">追加 6,000</text>
+        <text x="657" y="270" class="v-mid v-small">清掃 6,000</text>
+        <text x="703" y="288" class="v-mid v-small">税 3,600</text>
+        <text x="80" y="300" class="v-small">小計 63,000 ＋ 宿泊税（400 円 × 3 人 × 3 泊）</text>
+      </svg>
+      <figcaption>泊ごとに当たる規則が違う。総額は泊の和に滞在ごと・人ごとの料金と税を足して決まる</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>行</th><th>計算</th><th>円</th></tr>
       <tr data-frag><td>泊の和</td><td>17,000（季節の週末）+ 20,000（上書き）+ 14,000（季節）</td><td>51,000</td></tr>
       <tr data-frag><td>追加のゲスト</td><td>2,000 × 1 人 × 3 泊</td><td>6,000</td></tr>
@@ -351,6 +559,37 @@
       <li>「5 日前」は暦の日ではなく、チェックインの瞬間から 120 時間を引いた瞬間です。</li>
       <li>清掃料は、チェックインの前なら返します。税は、使わなかった泊の分を全部返します（本家はポリシーで扱いが違う）。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="キャンセルの時期と返金の帯。柔軟はチェックインの 24 時間前まで全額を返し、その後は使わなかった最初の 1 泊を残す。中程度は 5 日前まで全額、その後は最初の 1 泊と残りの 50% を残す。厳格は 30 日前まで全額、7〜30 日前は泊の 50% を残し、7 日未満は泊を全部残す。厳格で 12/20 15:00（10 日前）にキャンセルすると、泊の 50% を残す帯に入る">
+        <text x="200" y="36" class="v-mid v-small">30 日前</text>
+        <text x="420" y="36" class="v-mid v-small">7 日前</text>
+        <text x="500" y="36" class="v-mid v-small">5 日前</text>
+        <text x="612" y="36" class="v-mid v-small">24 時間前</text>
+        <text x="716" y="36" class="v-mid v-small">チェックイン</text>
+        <path d="M200,44 V204 M420,44 V204 M500,44 V204 M620,44 V204 M700,44 V204" class="v-line v-dash"/>
+        <text x="20" y="79" class="v-strong">柔軟</text>
+        <rect x="120" y="56" width="500" height="36" rx="4" class="v-box v-ok"/>
+        <text x="370" y="79" class="v-mid">全額を返す</text>
+        <rect x="620" y="56" width="80" height="36" rx="4" class="v-box v-warn"/>
+        <text x="660" y="79" class="v-mid v-small">1 泊を残す</text>
+        <text x="20" y="129" class="v-strong">中程度</text>
+        <rect x="120" y="106" width="380" height="36" rx="4" class="v-box v-ok"/>
+        <text x="310" y="129" class="v-mid">全額を返す</text>
+        <rect x="500" y="106" width="200" height="36" rx="4" class="v-box v-warn"/>
+        <text x="600" y="129" class="v-mid">1 泊 ＋ 残りの 50% を残す</text>
+        <text x="20" y="179" class="v-strong">厳格</text>
+        <rect x="120" y="156" width="80" height="36" rx="4" class="v-box v-ok"/>
+        <text x="160" y="179" class="v-mid">全額</text>
+        <rect x="200" y="156" width="220" height="36" rx="4" class="v-box v-warn"/>
+        <text x="310" y="179" class="v-mid">泊の 50% を残す</text>
+        <rect x="420" y="156" width="280" height="36" rx="4" class="v-box v-ng"/>
+        <text x="560" y="179" class="v-mid">泊を全部残す</text>
+        <path d="M391,148 V216" class="v-line v-accent v-thick"/>
+        <text x="391" y="236" class="v-mid v-strong v-accent">12/20 15:00（10 日前）→ 厳格では泊の 50% を残す</text>
+        <text x="400" y="272" class="v-mid v-small">清掃料はチェックインの前なら返し、税は使わなかった泊の分を返す。「5 日前」は 120 時間前</text>
+      </svg>
+      <figcaption>ポリシーは「いつキャンセルしたか」で返す割合が変わる帯。確定の時のバージョンで計算する</figcaption>
+    </figure>
     <p>例：12/30〜1/2 の 3 泊、泊 20,000 円 × 3、清掃料 8,000 円、税 1,200 円、総額 69,200 円。チェックインは 12/30 15:00。</p>
     <div class="quiz" data-answer="2">
       <p class="q">厳格のポリシーで、12/20 15:00（チェックインの 10 日前）にゲストがキャンセルしました。返金はいくらですか？</p>
@@ -367,7 +606,63 @@
   <section class="s" id="money">
     <h2>お金の流れ：オーソリ、為替、台帳、送金</h2>
     <p>ゲストは数か月前に払い、ホストは泊まりが始まってから受け取ります。その間、運営は代金を予約ごとの<a class="t" href="#g-escrow">預かり</a>の口座に置きます。</p>
-    <div class="stepper">
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="お金の時期。見積もりで相場の写しを固定する。予約の支払いで代金を予約ごとの預かり guest_funds_held に入れる。数か月後、チェックインの予定の時刻の 24 時間後に、預かりをホストへの支払い host_payable へ振り替える。次の銀行の営業日の 09:30 に円でホストの口座へ送る。新しいホストの最初の 3 件は、各予約のチェックアウトの 24 時間後まで送金を待たせる">
+        <g data-step="1">
+          <path d="M20,40 H770" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="90" y="30" class="v-mid v-small">見積もり</text>
+          <text x="255" y="30" class="v-mid v-small">予約</text>
+          <text x="380" y="30" class="v-mid v-small">… 数か月 …</text>
+          <text x="505" y="30" class="v-mid v-small">チェックイン</text>
+          <text x="700" y="30" class="v-mid v-small">翌営業日</text>
+          <rect x="20" y="64" width="140" height="56" rx="6" class="v-box"/>
+          <text x="90" y="88" class="v-mid">見積もり</text>
+          <text x="90" y="108" class="v-mid v-small">相場の写しを固定</text>
+        </g>
+        <g data-step="2">
+          <rect x="180" y="64" width="150" height="56" rx="6" class="v-box v-accent"/>
+          <text x="255" y="88" class="v-mid">支払い・確定</text>
+          <text x="255" y="108" class="v-mid v-small">オーソリと確定</text>
+          <path d="M255,120 V176" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="265" y="152" class="v-label">預かる</text>
+          <rect x="170" y="180" width="170" height="56" rx="6" class="v-box v-warn"/>
+          <text x="255" y="204" class="v-mid v-mono">guest_funds_held</text>
+          <text x="255" y="224" class="v-mid v-small">予約ごとの預かり</text>
+        </g>
+        <g data-step="3">
+          <rect x="420" y="64" width="170" height="56" rx="6" class="v-box v-ok"/>
+          <text x="505" y="88" class="v-mid">release</text>
+          <text x="505" y="108" class="v-mid v-small">チェックイン ＋ 24 時間</text>
+          <path d="M340,208 H416" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="378" y="200" class="v-mid v-label v-ok">振り替え</text>
+          <rect x="420" y="180" width="170" height="56" rx="6" class="v-box"/>
+          <text x="505" y="204" class="v-mid v-mono">host_payable</text>
+          <text x="505" y="224" class="v-mid v-small">ホストへの支払い</text>
+        </g>
+        <g data-step="4">
+          <rect x="620" y="64" width="160" height="56" rx="6" class="v-box v-ok"/>
+          <text x="700" y="88" class="v-mid">送金</text>
+          <text x="700" y="108" class="v-mid v-small">09:30 に円で束ねて</text>
+          <path d="M590,208 H616" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="620" y="180" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="213" class="v-mid">ホストの口座</text>
+        </g>
+        <g data-step="5">
+          <rect x="420" y="256" width="360" height="56" rx="6" class="v-box v-warn v-strong"/>
+          <text x="600" y="280" class="v-mid">新しいホストの最初の 3 件</text>
+          <text x="600" y="300" class="v-mid v-small">各予約のチェックアウト ＋ 24 時間まで送金を待つ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>見積もりで、料金の規則・税・為替の相場の写しを固定する。ゲストの通貨で払うなら合計を 1 回だけ換算する。</li>
+        <li>支払いで、代金を予約ごとの預かりの口座に入れる。即時予約はオーソリと確定を同時に、リクエストはホストの承認で確定する。</li>
+        <li>チェックインの予定の時刻 ＋ 24 時間に、預かりをホストへの支払い（とサービス料の収益）へ振り替える。チェックインの前には振り替えない。</li>
+        <li>次の銀行の営業日の 09:30 に、ホストごとに束ねて円で振り込む。</li>
+        <li>新しいホストの最初の 3 件は、チェックアウトの後 24 時間まで送金を待たせる。偽のリスティングの前払いの詐欺を止めるため。</li>
+      </ol>
+      <figcaption>代金は数か月、運営の預かりにいる。ホストへ動くのは泊まりが始まってから</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li><strong>見積もり</strong>：ゲストの通貨で払うなら、<a class="t" href="#g-fx-snapshot">相場の写し</a>（ID つき）で合計を 1 回だけ換算する。例：仲値 0.006700 ドル/円、<a class="t" href="#g-markup">上乗せ</a> 2% で 0.006834。2 時間より古い写しは使わない。</li>
         <li><strong>支払い</strong>：即時予約は<a class="t" href="#g-auth">オーソリ</a>と<a class="t" href="#g-capture">売上の確定</a>を同時に行う。リクエストはオーソリだけを取り、ホストの承認で確定する（24 時間はオーソリの有効の期間の中）。</li>
@@ -376,21 +671,95 @@
         <li><strong>送金</strong>：次の銀行の営業日の 09:30 に、ホストごとに束ねて円で振り込む。新しいホストの最初の 3 件は、各予約のチェックアウトの後 24 時間まで待たせる（偽のリスティングの前払いの詐欺を止める）。</li>
       </ol>
     </div>
+    <div class="callout warn"><span class="label">法務の確認待ち（L5・L6）</span>チェックインの後まで代金を預かってホストへ送ることが、収納代行として整理できるか、資金移動業の登録が要るかは決まっていません。外為法の報告と制裁の対象の確かめも L6 です。考え方は <a href="../../../mercari/docs/primer/index.html#payments-law">Mercari の資料の資金決済法の節</a>。</div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/payments-and-fx.md">payments-and-fx.md</a> の 5 節（時期）・8 節（為替）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/ledger-and-payouts.md">ledger-and-payouts.md</a> の 4〜7 節（口座 22・仕訳の型 31、<code>settlement_seq</code>、release、送金と保留）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0008-multi-currency-and-fx.md">0008</a>。基礎は <a href="../../../stripe/docs/primer/index.html#card-flow">Stripe の資料（オーソリ・キャプチャ・精算）</a>、<a href="../../../stripe/docs/primer/index.html#ledger">複式簿記の台帳</a>、<a href="../../../mercari/docs/primer/index.html#escrow">Mercari の預かりの例</a>。</small></p>
+  </section>
+
+  <section class="s" id="fx-ledger">
+    <h2>通貨をまたぐ仕訳：fx_clearing</h2>
     <p><a class="t" href="#g-double-entry">複式簿記</a>の 1 つの仕訳は <strong>1 つの通貨</strong>に閉じます。通貨の間は <code>fx_clearing</code> の口座で結びます。472.91 ドル（= 69,200 円）の予約の release は次の 2 つの仕訳です。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="472.91 ドル（69,200 円）の予約の release。USD の仕訳は guest_funds_held:R から fx_clearing:USD へ 47,291 セント。JPY の仕訳は fx_clearing:JPY 69,200 円から host_payable:H 59,000 円と service_fee_revenue 10,200 円へ。2 つの fx_clearing を見積もりの相場で結ぶ。提供者が実際に換えた額との差は fx_clearing に残り、為替の損益に振り替える">
+        <text x="20" y="30" class="v-strong">USD の仕訳</text>
+        <rect x="20" y="40" width="220" height="56" rx="6" class="v-box"/>
+        <text x="130" y="64" class="v-mid v-mono">guest_funds_held:R</text>
+        <text x="130" y="84" class="v-mid v-small">47,291 セント</text>
+        <path d="M240,68 H296" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="300" y="40" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="64" class="v-mid v-mono">fx_clearing:USD</text>
+        <text x="400" y="84" class="v-mid v-small">47,291</text>
+        <path d="M400,96 V136" class="v-line v-accent v-dash"/>
+        <text x="412" y="122" class="v-label v-accent">見積もりの相場で結ぶ</text>
+        <text x="20" y="160" class="v-strong">JPY の仕訳</text>
+        <rect x="300" y="140" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="164" class="v-mid v-mono">fx_clearing:JPY</text>
+        <text x="400" y="184" class="v-mid v-small">69,200</text>
+        <path d="M500,156 L556,138" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="560" y="112" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="139" class="v-mid v-mono">host_payable:H 59,000</text>
+        <path d="M500,182 L556,198" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="560" y="180" width="220" height="44" rx="6" class="v-box"/>
+        <text x="670" y="207" class="v-mid v-mono">service_fee_revenue 10,200</text>
+        <text x="20" y="240" class="v-small">実際の換金（例 70,700 円）との差は fx_clearing に残り、為替の損益へ</text>
+      </svg>
+      <figcaption>1 つの仕訳は 1 つの通貨に閉じる。通貨の間は fx_clearing の 2 つの口座が橋になる</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>通貨</th><th>借方</th><th>貸方</th></tr>
       <tr data-frag><td>USD</td><td><code>guest_funds_held:R</code> 47,291 セント</td><td><code>fx_clearing:USD</code> 47,291</td></tr>
       <tr data-frag><td>JPY</td><td><code>fx_clearing:JPY</code> 69,200</td><td><code>host_payable:H</code> 59,000・<code>service_fee_revenue</code> 10,200</td></tr>
     </table>
     <p>提供者が実際に円へ換えた額（例 70,700 円）と見積もりの相場の差は、<code>fx_clearing</code> に残り、為替の損益に振り替えます。ホストの受け取りは見積もりの時の円で決まり、為替の動きを受けません。</p>
-    <div class="callout warn"><span class="label">法務の確認待ち（L5・L6）</span>チェックインの後まで代金を預かってホストへ送ることが、収納代行として整理できるか、資金移動業の登録が要るかは決まっていません。外為法の報告と制裁の対象の確かめも L6 です。考え方は <a href="../../../mercari/docs/primer/index.html#payments-law">Mercari の資料の資金決済法の節</a>。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/payments-and-fx.md">payments-and-fx.md</a> の 5 節（時期）・8 節（為替）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/ledger-and-payouts.md">ledger-and-payouts.md</a> の 4〜7 節（口座 22・仕訳の型 31、<code>settlement_seq</code>、release、送金と保留）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0008-multi-currency-and-fx.md">0008</a>。基礎は <a href="../../../stripe/docs/primer/index.html#card-flow">Stripe の資料（オーソリ・キャプチャ・精算）</a>、<a href="../../../stripe/docs/primer/index.html#ledger">複式簿記の台帳</a>、<a href="../../../mercari/docs/primer/index.html#escrow">Mercari の預かりの例</a>。</small></p>
   </section>
 
   <section class="s" id="reviews">
     <h2>レビュー：両方そろうまで伏せ、同時に出す</h2>
     <p>ゲストとホストは、チェックアウトから 14 日の間に互いのレビューを書けます。先に書いた側の中身が相手に見えると、後の側は仕返しやお返しの点を付けられます。そこで<a class="t" href="#g-reveal">同時の公開</a>にします。両方が出したとき、または 14 日が過ぎたときの早いほうで、両方を一度に公開します。</p>
-    <table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="レビューの同時の公開。12/03 10:00 にチェックアウトし、期限は 12/17 10:00。12/05 にゲストが出すが封をしたまま。12/09 にホストが出すと、同じトランザクションで両方を公開する。ホストが出さなければ、期限にゲストの分だけを公開する">
+        <g data-step="1">
+          <path d="M120,40 H770" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="120" y="28" class="v-small">12/03 10:00 チェックアウト</text>
+          <text x="209" y="56" class="v-mid v-small">12/05</text>
+          <text x="386" y="56" class="v-mid v-small">12/09</text>
+          <text x="740" y="28" class="v-end v-small">12/17 10:00 期限</text>
+          <text x="20" y="95" class="v-strong">ゲスト</text>
+          <text x="20" y="185" class="v-strong">ホスト</text>
+          <path d="M120,90 H470" class="v-line v-dash"/>
+          <path d="M120,180 H470" class="v-line v-dash"/>
+        </g>
+        <g data-step="2">
+          <rect x="139" y="68" width="140" height="44" rx="6" class="v-box v-muted"/>
+          <text x="209" y="95" class="v-mid">封をして出す</text>
+          <text x="209" y="132" class="v-mid v-small">ホストには「書かれました」だけ</text>
+        </g>
+        <g data-step="3">
+          <rect x="316" y="158" width="140" height="44" rx="6" class="v-box v-muted"/>
+          <text x="386" y="185" class="v-mid">封をして出す</text>
+        </g>
+        <g data-step="4">
+          <path d="M279,90 H476" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M456,180 H476" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="480" y="68" width="290" height="134" rx="8" class="v-box v-ok v-strong"/>
+          <text x="625" y="128" class="v-mid v-strong">両方を一度に公開</text>
+          <text x="625" y="150" class="v-mid v-small">12/09 15:00、同じトランザクション</text>
+        </g>
+        <g data-step="5">
+          <rect x="480" y="222" width="290" height="56" rx="6" class="v-box v-warn"/>
+          <text x="625" y="246" class="v-mid">ホストが出さなければ</text>
+          <text x="625" y="266" class="v-mid v-small">期限にゲストの分だけ公開</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>チェックアウトから 14 日の間に、互いのレビューを書ける。期限は 12/17 10:00。</li>
+        <li>12/05、ゲストが出す。公開の前は直せる。ホストには「書かれました」とだけ知らせ、中身は見せない。</li>
+        <li>12/09、ホストが出す。ホストもゲストの中身を見ないまま書いている。</li>
+        <li>両方がそろったので、同じトランザクションで両方を全員に公開する。</li>
+        <li>ホストが期限までに出さなければ、期限から 1 分以内にゲストの分だけを公開し、ホストはもう出せない。</li>
+      </ol>
+      <figcaption>相手の中身を見てから書くことはできない。だから仕返しやお返しの点が付きにくい</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>時刻（日本時間）</th><th>起きること</th><th>見える範囲</th></tr>
       <tr data-frag><td>12/03 10:00</td><td>チェックアウト。期限は 12/17 10:00</td><td>—</td></tr>
       <tr data-frag><td>12/05 21:00</td><td>ゲストが出す（公開の前は直せる）</td><td>ゲストだけ。ホストには「書かれました」とだけ知らせる</td></tr>
@@ -413,7 +782,25 @@
     <h2>T&amp;S：パーティー、偽のリスティング、本人確認</h2>
     <p>ゲストは写真と違う部屋や前払いの詐欺を恐れ、ホストはパーティーや損害を恐れます。この設計の <a class="t" href="#g-ts">T&amp;S</a>（Trust &amp; Safety）は、同期の検査・規則のエンジン・人の審査・措置の記録の段に分けます。ML の出力は<strong>信号</strong>で、停止や拒否は規則と人が根拠を記録してから効かせます。</p>
     <div class="tabs">
-      <div data-tab="パーティー"><p>予約の時に<a class="t" href="#g-party-risk">パーティーの危険の点</a>を、許した特徴だけの加点の式で求めます。例：大晦日のチェックインで 1 泊、家全体、定員 8 に 8 人、10 日前に作ったアカウント、滞在の実績 0、住まいは 8 km、前日の予約。加点の和 1.15 を 1.00 に切り、催しの窓で 0.75 以上なので <code>hold</code>（リクエストに回し、T&amp;S が 4 時間以内に判定）。国籍・性別・年齢・氏名・顔の写真などは特徴に使いません。ML は、影の評価の後でも式の点を ±0.20 までしか動かせません。</p></div>
+      <div data-tab="パーティー"><p>予約の時に<a class="t" href="#g-party-risk">パーティーの危険の点</a>を、許した特徴だけの加点の式で求めます。例：大晦日のチェックインで 1 泊、家全体、定員 8 に 8 人、10 日前に作ったアカウント、滞在の実績 0、住まいは 8 km、前日の予約。加点の和 1.15 を 1.00 に切り、催しの窓で 0.75 以上なので <code>hold</code>（リクエストに回し、T&amp;S が 4 時間以内に判定）。国籍・性別・年齢・氏名・顔の写真などは特徴に使いません。ML は、影の評価の後でも式の点を ±0.20 までしか動かせません。</p>
+          <figure class="diagram">
+            <svg class="viz" viewBox="0 0 800 210" role="img" aria-label="パーティーの危険の点の棒。許した特徴の加点の和は 1.15 で、1.00 に切る。催しの窓の閾値 0.75 を超えるので hold になり、リクエストに回して T&amp;S が 4 時間以内に判定する。ML は式の点を ±0.20 までしか動かせない">
+              <text x="120" y="96" class="v-mid v-small">0</text>
+              <text x="370" y="96" class="v-mid v-small">0.5</text>
+              <text x="620" y="96" class="v-mid v-small">1.0</text>
+              <text x="20" y="66" class="v-strong">加点の和</text>
+              <rect x="120" y="44" width="500" height="36" rx="4" class="v-box v-ng"/>
+              <text x="300" y="67" class="v-mid">1.15 を 1.00 に切る</text>
+              <path d="M620,44 H695 V80 H620" class="v-line v-ng v-dash"/>
+              <text x="657" y="67" class="v-mid v-small v-ng">切る</text>
+              <path d="M495,30 V88" class="v-line v-warn v-thick"/>
+              <text x="495" y="22" class="v-mid v-label v-warn">催しの窓の閾値 0.75</text>
+              <rect x="120" y="120" width="560" height="56" rx="6" class="v-box v-warn"/>
+              <text x="400" y="144" class="v-mid">hold：リクエストに回し、T&amp;S が 4 時間以内に判定</text>
+              <text x="400" y="164" class="v-mid v-small">ML は影の評価の後でも、式の点を ±0.20 までしか動かせない</text>
+            </svg>
+            <figcaption>点は信号。止めるかどうかは規則（閾値）と人が決める</figcaption>
+          </figure></div>
       <div data-tab="偽のリスティング"><p>写真の使い回し（知覚ハッシュ）、存在しない住所、他人の届出番号、相場より極端に安い料金を信号にします。新しいホストの最初の 3 件の予約は、各予約のチェックアウトの後 24 時間まで送金を待たせ、「着いたら存在しない」の報告を待ちます。外部の支払いへの誘導は、メッセージの絞り込みで止めます（<a href="../../../mercari/docs/primer/index.html#messages">Mercari の資料</a>）。</p></div>
       <div data-tab="本人確認"><p><a class="t" href="#g-ekyc">eKYC</a> の水準は <code>none</code>・<code>contact_verified</code>（メールと電話）・<code>id_verified</code>（書類と顔、マイナンバーカードの IC、旅券の IC）。ホストは公開の前に必須、ゲストは初めての予約・高額・危険の点などの規則で求めます。海外のゲストは旅券を使います。</p></div>
       <div data-tab="差別の禁止"><p>予約の確定の前に、ホストへゲストの名前と顔の写真を見せません。リクエストの断りには理由のコードを必須にし、保護される属性に関わるコードを置きません。断りを制限する法的な根拠は法務の確認待ち（L11）です。</p></div>
@@ -429,7 +816,52 @@
       <li><strong>上限は届出住宅ごと</strong>：1 つの届出住宅に部屋（リスティング）が複数あっても、1 つの数を分け合います。</li>
     </ul>
     <p>例：2 室の届出住宅、2025 年度はすでに 178 日。</p>
-    <table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="2 室の届出住宅の 180 日の数え。2025 年度はすでに 178 日。部屋 A の 3/30〜4/2 で、3/30 と 3/31 を数えて 180 日、4/1 は 2026 年度の 1 日目。部屋 B の 3/31〜4/1 は、3/31 がもう数えた日なので増えない（claim_count が 2）。部屋 B の 3/29〜3/30 は新しい日で 181 日目になるので 409 regulatory_cap_reached で拒む">
+        <g data-step="1">
+          <text x="20" y="24" class="v-small">2 室の届出住宅。2025 年度はすでに 178 日</text>
+          <text x="260" y="52" class="v-mid">3/29</text>
+          <text x="380" y="52" class="v-mid">3/30</text>
+          <text x="500" y="52" class="v-mid">3/31</text>
+          <text x="620" y="52" class="v-mid">4/1</text>
+          <path d="M560,30 V240" class="v-line v-accent v-thick v-dash"/>
+          <text x="572" y="24" class="v-small v-accent">4/1 の泊から 2026 年度</text>
+          <text x="20" y="96">部屋 A</text>
+          <text x="20" y="156">部屋 B</text>
+          <text x="20" y="221">数えた日</text>
+          <rect x="200" y="196" width="480" height="40" class="v-box"/>
+          <path d="M320,196 V236 M440,196 V236 M560,196 V236" class="v-line"/>
+        </g>
+        <g data-step="2">
+          <rect x="320" y="74" width="360" height="36" rx="4" class="v-box v-accent"/>
+          <text x="500" y="97" class="v-mid">3/30〜4/2</text>
+          <circle cx="380" cy="216" r="7" class="v-dot v-ok"/>
+          <circle cx="500" cy="216" r="7" class="v-dot v-ok"/>
+          <circle cx="620" cy="216" r="7" class="v-dot"/>
+          <text x="440" y="262" class="v-mid v-strong">2025 年度 178 → 180</text>
+          <text x="620" y="262" class="v-mid v-small">2026 年度 1</text>
+        </g>
+        <g data-step="3">
+          <rect x="440" y="134" width="120" height="36" rx="4" class="v-box v-accent"/>
+          <text x="500" y="157" class="v-mid">3/31〜4/1</text>
+          <text x="500" y="288" class="v-mid v-small">3/31 は claim_count 2（増えない）</text>
+        </g>
+        <g data-step="4">
+          <rect x="200" y="134" width="120" height="36" rx="4" class="v-box v-ng"/>
+          <text x="260" y="157" class="v-mid">3/29〜3/30</text>
+          <path d="M252,208 L268,224 M268,208 L252,224" class="v-cross"/>
+          <text x="260" y="288" class="v-mid v-small v-ng">181 日目 → 409</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>2 室の届出住宅で、2025 年度はすでに 178 日。数えるのは届出住宅に人を泊めた日（泊の日）。</li>
+        <li>部屋 A の 3/30〜4/2：3/30 と 3/31 を数えて 180 日。4/1 は 2026 年度の 1 日目。</li>
+        <li>部屋 B の 3/31〜4/1：3/31 はもう数えた日なので増えない。同じ日の行の <code>claim_count</code> が 2 になる。</li>
+        <li>部屋 B の 3/29〜3/30：3/29 は新しい日で 181 日目になる。409 <code>regulatory_cap_reached</code> で拒む。</li>
+      </ol>
+      <figcaption>上限は部屋ごとでなく届出住宅ごとの日数。同じ夜に何室埋まっても 1 日と数える</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>操作</th><th>数え</th><th>結果</th></tr>
       <tr data-frag><td>部屋 A：3/30〜4/2</td><td>3/30・3/31 は 2025 年度（→ 180）、4/1 は 2026 年度</td><td>入る</td></tr>
       <tr data-frag><td>部屋 B：3/31〜4/1</td><td>3/31 はもう数えた日</td><td>入る（増えない）</td></tr>
@@ -631,6 +1063,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

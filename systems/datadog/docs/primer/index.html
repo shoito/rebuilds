@@ -23,7 +23,7 @@
 <meta name="description" content="Datadog の再構築の設計の文書を読む前に知っておくとよい、可観測性・時系列のデータモデルとカーディナリティ・圧縮・TSDB・遅れたデータと水位・パーセンタイルとスケッチ・ログの検索・トレースとサンプリング・モニターと SLO・Kafka・マルチテナントの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -132,13 +132,30 @@
 system.cpu.user{host:web-1, env:prod, cpu:0}   12:00:15 → 12.5   ← 同じ系列
 system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系列</code></pre>
     <p>系列の数を<a class="t" href="#g-cardinality">カーディナリティ</a>と呼びます。系列の数は、タグの値の数の<strong>掛け算</strong>で増えます。</p>
-    <table>
-      <tr><th>指標 <code>http.requests</code> のタグ</th><th>値の数</th><th>系列の数（最大）</th></tr>
-      <tr data-frag><td><code>host</code></td><td>100</td><td>100</td></tr>
-      <tr data-frag><td>＋ <code>endpoint</code></td><td>50</td><td>5,000</td></tr>
-      <tr data-frag><td>＋ <code>status</code></td><td>5</td><td>25,000</td></tr>
-      <tr data-frag><td>＋ <code>request_id</code></td><td>要求ごとに新しい値（1 秒 2,000）</td><td>1 時間で 720 万の新しい系列</td></tr>
-    </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 338" role="img" aria-label="指標 http.requests にタグを足すごとに系列の数が掛け算で増える棒グラフ（対数の目盛り）。host 100 で 100、endpoint 50 を足して 5,000、status 5 を足して 25,000。要求ごとに新しい値の request_id を足すと 1 時間で 720 万の新しい系列になり、指標あたり 10 万の上限を超えた分は溢れの系列に足される">
+        <path d="M600,30 V256" class="v-line v-ng v-dash"/>
+        <text x="600" y="22" class="v-label v-ng v-mid">上限（指標あたり既定 10 万）</text>
+        <text x="186" y="61" class="v-end v-mono">host（100）</text>
+        <rect x="200" y="34" width="160" height="44" rx="6" class="v-box v-accent"/>
+        <text x="348" y="61" class="v-end v-strong">100</text>
+        <text x="186" y="119" class="v-end v-mono">× endpoint（50）</text>
+        <rect x="200" y="92" width="296" height="44" rx="6" class="v-box v-accent"/>
+        <text x="484" y="119" class="v-end v-strong">5,000</text>
+        <text x="186" y="177" class="v-end v-mono">× status（5）</text>
+        <rect x="200" y="150" width="352" height="44" rx="6" class="v-box v-accent"/>
+        <text x="540" y="177" class="v-end v-strong">25,000</text>
+        <text x="186" y="235" class="v-end v-mono">× request_id</text>
+        <rect x="200" y="208" width="400" height="44" rx="6" class="v-box v-accent"/>
+        <text x="400" y="235" class="v-mid v-small">要求ごとに新しい値（1 秒 2,000）</text>
+        <rect x="600" y="208" width="170" height="44" rx="6" class="v-box v-ng v-strong"/>
+        <text x="685" y="235" class="v-mid v-ng v-strong">720 万 / 時</text>
+        <path d="M685,252 V270" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="480" y="274" width="300" height="44" rx="6" class="v-box v-ok"/>
+        <text x="630" y="301" class="v-mid">溢れの系列に足す（合計は保つ）</text>
+      </svg>
+      <figcaption>系列の数はタグの値の数の掛け算。要求ごとに変わる値をタグにすると、上限を一気に超える</figcaption>
+    </figure>
     <p>系列ごとに、メモリーの索引と圧縮の文脈が要ります。そこで設計は、組織と指標ごとの<a class="t" href="#g-active-series">有効な系列</a>の上限（指標あたり既定 10 万）と、新しい系列の作成の速さの上限を持ちます。超えた点は捨てず、<a class="t" href="#g-overflow">溢れの系列</a>（<code>&lt;brand&gt;.cardinality_overflow:true</code>）に足し、合計の値を保ちます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">「タグは付ければ付けるほど後で絞れて便利。タダだから全部付けよう」。何が問題ですか？</p>
@@ -168,7 +185,37 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
       <div data-frag><h3>累積（cumulative）</h3><p>始まりの時刻 <code>start</code> からの累計を送る。<a class="t" href="#g-otlp">OTLP</a> の既定はこちら。欠けても次の点で取り戻せる。プロセスの再起動で 0 に戻る（リセット）。</p></div>
     </div>
     <p>設計は累積の点を <code>(ts, start, v)</code> のまま持ち、<strong>時刻の順に並べてから</strong>差を求めます。届いた順で求めると、読み直しや写しで答えが変わるからです。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="累積の点を時刻の順に並べたグラフ。start 10:00:00 から 10:00:15 に 5、10:00:30 に 12。10:00:40 にプロセスが再起動して start が変わり、10:00:45 に 3、10:01:00 に 9。差はそれぞれ 5、7、3、6">
+        <path d="M80,210 L240,150" class="v-line v-dash"/>
+        <path d="M240,150 L400,66" class="v-line v-accent v-thick"/>
+        <path d="M507,210 L560,174" class="v-line v-dash"/>
+        <path d="M560,174 L720,102" class="v-line v-accent v-thick"/>
+        <path d="M507,44 V210" class="v-line v-warn v-dash"/>
+        <text x="515" y="48" class="v-label v-warn">再起動（start = 10:00:40）</text>
+        <circle cx="240" cy="150" r="6" class="v-dot"/>
+        <text x="240" y="134" class="v-small v-mid">v = 5</text>
+        <circle cx="400" cy="66" r="6" class="v-dot"/>
+        <text x="400" y="50" class="v-small v-mid">v = 12</text>
+        <circle cx="560" cy="174" r="6" class="v-dot"/>
+        <text x="574" y="194" class="v-small">v = 3</text>
+        <circle cx="720" cy="102" r="6" class="v-dot"/>
+        <text x="720" y="86" class="v-small v-mid">v = 9</text>
+        <path d="M40,210 H760" class="v-line"/>
+        <text x="80" y="230" class="v-mid v-small v-mono">10:00:00</text>
+        <text x="240" y="230" class="v-mid v-small v-mono">10:00:15</text>
+        <text x="400" y="230" class="v-mid v-small v-mono">10:00:30</text>
+        <text x="560" y="230" class="v-mid v-small v-mono">10:00:45</text>
+        <text x="720" y="230" class="v-mid v-small v-mono">10:01:00</text>
+        <text x="30" y="260" class="v-small">差</text>
+        <text x="240" y="260" class="v-mid v-ok v-strong">5</text>
+        <text x="400" y="260" class="v-mid v-ok v-strong">12 − 5 = 7</text>
+        <text x="560" y="260" class="v-mid v-ok v-strong">3（start が変わった）</text>
+        <text x="720" y="260" class="v-mid v-ok v-strong">9 − 3 = 6</text>
+      </svg>
+      <figcaption>時刻の順に並べ、start が同じなら前との差、変わったら値そのものが差になる</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>点</th><th><code>ts</code></th><th><code>start</code></th><th><code>v</code></th><th>差</th></tr>
       <tr><td>1</td><td>10:00:15</td><td>10:00:00</td><td>5</td><td>5（始まって 5 分以内）</td></tr>
       <tr><td>2</td><td>10:00:30</td><td>10:00:00</td><td>12</td><td>7</td></tr>
@@ -191,7 +238,49 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
       </ol>
     </div>
     <p>設計の例（5 点、3 つ目だけ 2ms 遅れ）：</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="5 点のビット数を横棒で比べる図。点線の枠は生のままの 128 ビット。点 1 は時刻 64 と値 64 の 128 ビット。点 2 は時刻 32 と値 1 の 33 ビット。点 3 は時刻 1 と値 15 の 16 ビット。点 4 は時刻 9 と値 1 の 10 ビット。点 5 は時刻 9 と値 16 の 25 ビット。合計 212 ビットで、生の 640 ビットの約 3 分の 1">
+        <rect x="90" y="16" width="24" height="16" rx="3" class="v-box v-accent"/>
+        <text x="122" y="29" class="v-small">時刻のビット</text>
+        <rect x="230" y="16" width="24" height="16" rx="3" class="v-box v-ok"/>
+        <text x="262" y="29" class="v-small">値のビット</text>
+        <rect x="360" y="16" width="24" height="16" rx="3" class="v-zone"/>
+        <text x="392" y="29" class="v-small">生のまま（1 点 128 ビット）</text>
+        <text x="70" y="71" class="v-end">点 1</text>
+        <rect x="90" y="50" width="240" height="32" rx="4" class="v-box v-accent"/>
+        <text x="210" y="71" class="v-mid v-small">時刻 64</text>
+        <rect x="330" y="50" width="240" height="32" rx="4" class="v-box v-ok"/>
+        <text x="450" y="71" class="v-mid v-small">値 64</text>
+        <text x="586" y="71" class="v-strong">128</text>
+        <text x="70" y="117" class="v-end">点 2</text>
+        <rect x="90" y="96" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="96" width="120" height="32" rx="4" class="v-box v-accent"/>
+        <rect x="210" y="96" width="4" height="32" class="v-box v-ok"/>
+        <text x="586" y="117" class="v-strong">33</text>
+        <text x="230" y="117" class="v-small">時刻 32（差）＋ 値 1（同じ値）</text>
+        <text x="70" y="163" class="v-end">点 3</text>
+        <rect x="90" y="142" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="142" width="4" height="32" class="v-box v-accent"/>
+        <rect x="94" y="142" width="56" height="32" rx="4" class="v-box v-ok"/>
+        <text x="586" y="163" class="v-strong">16</text>
+        <text x="166" y="163" class="v-small">時刻 1（D = 0）＋ 値 15（12.0 → 12.5）</text>
+        <text x="70" y="209" class="v-end">点 4</text>
+        <rect x="90" y="188" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="188" width="34" height="32" rx="4" class="v-box v-accent"/>
+        <rect x="124" y="188" width="4" height="32" class="v-box v-ok"/>
+        <text x="586" y="209" class="v-strong">10</text>
+        <text x="144" y="209" class="v-small">時刻 9（2ms 遅れ）＋ 値 1</text>
+        <text x="70" y="255" class="v-end">点 5</text>
+        <rect x="90" y="234" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="234" width="34" height="32" rx="4" class="v-box v-accent"/>
+        <rect x="124" y="234" width="60" height="32" rx="4" class="v-box v-ok"/>
+        <text x="586" y="255" class="v-strong">25</text>
+        <text x="200" y="255" class="v-small">時刻 9（D = −4）＋ 値 16（→ 13.0）</text>
+        <text x="400" y="306" class="v-mid v-strong">合計 212 ビット（頭を足して 31 バイト）。生の 80 バイトの約 39%</text>
+      </svg>
+      <figcaption>間隔が一定で値が同じなら、時刻も値も 1 ビットで済む。変わったところだけにビットを使う</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>点</th><th>時刻の差</th><th>D</th><th>時刻のビット</th><th>値</th><th>XOR</th><th>値のビット</th></tr>
       <tr><td>1</td><td>—</td><td>—</td><td>64</td><td>12.0</td><td>—</td><td>64</td></tr>
       <tr><td>2</td><td>15,000</td><td>—</td><td>32</td><td>12.0</td><td>0</td><td>1</td></tr>
@@ -232,39 +321,224 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md">ADR-0004</a>（ヘッドとブロック）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0009-retention-tiers-on-s3.md">ADR-0009</a>（保持の層）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0020-block-flush-commit-and-replay.md">ADR-0020</a>（書き出しの確定）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0022-compaction-and-rollup-tiers.md">ADR-0022</a>（日のファイル）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tsdb-storage-engine.md">tsdb-storage-engine.md</a> の 4・6・9 節。</div>
   </section>
 
+  <section class="s" id="flush">
+    <h2>ブロックの書き出しと読み直し</h2>
+    <p>ヘッドはメモリーにあるので、インジェスターが落ちれば消えます。それでも 202 を返した点を失わないのは、MSK を WAL として読み直せるからです。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="ゲートウェイが MSK に acks=all で書けてから 202 を返す。インジェスターが MSK をオフセットの順に読んでヘッドに足す。時間 H のブロックを H + 2 時間 10 分で S3 に PUT し、Aurora の 1 つのトランザクションでブロックの行と replay_from を確定する。インジェスターが落ちても、確定した replay_from から MSK を読み直し、同じブロックを作り直す">
+        <g data-step="1">
+          <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="64" class="v-mid">ゲートウェイ</text>
+          <text x="95" y="84" class="v-mid v-small">intake-gateway</text>
+          <rect x="260" y="40" width="160" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="340" y="64" class="v-mid v-strong">MSK（WAL）</text>
+          <text x="340" y="84" class="v-mid v-small">保持 24 時間</text>
+          <rect x="540" y="40" width="160" height="56" rx="6" class="v-box"/>
+          <text x="620" y="64" class="v-mid">インジェスター</text>
+          <text x="620" y="84" class="v-mid v-small">ヘッド（メモリー）</text>
+          <rect x="400" y="210" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="480" y="234" class="v-mid">S3</text>
+          <text x="480" y="254" class="v-mid v-small">1 時間のブロック</text>
+          <rect x="620" y="210" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="700" y="234" class="v-mid">Aurora</text>
+          <text x="700" y="254" class="v-mid v-small">確定の行</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,68 H256" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="213" y="60" class="v-label v-mid">確定 → 202</text>
+        </g>
+        <g data-step="3">
+          <path d="M420,68 H536" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="478" y="60" class="v-label v-mid">順に読む</text>
+        </g>
+        <g data-step="4">
+          <path d="M580,96 L504,206" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="532" y="150" class="v-label v-end">① ブロックを PUT</text>
+        </g>
+        <g data-step="5">
+          <path d="M660,96 L696,206" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="690" y="150" class="v-label">② 1 tx で確定</text>
+        </g>
+        <g data-step="6">
+          <path d="M684,46 L698,60 M698,46 L684,60" class="v-cross"/>
+          <text x="780" y="28" class="v-label v-ng v-end">途中で落ちる</text>
+        </g>
+        <g data-step="7">
+          <path d="M700,266 V300 H340 V100" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="520" y="322" class="v-mid v-ok v-strong">replay_from から読み直す → 同じブロック</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>取り込みのログ（MSK）が WAL の役。インジェスターのヘッドはメモリーにあり、落ちれば消える。</li>
+        <li>ゲートウェイは MSK が <code>acks=all</code> で書き込みを確定してから 202 を返す。ここで「受け取った」が決まる。</li>
+        <li>インジェスターは MSK をオフセットの順に読み、ヘッドに点を足す。すぐクエリに出る。</li>
+        <li>パーティションの最大の <code>t_in</code> が <code>H + 2 時間 10 分</code> に届いたら、時間 H を時刻の順に符号化し直し、S3 に条件つきの PUT で置く。</li>
+        <li>Aurora の 1 つのトランザクションで、ブロックの行と <code>ingest_checkpoints</code>（<code>replay_from</code>）を確定する。</li>
+        <li>インジェスターがどこで落ちても、ヘッドの中身は消える。</li>
+        <li>確定した <code>replay_from</code> から MSK を読み直す。点を時刻の順に並べ直すので、同じバイトのブロックになる。</li>
+      </ol>
+      <figcaption>正本は MSK と確定の行。メモリーのヘッドは、いつでも読み直しで作り直せる</figcaption>
+    </figure>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0020-block-flush-commit-and-replay.md">ADR-0020</a>（閉じる時刻、確定のトランザクション、<code>replay_from</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tsdb-storage-engine.md">tsdb-storage-engine.md</a> の 6 節。</div>
+  </section>
+
   <section class="s" id="late">
-    <h2>遅れたデータと水位</h2>
+    <h2>遅れたデータと受け付けの窓</h2>
     <p>点はいつも時刻の順には来ません。エージェントの送り直し、ネットワークの詰まり、ホストの時計のずれで、数分前の点が後から届きます。そこで設計は<strong>受け付けの窓</strong>を決めます。</p>
     <ul>
       <li>メトリクス：取り込みの時刻 <code>t_in</code> から見て、過去 60 分・未来 10 分の点だけを受ける。ログは過去 18 時間。</li>
       <li>窓の外は拒み、拒んだ数を利用者の指標と 202 の本文に出す。<strong>黙って捨てない</strong>。</li>
       <li>時間 <code>[H, H+1h)</code> のブロックは、取り込みの時刻が <code>H + 2 時間 10 分</code>（＋0〜5 分のずらし）に届いたら閉じる。窓の決まりから、それより後にその時間の点は来ない。閉じたブロックに点を足さない。</li>
     </ul>
-    <p>では、「12:00 までのデータはそろった」とどう知るか。これが<a class="t" href="#g-watermark">水位</a>（ウォーターマーク）です。</p>
-    <div class="stepper">
-      <ol>
-        <li>各ゲートウェイは、パーティションごとに取り込みの時刻を単調に増やして書く。1 秒書かなかったパーティションには <code>Tick</code> のレコードを書く。</li>
-        <li>パーティションの水位 <code>F_p</code> は、生きているゲートウェイの最後の <code>t_in</code> の最小。どのゲートウェイも、これより古い時刻のレコードをもう書かない。</li>
-        <li>組織の水位 <code>F</code> は、組織のパーティションのすべての水位の最小（反映済みのもの）。</li>
-        <li>モニターは <code>F ≥ t − d</code> になるまで評価を待つ。本システムの遅れは評価を遅らせるだけで、結果を変えない。</li>
-        <li>5 分待っても届かなければ「不完全」として評価し、データなしと回復には遷移しない。</li>
-      </ol>
-    </div>
-    <p>水位は壁の時計ではなく、ストリームの中身だけから決まります。そのため、読み直しても同じ判断になります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="時刻の軸の上の受け付けの窓。時刻 10:20 の点が t_in 11:05 で届くと、窓 10:05〜11:15 の中なので受ける。t_in 11:20:01 で届くと、窓 10:20:01〜11:30:01 の外なので too_old で拒む。時間 10:00〜11:00 のブロックは 12:10 まで開いたまま遅れた点を受け、12:10 に閉じる">
+        <path d="M160,40 V246" class="v-line v-dash"/>
+        <text x="160" y="30" class="v-label v-mid">点の時刻 10:20</text>
+        <text x="780" y="54" class="v-small v-end">t_in = 11:05 の窓（過去 60 分・未来 10 分）</text>
+        <rect x="85" y="62" width="340" height="32" rx="4" class="v-box v-ok"/>
+        <circle cx="160" cy="78" r="6" class="v-dot v-ok"/>
+        <text x="300" y="83" class="v-mid v-ok v-strong">窓の中 → 受ける</text>
+        <text x="780" y="118" class="v-small v-end">t_in = 11:20:01 の窓</text>
+        <rect x="163" y="126" width="350" height="32" rx="4" class="v-box v-ng"/>
+        <circle cx="152" cy="142" r="6" class="v-dot v-ng"/>
+        <text x="338" y="147" class="v-mid v-ng v-strong">窓の外 → too_old で拒む</text>
+        <text x="780" y="186" class="v-small v-end">時間 [10:00, 11:00) のブロック</text>
+        <rect x="60" y="194" width="300" height="32" rx="4" class="v-box v-accent"/>
+        <text x="210" y="215" class="v-mid">10:00 の時間の点</text>
+        <rect x="360" y="194" width="350" height="32" rx="4" class="v-zone"/>
+        <text x="535" y="215" class="v-mid v-small">開いたまま（遅れた点も足せる）</text>
+        <path d="M710,194 V246" class="v-line v-warn v-thick"/>
+        <text x="702" y="242" class="v-label v-end">12:10 に閉じる</text>
+        <path d="M40,256 H780" class="v-line"/>
+        <text x="60" y="278" class="v-mid v-small">10:00</text>
+        <text x="210" y="278" class="v-mid v-small">10:30</text>
+        <text x="360" y="278" class="v-mid v-small">11:00</text>
+        <text x="510" y="278" class="v-mid v-small">11:30</text>
+        <text x="660" y="278" class="v-mid v-small">12:00</text>
+      </svg>
+      <figcaption>窓は「届いた時刻」から決まる。窓があるから、2 時間 10 分たった時間には、もう点が来ないと言い切れる</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md">ADR-0011</a>（<code>Tick</code> と <code>F_p</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a> の「取り込みの水位」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tsdb-storage-engine.md">tsdb-storage-engine.md</a> の 8 節（窓の中・外・閉じた時間の例）。</div>
+  </section>
+
+  <section class="s" id="watermark">
+    <h2>水位：そろったと言える時刻</h2>
+    <p>では、「12:00 までのデータはそろった」とどう知るか。これが<a class="t" href="#g-watermark">水位</a>（ウォーターマーク）です。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="3 台のゲートウェイがパーティション p3 に書く。G1 の最後の t_in は 12:00:05、G2 は 12:00:03、書くものがない G3 は Tick 12:00:04 を書く。パーティションの水位 F_p はその最小の 12:00:03。組織の水位 F は、p1 12:00:06、p2 12:00:04 と合わせた最小の 12:00:03。モニターは t − d が F 以下の評価だけを進める">
+        <g data-step="1">
+          <rect x="20" y="40" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="67" class="v-mid">G1</text>
+          <rect x="20" y="120" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="147" class="v-mid">G2</text>
+          <rect x="20" y="200" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="227" class="v-mid">G3</text>
+          <rect x="260" y="40" width="170" height="204" rx="8" class="v-box v-accent"/>
+          <text x="345" y="134" class="v-mid v-strong">パーティション</text>
+          <text x="345" y="156" class="v-mid v-mono">p3</text>
+          <rect x="600" y="226" width="180" height="56" rx="6" class="v-box"/>
+          <text x="690" y="250" class="v-mid">モニター</text>
+          <text x="690" y="270" class="v-mid v-small">評価の時刻 t、遅れ d</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,62 H256" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="198" y="54" class="v-label v-mid v-mono">12:00:05</text>
+        </g>
+        <g data-step="3">
+          <path d="M140,142 H256" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="198" y="134" class="v-label v-mid v-mono">12:00:03</text>
+        </g>
+        <g data-step="4">
+          <path d="M140,222 H256" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="198" y="214" class="v-label v-mid v-mono">Tick 12:00:04</text>
+        </g>
+        <g data-step="5">
+          <path d="M430,140 H476" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="453" y="132" class="v-label v-mid">最小</text>
+          <rect x="480" y="112" width="120" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="540" y="136" class="v-mid v-mono">F_p</text>
+          <text x="540" y="156" class="v-mid v-mono">12:00:03</text>
+        </g>
+        <g data-step="6">
+          <text x="720" y="66" class="v-mid v-small v-mono">p1：12:00:06</text>
+          <text x="720" y="88" class="v-mid v-small v-mono">p2：12:00:04</text>
+          <path d="M600,140 H656" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="660" y="112" width="120" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="720" y="136" class="v-mid">組織の F</text>
+          <text x="720" y="156" class="v-mid v-mono">12:00:03</text>
+        </g>
+        <g data-step="7">
+          <path d="M720,168 V222" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="710" y="200" class="v-label v-ok v-end">t − d ≤ F なら評価</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ゲートウェイは、パーティションごとに取り込みの時刻 <code>t_in</code> を単調に増やして書く。</li>
+        <li>G1 の最後のレコードは 12:00:05。</li>
+        <li>G2 の最後のレコードは 12:00:03。G2 はもう、これより古い <code>t_in</code> を書かない。</li>
+        <li>直前 1 秒に書くものがなかった G3 は、<code>Tick</code> のレコードを書く。黙っているゲートウェイが水位を止めない。</li>
+        <li>パーティションの水位 <code>F_p</code> は、生きているゲートウェイの最後の <code>t_in</code> の最小。12:00:03 より前は、そろった。</li>
+        <li>組織の水位 <code>F</code> は、組織のすべてのパーティションの水位の最小。</li>
+        <li>モニターは <code>F ≥ t − d</code> になるまで評価を待つ。5 分待っても届かなければ「不完全」として評価し、データなしと回復には遷移しない。</li>
+      </ol>
+      <figcaption>水位は「一番遅い書き手」で決まる。本システムの遅れは評価を遅らせるだけで、結果を変えない</figcaption>
+    </figure>
+    <p>水位は壁の時計ではなく、ストリームの中身だけから決まります。そのため、読み直しても同じ判断になります。</p>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md">ADR-0011</a>（<code>Tick</code> と <code>F_p</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a> の「取り込みの水位」。</div>
   </section>
 
   <section class="s" id="query">
     <h2>クエリ：時間の集計とタグをまたぐ集計</h2>
     <p><code>avg:system.cpu.user{env:prod} by {host}</code> は、2 段の集計です。</p>
-    <div class="stepper">
-      <ol>
-        <li><strong>絞る</strong>：<code>{env:prod}</code> の条件で系列を選ぶ（系列の索引）。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="4 本の系列から始まる。env:staging の系列を条件で外す。残った 3 本を系列ごとに 60 秒の区間で平均する（時間の集計）。web-1 の cpu:0 と cpu:1 をまとめて 1 本、web-2 を 1 本にする（空間の集計 by host）">
+        <g data-step="1">
+          <text x="140" y="26" class="v-mid v-small">系列（点の並び）</text>
+          <text x="420" y="26" class="v-mid v-small">① 時間の集計</text>
+          <text x="690" y="26" class="v-mid v-small">② 空間の集計 by host</text>
+          <rect x="20" y="40" width="240" height="44" rx="6" class="v-box"/>
+          <text x="140" y="67" class="v-mid v-mono">web-1 cpu:0 prod</text>
+          <rect x="20" y="104" width="240" height="44" rx="6" class="v-box"/>
+          <text x="140" y="131" class="v-mid v-mono">web-1 cpu:1 prod</text>
+          <rect x="20" y="168" width="240" height="44" rx="6" class="v-box"/>
+          <text x="140" y="195" class="v-mid v-mono">web-2 cpu:0 prod</text>
+          <rect x="20" y="232" width="240" height="44" rx="6" class="v-box v-muted"/>
+          <text x="140" y="259" class="v-mid v-mono">web-3 cpu:0 staging</text>
+        </g>
+        <g data-step="2">
+          <path d="M276,246 L292,262 M292,246 L276,262" class="v-cross"/>
+          <text x="304" y="259" class="v-label v-ng">{env:prod} で外す</text>
+        </g>
+        <g data-step="3">
+          <path d="M260,62 H336" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M260,126 H336" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M260,190 H336" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="340" y="40" width="160" height="44" rx="6" class="v-box v-accent"/>
+          <text x="420" y="67" class="v-mid">60 秒ごとに平均</text>
+          <rect x="340" y="104" width="160" height="44" rx="6" class="v-box v-accent"/>
+          <text x="420" y="131" class="v-mid">60 秒ごとに平均</text>
+          <rect x="340" y="168" width="160" height="44" rx="6" class="v-box v-accent"/>
+          <text x="420" y="195" class="v-mid">60 秒ごとに平均</text>
+        </g>
+        <g data-step="4">
+          <path d="M500,62 L596,84" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M500,126 L596,104" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M500,190 H596" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="600" y="66" width="180" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="690" y="90" class="v-mid v-mono">host:web-1</text>
+          <text x="690" y="110" class="v-mid v-small">2 本の avg</text>
+          <rect x="600" y="168" width="180" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="690" y="195" class="v-mid v-mono">host:web-2</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>指標 <code>system.cpu.user</code> の系列が 4 本ある。</li>
+        <li><strong>絞る</strong>：<code>{env:prod}</code> の条件で系列を選ぶ（系列の索引）。staging の 1 本が外れる。</li>
         <li><strong><a class="t" href="#g-time-agg">時間の集計</a></strong>：系列ごとに、点を区間（例：60 秒）に畳む。既定は gauge なら平均、count なら合計。</li>
-        <li><strong><a class="t" href="#g-space-agg">空間の集計</a></strong>：同じ <code>host</code> の値の系列を、区間ごとに 1 本へまとめる（<code>avg</code>）。<code>by</code> がなければ全体で 1 本。</li>
-        <li><strong>関数と式</strong>：<code>.as_rate()</code>、<code>timeshift</code>、<code>a / b</code> などを当てる。</li>
+        <li><strong><a class="t" href="#g-space-agg">空間の集計</a></strong>：同じ <code>host</code> の値の系列を、区間ごとに 1 本へまとめる（<code>avg</code>）。<code>by</code> がなければ全体で 1 本。この後に <code>.as_rate()</code>、<code>timeshift</code>、<code>a / b</code> などの関数と式を当てる。</li>
       </ol>
-    </div>
+      <figcaption>先に系列ごとに時間で畳み、それから系列をまとめる。点の多い系列が平均を支配しない</figcaption>
+    </figure>
     <p>区間の長さは窓から決まります。点が多すぎると描けないので、窓を約 300 の区間に分ける長さを一覧から選びます。1 時間の窓なら 15 秒、1 日なら 300 秒です。長い窓は 1 分・1 時間のロールアップの層から読みます。</p>
     <p>画面・API・モニター・SLO のクエリは、どれも同じ型付きの <a class="t" href="#g-ir">IR</a>（中間表現）にコンパイルし、1 つのエンジンで実行します。だから、ダッシュボードで見た値とモニターが判定する値が食い違いません。</p>
     <p>2 段に分けるのは、点の多い系列が平均を支配しないためです。15 秒ごとに送るホストと 60 秒ごとに送るホストを 1 段で平均すると、前者が 4 倍重く数えられます。</p>
@@ -295,6 +569,35 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
       <li data-frag><strong>合わせ</strong>：スケールの違うものは、細かいほうを <code>i &gt;&gt; d</code>（番号の右のシフト）で粗いほうに揃えてから区間ごとに足す。シフトは正確で、合わせる順序に依らない。</li>
       <li data-frag><strong>正確に持つ値</strong>：個数・合計・最小・最大はヒストグラムの外に持つ。p0 と p100 は正確になる。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="スケール 5 のヒストグラムの区間 i=8 から 15 の個数 3、5、2、4、0、1、6、2 を、番号を右へ 1 つシフトしてスケール 4 の区間 i=4 から 7 に合わせる。隣り合う 2 区間がちょうど 1 区間になり、個数は 8、6、1、8 になる">
+        <text x="100" y="46" class="v-small">スケール 5（底 1.0219、誤差の上限 1.089%）の区間：個数</text>
+        <rect x="100" y="56" width="640" height="44" rx="6" class="v-box"/>
+        <path d="M180,56 V100 M260,56 V100 M340,56 V100 M420,56 V100 M500,56 V100 M580,56 V100 M660,56 V100" class="v-line"/>
+        <text x="140" y="83" class="v-mid v-mono">i=8：3</text>
+        <text x="220" y="83" class="v-mid v-mono">i=9：5</text>
+        <text x="300" y="83" class="v-mid v-mono">10：2</text>
+        <text x="380" y="83" class="v-mid v-mono">11：4</text>
+        <text x="460" y="83" class="v-mid v-mono">12：0</text>
+        <text x="540" y="83" class="v-mid v-mono">13：1</text>
+        <text x="620" y="83" class="v-mid v-mono">14：6</text>
+        <text x="700" y="83" class="v-mid v-mono">15：2</text>
+        <path d="M180,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M340,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M500,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M660,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="190" y="134" class="v-label v-mono">i &gt;&gt; 1</text>
+        <text x="100" y="226" class="v-small">スケール 4（底 1.0443、誤差の上限 2.190%）の区間：個数</text>
+        <rect x="100" y="160" width="640" height="44" rx="6" class="v-box v-accent"/>
+        <path d="M260,160 V204 M420,160 V204 M580,160 V204" class="v-line v-accent"/>
+        <text x="180" y="187" class="v-mid v-mono">i=4：8</text>
+        <text x="340" y="187" class="v-mid v-mono">i=5：6</text>
+        <text x="500" y="187" class="v-mid v-mono">i=6：1</text>
+        <text x="660" y="187" class="v-mid v-mono">i=7：8</text>
+        <text x="420" y="258" class="v-mid v-strong">細かい 2 区間が、粗い 1 区間にちょうど重なる。足すだけで正確</text>
+      </svg>
+      <figcaption>区間の境界が底の累乗なので、スケールが違っても番号のシフトで揃えて足せる</figcaption>
+    </figure>
     <p>本家は同じ性質（相対誤差の保証、合わせられる）を持つ DDSketch を使います。設計は OTLP の分布をそのまま受けるため、指数のヒストグラムを選びました。送り手がスケール 4 で送れば上限は 2.19% になり、応答の <code>meta</code> に示します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0028-exponential-histogram-storage-and-percentiles.md">ADR-0028</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0029-distribution-ingest-conversions.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/distributions-and-sketches.md">distributions-and-sketches.md</a> の 4・5 節（スケール 5 と 4 の合わせの例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a> の NFR-010 の確かめ方。</div>
   </section>
@@ -302,13 +605,40 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
   <section class="s" id="logs">
     <h2>ログのパイプライン：解析・マスク・索引とアーカイブ</h2>
     <p>ログは文字列で届きます。検索や集計に使うには、まず属性に分けます。本家と同じく、組織が並べた<a class="t" href="#g-pipeline">パイプライン</a>の処理器で、1 件ずつ処理します。</p>
-    <pre class="mermaid">flowchart LR
-  A["届いたログ<br>文字列"] --> P["パイプライン<br>属性に分ける"]
-  P --> M["PII のマスク"]
-  M --> R{"索引に入れるか<br>除外・1 日の上限"}
-  R -->|"入れる"| IX["索引<br>すぐ検索できる"]
-  M -->|"全件"| AR["アーカイブ<br>1 年持つ"]
-  M -->|"全件"| LM["ログから作る<br>メトリクス"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="届いたログの文字列を、パイプラインで属性に分け、PII のマスクを通す。ここまでがマスクの前の値の領域で、その値は外へ出ない。マスクの後の値だけが、除外と 1 日の上限を通ったものは索引へ、全件がアーカイブ（1 年）へ、全件がログから作るメトリクスへ流れる">
+        <rect x="10" y="10" width="500" height="280" rx="8" class="v-zone"/>
+        <text x="22" y="278" class="v-small v-ng">マスクの前の値（logs-raw 24 時間・メモリー）はここから出ない</text>
+        <rect x="570" y="10" width="220" height="280" rx="8" class="v-zone"/>
+        <text x="582" y="278" class="v-small v-ok">マスクの後の値だけ</text>
+        <rect x="24" y="120" width="120" height="56" rx="6" class="v-box"/>
+        <text x="84" y="144" class="v-mid">届いたログ</text>
+        <text x="84" y="164" class="v-mid v-small">文字列</text>
+        <rect x="184" y="120" width="130" height="56" rx="6" class="v-box"/>
+        <text x="249" y="144" class="v-mid">パイプライン</text>
+        <text x="249" y="164" class="v-mid v-small">属性に分ける</text>
+        <rect x="354" y="120" width="140" height="56" rx="6" class="v-box v-warn v-strong"/>
+        <text x="424" y="153" class="v-mid v-strong">PII のマスク</text>
+        <path d="M144,148 H180" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M314,148 H350" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="590" y="30" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="680" y="54" class="v-mid">索引（すぐ検索）</text>
+        <text x="680" y="74" class="v-mid v-small">除外・1 日の上限</text>
+        <rect x="590" y="120" width="180" height="56" rx="6" class="v-box"/>
+        <text x="680" y="144" class="v-mid">アーカイブ</text>
+        <text x="680" y="164" class="v-mid v-small">全件を 1 年</text>
+        <rect x="590" y="210" width="180" height="56" rx="6" class="v-box"/>
+        <text x="680" y="234" class="v-mid">ログから作る</text>
+        <text x="680" y="254" class="v-mid v-small">メトリクス（全件）</text>
+        <path d="M494,136 L586,62" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="528" y="84" class="v-label v-end">選んで</text>
+        <path d="M494,148 H586" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="540" y="140" class="v-label v-mid">全件</text>
+        <path d="M494,160 L586,234" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="528" y="216" class="v-label v-end">全件</text>
+      </svg>
+      <figcaption>マスクは振り分けの前に 1 回だけ。索引に入らないログも、アーカイブとメトリクスには全件が届く</figcaption>
+    </figure>
     <pre><code>203.0.113.7 - alice@example.com [09/Oct/2026:12:00:00 +0900] "GET /api/orders?id=42 HTTP/1.1" 504 …
    ↓ grok_parser
 network.client.ip=203.0.113.7  usr.id=alice@example.com  http.method=GET  http.status_code=504 …
@@ -333,14 +663,52 @@ usr.id=[REDACTED:email]  …</code></pre>
       <div class="bad"><h3><a class="t" href="#g-inverted">転置索引</a>（OpenSearch など）</h3><p>語 → その語を含む行の一覧。どんな語でも速く引ける。ただし書き込みのたびに語ごとの一覧を更新し、合わせ直すので、取り込みの量と同じくらいの索引が要り、GB あたりが高い。</p></div>
       <div class="good"><h3>列指向＋ブルームフィルター（設計の選択）</h3><p>ログを時刻で並べた<a class="t" href="#g-columnar">列指向</a>のセグメントにし、語の<a class="t" href="#g-bloom">ブルームフィルター</a>だけを添える。書き込みは軽い。検索の多くは短い時間の範囲なので、時刻で絞った後の走査で足りる。</p></div>
     </div>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="10 分ごとの 8 つのセグメントが時刻の順に並ぶ。検索「失敗」10:00〜10:30 に対し、カタログで 10:00・10:10・10:20 の 3 つに絞る。10:10 はブルームフィルターが「ない」と答えて読まない。10:00 と 10:20 の要る列だけを S3 の範囲の GET で読む。10:20 は誤検出で該当がなく、答えは 10:00 の行だけになる">
+        <g data-step="1">
+          <rect x="250" y="20" width="300" height="44" rx="6" class="v-box v-accent"/>
+          <text x="400" y="47" class="v-mid">検索「失敗」10:00〜10:30</text>
+          <rect x="40" y="90" width="720" height="44" rx="6" class="v-box"/>
+          <path d="M130,90 V134 M220,90 V134 M310,90 V134 M400,90 V134 M490,90 V134 M580,90 V134 M670,90 V134" class="v-line"/>
+          <text x="85" y="117" class="v-mid v-mono">09:40</text>
+          <text x="175" y="117" class="v-mid v-mono">09:50</text>
+          <text x="265" y="117" class="v-mid v-mono">10:00</text>
+          <text x="355" y="117" class="v-mid v-mono">10:10</text>
+          <text x="445" y="117" class="v-mid v-mono">10:20</text>
+          <text x="535" y="117" class="v-mid v-mono">10:30</text>
+          <text x="625" y="117" class="v-mid v-mono">10:40</text>
+          <text x="715" y="117" class="v-mid v-mono">10:50</text>
+        </g>
+        <g data-step="2">
+          <rect x="214" y="82" width="282" height="60" rx="8" class="v-zone"/>
+          <text x="530" y="172" class="v-label">① カタログで時刻の範囲の 3 つに絞る</text>
+        </g>
+        <g data-step="3">
+          <path d="M348,70 L362,84 M362,70 L348,84" class="v-cross"/>
+          <text x="530" y="196" class="v-label v-ng">② 10:10 はブルームが「ない」</text>
+        </g>
+        <g data-step="4">
+          <path d="M265,142 V236" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M445,142 V236" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="200" y="240" width="300" height="44" rx="6" class="v-box"/>
+          <text x="350" y="267" class="v-mid">要る列だけを範囲の GET で読む</text>
+        </g>
+        <g data-step="5">
+          <text x="453" y="212" class="v-small v-ng">誤検出</text>
+          <path d="M500,262 H556" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="560" y="240" width="220" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="670" y="267" class="v-mid v-ok v-strong">答え：10:00 の行だけ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ログは時刻で並んだセグメントに分かれている。検索は時刻の範囲を持つ。</li>
         <li>カタログ（Aurora の <code>log_segments</code>）で、時刻の範囲と索引に合うセグメントを選ぶ。</li>
-        <li>各セグメントのブルームフィルターに、検索の語を問う。「ない」と答えたセグメントは読まない。</li>
+        <li>各セグメントのブルームフィルターに、検索の語を問う。「ない」と答えたセグメントは読まない。「ない」は確かで、偽陰性はない。</li>
         <li>残ったセグメントの、要る列だけを S3 の範囲の GET で読む（NVMe にキャッシュ）。</li>
-        <li>条件を当てて答えを決める。ブルームフィルターの誤検出（約 1%）は読む量を増やすだけで、答えを変えない。</li>
+        <li>条件を当てて答えを決める。10:20 はブルームフィルターの誤検出（約 1%）だった。読む量が増えただけで、答えは変わらない。</li>
       </ol>
-    </div>
+      <figcaption>時刻で絞り、ブルームフィルターで読まないものを捨て、残りだけを読む。誤検出は費用で、誤りではない</figcaption>
+    </figure>
     <p><strong>日本語の語の分け方</strong>：日本語は空白で語が区切られません。形態素の解析は辞書に頼るので、辞書の更新で分け方が変わると、古いセグメントの語と食い違い、<strong>偽陰性</strong>（あるのに「ない」）を生みます。そこで設計は、NFKC で正規化した後、CJK の文字の連なりを <a class="t" href="#g-ngram">1-gram と 2-gram</a> に分けます。</p>
     <pre><code>決済に失敗しました → 2-gram：決済 済に に失 失敗 敗し しま した
 検索「失敗」         → 2-gram「失敗」をブルームフィルターに問い、候補のセグメントの本文で確かめる</code></pre>
@@ -352,8 +720,32 @@ usr.id=[REDACTED:email]  …</code></pre>
     <h2>トレース：スパン・traceparent・サンプリング・RED</h2>
     <p>1 つの要求の処理を、サービスごと・呼び出しごとの<a class="t" href="#g-span">スパン</a>に分けて記録します。スパンは <code>trace_id</code>（要求の全体で共通）、<code>span_id</code>、親の <code>span_id</code>、開始と所要時間、属性を持ち、親子でつないだ木が 1 つの<a class="t" href="#g-trace">トレース</a>です。</p>
     <p>サービスをまたいで同じ <code>trace_id</code> を運ぶのが、W3C Trace Context の <a class="t" href="#g-traceparent"><code>traceparent</code></a> ヘッダーです。</p>
-    <pre><code>traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
-             バージョン-trace_id（128 ビット）-親の span_id-フラグ（01 = 採った）</code></pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="traceparent ヘッダー 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01 を 4 つの欄に分けた図。バージョン 00、trace_id 128 ビット、親の span_id 64 ビット、フラグ 01 は採った。サービス A のスパン 00f067aa0ba902b7 がヘッダーで呼び出し先へ運び、サービス B のスパンはそれを親として持つ。trace_id は同じまま">
+        <text x="30" y="30" class="v-mono">traceparent:</text>
+        <rect x="30" y="40" width="740" height="44" rx="6" class="v-box"/>
+        <path d="M90,40 V84 M470,40 V84 M710,40 V84" class="v-line"/>
+        <text x="60" y="67" class="v-mid v-mono">00</text>
+        <rect x="90" y="40" width="380" height="44" class="v-box v-accent"/>
+        <text x="280" y="67" class="v-mid v-mono">4bf92f3577b34da6a3ce929d0e0e4736</text>
+        <text x="590" y="67" class="v-mid v-mono">00f067aa0ba902b7</text>
+        <text x="740" y="67" class="v-mid v-mono">01</text>
+        <text x="60" y="106" class="v-mid v-small">バージョン</text>
+        <text x="280" y="106" class="v-mid v-small">trace_id（128 ビット・要求の全体で共通）</text>
+        <text x="590" y="106" class="v-mid v-small">親の span_id（64 ビット）</text>
+        <text x="740" y="106" class="v-mid v-small">01＝採った</text>
+        <rect x="40" y="160" width="300" height="56" rx="6" class="v-box"/>
+        <text x="190" y="184" class="v-mid">サービス A のスパン</text>
+        <text x="190" y="204" class="v-mid v-mono">span_id 00f067aa0ba902b7</text>
+        <path d="M340,188 H456" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="398" y="180" class="v-label v-mid">ヘッダーで運ぶ</text>
+        <rect x="460" y="160" width="300" height="56" rx="6" class="v-box"/>
+        <text x="610" y="184" class="v-mid">サービス B のスパン</text>
+        <text x="610" y="204" class="v-mid v-mono">親 = 00f067aa0ba902b7</text>
+        <text x="400" y="258" class="v-mid v-strong">trace_id は同じまま。span_id は呼び出しごとに新しくなる</text>
+      </svg>
+      <figcaption><code>traceparent</code> の 1 行が、サービスをまたいでスパンを 1 本の木につなぐ</figcaption>
+    </figure>
     <p>スパンは量が多いので、間引きます。間引き方は 2 つです。</p>
     <div class="tabs">
       <div data-tab="ヘッドサンプリング"><p>要求の入口で、SDK が確率で「採る・採らない」を決め、<code>traceparent</code> のフラグで下流に伝える。安く、トレースの全体が揃う。ただし決める時点では結果が分からず、エラーや遅い要求も同じ確率で捨てる。採った確率は <code>tracestate</code> の <code>ot=th</code> で運べ、重み（例：1% なら 100）として数え直せる。</p></div>
@@ -382,6 +774,54 @@ usr.id=[REDACTED:email]  …</code></pre>
       <li data-frag><strong><a class="t" href="#g-flapping">フラッピング</a></strong>：それでも 30 分に 6 回を超えて遷移したら、通知を 1 回にまとめ、落ち着くまで黙る。</li>
       <li data-frag><strong><a class="t" href="#g-nodata">データなし</a></strong>：値が来ない時間が <code>max(2 × 窓, 10 分)</code> を超えたら、方針（通知・0 とみなす・保つ・OK とみなす）に従う。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="host:web-1 の 5 分の平均の値と状態の例。12:00 は 70 で OK。12:01 は 92 だが 1 回目なので OK のまま。12:02 は 93 で 2 回続けて超えたので ALERT。12:03 は 88 で回復の閾値 85 を超えているので ALERT のまま。12:04 は 82 だが不完全な評価なので回復しない。12:05 は 84 で WARN。その後値が来ず、10 分たった 12:15 に NO_DATA">
+        <path d="M124,100 H640" class="v-line v-ng v-dash"/>
+        <text x="116" y="104" class="v-label v-end v-ng">90 critical</text>
+        <path d="M124,125 H640" class="v-line v-ok v-dash"/>
+        <text x="116" y="129" class="v-label v-end v-ok">85 回復</text>
+        <path d="M124,150 H640" class="v-line v-warn v-dash"/>
+        <text x="116" y="154" class="v-label v-end v-warn">80 warning</text>
+        <path d="M130,200 L230,90 L330,85 L430,110 L530,140 L630,130" class="v-line v-accent v-thick"/>
+        <circle cx="130" cy="200" r="5" class="v-dot"/>
+        <text x="142" y="204" class="v-small">70</text>
+        <circle cx="230" cy="90" r="5" class="v-dot"/>
+        <text x="230" y="76" class="v-small v-mid">92</text>
+        <circle cx="330" cy="85" r="5" class="v-dot"/>
+        <text x="330" y="71" class="v-small v-mid">93</text>
+        <circle cx="430" cy="110" r="5" class="v-dot"/>
+        <text x="444" y="98" class="v-small">88</text>
+        <circle cx="530" cy="140" r="5" class="v-dot v-warn"/>
+        <text x="530" y="172" class="v-small v-mid v-warn">82（不完全）</text>
+        <circle cx="630" cy="130" r="5" class="v-dot"/>
+        <text x="630" y="116" class="v-small v-mid">84</text>
+        <text x="700" y="200" class="v-small v-mid">値なし 10 分</text>
+        <path d="M110,236 H780" class="v-line"/>
+        <text x="130" y="256" class="v-mid v-small">12:00</text>
+        <text x="230" y="256" class="v-mid v-small">12:01</text>
+        <text x="330" y="256" class="v-mid v-small">12:02</text>
+        <text x="430" y="256" class="v-mid v-small">12:03</text>
+        <text x="530" y="256" class="v-mid v-small">12:04</text>
+        <text x="630" y="256" class="v-mid v-small">12:05</text>
+        <text x="740" y="256" class="v-mid v-small">12:15</text>
+        <rect x="84" y="268" width="92" height="32" rx="6" class="v-box v-ok"/>
+        <text x="130" y="289" class="v-mid v-small v-ok">OK</text>
+        <rect x="184" y="268" width="92" height="32" rx="6" class="v-box v-ok"/>
+        <text x="230" y="289" class="v-mid v-small v-ok">OK（1 回目）</text>
+        <rect x="284" y="268" width="92" height="32" rx="6" class="v-box v-ng v-strong"/>
+        <text x="330" y="289" class="v-mid v-small v-ng">ALERT</text>
+        <rect x="384" y="268" width="92" height="32" rx="6" class="v-box v-ng"/>
+        <text x="430" y="289" class="v-mid v-small v-ng">ALERT</text>
+        <rect x="484" y="268" width="92" height="32" rx="6" class="v-box v-ng"/>
+        <text x="530" y="289" class="v-mid v-small v-ng">ALERT</text>
+        <rect x="584" y="268" width="92" height="32" rx="6" class="v-box v-warn v-strong"/>
+        <text x="630" y="289" class="v-mid v-small v-warn">WARN</text>
+        <rect x="690" y="268" width="100" height="32" rx="6" class="v-box v-muted v-strong"/>
+        <text x="740" y="289" class="v-mid v-small v-mono">NO_DATA</text>
+        <text x="400" y="320" class="v-mid v-small">trigger_after 2、critical_recovery 85、warning 80、データなし 10 分</text>
+      </svg>
+      <figcaption>鳴るのは 2 回続けて超えてから。戻るのは回復の閾値を下回り、しかも評価が完全なときだけ</figcaption>
+    </figure>
     <pre class="mermaid">stateDiagram-v2
     [*] --> OK
     OK --> ALERT: critical を超えた（trigger_after 回）
@@ -413,12 +853,39 @@ usr.id=[REDACTED:email]  …</code></pre>
 burn = 1    → 30 日のちょうど終わりにバジェットを使い切る
 burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1 ÷ 720）</code></pre>
     <p>設計は、長い窓 <code>L</code> と短い窓 <code>S</code>（既定 <code>L ÷ 12</code>）の<strong>両方</strong>が閾値を超えたら鳴らします（<code>min(burn(L), burn(S)) ≥ X</code>）。長い窓で「本当に多く使った」、短い窓で「今も続いている」を確かめます。</p>
-    <table>
-      <tr><th>時刻</th><th>burn(1 時間)</th><th>burn(5 分)</th><th>状態（閾値 14.4）</th></tr>
-      <tr data-frag><td>10:20</td><td>10</td><td>30</td><td>OK（急に増えたが、長い窓が届かない）</td></tr>
-      <tr data-frag><td>10:35</td><td>20</td><td>16</td><td><strong>ALERT</strong></td></tr>
-      <tr data-frag><td>10:50</td><td>22</td><td>0.5</td><td><strong>OK</strong>（直した後、短い窓で早く戻る）</td></tr>
-    </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="3 つの時刻のバーンレートの棒グラフ。閾値は 14.4。10:20 は 1 時間の窓が 10、5 分の窓が 30 で、長い窓が届かず OK。10:35 は 20 と 16 で両方が超え ALERT。10:50 は 22 と 0.5 で、直した後に短い窓が下がり OK に戻る">
+        <rect x="430" y="14" width="20" height="14" rx="3" class="v-box v-accent"/>
+        <text x="458" y="26" class="v-small">burn（1 時間）</text>
+        <rect x="580" y="14" width="20" height="14" rx="3" class="v-box v-warn"/>
+        <text x="608" y="26" class="v-small">burn（5 分）</text>
+        <rect x="145" y="180" width="50" height="60" class="v-box v-accent"/>
+        <text x="170" y="172" class="v-mid v-small">10</text>
+        <rect x="205" y="60" width="50" height="180" class="v-box v-warn"/>
+        <text x="230" y="52" class="v-mid v-small">30</text>
+        <rect x="365" y="120" width="50" height="120" class="v-box v-accent"/>
+        <text x="390" y="112" class="v-mid v-small">20</text>
+        <rect x="425" y="144" width="50" height="96" class="v-box v-warn"/>
+        <text x="450" y="136" class="v-mid v-small">16</text>
+        <rect x="585" y="108" width="50" height="132" class="v-box v-accent"/>
+        <text x="610" y="100" class="v-mid v-small">22</text>
+        <rect x="645" y="237" width="50" height="3" class="v-box v-warn"/>
+        <text x="670" y="229" class="v-mid v-small">0.5</text>
+        <path d="M40,154 H720" class="v-line v-ng v-dash"/>
+        <text x="780" y="158" class="v-label v-end v-ng">閾値 14.4</text>
+        <path d="M40,240 H760" class="v-line"/>
+        <text x="200" y="262" class="v-mid v-mono">10:20</text>
+        <text x="420" y="262" class="v-mid v-mono">10:35</text>
+        <text x="640" y="262" class="v-mid v-mono">10:50</text>
+        <text x="200" y="286" class="v-mid v-ok v-strong">OK</text>
+        <text x="420" y="286" class="v-mid v-ng v-strong">ALERT</text>
+        <text x="640" y="286" class="v-mid v-ok v-strong">OK</text>
+        <text x="200" y="308" class="v-mid v-small">長い窓が届かない</text>
+        <text x="420" y="308" class="v-mid v-small">両方が超えた</text>
+        <text x="640" y="308" class="v-mid v-small">短い窓で早く戻る</text>
+      </svg>
+      <figcaption>2 本とも閾値を超えたときだけ鳴る。急な揺れでは鳴らず、直せばすぐ戻る</figcaption>
+    </figure>
     <p>30 日の SLO には、14.4（1 時間・5 分）、6（6 時間・30 分）、3（24 時間・2 時間）の組を提案します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0049-slo-computation-and-burn-rate.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/slos-and-incidents.md">slos-and-incidents.md</a> の 5 節（時の行と確定）・6 節（既定の組と例）、本システム自身の SLO は <a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/README.md">runbooks/README.md</a> の 1 節。</div>
   </section>
@@ -433,16 +900,47 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <li><a class="t" href="#g-consumer-group">消費者のグループ</a>：同じグループの消費者でパーティションを分け合う。別のグループは、同じデータを独立した位置で読む。</li>
       <li>確定：<code>acks=all</code>、複製 3、<code>min.insync.replicas=2</code>。2 つの AZ に書けてから成功とする。保持は 24 時間。</li>
     </ul>
-    <pre class="mermaid">flowchart LR
-  GW["intake-gateway"] -->|"acks=all"| P0[("metrics p0")]
-  GW --> P1[("metrics p1")]
-  GW --> P2[("metrics p2")]
-  P0 --> IA["グループ ingester（写し A）"]
-  P1 --> IA
-  P2 --> IA
-  P0 --> UA["グループ usage-aggregator"]
-  P1 --> UA
-  P2 --> UA</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="intake-gateway がトピック metrics のパーティション p0、p1、p2 に acks=all で追記する。各パーティションはオフセット 0 から 9 の追記だけの列。下の 2 本の棒は、p0 を読む 2 つの消費者のグループの位置。グループ ingester はオフセット 8 まで、グループ usage-aggregator は 4 まで読んでいて、同じデータを独立した位置で読む">
+        <rect x="20" y="102" width="150" height="56" rx="6" class="v-box"/>
+        <text x="95" y="126" class="v-mid">intake-gateway</text>
+        <text x="95" y="146" class="v-mid v-small v-mono">acks=all</text>
+        <path d="M170,120 L246,64" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M170,130 H246" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M170,140 L246,196" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <rect x="208" y="14" width="468" height="216" rx="8" class="v-zone"/>
+        <text x="220" y="32" class="v-small">トピック metrics（右が新しい・末尾に追記）</text>
+        <text x="270" y="69" class="v-end v-mono">p0</text>
+        <rect x="280" y="42" width="380" height="44" rx="4" class="v-box"/>
+        <path d="M318,42 V86 M356,42 V86 M394,42 V86 M432,42 V86 M470,42 V86 M508,42 V86 M546,42 V86 M584,42 V86 M622,42 V86" class="v-line"/>
+        <text x="299" y="69" class="v-mid v-mono">0</text>
+        <text x="337" y="69" class="v-mid v-mono">1</text>
+        <text x="375" y="69" class="v-mid v-mono">2</text>
+        <text x="413" y="69" class="v-mid v-mono">3</text>
+        <text x="451" y="69" class="v-mid v-mono">4</text>
+        <text x="489" y="69" class="v-mid v-mono">5</text>
+        <text x="527" y="69" class="v-mid v-mono">6</text>
+        <text x="565" y="69" class="v-mid v-mono">7</text>
+        <text x="603" y="69" class="v-mid v-mono">8</text>
+        <text x="641" y="69" class="v-mid v-mono">9</text>
+        <text x="270" y="135" class="v-end v-mono">p1</text>
+        <rect x="280" y="108" width="380" height="44" rx="4" class="v-box"/>
+        <path d="M318,108 V152 M356,108 V152 M394,108 V152 M432,108 V152 M470,108 V152 M508,108 V152 M546,108 V152 M584,108 V152 M622,108 V152" class="v-line"/>
+        <text x="270" y="201" class="v-end v-mono">p2</text>
+        <rect x="280" y="174" width="380" height="44" rx="4" class="v-box"/>
+        <path d="M318,174 V218 M356,174 V218 M394,174 V218 M432,174 V218 M470,174 V218 M508,174 V218 M546,174 V218 M584,174 V218 M622,174 V218" class="v-line"/>
+        <text x="690" y="135" class="v-small">順序は</text>
+        <text x="690" y="153" class="v-small">p の中だけ</text>
+        <text x="270" y="271" class="v-end v-small">グループ ingester</text>
+        <rect x="280" y="250" width="304" height="32" rx="4" class="v-box v-ok"/>
+        <text x="432" y="271" class="v-mid v-small">p0 のオフセット 8 まで</text>
+        <text x="270" y="313" class="v-end v-small">グループ usage-aggregator</text>
+        <rect x="280" y="292" width="152" height="32" rx="4" class="v-box v-warn"/>
+        <text x="356" y="313" class="v-mid v-small">4 まで</text>
+        <text x="600" y="300" class="v-small">位置はグループごと</text>
+      </svg>
+      <figcaption>パーティションは番号付きの追記の列。消費者のグループは、それぞれ自分のオフセットで同じデータを読む</figcaption>
+    </figure>
     <p>消費者が「処理してからオフセットを進める」と、間で落ちたときに同じレコードをもう一度処理します（<a class="t" href="#g-at-least-once">少なくとも 1 回</a>）。逆の順だと失います。設計は、出力（S3 のブロック、Aurora のカタログ）とオフセットを<strong>同じ記録に、前の位置を条件に</strong>書き、読み直しで同じ結果にします。</p>
     <div class="quiz" data-answer="2">
       <p class="q">「Kafka は exactly-once だから、消費者は重複を気にしなくてよい」。正しいですか？</p>
@@ -468,6 +966,34 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <tr><td>評価</td><td>モニターの評価は、ダッシュボードと別の読み手の組で実行する</td></tr>
     </table>
     <p>シャッフルシャーディングの効き：1,024 のパーティションから 4 つずつ選ぶと、2 つの組織の組が全部重なる確率は 1 / C(1024, 4)、約 455 億分の 1 です。隣が暴れても、自分の組のうち重なった一部だけが混みます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="上は全組織が同じパーティションを使う場合で、組織 B の急増で 16 のパーティションがすべて混み、組織 A も止まる。下はシャッフルシャーディングで、A は 4 つ、B は 4 つのパーティションを持ち、重なるのは 1 つだけ。B が暴れても A の残り 3 つは動く">
+        <text x="40" y="34" class="v-small">全組織で同じパーティションを使う</text>
+        <rect x="40" y="44" width="720" height="44" rx="6" class="v-box v-ng"/>
+        <path d="M85,44 V88 M130,44 V88 M175,44 V88 M220,44 V88 M265,44 V88 M310,44 V88 M355,44 V88 M400,44 V88 M445,44 V88 M490,44 V88 M535,44 V88 M580,44 V88 M625,44 V88 M670,44 V88 M715,44 V88" class="v-line v-ng"/>
+        <text x="400" y="114" class="v-mid v-ng v-strong">B の急増で全部が混む → A の監視も止まる</text>
+        <text x="40" y="154" class="v-small">シャッフルシャーディング（組織ごとに 4 つ）</text>
+        <rect x="40" y="164" width="720" height="44" rx="6" class="v-box"/>
+        <path d="M85,164 V208 M130,164 V208 M175,164 V208 M220,164 V208 M265,164 V208 M310,164 V208 M355,164 V208 M400,164 V208 M445,164 V208 M490,164 V208 M535,164 V208 M580,164 V208 M625,164 V208 M670,164 V208 M715,164 V208" class="v-line"/>
+        <rect x="85" y="164" width="45" height="44" class="v-box v-ok"/>
+        <text x="107" y="191" class="v-mid v-strong">A</text>
+        <rect x="175" y="164" width="45" height="44" class="v-box v-ng"/>
+        <text x="197" y="191" class="v-mid v-strong">B</text>
+        <rect x="265" y="164" width="45" height="44" class="v-box v-warn v-strong"/>
+        <text x="287" y="191" class="v-mid v-small">A B</text>
+        <rect x="445" y="164" width="45" height="44" class="v-box v-ok"/>
+        <text x="467" y="191" class="v-mid v-strong">A</text>
+        <rect x="535" y="164" width="45" height="44" class="v-box v-ng"/>
+        <text x="557" y="191" class="v-mid v-strong">B</text>
+        <rect x="625" y="164" width="45" height="44" class="v-box v-ok"/>
+        <text x="647" y="191" class="v-mid v-strong">A</text>
+        <rect x="670" y="164" width="45" height="44" class="v-box v-ng"/>
+        <text x="692" y="191" class="v-mid v-strong">B</text>
+        <text x="400" y="234" class="v-mid v-ok v-strong">B が暴れても、混むのは重なった 1 つだけ。A の残り 3 つは動く</text>
+        <text x="400" y="266" class="v-mid v-small">本番は 1,024 から 4 つ：2 組織の組が全部重なる確率は約 455 億分の 1</text>
+      </svg>
+      <figcaption>組織ごとに違う組を引くと、隣の急増の影響は「重なった一部」に限られる</figcaption>
+    </figure>
     <p>さらに大きな単位として<a class="t" href="#g-cell">セル</a>（MSK・データの面・S3 の接頭辞・Valkey の一式）を持ちます。S1 は 1 つ、S2 で 4〜8 つに分け、大きな組織は専用のセルに置きます。データの鍵の先頭には必ず <code>tenant_id</code> を置き、認証の文脈からだけ入れます（<a href="../../../../docs/primer/index.html#tenancy">RLS は共通の資料</a>）。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0003-tenancy-cells-and-isolation.md">ADR-0003</a>（各段の抑えの表、RLS の外の表）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0012-intake-quota-coordination.md">ADR-0012</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0026-query-cache-and-admission.md">ADR-0026</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tenancy-and-rbac.md">tenancy-and-rbac.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/noisy-neighbor.md">runbooks/noisy-neighbor.md</a>。</div>
   </section>
@@ -475,10 +1001,35 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
   <section class="s" id="selfmon">
     <h2>自己監視：監視する仕組みを、何で監視するか</h2>
     <p>可観測性の SaaS が自分の障害を自分のモニターで見張ると、循環します。取り込みが止まれば、自分のモニターも「データが来ない」まま、通知の経路ごと黙ります。最も要るときに気づけません。</p>
-    <div class="compare">
-      <div class="bad"><h3>循環する形</h3><p>本番のメトリクスを本番の TSDB に送り、本番のモニターと <code>notifier</code> で呼び出す。東京の障害・アカウントの権限の誤り・DNS の障害で、監視も一緒に止まる。</p></div>
-      <div class="good"><h3>設計の形</h3><p>別の AWS アカウント（大阪）の selfmon に、AMP・CloudWatch・Grafana を置く。呼び出しは SNS からオンコールのサービスへ直接。DNS・秘密・認証も本番と分ける。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="左は循環する形：本番の取り込み、本番の TSDB とモニター、notifier が同じ本番の中にあり、取り込みが止まると監視と呼び出しも一緒に黙る。右は設計の形：本番（東京）の指標を、別の AWS アカウント（大阪）の selfmon の AMP と CloudWatch に送り、SNS からオンコールのサービスを直接呼び出す。本番が止まっても呼び出せる">
+        <rect x="20" y="20" width="370" height="260" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-title v-mid v-ng">循環する形</text>
+        <rect x="70" y="64" width="270" height="44" rx="6" class="v-box"/>
+        <text x="205" y="91" class="v-mid">本番の取り込み</text>
+        <path d="M205,108 V126" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="70" y="130" width="270" height="44" rx="6" class="v-box"/>
+        <text x="205" y="157" class="v-mid">本番の TSDB とモニター</text>
+        <path d="M205,174 V192" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="70" y="196" width="270" height="44" rx="6" class="v-box"/>
+        <text x="205" y="223" class="v-mid">本番の notifier で呼び出す</text>
+        <path d="M352,78 L366,92 M366,78 L352,92" class="v-cross"/>
+        <text x="205" y="266" class="v-mid v-ng v-strong">取り込みが止まると、監視も黙る</text>
+        <rect x="410" y="20" width="370" height="260" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-title v-mid v-ok">設計の形</text>
+        <rect x="460" y="64" width="270" height="44" rx="6" class="v-box"/>
+        <text x="595" y="91" class="v-mid">本番（東京）</text>
+        <path d="M595,108 V126" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="460" y="130" width="270" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="595" y="157" class="v-mid">selfmon（大阪・別アカウント）</text>
+        <path d="M595,174 V192" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="460" y="196" width="270" height="44" rx="6" class="v-box"/>
+        <text x="595" y="223" class="v-mid">SNS → オンコールへ直接</text>
+        <text x="595" y="266" class="v-mid v-ok v-strong">本番が止まっても呼び出せる</text>
+      </svg>
+      <figcaption>見張る側を、見張られる側と同じ障害で止まらない場所に置く</figcaption>
+    </figure>
+    <p>selfmon には AMP・CloudWatch・Grafana を置きます。東京の障害・アカウントの権限の誤り・DNS の障害で監視が一緒に止まらないよう、DNS・秘密・認証も本番と分けます。</p>
     <p>「何も鳴らない」が「正常」なのか「監視が死んだ」のかを区別するため、<a class="t" href="#g-deadman">デッドマンスイッチ</a>を 3 段に置きます。</p>
     <div class="stepper">
       <ol>
@@ -707,6 +1258,6 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     </div>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

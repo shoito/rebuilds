@@ -23,7 +23,7 @@
 <meta name="description" content="X の再構築の設計の文書を読む前に知っておくとよい、公開型の SNS の分野の概念・用語・業界の決まり・法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -111,6 +111,19 @@
       <div class="card" data-frag><h3>フォロー中（Following）</h3><p>フォローしている人の投稿だけを、新しい順に並べたホーム。順は時刻だけで決まります。</p></div>
       <div class="card" data-frag><h3>読む人が圧倒的に多い</h3><p>多くの利用者は読むだけです。S1 でもタイムラインの読み出しのピークは 1 万件/秒で、投稿の 300 件/秒の 30 倍以上です。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="S1 のピークの量を棒で比べる。タイムラインの読み出しは 1 万件/秒で長い棒、投稿は 300 件/秒でごく短い棒。読み出しは投稿の 30 倍以上">
+        <text x="20" y="44" class="v-small">S1 のピーク（1 秒あたり）</text>
+        <text x="20" y="85">ホームの読み出し</text>
+        <rect x="200" y="62" width="560" height="38" rx="6" class="v-box v-accent"/>
+        <text x="480" y="86" class="v-mid v-strong">10,000 件/秒</text>
+        <text x="20" y="139">投稿</text>
+        <rect x="200" y="116" width="17" height="38" rx="4" class="v-box v-warn"/>
+        <text x="230" y="140" class="v-strong">300 件/秒</text>
+        <text x="400" y="186" class="v-mid v-strong">読む人の速さのほうが、書く人の速さより 30 倍以上効く</text>
+      </svg>
+      <figcaption>読み出しが圧倒的に多い。だから「書く時に手間をかけ、読む時を軽くする」作りが基本になる</figcaption>
+    </figure>
     <p>再構築の intent は、難しさを 4 つに絞っています。<strong>届ける</strong>（数千万人のフォロワーに数秒で）、<strong>選ぶ</strong>（おすすめ）、<strong>数える</strong>（いいね・表示の数）、<strong>守る</strong>（スパム・違法な情報・日本の法令の期限）です。この資料も、この 4 つに沿って進みます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> の Problem と「成功の基準」（K1〜K8）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
   </section>
@@ -125,6 +138,29 @@
       <tr><td><code>quote</code></td><td><a class="t" href="#g-quote">引用</a>。元の投稿を埋め込んでコメントする</td><td>あり（空でもよい）</td><td><code>quoted_post_id</code></td></tr>
       <tr><td><code>repost</code></td><td><a class="t" href="#g-repost">リポスト</a>。元の投稿を自分のフォロワーにそのまま広める</td><td>なし</td><td><code>repost_of_id</code></td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="kind が post の元の投稿 id 100 に、reply・quote・repost の 3 つの行がそれぞれの列で指す。reply は in_reply_to_post_id、quote は quoted_post_id、repost は repost_of_id。本文は reply と quote にあり、repost にはない">
+        <text x="20" y="20" class="v-small">どれも posts の 1 行。指す先の列だけが違う</text>
+        <rect x="20" y="36" width="270" height="56" rx="6" class="v-box"/>
+        <text x="155" y="60" class="v-mid">reply（返信）・本文あり</text>
+        <text x="155" y="80" class="v-mid v-mono">in_reply_to_post_id</text>
+        <rect x="20" y="114" width="270" height="56" rx="6" class="v-box"/>
+        <text x="155" y="138" class="v-mid">quote（引用）・本文あり</text>
+        <text x="155" y="158" class="v-mid v-mono">quoted_post_id</text>
+        <rect x="20" y="192" width="270" height="56" rx="6" class="v-box v-muted"/>
+        <text x="155" y="216" class="v-mid">repost・本文なし</text>
+        <text x="155" y="236" class="v-mid v-mono">repost_of_id</text>
+        <path d="M290,64 L536,126" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M290,142 H536" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M290,220 L536,158" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <rect x="540" y="114" width="220" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="650" y="138" class="v-mid v-strong">元の投稿</text>
+        <text x="650" y="158" class="v-mid v-mono">kind=post, id=100</text>
+        <text x="650" y="196" class="v-mid v-small">会話の conversation_id は</text>
+        <text x="650" y="214" class="v-mid v-small">根の投稿の ID（返信は親を写す）</text>
+      </svg>
+      <figcaption>4 種類は別の表ではなく、同じ <code>posts</code> の行が「どの列で元の投稿を指すか」の違い</figcaption>
+    </figure>
     <ul>
       <li><strong>会話</strong>は返信の木です。<code>conversation_id</code> は根の投稿の ID で、返信は親の値を写します。</li>
       <li><strong>スレッド</strong>は、作者が自分の投稿に続けた返信の列です。別の表はありません。</li>
@@ -142,19 +178,101 @@
       <div data-tab="ブロック"><p>相手は自分の投稿を読めず、フォロー・返信・DM ができません。ブロックした瞬間に、両向きのフォローと申請が外れます。</p></div>
       <div data-tab="ミュート"><p>自分のホーム・通知から相手の投稿を消すだけです。<strong>相手には知られません</strong>。そのため、ミュートした人を、された側から引く逆向きの表を持ちません。語のミュートもあります。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左：A が B をフォローすると、A から引く following と、B から引く followers の 2 つの表に、同じトランザクションで 1 行ずつ書く。右：C が D をミュートすると、C の側の mutes にだけ書き、D から引く表は持たないので D には知られない">
+        <rect x="20" y="20" width="420" height="210" rx="8" class="v-zone"/>
+        <text x="36" y="42" class="v-title">フォロー：両向きの表</text>
+        <rect x="40" y="58" width="110" height="44" rx="6" class="v-box"/>
+        <text x="95" y="85" class="v-mid">A</text>
+        <rect x="310" y="58" width="110" height="44" rx="6" class="v-box"/>
+        <text x="365" y="85" class="v-mid">B</text>
+        <path d="M150,80 H306" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="228" y="72" class="v-mid v-label">フォロー（承認は不要）</text>
+        <rect x="40" y="140" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="130" y="164" class="v-mid v-mono">following</text>
+        <text x="130" y="184" class="v-mid v-small">A がフォローしている人</text>
+        <rect x="240" y="140" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="330" y="164" class="v-mid v-mono">followers</text>
+        <text x="330" y="184" class="v-mid v-small">B のフォロワー</text>
+        <text x="230" y="218" class="v-mid v-small">同じトランザクションで 2 行を書く</text>
+        <rect x="460" y="20" width="320" height="210" rx="8" class="v-zone"/>
+        <text x="476" y="42" class="v-title">ミュート：片側だけ</text>
+        <rect x="480" y="58" width="100" height="44" rx="6" class="v-box"/>
+        <text x="530" y="85" class="v-mid">C</text>
+        <rect x="660" y="58" width="100" height="44" rx="6" class="v-box"/>
+        <text x="710" y="85" class="v-mid">D</text>
+        <path d="M580,80 H656" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="618" y="72" class="v-mid v-label">ミュート</text>
+        <rect x="480" y="140" width="130" height="56" rx="6" class="v-box v-ok"/>
+        <text x="545" y="164" class="v-mid v-mono">mutes</text>
+        <text x="545" y="184" class="v-mid v-small">C から引く</text>
+        <rect x="630" y="140" width="130" height="56" rx="6" class="v-line v-ng v-dash"/>
+        <text x="695" y="164" class="v-mid v-ng">逆向きの表</text>
+        <text x="695" y="184" class="v-mid v-small">持たない</text>
+        <text x="620" y="218" class="v-mid v-small">D には知られない</text>
+      </svg>
+      <figcaption>フォローは「する側から」と「される側から」の両方で速く引けるよう 2 つの表に書く。ミュートは相手に知られないよう片側だけに書く</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/follow-graph.md">follow-graph.md</a> の 4 節（辺の状態と決定表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0007-follow-graph-storage.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0011-graph-edge-state-machine-and-locking.md">ADR-0011</a>。</div>
   </section>
 
   <section class="s" id="visibility">
     <h2>見える範囲は「読む時に」決める</h2>
     <p>この題材は、Slack のようなテナントの壁を持ちません。全員が 1 つの空間にいて、投稿は原則として公開です。そのかわり、<strong>誰に見せてはいけないか</strong>が、投稿と閲覧者の組ごとに変わります。</p>
-    <pre class="mermaid">flowchart LR
-  T["タイムライン"] --> V{"visible<br>閲覧者と投稿"}
-  Q["検索"] --> V
-  N["通知・API・メディア"] --> V
-  St[("最新の状態<br>ブロック・鍵・削除・措置")] --> V
-  V -- "見せてよい" --> O["表示する"]
-  V -- "見せない" --> X["外す"]</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="B の投稿 P の ID が A のホームの写しに配られる。その後 B が A をブロックし、最新の状態が変わる。A が読むと、写しの ID を visible(A, P) が最新の状態で判定し、P を外す。配った時の判断のまま出すと、ブロックの後も P が見えて漏れる">
+        <g data-step="1">
+          <rect x="20" y="34" width="120" height="56" rx="6" class="v-box"/>
+          <text x="80" y="58" class="v-mid">B が投稿</text>
+          <text x="80" y="78" class="v-mid v-mono">P</text>
+          <rect x="190" y="34" width="180" height="56" rx="6" class="v-box"/>
+          <text x="280" y="58" class="v-mid">A のホームの写し</text>
+          <text x="280" y="78" class="v-mid v-small">ID だけを持つ</text>
+          <rect x="430" y="34" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="515" y="58" class="v-mid v-mono">visible(A, P)</text>
+          <text x="515" y="78" class="v-mid v-small">読むたびに判定</text>
+          <rect x="430" y="170" width="170" height="56" rx="6" class="v-box v-muted"/>
+          <text x="515" y="194" class="v-mid">最新の状態</text>
+          <text x="515" y="214" class="v-mid v-small">ブロック・鍵・削除・措置</text>
+          <rect x="660" y="34" width="120" height="56" rx="6" class="v-box"/>
+          <text x="720" y="67" class="v-mid">A の画面</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,62 H186" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="163" y="26" class="v-mid v-label">配る</text>
+        </g>
+        <g data-step="3">
+          <rect x="190" y="176" width="180" height="44" rx="6" class="v-box v-warn"/>
+          <text x="280" y="203" class="v-mid">B が A をブロック</text>
+          <path d="M370,198 H426" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        </g>
+        <g data-step="4">
+          <path d="M370,62 H426" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="398" y="26" class="v-mid v-label">読む</text>
+          <path d="M515,170 V94" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="525" y="136" class="v-label">最新を引く</text>
+        </g>
+        <g data-step="5">
+          <path d="M600,62 H656" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="660" y="110" width="96" height="44" rx="6" class="v-box v-ok"/>
+          <text x="708" y="137" class="v-mid v-ok v-strong">P を外す</text>
+        </g>
+        <g data-step="6">
+          <path d="M190,84 H166 V266 H772 V94" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+          <path d="M622,258 L638,274 M638,258 L622,274" class="v-cross"/>
+          <text x="440" y="258" class="v-mid v-label v-ng">配った時の判断のまま出す＝漏れ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>登場するもの。写しは ID だけを持ち、判定は <code>visible()</code> が 1 か所で行う。</li>
+        <li>B の投稿 P を、フォロワーの A の写しに配る。この時点では見せてよい。</li>
+        <li>その後、B が A をブロックする。変わるのは「最新の状態」だけで、写しはそのまま。</li>
+        <li>A がホームを読む。写しの ID を <code>visible(A, P)</code> に渡し、最新の状態を引く。</li>
+        <li>ブロックされているので P を外す。写しが古くても、読む時の判定が正しさを守る。</li>
+        <li>もし配った時の判断を信じて写しをそのまま出すと、ブロックの後も P が見える。だから設計はこの近道を作らない。</li>
+      </ol>
+      <figcaption>写しは古くなる前提で持ち、見せてよいかは読むたびに最新の状態で決める</figcaption>
+    </figure>
     <ul>
       <li>ブロックの関係、鍵アカウント、削除、法的な措置、規約の措置、年齢の制限、地域の制限。</li>
       <li>これらは、投稿の後にも変わります（あとからブロックする、措置が入る）。</li>
@@ -175,13 +293,41 @@
       <div data-tab="書く時に配る（プッシュ）"><p>投稿したら、フォロワー 1 人ひとりのホームの写し（受信箱）に ID を書き込みます（<a class="t" href="#g-fanout">fan-out on write</a>）。読む時は自分の写しを読むだけなので、<strong>読み出しが速い</strong>。かわりに、フォロワーが 100 万人なら 1 件の投稿で 100 万回の書き込みになります。</p></div>
       <div data-tab="読む時に集める（プル）"><p>読む時に、フォローしている人の最近の投稿をそれぞれ取ってきて、合わせて並べます（fan-out on read）。書き込みは 1 回で済みます。かわりに、500 人をフォローしている人は、読むたびに 500 人分を合わせることになり、<strong>読み出しが重い</strong>。</p></div>
     </div>
-    <pre class="mermaid">flowchart LR
-  P[投稿] --> L[(出来事のログ)]
-  L --> F[Fanout Worker]
-  F -- "フォロワーごとに書く" --> T1[(A のホームの写し)]
-  F --> T2[(B のホームの写し)]
-  F --> T3[(C のホームの写し)]
-  R[A が読む] --> T1</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左のプッシュ：フォロワー 100 万人の作者の 1 件の投稿を、100 万人の写しへ書く。書き込みは 100 万回、読み出しは自分の写しを 1 回。右のプル：500 人をフォローしている人が、読むたびに 500 人分の最近の投稿を集める。書き込みは 1 回、読み出しは毎回 500 人分">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box"/>
+        <text x="205" y="48" class="v-mid v-title">書く時に配る（プッシュ）</text>
+        <rect x="85" y="64" width="240" height="44" rx="6" class="v-box v-accent"/>
+        <text x="205" y="91" class="v-mid">作者（フォロワー 100 万）</text>
+        <rect x="40" y="150" width="96" height="40" rx="6" class="v-box"/>
+        <text x="88" y="175" class="v-mid">写し A</text>
+        <rect x="157" y="150" width="96" height="40" rx="6" class="v-box"/>
+        <text x="205" y="175" class="v-mid">写し B</text>
+        <rect x="274" y="150" width="96" height="40" rx="6" class="v-box"/>
+        <text x="322" y="175" class="v-mid">… 100 万</text>
+        <path d="M180,108 L96,146" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M205,108 V146" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M230,108 L314,146" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="205" y="226" class="v-mid v-ng v-strong">書き込み：1 件で 100 万回</text>
+        <text x="205" y="252" class="v-mid v-ok">読み出し：自分の写しを 1 回</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box"/>
+        <text x="595" y="48" class="v-mid v-title">読む時に集める（プル）</text>
+        <rect x="430" y="64" width="96" height="40" rx="6" class="v-box"/>
+        <text x="478" y="89" class="v-mid">作者 1</text>
+        <rect x="547" y="64" width="96" height="40" rx="6" class="v-box"/>
+        <text x="595" y="89" class="v-mid">作者 2</text>
+        <rect x="664" y="64" width="96" height="40" rx="6" class="v-box"/>
+        <text x="712" y="89" class="v-mid">… 500</text>
+        <rect x="475" y="146" width="240" height="44" rx="6" class="v-box v-accent"/>
+        <text x="595" y="173" class="v-mid">読む人（500 人をフォロー）</text>
+        <path d="M486,104 L570,142" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M595,104 V142" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M704,104 L620,142" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="595" y="226" class="v-mid v-ok">書き込み：1 回</text>
+        <text x="595" y="252" class="v-mid v-ng v-strong">読み出し：毎回 500 人分を合わせる</text>
+      </svg>
+      <figcaption>プッシュは書く側が重く、プルは読む側が重い。どちらか一方では、大きな作者か、たくさんフォローする人で破綻する</figcaption>
+    </figure>
     <p>読み出しは書き込みの 30 倍以上あるので、基本はプッシュが有利です。設計では、写しをメモリーの中の保存（<a class="t" href="#g-valkey">Valkey</a>）に持ち、<strong>最近 30 日に読んだ人（アクティブな人）にだけ</strong>配ります。写しは正本ではなく、投稿とフォローの表から作り直せます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 4〜6 節（写しの形、fan-out の流れ、読み出し）。</div>
   </section>
@@ -189,21 +335,68 @@
   <section class="s" id="celebrity">
     <h2>セレブリティの問題と組み合わせの方式</h2>
     <p>フォロワーが数百万〜数千万人いる人（芸能人、報道機関、自治体）が投稿すると、プッシュでは 1 件で何千万回もの書き込みになり、キューが詰まります。これを<a class="t" href="#g-celebrity">セレブリティの問題</a>と呼びます。本家も、2012 年の講演で「書く時に配り、フォロワーの多い作者は読む時に合わせる」形を説明しています。</p>
-    <pre class="mermaid">flowchart LR
-  A["フォロワー 1 万未満の作者"] -- "プッシュ" --> TL[("tl: 読む人のホームの写し")]
-  B["フォロワー 1 万以上の作者"] -- "作者の写しだけ" --> AR[("ar: 作者の最近の投稿")]
-  TL --> M{"読む時に<br>ID の順で合わせる"}
-  AR --> M
-  M --> H["ホーム"]</pre>
-    <div class="stepper">
-      <ol>
-        <li>作者のフォロワーが閾値 <code>T</code> 未満なら<strong>プッシュ</strong>。S1 の既定は <code>T = 10,000</code>（<code>ops.fanout.pull_threshold</code>）。</li>
-        <li><code>T</code> 以上の作者は<strong>プル</strong>。投稿は作者ごとの最近の投稿の写し（<code>ar:</code>）にだけ入れる。</li>
-        <li>読む人は、自分の写し（<code>tl:</code>）と、フォローしているプルの作者の <code>ar:</code> を、ID の順に合わせる。重複は ID で落とす。</li>
-        <li>地震の直後のような<a class="t" href="#g-burst">瞬間のピーク</a>では、キューの遅れを見て閾値を一時的に下げ、より多くの作者をプルに回す（<code>burst</code> の状態）。</li>
-        <li>写しが消えても（<a class="t" href="#g-valkey">Valkey</a> の障害、30 日以上読んでいない利用者）、正本から作り直す。同時に来た作り直しは、利用者ごとに 1 回にまとめる（<a class="t" href="#g-singleflight">single flight</a>）。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="フォロワー 3,000 人の作者 S の投稿は Fanout Worker が A の写し tl:A に書く。フォロワー 1,000 万人の作者 L の投稿は ar:L にだけ入れる。A が読むと、tl:A とフォロー先の ar:L を ID の順に合わせ、重複を落とす。瞬間のピークでは閾値を下げ、5,000 人以上の作者もプルに回す。写しが消えたら、利用者ごとに 1 回だけ正本から作り直す">
+        <g data-step="1">
+          <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="64" class="v-mid">作者 S</text>
+          <text x="95" y="84" class="v-mid v-small">フォロワー 3,000</text>
+          <path d="M20,148 H440" class="v-line v-dash"/>
+          <text x="24" y="140" class="v-small">閾値 T = 10,000</text>
+          <rect x="20" y="200" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="224" class="v-mid">作者 L</text>
+          <text x="95" y="244" class="v-mid v-small">フォロワー 1,000 万</text>
+          <rect x="240" y="40" width="150" height="56" rx="6" class="v-box"/>
+          <text x="315" y="64" class="v-mid">Fanout Worker</text>
+          <text x="315" y="84" class="v-mid v-small">1,000 人ずつ書く</text>
+          <rect x="470" y="40" width="150" height="56" rx="6" class="v-box v-accent"/>
+          <text x="545" y="64" class="v-mid v-mono">tl:A</text>
+          <text x="545" y="84" class="v-mid v-small">A のホームの写し</text>
+          <rect x="470" y="200" width="150" height="56" rx="6" class="v-box v-accent"/>
+          <text x="545" y="224" class="v-mid v-mono">ar:L</text>
+          <text x="545" y="244" class="v-mid v-small">L の直近 7 日</text>
+          <rect x="660" y="120" width="120" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="720" y="144" class="v-mid">A が読む</text>
+          <text x="720" y="164" class="v-mid v-small">ID 順に合わせる</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,68 H236" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="203" y="32" class="v-mid v-label">プッシュ</text>
+          <path d="M390,68 H466" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="428" y="32" class="v-mid v-label">書き込む</text>
+        </g>
+        <g data-step="3">
+          <path d="M170,228 H466" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="318" y="220" class="v-mid v-label">ar: にだけ入れる（プル）</text>
+        </g>
+        <g data-step="4">
+          <path d="M620,68 H720 V116" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M620,228 H720 V180" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="730" y="98" class="v-label">写し</text>
+          <text x="730" y="206" class="v-label">ar:</text>
+        </g>
+        <g data-step="5">
+          <rect x="200" y="272" width="420" height="44" rx="6" class="v-box v-warn"/>
+          <text x="410" y="299" class="v-mid">瞬間のピーク：5,000 人以上の作者もプルへ</text>
+        </g>
+        <g data-step="6">
+          <path d="M598,44 L614,60 M614,44 L598,60" class="v-cross"/>
+          <rect x="470" y="116" width="150" height="56" rx="6" class="v-box v-ok"/>
+          <text x="545" y="140" class="v-mid v-ok v-strong">正本から作り直す</text>
+          <text x="545" y="160" class="v-mid v-small">single flight</text>
+          <path d="M545,116 V100" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>フォロワーが閾値 <code>T</code>（S1 の既定 10,000、<code>ops.fanout.pull_threshold</code>）より少ない作者 S と、多い作者 L がいる。</li>
+        <li>S の投稿は Fanout Worker が、アクティブなフォロワーの写し（<code>tl:</code>）に 1,000 人ずつ書く。</li>
+        <li>L の投稿は、作者の最近の投稿の写し（<code>ar:</code>）にだけ入れる。1,000 万回の書き込みは起きない。</li>
+        <li>A が読む時に、自分の <code>tl:</code> とフォロー先の <code>ar:</code> を ID の降順に合わせ、重複を ID で落とす。</li>
+        <li>地震の直後のような<a class="t" href="#g-burst">瞬間のピーク</a>では、キューの遅れを見て閾値を <code>max(2,000, T/2)</code> に下げ、より多くの作者をプルに回す。</li>
+        <li><code>tl:</code> が消えても、投稿とフォローの表から作り直す。同時の作り直しは利用者ごとに 1 回にまとめる（<a class="t" href="#g-singleflight">single flight</a>）。</li>
       </ol>
-    </div>
+      <figcaption>書き込みの量は閾値で上限が決まり、読み出しはフォロー中の大きな作者の数だけ増える。写しはいつでも作り直せる</figcaption>
+    </figure>
     <div class="quiz" data-answer="3">
       <p class="q">フォロワー 1,000 万人の作者が投稿しました。この設計で、フォロワーのホームにはどう届きますか？</p>
       <div class="opts">
@@ -220,33 +413,26 @@
     <h2>時刻の順に並ぶ 64 ビットの ID</h2>
     <p>共通の資料の <a href="../../../../docs/primer/index.html#ids">UUIDv7</a> と同じく「ID の大小が時刻の順」になる ID ですが、この題材は <strong>64 ビット</strong>の <a class="t" href="#g-tid"><code>tid</code></a> を使います。本家が 2010 年に公開した方式（<a class="t" href="#g-snowflake">Snowflake</a>）と同じ考え方で、コードは自前で書きます。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 640 150" role="img" aria-label="64 ビットの tid の配分。上から符号 1 ビット、ミリ秒 41 ビット、生成器 10 ビット、連番 12 ビット">
-        <g style="stroke:var(--border);stroke-width:1">
-          <rect x="0" y="30" width="40" height="44" style="fill:var(--surface-2)"/>
-          <rect x="40" y="30" width="350" height="44" style="fill:var(--accent-soft)"/>
-          <rect x="390" y="30" width="110" height="44" style="fill:var(--ok-soft)"/>
-          <rect x="500" y="30" width="140" height="44" style="fill:var(--warn-soft)"/>
-        </g>
-        <g style="font-size:13px;fill:var(--text)" text-anchor="middle">
-          <text x="20" y="57">0</text>
-          <text x="215" y="57">ミリ秒 41 ビット</text>
-          <text x="445" y="57">生成器 10</text>
-          <text x="570" y="57">連番 12</text>
-        </g>
-        <g style="font-size:12px;fill:var(--muted)" text-anchor="middle">
-          <text x="20" y="20">符号</text>
-          <text x="215" y="20">上位のビット：大小で並べると時刻の順</text>
-          <text x="20" y="96">正の数</text>
-          <text x="215" y="96">起点 2026-01-01 から約 69 年</text>
-          <text x="445" y="96">東京 0〜511</text>
-          <text x="445" y="114">大阪 512〜1023</text>
-          <text x="570" y="96">1 ms に 4096 まで</text>
-        </g>
-        <g style="font-size:12px;fill:var(--muted)">
-          <text x="0" y="142">上位</text>
-          <text x="640" y="142" text-anchor="end">下位</text>
-        </g>
+      <svg class="viz" viewBox="0 0 800 180" role="img" aria-label="64 ビットの tid の配分。上位から符号 1 ビット（常に 0）、ミリ秒 41 ビット（起点 2026-01-01 から約 69 年）、生成器 10 ビット（東京 0〜511、大阪 512〜1023）、連番 12 ビット（1 ms に 4096 まで）">
+        <text x="50" y="40" class="v-mid v-small">符号</text>
+        <text x="270" y="40" class="v-mid v-small">上位のビット：大小で並べると時刻の順</text>
+        <rect x="30" y="52" width="40" height="48" class="v-box v-muted"/>
+        <rect x="70" y="52" width="400" height="48" class="v-box v-accent"/>
+        <rect x="470" y="52" width="140" height="48" class="v-box v-ok"/>
+        <rect x="610" y="52" width="160" height="48" class="v-box v-warn"/>
+        <text x="50" y="81" class="v-mid v-mono">0</text>
+        <text x="270" y="81" class="v-mid v-strong">ミリ秒 41 ビット</text>
+        <text x="540" y="81" class="v-mid v-strong">生成器 10</text>
+        <text x="690" y="81" class="v-mid v-strong">連番 12</text>
+        <text x="50" y="122" class="v-mid v-small">正の数</text>
+        <text x="270" y="122" class="v-mid v-small">起点 2026-01-01 から約 69 年</text>
+        <text x="540" y="122" class="v-mid v-small">東京 0〜511</text>
+        <text x="540" y="140" class="v-mid v-small">大阪 512〜1023</text>
+        <text x="690" y="122" class="v-mid v-small">1 ms に 4096 まで</text>
+        <text x="30" y="168" class="v-small">上位</text>
+        <text x="770" y="168" class="v-end v-small">下位</text>
       </svg>
+      <figcaption>時刻を上位に置くので、数の大小がそのまま作られた順になる。下位の 22 ビットで、同じミリ秒の中の重なりを防ぐ</figcaption>
     </figure>
     <ul>
       <li data-frag><strong>なぜ 64 ビットか</strong>：ホームの写しは 1 項目に ID を 3 つ持ちます。UUIDv7（128 ビット）だと写しの記憶が倍になります。</li>
@@ -254,6 +440,26 @@
       <li data-frag><strong>おおむね</strong>時刻の順（<a class="t" href="#g-ksorted">k-sorted</a>）：生成器の時計のずれの分、後で振った ID が小さいことがあります。新着の読み出しは 10 秒ぶん重ねて読みます。</li>
       <li data-frag><strong>時計が戻ったら振らない</strong>：5ms までは待ち、それ以上は失敗させます。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="ID の大きさの軸の上に投稿が並ぶ。前回の読み出しの最後が since_id。時計のずれで、since_id より少し小さい ID の投稿が後から確定する。since_id より後だけを読むと取りこぼす。10 秒ぶん戻して読めば拾え、重なった分はクライアントが捨てる">
+        <rect x="420" y="78" width="160" height="66" rx="6" class="v-zone"/>
+        <text x="500" y="70" class="v-mid v-small">10 秒ぶん重ねる</text>
+        <path d="M40,110 H770" class="v-line" marker-end="url(#v-arrow)"/>
+        <circle cx="120" cy="110" r="7" class="v-dot"/>
+        <circle cx="200" cy="110" r="7" class="v-dot"/>
+        <circle cx="280" cy="110" r="7" class="v-dot"/>
+        <circle cx="360" cy="110" r="7" class="v-dot"/>
+        <circle cx="460" cy="110" r="7" class="v-dot"/>
+        <circle cx="530" cy="110" r="8" class="v-dot v-ng"/>
+        <text x="530" y="134" class="v-mid v-small v-ng">遅れて確定</text>
+        <path d="M580,56 V160" class="v-line v-accent v-dash"/>
+        <text x="580" y="46" class="v-mid v-small">since_id（前回の最後）</text>
+        <text x="770" y="138" class="v-end v-small">ID の大きさ →</text>
+        <text x="40" y="194" class="v-ng">since_id より後だけ読む → 遅れて確定した投稿を取りこぼす</text>
+        <text x="40" y="222" class="v-ok v-strong">10 秒ぶん戻して読む → 拾える。重なった分は ID で捨てる</text>
+      </svg>
+      <figcaption>ID は「おおむね」時刻の順。ずれの幅だけ重ねて読み、重複を捨てれば取りこぼさない</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">API の JSON で、<code>tid</code> を数値ではなく文字列で返すのはなぜ？</p>
       <div class="opts">
@@ -269,13 +475,45 @@
   <section class="s" id="recsys">
     <h2>推薦のパイプラインの基本</h2>
     <p>「おすすめ」は、全部の投稿に点を付けるのではなく、<strong>段を踏んで数を絞る</strong>のが業界の定石です。本家も公開の README で、候補を集めて軽いランク・重いランクで並べ、絞り込んで混ぜる構成を説明しています。</p>
-    <pre class="mermaid">flowchart LR
-  S["候補の源 5 つ"] -- "800 件" --> PF["前の絞り込み"]
-  PF --> LR["軽いランク"]
-  LR -- "200 件" --> HR["重いランク"]
-  HR --> QF["後の絞り込み"]
-  QF --> MX["混ぜ合わせ"]
-  MX -- "20 件" --> U["画面"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="おすすめの 6 つの段を、件数が減る順に左から並べる。候補の取り出し（5 つの源から 800 件）、前の絞り込み（visible()・既読・48 時間）、軽いランク（800 から 200 件）、重いランク（確率と重み）、後の絞り込み（visible() をもう一度。飛ばさない）、混ぜ合わせ（20 件）。ML が使われるのは取り出しと、点を付ける 2 つの段だけ">
+        <rect x="15" y="40" width="120" height="240" rx="8" class="v-zone"/>
+        <text x="75" y="30" class="v-mid v-small v-accent">ML（取り出し）</text>
+        <rect x="275" y="40" width="250" height="240" rx="8" class="v-zone"/>
+        <text x="400" y="30" class="v-mid v-small v-accent">ML（点を付けて並べる）</text>
+        <rect x="21" y="50" width="108" height="220" rx="6" class="v-box v-accent"/>
+        <text x="75" y="154" class="v-mid">候補の</text>
+        <text x="75" y="174" class="v-mid">取り出し</text>
+        <rect x="151" y="60" width="108" height="200" rx="6" class="v-box"/>
+        <text x="205" y="154" class="v-mid">前の</text>
+        <text x="205" y="174" class="v-mid">絞り込み</text>
+        <rect x="281" y="70" width="108" height="180" rx="6" class="v-box v-accent"/>
+        <text x="335" y="154" class="v-mid">軽い</text>
+        <text x="335" y="174" class="v-mid">ランク</text>
+        <rect x="411" y="110" width="108" height="100" rx="6" class="v-box v-accent"/>
+        <text x="465" y="154" class="v-mid">重い</text>
+        <text x="465" y="174" class="v-mid">ランク</text>
+        <rect x="541" y="115" width="108" height="90" rx="6" class="v-box v-ok v-strong"/>
+        <text x="595" y="154" class="v-mid">後の</text>
+        <text x="595" y="174" class="v-mid">絞り込み</text>
+        <text x="595" y="103" class="v-mid v-small v-ok">飛ばさない</text>
+        <rect x="671" y="130" width="108" height="60" rx="6" class="v-box"/>
+        <text x="725" y="154" class="v-mid">混ぜ</text>
+        <text x="725" y="174" class="v-mid">合わせ</text>
+        <path d="M129,160 H147" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M259,160 H277" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M389,160 H407" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M519,160 H537" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M649,160 H667" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="75" y="302" class="v-mid v-small">5 つの源・800 件</text>
+        <text x="205" y="302" class="v-mid v-small">既読・48 時間</text>
+        <text x="335" y="302" class="v-mid v-small">→ 200 件</text>
+        <text x="465" y="302" class="v-mid v-small">確率 × 重み</text>
+        <text x="595" y="302" class="v-mid v-small v-mono">visible()</text>
+        <text x="725" y="302" class="v-mid v-small">→ 20 件</text>
+      </svg>
+      <figcaption>段を進むごとに件数を絞る。ML が触れるのは「集める」と「並べる」だけで、安全の絞り込みは後ろで必ず通す</figcaption>
+    </figure>
     <table>
       <tr><th>段</th><th>何をするか</th></tr>
       <tr><td><a class="t" href="#g-candidate">候補の取り出し</a></td><td>フォロー中、フォロー中の人のいいね、2 歩先の作者、話題、人気、の 5 つの源から集める</td></tr>
@@ -300,6 +538,32 @@
         <li><strong>ガードレール</strong>で悪くなっていないかを見る：通報・ミュート・ブロックの率、スパムの表示、遅延。悪化が出たら広げずに止める。</li>
       </ol>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="新しいバージョンを広げる階段。オフラインの評価（CI の足切り）、1%、5%、50%、100% と段を上がり、各段は 7 日以上。100% にする判断は PM。途中でガードレール（通報・ブロックの率など）が信頼区間の上端で 5% 以上悪化したら、広げずに止める">
+        <rect x="20" y="184" width="136" height="56" rx="6" class="v-box v-muted"/>
+        <text x="88" y="208" class="v-mid">オフライン</text>
+        <text x="88" y="228" class="v-mid v-small">CI の足切り</text>
+        <rect x="170" y="164" width="136" height="76" rx="6" class="v-box v-accent"/>
+        <text x="238" y="188" class="v-mid v-strong">1%</text>
+        <text x="238" y="208" class="v-mid v-small">7 日以上</text>
+        <rect x="320" y="134" width="136" height="106" rx="6" class="v-box v-accent"/>
+        <text x="388" y="158" class="v-mid v-strong">5%</text>
+        <text x="388" y="178" class="v-mid v-small">7 日以上</text>
+        <rect x="470" y="94" width="136" height="146" rx="6" class="v-box v-accent"/>
+        <text x="538" y="118" class="v-mid v-strong">50%</text>
+        <text x="538" y="138" class="v-mid v-small">7 日以上</text>
+        <rect x="620" y="54" width="136" height="186" rx="6" class="v-box v-ok"/>
+        <text x="688" y="78" class="v-mid v-strong">100%</text>
+        <text x="688" y="98" class="v-mid v-small">PM が判断</text>
+        <rect x="130" y="20" width="320" height="56" rx="6" class="v-box v-ng"/>
+        <text x="290" y="44" class="v-mid v-ng v-strong">ガードレールが悪化したら止める</text>
+        <text x="290" y="64" class="v-mid v-small">通報・ブロックの率が上端で 5% 以上</text>
+        <path d="M388,134 V80" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+        <path d="M20,240 H780" class="v-line"/>
+        <text x="780" y="260" class="v-end v-small">時間 →</text>
+      </svg>
+      <figcaption>段ごとに 7 日以上見て、主な指標が伸びていても、ガードレールが悪化した時点で止める</figcaption>
+    </figure>
     <p>主な指標が上がっても、通報が増えていれば採用しません。「伸ばしたい数」と「悪化させてはいけない数」を分けて持つのが、ガードレールの考え方です。100% に広げる判断は人（PM）が行います。</p>
     <div class="quiz" data-answer="1">
       <p class="q">新しい重みで、いいねの率が 8% 上がりました。ただし通報の率も 6% 上がりました（信頼区間の上端で）。どうしますか？</p>
@@ -316,15 +580,62 @@
   <section class="s" id="counters">
     <h2>大規模なカウンターと結果整合</h2>
     <p>人気の投稿には、1 秒に何千ものいいねが付きます。全員が同じ行の <code>like_count</code> を <code>+1</code> すると、その行のロックに行列ができます。そこで、<strong>正本</strong>と<strong>表示の数</strong>を分けます。</p>
-    <div class="stepper">
-      <ol>
-        <li>いいねは <code>likes(post_id, user_id)</code> に 1 行を足す。主キーが利用者ごとなので、行の取り合いがない。同じトランザクションで outbox に出来事を書く。</li>
-        <li>Relay が出来事を <a class="t" href="#g-kinesis">Kinesis</a> の <code>engagement</code> の流れへ送る。</li>
-        <li>Counter Aggregator が 1 秒ぶんを投稿ごとにまとめ、Valkey の写し（<code>pc:{post_id}</code>）に 1 回で足す。同じ出来事を 2 回足さないよう、連番を覚えておく。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="いいねは Aurora の likes に 1 行を足し、同じトランザクションで outbox に書く。Relay が Kinesis の engagement へ送り、集計役が 1 秒ぶんを投稿ごとにまとめて Valkey の pc:{post_id} に 1 回で足す。60 秒ごとに post_counters へ書き戻し、静かになった投稿は likes を数え直して正本の値で直す">
+        <g data-step="1">
+          <rect x="20" y="40" width="110" height="44" rx="6" class="v-box"/>
+          <text x="75" y="67" class="v-mid">いいね</text>
+          <rect x="180" y="34" width="180" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="270" y="58" class="v-mid v-strong">Aurora（正本）</text>
+          <text x="270" y="78" class="v-mid v-mono">likes ＋ outbox</text>
+          <rect x="420" y="34" width="150" height="56" rx="6" class="v-box"/>
+          <text x="495" y="58" class="v-mid">Kinesis</text>
+          <text x="495" y="78" class="v-mid v-mono">engagement</text>
+          <rect x="630" y="34" width="150" height="56" rx="6" class="v-box"/>
+          <text x="705" y="58" class="v-mid">集計役</text>
+          <text x="705" y="78" class="v-mid v-small">1 秒ぶんまとめる</text>
+          <rect x="630" y="176" width="150" height="56" rx="6" class="v-box v-muted"/>
+          <text x="705" y="200" class="v-mid">Valkey の写し</text>
+          <text x="705" y="220" class="v-mid v-mono">pc:{post_id}</text>
+          <rect x="180" y="176" width="180" height="56" rx="6" class="v-box v-muted"/>
+          <text x="270" y="200" class="v-mid v-mono">post_counters</text>
+          <text x="270" y="220" class="v-mid v-small">DB の中の写し</text>
+        </g>
+        <g data-step="2">
+          <path d="M130,62 H176" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="153" y="26" class="v-mid v-label">1 行</text>
+        </g>
+        <g data-step="3">
+          <path d="M360,62 H416" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="388" y="26" class="v-mid v-label">Relay</text>
+          <path d="M570,62 H626" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="598" y="26" class="v-mid v-label">読む</text>
+        </g>
+        <g data-step="4">
+          <path d="M705,90 V172" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="715" y="136" class="v-label">1 回で足す</text>
+        </g>
+        <g data-step="5">
+          <path d="M630,204 H364" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="497" y="196" class="v-mid v-label">60 秒ごとに書き戻す</text>
+        </g>
+        <g data-step="6">
+          <rect x="180" y="268" width="420" height="44" rx="6" class="v-box v-ok"/>
+          <text x="390" y="295" class="v-mid v-ok v-strong">照合：likes を数え直し、正本の値で直す</text>
+          <path d="M270,268 V236" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <path d="M600,290 H705 V236" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>正本は Aurora の関係の表。表示の数は 2 つの写し（Valkey と <code>post_counters</code>）。</li>
+        <li>いいねは <code>likes(post_id, user_id)</code> に 1 行を足す。主キーが利用者ごとなので行の取り合いがない。同じトランザクションで outbox に出来事を書く。</li>
+        <li>Relay が出来事を <a class="t" href="#g-kinesis">Kinesis</a> の <code>engagement</code> の流れへ送り、集計役（Counter Aggregator）が読む。</li>
+        <li>1 秒ぶんを投稿ごとにまとめ、Valkey の <code>pc:{post_id}</code> に 1 回で足す。同じ出来事を 2 回足さないよう、連番を覚えておく。</li>
         <li>60 秒ごとに、写しの値を DB の <code>post_counters</code> へ書き戻す。</li>
-        <li>静かになった投稿を、<code>likes</code> の行を数え直して<a class="t" href="#g-reconcile">照合</a>する。差があれば正本の値で直す。</li>
+        <li>静かになった投稿を、<code>likes</code> の行を数え直して<a class="t" href="#g-reconcile">照合</a>する。差があれば正本の値で 2 つの写しを直す。</li>
       </ol>
-    </div>
+      <figcaption>1,000 回のいいねも、写しへの書き込みは 1 秒に 1 回。写しがずれても、正本の行を数え直せば戻せる</figcaption>
+    </figure>
     <p>表示の数は、確定から p95 5 秒遅れて追いつきます。この「いずれ正本に揃う」性質を<a class="t" href="#g-eventual">結果整合</a>と呼びます。自分の操作だけは、画面が楽観的に ±1 して見せます。<a class="t" href="#g-view">表示の数</a>（閲覧）は桁が大きいので、Aurora を通さずに受け、概算で数え、減らない形で見せます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">いいねの数の写し（Valkey）と <code>post_counters</code> が食い違いました。正しい値はどれですか？</p>
@@ -350,7 +661,28 @@
         <li>ボットの群れ・同じ文の貼り付けが多い語は出さず、T&amp;S の待ち行列へ送る。</li>
       </ol>
     </div>
-    <p>4 の式は、数がポアソン分布で揺れるとき、揺れの大きさが平均の平方根になることを使っています。ふだん 100 の語が 120 になっても珍しくありませんが、ふだん 1 の語が 21 になるのは珍しい、という判断を 1 つの式で表します。このような検出を<a class="t" href="#g-burst-detect">バースト検出</a>と呼びます。</p>
+    <p>4 の式は、数がポアソン分布で揺れるとき、揺れの大きさが平均の平方根になることを使っています。ふだん 100 の語が 130 になっても珍しくありませんが、ふだん 1 の語が 31 になるのは珍しい、という判断を 1 つの式で表します。このような検出を<a class="t" href="#g-burst-detect">バースト検出</a>と呼びます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="同じ +30 の増え方でも、ふだんの量で珍しさが違う。左はふだん e = 100 の語が c = 130 になった例で、z は 30 ÷ √105 で約 2.9、ふつうの揺れなので出さない。右はふだん e = 1 の語が c = 31 になった例で、z は 30 ÷ √6 で約 12.2、珍しい増え方なので候補にする。β は 5">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box"/>
+        <text x="205" y="46" class="v-mid v-title">ふだん 100 の語が 130 に</text>
+        <rect x="110" y="90" width="60" height="100" class="v-box v-muted"/>
+        <rect x="240" y="60" width="60" height="130" class="v-box v-accent"/>
+        <text x="140" y="210" class="v-mid v-mono">e = 100</text>
+        <text x="270" y="210" class="v-mid v-mono">c = 130</text>
+        <text x="205" y="236" class="v-mid v-mono">z = 30 ÷ √(100+5) ≒ 2.9</text>
+        <text x="205" y="258" class="v-mid v-small">ふつうの揺れ → 出さない</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box v-ok"/>
+        <text x="595" y="46" class="v-mid v-title">ふだん 1 の語が 31 に</text>
+        <rect x="500" y="188" width="60" height="2" class="v-box v-muted"/>
+        <rect x="630" y="159" width="60" height="31" class="v-box v-accent"/>
+        <text x="530" y="210" class="v-mid v-mono">e = 1</text>
+        <text x="660" y="210" class="v-mid v-mono">c = 31</text>
+        <text x="595" y="236" class="v-mid v-mono v-ok">z = 30 ÷ √(1+5) ≒ 12.2</text>
+        <text x="595" y="258" class="v-mid v-ok v-strong">珍しい増え方 → 候補</text>
+      </svg>
+      <figcaption>増えた数が同じでも、ふだん少ない語の急増ほど z が大きい。トレンドは「量」ではなく「ふだんとの差」で選ぶ</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0027-trends-burst-detection.md">ADR-0027</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/search-and-trends.md">search-and-trends.md</a> の 9 節（数え方、急上昇の検出、操作への強さ）。</div>
   </section>
 
@@ -361,7 +693,28 @@
       <div data-tab="N-gram"><p>文字列を機械的に N 文字ずつずらして切ります（<a class="t" href="#g-ngram">N-gram</a>）。2 文字なら「東京・京都・都庁・庁に…」。辞書が要らないので、新語・固有名詞でも<strong>取りこぼしません</strong>。語の途中でも当たります（「京都」で「東京都庁」も当たる）。かわりに、関連度の点が粗くなり、索引も大きくなります。</p></div>
       <div data-tab="形態素解析"><p>辞書を使って意味のある語に分けます（<a class="t" href="#g-morph">形態素解析</a>。kuromoji・Sudachi など）。「東京都庁 / に / 行く」。<strong>関連度の点</strong>を付けやすく、索引も小さい。かわりに、辞書にない新語やネットの言い回しを、分け方の違いで取りこぼします。「京都」で「東京都庁」も見つかりません。</p></div>
     </div>
-    <p>設計は 2 つを組み合わせます。<strong>当たるかどうかは 1〜2 文字の N-gram</strong> で判定し、<strong>並べる順の点は kuromoji</strong> で付けます。英字は語の単位で当てます。索引と問い合わせには、同じ正規化の関数（NFKC、小文字、長音の揃え）をかけます。</p>
+
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="本文「東京都庁に行く」を 2 文字の N-gram で切ると、東京・京都・都庁・庁に・に行・行く の 6 つになり、検索語「京都」が当たる。形態素解析では 東京都庁・に・行く の 3 つになり、「京都」は当たらない">
+        <text x="20" y="57" class="v-strong">本文</text>
+        <rect x="200" y="30" width="336" height="44" rx="6" class="v-box"/>
+        <path d="M248,30 V74 M296,30 V74 M344,30 V74 M392,30 V74 M440,30 V74 M488,30 V74" class="v-line"/>
+        <text x="224" y="57" class="v-mid">東</text><text x="272" y="57" class="v-mid">京</text><text x="320" y="57" class="v-mid">都</text><text x="368" y="57" class="v-mid">庁</text><text x="416" y="57" class="v-mid">に</text><text x="464" y="57" class="v-mid">行</text><text x="512" y="57" class="v-mid">く</text>
+        <text x="20" y="127" class="v-strong">N-gram（2 文字）</text>
+        <rect x="200" y="100" width="432" height="44" rx="6" class="v-box"/>
+        <path d="M272,100 V144 M344,100 V144 M416,100 V144 M488,100 V144 M560,100 V144" class="v-line"/>
+        <rect x="276" y="104" width="64" height="36" rx="4" class="v-box v-ok v-strong"/>
+        <text x="236" y="127" class="v-mid">東京</text><text x="308" y="127" class="v-mid v-ok v-strong">京都</text><text x="380" y="127" class="v-mid">都庁</text><text x="452" y="127" class="v-mid">庁に</text><text x="524" y="127" class="v-mid">に行</text><text x="596" y="127" class="v-mid">行く</text>
+        <text x="650" y="127" class="v-small v-ok">「京都」で当たる</text>
+        <text x="20" y="197" class="v-strong">形態素解析</text>
+        <rect x="200" y="170" width="336" height="44" rx="6" class="v-box"/>
+        <path d="M392,170 V214 M440,170 V214" class="v-line"/>
+        <text x="296" y="197" class="v-mid">東京都庁</text><text x="416" y="197" class="v-mid">に</text><text x="488" y="197" class="v-mid">行く</text>
+        <text x="554" y="197" class="v-small v-ng">「京都」では当たらない</text>
+        <text x="400" y="248" class="v-mid v-strong">当たるかは N-gram で、並べる順の点は kuromoji で決める</text>
+      </svg>
+      <figcaption>N-gram は辞書なしで部分一致まで拾い、形態素解析は意味のある語の単位で点を付けやすい。設計は 2 つを役割で分けて使う</figcaption>
+    </figure>    <p>設計は 2 つを組み合わせます。<strong>当たるかどうかは 1〜2 文字の N-gram</strong> で判定し、<strong>並べる順の点は kuromoji</strong> で付けます。英字は語の単位で当てます。索引と問い合わせには、同じ正規化の関数（NFKC、小文字、長音の揃え）をかけます。</p>
     <div class="quiz" data-answer="2">
       <p class="q">昨日生まれたばかりのネットの流行語で検索しました。取りこぼしにくいのはどちら？</p>
       <div class="opts">
@@ -377,16 +730,35 @@
   <section class="s" id="media">
     <h2>メディアの配信：HLS と CDN</h2>
     <p>動画を 1 本の大きなファイルで配ると、回線の遅い人は再生が止まります。そこで動画は <a class="t" href="#g-hls">HLS</a> で配ります。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant P as 再生する端末
-  participant C as CDN の端
-  P->>C: 一覧 master.m3u8 を取る
-  C-->>P: 240p から 1080p の 5 段
-  P->>C: 回線が速い。高い段の区切り 1
-  C-->>P: 6 秒の区切り
-  P->>C: 回線が遅くなった。低い段の区切り 2
-  C-->>P: 6 秒の区切り
-  Note over P: 区切りごとに段を切り替える</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="縦が画質の 5 段（240p から 1080p）、横が 6 秒ずつの区切り。端末は区切りごとに段を選ぶ。最初は 720p、回線が速いので 1080p に上げ、回線が遅くなった 4 つ目の区切りで 480p、5 つ目で 360p に下げ、回復して 720p に戻す">
+        <text x="100" y="30" class="v-end v-small">画質の段</text>
+        <text x="495" y="30" class="v-mid v-small v-warn">回線が遅くなった</text>
+        <rect x="110" y="40" width="660" height="200" class="v-box v-muted"/>
+        <path d="M220,40 V240 M330,40 V240 M440,40 V240 M550,40 V240 M660,40 V240 M110,80 H770 M110,120 H770 M110,160 H770 M110,200 H770" class="v-line"/>
+        <text x="100" y="65" class="v-end v-mono">1080p</text>
+        <text x="100" y="105" class="v-end v-mono">720p</text>
+        <text x="100" y="145" class="v-end v-mono">480p</text>
+        <text x="100" y="185" class="v-end v-mono">360p</text>
+        <text x="100" y="225" class="v-end v-mono">240p</text>
+        <rect x="116" y="86" width="98" height="28" rx="4" class="v-box v-accent"/>
+        <rect x="226" y="46" width="98" height="28" rx="4" class="v-box v-accent"/>
+        <rect x="336" y="46" width="98" height="28" rx="4" class="v-box v-accent"/>
+        <rect x="446" y="126" width="98" height="28" rx="4" class="v-box v-warn"/>
+        <rect x="556" y="166" width="98" height="28" rx="4" class="v-box v-warn"/>
+        <rect x="666" y="86" width="98" height="28" rx="4" class="v-box v-accent"/>
+        <path d="M165,100 L275,60 L385,60 L495,140 L605,180 L715,100" class="v-line v-accent v-thick"/>
+        <text x="110" y="260" class="v-mid v-small">0</text>
+        <text x="220" y="260" class="v-mid v-small">6</text>
+        <text x="330" y="260" class="v-mid v-small">12</text>
+        <text x="440" y="260" class="v-mid v-small">18</text>
+        <text x="550" y="260" class="v-mid v-small">24</text>
+        <text x="660" y="260" class="v-mid v-small">30</text>
+        <text x="770" y="260" class="v-mid v-small">36 秒</text>
+        <text x="20" y="282" class="v-small">一覧 master.m3u8 に 5 段を並べ、端末が区切り（6 秒）ごとに段を選ぶ</text>
+      </svg>
+      <figcaption>動画を 6 秒ずつに切り、画質の段を何段も用意しておけば、回線が遅くなっても止まらずに画質だけが下がる</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>短く切る</h3><p>動画を 6 秒ずつの区切り（セグメント）に分ける。</p></div>
       <div class="card" data-frag><h3>画質を何段も作る</h3><p>240p〜1080p の 5 段を作り、一覧（<code>master.m3u8</code>）に並べる。</p></div>
@@ -410,6 +782,39 @@
       </ol>
     </div>
     <p>措置は「消す」だけではありません。ラベル（注意の印）、表示の制限（フォロワーには出すが、検索・おすすめ・トレンドから外す）、地域の制限、メディアだけの停止、アカウントの読み取りだけ・凍結、と段階があります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="措置の種類ごとに、誰に見えるかを並べた表。印（label）は本人に見え、フォロワーと他の人には印つきで見え、おすすめからは落とす。表示の制限（reduce）は本人とフォロワーと他の人に見え、おすすめ・検索・トレンドからは外す。削除（remove）は本人には枠だけが出て、他は隠す。凍結（suspend）は本人は異議のためにログインだけでき、他は隠す">
+        <rect x="20" y="20" width="760" height="220" rx="6" class="v-box"/>
+        <rect x="20" y="20" width="760" height="44" rx="6" class="v-box v-muted"/>
+        <path d="M200,20 V240 M345,20 V240 M490,20 V240 M635,20 V240 M20,108 H780 M20,152 H780 M20,196 H780" class="v-line"/>
+        <text x="110" y="47" class="v-mid v-small">措置 ＼ 閲覧者</text>
+        <text x="272" y="47" class="v-mid v-strong">本人</text>
+        <text x="417" y="47" class="v-mid v-strong">フォロワー</text>
+        <text x="562" y="47" class="v-mid v-strong">検索・おすすめ</text>
+        <text x="707" y="47" class="v-mid v-strong">他の人</text>
+        <text x="110" y="91" class="v-mid">印（label）</text>
+        <text x="272" y="91" class="v-mid v-ok">見える</text>
+        <text x="417" y="91" class="v-mid v-warn">印つき</text>
+        <text x="562" y="91" class="v-mid v-ng">おすすめで落とす</text>
+        <text x="707" y="91" class="v-mid v-warn">印つき</text>
+        <text x="110" y="135" class="v-mid">表示の制限（reduce）</text>
+        <text x="272" y="135" class="v-mid v-ok">見える</text>
+        <text x="417" y="135" class="v-mid v-ok">見える</text>
+        <text x="562" y="135" class="v-mid v-ng">外す</text>
+        <text x="707" y="135" class="v-mid v-ok">見える</text>
+        <text x="110" y="179" class="v-mid">削除（remove）</text>
+        <text x="272" y="179" class="v-mid v-warn">非表示の枠だけ</text>
+        <text x="417" y="179" class="v-mid v-ng">隠す</text>
+        <text x="562" y="179" class="v-mid v-ng">隠す</text>
+        <text x="707" y="179" class="v-mid v-ng">隠す</text>
+        <text x="110" y="223" class="v-mid">凍結（suspend）</text>
+        <text x="272" y="223" class="v-mid v-warn">異議のためだけ</text>
+        <text x="417" y="223" class="v-mid v-ng">隠す</text>
+        <text x="562" y="223" class="v-mid v-ng">隠す</text>
+        <text x="707" y="223" class="v-mid v-ng">隠す</text>
+      </svg>
+      <figcaption>措置は「消す・消さない」の 2 択ではない。誰の、どの面から外すかを段階で選び、どれも <code>visible()</code> が読み出しで効かせる</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0038-moderation-action-model.md">ADR-0038</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0040-spam-and-bot-defense.md">0040</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（<code>mod_flags</code> のビット）。</div>
   </section>
 
@@ -421,6 +826,29 @@
       <div data-tab="発信者情報の開示"><p>匿名の投稿で権利を侵害された人が、裁判所の手続きで、投稿した人を特定する情報（<a class="t" href="#g-sender-disclosure">発信者情報</a>）の開示を求める仕組みです。IP アドレス、時刻、電話番号などが当たります。開示の命令のほか、別の事業者の情報を得るための提供の命令、ログを消させない消去の禁止の命令があります。だから、<strong>投稿・ログインの時の IP アドレスなどを、決めた期間だけ持つ</strong>必要があります。</p><p><strong>法務の確認待ち（L2）</strong>：何を何日持つか、意見の照会の手順。確認まで、該当のログは物理の削除を止めています。</p></div>
       <div data-tab="通信の秘密ほか"><p>DM は電気通信事業法の「通信の秘密」に当たりうるため、スパムの判定などで DM の中身を機械で読むかは<strong>法務の確認待ち（L3）</strong>です。確認まで作りません。ほかに、推薦と個人情報（L4）、青少年の保護（L5）、著作権（L6）、捜査機関への対応（L7）、保持の期間（L8）、選挙（L9）が確認待ちです。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="削除の申出の流れ。申出を受け付けて時刻を記録し、期限を計算して案件に持ち、期限の前に警告を出し、判断して通知する。期限の値（7 日とされる）と数え方は法務の確認待ちで、設定の legal.l1.takedown_deadline に後から入れる">
+        <rect x="20" y="124" width="170" height="56" rx="6" class="v-box"/>
+        <text x="105" y="148" class="v-mid">申出を受け付ける</text>
+        <text x="105" y="168" class="v-mid v-small">時刻を記録</text>
+        <rect x="216" y="124" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="301" y="148" class="v-mid">期限を計算</text>
+        <text x="301" y="168" class="v-mid v-small">案件に持つ</text>
+        <rect x="412" y="124" width="170" height="56" rx="6" class="v-box"/>
+        <text x="497" y="157" class="v-mid">期限の前に警告</text>
+        <rect x="608" y="124" width="170" height="56" rx="6" class="v-box v-ok"/>
+        <text x="693" y="157" class="v-mid">判断して通知</text>
+        <path d="M190,152 H212" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M386,152 H408" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M582,152 H604" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="20" y="20" width="560" height="56" rx="6" class="v-box v-warn"/>
+        <text x="300" y="44" class="v-mid">期限の値（「7 日」とされる）と数え方は法務の確認待ち</text>
+        <text x="300" y="64" class="v-mid v-mono">legal.l1.takedown_deadline</text>
+        <path d="M301,76 V120" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+        <text x="311" y="104" class="v-label">値は後から入れる</text>
+      </svg>
+      <figcaption>期限を守る仕組みは先に作り、値だけを確認の後に設定で入れる。法令の解釈をコードに固定しない</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">削除の申出への判断の期限「7 日」は、設計でどう扱われていますか？</p>
       <div class="opts">
@@ -590,6 +1018,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

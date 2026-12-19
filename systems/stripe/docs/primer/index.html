@@ -23,7 +23,7 @@
 <meta name="description" content="Stripe の再構築の設計の文書を読む前に知っておくとよい、カード決済・複式簿記・照合・PCI DSS・日本の決済手段と法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -120,15 +120,39 @@
   <section class="s" id="players">
     <h2>カード決済の登場人物</h2>
     <p>カード決済には、加盟店と顧客のほかに、お金と情報を中継する事業者がいます。このシステムは<strong>自分ではカードブランドの会員にならず</strong>、<a class="t" href="#g-psp">決済代行</a>・<a class="t" href="#g-acquirer">アクワイアラ</a>と接続します（intent.md の Constraints）。</p>
-    <pre class="mermaid">flowchart LR
-  C["顧客<br>(カード会員)"] -- "カードを入力" --> M["加盟店"]
-  M -- "API" --> P["このシステム<br>(決済の基盤)"]
-  P -- "コネクタ" --> A["決済代行・<br>アクワイアラ"]
-  A -- "ブランドの網" --> B["カードブランド<br>(Visa・JCB など)"]
-  B --> I["イシュア<br>(カード発行会社)"]
-  I -. "承認・拒否" .-> A
-  A -. "精算 (後日まとめて入金)" .-> P
-  P -. "入金 (Payout)" .-> M</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左から顧客、加盟店、このシステム、決済代行・アクワイアラ、カードブランド、イシュアが並ぶ。オーソリの要求は顧客からイシュアまで右へ流れ、承認・拒否はイシュアからこのシステムへ戻る。お金は後日、アクワイアラが精算でこのシステムにまとめて振り込み、このシステムが入金で加盟店へ振り込む">
+        <text x="20" y="30" class="v-small">情報（その場で）</text>
+        <path d="M78,60 H714" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="400" y="52" class="v-mid v-label">カードの情報と「この額を使えるか」</text>
+        <path d="M718,84 H338" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <text x="590" y="78" class="v-mid v-label">承認・拒否</text>
+        <rect x="20" y="100" width="116" height="56" rx="6" class="v-box"/>
+        <text x="78" y="124" class="v-mid">顧客</text>
+        <text x="78" y="144" class="v-mid v-small">カード会員</text>
+        <rect x="148" y="100" width="116" height="56" rx="6" class="v-box"/>
+        <text x="206" y="124" class="v-mid">加盟店</text>
+        <text x="206" y="144" class="v-mid v-small">代金を受け取る</text>
+        <rect x="276" y="100" width="116" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="334" y="124" class="v-mid">このシステム</text>
+        <text x="334" y="144" class="v-mid v-small">決済の基盤</text>
+        <rect x="404" y="100" width="116" height="56" rx="6" class="v-box"/>
+        <text x="462" y="124" class="v-mid">アクワイアラ</text>
+        <text x="462" y="144" class="v-mid v-small">決済代行</text>
+        <rect x="532" y="100" width="116" height="56" rx="6" class="v-box"/>
+        <text x="590" y="124" class="v-mid">ブランド</text>
+        <text x="590" y="144" class="v-mid v-small">Visa・JCB など</text>
+        <rect x="660" y="100" width="116" height="56" rx="6" class="v-box"/>
+        <text x="718" y="124" class="v-mid">イシュア</text>
+        <text x="718" y="144" class="v-mid v-small">カード発行会社</text>
+        <path d="M462,156 V190 H338 V160" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="400" y="210" class="v-mid v-label v-ok">精算（後日まとめて）</text>
+        <path d="M318,156 V236 H210 V160" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="264" y="256" class="v-mid v-label v-ok">入金（Payout）</text>
+        <text x="20" y="236" class="v-small">お金（後日）</text>
+      </svg>
+      <figcaption>オーソリの問い合わせはその場で端まで届くが、お金は後日、逆向きに段を追って届く</figcaption>
+    </figure>
     <ul>
       <li><a class="t" href="#g-issuer">イシュア</a>が、承認するか、チャージバックで顧客に有利な判断をするかを決めます。</li>
       <li>このシステムとアクワイアラの間をつなぐ部品を<a class="t" href="#g-connector">コネクタ</a>と呼びます。</li>
@@ -139,15 +163,56 @@
   <section class="s" id="card-flow">
     <h2>オーソリ・キャプチャ・精算</h2>
     <p>カード決済は、1 回の操作に見えて、時間をずらした複数の段からできています。</p>
-    <div class="stepper">
-      <ol>
-        <li><strong><a class="t" href="#g-auth">オーソリ</a></strong>：イシュアに「この額を使えるか」を問い合わせ、枠を押さえる。お金はまだ動かない。</li>
-        <li><strong><a class="t" href="#g-capture">キャプチャ</a></strong>：押さえた枠のうち、実際に請求する額を確定する。ここで売上になる。</li>
-        <li><strong>取り消し（void）</strong>：キャプチャの前なら、オーソリを取り消して枠を解放できる。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="時間の線の上で、オーソリで枠を押さえ（お金は動かない）、期限内にキャプチャで請求額を確定して売上の仕訳を書き、後日の精算で決済代行が手数料を引いてまとめて振り込み、最後に入金で加盟店の口座へ振り込む。オーソリの期限は Visa の CIT で 7 日、日本の加盟店の JPY 取引で最長 30 日">
+        <g data-step="1">
+          <path d="M20,170 H776" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="776" y="194" class="v-end v-small">時間</text>
+        </g>
+        <g data-step="2">
+          <rect x="30" y="60" width="120" height="56" rx="6" class="v-box v-accent"/>
+          <text x="90" y="84" class="v-mid">オーソリ</text>
+          <text x="90" y="104" class="v-mid v-small">枠を押さえる</text>
+          <path d="M90,116 V162" class="v-line v-accent"/>
+          <circle cx="90" cy="170" r="6" class="v-dot"/>
+          <text x="90" y="196" class="v-mid v-small">お金は動かない</text>
+        </g>
+        <g data-step="3">
+          <rect x="240" y="60" width="120" height="56" rx="6" class="v-box v-accent"/>
+          <text x="300" y="84" class="v-mid">キャプチャ</text>
+          <text x="300" y="104" class="v-mid v-small">請求額を確定</text>
+          <path d="M300,116 V162" class="v-line v-accent"/>
+          <circle cx="300" cy="170" r="6" class="v-dot"/>
+          <text x="300" y="196" class="v-mid v-small">売上の仕訳を書く</text>
+          <path d="M90,222 V232 H300 V222" class="v-line v-warn"/>
+          <text x="195" y="254" class="v-mid v-label v-warn">この期限内に（Visa の CIT は 7 日・日本の JPY は最長 30 日）</text>
+        </g>
+        <g data-step="4">
+          <rect x="450" y="60" width="120" height="56" rx="6" class="v-box v-ok"/>
+          <text x="510" y="84" class="v-mid">精算</text>
+          <text x="510" y="104" class="v-mid v-small">後日まとめて振込</text>
+          <path d="M510,116 V162" class="v-line v-ok"/>
+          <circle cx="510" cy="170" r="6" class="v-dot v-ok"/>
+          <text x="510" y="196" class="v-mid v-small">決済代行 → このシステム</text>
+        </g>
+        <g data-step="5">
+          <rect x="640" y="60" width="120" height="56" rx="6" class="v-box v-ok"/>
+          <text x="700" y="84" class="v-mid">入金</text>
+          <text x="700" y="104" class="v-mid v-small v-mono">Payout</text>
+          <path d="M700,116 V162" class="v-line v-ok"/>
+          <circle cx="700" cy="170" r="6" class="v-dot v-ok"/>
+          <text x="700" y="196" class="v-mid v-small">→ 加盟店の口座</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>カード決済は、1 回の操作に見えて、時間をずらした段からできている。</li>
+        <li><strong><a class="t" href="#g-auth">オーソリ</a></strong>：イシュアに「この額を使えるか」を問い合わせ、枠を押さえる。お金はまだ動かない。キャプチャの前なら、取り消し（void）で枠を解放できる。</li>
+        <li><strong><a class="t" href="#g-capture">キャプチャ</a></strong>：押さえた枠のうち、実際に請求する額を確定する。ここで売上になり、台帳に仕訳を書く。期限（<code>capture_before</code>）を過ぎたオーソリは、キャプチャせずに取り消す。</li>
         <li><strong><a class="t" href="#g-settlement">精算</a></strong>：決済代行が、手数料を引いた額を後日まとめて振り込み、明細（精算ファイル）を送る。</li>
         <li><strong>入金（Payout）</strong>：このシステムが、加盟店の残高から加盟店の銀行口座へ振り込む。</li>
       </ol>
-    </div>
+      <figcaption>「承認された」と「お金が届いた」の間には、キャプチャ・精算・入金の段がある</figcaption>
+    </figure>
     <p>オーソリには有効期限があります。たとえば Visa の CIT は 7 日、日本の加盟店の JPY 取引は最長 30 日です（接続先が許す場合）。</p>
     <div class="quiz" data-answer="2">
       <p class="q">オーソリが承認された時点で、台帳に売上の仕訳を書きますか？</p>
@@ -179,6 +244,38 @@
   requires_capture --> canceled : cancel・期限切れ
   succeeded --> [*]
   canceled --> [*]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="capture_method の 3 つの違い。automatic_async はオーソリの承認で succeeded を返し、キャプチャは後ろで行う。automatic はオーソリに続けて同じ要求の中でキャプチャしてから succeeded を返す。manual はオーソリだけで requires_capture に止め、加盟店が後で capture する">
+        <text x="20" y="57" class="v-mono">automatic_async</text>
+        <rect x="200" y="30" width="150" height="44" rx="6" class="v-box"/>
+        <text x="275" y="57" class="v-mid">オーソリ</text>
+        <rect x="400" y="30" width="170" height="44" rx="6" class="v-box v-ok"/>
+        <text x="485" y="57" class="v-mid v-ok v-strong">succeeded を返す</text>
+        <rect x="620" y="30" width="160" height="44" rx="6" class="v-line v-dash"/>
+        <text x="700" y="57" class="v-mid v-small">キャプチャは後ろで</text>
+        <path d="M350,52 H396" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M570,52 H616" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="20" y="127" class="v-mono">automatic</text>
+        <rect x="200" y="100" width="150" height="44" rx="6" class="v-box"/>
+        <text x="275" y="127" class="v-mid">オーソリ</text>
+        <rect x="400" y="100" width="170" height="44" rx="6" class="v-box"/>
+        <text x="485" y="127" class="v-mid">同じ要求でキャプチャ</text>
+        <rect x="620" y="100" width="160" height="44" rx="6" class="v-box v-ok"/>
+        <text x="700" y="127" class="v-mid v-ok v-strong">succeeded を返す</text>
+        <path d="M350,122 H396" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M570,122 H616" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="20" y="197" class="v-mono">manual</text>
+        <rect x="200" y="170" width="150" height="44" rx="6" class="v-box"/>
+        <text x="275" y="197" class="v-mid">オーソリ</text>
+        <rect x="400" y="170" width="170" height="44" rx="6" class="v-box v-warn"/>
+        <text x="485" y="197" class="v-mid v-mono">requires_capture</text>
+        <rect x="620" y="170" width="160" height="44" rx="6" class="v-box"/>
+        <text x="700" y="197" class="v-mid">加盟店が capture</text>
+        <path d="M350,192 H396" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M570,192 H616" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+      </svg>
+      <figcaption>違いは、どこで succeeded を返し、キャプチャを誰がいつ行うか。最初のバージョンの既定は automatic_async</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="automatic_async"><p>オーソリの承認で <code>succeeded</code> を返し、キャプチャは後ろで行う。本家の最新のバージョンの既定で、最初のバージョンの既定もこれ。</p></div>
       <div data-tab="automatic"><p>承認に続けて同じ要求の中でキャプチャし、<code>succeeded</code> を返す。</p></div>
@@ -221,16 +318,90 @@
   <section class="s" id="unknown">
     <h2>結果不明：最大の難所</h2>
     <p>オーソリを送った後にタイムアウトすると、<strong>アクワイアラ側で承認されたかが分かりません</strong>。「失敗」と返して顧客が払い直すと二重請求になり、「成功」と見なすと受け取っていない代金で発送させてしまいます。</p>
-    <div class="stepper">
-      <ol>
-        <li>送る前に、試行（Charge）と<a class="t" href="#g-ref">参照番号</a>を DB に記録してコミットする。</li>
-        <li>送信後のタイムアウト・5xx は <code>unknown</code>。PaymentIntent を <code>processing</code> にする。</li>
-        <li>回復のジョブが、参照番号でコネクタに<strong>照会</strong>する（5 秒・30 秒・2 分…）。</li>
-        <li>見つかれば、その結果（承認・拒否）を反映する。</li>
-        <li>見つからなければ、整合性の時間を待ってから同じ参照番号で<strong>取り消し</strong>を送り、確定してから失敗として返す。</li>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左はタイムアウトを失敗とみなす場合で、顧客が払い直すと、先のオーソリが実は通っていたとき二重に請求する。右はタイムアウトを処理中とみなす場合で、参照番号で照会し、見つからなければ取り消してから失敗を返すので、請求は 1 回だけになる">
+        <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
+        <text x="205" y="50" class="v-mid v-title v-ng">時間切れ ＝ 失敗とみなす</text>
+        <text x="205" y="86" class="v-mid">「失敗」と返す</text>
+        <text x="205" y="112" class="v-mid">顧客が別のカードで払い直す</text>
+        <text x="205" y="138" class="v-mid">実は先のオーソリも通っていた</text>
+        <text x="205" y="164" class="v-mid v-small">（「成功」とみなすと、受け取っていない</text>
+        <text x="205" y="182" class="v-mid v-small">代金で発送させてしまう）</text>
+        <text x="205" y="212" class="v-mid v-ng v-strong">二重の請求</text>
+        <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
+        <text x="595" y="50" class="v-mid v-title v-ok">時間切れ ＝ 処理中（unknown）</text>
+        <text x="595" y="86" class="v-mid">顧客には「処理中」と見せる</text>
+        <text x="595" y="112" class="v-mid">参照番号で照会して確かめる</text>
+        <text x="595" y="138" class="v-mid">無ければ取り消してから失敗に</text>
+        <text x="595" y="164" class="v-mid v-small">（結果が分かるまで、別の試行を</text>
+        <text x="595" y="182" class="v-mid v-small">作らない。DB の制約で守る）</text>
+        <text x="595" y="212" class="v-mid v-ok v-strong">請求は 1 回だけ</text>
+      </svg>
+      <figcaption>結果が分からないものを、成功とも失敗とも決めつけない。確かめる手段（照会と取り消し）を先に用意する</figcaption>
+    </figure>
+  </section>
+
+  <section class="s" id="unknown-recovery">
+    <h2>結果不明を確定させるまで</h2>
+    <p>結果が分からない取引は、回復のジョブが照会と取り消しで確定させます。どこで止まっても、取引は 1 つのままです。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決済の処理は、送る前に試行と参照番号 R1 を DB に記録してコミットする。コネクタにオーソリを送るがタイムアウトし、PaymentIntent は processing になる。回復のジョブが同じ R1 で照会を繰り返し、見つかれば結果を反映する。見つからなければ同じ R1 で取り消しを送る。最後の網として、精算ファイルに記録の無い売上があれば取り消す">
+        <g data-step="1">
+          <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="64" class="v-mid">決済の処理</text>
+          <text x="95" y="84" class="v-mid v-small v-mono">PaymentIntent</text>
+          <rect x="620" y="40" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="64" class="v-mid">コネクタ</text>
+          <text x="700" y="84" class="v-mid v-small">アクワイアラ</text>
+          <rect x="20" y="220" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="244" class="v-mid">DB</text>
+          <text x="95" y="264" class="v-mid v-small">試行と参照番号</text>
+          <rect x="320" y="220" width="160" height="56" rx="6" class="v-box"/>
+          <text x="400" y="244" class="v-mid">回復のジョブ</text>
+          <text x="400" y="264" class="v-mid v-small">照会と取り消し</text>
+          <rect x="620" y="220" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="700" y="244" class="v-mid">精算ファイル</text>
+          <text x="700" y="264" class="v-mid v-small">最後の網</text>
+        </g>
+        <g data-step="2">
+          <path d="M95,96 V216" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="105" y="170" class="v-label">送る前に記録・コミット</text>
+        </g>
+        <g data-step="3">
+          <path d="M170,60 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="393" y="52" class="v-mid v-label">オーソリ（参照番号 R1）</text>
+        </g>
+        <g data-step="4">
+          <path d="M616,84 H200" class="v-line v-ng v-dash"/>
+          <path d="M180,78 L192,90 M192,78 L180,90" class="v-cross"/>
+          <text x="420" y="104" class="v-mid v-label v-ng">タイムアウト・5xx → unknown</text>
+          <rect x="190" y="116" width="130" height="36" rx="6" class="v-box v-warn"/>
+          <text x="255" y="139" class="v-mid v-mono">processing</text>
+        </g>
+        <g data-step="5">
+          <path d="M400,220 V150 H650 V100" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="525" y="142" class="v-mid v-label">照会（5 秒・30 秒・2 分…）</text>
+        </g>
+        <g data-step="6">
+          <path d="M440,220 V180 H710 V100" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="575" y="200" class="v-mid v-label v-ok">見つからない → 取り消し（R1）</text>
+        </g>
+        <g data-step="7">
+          <path d="M620,262 H484" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <text x="552" y="290" class="v-mid v-label v-warn">記録に無い売上</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>決済の処理、コネクタ、DB、回復のジョブ、精算ファイル。</li>
+        <li>送る前に、試行（Charge）と<a class="t" href="#g-ref">参照番号</a> R1 を DB に記録してコミットする。</li>
+        <li>参照番号 R1 を付けて、コネクタにオーソリを送る。</li>
+        <li>送信後のタイムアウト・5xx は <code>unknown</code>。PaymentIntent を <code>processing</code> にする。顧客にも加盟店にも失敗と言わない。</li>
+        <li>回復のジョブが、同じ R1 でコネクタに<strong>照会</strong>する（5 秒・30 秒・2 分…）。見つかれば、その結果（承認・拒否）を反映する。</li>
+        <li>見つからなければ、整合性の時間を待ってから同じ R1 で<strong>取り消し</strong>を送り、受理されてから失敗として返す。</li>
         <li>最後の網：精算ファイルとの照合で、記録にない売上を見つけたら取り消す。</li>
       </ol>
-    </div>
+      <figcaption>再送・照会・取り消しは、すべて同じ参照番号で行う。だからどれを何回やっても取引は 1 つ</figcaption>
+    </figure>
     <div class="quiz" data-answer="1">
       <p class="q">コネクタ A へのオーソリがタイムアウトしました。コネクタ B に送り直してよいのはいつ？</p>
       <div class="opts">
@@ -246,6 +417,35 @@
   <section class="s" id="api">
     <h2>開発者向け API の約束</h2>
     <p>本家の API の使い心地は、加盟店の開発者との 3 つの約束からできています。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="加盟店からの要求は 3 つの層を通る。API の層は Idempotency-Key で、同じキーの再送に最初の結果を 24 時間返す。内部の層は仕訳ごとの冪等キーで、同じキーなら既存の仕訳を返す。コネクタの層は参照番号で、再送・照会・取り消しをすべて同じ番号で行う">
+        <rect x="20" y="40" width="110" height="56" rx="6" class="v-box v-muted"/>
+        <text x="75" y="73" class="v-mid">加盟店</text>
+        <rect x="160" y="40" width="190" height="56" rx="6" class="v-box v-accent"/>
+        <text x="255" y="64" class="v-mid">API の層</text>
+        <text x="255" y="84" class="v-mid v-small v-mono">Idempotency-Key</text>
+        <rect x="380" y="40" width="190" height="56" rx="6" class="v-box v-accent"/>
+        <text x="475" y="64" class="v-mid">内部の層（台帳）</text>
+        <text x="475" y="84" class="v-mid v-small">仕訳の冪等キー</text>
+        <rect x="600" y="40" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="690" y="64" class="v-mid">コネクタの層</text>
+        <text x="690" y="84" class="v-mid v-small">参照番号</text>
+        <path d="M130,68 H156" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M350,68 H376" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M570,68 H596" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="255" y="126" class="v-mid v-small">同じキーの再送には</text>
+        <text x="255" y="146" class="v-mid v-small">最初の結果（500 も）を</text>
+        <text x="255" y="166" class="v-mid v-small">24 時間返す</text>
+        <text x="475" y="126" class="v-mid v-small">ジョブが再試行しても</text>
+        <text x="475" y="146" class="v-mid v-small">同じキーなら</text>
+        <text x="475" y="166" class="v-mid v-small">既存の仕訳を返す</text>
+        <text x="690" y="126" class="v-mid v-small">再送・照会・取り消しを</text>
+        <text x="690" y="146" class="v-mid v-small">すべて同じ番号で送り</text>
+        <text x="690" y="166" class="v-mid v-small">相手に重複を拒ませる</text>
+        <text x="400" y="206" class="v-mid v-strong">どの層で再試行が起きても、お金は 1 回しか動かない</text>
+      </svg>
+      <figcaption>入口の冪等だけでは足りない。中の処理と外への送信にも、それぞれの層のキーを持たせる</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="API キー"><p>公開可能キー（ブラウザーに置いてよい）、秘密キー（全権限）、制限付きキー（権限を絞る）の 3 種類。接頭辞で本番とテストを分けます：<code>&lt;brand&gt;_sk_live_</code>・<code>&lt;brand&gt;_sk_test_</code>。本番とテスト（サンドボックス）は DB のクラスタごと分かれます。</p></div>
       <div data-tab="冪等キー"><p>POST に <code>Idempotency-Key</code> を付けると、同じキーの再送には最初の結果（500 を含む）を 24 時間返します。仕組みは<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>。設計は API・内部（仕訳）・コネクタ（参照番号）の 3 層で冪等にします。</p></div>
@@ -258,11 +458,29 @@
   <section class="s" id="ledger">
     <h2>複式簿記の台帳</h2>
     <p>お金の正本は<a class="t" href="#g-double-entry">複式簿記</a>の台帳です。1 つの<a class="t" href="#g-journal">仕訳</a>は 2 行以上からなり、<strong>借方（+）と貸方（−）の合計が必ず 0</strong> になります。お金は消えも湧きもせず、口座の間を移るだけです。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="10,000 円のカード決済の確定の仕訳を、0 の線から左右に伸びる棒で表す。connector_receivable は借方に +10,000、merchant_pending は貸方に −9,640、fee_revenue は貸方に −360。左右の長さが等しく、合計は 0">
+        <text x="340" y="30" class="v-mid v-small">貸方（−）</text>
+        <text x="620" y="30" class="v-mid v-small">借方（+）</text>
+        <path d="M480,40 V204" class="v-line v-dash"/>
+        <text x="20" y="77" class="v-mono">connector_receivable</text>
+        <rect x="480" y="54" width="280" height="36" class="v-box v-accent"/>
+        <text x="620" y="77" class="v-mid v-strong">+10,000</text>
+        <text x="20" y="127" class="v-mono">merchant_pending</text>
+        <rect x="210" y="104" width="270" height="36" class="v-box v-warn"/>
+        <text x="345" y="127" class="v-mid v-strong">−9,640</text>
+        <text x="20" y="177" class="v-mono">fee_revenue</text>
+        <rect x="470" y="154" width="10" height="36" class="v-box v-warn"/>
+        <text x="460" y="177" class="v-end v-strong">−360</text>
+        <text x="480" y="232" class="v-mid v-ok v-strong">合計 0：左右の長さが等しい</text>
+      </svg>
+      <figcaption>お金は口座の間を移るだけ。借方を正、貸方を負で書くと、どの仕訳も足して 0 になる（手数料 3.6% の例）</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>口座</th><th>区分（自社から見て）</th><th>10,000 円のカード決済の確定</th></tr>
-      <tr data-frag><td><code>connector_receivable</code></td><td>資産：決済代行からの未収金</td><td>+10,000</td></tr>
-      <tr data-frag><td><code>merchant_pending</code></td><td>負債：加盟店に払うべき、まだ使えない売上</td><td>−9,640</td></tr>
-      <tr data-frag><td><code>fee_revenue</code></td><td>収益：決済手数料（3.6%）</td><td>−360</td></tr>
+      <tr><td><code>connector_receivable</code></td><td>資産：決済代行からの未収金</td><td>+10,000</td></tr>
+      <tr><td><code>merchant_pending</code></td><td>負債：加盟店に払うべき、まだ使えない売上</td><td>−9,640</td></tr>
+      <tr><td><code>fee_revenue</code></td><td>収益：決済手数料（3.6%）</td><td>−360</td></tr>
     </table>
     <p>加盟店の残高は、自社から見ると<strong>預かっている負債</strong>です。だから貸方（負）が普通の状態で、加盟店に見せるときは符号を反転します。</p>
     <div class="quiz" data-answer="3">
@@ -280,19 +498,79 @@
   <section class="s" id="balance">
     <h2>保留中・利用可能・リザーブ</h2>
     <p>本家の加盟店の残高（Balance）は、<code>pending</code>（まだ使えない）と <code>available</code>（入金・返金に使える）に分かれます。残高を動かす 1 件ごとの記録が <a class="t" href="#g-bt">BalanceTransaction</a> で、設計では仕訳の射影です。</p>
-    <pre class="mermaid">flowchart LR
-  CH["決済の確定"] -- "手数料を引いた額" --> P["保留中<br>pending"]
-  P -- "available_on の日に<br>日次でまとめて" --> A["利用可能<br>available<br>(マイナスもありうる)"]
-  A -- "留め置く" --> R["リザーブ"]
-  R -. "解放" .-> A
-  A -- "入金を作る" --> PO["入金<br>(加盟店の銀行口座へ)"]
-  A -- "返金・Dispute で引く" --> X["顧客へ戻る額"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="決済の確定で、手数料を引いた純額が保留中（pending）に入る。available_on の日に日次でまとめて利用可能（available）へ移る。利用可能から入金を作って加盟店の銀行口座へ送り、返金や Dispute で引く。利用可能はマイナスもありうる。リスクに応じてリザーブに留め置き、後で解放する">
+        <rect x="20" y="88" width="110" height="44" rx="6" class="v-box v-muted"/>
+        <text x="75" y="115" class="v-mid">決済の確定</text>
+        <rect x="170" y="80" width="130" height="60" rx="6" class="v-box v-warn"/>
+        <text x="235" y="105" class="v-mid">保留中</text>
+        <text x="235" y="126" class="v-mid v-small v-mono">pending</text>
+        <rect x="440" y="80" width="140" height="60" rx="6" class="v-box v-ok v-strong"/>
+        <text x="510" y="105" class="v-mid">利用可能</text>
+        <text x="510" y="126" class="v-mid v-small v-mono">available</text>
+        <rect x="640" y="30" width="140" height="56" rx="6" class="v-box"/>
+        <text x="710" y="54" class="v-mid">入金</text>
+        <text x="710" y="74" class="v-mid v-small">加盟店の銀行口座へ</text>
+        <rect x="640" y="134" width="140" height="56" rx="6" class="v-box"/>
+        <text x="710" y="158" class="v-mid">返金・Dispute</text>
+        <text x="710" y="178" class="v-mid v-small">顧客へ戻る額</text>
+        <rect x="440" y="206" width="140" height="44" rx="6" class="v-box v-muted"/>
+        <text x="510" y="233" class="v-mid">リザーブ</text>
+        <path d="M130,110 H166" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="148" y="102" class="v-mid v-label">純額</text>
+        <path d="M300,110 H436" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="370" y="102" class="v-mid v-label"><tspan class="v-mono">available_on</tspan> の日</text>
+        <text x="370" y="130" class="v-mid v-label">日次でまとめて</text>
+        <path d="M580,96 L636,64" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M580,124 L636,156" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <path d="M485,140 V202" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="475" y="176" class="v-end v-label">留め置く</text>
+        <path d="M535,206 V144" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="545" y="176" class="v-label">解放</text>
+        <text x="710" y="216" class="v-mid v-small v-ng">足りなくても引く</text>
+        <text x="710" y="234" class="v-mid v-small v-ng">（マイナスもありうる）</text>
+      </svg>
+      <figcaption>売上はまず保留中に入り、決まった日に利用可能へ移る。入金も返金も、利用可能から出ていく</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>available_on</h3><p>売上が利用可能になる日。確定日＋売上処理のタイミング（日本の既定は初回 7 暦日、以後 4 営業日）。確定時に固定します。</p></div>
       <div class="card" data-frag><h3>リザーブ</h3><p>リスクに応じて残高の一部を留め置く。固定（指定日に解放）とローリング（決済から N 日後に解放）があります。</p></div>
       <div class="card" data-frag><h3>マイナス残高</h3><p>Dispute の引き落としは残高が足りなくても行います。以後の売上で相殺します。</p></div>
     </div>
     <div class="callout warn"><span class="label">書き込みの集中</span>大口の加盟店では、1 つの残高の行に毎秒数百件の書き込みが集まり、行ロックで直列になります。設計は集計をスロット（16〜64 行）に分け、プラットフォームの口座は即時に集計しません。</div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="左は 1 つの残高の行に毎秒数百件の書き込みが集まり、行ロックで 1 列に並ぶ。右は集計を 16〜64 行のスロットに分け、仕訳の ID のハッシュでスロットを選ぶので、ロックの競合がスロットの数で割られる。残高は全スロットの合計">
+        <rect x="20" y="20" width="370" height="200" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">1 行の残高</text>
+        <circle cx="80" cy="76" r="6" class="v-dot v-ng"/>
+        <circle cx="140" cy="76" r="6" class="v-dot v-ng"/>
+        <circle cx="200" cy="76" r="6" class="v-dot v-ng"/>
+        <circle cx="260" cy="76" r="6" class="v-dot v-ng"/>
+        <circle cx="320" cy="76" r="6" class="v-dot v-ng"/>
+        <path d="M80,82 L190,118 M140,82 L196,118 M260,82 L214,118 M320,82 L220,118" class="v-line v-ng"/>
+        <path d="M200,82 V116" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="150" y="122" width="110" height="36" rx="4" class="v-box v-strong"/>
+        <text x="205" y="145" class="v-mid v-small">残高の行</text>
+        <text x="205" y="200" class="v-mid v-ng v-strong">行ロックで 1 列に並ぶ</text>
+        <rect x="410" y="20" width="370" height="200" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">スロットに分ける</text>
+        <circle cx="470" cy="76" r="6" class="v-dot v-ok"/>
+        <circle cx="530" cy="76" r="6" class="v-dot v-ok"/>
+        <circle cx="590" cy="76" r="6" class="v-dot v-ok"/>
+        <circle cx="650" cy="76" r="6" class="v-dot v-ok"/>
+        <circle cx="710" cy="76" r="6" class="v-dot v-ok"/>
+        <rect x="440" y="122" width="310" height="36" rx="4" class="v-box"/>
+        <path d="M502,122 V158 M564,122 V158 M626,122 V158 M688,122 V158" class="v-line"/>
+        <path d="M470,82 V118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M530,82 V118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M590,82 V118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M650,82 V118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M710,82 V118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="595" y="180" class="v-mid v-small">16〜64 行・仕訳の ID のハッシュで選ぶ</text>
+        <text x="595" y="204" class="v-mid v-ok v-strong">競合がスロットの数で割られる</text>
+      </svg>
+      <figcaption>大口の加盟店の残高は 1 行に集中する。行を分け、読むときは全スロットを足す（ADR-0016）</figcaption>
+    </figure>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/ledger.md">ledger.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md">ADR-0016</a>。</small></p>
   </section>
 
@@ -318,6 +596,39 @@
       <div><h3>返金（Refund）</h3><p>加盟店が自分の判断で行う。利用可能な残高から引く。足りなければカードは最長 30 日保留し、他の手段は失敗にする。決済手数料は戻らない。</p></div>
       <div><h3><a class="t" href="#g-chargeback">チャージバック</a>（Dispute）</h3><p>顧客がイシュアに異議を申し立てて始まる。通知の時点で額と手数料（1 件 1,500 円）を引き、加盟店は証拠を<strong>1 回だけ</strong>提出できる。勝てば額は戻るが、手数料は戻らない。</p></div>
     </div>
+    <p class="doc-only"><small>設計で効くところ：返金は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 10 節、チャージバックの流れは <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/disputes.md">disputes.md</a> の 3 節。</small></p>
+  </section>
+
+  <section class="s" id="dispute-money">
+    <h2>Dispute のお金の動き</h2>
+    <p>チャージバックは、通知の時点で加盟店の残高から引き、結果に応じて戻すか、そのままにします。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="10,000 円の Dispute の例で、加盟店の残高の動き。チャージバックの通知で needs_response になり、額 10,000 と手数料 1,500 を引く。証拠を 1 回だけ出して under_review になってもお金は動かない。won なら額 10,000 が戻るが手数料は戻らない。lost なら引いたまま">
+        <rect x="20" y="60" width="180" height="56" rx="6" class="v-box v-warn"/>
+        <text x="110" y="84" class="v-mid">チャージバックの通知</text>
+        <text x="110" y="104" class="v-mid v-small v-mono">needs_response</text>
+        <rect x="250" y="60" width="180" height="56" rx="6" class="v-box"/>
+        <text x="340" y="84" class="v-mid">証拠を 1 回だけ出す</text>
+        <text x="340" y="104" class="v-mid v-small v-mono">under_review</text>
+        <rect x="500" y="20" width="140" height="56" rx="6" class="v-box v-ok"/>
+        <text x="570" y="44" class="v-mid">勝ち</text>
+        <text x="570" y="64" class="v-mid v-small v-mono">won</text>
+        <rect x="500" y="110" width="140" height="56" rx="6" class="v-box v-ng"/>
+        <text x="570" y="134" class="v-mid">負け</text>
+        <text x="570" y="154" class="v-mid v-small v-mono">lost</text>
+        <path d="M200,88 H246" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M430,78 L496,50" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M430,98 L496,136" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="110" y="146" class="v-mid v-ng v-strong">額 −10,000</text>
+        <text x="110" y="168" class="v-mid v-ng v-strong">手数料 −1,500</text>
+        <text x="340" y="146" class="v-mid v-small">お金は動かない</text>
+        <text x="654" y="44" class="v-ok v-strong">額 +10,000</text>
+        <text x="654" y="64" class="v-small">手数料は戻らない</text>
+        <text x="654" y="144" class="v-small">引いたまま</text>
+        <text x="400" y="220" class="v-mid v-small">引き落としは残高を確かめない。足りなければ残高がマイナスになり、以後の売上で相殺する</text>
+      </svg>
+      <figcaption>勝ち負けを決めるのはイシュア。このシステムは通知の時点で引き、結果の通知で戻すか、そのままにする</figcaption>
+    </figure>
     <p>本家の Dispute の状態は 8 つです。<code>warning_</code> が付く 3 つ（<a class="t" href="#g-inquiry">照会</a>）はお金を動かさず、付かないもの（<code>needs_response</code> → <code>under_review</code> → <code>won</code> / <code>lost</code>）が正式なチャージバックです。残る <code>prevented</code>（正式なチャージバックに至らなかった）は、値だけを定義し、MVP では出しません。</p>
     <div class="quiz" data-answer="2">
       <p class="q">Dispute の勝ち負けを決めるのは誰？</p>
@@ -328,17 +639,37 @@
       </div>
       <p class="why">設計は自分で勝ち負けを決めず、証拠をアクワイアラへ届けるだけです（disputes.md の 1 節）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/disputes.md">disputes.md</a> の 3・5 節、返金は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 10 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/disputes.md">disputes.md</a> の 3・5 節（状態とお金の動き）。</small></p>
   </section>
 
   <section class="s" id="payouts">
     <h2>入金と 3 者照合</h2>
     <p>台帳が正しくても、外の世界と合っているとは限りません。そこで、<strong>台帳・決済代行の精算ファイル・銀行の入出金明細</strong>の 3 つを突き合わせます（<a class="t" href="#g-recon">3 者照合</a>）。</p>
-    <pre class="mermaid">flowchart LR
-  L["台帳<br>(未収金・入金の仕訳)"] -- "参照番号で" --- S["精算ファイル<br>(決済代行)"]
-  S -- "純額・日付で" --- B["銀行の明細<br>(着金・出金)"]
-  B -- "振込の依頼番号で" --- L
-  B -. "相手が分からない入金" .-> X["仮勘定<br>(suspense)"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="台帳、決済代行の精算ファイル、銀行の明細の 3 つを突き合わせる。台帳と精算ファイルはコネクタの参照番号で、精算ファイルと銀行は純額・日付・振込依頼人名で、銀行と台帳は振込の依頼番号・金額・日付で照らす。相手が分からない入金は仮勘定に置く">
+        <rect x="60" y="40" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="160" y="64" class="v-mid">台帳</text>
+        <text x="160" y="84" class="v-mid v-small">未収金・入金の仕訳</text>
+        <rect x="540" y="40" width="200" height="56" rx="6" class="v-box"/>
+        <text x="640" y="64" class="v-mid">精算ファイル</text>
+        <text x="640" y="84" class="v-mid v-small">決済代行の明細</text>
+        <rect x="300" y="200" width="200" height="56" rx="6" class="v-box"/>
+        <text x="400" y="224" class="v-mid">銀行の明細</text>
+        <text x="400" y="244" class="v-mid v-small">着金・出金</text>
+        <path d="M260,68 H540" class="v-line v-ok v-thick"/>
+        <text x="400" y="60" class="v-mid v-label">コネクタの参照番号</text>
+        <path d="M600,96 L470,200" class="v-line v-ok v-thick"/>
+        <text x="552" y="156" class="v-label">純額・日付・振込依頼人名</text>
+        <path d="M330,200 L200,96" class="v-line v-ok v-thick"/>
+        <text x="250" y="156" class="v-end v-label">依頼番号・金額・日付</text>
+        <text x="400" y="132" class="v-mid v-strong v-ok">3 つが一致して合う</text>
+        <rect x="600" y="212" width="180" height="44" rx="6" class="v-box v-warn"/>
+        <text x="690" y="239" class="v-mid">仮勘定（suspense）</text>
+        <path d="M500,234 H596" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+        <text x="548" y="276" class="v-mid v-label v-warn">相手不明の入金</text>
+      </svg>
+      <figcaption>台帳が正しくても外と合うとは限らない。3 辺のどれかが合わなければブレイクとして調べる</figcaption>
+    </figure>
     <ul>
       <li>説明のつかない差は「ブレイク」として記録し、T+2 営業日までに 0 件にします（NFR-005）。</li>
       <li>お金が実際に動いたのに相手が分からないときは、まず<a class="t" href="#g-suspense">仮勘定</a>に置きます。</li>
@@ -350,6 +681,36 @@
   <section class="s" id="japan">
     <h2>日本の決済手段：コンビニ払いと銀行振込</h2>
     <p>どちらも顧客が後から払う「非同期」の手段です。PaymentIntent は <code>requires_action</code> で支払いを待ちます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="コンビニ払いの時間の流れ。支払い番号を発行して PaymentIntent は requires_action で待つ。期限（既定 3 日）までに顧客が店頭で現金で払う。速報が届いたら succeeded にする。後日、確報と精算ファイルが届き、照合する">
+        <path d="M20,160 H776" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="20" y="50" width="160" height="56" rx="6" class="v-box v-accent"/>
+        <text x="100" y="74" class="v-mid">支払い番号を発行</text>
+        <text x="100" y="94" class="v-mid v-small v-mono">requires_action</text>
+        <path d="M100,106 V152" class="v-line v-accent"/>
+        <circle cx="100" cy="160" r="6" class="v-dot"/>
+        <rect x="220" y="50" width="160" height="56" rx="6" class="v-box"/>
+        <text x="300" y="74" class="v-mid">店頭で現金で払う</text>
+        <text x="300" y="94" class="v-mid v-small">120 円〜300,000 円</text>
+        <path d="M300,106 V152" class="v-line"/>
+        <circle cx="300" cy="160" r="6" class="v-dot"/>
+        <rect x="420" y="50" width="160" height="56" rx="6" class="v-box v-ok"/>
+        <text x="500" y="74" class="v-mid">速報</text>
+        <text x="500" y="94" class="v-mid v-small v-mono">succeeded</text>
+        <path d="M500,106 V152" class="v-line v-ok"/>
+        <circle cx="500" cy="160" r="6" class="v-dot v-ok"/>
+        <rect x="620" y="50" width="160" height="56" rx="6" class="v-box v-muted"/>
+        <text x="700" y="74" class="v-mid">確報・精算ファイル</text>
+        <text x="700" y="94" class="v-mid v-small">照合する</text>
+        <path d="M700,106 V152" class="v-line"/>
+        <circle cx="700" cy="160" r="6" class="v-dot"/>
+        <path d="M100,186 V196 H300 V186" class="v-line v-warn"/>
+        <text x="200" y="218" class="v-mid v-label v-warn">期限（既定 3 日）</text>
+        <text x="600" y="190" class="v-mid v-small">後日</text>
+        <text x="400" y="248" class="v-mid v-small">チャージバックはない。返金は顧客の銀行口座への振込</text>
+      </svg>
+      <figcaption>顧客が後から払う手段は、速報で成功にし、確報と精算ファイルで裏を取る</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="コンビニ払い">
         <ul>
@@ -372,15 +733,70 @@
   <section class="s" id="pci">
     <h2>PCI DSS とカード情報の隔離</h2>
     <p><a class="t" href="#g-pci">PCI DSS</a> は、カード番号（<a class="t" href="#g-pan">PAN</a>）を扱う事業者が守る業界の基準です。カード番号に触れる範囲（<a class="t" href="#g-cde">CDE</a>）がすべて審査の対象になるので、<strong>範囲を小さく閉じ込める</strong>ことが設計の要になります。</p>
-    <div class="stepper">
-      <ol>
-        <li>顧客のカード番号は、CDE が配る iframe に入力され、CDE（別の AWS アカウント）へ直接送られる。</li>
-        <li>CDE は番号を暗号化して保存し、使い捨ての <code>card_input</code> を返す。</li>
-        <li>本体は <code>card_input</code> と引き換えに <code>pm_</code>（<a class="t" href="#g-token">トークン</a>）を得る。手に入るのはブランド・下 4 桁などの表示用の情報だけ。</li>
-        <li>オーソリのときだけ、CDE の Connector Gateway が番号を復号してアクワイアラへ送る。</li>
-        <li>CVC はオーソリの後に一切残さない（オーソリ後の機密認証データの保存は禁止）。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="ブラウザの CDE の iframe から、カード番号（PAN）が CDE の vault-ingest へ直接送られる。vault-ingest は暗号化して Vault DB に保存し、使い捨ての card_input（ci_）をブラウザに返す。ブラウザは ci_ を本体の api に渡し、api は PrivateLink で ci_ と引き換えに pm_ を得る。オーソリのときは api が pm_ で Connector Gateway を呼び、Gateway だけが PAN を復号してアクワイアラへ送る。PAN は本体に出ない">
+        <g data-step="1">
+          <rect x="20" y="60" width="130" height="56" rx="6" class="v-box"/>
+          <text x="85" y="84" class="v-mid">ブラウザ</text>
+          <text x="85" y="104" class="v-mid v-small">CDE の iframe</text>
+          <rect x="210" y="20" width="440" height="140" rx="8" class="v-zone"/>
+          <text x="222" y="40" class="v-small">CDE（別の AWS アカウント）</text>
+          <rect x="230" y="60" width="130" height="56" rx="6" class="v-box v-warn"/>
+          <text x="295" y="84" class="v-mid v-mono">vault-ingest</text>
+          <text x="295" y="104" class="v-mid v-small">暗号化して保存</text>
+          <rect x="380" y="60" width="120" height="56" rx="6" class="v-box v-warn"/>
+          <text x="440" y="84" class="v-mid">Vault DB</text>
+          <text x="440" y="104" class="v-mid v-small">暗号化した PAN</text>
+          <rect x="520" y="60" width="120" height="56" rx="6" class="v-box v-warn"/>
+          <text x="580" y="84" class="v-mid">Gateway</text>
+          <text x="580" y="104" class="v-mid v-small">復号して送る</text>
+          <rect x="680" y="60" width="100" height="56" rx="6" class="v-box"/>
+          <text x="730" y="93" class="v-mid">アクワイアラ</text>
+          <rect x="210" y="200" width="440" height="110" rx="8" class="v-zone"/>
+          <text x="222" y="220" class="v-small">本体のアカウント（CDE の外）</text>
+          <rect x="300" y="236" width="200" height="56" rx="6" class="v-box v-ok"/>
+          <text x="400" y="260" class="v-mid v-mono">api</text>
+          <text x="400" y="280" class="v-mid v-small">pm_ と表示用の情報だけ</text>
+        </g>
+        <g data-step="2">
+          <path d="M150,82 H226" class="v-line v-warn v-thick" marker-end="url(#v-arrow-warn)"/>
+          <text x="188" y="74" class="v-mid v-label v-mono">PAN</text>
+        </g>
+        <g data-step="3">
+          <path d="M360,88 H376" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M260,116 V136 H70 V120" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="165" y="152" class="v-mid v-label v-mono">ci_…（使い捨て）</text>
+        </g>
+        <g data-step="4">
+          <path d="M45,116 V264 H296" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="170" y="256" class="v-mid v-label">ci_ を渡す</text>
+        </g>
+        <g data-step="5">
+          <path d="M440,236 V120" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="450" y="182" class="v-label">pm_ を得る</text>
+        </g>
+        <g data-step="6">
+          <path d="M480,236 V190 H580 V120" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="590" y="182" class="v-label v-mono">authorize(pm_)</text>
+          <path d="M640,88 H676" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        </g>
+        <g data-step="7">
+          <path d="M340,116 V226" class="v-line v-ng v-dash"/>
+          <path d="M334,176 L346,188 M346,176 L334,188" class="v-cross"/>
+          <text x="326" y="186" class="v-end v-label v-ng">PAN は出ない</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>CDE（カード番号に触れる範囲）を別の AWS アカウントに閉じ込める。本体はその外にある。</li>
+        <li>顧客のカード番号は、CDE が配る iframe に入力され、CDE の <code>vault-ingest</code> へ直接送られる。加盟店のページも本体も通らない。</li>
+        <li>CDE は番号を暗号化して保存し、使い捨ての <code>card_input</code>（<code>ci_</code>、30 分で失効）をブラウザに返す。</li>
+        <li>ブラウザは <code>ci_</code> を本体の api に渡す。</li>
+        <li>本体は PrivateLink と mTLS で CDE を呼び、<code>ci_</code> と引き換えに <code>pm_</code>（<a class="t" href="#g-token">トークン</a>）を得る。手に入るのはブランド・下 4 桁などの表示用の情報だけ。</li>
+        <li>オーソリのときだけ、本体が <code>pm_</code> で Connector Gateway を呼び、Gateway が番号を復号してアクワイアラへ送る。CVC は最初のオーソリで消し、残さない。</li>
+        <li>本体と CDE の境界を越える識別子は <code>pm_</code> だけ（例外は紐づけの 1 回の <code>ci_</code>）。カード番号は本体に出ない。</li>
       </ol>
-    </div>
+      <figcaption>カード番号が通る道を CDE の中だけにする。本体の変更の多くが PCI DSS の審査の外に出る</figcaption>
+    </figure>
     <p>加盟店は番号に触れないので、最も軽い自己評価（<a class="t" href="#g-saq-a">SAQ A</a>）で済みます。目標は v4.0.1 のサービスプロバイダー レベル 1 です。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/card-vault.md">card-vault.md</a> の 2・3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0005-pci-scope-segmentation.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0029-multi-account-and-cde-layout.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0020-cde-access-model.md">ADR-0020</a>（AI エージェントは CDE に入れない）。</small></p>
   </section>
@@ -400,6 +816,33 @@
   Q->>Q: 3 日間、間隔を広げて再試行を待つ
   Q->>M: 署名を作り直して再送
   M-->>Q: 2xx (成功)</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="署名のヘッダーは t（時刻）と v1 からなる。受け手は、時刻 t と生の本文をピリオドでつないだ文字列を、共有の秘密で HMAC-SHA256 にかけ、v1 と比べる。一致し、時刻が古すぎなければ受け入れる。本文を整形し直すと一致しない">
+        <text x="20" y="34" class="v-small v-mono">&lt;Brand&gt;-Signature:</text>
+        <rect x="20" y="44" width="380" height="40" rx="6" class="v-box v-accent"/>
+        <path d="M200,44 V84" class="v-line"/>
+        <text x="110" y="69" class="v-mid v-mono">t=1700000000</text>
+        <text x="300" y="69" class="v-mid v-mono">v1=5257a8…</text>
+        <rect x="20" y="130" width="140" height="44" rx="6" class="v-box"/>
+        <text x="90" y="157" class="v-mid">時刻 t</text>
+        <text x="175" y="157" class="v-mid v-strong">.</text>
+        <rect x="190" y="130" width="150" height="44" rx="6" class="v-box"/>
+        <text x="265" y="157" class="v-mid">生の本文</text>
+        <path d="M110,84 V126" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M340,152 H406" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="410" y="124" width="170" height="56" rx="6" class="v-box v-accent"/>
+        <text x="495" y="148" class="v-mid v-mono">HMAC-SHA256</text>
+        <text x="495" y="168" class="v-mid v-small">共有の秘密で計算</text>
+        <path d="M580,152 H626" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="630" y="124" width="150" height="56" rx="6" class="v-box v-ok"/>
+        <text x="705" y="148" class="v-mid">v1 と比べる</text>
+        <text x="705" y="168" class="v-mid v-small">定数時間で</text>
+        <path d="M300,84 V104 H705 V120" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="20" y="214" class="v-small v-ng">本文を JSON として読み直して整形すると、バイト列が変わり一致しない</text>
+        <text x="20" y="238" class="v-small v-ng">時刻 t と今の差が許容幅（SDK の既定で 5 分）を超えたら拒む（再送の攻撃を防ぐ）</text>
+      </svg>
+      <figcaption>署名は「時刻」と「生の本文」を合わせて計算する。だから本文の改ざんも、古い通知の再送も見抜ける</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>少なくとも 1 回・順序なし</strong>：加盟店は Event の <code>id</code> で重複を捨てる。</li>
       <li data-frag><strong>失敗は 3 日間、指数的に再試行</strong>：2xx 以外はすべて失敗。</li>
@@ -565,6 +1008,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

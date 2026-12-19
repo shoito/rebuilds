@@ -23,7 +23,7 @@
 <meta name="description" content="Salesforce の再構築の設計の文書を読む前に知っておくとよい、CRM の分野の概念・用語・業界の決まりと、メタデータ駆動・共有のモデル・ガバナ制限の基本。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -128,6 +128,37 @@
       <tr><td><a class="t" href="#g-opportunity">商談</a>（<code>opportunity</code>）</td><td>売れるかもしれない 1 件の案件。金額と完了予定日を持つ</td><td>2026 年度の 100 ライセンスの導入</td></tr>
       <tr><td><a class="t" href="#g-activity">活動</a>（<code>task</code>・<code>event</code>）</td><td>ToDo と行動（予定）。誰と・何について、を持つ</td><td>来週の提案の訪問</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="取引先の下に取引先責任者と商談が付く。リードは変換すると取引先責任者などになる。活動は who で取引先責任者かリードを、what で取引先か商談を指す">
+        <rect x="320" y="20" width="180" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="410" y="44" class="v-mid v-strong">取引先</text>
+        <text x="410" y="64" class="v-mid v-mono">account</text>
+        <text x="512" y="44" class="v-small">カナ・法人番号 13 桁・住所 6 項目</text>
+        <rect x="20" y="130" width="140" height="56" rx="6" class="v-box v-muted"/>
+        <text x="90" y="154" class="v-mid v-strong">リード</text>
+        <text x="90" y="174" class="v-mid v-mono">lead</text>
+        <rect x="220" y="130" width="180" height="56" rx="6" class="v-box"/>
+        <text x="310" y="154" class="v-mid v-strong">取引先責任者</text>
+        <text x="310" y="174" class="v-mid v-mono">contact</text>
+        <rect x="440" y="130" width="180" height="56" rx="6" class="v-box"/>
+        <text x="530" y="154" class="v-mid v-strong">商談</text>
+        <text x="530" y="174" class="v-mid v-mono">opportunity</text>
+        <rect x="320" y="250" width="180" height="56" rx="6" class="v-box v-warn"/>
+        <text x="410" y="274" class="v-mid v-strong">活動</text>
+        <text x="410" y="294" class="v-mid v-mono">task・event</text>
+        <path d="M330,130 L380,80" class="v-line"/>
+        <path d="M530,130 L460,80" class="v-line"/>
+        <path d="M160,158 H216" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <text x="188" y="150" class="v-mid v-label">変換</text>
+        <path d="M350,250 L316,192" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <text x="322" y="226" class="v-end v-label">who</text>
+        <path d="M470,250 L524,192" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <text x="508" y="226" class="v-label">what（取引先・商談）</text>
+        <path d="M320,278 H90 V192" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <text x="205" y="270" class="v-mid v-label">who（リードも可）</text>
+      </svg>
+      <figcaption>取引先が中心で、人と案件がぶら下がる。活動は who と what の 2 本の多態の参照で、複数の種類を指せる</figcaption>
+    </figure>
     <p>活動の「誰と」（<code>who</code>）は取引先責任者かリード、「何について」（<code>what</code>）は取引先や商談です。1 つの項目が複数の種類のオブジェクトを指せるので、<a class="t" href="#g-poly">多態の参照</a>と呼びます。日本向けに、会社名のカナ、13 桁の<a class="t" href="#g-corpno">法人番号</a>、6 項目の日本の住所を持ちます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/sales-objects.md">sales-objects.md</a> の 3 節（標準オブジェクトの項目）。</div>
   </section>
@@ -135,11 +166,40 @@
   <section class="s" id="pipeline">
     <h2>商談とパイプライン</h2>
     <p>商談は<a class="t" href="#g-stage">フェーズ</a>を順に進みます。全ての進行中の商談を並べたものが<a class="t" href="#g-pipeline">パイプライン</a>で、管理職はこれを見て「今期いくら売れそうか」を判断します。フェーズの名前は組織が決めます。</p>
-    <pre class="mermaid">flowchart LR
-  L["リード"] -->|変換| O["商談"]
-  O --> S1["見込み"] --> S2["提案"] --> S3["交渉"]
-  S3 --> W["成立 (完了)"]
-  S3 --> X["不成立 (完了)"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="商談は見込み、提案、交渉と進み、成立か不成立で完了する。進行中の商談の集まりがパイプライン。フェーズを変えると保存の手順 2 で確度・予測の分類・is_closed・is_won を入れ直し、opportunity_history に 1 行増える">
+        <rect x="12" y="24" width="444" height="104" rx="8" class="v-zone"/>
+        <rect x="30" y="40" width="110" height="44" rx="6" class="v-box"/>
+        <text x="85" y="67" class="v-mid">見込み</text>
+        <rect x="170" y="40" width="110" height="44" rx="6" class="v-box"/>
+        <text x="225" y="67" class="v-mid">提案</text>
+        <rect x="310" y="40" width="110" height="44" rx="6" class="v-box"/>
+        <text x="365" y="67" class="v-mid">交渉</text>
+        <path d="M140,62 H166" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M280,62 H306" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="234" y="112" class="v-mid v-small">進行中の商談の集まり = パイプライン</text>
+        <rect x="520" y="10" width="260" height="56" rx="6" class="v-box v-ok"/>
+        <text x="650" y="34" class="v-mid v-strong v-ok">成立（完了）</text>
+        <text x="650" y="54" class="v-mid v-mono">is_closed=真・is_won=真</text>
+        <rect x="520" y="90" width="260" height="56" rx="6" class="v-box v-ng"/>
+        <text x="650" y="114" class="v-mid v-strong v-ng">不成立（完了）</text>
+        <text x="650" y="134" class="v-mid v-mono">is_closed=真・is_won=偽</text>
+        <path d="M420,58 L516,40" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M420,66 L516,114" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="20" y="170" width="160" height="44" rx="6" class="v-box"/>
+        <text x="100" y="197" class="v-mid">フェーズを変える</text>
+        <rect x="230" y="164" width="320" height="56" rx="6" class="v-box v-accent"/>
+        <text x="390" y="188" class="v-mid v-strong">保存の手順 2 で入れ直す</text>
+        <text x="390" y="208" class="v-mid v-small">確度・予測の分類・is_closed・is_won</text>
+        <rect x="600" y="164" width="180" height="56" rx="6" class="v-box"/>
+        <text x="690" y="188" class="v-mid v-mono">opportunity_history</text>
+        <text x="690" y="208" class="v-mid v-small">1 行増える</text>
+        <path d="M180,192 H226" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M550,192 H596" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="400" y="256" class="v-mid v-small">確度だけは利用者が書き換えられる。他の 3 つはフェーズから決まる</text>
+      </svg>
+      <figcaption>フェーズを 1 つ動かすと、属性の入れ直しと履歴の 1 行が必ずついてくる</figcaption>
+    </figure>
     <p>フェーズの値ごとに、既定の確度（<code>default_probability</code>）、完了か（<code>is_closed</code>）、成立か（<code>is_won</code>）、<a class="t" href="#g-forecast">売上予測の分類</a>（<code>pipeline</code>・<code>best_case</code>・<code>commit</code>・<code>closed</code>・<code>omitted</code>）を持ちます。フェーズを変えると、保存の手順 2 でこれらを入れ直します。フェーズ・金額・確度・完了予定日などが変わるたびに <code>opportunity_history</code> に 1 行残り、パイプラインの推移のレポートの元になります。</p>
     <div class="quiz" data-answer="2">
       <p class="q">MVP で、利用者が商談の画面で直接書き換えられるのはどれですか？</p>
@@ -156,17 +216,64 @@
   <section class="s" id="leadconvert">
     <h2>リードの変換と重複</h2>
     <p>見込み客が本物の商機だと分かったら、リードを<a class="t" href="#g-convert">変換</a>します。1 件のリードから、取引先・取引先責任者・（任意で）商談を作るか、既存のものに合わせます。</p>
-    <div class="stepper">
-      <ol>
-        <li>リードを読み、まだ変換していないこと、権限（<code>convert_leads</code> など）を確かめる。</li>
-        <li>変換済みを表す状態の値を選ぶ。キューが持つリードなら、新しい所有者を指定する。</li>
-        <li>取引先を作る（既存なら、空の項目にだけ値を入れる）。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="リードの変換を 1 つのトランザクションの中で順に行う。権限を確かめ、取引先、取引先責任者、商談を作り、リードの活動を付け替え、最後にリードを変換済みにする">
+        <g data-step="1">
+          <rect x="250" y="16" width="530" height="288" rx="8" class="v-zone"/>
+          <text x="266" y="38" class="v-small">1 件の変換 = 1 トランザクション（全部か無しか）</text>
+          <rect x="20" y="140" width="150" height="56" rx="6" class="v-box v-muted"/>
+          <text x="95" y="164" class="v-mid v-strong">リード</text>
+          <text x="95" y="184" class="v-mid v-small">未変換</text>
+          <rect x="590" y="185" width="170" height="56" rx="6" class="v-box v-warn"/>
+          <text x="675" y="209" class="v-mid">リードの活動</text>
+          <text x="675" y="229" class="v-mid v-small">ToDo・行動</text>
+        </g>
+        <g data-step="2">
+          <text x="95" y="222" class="v-mid v-label v-ok">✓ 権限・未変換</text>
+        </g>
+        <g data-step="3">
+          <path d="M170,158 L296,84" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="300" y="50" width="170" height="56" rx="6" class="v-box v-accent"/>
+          <text x="385" y="74" class="v-mid v-strong">取引先</text>
+          <text x="385" y="94" class="v-mid v-small">既存なら空の項目だけ</text>
+        </g>
+        <g data-step="4">
+          <path d="M170,168 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="300" y="140" width="170" height="56" rx="6" class="v-box v-accent"/>
+          <text x="385" y="164" class="v-mid v-strong">取引先責任者</text>
+          <text x="385" y="184" class="v-mid v-small">取引先に付ける</text>
+          <path d="M385,140 V106" class="v-line"/>
+        </g>
+        <g data-step="5">
+          <path d="M170,178 L296,252" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="300" y="230" width="170" height="56" rx="6" class="v-box v-accent"/>
+          <text x="385" y="254" class="v-mid v-strong">商談（任意）</text>
+          <text x="385" y="274" class="v-mid v-small">主の役割を 1 件</text>
+          <path d="M385,230 V196" class="v-line"/>
+        </g>
+        <g data-step="6">
+          <path d="M590,205 L478,174" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <path d="M590,221 L478,252" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <text x="675" y="266" class="v-mid v-label">付け替える</text>
+        </g>
+        <g data-step="7">
+          <path d="M95,140 V100" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="20" y="40" width="150" height="56" rx="6" class="v-box v-ok"/>
+          <text x="95" y="64" class="v-mid v-strong v-ok">変換済み</text>
+          <text x="95" y="84" class="v-mid v-small">以後は読むだけ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>変換の前。リードと、リードに付いた活動がある。右の囲いの中が 1 つのトランザクションになる。</li>
+        <li>リードを読み、まだ変換していないこと、権限（<code>convert_leads</code> など）を確かめる。変換済みを表す状態の値を選び、キューが持つリードなら新しい所有者を指定する。</li>
+        <li>取引先を作る。既存の取引先に合わせるなら、空の項目にだけ値を入れる。</li>
         <li>取引先責任者を作り、その取引先に付ける。</li>
         <li>商談を作るなら、取引先に付け、主の取引先責任者の役割を 1 件作る。</li>
         <li>リードの活動を、できた取引先責任者・商談に付け替える。</li>
-        <li>リードを「変換済み」にする。以後は読むだけになる。1 件の変換は全部か無しか。</li>
+        <li>リードを「変換済み」にする。以後は読むだけになる。途中で失敗すれば、何も残らない。</li>
       </ol>
-    </div>
+      <figcaption>変換は 1 件のリードを 3 つのレコードに分け直す操作で、全部か無しかで進む</figcaption>
+    </figure>
     <p>変換や登録の時に、同じ会社や人の二重登録を<a class="t" href="#g-duprule">重複の規則</a>で見つけます。日本語では、全角と半角、カナの表記の揺れ、「株式会社」の有無などを正規化してから比べます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">API でリードの <code>status</code> を「変換済み」の値に更新しました。どうなりますか？</p>
@@ -183,13 +290,73 @@
   <section class="s" id="metadata">
     <h2>メタデータ駆動：オブジェクトも項目も「データ」</h2>
     <p>Salesforce の一番の特徴は、会社ごとの違いをコードや DB の構造ではなく<a class="t" href="#g-metadata">メタデータ</a>として持つことです。管理者が<a class="t" href="#g-customobj">カスタムオブジェクト</a>「契約」や、取引先の項目「地域」を足すと、メタデータの表に行が増えるだけです。</p>
-    <pre class="mermaid">flowchart LR
-  A["管理者が項目<br>地域を足す"] --> B["メタデータの表に<br>行が増える"]
-  B --> C["組織のバージョンが<br>1 つ上がる"]
-  C --> D["変わった部品だけ<br>コンパイルし直す"]
-  D --> E["キャッシュに置く"]
-  E --> F["問い合わせと保存が<br>SQL を作る"]
-  N["DB の表の形は<br>変えない"] -.- B</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 370" role="img" aria-label="管理者が項目を足すと、メタデータの表に行が増え、組織のバージョンが v41 から v42 に上がる。変わった部品だけコンパイルし直し、manifest v42 をキャッシュに足す。先に始まった要求 A は v41 のまま、後の要求 B は v42 で動く。書く要求が途中でバージョンの変化に気づいたら 1 回だけやり直す">
+        <g data-step="1">
+          <rect x="20" y="40" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="67" class="v-mid">管理者</text>
+          <rect x="230" y="34" width="170" height="56" rx="6" class="v-box"/>
+          <text x="315" y="58" class="v-mid v-strong">メタデータの表</text>
+          <text x="315" y="78" class="v-mid v-small">オブジェクト・項目…</text>
+          <text x="615" y="26" class="v-mid v-small">orgs.metadata_version</text>
+          <rect x="450" y="40" width="110" height="44" rx="6" class="v-box"/>
+          <text x="505" y="67" class="v-mid v-mono">v41</text>
+          <text x="400" y="136" class="v-mid v-small">キャッシュ（不変・バージョンが鍵）</text>
+          <rect x="232" y="146" width="336" height="76" rx="8" class="v-zone"/>
+          <rect x="250" y="162" width="140" height="44" rx="6" class="v-box"/>
+          <text x="320" y="189" class="v-mid v-mono">manifest v41</text>
+          <rect x="250" y="270" width="140" height="44" rx="6" class="v-box"/>
+          <text x="320" y="297" class="v-mid">要求 A</text>
+          <path d="M320,270 V210" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="330" y="246" class="v-label">v41 に固定</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,62 H226" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="185" y="54" class="v-mid v-label">地域を足す</text>
+          <text x="315" y="112" class="v-mid v-small v-ok">ALTER TABLE は走らない</text>
+        </g>
+        <g data-step="3">
+          <path d="M560,62 H646" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="603" y="54" class="v-mid v-label">+1</text>
+          <rect x="650" y="40" width="130" height="44" rx="6" class="v-box v-accent v-strong"/>
+          <text x="715" y="67" class="v-mid v-mono">v42</text>
+        </g>
+        <g data-step="4">
+          <path d="M715,84 V152" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="620" y="156" width="160" height="56" rx="6" class="v-box v-accent"/>
+          <text x="700" y="180" class="v-mid">変わった部品だけ</text>
+          <text x="700" y="200" class="v-mid v-small">コンパイルし直す</text>
+        </g>
+        <g data-step="5">
+          <path d="M620,184 H554" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="410" y="162" width="140" height="44" rx="6" class="v-box v-accent"/>
+          <text x="480" y="189" class="v-mid v-mono">manifest v42</text>
+        </g>
+        <g data-step="6">
+          <rect x="410" y="270" width="140" height="44" rx="6" class="v-box v-ok"/>
+          <text x="480" y="297" class="v-mid">要求 B</text>
+          <path d="M480,270 V210" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="490" y="246" class="v-label v-ok">v42 で動く</text>
+        </g>
+        <g data-step="7">
+          <path d="M250,292 H194" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <rect x="20" y="264" width="170" height="56" rx="6" class="v-box v-warn"/>
+          <text x="105" y="288" class="v-mid">書く要求なら</text>
+          <text x="105" y="308" class="v-mid v-small">v42 で 1 回やり直す</text>
+          <text x="105" y="346" class="v-mid v-small v-ng">2 回目も違えば 503</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>今の組織はバージョン v41。要求 A は、始まった時の v41 の manifest（部品の鍵の一覧）に固定されて動いている。</li>
+        <li>管理者が取引先に項目「地域」（<code>x_region</code>）を足す。メタデータの表に行が増えるだけで、DB の表の形は変えない。</li>
+        <li>同じトランザクションで <code>orgs.metadata_version</code> を 1 つ上げて v42 にし、差分を <code>md_changes</code> に残す。</li>
+        <li>差分から、変わった部品と、それに依存する部品だけをコンパイルし直す。</li>
+        <li>v42 の manifest をキャッシュに足す。v41 の manifest は上書きせず、そのまま残す。</li>
+        <li>後から来た要求 B は v42 で動く。先に始まった読む要求 A は、v41 のまま最後まで一貫して読む。</li>
+        <li>A が書く要求なら、確定の前にバージョンが変わったと気づき、v42 でコンパイルし直して 1 回だけやり直す。2 回目も違えば 503 <code>METADATA_CHANGED</code>。</li>
+      </ol>
+      <figcaption>メタデータの変更は「新しいバージョンを足す」だけ。古いバージョンで動いている要求を壊さない</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>名前の決まり</strong>：標準は接頭辞なしの小文字のスネーク（<code>account</code>、<code>close_date</code>）、カスタムは <code>x_</code> の接頭辞（<code>x_region</code>）。本家の <code>__c</code> は使いません。</li>
       <li data-frag><strong>項目の型</strong>：テキスト、数値、通貨、日付、<a class="t" href="#g-picklist">選択リスト</a>、<a class="t" href="#g-lookup">参照</a>、<a class="t" href="#g-md">主従</a>、<a class="t" href="#g-formula">数式</a>、<a class="t" href="#g-rollup">積み上げ集計</a>など。</li>
@@ -203,11 +370,48 @@
   <section class="s" id="storage">
     <h2>1 つの表に全部入れる：records とピボット</h2>
     <p>組織ごとにオブジェクトが違うのに、DB の構造は全組織で同じです。全てのレコードを 1 つの <code>records</code> の表に入れ、項目の値は JSONB の <code>data</code> に入れます。キーは項目の番号 <code>field_no</code>（再利用しない連番）です。</p>
-    <pre class="mermaid">flowchart LR
-  F["md_fields: x_region は field_no 12"] -.-> R["records.data: 12 は 関東"]
-  R --> P["record_index_values: field_no 12 の v_text"]
-  R --> U["record_unique_values: 一意の値"]
-  R --> RL["record_relationships: 参照と主従"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="md_fields の行が x_region は field_no 12 だと決める。records の 1 行の data には鍵 12 で関東が入る。索引の要る項目だけ、同じトランザクションで record_index_values に field_no 12、v_text 関東の行を写す">
+        <text x="20" y="34" class="v-small">md_fields（メタデータ）</text>
+        <rect x="20" y="44" width="340" height="68" rx="4" class="v-box"/>
+        <rect x="20" y="44" width="340" height="32" rx="4" class="v-box v-muted"/>
+        <rect x="20" y="76" width="90" height="36" class="v-box v-accent"/>
+        <path d="M110,44 V112 M240,44 V112" class="v-line"/>
+        <text x="65" y="65" class="v-mid v-small">field_no</text>
+        <text x="175" y="65" class="v-mid v-small">api_name</text>
+        <text x="300" y="65" class="v-mid v-small">type</text>
+        <text x="65" y="100" class="v-mid v-mono v-strong">12</text>
+        <text x="175" y="100" class="v-mid v-mono">x_region</text>
+        <text x="300" y="100" class="v-mid v-mono">text</text>
+        <text x="440" y="34" class="v-small">record_index_values（ピボット）</text>
+        <rect x="440" y="44" width="340" height="68" rx="4" class="v-box"/>
+        <rect x="440" y="44" width="340" height="32" rx="4" class="v-box v-muted"/>
+        <path d="M530,44 V112 M650,44 V112" class="v-line"/>
+        <text x="485" y="65" class="v-mid v-small">field_no</text>
+        <text x="590" y="65" class="v-mid v-small">v_text</text>
+        <text x="715" y="65" class="v-mid v-small">record_id</text>
+        <text x="485" y="100" class="v-mid v-mono">12</text>
+        <text x="590" y="100" class="v-mid">関東</text>
+        <text x="715" y="100" class="v-mid v-mono">0190…a1</text>
+        <text x="20" y="180" class="v-small">records（全組織の全レコードが 1 つの表）</text>
+        <rect x="20" y="190" width="560" height="68" rx="4" class="v-box"/>
+        <rect x="20" y="190" width="560" height="32" rx="4" class="v-box v-muted"/>
+        <path d="M130,190 V258 M250,190 V258" class="v-line"/>
+        <text x="75" y="211" class="v-mid v-small">id</text>
+        <text x="190" y="211" class="v-mid v-small">object</text>
+        <text x="415" y="211" class="v-mid v-small">data（JSONB）</text>
+        <text x="75" y="246" class="v-mid v-mono">0190…a1</text>
+        <text x="190" y="246" class="v-mid v-mono">account</text>
+        <text x="415" y="246" class="v-mid v-mono v-accent">{"12": "関東", "3": …}</text>
+        <path d="M65,112 V150 H330 V186" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <text x="200" y="142" class="v-mid v-label">鍵 12 の意味を引く</text>
+        <path d="M580,240 H610 V116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="620" y="172" class="v-label v-ok">同じ tx で写す</text>
+        <text x="400" y="296" class="v-mid v-small">索引の要る項目だけピボットへ。DB の表の形は全組織で同じ</text>
+        <text x="400" y="320" class="v-mid v-small">一意の値は record_unique_values、参照と主従は record_relationships</text>
+      </svg>
+      <figcaption>値は番号の鍵で JSONB に入れ、意味はメタデータが持つ。検索に要る項目だけ型付きの表へ写す</figcaption>
+    </figure>
     <p>JSONB の中には型付きの索引を張りにくいので、索引の要る項目だけ、型付きの<a class="t" href="#g-pivot">ピボットの表</a>へ同じトランザクションで写して引きます。本家も、型のない値の列と、型付きの索引の表という形を公開しています。値の検索が「どの索引で絞れるか」に左右されるので、問い合わせには<a class="t" href="#g-selective">選択性</a>の見積もりが要ります。</p>
     <div class="quiz" data-answer="1">
       <p class="q">ある組織が、取引先にカスタム項目 <code>x_region</code> を足しました。DB では何が起きますか？</p>
@@ -224,6 +428,41 @@
   <section class="s" id="dml">
     <h2>保存の順序（DML の手順）</h2>
     <p>レコードを 1 件保存すると、検証・自動化・集計・共有が決まった順に動きます。この順は本家の「Order of Execution」に寄せたもので、多くの設計の文書が「手順 3a」「手順 10」のように番号で参照します。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="保存の手順 1 から 13 を左から右に並べた帯。手順 1 から 12 までが 1 つの DB トランザクション。手順 7 と 8 で他のレコードを保存すると、入れ子でまた手順 1 から進む。手順 9 から 11 は最上位で 1 回だけ。手順 13 は確定の後">
+        <path d="M22,58 V48 H690 V58" class="v-line v-accent"/>
+        <text x="356" y="38" class="v-mid v-label">1 つの DB トランザクション：上限を超えたら全部巻き戻す</text>
+        <rect x="20" y="70" width="756" height="56" rx="4" class="v-box"/>
+        <rect x="272" y="70" width="84" height="56" class="v-box v-accent"/>
+        <rect x="692" y="70" width="84" height="56" class="v-box v-muted"/>
+        <path d="M104,70 V126 M188,70 V126 M272,70 V126 M356,70 V126 M440,70 V126 M524,70 V126 M608,70 V126 M692,70 V126" class="v-line"/>
+        <text x="62" y="94" class="v-mid v-mono">1–2</text>
+        <text x="62" y="114" class="v-mid v-small">検証</text>
+        <text x="146" y="94" class="v-mid v-mono">3a・3b</text>
+        <text x="146" y="114" class="v-mid v-small">前のフロー</text>
+        <text x="230" y="94" class="v-mid v-mono">4–5</text>
+        <text x="230" y="114" class="v-mid v-small">入力規則</text>
+        <text x="314" y="94" class="v-mid v-mono">6</text>
+        <text x="314" y="114" class="v-mid v-small">書く</text>
+        <text x="398" y="94" class="v-mid v-mono">7a・7b</text>
+        <text x="398" y="114" class="v-mid v-small">後のフロー</text>
+        <text x="482" y="94" class="v-mid v-mono">8</text>
+        <text x="482" y="114" class="v-mid v-small">積み上げ</text>
+        <text x="566" y="94" class="v-mid v-mono">9–11</text>
+        <text x="566" y="114" class="v-mid v-small">履歴・共有</text>
+        <text x="650" y="94" class="v-mid v-mono">12</text>
+        <text x="650" y="114" class="v-mid v-small">確定</text>
+        <text x="734" y="94" class="v-mid v-mono">13</text>
+        <text x="734" y="114" class="v-mid v-small">非同期</text>
+        <text x="146" y="150" class="v-mid v-small">同じ行だけ</text>
+        <text x="566" y="150" class="v-mid v-small v-accent">最上位で 1 回</text>
+        <text x="734" y="150" class="v-mid v-small">確定の後</text>
+        <path d="M440,126 V170 H62 V130" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <text x="270" y="192" class="v-mid v-label">他のレコードを保存 → 入れ子でまた手順 1 から</text>
+        <text x="400" y="226" class="v-mid v-small">1 つの DML は 200 件ずつの塊で、塊ごとにこの順で進む</text>
+      </svg>
+      <figcaption>手順 12 の確定までが 1 つのトランザクション。入れ子の保存も同じトランザクションの中で、もう一度最初から進む</figcaption>
+    </figure>
     <div class="stepper">
       <ol>
         <li><strong>1–2</strong>：元のレコードを読み、要求の値を当てる。権限・FLS・型・参照先を確かめる（システムの検証）。</li>
@@ -255,6 +494,37 @@
       <div data-tab="割り当て（組織ごと）"><p><a class="t" href="#g-allocation">割り当て</a>は組織ごとの 24 時間・1 時間の量です。例：API の要求は Enterprise で「100,000＋ライセンスの数 × 1,000」。有料の本番の組織は 110% まで通し、そこで 429 を返します（試用・Sandbox は 100% で止める）。値は<a class="t" href="#g-edition">エディション</a>で変わります。</p></div>
       <div data-tab="エディションとライセンス"><p>エディション（<code>starter</code>・<code>pro</code>・<code>enterprise</code>・<code>unlimited</code>・<code>developer</code>）は、割り当て・機能・カスタムオブジェクトの数・Sandbox の数を変えます。<a class="t" href="#g-license">ライセンス</a>（<code>full</code>・<code>platform</code>・<code>integration</code>）は、利用者ごとの権限の上限です。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左はガバナ制限。1 つのトランザクションで問い合わせが 100 を超え 101 本目になると、トランザクション全体を巻き戻し、フローの例外の経路でも捕まえない。右は割り当て。組織ごとの 24 時間の量で、試用と Sandbox は 100% で止め、有料の本番は 110% まで通して 429 を返す">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box"/>
+        <text x="205" y="48" class="v-mid v-title">ガバナ制限：1 トランザクション</text>
+        <text x="44" y="82" class="v-label">問い合わせの数</text>
+        <text x="329" y="82" class="v-mid v-label v-ng">101 本目</text>
+        <rect x="44" y="90" width="300" height="32" rx="4" class="v-box"/>
+        <rect x="45" y="91" width="268" height="30" class="v-box v-ok"/>
+        <rect x="314" y="91" width="29" height="30" class="v-box v-ng"/>
+        <text x="46" y="140" class="v-small">0</text>
+        <text x="313" y="140" class="v-mid v-small">100</text>
+        <path d="M336,124 V178" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="44" y="182" width="300" height="56" rx="6" class="v-box v-ng"/>
+        <text x="194" y="206" class="v-mid v-strong">トランザクション全体を巻き戻す</text>
+        <text x="194" y="226" class="v-mid v-small">フローの例外の経路でも捕まえない</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box"/>
+        <text x="595" y="48" class="v-mid v-title">割り当て：組織ごとの 24 時間</text>
+        <text x="434" y="82" class="v-label">API の要求</text>
+        <text x="753" y="82" class="v-mid v-label v-warn">110%</text>
+        <rect x="434" y="90" width="320" height="32" rx="4" class="v-box"/>
+        <rect x="435" y="91" width="289" height="30" class="v-box v-ok"/>
+        <rect x="724" y="91" width="29" height="30" class="v-box v-warn"/>
+        <text x="436" y="140" class="v-small">0%</text>
+        <text x="724" y="140" class="v-mid v-small">100%</text>
+        <text x="434" y="178" class="v-small">試用・Sandbox：100% で止める</text>
+        <text x="434" y="202" class="v-small">有料の本番：110% まで通し、超えたら 429</text>
+        <text x="434" y="236" class="v-small">例：Enterprise の API の要求は</text>
+        <text x="434" y="256" class="v-small v-mono">100,000 + ライセンス数 × 1,000</text>
+      </svg>
+      <figcaption>ガバナ制限は 1 つの処理を丸ごと止める壁、割り当ては組織の 1 日の財布。どちらも他の組織を守るための上限</figcaption>
+    </figure>
     <p>上の数は本家の公開の値に寄せた初期値で、確定の値は <a class="t" href="#g-epic">E12</a> の負荷試験で決めます。上限の正本は 1 つの登録簿にあり、CI で文書と照合します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/governor-limits.md">governor-limits.md</a> の 4 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0005-tenancy-and-governor-limits.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0042-org-allocations-fair-queuing-and-limit-info.md">ADR-0042</a>。テナントの分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
   </section>
@@ -262,13 +532,65 @@
   <section class="s" id="access">
     <h2>アクセスの 2 つの層</h2>
     <p>「誰が何を見られるか」は、<strong>オブジェクトと項目の層</strong>と、<strong>レコードの層</strong>の 2 段で決まります。両方を通ったものだけが見えます。</p>
-    <pre class="mermaid">flowchart LR
-  Q["問い合わせ"] --> O{"オブジェクトの権限<br>read があるか"}
-  O -->|"ある"| F["FLS で項目ごとに<br>読めるか確かめる"]
-  F --> R{"レコードの共有<br>この行を見てよいか"}
-  R -->|"よい"| V["見える"]
-  O -->|"ない"| N["見えない"]
-  R -->|"だめ"| N</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="商談の全レコードを表にして、東日本の営業部長から見える所を順に絞る。オブジェクトの権限で商談を読めることを確かめ、FLS で読めない列 x_margin を消し、レコードの共有で大阪の担当の行を消す。残った所だけが見える">
+        <g data-step="1">
+          <text x="520" y="38" class="v-mid v-small">見る人：東日本 営業部長　対象：商談の全レコード</text>
+          <rect x="300" y="50" width="440" height="180" rx="4" class="v-box"/>
+          <rect x="300" y="50" width="440" height="36" rx="4" class="v-box v-muted"/>
+          <path d="M410,50 V230 M520,50 V230 M630,50 V230 M300,122 H740 M300,158 H740 M300,194 H740" class="v-line"/>
+          <text x="355" y="73" class="v-mid v-small v-strong">名前</text>
+          <text x="465" y="73" class="v-mid v-small v-strong">所有者</text>
+          <text x="575" y="73" class="v-mid v-small v-strong">金額</text>
+          <text x="685" y="73" class="v-mid v-mono">x_margin</text>
+          <text x="355" y="109" class="v-mid">A 社 導入</text>
+          <text x="465" y="109" class="v-mid">東京 担当</text>
+          <text x="575" y="109" class="v-mid">300 万</text>
+          <text x="685" y="109" class="v-mid">32%</text>
+          <text x="355" y="145" class="v-mid">B 社 増設</text>
+          <text x="465" y="145" class="v-mid">仙台 担当</text>
+          <text x="575" y="145" class="v-mid">120 万</text>
+          <text x="685" y="145" class="v-mid">18%</text>
+          <text x="355" y="181" class="v-mid">C 社 更新</text>
+          <text x="465" y="181" class="v-mid">大阪 担当</text>
+          <text x="575" y="181" class="v-mid">80 万</text>
+          <text x="685" y="181" class="v-mid">25%</text>
+          <text x="355" y="217" class="v-mid">D 社 導入</text>
+          <text x="465" y="217" class="v-mid">東京 担当</text>
+          <text x="575" y="217" class="v-mid">450 万</text>
+          <text x="685" y="217" class="v-mid">40%</text>
+        </g>
+        <g data-step="2">
+          <rect x="20" y="50" width="250" height="56" rx="6" class="v-box v-ok"/>
+          <text x="145" y="74" class="v-mid v-strong">① オブジェクトの権限</text>
+          <text x="145" y="94" class="v-mid v-small">商談の read がある → 次へ</text>
+        </g>
+        <g data-step="3">
+          <rect x="20" y="137" width="250" height="56" rx="6" class="v-box v-warn"/>
+          <text x="145" y="161" class="v-mid v-strong">② 項目（FLS）</text>
+          <text x="145" y="181" class="v-mid v-small">x_margin は読めない → 無い列</text>
+          <rect x="626" y="46" width="118" height="188" rx="4" class="v-line v-ng v-dash"/>
+        </g>
+        <g data-step="4">
+          <rect x="20" y="224" width="250" height="56" rx="6" class="v-box v-warn"/>
+          <text x="145" y="248" class="v-mid v-strong">③ レコードの共有</text>
+          <text x="145" y="268" class="v-mid v-small">大阪の担当の行は見えない</text>
+          <rect x="296" y="155" width="452" height="42" rx="4" class="v-line v-ng v-dash"/>
+        </g>
+        <g data-step="5">
+          <text x="520" y="262" class="v-mid v-strong v-ok">点線の外だけが見える</text>
+          <text x="520" y="290" class="v-mid v-small">読めない列で絞ると INVALID_FIELD</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>商談の全レコードを表にしたもの。ここから、東日本の営業部長に見える所を絞っていく。</li>
+        <li>オブジェクトの権限：商談の <code>read</code> があるか。無ければ、この時点で全部見えない。</li>
+        <li>項目の層（FLS）：読めない項目 <code>x_margin</code> は、列ごと「存在しない」ものとして扱う。</li>
+        <li>レコードの層（共有）：OWD が <code>private</code> なら、ロール階層の外にいる大阪の担当の行は見えない。</li>
+        <li>両方の層を通った所だけが見える。読めない列は条件にも使えず、使えば存在しない項目と同じエラーになる。</li>
+      </ol>
+      <figcaption>項目の層は列を、レコードの層は行を削る。見えるのは両方を通った所だけ</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="オブジェクトの権限"><p>オブジェクトごとに <code>read</code>・<code>create</code>・<code>edit</code>・<code>delete</code>・<code>view_all</code>・<code>modify_all</code>。<code>view_all</code>（すべて参照）と <code>modify_all</code>（すべて変更）は、共有の設定に関わらず全レコードに届く強い権限です。</p></div>
       <div data-tab="項目（FLS）"><p><a class="t" href="#g-fls">FLS</a> は項目ごとの <code>read</code>・<code>edit</code>。読めない項目は「存在しない項目」と同じに扱い、条件・並べ替え・集計・数式・レポート・イベントのどこからも値を漏らしません。</p></div>
@@ -297,13 +619,35 @@
       <li data-frag><strong>手動の共有・チーム</strong>：レコードごとに人やグループへ与える。所有者が変わると手動の共有は消える。</li>
       <li data-frag><strong><a class="t" href="#g-implicit">暗黙の共有</a></strong>：商談を見られる人は親の取引先を読める。取引先の所有者は子を見られる。</li>
     </ol>
-    <pre class="mermaid">flowchart TB
-  CEO["社長"] --> E["東日本 営業部長"]
-  CEO --> W["西日本 営業部長"]
-  E --> T["東京 担当"]
-  E --> S["仙台 担当"]
-  W --> O["大阪 担当"]</pre>
-    <p>この木で OWD が <code>private</code> なら、東日本の営業部長は東京と仙台の担当の商談を見られますが、大阪の担当の商談は見えません。社長は全員の商談を見られます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="見える範囲は OWD から始まり、ロール階層、共有ルール、手動の共有とチーム、暗黙の共有の順に広がるだけ。none を与えて狭める道具は無い">
+        <text x="20" y="53" class="v-strong">OWD（private）</text>
+        <rect x="240" y="30" width="90" height="36" rx="4" class="v-box v-accent"/>
+        <text x="285" y="53" class="v-mid">自分の分</text>
+        <text x="20" y="101">+ ロール階層</text>
+        <rect x="240" y="78" width="90" height="36" rx="4" class="v-box v-muted"/>
+        <rect x="330" y="78" width="120" height="36" rx="4" class="v-box v-accent"/>
+        <text x="390" y="101" class="v-mid">部下の分</text>
+        <text x="20" y="149">+ 共有ルール</text>
+        <rect x="240" y="126" width="210" height="36" rx="4" class="v-box v-muted"/>
+        <rect x="450" y="126" width="120" height="36" rx="4" class="v-box v-accent"/>
+        <text x="510" y="149" class="v-mid">ルール</text>
+        <text x="20" y="197">+ 手動の共有・チーム</text>
+        <rect x="240" y="174" width="330" height="36" rx="4" class="v-box v-muted"/>
+        <rect x="570" y="174" width="100" height="36" rx="4" class="v-box v-accent"/>
+        <text x="620" y="197" class="v-mid v-small">手動・チーム</text>
+        <text x="20" y="245">+ 暗黙の共有</text>
+        <rect x="240" y="222" width="430" height="36" rx="4" class="v-box v-muted"/>
+        <rect x="670" y="222" width="100" height="36" rx="4" class="v-box v-accent"/>
+        <text x="720" y="245" class="v-mid">親・子</text>
+        <text x="20" y="303" class="v-ng v-strong">狭める？</text>
+        <rect x="240" y="280" width="200" height="36" rx="4" class="v-box v-ng"/>
+        <text x="340" y="303" class="v-mid v-small v-ng">none を与えて狭める</text>
+        <path d="M452,290 L468,306 M468,290 L452,306" class="v-cross"/>
+        <text x="482" y="303" class="v-small v-ng">その道具は無い。OWD を狭くしてから広げる</text>
+      </svg>
+      <figcaption>共有は足し算だけ。複数の付与があれば最も強いものが勝つ</figcaption>
+    </figure>
     <div class="quiz" data-answer="3">
       <p class="q">OWD が <code>public_read</code> の商談を、共有ルールで「西日本の部からは見えない」ようにできますか？</p>
       <div class="opts">
@@ -316,16 +660,99 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/sharing-and-record-access.md">sharing-and-record-access.md</a> の 4〜6 節（DT-SHR-001・002）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0014-owd-roles-groups-and-closure.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0015-sharing-reasons-and-where-they-live.md">ADR-0015</a>。</div>
   </section>
 
+  <section class="s" id="hierarchy">
+    <h2>ロール階層の例：自分の下の枝だけ</h2>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="ロール階層の木。社長の下に東日本と西日本の営業部長、東日本の下に東京と仙台の担当、西日本の下に大阪の担当。OWD が private のとき、東日本の営業部長は東京と仙台の担当の商談を見られるが、大阪の担当の商談は見えない">
+        <rect x="330" y="20" width="140" height="44" rx="6" class="v-box"/>
+        <text x="400" y="47" class="v-mid">社長</text>
+        <text x="482" y="47" class="v-small">全員の分を見られる</text>
+        <rect x="130" y="104" width="200" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="230" y="128" class="v-mid v-strong">東日本 営業部長</text>
+        <text x="230" y="148" class="v-mid v-small">見る人</text>
+        <rect x="470" y="110" width="200" height="44" rx="6" class="v-box"/>
+        <text x="570" y="137" class="v-mid">西日本 営業部長</text>
+        <rect x="40" y="210" width="130" height="44" rx="6" class="v-box v-ok"/>
+        <text x="105" y="237" class="v-mid">東京 担当</text>
+        <rect x="200" y="210" width="130" height="44" rx="6" class="v-box v-ok"/>
+        <text x="265" y="237" class="v-mid">仙台 担当</text>
+        <rect x="505" y="210" width="130" height="44" rx="6" class="v-box v-ng"/>
+        <text x="570" y="237" class="v-mid">大阪 担当</text>
+        <path d="M400,64 V84 H230 V104 M400,84 H570 V110 M230,160 V184 H105 V210 M230,184 H265 V210 M570,154 V210" class="v-line"/>
+        <text x="185" y="278" class="v-mid v-small v-ok">見える（部下の所有）</text>
+        <text x="570" y="278" class="v-mid v-small v-ng">見えない（別の枝）</text>
+      </svg>
+      <figcaption>ロール階層は「自分の下の枝」だけを広げる。隣の枝には届かない</figcaption>
+    </figure>
+    <p>この木で OWD が <code>private</code> なら、東日本の営業部長は東京と仙台の担当の商談を見られますが、大阪の担当の商談は見えません。社長は全員の商談を見られます。</p>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0014-owd-roles-groups-and-closure.md">ADR-0014</a>（ロール・グループ・閉包）。</div>
+  </section>
+
   <section class="s" id="recalc">
     <h2>事前計算・閉包・再計算・スキュー</h2>
     <p>読むたびに共有を全て計算すると、ページの表示の目安 300ms に収まりません。本家も、設定が変わった時に計算して保存しています。この設計は、何を行に持ち、何を問い合わせの時に結ぶかを分けています。</p>
-    <pre class="mermaid">stateDiagram-v2
-  [*] --> building: 管理者がルールを足す
-  building --> building: Worker が 1 万件ずつ共有の行を作る
-  building --> active: 標本の照合が合えば、バージョンを上げて切り替え
-  active --> retired: 新しいルールに置き換わる
-  retired --> [*]: Worker が古い行を消す
-  note right of building: 作っている間は古いルールで判定する</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="レコードの条件の共有ルール R を R′ に変える。v9 で R′ を building で入れ、作っている間の要求は R で判定する。Worker が 1 万件ずつ R′ の共有の行を作り、標本の照合で 1,000 件が一致したら、v10 で R′ を active、R を retired に一度に切り替える。古い行は後で消す。照合が食い違えば切り替えずに止める">
+        <g data-step="1">
+          <rect x="20" y="30" width="170" height="56" rx="6" class="v-box v-ok"/>
+          <text x="105" y="54" class="v-mid v-strong">ルール R</text>
+          <text x="105" y="74" class="v-mid v-small">active</text>
+          <rect x="20" y="140" width="170" height="44" rx="6" class="v-box"/>
+          <text x="105" y="167" class="v-mid">Worker</text>
+          <text x="220" y="128" class="v-small">record_shares（R′ の行）</text>
+          <rect x="220" y="140" width="380" height="44" rx="4" class="v-box"/>
+        </g>
+        <g data-step="2">
+          <rect x="220" y="30" width="170" height="56" rx="6" class="v-box v-warn"/>
+          <text x="305" y="54" class="v-mid v-strong">ルール R′</text>
+          <text x="305" y="74" class="v-mid v-small">building（v9）</text>
+          <rect x="220" y="256" width="380" height="44" rx="6" class="v-box v-muted"/>
+          <text x="410" y="283" class="v-mid">作っている間の要求は R で判定</text>
+        </g>
+        <g data-step="3">
+          <path d="M190,162 H216" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="221" y="141" width="227" height="42" class="v-box v-ok"/>
+          <text x="410" y="210" class="v-mid v-small">1 万件ずつ。範囲ごとにやり直せる</text>
+        </g>
+        <g data-step="4">
+          <rect x="449" y="141" width="150" height="42" class="v-box v-ok"/>
+          <path d="M600,162 H626" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="630" y="134" width="150" height="56" rx="6" class="v-box v-ok"/>
+          <text x="705" y="158" class="v-mid v-strong">標本の照合</text>
+          <text x="705" y="178" class="v-mid v-small">1,000 件が一致</text>
+        </g>
+        <g data-step="5">
+          <path d="M705,134 V90" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="715" y="118" class="v-label v-ok">v10</text>
+          <rect x="620" y="30" width="160" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="700" y="54" class="v-mid v-strong">ルール R′</text>
+          <text x="700" y="74" class="v-mid v-small">active</text>
+          <rect x="430" y="30" width="170" height="56" rx="6" class="v-box v-muted"/>
+          <text x="515" y="54" class="v-mid v-strong">ルール R</text>
+          <text x="515" y="74" class="v-mid v-small">retired</text>
+          <rect x="620" y="256" width="160" height="44" rx="6" class="v-box v-ok"/>
+          <text x="700" y="283" class="v-mid">以後は R′ で判定</text>
+        </g>
+        <g data-step="6">
+          <path d="M574,38 L590,54 M590,38 L574,54" class="v-cross"/>
+          <text x="515" y="108" class="v-mid v-small">R の行を後で消す</text>
+        </g>
+        <g data-step="7">
+          <rect x="630" y="204" width="150" height="40" rx="6" class="v-box v-ng"/>
+          <text x="705" y="229" class="v-mid v-ng">食い違えば止める</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>今はレコードの条件の共有ルール R が有効。管理者がこれを R′ に変えようとしている。</li>
+        <li>メタデータのバージョンを上げ（v9）、新しい R′ を <code>building</code> で入れる。R は <code>active</code> のまま。作っている間の要求は R で判定する。</li>
+        <li>Worker が ID の範囲（1 万件）ごとにレコードを読み、R′ の条件で共有の行を書く。範囲ごとに冪等で、止まってもやり直せる。</li>
+        <li>全ての範囲が済んだら、R′ で 1,000 件の標本の照合をする。</li>
+        <li>一致したら、1 つのバージョン（v10）で R′ を <code>active</code>、R を <code>retired</code> にする。要求はバージョンに固定されるので、新旧が混ざらない。</li>
+        <li><code>retired</code> の行を Worker が後で消す。</li>
+        <li>照合が食い違えば、切り替えずに止めて警告する。利用者は古い R のまま判定され続ける。</li>
+      </ol>
+      <figcaption>新しい共有は裏で作り切ってから一度に切り替える。途中の半端な状態は誰にも見えない</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>行に持つ（事前計算）</h3><p>レコードの条件の共有ルール・手動・チームは <code>record_shares</code> に、暗黙の親は子ごとの行に持つ。条件のルールの追加は、全レコードを評価し直す<a class="t" href="#g-recalc">再計算</a>になる。</p></div>
       <div class="card" data-frag><h3>問い合わせの時に結ぶ</h3><p>所有者・ロール階層・所有者の条件のルール・OWD は、<code>owner_id</code> と<a class="t" href="#g-closure">閉包</a>の表を結んで判定する。OWD の変更はバージョンの切り替えだけで、行を書き直さない。</p></div>
@@ -343,6 +770,29 @@
       <div data-tab="積み上げ集計"><p>主従の親に、子の件数・合計・最小・最大を持たせる項目（手順 8）。例：取引先の「成立した商談の合計金額」。子の変更から差分で直します。</p></div>
       <div data-tab="承認のプロセス"><p><a class="t" href="#g-approval">承認</a>の段（30 まで）と承認者（25 まで）を決め、申請から承認・却下・取り消しまでを状態で持ちます。申請中のレコードはロックされます。承認者にアクセスを与えません。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="200 件の塊が、フローの要素 3 つを足並みをそろえて通る。要素ごとに 1 歩と数え、合計 3 歩。1 件ずつ数えれば 600 になるが、足並みで数えて 3 歩。上限は 2,000 歩">
+        <rect x="28" y="22" width="122" height="56" rx="6" class="v-box v-muted"/>
+        <rect x="24" y="26" width="122" height="56" rx="6" class="v-box v-muted"/>
+        <rect x="20" y="30" width="122" height="56" rx="6" class="v-box v-accent"/>
+        <text x="81" y="63" class="v-mid v-strong">200 件の塊</text>
+        <path d="M150,58 H196" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="200" y="36" width="140" height="44" rx="6" class="v-box"/>
+        <text x="270" y="63" class="v-mid">決定</text>
+        <path d="M340,58 H396" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="400" y="36" width="160" height="44" rx="6" class="v-box"/>
+        <text x="480" y="63" class="v-mid">レコードの更新</text>
+        <path d="M560,58 H606" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="610" y="36" width="160" height="44" rx="6" class="v-box"/>
+        <text x="690" y="63" class="v-mid">メールの送信</text>
+        <text x="270" y="110" class="v-mid v-strong v-accent">1 歩</text>
+        <text x="480" y="110" class="v-mid v-strong v-accent">2 歩</text>
+        <text x="690" y="110" class="v-mid v-strong v-accent">3 歩</text>
+        <text x="400" y="156" class="v-mid v-small v-ng">1 件ずつ数えれば 200 × 3 = 600</text>
+        <text x="400" y="184" class="v-mid v-strong v-ok">足並みで数えて 3 歩。上限は 2,000 歩</text>
+      </svg>
+      <figcaption>200 件が 1 つの要素を通る 1 回を 1 歩と数える。大量の保存でも、歩数は要素の数で決まる</figcaption>
+    </figure>
     <p>フローの要素の実行も、ガバナ制限で数えます。200 件が同じ要素を通っても「足並みの 1 歩」を 1 と数え、2,000 歩までです。本家は要素の数の上限をなくしましたが、この設計は残します（本家との差）。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/automation-flows.md">automation-flows.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0025-flow-definition-and-bulk-engine.md">ADR-0025</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0028-approval-processes-and-record-locks.md">0028</a>。</div>
   </section>
@@ -350,13 +800,33 @@
   <section class="s" id="reports">
     <h2>画面・レポート・検索：見えない行を数えない</h2>
     <p>営業の担当者は、<a class="t" href="#g-layout">ページレイアウト</a>の画面でレコードを開き、<a class="t" href="#g-listview">リストビュー</a>で一覧を見て、レポートとダッシュボードで集計を見ます。どれも<strong>見る人の権限</strong>で毎回コンパイルします。</p>
-    <pre class="mermaid">flowchart LR
-  U["見る人"] --> C["見る人の権限で<br>毎回コンパイル"]
-  C --> Q["SQL に共有と<br>FLS の条件を付ける"]
-  Q --> R["見える行だけを<br>表示・集計する"]
-  U --> S["検索の索引で<br>候補を探す"]
-  S --> V["データ層で共有を<br>確かめ直す"]
-  V --> R2["見える行だけ返す<br>件数の合計は返さない"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="検索の索引から候補 8 件を取り、データ層で共有を確かめ直して、見える 5 件だけを返す。全 8 件中 5 件と出すと見えない 3 件の存在が漏れるので、合計件数は返さない">
+        <rect x="20" y="50" width="120" height="44" rx="6" class="v-box"/>
+        <text x="80" y="77" class="v-mid">検索の索引</text>
+        <path d="M140,72 H176" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="180" y="50" width="224" height="44" rx="4" class="v-box v-muted"/>
+        <path d="M208,50 V94 M236,50 V94 M264,50 V94 M292,50 V94 M320,50 V94 M348,50 V94 M376,50 V94" class="v-line"/>
+        <path d="M215,65 L229,79 M229,65 L215,79" class="v-cross"/>
+        <path d="M299,65 L313,79 M313,65 L299,79" class="v-cross"/>
+        <path d="M355,65 L369,79 M369,65 L355,79" class="v-cross"/>
+        <text x="292" y="116" class="v-mid v-small">候補 8 件（共有はまだ見ていない）</text>
+        <path d="M404,72 H440" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="444" y="50" width="150" height="44" rx="6" class="v-box v-accent"/>
+        <text x="519" y="77" class="v-mid">共有を確かめ直す</text>
+        <path d="M594,72 H630" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="634" y="50" width="140" height="44" rx="4" class="v-box v-ok"/>
+        <path d="M662,50 V94 M690,50 V94 M718,50 V94 M746,50 V94" class="v-line v-ok"/>
+        <text x="704" y="116" class="v-mid v-small v-ok">見える 5 件</text>
+        <rect x="20" y="150" width="370" height="80" rx="8" class="v-box v-ng"/>
+        <text x="205" y="182" class="v-mid v-strong v-ng">×「全 8 件中 5 件」</text>
+        <text x="205" y="208" class="v-mid v-small">見えない 3 件の存在が漏れる</text>
+        <rect x="410" y="150" width="370" height="80" rx="8" class="v-box v-ok"/>
+        <text x="595" y="182" class="v-mid v-strong v-ok">見える 5 件だけ</text>
+        <text x="595" y="208" class="v-mid v-small">合計件数は返さない</text>
+      </svg>
+      <figcaption>画面・レポート・検索のどれも、見えない行は 1 件として数えない。件数そのものが情報になるため</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>レイアウトは狭めるだけ。</strong>FLS で読めない項目は、レイアウトにあっても出ない。レイアウトの必須は画面の保存だけに効く。</li>
       <li data-frag><strong>レポート</strong>：表形式・サマリー・マトリックス。件数・合計・平均のどれにも、見えない行を入れない。</li>
@@ -372,19 +842,90 @@
       </div>
       <p class="why">視点の切り替えは「絞る」道具で、広げる道具になりません（DT-DSH-001）。PM が確認済みの決定です。</p>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="部長が見られる行と、部下 S が見られる行の 2 つの範囲が重なる。ダッシュボードを S の視点に切り替えたとき、集計に入るのは重なった共通部分だけ">
+        <text x="170" y="38" class="v-mid v-strong">部長が見られる行</text>
+        <text x="620" y="62" class="v-mid v-strong">S が見られる行</text>
+        <rect x="300" y="74" width="160" height="146" class="v-box v-ok"/>
+        <rect x="40" y="50" width="420" height="170" rx="10" class="v-zone"/>
+        <rect x="300" y="74" width="440" height="170" rx="10" class="v-zone"/>
+        <text x="170" y="140" class="v-mid v-small">入らない</text>
+        <text x="380" y="142" class="v-mid v-strong v-ok">集計に入る</text>
+        <text x="380" y="164" class="v-mid v-small">共通部分</text>
+        <text x="600" y="152" class="v-mid v-small">入らない</text>
+        <text x="600" y="174" class="v-mid v-small">（部長に広げない）</text>
+        <text x="400" y="274" class="v-mid v-small">視点の切り替えは絞る道具。広げる道具にしない（DT-DSH-001）</text>
+      </svg>
+      <figcaption>他人の視点を借りても、自分が見られない行は 1 行も増えない</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0029-report-execution-on-reader-per-viewer.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0030-dashboards-viewer-intersection-and-subscriptions.md">ADR-0030</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0023-layouts-and-record-page-composition.md">ADR-0023</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0032-search-permission-post-filter.md">ADR-0032</a>。</div>
   </section>
 
   <section class="s" id="integrations">
     <h2>API・一括・変更のイベント・Webhook</h2>
     <p>CRM は、基幹システム・名刺管理・MA（マーケティングの自動化）とつながって使われます。連携の道具は 4 つです。</p>
-    <pre class="mermaid">flowchart LR
-  EXT["基幹・名刺管理・MA"] -->|"REST API"| SF["Salesforce"]
-  EXT -->|"一括の API<br>200 行ずつ"| SF
-  SF -->|"確定の順に書く"| EV["変更のイベントのログ<br>3 日持つ"]
-  EV -->|"replay_id から<br>取り直せる"| SUB["購読者"]
-  EV --> WH["Webhook の送信<br>本番と別の送信の網"]
-  WH -->|"署名付き"| OUT["外のサーバー"]</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="保存の確定が outbox を通って Relay に渡り、Relay が確定の順に replay_id を付けてログに書く。購読者は 104 まで読んで止まり、after=104 で続きから読み直す。3 日を超えて止まると 410 REPLAY_ID_EXPIRED になり、一括の問い合わせで全件を取り直す">
+        <g data-step="1">
+          <rect x="20" y="32" width="130" height="44" rx="6" class="v-box"/>
+          <text x="85" y="59" class="v-mid">保存の確定</text>
+          <rect x="210" y="32" width="120" height="44" rx="6" class="v-box"/>
+          <text x="270" y="59" class="v-mid">Relay</text>
+          <text x="580" y="22" class="v-mid v-small">変更のイベントのログ（3 日持つ）</text>
+          <rect x="380" y="32" width="400" height="44" rx="4" class="v-box v-accent"/>
+          <path d="M430,32 V76 M480,32 V76 M530,32 V76 M580,32 V76 M630,32 V76 M680,32 V76 M730,32 V76" class="v-line"/>
+          <text x="405" y="59" class="v-mid v-mono">101</text>
+          <text x="455" y="59" class="v-mid v-mono">102</text>
+          <text x="505" y="59" class="v-mid v-mono">103</text>
+          <text x="555" y="59" class="v-mid v-mono">104</text>
+          <text x="605" y="59" class="v-mid v-mono">105</text>
+          <text x="655" y="59" class="v-mid v-mono">106</text>
+          <text x="705" y="59" class="v-mid v-mono">107</text>
+          <text x="755" y="59" class="v-mid v-mono">108</text>
+          <rect x="380" y="200" width="170" height="56" rx="6" class="v-box"/>
+          <text x="465" y="224" class="v-mid v-strong">購読者</text>
+          <text x="465" y="244" class="v-mid v-small">replay_id を覚える</text>
+        </g>
+        <g data-step="2">
+          <path d="M150,54 H206" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="180" y="46" class="v-mid v-label">outbox</text>
+        </g>
+        <g data-step="3">
+          <path d="M330,54 H376" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="355" y="100" class="v-mid v-label">replay_id を付ける</text>
+        </g>
+        <g data-step="4">
+          <path d="M465,80 V196" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="475" y="130" class="v-label">104 まで読む</text>
+        </g>
+        <g data-step="5">
+          <path d="M457,162 L473,178 M473,162 L457,178" class="v-cross"/>
+          <text x="447" y="175" class="v-end v-label v-ng">止まる</text>
+        </g>
+        <g data-step="6">
+          <path d="M550,228 H605 V80" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="615" y="150" class="v-label v-ok">after=104 で続きから</text>
+        </g>
+        <g data-step="7">
+          <rect x="20" y="130" width="300" height="56" rx="6" class="v-box v-ng"/>
+          <text x="170" y="154" class="v-mid v-strong">3 日を超えて止まった</text>
+          <text x="170" y="174" class="v-mid v-mono v-ng">410 REPLAY_ID_EXPIRED</text>
+          <path d="M170,186 V218" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="20" y="222" width="300" height="44" rx="6" class="v-box v-ok"/>
+          <text x="170" y="249" class="v-mid">一括の問い合わせで全件を取り直す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>保存の確定、Relay、変更のイベントのログ、購読者。ログは 3 日分を持つ。</li>
+        <li>保存は、同じトランザクションで outbox に行を書く。確定の後に Relay が読む。</li>
+        <li>Relay が、組織の中で確定の順に増える <code>replay_id</code> を付けてログに書く。レコードごとの順序が守られる。</li>
+        <li>購読者は SSE か取り出しの API で 104 まで読み、最後の <code>replay_id</code> を覚える。</li>
+        <li>購読者が落ちて止まる。その間もログは書かれ続ける。</li>
+        <li>戻ったら <code>after=104</code> を指定して 105 から読み直す。少なくとも 1 回届くので、<code>event_id</code> で重複を捨てる。</li>
+        <li>3 日を超えて止まると、104 はもうログに無い。410 <code>REPLAY_ID_EXPIRED</code> を受け、一括の問い合わせで全件を同期し直す。</li>
+      </ol>
+      <figcaption>購読者は自分の位置を覚えていれば、3 日の中ならどこからでも続きを取れる</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>REST API と問い合わせの言語</h3><p>レコードの CRUD と、SQL に寄せた独自の問い合わせの言語。親へは <code>account.name</code> のようにドットでたどる。</p></div>
       <div class="card" data-frag><h3><a class="t" href="#g-bulk">一括の API</a></h3><p>大量の登録・更新・削除・問い合わせのジョブ。200 行ずつ処理し、行ごとに成否を返す（部分の成功）。<a class="t" href="#g-upsert">upsert</a> は<a class="t" href="#g-extid">外部 ID</a> で既存を探す。</p></div>
@@ -405,6 +946,37 @@
       <tr><td><code>partial</code></td><td>メタデータ＋選んだデータの標本（伏せる）</td><td>5GB</td><td>5 日</td></tr>
       <tr><td><code>full</code></td><td>メタデータ＋全てのデータ（伏せる）</td><td>本番と同じ</td><td>29 日</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="Sandbox で作った変更を、検証だけの実行で調べ、全部か無しかでデプロイする。本番のバージョンは v7 から v8 に上がる。戻すときは v8 から v7 に巻き戻さず、逆の差分を当てた v9 を作る。v9 の中身は v7 と同じ">
+        <rect x="20" y="30" width="160" height="56" rx="6" class="v-box"/>
+        <text x="100" y="54" class="v-mid v-strong">Sandbox</text>
+        <text x="100" y="74" class="v-mid v-small">別の組織で作る</text>
+        <path d="M180,58 H246" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="250" y="30" width="190" height="56" rx="6" class="v-box v-accent"/>
+        <text x="345" y="54" class="v-mid v-strong">検証だけの実行</text>
+        <text x="345" y="74" class="v-mid v-small">本番は一切変えない</text>
+        <path d="M440,58 H506" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="510" y="30" width="270" height="56" rx="6" class="v-box v-ok"/>
+        <text x="645" y="54" class="v-mid v-strong">デプロイ（全部か無しか）</text>
+        <text x="645" y="74" class="v-mid v-small">途中で失敗すれば何も変わらない</text>
+        <text x="20" y="197" class="v-small">本番のバージョン</text>
+        <rect x="200" y="170" width="120" height="44" rx="6" class="v-box"/>
+        <text x="260" y="197" class="v-mid v-mono">v7</text>
+        <rect x="400" y="170" width="120" height="44" rx="6" class="v-box v-ok"/>
+        <text x="460" y="197" class="v-mid v-mono">v8</text>
+        <rect x="600" y="164" width="170" height="56" rx="6" class="v-box v-accent"/>
+        <text x="685" y="188" class="v-mid v-mono">v9（戻し）</text>
+        <text x="685" y="208" class="v-mid v-small">中身は v7 と同じ</text>
+        <path d="M460,86 V166" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M320,192 H396" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M520,192 H596" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="558" y="184" class="v-mid v-label">逆の差分</text>
+        <path d="M460,214 V246 H260 V218" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+        <path d="M352,238 L368,254 M368,238 L352,254" class="v-cross"/>
+        <text x="360" y="276" class="v-mid v-small v-ng">バージョンを巻き戻すことはしない</text>
+      </svg>
+      <figcaption>本番のバージョンは前にしか進まない。戻しも「新しいデプロイ」として履歴に残る</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>検証だけの実行</strong>：本番を一切変えずに、差分・型・依存・データへの影響を調べて計画を作る。</li>
       <li data-frag><strong>全部か無しか</strong>：計画を 1 つのバージョンで当てる。途中で失敗すれば何も変わらない。</li>
@@ -422,6 +994,35 @@
       <li data-frag><strong>特定電子メール法</strong>：MVP の後の一括のメールでの同意の記録と送信者の表示（L8）。</li>
       <li data-frag><strong>保持と削除</strong>：監査の履歴の日数、本人の削除の請求、解約時の返却と削除（L5・L7）、データの所在（L6）。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="本システムが持つ取引先責任者とリードの個人データの流れと、法令の論点の番号。組織からの預かりは L1、外国の事業者への提供は L2、Sandbox への複製は L3、Web のフォームや BCC での取り込みは L4、保持と削除と所在は L5 から L7。全て法務の確認待ち">
+        <rect x="290" y="112" width="220" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="400" y="136" class="v-mid v-strong">本システム</text>
+        <text x="400" y="156" class="v-mid v-small">取引先責任者・リードの個人データ</text>
+        <rect x="20" y="112" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="120" y="136" class="v-mid v-strong">L1 組織からの預かり</text>
+        <text x="120" y="156" class="v-mid v-small">委託として扱うか</text>
+        <rect x="580" y="20" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="680" y="44" class="v-mid v-strong">L2 外国への提供</text>
+        <text x="680" y="64" class="v-mid v-small">メール・Webhook・IdP</text>
+        <rect x="580" y="112" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="680" y="136" class="v-mid v-strong">L3 Sandbox へ複製</text>
+        <text x="680" y="156" class="v-mid v-small">マスキングを必須にするか</text>
+        <rect x="580" y="204" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="680" y="228" class="v-mid v-strong">L4 フォーム・BCC</text>
+        <text x="680" y="248" class="v-mid v-small">電気通信事業法</text>
+        <rect x="20" y="204" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="120" y="228" class="v-mid v-strong">L5〜L7 保持・削除</text>
+        <text x="120" y="248" class="v-mid v-small">本人の請求・解約・所在</text>
+        <path d="M220,140 H286" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M510,126 L576,58" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M510,140 H576" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M580,226 L514,160" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,226 L290,168" class="v-line v-dash"/>
+        <text x="400" y="294" class="v-mid v-strong v-warn">全て法務の確認待ち。どの結論にも対応できる形にしてある</text>
+      </svg>
+      <figcaption>個人データが出入りする口ごとに、法令の論点が 1 つずつある</figcaption>
+    </figure>
     <div class="callout warn"><span class="label">法務の確認待ち</span>L1〜L13 は全て確認待ちです。確認が済むまで、intent の表に挙げた spec（E2 の組織の作成、E5 の取引先責任者とリード、E8 の Webhook、E10 のデータを含む Sandbox など）を承認しません。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a> の「法務の確認待ち」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/security.md">security.md</a> の 6・7・11 節。</div>
   </section>
@@ -429,6 +1030,25 @@
   <section class="s" id="datamodel">
     <h2>データモデルの読み方</h2>
     <p>全部で 171 表ありますが、核は次の数個です。組織の表は、主キーと全ての索引の先頭に <code>org_id</code> を持ち、レコードの系の表は主キーの末尾に <code>shard_no</code>（256 の論理シャードの番号）を持ちます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 170" role="img" aria-label="records の主キーは org_id、object_id、id、shard_no の順。先頭の org_id で組織に絞り、全ての索引も org_id で始まる。末尾の shard_no は 256 の論理シャードの番号で、分割の列">
+        <text x="410" y="34" class="v-mid v-small v-strong">records の主キー</text>
+        <rect x="90" y="50" width="640" height="44" rx="4" class="v-box"/>
+        <rect x="90" y="50" width="160" height="44" rx="4" class="v-box v-accent"/>
+        <rect x="570" y="50" width="160" height="44" rx="4" class="v-box v-warn"/>
+        <path d="M250,50 V94 M410,50 V94 M570,50 V94" class="v-line"/>
+        <text x="170" y="77" class="v-mid v-mono">org_id</text>
+        <text x="330" y="77" class="v-mid v-mono">object_id</text>
+        <text x="490" y="77" class="v-mid v-mono">id</text>
+        <text x="650" y="77" class="v-mid v-mono">shard_no</text>
+        <text x="170" y="122" class="v-mid v-small v-accent">先頭：組織で絞る</text>
+        <text x="170" y="142" class="v-mid v-small">全ての索引も先頭に</text>
+        <text x="490" y="122" class="v-mid v-small">UUIDv7</text>
+        <text x="650" y="122" class="v-mid v-small v-warn">末尾：分割の列</text>
+        <text x="650" y="142" class="v-mid v-small">256 の論理シャード</text>
+      </svg>
+      <figcaption>組織の表は org_id で始まり、レコードの系の表は shard_no で終わる。この 2 つを押さえれば主キーが読める</figcaption>
+    </figure>
     <p>まず <code>orgs</code>・<code>md_objects</code>・<code>records</code> の 3 つの表から見てください。全てのレコードが <code>records</code> の 1 つの表に入ります。</p>
     <pre class="mermaid">erDiagram
   orgs ||--o{ users : "has"
@@ -582,6 +1202,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

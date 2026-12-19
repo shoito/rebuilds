@@ -23,7 +23,7 @@
 <meta name="description" content="Linear の再構築の設計の文書を読む前に知っておくとよい、課題管理とローカルファーストの同期の概念・用語・決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -125,6 +125,27 @@
       <li data-frag><strong>ID は別にある</strong>：イシューの本当の ID は、クライアントが振る UUIDv7 です（<a href="../../../../docs/primer/index.html#ids">共通の資料</a>）。サーバーを待たずに、作ったイシューへの参照を作れます。チームを移ると番号は振り直され、古い識別子は別名として残ります。</li>
       <li data-frag><strong>公開と非公開のチーム</strong>：公開のチームはワークスペースの全メンバーが見て参加できます。<a class="t" href="#g-private">非公開のチーム</a>は、そのチームのメンバーだけが中身を見られます。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 226" role="img" aria-label="1 つのイシューの呼び名の変化。作った直後は ENG-… と仮に出し、Writer が確定すると ENG-123 になる。チームを移ると OPS-45 に振り直し、ENG-123 は別名として残る。クライアントが振った UUIDv7 の ID は、最初から最後まで変わらない">
+        <rect x="20" y="20" width="230" height="150" rx="8" class="v-box v-muted"/>
+        <text x="135" y="46" class="v-small v-mid">作った直後（未確定）</text>
+        <text x="135" y="92" class="v-title v-mid">ENG-…</text>
+        <text x="135" y="128" class="v-small v-mid">番号はまだない</text>
+        <rect x="285" y="20" width="230" height="150" rx="8" class="v-box v-ok v-strong"/>
+        <text x="400" y="46" class="v-small v-mid">Writer が確定</text>
+        <text x="400" y="92" class="v-title v-mid">ENG-123</text>
+        <text x="400" y="128" class="v-small v-mid">チームごとの連番を振る</text>
+        <rect x="550" y="20" width="230" height="150" rx="8" class="v-box"/>
+        <text x="665" y="46" class="v-small v-mid">別のチームへ移す</text>
+        <text x="665" y="92" class="v-title v-mid">OPS-45</text>
+        <text x="665" y="128" class="v-small v-mid">ENG-123 は別名で残る</text>
+        <path d="M250,95 H281" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M515,95 H546" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M20,196 H780" class="v-line v-accent v-thick"/>
+        <text x="400" y="216" class="v-mono v-mid v-accent">id = 0190f3a2-…（UUIDv7。クライアントが振り、ずっと同じ）</text>
+      </svg>
+      <figcaption>人が読む識別子は変わりうる。参照に使う ID は、クライアントが最初に振った UUIDv7 で、変わらない</figcaption>
+    </figure>
     <table>
       <tr><th>ロール</th><th>できること（概要）</th></tr>
       <tr><td><code>owner</code></td><td>管理者のすべてに加えて、請求・セキュリティの設定・ワークスペースの削除</td></tr>
@@ -138,10 +159,35 @@
   <section class="s" id="workflow">
     <h2>イシューのワークフローと属性</h2>
     <p>各チームは、イシューの<a class="t" href="#g-state">状態</a>を自分で定義します（「In Review」など）。ただし、どの状態も決まった<strong>種類</strong>のどれかに属し、種類の順は変えられません。集計や自動化は、名前ではなく種類で判断します。</p>
-    <pre class="mermaid">flowchart LR
-  T[triage] --> B[backlog] --> U[unstarted] --> S[started] --> C[completed]
-  S --> X[canceled]
-  D["duplicate（システムだけが付ける）"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="状態の種類が左から triage、backlog、unstarted、started、completed、canceled の順に並ぶ。各種類の中に、チームが決めた状態の名前が入る。例えば started には In Progress と In Review。duplicate はシステムだけが付ける">
+        <path d="M20,30 H776" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="400" y="22" class="v-label v-mid">種類の順は固定（集計と自動化は種類で判断）</text>
+        <rect x="20" y="50" width="118" height="120" rx="6" class="v-box v-muted"/>
+        <text x="79" y="74" class="v-mono v-mid v-strong">triage</text>
+        <text x="79" y="114" class="v-small v-mid">Triage</text>
+        <rect x="148" y="50" width="118" height="120" rx="6" class="v-box v-muted"/>
+        <text x="207" y="74" class="v-mono v-mid v-strong">backlog</text>
+        <text x="207" y="114" class="v-small v-mid">Backlog</text>
+        <rect x="276" y="50" width="118" height="120" rx="6" class="v-box "/>
+        <text x="335" y="74" class="v-mono v-mid v-strong">unstarted</text>
+        <text x="335" y="114" class="v-small v-mid">Todo</text>
+        <rect x="404" y="50" width="118" height="120" rx="6" class="v-box v-accent"/>
+        <text x="463" y="74" class="v-mono v-mid v-strong">started</text>
+        <text x="463" y="114" class="v-small v-mid">In Progress</text>
+        <text x="463" y="138" class="v-small v-mid">In Review</text>
+        <rect x="532" y="50" width="118" height="120" rx="6" class="v-box v-ok"/>
+        <text x="591" y="74" class="v-mono v-mid v-strong">completed</text>
+        <text x="591" y="114" class="v-small v-mid">Done</text>
+        <rect x="660" y="50" width="118" height="120" rx="6" class="v-box v-muted"/>
+        <text x="719" y="74" class="v-mono v-mid v-strong">canceled</text>
+        <text x="719" y="114" class="v-small v-mid">Canceled</text>
+        <rect x="532" y="186" width="246" height="44" rx="6" class="v-box v-warn"/>
+        <text x="655" y="213" class="v-mid"><tspan class="v-mono">duplicate</tspan>（システムだけ）</text>
+        <text x="20" y="206" class="v-small">箱の中はチームが決める名前の例</text>
+      </svg>
+      <figcaption>名前はチームごとに自由、種類は全チーム共通。だから「完了の件数」はどのチームでも同じ式で数えられる</figcaption>
+    </figure>
     <p>状態はどこからどこへも移せます。例外は 2 つで、<code>duplicate</code> へは「重複の関連を作る」操作でだけ入り、<a class="t" href="#g-triage">Triage</a> は連携やチーム外の人が作ったイシューの受け皿です。削除は 30 日の<a class="t" href="#g-trash">ゴミ箱</a>で、すぐには消えません。</p>
     <div class="tabs">
       <div data-tab="優先度"><p>なし・Urgent・High・Medium・Low の 5 つ。並べ替えでは「なし」が最後です。Urgent にすると担当に通知し、メールでも知らせます。</p></div>
@@ -155,11 +201,30 @@
   <section class="s" id="cycles">
     <h2>サイクル：チームの短い期間</h2>
     <p><a class="t" href="#g-cycle">サイクル</a>はスクラムのスプリントにあたる、チームごとの 1〜8 週の期間です。決めた曜日から自動で繰り返し、先のサイクルを最大 15 個まで用意します。サイクルの間に任意の<a class="t" href="#g-cooldown">クールダウン</a>を置けます。クールダウンにはイシューを割り当てられません。</p>
-    <pre class="mermaid">flowchart LR
-  C1["サイクル 1<br>(1〜8 週)"] --> CD["クールダウン<br>(任意)"]
-  CD --> C2["サイクル 2"]
-  U["未完了<br>(unstarted・started)"] -- "繰り越し" --> C2
-  TB["Triage・Backlog"] -- "元のサイクルに残る" --> C1</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 266" role="img" aria-label="時間の順にサイクル 1、任意のクールダウン、サイクル 2 が並ぶ。サイクル 1 の未完了のうち unstarted と started のイシューは、次のサイクルの始まりにサイクル 2 へ繰り越す。Triage と Backlog のイシューは元のサイクルに残る">
+        <rect x="20" y="30" width="300" height="56" rx="6" class="v-box v-accent"/>
+        <text x="170" y="54" class="v-mid">サイクル 1</text>
+        <text x="170" y="74" class="v-small v-mid">1〜8 週</text>
+        <rect x="330" y="30" width="120" height="56" rx="6" class="v-zone"/>
+        <text x="390" y="54" class="v-small v-mid">クールダウン</text>
+        <text x="390" y="74" class="v-small v-mid">割り当てなし</text>
+        <rect x="460" y="30" width="320" height="56" rx="6" class="v-box v-accent"/>
+        <text x="620" y="54" class="v-mid">サイクル 2</text>
+        <text x="620" y="74" class="v-small v-mid">決めた曜日から自動で</text>
+        <rect x="40" y="120" width="260" height="44" rx="6" class="v-box"/>
+        <text x="170" y="147" class="v-mid"><tspan class="v-mono">unstarted</tspan>・<tspan class="v-mono">started</tspan></text>
+        <rect x="480" y="120" width="280" height="44" rx="6" class="v-box v-ok"/>
+        <text x="620" y="147" class="v-mid">次のサイクルで続ける</text>
+        <path d="M300,142 H476" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="390" y="134" class="v-label v-mid v-ok">繰り越し</text>
+        <rect x="40" y="186" width="260" height="44" rx="6" class="v-box v-muted"/>
+        <text x="170" y="213" class="v-mid">Triage・Backlog</text>
+        <text x="320" y="213" class="v-small">元のサイクルに残る（まだ計画していない）</text>
+        <text x="20" y="254" class="v-small">境界は、チームのタイムゾーンの 0:00 で決まる</text>
+      </svg>
+      <figcaption>終わったサイクルから移るのは「手を付ける予定のもの」だけ。繰り越しは次のサイクルの始まりに行う</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>境界はチームのタイムゾーンで決まる。</strong>同じワークスペースでも、東京のチームとロンドンのチームでは、サイクルの始まりの時刻が違います。</li>
       <li data-frag><strong><a class="t" href="#g-rollover">繰り越し</a></strong>：サイクルが終わると、未完了のイシューは次のサイクルへ自動で移ります。</li>
@@ -188,18 +253,54 @@
       <tr><td>canceled・duplicate・ゴミ箱</td><td>入らない</td><td>—</td></tr>
     </table>
     <p>進捗は「(完了の点 + 着手中の点 ÷ 4) ÷ 範囲の点」で、サイクルの成功の割合と同じ数え方です。点は見積もりの値です。見積もりのないイシューは、チームの設定により 1 点か 0 点と数えます。進捗は<strong>チームごとの行</strong>に分けて持ちます。プロジェクトが非公開のチームにまたがると、そのチームの件数を、他のチームの人に見せてはいけないからです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 196" role="img" aria-label="範囲 10 点の進捗の棒。完了の 5 点は 1 点ずつ満たし、着手中の 4 点は 4 分の 1 ずつ満たし、手つかずの 1 点は空。合計 6 点で、進捗は 60%。canceled、duplicate、ゴミ箱のイシューは範囲に入らない">
+        <text x="20" y="87" class="v-small">範囲 10 点</text>
+        <text x="270" y="48" class="v-label v-mid v-ok">完了 5（1 ずつ）</text>
+        <text x="540" y="48" class="v-label v-mid">着手中 4（1/4 ずつ）</text>
+        <text x="690" y="48" class="v-label v-mid">手つかず 1</text>
+        <rect x="120" y="60" width="600" height="44" rx="4" class="v-box"/>
+        <rect x="120" y="60" width="300" height="44" rx="4" class="v-box v-ok"/>
+        <rect x="420" y="60" width="15" height="44" class="v-box v-ok"/>
+        <rect x="480" y="60" width="15" height="44" class="v-box v-ok"/>
+        <rect x="540" y="60" width="15" height="44" class="v-box v-ok"/>
+        <rect x="600" y="60" width="15" height="44" class="v-box v-ok"/>
+        <path d="M180,60 V104 M240,60 V104 M300,60 V104 M360,60 V104 M420,60 V104 M480,60 V104 M540,60 V104 M600,60 V104 M660,60 V104" class="v-line"/>
+        <text x="420" y="146" class="v-title v-mid">(5 + 4 ÷ 4) ÷ 10 = 60%</text>
+        <text x="420" y="178" class="v-small v-mid">canceled・duplicate・ゴミ箱は範囲に入らない。点は見積もりの値</text>
+      </svg>
+      <figcaption>着手中は 4 分の 1 と数える。サイクルの成功の割合も、プロジェクトの進捗も同じ式</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/cycles-and-projects.md">cycles-and-projects.md</a> の 3・5〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0027-progress-stats-per-team-via-derive.md">ADR-0027</a>。</div>
   </section>
 
   <section class="s" id="localfirst">
     <h2>ローカルファーストとは</h2>
     <p>この題材の核です。<a class="t" href="#g-localfirst">ローカルファースト</a>では、ワークスペースのデータを端末の DB に持ち、画面はそれを読みます。</p>
-    <pre class="mermaid">flowchart LR
-  U["操作"] --> L["手元のモデル<br>(すぐ描く)"]
-  L -- "後で送る" --> S["サーバー<br>(1 本の順序で確定)"]
-  S -- "差分" --> L
-  S -- "差分" --> O["他の人の手元"]</pre>
-    <div class="compare">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="上はよくある Web アプリの時間の流れ。入力の後、API の応答を数百 ms 待ってから描く。下はローカルファースト。入力の直後に手元のモデルに当てて 50ms 以内に描き、サーバーへの送信と確定は裏で行う">
+        <text x="20" y="77" class="v-small">よくある Web</text>
+        <rect x="120" y="50" width="70" height="44" rx="6" class="v-box"/>
+        <text x="155" y="77" class="v-mid">入力</text>
+        <rect x="190" y="50" width="380" height="44" rx="6" class="v-box v-ng"/>
+        <text x="380" y="77" class="v-mid v-ng">API の応答を待つ（数百 ms）</text>
+        <rect x="570" y="50" width="80" height="44" rx="6" class="v-box v-accent"/>
+        <text x="610" y="77" class="v-mid">描く</text>
+        <text x="20" y="157" class="v-small">ローカル</text>
+        <text x="20" y="175" class="v-small">ファースト</text>
+        <rect x="120" y="130" width="70" height="44" rx="6" class="v-box"/>
+        <text x="155" y="157" class="v-mid">入力</text>
+        <rect x="190" y="130" width="80" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="230" y="157" class="v-mid">描く</text>
+        <rect x="280" y="130" width="420" height="44" rx="6" class="v-box v-muted"/>
+        <text x="490" y="157" class="v-mid">裏で送り、サーバーが 1 本の順序で確定</text>
+        <text x="230" y="194" class="v-small v-mid v-ok">p99 50ms</text>
+        <path d="M120,214 H776" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="760" y="206" class="v-small v-end">時間</text>
+      </svg>
+      <figcaption>ローカルファーストは「描く」と「確定」を切り離す。画面は手元のモデルで先に変わり、正本はサーバーの順序のまま</figcaption>
+    </figure>
+    <div class="compare doc-only">
       <div class="bad" data-frag><h3>よくある Web アプリ</h3><p>操作 → API に送る → 応答を待つ → 描く。数百ミリ秒かかり、回線が切れると何もできない。他の人の変更は再読み込みまで見えない。</p></div>
       <div class="good" data-frag><h3>ローカルファースト</h3><p>操作 → 手元のモデルに<a class="t" href="#g-optimistic">楽観的に</a>当てて描く → 後で送る。サーバーが順序を決めて確定し、他の人の変更は<a class="t" href="#g-delta">差分</a>で届く。</p></div>
     </div>
@@ -219,12 +320,31 @@
   <section class="s" id="syncid">
     <h2>sync_id：ワークスペースの 1 本の順序</h2>
     <p>サーバーは、ワークスペースの中の<strong>すべての変更</strong>に、1 つずつ増える番号 <a class="t" href="#g-syncid"><code>sync_id</code></a> を欠けなく振ります。クライアントの手元のバージョンは「どの <code>sync_id</code> まで当てたか」の 1 つの数（<code>L</code>）で表せます。</p>
-    <pre class="mermaid">flowchart LR
-  A1["101<br>公開のチーム"] --> A2["102<br>非公開のチーム"] --> A3["103<br>公開のチーム"]
-  A3 -- "見てよいものだけに絞る" --> P["届く差分<br>from 100 to 103<br>中身は 101 と 103"]
-  P --> L["手元の L が 103 になる"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 262" role="img" aria-label="サーバーのログに sync_id 101（公開のチーム）、102（非公開のチーム）、103（公開のチーム）が並ぶ。非公開のチームのメンバーでない人には、from 100 to 103 の範囲で、中身は 101 と 103 の差分が届く。102 は送らないが、範囲が欠けのないことを示すので、手元の L は 100 から 103 になる">
+        <text x="20" y="57" class="v-small">サーバーのログ</text>
+        <rect x="200" y="30" width="160" height="56" rx="6" class="v-box"/>
+        <text x="280" y="54" class="v-mono v-mid">101</text>
+        <text x="280" y="74" class="v-small v-mid">公開のチーム</text>
+        <rect x="360" y="30" width="160" height="56" rx="6" class="v-box v-muted"/>
+        <text x="440" y="54" class="v-mono v-mid">102</text>
+        <text x="440" y="74" class="v-small v-mid">非公開のチーム</text>
+        <rect x="520" y="30" width="160" height="56" rx="6" class="v-box"/>
+        <text x="600" y="54" class="v-mono v-mid">103</text>
+        <text x="600" y="74" class="v-small v-mid">公開のチーム</text>
+        <path d="M280,86 V150" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M600,86 V150" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M440,86 V112" class="v-line v-dash"/>
+        <path d="M432,114 L448,130 M448,114 L432,130" class="v-cross"/>
+        <text x="20" y="181" class="v-small">届く差分</text>
+        <rect x="200" y="154" width="480" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="440" y="178" class="v-mono v-mid">{from: 100, to: 103}</text>
+        <text x="440" y="198" class="v-small v-mid">中身は 101 と 103。「(100, 103] で見てよいのはこれで全部」</text>
+        <text x="440" y="244" class="v-mid">手元の <tspan class="v-mono">L</tspan>：100 → 103</text>
+      </svg>
+      <figcaption>番号は飛んでも、範囲が「欠けがない」ことを証明する。受け手は範囲がつながっているかだけを見ればよい</figcaption>
+    </figure>
     <ul>
-      <li data-frag><strong>なぜ DB のシーケンスを使わないか。</strong>シーケンスは、番号の順とコミットの順がずれます。たとえば 101 を取った書き込みより先に、102 を取った書き込みがコミットすると、「100 より後」を読んだ人は 102 だけを見て <code>L</code> を 102 にし、後からコミットした 101 を取りこぼします。ワークスペースの行をロックして数を増やすと、番号の順とコミットの順が一致します。代わりに、1 ワークスペースの書き込みは直列になります（上限の見込みは 1 秒 300 変更。E2 の PoC で確かめる）。</li>
       <li data-frag><strong>絞ると番号が飛ぶ。</strong>非公開のチームの変更は、見てよくない人に送りません。すると受け手から見た番号は飛び飛びになり、番号の連続では欠けを判定できません。</li>
       <li data-frag><strong>そこで<a class="t" href="#g-rangeproof">範囲の証明</a>。</strong>差分は <code>{from: a, to: b}</code> の形で送り、「(a, b] のうち、あなたが見てよい変更はこれで全部」を表します。中身が 0 件の範囲も知らせます。</li>
     </ul>
@@ -240,11 +360,111 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0007-sync-actions-and-range-proof-deltas.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 7 節（<code>sync_actions</code>、Gateway での絞り込み、欠けの検出）。</div>
   </section>
 
+  <section class="s" id="syncorder">
+    <h2>なぜ DB のシーケンスで番号を振らないか</h2>
+    <p>シーケンスは、番号の順とコミットの順がずれます。たとえば 101 を取った書き込みより先に、102 を取った書き込みがコミットすると、「100 より後」を読んだ人は 102 だけを見て <code>L</code> を 102 にし、後からコミットした 101 を取りこぼします。ワークスペースの行をロックして数を増やすと、番号の順とコミットの順が一致します。代わりに、1 ワークスペースの書き込みは直列になります（上限の見込みは 1 秒 300 変更。E2 の PoC で確かめる）。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 296" role="img" aria-label="DB のシーケンスで番号を振る場合の失敗。書き込み A が 101 を取り、まだコミットしない。書き込み B が 102 を取って先にコミットする。読み手は 100 より後を読み、102 を見て L を 102 にする。その後 A が 101 をコミットするが、101 は L 以下なので読まれず、取りこぼす。ワークスペースの行をロックして数を増やせば、番号の順とコミットの順が一致する">
+        <g data-step="1">
+          <rect x="20" y="40" width="150" height="44" rx="6" class="v-box"/>
+          <text x="95" y="67" class="v-mid">書き込み A</text>
+          <rect x="20" y="130" width="150" height="44" rx="6" class="v-box"/>
+          <text x="95" y="157" class="v-mid">書き込み B</text>
+          <rect x="230" y="20" width="320" height="190" rx="8" class="v-zone"/>
+          <text x="246" y="42" class="v-small">DB（シーケンスで番号を取る）</text>
+          <rect x="600" y="40" width="180" height="56" rx="6" class="v-box"/>
+          <text x="690" y="64" class="v-mid">読み手</text>
+          <text x="690" y="84" class="v-mono v-mid">L = 100</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,62 L256,76" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="260" y="60" width="110" height="40" rx="6" class="v-line v-dash"/>
+          <text x="315" y="85" class="v-small v-mid">101 未コミット</text>
+        </g>
+        <g data-step="3">
+          <path d="M170,150 L406,96" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="410" y="60" width="110" height="40" rx="6" class="v-box v-accent"/>
+          <text x="465" y="85" class="v-small v-mid">102 コミット</text>
+        </g>
+        <g data-step="4">
+          <path d="M550,120 H690 V100" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="600" y="140" width="180" height="44" rx="6" class="v-box v-warn"/>
+          <text x="690" y="167" class="v-mono v-mid">L = 102</text>
+        </g>
+        <g data-step="5">
+          <rect x="260" y="140" width="110" height="40" rx="6" class="v-box"/>
+          <text x="315" y="165" class="v-small v-mid">101 コミット</text>
+        </g>
+        <g data-step="6">
+          <path d="M378,152 L394,168 M394,152 L378,168" class="v-cross"/>
+          <text x="404" y="165" class="v-small v-ng">L 以下なので読まれない</text>
+        </g>
+        <g data-step="7">
+          <rect x="20" y="232" width="760" height="44" rx="6" class="v-box v-ok"/>
+          <text x="400" y="259" class="v-mid">ワークスペースの行をロックして数を増やす → 番号の順 = コミットの順</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>DB のシーケンスで番号を振ると仮定する。読み手は 100 まで当ててある。</li>
+        <li>書き込み A が 101 を取る。まだコミットしていない。</li>
+        <li>書き込み B が 102 を取り、A より先にコミットする。</li>
+        <li>読み手が「100 より後」を読むと 102 だけが見え、L を 102 にする。</li>
+        <li>遅れて A が 101 をコミットする。</li>
+        <li>読み手は「102 より後」しか読まないので、101 を永遠に取りこぼす。</li>
+        <li>この設計は、ワークスペースの行をロックして数を増やす。番号の順とコミットの順が一致し、取りこぼしが起きない（代わりに 1 ワークスペースの書き込みは直列になる）。</li>
+      </ol>
+      <figcaption>番号を取った順とコミットの順がずれると、「L より後」を読む方式は欠けに気づけない</figcaption>
+    </figure>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0007-sync-actions-and-range-proof-deltas.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 7 節。</div>
+  </section>
+
   <section class="s" id="transaction">
     <h2>トランザクションの一生と載せ直し</h2>
     <p>1 回の入力（キーの操作 1 回、ドラッグ 1 回）が 1 つの<a class="t" href="#g-tx">トランザクション</a>になります。中身は「priority を 2 にする」「label を 1 つ足す」のような<strong>意図の操作</strong>の列で、行の全体ではありません。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="1 つのトランザクションの一生。画面とプールの pending に積んですぐ描き、端末の outbox に保存し、WebSocket で Sync Gateway に送る。Writer がワークスペースの行をロックして検査し、1 つの DB のトランザクションで書く。ack が返り、その sync_id までの差分が届いたら pending から外す。拒否されたら pending から外して理由を示す">
+        <g data-step="1">
+          <rect x="20" y="40" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="105" y="64" class="v-mid">画面とプール</text>
+          <text x="105" y="84" class="v-small v-mid">pending に積んで描く</text>
+          <rect x="20" y="200" width="170" height="56" rx="6" class="v-box"/>
+          <text x="105" y="224" class="v-mid">outbox</text>
+          <text x="105" y="244" class="v-small v-mid">端末の IndexedDB</text>
+          <rect x="315" y="120" width="170" height="56" rx="6" class="v-box"/>
+          <text x="400" y="144" class="v-mid">Sync Gateway</text>
+          <text x="400" y="164" class="v-small v-mid">client_tx_id で冪等</text>
+          <rect x="610" y="120" width="170" height="56" rx="6" class="v-box"/>
+          <text x="695" y="144" class="v-mid">Writer</text>
+          <text x="695" y="164" class="v-small v-mid">行のロック · 1 つの tx</text>
+        </g>
+        <g data-step="2">
+          <path d="M105,96 V196" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="117" y="150" class="v-label">保存（失わない起点）</text>
+        </g>
+        <g data-step="3">
+          <path d="M190,228 H400 V180" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="290" y="220" class="v-label v-mid">WebSocket で送る</text>
+        </g>
+        <g data-step="4">
+          <path d="M485,148 H606" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="545" y="140" class="v-label v-mid">検査して書く</text>
+        </g>
+        <g data-step="5">
+          <path d="M695,120 V58 H194" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="440" y="50" class="v-label v-mid">ack（sync_id = s）。まだ外さない</text>
+        </g>
+        <g data-step="6">
+          <path d="M400,120 V84 H194" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="300" y="76" class="v-label v-mid v-ok">s までの差分</text>
+        </g>
+        <g data-step="7">
+          <path d="M695,176 V200" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <rect x="610" y="204" width="170" height="56" rx="6" class="v-box v-ng"/>
+          <text x="695" y="228" class="v-mid">拒否されたら</text>
+          <text x="695" y="248" class="v-small v-mid">外して作り直し、理由を示す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
         <li>トランザクションを作り、メモリーの<a class="t" href="#g-pool">オブジェクトプール</a>の未確定（<code>pending</code>）に積んで、すぐ描く。ネットワークも IndexedDB も待たない。</li>
         <li>端末の <a class="t" href="#g-outbox">outbox</a> に保存する。ここが「失わない」の起点。</li>
         <li>WebSocket で Sync Gateway（クライアントの接続を受けるサーバーの入口）に送る。<code>client_tx_id</code>（UUIDv7）が冪等の鍵になる（<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>）。</li>
@@ -253,7 +473,8 @@
         <li>s までの差分が届き、手元に保存したら <code>pending</code> から外す。ack と差分の順が揺れても、画面は自分の値から動かない。</li>
         <li>拒否されたら、<code>pending</code> から外して画面を作り直し、理由を本人に示す。</li>
       </ol>
-    </div>
+      <figcaption>描くのは最初、確定は最後。pending から外すのは ack ではなく、差分が届いて手元に保存したとき</figcaption>
+    </figure>
     <p>他の人の差分が来たら、確定した値に当ててから、自分の未確定の操作を当て直します。これが<a class="t" href="#g-rebase">載せ直し</a>です。たとえば手元で優先度を High にした（未確定）ところへ、同僚がタイトルを変えた差分が届くと、画面は新しいタイトルと High になります。ある変更から決まる別の変更（状態の時刻、親の自動で閉じるなど）は、共有のコードの <a class="t" href="#g-derive"><code>derive</code></a> で求め、クライアントは同じコードで予測します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 4〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0006-transactions-writer-and-idempotency.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0025-derived-changes-in-writer.md">ADR-0025</a>。</div>
   </section>
@@ -268,6 +489,37 @@
       <div data-tab="counter・server_only"><p><code>counter</code> は加算（進捗の数）。<code>server_only</code> は Writer だけが書く値（イシューの番号、作成の時刻）。</p></div>
       <div data-tab="crdt"><p>イシューとプロジェクトの説明（本文）だけ。複数の人が同時に打っても文字が混ざって合わさるよう、<a class="t" href="#g-yjs">Yjs</a> の更新をそのまま足します。コメントは作った人だけが直すので LWW です。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="3 つの競合の規則の例。lww では、A さんが状態を、B さんが担当を同時に変えても、フィールドごとに独立なので両方残る。set では、A さんが Bug を、B さんが UI を同時に足すと、ラベルは Bug と UI の両方になる。order では、a0 と a1 の間に a0V の鍵を作って入れ、兄弟の鍵は変えない">
+        <text x="20" y="67" class="v-mono v-strong">lww</text>
+        <rect x="100" y="40" width="190" height="44" rx="6" class="v-box"/>
+        <text x="195" y="67" class="v-mid">A：状態 → In Review</text>
+        <rect x="310" y="40" width="190" height="44" rx="6" class="v-box"/>
+        <text x="405" y="67" class="v-mid">B：担当 → Bob</text>
+        <path d="M500,62 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="560" y="40" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="67" class="v-mid">両方残る（別のフィールド）</text>
+        <text x="20" y="137" class="v-mono v-strong">set</text>
+        <rect x="100" y="110" width="190" height="44" rx="6" class="v-box"/>
+        <text x="195" y="137" class="v-mid">A：ラベル + Bug</text>
+        <rect x="310" y="110" width="190" height="44" rx="6" class="v-box"/>
+        <text x="405" y="137" class="v-mid">B：ラベル + UI</text>
+        <path d="M500,132 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="560" y="110" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="137" class="v-mono v-mid">{Bug, UI}</text>
+        <text x="20" y="207" class="v-mono v-strong">order</text>
+        <rect x="100" y="180" width="400" height="44" rx="6" class="v-box"/>
+        <rect x="233" y="180" width="134" height="44" class="v-box v-ok v-strong"/>
+        <path d="M233,180 V224 M367,180 V224" class="v-line"/>
+        <text x="166" y="207" class="v-mono v-mid">a0</text>
+        <text x="300" y="207" class="v-mono v-mid v-ok">a0V（新しく入れる）</text>
+        <text x="433" y="207" class="v-mono v-mid">a1</text>
+        <path d="M500,202 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="560" y="180" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="207" class="v-mid">1 件の移動 = 1 行の変更</text>
+      </svg>
+      <figcaption>同時の編集の多くは、規則を型ごとに分けるだけで衝突にならない。CRDT にするのは、イシューとプロジェクトの説明だけ</figcaption>
+    </figure>
     <p>集合の規則だけでは、ラベルの「グループの中から 1 つだけ」が崩れます（2 人が同時に別のラベルを足すと両方残る）。そこで、足す操作の派生として同じグループの他のラベルを除き、後に確定した方だけを残します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0008-conflict-rules-and-fractional-keys.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0021-description-crdt-yjs-in-sync-log.md">ADR-0021</a>。</div>
   </section>
@@ -286,6 +538,24 @@
       <tr><td><code>catch_up</code></td><td>手元が少し古い</td><td>HTTP で (L, head] を取り戻す</td></tr>
       <tr><td><code>reset</code></td><td>ログの保持（30 日）の外、5 万件より先、<a class="t" href="#g-epoch"><code>sync_epoch</code></a> が違う</td><td>手元のモデルを捨て、<strong>outbox は残して</strong>取り直す</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 216" role="img" aria-label="sync_id の数直線。ログの保持の下端 floor より古い L は reset。floor から head の間の L は catch_up で、(L, head] を HTTP で取り戻す。L が head と同じなら resume。sync_epoch が違うときや、head と L の差が 5 万件を超えるときも reset">
+        <text x="20" y="85" class="v-small">手元の L</text>
+        <rect x="100" y="60" width="140" height="40" rx="4" class="v-box v-ng"/>
+        <text x="170" y="85" class="v-mono v-mid">reset</text>
+        <rect x="240" y="60" width="420" height="40" rx="4" class="v-box v-warn"/>
+        <text x="450" y="85" class="v-mid"><tspan class="v-mono">catch_up</tspan>：(L, head] を HTTP で</text>
+        <rect x="670" y="60" width="110" height="40" rx="4" class="v-box v-ok v-strong"/>
+        <text x="725" y="85" class="v-mono v-mid">resume</text>
+        <path d="M100,124 H780" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M240,116 V132 M670,116 V132" class="v-line v-thick"/>
+        <text x="240" y="152" class="v-small v-mid">floor（ログの保持 30 日）</text>
+        <text x="670" y="152" class="v-small v-mid">head</text>
+        <text x="400" y="186" class="v-small v-mid">sync_epoch が違う・head − L が 5 万件を超える・L が head より大きい ときも reset</text>
+        <text x="400" y="206" class="v-small v-mid v-ok">reset でも outbox は残す</text>
+      </svg>
+      <figcaption>握手は手元の L がどこにあるかで決まる。近ければ差分を取り戻し、遠すぎれば取り直す</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/bootstrap-and-partial-sync.md">bootstrap-and-partial-sync.md</a> の 3〜6・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0009-sync-gateway-protocol.md">ADR-0009</a> の握手の決定表。</div>
   </section>
 
@@ -300,6 +570,36 @@
       <tr><td><code>user:&lt;id&gt;</code></td><td>本人</td><td>通知、個人のビュー</td></tr>
       <tr><td><code>role:admin</code></td><td>owner・admin</td><td>連携の設定、招待</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 296" role="img" aria-label="行の同期グループと、利用者の購読の表。公開のチーム team:eng のイシューは Alice にも Bob にも届く。非公開のチーム team:sec のイシュー、Alice の通知 user:alice、連携の設定 role:admin は、Alice だけに届き、Bob の端末には入らない">
+        <text x="20" y="44" class="v-small">行（同期グループ）</text>
+        <text x="540" y="36" class="v-strong v-mid">Alice</text>
+        <text x="540" y="56" class="v-small v-mid">admin · sec のメンバー</text>
+        <text x="700" y="36" class="v-strong v-mid">Bob</text>
+        <text x="700" y="56" class="v-small v-mid">member</text>
+        <rect x="20" y="76" width="400" height="44" rx="6" class="v-box "/>
+        <text x="40" y="103">ENG-1</text>
+        <text x="400" y="103" class="v-mono v-end">team:eng（公開）</text>
+        <text x="540" y="103" class="v-mid v-ok v-strong">届く</text>
+        <text x="700" y="103" class="v-mid v-ok v-strong">届く</text>
+        <rect x="20" y="128" width="400" height="44" rx="6" class="v-box v-warn"/>
+        <text x="40" y="155">SEC-7</text>
+        <text x="400" y="155" class="v-mono v-end">team:sec（非公開）</text>
+        <text x="540" y="155" class="v-mid v-ok v-strong">届く</text>
+        <path d="M692,142 L708,158 M708,142 L692,158" class="v-cross"/>
+        <rect x="20" y="180" width="400" height="44" rx="6" class="v-box "/>
+        <text x="40" y="207">通知</text>
+        <text x="400" y="207" class="v-mono v-end">user:alice</text>
+        <text x="540" y="207" class="v-mid v-ok v-strong">届く</text>
+        <path d="M692,194 L708,210 M708,194 L692,210" class="v-cross"/>
+        <rect x="20" y="232" width="400" height="44" rx="6" class="v-box "/>
+        <text x="40" y="259">連携の設定</text>
+        <text x="400" y="259" class="v-mono v-end">role:admin</text>
+        <text x="540" y="259" class="v-mid v-ok v-strong">届く</text>
+        <path d="M692,246 L708,262 M708,246 L692,262" class="v-cross"/>
+      </svg>
+      <figcaption>届くのは「行のグループ」と「購読」が交わるものだけ。Bob の端末には、非公開のチームの行が 1 件も入らない</figcaption>
+    </figure>
     <p>読む権限は「行のグループと購読が交わる」という 1 つの定義で、差分・ブートストラップ・検索・API・Webhook・通知が同じ関数を使います。チームへの参加・脱退も同期のログに載るので、どの <code>sync_id</code> から送り始め、どこで止めるかが一意に決まります。脱退したら、手元の行をまとめて消します。</p>
     <div class="quiz" data-answer="3">
       <p class="q">非公開のチームのイシューを全員の端末に配り、メンバーでない人の画面では隠す。この設計の問題は？</p>
@@ -316,13 +616,58 @@
   <section class="s" id="browser">
     <h2>ブラウザの保存とオフライン</h2>
     <p>手元の DB はブラウザの <a class="t" href="#g-indexeddb">IndexedDB</a> です。アカウント × ワークスペースごとに 1 つの DB を持ちます。ブラウザの保存には、サーバーの DB にない癖があります。</p>
-    <pre class="mermaid">flowchart LR
-  B["他のタブ"] -- "outbox に書く<br>(strict)" --> DB[("IndexedDB")]
-  B -- "BroadcastChannel<br>で知らせる" --> A["書き手のタブ<br>(Web Locks で 1 つ)"]
-  A -- "outbox を読む" --> DB
-  A -- "WebSocket で送る" --> S["サーバー"]
-  S -- "差分" --> A
-  A -- "差分を保存<br>(relaxed)" --> DB</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="複数のタブの動き。他のタブ B は入力を outbox に strict で書き、BroadcastChannel で書き手のタブ A に知らせる。Web Locks で選ばれた A だけが outbox を読み、WebSocket でサーバーへ送る。サーバーからの差分は A が受け、relaxed で IndexedDB に保存する">
+        <g data-step="1">
+          <rect x="20" y="40" width="170" height="56" rx="6" class="v-box"/>
+          <text x="105" y="64" class="v-mid">タブ B</text>
+          <text x="105" y="84" class="v-small v-mid">入力を受ける</text>
+          <rect x="315" y="40" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="400" y="64" class="v-mid">タブ A（書き手）</text>
+          <text x="400" y="84" class="v-small v-mid">Web Locks で 1 つ</text>
+          <rect x="610" y="40" width="170" height="56" rx="6" class="v-box"/>
+          <text x="695" y="64" class="v-mid">サーバー</text>
+          <text x="695" y="84" class="v-small v-mid">Sync Gateway</text>
+          <rect x="315" y="200" width="170" height="56" rx="6" class="v-box v-muted"/>
+          <text x="400" y="224" class="v-mid">IndexedDB</text>
+          <text x="400" y="244" class="v-small v-mid">outbox と手元のモデル</text>
+        </g>
+        <g data-step="2">
+          <path d="M105,96 V228 H311" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="208" y="220" class="v-label v-mid v-ok">outbox に書く（strict）</text>
+        </g>
+        <g data-step="3">
+          <path d="M190,68 H311" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="250" y="60" class="v-label v-mono v-mid">Broadcast</text>
+        </g>
+        <g data-step="4">
+          <path d="M360,196 V100" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="348" y="150" class="v-label v-end">outbox を読む</text>
+        </g>
+        <g data-step="5">
+          <path d="M485,58 H606" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="545" y="50" class="v-label v-mid">WebSocket</text>
+        </g>
+        <g data-step="6">
+          <path d="M610,82 H489" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="548" y="102" class="v-label v-mid">差分</text>
+        </g>
+        <g data-step="7">
+          <path d="M440,96 V196" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="452" y="150" class="v-label">差分を保存（relaxed）</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>同じワークスペースを複数のタブで開いている。Web Locks で選ばれたタブ A だけが WebSocket を持つ。</li>
+        <li>タブ B で入力すると、B は自分で outbox に書く。ディスクに書けてから完了する <code>strict</code> にする。</li>
+        <li>B は BroadcastChannel で、A に「outbox に書いた」と知らせる。</li>
+        <li>A が outbox を読む。</li>
+        <li>A だけが WebSocket でサーバーへ送る。</li>
+        <li>サーバーからの差分は A が受ける。</li>
+        <li>A は差分を <code>relaxed</code> で保存する。失っても取り戻せるので、速さを取る。</li>
+      </ol>
+      <figcaption>失えない outbox は strict、取り戻せる差分は relaxed。送る口は 1 つのタブに絞る</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>書けたかの強さを選べる。</strong>IndexedDB のトランザクションの <a class="t" href="#g-durability"><code>durability</code></a> は、<code>strict</code>（ディスクに書けてから完了）と <code>relaxed</code>（OS に渡したら完了）を選べます。Chrome 121 から既定が <code>relaxed</code> です。この設計は outbox だけを <code>strict</code> にし、差分は <code>relaxed</code> にします（失っても取り戻せるため）。</li>
       <li data-frag><strong>ブラウザに消されうる。</strong>空きが少ないと、永続でないオリジンのデータは丸ごと消されます。Safari は追跡の防止で、7 日操作のないサイトのデータを消します。永続の保存（<code>persist()</code>）を求め、デスクトップのアプリ（Electron）を勧めます。</li>
@@ -336,6 +681,34 @@
     <h2>キーボード・コマンドメニュー・IME</h2>
     <p>Linear の使い心地の要はキーボードです。<code>C</code> で作成、<code>P</code> で優先度、<code>X</code> で選択、<code>Cmd/Ctrl+K</code> で<a class="t" href="#g-cmdk">コマンドメニュー</a>、<code>G</code> の後のキーで移動、のように 1〜2 打で操作します。設計では、操作を 1 つの Action の登録にまとめ、ショートカット・コマンドメニュー・メニューが同じ登録を使います。</p>
     <p data-frag><strong>50ms の予算</strong>：入力 → トランザクション → プールへの適用 → 変わった行だけの描き直し、の経路で何も待ちません。一覧は固定の高さで仮想化し、50 万件でも見えている行だけを描きます。予算を超えた PR は、CI の固定の機械で失敗させます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="入力から描画までの p99 50ms の予算の内訳。イベントの配送と keymap 2ms、Action とトランザクションと derive 3ms、プールへの適用と計算し直し 10ms、React の描画と commit 15ms、スタイルとレイアウトと描画 10ms、余裕 10ms">
+        <text x="20" y="30" class="v-title">入力 → 描画（p99 50ms、イシュー 50 万件）</text>
+        <text x="290" y="78" class="v-label v-end">イベントの配送と keymap</text>
+        <rect x="300.0" y="64" width="19.2" height="18" rx="3" class="v-box v-accent"/>
+        <text x="325.2" y="78" class="v-small">2ms</text>
+        <text x="290" y="104" class="v-label v-end">Action・トランザクション・derive</text>
+        <rect x="319.2" y="90" width="28.8" height="18" rx="3" class="v-box v-accent"/>
+        <text x="354.0" y="104" class="v-small">3ms</text>
+        <text x="290" y="130" class="v-label v-end">プールへの適用と計算し直し</text>
+        <rect x="348.0" y="116" width="96.0" height="18" rx="3" class="v-box v-accent"/>
+        <text x="450.0" y="130" class="v-small">10ms</text>
+        <text x="290" y="156" class="v-label v-end">React の描画と commit</text>
+        <rect x="444.0" y="142" width="144.0" height="18" rx="3" class="v-box v-accent"/>
+        <text x="594.0" y="156" class="v-small">15ms</text>
+        <text x="290" y="182" class="v-label v-end">スタイル・レイアウト・描画</text>
+        <rect x="588.0" y="168" width="96.0" height="18" rx="3" class="v-box v-accent"/>
+        <text x="690.0" y="182" class="v-small">10ms</text>
+        <text x="290" y="208" class="v-label v-end">余裕（GC など）</text>
+        <rect x="684.0" y="194" width="96.0" height="18" rx="3" class="v-box v-ok"/>
+        <text x="732.0" y="208" class="v-small v-mid">10ms</text>
+        <line x1="300" y1="228" x2="780" y2="228" class="v-line"/>
+        <text x="300" y="246" class="v-small v-mid">0</text>
+        <text x="540" y="246" class="v-small v-mid">25ms</text>
+        <text x="766" y="246" class="v-small v-mid">50ms</text>
+      </svg>
+      <figcaption>50ms の中に、IndexedDB とネットワークの待ちは 1 つもない。最も重いのは React の描画</figcaption>
+    </figure>
     <p data-frag><strong>日本語の入力</strong>：<a class="t" href="#g-ime">IME</a> で変換している途中の <code>Enter</code> や <code>Esc</code> は、確定や取り消しのためのキーです。これをショートカットとして扱うと、意図しないイシューが送られます。変換中は <code>event.isComposing</code> が真か、<code>keyCode</code> が 229 になるので、そのキーはどのショートカットにも使いません。</p>
     <div class="callout warn"><span class="label">法務の確認待ち</span>画面の見た目とショートカットを本家にどこまで寄せてよいか（不正競争防止法・著作権の観点。intent.md の L8）。見積もりのキーは本家の <code>Shift+E</code> でなく <code>E</code> のまま、L8 の後に見直します。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/client-app.md">client-app.md</a> の 4〜6・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0017-keymap-command-menu-and-ime.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0018-render-path-and-latency-budget.md">ADR-0018</a>。</div>
@@ -361,6 +734,26 @@
       </div>
       <p class="why">SQL の三値の論理に任せると、手元の評価とずれます。空の値の扱いを言語の側で真か偽に決め、SQL は <code>IS DISTINCT FROM</code> などで同じ意味に訳します（DT-FILTER-001）。</p>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="フィルター「担当が Alice でない」を 3 つのイシューに当てた結果。担当が Alice のものはどちらでも入らない。担当が Bob のものはどちらでも入る。担当のないものは、SQL の不等号をそのまま使うと入らず、この設計の言語では入る">
+        <text x="20" y="44" class="v-small">イシュー</text>
+        <text x="520" y="44" class="v-mono v-mid">assignee &lt;&gt; 'Alice'</text>
+        <text x="700" y="44" class="v-small v-mid">この設計の言語</text>
+        <rect x="20" y="60" width="380" height="44" rx="6" class="v-box"/>
+        <text x="40" y="87">担当：Alice</text>
+        <text x="520" y="87" class="v-small v-mid">入らない</text>
+        <text x="700" y="87" class="v-small v-mid">入らない</text>
+        <rect x="20" y="116" width="380" height="44" rx="6" class="v-box"/>
+        <text x="40" y="143">担当：Bob</text>
+        <text x="520" y="143" class="v-small v-mid v-ok">入る</text>
+        <text x="700" y="143" class="v-small v-mid v-ok">入る</text>
+        <rect x="20" y="172" width="380" height="44" rx="6" class="v-box v-warn"/>
+        <text x="40" y="199">担当：なし（NULL）</text>
+        <text x="520" y="199" class="v-mid v-ng v-strong">入らない</text>
+        <text x="700" y="199" class="v-mid v-ok v-strong">入る</text>
+      </svg>
+      <figcaption>SQL の三値の論理に任せると、手元の評価とずれる。空の値の扱いを言語で決め、SQL はそれに合わせて訳す</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/views-and-filters.md">views-and-filters.md</a> の 3.4 節と 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0028-filter-language-and-shared-evaluation.md">ADR-0028</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0029-view-coverage-planner-and-server-query.md">ADR-0029</a>。</div>
   </section>
 
@@ -548,6 +941,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@
 <meta name="description" content="GitHub の再構築の設計の文書を読む前に要る、Git のしくみ・Pull Request・権限・Actions・Webhook などの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -127,13 +127,60 @@
   <section class="s" id="git-basics">
     <h2>Git のしくみ：オブジェクトと ref</h2>
     <p>Git の中身は、中身のハッシュを名前にした<a class="t" href="#g-object">オブジェクト</a>の集まりです。名前が中身で決まるので、<strong>一度書いたオブジェクトは変わりません</strong>。</p>
-    <pre class="mermaid">flowchart LR
-  R["ref: refs/heads/main"] --> C3["commit C3"]
-  C3 -- "parent" --> C2["commit C2"]
-  C2 -- "parent" --> C1["commit C1"]
-  C3 --> T["tree: ディレクトリ"]
-  T --> B1["blob: README.md"]
-  T --> B2["blob: main.go"]</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="ref の refs/heads/main がコミット C3 を指す。コミットは親を指し、C3 は tree を、tree は blob の README.md と main.go を指す。push で新しいコミット C4 が足され、ref が C3 から C4 へ付け替わる。C4 の新しい tree は、変わっていない README.md の blob を同じ SHA のまま共有し、変わった main.go だけ新しい blob を持つ">
+        <g data-step="1">
+          <rect x="300" y="20" width="190" height="40" rx="6" class="v-box v-accent v-strong"/>
+          <text x="395" y="45" class="v-mid v-mono">refs/heads/main</text>
+          <rect x="40" y="100" width="110" height="44" rx="6" class="v-box"/>
+          <text x="95" y="127" class="v-mid v-mono">C1</text>
+          <rect x="190" y="100" width="110" height="44" rx="6" class="v-box"/>
+          <text x="245" y="127" class="v-mid v-mono">C2</text>
+          <rect x="340" y="100" width="110" height="44" rx="6" class="v-box"/>
+          <text x="395" y="127" class="v-mid v-mono">C3</text>
+          <path d="M190,122 H154" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M340,122 H304" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M395,60 V96" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="340" y="190" width="110" height="44" rx="6" class="v-box"/>
+          <text x="395" y="217" class="v-mid v-mono">tree</text>
+          <path d="M395,144 V186" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="230" y="270" width="140" height="40" rx="6" class="v-box v-muted"/>
+          <text x="300" y="295" class="v-mid v-mono">README.md</text>
+          <rect x="390" y="270" width="130" height="40" rx="6" class="v-box v-muted"/>
+          <text x="455" y="295" class="v-mid v-mono">main.go</text>
+          <path d="M375,234 L320,266" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M415,234 L445,266" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="40" y="84" class="v-small">← は親（parent）を指す</text>
+        </g>
+        <g data-step="2">
+          <rect x="490" y="100" width="110" height="44" rx="6" class="v-box v-ok"/>
+          <text x="545" y="127" class="v-mid v-mono">C4</text>
+          <path d="M490,122 H454" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        </g>
+        <g data-step="3">
+          <path d="M389,72 L401,84 M401,72 L389,84" class="v-cross"/>
+          <path d="M460,60 L530,96" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="560" y="72" class="v-label v-ok">ref を付け替える</text>
+        </g>
+        <g data-step="4">
+          <path d="M545,144 V186" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="490" y="190" width="110" height="44" rx="6" class="v-box v-ok"/>
+          <text x="545" y="217" class="v-mid v-mono">tree</text>
+          <path d="M500,234 L366,268" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+          <rect x="560" y="270" width="150" height="40" rx="6" class="v-box v-ok"/>
+          <text x="635" y="295" class="v-mid v-mono">main.go（新）</text>
+          <path d="M565,234 L600,266" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="620" y="212" class="v-label">README は共有</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ref <code>refs/heads/main</code> がコミット C3 を指す。コミットは親と tree を、tree はファイルの中身（blob）を指す。名前はどれも中身の <a class="t" href="#g-sha">SHA</a>。</li>
+        <li>push で、新しいコミット C4（親は C3）が届く。C1〜C3 は書き換えない。</li>
+        <li>ref を C3 から C4 へ付け替える。push で変わるのは、オブジェクトの追加と、この付け替えだけ。</li>
+        <li>C4 の新しい tree は、変わっていない README.md の blob を同じ SHA のまま共有し、変わった main.go だけ新しい blob を持つ。</li>
+      </ol>
+      <figcaption>オブジェクトは足すだけで変わらない。動くのは ref という「名前 → SHA」の札だけ</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>blob</strong>（ファイルの中身）、<strong>tree</strong>（ディレクトリ）、<strong>commit</strong>（tree と親と作者）、<strong>tag</strong> の 4 種類があります。名前は <a class="t" href="#g-sha">SHA</a> です。</li>
       <li data-frag><a class="t" href="#g-ref">ref</a> は「名前 → コミットの SHA」の対応だけです。ブランチは ref の 1 つにすぎません。</li>
@@ -174,6 +221,42 @@
         <p>新しいコミットが旧いコミットの子孫なら、ref を前に進めるだけで済みます。これが <a class="t" href="#g-ff">fast-forward</a> です。子孫でない更新は履歴を書き換えるので、<code>--force</code> が要ります。保護の規則はこれを禁止できます。</p>
       </div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左の fast-forward は、新しいコミット D が旧い値 C の子孫なので、main を C から D へ前に進めるだけで何も失わない。右の force push は、B から分かれた D' に main を付け替えるので、C がどこからも届かなくなり、履歴が書き換わる">
+        <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
+        <text x="205" y="48" class="v-mid v-title v-ok">fast-forward</text>
+        <path d="M70,130 H310" class="v-line"/>
+        <circle cx="70" cy="130" r="10" class="v-dot"/>
+        <circle cx="150" cy="130" r="10" class="v-dot"/>
+        <circle cx="230" cy="130" r="10" class="v-dot"/>
+        <circle cx="310" cy="130" r="10" class="v-dot v-ok"/>
+        <text x="70" y="160" class="v-mid v-mono">A</text>
+        <text x="150" y="160" class="v-mid v-mono">B</text>
+        <text x="230" y="160" class="v-mid v-mono">C</text>
+        <text x="310" y="160" class="v-mid v-mono">D</text>
+        <text x="230" y="84" class="v-mid v-small v-mono">main（旧）</text>
+        <path d="M230,90 V114" class="v-line v-dash"/>
+        <text x="310" y="84" class="v-mid v-small v-mono v-ok">main（新）</text>
+        <path d="M310,90 V114" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="205" y="212" class="v-mid v-ok v-strong">子孫へ進めるだけ。何も失わない</text>
+        <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
+        <text x="595" y="48" class="v-mid v-title v-ng">force push</text>
+        <path d="M460,130 H620" class="v-line"/>
+        <path d="M540,130 L620,180" class="v-line"/>
+        <circle cx="460" cy="130" r="10" class="v-dot"/>
+        <circle cx="540" cy="130" r="10" class="v-dot"/>
+        <circle cx="620" cy="130" r="10" class="v-dot v-ng"/>
+        <circle cx="620" cy="180" r="10" class="v-dot v-ok"/>
+        <text x="460" y="160" class="v-mid v-mono">A</text>
+        <text x="540" y="160" class="v-mid v-mono">B</text>
+        <text x="646" y="135" class="v-mono v-ng">C：届かなくなる</text>
+        <text x="646" y="185" class="v-mono">D'</text>
+        <text x="620" y="84" class="v-mid v-small v-mono">main（旧）</text>
+        <path d="M620,90 V114" class="v-line v-dash"/>
+        <text x="595" y="212" class="v-mid v-ng v-strong">履歴を書き換える。規則で禁止できる</text>
+      </svg>
+      <figcaption>新しい値が旧い値の子孫なら、ref を前に進めるだけで済む。そうでなければ --force が要る</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書のどこで効くか</span>検査の順序と時間の予算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/git-protocols.md">git-protocols.md</a> の 5 節、フロントエンドが状態を持たない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0004-stateless-git-frontend.md">ADR-0004</a> です。</div>
   </section>
 
@@ -181,17 +264,64 @@
   <section class="s" id="replication">
     <h2>3 つの複製と ref の更新の合意</h2>
     <p>リポジトリは、別々の <a class="t" href="#g-az">AZ</a> にある 3 台のストレージのノードに、普通の Git のリポジトリとして置きます。ディスクはノードのローカルの NVMe で、ノードは使い捨てです。だから<strong>過半数（2 つ）に書けたときだけ</strong>成功を返します。ref の値の写しと更新の通し番号は、DB（<a class="t" href="#g-aurora">Aurora</a>）に持ちます。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant C as 調整役
-  participant R as 複製 A・B・C
-  participant D as Aurora
-  C->>R: 1 PREPARE ref をロックし旧い値を確かめる
-  R-->>C: 票 ok と前後のチェックサム
-  C->>D: 2 2 票以上 ok なら version を CAS で予約
-  C->>R: 3 COMMIT
-  R-->>C: ack
-  C->>D: 4 2 つ以上の ack で checksum と version を確定し outbox に書く
-  C-->>C: 5 クライアントに成功を返す</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="調整役が 3 つの AZ の複製 A・B・C に PREPARE を送り、ref をロックして旧い値を確かめさせる。A と B が ok の票を返し、C は応答しない。2 票以上なので Aurora で version を CAS で予約する。A と B に COMMIT を送り ack を受ける。2 つ以上の ack で Aurora のチェックサムと version を確定し outbox に書き、クライアントに成功を返す">
+        <g data-step="1">
+          <rect x="20" y="20" width="150" height="44" rx="6" class="v-box"/>
+          <text x="95" y="47" class="v-mid">クライアント</text>
+          <rect x="20" y="120" width="150" height="56" rx="6" class="v-box v-accent"/>
+          <text x="95" y="144" class="v-mid">調整役</text>
+          <text x="95" y="164" class="v-mid v-small v-mono">coordinator</text>
+          <rect x="330" y="30" width="150" height="44" rx="6" class="v-box"/>
+          <text x="405" y="57" class="v-mid">複製 A（AZ a）</text>
+          <rect x="330" y="110" width="150" height="44" rx="6" class="v-box"/>
+          <text x="405" y="137" class="v-mid">複製 B（AZ b）</text>
+          <rect x="330" y="190" width="150" height="44" rx="6" class="v-box"/>
+          <text x="405" y="217" class="v-mid">複製 C（AZ c）</text>
+          <rect x="330" y="270" width="150" height="56" rx="6" class="v-box v-ok"/>
+          <text x="405" y="294" class="v-mid">Aurora</text>
+          <text x="405" y="314" class="v-mid v-small v-mono">version・checksum</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,140 L326,56" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M170,146 L326,134" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M170,152 L326,210" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="240" y="164" class="v-mid v-label v-mono">PREPARE</text>
+        </g>
+        <g data-step="3">
+          <text x="494" y="50" class="v-ok v-strong">票 ok</text>
+          <text x="494" y="130" class="v-ok v-strong">票 ok</text>
+          <path d="M494,206 L506,218 M506,206 L494,218" class="v-cross"/>
+          <text x="516" y="217" class="v-ng">応答なし</text>
+        </g>
+        <g data-step="4">
+          <path d="M60,176 V290 H326" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="190" y="282" class="v-mid v-label">version を CAS で予約</text>
+        </g>
+        <g data-step="5">
+          <text x="494" y="70" class="v-small v-mono">COMMIT → ack</text>
+          <text x="494" y="150" class="v-small v-mono">COMMIT → ack</text>
+        </g>
+        <g data-step="6">
+          <path d="M100,176 V310 H326" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="210" y="328" class="v-mid v-label v-ok">確定・outbox に書く</text>
+        </g>
+        <g data-step="7">
+          <path d="M95,120 V68" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="105" y="98" class="v-label v-ok">成功を返す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>リポジトリは別々の AZ にある 3 つの複製に置く。ref の値の写しと更新の通し番号（<code>version</code>）は Aurora に持つ。</li>
+        <li>調整役が 3 つの複製に PREPARE を送る。各複製は ref をロックし、旧い値が期待どおりかを確かめる。</li>
+        <li>A と B が ok の票（前後のチェックサム付き）を返す。C は落ちていて応答しない。</li>
+        <li>2 票以上が ok なので、Aurora の <code>version</code> を <a class="t" href="#g-cas">CAS</a> で予約する。同じリポジトリへの push は、ここで 1 列に並ぶ。</li>
+        <li>A と B に COMMIT を送り、ack を受ける。</li>
+        <li>2 つ以上の ack で、Aurora のチェックサムと <code>version</code> を確定し、outbox にイベントを書く。C は修復の対象にする。</li>
+        <li>ここで初めてクライアントに成功を返す。成功を返した push は、2 つ以上の複製に残っている。</li>
+      </ol>
+      <figcaption>過半数（2 つ）に書けて DB で確定したときだけ成功を返す。1 台が落ちても push は失われない</figcaption>
+    </figure>
     <p>複製が同期しているかは、全 ref の「名前と値」のハッシュの XOR である<a class="t" href="#g-checksum">チェックサム</a>で判定します。同じリポジトリへの push は、DB の <code>version</code> の <a class="t" href="#g-cas">CAS</a> で 1 列に並びます。</p>
     <div class="quiz" data-answer="2">
       <p class="q">3 つの複製のうち 1 つにしか書けなかったとき、push はどうなりますか？</p>
@@ -209,11 +339,31 @@
   <section class="s" id="fork">
     <h2>fork とネットワーク</h2>
     <p><strong>fork</strong> は、他人のリポジトリを自分のアカウントの下に写したものです。権限のない人も、fork に push してから元のリポジトリへ PR を出せます。これが OSS への貢献の普通の形です。</p>
-    <pre class="mermaid">flowchart LR
-  O["元のリポジトリ<br>(ref だけ)"] -- "alternates" --> N["ネットワークの<br>共有のオブジェクト"]
-  F1["fork A<br>(ref だけ)"] -- "alternates" --> N
-  F2["fork B<br>(ref だけ)"] -- "alternates" --> N
-  F1 -. "PR を出す" .-> O</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="1 つのネットワークの中に、元のリポジトリ、fork A、fork B があり、どれも ref だけを持つ。オブジェクトはネットワークの共有の置き場に 1 か所で持ち、各リポジトリは alternates でそこを参照する。fork A から元のリポジトリへ PR を出す">
+        <rect x="20" y="20" width="760" height="260" rx="8" class="v-zone"/>
+        <text x="32" y="40" class="v-small">1 つのネットワーク（公開の種類は 1 つ）</text>
+        <rect x="60" y="56" width="200" height="56" rx="6" class="v-box"/>
+        <text x="160" y="80" class="v-mid">元のリポジトリ</text>
+        <text x="160" y="100" class="v-mid v-small">ref だけ</text>
+        <rect x="300" y="56" width="200" height="56" rx="6" class="v-box"/>
+        <text x="400" y="80" class="v-mid">fork A</text>
+        <text x="400" y="100" class="v-mid v-small">ref だけ</text>
+        <rect x="540" y="56" width="200" height="56" rx="6" class="v-box"/>
+        <text x="640" y="80" class="v-mid">fork B</text>
+        <text x="640" y="100" class="v-mid v-small">ref だけ</text>
+        <rect x="200" y="196" width="400" height="64" rx="6" class="v-box v-accent v-strong"/>
+        <text x="400" y="222" class="v-mid">共有のオブジェクト</text>
+        <text x="400" y="244" class="v-mid v-small">blob・tree・commit を 1 か所に</text>
+        <path d="M160,112 L290,192" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M400,112 V192" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M640,112 L510,192" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="410" y="158" class="v-label v-mono">alternates</text>
+        <path d="M300,84 H264" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="282" y="76" class="v-mid v-label">PR</text>
+      </svg>
+      <figcaption>fork を作っても中身はコピーしない。ref を写し、オブジェクトはネットワークで共有する</figcaption>
+    </figure>
     <p>元のリポジトリと全ての fork を、1 つの<a class="t" href="#g-network">ネットワーク</a>にまとめます。オブジェクトはネットワークで 1 か所に集め、各リポジトリは <a class="t" href="#g-alternates">alternates</a> でそこを参照します。fork の作成は ref を写すだけで、コピーはありません。</p>
     <div class="callout warn"><span class="label">共有の副作用</span>ある fork に push したコミットは、同じネットワークの他のリポジトリから SHA を指定すると見えます。Git のプロトコル v2 の <code>fetch</code> は、広告していない <code>want</code> も弾かないためです。公開のネットワークでは本家と同じく仕様として受け入れ、非公開のネットワークでは到達できるかを検査します（本家との違い）。</div>
     <div class="quiz" data-answer="3">
@@ -232,6 +382,30 @@
   <section class="s" id="clone">
     <h2>clone を速く・安くする道具</h2>
     <p>clone は「送るオブジェクトを数えて pack を作る」計算と、帯域を食います。Git の本体にある道具と、配り方の工夫を組み合わせます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="clone の要求は、まず人気の公開リポジトリなら CDN から bundle を配る。無ければ、同じ要求の pack をノードのキャッシュから使い回す。それも無ければ、到達可能性のビットマップと commit-graph で送るオブジェクトを数えて pack を作る。上ほど安く、下ほど高い">
+        <rect x="20" y="108" width="120" height="44" rx="6" class="v-box"/>
+        <text x="80" y="135" class="v-mid">clone</text>
+        <rect x="190" y="30" width="380" height="56" rx="6" class="v-box v-ok"/>
+        <text x="380" y="54" class="v-mid">CDN から bundle を配る</text>
+        <text x="380" y="74" class="v-mid v-small">人気の公開リポジトリ（bundle-uri）</text>
+        <rect x="190" y="110" width="380" height="56" rx="6" class="v-box"/>
+        <text x="380" y="134" class="v-mid">パックのキャッシュ</text>
+        <text x="380" y="154" class="v-mid v-small">CI やボットの同じ要求の pack を使い回す</text>
+        <rect x="190" y="190" width="380" height="56" rx="6" class="v-box v-warn"/>
+        <text x="380" y="214" class="v-mid">数えて pack を作る</text>
+        <text x="380" y="234" class="v-mid v-small">ビットマップ・commit-graph で履歴を歩かない</text>
+        <path d="M140,124 L186,66" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M380,86 V106" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="390" y="101" class="v-small">無ければ</text>
+        <path d="M380,166 V186" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="390" y="181" class="v-small">無ければ</text>
+        <path d="M640,50 V226" class="v-line v-thick" marker-end="url(#v-arrow)"/>
+        <text x="656" y="60" class="v-ok v-strong">安い</text>
+        <text x="656" y="230" class="v-warn v-strong">高い（計算と帯域）</text>
+      </svg>
+      <figcaption>重いのは「送るオブジェクトを数えて pack を作る」計算。前もって作ったものを、できるだけ上の段で返す</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="保守（repack）"><p>push のたびに小さな pack が増えます。<a class="t" href="#g-repack">repack</a> でまとめ、到達できないオブジェクトは猶予の後に消します。消すのが早すぎると、進行中の push が参照するオブジェクトを壊します。</p></div>
       <div data-tab="ビットマップ・commit-graph"><p><a class="t" href="#g-bitmap">到達可能性のビットマップ</a>は、あるコミットから届くオブジェクトの集合を前もって計算したものです。clone で履歴を歩かずに済みます。<a class="t" href="#g-commit-graph">commit-graph</a> は、merge base の計算や fetch の交渉を速くします。</p></div>
@@ -246,10 +420,29 @@
   <section class="s" id="pull-request">
     <h2>Pull Request：base・head・三点の差分</h2>
     <p>PR は「<strong>head</strong> の ref の変更を、<strong>base</strong> の ref に取り込む提案」です。head は同じリポジトリか、同じネットワークの fork のブランチです。</p>
-    <pre class="mermaid">flowchart LR
-  M["merge base"] --> B1["base の新しいコミット"]
-  M --> H1["head のコミット 1"]
-  H1 --> H2["head のコミット 2"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="merge base から base 側に新しいコミットが 2 つ、head 側に PR のコミットが 2 つ伸びる。PR の画面の差分は merge base から head までの三点の差分で、base の新しいコミットは混ざらない。head と base を試しにマージした結果を refs/pull/{number}/merge に持ち、CI はそこで走る">
+        <path d="M200,170 H400" class="v-line"/>
+        <path d="M200,170 L300,90 H400" class="v-line v-ok"/>
+        <circle cx="200" cy="170" r="10" class="v-dot"/>
+        <circle cx="300" cy="170" r="10" class="v-dot"/>
+        <circle cx="400" cy="170" r="10" class="v-dot"/>
+        <circle cx="300" cy="90" r="10" class="v-dot v-ok"/>
+        <circle cx="400" cy="90" r="10" class="v-dot v-ok"/>
+        <text x="200" y="200" class="v-mid v-small">merge base</text>
+        <text x="444" y="95" class="v-mono v-ok">head</text>
+        <text x="444" y="175" class="v-mono">base</text>
+        <rect x="270" y="64" width="160" height="52" rx="8" class="v-line v-ok v-dash"/>
+        <text x="350" y="54" class="v-mid v-label v-ok">PR の差分（三点）</text>
+        <text x="350" y="204" class="v-mid v-small">base が進んでも差分は変わらない</text>
+        <circle cx="560" cy="130" r="10" class="v-dot v-warn"/>
+        <path d="M410,94 L548,126" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <path d="M410,166 L548,134" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="580" y="126" class="v-mono v-small">refs/pull/{n}/merge</text>
+        <text x="580" y="148" class="v-small">試しにマージ・CI はここで</text>
+      </svg>
+      <figcaption>差分は「PR が持ち込む変更」だけ。マージできるかは、base と head の今の SHA で裏で計算し直す</figcaption>
+    </figure>
     <p>画面の差分は <a class="t" href="#g-merge-base">merge base</a> から head までの<a class="t" href="#g-three-dot">三点の差分</a>です。「PR が持ち込む変更」だけが見えます。</p>
     <div class="tabs">
       <div data-tab="PR 用の ref"><p>base のリポジトリに <code>refs/pull/{number}/head</code>（head の最新）と <code>refs/pull/{number}/merge</code>（試しにマージした結果）を持ちます。fork が消えても PR を読め、CI は merge の方を対象に走ります。</p></div>
@@ -272,14 +465,36 @@
   <section class="s" id="review-rules">
     <h2>レビューとブランチの保護（ruleset）</h2>
     <p>既定のブランチは、だれでも書き換えてよいものではありません。「承認が 2 件」「CI が成功」などの条件を、<a class="t" href="#g-ruleset">ruleset</a> で表します。</p>
-    <pre class="mermaid">flowchart LR
-  P["git push"] --> E["1 つの評価関数<br>(ruleset)"]
-  M["PR のマージ"] --> E
-  R["レビューの結論"] --> E
-  C["CODEOWNERS<br>(base 側)"] --> E
-  K["ステータスチェック<br>(SHA ごと)"] --> E
-  E --> OK["許可"]
-  E -- "材料が読めない" --> NG["拒否"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左は経路ごとに判定する場合で、git push の検査とマージの検査を別々に書くと、片方の規則が漏れたときにそこから迂回される。右は git push と PR のマージの両方から 1 つの評価関数を呼ぶ場合で、レビュー・CODEOWNERS・チェックを同じ規則で判定し、材料が読めなければ拒否する">
+        <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">経路ごとに判定する</text>
+        <rect x="40" y="70" width="130" height="44" rx="6" class="v-box"/>
+        <text x="105" y="97" class="v-mid v-mono">git push</text>
+        <rect x="40" y="140" width="130" height="44" rx="6" class="v-box"/>
+        <text x="105" y="167" class="v-mid">PR のマージ</text>
+        <rect x="220" y="70" width="150" height="44" rx="6" class="v-box"/>
+        <text x="295" y="97" class="v-mid">push の検査</text>
+        <rect x="220" y="140" width="150" height="44" rx="6" class="v-line v-ng v-dash"/>
+        <text x="295" y="167" class="v-mid v-ng">規則が漏れた</text>
+        <path d="M170,92 H216" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M170,162 H216" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="205" y="214" class="v-mid v-ng v-strong">漏れた側から迂回される</text>
+        <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">1 つの評価関数</text>
+        <rect x="430" y="70" width="120" height="44" rx="6" class="v-box"/>
+        <text x="490" y="97" class="v-mid v-mono">git push</text>
+        <rect x="430" y="140" width="120" height="44" rx="6" class="v-box"/>
+        <text x="490" y="167" class="v-mid">PR のマージ</text>
+        <rect x="600" y="96" width="160" height="62" rx="6" class="v-box v-ok v-strong"/>
+        <text x="680" y="121" class="v-mid v-mono">ruleset</text>
+        <text x="680" y="143" class="v-mid v-small">レビュー・チェック</text>
+        <path d="M550,92 L596,116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M550,162 L596,138" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="595" y="214" class="v-mid v-ok v-strong">材料が読めなければ拒否</text>
+      </svg>
+      <figcaption>規則は push とマージの 2 つの経路で効く。両方から同じ関数を呼び、判定できないときは通さない（fail closed）</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>レビュー</h3><p>結論は承認・変更の依頼・コメント。数に入るのは、書き込み権限を持つ人の、レビュアーごとの最新の結論だけ。新しい push で古い承認を取り消せる。</p></div>
       <div class="card" data-frag><h3>CODEOWNERS</h3><p>パスごとのオーナーを書いたファイル。<strong>base 側</strong>のファイルを使い、後に書いた一致が優先する。<a class="t" href="#g-codeowners">詳しく</a></p></div>
@@ -294,15 +509,73 @@
   <section class="s" id="merge-queue">
     <h2>merge queue</h2>
     <p>「最新の base で CI が通ったものだけ入れる」とすると、だれかがマージするたびに、他の全ての PR が base を取り込み直して CI をやり直します。PR の多いリポジトリでは進みません。<a class="t" href="#g-merge-queue">merge queue</a> はこれを解きます。</p>
-    <div class="stepper">
-      <ol>
-        <li>承認などの条件を満たした PR を、キューに入れる。</li>
-        <li>「最新の base ＋ 前に並ぶ PR ＋ その PR」を合わせた一時的なブランチを作る。</li>
-        <li>CI に <code>merge_group</code> の事象を送り、必須のチェックを走らせる。</li>
-        <li>通ったら、base をそのブランチの SHA へ fast-forward で進める。検査した SHA と取り込む SHA が同じになる。</li>
-        <li>失敗した PR は外し、後ろのグループを作り直して続ける。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="キューに PR A、B、C が並ぶ。base の最新に前の PR を重ねた一時的なブランチを 3 つ作る：base と A、base と A と B、base と A と B と C。base と A と B のチェックが失敗し、B を外す。B を含むグループを捨て、base と A と C で作り直す。base と A のグループが通り、base をその SHA へ早送りする。作り直したグループも通り、base を早送りする">
+        <g data-step="1">
+          <text x="20" y="44" class="v-small">キュー</text>
+          <rect x="20" y="56" width="90" height="40" rx="6" class="v-box"/>
+          <text x="65" y="81" class="v-mid">PR A</text>
+          <rect x="20" y="106" width="90" height="40" rx="6" class="v-box"/>
+          <text x="65" y="131" class="v-mid">PR B</text>
+          <rect x="20" y="156" width="90" height="40" rx="6" class="v-box"/>
+          <text x="65" y="181" class="v-mid">PR C</text>
+          <rect x="620" y="120" width="160" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="700" y="144" class="v-mid">base（main）</text>
+          <text x="700" y="164" class="v-mid v-small">早送りで比較交換</text>
+        </g>
+        <g data-step="2">
+          <text x="150" y="44" class="v-small">一時的なブランチ</text>
+          <rect x="150" y="56" width="120" height="40" rx="4" class="v-box v-muted"/>
+          <path d="M210,56 V96" class="v-line"/>
+          <text x="180" y="81" class="v-mid v-small">base</text>
+          <text x="240" y="81" class="v-mid">A</text>
+          <rect x="150" y="106" width="180" height="40" rx="4" class="v-box v-muted"/>
+          <path d="M210,106 V146 M270,106 V146" class="v-line"/>
+          <text x="180" y="131" class="v-mid v-small">base</text>
+          <text x="240" y="131" class="v-mid">A</text>
+          <text x="300" y="131" class="v-mid">B</text>
+          <rect x="150" y="156" width="240" height="40" rx="4" class="v-box v-muted"/>
+          <path d="M210,156 V196 M270,156 V196 M330,156 V196" class="v-line"/>
+          <text x="180" y="181" class="v-mid v-small">base</text>
+          <text x="240" y="181" class="v-mid">A</text>
+          <text x="300" y="181" class="v-mid">B</text>
+          <text x="360" y="181" class="v-mid">C</text>
+        </g>
+        <g data-step="3">
+          <text x="450" y="131" class="v-mid v-ng v-strong">失敗</text>
+          <path d="M94,110 L106,122 M106,110 L94,122" class="v-cross"/>
+        </g>
+        <g data-step="4">
+          <text x="450" y="181" class="v-mid v-ng">捨てる</text>
+          <path d="M339,120 L351,132 M351,120 L339,132" class="v-cross"/>
+          <text x="20" y="261" class="v-small">作り直す</text>
+          <rect x="150" y="236" width="180" height="40" rx="4" class="v-box v-muted"/>
+          <path d="M210,236 V276 M270,236 V276" class="v-line"/>
+          <text x="180" y="261" class="v-mid v-small">base</text>
+          <text x="240" y="261" class="v-mid">A</text>
+          <text x="300" y="261" class="v-mid">C</text>
+        </g>
+        <g data-step="5">
+          <text x="450" y="81" class="v-mid v-ok v-strong">成功</text>
+          <path d="M480,76 L616,132" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="560" y="88" class="v-label v-ok">A を取り込む</text>
+        </g>
+        <g data-step="6">
+          <text x="450" y="261" class="v-mid v-ok v-strong">成功</text>
+          <path d="M480,256 L616,166" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="560" y="236" class="v-label v-ok">C を取り込む</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>承認などの条件を満たした PR A・B・C が、この順にキューに入る。</li>
+        <li>各 PR について「最新の base ＋ 前に並ぶ PR ＋ その PR」の一時的なブランチを作り、CI に <code>merge_group</code> を送って必須のチェックを走らせる。</li>
+        <li>base ＋ A ＋ B が失敗した。B をキューから外す。</li>
+        <li>B を含むグループを捨て、後ろを B 抜きで作り直す（base ＋ A ＋ C）。</li>
+        <li>base ＋ A が通った。base を、そのブランチの SHA へ早送りで進める。検査した SHA と取り込む SHA が同じになる。</li>
+        <li>作り直した base ＋ A ＋ C も通り、base を早送りする。C が取り込まれる。</li>
       </ol>
-    </div>
+      <figcaption>前に並ぶ PR を重ねて先に検査しておくので、マージのたびに全員が CI をやり直さずに済む</figcaption>
+    </figure>
     <p>一時的なブランチの名前は <code>&lt;brand&gt;-readonly-queue/…</code> です。CI のワークフローが <code>merge_group</code> を契機に持たないと、キューでチェックが走りません。</p>
     <div class="callout"><span class="label">設計の文書のどこで効くか</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0012-merge-queue-with-speculative-groups.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/pull-requests.md">pull-requests.md</a> の 8 節です。</div>
   </section>
@@ -321,6 +594,36 @@
       <tr><td>公開の種類が public</td><td>だれでも read</td></tr>
     </table>
     <p>実効のロールは、これらの<strong>最大値</strong>です。「拒否」の規則はありません。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="ある利用者の例。公開の種類が public なので read、基本の権限で read、直接のコラボレーターとして triage、チームとして write が与えられる。実効のロールはこれらの最大値の write。拒否の規則はない">
+        <rect x="20" y="20" width="760" height="240" rx="8" class="v-box"/>
+        <path d="M20,56 H780 M20,92 H780 M20,128 H780 M20,164 H780 M20,206 H780" class="v-line"/>
+        <path d="M240,20 V260" class="v-line"/>
+        <text x="36" y="43" class="v-small">権限の元（例）</text>
+        <text x="300" y="43" class="v-mid v-mono">read</text>
+        <text x="400" y="43" class="v-mid v-mono">triage</text>
+        <text x="500" y="43" class="v-mid v-mono">write</text>
+        <text x="600" y="43" class="v-mid v-mono">maintain</text>
+        <text x="700" y="43" class="v-mid v-mono">admin</text>
+        <text x="36" y="79">公開の種類が public</text>
+        <path d="M260,74 H300" class="v-line v-thick"/>
+        <circle cx="300" cy="74" r="7" class="v-dot"/>
+        <text x="36" y="115">基本の権限</text>
+        <path d="M260,110 H300" class="v-line v-thick"/>
+        <circle cx="300" cy="110" r="7" class="v-dot"/>
+        <text x="36" y="151">直接のコラボレーター</text>
+        <path d="M260,146 H400" class="v-line v-thick"/>
+        <circle cx="400" cy="146" r="7" class="v-dot"/>
+        <text x="36" y="190">チーム</text>
+        <path d="M260,185 H500" class="v-line v-thick"/>
+        <circle cx="500" cy="185" r="7" class="v-dot"/>
+        <text x="36" y="238" class="v-strong v-ok">実効のロール ＝ 最大値</text>
+        <path d="M260,233 H500" class="v-line v-ok v-thick"/>
+        <circle cx="500" cy="233" r="9" class="v-dot v-ok"/>
+        <text x="520" y="238" class="v-ok v-strong">write</text>
+      </svg>
+      <figcaption>権限の元ごとのロールを並べ、いちばん強いものが効く。弱める（拒否する）規則はない</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">権限のない人が、非公開のリポジトリの URL を開きました。何を返しますか？</p>
       <div class="opts">
@@ -337,6 +640,21 @@
   <section class="s" id="credentials">
     <h2>資格情報：トークンと App</h2>
     <p>人もプログラムも、ロールの上に「資格情報の上限」がかかります。<strong>できること ＝ ロールが許すこと ∩ 資格情報の上限</strong>です。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="ロールが許すこと（例：このリポジトリの write）と、資格情報の上限（例：細粒度の PAT で Issues の読み書きだけ）が重なる部分だけが、実際にできること（Issues の読み書き）になる">
+        <rect x="40" y="30" width="420" height="160" rx="10" class="v-box v-accent"/>
+        <rect x="320" y="70" width="440" height="160" rx="10" class="v-box v-warn"/>
+        <rect x="320" y="70" width="140" height="120" rx="6" class="v-box v-ok v-strong"/>
+        <text x="60" y="58" class="v-strong">ロールが許すこと</text>
+        <text x="60" y="80" class="v-small">例：このリポジトリの write</text>
+        <text x="740" y="200" class="v-end v-strong">資格情報の上限</text>
+        <text x="740" y="220" class="v-end v-small">例：細粒度の PAT・Issues の読み書き</text>
+        <text x="390" y="124" class="v-mid v-ok v-strong">できること</text>
+        <text x="390" y="146" class="v-mid v-small">Issues の</text>
+        <text x="390" y="164" class="v-mid v-small">読み書き</text>
+      </svg>
+      <figcaption>できること ＝ ロールが許すこと ∩ 資格情報の上限。強いロールでも、弱いトークンでは弱いことしかできない</figcaption>
+    </figure>
     <table>
       <tr><th>種類</th><th>主体</th><th>上限と期限</th></tr>
       <tr><td><a class="t" href="#g-pat">細粒度の PAT</a>（既定）</td><td>ユーザー</td><td>1 つの持ち主・選んだリポジトリ・権限ごと。最長 366 日</td></tr>
@@ -354,7 +672,40 @@
     <h2>API と Webhook</h2>
     <p>外部のツールと AI エージェントは、REST と GraphQL の API で操作します。REST は<strong>日付のバージョン</strong>をヘッダー <code>X-&lt;Brand&gt;-Api-Version</code> で選びます。互換を壊す変更は新しいバージョンだけに入れ、追加は全てのバージョンに入れます。</p>
     <p><a class="t" href="#g-webhook">Webhook</a> は逆向きで、事象が起きたらサーバーが相手の URL へ POST します。受け手は、次の順で確かめます。</p>
-    <div class="stepper">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="送る側は、事象が起きたら、送る直前に権限を確かめ直し、宛先が社内のアドレスでないかを検査し、本体とつながらない隔離した環境から署名つきで POST する。受け手は、生の本文で HMAC-SHA256 を計算して定数時間で比べ、Delivery の GUID で重複を捨て、本文の状態で冪等に処理する">
+        <rect x="20" y="20" width="760" height="100" rx="8" class="v-zone"/>
+        <text x="32" y="40" class="v-small">送る側（隔離した環境から送る）</text>
+        <rect x="40" y="52" width="200" height="56" rx="6" class="v-box"/>
+        <text x="140" y="76" class="v-mid">事象が起きる</text>
+        <text x="140" y="96" class="v-mid v-small">push・PR・Issue など</text>
+        <rect x="300" y="52" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="400" y="76" class="v-mid">権限を確かめ直す</text>
+        <text x="400" y="96" class="v-mid v-small">送る直前に</text>
+        <rect x="560" y="52" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="660" y="76" class="v-mid">宛先を検査</text>
+        <text x="660" y="96" class="v-mid v-small">社内のアドレスは拒む</text>
+        <path d="M240,80 H296" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M500,80 H556" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M660,108 V140 H140 V176" class="v-line v-accent v-thick" marker-end="url(#v-arrow-accent)"/>
+        <text x="400" y="134" class="v-mid v-label">署名つきで POST</text>
+        <rect x="20" y="160" width="760" height="100" rx="8" class="v-zone"/>
+        <text x="32" y="250" class="v-small">受け手</text>
+        <rect x="40" y="180" width="200" height="56" rx="6" class="v-box v-ok"/>
+        <text x="140" y="204" class="v-mid">署名を比べる</text>
+        <text x="140" y="224" class="v-mid v-small">生の本文・定数時間</text>
+        <rect x="300" y="180" width="200" height="56" rx="6" class="v-box v-ok"/>
+        <text x="400" y="204" class="v-mid">重複を捨てる</text>
+        <text x="400" y="224" class="v-mid v-small">Delivery の GUID</text>
+        <rect x="560" y="180" width="200" height="56" rx="6" class="v-box v-ok"/>
+        <text x="660" y="204" class="v-mid">冪等に処理する</text>
+        <text x="660" y="224" class="v-mid v-small">順序は保証されない</text>
+        <path d="M240,208 H296" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M500,208 H556" class="v-line" marker-end="url(#v-arrow)"/>
+      </svg>
+      <figcaption>送る側は「送ってよいか・送り先は安全か」を、受け手は「本物か・初めてか」を確かめる</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li>本文の生のバイト列と、共有の秘密で <a class="t" href="#g-hmac">HMAC-SHA256</a> を計算する。</li>
         <li><code>X-&lt;Brand&gt;-Signature-256</code> の <code>sha256=…</code> と、定数時間で比べる。</li>
@@ -371,7 +722,35 @@
     <h2>CI（Actions）：だれのコードを、どの秘密で動かすか</h2>
     <p><a class="t" href="#g-workflow">ワークフロー</a>は <code>.&lt;brand&gt;/workflows/*.yml</code> に書き、push や PR などの事象で起動します。1 つの実行は複数のジョブ、ジョブは複数のステップからなり、ジョブは<a class="t" href="#g-runner">ランナー</a>で動きます。</p>
     <div class="callout warn"><span class="label">前提</span>公開のリポジトリには、だれでも PR を出せます。<strong>ジョブのコードは常に悪意があるもの</strong>として扱います。ホストのランナーは 1 ジョブ 1 つの <a class="t" href="#g-microvm">microVM</a> で、使ったら壊します。</div>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="同じリポジトリのブランチからの PR で動くジョブには、シークレットを渡し、トークンはワークフローの permissions の範囲。fork からの PR で動くジョブには、シークレットを渡さず、トークンは読み取りだけ。どちらのジョブも 1 つの microVM で動き、終わったら壊す">
+        <rect x="20" y="40" width="200" height="56" rx="6" class="v-box"/>
+        <text x="120" y="64" class="v-mid">同じリポジトリの</text>
+        <text x="120" y="84" class="v-mid v-small">ブランチからの PR</text>
+        <rect x="20" y="150" width="200" height="56" rx="6" class="v-box v-warn"/>
+        <text x="120" y="174" class="v-mid">fork からの PR</text>
+        <text x="120" y="194" class="v-mid v-small">第三者が書いたコード</text>
+        <rect x="270" y="20" width="200" height="206" rx="8" class="v-zone"/>
+        <text x="282" y="218" class="v-small">ジョブごとに 1 つの microVM</text>
+        <rect x="290" y="46" width="160" height="44" rx="6" class="v-box"/>
+        <text x="370" y="73" class="v-mid">ジョブ</text>
+        <rect x="290" y="156" width="160" height="44" rx="6" class="v-box"/>
+        <text x="370" y="183" class="v-mid">ジョブ</text>
+        <path d="M220,68 H286" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,178 H286" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="520" y="30" width="260" height="76" rx="6" class="v-box v-ok"/>
+        <text x="540" y="58" class="v-ok v-strong">シークレット：渡す</text>
+        <text x="540" y="84" class="v-small">トークン：permissions の範囲</text>
+        <rect x="520" y="140" width="260" height="76" rx="6" class="v-box v-ng"/>
+        <text x="540" y="168" class="v-ng v-strong">シークレット：渡さない</text>
+        <text x="540" y="194" class="v-small">トークン：読み取りだけ</text>
+        <path d="M450,68 H516" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M450,178 H516" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="400" y="250" class="v-mid v-small">ジョブのコードは常に悪意があるものとして扱い、終わったら microVM を壊す</text>
+      </svg>
+      <figcaption>だれのコードが動くかで、渡す秘密を変える。fork の PR は、読み取りしかできないトークンで動かす</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>起動</th><th>シークレット</th><th><code>&lt;BRAND&gt;_TOKEN</code></th></tr>
       <tr><td>同じリポジトリのブランチからの PR</td><td>渡す</td><td>ワークフローの <code>permissions</code> の範囲</td></tr>
       <tr><td>fork からの PR（<code>pull_request</code>）</td><td>渡さない</td><td>読み取りだけ</td></tr>
@@ -394,15 +773,35 @@
   <section class="s" id="untrusted">
     <h2>信頼できない内容を安全に見せる</h2>
     <p>README、Issue の本文、SVG、ノートブックは、だれでも書けます。アプリと同じオリジンで描くと、利用者の書いたスクリプトが閲覧者のセッションで動きます（XSS）。</p>
-    <pre class="mermaid">flowchart LR
-  U["利用者の内容"] --> MD["Markdown"]
-  U --> IMG["画像・SVG"]
-  U --> NB["ノートブック・<br>Mermaid"]
-  U --> RAW["生のファイル"]
-  MD -- "HTML にして無害化" --> A["アプリのドメイン"]
-  IMG -- "img で読む" --> UC["別のドメイン<br>(usercontent)"]
-  NB -- "sandbox の iframe" --> UC
-  RAW -- "text/plain・nosniff" --> UC</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="利用者の内容のうち Markdown は、サーバーで HTML にして許可リストで無害化し、アプリのドメインで見せる。画像・SVG は img で読み、ノートブックと Mermaid は allow-same-origin を付けない sandbox の iframe で描き、生のファイルは text/plain と nosniff で返す。これらは別の登録可能ドメインの usercontent から返すので、アプリのセッションの Cookie は届かない">
+        <rect x="20" y="118" width="140" height="56" rx="6" class="v-box v-warn"/>
+        <text x="90" y="142" class="v-mid">利用者の内容</text>
+        <text x="90" y="162" class="v-mid v-small">だれでも書ける</text>
+        <rect x="200" y="20" width="580" height="90" rx="8" class="v-zone"/>
+        <text x="212" y="40" class="v-small">アプリのドメイン（セッションの Cookie がある）</text>
+        <rect x="240" y="50" width="320" height="44" rx="6" class="v-box v-ok"/>
+        <text x="400" y="77" class="v-mid">Markdown → 許可リストで無害化</text>
+        <rect x="200" y="150" width="580" height="150" rx="8" class="v-zone"/>
+        <text x="212" y="170" class="v-small v-mono">&lt;brand&gt;usercontent.&lt;domain&gt;（別の登録可能ドメイン）</text>
+        <rect x="210" y="190" width="180" height="56" rx="6" class="v-box"/>
+        <text x="300" y="214" class="v-mid">画像・SVG</text>
+        <text x="300" y="234" class="v-mid v-small">img で読む</text>
+        <rect x="400" y="190" width="180" height="56" rx="6" class="v-box"/>
+        <text x="490" y="214" class="v-mid">ノートブック・Mermaid</text>
+        <text x="490" y="234" class="v-mid v-small">sandbox の iframe</text>
+        <rect x="590" y="190" width="180" height="56" rx="6" class="v-box"/>
+        <text x="680" y="214" class="v-mid">生のファイル</text>
+        <text x="680" y="234" class="v-mid v-small">text/plain・nosniff</text>
+        <path d="M160,136 L236,80" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M160,156 L196,186" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M700,110 V150" class="v-line v-ng v-dash"/>
+        <path d="M694,124 L706,136 M706,124 L694,136" class="v-cross"/>
+        <text x="684" y="135" class="v-end v-label v-ng">Cookie は届かない</text>
+        <text x="490" y="284" class="v-mid v-small">Public Suffix List に登録し、サブドメインどうしも別のサイトにする</text>
+      </svg>
+      <figcaption>利用者の書いたスクリプトが動きうるものは、アプリと別のサイトから返す。動いても閲覧者のセッションに触れない</figcaption>
+    </figure>
     <div class="compare">
       <div class="bad"><h3>危ない</h3><p>生のファイルをアプリのサブドメインから HTML として返す。サブドメインは同じサイトなので、Cookie が送られ、上書きもされうる。</p></div>
       <div class="good"><h3>安全</h3><p>利用者の内容は<strong>別の登録可能ドメイン</strong>（<code>&lt;brand&gt;usercontent.&lt;domain&gt;</code>）から、<code>text/plain</code>・<code>nosniff</code>・CSP の <code>sandbox</code> 付きで返す。</p></div>
@@ -419,6 +818,31 @@
   <!-- 15 -->
   <section class="s" id="search-notify">
     <h2>検索と通知：権限を前段で効かせる</h2>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="左は結果を取った後に権限で除く場合で、1 ページ 5 件のうち読めない 2 件を除くと 3 件しか残らず、件数の欠けから読めないリポジトリの存在が漏れる。右は読めるリポジトリの条件をクエリの中に入れて前段で絞る場合で、ページは読めるものだけで 5 件埋まる">
+        <rect x="20" y="20" width="370" height="220" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">取った後に除く</text>
+        <rect x="90" y="64" width="230" height="120" rx="4" class="v-box"/>
+        <path d="M90,88 H320 M90,112 H320 M90,136 H320 M90,160 H320" class="v-line"/>
+        <text x="205" y="81" class="v-mid v-small">結果 1</text>
+        <text x="205" y="105" class="v-mid v-small v-ng">読めない → 除く</text>
+        <text x="205" y="129" class="v-mid v-small">結果 3</text>
+        <text x="205" y="153" class="v-mid v-small v-ng">読めない → 除く</text>
+        <text x="205" y="177" class="v-mid v-small">結果 5</text>
+        <text x="205" y="220" class="v-mid v-ng v-strong">3 件だけ：欠けから存在が漏れる</text>
+        <rect x="410" y="20" width="370" height="220" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">クエリの中で絞る</text>
+        <rect x="480" y="64" width="230" height="120" rx="4" class="v-box"/>
+        <path d="M480,88 H710 M480,112 H710 M480,136 H710 M480,160 H710" class="v-line"/>
+        <text x="595" y="81" class="v-mid v-small">結果 1</text>
+        <text x="595" y="105" class="v-mid v-small">結果 2</text>
+        <text x="595" y="129" class="v-mid v-small">結果 3</text>
+        <text x="595" y="153" class="v-mid v-small">結果 4</text>
+        <text x="595" y="177" class="v-mid v-small">結果 5</text>
+        <text x="595" y="220" class="v-mid v-ok v-strong">読めるものだけで埋まる</text>
+      </svg>
+      <figcaption>権限の条件は検索の前段に入れる。後から削ると、件数やページの欠けが「何かある」ことを漏らす</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="コード検索">
         <p>コードを部分一致で探すには、全文検索の単語の索引では足りません。<a class="t" href="#g-zoekt">Zoekt</a> は、3 文字ずつの断片（<a class="t" href="#g-trigram">trigram</a>）の索引で候補を絞ってから、本文を照合します。索引するのは既定のブランチだけです。Issue・PR・リポジトリの検索は OpenSearch に置きます。</p>
@@ -599,6 +1023,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

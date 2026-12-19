@@ -23,7 +23,7 @@
 <meta name="description" content="Mercari の再構築の設計の文書を読む前に知っておくとよい、C2C のフリマの登場人物、取引の流れと期限、一品の一回の購入、預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、T&amp;S、評価、本人確認、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -123,7 +123,50 @@
   <section class="s" id="lifecycle">
     <h2>取引の流れと期限</h2>
     <p>購入から完了まで、どの段にも期限があります。期限を過ぎると、システムが自動で次の状態に進めます。値はこの設計の既定で、本家に寄せたものと本システムの値があります。</p>
-    <div class="stepper">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="取引の 6 つの段と期限。購入（created）で出品は取引中になる。支払い（paid）はカードが 30 分、コンビニ払いは 3 日目の終わりまで。発送（shipped）は選んだ日数の上限の翌日の終わりまで。配達（delivered）だけでは進まない。受取評価（received）がなければ発送の 9 日後 13:00 に自動で完了へ進む。完了（completed）は受取評価から 72 時間で評価なしでも進む。発送の後、受取評価の前に問題が報告されると、紛争として期限を止める">
+        <rect x="14" y="40" width="112" height="56" rx="6" class="v-box"/>
+        <text x="70" y="64" class="v-mid">購入</text>
+        <text x="70" y="84" class="v-mid v-small v-mono">created</text>
+        <path d="M126,68 H142" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="146" y="40" width="112" height="56" rx="6" class="v-box"/>
+        <text x="202" y="64" class="v-mid">支払い</text>
+        <text x="202" y="84" class="v-mid v-small v-mono">paid</text>
+        <path d="M258,68 H274" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="278" y="40" width="112" height="56" rx="6" class="v-box"/>
+        <text x="334" y="64" class="v-mid">発送</text>
+        <text x="334" y="84" class="v-mid v-small v-mono">shipped</text>
+        <path d="M390,68 H406" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="410" y="40" width="112" height="56" rx="6" class="v-box v-muted"/>
+        <text x="466" y="64" class="v-mid">配達</text>
+        <text x="466" y="84" class="v-mid v-small v-mono">delivered</text>
+        <path d="M522,68 H538" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="542" y="40" width="112" height="56" rx="6" class="v-box v-accent"/>
+        <text x="598" y="64" class="v-mid">受取評価</text>
+        <text x="598" y="84" class="v-mid v-small v-mono">received</text>
+        <path d="M654,68 H670" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="674" y="40" width="112" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="730" y="64" class="v-mid">完了</text>
+        <text x="730" y="84" class="v-mid v-small v-mono">completed</text>
+        <text x="70" y="124" class="v-mid v-small">出品は取引中に</text>
+        <text x="202" y="124" class="v-mid v-small">カード 30 分</text>
+        <text x="202" y="142" class="v-mid v-small">コンビニ 3 日目末</text>
+        <text x="334" y="124" class="v-mid v-small">日数の上限の</text>
+        <text x="334" y="142" class="v-mid v-small">翌日の末まで</text>
+        <text x="466" y="124" class="v-mid v-small v-ng">これだけでは</text>
+        <text x="466" y="142" class="v-mid v-small v-ng">完了しない</text>
+        <text x="598" y="124" class="v-mid v-small">なければ発送の</text>
+        <text x="598" y="142" class="v-mid v-small">9 日後 13:00</text>
+        <text x="730" y="124" class="v-mid v-small">受取評価から</text>
+        <text x="730" y="142" class="v-mid v-small">72 時間で自動</text>
+        <rect x="278" y="168" width="244" height="56" rx="6" class="v-box v-warn"/>
+        <text x="400" y="192" class="v-mid">問題の報告 → 紛争</text>
+        <text x="400" y="212" class="v-mid v-small">期限を止め、再開で後ろへずらす</text>
+        <text x="400" y="266" class="v-mid v-strong">期限は DB の列に持ち、1 分ごとの deadline-runner が次へ進める</text>
+      </svg>
+      <figcaption>どの段にも期限があり、誰も動かなくても取引は完了か取り消しに必ずたどり着く</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li><strong>購入</strong>：買い手が「購入」を押し、<a class="t" href="#g-transaction">取引</a>ができます。出品は「取引中」になり、他の人は買えません。</li>
         <li><strong>支払い</strong>：カードは購入の時に<a class="t" href="#g-capture">売上を確定</a>します（期限 30 分）。<a class="t" href="#g-konbini">コンビニ払い</a>は、購入日を含む 3 日目の 23:59:59 までに入金を待ちます（本家に寄せた値）。</li>
@@ -177,7 +220,58 @@
   <section class="s" id="single-purchase">
     <h2>一品は一回だけ売る</h2>
     <p>限定品が出た直後の 1 秒に、数千人が「購入」を押します。在庫が 1 個しかない<a class="t" href="#g-hot-listing">人気の出品</a>で、二人に売ると片方への謝罪と返金になります。この設計は 3 段で守ります。</p>
-    <div class="stepper">
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="人気の出品に、同じ 1 秒に数千件の購入が来る。Valkey の先着の印（SET NX）を取れた 1 件だけを DB へ通し、残りには手続き中を返す。DB では status が on_sale の行だけを更新する条件つきの更新が 1 行を更新し、同じトランザクションで取引を作る。印が消えて 2 件目が DB に届いても、更新は 0 行で拒まれる。最後に部分一意の索引が、終わっていない取引を出品ごとに 1 つに限る">
+        <g data-step="1">
+          <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="64" class="v-mid">購入の要求</text>
+          <text x="95" y="84" class="v-mid v-small">同じ 1 秒に数千件</text>
+          <rect x="240" y="40" width="170" height="56" rx="6" class="v-box v-muted"/>
+          <text x="325" y="64" class="v-mid">先着の印</text>
+          <text x="325" y="84" class="v-mid v-small v-mono">Valkey SET NX</text>
+          <rect x="470" y="40" width="230" height="56" rx="6" class="v-box v-accent"/>
+          <text x="585" y="64" class="v-mid">条件つきの更新</text>
+          <text x="585" y="84" class="v-mid v-small v-mono">WHERE status = 'on_sale'</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,68 H236" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="203" y="60" class="v-mid v-label">全員</text>
+        </g>
+        <g data-step="3">
+          <path d="M410,68 H466" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="438" y="60" class="v-mid v-label">1 件</text>
+          <path d="M325,96 V116" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="240" y="120" width="170" height="44" rx="6" class="v-box v-muted"/>
+          <text x="325" y="147" class="v-mid">残りは「手続き中」</text>
+        </g>
+        <g data-step="4">
+          <path d="M585,96 V116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="470" y="120" width="230" height="44" rx="6" class="v-box v-ok"/>
+          <text x="585" y="147" class="v-mid">1 行を更新 → 取引を作る</text>
+        </g>
+        <g data-step="5">
+          <path d="M95,96 V200 H466" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+          <text x="280" y="192" class="v-mid v-label v-ng">印が消えて 2 件目が届く</text>
+          <rect x="470" y="178" width="230" height="44" rx="6" class="v-box v-ng"/>
+          <text x="585" y="205" class="v-mid">0 行 → 拒否する</text>
+        </g>
+        <g data-step="6">
+          <rect x="470" y="236" width="230" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="585" y="260" class="v-mid">部分一意の索引</text>
+          <text x="585" y="280" class="v-mid v-small">終わっていない取引は 1 つ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>人気の出品に、同じ 1 秒で数千件の「購入」が来る。守りは 3 段。</li>
+        <li>全員がまず Valkey の先着の印（<code>SET … NX PX 15000</code>）を取りに行く。</li>
+        <li>取れた 1 件だけを DB へ通し、残りにはすぐ「手続き中」を返す。印は流量を絞るだけ。</li>
+        <li>DB は <code>status = 'on_sale'</code> とバージョンと価格が一致する行だけを更新する。1 行を更新できたら、同じトランザクションで取引を作る。</li>
+        <li>障害や期限切れで印が消え、2 件目が DB に届いても、もう <code>on_sale</code> でないので 0 行で拒まれる。</li>
+        <li>最後の守りは、取引の表の「出品ごとに、終わっていない取引は 1 つ」の部分一意の索引。</li>
+      </ol>
+      <figcaption>速さは Valkey が、正しさは DB が受け持つ。印が消えても二人には売れない</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li><strong><a class="t" href="#g-first-come">先着の印</a></strong>（<a class="t" href="#g-valkey">Valkey</a>）：<code>SET purchase:{id} &lt;attempt&gt; NX PX 15000</code>。取れた 1 件だけを DB へ通し、残りにすぐ「手続き中」を返します。流量を絞るだけで、正本ではありません。</li>
         <li><strong><a class="t" href="#g-conditional-update">条件つきの更新</a></strong>：<code>UPDATE listings SET status = 'trading' … WHERE status = 'on_sale' AND version = $seen AND price = $seen</code>。1 行を更新できた要求だけが、同じトランザクションで取引を挿入します。</li>
@@ -201,12 +295,63 @@
     <h2>預かりと複式簿記：3,000 円の例</h2>
     <p>運営は、買い手の代金を取引ごとの<a class="t" href="#g-escrow">預かり</a>の口座（<code>escrow:&lt;取引&gt;</code>）に置きます。完了で売り手へ振り替え（<a class="t" href="#g-release">release</a>）、取り消しで買い手へ戻します（<a class="t" href="#g-refund">refund</a>）。どちらか一方が 1 回だけ起きます。お金は<a class="t" href="#g-double-entry">複式簿記</a>の<a class="t" href="#g-journal">仕訳</a>で動かします（考え方は <a href="../../../stripe/docs/primer/index.html#ledger">Stripe の資料</a>）。</p>
     <p>例：価格 3,000 円、カード、販売の手数料 10%（1 円未満は切り捨て）、売り手の負担の送料 210 円。</p>
-    <table>
+    <table class="doc-only">
       <tr><th>事象</th><th>借方</th><th>貸方</th></tr>
       <tr data-frag><td>カードの確定（hold）</td><td><code>psp_receivable</code> 3,000</td><td><code>escrow:T1</code> 3,000</td></tr>
       <tr data-frag><td>完了（release）</td><td><code>escrow:T1</code> 3,000</td><td><code>seller_proceeds</code> 2,490・<code>fee_revenue:sales</code> 300・<code>shipping_payable</code> 210</td></tr>
       <tr data-frag><td>振込の申請</td><td><code>seller_proceeds</code> 2,490</td><td><code>payout_in_transit</code> 2,290・<code>fee_revenue:payout</code> 200</td></tr>
     </table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 272" role="img" aria-label="3,000 円の取引のお金の動き。カードの確定で psp_receivable から escrow:T1 へ 3,000 円を預かる。完了で預かりを seller_proceeds 2,490 円、fee_revenue:sales 300 円、shipping_payable 210 円へ振り替え、預かりは 0 になる。振込の申請で seller_proceeds 2,490 円を payout_in_transit 2,290 円と fee_revenue:payout 200 円へ移す">
+        <g data-step="1">
+          <rect x="20" y="40" width="140" height="56" rx="6" class="v-box"/>
+          <text x="90" y="64" class="v-mid v-mono">psp_receivable</text>
+          <text x="90" y="84" class="v-mid v-small">提供者から入る</text>
+          <rect x="210" y="40" width="130" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="275" y="64" class="v-mid v-mono">escrow:T1</text>
+          <text x="275" y="84" class="v-mid v-small">取引ごとの預かり</text>
+        </g>
+        <g data-step="2">
+          <path d="M160,68 H206" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="185" y="28" class="v-mid v-label">hold 3,000</text>
+          <text x="275" y="124" class="v-mid v-mono">残 3,000</text>
+        </g>
+        <g data-step="3">
+          <path d="M340,68 H396" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M368,68 V148 H396" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M368,148 V228 H396" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="368" y="28" class="v-mid v-label v-ok">release</text>
+          <rect x="400" y="40" width="170" height="56" rx="6" class="v-box"/>
+          <text x="485" y="64" class="v-mid v-mono">seller_proceeds</text>
+          <text x="485" y="84" class="v-mid v-mono v-ok">+2,490</text>
+          <rect x="400" y="120" width="170" height="56" rx="6" class="v-box"/>
+          <text x="485" y="144" class="v-mid v-mono">fee_revenue:sales</text>
+          <text x="485" y="164" class="v-mid v-mono v-ok">+300</text>
+          <rect x="400" y="200" width="170" height="56" rx="6" class="v-box"/>
+          <text x="485" y="224" class="v-mid v-mono">shipping_payable</text>
+          <text x="485" y="244" class="v-mid v-mono v-ok">+210</text>
+          <text x="275" y="150" class="v-mid v-mono v-ok">→ 0（決着）</text>
+        </g>
+        <g data-step="4">
+          <path d="M570,68 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M594,68 V148 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="594" y="28" class="v-mid v-label">振込の申請</text>
+          <rect x="620" y="40" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="64" class="v-mid v-mono">payout_in_transit</text>
+          <text x="700" y="84" class="v-mid v-mono v-ok">+2,290</text>
+          <rect x="620" y="120" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="144" class="v-mid v-mono">fee_revenue:payout</text>
+          <text x="700" y="164" class="v-mid v-mono v-ok">+200</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>買い手の代金は、運営の財産でも売り手の売上金でもなく、取引ごとの預かりの口座に置く。</li>
+        <li>カードの確定（hold）で、提供者からの未収 3,000 円を預かりへ入れる。</li>
+        <li>取引の完了（release）で、預かりを売上金 2,490・販売の手数料 300・送料 210 に分ける。預かりは 0 になり、二度と動かない。</li>
+        <li>振込の申請で、売上金 2,490 を振込中 2,290 と振込の手数料 200 に移す。</li>
+      </ol>
+      <figcaption>お金は口座の間を仕訳で移るだけ。どの段でも借方と貸方の和は等しい</figcaption>
+    </figure>
     <p>どの仕訳も借方と貸方の和が等しく、預かりは決着で 0 になります。運営の取り分は販売の手数料 300 円と振込の手数料 200 円で、ここから提供者の手数料（例 3.6% で 108 円）を引くと、手元に 392 円が残ります。</p>
     <div class="quiz" data-answer="3">
       <p class="q">売上金はどう持つのがよいですか？</p>
@@ -223,6 +368,40 @@
   <section class="s" id="proceeds">
     <h2>売上金・ポイント・振込</h2>
     <p>売り手のお金は 3 つの種類に分けて持ちます。売上金（<code>proceeds</code>）、期限のない<a class="t" href="#g-balance">残高</a>（<code>balance</code>）、<a class="t" href="#g-points">ポイント</a>（<code>points</code>）です。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="購入で使う順は固定で、ポイント（期限の近い順）、売上金、残高、カード・コンビニ払いの順。売上金は入った単位のロットで持ち、期限の近いロットから 1、2、3 の順に使う。期限・失効・残高への移し替えは legal の値で動かし、本番の既定はすべて無効">
+        <text x="400" y="28" class="v-mid v-strong">購入で使う順（固定）</text>
+        <rect x="20" y="44" width="170" height="56" rx="6" class="v-box v-accent"/>
+        <text x="105" y="68" class="v-mid">ポイント</text>
+        <text x="105" y="88" class="v-mid v-small">期限の近い順</text>
+        <path d="M190,72 H212" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="216" y="44" width="170" height="56" rx="6" class="v-box v-accent"/>
+        <text x="301" y="68" class="v-mid">売上金</text>
+        <text x="301" y="88" class="v-mid v-small">ロットの期限順</text>
+        <path d="M386,72 H408" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="412" y="44" width="170" height="56" rx="6" class="v-box"/>
+        <text x="497" y="68" class="v-mid">残高</text>
+        <text x="497" y="88" class="v-mid v-small">期限なし</text>
+        <path d="M582,72 H604" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="608" y="44" width="170" height="56" rx="6" class="v-box v-muted"/>
+        <text x="693" y="68" class="v-mid">カード・コンビニ</text>
+        <text x="693" y="88" class="v-mid v-small">足りない分だけ</text>
+        <path d="M301,100 V136" class="v-line v-dash"/>
+        <rect x="120" y="140" width="560" height="96" rx="8" class="v-zone"/>
+        <text x="136" y="160" class="v-small">売上金はロットで持つ（入った取引ごと）</text>
+        <rect x="140" y="176" width="160" height="44" rx="6" class="v-box v-warn"/>
+        <text x="220" y="203" class="v-mid">期限が近い</text>
+        <rect x="320" y="176" width="160" height="44" rx="6" class="v-box"/>
+        <text x="400" y="203" class="v-mid">その次</text>
+        <rect x="500" y="176" width="160" height="44" rx="6" class="v-box"/>
+        <text x="580" y="203" class="v-mid">新しい</text>
+        <circle cx="160" cy="198" r="10" class="v-badge"/><text x="160" y="202" class="v-mid v-badge-text">1</text>
+        <circle cx="340" cy="198" r="10" class="v-badge"/><text x="340" y="202" class="v-mid v-badge-text">2</text>
+        <circle cx="520" cy="198" r="10" class="v-badge"/><text x="520" y="202" class="v-mid v-badge-text">3</text>
+        <text x="400" y="266" class="v-mid v-small">期限・失効・残高への移し替えは legal.* の値で動かす（本番の既定はすべて無効、L1）</text>
+      </svg>
+      <figcaption>期限の近いお金から使う。だから失効が少なくなる</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="売上金と期限"><p>本家の売上金には、振込の申請の期限 180 日があります。本人確認を済ませると期限のない「残高」になります。期限の後は登録した口座へ自動で振り込み（1 回 200 円、2 回まで）、口座がないか 200 円以下なら失効します。</p><p>この設計は、売上金を入った単位の<a class="t" href="#g-lot">ロット</a>で持ち、期限の近い順に使います。期限・失効・残高への移し替えは <a class="t" href="#g-legal-config"><code>legal.*</code></a> の値で動かし、<strong>本番の既定はすべて無効</strong>です（法務の確認待ち L1）。</p></div>
       <div data-tab="ポイントと使う順"><p>ポイントは付与ごとのロットで、売上金と別の口座です。MVP は運営が付けるポイントだけで、買えず、振り込めず、譲れません。</p><p>購入で使う順は固定です：ポイント（期限の近い順）→ 売上金 → 残高 → カード・コンビニ払い。期限の近いお金から使うので、失効が少なくなります。</p></div>
@@ -247,15 +426,67 @@
   <section class="s" id="shipping">
     <h2>匿名の配送と住所の金庫</h2>
     <p>本家の専用の配送の商品（運送会社 2 社）では、売り手にも買い手にも相手の住所・氏名・電話番号が見えません。設計では <code>&lt;Brand&gt;便</code> と書きます。仕組みは、運送会社が<strong>運営から宛先を受け取り、売り手には QR だけを渡す</strong>ことです。</p>
-    <div class="stepper">
-      <ol>
-        <li>購入の時に、買い手の配送先と売り手の差出人を、配送ごとの写しにします。利用者ごとの鍵で<a class="t" href="#g-envelope">封筒の暗号化</a>をした<a class="t" href="#g-address-vault">住所の金庫</a>に置きます。</li>
-        <li>売り手がサイズを選んで発送の手続きをすると、<code>shipping</code> だけが住所を復号し、運送会社の API に匿名の配送の受け付けを依頼します。</li>
-        <li>運送会社は受け付けの番号と QR を返します。売り手の画面には QR だけを出し、配送先は出しません。</li>
-        <li>売り手は営業所・コンビニ・宅配ボックスで QR を読ませて差し出します。</li>
-        <li>買い手には、運送会社と追跡の番号だけを知らせます。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="匿名の配送の流れ。購入の時に買い手の配送先を住所の金庫に写す。売り手が発送の手続きをすると、shipping だけが目的を付けて住所を復号し、運送会社に宛先を渡す。運送会社は QR を返し、売り手には QR だけが届く。売り手はコンビニや営業所で QR を読ませて差し出す。買い手には追跡の番号だけを知らせる">
+        <g data-step="1">
+          <rect x="20" y="120" width="140" height="56" rx="6" class="v-box"/>
+          <text x="90" y="144" class="v-mid">売り手</text>
+          <text x="90" y="164" class="v-mid v-small">住所を見ない</text>
+          <rect x="20" y="250" width="140" height="56" rx="6" class="v-box"/>
+          <text x="90" y="274" class="v-mid">買い手</text>
+          <text x="90" y="294" class="v-mid v-small">住所を見せない</text>
+          <rect x="320" y="120" width="200" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="420" y="144" class="v-mid v-mono">shipping</text>
+          <text x="420" y="164" class="v-mid v-small">復号できる唯一の場所</text>
+          <rect x="320" y="250" width="200" height="56" rx="6" class="v-box v-muted"/>
+          <text x="420" y="274" class="v-mid">住所の金庫</text>
+          <text x="420" y="294" class="v-mid v-small">封筒の暗号化</text>
+          <rect x="620" y="120" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="144" class="v-mid">運送会社</text>
+          <text x="700" y="164" class="v-mid v-small v-mono">&lt;Brand&gt;便</text>
+          <rect x="620" y="20" width="160" height="44" rx="6" class="v-box v-muted"/>
+          <text x="700" y="47" class="v-mid">コンビニ・営業所</text>
+        </g>
+        <g data-step="2">
+          <path d="M160,278 H316" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="238" y="270" class="v-mid v-label">購入：配送先を写す</text>
+        </g>
+        <g data-step="3">
+          <path d="M160,138 H316" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="238" y="130" class="v-mid v-label">発送の手続き</text>
+          <path d="M420,250 V180" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <text x="432" y="220" class="v-label">openAddress（監査に残す）</text>
+        </g>
+        <g data-step="4">
+          <path d="M520,138 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="568" y="130" class="v-mid v-label">宛先を渡す</text>
+        </g>
+        <g data-step="5">
+          <path d="M620,164 H524" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+          <path d="M320,164 H164" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+          <text x="238" y="186" class="v-mid v-label v-ok">QR だけ</text>
+          <text x="568" y="186" class="v-mid v-label v-ok">QR</text>
+        </g>
+        <g data-step="6">
+          <path d="M90,120 V42 H616" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="350" y="34" class="v-mid v-label">QR を読ませて差し出す</text>
+        </g>
+        <g data-step="7">
+          <path d="M340,176 V220 H120 V246" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="230" y="240" class="v-mid v-label">追跡の番号だけ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>売り手と買い手は、互いの住所・氏名・電話番号を知らない。住所を開けられるのは <code>shipping</code> だけ。</li>
+        <li>購入の時に、買い手の配送先と売り手の差出人を、配送ごとの写しにして<a class="t" href="#g-address-vault">住所の金庫</a>に置く。利用者ごとの鍵で<a class="t" href="#g-envelope">封筒の暗号化</a>をする。</li>
+        <li>売り手がサイズを選んで発送の手続きをする。<code>shipping</code> が <code>openAddress(purpose, subject)</code> で目的を付けて住所を復号し、監査に残す。</li>
+        <li><code>shipping</code> が運送会社の API に、匿名の配送の受け付けを宛先つきで依頼する。</li>
+        <li>運送会社は受け付けの番号と QR を返す。売り手の画面には QR だけを出し、配送先は出さない。</li>
+        <li>売り手はコンビニ・営業所・宅配ボックスで QR を読ませて差し出す。</li>
+        <li>買い手には、運送会社と追跡の番号だけを知らせる。</li>
       </ol>
-    </div>
+      <figcaption>住所を知るのは運営と運送会社だけ。売り手と買い手の間には QR と追跡の番号しか流れない</figcaption>
+    </figure>
     <p>復号は <code>openAddress(purpose, subject)</code> の 1 つの関数だけが、目的のコードを付けて行い、すべて監査に残します。CS の通常の権限では住所を見られません。</p>
     <div class="quiz" data-answer="1">
       <p class="q">匿名の配送で、売り手は発送のために買い手の住所を見ますか？</p>
@@ -273,7 +504,54 @@
     <h2>運送会社の事象は、順序どおりに届かない</h2>
     <p>運送会社の Webhook は遅れ、重複し、順序が入れ替わります。設計は事象を 5 段の<a class="t" href="#g-carrier-rank">順位</a>に写し、配送の行の <code>max_rank</code> より高い事象だけで前に進めます。重複は <a class="t" href="#g-inbox">inbox</a> の一意の鍵で捨てます。</p>
     <p><code>label_created</code> 0 &lt; <code>accepted</code> 1 &lt; <code>in_transit</code> 2 &lt; <code>out_for_delivery</code> 3 &lt; <code>delivered</code> 4。紛失・破損などの例外は順位の外で、運用の待ち行列に入れます。</p>
-    <table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="運送会社の事象の順位のはしご。0 label_created から 4 delivered まで。10/13 09:10 に in_transit が届き、欠けている accepted を補って順位 2 に進む。09:11 に遅れて届いた accepted は順位 1 で max より低いので記録だけ。10/14 11:30 の delivered で順位 4 に進む。11:31 の同じ delivered は inbox の一意の鍵で捨てる">
+        <g data-step="1">
+          <text x="150" y="24" class="v-mid v-small">順位（max_rank より上だけ進む）</text>
+          <rect x="40" y="34" width="220" height="250" rx="6" class="v-box"/>
+          <path d="M40,84 H260 M40,134 H260 M40,184 H260 M40,234 H260" class="v-line"/>
+          <text x="150" y="64" class="v-mid v-mono">4 delivered</text>
+          <text x="150" y="114" class="v-mid v-mono">3 out_for_delivery</text>
+          <text x="150" y="164" class="v-mid v-mono">2 in_transit</text>
+          <text x="150" y="214" class="v-mid v-mono">1 accepted</text>
+          <text x="150" y="264" class="v-mid v-mono">0 label_created</text>
+        </g>
+        <g data-step="2">
+          <rect x="420" y="30" width="360" height="56" rx="6" class="v-box v-ok"/>
+          <text x="600" y="54" class="v-mid">10/13 09:10 in_transit が届く</text>
+          <text x="600" y="74" class="v-mid v-small">accepted を補って shipped に。max は 2</text>
+          <path d="M420,58 L264,154" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        </g>
+        <g data-step="3">
+          <rect x="420" y="98" width="360" height="56" rx="6" class="v-box v-muted"/>
+          <text x="600" y="122" class="v-mid">09:11 accepted が遅れて届く</text>
+          <text x="600" y="142" class="v-mid v-small">1 は max 2 より低い：記録だけ</text>
+          <path d="M420,126 L264,206" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="4">
+          <rect x="420" y="166" width="360" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="600" y="190" class="v-mid">10/14 11:30 delivered</text>
+          <text x="600" y="210" class="v-mid v-small">max は 4。取引を delivered に</text>
+          <path d="M420,194 L264,62" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        </g>
+        <g data-step="5">
+          <rect x="420" y="234" width="360" height="56" rx="6" class="v-box v-muted"/>
+          <text x="600" y="258" class="v-mid">11:31 同じ delivered</text>
+          <text x="600" y="278" class="v-mid v-small">inbox の一意の鍵で捨てる</text>
+          <path d="M420,262 H340" class="v-line v-ng v-dash"/>
+          <path d="M322,254 L338,270 M338,254 L322,270" class="v-cross"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>運送会社の事象を 5 段の順位に写す。配送の行の <code>max_rank</code> より高い事象だけで前に進める。</li>
+        <li>最初に届いたのは <code>in_transit</code>。引き受けが欠けているので <code>accepted</code> を補い、取引を <code>shipped</code> にする。自動の完了は 10/22 13:00。</li>
+        <li>遅れて届いた <code>accepted</code> は順位が低いので記録だけ。期限を前に動かさない。</li>
+        <li><code>delivered</code> で順位 4 に進め、取引を <code>delivered</code> にする（受取評価の代わりにはしない）。</li>
+        <li>同じ事象の再送は、inbox の一意の鍵で重複として捨てる。</li>
+      </ol>
+      <figcaption>届く順ではなく順位で進める。遅れた事象も重複も、取引を後ろへ戻さない</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>受け取り</th><th>事象（運送会社の時刻）</th><th>処理</th></tr>
       <tr data-frag><td>10/13 09:10</td><td><code>in_transit</code>（10/13 08:00）</td><td>引き受けが欠けている。<code>accepted</code> を補って <code>shipped</code> にし、自動の完了を 10/22 13:00 にする</td></tr>
       <tr data-frag><td>10/13 09:11</td><td><code>accepted</code>（10/12 17:40）</td><td>順位が低いので記録だけ。期限を前に動かさない</td></tr>
@@ -287,15 +565,81 @@
   <section class="s" id="search">
     <h2>日本語の検索、売れた品、価格の提案</h2>
     <p>日本語は単語の間に空白がないので、索引には分かち書きが要ります（N-gram と形態素解析の基礎は <a href="../../../x/docs/primer/index.html#search">X の資料</a>）。この設計は <a class="t" href="#g-sudachi">Sudachi</a> の 2 つの<a class="t" href="#g-split-mode">分割の単位</a>と、題名の <a class="t" href="#g-bigram">2-gram</a> を組み合わせます。</p>
-    <table>
+    <table class="doc-only">
       <tr><th>欄</th><th>「ワイヤレスイヤホン」の分け方</th><th>効くとき</th></tr>
       <tr><td>C の単位（長い）</td><td>ワイヤレスイヤホン（辞書による）</td><td>複合語のまま探す</td></tr>
       <tr><td>B の単位（中くらい）</td><td>ワイヤレス／イヤホン</td><td>「イヤホン ワイヤレス」と順を変えて探す</td></tr>
       <tr><td>2-gram（かなをカタカナに揃える）</td><td>ワイ／イヤ／ヤレ／…</td><td>「がんぷら」で「ガンプラ」を引く</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 268" role="img" aria-label="「ワイヤレスイヤホン」を 3 つの欄で分ける。C の単位は複合語のまま 1 つ。B の単位はワイヤレスとイヤホンの 2 つ。2-gram は 2 文字ずつずらして、ワイ・イヤ・ヤレ・レス・スイ・イヤ・ヤホ・ホンの 8 つ。C は複合語のまま、B は語順を変えた検索、2-gram はかなの揺れに効く">
+        <text x="20" y="86" class="v-strong">C の単位</text>
+        <rect x="200" y="60" width="360" height="40" rx="4" class="v-box v-accent"/>
+        <text x="380" y="86" class="v-mid">ワイヤレスイヤホン</text>
+        <text x="590" y="86" class="v-small">複合語のまま（辞書による）</text>
+        <text x="20" y="142" class="v-strong">B の単位</text>
+        <rect x="200" y="116" width="360" height="40" rx="4" class="v-box v-accent"/>
+        <path d="M400,116 V156" class="v-line"/>
+        <text x="300" y="142" class="v-mid">ワイヤレス</text>
+        <text x="480" y="142" class="v-mid">イヤホン</text>
+        <text x="590" y="142" class="v-small">語順を変えても当たる</text>
+        <text x="20" y="214" class="v-strong">2-gram</text>
+        <text x="20" y="234" class="v-small">かなはカタカナに</text>
+        <rect x="200" y="172" width="320" height="36" rx="4" class="v-box"/>
+        <path d="M280,172 V208 M360,172 V208 M440,172 V208" class="v-line"/>
+        <text x="240" y="196" class="v-mid">ワイ</text>
+        <text x="320" y="196" class="v-mid">ヤレ</text>
+        <text x="400" y="196" class="v-mid">スイ</text>
+        <text x="480" y="196" class="v-mid">ヤホ</text>
+        <rect x="240" y="216" width="320" height="36" rx="4" class="v-box"/>
+        <path d="M320,216 V252 M400,216 V252 M480,216 V252" class="v-line"/>
+        <text x="280" y="240" class="v-mid">イヤ</text>
+        <text x="360" y="240" class="v-mid">レス</text>
+        <text x="440" y="240" class="v-mid">イヤ</text>
+        <text x="520" y="240" class="v-mid">ホン</text>
+        <text x="590" y="214" class="v-small">「がんぷら」で</text>
+        <text x="590" y="234" class="v-small">「ガンプラ」を引く</text>
+        <text x="380" y="34" class="v-mid v-small">1 つの題名を 3 つの欄に入れる</text>
+      </svg>
+      <figcaption>長い単位・中くらいの単位・2 文字ずつの断片を並べて持ち、どの探し方でも当たるようにする</figcaption>
+    </figure>
     <p>索引には販売中の品と、<a class="t" href="#g-sold-items">売れた品</a>（売れてから 365 日）を入れます。既定の検索は販売中だけで、売れた品は相場を調べるために使います。</p>
     <p><a class="t" href="#g-price-suggestion">価格の提案</a>は、同じカテゴリ・ブランド・状態の直近 90 日の売れた価格の<a class="t" href="#g-percentile">四分位</a>です。20 件に満たなければ条件を外して広げます（4 段）。例：22 件を安い順に並べ、h = (n − 1)p + 1 で位置を出します。</p>
-    <ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="直近 90 日の売れた価格 22 件を安い順に並べたマス。p25 は位置 6.25 で、6 番目 2,400 円と 7 番目 2,480 円の間の 25% の 2,420 円。p50 は位置 11.5 で、2,980 円と 3,000 円の中間の 2,990 円。p75 は位置 16.75 で、3,400 円と 3,600 円の間の 75% の 3,550 円">
+        <text x="400" y="22" class="v-mid v-small">位置 h = (n − 1)p + 1、n = 22</text>
+        <text x="227" y="50" class="v-mid v-strong v-accent">p25 = 2,420</text>
+        <text x="400" y="50" class="v-mid v-strong v-accent">p50 = 2,990</text>
+        <text x="573" y="50" class="v-mid v-strong v-accent">p75 = 3,550</text>
+        <path d="M227,58 V104" class="v-line v-accent v-thick"/>
+        <path d="M400,58 V104" class="v-line v-accent v-thick"/>
+        <path d="M573,58 V104" class="v-line v-accent v-thick"/>
+        <rect x="37" y="100" width="726" height="40" class="v-box"/>
+        <rect x="202" y="100" width="66" height="40" class="v-box v-accent"/>
+        <rect x="367" y="100" width="66" height="40" class="v-box v-accent"/>
+        <rect x="532" y="100" width="66" height="40" class="v-box v-accent"/>
+        <path d="M70,100 V140 M103,100 V140 M136,100 V140 M169,100 V140 M202,100 V140 M235,100 V140 M268,100 V140 M301,100 V140 M334,100 V140 M367,100 V140 M400,100 V140 M433,100 V140 M466,100 V140 M499,100 V140 M532,100 V140 M565,100 V140 M598,100 V140 M631,100 V140 M664,100 V140 M697,100 V140 M730,100 V140" class="v-line"/>
+        <text x="53.5" y="125" class="v-mid v-small">1</text>
+        <text x="218.5" y="125" class="v-mid v-small">6</text>
+        <text x="251.5" y="125" class="v-mid v-small">7</text>
+        <text x="383.5" y="125" class="v-mid v-small">11</text>
+        <text x="416.5" y="125" class="v-mid v-small">12</text>
+        <text x="548.5" y="125" class="v-mid v-small">16</text>
+        <text x="581.5" y="125" class="v-mid v-small">17</text>
+        <text x="746.5" y="125" class="v-mid v-small">22</text>
+        <text x="218.5" y="162" class="v-mid v-small v-mono">2,400</text>
+        <text x="251.5" y="180" class="v-mid v-small v-mono">2,480</text>
+        <text x="383.5" y="162" class="v-mid v-small v-mono">2,980</text>
+        <text x="416.5" y="180" class="v-mid v-small v-mono">3,000</text>
+        <text x="548.5" y="162" class="v-mid v-small v-mono">3,400</text>
+        <text x="581.5" y="180" class="v-mid v-small v-mono">3,600</text>
+        <text x="37" y="220" class="v-small">安い</text>
+        <text x="763" y="220" class="v-end v-small">高い</text>
+        <text x="400" y="220" class="v-mid">直近 90 日の売れた価格 22 件（売り手 1 人 5 件まで）</text>
+      </svg>
+      <figcaption>提案は売れた価格の四分位。隣り合う 2 件の間を位置の端数で割り振る</figcaption>
+    </figure>
+    <ul class="doc-only">
       <li data-frag>p25：h = 6.25 → 6 番目 2,400 円と 7 番目 2,480 円の間の 25% → 2,420 円</li>
       <li data-frag>p50：h = 11.5 → 2,980 円と 3,000 円の中間 → 2,990 円</li>
       <li data-frag>p75：h = 16.75 → 3,400 円と 3,600 円の間の 75% → 3,550 円</li>
@@ -307,6 +651,32 @@
   <section class="s" id="saved-search">
     <h2>保存した検索と逆索引</h2>
     <p>買い手は検索の条件を保存し（1 人 30 件）、合う品が出たら通知を受けます。新しい出品は 1 日 30 万件、保存した検索は 2,000 万件（S1）です。出品ごとに全件を当てると、1 日 6 兆回になります。そこで、保存した検索を<a class="t" href="#g-match-key">照合の鍵</a>で引ける<a class="t" href="#g-inverted-index">逆索引</a>に入れます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="新しい出品は、祖先のカテゴリとブランドの鍵と語の鍵を全部出す。保存した検索 2,000 万件の逆索引をその鍵で引くと候補は約 2.7 万件、全条件を当てると約 1,280 件に絞れる。通知は利用者ごとに 3 分の窓で 1 通にまとめ、1 人 1 日 20 通まで。全件に当てると 1 日 6 兆回になる">
+        <rect x="20" y="40" width="240" height="56" rx="6" class="v-box v-accent"/>
+        <text x="140" y="64" class="v-mid">新しい出品</text>
+        <text x="140" y="84" class="v-mid v-small">【未開封】ワイヤレスイヤホン</text>
+        <rect x="20" y="110" width="240" height="150" rx="8" class="v-zone"/>
+        <text x="34" y="130" class="v-small">取りうる鍵を全部出す</text>
+        <text x="40" y="156" class="v-mono">cb:1203:88</text>
+        <text x="40" y="178" class="v-mono">cb:71:88</text>
+        <text x="40" y="200" class="v-mono">b:88</text>
+        <text x="40" y="222" class="v-mono">c:1203</text>
+        <text x="40" y="244" class="v-mono">t:未開封 …</text>
+        <path d="M260,170 L336,126" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <rect x="300" y="40" width="480" height="44" rx="6" class="v-box v-muted"/>
+        <text x="540" y="67" class="v-mid">保存した検索 2,000 万件（鍵の逆索引）</text>
+        <rect x="340" y="100" width="400" height="44" rx="6" class="v-box v-accent"/>
+        <text x="540" y="127" class="v-mid">鍵で引く → 候補 約 2.7 万件</text>
+        <rect x="380" y="160" width="320" height="44" rx="6" class="v-box"/>
+        <text x="540" y="187" class="v-mid">全条件を当てる → 約 1,280 件</text>
+        <rect x="420" y="220" width="240" height="56" rx="6" class="v-box v-ok"/>
+        <text x="540" y="244" class="v-mid">3 分の窓で 1 通</text>
+        <text x="540" y="264" class="v-mid v-small">1 人 1 日 20 通まで</text>
+        <text x="20" y="290" class="v-small v-ng">全件に当てると 1 日 6 兆回</text>
+      </svg>
+      <figcaption>出品が鍵を全部出すので、保存した検索がどの鍵を選んでも取りこぼさない。全件を当てずに済む</figcaption>
+    </figure>
     <div class="stepper">
       <ol>
         <li><strong>保存の時</strong>：条件 s =（カテゴリ イヤホン 1203、ブランド 88・91、語「未開封」）。取りうる鍵の組は {<code>cb:1203:88</code>, <code>cb:1203:91</code>}（出品の流量 1 日 190 件）か {<code>t:未開封</code>}（4,000 件）。流量の少ない前者を選び、逆索引に入れます。</li>
@@ -331,6 +701,35 @@
   E --> F["60 秒以内に<br>検索・通知から消す"]</pre>
     <p>分類器の点は信号で、決定ではありません。措置は規則と人が記録してから効かせます。</p>
     <p>他人の写真を使い回す出品は、<a class="t" href="#g-phash">知覚ハッシュ</a>で見つけます。64 ビットの pHash は、縮小や再圧縮では数ビットしか変わりません。違うビットの数（<a class="t" href="#g-hamming">Hamming 距離</a>）が近さです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="64 ビットの pHash を 16 ビットずつ 4 つの帯に分ける。写真 A と使い回しの写真 B は 3 ビットだけ違い、違うビットは帯 1・2・3 に 1 つずつある。帯 4 は同じなので、帯 4 の索引で B が候補になる。3 ビット以下の違いなら、4 つの帯のどれかは必ず同じ">
+        <text x="200" y="40" class="v-mid v-small">帯 1（16 ビット）</text>
+        <text x="360" y="40" class="v-mid v-small">帯 2</text>
+        <text x="520" y="40" class="v-mid v-small">帯 3</text>
+        <text x="680" y="40" class="v-mid v-small">帯 4</text>
+        <text x="20" y="70">写真 A</text>
+        <text x="20" y="120">写真 B</text>
+        <rect x="120" y="50" width="480" height="30" class="v-box"/>
+        <rect x="600" y="50" width="160" height="30" class="v-box v-ok"/>
+        <rect x="120" y="100" width="480" height="30" class="v-box"/>
+        <rect x="600" y="100" width="160" height="30" class="v-box v-ok"/>
+        <path d="M280,50 V80 M440,50 V80 M280,100 V130 M440,100 V130" class="v-line"/>
+        <circle cx="175" cy="115" r="6" class="v-dot v-ng"/>
+        <circle cx="325" cy="115" r="6" class="v-dot v-ng"/>
+        <circle cx="495" cy="115" r="6" class="v-dot v-ng"/>
+        <text x="360" y="152" class="v-mid v-label v-ng">違うビットは 3 つ</text>
+        <rect x="125" y="170" width="150" height="44" rx="6" class="v-box v-ng"/>
+        <text x="200" y="197" class="v-mid">帯 1：違う</text>
+        <rect x="285" y="170" width="150" height="44" rx="6" class="v-box v-ng"/>
+        <text x="360" y="197" class="v-mid">帯 2：違う</text>
+        <rect x="445" y="170" width="150" height="44" rx="6" class="v-box v-ng"/>
+        <text x="520" y="197" class="v-mid">帯 3：違う</text>
+        <rect x="605" y="170" width="150" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="680" y="197" class="v-mid">帯 4：同じ → 候補</text>
+        <text x="400" y="250" class="v-mid v-strong">3 ビット以下の違いなら、4 つの帯のどれかは必ず同じ（鳩の巣）</text>
+      </svg>
+      <figcaption>帯ごとに索引を引くだけで、距離 3 以下の写真を必ず見つけられる</figcaption>
+    </figure>
     <ul>
       <li data-frag>pHash を 16 ビットずつ 4 つの帯に分けて索引に入れ、どれかの帯が同じ写真を候補にします。</li>
       <li data-frag>違うビットが 3 つ以下なら、変わる帯は 3 つ以下なので、少なくとも 1 つの帯は同じです（鳩の巣）。だから距離 3 以下は必ず見つかります。</li>
@@ -553,6 +952,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

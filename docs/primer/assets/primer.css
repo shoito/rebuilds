@@ -279,12 +279,13 @@ svg.viz .v-small { font-size: 12px; fill: var(--muted); }
 svg.viz .v-label { font-size: 13px; fill: var(--muted); }
 svg.viz .v-mono { font-family: var(--mono); font-size: 13px; }
 svg.viz .v-strong { font-weight: 700; }
+svg.viz circle.v-ring { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
 svg.viz .v-mid { text-anchor: middle; }
 svg.viz .v-end { text-anchor: end; }
-svg.viz text.v-accent { fill: var(--accent-strong); }
-svg.viz text.v-ok { fill: var(--ok); }
-svg.viz text.v-ng { fill: var(--ng); }
-svg.viz text.v-warn { fill: var(--warn); }
+svg.viz text.v-accent, svg.viz tspan.v-accent { fill: var(--accent-strong); }
+svg.viz text.v-ok, svg.viz tspan.v-ok { fill: var(--ok); }
+svg.viz text.v-ng, svg.viz tspan.v-ng { fill: var(--ng); }
+svg.viz text.v-warn, svg.viz tspan.v-warn { fill: var(--warn); }
 svg.viz .v-box { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
 svg.viz .v-box.v-accent { fill: var(--accent-soft); stroke: var(--accent); }
 svg.viz .v-box.v-ok { fill: var(--ok-soft); stroke: var(--ok); }

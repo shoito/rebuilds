@@ -23,7 +23,7 @@
 <meta name="description" content="Uber の再構築の設計の文書を読む前に知っておくとよい、配車の分野の概念・用語と、日本のタクシー・日本版ライドシェアの制度の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -129,6 +129,38 @@
       <div data-tab="公共ライドシェア"><p><a class="t" href="#g-public-rs">公共ライドシェア</a>（自家用有償旅客運送、第 78 条第 2 号）。市町村・NPO 法人などが登録を受けて行う。MVP には含めません。</p></div>
       <div data-tab="白タク"><p>許可のない自家用車の有償運送。<a class="t" href="#g-shirotaku">白タク</a>と呼ばれ、違法です。<strong>この経路は設計しません。</strong>事業者に属さないドライバーは出庫できないことを、DB の制約でも守ります。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="客を有償で運ぶ 4 つの形を列で比べた図。タクシーは第 4 条の許可で、第二種免許の乗務員が運び、運送の主体はタクシー事業者で、MVP の中心。日本版ライドシェアは一般のドライバーが運ぶが、運送の主体はタクシー事業者で、MVP では地域と時間帯を限って含める。公共ライドシェアは市町村や NPO などが主体で、MVP に含めない。白タクは許可がなく違法で、設計しない">
+        <text x="20" y="114" class="v-small">運ぶ人</text>
+        <text x="20" y="154" class="v-small">運送の主体</text>
+        <text x="20" y="200" class="v-small">MVP</text>
+        <rect x="120" y="20" width="155" height="200" rx="8" class="v-box v-ok"/>
+        <text x="197" y="44" class="v-strong v-mid">タクシー</text>
+        <text x="197" y="64" class="v-small v-mid">第 4 条の許可</text>
+        <text x="197" y="114" class="v-small v-mid">第二種免許の乗務員</text>
+        <text x="197" y="154" class="v-mid">タクシー事業者</text>
+        <text x="197" y="200" class="v-mid v-ok v-strong">中心</text>
+        <rect x="285" y="20" width="155" height="200" rx="8" class="v-box v-warn"/>
+        <text x="362" y="44" class="v-strong v-mid">日本版ライドシェア</text>
+        <text x="362" y="64" class="v-small v-mid">第 78 条第 3 号</text>
+        <text x="362" y="114" class="v-small v-mid">一般のドライバー</text>
+        <text x="362" y="154" class="v-mid">タクシー事業者</text>
+        <text x="362" y="200" class="v-small v-mid v-warn v-strong">地域・時間帯を限る</text>
+        <rect x="450" y="20" width="155" height="200" rx="8" class="v-box v-muted"/>
+        <text x="527" y="44" class="v-strong v-mid">公共ライドシェア</text>
+        <text x="527" y="64" class="v-small v-mid">第 78 条第 2 号</text>
+        <text x="527" y="114" class="v-small v-mid">登録を受けた団体</text>
+        <text x="527" y="154" class="v-mid">市町村・NPO など</text>
+        <text x="527" y="200" class="v-mid">含めない</text>
+        <rect x="615" y="20" width="155" height="200" rx="8" class="v-box v-ng"/>
+        <text x="692" y="44" class="v-strong v-mid">白タク</text>
+        <text x="692" y="64" class="v-small v-mid">許可なし</text>
+        <text x="692" y="114" class="v-small v-mid">自家用車の個人</text>
+        <text x="692" y="154" class="v-mid v-ng">なし（違法）</text>
+        <text x="692" y="200" class="v-mid v-ng v-strong">設計しない</text>
+      </svg>
+      <figcaption>日本版ライドシェアでも、運送の主体はタクシー事業者。この基盤は運送の主体にならず、事業者の配車の道具になる</figcaption>
+    </figure>
     <p>運賃を決めるのも事業者で、その運賃は運輸局の認可や公示の範囲に入ります。この基盤は、事業者が選んだ運賃の規則で計算し、表示し、代わりに受け取るだけです。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「日本での運営の形」「日本の制度」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 5 節の不変条件「白タクの経路がない」。</div>
   </section>
@@ -136,6 +168,23 @@
   <section class="s" id="where-when">
     <h2>どこで・いつ走れるか：営業区域と運行枠</h2>
     <p>タクシー事業者は、許可された<a class="t" href="#g-area">営業区域</a>の中で営業します。道路運送法第 20 条により、<strong>発地と着地のどちらもが営業区域の外</strong>の運送はできません。運賃は<a class="t" href="#g-fare-block">運賃ブロック</a>ごと、需給の管理は<a class="t" href="#g-kotsuken">交通圏</a>ごとに決まります（東京なら「特別区・武三交通圏」）。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="事業者の営業区域の四角と、3 つの運送。区域の中から外へ行く運送と、外から中へ来る運送はできる。発地も着地も区域の外の運送はできない">
+        <rect x="200" y="30" width="300" height="190" rx="12" class="v-box v-accent"/>
+        <text x="350" y="56" class="v-strong v-mid">事業者の営業区域</text>
+        <circle cx="290" cy="110" r="7" class="v-dot v-ok"/>
+        <path d="M297,108 L676,96" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="600" y="88" class="v-label v-mid v-ok">発地が区域内 → 可</text>
+        <circle cx="720" cy="180" r="7" class="v-dot v-ok"/>
+        <path d="M712,180 H404" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="600" y="172" class="v-label v-mid v-ok">着地が区域内 → 可</text>
+        <circle cx="50" cy="262" r="7" class="v-dot v-ng"/>
+        <path d="M58,262 H726" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+        <path d="M592,254 L608,270 M608,254 L592,270" class="v-cross"/>
+        <text x="350" y="286" class="v-label v-mid v-ng">発地も着地も区域外 → 不可（道路運送法第 20 条）</text>
+      </svg>
+      <figcaption>区域に触れていれば運べる。発地と着地の両方が区域の外の運送だけができない</figcaption>
+    </figure>
     <p>日本版ライドシェアには、さらに次の条件が重なります。</p>
     <pre class="mermaid">flowchart LR
   A["出庫したい"] --> B{"日本版<br>ライドシェアか"}
@@ -206,10 +255,47 @@
   S --> T["乗車の軌跡<br>(道路に当てはめる)"]
   S --> F["乗客の画面へ<br>車の位置"]
   S --> R["生の記録<br>(保存)"]</pre>
-    <div class="compare">
+    <div class="compare doc-only">
       <div class="bad" data-frag><h3>1 点ずつそのまま信じる</h3><p>1 点の跳びで車の位置が数百 m 動き、遠い車にオファーが届く。古い点が後から届くと、位置が過去に戻る。</p></div>
       <div class="good" data-frag><h3>検証してから使う</h3><p>範囲・時刻・精度・順序・跳びを点ごとに判定する。跳んだ点は保留し、次の点が整合したときだけ動かす。15 秒より古い位置のドライバーは候補から外す。</p></div>
     </div>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="道路に沿って 4 秒ごとの点 p1 と p2 が届き、索引に使われる。p3 は 300 m を超えて跳び、時速 200 km を超える速さになるので保留される。p4 と p5 は p2 からの道路の上に整合して届く。p3 は次の 2 点と整合しないので、軌跡にだけ残し、索引の位置は動かさない">
+        <g data-step="1">
+          <path d="M40,150 H760" class="v-line v-thick"/>
+          <text x="760" y="140" class="v-small v-end">道路</text>
+          <circle cx="120" cy="150" r="9" class="v-dot v-ok"/>
+          <text x="120" y="178" class="v-small v-mid">p1</text>
+          <circle cx="240" cy="150" r="9" class="v-dot v-ok"/>
+          <text x="240" y="178" class="v-small v-mid">p2</text>
+          <text x="180" y="122" class="v-label v-mid v-ok">索引に使った点</text>
+        </g>
+        <g data-step="2">
+          <path d="M248,144 L324,60" class="v-line v-ng v-dash"/>
+          <circle cx="330" cy="52" r="9" class="v-dot v-warn"/>
+          <text x="348" y="48" class="v-small v-warn v-strong">p3：350 m 跳んだ</text>
+          <text x="348" y="66" class="v-small">時速 200 km 超 → 保留</text>
+        </g>
+        <g data-step="3">
+          <circle cx="360" cy="150" r="9" class="v-dot v-ok"/>
+          <text x="360" y="178" class="v-small v-mid">p4</text>
+          <text x="400" y="212" class="v-small v-mid">p4 は p2 と整合する。p3 とは整合しない</text>
+        </g>
+        <g data-step="4">
+          <circle cx="480" cy="150" r="9" class="v-dot v-ok"/>
+          <text x="480" y="178" class="v-small v-mid">p5</text>
+          <path d="M322,44 L338,60 M338,44 L322,60" class="v-cross"/>
+          <text x="400" y="236" class="v-small v-mid v-ng">p3 は軌跡にだけ残す（TRAIL_ONLY）。索引の位置は動かさない</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>約 4 秒ごとに点が届く。範囲・時刻・精度・順序を確かめた点だけを、索引に使う。</li>
+        <li>p3 は直前の点から 350 m 跳んでいる。見かけの速さが時速 200 km を超え、距離も 300 m を超えるので、すぐには使わず保留する。</li>
+        <li>p4 は道路の上で p2 から素直に続く。保留の p3 とは整合しない。</li>
+        <li>p5 も整合しない。次の 2 点がそろわなかったので、p3 はビルの反射による跳びとみなし、軌跡にだけ残す。本当の移動なら、2 点がそろったところで受け入れる（反映は最大 4 秒遅れる）。</li>
+      </ol>
+      <figcaption>1 点の跳びでは車を動かさない。3 点のうち 2 点がそろってから動かすので、遠い車にオファーが届かない</figcaption>
+    </figure>
     <p>位置は<strong>失ってよい流れ</strong>です。次の 4 秒で上書きされるからです。一方、乗車の状態は失ってはいけない正本です。この区別が設計全体の原則になっています。乗車の軌跡は、遅れて<a class="t" href="#g-mapmatch">マップマッチング</a>（道路への当てはめ）をし、距離の確認や地図の誤りの発見に使います。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/location-ingestion.md">location-ingestion.md</a> の 5 節（検証 V1〜V8）と 8 節、NFR-002、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0009-location-upload-and-validation.md">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0010-location-trails-map-matching-and-retention.md">ADR-0010</a>。</div>
   </section>
@@ -235,6 +321,33 @@
       </div>
       <p class="why">輪 k の角にいる人より、輪 k + 1 の辺の中ほどにいる人のほうが近いことがあります。外周までの距離より内側の人だけを数えて打ち切ります（geospatial-index.md の 6.2 節）。</p>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="乗車地のセル（輪 0）を、輪 1 の 6 セルと輪 2 の 12 セルが囲む六角形の格子。点線の円は、乗車地から輪 1 の外周までの最短の距離 r1。円の内側の A は確実に近い。輪 1 の角にいる B より、輪 2 にいる C のほうが乗車地に近い">
+        <path d="M121.7,143.0 L121.7,177.0 L92.2,194.0 L62.8,177.0 L62.8,143.0 L92.2,126.0 Z M151.1,194.0 L151.1,228.0 L121.7,245.0 L92.2,228.0 L92.2,194.0 L121.7,177.0 Z M180.6,245.0 L180.6,279.0 L151.1,296.0 L121.7,279.0 L121.7,245.0 L151.1,228.0 Z M151.1,92.0 L151.1,126.0 L121.7,143.0 L92.2,126.0 L92.2,92.0 L121.7,75.0 Z M239.4,245.0 L239.4,279.0 L210.0,296.0 L180.6,279.0 L180.6,245.0 L210.0,228.0 Z M180.6,41.0 L180.6,75.0 L151.1,92.0 L121.7,75.0 L121.7,41.0 L151.1,24.0 Z M298.3,245.0 L298.3,279.0 L268.9,296.0 L239.4,279.0 L239.4,245.0 L268.9,228.0 Z M239.4,41.0 L239.4,75.0 L210.0,92.0 L180.6,75.0 L180.6,41.0 L210.0,24.0 Z M327.8,194.0 L327.8,228.0 L298.3,245.0 L268.9,228.0 L268.9,194.0 L298.3,177.0 Z M298.3,41.0 L298.3,75.0 L268.9,92.0 L239.4,75.0 L239.4,41.0 L268.9,24.0 Z M327.8,92.0 L327.8,126.0 L298.3,143.0 L268.9,126.0 L268.9,92.0 L298.3,75.0 Z M357.2,143.0 L357.2,177.0 L327.8,194.0 L298.3,177.0 L298.3,143.0 L327.8,126.0 Z" class="v-box v-muted"/>
+        <path d="M180.6,143.0 L180.6,177.0 L151.1,194.0 L121.7,177.0 L121.7,143.0 L151.1,126.0 Z M210.0,194.0 L210.0,228.0 L180.6,245.0 L151.1,228.0 L151.1,194.0 L180.6,177.0 Z M210.0,92.0 L210.0,126.0 L180.6,143.0 L151.1,126.0 L151.1,92.0 L180.6,75.0 Z M268.9,194.0 L268.9,228.0 L239.4,245.0 L210.0,228.0 L210.0,194.0 L239.4,177.0 Z M268.9,92.0 L268.9,126.0 L239.4,143.0 L210.0,126.0 L210.0,92.0 L239.4,75.0 Z M298.3,143.0 L298.3,177.0 L268.9,194.0 L239.4,177.0 L239.4,143.0 L268.9,126.0 Z" class="v-box"/>
+        <path d="M239.4,143.0 L239.4,177.0 L210.0,194.0 L180.6,177.0 L180.6,143.0 L210.0,126.0 Z" class="v-box v-accent v-strong"/>
+        <circle cx="210" cy="160" r="68" class="v-line v-accent v-dash"/>
+        <circle cx="210" cy="160" r="5" class="v-dot"/>
+        <circle cx="168" cy="140" r="7" class="v-dot v-ok"/>
+        <text x="168" y="124" class="v-small v-mid v-strong">A</text>
+        <circle cx="290" cy="166" r="7" class="v-dot v-ng"/>
+        <text x="290" y="190" class="v-small v-mid v-strong">B</text>
+        <circle cx="214" cy="84" r="7" class="v-dot v-warn"/>
+        <text x="214" y="68" class="v-small v-mid v-strong">C</text>
+        <rect x="420" y="40" width="22" height="22" rx="4" class="v-box v-accent v-strong"/>
+        <text x="454" y="56">輪 0：乗車地のセル</text>
+        <rect x="420" y="76" width="22" height="22" rx="4" class="v-box"/>
+        <text x="454" y="92">輪 1：隣の 6 セル</text>
+        <rect x="420" y="112" width="22" height="22" rx="4" class="v-box v-muted"/>
+        <text x="454" y="128">輪 2：その外の 12 セル</text>
+        <circle cx="431" cy="159" r="10" class="v-line v-accent v-dash"/>
+        <text x="454" y="164">r₁：輪 1 の外周までの最短の距離</text>
+        <text x="420" y="214" class="v-ok v-strong">A は r₁ の内側 → 確実に近い</text>
+        <text x="420" y="242">C（輪 2）は B（輪 1 の角）より近い</text>
+        <text x="420" y="270" class="v-small">だから「輪 k まで」ではなく「r_k の内側」で数える</text>
+      </svg>
+      <figcaption>輪を 1 つずつ広げて探し、外周までの距離 r_k の内側に必要な人数がそろったら打ち切る</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/geospatial-index.md">geospatial-index.md</a> の 2.1 節と 6 節。</div>
   </section>
 
@@ -249,10 +362,41 @@
   S -- "300 ms を超えたら" --> G["貪欲法<br>(近い組から順に)"]
   S --> O["オファーを送る"]
   G --> O</pre>
-    <div class="compare">
-      <div class="bad" data-frag><h3>1 件ずつ、いちばん近い車</h3><p>依頼 A に車 1（2 分）を取った直後に依頼 B が来ると、B には遠い車 2（12 分）しか残らない。合計 14 分。</p></div>
-      <div class="good" data-frag><h3>2 秒ためて、まとめて組む</h3><p>A に車 2（4 分）、B に車 1（3 分）と組めば、合計 7 分。依頼と車の組を<a class="t" href="#g-assignment">割り当て問題</a>として解く。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 262" role="img" aria-label="左は 1 件ずつ最も近い車を割り当てる場合。依頼 A に車 1（2 分）を取った後、依頼 B には車 2（12 分）しか残らず、合計 14 分。右は 2 秒ためてまとめて組む場合。A に車 2（4 分）、B に車 1（3 分）で合計 7 分">
+        <rect x="20" y="20" width="370" height="222" rx="8" class="v-box v-ng"/>
+        <text x="205" y="46" class="v-title v-mid v-ng">1 件ずつ、いちばん近い車</text>
+        <rect x="40" y="70" width="90" height="44" rx="6" class="v-box v-accent"/>
+        <text x="85" y="97" class="v-mid">依頼 A</text>
+        <rect x="40" y="160" width="90" height="44" rx="6" class="v-box v-accent"/>
+        <text x="85" y="187" class="v-mid">依頼 B</text>
+        <rect x="270" y="70" width="90" height="44" rx="6" class="v-box"/>
+        <text x="315" y="97" class="v-mid">車 1</text>
+        <rect x="270" y="160" width="90" height="44" rx="6" class="v-box"/>
+        <text x="315" y="187" class="v-mid">車 2</text>
+        <path d="M130,92 H266" class="v-line v-thick" marker-end="url(#v-arrow)"/>
+        <text x="198" y="84" class="v-label v-mid">2 分（先に取る）</text>
+        <path d="M130,182 H266" class="v-line v-ng v-thick" marker-end="url(#v-arrow-ng)"/>
+        <text x="198" y="174" class="v-label v-mid v-ng">12 分（残り物）</text>
+        <text x="205" y="228" class="v-mid v-ng v-strong">合計 14 分</text>
+        <rect x="410" y="20" width="370" height="222" rx="8" class="v-box v-ok"/>
+        <text x="595" y="46" class="v-title v-mid v-ok">2 秒ためて、まとめて組む</text>
+        <rect x="430" y="70" width="90" height="44" rx="6" class="v-box v-accent"/>
+        <text x="475" y="97" class="v-mid">依頼 A</text>
+        <rect x="430" y="160" width="90" height="44" rx="6" class="v-box v-accent"/>
+        <text x="475" y="187" class="v-mid">依頼 B</text>
+        <rect x="660" y="70" width="90" height="44" rx="6" class="v-box"/>
+        <text x="705" y="97" class="v-mid">車 1</text>
+        <rect x="660" y="160" width="90" height="44" rx="6" class="v-box"/>
+        <text x="705" y="187" class="v-mid">車 2</text>
+        <path d="M520,100 L656,174" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="548" y="96" class="v-label v-mid v-ok">4 分</text>
+        <path d="M520,174 L656,100" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="548" y="196" class="v-label v-mid v-ok">3 分</text>
+        <text x="595" y="228" class="v-mid v-ok v-strong">合計 7 分</text>
+      </svg>
+      <figcaption>その場で一番近い車を取ると、次の依頼に遠い車しか残らない。依頼と車の組を<a class="t" href="#g-assignment">割り当て問題</a>として、合計が最小になるように解く</figcaption>
+    </figure>
     <p data-frag>この設計の<a class="t" href="#g-batch">バッチのマッチング</a>は、区域ごとに 2 秒ごとに締め、索引から候補を取り、道路の上の迎車の ETA でコストの行列を作って最小にします。条件（車両の種類、営業区域、運行枠、位置の鮮度など E1〜E9）に合わない組は解けない組にします。計算が 300 ms を超えたら、<a class="t" href="#g-greedy">貪欲法</a>に切り替えます。最適ではなくても、配車を止めないためです。</p>
     <p data-frag>配車は同じ入力と乱数の種から同じ結果を出すように書き、判断の入力を記録します。アルゴリズムを変えるときは、記録を再生して変更前と比べます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 3・5・6・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0013-batch-assignment-solver.md">ADR-0013</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0042-replay-and-shadow-gates-for-dispatch-and-pricing.md">ADR-0042</a>。</div>
@@ -268,6 +412,27 @@
       <tr><td>5 秒</td><td>アプリが「受け取った」と返さなければ取り下げ（罰則にしない）</td></tr>
       <tr><td>3 分・10 回</td><td>成立しなければ <code>no_driver_found</code></td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 216" role="img" aria-label="1 件のオファーの時間の軸。送ってから 5 秒以内にアプリが受け取ったと返さなければ取り下げる。アプリは 15 秒の残り時間を表示し、サーバーは配信の遅れの猶予 1.5 秒を足した 16.5 秒を期限にする">
+        <text x="648" y="30" class="v-small v-mid v-ng">サーバーの期限</text>
+        <path d="M648,38 V180" class="v-line v-ng v-dash"/>
+        <text x="20" y="73" class="v-small">アプリの表示</text>
+        <rect x="120" y="50" width="480" height="36" rx="4" class="v-box v-accent"/>
+        <text x="360" y="73" class="v-mid">残り時間を表示する（15 秒）</text>
+        <rect x="600" y="50" width="48" height="36" rx="4" class="v-box v-warn"/>
+        <text x="660" y="73" class="v-small">猶予 1.5 秒</text>
+        <text x="20" y="133" class="v-small">受け取りの確認</text>
+        <rect x="120" y="110" width="160" height="36" rx="4" class="v-box v-ok"/>
+        <text x="200" y="133" class="v-mid">5 秒以内に返す</text>
+        <text x="292" y="133" class="v-small">返らなければ取り下げ（罰則にしない）</text>
+        <line x1="120" y1="180" x2="760" y2="180" class="v-line"/>
+        <text x="120" y="200" class="v-small v-mid">0 秒</text>
+        <text x="280" y="200" class="v-small v-mid">5 秒</text>
+        <text x="600" y="200" class="v-small v-mid">15 秒</text>
+        <text x="652" y="200" class="v-small">16.5 秒</text>
+      </svg>
+      <figcaption>画面の 15 秒とサーバーの 16.5 秒の差は、配信の遅れの分。残り時間の最後に押した受諾が、遅れて届いても拒まれないようにする</figcaption>
+    </figure>
     <p>タクシーは、アプリの配車の合間に<a class="t" href="#g-nagashi">流し</a>や乗り場でも客を乗せます。<a class="t" href="#g-meter">タクシーメーター</a>の状態（空車・迎車・実車・支払）とアプリの状態がずれると、客を乗せている車にオファーが届きます。そこで、流しの実車はアプリの「実車」かメーターの信号で索引から外し、時間切れが 2 回続いたら自動で休憩にします。</p>
     <p>タクシーには<a class="t" href="#g-hikiuke">運送引受義務</a>（道路運送法第 13 条）があります。降車地を見て断れると乗車の拒否に当たりうるので、<strong>降車地は受諾の後に見せる</strong>のが既定です。この扱いは法務の確認待ち（L1）です。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 7・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0014-dispatch-eligibility-and-street-hails.md">ADR-0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0015-offer-protocol-decision-log-and-replay.md">ADR-0015</a>。</div>
@@ -276,15 +441,55 @@
   <section class="s" id="fencing">
     <h2>1 台 1 乗車を守る：fencing token</h2>
     <p>配車は Trips に「この組で割り当てたい」と提案するだけで、確定は Trips が行います。ところが索引は数百 ms 遅れた写しで、配車のタスクが一時的に 2 つ動くこともあります。古い情報で割り当てると、1 台の車が 2 つの乗車に付きます。これを防ぐのが <a class="t" href="#g-fencing">fencing token</a> です。</p>
-    <div class="stepper">
-      <ol>
-        <li>ドライバーごとに、単調に増える数 <a class="t" href="#g-epoch"><code>assignment_epoch</code></a> を Trips の DB に持つ。</li>
-        <li>配車は、索引から読んだ epoch を付けて「このドライバーを割り当てたい」と提案する。</li>
-        <li>Trips は 1 つのトランザクションで、DB の epoch と提案の epoch を比べる。違えば拒否する（<code>EPOCH_MISMATCH</code>）。</li>
-        <li>割り当ての作成と解放のたびに epoch を 1 増やす。古い提案や古い受諾は、すべて食い違いで落ちる。</li>
-        <li>最後の砦として、「ドライバーごと・乗車ごとに有効な割り当ては 1 つ」の<a class="t" href="#g-partial-unique">部分一意索引</a>を置く。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 350" role="img" aria-label="地理の索引は、ドライバー X を空車、epoch 41 と写している。配車はそれを読む。その直前に X は乗車 A のオファーを受けていて、Trips は割り当ての作成で DB の epoch を 42 に増やしていた。配車が epoch 41 を付けて X を乗車 B に割り当てる提案をすると、Trips は DB の 42 と食い違うので EPOCH_MISMATCH で拒否する。最後の砦として、ドライバーごと・乗車ごとに有効な割り当ては 1 つという部分一意索引がある">
+        <g data-step="1">
+          <rect x="20" y="30" width="180" height="56" rx="6" class="v-box v-muted"/>
+          <text x="110" y="54" class="v-mid">地理の索引（写し）</text>
+          <text x="110" y="74" class="v-small v-mid">X：空車 · epoch 41</text>
+          <rect x="20" y="200" width="180" height="56" rx="6" class="v-box"/>
+          <text x="110" y="224" class="v-mid">配車</text>
+          <text x="110" y="244" class="v-small v-mid">提案するだけ</text>
+          <rect x="400" y="110" width="200" height="76" rx="6" class="v-box v-accent v-strong"/>
+          <text x="500" y="142" class="v-mid">Trips の遷移関数</text>
+          <text x="500" y="164" class="v-small v-mid">確定はここだけ</text>
+          <rect x="640" y="30" width="140" height="56" rx="6" class="v-box"/>
+          <text x="710" y="54" class="v-mid">DB の epoch</text>
+          <text x="710" y="74" class="v-mono v-mid">X = 41</text>
+        </g>
+        <g data-step="2">
+          <path d="M600,132 H636" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="640" y="110" width="140" height="44" rx="6" class="v-box v-accent"/>
+          <text x="710" y="137" class="v-mono v-mid">X = 42</text>
+          <text x="710" y="176" class="v-label v-mid">乗車 A の作成で +1</text>
+        </g>
+        <g data-step="3">
+          <path d="M110,86 V196" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="122" y="146" class="v-label">古い写しを読む（41）</text>
+        </g>
+        <g data-step="4">
+          <path d="M200,228 H450 V190" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <text x="300" y="220" class="v-label v-mid v-warn">X を乗車 B に（epoch 41）</text>
+        </g>
+        <g data-step="5">
+          <path d="M488,198 L504,214 M504,198 L488,214" class="v-cross"/>
+          <text x="520" y="214" class="v-mono v-ng">EPOCH_MISMATCH</text>
+        </g>
+        <g data-step="6">
+          <rect x="20" y="290" width="600" height="44" rx="6" class="v-box v-ok"/>
+          <text x="320" y="317" class="v-mid">最後の砦：有効な割り当ては、ドライバーごと・乗車ごとに 1 つ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ドライバーごとに、単調に増える数 <a class="t" href="#g-epoch"><code>assignment_epoch</code></a> を Trips の DB に持つ。索引はその写しを数百 ms 遅れて持つ。</li>
+        <li>X が乗車 A のオファーを受けた。割り当ての作成で、Trips は epoch を 41 から 42 に増やす（解放のときも 1 増やす）。</li>
+        <li>配車は、まだ更新されていない索引の写し（空車・41）を読む。</li>
+        <li>配車は、読んだ epoch 41 を付けて「X を乗車 B に割り当てたい」と提案する。</li>
+        <li>Trips は 1 つのトランザクションで DB の epoch（42）と提案の epoch（41）を比べ、違うので拒否する。</li>
+        <li>遷移関数に不具合があっても、「ドライバーごと・乗車ごとに有効な割り当ては 1 つ」の<a class="t" href="#g-partial-unique">部分一意索引</a>が、2 つ目のコミットを失敗させる。</li>
       </ol>
-    </div>
+      <figcaption>索引は古くてもよい。確定の瞬間に正本の epoch と突き合わせるので、1 台が 2 つの乗車に付くことはない</figcaption>
+    </figure>
     <p>東京のリージョンが落ちて大阪の控えに切り替えると、DB の非同期の複製で直前の epoch の増分が失われることがあります。それでも取り違えないよう、比較は世代を前に付けた <code>(<a class="t" href="#g-region-gen">region_gen</a>, assignment_epoch)</code> の組で行います。</p>
     <div class="quiz" data-answer="2">
       <p class="q">索引の上では、ドライバー X は空車です。配車がこの情報で X を乗車 B に割り当てる提案をしました。でも実は、X は直前に乗車 A を受諾していました。どうなりますか？</p>
@@ -301,6 +506,24 @@
   <section class="s" id="eta">
     <h2>ETA と地図</h2>
     <p>ETA（到着の見込みの時間）は、道路を辺と節のグラフにした<a class="t" href="#g-routing">経路のエンジン</a>で求めます。直線の距離では、川や一方通行や右折の禁止を考えられないからです。配車は候補を直線の距離で絞り、順位は道路の上の ETA で決めます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="空車と乗車地の間に川がある。直線の距離では近いが、道路では北の橋まで回るので遠い。候補は直線の距離で絞り、順位は道路の上の ETA で決める">
+        <rect x="370" y="20" width="60" height="196" rx="4" class="v-box v-accent"/>
+        <text x="400" y="200" class="v-small v-mid">川</text>
+        <rect x="352" y="40" width="96" height="26" rx="4" class="v-box"/>
+        <text x="400" y="86" class="v-small v-mid">橋</text>
+        <path d="M200,150 V53 H600 V146" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="276" y="44" class="v-label v-mid v-ok">道路の ETA：橋まで回る</text>
+        <path d="M210,160 H588" class="v-line v-ng v-dash"/>
+        <text x="290" y="150" class="v-label v-mid v-ng">直線では近い</text>
+        <circle cx="200" cy="160" r="9" class="v-dot"/>
+        <text x="200" y="186" class="v-small v-mid">空車</text>
+        <circle cx="600" cy="160" r="9" class="v-dot v-ok"/>
+        <text x="600" y="186" class="v-small v-mid">乗車地</text>
+        <text x="400" y="240" class="v-small v-mid">候補は直線の距離で絞り、順位は道路の上の ETA で決める</text>
+      </svg>
+      <figcaption>直線の距離は川・一方通行・右折の禁止を知らない。だから順位は経路のエンジンの ETA で付ける</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="経路と ETA"><p>地図は <a class="t" href="#g-osm">OpenStreetMap</a>（OSM）、エンジンは自前で動かす <a class="t" href="#g-valhalla">Valhalla</a>。過去の走行の実績から時間帯ごとの速度を入れ、さらに区画 × 時間帯の偏りの表で補正します。OSM の派生データには <a class="t" href="#g-odbl">ODbL</a> の義務が関わり、法務の確認待ち（L3）です。</p></div>
       <div data-tab="住所と運賃の距離"><p>住所の検索と、事前確定運賃の推計走行距離は、商用の地図の提供者を使います。運賃の距離には「一般に流通し、定期的に更新される電子地図」という要件があるためです。OSM がこれに当たるかは法務の確認待ち（L3）です。</p></div>
@@ -318,6 +541,24 @@
   M3["ドライバーの入力"] -- "額" --> P
   T["乗車の軌跡"] --> S["影の計算<br>(請求しない)"]
   S -. "照合" .-> M3</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="特別区・武三地区の普通車の A 運賃の階段のグラフ。1.0 km までは 500 円で、その後 232 m 進むごとに 100 円ずつ上がり、3 km で 1,400 円になる">
+        <text x="20" y="30" class="v-title">特別区・武三地区 普通車の A 運賃（2026-04-20 改定）</text>
+        <line x1="120" y1="245" x2="740" y2="245" class="v-line"/>
+        <line x1="120" y1="60" x2="120" y2="245" class="v-line"/>
+        <path d="M120.0,225.0 H320.0 V210.0 H366.4 V195.0 H412.8 V180.0 H459.2 V165.0 H505.6 V150.0 H552.0 V135.0 H598.4 V120.0 H644.8 V105.0 H691.2 V90.0 H720.0" class="v-line v-accent v-thick"/>
+        <text x="108" y="229" class="v-small v-end">500 円</text>
+        <text x="108" y="154" class="v-small v-end">1,000 円</text>
+        <text x="108" y="94" class="v-small v-end">1,400 円</text>
+        <text x="120" y="264" class="v-small v-mid">0</text>
+        <text x="320" y="264" class="v-small v-mid">1 km</text>
+        <text x="520" y="264" class="v-small v-mid">2 km</text>
+        <text x="720" y="264" class="v-small v-mid">3 km</text>
+        <text x="220" y="214" class="v-label v-mid">初乗 1.0 km まで 500 円</text>
+        <text x="476" y="204" class="v-label">以後 232 m ごとに +100 円</text>
+      </svg>
+      <figcaption>距離制運賃は階段の形。額は円の整数で、規則はバージョンつきのデータで持つ（改定で階段が変わるため）</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>初乗運賃と加算</strong>：特別区・武三地区の普通車の A 運賃は、2026-04-20 の改定から、初乗 1.0 km 500 円、以後 232 m ごとに 100 円。</li>
       <li data-frag><strong><a class="t" href="#g-time-distance">時間距離併用制</a></strong>：時速 10 km 以下で走った時間を距離に換算して加算する（A 運賃で 1 分 25 秒ごとに 100 円）。</li>
@@ -332,6 +573,28 @@
     <h2>事前確定運賃と変動運賃</h2>
     <p>配車アプリでは、乗る前に額を確定する<a class="t" href="#g-upfront">事前確定運賃</a>を使えます。地図で求めた<a class="t" href="#g-est-distance">推計走行距離</a>から距離制運賃を出し、運輸局が定める<a class="t" href="#g-coefficient">係数</a>を掛け、1 円の位を四捨五入して 10 円単位にします。</p>
     <p data-frag>例：5,000 m なら、500 + ⌈4,000 ÷ 232⌉ × 100 = 2,300 円。係数 1.21 を掛けて 2,783 円。四捨五入して <strong>2,780 円</strong>。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 140" role="img" aria-label="事前確定運賃の計算の流れ。推計走行距離 5,000 m から距離制運賃 2,300 円を出し、係数 1.21 を掛けて 2,783 円、1 円の位を四捨五入して 2,780 円">
+        <rect x="20" y="40" width="170" height="56" rx="6" class="v-box"/>
+        <text x="105" y="64" class="v-mid">推計走行距離</text>
+        <text x="105" y="84" class="v-mono v-mid">5,000 m</text>
+        <rect x="216" y="40" width="170" height="56" rx="6" class="v-box"/>
+        <text x="301" y="64" class="v-mid">距離制運賃</text>
+        <text x="301" y="84" class="v-mono v-mid">2,300 円</text>
+        <rect x="412" y="40" width="170" height="56" rx="6" class="v-box"/>
+        <text x="497" y="64" class="v-mid">係数 1.21 を掛ける</text>
+        <text x="497" y="84" class="v-mono v-mid">2,783 円</text>
+        <rect x="608" y="40" width="172" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="694" y="64" class="v-mid">10 円単位に</text>
+        <text x="694" y="84" class="v-mono v-mid v-ok">2,780 円</text>
+        <path d="M190,68 H212" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M386,68 H408" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M582,68 H604" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="301" y="124" class="v-small v-mid">500 + ⌈4,000 ÷ 232⌉ × 100</text>
+        <text x="694" y="124" class="v-small v-mid">1 円の位を四捨五入</text>
+      </svg>
+      <figcaption>地図の距離 → 距離制運賃 → 係数 → 10 円単位。乗る前に額が決まり、渋滞しても変わらない</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="事前確定運賃"><p>乗客が 2 つ以上の経路から選び、同意してから乗る。<strong>渋滞しても額は変わらない</strong>。乗客の都合で経路を変えたら、その地点で精算し、そこから新しい運送を始める（区間の分割）。</p></div>
       <div data-tab="事前確定型変動運賃"><p><a class="t" href="#g-dynamic">事前確定型変動運賃</a>。需給に応じて、事前確定運賃の<strong>上下 5 割の範囲で、10 円単位</strong>で変える。平均が運賃ブロックの上限と下限の間に収まることを、3 か月ごとに運輸局へ報告する。導入した事業者は、事前確定運賃をすべて変動運賃にする。</p></div>
@@ -346,20 +609,88 @@
       </div>
       <p class="why">海外のサージ料金と違い、日本の変動運賃は認可の幅の中でだけ動きます。幅を超える値は、計算の段階で拒否します（ADR-0020）。公示の外の運用の指示の有無は、法務の確認待ち（L2）です。</p>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 196" role="img" aria-label="事前確定運賃 2,000 円の乗車の変動の幅。上下 5 割の 1,000 円から 3,000 円の間だけで、10 円単位で動ける。幅の外の値は計算の段階で拒否する">
+        <text x="20" y="30" class="v-strong">事前確定運賃 2,000 円の乗車</text>
+        <rect x="120" y="60" width="160" height="40" rx="4" class="v-box v-ng"/>
+        <text x="200" y="85" class="v-small v-mid">拒否</text>
+        <rect x="280" y="60" width="320" height="40" rx="4" class="v-box v-ok v-strong"/>
+        <text x="440" y="85" class="v-mid">認可の幅（上下 5 割、10 円単位）</text>
+        <rect x="600" y="60" width="160" height="40" rx="4" class="v-box v-ng"/>
+        <text x="680" y="85" class="v-small v-mid">拒否</text>
+        <path d="M440,100 V112" class="v-line v-accent v-thick"/>
+        <text x="280" y="128" class="v-small v-mid">1,000 円</text>
+        <text x="440" y="128" class="v-small v-mid v-accent">2,000 円</text>
+        <text x="600" y="128" class="v-small v-mid">3,000 円</text>
+        <text x="440" y="172" class="v-small v-mid">需要が 3 倍でも、上限は 3,000 円。幅の外は計算の段階で拒否する</text>
+      </svg>
+      <figcaption>日本の変動運賃は「需要に比例」ではなく「認可の幅の中」。海外のサージ料金との一番の違い</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/pricing-and-fares.md">pricing-and-fares.md</a> の 2.2・2.3・5.2・5.3・6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md">ADR-0020</a>。</div>
   </section>
 
   <section class="s" id="payments">
     <h2>決済：与信、売上の確定、精算</h2>
     <p>カードの決済は、外部の <a class="t" href="#g-psp">PSP</a> が行います。この基盤はカード番号を持たず、PSP のトークンだけを持ちます。乗車では、決済を 2 段に分けます。</p>
-    <div class="stepper">
-      <ol>
-        <li>依頼のとき：<a class="t" href="#g-auth">与信</a>をとる。見積もりの額に上乗せした枠を押さえるだけで、まだ請求ではない。通らなければ配車しない（<code>payment_pending</code>）。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 380" role="img" aria-label="事前確定運賃 2,780 円の乗車の決済。乗客が依頼すると、この基盤は PSP に 3,780 円の与信をとる。降車のときに 2,780 円で売上を確定し、台帳に事業者への預り金 2,780 円を書く。PSP の応答が切れたら照会で確かめる。月 2 回の締めで、手数料を引いて事業者に振り込む">
+        <g data-step="1">
+          <rect x="20" y="170" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="194" class="v-mid">乗客</text>
+          <text x="95" y="214" class="v-small v-mid">カードは PSP のトークン</text>
+          <rect x="325" y="30" width="150" height="56" rx="6" class="v-box"/>
+          <text x="400" y="54" class="v-mid">PSP</text>
+          <text x="400" y="74" class="v-small v-mid">カード決済</text>
+          <rect x="325" y="170" width="150" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="400" y="194" class="v-mid">この基盤</text>
+          <text x="400" y="214" class="v-small v-mid">Payments</text>
+          <rect x="325" y="300" width="150" height="56" rx="6" class="v-box"/>
+          <text x="400" y="324" class="v-mid">台帳</text>
+          <text x="400" y="344" class="v-small v-mid">複式簿記</text>
+          <rect x="630" y="170" width="150" height="56" rx="6" class="v-box"/>
+          <text x="705" y="194" class="v-mid">タクシー事業者</text>
+          <text x="705" y="214" class="v-small v-mid">運送の主体</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,198 H321" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="245" y="190" class="v-label v-mid">依頼（2,780 円）</text>
+        </g>
+        <g data-step="3">
+          <path d="M370,170 V90" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="360" y="128" class="v-label v-end v-accent">与信 3,780 円</text>
+          <text x="360" y="146" class="v-small v-end">枠を押さえるだけ</text>
+        </g>
+        <g data-step="4">
+          <path d="M430,170 V90" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="440" y="128" class="v-label v-ok">売上の確定 2,780 円</text>
+          <text x="440" y="146" class="v-small">降車のとき</text>
+        </g>
+        <g data-step="5">
+          <path d="M400,226 V296" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="412" y="266" class="v-label">仕訳：事業者への預り金 2,780 円</text>
+        </g>
+        <g data-step="6">
+          <path d="M475,58 H556" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+          <rect x="560" y="30" width="220" height="56" rx="6" class="v-box v-warn"/>
+          <text x="670" y="54" class="v-mid">応答が切れたら照会</text>
+          <text x="670" y="74" class="v-small v-mid">同じ乗車で 2 回請求しない</text>
+        </g>
+        <g data-step="7">
+          <path d="M475,328 H705 V230" class="v-line v-accent v-thick" marker-end="url(#v-arrow-accent)"/>
+          <text x="590" y="318" class="v-label v-mid">月 2 回：手数料を引いて振込</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>決済に関わる 5 者。この基盤はカード番号を持たず、PSP のトークンだけを持つ。</li>
+        <li>乗客が依頼する。例は事前確定運賃 2,780 円の乗車。</li>
+        <li>依頼のとき：<a class="t" href="#g-auth">与信</a>をとる。見積もりの総額に 1,000 円を上乗せした枠を押さえるだけで、まだ請求ではない。通らなければ配車しない（<code>payment_pending</code>）。台帳にも書かない。</li>
         <li>降車のとき：確定した運賃で<a class="t" href="#g-capture">売上を確定</a>する。足りなければ追加の請求をする。</li>
+        <li>確定と同じときに台帳へ仕訳を書く。受け取った運賃は事業者への預り金（負債）で、手数料もここで計上する。</li>
         <li>PSP の応答が切れたら、照会で結果を確かめてから次へ進む。同じ乗車で 2 回請求しない。</li>
         <li>月 2 回の締めで、受け取った運賃から手数料を引き、事業者に振り込む。</li>
       </ol>
-    </div>
+      <figcaption>お金が動くのは確定のときだけ。与信は枠の予約で、台帳の仕訳は確定で初めて書く</figcaption>
+    </figure>
     <p>運賃は本来、乗客が事業者に払うものです。この基盤が代わりに受け取る形は<a class="t" href="#g-agent-collection">収納代行</a>と呼ばれ、既定の案です。これが<a class="t" href="#g-fund-transfer">資金移動業</a>の規制に当たらないかは、法務の確認待ち（L6）です。お金の動きは<a class="t" href="#g-ledger">複式簿記の台帳</a>で記録し、受け取った運賃は事業者への預り金（負債）として持ちます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">依頼のときに与信が通りました。この時点で、乗客のカードはどうなっていますか？</p>
@@ -376,12 +707,36 @@
   <section class="s" id="privacy-safety">
     <h2>位置のプライバシーと安全の機能</h2>
     <p>位置の履歴は、住まいや行動を明かす情報です。この設計の規則は 1 つです：<strong>正確な位置は、乗車の相手にだけ、その乗車の間だけ見せる</strong>（NFR-009）。</p>
-    <pre class="mermaid">flowchart LR
-  L["ドライバーの<br>正確な位置"] -- "乗車の間だけ" --> R["その乗車の乗客"]
-  L -- "約 200 m に丸め<br>ID なし" --> M["依頼の前の地図"]
-  L -- "緯度経度を書かない" --> G["ログ"]
-  L -- "理由の入力と監査ログ" --> H["人の調査"]
-  L -- "例外" --> S["乗車の共有・<br>事業者の稼働の地図"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 318" role="img" aria-label="ドライバーの位置を、誰にどの精度で見せるかの表。その乗車の乗客には乗車の間だけ正確な位置。依頼の前の地図には約 200 m のセルに丸め、ID を出さず、10 秒キャッシュする。ログには緯度経度を書かない。人の調査には理由の入力と監査ログが要る。乗車の共有と事業者の稼働の地図は、L4 の結論の記録がある範囲だけの例外">
+        <text x="20" y="30" class="v-small">見せる相手</text>
+        <text x="320" y="30" class="v-small v-mid">精度</text>
+        <text x="380" y="30" class="v-small">規則</text>
+        <rect x="20" y="46" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="130" y="73" class="v-mid">その乗車の乗客</text>
+        <circle cx="320" cy="68" r="5" class="v-dot v-ok"/>
+        <text x="380" y="73">乗車の間だけ、正確な位置</text>
+        <rect x="20" y="98" width="220" height="44" rx="6" class="v-box v-accent"/>
+        <text x="130" y="125" class="v-mid">依頼の前の地図</text>
+        <path d="M335.6,111.0 L335.6,129.0 L320.0,138.0 L304.4,129.0 L304.4,111.0 L320.0,102.0 Z" class="v-line v-accent"/>
+        <circle cx="320" cy="120" r="4" class="v-dot"/>
+        <text x="380" y="125">約 200 m のセルに丸める · ID なし · 10 秒キャッシュ</text>
+        <rect x="20" y="150" width="220" height="44" rx="6" class="v-box v-ng"/>
+        <text x="130" y="177" class="v-mid">ログ</text>
+        <path d="M312,164 L328,180 M328,164 L312,180" class="v-cross"/>
+        <text x="380" y="177">緯度経度を書かない</text>
+        <rect x="20" y="202" width="220" height="44" rx="6" class="v-box v-warn"/>
+        <text x="130" y="229" class="v-mid">人の調査</text>
+        <circle cx="320" cy="224" r="11" class="v-badge"/>
+        <text x="320" y="228" class="v-badge-text v-mid">!</text>
+        <text x="380" y="229">理由の入力と監査ログが必須</text>
+        <rect x="20" y="254" width="220" height="44" rx="6" class="v-box v-warn"/>
+        <text x="130" y="281" class="v-mid">乗車の共有・稼働の地図</text>
+        <circle cx="320" cy="276" r="5" class="v-dot v-warn"/>
+        <text x="380" y="281">例外。L4 の結論の記録がある範囲だけ</text>
+      </svg>
+      <figcaption>正確な位置は、乗車の相手に、その乗車の間だけ。それ以外は丸めるか、出さないか、監査を付ける</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>依頼の前の地図の車</h3><p>約 200 m のセルの中心に丸め、ID を出さない。10 秒キャッシュして、同じ車を追えないようにする。</p></div>
       <div class="card" data-frag><h3>ログと調査</h3><p>ログに緯度経度を書かない。人が軌跡を見るときは、理由の入力と監査ログを必須にする。</p></div>
@@ -404,6 +759,34 @@
       <tr><td>L7〜L9</td><td>事故と記録／運賃の表示（景品表示法など）／共通の計算での変動（独占禁止法）</td></tr>
     </table>
     <p>該当の経路は <a class="t" href="#g-legal-flag">legal のフラグ</a>（<code>legal.&lt;L番号&gt;.&lt;feature&gt;</code>）の裏に置きます。本番で有効にするには、法務の担当が書いた <code>legal_gate_records</code> が要ります。release フラグで代えてはいけません。逆に、<strong>緊急の入口にはどのフラグも置きません</strong>。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 324" role="img" aria-label="legal のフラグを本番で有効にする流れ。法務の担当が legal_gate_records に結論を書き、AppConfig の検証の関数が記録の範囲を確かめ、範囲の中だけ有効になる。記録の範囲の外の配備は検証が拒む。緊急の入口にはどのフラグも置かない">
+        <rect x="20" y="40" width="170" height="56" rx="6" class="v-box"/>
+        <text x="105" y="64" class="v-mid">法務の担当</text>
+        <text x="105" y="84" class="v-small v-mid">結論を出す</text>
+        <rect x="216" y="40" width="170" height="56" rx="6" class="v-box v-accent"/>
+        <text x="301" y="64" class="v-mid">記録</text>
+        <text x="301" y="84" class="v-small v-mono v-mid">legal_gate_records</text>
+        <rect x="412" y="40" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="497" y="64" class="v-mid">AppConfig の検証</text>
+        <text x="497" y="84" class="v-small v-mid">記録の範囲か</text>
+        <rect x="608" y="40" width="172" height="56" rx="6" class="v-box v-ok"/>
+        <text x="694" y="64" class="v-mid">本番で有効</text>
+        <text x="694" y="84" class="v-small v-mono v-mid">legal.l2.*</text>
+        <path d="M190,68 H212" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M386,68 H408" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M582,68 H604" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="216" y="160" width="170" height="56" rx="6" class="v-box v-ng"/>
+        <text x="301" y="184" class="v-mid">範囲の外の配備</text>
+        <text x="301" y="204" class="v-small v-mid">L 番号・事業者・期間など</text>
+        <path d="M386,188 H497 V100" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <path d="M489,132 L505,148 M505,132 L489,148" class="v-cross"/>
+        <text x="515" y="145" class="v-label v-ng">検証が拒む</text>
+        <rect x="20" y="256" width="760" height="48" rx="6" class="v-box v-ok v-strong"/>
+        <text x="400" y="285" class="v-mid">緊急の入口（盾の印、110・119 の案内）には、どのフラグも置かない</text>
+      </svg>
+      <figcaption>法務の結論の記録が、法務の確認待ちの経路の鍵。release フラグでは開けられない</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「法務の確認待ち」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">ADR-0043</a>。フラグの一般論は<a href="../../../../docs/primer/index.html#flags">共通の資料</a>へ。</div>
   </section>
 
@@ -562,6 +945,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

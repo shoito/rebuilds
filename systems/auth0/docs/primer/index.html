@@ -23,7 +23,7 @@
 <meta name="description" content="Auth0 の再構築の設計の文書を読む前に知っておくとよい、認証基盤（CIAM）の分野の概念・用語・標準・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -120,12 +120,33 @@
   <section class="s" id="roles">
     <h2>登場人物：OAuth と OpenID Connect</h2>
     <p><a class="t" href="#g-oauth">OAuth 2.0</a> は「API を呼ぶ許可を、パスワードを渡さずに委ねる」ための<strong>認可</strong>の標準です。<a class="t" href="#g-oidc">OpenID Connect</a>（OIDC）は、その上に「誰がログインしたか」を伝える<strong>認証</strong>の層を足したものです。</p>
-    <pre class="mermaid">flowchart LR
-  U["エンドユーザー（リソースオーナー）"] -- "ログイン・同意" --> AS["本システム（認可サーバー・OP）"]
-  C["テナントのアプリ（クライアント・RP）"] -- "認可の要求" --> AS
-  AS -- "トークン" --> C
-  C -- "アクセストークン" --> RS["テナントの API（リソースサーバー）"]
-  RS -. "JWKS で署名を検証" .-> AS</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="エンドユーザー（リソースオーナー）が本システム（認可サーバー・OP）にログインし同意する。テナントのアプリ（クライアント・RP）が認可を要求し、本システムがトークンを返す。アプリはアクセストークンでテナントの API（リソースサーバー）を呼び、API は JWKS の公開鍵で署名を検証する">
+        <rect x="20" y="30" width="200" height="56" rx="6" class="v-box"/>
+        <text x="120" y="54" class="v-mid">エンドユーザー</text>
+        <text x="120" y="74" class="v-mid v-small">リソースオーナー</text>
+        <rect x="300" y="120" width="200" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="400" y="144" class="v-mid v-strong">本システム</text>
+        <text x="400" y="164" class="v-mid v-small">認可サーバー・OP</text>
+        <rect x="20" y="200" width="200" height="56" rx="6" class="v-box"/>
+        <text x="120" y="224" class="v-mid">テナントのアプリ</text>
+        <text x="120" y="244" class="v-mid v-small">クライアント・RP</text>
+        <rect x="580" y="200" width="200" height="56" rx="6" class="v-box"/>
+        <text x="680" y="224" class="v-mid">テナントの API</text>
+        <text x="680" y="244" class="v-mid v-small">リソースサーバー</text>
+        <path d="M220,58 H400 V116" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="310" y="50" class="v-mid v-label">ログイン・同意</text>
+        <path d="M220,214 H340 V180" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="270" y="206" class="v-mid v-label">認可の要求</text>
+        <path d="M380,176 V240 H224" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="300" y="232" class="v-mid v-label v-accent">トークン</text>
+        <path d="M120,256 V284 H680 V260" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="400" y="276" class="v-mid v-label">アクセストークンで呼ぶ</text>
+        <path d="M680,200 V148 H504" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="590" y="140" class="v-mid v-label">JWKS で署名を検証</text>
+      </svg>
+      <figcaption>本システムはログインとトークンの発行だけを受け持つ。API は公開鍵で署名を確かめるので、呼び出しのたびに本システムへ聞かない</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="OAuth 2.0 の呼び名"><p>リソースオーナー（利用者）、クライアント（アプリ）、<a class="t" href="#g-as">認可サーバー</a>、リソースサーバー（API）。RFC 6749。</p></div>
       <div data-tab="OIDC の呼び名"><p><a class="t" href="#g-op">OP</a>（OpenID Provider、ID を証明する側）と <a class="t" href="#g-rp">RP</a>（Relying Party、その証明を信じる側）。外から見ると本システムは <a class="t" href="#g-idp">IdP</a> です。</p></div>
@@ -143,6 +164,34 @@
       <tr><td><a class="t" href="#g-refreshtoken">リフレッシュトークン</a></td><td>ログインし直さずに新しいトークンを得る権利</td><td>本システムだけ</td><td>不透明な乱数（<code>&lt;brand&gt;_rt_…</code>）</td></tr>
     </table>
     <p><a class="t" href="#g-jwt">JWT</a> は「ヘッダー.中身.署名」の 3 つを base64url でつないだものです。中身は誰でも読めます。受け手は、公開鍵で署名を確かめるだけで、本システムに問い合わせずに検証できます。だから API は本システムが落ちても動き続けます。その代わり、<strong>発行済みの JWT は期限まで止められません</strong>。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="アクセストークンの JWT は、ヘッダー、中身、署名の 3 つをドットでつないだ文字列。ヘッダーは alg、kid、typ。中身は iss、sub、aud、scope、exp。署名はテナントの秘密鍵で Signer が作る。ヘッダーと中身は base64url なので誰でも読め、受け手は kid で選んだ公開鍵で署名を確かめる">
+        <rect x="40" y="30" width="180" height="44" rx="6" class="v-box v-muted"/>
+        <text x="130" y="57" class="v-mid v-strong">ヘッダー</text>
+        <text x="230" y="58" class="v-mid v-strong">.</text>
+        <rect x="240" y="30" width="300" height="44" rx="6" class="v-box v-accent"/>
+        <text x="390" y="57" class="v-mid v-strong">中身（クレーム）</text>
+        <text x="550" y="58" class="v-mid v-strong">.</text>
+        <rect x="560" y="30" width="200" height="44" rx="6" class="v-box v-warn"/>
+        <text x="660" y="57" class="v-mid v-strong">署名</text>
+        <rect x="40" y="90" width="180" height="110" rx="6" class="v-box"/>
+        <text x="56" y="118" class="v-mono">"alg": "RS256"</text>
+        <text x="56" y="142" class="v-mono">"kid": "…"</text>
+        <text x="56" y="166" class="v-mono">"typ": "at+jwt"</text>
+        <rect x="240" y="90" width="300" height="110" rx="6" class="v-box"/>
+        <text x="256" y="114" class="v-mono">"iss": "https://&lt;tenant&gt;…"</text>
+        <text x="256" y="134" class="v-mono">"sub": "usr_…"</text>
+        <text x="256" y="154" class="v-mono">"aud": "&lt;API の識別子&gt;"</text>
+        <text x="256" y="174" class="v-mono">"scope": "read:orders"</text>
+        <text x="256" y="194" class="v-mono">"exp": 1767225600</text>
+        <rect x="560" y="90" width="200" height="110" rx="6" class="v-box"/>
+        <text x="660" y="130" class="v-mid">テナントの秘密鍵</text>
+        <text x="660" y="152" class="v-mid">で Signer が作る</text>
+        <text x="290" y="234" class="v-mid v-label">base64url なので、だれでも読める</text>
+        <text x="660" y="234" class="v-mid v-label v-ok">公開鍵（JWKS）で確かめる</text>
+      </svg>
+      <figcaption>中身は暗号化されていない。改ざんされていないことを、署名が保証する</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">管理者がユーザーをブロックしました。そのユーザーが持っているアクセストークン（JWT、残り 40 分）はどうなりますか？</p>
       <div class="opts">
@@ -158,17 +207,60 @@
   <section class="s" id="codeflow">
     <h2>認可コード＋PKCE の流れ</h2>
     <p>本システムが受ける認可の要求は、この 1 つの形だけです。トークンをブラウザの URL に載せず、短命の「コード」をいったん返してから、裏で交換します。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 450" role="img" aria-label="アプリが code_verifier を作り、その SHA-256 を code_challenge にする。ブラウザを /authorize へ送り、本システムが redirect_uri を照合してログインの画面を出す。ログインが済むと code、state、iss を付けて戻す。アプリは state と iss を確かめ、/oauth/token へ code と code_verifier を送る。本システムは SHA-256(code_verifier) が code_challenge と一致すればトークンを返す">
+        <g data-step="1">
+          <rect x="20" y="20" width="240" height="44" rx="6" class="v-box"/>
+          <text x="140" y="47" class="v-mid v-strong">アプリ</text>
+          <rect x="540" y="20" width="240" height="44" rx="6" class="v-box v-accent v-strong"/>
+          <text x="660" y="47" class="v-mid v-strong">本システム</text>
+          <path d="M140,64 V450" class="v-line v-dash"/>
+          <path d="M660,64 V450" class="v-line v-dash"/>
+          <rect x="40" y="84" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="140" y="108" class="v-mid v-mono">code_verifier（乱数）</text>
+          <text x="140" y="128" class="v-mid v-small">SHA-256 → code_challenge</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,164 H656" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="400" y="156" class="v-mid v-label">ブラウザを /authorize へ送る（code_challenge・state・nonce）</text>
+        </g>
+        <g data-step="3">
+          <rect x="560" y="176" width="200" height="56" rx="6" class="v-box"/>
+          <text x="660" y="200" class="v-mid">redirect_uri を照合</text>
+          <text x="660" y="220" class="v-mid v-small">ログインの画面を出す</text>
+        </g>
+        <g data-step="4">
+          <path d="M660,256 H144" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="400" y="248" class="v-mid v-label">redirect_uri へ code・state・iss を付けて戻す</text>
+        </g>
+        <g data-step="5">
+          <rect x="40" y="268" width="200" height="56" rx="6" class="v-box"/>
+          <text x="140" y="292" class="v-mid">state・iss を確かめる</text>
+          <text x="140" y="312" class="v-mid v-small">CSRF・mix-up の防御</text>
+        </g>
+        <g data-step="6">
+          <path d="M140,344 H656" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="400" y="336" class="v-mid v-label">裏で /oauth/token へ code＋code_verifier</text>
+          <rect x="560" y="356" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="660" y="380" class="v-mid v-mono">SHA-256(verifier)</text>
+          <text x="660" y="400" class="v-mid v-small">= code_challenge か</text>
+        </g>
+        <g data-step="7">
+          <path d="M660,436 H144" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="400" y="428" class="v-mid v-label v-ok">ID・アクセス・リフレッシュトークンを返す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
         <li>アプリが乱数の <code>code_verifier</code> を作り、その SHA-256 を <code>code_challenge</code> にする。<a class="t" href="#g-state"><code>state</code></a> と <a class="t" href="#g-nonce"><code>nonce</code></a> も乱数で作る。</li>
         <li>ブラウザを <code>/authorize</code> へ送る（<code>client_id</code>・<code>redirect_uri</code>・<code>scope=openid …</code>・<code>code_challenge</code>・<code>state</code>・<code>nonce</code>）。</li>
         <li>本システムが <a class="t" href="#g-redirecturi"><code>redirect_uri</code></a> を登録と完全一致で照合し、ログインの画面を出す。有効なセッションがあれば画面を省く（<a class="t" href="#g-sso">SSO</a>）。</li>
-        <li>ログインが済むと、<code>redirect_uri</code> へ <code>code</code>・<code>state</code>・<code>iss</code> を付けて戻す。コードは 60 秒、1 回限り。</li>
+        <li>ログインが済むと、<code>redirect_uri</code> へ <code>code</code>・<code>state</code>・<code>iss</code> を付けて戻す。コードは 60 秒、1 回限り。ブラウザの URL に載るので、盗まれうるのはこのコード。</li>
         <li>アプリは <code>state</code> が自分の送った値かを確かめる（CSRF の防御）。<code>iss</code> で発行者の取り違え（mix-up 攻撃）を防ぐ。</li>
-        <li>アプリが <code>/oauth/token</code> へ <code>code</code> と <code>code_verifier</code> を送る。本システムは SHA-256(<code>code_verifier</code>) が <code>code_challenge</code> と一致するかを確かめる。</li>
+        <li>アプリが <code>/oauth/token</code> へ <code>code</code> と <code>code_verifier</code> を送る。本システムは SHA-256(<code>code_verifier</code>) が <code>code_challenge</code> と一致するかを確かめる。コードだけを盗んだ人は verifier を持たないので、ここで拒否される。</li>
         <li>ID トークン・アクセストークン（・リフレッシュトークン）を返す。アプリは ID トークンの署名・<code>aud</code>・<code>nonce</code> を確かめる。</li>
       </ol>
-    </div>
+      <figcaption>ブラウザを通るのは短命のコードだけ。トークンへの交換には、アプリだけが知る code_verifier が要る</figcaption>
+    </figure>
     <div class="callout key"><span class="label">要点</span><a class="t" href="#g-pkce">PKCE</a> は、コードを盗んだ人がトークンに交換できないようにする仕組みです。秘密を持てないアプリ（SPA・ネイティブ）で必須で、本システムは <code>S256</code> だけを受け、機密のアプリでも既定で必須にします。2 回目のコードの使用を検知したら、そのコードから出したリフレッシュトークンの系列を失効させます。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0006-authorization-code-pkce-and-exact-redirect.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/authentication-flows.md">authentication-flows.md</a> の 5 節（パラメーター・照合の決定表・シーケンス）。</div>
   </section>
@@ -205,13 +297,46 @@
   <section class="s" id="keys">
     <h2>署名鍵・JWKS・Signer</h2>
     <p>トークンは秘密鍵で署名し、受け手は公開鍵で確かめます。公開鍵の一覧が <a class="t" href="#g-jwks">JWKS</a>（<code>/.well-known/jwks.json</code>）で、JWT のヘッダーの <a class="t" href="#g-kid"><code>kid</code></a> でどの鍵かを選びます。エンドポイントの一覧は <a class="t" href="#g-discovery">discovery</a> の文書にあります。</p>
-    <pre class="mermaid">stateDiagram-v2
-  direction LR
-  [*] --> next : 生成
-  next --> current : ローテーション
-  current --> previous : ローテーション
-  previous --> revoked : 失効
-  current --> revoked : 緊急のローテーション</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="時間の軸の上の 2 つの鍵。鍵 K1 は current として署名に使われる。鍵 K2 を next として JWKS に載せ、15 分以上たってからローテーションする。K2 が current になって署名に使われ、K1 は previous として検証だけに残る。最後に K1 を失効させ、JWKS から外す">
+        <g data-step="1">
+          <text x="20" y="104" class="v-strong">鍵 K1</text>
+          <text x="20" y="184" class="v-strong">鍵 K2</text>
+          <path d="M120,236 H780" class="v-line"/>
+          <path d="M260,228 V244 M420,228 V244 M640,228 V244" class="v-line"/>
+          <text x="260" y="264" class="v-mid v-small">JWKS に載せる</text>
+          <text x="420" y="264" class="v-mid v-small">ローテーション</text>
+          <text x="640" y="264" class="v-mid v-small">失効</text>
+        </g>
+        <g data-step="2">
+          <rect x="120" y="76" width="300" height="44" rx="6" class="v-box v-ok"/>
+          <text x="270" y="103" class="v-mid">current：署名に使う</text>
+        </g>
+        <g data-step="3">
+          <rect x="260" y="156" width="160" height="44" rx="6" class="v-box v-muted"/>
+          <text x="340" y="183" class="v-mid">next：載せるだけ</text>
+          <text x="340" y="222" class="v-mid v-label v-accent">15 分以上</text>
+        </g>
+        <g data-step="4">
+          <rect x="420" y="76" width="220" height="44" rx="6" class="v-box"/>
+          <text x="530" y="103" class="v-mid">previous：検証だけ</text>
+          <rect x="420" y="156" width="360" height="44" rx="6" class="v-box v-ok"/>
+          <text x="600" y="183" class="v-mid">current：署名に使う</text>
+        </g>
+        <g data-step="5">
+          <rect x="640" y="76" width="140" height="44" rx="6" class="v-box v-ng"/>
+          <text x="710" y="103" class="v-mid v-ng v-strong">revoked</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>鍵には状態がある：<code>next</code>（載せるだけ）・<code>current</code>（署名に使う）・<code>previous</code>（検証だけ）・<code>revoked</code>（外した）。</li>
+        <li>K1 が <code>current</code> で、すべてのトークンを K1 で署名している。</li>
+        <li>K2 を <code>next</code> として JWKS に載せる。RP のキャッシュ（5 分）とエッジ（1 分）が入れ替わるよう、15 分たつまでローテーションできない。</li>
+        <li>ローテーション：K2 が <code>current</code> になり、K1 は <code>previous</code> として残る。RP はもう K2 を知っているので、新しいトークンの検証に失敗しない。</li>
+        <li>K1 を失効させ、JWKS から外す。RP に効くのは、新しい JWKS を読んだときから。緊急のローテーションでは、<code>current</code> を直接 <code>revoked</code> にする。</li>
+      </ol>
+      <figcaption>新しい鍵は、使う前に配っておく。だから切り替えの瞬間に検証が失敗しない</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>次の鍵を先に配る。</strong>RP は JWKS を数分キャッシュします。<code>next</code> を JWKS に載せて 15 分たってから切り替えるので、新しい鍵の署名を知らない RP が出ません。</li>
       <li data-frag><strong>秘密鍵は <a class="t" href="#g-signer">Signer</a> の中だけ。</strong>秘密鍵は <a class="t" href="#g-envelope">エンベロープ暗号化</a>で DB に置き、<a class="t" href="#g-kms">KMS</a> で復号できるのは Signer だけです。外からの要求を受ける Auth は秘密鍵を持ちません。</li>
@@ -223,11 +348,32 @@
   <section class="s" id="sessions">
     <h2>セッション・SSO・ログアウト</h2>
     <p>ログインの状態は 3 か所にあります。ログアウトが難しいのはこのためです。</p>
-    <div class="cards">
-      <div class="card" data-frag><h3>アプリのセッション</h3><p>アプリが自分の Cookie で持つ。本システムからは見えない。</p></div>
-      <div class="card" data-frag><h3>本システムのセッション</h3><p><code>__Host-&lt;brand&gt;_session</code> の Cookie と DB の <code>sessions</code>。SSO の元。使われない期間 3 日・最終 7 日。</p></div>
-      <div class="card" data-frag><h3>外部の IdP のセッション</h3><p>Google などに残るもの。MVP ではここまでログアウトさせない。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="ログインの状態は 3 層にある。上はアプリのセッションで、アプリの Cookie にあり本システムからは見えない。まん中は本システムのセッションで、SSO の元、使われない期間 3 日・最終 7 日。下は Google などの外部の IdP のセッション。ログアウトは、RP-Initiated で本システムのセッションを終え、Back-Channel でサーバーから各アプリへ届ける。外部の IdP には MVP では届かない">
+        <rect x="160" y="30" width="400" height="56" rx="6" class="v-box"/>
+        <text x="360" y="54" class="v-mid">アプリのセッション</text>
+        <text x="360" y="74" class="v-mid v-small">アプリの Cookie。本システムからは見えない</text>
+        <rect x="160" y="120" width="400" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="360" y="144" class="v-mid v-strong">本システムのセッション</text>
+        <text x="360" y="164" class="v-mid v-small">SSO の元。使われない期間 3 日・最終 7 日</text>
+        <rect x="160" y="210" width="400" height="56" rx="6" class="v-box v-muted"/>
+        <text x="360" y="234" class="v-mid">外部の IdP のセッション</text>
+        <text x="360" y="254" class="v-mid v-small">Google などに残る</text>
+        <rect x="660" y="120" width="120" height="56" rx="6" class="v-box"/>
+        <text x="720" y="153" class="v-mid">ログアウト</text>
+        <path d="M660,148 H564" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="612" y="140" class="v-mid v-label">RP-Initiated</text>
+        <path d="M720,120 V58 H564" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="642" y="50" class="v-mid v-label">Back-Channel</text>
+        <path d="M720,176 V238 H566" class="v-line v-ng v-dash"/>
+        <path d="M584,230 L600,246 M600,230 L584,246" class="v-cross"/>
+        <text x="650" y="270" class="v-mid v-label v-ng">MVP では届かない</text>
+        <text x="20" y="62" class="v-small">アプリごと</text>
+        <text x="20" y="152" class="v-small">ホスト名ごと</text>
+        <text x="20" y="242" class="v-small">IdP ごと</text>
+      </svg>
+      <figcaption>ログアウトは 3 層のどこまで届けるかの問題。本システムのセッションを終え、アプリへはサーバーから知らせる</figcaption>
+    </figure>
     <p>SSO は、同じホスト名で <code>/authorize</code> を呼ぶアプリの間で効きます。<code>prompt=none</code>（画面を出さない）、<code>prompt=login</code>・<code>max_age</code>（再認証させる）で、アプリが振る舞いを選べます。別サイトの iframe で行う「サイレント認証」は、ブラウザのサードパーティの Cookie の制限で動かないことが多いので、SPA にはリフレッシュトークンを勧めます。</p>
     <div class="tabs">
       <div data-tab="RP-Initiated"><p>アプリがブラウザを <code>/oidc/logout</code> へ送り、本システムのセッションを終えます。<code>id_token_hint</code> がないか合わないときは、ログアウトの CSRF を防ぐため確認の画面を出します。戻り先は登録と完全一致。</p></div>
@@ -240,15 +386,51 @@
   <section class="s" id="refresh">
     <h2>リフレッシュトークンのローテーション</h2>
     <p>SPA やモバイルでは、長くログインを保ちたい一方、トークンが盗まれる危険も高くなります。そこで、使うたびに新しいトークンに替え（<a class="t" href="#g-rotation">ローテーション</a>）、古いトークンの再使用を盗用の印とみなします。1 回のログインから続くトークンの列を<a class="t" href="#g-family">系列</a>と呼びます。</p>
-    <div class="stepper">
-      <ol>
-        <li>ログインで系列 F を作り、RT1 を出す。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="ログインで系列 F を作り RT1 を出す。正規のアプリが RT1 を使うと RT2 が出て、RT1 は使用済みになる。攻撃者が盗んでいた RT1 を使うと再利用と判定し、系列 F を RT2 も含めてすべて失効させる。正規の利用者は次の更新で失敗し、ログインし直す">
+        <g data-step="1">
+          <rect x="20" y="60" width="180" height="56" rx="6" class="v-box"/>
+          <text x="110" y="84" class="v-mid">正規のアプリ</text>
+          <text x="110" y="104" class="v-mid v-small">RT1 を持つ</text>
+          <rect x="20" y="230" width="180" height="56" rx="6" class="v-box v-ng"/>
+          <text x="110" y="254" class="v-mid v-ng">攻撃者</text>
+          <text x="110" y="274" class="v-mid v-small">盗んだ RT1 を持つ</text>
+          <rect x="260" y="24" width="520" height="166" rx="8" class="v-zone"/>
+          <text x="272" y="44" class="v-small">系列 F（1 回のログインから続く列）</text>
+          <rect x="290" y="70" width="120" height="44" rx="6" class="v-box v-accent"/>
+          <text x="350" y="97" class="v-mid v-mono">RT1</text>
+        </g>
+        <g data-step="2">
+          <path d="M200,92 H286" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="243" y="84" class="v-mid v-label">更新</text>
+          <path d="M410,92 H516" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="463" y="84" class="v-mid v-label">替わる</text>
+          <rect x="520" y="70" width="120" height="44" rx="6" class="v-box v-accent"/>
+          <text x="580" y="97" class="v-mid v-mono">RT2</text>
+          <text x="330" y="136" class="v-mid v-small">使用済み</text>
+        </g>
+        <g data-step="3">
+          <path d="M200,258 H390 V118" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <text x="295" y="250" class="v-mid v-label v-ng">使用済みの RT1 が再び来る</text>
+        </g>
+        <g data-step="4">
+          <rect x="272" y="56" width="496" height="124" rx="8" class="v-line v-ng v-thick"/>
+          <text x="600" y="160" class="v-mid v-ng v-strong">系列ごと失効（RT2 も）</text>
+        </g>
+        <g data-step="5">
+          <rect x="20" y="150" width="180" height="44" rx="6" class="v-box v-ok"/>
+          <text x="110" y="177" class="v-mid v-ok">ログインし直す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ログインで系列 F を作り、RT1 を出す。攻撃者が、何らかの方法で RT1 を盗んでいたとする。</li>
         <li>アプリが RT1 を使う → RT2 と新しいアクセストークンを出し、RT1 を使用済みにする。</li>
         <li>攻撃者が盗んでいた RT1 を使う。使用済みなので「再利用」と判定する。</li>
         <li>系列 F をすべて失効させる（正規の利用者の RT2 も）。結び付いたセッションも終える。</li>
         <li>正規の利用者は次の更新で失敗し、ログインし直す。この不便が、盗用を見つける代わりの費用。</li>
       </ol>
-    </div>
+      <figcaption>どちらが本物かは分からない。だから再利用を見たら、系列ごと止める</figcaption>
+    </figure>
     <p>系列はアプリの設定でセッションに結び付けます（<code>binding</code>）。<code>session</code>（SPA・Web の既定）はログアウトで一緒に止まり、<code>independent</code>（ネイティブ・デバイスの既定）はログアウトの後も使えます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">2 つのタブが同じリフレッシュトークンで同時に更新を送りました（猶予は既定の 0 秒）。遅れた方はどうなりますか？</p>
@@ -263,28 +445,84 @@
   </section>
 
   <section class="s" id="ulogin">
-    <h2>Universal Login とログインのトランザクション</h2>
+    <h2>Universal Login：ホスト型のログインの画面</h2>
     <p><a class="t" href="#g-ul">Universal Login</a> は、本システムのドメインで出すホスト型のログインの画面です。アプリの画面にログインの部品を埋め込む方式は持ちません。</p>
-    <pre class="mermaid">stateDiagram-v2
-  [*] --> identifier: /authorize の検証が通る
-  identifier --> password: 識別子
-  identifier --> signup: サインアップ
-  password --> first_factor_done: 照合の成功
-  signup --> first_factor_done: 確認とパスワード
-  identifier --> first_factor_done: ソーシャル・パスキー
-  first_factor_done --> link_proposed: リンクの提案が要る
-  link_proposed --> mfa_required: MFA が要る
-  mfa_required --> consent_required: 同意が要る
-  first_factor_done --> completed: どれも要らない
-  consent_required --> completed
-  completed --> [*]: コードを redirect_uri へ
-  note right of first_factor_done
-    要らない手順は飛ばす<br>60 分で expired
-  end note</pre>
-    <div class="compare">
-      <div class="bad" data-frag><h3>埋め込み型</h3><p>パスワードがアプリのページを通る。偽の画面と見分けにくい。アプリごとに CSP や MFA の画面を作り直す。</p></div>
-      <div class="good" data-frag><h3>ホスト型</h3><p>パスワードは本システムにしか渡らない。パスキーの RP ID が 1 つにそろう。厳しい CSP（読み込めるスクリプトの制限）をかけられる。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="左は埋め込み型：利用者のパスワードが、アプリのページに埋め込んだログインの部品を通ってから本システムへ届く。偽の画面と見分けにくく、アプリごとに CSP や MFA の画面を作り直す。右はホスト型：利用者は本システムのドメインの画面にパスワードを入れ、アプリにはコードだけが戻る。パスキーの RP ID が 1 つにそろい、厳しい CSP をかけられる">
+        <rect x="20" y="20" width="370" height="260" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">埋め込み型</text>
+        <rect x="40" y="76" width="110" height="44" rx="6" class="v-box"/>
+        <text x="95" y="103" class="v-mid">利用者</text>
+        <rect x="200" y="70" width="170" height="56" rx="6" class="v-box"/>
+        <text x="285" y="94" class="v-mid">アプリのページ</text>
+        <text x="285" y="114" class="v-mid v-small">ログインの部品を埋め込む</text>
+        <rect x="200" y="166" width="170" height="44" rx="6" class="v-box"/>
+        <text x="285" y="193" class="v-mid">本システム</text>
+        <path d="M150,98 H196" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <path d="M285,126 V162" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="185" y="148" class="v-mid v-label v-ng">パスワードが通る</text>
+        <text x="205" y="240" class="v-mid v-ng v-strong">偽の画面と見分けにくい</text>
+        <text x="205" y="262" class="v-mid v-small">アプリごとに CSP や MFA の画面を作り直す</text>
+        <rect x="410" y="20" width="370" height="260" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">ホスト型（Universal Login）</text>
+        <rect x="430" y="76" width="110" height="44" rx="6" class="v-box"/>
+        <text x="485" y="103" class="v-mid">利用者</text>
+        <rect x="590" y="70" width="170" height="56" rx="6" class="v-box v-accent"/>
+        <text x="675" y="94" class="v-mid">本システムの画面</text>
+        <text x="675" y="114" class="v-mid v-small">本システムのドメイン</text>
+        <rect x="590" y="166" width="170" height="44" rx="6" class="v-box v-muted"/>
+        <text x="675" y="193" class="v-mid">アプリ</text>
+        <path d="M540,98 H586" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M675,126 V162" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="610" y="148" class="v-end v-label">コードだけ</text>
+        <text x="595" y="240" class="v-mid v-ok v-strong">パスワードは本システムにだけ</text>
+        <text x="595" y="262" class="v-mid v-small">パスキーの RP ID が 1 つ・厳しい CSP</text>
+      </svg>
+      <figcaption>ログインの画面を本システムのドメインに置けば、パスワードはアプリを一度も通らない</figcaption>
+    </figure>
+  </section>
+
+  <section class="s" id="login-tx">
+    <h2>ログインのトランザクション</h2>
+    <p>ログインの画面の裏では、1 回のログインを「トランザクション」の 1 行として進めます。要らない手順は飛ばします。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="ログインのトランザクションの状態。/authorize の検証が通ると identifier から始まり、password、signup、ソーシャル・パスキーのどれかで first_factor_done に進む。リンクの提案、MFA、同意が要るときだけ link_proposed、mfa_required、consent_required を通り、どれも要らなければ直接 completed になる。completed でコードを redirect_uri へ返す。全体で 60 分を過ぎると expired">
+        <rect x="20" y="64" width="130" height="44" rx="6" class="v-box"/>
+        <text x="85" y="91" class="v-mid v-mono">identifier</text>
+        <rect x="190" y="14" width="160" height="44" rx="6" class="v-box"/>
+        <text x="270" y="41" class="v-mid v-mono">password</text>
+        <rect x="190" y="64" width="160" height="44" rx="6" class="v-box"/>
+        <text x="270" y="91" class="v-mid v-mono">signup</text>
+        <rect x="190" y="114" width="160" height="44" rx="6" class="v-box"/>
+        <text x="270" y="141" class="v-mid">ソーシャル・パスキー</text>
+        <rect x="390" y="64" width="180" height="44" rx="6" class="v-box v-accent"/>
+        <text x="480" y="91" class="v-mid v-mono">first_factor_done</text>
+        <rect x="680" y="64" width="100" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="730" y="91" class="v-mid v-mono">completed</text>
+        <text x="730" y="48" class="v-mid v-small">code を返す</text>
+        <rect x="250" y="200" width="150" height="44" rx="6" class="v-box"/>
+        <text x="325" y="227" class="v-mid v-mono">link_proposed</text>
+        <rect x="430" y="200" width="140" height="44" rx="6" class="v-box"/>
+        <text x="500" y="227" class="v-mid v-mono">mfa_required</text>
+        <rect x="600" y="200" width="180" height="44" rx="6" class="v-box"/>
+        <text x="690" y="227" class="v-mid v-mono">consent_required</text>
+        <path d="M150,86 H170 V36 H186" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M150,86 H186" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M150,86 H170 V136 H186" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M350,36 H370 V86" class="v-line"/>
+        <path d="M350,86 H386" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M350,136 H370 V86" class="v-line"/>
+        <path d="M570,86 H676" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="625" y="78" class="v-mid v-label v-ok">どれも要らない</text>
+        <path d="M480,108 V170 H325 V196" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="402" y="162" class="v-mid v-label">要るときだけ</text>
+        <path d="M400,222 H426" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <path d="M570,222 H596" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <path d="M730,200 V112" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="20" y="258" class="v-small">60 分を過ぎたら expired</text>
+      </svg>
+      <figcaption>1 回目の要素が済んだら、リンクの提案・MFA・同意のうち要るものだけを通って completed へ進む</figcaption>
+    </figure>
     <p>画面はサーバーで組み立てる HTML で、JavaScript は最小です。<code>/authorize</code> で検証を通った要求は、ログインの<a class="t" href="#g-transaction">トランザクション</a>（<code>login_transactions</code> の 1 行、有効 60 分）に保存し、<code>__Host-&lt;brand&gt;_tx</code> の Cookie と結び付けます。ブランディングはテーマの変数と文言の上書きだけで、テナントの任意の HTML や JavaScript は入れません。</p>
     <div class="quiz" data-answer="2">
       <p class="q">ログインの画面の URL <code>/u/login?state=…</code> の <code>state</code> は何ですか？</p>
@@ -301,13 +539,39 @@
   <section class="s" id="connections">
     <h2>接続・ユーザー・ID のリンク</h2>
     <p><a class="t" href="#g-connection">接続</a>は「資格情報を確かめて、外部の ID を返す部品」です。MVP はデータベース接続（メールアドレスとパスワード）と、ソーシャル接続（Google・Apple・LINE・GitHub）を持ちます。1 人のユーザーは、接続ごとの <a class="t" href="#g-identity">ID</a> を複数持てます。</p>
-    <pre class="mermaid">flowchart LR
-  C1["データベース接続<br>(メールとパスワード)"] --> I1["ID 1"]
-  C2["Google の接続"] --> I2["ID 2"]
-  C3["LINE の接続"] --> I3["ID 3"]
-  I1 --> U["1 人のユーザー<br>user_id = sub"]
-  I2 -- "リンク" --> U
-  I3 -. "リンクしなければ<br>別のユーザー" .-> U2["別のユーザー"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="データベース接続、Google の接続、LINE の接続が、それぞれ ID 1、ID 2、ID 3 を返す。ID 1 と、リンクした ID 2 は、同じ 1 人のユーザー（user_id が sub になる）に属する。リンクしていない ID 3 は別のユーザーになる">
+        <rect x="20" y="30" width="200" height="56" rx="6" class="v-box"/>
+        <text x="120" y="54" class="v-mid">データベース接続</text>
+        <text x="120" y="74" class="v-mid v-small">メールとパスワード</text>
+        <rect x="20" y="110" width="200" height="56" rx="6" class="v-box"/>
+        <text x="120" y="134" class="v-mid">Google の接続</text>
+        <text x="120" y="154" class="v-mid v-small">email_verified を使う</text>
+        <rect x="20" y="190" width="200" height="56" rx="6" class="v-box"/>
+        <text x="120" y="214" class="v-mid">LINE の接続</text>
+        <text x="120" y="234" class="v-mid v-small">確認済みにしない</text>
+        <rect x="290" y="36" width="120" height="44" rx="6" class="v-box"/>
+        <text x="350" y="63" class="v-mid">ID 1</text>
+        <rect x="290" y="116" width="120" height="44" rx="6" class="v-box"/>
+        <text x="350" y="143" class="v-mid">ID 2</text>
+        <rect x="290" y="196" width="120" height="44" rx="6" class="v-box"/>
+        <text x="350" y="223" class="v-mid">ID 3</text>
+        <rect x="520" y="36" width="260" height="124" rx="8" class="v-box v-accent v-strong"/>
+        <text x="650" y="88" class="v-mid v-strong">1 人のユーザー</text>
+        <text x="650" y="112" class="v-mid v-mono">user_id = sub（usr_…）</text>
+        <rect x="520" y="196" width="260" height="44" rx="6" class="v-box v-muted"/>
+        <text x="650" y="223" class="v-mid">別のユーザー</text>
+        <path d="M220,58 H286" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,138 H286" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,218 H286" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M410,58 H516" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M410,138 H516" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="463" y="130" class="v-mid v-label v-accent">リンク</text>
+        <path d="M410,218 H516" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="463" y="210" class="v-mid v-label">未リンク</text>
+      </svg>
+      <figcaption>ユーザーは接続から独立した 1 つの sub を持ち、接続ごとの ID をぶら下げる</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong><code>user_id</code> は接続から独立。</strong><code>usr_</code> ＋乱数で、そのままトークンの <code>sub</code> になります。接続の種類を含めず、削除しても再利用しません（OIDC Core が <code>sub</code> の再割り当てを禁じるため）。</li>
       <li data-frag><strong>メールアドレスの「確認済み」は IdP ごとに違う。</strong>Google・Apple は ID トークンの <code>email_verified</code> を使い、LINE はそのクレームがないので確認済みにしません。</li>
@@ -328,13 +592,31 @@
   <section class="s" id="passwords">
     <h2>パスワードを守る：保存・ポリシー・列挙</h2>
     <p>パスワードの扱いは、米国の <a class="t" href="#g-nist">NIST SP 800-63B-4</a> が事実上の基準です。昔の常識と逆になっている点があります。</p>
-    <pre class="mermaid">flowchart LR
-  A["パスワードの送信"] --> B["攻撃の防御の判定<br>(ハッシュの前)"]
-  B --> C{"識別子で<br>ユーザーを引く"}
-  C -- "ある" --> D["Argon2id ＋ pepper<br>で照合"]
-  C -- "ない" --> E["ダミーのハッシュで<br>同じ計算"]
-  D --> F["同じ文言・同じ時間で<br>結果を返す"]
-  E --> F</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左は、ユーザーがいなければすぐ返す場合。登録ありは Argon2id の照合で時間がかかり、登録なしはすぐ返るので、応答の時間で登録の有無が分かる。右は、登録なしでもダミーのハッシュで同じ計算をする場合。どちらも同じ時間・同じ文言で返り、列挙を防ぐ">
+        <rect x="20" y="20" width="370" height="230" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">いなければ、すぐ返す</text>
+        <text x="40" y="99" class="v-small">登録あり</text>
+        <rect x="110" y="76" width="200" height="36" rx="6" class="v-box"/>
+        <text x="210" y="99" class="v-mid">Argon2id で照合</text>
+        <text x="40" y="155" class="v-small">登録なし</text>
+        <rect x="110" y="132" width="40" height="36" rx="6" class="v-box v-ng"/>
+        <text x="162" y="155" class="v-small v-ng">すぐ返る</text>
+        <text x="205" y="206" class="v-mid v-ng v-strong">応答の時間で有無が分かる</text>
+        <text x="205" y="230" class="v-mid v-small">文言を変えれば、文言からも分かる</text>
+        <rect x="410" y="20" width="370" height="230" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">いなくても、同じ計算をする</text>
+        <text x="430" y="99" class="v-small">登録あり</text>
+        <rect x="500" y="76" width="200" height="36" rx="6" class="v-box"/>
+        <text x="600" y="99" class="v-mid">Argon2id で照合</text>
+        <text x="430" y="155" class="v-small">登録なし</text>
+        <rect x="500" y="132" width="200" height="36" rx="6" class="v-box v-muted"/>
+        <text x="600" y="155" class="v-mid">ダミーのハッシュ</text>
+        <text x="595" y="206" class="v-mid v-ok v-strong">同じ時間・同じ文言で返す</text>
+        <text x="595" y="230" class="v-mid v-small">攻撃の判定は、どちらもハッシュの前に置く</text>
+      </svg>
+      <figcaption>「このメールアドレスは登録されていない」を、文言にも時間にも出さない</figcaption>
+    </figure>
     <div class="compare">
       <div class="bad" data-frag><h3>昔の常識</h3><p>SHA-256 で保存（速すぎて総当たりされる）。記号を必須にする。定期的に変えさせる。</p></div>
       <div class="good" data-frag><h3>この設計</h3><p><a class="t" href="#g-argon2id">Argon2id</a> ＋ <a class="t" href="#g-pepper">pepper</a> で保存。組み合わせの規則は持たず、長さ（既定 15 文字）と、よく使われる・漏えいしたパスワードの一覧で拒否する。</p></div>
@@ -344,6 +626,26 @@
       <li data-frag><strong><a class="t" href="#g-enumeration">アカウントの列挙</a>を防ぐ。</strong>登録の有無で画面・文言・時間を変えません。ユーザーがいなくてもダミーのハッシュで同じ計算をし、再設定は「登録があれば送りました」と返します。</li>
       <li data-frag><strong>Argon2id は重い。</strong>攻撃の判定をハッシュの前に置き、同時に計算する数に上限を置きます（超えたら 503）。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="例として password の SHA-1 は 5BAA6 から始まる 40 文字。先頭 5 文字の 5BAA6 だけを漏えいの照合の API に送り、同じ先頭を持つ候補の一覧を受け取る。残り 35 文字は API に送らず、手元で一覧と比べる">
+        <text x="40" y="30" class="v-small">SHA-1（例：password）</text>
+        <rect x="40" y="40" width="720" height="44" rx="4" class="v-box"/>
+        <rect x="40" y="40" width="100" height="44" rx="4" class="v-box v-accent v-strong"/>
+        <text x="90" y="67" class="v-mid v-mono v-strong">5BAA6</text>
+        <text x="450" y="67" class="v-mid v-mono">1E4C9B93F3F0682250B6CF8331B7EE68FD8</text>
+        <rect x="20" y="130" width="240" height="56" rx="6" class="v-box v-accent"/>
+        <text x="140" y="154" class="v-mid">漏えいの照合の API</text>
+        <text x="140" y="174" class="v-mid v-small">先頭 5 文字だけを受け取る</text>
+        <rect x="440" y="130" width="320" height="56" rx="6" class="v-box v-ok"/>
+        <text x="600" y="154" class="v-mid">残り 35 文字は手元で比べる</text>
+        <text x="600" y="174" class="v-mid v-small">外には送らない</text>
+        <path d="M90,84 V126" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M600,84 V126" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M260,158 H436" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="348" y="150" class="v-mid v-label">同じ先頭の候補の一覧</text>
+      </svg>
+      <figcaption>API の側には、どのパスワードを調べたかが分からない（k-匿名性）</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0004-credential-storage.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0015-database-connection-password-and-enumeration.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0025-breached-password-detection.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/connections.md">connections.md</a> の 4 節。</div>
   </section>
 
@@ -373,15 +675,55 @@
   <section class="s" id="passkeys">
     <h2>WebAuthn とパスキー</h2>
     <p><a class="t" href="#g-webauthn">WebAuthn</a> は、ブラウザと端末の認証器で公開鍵暗号のログインをする標準です。端末が秘密鍵を持ち、サーバーは公開鍵だけを持ちます。署名は <a class="t" href="#g-rpid">RP ID</a> とページの origin に結び付くので、偽のドメインでは使えず、フィッシングに強いのです。</p>
-    <div class="stepper">
-      <ol>
-        <li>識別子の画面を出すときに、サーバーが 1 回限りのチャレンジを作り、ブラウザで条件付きの UI（<code>mediation: "conditional"</code>）を待たせる。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="認証器（端末）は秘密鍵を持ち、本システムは公開鍵だけを持つ。本システムが 1 回限りのチャレンジをブラウザへ送る。利用者はパスキーを選び、生体認証か PIN で本人を確かめる。認証器がチャレンジ・origin・RP ID のハッシュに署名し、本システムが公開鍵で検証して AAL2 を記録する。偽のサイトでは origin と RP ID が合わず、パスキーを使えない">
+        <g data-step="1">
+          <rect x="20" y="40" width="180" height="56" rx="6" class="v-box"/>
+          <text x="110" y="64" class="v-mid">認証器（端末）</text>
+          <text x="110" y="84" class="v-mid v-small">秘密鍵を持つ</text>
+          <rect x="310" y="40" width="180" height="56" rx="6" class="v-box"/>
+          <text x="400" y="64" class="v-mid">ブラウザ</text>
+          <text x="400" y="84" class="v-mid v-small">本物の origin</text>
+          <rect x="600" y="40" width="180" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="690" y="64" class="v-mid v-strong">本システム</text>
+          <text x="690" y="84" class="v-mid v-small">公開鍵だけを持つ</text>
+        </g>
+        <g data-step="2">
+          <path d="M600,68 H494" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="545" y="60" class="v-mid v-label">チャレンジ</text>
+        </g>
+        <g data-step="3">
+          <path d="M310,68 H204" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="255" y="60" class="v-mid v-label">パスキーを選ぶ</text>
+          <rect x="20" y="130" width="180" height="44" rx="6" class="v-box v-ok"/>
+          <text x="110" y="157" class="v-mid">生体認証か PIN</text>
+          <path d="M110,96 V126" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        </g>
+        <g data-step="4">
+          <path d="M110,174 V258 H596" class="v-line v-accent v-thick" marker-end="url(#v-arrow-accent)"/>
+          <text x="360" y="250" class="v-mid v-label">秘密鍵で署名（チャレンジ・origin・RP ID のハッシュ）</text>
+          <rect x="600" y="230" width="180" height="56" rx="6" class="v-box v-ok"/>
+          <text x="690" y="254" class="v-mid">公開鍵で検証</text>
+          <text x="690" y="274" class="v-mid v-small">AAL2 を記録</text>
+        </g>
+        <g data-step="5">
+          <rect x="310" y="130" width="180" height="56" rx="6" class="v-box v-ng"/>
+          <text x="400" y="154" class="v-mid v-ng">偽のサイト</text>
+          <text x="400" y="174" class="v-mid v-small">origin が違う</text>
+          <path d="M310,152 H204" class="v-line v-ng v-dash"/>
+          <path d="M248,144 L264,160 M264,144 L248,160" class="v-cross"/>
+          <text x="256" y="198" class="v-mid v-label v-ng">RP ID が合わない</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>認証器（端末）が秘密鍵を持ち、本システムは公開鍵だけを持つ。盗まれて困る秘密はサーバーにない。</li>
+        <li>識別子の画面を出すときに、本システムが 1 回限りのチャレンジを作り、ブラウザで条件付きの UI（<code>mediation: "conditional"</code>）を待たせる。</li>
         <li>利用者が入力欄の自動入力の候補から<a class="t" href="#g-passkey">パスキー</a>を選び、端末の生体認証か PIN で本人を確かめる（<a class="t" href="#g-uv">UV</a>）。</li>
-        <li>認証器が、チャレンジ・origin・RP ID のハッシュに秘密鍵で署名して返す。</li>
-        <li>サーバーが公開鍵で署名を確かめ、チャレンジ・origin・RP ID・UP/UV のフラグを照合する。</li>
-        <li>セッションに <code>amr</code> と AAL2 を記録する。UV 付きのパスキーは、所持と本人の確認を 1 回で済ませるので、単独で MFA を満たす（本家は既定で追加の MFA を求める）。</li>
+        <li>認証器が、チャレンジ・origin・RP ID のハッシュに秘密鍵で署名して返す。本システムは公開鍵で署名を確かめ、チャレンジ・origin・RP ID・UP/UV のフラグを照合し、セッションに <code>amr</code> と AAL2 を記録する。UV 付きのパスキーは単独で MFA を満たす（本家は既定で追加の MFA を求める）。</li>
+        <li>偽のサイトでは origin が違い、RP ID が合わないので、ブラウザがそのパスキーを使わせない。利用者が騙されても、署名は作られない。</li>
       </ol>
-    </div>
+      <figcaption>署名がドメインに結び付くので、偽のサイトに入力させる手口（フィッシング）が効かない</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>同期するパスキーと端末に固定の鍵。</strong>クラウドで複製されうるものは BE（Backup Eligible）フラグが立ちます。NIST は同期するパスキーを AAL2 までとし、MVP は AAL3 を主張しません。</li>
       <li data-frag><strong>RP ID は後から変えられない。</strong>テナントで最初にパスキーを有効にしたときのホスト名に固定し、後から足したカスタムドメインは Related Origin Requests（別のドメインからも同じ RP ID のパスキーを使わせる WebAuthn の仕組み）で受けます。</li>
@@ -396,7 +738,36 @@
       <div class="card" data-frag><h3><a class="t" href="#g-bruteforce">ブルートフォース</a></h3><p>1 つのアカウントに、多くのパスワードを試す。</p></div>
       <div class="card" data-frag><h3><a class="t" href="#g-stuffing">クレデンシャルスタッフィング</a></h3><p>他のサービスから漏れたメールアドレスとパスワードの組を、多くのアカウントに 1 回ずつ試す。使い回しを突く。</p></div>
     </div>
-    <div class="stepper">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="ログインの要求は、だんだん細くなる関門を順に通る。エッジの WAF が明らかな攻撃を落とし、段 1 が IP ごとの失敗を 1 日 100 回までにして 429 を返し、段 2 がボットに proof-of-work を解かせ、段 3 が識別子と IP の組の失敗 10 回でブロックする。ここまで通った要求だけを、最後に Argon2id で照合する">
+        <rect x="20" y="20" width="136" height="180" rx="6" class="v-box v-muted"/>
+        <text x="88" y="104" class="v-mid">エッジの WAF</text>
+        <text x="88" y="124" class="v-mid v-small">IP の評判・レート</text>
+        <rect x="176" y="35" width="136" height="150" rx="6" class="v-box"/>
+        <text x="244" y="104" class="v-mid">段 1：IP</text>
+        <text x="244" y="124" class="v-mid v-small">失敗 1 日 100 回</text>
+        <rect x="332" y="50" width="136" height="120" rx="6" class="v-box"/>
+        <text x="400" y="104" class="v-mid">段 2：ボット</text>
+        <text x="400" y="124" class="v-mid v-small">PoW を解かせる</text>
+        <rect x="488" y="65" width="136" height="90" rx="6" class="v-box"/>
+        <text x="556" y="104" class="v-mid">段 3：総当たり</text>
+        <text x="556" y="124" class="v-mid v-small">識別子×IP 10 回</text>
+        <rect x="644" y="82" width="136" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="712" y="106" class="v-mid">Argon2id</text>
+        <text x="712" y="126" class="v-mid v-small">ここで初めて照合</text>
+        <path d="M156,110 H172" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M312,110 H328" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M468,110 H484" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M624,110 H640" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="88" y="226" class="v-mid v-label v-ng">落とす</text>
+        <text x="244" y="226" class="v-mid v-label v-ng">429</text>
+        <text x="400" y="226" class="v-mid v-label v-ng">チャレンジ</text>
+        <text x="556" y="226" class="v-mid v-label v-ng">ブロックの画面</text>
+        <text x="400" y="258" class="v-mid v-strong">安い判定を先に置き、重い照合は最後の 1 回だけ</text>
+      </svg>
+      <figcaption>関門は「安い順」に並ぶ。Argon2id の CPU を、攻撃の要求に使わせない</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li>エッジ：<a class="t" href="#g-waf">WAF</a> が IP の評判とレートで明らかな攻撃を落とす。</li>
         <li>段 1・不審な IP：IP ごとのトークンのバケツ。ログインの失敗は既定で 1 日 100 回。空になったら 429。</li>
@@ -417,13 +788,39 @@
       <li data-frag><strong>テナントの名前は再利用しない。</strong>別の顧客が同じ名前を取ると、<code>iss</code> が同じなので、古いアプリがそのトークンを信じてしまいます。</li>
       <li data-frag><strong>カスタムドメインは別の <code>iss</code> と別の Cookie。</strong>標準のホスト名と混ぜると、SSO が効きません。</li>
     </ul>
-    <pre class="mermaid">flowchart LR
-  E["CloudFront + WAF"] -- "認証の経路" --> A["Auth"]
-  A -- "相互 TLS" --> S["Signer"]
-  E -- "管理の経路" --> M["Management API"]
-  A --> DB[("Aurora")]
-  M --> DB
-  A -. "失われてもよい" .-> V[("Valkey")]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="CloudFront と WAF の入口から、認証の経路と管理の経路に分かれる。認証の経路では、Auth が相互 TLS で Signer に署名を頼み、Valkey は失われてもよい。管理の経路は Management API。両方とも Aurora を使うが、接続は別にする">
+        <rect x="215" y="32" width="400" height="164" rx="8" class="v-zone"/>
+        <text x="227" y="186" class="v-small">認証の経路</text>
+        <rect x="215" y="206" width="400" height="76" rx="8" class="v-zone"/>
+        <text x="390" y="272" class="v-small">管理の経路</text>
+        <rect x="20" y="127" width="150" height="56" rx="6" class="v-box v-muted"/>
+        <text x="95" y="151" class="v-mid">CloudFront</text>
+        <text x="95" y="171" class="v-mid v-small">＋ WAF</text>
+        <rect x="230" y="40" width="140" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="300" y="64" class="v-mid v-strong">Auth</text>
+        <text x="300" y="84" class="v-mid v-small">秘密鍵を持たない</text>
+        <rect x="450" y="40" width="150" height="56" rx="6" class="v-box v-warn"/>
+        <text x="525" y="64" class="v-mid">Signer</text>
+        <text x="525" y="84" class="v-mid v-small">鍵はここだけ</text>
+        <rect x="450" y="127" width="150" height="56" rx="6" class="v-box v-muted"/>
+        <text x="525" y="151" class="v-mid">Valkey</text>
+        <text x="525" y="171" class="v-mid v-small">失われてもよい</text>
+        <rect x="230" y="214" width="140" height="56" rx="6" class="v-box"/>
+        <text x="300" y="247" class="v-mid">Management API</text>
+        <rect x="650" y="127" width="130" height="56" rx="6" class="v-box"/>
+        <text x="715" y="151" class="v-mid">Aurora</text>
+        <text x="715" y="171" class="v-mid v-small">正本</text>
+        <path d="M170,145 H200 V68 H226" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M170,165 H200 V242 H226" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M370,68 H446" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <text x="408" y="60" class="v-mid v-label">相互 TLS</text>
+        <path d="M340,96 V155 H446" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <path d="M300,40 V20 H715 V123" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M370,242 H715 V187" class="v-line" marker-end="url(#v-arrow)"/>
+      </svg>
+      <figcaption>認証の経路は、入口から DB の接続まで管理の経路と分ける。秘密鍵は Signer の中だけにある</figcaption>
+    </figure>
     <p>認証の経路と管理の経路は、入口から DB の接続まで分けます。依存先ごとに縮退を決めておき、たとえば Valkey（Redis 互換のキャッシュ）が落ちたらセッションを DB から読み、KMS が落ちてもメモリーの鍵で署名を続けます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0002-tenancy-and-isolation.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0005-authentication-path-availability.md">ADR-0005</a>（縮退の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0039-hostname-resolution-and-issuer.md">ADR-0039</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/tenants-and-applications.md">tenants-and-applications.md</a> の 3 節。</div>
   </section>
@@ -610,6 +1007,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

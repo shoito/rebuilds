@@ -23,7 +23,7 @@
 <meta name="description" content="YouTube の再構築の設計の文書を読む前に知っておくとよい、動画の符号化の基礎、コーデックと費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR、CDN とロングテール、ライブと LL-HLS、チャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -127,6 +127,36 @@
       <tr><td>B</td><td>前と後ろの両方との差</td><td>最も小さいが、後ろを待つので遅れが増える</td></tr>
     </table>
     <p>キーフレームから次のキーフレームの前までを <a class="t" href="#g-gop">GOP</a> と呼びます。設計は全段で 2 秒の<a class="t" href="#g-closed-gop">閉じた GOP</a> にし、キーフレームの時刻を全段で揃えます。これで、どの段のセグメントの境でも段を切り替えられます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="1080p と 720p の 2 つの段のフレームの列。どちらも 2 秒ごとにキーフレーム I から始まる閉じた GOP で、I の時刻が揃っている。だから 2 秒の境で 1080p から 720p へ切り替えられる">
+        <text x="260" y="30" class="v-mid v-small">GOP（2 秒・閉じた GOP）</text>
+        <text x="580" y="30" class="v-mid v-small">GOP（2 秒）</text>
+        <path d="M100,38 V196" class="v-line v-dash"/>
+        <path d="M420,38 V196" class="v-line v-accent v-dash"/>
+        <path d="M740,38 V196" class="v-line v-dash"/>
+        <text x="90" y="77" class="v-end v-mono">1080p</text>
+        <rect x="100" y="50" width="640" height="44" class="v-box"/>
+        <rect x="100" y="50" width="26.7" height="44" class="v-box v-accent v-strong"/>
+        <rect x="420" y="50" width="26.7" height="44" class="v-box v-accent v-strong"/>
+        <text x="90" y="167" class="v-end v-mono">720p</text>
+        <rect x="100" y="140" width="640" height="44" class="v-box"/>
+        <rect x="100" y="140" width="26.7" height="44" class="v-box v-accent v-strong"/>
+        <rect x="420" y="140" width="26.7" height="44" class="v-box v-accent v-strong"/>
+        <g class="v-mono">
+          <text x="113" y="77" class="v-mid">I</text><text x="140" y="77" class="v-mid">B</text><text x="167" y="77" class="v-mid">B</text><text x="193" y="77" class="v-mid">P</text><text x="220" y="77" class="v-mid">B</text><text x="247" y="77" class="v-mid">B</text><text x="273" y="77" class="v-mid">P</text><text x="300" y="77" class="v-mid">B</text><text x="327" y="77" class="v-mid">B</text><text x="353" y="77" class="v-mid">P</text><text x="380" y="77" class="v-mid">B</text><text x="407" y="77" class="v-mid">B</text>
+          <text x="433" y="77" class="v-mid">I</text><text x="460" y="77" class="v-mid">B</text><text x="487" y="77" class="v-mid">B</text><text x="513" y="77" class="v-mid">P</text><text x="540" y="77" class="v-mid">B</text><text x="567" y="77" class="v-mid">B</text><text x="593" y="77" class="v-mid">P</text><text x="620" y="77" class="v-mid">B</text><text x="647" y="77" class="v-mid">B</text><text x="673" y="77" class="v-mid">P</text><text x="700" y="77" class="v-mid">B</text><text x="727" y="77" class="v-mid">B</text>
+          <text x="113" y="167" class="v-mid">I</text><text x="140" y="167" class="v-mid">B</text><text x="167" y="167" class="v-mid">B</text><text x="193" y="167" class="v-mid">P</text><text x="220" y="167" class="v-mid">B</text><text x="247" y="167" class="v-mid">B</text><text x="273" y="167" class="v-mid">P</text><text x="300" y="167" class="v-mid">B</text><text x="327" y="167" class="v-mid">B</text><text x="353" y="167" class="v-mid">P</text><text x="380" y="167" class="v-mid">B</text><text x="407" y="167" class="v-mid">B</text>
+          <text x="433" y="167" class="v-mid">I</text><text x="460" y="167" class="v-mid">B</text><text x="487" y="167" class="v-mid">B</text><text x="513" y="167" class="v-mid">P</text><text x="540" y="167" class="v-mid">B</text><text x="567" y="167" class="v-mid">B</text><text x="593" y="167" class="v-mid">P</text><text x="620" y="167" class="v-mid">B</text><text x="647" y="167" class="v-mid">B</text><text x="673" y="167" class="v-mid">P</text><text x="700" y="167" class="v-mid">B</text><text x="727" y="167" class="v-mid">B</text>
+        </g>
+        <path d="M404,94 L428,136" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="396" y="122" class="v-label v-ok v-end">ここで段を替える</text>
+        <text x="100" y="214" class="v-mid v-small">0 秒</text>
+        <text x="420" y="214" class="v-mid v-small">2 秒</text>
+        <text x="740" y="214" class="v-mid v-small">4 秒</text>
+        <text x="400" y="250" class="v-mid v-strong">キーフレーム I の時刻が全段で揃うので、どの境でも段を替えられる</text>
+      </svg>
+      <figcaption>途中から描けるのは I だけ。I を全段で同じ時刻に置くのが、段の切り替えの前提</figcaption>
+    </figure>
     <p><strong>ビットレート</strong>は 1 秒あたりのビットの量、<strong>解像度</strong>は 1 枚の画素の数です。同じ 2 Mbps なら、1080p30 は 1 画素あたり約 0.03 ビット、720p30 は約 0.07 ビットしか使えません。</p>
     <div class="quiz" data-answer="3">
       <p class="q">同じビットレートなら、解像度は高いほど画質が良い？</p>
@@ -155,6 +185,28 @@
       <li data-frag>節約は視聴 1 時間あたり約 0.0044 USD（0.9 GB × 35% × AV1 を復号できる割合 0.7 × 0.02 USD/GB）。</li>
       <li data-frag>割ると、動画 1 時間あたり約 240 視聴時間で元が取れる。10 分の動画なら約 40 視聴時間、平均 5 分の視聴で約 480 回。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="横軸は動画 1 時間あたりの視聴時間、縦は USD。AV1 の費用は 1.05 USD で一定。節約は視聴 1 時間あたり 0.0044 USD ずつ増える直線。2 本は約 240 視聴時間で交わり、それより少ない動画は回収できず、多い動画は得になる">
+        <path d="M80,250 H740" class="v-line"/>
+        <path d="M80,250 V40" class="v-line"/>
+        <path d="M80,134 H730" class="v-line v-warn v-thick"/>
+        <text x="90" y="124" class="v-label v-warn">AV1 の費用 1.05 USD（符号化・試し・1 年の保存）</text>
+        <path d="M80,250 L720,56" class="v-line v-ok v-thick"/>
+        <text x="540" y="78" class="v-label v-ok v-end">節約 0.0044 USD × 視聴時間</text>
+        <path d="M462,134 V250" class="v-line v-dash"/>
+        <circle cx="462" cy="134" r="7" class="v-dot v-ok"/>
+        <text x="472" y="160" class="v-strong">約 240 視聴時間で元が取れる</text>
+        <text x="300" y="236" class="v-mid v-ng v-strong">回収できない（ロングテール）</text>
+        <text x="640" y="190" class="v-mid v-ok v-strong">節約が上回る</text>
+        <text x="80" y="270" class="v-mid v-small">0</text>
+        <text x="240" y="270" class="v-mid v-small">100</text>
+        <text x="400" y="270" class="v-mid v-small">200</text>
+        <text x="560" y="270" class="v-mid v-small">300</text>
+        <text x="720" y="270" class="v-mid v-small">400</text>
+        <text x="400" y="292" class="v-mid v-small">動画 1 時間あたりの視聴時間</text>
+      </svg>
+      <figcaption>AV1 は「作る費用」を「配る節約」で取り返す投資。見られる動画にだけ作る</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">AV1 は同じ画質で少ないビットになる。では、全動画を AV1 でも符号化すべき？</p>
       <div class="opts">
@@ -167,18 +219,116 @@
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>（コーデックの組）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0016-av1-promotion-rule-and-cost.md">ADR-0016</a>（上げる条件と損益）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> の 6 節。リアルタイムの会議での符号器の使い方は <a href="../../../zoom/docs/primer/index.html#video">Zoom の資料</a>。</small></p>
   </section>
 
+  <section class="s" id="upload">
+    <h2>再開できるアップロード</h2>
+    <p>数十 GB のファイルは途中で切れます。そこで<a class="t" href="#g-resumable">再開できるアップロード</a>にします。部分（既定 16 MiB）を順に送り、切れたら受け取り済みの位置を問い合わせて続きから送ります。全部の部分が揃い、全体のチェックサムが合ってから完了を返します。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="ファイルを 16 MiB の部分 1〜8 に分けて送る。1〜4 を受け取った後、5 の途中で切れる。位置を問い合わせると、受け取り済みは 1〜4、次は 5 と返る。5 から続きを送り、全部が揃って全体のチェックサムが合ってから完了を返す">
+        <g data-step="1">
+          <text x="40" y="38" class="v-small">部分（既定 16 MiB）</text>
+          <rect x="40" y="48" width="720" height="44" rx="6" class="v-box"/>
+          <path d="M130,48 V92 M220,48 V92 M310,48 V92 M400,48 V92 M490,48 V92 M580,48 V92 M670,48 V92" class="v-line"/>
+          <text x="85" y="75" class="v-mid v-mono">1</text><text x="175" y="75" class="v-mid v-mono">2</text><text x="265" y="75" class="v-mid v-mono">3</text><text x="355" y="75" class="v-mid v-mono">4</text><text x="445" y="75" class="v-mid v-mono">5</text><text x="535" y="75" class="v-mid v-mono">6</text><text x="625" y="75" class="v-mid v-mono">7</text><text x="715" y="75" class="v-mid v-mono">8</text>
+        </g>
+        <g data-step="2">
+          <rect x="40" y="100" width="360" height="10" rx="3" class="v-box v-ok"/>
+          <text x="220" y="132" class="v-mid v-label v-ok">1〜4 を受け取り済み</text>
+        </g>
+        <g data-step="3">
+          <path d="M437,98 L453,114 M453,98 L437,114" class="v-cross"/>
+          <text x="445" y="132" class="v-mid v-label v-ng">切断</text>
+        </g>
+        <g data-step="4">
+          <rect x="160" y="150" width="480" height="44" rx="6" class="v-box v-accent"/>
+          <text x="400" y="177" class="v-mid">位置を問う → 受け取り済み 1〜4、次は 5</text>
+        </g>
+        <g data-step="5">
+          <rect x="400" y="100" width="360" height="10" rx="3" class="v-box v-accent"/>
+          <text x="600" y="132" class="v-mid v-label">5 から続きを送る</text>
+        </g>
+        <g data-step="6">
+          <rect x="160" y="214" width="480" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="400" y="241" class="v-mid v-ok v-strong">全体のチェックサムが合ってから完了</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ファイルを部分（既定 16 MiB）に分け、番号の順に送る。</li>
+        <li>部分 1〜4 は S3 に届き、記録されている。</li>
+        <li>5 の途中で回線が切れる。</li>
+        <li>再開の時に受け取り済みの位置を問い合わせる。届いた部分は送り直さない。</li>
+        <li>5 から続きを送る。</li>
+        <li>全部の部分が揃い、全体のチェックサムが合ってから完了を返す。合わなければ完了にしない。</li>
+      </ol>
+      <figcaption>切れても失うのは途中の 1 部分だけ。完了はチェックサムで確かめてから</figcaption>
+    </figure>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/upload-and-ingest.md">upload-and-ingest.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0011-upload-session-protocol-and-checksums.md">ADR-0011</a>。</small></p>
+  </section>
+
   <section class="s" id="pipeline">
     <h2>アップロードから公開までの段</h2>
-    <p>数十 GB のファイルは途中で切れます。そこで<a class="t" href="#g-resumable">再開できるアップロード</a>にします。部分（既定 16 MiB）を順に送り、切れたら受け取り済みの位置を問い合わせて続きから送ります。全部の部分が揃い、全体のチェックサムが合ってから完了を返します。</p>
-    <pre class="mermaid">flowchart LR
-  U["アップロード完了"] --> P["検査 probe"]
-  P --> F["fast_encode<br>H.264 360p・720p"]
-  P --> M["指紋と照合"]
-  P --> C["試しの符号化<br>ラダーを決める"]
-  F --> G{"publish_gate"}
-  M --> G
-  G -->|公開| FULL["full_encode<br>H.264 の全段"]
-  FULL --> AV1["人気なら AV1"]</pre>
+    <p>完了したファイルは、次の段を通って公開されます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="アップロードの完了の後、検査 probe から 3 つの段が並んで始まる：fast_encode（H.264 の 360p と 720p）、指紋と照合、試しの符号化。fast_encode と照合の結果が publish_gate に揃うと公開する。試しの符号化で決めたラダーで full_encode が公開を待たずに全段を作り、人気なら AV1 を足す。照合が止まると publish_gate は公開に倒さず待つ">
+        <g data-step="1">
+          <rect x="20" y="140" width="120" height="56" rx="6" class="v-box"/>
+          <text x="80" y="164" class="v-mid">アップロード</text>
+          <text x="80" y="184" class="v-mid v-small">完了</text>
+          <rect x="180" y="140" width="100" height="56" rx="6" class="v-box"/>
+          <text x="230" y="164" class="v-mid">検査</text>
+          <text x="230" y="184" class="v-mid v-small v-mono">probe</text>
+          <rect x="330" y="40" width="170" height="56" rx="6" class="v-box"/>
+          <text x="415" y="64" class="v-mid v-mono">fast_encode</text>
+          <text x="415" y="84" class="v-mid v-small">H.264 360p・720p</text>
+          <rect x="330" y="140" width="170" height="56" rx="6" class="v-box v-accent"/>
+          <text x="415" y="164" class="v-mid">指紋と照合</text>
+          <text x="415" y="184" class="v-mid v-small v-mono">fingerprint・match</text>
+          <rect x="330" y="240" width="170" height="56" rx="6" class="v-box"/>
+          <text x="415" y="264" class="v-mid">試しの符号化</text>
+          <text x="415" y="284" class="v-mid v-small">ラダーを決める</text>
+          <rect x="550" y="90" width="120" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="610" y="123" class="v-mid v-mono">publish_gate</text>
+          <rect x="710" y="90" width="70" height="56" rx="6" class="v-box v-ok"/>
+          <text x="745" y="123" class="v-mid">公開</text>
+          <rect x="540" y="240" width="130" height="56" rx="6" class="v-box"/>
+          <text x="605" y="264" class="v-mid v-mono">full_encode</text>
+          <text x="605" y="284" class="v-mid v-small">H.264 の全段</text>
+          <rect x="700" y="240" width="80" height="56" rx="6" class="v-box v-muted"/>
+          <text x="740" y="264" class="v-mid">AV1</text>
+          <text x="740" y="284" class="v-mid v-small">人気なら</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,168 H176" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M280,160 L326,72" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M280,168 H326" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M280,176 L326,264" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="3">
+          <path d="M500,68 L546,104" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M500,168 L546,132" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        </g>
+        <g data-step="4">
+          <path d="M670,118 H706" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        </g>
+        <g data-step="5">
+          <path d="M500,268 H536" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M670,268 H696" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="605" y="318" class="v-mid v-small">公開を待たずに作る</text>
+        </g>
+        <g data-step="6">
+          <path d="M478,146 L492,160 M492,146 L478,160" class="v-cross"/>
+          <text x="340" y="222" class="v-label v-ng">照合が止まれば、公開せずに待つ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>アップロードが完了すると、run が始まる。</li>
+        <li>検査の後、速い公開の段・照合・試しの符号化が並んで始まる。符号化は 20 秒の区切りごとに並べる。</li>
+        <li><code>fast_encode</code> の 2 段と、照合の結果（一致なし、または方針の適用）が <code>publish_gate</code> に揃う。</li>
+        <li>揃ったら公開する。10 分の 1080p は、完了から p95 3 分で再生できる目標。</li>
+        <li><code>full_encode</code> は試しの符号化で決めたラダーで、公開を待たずに全段を作る。人気になったら AV1 を足す。</li>
+        <li>照合が止まると、<code>publish_gate</code> は時間で公開に倒さず「照合待ち」で止める。30 分で Ops を呼ぶ。</li>
+      </ol>
+      <figcaption>公開の条件は「速い 2 段」と「照合の結果」の 2 つだけ。照合なしでは公開しない</figcaption>
+    </figure>
     <ul>
       <li>符号化は 20 秒の<strong>区切り</strong>（GOP の境）ごとに並べて行います。安い <a class="t" href="#g-spot">Spot</a> のサーバーが途中で回収されても、失うのは区切り 1 つです。</li>
       <li>各段の出力のキーは入力と設定から決まるので、やり直しても同じ中身になります（冪等）。</li>
@@ -272,6 +422,33 @@ h720-c24/index.m3u8</code></pre>
         <p><a class="t" href="#g-cenc">CENC</a> の <a class="t" href="#g-cbcs">cbcs</a> の形で 1 回暗号化すれば、3 つの方式に同じセグメントで配れます。鍵はライセンスのサーバーが、許された端末にだけ渡します。設計は DRM をメンバー限定の動画だけに使い、公開の動画は暗号化しません。</p>
       </div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="CMAF のファイル 1 組（最初に 1 回取る init と、moof と mdat からなるセグメントの列）を、HLS の .m3u8 と DASH の MPD の 2 つのマニフェストが同じように指す。保存は 1 回で、メンバー限定の動画だけを cbcs で 1 回暗号化する">
+        <rect x="40" y="30" width="200" height="56" rx="6" class="v-box"/>
+        <text x="140" y="54" class="v-mid v-mono">.m3u8</text>
+        <text x="140" y="74" class="v-mid v-small">HLS：iOS・Safari</text>
+        <rect x="40" y="170" width="200" height="56" rx="6" class="v-box"/>
+        <text x="140" y="194" class="v-mid v-mono">MPD（XML）</text>
+        <text x="140" y="214" class="v-mid v-small">DASH：Android・MSE</text>
+        <path d="M240,58 L296,110" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M240,198 L296,146" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <rect x="300" y="60" width="480" height="136" rx="8" class="v-zone"/>
+        <text x="312" y="80" class="v-small">CMAF のファイル 1 組（S3 に 1 回だけ保存）</text>
+        <rect x="320" y="100" width="90" height="56" rx="6" class="v-box v-accent"/>
+        <text x="365" y="124" class="v-mid v-mono">init</text>
+        <text x="365" y="144" class="v-mid v-small">最初に 1 回</text>
+        <rect x="430" y="100" width="330" height="56" rx="6" class="v-box"/>
+        <path d="M540,100 V156 M650,100 V156" class="v-line"/>
+        <text x="485" y="124" class="v-mid v-small">セグメント 1</text>
+        <text x="485" y="144" class="v-mid v-small v-mono">moof＋mdat</text>
+        <text x="595" y="124" class="v-mid v-small">セグメント 2</text>
+        <text x="595" y="144" class="v-mid v-small v-mono">moof＋mdat</text>
+        <text x="705" y="124" class="v-mid v-small">…</text>
+        <text x="540" y="182" class="v-mid v-small">VOD 4 秒・ライブ 2 秒</text>
+        <text x="400" y="254" class="v-mid v-strong">マニフェストは 2 種類、中身は 1 つ。DRM もメンバー限定だけ cbcs で 1 回</text>
+      </svg>
+      <figcaption>HLS と DASH の違いは「目次」の書き方だけ。セグメントは同じファイルを使う</figcaption>
+    </figure>
     <p>マニフェストは要求の時に作ります。端末が AV1 を復号できるか、画面が小さいかで、載せる段を変えるためです。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/packaging-and-drm.md">packaging-and-drm.md</a> の 4・5・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0004-cmaf-packaging-and-drm-scope.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0019-cmaf-files-segment-index-and-url-layout.md">0019</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0020-manifest-generation-and-capability-classes.md">0020</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0021-drm-key-hierarchy-and-license-proxy.md">0021</a>。<code>cbcs</code> の 1:9 のパターンの細部は設計の文書でも<strong>未検証</strong>です。</small></p>
   </section>
@@ -284,6 +461,30 @@ h720-c24/index.m3u8</code></pre>
       <div data-tab="バッファの量で選ぶ"><p>手元に貯まった再生の秒数（<a class="t" href="#g-buffer">バッファ</a>）で段を決めます（<a class="t" href="#g-bba">バッファに基づく ABR</a>）。バッファが薄ければ低い段、厚ければ高い段。推定の揺れに引きずられません。設計はこちらを基本にし、開始と非常の時だけ推定を使います（ADR-0022）。</p></div>
     </div>
     <p>設計の写像は、バッファ 8 秒以下で最下段、8〜40 秒で最下段から最上段へ直線、40 秒以上で最上段です。設計の模擬の例（0〜30 秒 6 Mbps、30〜80 秒トンネル 0.6 Mbps、その後 5 Mbps）を追います。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="バッファの秒数から段を決める写像のグラフ。8 秒以下は最下段、8〜40 秒は最下段から最上段へ直線、40 秒以上は最上段。模擬の例では 15 秒の時点でバッファ 25.5 秒、写像は約 2.5 Mbps。26 秒の時点でバッファ 42 秒、最上段の 4.5 Mbps">
+        <rect x="80" y="40" width="96" height="200" class="v-box v-ng"/>
+        <text x="128" y="232" class="v-mid v-small v-ng">薄い</text>
+        <rect x="560" y="40" width="160" height="200" class="v-box v-ok"/>
+        <text x="640" y="232" class="v-mid v-small v-ok">厚い</text>
+        <path d="M80,220 H176 L560,60 H720" class="v-line v-accent v-thick"/>
+        <text x="90" y="212" class="v-small">最下段</text>
+        <text x="710" y="84" class="v-small v-end">最上段 4.5 Mbps</text>
+        <circle cx="386" cy="132" r="7" class="v-dot"/>
+        <text x="376" y="116" class="v-small v-end">15 秒：25.5 秒 → 約 2.5 Mbps</text>
+        <circle cx="584" cy="60" r="7" class="v-dot v-ok"/>
+        <text x="550" y="34" class="v-small v-end">26 秒：42 秒 → 4.5 Mbps</text>
+        <path d="M80,240 H740" class="v-line"/>
+        <text x="80" y="258" class="v-mid v-small">0</text>
+        <text x="176" y="258" class="v-mid v-small">8</text>
+        <text x="320" y="258" class="v-mid v-small">20</text>
+        <text x="440" y="258" class="v-mid v-small">30</text>
+        <text x="560" y="258" class="v-mid v-small">40</text>
+        <text x="680" y="258" class="v-mid v-small">50</text>
+        <text x="410" y="284" class="v-mid v-small">手元のバッファ（秒）</text>
+      </svg>
+      <figcaption>帯域の推定ではなく、手元に貯まった秒数で段を決める。貯まるほど高い段を選ぶ</figcaption>
+    </figure>
     <div class="stepper">
       <ol>
         <li>0 秒：前回の推定がないので 1.5 Mbps とみなし、× 0.6 以下の 560 kbps で 1 セグメントだけ取って再生を始める。</li>
@@ -309,6 +510,23 @@ h720-c24/index.m3u8</code></pre>
       <tr><td>平均の VMAF</td><td>再生した秒ごとの段の VMAF の時間の加重平均</td><td>80 以上</td></tr>
     </table>
     <p>開始の速さは、ABR より手前の積み上げで決まります。設計の p50 の予算は、再生の API 80 ms、マニフェストと最初のセグメント 300 ms、復号と描画 100 ms、画面の準備 100 ms で、約 0.6 秒です。最初の段を低め（560 kbps 前後）にするのも、開始を速くするためです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="開始の時間の p50 の予算を積み上げた横棒。再生の API 80 ms、マニフェストと最初のセグメント 300 ms、復号と描画 100 ms、画面の準備 100 ms で、合計約 0.6 秒。目標の p50 1.0 秒より短い">
+        <text x="84" y="52" class="v-mid v-small">API 80 ms</text>
+        <text x="318" y="52" class="v-mid v-small">復号と描画 100</text>
+        <rect x="60" y="62" width="48" height="40" class="v-box v-muted"/>
+        <rect x="108" y="62" width="180" height="40" class="v-box v-accent"/>
+        <rect x="288" y="62" width="60" height="40" class="v-box v-muted"/>
+        <rect x="348" y="62" width="60" height="40" class="v-box"/>
+        <text x="198" y="124" class="v-mid v-small">マニフェスト＋最初のセグメント 300</text>
+        <text x="378" y="124" class="v-mid v-small">画面の準備 100</text>
+        <text x="420" y="87" class="v-strong">合計 約 0.6 秒</text>
+        <path d="M660,40 V120" class="v-line v-ok v-dash"/>
+        <text x="660" y="32" class="v-mid v-small v-ok">目標 p50 1.0 秒</text>
+        <text x="400" y="170" class="v-mid">最も大きいのは最初のセグメント。だから最初の段を低めにする</text>
+      </svg>
+      <figcaption>開始の速さは、ABR の手前の積み上げで決まる</figcaption>
+    </figure>
     <div class="callout key"><span class="label">指標どうしの引っ張り合い</span>高い段を急ぐと画質は上がりますが、開始の時間と再バッファが悪くなります。設計は開始と止まらないことを先に守ります。</div>
     <p class="doc-only"><small>設計で効くところ：NFR-003・NFR-004（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 3 節）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/playback-and-abr.md">playback-and-abr.md</a> の 6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0023-playback-token-and-qoe-metrics.md">ADR-0023</a>。</small></p>
   </section>
@@ -316,11 +534,36 @@ h720-c24/index.m3u8</code></pre>
   <section class="s" id="cdn">
     <h2>CDN・ロングテール・転送の費用</h2>
     <p>セグメントは <a class="t" href="#g-cdn">CDN</a> の<a class="t" href="#g-edge">エッジ</a>（視聴者の近くのキャッシュ）から配ります。外れた要求は層を順に下ります。<a class="t" href="#g-origin-shield">Origin Shield</a> は、各地のエッジの外れを 1 か所にまとめる層です。</p>
-    <pre class="mermaid">flowchart LR
-  V["プレイヤー"] --> E["CDN のエッジ"]
-  E -->|外れ| S["Origin Shield<br>東京 1 か所"]
-  S -->|外れ| O["origin-cache<br>自前・NVMe"]
-  O -->|外れ| B[("S3")]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="プレイヤーの要求は CDN のエッジへ行き、外れたら Origin Shield（東京 1 か所）、さらに外れたら自前の origin-cache（NVMe）、最後に S3 へ下りる。転送の費用がかかるのはエッジから視聴者へのバイトで、ヒットでも外れでも同じ。外れが効くのは開始の速さとオリジンの負荷">
+        <rect x="20" y="80" width="110" height="56" rx="6" class="v-box"/>
+        <text x="75" y="113" class="v-mid">プレイヤー</text>
+        <rect x="170" y="80" width="140" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="240" y="104" class="v-mid">CDN のエッジ</text>
+        <text x="240" y="124" class="v-mid v-small">視聴者の近く</text>
+        <rect x="350" y="80" width="140" height="56" rx="6" class="v-box"/>
+        <text x="420" y="104" class="v-mid">Origin Shield</text>
+        <text x="420" y="124" class="v-mid v-small">東京 1 か所</text>
+        <rect x="530" y="80" width="130" height="56" rx="6" class="v-box"/>
+        <text x="595" y="104" class="v-mid v-mono">origin-cache</text>
+        <text x="595" y="124" class="v-mid v-small">自前・NVMe</text>
+        <rect x="700" y="80" width="80" height="56" rx="6" class="v-box v-muted"/>
+        <text x="740" y="113" class="v-mid">S3</text>
+        <path d="M130,108 H166" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M310,108 H346" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="330" y="72" class="v-label v-mid">外れ</text>
+        <path d="M490,108 H526" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="510" y="72" class="v-label v-mid">外れ</text>
+        <path d="M660,108 H696" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="680" y="72" class="v-label v-mid">外れ</text>
+        <path d="M75,150 V160 H240 V150" class="v-line v-warn v-thick"/>
+        <text x="158" y="184" class="v-mid v-small v-warn">課金：エッジ → 視聴者</text>
+        <path d="M350,150 V160 H780 V150" class="v-line"/>
+        <text x="565" y="184" class="v-mid v-small">外れが効くのは開始の速さとオリジンの負荷</text>
+        <text x="400" y="234" class="v-mid v-strong">転送の費用はヒットでも外れでも同じ。下げるのは平均のビットレートと単価</text>
+      </svg>
+      <figcaption>キャッシュの層は速さと負荷のため。費用はエッジから出たバイトで決まる</figcaption>
+    </figure>
     <p>動画の人気は <a class="t" href="#g-zipf">Zipf の分布</a>に近いと仮定します。上位に視聴が集まりますが、尾（<a class="t" href="#g-long-tail">ロングテール</a>）が長いほど、キャッシュを大きくしてもヒットが伸びません。</p>
     <table>
       <tr><th>Zipf の α</th><th>上位 1% の動画の視聴の割合</th><th>ヒット 90% に要るキャッシュ</th><th>95%</th></tr>
@@ -353,7 +596,42 @@ h720-c24/index.m3u8</code></pre>
 #EXT-X-PART:DURATION=0.5,URI="1836.0.m4s",INDEPENDENT=YES
 #EXT-X-PART:DURATION=0.5,URI="1836.1.m4s"
 #EXT-X-PRELOAD-HINT:TYPE=PART,URI="1836.2.m4s"</code></pre>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="上は普通の HLS で、2 秒のセグメントができてから配る。中は LL-HLS で、セグメントを 0.5 秒の部分 4 つに分け、できた部分から配る。下は遅延の予算 p50 の積み上げで、取り込み 0.7 秒、変換と部分の完成 0.7 秒、オリジンと CDN 0.15 秒、プレイヤーの後ろの距離と描画 1.6 秒、合計約 3.2 秒。目標は p50 4 秒">
+        <text x="90" y="57" class="v-end v-mono">HLS</text>
+        <rect x="100" y="30" width="400" height="44" rx="6" class="v-box"/>
+        <text x="300" y="57" class="v-mid">セグメント 2 秒</text>
+        <path d="M500,52 H556" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="566" y="57" class="v-label">できてから配る</text>
+        <text x="90" y="117" class="v-end v-mono">LL-HLS</text>
+        <rect x="100" y="90" width="400" height="44" rx="6" class="v-box v-accent"/>
+        <path d="M200,90 V134 M300,90 V134 M400,90 V134" class="v-line v-accent"/>
+        <text x="150" y="117" class="v-mid v-small">部分 0.5 秒</text>
+        <text x="250" y="117" class="v-mid v-small">部分</text>
+        <text x="350" y="117" class="v-mid v-small">部分</text>
+        <text x="450" y="117" class="v-mid v-small">部分</text>
+        <circle cx="200" cy="140" r="4" class="v-dot v-ok"/>
+        <circle cx="300" cy="140" r="4" class="v-dot v-ok"/>
+        <circle cx="400" cy="140" r="4" class="v-dot v-ok"/>
+        <circle cx="500" cy="140" r="4" class="v-dot v-ok"/>
+        <path d="M500,112 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="566" y="117" class="v-label v-ok">できた部分から配る</text>
+        <text x="60" y="186" class="v-small">遅延の予算（p50）</text>
+        <rect x="60" y="196" width="126" height="44" class="v-box"/>
+        <text x="123" y="223" class="v-mid v-small">取り込み 0.7</text>
+        <rect x="186" y="196" width="126" height="44" class="v-box v-muted"/>
+        <text x="249" y="223" class="v-mid v-small">変換・部分 0.7</text>
+        <rect x="312" y="196" width="27" height="44" class="v-box"/>
+        <text x="326" y="262" class="v-mid v-small">CDN 0.15</text>
+        <rect x="339" y="196" width="288" height="44" class="v-box v-accent"/>
+        <text x="483" y="223" class="v-mid v-small">後ろの距離（部分 × 3）＋ 描画 1.6</text>
+        <text x="636" y="223" class="v-strong">約 3.2 秒</text>
+        <path d="M780,186 V250" class="v-line v-ok v-dash"/>
+        <text x="772" y="182" class="v-end v-small v-ok">目標 4 秒</text>
+      </svg>
+      <figcaption>部分にすると「できるまでの待ち」が 2 秒から 0.5 秒に縮む。残りの大半はプレイヤーの安全のための距離</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>遅延の予算（p50）</th><th>秒</th></tr>
       <tr><td>配信者の符号化 ＋ 取り込みの転送</td><td>0.7</td></tr>
       <tr><td>変換器への受け渡し ＋ GPU の変換 ＋ 部分の完成（0.5 秒の部分を作り切る）</td><td>0.7</td></tr>
@@ -368,16 +646,63 @@ h720-c24/index.m3u8</code></pre>
   <section class="s" id="chat">
     <h2>ライブチャットの配り（fan-out）</h2>
     <p>20 万人が見る配信で、1 秒に 2,000 件のチャットが書かれるとします。全員に全件を 1 件ずつ送ると、1 秒に 4 億回の送信になります。人はそれを読めませんし、どんな基盤も持ちません。</p>
-    <div class="stepper">
-      <ol>
-        <li>送信を検査し（速さの上限、低速モード、ブロックの語）、配信の ID を鍵にして MSK に書く。</li>
-        <li>配信ごとに 1 つの順番付けが、戻らない番号 <code>seq</code> を振る。同じ配信の順番は 1 か所で決める。</li>
-        <li>1 秒（視聴 1,000 人未満は 250 ms）ぶんをまとめ、視聴者に見せるのは「すべて」で 20 件・「上位」で 8 件までに抜き出す。所有者とモデレーターの発言は必ず入れる。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="1 秒に 2,000 件の送信を検査して MSK に書き、配信ごとに 1 つの順番付けが seq を振る。1 秒ぶんをまとめて「すべて」は 20 件までに抜き出し、Valkey の pub/sub に 1 回だけ流す。Gateway のノードは配信ごとに 1 回だけ購読し、同じフレームを 20 万の視聴者に 1 秒に 1 フレームずつ使い回す。届かなかったら、視聴者は after_seq で直近 1,000 件から取り直す">
+        <g data-step="1">
+          <rect x="20" y="40" width="140" height="56" rx="6" class="v-box"/>
+          <text x="90" y="64" class="v-mid">送信</text>
+          <text x="90" y="84" class="v-mid v-small">2,000 件/秒</text>
+          <rect x="210" y="40" width="130" height="56" rx="6" class="v-box"/>
+          <text x="275" y="64" class="v-mid">MSK</text>
+          <text x="275" y="84" class="v-mid v-small v-mono">chat-in</text>
+          <rect x="390" y="40" width="130" height="56" rx="6" class="v-box v-accent"/>
+          <text x="455" y="64" class="v-mid">順番付け</text>
+          <text x="455" y="84" class="v-mid v-small">seq を振る</text>
+          <rect x="570" y="40" width="210" height="56" rx="6" class="v-box v-accent"/>
+          <text x="675" y="64" class="v-mid">1 秒ぶんをまとめる</text>
+          <text x="675" y="84" class="v-mid v-small">「すべて」は 20 件まで</text>
+          <rect x="20" y="180" width="200" height="56" rx="6" class="v-box"/>
+          <text x="120" y="204" class="v-mid">視聴者 20 万人</text>
+          <text x="120" y="224" class="v-mid v-small">1 秒に 1 フレーム</text>
+          <rect x="300" y="180" width="190" height="56" rx="6" class="v-box"/>
+          <text x="395" y="204" class="v-mid">Gateway のノード</text>
+          <text x="395" y="224" class="v-mid v-small">配信ごとに 1 購読</text>
+          <rect x="570" y="180" width="210" height="56" rx="6" class="v-box v-muted"/>
+          <text x="675" y="204" class="v-mid">Valkey pub/sub</text>
+          <text x="675" y="224" class="v-mid v-small">まとめを 1 回だけ</text>
+        </g>
+        <g data-step="2">
+          <path d="M160,68 H206" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M340,68 H386" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="3">
+          <path d="M520,68 H566" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        </g>
+        <g data-step="4">
+          <path d="M675,96 V176" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M570,208 H494" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="685" y="140" class="v-label">1 回だけ流す</text>
+        </g>
+        <g data-step="5">
+          <path d="M300,200 H224" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="262" y="192" class="v-label v-mid">使い回す</text>
+        </g>
+        <g data-step="6">
+          <path d="M255,212 L269,226 M269,212 L255,226" class="v-cross"/>
+          <path d="M120,236 V276 H395 V240" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="258" y="300" class="v-mid v-ok v-strong">after_seq で直近 1,000 件から取り直す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>20 万人が見る配信で、1 秒に 2,000 件が書かれる。全員に全件を送れば 1 秒に 4 億回。</li>
+        <li>送信を検査し（速さの上限、低速モード、ブロックの語）、配信の ID を鍵に MSK に書く。配信ごとに 1 つの順番付けが、戻らない番号 <code>seq</code> を振る。</li>
+        <li>1 秒（視聴 1,000 人未満は 250 ms）ぶんをまとめ、「すべて」で 20 件・「上位」で 8 件までに抜き出す。所有者とモデレーターの発言は必ず入れる。</li>
         <li>まとめを Valkey の pub/sub に 1 回だけ流す。各 Gateway のノードは配信ごとに 1 回だけ購読する。</li>
         <li>ノードは 1 回だけ直列化・圧縮したフレームを、手元の全接続に使い回す。視聴者 1 人には 1 秒に 1 フレーム。</li>
-        <li>配りはベストエフォート。番号の飛びに気づいたら、直近 1,000 件から取り直す。</li>
+        <li>配りはベストエフォート。番号の飛びに気づいたら、Valkey の直近 1,000 件から取り直す。全部を取り戻す必要はない。</li>
       </ol>
-    </div>
+      <figcaption>人が読める量まで先に減らし、1 回作ったフレームを全員に使い回す</figcaption>
+    </figure>
     <p>チャットの正本は MSK のログと S3 で、1 件ずつ DB には書きません。目標は 20 万人の配信で、送信から画面まで p95 2 秒です。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-chat.md">live-chat.md</a> の 3〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0032-chat-sequencer-and-batched-fanout.md">ADR-0032</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0033-chat-rate-limits-slow-mode-and-moderation.md">0033</a>。書く時に配るか読む時に集めるかの一般論は <a href="../../../x/docs/primer/index.html#fanout">X の資料</a>。</small></p>
   </section>
@@ -395,12 +720,36 @@ h720-c24/index.m3u8</code></pre>
       <p class="why">押しただけで始まらない再生や、同じ人の繰り返し（設計は同じ組で 24 時間に 4 回まで）、ボットの型を除きます。収益には、さらに 30 秒以上見た<a class="t" href="#g-engaged-view">エンゲージ ビュー</a>を使います。</p>
     </div>
     <p>集団の不正（同じ回線から短い再生が大量、同じ型の端末が同じ動画の集合を見る）は、1 件ずつ見ても分かりません。1 時間や 1 日ぶんを集めて初めて見えます。そこで数を 2 段に分けます。</p>
-    <table>
+    <table class="doc-only">
       <tr><th>層</th><th>いつ</th><th>使い道</th></tr>
       <tr><td><a class="t" href="#g-provisional">仮の数</a></td><td>出来事を受けてすぐ（p95 60 秒）</td><td>公開の数の表示、急な人気の検知</td></tr>
       <tr><td>1 時間の確定</td><td>時間の終わりから 70 分後</td><td>公開の数、分析の速報</td></tr>
       <tr><td><a class="t" href="#g-confirmed">1 日の確定</a></td><td>翌日の JST 6:00</td><td>収益、収益化の条件、AV1 の時機、人気の順位</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="公開の視聴回数の時間の変化。仮の数で出来事からすぐ増える。1 時間の確定（時間の終わりから 70 分後）で、検証の規則に落ちた分だけ減る。1 日の確定（翌日 JST 6:00）でまた少し減る。減った数と理由は記録して創作者に見せる">
+        <text x="60" y="30" class="v-small">公開の数 ＝ 確定 ＋ それより後の仮</text>
+        <path d="M400,40 V196" class="v-line v-dash"/>
+        <path d="M620,40 V196" class="v-line v-dash"/>
+        <path d="M60,170 L400,70" class="v-line v-accent v-thick"/>
+        <path d="M400,70 V96" class="v-line v-ng v-thick"/>
+        <path d="M400,96 L620,60" class="v-line v-accent v-thick"/>
+        <path d="M620,60 V80" class="v-line v-ng v-thick"/>
+        <path d="M620,80 H770" class="v-line v-accent v-thick"/>
+        <text x="410" y="122" class="v-small v-ng">確定で減る（理由を記録）</text>
+        <text x="630" y="104" class="v-small v-ng">また減る</text>
+        <rect x="60" y="210" width="320" height="56" rx="6" class="v-box"/>
+        <text x="220" y="234" class="v-mid">仮の数（p95 60 秒）</text>
+        <text x="220" y="254" class="v-mid v-small">表示・急な人気の検知</text>
+        <rect x="400" y="210" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="500" y="234" class="v-mid">1 時間の確定</text>
+        <text x="500" y="254" class="v-mid v-small">＋70 分：公開の数・速報</text>
+        <rect x="620" y="210" width="160" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="700" y="234" class="v-mid">1 日の確定</text>
+        <text x="700" y="254" class="v-mid v-small">翌朝 6:00：収益</text>
+      </svg>
+      <figcaption>速い数は後で直る。お金に使うのは、1 日ぶんを集めて検証した数だけ</figcaption>
+    </figure>
     <p>公開の数は「確定 ＋ それより後の仮」なので、<strong>確定で減ることがあります</strong>。減った数と理由（規則の ID）を記録し、創作者に見せます。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/view-counting-and-analytics.md">view-counting-and-analytics.md</a> の 5 節（規則 S01〜S08・B01〜B08）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0035-view-rules-catalog-and-public-count-composition.md">0035</a>。大きなカウンターと結果整合の一般論は <a href="../../../x/docs/primer/index.html#counters">X の資料</a>。</small></p>
   </section>
@@ -413,15 +762,52 @@ h720-c24/index.m3u8</code></pre>
       <div data-tab="映像：知覚ハッシュ"><p>1 秒 2 枚のフレームを小さな濃淡の絵にし、DCT の低い周波数から 64 ビットの<a class="t" href="#g-phash">知覚ハッシュ</a>を作ります。似た絵は<a class="t" href="#g-hamming">ハミング距離</a>が小さくなります。64 ビットを 16 ビット × 4 に分けて引きます。距離 11 以下なら、どれか 1 つの塊の違いは 2 ビット以下になる（4 × 3 ＝ 12 &gt; 11 の鳩の巣の原理）ので、各塊を半径 2 で引けば漏れません。</p></div>
     </div>
     <p>ハッシュの一致は偶然も起きます。本物の一致は「参照の時刻 − 問い合わせの時刻」（ずれ）が揃うことで見分けます（<a class="t" href="#g-offset-vote">時刻のずれの投票</a>）。設計の例は、4 分のゲームの実況の 0:30〜1:10 に、参照の歌の 1:00〜1:40 が実況の声と重なって流れたものです。</p>
-    <div class="stepper">
-      <ol>
-        <li>問い合わせのハッシュを 10 秒の窓（5 秒ずらし）に分け、各ハッシュで参照の索引を引く。</li>
-        <li>当たった項目ごとに、ずれ δ ＝ 参照の時刻 − 問い合わせの時刻を作り、（参照、δ の箱）に 1 票を足す。</li>
-        <li>歌の重なる窓では、δ ＝ ＋30.0 秒の箱に 38〜52 票が集まる。偶然の組は 3 票を超えない。しきい値は 12 票。</li>
-        <li>候補の周りで <code>t_ref = a · t_query + c</code> を当てはめ、1 秒ごとに一致の割合を確かめる。<code>a</code> ＝ 1.000、<code>c</code> ＝ ＋30.0 秒。</li>
-        <li>10 秒以上続く区間を一致にする：問い合わせ 30〜70 秒 ↔ 参照 60〜100 秒、音声。10 秒未満の一致は出さない。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 370" role="img" aria-label="ずれ δ の箱ごとの票の数のグラフ。偶然に当たったハッシュの票は、どの箱でも 3 票以下に散らばる。歌の重なる窓では δ が +30.0 秒の箱に 38〜52 票が集まり、しきい値 12 票を大きく超える。当てはめると a は 1.000、c は +30.0 秒で、問い合わせの 30〜70 秒が参照の 60〜100 秒と一致する">
+        <g data-step="1">
+          <text x="100" y="30" class="v-small">票の数（δ の箱ごと）</text>
+          <path d="M80,250 H740" class="v-line"/>
+          <path d="M80,208 H740" class="v-line v-ng v-dash"/>
+          <text x="780" y="204" class="v-label v-end v-ng">しきい値 12 票</text>
+          <text x="100" y="270" class="v-mid v-small">−20</text>
+          <text x="200" y="270" class="v-mid v-small">−10</text>
+          <text x="300" y="270" class="v-mid v-small">0</text>
+          <text x="400" y="270" class="v-mid v-small">＋10</text>
+          <text x="500" y="270" class="v-mid v-small">＋20</text>
+          <text x="600" y="270" class="v-mid v-small">＋30</text>
+          <text x="700" y="270" class="v-mid v-small">＋40</text>
+          <text x="740" y="290" class="v-end v-small">δ ＝ 参照の時刻 − 問い合わせの時刻（秒）</text>
+        </g>
+        <g data-step="2">
+          <rect x="122" y="243" width="16" height="7" class="v-box v-muted"/>
+          <rect x="182" y="246" width="16" height="4" class="v-box v-muted"/>
+          <rect x="252" y="240" width="16" height="10" class="v-box v-muted"/>
+          <rect x="322" y="243" width="16" height="7" class="v-box v-muted"/>
+          <rect x="462" y="240" width="16" height="10" class="v-box v-muted"/>
+          <rect x="532" y="243" width="16" height="7" class="v-box v-muted"/>
+          <text x="330" y="230" class="v-mid v-small">偶然の組：3 票以下</text>
+        </g>
+        <g data-step="3">
+          <rect x="592" y="68" width="16" height="182" class="v-box v-ok v-strong"/>
+          <text x="582" y="80" class="v-ok v-strong v-end">＋30.0 秒の箱：38〜52 票</text>
+        </g>
+        <g data-step="4">
+          <rect x="80" y="306" width="230" height="44" rx="6" class="v-box"/>
+          <text x="195" y="333" class="v-mid">問い合わせ 30〜70 秒</text>
+          <path d="M310,328 H476" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="393" y="320" class="v-label v-mid v-mono">a=1.000 c=+30.0</text>
+          <rect x="480" y="306" width="230" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="595" y="333" class="v-mid">参照 60〜100 秒（音声）</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>問い合わせのハッシュを 10 秒の窓（5 秒ずらし）に分け、各ハッシュで参照の索引を引く。当たった項目ごとに、ずれ δ の箱に 1 票を足す。</li>
+        <li>偶然に一致したハッシュは、δ がばらばらなので、どの箱も 3 票を超えない。</li>
+        <li>歌の重なる窓では、δ ＝ ＋30.0 秒の箱に 38〜52 票が集まる。しきい値の 12 票を大きく超える。</li>
+        <li>候補の周りで <code>t_ref = a · t_query + c</code> を当てはめ、1 秒ごとに一致の割合を確かめる。10 秒以上続く区間だけを一致にする（10 秒未満は出さない）。</li>
       </ol>
-    </div>
+      <figcaption>本物の一致は、ずれが 1 つの値に揃う。偶然の一致は揃わない</figcaption>
+    </figure>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-matching.md">copyright-matching.md</a> の 5・6・8 節（速さ・ピッチの変種は 8.4 節）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0008-fingerprinting-and-match-engine.md">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0043-fingerprint-v1-hash-formats.md">0043</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0045-offset-voting-verification-and-distortion-variants.md">0045</a>。</small></p>
   </section>
 
@@ -462,7 +848,36 @@ h720-c24/index.m3u8</code></pre>
   <section class="s" id="revenue">
     <h2>収益の分け方と整数の端数</h2>
     <p>広告の収益 <code>R</code> のうち、創作者の側の取り分 <code>pool</code> は 55%（メンバーシップは 70%）です。照合の収益化の申し立てがあれば、<code>pool</code> を動画の<strong>秒ごと</strong>に分けます。秒 <code>t</code> を覆う申し立ての権利者で等しく分け、覆うものがなければ創作者の分です。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="600 秒の動画の秒ごとの分け方。申し立て A は 0〜180 秒、B は 120〜240 秒を覆う。0〜120 秒は A が 120、重なる 120〜180 秒は A と B が 30 ずつ、180〜240 秒は B が 60、覆うもののない 240〜600 秒は創作者の 360。重みは A 150、B 90、創作者 360">
+        <path d="M200,36 V206" class="v-line v-dash"/>
+        <path d="M260,36 V206" class="v-line v-dash"/>
+        <path d="M320,36 V206" class="v-line v-dash"/>
+        <text x="70" y="69" class="v-end v-strong">A</text>
+        <rect x="80" y="44" width="180" height="40" rx="4" class="v-box v-accent"/>
+        <text x="170" y="69" class="v-mid v-small">0〜180 秒</text>
+        <text x="70" y="119" class="v-end v-strong">B</text>
+        <rect x="200" y="94" width="120" height="40" rx="4" class="v-box v-warn"/>
+        <text x="260" y="119" class="v-mid v-small">120〜240 秒</text>
+        <text x="70" y="177" class="v-end v-small">分け方</text>
+        <rect x="80" y="152" width="600" height="44" rx="4" class="v-box"/>
+        <rect x="80" y="152" width="120" height="44" class="v-box v-accent"/>
+        <text x="140" y="179" class="v-mid">A 120</text>
+        <rect x="200" y="152" width="60" height="44" class="v-box v-muted"/>
+        <text x="230" y="179" class="v-mid v-small">各 30</text>
+        <rect x="260" y="152" width="60" height="44" class="v-box v-warn"/>
+        <text x="290" y="179" class="v-mid">B 60</text>
+        <text x="500" y="179" class="v-mid">創作者 360</text>
+        <text x="80" y="222" class="v-mid v-small">0</text>
+        <text x="200" y="222" class="v-mid v-small">120</text>
+        <text x="260" y="222" class="v-mid v-small">180</text>
+        <text x="320" y="222" class="v-mid v-small">240</text>
+        <text x="680" y="222" class="v-mid v-small">600 秒</text>
+        <text x="400" y="266" class="v-mid v-strong">重み：A 150 ・ B 90 ・ 創作者 360</text>
+      </svg>
+      <figcaption>秒ごとに「誰が覆っているか」で分ける。重なる秒は等しく割る</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>600 秒の動画</th><th>A（0〜180 秒）</th><th>B（120〜240 秒）</th><th>創作者</th></tr>
       <tr><td>0〜120 秒</td><td>120</td><td>—</td><td>—</td></tr>
       <tr><td>120〜180 秒（重なり）</td><td>30</td><td>30</td><td>—</td></tr>
@@ -675,6 +1090,6 @@ h720-c24/index.m3u8</code></pre>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>

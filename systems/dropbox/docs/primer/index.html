@@ -23,7 +23,7 @@
 <meta name="description" content="Dropbox の再構築の設計の文書を読む前に知っておくとよい、ファイルシステム・プレースホルダー・双方向の同期・内容の番地とブロックの分割・ジャーナル・S3・復元の前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
 </head>
 <body>
 <main>
@@ -118,11 +118,6 @@
   <section class="s" id="filesystem">
     <h2>ファイルシステムの基本：inode とパス</h2>
     <p>Unix のファイルシステムでは、ファイルの実体は <a class="t" href="#g-inode">inode</a> で、フォルダーは「名前 → inode」の表です。パスは、ルートから名前をたどった道順にすぎません。Windows の NTFS では、同じ役目を File ID が担います。</p>
-    <pre class="mermaid">flowchart LR
-  A["フォルダー A の表"] -- "report.txt" --> I["inode 42<br>(ファイルの実体)"]
-  B["フォルダー B の表"] -. "B へ移動すると<br>行が移るだけ" .-> I
-  I --> C["中身"]
-  A -. "置き換えの保存の後<br>同じ名前で" .-> J["inode 77<br>(新しい実体)"]</pre>
     <ul>
       <li data-frag><strong>名前の変更と移動</strong>：同じボリュームの中なら、フォルダーの表の行を書き換えるだけです。inode は変わらず、中身も動きません。10 万ファイルのフォルダーの名前を変えても一瞬で済みます。</li>
       <li data-frag><strong>ボリュームをまたぐ移動</strong>：OS の中では「写して、元を消す」になります。同期のアプリからは「消えた」と「現れた」に見えます。</li>
@@ -140,6 +135,56 @@
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0008-node-identity-and-names.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/file-system-integration.md">file-system-integration.md</a> の 4・5 節（移動の検出、アプリの保存のしかた）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0015-local-change-observation-and-move-detection.md">ADR-0015</a>。</div>
   </section>
+  <section class="s" id="inode-moves">
+    <h2>移動と置き換えの保存を inode で見る</h2>
+    <p>前の節の「移動」と「置き換えの保存」を、フォルダーの表と inode で 1 段ずつ見ます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 350" role="img" aria-label="フォルダー A の表の行 report.txt が inode 42 を指し、inode 42 が中身を指す。B へ移動すると、A の行が消えて B に行ができるだけで、inode 42 も中身も動かない。置き換えの保存では、同じ名前で新しい inode 77 ができる。設計はノードの ID を変えず、同じノードの中身の変更として扱う">
+        <g data-step="1">
+          <rect x="20" y="20" width="220" height="110" rx="8" class="v-zone"/>
+          <text x="36" y="42" class="v-small">フォルダー A の表</text>
+          <rect x="36" y="56" width="188" height="44" rx="6" class="v-box"/>
+          <text x="130" y="83" class="v-mid v-mono">report.txt</text>
+          <rect x="20" y="160" width="220" height="110" rx="8" class="v-zone"/>
+          <text x="36" y="182" class="v-small">フォルダー B の表</text>
+          <rect x="330" y="70" width="160" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="410" y="94" class="v-mid v-mono">inode 42</text>
+          <text x="410" y="114" class="v-mid v-small">ファイルの実体</text>
+          <rect x="590" y="70" width="190" height="56" rx="6" class="v-box v-muted"/>
+          <text x="685" y="94" class="v-mid">中身</text>
+          <text x="685" y="114" class="v-mid v-small">ディスクの上のデータ</text>
+          <path d="M224,78 L326,92" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M490,98 H586" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="2">
+          <path d="M120,66 L140,90 M140,66 L120,90" class="v-cross"/>
+          <rect x="36" y="196" width="188" height="44" rx="6" class="v-box v-ok"/>
+          <text x="130" y="223" class="v-mid v-mono">report.txt</text>
+          <path d="M224,212 L326,118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="300" y="196" class="v-label v-ok">行が移るだけ</text>
+        </g>
+        <g data-step="3">
+          <rect x="330" y="200" width="160" height="56" rx="6" class="v-box v-warn"/>
+          <text x="410" y="224" class="v-mid v-mono">inode 77</text>
+          <text x="410" y="244" class="v-mid v-small">新しい実体</text>
+          <path d="M224,226 H326" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+          <text x="510" y="224" class="v-small v-warn">置き換えの保存：</text>
+          <text x="510" y="244" class="v-small v-warn">同じ名前で別の inode</text>
+        </g>
+        <g data-step="4">
+          <rect x="20" y="290" width="760" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="400" y="317" class="v-mid v-ok v-strong">設計：ノードの ID は変えず、置き換えの保存は「同じノードの中身の変更」にする</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>フォルダーは「名前 → inode」の表。行 <code>report.txt</code> が inode 42 を指し、inode が中身を指す。</li>
+        <li>同じボリュームの中で B へ移すと、A の行が消えて B に行ができるだけ。inode も中身も動かない。</li>
+        <li>多くのアプリは一時のファイルに書いてから元の名前へ置き換える。同じパスでも inode は新しい 77 になる。</li>
+        <li>設計は、端末で inode・File ID とノードを結び、置き換えの保存を同じノードの中身の変更として扱う。こうしないとバージョン履歴と共有リンクが切れる。</li>
+      </ol>
+      <figcaption>パスは道順、実体は inode。移動は安く、置き換えの保存は実体を替える。設計はこの違いを ID で吸収する</figcaption>
+    </figure>
+  </section>
 
   <section class="s" id="names">
     <h2>名前の落とし穴：大文字小文字・正規化・予約の名前</h2>
@@ -150,6 +195,39 @@
       <div data-tab="Linux"><p>ext4 などは大文字小文字を<strong>区別する</strong>。名前はただのバイト列で、正規化しない。<code>a.txt</code> と <code>A.txt</code> は別のファイルとして並ぶ。MVP は Linux のクライアントを持たないが、Web や API から同じ問題が入る。</p></div>
       <div data-tab="日本語"><p>「が」は NFC で 1 文字（<code>E3 81 8C</code>）、NFD で「か」＋濁点の 2 文字（<code>E3 81 8B E3 82 99</code>）。見た目は同じでもバイト列が違う。全角の「カ」と半角の「ｶ」は NFC では別の文字で、NFKC では同じになる。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 350" role="img" aria-label="3 組の名前を name_key に通す。NFC の「が」（E3 81 8C）と NFD の「が」（E3 81 8B E3 82 99）は同じ name_key になる。Report.txt と report.txt も case folding で同じ name_key になる。全角の「カ」と半角の「ｶ」は区別し、別の name_key になる">
+        <rect x="20" y="30" width="270" height="40" rx="6" class="v-box"/>
+        <text x="155" y="55" class="v-mid v-mono">が（NFC）E3 81 8C</text>
+        <rect x="20" y="76" width="270" height="40" rx="6" class="v-box"/>
+        <text x="155" y="101" class="v-mid v-mono">が（NFD）E3 81 8B E3 82 99</text>
+        <rect x="20" y="140" width="270" height="40" rx="6" class="v-box"/>
+        <text x="155" y="165" class="v-mid v-mono">Report.txt</text>
+        <rect x="20" y="186" width="270" height="40" rx="6" class="v-box"/>
+        <text x="155" y="211" class="v-mid v-mono">report.txt</text>
+        <rect x="20" y="250" width="270" height="40" rx="6" class="v-box"/>
+        <text x="155" y="275" class="v-mid v-mono">カ.txt（全角）</text>
+        <rect x="20" y="296" width="270" height="40" rx="6" class="v-box"/>
+        <text x="155" y="321" class="v-mid v-mono">ｶ.txt（半角）</text>
+        <rect x="320" y="30" width="170" height="306" rx="8" class="v-box v-accent v-strong"/>
+        <text x="405" y="174" class="v-mid v-mono v-strong">name_key</text>
+        <text x="405" y="194" class="v-mid v-small">NFC・case fold・NFC</text>
+        <path d="M290,50 H316 M290,96 H316 M290,160 H316 M290,206 H316 M290,270 H316 M290,316 H316" class="v-line"/>
+        <path d="M490,73 H536" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M490,183 H536" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M490,293 H536" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <rect x="540" y="45" width="240" height="56" rx="6" class="v-box v-ok"/>
+        <text x="660" y="69" class="v-mid v-ok v-strong">同じ name_key</text>
+        <text x="660" y="89" class="v-mid v-small">正規化の形の違いを吸収</text>
+        <rect x="540" y="155" width="240" height="56" rx="6" class="v-box v-ok"/>
+        <text x="660" y="179" class="v-mid v-ok v-strong">同じ name_key</text>
+        <text x="660" y="199" class="v-mid v-small">大文字小文字を同じとみなす</text>
+        <rect x="540" y="265" width="240" height="56" rx="6" class="v-box v-warn"/>
+        <text x="660" y="289" class="v-mid v-strong">別の name_key</text>
+        <text x="660" y="309" class="v-mid v-small">全角と半角は区別する</text>
+      </svg>
+      <figcaption>見た目もバイト列も違う名前を、1 つの関数で「同じか」を決める。OS の照合に任せないので、どの端末でも判定が揃う</figcaption>
+    </figure>
     <p>設計は、名前を NFC で持ち、同じフォルダーの中の一意を <a class="t" href="#g-namekey"><code>name_key</code></a>（NFC → Unicode の <a class="t" href="#g-casefold">case folding</a> → NFC）で決めます。全角と半角は区別します。OS で表せない名前は、サーバーの名前を変えず、その端末だけ「同期できない名前」として示します。</p>
     <div class="quiz" data-answer="1">
       <p class="q">macOS のアプリが <code>が.txt</code> を NFD の名前で保存しました。手元の名前を NFC に書き換えて揃えるべきですか？</p>
@@ -183,6 +261,67 @@
     <p>設計の既定は、新しい端末ではオンラインのみです。取り出しはファイルの全体で、ハッシュを確かめてから OS に渡します。本システムから自動で追い出すことはしません。macOS では、同期の領域の中の変化も File Provider の呼び出しで受け、FSEvents は使いません。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0016-placeholders-and-hydration-policy.md">ADR-0016</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/file-system-integration.md">file-system-integration.md</a> の 6 節（状態・取り出し・追い出し・OS の違い）。</div>
   </section>
+  <section class="s" id="hydration">
+    <h2>取り出しの流れ：開いた瞬間に中身を受ける</h2>
+    <p>オンラインのみのファイルをアプリが開いたとき、誰が何をするかを 1 段ずつ見ます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="アプリがオンラインのみのファイルを開くと、OS が同期のアプリに中身を求める。同期のアプリはサーバーからファイルの全体を受け、ハッシュを確かめてから OS に渡し、ファイルは中身のある状態になる。切断やハッシュの不一致なら、中身のない状態に戻す">
+        <g data-step="1">
+          <rect x="20" y="40" width="160" height="56" rx="6" class="v-box"/>
+          <text x="100" y="64" class="v-mid">アプリ</text>
+          <text x="100" y="84" class="v-mid v-small">Excel など</text>
+          <rect x="220" y="40" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="300" y="64" class="v-mid">OS</text>
+          <text x="300" y="84" class="v-mid v-small">File Provider など</text>
+          <rect x="420" y="40" width="160" height="56" rx="6" class="v-box v-accent"/>
+          <text x="500" y="64" class="v-mid">同期のアプリ</text>
+          <text x="500" y="84" class="v-mid v-small">本システム</text>
+          <rect x="620" y="40" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="67" class="v-mid">サーバー</text>
+          <rect x="200" y="150" width="200" height="56" rx="6" class="v-line v-dash"/>
+          <text x="300" y="174" class="v-mid">中身のない状態</text>
+          <text x="300" y="194" class="v-mid v-small">名前・大きさ・日時だけ</text>
+        </g>
+        <g data-step="2">
+          <path d="M180,68 H216" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="198" y="30" class="v-mid v-label">開く</text>
+        </g>
+        <g data-step="3">
+          <path d="M380,68 H416" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="398" y="30" class="v-mid v-label">中身を求める</text>
+        </g>
+        <g data-step="4">
+          <path d="M580,60 H616" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M620,80 H584" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="600" y="30" class="v-mid v-label">全体を受ける</text>
+        </g>
+        <g data-step="5">
+          <path d="M500,96 V146" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="420" y="150" width="160" height="56" rx="6" class="v-box"/>
+          <text x="500" y="174" class="v-mid">ハッシュを確かめる</text>
+          <text x="500" y="194" class="v-mid v-small">合えば OS に渡す</text>
+          <path d="M500,206 V270 H404" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="200" y="248" width="200" height="44" rx="6" class="v-box v-ok"/>
+          <text x="300" y="275" class="v-mid v-ok v-strong">中身のある状態</text>
+        </g>
+        <g data-step="6">
+          <path d="M580,178 H616" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <rect x="620" y="150" width="160" height="56" rx="6" class="v-box v-ng"/>
+          <text x="700" y="174" class="v-mid v-ng">不一致・切断</text>
+          <text x="700" y="194" class="v-mid v-small">中身のない状態へ戻す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>新しい端末の既定はオンラインのみ。手元には名前・大きさ・日時だけのプレースホルダーがある。</li>
+        <li>アプリがファイルを開く。</li>
+        <li>OS（Windows は Cloud Files API、macOS は File Provider）が、同期のアプリに中身を求める。</li>
+        <li>同期のアプリが、サーバーからファイルの全体を受ける。</li>
+        <li>ハッシュを確かめてから OS に渡す。ファイルは中身のある状態になり、アプリが読める。</li>
+        <li>切断やハッシュの不一致なら、壊れた中身を渡さず、中身のない状態に戻す。</li>
+      </ol>
+      <figcaption>取り出しは「開いた瞬間」に、ファイルの全体で、確かめてから渡す。確かめられない中身はアプリに見せない</figcaption>
+    </figure>
+  </section>
 
   <section class="s" id="sync">
     <h2>双方向の同期と 3 つの木</h2>
@@ -198,10 +337,44 @@
       <tr data-frag><td><code>c.txt</code></td><td>r1</td><td>r1</td><td>r2</td><td>サーバーの変化 → 取る</td></tr>
       <tr data-frag><td><code>d.txt</code></td><td>ない</td><td>ない</td><td>r1</td><td>サーバーで作った → 取る</td></tr>
     </table>
-    <div class="compare">
-      <div class="bad"><strong>2 つの木だけ</strong><p><code>b.txt</code> と <code>d.txt</code> は、どちらも「サーバーにだけある」。消すべきか取るべきか分からない。誤れば、他の端末のファイルを消す。</p></div>
-      <div class="good"><strong>3 つの木</strong><p>Synced にあれば「手元で消した」、なければ「サーバーで作った」と決まる。監視の取りこぼしで手元を走査し直しても、Synced を残すので判断を誤らない。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左は Local と Remote の 2 つの木だけで比べる場合。b.txt も d.txt も手元になくサーバーに r1 があり、区別できない。右は Synced を足した 3 つの木。b.txt は Synced に r1 があるので手元で消した、d.txt は Synced にないのでサーバーで作った、と決まる">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">2 つの木だけ</text>
+        <rect x="70" y="66" width="270" height="126" rx="4" class="v-box"/>
+        <path d="M160,66 V192 M250,66 V192 M70,100 H340 M70,146 H340" class="v-line"/>
+        <text x="205" y="88" class="v-mid v-small">Local</text>
+        <text x="295" y="88" class="v-mid v-small">Remote</text>
+        <text x="115" y="129" class="v-mid v-mono">b.txt</text>
+        <text x="205" y="129" class="v-mid v-small">ない</text>
+        <text x="295" y="129" class="v-mid v-mono">r1</text>
+        <text x="115" y="175" class="v-mid v-mono">d.txt</text>
+        <text x="205" y="175" class="v-mid v-small">ない</text>
+        <text x="295" y="175" class="v-mid v-mono">r1</text>
+        <text x="205" y="222" class="v-mid v-ng v-strong">b も d も「サーバーにだけある」</text>
+        <text x="205" y="246" class="v-mid v-small">消すか取るか決められない</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">3 つの木</text>
+        <rect x="435" y="66" width="320" height="126" rx="4" class="v-box"/>
+        <path d="M515,66 V192 M595,66 V192 M675,66 V192 M435,100 H755 M435,146 H755" class="v-line"/>
+        <rect x="519" y="104" width="72" height="38" rx="3" class="v-box v-ok"/>
+        <rect x="519" y="150" width="72" height="38" rx="3" class="v-box v-ok"/>
+        <text x="555" y="88" class="v-mid v-small v-strong">Synced</text>
+        <text x="635" y="88" class="v-mid v-small">Local</text>
+        <text x="715" y="88" class="v-mid v-small">Remote</text>
+        <text x="475" y="129" class="v-mid v-mono">b.txt</text>
+        <text x="555" y="129" class="v-mid v-mono">r1</text>
+        <text x="635" y="129" class="v-mid v-small">ない</text>
+        <text x="715" y="129" class="v-mid v-mono">r1</text>
+        <text x="475" y="175" class="v-mid v-mono">d.txt</text>
+        <text x="555" y="175" class="v-mid v-small">ない</text>
+        <text x="635" y="175" class="v-mid v-small">ない</text>
+        <text x="715" y="175" class="v-mid v-mono">r1</text>
+        <text x="595" y="222" class="v-mid v-ok v-strong">b：手元で消した → サーバーで消す</text>
+        <text x="595" y="246" class="v-mid v-ok v-strong">d：サーバーで作った → 取る</text>
+      </svg>
+      <figcaption>最後にそろった Synced を残すから、「片方にだけある」の意味が決まる。監視の取りこぼしで手元を走査し直しても、判断を誤らない</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">ADR-0006</a> の「クライアントの 3 つの木」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/sync-engine.md">sync-engine.md</a> の 5 節（木の形と進め方）と 6 節（計画）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0010-local-state-db-and-intent-log.md">ADR-0010</a>（意図の記録）。</div>
   </section>
 
@@ -228,6 +401,55 @@
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">ADR-0006</a> の衝突の決定表（1〜13 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/sync-engine.md">sync-engine.md</a> の 10 節（消しすぎの止め）と 11 節（競争の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0021-committer-operations-and-conditions.md">ADR-0021</a>（削除の条件）。</div>
   </section>
+  <section class="s" id="conflict-delete">
+    <h2>衝突の例：オフラインの編集と削除</h2>
+    <p>前の節のクイズの場面を、時間の流れで見ます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="端末 A がオフラインで報告.docx を編集している間に、端末 B がサーバーで削除する。戻った A の commit は base_rev=r1 の条件が合わず 409 になる。A は決定表に従い、自分の中身で同じパスに作り直し、削除を取り消したことを知らせる">
+        <g data-step="1">
+          <rect x="20" y="40" width="110" height="44" rx="6" class="v-box"/>
+          <text x="75" y="67" class="v-mid">端末 A</text>
+          <rect x="20" y="140" width="110" height="44" rx="6" class="v-box v-accent"/>
+          <text x="75" y="167" class="v-mid">サーバー</text>
+          <rect x="20" y="240" width="110" height="44" rx="6" class="v-box"/>
+          <text x="75" y="267" class="v-mid">端末 B</text>
+          <path d="M130,62 H780 M130,162 H780 M130,262 H780" class="v-line"/>
+          <rect x="150" y="144" width="130" height="36" rx="6" class="v-box"/>
+          <text x="215" y="167" class="v-mid v-small">報告.docx r1</text>
+        </g>
+        <g data-step="2">
+          <rect x="190" y="44" width="180" height="36" rx="6" class="v-box v-warn"/>
+          <text x="280" y="67" class="v-mid v-small">オフラインで編集</text>
+        </g>
+        <g data-step="3">
+          <path d="M410,262 V184" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="420" y="226" class="v-label">B が削除</text>
+          <rect x="350" y="144" width="120" height="36" rx="6" class="v-box v-muted"/>
+          <text x="410" y="167" class="v-mid v-small">削除済み</text>
+        </g>
+        <g data-step="4">
+          <path d="M520,62 V140" class="v-line v-ng"/>
+          <path d="M512,114 L528,130 M528,114 L512,130" class="v-cross"/>
+          <text x="510" y="100" class="v-end v-small v-mono">commit base_rev=r1</text>
+          <text x="532" y="100" class="v-small v-ng v-strong">409</text>
+        </g>
+        <g data-step="5">
+          <path d="M640,62 V140" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="580" y="144" width="190" height="36" rx="6" class="v-box v-ok"/>
+          <text x="675" y="167" class="v-mid v-small v-ok v-strong">A の中身で作り直す</text>
+          <text x="675" y="206" class="v-mid v-small v-ok">削除を取り消したと知らせる</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>サーバーに <code>報告.docx</code> の r1 がある。A と B はどちらも r1 を見ている。</li>
+        <li>A がオフラインで編集する。</li>
+        <li>その間に B が削除する。削除は先に確定する。</li>
+        <li>戻った A が <code>base_rev=r1</code> の条件つきで commit するが、サーバーはもう削除済みなので 409。</li>
+        <li>A は決定表に従い、自分の中身で同じパスに作り直す（親のフォルダーも）。迷ったら中身が残るほうを選ぶ。</li>
+      </ol>
+      <figcaption>条件つきの書き込みで、後から来た側が衝突に気づく。「削除より変更」で、編集した中身は消えない</figcaption>
+    </figure>
+  </section>
 
   <section class="s" id="cas">
     <h2>内容の番地：ハッシュを住所にする</h2>
@@ -238,15 +460,58 @@
       <li data-frag><strong>同じ中身は 1 回</strong>：同じブロックが何度出てきても、置くのは 1 つです（次の節の<a class="t" href="#g-dedupe">重複排除</a>）。</li>
     </ul>
     <p>ファイルの<a class="t" href="#g-revision">リビジョン</a>は、ブロックのハッシュの並び（<a class="t" href="#g-blocklist">ブロックの一覧</a>）を持つだけです。木の変更はメタデータの行の変更で、中身は動きません。アップロードは次の順です。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="クライアントがブロックのハッシュの一覧で commit を送る。サーバーは足りないブロックと署名つき URL を返す。クライアントは S3 の一時のキー incoming へ直接 PUT し、block-verifier が番地と大きさを確かめて正規のキーへ写し、索引に入れる。クライアントが commit を送り直すと確定する">
+        <g data-step="1">
+          <rect x="20" y="120" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="144" class="v-mid">クライアント</text>
+          <text x="95" y="164" class="v-mid v-small">分割してハッシュ</text>
+          <rect x="260" y="30" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="360" y="54" class="v-mid">API</text>
+          <text x="360" y="74" class="v-mid v-small">commit を判定</text>
+          <rect x="260" y="210" width="200" height="56" rx="6" class="v-box v-muted"/>
+          <text x="360" y="234" class="v-mid">S3 の incoming</text>
+          <text x="360" y="254" class="v-mid v-small">一時のキー</text>
+          <rect x="560" y="210" width="220" height="56" rx="6" class="v-box"/>
+          <text x="670" y="234" class="v-mid v-mono">block-verifier</text>
+          <text x="670" y="254" class="v-mid v-small">番地と大きさを確かめる</text>
+          <rect x="560" y="30" width="220" height="56" rx="6" class="v-box v-ok"/>
+          <text x="670" y="54" class="v-mid">正規のキー ＋ 索引</text>
+          <text x="670" y="74" class="v-mid v-small">ブロックとして使える</text>
+        </g>
+        <g data-step="2">
+          <path d="M60,120 V58 H256" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="158" y="50" class="v-mid v-label">commit（ハッシュの一覧）</text>
+        </g>
+        <g data-step="3">
+          <path d="M260,76 H130 V116" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+          <text x="195" y="100" class="v-mid v-label">足りない分と URL</text>
+        </g>
+        <g data-step="4">
+          <path d="M60,176 V238 H256" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="158" y="230" class="v-mid v-label">直接 PUT</text>
+        </g>
+        <g data-step="5">
+          <path d="M460,238 H556" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="508" y="230" class="v-mid v-label">確かめる</text>
+          <path d="M670,210 V90" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="680" y="154" class="v-label">写す</text>
+        </g>
+        <g data-step="6">
+          <path d="M170,148 H400 V90" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="410" y="120" class="v-label v-ok v-strong">もう一度 commit → 確定</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>中身は S3、判定は API。中身はサーバーの ECS を通らない。</li>
         <li>クライアントがファイルを分割し、ブロックのハッシュの一覧を作って <code>commit</code> を送る。</li>
         <li>サーバーは確定せず、足りないブロックの一覧と、ブロックごとの<a class="t" href="#g-presigned">署名つき URL</a>（一時のキー <code>incoming</code> へ）を返す。</li>
         <li>クライアントが S3 へ直接 PUT する。S3 は SHA-256 の<a class="t" href="#g-checksum">チェックサム</a>を計算し直す。</li>
         <li><code>block-verifier</code> が番地と大きさを確かめてから、正規のキーへ写し、ブロックの索引に入れる。</li>
-        <li>クライアントが <code>commit</code> を送り直し、新しいリビジョンが確定する。中身はサーバーの ECS を通らない。</li>
+        <li>クライアントが <code>commit</code> を送り直し、新しいリビジョンが確定する。</li>
       </ol>
-    </div>
+      <figcaption>番地（ハッシュ）を先に送り、足りない中身だけを S3 へ直接上げる。確かめた後で初めてブロックとして使える</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0002-chunking-and-block-addressing.md">ADR-0002</a> の「番地とハッシュ」（<code>content_sha256</code> と <code>blocklist_hash</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/README.md">architecture/README.md</a> の 1.3 節 A、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0018-upload-sessions-and-block-grants.md">ADR-0018</a>。</div>
   </section>
 
@@ -254,40 +519,28 @@
     <h2>分割：固定の大きさと、内容で区切る分割</h2>
     <p>大きなファイルはブロックに分けます。4 MiB ごとの<strong>固定の分割</strong>は単純ですが、先頭に 1 バイト足すと、後ろの境界がすべて 1 バイトずれ、全部が新しいブロックになります。<a class="t" href="#g-cdc">内容で区切る分割</a>（CDC）は、境界を「位置」ではなく「中身」で決めるので、ずれが広がりません。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 640 196" role="img" aria-label="先頭に挿入したとき、固定の分割は全ブロックが変わり、内容で区切る分割は最初のブロックだけが変わる">
-        <g style="font-size:13px;fill:var(--text)">
-          <text x="4" y="30">固定（元）</text>
-          <text x="4" y="72">固定（挿入後）</text>
-          <text x="4" y="122">CDC（元）</text>
-          <text x="4" y="164">CDC（挿入後）</text>
-        </g>
-        <g style="stroke:var(--border);stroke-width:1">
-          <rect x="130" y="12" width="120" height="28" style="fill:var(--surface-2)"/>
-          <rect x="250" y="12" width="120" height="28" style="fill:var(--surface-2)"/>
-          <rect x="370" y="12" width="120" height="28" style="fill:var(--surface-2)"/>
-          <rect x="490" y="12" width="120" height="28" style="fill:var(--surface-2)"/>
-          <rect x="130" y="54" width="120" height="28" style="fill:var(--ng-soft)"/>
-          <rect x="250" y="54" width="120" height="28" style="fill:var(--ng-soft)"/>
-          <rect x="370" y="54" width="120" height="28" style="fill:var(--ng-soft)"/>
-          <rect x="490" y="54" width="120" height="28" style="fill:var(--ng-soft)"/>
-          <rect x="130" y="104" width="90" height="28" style="fill:var(--surface-2)"/>
-          <rect x="220" y="104" width="160" height="28" style="fill:var(--surface-2)"/>
-          <rect x="380" y="104" width="110" height="28" style="fill:var(--surface-2)"/>
-          <rect x="490" y="104" width="120" height="28" style="fill:var(--surface-2)"/>
-          <rect x="130" y="146" width="96" height="28" style="fill:var(--ng-soft)"/>
-          <rect x="226" y="146" width="160" height="28" style="fill:var(--ok-soft)"/>
-          <rect x="386" y="146" width="110" height="28" style="fill:var(--ok-soft)"/>
-          <rect x="496" y="146" width="120" height="28" style="fill:var(--ok-soft)"/>
-        </g>
-        <g style="font-size:13px;fill:var(--text);font-family:var(--mono)" text-anchor="middle">
-          <text x="190" y="31">A</text><text x="310" y="31">B</text><text x="430" y="31">C</text><text x="550" y="31">D</text>
-          <text x="190" y="73">A'</text><text x="310" y="73">B'</text><text x="430" y="73">C'</text><text x="550" y="73">D'</text>
-          <text x="175" y="123">P</text><text x="300" y="123">Q</text><text x="435" y="123">R</text><text x="550" y="123">S</text>
-          <text x="178" y="165">P'</text><text x="306" y="165">Q</text><text x="441" y="165">R</text><text x="556" y="165">S</text>
-        </g>
-        <text x="130" y="192" style="font-size:12px;fill:var(--muted)">赤：新しいブロック（送る）　緑：前と同じブロック（送らない）</text>
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="先頭に挿入したとき、固定の分割は A から D の全ブロックが新しくなる。内容で区切る分割は最初のブロック P だけが新しくなり、Q・R・S は前と同じ">
+        <text x="20" y="41">固定（元）</text>
+        <rect x="180" y="20" width="600" height="32" rx="4" class="v-box v-muted"/>
+        <path d="M330,20 V52 M480,20 V52 M630,20 V52" class="v-line"/>
+        <text x="255" y="41" class="v-mid v-mono">A</text><text x="405" y="41" class="v-mid v-mono">B</text><text x="555" y="41" class="v-mid v-mono">C</text><text x="705" y="41" class="v-mid v-mono">D</text>
+        <text x="20" y="85">固定（挿入後）</text>
+        <rect x="180" y="64" width="600" height="32" rx="4" class="v-box v-ng"/>
+        <path d="M330,64 V96 M480,64 V96 M630,64 V96" class="v-line v-ng"/>
+        <text x="255" y="85" class="v-mid v-mono">A'</text><text x="405" y="85" class="v-mid v-mono">B'</text><text x="555" y="85" class="v-mid v-mono">C'</text><text x="705" y="85" class="v-mid v-mono">D'</text>
+        <text x="20" y="141">CDC（元）</text>
+        <rect x="180" y="120" width="600" height="32" rx="4" class="v-box v-muted"/>
+        <path d="M290,120 V152 M490,120 V152 M630,120 V152" class="v-line"/>
+        <text x="235" y="141" class="v-mid v-mono">P</text><text x="390" y="141" class="v-mid v-mono">Q</text><text x="560" y="141" class="v-mid v-mono">R</text><text x="705" y="141" class="v-mid v-mono">S</text>
+        <text x="20" y="185">CDC（挿入後）</text>
+        <rect x="180" y="164" width="118" height="32" rx="4" class="v-box v-ng"/>
+        <rect x="298" y="164" width="482" height="32" rx="4" class="v-box v-ok"/>
+        <path d="M498,164 V196 M638,164 V196" class="v-line v-ok"/>
+        <text x="239" y="185" class="v-mid v-mono">P'</text><text x="398" y="185" class="v-mid v-mono">Q</text><text x="568" y="185" class="v-mid v-mono">R</text><text x="709" y="185" class="v-mid v-mono">S</text>
+        <text x="180" y="226" class="v-small v-ng">赤：新しいブロック（送る）</text>
+        <text x="400" y="226" class="v-small v-ok">緑：前と同じブロック（送らない）</text>
       </svg>
-      <figcaption>ファイルの先頭に数バイトを挿入したとき</figcaption>
+      <figcaption>ファイルの先頭に数バイトを挿入したとき。固定の分割は全部を送り直し、内容で区切る分割は最初の 1 つだけを送る</figcaption>
     </figure>
     <p>境界は<a class="t" href="#g-rolling">回転のハッシュ</a>で探します。設計が使う<a class="t" href="#g-gear">ギアのハッシュ</a>を 1 段ずつ見ます。</p>
     <div class="stepper">
@@ -300,6 +553,28 @@
         <li><strong>規則はバージョンで固定</strong>：表と母数は <code>chunker_version</code> に結び付ける。同じバージョンなら、OS・CPU・ネイティブと WASM で同じ境界が出る。</li>
       </ol>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="ブロックの大きさの軸。0 から 1 MiB までは境界を探さない。1 MiB から平均の 4 MiB までは厳しいマスクで切れにくくし、4 MiB から 16 MiB までは緩いマスクで切れやすくする。16 MiB で必ず切る">
+        <rect x="40" y="50" width="40" height="56" rx="4" class="v-box v-muted"/>
+        <rect x="80" y="50" width="120" height="56" rx="4" class="v-box v-warn"/>
+        <text x="140" y="74" class="v-mid v-small">厳しい</text>
+        <text x="140" y="94" class="v-mid v-small">マスク</text>
+        <rect x="200" y="50" width="480" height="56" rx="4" class="v-box v-accent"/>
+        <text x="440" y="74" class="v-mid">緩いマスク</text>
+        <text x="440" y="94" class="v-mid v-small">平均を過ぎたら切れやすく</text>
+        <rect x="680" y="50" width="12" height="56" class="v-box v-ng v-strong"/>
+        <text x="60" y="36" class="v-mid v-small">探さない</text>
+        <text x="686" y="36" class="v-mid v-small v-ng v-strong">必ず切る</text>
+        <path d="M40,120 H760" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M40,114 V126 M80,114 V126 M200,114 V126 M680,114 V126" class="v-line"/>
+        <text x="40" y="144" class="v-mid v-small">0</text>
+        <text x="80" y="144" class="v-mid v-small">1 MiB</text>
+        <text x="200" y="144" class="v-mid v-small v-strong">4 MiB（平均）</text>
+        <text x="680" y="144" class="v-mid v-small">16 MiB</text>
+        <text x="400" y="182" class="v-mid">境界は中身で決まるが、大きさは最小 1・平均 4・最大 16 MiB に収める</text>
+      </svg>
+      <figcaption>中身で区切っても、ブロックが極端に小さく・大きくならないよう、3 つの区間でマスクを切り替える</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0002-chunking-and-block-addressing.md">ADR-0002</a> の「分割の規則」と「他の案を選ばなかった理由」（rsync の差分を選ばない理由）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/block-storage.md">block-storage.md</a> の 4.5 節（公開 API の <code>chunker_version</code> 0）。</div>
   </section>
 
@@ -314,6 +589,35 @@
         <li>答えそのものを隠しても、送信の時間・容量の増え方・エラーの違いから漏れうる。</li>
       </ol>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左は全利用者で重複排除する場合：攻撃者が狙った中身で commit すると、サーバーが送らなくてよいと答え、誰かがその中身を持っていると分かる。右は読める名前空間の中だけで省く場合：攻撃者には送ってと答えるので、有無は分からない">
+        <rect x="20" y="20" width="370" height="230" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">全利用者で重複排除</text>
+        <rect x="40" y="80" width="120" height="44" rx="6" class="v-box"/>
+        <text x="100" y="107" class="v-mid">攻撃者</text>
+        <rect x="250" y="80" width="120" height="44" rx="6" class="v-box"/>
+        <text x="310" y="107" class="v-mid">サーバー</text>
+        <path d="M160,94 H246" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="205" y="74" class="v-mid v-label">commit</text>
+        <path d="M250,112 H164" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+        <text x="205" y="144" class="v-mid v-label v-ng">送らなくてよい</text>
+        <text x="205" y="194" class="v-mid v-ng v-strong">誰かが持っていると分かる</text>
+        <text x="205" y="220" class="v-mid v-small">候補を総当たりすれば中身まで推測できる</text>
+        <rect x="410" y="20" width="370" height="230" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">読める名前空間の中だけ</text>
+        <rect x="430" y="80" width="120" height="44" rx="6" class="v-box"/>
+        <text x="490" y="107" class="v-mid">攻撃者</text>
+        <rect x="640" y="80" width="120" height="44" rx="6" class="v-box"/>
+        <text x="700" y="107" class="v-mid">サーバー</text>
+        <path d="M550,94 H636" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="595" y="74" class="v-mid v-label">commit</text>
+        <path d="M640,112 H554" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+        <text x="595" y="144" class="v-mid v-label v-ok">送って</text>
+        <text x="595" y="194" class="v-mid v-ok v-strong">有無は分からない</text>
+        <text x="595" y="220" class="v-mid v-small">受け取ってから、保存だけを重ねる</text>
+      </svg>
+      <figcaption>「送らなくてよい」という答え自体が情報になる。省いてよいのは、要求した人が既に読める名前空間がそのブロックを参照しているときだけ</figcaption>
+    </figure>
     <p>設計は、重複排除をテナントの中に閉じます。「送らなくてよい」と答えるのは、要求した人が<strong>既に読める名前空間</strong>がそのブロックを参照しているときだけです。それ以外は、テナントの中にあっても「送れ」と答え、受け取ってから保存だけを重ねます。容量は論理の大きさで数えます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">「全利用者で重複排除すれば、保存の量が最も減る。損はない」。何が問題ですか？</p>
@@ -341,6 +645,24 @@
       <li data-frag><strong>消した後も戻せる</strong>：S3 の<a class="t" href="#g-versioning">バージョニング</a>で、消したオブジェクトを 30 日戻せます。数え違いに気づいたときの最後の網です。</li>
       <li data-frag><strong>数え方の工夫</strong>：参照は名前空間ごとの <code>ns_block_refs</code> に持ち、<code>blocks</code> には「参照する名前空間の数」だけを持ちます。よく使われるブロックの行のロックが集中しないためです。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="ブロックの一生を時間の軸に並べる。参照があるうちは live。最後の参照が消えると orphaned になり、7 日の猶予を待つ。猶予の間に参照ができたら live に戻る。7 日の後、ロックの下で 0 を確かめ直して S3 から消す。消した後も S3 のバージョニングで 30 日戻せる">
+        <path d="M330,108 V76 H120 V104" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+        <text x="225" y="66" class="v-mid v-small v-ok">猶予の間に参照ができたら戻る</text>
+        <rect x="40" y="110" width="160" height="44" rx="6" class="v-box v-ok"/>
+        <text x="120" y="137" class="v-mid">live（参照あり）</text>
+        <rect x="200" y="110" width="280" height="44" rx="6" class="v-box v-warn"/>
+        <text x="340" y="137" class="v-mid">orphaned：7 日の猶予</text>
+        <rect x="480" y="110" width="280" height="44" rx="6" class="v-box v-muted"/>
+        <text x="620" y="137" class="v-mid">S3 のバージョニングで 30 日戻せる</text>
+        <path d="M40,172 H770" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M200,164 V180 M480,164 V180" class="v-line"/>
+        <text x="200" y="198" class="v-mid v-small">最後の参照が消えた</text>
+        <text x="480" y="198" class="v-mid v-small v-strong">ロックの下で 0 を確かめ直して消す</text>
+        <text x="770" y="222" class="v-end v-small">時間 →</text>
+      </svg>
+      <figcaption>参照が 0 になってもすぐには消さない。途中の commit と数え違いに、猶予とバージョニングの 2 段で備える</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0019-block-refcount-and-gc-protocol.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0007-block-storage-layout-on-s3.md">ADR-0007</a> の「削除と GC」と「照合」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/block-storage.md">block-storage.md</a> の 5・6 節。</div>
   </section>
 
@@ -359,6 +681,30 @@
       <li data-frag>合図（WebSocket）が落ちても、端末は再接続のときと 60 秒ごとに確かめます。合図は速さのため、正しさはカーソルが担います。</li>
       <li data-frag>ジャーナルは日で分割し 92 日で落とします。最後の利用から 90 日を過ぎたカーソル、DR の切り替えなどで <a class="t" href="#g-epoch"><code>epoch</code></a> が変わったカーソルには、黙って欠けた差分を返さず、<a class="t" href="#g-reset">取り直し</a>（409 <code>reset</code>）を求めます。取り直しでも Synced があるので手元の変更は失いません。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="カーソルは名前空間ごとの読み終えた番号の組 A:120、B:45 を署名したもの。名前空間 A のジャーナルからは 121〜124、B からは 46〜47 だけを返す。取り直しを求めるのは、期限切れ・floor_seq より古い・epoch が変わった、の 3 つだけ">
+        <rect x="20" y="74" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="105" y="98" class="v-mid">カーソル（署名）</text>
+        <text x="105" y="118" class="v-mid v-mono">A:120, B:45</text>
+        <text x="210" y="67" class="v-strong">名前空間 A</text>
+        <rect x="320" y="40" width="448" height="44" rx="4" class="v-box"/>
+        <path d="M384,40 V84 M448,40 V84 M512,40 V84 M576,40 V84 M640,40 V84 M704,40 V84" class="v-line"/>
+        <rect x="515" y="43" width="250" height="38" rx="3" class="v-box v-ok"/>
+        <text x="352" y="67" class="v-mid v-mono">118</text><text x="416" y="67" class="v-mid v-mono">119</text><text x="480" y="67" class="v-mid v-mono">120</text>
+        <text x="544" y="67" class="v-mid v-mono">121</text><text x="608" y="67" class="v-mid v-mono">122</text><text x="672" y="67" class="v-mid v-mono">123</text><text x="736" y="67" class="v-mid v-mono">124</text>
+        <text x="210" y="147" class="v-strong">名前空間 B</text>
+        <rect x="320" y="120" width="448" height="44" rx="4" class="v-box"/>
+        <path d="M384,120 V164 M448,120 V164 M512,120 V164 M576,120 V164 M640,120 V164 M704,120 V164" class="v-line"/>
+        <rect x="643" y="123" width="122" height="38" rx="3" class="v-box v-ok"/>
+        <text x="352" y="147" class="v-mid v-mono">41</text><text x="416" y="147" class="v-mid v-mono">42</text><text x="480" y="147" class="v-mid v-mono">43</text>
+        <text x="544" y="147" class="v-mid v-mono">44</text><text x="608" y="147" class="v-mid v-mono">45</text><text x="672" y="147" class="v-mid v-mono">46</text><text x="736" y="147" class="v-mid v-mono">47</text>
+        <text x="544" y="104" class="v-mid v-small v-ok">ここから返す</text>
+        <text x="704" y="184" class="v-mid v-small v-ok">ここから返す</text>
+        <rect x="20" y="204" width="760" height="44" rx="6" class="v-box v-warn"/>
+        <text x="400" y="231" class="v-mid">取り直し（409 reset）は 期限切れ・floor_seq より古い・epoch の変化 の 3 つだけ</text>
+      </svg>
+      <figcaption>カーソルは名前空間ごとの「読み終えた番号」の組。それぞれの番号より後ろだけを返すので、欠けも重なりもない</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">利用者が新しい共有フォルダーに参加しました。端末のカーソルはどうなりますか？</p>
       <div class="opts">
@@ -387,6 +733,28 @@
   TS --> F2["mount: 全社共有 (team_folder)"]
   F1 --> R1["mount: 人事評価 (team_folder, 継承しない)"]
   H1 --> S1["mount: 取引先A (shared_folder, 他のテナント)"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="佐藤、鈴木、他のテナントの取引先の人の 3 つの木に、共有フォルダー「取引先A」がマウントのノードとして載る。共有フォルダーは 1 つの名前空間で、ns_seq とジャーナルは 1 本。1 回の書き込みはジャーナルに 1 回だけ載り、メンバーが増えても書き込みは増えない">
+        <rect x="20" y="30" width="220" height="56" rx="6" class="v-box"/>
+        <text x="130" y="54" class="v-mid">佐藤の木</text>
+        <text x="130" y="74" class="v-mid v-small">mount：取引先A</text>
+        <rect x="290" y="30" width="220" height="56" rx="6" class="v-box"/>
+        <text x="400" y="54" class="v-mid">鈴木の木</text>
+        <text x="400" y="74" class="v-mid v-small">mount：取引先A</text>
+        <rect x="560" y="30" width="220" height="56" rx="6" class="v-box v-muted"/>
+        <text x="670" y="54" class="v-mid">取引先の人の木</text>
+        <text x="670" y="74" class="v-mid v-small">他のテナント・mount</text>
+        <path d="M130,86 V130 H330 V176" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <path d="M400,86 V176" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <path d="M670,86 V130 H470 V176" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="230" y="122" class="v-mid v-label">マウントのノード</text>
+        <rect x="230" y="180" width="340" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="400" y="204" class="v-mid">shared_folder：取引先A</text>
+        <text x="400" y="224" class="v-mid v-small">名前空間 1 つ・ns_seq とジャーナルは 1 本</text>
+        <text x="400" y="272" class="v-mid v-strong">1 回の書き込みはジャーナルに 1 回だけ。メンバーが何人でも増えない</text>
+      </svg>
+      <figcaption>共有フォルダーは各人の木への写しではなく、1 つの名前空間を指すマウント。だから順序も権限も 1 か所で決まる</figcaption>
+    </figure>
     <p>共有フォルダーの中に共有フォルダーは作れません。名前空間の中の移動は 1 行の変更ですが、名前空間をまたぐ移動（自分のフォルダーから共有フォルダーへ）は、移動先に子孫の数だけノードを作るバッチになります。権限は名前空間の単位で付け、<code>can()</code> の 1 つの関数で判定します（RLS は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>）。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0004-tenancy-namespaces-and-rls.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0024-shared-folder-mounts-and-grants.md">ADR-0024</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0025-team-space-and-external-sharing-policy.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/namespaces-and-sharing.md">namespaces-and-sharing.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0022-cross-namespace-batch-move-and-copy.md">ADR-0022</a>。</div>
   </section>
@@ -403,6 +771,36 @@
       <tr><td>署名つき URL</td><td>期限つきで、特定のキーへの PUT・GET だけを許す URL。クライアントは一時のキー <code>incoming</code> にだけ書ける</td></tr>
       <tr><td>チェックサム</td><td>PUT のときに SHA-256 を指定すると、S3 が計算し直して合わなければ拒む</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="耐久性は 2 層。上の論理の耐久性（参照の数・7 日の猶予・照合・バージョニング 30 日）は本システムが持ち、下の物理の耐久性（11 個の 9、複製と消失訂正符号）は S3 に任せる。誤って消したものは下の層では戻らない。東京から大阪へ CRR で非同期に写し、RTC なら 99.9% を 15 分以内。128 KiB 以上のブロックは Intelligent-Tiering、未満は Standard。可用性は耐久性と別で、月間 99.9%">
+        <rect x="20" y="30" width="450" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="245" y="54" class="v-mid v-strong">論理の耐久性：本システムが持つ</text>
+        <text x="245" y="74" class="v-mid v-small">参照の数・7 日の猶予・照合・バージョニング 30 日</text>
+        <rect x="20" y="96" width="450" height="56" rx="6" class="v-box v-muted"/>
+        <text x="245" y="120" class="v-mid">物理の耐久性：S3 に任せる</text>
+        <text x="245" y="140" class="v-mid v-small">11 個の 9（複製・消失訂正符号）</text>
+        <text x="245" y="176" class="v-mid v-small v-ng">誤って消したものは、下の層の 11 個の 9 では戻らない</text>
+        <rect x="500" y="30" width="120" height="56" rx="6" class="v-box"/>
+        <text x="560" y="54" class="v-mid">東京</text>
+        <text x="560" y="74" class="v-mid v-small">S3</text>
+        <rect x="660" y="30" width="120" height="56" rx="6" class="v-box"/>
+        <text x="720" y="54" class="v-mid">大阪</text>
+        <text x="720" y="74" class="v-mid v-small">S3</text>
+        <path d="M620,58 H656" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="640" y="108" class="v-mid v-small">CRR（非同期の複製）</text>
+        <text x="640" y="128" class="v-mid v-small">RTC：99.9% を 15 分以内</text>
+        <rect x="20" y="210" width="220" height="56" rx="6" class="v-box"/>
+        <text x="130" y="234" class="v-mid">128 KiB 以上</text>
+        <text x="130" y="254" class="v-mid v-small">Intelligent-Tiering</text>
+        <rect x="250" y="210" width="220" height="56" rx="6" class="v-box"/>
+        <text x="360" y="234" class="v-mid">128 KiB 未満</text>
+        <text x="360" y="254" class="v-mid v-small">Standard</text>
+        <rect x="500" y="210" width="280" height="56" rx="6" class="v-box v-warn"/>
+        <text x="640" y="234" class="v-mid">可用性は別の数字</text>
+        <text x="640" y="254" class="v-mid v-small">月間 99.9%（NFR-006）</text>
+      </svg>
+      <figcaption>S3 が守るのは「置いたものを失わない」まで。何を消してよいかの判断の誤りは、本システムの層で守る</figcaption>
+    </figure>
     <p>設計は、物理の耐久性（複製・消失訂正符号）を S3 に任せ、<strong>論理の耐久性</strong>（参照の数、削除の猶予、照合）を自分で持ちます。署名でチェックサムの指定を強制できるかは<strong>未検証</strong>で、PoC で確かめます。できなくても検証の工程で確かめるので、正しさは変わりません。</p>
     <div class="quiz" data-answer="1">
       <p class="q">「S3 の耐久性は 11 個の 9 なので、ブロックの配信も止まらない」。正しいですか？</p>
@@ -426,29 +824,88 @@
       <tr><td>フォルダー・名前空間の全体</td><td><a class="t" href="#g-rewind">巻き戻し</a>：時点 t の木と今の木の差を、普通の操作に直して流す</td></tr>
     </table>
     <p>保持の期間は、無料と個人の有料で 30 日、チームの標準で 180 日、チームの上位で 365 日（本家の区分の既定）。<a class="t" href="#g-ransomware">ランサムウェア</a>の典型の流れを見ます。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="時間の軸の上で、ふだんの変更は少ない。感染で数万のファイルが暗号化されて上書きされ、変更が急に増える。同期は正しく働き、他の端末にも届く。サーバーは名前空間と端末の 10 分の窓で数を数え、閾値を超えたら知らせるだけで、自動では止めない。巻き戻しの時点の候補は窓の始まりの 5 分前。利用者が選ぶと、1,000 操作ずつ巻き戻す">
+        <g data-step="1">
+          <path d="M30,220 H770" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M60,220 V204 M90,220 V200 M120,220 V208 M150,220 V198 M180,220 V206 M210,220 V202 M240,220 V208 M270,220 V200 M300,220 V205 M330,220 V203" class="v-line v-accent v-thick"/>
+          <text x="60" y="190" class="v-small">ふだんの変更</text>
+          <text x="770" y="244" class="v-end v-small">時間 →</text>
+        </g>
+        <g data-step="2">
+          <path d="M360,220 V110 M380,220 V96 M400,220 V104 M420,220 V92 M440,220 V100 M460,220 V94 M480,220 V108 M500,220 V98 M520,220 V112 M540,220 V102 M560,220 V116" class="v-line v-ng v-thick"/>
+          <text x="572" y="104" class="v-small v-ng v-strong">感染：暗号化して上書き</text>
+        </g>
+        <g data-step="3">
+          <rect x="600" y="124" width="170" height="40" rx="6" class="v-box v-warn"/>
+          <text x="685" y="149" class="v-mid v-small">他の端末にも届く</text>
+        </g>
+        <g data-step="4">
+          <rect x="350" y="52" width="120" height="174" rx="4" class="v-zone"/>
+          <text x="410" y="44" class="v-mid v-small">10 分の窓で数える</text>
+          <rect x="600" y="170" width="170" height="40" rx="6" class="v-box v-accent"/>
+          <text x="685" y="195" class="v-mid v-small">知らせるだけ・止めない</text>
+        </g>
+        <g data-step="5">
+          <path d="M290,40 V226" class="v-line v-ok v-dash"/>
+          <text x="290" y="244" class="v-mid v-small v-ok">巻き戻しの時点の候補（窓の 5 分前）</text>
+        </g>
+        <g data-step="6">
+          <path d="M580,264 H296" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="440" y="288" class="v-mid v-small v-ok v-strong">1,000 操作ずつ巻き戻す（巻き戻しも戻せる）</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ふだんの変更は少しずつ起きる。</li>
         <li>端末がランサムウェアに感染し、同期のフォルダーの数万のファイルを暗号化して書き換える。拡張子が変わることも多い。</li>
         <li>同期は正しく働き、暗号化した中身が新しいリビジョンとして上がり、他の端末へも届く。</li>
-        <li>サーバーの <code>mass-change-detector</code> が、名前空間 × 端末の 10 分の窓で、変更・削除の数、拡張子の変わった名前の変更の割合を数え、閾値を超えたら知らせる。中身は読まない。</li>
-        <li>通知は、巻き戻しの時点の候補（窓の始まりの 5 分前）と端末を示す。自動では止めない・巻き戻さない。</li>
+        <li>サーバーの <code>mass-change-detector</code> が、名前空間 × 端末の 10 分の窓で、変更・削除の数、拡張子の変わった名前の変更の割合を数え、閾値を超えたら知らせる。中身は読まず、自動では止めない・巻き戻さない。</li>
+        <li>通知は、巻き戻しの時点の候補（窓の始まりの 5 分前）と端末を示す。</li>
         <li>利用者や管理者が時点を選んで巻き戻す。1,000 操作ずつ commit し、途中で人が変えたファイルは条件で見つけて飛ばす。巻き戻しもまた巻き戻せる。</li>
       </ol>
-    </div>
+      <figcaption>同期は壊れた中身も正しく広げる。だから「急な増え方」を数えて知らせ、増える前の時点へ戻せるようにする</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/versions-and-recovery.md">versions-and-recovery.md</a> の 4〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0029-revision-and-placement-retention.md">ADR-0029</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0030-restore-and-rewind-as-journaled-batches.md">ADR-0030</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0031-mass-change-detection.md">ADR-0031</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/runbooks/mass-change-response.md">runbooks/mass-change-response.md</a>。</div>
   </section>
 
   <section class="s" id="previews">
     <h2>プレビュー：信用しないファイルを隔離して開く</h2>
     <p>サムネイルやプレビューを作るには、利用者のファイルを画像・PDF・Office・動画の部品で開きます。これらの部品は複雑な形式を解釈するので、脆弱性が見つかり続けています。悪意のあるファイル 1 つで、変換の処理を乗っ取られうるということです。</p>
-    <pre class="mermaid">flowchart LR
-  Q["ジョブ<br>(署名つき URL)"] --> SUP
-  subgraph Z["外へ出る道のない区画"]
-    SUP["監督<br>(信頼するコード)"] -- "入力のファイル" --> CV["変換のプロセス<br>(信用しない・使い捨て)"]
-    CV -- "出力" --> SUP
-  end
-  SUP -- "読み直して<br>WebP に作り直す" --> P["プレビューの保存<br>(S3)"]
-  P --> U["usercontent の<br>ドメインから配る"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="ジョブが署名つき URL を持って、外へ出る道のない区画の監督に渡る。監督は入力のファイルを、信用しない使い捨ての変換のプロセスに渡し、出力を受ける。変換のプロセスは外へ出られない。監督は出力を読み直して WebP に作り直し、プレビューの保存（S3）に置き、usercontent のドメインから配る">
+        <rect x="20" y="70" width="130" height="56" rx="6" class="v-box"/>
+        <text x="85" y="94" class="v-mid">ジョブ</text>
+        <text x="85" y="114" class="v-mid v-small">署名つき URL</text>
+        <rect x="180" y="30" width="360" height="240" rx="8" class="v-zone"/>
+        <text x="530" y="52" class="v-end v-small">外へ出る道のない区画</text>
+        <rect x="200" y="70" width="150" height="56" rx="6" class="v-box v-accent"/>
+        <text x="275" y="94" class="v-mid">監督</text>
+        <text x="275" y="114" class="v-mid v-small">信頼するコード</text>
+        <rect x="370" y="180" width="150" height="56" rx="6" class="v-box v-warn"/>
+        <text x="445" y="204" class="v-mid">変換のプロセス</text>
+        <text x="445" y="224" class="v-mid v-small">信用しない・使い捨て</text>
+        <path d="M150,98 H196" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M260,126 V208 H366" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="270" y="190" class="v-label">入力</text>
+        <path d="M400,180 V150 H330 V130" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="410" y="168" class="v-label">出力</text>
+        <rect x="20" y="214" width="130" height="44" rx="6" class="v-box v-muted"/>
+        <text x="85" y="241" class="v-mid">インターネット</text>
+        <path d="M370,224 H154" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+        <path d="M172,216 L188,232 M188,216 L172,232" class="v-cross"/>
+        <text x="300" y="250" class="v-mid v-small v-ng">外へ出られない</text>
+        <path d="M350,98 H600 V136" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="450" y="90" class="v-mid v-label v-ok">WebP に作り直す</text>
+        <rect x="580" y="140" width="200" height="56" rx="6" class="v-box v-ok"/>
+        <text x="680" y="164" class="v-mid">プレビューの保存</text>
+        <text x="680" y="184" class="v-mid v-small">S3</text>
+        <path d="M680,196 V216" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="580" y="220" width="200" height="56" rx="6" class="v-box"/>
+        <text x="680" y="244" class="v-mid">usercontent の</text>
+        <text x="680" y="264" class="v-mid v-small">ドメインから配る</text>
+      </svg>
+      <figcaption>乗っ取られうる変換は、外へ出る道も資格情報もない区画に閉じ込め、出力も信用せずに作り直してから配る</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>外へ出る道がない</h3><p>変換は NAT もインターネットのゲートウェイもない区画の <a class="t" href="#g-sandbox">sandbox</a> で動く。資格情報も URL も持たない。</p></div>
       <div class="card" data-frag><h3>使い捨て</h3><p>変換のプロセスはジョブごとに作り直し、別の利用者 ID と資源の上限で動かす。タスクも 50 ジョブか 10 分で作り直す。</p></div>
@@ -474,12 +931,37 @@
   <section class="s" id="datamodel">
     <h2>データモデルの読み方</h2>
     <p>中心は「名前空間 → ノード → リビジョン → ブロック」の鎖です。ファイルは次のように中身を指します。</p>
-    <pre class="mermaid">flowchart LR
-  F["ファイル (利用者のパス)"] --> N["nodes (ns_id, node_id, name_key)"]
-  N -->|"今の rev_id"| R["revisions (content_sha256, blocklist_hash)"]
-  R --> L["ブロックの一覧 (1,024 まで行の中、超えたら S3)"]
-  L --> B["blocks (tenant_id, hash)"]
-  B --> O["S3 のオブジェクト"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="ファイルが中身を指す鎖。nodes（置き場所と名前）が今の rev_id で revisions（中身のバージョン）を指し、ブロックの一覧（1,024 まで行の中、超えたら S3）、blocks（tenant_id と hash）、S3 のオブジェクトへ続く。ブロックの一覧から右は内容の番地で書き換えない。移動・名前の変更は node_ver、中身の変更は rev_id が変わる">
+        <rect x="326" y="40" width="460" height="92" rx="8" class="v-zone"/>
+        <text x="556" y="32" class="v-mid v-small">内容の番地：書き換えない</text>
+        <rect x="20" y="58" width="136" height="56" rx="6" class="v-box v-accent"/>
+        <text x="88" y="82" class="v-mid v-mono">nodes</text>
+        <text x="88" y="102" class="v-mid v-small">置き場所・名前</text>
+        <rect x="176" y="58" width="136" height="56" rx="6" class="v-box v-accent"/>
+        <text x="244" y="82" class="v-mid v-mono">revisions</text>
+        <text x="244" y="102" class="v-mid v-small">中身のバージョン</text>
+        <rect x="332" y="58" width="136" height="56" rx="6" class="v-box"/>
+        <text x="400" y="82" class="v-mid">ブロックの一覧</text>
+        <text x="400" y="102" class="v-mid v-small">1,024 まで行の中</text>
+        <rect x="488" y="58" width="136" height="56" rx="6" class="v-box"/>
+        <text x="556" y="82" class="v-mid v-mono">blocks</text>
+        <text x="556" y="102" class="v-mid v-small">(tenant_id, hash)</text>
+        <rect x="644" y="58" width="136" height="56" rx="6" class="v-box v-muted"/>
+        <text x="712" y="82" class="v-mid">S3 の</text>
+        <text x="712" y="102" class="v-mid">オブジェクト</text>
+        <path d="M156,86 H172" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M312,86 H328" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M468,86 H484" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M624,86 H640" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="88" y="156" class="v-mid v-small">移動・名前の変更</text>
+        <text x="88" y="174" class="v-mid v-small v-strong">→ node_ver</text>
+        <text x="244" y="156" class="v-mid v-small">中身の変更</text>
+        <text x="244" y="174" class="v-mid v-small v-strong">→ rev_id</text>
+        <text x="556" y="160" class="v-mid v-small">ブロックはテナントの中で 1 回だけ置く</text>
+      </svg>
+      <figcaption>名前と置き場所、中身のバージョン、不変のブロックを別の層に分ける。名前を変えても中身は動かず、中身を変えても置き場所は動かない</figcaption>
+    </figure>
     <pre class="mermaid">erDiagram
   tenants ||--o{ namespaces : "owns"
   namespaces ||--o{ ns_grants : "grants"
@@ -637,6 +1119,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
 </body>
 </html>
