@@ -94,6 +94,62 @@
 | unix-like | [ADR-0010](../systems/unix-like/docs/decisions/0010-verification-strategy.md) | 正しさを適合の試験、Linux との差分、電源断の注入で確かめる | 2026-12-19 |
 | unix-like | [ADR-0011](../systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md) | ユーザーのメモリは 1 つの型と関数を通してだけ読み書きする | 2026-12-19 |
 | unix-like | [ADR-0012](../systems/unix-like/docs/decisions/0012-host-launcher-on-virtualization-framework.md) | Mac の上の起動器を Swift で作り、エージェントが試験に使える形にする | 2026-12-19 |
+| unix-like | [ADR-0020](../systems/unix-like/docs/decisions/0020-early-boot-el-and-first-mmu.md) | EL1 への降り方と最初の MMU の作り方 | 2026-12-19 |
+| unix-like | [ADR-0021](../systems/unix-like/docs/decisions/0021-devicetree-parsing-and-limits.md) | デバイスツリーの解析の形と上限 | 2026-12-19 |
+| unix-like | [ADR-0022](../systems/unix-like/docs/decisions/0022-gicv3-and-timer-setup.md) | GICv3 とタイマーの設定 | 2026-12-19 |
+| unix-like | [ADR-0023](../systems/unix-like/docs/decisions/0023-secondary-cpu-bringup-and-power-off.md) | 副のコアの起動と電源の切断 | 2026-12-19 |
+| unix-like | [ADR-0030](../systems/unix-like/docs/decisions/0030-buddy-page-allocator-and-page-info.md) | 物理のページの割り当てとページごとの情報の形 | 2026-12-19 |
+| unix-like | [ADR-0031](../systems/unix-like/docs/decisions/0031-kernel-heap-size-classes-and-fallible-alloc.md) | カーネルのヒープの大きさの組と、失敗を返す割り当て | 2026-12-19 |
+| unix-like | [ADR-0032](../systems/unix-like/docs/decisions/0032-region-table-and-fault-decision-table.md) | 領域の表の形と、ページの不在の決定表 | 2026-12-19 |
+| unix-like | [ADR-0033](../systems/unix-like/docs/decisions/0033-asid-pool-allocation.md) | ASID の割り当て方 | 2026-12-19 |
+| unix-like | [ADR-0040](../systems/unix-like/docs/decisions/0040-process-state-decision-table.md) | プロセスの状態の決定表と、停止と終わりの扱い | 2026-12-19 |
+| unix-like | [ADR-0041](../systems/unix-like/docs/decisions/0041-wait-queues-and-lost-wakeup-rule.md) | 待ちの印の待ち行列と、起こしの取りこぼしを防ぐ手順 | 2026-12-19 |
+| unix-like | [ADR-0042](../systems/unix-like/docs/decisions/0042-elf-loading-and-exec-commit-point.md) | ELF の読み込み方と、execve の戻れない点 | 2026-12-19 |
+| unix-like | [ADR-0043](../systems/unix-like/docs/decisions/0043-register-save-and-context-switch.md) | レジスタの保存とコンテキストの切り替えの形 | 2026-12-19 |
+| unix-like | [ADR-0044](../systems/unix-like/docs/decisions/0044-pipe-buffer-capacity-and-atomicity.md) | パイプの溜めの容量と、書き込みの原子性 | 2026-12-19 |
+| unix-like | [ADR-0050](../systems/unix-like/docs/decisions/0050-syscall-table-row-shape.md) | syscall_table の 1 行に引数の種類・状態・試験を書く | 2026-12-19 |
+| unix-like | [ADR-0051](../systems/unix-like/docs/decisions/0051-internal-error-type-and-errno-mapping.md) | カーネルの失敗を 1 つの型で表し境界で errno に写す | 2026-12-19 |
+| unix-like | [ADR-0052](../systems/unix-like/docs/decisions/0052-abi-struct-layout-golden-table.md) | ABI の構造体の形を Linux で測った正解の表と照らす | 2026-12-19 |
+| unix-like | [ADR-0053](../systems/unix-like/docs/decisions/0053-partial-copy-results.md) | 読み書きの途中の EFAULT は写した数を返す | 2026-12-19 |
+| unix-like | [ADR-0060](../systems/unix-like/docs/decisions/0060-signal-frame-and-sigreturn-checks.md) | シグナルのフレームの形と rt_sigreturn の検査 | 2026-12-19 |
+| unix-like | [ADR-0061](../systems/unix-like/docs/decisions/0061-signal-delivery-point-and-order.md) | シグナルは EL0 へ戻る直前に 1 つずつ届ける | 2026-12-19 |
+| unix-like | [ADR-0062](../systems/unix-like/docs/decisions/0062-process-groups-sessions-and-orphans.md) | プロセスグループとセッションを数の表で持ち孤立を判定する | 2026-12-19 |
+| unix-like | [ADR-0070](../systems/unix-like/docs/decisions/0070-on-disk-layout-and-format-version.md) | ディスクの形の数字と、形のバージョンの扱い | 2026-12-19 |
+| unix-like | [ADR-0071](../systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md) | ジャーナルの区画の形と、確定の手順の数字 | 2026-12-19 |
+| unix-like | [ADR-0072](../systems/unix-like/docs/decisions/0072-orphan-list-and-chunked-truncation.md) | 開いたまま消したファイルと大きな切り詰めを孤児の一覧で扱う | 2026-12-19 |
+| unix-like | [ADR-0073](../systems/unix-like/docs/decisions/0073-mount-time-replay-and-read-only-fallback.md) | 起動のときの再生、軽い検査、読み出し専用での上げ | 2026-12-19 |
+| unix-like | [ADR-0074](../systems/unix-like/docs/decisions/0074-vfs-objects-mounts-and-pipes.md) | VFS の表、起動のときのマウント、パイプと atime の規則 | 2026-12-19 |
+| unix-like | [ADR-0080](../systems/unix-like/docs/decisions/0080-pci-enumeration-and-bar-assignment.md) | PCI の列挙と BAR の割り当て | 2026-12-19 |
+| unix-like | [ADR-0081](../systems/unix-like/docs/decisions/0081-device-interrupts-intx-and-polling.md) | 装置の割り込みは INTx と待ち合わせの方式で扱う | 2026-12-19 |
+| unix-like | [ADR-0082](../systems/unix-like/docs/decisions/0082-virtio-transport-and-virtqueue-validation.md) | virtio の共通の層と仮想キューの検査 | 2026-12-19 |
+| unix-like | [ADR-0083](../systems/unix-like/docs/decisions/0083-virtio-blk-flush-and-request-ordering.md) | virtio-blk のフラッシュと要求の順序 | 2026-12-19 |
+| unix-like | [ADR-0090](../systems/unix-like/docs/decisions/0090-single-console-tty-and-no-pty-in-s1.md) | S1 の端末は virtio のコンソール 1 つにし疑似端末は S2 にする | 2026-12-19 |
+| unix-like | [ADR-0091](../systems/unix-like/docs/decisions/0091-line-discipline-in-interrupt-context.md) | 行の規律の入力は割り込みの中で固定の緩衝に処理する | 2026-12-19 |
+| unix-like | [ADR-0092](../systems/unix-like/docs/decisions/0092-init-duties-and-test-run-mode.md) | init はシェルを守り、起動の引数で試験を動かして電源を切る | 2026-12-19 |
+| unix-like | [ADR-0093](../systems/unix-like/docs/decisions/0093-shell-grammar-subset-and-job-control.md) | シェルは POSIX の文法の一部とジョブの制御から始める | 2026-12-19 |
+| unix-like | [ADR-0100](../systems/unix-like/docs/decisions/0100-sleepable-context-token-and-lock-checks.md) | 眠ってよい文脈を型で表し、残りを検査で止める | 2026-12-19 |
+| unix-like | [ADR-0101](../systems/unix-like/docs/decisions/0101-tlb-shootdown-by-broadcast-tlbi.md) | 他のコアの TLB の消去は放送の TLBI で行う | 2026-12-19 |
+| unix-like | [ADR-0102](../systems/unix-like/docs/decisions/0102-no-kernel-preemption-and-ipi-kinds.md) | S1 はカーネルの中で横取りせず、IPI を 2 種類に限る | 2026-12-19 |
+| unix-like | [ADR-0120](../systems/unix-like/docs/decisions/0120-s1-hardening-baseline.md) | S1 の硬化の基準線を決める | 2026-12-19 |
+| unix-like | [ADR-0121](../systems/unix-like/docs/decisions/0121-untrusted-input-parser-contract.md) | 信用しない入力の解析の crate は lint と上限の表で守る | 2026-12-19 |
+| unix-like | [ADR-0122](../systems/unix-like/docs/decisions/0122-s1-credentials-and-file-permissions.md) | S1 は資格と権限の検査を持ち、利用者の切り替えは S2 にする | 2026-12-19 |
+| unix-like | [ADR-0123](../systems/unix-like/docs/decisions/0123-kernel-csprng-seeded-from-virtio-rng.md) | カーネルの乱数は virtio-rng で種を入れた ChaCha20 にする | 2026-12-19 |
+| unix-like | [ADR-0130](../systems/unix-like/docs/decisions/0130-userland-runtime-crate-and-multicall-binary.md) | ユーザーランドの実行時の crate と、1 つにまとめたコマンド | 2026-12-19 |
+| unix-like | [ADR-0131](../systems/unix-like/docs/decisions/0131-musl-toolchain-for-c-test-tools.md) | C の試験の道具を、固定した musl で静的にビルドする | 2026-12-19 |
+| unix-like | [ADR-0132](../systems/unix-like/docs/decisions/0132-disk-image-manifest-and-reproducible-build.md) | ディスクのイメージを一覧から再現できる形で作る | 2026-12-19 |
+| unix-like | [ADR-0140](../systems/unix-like/docs/decisions/0140-kernel-log-ring-and-line-format.md) | 記録のリングの形とコンソールの行の書式 | 2026-12-19 |
+| unix-like | [ADR-0141](../systems/unix-like/docs/decisions/0141-panic-handling-and-crash-record.md) | パニックの処理とクラッシュの記録の形 | 2026-12-19 |
+| unix-like | [ADR-0142](../systems/unix-like/docs/decisions/0142-kernel-counters-and-exposure.md) | カーネルの数の持ち方と見せ方 | 2026-12-19 |
+| unix-like | [ADR-0150](../systems/unix-like/docs/decisions/0150-toolchain-pinning-and-reproducible-build.md) | ツールチェーンの固定と再現できるビルド | 2026-12-19 |
+| unix-like | [ADR-0151](../systems/unix-like/docs/decisions/0151-release-artifacts-and-versioning.md) | リリースの成果物とバージョンの付け方 | 2026-12-19 |
+| unix-like | [ADR-0152](../systems/unix-like/docs/decisions/0152-launcher-signing-and-entitlements.md) | 起動器の署名とエンタイトルメント | 2026-12-19 |
+| unix-like | [ADR-0153](../systems/unix-like/docs/decisions/0153-target-configs-and-parity-checks.md) | 2 つの場の設定のファイルと差の検査 | 2026-12-19 |
+| unix-like | [ADR-0161](../systems/unix-like/docs/decisions/0161-differential-testing-and-explained-diffs.md) | Linux との差分の試験の場と、「説明のある差」の表 | 2026-12-19 |
+| unix-like | [ADR-0162](../systems/unix-like/docs/decisions/0162-power-failure-injection-model-and-oracle.md) | 電源断の注入の、壊れた像の作り方と判定 | 2026-12-19 |
+| unix-like | [ADR-0163](../systems/unix-like/docs/decisions/0163-test-result-protocol-and-exit-codes.md) | 試験の結果をコンソールの行で渡し、終了の符号に写す | 2026-12-19 |
+| unix-like | [ADR-0164](../systems/unix-like/docs/decisions/0164-syscall-fuzzing-harness-and-oracles.md) | システムコールのファジングの道具と判定 | 2026-12-19 |
+| unix-like | [ADR-0170](../systems/unix-like/docs/decisions/0170-measurement-method-and-result-format.md) | 性能の計測の方法と、結果の形 | 2026-12-19 |
+| unix-like | [ADR-0171](../systems/unix-like/docs/decisions/0171-s1-resource-limits-defaults.md) | S1 の資源の上限の既定値を 1 つの表にまとめる | 2026-12-19 |
 | リポジトリ共通 | [ADR-0010](decisions/0010-primer-reader-levels.md) | 前提知識の資料に読み手の 3 段を設け、要点と設計の判断の地図をデータから SVG で作る | 2026-11-29 |
 
 **判断する時点を待つもの**（frontmatter の `decide_after`）
@@ -106,6 +162,9 @@
 | github | [ADR-0034](../systems/github/docs/decisions/0034-multi-region-repository-placement.md) | S3 では、リポジトリにホームのリージョンを割り当て、他のリージョンに非同期の読み取りの複製を置く | E11 の staging での検証（S3 の前） |
 | notion | [ADR-0030](../systems/notion/docs/decisions/0030-cdc-data-lake.md) | S2 で、変更データの取り込み（CDC）によるデータレイクを S3 に作る | S2 への移行を始めるとき |
 | slack | [ADR-0023](../systems/slack/docs/decisions/0023-cell-based-architecture.md) | S3 でセル構成に移る | S3 への移行を始めるとき |
+| unix-like | [ADR-0110](../systems/unix-like/docs/decisions/0110-network-stack-placement-and-threading.md) | ネットワークの層の置き場所と、受けた枠を処理する実行の流れ | S2 の開始（E14 の判定の後） |
+| unix-like | [ADR-0111](../systems/unix-like/docs/decisions/0111-tcp-scope-and-timers.md) | TCP の範囲と時間の値 | S2 の開始（E14 の判定の後） |
+| unix-like | [ADR-0160](../systems/unix-like/docs/decisions/0160-conformance-suites-and-target-table.md) | 適合の試験の集まりの役割と、関数ごとの対象の表 | conformance-suite-poc（E10-S1） |
 <!-- proposed-adrs:end -->
 
 ## 2. 法務の確認待ち（自動）

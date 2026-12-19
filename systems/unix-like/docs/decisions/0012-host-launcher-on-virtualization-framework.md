@@ -46,7 +46,7 @@ Virtualization.framework は、macOS のフレームワークで、VM を作っ�
   - 起動の時間の計測が、起動器の記録から取れる。
 - 引き受けるコスト：
   - Swift の小さなコードの保守と、署名・エンタイトルメントの手順が要る。
-  - macOS の版で Virtualization.framework の機能が変わる。対象の版を delivery の領域で決める。
+  - macOS のバージョンで Virtualization.framework の機能が変わる。対象のバージョンを delivery の領域で決める。
 
 ## Confirmation
 

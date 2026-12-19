@@ -85,7 +85,7 @@ S1 の判定（E14）で、次をすべて満たす。
 
 ## Constraints
 
-- **実行の場**：開発の主な場は MacBook Pro の Virtualization.framework（macOS 14 以降を想定。版は選定で決める）。GitHub の Apple Silicon の macOS の実行環境は、それ自体が VM で、入れ子の仮想化ができないため、CI では Virtualization.framework を使えない（出典は末尾）。CI は QEMU の `virt` で動かし、2 つの場の差を ADR-0004 で管理する。
+- **実行の場**：開発の主な場は MacBook Pro の Virtualization.framework（macOS 14 以降を想定。バージョンは選定で決める）。GitHub の Apple Silicon の macOS の実行環境は、それ自体が VM で、入れ子の仮想化ができないため、CI では Virtualization.framework を使えない（出典は末尾）。CI は QEMU の `virt` で動かし、2 つの場の差を ADR-0004 で管理する。
 - **CPU**：AArch64。ページの粒度は 4 KiB にする。Apple Silicon は 4 KiB と 16 KiB の粒度に対応し、64 KiB には対応しない（Apple の開発者フォーラムの回答。未検証）。
 - **言語**：Rust の安定版。カーネルは `no_std`。夜間版（nightly）の機能に頼らない（ADR-0001）。
 - **本家の実装**：既存の OS のコードを、カーネルにも依存にも使わない（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。GPL のコードを読む範囲は L2 の結論まで決めない。
@@ -121,7 +121,7 @@ S1 の判定（E14）で、次をすべて満たす。
 - QEMU の `virt` で、Virtualization.framework と同じ形（GICv3、PCI の上の virtio、UART を使わない）をどこまで再現できるか。CI の実行環境で KVM を使えるか、エミュレーション（TCG）になるか：E1 の `ci-qemu-parity-poc`（[ADR-0004](decisions/0004-two-execution-targets-vz-and-qemu.md)）。
 - 適合の試験の集まり（どの試験の集まりの、どの部分を対象にするか）と、Linux との差分の試験の比べ方：E10 の前の `conformance-suite-poc`（[ADR-0010](decisions/0010-verification-strategy.md)）。
 - ファイルシステムのブロックの大きさ、ジャーナルの大きさ、inode の数の既定：E5 の `fs-journal-poc`（[ADR-0008](decisions/0008-own-filesystem-with-metadata-journal.md)）。
-- macOS の対象の版（Virtualization.framework の機能の差）：E1。
+- macOS の対象のバージョン（Virtualization.framework の機能の差）：E1。
 
 ## 出典
 

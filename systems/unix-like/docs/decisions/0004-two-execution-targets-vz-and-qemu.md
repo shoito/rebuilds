@@ -25,7 +25,7 @@ QEMU の `virt` マシンは、Linux の実行環境で動き、GICv3、汎用�
 - **QEMU の設定をそろえる**：`-M virt,gic-version=3`、`-cpu` は Apple Silicon で使う機能に近いものを選ぶ（選定は delivery の領域）、装置は PCI の上の virtio だけ（`virtio-blk-pci`、`virtio-serial-pci` と `virtconsole`、`virtio-rng-pci`）、PL011 は使わない。設定は 1 つのファイル（`targets/qemu.toml`）に書き、Virtualization.framework の設定（`targets/vz.toml`）と、CPU の数、メモリ、装置の一覧を並べて比べる。
 - **差の管理**：2 つの場の既知の差（デバイスツリーの中身、割り込みの番号、時計、エミュレーションの速さ）を delivery の領域の表に書く。カーネルは差をデバイスツリーから読み、場の名前で分岐しない。
 - **CI の試験**：PR ごとに、ホストの試験（ハードウェアに依存しない crate）、QEMU での起動とシステムコールの試験、適合の試験の速い部分を動かす。夜ごとに、適合の試験の全部、差分の試験、電源断の注入の試験、長い負荷の試験を動かす（ADR-0010）。
-- **リリースの前の試験**：リリース（イメージの版を付ける）の前に、手元の MacBook Pro の Virtualization.framework で、起動の試験、適合の試験の全部、起動の時間の計測を動かし、結果をリリースの記録に添える（runbooks の deploy-and-rollback）。
+- **リリースの前の試験**：リリース（イメージのバージョンを付ける）の前に、手元の MacBook Pro の Virtualization.framework で、起動の試験、適合の試験の全部、起動の時間の計測を動かし、結果をリリースの記録に添える（runbooks の deploy-and-rollback）。
 - **時間の扱い**：エミュレーションでは時間の進みが不規則になる。試験は実時間の長さに頼らず、イベントの順序で判定する。時間に頼る試験（タイマー、`nanosleep`）は、許す幅を場ごとに決める。
 
 他の案を退けた理由：
