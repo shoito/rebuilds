@@ -75,16 +75,23 @@
         <li><strong>Design</strong>：<code>spec.md</code>（差分）に要件を書く。必要なら ADR と <code>quality.md</code>。PM と QA が承認する。</li>
         <li><strong>Build</strong>：<code>plan.md</code> を書き、承認されたら実装する。Dev がレビューする。</li>
         <li><strong>Test</strong>：エージェントが自分で確認ループを回し、CI を通す。QA が受け入れる。</li>
-        <li><strong>Deploy</strong>：デプロイし、フィーチャーフラグで段階的にリリースする。Ops が本番を承認する。</li>
+        <li><strong>Deploy</strong>：デプロイし、<a class="t" href="#g-flag">フィーチャーフラグ</a>で段階的にリリースする。Ops が本番を承認し、PM がリリースを判断する。最後の PR で、差分を <code>specs/</code> の正本へ反映する（アーカイブ）。</li>
         <li><strong>Maintain</strong>：監視と SLO。逸脱やインシデントは、新しい intent として起票する。</li>
       </ol>
     </div>
-    <p>変更が小さければ、全部の成果物は要りません。typo は PR だけ、新しい Epic は intent・spec・plan・ADR・quality まで、と規模で重さを変えます。</p>
+    <p>すべての変更に、全部の成果物は要りません。重さは変更の規模で決めます。<span class="slide-only">typo は PR だけ、新しい Epic は intent・spec・plan・ADR・quality まで。</span></p>
+    <table class="doc-only">
+      <tr><th>規模</th><th>例</th><th>要る成果物</th></tr>
+      <tr><td>軽微</td><td>typo、依存の更新</td><td>PR だけ</td></tr>
+      <tr><td>小</td><td>既存の振る舞いのバグ修正</td><td><code>plan.md</code>（回帰テストを含む）</td></tr>
+      <tr><td>標準</td><td>Story 1 件の機能の追加・変更</td><td><code>spec.md</code>＋<code>plan.md</code></td></tr>
+      <tr><td>大</td><td>新しい Epic、アーキテクチャに効く変更</td><td>intent・spec・plan・ADR・quality</td></tr>
+    </table>
   </section>
 
   <section class="s" id="adr">
     <h2>ADR：決定の記録</h2>
-    <p>アーキテクチャに影響する選択は、<a class="t" href="#g-adr">ADR</a> に残します。形式は MADR で、次の節を持ちます。</p>
+    <p>アーキテクチャに影響する選択は、<a class="t" href="#g-adr">ADR</a> に残します。形式は <a class="t" href="#g-madr">MADR</a> を簡略にしたもので、次の節を持ちます。</p>
     <div class="tabs">
       <div data-tab="Context"><p>何が問題で、何に縛られているか。</p></div>
       <div data-tab="Options"><p>検討した選択肢。たいてい 2〜4 個。</p></div>
@@ -92,29 +99,29 @@
       <div data-tab="Consequences"><p>良くなることと、引き受けるコスト。</p></div>
       <div data-tab="Confirmation"><p>決定が守られていることを、どう確かめるか。</p></div>
     </div>
-    <div class="callout"><span class="label">決定を変えるとき</span>確定した ADR の本文は書き換えず、日付つきの注記（<code>&gt; 2026-09-28 の注記：…</code>）を足すか、新しい ADR で置き換えます。文書の中で「注記」を見かけたら、後から決定が補われた印です。</div>
+    <div class="callout"><span class="label">決定を変えるとき</span><code>accepted</code> の ADR は書き換えず、新しい ADR で置き換えます（古いほうは <code>superseded by ADR-NNNN</code>）。実装が始まる前の最初の設計の間だけは直してよく、決定を覆すときは日付つきの注記（<code>&gt; 2026-09-28 の注記：…</code>）を残します。注記は、後から直された印です。</div>
     <div class="quiz" data-answer="2">
-      <p class="q">確定した ADR の決定を変えたくなりました。どうしますか？</p>
+      <p class="q">実装が始まった後で、<code>accepted</code> の ADR の決定を変えたくなりました。どうしますか？</p>
       <div class="opts">
         <button>Decision の節を新しい内容に書き換える</button>
-        <button>日付つきの注記を足すか、新しい ADR で置き換える</button>
+        <button>新しい ADR を書き、古い ADR を superseded にする</button>
         <button>ADR を消して、領域の文書に書き直す</button>
       </div>
-      <p class="why">過去の判断の理由を残すため、本文は書き換えません。いつ・なぜ変わったかが追えることが ADR の価値です。</p>
+      <p class="why">過去の判断の理由を残すため、本文は書き換えません。いつ・なぜ変わったかが追えることが ADR の価値です。直接直してよいのは、誰もまだその ADR の上に作っていない、最初の設計の間だけです。</p>
     </div>
   </section>
 
   <section class="s" id="requirements">
     <h2>要件の書き方：ID と EARS</h2>
-    <p>要件には ID を振り、テストの名前にもその ID を入れて追跡します。</p>
+    <p>要件には ID を振り、テストの名前にもその ID を入れて追跡します（例：<code>it("REQ-MSG-002: …")</code>）。CI は、どのテストからも参照されない ID がないかを確かめます。<code>&lt;CAP&gt;</code> は機能の領域（Capability）の略です。</p>
     <table>
-      <tr><th>種類</th><th>形式</th><th>例</th></tr>
-      <tr><td>要件</td><td><code>REQ-&lt;CAP&gt;-NNN</code></td><td><code>REQ-MSG-001</code></td></tr>
-      <tr><td>正しさの性質</td><td><code>PROP-&lt;CAP&gt;-NNN</code></td><td>どんな入力でも成り立つべきこと</td></tr>
-      <tr><td>決定表</td><td><code>DT-&lt;CAP&gt;-NNN</code></td><td>条件の組み合わせで結果が決まる規則</td></tr>
-      <tr><td>非機能要件</td><td><code>NFR-NNN</code></td><td>遅延・可用性・規模の目標</td></tr>
+      <tr><th>種類</th><th>ID の形</th><th>何を書くか</th><th>テスト</th></tr>
+      <tr><td>要件</td><td><code>REQ-MSG-001</code></td><td>振る舞いと、Given / When / Then の例</td><td>例示テスト</td></tr>
+      <tr><td>決定表</td><td><code>DT-MSG-001</code></td><td>条件の組み合わせで結果が決まる規則</td><td>表駆動テスト（1 行が 1 ケース）</td></tr>
+      <tr><td>正しさの性質</td><td><code>PROP-MSG-001</code></td><td>どんな入力・順序でも成り立つべきこと</td><td>性質ベーステスト</td></tr>
+      <tr><td>非機能要件</td><td><code>NFR-003</code></td><td>遅延・可用性・規模の目標</td><td>負荷試験・監視</td></tr>
     </table>
-    <p>文は <a class="t" href="#g-ears">EARS</a> の型で書きます。例：「〈事象〉とき、システムは〈振る舞い〉しなければならない」。</p>
+    <p>要件の文は <a class="t" href="#g-ears">EARS</a> の型で書きます。例：「同じ <code>client_msg_id</code> で投稿されたとき、システムは既存のメッセージを返さなければならない」。</p>
   </section>
 
   <section class="s" id="stages">
@@ -133,11 +140,11 @@
   S3 --- C1
   S3 --- C2</pre>
     <div class="compare">
-      <div data-frag><h3>S1（MVP）</h3><p>東京の 1 リージョン・3 AZ。DB は writer 1 台と reader。大阪に災害復旧の控えを置く。</p></div>
+      <div data-frag><h3>S1（MVP）</h3><p>東京の 1 リージョン・3 <a class="t" href="#g-az">AZ</a>。DB は writer 1 台と reader。大阪に災害復旧の控え（<a class="t" href="#g-aurora-global-database">Aurora Global Database</a> の二次クラスタなど）を置く。</p></div>
       <div data-frag><h3>S2</h3><p>reader やキャッシュを増やし、検索などを専用の部品へ分ける。</p></div>
       <div data-frag><h3>S3</h3><p><a class="t" href="#g-cell">セル</a>の構成。スタック一式を複製し、テナントをセルに割り当てる。</p></div>
     </div>
-    <p>表の「S1 の規模」は、この S1 の段階で見込む行数や容量です。</p>
+    <p>どの段階で何を変えるか（利用者数の目安や移る条件）は、題材ごとに <code>architecture/README.md</code> の規模の表にあります。data-model の表にある「S1 の規模」の列は、この S1 の段階で見込む行数や容量です。</p>
   </section>
 
   <section class="s" id="stack">
@@ -214,11 +221,9 @@ CREATE POLICY tenant_isolation ON items
         </g>
       </svg>
     </figure>
-    <pre><code>0192 3e4f-8a1b-7c3d-9e2f-1a2b3c4d5e6f
-└── 時刻(48bit) ─┘ └ バージョン=7 ┘ └── ランダム ──┘</code></pre>
     <ul>
       <li>B-tree の索引の末尾に追記されるので、ランダムな UUIDv4 より書き込みが速い。</li>
-      <li>ID の範囲で時刻の範囲を表せるので、ID でパーティションを切れる。</li>
+      <li>ID の範囲で時刻の範囲を表せるので、ID の範囲で表をパーティション（月ごとなど）に分けられる。</li>
       <li>PostgreSQL 18 は <code>uuidv7()</code> を標準で持つ。</li>
     </ul>
     <div class="quiz" data-answer="3">
@@ -228,7 +233,7 @@ CREATE POLICY tenant_isolation ON items
         <button>UUIDv7 が時刻を含むから</button>
         <button>PostgreSQL は、分割の鍵を含まない一意の制約を、パーティションをまたいで張れないから</button>
       </div>
-      <p class="why">そのため、多くの題材で「UUIDv7 の ID の範囲で分割する」か「主キーに日付を含める」という形を取っています。</p>
+      <p class="why">PostgreSQL の一意の制約は、パーティションごとの索引で守られます。分割の鍵を含まない一意は、パーティションをまたいで確かめられません。そのため、多くの題材で「UUIDv7 の ID の範囲で分割する（主キーそのものが分割の鍵）」か「主キーに日付を含める」という形を取っています。</p>
     </div>
   </section>
 
@@ -242,8 +247,8 @@ CREATE POLICY tenant_isolation ON items
   Q -- "4 処理" --> W[Worker・Gateway]</pre>
     <ol>
       <li>業務の行と、送るべきイベントの行を、<strong>同じトランザクション</strong>で書く。</li>
-      <li>Relay が outbox を順に読み、キューや Pub/Sub に流す。</li>
-      <li>受け手は<strong>少なくとも 1 回</strong>届く前提で、重複を捨てる（冪等）。</li>
+      <li>Relay（outbox を読んで配る常駐の処理）が outbox を順に読み、キューや Pub/Sub に流す。流し終えた行には印を付ける。</li>
+      <li>Relay が流した直後に落ちると、同じイベントをもう一度流します。そのため受け手は<strong>少なくとも 1 回</strong>（重複あり）届く前提で、重複を捨てる（冪等）。</li>
     </ol>
     <p>配信の経路（Valkey など）が落ちても正本は失われず、クライアントは再接続のときに差分を取り直します。</p>
   </section>
@@ -303,7 +308,7 @@ CREATE POLICY tenant_isolation ON items
       <li>間違いは消さずに、逆の仕訳で打ち消す。いつ何が起きたかが全部残る。</li>
       <li>外の記録（決済の提供者、銀行）と毎日照らし合わせ、食い違いを見つける。</li>
     </ul>
-    <p class="hint">数字は説明のための例です。各題材の勘定科目は、その題材の ADR にあります。</p>
+    <p class="hint">借方（左）は資産の増加や負債の減少、貸方（右）は負債・収益の増加を書く側です。預かり金は「いずれ売り手に払う負債」なので、増えると貸方、払う先が決まると借方で減らします。数字は説明のための例です。各題材の勘定科目は、その題材の ADR にあります。</p>
   </section>
 
   <section class="s" id="fanout">
@@ -374,7 +379,7 @@ CREATE POLICY tenant_isolation ON items
     <div class="stepper">
       <ol>
         <li>データごとにデータの鍵を作って暗号化する。</li>
-        <li>データの鍵を、KMS が持つ鍵で暗号化して、データの隣に保存する。</li>
+        <li>データの鍵を、<a class="t" href="#g-kms">KMS</a> が持つ鍵で暗号化して、データの隣に保存する。KMS の鍵は KMS の外に出ない。</li>
         <li>読む時は、目的と理由を付けて KMS に復号を頼む。KMS の権限で読める範囲を絞る。</li>
         <li>運用者が読んだことは、書き換えられない監査ログ（前の行のハッシュを含めて鎖にする）に残す。</li>
       </ol>
@@ -383,7 +388,7 @@ CREATE POLICY tenant_isolation ON items
 
   <section class="s" id="flags">
     <h2>デプロイとリリースを分ける</h2>
-    <p>トランクベース開発で、<code>main</code> に毎日小さく入れます（ADR-0002）。未完成の機能は<strong>フィーチャーフラグの裏</strong>に置き、コードはデプロイしても、利用者には見せません。</p>
+    <p><a class="t" href="#g-trunk">トランクベース開発</a>で、<code>main</code> に毎日小さく入れます（<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0002-trunk-based-development.md">ADR-0002</a>）。作業のブランチは 2 日以内にマージします。未完成の機能は<strong>フィーチャーフラグの裏</strong>に置き、コードはデプロイしても、利用者には見せません。</p>
     <div class="stepper">
       <ol>
         <li>フラグを off のまま、コードを本番にデプロイする。</li>
@@ -422,6 +427,7 @@ CREATE POLICY tenant_isolation ON items
       <tr><td><code>||</code></td><td>ちょうど 1 件</td></tr>
       <tr><td><code>o{</code></td><td>0 件以上</td></tr>
       <tr><td><code>|{</code></td><td>1 件以上</td></tr>
+      <tr><td><code>}o</code> / <code>}|</code></td><td>左端に置いたときの「0 件以上」/「1 件以上」（向きが逆になる）</td></tr>
       <tr><td><code>PK</code> / <code>FK</code> / <code>UK</code></td><td>主キー / 外部キー / 一意</td></tr>
     </table>
     <p>図には主な列だけを描き、全部の列・索引・CHECK は、図の下の表の一覧に書いています。</p>
@@ -483,6 +489,10 @@ CREATE POLICY tenant_isolation ON items
       <dt id="g-token-bucket">トークンバケット</dt><dd>一定の速さで溜まるトークンを、要求ごとに 1 つ使う方式。溜まった分だけ一時の集中を許す。</dd>
       <dt id="g-envelope">封筒の暗号化</dt><dd>データをデータの鍵で暗号化し、データの鍵を KMS の鍵で暗号化して一緒に置く方式。envelope encryption。</dd>
       <dt id="g-az">AZ</dt><dd>Availability Zone。同じリージョンの中で、電源やネットワークが独立したデータセンターの群。</dd>
+      <dt id="g-madr">MADR</dt><dd>Markdown Architectural Decision Records。ADR を Markdown で書くための決まった型。このリポジトリは簡略にした型（<code>docs/templates/adr.md</code>）を使う。</dd>
+      <dt id="g-kms">KMS</dt><dd>Key Management Service。暗号の鍵を専用の装置の中に持ち、鍵を外に出さずに暗号化・復号をする AWS のサービス。誰が使えるかを権限で絞り、使った記録が残る。</dd>
+      <dt id="g-trunk">トランクベース開発</dt><dd>長く生きるブランチを <code>main</code> だけにし、短いブランチを小さく頻繁にマージする開発の進め方。</dd>
+      <dt id="g-flag">フィーチャーフラグ</dt><dd>コードを変えずに、機能の on と off を設定で切り替える仕組み。テナントや利用者の一部だけに on にできる。</dd>
       <dt id="g-aurora-global-database">Aurora Global Database</dt><dd>別のリージョンに読み取り用の複製を持つ Aurora の構成。災害のときに昇格させる。</dd>
     </dl>
   </section>
