@@ -341,5 +341,5 @@ DT-SYS-001（引数の検査）：
   - 試験の結果に添える「呼ばれた未実装の番号の一覧」の読み方を、conformance の手順に足す。
 - data-model：
   - `syscall_table` の行の形（4.2 の項目）を、カーネルの主な表として載せる。
-  - trap frame の形（x0〜x30、`sp_el0`、`elr_el1`、`spsr_el1`、`orig_x0`）を載せる。シグナルのフレーム（[signals.md](signals.md)）がこれを写す。
+  - trap frame の形（x0〜x30、`sp_el0`、`elr_el1`、`spsr_el1`、`tpidr_el0`、`orig_x0`。288 バイト）を載せる。シグナルのフレーム（[signals.md](signals.md)）がこれを写す。
   - `abi` の構造体の一覧と、正解の表のファイルの置き場所。

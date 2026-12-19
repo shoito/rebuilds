@@ -22,7 +22,7 @@ PM の方針（推奨の既定案で進め、法務の判断が要るところ�
 | 食い違い | 結論 | 直した文書 |
 | --- | --- | --- |
 | 試験の起動の引数の名前が `test=`（boot-and-platform）と `<os>.run=`（terminals-and-shell の初稿）に分かれていた | `test=` に揃えた。起動器が作る値で、起動の引数の表は boot-and-platform が持つため | [conformance-and-testing.md](conformance-and-testing.md)、[observability.md](observability.md)、[boot-and-platform.md](boot-and-platform.md) |
-| `TrapFrame` に `orig_x0` がなかった（288 バイト） | 中断したシステムコールの再開に要るので足した（296 バイト、16 バイトに揃えて 304 バイト） | [processes-and-scheduling.md](processes-and-scheduling.md)、[ADR-0043](../decisions/0043-register-save-and-context-switch.md) |
+| `TrapFrame` に `orig_x0` がなかった（288 バイト） | 中断したシステムコールの再開に要るので足した（288 バイト。`TPIDR_EL0` と合わせて名前のある項目の和。初めに 296 バイトと書いたのは計算の誤りで、データモデルの工程で直した） | [processes-and-scheduling.md](processes-and-scheduling.md)、[ADR-0043](../decisions/0043-register-save-and-context-switch.md) |
 | `AT_RANDOM` の出どころが virtio-rng と書かれていた | カーネルの乱数の生成器から出す（ADR-0123） | [processes-and-scheduling.md](processes-and-scheduling.md) |
 | `lock_order` の表で、`proc_tree` と `signal` を割り込みの処理で取らないとしていた | 端末の入力の割り込みが前面のグループにシグナルを送る（ADR-0091）ので、取ると改めた。順位は `tty`（210）より大きく、そのままでよい | [concurrency-and-smp.md](concurrency-and-smp.md) |
 | `rename` の全体のロックが `lock_order` の表になかった | 順位 105 で足した（ADR-0074） | [concurrency-and-smp.md](concurrency-and-smp.md) |
@@ -59,3 +59,13 @@ ADR と食い違うものは、ADR を書き換えずに [docs/open-decisions.md
 | CI の KVM の可否と、2 つの場の差 | E1-S3 の `ci-qemu-parity-poc` |
 | 適合の試験の集まり | E10-S1 の `conformance-suite-poc` |
 | Arm Architecture Reference Manual で確かめる値（break-before-make、ASID の幅、ESR の値、PAN と `ldtr`・`sttr`） | E1・E2 の実装の前に、Arm の手引きで確かめる。各領域の文書に「未検証」と書いてある |
+
+## 2026-12-19：データモデル
+
+[data-model.md](data-model.md) と [data-model/](data-model/on-disk-filesystem.md) の 11 ファイルを書いた（76 の表。ディスク 13、カーネル 52、ホスト 11）。ほかの題材の「データベースの表」は、この題材では、ディスクの上の形、カーネルの表、ホストのファイルの 3 つの置き場所に分けた。
+
+- **規約**：ディスクの上の整数はリトルエンディアン。検査の値は CRC32C で、ブロックの末尾に置く。inode の番号 n は inode の表の n × 256 バイト目で、番号 0 は使わない（data-model.md の 7 節の D-1〜D-6）。
+- **行の正本は元の場所に残す**：`lock_order`、`syscall_table`、ABI の正解の表、数の一覧、`limits` は、行を領域の文書に残し、data-model には形だけを書いた（D-13）。
+- **案の値**：魔法の数やバイトの位置など、領域の文書と ADR に書いていない形は「案」と書いた。実装の前に Dev が確かめる。
+- **直したもの**：`TrapFrame` の大きさ（288 バイト。統合で書いた 296 バイトは計算の誤り）、`TPIDR_EL0` の書き漏れ、ディレクトリの項目の長さ（4 の倍数）、ELF の上限（64 MiB）、ディスクの容量の上限（16 TiB）。どれも ADR の値に合わせた。
+- **Dev に回したもの**：ジャーナルの区画と取引の上限、切り詰めの目標の大きさの項目、CPU の数の上限、`need_resched` の持ち主、128 MiB の VM のバッファキャッシュ（[docs/open-decisions.md](../../../../docs/open-decisions.md) の DOC-039〜043）。
