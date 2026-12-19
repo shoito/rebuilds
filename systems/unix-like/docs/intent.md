@@ -111,8 +111,24 @@ S1 の判定（E14）で、次をすべて満たす。
 | # | 問い | 関係する設計 | 承認を止める spec |
 | --- | --- | --- | --- |
 | L1 | 商標：「UNIX」（The Open Group の登録商標）、「POSIX」（IEEE の商標）を、設計の文書・資料・OS の表示（`uname` など）でどこまで使えるか。「UNIX 系」「POSIX に沿う」という説明の書き方の可否 | AGENTS.md の名前の規則、userland-and-libc の領域（`uname`） | `uname`、ログインの表示、配布のイメージの名前の spec |
-| L2 | 著作権とライセンス：GPL の OS（Linux など）のコードを、設計の参考に読んでよい範囲（読んだ人が書くことの扱い、清浄な部屋の手順が要るか）。Linux のシステムコールの番号・構造体の形（ABI）を、Linux の UAPI の見出しのファイルから写すことと、文書から書き起こすことの違い。試験の道具（GPL の適合の試験の集まり）を、試験の場で動かし、結果を公開することの扱い | ADR-0005、conformance-and-testing の領域、AGENTS.md の本家の実装の規則 | システムコールの番号の表、差分の試験、適合の試験の spec |
-| L3 | 配布するイメージの第三者のライセンス：ディスクのイメージに入れる musl（MIT）と、試験の道具のバイナリの、表示と同梱の義務 | userland-and-libc、delivery の領域 | イメージの配布の spec |
+| L2 | 著作権とライセンス：GPL の OS（Linux など）のコードを、設計の参考に読んでよい範囲（読んだ人が書くことの扱い、清浄な部屋の手順が要るか）。Linux のシステムコールの番号・構造体の形（ABI）を、Linux の UAPI の見出しのファイルから写すことと、文書から書き起こすことの違い。試験の道具（GPL の適合の試験の集まり）を、試験の場で動かし、結果を公開することの扱い。システムコールの番号と `errno` の値を、どこから書き起こすか（Linux の UAPI、musl の表、Linux の上で測る。推奨は musl を元にして測って確かめる形。musl の値も元は Linux）。構造体の形を Linux の上で測る手順（ADR-0052）。GPL か二重のライセンスの Devicetree のバインディングの文書を、仕様書と同じに読んでよいか。Linux のカーネルを差分の試験の比べる相手として動かすこと | ADR-0005、conformance-and-testing の領域、AGENTS.md の本家の実装の規則 | システムコールの番号の表、差分の試験、適合の試験の spec |
+| L3 | 配布するイメージの第三者のライセンス：ディスクのイメージに入れる musl（MIT）と、試験の道具のバイナリの、表示と同梱の義務。`NOTICE` の形。試験の道具のバイナリを配るか（推奨：結論まで配らない） | userland-and-libc、delivery の領域 | イメージの配布の spec |
+
+### PM の判断待ち
+
+範囲の判断。選択肢と推奨は、それぞれの領域の文書と ADR にある（2026-12-19 の統合で集めた。[design-log.md](architecture/design-log.md)）。
+
+| # | 問い | 推奨 | 置き場所 |
+| --- | --- | --- | --- |
+| P1 | S1 の権限の範囲：全部 uid 0、資格と検査を全部作り試験は一般の利用者に降りる、ログインまで作る | 2 つ目 | [ADR-0122](decisions/0122-s1-credentials-and-file-permissions.md) |
+| P2 | 疑似端末を S1 に入れるか | S2。適合の試験の端末のまとまりが届かなければ見直す | [ADR-0090](decisions/0090-single-console-tty-and-no-pty-in-s1.md) |
+| P3 | シェルの制御の構文（`if`・`for`・`while`・`case`、`$(...)`）を S1 に入れるか | S1 の後半 | [ADR-0093](decisions/0093-shell-grammar-subset-and-job-control.md) |
+| P4 | シンボリックリンクと FIFO を S1 に入れるか | シンボリックリンクは入れる。FIFO は S2 | [filesystem.md](architecture/filesystem.md) |
+| P5 | 投機の実行の副チャネルと、配置を乱数でずらすこと（KASLR・ASLR）を S1 の外にするか | 外す | [ADR-0120](decisions/0120-s1-hardening-baseline.md) |
+| P6 | ネットワーク（S2）を自前で作るか、既存の crate を使うか | 自前。予定が詰まれば既存の crate | [networking.md](architecture/networking.md) |
+| P7 | 起動器のバイナリと、配るイメージの署名 | 起動器は配らずソースからビルドしてもらう。イメージの署名は S1 では付けない | [delivery.md](architecture/delivery.md) |
+| P8 | CI を公開のリポジトリで回すか | 公開（費用 0）。私的なら月約 67 ドルの見込み | [capacity.md](architecture/capacity.md) |
+| P9 | `#!` のスクリプトをカーネルで扱うか、リアルタイムシグナルの待ち行列を S1 に入れるか | どちらも S1 では扱わない | [processes-and-scheduling.md](architecture/processes-and-scheduling.md)、[signals.md](architecture/signals.md) |
 
 ### 選定・計測で決めるもの（法務以外）
 
@@ -122,6 +138,7 @@ S1 の判定（E14）で、次をすべて満たす。
 - 適合の試験の集まり（どの試験の集まりの、どの部分を対象にするか）と、Linux との差分の試験の比べ方：E10 の前の `conformance-suite-poc`（[ADR-0010](decisions/0010-verification-strategy.md)）。
 - ファイルシステムのブロックの大きさ、ジャーナルの大きさ、inode の数の既定：E5 の `fs-journal-poc`（[ADR-0008](decisions/0008-own-filesystem-with-metadata-journal.md)）。
 - macOS の対象のバージョン（Virtualization.framework の機能の差）：E1。
+- Virtualization.framework のメモリの下限（NFR-008 の 128 MiB が成り立つか）、virtio-blk がフラッシュを出すか、署名の要件：`vz-devicetree-poc`（[capacity.md](architecture/capacity.md)、[ADR-0083](decisions/0083-virtio-blk-flush-and-request-ordering.md)）。
 
 ## 出典
 

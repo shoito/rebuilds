@@ -168,7 +168,7 @@ sequenceDiagram
 
 ### 4.4 レジスタの保存とコンテキストの切り替え（ADR-0043）
 
-- **例外の入口**：EL0 からの例外（システムコール、割り込み、フォルト）で、汎用のレジスタ x0〜x30、`SP_EL0`、`ELR_EL1`、`SPSR_EL1`、`TPIDR_EL0` を、カーネルのスタックの上端の `TrapFrame`（288 バイト）に保存する。
+- **例外の入口**：EL0 からの例外（システムコール、割り込み、フォルト）で、汎用のレジスタ x0〜x30、`SP_EL0`、`ELR_EL1`、`SPSR_EL1`、`TPIDR_EL0` と、中断したシステムコールの再開のための最初の x0（`orig_x0`。[syscalls-and-abi.md](syscalls-and-abi.md)）を、カーネルのスタックの上端の `TrapFrame`（296 バイト。16 バイトに揃えて 304 バイトを取る）に保存する。
 - **切り替え**：`switch(from, to)` は呼び出し先保存のレジスタ（x19〜x29、x30、`sp`）だけを `Context` に保存して戻す。待ち行列のロックを持ったまま呼び、切り替えた先の最初の処理（`finish_switch`）で外す。
 - **浮動小数点・SIMD**：q0〜q31、`FPCR`、`FPSR`（520 バイト）は、ユーザーのプロセスを切り替えるときに毎回保存し、戻す。遅らせる方式（使ったときに例外で保存する）は、計測で必要になったら S3 で検討する。
 - **カーネルは浮動小数点・SIMD のレジスタを使わない**。使うと、例外の入口のたびに保存が要る。コンパイラが `memcpy` などで SIMD のレジスタを使わないよう、ビルドの対象の設定で止める（ADR-0001 との関係は 10 節）。
@@ -221,7 +221,7 @@ ELF の検査の決まり（REQ-PROC-013）：
 
 - `ET_DYN` は基点 `0x0000_0040_0000_0000` に置く（配置を乱数でずらすかは security の領域）。
 - セグメントは exec のときに全部読み、0 で埋めたページに写す。BSS は 0 のまま。読み込みの失敗はこの段で `EIO` になり、走り出した後のフォルトで読み込みの失敗が起きない。
-- 最初のスタックには、文字列（`argv`、`envp`、`AT_EXECFN`）、`AT_RANDOM` の 16 バイト（virtio-rng から）、補助の情報（`AT_PHDR`、`AT_PHENT`、`AT_PHNUM`、`AT_PAGESZ`=4096、`AT_ENTRY`、`AT_UID`・`AT_EUID`・`AT_GID`・`AT_EGID`、`AT_SECURE`=0、`AT_HWCAP`、`AT_RANDOM`、`AT_EXECFN`、`AT_NULL`）、`envp`、`argv`、`argc` を上から置き、番地を 16 バイトに揃える。
+- 最初のスタックには、文字列（`argv`、`envp`、`AT_EXECFN`）、`AT_RANDOM` の 16 バイト（カーネルの乱数の生成器から。ADR-0123）、補助の情報（`AT_PHDR`、`AT_PHENT`、`AT_PHNUM`、`AT_PAGESZ`=4096、`AT_ENTRY`、`AT_UID`・`AT_EUID`・`AT_GID`・`AT_EGID`、`AT_SECURE`=0、`AT_HWCAP`、`AT_RANDOM`、`AT_EXECFN`、`AT_NULL`）、`envp`、`argv`、`argc` を上から置き、番地を 16 バイトに揃える。
 - 戻れない点の後で失敗したら（S1 ではページテーブルの予備が尽きたときだけ）、そのプロセスに `SIGKILL` を送る。
 
 **exit。**
@@ -375,7 +375,7 @@ sequenceDiagram
 | E3-S4 | ELF の解析の crate と execve（ADR-0042） | REQ-PROC-004・005・013 |
 | E3-S5 | exit・wait4、孤児の付け替え、ゾンビの回収 | REQ-PROC-006・007・008、PROP-PROC-002・003 |
 | E3-S6 | 眠りと起こし（ADR-0041）、パイプの溜め（ADR-0044） | REQ-PROC-010・011・012、PROP-PROC-005・006、DT-PROC-002・003 |
-| E3-S7（新） | 1 回りの速さの計測（E14-S2 と合わせる） | REQ-PROC-015 |
+| E3-S7（新） | 1 回りの速さの計測（E14-S3 の計測の道具と合わせる） | REQ-PROC-015 |
 
 ## 10. 未解決の問い
 
@@ -391,4 +391,4 @@ sequenceDiagram
 - quality.md の 2.2.3 の説明のある差の候補：`PT_INTERP` の ELF に `ENOEXEC`、`wait4` の `rusage` の多くの項目が 0、`#!` のスクリプトをカーネルで扱わない（決まったら）。
 - runbooks の 2 節の上限：プロセスの数 1024、PID 32767、`ARG_MAX` 128 KiB、ELF 64 MiB、時間の割り当て 10 ms、パイプ 64 KiB・`PIPE_BUF` 4096。
 - runbooks の 4 節：長い負荷の試験で「同じ印で 60 秒以上眠る」記録やゾンビの溜まりが出たときの調べ方（眠っている印と、最後に起こした者を記録から引く）。
-- data-model：`Process` と `Task` の項目（4.1 の表）、`TrapFrame`（288 バイト）と `Context` の形、待ちの印の桶、パイプの溜めの形。
+- data-model：`Process` と `Task` の項目（4.1 の表）、`TrapFrame`（296 バイト、`orig_x0` を含む）と `Context` の形、待ちの印の桶、パイプの溜めの形。

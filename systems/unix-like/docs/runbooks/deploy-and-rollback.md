@@ -21,13 +21,17 @@
 3. ディスクの形のバージョン：前のバージョンから変わったか。変わったなら、前のバージョンのディスクのイメージを読めるか（移行の道具があるか）を確かめる。
 4. 再現できるビルド：同じソースから、同じカーネルのイメージのハッシュになる（NFR-013）。
 5. 第三者のライセンスの表示：イメージに入れた musl と試験の道具の表示が揃っている（法務の L3 の結論に従う）。
+6. 2 つの場の設定（[delivery](../architecture/delivery.md) の 7.1 節）：`targets/vz.toml` のディスクの同期の方式が `full`、`targets/qemu.toml` が `cache=unsafe` でない。どちらにも virtio-rng の装置がある（ないと `getrandom` が眠り続ける。[security](../architecture/security.md)）。
+7. `manifest.json`：全部のファイルの SHA-256 と `build_id` が入っている。基本のイメージと試験のイメージのハッシュ、musl のバージョンを記録する（[userland-and-libc](../architecture/userland-and-libc.md)）。
+8. `kernel.elf` を保管した：リリースは無期限に保管し、クラッシュの記録の `build_id` から引ける（REQ-DEL-006、PROP-DEL-003）。
+9. 計測の前の確認：手元の Mac を電源につなぎ、ほかの重い処理を止め、ディスクの同期の方式が `full` である（[capacity](../architecture/capacity.md) の 4.2 節）。
 
 ## 対処
 
 リリース：
 
-1. カーネルのイメージ、ディスクのイメージ、起動器に同じバージョンの番号を付ける。
-2. リリースの記録に、確認の 1〜5 の結果、既知の不具合、ディスクの形のバージョン、前のバージョンに戻す方法を書く。
+1. リリースの状態の表（[delivery](../architecture/delivery.md) の 5.3 節。`Candidate` → `HostVerified` → `Approved` → `Released`）の順で進める。カーネルのイメージ、ディスクのイメージ、起動器に同じバージョンの番号を付ける。
+2. リリースの記録に、確認の 1〜9 の結果、既知の不具合、ディスクの形のバージョン、前のバージョンに戻す方法を書く。
 3. 人（Ops）がリリースを判定する。エージェントは判定しない。
 
 取り下げと切り戻し：

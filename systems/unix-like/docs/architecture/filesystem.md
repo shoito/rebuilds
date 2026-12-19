@@ -182,6 +182,7 @@ S1 のマウントは、起動のときにカーネルが決めた 3 つだけ�
 | `/proc/self` | 呼んだプロセスの番号のディレクトリへのリンク（シンボリックリンクを持たない間は、呼んだプロセスのディレクトリそのもの） | 試験の道具 |
 | `/proc/<pid>/stat` | 番号、名前、状態の 1 文字、親、プロセスグループ、セッション（Linux の書式の最初の 8 個。残りは 0） | `ps`（[userland-and-libc.md](userland-and-libc.md)） |
 | `/proc/<pid>/cmdline` | 引数を NUL でつないだもの | `ps` |
+| `/proc/counters` | カーネルの数の一覧（[observability.md](observability.md)、ADR-0142） | 長い負荷の試験、計測の道具 |
 | `/proc/meminfo` | `MemTotal`・`MemFree` の 2 行 | 長い負荷の試験（[conformance-and-testing.md](conformance-and-testing.md)）、[observability.md](observability.md) |
 
 ## 5. ディスクの形
@@ -499,7 +500,7 @@ stateDiagram-v2
 | PROP-FS-007 | バッファの状態は DT-FS-002 にない遷移をしない | ホストの性質ベーステスト（状態の遷移の関数を表と照らす） |
 | PROP-FS-008 | どんなディスクの像を上げても、形の crate はパニックせず、エラーか読み出し専用を返す | ホストのファジング（cargo-fuzz）、夜ごと |
 | PROP-FS-009 | 確定していない取引で解放したブロックは、その取引の確定まで割り当てない | 割り当ての関数の性質ベーステスト。電源断の注入で PROP-FS-002 が破れないこと |
-| PROP-FS-010 | 1 つのパイプに、ほかの書き手と同時に `PIPE_BUF` 以下で書いたデータは、読み手の側で混ざらない | VM のシステムコールの試験（4 コア、書き手 4 つ） |
+| PROP-FS-010 | 欠番。同じ性質を [processes-and-scheduling.md](processes-and-scheduling.md) の PROP-PROC-006 にまとめた（溜めの容量と原子性は ADR-0044 が決める） | — |
 
 ### 12.2 決定表
 
@@ -522,7 +523,7 @@ stateDiagram-v2
 | E5-S3 | バッファキャッシュの状態の決定表、書き込みの関数の型、virtio-blk との接続とフラッシュ | REQ-FS-004・007、PROP-FS-007、DT-FS-002 |
 | E5-S4 | VFS の 3 つの表、パスの解決、マウントの表、`*at` の系列 | REQ-FS-010、DT-FS-003 |
 | E5-S5 | 起動のときの再生と軽い検査、孤児の一覧、読み出し専用 | REQ-FS-005・011、DT-FS-001 |
-| E5-S6 | `devfs`・パイプ・最小の `/proc` | REQ-FS-012、PROP-FS-010 |
+| E5-S6 | `devfs`・パイプ・最小の `/proc` | REQ-FS-012、PROP-PROC-006 |
 
 ## 14. 未解決の問い
 
@@ -531,7 +532,7 @@ stateDiagram-v2
 | シンボリックリンクを S1 に入れるか（[quality.md](../quality.md) の 2.2.3 の表にない） | (a) S1 に入れる（`symlinkat`・`readlinkat`・解決で `SYMLOOP_MAX` 40）、(b) S2 | (a)。形と解決の小さな追加で、試験の集まりとシェルの道具が頼ることが多い | PM（範囲） |
 | FIFO（`mkfifo`）を S1 に入れるか | (a) S1、(b) S2 | (b)。パイプの仕組みを使い回せるが、適合の対象の表にない | PM（範囲） |
 | フラッシュを持たない装置で上げるか | (a) 記録を出して上げる、(b) 読み出し専用、(c) 上げない | (a)。Virtualization.framework で印がないと開発が止まるため。`vz-devicetree-poc` の結果で見直す | Dev |
-| パイプの持ち主の領域 | [README.md](README.md) の 7 節で processes-and-scheduling と filesystem の両方にパイプがある | この文書がファイルとしての振る舞い（容量、原子性、`EPIPE`）を、processes-and-scheduling が眠りと起こしを持つ | Dev（テックリード） |
+| パイプの持ち主の領域 | 解決（2026-12-19 の統合）：溜めの容量・原子性・眠りと起こしは processes-and-scheduling（ADR-0044）、記述子と VFS の物としての面は filesystem（ADR-0074）。[design-log.md](design-log.md) | — | — |
 | ジャーナルの取引を 1 つずつにするか、輪にして重ねるか | (a) 1 つずつ（ADR-0071）、(b) 輪のジャーナル | (a)。NFR-007 の計測で詰まったら (b) を S3 で検討 | Dev |
 
 ## 15. quality.md・runbooks・data-model への項目

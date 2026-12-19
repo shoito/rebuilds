@@ -317,7 +317,7 @@ sequenceDiagram
 | Story | 内容 | 要件 |
 | --- | --- | --- |
 | E7-S1 | 行の規律の crate（ホスト）、端末の物、`/dev/console`、`termios` と端末の `ioctl` | REQ-TTY-001〜003、REQ-TTY-005、REQ-TTY-006、DT-TTY-001、PROP-TTY-001、PROP-TTY-002、ADR-0090、ADR-0091 |
-| E7-S1b（新） | 制御する端末、前面のグループ、背面の読み書きの制御（E8-S4 の後） | REQ-TTY-004、DT-TTY-002 |
+| E7-S7（新） | 制御する端末、前面のグループ、背面の読み書きの制御（E8-S4 の後） | REQ-TTY-004、DT-TTY-002 |
 | E7-S3 | init（Setup、回収、シェルの動かし直し、PowerOff）と TestRun | REQ-TTY-007、REQ-TTY-008、ADR-0092 |
 | E7-S4 | シェルの文法、組み込み、ジョブの制御 | REQ-TTY-009、REQ-TTY-010、ADR-0093 |
 | E1-S7 | 試験の結果の受け渡しと電源の切断（init の TestRun の側を担う） | REQ-TTY-008 |

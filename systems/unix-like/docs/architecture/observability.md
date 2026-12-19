@@ -170,7 +170,7 @@ sequenceDiagram
 - 100 ms でほかのコアが止まらなければ、`klog` を奪わずに、リングを通さない出力（下）で記録を出す。止まらなかったコアの番号を記録する。
 - 出力の道筋：コンソールの非常の書き込み（`EMERG_WRITE`）があればそれを、なければ送信のキューの専用の記述子を待ち合わせで使う（[devices-and-drivers.md](devices-and-drivers.md) の 6.1 節）。どちらもロックを取らない。
 - 二重のパニック：コアごとの「パニックの深さ」を見て、2 回目なら 1 行（`panic: double fault pc=...`）だけを出して `wfi` で止まる。3 回目は何も出さずに止まる。
-- 試験の時（起動器が起動の引数に試験の引数を入れたとき。引数の名前は [boot-and-platform.md](boot-and-platform.md) の `test=` と [terminals-and-shell.md](terminals-and-shell.md) の `<os>.run=` で揃っていない）は、記録を出した後に `SYSTEM_OFF` を呼び、起動器が早く終われるようにする。試験の結果の形（失敗の符号）は [conformance-and-testing.md](conformance-and-testing.md) で決める。ふつうの起動では `wfi` で止まり、QEMU の gdb で調べられるようにする。
+- 試験の時（起動器が起動の引数に試験の引数を入れたとき。引数の名前は [boot-and-platform.md](boot-and-platform.md) の `test=`）は、記録を出した後に `SYSTEM_OFF` を呼び、起動器が早く終われるようにする。試験の結果の形（失敗の符号）は [conformance-and-testing.md](conformance-and-testing.md) で決める。ふつうの起動では `wfi` で止まり、QEMU の gdb で調べられるようにする。
 
 ### 5.3 クラッシュの記録の書式
 

@@ -136,14 +136,15 @@ sequenceDiagram
 | 順位 | 名前 | 種類 | 守るもの | 割り込みの処理で取る | 同じ種類を 2 つ取るとき | 領域 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 100 | `mount` | 眠る | マウントの表 | いいえ | 取らない | filesystem |
+| 105 | `rename` | 眠る | ディレクトリを移す `rename` の全体（祖先の検査と移動を 1 つずつにする） | いいえ | 取らない | filesystem（ADR-0074） |
 | 110 | `inode` | 眠る | inode の中身 | いいえ | inode の番号の小さい順。`rename` の 2 つのディレクトリの扱いは filesystem の領域で決める | filesystem |
 | 120 | `mm` | 眠る | アドレスの空間（領域の表、ページテーブル） | いいえ | 取らない（fork は親だけを取り、子はまだほかから見えない） | memory |
 | 130 | `buffer` | 眠る | 1 つのブロックの写し | いいえ | ブロックの番号の小さい順 | filesystem |
 | 200 | `pipe` | スピン | パイプの溜め、読み手と書き手の数 | いいえ | 取らない | processes-and-scheduling |
 | 210 | `tty` | スピン | 行の規律の溜め、前面のプロセスグループ | はい（入力の割り込み） | 取らない | terminals-and-shell |
 | 220 | `fd_table` | スピン | プロセスのファイルの表 | いいえ | 取らない | filesystem |
-| 230 | `proc_tree` | スピン | PID の表、親子の木 | いいえ | — | processes-and-scheduling |
-| 240 | `signal` | スピン | 1 つのプロセスのシグナルの設定と保留 | いいえ | 取らない（グループへ送るときは 1 つずつ） | signals |
+| 230 | `proc_tree` | スピン | PID の表、親子の木 | はい（端末の入力の割り込みが前面のグループを引く。ADR-0091） | — | processes-and-scheduling |
+| 240 | `signal` | スピン | 1 つのプロセスのシグナルの設定と保留 | はい（端末の入力の割り込みが `SIGINT` などを送る。ADR-0091） | 取らない（グループへ送るときは 1 つずつ） | signals |
 | 300 | `journal` | スピン | ジャーナルの状態（取引の数、確定の中か） | いいえ | — | filesystem |
 | 310 | `bcache` | スピン | バッファキャッシュの索引 | いいえ | — | filesystem |
 | 320 | `virtqueue` | スピン | 1 つの仮想キュー | はい | 取らない | devices-and-drivers |

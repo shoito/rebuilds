@@ -73,7 +73,7 @@
 
 | NFR | 測り方 | 回数と集計 | 判定 |
 | --- | --- | --- | --- |
-| NFR-001 起動の時間 | 起動器が `start` を呼んだ時刻から、コンソールに決まった印（init がプロンプトの前に 1 行出す `<os>-ready`）が出た時刻まで | 100 回、VM を毎回作り直す。p95 | 2 秒以内 |
+| NFR-001 起動の時間 | 起動器が `start` を呼んだ時刻から、コンソールにシェルのプロンプト `<os>$ `（[terminals-and-shell.md](terminals-and-shell.md) の REQ-TTY-009）が出た時刻まで | 100 回、VM を毎回作り直す。p95 | 2 秒以内 |
 | NFR-006 何もしないシステムコール | `getppid` を 10 万回回した時間 ÷ 10 万を 1 標本とし、31 標本 | p50 | 1 µs 未満 |
 | NFR-006 fork と exec と exit と wait の 1 回り | 静的な小さな ELF（`/bin/true`）を fork・exec し、`wait4` で回収するまでを 1 回とし、1000 回 | p50 | 1 ms 未満 |
 | NFR-007 書き込みの速さ | 256 MiB を 1 MiB ずつ `write` して `fsync` が返るまで。ファイルは毎回新しく作る。ディスクのイメージの同期の方式は `full` | 10 回。中央値 | 100 MB/s 以上 |
@@ -117,8 +117,8 @@ gantt
   EL と MMU とデバイスツリーの解析 : a2, after a1, 50ms
   物理メモリと記録のリング : a3, after a2, 50ms
   PCI の列挙と virtio の初期化 : a4, after a3, 150ms
-  副のコアの起動 : a5, after a4, 50ms
-  ジャーナルの再生と整合の検査 : a6, after a5, 200ms
+  ジャーナルの再生と整合の検査 : a5, after a4, 200ms
+  副のコアの起動 : a6, after a5, 50ms
   section ユーザー
   init とシェルの起動 : a7, after a6, 100ms
   section 余裕
@@ -131,8 +131,8 @@ gantt
 | EL と MMU とデバイスツリーの解析 | 50 ms | 見積もり |
 | 物理メモリと記録のリング | 50 ms | 512 MiB のページごとの情報（2 MiB）を埋める時間を含む |
 | PCI の列挙と virtio の初期化 | 150 ms | 見積もり。装置の数（コンソール、ブロック、乱数）による |
-| 副のコアの起動 | 50 ms | 1 つにつき数 ms の見込み（未計測）。待ちの上限は 500 ms（[concurrency-and-smp.md](concurrency-and-smp.md)） |
 | ジャーナルの再生と整合の検査 | 200 ms | ジャーナルが空のとき。再生があるときは filesystem の領域で上限を決める |
+| 副のコアの起動 | 50 ms | 1 つにつき数 ms の見込み（未計測）。待ちの上限は 500 ms（[concurrency-and-smp.md](concurrency-and-smp.md)） |
 | init とシェル | 100 ms | exec 2 回と、端末の設定 |
 | 余裕 | 1000 ms | 未計測の区間が多いため、半分を余裕に取る |
 
@@ -182,6 +182,7 @@ S1 の上限の既定値。カーネルのソースの 1 つの表（`limits`）
 | パイプの溜め | 64 KiB（使い過ぎのとき 4 KiB） | ADR-0044 | 眠るか `EAGAIN` |
 | `PIPE_BUF` | 4096 | ADR-0044 | — |
 | 副のコアの起動の待ち | 500 ms | concurrency-and-smp | そのコアなしで続ける |
+| スピンロックの見張り | 1 秒 | concurrency-and-smp | 回り続けたロックと持ち主を記録する（デバッグのビルド） |
 | ファイルの記述子の数、パスの長さ、ジャーナルの大きさ、バッファキャッシュ | filesystem の領域で決める | filesystem | — |
 | 起動器の時間の上限 | 120 秒 | ADR-0012 | 終了の符号 124 |
 | PR ごとの CI の時間の上限 | 10 分 | NFR-010 | 失敗 |

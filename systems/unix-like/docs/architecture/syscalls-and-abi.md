@@ -13,7 +13,7 @@
 
 | ADR | 決定 |
 | --- | --- |
-| [0050](../decisions/0050-syscall-table-row-shape.md) | `syscall_table` の 1 行に、番号・名前・引数の種類・状態・中断のときの扱い・Linux との違いの注・試験の ID を書く。表から、入口の振り分けと、状態の一覧の文書と、試験の有無の検査を作る。知らない旗のビットは `EINVAL` |
+| [0050](../decisions/0050-syscall-table-row-shape.md) | `syscall_table` の 1 行に、番号・名前・引数の種類・状態・中断のときの扱い・返しうる `errno` の一覧・Linux との違いの注・試験の ID を書く。表から、入口の振り分けと、状態の一覧の文書と、試験の有無の検査を作る。知らない旗のビットは `EINVAL` |
 | [0051](../decisions/0051-internal-error-type-and-errno-mapping.md) | カーネルの中の失敗は 1 つの型 `KError` で表し、境界でだけ `-errno` に写す。再開の印（`Restart*`）は内部だけのもので、ユーザーに漏らさない |
 | [0052](../decisions/0052-abi-struct-layout-golden-table.md) | 受け渡しの構造体は `abi` の crate に `#[repr(C)]` で書き、大きさと各項目の位置を、Linux の上で測った正解の表と照らす。カーネルの中の表現とは境界で変換する |
 | [0053](../decisions/0053-partial-copy-results.md) | 読み書きの途中で `EFAULT` になったときは、1 バイトでも写したら写した数を返し、1 バイトも写せなければ `EFAULT` を返す |

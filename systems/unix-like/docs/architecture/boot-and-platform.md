@@ -298,7 +298,7 @@ NFR-001 の 2 秒の内訳（予算）は [capacity.md](capacity.md) の 4.4 節
 | PCI の列挙と virtio の初期化 | `boot.stage=7 begin` | `boot.stage=8 end`（GICv3 とタイマーを含む） |
 | ジャーナルの再生と整合の検査 | `boot.stage=9 begin` | `boot.stage=9 end` |
 | 副のコアの起動 | `boot.stage=10 begin` | `boot.stage=10 end` |
-| init とシェル | `boot.stage=11 begin` | コンソールの `<os>-ready`（capacity.md の 4.2 節の測り方） |
+| init とシェル | `boot.stage=11 begin` | コンソールのプロンプト `<os>$ `（capacity.md の 4.2 節の測り方） |
 
 capacity.md の図は、副のコアの起動をファイルシステムの前に置いている。この文書の段の順序（4.1 節）はファイルシステム（段 9）が先で、副のコア（段 10）が後である。区間の大きさは変わらないが、順序はこの文書の 4.1 節を正とし、食い違いを報告する。
 ### 7.1 例：4 コア、512 MiB の VM の起動
@@ -393,7 +393,6 @@ capacity.md の図は、副のコアの起動をファイルシステムの前�
 - 実時間の元：起動の引数で起動器が時刻を渡すか、PL031 のドライバを作るか。PL031 は QEMU にもある（QEMU の文書は RTC の型を明記していない）。ADR-0003 は「PCI の上の virtio に限る」としているので、PL031 を使うなら ADR-0003 の例外として書く必要がある。推奨は、起動の引数（`time=<UNIX 秒>`）で渡すこと（装置を増やさない）。[syscalls-and-abi.md](syscalls-and-abi.md) と合わせて決める。
 - `reboot` の扱い：起動器が `SYSTEM_RESET` を受けて同じ設定でもう一度起動するか、終わるか。ADR-0012 は電源の切断だけを決めている。推奨は S1 では「終わる」（終了の符号は ADR-0012 の決まりに足す）。
 - Virtualization.framework が副のコアを PSCI の外で先に起こしているか（`ALREADY_ON` が返るか）。`vz-devicetree-poc` で確かめる。
-- 試験の引数の名前：この文書は `test=`、[terminals-and-shell.md](terminals-and-shell.md) は `<os>.run=` を使っていて揃っていない（[conformance-and-testing.md](conformance-and-testing.md) の 10.2 節も指摘）。推奨は 1 つにすること。どちらに揃えるかを Dev（テックリード）が決める。
 - 直接の写像の基点（`0xffff_0000_0000_0000`）と、カーネルのイメージの置き場所（`0xffff_ffff_8000_0000`）の組み合わせを [memory.md](memory.md) と合わせる。
 
 ## 14. quality.md・runbooks・data-model への項目

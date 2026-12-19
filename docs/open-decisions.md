@@ -232,6 +232,15 @@
 | PM-025 | Coinbase | 注文ごとの公開の配信（level3 に当たるもの）を出すか（P12） | MVP では出さない | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
 | PM-026 | Coinbase | 本番で入出金の見張り（canary）を回すか（P13） | 回す。mainnet で見張りのウォレットとの間に最小の額を動かす | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
 | PM-027 | Coinbase | 領域の文書で置いた本システムの既定の値（累計 300 万円/24h、ウォーム 2%、CS 80 口座/日、注文の最大の数量、API の段、在庫の目標、スプレッド、損失の止め、自動の停止の閾値）をいつ誰と合意するか（P14） | 開発の既定として使い、GA の前に財務・Ops・セキュリティと合意する | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
+| PM-028 | UNIX 系 OS | S1 の権限の範囲（全部 uid 0 / 資格と検査を全部作る / ログインまで）（P1） | 資格と検査を全部作り、試験は一般の利用者に降りる | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-029 | UNIX 系 OS | 疑似端末を S1 に入れるか（P2） | S2。適合の試験の端末のまとまりが届かなければ見直す | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-030 | UNIX 系 OS | シェルの制御の構文を S1 に入れるか（P3） | S1 の後半 | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-031 | UNIX 系 OS | シンボリックリンクと FIFO を S1 に入れるか（P4） | シンボリックリンクは入れる。FIFO は S2 | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-032 | UNIX 系 OS | 投機の実行の副チャネルと KASLR・ASLR を S1 の外にするか（P5） | 外す | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-033 | UNIX 系 OS | ネットワーク（S2）を自前で作るか、既存の crate を使うか（P6） | 自前。予定が詰まれば既存の crate | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-034 | UNIX 系 OS | 起動器のバイナリを配るか、配るイメージに署名するか（P7） | 起動器はソースからビルドしてもらう。イメージの署名は S1 では付けない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-035 | UNIX 系 OS | CI を公開のリポジトリで回すか（P8） | 公開（費用 0） | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-036 | UNIX 系 OS | `#!` のスクリプトとリアルタイムシグナルの待ち行列を S1 に入れるか（P9） | どちらも S1 では扱わない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -273,6 +282,10 @@
 | DOC-032 | GitHub | [data-model.md](../systems/github/docs/architecture/data-model.md) の ER 図（`repository_checksums` と `pull_requests` の線） | 関係の名前は「has one」「0 or 1」なのに、多重度は `\|\|--o{`（0 以上）になっている。資料の ER 図は名前に合わせて `\|\|--\|\|`・`\|\|--o\|` に直した。文書の側をどちらに合わせるかが決まっていない | Dev | 待ち |
 | DOC-033 | Slack | [architecture/README.md](../systems/slack/docs/architecture/README.md) の NFR の表（対応ブラウザ）と 242 行、[client.md](../systems/slack/docs/architecture/client.md) の 13 節 | NFR の表は「モバイルアプリの下限は iOS 17。Web は Safari 26 以降」と書くが、ネイティブアプリは作らない設計で、同じファイルの 242 行と client.md は「Safari 17 以上」。資料は Safari 17 のまま | Dev | 待ち |
 | DOC-034 | Dropbox | [ADR-0005](../systems/dropbox/docs/decisions/0005-namespace-journal-and-cursors.md)・[ADR-0023](../systems/dropbox/docs/decisions/0023-tree-listing-snapshot-and-journal-retention.md)、[ADR-0029](../systems/dropbox/docs/decisions/0029-revision-and-placement-retention.md) の Context | ADR-0005 と ADR-0023 はジャーナルを「92 日の分割で落とす（カーソルの有効は 90 日）」とする。ADR-0029 の Context は「ジャーナルは 90 日で落とす」と書く。資料は 92 日のまま | Dev | 待ち |
+| DOC-035 | UNIX 系 OS | [ADR-0001](../systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md)、[ADR-0150](../systems/unix-like/docs/decisions/0150-toolchain-pinning-and-reproducible-build.md) | ADR-0001 はビルドの対象を `aarch64-unknown-none` とする。ADR-0043 はカーネルで浮動小数点・SIMD を使わないとし、ADR-0150 は `aarch64-unknown-none-softfloat` を選んだ | Dev | 待ち |
+| DOC-036 | UNIX 系 OS | [ADR-0008](../systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md)、[ADR-0071](../systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md) | ADR-0008 の確定の順序には、(5) 本来の場所への書き込みと (6) ジャーナルを空にする、の間にフラッシュがない。ADR-0071 はそこにフラッシュを足した | Dev | 待ち |
+| DOC-037 | UNIX 系 OS | [ADR-0011](../systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md)、[memory.md](../systems/unix-like/docs/architecture/memory.md) の DT-MEM-001 | ADR-0011 は写しの関数の中のフォルトを「通常の処理を試して、だめなら `EFAULT`」とする。DT-MEM-001 はメモリ不足のときは `EFAULT` にせず `SIGKILL` にする | Dev | 待ち |
+| DOC-038 | UNIX 系 OS | [filesystem.md](../systems/unix-like/docs/architecture/filesystem.md) 3 節、[ADR-0083](../systems/unix-like/docs/decisions/0083-virtio-blk-flush-and-request-ordering.md) | フラッシュを出さない装置について、filesystem.md は「書き込みの完了を安定とみなす」とし、ADR-0083 は読み出し専用で上げる | Dev | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

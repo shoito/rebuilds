@@ -165,6 +165,13 @@ sequenceDiagram
 | システムコールの ABI | POSIX は決めない。OS ごとに違う | Linux の AArch64 の ABI の一部に合わせる | 既存の試験の ELF を動かし、Linux と比べるため（ADR-0005） |
 | ファイルシステムの形 | OS ごとに違う（ext4、UFS、APFS など） | 自前の形とメタデータのジャーナル | 落ちても壊れない約束を、ホストで大量に試験するため（ADR-0008） |
 | スレッド | POSIX のスレッドは多くの OS が持つ | S1 では持たない（S2） | 正しさを確かめやすい形から始めるため（ADR-0007） |
+| 旗の引数の知らないビット | Linux は一部のシステムコールで無視するとされる（未検証） | `EINVAL`。Linux が無視すると差分の試験で確かめたものだけ、表の注に書いて合わせる | 黙って無視すると、試験の道具が別の場所で失敗するため（[ADR-0050](../decisions/0050-syscall-table-row-shape.md)、[syscalls-and-abi.md](syscalls-and-abi.md)） |
+| コアのファイル | 多くの OS は、既定の動作がコアのファイルを書くシグナルで、コアのファイルを書き、終了の状態にコアの印を立てる | 書かない。印も立てない | 利用者のプロセスは QEMU の gdb の接続で調べる。カーネルのクラッシュの記録とは別のもの（[ADR-0061](../decisions/0061-signal-delivery-point-and-order.md)、[signals.md](signals.md)） |
+| 端末 | 多くの OS は複数の端末と疑似端末を持つ | S1 は virtio のコンソールの 1 つ（`/dev/console`）だけ。疑似端末は S2 | S1 の論点の外（[ADR-0090](../decisions/0090-single-console-tty-and-no-pty-in-s1.md)、[terminals-and-shell.md](terminals-and-shell.md)） |
+| atime | POSIX は読むたびに更新の印を付ける | atime が mtime・ctime より古いか、24 時間より古いときだけ更新する（Linux の relatime と同じ規則） | 読むたびにメタデータの取引を作らない（[ADR-0074](../decisions/0074-vfs-objects-mounts-and-pipes.md)、[filesystem.md](filesystem.md)） |
+| `mount` | 多くの OS は `mount(2)` を持つ | S1 は起動のときに決めた 3 つ（`/`・`/dev`・`/proc`）だけ。`mount(2)` は `EPERM` | S1 の論点の外。S2 で virtio-fs と合わせて決める（[ADR-0074](../decisions/0074-vfs-objects-mounts-and-pipes.md)、[filesystem.md](filesystem.md)） |
+| ファイルの大きさの上限 | ext4 などは TiB の単位 | 約 4 GiB（二重の間接まで）。超える書き込みは `EFBIG` | エクステントは S3（[ADR-0070](../decisions/0070-on-disk-layout-and-format-version.md)、[filesystem.md](filesystem.md)） |
+| `uname` の値 | Linux は `sysname` に自分の名前を返す | `sysname` は `<os>`（最終の値は法務の確認待ち：L1）、`release` はカーネルのバージョン、`version` はビルドの識別。`machine` は Linux と同じ `aarch64` | 本家の名前を使わない（[userland-and-libc.md](userland-and-libc.md) の 7 節） |
 
 ## 2. 規模の段階
 
@@ -206,7 +213,7 @@ OS の「規模」は、利用者の数ではなく、扱うハードウェア�
 | NFR-010 | 確認ループの速さ | PR ごとの CI の試験 10 分以内、試験の不安定の率 0.5% 未満 | ADR-0010 |
 | NFR-011 | 失敗の手がかり | パニック・試験の失敗のときに、記録のリングとクラッシュの記録（レジスタ、呼び出しの経路、最後のログ）がコンソールとファイルに残る割合 100% | observability の領域 |
 | NFR-012 | 2 つの場で動く | 同じイメージが Virtualization.framework と QEMU の両方で起動し、対象の試験に合格する | ADR-0004 |
-| NFR-013 | 再現できるビルド | 同じソースと同じツールチェーンから、同じカーネルのイメージ（ハッシュが一致） | delivery の領域 |
+| NFR-013 | 再現できるビルド | 同じソースと同じツールチェーンから、同じカーネルのイメージとディスクのイメージ（ハッシュが一致） | delivery の領域（PROP-DEL-001）。ディスクのイメージは userland-and-libc の REQ-USER-005 |
 
 ## 4. 技術スタック
 
@@ -258,7 +265,7 @@ OS の「規模」は、利用者の数ではなく、扱うハードウェア�
 - **GPL のコードの扱い。** 読んでよい範囲は L2 の結論まで決まらない。それまでは文書と仕様だけから書く。
 - **エミュレーションの遅さ。** CI の QEMU がエミュレーションになると、試験が 10 分に収まらないおそれがある。`ci-qemu-parity-poc` で計測する。
 
-決めた経緯（日付ごとの「決定」の記録）はここに溜めず、design-log.md（工程 3 で作る）に書く。
+決めた経緯（日付ごとの「決定」の記録）はここに溜めず、[design-log.md](design-log.md) に書く。
 
 ## 7. 領域の文書
 
@@ -268,10 +275,10 @@ OS の「規模」は、利用者の数ではなく、扱うハードウェア�
 | --- | --- | --- | --- |
 | `boot-and-platform.md` | イメージの見出し、EL、最初の MMU、デバイスツリー、GICv3、汎用タイマー、PSCI、副のコア、電源の切断 | 0002、0003、0012、0020〜0029 | E1 |
 | `memory.md` | 物理のページの割り当て、ページごとの情報、カーネルのヒープ、ページテーブル、領域の表、ページの不在、コピーオンライト、TLB の消去 | 0006、0030〜0039 | E2 |
-| `processes-and-scheduling.md` | プロセスの表と状態の決定表、fork・exec・exit・wait、ELF の読み込み、待ち行列、コンテキストの切り替え、眠りと起こし、パイプ | 0007、0040〜0049 | E3 |
+| `processes-and-scheduling.md` | プロセスの表と状態の決定表、fork・exec・exit・wait、ELF の読み込み、待ち行列、コンテキストの切り替え、眠りと起こし、パイプの溜め（容量と眠りと起こし。ADR-0044） | 0007、0040〜0049 | E3 |
 | `syscalls-and-abi.md` | 呼び出しの形、`syscall_table`、構造体の境界の変換、`errno`、ユーザーのメモリの読み書き | 0005、0011、0050〜0059 | E4 |
 | `signals.md` | シグナルの状態、送る・届ける・ハンドラの呼び出しと `rt_sigreturn`、既定の動作、プロセスグループとセッション、ジョブの制御 | 0060〜0069 | E8 |
-| `filesystem.md` | VFS、ファイルの記述子とファイルの表、パスの解決、ディスクの形、inode、ディレクトリ、ジャーナル、再生と整合の検査、バッファキャッシュ、`devfs`、パイプのファイル | 0008、0070〜0079 | E5 |
+| `filesystem.md` | VFS、ファイルの記述子とファイルの表、パスの解決、ディスクの形、inode、ディレクトリ、ジャーナル、再生と整合の検査、バッファキャッシュ、`devfs`、パイプのファイルとしての面（記述子と VFS の物。ADR-0074） | 0008、0070〜0079 | E5 |
 | `devices-and-drivers.md` | PCI の列挙、virtio の共通の部分と仮想キュー、コンソール・ブロック・乱数のドライバ、割り込みの割り当て | 0003、0080〜0089 | E6 |
 | `terminals-and-shell.md` | 端末の行の規律、`termios`、前面のプロセスグループ、init、シェル（パイプ、リダイレクト、ジョブ） | 0090〜0099 | E7 |
 | `concurrency-and-smp.md` | 副のコアの準備、コアごとの情報、スピンロックと眠るロック、`lock_order` の表と検査、割り込みとの関係、他のコアの TLB の消去 | 0009、0100〜0109 | E9 |

@@ -355,7 +355,7 @@ PR ごとの段と時間の予算は [capacity.md](capacity.md) の 7.1 節を�
 | E1-S3 `ci-qemu-parity-poc` | QEMU のバージョンの固定、`-cpu`、KVM の可否、7.2 節の QEMU の列 | REQ-DEL-002・003 |
 | E1-S8（新） ビルドと再現の仕組み | 4 節、`rust-toolchain.toml`、`kernel.ld`、2 回のビルドの比べ | REQ-DEL-001・002・006、PROP-DEL-001・003 |
 | E1-S9（新） CI の段 | 8 節、設定の検査、識別子の検査 | REQ-DEL-003・007・008、DT-DEL-003 |
-| E14-S3（新） 最初のリリース | 5 節の成果物と目録、リリースの状態 | REQ-DEL-004・005・009、DT-DEL-001・002、PROP-DEL-002 |
+| E14-S5（新） 最初のリリース | 5 節の成果物と目録、リリースの状態 | REQ-DEL-004・005・009、DT-DEL-001・002、PROP-DEL-002 |
 
 ## 15. 未解決の問い
 
@@ -373,4 +373,4 @@ PR ごとの段と時間の予算は [capacity.md](capacity.md) の 7.1 節を�
 - runbooks/kernel-panic-triage.md：「確認」の 1 に、`build_id` から `kernel.elf` を引いてシンボルに変換する手順を足す。
 - runbooks/README.md の SLI：夜ごとの再現できるビルドの比べの合格の率（目標 100%）を足す。
 - data-model：`manifest.json` の項目、`targets/*.toml` の項目、リリースの状態の表。
-- roadmap.md：E1-S8・E1-S9・E14-S3 の追加（14 節）。
+- roadmap.md：E1-S8・E1-S9・E14-S5 の追加（14 節）。
