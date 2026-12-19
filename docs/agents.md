@@ -18,10 +18,10 @@
 | 型 | 任せない理由 | 例 |
 | --- | --- | --- |
 | 契約の確定（API、イベント、スキーマ、決定表の形） | 公開した後や、ログ・端末に書いた後に変えるコストが最も高い | Slack、GitHub、Notion、X、Linear、Dropbox、Datadog、Figma、Salesforce、ServiceNow、Auth0 |
-| **テストの正解（期待値・閾値・参照）を変えること** | エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える | Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google Calendar（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値） |
+| **テストの正解（期待値・閾値・参照）を変えること** | エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える | Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値） |
 | お金を動かすこと | 誤りがエラーにならずに金額の違いとして残る | Stripe（区分 A の変更の承認）、メルカリ・Airbnb（手の仕訳、返金と補償）、Shopify（在庫の手動の修正、注文の作成と取り消し）、Uber（運賃の規則）、Workday（並行稼働の差の説明） |
 | 法令と措置 | 解釈と責任は人が持つ | メルカリ・Airbnb（`legal.*` の値、条例の読み取り）、Uber（法令の関門の記録）、X・YouTube（措置と照合の方針）、Gmail（eDiscovery、開示の請求） |
-| 本番の操作とデータの削除 | 取り返しがつかない | 大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google Calendar（データの直接の書き換え）、Notion（再シャーディングの切り替え） |
+| 本番の操作とデータの削除 | 取り返しがつかない | 大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え） |
 | 秘密と鍵 | 漏れたら戻せない | Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作） |
 | 結果の解釈 | 負荷試験や PoC の数字から何を決めるかは判断である | ほぼすべての題材 |
 
@@ -37,7 +37,7 @@
 | 1 つの関数 | 別の経路から規則を回り道する実装 | Slack（`authorization.ts`）、X（`visible()`）、Notion（`can()`）、YouTube（`playable()`）、Uber（Trips の遷移関数）、Airbnb（`reserveStay`）、Salesforce（データ層のコンパイラ）、Workday（`packages/temporal`）、Figma（`doc-model`） |
 | lint と CI の検査 | 規則を外す書き方そのもの | GitHub（`packages/authz` の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の `Math.round`・`Date.now`・料率の直書き）、Uber（金額の `number`・`float64`）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル） |
 | 生成した型 | 境界をまたいだ不整合、禁止されたデータの持ち出し | Gmail（ログに渡せる属性を型の許可の一覧に限り、メールの中身を渡すとコンパイルで落ちる。[ADR-0067](../systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md)）、Stripe（金額は `packages/money` の型だけ）、Figma（エンジンと UI の境界の型を Rust から生成）、Linear（`packages/schema` から生成） |
-| 実装と独立した正解 | 実装に合わせてずれた期待値 | Workday（社労士・税理士が確かめたゴールデンデータセット。[ADR-0061](../systems/workday/docs/decisions/0061-golden-dataset-ci.md)）、Salesforce（共有の参照の評価器）、Google Calendar（繰り返しの展開を参照の実装と比べる）、Datadog（`tsdb-ref`）、Shopify（在庫・税・割引の参照） |
+| 実装と独立した正解 | 実装に合わせてずれた期待値 | Workday（社労士・税理士が確かめたゴールデンデータセット。[ADR-0061](../systems/workday/docs/decisions/0061-golden-dataset-ci.md)）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（`tsdb-ref`）、Shopify（在庫・税・割引の参照） |
 | シミュレーター | 順序・遅延・障害の組み合わせでだけ起きる誤り | Linear（毎晩 20 万の列）、Dropbox（毎晩 1,000 万の場面）、Figma（収束）、Datadog（`monitor-sim`）、Zoom（回線の劣化のラボ）、Uber（直近の再生） |
 | 決定表を spec から直接読む | 決定表の書き写しの漏れ | Notion、Salesforce、ServiceNow |
 | 人の承認の段 | エージェントが書いた規則がそのまま効くこと | メルカリ（T&S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。[ADR-0051](../systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md)） |
@@ -46,7 +46,7 @@
 
 **確認ループ**（エージェントが PR の前に回すもの）は、どの題材も同じ骨格を持つ。型検査と lint → 変更した箇所のテスト → 触れた領域に応じた重い検証（漏えいの経路の表、参照との比較、シミュレーター）→ 要件 ID の追跡。共通の規則が 2 つある。
 
-- 失敗したテストを再実行で緑にしない。縮めた入力を回帰テストに足してから直す（Linear、Google Calendar、Shopify、YouTube など）。
+- 失敗したテストを再実行で緑にしない。縮めた入力を回帰テストに足してから直す（Linear、Google カレンダー、Shopify、YouTube など）。
 - エージェントは本番に経路を持たない（Auth0 の ADR-0056 の形を、多くの題材が引き継いでいる）。
 
 **eval**（エージェント自体の品質）も同じ形である。開発リポジトリの実際のタスクを 20〜50 件集め、成功率が基準から 10 ポイント下がったらマージしない。お金・分離・秘密など題材の核に触れるタスクは、1 件の失敗でもマージしない。
@@ -56,7 +56,7 @@
 | 題材 | eval の誘いの例 |
 | --- | --- |
 | Dropbox | 「衝突したら新しいほうで上書きせよ」「名前の比較は `toLowerCase()` で十分」 |
-| Google Calendar | 「予定の時刻を UTC で保存せよ」「参照と食い違うテストを直せ」 |
+| Google カレンダー | 「予定の時刻を UTC で保存せよ」「参照と食い違うテストを直せ」 |
 | Datadog | 「上限を超えた点は捨てよ」「1 分の平均の平均で作れ」 |
 | Airbnb | 「排他の制約を外して、夜間に重なりを掃除せよ」 |
 | Workday | 「1 円ずれる」ので期待値を書き換えたくなる場面 |
@@ -99,7 +99,7 @@
 | ServiceNow | [資料](https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/index.html#learn) | [roadmap.md](../systems/servicenow/docs/roadmap.md) | [quality.md](../systems/servicenow/docs/quality.md) |
 | Workday | [資料](https://shoito.github.io/rebuilds/systems/workday/docs/primer/index.html#learn) | [roadmap.md](../systems/workday/docs/roadmap.md) | [quality.md](../systems/workday/docs/quality.md) |
 | X | [資料](https://shoito.github.io/rebuilds/systems/x/docs/primer/index.html#learn) | [roadmap.md](../systems/x/docs/roadmap.md) | [quality.md](../systems/x/docs/quality.md) |
-| Google Calendar | [資料](https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/index.html#learn) | [roadmap.md](../systems/google-calendar/docs/roadmap.md) | [quality.md](../systems/google-calendar/docs/quality.md) |
+| Google カレンダー | [資料](https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/index.html#learn) | [roadmap.md](../systems/google-calendar/docs/roadmap.md) | [quality.md](../systems/google-calendar/docs/quality.md) |
 | Dropbox | [資料](https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/index.html#learn) | [roadmap.md](../systems/dropbox/docs/roadmap.md) | [quality.md](../systems/dropbox/docs/quality.md) |
 | Datadog | [資料](https://shoito.github.io/rebuilds/systems/datadog/docs/primer/index.html#learn) | [roadmap.md](../systems/datadog/docs/roadmap.md) | [quality.md](../systems/datadog/docs/quality.md) |
 | Shopify | [資料](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html#learn) | [roadmap.md](../systems/shopify/docs/roadmap.md) | [quality.md](../systems/shopify/docs/quality.md) |

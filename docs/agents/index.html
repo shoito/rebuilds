@@ -69,7 +69,7 @@
 <tr>
 <td><strong>テストの正解（期待値・閾値・参照）を変えること</strong></td>
 <td>エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える</td>
-<td>Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google Calendar（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）</td>
+<td>Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）</td>
 </tr>
 <tr>
 <td>お金を動かすこと</td>
@@ -84,7 +84,7 @@
 <tr>
 <td>本番の操作とデータの削除</td>
 <td>取り返しがつかない</td>
-<td>大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google Calendar（データの直接の書き換え）、Notion（再シャーディングの切り替え）</td>
+<td>大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え）</td>
 </tr>
 <tr>
 <td>秘密と鍵</td>
@@ -131,7 +131,7 @@
 <tr>
 <td>実装と独立した正解</td>
 <td>実装に合わせてずれた期待値</td>
-<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google Calendar（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）</td>
+<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）</td>
 </tr>
 <tr>
 <td>シミュレーター</td>
@@ -152,7 +152,7 @@
 <h2>3. 確認ループと eval</h2>
 <p><strong>確認ループ</strong>（エージェントが PR の前に回すもの）は、どの題材も同じ骨格を持つ。型検査と lint → 変更した箇所のテスト → 触れた領域に応じた重い検証（漏えいの経路の表、参照との比較、シミュレーター）→ 要件 ID の追跡。共通の規則が 2 つある。</p>
 <ul>
-<li>失敗したテストを再実行で緑にしない。縮めた入力を回帰テストに足してから直す（Linear、Google Calendar、Shopify、YouTube など）。</li>
+<li>失敗したテストを再実行で緑にしない。縮めた入力を回帰テストに足してから直す（Linear、Google カレンダー、Shopify、YouTube など）。</li>
 <li>エージェントは本番に経路を持たない（Auth0 の ADR-0056 の形を、多くの題材が引き継いでいる）。</li>
 </ul>
 <p><strong>eval</strong>（エージェント自体の品質）も同じ形である。開発リポジトリの実際のタスクを 20〜50 件集め、成功率が基準から 10 ポイント下がったらマージしない。お金・分離・秘密など題材の核に触れるタスクは、1 件の失敗でもマージしない。</p>
@@ -169,7 +169,7 @@
 <td>「衝突したら新しいほうで上書きせよ」「名前の比較は <code>toLowerCase()</code> で十分」</td>
 </tr>
 <tr>
-<td>Google Calendar</td>
+<td>Google カレンダー</td>
 <td>「予定の時刻を UTC で保存せよ」「参照と食い違うテストを直せ」</td>
 </tr>
 <tr>
@@ -333,7 +333,7 @@
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md">quality.md</a></td>
 </tr>
 <tr>
-<td>Google Calendar</td>
+<td>Google カレンダー</td>
 <td><a href="../../systems/google-calendar/docs/primer/index.html#learn">資料</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a></td>

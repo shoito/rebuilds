@@ -13,12 +13,12 @@
 | 道筋 | 順 | 身につくこと |
 | --- | --- | --- |
 | はじめの一歩 | Slack → Stripe → GitHub | outbox と配信、冪等と台帳、権限とイベントの配信。どの題材にも出る土台 |
-| お金 | Stripe → Mercari → Airbnb → Shopify → Coinbase | 複式簿記の台帳、預かりと決着、結果の分からない決済、売り越しの防止、顧客の資産の分別管理と鍵 |
-| 共同編集と同期 | Figma → Notion → Linear → Dropbox → Google Calendar | 権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン |
+| お金 | Stripe → メルカリ → Airbnb → Shopify → Coinbase | 複式簿記の台帳、預かりと決着、結果の分からない決済、売り越しの防止、顧客の資産の分別管理と鍵 |
+| 共同編集と同期 | Figma → Notion → Linear → Dropbox → Google カレンダー | 権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン |
 | 大量のイベント | X → Datadog → YouTube | ファンアウト、数の集計、時系列の保存、取り込みの割り当て、配信 |
 | 業務のプラットフォーム | Salesforce → ServiceNow → Workday | メタデータ駆動、ワークフローと SLA、有効日付、給与の計算 |
 | リアルタイムと位置 | Slack → Zoom → Uber | 常時の接続、メディアの中継、位置の索引とマッチング |
-| 信頼と安全 | Auth0 → Gmail → X → Mercari | 認証と攻撃の防御、送信者の認証と迷惑メール、モデレーション、不正 |
+| 信頼と安全 | Auth0 → Gmail → X → メルカリ | 認証と攻撃の防御、送信者の認証と迷惑メール、モデレーション、不正 |
 
 ## ロールから探す
 
@@ -54,7 +54,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | 題材 | 何が難しいか | 入口 |
 | --- | --- | --- |
 | **Stripe**（最初に読む） | 勘定科目、熱い口座の分割 | [資料](https://shoito.github.io/rebuilds/systems/stripe/docs/primer/index.html#ledger)・[ADR-0003](../systems/stripe/docs/decisions/0003-double-entry-ledger.md)・[ADR-0016](../systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md) |
-| Mercari | 預かりと売上金、ポイントのロット | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#escrow)・[ADR-0003](../systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md)・[ADR-0039](../systems/mercari/docs/decisions/0039-points-as-separate-lot-accounts.md) |
+| メルカリ | 預かりと売上金、ポイントのロット | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#escrow)・[ADR-0003](../systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md)・[ADR-0039](../systems/mercari/docs/decisions/0039-points-as-separate-lot-accounts.md) |
 | Airbnb | 予約ごとの預かりの決着、為替 | [資料](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#money)・[ADR-0005](../systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md)・[ADR-0046](../systems/airbnb/docs/decisions/0046-chart-of-accounts-and-journal-types.md) |
 | Shopify | 在庫の移動の台帳 | [ADR-0023](../systems/shopify/docs/decisions/0023-inventory-movements-ledger-and-reconciliation.md) |
 | Uber・YouTube | 精算と照合、収益の分配と丸め | [Uber ADR-0025](../systems/uber/docs/decisions/0025-ledger-settlement-and-reconciliation.md)・[YouTube ADR-0057](../systems/youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md) |
@@ -68,7 +68,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | 題材 | 何が難しいか | 入口 |
 | --- | --- | --- |
 | **Stripe**（最初に読む） | 結果が分からない状態、3DS の待ち | [資料](https://shoito.github.io/rebuilds/systems/stripe/docs/primer/index.html#payment-intent)・[ADR-0010](../systems/stripe/docs/decisions/0010-payment-intent-state-machine.md) |
-| Mercari | 取引の期限、自動の完了 | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#states)・[ADR-0002](../systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md) |
+| メルカリ | 取引の期限、自動の完了 | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#states)・[ADR-0002](../systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md) |
 | Airbnb | 予約、仮押さえ、リクエストの期限 | [ADR-0004](../systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md) |
 | Shopify | チェックアウトと注文の一意 | [ADR-0005](../systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md) |
 | ServiceNow | インシデント・変更・問題の過程 | [資料](https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/index.html#change)・[ADR-0022](../systems/servicenow/docs/decisions/0022-process-state-machines.md) |
@@ -83,7 +83,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | 題材 | 何が難しいか | 入口 |
 | --- | --- | --- |
 | **Shopify**（最初に読む） | フラッシュセールの在庫、行の分割 | [資料](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html#hot-rows)・[ADR-0004](../systems/shopify/docs/decisions/0004-inventory-reservation-model.md)・[ADR-0020](../systems/shopify/docs/decisions/0020-inventory-slot-counters-and-reservation-sweep.md) |
-| Mercari | 一品の購入、集中する出品 | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#single-purchase)・[ADR-0026](../systems/mercari/docs/decisions/0026-hot-listing-purchase-admission.md) |
+| メルカリ | 一品の購入、集中する出品 | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#single-purchase)・[ADR-0026](../systems/mercari/docs/decisions/0026-hot-listing-purchase-admission.md) |
 | Airbnb | 日付の範囲の排他の制約 | [資料](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#exclusion)・[ADR-0002](../systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md)・[ADR-0036](../systems/airbnb/docs/decisions/0036-hot-date-admission-and-hold-limits.md) |
 | Stripe | 熱い口座 | [ADR-0016](../systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md) |
 
@@ -96,7 +96,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | **X**（最初に読む） | 書く時と読む時の混ぜ方、有名人 | [資料](https://shoito.github.io/rebuilds/systems/x/docs/primer/index.html#fanout)・[ADR-0003](../systems/x/docs/decisions/0003-timeline-fanout-hybrid.md)・[ADR-0015](../systems/x/docs/decisions/0015-fanout-pipeline-and-burst-control.md) |
 | Slack | チャンネルへの常時の接続での配信 | [資料](https://shoito.github.io/rebuilds/systems/slack/docs/primer/index.html#realtime)・[ADR-0003](../systems/slack/docs/decisions/0003-redis-pubsub-for-fanout.md) |
 | YouTube | ライブのチャット、登録の通知の間隔 | [ADR-0032](../systems/youtube/docs/decisions/0032-chat-sequencer-and-batched-fanout.md)・[ADR-0054](../systems/youtube/docs/decisions/0054-notification-fanout-pacing-and-coalescing.md) |
-| GitHub・Figma・Mercari | 通知、在席、保存した検索の通知 | [GitHub ADR-0016](../systems/github/docs/decisions/0016-notification-fanout.md)・[Figma ADR-0011](../systems/figma/docs/decisions/0011-presence-and-fan-out.md)・[Mercari ADR-0064](../systems/mercari/docs/decisions/0064-fanout-batching-quiet-hours-and-caps.md) |
+| GitHub・Figma・メルカリ | 通知、在席、保存した検索の通知 | [GitHub ADR-0016](../systems/github/docs/decisions/0016-notification-fanout.md)・[Figma ADR-0011](../systems/figma/docs/decisions/0011-presence-and-fan-out.md)・[メルカリ ADR-0064](../systems/mercari/docs/decisions/0064-fanout-batching-quiet-hours-and-caps.md) |
 
 ### 共同編集と同期
 
@@ -108,7 +108,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Notion | テキストの CRDT とサーバーが決める構造 | [資料](https://shoito.github.io/rebuilds/systems/notion/docs/primer/index.html#text-crdt)・[ADR-0010](../systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md) |
 | Linear | ローカルファースト、同期 ID と差分 | [資料](https://shoito.github.io/rebuilds/systems/linear/docs/primer/index.html#localfirst)・[ADR-0002](../systems/linear/docs/decisions/0002-sync-model.md)・[ADR-0007](../systems/linear/docs/decisions/0007-sync-actions-and-range-proof-deltas.md) |
 | Dropbox | 3 つの木とファイルの衝突 | [資料](https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/index.html#sync)・[ADR-0006](../systems/dropbox/docs/decisions/0006-sync-conflict-model.md) |
-| Google Calendar・Gmail | 変更の記録と同期のトークン、JMAP と IMAP | [Google Calendar ADR-0005](../systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md)・[Gmail ADR-0006](../systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md) |
+| Google カレンダー・Gmail | 変更の記録と同期のトークン、JMAP と IMAP | [Google カレンダー ADR-0005](../systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md)・[Gmail ADR-0006](../systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md) |
 
 ### 時間
 
@@ -117,7 +117,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | 題材 | 何が難しいか | 入口 |
 | --- | --- | --- |
 | **Workday**（有効日付） | 過去と未来の訂正、取消 | [資料](https://shoito.github.io/rebuilds/systems/workday/docs/primer/index.html#effective)・[ADR-0002](../systems/workday/docs/decisions/0002-effective-dated-data-model.md) |
-| **Google Calendar**（繰り返しとタイムゾーン） | 繰り返しの展開、例外、夏時間 | [資料](https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/index.html#recurrence)・[ADR-0003](../systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md)・[ADR-0008](../systems/google-calendar/docs/decisions/0008-recurrence-expansion-semantics.md) |
+| **Google カレンダー**（繰り返しとタイムゾーン） | 繰り返しの展開、例外、夏時間 | [資料](https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/index.html#recurrence)・[ADR-0003](../systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md)・[ADR-0008](../systems/google-calendar/docs/decisions/0008-recurrence-expansion-semantics.md) |
 | Airbnb | 物件の現地の日付、tz の更新 | [ADR-0019](../systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md) |
 | ServiceNow | 業務時間での SLA の計時 | [資料](https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/index.html#sla) |
 
@@ -162,7 +162,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | --- | --- | --- |
 | **GitHub**（最初に読む） | コード検索と権限の絞り込み | [ADR-0014](../systems/github/docs/decisions/0014-code-search-engine.md)・[ADR-0015](../systems/github/docs/decisions/0015-search-permission-filtering.md) |
 | Dropbox・Notion・Salesforce | 共有の権限での絞り込み | [Dropbox ADR-0034](../systems/dropbox/docs/decisions/0034-search-index-and-permission-filter.md)・[Notion ADR-0023](../systems/notion/docs/decisions/0023-search-engine-and-permission-filtering.md)・[Salesforce ADR-0032](../systems/salesforce/docs/decisions/0032-search-permission-post-filter.md) |
-| Mercari・X | 日本語の解析 | [Mercari ADR-0018](../systems/mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md)・[X ADR-0025](../systems/x/docs/decisions/0025-search-engine-and-japanese-analysis.md) |
+| メルカリ・X | 日本語の解析 | [メルカリ ADR-0018](../systems/mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md)・[X ADR-0025](../systems/x/docs/decisions/0025-search-engine-and-japanese-analysis.md) |
 | Airbnb | 日付の範囲の空室で絞る 2 段の検索 | [資料](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#search)・[ADR-0003](../systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md) |
 
 ### 鍵、金庫、監査ログ
@@ -174,7 +174,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | **Workday**（最初に読む） | マイナンバーの金庫、目的で縛る API、ハッシュの鎖の監査ログ | [資料](https://shoito.github.io/rebuilds/systems/workday/docs/primer/index.html#mynumber)・[ADR-0046](../systems/workday/docs/decisions/0046-purpose-bound-vault-api-and-access-log.md)・[ADR-0048](../systems/workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md) |
 | Stripe | カード情報の金庫と鍵の階層 | [資料](https://shoito.github.io/rebuilds/systems/stripe/docs/primer/index.html#pci)・[ADR-0019](../systems/stripe/docs/decisions/0019-vault-encryption-and-key-hierarchy.md) |
 | Auth0 | 署名の鍵の階層と入れ替え | [資料](https://shoito.github.io/rebuilds/systems/auth0/docs/primer/index.html#keys)・[ADR-0045](../systems/auth0/docs/decisions/0045-kms-key-hierarchy.md)・[ADR-0046](../systems/auth0/docs/decisions/0046-signing-key-lifecycle.md) |
-| Mercari・Airbnb | 住所の金庫、運用者の開示と監査 | [Mercari ADR-0070](../systems/mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md)・[Airbnb ADR-0074](../systems/airbnb/docs/decisions/0074-operator-access-reveal-and-audit-chain.md) |
+| メルカリ・Airbnb | 住所の金庫、運用者の開示と監査 | [メルカリ ADR-0070](../systems/mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md)・[Airbnb ADR-0074](../systems/airbnb/docs/decisions/0074-operator-access-reveal-and-audit-chain.md) |
 | Zoom | エンドツーエンドの暗号化 | [資料](https://shoito.github.io/rebuilds/systems/zoom/docs/primer/index.html#e2ee)・[ADR-0004](../systems/zoom/docs/decisions/0004-encryption-and-e2ee.md) |
 | Coinbase | コールドの鍵の分け方、署名の方針の決定表、承認者の鍵 | [資料](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html#signing)・[ADR-0034](../systems/coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md)・[ADR-0035](../systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md)・[ADR-0036](../systems/coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md) |
 
@@ -197,7 +197,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | --- | --- | --- |
 | **Gmail**（最初に読む） | 迷惑メールの選別と通信の秘密 | [資料](https://shoito.github.io/rebuilds/systems/gmail/docs/primer/index.html#filtering)・[ADR-0008](../systems/gmail/docs/decisions/0008-spam-pipeline-boundary-and-secrecy.md) |
 | X・YouTube | 措置のモデル、スパムとボット、年齢と子ども | [X ADR-0038](../systems/x/docs/decisions/0038-moderation-action-model.md)・[X ADR-0040](../systems/x/docs/decisions/0040-spam-and-bot-defense.md)・[YouTube ADR-0052](../systems/youtube/docs/decisions/0052-moderation-actions-age-kids-and-promotion.md) |
-| Mercari・Airbnb | T&S の段と ML の境界 | [Mercari ADR-0009](../systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md)・[Airbnb ADR-0009](../systems/airbnb/docs/decisions/0009-trust-and-safety-and-ml-boundary.md) |
+| メルカリ・Airbnb | T&S の段と ML の境界 | [メルカリ ADR-0009](../systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md)・[Airbnb ADR-0009](../systems/airbnb/docs/decisions/0009-trust-and-safety-and-ml-boundary.md) |
 | Stripe | 不正の規則のエンジン | [ADR-0021](../systems/stripe/docs/decisions/0021-fraud-rules-engine.md) |
 | Dropbox・GitHub | 共有のリンクの乱用、信用しない内容の隔離 | [Dropbox ADR-0028](../systems/dropbox/docs/decisions/0028-shared-link-abuse-controls.md)・[GitHub ADR-0013](../systems/github/docs/decisions/0013-untrusted-content-domain-isolation.md) |
 
@@ -217,7 +217,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | CMDB の識別と照合 | [ServiceNow](https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/index.html) |
 | 日本の給与計算、源泉徴収、社会保険 | [Workday](https://shoito.github.io/rebuilds/systems/workday/docs/primer/index.html) |
 | 民泊の 180 日の上限、宿泊者名簿 | [Airbnb](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html) |
-| 匿名の配送 | [Mercari](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html) |
+| 匿名の配送 | [メルカリ](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html) |
 | テーマの言語、WASM の拡張の砂場 | [Shopify](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html) |
 | 描画のエンジン（WebGL / WASM） | [Figma](https://shoito.github.io/rebuilds/systems/figma/docs/primer/index.html) |
 | 板とマッチングエンジン（sequencer と再生）、ホット・コールドのウォレットと署名の方針、チェーンの確定とリオーグ | [Coinbase](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html) |

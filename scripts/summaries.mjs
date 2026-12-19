@@ -12,13 +12,39 @@ const BLOCKS = ['audience', 'summary', 'decisions'];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// Rough text width: full-width characters take 1em, the rest about 0.6em.
-const charWidth = (c, size) => (/[　-鿿＀-￯]/.test(c) ? size : size * 0.6);
+// Rough text width: full-width characters take 1em, capitals about 0.7em, the rest about 0.6em.
+const charWidth = (c, size) => (/[　-鿿＀-￯]/.test(c) ? size : /[A-Z]/.test(c) ? size * 0.7 : size * 0.6);
 const NO_LINE_START = /^[、。）」』・ー]/;
 
-// Greedy line breaking that keeps ASCII words together.
+// Greedy line breaking that keeps words (ASCII and Japanese) together.
+const KATAKANA = /^[\u30A1-\u30FA\u30FC-\u30FF]+$/u; // without the middle dot ・
+const SEGMENTER = new Intl.Segmenter('ja', { granularity: 'word' });
+
+// Avoid a last line of only one or two characters: narrow the measure until the
+// tail grows, as long as the number of lines stays the same.
 function wrap(text, width, size) {
-  const tokens = String(text).match(/[A-Za-z0-9_.\-/%+]+|\s+|./gu) || [];
+  const lines = greedyWrap(text, width, size);
+  if (lines.length < 2) return lines;
+  for (let w = width - size; w >= width * 0.6; w -= size) {
+    const tail = lines.at(-1);
+    if ([...tail].length > 2) break;
+    const next = greedyWrap(text, w, size);
+    if (next.length !== lines.length) break;
+    lines.splice(0, lines.length, ...next);
+  }
+  return lines;
+}
+
+function greedyWrap(text, width, size) {
+  // Break at Japanese word boundaries so lines never split inside a word;
+  // a single word wider than the box falls back to per-character breaks.
+  const segs = [];
+  for (const { segment } of SEGMENTER.segment(String(text))) {
+    if (KATAKANA.test(segment) && KATAKANA.test(segs.at(-1) || '')) segs[segs.length - 1] += segment;
+    else segs.push(segment);
+  }
+  const tokens = segs.flatMap((segment) =>
+    [...segment].reduce((n, c) => n + charWidth(c, size), 0) > width ? [...segment] : [segment]);
   const lines = [];
   let line = '';
   let w = 0;
@@ -84,7 +110,10 @@ function overviewSvg(o) {
     parts.push(`<rect x="${C.x + 16}" y="${y}" width="${C.w - 32}" height="30" rx="15" class="sm-part"/>` +
       `<text x="${C.x + C.w / 2}" y="${y + 20}" text-anchor="middle" style="font-size:13px">${esc(p)}</text>`);
   });
-  const legend = `${o.actors.map((a) => a.label).join('、')}が、${o.core.label}を使う。${o.core.label}は${o.external.map((e) => e.label).join('、')}とつながる`;
+  // Insert a space where Japanese meets a Latin word, as the writing rules ask.
+  const jp = (t) => t.replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])([A-Za-z0-9])/gu, '$1 $2')
+    .replace(/([A-Za-z0-9])([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, '$1 $2');
+  const legend = jp(`${o.actors.map((a) => a.label).join('、')}が、${o.core.label}を使う。${o.core.label}は${o.external.map((e) => e.label).join('、')}とつながる`);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(legend)}" class="summary-map">` +
     '<defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker>' +
     '<marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs>' +

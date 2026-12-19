@@ -41,7 +41,7 @@
   toc.setAttribute('aria-label', '目次');
   toc.innerHTML = `<p class="toc-head">目次</p><ol>${content.map((s) => {
     const h = s.querySelector(':scope > h2');
-    const text = h ? h.textContent.replace(/^\d+/, '').trim() : s.id;
+    const text = h ? [...h.childNodes].filter((n) => !n.classList?.contains('num')).map((n) => n.textContent).join('').trim() : s.id;
     return `<li><a href="#${s.id}">${text}</a></li>`;
   }).join('')}</ol>`;
   layout.append(toc, main);

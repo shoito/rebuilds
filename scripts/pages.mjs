@@ -184,6 +184,7 @@ function glossaryPage() {
   .filter input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .filter .count { color: var(--muted); font-size: .85em; margin: 4px 0 0; }
   .entry { display: grid; grid-template-columns: minmax(8em, 14em) minmax(0, 1fr); gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .entry[hidden] { display: none; }
   .entry .term { font-weight: 700; color: var(--accent-strong); }
   .entry ul { list-style: none; margin: 0; padding: 0; }
   .entry li + li { margin-top: .4em; }
