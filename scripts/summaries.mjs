@@ -197,6 +197,7 @@ function sceneSection(s) {
   return `
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
       <div class="bad"><span class="label">素朴に作ると</span><p>${esc(naive)}</p></div>
     </div>

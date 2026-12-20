@@ -68,6 +68,7 @@
   <!-- generated:summary -->
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
       <div class="bad"><span class="label">素朴に作ると</span><p>ETH の出金の取引が手数料が低くて詰まったら、手数料を上げた新しい取引を作って送り直す。</p></div>
     </div>
@@ -325,7 +326,7 @@
       <li><a href="../../../youtube/docs/primer/index.html#chat">YouTube</a>：配信ごとに 1 つの順番付けが戻らない番号 seq を振り、1 秒ぶんをまとめて抜き出してから視聴者に配る</li>
       <li><a href="../../../workday/docs/primer/index.html#determinism">Workday</a>：給与の計算を DB も現在の時刻も使わない純粋な関数にし、夜間に確定した結果の 1% を同じ入力で計算し直して比べる</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0002-sequencer-and-event-journal.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0014-output-hash-chain-and-snapshots.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0015-shadow-engine-failover.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/runbooks/engine-failover.md">engine-failover.md</a>。1 つの書き手が通し番号を付けて記録に書く形は、Figma の題材と同じです。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0002-sequencer-and-event-journal.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0014-output-hash-chain-and-snapshots.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0015-shadow-engine-failover.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/runbooks/engine-failover.md">engine-failover.md</a>。1 つの書き手が通し番号を付けて記録に書く形は、<a href="../../../figma/docs/primer/index.html#durability">Figma の資料の「ジャーナルとチェックポイント」</a>と同じです。</small></p>
   </section>
 
   <section class="s" id="holds">

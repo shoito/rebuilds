@@ -34,7 +34,7 @@
     <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：SQL の INSERT と制約、トランザクションの基本</p>
     <!-- /generated:intro -->
-    <p class="lead">ゲスト・ホスト・共同ホストの関係、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期の遅れ、日付の範囲の検索、ずらした位置、料金と総額、宿泊税・入湯税・消費税、キャンセルポリシーと返金、オーソリと売上の確定・為替・通貨ごとの台帳・チェックインの後の送金、同時に公開するレビュー、パーティーと偽のリスティング、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、タイムゾーンと iCalendar と会議室の排他の制約は <a href="../../../google-calendar/docs/primer/index.html">Google Calendar の資料</a>に、地理の索引は <a href="../../../uber/docs/primer/index.html">Uber の資料</a>に、カード決済と台帳は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、預かり・T&amp;S・メッセージの絞り込みは <a href="../../../mercari/docs/primer/index.html">Mercari の資料</a>にあります。</p>
+    <p class="lead">ゲスト・ホスト・共同ホストの関係、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期の遅れ、日付の範囲の検索、ずらした位置、料金と総額、宿泊税・入湯税・消費税、キャンセルポリシーと返金、オーソリと売上の確定・為替・通貨ごとの台帳・チェックインの後の送金、同時に公開するレビュー、パーティーと偽のリスティング、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、タイムゾーンと iCalendar と会議室の排他の制約は <a href="../../../google-calendar/docs/primer/index.html">Google カレンダーの資料</a>に、地理の索引は <a href="../../../uber/docs/primer/index.html">Uber の資料</a>に、カード決済と台帳は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、預かり・T&amp;S・メッセージの絞り込みは <a href="../../../mercari/docs/primer/index.html">Mercari の資料</a>にあります。</p>
     <!-- generated:audience -->
     <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>予約の入口が多くても、排他の制約で二重の予約を防げる理由を説明できる</li><li>検索の結果に出た部屋を、予約の時にもう一度確かめる理由を説明できる</li><li>180 日の上限を、届出住宅と日の組で数える理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
@@ -68,6 +68,7 @@
   <!-- generated:summary -->
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
       <div class="bad"><span class="label">素朴に作ると</span><p>予約の前に、その日付に予約があるかを SELECT で確かめ、空いていれば INSERT する。</p></div>
     </div>
@@ -160,7 +161,7 @@
     <ul>
       <li><strong>日付は物件の現地の日付</strong>です。時刻もタイムゾーンも持ちません。東京の 12/30 の夜は、どの国のゲストから見ても 12/30 の夜です。</li>
       <li><strong>瞬間は別に計算します。</strong>チェックインの時刻（例 15:00）、予約の締め切り、キャンセルの境、送金の時刻は、<a class="t" href="#g-property-tz">物件のタイムゾーン</a>で現地の時刻から UTC の瞬間に直します。計算は <code>packages/stay-time</code> の 1 か所です。</li>
-      <li>夏時間で存在しない時刻は後ろへ、2 回ある時刻は早いほうに寄せます（考え方は <a href="../../../google-calendar/docs/primer/index.html#dst">Google Calendar の資料の「夏時間」</a>）。</li>
+      <li>夏時間で存在しない時刻は後ろへ、2 回ある時刻は早いほうに寄せます（考え方は <a href="../../../google-calendar/docs/primer/index.html#dst">Google カレンダーの資料の「夏時間」</a>）。</li>
     </ul>
     <div class="quiz" data-answer="2">
       <p class="q">12/30〜1/2 の予約がある部屋に、別のゲストが 1/2〜1/4 で予約しようとしています（準備の日は 0）。どうなりますか？</p>
@@ -171,7 +172,7 @@
       </div>
       <p class="why">泊は <code>[check_in, check_out)</code> で、チェックアウトの日を含まないので、<code>[12/30, 1/2)</code> と <code>[1/2, 1/4)</code> は重なりません。時刻で比べる案は、タイムゾーンと夏時間で判定がぶれるので、設計は日付どうしで比べます。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（日付と時刻）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4.4 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md">ADR-0019</a>（tz データベースの更新）。壁時計と UTC の基礎は <a href="../../../google-calendar/docs/primer/index.html#timezones">Google Calendar の資料</a>。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（日付と時刻）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4.4 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md">ADR-0019</a>（tz データベースの更新）。壁時計と UTC の基礎は <a href="../../../google-calendar/docs/primer/index.html#timezones">Google カレンダーの資料</a>。</small></p>
   </section>
 
   <section class="s" id="stay-rules">
@@ -351,12 +352,12 @@
       <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：売るのは日付の範囲でなく 1 つの出品なので、条件つきの更新と部分一意の索引で、進行中の取引を出品ごとに 1 つに限る</li>
       <li><a href="../../../google-calendar/docs/primer/index.html#room-exclusion">Google カレンダー</a>：会議室の区間の重なりを排他の制約で拒む。制約が効くのは未来 548 日の回の行だけで、終わりのない系列は範囲の端を進めるジョブが行を足す</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4 節（行の種類、列と制約、即時予約と iCal の競合の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0041-alterations-with-claim-group-and-delta-settlement.md">ADR-0041</a>（日程の変更と <code>claim_group</code>）。会議室で同じ形を使う例は <a href="../../../google-calendar/docs/primer/index.html#rooms">Google Calendar の資料</a>。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4 節（行の種類、列と制約、即時予約と iCal の競合の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0041-alterations-with-claim-group-and-delta-settlement.md">ADR-0041</a>（日程の変更と <code>claim_group</code>）。会議室で同じ形を使う例は <a href="../../../google-calendar/docs/primer/index.html#rooms">Google カレンダーの資料</a>。</small></p>
   </section>
 
   <section class="s" id="ical">
     <h2>iCal の同期：引くだけなので、遅れる</h2>
-    <p>多くの掲載先は、リスティングごとに「秘密のアドレス」で <code>.ics</code> のファイルを出します。他の掲載先は、そのアドレスを定期的に取りに来ます（取り込み）。相手に変化を押し付ける仕組みはありません。iCalendar の形は <a href="../../../google-calendar/docs/primer/index.html#icalendar">Google Calendar の資料</a>にあります。</p>
+    <p>多くの掲載先は、リスティングごとに「秘密のアドレス」で <code>.ics</code> のファイルを出します。他の掲載先は、そのアドレスを定期的に取りに来ます（取り込み）。相手に変化を押し付ける仕組みはありません。iCalendar の形は <a href="../../../google-calendar/docs/primer/index.html#icalendar">Google カレンダーの資料</a>にあります。</p>
     <ul>
       <li><strong>終日の予定</strong>：<code>DTSTART;VALUE=DATE:20261230</code>、<code>DTEND;VALUE=DATE:20270102</code>。RFC 5545 の <code>DTEND</code> は終わりを含まないので、そのまま泊 <code>[12/30, 1/2)</code> になります。</li>
       <li><strong>書き出し</strong>：この設計は準備の日を含む <code>block_span</code> を出し、氏名・金額・住所は出しません。<code>UID</code> は <code>&lt;claim_group&gt;@&lt;brand&gt;.&lt;domain&gt;</code> です。</li>
@@ -393,7 +394,7 @@
       </ol>
     </div>
     <div class="callout warn"><span class="label">空の iCal に注意</span>相手の障害で、空のファイルが 200 で返ることがあります。そのまま反映すると、外で売れた夜が一斉に空いて見え、二重の予約を生みます。この設計は、未来の泊が一度に半分以上消える取得を、2 回続けて同じ内容を得るまで書きません。自分の書き出しが戻ってくる「こだま」も、<code>UID</code> の領域で捨てます。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/calendar-sync.md">calendar-sync.md</a> の 5 節（取得と泊への直し方）・6 節（切り取りと食い違い）・9 節（書き出し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0021-ical-import-pipeline-and-safety.md">ADR-0021</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0023-ical-export-secret-url-and-contents.md">0023</a>。PMS を使うホストには、同期で効く API と Webhook を勧めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/host-tools-and-api.md">host-tools-and-api.md</a>）。ICS の購読の基礎は <a href="../../../google-calendar/docs/primer/index.html#sync">Google Calendar の資料</a>。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/calendar-sync.md">calendar-sync.md</a> の 5 節（取得と泊への直し方）・6 節（切り取りと食い違い）・9 節（書き出し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0021-ical-import-pipeline-and-safety.md">ADR-0021</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0023-ical-export-secret-url-and-contents.md">0023</a>。PMS を使うホストには、同期で効く API と Webhook を勧めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/host-tools-and-api.md">host-tools-and-api.md</a>）。ICS の購読の基礎は <a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダーの資料</a>。</small></p>
   </section>
 
   <section class="s" id="search">
