@@ -23,7 +23,7 @@
 <meta name="description" content="rebuilds の設計の文書を読む前に知っておくとよい、題材に共通する前提知識。">
 <meta name="primer-home" content="../../index.html">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/primer.css?v=20261220">
+<link rel="stylesheet" href="assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
@@ -93,6 +93,7 @@
       <tr><td><code>roadmap.md</code></td><td>どの順で作るか。Epic と Story</td><td>PM</td></tr>
     </table>
     <div class="callout key"><span class="label">おすすめの読む順</span>intent → architecture/README → 気になる領域の文書 → その領域の ADR → data-model。</div>
+    <p class="hint">intent.md と ADR の見出しは英語です。Problem＝解く問題、Proposed outcome＝目指す結果、Non-goals＝やらないこと、Open questions＝まだ決まっていない問い。ADR は Context＝背景、Options＝比べた案、Decision＝決めたこと、Consequences＝結果として起きること、Confirmation＝確かめ方。</p>
   </section>
 
   <section class="s" id="lifecycle">
@@ -477,9 +478,9 @@ CREATE POLICY tenant_isolation ON items
     <div class="quiz" data-answer="3">
       <p class="q">パーティションに分けた表の主キーに、分割の鍵を含めなければならないのはなぜ？</p>
       <div class="opts">
-        <button>索引が小さくなるから</button>
-        <button>UUIDv7 が時刻を含むから</button>
-        <button>PostgreSQL は、分割の鍵を含まない一意の制約を、パーティションをまたいで張れないから</button>
+        <button>主キーが短いほど、どのパーティションでも検索が速いから</button>
+        <button>UUIDv7 は時刻を含むので、鍵がないと順に並ばないから</button>
+        <button>一意の制約は、パーティションごとの索引でしか守れないから</button>
       </div>
       <p class="why">PostgreSQL の一意の制約は、パーティションごとの索引で守られます。分割の鍵を含まない一意は、パーティションをまたいで確かめられません。そのため、多くの題材で「UUIDv7 の ID の範囲で分割する（主キーそのものが分割の鍵）」か「主キーに日付を含める」という形を取っています。</p>
     </div>
@@ -609,6 +610,15 @@ CREATE POLICY tenant_isolation ON items
       <div class="good"><h3>冪等</h3><p><code>Idempotency-Key</code> を付けて再送 → 1 回目の結果をそのまま返す。</p></div>
     </div>
     <p>DB では、キーに一意の制約を張り、同じキーの 2 回目は保存した応答を返します。キューの受け手も、イベントの ID で重複を捨てます。</p>
+    <div class="quiz" data-answer="1">
+      <p class="q">冪等キーつきの決済の要求が、タイムアウトしました。クライアントは何をするのが正しい？</p>
+      <div class="opts">
+        <button>同じキーのまま、もう一度送る</button>
+        <button>新しいキーを作って、もう一度送る</button>
+        <button>失敗として扱い、利用者に知らせる</button>
+      </div>
+      <p class="why">同じキーなら、1 回目が届いていても 2 回目は処理されず、1 回目の結果が返ります。新しいキーで送ると、別の要求として扱われ、二重の請求になりえます。タイムアウトは「失敗」ではなく「分からない」なので、失敗として扱うのも誤りです。</p>
+    </div>
   </section>
 
   <section class="s" id="states">
@@ -653,6 +663,15 @@ CREATE POLICY tenant_isolation ON items
       <li>期限（「3 日後に自動で完了」など）は期限の列に持ち、定期の処理が拾って同じ関数で進める。</li>
     </ul>
     <div class="callout key"><span class="label">どの題材で読むか</span><a href="https://github.com/shoito/rebuilds/blob/main/docs/patterns.md#ステートマシン">パターンの索引</a>。手本は Stripe の PaymentIntent と Mercari の取引。</div>
+    <div class="quiz" data-answer="3">
+      <p class="q">期限切れの処理と利用者の取り消しが、同じ注文に同時に届きました。両方が通らないようにするには？</p>
+      <div class="opts">
+        <button>先に届いた要求を、アプリのメモリの中で覚えておく</button>
+        <button>どちらの処理も、更新の前に今の状態を読んで確かめる</button>
+        <button>WHERE status = '期待した状態' つきで、1 回の UPDATE にする</button>
+      </div>
+      <p class="why">条件つきの UPDATE なら、DB が 1 つだけを通し、負けた側は「0 行」で気づけます。読んでから書く形は、読んだ後に相手が書き換える隙間が残るので、2 つとも通ることがあります。メモリで覚える形は、サーバーが複数あると効きません。</p>
+    </div>
   </section>
 
   <section class="s" id="ledger">
@@ -695,6 +714,15 @@ CREATE POLICY tenant_isolation ON items
       <li>外の記録（決済の提供者、銀行）と毎日照らし合わせ、食い違いを見つける。</li>
     </ul>
     <p class="hint">借方（左）は資産の増加や負債の減少、貸方（右）は負債・収益の増加を書く側です。預かり金は「いずれ売り手に払う負債」なので、増えると貸方、払う先が決まると借方で減らします。数字は説明のための例です。各題材の勘定科目は、その題材の ADR にあります。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">売り手への支払いを、誤って 2 倍の金額で記録しました。台帳ではどう直す？</p>
+      <div class="opts">
+        <button>誤った仕訳の金額を、正しい金額に書き換える</button>
+        <button>誤った仕訳を打ち消す、逆向きの仕訳を足す</button>
+        <button>誤った仕訳を消して、正しい仕訳を入れ直す</button>
+      </div>
+      <p class="why">台帳は追記だけにし、間違いは逆の仕訳で打ち消します。書き換えや削除をすると、いつ何が起きたか、照合で食い違いをどう直したかが追えなくなります。打ち消した後に、正しい金額の仕訳を足します。</p>
+    </div>
   </section>
 
   <section class="s" id="fanout">
@@ -1059,6 +1087,6 @@ CREATE POLICY tenant_isolation ON items
     </div>
   </section>
 </main>
-<script src="assets/primer.js?v=20261220"></script>
+<script src="assets/primer.js?v=20261220b"></script>
 </body>
 </html>

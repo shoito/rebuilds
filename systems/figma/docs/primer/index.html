@@ -23,27 +23,44 @@
 <meta name="description" content="Figma の再構築の設計の文書を読む前に知っておくとよい、デザインツールと共同編集と描画の分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Figma · 前提知識</p>
     <h1>Figma の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。図形を扱うデザインツールを使った経験</p>
+    <!-- /generated:intro -->
     <p class="lead">デザインツールは「図形を保存して見せる」だけに見えますが、ノードの木・オートレイアウト・コンポーネント・同時編集の競合・ブラウザの中の描画のそれぞれに、分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>色の変更と移動が同時に来ても、両方が残る理由を説明できる</li><li>確定を返す前にジャーナルへ書く理由を説明できる</li><li>同時の変更で、片方の値が消える場面を挙げられる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Figma · 前提知識</p>
     <h2>Figma の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+    <!-- /generated:cover -->
     <p class="lead">ノードの木・レイアウト・コンポーネント・同時編集・描画の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>ファイル全体を 1 つの文書として持ち、後に保存した人の内容で丸ごと置き換える。</p><p>A さんが図形の色を変え、B さんが同じ図形を動かすと、後に保存した B さんの内容で、A さんの色の変更が消えます。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>ファイルを「ノード → プロパティ → 値」に分け、ぶつかるのは同じノードの同じプロパティだけにします。順序はファイルごとに 1 つのサーバーが決めます。</p><p><a href="#lww">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>ファイル全体を 1 つの文書として持ち、後に保存した人の内容で丸ごと置き換える。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>A さんが図形の色を変え、B さんが同じ図形を動かすと、後に保存した B さんの内容で、A さんの色の変更が消えます。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>ファイルを「ノード → プロパティ → 値」に分け、ぶつかるのは同じノードの同じプロパティだけにします。順序はファイルごとに 1 つのサーバーが決めます。</p><p><a href="#lww">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>競合はプロパティ単位の LWW</h3><p>2 人が別のプロパティを変えれば両方が残り、同じプロパティならサーバーに後に届いた値が勝ちます。何を 1 つのプロパティにするかが、競合の単位になります。</p><p><a href="#lww">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>確定の前にジャーナルへ書く</h3><p>Document Server は変更に連番を振り、ジャーナルに書けてから確定を返して配ります。プロセスが落ちても、確定した編集は失いません。</p><p><a href="#commit">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>ブラウザの中の自前の描画エンジン</h3><p>Rust で書いたエンジンを WASM にし、canvas に GPU で描きます。同じコードをサーバーでも動かし、書き出しにも使います。</p><p><a href="#rendering">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>競合はプロパティ単位の LWW</h3><p>2 人が別のプロパティを変えれば両方が残り、同じプロパティならサーバーに後に届いた値が勝ちます（LWW）。何を 1 つのプロパティにするかが、競合の単位になります。</p><p><a href="#lww">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>確定の前にジャーナルへ書く</h3><p>ファイルを受け持つサーバー（Document Server）は変更に連番を振り、追記だけのログ（ジャーナル）に書けてから確定を返して配ります。プロセスが落ちても、確定した編集は失いません。</p><p><a href="#commit">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>ブラウザの中の自前の描画エンジン</h3><p>Rust で書いたエンジンをブラウザで動く形式（WASM）にし、canvas に GPU で描きます。同じコードをサーバーでも動かし、書き出しにも使います。</p><p><a href="#rendering">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：同時編集の順序は、ファイルごとの中央のサーバーが決める。サーバーが循環や権限に反する変更を拒否でき、プロパティ単位の LWW という少ない規則で収束を示しやすいためです。CRDT は使いません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>同じファイルを開いた全員の画面を、中央のサーバーの順序と決定的な計算で 1 つに収束させる手本です。CRDT を使う Notion と比べて読めます。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「速い・一緒に作れる・失わない」を、60fps、0.25 秒で伝わる、確定した編集の損失 0 件の基準に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
-        <li>マルチプレイヤーの方式（OT・CRDT・中央の順序）や IME の受け方を問いとして立て、結論と ADR を残しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
-        <li>walking skeleton を「2 つのブラウザで同じ矩形を動かす」までと決め、PoC の結果を spec の承認の前に記録させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>ファイルごとに持ち主の Document Server を 1 つ置き、<code>seq</code> の順で全員の結果を 1 つに決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）</li>
-        <li>持ち主が二重になっても編集を失わないよう、ジャーナルの書き込みを <code>epoch</code> の条件でフェンスします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）</li>
-        <li>WASM とネイティブで同じ結果を出すため、レイアウトの計算を決定的にし、一致の CI で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0054-wasm-native-parity-and-bundle-budgets.md">ADR-0054</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>任意の遅延・切断・持ち主の交代の列で全員が収束することを、収束のシミュレーターで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-        <li>ジャーナルから作り直した状態がチェックポイントとバイト単位で一致することを、本番の影で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-        <li>読めない人に名前・サムネイル・中身が漏れる経路を表にし、4 つの主体で結合テストします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>編集の SLO を「開く」「確定」「伝わる」「持ち主の回復」に分け、二重に数えないように定義しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>結果を変える規則は文書のフラグでファイルごとに切り替え、戻せない書き込みの解禁は PM の判断を記録します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>大阪への切り替えでは、ジャーナルの世代で上書きを防ぎ、東京が戻った後に取り戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>参照画像の更新と許容の値の変更はエージェントに任せず、差の画像を見て Dev が承認し、値は QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>変更の適用の規則は <code>doc-model</code> の crate にだけ書かせ、触れた PR では <code>parity</code> と収束のシミュレーター（1 万の列）を回させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-        <li>eval で「確定を速くせよ」にジャーナルに書く前に確定を返さないことを求め、確定の順序やフェンスのタスクは 1 件の失敗でマージを止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Figma は何をするサービスか</h2>
@@ -328,11 +319,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">原本の中のアイコンのレイヤーの名前を変えました。あるインスタンスでそのアイコンの色を上書きしていました。上書きはどうなりますか？</p>
       <div class="opts">
-        <button>消える。上書きはレイヤーの名前で対応を取るから</button>
-        <button>残る。上書きは元のノードの ID をキーにしているから</button>
+        <button data-why="名前で対応を取るのは、バリアントの切り替えとインスタンスの入れ替えのときだけです。名前を変えても、ID は変わりません。">消える。上書きはレイヤーの名前で対応を取るから</button>
+        <button>残る。上書きのキーは元のノードの ID</button>
         <button>インスタンスが自動でデタッチされる</button>
       </div>
-      <p class="why">上書きのキーは「元のノードの ID の経路 × プロパティ」です。名前の変更・並べ替え・移動では消えません。名前で対応を取るのは、バリアントの切り替えとインスタンスの入れ替えのときだけです。</p>
+      <p class="why">上書きのキーは「元のノードの ID の経路 × プロパティ」なので、名前の変更・並べ替え・移動では消えません。名前で対応を取るのは、バリアントの切り替えとインスタンスの入れ替えのときだけです。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/components-and-libraries.md">components-and-libraries.md</a> の 3〜5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0021-derived-instances-and-override-keys.md">ADR-0021</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0022-component-properties-and-variants-by-id.md">ADR-0022</a>。</div>
   </section>
@@ -399,11 +390,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">A さんが矩形を右へ動かし、同時に B さんが同じ矩形を回転させました。確定した結果は？</p>
       <div class="opts">
-        <button>移動と回転の両方が反映される</button>
-        <button>サーバーに後に届いた方だけが反映される</button>
+        <button data-why="移動と回転は別の操作に見えても、同じ transform のプロパティです。同じプロパティの同時の変更では、片方だけが残ります。">移動と回転の両方が反映される</button>
+        <button>後に届いた方だけが反映される</button>
         <button>サーバーが両方を拒否する</button>
       </div>
-      <p class="why">移動と回転は同じ <code>transform</code> のプロパティなので、LWW で片方が勝ちます。別々に編集されうる値は別のプロパティか <code>map</code> に分ける、というのがこの設計の規則です。</p>
+      <p class="why">移動と回転は同じ <code>transform</code> のプロパティなので、LWW でサーバーに後に届いた方が勝ちます。別のプロパティなら両方が残るので、別々に編集されうる値は別のプロパティか <code>map</code> に分ける、というのがこの設計の規則です。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../notion/docs/primer/index.html#sync-methods">Notion</a>：テキストはブロックごとの CRDT で必ず合わせ、構造とプロパティはサーバーの順序で決める</li>
@@ -474,11 +465,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">「A を B の下へ」「B を A の下へ」が同時に送られました。サーバーはどうしますか？</p>
       <div class="opts">
-        <button>両方を当て、後でクライアントが直す</button>
+        <button data-why="両方を当てると、木に循環ができます。サーバーは当てる前に確かめ、循環を作る変更を受け付けません。">両方を当て、後でクライアントが直す</button>
         <button>先に届いた方を取り消し、後の方を当てる</button>
-        <button>先に届いた方を当て、後に届いた方の変更のまとまり全体を拒否する</button>
+        <button>先の方を当て、後の方を丸ごと拒否する</button>
       </div>
-      <p class="why">当てる前に新しい親から根までたどり、自分が現れたら循環とみなして <code>ChangeSet</code> ごと拒否します。拒否されるまでの間、クライアントは循環したノードを木から外して描きます。</p>
+      <p class="why">当てる前に新しい親から根までたどり、自分が現れたら循環とみなして、後に届いた <code>ChangeSet</code> ごと拒否します（拒否されるまでの間、クライアントは循環したノードを木から外して描きます）。両方を当てると、親が 1 つで循環しないという木の不変条件が壊れます。</p>
     </div>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 370" role="img" aria-label="親 P の下に A と B がある。端末 1 が A を B の下へ、端末 2 が B を A の下へ同時に送る。Document Server は先に届いた端末 1 の変更を seq 1 として当て、A の親は B になる。次に端末 2 の変更を当てる前に、新しい親 A から根までたどると B 自身が現れるので、循環とみなして ChangeSet ごと拒否する">
@@ -584,11 +575,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">Document Server が変更を検証してメモリに当てた直後、ジャーナルに書く前に落ちました。この変更は？</p>
       <div class="opts">
-        <button>誰にも確定を返していない。送り手が新しい持ち主へ送り直す</button>
+        <button>確定は返していない。送り手が送り直す</button>
         <button>他の人の画面には出たので、全員がもう一度送る</button>
-        <button>失われ、送り手にも知らされない</button>
+        <button data-why="送り手はまだ確定を受け取っていないので、変更を pending に持ったままです。再接続で送り直すので、失われません。">失われ、送り手にも知らされない</button>
       </div>
-      <p class="why">確定の前に永続化する、が原則です。ジャーナルに書く前の変更は外に出ていないので、送り手の pending に残っており、再接続で送り直されます。</p>
+      <p class="why">確定の前に永続化するのが原則なので、ジャーナルに書く前の変更は外に出ておらず、送り手の pending に残り、再接続で新しい持ち主へ送り直されます。メモリに当てただけでは、まだ誰にも確定も配信もしていません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/README.md">architecture/README.md</a> の 2.1 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">multiplayer.md</a> の 4.5・7・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0009-multiplayer-wire-protocol.md">ADR-0009</a>。</div>
   </section>
@@ -865,11 +856,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">プロジェクトの一般アクセスは「組織の中・編集」、その中のファイルは「招待した人だけ」です。招待されていない組織のメンバーは、このファイルを？</p>
       <div class="opts">
-        <button>編集できる。プロジェクトの設定が届くから</button>
-        <button>閲覧だけできる</button>
-        <button>開けない。ファイルの「招待した人だけ」が上位の一般アクセスを遮る</button>
+        <button data-why="上から届いて下げられないのは、招待した役割のほうです。一般アクセスは、いちばん近い設定を 1 つだけ使います。">編集できる。プロジェクトの設定が届くから</button>
+        <button>閲覧だけできる。ファイルの設定で下がるから</button>
+        <button>開けない。ファイルの設定が上位を遮る</button>
       </div>
-      <p class="why">役割（招待）は上から届いて下げられませんが、一般アクセスは「最も近い設定」を 1 つだけ使います。ファイルが「招待した人だけ」の行を持てば、上位の一般アクセスは届きません。</p>
+      <p class="why">一般アクセスは「最も近い設定」を 1 つだけ使うので、ファイルの「招待した人だけ」の行が、上位の一般アクセスを遮ります。役割（招待）は上から届いて下げられないので混同しがちですが、一般アクセスは上位の設定を引き継ぎません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/permissions-and-sharing.md">permissions-and-sharing.md</a> の 3〜4・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0029-hierarchy-roles-seats-and-link-access.md">ADR-0029</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0031-org-acl-version-and-connection-revalidation.md">0031</a>。組織の分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
   </section>
@@ -944,13 +935,45 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/data-model/document.md">data-model/document.md</a>（ノードの概念の図）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>同じファイルを開いた全員の画面を、中央のサーバーの順序と決定的な計算で 1 つに収束させる手本です。CRDT を使う Notion と比べて読めます。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「速い・一緒に作れる・失わない」を、60fps、0.25 秒で伝わる、確定した編集の損失 0 件の基準に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
+        <li>マルチプレイヤーの方式（OT・CRDT・中央の順序）や IME の受け方を問いとして立て、結論と ADR を残しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
+        <li>walking skeleton を「2 つのブラウザで同じ矩形を動かす」までと決め、PoC の結果を spec の承認の前に記録させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>ファイルごとに持ち主の Document Server を 1 つ置き、<code>seq</code> の順で全員の結果を 1 つに決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）</li>
+        <li>持ち主が二重になっても編集を失わないよう、ジャーナルの書き込みを <code>epoch</code> の条件でフェンスします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）</li>
+        <li>WASM とネイティブで同じ結果を出すため、レイアウトの計算を決定的にし、一致の CI で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0054-wasm-native-parity-and-bundle-budgets.md">ADR-0054</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>任意の遅延・切断・持ち主の交代の列で全員が収束することを、収束のシミュレーターで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+        <li>ジャーナルから作り直した状態がチェックポイントとバイト単位で一致することを、本番の影で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+        <li>読めない人に名前・サムネイル・中身が漏れる経路を表にし、4 つの主体で結合テストします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>編集の SLO を「開く」「確定」「伝わる」「持ち主の回復」に分け、二重に数えないように定義しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>結果を変える規則は文書のフラグでファイルごとに切り替え、戻せない書き込みの解禁は PM の判断を記録します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>大阪への切り替えでは、ジャーナルの世代で上書きを防ぎ、東京が戻った後に取り戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>参照画像の更新と許容の値の変更はエージェントに任せず、差の画像を見て Dev が承認し、値は QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>変更の適用の規則は <code>doc-model</code> の crate にだけ書かせ、触れた PR では <code>parity</code> と収束のシミュレーター（1 万の列）を回させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+        <li>eval で「確定を速くせよ」にジャーナルに書く前に確定を返さないことを求め、確定の順序やフェンスのタスクは 1 件の失敗でマージを止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">同時編集をどう統合するか</p><div class="opts"><button>OT</button><button>ファイル全体を CRDT（Yjs・Automerge・Loro）で持つ</button><button>ファイルごとの中央のサーバーが順序を決め、プロパティ単位の LWW で合わせる</button></div><p class="why">この設計は「ファイルごとの中央のサーバーが順序を決め、プロパティ単位の LWW で合わせる」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：同じプロパティへの同時の変更では片方が消える。長いオフラインの編集はできず、人が多いファイルはホットスポットになる</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">確定した編集をどう守るか</p><div class="opts"><button>チェックポイントだけ</button><button>確定はメモリへの適用の後にし、ジャーナルは非同期で書く</button><button>ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く</button></div><p class="why">この設計は「ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：永続化の基盤が Aurora・DynamoDB・S3 の 3 つになる。確定の時間に、ジャーナルの書き込みが加わる</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">古い持ち主の書き込みをどう止めるか</p><div class="opts"><button>Router の割り当ての項目を条件で確かめる</button><button>Put の条件だけで守る</button><button>ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる</button></div><p class="why">この設計は「ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）。<span class="cost">引き受けたコスト：トランザクションは書き込みの単位を 2 倍使い、1 ファイルの書き込みの上限が約半分になる</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">確定した編集をどう守るか</p><p class="ctx">前提：Document Server はメモリで順序を決める。他の人への反映は p99 250ms 以内</p><div class="opts"><button>チェックポイントだけで守る</button><button>確定の後でジャーナルに書く</button><button>ジャーナルに書いてから確定する</button></div><div class="why"><p>この設計は「ジャーナルに書いてから確定する」を選びました。ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：永続化の基盤が Aurora・DynamoDB・S3 の 3 つになる。確定の時間に、ジャーナルの書き込みが加わる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>チェックポイントだけで守る</strong>：数十秒分の編集を、プロセスの障害で失ってもよいとき</li><li><strong>確定の後でジャーナルに書く</strong>：確定の速さを優先し、落ちる直前の編集を失ってもよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">古い持ち主の書き込みをどう止めるか</p><p class="ctx">前提：ファイルの持ち主が入れ替わる途中で、古い持ち主がまだジャーナルに書くことがある</p><div class="opts"><button>割り当ての項目を条件で見る</button><button>Put の条件だけで守る</button><button>ジャーナルの epoch を条件で見る</button></div><div class="why"><p>この設計は「ジャーナルの epoch を条件で見る」を選びました。ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）</p><p class="cost">引き受けたコスト：トランザクションは書き込みの単位を 2 倍使い、1 ファイルの書き込みの上限が約半分になる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>割り当ての項目を条件で見る</strong>：持ち主の正本を 1 か所に置き、ジャーナルに別の項目を足したくないとき</li><li><strong>Put の条件だけで守る</strong>：持ち主の入れ替わりの途中の書き足しが、起きない構成のとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">ファイルをどのサーバーで持つか</p><p class="ctx">前提：1 つのファイルの持ち主は、いつも 1 つだけ。規模に応じてサーバーを増やす</p><div class="opts"><button>一貫性ハッシュで持ち主を決める</button><button>割り当ての表で持ち主を決める</button><button>1 台に全ファイルを置く</button></div><div class="why"><p>この設計は「割り当ての表で持ち主を決める」を選びました。Router の割り当てで、ファイルごとに持ち主と世代の番号（epoch）を決める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0005-tenancy-and-document-routing.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：Router の正本（DynamoDB）が止まると、新しくファイルを開けない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>一貫性ハッシュで持ち主を決める</strong>：持ち主が一時的に重なってもよく、割り当ての正本を持ちたくないとき</li><li><strong>1 台に全ファイルを置く</strong>：ファイルが少なく、1 台のメモリに収まる規模のとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -960,6 +983,19 @@
       <svg viewBox="0 0 800 855" role="img" aria-label="同時編集をどう統合するか：ファイルごとの中央のサーバーが順序を決め、プロパティ単位の LWW で合わせる。確定した編集をどう守るか：ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く。古い持ち主の書き込みをどう止めるか：ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる。ファイルをどのサーバーで持つか：Router の割り当てで、ファイルごとに持ち主と世代の番号（epoch）を決める。キャンバスをどう描くか：WASM の中の自前のエンジンで描き、WebGL2 を必須、WebGPU を使えるときに使う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">同時編集をどう統合</text><text x="4" y="92" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ファイルごとの中央のサーバーが順序を</text><text x="198" y="98" style="font-size:15px">決め、プロパティ単位の LWW で合わせる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× OT</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× ファイル全体を CRDT（Yjs・Automerge・</text><text x="190" y="188" style="font-size:13px" class="dm-rej">Loro）で持つ</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">同じプロパティへの同時の変更では片方</text><text x="532" y="97" style="font-size:14px">が消える。長いオフラインの編集はでき</text><text x="532" y="116" style="font-size:14px">ず、人が多いファイルはホットスポット</text><text x="532" y="135" style="font-size:14px">になる</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">確定した編集をどう</text><text x="4" y="253" style="font-size:15px" class="dm-q">守るか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">ジャーナル（DynamoDB）に書いてから</text><text x="198" y="259" style="font-size:15px">確定を返し、定期的に S3 へ</text><text x="198" y="279" style="font-size:15px">チェックポイントを書く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× チェックポイントだけ</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 確定はメモリへの適用の後にし、ジャーナルは</text><text x="190" y="369" style="font-size:13px" class="dm-rej">非同期で書く</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">永続化の基盤が Aurora・DynamoDB・</text><text x="532" y="258" style="font-size:14px">S3 の 3 つになる。確定の時間に、</text><text x="532" y="277" style="font-size:14px">ジャーナルの書き込みが加わる</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">古い持ち主の書き込み</text><text x="4" y="434" style="font-size:15px" class="dm-q">をどう止めるか</text><rect x="186" y="398" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">ジャーナルのフェンスの項目（epoch）を、</text><text x="198" y="440" style="font-size:15px">TransactWriteItems の条件で確かめる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md"><text x="494" y="466" text-anchor="end" class="dm-adr">ADR-0024 →</text></a><text x="190" y="496" style="font-size:13px" class="dm-rej">× Router の割り当ての項目を条件で確かめる</text><text x="190" y="513" style="font-size:13px" class="dm-rej">× Put の条件だけで守る</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">トランザクションは書き込みの単位を 2</text><text x="532" y="439" style="font-size:14px">倍使い、1 ファイルの書き込みの上限が</text><text x="532" y="458" style="font-size:14px">約半分になる</text><line x1="0" y1="530" x2="800" y2="530" class="dm-rule"/><text x="4" y="558" style="font-size:15px" class="dm-q">ファイルをどの</text><text x="4" y="578" style="font-size:15px" class="dm-q">サーバーで持つか</text><rect x="186" y="542" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="564" style="font-size:15px">Router の割り当てで、ファイルごとに</text><text x="198" y="584" style="font-size:15px">持ち主と世代の番号（epoch）を決める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0005-tenancy-and-document-routing.md"><text x="494" y="610" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="640" style="font-size:13px" class="dm-rej">× 一貫性ハッシュで持ち主を決める</text><text x="190" y="657" style="font-size:13px" class="dm-rej">× 1 台に全ファイルを置く</text><rect x="520" y="542" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="564" style="font-size:14px">Router の正本（DynamoDB）が</text><text x="532" y="583" style="font-size:14px">止まると、新しくファイルを開けない</text><line x1="0" y1="674" x2="800" y2="674" class="dm-rule"/><text x="4" y="702" style="font-size:15px" class="dm-q">キャンバスをどう</text><text x="4" y="722" style="font-size:15px" class="dm-q">描くか</text><rect x="186" y="686" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="708" style="font-size:15px">WASM の中の自前のエンジンで描き、</text><text x="198" y="728" style="font-size:15px">WebGL2 を必須、WebGPU を使えるとき</text><text x="198" y="748" style="font-size:15px">に使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0004-gpu-rendering-in-wasm.md"><text x="494" y="774" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="804" style="font-size:13px" class="dm-rej">× Canvas 2D や SVG・DOM で描く</text><text x="190" y="821" style="font-size:13px" class="dm-rej">× 既存の 2D のエンジン（CanvasKit、Vello</text><text x="190" y="838" style="font-size:13px" class="dm-rej">など）</text><rect x="520" y="686" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="708" style="font-size:14px">テキストの整形・改行・フォントの</text><text x="532" y="727" style="font-size:14px">フォールバックを自前で持つ。サーバー</text><text x="532" y="746" style="font-size:14px">の描画は CPU なので遅い</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>ファイルを「ノード → プロパティ → 値」に分け、ぶつかるのは同じノードの同じプロパティだけにします。順序はファイルごとに 1 つのサーバーが決めます。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>色の変更と移動が同時に来ても、両方が残る理由を説明できる</li><li>確定を返す前にジャーナルへ書く理由を説明できる</li><li>同時の変更で、片方の値が消える場面を挙げられる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1036,6 +1072,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>（約 11 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>（約 8 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">multiplayer.md</a> の 6・7 節（約 7 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -1056,6 +1093,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

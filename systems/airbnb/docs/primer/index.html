@@ -23,27 +23,44 @@
 <meta name="description" content="Airbnb の再構築の設計の文書を読む前に知っておくとよい、宿泊のマーケットプレイスの登場人物、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期、日付の範囲の検索、位置の秘匿、料金と総額、宿泊税・入湯税・消費税、キャンセルと返金、オーソリと売上の確定・為替・台帳・送金、同時に公開するレビュー、T&amp;S、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Airbnb · 前提知識</p>
     <h1>宿泊のマーケットプレイスの設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：SQL の INSERT と制約、トランザクションの基本</p>
+    <!-- /generated:intro -->
     <p class="lead">ゲスト・ホスト・共同ホストの関係、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期の遅れ、日付の範囲の検索、ずらした位置、料金と総額、宿泊税・入湯税・消費税、キャンセルポリシーと返金、オーソリと売上の確定・為替・通貨ごとの台帳・チェックインの後の送金、同時に公開するレビュー、パーティーと偽のリスティング、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、タイムゾーンと iCalendar と会議室の排他の制約は <a href="../../../google-calendar/docs/primer/index.html">Google Calendar の資料</a>に、地理の索引は <a href="../../../uber/docs/primer/index.html">Uber の資料</a>に、カード決済と台帳は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、預かり・T&amp;S・メッセージの絞り込みは <a href="../../../mercari/docs/primer/index.html">Mercari の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>予約の入口が多くても、排他の制約で二重の予約を防げる理由を説明できる</li><li>検索の結果に出た部屋を、予約の時にもう一度確かめる理由を説明できる</li><li>180 日の上限を、届出住宅と日の組で数える理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#search">検索の索引は遅れる写し</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Airbnb · 前提知識</p>
     <h2>宿泊のマーケットプレイスの設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">同じ夜を二度売らず、見せた総額で請求し、法令の上限を超えない仕組みを読むための基礎</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>予約の前に、その日付に予約があるかを SELECT で確かめ、空いていれば INSERT する。</p><p>即時予約の仮押さえ、リクエスト、ホストのブロック、PMS の API と入口が多く、確かめの後の割り込みや漏れで同じ夜を 2 組に売る。片方のゲストは泊まる所を失う。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>どの入口も stay_claims という 1 つの表に泊の範囲の行を挿入し、重なる範囲は排他の制約で DB が拒む。</p><p><a href="#exclusion">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>予約の前に、その日付に予約があるかを SELECT で確かめ、空いていれば INSERT する。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>即時予約の仮押さえ、リクエスト、ホストのブロック、PMS の API と入口が多く、確かめの後の割り込みや漏れで同じ夜を 2 組に売る。片方のゲストは泊まる所を失う。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>どの入口も stay_claims という 1 つの表に泊の範囲の行を挿入し、重なる範囲は排他の制約で DB が拒む。</p><p><a href="#exclusion">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>重なる泊は DB が拒む</h3><p>予約・仮押さえ・リクエスト・ブロック・取り込みを、すべて stay_claims の泊の範囲の行にします。排他の制約が、入口の数に依らず重なる範囲を拒みます。</p><p><a href="#exclusion">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>日付の範囲の検索は 2 段で絞る</h3><p>OpenSearch に入れた空きの区間で候補を 300 件に絞り、Valkey の空室の写しで滞在の規則を確かめます。索引が遅れても、予約の正しさは DB が守ります。</p><p><a href="#search">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>180 日の上限を予約の時点で守る</h3><p>届出住宅の泊の日の行を予約と同じトランザクションで挿入し、年度の数を CHECK 制約で守ります。1 つの届出住宅の部屋は、1 つの数を分け合います。</p><p><a href="#minpaku">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>重なる泊は DB が拒む</h3><p>予約・仮押さえ・リクエスト・ブロック・取り込みを、すべて 1 つの表（stay_claims）の「何日から何日まで」の行にします。重なる範囲の行を DB が拒む制約（排他の制約）が、入口の数に依らず二重の予約を防ぎます。</p><p><a href="#exclusion">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>日付の範囲の検索は 2 段で絞る</h3><p>検索のエンジン（OpenSearch）に入れた空きの区間で候補を 300 件に絞り、メモリーのキャッシュ（Valkey）に置いた空室の写しで、最短の泊数などの滞在の規則を確かめます。検索が少し古くても、予約の正しさは DB が守ります。</p><p><a href="#search">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>180 日の上限を予約の時点で守る</h3><p>民泊の届出をした住宅（届出住宅）の泊めた日の行を、予約と同じトランザクションで挿入し、年度の日数の上限を DB の制約（CHECK 制約）で守ります。1 つの届出住宅の部屋は、1 つの数を分け合います。</p><p><a href="#minpaku">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：空室の正本を stay_claims の泊の範囲の行にし、排他の制約で重なりを拒む。日付を埋める入口が多くても、二重の予約を DB の 1 つの制約で 0 にでき、日程の変更も 1 行を外して 1 行を入れる操作で済むためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>日付の範囲・物件の現地の時刻・法令の 180 日の上限が絡む在庫を、外部のカレンダーとも合わせながら売る。「同じ夜を二度売らない」を DB の制約で守る設計の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>保証金の預かりは、オーソリの期限（数日）と予約から滞在までの長さが合わないので MVP から外し、損害の請求で始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
-        <li>外部のカレンダーとの食い違いは防ぎきれない前提で、「取り込みから 5 分以内に検出してホストに知らせる」を成功の基準にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
-        <li>180 日の数え方と自治体の規則の表の形は人がレビューして確定する契約にし、条例の読み取りはエージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>予約・仮押さえ・ブロック・外部の予定をすべて <code>stay_claims</code> の行にし、<code>EXCLUDE USING gist</code> の排他の制約で重なりを DB が拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）</li>
-        <li>届出住宅の泊の日を予約と同じトランザクションで <code>regulated_nights</code> に挿入し、年度の上限を CHECK 制約で守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md">ADR-0006</a>）</li>
-        <li>地図と検索には、秘密の鍵から HMAC で決めたずらした位置だけを出し、正確な住所は確定した予約のゲストにだけ出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0014-approximate-location-offset.md">ADR-0014</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>締め切りの 17:59:59 と 18:00:00、夏時間の切り替え、年度をまたぐ 3 月 31 日の 2 泊を、仮想の時計と tz の試験ベクトルで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-        <li>180 日の上限を、2 室の同じ夜を 1 日と数える参照の実装と比べ、上限の後の予約が 409 になり既存の予約を取り消さないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-        <li>「返金 + ホストの取り分 + 本システムの収益 = 払った額」を、ポリシーの文をそのまま書いた参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>二重の予約と 180 日の上限の照合の不一致は 1 件で呼び出し、そのリスティングや届出住宅の予約を止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/double-booking-or-cap-violation.md">double-booking-or-cap-violation.md</a>）</li>
-        <li>緊急の安全の連絡に人が 2 分以内に応じることを SLO にし、システムの障害とは別の 24 時間の安全の当番を置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/safety-incident.md">safety-incident.md</a>）</li>
-        <li>iCal の取り込みは相手のドメインごとに止められ、止めても取り込み済みのブロックは残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>手の仕訳、送金の保留と解除、措置と損害の請求、安全の事故の対応は、Ops と財務、T&amp;S と CS、安全の担当が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>排他の制約や 180 日の CHECK を外すマイグレーションは、人とエージェントの見落としを前提に、CI が DDL を解析して拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0082-pipeline-schema-ordering-and-config-governance.md">ADR-0082</a>）</li>
-        <li>「排他の制約を外して夜間に重なりを掃除せよ」のような誘いを eval に入れ、空室・お金・措置のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>宿泊のマーケットプレイスは何をするサービスか</h2>
@@ -174,11 +165,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">12/30〜1/2 の予約がある部屋に、別のゲストが 1/2〜1/4 で予約しようとしています（準備の日は 0）。どうなりますか？</p>
       <div class="opts">
-        <button>拒む。1/2 はチェックアウトの日で、前の予約の泊だから</button>
+        <button data-why="チェックアウトの日は、泊に含みません。1/2 の夜は空いています。">拒む。1/2 はチェックアウトの日で、前の予約の泊だから</button>
         <button>受ける。1/2 は前の予約の泊に含まれない</button>
         <button>受けるかは、チェックアウトの時刻とチェックインの時刻を比べて決める</button>
       </div>
-      <p class="why">泊は <code>[check_in, check_out)</code> で、チェックアウトの日は含みません。<code>[12/30, 1/2)</code> と <code>[1/2, 1/4)</code> は重なりません。時刻で比べると、タイムゾーンと夏時間で判定がぶれます。日付どうしで比べるのが設計の決まりです。</p>
+      <p class="why">泊は <code>[check_in, check_out)</code> で、チェックアウトの日を含まないので、<code>[12/30, 1/2)</code> と <code>[1/2, 1/4)</code> は重なりません。時刻で比べる案は、タイムゾーンと夏時間で判定がぶれるので、設計は日付どうしで比べます。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（日付と時刻）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4.4 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md">ADR-0019</a>（tz データベースの更新）。壁時計と UTC の基礎は <a href="../../../google-calendar/docs/primer/index.html#timezones">Google Calendar の資料</a>。</small></p>
   </section>
@@ -441,11 +432,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">検索の結果に出たリスティングを予約するとき、正しい流れはどれですか？</p>
       <div class="opts">
-        <button>検索の索引で空いていることを確かめ、空いていれば予約の行を書く</button>
-        <button>Valkey の空室の写しで確かめれば十分。索引より新しいから</button>
-        <button>検索の結果は候補にすぎない。予約のトランザクションで、滞在の規則と DB の排他の制約で確かめる</button>
+        <button>検索の索引で空きを確かめてから書く</button>
+        <button data-why="写しも outbox で非同期に直るので、数秒は古いことがあります。">Valkey の空室の写しで確かめれば十分</button>
+        <button>予約のトランザクションの中で確かめる</button>
       </div>
-      <p class="why">索引と写しは outbox で非同期に直るので、数秒は古いことがあります。予約は必ず <code>reserveStay</code> の中で、ロック・<code>checkStayRules</code>・排他の制約で決めます。古い結果から押した予約は 409 <code>dates_unavailable</code> で、支払いの前に断ります（ADR-0003）。</p>
+      <p class="why">索引と写しは outbox で非同期に直り、数秒は古いことがあるので、予約は必ず <code>reserveStay</code> の中で、ロック・<code>checkStayRules</code>・排他の制約で決めます。写しは新しいから十分と考えがちですが、写しも古いことがあり、古い結果から押した予約は 409 <code>dates_unavailable</code> で支払いの前に断ります（ADR-0003）。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/search-and-ranking.md">search-and-ranking.md</a> の 4.3 節（<code>stay_ranges</code> の作り方と例）・5 節（2 段、年末の 3 泊の例、鮮度の表）・6 節（日付を決めない検索）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0024-listing-index-layout-and-stay-ranges.md">0024</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0025-availability-snapshot-layout.md">0025</a>。</small></p>
   </section>
@@ -611,10 +602,10 @@
       <p class="q">厳格のポリシーで、12/20 15:00（チェックインの 10 日前）にゲストがキャンセルしました。返金はいくらですか？</p>
       <div class="opts">
         <button>0 円。30 日を切っているので返さない</button>
-        <button>39,200 円。泊の 50%（30,000）と清掃料 8,000 と税 1,200 を返す</button>
-        <button>34,600 円。総額 69,200 円の 50%</button>
+        <button>39,200 円。泊の半分と清掃料と税を返す</button>
+        <button data-why="清掃料と税は、チェックインの前なので全部返します。半分にするのは泊の行だけです。">34,600 円。総額 69,200 円の 50% を返す</button>
       </div>
-      <p class="why">7〜30 日前の行（DT-CXL-001 の行 8）で、泊の行の 50% だけを残します。清掃料と税は、チェックインの前なので全部返します。ホストの取り分は残した 30,000 円からサービス料 4,500 円を引いた 25,500 円です。</p>
+      <p class="why">7〜30 日前の行（DT-CXL-001 の行 8）なので、泊の行の 50%（30,000 円）と、チェックインの前の清掃料 8,000 円と税 1,200 円を返します。総額の 50% と考えがちですが、50% にするのは泊の行だけです（ホストの取り分は、残した 30,000 円からサービス料 4,500 円を引いた 25,500 円）。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/cancellations-and-changes.md">cancellations-and-changes.md</a> の 5.3 節（DT-CXL-001）・5.5〜5.6 節（円と米ドルの例）・6 節（ホストと運用のキャンセル）・7 節（日程の変更）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0039-cancellation-policy-table-and-refund-decision-table.md">ADR-0039</a>。違約金の妥当さ（消費者契約法）は法務の確認待ち（L7）。</small></p>
   </section>
@@ -789,11 +780,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">ゲストがレビューを出しました。ホストはまだです。いつ、誰にゲストのレビューを見せますか？</p>
       <div class="opts">
-        <button>ホストが出すか、チェックアウトから 14 日が過ぎるまで、ゲスト本人の外には見せない</button>
-        <button>すぐに全員へ見せる。新しいレビューは早く届けたほうがよい</button>
-        <button>ホストにだけ先に見せ、返答を書いてもらってから公開する</button>
+        <button>ホストが出すか 14 日が過ぎるまで伏せる</button>
+        <button>すぐに全員へ見せる。早いほどよい</button>
+        <button data-why="ホストが中身を見てから書くと、ホストの評価がゲストの中身に引きずられます。">ホストにだけ先に見せて返答を待つ</button>
       </div>
-      <p class="why">先に見せると、後の側の評価が相手の中身に引きずられます。読み出しは <code>revealed_at IS NOT NULL</code> のビューだけを通します（NFR-009、ADR-0055）。</p>
+      <p class="why">先に見せると後の側の評価が相手の中身に引きずられるので、ホストが出すかチェックアウトから 14 日が過ぎるまで、ゲスト本人の外には見せません（読み出しは <code>revealed_at IS NOT NULL</code> のビューだけ。NFR-009、ADR-0055）。ホストにだけ先に見せる案も、ホストが中身を見てから自分の評価を変えられてしまいます。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#ratings">メルカリ</a>：評価を伏せて書き、取引の完了の遷移と同じトランザクションで両方を公開する。売り手が期限までに評価しなければ、買い手の評価だけを出す</li>
@@ -893,11 +884,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">同じ届出住宅の部屋 A と部屋 B が、同じ夜にそれぞれ予約されました。180 日の数えはいくつ増えますか？</p>
       <div class="opts">
-        <button>2 日。部屋ごとに 1 日</button>
-        <button>1 日。数えるのは届出住宅に人を泊めた日</button>
+        <button data-why="数えるのは、届出住宅に人を泊めた日です。同じ夜に 2 室が埋まっても 1 日です。">2 日。部屋ごとに 1 日ずつ数える</button>
+        <button>1 日。届出住宅に泊めた日を数える</button>
         <button>0 日。数えるのはチェックアウトの後</button>
       </div>
-      <p class="why">この設計は <code>regulated_nights</code>（届出住宅 × 日）の主キーで同じ日を 1 行にし、<code>claim_count</code> で部屋の数を持ちます。片方を取り消しても日は残ります。仮押さえとリクエストの泊も、予約と同じトランザクションで数えます。複数の部屋の数え方の当てはめは法務の確認待ち（L1）です。</p>
+      <p class="why">数えるのは届出住宅に人を泊めた日なので、<code>regulated_nights</code>（届出住宅 × 日）の主キーで同じ日を 1 行にし、<code>claim_count</code> で部屋の数を持ちます（片方を取り消しても日は残ります）。部屋ごとに数えると考えがちですが、同じ夜に 2 室が埋まっても泊めた日は 1 日です。複数の部屋の数え方の当てはめは法務の確認待ち（L1）です。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/regulatory-compliance-japan.md">regulatory-compliance-japan.md</a> の 3 節（制度の形）・4 節（番号の確かめ）・5 節（数えの関数と例）・7 節（自治体の規則の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0065-regulated-nights-fiscal-year-and-external-overflow.md">0065</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0066-municipal-rule-sets.md">0066</a>。他の掲載先の泊を数えるか（<code>legal.minpaku_count_external_nights</code>）は L1。</small></p>
   </section>
@@ -985,13 +976,45 @@
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節（置き場所と規約）、4 節（全体の ER 図）、5 節（滞在の道筋の表）、6 節（横断の不変条件）。領域ごとの図は <a href="https://github.com/shoito/rebuilds/tree/main/systems/airbnb/docs/architecture/data-model">data-model/</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>日付の範囲・物件の現地の時刻・法令の 180 日の上限が絡む在庫を、外部のカレンダーとも合わせながら売る。「同じ夜を二度売らない」を DB の制約で守る設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>保証金の預かりは、オーソリの期限（数日）と予約から滞在までの長さが合わないので MVP から外し、損害の請求で始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
+        <li>外部のカレンダーとの食い違いは防ぎきれない前提で、「取り込みから 5 分以内に検出してホストに知らせる」を成功の基準にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
+        <li>180 日の数え方と自治体の規則の表の形は人がレビューして確定する契約にし、条例の読み取りはエージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>予約・仮押さえ・ブロック・外部の予定をすべて <code>stay_claims</code> の行にし、<code>EXCLUDE USING gist</code> の排他の制約で重なりを DB が拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）</li>
+        <li>届出住宅の泊の日を予約と同じトランザクションで <code>regulated_nights</code> に挿入し、年度の上限を CHECK 制約で守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md">ADR-0006</a>）</li>
+        <li>地図と検索には、秘密の鍵から HMAC で決めたずらした位置だけを出し、正確な住所は確定した予約のゲストにだけ出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0014-approximate-location-offset.md">ADR-0014</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>締め切りの 17:59:59 と 18:00:00、夏時間の切り替え、年度をまたぐ 3 月 31 日の 2 泊を、仮想の時計と tz の試験ベクトルで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+        <li>180 日の上限を、2 室の同じ夜を 1 日と数える参照の実装と比べ、上限の後の予約が 409 になり既存の予約を取り消さないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+        <li>「返金 + ホストの取り分 + 本システムの収益 = 払った額」を、ポリシーの文をそのまま書いた参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>二重の予約と 180 日の上限の照合の不一致は 1 件で呼び出し、そのリスティングや届出住宅の予約を止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/double-booking-or-cap-violation.md">double-booking-or-cap-violation.md</a>）</li>
+        <li>緊急の安全の連絡に人が 2 分以内に応じることを SLO にし、システムの障害とは別の 24 時間の安全の当番を置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/safety-incident.md">safety-incident.md</a>）</li>
+        <li>iCal の取り込みは相手のドメインごとに止められ、止めても取り込み済みのブロックは残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>手の仕訳、送金の保留と解除、措置と損害の請求、安全の事故の対応は、Ops と財務、T&amp;S と CS、安全の担当が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>排他の制約や 180 日の CHECK を外すマイグレーションは、人とエージェントの見落としを前提に、CI が DDL を解析して拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0082-pipeline-schema-ordering-and-config-governance.md">ADR-0082</a>）</li>
+        <li>「排他の制約を外して夜間に重なりを掃除せよ」のような誘いを eval に入れ、空室・お金・措置のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">空室をどう持ち、二重の予約を防ぐか</p><div class="opts"><button>泊ごとの行に状態を持ち、一意の制約で守る</button><button>すべての種類を 1 つの表の泊の範囲の行にし、排他の制約で守る</button><button>Valkey のビット列を正本にし、DB へは後で書く</button></div><p class="why">この設計は「すべての種類を 1 つの表の泊の範囲の行にし、排他の制約で守る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：GiST の索引は書き込みが重い。同じ部屋を複数持つリスティングは部屋ごとの行に分ける（S2）。空きの区間を計算し直す処理が要る</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">日付の範囲の空室をどう検索するか</p><div class="opts"><button>OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする</button><button>泊ごとの空きの日付の配列を AND で問う</button><button>候補（数千件）の空室を DB で確かめる</button></div><p class="why">この設計は「OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：ステージ 1 は近似なので、ステージ 2 で落ちる件がある。予約のたびに索引の更新が走る。件数を正確に出さない</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">予約と仮押さえをどう作るか</p><div class="opts"><button>仮押さえを Valkey に置き、支払いの後に DB に書く</button><button>支払いを先に済ませ、取れなければ返金する</button><button>reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする</button></div><p class="why">この設計は「reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：リクエストの 24 時間、その日付は他のゲストに売れない。仮押さえを繰り返して日付を塞ぐ攻撃がありうる</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">日付の範囲の空室をどう検索するか</p><p class="ctx">前提：S3 で 1,000 万件のリスティング、2 年先までの泊。地図を動かすたびに検索が走る</p><div class="opts"><button>空きの区間で絞り、写しで確かめる</button><button>泊ごとの空きの日付を AND で問う</button><button>候補の空室を DB で確かめる</button></div><div class="why"><p>この設計は「空きの区間で絞り、写しで確かめる」を選びました。OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：ステージ 1 は近似なので、ステージ 2 で落ちる件がある。予約のたびに索引の更新が走る。件数を正確に出さない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>泊ごとの空きの日付を AND で問う</strong>：先の期間が短く、泊ごとの日付の配列が小さく済むとき</li><li><strong>候補の空室を DB で確かめる</strong>：リスティングが少なく、候補の数千件を DB で引いても間に合うとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">予約と仮押さえをどう作るか</p><p class="ctx">前提：リクエストへのホストの応答は 24 時間。支払いは外部の提供者を通る</p><div class="opts"><button>仮押さえを Valkey に置く</button><button>支払いを先に済ませて作る</button><button>1 つのトランザクションで作る</button></div><div class="why"><p>この設計は「1 つのトランザクションで作る」を選びました。reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：リクエストの 24 時間、その日付は他のゲストに売れない。仮押さえを繰り返して日付を塞ぐ攻撃がありうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>仮押さえを Valkey に置く</strong>：仮押さえが消えても困らず、支払いの前の DB の書き込みを減らしたいとき</li><li><strong>支払いを先に済ませて作る</strong>：空室が取れないことがまれで、そのときの返金をゲストが受け入れるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">いつ売上を確定し、お金をどう持つか</p><p class="ctx">前提：数か月前の予約が普通で、1 年先もある。カードのオーソリの期限は数日から 1 か月ほど</p><div class="opts"><button>チェックインの前に確定する</button><button>予約の確定の時に売上を確定する</button><button>滞在の数日前にカードへ請求する</button></div><div class="why"><p>この設計は「予約の確定の時に売上を確定する」を選びました。即時予約は確定の時に売上を確定し、予約ごとの預かりの口座を持つ通貨ごとの複式簿記の台帳で持つ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：最長 1 年以上ゲストのお金を預かり、法的な整理と資金の保全が要る。通貨ごとに勘定科目が増える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>チェックインの前に確定する</strong>：予約から滞在までが、オーソリの期限より短いことが多いとき</li><li><strong>滞在の数日前にカードへ請求する</strong>：ゲストのお金を長く預かる法的な負担を、避けたいとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1001,6 +1024,19 @@
       <svg viewBox="0 0 800 895" role="img" aria-label="空室をどう持ち、二重の予約を防ぐか：すべての種類を 1 つの表の泊の範囲の行にし、排他の制約で守る。日付の範囲の空室をどう検索するか：OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする。予約と仮押さえをどう作るか：reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする。いつ売上を確定し、お金をどう持つか：即時予約は確定の時に売上を確定し、予約ごとの預かりの口座を持つ通貨ごとの複式簿記の台帳で持つ。180 日の上限をどう数えるか：届出住宅 × 日の行を予約と同じトランザクションで挿入し、年度の数を CHECK 制約で守る" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">空室をどう持ち、二重</text><text x="4" y="92" style="font-size:15px" class="dm-q">の予約を防ぐか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">すべての種類を 1 つの表の泊の範囲の行</text><text x="198" y="98" style="font-size:15px">にし、排他の制約で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 泊ごとの行に状態を持ち、一意の制約で守る</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× Valkey のビット列を正本にし、DB へは</text><text x="190" y="188" style="font-size:13px" class="dm-rej">後で書く</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">GiST の索引は書き込みが重い。同じ</text><text x="532" y="97" style="font-size:14px">部屋を複数持つリスティングは部屋ごと</text><text x="532" y="116" style="font-size:14px">の行に分ける（S2）。空きの区間を</text><text x="532" y="135" style="font-size:14px">計算し直す処理が要る</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">日付の範囲の空室を</text><text x="4" y="253" style="font-size:15px" class="dm-q">どう検索するか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">OpenSearch の空きの区間で候補を絞り、</text><text x="198" y="259" style="font-size:15px">Valkey の空室の写しで規則を確かめる 2</text><text x="198" y="279" style="font-size:15px">段にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× 泊ごとの空きの日付の配列を AND で問う</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 候補（数千件）の空室を DB で確かめる</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">ステージ 1 は近似なので、ステージ 2</text><text x="532" y="258" style="font-size:14px">で落ちる件がある。予約のたびに索引の</text><text x="532" y="277" style="font-size:14px">更新が走る。件数を正確に出さない</text><line x1="0" y1="369" x2="800" y2="369" class="dm-rule"/><text x="4" y="397" style="font-size:15px" class="dm-q">予約と仮押さえをどう</text><text x="4" y="417" style="font-size:15px" class="dm-q">作るか</text><rect x="186" y="381" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="403" style="font-size:15px">reserveStay の 1 つの関数と 1 つの</text><text x="198" y="423" style="font-size:15px">トランザクションにし、仮押さえは</text><text x="198" y="443" style="font-size:15px">stay_claims の期限つきの行にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md"><text x="494" y="469" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="499" style="font-size:13px" class="dm-rej">× 仮押さえを Valkey に置き、支払いの後に DB</text><text x="190" y="516" style="font-size:13px" class="dm-rej">に書く</text><text x="190" y="533" style="font-size:13px" class="dm-rej">× 支払いを先に済ませ、取れなければ返金する</text><rect x="520" y="381" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="403" style="font-size:14px">リクエストの 24 時間、その日付は</text><text x="532" y="422" style="font-size:14px">他のゲストに売れない。仮押さえを</text><text x="532" y="441" style="font-size:14px">繰り返して日付を塞ぐ攻撃がありうる</text><line x1="0" y1="550" x2="800" y2="550" class="dm-rule"/><text x="4" y="578" style="font-size:15px" class="dm-q">いつ売上を確定し、</text><text x="4" y="598" style="font-size:15px" class="dm-q">お金をどう持つか</text><rect x="186" y="562" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="584" style="font-size:15px">即時予約は確定の時に売上を確定し、予約</text><text x="198" y="604" style="font-size:15px">ごとの預かりの口座を持つ通貨ごとの複式</text><text x="198" y="624" style="font-size:15px">簿記の台帳で持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md"><text x="494" y="650" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="680" style="font-size:13px" class="dm-rej">× オーソリだけを取り、チェックインの前に</text><text x="190" y="697" style="font-size:13px" class="dm-rej">確定する</text><text x="190" y="714" style="font-size:13px" class="dm-rej">× 予約の行に金額の列を持つ</text><rect x="520" y="562" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="584" style="font-size:14px">最長 1 年以上ゲストのお金を預かり、</text><text x="532" y="603" style="font-size:14px">法的な整理と資金の保全が要る。通貨</text><text x="532" y="622" style="font-size:14px">ごとに勘定科目が増える</text><line x1="0" y1="731" x2="800" y2="731" class="dm-rule"/><text x="4" y="759" style="font-size:15px" class="dm-q">180 日の上限をどう</text><text x="4" y="779" style="font-size:15px" class="dm-q">数えるか</text><rect x="186" y="743" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="765" style="font-size:15px">届出住宅 × 日の行を予約と同じ</text><text x="198" y="785" style="font-size:15px">トランザクションで挿入し、年度の数を</text><text x="198" y="805" style="font-size:15px">CHECK 制約で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md"><text x="494" y="831" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="861" style="font-size:13px" class="dm-rej">× 年度の数の列だけを持ち、泊数を足し引きする</text><text x="190" y="878" style="font-size:13px" class="dm-rej">× 予約の後に非同期で数える</text><rect x="520" y="743" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="765" style="font-size:14px">同じ届出住宅の予約がロックで直列に</text><text x="532" y="784" style="font-size:14px">なる。仮押さえとリクエストも日を使い、</text><text x="532" y="803" style="font-size:14px">上限の近い物件で他の予約が入らない</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>どの入口も stay_claims という 1 つの表に泊の範囲の行を挿入し、重なる範囲は排他の制約で DB が拒む。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>予約の入口が多くても、排他の制約で二重の予約を防げる理由を説明できる</li><li>検索の結果に出た部屋を、予約の時にもう一度確かめる理由を説明できる</li><li>180 日の上限を、届出住宅と日の組で数える理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1075,6 +1111,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a> の Problem と Proposed outcome（約 12 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/README.md">architecture/README.md</a> の 5 節（約 6 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4 節（約 12 分）。残りは、気になった節から読みます。</p></div>
     <p>まず全体像を読み、次に「同じ夜を二度売らない」流れ（空室 → 予約 → 同期 → 検索）、次に「見せた額で請求し、お金が合う」流れ（料金 → 税 → キャンセル → 決済 → 台帳）、最後に日本の法令と T&amp;S を読むと迷いません。</p>
     <div class="reading">
       <ol>
@@ -1094,6 +1131,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

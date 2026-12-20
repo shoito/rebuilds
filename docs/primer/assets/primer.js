@@ -27,12 +27,16 @@
   const bar = document.createElement('header');
   bar.className = 'bar';
   bar.innerHTML = `
-    ${homeHref ? `<a class="home" href="${homeHref}">← <span>題材の一覧</span></a>` : ''}
-    <div class="title">${title}</div>
+    ${homeHref ? `<a class="home" href="${homeHref}" aria-label="題材の一覧へ戻る">← <span>題材の一覧</span></a>` : ''}
+    <div class="title">${title}<span class="where" aria-live="off"></span></div>
     <div class="controls">
-      <button class="btn" id="view-btn" aria-pressed="false" title="表示を切り替える（S キー）">スライド表示</button>
+      <button class="btn toc-btn" aria-expanded="false" aria-controls="toc">目次</button>
+      <button class="btn" id="view-btn" title="表示を切り替える（S キー）">スライド表示</button>
     </div>`;
   document.body.prepend(bar);
+  // Skip link for keyboard users: straight to the first section
+  main.id = main.id || 'main';
+  document.body.insertAdjacentHTML('afterbegin', `<a class="skip" href="#${main.id}">本文へ移る</a>`);
   const progress = document.createElement('div');
   progress.className = 'progress';
   document.body.prepend(progress);
@@ -44,13 +48,26 @@
   const toc = document.createElement('nav');
   toc.className = 'toc';
   toc.setAttribute('aria-label', '目次');
-  toc.innerHTML = `<p class="toc-head">目次</p><ol>${content.map((s) => {
+  toc.id = 'toc';
+  toc.innerHTML = `<button class="toc-head" aria-expanded="false">目次</button><ol>${content.map((s) => {
     const h = s.querySelector(':scope > h2');
     const text = h ? [...h.childNodes].filter((n) => !n.classList?.contains('num')).map((n) => n.textContent).join('').trim() : s.id;
     return `<li><a href="#${s.id}">${text}</a></li>`;
   }).join('')}</ol>`;
   layout.append(toc, main);
-  $('.toc-head', toc).addEventListener('click', () => toc.classList.toggle('open'));
+  // On narrow screens the table of contents is closed; the bar's 目次 button opens it as a drawer.
+  const tocBtn = $('.toc-btn', bar);
+  const setToc = (open) => {
+    toc.classList.toggle('open', open);
+    [tocBtn, $('.toc-head', toc)].forEach((b) => b.setAttribute('aria-expanded', String(open)));
+  };
+  $('.toc-head', toc).addEventListener('click', () => setToc(!toc.classList.contains('open')));
+  tocBtn.addEventListener('click', () => {
+    const open = !toc.classList.contains('open');
+    setToc(open);
+    if (open) toc.querySelector('a.active, a')?.focus();
+  });
+  toc.addEventListener('click', (e) => { if (e.target.closest('a') && matchMedia('(max-width: 860px)').matches) setToc(false); });
   const foot = document.createElement('footer');
   foot.className = 'foot';
   foot.innerHTML = 'S キーでスライド表示に切り替え。スライドでは ← → で進む、Esc で資料表示に戻る。';
@@ -199,32 +216,78 @@
       b.setAttribute('role', 'tab');
       b.id = `tab-${n}-${k}`;
       b.textContent = p.dataset.tab;
+      p.id = p.id || `tabpanel-${n}-${k}`;
+      b.setAttribute('aria-controls', p.id);
       p.setAttribute('role', 'tabpanel');
       p.setAttribute('aria-labelledby', b.id);
       b.addEventListener('click', () => select(k));
       list.append(b);
     });
     box.prepend(list);
+    // Arrow keys move between tabs (WAI-ARIA tabs pattern)
+    list.addEventListener('keydown', (e) => {
+      const tabs = $$('[role="tab"]', list);
+      const k = tabs.indexOf(document.activeElement);
+      if (k < 0) return;
+      const to = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const j = (to + tabs.length) % tabs.length;
+      select(j);
+      tabs[j].focus();
+    });
     const select = (k) => {
-      $$('[role="tab"]', list).forEach((b, j) => b.setAttribute('aria-selected', String(j === k)));
+      $$('[role="tab"]', list).forEach((b, j) => {
+        b.setAttribute('aria-selected', String(j === k));
+        b.tabIndex = j === k ? 0 : -1;
+      });
       panels.forEach((p, j) => { p.hidden = j !== k; });
       renderMermaid();
     };
     select(0);
   });
 
-  // Quizzes: <div class="quiz" data-answer="2"> (1-based)
+  // Quizzes: <div class="quiz" data-answer="2"> (1-based). The result is shown in words, not only in color.
+  // A wrong option may carry data-why: shown first, so the explanation answers the reader's own pick.
+  // "Which would you pick" (.quiz.choice) has no wrong answer: it marks the reader's pick and the design's pick.
   $$('.quiz').forEach((q) => {
     const answer = Number(q.dataset.answer) - 1;
     const opts = $$('.opts button', q);
+    const choice = q.classList.contains('choice');
+    const why = $('.why', q);
+    if (why) why.setAttribute('role', 'status');
     opts.forEach((b, k) => b.addEventListener('click', () => {
-      opts.forEach((o) => o.classList.remove('right', 'wrong'));
-      b.classList.add(k === answer ? 'right' : 'wrong');
-      if (k !== answer) opts[answer].classList.add('right');
-      if (!q.classList.contains('done')) track('quiz_answer', { kind: q.classList.contains('choice') ? 'choice' : 'quiz', correct: k === answer });
+      opts.forEach((o) => { o.classList.remove('right', 'wrong', 'picked'); $('.mark', o)?.remove(); });
+      $('.why-pick', q)?.remove();
+      const label = (o, text) => o.insertAdjacentHTML('afterbegin', `<span class="mark">${text}</span>`);
+      if (choice) {
+        b.classList.add('picked');
+        opts[answer].classList.add('right');
+        if (k === answer) label(b, 'あなたの選択・この設計の選択');
+        else { label(b, 'あなたの選択'); label(opts[answer], 'この設計の選択'); }
+      } else {
+        b.classList.add(k === answer ? 'right' : 'wrong');
+        label(b, k === answer ? '○ 正解' : '× ちがいます');
+        if (k !== answer) { opts[answer].classList.add('right'); label(opts[answer], '○ 正解'); }
+        if (k !== answer && b.dataset.why && why) why.insertAdjacentHTML('beforebegin', `<p class="why-pick" role="status">${b.dataset.why}</p>`);
+      }
+      if (!q.classList.contains('done')) track('quiz_answer', { kind: choice ? 'choice' : 'quiz', correct: k === answer });
       q.classList.add('done');
     }));
   });
+
+  // Wide figures scroll sideways on narrow screens: say so, and shade the cut edge.
+  const markScroll = () => $$('figure.diagram, .table-wrap').forEach((f) => {
+    const wide = f.scrollWidth > f.clientWidth + 4;
+    f.classList.toggle('scrolls', wide);
+    if (wide && !$(':scope > .scroll-hint', f)) f.insertAdjacentHTML('afterbegin', '<p class="scroll-hint" aria-hidden="true">← 横にスクロールできます →</p>');
+  });
+  addEventListener('resize', markScroll, { passive: true });
+  addEventListener('load', markScroll);
+
+  // On touch screens, the slide cover says "swipe" instead of the arrow keys.
+  if (matchMedia('(pointer: coarse)').matches) $$('.s.cover .hint').forEach((h) => { h.textContent = '左右にスワイプで進む'; });
 
   // Mermaid, rendered lazily so hidden slides do not break layout
 
@@ -247,14 +310,18 @@
       });
     }
     await mermaidLib.run({ nodes: todo });
+    markScroll();
   }
 
   // Scrollspy for the document view
   const tocLinks = new Map($$('a', toc).map((a) => [a.getAttribute('href').slice(1), a]));
   let activeId = content[0]?.id;
+  const where = $('.where', bar);
   const spy = new IntersectionObserver((entries) => {
     entries.forEach((e) => { if (e.isIntersecting) activeId = e.target.id; });
     tocLinks.forEach((a, id) => a.classList.toggle('active', id === activeId));
+    const k = content.findIndex((s) => s.id === activeId);
+    if (where && k >= 0 && !document.body.classList.contains('slides')) where.textContent = `${k + 1} / ${content.length}`;
   }, { rootMargin: '-80px 0px -65% 0px' });
   content.forEach((s) => spy.observe(s));
 
@@ -288,7 +355,6 @@
     const slides = view === 'slides';
     const target = keepPlace ? (slides ? activeId : sections[cur]?.id) : null;
     document.body.classList.toggle('slides', slides);
-    viewBtn.setAttribute('aria-pressed', String(slides));
     viewBtn.textContent = slides ? '資料表示' : 'スライド表示';
     const url = new URL(location.href);
     if (slides) url.searchParams.set('view', 'slides'); else url.searchParams.delete('view');
@@ -315,6 +381,8 @@
     const slides = document.body.classList.contains('slides');
     if (e.key === 's' || e.key === 'S') { setView(slides ? 'doc' : 'slides'); e.preventDefault(); return; }
     if (!slides) return;
+    // Enter and Space act on the focused control (quiz option, link, tab), not on the deck.
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('button, a, summary, [role="tab"]')) return;
     if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { next(); e.preventDefault(); }
     else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { prev(); e.preventDefault(); }
     else if (e.key === 'Home') { show(0); e.preventDefault(); }
@@ -409,7 +477,6 @@
   if (initial === 'slides') {
     document.body.classList.add('slides');
     const k = sections.findIndex((s) => s.id === hashId);
-    viewBtn.setAttribute('aria-pressed', 'true');
     viewBtn.textContent = '資料表示';
     show(k >= 0 ? k : 0);
   } else {

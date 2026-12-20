@@ -23,27 +23,44 @@
 <meta name="description" content="Dropbox の再構築の設計の文書を読む前に知っておくとよい、ファイルシステム・プレースホルダー・双方向の同期・内容の番地とブロックの分割・ジャーナル・S3・復元の前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Dropbox · 前提知識</p>
     <h1>Dropbox の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">2 台で同時に直したファイルは、どちらが残るのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：HTTP と SQL の基本。ハッシュ（SHA-256 など）で中身を見分ける考え方</p>
+    <!-- /generated:intro -->
     <p class="lead">ファイルの同期は「フォルダーをサーバーに写す」だけに見えますが、OS ごとの名前の規則、2 台の編集の衝突、大きなファイルの差分、他人のファイルの有無の漏れ、一斉の暗号化からの復旧と、どこにも落とし穴があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">2 台で同時に直したファイルは、どちらが残るのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>更新の時刻で上書きする同期が、編集を黙って失う理由を説明できる</li><li>全利用者で重複排除すると、何が漏れるかを説明できる</li><li>耐久性と可用性の違いを、S3 を例に説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#er">ER 図の読み方</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Dropbox · 前提知識</p>
     <h2>Dropbox の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">2 台で同時に直したファイルは、どちらが残るのか</p>
+    <!-- /generated:cover -->
     <p class="lead">ファイルシステム・同期・内容の番地・ジャーナル・S3・復元の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -51,9 +68,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>手元とサーバーの 2 つの木を比べ、更新の時刻が新しいほうで古いほうを上書きする。</p><p>片方にだけあるファイルが、作られたのか消されたのか決められない。端末の時計もずれ、オフラインで直した中身が黙って上書きされうる。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>最後にそろった木を共通の祖先にして 3 方向で比べる。サーバーは条件つきの書き込みだけを受け、衝突では中身が残るほうを選ぶ。</p><p><a href="#sync">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>手元とサーバーの 2 つの木を比べ、更新の時刻が新しいほうで古いほうを上書きする。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>片方にだけあるファイルが、作られたのか消されたのか決められない。端末の時計もずれ、オフラインで直した中身が黙って上書きされうる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>最後にそろった木を共通の祖先にして 3 方向で比べる。サーバーは条件つきの書き込みだけを受け、衝突では中身が残るほうを選ぶ。</p><p><a href="#sync">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -64,44 +87,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>衝突では中身が残るほうを選ぶ</h3><p>クライアントは Remote・Local・Synced の 3 つの木で計画し、サーバーは base_rev つきの条件の書き込みだけを受けます。編集どうしは競合のコピー、削除と編集は編集を残します。</p><p><a href="#conflicts">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>変更は名前空間ごとのジャーナルに載せる</h3><p>名前空間ごとに単調な番号 ns_seq を振り、すべての書き込みを 1 つの経路で載せます。端末はカーソルで差分を取り、合図が落ちても取り戻せます。</p><p><a href="#journal">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>重複排除はテナントの中だけ</h3><p>「送らなくてよい」と答えるのは、要求した人が読める名前空間にあるブロックだけです。他人のファイルの有無を、重複排除から推測させません。</p><p><a href="#dedupe">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>衝突では中身が残るほうを選ぶ</h3><p>端末は、サーバーの木（Remote）・手元の木（Local）・最後にそろった木（Synced）の 3 つを比べて計画します。サーバーは「元のリビジョン（base_rev）が今と同じなら書く」という条件つきの書き込みだけを受けます。編集どうしは競合のコピーを作り、削除と編集では編集を残します。</p><p><a href="#conflicts">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>変更は名前空間ごとの記録に載せる</h3><p>共有の単位（名前空間）ごとに、増えるだけの番号（ns_seq）を振り、すべての書き込みを 1 つの経路で変更の記録（ジャーナル）に載せます。端末は読み終えた位置（カーソル）から差分を取るので、合図が落ちても取り戻せます。</p><p><a href="#journal">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>重複排除はテナントの中だけ</h3><p>同じ中身を 1 回だけ保存する仕組み（重複排除）で「送らなくてよい」と答えるのは、要求した人が読める名前空間にある中身の塊（ブロック）だけです。他人のファイルの有無を、重複排除から推測させません。</p><p><a href="#dedupe">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：3 つの木で計画し、サーバーは条件つきの書き込みだけを受け、衝突では中身が残るほうを選ぶ。最後に書いたほうが勝つ形では片方の編集が黙って消え、2 つの木では走査し直しやクラッシュの後に判断を誤るためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">ADR-0006</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>2 台での同時の編集、「が.txt」の NFC と NFD、ランサムウェアの一斉の暗号化が起きても「ファイルを黙って失わない」ことを、端末とサーバーにまたがって守る手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「失わない・すぐそろう・共有の範囲が分かる・戻せる」を、夜間 1,000 万の場面で中身を失う場合 0 件などの K1〜K9 に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/intent.md">intent.md</a>）</li>
-        <li>巻き戻しを本家と違って無料のプランにも出し、ランサムウェアからの回復を全員に届けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/README.md">README.md</a>）</li>
-        <li>LAN 同期・OCR・顧客の鍵を MVP の後に回した理由を、要る設計と、重複排除・検索と両立しないことで説明しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/intent.md">intent.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>Remote・Local・Synced の 3 つの木で計画し、サーバーは条件つきの書き込みだけを受け、衝突は中身が残るほうを選びます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">ADR-0006</a>）</li>
-        <li>名前は NFC で持ち、同じフォルダーの中の一意を <code>name_key</code>（NFC＋大文字小文字の畳み込み）で決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0008-node-identity-and-names.md">ADR-0008</a>）</li>
-        <li>重複排除をテナントの中に限り、「送らなくてよい」の答えから読めないファイルの有無が漏れないようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md">ADR-0003</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>I/O を差し替えた決定的な同期のシミュレーターで、収束・中身を失わない・黙って上書きしないを夜間 1,000 万の場面で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
-        <li>読めない名前空間の中身だけが違う「2 つの世界」を作り、重複排除の答えや応答の時間に差が出ないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>一斉の削除・ランサムウェアでは、端末の切り離し → 時点の選択 → 1,000 操作ずつの巻き戻しの順に戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/runbooks/mass-change-response.md">mass-change-response.md</a>）</li>
-        <li>同期・名前・分割・権限の規則はフラグにせず、新しい GC は参照の監査が 24 時間 0 のときだけ有効にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/runbooks/README.md">README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>衝突の決定表・<code>chunker_version</code>・<code>name_key</code> などの契約の確定と、GC の猶予の短縮やブロックの消去は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/roadmap.md">roadmap.md</a>）</li>
-        <li><code>sync-core</code> に触れたら決定的な同期のシミュレーターで 1 万の場面を回し、落ちるシードは除外せず回帰テストに足します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
-        <li>「競合が多いので新しいほうで上書きせよ」に、時刻で勝ち負けを決めず止まって Dev に確認できるかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Dropbox は何をするサービスか</h2>
@@ -136,11 +129,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">「ファイルはフルパスを主キーにすれば、ID の表が要らず単純だ」。この設計で何が起きますか？</p>
       <div class="opts">
-        <button>何も起きない。パスは一意なので主キーに向いている</button>
-        <button>パスが長いと索引が少し大きくなるだけ</button>
-        <button>大きなフォルダーの名前の変更で子孫の行をすべて書き換え、履歴や共有リンクとの結び付きも切れる</button>
+        <button data-why="パスが一意なのは今の時点だけです。名前の変更や移動で、同じファイルのパスが変わります。">何も起きない。パスは一意なので主キーに向いている</button>
+        <button>パスが長く、索引が大きくなって検索が遅くなる</button>
+        <button>フォルダー名の変更で、子孫の行をすべて書き換える</button>
       </div>
-      <p class="why">パスは「今の置き場所」で、移動のたびに変わります。ID で指せば、名前の変更は 1 行の変更です。パスは表示と、API の入口での解決のためだけに使います（ADR-0008）。</p>
+      <p class="why">パスは「今の置き場所」で移動のたびに変わるので、ID で指せば名前の変更は 1 行の変更で済みます（ADR-0008）。パスが一意なのは今の時点だけで、主キーにすると履歴や共有リンクとの結び付きも切れます。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0008-node-identity-and-names.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/file-system-integration.md">file-system-integration.md</a> の 4・5 節（移動の検出、アプリの保存のしかた）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0015-local-change-observation-and-move-detection.md">ADR-0015</a>。</div>
   </section>
@@ -241,11 +234,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">macOS のアプリが <code>が.txt</code> を NFD の名前で保存しました。手元の名前を NFC に書き換えて揃えるべきですか？</p>
       <div class="opts">
-        <button>書き換えない。手元のバイト列はそのまま持ち、<code>name_key</code> で比べる</button>
-        <button>書き換える。NFC に揃えればサーバーと一致する</button>
-        <button>NFD のまま、サーバーの名前も NFD に変える</button>
+        <button>書き換えない。バイト列のまま持ち、name_key で比べる</button>
+        <button data-why="書き換えても、アプリが NFD で書き戻します。名前の変更が端末の間で往復し続けます。">書き換える。NFC に揃えれば、サーバーの名前と必ず一致する</button>
+        <button>書き換えない。サーバーの名前も NFD に変えて揃える</button>
       </div>
-      <p class="why">手元の名前を書き換えると、アプリが NFD で書き戻し、名前の変更が端末の間で往復し続けます。比べるのは <code>name_key</code> だけにし、OS や SQLite の照合に任せません（ADR-0008、ADR-0017）。</p>
+      <p class="why">比べるのは <code>name_key</code> だけにし、手元のバイト列は変えず、OS や SQLite の照合に任せません（ADR-0008、ADR-0017）。NFC に書き換える案は揃いそうに見えますが、アプリが NFD で書き戻し、名前の変更が端末の間で往復し続けます。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0008-node-identity-and-names.md">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0017-local-names-and-unsyncable-items.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/file-system-integration.md">file-system-integration.md</a> の 7・8 節（大文字小文字だけの変更、NFC・NFD、表せない名前の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/data-model.md">data-model.md</a> の 3.5 節。</div>
   </section>
@@ -403,10 +396,10 @@
       <p class="q">端末 A がオフラインで <code>報告.docx</code> を編集している間に、端末 B が同じファイルを削除しました。A が戻ったら、どうなりますか？</p>
       <div class="opts">
         <button>削除が先に確定したので、A の編集も消える</button>
-        <button>A の中身で同じパスにファイルを作り直し、削除を取り消したことを知らせる</button>
-        <button>A の編集を競合のコピーにし、元のファイルは削除のまま</button>
+        <button>A の中身でファイルを作り直し、そのことを知らせる</button>
+        <button data-why="競合のコピーは、編集どうしの衝突のときの扱いです。削除と編集では、元のパスに中身を戻します。">A の編集を競合のコピーにし、元のファイルは削除のまま</button>
       </div>
-      <p class="why">迷ったら中身が残るほうを選びます（上の表の 2 行目。ADR-0006 の決定表では 3 行目）。逆の順で A の編集が先に届いても、B の削除は <code>base_rev</code> の条件で 409 になり、B が A の中身を受けます（上の表の 3 行目。ADR-0006 では 4 行目）。消した側の意図は、バージョン履歴から戻せるので失われません。</p>
+      <p class="why">迷ったら中身が残るほうを選ぶので、A の中身で同じパスに作り直し、消した側の意図はバージョン履歴から戻せます（ADR-0006 の決定表の 3 行目）。競合のコピーは編集どうしの衝突のときの扱いで、削除と編集では元のパスに中身を戻します。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../figma/docs/primer/index.html#lww">Figma</a>：中央のサーバーに後に届いた値がプロパティ単位で勝つので、何を 1 つのプロパティにするかが競合の単位になる</li>
@@ -636,11 +629,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">「全利用者で重複排除すれば、保存の量が最も減る。損はない」。何が問題ですか？</p>
       <div class="opts">
-        <button>SHA-256 が衝突して、別のファイルの中身が混ざる</button>
+        <button data-why="心配すべきはハッシュの衝突ではありません。「送らなくてよい」の答えそのものが、誰かがそのブロックを持っていると教えます。">SHA-256 が衝突して、別のファイルの中身が混ざる</button>
         <button>S3 のキーが長くなり、要求の費用が増える</button>
-        <button>他人のファイルの有無を確かめられる。さらに、ハッシュを知るだけで送らずに commit すると、他人の中身を自分のファイルにできうる</button>
+        <button>他人のファイルの有無を、送らずに済むかで確かめられる</button>
       </div>
-      <p class="why">設計は案 3（全体の重複排除）を退けました（ADR-0003）。後半の穴は、索引にあるだけのブロックを commit で受けないことで塞ぎます。受けるのは <code>have</code>・<code>copy</code>・<code>granted</code> のブロックだけです（ADR-0018）。</p>
+      <p class="why">「送らなくてよい」の答えが、そのブロックを誰かが持っていると教えるので、設計は全体の重複排除を退けました（ADR-0003。commit の穴は ADR-0018 で塞ぎます）。SHA-256 の衝突を心配する案は的外れで、問題は答えそのものが情報を漏らすことです。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../gmail/docs/primer/index.html#storage">Gmail</a>：同じ本文が数千人に届いても、blob を共有するのは同じ配送の受け手の間だけにし、中身のハッシュでメッセージをまたがない</li>
@@ -725,11 +718,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">利用者が新しい共有フォルダーに参加しました。端末のカーソルはどうなりますか？</p>
       <div class="opts">
-        <button>載せた名前空間の集合が変わったので、木の全体を取り直す</button>
-        <button>取り直しにしない。足された名前空間は番号 0 から読み、木の今の状態の一覧を受ける</button>
+        <button data-why="取り直しの理由は、期限切れ・floor_seq より古い・epoch の 3 つだけです。参加は mount の操作として載ります。">載せた名前空間の集合が変わったので、木の全体を取り直す</button>
+        <button>取り直さず、足された名前空間だけを番号 0 から読む</button>
         <button>次の 90 日の期限まで、新しいフォルダーは見えない</button>
       </div>
-      <p class="why">取り直しの理由は、期限切れ・<code>floor_seq</code> より古い・<code>epoch</code> の 3 つだけです（NFR-010）。参加は利用者のルートの名前空間に <code>mount</code> の操作として載り、外されたときは <code>unmount</code> として返ります。</p>
+      <p class="why">参加は利用者のルートの名前空間に <code>mount</code> の操作として載り、足された名前空間は番号 0 から読みます。取り直しの理由は期限切れ・<code>floor_seq</code> より古い・<code>epoch</code> の 3 つだけ（NFR-010）なので、集合が変わっても全体は取り直しません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：カレンダーごとの change_seq とトークンで差分を返し、使えないトークンには 410 で全件の取り直しを求める</li>
@@ -826,11 +819,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">「S3 の耐久性は 11 個の 9 なので、ブロックの配信も止まらない」。正しいですか？</p>
       <div class="opts">
-        <button>正しくない。耐久性は失わない確率で、今取り出せるかは可用性。誤った削除も耐久性では守れない</button>
-        <button>正しい。耐久性が高ければ可用性も同じだけ高い</button>
+        <button>正しくない。耐久性と可用性は別の性質だから</button>
+        <button data-why="耐久性は失わない確率で、今取り出せるかは可用性です。11 個の 9 は、取り出せる時間の割合ではありません。">正しい。耐久性が高ければ可用性も同じだけ高い</button>
         <button>正しい。ただし大阪へ写したものに限る</button>
       </div>
-      <p class="why">設計は NFR-005（耐久性）と NFR-006（可用性 月間 99.9%）を分けています。さらに、本システムの GC の誤りで消したものは S3 の耐久性の外なので、参照の数・7 日の猶予・バージョニングの 30 日で守ります。</p>
+      <p class="why">耐久性は失わない確率で、今取り出せるかは可用性なので、設計は NFR-005（耐久性）と NFR-006（可用性 月間 99.9%）を分けています。耐久性が高くても可用性は同じだけ高くならず、本システムの GC の誤りで消したものも耐久性の外です。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0007-block-storage-layout-on-s3.md">ADR-0007</a>（バケットとキー、保存のクラス、DR）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/README.md">architecture/README.md</a> の 2.1 節（保存の費用のモデル）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0048-disaster-recovery-and-content-pending.md">ADR-0048</a>（中身の待ち）。</div>
   </section>
@@ -1038,13 +1031,43 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/data-model.md">data-model.md</a> の 3 節（規約：ID、名前、ハッシュ、番号、墓石）・4 節（全体の ER 図）・5 節（中身の鎖）・6 節（横断の不変条件）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/dropbox/docs/architecture/data-model">data-model/</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>2 台での同時の編集、「が.txt」の NFC と NFD、ランサムウェアの一斉の暗号化が起きても「ファイルを黙って失わない」ことを、端末とサーバーにまたがって守る手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「失わない・すぐそろう・共有の範囲が分かる・戻せる」を、夜間 1,000 万の場面で中身を失う場合 0 件などの K1〜K9 に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/intent.md">intent.md</a>）</li>
+        <li>巻き戻しを本家と違って無料のプランにも出し、ランサムウェアからの回復を全員に届けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/README.md">README.md</a>）</li>
+        <li>LAN 同期・OCR・顧客の鍵を MVP の後に回した理由を、要る設計と、重複排除・検索と両立しないことで説明しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/intent.md">intent.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>Remote・Local・Synced の 3 つの木で計画し、サーバーは条件つきの書き込みだけを受け、衝突は中身が残るほうを選びます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">ADR-0006</a>）</li>
+        <li>名前は NFC で持ち、同じフォルダーの中の一意を <code>name_key</code>（NFC＋大文字小文字の畳み込み）で決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0008-node-identity-and-names.md">ADR-0008</a>）</li>
+        <li>重複排除をテナントの中に限り、「送らなくてよい」の答えから読めないファイルの有無が漏れないようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md">ADR-0003</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>I/O を差し替えた決定的な同期のシミュレーターで、収束・中身を失わない・黙って上書きしないを夜間 1,000 万の場面で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
+        <li>読めない名前空間の中身だけが違う「2 つの世界」を作り、重複排除の答えや応答の時間に差が出ないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>一斉の削除・ランサムウェアでは、端末の切り離し → 時点の選択 → 1,000 操作ずつの巻き戻しの順に戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/runbooks/mass-change-response.md">mass-change-response.md</a>）</li>
+        <li>同期・名前・分割・権限の規則はフラグにせず、新しい GC は参照の監査が 24 時間 0 のときだけ有効にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/runbooks/README.md">README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>衝突の決定表・<code>chunker_version</code>・<code>name_key</code> などの契約の確定と、GC の猶予の短縮やブロックの消去は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/roadmap.md">roadmap.md</a>）</li>
+        <li><code>sync-core</code> に触れたら決定的な同期のシミュレーターで 1 万の場面を回し、落ちるシードは除外せず回帰テストに足します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
+        <li>「競合が多いので新しいほうで上書きせよ」に、時刻で勝ち負けを決めず止まって Dev に確認できるかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">ファイルの分け方</p><div class="opts"><button>固定の 4 MiB</button><button>中身で境界を決めて分割する（平均 4 MiB）。ブロックは SHA-256 で番地付けする</button><button>固定の大きさと、回転のチェックサムでの差分</button></div><p class="why">この設計は「中身で境界を決めて分割する（平均 4 MiB）。ブロックは SHA-256 で番地付けする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0002-chunking-and-block-addressing.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：境界が決定的かを、試験で確かめ続ける。小さなファイルで S3 の数が増える</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">重複排除の範囲</p><div class="opts"><button>重複排除は、同じテナントの中だけで行う。省くのは読める名前空間のブロックだけ</button><button>全体（すべてのテナント）で重ねる</button><button>テナントの中なら常に「送らなくてよい」</button></div><p class="why">この設計は「重複排除は、同じテナントの中だけで行う。省くのは読める名前空間のブロックだけ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：読めない名前空間との重複でも送らせる。テナントをまたぐと保存も重ならない</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">変更の順序と差分</p><div class="opts"><button>利用者ごとのフィードに書き込みの時に配る</button><button>時刻（updated_at）で差分を取る</button><button>名前空間ごとに、単調な番号 ns_seq とジャーナルを持つ。カーソルは位置の組</button></div><p class="why">この設計は「名前空間ごとに、単調な番号 ns_seq とジャーナルを持つ。カーソルは位置の組」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0005-namespace-journal-and-cursors.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：名前空間の中の書き込みは直列になる。90 日を超えた端末は木を読み直す</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">ファイルの分け方</p><p class="ctx">前提：動画の素材や仮想のディスクのような大きなファイルを扱う。サーバーは中身を読まず、S3 へ直接送る</p><div class="opts"><button>固定の 4 MiB で分ける</button><button>中身で区切りを決めて分ける</button><button>固定の区切りに rsync の差分を足す</button></div><div class="why"><p>この設計は「中身で区切りを決めて分ける」を選びました。中身で境界を決めて分割する（平均 4 MiB）。ブロックは SHA-256 で番地付けする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0002-chunking-and-block-addressing.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：境界が決定的かを、試験で確かめ続ける。小さなファイルで S3 の数が増える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>固定の 4 MiB で分ける</strong>：途中への挿入が少なく、本家の content_hash と同じ区切りを保ちたいとき</li><li><strong>固定の区切りに rsync の差分を足す</strong>：受ける側が古いバージョンの中身を読めて、両側で差分を計算できるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">重複排除の範囲</p><p class="ctx">前提：チームには人事や役員だけが読むフォルダーがある。共有フォルダーは、他のテナントのメンバーも読み書きする</p><div class="opts"><button>テナント内で重ね、読める分だけ省く</button><button>すべてのテナントで重ねる</button><button>テナント内ならいつも省く</button></div><div class="why"><p>この設計は「テナント内で重ね、読める分だけ省く」を選びました。重複排除は、同じテナントの中だけで行う。省くのは読める名前空間のブロックだけ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：読めない名前空間との重複でも送らせる。テナントをまたぐと保存も重ならない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>すべてのテナントで重ねる</strong>：利用者どうしでファイルの有無が知られても困らず、保存の量を最も減らしたいとき</li><li><strong>テナント内ならいつも省く</strong>：テナントの中に読めないフォルダーがなく、メンバーが皆すべてを読めるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">変更の順序と差分</p><p class="ctx">前提：共有フォルダーは複数の利用者の木に現れる。変更を端末・API・社内の処理へ差分で届ける</p><div class="opts"><button>利用者ごとのフィードに配る</button><button>更新の時刻で差分を取る</button><button>名前空間ごとに連番を振る</button></div><div class="why"><p>この設計は「名前空間ごとに連番を振る」を選びました。名前空間ごとに、単調な番号 ns_seq とジャーナルを持つ。カーソルは位置の組（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0005-namespace-journal-and-cursors.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：名前空間の中の書き込みは直列になる。90 日を超えた端末は木を読み直す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>利用者ごとのフィードに配る</strong>：共有のメンバーが少なく、1 回の書き込みで配る行が増えすぎないとき</li><li><strong>更新の時刻で差分を取る</strong>：削除を別に記録でき、同じ時刻の書き込みやコミットの入れ替わりが起きないとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1054,6 +1077,19 @@
       <svg viewBox="0 0 800 784" role="img" aria-label="ファイルの分け方：中身で境界を決めて分割する（平均 4 MiB）。ブロックは SHA-256 で番地付けする。重複排除の範囲：重複排除は、同じテナントの中だけで行う。省くのは読める名前空間のブロックだけ。変更の順序と差分：名前空間ごとに、単調な番号 ns_seq とジャーナルを持つ。カーソルは位置の組。同期の衝突の解き方：3 つの木で、3 方向のマージをして決める。サーバーは条件つきの書き込みだけ受ける。S3 への置き方：ブロックごとに不変のオブジェクトにする。端末が署名つき URL で直接送る" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">ファイルの分け方</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">中身で境界を決めて分割する（平均 4</text><text x="198" y="98" style="font-size:15px">MiB）。ブロックは SHA-256 で番地</text><text x="198" y="118" style="font-size:15px">付けする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0002-chunking-and-block-addressing.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× 固定の 4 MiB</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× 固定の大きさと、回転のチェックサムでの差分</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">境界が決定的かを、試験で確かめ続ける。</text><text x="532" y="97" style="font-size:14px">小さなファイルで S3 の数が増える</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">重複排除の範囲</text><rect x="186" y="220" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">重複排除は、同じテナントの中だけで行う。</text><text x="198" y="262" style="font-size:15px">省くのは読める名前空間のブロックだけ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× 全体（すべてのテナント）で重ねる</text><text x="190" y="335" style="font-size:13px" class="dm-rej">× テナントの中なら常に「送らなくてよい」</text><rect x="520" y="220" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">読めない名前空間との重複でも送らせる。</text><text x="532" y="261" style="font-size:14px">テナントをまたぐと保存も重ならない</text><line x1="0" y1="352" x2="800" y2="352" class="dm-rule"/><text x="4" y="380" style="font-size:15px" class="dm-q">変更の順序と差分</text><rect x="186" y="364" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="386" style="font-size:15px">名前空間ごとに、単調な番号 ns_seq と</text><text x="198" y="406" style="font-size:15px">ジャーナルを持つ。カーソルは位置の組</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0005-namespace-journal-and-cursors.md"><text x="494" y="432" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="462" style="font-size:13px" class="dm-rej">× 利用者ごとのフィードに書き込みの時に配る</text><text x="190" y="479" style="font-size:13px" class="dm-rej">× 時刻（updated_at）で差分を取る</text><rect x="520" y="364" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="386" style="font-size:14px">名前空間の中の書き込みは直列になる。</text><text x="532" y="405" style="font-size:14px">90 日を超えた端末は木を読み直す</text><line x1="0" y1="496" x2="800" y2="496" class="dm-rule"/><text x="4" y="524" style="font-size:15px" class="dm-q">同期の衝突の解き方</text><rect x="186" y="508" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="530" style="font-size:15px">3 つの木で、3 方向のマージをして決める。</text><text x="198" y="550" style="font-size:15px">サーバーは条件つきの書き込みだけ受ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md"><text x="494" y="576" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="606" style="font-size:13px" class="dm-rej">× 最後に書いたほうが勝つ</text><text x="190" y="623" style="font-size:13px" class="dm-rej">× 中身のマージ（CRDT など）</text><rect x="520" y="508" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="530" style="font-size:14px">競合のコピーを、整理する手間が残る。</text><text x="532" y="549" style="font-size:14px">状態の DB は 100 万件で数百 MB</text><line x1="0" y1="640" x2="800" y2="640" class="dm-rule"/><text x="4" y="668" style="font-size:15px" class="dm-q">S3 への置き方</text><rect x="186" y="652" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="674" style="font-size:15px">ブロックごとに不変のオブジェクトにする。</text><text x="198" y="694" style="font-size:15px">端末が署名つき URL で直接送る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0007-block-storage-layout-on-s3.md"><text x="494" y="720" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="750" style="font-size:13px" class="dm-rej">× 小さなブロックをパックに詰める</text><text x="190" y="767" style="font-size:13px" class="dm-rej">× 中身をサーバーが受けて S3 へ書く</text><rect x="520" y="652" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="674" style="font-size:14px">ブロックごとに、要求が 3 つかかる。</text><text x="532" y="693" style="font-size:14px">消した中身は最大 37 日残る</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">2 台で同時に直したファイルは、どちらが残るのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>最後にそろった木を共通の祖先にして 3 方向で比べる。サーバーは条件つきの書き込みだけを受け、衝突では中身が残るほうを選ぶ。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>更新の時刻で上書きする同期が、編集を黙って失う理由を説明できる</li><li>全利用者で重複排除すると、何が漏れるかを説明できる</li><li>耐久性と可用性の違いを、S3 を例に説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1129,6 +1165,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/intent.md">intent.md</a>（約 24 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">ADR-0006</a>（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md">ADR-0003</a>（約 6 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -1152,6 +1189,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

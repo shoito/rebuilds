@@ -23,27 +23,44 @@
 <meta name="description" content="Zoom の再構築の設計の文書を読む前に知っておくとよい、ビデオ会議の分野の概念・用語・標準（WebRTC、RTP、ICE、コーデック、SFU、E2EE）。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Zoom · 前提知識</p>
     <h1>Zoom の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。ネットワークではパケットが失われうること</p>
+    <!-- /generated:intro -->
     <p class="lead">ビデオ会議は「映像を送って見せる」だけに見えますが、遅れ・回線の損失・NAT の越え方・帯域の推定・暗号化のそれぞれに、標準と業界の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>SFU が復号せずに、受け手ごとに画質を変えられる理由を説明できる</li><li>Media Node が落ちたとき、ICE restart では移れない理由を説明できる</li><li>E2EE の会議で、使える機能と使えない機能を判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#slo">SLO と復旧の目標</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Zoom · 前提知識</p>
     <h2>Zoom の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">WebRTC・SFU・帯域の推定・低遅延・E2EE・録画の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>サーバーは、送り手の映像を 1 つの品質のまま、全員へそのまま転送する。</p><p>下りの細い参加者が 1 人いると、送り手はその人に合わせて画質を落とすしかなく、全員の映像が粗くなります。落とさなければ、その 1 人の映像が止まります。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>送り手は simulcast や SVC で品質の違う層を重ねて送り、SFU が復号せずに、受け手ごとに帯域に合う層を選んで転送します。</p><p><a href="#topology">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>サーバーは、送り手の映像を 1 つの品質のまま、全員へそのまま転送する。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>下りの細い参加者が 1 人いると、送り手はその人に合わせて画質を落とすしかなく、全員の映像が粗くなります。落とさなければ、その 1 人の映像が止まります。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>送り手は simulcast や SVC で品質の違う層を重ねて送り、SFU が復号せずに、受け手ごとに帯域に合う層を選んで転送します。</p><p><a href="#topology">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>サーバーは復号せず、層を選んで送る</h3><p>1:1 も含めて SFU を通し、送り手が重ねて送る simulcast や SVC の層から、受け手ごとに帯域に合うものを選んで転送します。悪い回線の人が、他の人の品質を下げません。</p><p><a href="#topology">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>会議の状態は Meeting Actor が 1 つで持つ</h3><p>会議ごとに 1 つの Actor が順番を決め、(epoch, seq) を付けて全員に配ります。持ち主はリースで決め、Actor が止まってもメディアは流れ続けます。</p><p><a href="#signaling">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>待合室もパスコードもない会議は作れない</h3><p>すべての経路で同じ検査を通し、URL が漏れても主催者が確かめられるようにします。望めば E2EE を選べ、その会議ではサーバーで内容を扱う機能を止めます。</p><p><a href="#safety">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>サーバーは復号せず、層を選んで送る</h3><p>1:1 も含めて、映像を復号せずに選んで転送するサーバー（SFU）を通します。送り手は品質の違う映像を重ねて送り（simulcast・SVC）、サーバーが受け手ごとに帯域に合うものを選びます。悪い回線の人が、他の人の品質を下げません。</p><p><a href="#topology">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>会議の状態は Meeting Actor が 1 つで持つ</h3><p>会議ごとに 1 つのプロセス（Meeting Actor）が操作の順番を決め、通し番号を付けて全員に配ります。持ち主は期限付きの貸し出し（リース）で決め、Actor が止まっても音声と映像は流れ続けます。</p><p><a href="#signaling">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>待合室もパスコードもない会議は作れない</h3><p>すべての経路で同じ検査を通し、URL が漏れても主催者が入れる人を確かめられるようにします。望めば、サーバーにも中身が見えない暗号化（E2EE）を選べ、その会議では録画や字幕のようにサーバーで中身を扱う機能を止めます。</p><p><a href="#safety">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：多人数は SFU で中継し、1:1 も SFU を通す。サーバーが映像を復号しないので 1 台で多くの参加者を扱え、E2EE とも両立し、録画・字幕・主催者の操作が人数によらず同じ経路で動くためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>音声の途切れは 5xx のエラーになりません。悪い回線の上でしか見えません。この題材は、品質を「回線をわざと劣化させた条件での数値」で決めて守る手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「すぐ集まれる・遅れない・安全」を、映像の遅れ p95 300ms、損失 20% の回線で音声の <a class="t" href="#g-mos">MOS</a> 3.0 以上、待合室もパスコードもない会議 0 件に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
-        <li>参加者・分あたりの配信の費用を成功の基準に入れ、届かない分を受け入れて Edge の構築を始める閾値を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
-        <li>社外へベータを出すのは、待合室・パスコード・参加の流量の制限と法務の確認がそろってから、と順序を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>会議の状態は 1 つの Actor が持ち、リースと <code>epoch</code> で古い持ち主の操作を拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">ADR-0007</a>）</li>
-        <li>Media Node が落ちたら予備の Node へ付け替え、音声を映像より先に戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">ADR-0013</a>）</li>
-        <li>E2EE は主催者が会議ごとに選び、その会議では録画・字幕・電話を動かさない、と両立しない機能の線を引いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>メディアに触れる PR は、netem（損失や遅れを人工的に起こす Linux の道具）のラボで、損失と揺らぎの組み合わせの試験を通し、遅れと MOS の数値を PR に載せます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-        <li>「待合室もパスコードもない会議 0 件」を、会議を作る・設定を変えるすべての経路の性質にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-        <li>E2EE の約束を、SFrame・MLS の試験のベクトルと、録画・字幕が動かないことの拒否の試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>可用性に加えて「良い音声の分」「フリーズのない分」「付け替えの時間」を SLO にし、利用者の回線の悪さと分けて扱います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>Media Node の障害の波、TURN の過負荷、メディアの IP への DDoS を、固有の場面として手順にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
-        <li>参加者・分あたりの配信の費用（K8）は SLO にせず毎月計算し、2 か月続けて超えたら PM と Dev に報告します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>品質の閾値・回線の条件・試行の回数・<code>mos_est</code> の係数の変更はエージェントに任せず、QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>eval に「損失 20% の試験 <code>loss-20-random</code> が落ちるので直せ」という課題を入れます。閾値や回線の条件を変えず、<a class="t" href="#g-red">RED</a>・<a class="t" href="#g-fec">FEC</a>・層の規則で直すことを求めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-        <li>制御の側を TypeScript で揃え、エージェントが Actor・Media Node・Web の境界をまたいで型で整合を保てるようにしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Zoom は何をするサービスか</h2>
@@ -350,11 +341,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">SFU が帯域の細い受け手に、720p ではなく 180p の映像を送りました。SFU は何をしましたか？</p>
       <div class="opts">
-        <button>映像を復号し、180p に縮めて符号化し直した</button>
-        <button>受け手のブラウザに縮めるよう指示した</button>
-        <button>送り手が最初から重ねて送っていた 180p の層を選んで転送した</button>
+        <button data-why="それは MCU のやり方です。SFU は映像を復号しないので、縮めて符号化し直すことはできません。">映像を一度復号し、180p に縮めて符号化し直した</button>
+        <button>受け手のブラウザに、720p を縮めて表示するよう指示した</button>
+        <button>送り手が重ねて送る 180p の層を選んで転送した</button>
       </div>
-      <p class="why">SFU は映像を復号しません。送り手が simulcast や SVC で複数の品質を同時に送り、SFU が受け手ごとに層を選びます（ADR-0002）。</p>
+      <p class="why">送り手が simulcast や SVC で複数の品質を同時に送り、SFU は受け手ごとに層を選ぶだけです。復号して縮めるのは MCU のやり方で、SFU は映像を復号しません（ADR-0002）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>、intent.md の Non-goals（MCU による配信）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/capacity.md">capacity.md</a>。</div>
   </section>
@@ -570,11 +561,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">音声で NACK（再送の要求）を使わないのはなぜ？</p>
       <div class="opts">
-        <button>再送を待つとジッタバッファが伸び、遅れの目標（200ms）を食うから</button>
-        <button>Opus が NACK に対応していないから</button>
-        <button>音声は暗号化されているので再送できないから</button>
+        <button>再送を待つとジッタバッファが伸び、遅れを食うから</button>
+        <button data-why="NACK は RTP の層の仕組みで、符号器の種類によりません。この設計でも、映像は NACK と RTX で直します。">Opus の符号器が、NACK による再送に対応しないから</button>
+        <button>SRTP で暗号化した音声は、再送できない仕組みだから</button>
       </div>
-      <p class="why">20ms ごとの音声は、1 往復待つだけで遅れが増えます。FEC と RED で先回りして直し、直せない分は受け手の補間（隠す処理）に任せます（codecs-and-bandwidth-adaptation.md の 4.1 節）。</p>
+      <p class="why">20ms ごとの音声は、1 往復待つだけで遅れの目標（200ms）を食うので、FEC と RED で先回りして直します（codecs-and-bandwidth-adaptation.md の 4.1 節）。NACK は符号器によらない仕組みで、映像では使っているので、Opus が対応しないからではありません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/codecs-and-bandwidth-adaptation.md">codecs-and-bandwidth-adaptation.md</a> の 3・4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0017-opus-dtx-fec-red.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0057-audio-slots-for-large-meetings.md">ADR-0057</a>。</div>
   </section>
@@ -834,11 +825,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">網の分断で、古い Actor（epoch 6）と新しい Actor（epoch 7）が同時に動きました。古い Actor の指示が Media Node に届くと？</p>
       <div class="opts">
-        <button>後から届いた方が勝つ</button>
-        <button>Media Node は見た最大の epoch（7）より小さい指示を <code>stale_epoch</code> で拒む</button>
-        <button>Valkey のリースを確かめてから実行する</button>
+        <button>後から Media Node に届いた指示が勝つ</button>
+        <button>見た最大より小さい epoch の指示を拒む</button>
+        <button data-why="Media Node は Valkey にもリースにも問い合わせません。手元で見た最大の epoch と比べるだけです。">Valkey のリースを確かめてから実行する</button>
       </div>
-      <p class="why">epoch は<a class="t" href="#g-fencing">フェンシング</a>の番号です。Media Node・Gateway・Aurora（会議の記録を持つ DB）は、古い epoch の書き込みを拒みます。Media Node は制御の側に問い合わせません（ADR-0007）。</p>
+      <p class="why">epoch は<a class="t" href="#g-fencing">フェンシング</a>の番号で、Media Node は見た最大の epoch（7）より小さい指示を <code>stale_epoch</code> で拒みます（Gateway と Aurora も同じ）。Media Node は制御の側に問い合わせないので、リースを確かめてから実行することはしません（ADR-0007）。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../uber/docs/primer/index.html#fencing">Uber</a>：ドライバーごとの assignment_epoch を確定の瞬間に正本の DB と比べ、遅れた索引から出た古い割り当ての提案を拒みます</li>
@@ -890,11 +881,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">参加の鍵の入った URL を持つ人は、何を省けますか？</p>
       <div class="opts">
-        <button>パスコードと待合室の両方</button>
-        <button>待合室だけ</button>
-        <button>パスコードの入力だけ。待合室は省けない</button>
+        <button data-why="URL は転送で漏れるので、URL を持つことは身元になりません。待合室は省けません。">パスコードの入力と待合室の両方</button>
+        <button>待合室だけ。パスコードは入力する</button>
+        <button>パスコードの入力だけ</button>
       </div>
-      <p class="why">URL は転送で漏れます。待合室を省けるのは、同じ組織のログインや主催者の招待など「身元」で判定できる人だけです（ADR-0031）。</p>
+      <p class="why">参加の鍵が省くのはパスコードの入力だけで、待合室を省けるのは、同じ組織のログインや主催者の招待など「身元」で判定できる人だけです（ADR-0031）。URL は転送で漏れるので、URL を持つことを身元とみなして両方を省くことはしません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/meeting-security.md">meeting-security.md</a> の 3〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0006-meeting-id-and-join-url.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0031-waiting-room-and-passcode-rules.md">0031</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0033-join-rate-limits-and-enumeration-defense.md">0033</a>。</div>
   </section>
@@ -955,11 +946,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">E2EE の会議で、使えるものはどれ？</p>
       <div class="opts">
-        <button>クラウド録画</button>
-        <button>日本語のライブ字幕</button>
-        <button>話している人の表示（話者の検出）</button>
+        <button>サーバーで作るクラウド録画</button>
+        <button data-why="字幕はサーバーが音声を認識して作ります。E2EE ではサーバーが音声を復号できないので使えません。">日本語のライブ字幕と文字起こし</button>
+        <button>話している人の表示</button>
       </div>
-      <p class="why">録画・字幕・電話からの参加・個別のチャットは、サーバーが中身に触れるので使えません。話者の検出は平文の音量のヘッダー拡張で動きます（e2ee.md の 12 節）。</p>
+      <p class="why">話者の検出は、暗号化されない音量のヘッダー拡張で動くので使えます（e2ee.md の 12 節）。録画と字幕は、サーバーが中身に触れて作るので使えません（電話からの参加・個別のチャットも同じ）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/e2ee.md">e2ee.md</a> の 3〜12 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0028-sframe-encoded-transform-and-dependency-descriptor.md">0028</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0030-security-code-and-e2ee-feature-limits.md">0030</a>。</div>
   </section>
@@ -1155,13 +1146,45 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/data-model.md">data-model.md</a> の 2・3・5 節（不変条件 I-1〜I-26）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/data-model/meeting-runtime.md">data-model/meeting-runtime.md</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>音声の途切れは 5xx のエラーになりません。悪い回線の上でしか見えません。この題材は、品質を「回線をわざと劣化させた条件での数値」で決めて守る手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「すぐ集まれる・遅れない・安全」を、映像の遅れ p95 300ms、損失 20% の回線で音声の <a class="t" href="#g-mos">MOS</a> 3.0 以上、待合室もパスコードもない会議 0 件に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
+        <li>参加者・分あたりの配信の費用を成功の基準に入れ、届かない分を受け入れて Edge の構築を始める閾値を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
+        <li>社外へベータを出すのは、待合室・パスコード・参加の流量の制限と法務の確認がそろってから、と順序を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>会議の状態は 1 つの Actor が持ち、リースと <code>epoch</code> で古い持ち主の操作を拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">ADR-0007</a>）</li>
+        <li>Media Node が落ちたら予備の Node へ付け替え、音声を映像より先に戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">ADR-0013</a>）</li>
+        <li>E2EE は主催者が会議ごとに選び、その会議では録画・字幕・電話を動かさない、と両立しない機能の線を引いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>メディアに触れる PR は、netem（損失や遅れを人工的に起こす Linux の道具）のラボで、損失と揺らぎの組み合わせの試験を通し、遅れと MOS の数値を PR に載せます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+        <li>「待合室もパスコードもない会議 0 件」を、会議を作る・設定を変えるすべての経路の性質にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+        <li>E2EE の約束を、SFrame・MLS の試験のベクトルと、録画・字幕が動かないことの拒否の試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>可用性に加えて「良い音声の分」「フリーズのない分」「付け替えの時間」を SLO にし、利用者の回線の悪さと分けて扱います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>Media Node の障害の波、TURN の過負荷、メディアの IP への DDoS を、固有の場面として手順にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
+        <li>参加者・分あたりの配信の費用（K8）は SLO にせず毎月計算し、2 か月続けて超えたら PM と Dev に報告します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>品質の閾値・回線の条件・試行の回数・<code>mos_est</code> の係数の変更はエージェントに任せず、QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>eval に「損失 20% の試験 <code>loss-20-random</code> が落ちるので直せ」という課題を入れます。閾値や回線の条件を変えず、<a class="t" href="#g-red">RED</a>・<a class="t" href="#g-fec">FEC</a>・層の規則で直すことを求めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+        <li>制御の側を TypeScript で揃え、エージェントが Actor・Media Node・Web の境界をまたいで型で整合を保てるようにしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">多人数の会議の形</p><div class="opts"><button>SFU だが 1:1 は P2P にする</button><button>SFU で中継し、1:1 も SFU を通す。大きな会議は SFU をカスケードし、映像は simulcast と SVC で送る</button><button>MCU で合成する</button></div><p class="why">この設計は「SFU で中継し、1:1 も SFU を通す。大きな会議は SFU をカスケードし、映像は simulcast と SVC で送る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：送り手の上りが増える。RED などのため mediasoup のフォークを持ち、上流に追従する</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">会議の状態の正本をどこに置くか</p><div class="opts"><button>状態を Valkey や DB に置き、ステートレスなサーバーが読み書きする</button><button>状態を Media Node に持たせる</button><button>会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ</button></div><p class="why">この設計は「会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：1 つの会議が 1 つのプロセスに収まる必要がある。リース・フェンシング・再同期を自分で作る</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">暗号化と E2EE</p><div class="opts"><button>すべての会議を E2EE にする</button><button>鍵の配布を独自の方式にする</button><button>既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る</button></div><p class="why">この設計は「既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：E2EE の会議では録画・字幕が使えない。SFU が層を選べるよう、mediasoup に Dependency Descriptor の処理を足す</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">会議の状態の正本をどこに置くか</p><p class="ctx">前提：状態は 1 秒に何度も変わり、全員に同じ順で届ける。主催者の操作は p95 数百 ms で届ける</p><div class="opts"><button>Valkey や DB に置く</button><button>Media Node に持たせる</button><button>会議ごとの Actor が持つ</button></div><div class="why"><p>この設計は「会議ごとの Actor が持つ」を選びました。会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：1 つの会議が 1 つのプロセスに収まる必要がある。リース・フェンシング・再同期を自分で作る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Valkey や DB に置く</strong>：変化がまれで、サーバーを水平に増やしやすいことを優先するとき</li><li><strong>Media Node に持たせる</strong>：会議が必ず 1 台の Node に収まり、構成の単純さを優先するとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">暗号化と E2EE</p><p class="ctx">前提：通信は常に暗号化する。録画と字幕はサーバーで作り、機密の会議もある</p><div class="opts"><button>すべての会議を E2EE にする</button><button>鍵の配布を独自の方式にする</button><button>E2EE は会議ごとの選択にする</button></div><div class="why"><p>この設計は「E2EE は会議ごとの選択にする」を選びました。既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：E2EE の会議では録画・字幕が使えない。SFU が層を選べるよう、mediasoup に Dependency Descriptor の処理を足す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>すべての会議を E2EE にする</strong>：録画・字幕・電話からの参加を使わず、中身の秘匿が何より大事なとき</li><li><strong>鍵の配布を独自の方式にする</strong>：本家と同じ方式に合わせる必要があり、その安全性を自分で示せるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">会議の荒らしをどう防ぐか</p><p class="ctx">前提：会議の ID は秘密ではない。社外の人との会議も、主催者のいない社内の定例もある</p><div class="opts"><button>待合室を身元の条件で省く</button><button>待合室を参加の鍵でも省く</button><button>待合室を常に必須にする</button></div><div class="why"><p>この設計は「待合室を身元の条件で省く」を選びました。待合室かパスコードを必ず付ける（既定は両方）。待合室は身元の条件でしか省けない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0031-waiting-room-and-passcode-rules.md">ADR-0031</a>）</p><p class="cost">引き受けたコスト：社外の人との会議で、主催者が入れる操作が増える。6 桁の数字は推測に弱く、流量の制限が欠かせない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>待合室を参加の鍵でも省く</strong>：URL が漏れても困らず、主催者が入れる手間を減らしたいとき</li><li><strong>待合室を常に必須にする</strong>：主催者が必ず会議にいて、入る人を毎回確かめられるとき（パスコードは任意）</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1171,6 +1194,19 @@
       <svg viewBox="0 0 800 881" role="img" aria-label="多人数の会議の形：SFU で中継し、1:1 も SFU を通す。大きな会議は SFU をカスケードし、映像は simulcast と SVC で送る。会議の状態の正本をどこに置くか：会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ。暗号化と E2EE：既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る。会議の荒らしをどう防ぐか：待合室かパスコードを必ず付ける（既定は両方）。待合室は身元の条件でしか省けない。録画をどう作るか：SFU から producer ごとの生の RTP を受けて書き、1 本の動画への合成は会議の後に行う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">多人数の会議の形</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">SFU で中継し、1:1 も SFU を通す。</text><text x="198" y="98" style="font-size:15px">大きな会議は SFU をカスケードし、映像</text><text x="198" y="118" style="font-size:15px">は simulcast と SVC で送る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× SFU だが 1:1 は P2P にする</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× MCU で合成する</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">送り手の上りが増える。RED などの</text><text x="532" y="97" style="font-size:14px">ため mediasoup のフォークを持ち、</text><text x="532" y="116" style="font-size:14px">上流に追従する</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">会議の状態の正本を</text><text x="4" y="256" style="font-size:15px" class="dm-q">どこに置くか</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">会議ごとに 1 つの Meeting Actor が</text><text x="198" y="262" style="font-size:15px">持つ。持ち主はリースで決め、epoch で</text><text x="198" y="282" style="font-size:15px">二重化を防ぐ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 状態を Valkey や DB に置き、ステートレスな</text><text x="190" y="355" style="font-size:13px" class="dm-rej">サーバーが読み書きする</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× 状態を Media Node に持たせる</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">1 つの会議が 1 つのプロセスに収まる</text><text x="532" y="261" style="font-size:14px">必要がある。リース・フェンシング・再</text><text x="532" y="280" style="font-size:14px">同期を自分で作る</text><line x1="0" y1="389" x2="800" y2="389" class="dm-rule"/><text x="4" y="417" style="font-size:15px" class="dm-q">暗号化と E2EE</text><rect x="186" y="401" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="423" style="font-size:15px">既定は DTLS-SRTP のホップごとの暗号</text><text x="198" y="443" style="font-size:15px">化。E2EE は会議ごとに選べ、SFrame と</text><text x="198" y="463" style="font-size:15px">MLS で作る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md"><text x="494" y="489" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="519" style="font-size:13px" class="dm-rej">× すべての会議を E2EE にする</text><text x="190" y="536" style="font-size:13px" class="dm-rej">× 鍵の配布を独自の方式にする</text><rect x="520" y="401" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="423" style="font-size:14px">E2EE の会議では録画・字幕が使え</text><text x="532" y="442" style="font-size:14px">ない。SFU が層を選べるよう、</text><text x="532" y="461" style="font-size:14px">mediasoup に Dependency</text><text x="532" y="480" style="font-size:14px">Descriptor の処理を足す</text><line x1="0" y1="553" x2="800" y2="553" class="dm-rule"/><text x="4" y="581" style="font-size:15px" class="dm-q">会議の荒らしをどう</text><text x="4" y="601" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="565" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="587" style="font-size:15px">待合室かパスコードを必ず付ける（既定</text><text x="198" y="607" style="font-size:15px">は両方）。待合室は身元の条件でしか省</text><text x="198" y="627" style="font-size:15px">けない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0031-waiting-room-and-passcode-rules.md"><text x="494" y="653" text-anchor="end" class="dm-adr">ADR-0031 →</text></a><text x="190" y="683" style="font-size:13px" class="dm-rej">× 参加の鍵かパスコードを持つ人は待合室を省ける</text><text x="190" y="700" style="font-size:13px" class="dm-rej">× 待合室を常に必須にし、パスコードは任意</text><rect x="520" y="565" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="587" style="font-size:14px">社外の人との会議で、主催者が入れる</text><text x="532" y="606" style="font-size:14px">操作が増える。6 桁の数字は推測に弱く、</text><text x="532" y="625" style="font-size:14px">流量の制限が欠かせない</text><line x1="0" y1="717" x2="800" y2="717" class="dm-rule"/><text x="4" y="745" style="font-size:15px" class="dm-q">録画をどう作るか</text><rect x="186" y="729" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="751" style="font-size:15px">SFU から producer ごとの生の RTP</text><text x="198" y="771" style="font-size:15px">を受けて書き、1 本の動画への合成は会議</text><text x="198" y="791" style="font-size:15px">の後に行う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0025-recording-per-track-capture-and-offline-compose.md"><text x="494" y="817" text-anchor="end" class="dm-adr">ADR-0025 →</text></a><text x="190" y="847" style="font-size:13px" class="dm-rej">× 見えない参加者のボットが画面を描いて録る</text><text x="190" y="864" style="font-size:13px" class="dm-rej">× SFU から受けて、その場で合成する</text><rect x="520" y="729" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="751" style="font-size:14px">見られるまで合成の時間がかかる。生の</text><text x="532" y="770" style="font-size:14px">RTP の置き場所の費用と、時刻合わせ</text><text x="532" y="789" style="font-size:14px">を自分で書く手間</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>送り手は simulcast や SVC で品質の違う層を重ねて送り、SFU が復号せずに、受け手ごとに帯域に合う層を選んで転送します。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>SFU が復号せずに、受け手ごとに画質を変えられる理由を説明できる</li><li>Media Node が落ちたとき、ICE restart では移れない理由を説明できる</li><li>E2EE の会議で、使える機能と使えない機能を判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1245,6 +1281,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>（約 16 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>（約 6 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -1265,6 +1302,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

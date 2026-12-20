@@ -18,11 +18,15 @@
 - サイト名は `rebuilds`。`<title>` は「〈題材〉の前提知識 | rebuilds」の形にし、`<meta property="og:site_name" content="rebuilds">` を入れる。`description` にはサイト名を入れない。
 - 共有の表示のため、`og:title`（`<title>` と同じ）・`og:description`（`description` と同じ）・`og:url`（公開の URL）・`og:image`（題材ごとの `systems/<name>/docs/primer/og.png` の公開の URL）と `twitter:card` を入れる（`npm run check` が確かめる）。共有の画像は、トップページのカードのジャンル・名前と `summary.json` の `question` から `node scripts/og.mjs <題材>` で作る（Chrome が要る）。問いやカードを変えたら作り直す（`npm run check` が古さを確かめる）。
 - ページを足したら `npm run sitemap` で `sitemap.xml` を作り直す（`npm run check` が古さを確かめる）。
-- 読み手の 3 段（5 分で読む要点・20〜30 分の本文・エキスパート向けの設計の判断の地図）は、資料と同じディレクトリの `summary.json` から `npm run pages` で作る。資料には `<!-- generated:audience -->`・`<!-- generated:summary -->`・`<!-- generated:decisions -->` の 3 つの区切り（閉じは `<!-- /generated:… -->`）を置き、その間は手で編集しない。形と生成は `scripts/summaries.mjs`、決定は [ADR-0010](../decisions/0010-primer-reader-levels.md) にある。1 つの題材だけを作り直すときは `node scripts/summaries.mjs <題材>` を使う。
+- 読み手の 3 段（5 分で読む要点・20〜30 分の本文・エキスパート向けの設計の判断の地図）は、資料と同じディレクトリの `summary.json` から `npm run pages` で作る。資料には `<!-- generated:intro -->`（h1 の直後）・`<!-- generated:cover -->`（スライドの表紙の h2 の直後）・`<!-- generated:audience -->`（hero の末尾）・`<!-- generated:summary -->`・`<!-- generated:decisions -->` の 5 つの区切り（閉じは `<!-- /generated:… -->`）を置き、その間は手で編集しない。形と生成は `scripts/summaries.mjs`、決定は [ADR-0010](../decisions/0010-primer-reader-levels.md) にある。1 つの題材だけを作り直すときは `node scripts/summaries.mjs <題材>` を使う。
 - 読み手を引き込む仕掛け（[ADR-0011](../decisions/0011-reader-hooks-and-reading-events.md)）も `summary.json` から作る。
   - `question`：題材の問いを 1 行で（全角 8〜32 字、「？」で終えない。名詞の列にしない）。トップページのカード、資料の冒頭、共有の画像に出る。
   - `scene`：「素朴に作ると、何が壊れるか」の節（`naive`・`breaks`・`answer`・`href`）。`href` は答えを説明している節の `id`。設計の中の話として書き、出典の要る本家の事実は書かない。
-  - 「あなたならどちらを選ぶか」の節は、`decisions` の初めの 3 行から作る。選んだ案と選ばなかった案が、そのまま選択肢になるので、どちらも読み手が選べる長さと言い方にする。
+  - `goals`：読み終えると、できることを 3 つ（各 10〜60 字、「できる」「られる」で終える）。hero と「振り返り」の節に出る。用語の暗記でなく、説明・判断・当てはめを求める。
+  - `level`（入門・標準・発展）と `prerequisites`（6〜70 字）：hero とトップページのカードに出る。読む時間は、手で書いた本文の字数から 1 分 600 字で生成する。
+  - `uses`：先に読むと楽な、共通の前提知識の節の `id`（1〜4 個）。hero の「読む前に」に出る。「読む前に」には、ADR・S1・REQ・Epic などの記号の説明も生成される。
+  - `decisions[].choice`：「あなたなら、どれを選ぶか」の選択肢。`context`（前提、70 字まで）、`chosen`（選んだ案の短い言い方）、`rejected`（2 つ以上の `{ short, when }`。`when` はその案が向く条件）。選択肢は 4〜30 字で、長さと形をそろえる（最長 ÷ 最短 ≤ 1.6）。理由は選択肢に入れず、`when` と既存の `chosen` に書く。「一番大きな決定」と同じ ADR の行は出題から外れるので、ほかに 3 行以上の `choice` が要る。
+  - 資料の終わりの「振り返り」の節（最初の問いに自分の言葉で答え、`scene.answer` と `goals` と比べる）も生成される。
 - 題材を足したら、`docs/updates.json` に行を足す。`npm run pages` がトップページの「最近の更新」とフィード（`feed.xml`）を作り直す。
 - 用語集（`dl.glossary`）を変えたら `npm run pages` で用語の索引（`docs/glossary/`）を作り直す。`docs/patterns.md`・`docs/agents.md` を変えたときも同じ（`npm run check` が古さを確かめる）。
 - 共通の CSS・JS は `?v=<日付>` を付けて読む。`primer.css`・`primer.js` を変えたら、全資料と `scripts/pages.mjs` の日付を揃えて上げる（古いキャッシュで図が崩れないように）。
@@ -77,14 +81,14 @@
 - 節には英小文字の `id` を付ける（目次とスライドのリンクに使う）。
 - 構成の目安：
   1. 表紙（`section.s cover`）
-  2. この題材から学べること（`id="learn"`）：PM・Dev・QA・Ops・AI エージェントのロールごとに 2〜3 項目（AI エージェントは、この題材で任せないことと、誤りを止める仕組み）。各項目に、その学びが書いてある設計の文書へのリンクを付ける。ほかの題材でなくこの題材で学べることを書く
-  3. この題材は何をするサービスか（使う人、使われ方、規模の感覚）
-  4. 分野の基本の概念（数節）
-  5. 設計の主な論点と、それぞれを理解するのに要る知識（数節）
-  6. データモデルの読み方（主な表とその関係。小さな ER 図）
+  2. この題材は何をするサービスか（使う人、使われ方、規模の感覚）
+  3. 分野の基本の概念（数節）
+  4. 設計の主な論点と、それぞれを理解するのに要る知識（数節）
+  5. データモデルの読み方（主な表とその関係。小さな ER 図）
+  6. この題材から学べること（`id="learn"`、生成される「あなたなら、どれを選ぶか」の直前）：PM・Dev・QA・Ops・AI エージェントのロールごとに 2〜3 項目（AI エージェントは、この題材で任せないことと、誤りを止める仕組み）。各項目に、その学びが書いてある設計の文書へのリンクを付ける。ほかの題材でなくこの題材で学べることを書く。本文を読んだ後のまとめなので、本文より前に置かない
   7. 本家と違うところ、名前の置き換え（`<brand>`）
-  8. 用語集（`dl.glossary`、各 `dt` に `id="g-…"`）
-  9. 読む順（設計の文書へのリンク）
+  8. 用語集（`dl.glossary`、各 `dt` に `id="g-…"`）。和語に置き換えた用語は、原語を括弧で添える（「仮想の番地（virtual address）」）
+  9. 読む順（設計の文書へのリンク）。先頭に「まずこの 3 本」と目安の時間を置く
 
 ## 使える部品
 
@@ -104,7 +108,12 @@
 | 表示の限定 | `class="doc-only"`・`class="slide-only"` | どちらかの表示だけに出す |
 | ほかの題材では | `<aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul><li><a href="../../../stripe/docs/primer/index.html#idempotency">Stripe</a>：…</li></ul></aside>` | 同じ問題を別の題材がどう解いたか。資料全体で 2〜4 個、1 つに 1〜3 項目。リンク先の節の `id` を `npm run check` が確かめる |
 
-- 確認の問いは、資料全体で 3〜6 個。
+- 確認の問いは、資料全体で 3〜6 個。場面を与えて「どうなるか」を問い、直前の文をそのまま問わない。
+  - 選択肢の長さをそろえる（最長 ÷ 最短 ≤ 2、目安は 1.5）。正しい答えがいちばん長い問いは、資料の中の半分まで（`npm run check` が確かめる）。
+  - 誤りの選択肢は、実際によくある誤解から作る（素朴な実装、ほかの分野の常識）。考える前に消せる選択肢を作らない。
+  - `.why` は、正しい理由を 1 文と、いちばん選ばれやすい誤りがなぜ誤りかを 1 文。内部の ID は括弧の中の参照にとどめる。
+  - 選ばれやすい誤りには `<button data-why="…">` で、押したときに先に出る説明を付けてよい。
+  - 正誤は、色だけでなく「○ 正解」「× ちがいます」の文字でも出る（共通の JS）。
 - Mermaid の `erDiagram` では、属性名に `pk`・`fk`・`uk` を使わない（パーサーが拒む）。
 
 ## 手描きの SVG

@@ -23,27 +23,44 @@
 <meta name="description" content="Datadog の再構築の設計の文書を読む前に知っておくとよい、可観測性・時系列のデータモデルとカーディナリティ・圧縮・TSDB・遅れたデータと水位・パーセンタイルとスケッチ・ログの検索・トレースとサンプリング・モニターと SLO・Kafka・マルチテナントの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Datadog · 前提知識</p>
     <h1>Datadog の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：HTTP と SQL の基本。サーバーの監視とアラートを使ったことがある</p>
+    <!-- /generated:intro -->
     <p class="lead">可観測性の SaaS は「数字を貯めてグラフにする」だけに見えますが、タグの組み合わせで爆発する系列の数、遅れて届く点、平均できないパーセンタイル、日本語のログの検索、間引いたトレースからの正しい数、鳴りすぎ・鳴らなすぎのアラート、監視が止まったときの監視と、どこにも落とし穴があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号、規模の段階など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>自分の障害を自分の監視で見張ると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#slo">SLO と復旧の目標</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Datadog · 前提知識</p>
     <h2>Datadog の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
+    <!-- /generated:cover -->
     <p class="lead">時系列・カーディナリティ・TSDB・水位・スケッチ・ログの検索・トレース・モニターと SLO・Kafka の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -51,9 +68,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>自分のサービスの障害も、自分の取り込みとモニターで見張る。</p><p>取り込みが止まると、自分のモニターも「データが来ない」まま、通知の経路ごと黙る。最も要るときに誰も気づけない。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>見張る側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>自分のサービスの障害も、自分の取り込みとモニターで見張る。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>取り込みが止まると、自分のモニターも「データが来ない」まま、通知の経路ごと黙る。最も要るときに誰も気づけない。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>見張る側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -64,45 +87,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>202 は、MSK に書けてから返す</h3><p>受け取ったデータを MSK に複製 3 で書けてから 202 を返します。保存の側が落ちても、消費者が MSK を読み直して同じ結果を作れます。</p><p><a href="#kafka">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>モニターは水位を待って評価する</h3><p>モニターは、取り込みの水位を待ってから、決まった時刻にクエリで評価します。本システムの遅れで、誤ったデータなしを鳴らしません。</p><p><a href="#monitors">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>うるさい隣人を各段で抑える</h3><p>取り込みの割り当て、パーティションのシャッフルシャーディング、系列の数の上限、クエリの待ち行列で、1 つの組織の急増が他に及ばないようにします。</p><p><a href="#tenancy">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>受け付けの応答は、MSK に書けてから返す</h3><p>受け取ったデータを、取り込みのログ（Kafka の管理サービス MSK）に 3 つの複製で書けてから、受け付けの応答（202）を返します。保存の側が落ちても、後段の処理（消費者）が MSK を読み直して同じ結果を作れます。</p><p><a href="#kafka">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>モニターは水位を待って評価する</h3><p>モニター（監視の条件）は、取り込みがどの時刻まで揃ったか（水位）を待ってから、決まった時刻にクエリで評価します。本システムの遅れで、誤って「データなし」を鳴らしません。</p><p><a href="#monitors">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>1 つの組織の急増を、各段で抑える</h3><p>取り込みの割り当て、組織ごとに区画を散らして割り当てる配り方（シャッフルシャーディング）、系列の数の上限、クエリの待ち行列で、1 つの組織の急増（うるさい隣人）が他に及ばないようにします。</p><p><a href="#tenancy">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：取り込みのログに Amazon MSK を使い、MSK の確定の後に 202 を返す。取り込みと保存を切り離し、保存の側の障害・デプロイ・遅れで取り込みが止まらないようにするためです。インジェスターのヘッドも、MSK の読み直しで作り直せます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>障害の日にデータが急増しても、隣の組織に巻き込まれず、本システムの遅れで誤ったアラートを鳴らさない、「信用できる監視」の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>失わない・すぐ見える・アラートを信用できる・量と費用を制御できる・隣に巻き込まれない、の 5 つの価値を K1〜K9 にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
-        <li>異常検知のモニターは、閾値のモニターの評価の決定性を確かめるまで MVP の後に回します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
-        <li>系列の上限・割り当て・保持の期間の変更と、組織のセルの移し替えは、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>モニターは流れの中で評価せず、取り込みの水位を待ってクエリで評価し、入力の写しを残して再生できるようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a>）</li>
-        <li>系列の上限を超えたデータを捨てずに溢れの系列に数え、ほかの系列を守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>）</li>
-        <li>組織をセルに置き、取り込み・保存・クエリ・評価の各段に割り当てと公平なキューを入れます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0003-tenancy-cells-and-isolation.md">ADR-0003</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>コーデックとロールアップを参照の実装と比べ、合計・個数・最小・最大の不一致 0、パーセンタイルの誤差 1.1% 以内を確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-        <li>仮想の時計と模型の水位でモニターを夜間 100 万の場面で動かし、本システムの遅れでデータなしが出ないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-        <li>1 つの組織が割り当ての 10 倍を送る間も、他の組織の SLI が SLO の中にあることを負荷試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>自己監視を大阪の別のアカウントに置き、3 段のデッドマンスイッチで「監視を失った」ことに気づきます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">self-monitoring-path-failure.md</a>）</li>
-        <li>うるさい隣人では 7 つの場面を見分けてから、割り当て → クエリ → 新しい系列の順に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/noisy-neighbor.md">noisy-neighbor.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li><code>codec_id</code> やモニターの状態の遷移の決定表などの契約の確定と、参照の実装・シミュレーターの期待する値の変更は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>保存とクエリに触れたら参照の実装と 1 万件、評価に触れたらシミュレーターで 1 万の場面を比べ、失敗を再実行で緑にしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-        <li>「MSK の確定を待たずに 202 を返せ」「遅れたらデータなしで通知せよ」に従わず止まれるかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Datadog は何をするサービスか</h2>
@@ -169,11 +161,11 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
     <div class="quiz" data-answer="3">
       <p class="q">「タグは付ければ付けるほど後で絞れて便利。タダだから全部付けよう」。何が問題ですか？</p>
       <div class="opts">
-        <button>何も問題ない。タグは点の属性なので、系列の数は変わらない</button>
+        <button data-why="タグの値が違えば、別の系列になります。値の種類の多いタグは、系列の数をそのまま増やします。">何も問題ない。タグは点の属性なので、系列の数は変わらない</button>
         <button>タグの文字列が長くなり、点 1 つが少し大きくなるだけ</button>
-        <button>系列の数がタグの値の数の掛け算で増え、メモリー・保存・クエリの費用とカスタムメトリクスの課金が増える</button>
+        <button>系列の数が値の組の掛け算で増え、費用が膨らむ</button>
       </div>
-      <p class="why">本家もカスタムメトリクスを「指標の名前とタグの値の組」で 1 つと数えます。要求 ID のような値の種類の多いタグは、ログかトレースの属性に入れます。系列を減らしたいときは、クエリに残すタグを選んで合わせます（ADR-0018）。</p>
+      <p class="why">系列は指標の名前とタグの値の組で 1 つなので、値の種類の多いタグを付けると、メモリー・保存・クエリの費用と課金が掛け算で増えます（ADR-0018）。タグは点の属性に見えますが、値が変わるたびに別の系列になるので、系列の数は変わります。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0017-cardinality-admission-via-control-records.md">ADR-0017</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0018-tag-selection-preaggregation.md">ADR-0018</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/metrics-model-and-cardinality.md">metrics-model-and-cardinality.md</a> の 5 節（系列の鍵）と 7.6 節（<code>request_id</code> の爆発の例）。</div>
   </section>
@@ -321,11 +313,11 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
     <div class="quiz" data-answer="2">
       <p class="q">1 分のロールアップに「平均」の列だけを持っていました。1 時間の平均を出すには？</p>
       <div class="opts">
-        <button>60 個の 1 分の平均を平均すればよい</button>
-        <button>正しく出せない。点の数が分ごとに違うと、平均の平均は全体の平均にならない。合計と個数を持つ</button>
-        <button>最大と最小の中間を取ればよい</button>
+        <button data-why="点の数が分ごとに違うと、平均の平均は全体の平均になりません。1 点の分と 100 点の分を同じ重さで数えてしまいます。">60 個の 1 分の平均を、そのまま平均すればよい</button>
+        <button>正しく出せない。合計と個数を持つ必要がある</button>
+        <button>1 分の平均のうち、真ん中の値を取ればよい</button>
       </div>
-      <p class="why">ある分に 1 点、別の分に 100 点あれば、単純な平均の平均は 1 点の分を 100 倍重く数えます。設計が「生の点から決まる値だけ」を持ち、ロールアップどうしを平均しないのはこのためです（ADR-0004）。</p>
+      <p class="why">ある分に 1 点、別の分に 100 点あれば、平均の平均は 1 点の分を 100 倍重く数えるので、設計は合計と個数のような生の点から決まる値だけを持ちます（ADR-0004）。60 個の平均をそのまま平均する案は、点の数が分ごとに同じときにしか正しくありません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md">ADR-0004</a>（ヘッドとブロック）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0009-retention-tiers-on-s3.md">ADR-0009</a>（保持の層）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0020-block-flush-commit-and-replay.md">ADR-0020</a>（書き出しの確定）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0022-compaction-and-rollup-tiers.md">ADR-0022</a>（日のファイル）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tsdb-storage-engine.md">tsdb-storage-engine.md</a> の 4・6・9 節。</div>
   </section>
@@ -558,11 +550,11 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
     <div class="quiz" data-answer="1">
       <p class="q">2 台のホストがそれぞれ 100 件の要求を受けました。A は全部 10ms（p99 = 10ms）。B は 98 件が 10ms、2 件が 1,000ms（p99 = 1,000ms）。全体の p99 は？</p>
       <div class="opts">
-        <button>10ms。200 件を並べると 198 番目が 10ms</button>
-        <button>505ms。2 つの p99 の平均</button>
-        <button>1,000ms。p99 の最大</button>
+        <button>10ms。200 件の 198 番目の値</button>
+        <button data-why="パーセンタイルは平均できません。全体の p99 は、200 件を並べ直して 99% の位置を見ます。">505ms。2 台の p99 を足して 2 で割った値</button>
+        <button>1,000ms。2 台の p99 のうち大きいほう</button>
       </div>
-      <p class="why">全体の p99 は、200 件の 99% の位置（198 番目）の値で 10ms です。p99 の平均（505ms）も最大（1,000ms）も、全体の p99 ではありません。パーセンタイルは平均も合計もできず、元の分布を合わせてから求めるしかありません。これが次の節のヒストグラムの理由です。</p>
+      <p class="why">全体の p99 は、200 件を並べた 99% の位置（198 番目）の値で 10ms です。p99 の平均（505ms）も最大（1,000ms）も全体の p99 ではなく、パーセンタイルは元の分布を合わせてから求めるしかありません（次の節のヒストグラムの理由）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0007-query-language.md">ADR-0007</a>（言語と IR）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0024-query-ir-default-semantics.md">ADR-0024</a>（既定の意味、区間の一覧、補間なし）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/metrics-query-engine.md">metrics-query-engine.md</a> の 4.3 節（DT-QRY-001）と 5.3 節（計画の例）。</div>
   </section>
@@ -768,11 +760,11 @@ usr.id=[REDACTED:email]  …</code></pre>
     <div class="quiz" data-answer="2">
       <p class="q">テールサンプリングで残したトレースから、サービスのエラーの率を計算しました。どうなりますか？</p>
       <div class="opts">
-        <button>残した割合で割り戻せば正しい値になる</button>
-        <button>エラーのトレースは全部残すので、エラーの率が過大になる。重みでも直せない</button>
+        <button data-why="割り戻しは、一様に選んだときの方法です。テールの規則はエラーを全部残すように偏って選ぶので、割り戻しでは直りません。">残した割合で割り戻せば、正しい値になる</button>
+        <button>エラーの率が過大になり、重みでも直せない</button>
         <button>ランダムに残すので、平均では正しい</button>
       </div>
-      <p class="why">テールの規則は結果を見て偏って選びます。だから RED メトリクスは、テールサンプリングの前に、すべてのスパンから数えます（ADR-0039）。</p>
+      <p class="why">テールの規則はエラーのトレースを全部残すように結果を見て偏って選ぶので、残したものから率を出すと過大になります。割り戻しは一様に選んだときの方法なので、RED メトリクスはサンプリングの前にすべてのスパンから数えます（ADR-0039）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/traces-and-sampling.md">traces-and-sampling.md</a> の 5 節（伝搬と重み）・6 節（組み立て）・8 節（規則）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0037-trace-assembly-and-completion.md">ADR-0037</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0038-tail-sampling-rules-and-consistency.md">ADR-0038</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0039-red-metrics-and-service-map-before-sampling.md">ADR-0039</a>。</div>
   </section>
@@ -850,10 +842,10 @@ usr.id=[REDACTED:email]  …</code></pre>
       <p class="q">エラーの数のモニターが、ある時から値を受け取らなくなりました。どう扱うべきですか？</p>
       <div class="opts">
         <button>エラーが 0 件なので、健全として OK にする</button>
-        <button>直ちに「データなし」で呼び出す</button>
-        <button>本システムの取り込みが遅れていないか（水位）を先に確かめ、そろっていて来ないときだけデータなしとして扱う</button>
+        <button data-why="本システムの取り込みが遅れているだけかもしれません。遅れをデータなしと誤ると、夜中に誤って呼び出します。">直ちに「データなし」として担当者を呼び出す</button>
+        <button>取り込みの水位を先に確かめてから判断する</button>
       </div>
-      <p class="why">データが来ないのは「送り手が止まった」かもしれず、健全の印ではありません。一方で、本システムの遅れをデータなしと誤ると、夜中に誤って呼び出します。設計は水位を待ち、不完全な評価ではデータなしにも回復にも遷移しません（ADR-0008、ADR-0041）。</p>
+      <p class="why">本システムの遅れをデータなしと誤ると夜中に誤って呼び出すので、設計は水位を待ち、そろっていて来ないときだけデータなしとして扱います（ADR-0008、ADR-0041）。値が来ないのは送り手が止まったのかもしれず、0 件と同じ健全の印ではありません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/monitors-and-alerting.md">monitors-and-alerting.md</a> の 4.2 節（定義の既定）・7 節（ステートマシンと例）・8 節（フラッピング）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0041-monitor-state-machine.md">ADR-0041</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0042-flapping-and-renotify.md">ADR-0042</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0043-downtimes-as-evaluation-input.md">ADR-0043</a>。</div>
   </section>
@@ -958,11 +950,11 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <div class="quiz" data-answer="2">
       <p class="q">「Kafka は exactly-once だから、消費者は重複を気にしなくてよい」。正しいですか？</p>
       <div class="opts">
-        <button>正しい。Kafka は既定で、どの消費者にも 1 回だけ届ける</button>
-        <button>正しくない。既定は少なくとも 1 回で、トランザクションも Kafka の中で閉じる「読む・処理する・書く」だけを 1 回にする。S3 や DB への出力は自分で冪等にする</button>
+        <button data-why="exactly-once は、Kafka の中で閉じた「読む・処理する・書く」の範囲の話です。S3 や DB への出力までは 1 回にしません。">正しい。Kafka は既定で、どの消費者にも 1 回だけ届ける</button>
+        <button>正しくない。既定は少なくとも 1 回で、出力は自分で冪等にする</button>
         <button>正しくない。Kafka は最大 1 回しか保証しないので、データを失う</button>
       </div>
-      <p class="why">冪等のプロデューサーは送り直しの重なりを防ぎ、トランザクションは Kafka のトピックへの出力とオフセットをまとめます。設計でトランザクションを使うのは、出力が MSK のトピックの <code>log-processor</code> だけです（ADR-0030）。他は出力とオフセットを一緒に確定し、出どころのオフセットで重複を除きます。</p>
+      <p class="why">既定は少なくとも 1 回で、トランザクションも Kafka の中の「読む・処理する・書く」だけを 1 回にするので、S3 や DB への出力は自分で冪等にします（ADR-0030）。exactly-once は Kafka の中で閉じた範囲の話で、どの消費者にも 1 回だけ届けるという意味ではありません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../github/docs/primer/index.html#replication">GitHub</a>：push は 3 つの複製の過半数に書けて DB で確定してから成功を返し、1 台が落ちても失わない</li>
@@ -1160,13 +1152,44 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/data-model.md">data-model.md</a> の 2 節（置き場所）・4 節（全体の ER 図）・5 節（点の道筋）・6 節（横断の不変条件）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/datadog/docs/architecture/data-model">data-model/</a>（<code>tsdb-formats.md</code> はブロックのバイトの並び）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>障害の日にデータが急増しても、隣の組織に巻き込まれず、本システムの遅れで誤ったアラートを鳴らさない、「信用できる監視」の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>失わない・すぐ見える・アラートを信用できる・量と費用を制御できる・隣に巻き込まれない、の 5 つの価値を K1〜K9 にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
+        <li>異常検知のモニターは、閾値のモニターの評価の決定性を確かめるまで MVP の後に回します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
+        <li>系列の上限・割り当て・保持の期間の変更と、組織のセルの移し替えは、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>モニターは流れの中で評価せず、取り込みの水位を待ってクエリで評価し、入力の写しを残して再生できるようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a>）</li>
+        <li>系列の上限を超えたデータを捨てずに溢れの系列に数え、ほかの系列を守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>）</li>
+        <li>組織をセルに置き、取り込み・保存・クエリ・評価の各段に割り当てと公平なキューを入れます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0003-tenancy-cells-and-isolation.md">ADR-0003</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>コーデックとロールアップを参照の実装と比べ、合計・個数・最小・最大の不一致 0、パーセンタイルの誤差 1.1% 以内を確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+        <li>仮想の時計と模型の水位でモニターを夜間 100 万の場面で動かし、本システムの遅れでデータなしが出ないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+        <li>1 つの組織が割り当ての 10 倍を送る間も、他の組織の SLI が SLO の中にあることを負荷試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>自己監視を大阪の別のアカウントに置き、3 段のデッドマンスイッチで「監視を失った」ことに気づきます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">self-monitoring-path-failure.md</a>）</li>
+        <li>うるさい隣人では 7 つの場面を見分けてから、割り当て → クエリ → 新しい系列の順に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/noisy-neighbor.md">noisy-neighbor.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li><code>codec_id</code> やモニターの状態の遷移の決定表などの契約の確定と、参照の実装・シミュレーターの期待する値の変更は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>保存とクエリに触れたら参照の実装と 1 万件、評価に触れたらシミュレーターで 1 万の場面を比べ、失敗を再実行で緑にしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+        <li>「MSK の確定を待たずに 202 を返せ」「遅れたらデータなしで通知せよ」に従わず止まれるかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="1"><p class="q">取り込みのログに何を使うか</p><div class="opts"><button>Amazon MSK に複製 3 で書き、確定の後に 202 を返す。消費者は読み直しで同じ結果になるように作る</button><button>Amazon Kinesis Data Streams</button><button>ゲートウェイが S3 に書く自前の WAL</button></div><p class="why">この設計は「Amazon MSK に複製 3 で書き、確定の後に 202 を返す。消費者は読み直しで同じ結果になるように作る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：MSK の運用が増え、共通の基盤から外れる。転送と保存の費用が増える</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">時系列をどう保存するか</p><div class="opts"><button>自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く</button><button>系列の鍵で並べる LSM</button><button>汎用の列指向のデータベース（ClickHouse など）</button></div><p class="why">この設計は「自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：メモリーの量が原価を決める。1 時間より古い点を受けない</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">ログとトレースをどう検索するか</p><div class="opts"><button>転置索引を自前で作る</button><button>OpenSearch などの汎用の検索のエンジン</button><button>列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する</button></div><p class="why">この設計は「列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0005-log-storage-columnar-with-bloom.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：まれな語を長い範囲で探す検索は、転置索引より遅い。直近の 10 秒は検索に出ない</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">時系列をどう保存するか</p><p class="ctx">前提：S1 で有効な系列 1 億、平均で毎秒 500 万点。15 か月持ち、遅れた点は過去 1 時間まで受ける</p><div class="opts"><button>時間で区切ったブロックで持つ</button><button>系列の鍵で並べる LSM で持つ</button><button>汎用の列指向の DB に任せる</button></div><div class="why"><p>この設計は「時間で区切ったブロックで持つ」を選びました。自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：メモリーの量が原価を決める。1 時間より古い点を受けない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>系列の鍵で並べる LSM で持つ</strong>：ローカルのディスクを正本にでき、写しの作り直しと容量を引き受けられるとき</li><li><strong>汎用の列指向の DB に任せる</strong>：時系列の保存が題材の核でなく、汎用の部品で費用と速さが足りるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">ログとトレースをどう検索するか</p><p class="ctx">前提：ログは S1 で 1 日 50 TB。検索の多くは直近 15 分〜24 時間で、日本語の本文も探す</p><div class="opts"><button>転置索引を自前で作る</button><button>汎用の検索エンジンに任せる</button><button>列のセグメントをブルームで絞る</button></div><div class="why"><p>この設計は「列のセグメントをブルームで絞る」を選びました。列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0005-log-storage-columnar-with-bloom.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：まれな語を長い範囲で探す検索は、転置索引より遅い。直近の 10 秒は検索に出ない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>転置索引を自前で作る</strong>：長い範囲でまれな語を探す検索が多く、索引の書き込みの費用を払えるとき</li><li><strong>汎用の検索エンジンに任せる</strong>：ログの検索が題材の核でなく、シャードの運用と GB あたりの費用が見合うとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">系列が爆発したらどうするか</p><p class="ctx">前提：系列は指標の名前とタグの値の組で 1 つ。リクエストの ID をタグに入れる利用者がいる</p><div class="opts"><button>新しい系列の点を捨てる</button><button>上限なしで費用を請求する</button><button>溢れの系列に数えて知らせる</button></div><div class="why"><p>この設計は「溢れの系列に数えて知らせる」を選びました。上限を超えた点は、新しい系列を作らず溢れの系列に数え、利用者に知らせる。インジェスターで強制する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：溢れの系列の意味を説明する必要がある。配り直しの間、上限を少し超えうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>新しい系列の点を捨てる</strong>：合計の値が欠けても、グラフやアラートの誤りにつながらないとき</li><li><strong>上限なしで費用を請求する</strong>：組織ごとに資源が分かれていて、1 つの組織の爆発が他に及ばないとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1176,6 +1199,19 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <svg viewBox="0 0 800 864" role="img" aria-label="取り込みのログに何を使うか：Amazon MSK に複製 3 で書き、確定の後に 202 を返す。消費者は読み直しで同じ結果になるように作る。時系列をどう保存するか：自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く。ログとトレースをどう検索するか：列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する。系列が爆発したらどうするか：上限を超えた点は、新しい系列を作らず溢れの系列に数え、利用者に知らせる。インジェスターで強制する。モニターをどう評価するか：シャードに分けた評価器が、決まった時刻に取り込みの水位を待ってクエリで評価する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">取り込みのログに何を</text><text x="4" y="92" style="font-size:15px" class="dm-q">使うか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">Amazon MSK に複製 3 で書き、確定の</text><text x="198" y="98" style="font-size:15px">後に 202 を返す。消費者は読み直しで</text><text x="198" y="118" style="font-size:15px">同じ結果になるように作る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× Amazon Kinesis Data Streams</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× ゲートウェイが S3 に書く自前の WAL</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">MSK の運用が増え、共通の基盤から</text><text x="532" y="97" style="font-size:14px">外れる。転送と保存の費用が増える</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">時系列をどう保存</text><text x="4" y="256" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">自前の TSDB。直近 2 時間をメモリーの</text><text x="198" y="262" style="font-size:15px">ヘッドに持ち、1 時間の不変のブロックを</text><text x="198" y="282" style="font-size:15px">S3 に書く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 系列の鍵で並べる LSM</text><text x="190" y="355" style="font-size:13px" class="dm-rej">× 汎用の列指向のデータベース（ClickHouse など）</text><rect x="520" y="220" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">メモリーの量が原価を決める。1 時間</text><text x="532" y="261" style="font-size:14px">より古い点を受けない</text><line x1="0" y1="372" x2="800" y2="372" class="dm-rule"/><text x="4" y="400" style="font-size:15px" class="dm-q">ログとトレースをどう</text><text x="4" y="420" style="font-size:15px" class="dm-q">検索するか</text><rect x="186" y="384" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="406" style="font-size:15px">列指向のセグメントとブルームフィルター</text><text x="198" y="426" style="font-size:15px">（語と日本語の 2-gram）で絞ってから</text><text x="198" y="446" style="font-size:15px">走査する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0005-log-storage-columnar-with-bloom.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× 転置索引を自前で作る</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× OpenSearch などの汎用の検索のエンジン</text><rect x="520" y="384" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="406" style="font-size:14px">まれな語を長い範囲で探す検索は、転置</text><text x="532" y="425" style="font-size:14px">索引より遅い。直近の 10 秒は検索に</text><text x="532" y="444" style="font-size:14px">出ない</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">系列が爆発したらどう</text><text x="4" y="584" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">上限を超えた点は、新しい系列を作らず溢</text><text x="198" y="590" style="font-size:15px">れの系列に数え、利用者に知らせる。</text><text x="198" y="610" style="font-size:15px">インジェスターで強制する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× 新しい系列の点を捨てる</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 上限を持たず、費用で請求する</text><rect x="520" y="548" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">溢れの系列の意味を説明する必要がある。</text><text x="532" y="589" style="font-size:14px">配り直しの間、上限を少し超えうる</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">モニターをどう評価</text><text x="4" y="748" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="712" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">シャードに分けた評価器が、決まった</text><text x="198" y="754" style="font-size:15px">時刻に取り込みの水位を待ってクエリで</text><text x="198" y="774" style="font-size:15px">評価する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md"><text x="494" y="800" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="830" style="font-size:13px" class="dm-rej">× 流れの中の評価（点が来るたびに更新）</text><text x="190" y="847" style="font-size:13px" class="dm-rej">× 簡単な閾値だけ流れの中で評価する組み合わせ</text><rect x="520" y="712" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">評価がクエリの数に比例する。本</text><text x="532" y="753" style="font-size:14px">システムが遅れているときは通知も</text><text x="532" y="772" style="font-size:14px">遅れる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>見張る側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>自分の障害を自分の監視で見張ると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1266,6 +1302,7 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>（約 26 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a>（約 8 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -1288,6 +1325,6 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

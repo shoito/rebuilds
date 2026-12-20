@@ -22,28 +22,34 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="23 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261220b">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
-  .page .source { color: var(--muted); font-size: .85em; margin: .6em 0 0; }
+  .page .source { color: var(--muted); font-size: .85em; margin: 3em 0 0; padding-top: 1em; border-top: 1px solid var(--border); }
+  .page .page-lead { color: var(--muted); margin: .4em 0 0; max-width: 42em; }
+  .page .page-toc { margin: 1em 0 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: .9em; }
+  .page .page-toc ol { margin: .3em 0 0; padding-left: 1.4em; columns: 2 16em; }
+  .page a.gh::after { content: " ↗"; font-size: .8em; color: var(--muted); }
   .page h2 { font-size: 1.3em; margin: 1.8em 0 .7em; padding-bottom: .35em; border-bottom: 2px solid var(--accent); color: var(--accent-strong); }
   /* Keep cells readable on phones; the table scrolls sideways instead (primer.css). */
   .page table th, .page table td { min-width: 9em; overflow-wrap: break-word; }
 </style>
 </head>
 <body>
+<a class="skip" href="#page">本文へ移る</a>
 <header class="bar">
-  <a class="home" href="../../index.html">← <span>題材の一覧</span></a>
+  <a class="home" href="../../index.html" aria-label="題材の一覧へ戻る">← <span>題材の一覧</span></a>
   <div class="title">AI エージェントから読む</div>
 </header>
-<main class="page">
+<main class="page" id="page">
 <header class="hero">
   <h1>AI エージェントから読む</h1>
-  <p class="source">このページは <a href="https://github.com/shoito/rebuilds/blob/main/docs/agents.md">docs/agents.md</a> から生成しています。</p>
+  <p class="page-lead">AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。23 の題材の答えを、型ごとに並べました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
+  <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol><li><a href="#s1">1. 任せないことの型</a></li><li><a href="#s2">2. 誤りを黙って通さない仕組み</a></li><li><a href="#s3">3. 確認ループと eval</a></li><li><a href="#s4">4. エージェントを理由にした技術の選定</a></li><li><a href="#s5">5. 題材ごとの入口</a></li><li><a href="#s6">この文書を直すとき</a></li></ol></nav>
 </header>
 <p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、23 の題材（22 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
-<p>エージェントの役割は <a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md">process.md</a> の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。<strong>承認はしない</strong>。各題材は、その上で次の 4 つを決めている。</p>
+<p>エージェントの役割は <a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md" class="gh">process.md</a> の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。<strong>承認はしない</strong>。各題材は、その上で次の 4 つを決めている。</p>
 <ol>
 <li>エージェントに任せないこと（各題材の <code>roadmap.md</code> の「エージェントに任せないこと」）</li>
 <li>エージェントのもっともらしい誤りを、黙って通さずに落とす仕組み（<code>AGENTS.md</code> の固有の規則、<code>quality.md</code>）</li>
@@ -51,7 +57,7 @@
 <li>エージェントを理由にした技術の選定（ADR-0001 など）</li>
 </ol>
 <p>題材ごとの要点は、各題材の資料の「この題材から学べること」の「AI エージェント」のカードにある（下の 5 節）。</p>
-<h2>1. 任せないことの型</h2>
+<h2 id="s1">1. 任せないことの型</h2>
 <p>23 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
 <table>
 <thead>
@@ -103,7 +109,7 @@
 </tr>
 </tbody></table>
 <p>なかでも「テストの正解を変えない」は、エージェントを主な作り手にする設計に特有の規則である。人が書いたテストを人が直す前提では、ここまで明示する必要がなかった。</p>
-<h2>2. 誤りを黙って通さない仕組み</h2>
+<h2 id="s2">2. 誤りを黙って通さない仕組み</h2>
 <p>エージェントの誤りは、多くが「もっともらしいが規則を 1 つ外したコード」である。各題材は、その誤りがレビューの目でなく機械で落ちるようにしている。</p>
 <table>
 <thead>
@@ -121,22 +127,22 @@
 <tr>
 <td>1 つの関数</td>
 <td>別の経路から規則を回り道する実装</td>
-<td>Slack（<code>authorization.ts</code>）、X（<code>visible()</code>）、Notion（<code>can()</code>）、YouTube（<code>playable()</code>）、Uber（Trips の遷移関数）、Airbnb（<code>reserveStay</code>）、Salesforce（データ層のコンパイラ）、Workday（<code>packages/temporal</code>）、Figma（<code>doc-model</code>）、UNIX 系 OS（ユーザーのメモリは <code>UserPtr</code> だけで読み書き。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md">ADR-0011</a>。システムコールは <code>syscall_table</code> の 1 つの表）</td>
+<td>Slack（<code>authorization.ts</code>）、X（<code>visible()</code>）、Notion（<code>can()</code>）、YouTube（<code>playable()</code>）、Uber（Trips の遷移関数）、Airbnb（<code>reserveStay</code>）、Salesforce（データ層のコンパイラ）、Workday（<code>packages/temporal</code>）、Figma（<code>doc-model</code>）、UNIX 系 OS（ユーザーのメモリは <code>UserPtr</code> だけで読み書き。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md" class="gh">ADR-0011</a>。システムコールは <code>syscall_table</code> の 1 つの表）</td>
 </tr>
 <tr>
 <td>lint と CI の検査</td>
 <td>規則を外す書き方そのもの</td>
-<td>GitHub（<code>packages/authz</code> の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の <code>Math.round</code>・<code>Date.now</code>・料率の直書き）、Uber（金額の <code>number</code>・<code>float64</code>）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル）、UNIX 系 OS（<code>// SAFETY:</code> のない <code>unsafe</code>、デバッグのビルドでロックの順序に反する取得をその場で止める。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md">ADR-0009</a>）</td>
+<td>GitHub（<code>packages/authz</code> の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の <code>Math.round</code>・<code>Date.now</code>・料率の直書き）、Uber（金額の <code>number</code>・<code>float64</code>）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル）、UNIX 系 OS（<code>// SAFETY:</code> のない <code>unsafe</code>、デバッグのビルドでロックの順序に反する取得をその場で止める。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md" class="gh">ADR-0009</a>）</td>
 </tr>
 <tr>
 <td>生成した型</td>
 <td>境界をまたいだ不整合、禁止されたデータの持ち出し</td>
-<td>Gmail（ログに渡せる属性を型の許可の一覧に限り、メールの中身を渡すとコンパイルで落ちる。<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md">ADR-0067</a>）、Stripe（金額は <code>packages/money</code> の型だけ）、Figma（エンジンと UI の境界の型を Rust から生成）、Linear（<code>packages/schema</code> から生成）</td>
+<td>Gmail（ログに渡せる属性を型の許可の一覧に限り、メールの中身を渡すとコンパイルで落ちる。<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md" class="gh">ADR-0067</a>）、Stripe（金額は <code>packages/money</code> の型だけ）、Figma（エンジンと UI の境界の型を Rust から生成）、Linear（<code>packages/schema</code> から生成）</td>
 </tr>
 <tr>
 <td>実装と独立した正解</td>
 <td>実装に合わせてずれた期待値</td>
-<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする）</td>
+<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md" class="gh">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする）</td>
 </tr>
 <tr>
 <td>シミュレーター</td>
@@ -151,10 +157,10 @@
 <tr>
 <td>人の承認の段</td>
 <td>エージェントが書いた規則がそのまま効くこと</td>
-<td>メルカリ（T&amp;S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md">ADR-0051</a>）</td>
+<td>メルカリ（T&amp;S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md" class="gh">ADR-0051</a>）</td>
 </tr>
 </tbody></table>
-<h2>3. 確認ループと eval</h2>
+<h2 id="s3">3. 確認ループと eval</h2>
 <p><strong>確認ループ</strong>（エージェントが PR の前に回すもの）は、どの題材も同じ骨格を持つ。型検査と lint → 変更した箇所のテスト → 触れた領域に応じた重い検証（漏えいの経路の表、参照との比較、シミュレーター）→ 要件 ID の追跡。共通の規則が 2 つある。</p>
 <ul>
 <li>失敗したテストを再実行で緑にしない。縮めた入力を回帰テストに足してから直す（Linear、Google カレンダー、Shopify、YouTube など）。</li>
@@ -202,7 +208,7 @@
 <td>本文に埋め込んだ指示で、MCP の書き込みのツールが呼ばれないか</td>
 </tr>
 </tbody></table>
-<h2>4. エージェントを理由にした技術の選定</h2>
+<h2 id="s4">4. エージェントを理由にした技術の選定</h2>
 <table>
 <thead>
 <tr>
@@ -220,19 +226,19 @@
 </tr>
 <tr>
 <td>確認ループが短い言語を選ぶ（Go はコンパイルとテストが速い。Rust は所有権の制約で修正の往復が増えるので退路に残す）</td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0001-platform-and-stack.md">Uber の ADR-0001</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0001-platform-and-stack.md" class="gh">Uber の ADR-0001</a></td>
 </tr>
 <tr>
 <td>ビルドの設定をエージェントが扱える形にする（CMake と Emscripten より Cargo）</td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0001-platform-and-stack.md">Figma の ADR-0001</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0001-platform-and-stack.md" class="gh">Figma の ADR-0001</a></td>
 </tr>
 <tr>
 <td>コンパイラが誤りを具体的に指摘するほど、エージェントは自分で直せる（Uber と逆に、カーネルでは Rust を選ぶ。メモリとロックの誤りを実行の前に止めるため）</td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md">UNIX 系 OS の ADR-0001</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md" class="gh">UNIX 系 OS の ADR-0001</a></td>
 </tr>
 <tr>
 <td>対話しない実行・時間の上限・終了の符号で、エージェントが VM を試験に使えるようにする</td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0012-host-launcher-on-virtualization-framework.md">UNIX 系 OS の ADR-0012</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0012-host-launcher-on-virtualization-framework.md" class="gh">UNIX 系 OS の ADR-0012</a></td>
 </tr>
 <tr>
 <td>型を境界をまたいで共有し、エージェントが整合を保てるようにする</td>
@@ -240,11 +246,11 @@
 </tr>
 <tr>
 <td>ネイティブのアプリを 2 つのコードベースで持たない</td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0066-sign-in-sessions-and-devices.md">メルカリの ADR-0066</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0066-sign-in-sessions-and-devices.md" class="gh">メルカリの ADR-0066</a></td>
 </tr>
 <tr>
 <td>規則をアプリの条件でなく DB で強制する（エージェントのコード量では書き忘れが出る）</td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0003-tenancy-and-rls.md">Shopify の ADR-0003</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0003-tenancy-and-rls.md" class="gh">Shopify の ADR-0003</a></td>
 </tr>
 <tr>
 <td>性質ベーステストとゴールデンデータの道具を 1 つの言語で揃える</td>
@@ -255,8 +261,8 @@
 <td>Dropbox、Shopify、YouTube、Gmail、メルカリ</td>
 </tr>
 </tbody></table>
-<p><strong>残る課題</strong>：これらの理由は、多くが ADR の本文にだけ書かれている。<code>architecture/README.md</code> の 4 節（技術スタック）に「エージェントにとっての理由」の列があるのは一部の題材だけである。<a href="https://github.com/shoito/rebuilds/blob/main/docs/templates/architecture.md">テンプレート</a>は、今はこの列を求めている。</p>
-<h2>5. 題材ごとの入口</h2>
+<p><strong>残る課題</strong>：これらの理由は、多くが ADR の本文にだけ書かれている。<code>architecture/README.md</code> の 4 節（技術スタック）に「エージェントにとっての理由」の列があるのは一部の題材だけである。<a href="https://github.com/shoito/rebuilds/blob/main/docs/templates/architecture.md" class="gh">テンプレート</a>は、今はこの列を求めている。</p>
+<h2 id="s5">5. 題材ごとの入口</h2>
 <p>各題材の資料の「この題材から学べること」の「AI エージェント」のカードと、元の文書。</p>
 <table>
 <thead>
@@ -270,147 +276,148 @@
 <tbody><tr>
 <td>Slack</td>
 <td><a href="../../systems/slack/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Stripe</td>
 <td><a href="../../systems/stripe/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>GitHub</td>
 <td><a href="../../systems/github/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Notion</td>
 <td><a href="../../systems/notion/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Auth0</td>
 <td><a href="../../systems/auth0/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Figma</td>
 <td><a href="../../systems/figma/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Zoom</td>
 <td><a href="../../systems/zoom/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Uber</td>
 <td><a href="../../systems/uber/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Linear</td>
 <td><a href="../../systems/linear/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Salesforce</td>
 <td><a href="../../systems/salesforce/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>ServiceNow</td>
 <td><a href="../../systems/servicenow/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Workday</td>
 <td><a href="../../systems/workday/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>X</td>
 <td><a href="../../systems/x/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Google カレンダー</td>
 <td><a href="../../systems/google-calendar/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Dropbox</td>
 <td><a href="../../systems/dropbox/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Datadog</td>
 <td><a href="../../systems/datadog/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Shopify</td>
 <td><a href="../../systems/shopify/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>YouTube</td>
 <td><a href="../../systems/youtube/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Gmail</td>
 <td><a href="../../systems/gmail/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>メルカリ</td>
 <td><a href="../../systems/mercari/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Airbnb</td>
 <td><a href="../../systems/airbnb/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>Coinbase</td>
 <td><a href="../../systems/coinbase/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>UNIX 系 OS</td>
 <td><a href="../../systems/unix-like/docs/primer/index.html#learn">資料</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/roadmap.md">roadmap.md</a></td>
-<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 </tbody></table>
-<h2>この文書を直すとき</h2>
+<h2 id="s6">この文書を直すとき</h2>
 <ul>
 <li>題材を足したら、5 節に行を足し、1〜4 節の表に、その題材が手本になる行があれば足す。</li>
 <li>中身は各題材の <code>roadmap.md</code>・<code>quality.md</code>・<code>AGENTS.md</code>・ADR から読み取れることに限る。</li>
 </ul>
+<p class="source">このページは <a href="https://github.com/shoito/rebuilds/blob/main/docs/agents.md">docs/agents.md</a> から生成しています。</p>
 </main>
 </body>
 </html>

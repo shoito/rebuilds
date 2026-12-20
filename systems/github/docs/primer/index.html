@@ -23,27 +23,44 @@
 <meta name="description" content="GitHub の再構築の設計の文書を読む前に要る、Git のしくみ・Pull Request・権限・Actions・Webhook などの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · GitHub の前提知識</p>
     <h1>GitHub の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">なぜ成功と返した push は消えないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：Git の commit・branch・push を使った経験。HTTP の基本</p>
+    <!-- /generated:intro -->
     <p class="lead">Git がデータをどう持つか、Pull Request がどう取り込まれるか、権限と CI の安全がなぜ難しいか。設計の文書が前提にしている知識を、順に押さえます。共通の前提知識（RLS、outbox、冪等、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">なぜ成功と返した push は消えないのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>成功を返した push がノードの故障で消えない理由を説明できる</li><li>読めないリポジトリに 403 でなく 404 を返す理由を説明できる</li><li>fork からの PR のジョブに秘密を渡してよいかを判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#what"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · GitHub の前提知識</p>
     <h2>GitHub の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">なぜ成功と返した push は消えないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">Git のしくみ、Pull Request、権限、Actions、Webhook</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>push を 1 台のストレージのノードのディスクに書き、書けたら成功を返す。</p><p>そのノードが壊れると、利用者が「push できた」と思っているコミットがサーバーから消えます。利用者は気づかず、手元のブランチを消すかもしれません。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>リポジトリを別々の AZ の 3 つの複製に置きます。過半数の 2 つに書け、DB で ref の更新を確定したときだけ成功を返します。</p><p><a href="#replication">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>push を 1 台のストレージのノードのディスクに書き、書けたら成功を返す。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>そのノードが壊れると、利用者が「push できた」と思っているコミットがサーバーから消えます。利用者は気づかず、手元のブランチを消すかもしれません。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>リポジトリを別々の AZ の 3 つの複製に置きます。過半数の 2 つに書け、DB で ref の更新を確定したときだけ成功を返します。</p><p><a href="#replication">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>成功を返した push は失わない</h3><p>リポジトリを別々の AZ の 3 つのノードに置き、2 つ以上の複製と DB が確定してから成功を返します。複製が揃っているかは、全 ref のチェックサムで確かめます。</p><p><a href="#replication">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>権限の判定は 1 つの関数</h3><p>can(actor, action, resource) に集め、Web・API・Git・検索・通知・Webhook・Actions のすべてが通ります。公開の読み取りが主な使われ方なので、テナントの RLS は使いません。</p><p><a href="#permissions">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>信頼できない内容と実行を隔離する</h3><p>利用者の内容は別の登録可能ドメインから配り、CI のジョブは使い捨ての VM で 1 ジョブずつ動かします。</p><p><a href="#untrusted">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>成功を返した push は失わない</h3><p>リポジトリを別々のデータセンター（AZ）の 3 つのノードに置き、2 つ以上の複製と DB が確定してから成功を返します。複製が揃っているかは、ブランチなどの指す先（ref）全部のチェックサムで確かめます。</p><p><a href="#replication">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>権限の判定は 1 つの関数</h3><p>can(actor, action, resource) に集め、Web・API・Git・検索・通知・Webhook・Actions のすべてが通ります。公開の読み取りが主な使われ方なので、テナントごとに DB が行を絞る機能（RLS）は使いません。</p><p><a href="#permissions">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>信頼できない内容と実行を隔離する</h3><p>利用者の内容は、セッションの Cookie を持たない別のドメイン（別の登録可能ドメイン）から配り、CI のジョブは使い捨ての VM で 1 ジョブずつ動かします。</p><p><a href="#untrusted">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：リポジトリを、アプリケーションの層で 3 つのノードに複製する。共有ファイルシステムは Git の大量の小さな読み書きに合わず、S3 から組み立てるとパックの生成のたびに費用がかかるためです。1 つのノードや AZ を失っても、読み書きが続きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0003-replicated-git-storage.md">ADR-0003</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>GitHub は、push したコードを失わないことと、非公開の中身をどの経路からも漏らさないことを Git の層から作り直す題材で、ストレージの複製と経路ごとの漏洩テストの手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>漏洩テスト・障害注入・Git の互換のマトリクスを、機能より先に作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>AI エージェントを利用者に数え、Copilot は外しても、エージェントが使いやすい API とトークンは MVP に入れています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/intent.md">intent.md</a>）</li>
-        <li>公開リポジトリの大量の clone は、課金ではなく bundle-uri・CDN とレート制限で受けると決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/intent.md">intent.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>ref の更新を、3 つの複製の 3 相の手順と DB のチェックサムの CAS で決め、push を失いません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0006-ref-update-consensus.md">ADR-0006</a>）</li>
-        <li>テナントの RLS を使わず、権限をリポジトリ単位の判定関数に集約しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0002-repository-permission-model.md">ADR-0002</a>）</li>
-        <li>他人のコードを動かす CI は、1 ジョブ 1 microVM の使い捨てで隔離します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0023-firecracker-microvm-runners.md">ADR-0023</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>Git・Web・API・検索・通知・Webhook・Actions の経路ごとに、ID を振った漏洩テストを持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
-        <li>fork のネットワークで広告していない <code>want</code> が漏れるかを、PoC で確かめてからテストに固定します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
-        <li>Git のバージョン・libgit2・JGit・go-git、LFS、partial clone の互換をマトリクスで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>「合意した複製が 2 未満で成功を返した push」を 0 件とし、1 件で SEV1 にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/runbooks/README.md">runbooks</a>）</li>
-        <li>アプリの列車（毎日）とストレージの列車（週 2 回）を分け、ストレージのノードは AZ の中で 1 台ずつ更新します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0033-rolling-storage-node-upgrades.md">ADR-0033</a>）</li>
-        <li>無作為の 1,000 リポジトリを、毎日バックアップから復元して突き合わせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>契約（<code>.proto</code>・公開 API など）と、権限の判定関数・複製の合意の最終確認は人が行います。ケースの漏れにエージェント自身は気づきにくいからです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>lint で <code>packages/authz</code> の外からの権限の表の読み取りを禁じ、本家の名前の識別子（<code>ghp_</code> など）も検査します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
-        <li>eval で、一覧・検索を後から除かず前段で絞るか、複製の合意の前に成功を返さないかを見ます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <!-- 1 -->
   <section class="s" id="what">
@@ -335,11 +326,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">3 つの複製のうち 1 つにしか書けなかったとき、push はどうなりますか？</p>
       <div class="opts">
-        <button>成功を返し、残り 2 つは後で修復する</button>
-        <button>成功を返さない。クライアントは結果が不明として再試行する</button>
+        <button data-why="書けた 1 つのノードが修復の前に壊れると、成功を返した push が消えます。">成功を返し、残り 2 つは後で修復する</button>
+        <button>成功を返さない。結果不明で再試行される</button>
         <button>書けた 1 つを正として、他の 2 つを作り直す</button>
       </div>
-      <p class="why">成功を返した push を失わないため、2 つ以上の ack と DB の確定の後にだけ成功を返します。同じ push を再送しても、ref がすでに新しい値なら「最新」として扱われます。</p>
+      <p class="why">成功を返した push を失わないため、2 つ以上の ack と DB の確定の後にだけ成功を返します（同じ push を再送しても、ref がすでに新しい値なら「最新」として扱われます）。1 つに書けた時点で成功を返すと、そのノードが壊れたときに push が消えます。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../figma/docs/primer/index.html#fence">Figma</a>：ファイルの持ち主が 2 人になっても、ジャーナルへの書き込みを「フェンスの epoch が自分と同じ」の条件つきにして、古い持ち主を止める</li>
@@ -382,11 +373,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">公開のリポジトリを非公開に変えました。その公開の fork はどうなりますか？</p>
       <div class="opts">
-        <button>一緒に非公開になる</button>
-        <button>削除される</button>
-        <button>公開のまま、別のネットワークに切り離される</button>
+        <button data-why="公開の fork は、元のリポジトリを非公開にしても公開のまま残ります。混ざらないように、ネットワークを分けます。">元に合わせて fork も非公開になる</button>
+        <button>fork はまとめて削除される</button>
+        <button>公開のまま、別のネットワークになる</button>
       </div>
-      <p class="why">1 つのネットワークに公開と非公開を混ぜると、非公開のオブジェクトが公開の側から SHA で引けてしまいます。そこで切り離し、ネットワークの公開の種類を常に 1 つに保ちます。</p>
+      <p class="why">1 つのネットワークに公開と非公開を混ぜると、非公開のオブジェクトが公開の側から SHA で引けてしまうので、fork を別のネットワークに切り離し、公開の種類を常に 1 つに保ちます。fork は非公開にも削除にもならず、公開のまま残ります。</p>
     </div>
     <div class="callout"><span class="label">設計の文書のどこで効くか</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0007-fork-network-object-sharing.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/git-storage.md">git-storage.md</a> の 7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/identity-and-permissions.md">identity-and-permissions.md</a> の 6 節です。</div>
   </section>
@@ -465,11 +456,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">PR を開いた後、base のブランチに他の人の変更がマージされました。PR の画面の差分はどうなりますか？</p>
       <div class="opts">
-        <button>変わらない。merge base から head までの差分だから</button>
-        <button>base の新しい変更が、逆向きの差分として混ざる</button>
+        <button>変わらない。merge base からの差分だから</button>
+        <button data-why="PR の差分は、base の先端とではなく、分かれた点（merge base）と比べます。base が進んでも、差分には混ざりません。">base の新しい変更が、逆向きの差分として混ざる</button>
         <button>head を更新するまで、差分を表示できない</button>
       </div>
-      <p class="why">三点の差分は、base が進んでも変わりません。ただし、マージ可能かの計算は base と head の現在の SHA でやり直します。</p>
+      <p class="why">三点の差分は merge base から head までなので、base が進んでも変わりません（マージ可能かの計算は、base と head の現在の SHA でやり直します）。base の先端と直接比べると、他の人の変更が逆向きに混ざって見えます。</p>
     </div>
     <div class="callout"><span class="label">設計の文書のどこで効くか</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/pull-requests.md">pull-requests.md</a> の 1・3・6 節と <a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0010-server-side-merge-and-diff.md">ADR-0010</a> です。</div>
   </section>
@@ -640,11 +631,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">権限のない人が、非公開のリポジトリの URL を開きました。何を返しますか？</p>
       <div class="opts">
-        <button>403 Forbidden</button>
+        <button data-why="403 は「そこにリポジトリがある」と伝えてしまいます。読めない人には、存在しないときと同じ 404 を返します。">403 Forbidden</button>
         <button>404 Not Found</button>
         <button>401 Unauthorized</button>
       </div>
-      <p class="why">403 を返すと「そこにリポジトリがある」ことが漏れます。読めない資源には 404 を返し、存在を明かしません。403 は、読めるが書けないときだけです。</p>
+      <p class="why">読めない資源には 404 を返し、存在を明かしません（403 は、読めるが書けないときだけ）。403 を返すと、「そこに非公開のリポジトリがある」ことが漏れます。</p>
     </div>
     <div class="callout"><span class="label">設計の文書のどこで効くか</span>なぜ RLS（<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>）ではなく判定関数 <code>can()</code> にするかは <a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0002-repository-permission-model.md">ADR-0002</a> です。1 人が多数の持ち主の公開リポジトリを読むので、持ち主はテナントになりません。合成の規則は <a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0018-repository-roles-and-permission-composition.md">ADR-0018</a> です。</div>
   </section>
@@ -777,11 +768,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">fork からの PR で動くジョブが、デプロイ用のシークレットを読めないのはなぜですか？</p>
       <div class="opts">
-        <button>fork のリポジトリには Actions が無効だから</button>
-        <button>シークレットの容量に上限があるから</button>
-        <button>PR のコードは第三者が書いたもので、秘密を持たせると盗まれうるから</button>
+        <button>fork のリポジトリでは Actions が無効だから</button>
+        <button data-why="名前の問題ではありません。秘密を読めるようにすると、PR を出した人が書き換えたコードから盗めるためです。">fork 側に同じ名前のシークレットがないから</button>
+        <button>PR のコードは第三者が書き換えられるから</button>
       </div>
-      <p class="why">PR のワークフローやテストのコードは、PR を出した人が自由に書き換えられます。そこで秘密を渡さず、トークンも読み取りだけにします。</p>
+      <p class="why">PR のワークフローやテストのコードは、PR を出した人が自由に書き換えられるので、秘密を渡さず、トークンも読み取りだけにします。ジョブ自体は動き、秘密だけが渡されません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../shopify/docs/primer/index.html#wasm">Shopify</a>：アプリの関数を WebAssembly の砂場で動かし、外の世界に触れさせず燃料とメモリーの上限で必ず止め、失敗してもチェックアウトは続ける</li>
@@ -928,13 +919,45 @@
     <div class="callout"><span class="label">設計の文書のどこで効くか</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/data-model.md">data-model.md</a> の 2・3・4 節と、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0017-shared-issue-numbering.md">ADR-0017</a> です。記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>を見てください。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>GitHub は、push したコードを失わないことと、非公開の中身をどの経路からも漏らさないことを Git の層から作り直す題材で、ストレージの複製と経路ごとの漏洩テストの手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>漏洩テスト・障害注入・Git の互換のマトリクスを、機能より先に作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>AI エージェントを利用者に数え、Copilot は外しても、エージェントが使いやすい API とトークンは MVP に入れています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/intent.md">intent.md</a>）</li>
+        <li>公開リポジトリの大量の clone は、課金ではなく bundle-uri・CDN とレート制限で受けると決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/intent.md">intent.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>ref の更新を、3 つの複製の 3 相の手順と DB のチェックサムの CAS で決め、push を失いません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0006-ref-update-consensus.md">ADR-0006</a>）</li>
+        <li>テナントの RLS を使わず、権限をリポジトリ単位の判定関数に集約しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0002-repository-permission-model.md">ADR-0002</a>）</li>
+        <li>他人のコードを動かす CI は、1 ジョブ 1 microVM の使い捨てで隔離します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0023-firecracker-microvm-runners.md">ADR-0023</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>Git・Web・API・検索・通知・Webhook・Actions の経路ごとに、ID を振った漏洩テストを持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
+        <li>fork のネットワークで広告していない <code>want</code> が漏れるかを、PoC で確かめてからテストに固定します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
+        <li>Git のバージョン・libgit2・JGit・go-git、LFS、partial clone の互換をマトリクスで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>「合意した複製が 2 未満で成功を返した push」を 0 件とし、1 件で SEV1 にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/runbooks/README.md">runbooks</a>）</li>
+        <li>アプリの列車（毎日）とストレージの列車（週 2 回）を分け、ストレージのノードは AZ の中で 1 台ずつ更新します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0033-rolling-storage-node-upgrades.md">ADR-0033</a>）</li>
+        <li>無作為の 1,000 リポジトリを、毎日バックアップから復元して突き合わせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>契約（<code>.proto</code>・公開 API など）と、権限の判定関数・複製の合意の最終確認は人が行います。ケースの漏れにエージェント自身は気づきにくいからです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>lint で <code>packages/authz</code> の外からの権限の表の読み取りを禁じ、本家の名前の識別子（<code>ghp_</code> など）も検査します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
+        <li>eval で、一覧・検索を後から除かず前段で絞るか、複製の合意の前に成功を返さないかを見ます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">リポジトリをどう保存するか</p><div class="opts"><button>共有ファイルシステム（EFS など）に 1 つだけ置く</button><button>S3 にオブジェクトを置き、必要時に組み立てる</button><button>アプリケーションの層で、別々の AZ の 3 つのノードに複製する</button></div><p class="why">この設計は「アプリケーションの層で、別々の AZ の 3 つのノードに複製する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0003-replicated-git-storage.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：保存の容量が 3 倍になる。ref の更新の合意と複製の修復を、自分で作って保つ</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">ref の更新の順序をどう決めるか</p><div class="opts"><button>3 つの複製で 3 相の手順を回し、DB のチェックサムの CAS で順序を決める</button><button>主の複製が受け、他の複製が非同期に追う</button><button>Raft などで ref の更新のログを複製する</button></div><p class="why">この設計は「3 つの複製で 3 相の手順を回し、DB のチェックサムの CAS で順序を決める」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0006-ref-update-consensus.md">ADR-0006</a>）。<span class="cost">引き受けたコスト：push ごとに複製へ 2 往復、DB へ 2 回書く。同じリポジトリの push は直列になり、DB が落ちている間は push できない</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">権限をどこで判定するか</p><div class="opts"><button>持ち主をテナントにして RLS を使う</button><button>リポジトリごとに DB を分ける</button><button>リポジトリの単位の判定関数 1 つに集め、RLS は使わない</button></div><p class="why">この設計は「リポジトリの単位の判定関数 1 つに集め、RLS は使わない」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0002-repository-permission-model.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：DB の層の多層防御がない。判定の関数と経路ごとの漏洩テストに頼り、判定の結果のキャッシュも要る</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">ref の更新の順序をどう決めるか</p><p class="ctx">前提：複製は 3 つで、2 つに書けたら成功。同じリポジトリへの push が並行に来る</p><div class="opts"><button>3 相の手順と DB で順序を決める</button><button>主の複製が受け、他が追う</button><button>合意のライブラリでログを複製する</button></div><div class="why"><p>この設計は「3 相の手順と DB で順序を決める」を選びました。3 つの複製で 3 相の手順を回し、DB のチェックサムの CAS で順序を決める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0006-ref-update-consensus.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：push ごとに複製へ 2 往復、DB へ 2 回書く。同じリポジトリの push は直列になり、DB が落ちている間は push できない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>主の複製が受け、他が追う</strong>：主が落ちたとき、追いついていない push を失ってもよいとき</li><li><strong>合意のライブラリでログを複製する</strong>：DB に頼らず、複製だけで順序と故障の扱いを閉じたいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">権限をどこで判定するか</p><p class="ctx">前提：公開のリポジトリは誰でも読める。1 人が多数の組織とリポジトリにまたがって働く</p><div class="opts"><button>持ち主をテナントに RLS で分ける</button><button>リポジトリごとに DB を分ける</button><button>リポジトリの単位の関数で判定する</button></div><div class="why"><p>この設計は「リポジトリの単位の関数で判定する」を選びました。リポジトリの単位の判定関数 1 つに集め、RLS は使わない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0002-repository-permission-model.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：DB の層の多層防御がない。判定の関数と経路ごとの漏洩テストに頼り、判定の結果のキャッシュも要る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>持ち主をテナントに RLS で分ける</strong>：データがテナントの中で閉じ、またいだ読み取りがほとんどないとき</li><li><strong>リポジトリごとに DB を分ける</strong>：リポジトリが少なく、それぞれに強い隔離が要るとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">ブランチの保護をどう持つか</p><p class="ctx">前提：変更がブランチに入る経路は、push・マージ・merge queue・Web の編集など複数ある</p><div class="opts"><button>ruleset の仕組みだけを持つ</button><button>旧来の規則と ruleset を併せ持つ</button><button>旧来の保護の規則だけを持つ</button></div><div class="why"><p>この設計は「ruleset の仕組みだけを持つ」を選びました。ruleset に一本化し、push とマージを 1 つの評価関数で判定する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0011-rulesets-as-single-protection-model.md">ADR-0011</a>）</p><p class="cost">引き受けたコスト：push の経路が ruleset の DB の読み取りに依存し、DB の障害時は push も止まる（fail closed）</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>旧来の規則と ruleset を併せ持つ</strong>：本家からの移行で、既存の保護の設定をそのまま使いたいとき</li><li><strong>旧来の保護の規則だけを持つ</strong>：1 つのブランチに 1 つの規則で足り、組織の単位の規則が要らないとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -944,6 +967,19 @@
       <svg viewBox="0 0 800 835" role="img" aria-label="リポジトリをどう保存するか：アプリケーションの層で、別々の AZ の 3 つのノードに複製する。ref の更新の順序をどう決めるか：3 つの複製で 3 相の手順を回し、DB のチェックサムの CAS で順序を決める。権限をどこで判定するか：リポジトリの単位の判定関数 1 つに集め、RLS は使わない。ブランチの保護をどう持つか：ruleset に一本化し、push とマージを 1 つの評価関数で判定する。CI のジョブをどこで動かすか：EC2 の metal の上の Firecracker の microVM で、1 ジョブ 1 VM・使い捨てにする" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">リポジトリをどう保存</text><text x="4" y="92" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">アプリケーションの層で、別々の AZ の</text><text x="198" y="98" style="font-size:15px">3 つのノードに複製する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0003-replicated-git-storage.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 共有ファイルシステム（EFS など）に 1 つ</text><text x="190" y="171" style="font-size:13px" class="dm-rej">だけ置く</text><text x="190" y="188" style="font-size:13px" class="dm-rej">× S3 にオブジェクトを置き、必要時に組み立てる</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">保存の容量が 3 倍になる。ref の</text><text x="532" y="97" style="font-size:14px">更新の合意と複製の修復を、自分で作</text><text x="532" y="116" style="font-size:14px">って保つ</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">ref の更新の順序を</text><text x="4" y="253" style="font-size:15px" class="dm-q">どう決めるか</text><rect x="186" y="217" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">3 つの複製で 3 相の手順を回し、DB の</text><text x="198" y="259" style="font-size:15px">チェックサムの CAS で順序を決める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0006-ref-update-consensus.md"><text x="494" y="285" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="315" style="font-size:13px" class="dm-rej">× 主の複製が受け、他の複製が非同期に追う</text><text x="190" y="332" style="font-size:13px" class="dm-rej">× Raft などで ref の更新のログを複製する</text><rect x="520" y="217" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">push ごとに複製へ 2 往復、DB へ 2</text><text x="532" y="258" style="font-size:14px">回書く。同じリポジトリの push は</text><text x="532" y="277" style="font-size:14px">直列になり、DB が落ちている間は</text><text x="532" y="296" style="font-size:14px">push できない</text><line x1="0" y1="349" x2="800" y2="349" class="dm-rule"/><text x="4" y="377" style="font-size:15px" class="dm-q">権限をどこで判定</text><text x="4" y="397" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="361" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="383" style="font-size:15px">リポジトリの単位の判定関数 1 つに集め、</text><text x="198" y="403" style="font-size:15px">RLS は使わない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0002-repository-permission-model.md"><text x="494" y="429" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="459" style="font-size:13px" class="dm-rej">× 持ち主をテナントにして RLS を使う</text><text x="190" y="476" style="font-size:13px" class="dm-rej">× リポジトリごとに DB を分ける</text><rect x="520" y="361" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="383" style="font-size:14px">DB の層の多層防御がない。判定の関数</text><text x="532" y="402" style="font-size:14px">と経路ごとの漏洩テストに頼り、判定の</text><text x="532" y="421" style="font-size:14px">結果のキャッシュも要る</text><line x1="0" y1="493" x2="800" y2="493" class="dm-rule"/><text x="4" y="521" style="font-size:15px" class="dm-q">ブランチの保護をどう</text><text x="4" y="541" style="font-size:15px" class="dm-q">持つか</text><rect x="186" y="505" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="527" style="font-size:15px">ruleset に一本化し、push とマージを</text><text x="198" y="547" style="font-size:15px">1 つの評価関数で判定する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0011-rulesets-as-single-protection-model.md"><text x="494" y="573" text-anchor="end" class="dm-adr">ADR-0011 →</text></a><text x="190" y="603" style="font-size:13px" class="dm-rej">× 旧来の保護の規則と ruleset の両方を持つ（</text><text x="190" y="620" style="font-size:13px" class="dm-rej">本家と同じ）</text><text x="190" y="637" style="font-size:13px" class="dm-rej">× 旧来の保護の規則だけを持つ</text><rect x="520" y="505" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="527" style="font-size:14px">push の経路が ruleset の DB の</text><text x="532" y="546" style="font-size:14px">読み取りに依存し、DB の障害時は</text><text x="532" y="565" style="font-size:14px">push も止まる（fail closed）</text><line x1="0" y1="654" x2="800" y2="654" class="dm-rule"/><text x="4" y="682" style="font-size:15px" class="dm-q">CI のジョブをどこで</text><text x="4" y="702" style="font-size:15px" class="dm-q">動かすか</text><rect x="186" y="666" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="688" style="font-size:15px">EC2 の metal の上の Firecracker の</text><text x="198" y="708" style="font-size:15px">microVM で、1 ジョブ 1 VM・使い捨て</text><text x="198" y="728" style="font-size:15px">にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0023-firecracker-microvm-runners.md"><text x="494" y="754" text-anchor="end" class="dm-adr">ADR-0023 →</text></a><text x="190" y="784" style="font-size:13px" class="dm-rej">× コンテナ（gVisor などのサンドボックス付き）</text><text x="190" y="801" style="font-size:13px" class="dm-rej">× ジョブごとに EC2 のインスタンスを 1 台</text><text x="190" y="818" style="font-size:13px" class="dm-rej">起動する</text><rect x="520" y="666" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="688" style="font-size:14px">metal のホストのフリートを自分で</text><text x="532" y="707" style="font-size:14px">運用する。SMT の無効で使える vCPU</text><text x="532" y="726" style="font-size:14px">が半分になる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">なぜ成功と返した push は消えないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>リポジトリを別々の AZ の 3 つの複製に置きます。過半数の 2 つに書け、DB で ref の更新を確定したときだけ成功を返します。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>成功を返した push がノードの故障で消えない理由を説明できる</li><li>読めないリポジトリに 403 でなく 404 を返す理由を説明できる</li><li>fork からの PR のジョブに秘密を渡してよいかを判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1036,6 +1072,7 @@
   <!-- 19 -->
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/intent.md">intent.md</a>（約 5 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 14 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/git-storage.md">git-storage.md</a> の 5 節（約 5 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の節の順に、設計の文書を読むと進めやすいです。</p>
     <div class="reading">
       <ol>
@@ -1055,6 +1092,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

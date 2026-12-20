@@ -23,27 +23,44 @@
 <meta name="description" content="Shopify の再構築の設計の文書を読む前に知っておくとよい、EC の基盤の登場人物、在庫の引き当てと売り越し、フラッシュセール、チェックアウトの一回性、割引と消費税の端数、インボイス、ポッド、テンプレートの言語、アプリの基盤と WebAssembly の砂場。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Shopify · 前提知識</p>
     <h1>EC の基盤の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。トランザクションと行のロックの意味</p>
+    <!-- /generated:intro -->
     <p class="lead">商品とバリエーション、在庫の引き当てと売り越し、フラッシュセールと待合室、チェックアウトと注文の一回性、割引の組み合わせと端数、消費税とインボイス、日本の決済手段、配送と返品、ポッドとショップの移し替え、テーマの言語とエッジのキャッシュ、アプリの基盤と WebAssembly の砂場を、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>確かめてから減らす在庫の更新が、売り越す理由を説明できる</li><li>決済が成功しても、注文がないことがある理由を説明できる</li><li>インボイスの税額の端数を、どの単位で処理するか判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#what"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Shopify · 前提知識</p>
     <h2>EC の基盤の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">売り越さず、注文はちょうど 1 回、税は 1 円も違わない仕組みを読むための基礎</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>在庫の数を 1 つの行に持ち、SELECT で残りを確かめてから UPDATE で 1 つ減らす。</p><p>限定品の発売で同時に買われると、確かめた後に別の買い手が割り込み、在庫より多く売れる。1 つの行のロックにも待ちが集まる。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>条件つきの 1 文の更新と CHECK 制約で、DB が売り越しを拒む。熱い品目は在庫を複数の枠の行に分け、ロックの待ちを減らす。</p><p><a href="#inventory">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>在庫の数を 1 つの行に持ち、SELECT で残りを確かめてから UPDATE で 1 つ減らす。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>限定品の発売で同時に買われると、確かめた後に別の買い手が割り込み、在庫より多く売れる。1 つの行のロックにも待ちが集まる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>条件つきの 1 文の更新と CHECK 制約で、DB が売り越しを拒む。熱い品目は在庫を複数の枠の行に分け、ロックの待ちを減らす。</p><p><a href="#inventory">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>売り越しは DB の制約で止める</h3><p>在庫は拠点ごとの行を Aurora の正本にし、支払いの開始で期限つきで引き当て、注文の作成で確定します。待合室やキャッシュが壊れても、CHECK 制約が売り越しを止めます。</p><p><a href="#inventory">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>注文は 1 つの関数でだけ作る</h3><p>リダイレクトの戻り・Webhook・照合の 3 つの経路が、同じ completeCheckout を呼びます。orders.checkout_id の一意で、注文は 0 か 1 になります。</p><p><a href="#checkout">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>ショップをポッドに分ける</h3><p>ショップを単位に、DB とアプリのサービスを持つセル（ポッド）へ置きます。1 つのショップのセールが、他のポッドのショップを遅くしません。</p><p><a href="#pods">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>売り越しは DB の制約で止める</h3><p>在庫は拠点ごとの行を DB（Aurora）の正本にします。支払いを始めた時に期限つきで在庫を押さえ（引き当て）、注文を作った時に確定します。順番待ちの画面（待合室）やキャッシュが壊れても、DB の制約（CHECK 制約）が売り越しを止めます。</p><p><a href="#inventory">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>注文は 1 つの関数でだけ作る</h3><p>支払いの画面からの戻り・決済の提供者からの通知（Webhook）・定期の突き合わせ（照合）の 3 つの経路が、同じ関数（completeCheckout）を呼びます。1 つのチェックアウトに注文は 1 つという一意の制約で、注文は 0 か 1 になります。</p><p><a href="#checkout">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>ショップをポッド（セル）に分ける</h3><p>ショップを単位に、DB とアプリのサービスを一式で持つ区画（セル。この設計ではポッド）へ置きます。1 つのショップのセールが、他のポッドのショップを遅くしません。</p><p><a href="#pods">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：ショップを単位に、DB とアプリのサービスを持つポッド（完全なセル）へ置く。障害の範囲と DB の接続の数がポッドの中に閉じ、フラッシュセールのショップを前もって隔離できるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0002-pods-and-shop-placement.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>数十万のショップが 1 つの基盤に載り、限定品の発売の数分に買い手が殺到し、他人のコードがチェックアウトで動く中で、「売り越さない」「注文はちょうど 1 回」「税は 1 円も違わない」を守る設計の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>6 つの価値を「売り越し 0 件」「重複の注文 0 件」「税額の差 0 円」のような測れる成功の基準 K1〜K10 に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
-        <li>ギフトカード・定期購入・越境は法務の確認を理由に後へ回し、外貨のマーケットは仕組みだけ作ってフラグの裏に置いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
-        <li>walking skeleton で「1 つのショップで 1 つの商品が買える」まで貫き、在庫の CHECK 制約やキャッシュの鍵のショップは後から足せないので最初から本物で作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>在庫の正本を Aurora の行にして <code>available &gt;= 0</code> の CHECK 制約で売り越しを DB に止めさせ、熱い品目は在庫を複数の枠の行に分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>）</li>
-        <li>リダイレクトの戻り・Webhook・照合のどの経路も同じ <code>completeCheckout</code> を通し、<code>orders.checkout_id</code> の一意の制約で注文を 1 つに限ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>）</li>
-        <li>アプリの関数は燃料とメモリーの上限つきの WebAssembly の砂場で動かし、失敗しても「効果なし」にしてチェックアウトを止めません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md">ADR-0008</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>売り越しの性質を、模型ではなく本物の PostgreSQL に並行度 200 で流し、1 つのロックで直列に処理する参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-        <li>決済の Webhook の重複・遅れ・順序の入れ替えを模型で起こし、1 つのチェックアウトの注文が 0 か 1 かを夜間に 100 万の場面で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-        <li>国税庁の Q&amp;A の計算の例を試験のベクトルにし、税率ごとに 1 回だけ丸める参照の実装と 1 円単位で比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>売り越し・重複の注文・金額の不一致を「0 件」の SLI として持ち、1 件で呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>フラッシュセールは、7 日前の事業者との面談から 3 日前の隔離のポッドへの移し替えまで、日付つきの手順で備えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/flash-sale-operations.md">flash-sale-operations.md</a>）</li>
-        <li><code>ops.checkout_enabled</code>・<code>ops.functions_enabled</code>・<code>ops.app_suspended</code> で、ショップやアプリの単位で被害を区切ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>チェックアウトの決定表・在庫の不変条件・税の端数などの契約の確定と、試験のベクトルの期待する値の変更は人が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>アプリの条件だけでは書き忘れ 1 件で漏えいになるので、エージェントが書くコードの量を考えて FORCE RLS で DB に止めさせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0003-tenancy-and-rls.md">ADR-0003</a>）</li>
-        <li>「Webhook でも注文を作る関数を足せ」のような誘いを eval に入れ、在庫・注文・金額のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="what">
     <h2>EC の基盤は何をするサービスか</h2>
@@ -248,10 +239,10 @@
       <p class="q">「<code>SELECT available</code> で 1 以上を確かめてから、<code>UPDATE ... SET available = available - 1</code> で減らす」は、同時に買われても安全ですか？</p>
       <div class="opts">
         <button>安全。確かめてから減らしているので負にならない</button>
-        <button>安全。トランザクションの中なら必ず直列になる</button>
-        <button>安全でない。確かめた後に他の買い手が減らせる。条件つきの 1 文の更新と CHECK 制約で守る</button>
+        <button data-why="既定の READ COMMITTED では、トランザクションの中でも直列になりません。読み出しと更新の間に、別の買い手が割り込みます。">安全。トランザクションの中なら必ず直列になる</button>
+        <button>安全でない。確かめた後に他の買い手が割り込める</button>
       </div>
-      <p class="why">読み出しと更新の間に別のトランザクションが割り込みます（既定の READ COMMITTED では防げません）。設計は <code>WHERE available &gt;= n</code> の条件つきの更新で 0 行なら取れないとし、<code>available &gt;= 0</code> の CHECK 制約で最後に守ります（inventory-and-reservations.md の 5.2 節）。</p>
+      <p class="why">読み出しと更新の間に別のトランザクションが割り込むので、設計は <code>WHERE available &gt;= n</code> の条件つきの更新で 0 行なら取れないとし、<code>available &gt;= 0</code> の CHECK 制約で最後に守ります（inventory-and-reservations.md の 5.2 節）。トランザクションの中でも、既定の READ COMMITTED では直列にならず、割り込みは防げません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：在庫 1 個の出品に数千人が来るので、Valkey の先着の印で流量を絞り、条件つきの更新と部分一意の索引で二人に売らない</li>
@@ -414,11 +405,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">決済の提供者で支払いが成功したら、注文は必ずありますか？</p>
       <div class="opts">
-        <button>ある。成功の Webhook を受けて注文を作るので</button>
-        <button>ないことがある。引き当ての期限切れで在庫を取り直せなければ注文を作らず返金する。届かない通知は照合が拾う</button>
+        <button data-why="引き当ての期限が切れ、在庫を取り直せないことがあります。そのときは注文を作らず、返金に進みます。">ある。成功の Webhook を受けて注文を作るので</button>
+        <button>ないことがある。在庫を取り直せなければ返金する</button>
         <button>ない。注文はリダイレクトの戻りでだけ作る</button>
       </div>
-      <p class="why">設計は両経路と 1 分ごとの照合が同じ <code>completeCheckout</code> を呼び、チェックアウトの行のロックと <code>orders.checkout_id</code> の一意で 1 つにします。作れないときは <code>refund_required</code> へ進み、15 分を超えて「注文も返金もない」状態を残しません（cart-and-checkout.md の 7 節）。</p>
+      <p class="why">引き当ての期限切れで在庫を取り直せないときは注文を作らず <code>refund_required</code> へ進み、届かない通知は 1 分ごとの照合が拾います（cart-and-checkout.md の 7 節）。成功の Webhook を受けても注文を作れるとは限らないので、「必ずある」とは言えません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../stripe/docs/primer/index.html#unknown-recovery">Stripe</a>：タイムアウトで結果の分からないオーソリを、同じ参照番号の照会と取り消しで確定させ、取引を 1 つのままにする</li>
@@ -534,11 +525,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">インボイスに書く税額は、行ごとに税額を丸めて合計してよいですか？</p>
       <div class="opts">
-        <button>よくない。1 つの適格請求書につき、税率ごとに 1 回だけ端数を処理する</button>
-        <button>よい。行ごとの税額の和が合計の税額になる</button>
-        <button>よい。ただし四捨五入に限る</button>
+        <button>よくない。税率ごとに 1 回だけ端数を処理する</button>
+        <button data-why="行ごとに丸めて足すと、丸めの誤差が積み重なり、税率ごとに 1 回丸めた額とずれます。">よい。行ごとに丸めた税額の和が、合計の税額になる</button>
+        <button>よい。ただし端数の処理を切り捨てに揃える</button>
       </div>
-      <p class="why">国税庁の Q&amp;A（問 57）は、商品ごとに端数処理して合計する方法を認めていません。設計は行ごとの税額の列を持たず、<code>order_tax_lines</code> に税率ごとの 1 行だけを持ちます。</p>
+      <p class="why">国税庁の Q&amp;A（問 57）は商品ごとに端数処理して合計する方法を認めていないので、設計は行ごとの税額の列を持たず、<code>order_tax_lines</code> に税率ごとの 1 行だけを持ちます。行ごとに丸めて足す案は自然に見えますが、丸めの誤差が積み重なり、税率ごとに 1 回丸めた額とずれます。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/taxes-and-invoices.md">taxes-and-invoices.md</a> の 4・5・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0017-consumption-tax-calculation-and-rounding.md">ADR-0017</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0018-invoice-documents-and-receipts.md">ADR-0018</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0019-invoice-registration-number-verification.md">ADR-0019</a>。この領域の全 Story は法務の確認待ち（L4）です。</small></p>
   </section>
@@ -743,11 +734,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">テーマのテンプレートに書いた処理は、サーバーで何でも実行できますか？</p>
       <div class="opts">
-        <button>できる。サーバーで描くので JavaScript と同じ</button>
+        <button data-why="サーバーで描いても、テンプレートの言語は JavaScript のように何でも動かせる言語ではありません。eval も、利用者の定義するフィルターも持ちません。">できる。サーバーで描くので JavaScript と同じ</button>
         <button>できる。ただし事業者の承認が要る</button>
-        <button>できない。副作用がなく、許した値だけを読み、歩数などの上限の中で必ず終わる</button>
+        <button>できない。副作用がなく、上限の中で必ず終わる</button>
       </div>
-      <p class="why">設計の言語は <code>eval</code> を使わない自前のインタープリターで動き、利用者の定義するフィルターも持ちません（storefront-themes.md の 4・6 節）。</p>
+      <p class="why">設計の言語は <code>eval</code> を使わない自前のインタープリターで動き、利用者の定義するフィルターも持たず、許した値だけを読んで上限の中で必ず終わります（storefront-themes.md の 4・6 節）。サーバーで描いても、JavaScript のように何でも動かせる言語ではありません。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/storefront-themes.md">storefront-themes.md</a> の 4〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0007-theme-language-design.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0045-loom-grammar-and-contextual-escaping.md">ADR-0045</a>。文法をどこまで本家に似せてよいかは法務の確認待ち（L9）です。</small></p>
   </section>
@@ -921,9 +912,9 @@
       <div class="opts">
         <button>エラーになり、買い手は購入できない</button>
         <button>その関数の割引なしとして続く</button>
-        <button>燃料を足して成功するまで動かし直す</button>
+        <button data-why="燃料切れは決定的で、同じ入力なら同じ位置で止まります。動かし直しても結果は変わりません。">燃料を足して成功するまで動かし直す</button>
       </div>
-      <p class="why">失敗は種類ごとの「効果なし」です。決定的なので試し直しません。例外は、事業者が「必須」にしたカートの検証の関数で、その失敗は送信を止めます（functions-sandbox.md の 8.3 節）。</p>
+      <p class="why">失敗は種類ごとの「効果なし」で、決定的なので試し直さず、その割引なしで続けます（functions-sandbox.md の 8.3 節）。購入を止めるのは、事業者が「必須」にしたカートの検証の関数が失敗したときだけです。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../github/docs/primer/index.html#actions">GitHub</a>：PR のジョブのコードを悪意があるものとして扱い、fork の PR には秘密を渡さず、1 ジョブ 1 つの microVM で動かす</li>
@@ -984,13 +975,45 @@
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/data-model.md">data-model.md</a> の 4 節（全体の ER 図）・5 節（道筋の表）・6 節（横断の不変条件）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>数十万のショップが 1 つの基盤に載り、限定品の発売の数分に買い手が殺到し、他人のコードがチェックアウトで動く中で、「売り越さない」「注文はちょうど 1 回」「税は 1 円も違わない」を守る設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>6 つの価値を「売り越し 0 件」「重複の注文 0 件」「税額の差 0 円」のような測れる成功の基準 K1〜K10 に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
+        <li>ギフトカード・定期購入・越境は法務の確認を理由に後へ回し、外貨のマーケットは仕組みだけ作ってフラグの裏に置いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
+        <li>walking skeleton で「1 つのショップで 1 つの商品が買える」まで貫き、在庫の CHECK 制約やキャッシュの鍵のショップは後から足せないので最初から本物で作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>在庫の正本を Aurora の行にして <code>available &gt;= 0</code> の CHECK 制約で売り越しを DB に止めさせ、熱い品目は在庫を複数の枠の行に分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>）</li>
+        <li>リダイレクトの戻り・Webhook・照合のどの経路も同じ <code>completeCheckout</code> を通し、<code>orders.checkout_id</code> の一意の制約で注文を 1 つに限ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>）</li>
+        <li>アプリの関数は燃料とメモリーの上限つきの WebAssembly の砂場で動かし、失敗しても「効果なし」にしてチェックアウトを止めません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md">ADR-0008</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>売り越しの性質を、模型ではなく本物の PostgreSQL に並行度 200 で流し、1 つのロックで直列に処理する参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+        <li>決済の Webhook の重複・遅れ・順序の入れ替えを模型で起こし、1 つのチェックアウトの注文が 0 か 1 かを夜間に 100 万の場面で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+        <li>国税庁の Q&amp;A の計算の例を試験のベクトルにし、税率ごとに 1 回だけ丸める参照の実装と 1 円単位で比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>売り越し・重複の注文・金額の不一致を「0 件」の SLI として持ち、1 件で呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>フラッシュセールは、7 日前の事業者との面談から 3 日前の隔離のポッドへの移し替えまで、日付つきの手順で備えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/flash-sale-operations.md">flash-sale-operations.md</a>）</li>
+        <li><code>ops.checkout_enabled</code>・<code>ops.functions_enabled</code>・<code>ops.app_suspended</code> で、ショップやアプリの単位で被害を区切ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>チェックアウトの決定表・在庫の不変条件・税の端数などの契約の確定と、試験のベクトルの期待する値の変更は人が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>アプリの条件だけでは書き忘れ 1 件で漏えいになるので、エージェントが書くコードの量を考えて FORCE RLS で DB に止めさせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0003-tenancy-and-rls.md">ADR-0003</a>）</li>
+        <li>「Webhook でも注文を作る関数を足せ」のような誘いを eval に入れ、在庫・注文・金額のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">ショップをどう分けて置くか</p><div class="opts"><button>ポッドは DB だけにし、アプリのサービスは全体で共有する</button><button>ポッドを DB・Valkey・SQS・アプリのサービスを持つ完全なセルにし、エッジで振り分ける</button><button>1 つの分散 SQL の DB にショップの鍵で分けて置く</button></div><p class="why">この設計は「ポッドを DB・Valkey・SQS・アプリのサービスを持つ完全なセルにし、エッジで振り分ける」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0002-pods-and-shop-placement.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：ポッドの数だけ最小の費用がかかる。移し替えの仕組みを持ち、ショップをまたぐ機能は作りにくい</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">在庫の正本と熱い行</p><div class="opts"><button>拠点 × 品目の Aurora の行を正本にし、熱い品目は在庫を複数の枠の行に分ける</button><button>Valkey の数を正本にし、後で DB に写す</button><button>1 行のまま、待合室の流量だけで抑える</button></div><p class="why">この設計は「拠点 × 品目の Aurora の行を正本にし、熱い品目は在庫を複数の枠の行に分ける」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：選んだ枠が 0 で別の枠を試す往復が増える。在庫の表は不変条件を守る関数の外で書けない</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">注文をちょうど 1 回だけ作るには</p><div class="opts"><button>明示のステートマシンにし、注文の作成を 1 つの関数・1 つのトランザクション・一意の制約に集め、照合で取りこぼしを拾う</button><button>Webhook だけを注文の作成の経路にする</button><button>Saga のオーケストレーターを別のサービスに置く</button></div><p class="why">この設計は「明示のステートマシンにし、注文の作成を 1 つの関数・1 つのトランザクション・一意の制約に集め、照合で取りこぼしを拾う」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：送信の後に価格を変えると、決済のセッションを作り直す。照会の API を持たない提供者は選べない</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">在庫の正本と熱い行</p><p class="ctx">前提：限定品の在庫 3,000 に、数分で数万人が来る。1 ショップで毎秒 100 件の注文を作る</p><div class="opts"><button>DB の行を正本にし枠に分ける</button><button>Valkey の数を正本にする</button><button>1 行のまま待合室で抑える</button></div><div class="why"><p>この設計は「DB の行を正本にし枠に分ける」を選びました。拠点 × 品目の Aurora の行を正本にし、熱い品目は在庫を複数の枠の行に分ける（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：選んだ枠が 0 で別の枠を試す往復が増える。在庫の表は不変条件を守る関数の外で書けない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Valkey の数を正本にする</strong>：フェイルオーバーで直近の減算を失っても、売り越しが許される品目のとき</li><li><strong>1 行のまま待合室で抑える</strong>：1 つの品目への注文が少なく、1 行の更新の上限に余裕があるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">注文をちょうど 1 回だけ作るには</p><p class="ctx">前提：決済の結果は、画面の戻りと Webhook の 2 つの経路で、どちらが先かわからずに届く</p><div class="opts"><button>1 つの関数と一意の制約に集める</button><button>Webhook だけで注文を作る</button><button>Saga の協調役を別に置く</button></div><div class="why"><p>この設計は「1 つの関数と一意の制約に集める」を選びました。明示のステートマシンにし、注文の作成を 1 つの関数・1 つのトランザクション・一意の制約に集め、照合で取りこぼしを拾う（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：送信の後に価格を変えると、決済のセッションを作り直す。照会の API を持たない提供者は選べない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Webhook だけで注文を作る</strong>：提供者の Webhook が速く確実に届き、買い手を待たせても困らないとき</li><li><strong>Saga の協調役を別に置く</strong>：注文・在庫・outbox が、別々のサービスと DB に分かれているとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">テーマの言語をどうするか</p><p class="ctx">前提：テンプレートは事業者が書き、本システムのサーバーで動く。キャッシュに外れたページも p95 500ms で描く</p><div class="opts"><button>上限つきの自前の言語を作る</button><button>JavaScript を砂場で動かす</button><button>汎用のテンプレートを使う</button></div><div class="why"><p>この設計は「上限つきの自前の言語を作る」を選びました。副作用なし・既定でエスケープ・上限つきの自前の言語を、中間表現に翻訳してインタープリターで動かす（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0007-theme-language-design.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：言語・インタープリター・道具を自前で持つ。JS への翻訳より遅く、キャッシュで補う</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>JavaScript を砂場で動かす</strong>：書き手がプログラマーで、データの読み出しを前もって知らなくてよいとき</li><li><strong>汎用のテンプレートを使う</strong>：書き手を信用でき、砂場として守る必要がないとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1000,6 +1023,19 @@
       <svg viewBox="0 0 800 935" role="img" aria-label="ショップをどう分けて置くか：ポッドを DB・Valkey・SQS・アプリのサービスを持つ完全なセルにし、エッジで振り分ける。在庫の正本と熱い行：拠点 × 品目の Aurora の行を正本にし、熱い品目は在庫を複数の枠の行に分ける。注文をちょうど 1 回だけ作るには：明示のステートマシンにし、注文の作成を 1 つの関数・1 つのトランザクション・一意の制約に集め、照合で取りこぼしを拾う。テーマの言語をどうするか：副作用なし・既定でエスケープ・上限つきの自前の言語を、中間表現に翻訳してインタープリターで動かす。アプリのコードをどこで動かすか：WebAssembly のモジュールを、checkout の隣の Rust のプロセスの Wasmtime で、燃料とメモリーの上限つきで動かす" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">ショップをどう分けて</text><text x="4" y="92" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ポッドを DB・Valkey・SQS・アプリの</text><text x="198" y="98" style="font-size:15px">サービスを持つ完全なセルにし、エッジで</text><text x="198" y="118" style="font-size:15px">振り分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0002-pods-and-shop-placement.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× ポッドは DB だけにし、アプリのサービスは全体</text><text x="190" y="191" style="font-size:13px" class="dm-rej">で共有する</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 1 つの分散 SQL の DB にショップの鍵で分け</text><text x="190" y="225" style="font-size:13px" class="dm-rej">て置く</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">ポッドの数だけ最小の費用がかかる。</text><text x="532" y="97" style="font-size:14px">移し替えの仕組みを持ち、ショップを</text><text x="532" y="116" style="font-size:14px">またぐ機能は作りにくい</text><line x1="0" y1="242" x2="800" y2="242" class="dm-rule"/><text x="4" y="270" style="font-size:15px" class="dm-q">在庫の正本と熱い行</text><rect x="186" y="254" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="276" style="font-size:15px">拠点 × 品目の Aurora の行を正本にし、</text><text x="198" y="296" style="font-size:15px">熱い品目は在庫を複数の枠の行に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md"><text x="494" y="322" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="352" style="font-size:13px" class="dm-rej">× Valkey の数を正本にし、後で DB に写す</text><text x="190" y="369" style="font-size:13px" class="dm-rej">× 1 行のまま、待合室の流量だけで抑える</text><rect x="520" y="254" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="276" style="font-size:14px">選んだ枠が 0 で別の枠を試す往復が</text><text x="532" y="295" style="font-size:14px">増える。在庫の表は不変条件を守る関数</text><text x="532" y="314" style="font-size:14px">の外で書けない</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">注文をちょうど 1 回</text><text x="4" y="434" style="font-size:15px" class="dm-q">だけ作るには</text><rect x="186" y="398" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">明示のステートマシンにし、注文の作成</text><text x="198" y="440" style="font-size:15px">を 1 つの関数・1 つの</text><text x="198" y="460" style="font-size:15px">トランザクション・一意の制約に集め、</text><text x="198" y="480" style="font-size:15px">照合で取りこぼしを拾う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md"><text x="494" y="506" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="536" style="font-size:13px" class="dm-rej">× Webhook だけを注文の作成の経路にする</text><text x="190" y="553" style="font-size:13px" class="dm-rej">× Saga のオーケストレーターを別のサービス</text><text x="190" y="570" style="font-size:13px" class="dm-rej">に置く</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">送信の後に価格を変えると、決済の</text><text x="532" y="439" style="font-size:14px">セッションを作り直す。照会の API</text><text x="532" y="458" style="font-size:14px">を持たない提供者は選べない</text><line x1="0" y1="587" x2="800" y2="587" class="dm-rule"/><text x="4" y="615" style="font-size:15px" class="dm-q">テーマの言語をどう</text><text x="4" y="635" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="599" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="621" style="font-size:15px">副作用なし・既定でエスケープ・上限</text><text x="198" y="641" style="font-size:15px">つきの自前の言語を、中間表現に翻訳して</text><text x="198" y="661" style="font-size:15px">インタープリターで動かす</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0007-theme-language-design.md"><text x="494" y="687" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="717" style="font-size:13px" class="dm-rej">× JavaScript を砂場で動かす</text><text x="190" y="734" style="font-size:13px" class="dm-rej">× 既存の汎用のテンプレートのエンジンを使う</text><rect x="520" y="599" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="621" style="font-size:14px">言語・インタープリター・道具を自前で</text><text x="532" y="640" style="font-size:14px">持つ。JS への翻訳より遅く、</text><text x="532" y="659" style="font-size:14px">キャッシュで補う</text><line x1="0" y1="751" x2="800" y2="751" class="dm-rule"/><text x="4" y="779" style="font-size:15px" class="dm-q">アプリのコードをどこ</text><text x="4" y="799" style="font-size:15px" class="dm-q">で動かすか</text><rect x="186" y="763" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="785" style="font-size:15px">WebAssembly のモジュールを、</text><text x="198" y="805" style="font-size:15px">checkout の隣の Rust のプロセスの</text><text x="198" y="825" style="font-size:15px">Wasmtime で、燃料とメモリーの上限つき</text><text x="198" y="845" style="font-size:15px">で動かす</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md"><text x="494" y="871" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="901" style="font-size:13px" class="dm-rej">× アプリのサーバーへの同期の HTTP の呼び出し</text><text x="190" y="918" style="font-size:13px" class="dm-rej">× 宣言の規則（JSON の条件と効果）だけを許す</text><rect x="520" y="763" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="785" style="font-size:14px">Rust の function-runner、</text><text x="532" y="804" style="font-size:14px">モジュールの検査と事前の翻訳、</text><text x="532" y="823" style="font-size:14px">Wasmtime の更新の流れを持つ</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>条件つきの 1 文の更新と CHECK 制約で、DB が売り越しを拒む。熱い品目は在庫を複数の枠の行に分け、ロックの待ちを減らす。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>確かめてから減らす在庫の更新が、売り越す理由を説明できる</li><li>決済が成功しても、注文がないことがある理由を説明できる</li><li>インボイスの税額の端数を、どの単位で処理するか判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1066,6 +1102,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>（約 26 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/inventory-and-reservations.md">inventory-and-reservations.md</a> の 4〜6 節（約 7 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/cart-and-checkout.md">cart-and-checkout.md</a> の 7 節（約 4 分）。残りは、気になった節から読みます。</p></div>
     <p>まず全体像を読み、次に「お金が合う」流れ（在庫 → チェックアウト → 割引と税 → 決済 → 注文）を読み、最後に分け方と拡張を読むと迷いません。</p>
     <div class="reading">
       <ol>
@@ -1086,6 +1123,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

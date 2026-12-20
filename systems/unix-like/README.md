@@ -2,6 +2,8 @@
 
 POSIX に沿った UNIX 系の OS を、カーネルから作り直す設計。本家は特定の製品ではなく、POSIX.1-2024 に沿う UNIX 系 OS 一般とみなす。規模は教育用の OS（xv6 の約 1 万行）ほどから始める。
 
+> 初めて読むときは、先に[前提知識の資料](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html)（図解つき）を読むと入りやすい。用語は資料の用語集で引ける。
+
 - 動かす場所は、MacBook Pro（Apple Silicon）の上の、Apple の Virtualization.framework の VM にする。CPU は AArch64。
 - CI では、同じカーネルを QEMU の `virt` マシンで動かす。
 - 実装の言語は Rust にする。

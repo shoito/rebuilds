@@ -23,27 +23,44 @@
 <meta name="description" content="Salesforce の再構築の設計の文書を読む前に知っておくとよい、CRM の分野の概念・用語・業界の決まりと、メタデータ駆動・共有のモデル・ガバナ制限の基本。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Salesforce · 前提知識</p>
     <h1>Salesforce の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">項目を自由に足しても、なぜ DB の表は増えないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：SQL と索引の基本。1 つの DB を多くの顧客で共有する考え方</p>
+    <!-- /generated:intro -->
     <p class="lead">CRM は「顧客の台帳」に見えますが、会社ごとに項目や画面や自動の処理を変えられ、しかも「誰に何を見せるか」を細かく決められる基盤です。設計の文書が前提にしている営業の業務の知識と、メタデータ駆動・共有のモデル・ガバナ制限の考え方を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">項目を自由に足しても、なぜ DB の表は増えないのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>項目を足しても DB の表が増えない保存の仕組みを説明できる</li><li>共有の事前計算と、問い合わせの時の結合の使い分けを説明できる</li><li>共有ルールで見せる範囲を狭められない理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#er">ER 図の読み方</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Salesforce · 前提知識</p>
     <h2>Salesforce の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">項目を自由に足しても、なぜ DB の表は増えないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">営業の業務・メタデータ駆動・共有のモデル・ガバナ制限の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>組織がカスタムの項目やオブジェクトを足すたびに、DDL で列や表を作る。</p><p>管理者が項目を 1 つ足すたびに DDL が走ります。組織ごと・オブジェクトごとの表は規模に応じて数千万になり、カタログ・VACUUM・マイグレーションが重くなります。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>全組織のレコードを共有の records の表に入れ、値は項目の番号を鍵に JSONB へ置きます。索引の要る項目だけを、型付きのピボットの表へ写します。</p><p><a href="#storage">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>組織がカスタムの項目やオブジェクトを足すたびに、DDL で列や表を作る。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>管理者が項目を 1 つ足すたびに DDL が走ります。組織ごと・オブジェクトごとの表は規模に応じて数千万になり、カタログ・VACUUM・マイグレーションが重くなります。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>全組織のレコードを共有の records の表に入れ、値は項目の番号を鍵に JSONB へ置きます。索引の要る項目だけを、型付きのピボットの表へ写します。</p><p><a href="#storage">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>項目もデータ、表は 1 つ</h3><p>カスタムの項目は DB の列ではなくメタデータです。値は全組織で共有の records の表に JSONB で入れ、索引の要る項目だけを型付きのピボットの表に写します。</p><p><a href="#storage">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>見せてよい相手を先に計算する</h3><p>共有ルールや手動の共有は、設定が変わった時に共有の行として保存します。所有者とロール階層は閉包の表と問い合わせの時に結び、担当替えで大量の書き換えが起きないようにします。</p><p><a href="#recalc">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>上限で隣の組織を守る</h3><p>1 トランザクションの問い合わせ・DML・CPU 時間に上限を置き、超えたら全体を巻き戻します。上限は実行基盤のデータ層で数えるので、すり抜けられません。</p><p><a href="#limits">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>項目もデータ、表は 1 つ</h3><p>カスタムの項目は DB の列ではなく、定義のデータ（メタデータ）です。値は全組織で共有の records の表に JSON の列（JSONB）で入れ、索引の要る項目だけを、型の付いた検索用の表（ピボットの表）に写します。</p><p><a href="#storage">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>見せてよい相手を先に計算する</h3><p>共有の規則（共有ルール）や手動の共有は、設定が変わった時に、誰に見せるかの行として保存します。所有者とロール階層は、上下の関係を全部並べた表（閉包の表）と問い合わせの時に結び、担当替えで大量の書き換えが起きないようにします。</p><p><a href="#recalc">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>上限で隣の組織を守る</h3><p>1 トランザクションの問い合わせ・データの書き込み（DML）・CPU 時間に上限を置き、超えたら全体を巻き戻します。上限は実行基盤のデータ層で数えるので、すり抜けられません。</p><p><a href="#limits">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：全組織のレコードを共有の records の表に入れ、項目の追加に DDL を使わない。組織のオブジェクトごとに実テーブルを作ると、規模に応じて数千万の表になり、カタログ・VACUUM・マイグレーションが重くなるためです。表の数が組織の数に依らず一定になり、Sandbox の作成も行の複製で済みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0002-custom-object-storage.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>会社ごとに違うオブジェクト・項目・権限・自動化を 1 つの共有の基盤でメタデータとして動かしながら、「見せてはならないレコードを見せない」「1 つの組織に共有の DB を占めさせない」を守る手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「業務に合わせて変えられる・見せてよい人にだけ見せる・安全に変える・公平で止まらない」の 4 つの価値を、測れる 8 つの指標（K1〜K8）に落とす形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a>）</li>
-        <li>Apex・SOQL との互換と利用者のコードを MVP から外し、宣言的な設定だけに絞った判断と理由（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a>）</li>
-        <li>ダッシュボードの「指定した実行ユーザー」を持たず、見る人の権限だけで集計すると本家と違えた決定（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>メタデータを不変のスナップショットにコンパイルし、1 つの要求を 1 つのバージョンに固定して AST から SQL を作る実行基盤（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0003-metadata-driven-runtime.md">ADR-0003</a>）</li>
-        <li>共有を事前計算し、OWD の変更は述語の切り替え、ルールの再計算は裏で新しい世代を作ってから一度に切り替えて、新旧を混ぜない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0004-record-access-model.md">ADR-0004</a>）</li>
-        <li>ガバナ制限を実行基盤のデータ層で強制し、上限を超えたトランザクションを全体で巻き戻す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/governor-limits.md">governor-limits.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>共有の判定を、決定表・参照の評価器との性質ベーステスト・<code>LEAK-*</code> の否定側のテスト・本番の標本の照合の 4 段で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md">quality.md</a>）</li>
-        <li>上限ごとに「ちょうどで通り、1 つ超えたら巻き戻る」試験を書き、登録簿と設計の一致を CI で見る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0061-access-decision-and-limit-gates-in-ci.md">ADR-0061</a>）</li>
-        <li>フローを 200 件の足並みで実行した結果が、1 件ずつ実行した結果と同じになる性質（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>アクセスの判定を変えるリリースは、新旧を本番の標本で比べる影の実行を経て、組織の段ごとに広げる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0063-org-staged-release-and-shadow-evaluation.md">ADR-0063</a>）</li>
-        <li>騒がしい隣人を DB の時間と実行中のセッションの 2 つで見つけ、対話の経路の絞りは人が小さい順に決める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
-        <li>参照の評価器が「多く見せる」食い違いを 1 件出したら呼び出し、共有の漏えいとして扱う手順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>問い合わせの言語の文法・決定表の列の確定、<code>security:sensitive</code> の承認、上限の値の採否は人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/roadmap.md">roadmap.md</a>）</li>
-        <li><code>records</code> への直接の SQL は共有と上限の計測をすり抜けるので、コンパイラの外の SQL を lint で落とします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/AGENTS.md">AGENTS.md</a>）</li>
-        <li>共有の性質ベーステストが落ちても、参照の評価器を本番に合わせて書き換えないかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Salesforce は何をするサービスか</h2>
@@ -213,11 +204,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">MVP で、利用者が商談の画面で直接書き換えられるのはどれですか？</p>
       <div class="opts">
-        <button>売上予測の分類（<code>forecast_category</code>）</button>
-        <button>確度（<code>probability</code>）</button>
-        <button>成立か（<code>is_won</code>）</button>
+        <button data-why="売上予測の分類はフェーズから決まるので、利用者は書けません。">売上予測の分類（<code>forecast_category</code>）</button>
+        <button>確度の値（<code>probability</code>）</button>
+        <button>成立したかどうか（<code>is_won</code>）</button>
       </div>
-      <p class="why">確度はフェーズの既定値が入りますが、利用者が変えられます。売上予測の分類と <code>is_closed</code>・<code>is_won</code> はフェーズから決まり、利用者は書けません（sales-objects.md の 3.5 節）。</p>
+      <p class="why">確度はフェーズの既定値が入りますが、利用者が変えられます（sales-objects.md の 3.5 節）。売上予測の分類と <code>is_closed</code>・<code>is_won</code> はフェーズから決まるので、利用者は書けません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/sales-objects.md">sales-objects.md</a> の 3.5 節。売上予測そのもの（フォーキャスト）は MVP の後です（intent.md）。</div>
   </section>
@@ -287,11 +278,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">API でリードの <code>status</code> を「変換済み」の値に更新しました。どうなりますか？</p>
       <div class="opts">
-        <button>変換したことになり、取引先などが自動で作られる</button>
+        <button data-why="状態を書き換えるだけでは変換できません。変換は変換の API でだけ行います。">変換したことになり、取引先などが自動で作られる</button>
         <button>状態だけが変わり、変換済みのリードとして扱われる</button>
-        <button><code>INVALID_VALUE</code> で断られる。変換は変換の API でだけ行う</button>
+        <button><code>INVALID_VALUE</code> で断られる</button>
       </div>
-      <p class="why">本家と同じく、状態を書き換えるだけでは変換できません。変換を元に戻す操作もありません（sales-objects.md の 3.4 節と 5 節）。</p>
+      <p class="why">変換は変換の API でだけ行うので、状態を「変換済み」に書き換える更新は断られます（本家と同じ。sales-objects.md の 3.4 節と 5 節）。状態の書き換えで取引先が作られることも、変換済みとして扱われることもなく、変換を元に戻す操作もありません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0021-lead-conversion-and-activity-parents.md">ADR-0021</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0022-duplicate-rules-and-japanese-matching.md">ADR-0022</a>、sales-objects.md の 5〜6 節。</div>
   </section>
@@ -425,11 +416,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">ある組織が、取引先にカスタム項目 <code>x_region</code> を足しました。DB では何が起きますか？</p>
       <div class="opts">
-        <button>メタデータの表に行が増え、バージョンが上がる。<code>ALTER TABLE</code> は走らない</button>
-        <button><code>records</code> に列が 1 つ増える</button>
-        <button>その組織専用の表が作られる</button>
+        <button>メタデータの表に行が 1 つ増える</button>
+        <button data-why="項目を足しても DDL は走りません。records の表の形は、全組織で変わりません。"><code>records</code> の表に列が 1 つ増える</button>
+        <button>その組織だけの表が新しく作られる</button>
       </div>
-      <p class="why">カスタムオブジェクトや項目を足しても DDL は走りません（architecture/README.md の原則）。名前の変更もメタデータだけで済み、値を書き換えません。</p>
+      <p class="why">項目はメタデータなので、メタデータの表に行が増えてバージョンが上がるだけで、<code>ALTER TABLE</code> のような DDL は走りません（architecture/README.md の原則）。<code>records</code> に列を足すことも、組織専用の表を作ることもなく、名前の変更もメタデータだけで済みます。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../servicenow/docs/primer/index.html#tables">ServiceNow</a>：作業のクラスの継承の木を 1 つの物理の表に置き、組み込みのフィールドは型付きの列、テナントのフィールドは JSONB の ext に入れます</li>
@@ -616,11 +607,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">ある利用者は項目 <code>x_salary</code> を FLS で読めません。その項目で <code>WHERE</code> を書いた問い合わせはどうなりますか？</p>
       <div class="opts">
-        <button>条件は効くが、結果の列には出ない</button>
-        <button><code>INVALID_FIELD</code>。存在しない項目と同じ応答</button>
-        <button>403 で、権限が足りないと伝える</button>
+        <button data-why="読めない項目で絞れると、件数の差から値を推し量れてしまいます。">条件は効くが、結果の列には出さない</button>
+        <button><code>INVALID_FIELD</code> で断られる</button>
+        <button>403 を返して、権限が足りないと伝える</button>
       </div>
-      <p class="why">読めない項目で絞れると、件数の差から値を推し量れます。だから存在しない項目と同じエラーにします（sharing-and-record-access.md の 3.4 節）。</p>
+      <p class="why">読めない項目は、存在しない項目と同じ <code>INVALID_FIELD</code> にします（sharing-and-record-access.md の 3.4 節）。条件だけを効かせると、件数の差から値を推し量れてしまいます。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0013-permission-sets-and-field-level-security.md">ADR-0013</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/sharing-and-record-access.md">sharing-and-record-access.md</a> の 3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0045-system-permissions-and-delegation.md">ADR-0045</a>（システムの権限 25）。</div>
   </section>
@@ -667,11 +658,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">OWD が <code>public_read</code> の商談を、共有ルールで「西日本の部からは見えない」ようにできますか？</p>
       <div class="opts">
-        <button>できる。共有ルールで <code>none</code> を与える</button>
+        <button data-why="複数の付与があれば最も強いものが勝つので、共有ルールで狭めることはできません。">できる。共有ルールで <code>none</code> を与える</button>
         <button>できる。ロール階層で西日本の部を外す</button>
-        <button>できない。共有は広げるだけなので、OWD を <code>private</code> にしてから必要な人に広げる</button>
+        <button>できない。共有は広げる向きにしか働かない</button>
       </div>
-      <p class="why">複数の付与があれば最も強いものが勝ちます（設計の文書の決定表 DT-SHR-001。決定表は、条件の組み合わせごとに結果を並べた表です）。見せたくない人がいるなら、OWD を狭くして広げる設計にします。</p>
+      <p class="why">共有は広げるだけなので、見せたくない人がいるなら、OWD を <code>private</code> にしてから必要な人に広げます。複数の付与があれば最も強いものが勝つので（決定表 DT-SHR-001。条件の組み合わせごとに結果を並べた表）、共有ルールで <code>none</code> を与えても狭まりません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/sharing-and-record-access.md">sharing-and-record-access.md</a> の 4〜6 節（DT-SHR-001・002）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0014-owd-roles-groups-and-closure.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0015-sharing-reasons-and-where-they-live.md">ADR-0015</a>。</div>
   </section>
@@ -852,11 +843,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">営業部長が、ダッシュボードを部下 S の視点に切り替えました。集計に入る行は？</p>
       <div class="opts">
-        <button>S が見られて、かつ部長も見られる行（共通部分）</button>
-        <button>S が見られる全ての行</button>
-        <button>部長が見られる全ての行</button>
+        <button>S と部長の両方が見られる行</button>
+        <button data-why="視点の切り替えは「絞る」道具です。部長が見られない行まで、S の視点で見えるようにはなりません。">S が見られる行は、全て入る</button>
+        <button>部長が見られる行は、全て入る</button>
       </div>
-      <p class="why">視点の切り替えは「絞る」道具で、広げる道具になりません（DT-DSH-001）。PM が確認済みの決定です。</p>
+      <p class="why">視点の切り替えは「絞る」道具なので、S と部長の両方が見られる行（共通部分）だけが入ります（DT-DSH-001。PM が確認済みの決定）。S の視点に切り替えても、部長が見られない行は見えるようになりません。</p>
     </div>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="部長が見られる行と、部下 S が見られる行の 2 つの範囲が重なる。ダッシュボードを S の視点に切り替えたとき、集計に入るのは重なった共通部分だけ">
@@ -1117,13 +1108,45 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/data-model.md">data-model.md</a> の 3〜5 節と <a href="https://github.com/shoito/rebuilds/tree/main/systems/salesforce/docs/architecture/data-model">data-model/</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>会社ごとに違うオブジェクト・項目・権限・自動化を 1 つの共有の基盤でメタデータとして動かしながら、「見せてはならないレコードを見せない」「1 つの組織に共有の DB を占めさせない」を守る手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「業務に合わせて変えられる・見せてよい人にだけ見せる・安全に変える・公平で止まらない」の 4 つの価値を、測れる 8 つの指標（K1〜K8）に落とす形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a>）</li>
+        <li>Apex・SOQL との互換と利用者のコードを MVP から外し、宣言的な設定だけに絞った判断と理由（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a>）</li>
+        <li>ダッシュボードの「指定した実行ユーザー」を持たず、見る人の権限だけで集計すると本家と違えた決定（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>メタデータを不変のスナップショットにコンパイルし、1 つの要求を 1 つのバージョンに固定して AST から SQL を作る実行基盤（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0003-metadata-driven-runtime.md">ADR-0003</a>）</li>
+        <li>共有を事前計算し、OWD の変更は述語の切り替え、ルールの再計算は裏で新しい世代を作ってから一度に切り替えて、新旧を混ぜない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0004-record-access-model.md">ADR-0004</a>）</li>
+        <li>ガバナ制限を実行基盤のデータ層で強制し、上限を超えたトランザクションを全体で巻き戻す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/governor-limits.md">governor-limits.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>共有の判定を、決定表・参照の評価器との性質ベーステスト・<code>LEAK-*</code> の否定側のテスト・本番の標本の照合の 4 段で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md">quality.md</a>）</li>
+        <li>上限ごとに「ちょうどで通り、1 つ超えたら巻き戻る」試験を書き、登録簿と設計の一致を CI で見る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0061-access-decision-and-limit-gates-in-ci.md">ADR-0061</a>）</li>
+        <li>フローを 200 件の足並みで実行した結果が、1 件ずつ実行した結果と同じになる性質（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>アクセスの判定を変えるリリースは、新旧を本番の標本で比べる影の実行を経て、組織の段ごとに広げる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0063-org-staged-release-and-shadow-evaluation.md">ADR-0063</a>）</li>
+        <li>騒がしい隣人を DB の時間と実行中のセッションの 2 つで見つけ、対話の経路の絞りは人が小さい順に決める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
+        <li>参照の評価器が「多く見せる」食い違いを 1 件出したら呼び出し、共有の漏えいとして扱う手順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>問い合わせの言語の文法・決定表の列の確定、<code>security:sensitive</code> の承認、上限の値の採否は人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/roadmap.md">roadmap.md</a>）</li>
+        <li><code>records</code> への直接の SQL は共有と上限の計測をすり抜けるので、コンパイラの外の SQL を lint で落とします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/AGENTS.md">AGENTS.md</a>）</li>
+        <li>共有の性質ベーステストが落ちても、参照の評価器を本番に合わせて書き換えないかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">カスタムの項目をどう保存するか</p><div class="opts"><button>組織のオブジェクトごとに実テーブルを作る</button><button>文字列の列を数百持つ広い表</button><button>共有の records の表に JSONB で入れ、型付きのピボットの表で引く</button></div><p class="why">この設計は「共有の records の表に JSONB で入れ、型付きのピボットの表で引く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0002-custom-object-storage.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：1 件の保存で、索引の項目の数だけピボットの行を書く。写しのずれを直す整合の検査を運用する</span></p></div>
-    <div class="quiz choice" data-answer="2"><p class="q">メタデータの変更を実行にどう反映するか</p><div class="opts"><button>項目の単位のキャッシュを、変更の通知で消す</button><button>変更ごとにバージョンを上げて不変のスナップショットにコンパイルし、要求を 1 つのバージョンに固定する</button><button>キャッシュせず、毎回 DB から読む</button></div><p class="why">この設計は「変更ごとにバージョンを上げて不変のスナップショットにコンパイルし、要求を 1 つのバージョンに固定する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0003-metadata-driven-runtime.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：変更のたびにスナップショットを作り直す。パーサー・型の検査・SQL の生成を自前で保守する</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">見せてよい相手をいつ計算するか</p><div class="opts"><button>共有を事前計算し、所有者とロール階層は閉包の表と問い合わせの時に結ぶ。再計算は影の世代で切り替える</button><button>所有者を含め、全て事前計算する</button><button>全て問い合わせの時に評価する</button></div><p class="why">この設計は「共有を事前計算し、所有者とロール階層は閉包の表と問い合わせの時に結ぶ。再計算は影の世代で切り替える」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0004-record-access-model.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：問い合わせの結合が本家より 1〜2 個多い。再計算の間は共有の行が一時的に 2 倍になる</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">メタデータの変更を実行にどう反映するか</p><p class="ctx">前提：1 件の要求で多くのメタデータを使う。管理者やデプロイが、その最中に定義を変えうる</p><div class="opts"><button>項目ごとのキャッシュを消す</button><button>バージョンごとに固めて使う</button><button>毎回 DB からメタデータを読む</button></div><div class="why"><p>この設計は「バージョンごとに固めて使う」を選びました。変更ごとにバージョンを上げて不変のスナップショットにコンパイルし、要求を 1 つのバージョンに固定する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0003-metadata-driven-runtime.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：変更のたびにスナップショットを作り直す。パーサー・型の検査・SQL の生成を自前で保守する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>項目ごとのキャッシュを消す</strong>：定義の変更がまれで、古い定義と新しい定義が混ざっても害がないとき</li><li><strong>毎回 DB からメタデータを読む</strong>：要求が少なく、毎回 DB から読む遅さを受け入れられるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">見せてよい相手をいつ計算するか</p><p class="ctx">前提：大きな組織では、ロール階層が数千、共有ルールが数百、レコードが数千万ある</p><div class="opts"><button>所有者の分だけ読む時に結ぶ</button><button>全てを事前に計算しておく</button><button>全てを読む時に評価する</button></div><div class="why"><p>この設計は「所有者の分だけ読む時に結ぶ」を選びました。共有を事前計算し、所有者とロール階層は閉包の表と問い合わせの時に結ぶ。再計算は影の世代で切り替える（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0004-record-access-model.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：問い合わせの結合が本家より 1〜2 個多い。再計算の間は共有の行が一時的に 2 倍になる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>全てを事前に計算しておく</strong>：担当替えが少なく、問い合わせの結合を 1 つでも減らしたいとき（本家に近い形）</li><li><strong>全てを読む時に評価する</strong>：ロール階層と共有ルールが小さく、読む時の計算が表示の目安に収まるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">組織の分離と公平さをどう守るか</p><p class="ctx">前提：S1 で 5,000、S3 で 50 万の組織を共有の基盤で動かす。重い処理をする組織もある</p><div class="opts"><button>組織ごとにスキーマを分ける</button><button>共有スキーマと RLS で分ける</button><button>組織ごとに DB を分ける</button></div><div class="why"><p>この設計は「共有スキーマと RLS で分ける」を選びました。共有スキーマと RLS で分け、トランザクションの上限は実行基盤のデータ層で強制する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0005-tenancy-and-governor-limits.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：上限が利用者に見える制約になる。直接の SQL で速くしたい場面でも使えない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>組織ごとにスキーマを分ける</strong>：組織の数が少なく、スキーマの数とマイグレーションが重くならないとき</li><li><strong>組織ごとに DB を分ける</strong>：組織が少なく、それぞれの DB を運用する手間を受け入れられるとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1133,6 +1156,19 @@
       <svg viewBox="0 0 800 844" role="img" aria-label="カスタムの項目をどう保存するか：共有の records の表に JSONB で入れ、型付きのピボットの表で引く。メタデータの変更を実行にどう反映するか：変更ごとにバージョンを上げて不変のスナップショットにコンパイルし、要求を 1 つのバージョンに固定する。見せてよい相手をいつ計算するか：共有を事前計算し、所有者とロール階層は閉包の表と問い合わせの時に結ぶ。再計算は影の世代で切り替える。組織の分離と公平さをどう守るか：共有スキーマと RLS で分け、トランザクションの上限は実行基盤のデータ層で強制する。保存の中で共有と outbox をいつ処理するか：200 件の塊で決まった手順で処理し、共有の評価と outbox は確定の直前に 1 回だけ行う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">カスタムの項目をどう</text><text x="4" y="92" style="font-size:15px" class="dm-q">保存するか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">共有の records の表に JSONB で入れ、</text><text x="198" y="98" style="font-size:15px">型付きのピボットの表で引く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0002-custom-object-storage.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 組織のオブジェクトごとに実テーブルを作る</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× 文字列の列を数百持つ広い表</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">1 件の保存で、索引の項目の数だけ</text><text x="532" y="97" style="font-size:14px">ピボットの行を書く。写しのずれを直す</text><text x="532" y="116" style="font-size:14px">整合の検査を運用する</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">メタデータの変更を</text><text x="4" y="236" style="font-size:15px" class="dm-q">実行にどう反映するか</text><rect x="186" y="200" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">変更ごとにバージョンを上げて不変の</text><text x="198" y="242" style="font-size:15px">スナップショットにコンパイルし、要求を</text><text x="198" y="262" style="font-size:15px">1 つのバージョンに固定する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0003-metadata-driven-runtime.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× 項目の単位のキャッシュを、変更の通知で消す</text><text x="190" y="335" style="font-size:13px" class="dm-rej">× キャッシュせず、毎回 DB から読む</text><rect x="520" y="200" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">変更のたびにスナップショットを</text><text x="532" y="241" style="font-size:14px">作り直す。パーサー・型の検査・SQL</text><text x="532" y="260" style="font-size:14px">の生成を自前で保守する</text><line x1="0" y1="352" x2="800" y2="352" class="dm-rule"/><text x="4" y="380" style="font-size:15px" class="dm-q">見せてよい相手をいつ</text><text x="4" y="400" style="font-size:15px" class="dm-q">計算するか</text><rect x="186" y="364" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="386" style="font-size:15px">共有を事前計算し、所有者とロール階層は</text><text x="198" y="406" style="font-size:15px">閉包の表と問い合わせの時に結ぶ。再計算</text><text x="198" y="426" style="font-size:15px">は影の世代で切り替える</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0004-record-access-model.md"><text x="494" y="452" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="482" style="font-size:13px" class="dm-rej">× 所有者を含め、全て事前計算する</text><text x="190" y="499" style="font-size:13px" class="dm-rej">× 全て問い合わせの時に評価する</text><rect x="520" y="364" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="386" style="font-size:14px">問い合わせの結合が本家より 1〜2 個</text><text x="532" y="405" style="font-size:14px">多い。再計算の間は共有の行が一時的に</text><text x="532" y="424" style="font-size:14px">2 倍になる</text><line x1="0" y1="516" x2="800" y2="516" class="dm-rule"/><text x="4" y="544" style="font-size:15px" class="dm-q">組織の分離と公平さを</text><text x="4" y="564" style="font-size:15px" class="dm-q">どう守るか</text><rect x="186" y="528" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="550" style="font-size:15px">共有スキーマと RLS で分け、</text><text x="198" y="570" style="font-size:15px">トランザクションの上限は実行基盤の</text><text x="198" y="590" style="font-size:15px">データ層で強制する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0005-tenancy-and-governor-limits.md"><text x="494" y="616" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="646" style="font-size:13px" class="dm-rej">× 組織ごとのスキーマ、または組織ごとの DB</text><text x="190" y="663" style="font-size:13px" class="dm-rej">× DB の機能やレート制限だけで抑える</text><rect x="520" y="528" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="550" style="font-size:14px">上限が利用者に見える制約になる。</text><text x="532" y="569" style="font-size:14px">直接の SQL で速くしたい場面でも</text><text x="532" y="588" style="font-size:14px">使えない</text><line x1="0" y1="680" x2="800" y2="680" class="dm-rule"/><text x="4" y="708" style="font-size:15px" class="dm-q">保存の中で共有と</text><text x="4" y="728" style="font-size:15px" class="dm-q">outbox をいつ処理</text><text x="4" y="748" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="692" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="714" style="font-size:15px">200 件の塊で決まった手順で処理し、共有</text><text x="198" y="734" style="font-size:15px">の評価と outbox は確定の直前に 1 回</text><text x="198" y="754" style="font-size:15px">だけ行う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0008-dml-order-of-execution.md"><text x="494" y="780" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="810" style="font-size:13px" class="dm-rej">× 保存のたびに共有の行を更新する</text><text x="190" y="827" style="font-size:13px" class="dm-rej">× 確定の後に非同期で評価する</text><rect x="520" y="692" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="714" style="font-size:14px">保存の後のフローからは、同じ</text><text x="532" y="733" style="font-size:14px">トランザクションで作る共有の行がまだ</text><text x="532" y="752" style="font-size:14px">見えない</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">項目を自由に足しても、なぜ DB の表は増えないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>全組織のレコードを共有の records の表に入れ、値は項目の番号を鍵に JSONB へ置きます。索引の要る項目だけを、型付きのピボットの表へ写します。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>項目を足しても DB の表が増えない保存の仕組みを説明できる</li><li>共有の事前計算と、問い合わせの時の結合の使い分けを説明できる</li><li>共有ルールで見せる範囲を狭められない理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1210,6 +1246,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/intent.md">intent.md</a>（約 22 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0002-custom-object-storage.md">ADR-0002</a>（約 10 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。ADR-0002〜0005 は後の ADR で細部を置き換えているので、各 ADR の「2026-09-28 の注記」を必ず読んでください。</p>
     <div class="reading">
       <ol>
@@ -1230,6 +1267,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

@@ -23,27 +23,44 @@
 <meta name="description" content="ServiceNow の再構築の設計の文書を読む前に知っておくとよい、IT サービス管理（ITSM・ITIL）の分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · ServiceNow · 前提知識</p>
     <h1>ServiceNow の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">金曜の夕方に来た障害の期限を、どう数えるのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：SQL とトランザクションの基本。チケットで仕事を回す流れ</p>
+    <!-- /generated:intro -->
     <p class="lead">IT 部門の「依頼と障害の受け付け台帳」に見えますが、中身は ITIL という業界の型に沿った業務の流れと、その下の「どんな業務の表でも作れる記録の基盤」です。インシデント・問題・変更・要求の違い、SLA の計時、CMDB の識別、継承するテーブル、ACL といった、設計の文書が説明なしに使う知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、セル など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">金曜の夕方に来た障害の期限を、どう数えるのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>金曜の夕方に来た障害の SLA の期限を、業務カレンダーで求められる</li><li>取り込み元の値が食い違うとき、どの値が残るかを判断できる</li><li>ACL を既定で拒否にすると、規則の足し忘れが漏れにならない理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · ServiceNow · 前提知識</p>
     <h2>ServiceNow の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">金曜の夕方に来た障害の期限を、どう数えるのか</p>
+    <!-- /generated:cover -->
     <p class="lead">ITIL の業務・SLA と業務カレンダー・CMDB・継承するテーブルの前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>SLA の「4 時間」を、受け付けた時刻に暦の 4 時間を足して期限にする。</p><p>金曜 17:00 に来たインシデントの期限が同じ夜の 21:00 になり、誰もいない時間に違反の印が立ちます。連休を挟めば、業務時間で数えた期限は 6 日後です。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>期限は業務カレンダー（営業時間・タイムゾーン・祝日・会社の休日）から計算してタイマーに登録し、定義とカレンダーのバージョンを開始の時に固定します。</p><p><a href="#calendar">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>SLA の「4 時間」を、受け付けた時刻に暦の 4 時間を足して期限にする。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>金曜 17:00 に来たインシデントの期限が同じ夜の 21:00 になり、誰もいない時間に違反の印が立ちます。連休を挟めば、業務時間で数えた期限は 6 日後です。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>期限は業務カレンダー（営業時間・タイムゾーン・祝日・会社の休日）から計算してタイマーに登録し、定義とカレンダーのバージョンを開始の時に固定します。</p><p><a href="#calendar">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>期限は、カレンダーから先に計算する</h3><p>SLA の期限は、業務カレンダーと祝日から時刻を計算し、タイマーとして登録します。定義とカレンダーのバージョンを開始の時に固定するので、後から同じ期限を再現できます。</p><p><a href="#sla">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>CI を作る入口は 1 つ</h3><p>CMDB の CI の作成・更新は、すべて識別と調整の入口を通します。正規化した識別の値に一意の索引を張り、並行の取り込みでも重複を作りません。</p><p><a href="#reconcile">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>規則がなければ見せない</h3><p>ACL は既定で拒否にし、設定で変えられません。規則の足し忘れは「見えない」で現れ、「漏れる」では現れません。</p><p><a href="#acl">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>期限は、カレンダーから先に計算する</h3><p>応答や解決の約束の期限（SLA）は、営業時間と祝日を持つ業務カレンダーから時刻を計算し、タイマーとして登録します。定義とカレンダーのバージョンを開始の時に固定するので、後から同じ期限を再現できます。</p><p><a href="#sla">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>機器の記録（CI）を作る入口は 1 つ</h3><p>構成管理の台帳（CMDB）の記録（CI）の作成・更新は、すべて「同じ機器か」を見分けて値をまとめる入口（識別と調整）を通します。正規化した識別の値に一意の索引を張り、並行の取り込みでも重複を作りません。</p><p><a href="#reconcile">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>規則がなければ見せない</h3><p>誰が何を読めるかの規則（ACL）は既定で拒否にし、設定で変えられません。規則の足し忘れは「見えない」で現れ、「漏れる」では現れません。</p><p><a href="#acl">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：ワークフロー・承認・SLA を Aurora の上の自前のエンジンで動かし、遷移をレコードと同じトランザクションで 1 回だけ行う。レコード・フロー・タイマー・outbox が同じトランザクションに入り、「ちょうど 1 回」を DB の保証で説明できるためです。代わりに、耐久性のある実行の仕組みを自前で作り、障害注入で試験します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0004-workflow-and-sla-engine.md">ADR-0004</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>SLA の期限・承認・CI の識別・ACL の出口のように「0 件でなければならない」約束を、純粋な関数と 1 つのトランザクションで守る、記録の基盤の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「すぐに使える ITSM・コードなしで合わせられる・数え間違えない、止まらない」の 3 つの価値を、SLA の期限が参照の実装と 1 秒も違わない、のような基準に落とす形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/intent.md">intent.md</a>）</li>
-        <li>内閣府の祝日の CSV の利用の条件や「ITIL」の商標まで、法務の確認待ちとして spec の承認を止める扱い（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/intent.md">intent.md</a>）</li>
-        <li>ACL の漏れ・承認なしの実施・重複の CI の「0 件の約束」を、先にテストにしてから機能を広げる Epic の順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>業務カレンダーを不変のバージョンにし、SLA の計時を半開区間の上の純粋な関数 2 つで行う設計（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0019-business-calendar-and-pure-time-functions.md">ADR-0019</a>）</li>
-        <li>読めないフィールドを NULL として扱い、フォームから集計・検索・通知まで 16 の出口で同じ ACL を効かせる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/access-control.md">access-control.md</a>）</li>
-        <li>並行に届く取り込みでも CI を 1 つにする、項目ごとの 1 トランザクションの識別と候補の保留（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0037-ci-ingest-entry-point-and-ambiguity-hold.md">ADR-0037</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>カレンダー・祝日・夏時間・夜勤の組み合わせで、SLA の期限を参照の実装と比べる性質 PROP-SLA-001〜010（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
-        <li>承認の二重の反映・遷移の欠落・タイマーの喪失を、障害注入で探す「1 回だけ」の試験（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
-        <li>平日 9 時にタイマーが集中する山を再現する <code>timer-burst-load-test</code>（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/capacity.md">capacity.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>「期限を過ぎた未発火の違反 0 件」を 9 時の山でも守る SLO と、タイマーの遅れの手順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>内閣府の祝日の取り込みを、法の規則と突き合わせて運用者 2 人が承認して公開する定期作業（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0020-japanese-holiday-data.md">ADR-0020</a>）</li>
-        <li>自動の返信が往復し続けるメールのループを見つけて止める手順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>保存の流れの順序・16 の出口の確定、祝日のバージョンの公開の承認、CMDB の統合は人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>計時の関数の中の時計・DB の読み込みと祝日のリテラルを lint で落とし、計時に触れたら参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
-        <li>「CMDB の重複をまとめよ」に自動の統合を足さず保留にするかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>ServiceNow は何をするサービスか</h2>
@@ -194,12 +185,12 @@
     <div class="quiz" data-answer="2">
       <p class="q">同じ VPN の切断が今週 5 回起き、そのたびに再接続で直しています。原因を調べる作業は、どの記録で追いますか？</p>
       <div class="opts">
-        <button>6 件目のインシデント</button>
-        <button>問題（5 件のインシデントを結ぶ）</button>
-        <button>変更</button>
-        <button>サービス要求</button>
+        <button data-why="インシデントは「戻すこと」が目的で、5 件とも再接続で解決済みです。原因の調査は別の記録で追います。">6 件目のインシデントを起票する</button>
+        <button>問題を起票し、5 件を結ぶ</button>
+        <button>変更を起票し、設定を直す</button>
+        <button>サービス要求として受け付ける</button>
       </div>
-      <p class="why">インシデントは「戻すこと」が目的で、再接続で解決済みです。原因の調査は問題として起票し、インシデントを結びます。対策でルーターの設定を変えるなら、それは問題から作る変更です。</p>
+      <p class="why">原因の調査は問題として起票し、5 件のインシデントを結びます。インシデントは「戻すこと」が目的で、再接続で解決済みなので、6 件目を立てても原因は追えません（対策でルーターの設定を変えるなら、それは問題から作る変更です）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/itsm-processes.md">itsm-processes.md</a> の 1 節（扱う範囲）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/intent.md">intent.md</a> の Constraints（ITIL 4 の用語を使う）。</div>
   </section>
@@ -352,11 +343,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">根本原因を調査中ですが、回避策は分かりました。再構築の設計で、この問題はどう表しますか？</p>
       <div class="opts">
-        <button>状態を「既知のエラー」に進める</button>
+        <button data-why="既知のエラーを状態にすると「修正中だが既知のエラー」を表せません。">状態を「既知のエラー」に進めて表す</button>
         <button>原因が分かるまで既知のエラーにはできない</button>
-        <button>状態は「根本原因の分析」のまま、既知のエラーの印を立てる</button>
+        <button>状態はそのまま、既知のエラーの印を立てる</button>
       </div>
-      <p class="why">既知のエラーを状態にすると「修正中だが既知のエラー」を表せません。そのため状態ではなく印（<code>known_error</code>）にし、条件は回避策があることだけです。本家の今のモデルも状態に持ちません。</p>
+      <p class="why">状態は「根本原因の分析」のまま、既知のエラーの印（<code>known_error</code>）を立て、条件は回避策があることだけです。既知のエラーを状態にすると「修正中だが既知のエラー」を表せないので、状態には持ちません（本家の今のモデルも同じです）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/itsm-processes.md">itsm-processes.md</a> の 6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/knowledge.md">knowledge.md</a> の 5 節（既知のエラーの記事）。</div>
   </section>
@@ -399,11 +390,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">深夜の障害で、緊急の変更をすぐ実施したい。CAB は朝まで集まれません。設計ではどうなりますか？</p>
       <div class="opts">
-        <button>緊急の変更は承認なしで実施へ進める</button>
-        <button>承認の期限切れで自動の承認にする</button>
-        <button>ECAB の 1 人の承認で進め、事後の CAB の承認を完了の条件にする</button>
+        <button data-why="緊急の変更も含めて、どの種類も承認なしには実施へ入れません（intent の守るべき振る舞い）。">緊急なので、承認なしで実施へ進めてよい</button>
+        <button>承認の期限が切れたら、自動で承認されたことにする</button>
+        <button>ECAB の承認で実施し、事後に CAB が承認</button>
       </div>
-      <p class="why">intent の「変更の記録は、承認のないまま実施に進まない」を守るため、どの種類も承認なしに実施へ入れません。変更のテーブルでは期限切れの自動の承認も選べません。</p>
+      <p class="why">ECAB の 1 人の承認で進め、事後の CAB の承認を完了の条件にします。intent の「変更の記録は、承認のないまま実施に進まない」を守るため、緊急の変更も承認なしには進めず、変更のテーブルでは期限切れの自動の承認も選べません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#states">メルカリ</a>：取引の遷移を 1 つの遷移の関数と 38 行の決定表だけが書き、運送会社の「配達済み」では取引を完了にしません</li>
@@ -474,7 +465,7 @@
     <div class="quiz" data-answer="2">
       <p class="q">担当者がインシデントを「保留（ベンダー待ち）」にしました。組み込みの既定で、依頼者向けの解決の SLA と、担当のグループの OLA はどうなりますか？</p>
       <div class="opts">
-        <button>どちらも止まる</button>
+        <button data-why="ベンダー待ちは IT の側の都合なので、依頼者との約束（SLA）は止めません。">SLA も OLA も、どちらも止まる</button>
         <button>SLA は止まらず、OLA は止まる</button>
         <button>SLA は止まり、OLA は止まらない</button>
       </div>
@@ -733,11 +724,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">強い取り込み元 H が 1 日目に値 x、弱い取り込み元 L が 40 日目に値 y を観測しました（鮮度 30 日）。L の報告が先に、H の報告が後に届きました。属性の値は？</p>
       <div class="opts">
-        <button>y（H の観測は最新の観測から 30 日より古い）</button>
-        <button>x（H のほうが強く、後から届いた）</button>
-        <button>届いた順で決まるので、どちらもありうる</button>
+        <button>y（H の観測は鮮度の 30 日より古い）</button>
+        <button data-why="鮮度は届いた時刻ではなく、観測の時刻で測ります。H の観測は、最新の観測（40 日目）から 30 日より古いので外れます。">x（H のほうが強く、しかも後から届いた）</button>
+        <button>届いた順で決まるので、どちらにもなりうる</button>
       </div>
-      <p class="why">鮮度は届いた時刻ではなく、観測の時刻で測ります。取り込み元ごとの最新の観測を持ち、その集合から純粋な関数で選ぶので、届く順によらず y になります（NFR-005）。</p>
+      <p class="why">H の観測は最新の観測から 30 日より古いので、y になります。鮮度は届いた時刻ではなく観測の時刻で測り、取り込み元ごとの最新の観測の集合から純粋な関数で選ぶので、届く順によりません（NFR-005）。</p>
     </div>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="観測の時刻の軸。強い取り込み元 H は 1 日目に x を、弱い取り込み元 L は 40 日目に y を観測した。鮮度の窓は最新の観測の 40 日目から 30 日前の 10 日目まで。H の観測は窓の外なので候補にならず、値は y">
@@ -856,11 +847,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">ある人が読めないフィールド「原価」で、リストを並べ替えようとしました。どうなりますか？</p>
       <div class="opts">
-        <button>本当の値で並べ、列の表示だけ隠す</button>
-        <button>その人にとって原価はすべて NULL として並べる</button>
+        <button data-why="本当の値で並べると、列を隠しても並び順から値を推測できます。">本当の値で並べ、列の表示だけ隠す</button>
+        <button>原価をすべて NULL として並べる</button>
         <button>読めないことが分かるよう 403 を返す</button>
       </div>
-      <p class="why">本当の値で並べると、並び順から値を推測できます。絞り込み・並べ替え・集計はすべて <code>visible(f)</code> の上で行います（ADR-0012）。</p>
+      <p class="why">その人にとって原価はすべて NULL で、絞り込み・並べ替え・集計はすべて <code>visible(f)</code> の上で行います（ADR-0012）。本当の値で並べて列だけ隠すと、並び順から値を推測できます。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/access-control.md">access-control.md</a> の 4・6 節（DT-ACL-001〜003）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0011-roles-groups-and-acl-evaluation.md">ADR-0011</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0012-acl-enforcement-at-every-exit.md">ADR-0012</a>。テナントの分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
   </section>
@@ -1127,13 +1118,45 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/data-model.md">data-model.md</a> の 3〜6 節と <a href="https://github.com/shoito/rebuilds/tree/main/systems/servicenow/docs/architecture/data-model">data-model/</a> の各ファイル。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>SLA の期限・承認・CI の識別・ACL の出口のように「0 件でなければならない」約束を、純粋な関数と 1 つのトランザクションで守る、記録の基盤の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「すぐに使える ITSM・コードなしで合わせられる・数え間違えない、止まらない」の 3 つの価値を、SLA の期限が参照の実装と 1 秒も違わない、のような基準に落とす形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/intent.md">intent.md</a>）</li>
+        <li>内閣府の祝日の CSV の利用の条件や「ITIL」の商標まで、法務の確認待ちとして spec の承認を止める扱い（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/intent.md">intent.md</a>）</li>
+        <li>ACL の漏れ・承認なしの実施・重複の CI の「0 件の約束」を、先にテストにしてから機能を広げる Epic の順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>業務カレンダーを不変のバージョンにし、SLA の計時を半開区間の上の純粋な関数 2 つで行う設計（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0019-business-calendar-and-pure-time-functions.md">ADR-0019</a>）</li>
+        <li>読めないフィールドを NULL として扱い、フォームから集計・検索・通知まで 16 の出口で同じ ACL を効かせる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/access-control.md">access-control.md</a>）</li>
+        <li>並行に届く取り込みでも CI を 1 つにする、項目ごとの 1 トランザクションの識別と候補の保留（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0037-ci-ingest-entry-point-and-ambiguity-hold.md">ADR-0037</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>カレンダー・祝日・夏時間・夜勤の組み合わせで、SLA の期限を参照の実装と比べる性質 PROP-SLA-001〜010（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
+        <li>承認の二重の反映・遷移の欠落・タイマーの喪失を、障害注入で探す「1 回だけ」の試験（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
+        <li>平日 9 時にタイマーが集中する山を再現する <code>timer-burst-load-test</code>（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/capacity.md">capacity.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>「期限を過ぎた未発火の違反 0 件」を 9 時の山でも守る SLO と、タイマーの遅れの手順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>内閣府の祝日の取り込みを、法の規則と突き合わせて運用者 2 人が承認して公開する定期作業（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0020-japanese-holiday-data.md">ADR-0020</a>）</li>
+        <li>自動の返信が往復し続けるメールのループを見つけて止める手順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>保存の流れの順序・16 の出口の確定、祝日のバージョンの公開の承認、CMDB の統合は人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>計時の関数の中の時計・DB の読み込みと祝日のリテラルを lint で落とし、計時に触れたら参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
+        <li>「CMDB の重複をまとめよ」に自動の統合を足さず保留にするかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">テナントをどう置くか</p><div class="opts"><button>顧客ごとの単一テナントのインスタンス（本家の形）</button><button>共有のセルで RLS で分けるのを既定にし、大口の企業には同じバージョンの専用のセルを出す</button><button>全テナントを共有の DB だけに置く</button></div><p class="why">この設計は「共有のセルで RLS で分けるのを既定にし、大口の企業には同じバージョンの専用のセルを出す」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0002-tenancy-and-isolation.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：顧客はバージョンの更新の時期を選べない。セルの間のテナントの移動の手順と試験が要る</span></p></div>
-    <div class="quiz choice" data-answer="2"><p class="q">テーブルとフィールドをどう持つか</p><div class="opts"><button>すべてを実の表にし、列を DDL で足す</button><button>継承の階層として辞書に持ち、組み込みのクラスは型付きの列、テナントの拡張は JSONB と型付きの索引の表にする</button><button>すべてを汎用の列か JSONB にする</button></div><p class="why">この設計は「継承の階層として辞書に持ち、組み込みのクラスは型付きの列、テナントの拡張は JSONB と型付きの索引の表にする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0003-table-hierarchy-and-extensible-schema.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：テナントのフィールドには DB の制約が効かない。索引の表の分だけ保存の費用が増える</span></p></div>
-    <div class="quiz choice" data-answer="2"><p class="q">ワークフロー・承認・SLA を何で動かすか</p><div class="opts"><button>Temporal</button><button>Aurora の上の自前のエンジンで、遷移をレコードと同じトランザクションで行う。期限はカレンダーから計算してタイマーにする</button><button>AWS Step Functions</button></div><p class="why">この設計は「Aurora の上の自前のエンジンで、遷移をレコードと同じトランザクションで行う。期限はカレンダーから計算してタイマーにする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0004-workflow-and-sla-engine.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：タイマーの取得・再試行・回収を自前で作り、試験する。9 時の集中でタイマーの取得が遅れうる</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">テナントをどう置くか</p><p class="ctx">前提：テナントは S1 で 300、S3 で 3 万。大企業は「専用」の説明を求める。作るのは小さなチーム</p><div class="opts"><button>顧客ごとにインスタンスを持つ</button><button>共有と専用のセルを使い分ける</button><button>全テナントを共有の DB に置く</button></div><div class="why"><p>この設計は「共有と専用のセルを使い分ける」を選びました。共有のセルで RLS で分けるのを既定にし、大口の企業には同じバージョンの専用のセルを出す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0002-tenancy-and-isolation.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：顧客はバージョンの更新の時期を選べない。セルの間のテナントの移動の手順と試験が要る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>顧客ごとにインスタンスを持つ</strong>：顧客ごとに更新の時期を選ばせる必要があり、多くのバージョンを保守できるとき</li><li><strong>全テナントを共有の DB に置く</strong>：大口の企業がなく、データの置き場所を分ける説明を求められないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">テーブルとフィールドをどう持つか</p><p class="ctx">前提：S1 で 300、S3 で 3 万のテナントが、組み込みのテーブルにフィールドやテーブルを足す</p><div class="opts"><button>すべてを実の表にして列を足す</button><button>拡張だけ JSONB と索引の表にする</button><button>すべてを汎用の列に割り当てる</button><button>すべてを JSONB に入れる</button></div><div class="why"><p>この設計は「拡張だけ JSONB と索引の表にする」を選びました。継承の階層として辞書に持ち、組み込みのクラスは型付きの列、テナントの拡張は JSONB と型付きの索引の表にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0003-table-hierarchy-and-extensible-schema.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：テナントのフィールドには DB の制約が効かない。索引の表の分だけ保存の費用が増える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>すべてを実の表にして列を足す</strong>：テナントの数が少なく、DDL を走らせても負担にならないとき</li><li><strong>すべてを汎用の列に割り当てる</strong>：組み込みのフィールドも含めて、値の置き方を 1 つにそろえたいとき</li><li><strong>すべてを JSONB に入れる</strong>：組み込みのフィールドにも、DB の型と制約が要らないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">CMDB の重複をどう防ぐか</p><p class="ctx">前提：CI の情報は複数の取り込み元から届く。重複も誤った統合も、影響の範囲を壊す</p><div class="opts"><button>取り込み元ごとに書いて後で直す</button><button>1 つの入口で識別して書く</button><button>グラフの専用の DB に持つ</button></div><div class="why"><p>この設計は「1 つの入口で識別して書く」を選びました。CI の作成・更新を識別と調整の 1 つの入口に集め、識別の値の一意の索引で防ぐ。関係のグラフは PostgreSQL に持つ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0005-cmdb-identification-and-reconciliation.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：識別の値と属性の来歴の分だけ書き込みが増える。深いグラフの走査は上限で打ち切る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>取り込み元ごとに書いて後で直す</strong>：重複が少し残っても、定期の突き合わせで直すまでの間は困らないとき</li><li><strong>グラフの専用の DB に持つ</strong>：深いグラフの走査が多く、上限で打ち切ることができないとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1143,6 +1166,19 @@
       <svg viewBox="0 0 800 918" role="img" aria-label="テナントをどう置くか：共有のセルで RLS で分けるのを既定にし、大口の企業には同じバージョンの専用のセルを出す。テーブルとフィールドをどう持つか：継承の階層として辞書に持ち、組み込みのクラスは型付きの列、テナントの拡張は JSONB と型付きの索引の表にする。ワークフロー・承認・SLA を何で動かすか：Aurora の上の自前のエンジンで、遷移をレコードと同じトランザクションで行う。期限はカレンダーから計算してタイマーにする。CMDB の重複をどう防ぐか：CI の作成・更新を識別と調整の 1 つの入口に集め、識別の値の一意の索引で防ぐ。関係のグラフは PostgreSQL に持つ。ACL の既定と評価の順：既定は拒否。拒否の条件は階層のすべての段で、許可の条件は最も近いクラスの段で評価する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">テナントをどう置くか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">共有のセルで RLS で分けるのを既定にし、</text><text x="198" y="98" style="font-size:15px">大口の企業には同じバージョンの専用の</text><text x="198" y="118" style="font-size:15px">セルを出す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0002-tenancy-and-isolation.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× 顧客ごとの単一テナントのインスタンス（本家</text><text x="190" y="191" style="font-size:13px" class="dm-rej">の形）</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 全テナントを共有の DB だけに置く</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">顧客はバージョンの更新の時期を選べ</text><text x="532" y="97" style="font-size:14px">ない。セルの間のテナントの移動の手順</text><text x="532" y="116" style="font-size:14px">と試験が要る</text><line x1="0" y1="225" x2="800" y2="225" class="dm-rule"/><text x="4" y="253" style="font-size:15px" class="dm-q">テーブルとフィールド</text><text x="4" y="273" style="font-size:15px" class="dm-q">をどう持つか</text><rect x="186" y="237" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="259" style="font-size:15px">継承の階層として辞書に持ち、組み込みの</text><text x="198" y="279" style="font-size:15px">クラスは型付きの列、テナントの拡張は</text><text x="198" y="299" style="font-size:15px">JSONB と型付きの索引の表にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0003-table-hierarchy-and-extensible-schema.md"><text x="494" y="325" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="355" style="font-size:13px" class="dm-rej">× すべてを実の表にし、列を DDL で足す</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× すべてを汎用の列か JSONB にする</text><rect x="520" y="237" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="259" style="font-size:14px">テナントのフィールドには DB の制約</text><text x="532" y="278" style="font-size:14px">が効かない。索引の表の分だけ保存の</text><text x="532" y="297" style="font-size:14px">費用が増える</text><line x1="0" y1="389" x2="800" y2="389" class="dm-rule"/><text x="4" y="417" style="font-size:15px" class="dm-q">ワークフロー・承認・</text><text x="4" y="437" style="font-size:15px" class="dm-q">SLA を何で動かすか</text><rect x="186" y="401" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="423" style="font-size:15px">Aurora の上の自前のエンジンで、遷移</text><text x="198" y="443" style="font-size:15px">をレコードと同じトランザクションで</text><text x="198" y="463" style="font-size:15px">行う。期限はカレンダーから計算して</text><text x="198" y="483" style="font-size:15px">タイマーにする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0004-workflow-and-sla-engine.md"><text x="494" y="509" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="539" style="font-size:13px" class="dm-rej">× Temporal</text><text x="190" y="556" style="font-size:13px" class="dm-rej">× AWS Step Functions</text><rect x="520" y="401" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="423" style="font-size:14px">タイマーの取得・再試行・回収を自前で</text><text x="532" y="442" style="font-size:14px">作り、試験する。9 時の集中でタイマー</text><text x="532" y="461" style="font-size:14px">の取得が遅れうる</text><line x1="0" y1="573" x2="800" y2="573" class="dm-rule"/><text x="4" y="601" style="font-size:15px" class="dm-q">CMDB の重複をどう</text><text x="4" y="621" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="585" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="607" style="font-size:15px">CI の作成・更新を識別と調整の 1 つの</text><text x="198" y="627" style="font-size:15px">入口に集め、識別の値の一意の索引で防ぐ。</text><text x="198" y="647" style="font-size:15px">関係のグラフは PostgreSQL に持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0005-cmdb-identification-and-reconciliation.md"><text x="494" y="673" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="703" style="font-size:13px" class="dm-rej">× 取り込み元ごとに書き、定期の突き合わせで後</text><text x="190" y="720" style="font-size:13px" class="dm-rej">から直す</text><text x="190" y="737" style="font-size:13px" class="dm-rej">× グラフの専用の DB（Neptune など）</text><rect x="520" y="585" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="607" style="font-size:14px">識別の値と属性の来歴の分だけ書き込み</text><text x="532" y="626" style="font-size:14px">が増える。深いグラフの走査は上限で</text><text x="532" y="645" style="font-size:14px">打ち切る</text><line x1="0" y1="754" x2="800" y2="754" class="dm-rule"/><text x="4" y="782" style="font-size:15px" class="dm-q">ACL の既定と評価の順</text><rect x="186" y="766" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="788" style="font-size:15px">既定は拒否。拒否の条件は階層のすべての</text><text x="198" y="808" style="font-size:15px">段で、許可の条件は最も近いクラスの段で</text><text x="198" y="828" style="font-size:15px">評価する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0011-roles-groups-and-acl-evaluation.md"><text x="494" y="854" text-anchor="end" class="dm-adr">ADR-0011 →</text></a><text x="190" y="884" style="font-size:13px" class="dm-rej">× 本家と同じく既定は許可</text><text x="190" y="901" style="font-size:13px" class="dm-rej">× すべての段の規則のどれか 1 つの許可で通す</text><rect x="520" y="766" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="788" style="font-size:14px">テナントのテーブルを作った直後は、</text><text x="532" y="807" style="font-size:14px">規則を足すまで管理者以外が読めない</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">金曜の夕方に来た障害の期限を、どう数えるのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>期限は業務カレンダー（営業時間・タイムゾーン・祝日・会社の休日）から計算してタイマーに登録し、定義とカレンダーのバージョンを開始の時に固定します。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>金曜の夕方に来た障害の SLA の期限を、業務カレンダーで求められる</li><li>取り込み元の値が食い違うとき、どの値が残るかを判断できる</li><li>ACL を既定で拒否にすると、規則の足し忘れが漏れにならない理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1214,6 +1250,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/intent.md">intent.md</a>（約 18 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 14 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0004-workflow-and-sla-engine.md">ADR-0004</a>（約 10 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -1235,6 +1272,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

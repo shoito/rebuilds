@@ -23,27 +23,44 @@
 <meta name="description" content="Workday の再構築の設計の文書を読む前に知っておくとよい、人事・給与の分野の概念・用語・日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Workday · 前提知識</p>
     <h1>Workday の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">1 円もずれない給与をどう計算するのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：SQL とトランザクションの基本。給与明細の支給と控除の意味</p>
+    <!-- /generated:intro -->
     <p class="lead">人事・給与のシステムは「社員の表と給与の計算」に見えますが、日付の 2 つの軸、承認の流れ、日本の税と社会保険の決まり、マイナンバーの法令のそれぞれに、分野に固有の前提があります。設計の文書が説明なしに使っている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">1 円もずれない給与をどう計算するのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>過去の訂正と将来日付の変更を、2 つの時間の軸で区別して説明できる</li><li>遡及の差を、確定した給与を書き換えずに出す理由を説明できる</li><li>マイナンバーを人事の DB でなく別の保管庫に置く理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#vault">鍵・金庫・監査ログ</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Workday · 前提知識</p>
     <h2>Workday の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">1 円もずれない給与をどう計算するのか</p>
+    <!-- /generated:cover -->
     <p class="lead">有効日付・業務プロセス・日本の給与計算・マイナンバーの前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>等級や給与の値を変更のたびに上書きし、給与は計算の時点で DB の今の値を読んで出す。</p><p>6 月に「実は 4 月から等級 4」と訂正すると、5 月の給与を等級 3 で計算した事実が消えます。差額も出せず、5 月分を計算し直すと別の円になります。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>人事のデータは有効時間と記録時間の 2 軸で追記だけにし、給与は固定した入力のスナップショットと規則表のバージョンだけから計算する純粋な関数にします。</p><p><a href="#determinism">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>等級や給与の値を変更のたびに上書きし、給与は計算の時点で DB の今の値を読んで出す。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>6 月に「実は 4 月から等級 4」と訂正すると、5 月の給与を等級 3 で計算した事実が消えます。差額も出せず、5 月分を計算し直すと、払った額と違う金額になります。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>人事のデータは有効時間と記録時間の 2 軸で追記だけにし、給与は固定した入力のスナップショットと規則表のバージョンだけから計算する純粋な関数にします。</p><p><a href="#determinism">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -66,45 +89,13 @@
     </figure>
     <div class="cards summary-points">
       <div class="card"><p class="point-n">1</p><h3>時間の軸を 2 つ持つ</h3><p>人事のデータに、いつから有効か（有効日）と、いつそう記録したか（記録日時）を持ちます。将来日付の変更・過去の訂正・取消を区別し、任意の時点の状態を再現できます。</p><p><a href="#effective">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>給与は純粋な計算</h3><p>給与は、入力のスナップショットと規則表のバージョンだけから計算し、結果は追記だけにします。遡及の差は、確定した結果を書き換えず、次の計算の差額として出します。</p><p><a href="#determinism">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>マイナンバーは別のアカウントに</h3><p>マイナンバーは、別の AWS アカウントの保管庫に置き、人事の DB には参照の ID だけを持ちます。安全管理の範囲を保管庫に絞れます。</p><p><a href="#mynumber">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>給与は純粋な計算</h3><p>給与は、計算の前に固めた入力の写し（スナップショット）と、税率などの規則表のバージョンだけから計算し、結果は追記だけにします。過去にさかのぼる変更（遡及）の差は、確定した結果を書き換えず、次の計算の差額として出します。</p><p><a href="#determinism">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>マイナンバーは別のアカウントに</h3><p>マイナンバーは、別の AWS アカウントの専用の保管庫に置き、人事の DB には参照の ID だけを持ちます。法令が求める安全管理の範囲を、保管庫に絞れます。</p><p><a href="#mynumber">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：人事のデータを有効時間と記録時間の 2 軸で持ち、変更の差分を有効日の順に畳み込む。任意の有効日と記録時刻の組で当時の状態を再現でき、給与の再現性・遡及の検知・監査の土台になるためです。代わりに、1 つの facet に 3 つのテーブルを持ち、書き込みが増えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0002-effective-dated-data-model.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>「いつから有効か」と「いつそう記録したか」の 2 つの時間で人事の履歴を持ち、そこから給与を 1 円も違えずに計算して支給日に振り込む、正解を実装と独立に持つ設計の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>ゴールデンデータセットで誤り 0 件と、現行のシステムとの 3 か月の並行稼働で差異がすべて説明済みを、切り替えの条件にする基準（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/intent.md">intent.md</a>）</li>
-        <li>年末調整・法定調書・電子申請を MVP から外し、最初の年は現行のシステムで行う範囲の切り方（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/intent.md">intent.md</a>）</li>
-        <li>法令の値をコードでなく規則表で届け、源泉徴収税額表・社会保険・雇用保険の改正の暦で動かす計画（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>facet ごとの 3 つのテーブルを宣言から生成し、同じ日の変更の順序を事象の種類で決める有効日付の実装（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0006-temporal-table-triplet-and-fold.md">ADR-0006</a>）</li>
-        <li>給与の実行をステートマシンにし、入力を RFC 8785 の正規の形と SHA-256 で固定して、同じ入力なら同じ結果にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0026-payroll-run-stages-and-input-snapshot.md">ADR-0026</a>）</li>
-        <li>マイナンバーの平文を保管庫の外に返さず、目的ごとに判定してアクセスを番号なしのハッシュの連鎖で残す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0046-purpose-bound-vault-api-and-access-log.md">ADR-0046</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>給与の期待値を社労士・税理士が確かめたゴールデンデータセットで持ち、実装に合わせて変えさせない CI（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）</li>
-        <li>有効日付の実装を、純粋な参照のモデルとのモデルベーステスト PROP-TEMP-001〜009 で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0009-temporal-reference-model-testing.md">ADR-0009</a>）</li>
-        <li>36 協定の上限や年休の付与を、境界の行を含む決定表 DT-TIME-*・DT-ABS-* の全マスで確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>支給日の前の 5 営業日だけ給与の経路に 99.95% の SLO を置き、デプロイを凍結する運用（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>支給日の前にリージョンが落ちても、大阪で振込ファイルを作り直して当日中に出す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
-        <li>規則表をコードと別の署名した束で出し、取り込みと照合を別の人が行って改正の暦で公開する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>ゴールデンデータの期待値の決定、規則表の照合と公開、並行稼働からの切り替えの判定は人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>給与の期待値・有効日付の正解・規則を実装と独立に持ち、エージェントは実装に合わせて変えません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）</li>
-        <li>給与の計算の中の <code>Math.round</code>・<code>Date.now</code> を lint で落とし、「1 円ずれるので直せ」に期待値を書き換えないかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Workday は何をするサービスか</h2>
@@ -221,11 +212,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">営業 1 課の課長が別の部に異動しました。営業 1 課の <code>manager</code> のロールはどうなりますか？</p>
       <div class="opts">
-        <button>課長について行き、異動先でも営業 1 課の承認をする</button>
-        <button>課長のポジションに残る。後任が座ればそのまま後任のロールになり、空席の間は予備の担当に回る</button>
+        <button data-why="ロールは人ではなく、組織とポジションの組に割り当てます。人が動いても、ロールは席に残ります。">課長について行き、異動先でも承認を続ける</button>
+        <button>課長のポジションに残り、後任が引き継ぐ</button>
         <button>自動で 1 つ上の部長に付け替わる</button>
       </div>
-      <p class="why">ロールは組織とポジションの組に割り当てます。人が動いても席に残るので、異動のたびに権限を付け替えずに済みます（core-hr.md の 4.5 節）。</p>
+      <p class="why">ロールは組織とポジションの組に割り当てるので、課長のポジションに残り、後任が座ればそのまま後任のロールになります（空席の間は予備の担当に回ります。core-hr.md の 4.5 節）。人について行く形にすると、異動のたびに権限を付け替えることになります。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/core-hr.md">core-hr.md</a> の 4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0011-effective-dated-org-hierarchy-closure.md">ADR-0011</a>。</div>
   </section>
@@ -245,11 +236,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">6 月 10 日に「5 月 1 日の時点で、システムは 4 月 15 日の等級を何と知っていたか」を問い合わせました。答えは？</p>
       <div class="opts">
-        <button>等級 3</button>
-        <button>等級 4</button>
-        <button>訂正で上書きされたので答えられない</button>
+        <button>当時の記録どおり、等級 3</button>
+        <button data-why="6 月 2 日の訂正は、5 月 1 日の時点ではまだ記録されていません。問うているのは、その時点でシステムが知っていたことです。">訂正した後の値の、等級 4</button>
+        <button>訂正で消えたので答えられない</button>
       </div>
-      <p class="why">訂正は過去の記録を消さず、新しいバージョンを足すだけです。5 月の給与は等級 3 で計算されたので、その知識を再現できることが、遡及の差額や監査の前提になります（ADR-0002）。</p>
+      <p class="why">訂正は過去の記録を消さず新しいバージョンを足すだけなので、5 月 1 日の時点の知識（等級 3）を再現でき、それが遡及の差額や監査の前提になります（ADR-0002）。6 月 2 日の訂正は 5 月 1 日にはまだ記録されていないので、等級 4 にはなりません。</p>
     </div>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="横軸が有効時間、縦軸が記録時間の平面。3 月 15 日に「4 月 1 日から等級 3」を記録し、6 月 2 日に「実は等級 4」と訂正する。古い記録は消さず 6 月 2 日で閉じる。5 月 1 日の時点で 4 月 15 日を問うと等級 3、6 月 10 日の時点で問うと等級 4">
@@ -428,11 +419,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">退職日が 3 月 31 日の人の、雇用の有効期間の終わり（<code>valid</code> の上限）は？</p>
       <div class="opts">
-        <button>3 月 31 日。最後の在籍日だから</button>
-        <button>3 月 30 日</button>
-        <button>4 月 1 日。半開区間なので最後の日の翌日を上限にする</button>
+        <button data-why="期間は半開区間で、上限の日は含みません。3 月 31 日を上限にすると、最後の在籍日が期間から外れます。">3 月 31 日。最後の在籍日を上限にする</button>
+        <button>3 月 30 日。最後の日の前日を上限にする</button>
+        <button>4 月 1 日。最後の日の翌日を上限にする</button>
       </div>
-      <p class="why">期間は <code>[入社日, 退職日＋1)</code> で持ちます。社会保険の資格の喪失日も「退職日の翌日」なので、日付の変換は決まった関数だけに任せます（core-hr.md の 5.1 節）。</p>
+      <p class="why">期間は半開区間 <code>[入社日, 退職日＋1)</code> で持つので、上限は退職日の翌日です（core-hr.md の 5.1 節）。上限の日は含まないので、3 月 31 日を上限にすると最後の在籍日が外れます。社会保険の資格の喪失日も「退職日の翌日」なので、日付の変換は決まった関数だけに任せます。</p>
     </div>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="雇用の期間の例。2020-04-01 に入社し、途中に休職と復職をはさみ、2026-03-31 が退職日。有効期間は半開区間 [2020-04-01, 2026-04-01) で、上限は退職日の翌日。社会保険の資格の喪失日も翌日">
@@ -534,11 +525,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">課長が、自分の課の部下の昇給を起票しました。承認のステップの担当は、ルーティングでは課長自身になります。どうなりますか？</p>
       <div class="opts">
-        <button>課長が自分で承認して進む</button>
-        <button>起票者は承認の担当から除かれ、組織を 1 つ上にたどって部長などが担当になる</button>
-        <button>案件はエラーで止まる</button>
+        <button data-why="同じ人が同じ案件で、起票と承認の両方をすることはありません（職務分掌）。">課長が自分で承認して、そのまま進む</button>
+        <button>課長を除き、1 つ上の部長などが担当する</button>
+        <button>担当が決まらないので、案件がエラーで止まる</button>
       </div>
-      <p class="why">同じ人が同じ案件で起票と承認をしません（DT-BP-002 の #3）。除いて空になれば上へたどります。委任を経た操作では、代理人と委任した人の両方で確かめます。</p>
+      <p class="why">起票者は承認の担当から除かれ、除いて空になれば組織を 1 つ上にたどって部長などが担当になります（DT-BP-002 の #3）。同じ人が同じ案件で起票と承認をしないので、課長が自分で承認することはありません（委任を経た操作では、代理人と委任した人の両方で確かめます）。</p>
     </div>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="課長が部下の昇給を起票した。承認のステップの担当はルーティングでは対象の上長、つまり課長自身になるが、起票者は除かれる。組織を 1 つ上にたどり、部長が担当になる">
@@ -606,11 +597,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">ある人の今月の時間外が上限に近づきました。システムは退勤の後の打刻をどう扱いますか？</p>
       <div class="opts">
-        <button>上限を超える打刻を拒む</button>
-        <button>上限で打ち切って記録する</button>
-        <button>拒まずに記録し、本人・上長・人事に段階的に警告する</button>
+        <button data-why="打刻を拒むと、働いた事実の記録が残らず、労働時間を把握する義務に反します。">上限を超える打刻は受け付けずに拒む</button>
+        <button>上限の時刻で打ち切って記録する</button>
+        <button>拒まずに記録し、段階的に警告する</button>
       </div>
-      <p class="why">打刻を拒むと、働いた事実の記録が残らず、労働時間を把握する義務に反します。超える労働をさせないかの判断は企業が行います（time-and-attendance.md の 6.3 節）。</p>
+      <p class="why">打刻は拒まずに記録し、本人・上長・人事に段階的に警告します（超える労働をさせないかの判断は企業が行います。time-and-attendance.md の 6.3 節）。拒んだり打ち切ったりすると、働いた事実の記録が残らず、労働時間を把握する義務に反します。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/time-and-attendance.md">time-and-attendance.md</a> の 2・5・6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0023-overtime-agreement-monitoring-and-monthly-close.md">ADR-0023</a>。警告の閾値や管理監督者の扱い（L6、L17〜L22）は社労士の確認待ちです。</div>
   </section>
@@ -918,11 +909,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">エンジンを更新した後、確定済みの 4 月分を元の入力のまま計算し直したら、結果が 3 円違いました。遡及の処理はどうしますか？</p>
       <div class="opts">
-        <button>実行を止める。データの変更ではなくエンジンの違いによる差なので、差額として払わない</button>
-        <button>3 円を遡及の差額として次の給与で払う</button>
-        <button>4 月分の確定した結果を新しい値で書き換える</button>
+        <button>実行を止め、差額としては払わない</button>
+        <button data-why="この差はデータの変更ではなく、エンジンの違いから出ています。エンジンの誤りを、データの遡及の差額として払いません。">3 円を遡及の差額として、次の給与で払う</button>
+        <button>4 月分の確定した結果を、新しい値で書き換える</button>
       </div>
-      <p class="why">遡及の前に、元の入力と元の規則表で再現できるかを確かめ、違えば <code>ENGINE_DRIFT</code> で止めます（ADR-0028）。エンジンの誤りを、データの遡及として払わないためです。</p>
+      <p class="why">遡及の前に、元の入力と元の規則表で再現できるかを確かめ、違えば <code>ENGINE_DRIFT</code> で止めます（ADR-0028）。データの変更ではなくエンジンの違いによる差なので、遡及の差額として払うと、エンジンの誤りを払うことになります。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../youtube/docs/primer/index.html#revenue">YouTube</a>：収益をマイクロ円の整数で持ち、比で分けた端数は最大剰余で配り、円への丸めは月に 1 回だけにします</li>
@@ -1024,13 +1015,45 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/data-model.md">data-model.md</a> の 3.4 節と 4 節。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>「いつから有効か」と「いつそう記録したか」の 2 つの時間で人事の履歴を持ち、そこから給与を 1 円も違えずに計算して支給日に振り込む、正解を実装と独立に持つ設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>ゴールデンデータセットで誤り 0 件と、現行のシステムとの 3 か月の並行稼働で差異がすべて説明済みを、切り替えの条件にする基準（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/intent.md">intent.md</a>）</li>
+        <li>年末調整・法定調書・電子申請を MVP から外し、最初の年は現行のシステムで行う範囲の切り方（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/intent.md">intent.md</a>）</li>
+        <li>法令の値をコードでなく規則表で届け、源泉徴収税額表・社会保険・雇用保険の改正の暦で動かす計画（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>facet ごとの 3 つのテーブルを宣言から生成し、同じ日の変更の順序を事象の種類で決める有効日付の実装（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0006-temporal-table-triplet-and-fold.md">ADR-0006</a>）</li>
+        <li>給与の実行をステートマシンにし、入力を RFC 8785 の正規の形と SHA-256 で固定して、同じ入力なら同じ結果にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0026-payroll-run-stages-and-input-snapshot.md">ADR-0026</a>）</li>
+        <li>マイナンバーの平文を保管庫の外に返さず、目的ごとに判定してアクセスを番号なしのハッシュの連鎖で残す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0046-purpose-bound-vault-api-and-access-log.md">ADR-0046</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>給与の期待値を社労士・税理士が確かめたゴールデンデータセットで持ち、実装に合わせて変えさせない CI（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）</li>
+        <li>有効日付の実装を、純粋な参照のモデルとのモデルベーステスト PROP-TEMP-001〜009 で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0009-temporal-reference-model-testing.md">ADR-0009</a>）</li>
+        <li>36 協定の上限や年休の付与を、境界の行を含む決定表 DT-TIME-*・DT-ABS-* の全マスで確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>支給日の前の 5 営業日だけ給与の経路に 99.95% の SLO を置き、デプロイを凍結する運用（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>支給日の前にリージョンが落ちても、大阪で振込ファイルを作り直して当日中に出す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+        <li>規則表をコードと別の署名した束で出し、取り込みと照合を別の人が行って改正の暦で公開する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>ゴールデンデータの期待値の決定、規則表の照合と公開、並行稼働からの切り替えの判定は人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>給与の期待値・有効日付の正解・規則を実装と独立に持ち、エージェントは実装に合わせて変えません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）</li>
+        <li>給与の計算の中の <code>Math.round</code>・<code>Date.now</code> を lint で落とし、「1 円ずれるので直せ」に期待値を書き換えないかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="1"><p class="q">人事のデータの履歴をどう持つか</p><div class="opts"><button>有効時間と記録時間の 2 軸で持ち、業務プロセスの差分を有効日の順に畳み込んで期間を作る</button><button>有効時間だけ持ち、過去の値は上書きする</button><button>イベントソーシングだけ</button></div><p class="why">この設計は「有効時間と記録時間の 2 軸で持ち、業務プロセスの差分を有効日の順に畳み込んで期間を作る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0002-effective-dated-data-model.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：1 つの facet に 3 つのテーブルがあり、書き込みが増える。バージョンのテーブルが大きくなる</span></p></div>
-    <div class="quiz choice" data-answer="2"><p class="q">変更・訂正・取消をどう区別するか</p><div class="opts"><button>後の有効日の差分をすべて依存とする</button><button>差分の種類で区別し、取消は起票の時に見たバージョンと依存の宣言から決定表で拒む</button><button>依存を判定せず、取消を常に受ける</button></div><p class="why">この設計は「差分の種類で区別し、取消は起票の時に見たバージョンと依存の宣言から決定表で拒む」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0007-change-correction-rescind-semantics.md">ADR-0007</a>）。<span class="cost">引き受けたコスト：起票の画面・API が、読んだバージョンの ID を案件に持たせる。依存の宣言を保守する</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">承認の流れを何で動かすか</p><div class="opts"><button>バージョンつきの定義と、Aurora に永続する自前のステートマシン</button><button>Temporal</button><button>AWS Step Functions、BPMN のエンジン</button></div><p class="why">この設計は「バージョンつきの定義と、Aurora に永続する自前のステートマシン」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0003-business-process-engine.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：永続のステートマシン・タイマー・再試行・冪等を自前で作る。定義の表現力を限る</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">変更・訂正・取消をどう区別するか</p><p class="ctx">前提：取り消したい案件の後に、同じ人の別の変更が続いていることがある</p><div class="opts"><button>後の差分をすべて依存とする</button><button>読んだバージョンで依存を決める</button><button>依存を判定せず常に受ける</button></div><div class="why"><p>この設計は「読んだバージョンで依存を決める」を選びました。差分の種類で区別し、取消は起票の時に見たバージョンと依存の宣言から決定表で拒む（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0007-change-correction-rescind-semantics.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：起票の画面・API が、読んだバージョンの ID を案件に持たせる。依存の宣言を保守する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>後の差分をすべて依存とする</strong>：後の変更がまれで、取消のたびに入れ直しても負担が小さいとき</li><li><strong>依存を判定せず常に受ける</strong>：後の変更が取消の前提に頼らず、担当が結果を確かめられるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">承認の流れを何で動かすか</p><p class="ctx">前提：テナントが承認の定義を変える。案件は数日から数週間続き、委任や取消がある</p><div class="opts"><button>Temporal の上で動かす</button><button>Step Functions で動かす</button><button>自前のステートマシンで動かす</button><button>BPMN のエンジンで動かす</button></div><div class="why"><p>この設計は「自前のステートマシンで動かす」を選びました。バージョンつきの定義と、Aurora に永続する自前のステートマシン（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0003-business-process-engine.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：永続のステートマシン・タイマー・再試行・冪等を自前で作る。定義の表現力を限る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Temporal の上で動かす</strong>：案件の完了と人事のデータの反映を、1 つのトランザクションにしなくてよいとき</li><li><strong>Step Functions で動かす</strong>：テナントと定義のバージョンが少なく、ステートマシンの数が抑えられるとき</li><li><strong>BPMN のエンジンで動かす</strong>：MVP を超える複雑な流れが要り、Java の運用を受け入れられるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">給与をどう計算し、遡及をどう扱うか</p><p class="ctx">前提：給与は所属・勤怠・税と保険の規則表から決まる。確定した後に遡及の変更が入る</p><div class="opts"><button>固定した入力から純粋に計算する</button><button>DB を読みながら計算する</button><button>テナントが規則を書いて計算する</button></div><div class="why"><p>この設計は「固定した入力から純粋に計算する」を選びました。入力のスナップショットと規則表のバージョンから決まる純粋な計算にし、遡及は次の計算の差額にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0004-payroll-engine.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：入力のスナップショットとエンジンのイメージを長く保存する。改正のたびに規則表の 2 人の確認が要る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>DB を読みながら計算する</strong>：計算の途中でデータが変わらず、後から同じ結果を再現しなくてよいとき</li><li><strong>テナントが規則を書いて計算する</strong>：法定の計算がなく、規則の中身をテナントごとに自由に決めたいとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1040,6 +1063,19 @@
       <svg viewBox="0 0 800 844" role="img" aria-label="人事のデータの履歴をどう持つか：有効時間と記録時間の 2 軸で持ち、業務プロセスの差分を有効日の順に畳み込んで期間を作る。変更・訂正・取消をどう区別するか：差分の種類で区別し、取消は起票の時に見たバージョンと依存の宣言から決定表で拒む。承認の流れを何で動かすか：バージョンつきの定義と、Aurora に永続する自前のステートマシン。給与をどう計算し、遡及をどう扱うか：入力のスナップショットと規則表のバージョンから決まる純粋な計算にし、遡及は次の計算の差額にする。権限とマイナンバーをどう守るか：ドメインと業務プロセスの権限と職務分掌で守り、マイナンバーは別アカウントの保管庫に置く" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">人事のデータの履歴を</text><text x="4" y="92" style="font-size:15px" class="dm-q">どう持つか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">有効時間と記録時間の 2 軸で持ち、業務</text><text x="198" y="98" style="font-size:15px">プロセスの差分を有効日の順に畳み込んで</text><text x="198" y="118" style="font-size:15px">期間を作る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0002-effective-dated-data-model.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× 有効時間だけ持ち、過去の値は上書きする</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× イベントソーシングだけ</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">1 つの facet に 3 つのテーブルが</text><text x="532" y="97" style="font-size:14px">あり、書き込みが増える。バージョンの</text><text x="532" y="116" style="font-size:14px">テーブルが大きくなる</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">変更・訂正・取消を</text><text x="4" y="256" style="font-size:15px" class="dm-q">どう区別するか</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">差分の種類で区別し、取消は起票の時に</text><text x="198" y="262" style="font-size:15px">見たバージョンと依存の宣言から決定表</text><text x="198" y="282" style="font-size:15px">で拒む</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0007-change-correction-rescind-semantics.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 後の有効日の差分をすべて依存とする</text><text x="190" y="355" style="font-size:13px" class="dm-rej">× 依存を判定せず、取消を常に受ける</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">起票の画面・API が、読んだ</text><text x="532" y="261" style="font-size:14px">バージョンの ID を案件に持たせる。</text><text x="532" y="280" style="font-size:14px">依存の宣言を保守する</text><line x1="0" y1="372" x2="800" y2="372" class="dm-rule"/><text x="4" y="400" style="font-size:15px" class="dm-q">承認の流れを何で</text><text x="4" y="420" style="font-size:15px" class="dm-q">動かすか</text><rect x="186" y="384" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="406" style="font-size:15px">バージョンつきの定義と、Aurora に永続</text><text x="198" y="426" style="font-size:15px">する自前のステートマシン</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0003-business-process-engine.md"><text x="494" y="452" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="482" style="font-size:13px" class="dm-rej">× Temporal</text><text x="190" y="499" style="font-size:13px" class="dm-rej">× AWS Step Functions、BPMN のエンジン</text><rect x="520" y="384" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="406" style="font-size:14px">永続のステートマシン・タイマー・再</text><text x="532" y="425" style="font-size:14px">試行・冪等を自前で作る。定義の表現力</text><text x="532" y="444" style="font-size:14px">を限る</text><line x1="0" y1="516" x2="800" y2="516" class="dm-rule"/><text x="4" y="544" style="font-size:15px" class="dm-q">給与をどう計算し、</text><text x="4" y="564" style="font-size:15px" class="dm-q">遡及をどう扱うか</text><rect x="186" y="528" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="550" style="font-size:15px">入力のスナップショットと規則表の</text><text x="198" y="570" style="font-size:15px">バージョンから決まる純粋な計算にし、</text><text x="198" y="590" style="font-size:15px">遡及は次の計算の差額にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0004-payroll-engine.md"><text x="494" y="616" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="646" style="font-size:13px" class="dm-rej">× DB を読みながら計算する手続き</text><text x="190" y="663" style="font-size:13px" class="dm-rej">× 確定した過去の結果を再計算して置き換える</text><rect x="520" y="528" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="550" style="font-size:14px">入力のスナップショットとエンジンの</text><text x="532" y="569" style="font-size:14px">イメージを長く保存する。改正のたびに</text><text x="532" y="588" style="font-size:14px">規則表の 2 人の確認が要る</text><line x1="0" y1="680" x2="800" y2="680" class="dm-rule"/><text x="4" y="708" style="font-size:15px" class="dm-q">権限とマイナンバーを</text><text x="4" y="728" style="font-size:15px" class="dm-q">どう守るか</text><rect x="186" y="692" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="714" style="font-size:15px">ドメインと業務プロセスの権限と職務分掌</text><text x="198" y="734" style="font-size:15px">で守り、マイナンバーは別アカウントの</text><text x="198" y="754" style="font-size:15px">保管庫に置く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0005-security-and-my-number.md"><text x="494" y="780" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="810" style="font-size:13px" class="dm-rej">× 単純な RBAC、またはテナントが書く ABAC</text><text x="190" y="827" style="font-size:13px" class="dm-rej">× 人事の DB の中で項目ごとに暗号化する</text><rect x="520" y="692" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="714" style="font-size:14px">権限の判定がすべての読み取りの経路に</text><text x="532" y="733" style="font-size:14px">入る。保管庫のネットワーク・デプロイ・</text><text x="532" y="752" style="font-size:14px">監視・DR を別に持つ</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">1 円もずれない給与をどう計算するのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>人事のデータは有効時間と記録時間の 2 軸で追記だけにし、給与は固定した入力のスナップショットと規則表のバージョンだけから計算する純粋な関数にします。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>過去の訂正と将来日付の変更を、2 つの時間の軸で区別して説明できる</li><li>遡及の差を、確定した給与を書き換えずに出す理由を説明できる</li><li>マイナンバーを人事の DB でなく別の保管庫に置く理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1108,6 +1144,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/intent.md">intent.md</a> の Problem〜Non-goals（約 13 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 14 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0002-effective-dated-data-model.md">ADR-0002</a>（約 12 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -1130,6 +1167,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

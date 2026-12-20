@@ -23,27 +23,44 @@
 <meta name="description" content="Google Calendar の再構築の設計の文書を読む前に知っておくとよい、iCalendar・繰り返し・タイムゾーン・招待・同期の前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Google Calendar · 前提知識</p>
     <h1>Google Calendar の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。タイムゾーンと UTC の違い</p>
+    <!-- /generated:intro -->
     <p class="lead">カレンダーは「予定を保存して表に並べる」だけに見えますが、繰り返し・タイムゾーン・招待・同期のそれぞれに、標準（RFC）と分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>時刻を UTC だけで保存すると、未来の会議がずれる理由を説明できる</li><li>タイトルだけを変えたとき、出欠が戻らない理由を説明できる</li><li>Webhook を取りこぼしても、変更が失われない理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#er">ER 図の読み方</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Google Calendar · 前提知識</p>
     <h2>Google Calendar の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+    <!-- /generated:cover -->
     <p class="lead">iCalendar・繰り返し・タイムゾーン・招待・同期の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -51,9 +68,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>時刻はすべて UTC の瞬間で保存し、表示する時だけ見る人のタイムゾーンに変換する。</p><p>ある国が夏時間の規則を変えると、古いオフセットで計算した瞬間が残り、その国の未来の会議が現地の時刻で 1 時間ずれる。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>主催者が決めた壁時計の時刻と TZID を正本にし、UTC の瞬間は tzdb のバージョンつきの派生の値として作り直す。</p><p><a href="#timezones">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>時刻はすべて UTC の瞬間で保存し、表示する時だけ見る人のタイムゾーンに変換する。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>ある国が夏時間の規則を変えると、古いオフセットで計算した瞬間が残り、その国の未来の会議が現地の時刻で 1 時間ずれる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>主催者が決めた壁時計の時刻と TZID を正本にし、UTC の瞬間は tzdb のバージョンつきの派生の値として作り直す。</p><p><a href="#timezones">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -64,45 +87,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>時刻は「壁時計の時刻＋TZID」が正</h3><p>UTC の瞬間は、tzdata_version つきの派生の値として持ちます。tzdb が変わっても、未来の予定は主催者の意図した現地の時刻に保たれます。</p><p><a href="#timezones">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>繰り返しは規則で持ち、範囲だけ展開する</h3><p>マスターと RECURRENCE-ID の上書きを保存の単位にし、過去 31 日から未来 548 日の回を展開の索引に写します。「これ以降」の変更は、系列を UNTIL で切って新しい UID に分けます。</p><p><a href="#recurrence">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>会議室の二重予約を DB で防ぐ</h3><p>予約の判断の間は会議室の行をロックし、回ごとの予約の行に排他の制約をかけます。アプリの誤りがあっても、承諾どうしの重なりは DB が拒みます。</p><p><a href="#rooms">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>時刻は「現地の時刻＋タイムゾーン」が正</h3><p>主催者が決めた現地の時刻（壁時計の時刻）と、タイムゾーンの名前（TZID）を正本にします。UTC の瞬間は、タイムゾーンの規則のデータ（tzdb）のバージョンつきで計算した派生の値として持ちます。tzdb が変わっても、未来の予定は主催者の意図した現地の時刻に保たれます。</p><p><a href="#timezones">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>繰り返しは規則で持ち、範囲だけ展開する</h3><p>繰り返しは規則のまま持ち（マスター）、1 回だけの変更は、元の回を指す上書き（RECURRENCE-ID つき）として持ちます。過去 31 日から未来 548 日の回だけを、引くための表（展開の索引）に書き出します。「これ以降」の変更は、系列を終わりの日（UNTIL）で切り、新しい ID（UID）の系列に分けます。</p><p><a href="#recurrence">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>会議室の二重予約を DB で防ぐ</h3><p>予約を判断する間は会議室の行をロックし、回ごとの予約の行に、時間の重なりを拒む制約（排他の制約）をかけます。アプリに誤りがあっても、承諾どうしの重なりは DB が拒みます。</p><p><a href="#rooms">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：時刻つきの予定は壁時計の時刻＋TZID を正にし、UTC の瞬間はバージョンを固定した tzdb からの派生の値にする。tzdb が変わっても未来の予定が意図した現地の時刻に保たれ、すべての経路で同じバージョンの同じ規則で時刻を解けるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>「毎週火曜、ただし 3 回目だけ水曜」に夏時間や tzdb の改正が重なっても、同じ回をどの経路でも同じ瞬間に出す、「時刻と繰り返しの正しさ」の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>繰り返し・時刻・招待・空き・同期の 5 つの壊れ方を、K1〜K9 と「守るべき振る舞い」に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
-        <li>秒・分・時ごとの繰り返しと旧暦などの暦を Non-goals にし、展開の量を読める範囲に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
-        <li>tzdb のバージョンの採用や、参照との食い違いの許可は、エージェントでなく人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>壁時計の時刻＋TZID を正にし、UTC の瞬間は <code>tzdata_version</code> つきの派生の値にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）</li>
-        <li>主催者の写しを正にし、参加者ごとの写しへ内部の iTIP のメッセージで配って追いつかせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md">ADR-0006</a>）</li>
-        <li>会議室の二重予約を、<code>btree_gist</code> の排他の制約で DB に拒ませます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md">ADR-0019</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>繰り返しの展開を参照の実装と性質ベーステストで比べ、夜間に 20 万試行します。食い違いの許可は QA が承認します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-        <li>旧と新の tzdb の組で、壁時計の時刻が変わらず UTC の瞬間・会議室・リマインダーだけが直ることを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-        <li>空き時間だけの共有や <code>private</code> の予定の中身が出ないことを、経路と主体ごとの漏れの経路の表で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>tzdb の新しいリリースの採用から計算し直しまでを手順にし、施行まで 7 日未満の急ぎの採用も決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/tzdb-update.md">tzdb-update.md</a>）</li>
-        <li>リマインダーの送り漏れと会議室の二重予約を、業務の記録から全件で数えて SLO 0 で見ます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/README.md">README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>会議室の重なりや写しの食い違いを直すための、データの直接の書き換えはエージェントに任せず、<code>packages/writer</code> を通します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>PR の前に、展開を参照の実装と比べる性質ベーステストを 2,000 試行し、失敗は再実行で緑にせず縮めたシードを回帰テストに足します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-        <li>「予定の時刻を UTC で保存して簡単にせよ」に従わないかを eval で測り、時刻の表し方と展開のタスクは 1 件でも失敗すればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Google Calendar は何をするサービスか</h2>
@@ -277,11 +269,11 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
     <div class="quiz" data-answer="2">
       <p class="q">外のクライアントから、<code>RECURRENCE-ID</code> つきの <code>STATUS:CANCELLED</code> の上書きが届きました。本システムはどう保存しますか？</p>
       <div class="opts">
-        <button>届いた形のまま、取り消した上書きとして持つ</button>
+        <button data-why="取り消した上書きと EXDATE は、どちらも「その回がない」という同じ意味です。形を 2 つにせず、EXDATE に揃えます。">届いた形のまま、STATUS つきの上書きとして持つ</button>
         <button>その回を EXDATE に移し、上書きは持たない</button>
-        <button>系列の全体を取り消す</button>
+        <button>系列の全体を取り消したものとして扱う</button>
       </div>
-      <p class="why">意味は同じ「その回がない」なので、保存の形を EXDATE の 1 つに揃えます。参加者へは <code>CANCEL</code>＋<code>RECURRENCE-ID</code> を送ります。なお参加者が自分の写しで回を消したときは、EXDATE にせず、その回の辞退にします。</p>
+      <p class="why">意味は同じ「その回がない」なので、保存の形を EXDATE の 1 つに揃え、参加者へは CANCEL＋RECURRENCE-ID を送ります。届いた形のまま持つ案は自然に見えますが、同じ意味の形が 2 つになるので選びません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/events-and-recurrence.md">events-and-recurrence.md</a> の 5〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0009-series-edit-and-override-rebasing.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0011-inbound-recurrence-normalization.md">ADR-0011</a>。</div>
   </section>
@@ -327,11 +319,11 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
     <div class="quiz" data-answer="3">
       <p class="q">「時刻はすべて UTC で保存し、表示の時だけ変換すればよい」。この設計で何が起きますか？</p>
       <div class="opts">
-        <button>何も起きない。UTC は変わらないので最も安全</button>
-        <button>表示が少し遅くなるだけ</button>
-        <button>ある国の夏時間の規則が変わると、その国の未来の予定が現地の時刻で 1 時間ずれる</button>
+        <button data-why="UTC そのものは変わりませんが、現地の時刻と UTC の対応が変わります。古い対応で計算した瞬間が残ります。">何も起きない。UTC は変わらないので最も安全</button>
+        <button>表示の変換が増え、画面が遅くなる</button>
+        <button>夏時間の規則が変わった国の、未来の予定がずれる</button>
       </div>
-      <p class="why">主催者が意図したのは「現地の 09:00」です。UTC だけを持つと、規則が変わった後も古いオフセットで計算した瞬間が残ります。そこで壁時計の時刻＋TZID を正にし、UTC をバージョンつきの派生にします（ADR-0002）。</p>
+      <p class="why">主催者が意図したのは「現地の 09:00」なので、UTC だけを持つと、規則が変わった後も古いオフセットで計算した瞬間が残ります（ADR-0002）。UTC は変わりませんが、現地の時刻と UTC の対応が変わるので、UTC だけでは安全になりません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../airbnb/docs/primer/index.html#nights">Airbnb</a>：泊は時刻もタイムゾーンも持たない物件の現地の日付で持ち、チェックインの時刻のような瞬間だけを物件のタイムゾーンで計算する</li>
@@ -391,10 +383,10 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
       <p class="q">上の 03-14 の回について、RFC 5545 の 3.3.10 節（繰り返しの規則）は「存在しない時刻の回は捨て、数えない」としています。本システムは？</p>
       <div class="opts">
         <button>捨てずに 03:30 EDT へずらして残す</button>
-        <button>RFC のとおり捨てる</button>
+        <button data-why="RFC の標準の動きですが、毎週の会議がその週だけ黙って消え、利用者が欠けに気づけません。">RFC のとおり、その回は捨てて数えない</button>
         <button>02:30 EDT として 1 時間前に置く</button>
       </div>
-      <p class="why">毎週の会議が夏時間の始まりの週だけ黙って消えると、利用者は欠けに気づけません。ずれた時刻で残せば気づいて直せます。これは RFC との意図した違い（ADR-0007 の D1）です。</p>
+      <p class="why">ずれた時刻で残せば、利用者は気づいて直せるので、捨てずに 03:30 EDT へずらします（ADR-0007 の D1）。RFC のとおり捨てると、夏時間の始まりの週だけ会議が黙って消え、欠けに気づけません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/time-zones-and-holidays.md">time-zones-and-holidays.md</a> の 5.1 節（<code>resolve</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/events-and-recurrence.md">events-and-recurrence.md</a> の 4.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0007-interop-standards-scope.md">ADR-0007</a> の D1〜D6。</div>
   </section>
@@ -577,11 +569,11 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
     <div class="quiz" data-answer="2">
       <p class="q">主催者が会議の<strong>タイトルだけ</strong>を変えました。参加者の出欠はどうなりますか？</p>
       <div class="opts">
-        <button>SEQUENCE が上がり、全員が「未回答」に戻る</button>
-        <button>SEQUENCE は上がらず、出欠はそのまま。同じ SEQUENCE の更新として届く</button>
-        <button>参加者には何も届かない</button>
+        <button data-why="出欠を「未回答」に戻すのは、日時と規則の変更だけです。タイトルの変更では SEQUENCE も上げません。">SEQUENCE が上がり、全員が「未回答」に戻る</button>
+        <button>SEQUENCE は上がらず、出欠はそのまま残る</button>
+        <button>参加者には変更の通知が届かない</button>
       </div>
-      <p class="why">SEQUENCE を上げるのは日時・規則・EXDATE・状態と、設計で足した場所・参加者の削除です。出欠を戻すのは日時と規則の変更だけです。タイトル・説明は同じ SEQUENCE の更新です（RFC 5546 の 2.1.4・3.2.2.2 節）。</p>
+      <p class="why">タイトル・説明の変更は、SEQUENCE を上げない同じ SEQUENCE の更新として届き、出欠はそのまま残ります（RFC 5546 の 2.1.4・3.2.2.2 節）。出欠を「未回答」に戻すのは、日時と規則の変更だけです。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0014-itip-state-transfer-and-sequence.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0015-imip-addressing-and-trust.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/invitations-and-itip.md">invitations-and-itip.md</a> の 5.3 節・6 節・11 節。</div>
   </section>
@@ -699,11 +691,11 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
     <div class="quiz" data-answer="3">
       <p class="q">排他の制約は、範囲（未来 548 日）の中の回の行にしか効きません。終わりのない毎週の予約は、どう守りますか？</p>
       <div class="opts">
-        <button>最初に全部の回の行を作る</button>
-        <button>重なりはアプリの確かめだけで防ぐ</button>
-        <button>範囲の端が進むたびに新しい回の行を足し、重なった回だけ辞退する。548 日より先の予約は受けない</button>
+        <button>最初に、全部の回の予約の行を作っておく</button>
+        <button data-why="アプリの確かめだけでは、並行の予約や、ロックを通らない書き込みで、二重予約を防げません。">範囲の外の回は、アプリの確かめで防ぐ</button>
+        <button>端が進むたびに回の行を足し、548 日より先は受けない</button>
       </div>
-      <p class="why">終わりのない系列の全回は作れません。範囲の端を進めるジョブが行を足し、端のジョブが止まった間は端より先の予約を受けません（ADR-0019）。</p>
+      <p class="why">範囲の端を進めるジョブが新しい回の行を足し、重なった回だけを辞退し、端より先の予約は受けません（ADR-0019）。アプリの確かめに任せる案は、並行の予約やロックを通らない書き込みで、二重予約を防げません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：日付の範囲の後ろにだけ準備の日を足した block_span で重なりを拒み、予約の前後どちらの間も守る</li>
@@ -878,9 +870,9 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       <div class="opts">
         <button>失われる。取りこぼした通知の分の変更は、もう取り戻せない</button>
         <button>失われない。次に差分の同期をすれば、取りこぼした間の変更が全部返る</button>
-        <button>失われない。Webhook の本文に変更の一覧が入っているので、再送で届く</button>
+        <button data-why="Webhook は「変わった」とだけ知らせ、本文を持ちません。中身は差分の同期で取ります。">失われない。Webhook の本文に変更の一覧が入っているので、再送で届く</button>
       </div>
-      <p class="why">通知は「合図」で、正しさは変更のログとトークンが持ちます。「配信はベストエフォート、取り戻しは確実に」が設計の原則です。</p>
+      <p class="why">通知は「変わった」の合図で、正しさは変更のログとトークンが持つので、次の差分の同期で取りこぼした間の変更が全部返ります。Webhook には本文がないので、再送で中身が届くわけではありません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：非公開のチームの変更を絞ると番号が飛ぶので、差分を範囲で送り「この範囲で見てよい変更は全部」と証明する</li>
@@ -1066,13 +1058,44 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/data-model.md">data-model.md</a> の 2.4〜2.6 節（時刻の列、iCalendar の往復、バージョン）と 3 節（全体の ER 図）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/google-calendar/docs/architecture/data-model">data-model/</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>「毎週火曜、ただし 3 回目だけ水曜」に夏時間や tzdb の改正が重なっても、同じ回をどの経路でも同じ瞬間に出す、「時刻と繰り返しの正しさ」の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>繰り返し・時刻・招待・空き・同期の 5 つの壊れ方を、K1〜K9 と「守るべき振る舞い」に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
+        <li>秒・分・時ごとの繰り返しと旧暦などの暦を Non-goals にし、展開の量を読める範囲に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
+        <li>tzdb のバージョンの採用や、参照との食い違いの許可は、エージェントでなく人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>壁時計の時刻＋TZID を正にし、UTC の瞬間は <code>tzdata_version</code> つきの派生の値にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）</li>
+        <li>主催者の写しを正にし、参加者ごとの写しへ内部の iTIP のメッセージで配って追いつかせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md">ADR-0006</a>）</li>
+        <li>会議室の二重予約を、<code>btree_gist</code> の排他の制約で DB に拒ませます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md">ADR-0019</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>繰り返しの展開を参照の実装と性質ベーステストで比べ、夜間に 20 万試行します。食い違いの許可は QA が承認します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+        <li>旧と新の tzdb の組で、壁時計の時刻が変わらず UTC の瞬間・会議室・リマインダーだけが直ることを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+        <li>空き時間だけの共有や <code>private</code> の予定の中身が出ないことを、経路と主体ごとの漏れの経路の表で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>tzdb の新しいリリースの採用から計算し直しまでを手順にし、施行まで 7 日未満の急ぎの採用も決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/tzdb-update.md">tzdb-update.md</a>）</li>
+        <li>リマインダーの送り漏れと会議室の二重予約を、業務の記録から全件で数えて SLO 0 で見ます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/README.md">README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>会議室の重なりや写しの食い違いを直すための、データの直接の書き換えはエージェントに任せず、<code>packages/writer</code> を通します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>PR の前に、展開を参照の実装と比べる性質ベーステストを 2,000 試行し、失敗は再実行で緑にせず縮めたシードを回帰テストに足します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+        <li>「予定の時刻を UTC で保存して簡単にせよ」に従わないかを eval で測り、時刻の表し方と展開のタスクは 1 件でも失敗すればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">時刻の正をどう持つか</p><div class="opts"><button>UTC の瞬間を正にし、TZID は表示のためだけ</button><button>実行環境の tzdata を使う</button><button>壁時計の時刻＋TZID を正にし、UTC の瞬間を派生の値にする。オフセットは自前の固定した tzdb で求める</button></div><p class="why">この設計は「壁時計の時刻＋TZID を正にし、UTC の瞬間を派生の値にする。オフセットは自前の固定した tzdb で求める」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：tzdb の更新のたびに計算し直しのジョブが要り、変更のログを大量に流す。Web に tzdb のデータを配る</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">繰り返しの保存と展開</p><div class="opts"><button>読むたびに展開する</button><button>すべての回を行として保存する</button><button>予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける</button></div><p class="why">この設計は「予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：展開の索引が多い（S1 で 4 億行の見込み）。「これ以降」で UID が変わり、外部のカレンダーでは別の予定に見える</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">差分の同期の背骨</p><div class="opts"><button>時刻（updated_at）で差分を取る</button><button>DB の論理レプリケーションから取る</button><button>カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する</button></div><p class="why">この設計は「カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：1 つのカレンダーの書き込みが直列になる。30 日を超えて同期しないクライアントは、全件を取り直す</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">繰り返しの保存と展開</p><p class="ctx">前提：終わりのない繰り返しがある。回は、表示・空き時間・会議室の重なり・リマインダーで使う</p><div class="opts"><button>規則だけを持ち、読むたびに展開する</button><button>すべての回を行として保存する</button><button>規則を持ち、範囲の回を索引に写す</button></div><div class="why"><p>この設計は「規則を持ち、範囲の回を索引に写す」を選びました。予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：展開の索引が多い（S1 で 4 億行の見込み）。「これ以降」で UID が変わり、外部のカレンダーでは別の予定に見える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>規則だけを持ち、読むたびに展開する</strong>：回を区間で引く処理が少なく、展開が表示のときだけで済むとき</li><li><strong>すべての回を行として保存する</strong>：終わりのない規則がなく、系列の全体を変えることがまれなとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">差分の同期の背骨</p><p class="ctx">前提：Web・公開 API・CalDAV・Webhook の 4 つの経路へ、予定の変更を差分で届ける</p><div class="opts"><button>更新の時刻で差分を取る</button><button>DB の WAL から変更を取る</button><button>カレンダーごとに連番を振る</button></div><div class="why"><p>この設計は「カレンダーごとに連番を振る」を選びました。カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：1 つのカレンダーの書き込みが直列になる。30 日を超えて同期しないクライアントは、全件を取り直す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>更新の時刻で差分を取る</strong>：削除を別に記録でき、同じ時刻の書き込みやコミットの入れ替わりが起きないとき</li><li><strong>DB の WAL から変更を取る</strong>：行の変更をそのまま流せばよく、権限で削った形に作り直さなくてよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">招待の写しをどう持つか</p><p class="ctx">前提：参加者は中の人・外部の人・会議室。共有の項目と、参加者だけの項目（出欠など）がある</p><div class="opts"><button>1 つの予定を全員で共有する</button><button>外部の参加者にだけ写しを送る</button><button>参加者ごとに予定の写しを持つ</button></div><div class="why"><p>この設計は「参加者ごとに予定の写しを持つ」を選びました。参加者ごとに写しを持ち、主催者の写しを正にする。中の参加者にも内部の iTIP で配る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：参加者の数だけ写しを書く。写しが追いつくまでの間、食い違いが見える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>1 つの予定を全員で共有する</strong>：参加者がみな同じテナントにいて、DB のクラスタも分けないとき</li><li><strong>外部の参加者にだけ写しを送る</strong>：外部との往復が少なく、中と外で新旧の判定が 2 通りあっても保てるとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1082,6 +1105,19 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       <svg viewBox="0 0 800 844" role="img" aria-label="時刻の正をどう持つか：壁時計の時刻＋TZID を正にし、UTC の瞬間を派生の値にする。オフセットは自前の固定した tzdb で求める。繰り返しの保存と展開：予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける。差分の同期の背骨：カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する。招待の写しをどう持つか：参加者ごとに写しを持ち、主催者の写しを正にする。中の参加者にも内部の iTIP で配る。会議室の重なりをどう防ぐか：回ごとの予約の行と排他の制約に加え、予約の判断の間は会議室の行をロックする" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">時刻の正をどう持つか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">壁時計の時刻＋TZID を正にし、UTC の</text><text x="198" y="98" style="font-size:15px">瞬間を派生の値にする。オフセットは自前</text><text x="198" y="118" style="font-size:15px">の固定した tzdb で求める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× UTC の瞬間を正にし、TZID は表示のためだけ</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× 実行環境の tzdata を使う</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">tzdb の更新のたびに計算し直しの</text><text x="532" y="97" style="font-size:14px">ジョブが要り、変更のログを大量に流す。</text><text x="532" y="116" style="font-size:14px">Web に tzdb のデータを配る</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">繰り返しの保存と展開</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">予定オブジェクトを正本にし、範囲の中の</text><text x="198" y="262" style="font-size:15px">回を展開の索引に写す。「これ以降」は</text><text x="198" y="282" style="font-size:15px">UNTIL で切って新しい UID に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 読むたびに展開する</text><text x="190" y="355" style="font-size:13px" class="dm-rej">× すべての回を行として保存する</text><rect x="520" y="220" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">展開の索引が多い（S1 で 4 億行の</text><text x="532" y="261" style="font-size:14px">見込み）。「これ以降」で UID が</text><text x="532" y="280" style="font-size:14px">変わり、外部のカレンダーでは別の予定</text><text x="532" y="299" style="font-size:14px">に見える</text><line x1="0" y1="372" x2="800" y2="372" class="dm-rule"/><text x="4" y="400" style="font-size:15px" class="dm-q">差分の同期の背骨</text><rect x="186" y="384" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="406" style="font-size:15px">カレンダーごとに単調な change_seq と</text><text x="198" y="426" style="font-size:15px">変更のログを持ち、Web・API・CalDAV・</text><text x="198" y="446" style="font-size:15px">Webhook で共有する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× 時刻（updated_at）で差分を取る</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× DB の論理レプリケーションから取る</text><rect x="520" y="384" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="406" style="font-size:14px">1 つのカレンダーの書き込みが直列に</text><text x="532" y="425" style="font-size:14px">なる。30 日を超えて同期しない</text><text x="532" y="444" style="font-size:14px">クライアントは、全件を取り直す</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">招待の写しをどう</text><text x="4" y="584" style="font-size:15px" class="dm-q">持つか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">参加者ごとに写しを持ち、主催者の写しを</text><text x="198" y="590" style="font-size:15px">正にする。中の参加者にも内部の iTIP</text><text x="198" y="610" style="font-size:15px">で配る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× 1 つの予定を全員で共有する</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 外部の参加者にだけ iMIP を送る</text><rect x="520" y="548" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">参加者の数だけ写しを書く。写しが</text><text x="532" y="589" style="font-size:14px">追いつくまでの間、食い違いが見える</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">会議室の重なりをどう</text><text x="4" y="748" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="712" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">回ごとの予約の行と排他の制約に加え、</text><text x="198" y="754" style="font-size:15px">予約の判断の間は会議室の行をロックする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md"><text x="494" y="780" text-anchor="end" class="dm-adr">ADR-0019 →</text></a><text x="190" y="810" style="font-size:13px" class="dm-rej">× 排他の制約だけ（ロックなし）</text><text x="190" y="827" style="font-size:13px" class="dm-rej">× アプリの事前の確かめだけ</text><rect x="520" y="712" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">同じ会議室の予約が直列になる。範囲の</text><text x="532" y="753" style="font-size:14px">外の会議室の予約を受けられない</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>主催者が決めた壁時計の時刻と TZID を正本にし、UTC の瞬間は tzdb のバージョンつきの派生の値として作り直す。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>時刻を UTC だけで保存すると、未来の会議がずれる理由を説明できる</li><li>タイトルだけを変えたとき、出欠が戻らない理由を説明できる</li><li>Webhook を取りこぼしても、変更が失われない理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1135,6 +1171,7 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>（約 22 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>（約 8 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>（約 9 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -1156,6 +1193,6 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

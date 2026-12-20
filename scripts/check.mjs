@@ -103,6 +103,24 @@ for (const f of html) {
   }
 }
 
+// 4a'. Quiz options give no hint by their length (docs/primer/AUTHORING.md「確認の問い」).
+for (const f of html.filter((x) => /(^|\/)docs\/primer\/index\.html$/.test(x))) {
+  const text = read(f);
+  let n = 0;
+  let longest = 0;
+  for (const m of text.matchAll(/<div class="quiz" data-answer="(\d)">([\s\S]*?)<\/div>\s*<(?:p|div) class="why">/g)) {
+    const opts = [...m[2].matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((x) => [...x[1].replace(/<[^>]+>/g, '').trim()].length);
+    if (!opts.length) continue;
+    n++;
+    const max = Math.max(...opts);
+    const ratio = max / Math.min(...opts);
+    if (ratio > 2) problems.push(`${f}:${lineOf(text, m.index)}: quiz options differ too much in length (x${ratio.toFixed(1)}, max 2)`);
+    const a = Number(m[1]) - 1;
+    if (opts[a] === max && opts.filter((o) => o === max).length === 1) longest++;
+  }
+  if (n >= 3 && longest > Math.ceil(n / 2)) problems.push(`${f}:1: the right answer is the longest option in ${longest} of ${n} quizzes (at most half)`);
+}
+
 // 4a. Share images of the primers follow their inputs (scripts/og.mjs).
 if (!only || html.length) problems.push(...ogProblems());
 

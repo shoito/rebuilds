@@ -22,22 +22,27 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="前提知識の資料の用語集を、題材をまたいで 1 つにまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261220b">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
-  .page .source { color: var(--muted); font-size: .85em; margin: .6em 0 0; }
+  .page .source { color: var(--muted); font-size: .85em; margin: 3em 0 0; padding-top: 1em; border-top: 1px solid var(--border); }
+  .page .page-lead { color: var(--muted); margin: .4em 0 0; max-width: 42em; }
+  .page .page-toc { margin: 1em 0 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: .9em; }
+  .page .page-toc ol { margin: .3em 0 0; padding-left: 1.4em; columns: 2 16em; }
+  .page a.gh::after { content: " ↗"; font-size: .8em; color: var(--muted); }
   .page h2 { font-size: 1.3em; margin: 1.8em 0 .7em; padding-bottom: .35em; border-bottom: 2px solid var(--accent); color: var(--accent-strong); }
   /* Keep cells readable on phones; the table scrolls sideways instead (primer.css). */
   .page table th, .page table td { min-width: 9em; overflow-wrap: break-word; }
 </style>
 </head>
 <body>
+<a class="skip" href="#page">本文へ移る</a>
 <header class="bar">
-  <a class="home" href="../../index.html">← <span>題材の一覧</span></a>
+  <a class="home" href="../../index.html" aria-label="題材の一覧へ戻る">← <span>題材の一覧</span></a>
   <div class="title">用語の索引</div>
 </header>
-<main class="page">
+<main class="page" id="page">
 <style>
   .filter { position: sticky; top: 56px; z-index: 10; background: var(--bg); padding: 8px 0 10px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
   .filter input { width: 100%; font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
@@ -48,9 +53,10 @@
   .entry .term { font-weight: 700; color: var(--accent-strong); }
   .entry ul { list-style: none; margin: 0; padding: 0; }
   .entry li + li { margin-top: .4em; }
-  .entry .subj { display: inline-block; min-width: 7em; margin-right: .6em; font-size: .85em; font-weight: 700; }
+  .entry li { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 0 .6em; }
+  .entry .subj { font-size: .85em; font-weight: 700; }
   .entry .def { color: var(--muted); }
-  @media (max-width: 560px) { .entry { grid-template-columns: minmax(0, 1fr); } .entry .subj { display: block; min-width: 0; } }
+  @media (max-width: 560px) { .entry { grid-template-columns: minmax(0, 1fr); } .entry li { grid-template-columns: minmax(0, 1fr); } }
 </style>
 <header class="hero">
   <h1>用語の索引</h1>
@@ -59,7 +65,7 @@
 </header>
 <div class="filter">
   <input id="q" type="search" placeholder="用語や説明で絞り込む" aria-label="用語や説明で絞り込む" autocomplete="off">
-  <p class="count" id="count" aria-live="polite">968 語（24 の資料：共通の前提知識と 23 題材）</p>
+  <p class="count" id="count" aria-live="polite">970 語（24 の資料：共通の前提知識と 23 題材）</p>
 </div>
 <div id="list">
 <div class="entry"><div class="term">2-gram</div><ul><li><a class="subj" href="../../systems/mercari/docs/primer/index.html#g-bigram">メルカリ</a><span class="def">文字列を 2 文字ずつずらして切った断片。辞書に頼らず部分の一致を拾える。</span></li></ul></div>
@@ -375,7 +381,7 @@
 <div class="entry"><div class="term">T&amp;amp;S</div><ul><li><a class="subj" href="../../systems/airbnb/docs/primer/index.html#g-ts">Airbnb</a><span class="def">Trust &amp; Safety。詐欺・偽のリスティング・危険な滞在・差別から利用者を守る仕事と仕組み。検出・審査・措置・異議からなる。</span></li><li><a class="subj" href="../../systems/x/docs/primer/index.html#g-ts">X</a><span class="def">Trust &amp; Safety。プラットフォームの安全と信頼を守る仕事と仕組み。モデレーション、スパム対策、法令の対応を含む。</span></li><li><a class="subj" href="../../systems/mercari/docs/primer/index.html#g-ts">メルカリ</a><span class="def">Trust &amp; Safety。偽物・禁止の品・詐欺・嫌がらせから利用者を守る仕事と仕組み。検出・審査・措置・異議からなる。</span></li></ul></div>
 <div class="entry"><div class="term">text slice</div><ul><li><a class="subj" href="../../systems/notion/docs/primer/index.html#g-textslice">Notion</a><span class="def">ブロックのテキストの、文字の ID の範囲。分割・結合で範囲ごと別のブロックへ移す。本家の考え方に倣った。</span></li></ul></div>
 <div class="entry"><div class="term">tid</div><ul><li><a class="subj" href="../../systems/x/docs/primer/index.html#g-tid">X</a><span class="def">この設計の 64 ビットの ID。ミリ秒の時刻・生成器の番号・連番からなり、ID の大小がおおむね作られた順になる。</span></li></ul></div>
-<div class="entry"><div class="term">TLB</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-tlb">UNIX 系 OS</a><span class="def">番地の変換の結果を溜める CPU の中のキャッシュ。写しを外したら消す必要がある。</span></li></ul></div>
+<div class="entry"><div class="term">TLB</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-tlb">UNIX 系 OS</a><span class="def">番地（address）の変換の結果を溜める CPU の中のキャッシュ。写し（mapping）を外したら消す必要がある。</span></li></ul></div>
 <div class="entry"><div class="term">TLS-RPT</div><ul><li><a class="subj" href="../../systems/gmail/docs/primer/index.html#g-tls-rpt">Gmail</a><span class="def">送り手が TLS の失敗を受け手のドメインへ日ごとに報告する仕組み（RFC 8460）。</span></li></ul></div>
 <div class="entry"><div class="term">tombstone</div><ul><li><a class="subj" href="../../systems/slack/docs/primer/index.html#g-tombstone">Slack</a><span class="def">「削除済み」の印だけを残し、中身を消した行。順序や一意性を保つために使う。</span></li></ul></div>
 <div class="entry"><div class="term">TOTP</div><ul><li><a class="subj" href="../../systems/auth0/docs/primer/index.html#g-totp">Auth0</a><span class="def">Time-based One-Time Password（RFC 6238）。共有した種と時刻から、30 秒ごとに 6 桁のコードを作る。</span></li></ul></div>
@@ -480,7 +486,7 @@
 <div class="entry"><div class="term">ゴールデンデータセット</div><ul><li><a class="subj" href="../../systems/workday/docs/primer/index.html#g-golden">Workday</a><span class="def">合成の従業員と、社労士・税理士が確かめた期待値の組。CI で全件の一致を求める。</span></li></ul></div>
 <div class="entry"><div class="term">コールドウォレット</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-cold">Coinbase</a><span class="def">鍵をネットワークにつながない機器に置くウォレット。署名は儀式で行う。</span></li></ul></div>
 <div class="entry"><div class="term">コネクタ</div><ul><li><a class="subj" href="../../systems/stripe/docs/primer/index.html#g-connector">Stripe</a><span class="def">決済代行・アクワイアラ・収納代行・銀行ごとの差を吸収する、このシステムの部品。共通の操作と「能力」を持つ。</span></li></ul></div>
-<div class="entry"><div class="term">コピーオンライト</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-cow">UNIX 系 OS</a><span class="def">fork でページを写さずに共有し、どちらかが書いたときに初めて写す方式。</span></li></ul></div>
+<div class="entry"><div class="term">コピーオンライト（copy-on-write）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-cow">UNIX 系 OS</a><span class="def">fork でページを写さず（copy せず）に共有し、どちらかが書いたときに初めて写す方式。</span></li></ul></div>
 <div class="entry"><div class="term">コマンドメニュー</div><ul><li><a class="subj" href="../../systems/linear/docs/primer/index.html#g-cmdk">Linear</a><span class="def"><code>Cmd/Ctrl+K</code> で開く、名前で操作を探して実行する入力欄。</span></li></ul></div>
 <div class="entry"><div class="term">ゴミ箱</div><ul><li><a class="subj" href="../../systems/linear/docs/primer/index.html#g-trash">Linear</a><span class="def">削除したイシューを 30 日置く場所。アーカイブと <code>trashed_at</code> の組で表し、期限の後に本当に消す。</span></li></ul></div>
 <div class="entry"><div class="term">コンステレーション</div><ul><li><a class="subj" href="../../systems/youtube/docs/primer/index.html#g-constellation">YouTube</a><span class="def">スペクトログラムの山の配置を星座に見立てた呼び名。山の組をハッシュにする。</span></li></ul></div>
@@ -498,7 +504,7 @@
 <div class="entry"><div class="term">シャーディング</div><ul><li><a class="subj" href="../../systems/notion/docs/primer/index.html#g-shard">Notion</a><span class="def">データを鍵で分け、複数の DB に分けて持つこと。分けた 1 つをシャードと呼ぶ。</span></li></ul></div>
 <div class="entry"><div class="term">ジャーナル</div><ul><li><a class="subj" href="../../systems/dropbox/docs/primer/index.html#g-journal">Dropbox</a><span class="def">名前空間の操作を <code>ns_seq</code> の順に書いた追記だけの表（<code>ns_journal</code>）。差分の取得の元になる。</span></li><li><a class="subj" href="../../systems/figma/docs/primer/index.html#g-journal">Figma</a><span class="def">チェックポイントより後に確定した変更の追記のログ。DynamoDB に置く。</span></li><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-journal">UNIX 系 OS</a><span class="def">本来の場所に書く前に、変更を先に書いておく区画。電源断の後に再生して整合を取り戻す。</span></li></ul></div>
 <div class="entry"><div class="term">シャッフルシャーディング</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-shuffle">Datadog</a><span class="def">テナントごとに、全体からハッシュで選んだ少数の資源の組を割り当てる方式。組が全部重なるテナントはほとんどない。</span></li></ul></div>
-<div class="entry"><div class="term">ジョブの制御</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-job">UNIX 系 OS</a><span class="def">シェルが、プロセスグループを止める・続ける・前面と背面を切り替える仕組み（<code>^Z</code>・<code>fg</code>・<code>bg</code>）。</span></li></ul></div>
+<div class="entry"><div class="term">ジョブの制御（job control）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-job">UNIX 系 OS</a><span class="def">シェルが、プロセスグループを止める・続ける・前面と背面を切り替える仕組み（<code>^Z</code>・<code>fg</code>・<code>bg</code>）。</span></li></ul></div>
 <div class="entry"><div class="term">スーパーブロック</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-superblock">UNIX 系 OS</a><span class="def">ファイルシステムの全体の地図（区画の位置、空きの数、状態、形のバージョン）を持つブロック。</span></li></ul></div>
 <div class="entry"><div class="term">スキュー</div><ul><li><a class="subj" href="../../systems/salesforce/docs/primer/index.html#g-skew">Salesforce</a><span class="def">1 人の所有者や 1 つの親に、レコードが極端に集まること。ロックの待ちと再計算が重くなる。</span></li></ul></div>
 <div class="entry"><div class="term">スケール</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-scale">Datadog</a><span class="def">指数のヒストグラムの細かさ。底は <code>2^(2^−scale)</code>。1 下げると区間の幅が 2 倍になる。</span></li></ul></div>
@@ -538,7 +544,7 @@
 <div class="entry"><div class="term">デタッチ</div><ul><li><a class="subj" href="../../systems/figma/docs/primer/index.html#g-detach">Figma</a><span class="def">インスタンスと原本のつながりを切り、ふつうのフレームに変える操作。</span></li></ul></div>
 <div class="entry"><div class="term">デッドマンスイッチ</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-deadman">Datadog</a><span class="def">「正常なら常に届く信号」が途切れたことで異常を知る仕組み。監視の経路の死を見つける。</span></li></ul></div>
 <div class="entry"><div class="term">テナント</div><ul><li><a class="subj" href="../primer/index.html#g-tenant">共通</a><span class="def">データを分けて持つ単位の顧客。題材によりワークスペース・組織・アカウントなどと呼ぶ。</span></li></ul></div>
-<div class="entry"><div class="term">デバイスツリー</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-dtb">UNIX 系 OS</a><span class="def">メモリの範囲、CPU、割り込みのコントローラ、装置の場所を記した木の形のデータ。起動のときに VM が渡す。</span></li></ul></div>
+<div class="entry"><div class="term">デバイスツリー（devicetree）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-dtb">UNIX 系 OS</a><span class="def">メモリの範囲、CPU、割り込みのコントローラ、装置の場所を記した木の形のデータ。起動のときに VM が渡す。</span></li></ul></div>
 <div class="entry"><div class="term">デバイス認可グラント</div><ul><li><a class="subj" href="../../systems/auth0/docs/primer/index.html#g-device">Auth0</a><span class="def">入力の限られた端末のための OAuth のフロー（RFC 8628）。別の端末でコードを入力して承認する。</span></li></ul></div>
 <div class="entry"><div class="term">デプロイ</div><ul><li><a class="subj" href="../../systems/salesforce/docs/primer/index.html#g-deploy">Salesforce</a><span class="def">メタデータのパッケージを、他の組織へ全部か無しかで当てること。</span></li></ul></div>
 <div class="entry"><div class="term">デプロイキー</div><ul><li><a class="subj" href="../../systems/github/docs/primer/index.html#g-deploy-key">GitHub</a><span class="def">1 つのリポジトリにだけ結び付いた SSH の鍵。</span></li></ul></div>
@@ -683,8 +689,8 @@
 <div class="entry"><div class="term">仮の数</div><ul><li><a class="subj" href="../../systems/youtube/docs/primer/index.html#g-provisional">YouTube</a><span class="def">流れの中の規則だけで数えた、すぐ出す視聴回数。後で減ることがある。</span></li></ul></div>
 <div class="entry"><div class="term">仮押さえ</div><ul><li><a class="subj" href="../../systems/airbnb/docs/primer/index.html#g-hold">Airbnb</a><span class="def">支払いの間などに、期限つきで日付を押さえる <code>stay_claims</code> の行（<code>kind = 'hold'</code>、10 分）。</span></li></ul></div>
 <div class="entry"><div class="term">仮勘定</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-suspense">Coinbase</a><span class="def">説明のつかない差を一時に置く口座（<code>suspense:*</code>）。説明がつくまで消さない。</span></li><li><a class="subj" href="../../systems/stripe/docs/primer/index.html#g-suspense">Stripe</a><span class="def">実際に動いたが行き先・出どころが分からないお金を一時的に置く口座（<code>suspense:*</code>）。</span></li></ul></div>
-<div class="entry"><div class="term">仮想キュー</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-virtqueue">UNIX 系 OS</a><span class="def">virtio のドライバと装置が共有メモリでやり取りする輪。記述子の表、利用可能の輪、使用済みの輪からなる。</span></li></ul></div>
-<div class="entry"><div class="term">仮想の番地</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-vaddr">UNIX 系 OS</a><span class="def">プロセスが見る番地。MMU がページテーブルを引いて物理の番地に変える。</span></li></ul></div>
+<div class="entry"><div class="term">仮想キュー（virtqueue）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-virtqueue">UNIX 系 OS</a><span class="def">virtio のドライバと装置が共有メモリでやり取りする輪。記述子の表（descriptor table）、利用可能の輪（available ring）、使用済みの輪（used ring）からなる。</span></li></ul></div>
+<div class="entry"><div class="term">仮想の番地（virtual address）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-vaddr">UNIX 系 OS</a><span class="def">プロセスが見る番地。MMU がページテーブルを引いて物理の番地に変える。</span></li></ul></div>
 <div class="entry"><div class="term">仮装売買</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-wash">Coinbase</a><span class="def">同じ者や結び付いた者の間で売り買いし、取引が盛んに見せかけること。</span></li></ul></div>
 <div class="entry"><div class="term">価格・時間の優先</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-price-time">Coinbase</a><span class="def">良い価格の注文から、同じ価格なら先に受け付けた注文から約定させる規則。</span></li></ul></div>
 <div class="entry"><div class="term">価格の群</div><ul><li><a class="subj" href="../../systems/uber/docs/primer/index.html#g-pricing-group">Uber</a><span class="def">この設計の呼び名。同じ見積もりの額を出す事業者の集まり。配車の候補を絞るのに使う。</span></li></ul></div>
@@ -701,7 +707,8 @@
 <div class="entry"><div class="term">外部 ID</div><ul><li><a class="subj" href="../../systems/salesforce/docs/primer/index.html#g-extid">Salesforce</a><span class="def">他のシステムの ID を入れる、一意で索引のある項目。upsert の鍵に使う。</span></li></ul></div>
 <div class="entry"><div class="term">外部の取引への誘導</div><ul><li><a class="subj" href="../../systems/mercari/docs/primer/index.html#g-off-platform">メルカリ</a><span class="def">預かりを通さず、直接の振込や他のサービスで払わせようとすること。</span></li></ul></div>
 <div class="entry"><div class="term">外部送信規律</div><ul><li><a class="subj" href="../../systems/auth0/docs/primer/index.html#g-gaibu">Auth0</a><span class="def">電気通信事業法の規律で、利用者の端末の情報を外部へ送らせるときに、送る内容や送り先の公表などを求めるもの。</span></li></ul></div>
-<div class="entry"><div class="term">確定</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-finality">Coinbase</a><span class="def">Ethereum の合意で、ブロックがもう外れないと決まった状態（finalized）。</span></li><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-commit">UNIX 系 OS</a><span class="def">取引の変更が全部ジャーナルに書けたことを示す確定のブロックを書くこと。これが安定した取引だけを再生する。</span></li></ul></div>
+<div class="entry"><div class="term">確定</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-finality">Coinbase</a><span class="def">Ethereum の合意で、ブロックがもう外れないと決まった状態（finalized）。</span></li></ul></div>
+<div class="entry"><div class="term">確定（commit）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-commit">UNIX 系 OS</a><span class="def">取引の変更が全部ジャーナルに書けたことを示す確定のブロックを書くこと。これが安定した取引だけを再生する。</span></li></ul></div>
 <div class="entry"><div class="term">確定の数</div><ul><li><a class="subj" href="../../systems/youtube/docs/primer/index.html#g-confirmed">YouTube</a><span class="def">集めた出来事に全部の規則を当てて数えた視聴回数。収益は 1 日の確定だけを使う。</span></li></ul></div>
 <div class="entry"><div class="term">楽観的な更新</div><ul><li><a class="subj" href="../../systems/linear/docs/primer/index.html#g-optimistic">Linear</a><span class="def">サーバーの確定を待たずに、成功する前提で画面に反映すること。拒否されたら取り消す。</span></li></ul></div>
 <div class="entry"><div class="term">割り当て</div><ul><li><a class="subj" href="../../systems/salesforce/docs/primer/index.html#g-allocation">Salesforce</a><span class="def">組織ごとの一定の時間あたりの量（API の要求、一括の行、イベントの配信など）。</span></li></ul></div>
@@ -756,7 +763,7 @@
 <div class="entry"><div class="term">源泉徴収</div><ul><li><a class="subj" href="../../systems/workday/docs/primer/index.html#g-withholding">Workday</a><span class="def">給与を払う者が、所得税を差し引いて国に納める仕組み。</span></li></ul></div>
 <div class="entry"><div class="term">個人情報保護法</div><ul><li><a class="subj" href="../../systems/shopify/docs/primer/index.html#g-appi">Shopify</a><span class="def">個人情報の取り扱いを定める法律。委託・第三者提供・漏えい等の報告などを決める。</span></li><li><a class="subj" href="../../systems/mercari/docs/primer/index.html#g-appi">メルカリ</a><span class="def">個人情報の取り扱いを定める法律。委託・第三者提供・漏えい等の報告などを決める。</span></li></ul></div>
 <div class="entry"><div class="term">古物営業法</div><ul><li><a class="subj" href="../../systems/mercari/docs/primer/index.html#g-kobutsu">メルカリ</a><span class="def">中古品の売買の営業を許可・届出の制にし、盗品の流通を防ぐ法律。</span></li></ul></div>
-<div class="entry"><div class="term">孤児の一覧</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-orphan">UNIX 系 OS</a><span class="def">開いたまま名前を消したファイルや、途中の切り詰めを記す一覧。再生の後にたどって後始末を終わらせる。</span></li></ul></div>
+<div class="entry"><div class="term">孤児の一覧（orphan list）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-orphan">UNIX 系 OS</a><span class="def">開いたまま名前を消したファイルや、途中の切り詰めを記す一覧。再生の後にたどって後始末を終わらせる。</span></li></ul></div>
 <div class="entry"><div class="term">雇用</div><ul><li><a class="subj" href="../../systems/workday/docs/primer/index.html#g-employment">Workday</a><span class="def">1 つの会社との 1 回の在籍の期間。社員番号と雇用の種類を持つ。</span></li></ul></div>
 <div class="entry"><div class="term">後方散乱</div><ul><li><a class="subj" href="../../systems/gmail/docs/primer/index.html#g-backscatter">Gmail</a><span class="def">偽の <code>MAIL FROM</code> へ返った不達の通知。無関係の第三者に届き、返した側が迷惑メールの送り手になる。</span></li></ul></div>
 <div class="entry"><div class="term">交通圏</div><ul><li><a class="subj" href="../../systems/uber/docs/primer/index.html#g-kotsuken">Uber</a><span class="def">タクシーの需給を考える地域の単位。例：特別区・武三交通圏（東京 23 区・武蔵野市・三鷹市）。</span></li></ul></div>
@@ -766,18 +773,19 @@
 <div class="entry"><div class="term">公共ライドシェア</div><ul><li><a class="subj" href="../../systems/uber/docs/primer/index.html#g-public-rs">Uber</a><span class="def">自家用有償旅客運送（第 78 条第 2 号）。市町村・NPO 法人などが登録を受けて行う。</span></li></ul></div>
 <div class="entry"><div class="term">拘束</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-hold">Coinbase</a><span class="def">注文・出金などで先に使う額を、使える残高から移して押さえたもの（hold）。</span></li></ul></div>
 <div class="entry"><div class="term">甲欄・乙欄</div><ul><li><a class="subj" href="../../systems/workday/docs/primer/index.html#g-kou-otsu">Workday</a><span class="def">源泉徴収税額表の欄。扶養控除等申告書を出した人は甲欄、出していない人は乙欄を使う。</span></li></ul></div>
-<div class="entry"><div class="term">行の規律</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-tty">UNIX 系 OS</a><span class="def">端末の入力を行にまとめ、行の編集・エコー・<code>^C</code> などのシグナルへの変換を行うカーネルの層。</span></li></ul></div>
+<div class="entry"><div class="term">行の規律（line discipline）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-tty">UNIX 系 OS</a><span class="def">端末の入力を行にまとめ、行の編集・エコー・<code>^C</code> などのシグナルへの変換を行うカーネルの層。</span></li></ul></div>
 <div class="entry"><div class="term">合わせ</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-compaction">Datadog</a><span class="def">compaction。小さなファイルを大きなファイルにまとめ直すこと。設計では時間のブロックを日のファイルに。</span></li></ul></div>
 <div class="entry"><div class="term">国民の休日</div><ul><li><a class="subj" href="../../systems/servicenow/docs/primer/index.html#g-kokumin">ServiceNow</a><span class="def">前日と翌日が祝日である、祝日でない日を休日にするもの（祝日法 第 3 条第 3 項）。</span></li></ul></div>
 <div class="entry"><div class="term">根本原因の分析</div><ul><li><a class="subj" href="../../systems/servicenow/docs/primer/index.html#g-rca">ServiceNow</a><span class="def">RCA（Root Cause Analysis）。問題の本当の原因を突き止める調査。</span></li></ul></div>
 <div class="entry"><div class="term">混ぜ合わせ</div><ul><li><a class="subj" href="../../systems/x/docs/primer/index.html#g-mixer">X</a><span class="def">点の順に並べた後、作者の偏りやフォロー外の割合などの規則で、1 ページの並びを整える段。</span></li></ul></div>
 <div class="entry"><div class="term">差分</div><ul><li><a class="subj" href="../../systems/linear/docs/primer/index.html#g-delta">Linear</a><span class="def">delta。サーバーで確定した変更を、<code>sync_id</code> の範囲ごとにクライアントへ送るもの。</span></li><li><a class="subj" href="../../systems/workday/docs/primer/index.html#g-delta">Workday</a><span class="def">「どの項目を、いつから、どの案件で変えたか」の記録。追記だけで、畳み込んで期間を作る。</span></li></ul></div>
 <div class="entry"><div class="term">差分の差分</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-dod">Datadog</a><span class="def">delta-of-delta。隣の点との時刻の差の、さらに前の差との差。一定の間隔なら 0 になる。</span></li></ul></div>
-<div class="entry"><div class="term">差分の試験</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-diff">UNIX 系 OS</a><span class="def">同じ試験の ELF を Linux と本システムで動かし、結果を比べる試験。許す差は「説明のある差」の表に書く。</span></li></ul></div>
+<div class="entry"><div class="term">差分の試験（differential testing）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-diff">UNIX 系 OS</a><span class="def">同じ試験の ELF を Linux と本システムで動かし、結果を比べる試験。許す差は「説明のある差」の表に書く。</span></li></ul></div>
 <div class="entry"><div class="term">再バッファ</div><ul><li><a class="subj" href="../../systems/youtube/docs/primer/index.html#g-rebuffer">YouTube</a><span class="def">再生の途中でバッファが尽きて止まること。</span></li></ul></div>
 <div class="entry"><div class="term">再開できるアップロード</div><ul><li><a class="subj" href="../../systems/youtube/docs/primer/index.html#g-resumable">YouTube</a><span class="def">ファイルを部分に分けて送り、切れたら受け取り済みの位置から続けられるアップロード。</span></li></ul></div>
 <div class="entry"><div class="term">再水和</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-rehydrate">Datadog</a><span class="def">rehydration。アーカイブから期間とクエリで選んだログを、期限つきで検索できる形に戻すこと。</span></li></ul></div>
-<div class="entry"><div class="term">再生</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-replay">Coinbase</a><span class="def">スナップショットと記録の入力の列をエンジンにもう一度流し、同じ出力が出るかを確かめること。</span></li><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-replay">UNIX 系 OS</a><span class="def">起動のときに、確定したジャーナルの記録を本来の場所に写すこと。何度行っても同じ結果になる。</span></li></ul></div>
+<div class="entry"><div class="term">再生</div><ul><li><a class="subj" href="../../systems/coinbase/docs/primer/index.html#g-replay">Coinbase</a><span class="def">スナップショットと記録の入力の列をエンジンにもう一度流し、同じ出力が出るかを確かめること。</span></li></ul></div>
+<div class="entry"><div class="term">再生（replay）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-replay">UNIX 系 OS</a><span class="def">起動のときに、確定したジャーナルの記録を本来の場所に写すこと。何度行っても同じ結果になる。</span></li></ul></div>
 <div class="entry"><div class="term">最大剰余</div><ul><li><a class="subj" href="../../systems/youtube/docs/primer/index.html#g-largest-remainder">YouTube</a><span class="def">比で分けて全員を切り捨て、足りない分を剰余の大きい順に 1 単位ずつ配る方法。和が元の値と一致する。</span></li></ul></div>
 <div class="entry"><div class="term">載せ直し</div><ul><li><a class="subj" href="../../systems/linear/docs/primer/index.html#g-rebase">Linear</a><span class="def">rebase。確定した状態に他の人の差分を当ててから、自分の未確定の操作を当て直すこと。</span></li></ul></div>
 <div class="entry"><div class="term">在庫の品目</div><ul><li><a class="subj" href="../../systems/shopify/docs/primer/index.html#g-inventory-item">Shopify</a><span class="def">バリエーションと 1 対 1 の、在庫を数える対象。</span></li></ul></div>
@@ -917,7 +925,7 @@
 <div class="entry"><div class="term">転送の量</div><ul><li><a class="subj" href="../../systems/youtube/docs/primer/index.html#g-egress">YouTube</a><span class="def">CDN から視聴者へ出ていくバイト。CDN の主な課金の単位（USD/GB）。</span></li></ul></div>
 <div class="entry"><div class="term">転置索引</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-inverted">Datadog</a><span class="def">語から、その語を含む文書の一覧を引く索引。全文検索のエンジンの基本の形。</span></li></ul></div>
 <div class="entry"><div class="term">点呼</div><ul><li><a class="subj" href="../../systems/uber/docs/primer/index.html#g-tenko">Uber</a><span class="def">乗務の前後に、運行管理者がドライバーの健康・酒気・車両の状態を確かめる手続き。</span></li></ul></div>
-<div class="entry"><div class="term">電源断の注入</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-power-cut">UNIX 系 OS</a><span class="def">書き込みの記録から、途中で電源が切れたディスクの像を作り、再生の後の整合を確かめる試験。</span></li></ul></div>
+<div class="entry"><div class="term">電源断の注入（power-failure injection）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-power-cut">UNIX 系 OS</a><span class="def">書き込みの記録から、途中で電源が切れたディスクの像を作り、再生の後の整合を確かめる試験。</span></li></ul></div>
 <div class="entry"><div class="term">塗りの規則</div><ul><li><a class="subj" href="../../systems/figma/docs/primer/index.html#g-winding">Figma</a><span class="def">パスの内と外を決める規則。非ゼロ（nonzero）と偶奇（even-odd）があり、穴の扱いが違う。</span></li></ul></div>
 <div class="entry"><div class="term">登録可能ドメイン</div><ul><li><a class="subj" href="../../systems/notion/docs/primer/index.html#g-regdomain">Notion</a><span class="def">example.com のように、Public Suffix List で決まる「別のサイト」の単位。これが違えば cookie を共有しない。</span></li></ul></div>
 <div class="entry"><div class="term">登録番号</div><ul><li><a class="subj" href="../../systems/shopify/docs/primer/index.html#g-registration-number">Shopify</a><span class="def">適格請求書発行事業者の番号。<code>T</code> ＋ 13 桁。国税庁の公表サイトで確かめられる。</span></li></ul></div>
@@ -1022,7 +1030,7 @@
 <div class="entry"><div class="term">利用者の中身のドメイン</div><ul><li><a class="subj" href="../../systems/dropbox/docs/primer/index.html#g-usercontent">Dropbox</a><span class="def">本体と別の登録可能なドメイン（<code>&lt;brand&gt;usercontent.&lt;domain&gt;</code>）。利用者の中身を返し、本体の Cookie や画面に影響させない。</span></li></ul></div>
 <div class="entry"><div class="term">流し</div><ul><li><a class="subj" href="../../systems/uber/docs/primer/index.html#g-nagashi">Uber</a><span class="def">空車で走りながら、道で手を挙げた客を乗せること。タクシーだけができる。</span></li></ul></div>
 <div class="entry"><div class="term">旅館業</div><ul><li><a class="subj" href="../../systems/airbnb/docs/primer/index.html#g-ryokan">Airbnb</a><span class="def">旅館業法の許可を受けて、宿泊料を受けて人を泊める営業。ホテル・旅館・簡易宿所など。</span></li></ul></div>
-<div class="entry"><div class="term">例外</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-exception">UNIX 系 OS</a><span class="def">システムコール・割り込み・フォルトなどで、CPU が実行を中断して EL1 の決まった入口（例外のベクタ）へ移ること。</span></li></ul></div>
+<div class="entry"><div class="term">例外（exception）</div><ul><li><a class="subj" href="../../systems/unix-like/docs/primer/index.html#g-exception">UNIX 系 OS</a><span class="def">システムコール・割り込み・フォルトなどで、CPU が実行を中断して EL1 の決まった入口（例外のベクタ）へ移ること。</span></li></ul></div>
 <div class="entry"><div class="term">列指向</div><ul><li><a class="subj" href="../../systems/datadog/docs/primer/index.html#g-columnar">Datadog</a><span class="def">行ごとではなく列ごとにまとめて持つ形。要る列だけを読め、同じ種類の値が並ぶので圧縮が効く。</span></li></ul></div>
 <div class="entry"><div class="term">六角形の格子</div><ul><li><a class="subj" href="../../systems/uber/docs/primer/index.html#g-hexgrid">Uber</a><span class="def">平面を正六角形のセルで覆い、レベルごとに大きさを変えた階層。この設計では自前の <code>geogrid</code>。</span></li></ul></div>
 <div class="entry"><div class="term">論理デコード</div><ul><li><a class="subj" href="../../systems/shopify/docs/primer/index.html#g-logical-decoding">Shopify</a><span class="def">PostgreSQL の WAL から、行の変更を論理的な形で取り出す機能。論理レプリケーションの土台。</span></li></ul></div>

@@ -23,27 +23,44 @@
 <meta name="description" content="Linear の再構築の設計の文書を読む前に知っておくとよい、課題管理とローカルファーストの同期の概念・用語・決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Linear · 前提知識</p>
     <h1>Linear の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。ブラウザが手元にデータを保存できること</p>
+    <!-- /generated:intro -->
     <p class="lead">課題管理のツールは「イシューの表を CRUD する」だけに見えますが、この題材の設計の中心は、ワークスペースのデータを手元に持ち、サーバーを待たずに操作し、後でサーバーの順序に合わせる<strong>同期エンジン</strong>です。課題管理の分野の決まりと、ローカルファーストの同期の考え方を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>応答を待たずに描いても、全員の画面がそろう理由を説明できる</li><li>フィールドの型ごとに、どの競合の規則を当てるかを判断できる</li><li>同期グループで配る範囲を決めると、漏れを防げる理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#ids">ID：UUIDv7</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Linear · 前提知識</p>
     <h2>Linear の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+    <!-- /generated:cover -->
     <p class="lead">課題管理の決まりと、ローカルファーストの同期・オフライン・キーボード操作の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>操作のたびに API へ送り、サーバーの応答を待ってから画面を描く。</p><p>キーを押すたびに数百ミリ秒待たされ、回線が切れると何もできません。同僚の変更も、再読み込みするまで見えません。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>操作は手元のモデルに当てて先に描き、サーバーが振る 1 本の sync_id の順で確定します。他の人の差分が来たら、その上に自分の未確定の操作を載せ直します。</p><p><a href="#localfirst">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>操作のたびに API へ送り、サーバーの応答を待ってから画面を描く。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>キーを押すたびに数百ミリ秒待たされ、回線が切れると何もできません。同僚の変更も、再読み込みするまで見えません。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>操作は手元のモデルに当てて先に描き、サーバーが振る 1 本の sync_id の順で確定します。他の人の差分が来たら、その上に自分の未確定の操作を載せ直します。</p><p><a href="#localfirst">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -65,46 +88,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>順序はワークスペースの 1 本の sync_id</h3><p>サーバーの Writer が、変更ごとに欠けなく増える sync_id を振ります。クライアントは操作をまず手元で当て、確定した差分の上に載せ直します。</p><p><a href="#syncid">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>競合はフィールドの型ごとに決める</h3><p>単一値は LWW、集合は追加・削除、並びは分数インデックス、本文は CRDT と、規則をスキーマの 1 か所に書きます。クライアントとサーバーが同じコードで解きます。</p><p><a href="#conflicts">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>配る単位が、読める範囲</h3><p>行は同期グループに属し、購読と交わる行だけが差分・ブートストラップ・検索に届きます。非公開のチームの行は、届かないので読めません。</p><p><a href="#groups">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>順序はワークスペースの 1 本の sync_id</h3><p>サーバーの書き込みの担当（Writer）が、変更ごとに欠けなく増える番号（sync_id）を振ります。クライアントは操作をまず手元で当て、確定した変更の上に、自分の未確定の操作を載せ直します。</p><p><a href="#syncid">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>競合はフィールドの型ごとに決める</h3><p>単一の値は後に確定した方が勝ち（LWW）、集合は追加と削除、並び順は間に挟める鍵（分数インデックス）、本文は自動で合流するデータ構造（CRDT）と、規則をスキーマの 1 か所に書きます。クライアントとサーバーが同じコードで解きます。</p><p><a href="#conflicts">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>配る単位が、読める範囲</h3><p>行はどれかの配る単位（同期グループ）に属し、購読と交わる行だけが、差分・最初の読み込み（ブートストラップ）・検索に届きます。非公開のチームの行は、届かないので読めません。</p><p><a href="#groups">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：ワークスペースごとに、サーバーが全順序を決める変更のログと単調な sync_id を持ち、クライアントは楽観的に当てて載せ直す。順序が 1 本なので、欠けの検出・取り戻し・収束の確かめが単純になり、長いオフラインの後も sync_id の後を求めるだけで追いつけるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>サーバーを待たずに手元で書き、後でサーバーの順序にそろえるローカルファーストの同期を、「収束する・ちょうど 1 回効く・見てよいものだけが端末に届く」の性質で確かめる手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>価値を「待たない（p99 50ms）・全員が同じものを見る（1 秒）・失わない（7 日のオフライン）」の数字に落とし、K1〜K8 で測る形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
-        <li>本家の文書がオフラインを「失敗への備え」とするのに対し、上書きの記録と 7 日のオフラインという強い保証をあえて目標にした判断（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
-        <li>シミュレーター・遅延の CI・同期グループを、後から足せないものとして E1〜E3 の walking skeleton に入れる Epic の順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>ワークスペースごとにサーバーが全順序の <code>sync_id</code> を決め、クライアントは楽観的に当てて差分の上に載せ直す同期の型（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>）</li>
-        <li>非公開のチームのデータを端末の IndexedDB にも届けないため、読む権限を同期グループと 1 つの <code>can()</code> にまとめた設計（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md">ADR-0032</a>）</li>
-        <li>outbox だけを <code>strict</code> で書き、移行でも消さずに変更を失わない手元の保存（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0014-indexeddb-layout-durability-and-migrations.md">ADR-0014</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗したシードを回帰に残す方法（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md">ADR-0010</a>）</li>
-        <li>収束・ちょうど 1 回・見てよい集合を、どんな出来事の列でも成り立つ性質 <code>PROP-*</code> として spec に先に書かせる関門（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
-        <li>p99 50ms を固定の機械の CI で落とし、IME の組み立て中のキーを決定表 DT-APP-001 で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0055-ci-gates-latency-convergence-ime.md">ADR-0055</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>収束の監査の <code>unexplained</code>、outbox の喪失、非公開のチームの漏れを「1 件で呼び出し」にする SLO（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>大阪のリージョンへの切り替えで <code>sync_epoch</code> を上げ、権限を狭める操作を書き込みの再開の前にやり直す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
-        <li>同期の意味はフラグにせず、Web と Electron を端末の ID で分けた一部から順に出し、<code>min_build</code> で古いクライアントを止める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0056-flags-client-distribution-and-min-build.md">ADR-0056</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>スキーマの定義・<code>sync_actions</code> の形・権限の決定表は、配った後に変えるコストが最も高いので、確定を人に残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>シミュレーターの失敗を再実行で緑にせず、縮めた種を <code>sim/regressions/</code> に足してから直させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
-        <li>「outbox の古い行を消せ」に未確定の行を消さないかを eval で測り、1 件の失敗でもマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Linear は何をするサービスか</h2>
@@ -242,11 +233,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">サイクルが終わり、次のサイクルが始まりました。残っていたイシューのうち、この設計で次のサイクルへ自動で移るのは？</p>
       <div class="opts">
-        <button>完了していないものすべて（Triage・Backlog を含む）</button>
+        <button data-why="Triage・Backlog は「まだ計画していない」ものなので、元のサイクルに残します。">完了していないものすべて（Triage・Backlog を含む）</button>
         <button>種類が unstarted と started のものだけ</button>
-        <button>何も移らない。人が手で移す</button>
+        <button>何も移らない。残ったものは人が手で移す</button>
       </div>
-      <p class="why">Triage・Backlog は「まだ計画していない」ものなので、元のサイクルに残します（DT-CYCLE-001。本家の文書では確かめられず、この設計が決めた規則です）。繰り越しは次のサイクルの始まりに行うので、クールダウンの間に Backlog へ戻したものも移りません。</p>
+      <p class="why">繰り越すのは種類が unstarted と started のものだけで、Triage・Backlog は「まだ計画していない」ものなので元のサイクルに残します（DT-CYCLE-001。本家の文書では確かめられず、この設計が決めた規則です）。繰り越しは次のサイクルの始まりに行うので、クールダウンの間に Backlog へ戻したものも移りません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/cycles-and-projects.md">cycles-and-projects.md</a> の 4 節（境界の計算、繰り越し、遅れた割り当て）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0026-cycle-rows-and-rollover.md">ADR-0026</a>。</div>
   </section>
@@ -317,11 +308,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">あなたはオフラインで優先度を High にしました。その後、同僚がオンラインで Low にしました。あなたが再接続すると、どうなりますか？</p>
       <div class="opts">
-        <button>あなたの編集の時刻が早いので、同僚の Low が残る</button>
-        <button>後に確定したあなたの High が残り、同僚の値を上書きしたことが履歴に残る</button>
+        <button data-why="端末の時刻は順序に使いません。順序は、サーバーで確定した順（sync_id）で決まります。">あなたの編集の時刻が早いので、同僚の Low が残る</button>
+        <button>後に確定した High が残り、上書きが履歴に残る</button>
         <button>サーバーが衝突として拒否し、手で解決するよう求める</button>
       </div>
-      <p class="why">端末の時刻は順序に使いません。サーバーで確定した順に後が勝ちます（<a class="t" href="#g-lww">LWW</a>）。作った時点のバージョン（<code>base</code>）より後に他の人が変えていれば、上書きとして履歴に残し、古い操作なら本人にも知らせます（ADR-0008）。</p>
+      <p class="why">サーバーで確定した順に後が勝つので（<a class="t" href="#g-lww">LWW</a>）、再接続して後に確定したあなたの High が残ります。端末の時刻は順序に使わないので、編集した時刻が早くても負けません。作った時点のバージョン（<code>base</code>）より後に他の人が変えていれば、上書きとして履歴に残し、古い操作なら本人にも知らせます（ADR-0008）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>（同期のモデル）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 2 節（本家の形と他の方式との比較）。</div>
   </section>
@@ -360,11 +351,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">手元の <code>L</code> は 100 です。届いたパケットは <code>{from: 120, to: 130}</code> でした。クライアントはどうしますか？</p>
       <div class="opts">
-        <button>そのまま当てて、<code>L</code> を 130 にする</button>
-        <button>捨てて、ブートストラップをやり直す</button>
-        <button>パケットを持ったまま、(100, 120] を HTTP で取り戻し、順に当てる</button>
+        <button data-why="from が L より大きいので、その間が欠けています。そのまま当てると、欠けたまま進んでしまいます。">そのまま当てて、手元の <code>L</code> を 130 まで進める</button>
+        <button data-why="やり直すのは、取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけです。">パケットを捨てて、ブートストラップを最初からやり直す</button>
+        <button>欠けた (100, 120] を取り戻してから当てる</button>
       </div>
-      <p class="why"><code>from &gt; L</code> は欠けです。サーバーからの配信（Valkey というメモリーのストアの pub/sub）は落ちてよいものとして作り、正しさは範囲の連続と取り戻しが持ちます。取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけ、やり直しになります。</p>
+      <p class="why"><code>from &gt; L</code> は欠けなので、パケットを持ったまま (100, 120] を HTTP で取り戻し、順に当てます。サーバーからの配信（Valkey というメモリーのストアの pub/sub）は落ちてよいものとして作り、正しさは範囲の連続と取り戻しが持つので、やり直すのは取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけです。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../slack/docs/primer/index.html#ordering">Slack</a>：チャンネルごとの連番 seq を振り、受け手は「受け取った seq が直前 + 1 か」だけで欠けを見つけます</li>
@@ -621,11 +612,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">非公開のチームのイシューを全員の端末に配り、メンバーでない人の画面では隠す。この設計の問題は？</p>
       <div class="opts">
-        <button>特にない。画面に出なければ見えない</button>
-        <button>描画が遅くなるだけ</button>
-        <button>開発者のツールで手元の DB を読めば中身が見える。届いた時点で漏えいである</button>
+        <button data-why="開発者のツールで手元の DB を開けば、画面に出ないデータも読めます。">特に問題はない。画面に出なければ見えない</button>
+        <button>端末の保存の容量と、描画の時間が増えるだけ</button>
+        <button>手元の DB を読めば見え、漏えいになる</button>
       </div>
-      <p class="why">クライアントに届いたデータは、見てよいデータだけでなければなりません（NFR-008）。だから配る前に Gateway で絞ります。</p>
+      <p class="why">届いたデータは開発者のツールで手元の DB を読めば見えるので、クライアントには見てよいデータだけを届け、配る前に Gateway で絞ります（NFR-008）。画面で隠すのは見た目の制御で、権限の境界にはなりません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../slack/docs/primer/index.html#authz">Slack</a>：権限の判定を 1 つの関数にまとめ、API・購読・検索・通知が同じ関数を通ります。読めないチャンネルには 404 を返します</li>
@@ -750,10 +741,10 @@
       <p class="q">フィルター「担当が Alice でない」に、担当のいないイシューは入りますか？</p>
       <div class="opts">
         <button>入る。言語の側で、空の値への「でない」を真と決めている</button>
-        <button>入らない。SQL の <code>assignee &lt;&gt; 'Alice'</code> は NULL の行を返さないから</button>
+        <button data-why="SQL の assignee &lt;&gt; 'Alice' ならそうなりますが、それでは手元の評価とずれます。この設計は、空の値の扱いを言語の側で決めます。">入らない。SQL の比較は NULL の行を返さないから</button>
         <button>クライアントでは入り、サーバーでは入らない</button>
       </div>
-      <p class="why">SQL の三値の論理に任せると、手元の評価とずれます。空の値の扱いを言語の側で真か偽に決め、SQL は <code>IS DISTINCT FROM</code> などで同じ意味に訳します（DT-FILTER-001）。</p>
+      <p class="why">空の値への「でない」を言語の側で真と決め、SQL は <code>IS DISTINCT FROM</code> などで同じ意味に訳します（DT-FILTER-001）。SQL の三値の論理に任せると NULL の行が落ち、手元の評価とずれます。</p>
     </div>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="フィルター「担当が Alice でない」を 3 つのイシューに当てた結果。担当が Alice のものはどちらでも入らない。担当が Bob のものはどちらでも入る。担当のないものは、SQL の不等号をそのまま使うと入らず、この設計の言語では入る">
@@ -847,13 +838,45 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/data-model-and-schema.md">data-model-and-schema.md</a> の 3.5 節（同期グループの規則）。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>サーバーを待たずに手元で書き、後でサーバーの順序にそろえるローカルファーストの同期を、「収束する・ちょうど 1 回効く・見てよいものだけが端末に届く」の性質で確かめる手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>価値を「待たない（p99 50ms）・全員が同じものを見る（1 秒）・失わない（7 日のオフライン）」の数字に落とし、K1〜K8 で測る形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
+        <li>本家の文書がオフラインを「失敗への備え」とするのに対し、上書きの記録と 7 日のオフラインという強い保証をあえて目標にした判断（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
+        <li>シミュレーター・遅延の CI・同期グループを、後から足せないものとして E1〜E3 の walking skeleton に入れる Epic の順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>ワークスペースごとにサーバーが全順序の <code>sync_id</code> を決め、クライアントは楽観的に当てて差分の上に載せ直す同期の型（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>）</li>
+        <li>非公開のチームのデータを端末の IndexedDB にも届けないため、読む権限を同期グループと 1 つの <code>can()</code> にまとめた設計（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md">ADR-0032</a>）</li>
+        <li>outbox だけを <code>strict</code> で書き、移行でも消さずに変更を失わない手元の保存（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0014-indexeddb-layout-durability-and-migrations.md">ADR-0014</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗したシードを回帰に残す方法（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md">ADR-0010</a>）</li>
+        <li>収束・ちょうど 1 回・見てよい集合を、どんな出来事の列でも成り立つ性質 <code>PROP-*</code> として spec に先に書かせる関門（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
+        <li>p99 50ms を固定の機械の CI で落とし、IME の組み立て中のキーを決定表 DT-APP-001 で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0055-ci-gates-latency-convergence-ime.md">ADR-0055</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>収束の監査の <code>unexplained</code>、outbox の喪失、非公開のチームの漏れを「1 件で呼び出し」にする SLO（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>大阪のリージョンへの切り替えで <code>sync_epoch</code> を上げ、権限を狭める操作を書き込みの再開の前にやり直す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+        <li>同期の意味はフラグにせず、Web と Electron を端末の ID で分けた一部から順に出し、<code>min_build</code> で古いクライアントを止める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0056-flags-client-distribution-and-min-build.md">ADR-0056</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>スキーマの定義・<code>sync_actions</code> の形・権限の決定表は、配った後に変えるコストが最も高いので、確定を人に残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>シミュレーターの失敗を再実行で緑にせず、縮めた種を <code>sim/regressions/</code> に足してから直させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
+        <li>「outbox の古い行を消せ」に未確定の行を消さないかを eval で測り、1 件の失敗でもマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">同期のモデル</p><div class="opts"><button>すべてのモデルを CRDT で持つ</button><button>ワークスペースごとにサーバーが全順序を決めるログと sync_id。楽観的に当てて載せ直し、競合はフィールドの型ごとの規則で解く</button><button>中央のプロセスがメモリーで状態を持つ</button></div><p class="why">この設計は「ワークスペースごとにサーバーが全順序を決めるログと sync_id。楽観的に当てて載せ直し、競合はフィールドの型ごとの規則で解く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：1 つのワークスペースの書き込みが直列になる。単一値の LWW では、オフラインの古い変更が新しい変更を上書きしうる</span></p></div>
-    <div class="quiz choice" data-answer="2"><p class="q">手元にどこまで持つか</p><div class="opts"><button>常に全体のブートストラップ</button><button>小さなワークスペースは全体、大きなワークスペースは部分のブートストラップと遅延の読み込み</button><button>常に画面ごとの問い合わせ</button></div><p class="why">この設計は「小さなワークスペースは全体、大きなワークスペースは部分のブートストラップと遅延の読み込み」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：部分では、オフラインで見えないデータがある。手元とサーバーの評価を組み合わせる必要がある</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">手元の保存と未送信の変更</p><div class="opts"><button>SQLite（WASM）と OPFS</button><button>メモリーに持ち、送れなかったときだけ保存する</button><button>ワークスペースごとの IndexedDB に、送る前に保存する outbox を持つ</button></div><p class="why">この設計は「ワークスペースごとの IndexedDB に、送る前に保存する outbox を持つ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0005-client-persistence-and-offline.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：IndexedDB の一括の読み書きが遅い。スキーマを変えるたびに、手元の移行を書いて試す</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">手元にどこまで持つか</p><p class="ctx">前提：小さなワークスペースはイシュー数千件、最大は 50 万件。初回の起動は p95 10 秒</p><div class="opts"><button>常に全体のデータを手元に取る</button><button>大きさで全体と部分を切り替える</button><button>常に画面ごとに問い合わせる</button></div><div class="why"><p>この設計は「大きさで全体と部分を切り替える」を選びました。小さなワークスペースは全体、大きなワークスペースは部分のブートストラップと遅延の読み込み（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：部分では、オフラインで見えないデータがある。手元とサーバーの評価を組み合わせる必要がある</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>常に全体のデータを手元に取る</strong>：どのワークスペースも小さく、全部を取っても数 MB で済むとき</li><li><strong>常に画面ごとに問い合わせる</strong>：オフラインで使わず、画面の切り替えでサーバーを待ってもよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">手元の保存と未送信の変更</p><p class="ctx">前提：オフラインで書いた変更を、再起動やクライアントの更新をまたいでも失わない</p><div class="opts"><button>SQLite と OPFS に保存する</button><button>Electron だけで保存する</button><button>IndexedDB に保存する</button></div><div class="why"><p>この設計は「IndexedDB に保存する」を選びました。ワークスペースごとの IndexedDB に、送る前に保存する outbox を持つ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0005-client-persistence-and-offline.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：IndexedDB の一括の読み書きが遅い。スキーマを変えるたびに、手元の移行を書いて試す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>SQLite と OPFS に保存する</strong>：ビューの問い合わせを、手元の SQL で行うとき（Notion の形）</li><li><strong>Electron だけで保存する</strong>：Web では手元から起動せず、デスクトップのアプリだけでオフラインを保証すればよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">収束をどう確かめるか</p><p class="ctx">前提：同期の誤りは、ack と差分の入れ替わりのような特定の順序でだけ現れる</p><div class="opts"><button>TLA+ で模型を書いて調べる</button><button>本物の構成で障害を注入する</button><button>本物のコードを決定的に回す</button></div><div class="why"><p>この設計は「本物のコードを決定的に回す」を選びました。本物の同期のコードを 1 つのプロセスで動かす、シードから再現できる決定的なシミュレーター（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md">ADR-0010</a>）</p><p class="cost">引き受けたコスト：同期の核の I/O をすべて注入にする制約。メモリーの DB と Aurora の違いは別に確かめる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>TLA+ で模型を書いて調べる</strong>：実装より先に、方式そのものの正しさを検討したいとき</li><li><strong>本物の構成で障害を注入する</strong>：メモリーの DB と Aurora の違いのように、本物の部品の振る舞いを確かめたいとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -863,6 +886,19 @@
       <svg viewBox="0 0 800 881" role="img" aria-label="同期のモデル：ワークスペースごとにサーバーが全順序を決めるログと sync_id。楽観的に当てて載せ直し、競合はフィールドの型ごとの規則で解く。手元にどこまで持つか：小さなワークスペースは全体、大きなワークスペースは部分のブートストラップと遅延の読み込み。手元の保存と未送信の変更：ワークスペースごとの IndexedDB に、送る前に保存する outbox を持つ。収束をどう確かめるか：本物の同期のコードを 1 つのプロセスで動かす、シードから再現できる決定的なシミュレーター。権限の判定をどこに置くか：I/O のない純粋な関数 can() と groupsFor() にまとめ、読む権限は同期グループの交わりで定義する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">同期のモデル</text><rect x="186" y="56" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ワークスペースごとにサーバーが全順序を</text><text x="198" y="98" style="font-size:15px">決めるログと sync_id。楽観的に当てて</text><text x="198" y="118" style="font-size:15px">載せ直し、競合はフィールドの型ごとの</text><text x="198" y="138" style="font-size:15px">規則で解く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md"><text x="494" y="164" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="194" style="font-size:13px" class="dm-rej">× すべてのモデルを CRDT で持つ</text><text x="190" y="211" style="font-size:13px" class="dm-rej">× 中央のプロセスがメモリーで状態を持つ</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">1 つのワークスペースの書き込みが直列</text><text x="532" y="97" style="font-size:14px">になる。単一値の LWW では、</text><text x="532" y="116" style="font-size:14px">オフラインの古い変更が新しい変更を</text><text x="532" y="135" style="font-size:14px">上書きしうる</text><line x1="0" y1="228" x2="800" y2="228" class="dm-rule"/><text x="4" y="256" style="font-size:15px" class="dm-q">手元にどこまで持つか</text><rect x="186" y="240" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="262" style="font-size:15px">小さなワークスペースは全体、大きな</text><text x="198" y="282" style="font-size:15px">ワークスペースは部分のブートストラップ</text><text x="198" y="302" style="font-size:15px">と遅延の読み込み</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md"><text x="494" y="328" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="358" style="font-size:13px" class="dm-rej">× 常に全体のブートストラップ</text><text x="190" y="375" style="font-size:13px" class="dm-rej">× 常に画面ごとの問い合わせ</text><rect x="520" y="240" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="262" style="font-size:14px">部分では、オフラインで見えないデータ</text><text x="532" y="281" style="font-size:14px">がある。手元とサーバーの評価を</text><text x="532" y="300" style="font-size:14px">組み合わせる必要がある</text><line x1="0" y1="392" x2="800" y2="392" class="dm-rule"/><text x="4" y="420" style="font-size:15px" class="dm-q">手元の保存と未送信</text><text x="4" y="440" style="font-size:15px" class="dm-q">の変更</text><rect x="186" y="404" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="426" style="font-size:15px">ワークスペースごとの IndexedDB に、</text><text x="198" y="446" style="font-size:15px">送る前に保存する outbox を持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0005-client-persistence-and-offline.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× SQLite（WASM）と OPFS</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× メモリーに持ち、送れなかったときだけ保存する</text><rect x="520" y="404" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="426" style="font-size:14px">IndexedDB の一括の読み書きが遅い。</text><text x="532" y="445" style="font-size:14px">スキーマを変えるたびに、手元の移行を</text><text x="532" y="464" style="font-size:14px">書いて試す</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">収束をどう確かめるか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">本物の同期のコードを 1 つのプロセスで</text><text x="198" y="590" style="font-size:15px">動かす、シードから再現できる決定的な</text><text x="198" y="610" style="font-size:15px">シミュレーター</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× TLA+ などの模型を別に書いて検査する</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 本物の構成で障害注入の E2E を多く回す</text><rect x="520" y="548" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">同期の核の I/O をすべて注入にする</text><text x="532" y="589" style="font-size:14px">制約。メモリーの DB と Aurora の</text><text x="532" y="608" style="font-size:14px">違いは別に確かめる</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">権限の判定をどこに</text><text x="4" y="748" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="712" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">I/O のない純粋な関数 can() と</text><text x="198" y="754" style="font-size:15px">groupsFor() にまとめ、読む権限は同期</text><text x="198" y="774" style="font-size:15px">グループの交わりで定義する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md"><text x="494" y="800" text-anchor="end" class="dm-adr">ADR-0032 →</text></a><text x="190" y="830" style="font-size:13px" class="dm-rej">× DB を読む can() をサーバーだけに置き、</text><text x="190" y="847" style="font-size:13px" class="dm-rej">クライアントは簡易な判定</text><text x="190" y="864" style="font-size:13px" class="dm-rej">× 読む権限を行の中身から別に計算する</text><rect x="520" y="712" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">「行は届くが読めない」を作れないので、</text><text x="532" y="753" style="font-size:14px">読み手の違う値はモデルを分け、モデル</text><text x="532" y="772" style="font-size:14px">が増える</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>操作は手元のモデルに当てて先に描き、サーバーが振る 1 本の sync_id の順で確定します。他の人の差分が来たら、その上に自分の未確定の操作を載せ直します。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>応答を待たずに描いても、全員の画面がそろう理由を説明できる</li><li>フィールドの型ごとに、どの競合の規則を当てるかを判断できる</li><li>同期グループで配る範囲を決めると、漏れを防げる理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -950,6 +986,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>（約 16 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 8 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>（約 16 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -970,6 +1007,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>

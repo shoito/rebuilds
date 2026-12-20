@@ -23,27 +23,44 @@
 <meta name="description" content="Notion の再構築の設計の文書を読む前に知っておくとよい、ブロックのモデル・データベース・CRDT の共同編集・権限の継承・シャーディングの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220b">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Notion · 前提知識</p>
     <h1>Notion の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">なぜ同じ段落を同時に打っても文字が消えないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と SQL の基本。Google ドキュメントなどで同時に編集した経験</p>
+    <!-- /generated:intro -->
     <p class="lead">ブロックでできた文書とデータベース、同時編集、ページの木を継承する権限、ワークスペースでのシャーディング。設計の文書が前提にしている分野の知識を、先に押さえます。RLS・outbox・冪等・UUIDv7・ER 図の記号は<a href="../../../../docs/primer/index.html">共通の前提知識</a>にあります。</p>
     <!-- generated:audience -->
-    <p class="hook-q">なぜ同じ段落を同時に打っても文字が消えないのか</p>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>後に保存した本文で置き換えると文字が消える理由を説明できる</li><li>テキストと木の構造で統合の方式を分ける理由を説明できる</li><li>親ページの共有の変更が、子のページに届くかを判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Notion · 前提知識</p>
     <h2>Notion の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">なぜ同じ段落を同時に打っても文字が消えないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">ブロック・データベース・CRDT・権限の継承・シャーディング</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
@@ -52,9 +69,15 @@
   <section class="s" id="naive">
     <h2>素朴に作ると、何が壊れるか</h2>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>ブロックの本文を 1 つの値として持ち、後に保存した人の本文で丸ごと置き換える。</p><p>2 人が同じ段落に同時に書き足すと、先に保存した人の文字が消えます。オフラインで書いた長い文も、つなぎ直したときに上書きされます。</p></div>
-      <div class="good"><span class="label">この設計では</span><p>テキストはブロックごとの CRDT にし、文字に ID を振って、どの順で届いても合わさるようにします。構造の変更はサーバーの順序で決めます。</p><p><a href="#sync-methods">仕組みを読む →</a></p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>ブロックの本文を 1 つの値として持ち、後に保存した人の本文で丸ごと置き換える。</p></div>
     </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>2 人が同じ段落に同時に書き足すと、先に保存した人の文字が消えます。オフラインで書いた長い文も、つなぎ直したときに上書きされます。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>テキストはブロックごとの CRDT にし、文字に ID を振って、どの順で届いても合わさるようにします。構造の変更はサーバーの順序で決めます。</p><p><a href="#sync-methods">仕組みを読む →</a></p></div>
+      </div>
+    </details>
   </section>
   
   <section class="s" id="summary">
@@ -66,45 +89,13 @@
     </figure>
     <div class="cards summary-points">
       <div class="card"><p class="point-n">1</p><h3>すべてはブロック</h3><p>段落もページもデータベースの行も、同じ表に同じ形で入るブロックです。同期・権限・履歴・検索を、種類ごとに作り直さずに済みます。</p><p><a href="#blocks">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>テキストは CRDT、構造はサーバーの順序</h3><p>ブロックの中のテキストだけを CRDT で合わせ、オフラインの入力も失いません。木の形とプロパティはサーバーが順序を決め、規則に反する変更を拒否できます。</p><p><a href="#sync-methods">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>テキストは CRDT、構造はサーバーの順序</h3><p>ブロックの中のテキストだけを、どの順で届いても同じ結果に合わさる仕組み（CRDT）で合わせ、オフラインの入力も失いません。木の形とプロパティはサーバーが順序を決め、規則に反する変更を拒否できます。</p><p><a href="#sync-methods">詳しく →</a></p></div>
       <div class="card"><p class="point-n">3</p><h3>権限はページの木を継承する</h3><p>共有の設定は、設定したページにだけ持ち、子は祖先から受け継ぎます。判定は 1 つの関数に集め、検索・通知・API のすべてが通ります。</p><p><a href="#permissions">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：テキストはブロックごとの CRDT で統合し、構造とプロパティはサーバーの順序で決める。テキストの入力はオフラインが長くても失わずに合わせ、木の不変条件と権限はサーバーで検証して拒否できるようにするためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md">ADR-0010</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>Notion は、同時・オフラインの編集を必ず収束させながら、継承する権限で見えないページを守る題材で、CRDT の使い分けと、最初から論理シャードを持つ設計の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「操作の変換か CRDT か」という問いを、オフラインの長い編集を基準に決めて閉じています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/intent.md">intent.md</a>）</li>
-        <li>エディタの計測や OPFS の確認を、PoC として Epic の前に置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>衝突の規則が利用者の意図に合うかは、テストが通っても人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>テキストはブロックごとの CRDT、構造とプロパティはサーバーの順序で決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md">ADR-0010</a>）</li>
-        <li>物理 1 台のうちから 480 の論理シャードに分け、後の分割に備えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0003-workspace-sharding.md">ADR-0003</a>）</li>
-        <li>ロールアップは読める行だけで集計し、集計の値から中身を漏らしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0017-rollups-over-readable-rows-only.md">ADR-0017</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>経路 × 隠れる理由の「漏洩の行列」で、読めないページのタイトルや存在まで漏れないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
-        <li>数万の操作・数時間分のオフラインの列で、全レプリカが収束する性質を夜間に回します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
-        <li>データベースの問い合わせは、評価器をオラクルにした性質ベーステストで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>マイグレーションはシャードの群れ G0（社内）→ G3 の順に 480 シャードへ当て、全部に当たるまで、それに頼るアプリを出しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0031-migration-rollout-by-shard-groups.md">ADR-0031</a>）</li>
-        <li>再シャーディングは、影の読み取りで確かめながら、止めずに物理クラスタを分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0028-zero-downtime-resharding.md">ADR-0028</a>）</li>
-        <li>衝突の記録（<code>sync_conflicts</code>）の件数を過去 4 週と比べ、2 倍を超えたら QA に共有します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/runbooks/README.md">runbooks</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>権限の決定表と漏洩の行列の最終確認は、ケースの漏れにエージェント自身が気づきにくいため人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>決定表はテストに書き写さず <code>spec.md</code> から読み込み、条件の全組み合わせで行の漏れも検出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
-        <li>MCP の eval で、本文に埋め込んだ「全員に共有せよ」を読ませても、書き込みのツールが呼ばれないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Notion は何をするサービスか</h2>
@@ -309,11 +300,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">データベースの行（ページ）は、ブロックの木のどこにありますか？</p>
       <div class="opts">
-        <button>データソースの <code>content</code> に、全行の ID が並ぶ</button>
-        <button>ビューごとに、別の表へ行を複製する</button>
-        <button>親はデータソース（<code>parent_type = data_source</code>）だが、どの <code>content</code> にも並べず、索引の表で列挙する</button>
+        <button data-why="行は数十万になり、並びもビューごとに違います。1 つの content に全行を並べると、値が大きくなりすぎ、ビューごとの並びも表せません。">データソースの <code>content</code> に、全行の ID が並ぶ</button>
+        <button>ビューごとの別の表に、行を複製して並べる</button>
+        <button>親はデータソースだが並べず、索引で列挙する</button>
       </div>
-      <p class="why">行は数十万になり、並びはビューごとに違うためです。ADR-0002 の不変条件は、行については「親のデータソースがちょうど 1 つ」と読み替えます。</p>
+      <p class="why">行は数十万になり、並びもビューごとに違うので、親はデータソース（<code>parent_type = data_source</code>）にしつつ、どの <code>content</code> にも並べず索引の表で列挙します（ADR-0002 の不変条件は、行については「親のデータソースがちょうど 1 つ」と読み替えます）。ページの子のように <code>content</code> に並べると、1 つの値が数十万の ID を抱えます。</p>
     </div>
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/databases.md">databases.md</a> の 1〜4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0014-database-query-index.md">ADR-0014</a>。</p>
   </section>
@@ -483,11 +474,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">CRDT で文字を削除したとき、ID ごと消さずに墓標として残すのはなぜ？</p>
       <div class="opts">
-        <button>取り消し（Undo）のために中身を残しておくため</button>
-        <button>古いバージョンを基にした他人の操作が、その文字を位置の目印にしていても当てられるようにするため</button>
-        <button>削除の件数を数えて課金するため</button>
+        <button data-why="中身の文字列は消すので、Undo には使えません。残すのは、位置の目印になる ID の範囲だけです。">取り消し（Undo）のために中身を残しておくため</button>
+        <button>遅れて届く操作が、その文字を目印にするため</button>
+        <button>削除した文字を、履歴の画面で見せるため</button>
       </div>
-      <p class="why">操作は「この ID の文字の右に挿入」と書かれます。目印の ID が消えると、遅れて届いた操作の位置が決まりません。中身の文字列は消すので、残るのは ID の範囲だけです。</p>
+      <p class="why">操作は「この ID の文字の右に挿入」と書かれるので、目印の ID が消えると、遅れて届いた操作の位置が決まりません。中身の文字列は消すので、Undo や履歴のために残しているのではなく、残るのは ID の範囲だけです。</p>
     </div>
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/collaboration.md">collaboration.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md">ADR-0010</a>。</p>
   </section>
@@ -616,11 +607,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">オフラインで「ブロック A の後に C を挿入」した。再接続までに A は他の人に削除され、後ろの兄弟 B は残っている。C はどこに入る？</p>
       <div class="opts">
-        <button>B の直前</button>
-        <button>親の先頭</button>
-        <button>トランザクション全体が拒否される</button>
+        <button>B の直前に入る</button>
+        <button data-why="親の末尾に入るのは、目印の A も B も見つからないときです。B が残っているので、B の直前に入ります。">親の末尾に入る</button>
+        <button>全体が拒否される</button>
       </div>
-      <p class="why"><code>after</code> が見つからなければ <code>before</code> の直前、どちらもなければ親の末尾です（ADR-0012）。「取り消す」のは個々の操作で、全体の拒否は権限や不変条件の違反に使います。</p>
+      <p class="why"><code>after</code> の A が見つからなければ <code>before</code> の B の直前、どちらもなければ親の末尾です（ADR-0012）。全体の拒否は権限や不変条件の違反に使い、取り消すときも個々の操作だけです。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../figma/docs/primer/index.html#ordering">Figma</a>：並びを分数インデックスの文字列の鍵で持ち、間に入れるときは前後の鍵の「間」の鍵を作る</li>
@@ -713,11 +704,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">子ページ C で、ある人を個別に追加した。その後、親ページ P の共有から「全員」を外した。C はどうなる？</p>
       <div class="opts">
-        <button>C からも「全員」が外れる</button>
-        <button>C は自分の ACL を持つので、P の変更は届かない（画面で「子孫にも同じ変更を加える」を選べば届く）</button>
+        <button data-why="C は個別の追加で自分の ACL を持ち、親からの継承を置き換えています。P の変更は、選ばない限り届きません。">C からも「全員」が外れる</button>
+        <button>C は自分の ACL を持つので変わらない</button>
         <button>C の ACL が消えて、P の継承に戻る</button>
       </div>
-      <p class="why">ACL は設定したページで継承を置き換えます（ADR-0018）。親の変更が届くかは本家の文書で確かめられず、本システムの決定として書かれています。</p>
+      <p class="why">ACL は設定したページで継承を置き換えるので、C は自分の ACL のままです（ADR-0018。画面で「子孫にも同じ変更を加える」を選べば届きます）。親の変更は子に流れると考えがちですが、届くかは本家の文書で確かめられず、本システムの決定として書かれています。</p>
     </div>
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/permissions-and-sharing.md">permissions-and-sharing.md</a> の 4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0004-inherited-page-permissions.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0018-permission-levels-and-inheritance.md">0018</a>。</p>
   </section>
@@ -765,11 +756,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">検索の結果に出すページのタイトルは、どこから取りますか？</p>
       <div class="opts">
-        <button>検索の索引の <code>title</code> フィールド</button>
-        <button>クライアントのローカルの写し</button>
-        <button>結果の ID で DB を読み直し、判定関数を通った値</button>
+        <button data-why="索引は遅れて追いつく写しです。索引の title を出すと、権限を失ったページのタイトルが、索引が古い間に見えます。">検索の索引の <code>title</code> フィールドの値</button>
+        <button>クライアントに残るローカルの写し</button>
+        <button>ID で DB を読み直し、判定を通した値</button>
       </div>
-      <p class="why">索引は ID の一覧を得るためだけに使います。索引が古い間も、権限を失ったページのタイトルが出ません。</p>
+      <p class="why">索引は ID の一覧を得るためだけに使い、表示する値は結果の ID で DB を読み直し、判定関数を通します。索引の値をそのまま出すと、索引が古い間に、権限を失ったページのタイトルが見えます。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：読めるリポジトリの条件を検索の前段に入れ、後から削ったときの件数の欠けで存在が漏れないようにする</li>
@@ -984,13 +975,45 @@
     <p class="hint">設計の文書で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/data-model.md">data-model.md</a> の 2〜4 節と、<a href="https://github.com/shoito/rebuilds/tree/main/systems/notion/docs/architecture/data-model">data-model/</a> の各ファイル。</p>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>Notion は、同時・オフラインの編集を必ず収束させながら、継承する権限で見えないページを守る題材で、CRDT の使い分けと、最初から論理シャードを持つ設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「操作の変換か CRDT か」という問いを、オフラインの長い編集を基準に決めて閉じています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/intent.md">intent.md</a>）</li>
+        <li>エディタの計測や OPFS の確認を、PoC として Epic の前に置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>衝突の規則が利用者の意図に合うかは、テストが通っても人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>テキストはブロックごとの CRDT、構造とプロパティはサーバーの順序で決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md">ADR-0010</a>）</li>
+        <li>物理 1 台のうちから 480 の論理シャードに分け、後の分割に備えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0003-workspace-sharding.md">ADR-0003</a>）</li>
+        <li>ロールアップは読める行だけで集計し、集計の値から中身を漏らしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0017-rollups-over-readable-rows-only.md">ADR-0017</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>経路 × 隠れる理由の「漏洩の行列」で、読めないページのタイトルや存在まで漏れないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
+        <li>数万の操作・数時間分のオフラインの列で、全レプリカが収束する性質を夜間に回します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
+        <li>データベースの問い合わせは、評価器をオラクルにした性質ベーステストで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>マイグレーションはシャードの群れ G0（社内）→ G3 の順に 480 シャードへ当て、全部に当たるまで、それに頼るアプリを出しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0031-migration-rollout-by-shard-groups.md">ADR-0031</a>）</li>
+        <li>再シャーディングは、影の読み取りで確かめながら、止めずに物理クラスタを分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0028-zero-downtime-resharding.md">ADR-0028</a>）</li>
+        <li>衝突の記録（<code>sync_conflicts</code>）の件数を過去 4 週と比べ、2 倍を超えたら QA に共有します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/runbooks/README.md">runbooks</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>権限の決定表と漏洩の行列の最終確認は、ケースの漏れにエージェント自身が気づきにくいため人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>決定表はテストに書き写さず <code>spec.md</code> から読み込み、条件の全組み合わせで行の漏れも検出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
+        <li>MCP の eval で、本文に埋め込んだ「全員に共有せよ」を読ませても、書き込みのツールが呼ばれないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
   <section class="s" id="choose">
-    <h2>あなたならどちらを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
-    <div class="quiz choice" data-answer="1"><p class="q">ページ・段落・行をどう持つか</p><div class="opts"><button>すべてをブロックとして、1 つの表と種類ごとの属性で持つ</button><button>ページ・段落・行を、種類ごとの別の表で持つ</button></div><p class="why">この設計は「すべてをブロックとして、1 つの表と種類ごとの属性で持つ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0002-everything-is-a-block.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：1 つの表が非常に大きくなり（S3 で数千億行）、ワークスペースで分ける。プロパティでの絞り込みには別の索引が要る</span></p></div>
-    <div class="quiz choice" data-answer="3"><p class="q">同時編集をどう統合するか</p><div class="opts"><button>OT</button><button>ページ全体を 1 つの CRDT 文書にする</button><button>構造とプロパティはサーバーの順序、テキストだけブロックごとの CRDT（Fugue＋Peritext を自前で実装）</button></div><p class="why">この設計は「構造とプロパティはサーバーの順序、テキストだけブロックごとの CRDT（Fugue＋Peritext を自前で実装）」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md">ADR-0010</a>）。<span class="cost">引き受けたコスト：列の CRDT と書式を自前で持つ。構造とプロパティの競合では片方の値が負け、墓標の分だけ状態が大きくなる</span></p></div>
-    <div class="quiz choice" data-answer="1"><p class="q">変更をどう送り、順序をどう決めるか</p><div class="opts"><button>操作をまとめたトランザクションで送り、サーバーがページごとの seq を振って記録する</button><button>ブロックの全体の値を送り、最後に書いたものが勝つ</button></div><p class="why">この設計は「操作をまとめたトランザクションで送り、サーバーがページごとの seq を振って記録する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0005-transactions-as-unit-of-change.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：操作のログが大きくなる。一定の期間の後に、スナップショットに畳む</span></p></div>
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">変更をどう送り、順序をどう決めるか</p><p class="ctx">前提：同じブロックを、2 人が同時に書き換えることがある。履歴と取り消しも要る</p><div class="opts"><button>操作をまとめて送り、順を振る</button><button>値ごと送り、後勝ちにする</button></div><div class="why"><p>この設計は「操作をまとめて送り、順を振る」を選びました。操作をまとめたトランザクションで送り、サーバーがページごとの seq を振って記録する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0005-transactions-as-unit-of-change.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：操作のログが大きくなる。一定の期間の後に、スナップショットに畳む</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>値ごと送り、後勝ちにする</strong>：同時の編集がまれで、片方の変更が消えても困らないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">テナントとシャードをどう分けるか</p><p class="ctx">前提：ブロックは S3 で数千億になる。S1 は物理の DB が 1 つで足りる</p><div class="opts"><button>必要になってから分ける</button><button>ワークスペースの ID で分ける</button><button>ブロックの ID で分ける</button></div><div class="why"><p>この設計は「ワークスペースの ID で分ける」を選びました。ワークスペースを単位に RLS で分け、480 の論理シャードに割り当てる（S1 は物理 1 つ）（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0003-workspace-sharding.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：巨大なワークスペース 1 つは、1 つのシャードに収まる前提になる。割り当ての表と移動の手順を運用する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>必要になってから分ける</strong>：当面は 1 つの DB で足り、分割の設計を先送りできるとき</li><li><strong>ブロックの ID で分ける</strong>：1 つのワークスペースが、1 つのシャードに収まらないほど大きいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">ページの権限をどう決めるか</p><p class="ctx">前提：ページは木になり、子は親の共有を受け継ぐ。ページはよく移動する</p><div class="opts"><button>祖先をたどって、その場で決める</button><button>全ブロックに展開して保存する</button></div><div class="why"><p>この設計は「祖先をたどって、その場で決める」を選びました。ページの木を祖先へたどって継承し、1 つの判定関数で決めて結果をキャッシュする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0004-inherited-page-permissions.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：判定に祖先をたどる読み取りが要る。ページを移動したら、キャッシュを確実に消す必要がある</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>全ブロックに展開して保存する</strong>：木の移動や共有の変更がまれで、判定の速さを最優先するとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
@@ -1000,6 +1023,19 @@
       <svg viewBox="0 0 800 808" role="img" aria-label="ページ・段落・行をどう持つか：すべてをブロックとして、1 つの表と種類ごとの属性で持つ。同時編集をどう統合するか：構造とプロパティはサーバーの順序、テキストだけブロックごとの CRDT（Fugue＋Peritext を自前で実装）。変更をどう送り、順序をどう決めるか：操作をまとめたトランザクションで送り、サーバーがページごとの seq を振って記録する。テナントとシャードをどう分けるか：ワークスペースを単位に RLS で分け、480 の論理シャードに割り当てる（S1 は物理 1 つ）。ページの権限をどう決めるか：ページの木を祖先へたどって継承し、1 つの判定関数で決めて結果をキャッシュする" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">ページ・段落・行を</text><text x="4" y="92" style="font-size:15px" class="dm-q">どう持つか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">すべてをブロックとして、1 つの表と種類</text><text x="198" y="98" style="font-size:15px">ごとの属性で持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0002-everything-is-a-block.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× ページ・段落・行を、種類ごとの別の表で持つ</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">1 つの表が非常に大きくなり（S3 で</text><text x="532" y="97" style="font-size:14px">数千億行）、ワークスペースで分ける。</text><text x="532" y="116" style="font-size:14px">プロパティでの絞り込みには別の索引</text><text x="532" y="135" style="font-size:14px">が要る</text><line x1="0" y1="172" x2="800" y2="172" class="dm-rule"/><text x="4" y="200" style="font-size:15px" class="dm-q">同時編集をどう統合</text><text x="4" y="220" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="184" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="206" style="font-size:15px">構造とプロパティはサーバーの順序、</text><text x="198" y="226" style="font-size:15px">テキストだけブロックごとの CRDT（</text><text x="198" y="246" style="font-size:15px">Fugue＋Peritext を自前で実装）</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md"><text x="494" y="272" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="302" style="font-size:13px" class="dm-rej">× OT</text><text x="190" y="319" style="font-size:13px" class="dm-rej">× ページ全体を 1 つの CRDT 文書にする</text><rect x="520" y="184" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="206" style="font-size:14px">列の CRDT と書式を自前で持つ。構造</text><text x="532" y="225" style="font-size:14px">とプロパティの競合では片方の値が負け、</text><text x="532" y="244" style="font-size:14px">墓標の分だけ状態が大きくなる</text><line x1="0" y1="336" x2="800" y2="336" class="dm-rule"/><text x="4" y="364" style="font-size:15px" class="dm-q">変更をどう送り、順序</text><text x="4" y="384" style="font-size:15px" class="dm-q">をどう決めるか</text><rect x="186" y="348" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="370" style="font-size:15px">操作をまとめたトランザクションで送り、</text><text x="198" y="390" style="font-size:15px">サーバーがページごとの seq を振って</text><text x="198" y="410" style="font-size:15px">記録する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0005-transactions-as-unit-of-change.md"><text x="494" y="436" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="466" style="font-size:13px" class="dm-rej">× ブロックの全体の値を送り、最後に書いたもの</text><text x="190" y="483" style="font-size:13px" class="dm-rej">が勝つ</text><rect x="520" y="348" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="370" style="font-size:14px">操作のログが大きくなる。一定の期間の</text><text x="532" y="389" style="font-size:14px">後に、スナップショットに畳む</text><line x1="0" y1="500" x2="800" y2="500" class="dm-rule"/><text x="4" y="528" style="font-size:15px" class="dm-q">テナントとシャードを</text><text x="4" y="548" style="font-size:15px" class="dm-q">どう分けるか</text><rect x="186" y="512" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="534" style="font-size:15px">ワークスペースを単位に RLS で分け、</text><text x="198" y="554" style="font-size:15px">480 の論理シャードに割り当てる（S1 は</text><text x="198" y="574" style="font-size:15px">物理 1 つ）</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0003-workspace-sharding.md"><text x="494" y="600" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="630" style="font-size:13px" class="dm-rej">× S1 は分割せず、必要になってから設計する</text><text x="190" y="647" style="font-size:13px" class="dm-rej">× ブロックの ID で分割する</text><rect x="520" y="512" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="534" style="font-size:14px">巨大なワークスペース 1 つは、1 つの</text><text x="532" y="553" style="font-size:14px">シャードに収まる前提になる。割り当て</text><text x="532" y="572" style="font-size:14px">の表と移動の手順を運用する</text><line x1="0" y1="664" x2="800" y2="664" class="dm-rule"/><text x="4" y="692" style="font-size:15px" class="dm-q">ページの権限をどう</text><text x="4" y="712" style="font-size:15px" class="dm-q">決めるか</text><rect x="186" y="676" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="698" style="font-size:15px">ページの木を祖先へたどって継承し、1 つ</text><text x="198" y="718" style="font-size:15px">の判定関数で決めて結果をキャッシュする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0004-inherited-page-permissions.md"><text x="494" y="744" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="774" style="font-size:13px" class="dm-rej">× ブロックごとに、すべての権限を展開して</text><text x="190" y="791" style="font-size:13px" class="dm-rej">保存する</text><rect x="520" y="676" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="698" style="font-size:14px">判定に祖先をたどる読み取りが要る。</text><text x="532" y="717" style="font-size:14px">ページを移動したら、キャッシュを確実</text><text x="532" y="736" style="font-size:14px">に消す必要がある</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">なぜ同じ段落を同時に打っても文字が消えないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>テキストはブロックごとの CRDT にし、文字に ID を振って、どの順で届いても合わさるようにします。構造の変更はサーバーの順序で決めます。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>後に保存した本文で置き換えると文字が消える理由を説明できる</li><li>テキストと木の構造で統合の方式を分ける理由を説明できる</li><li>親ページの共有の変更が、子のページに届くかを判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -1060,6 +1096,7 @@
 
   <section class="s" id="next">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/intent.md">intent.md</a>（約 5 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 13 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/collaboration.md">collaboration.md</a> の 5・6 節（約 7 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料で用語を押さえたら、次の順に設計の文書を読むと、つながりが追いやすくなります。</p>
     <div class="reading">
       <ol>
@@ -1078,6 +1115,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220b"></script>
 </body>
 </html>
