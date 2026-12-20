@@ -1,6 +1,6 @@
 # AI エージェントから読む
 
-このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、22 の題材がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。
+このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、23 の題材（22 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。
 
 エージェントの役割は [process.md](process.md) の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。**承認はしない**。各題材は、その上で次の 4 つを決めている。
 
@@ -13,16 +13,17 @@
 
 ## 1. 任せないことの型
 
-22 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。
+23 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。
 
 | 型 | 任せない理由 | 例 |
 | --- | --- | --- |
-| 契約の確定（API、イベント、スキーマ、決定表の形） | 公開した後や、ログ・端末に書いた後に変えるコストが最も高い | Slack、GitHub、Notion、X、Linear、Dropbox、Datadog、Figma、Salesforce、ServiceNow、Auth0 |
-| **テストの正解（期待値・閾値・参照）を変えること** | エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える | Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値） |
+| 契約の確定（API、イベント、スキーマ、決定表の形） | 公開した後や、ログ・端末に書いた後に変えるコストが最も高い | Slack、GitHub、Notion、X、Linear、Dropbox、Datadog、Figma、Salesforce、ServiceNow、Auth0、UNIX 系 OS（ディスクの形、システムコールの境界） |
+| **テストの正解（期待値・閾値・参照）を変えること** | エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える | Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）、UNIX 系 OS（Linux との「説明のある差」の表への行の追加） |
 | お金を動かすこと | 誤りがエラーにならずに金額の違いとして残る | Stripe（区分 A の変更の承認）、メルカリ・Airbnb（手の仕訳、返金と補償）、Shopify（在庫の手動の修正、注文の作成と取り消し）、Uber（運賃の規則）、Workday（並行稼働の差の説明） |
 | 法令と措置 | 解釈と責任は人が持つ | メルカリ・Airbnb（`legal.*` の値、条例の読み取り）、Uber（法令の関門の記録）、X・YouTube（措置と照合の方針）、Gmail（eDiscovery、開示の請求） |
 | 本番の操作とデータの削除 | 取り返しがつかない | 大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え） |
-| 秘密と鍵 | 漏れたら戻せない | Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作） |
+| 秘密と鍵 | 漏れたら戻せない | Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い） |
+| コンパイラと試験で確かめられない前提 | 誤りが、まれなデッドロックや隔離の破れとして後で現れる | UNIX 系 OS（`unsafe` のブロック、ロックの順序の表、`rt_sigreturn` の検査、解析の crate の lint の緩め） |
 | 結果の解釈 | 負荷試験や PoC の数字から何を決めるかは判断である | ほぼすべての題材 |
 
 なかでも「テストの正解を変えない」は、エージェントを主な作り手にする設計に特有の規則である。人が書いたテストを人が直す前提では、ここまで明示する必要がなかった。
@@ -34,11 +35,11 @@
 | 仕組み | 何を落とすか | 例 |
 | --- | --- | --- |
 | DB の制約 | アプリの確かめを忘れた書き込み | Airbnb（日付の範囲の排他の制約、180 日の CHECK。制約を外すマイグレーションは CI が DDL を解析して拒む）、メルカリ（部分一意の索引、借方と貸方の一致）、Shopify（FORCE RLS。エージェントのコード量では条件の書き忘れが必ず出る、と ADR に書いている）、Uber（`assignment_epoch` と部分一意の索引） |
-| 1 つの関数 | 別の経路から規則を回り道する実装 | Slack（`authorization.ts`）、X（`visible()`）、Notion（`can()`）、YouTube（`playable()`）、Uber（Trips の遷移関数）、Airbnb（`reserveStay`）、Salesforce（データ層のコンパイラ）、Workday（`packages/temporal`）、Figma（`doc-model`） |
-| lint と CI の検査 | 規則を外す書き方そのもの | GitHub（`packages/authz` の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の `Math.round`・`Date.now`・料率の直書き）、Uber（金額の `number`・`float64`）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル） |
+| 1 つの関数 | 別の経路から規則を回り道する実装 | Slack（`authorization.ts`）、X（`visible()`）、Notion（`can()`）、YouTube（`playable()`）、Uber（Trips の遷移関数）、Airbnb（`reserveStay`）、Salesforce（データ層のコンパイラ）、Workday（`packages/temporal`）、Figma（`doc-model`）、UNIX 系 OS（ユーザーのメモリは `UserPtr` だけで読み書き。[ADR-0011](../systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md)。システムコールは `syscall_table` の 1 つの表） |
+| lint と CI の検査 | 規則を外す書き方そのもの | GitHub（`packages/authz` の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の `Math.round`・`Date.now`・料率の直書き）、Uber（金額の `number`・`float64`）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル）、UNIX 系 OS（`// SAFETY:` のない `unsafe`、デバッグのビルドでロックの順序に反する取得をその場で止める。[ADR-0009](../systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md)） |
 | 生成した型 | 境界をまたいだ不整合、禁止されたデータの持ち出し | Gmail（ログに渡せる属性を型の許可の一覧に限り、メールの中身を渡すとコンパイルで落ちる。[ADR-0067](../systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md)）、Stripe（金額は `packages/money` の型だけ）、Figma（エンジンと UI の境界の型を Rust から生成）、Linear（`packages/schema` から生成） |
-| 実装と独立した正解 | 実装に合わせてずれた期待値 | Workday（社労士・税理士が確かめたゴールデンデータセット。[ADR-0061](../systems/workday/docs/decisions/0061-golden-dataset-ci.md)）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（`tsdb-ref`）、Shopify（在庫・税・割引の参照） |
-| シミュレーター | 順序・遅延・障害の組み合わせでだけ起きる誤り | Linear（毎晩 20 万の列）、Dropbox（毎晩 1,000 万の場面）、Figma（収束）、Datadog（`monitor-sim`）、Zoom（回線の劣化のラボ）、Uber（直近の再生） |
+| 実装と独立した正解 | 実装に合わせてずれた期待値 | Workday（社労士・税理士が確かめたゴールデンデータセット。[ADR-0061](../systems/workday/docs/decisions/0061-golden-dataset-ci.md)）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（`tsdb-ref`）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする） |
+| シミュレーター | 順序・遅延・障害の組み合わせでだけ起きる誤り | Linear（毎晩 20 万の列）、Dropbox（毎晩 1,000 万の場面）、Figma（収束）、Datadog（`monitor-sim`）、Zoom（回線の劣化のラボ）、Uber（直近の再生）、UNIX 系 OS（電源断の注入を夜ごと 10 万回） |
 | 決定表を spec から直接読む | 決定表の書き写しの漏れ | Notion、Salesforce、ServiceNow |
 | 人の承認の段 | エージェントが書いた規則がそのまま効くこと | メルカリ（T&S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。[ADR-0051](../systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md)） |
 
@@ -72,6 +73,8 @@
 | マイクロサービスは、小さなチームとエージェントには重い | Shopify・メルカリ・Airbnb の ADR-0001 |
 | 確認ループが短い言語を選ぶ（Go はコンパイルとテストが速い。Rust は所有権の制約で修正の往復が増えるので退路に残す） | [Uber の ADR-0001](../systems/uber/docs/decisions/0001-platform-and-stack.md) |
 | ビルドの設定をエージェントが扱える形にする（CMake と Emscripten より Cargo） | [Figma の ADR-0001](../systems/figma/docs/decisions/0001-platform-and-stack.md) |
+| コンパイラが誤りを具体的に指摘するほど、エージェントは自分で直せる（Uber と逆に、カーネルでは Rust を選ぶ。メモリとロックの誤りを実行の前に止めるため） | [UNIX 系 OS の ADR-0001](../systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md) |
+| 対話しない実行・時間の上限・終了の符号で、エージェントが VM を試験に使えるようにする | [UNIX 系 OS の ADR-0012](../systems/unix-like/docs/decisions/0012-host-launcher-on-virtualization-framework.md) |
 | 型を境界をまたいで共有し、エージェントが整合を保てるようにする | Slack、Zoom |
 | ネイティブのアプリを 2 つのコードベースで持たない | [メルカリの ADR-0066](../systems/mercari/docs/decisions/0066-sign-in-sessions-and-devices.md) |
 | 規則をアプリの条件でなく DB で強制する（エージェントのコード量では書き忘れが出る） | [Shopify の ADR-0003](../systems/shopify/docs/decisions/0003-tenancy-and-rls.md) |
@@ -108,6 +111,7 @@
 | メルカリ | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#learn) | [roadmap.md](../systems/mercari/docs/roadmap.md) | [quality.md](../systems/mercari/docs/quality.md) |
 | Airbnb | [資料](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#learn) | [roadmap.md](../systems/airbnb/docs/roadmap.md) | [quality.md](../systems/airbnb/docs/quality.md) |
 | Coinbase | [資料](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html#learn) | [roadmap.md](../systems/coinbase/docs/roadmap.md) | [quality.md](../systems/coinbase/docs/quality.md) |
+| UNIX 系 OS | [資料](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html#learn) | [roadmap.md](../systems/unix-like/docs/roadmap.md) | [quality.md](../systems/unix-like/docs/quality.md) |
 
 ## この文書を直すとき
 

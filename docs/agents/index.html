@@ -42,7 +42,7 @@
   <h1>AI エージェントから読む</h1>
   <p class="source">このページは <a href="https://github.com/shoito/rebuilds/blob/main/docs/agents.md">docs/agents.md</a> から生成しています。</p>
 </header>
-<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、22 の題材がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
+<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、23 の題材（22 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
 <p>エージェントの役割は <a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md">process.md</a> の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。<strong>承認はしない</strong>。各題材は、その上で次の 4 つを決めている。</p>
 <ol>
 <li>エージェントに任せないこと（各題材の <code>roadmap.md</code> の「エージェントに任せないこと」）</li>
@@ -52,7 +52,7 @@
 </ol>
 <p>題材ごとの要点は、各題材の資料の「この題材から学べること」の「AI エージェント」のカードにある（下の 5 節）。</p>
 <h2>1. 任せないことの型</h2>
-<p>22 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
+<p>23 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
 <table>
 <thead>
 <tr>
@@ -64,12 +64,12 @@
 <tbody><tr>
 <td>契約の確定（API、イベント、スキーマ、決定表の形）</td>
 <td>公開した後や、ログ・端末に書いた後に変えるコストが最も高い</td>
-<td>Slack、GitHub、Notion、X、Linear、Dropbox、Datadog、Figma、Salesforce、ServiceNow、Auth0</td>
+<td>Slack、GitHub、Notion、X、Linear、Dropbox、Datadog、Figma、Salesforce、ServiceNow、Auth0、UNIX 系 OS（ディスクの形、システムコールの境界）</td>
 </tr>
 <tr>
 <td><strong>テストの正解（期待値・閾値・参照）を変えること</strong></td>
 <td>エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える</td>
-<td>Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）</td>
+<td>Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）、UNIX 系 OS（Linux との「説明のある差」の表への行の追加）</td>
 </tr>
 <tr>
 <td>お金を動かすこと</td>
@@ -89,7 +89,12 @@
 <tr>
 <td>秘密と鍵</td>
 <td>漏れたら戻せない</td>
-<td>Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）</td>
+<td>Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）</td>
+</tr>
+<tr>
+<td>コンパイラと試験で確かめられない前提</td>
+<td>誤りが、まれなデッドロックや隔離の破れとして後で現れる</td>
+<td>UNIX 系 OS（<code>unsafe</code> のブロック、ロックの順序の表、<code>rt_sigreturn</code> の検査、解析の crate の lint の緩め）</td>
 </tr>
 <tr>
 <td>結果の解釈</td>
@@ -116,12 +121,12 @@
 <tr>
 <td>1 つの関数</td>
 <td>別の経路から規則を回り道する実装</td>
-<td>Slack（<code>authorization.ts</code>）、X（<code>visible()</code>）、Notion（<code>can()</code>）、YouTube（<code>playable()</code>）、Uber（Trips の遷移関数）、Airbnb（<code>reserveStay</code>）、Salesforce（データ層のコンパイラ）、Workday（<code>packages/temporal</code>）、Figma（<code>doc-model</code>）</td>
+<td>Slack（<code>authorization.ts</code>）、X（<code>visible()</code>）、Notion（<code>can()</code>）、YouTube（<code>playable()</code>）、Uber（Trips の遷移関数）、Airbnb（<code>reserveStay</code>）、Salesforce（データ層のコンパイラ）、Workday（<code>packages/temporal</code>）、Figma（<code>doc-model</code>）、UNIX 系 OS（ユーザーのメモリは <code>UserPtr</code> だけで読み書き。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md">ADR-0011</a>。システムコールは <code>syscall_table</code> の 1 つの表）</td>
 </tr>
 <tr>
 <td>lint と CI の検査</td>
 <td>規則を外す書き方そのもの</td>
-<td>GitHub（<code>packages/authz</code> の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の <code>Math.round</code>・<code>Date.now</code>・料率の直書き）、Uber（金額の <code>number</code>・<code>float64</code>）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル）</td>
+<td>GitHub（<code>packages/authz</code> の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の <code>Math.round</code>・<code>Date.now</code>・料率の直書き）、Uber（金額の <code>number</code>・<code>float64</code>）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル）、UNIX 系 OS（<code>// SAFETY:</code> のない <code>unsafe</code>、デバッグのビルドでロックの順序に反する取得をその場で止める。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md">ADR-0009</a>）</td>
 </tr>
 <tr>
 <td>生成した型</td>
@@ -131,12 +136,12 @@
 <tr>
 <td>実装と独立した正解</td>
 <td>実装に合わせてずれた期待値</td>
-<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）</td>
+<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする）</td>
 </tr>
 <tr>
 <td>シミュレーター</td>
 <td>順序・遅延・障害の組み合わせでだけ起きる誤り</td>
-<td>Linear（毎晩 20 万の列）、Dropbox（毎晩 1,000 万の場面）、Figma（収束）、Datadog（<code>monitor-sim</code>）、Zoom（回線の劣化のラボ）、Uber（直近の再生）</td>
+<td>Linear（毎晩 20 万の列）、Dropbox（毎晩 1,000 万の場面）、Figma（収束）、Datadog（<code>monitor-sim</code>）、Zoom（回線の劣化のラボ）、Uber（直近の再生）、UNIX 系 OS（電源断の注入を夜ごと 10 万回）</td>
 </tr>
 <tr>
 <td>決定表を spec から直接読む</td>
@@ -220,6 +225,14 @@
 <tr>
 <td>ビルドの設定をエージェントが扱える形にする（CMake と Emscripten より Cargo）</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0001-platform-and-stack.md">Figma の ADR-0001</a></td>
+</tr>
+<tr>
+<td>コンパイラが誤りを具体的に指摘するほど、エージェントは自分で直せる（Uber と逆に、カーネルでは Rust を選ぶ。メモリとロックの誤りを実行の前に止めるため）</td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md">UNIX 系 OS の ADR-0001</a></td>
+</tr>
+<tr>
+<td>対話しない実行・時間の上限・終了の符号で、エージェントが VM を試験に使えるようにする</td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0012-host-launcher-on-virtualization-framework.md">UNIX 系 OS の ADR-0012</a></td>
 </tr>
 <tr>
 <td>型を境界をまたいで共有し、エージェントが整合を保てるようにする</td>
@@ -385,6 +398,12 @@
 <td><a href="../../systems/coinbase/docs/primer/index.html#learn">資料</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/roadmap.md">roadmap.md</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/quality.md">quality.md</a></td>
+</tr>
+<tr>
+<td>UNIX 系 OS</td>
+<td><a href="../../systems/unix-like/docs/primer/index.html#learn">資料</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/roadmap.md">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a></td>
 </tr>
 </tbody></table>
 <h2>この文書を直すとき</h2>
