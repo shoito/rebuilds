@@ -18,12 +18,12 @@
 <meta property="og:title" content="ServiceNow の前提知識 | rebuilds">
 <meta property="og:description" content="ServiceNow の再構築の設計の文書を読む前に知っておくとよい、IT サービス管理（ITSM・ITIL）の分野の概念・用語・業界の決まり。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="ServiceNow の再構築の設計の文書を読む前に知っておくとよい、IT サービス管理（ITSM・ITIL）の分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>ServiceNow の設計を読む前に</h1>
     <p class="lead">IT 部門の「依頼と障害の受け付け台帳」に見えますが、中身は ITIL という業界の型に沿った業務の流れと、その下の「どんな業務の表でも作れる記録の基盤」です。インシデント・問題・変更・要求の違い、SLA の計時、CMDB の識別、継承するテーブル、ACL といった、設計の文書が説明なしに使う知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、セル など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">金曜の夕方に来た障害の期限を、どう数えるのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>SLA の「4 時間」を、受け付けた時刻に暦の 4 時間を足して期限にする。</p><p>金曜 17:00 に来たインシデントの期限が同じ夜の 21:00 になり、誰もいない時間に違反の印が立ちます。連休を挟めば、業務時間で数えた期限は 6 日後です。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>期限は業務カレンダー（営業時間・タイムゾーン・祝日・会社の休日）から計算してタイマーに登録し、定義とカレンダーのバージョンを開始の時に固定します。</p><p><a href="#calendar">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>ServiceNow は、IT 部門のインシデント・問題・変更・要求・CMDB・SLA を、共通の記録の基盤の上で回すサービスです。この設計は、価値を「すぐに使える ITSM・コードなしで合わせられる・数え間違えない、止まらない」の 3 つに置きます。</p>
@@ -396,6 +405,10 @@
       </div>
       <p class="why">intent の「変更の記録は、承認のないまま実施に進まない」を守るため、どの種類も承認なしに実施へ入れません。変更のテーブルでは期限切れの自動の承認も選べません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#states">メルカリ</a>：取引の遷移を 1 つの遷移の関数と 38 行の決定表だけが書き、運送会社の「配達済み」では取引を完了にしません</li>
+      <li><a href="../../../uber/docs/primer/index.html#states">Uber</a>：乗車の状態を変えられるのは Trips の遷移関数だけです。ドライバーの取り消しは、理由と配車の期限で行き先の状態を分けます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/itsm-processes.md">itsm-processes.md</a> の 8・9 節（DT-CHG-001〜003、DT-RISK-001）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0024-change-models-risk-and-cab.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0025-change-schedule-and-conflict-detection.md">ADR-0025</a>。</div>
   </section>
 
@@ -595,6 +608,9 @@
       <li>計算し直しで期限が後ろに動いても、すでに起きた違反は取り消さない（<code>breach_disputed</code> として別に数える）。</li>
     </ul>
     <div class="callout warn"><span class="label">法務の確認待ち（L9）</span>内閣府の祝日の CSV を全テナントの SLA の計算に使い、原本を保存してよいか（公共データ利用規約の当てはめ、出典の表示の仕方）。確認が済むまで E5 の祝日の取り込みの spec を承認しません。</div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../google-calendar/docs/primer/index.html#holidays">Google カレンダー</a>：祝日を規則の表から生成して正本にし、内閣府の CSV は照合に使います。振替休日や国民の休日も規則から作ります</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/sla-and-calendars.md">sla-and-calendars.md</a> の 3〜5・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0019-business-calendar-and-pure-time-functions.md">ADR-0019</a>（純粋な関数 <code>addBusinessTime</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0020-japanese-holiday-data.md">ADR-0020</a>。</div>
   </section>
 
@@ -881,6 +897,10 @@
       </svg>
       <figcaption>値を隠すだけでは足りない。並べ替え・件数・集計も、その人に見える値の上で行う</figcaption>
     </figure>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../salesforce/docs/primer/index.html#reports">Salesforce</a>：レポートや検索の件数に見えない行を入れず、他人の視点に切り替えても見える行は 1 行も増えません</li>
+      <li><a href="../../../slack/docs/primer/index.html#authz">Slack</a>：読めないプライベートチャンネルには 403 ではなく 404 を返し、存在そのものを漏らしません</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0012-acl-enforcement-at-every-exit.md">ADR-0012</a>（16 の出口すべてで同じ判定）。</div>
   </section>
 
@@ -951,6 +971,10 @@
       <figcaption>「同時に押された」「もう一度動いた」は必ず起きる。ロックとバージョンで、遷移を 1 回に絞る</figcaption>
     </figure>
     <div class="callout key"><span class="label">「ちょうど 1 回」</span>2 人が同時に最後の承認を押しても、SLA の違反のタイマーが障害の後に再実行されても、状態は 1 回だけ進みます。遷移・タイマー・<a href="../../../../docs/primer/index.html#outbox">outbox</a> を 1 つのトランザクションで書き、行のバージョンで守ります（NFR-004、K3）。</div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../workday/docs/primer/index.html#bp">Workday</a>：人事のデータは承認の流れの最後の「完了」でしか変わらず、案件は起票の日に有効な定義のバージョンに固定されます</li>
+      <li><a href="../../../shopify/docs/primer/index.html#exactly-once">Shopify</a>：決済の結果が 3 つの経路から届いても、同じ関数とチェックアウトの行のロック・一意の制約で、注文を 0 か 1 にします</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/workflow-engine.md">workflow-engine.md</a> の 3・5・7 節（DT-APR-001）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0004-workflow-and-sla-engine.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0015-flow-execution-and-timers.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0016-approvals.md">ADR-0016</a>。</div>
   </section>
 
@@ -1104,6 +1128,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">テナントをどう置くか</p><div class="opts"><button>顧客ごとの単一テナントのインスタンス（本家の形）</button><button>共有のセルで RLS で分けるのを既定にし、大口の企業には同じバージョンの専用のセルを出す</button><button>全テナントを共有の DB だけに置く</button></div><p class="why">この設計は「共有のセルで RLS で分けるのを既定にし、大口の企業には同じバージョンの専用のセルを出す」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0002-tenancy-and-isolation.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：顧客はバージョンの更新の時期を選べない。セルの間のテナントの移動の手順と試験が要る</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">テーブルとフィールドをどう持つか</p><div class="opts"><button>すべてを実の表にし、列を DDL で足す</button><button>継承の階層として辞書に持ち、組み込みのクラスは型付きの列、テナントの拡張は JSONB と型付きの索引の表にする</button><button>すべてを汎用の列か JSONB にする</button></div><p class="why">この設計は「継承の階層として辞書に持ち、組み込みのクラスは型付きの列、テナントの拡張は JSONB と型付きの索引の表にする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0003-table-hierarchy-and-extensible-schema.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：テナントのフィールドには DB の制約が効かない。索引の表の分だけ保存の費用が増える</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">ワークフロー・承認・SLA を何で動かすか</p><div class="opts"><button>Temporal</button><button>Aurora の上の自前のエンジンで、遷移をレコードと同じトランザクションで行う。期限はカレンダーから計算してタイマーにする</button><button>AWS Step Functions</button></div><p class="why">この設計は「Aurora の上の自前のエンジンで、遷移をレコードと同じトランザクションで行う。期限はカレンダーから計算してタイマーにする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0004-workflow-and-sla-engine.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：タイマーの取得・再試行・回収を自前で作り、試験する。9 時の集中でタイマーの取得が遅れうる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1203,6 +1235,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

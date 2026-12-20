@@ -53,3 +53,6 @@
 - [ ] 資料の数値を設計の文書と照らし合わせる
 - [ ] ルートの `index.html` のカードと、`README.md` の題材の表に足す。並び順を揃える
 - [ ] `docs/patterns.md` のテーマの表か「題材に固有の論点」に足す。読む順の道筋と「ロールから探す」に入れるかを考える
+- [ ] 読む順の道筋に入れたら、`docs/primer/assets/primer.js` の `SUBJECTS`・`PATHS` にも足す（資料の末尾の「次に読む題材」が出るように）
+- [ ] `summary.json` に `question` と `scene` を書き、ほかの題材への「ほかの題材では」の囲みを 2〜4 個置く（ADR-0011）
+- [ ] カード（`<p class="hook" data-subject="…">`）を足し、`docs/updates.json` に行を足して `npm run pages`、`node scripts/og.mjs <題材>` で共有の画像を作る

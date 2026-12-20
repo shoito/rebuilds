@@ -18,12 +18,12 @@
 <meta property="og:title" content="Salesforce の前提知識 | rebuilds">
 <meta property="og:description" content="Salesforce の再構築の設計の文書を読む前に知っておくとよい、CRM の分野の概念・用語・業界の決まりと、メタデータ駆動・共有のモデル・ガバナ制限の基本。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/salesforce/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/salesforce/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Salesforce の再構築の設計の文書を読む前に知っておくとよい、CRM の分野の概念・用語・業界の決まりと、メタデータ駆動・共有のモデル・ガバナ制限の基本。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Salesforce の設計を読む前に</h1>
     <p class="lead">CRM は「顧客の台帳」に見えますが、会社ごとに項目や画面や自動の処理を変えられ、しかも「誰に何を見せるか」を細かく決められる基盤です。設計の文書が前提にしている営業の業務の知識と、メタデータ駆動・共有のモデル・ガバナ制限の考え方を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">項目を自由に足しても、なぜ DB の表は増えないのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>組織がカスタムの項目やオブジェクトを足すたびに、DDL で列や表を作る。</p><p>管理者が項目を 1 つ足すたびに DDL が走ります。組織ごと・オブジェクトごとの表は規模に応じて数千万になり、カタログ・VACUUM・マイグレーションが重くなります。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>全組織のレコードを共有の records の表に入れ、値は項目の番号を鍵に JSONB へ置きます。索引の要る項目だけを、型付きのピボットの表へ写します。</p><p><a href="#storage">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Salesforce は、営業の顧客・商談・活動を記録し、項目・画面・自動化を会社ごとに変えられる CRM の基盤です。この設計は、価値を「業務に合わせて変えられる・見せてよい人にだけ見せる・安全に変える」と、それを支える「公平で止まらない」に置きます。</p>
@@ -422,6 +431,9 @@
       </div>
       <p class="why">カスタムオブジェクトや項目を足しても DDL は走りません（architecture/README.md の原則）。名前の変更もメタデータだけで済み、値を書き換えません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../servicenow/docs/primer/index.html#tables">ServiceNow</a>：作業のクラスの継承の木を 1 つの物理の表に置き、組み込みのフィールドは型付きの列、テナントのフィールドは JSONB の ext に入れます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0002-custom-object-storage.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0006-data-dictionary-and-field-lifecycle.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/data-storage.md">data-storage.md</a> の 3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0019-selectivity-statistics-and-planning.md">ADR-0019</a>。</div>
   </section>
 
@@ -526,6 +538,10 @@
       <figcaption>ガバナ制限は 1 つの処理を丸ごと止める壁、割り当ては組織の 1 日の財布。どちらも他の組織を守るための上限</figcaption>
     </figure>
     <p>上の数は本家の公開の値に寄せた初期値で、確定の値は <a class="t" href="#g-epic">E12</a> の負荷試験で決めます。上限の正本は 1 つの登録簿にあり、CI で文書と照合します。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../shopify/docs/primer/index.html#wasm">Shopify</a>：アプリの関数を燃料（1,000 万命令）とメモリーの上限の中で動かし、尽きたらその関数の効果なしとしてチェックアウトを続けます</li>
+      <li><a href="../../../datadog/docs/primer/index.html#tenancy">Datadog</a>：取り込みを組織ごとのトークンバケットで抑え、シャッフルシャーディングで隣の急増の影響を重なった一部に限ります</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/governor-limits.md">governor-limits.md</a> の 4 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0005-tenancy-and-governor-limits.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0042-org-allocations-fair-queuing-and-limit-info.md">ADR-0042</a>。テナントの分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
   </section>
 
@@ -858,6 +874,10 @@
       </svg>
       <figcaption>他人の視点を借りても、自分が見られない行は 1 行も増えない</figcaption>
     </figure>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：読めるリポジトリの条件を検索の前段に入れます。後から削ると、件数やページの欠けが存在を漏らすためです</li>
+      <li><a href="../../../servicenow/docs/primer/index.html#acl-null">ServiceNow</a>：読めない値をその人にとって NULL として扱い、並べ替え・件数・集計も見える値の上で行います</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0029-report-execution-on-reader-per-viewer.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0030-dashboards-viewer-intersection-and-subscriptions.md">ADR-0030</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0023-layouts-and-record-page-composition.md">ADR-0023</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0032-search-permission-post-filter.md">ADR-0032</a>。</div>
   </section>
 
@@ -1098,6 +1118,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">カスタムの項目をどう保存するか</p><div class="opts"><button>組織のオブジェクトごとに実テーブルを作る</button><button>文字列の列を数百持つ広い表</button><button>共有の records の表に JSONB で入れ、型付きのピボットの表で引く</button></div><p class="why">この設計は「共有の records の表に JSONB で入れ、型付きのピボットの表で引く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0002-custom-object-storage.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：1 件の保存で、索引の項目の数だけピボットの行を書く。写しのずれを直す整合の検査を運用する</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">メタデータの変更を実行にどう反映するか</p><div class="opts"><button>項目の単位のキャッシュを、変更の通知で消す</button><button>変更ごとにバージョンを上げて不変のスナップショットにコンパイルし、要求を 1 つのバージョンに固定する</button><button>キャッシュせず、毎回 DB から読む</button></div><p class="why">この設計は「変更ごとにバージョンを上げて不変のスナップショットにコンパイルし、要求を 1 つのバージョンに固定する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0003-metadata-driven-runtime.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：変更のたびにスナップショットを作り直す。パーサー・型の検査・SQL の生成を自前で保守する</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">見せてよい相手をいつ計算するか</p><div class="opts"><button>共有を事前計算し、所有者とロール階層は閉包の表と問い合わせの時に結ぶ。再計算は影の世代で切り替える</button><button>所有者を含め、全て事前計算する</button><button>全て問い合わせの時に評価する</button></div><p class="why">この設計は「共有を事前計算し、所有者とロール階層は閉包の表と問い合わせの時に結ぶ。再計算は影の世代で切り替える」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0004-record-access-model.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：問い合わせの結合が本家より 1〜2 個多い。再計算の間は共有の行が一時的に 2 倍になる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1202,6 +1230,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

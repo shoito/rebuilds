@@ -321,3 +321,17 @@ svg.viz .v-cross { stroke: var(--ng); stroke-width: 3; stroke-linecap: round; }
 .viz-steps .viz-cap li.cur::marker { color: var(--accent); }
 .viz-steps .nav { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 10px; font-size: .88em; color: var(--muted); }
 @media print { .viz-steps [data-step].later { opacity: 1; } .viz-steps .nav { display: none; } }
+
+/* Reader hooks (ADR-0011): the question in the hero, the naive design, cross-subject links, "which would you pick" */
+.hook-q { font-size: 1.15em; font-weight: 700; color: var(--accent-strong); margin: .6em 0 .2em; }
+.hook-q::before { content: "問い："; color: var(--muted); font-weight: 400; font-size: .85em; }
+.scene .label { font-weight: 700; display: block; font-size: .85em; margin-bottom: 4px; }
+.scene .bad .label { color: var(--ng); }
+.scene .good .label { color: var(--ok); }
+.crosslink { border: 1px dashed var(--border); border-radius: var(--radius); padding: 8px 14px; margin: 1em 0; font-size: .9em; background: var(--surface); }
+.crosslink .crosslink-h { margin: 0 0 4px; font-weight: 700; font-size: .85em; color: var(--accent-strong); }
+.crosslink ul { margin: 0; padding-left: 1.1em; }
+.crosslink li + li { margin-top: .25em; }
+.quiz.choice .why .cost { display: block; color: var(--muted); font-size: .92em; margin-top: 4px; }
+.quiz.choice .q::before { content: "あなたなら"; }
+.quiz.choice .opts button.wrong { border-color: var(--border); background: var(--surface-2); }

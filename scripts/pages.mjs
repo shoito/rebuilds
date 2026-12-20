@@ -3,6 +3,8 @@
 //   docs/agents/index.html    from docs/agents.md
 //   docs/glossary/index.html  from every primer's <dl class="glossary">
 //   the generated blocks of a primer from its summary.json (scripts/summaries.mjs)
+//   index.html                the card questions (summary.json) and the recent updates (docs/updates.json)
+//   feed.xml                  an Atom feed of docs/updates.json (ADR-0011)
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Marked } from 'marked';
@@ -21,7 +23,7 @@ const MD_PAGES = [
   {
     src: 'docs/agents.md',
     out: 'docs/agents/index.html',
-    description: '22 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
+    description: '23 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
   },
 ];
 const GLOSSARY_OUT = 'docs/glossary/index.html';
@@ -73,7 +75,7 @@ function shell({ out, title, description, body, script = '' }) {
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="${esc(description)}">
 <link rel="icon" href="${up}docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="${up}docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="${up}docs/primer/assets/primer.css?v=20261220">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -223,8 +225,68 @@ ${rows}
   return shell({ out, title, description, body, script });
 }
 
+// Updates, newest first (docs/updates.json): { date, title, subject? , url? }.
+const UPDATES = 'docs/updates.json';
+const FEED_OUT = 'feed.xml';
+function updates() {
+  const list = JSON.parse(read(UPDATES));
+  for (const u of list) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(u.date) || !u.title) throw new Error(`${UPDATES}: each entry needs date (YYYY-MM-DD) and title`);
+    if (u.subject && !existsSync(path.join(root, `systems/${u.subject}/docs/primer/index.html`))) throw new Error(`${UPDATES}: no primer for subject ${u.subject}`);
+  }
+  return [...list].sort((a, b) => b.date.localeCompare(a.date));
+}
+const updateHref = (u) => u.url || `systems/${u.subject}/docs/primer/index.html`;
+
+function feedXml() {
+  const list = updates();
+  const entries = list.map((u, i) => {
+    const href = SITE + updateHref(u).replace(/index\.html$/, '');
+    return `  <entry>
+    <title>${esc(u.title)}</title>
+    <link href="${esc(href)}"/>
+    <id>${SITE}feed.xml#${u.date}-${u.subject || `site-${list.length - i}`}</id>
+    <updated>${u.date}T00:00:00+09:00</updated>
+  </entry>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>rebuilds の更新</title>
+  <link href="${SITE}"/>
+  <link rel="self" href="${SITE}feed.xml"/>
+  <id>${SITE}</id>
+  <updated>${list[0].date}T00:00:00+09:00</updated>
+  <author><name>rebuilds</name></author>
+${entries}
+</feed>
+`;
+}
+
+// The top page: the question on each subject card, and the latest updates.
+function indexPage() {
+  let html = read('index.html');
+  html = html.replace(/(<p class="hook" data-subject="([^"]+)">)[\s\S]*?(<\/p>)/g, (m, open, id, close) => {
+    const file = `systems/${id}/docs/primer/summary.json`;
+    if (!existsSync(path.join(root, file))) throw new Error(`index.html: no ${file} for the card question`);
+    const q = JSON.parse(read(file)).question;
+    if (!q) throw new Error(`${file}: question is missing (shown on the top page card)`);
+    return `${open}${esc(q)}${close}`;
+  });
+  const items = updates().slice(0, 4).map((u) =>
+    `<li data-date="${u.date}"${u.subject ? ` data-subject="${u.subject}"` : ''}><time>${u.date}</time> <a href="${esc(updateHref(u))}">${esc(u.title)}</a></li>`).join('\n      ');
+  const block = `
+    <ul class="updates-list">
+      ${items}
+    </ul>
+    `;
+  const re = /(<!-- generated:updates -->)[\s\S]*?(<!-- \/generated:updates -->)/;
+  if (!re.test(html)) throw new Error('index.html: missing <!-- generated:updates --> block');
+  return html.replace(re, `$1${block}$2`);
+}
+
 export function pages() {
-  return [...MD_PAGES.map((p) => [p.out, markdownPage(p)]), [GLOSSARY_OUT, glossaryPage()], ...summaryPages()];
+  return [...MD_PAGES.map((p) => [p.out, markdownPage(p)]), [GLOSSARY_OUT, glossaryPage()], ...summaryPages(),
+    ['index.html', indexPage()], [FEED_OUT, feedXml()]];
 }
 
 export function glossaryStats() {

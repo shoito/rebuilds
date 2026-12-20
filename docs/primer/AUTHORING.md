@@ -16,9 +16,14 @@
 - 1 つの HTML ファイルに書く。CSS と JS は共通のもの（`docs/primer/assets/`）を相対パスで読む。
 - `<head>` の直後に、既存のページと同じ Google アナリティクスのタグ（`G-LRH3HT8NDH`）を入れる（ルートの AGENTS.md）。
 - サイト名は `rebuilds`。`<title>` は「〈題材〉の前提知識 | rebuilds」の形にし、`<meta property="og:site_name" content="rebuilds">` を入れる。`description` にはサイト名を入れない。
-- 共有の表示のため、`og:title`（`<title>` と同じ）・`og:description`（`description` と同じ）・`og:url`（公開の URL）・`og:image`（共通の `docs/primer/assets/og.png`）と `twitter:card` を入れる（`npm run check` が確かめる）。
+- 共有の表示のため、`og:title`（`<title>` と同じ）・`og:description`（`description` と同じ）・`og:url`（公開の URL）・`og:image`（題材ごとの `systems/<name>/docs/primer/og.png` の公開の URL）と `twitter:card` を入れる（`npm run check` が確かめる）。共有の画像は、トップページのカードのジャンル・名前と `summary.json` の `question` から `node scripts/og.mjs <題材>` で作る（Chrome が要る）。問いやカードを変えたら作り直す（`npm run check` が古さを確かめる）。
 - ページを足したら `npm run sitemap` で `sitemap.xml` を作り直す（`npm run check` が古さを確かめる）。
 - 読み手の 3 段（5 分で読む要点・20〜30 分の本文・エキスパート向けの設計の判断の地図）は、資料と同じディレクトリの `summary.json` から `npm run pages` で作る。資料には `<!-- generated:audience -->`・`<!-- generated:summary -->`・`<!-- generated:decisions -->` の 3 つの区切り（閉じは `<!-- /generated:… -->`）を置き、その間は手で編集しない。形と生成は `scripts/summaries.mjs`、決定は [ADR-0010](../decisions/0010-primer-reader-levels.md) にある。1 つの題材だけを作り直すときは `node scripts/summaries.mjs <題材>` を使う。
+- 読み手を引き込む仕掛け（[ADR-0011](../decisions/0011-reader-hooks-and-reading-events.md)）も `summary.json` から作る。
+  - `question`：題材の問いを 1 行で（全角 8〜32 字、「？」で終えない。名詞の列にしない）。トップページのカード、資料の冒頭、共有の画像に出る。
+  - `scene`：「素朴に作ると、何が壊れるか」の節（`naive`・`breaks`・`answer`・`href`）。`href` は答えを説明している節の `id`。設計の中の話として書き、出典の要る本家の事実は書かない。
+  - 「あなたならどちらを選ぶか」の節は、`decisions` の初めの 3 行から作る。選んだ案と選ばなかった案が、そのまま選択肢になるので、どちらも読み手が選べる長さと言い方にする。
+- 題材を足したら、`docs/updates.json` に行を足す。`npm run pages` がトップページの「最近の更新」とフィード（`feed.xml`）を作り直す。
 - 用語集（`dl.glossary`）を変えたら `npm run pages` で用語の索引（`docs/glossary/`）を作り直す。`docs/patterns.md`・`docs/agents.md` を変えたときも同じ（`npm run check` が古さを確かめる）。
 - 共通の CSS・JS は `?v=<日付>` を付けて読む。`primer.css`・`primer.js` を変えたら、全資料と `scripts/pages.mjs` の日付を揃えて上げる（古いキャッシュで図が崩れないように）。
 - favicon は共通の `docs/primer/assets/favicon.svg` を相対パスで読む。
@@ -51,7 +56,7 @@
 <meta name="description" content="…">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -60,7 +65,7 @@
   <section class="s" id="…"><h2>…</h2>…</section>
   …
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>
 ```
@@ -97,6 +102,7 @@
 | カード | `<div class="cards"><div class="card"><h3>…</h3><p>…</p></div></div>` | 並列の概念 |
 | 比較 | `<div class="compare"><div class="bad">…</div><div class="good">…</div></div>` | 良い例と悪い例 |
 | 表示の限定 | `class="doc-only"`・`class="slide-only"` | どちらかの表示だけに出す |
+| ほかの題材では | `<aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul><li><a href="../../../stripe/docs/primer/index.html#idempotency">Stripe</a>：…</li></ul></aside>` | 同じ問題を別の題材がどう解いたか。資料全体で 2〜4 個、1 つに 1〜3 項目。リンク先の節の `id` を `npm run check` が確かめる |
 
 - 確認の問いは、資料全体で 3〜6 個。
 - Mermaid の `erDiagram` では、属性名に `pk`・`fk`・`uk` を使わない（パーサーが拒む）。

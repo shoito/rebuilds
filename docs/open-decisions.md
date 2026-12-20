@@ -151,6 +151,7 @@
 | unix-like | [ADR-0170](../systems/unix-like/docs/decisions/0170-measurement-method-and-result-format.md) | 性能の計測の方法と、結果の形 | 2026-12-19 |
 | unix-like | [ADR-0171](../systems/unix-like/docs/decisions/0171-s1-resource-limits-defaults.md) | S1 の資源の上限の既定値を 1 つの表にまとめる | 2026-12-19 |
 | リポジトリ共通 | [ADR-0010](decisions/0010-primer-reader-levels.md) | 前提知識の資料に読み手の 3 段を設け、要点と設計の判断の地図をデータから SVG で作る | 2026-11-29 |
+| リポジトリ共通 | [ADR-0011](decisions/0011-reader-hooks-and-reading-events.md) | 題材を読み始め・読み続ける仕掛けを資料に足し、読了と次の題材への移動を測る | 2026-12-20 |
 
 **判断する時点を待つもの**（frontmatter の `decide_after`）
 

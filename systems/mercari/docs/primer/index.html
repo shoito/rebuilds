@@ -18,12 +18,12 @@
 <meta property="og:title" content="Mercari の前提知識 | rebuilds">
 <meta property="og:description" content="Mercari の再構築の設計の文書を読む前に知っておくとよい、C2C のフリマの登場人物、取引の流れと期限、一品の一回の購入、預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、T&amp;S、評価、本人確認、日本の法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/mercari/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/mercari/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Mercari の再構築の設計の文書を読む前に知っておくとよい、C2C のフリマの登場人物、取引の流れと期限、一品の一回の購入、預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、T&amp;S、評価、本人確認、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>フリマアプリの設計を読む前に</h1>
     <p class="lead">個人どうしの売買（C2C）の登場人物、取引の流れと期限、「一品は一回だけ売る」の難しさ、代金の預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、偽ブランドと写真の使い回しの検出、メッセージの悪用と通信の秘密、評価、本人確認、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済と台帳の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、熱い行とコンビニ払いは <a href="../../../shopify/docs/primer/index.html">Shopify の資料</a>に、モデレーションの基礎は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">数千人が同時に押しても、なぜ一人にだけ売れるのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>購入の要求が来たら、出品が販売中かを SELECT で確かめ、販売中なら取引を作る。</p><p>限定品に同じ 1 秒で数千人が「購入」を押すと、確かめた後に別の要求が割り込み、二人に売れる。片方には謝罪と返金になる。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>販売中の行だけを変える条件つきの 1 文の更新と、出品ごとに進行中の取引を 1 つに限る部分一意の索引で、DB が守る。</p><p><a href="#single-purchase">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Mercari は、個人がスマートフォンで品を出し、知らない相手と売り買いし、売れたお金を次の買い物や振込に使えるフリマです。この設計は、7 つの価値のうち「二人に売らない・預かったお金は 1 回だけ動く・住所を知られない」を中心に置きます。</p>
@@ -288,6 +297,10 @@
       <p class="why">READ COMMITTED では、読んだ値は更新の時に変わっていることがあります。Valkey の印は障害や期限切れで失われうるので、正しさは DB だけが守ります（ADR-0002・ADR-0026、NFR-003）。</p>
     </div>
     <p>行のロックの待ちが詰まる仕組みは <a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify の資料の「熱い行」</a>にあります。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：売るのは 1 つの品でなく日付の範囲なので、同じリスティングで重なる範囲の 2 行を、GiST の排他の制約で DB が拒む</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#room-exclusion">Google カレンダー</a>：会議室の区間の重なりを排他の制約で拒む。終わりのない毎週の予約は、範囲の端を進めるジョブが回の行を足して守る</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> の 5 節（SQL と 5,000 件/秒の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0026-hot-listing-purchase-admission.md">ADR-0026</a>。</small></p>
   </section>
 
@@ -362,6 +375,10 @@
       </div>
       <p class="why">列の書き換えは、再試行で二重に足したり、誰がいつ動かしたかを失ったりします。仕訳は <code>(source_type, source_id, event)</code> で一意、決着は <code>escrow_settlements</code> の 1 行で排他にします。売上金はさらに入った単位のロットで持ちます（次の節）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#fx-ledger">Airbnb</a>：ゲストの通貨とホストの円をまたぐので、1 つの仕訳を 1 つの通貨に閉じ、fx_clearing の口座で結ぶ</li>
+      <li><a href="../../../coinbase/docs/primer/index.html#ledger">Coinbase</a>：日本円・BTC・ETH を最小の単位の整数で持ち、1 つの約定を資産ごとに釣り合った 2 本の仕訳にする</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：6 段の完全な例と口座 22・仕訳の型 30 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ledger-and-proceeds.md">ledger-and-proceeds.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0034-chart-of-accounts-journal-types-and-fee-rounding.md">ADR-0034</a>。カードを購入の時に確定する理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0005-payments-via-providers-and-capture-at-purchase.md">ADR-0005</a>、コンビニ払いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0031-konbini-pending-payments-and-late-payments.md">ADR-0031</a>。</small></p>
   </section>
 
@@ -734,6 +751,10 @@
       <li data-frag>pHash を 16 ビットずつ 4 つの帯に分けて索引に入れ、どれかの帯が同じ写真を候補にします。</li>
       <li data-frag>違うビットが 3 つ以下なら、変わる帯は 3 つ以下なので、少なくとも 1 つの帯は同じです（鳩の巣）。だから距離 3 以下は必ず見つかります。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../gmail/docs/primer/index.html#filtering">Gmail</a>：規則・評判・内容の分類器・添付と URL の検査の証拠を対数オッズで足し、確率と閾値で受信箱か迷惑メールの箱かを決める</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#trust-safety">Airbnb</a>：予約の時にパーティーの危険の点を、許した特徴だけの加点の式で求める。停止や拒否は規則と人が根拠を記録してから効かせる</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 11 節（盗品は法務の確認待ち L6、禁止の品は L10）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0053-counterfeit-detection-signals-and-brand-profiles.md">ADR-0053</a>、ハッシュは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0012-photo-pipeline-and-perceptual-hashes.md">ADR-0012</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0013-photo-reuse-index.md">ADR-0013</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0054-photo-hash-block-list.md">ADR-0054</a>。</small></p>
   </section>
 
@@ -780,6 +801,9 @@
       <p class="why">本家も、受取評価だけの間は中身を見られず、完了の時に互いの評価を同時に公開します（ADR-0049）。出した評価は直せず、外すのは T&amp;S の措置だけです。</p>
     </div>
     <p>画面に出すのは評価の数と本人確認の印だけです。内部の信用の点は、評価の少ない人が極端な値にならないよう、良い 95% を 10 件分足して平らにします：R = (Σ重み × 良さ + 10 × 0.95) / (Σ重み + 10)。例：完了の取引が 3 件未満の相手（重み 0.5）3 人から <code>good</code> を 1 件ずつなら R = (1.5 + 9.5) / 11.5 ≒ 0.957 です。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#reviews">Airbnb</a>：チェックアウトから 14 日の間に書き、両方が出したときか 14 日が過ぎたときの早いほうで、両方を一度に公開する</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ratings-and-reputation.md">ratings-and-reputation.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0049-mutual-ratings-sealed-until-completion.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0050-reputation-score-and-manipulation-review.md">ADR-0050</a>。評価の表示と景品表示法は法務の確認待ち（L4）。</small></p>
   </section>
 
@@ -860,6 +884,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">二人に売らないために、何を正本にするか</p><div class="opts"><button>Valkey の原子的な操作を正本にし、DB へは後で書く</button><button>出品ごとの待ち行列（SQS FIFO）で直列にする</button><button>DB の条件つきの更新と部分一意の索引を正本にし、Valkey の先着の印を前に置く</button></div><p class="why">この設計は「DB の条件つきの更新と部分一意の索引を正本にし、Valkey の先着の印を前に置く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：決済の失敗で販売中に戻ると、もう一度取り合いになる。期限の処理が S3 で 1 分ごとに数千件を拾う</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">預かりと売上金をどう持つか</p><div class="opts"><button>残高の列を足し引きする表と明細の表</button><button>追記だけの複式簿記にし、取引ごとの預かりの口座へ、状態の遷移の outbox から冪等に記帳する</button><button>決済の提供者のマーケットプレイスの機能に任せる</button></div><p class="why">この設計は「追記だけの複式簿記にし、取引ごとの預かりの口座へ、状態の遷移の outbox から冪等に記帳する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：口座の数が取引の数に比例する。手数料などの口座が熱くなる。取引の完了から売上金の反映まで数秒遅れる</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">法令の整理が決まらない売上金をどう作るか</p><div class="opts"><button>売上金・残高・ポイントを別の口座の種類にし、法的に決まる値を legal.* の設定に出す</button><button>1 つの枠組みを前提に作り、違ったら作り直す</button><button>売上金を持たず、完了ごとに必ず振り込む</button></div><p class="why">この設計は「売上金・残高・ポイントを別の口座の種類にし、法的に決まる値を legal.* の設定に出す」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：種類と設定の組み合わせの試験が要る。本番の MVP は売上金の期限なしで始まりうる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -952,6 +984,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

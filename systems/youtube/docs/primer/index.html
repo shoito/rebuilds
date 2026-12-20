@@ -18,12 +18,12 @@
 <meta property="og:title" content="YouTube の前提知識 | rebuilds">
 <meta property="og:description" content="YouTube の再構築の設計の文書を読む前に知っておくとよい、動画の符号化の基礎、コーデックと費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR、CDN とロングテール、ライブと LL-HLS、チャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/youtube/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/youtube/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="YouTube の再構築の設計の文書を読む前に知っておくとよい、動画の符号化の基礎、コーデックと費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR、CDN とロングテール、ライブと LL-HLS、チャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>動画の基盤の設計を読む前に</h1>
     <p class="lead">フレームと GOP、コーデックの費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR と再生の品質、CDN とロングテール、ライブの取り込みと LL-HLS、ライブチャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、リアルタイムの映像と符号器の層は <a href="../../../zoom/docs/primer/index.html">Zoom の資料</a>に、おすすめと fan-out は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">視聴回数は、なぜあとから減ることがあるのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>再生が始まるたびに視聴回数を 1 つ足し、その数をそのまま公開し、収益の計算にも使う。</p><p>ボットや視聴の工場が短い再生を大量に送ると、数が水増しされ、創作者への支払いまで狂う。集団の不正は 1 件ずつ見ても分からない。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>すぐ出す仮の数と、1 時間・1 日ぶんを集めて検証した確定の数の 2 段で持つ。お金には 1 日の確定の数だけを使う。</p><p><a href="#views">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>YouTube は、創作者が動画を上げて公開し、視聴者がどの端末・回線でも見られる動画のプラットフォームです。この設計は、6 つの価値のうち、とくに「預かった動画を失わない」「止まらない」「数を信用できる」を満たすように、変換・配信・視聴の計測・指紋の核を自前で作ります。</p>
@@ -261,6 +270,9 @@
       </ol>
       <figcaption>切れても失うのは途中の 1 部分だけ。完了はチェックサムで確かめてから</figcaption>
     </figure>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../dropbox/docs/primer/index.html#chunking">Dropbox</a>：ファイルを中身で区切ったブロックに分け、先頭に挿入しても境界のずれが後ろへ広がらないようにする</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/upload-and-ingest.md">upload-and-ingest.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0011-upload-session-protocol-and-checksums.md">ADR-0011</a>。</small></p>
   </section>
 
@@ -704,6 +716,10 @@ h720-c24/index.m3u8</code></pre>
       <figcaption>人が読める量まで先に減らし、1 回作ったフレームを全員に使い回す</figcaption>
     </figure>
     <p>チャットの正本は MSK のログと S3 で、1 件ずつ DB には書きません。目標は 20 万人の配信で、送信から画面まで p95 2 秒です。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../x/docs/primer/index.html#celebrity">X</a>：フォロワーが閾値以上の作者の投稿は写しへ配らずに読む時に合わせ、瞬間のピークでは閾値を下げる</li>
+      <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：チャンネルの投稿は全件を届けるのが前提で、配信が落ちたら受け手が seq の飛びに気づいて DB から差分を取る</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-chat.md">live-chat.md</a> の 3〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0032-chat-sequencer-and-batched-fanout.md">ADR-0032</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0033-chat-rate-limits-slow-mode-and-moderation.md">0033</a>。書く時に配るか読む時に集めるかの一般論は <a href="../../../x/docs/primer/index.html#fanout">X の資料</a>。</small></p>
   </section>
 
@@ -751,6 +767,9 @@ h720-c24/index.m3u8</code></pre>
       <figcaption>速い数は後で直る。お金に使うのは、1 日ぶんを集めて検証した数だけ</figcaption>
     </figure>
     <p>公開の数は「確定 ＋ それより後の仮」なので、<strong>確定で減ることがあります</strong>。減った数と理由（規則の ID）を記録し、創作者に見せます。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../datadog/docs/primer/index.html#watermark">Datadog</a>：「ここまでそろった」を一番遅い書き手の取り込みの時刻で決め、モニターはそれを待ってから評価する</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/view-counting-and-analytics.md">view-counting-and-analytics.md</a> の 5 節（規則 S01〜S08・B01〜B08）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0035-view-rules-catalog-and-public-count-composition.md">0035</a>。大きなカウンターと結果整合の一般論は <a href="../../../x/docs/primer/index.html#counters">X の資料</a>。</small></p>
   </section>
 
@@ -904,6 +923,10 @@ h720-c24/index.m3u8</code></pre>
       </div>
       <p class="why">428 × 0.7 ＝ 299.6 円の 0.6 円が 1,000 回捨てられます。設計はマイクロ円で積み、円への丸めを月に 1 回だけにします。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../shopify/docs/primer/index.html#tax">Shopify</a>：税込みの額から消費税を逆算し、インボイスでは行ごとでなく税率ごとに 1 回だけ丸める</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#fx-ledger">Airbnb</a>：1 つの仕訳を 1 つの通貨に閉じ、通貨の間を fx_clearing の口座でつなぎ、相場の差を為替の損益に振り替える</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/monetization-and-payouts.md">monetization-and-payouts.md</a> の 6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md">ADR-0057</a>。重みの単位 27,720（1〜12 の最小公倍数）は 1/n を丸めずに持つためです。複式の台帳の考え方は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>。</small></p>
   </section>
 
@@ -977,6 +1000,14 @@ h720-c24/index.m3u8</code></pre>
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">アップロードの作り方</p><div class="opts"><button>tus のサーバーで本体を中継する</button><button>再開できるアップロードを S3 の上に作る。段は自前のステートマシンで進める</button><button>AWS Step Functions</button></div><p class="why">この設計は「再開できるアップロードを S3 の上に作る。段は自前のステートマシンで進める」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0002-upload-and-pipeline-orchestration.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：元のファイルを保存する費用がかさむ。ステートマシンと配りを自前で保守する</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">コーデックとラダー</p><div class="opts"><button>H.264 ＋ VP9 ＋ AV1（本家の形）</button><button>H.264 を全動画に、AV1 を人気の動画に。ラダーは、試しの符号化と VMAF で決める</button><button>MediaConvert と MediaLive</button></div><p class="why">この設計は「H.264 を全動画に、AV1 を人気の動画に。ラダーは、試しの符号化と VMAF で決める」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：人気の動画でも、直後は AV1 がない。試しの符号化と VMAF の費用が加わる</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">視聴回数の数え方</p><div class="opts"><button>流れの中だけで判定して確定させる</button><button>流れとバッチで別々に規則を書く</button><button>流れの中の仮の数と、バッチの確定の数。規則は 1 つのクレートで共有する</button></div><p class="why">この設計は「流れの中の仮の数と、バッチの確定の数。規則は 1 つのクレートで共有する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>）。<span class="cost">引き受けたコスト：公開の数が減ることがあり、説明が要る。出来事の保存と MSK を運用する</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1090,6 +1121,6 @@ h720-c24/index.m3u8</code></pre>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

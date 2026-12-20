@@ -18,12 +18,12 @@
 <meta property="og:title" content="Workday の前提知識 | rebuilds">
 <meta property="og:description" content="Workday の再構築の設計の文書を読む前に知っておくとよい、人事・給与の分野の概念・用語・日本の法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/workday/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/workday/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Workday の再構築の設計の文書を読む前に知っておくとよい、人事・給与の分野の概念・用語・日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Workday の設計を読む前に</h1>
     <p class="lead">人事・給与のシステムは「社員の表と給与の計算」に見えますが、日付の 2 つの軸、承認の流れ、日本の税と社会保険の決まり、マイナンバーの法令のそれぞれに、分野に固有の前提があります。設計の文書が説明なしに使っている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">1 円もずれない給与をどう計算するのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>等級や給与の値を変更のたびに上書きし、給与は計算の時点で DB の今の値を読んで出す。</p><p>6 月に「実は 4 月から等級 4」と訂正すると、5 月の給与を等級 3 で計算した事実が消えます。差額も出せず、5 月分を計算し直すと別の円になります。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>人事のデータは有効時間と記録時間の 2 軸で追記だけにし、給与は固定した入力のスナップショットと規則表のバージョンだけから計算する純粋な関数にします。</p><p><a href="#determinism">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Workday は、組織と従業員の記録を有効日付つきで持ち、承認を経て変え、そこから毎月の給与を計算して支払う人事・給与のサービスです。この設計は、価値を「履歴を失わない・給与を誤らない・権限と個人情報を守る」の 3 つに置きます。</p>
@@ -335,6 +344,9 @@
       <figcaption>データの形は同じ「追記」でも、いつ入力したか・何を直すかで、意味と必要な権限が変わる</figcaption>
     </figure>
     <p>どの操作でも「過去の知識は変わらない」ことを守ります。行を消したり上書きしたりせず、置き換えた印（<code>superseded_at</code>）を付けて追記するだけにするからです。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../stripe/docs/primer/index.html#ledger">Stripe</a>：台帳は追記だけで UPDATE・DELETE をトリガーで拒み、返金も誤りも新しい仕訳を足して直します</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0007-change-correction-rescind-semantics.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/object-model-and-effective-dating.md">object-model-and-effective-dating.md</a> の 6 節（DT-TEMP-003・004）。</div>
   </section>
 
@@ -503,6 +515,9 @@
       <li data-frag>発令日（<code>effective_on</code>）と、定義のバージョンを選ぶ日（起票の日）は別のものです。</li>
       <li data-frag>完了した案件は、取消（<code>rescind</code>）か訂正（<code>correct</code>）で直します。進行中の案件はキャンセルします。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../servicenow/docs/primer/index.html#workflow">ServiceNow</a>：2 人が同時に最後の承認を押しても、まとまりの行のロックの下で評価し、フローを 1 回だけ進めます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/business-process-engine.md">business-process-engine.md</a> の 3・4・6・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0003-business-process-engine.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0013-bp-definition-format-and-versions.md">ADR-0013</a>。</div>
   </section>
 
@@ -909,6 +924,10 @@
       </div>
       <p class="why">遡及の前に、元の入力と元の規則表で再現できるかを確かめ、違えば <code>ENGINE_DRIFT</code> で止めます（ADR-0028）。エンジンの誤りを、データの遡及として払わないためです。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../youtube/docs/primer/index.html#revenue">YouTube</a>：収益をマイクロ円の整数で持ち、比で分けた端数は最大剰余で配り、円への丸めは月に 1 回だけにします</li>
+      <li><a href="../../../shopify/docs/primer/index.html#tax">Shopify</a>：税込みの額から税を逆算し、途中の割り算は分数で持って、税率ごとに 1 回だけ丸めます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0004-payroll-engine.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/payroll-engine.md">payroll-engine.md</a> の 5・7・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0030-rule-table-ingestion-and-verification.md">ADR-0030</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md">ADR-0061</a>。</div>
   </section>
 
@@ -949,6 +968,10 @@
       <figcaption>番号は境界の向こうから出てこない。人事の側に残るのは参照と書類の ID だけ</figcaption>
     </figure>
     <div class="callout warn"><span class="label">法務の確認待ち</span>本システムの提供者がテナントからの委託先に当たるか、再委託の許諾の取り方（L1）。書類ごとの保存の期間と、退職者の番号を消す時期（L2、税理士・社労士）。</div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../stripe/docs/primer/index.html#pci">Stripe</a>：カード番号に触れる範囲を別の AWS アカウントに閉じ込め、本体との境界を越える識別子をトークンの pm_ に限ります</li>
+      <li><a href="../../../mercari/docs/primer/index.html#shipping">メルカリ</a>：住所を金庫に封筒の暗号化で置き、目的のコードを付けた 1 つの関数だけが復号して監査に残します</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/my-number-vault.md">my-number-vault.md</a> の 2・6・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0005-security-and-my-number.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0046-purpose-bound-vault-api-and-access-log.md">ADR-0046</a>。</div>
   </section>
 
@@ -1002,6 +1025,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">人事のデータの履歴をどう持つか</p><div class="opts"><button>有効時間と記録時間の 2 軸で持ち、業務プロセスの差分を有効日の順に畳み込んで期間を作る</button><button>有効時間だけ持ち、過去の値は上書きする</button><button>イベントソーシングだけ</button></div><p class="why">この設計は「有効時間と記録時間の 2 軸で持ち、業務プロセスの差分を有効日の順に畳み込んで期間を作る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0002-effective-dated-data-model.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：1 つの facet に 3 つのテーブルがあり、書き込みが増える。バージョンのテーブルが大きくなる</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">変更・訂正・取消をどう区別するか</p><div class="opts"><button>後の有効日の差分をすべて依存とする</button><button>差分の種類で区別し、取消は起票の時に見たバージョンと依存の宣言から決定表で拒む</button><button>依存を判定せず、取消を常に受ける</button></div><p class="why">この設計は「差分の種類で区別し、取消は起票の時に見たバージョンと依存の宣言から決定表で拒む」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0007-change-correction-rescind-semantics.md">ADR-0007</a>）。<span class="cost">引き受けたコスト：起票の画面・API が、読んだバージョンの ID を案件に持たせる。依存の宣言を保守する</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">承認の流れを何で動かすか</p><div class="opts"><button>バージョンつきの定義と、Aurora に永続する自前のステートマシン</button><button>Temporal</button><button>AWS Step Functions、BPMN のエンジン</button></div><p class="why">この設計は「バージョンつきの定義と、Aurora に永続する自前のステートマシン」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0003-business-process-engine.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：永続のステートマシン・タイマー・再試行・冪等を自前で作る。定義の表現力を限る</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1099,6 +1130,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

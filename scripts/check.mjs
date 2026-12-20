@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { adrIndexProblems } from './adr-index.mjs';
 import { openDecisionsProblems } from './open-decisions.mjs';
+import { ogProblems, ogUrl } from './og.mjs';
 import { pagesProblems } from './pages.mjs';
 import { sitemapProblems } from './sitemap.mjs';
 import { ADR_FILE, adrTitle, frontmatter, lineOf, listFiles, read, root } from './lib.mjs';
@@ -86,8 +87,24 @@ for (const f of html) {
     for (const role of ['PM', 'Dev', 'QA', 'Ops', 'AI エージェント']) {
       if (learn && !learn[1].includes(`<h3>${role}</h3>`)) problems.push(`${f}:1: 「この題材から学べること」has no ${role} card`);
     }
+    // Each primer shares its own image (scripts/og.mjs, ADR-0011).
+    const id = f.split('/')[1];
+    if (!text.includes(`<meta property="og:image" content="${ogUrl(id)}">`)) problems.push(`${f}:1: og:image should be ${ogUrl(id)} (scripts/og.mjs)`);
+    // Cross-subject links point at a section that exists (ADR-0011).
+    for (const aside of text.matchAll(/<aside class="crosslink[^"]*">([\s\S]*?)<\/aside>/g)) {
+      for (const m of aside[1].matchAll(/href="([^"]+)"/g)) {
+        const [p, hash] = m[1].split('#');
+        const target = path.join(path.dirname(f), p);
+        const line = lineOf(text, aside.index);
+        if (!existsSync(path.join(root, target))) problems.push(`${f}:${line}: broken cross-subject link ${m[1]}`);
+        else if (hash && !read(target).includes(`id="${hash}"`)) problems.push(`${f}:${line}: cross-subject link ${m[1]} has no id="${hash}" in ${target}`);
+      }
+    }
   }
 }
+
+// 4a. Share images of the primers follow their inputs (scripts/og.mjs).
+if (!only || html.length) problems.push(...ogProblems());
 
 // 4b. sitemap.xml lists every published page (scripts/sitemap.mjs).
 if (!only || html.length) problems.push(...sitemapProblems());

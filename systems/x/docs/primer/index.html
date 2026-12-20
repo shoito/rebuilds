@@ -18,12 +18,12 @@
 <meta property="og:title" content="X の前提知識 | rebuilds">
 <meta property="og:description" content="X の再構築の設計の文書を読む前に知っておくとよい、公開型の SNS の分野の概念・用語・業界の決まり・法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/x/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/x/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="X の再構築の設計の文書を読む前に知っておくとよい、公開型の SNS の分野の概念・用語・業界の決まり・法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>X の設計を読む前に</h1>
     <p class="lead">公開型の SNS は「短い文を保存して見せる」だけに見えますが、届ける・選ぶ・数える・守るのそれぞれに、分野に固有の考え方があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">フォロワー 1,000 万人へ、投稿をどう届けるのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -47,6 +48,14 @@
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>投稿したら、フォロワー全員のホームの写しにその投稿を書き込む。読む人は自分の写しを読むだけなので速い。</p><p>フォロワー 1,000 万人の作者が 1 件投稿すると、1,000 万回の書き込みが起き、キューが詰まってほかの作者の投稿まで届くのが遅れる。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>フォロワーが閾値（既定 1 万）未満の作者はプッシュで配り、多い作者の投稿は読む時に合わせる。書き込みの量に上限ができる。</p><p><a href="#celebrity">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>X は、誰でも短い文を投稿し、誰でもそれを読める公開型の SNS です。この設計は、価値を「すぐ届く・速く読める・見てはいけないものを見せない」の 3 つに置き、届ける・選ぶ・数える・守るの核を自前で作ります。</p>
@@ -283,6 +292,11 @@
       <div class="good"><h3>読む時に決める</h3><p>写しには ID だけを持ち、読むたびに最新の状態で判定する。措置から 60 秒以内に全経路で消える（NFR-009）。</p></div>
     </div>
     <p>テナントがないので、共通の資料の<a href="../../../../docs/primer/index.html#tenancy">テナントの RLS</a> は使いません。RLS は DM・通知・ブックマークなど「本人だけの表」にだけ張ります。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#authz">Slack</a>：テナントの中の権限を 1 つの関数で判定し、読めないプライベートチャンネルには 403 でなく 404 を返して存在も漏らさない</li>
+      <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：読めるリポジトリの条件を検索のクエリの前段に入れ、通知は送る直前に権限を確かめ直す</li>
+      <li><a href="../../../salesforce/docs/primer/index.html#reports">Salesforce</a>：レポートの件数や合計にも見えない行を入れず、他人の視点に切り替えても自分が見られない行は増えない</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.2 節（本人だけの表）と 3.5 節（<code>visible()</code> に渡す列）。</div>
   </section>
 
@@ -406,6 +420,10 @@
       </div>
       <p class="why">閾値（既定 1 万）以上の作者はプルです。書き込みの量は閾値とアクティブなフォロワーの数で上限が決まり、大きな作者の投稿で爆発しません。それでも p95 5 秒（NFR-002）は守ります。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：チャンネルの投稿を常時の接続へ押し出し、配信が落ちても受け手が seq の飛びに気づいて DB から追いつく</li>
+      <li><a href="../../../youtube/docs/primer/index.html#chat">YouTube</a>：1 秒に 2,000 件のチャットを 20 万人へ配るため、1 秒ぶんを人が読める件数まで減らし、1 回作ったフレームを全員に使い回す</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0015-fanout-pipeline-and-burst-control.md">ADR-0015</a>（瞬間のピーク）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0016-timeline-rebuild-single-flight.md">ADR-0016</a>（作り直し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 5.4・5.5・7 節。</div>
   </section>
 
@@ -646,6 +664,10 @@
       </div>
       <p class="why">正本は関係の表（<code>likes</code>・<code>reposts</code>・<code>followers</code>）で、表示の数はどちらも写しです。写しを直接 <code>UPDATE</code> で直さず、照合の経路だけが正本の値で上書きします。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../youtube/docs/primer/index.html#views">YouTube</a>：水増しの動機がある視聴回数を、すぐ出す仮の数と、1 時間・1 日ぶんを集めて検証した確定の数の 2 段で持つ</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#gc">Dropbox</a>：ブロックの参照を名前空間ごとの行に分けて持ち、よく使われるブロックの行にロックを集中させない</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0023-counter-aggregation-and-reconciliation.md">ADR-0023</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0024-view-counts-ingest-and-approximation.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/engagement-and-counters.md">engagement-and-counters.md</a> の 4・5 節。outbox は<a href="../../../../docs/primer/index.html#outbox">共通の資料</a>。</div>
   </section>
 
@@ -724,6 +746,10 @@
       </div>
       <p class="why">形態素解析は辞書にない語を予想外の位置で分け、問い合わせ側と本文側で分け方が食い違うことがあります。N-gram は文字の並びだけを見るので、新語でも部分一致で当たります。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#search">Slack</a>：S1 は pg_bigm の 2-gram、S2 は一致を N-gram・順位を Sudachi で分け、読めるチャンネルの集合を検索の条件に入れる</li>
+      <li><a href="../../../gmail/docs/primer/index.html#search">Gmail</a>：取りこぼしの少ない 2-gram で索引し、ラベルや既読のように変わる状態は索引に入れずビットマップで当てる</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0025-search-engine-and-japanese-analysis.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0026-search-index-layout-and-visibility.md">ADR-0026</a>（索引にも <code>visible()</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/search-and-trends.md">search-and-trends.md</a> の 5・6 節。</div>
   </section>
 
@@ -927,6 +953,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">投稿の ID の振り方</p><div class="opts"><button>UUIDv7</button><button>DB の連番（bigserial）</button><button>時刻の順に並ぶ 64 ビットの tid を使う。サービスの中の生成器で振る</button></div><p class="why">この設計は「時刻の順に並ぶ 64 ビットの tid を使う。サービスの中の生成器で振る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：ID が UUIDv7 との 2 種類になる。番号の貸し出しと時計の監視を運用する</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">ホームをどう作るか</p><div class="opts"><button>すべてプッシュ</button><button>すべてプル</button><button>フォロワーの少ない作者はプッシュ、多い作者はプルにし、読む時に合わせる</button></div><p class="why">この設計は「フォロワーの少ない作者はプッシュ、多い作者はプルにし、読む時に合わせる」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：読み出しの経路は写し・プル・作り直しの 3 つ。久しぶりの人は最初が遅い</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">見える範囲の守り方</p><div class="opts"><button>見える範囲を RLS のポリシーで表す</button><button>fan-out の時に見えてよい人にだけ配る</button><button>テナントは 1 つ。公開の表は、読む時に visible() で決める。本人だけの表は FORCE RLS で守る</button></div><p class="why">この設計は「テナントは 1 つ。公開の表は、読む時に visible() で決める。本人だけの表は FORCE RLS で守る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：公開の表を DB では守らない。visible() を通らない経路は漏れる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1018,6 +1052,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

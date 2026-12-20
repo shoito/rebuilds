@@ -18,12 +18,12 @@
 <meta property="og:title" content="Gmail の前提知識 | rebuilds">
 <meta property="og:description" content="Gmail の再構築の設計の文書を読む前に知っておくとよい、メールの通り道と SMTP、封筒とヘッダー、不達と再試行、STARTTLS と MTA-STS、SPF・DKIM・DMARC・ARC、送信の評判、迷惑メールの選別と通信の秘密、RFC 5322 と MIME と日本の文字コード、blob とメタデータ、ラベルとスレッド、IMAP と JMAP、日本語の検索、保持と eDiscovery。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/gmail/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/gmail/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Gmail の再構築の設計の文書を読む前に知っておくとよい、メールの通り道と SMTP、封筒とヘッダー、不達と再試行、STARTTLS と MTA-STS、SPF・DKIM・DMARC・ARC、送信の評判、迷惑メールの選別と通信の秘密、RFC 5322 と MIME と日本の文字コード、blob とメタデータ、ラベルとスレッド、IMAP と JMAP、日本語の検索、保持と eDiscovery。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>メールのサービスの設計を読む前に</h1>
     <p class="lead">メールが MTA から MTA へ渡る仕組み、封筒とヘッダーの違い、不達の通知と再試行、経路の暗号化、送信者の認証（SPF・DKIM・DMARC・ARC）、送信の評判、迷惑メールの選別と通信の秘密、メッセージの形と日本の文字コード、保存、ラベルとスレッド、同期のプロトコル、日本語の検索、保持と保留を、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">迷惑メールを、なぜその場で突き返さないのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>受け付けたメールを迷惑メールと判定したら、送り手へ拒否の通知を返すか、黙って捨てる。</p><p>封筒の差出人の多くは偽なので、拒否の通知は無関係の第三者に届く。黙って捨てれば、誤判定された取引先の請求書を利用者が取り戻せない。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>SMTP の時点では安く確かなものだけを 5xx で拒み、中身の選別は 250 の後に行って、迷惑メールの箱か隔離に分ける。</p><p><a href="#filtering">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Gmail は、個人と組織がメールを送受信し、ラベルで整理し、日本語で検索できるメールのサービスです。この設計は、6 つの価値のうち、とくに「受け付けたメールを失わない」「すぐ届く」「迷惑メールとフィッシングから守る」を満たすように、MTA・選別・保存・検索の核を自前で作ります。</p>
@@ -495,6 +504,10 @@
       </div>
       <p class="why">迷惑メールの <code>MAIL FROM</code> の多くは偽で、DSN は無関係の第三者に届きます（<a class="t" href="#g-backscatter">後方散乱</a>）。捨てると誤判定を利用者が取り戻せません。拒むなら、SMTP の会話の中で、安く確かなものだけを 5xx で拒みます（ADR-0002）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#trust-safety">メルカリ</a>：分類器の点は信号にとどめ、規則のエンジンと人の審査が措置を記録してから効かせる。写真の使い回しは知覚ハッシュで見つける</li>
+      <li><a href="../../../auth0/docs/primer/index.html#attack">Auth0</a>：ログインへの総当たりとリスト型の攻撃を、WAF や IP ごとのトークンのバケツなど安い順の関門で落とし、重い Argon2id の計算を攻撃に使わせない</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/spam-and-abuse-filtering.md">spam-and-abuse-filtering.md</a> の 4 節（層と予算）・5 節（寄与の表、閾値 DT-FLT-002、例）・6 節（評判の数え）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0022-verdict-score-composition-and-overrides.md">ADR-0022</a>、添付と URL は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/attachment-and-url-scanning.md">attachment-and-url-scanning.md</a>。投稿のモデレーションと比べるなら <a href="../../../x/docs/primer/index.html#ts">X の資料</a>。</small></p>
   </section>
 
@@ -670,6 +683,10 @@ JVBERi0xLjcK...
     </div>
     <p data-frag><strong>重複排除の範囲</strong>：組織の全員へのメールは、同じ本文が数千人に届きます。設計は、同じ配送（1 つの SMTP のトランザクション、1 回の送信）の受け手の間でだけ blob を共有します。中身のハッシュでメッセージをまたいで共有すると、容量や消去の振る舞いから「同じ中身を誰かが持っている」ことが漏れうるからです。この論点は <a href="../../../dropbox/docs/primer/index.html#dedupe">Dropbox の資料</a>と同じです。</p>
     <p data-frag><strong>消すとき</strong>：blob は、メールボックスの行・保留・送信の待ちの参照がすべて 0 になってから消します。鍵の破棄は 24 時間以内、物理の消去は 7 日の猶予の後です。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../dropbox/docs/primer/index.html#cas">Dropbox</a>：中身の SHA-256 をブロックの番地にし、書き換えない。同じブロックが何度出てきても、置くのは 1 つにする</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#dedupe">Dropbox</a>：重複排除をテナントの中に閉じ、「送らなくてよい」と答えるのは、要求した人が既に読める名前空間がそのブロックを参照しているときだけにする</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/message-parsing-and-storage.md">message-parsing-and-storage.md</a> の 4・7・8 節、形式は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0030-blob-format-v1-and-envelope-keys.md">ADR-0030</a>、参照と GC は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0031-blob-references-gc-and-quota.md">ADR-0031</a>、配る形は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0032-served-view-edits.md">ADR-0032</a>。</small></p>
   </section>
 
@@ -824,6 +841,11 @@ JVBERi0xLjcK...
       </div>
       <p class="why">RFC 8621 は <code>threadId</code> を変わらない性質とし、RFC 8474 も一度知らせた <code>THREADID</code> を変えないとします。クライアントは ID を鍵に手元を作るので、黙って変わると表示が崩れます。設計は <code>object_gen</code> を進めて作り直し、IMAP では古い UID の <code>VANISHED</code> と新しい UID で届けます（ADR-0005 の注記、ADR-0034）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：カレンダーごとの change_seq と変更のログで差分を返し、ログが残っていないトークンには黙らずに 410 を返す</li>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：ワークスペースに 1 本の sync_id を振る。権限で絞って番号が飛んでも、範囲の証明で欠けがないことを示す</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#journal">Dropbox</a>：名前空間ごとの ns_seq でジャーナルに書き、署名したカーソルで続きを渡す。古いカーソルには取り直し（409）を求める</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/client-sync-and-protocols.md">client-sync-and-protocols.md</a> の 5 節（<code>Email/changes</code> の例）・7.4 節（複数のラベルを持つメッセージの UID の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0039-change-log-states-and-jmap-changes.md">ADR-0039</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0041-jmap-extensions-and-mailbox-mapping.md">0041</a>。</small></p>
   </section>
 
@@ -860,6 +882,10 @@ JVBERi0xLjcK...
       <li data-frag>全角と半角は NFKC で揃え、波ダッシュの類は 1 つに畳みます。ひらがなとカタカナは揃えません。</li>
       <li data-frag>索引はアカウントごとの変わらないセグメントです。ラベルや既読のように変わる状態は索引に入れず、change log から作るビットマップで当てます。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#search">メルカリ</a>：Sudachi の 2 つの分割の単位と題名の 2-gram を並べて持ち、どの探し方でも当たるようにする</li>
+      <li><a href="../../../x/docs/primer/index.html#search">X</a>：当たるかどうかは 1〜2 文字の N-gram で判定し、並べる順の点は形態素解析（kuromoji）で付ける</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/search.md">search.md</a> の 4 節（正規化と CJK の分け方）・5 節（演算子と IR、フィルターと共有）・7 節（状態のビットマップ）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0009-search-index-design.md">ADR-0009</a>。N-gram と形態素の比べは <a href="../../../x/docs/primer/index.html#search">X の資料</a>にもあります。</small></p>
   </section>
 
@@ -952,6 +978,14 @@ JVBERi0xLjcK...
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">どこで拒むか</p><div class="opts"><button>すべて SMTP の会話の中で判定して拒む</button><button>知らない送り元をすべてグレーリストに入れる</button><button>SMTP の時点で安く確かなものだけを拒む。中身の選別は 250 を返した後に行う</button></div><p class="why">この設計は「SMTP の時点で安く確かなものだけを拒む。中身の選別は 250 を返した後に行う」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：受け付けた迷惑メールも、保存して選ぶ。送り手は箱に入ったことを知らない</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">メッセージの保存</p><div class="opts"><button>生のメッセージは、不変の blob に置く。重複排除は同じ配送の受け手の間だけ</button><button>MIME のパートごとに分けて保存する</button><button>中身のハッシュで全体を重複排除する</button></div><p class="why">この設計は「生のメッセージは、不変の blob に置く。重複排除は同じ配送の受け手の間だけ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：blob の目録と参照の数えを、別に持つ。別の配送の同じ添付は重ならない</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">メールボックスの形</p><div class="opts"><button>ラベルを正にし、1 通に複数を付けられる。フォルダーは、ラベル 1 つの見せ方</button><button>フォルダーを正にし、ラベルは複製で表す</button><button>利用者ごとに両方のモデルを選ばせる</button></div><p class="why">この設計は「ラベルを正にし、1 通に複数を付けられる。フォルダーは、ラベル 1 つの見せ方」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0004-labels-as-primary-mailbox-model.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：IMAP では、1 通が複数の箱に見える。排他の規則は決定表で決める</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1049,6 +1083,6 @@ JVBERi0xLjcK...
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

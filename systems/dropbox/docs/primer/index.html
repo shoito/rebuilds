@@ -18,12 +18,12 @@
 <meta property="og:title" content="Dropbox の前提知識 | rebuilds">
 <meta property="og:description" content="Dropbox の再構築の設計の文書を読む前に知っておくとよい、ファイルシステム・プレースホルダー・双方向の同期・内容の番地とブロックの分割・ジャーナル・S3・復元の前提知識。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Dropbox の再構築の設計の文書を読む前に知っておくとよい、ファイルシステム・プレースホルダー・双方向の同期・内容の番地とブロックの分割・ジャーナル・S3・復元の前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Dropbox の設計を読む前に</h1>
     <p class="lead">ファイルの同期は「フォルダーをサーバーに写す」だけに見えますが、OS ごとの名前の規則、2 台の編集の衝突、大きなファイルの差分、他人のファイルの有無の漏れ、一斉の暗号化からの復旧と、どこにも落とし穴があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">2 台で同時に直したファイルは、どちらが残るのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -47,6 +48,14 @@
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>手元とサーバーの 2 つの木を比べ、更新の時刻が新しいほうで古いほうを上書きする。</p><p>片方にだけあるファイルが、作られたのか消されたのか決められない。端末の時計もずれ、オフラインで直した中身が黙って上書きされうる。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>最後にそろった木を共通の祖先にして 3 方向で比べる。サーバーは条件つきの書き込みだけを受け、衝突では中身が残るほうを選ぶ。</p><p><a href="#sync">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Dropbox は、ファイルを複数の PC とスマートフォンで同期し、共有し、過去の状態に戻せるストレージです。この設計は、価値を「失わない・黙って上書きしない」「すぐそろう」「戻せる」に置き、同期エンジン・分割・ブロックの索引・ジャーナルを自前で作ります。</p>
@@ -399,6 +408,11 @@
       </div>
       <p class="why">迷ったら中身が残るほうを選びます（上の表の 2 行目。ADR-0006 の決定表では 3 行目）。逆の順で A の編集が先に届いても、B の削除は <code>base_rev</code> の条件で 409 になり、B が A の中身を受けます（上の表の 3 行目。ADR-0006 では 4 行目）。消した側の意図は、バージョン履歴から戻せるので失われません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../figma/docs/primer/index.html#lww">Figma</a>：中央のサーバーに後に届いた値がプロパティ単位で勝つので、何を 1 つのプロパティにするかが競合の単位になる</li>
+      <li><a href="../../../notion/docs/primer/index.html#conflicts">Notion</a>：ブロックの位置を前後の兄弟の ID で指し、指した兄弟が消えても決まった規則で入れる場所を決める</li>
+      <li><a href="../../../linear/docs/primer/index.html#conflicts">Linear</a>：フィールドの型ごとに後勝ち・集合・分数インデックスの規則を決め、CRDT はイシューとプロジェクトの説明だけに使う</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">ADR-0006</a> の衝突の決定表（1〜13 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/sync-engine.md">sync-engine.md</a> の 10 節（消しすぎの止め）と 11 節（競争の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0021-committer-operations-and-conditions.md">ADR-0021</a>（削除の条件）。</div>
   </section>
   <section class="s" id="conflict-delete">
@@ -628,6 +642,9 @@
       </div>
       <p class="why">設計は案 3（全体の重複排除）を退けました（ADR-0003）。後半の穴は、索引にあるだけのブロックを commit で受けないことで塞ぎます。受けるのは <code>have</code>・<code>copy</code>・<code>granted</code> のブロックだけです（ADR-0018）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../gmail/docs/primer/index.html#storage">Gmail</a>：同じ本文が数千人に届いても、blob を共有するのは同じ配送の受け手の間だけにし、中身のハッシュでメッセージをまたがない</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md">ADR-0003</a> の commit の答えの表、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0018-upload-sessions-and-block-grants.md">ADR-0018</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/data-model.md">data-model.md</a> の 5.1 節の 2 つ目の図と 6 節（横断の不変条件）。</div>
   </section>
 
@@ -714,6 +731,10 @@
       </div>
       <p class="why">取り直しの理由は、期限切れ・<code>floor_seq</code> より古い・<code>epoch</code> の 3 つだけです（NFR-010）。参加は利用者のルートの名前空間に <code>mount</code> の操作として載り、外されたときは <code>unmount</code> として返ります。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：カレンダーごとの change_seq とトークンで差分を返し、使えないトークンには 410 で全件の取り直しを求める</li>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：ワークスペースに 1 本の sync_id を振り、絞って番号が飛ぶ分は範囲の証明で欠けがないことを示す</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0005-namespace-journal-and-cursors.md">ADR-0005</a>（「他の案を選ばなかった理由」に時刻・WAL・利用者ごとのフィードとの比較）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/metadata-and-journal.md">metadata-and-journal.md</a> の 5 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0023-tree-listing-snapshot-and-journal-retention.md">ADR-0023</a>。共通の資料の <a href="../../../../docs/primer/index.html#outbox">outbox</a>。</div>
   </section>
 
@@ -913,6 +934,10 @@
       <div class="card" data-frag><h3>別のドメインで返す</h3><p>利用者の中身は <a class="t" href="#g-usercontent"><code>&lt;brand&gt;usercontent.&lt;domain&gt;</code></a> からだけ返す。本体のドメインの Cookie に届かせない。</p></div>
     </div>
     <p>プレビューはリビジョンごとに作り、同じ <code>content_sha256</code> でも別のリビジョンでは作り直します。<code>content_sha256</code> はクライアントの申告で、信用しないからです。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../github/docs/primer/index.html#untrusted">GitHub</a>：README や SVG のような利用者の内容を別の登録可能ドメインから返し、動いたスクリプトを閲覧者のセッションに届かせない</li>
+      <li><a href="../../../shopify/docs/primer/index.html#wasm">Shopify</a>：他人の書いた割引の関数を WebAssembly の中で燃料とメモリーの上限つきで動かし、外の世界に触れさせない</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0032-sandboxed-preview-pipeline.md">ADR-0032</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0033-preview-cache-and-delivery.md">ADR-0033</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/previews-and-thumbnails.md">previews-and-thumbnails.md</a> の 4・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/security.md">security.md</a> の 3.4 節。</div>
   </section>
 
@@ -1014,6 +1039,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">ファイルの分け方</p><div class="opts"><button>固定の 4 MiB</button><button>中身で境界を決めて分割する（平均 4 MiB）。ブロックは SHA-256 で番地付けする</button><button>固定の大きさと、回転のチェックサムでの差分</button></div><p class="why">この設計は「中身で境界を決めて分割する（平均 4 MiB）。ブロックは SHA-256 で番地付けする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0002-chunking-and-block-addressing.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：境界が決定的かを、試験で確かめ続ける。小さなファイルで S3 の数が増える</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">重複排除の範囲</p><div class="opts"><button>重複排除は、同じテナントの中だけで行う。省くのは読める名前空間のブロックだけ</button><button>全体（すべてのテナント）で重ねる</button><button>テナントの中なら常に「送らなくてよい」</button></div><p class="why">この設計は「重複排除は、同じテナントの中だけで行う。省くのは読める名前空間のブロックだけ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0003-dedupe-scope-and-privacy.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：読めない名前空間との重複でも送らせる。テナントをまたぐと保存も重ならない</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">変更の順序と差分</p><div class="opts"><button>利用者ごとのフィードに書き込みの時に配る</button><button>時刻（updated_at）で差分を取る</button><button>名前空間ごとに、単調な番号 ns_seq とジャーナルを持つ。カーソルは位置の組</button></div><p class="why">この設計は「名前空間ごとに、単調な番号 ns_seq とジャーナルを持つ。カーソルは位置の組」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0005-namespace-journal-and-cursors.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：名前空間の中の書き込みは直列になる。90 日を超えた端末は木を読み直す</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1119,6 +1152,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

@@ -15,6 +15,7 @@
 | [0008](0008-primers-on-github-pages.md) | 題材ごとの前提知識の資料を、HTML で書き GitHub Pages で公開する | accepted |
 | [0009](0009-document-checks-and-ci.md) | 文書の検査の道具と CI を rebuilds に置く | accepted |
 | [0010](0010-primer-reader-levels.md) | 前提知識の資料に読み手の 3 段を設け、要点と設計の判断の地図をデータから SVG で作る | proposed |
+| [0011](0011-reader-hooks-and-reading-events.md) | 題材を読み始め・読み続ける仕掛けを資料に足し、読了と次の題材への移動を測る | proposed |
 <!-- adr-index:end -->
 
 この一覧は、各 ADR の frontmatter と見出しから生成したもの。当面は ADR を追加・更新したら生成し直す。生成は `npm run adr-index`、差分の検査は `npm run check` と rebuilds の CI（`docs-check`）で行う。開発リポジトリの `ci-pipeline` の対象ではない（手で編集する一覧は衝突しやすいため。[process.md](../process.md) の「衝突の防止」）。

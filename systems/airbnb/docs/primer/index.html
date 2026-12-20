@@ -18,12 +18,12 @@
 <meta property="og:title" content="Airbnb の前提知識 | rebuilds">
 <meta property="og:description" content="Airbnb の再構築の設計の文書を読む前に知っておくとよい、宿泊のマーケットプレイスの登場人物、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期、日付の範囲の検索、位置の秘匿、料金と総額、宿泊税・入湯税・消費税、キャンセルと返金、オーソリと売上の確定・為替・台帳・送金、同時に公開するレビュー、T&amp;S、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Airbnb の再構築の設計の文書を読む前に知っておくとよい、宿泊のマーケットプレイスの登場人物、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期、日付の範囲の検索、位置の秘匿、料金と総額、宿泊税・入湯税・消費税、キャンセルと返金、オーソリと売上の確定・為替・台帳・送金、同時に公開するレビュー、T&amp;S、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>宿泊のマーケットプレイスの設計を読む前に</h1>
     <p class="lead">ゲスト・ホスト・共同ホストの関係、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期の遅れ、日付の範囲の検索、ずらした位置、料金と総額、宿泊税・入湯税・消費税、キャンセルポリシーと返金、オーソリと売上の確定・為替・通貨ごとの台帳・チェックインの後の送金、同時に公開するレビュー、パーティーと偽のリスティング、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、タイムゾーンと iCalendar と会議室の排他の制約は <a href="../../../google-calendar/docs/primer/index.html">Google Calendar の資料</a>に、地理の索引は <a href="../../../uber/docs/primer/index.html">Uber の資料</a>に、カード決済と台帳は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、預かり・T&amp;S・メッセージの絞り込みは <a href="../../../mercari/docs/primer/index.html">Mercari の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>予約の前に、その日付に予約があるかを SELECT で確かめ、空いていれば INSERT する。</p><p>即時予約の仮押さえ、リクエスト、ホストのブロック、PMS の API と入口が多く、確かめの後の割り込みや漏れで同じ夜を 2 組に売る。片方のゲストは泊まる所を失う。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>どの入口も stay_claims という 1 つの表に泊の範囲の行を挿入し、重なる範囲は排他の制約で DB が拒む。</p><p><a href="#exclusion">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Airbnb は、ホストが住まいや部屋を貸し、ゲストが地図と日付で泊まれる所を探して、総額を知ったうえで予約できるマーケットプレイスです。この設計は、8 つの価値のうち「同じ夜を二度売らない・空いている所だけを見せる・法令の上限を超えない」を中心に置きます。</p>
@@ -347,6 +356,10 @@
       <tr data-frag><td>ホストのブロック E</td><td>[10/16, 10/20)</td><td>[10/16, 10/20)</td><td>入る。ブロックは準備の日を持たない</td></tr>
     </table>
     <div class="callout key"><span class="label">要点</span>後ろにだけ持てば、前後の両方の間が守られます。前の間は、前の予約の <code>block_span</code> が担うからです。行は消さず、外すときは <code>status = 'released'</code> にします。部分の制約なので、外した行は判定に入りません。</div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：売るのは日付の範囲でなく 1 つの出品なので、条件つきの更新と部分一意の索引で、進行中の取引を出品ごとに 1 つに限る</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#room-exclusion">Google カレンダー</a>：会議室の区間の重なりを排他の制約で拒む。制約が効くのは未来 548 日の回の行だけで、終わりのない系列は範囲の端を進めるジョブが行を足す</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4 節（行の種類、列と制約、即時予約と iCal の競合の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0041-alterations-with-claim-group-and-delta-settlement.md">ADR-0041</a>（日程の変更と <code>claim_group</code>）。会議室で同じ形を使う例は <a href="../../../google-calendar/docs/primer/index.html#rooms">Google Calendar の資料</a>。</small></p>
   </section>
 
@@ -471,6 +484,9 @@
       <tr><td>正確な住所と地図の位置</td><td>予約の確定からチェックアウトの後 7 日まで（本家の時期は資料の間で食い違い、未検証）</td></tr>
       <tr><td>入り方（暗証番号、鍵の場所）</td><td>チェックインの 48 時間前から</td></tr>
     </table>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#shipping">メルカリ</a>：住所をぼかすのでなく、相手に一切見せない。宛先は住所の金庫に置いて運送会社が運営から受け取り、売り手には QR だけを渡す</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/location-and-geo.md">location-and-geo.md</a> の 4.5 節（出す経路）・5 節（決め方と計算の例、割り出しの防ぎ方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0014-approximate-location-offset.md">ADR-0014</a>。位置のプライバシーの基礎は <a href="../../../uber/docs/primer/index.html#privacy-safety">Uber の資料</a>、地理の索引は <a href="../../../uber/docs/primer/index.html#geogrid">同じ資料の格子の節</a>。</small></p>
   </section>
 
@@ -710,6 +726,10 @@
       <tr data-frag><td>JPY</td><td><code>fx_clearing:JPY</code> 69,200</td><td><code>host_payable:H</code> 59,000・<code>service_fee_revenue</code> 10,200</td></tr>
     </table>
     <p>提供者が実際に円へ換えた額（例 70,700 円）と見積もりの相場の差は、<code>fx_clearing</code> に残り、為替の損益に振り替えます。ホストの受け取りは見積もりの時の円で決まり、為替の動きを受けません。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../coinbase/docs/primer/index.html#ledger">Coinbase</a>：日本円と暗号資産をまたぐ約定を、資産ごとに釣り合った 2 本の仕訳にし、資産をまたいで足し合わせない</li>
+      <li><a href="../../../mercari/docs/primer/index.html#escrow">メルカリ</a>：円だけの取引で、代金を取引ごとの預かりの口座に置き、完了の振り替えか取り消しの返金のどちらか一方を 1 回だけ起こす</li>
+    </ul></aside>
   </section>
 
   <section class="s" id="reviews">
@@ -775,6 +795,9 @@
       </div>
       <p class="why">先に見せると、後の側の評価が相手の中身に引きずられます。読み出しは <code>revealed_at IS NOT NULL</code> のビューだけを通します（NFR-009、ADR-0055）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#ratings">メルカリ</a>：評価を伏せて書き、取引の完了の遷移と同じトランザクションで両方を公開する。売り手が期限までに評価しなければ、買い手の評価だけを出す</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/reviews.md">reviews.md</a> の 4.3 節（<code>reveal_pair</code> と夏時間の例）・5〜7 節（集計、操作の検出、削除の基準。L13）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0055-review-pairs-and-simultaneous-reveal.md">ADR-0055</a>。同じ考え方は <a href="../../../mercari/docs/primer/index.html#ratings">Mercari の資料の評価の節</a>。</small></p>
   </section>
 
@@ -963,6 +986,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">空室をどう持ち、二重の予約を防ぐか</p><div class="opts"><button>泊ごとの行に状態を持ち、一意の制約で守る</button><button>すべての種類を 1 つの表の泊の範囲の行にし、排他の制約で守る</button><button>Valkey のビット列を正本にし、DB へは後で書く</button></div><p class="why">この設計は「すべての種類を 1 つの表の泊の範囲の行にし、排他の制約で守る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：GiST の索引は書き込みが重い。同じ部屋を複数持つリスティングは部屋ごとの行に分ける（S2）。空きの区間を計算し直す処理が要る</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">日付の範囲の空室をどう検索するか</p><div class="opts"><button>OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする</button><button>泊ごとの空きの日付の配列を AND で問う</button><button>候補（数千件）の空室を DB で確かめる</button></div><p class="why">この設計は「OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：ステージ 1 は近似なので、ステージ 2 で落ちる件がある。予約のたびに索引の更新が走る。件数を正確に出さない</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">予約と仮押さえをどう作るか</p><div class="opts"><button>仮押さえを Valkey に置き、支払いの後に DB に書く</button><button>支払いを先に済ませ、取れなければ返金する</button><button>reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする</button></div><p class="why">この設計は「reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：リクエストの 24 時間、その日付は他のゲストに売れない。仮押さえを繰り返して日付を塞ぐ攻撃がありうる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1063,6 +1094,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

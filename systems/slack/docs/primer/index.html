@@ -18,12 +18,12 @@
 <meta property="og:title" content="Slack の前提知識 | rebuilds">
 <meta property="og:description" content="Slack の再構築の設計の文書を読む前に知っておくとよい、チャットの分野の概念・用語・業界の決まり。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/slack/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/slack/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Slack の再構築の設計の文書を読む前に知っておくとよい、チャットの分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Slack の設計を読む前に</h1>
     <p class="lead">チームのチャットは「メッセージを保存して見せる」だけに見えますが、順序・リアルタイム配信・未読・通知・検索のそれぞれに、分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">なぜ電車で切れてもメッセージが抜けないのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>サーバーが受けた投稿を、つながっている人の WebSocket へそのまま送り、画面は届いた順に並べる。</p><p>トンネルで接続が切れた人は、その間の投稿を受け取れません。つなぎ直しても、どの投稿が抜けたのかが分かりません。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>投稿にチャンネルごとの連番 seq を振ります。受け手は番号の飛びで欠けに気づき、DB から差分を取り直します。配信は落ちてよいものにします。</p><p><a href="#gap">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Slack は、チームの会話をチャンネルに分けて流し、後から探せるチャットです。この設計は、価値を「速い会話・取りこぼさない・積み上がる知識」の 3 つに絞り、それ以外は作りません。</p>
@@ -425,6 +434,10 @@
       </ol>
       <figcaption>欠けは受信者が自分で気づき、DB から取り戻す。配信の経路に再送の仕組みは要らない</figcaption>
     </figure>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：権限で絞ると番号が飛ぶので、番号の連続の代わりに「この範囲の変更はこれで全部」という範囲の証明で欠けを判定する</li>
+      <li><a href="../../../notion/docs/primer/index.html#transactions">Notion</a>：ページごとに seq を振り、端末の再送は端末ごとの連番 tx_counter で適用済みかを判定して二重に当てない</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 6 節（差分取得）。</div>
   </section>
 
@@ -497,6 +510,10 @@
       <figcaption>投稿の確定は上の経路だけで決まる。下の経路は速さのためにあり、落ちても正しさは崩れない</figcaption>
     </figure>
     <p>書き込みの経路（API → DB）と配信の経路（Relay → Gateway）は分かれています。配信は<strong>落としてもよい</strong>ものとして作り、正しさは DB と次の節の差分取得が持ちます（<a href="../../../../docs/primer/index.html#outbox">outbox</a>）。1 投稿を参加者全員の接続へ配ることを<a class="t" href="#g-fanout">ファンアウト</a>と呼び、<a class="t" href="#g-pubsub">Pub/Sub</a> の購読は Gateway のノードごとに 1 回にまとめます。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../x/docs/primer/index.html#fanout">X</a>：1 件の投稿を、フォロワーごとの受信箱の写しへ書く時に配り、その写しは正本にせず最近読んだ人にだけ持つ</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：Webhook は「変わった」とだけ知らせ、中身は受け手が同期のトークンで差分を取りに来る</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 2 節と 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0013-gateway-scaling-and-presence.md">ADR-0013</a>。</div>
   </section>
 
@@ -648,6 +665,9 @@
       <figcaption>消えてよい情報は、TTL で勝手に消える。端末が落ちても、入力中は 5 秒、在席は最長 90 秒で消える</figcaption>
     </figure>
     <p>在席は「誰が誰を見るか」の組み合わせが多く、全員分を配ると重くなります。そこで、画面に出している人（最大 500 人）だけを購読します。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../figma/docs/primer/index.html#paths">Figma</a>：在席・カーソル・選択は、編集と同じ接続を通しつつ別のタスクで扱い、保存しない</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 4 節「ストリームの種類」と 9〜10 節。</div>
   </section>
 
@@ -917,6 +937,10 @@
       </div>
       <p class="why">owner や admin でも、入っていないプライベートチャンネルと DM は読めません。管理者が中身を見る経路（コンプライアンスのエクスポート）は、別の経路と監査ログで設計します。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../notion/docs/primer/index.html#leaks">Notion</a>：検索の索引は候補の ID を出すだけにし、結果を DB で読み直して判定関数を通ったものだけを見せる</li>
+      <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：「読めるリポジトリ」の条件を検索の前段に入れ、後から削ったときの件数やページの欠けで存在が漏れないようにする</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0005-single-authorization-check.md">ADR-0005</a>。テナントの分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
   </section>
 
@@ -1017,6 +1041,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">メッセージの順序をどう決めるか</p><div class="opts"><button>作成の時刻（created_at）</button><button>Snowflake 型のグローバルな ID</button><button>チャンネルごとの連番 seq を、投稿と同じトランザクションで振る</button></div><p class="why">この設計は「チャンネルごとの連番 seq を、投稿と同じトランザクションで振る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>）。<span class="cost">引き受けたコスト：採番のたびにチャンネルの行をロックする。書き込みが集中するチャンネルでは待ちが出うる</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">配信の正しさをどこで守るか</p><div class="opts"><button>DB を正本にし、outbox からベストエフォートで配る。欠けはクライアントが差分で取り戻す</button><button>Kafka などで配信の経路を exactly-once にする</button><button>API がコミットの後に直接 publish する</button></div><p class="why">この設計は「DB を正本にし、outbox からベストエフォートで配る。欠けはクライアントが差分で取り戻す」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：Relay という部品が増え、outbox の表の掃除が要る</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">リアルタイム配信のバス</p><div class="opts"><button>NATS</button><button>Kafka</button><button>Valkey（Redis 互換）の Pub/Sub。同時接続 5 万の MVP には十分で、永続化も要らない</button></div><p class="why">この設計は「Valkey（Redis 互換）の Pub/Sub。同時接続 5 万の MVP には十分で、永続化も要らない」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0003-redis-pubsub-for-fanout.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：購読するチャンネルの数や量がさらに増えると、NATS などへの移行が要りうる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1097,6 +1129,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

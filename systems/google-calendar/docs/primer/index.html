@@ -18,12 +18,12 @@
 <meta property="og:title" content="Google Calendar の前提知識 | rebuilds">
 <meta property="og:description" content="Google Calendar の再構築の設計の文書を読む前に知っておくとよい、iCalendar・繰り返し・タイムゾーン・招待・同期の前提知識。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Google Calendar の再構築の設計の文書を読む前に知っておくとよい、iCalendar・繰り返し・タイムゾーン・招待・同期の前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Google Calendar の設計を読む前に</h1>
     <p class="lead">カレンダーは「予定を保存して表に並べる」だけに見えますが、繰り返し・タイムゾーン・招待・同期のそれぞれに、標準（RFC）と分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -47,6 +48,14 @@
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>時刻はすべて UTC の瞬間で保存し、表示する時だけ見る人のタイムゾーンに変換する。</p><p>ある国が夏時間の規則を変えると、古いオフセットで計算した瞬間が残り、その国の未来の会議が現地の時刻で 1 時間ずれる。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>主催者が決めた壁時計の時刻と TZID を正本にし、UTC の瞬間は tzdb のバージョンつきの派生の値として作り直す。</p><p><a href="#timezones">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Google Calendar は、個人と組織が予定を入れ、人や会議室を招き、空きを探して、どの端末からも同期できるカレンダーです。この設計は、繰り返し・タイムゾーン・招待で食い違わないことを軸に、価値を「時刻を間違えない・招待が食い違わない・空きをすぐ見つけ二重に取らない・どこからでも差分で同期する」の 4 つに絞ります。</p>
@@ -324,6 +333,9 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
       </div>
       <p class="why">主催者が意図したのは「現地の 09:00」です。UTC だけを持つと、規則が変わった後も古いオフセットで計算した瞬間が残ります。そこで壁時計の時刻＋TZID を正にし、UTC をバージョンつきの派生にします（ADR-0002）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#nights">Airbnb</a>：泊は時刻もタイムゾーンも持たない物件の現地の日付で持ち、チェックインの時刻のような瞬間だけを物件のタイムゾーンで計算する</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/time-zones-and-holidays.md">time-zones-and-holidays.md</a> の 4〜6 節（tzdb のバージョンと更新の流れ）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/tzdb-update.md">runbooks/tzdb-update.md</a>。</div>
   </section>
 
@@ -440,6 +452,9 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
     </figure>
     <p>設計では、規則の表からの生成を正本にし、内閣府の CSV は照合に使います。祝日は 1 日ずつ単発の終日の予定にし、<code>transparent</code>（空き時間を塞がない）にします。和暦（令和 8 年）は表示の書式だけで、保存は西暦のままです。</p>
     <div class="callout warn"><span class="label">法務の確認待ち（L7）</span>内閣府の CSV を取り込んで配信するときの利用の条件は、法務の確認待ちです。結論まで、祝日のカレンダーの公開の spec を承認しません。</div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../servicenow/docs/primer/index.html#calendar">ServiceNow</a>：祝日を SLA の業務時間の計算に使い、CSV の収録の外は祝日なしで計算して、載ったら計算し直す（起きた違反は取り消さない）</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/time-zones-and-holidays.md">time-zones-and-holidays.md</a> の 9・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/free-busy-and-scheduling.md">free-busy-and-scheduling.md</a> の 6.3 節（祝日を休みにする）。</div>
   </section>
 
@@ -690,6 +705,11 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       </div>
       <p class="why">終わりのない系列の全回は作れません。範囲の端を進めるジョブが行を足し、端のジョブが止まった間は端より先の予約を受けません（ADR-0019）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：日付の範囲の後ろにだけ準備の日を足した block_span で重なりを拒み、予約の前後どちらの間も守る</li>
+      <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：区間でなく一品を守るため、条件つきの 1 文の更新と「出品ごとに終わっていない取引は 1 つ」の部分一意の索引を使う</li>
+      <li><a href="../../../shopify/docs/primer/index.html#inventory">Shopify</a>：区間でなく数を守るため、条件つきの更新と、available を負にさせない CHECK 制約で売り越しを止める</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/rooms-and-resources.md">rooms-and-resources.md</a> の 4.2 節と 6.2 節（DT-ROOM-001）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0020-room-approval-and-needs-review.md">ADR-0020</a>。</div>
   </section>
 
@@ -862,6 +882,11 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       </div>
       <p class="why">通知は「合図」で、正しさは変更のログとトークンが持ちます。「配信はベストエフォート、取り戻しは確実に」が設計の原則です。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：非公開のチームの変更を絞ると番号が飛ぶので、差分を範囲で送り「この範囲で見てよい変更は全部」と証明する</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#journal">Dropbox</a>：カーソルを名前空間ごとの番号の組にし、共有フォルダーに参加しても取り直さず、足された名前空間だけを 0 から読む</li>
+      <li><a href="../../../gmail/docs/primer/index.html#sync">Gmail</a>：アカウントに 1 本の modseq から、IMAP の MODSEQ と JMAP の状態の文字列の両方を作る</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/api-and-push.md">api-and-push.md</a> の 4.6 節と 7 節（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0028-push-channels-signed-webhooks.md">ADR-0028</a>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/sync-and-caldav.md">sync-and-caldav.md</a> の 4 節と 8 節（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0025-ics-subscriptions-both-directions.md">ADR-0025</a>）。</div>
   </section>
 
@@ -1042,6 +1067,14 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">時刻の正をどう持つか</p><div class="opts"><button>UTC の瞬間を正にし、TZID は表示のためだけ</button><button>実行環境の tzdata を使う</button><button>壁時計の時刻＋TZID を正にし、UTC の瞬間を派生の値にする。オフセットは自前の固定した tzdb で求める</button></div><p class="why">この設計は「壁時計の時刻＋TZID を正にし、UTC の瞬間を派生の値にする。オフセットは自前の固定した tzdb で求める」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：tzdb の更新のたびに計算し直しのジョブが要り、変更のログを大量に流す。Web に tzdb のデータを配る</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">繰り返しの保存と展開</p><div class="opts"><button>読むたびに展開する</button><button>すべての回を行として保存する</button><button>予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける</button></div><p class="why">この設計は「予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：展開の索引が多い（S1 で 4 億行の見込み）。「これ以降」で UID が変わり、外部のカレンダーでは別の予定に見える</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">差分の同期の背骨</p><div class="opts"><button>時刻（updated_at）で差分を取る</button><button>DB の論理レプリケーションから取る</button><button>カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する</button></div><p class="why">この設計は「カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：1 つのカレンダーの書き込みが直列になる。30 日を超えて同期しないクライアントは、全件を取り直す</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1123,6 +1156,6 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

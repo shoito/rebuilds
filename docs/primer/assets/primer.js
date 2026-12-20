@@ -7,6 +7,11 @@
   const sections = $$('main > section.s');
   const content = sections.filter((s) => !s.classList.contains('cover'));
   const homeHref = $('meta[name="primer-home"]')?.content || null;
+  const subject = (location.pathname.match(/\/systems\/([^/]+)\/docs\/primer\//) || [])[1];
+  // Reading events for Google Analytics (ADR-0011). Only the subject ids and the kind of action are sent.
+  const track = (name, params = {}) => {
+    if (typeof window.gtag === 'function') window.gtag('event', name, { subject: subject || 'common', ...params });
+  };
   const h1 = $('main h1');
   const title = h1 ? h1.textContent.trim() : document.title;
 
@@ -216,6 +221,7 @@
       opts.forEach((o) => o.classList.remove('right', 'wrong'));
       b.classList.add(k === answer ? 'right' : 'wrong');
       if (k !== answer) opts[answer].classList.add('right');
+      if (!q.classList.contains('done')) track('quiz_answer', { kind: q.classList.contains('choice') ? 'choice' : 'quiz', correct: k === answer });
       q.classList.add('done');
     }));
   });
@@ -337,6 +343,7 @@
     zoom: 'Zoom', uber: 'Uber', linear: 'Linear', salesforce: 'Salesforce', servicenow: 'ServiceNow',
     workday: 'Workday', x: 'X', 'google-calendar': 'Google カレンダー', dropbox: 'Dropbox', datadog: 'Datadog',
     shopify: 'Shopify', youtube: 'YouTube', gmail: 'Gmail', mercari: 'メルカリ', airbnb: 'Airbnb', coinbase: 'Coinbase',
+    'unix-like': 'UNIX 系 OS',
   };
   const PATHS = [
     ['はじめの一歩', ['slack', 'stripe', 'github']],
@@ -346,8 +353,8 @@
     ['業務のプラットフォーム', ['salesforce', 'servicenow', 'workday']],
     ['リアルタイムと位置', ['slack', 'zoom', 'uber']],
     ['信頼と安全', ['auth0', 'gmail', 'x', 'mercari']],
+    ['落ちても壊れない', ['dropbox', 'datadog', 'unix-like']],
   ];
-  const subject = (location.pathname.match(/\/systems\/([^/]+)\/docs\/primer\//) || [])[1];
   const base = homeHref ? homeHref.replace(/index\.html$/, '') : null;
   const primerHref = (id) => `${base}systems/${id}/docs/primer/index.html`;
   const last = content[content.length - 1];
@@ -377,7 +384,23 @@
       if (!done.has(subject)) { done.add(subject); localStorage.setItem(READ_KEY, JSON.stringify([...done])); }
     } catch { /* storage may be unavailable */ }
   };
-  if (last) new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) markRead(); }).observe(last);
+  if (last) {
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      markRead();
+      track('primer_complete');
+      io.disconnect();
+    });
+    io.observe(last);
+  }
+
+  // Clicks that lead to another subject: the next one on a reading path, or a cross-subject link
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('.next-read a, .crosslink a');
+    if (!a) return;
+    const to = (a.getAttribute('href').match(/systems\/([^/]+)\/docs\/primer\//) || [])[1];
+    if (to) track(a.closest('.crosslink') ? 'crosslink_click' : 'next_read_click', { to });
+  });
 
   // Initial view comes from the URL so shared links open the same way
   const initial = new URLSearchParams(location.search).get('view') === 'slides' ? 'slides' : 'doc';

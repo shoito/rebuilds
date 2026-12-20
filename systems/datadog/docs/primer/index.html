@@ -18,12 +18,12 @@
 <meta property="og:title" content="Datadog の前提知識 | rebuilds">
 <meta property="og:description" content="Datadog の再構築の設計の文書を読む前に知っておくとよい、可観測性・時系列のデータモデルとカーディナリティ・圧縮・TSDB・遅れたデータと水位・パーセンタイルとスケッチ・ログの検索・トレースとサンプリング・モニターと SLO・Kafka・マルチテナントの前提知識。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/datadog/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/datadog/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Datadog の再構築の設計の文書を読む前に知っておくとよい、可観測性・時系列のデータモデルとカーディナリティ・圧縮・TSDB・遅れたデータと水位・パーセンタイルとスケッチ・ログの検索・トレースとサンプリング・モニターと SLO・Kafka・マルチテナントの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Datadog の設計を読む前に</h1>
     <p class="lead">可観測性の SaaS は「数字を貯めてグラフにする」だけに見えますが、タグの組み合わせで爆発する系列の数、遅れて届く点、平均できないパーセンタイル、日本語のログの検索、間引いたトレースからの正しい数、鳴りすぎ・鳴らなすぎのアラート、監視が止まったときの監視と、どこにも落とし穴があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号、規模の段階など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -47,6 +48,14 @@
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>自分のサービスの障害も、自分の取り込みとモニターで見張る。</p><p>取り込みが止まると、自分のモニターも「データが来ない」まま、通知の経路ごと黙る。最も要るときに誰も気づけない。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>見張る側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Datadog は、自社のシステムのメトリクス・ログ・トレースを 1 か所に集め、数十秒で調べられ、アラートで障害に気づける可観測性のサービスです。この設計は、価値を「受け取ったものを失わない・すぐ見える・アラートを信用できる」に置き、量と費用の制御と、隣の利用者からの隔離を加えた 5 つで支えます。</p>
@@ -484,6 +493,10 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
       <figcaption>水位は「一番遅い書き手」で決まる。本システムの遅れは評価を遅らせるだけで、結果を変えない</figcaption>
     </figure>
     <p>水位は壁の時計ではなく、ストリームの中身だけから決まります。そのため、読み直しても同じ判断になります。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../youtube/docs/primer/index.html#views">YouTube</a>：視聴回数は仮の数をすぐ出し、時間の終わりから 70 分後と翌日に確定させ、お金には 1 日の確定の数だけを使う</li>
+      <li><a href="../../../x/docs/primer/index.html#counters">X</a>：表示の数は正本から p95 5 秒遅れて追いつく写しとし、静かになった投稿を正本の行で数え直して照合する</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md">ADR-0011</a>（<code>Tick</code> と <code>F_p</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a> の「取り込みの水位」。</div>
   </section>
 
@@ -951,6 +964,10 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       </div>
       <p class="why">冪等のプロデューサーは送り直しの重なりを防ぎ、トランザクションは Kafka のトピックへの出力とオフセットをまとめます。設計でトランザクションを使うのは、出力が MSK のトピックの <code>log-processor</code> だけです（ADR-0030）。他は出力とオフセットを一緒に確定し、出どころのオフセットで重複を除きます。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../github/docs/primer/index.html#replication">GitHub</a>：push は 3 つの複製の過半数に書けて DB で確定してから成功を返し、1 台が落ちても失わない</li>
+      <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：投稿は DB にコミットしてから seq を返し、後ろの配信の経路は落ちてもよいものとして分ける</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>（トピックと注記の「1 回だけ」の方針）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md">architecture/design-log.md</a> の「2026-10-09：統合」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0060-msk-express-and-ec2-fleets.md">ADR-0060</a>（MSK Express）。冪等の考え方は<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>。</div>
   </section>
 
@@ -995,6 +1012,10 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <figcaption>組織ごとに違う組を引くと、隣の急増の影響は「重なった一部」に限られる</figcaption>
     </figure>
     <p>さらに大きな単位として<a class="t" href="#g-cell">セル</a>（MSK・データの面・S3 の接頭辞・Valkey の一式）を持ちます。S1 は 1 つ、S2 で 4〜8 つに分け、大きな組織は専用のセルに置きます。データの鍵の先頭には必ず <code>tenant_id</code> を置き、認証の文脈からだけ入れます（<a href="../../../../docs/primer/index.html#tenancy">RLS は共通の資料</a>）。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../salesforce/docs/primer/index.html#limits">Salesforce</a>：全組織が同じ DB を共有するので、1 つのトランザクションのガバナ制限と、組織ごとの割り当ての 2 種類の上限を置く</li>
+      <li><a href="../../../shopify/docs/primer/index.html#apps">Shopify</a>：GraphQL の要求を数でなくクエリの費用で絞り、実行の前に最悪の費用で止めて、後で実際の費用に数え直す</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0003-tenancy-cells-and-isolation.md">ADR-0003</a>（各段の抑えの表、RLS の外の表）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0012-intake-quota-coordination.md">ADR-0012</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0026-query-cache-and-admission.md">ADR-0026</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tenancy-and-rbac.md">tenancy-and-rbac.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/noisy-neighbor.md">runbooks/noisy-neighbor.md</a>。</div>
   </section>
 
@@ -1140,6 +1161,14 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">取り込みのログに何を使うか</p><div class="opts"><button>Amazon MSK に複製 3 で書き、確定の後に 202 を返す。消費者は読み直しで同じ結果になるように作る</button><button>Amazon Kinesis Data Streams</button><button>ゲートウェイが S3 に書く自前の WAL</button></div><p class="why">この設計は「Amazon MSK に複製 3 で書き、確定の後に 202 を返す。消費者は読み直しで同じ結果になるように作る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：MSK の運用が増え、共通の基盤から外れる。転送と保存の費用が増える</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">時系列をどう保存するか</p><div class="opts"><button>自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く</button><button>系列の鍵で並べる LSM</button><button>汎用の列指向のデータベース（ClickHouse など）</button></div><p class="why">この設計は「自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：メモリーの量が原価を決める。1 時間より古い点を受けない</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">ログとトレースをどう検索するか</p><div class="opts"><button>転置索引を自前で作る</button><button>OpenSearch などの汎用の検索のエンジン</button><button>列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する</button></div><p class="why">この設計は「列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0005-log-storage-columnar-with-bloom.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：まれな語を長い範囲で探す検索は、転置索引より遅い。直近の 10 秒は検索に出ない</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1259,6 +1288,6 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

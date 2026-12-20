@@ -18,12 +18,12 @@
 <meta property="og:title" content="UNIX 系 OS の前提知識 | rebuilds">
 <meta property="og:description" content="UNIX 系 OS の再構築の設計の文書を読む前に知っておくとよい、カーネルと EL0/EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナル、シグナルとジョブの制御、マルチコアとロック、正しさの確かめ方。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="UNIX 系 OS の再構築の設計の文書を読む前に知っておくとよい、カーネルと EL0/EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナル、シグナルとジョブの制御、マルチコアとロック、正しさの確かめ方。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>UNIX 系 OS の設計を読む前に</h1>
     <p class="lead">カーネルとは何か、EL0 と EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナルと電源断、シグナルと端末とジョブの制御、マルチコアとロック、正しさの確かめ方を、Web のサービスを作ってきた人向けに、設計の文書の読み方とつなげて説明します。共通の前提知識（ADR、規模の段階、ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">電源が突然切れても、ファイルはなぜ壊れないのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>ファイルを作るとき、inode の空きの表・inode・ディレクトリの 3 つのブロックを、そのまま本来の場所へ順に書く。</p><p>書いている途中で電源が切れると、どこからも指されない inode や、空きの表では空きなのに使われているブロックが残る。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>変えるメタデータをまずジャーナルに書き、確定のブロックが安定してから本来の場所に書く。次の起動で記録から再生する。</p><p><a href="#journal">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>UNIX 系 OS は、Rust で書いた自前のカーネルを、MacBook Pro の Virtualization.framework の VM と CI の QEMU で同じイメージのまま起動し、POSIX の選んだ範囲に沿わせる題材です。この設計は、6 つの価値のうち「プロセスが互いに守られる・落ちても壊れない・エージェントが自分で確かめられる」を中心に置きます。</p>
@@ -428,6 +437,10 @@
       </div>
       <p class="why">書き込みのフォルトで 1 枚だけ写します。exec で古い空間を捨てると、残り 36 枚の参照の数は 1 に戻ります（memory.md の 4.9 節の例）。全部を写す方式なら 37 枚、148 KiB です。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../dropbox/docs/primer/index.html#gc">Dropbox</a>：多くのリビジョンが共有するブロックの参照を数え、0 になっても 7 日の猶予の後にロックの下で確かめ直してから消す</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#cas">Dropbox</a>：ブロックは中身のハッシュを番地にして書き換えない。変わったら別の番地の新しいブロックになる</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> の 4.5 節・4.9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0030-buddy-page-allocator-and-page-info.md">ADR-0030</a>（ページごとの参照の数）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0032-region-table-and-fault-decision-table.md">ADR-0032</a>。break-before-make の手順は Arm の手引きでの照合が未検証です。</small></p>
   </section>
 
@@ -544,6 +557,10 @@
       <li data-frag>複数のシステムコールの変更を 1 つの取引にまとめて確定します（グループの確定）。確定のきっかけは <code>fsync</code>・記録の数が 762（1016 の 3/4）を超えた・最初の操作から 5 秒、などの早いほうです。</li>
       <li data-frag><code>fsync</code> しなければ、電源断で最大 5 秒分の変更を失います。<code>fsync</code> は、ジャーナルが 1 本なので、そのファイルに限らず今の取引の全部を確定します。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../figma/docs/primer/index.html#durability">Figma</a>：S3 のファイル全体のチェックポイントに、その後に確定した変更のジャーナルの残りを当ててファイルを開く</li>
+      <li><a href="../../../github/docs/primer/index.html#replication">GitHub</a>：ディスクを持つノードを使い捨てにし、別々の AZ の 3 つの複製の過半数に書けたときだけ成功を返す</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 7 節と 8 節（この例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">ADR-0071</a>。5 の後のフラッシュは ADR-0071 が足したもので、ADR-0008 との差は Dev の判断待ちです（open-decisions の DOC-036）。追記の記録と再生の考え方は Datadog と Dropbox の題材にもあります。</small></p>
   </section>
 
@@ -669,6 +686,10 @@
       <li data-frag><strong>他のコアの TLB</strong>：ページを外したら、放送の <code>TLBI ...IS</code> と <code>DSB ISH</code> で全部のコアの TLB を消し、完了を待ってからページを空きに戻します。IPI は使いません（ADR-0101）。</li>
       <li data-frag><strong>横取りしない</strong>：カーネルの中は、眠る点・譲りの点・割り込みでしか交ざりません。だから loom の模型で全部の交ざり方を試せます（ADR-0102）。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify</a>：DB の行のロックが 1 行に集まる熱い在庫を、複数の枠の行に分けて、1 つのロックを待つ人を減らす</li>
+      <li><a href="../../../slack/docs/primer/index.html#ordering">Slack</a>：採番のたびにチャンネルの行をロックして連番を振る。書き込みが集中するチャンネルの待ちは負荷試験で確かめる</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/concurrency-and-smp.md">concurrency-and-smp.md</a> の 4 節（4.4 節が <code>lock_order</code> の表の正本）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0100-sleepable-context-token-and-lock-checks.md">ADR-0100</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0101-tlb-shootdown-by-broadcast-tlbi.md">ADR-0101</a>。放送の消去の完了の保証の範囲は未検証で、E9-S4 の試験で確かめます。</small></p>
   </section>
 
@@ -687,6 +708,10 @@
       <li data-frag><strong><a class="t" href="#g-diff">差分の試験</a></strong>：PID や inode の番号はそのまま出さず、関係にして比べます。表にない差は、Linux に合わせるのでなく POSIX の文で判断します。</li>
       <li data-frag><strong>結果の受け渡し</strong>：客はコンソールに <code>@@test</code> の行を書き、起動器が終了の符号に写します（0 合格、1 失敗、2 起動の失敗、3 結果がない、4 パニック、124 時間切れ）。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../linear/docs/primer/index.html#learn">Linear</a>：本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗した種を回帰に残す</li>
+      <li><a href="../../../workday/docs/primer/index.html#determinism">Workday</a>：給与の計算を純粋な関数にし、夜間に確定した結果の 1% を記録したエンジンで計算し直す。1 円でも違えば SEV1 にする</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/conformance-and-testing.md">conformance-and-testing.md</a>（11 節に「ある夜の実行」の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0010-verification-strategy.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0164-syscall-fuzzing-harness-and-oracles.md">ADR-0164</a>。決定的に大量に動かす考え方は Linear の題材、実装と独立した正解は Workday の題材から引き継ぎました。</small></p>
   </section>
 
@@ -731,6 +756,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">カーネルを何の言語で書くか</p><div class="opts"><button>C（C17、freestanding）</button><button>Go（ランタイムをカーネルの中に移す）</button><button>Rust の安定版、no_std。unsafe を決めた層に閉じ込め、ハードウェアに依存しない論理を crate に分けてホストで試験する</button></div><p class="why">この設計は「Rust の安定版、no_std。unsafe を決めた層に閉じ込め、ハードウェアに依存しない論理を crate に分けてホストで試験する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md">ADR-0001</a>）。<span class="cost">引き受けたコスト：割り込みやページテーブルは借用の検査とぶつかり、決めた層で unsafe を使う。ツールチェーンのバージョンを固定して保つ</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">どこで動かし、どこで試験するか</p><div class="opts"><button>手元は Virtualization.framework、CI は QEMU の virt。同じイメージで装置の形をそろえ、リリースの前に手元で全部を試験する</button><button>CI も自前の Apple Silicon の Mac で動かす</button><button>QEMU だけで開発する</button></div><p class="why">この設計は「手元は Virtualization.framework、CI は QEMU の virt。同じイメージで装置の形をそろえ、リリースの前に手元で全部を試験する」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0004-two-execution-targets-vz-and-qemu.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：Virtualization.framework でしか起きない不具合を、リリースの前まで見つけられないことがある。CI のエミュレーションは遅い</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">システムコールの ABI をどうするか</p><div class="opts"><button>自前の ABI と、Rust で書く自前の libc</button><button>Linux の AArch64 の一部に合わせ、musl で静的にリンクした試験の ELF を動かし、同じ ELF を Linux と比べる</button><button>自前の ABI と、musl の移植</button></div><p class="why">この設計は「Linux の AArch64 の一部に合わせ、musl で静的にリンクした試験の ELF を動かし、同じ ELF を Linux と比べる」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0005-linux-aarch64-syscall-abi-subset.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：POSIX が決めない Linux の細部に引っ張られる。差は「説明のある差」の表で、POSIX を正として管理する</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -821,6 +854,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

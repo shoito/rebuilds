@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>rebuilds の更新</title>
+  <link href="https://shoito.github.io/rebuilds/"/>
+  <link rel="self" href="https://shoito.github.io/rebuilds/feed.xml"/>
+  <id>https://shoito.github.io/rebuilds/</id>
+  <updated>2026-12-20T00:00:00+09:00</updated>
+  <author><name>rebuilds</name></author>
+  <entry>
+    <title>資料に「問い」「素朴に作ると、何が壊れるか」「あなたならどちらを選ぶか」「ほかの題材では」を追加</title>
+    <link href="https://shoito.github.io/rebuilds/systems/slack/docs/primer/index.html#naive"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-20-site-24</id>
+    <updated>2026-12-20T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：UNIX 系 OS</title>
+    <link href="https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-19-unix-like</id>
+    <updated>2026-12-19T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Coinbase</title>
+    <link href="https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-11-15-coinbase</id>
+    <updated>2026-11-15T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Shopify</title>
+    <link href="https://shoito.github.io/rebuilds/systems/shopify/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-shopify</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：YouTube</title>
+    <link href="https://shoito.github.io/rebuilds/systems/youtube/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-youtube</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Gmail</title>
+    <link href="https://shoito.github.io/rebuilds/systems/gmail/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-gmail</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：メルカリ</title>
+    <link href="https://shoito.github.io/rebuilds/systems/mercari/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-mercari</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Airbnb</title>
+    <link href="https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-airbnb</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Dropbox</title>
+    <link href="https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-09-dropbox</id>
+    <updated>2026-10-09T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Datadog</title>
+    <link href="https://shoito.github.io/rebuilds/systems/datadog/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-09-datadog</id>
+    <updated>2026-10-09T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：X</title>
+    <link href="https://shoito.github.io/rebuilds/systems/x/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-04-x</id>
+    <updated>2026-10-04T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Google カレンダー</title>
+    <link href="https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-04-google-calendar</id>
+    <updated>2026-10-04T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Slack</title>
+    <link href="https://shoito.github.io/rebuilds/systems/slack/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-slack</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Stripe</title>
+    <link href="https://shoito.github.io/rebuilds/systems/stripe/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-stripe</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：GitHub</title>
+    <link href="https://shoito.github.io/rebuilds/systems/github/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-github</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Notion</title>
+    <link href="https://shoito.github.io/rebuilds/systems/notion/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-notion</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Auth0</title>
+    <link href="https://shoito.github.io/rebuilds/systems/auth0/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-auth0</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Figma</title>
+    <link href="https://shoito.github.io/rebuilds/systems/figma/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-figma</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Zoom</title>
+    <link href="https://shoito.github.io/rebuilds/systems/zoom/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-zoom</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Uber</title>
+    <link href="https://shoito.github.io/rebuilds/systems/uber/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-uber</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Linear</title>
+    <link href="https://shoito.github.io/rebuilds/systems/linear/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-linear</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Salesforce</title>
+    <link href="https://shoito.github.io/rebuilds/systems/salesforce/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-salesforce</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：ServiceNow</title>
+    <link href="https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-servicenow</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Workday</title>
+    <link href="https://shoito.github.io/rebuilds/systems/workday/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-workday</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+</feed>

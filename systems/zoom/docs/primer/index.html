@@ -18,12 +18,12 @@
 <meta property="og:title" content="Zoom の前提知識 | rebuilds">
 <meta property="og:description" content="Zoom の再構築の設計の文書を読む前に知っておくとよい、ビデオ会議の分野の概念・用語・標準（WebRTC、RTP、ICE、コーデック、SFU、E2EE）。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/zoom/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/zoom/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Zoom の再構築の設計の文書を読む前に知っておくとよい、ビデオ会議の分野の概念・用語・標準（WebRTC、RTP、ICE、コーデック、SFU、E2EE）。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Zoom の設計を読む前に</h1>
     <p class="lead">ビデオ会議は「映像を送って見せる」だけに見えますが、遅れ・回線の損失・NAT の越え方・帯域の推定・暗号化のそれぞれに、標準と業界の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>サーバーは、送り手の映像を 1 つの品質のまま、全員へそのまま転送する。</p><p>下りの細い参加者が 1 人いると、送り手はその人に合わせて画質を落とすしかなく、全員の映像が粗くなります。落とさなければ、その 1 人の映像が止まります。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>送り手は simulcast や SVC で品質の違う層を重ねて送り、SFU が復号せずに、受け手ごとに帯域に合う層を選んで転送します。</p><p><a href="#topology">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Zoom は、URL を開くだけでブラウザから会議に入り、音声・映像・画面共有でやり取りできるビデオ会議です。この設計は、価値を「すぐに集まれる・遅れず途切れない・安全」の 3 つに絞り、日本の企業の会議を対象にします。</p>
@@ -759,6 +768,10 @@
       <li data-frag>Actor の持ち主は Valkey（Redis 互換のインメモリのストア）の<a class="t" href="#g-lease">リース</a>（TTL 6 秒）で決め、取るたびに <a class="t" href="#g-epoch">epoch</a> を 1 増やします。</li>
       <li data-frag>Actor が止まっても、Media Node は最後の指示のまま転送を続けます。<strong>制御が止まってもメディアは止めない</strong>のが原則です。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#ordering">Slack</a>：チャンネルごとの連番 seq をすべての操作に振り、受け手は「直前 + 1 か」だけで欠けに気づきます</li>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：ワークスペースに 1 本の sync_id を振ります。権限で絞ると番号が飛ぶので、{from, to} の範囲で欠けのなさを示します</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/signaling-and-meetings.md">signaling-and-meetings.md</a> の 5〜7・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0008-signaling-protocol.md">0008</a>。</div>
   </section>
 
@@ -827,6 +840,10 @@
       </div>
       <p class="why">epoch は<a class="t" href="#g-fencing">フェンシング</a>の番号です。Media Node・Gateway・Aurora（会議の記録を持つ DB）は、古い epoch の書き込みを拒みます。Media Node は制御の側に問い合わせません（ADR-0007）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../uber/docs/primer/index.html#fencing">Uber</a>：ドライバーごとの assignment_epoch を確定の瞬間に正本の DB と比べ、遅れた索引から出た古い割り当ての提案を拒みます</li>
+      <li><a href="../../../figma/docs/primer/index.html#fence">Figma</a>：ジャーナルへの書き込みを「フェンスの epoch が自分と同じ」を条件にした 1 つのトランザクションにし、古い持ち主の書き込みを失敗させます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/signaling-and-meetings.md">signaling-and-meetings.md</a> の 10・12 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">ADR-0007</a>。</div>
   </section>
 
@@ -1054,6 +1071,10 @@
       <figcaption>品質は回線を劣化させた条件での数値で、費用は送出の量で決まる。どちらも「誰に、どの品質を、何本送るか」で動く</figcaption>
     </figure>
     <p>会議の費用の約 8 割は、SFU からインターネットへの送出です。クラウドの転送の料金が高いので、送出が一定の量（ピーク 4 週続けて 10 Gbps）を超えたら、自前の機器を置く <a class="t" href="#g-edge">Edge</a> の構築を始めます。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../youtube/docs/primer/index.html#qoe">YouTube</a>：視聴者が離れる「始まらない・止まる・画質が悪い」を、開始の時間・再バッファの割合・平均の VMAF として、プレイヤーで数えます</li>
+      <li><a href="../../../datadog/docs/primer/index.html#slo">Datadog</a>：SLO を長い窓と短い窓のバーンレートの両方で見て、短い揺れでは鳴らさず、続く悪化だけで鳴らします</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/observability.md">observability.md</a> の 3・4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/capacity.md">capacity.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0052-media-slis-and-mos-estimation.md">ADR-0052</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0050-disaster-recovery-and-edge-migration.md">0050</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0053-capacity-model-cost-target-and-load-bots.md">0053</a>。SLO の読み方は<a href="../../../../docs/primer/index.html#slo">共通の資料</a>へ。</div>
   </section>
 
@@ -1135,6 +1156,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">多人数の会議の形</p><div class="opts"><button>SFU だが 1:1 は P2P にする</button><button>SFU で中継し、1:1 も SFU を通す。大きな会議は SFU をカスケードし、映像は simulcast と SVC で送る</button><button>MCU で合成する</button></div><p class="why">この設計は「SFU で中継し、1:1 も SFU を通す。大きな会議は SFU をカスケードし、映像は simulcast と SVC で送る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：送り手の上りが増える。RED などのため mediasoup のフォークを持ち、上流に追従する</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">会議の状態の正本をどこに置くか</p><div class="opts"><button>状態を Valkey や DB に置き、ステートレスなサーバーが読み書きする</button><button>状態を Media Node に持たせる</button><button>会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ</button></div><p class="why">この設計は「会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md">ADR-0005</a>）。<span class="cost">引き受けたコスト：1 つの会議が 1 つのプロセスに収まる必要がある。リース・フェンシング・再同期を自分で作る</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">暗号化と E2EE</p><div class="opts"><button>すべての会議を E2EE にする</button><button>鍵の配布を独自の方式にする</button><button>既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る</button></div><p class="why">この設計は「既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：E2EE の会議では録画・字幕が使えない。SFU が層を選べるよう、mediasoup に Dependency Descriptor の処理を足す</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1236,6 +1265,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

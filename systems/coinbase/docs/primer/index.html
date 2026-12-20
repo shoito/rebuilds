@@ -18,12 +18,12 @@
 <meta property="og:title" content="Coinbase の前提知識 | rebuilds">
 <meta property="og:description" content="Coinbase の再構築の設計の文書を読む前に知っておくとよい、板と価格・時間の優先、sequencer と再生、拘束と台帳、ホット・コールドのウォレット、承認の数と巻き戻り、分別管理、トラベルルール、日本の法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Coinbase の再構築の設計の文書を読む前に知っておくとよい、板と価格・時間の優先、sequencer と再生、拘束と台帳、ホット・コールドのウォレット、承認の数と巻き戻り、分別管理、トラベルルール、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>暗号資産の交換所の設計を読む前に</h1>
     <p class="lead">販売所と取引所、板と価格・時間の優先、sequencer と再生、拘束と複式簿記の台帳、ホット・ウォーム・コールドのウォレットと署名、ブロックの承認の数と巻き戻り、分別管理と照合、トラベルルール、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">取り消せない送金を、どう一度だけ送るのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>ETH の出金の取引が手数料が低くて詰まったら、手数料を上げた新しい取引を作って送り直す。</p><p>新しい取引も古い取引も後で確定し、利用者に 2 回出金してしまう。チェーンの上の送金は取り消せない。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>確かめる段はすべて送る前に置く。送った後は、前の取引が確定しえないとチェーンで確かめるまで、別の取引を作らない。</p><p><a href="#withdrawals">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Coinbase は、個人が日本円を入れて BTC と ETH を売り買いし、預け、自分のウォレットへ出せる暗号資産の交換所で、販売所と取引所の両方を持ちます。この設計は、7 つの価値のうち「預かった資産を失わない・残高を超えて使えない・約定が公正で再現できる」を中心に置きます。</p>
@@ -320,6 +329,11 @@
       <li data-frag><strong>板は写し</strong>：板の状態がおかしいときは、手で直さず、板を止めてスナップショットと記録から作り直します。</li>
       <li data-frag><strong>切り替え</strong>：AZ の障害では、<a class="t" href="#g-shadow">写しのエンジン</a>が持ち主の記録の <code>epoch</code> を上げて引き継ぎます（板の再開まで RTO 5 分）。古い書き手は、同じ板の新しい書き手が始めた時点で MSK のトランザクションの仕組みが書き込みを拒むので（fencing）、2 つのエンジンが同時に出力を書くことはありません。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../figma/docs/primer/index.html#commit">Figma</a>：ファイルごとに 1 つのサーバーが連番 seq を振り、約 20ms ごとにまとめてジャーナルに書けてから Ack を返す</li>
+      <li><a href="../../../youtube/docs/primer/index.html#chat">YouTube</a>：配信ごとに 1 つの順番付けが戻らない番号 seq を振り、1 秒ぶんをまとめて抜き出してから視聴者に配る</li>
+      <li><a href="../../../workday/docs/primer/index.html#determinism">Workday</a>：給与の計算を DB も現在の時刻も使わない純粋な関数にし、夜間に確定した結果の 1% を同じ入力で計算し直して比べる</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0002-sequencer-and-event-journal.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0014-output-hash-chain-and-snapshots.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0015-shadow-engine-failover.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/runbooks/engine-failover.md">engine-failover.md</a>。1 つの書き手が通し番号を付けて記録に書く形は、Figma の題材と同じです。</small></p>
   </section>
 
@@ -378,6 +392,10 @@
       </div>
       <p class="why">統合の工程（D2）で、拘束は <code>floor(価格 × 数量)</code> だけにしました。拘束の額と受け取りの額を、それぞれ 1 つの資産で閉じるためです（ADR-0004・0005 の注記）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../shopify/docs/primer/index.html#inventory">Shopify</a>：在庫を available・reserved・committed の箱に分け、支払いの開始で期限つきに押さえる。期限切れは 1 分ごとの掃除が戻す</li>
+      <li><a href="../../../stripe/docs/primer/index.html#balance">Stripe</a>：加盟店の残高を pending と available に分け、売上は決まった日に利用可能へ移る。入金も返金も利用可能から出ていく</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0004-order-entry-holds-and-idempotency.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0017-order-row-states-across-clusters.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0029-hold-kinds-and-withdrawal-restrictions.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/order-entry-and-risk.md">order-entry-and-risk.md</a>。</small></p>
   </section>
 
@@ -420,6 +438,10 @@
       <li>口座は「利用者の財産」（<code>user_*</code>）、「置き場所」（<code>wallet:&lt;tier&gt;</code>、<code>bank</code>、<code>trust</code>）、「本システムの財産」（<code>house_*</code>、<code>fee_revenue</code>）、<a class="t" href="#g-suspense">仮勘定</a>に分けます。</li>
       <li>誤りは打ち消しの仕訳（<code>reversal</code>）で直し、残高の列を書き換えません。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#fx-ledger">Airbnb</a>：通貨をまたぐ予約では、1 つの仕訳を 1 つの通貨に閉じ、fx_clearing の口座で結んで、相場の差を為替の損益に振り替える</li>
+      <li><a href="../../../mercari/docs/primer/index.html#escrow">メルカリ</a>：代金を取引ごとの預かりの口座に置き、完了で売上金・手数料・送料に分ける。預かりは決着で 0 になり、二度と動かない</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/ledger-and-balances.md">ledger-and-balances.md</a> の 4・5・12 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0005-ledger-balances-and-trade-settlement.md">ADR-0005</a>。台帳の一般の形は <a href="../../../stripe/docs/primer/index.html#ledger">Stripe の前提知識</a>にあります。</small></p>
   </section>
 
@@ -754,6 +776,10 @@
       </div>
       <p class="why">新しい <a class="t" href="#g-nonce">nonce</a> の取引を作ると、古い取引も後で確定して二重の出金になりえます。別の取引を作ってよいのは、前の取引が確定しえないとチェーンで確かめた後だけです。<code>signing</code> 以降は <code>rejected</code> に進めません（ADR-0008）。BTC は同じ入力の <a class="t" href="#g-rbf">RBF</a> です。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../stripe/docs/primer/index.html#unknown">Stripe</a>：オーソリがタイムアウトして結果が分からなくても、成功とも失敗とも決めつけず、照会と取り消しの手段を先に用意する</li>
+      <li><a href="../../../shopify/docs/primer/index.html#exactly-once">Shopify</a>：決済の結果がリダイレクトと Webhook の 2 つの経路で届いても、同じ関数と一意の制約で注文を 0 か 1 にし、どちらも届かなければ照合で問い合わせる</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0042-withdrawal-transition-table.md">ADR-0042</a>（DT-WD）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0044-stuck-transaction-replacement.md">ADR-0044</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/withdrawals.md">withdrawals.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/runbooks/stuck-withdrawals.md">stuck-withdrawals.md</a>。ホットで払える出金の依頼から放送まで p95 30 分（承認とコンプライアンスの待ちを除く。NFR-008）。</small></p>
   </section>
 
@@ -900,6 +926,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">板の順序を誰が決め、どこに記録するか</p><div class="opts"><button>Kafka の区画の offset だけで決め、入口の各タスクが直接書く</button><button>エンジンが受けた順に処理し、記録は後から書く</button><button>板ごとに 1 つの sequencer が通し番号と時刻を付け、Amazon MSK の記録を板の正本にする</button></div><p class="why">この設計は「板ごとに 1 つの sequencer が通し番号と時刻を付け、Amazon MSK の記録を板の正本にする」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0002-sequencer-and-event-journal.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：受け付けの遅れに MSK の書き込みの往復が入る。1 つの書き手が板の流量の上限になる。MSK の運用を持つ</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">残高を超えて使わせないには</p><div class="opts"><button>メモリーのリスクの部品が拘束を持ち、台帳には後から書く</button><button>注文の前に、台帳の残高の行の条件つきの更新で拘束を書き、それから sequencer に送る</button><button>先に板に入れ、約定の後に台帳で確かめる</button></div><p class="why">この設計は「注文の前に、台帳の残高の行の条件つきの更新で拘束を書き、それから sequencer に送る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0004-order-entry-holds-and-idempotency.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：受け付けの遅れに Aurora の 1 回の commit が入る。取り消しの後の拘束の戻りは記帳を待つ</span></p></div>
+    <div class="quiz choice" data-answer="1"><p class="q">ウォレットを何段に分けるか</p><div class="opts"><button>ホット・ウォーム・コールドの 3 段にし、つながる額の上限を legal.* の設定で持つ</button><button>ホットとコールドの 2 段</button><button>すべてコールド（出金ごとに儀式）</button></div><p class="why">この設計は「ホット・ウォーム・コールドの 3 段にし、つながる額の上限を legal.* の設定で持つ」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0006-wallet-tiers-and-cold-ratio.md">ADR-0006</a>）。<span class="cost">引き受けたコスト：3 段の鍵・方針・儀式の運用を持つ。移し替えのたびにチェーンの手数料がかかる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -988,6 +1022,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

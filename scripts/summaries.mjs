@@ -2,6 +2,9 @@
 //   <!-- generated:audience -->   the three ways to read, at the end of the hero
 //   <!-- generated:summary -->    「5 分で読む要点」: the big-picture SVG, three points, the biggest decision
 //   <!-- generated:decisions -->  「設計の判断の地図」: chosen and rejected options with their cost, as SVG
+// Reader hooks (ADR-0011), from the optional `question` and `scene` and from `decisions`:
+//   the question at the top of the audience block, 「素朴に作ると」 before the summary,
+//   and 「あなたならどちら」 (pick an option, then see the chosen one) before the decision map.
 // Each block is replaced between `<!-- generated:NAME -->` and `<!-- /generated:NAME -->`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -152,8 +155,63 @@ function decisionsSvg(id, decisions) {
   return `<svg viewBox="0 0 ${W} ${y}" role="img" aria-label="${esc(label)}" class="decision-map">${head}${rows.join('')}</svg>`;
 }
 
+// Put the chosen option at a fixed but varied place, so it is not always first.
+function choiceOrder(d) {
+  const opts = d.rejected.slice(0, 3);
+  const h = [...d.question].reduce((n, c) => Math.imul(n ^ c.codePointAt(0), 16777619) >>> 0, 2166136261); // FNV-1a
+  const at = h % (opts.length + 1);
+  opts.splice(at, 0, d.chosen);
+  return { opts, answer: at + 1 };
+}
+
+function choiceSection(id, decisions) {
+  const picks = decisions.filter((d) => d.rejected.length).slice(0, 3);
+  if (!picks.length) return '';
+  const quizzes = picks.map((d) => {
+    const { opts, answer } = choiceOrder(d);
+    return `<div class="quiz choice" data-answer="${answer}"><p class="q">${esc(d.question)}</p><div class="opts">${opts.map((o) => `<button>${esc(o)}</button>`).join('')}</div>` +
+      `<p class="why">この設計は「${esc(d.chosen)}」を選びました（<a href="${esc(adrHref(id, d.adr))}">ADR-${esc(d.adr)}</a>）。<span class="cost">引き受けたコスト：${esc(d.cost)}</span></p></div>`;
+  }).join('\n    ');
+  return `
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    ${quizzes}
+  </section>
+  `;
+}
+
+function sceneSection(s) {
+  if (!s.scene) return '';
+  const { naive, breaks, answer, href } = s.scene;
+  return `
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>${esc(naive)}</p><p>${esc(breaks)}</p></div>
+      <div class="good"><span class="label">この設計では</span><p>${esc(answer)}</p><p><a href="${esc(href)}">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  `;
+}
+
+function validateHooks(file, s, html) {
+  if (s.question !== undefined) {
+    const n = [...s.question].length;
+    if (n < 8 || n > 32) throw new Error(`${file}: question should be 8-32 characters (now ${n})`);
+    if (/[？?]$/.test(s.question)) throw new Error(`${file}: question ends without「？」`);
+  }
+  if (s.scene) {
+    for (const k of ['naive', 'breaks', 'answer', 'href']) if (!s.scene[k]) throw new Error(`${file}: scene.${k} is missing`);
+    const target = s.scene.href.replace(/^#/, '');
+    if (!html.includes(`id="${target}"`)) throw new Error(`${file}: scene.href #${target} is not in the primer`);
+  }
+}
+
 function blocks(id, s) {
-  const audience = `
+  const question = s.question ? `
+    <p class="hook-q">${esc(s.question)}</p>` : '';
+  const audience = `${question}
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -162,7 +220,7 @@ function blocks(id, s) {
     `;
   const points = s.points.map((p, i) =>
     `<div class="card"><p class="point-n">${i + 1}</p><h3>${esc(p.title)}</h3><p>${esc(p.body)}</p><p><a href="${esc(p.href)}">詳しく →</a></p></div>`).join('\n      ');
-  const summary = `
+  const summary = `${sceneSection(s)}
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>${esc(s.lead)}</p>
@@ -177,7 +235,7 @@ function blocks(id, s) {
     <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
   </section>
   `;
-  const decisions = `
+  const decisions = `${choiceSection(id, s.decisions)}
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>${esc(s.decisionsLead)}</p>
@@ -193,6 +251,7 @@ function blocks(id, s) {
 function render(file, html) {
   const id = file.split('/')[1];
   const s = JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+  validateHooks(file, s, html);
   const b = blocks(id, s);
   let out = html;
   for (const name of BLOCKS) {

@@ -22,6 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="有名な SaaS を、AI エージェントが作り直すならどう設計するか。22 のサービスと UNIX 系 OS を題材にした設計の記録と、図解つきの前提知識の資料。">
 <link rel="icon" href="docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/atom+xml" title="rebuilds の更新" href="feed.xml">
 <link rel="stylesheet" href="docs/primer/assets/primer.css">
 <style>
   body { border-top: 3px solid var(--accent); }
@@ -64,6 +65,16 @@
   details.more > summary h2 { display: flex; align-items: center; gap: .5em; }
   details.more > summary h2::after { content: "開く ▾"; margin-left: auto; font-size: .7em; font-weight: 400; color: var(--muted); }
   details.more[open] > summary h2::after { content: "閉じる ▴"; }
+  .card .hook { font-weight: 700; margin: 0 0 6px; }
+  .card .kw { color: var(--muted); font-size: .82em; }
+  .read-progress { font-size: .78em; font-weight: 700; color: var(--ok); margin-left: .6em; }
+  .new-mark { display: inline-block; margin-left: .5em; padding: 0 .45em; border-radius: 3px; background: var(--warn-soft); color: var(--warn); font-size: .7em; font-weight: 700; vertical-align: .15em; }
+  .updates { margin: 0 0 28px; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: .88em; }
+  .updates h2 { font-size: 1em; border: 0; padding: 0; margin: 0 0 .3em; display: flex; gap: .6em; align-items: baseline; }
+  .updates h2 a { font-size: .8em; font-weight: 400; }
+  .updates-list { margin: 0; padding: 0; list-style: none; }
+  .updates-list li { margin: .15em 0; }
+  .updates-list time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: .4em; }
   .site-foot { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: .82em; }
   .site-foot p { margin: .3em 0; }
 </style>
@@ -82,6 +93,18 @@
   <p class="note">非公式の思考実験です。各サービスの運営会社とは関係ありません。公開されている情報をもとに「作り直すなら」を考えたもので、本家の実際の作りとは異なります。</p>
   </header>
 
+  <section class="updates" aria-label="最近の更新">
+    <h2>最近の更新 <a href="feed.xml">フィード（Atom）</a></h2>
+    <!-- generated:updates -->
+    <ul class="updates-list">
+      <li data-date="2026-12-20"><time>2026-12-20</time> <a href="systems/slack/docs/primer/index.html#naive">資料に「問い」「素朴に作ると、何が壊れるか」「あなたならどちらを選ぶか」「ほかの題材では」を追加</a></li>
+      <li data-date="2026-12-19" data-subject="unix-like"><time>2026-12-19</time> <a href="systems/unix-like/docs/primer/index.html">題材を追加：UNIX 系 OS</a></li>
+      <li data-date="2026-11-15" data-subject="coinbase"><time>2026-11-15</time> <a href="systems/coinbase/docs/primer/index.html">題材を追加：Coinbase</a></li>
+      <li data-date="2026-10-10" data-subject="shopify"><time>2026-10-10</time> <a href="systems/shopify/docs/primer/index.html">題材を追加：Shopify</a></li>
+    </ul>
+    <!-- /generated:updates -->
+  </section>
+
   <h2>読み方</h2>
   <ol class="steps">
     <li><strong>題材の資料</strong>気になるサービスを 1 つ選びます。迷ったら <a href="systems/slack/docs/primer/index.html">Slack</a> から。資料は図解つきの読み物で、同じ中身をスライドでも見られます。</li>
@@ -96,7 +119,9 @@
     <div class="card">
       <div class="genre">チャット</div>
       <h3><a href="systems/slack/docs/primer/index.html">Slack</a></h3>
-      <p>リアルタイム配信、メッセージの順序、既読、検索</p>
+      <p>
+      <p class="hook" data-subject="slack">なぜ電車で切れてもメッセージが抜けないのか</p>
+      <p class="kw">リアルタイム配信、メッセージの順序、既読、検索</p>
       <div class="links">
         <a href="systems/slack/docs/primer/index.html">資料</a>
         <a href="systems/slack/docs/primer/index.html#summary">5 分の要点</a>
@@ -107,7 +132,9 @@
     <div class="card">
       <div class="genre">決済</div>
       <h3><a href="systems/stripe/docs/primer/index.html">Stripe</a></h3>
-      <p>冪等性、複式簿記の台帳、Webhook、カード情報の隔離</p>
+      <p>
+      <p class="hook" data-subject="stripe">なぜタイムアウトした決済を失敗と言わないのか</p>
+      <p class="kw">冪等性、複式簿記の台帳、Webhook、カード情報の隔離</p>
       <div class="links">
         <a href="systems/stripe/docs/primer/index.html">資料</a>
         <a href="systems/stripe/docs/primer/index.html#summary">5 分の要点</a>
@@ -118,7 +145,9 @@
     <div class="card">
       <div class="genre">Git ホスティング</div>
       <h3><a href="systems/github/docs/primer/index.html">GitHub</a></h3>
-      <p>Git の保存と複製、PR とレビュー、CI、コード検索</p>
+      <p>
+      <p class="hook" data-subject="github">なぜ成功と返した push は消えないのか</p>
+      <p class="kw">Git の保存と複製、PR とレビュー、CI、コード検索</p>
       <div class="links">
         <a href="systems/github/docs/primer/index.html">資料</a>
         <a href="systems/github/docs/primer/index.html#summary">5 分の要点</a>
@@ -129,7 +158,9 @@
     <div class="card">
       <div class="genre">ドキュメント / DB</div>
       <h3><a href="systems/notion/docs/primer/index.html">Notion</a></h3>
-      <p>ブロックのモデル、CRDT の共同編集、権限、シャーディング</p>
+      <p>
+      <p class="hook" data-subject="notion">なぜ同じ段落を同時に打っても文字が消えないのか</p>
+      <p class="kw">ブロックのモデル、CRDT の共同編集、権限、シャーディング</p>
       <div class="links">
         <a href="systems/notion/docs/primer/index.html">資料</a>
         <a href="systems/notion/docs/primer/index.html#summary">5 分の要点</a>
@@ -140,7 +171,9 @@
     <div class="card">
       <div class="genre">認証基盤</div>
       <h3><a href="systems/auth0/docs/primer/index.html">Auth0</a></h3>
-      <p>OAuth / OIDC、MFA とパスキー、攻撃の防御、テナントの隔離</p>
+      <p>
+      <p class="hook" data-subject="auth0">盗まれたトークンに、どうやって気づくのか</p>
+      <p class="kw">OAuth / OIDC、MFA とパスキー、攻撃の防御、テナントの隔離</p>
       <div class="links">
         <a href="systems/auth0/docs/primer/index.html">資料</a>
         <a href="systems/auth0/docs/primer/index.html#summary">5 分の要点</a>
@@ -151,7 +184,9 @@
     <div class="card">
       <div class="genre">デザインツール</div>
       <h3><a href="systems/figma/docs/primer/index.html">Figma</a></h3>
-      <p>権威サーバーでの共同編集、WebGL / WASM の描画、巨大な文書</p>
+      <p>
+      <p class="hook" data-subject="figma">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+      <p class="kw">権威サーバーでの共同編集、WebGL / WASM の描画、巨大な文書</p>
       <div class="links">
         <a href="systems/figma/docs/primer/index.html">資料</a>
         <a href="systems/figma/docs/primer/index.html#summary">5 分の要点</a>
@@ -162,7 +197,9 @@
     <div class="card">
       <div class="genre">ビデオ会議</div>
       <h3><a href="systems/zoom/docs/primer/index.html">Zoom</a></h3>
-      <p>WebRTC、SFU、帯域の推定、低遅延、録画</p>
+      <p>
+      <p class="hook" data-subject="zoom">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+      <p class="kw">WebRTC、SFU、帯域の推定、低遅延、録画</p>
       <div class="links">
         <a href="systems/zoom/docs/primer/index.html">資料</a>
         <a href="systems/zoom/docs/primer/index.html#summary">5 分の要点</a>
@@ -173,7 +210,9 @@
     <div class="card">
       <div class="genre">配車</div>
       <h3><a href="systems/uber/docs/primer/index.html">Uber</a></h3>
-      <p>マッチング、地理空間の索引、動的な料金、リアルタイムの位置</p>
+      <p>
+      <p class="hook" data-subject="uber">近い車から順に呼ぶと、なぜ全体の待ちが延びるのか</p>
+      <p class="kw">マッチング、地理空間の索引、動的な料金、リアルタイムの位置</p>
       <div class="links">
         <a href="systems/uber/docs/primer/index.html">資料</a>
         <a href="systems/uber/docs/primer/index.html#summary">5 分の要点</a>
@@ -184,7 +223,9 @@
     <div class="card">
       <div class="genre">イシュー管理</div>
       <h3><a href="systems/linear/docs/primer/index.html">Linear</a></h3>
-      <p>ローカルファーストの同期、オフライン、即時の操作</p>
+      <p>
+      <p class="hook" data-subject="linear">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+      <p class="kw">ローカルファーストの同期、オフライン、即時の操作</p>
       <div class="links">
         <a href="systems/linear/docs/primer/index.html">資料</a>
         <a href="systems/linear/docs/primer/index.html#summary">5 分の要点</a>
@@ -195,7 +236,9 @@
     <div class="card">
       <div class="genre">CRM プラットフォーム</div>
       <h3><a href="systems/salesforce/docs/primer/index.html">Salesforce</a></h3>
-      <p>メタデータ駆動のマルチテナント、共有のモデル、宣言的な自動化</p>
+      <p>
+      <p class="hook" data-subject="salesforce">項目を自由に足しても、なぜ DB の表は増えないのか</p>
+      <p class="kw">メタデータ駆動のマルチテナント、共有のモデル、宣言的な自動化</p>
       <div class="links">
         <a href="systems/salesforce/docs/primer/index.html">資料</a>
         <a href="systems/salesforce/docs/primer/index.html#summary">5 分の要点</a>
@@ -206,7 +249,9 @@
     <div class="card">
       <div class="genre">IT サービス管理</div>
       <h3><a href="systems/servicenow/docs/primer/index.html">ServiceNow</a></h3>
-      <p>継承するテーブル、ワークフローと SLA、CMDB</p>
+      <p>
+      <p class="hook" data-subject="servicenow">金曜の夕方に来た障害の期限を、どう数えるのか</p>
+      <p class="kw">継承するテーブル、ワークフローと SLA、CMDB</p>
       <div class="links">
         <a href="systems/servicenow/docs/primer/index.html">資料</a>
         <a href="systems/servicenow/docs/primer/index.html#summary">5 分の要点</a>
@@ -217,7 +262,9 @@
     <div class="card">
       <div class="genre">人事・給与</div>
       <h3><a href="systems/workday/docs/primer/index.html">Workday</a></h3>
-      <p>有効日付のデータ、業務プロセス、日本の給与計算、マイナンバー</p>
+      <p>
+      <p class="hook" data-subject="workday">1 円もずれない給与をどう計算するのか</p>
+      <p class="kw">有効日付のデータ、業務プロセス、日本の給与計算、マイナンバー</p>
       <div class="links">
         <a href="systems/workday/docs/primer/index.html">資料</a>
         <a href="systems/workday/docs/primer/index.html#summary">5 分の要点</a>
@@ -228,7 +275,9 @@
     <div class="card">
       <div class="genre">SNS</div>
       <h3><a href="systems/x/docs/primer/index.html">X</a></h3>
-      <p>タイムラインのファンアウト、フォローのグラフ、おすすめの順位付け、検索とトレンド、モデレーション</p>
+      <p>
+      <p class="hook" data-subject="x">フォロワー 1,000 万人へ、投稿をどう届けるのか</p>
+      <p class="kw">タイムラインのファンアウト、フォローのグラフ、おすすめの順位付け、検索とトレンド、モデレーション</p>
       <div class="links">
         <a href="systems/x/docs/primer/index.html">資料</a>
         <a href="systems/x/docs/primer/index.html#summary">5 分の要点</a>
@@ -239,7 +288,9 @@
     <div class="card">
       <div class="genre">予定管理</div>
       <h3><a href="systems/google-calendar/docs/primer/index.html">Google カレンダー</a></h3>
-      <p>繰り返しの予定とタイムゾーン、招待（iTIP / iMIP）、空き時間と会議室、CalDAV と差分同期、リマインダー</p>
+      <p>
+      <p class="hook" data-subject="google-calendar">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+      <p class="kw">繰り返しの予定とタイムゾーン、招待（iTIP / iMIP）、空き時間と会議室、CalDAV と差分同期、リマインダー</p>
       <div class="links">
         <a href="systems/google-calendar/docs/primer/index.html">資料</a>
         <a href="systems/google-calendar/docs/primer/index.html#summary">5 分の要点</a>
@@ -250,7 +301,9 @@
     <div class="card">
       <div class="genre">ファイル同期</div>
       <h3><a href="systems/dropbox/docs/primer/index.html">Dropbox</a></h3>
-      <p>同期エンジンと衝突の解決、内容で区切るブロックと重複の排除、名前空間と共有、バージョンと復元、オンデマンドのファイル</p>
+      <p>
+      <p class="hook" data-subject="dropbox">2 台で同時に直したファイルは、どちらが残るのか</p>
+      <p class="kw">同期エンジンと衝突の解決、内容で区切るブロックと重複の排除、名前空間と共有、バージョンと復元、オンデマンドのファイル</p>
       <div class="links">
         <a href="systems/dropbox/docs/primer/index.html">資料</a>
         <a href="systems/dropbox/docs/primer/index.html#summary">5 分の要点</a>
@@ -261,7 +314,9 @@
     <div class="card">
       <div class="genre">監視・オブザーバビリティ</div>
       <h3><a href="systems/datadog/docs/primer/index.html">Datadog</a></h3>
-      <p>大量の取り込み、自前の時系列 DB、ログの保存と検索、テールサンプリング、モニターの評価</p>
+      <p>
+      <p class="hook" data-subject="datadog">監視のサービス自身が止まったら、誰が気づくのか</p>
+      <p class="kw">大量の取り込み、自前の時系列 DB、ログの保存と検索、テールサンプリング、モニターの評価</p>
       <div class="links">
         <a href="systems/datadog/docs/primer/index.html">資料</a>
         <a href="systems/datadog/docs/primer/index.html#summary">5 分の要点</a>
@@ -272,7 +327,9 @@
     <div class="card">
       <div class="genre">EC 基盤</div>
       <h3><a href="systems/shopify/docs/primer/index.html">Shopify</a></h3>
-      <p>フラッシュセールの在庫と売り越しの防止、チェックアウトと注文の一意、ポッドのシャーディング、テーマの言語、拡張の砂場</p>
+      <p>
+      <p class="hook" data-subject="shopify">20 万人が押し寄せても、なぜ売り越さないのか</p>
+      <p class="kw">フラッシュセールの在庫と売り越しの防止、チェックアウトと注文の一意、ポッドのシャーディング、テーマの言語、拡張の砂場</p>
       <div class="links">
         <a href="systems/shopify/docs/primer/index.html">資料</a>
         <a href="systems/shopify/docs/primer/index.html#summary">5 分の要点</a>
@@ -283,7 +340,9 @@
     <div class="card">
       <div class="genre">動画配信</div>
       <h3><a href="systems/youtube/docs/primer/index.html">YouTube</a></h3>
-      <p>変換とラダー、ABR と CDN、低遅延のライブ、視聴回数の確定、著作物の照合</p>
+      <p>
+      <p class="hook" data-subject="youtube">視聴回数は、なぜあとから減ることがあるのか</p>
+      <p class="kw">変換とラダー、ABR と CDN、低遅延のライブ、視聴回数の確定、著作物の照合</p>
       <div class="links">
         <a href="systems/youtube/docs/primer/index.html">資料</a>
         <a href="systems/youtube/docs/primer/index.html#summary">5 分の要点</a>
@@ -294,7 +353,9 @@
     <div class="card">
       <div class="genre">メール</div>
       <h3><a href="systems/gmail/docs/primer/index.html">Gmail</a></h3>
-      <p>受信と送信の MTA と送信の評判、SPF・DKIM・DMARC、迷惑メールの選別と通信の秘密、ラベルとスレッド、JMAP と IMAP の同期</p>
+      <p>
+      <p class="hook" data-subject="gmail">迷惑メールを、なぜその場で突き返さないのか</p>
+      <p class="kw">受信と送信の MTA と送信の評判、SPF・DKIM・DMARC、迷惑メールの選別と通信の秘密、ラベルとスレッド、JMAP と IMAP の同期</p>
       <div class="links">
         <a href="systems/gmail/docs/primer/index.html">資料</a>
         <a href="systems/gmail/docs/primer/index.html#summary">5 分の要点</a>
@@ -305,7 +366,9 @@
     <div class="card">
       <div class="genre">C2C マーケットプレイス</div>
       <h3><a href="systems/mercari/docs/primer/index.html">メルカリ</a></h3>
-      <p>一品の購入の一回性、預かりと売上金の台帳、匿名の配送、保存した検索、偽ブランドの検知</p>
+      <p>
+      <p class="hook" data-subject="mercari">数千人が同時に押しても、なぜ一人にだけ売れるのか</p>
+      <p class="kw">一品の購入の一回性、預かりと売上金の台帳、匿名の配送、保存した検索、偽ブランドの検知</p>
       <div class="links">
         <a href="systems/mercari/docs/primer/index.html">資料</a>
         <a href="systems/mercari/docs/primer/index.html#summary">5 分の要点</a>
@@ -316,7 +379,9 @@
     <div class="card">
       <div class="genre">宿泊のマーケットプレイス</div>
       <h3><a href="systems/airbnb/docs/primer/index.html">Airbnb</a></h3>
-      <p>日付の範囲の空室の検索、二重予約の防止、民泊の 180 日の上限、多通貨の決済とホストへの送金、双方向のレビュー</p>
+      <p>
+      <p class="hook" data-subject="airbnb">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+      <p class="kw">日付の範囲の空室の検索、二重予約の防止、民泊の 180 日の上限、多通貨の決済とホストへの送金、双方向のレビュー</p>
       <div class="links">
         <a href="systems/airbnb/docs/primer/index.html">資料</a>
         <a href="systems/airbnb/docs/primer/index.html#summary">5 分の要点</a>
@@ -327,7 +392,9 @@
     <div class="card">
       <div class="genre">暗号資産の取引所</div>
       <h3><a href="systems/coinbase/docs/primer/index.html">Coinbase</a></h3>
-      <p>板とマッチングエンジン、ホット・コールドのウォレットと鍵、台帳と分別管理、チェーンの確定とリオーグ、日本の法令</p>
+      <p>
+      <p class="hook" data-subject="coinbase">取り消せない送金を、どう一度だけ送るのか</p>
+      <p class="kw">板とマッチングエンジン、ホット・コールドのウォレットと鍵、台帳と分別管理、チェーンの確定とリオーグ、日本の法令</p>
       <div class="links">
         <a href="systems/coinbase/docs/primer/index.html">資料</a>
         <a href="systems/coinbase/docs/primer/index.html#summary">5 分の要点</a>
@@ -338,7 +405,9 @@
     <div class="card">
       <div class="genre">OS（カーネル）</div>
       <h3><a href="systems/unix-like/docs/primer/index.html">UNIX 系 OS</a></h3>
-      <p>Mac の仮想化の上での起動、プロセスとスケジューラ、仮想記憶とコピーオンライト、ジャーナルつきのファイルシステム、POSIX の適合と Linux との差分の試験</p>
+      <p>
+      <p class="hook" data-subject="unix-like">電源が突然切れても、ファイルはなぜ壊れないのか</p>
+      <p class="kw">Mac の仮想化の上での起動、プロセスとスケジューラ、仮想記憶とコピーオンライト、ジャーナルつきのファイルシステム、POSIX の適合と Linux との差分の試験</p>
       <div class="links">
         <a href="systems/unix-like/docs/primer/index.html">資料</a>
         <a href="systems/unix-like/docs/primer/index.html#summary">5 分の要点</a>
@@ -359,6 +428,7 @@
     <div class="card"><div class="genre">業務のプラットフォーム</div><p class="chain"><a href="systems/salesforce/docs/primer/index.html">Salesforce</a> → <a href="systems/servicenow/docs/primer/index.html">ServiceNow</a> → <a href="systems/workday/docs/primer/index.html">Workday</a></p><p class="desc">設定で項目や画面を増やせる仕組み、申請と承認の流れ、日付で変わる人事の記録</p></div>
     <div class="card"><div class="genre">リアルタイムと位置</div><p class="chain"><a href="systems/slack/docs/primer/index.html">Slack</a> → <a href="systems/zoom/docs/primer/index.html">Zoom</a> → <a href="systems/uber/docs/primer/index.html">Uber</a></p><p class="desc">つなぎっぱなしの通信、映像と音声の中継、近くの車を地図の上で探す</p></div>
     <div class="card"><div class="genre">信頼と安全</div><p class="chain"><a href="systems/auth0/docs/primer/index.html">Auth0</a> → <a href="systems/gmail/docs/primer/index.html">Gmail</a> → <a href="systems/x/docs/primer/index.html">X</a> → <a href="systems/mercari/docs/primer/index.html">メルカリ</a></p><p class="desc">ログインと攻撃の防御、迷惑メール、不適切な投稿や不正の取り締まり</p></div>
+    <div class="card"><div class="genre">落ちても壊れない</div><p class="chain"><a href="systems/dropbox/docs/primer/index.html">Dropbox</a> → <a href="systems/datadog/docs/primer/index.html">Datadog</a> → <a href="systems/unix-like/docs/primer/index.html">UNIX 系 OS</a></p><p class="desc">追記だけの記録と再生、壊れずに届くファイルの同期、電源が落ちてもファイルシステムを壊さないジャーナル</p></div>
   </div>
 
   <details class="more">
@@ -397,6 +467,26 @@
     for (const a of document.querySelectorAll('.grid h3 a')) {
       const id = (a.getAttribute('href').match(/^systems\/([^/]+)\//) || [])[1];
       if (done.includes(id)) a.insertAdjacentHTML('afterend', '<span class="read-mark" title="このブラウザで最後まで読んだ資料">読了</span>');
+    }
+    // Progress on each reading path: how many of its subjects were read to the end
+    for (const card of document.querySelectorAll('.paths .card')) {
+      const ids = [...card.querySelectorAll('.chain a')].map((a) => (a.getAttribute('href').match(/^systems\/([^/]+)\//) || [])[1]);
+      const n = ids.filter((id) => done.includes(id)).length;
+      if (!n) continue;
+      card.querySelector('.genre').insertAdjacentHTML('beforeend', `<span class="read-progress">${n === ids.length ? '読了' : `${n}/${ids.length} 読了`}</span>`);
+      for (const a of card.querySelectorAll('.chain a')) {
+        const id = (a.getAttribute('href').match(/^systems\/([^/]+)\//) || [])[1];
+        if (done.includes(id)) a.insertAdjacentText('afterbegin', '✓ ');
+      }
+    }
+  })();
+  // "新着" on subjects added in the last 45 days (dates come from the generated updates list)
+  (() => {
+    const now = Date.now();
+    for (const li of document.querySelectorAll('.updates-list li[data-subject]')) {
+      if (now - Date.parse(li.dataset.date) > 45 * 864e5) continue;
+      const a = document.querySelector(`#grid h3 a[href="systems/${li.dataset.subject}/docs/primer/index.html"]`);
+      if (a && !a.parentNode.querySelector('.new-mark')) a.insertAdjacentHTML('afterend', '<span class="new-mark">新着</span>');
     }
   })();
 </script>

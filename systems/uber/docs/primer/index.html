@@ -18,12 +18,12 @@
 <meta property="og:title" content="Uber の前提知識 | rebuilds">
 <meta property="og:description" content="Uber の再構築の設計の文書を読む前に知っておくとよい、配車の分野の概念・用語と、日本のタクシー・日本版ライドシェアの制度の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/uber/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/uber/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Uber の再構築の設計の文書を読む前に知っておくとよい、配車の分野の概念・用語と、日本のタクシー・日本版ライドシェアの制度の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Uber の設計を読む前に</h1>
     <p class="lead">配車のアプリは「近くの車を呼ぶ」だけに見えますが、中には位置の流れ、地理の索引、配車の最適化、到着の予測、運賃の制度、決済と精算があります。そして日本では、誰が客を運んでよいか・運賃をどう決めるかが法令で細かく決まっています。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">近い車から順に呼ぶと、なぜ全体の待ちが延びるのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>依頼が来るたびに、その場でいちばん近い空車を割り当てる。</p><p>駅前で依頼が 2 件続くと、1 件目が近くの車を取り、2 件目には遠い車しか残りません。2 人目の乗客は長く待たされ、全体の待ちも延びます。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>区域ごとに 2 秒ずつ依頼と空車を集め、迎車の ETA の合計が最小になる組を、割り当て問題として解きます。</p><p><a href="#dispatch">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Uber は、乗客がアプリで車を呼び、ドライバーが受けて運び、支払いと精算まで終わる配車の基盤です。この設計は、日本の制度の中で、価値を「すぐに確実に来る・制度に合った納得できる運賃・安全で位置を守る」の 3 つに絞ります。</p>
@@ -242,6 +251,10 @@
       <li>乗客の取り消しは、受諾の前は無料、受諾から 120 秒の猶予を過ぎると<a class="t" href="#g-cancel-fee">キャンセル料</a>（ドライバーが約束より遅れていれば無料）。到着から 300 秒待ち、乗車地の 200 m 以内なら<a class="t" href="#g-noshow">無断キャンセル</a>にできます。</li>
       <li>ドライバーの取り消し（受諾から乗車の開始の前まで）は、乗車を <code>requested</code> に戻して優先して再配車します。ただし、理由が「安全」「乗客の迷惑行為」なら <code>cancelled_by_driver</code>（乗客への料金なし）、配車の期限（<code>dispatch_deadline</code>）の後なら <code>no_driver_found</code> で終わります。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#states">メルカリ</a>：取引の状態に順位を持たせ、遅れて届いた運送会社の事象で状態を後ろに戻しません</li>
+      <li><a href="../../../stripe/docs/primer/index.html#payment-intent">Stripe</a>：1 回の支払いを 7 つの状態で表し、どこで succeeded を返し、キャプチャを誰がいつ行うかを方式で選びます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> の 3 節（遷移の表 DT-TRIP-001）と 7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">ADR-0003</a>。</div>
   </section>
 
@@ -500,6 +513,10 @@
       </div>
       <p class="why">索引は正本ではなく、索引の情報だけで割り当てを確定しません。確定は Trips の遷移関数だけが、epoch を確かめて行います（ADR-0003・0021）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../zoom/docs/primer/index.html#fencing">Zoom</a>：会議の持ち主をリースで決めて epoch を上げ、Media Node が見た最大より古い epoch の指示を拒みます</li>
+      <li><a href="../../../figma/docs/primer/index.html#fence">Figma</a>：ジャーナルへの書き込みを「フェンスの epoch が自分と同じ」を条件にした 1 つのトランザクションにし、目を覚ました古い持ち主の書き込みを失敗させます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> の 4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0021-trip-transition-function-and-assignment-fencing.md">ADR-0021</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0039-city-cells-and-osaka-warm-standby.md">ADR-0039</a>。</div>
   </section>
 
@@ -701,6 +718,10 @@
       </div>
       <p class="why">与信は利用枠を一時的に押さえる操作で、お金は動きません。そのため台帳の仕訳も書かず、売上の確定で初めて仕訳を書きます（payments-and-payouts.md の 3 節）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../stripe/docs/primer/index.html#card-flow">Stripe</a>：オーソリで枠を押さえ、キャプチャで売上を確定し、精算と入金で加盟店の口座まで届けます。仕訳を書くのはキャプチャのときです</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#money">Airbnb</a>：代金を数か月、予約ごとの預かりの口座に置き、チェックインの予定の時刻の 24 時間後にホストへの支払いへ振り替えます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/payments-and-payouts.md">payments-and-payouts.md</a> の 4・5・8・10・11 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0023-psp-authorize-at-request-capture-at-end.md">ADR-0023</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0024-fare-collection-model.md">ADR-0024</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0025-ledger-settlement-and-reconciliation.md">ADR-0025</a>。台帳の考え方は<a href="../../../../docs/primer/index.html#ledger">共通の資料</a>へ。</div>
   </section>
 
@@ -743,6 +764,9 @@
       <div class="card" data-frag><h3>例外は 2 つだけ</h3><p><a class="t" href="#g-share">乗車の共有</a>と、事業者の稼働の地図。どちらも L4 の結論の記録がある範囲でだけ有効。</p></div>
     </div>
     <p>安全の機能も、日本の仕組みに合わせます。110・119 への通報では、電話の網が発信の位置を受理機関に伝えます。そこでアプリは、<strong>端末の側だけで</strong>通報の画面を開き、サーバーの障害でも止まらないようにします。電話は <a class="t" href="#g-masked">番号の中継</a>（050 の番号）で互いの番号を隠します。ドライバーの顔の照合は生体の情報なので、法務の確認待ち（L4）です。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#location">Airbnb</a>：物件の位置を、秘密の鍵の HMAC で決めた輪の中の点にずらして出します。毎回同じ点にして、多くの点の平均から割り出されないようにします</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/safety-and-trust.md">safety-and-trust.md</a> の 2〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 6 節（位置を持つ置き場所）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0036-location-privacy-keys-retention-and-audited-access.md">ADR-0036</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0028-emergency-share-trip-and-incident-flow.md">ADR-0028</a>。</div>
   </section>
 
@@ -841,6 +865,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">乗車の状態と割り当ての一意性</p><div class="opts"><button>Aurora のステートマシンを正本にし、ドライバーごとの fencing token と部分一意索引で割り当てを 1 つに限る</button><button>Temporal のワークフローに乗車を載せる</button><button>Valkey の分散ロック</button></div><p class="why">この設計は「Aurora のステートマシンを正本にし、ドライバーごとの fencing token と部分一意索引で割り当てを 1 つに限る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：Trips の DB の書き込みが、依頼と遷移の数に比例して増える。S3 では都市ごとに DB を分ける</span></p></div>
+    <div class="quiz choice" data-answer="2"><p class="q">配車の組み合わせ方とオファー</p><div class="opts"><button>依頼ごとの即時の貪欲法</button><button>区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る</button><button>複数に同時に送り、最初に受けた人</button></div><p class="why">この設計は「区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>）。<span class="cost">引き受けたコスト：バッチの待ちの分、最初のオファーまでが長くなる。辞退が続くと成立までが長くなる</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">地理の単位とドライバーの位置の持ち方</p><div class="opts"><button>H3（本家の実装）</button><button>PostGIS に最新の位置を書き、問い合わせる</button><button>自前の六角形の階層の格子（geogrid）。位置はメモリの上の索引に置き、正本にしない</button></div><p class="why">この設計は「自前の六角形の階層の格子（geogrid）。位置はメモリの上の索引に置き、正本にしない」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：格子と索引を自前で作り、索引の持ち主のリースと作り直しを自分で持つ</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -945,6 +977,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>

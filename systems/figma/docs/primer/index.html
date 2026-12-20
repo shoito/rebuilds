@@ -18,12 +18,12 @@
 <meta property="og:title" content="Figma の前提知識 | rebuilds">
 <meta property="og:description" content="Figma の再構築の設計の文書を読む前に知っておくとよい、デザインツールと共同編集と描画の分野の概念・用語・業界の決まり。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/figma/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/figma/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Figma の再構築の設計の文書を読む前に知っておくとよい、デザインツールと共同編集と描画の分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261219b">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261220">
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
     <h1>Figma の設計を読む前に</h1>
     <p class="lead">デザインツールは「図形を保存して見せる」だけに見えますが、ノードの木・オートレイアウト・コンポーネント・同時編集の競合・ブラウザの中の描画のそれぞれに、分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
@@ -48,6 +49,14 @@
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>ファイル全体を 1 つの文書として持ち、後に保存した人の内容で丸ごと置き換える。</p><p>A さんが図形の色を変え、B さんが同じ図形を動かすと、後に保存した B さんの内容で、A さんの色の変更が消えます。</p></div>
+      <div class="good"><span class="label">この設計では</span><p>ファイルを「ノード → プロパティ → 値」に分け、ぶつかるのは同じノードの同じプロパティだけにします。順序はファイルごとに 1 つのサーバーが決めます。</p><p><a href="#lww">仕組みを読む →</a></p></div>
+    </div>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Figma は、ブラウザで開いた 1 つのデザインのファイルを、全員が同時に見て編集できるデザインツールです。この設計は、価値を「手元のアプリのように速い・一緒に作れる・失わない」の 3 つに置きます。</p>
@@ -396,6 +405,10 @@
       </div>
       <p class="why">移動と回転は同じ <code>transform</code> のプロパティなので、LWW で片方が勝ちます。別々に編集されうる値は別のプロパティか <code>map</code> に分ける、というのがこの設計の規則です。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../notion/docs/primer/index.html#sync-methods">Notion</a>：テキストはブロックごとの CRDT で必ず合わせ、構造とプロパティはサーバーの順序で決める</li>
+      <li><a href="../../../linear/docs/primer/index.html#localfirst">Linear</a>：手元の DB に楽観的に当てて先に描き、正本はサーバーの 1 本の順序のままにする</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/document-model.md">document-model.md</a> の 4 節（プロパティの表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/AGENTS.md">systems/figma/AGENTS.md</a> の競合の単位の規則。</div>
   </section>
 
@@ -449,6 +462,10 @@
       <li data-frag>並びは文字列の鍵の辞書順で決める。間に入れるときは、前後の鍵の「間」の鍵を新しく作る（例：<code>a0</code> と <code>a1</code> の間に <code>a0V</code>）。他の子は書き換えない。</li>
       <li data-frag>同じ隙間に同時に入れて鍵が重なったら、サーバーが後の方を書き換える。鍵が 48 バイトを超えたら、サーバーがその親の子をまとめて振り直す。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../notion/docs/primer/index.html#conflicts">Notion</a>：分数インデックスを使わず、並びを前後の兄弟の ID（アンカー）で指す（サーバーが順序を決める構成では要らないため）</li>
+      <li><a href="../../../linear/docs/primer/index.html#conflicts">Linear</a>：同じ分数インデックスを、イシューの手動の並びに使い、1 件の移動を 1 行の変更で済ませる</li>
+    </ul></aside>
   </section>
 
   <section class="s" id="cycle">
@@ -657,6 +674,10 @@
       <figcaption>持ち主が 2 人になっても、書けるのはフェンスと同じ epoch を持つ 1 人だけ</figcaption>
     </figure>
     <p>ジャーナルへの書き込みは「フェンスの <code>epoch</code> が自分と同じ」を条件にした 1 つのトランザクションです。だから、古い持ち主の書き込みは必ず失敗します。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../uber/docs/primer/index.html#fencing">Uber</a>：配車の提案に読んだ epoch を付け、正本の DB の epoch と違えば確定のときに拒否する</li>
+      <li><a href="../../../zoom/docs/primer/index.html#fencing">Zoom</a>：会議の持ち主の epoch を、指示を受ける Media Node の側で比べ、見た最大より古い番号の指示を拒む</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0025-content-addressed-checkpoints-and-loading.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0047-router-task-liveness-and-file-assignment.md">ADR-0047</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/file-storage-and-history.md">file-storage-and-history.md</a> の 4〜6 節。</div>
   </section>
 
@@ -867,6 +888,9 @@
       <li data-frag>コメントはファイルの中身に入れず、最上位のフレームなどのノードの ID と、そこからの相対の位置で固定する。フレームを動かすとコメントもついてくる。ノードが消えたら、作ったときの絶対座標に出す。</li>
       <li data-frag>「リンクを知っている全員」で開いた匿名の人には、コメントを見せない。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#presence">Slack</a>：在席は TTL つきで置いて DB に書かず、画面に出している人（最大 500 人）だけを購読する</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0011-presence-and-fan-out.md">ADR-0011</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0027-comments-anchored-to-nodes-in-metadata.md">ADR-0027</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0028-realtime-metadata-subscriptions.md">ADR-0028</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/comments-and-notifications.md">comments-and-notifications.md</a> の 3・5 節。</div>
   </section>
 
@@ -921,6 +945,14 @@
   </section>
 
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたならどちらを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。選ぶと、この設計の答えと、そのために引き受けたコストが出ます。正解は 1 つではありません。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">同時編集をどう統合するか</p><div class="opts"><button>OT</button><button>ファイル全体を CRDT（Yjs・Automerge・Loro）で持つ</button><button>ファイルごとの中央のサーバーが順序を決め、プロパティ単位の LWW で合わせる</button></div><p class="why">この設計は「ファイルごとの中央のサーバーが順序を決め、プロパティ単位の LWW で合わせる」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）。<span class="cost">引き受けたコスト：同じプロパティへの同時の変更では片方が消える。長いオフラインの編集はできず、人が多いファイルはホットスポットになる</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">確定した編集をどう守るか</p><div class="opts"><button>チェックポイントだけ</button><button>確定はメモリへの適用の後にし、ジャーナルは非同期で書く</button><button>ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く</button></div><p class="why">この設計は「ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">ADR-0003</a>）。<span class="cost">引き受けたコスト：永続化の基盤が Aurora・DynamoDB・S3 の 3 つになる。確定の時間に、ジャーナルの書き込みが加わる</span></p></div>
+    <div class="quiz choice" data-answer="3"><p class="q">古い持ち主の書き込みをどう止めるか</p><div class="opts"><button>Router の割り当ての項目を条件で確かめる</button><button>Put の条件だけで守る</button><button>ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる</button></div><p class="why">この設計は「ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる」を選びました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）。<span class="cost">引き受けたコスト：トランザクションは書き込みの単位を 2 倍使い、1 ファイルの書き込みの上限が約半分になる</span></p></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
@@ -1024,6 +1056,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js?v=20261219b"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261220"></script>
 </body>
 </html>
