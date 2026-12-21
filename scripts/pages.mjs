@@ -24,8 +24,8 @@ const MD_PAGES = [
   {
     src: 'docs/agents.md',
     out: 'docs/agents/index.html',
-    description: '23 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
-    lead: 'AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。23 の題材の答えを、型ごとに並べました。',
+    description: '24 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
+    lead: 'AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。24 の題材の答えを、型ごとに並べました。',
   },
 ];
 const GLOSSARY_OUT = 'docs/glossary/index.html';

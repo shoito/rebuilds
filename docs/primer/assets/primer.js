@@ -411,6 +411,7 @@
     zoom: 'Zoom', uber: 'Uber', linear: 'Linear', salesforce: 'Salesforce', servicenow: 'ServiceNow',
     workday: 'Workday', x: 'X', 'google-calendar': 'Google カレンダー', dropbox: 'Dropbox', datadog: 'Datadog',
     shopify: 'Shopify', youtube: 'YouTube', gmail: 'Gmail', mercari: 'メルカリ', airbnb: 'Airbnb', coinbase: 'Coinbase',
+    netskope: 'Netskope',
     'unix-like': 'UNIX 系 OS',
   };
   const PATHS = [
@@ -420,7 +421,7 @@
     ['大量のイベント', ['x', 'datadog', 'youtube']],
     ['業務のプラットフォーム', ['salesforce', 'servicenow', 'workday']],
     ['リアルタイムと位置', ['slack', 'zoom', 'uber']],
-    ['信頼と安全', ['auth0', 'gmail', 'x', 'mercari']],
+    ['信頼と安全', ['auth0', 'netskope', 'gmail', 'x', 'mercari']],
     ['落ちても壊れない', ['dropbox', 'datadog', 'unix-like']],
   ];
   const base = homeHref ? homeHref.replace(/index\.html$/, '') : null;

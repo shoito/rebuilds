@@ -18,7 +18,7 @@
 | 大量のイベント | X → Datadog → YouTube | ファンアウト、数の集計、時系列の保存、取り込みの割り当て、配信 |
 | 業務のプラットフォーム | Salesforce → ServiceNow → Workday | メタデータ駆動、ワークフローと SLA、有効日付、給与の計算 |
 | リアルタイムと位置 | Slack → Zoom → Uber | 常時の接続、メディアの中継、位置の索引とマッチング |
-| 信頼と安全 | Auth0 → Gmail → X → メルカリ | 認証と攻撃の防御、送信者の認証と迷惑メール、モデレーション、不正 |
+| 信頼と安全 | Auth0 → Netskope → Gmail → X → メルカリ | 認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正 |
 | 落ちても壊れない | Dropbox → Datadog → UNIX 系 OS | 追記だけの記録と再生、壊れずに届くファイルの同期、電源断に耐えるジャーナルとフラッシュの順序 |
 
 ## ロールから探す
@@ -76,6 +76,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Uber | 乗車の状態 | [資料](https://shoito.github.io/rebuilds/systems/uber/docs/primer/index.html#states) |
 | Datadog・YouTube・X | モニターの状態、異議の期限、フォローの状態 | [Datadog ADR-0041](../systems/datadog/docs/decisions/0041-monitor-state-machine.md)・[YouTube ADR-0048](../systems/youtube/docs/decisions/0048-claim-dispute-appeal-state-machine-and-deadlines.md)・[X ADR-0011](../systems/x/docs/decisions/0011-graph-edge-state-machine-and-locking.md) |
 | Coinbase | 出金と入金の状態（承認・署名・確定・巻き戻り） | [資料](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html#withdrawals)・[ADR-0042](../systems/coinbase/docs/decisions/0042-withdrawal-transition-table.md)・[ADR-0039](../systems/coinbase/docs/decisions/0039-deposit-state-machine-and-withdrawal-lock.md) |
+| Netskope | 部品が止まったときに通すか止めるか（止まった部品 × 通信の種類 × テナントの型の決定表） | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#fail-table)・[ADR-0004](../systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md)・[ADR-0063](../systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md) |
 
 ### 一回性と熱い行（売り越し・二重予約の防止）
 
@@ -143,6 +144,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Slack・Stripe・X | API の上限、トークンバケット | [Slack ADR-0029](../systems/slack/docs/decisions/0029-rate-limiting.md)・[Stripe ADR-0009](../systems/stripe/docs/decisions/0009-rate-limiting.md)・[X ADR-0047](../systems/x/docs/decisions/0047-rate-limit-token-buckets.md) |
 | Auth0 | 攻撃の防御の数え方 | [資料](https://shoito.github.io/rebuilds/systems/auth0/docs/primer/index.html#attack)・[ADR-0024](../systems/auth0/docs/decisions/0024-attack-protection-counters-and-enforcement.md) |
 | Datadog | 取り込みの割り当て、騒がしい隣人 | [ADR-0012](../systems/datadog/docs/decisions/0012-intake-quota-coordination.md) |
+| Netskope | 共有のプロキシでの、テナントごとの保証と借りの上限 | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#tenants)・[ADR-0061](../systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md) |
 
 ### 数を数える
 
@@ -178,6 +180,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | メルカリ・Airbnb | 住所の金庫、運用者の開示と監査 | [メルカリ ADR-0070](../systems/mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md)・[Airbnb ADR-0074](../systems/airbnb/docs/decisions/0074-operator-access-reveal-and-audit-chain.md) |
 | Zoom | エンドツーエンドの暗号化 | [資料](https://shoito.github.io/rebuilds/systems/zoom/docs/primer/index.html#e2ee)・[ADR-0004](../systems/zoom/docs/decisions/0004-encryption-and-e2ee.md) |
 | Coinbase | コールドの鍵の分け方、署名の方針の決定表、承認者の鍵 | [資料](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html#signing)・[ADR-0034](../systems/coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md)・[ADR-0035](../systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md)・[ADR-0036](../systems/coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md) |
+| Netskope | テナントごとの発行の CA を HSM に置き、葉の証明書を前もって作る | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#tls)・[ADR-0005](../systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md)・[ADR-0028](../systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) |
 
 ### Webhook の署名と配信
 
@@ -222,6 +225,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | テーマの言語、WASM の拡張の砂場 | [Shopify](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html) |
 | 描画のエンジン（WebGL / WASM） | [Figma](https://shoito.github.io/rebuilds/systems/figma/docs/primer/index.html) |
 | 板とマッチングエンジン（sequencer と再生）、ホット・コールドのウォレットと署名の方針、チェーンの確定とリオーグ | [Coinbase](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html) |
+| 社員の通信の途中に入るプロキシ、TLS の復号と復号しない規則、端末からの通り道と PoP、インラインの CASB と DLP | [Netskope](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html) |
 | カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験 | [UNIX 系 OS](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html) |
 
 ## この索引を直すとき

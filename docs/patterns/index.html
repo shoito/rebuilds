@@ -96,8 +96,8 @@
 </tr>
 <tr>
 <td>信頼と安全</td>
-<td>Auth0 → Gmail → X → メルカリ</td>
-<td>認証と攻撃の防御、送信者の認証と迷惑メール、モデレーション、不正</td>
+<td>Auth0 → Netskope → Gmail → X → メルカリ</td>
+<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正</td>
 </tr>
 <tr>
 <td>落ちても壊れない</td>
@@ -294,6 +294,11 @@
 <td>出金と入金の状態（承認・署名・確定・巻き戻り）</td>
 <td><a href="../../systems/coinbase/docs/primer/index.html#withdrawals">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0042-withdrawal-transition-table.md" class="gh">ADR-0042</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0039-deposit-state-machine-and-withdrawal-lock.md" class="gh">ADR-0039</a></td>
 </tr>
+<tr>
+<td>Netskope</td>
+<td>部品が止まったときに通すか止めるか（止まった部品 × 通信の種類 × テナントの型の決定表）</td>
+<td><a href="../../systems/netskope/docs/primer/index.html#fail-table">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md" class="gh">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md" class="gh">ADR-0063</a></td>
+</tr>
 </tbody></table>
 <h3>一回性と熱い行（売り越し・二重予約の防止）</h3>
 <p>同じものを二度売らないことを、DB の制約で保証し、集中する行の待ちを減らす。</p>
@@ -485,6 +490,11 @@
 <td>取り込みの割り当て、騒がしい隣人</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0012-intake-quota-coordination.md" class="gh">ADR-0012</a></td>
 </tr>
+<tr>
+<td>Netskope</td>
+<td>共有のプロキシでの、テナントごとの保証と借りの上限</td>
+<td><a href="../../systems/netskope/docs/primer/index.html#tenants">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md" class="gh">ADR-0061</a></td>
+</tr>
 </tbody></table>
 <h3>数を数える</h3>
 <p>視聴回数・いいね・参照の数を、速く、ほぼ正しく、後で確定させる。</p>
@@ -587,6 +597,11 @@
 <td>Coinbase</td>
 <td>コールドの鍵の分け方、署名の方針の決定表、承認者の鍵</td>
 <td><a href="../../systems/coinbase/docs/primer/index.html#signing">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md" class="gh">ADR-0034</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md" class="gh">ADR-0035</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md" class="gh">ADR-0036</a></td>
+</tr>
+<tr>
+<td>Netskope</td>
+<td>テナントごとの発行の CA を HSM に置き、葉の証明書を前もって作る</td>
+<td><a href="../../systems/netskope/docs/primer/index.html#tls">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md" class="gh">ADR-0028</a></td>
 </tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
@@ -720,6 +735,10 @@
 <tr>
 <td>板とマッチングエンジン（sequencer と再生）、ホット・コールドのウォレットと署名の方針、チェーンの確定とリオーグ</td>
 <td><a href="../../systems/coinbase/docs/primer/index.html">Coinbase</a></td>
+</tr>
+<tr>
+<td>社員の通信の途中に入るプロキシ、TLS の復号と復号しない規則、端末からの通り道と PoP、インラインの CASB と DLP</td>
+<td><a href="../../systems/netskope/docs/primer/index.html">Netskope</a></td>
 </tr>
 <tr>
 <td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験</td>

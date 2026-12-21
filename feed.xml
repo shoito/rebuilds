@@ -4,8 +4,14 @@
   <link href="https://shoito.github.io/rebuilds/"/>
   <link rel="self" href="https://shoito.github.io/rebuilds/feed.xml"/>
   <id>https://shoito.github.io/rebuilds/</id>
-  <updated>2026-12-20T00:00:00+09:00</updated>
+  <updated>2026-12-21T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
+  <entry>
+    <title>題材を追加：Netskope</title>
+    <link href="https://shoito.github.io/rebuilds/systems/netskope/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-21-netskope</id>
+    <updated>2026-12-21T00:00:00+09:00</updated>
+  </entry>
   <entry>
     <title>資料に「問い」「素朴に作ると、何が壊れるか」「あなたならどちらを選ぶか」「ほかの題材では」を追加</title>
     <link href="https://shoito.github.io/rebuilds/systems/slack/docs/primer/index.html#naive"/>
