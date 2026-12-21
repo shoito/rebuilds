@@ -1,0 +1,343 @@
+# Availability and failure modes: Netskope
+
+障害の時に通すか止めるかの決定表、3 つの型と上書き、`failure-mode` の crate、部品の障害の見つけ方、制御の面の障害の時の古さの扱い、PoP の切り替え、`inspection_skipped` の記録と見張りの設計。全体像は [README.md](README.md) にある。原則と決定表の最初の行は [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) で決めている。この文書は、それを表の行の形と上書きの解決の順（[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)）、部品の障害の見つけ方と過負荷（[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)）、理由のコードと見張りと古さの知らせ（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）に落とす。
+
+## 1. 範囲
+
+この領域が持つもの：
+
+- 障害の決定表の全体（DT-FAIL-1）と、上書きの解決（DT-FAIL-2）
+- `failure-mode` の crate（`decide_on_failure`、`FailureOutcome`、理由のコード）
+- 部品の障害の見つけ方（時間の予算と遮断器。DT-FAIL-3）と、過負荷の扱い
+- 制御の面の障害の時の古さの扱いと知らせ
+- PoP の切り替えの全体の筋（クライアントと `gslb` の部品は他の領域）
+- `inspection_skipped` の記録の形と見張り
+- データプレーンの可用性の予算の考え方
+
+持たないもの：
+
+| もの | 任せる領域 |
+| --- | --- |
+| クライアントの切り替えの時間、捕らわれのポータル、どの PoP にも届かないことの検出 | [steering-and-client.md](steering-and-client.md) |
+| `gslb` の健康、機械の drain と過負荷の `GOAWAY` | [pop-and-network.md](pop-and-network.md) |
+| 各部品の時間の予算の値の正本（DLP、マルウェアの検査） | dlp、url-categories-and-threat-protection（[ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md)、[ADR-0009](../decisions/0009-inspection-engines-boundary.md)） |
+| 型と上書きを編集する管理の画面 | admin-console-and-policy-lifecycle |
+| 型と上書きを束に入れて配る形 | policy-model-and-engine（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
+| 制御の面の大阪の DR の構成 | infrastructure、[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) |
+| イベントの形と伏せ方の全体 | event-logs-alerts-and-siem（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
+
+## 2. 要件
+
+| 要件 | この領域に効くこと |
+| --- | --- |
+| NFR-004 | データプレーン（どれかの PoP で受けられる）月間 99.99%。1 つの PoP 月間 99.9% |
+| NFR-005 | PoP の停止から別の PoP の流れを開くまで p95 10 秒・p99 30 秒 |
+| NFR-006 | 決定表と違う振る舞い 0。制御の面の障害で執行が変わった件数 0 |
+| NFR-013 | テナントの検査の待ちのあふれは、DT-FAIL-1 の行で扱い、他のテナントの遅れに広げない |
+| K4 | 部品ごとの障害の注入（全行）で、表と違う振る舞い 0 |
+
+この領域の要件（ID は `REQ-FAIL-*`）：
+
+| ID | 要件 |
+| --- | --- |
+| REQ-FAIL-1 | 障害の時に通すか止めるかは `decide_on_failure` だけが決める。部品のコードは `FailureReport` を返すだけ |
+| REQ-FAIL-2 | 通す結果（`pass_*`）は、必ず `inspection_skipped` と一覧の中の理由のコードを伴う |
+| REQ-FAIL-3 | 上書きできない行の結果は、型と上書きで変わらない |
+| REQ-FAIL-4 | 部品が止まったら、遮断器が開いた後は時間の予算を待たずに表の結果になる |
+| REQ-FAIL-5 | 過負荷を理由に検査を飛ばさない |
+| REQ-FAIL-6 | 束・ID の差分・端末の証明書の古さを見張り、決めた時間で知らせる。古さで執行を変えない |
+
+intent の守るべき振る舞いのうち、「制御の面が止まっても、PoP は最後のポリシーで執行を続ける。障害の時の開け閉めは決定表だけが決める」と「検査を飛ばして通した通信は、必ず理由のコードつきで記録する」を、この領域が持つ。
+
+## 3. 本家の形（確かめたこと）
+
+| 項目 | 本家 | 出典（確認日） |
+| --- | --- | --- |
+| Fail Close | トンネルを張れないときにすべての通信を止める。ドメイン・IP・証明書の固定の例外は通し、分類の例外は止める。RFC 1918 は既定で外す。136.0.0 から事務所の中と外で別に有効にできる | [Creating a Steering Configuration](https://docs.netskope.com/en/creating-a-steering-configuration)（2026-12-21） |
+| 捕らわれのポータル | 1〜10 分の間、Fail Close を当てない | 同上 |
+| 既定 | トンネルを張れないときの既定は通す側（Fail Close は管理者が選ぶ） | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の Context（README の 1.4 節の出典による） |
+| 可用性の SLA | 公開の頁に、インラインのサービスの可用性 99.999% の記述がある | [NewEdge の頁](https://www.netskope.com/netskope-one/newedge)（検索の結果の要約で確かめた。本文と契約の文書は**未検証**。2026-12-21。[pop-and-network.md](pop-and-network.md) の 3 節） |
+| 部品ごとの障害の時の振る舞い（検査のエンジン、鍵の部品、DLP） | 公式の資料で確かめられなかった | **未検証**（2026-12-21） |
+
+## 4. 設計
+
+### 4.1 `failure-mode` の crate
+
+```
+decide_on_failure(report: FailureReport, traffic_class, profile, overrides, ctx: &TenantContext) -> Decision
+FailureReport { component, cause }               // 部品のコードが返すのはこれだけ
+Decision { outcome: FailureOutcome, skip_reason: Option<SkipReason> }
+```
+
+- `component`・`traffic_class`・`cause` は閉じた列挙。列挙を足すには DT-FAIL-1 に行を足す変更が要る（spec の承認、QA とテックリードの承認。[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- `FailureOutcome` は [ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md) の列挙。`pass_*` と `pass_direct` は `SkipReason` なしに作れない（型で止める。REQ-FAIL-2）。
+- `SkipReason` は `<component>.<cause>` の組で、使ってよい組の一覧を crate が持つ（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）。
+- クライアント（`client-core`）も同じ crate を使う（DT-FAIL-1 の F01 と F16）。
+- crate は I/O を持たない純粋な関数で、`policy-eval` と同じく表駆動のテストで全組み合わせを流す。
+
+### 4.2 決定表（DT-FAIL-1）
+
+この表が正本である。F01〜F11 は [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表の行で、値を変えていない。F12 は ADR-0004 の原則を行にしたもの、F13〜F17 は [ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md) で足した行である。
+
+| 行 | 止まった部品 | トラフィックの種類 | `balanced`（既定） | `availability_first` | `security_first` | 上書きで選べる結果 | 理由のコード |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F01 | どの PoP にも届かない（クライアント） | 会社の端末のすべて | `pass_direct` | `pass_direct` | `exceptions_only` | `pass_direct`、`exceptions_only` | `client_steering.no_pop` |
+| F02 | 1 つの PoP | すべて | `switch_pop` | 同じ | 同じ | 上書きできない | — |
+| F03 | 葉の証明書を作れない（HSM・鍵の部品）でキャッシュにない | 本文の検査が要る規則に当たる | `block` | `pass_without_decrypt` | `block` | `block`、`pass_without_decrypt` | `leaf_cert.timeout`・`error`・`circuit_open` |
+| F04 | 同上 | 本文の検査が要らない規則 | `pass_without_decrypt` | `pass_without_decrypt` | `block` | `block`、`pass_without_decrypt` | 同上 |
+| F05 | マルウェアの検査のエンジン（時間切れ・誤り） | 実行形式・アーカイブ・Office のマクロつきのダウンロード | `block` | `pass_scan_later` | `block` | `block`、`pass_scan_later` | `malware_scan.timeout`・`error`・`circuit_open` |
+| F06 | 同上 | その他のダウンロード | `pass_scan_later` | `pass_scan_later` | `block` | `block`、`pass_scan_later` | 同上 |
+| F07 | DLP の内側の検査（時間切れ・誤り） | 承認していない送り先へのアップロード | `block` | `pass_scan_later` | `block` | `block`、`pass_scan_later` | `dlp_inline.timeout`・`error`・`circuit_open` |
+| F08 | 同上 | 承認した会社のインスタンスへのアップロード | `pass_scan_later` | `pass_scan_later` | `block` | `block`、`pass_scan_later` | 同上 |
+| F09 | 利用者が分からない（ID の対応がない・古い） | すべて | `unknown_user_rule` | 同じ | 同じ（既定の規則は止める） | 上書きできない（不明の利用者の規則はテナントのポリシー） | — |
+| F10 | ポリシーの束が壊れている（署名の検査の失敗） | すべて | `last_good_bundle` | 同じ | 同じ | 上書きできない | — |
+| F11 | ログの送り出し（制御の面・MSK） | すべて | `spool_locally` | 同じ | 同じ | 上書きできない | — |
+| F12 | 制御の面に届かない（束の知らせ、ID の差分、目録の束） | すべて | `last_good_bundle`（古さは 4.6 節で知らせる） | 同じ | 同じ | 上書きできない | — |
+| F13 | PoP の機械の過負荷 | すべて | `shed_to_other_pop` | 同じ | 同じ | 上書きできない | — |
+| F14 | テナントの検査の待ちのあふれ（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)） | F05〜F08 と同じ種類 | `same_as_row`（F05〜F08 の該当する行） | 同じ | 同じ | 該当する行に従う | `malware_scan.queue_full`・`dlp_inline.queue_full` |
+| F15 | 「後で調べる」の写しを取れない・送れない | F05〜F08 で `pass_scan_later` になった取引 | `pass_without_copy` | 同じ | 同じ（`security_first` では `pass_scan_later` が既定にないので、上書きで選んだときだけ） | 上書きできない | `async_copy.oversize`・`unreachable`・`disabled` |
+| F16 | 捕らわれのポータルの中（クライアント） | ポータルの網の宛先 | `pass_direct`（窓の間だけ） | 同じ | 同じ | 上書きできない（窓の長さはテナントが選ぶ） | `client_steering.captive_portal` |
+| F17 | ハッシュの評判の問い合わせ（時間切れ・誤り） | ダウンロード | `static_result_only` | 同じ | 同じ | 上書きできない | なし（検査は飛ばしていない） |
+
+- `pass_scan_later` は、本文の写し（上限つき）を後の検査に回し、結果が悪ければアラートにする（[ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md)）。写しを取れなければ F15 になる。
+- `pass_without_decrypt` は、復号せずに SNI の段の判定で通す。判定が `block` なら止める（障害で判定の結果を変えない）。
+- `exceptions_only` の例外の一覧は、ADR-0004 の `security_first` の行のもの（IdP、PoP、捕らわれのポータル、OS とクライアントの更新）と、テナントの例外の一覧（[steering-and-client.md](steering-and-client.md) の DT-STEER-1）。
+- 他の領域の部品の障害（送り先の証明書の失効の情報を取れない、IdP の障害、DLP の索引の読み込みの失敗など）は、その領域の ADR で値を決めて、この表に行を足す。
+
+### 4.3 上書きの解決（DT-FAIL-2）
+
+テナントの型の既定に、上書きを重ねる（[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)）。上書きの範囲は `device_group`（`managed`・`unmanaged`）と `location`（`office`・`remote`。[steering-and-client.md](steering-and-client.md) の 4.5 節）。表が正本である。
+
+| 行が上書きできるか | `device_group` と `location` の両方の上書き | `device_group` だけ | `location` だけ | 結果 |
+| --- | --- | --- | --- | --- |
+| できない | — | — | — | 型の既定（DT-FAIL-1） |
+| できる | 合う | — | — | 両方の上書きの結果 |
+| できる | 合わない・ない | 合う | — | `device_group` の上書き |
+| できる | 合わない・ない | 合わない・ない | 合う | `location` の上書き |
+| できる | 合わない・ない | 合わない・ない | 合わない・ない | 型の既定 |
+
+- 上書きの結果は、DT-FAIL-1 の「上書きで選べる結果」の中だけ。管理の画面で選べず、束の翻訳でも拒む。
+- 同じ範囲の上書きは 1 つしか作れない（一意の制約）。結果は入力ごとに 1 つに決まる（PROP-FAIL-1）。
+- 上書きを含む設定はポリシーと同じくバージョンを持ち、変更は監査に残る（ADR-0004、ADR-0006）。
+
+### 4.4 部品の障害の見つけ方（DT-FAIL-3）
+
+依頼ごとの時間の予算と、機械ごと・部品ごとの遮断器で見つける（[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)）。
+
+| 部品 | 時間の予算 | 正本 |
+| --- | --- | --- |
+| DLP の内側の検査 | 1 つの本文 2 秒 | ADR-0008 |
+| マルウェアの検査 | 1 ファイル 1 秒 | ADR-0009 |
+| ハッシュの評判 | 200ms | ADR-0009 |
+| 葉の証明書の取得 | 50ms | [tls-interception.md](tls-interception.md) |
+| テナントの検査の待ち | 部品の予算の半分 | ADR-0064 |
+
+遮断器の遷移（表が正本、図は要約）：
+
+| 今の状態 | 出来事 | 次の状態 | 依頼の扱い |
+| --- | --- | --- | --- |
+| `closed` | 直近 10 秒に 20 件以上、その 50% 以上が時間切れか誤り | `open` | |
+| `closed` | 続けて 5 件が誤り（接続の拒否、プロセスの消失） | `open` | |
+| `closed` | 上のどれでもない | `closed` | 依頼を出す。失敗した依頼は 1 件ずつ表の結果 |
+| `open` | 開いてから待ちの時間（最初 10 秒）がたった | `half_open` | 開いている間は依頼を出さず表の結果（`circuit_open`） |
+| `half_open` | 10 件が続けて成功 | `closed` | 依頼の 5% だけを出し、残りは表の結果 |
+| `half_open` | 1 件でも失敗 | `open` | 待ちの時間を倍にする（最長 60 秒） |
+
+```mermaid
+stateDiagram-v2
+    [*] --> closed
+    closed --> open : 10 秒で 50% 失敗、続けて 5 件の誤り
+    open --> half_open : 待ちの時間
+    half_open --> closed : 10 件続けて成功
+    half_open --> open : 1 件の失敗
+```
+
+- 遮断器は機械ごと・部品ごとに 1 つ（テナントごとではない）。テナントの待ちのあふれは F14 で、遮断器を開かない。
+- 遮断器の状態の変化は、PoP の計測とアラートに出し、開いた時間とその間の `inspection_skipped` の件数を記録する。
+
+### 4.5 過負荷
+
+- 機械の CPU が 90% を 10 秒超える、メモリが上限の 90% を超える、流れの数が上限を超える、のどれかで、その機械は新しい流れを断る（F13、[pop-and-network.md](pop-and-network.md) の 4.3 節の `shedding`）。
+- PoP の機械の半分以上が過負荷なら、`gslb` に `degraded` を伝え、新しい端末を他の PoP へ向ける。
+- 過負荷を理由に検査を飛ばさない（REQ-FAIL-5）。足りないときは、利用者の遅れと接続の拒否として出る。容量の余裕は [capacity.md](capacity.md)（[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)）で持つ。
+
+### 4.6 制御の面の障害と古さ
+
+制御の面が止まっても、PoP は最後に受け取った束・証明書・ID の対応・例外の一覧で動き続ける（ADR-0004、F12）。古さに期限を設けず、知らせだけを出す（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）。
+
+| 見るもの | 知らせ | 執行 | 影響 |
+| --- | --- | --- | --- |
+| ポリシーの束 | 15 分でチケット | 変えない | テナントの新しい公開が効かない |
+| 目録の束・分類の束 | 24 時間でチケット | 変えない | 新しいアプリの署名が効かない |
+| ID の差分（利用者と組、端末の失効） | 15 分でチケット | 変えない | 退職者の取り消しが遅れる（NFR-012 を外れる）。テナントに知らせる |
+| 端末の証明書の更新 | 制御の面の停止が 24 時間を超えたら呼び出し | 変えない | 証明書は 7 日で切れる（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)）。クライアントが有効期間の半分（3.5 日）で更新すると置くと（更新の時期は identity-and-provisioning の領域で決める）、停止が 3.5 日を超えると切れる端末が出始め、F01 になる |
+
+制御の面の停止の時間の軸。制御の面の RTO 4 時間（[runbooks/README.md](../runbooks/README.md) の 1 節）は、端末の証明書が切れ始める時点よりずっと前にある。
+
+```mermaid
+gantt
+    dateFormat YYYY-MM-DD HH:mm
+    axisFormat %d日 %H時
+    section 制御の面
+    停止 :crit, cp, 2026-12-01 09:00, 4h
+    section 知らせ
+    束とIDの古さ 15 分 :n1, 2026-12-01 09:00, 15m
+    大阪での再開 RTO 4 時間 :n2, 2026-12-01 09:00, 4h
+    証明書の更新の呼び出し 24 時間 :n3, 2026-12-01 09:00, 24h
+    section 端末の証明書
+    切れ始めるまで 3.5 日 :c1, 2026-12-01 09:00, 84h
+```
+
+### 4.7 PoP の切り替え
+
+PoP の停止の時の流れ（[README.md](README.md) の 1.3 節 C）を、領域の部品で分けると次のとおり。
+
+| 段 | 持ち主 | 決め事 |
+| --- | --- | --- |
+| 停止の検出（クライアント） | [steering-and-client.md](steering-and-client.md) | 4 秒の無応答（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
+| 停止の検出（`gslb`） | [pop-and-network.md](pop-and-network.md) | 外からの確かめ 3 回の失敗で候補から外す（[ADR-0020](../decisions/0020-gslb-health-and-candidates.md)） |
+| 次の PoP の容量 | [capacity.md](capacity.md) | 1 つの PoP で全体の最大を受ける（[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)） |
+| どの PoP にも届かない | この領域 | DT-FAIL-1 の F01 |
+| 手順 | [runbooks/pop-failover.md](../runbooks/pop-failover.md) | drain、戻し |
+
+### 4.8 例：朝の山に東京の HSM が 2 台とも止まる
+
+平日 10:30 に、東京の HSM 2 台が、同じ保守の作業の誤りで 20 分止まる。両方の PoP が動いていて、東京は全体の約半分を受けている。
+
+- 葉の証明書の作成（キャッシュの外れ）は、全体の最大 500 件/秒（[README.md](README.md) の 2 節）の半分で、東京は 250 件/秒と置く。前もって作った葉（テナントごとの上位の数千。[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）とキャッシュに当たる接続は、影響を受けない。
+- テナント A（型 `balanced`、全体の 10% の通信）とテナント B（型 `security_first`、全体の 5%）を見る。キャッシュの外れのうち、本文の検査が要る規則に当たるものを 6 割と置く（**未検証**の仮定。`traffic-profile-poc` で直す）。
+
+```mermaid
+sequenceDiagram
+    participant C as クライアント（テナント A）
+    participant P as inline-proxy（東京）
+    participant K as pop-keyservice
+    participant F as failure-mode
+    participant L as log-spool
+
+    C->>P: ClientHello（キャッシュにない名前）
+    P->>K: 葉の証明書（10:30:01）
+    K--xP: 50ms の時間切れ
+    P->>F: FailureReport（leaf_cert、timeout）
+    F-->>P: F03・F04 の結果
+    Note over P,K: 10:30:03 に遮断器が開く（10 秒で 20 件以上、50% 以上の失敗）
+    C->>P: 次の ClientHello（10:30:04）
+    P->>F: FailureReport（leaf_cert、circuit_open）
+    F-->>P: 待たずに表の結果
+    P->>L: inspection_skipped（leaf_cert.circuit_open）
+```
+
+| 項目 | テナント A（`balanced`） | テナント B（`security_first`） |
+| --- | --- | --- |
+| 20 分の葉の外れ（250 件/秒 × 1,200 秒 × 通信の割合） | 3 万件 | 1.5 万件 |
+| 本文の検査が要る規則（6 割） | F03：`block` 1.8 万件 | F03：`block` 0.9 万件 |
+| 要らない規則（4 割） | F04：`pass_without_decrypt` 1.2 万件（`inspection_skipped`） | F04：`block` 0.6 万件 |
+| 最初の 2 秒（遮断器が開く前） | 外れの接続が 50ms ずつ待つ | 同じ |
+
+1. 遮断器が開く 10:30:03 までの外れの接続は、50ms の時間切れを待ってから表の結果になる。開いた後は待たない（REQ-FAIL-4）。
+2. テナント A の `inspection_skipped` の率は、平常（ほぼ 0）の 10 倍を超え、呼び出しになる（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）。テナントの管理の画面に、理由のコードごとの件数と遮断器の開いた時間が出る。
+3. HSM が戻った 10:50 以降、`half_open` で依頼の 5% から試し、10 件の成功で `closed` に戻る。
+4. HSM の停止は鍵の部品の障害で、PoP の停止ではない。`gslb` は東京を候補から外さない（F02 に当たらない）。東京の外れが続くなら、当番は PoP の drain（`ops.pop_drain.tokyo`）で大阪へ移すことを判断できる（[runbooks/pop-failover.md](../runbooks/pop-failover.md)）。
+
+### 4.9 例：データプレーンの可用性の予算
+
+NFR-004 のデータプレーン 月間 99.99% は、30 日で約 259 秒の失敗の予算である。SLI は、見張りの端末の要求のうち、どれかの PoP で判定を受けて応答したもの（[runbooks/README.md](../runbooks/README.md) の 1 節）。
+
+| 事象 | 予算の使い方の見込み | 1 か月に許される回数 |
+| --- | --- | --- |
+| 1 つの PoP の停止 | その PoP の見張りの端末（約半分）が、切り替えの間（約 8 秒。[steering-and-client.md](steering-and-client.md) の 4.4 節）失敗する。0.5 × 8 秒 ＝ 約 4 秒 | 約 60 回 |
+| 両方の PoP の同時の停止 | 停止の時間がそのまま予算を使う | 合計 4 分 19 秒まで |
+| 予定の作業の drain | 数えない（NFR-004） | — |
+
+- 1 つの PoP の 99.9%（約 43 分）を使い切る停止があっても、切り替えが目標どおりなら、データプレーンの予算はほとんど減らない。データプレーンの予算を本当に使うのは、両方の PoP に同時に効く原因（両方への同じ日のデプロイ、誤った束、共通の部品の欠陥）である。2 つの PoP を同じ日に入れ替えない規則（[runbooks/README.md](../runbooks/README.md) の 3 節）と、束の段階の適用は、このためにある。
+
+## 5. 障害のときの振る舞い
+
+この領域の部品そのものの障害。
+
+| 障害 | 検知 | 振る舞い | 回復 |
+| --- | --- | --- | --- |
+| `failure-mode` の束の値（型と上書き）が壊れている | 署名の検査 | F10（前の正しい束） | 束の公開し直し |
+| 遮断器が開いたまま | 開いた時間の見張り | 表の結果が続く | 部品の復旧で `half_open` から戻る |
+| 理由のコードの一覧の外の組が出た | 型で作れない（コンパイルで落ちる） | — | — |
+| `inspection_skipped` の急増 | 平常の 3 倍・10 倍 | チケット・呼び出し | `inspection-engine-outage.md`（計画） |
+| 古さの知らせが出ない（見張りの障害） | 見張りの見張り（observability の領域） | — | — |
+
+## 6. 上限
+
+| 対象 | 値 | 根拠 |
+| --- | --- | --- |
+| 遮断器の開く条件 | 10 秒に 20 件以上で 50% の失敗、または続けて 5 件の誤り | ADR-0064 |
+| 遮断器の待ち | 最初 10 秒、倍にして最長 60 秒 | ADR-0064 |
+| `half_open` の試し | 依頼の 5%、10 件の成功で戻す | ADR-0064 |
+| 過負荷 | CPU 90% を 10 秒、メモリ 90%、流れの数の上限 | ADR-0064 |
+| `inspection_skipped` の見張り | 5 分の窓、平常の 3 倍でチケット、10 倍で呼び出し | ADR-0065、[runbooks/README.md](../runbooks/README.md) |
+| 古さの知らせ | 束と ID 15 分、目録 24 時間、証明書の更新 24 時間 | ADR-0065 |
+
+## 7. セキュリティ
+
+- エージェントの「とりあえず通す」：通す結果は `failure-mode` の外で作れない（lint）。理由のコードのない通す結果は型で作れない。決定表の期待する値は QA が持つ（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- 障害を起こして検査を外す攻撃：過負荷では検査を飛ばさない（F13）。検査のエンジンへの壊れたファイルで時間切れを起こす攻撃は、F05〜F08 の型で扱い、`balanced` では承認していない送り先と危ない種類のダウンロードを止める。`inspection_skipped` の急増の見張りで気づく。
+- 上書きの悪用：上書きの変更は監査に残り、選べる結果は行ごとの一覧の中だけ。
+- 古さの悪用：制御の面を止めても、PoP の判定は最後の束のまま変わらない。取り消しの遅れは知らせる（4.6 節）。
+
+## 8. テスト
+
+| ID | 種類 | 内容 |
+| --- | --- | --- |
+| DT-FAIL-1 | 決定表 | 行 × 型 × 上書きの全組み合わせで、`decide_on_failure` が 4.2 節の表のとおり。期待する値は QA が持つ |
+| DT-FAIL-2 | 決定表 | 上書きの解決が 4.3 節の表のとおり |
+| DT-FAIL-3 | 決定表 | 遮断器の遷移が 4.4 節の表のとおり |
+| PROP-FAIL-1 | 性質 | 任意の上書きの集合で、結果が 1 つに決まる。上書きできない行の結果は変わらない。上書きの結果は選べる一覧の中（[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)） |
+| PROP-FAIL-2 | 性質 | 任意の CPU・メモリの負荷の列で、`inspection_skipped` が増えない（過負荷で検査を飛ばさない。[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)） |
+| PROP-FAIL-3 | 性質 | 通す結果のとき、イベントに `inspection_skipped` と一覧の中の理由のコードが必ずある（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
+
+- 障害の注入（[quality.md](../quality.md) の 2.2.1 節 A）：HSM、検査のエンジン、DLP、制御の面への接続、ログの送り出しに加え、テナントの待ちのあふれ（F14）、写しの送り出しの停止（F15）、機械の過負荷（F13）。
+- 制御の面を 24 時間止めて、PoP の判定が変わらず、4.6 節の知らせが決めた時間に出る。
+
+## 9. Story の候補
+
+| Epic | Story | 内容 |
+| --- | --- | --- |
+| E14 | `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-1・2（ADR-0063） |
+| E14 | `failure-profiles-and-overrides` | 3 つの型、上書きの範囲と選べる結果、管理の画面（PM の判断待ち P1） |
+| E14 | `circuit-breakers-and-shedding` | 時間の予算、遮断器（DT-FAIL-3）、過負荷の `GOAWAY`（ADR-0064。**新しい候補**） |
+| E14 | `skip-reasons-and-monitoring` | 理由のコード、見張り、テナントの画面、古さの知らせ（ADR-0065。**新しい候補**） |
+| E14 | `fault-injection-suite` | F01〜F17 の障害の注入 |
+| E14 | `control-plane-dr` | 大阪の DR（infrastructure と一緒に） |
+
+## 10. 未解決の問い
+
+- 遮断器の閾値（10 秒、20 件、50%、5 件）は初期値。障害の注入と本番の計測で直す。
+- 4.8 節の「本文の検査が要る規則の割合 6 割」は仮定。`traffic-profile-poc` で直す。
+- 他の領域が足す行の値。工程 2 の時点で、次の提案がある（どれも DT-FAIL-1 にまだ入れていない。工程 3 の統合で、提案した領域の ADR と合わせて行にする）。
+  - identity-and-provisioning：「失効の応答を受けた（クライアント）」→ 型によらず `exceptions_only`（[identity-and-provisioning.md](identity-and-provisioning.md) の 11 節）。
+  - policy-model-and-engine：「`policy-eval` の想定外の誤り」を新しい行にするか F10 に含めるか（[policy-model-and-engine.md](policy-model-and-engine.md) の 11 節）。
+  - tls-interception：送り先の証明書の失効の情報を取れないとき。dlp：索引の読み込みの失敗。inline-proxy：テナントの池の使い切り（F14 に当たるかの確かめ）。
+
+### 未決の問い（intent へ）
+
+- **PM（P1 に足す）**：型の既定（`balanced`）に加え、F15（写しを取れないときは写しなしで通す）を、`balanced` の説明に含めて顧客に示すか。写しなしで通す取引は、後で調べられない。
+- **PM**：テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとに見せると、社員のモニタリング（法務の L5）にかかわる。
+
+## 11. quality.md・runbooks・data-model への項目
+
+**quality.md**
+
+- 2.2.1 節 A に、F12〜F17 の行、遮断器の遷移（DT-FAIL-3）、過負荷での検査の飛ばし 0（PROP-FAIL-2）を足す。
+- 2.2.2 節の障害の時の振る舞い（E14）の ID を、DT-FAIL-1〜3、PROP-FAIL-1〜3 にする。
+
+**runbooks**
+
+- `inspection-engine-outage.md`（計画のもの）に、遮断器の状態の確かめ、`inspection_skipped` の理由のコードごとの見方、HSM の停止のときに PoP の drain を判断する基準（4.8 節）を入れる。
+- [disaster-recovery.md](../runbooks/disaster-recovery.md) に、制御の面の停止の間の古さの知らせ（4.6 節）と、停止が 24 時間を超えたら端末の証明書の期限を確かめることを足す。
+- SLI：遮断器の開いた時間（部品・PoP ごと）、理由のコードごとの `inspection_skipped` の率、束と ID の古さ。
+
+**data-model**
+
+| 表 | 主な列 |
+| --- | --- |
+| `failure_profiles` | `tenant_id`、`profile`（`balanced`・`availability_first`・`security_first`）、`version`、`updated_by`、`updated_at` |
+| `failure_overrides` | `tenant_id`、`row_id`（F01〜F17）、`device_group`（null 可）、`location`（null 可）、`outcome`、`version`。`(tenant_id, row_id, device_group, location)` で一意 |
+| `breaker_events` | `pop_id`、`node_id`、`component`、`from_state`、`to_state`、`at`、`skipped_count`（運用の計測。テナントの ID を持たない） |
+| イベント（足す項目） | `inspection_skipped`、`skip_reason`、`failure_profile`（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md) の取引の項目に足す） |
