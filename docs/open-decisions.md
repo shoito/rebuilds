@@ -82,6 +82,19 @@
 | coinbase | [ADR-0073](../systems/coinbase/docs/decisions/0073-osaka-dr-and-market-restart.md) | 大阪で入力の記録を追い続け、再生の終わりを正として板を再開する | 2026-11-15 |
 | coinbase | [ADR-0074](../systems/coinbase/docs/decisions/0074-engine-swap-in-planned-halt-window.md) | エンジンを写しで先に確かめ、予定した板の停止の時間に入れ替える | 2026-11-15 |
 | coinbase | [ADR-0075](../systems/coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定の束として出す | 2026-11-15 |
+| netskope | [ADR-0001](../systems/netskope/docs/decisions/0001-platform-and-stack.md) | 制御の面は共通の基盤、データプレーンは自前の PoP に置く | 2026-12-21 |
+| netskope | [ADR-0002](../systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md) | データプレーンのプロキシを Rust で自作し、汎用の crate を使う | 2026-12-21 |
+| netskope | [ADR-0003](../systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md) | 通信を HTTP/3 の上の流れで PoP に運び、GSLB と遅れで PoP を選ぶ | 2026-12-21 |
+| netskope | [ADR-0004](../systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md) | 障害の時の開け閉めを、部品とトラフィックの種類の決定表で決める | 2026-12-21 |
+| netskope | [ADR-0005](../systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md) | TLS をテナントごとの CA で復号し、鍵を HSM に閉じる | 2026-12-21 |
+| netskope | [ADR-0006](../systems/netskope/docs/decisions/0006-policy-model-and-compilation.md) | ポリシーを 1 つのモデルで書き、PoP 向けの形に翻訳して配る | 2026-12-21 |
+| netskope | [ADR-0007](../systems/netskope/docs/decisions/0007-tenant-isolation-in-shared-proxy.md) | 共有のプロキシで、テナントの鍵・メモリ・ログを分け、うるさい隣を抑える | 2026-12-21 |
+| netskope | [ADR-0008](../systems/netskope/docs/decisions/0008-dlp-inline-and-async-boundary.md) | DLP は上限の中を内側で調べ、上限の外は規則の指定で扱う | 2026-12-21 |
+| netskope | [ADR-0009](../systems/netskope/docs/decisions/0009-inspection-engines-boundary.md) | マルウェアの検査と ML の分類器を、提供者の境界の後ろに置く | 2026-12-21 |
+| netskope | [ADR-0010](../systems/netskope/docs/decisions/0010-saas-app-and-activity-identification.md) | SaaS のアプリ・インスタンス・操作を、自前の目録と署名で見分ける | 2026-12-21 |
+| netskope | [ADR-0011](../systems/netskope/docs/decisions/0011-event-logs-privacy-and-retention.md) | イベントのログは記録する項目と伏せ方を決め、日本に置いて SIEM へ出す | 2026-12-21 |
+| netskope | [ADR-0012](../systems/netskope/docs/decisions/0012-identity-federation-and-user-binding.md) | テナントの IdP に任せ、端末の証明書で通信を利用者に結ぶ | 2026-12-21 |
+| netskope | [ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md) | AI エージェントを本番のポリシー・鍵・ログ・PoP の経路から外す | 2026-12-21 |
 | unix-like | [ADR-0001](../systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md) | Rust で書き、AArch64 を対象にし、カーネルを crate に分ける | 2026-12-19 |
 | unix-like | [ADR-0002](../systems/unix-like/docs/decisions/0002-boot-via-linux-arm64-image-protocol.md) | Linux の arm64 の起動の規約で VM に読み込ませる | 2026-12-19 |
 | unix-like | [ADR-0003](../systems/unix-like/docs/decisions/0003-device-model-virtio-over-pci.md) | 装置は PCI の上の virtio に限り、デバイスツリーから見つける | 2026-12-19 |
@@ -186,6 +199,7 @@
 | google-calendar | 10 | [intent.md](../systems/google-calendar/docs/intent.md) |
 | linear | 8 | [intent.md](../systems/linear/docs/intent.md) |
 | mercari | 13 | [intent.md](../systems/mercari/docs/intent.md) |
+| netskope | 9 | [intent.md](../systems/netskope/docs/intent.md) |
 | notion | 5 | [intent.md](../systems/notion/docs/intent.md) |
 | salesforce | 13 | [intent.md](../systems/salesforce/docs/intent.md) |
 | servicenow | 9 | [intent.md](../systems/servicenow/docs/intent.md) |
@@ -242,6 +256,13 @@
 | PM-034 | UNIX 系 OS | 起動器のバイナリを配るか、配るイメージに署名するか（P7） | 起動器はソースからビルドしてもらう。イメージの署名は S1 では付けない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
 | PM-035 | UNIX 系 OS | CI を公開のリポジトリで回すか（P8） | 公開（費用 0） | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
 | PM-036 | UNIX 系 OS | `#!` のスクリプトとリアルタイムシグナルの待ち行列を S1 に入れるか（P9） | どちらも S1 では扱わない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-037 | Netskope | 障害の時の型の既定（P1） | `balanced`（本文の検査が要る通信だけ止め、他は通す） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-038 | Netskope | DLP の一致した部分の文字を既定で記録するか（P2） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-039 | Netskope | URL の問い合わせの文字列を既定で記録するか（P3） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-040 | Netskope | PoP を S1 からコロケーションに置くか、クラウドで始めるか（P4） | S1 からコロケーション | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-041 | Netskope | 本システムの運用者がテナントのログを見るのに、テナントの許可を要るか（P5） | 要る（期限つきのサポートの権限） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-042 | Netskope | 海外の事務所の社員を S1 で受けるか（P6） | 受ける。日本の PoP を通す | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-043 | Netskope | 管理されていない端末を S1 で受けるか（P7） | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
