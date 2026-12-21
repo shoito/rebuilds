@@ -316,6 +316,6 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 | --- | --- |
 | `key_inventory` | `key_no`（8 節の行）、`key_id`、`location`（`hsm`・`kms`・`tpm`・`memory`）、`account`、`tenant_id`（テナントごとの鍵）、`allowed_role`、`state`（`pending`・`active`・`retiring`・`retired`・`suspended`）、`not_after`、`rotated_from` |
 | `operator_jit_grants` | `grant_id`、`operator_ref`、`case_id`、`scope`（`pop_read`・`pop_shell`・`bmc`・`hsm`・`prod_read`）、`approvers`、`starts_at`、`expires_at` |
-| `pop_machines` | `machine_id`、`pop_id`、`state`（`active`・`draining`・`quarantined`・`retired`）、`tpm_ek_hash`、`measured_boot_baseline`、`unlock_enabled` |
+| `pop_machines` | `machine_id`、`pop_id`、`lifecycle_state`（`active`・`quarantined`・`retired`。drain は DT-POP-2 の `serving_state` の `draining`。[data-model.md](data-model.md) の 7 節の N4）、`tpm_ek_hash`、`measured_boot_baseline`、`unlock_enabled` |
 | `egress_deny_ranges` | `bundle_version`、`cidr`、`reason` |
 | `security_incidents` | `incident_id`、`kind`、`detected_at`、`confirmed_at`、`tenant_ids`、`affected_user_ref_count`、`data_classes`、`first_notice_at`、`final_report_at` |

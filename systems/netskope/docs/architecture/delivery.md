@@ -309,6 +309,6 @@ sequenceDiagram
 | --- | --- | --- |
 | `pop_releases` | イメージのバージョン、コミット、署名、SBOM の参照、作った時刻 | 成果物の保管と Aurora |
 | `pop_rollouts` | イメージのバージョン、PoP、段、機械の組、始めと終わり、判定、承認者 | Aurora |
-| `machine_images` | `pop`、`machine_id`、A と B の区画のイメージ、使っている区画 | Aurora（`pop-agent` の報告） |
+| `pop_machines`（旧 `machine_images`。pop-and-network と security の機械の表と 1 つにした。[data-model.md](data-model.md) の 7 節の N4） | `pop_id`、`machine_id`、A と B の区画のイメージ、使っている区画 | Aurora（`pop-agent` の報告） |
 | `contract_versions` | 契約、メジャー、作り手が今作るメジャー、受け手の最も古いメジャー | Aurora |
 | `shared_bundles` | 種類、`bundle_seq`、内容のハッシュ、`t_canary`、`t_all`、承認者 2 人 | Aurora と束の保管 |

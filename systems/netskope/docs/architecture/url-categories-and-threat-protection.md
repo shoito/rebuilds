@@ -362,7 +362,7 @@ roadmap の [E8](../roadmap.md) に足す候補。
 | --- | --- | --- |
 | `url_categories` | `category_id`（`cat.*`）、組、名前、廃止の印、写し先の `category_id`、バージョンの番号 | Aurora（全テナント共通） |
 | `provider_category_mappings` | 提供者、提供者の分類の ID、`category_id`、有効の開始 | Aurora（全テナント共通） |
-| `category_bundles`・`threat_bundles` | 束の ID（内容のハッシュ）、種類（全体・差分）、元の束の ID、項目の数、署名の鍵の種類（人・`threat-fastpath`）、公開の時刻、承認者 | Aurora（全テナント共通） |
+| `category_bundles`・`threat_bundles`（データモデルでは共通の束の `shared_bundles` の `bundle_kind` の行。[data-model.md](data-model.md) の 7 節の N7） | 束の ID（内容のハッシュ）、種類（全体・差分）、元の束の ID、項目の数、署名の鍵の種類（人・`threat-fastpath`）、公開の時刻、承認者 | Aurora（全テナント共通） |
 | `threat_fastpath_holds` | 項目、当たったガードレール、供給、判断（承認・却下）、判断者 | Aurora（全テナント共通） |
 | `tenant_custom_categories` | `tenant_id`、ID、名前、含める分類、含める URL の一覧、除く URL の一覧 | Aurora（RLS）。ポリシーの束に入る |
 | `tenant_threat_exceptions`・`tenant_hash_allowlist` | `tenant_id`、名前または SHA-256、理由、作った管理者、期限 | Aurora（RLS）。ポリシーの束に入る |

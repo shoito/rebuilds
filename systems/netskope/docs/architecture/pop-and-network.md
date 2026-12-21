@@ -328,7 +328,7 @@ sequenceDiagram
 | 表 | 主な列 |
 | --- | --- |
 | `pops` | `pop_id`（`tokyo`・`osaka`）、`ingress_prefix`、`state`（`ok`・`degraded`・`draining`・`down`）、`updated_at` |
-| `pop_nodes` | `pop_id`、`node_id`、`state`（DT-POP-2）、`egress_port_range`、`image_version`、`updated_at` |
+| `pop_machines`（security の `pop_machines`、delivery の `machine_images` と 1 つの表にした。[data-model.md](data-model.md) の 7 節の N4） | `pop_id`、`machine_id`、`serving_state`（DT-POP-2）、`egress_port_slot`、A と B の区画のイメージ、`updated_at` |
 | `egress_ip_pools` | `pop_id`、`ip`、`kind`（`shared`・`dedicated`）、`tenant_id`（専用のときだけ。`ip` で一意） |
 | `egress_ip_notices` | `tenant_id`、`change`、`effective_at`（30 日前の知らせ） |
 | `bgp_changes` | `change_id`、`diff`、`roa_checked`、`approved_by`（2 人）、`applied_at` |

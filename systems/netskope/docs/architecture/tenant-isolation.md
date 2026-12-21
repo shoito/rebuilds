@@ -309,8 +309,8 @@ roadmap の E13 の `tenant-context-type`・`per-tenant-resource-limits`・`cana
 | --- | --- |
 | Aurora `tenant_office_ranges` | `tenant_id`、`cidr`（全テナントで重ならない除外の制約）、`label`、`added_by` |
 | Aurora `tenant_contracts` | `tenant_id`、`contracted_users`（重み `w`）、`effective_from` |
-| Aurora `tenant_data_keys` | `tenant_id`、`generation`、`wrapped_by_kms`、`kms_key_arn`、`created_at`、`retired_at` |
-| Aurora `pop_wrapped_keys` | `tenant_id`、`generation`、`pop_id`、`wrapped_by_pop_hsm`、`pop_hsm_key_label` |
+| Aurora `tenant_keys`（旧 `tenant_data_keys`。dlp の `tenant_edm_keys` と 1 つの表。[data-model.md](data-model.md) の 7 節の N10） | `tenant_id`、`key_kind`、`generation`、`wrapped_by_kms`、`kms_key_arn`、`created_at`、`retired_at` |
+| Aurora `pop_wrapped_keys` | `tenant_id`、`key_kind`、`generation`、`pop_id`、`wrapped_by_pop_hsm`、`pop_hsm_key_label` |
 | Aurora `canary_tenants` | `tenant_id`、役割（`a`・`b`）、確かめの URL |
 | 束 テナントの資源の設定 | `tenant_id`、`contracted_users`、端末ごとの上限 |
 | イベントに足す項目 | `tenant_evidence_conflict`、上限で拒んだ理由のコード |

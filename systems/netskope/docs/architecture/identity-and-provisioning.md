@@ -358,10 +358,10 @@ sequenceDiagram
 | `group_members` | `tenant_id`、`group_id`、`user_ref` |
 | `scim_tokens` | `tenant_id`、`token_id`、`token_hash`、`created_by`、`expires_at`、`revoked_at` |
 | `identity_deltas` | `tenant_id`、`id_seq`、`kind`（`delta`・`snapshot`）、`content_hash`、`signed_at`、`size_bytes` |
-| `identity_delta_applied` | `pop_id`、`tenant_id`、`id_seq`、`applied_at` |
+| `identity_delta_applied`（データモデルでは `pop_bundle_status` の `bundle_kind = identity` の行。[data-model.md](data-model.md) の 7 節の N9） | `machine_id`、`tenant_id`、`id_seq`、報告の時刻 |
 | `deprovision_holds` | `tenant_id`、`hold_id`、`user_refs`、`window_start`、`status`（`held`・`confirmed`・`cancelled`・`auto_applied`）、`decided_by` |
-| `devices` | `tenant_id`、`device_id`、`user_ref`、`state`（`enrolling`・`active`・`expired`・`revoked`）、`key_protection`（`tpm`・`secure_enclave`・`software`）、`public_key_hash`、`revoked_reason` |
+| `devices`（steering-and-client の足す列と 1 つの表。[data-model.md](data-model.md) の 7 節の N2） | `tenant_id`、`device_id`、`user_ref`、`state`（`enrolling`・`active`・`expired`・`revoked`）、`key_protection`（`tpm`・`secure_enclave`・`software`）、`public_key_hash`、`revoked_reason` |
 | `device_certificates` | `tenant_id`、`device_id`、`serial`、`not_before`、`not_after`、`issuer_ca_id` |
 | `device_issuing_cas` | `tenant_id`、`ca_id`、`kms_key_arn`、`state`、`not_after` |
 | `enrollment_codes` | `tenant_id`、`code_hash`、`user_ref`、`expires_at`、`used_at` |
-| `break_glass_credentials` | `tenant_id`、`credential_id`、`admin_ref`、`approved_by`、`created_at` |
+| `break_glass_credentials` | `tenant_id`、`credential_id`、`admin_id`、`approved_by`、`created_at` |

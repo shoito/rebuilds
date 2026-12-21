@@ -30,7 +30,7 @@ date: 2026-12-21
 
 ### 封筒
 
-- どのイベントも次を持つ：`event_id`（PoP で作る UUIDv7）、`tenant_id`、`event_type`、`schema_version`、`pop_id`、`node_id`、`spool_seq`（`node_id` と `tenant_id` ごとの連番）、`occurred_at`、`bundle_id`（判定に使ったポリシーの束）、`id_seq`（ID の層。[ADR-0053](0053-scim-intake-and-identity-delta.md)）、`redaction_rules_version`。
+- どのイベントも次を持つ：`event_id`（PoP で作る UUIDv7）、`tenant_id`、`event_type`、`schema_version`、`pop_id`、`machine_id`、`spool_seq`（`machine_id` と `tenant_id` ごとの連番）、`occurred_at`、`bundle_id`（判定に使ったポリシーの束）、`id_seq`（ID の層。[ADR-0053](0053-scim-intake-and-identity-delta.md)）、`redaction_rules_version`。
 - `event_id` は少なくとも 1 回の配送での重複を除く鍵、`spool_seq` は欠けを見つける番号である。
 
 ### 伏せ方
@@ -55,7 +55,7 @@ date: 2026-12-21
 
 ### 件数の記録と照らし合わせ
 
-- `log-spool` は 1 分ごとに、`(node_id, tenant_id, event_type)` ごとの書いた数・捨てた数・`spool_seq` の範囲を **件数の記録**（`spool_manifest`）として書き、イベントと同じ流れで送る。件数の記録は捨てる対象にしない。
+- `log-spool` は 1 分ごとに、`(machine_id, tenant_id, event_type)` ごとの書いた数・捨てた数・`spool_seq` の範囲を **件数の記録**（`spool_manifest`）として書き、イベントと同じ流れで送る。件数の記録は捨てる対象にしない。
 - 保管の側の照らし合わせの Worker は、毎時、件数の記録の合計と保管した数を、`(pop_id, tenant_id, event_type, 時間の窓)` ごとに比べる。差は「欠け」（捨てた数を除く）と「重複の除き残り」に分けて数える。
 - 2 を選ばないのは、末尾の欠け（最後の番号の後が届かない）と、PoP の機械ごと失われた分を見つけられないためである。3 を選ばないのは、計測は抜き取りと集約の誤差を持ち、0.01% の判定に使えないためである。
 

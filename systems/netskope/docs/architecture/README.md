@@ -1,6 +1,6 @@
 # Architecture: Netskope
 
-全体像と横断的な方針。領域ごとの設計は、同じディレクトリに領域ごとのファイルとして置く（一覧は 7 節）。データモデルの正本は `data-model.md`（工程 4 で作る）、品質の戦略は [quality.md](../quality.md)、Epic と Story は [roadmap.md](../roadmap.md)、SLO と運用は [runbooks/](../runbooks/README.md) にある。
+全体像と横断的な方針。領域ごとの設計は、同じディレクトリに領域ごとのファイルとして置く（一覧は 7 節）。データモデルの正本は [data-model.md](data-model.md)、品質の戦略は [quality.md](../quality.md)、Epic と Story は [roadmap.md](../roadmap.md)、SLO と運用は [runbooks/](../runbooks/README.md) にある。
 
 この題材は、2 つの面に分かれる。**データプレーン**は東京と大阪の PoP で社員の通信を受けて調べる部分、**制御の面**は AWS 東京で管理の画面・ポリシー・ID・ログを持つ部分である。データプレーンは、制御の面が止まっても動き続ける（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。
 
@@ -318,7 +318,7 @@ sequenceDiagram
 
 ## 5. 主な決定
 
-どれも `proposed`（2026-12-21。人の承認を待つ）。0001〜0013 は最初の設計の起票で、下の表に置く。領域ごとの ADR（0014〜0078）は 7 節の番号の範囲で起票し、一覧は [decisions/README.md](../decisions/README.md) にある。範囲の空きは 0036（policy-model-and-engine）と 0052（dlp）で、次にその領域で起票するときに使う。
+どれも `proposed`（2026-12-21。人の承認を待つ）。0001〜0013 は最初の設計の起票で、下の表に置く。領域ごとの ADR（0014〜0078）は 7 節の番号の範囲で起票し、一覧は [decisions/README.md](../decisions/README.md) にある。範囲の空きは 0052（dlp）で、次にその領域で起票するときに使う。0036 はデータモデルの工程で使った（[ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。
 
 | ADR | 決定 |
 | --- | --- |
@@ -404,10 +404,10 @@ sequenceDiagram
 | [capacity.md](capacity.md) | 負荷のモデル（朝の山、大きな更新の配布、攻撃の通信）、PoP の部品ごとの必要量、費用のモデルと単価、負荷の試験 | 0073 | Ops | E16 |
 | [infrastructure.md](infrastructure.md) | 制御の面の AWS のアカウントと網、PoP と AWS の専用線、束の署名の境界のアカウント、DR（大阪）、段階を上げる基準、海外の PoP（法務の L4・L6） | 0074–0076 | Ops、セキュリティ | E1、E16 |
 | [delivery.md](delivery.md) | CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、束の公開の手順、クライアントの段階の配布、制御の面のデプロイ、フラグ | 0077–0078 | QA、Ops | E1、E16 |
-| `data-model.md`・`data-model/` | データモデルの正本（工程 4） | なし（各領域の ADR を参照する） | QA | 全 Epic |
+| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本（工程 4）。規約、表の目録、ER 図、主な道筋、横断の不変条件、Aurora の外の置き場所 | なし（各領域の ADR を参照する。0036 は policy-model-and-engine の範囲で起票した） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録（工程 3 から） | なし | なし | なし |
 
-- 範囲の空きは 5 節に書いた（0036、0052）。次に採番する ADR は、各領域の範囲の空いた番号か、範囲を広げた後の番号である。
+- 範囲の空きは 5 節に書いた（0052）。次に採番する ADR は、各領域の範囲の空いた番号か、範囲を広げた後の番号である。
 - 範囲を決めたときに、`decisions/` に 0014 以降の番号がないことを確かめた（2026-12-21）。
 
 ## 8. Epic

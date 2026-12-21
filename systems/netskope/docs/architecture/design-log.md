@@ -111,3 +111,42 @@ ADR と食い違うもの、統合で揃えたが承認が要るものは、[doc
 - `support_grants`（admin-console-and-policy-lifecycle）と `support_access_grants`（event-logs-alerts-and-siem）：同じサポートの許可か、範囲（ポリシーの戻しとログの参照）で分けるか。
 - `pop_nodes`（pop-and-network）、`pop_machines`（security）、`machine_images`（delivery）：PoP の機械の表の分け方と名前。
 - `tenant_group_numbers`（policy-model-and-engine）と `groups.bundle_group_index`（identity-and-provisioning）：束の組の番号の持ち場所。
+
+## 2026-12-21：データモデル
+
+工程 4 で [data-model.md](data-model.md) と [data-model/](data-model/) の 13 のファイルを作った。制御の面の Aurora の 91 表、署名の境界の記録 3、ログの保管のデータの組、PoP と端末の手元の状態を書いた。どれも Dev（テックリード）の承認を待つ草案である。
+
+### 決めたこと
+
+- 規約：ID は UUIDv7（共通の目録だけ `cat.<slug>`・`app.<slug>`、PoP と機械は `tokyo`・`<pop>-n01` の形）、テナントの表は `tenant_id` を先頭にした複合キーと FORCE RLS、時刻は `timestamptz`（日の単位は日本時間）、ソフトデリートを一般に使わない（例外は `users.deleted_at`）、お金は `cost_reviews` の USD だけ。
+- 束の連番の正本は署名の境界の `bundle_seq_counters`（束の種類とテナントごと）。Aurora の連番は写し（data-model.md の 3.4 節）。
+- テナントの設定（障害の時の型と上書き、復号しない指定、クライアントの例外、伏せ方）はポリシーのバージョンの `content.settings` の節で、表にしない（ADR-0037 のとおり）。
+- 規則が参照するテナントの部品（DLP のプロファイルなど）は表で編集し、`compiled` で写しをバージョンの内容に入れる。新しい [ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md)（policy-model-and-engine の範囲の空き）。
+- 領域の文書になかった表を足した：`tenants`、`tenant_idp_connections`、`tenant_admins`、`mdm_connections`、`outbox`、境界の `admin_role_replicas`・`bundle_signing_records`。
+
+### 名前を揃えたもの
+
+| 前の名前（文書） | 揃えた名前 | 直した文書 |
+| --- | --- | --- |
+| `policy_versions`（policy-model-and-engine と admin-console-and-policy-lifecycle） | 1 つの `policy_versions` | data-model だけ（列を合わせた） |
+| `devices`（identity-and-provisioning と steering-and-client の足す列）、`last_pop` | 1 つの `devices`、`last_pop_id` | [identity-and-provisioning.md](identity-and-provisioning.md)、[steering-and-client.md](steering-and-client.md) |
+| `support_grants`（admin-console-and-policy-lifecycle）と `support_access_grants`（event-logs-alerts-and-siem）、`hash_prev` | `support_grants`（`scopes`：`settings_read`・`event_search`・`rollback`）、`prev_hash` | [admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md)、[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) |
+| `pop_nodes`（pop-and-network）、`pop_machines`（security）、`machine_images`（delivery）、`node_id`、`pop` の列 | `pop_machines`（`serving_state` と `lifecycle_state`）、`machine_id`、`pop_id` | [pop-and-network.md](pop-and-network.md)、[security.md](security.md)、[delivery.md](delivery.md)、[availability-and-failure-modes.md](availability-and-failure-modes.md)、[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md)、[policy-model-and-engine.md](policy-model-and-engine.md)、[ADR-0056](../decisions/0056-event-envelope-spool-and-count-reconciliation.md) |
+| `tenant_group_numbers`（policy-model-and-engine） | `groups.bundle_group_index` | [policy-model-and-engine.md](policy-model-and-engine.md) |
+| `category_bundles`・`threat_bundles`（url-categories-and-threat-protection）、`shared_bundles`（delivery） | `shared_bundles`（`bundle_kind`） | [url-categories-and-threat-protection.md](url-categories-and-threat-protection.md) |
+| `failure_profiles`・`failure_overrides`、`tenant_tls_bypass`、`redaction_rules` | `policy_versions.content.settings` の節 | [availability-and-failure-modes.md](availability-and-failure-modes.md)、[tls-interception.md](tls-interception.md)、[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) |
+| `identity_delta_applied`（identity-and-provisioning） | `pop_bundle_status`（`bundle_kind = identity`） | [identity-and-provisioning.md](identity-and-provisioning.md) |
+| `tenant_data_keys`（tenant-isolation）と `tenant_edm_keys`（dlp） | `tenant_keys`（`key_kind`）。`pop_wrapped_keys` に `key_kind` | [tenant-isolation.md](tenant-isolation.md)、[dlp.md](dlp.md) |
+| break-glass の `admin_ref` | `admin_id` | [identity-and-provisioning.md](identity-and-provisioning.md) |
+| infrastructure の `log-archive` の署名の記録 | 境界の `bundle_signing_records` の写し | [infrastructure.md](infrastructure.md) |
+
+### 値の確かめ
+
+表の保持と上限を ADR と照らした（ADR-0011 の保持、ADR-0057 の書き出しの束 7 日、ADR-0008 の一致の文脈 30 日と写し 24 時間、ADR-0051 の例外の上限と期限、ADR-0059 の 72 時間と 30 日、ADR-0039 の `tenant_owner` 2〜5 人、ADR-0012 の break-glass 2 人、ADR-0015 の目印 3 つ、ADR-0021 の 30 日前の知らせ、ADR-0054 の 7 日、ADR-0067 の 30 日、DT-LOG-002 の最短 7 日）。データモデルの値で ADR と違うものはなかった。
+
+### 判断に回したもの
+
+- DOC-052：ID の差分の中身（ADR-0053）に端末の状態の上書き（ADR-0017）を入れるか。
+- DOC-053：PoP が使うテナントの鍵（完全一致、Cookie、ログの HMAC）を ADR-0062 の形で配るか。完全一致の鍵が鍵の台帳にない。
+- PM-068：SCIM で取り込まない管理者を持つか。
+- 持ち越し（data-model.md の 9 節）：署名の境界と `watch` の記録の器、テナントの解約の後の消し方、`alerts` の量、当たらない率をテナントごとに持つか。

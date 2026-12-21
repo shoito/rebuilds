@@ -344,11 +344,11 @@ sequenceDiagram
 
 | 表・置き場所 | 主な列 |
 | --- | --- |
-| イベント（保管。列の形） | `event_id`、`tenant_id`、`event_type`、`schema_version`、`pop_id`、`node_id`、`spool_seq`、`occurred_at`、`bundle_id`、`id_seq`、`redaction_rules_version`、`user_ref`、`device_id`、種類ごとの項目（ADR-0011） |
-| `spool_manifest`（MSK と保管） | `node_id`、`tenant_id`、`event_type`、`minute`、`written`、`dropped`、`seq_from`、`seq_to` |
+| イベント（保管。列の形） | `event_id`、`tenant_id`、`event_type`、`schema_version`、`pop_id`、`machine_id`、`spool_seq`、`occurred_at`、`bundle_id`、`id_seq`、`redaction_rules_version`、`user_ref`、`device_id`、種類ごとの項目（ADR-0011） |
+| `spool_manifest`（MSK と保管） | `machine_id`、`tenant_id`、`event_type`、`minute`、`written`、`dropped`、`seq_from`、`seq_to` |
 | `log_reconciliation` | `pop_id`、`tenant_id`、`event_type`、`window_start`、`written`、`dropped`、`stored`、`duplicates_removed`、`missing` |
 | `log_gaps` | `tenant_id`、`pop_id`、`event_type`、`from`、`to`、`dropped_count`、`reason` |
-| `redaction_rules` | `tenant_id`、`version`、`rules`（項目と動作）、`published_at` |
+| `redaction_rules`（データモデルではポリシーのバージョンの `content.settings.redaction` の節。表にしない。`redaction_rules_version` は伏せ方を当てた `active` のバージョンの `version_no`。[data-model.md](data-model.md) の 7 節の N8） | `tenant_id`、`version`、`rules`（項目と動作）、`published_at` |
 | `retention_settings` | `tenant_id`、`event_type`、`searchable_days`、`archive_days`、`changed_by`、`changed_at` |
 | `log_deletions` | `tenant_id`、`event_type`、`day`、`deleted_at`、`rule`（DT-LOG-002 の行） |
 | `export_batches` | `tenant_id`、`event_type`、`minute`、`seq`、`object_key`、`event_count`、`expires_at` |
@@ -356,5 +356,5 @@ sequenceDiagram
 | `siem_cursors` | `destination_id`、`batch_seq`、`line`、`last_success_at`、`first_failure_at` |
 | `alert_rules` | `tenant_id`、`alert_rule_id`、`event_type`、`conditions`、`severity`、`notify_channels` |
 | `alerts` | `tenant_id`、`alert_id`、`alert_rule_id`、`user_ref`、`app_id`、`state`、`count`、`first_at`、`last_at`、`decided_by`、`reason` |
-| `support_access_grants` | `tenant_id`、`grant_id`、`case_id`、`event_types`、`range_from`、`range_to`、`expires_at`、`granted_by`、`revoked_at` |
-| `support_access_log` | `tenant_id`、`grant_id`、`operator_ref`、`case_id`、`query_fields`、`range`、`result_count`、`at`、`hash_prev` |
+| `support_grants`（admin-console-and-policy-lifecycle の `support_grants` と 1 つの表。[data-model.md](data-model.md) の 7 節の N3） | `tenant_id`、`grant_id`、`case_id`、`scopes`（`event_search` を含む）、`event_types`、`range_from`、`range_to`、`expires_at`、`granted_by`、`revoked_at` |
+| `support_access_log` | `tenant_id`、`grant_id`、`operator_ref`、`case_id`、`query_fields`、`range`、`result_count`、`at`、`prev_hash` |

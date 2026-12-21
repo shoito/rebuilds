@@ -334,7 +334,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 | `dlp_edm_sources` | `tenant_id`、ID、列の定義（名前、型）、行の数、索引の束の ID、上げた管理者、上げた時刻 | Aurora（RLS）。索引の本体は S3（暗号化）と PoP |
 | `dlp_fingerprint_sets` | `tenant_id`、ID、文書の数、指紋の数、索引の束の ID | 同上 |
 | `dlp_index_bundles` | `tenant_id`、束の ID、種類、大きさ、署名、配布の状態 | Aurora（RLS） |
-| `tenant_edm_keys` | `tenant_id`、包んだ鍵、KMS の鍵の ID、作った時刻、交換の世代 | Aurora（RLS）。値は KMS で包む |
+| `tenant_edm_keys`（データモデルでは `tenant_keys` の `key_kind = edm_hmac` の行。[data-model.md](data-model.md) の 7 節の N10） | `tenant_id`、包んだ鍵、KMS の鍵の ID、作った時刻、交換の世代 | Aurora（RLS）。値は KMS で包む |
 | `dlp_exceptions` | `tenant_id`、種類（ファイル・値の除外）、SHA-256 または HMAC、規則・プロファイル、理由、作った管理者、期限 | Aurora（RLS）。ポリシーの束に入る |
 | `dlp_fp_reports` | `tenant_id`、`user_ref`、規則、プロファイル、ファイル名、SHA-256、一致の種類と数、状態 | Aurora（RLS） |
 | `dlp_match_snippets` | `tenant_id`、インシデントの ID、伏せた文脈（テナントの鍵で暗号化）、期限（30 日） | 制御の面（日本）。テナントが有効にしたときだけ |

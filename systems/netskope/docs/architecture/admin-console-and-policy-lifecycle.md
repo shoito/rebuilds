@@ -270,6 +270,6 @@ gantt
 | `policy_version_transitions` | `tenant_id`、`version_no`、前と後の状態、操作者、再認証の応答の ID、時刻 | Aurora |
 | `admin_role_bindings` | `tenant_id`、`admin_id`、`role`、付けた人、時刻 | Aurora と署名の境界の写し |
 | `admin_audit_log` | `tenant_id`、`seq`、時刻、`actor_type`、操作者、操作、対象、前後の値、理由、`prev_hash`、`hash` | Aurora（append だけ）と S3 の長期の保管 |
-| `support_grants` | `tenant_id`、範囲、期限、出した人、取り消しの時刻 | Aurora |
+| `support_grants` | `tenant_id`、範囲（`scopes`：`settings_read`・`event_search`・`rollback`）、期限、出した人、取り消しの時刻。event-logs-alerts-and-siem のログの参照の許可と 1 つの表（[data-model.md](data-model.md) の 7 節の N3） | Aurora |
 | `shadow_diff_minutely` | `tenant_id`、`pop`、分、今と影の規則、今と影の動作、段、件数 | ログの保管（Datadog の形） |
 | `employee_notice_versions` | `tenant_id`、`notice_version`、記録する項目の一覧、元の `version_no` | Aurora |

@@ -338,9 +338,9 @@ gantt
 | --- | --- | --- |
 | `policy_versions` | `tenant_id`、`version_no`、`content`（規則の一覧と設定）、`content_hash`、状態（ADR-0037） | Aurora |
 | `policy_bundles` | `tenant_id`、`bundle_seq`、`bundle_id`（内容のハッシュ）、`version_no`、段階・影のバージョン、`format_version`、大きさ、署名の根拠の種類 | Aurora と S3（本体） |
-| `bundle_seq_counters` | `tenant_id`、最後の `bundle_seq`、最後の `content_hash` | 署名の境界の中 |
-| `pop_bundle_status` | `pop`、`machine_id`、`tenant_id`、`bundle_id`、`bundle_seq`、報告の時刻 | Aurora（または時系列の保管） |
-| `tenant_group_numbers` | `tenant_id`、`group_id`、組の番号 | Aurora（ADR-0053 と共有） |
+| `bundle_seq_counters` | `bundle_kind`、`tenant_id`、最後の `bundle_seq`、最後の `content_hash` | 署名の境界の中 |
+| `pop_bundle_status` | `machine_id`、`bundle_kind`、`tenant_id`、`bundle_id`、`bundle_seq`、報告の時刻 | Aurora（または時系列の保管） |
+| `groups.bundle_group_index` | `tenant_id`、`group_id`、組の番号（`tenant_group_numbers` の表は持たず、identity-and-provisioning の `groups` の列にした。[data-model.md](data-model.md) の 7 節の N6） | Aurora（ADR-0053 と共有） |
 
 **README.md の 1.4 節（本家との意図した違い）の候補**（統合で反映した）
 

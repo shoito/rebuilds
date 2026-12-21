@@ -369,7 +369,7 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 | --- | --- |
 | Aurora `tenant_cas` | `tenant_id`、`generation`、`method`（`brand_root`・`csr`）、`state`（DT-TLS-4）、`hsm_key_label`、`csr_pem`、`cert_pem`、`chain_pem`、`not_after`、`approved_by`（2 人）、`state_changed_at` |
 | Aurora `tenant_trusted_cas` | `tenant_id`、`cert_pem`、`crl_url`、`added_by`、`added_at` |
-| Aurora `tenant_tls_bypass` | `tenant_id`、種類（名前、宛先、分類）、値、`added_by` |
+| `tenant_tls_bypass`（データモデルではポリシーのバージョンの `content.settings.tls_bypass` の節。表にしない。[data-model.md](data-model.md) の 7 節の N8） | `tenant_id`、種類（名前、宛先、分類）、値、`added_by` |
 | 束 `trust bundle` | バージョン、根の一覧、失効の集合（発行者、番号）、ECH の外側の名前の一覧、互換のための復号しない一覧、署名 |
 | HSM の記録の照らし合わせ | `pop_id`、日付、`tenant_id`、署名の数（HSM と `pop-keyservice`）、取り出しの試みの数、食い違い |
 

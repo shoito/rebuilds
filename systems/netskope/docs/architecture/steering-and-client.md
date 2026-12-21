@@ -352,6 +352,6 @@ sequenceDiagram
 | --- | --- |
 | `client_configs` | `tenant_id`、`portal_window_minutes`、`update_channel`（`stable`・`early`）、`pinned_version`、`version` |
 | `office_markers` | `tenant_id`、`marker_id`、`kind`（`dns`・`https`）、`name`、`expected_ip_ranges`、`spki_sha256`（最大 3 つ） |
-| `devices`（足す列） | `client_version`、`last_seen_at`、`last_pop`、`posture_reported_at`、`posture_mdm_checked_at` |
+| `devices`（足す列） | `client_version`、`last_seen_at`、`last_pop_id`、`posture_reported_at`、`posture_mdm_checked_at` |
 | `device_posture_overrides` | `tenant_id`、`device_id`、`attribute`、`value`（`unknown`）、`reason`（`mdm_mismatch`）、`created_at` |
 | `client_releases` | `version`、`channel`、`stage`、`signed_at`、`halted_at`、`halt_reason` |

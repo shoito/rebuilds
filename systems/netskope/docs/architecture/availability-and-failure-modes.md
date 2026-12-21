@@ -345,7 +345,7 @@ NFR-004 のデータプレーン 月間 99.99% は、30 日で約 259 秒の失�
 
 | 表 | 主な列 |
 | --- | --- |
-| `failure_profiles` | `tenant_id`、`profile`（`balanced`・`availability_first`・`security_first`）、`version`、`updated_by`、`updated_at` |
-| `failure_overrides` | `tenant_id`、`row_id`（F01〜F21）、`device_group`（null 可）、`location`（null 可）、`outcome`、`version`。`(tenant_id, row_id, device_group, location)` で一意 |
-| `breaker_events` | `pop_id`、`node_id`、`component`、`from_state`、`to_state`、`at`、`skipped_count`（運用の計測。テナントの ID を持たない） |
+| `failure_profiles`（データモデルではポリシーのバージョンの `content.settings.failure` の節。表にしない。[data-model.md](data-model.md) の 7 節の N8） | `tenant_id`、`profile`（`balanced`・`availability_first`・`security_first`）、`version`、`updated_by`、`updated_at` |
+| `failure_overrides`（同じく `content.settings.failure` の `overrides`） | `tenant_id`、`row_id`（F01〜F21）、`device_group`（null 可）、`location`（null 可）、`outcome`、`version`。`(tenant_id, row_id, device_group, location)` で一意 |
+| `breaker_events` | `pop_id`、`machine_id`、`component`、`from_state`、`to_state`、`at`、`skipped_count`（運用の計測。テナントの ID を持たない） |
 | イベント（足す項目） | `inspection_skipped`、`skip_reason`、`failure_profile`（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md) の取引の項目に足す） |

@@ -340,7 +340,7 @@ roadmap の E1 の `aws-accounts-and-network`・`bundle-signing-boundary`、E2 �
 | 表・置き場所 | 主な列 |
 | --- | --- |
 | Aurora `log_ingest_positions` | `pop_id`、時間の窓、S3 に書き終えた最後のイベントの位置、`updated_at` |
-| `log-archive` 署名の記録 | `bundle_id`（内容のハッシュ）、種類（ポリシー・目録・分類・信頼の一覧）、`tenant_id`（ポリシーだけ）、`bundle_seq`、署名の鍵の ID、`signed_at`（表の正本は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) の側） |
+| `log-archive` 署名の記録（データモデルでは署名の境界の `bundle_signing_records` の写し。[data-model.md](data-model.md) の 7 節の N5） | `bundle_id`（内容のハッシュ）、種類（ポリシー・目録・分類・信頼の一覧）、`tenant_id`（ポリシーだけ）、`bundle_seq`、署名の鍵の ID、`signed_at`（表の正本は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) の側） |
 
 ## 未決の問い（intent へ）
 

@@ -117,6 +117,7 @@
 | netskope | [ADR-0033](../systems/netskope/docs/decisions/0033-policy-bundle-layout-and-rule-bitsets.md) | 束を、軸の値ごとの規則のビット集合で組む | 2026-12-21 |
 | netskope | [ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md) | テナントの束を管理者の再認証で署名し、連番で巻き戻しを止める | 2026-12-21 |
 | netskope | [ADR-0035](../systems/netskope/docs/decisions/0035-unknown-values-and-unknown-user-rules.md) | 分からない値を明示の値にし、不明の利用者を別の一覧で判定する | 2026-12-21 |
+| netskope | [ADR-0036](../systems/netskope/docs/decisions/0036-policy-version-content-snapshots-referenced-objects.md) | ポリシーのバージョンの内容に、規則が参照するテナントの部品の写しを入れる | 2026-12-21 |
 | netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) | ポリシーのバージョンを 1 本の列で進め、段階の適用と戻しも新しいバージョンにする | 2026-12-21 |
 | netskope | [ADR-0038](../systems/netskope/docs/decisions/0038-shadow-evaluation-on-pop.md) | 影の評価は PoP で見出しの段まで行い、違いを集計で返す | 2026-12-21 |
 | netskope | [ADR-0039](../systems/netskope/docs/decisions/0039-admin-roles-publish-approval-and-audit-chain.md) | 管理者の役割を操作で分け、監査ログをハッシュの鎖で残す | 2026-12-21 |
@@ -350,6 +351,7 @@
 | PM-065 | Netskope | 海外の事務所の想定の見張りの端末の置き場所と回線（P6 の結論に合わせる）。自宅の回線の見張りの端末の置き方は Ops（P29） | P6 の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-066 | Netskope | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013）（P30） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-067 | Netskope | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか（P31） | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-068 | Netskope | SCIM で取り込まない管理者（委託先など）を持つか。持つなら管理者の連絡先を `users` の外に置くことになり、[security.md](../systems/netskope/docs/architecture/security.md) の 10 節（個人のデータは `users` だけ）と合わない | 持たない（管理者はテナントの IdP の社員で SCIM で取り込む。データモデルは `tenant_admins.user_ref` を NOT NULL にした） | [data-model.md](../systems/netskope/docs/architecture/data-model.md) の 9 節、[tenants-and-admins.md](../systems/netskope/docs/architecture/data-model/tenants-and-admins.md) の 2.3 節 | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -408,6 +410,8 @@
 | DOC-049 | Netskope | [capacity.md](../systems/netskope/docs/architecture/capacity.md) の 5.2 節、[tls-interception.md](../systems/netskope/docs/architecture/tls-interception.md)、[ADR-0029](../systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md) | capacity は `pop-keyservice` への振り分けを名前のハッシュにする前提で HSM の必要量を出し、しない場合は最大で約 2 倍になるとする。tls-interception と ADR-0029 は振り分けの方式を書いていない | Dev | 待ち |
 | DOC-050 | Netskope | [ADR-0028](../systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)、[ADR-0073](../systems/netskope/docs/decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md) | HSM 1 台の要件が、500 件/秒を受けられる（ADR-0028）と、500 件/秒を使用率 60% 以下で受ける（ADR-0073）に分かれている。`tls-mint-poc` の機種の選び方が変わる | Dev | 待ち |
 | DOC-051 | Netskope | [quality.md](../systems/netskope/docs/quality.md) の 2.2.2 節 | 性質と決定表の ID の番号の桁が、領域ごとに 1 桁（DT-FAIL-1）と 3 桁（DT-URL-001）に分かれている。統合では付け直さず、一覧に両方を載せた | QA | 待ち |
+| DOC-052 | Netskope | [ADR-0053](../systems/netskope/docs/decisions/0053-scim-intake-and-identity-delta.md)、[ADR-0017](../systems/netskope/docs/decisions/0017-device-posture-reporting-and-freshness.md)、[steering-and-client.md](../systems/netskope/docs/architecture/steering-and-client.md) の 4.6 節 | ADR-0053 は ID の差分の中身を「利用者の状態、組のビット集合、失効した端末の一覧だけ」とし、ADR-0017 は MDM と食い違った端末の状態の項目を「利用者と組の差分と同じ流れ」で配るとする。データモデルは `device_posture_overrides` を差分の 4 つ目の中身として置いた（[data-model.md](../systems/netskope/docs/architecture/data-model.md) の 10 節の G1） | Dev | 待ち |
+| DOC-053 | Netskope | [ADR-0062](../systems/netskope/docs/decisions/0062-pop-tenant-data-keys-dual-wrap.md)、[ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md)、[security.md](../systems/netskope/docs/architecture/security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、鍵の台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んで束で配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない。データモデルは `tenant_keys`・`pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れるようにした（[data-model.md](../systems/netskope/docs/architecture/data-model.md) の 10 節の G2） | Dev（セキュリティ） | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 
