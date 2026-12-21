@@ -1,0 +1,113 @@
+# Design log: Netskope
+
+設計の工程ごとに決めたことの記録。今の結論は [README.md](README.md) と各領域の文書と ADR にあり、ここはその経緯を残す。新しい記録は末尾に足す。
+
+## 2026-12-21：統合
+
+19 の領域の文書を 5 つに分けて並行で書き、突き合わせた。解いたものと、判断に回したものを残す。ADR はどれも `proposed` のままで、決定の意味が変わる ADR には `2026-12-21 の注記` を足した。
+
+### 解いたもの
+
+| 食い違い | 結論 | 直した文書 |
+| --- | --- | --- |
+| ADR-0013 の表が「本番のポリシーの束」を本システムの 2 人の承認で署名するとし、ADR-0006・runbooks はテナントの管理者が公開するとしていた | 束の種類ごとの根拠に書き分けた：共通の束は 2 人の承認、テナントの束は管理者の IdP の再認証、ID の差分は outbox の確かめ、脅威の情報の速い経路は狭い例外（ADR-0034、ADR-0041、ADR-0053、ADR-0078） | [ADR-0013](../decisions/0013-agent-boundaries.md)、[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)、[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)、[README.md](README.md) の 1.2 節と流れ B、[roadmap.md](../roadmap.md)、[runbooks/README.md](../runbooks/README.md) の 3 節 |
+| README の 1.2 節の図と表に、束の署名の境界がなかった | `bundle-signer`（別のアカウント）を部品として足した | [README.md](README.md) |
+| 束の署名の鍵が 1 つ（ADR-0074）か、種類ごと（ADR-0070）か | 束の種類ごとの鍵（ポリシーと共通の束、ID の差分、`threat-fastpath`）。東京と大阪は同じ鍵の材料 | [ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)、[infrastructure.md](infrastructure.md) |
+| ADR-0074 のアカウントの表に `identity` と `pop-mgmt` がなかった | 足した。署名の経路に `identity-sync` を足した | [ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)、[infrastructure.md](infrastructure.md) の 4.1 節、[security.md](security.md) |
+| 明示のプロキシのテナントの決め方が、事務所の IP（ADR-0007・ADR-0060）とテナントごとの名前（ADR-0055）に分かれていた | `proxy-<tenant>.<brand>.<domain>` の SNI を正にし、名前のない入口（TCP 8080）は事務所の IP で決め、どちらもなければ止める。利用者だけが不明なら認証へ | [ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)、[ADR-0060](../decisions/0060-tenant-context-capability-type.md)、[ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md)、[tenant-isolation.md](tenant-isolation.md)、[steering-and-client.md](steering-and-client.md)、[pop-and-network.md](pop-and-network.md)、[security.md](security.md) |
+| 葉の証明書の有効期間が「7 日」（ADR-0005）と「7 日と送り先の期限の早い方」（ADR-0029） | ADR-0029 に揃えた | [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[runbooks/README.md](../runbooks/README.md) の 2 節 |
+| NFR-002 の計り方が決まっていなかった | PoP が本文の最後のバイトを受けてから本文の段の判定まで | [README.md](README.md) の 3 節、[runbooks/README.md](../runbooks/README.md) の 1 節 |
+| 領域の文書にだけあった障害の行（失効、エンジンの片方の失敗、`policy-eval` の誤り、名前の解決の部品） | DT-FAIL-1 に F18〜F21 として足した。どれも上書きできない。`FailureOutcome` に `remaining_engine_result` を足した | [availability-and-failure-modes.md](availability-and-failure-modes.md)、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)、[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)、[ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md)、[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)、[ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)、[policy-model-and-engine.md](policy-model-and-engine.md)、[security.md](security.md) |
+| ADR-0004 の表が F01〜F11 だけで、ログのあふれは「古いものから捨てる」だけ | 注記で DT-FAIL-1 を正にし、ログは種類の段ごとに捨てる（ADR-0056）と書いた | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) |
+| `on_oversize`・`on_unscannable` が規則のモデルになかった | `dlp.on_oversize`・`dlp.on_unscannable`・`malware.on_oversize` を規則の項目として足した | [policy-model-and-engine.md](policy-model-and-engine.md) の 4.1 節、[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0033](../decisions/0033-policy-bundle-layout-and-rule-bitsets.md)、[ADR-0050](../decisions/0050-text-extraction-worker-and-unscannable.md)、[dlp.md](dlp.md)、[url-categories-and-threat-protection.md](url-categories-and-threat-protection.md) |
+| ADR-0007 に、後の ADR の上限（R_conn × 25%、端末 1,000）と PoP の HSM での鍵の包みがなかった | 注記で ADR-0055・ADR-0061・ADR-0062 を足した | [ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)、[runbooks/README.md](../runbooks/README.md) の 2 節 |
+| ADR-0009 の結果のキャッシュにテナントの分けがなかった | 注記で `(tenant_id, sha256)` の鍵（ADR-0042）を書いた | [ADR-0009](../decisions/0009-inspection-engines-boundary.md) |
+| ADR-0010 の署名が本文の JSON の道で操作を取り出せる書き方だった | 注記で、本文の JSON の道は記録の項目だけ（ADR-0045）と書いた | [ADR-0010](../decisions/0010-saas-app-and-activity-identification.md) |
+| runbooks の DR の専用線の経路が「大阪の PoP から大阪のリージョン」だった | 両方の PoP の専用線から Direct Connect Gateway を経て大阪の Transit Gateway へ（ADR-0074）。切り替えの順序、送り直しの開始の位置、端末の証明書の期限の確かめを足した | [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) |
+| runbooks の PoP の段階が「各段で 30 分」だった | ADR-0077 の R0〜R4（R3 は 25% ずつ 1 組 10 分の比べ、最後に 30 分）、drain の 10 分、自動のロールバックの閾値に揃えた。戻しは A/B の区画 | [runbooks/README.md](../runbooks/README.md) の 3 節、[runbooks/deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
+| 束の戻しを「前の束の ID を公開し直す」と書いていた | 前の中身を新しい連番で署名し直す（連番は前に進む。ADR-0034、ADR-0078） | [runbooks/README.md](../runbooks/README.md)、[runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) |
+| 費用：README は PoP 1 つ 約 3 万・合計 14 万（2.8 USD）、capacity は 3.3 万・14.6 万（2.9 USD） | capacity.md の 8 節の内訳を正にし、README の 2.1 節を揃えた | [README.md](README.md) の 2.1 節、[capacity.md](capacity.md) |
+| README は「最大は平均の 2.3 倍」に大きな更新の配布を含めたが、capacity は 6 万台の配布で約 33 Gbps になり 25 Gbps を超えるとした | README から更新の配布を外し、capacity の値を書いた。扱い（MDM の段階、例外、容量）は PM の判断待ち P30 にした。本システムのクライアントの更新は例外の一覧で PoP を通らない（DT-STEER-1 の 5）ので、食い違いはない | [README.md](README.md) の 2 節、[capacity.md](capacity.md) |
+| 端末の証明書が切れ始めるまでを 3.5 日（有効期間の半分で更新）と置いていた | ADR-0054 の「残り 2 日で更新」から約 2 日に直した | [availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.6 節 |
+| 本家との意図した違いが領域の文書に「足す候補」として残っていた | README の 1.4 節に 18 行を足した（遅れの測り直し、GSLB に届かないとき、CA の取り込み、既定の CA、顧客の HSM、DLP の勝ち方、当たらないときの既定、公開の形、URL の分類、砂場、大きなファイル、点数の式、操作の見分け、完全一致の索引、暗号化したファイル、明示のプロキシの利用者、検索の期間、書き出しの方式） | [README.md](README.md) の 1.4 節と各領域の 3 節 |
+| ADR の番号の範囲に 0036 と 0052 の空き | README の 5 節と 7 節に書いた | [README.md](README.md) |
+| 領域の文書の Story の候補と roadmap の Story が重なっていた（E8・E9・E10） | 領域の文書の分け方で roadmap を置き換えた。`url-category-poc`・`scan-broker`・`top50-activity-signatures` は残した | [roadmap.md](../roadmap.md)、[url-categories-and-threat-protection.md](url-categories-and-threat-protection.md)、[saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md)、[dlp.md](dlp.md) |
+| runbooks の計画の手順の名前の重なり（`tenant-mixup-suspected` と `tenant-mixup`、`catalog-signature-breakage` と `app-signature-drift`） | 既存の名前にまとめた | [runbooks/README.md](../runbooks/README.md) の 4 節 |
+| ADR へのリンクのファイル名の誤り（統合の書き足しの中） | 実際のファイル名に直した | 統合で触った文書 |
+| `legal.*` の鍵の名前 | 領域の文書と ADR に出る 15 の鍵と `legal.employee_notice_*` が、regulatory-compliance-japan.md の 4.2 節の表と一致することを確かめた | [regulatory-compliance-japan.md](regulatory-compliance-japan.md) |
+
+領域の文書の「quality.md・runbooks・data-model への項目」と「Story の候補」は、次のとおり取り込んだ。
+
+- [quality.md](../quality.md)：2.1 節（分けるものの一覧）、2.2 節（契約の互換、検証の PoP、夜間の縮めた負荷）、2.2.1 節 A〜J、2.2.2 節（ID の全一覧と CI の関門）、3 節（誘い 11 件）、4.1 節（心拍の欠けの扱い）、4.2 節（送り先の禁止の範囲の見張り）、5 節（E8・E9・E10・E15 の合否基準）。
+- [runbooks/README.md](../runbooks/README.md)：1 節（心拍の欠け、SLI の注、SLI の候補）、2 節（上限と `ops.*`）、3 節（段、閾値、束の公開、速い経路）、3.1 節（`legal.*` の適用）、4 節（計画の手順 16 本、各手順の中身、アラートの候補）、5 節（定期作業 8 件）。既存の手順 5 本にも項目を足した。新しい手順の文書は作らず、計画に入れた（どれも Story の完了の条件で作る）。
+- [roadmap.md](../roadmap.md)：Story の候補をすべて Epic の表に入れた。
+
+### 判断に回したもの
+
+ADR と食い違うもの、統合で揃えたが承認が要るものは、[docs/open-decisions.md](../../../../docs/open-decisions.md) の 4 節（DOC-044〜051）に載せた。
+
+- DOC-044〜046：ADR-0013 の署名の根拠、明示のプロキシのテナントの決め方、葉の有効期間。統合で揃えた読みを、テックリードが承認する。
+- DOC-047：DT-FAIL-1 の F19・F20 の値（QA とテックリード）。
+- DOC-048：`dlp_index_pending` を DT-FAIL-1 の行にするか（QA とテックリード）。
+- DOC-049：`pop-keyservice` への振り分けを名前のハッシュにするか（HSM の必要量が最大で約 2 倍変わる）。
+- DOC-050：HSM 1 台の要件（500 件/秒を受ける か、使用率 60% 以下で受けるか）。
+- DOC-051：性質と決定表の ID の桁の違い（付け直すか）。
+
+範囲の判断は [intent.md](../intent.md) の「PM の判断待ち」の P8〜P31 と P1 への追記に、法務の問いは L1・L3・L4・L5・L6・L8・L9 の「工程 2 で足した問い」に足した。PM の判断は open-decisions の 3 節の PM-044〜067 に載せた。
+
+### 事実の確認（2026-12-21）
+
+| 項目 | 結果 | 直した文書 |
+| --- | --- | --- |
+| 証明書を固定したアプリ（既定で通り道から外し、管理者が独自のアプリを例外に足せる） | 確かめた（[Certificate Pinned Applications](https://docs.netskope.com/en/certificate-pinned-applications) の本文） | [README.md](README.md) の 1.4 節、[intent.md](../intent.md) の出典 |
+| Cloud Confidence Index（0〜100、5 つの段） | 確かめた。saas-app-catalog の文書と ADR-0044 の「1〜100」を 0〜100 に直した | [saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md)、[ADR-0044](../decisions/0044-app-risk-score-formula.md)、[README.md](README.md) の 1.4 節 |
+| 専用の送り出しの IP | テナントに固有の固定の IP、日本を含む地域ごとのライセンスは確かめた。「データプレーンごとに最低 2 つ」はデータシートの本文になく、**未検証**に直した | [intent.md](../intent.md) の出典、[README.md](README.md) の 1.4 節、[pop-and-network.md](pop-and-network.md) の 3 節、[ADR-0021](../decisions/0021-egress-ip-pools-and-stickiness.md) |
+| 保持の期間（Data Retention） | 既定の期間は確かめた。延長の書き方を直した（Standard Reporting で 1 年、Transaction と Network は延長なし、Advanced Analytics は 7 日〜13 か月） | [event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) の 3 節 |
+| 可用性 99.999%、遅れ 50ms 未満（復号）・10ms 未満（復号しない）、月の 95 パーセンタイル | 検索の結果の要約に記述がある。公式の頁と発表は本文を取り出せず、契約の文書もないので**未検証**のまま。README の 1.4 節を pop-and-network.md の 3 節と同じ書き方に揃えた | [README.md](README.md) の 1.4 節と NFR-004、[pop-and-network.md](pop-and-network.md)、[intent.md](../intent.md) の出典 |
+| NewEdge のデータシート、Client Network Configuration、Steering Configuration | 工程 1 で本文を確かめた値のまま（変更なし） | — |
+| プロキシの実装、CA の鍵の保管、部品ごとの障害の時の振る舞い、QUIC の扱い、クライアントの対象の OS | 公式の資料で確かめられず、**未検証**のまま | — |
+
+### 持ち越し
+
+| 項目 | いつ・どう決めるか |
+| --- | --- |
+| 法務の確認待ち（L1〜L9） | [intent.md](../intent.md)。結論まで、そこに挙げた spec を承認しない |
+| PM の判断待ち（P1〜P31） | [intent.md](../intent.md)、open-decisions の 3 節 |
+| 統合で揃えた読みの承認、表の値（DOC-044〜051） | open-decisions の 4 節。Dev（テックリード）と QA |
+| 本家の SLA の値 | 契約の文書か、本文を取り出せる公式の資料が手に入ったとき |
+| 1 台の能力、HSM の機種、単価、通信の形、URL の分類の質 | `proxy-throughput-poc`、`tls-mint-poc`、`pop-cost-poc`、`traffic-profile-poc`、`url-category-poc` |
+| 計画の手順（runbooks の 4 節） | 「作る Story」の完了の条件。E16 の `runbooks-e16` で揃える |
+
+### データモデルの工程への項目
+
+領域の文書の「data-model への項目」を、工程 4 のためにここに集める。列の正本は各領域の文書にあり、工程 4 で `data-model.md` と `data-model/` に移す。
+
+| 領域 | 表・置き場所 |
+| --- | --- |
+| [steering-and-client.md](steering-and-client.md) | `client_configs`、`office_markers`、`devices`（足す列：`client_version`・`last_seen_at`・`last_pop`・状態の報告の時刻）、`device_posture_overrides`、`client_releases` |
+| [pop-and-network.md](pop-and-network.md) | `pops`、`pop_nodes`、`egress_ip_pools`、`egress_ip_notices`、`bgp_changes` |
+| [inline-proxy.md](inline-proxy.md) | 束の `HandoffContext`、束のテナントの通知の設定、目録の束の互換のための復号しない一覧、取引のイベントに足す項目 |
+| [tls-interception.md](tls-interception.md) | `tenant_cas`、`tenant_trusted_cas`、`tenant_tls_bypass`、束の `trust bundle`、HSM の記録の照らし合わせ |
+| [policy-model-and-engine.md](policy-model-and-engine.md) | `policy_versions`、`policy_bundles`、`bundle_seq_counters`（署名の境界の中）、`pop_bundle_status`、`tenant_group_numbers` |
+| [admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md) | `policy_versions`（共有）、`policy_version_transitions`、`admin_role_bindings`、`admin_audit_log`、`support_grants`、`shadow_diff_minutely`、`employee_notice_versions` |
+| [url-categories-and-threat-protection.md](url-categories-and-threat-protection.md) | `url_categories`、`provider_category_mappings`、`category_bundles`・`threat_bundles`、`threat_fastpath_holds`、`tenant_custom_categories`、`tenant_threat_exceptions`・`tenant_hash_allowlist`、イベント `malware_alert` の列 |
+| [saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md) | `apps`、`app_attributes`、`app_signatures`、`catalog_versions`、`tenant_instances`、`tenant_restriction_settings`、`tenant_app_tags`、`app_miss_rate_hourly`、イベントの列 |
+| [dlp.md](dlp.md) | `dlp_profiles`、`dlp_dictionaries`、`dlp_edm_sources`、`dlp_fingerprint_sets`、`dlp_index_bundles`、`tenant_edm_keys`、`dlp_exceptions`、`dlp_fp_reports`、`dlp_match_snippets`、`async_scan_jobs`、イベント `dlp_incident` の列 |
+| [identity-and-provisioning.md](identity-and-provisioning.md) | `users`、`groups`、`group_members`、`scim_tokens`、`identity_deltas`、`identity_delta_applied`、`deprovision_holds`、`devices`、`device_certificates`、`device_issuing_cas`、`enrollment_codes`、`break_glass_credentials` |
+| [event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) | イベント（保管の列の形）、`spool_manifest`、`log_reconciliation`、`log_gaps`、`redaction_rules`、`retention_settings`、`log_deletions`、`export_batches`、`siem_destinations`、`siem_cursors`、`alert_rules`、`alerts`、`support_access_grants`、`support_access_log` |
+| [tenant-isolation.md](tenant-isolation.md) | `tenant_office_ranges`、`tenant_contracts`、`tenant_data_keys`、`pop_wrapped_keys`、`canary_tenants`、束のテナントの資源の設定、イベントに足す項目 |
+| [availability-and-failure-modes.md](availability-and-failure-modes.md) | `failure_profiles`、`failure_overrides`（`row_id` は F01〜F21）、`breaker_events`、イベントに足す項目 |
+| [regulatory-compliance-japan.md](regulatory-compliance-japan.md) | `legal_config_versions`、`legal_config_changes`、`tenant_legal_attestations`、`legal_requests`、`legal_holds`、`legal_exports` |
+| [security.md](security.md) | `key_inventory`、`operator_jit_grants`、`pop_machines`、`egress_deny_ranges`、`security_incidents` |
+| [observability.md](observability.md) | `canary_results`・`heartbeats`（`watch` のアカウント）、`failure_audit_mismatches` |
+| [capacity.md](capacity.md) | `capacity_reviews`、`cost_reviews` |
+| [infrastructure.md](infrastructure.md) | `log_ingest_positions`、`log-archive` の署名の記録 |
+| [delivery.md](delivery.md) | `pop_releases`、`pop_rollouts`、`machine_images`、`contract_versions`、`shared_bundles` |
+
+工程 4 で名前を揃えるもの（同じものを別の領域が別の名前で書いた候補）：
+
+- `policy_versions`：policy-model-and-engine と admin-console-and-policy-lifecycle の両方が列を書いた。1 つの表にまとめる。
+- `devices`：steering-and-client が足す列と、identity-and-provisioning の表。1 つの表にまとめる。
+- `support_grants`（admin-console-and-policy-lifecycle）と `support_access_grants`（event-logs-alerts-and-siem）：同じサポートの許可か、範囲（ポリシーの戻しとログの参照）で分けるか。
+- `pop_nodes`（pop-and-network）、`pop_machines`（security）、`machine_images`（delivery）：PoP の機械の表の分け方と名前。
+- `tenant_group_numbers`（policy-model-and-engine）と `groups.bundle_group_index`（identity-and-provisioning）：束の組の番号の持ち場所。

@@ -38,7 +38,7 @@ DLP は、Office・PDF・テキスト・圧縮の形式から文字を取り出�
 - 調べられない本文の理由のコードと、どの指定で扱うかは DT-DLP-002 で決める。`oversize`・`too_deep`・`too_many_files`・`expansion_ratio`・`text_limit` は `on_oversize`、`encrypted`・`unsupported_format`・`corrupt` は `on_unscannable`、時間切れと `extract-worker` の誤りは ADR-0004 の表。
 - `on_unscannable` の既定は `on_oversize` と同じ（承認していない送り先へは `block`、承認した会社のインスタンスへは `allow_and_scan_later`）。ただし `encrypted` は後で調べても中身が読めないので、`allow_and_scan_later` を `allow` と `inspection_skipped`（理由 `encrypted`）に読み替える。
 
-規則のモデルに `on_unscannable` の項目が増える。規則のモデルの正本（policy-model-and-engine の領域）に足すことを求める。
+規則のモデルに `on_unscannable` の項目が増える。規則のモデルの正本（policy-model-and-engine の領域）に足すことを求める。統合で `dlp.on_unscannable` として [policy-model-and-engine.md](../architecture/policy-model-and-engine.md) の 4.1 節と [ADR-0006](0006-policy-model-and-compilation.md) に足した（2026-12-21）。
 
 ## Consequences
 

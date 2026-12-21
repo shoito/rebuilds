@@ -42,7 +42,7 @@ PoP での評価：
 
 - 規則は、条件（6 つの軸の組み合わせ。軸ごとに「いずれか」、軸の間は「かつ」）と、動作と、検査の指定からなる。テナントのポリシーは順序つきの一覧で、上から最初に当たった規則が勝つ。最後に既定の規則（テナントが選ぶ。既定は「許して記録」）を置く。
 - 動作：`allow`、`block`、`coach`（注意の画面を出し、利用者が理由を書けば進める）、`alert`（許して警告を残す）。後の Epic で `isolate`（ブラウザの隔離）を足す。
-- 検査の指定：DLP のプロファイル、マルウェアの検査、復号しない（[ADR-0005](0005-tls-interception-and-tenant-ca.md)）。
+- 検査の指定：DLP のプロファイル、マルウェアの検査、復号しない（[ADR-0005](0005-tls-interception-and-tenant-ca.md)）。調べきれない本文の扱い（`dlp.on_oversize`・`dlp.on_unscannable`・`malware.on_oversize`）も規則の値に持つ（[ADR-0008](0008-dlp-inline-and-async-boundary.md)、[ADR-0050](0050-text-extraction-worker-and-unscannable.md)、[ADR-0042](0042-malware-scan-flow-and-buffering.md)。項目の正本は [policy-model-and-engine.md](../architecture/policy-model-and-engine.md) の 4.1 節）。
 - 判定は 2 つの段で行う。
   - **見出しの段**：接続の最初と HTTP の見出しで分かる軸（利用者、端末、送り先、アプリ、操作の多く）。ここで決まれば本文を待たない。
   - **本文の段**：DLP のプロファイルを条件に含む規則が候補に残ったときだけ、本文を調べてから決める（[ADR-0008](0008-dlp-inline-and-async-boundary.md)）。
@@ -51,7 +51,7 @@ PoP での評価：
 ### 翻訳と配布
 
 - `policy-service`（制御の面）は、テナントのポリシーの各バージョンを、PoP 向けの束（`policy bundle`）に翻訳する。束には、送り先の名前の木、アプリと操作の表、組のビット集合、規則の候補の索引が入る。評価は `policy-eval` の純粋な crate（[ADR-0002](0002-data-plane-proxy-in-rust.md)）で行い、制御の面の試しの判定も同じ crate を使う。
-- 束は変えられない（不変）。内容のハッシュを ID にし、`policy-service` の署名の鍵で署名する。PoP の `pop-agent` は署名を確かめてから読み込み、前の束と入れ替える。署名が合わない束は読み込まない（前の正しい束を使い続ける。[ADR-0004](0004-fail-open-and-fail-closed.md)）。
+- 束は変えられない（不変）。内容のハッシュを ID にし、別のアカウントの署名の境界（`bundle-signer`）が署名する（[ADR-0034](0034-bundle-signing-sequence-and-distribution.md)）。PoP の `pop-agent` は署名を確かめてから読み込み、前の束と入れ替える。署名が合わない束は読み込まない（前の正しい束を使い続ける。[ADR-0004](0004-fail-open-and-fail-closed.md)）。
 - 配布は、制御の面からの知らせ（新しい束の ID）と、PoP からの取りに行き（専用線の上の HTTPS）の組み合わせにする。公開から全 PoP での適用まで p99 60 秒（NFR-003）。各 PoP は今の束の ID を報告し、制御の面は全 PoP の適用を管理の画面に見せる。
 - 束に入れるもの：ポリシーの規則、障害の時の型と上書き（[ADR-0004](0004-fail-open-and-fail-closed.md)）、復号しない規則、クライアントの例外の一覧、利用者と組の対応（差分）。アプリの目録と URL の分類は、全テナントで共通の別の束にする（[ADR-0010](0010-saas-app-and-activity-identification.md)）。
 
@@ -61,6 +61,8 @@ PoP での評価：
 - 公開の前に、テナントは**試しの判定**（ある利用者・URL・操作でどの規則に当たるか）と、**影の評価**（新しいバージョンを本番の通信に当て、判定の違いだけを記録する。動作は今のバージョンのまま）を使える。
 - 段階の適用：新しいバージョンを、まず指定した組（例：情報システム部）だけに当て、次に全員に広げられる。
 - 評価の遅れの予算：見出しの段の判定 p99 200µs、プロキシの全体で足す遅れ p99 20ms（NFR-001）。束の大きさの上限は 1 テナント 64 MiB（超えるときは公開を止めて管理者に知らせる）。
+
+> 2026-12-21 の注記：統合で 2 点を改めた。(1) 署名するのは `policy-service` の鍵ではなく、署名の境界の `bundle-signer` である。テナントの束は管理者の再認証の応答を根拠に署名する（ADR-0034、[ADR-0013](0013-agent-boundaries.md) の注記）。(2) 規則の検査の指定に、調べきれない本文の扱いの 3 つの項目を足した（ADR-0050 が求めた `on_unscannable` と、ADR-0042 のマルウェアの検査の `on_oversize`）。
 
 ## Consequences
 

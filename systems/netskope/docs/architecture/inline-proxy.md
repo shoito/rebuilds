@@ -349,7 +349,7 @@ roadmap の E4 の `proxy-throughput-poc`・`proxy-http-core`・`proxy-body-stre
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| NFR-002 の「DLP の内側の検査 p95 500ms」をどこから測るか。この文書は「本文の最後のバイトを受けてから判定まで」と読んだ | QA（[quality.md](../quality.md) の計測の定義）。`proxy-body-streaming` の spec の前 |
+| NFR-002 の「DLP の内側の検査 p95 500ms」をどこから測るか。この文書は「本文の最後のバイトを受けてから判定まで」と読んだ | 統合で README の NFR-002 にこの測り方を書いた（dlp・observability と同じ。2026-12-21）。QA の承認を待つ |
 | `tunnel-gw` と `inline-proxy` を同じ機械に置いたときの CPU の分け方と、1 台の性能 | `proxy-throughput-poc` |
 | 1 つの PoP の同時の接続の数（6 節の 100 万本は見込み） | `traffic-profile-poc` |
 | 止めたときに送り先に残る不完全な本文の扱い（上位の SaaS ごと） | `browser-compat-suite` と saas-app-catalog-and-inline-casb の領域 |

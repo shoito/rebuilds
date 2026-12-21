@@ -168,7 +168,7 @@ sequenceDiagram
 ```
 
 - 見張りの端末の結果は、データプレーンの可用性、PoP の可用性、足す遅れ（利用者の側）、テナントの取り違え、復号しない規則、K1・K3・K5・K6 の測り方になる。
-- 見張りのテナントの規則と試しの送り先の設定も、版と公開の手順を通す（[admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md)）。
+- 見張りのテナントの規則と試しの送り先の設定も、バージョンと公開の手順を通す（[admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md)）。
 
 ### 4.6 ログ、保持、読める人
 

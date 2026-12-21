@@ -65,7 +65,7 @@ intent の守るべき振る舞いのうち、次の 3 つをこの領域が持�
 | QUIC | クライアントが、Windows と macOS の Chrome・Edge・Firefox の QUIC を止め、HTTPS に戻させる | Netskope Community の [A "QUIC" Primer](https://community.netskope.com/next-gen-swg-2/a-quic-primer-to-how-netskope-handles-the-quick-udp-internet-connections-protocol-928)（2026-12-21。2023 年の利用者の投稿で、公式の文書ではない。**未検証**） |
 | 葉の証明書の有効期間、CA の鍵の保管の方式（顧客の HSM の形を除く）、失効の確かめ方、ECH の扱い | 公式の資料で確かめられなかった | **未検証** |
 
-**本家との意図した違い**（[README.md](README.md) の 1.4 節の表に足す項目。統合の工程で反映する）：
+**本家との意図した違い**（[README.md](README.md) の 1.4 節の表に統合で反映した）：
 
 | 項目 | 本家 | 本システム | 理由 |
 | --- | --- | --- | --- |
@@ -342,7 +342,7 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md) の 43 行目は、葉の有効期間を「7 日」と「送り先の証明書から写す」の両方で書いている。[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) は早いほうを取ると読んだ | Dev（テックリード）のレビュー |
+| [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md) の 43 行目は、葉の有効期間を「7 日」と「送り先の証明書から写す」の両方で書いている。[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) は早いほうを取ると読んだ | 統合で ADR-0005 の文言を ADR-0029 の読みに揃えた（2026-12-21）。Dev（テックリード）の承認を待つ |
 | HSM の機種、署名の遅れ、1 つの区画に置ける鍵の数 | `tls-mint-poc` |
 | 顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか | PM（下の「未決の問い」） |
 | ECH の割合が増えたときの扱い（クライアントでの ECH の設定の取り除き） | steering-and-client の領域。`name_unknown` の率を見て |

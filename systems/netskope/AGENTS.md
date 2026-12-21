@@ -4,7 +4,7 @@ Netskope（セキュリティサービスエッジ、SSE）の再構築の設計
 
 ## 最初に読むもの
 
-- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L9）と PM の判断待ち（P1〜P7）
+- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L9）と PM の判断待ち（P1〜P31）
 - [docs/architecture/](docs/architecture/README.md) — 全体像、データプレーンと制御の面、規模の段階、非機能要件、領域の計画
 - [docs/decisions/](docs/decisions/README.md) — ADR。特に 0004（障害の時の開け閉め）、0005（TLS の復号とテナントの CA）、0006（ポリシーの束）、0007（テナントの隔離）、0011（ログの項目と伏せ方）、0013（エージェントの境界）
 - [docs/quality.md](docs/quality.md)・[docs/roadmap.md](docs/roadmap.md)・[docs/runbooks/](docs/runbooks/README.md) — 品質の戦略、Epic と Story、SLO と、PoP の停止・CA の鍵の漏れ・誤った束への対応

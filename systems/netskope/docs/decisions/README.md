@@ -42,7 +42,7 @@ Netskope の再構築に関する決定。リポジトリ共通の決定は [doc
 | [0033](0033-policy-bundle-layout-and-rule-bitsets.md) | 束を、軸の値ごとの規則のビット集合で組む | proposed |
 | [0034](0034-bundle-signing-sequence-and-distribution.md) | テナントの束を管理者の再認証で署名し、連番で巻き戻しを止める | proposed |
 | [0035](0035-unknown-values-and-unknown-user-rules.md) | 分からない値を明示の値にし、不明の利用者を別の一覧で判定する | proposed |
-| [0037](0037-policy-version-lifecycle-and-staged-rollout.md) | ポリシーの版を 1 本の列で進め、段階の適用と戻しも新しい版にする | proposed |
+| [0037](0037-policy-version-lifecycle-and-staged-rollout.md) | ポリシーのバージョンを 1 本の列で進め、段階の適用と戻しも新しいバージョンにする | proposed |
 | [0038](0038-shadow-evaluation-on-pop.md) | 影の評価は PoP で見出しの段まで行い、違いを集計で返す | proposed |
 | [0039](0039-admin-roles-publish-approval-and-audit-chain.md) | 管理者の役割を操作で分け、監査ログをハッシュの鎖で残す | proposed |
 | [0040](0040-url-category-taxonomy-and-bundle.md) | URL の分類を自前の体系で持ち、提供者の分類を写して束にする | proposed |

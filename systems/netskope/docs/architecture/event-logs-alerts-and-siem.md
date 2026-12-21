@@ -59,13 +59,13 @@ intent の守るべき振る舞いのうち、次をこの領域が持つ。
 | --- | --- | --- |
 | イベントの種類 | Application、Page、Network（Private Access、Cloud Firewall）、Endpoint、Transaction のイベントと、Alerts。監査ログは設定の管理の画面にある | [About Skope IT Events & Alerts](https://docs.netskope.com/en/about-events)（2026-12-21） |
 | アラート | 脅威の防御、振る舞いの分析、ポリシーのエンジンで決まる危険な振る舞いの情報 | 同上 |
-| 保持の期間（既定） | Application・Page・Alerts・Endpoint・監査ログ・DLP のインシデントは 90 日。Private Access と Cloud Firewall の Network、Transaction は 30 日。延長は 7 日から 13 か月 | 同上、[Data Retention](https://docs.netskope.com/en/data-retention)（2026-12-21） |
+| 保持の期間（既定） | Application・Page・Alerts・Endpoint・監査ログ・DLP のインシデントは 90 日。Private Access と Cloud Firewall の Network、Transaction は 30 日。Standard Reporting の延長で 90 日を 1 年にできる（Transaction と Network は延長なし）。Advanced Analytics の保管は使用量により 7 日から 13 か月 | 同上、[Data Retention](https://docs.netskope.com/en/data-retention)（2026-12-21。統合で本文を確かめ、延長の書き方を直した） |
 | ログの流し出し | 顧客のバケット（Amazon S3、Azure Blob、GCP Cloud Storage）へほぼ即時に送る | [Configuring Destinations](https://docs.netskope.com/en/configuring-destinations)（2026-12-21。検索の結果の要約で確かめた。本文は**未検証**） |
 | Splunk との連携 | Splunk の AWS のアドオンの SQS と S3 の入力で取り込む | [Stream Logs to Splunk](https://docs.netskope.com/en/stream-logs-to-splunk)（2026-12-21。同上） |
 | API での取り出し | REST API v2 の dataexport の反復で取り出せる | 第三者の資料（[Elastic の Netskope の統合](https://www.elastic.co/docs/reference/integrations/netskope)、2026-12-21）。本家の資料は**未検証** |
 | 伏せ方、仮の ID、件数の照らし合わせ、運用者の参照の形 | 公式の資料で確かめられなかった | **未検証** |
 
-本家との意図した違い（[README.md](README.md) の 1.4 節に足す候補。11 節）：
+本家との意図した違い（[README.md](README.md) の 1.4 節に統合で反映した）：
 
 - 取引（page）の検索できる期間は、本家の 90 日に対し 30 日（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)。1 日 10 億件の費用と、記録を短く持つ方針）。
 - 書き出しは、本家の顧客のバケットへの流し出しに加え、HTTPS の送り込みと syslog を直接に持つ（[ADR-0057](../decisions/0057-siem-export-delivery.md)。SIEM のない中小の顧客と、日本で多い syslog の受け口のため）。
@@ -338,7 +338,7 @@ sequenceDiagram
 - `log-pipeline-backlog.md`（計画済み）：手元の保管の量、送り直しの速さ、照らし合わせの差の調べ方を入れる。
 - `siem-export-lag.md`（計画済み）：宛先ごとの再試行の状態、`disabled` からの再開、7 日を超えた欠けの知らせ。
 - [runbooks/README.md](../runbooks/README.md) の 2 節に、書き出し用の束（7 日）、宛先の送り直しの速さ（毎秒 5,000 件）、アラートの知らせの上限（1 時間 100 件）、サポートの許可（72 時間）と JIT（4 時間）を足す。
-- 本家との意図した違い（[README.md](README.md) の 1.4 節）に、3 節の 2 行を足す。
+- 本家との意図した違い（[README.md](README.md) の 1.4 節）に、3 節の 2 行を足す（統合で反映した）。
 
 **data-model**
 

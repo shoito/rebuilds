@@ -67,6 +67,8 @@ flowchart TB
     sig["signing-prod<br/>束の署名の鍵と bundle-signer"]
     signp["signing-nonprod<br/>試験の署名の鍵"]
     watch["watch<br/>見張りの端末、見張りのテナント<br/>主は大阪"]
+    idn["identity<br/>端末の発行の CA の鍵"]
+    pmg["pop-mgmt<br/>踏み台、SSH の CA、解錠"]
 
     mgmt --> sec
     mgmt --> shared
@@ -75,6 +77,8 @@ flowchart TB
     mgmt --> sig
     mgmt --> signp
     mgmt --> watch
+    mgmt --> idn
+    mgmt --> pmg
     prod -->|"PrivateLink、署名の依頼だけ"| sig
 ```
 
@@ -143,8 +147,8 @@ flowchart LR
 | 器 | 中身 |
 | --- | --- |
 | アカウント | `signing-prod`（本番）、`signing-nonprod`（試験）。入れるのは署名の承認者だけ |
-| 経路 | `prod` の `policy-service`・`catalog-service` から PrivateLink の署名の依頼の API だけ |
-| 署名の鍵 | KMS の非対称鍵（ECDSA P-256）。東京を主、大阪に写し（同じ鍵の材料）。使用の権限は `bundle-signer` の役割だけ |
+| 経路 | `prod` の `policy-service`・`catalog-service`・`identity-sync` から PrivateLink の署名の依頼の API だけ |
+| 署名の鍵 | KMS の非対称鍵（ECDSA P-256）。束の種類ごとに分ける（ポリシーと共通の束、ID の差分、`threat-fastpath`。[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)）。東京を主、大阪に写し（同じ鍵の材料）。使用の権限は `bundle-signer` の役割だけ |
 | 境界の中の表 | テナントごとの連番 `bundle_seq`、管理者の役割の写し（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。境界の中の DB に置き、大阪へ写す |
 | 記録 | 署名の記録を `log-archive` へ送る。毎週見直す（[runbooks/README.md](../runbooks/README.md) の定期の作業） |
 
@@ -311,7 +315,7 @@ roadmap の E1 の `aws-accounts-and-network`・`bundle-signing-boundary`、E2 �
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| [ADR-0013](../decisions/0013-agent-boundaries.md) の 34 行目は、本番のポリシーの束の署名を「2 人の人の承認でだけ」とし、NFR-003（公開から適用まで p99 60 秒）・[ADR-0006](../decisions/0006-policy-model-and-compilation.md) の 54 行目（`policy-service` の署名の鍵で署名）と読み方が分かれる。テナントのポリシーの束の確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) が決め、この領域はそれに従う | Dev（テックリード）とセキュリティのレビュー |
+| [ADR-0013](../decisions/0013-agent-boundaries.md) の 34 行目は、本番のポリシーの束の署名を「2 人の人の承認でだけ」とし、NFR-003（公開から適用まで p99 60 秒）・[ADR-0006](../decisions/0006-policy-model-and-compilation.md) の 54 行目（`policy-service` の署名の鍵で署名）と読み方が分かれる。テナントのポリシーの束の確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) が決め、この領域はそれに従う | 統合で ADR-0013 と ADR-0006 の文言を ADR-0034 に揃えた（2026-12-21、[design-log.md](design-log.md)）。Dev（テックリード）とセキュリティの承認を待つ |
 | 予備の VPN の契約の帯域、専用線の単価 | `pop-cost-poc`（E2） |
 | 「後で調べる」の写しの量 | dlp の領域の見積もり |
 | 取り込みの側の追いつきの速さ（MSK、`log-processor`） | event-logs-alerts-and-siem の領域 |

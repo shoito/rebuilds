@@ -9,7 +9,7 @@ date: 2026-12-21
 
 アプリの目録は、属性からの自前の式でリスクの点数を出し、式を公開すると決めた（[ADR-0010](0010-saas-app-and-activity-identification.md)）。テナントの管理者は、点数の段を規則の条件に使う（例：「段が『低い』以下のアプリへのアップロードは `coach`」）。
 
-本家は、Cloud Security Alliance の指針から取った基準でアプリを評価し、1〜100 の点数と 5 つの段（Poor・Low・Medium・High・Excellent）に分ける（[saas-app-catalog-and-inline-casb.md](../architecture/saas-app-catalog-and-inline-casb.md) の 3 節）。本家の点数とその基準の重みは使えない（[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
+本家は、Cloud Security Alliance の指針から取った基準でアプリを評価し、0〜100 の点数（統合で本家の文書に合わせて 1〜100 から直した。2026-12-21）と 5 つの段（Poor・Low・Medium・High・Excellent）に分ける（[saas-app-catalog-and-inline-casb.md](../architecture/saas-app-catalog-and-inline-casb.md) の 3 節）。本家の点数とその基準の重みは使えない（[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
 
 決めることは、式の形、属性の値が分からないときの扱い、属性の古さの扱いである。
 

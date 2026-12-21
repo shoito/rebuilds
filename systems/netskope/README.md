@@ -19,3 +19,5 @@
 | 文書 | 内容 |
 | --- | --- |
 | [docs/](docs/README.md) | 設計ドキュメントの入口 |
+| [docs/architecture/](docs/architecture/README.md) | 全体像と、19 本の領域の文書の一覧（7 節） |
+| [docs/architecture/design-log.md](docs/architecture/design-log.md) | 工程ごとの「決定」の記録 |

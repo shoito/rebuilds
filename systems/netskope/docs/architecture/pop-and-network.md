@@ -55,13 +55,13 @@ PoP（東京と大阪）の機器の構成、PoP の中の負荷の分散、`gsl
 | 網の大きさと機能 | 120 以上のデータセンター・80 以上の地域。どのデータセンターも全機能を持つ。bare metal の上の single-pass の処理 | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)（[README.md](README.md) の 1.4 節。2026-12-21） |
 | 日本の場所 | 全機能のデータセンターの地図に TOKYO と OSAKA-KOBE | 同上 |
 | GSLB | 送り元の IP の位置から近いデータセンターを既定で 10 返す | [Netskope Client Network Configuration](https://docs.netskope.com/en/netskope-client-network-configuration)（2026-12-21） |
-| 専用の送り出しの IP | データセンターごとに顧客専用の IP を割り当てる。ライセンスが要り、既定では有効でない。全データセンターで 2 つずつ割り当てた例がある | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)、[Dedicated Egress IP のデータシート（2024-11）](https://www.netskope.com/wp-content/uploads/2023/01/2024-11-Dedicated-Egress-IPs-DS-617-5.pdf)（検索の結果の要約で確かめた。ライセンスと 2 つずつの例は[コミュニティの投稿](https://community.netskope.com/tenant-administration-102/considerations-when-enabling-deip-7891)で**未検証**。2026-12-21） |
+| 専用の送り出しの IP | データセンターごとに顧客専用の IP を割り当てる。ライセンスが要り、既定では有効でない。全データセンターで 2 つずつ割り当てた例がある | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)、[Dedicated Egress IP のデータシート（2024-11）](https://www.netskope.com/wp-content/uploads/2023/01/2024-11-Dedicated-Egress-IPs-DS-617-5.pdf)（統合でデータシートの本文を確かめた：テナントに固有の固定の IP、日本を含む地域ごとのライセンス。データセンターあたりの数は本文になく、ライセンスと 2 つずつの例は[コミュニティの投稿](https://community.netskope.com/tenant-administration-102/considerations-when-enabling-deip-7891)で**未検証**。2026-12-21） |
 | peering | 公開と非公開の peering を持つ | [NewEdge のデータシート（2025-03）](https://www.netskope.com/wp-content/uploads/2022/12/2025-03-NewEdge-DS-333-11.pdf)（検索の結果の要約で確かめた。peering の数は**未検証**。2026-12-21） |
 | 顧客の拠点との接続 | NewEdge Express Connect は BGP で主と従の経路を決める | [NewEdge Express Connect](https://docs.netskope.com/en/newedge-express-connect)（検索の結果の要約で確かめた。2026-12-21） |
 | 可用性と遅れの SLA | 公開の頁に、インラインのサービスの可用性 99.999%、処理の遅れが復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の SLA の記述がある | [NewEdge の頁](https://www.netskope.com/netskope-one/newedge)、[2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance)（検索の結果の要約で確かめた。頁の本文は取り出せず、契約の文書は**未検証**。2026-12-21） |
 | PoP の中の構成、負荷の分散、DDoS の守りの方式、エニーキャスト | 公式の資料で確かめられなかった | **未検証**（2026-12-21） |
 
-- 可用性と遅れの SLA の値は、[README.md](README.md) の 1.4 節と [NFR-004](README.md) の備考で「**未検証**」としている。今回、検索の結果の要約で値の記述を見つけたが、本文を確かめられなかったので、README は直さず、食い違いの候補として報告する（11 節）。本システムの目標（NFR-001 の p99 20ms、NFR-004 の 99.99%）は変えない。
+- 可用性と遅れの SLA の値は、統合（2026-12-21）で [README.md](README.md) の 1.4 節にもこの記述を書き、値は**未検証**のままにした（頁の本文を取り出せなかった）。本システムの目標（NFR-001 の p99 20ms、NFR-004 の 99.99%）は変えない。
 
 ## 4. 設計
 
@@ -115,7 +115,7 @@ flowchart TB
 | 予備の /24 ×2 | 512 | PoP の追加（S2）、洗浄のサービスへの迂回の練習 | 広告しない |
 
 - 各 PoP は、自分の /24 だけを、2 つの回線の事業者と IX へ広告する（REQ-POP-5）。他の PoP の範囲は広告しない。PoP の停止で、通信が経路の都合で別の PoP へ流れ込まない。切り替えはクライアントが行う（ADR-0003）。
-- 入口の名前：`gateway-tokyo.<brand>.<domain>`、`gateway-osaka.<brand>.<domain>`、`proxy.<brand>.<domain>`（DNS で両方の PoP の入口の IP を返す）、`gslb.<brand>.<domain>`（同じ）。
+- 入口の名前：`gateway-tokyo.<brand>.<domain>`、`gateway-osaka.<brand>.<domain>`、`proxy.<brand>.<domain>` とテナントごとの `proxy-<tenant>.<brand>.<domain>`・`pac-<tenant>.<brand>.<domain>`（どれも DNS で両方の PoP の明示のプロキシの入口の IP を返す。[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)）、`gslb.<brand>.<domain>`（同じ）。
 - 専用の送り出しの /26 は、PoP あたり 32 テナント分（2 つずつ）。S1 の 30 テナントが全部選んでも足りる。
 - 経路の広告は RPKI の ROA で署名し、広告の差分は ROA と合うことを機械で確かめてから Ops の 2 人が承認する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 
@@ -309,7 +309,7 @@ sequenceDiagram
 
 **報告する食い違いの候補**
 
-- [README.md](README.md) の 1.4 節（「遅れと可用性の SLA の値」を**未検証**）と、この文書の 3 節（検索の結果の要約で 99.999% と 50ms・10ms の記述を見つけた）。本文を確かめられていないので、README は直していない。`docs/open-decisions.md` の 4 節への行の候補。
+- [README.md](README.md) の 1.4 節（「遅れと可用性の SLA の値」を**未検証**）と、この文書の 3 節（検索の結果の要約で 99.999% と 50ms・10ms の記述を見つけた）。統合で README の 1.4 節をこの文書の 3 節と同じ書き方に揃えた（値は**未検証**）。
 
 **quality.md**
 

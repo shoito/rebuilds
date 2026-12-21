@@ -48,7 +48,7 @@ CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、�
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
 | クライアントのリリース | 月ごとのリリースと「golden release」があり、golden release の間の変更をまとめて公開する（例：141.0.0 と 144.0.0 の間） | [Golden Release Updates between 141.0.0 and 144.0.0](https://docs.netskope.com/en/golden-release-updates-between-141-0-0-and-144-0-0)（2026-12-21。検索の結果の要約で確かめた） |
-| クライアントの固定 | クライアントの構成で、特定のバージョン（hotfix の版を含む）に自動で上げる設定がある | 同上 |
+| クライアントの固定 | クライアントの構成で、特定のバージョン（hotfix のバージョンを含む）に自動で上げる設定がある | 同上 |
 | 段階の配布の勧め | 検証の組と試しの組を最新の golden release に、全体を特定の golden release にする、という段の形を勧める | [Netskope Community の投稿](https://community.netskope.com/next-gen-swg-2/a-best-practice-guide-to-netskope-client-version-management-and-rollbacks-8060)（2026-12-21。公式の文書ではない） |
 | データセンターの保守の知らせ | データセンターごとに予定の保守を公開の状況のページで知らせる | [trust.netskope.com](https://trust.netskope.com/)（2026-12-21。検索の結果の要約で確かめた） |
 | データプレーンのデプロイの方式、段、ロールバック | 公式の資料で確かめられなかった | **未検証** |
@@ -186,7 +186,7 @@ sequenceDiagram
 
 | 束 | 公開する人 | 承認と署名 | 段 | 戻し |
 | --- | --- | --- | --- | --- |
-| テナントのポリシーの束 | テナントの管理者 | 管理者の再認証（ADR-0034） | テナントの組への段階の適用（ADR-0037） | 版の履歴から 1 回の操作 |
+| テナントのポリシーの束 | テナントの管理者 | 管理者の再認証（ADR-0034） | テナントの組への段階の適用（ADR-0037） | バージョンの履歴から 1 回の操作 |
 | ID の差分 | `identity-sync`（自動） | 境界が出どころを確かめて自動（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)） | なし | なし（IdP を写す） |
 | 目録・分類・脅威の情報・根の一覧（共通の束） | 本システムの Dev | 2 人の承認（ADR-0013）。平日 12〜13 時（runbooks の 3.1 節） | 検証の PoP → 本番の見張りのテナント（`t_canary`）→ 30 分後に全テナント（`t_all`）（ADR-0078） | 前の中身を新しい連番で署名し直す |
 

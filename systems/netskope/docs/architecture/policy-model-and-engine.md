@@ -58,7 +58,7 @@
 | 反映までの時間 | 検索の結果の要約に「数秒で全利用者に効く」とあったが、確かめた頁には書かれていない | **未検証** |
 | エンジンの内部の形、束、署名、配布の方式 | 公式の資料で確かめられなかった | **未検証** |
 
-本家と違うのは 2 点で、[README.md](README.md) の 1.4 節に足す候補として 11 節に書く。
+本家と違うのは 2 点で、[README.md](README.md) の 1.4 節に統合で反映した。
 
 - 本家の DLP の「Alert and Continue」を持たず、1 つの一覧で最初に当たった規則が勝つ形に揃える（ADR-0032）。
 - 当たらないときの既定の規則を、テナントが選べる（既定は「許して記録」。ADR-0006）。
@@ -76,11 +76,18 @@
 | 送り先 | 名前、分類、IP、国 | SNI・CONNECT・Host、分類の束 | 接続（名前は復号の後に Host で確かめる） | `uncategorized`、`unknown_country` |
 | アプリとインスタンス | アプリの ID、会社・個人・他社 | `app-id` | 見出し（名前だけで分かるアプリは接続） | `unknown_app`、`unknown_instance` |
 | 操作 | `login`・`upload`・`download`・`share`・`post`・`delete`・`edit` | `app-id` | 見出し | `unknown_activity` |
-| データ | DLP のプロファイルに当たる・当たらない | `dlp-match` | 本文 | 上限の外は `on_oversize` |
+| データ | DLP のプロファイルに当たる・当たらない | `dlp-match` | 本文 | 上限の外は `on_oversize`、調べられない本文は `on_unscannable` |
 
 - 軸の中は「いずれか」、軸の間は「かつ」。軸ごとに否定（「〜以外」）を書ける。否定の条件も、値が不明のときは偽にする。
 - 動作は `allow`・`block`・`coach`・`alert`（ADR-0006）。`alert` は許して警告を残す。
-- 検査の指定は、マルウェアの検査の有無と、DLP のプロファイル（条件ではなく、許した取引の記録のための照合）。「復号しない」の指定は、規則の一覧から抜き出して復号しない規則の一覧に入れ、ClientHello の段で当てる（tls-interception の領域。[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。この一覧が使えるのは接続の段で分かる軸だけで、翻訳の検査が他の軸を書いた「復号しない」の規則を拒む。
+- 検査の指定は、マルウェアの検査の有無と、DLP のプロファイル（条件ではなく、許した取引の記録のための照合）。
+- 調べきれない本文の扱いは、規則の値として次の 3 つを持つ（統合で 1 か所にまとめた）。値は `block`・`allow_and_scan_later`・`allow` から選ぶ。
+
+| 項目 | 当てる場面 | 既定 | 正本 |
+| --- | --- | --- | --- |
+| `dlp.on_oversize` | DLP の上限の外（20 MiB、深さ、展開の後の大きさ、ファイルの数、2 秒の中の文字の量） | 承認していない送り先へは `block`、承認した会社のインスタンスへは `allow_and_scan_later` | [ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md)、[dlp.md](dlp.md) の DT-DLP-002 |
+| `dlp.on_unscannable` | 上限の中でも調べられない本文（暗号化、扱わない形式、壊れたファイル） | `dlp.on_oversize` と同じ。ただし `encrypted` で承認した送り先は `allow`（後で調べても読めないため） | [ADR-0050](../decisions/0050-text-extraction-worker-and-unscannable.md)、DT-DLP-002 |
+| `malware.on_oversize` | マルウェアの検査の上限（100 MiB）の外 | ハッシュの評判だけで決めて通し、`inspection_skipped`（`oversize`）を書く | [ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md) |「復号しない」の指定は、規則の一覧から抜き出して復号しない規則の一覧に入れ、ClientHello の段で当てる（tls-interception の領域。[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。この一覧が使えるのは接続の段で分かる軸だけで、翻訳の検査が他の軸を書いた「復号しない」の規則を拒む。
 - 1 テナントは、通常の一覧（2,000 規則まで）と、不明の利用者の一覧（100 規則まで）を持つ。
 
 ### 4.2 2 つの段の判定
@@ -117,10 +124,10 @@ flowchart TB
 | 2 | 空でない | C のある規則の DLP の条件が真 | C の中で最も上の、真になった規則 | `body` |
 | 3 | 空でない | C のどれも真でない | F | `body` |
 | 4 | 空でない | 本文がない（GET など） | 一致なしとして 2・3 を当てる | `body` |
-| 5 | 空でない | ある規則のプロファイルが上限の外 | その規則は `on_oversize` に従う。上の規則から順に 2・3 を当てる | `body` |
+| 5 | 空でない | ある規則のプロファイルが上限の外・調べられない | その規則は `dlp.on_oversize`・`dlp.on_unscannable` に従う。上の規則から順に 2・3 を当てる | `body` |
 | 6 | 空でない | DLP の検査の誤り・時間切れ | `failure-mode` が決めた結果を受け取る（ADR-0004 の表） | `body` |
 
-- 5 と 6 は、通すか止めるかを `policy-eval` が決めない。`on_oversize` は規則の値、6 は `failure-mode` の結果を入力として受ける。
+- 5 と 6 は、通すか止めるかを `policy-eval` が決めない。`dlp.on_oversize`・`dlp.on_unscannable` は規則の値、6 は `failure-mode` の結果を入力として受ける。
 - `policy-eval` は判定とともに、当たった規則の ID、段、本文の候補の数、不明だった軸の一覧を返す。
 
 ### 4.3 束の形と翻訳
@@ -138,7 +145,7 @@ flowchart TB
 | 伏せ方の規則（記録する項目の選び） | テナントの設定（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） | 同上 |
 
 - 利用者と組の対応は、この束に入れず、ID の差分の層で届く（ADR-0053）。束は規則が参照する組だけのビット集合を持つ。
-- テナントの設定（障害の時の型、復号しない指定、例外、伏せ方）の変更も、ポリシーと同じく版になり、同じ公開の手順と署名を通る（ADR-0004「上書きを含む設定はポリシーと同じくバージョンを持ち」）。
+- テナントの設定（障害の時の型、復号しない指定、例外、伏せ方）の変更も、ポリシーと同じくバージョンになり、同じ公開の手順と署名を通る（ADR-0004「上書きを含む設定はポリシーと同じくバージョンを持ち」）。
 - 翻訳の検査（ADR-0033）：大きさ 64 MiB 以下、参照の解決、合成の要求での `policy-ref` との一致。隠れた規則と、分からない軸に依る `block` の規則は、公開を止めずに知らせる。
 
 ### 4.4 遅れの予算
@@ -158,7 +165,7 @@ flowchart TB
 
 ### 4.5 公開から適用まで
 
-署名の根拠、連番、配布は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) で決める。管理者の再認証の応答に版の内容のハッシュを結び、`bundle-signer` が翻訳し直して一致を確かめてから署名する。
+署名の根拠、連番、配布は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) で決める。管理者の再認証の応答にバージョンの内容のハッシュを結び、`bundle-signer` が翻訳し直して一致を確かめてから署名する。
 
 ```mermaid
 sequenceDiagram
@@ -169,12 +176,12 @@ sequenceDiagram
     participant BS as bundle-signer（署名の境界）
     participant AG as pop-agent（各 PoP・各機械）
 
-    A->>API: 公開を押す（版 v42）
-    API->>IDP: 再認証（nonce = 版 v42 の内容のハッシュ）
+    A->>API: 公開を押す（バージョン v42）
+    API->>IDP: 再認証（nonce = バージョン v42 の内容のハッシュ）
     IDP-->>API: 署名つきの応答
-    API->>PS: 翻訳を頼む（版 v42、応答）
+    API->>PS: 翻訳を頼む（バージョン v42、応答）
     PS->>PS: 翻訳と翻訳の検査
-    PS->>BS: 版の内容、束、応答
+    PS->>BS: バージョンの内容、束、応答
     BS->>BS: 応答の署名と nonce、役割、翻訳し直しの一致を確かめる
     BS-->>PS: 署名した束（bundle_seq 118）
     PS-->>AG: 新しい束の ID と連番を知らせる
@@ -250,7 +257,7 @@ gantt
 | 表の組み立ての失敗（メモリ不足、形のバージョンの不一致） | `pop-agent` | 同上 | 機械の入れ替えか、形のバージョンの互換の窓（[delivery.md](delivery.md)） |
 | 機械のディスクが失われ、制御の面にも届かない | `pop-agent` の起動の検査 | 束のない機械は受け入れに入らない（`gslb` に健康でないと報告） | 制御の面の復旧の後に束を取り直す |
 | 制御の面の長い停止 | 束の古さ（15 分） | 執行を変えない。古さに期限を設けない | [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) |
-| `policy-eval` の想定外の誤り（起きてはいけない） | プロセスの誤りの報告 | `failure-mode` に障害として報告する。決定表に行がないので、新しい行を availability-and-failure-modes の領域に足す（11 節） | 修正の後に出し直す |
+| `policy-eval` の想定外の誤り（起きてはいけない） | プロセスの誤りの報告 | `failure-mode` に障害として報告する。DT-FAIL-1 の F20（その取引を止める。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） | 修正の後に出し直す |
 
 ## 6. 上限
 
@@ -300,13 +307,13 @@ gantt
 | `policy-compiler` | E6 | 翻訳、ビット集合と圧縮の選び、翻訳の検査、隠れた規則の知らせ |
 | `bundle-distribution` | E6 | `bundle-distributor`、知らせと問い合わせ、`pop-agent` の確かめと入れ替え、適用の報告 |
 | `bundle-signer-tenant-policy`（新） | E6 | 再認証の応答の確かめ、翻訳し直し、`bundle_seq`（ADR-0034。E1 の `bundle-signing-boundary` の上） |
-| `publish-reauth-poc`（新） | E6 | Entra ID・Okta・SAML の IdP で、再認証の応答に版の内容のハッシュを結べるか |
+| `publish-reauth-poc`（新） | E6 | Entra ID・Okta・SAML の IdP で、再認証の応答にバージョンの内容のハッシュを結べるか |
 | `unknown-user-rules`（新） | E6 | 不明の利用者の一覧、`disabled` の止め、DT-POL-2 |
 | `policy-compile-poc` | E6 | S2 の大きなテナント（規則 1 万、組 5 万、名前 5 万）での翻訳の時間と束の大きさ |
 
 ## 10. 未決の問い（intent へ）
 
-- **ADR-0013 の表の読み替え（Dev のテックリード）**：ADR-0013 の表は「本番のポリシーの束」を本システムの 2 人の承認で署名するとし（[0013](../decisions/0013-agent-boundaries.md) の 34 行目、[roadmap.md](../roadmap.md) の 280 行目）、runbooks の 3 節（62 行目）と ADR-0006 はテナントの管理者が公開するとする。この文書は、テナントのポリシーの束は管理者の再認証で署名し、2 人の承認は目録と分類の束に当てると読んだ（ADR-0034）。表の文言を直すかを決める。
+- **ADR-0013 の表の読み替え（Dev のテックリード）**：ADR-0013 の表は「本番のポリシーの束」を本システムの 2 人の承認で署名するとし（[0013](../decisions/0013-agent-boundaries.md) の 34 行目、[roadmap.md](../roadmap.md) の 280 行目）、runbooks の 3 節（62 行目）と ADR-0006 はテナントの管理者が公開するとする。この文書は、テナントのポリシーの束は管理者の再認証で署名し、2 人の承認は目録と分類の束に当てると読んだ（ADR-0034）。表の文言を直すかを決める。→ 統合で表の文言をこの読みに直した（2026-12-21。[design-log.md](design-log.md)）。テックリードの承認を待つ。
 - **公開の 2 人の承認の既定（PM）**：テナントの公開を 1 人で行えるのを既定にするか、2 人の承認を既定にするか（[ADR-0039](../decisions/0039-admin-roles-publish-approval-and-audit-chain.md)）。推奨は 1 人を既定にし、テナントが 2 人を選べる。
 - **無効化した利用者を止めること（PM・QA）**：`disabled` の利用者を一覧を見ずに止める（ADR-0035）。共用の端末の扱いと合わせて確かめる。
 - **不明の値の推奨の規則（PM）**：テナントを作るときの雛形に入れる規則と動作。
@@ -335,11 +342,11 @@ gantt
 | `pop_bundle_status` | `pop`、`machine_id`、`tenant_id`、`bundle_id`、`bundle_seq`、報告の時刻 | Aurora（または時系列の保管） |
 | `tenant_group_numbers` | `tenant_id`、`group_id`、組の番号 | Aurora（ADR-0053 と共有） |
 
-**README.md の 1.4 節（本家との意図した違い）の候補**
+**README.md の 1.4 節（本家との意図した違い）の候補**（統合で反映した）
 
 - DLP の「Alert and Continue」を持たず、1 つの一覧で最初に当たった規則が勝つ（ADR-0032）。
 - 当たらないときの既定の規則をテナントが選ぶ（既定は許して記録。本家は既定で許す）。
 
 **availability-and-failure-modes の領域への候補**
 
-- 決定表に「`policy-eval` の想定外の誤り」の行を足すか、「ポリシーの束が壊れている」の行に含めるかを決める。
+- 決定表に「`policy-eval` の想定外の誤り」の行を足すか、「ポリシーの束が壊れている」の行に含めるかを決める。→ 統合で F20 として足した（2026-12-21）。

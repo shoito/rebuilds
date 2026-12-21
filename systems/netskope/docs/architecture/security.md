@@ -182,10 +182,10 @@ infrastructure の領域が構成を決めるときに満たす要件。
 
 | # | 条件 | 結果 | イベント |
 | --- | --- | --- | --- |
-| 1 | テナントが決まっていない接続 | 止める（明示のプロキシなら認証へ回す） | `tenant_unknown` |
+| 1 | テナントが決まっていない接続 | 止める（明示のプロキシでテナントが決まり、利用者だけが分からない接続は、この行に当たらず認証へ回す。[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） | `tenant_unknown` |
 | 2 | 送り先のポートが 80・443 でない | 止める | `egress_denied`（`port`） |
 | 3 | 解決した IP が禁止の範囲（ADR-0069 の表）に入る | 止める | `egress_denied`（`range`） |
-| 4 | 名前を解決できない | 送り先へつながない（解決の部品の障害なら決定表の行。availability-and-failure-modes の領域） | `dns_failure` |
+| 4 | 名前を解決できない | 送り先へつながない（解決の部品の障害なら DT-FAIL-1 の F21） | `dns_failure` |
 | 5 | それ以外 | ポリシーの判定へ進む | — |
 
 - 行 3 は、接続に使う IP そのもので確かめる（名前の段の答えと接続の段の答えを分けない）。
@@ -256,7 +256,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 | `signing-prod` の停止 | 束と ID の差分を出せない。PoP は前の束で執行を続ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） |
 | `identity` の KMS の停止 | 端末の登録と更新ができない。今の証明書で通信できる（[identity-and-provisioning.md](identity-and-provisioning.md) の 5 節） |
 | `log-archive` への写しの停止 | 操作の記録を手元にためる。写しが 1 時間止まったらセキュリティに知らせる。break-glass 以外の敏感な操作（HSM、照会の取り出し）は写しが戻るまで止める |
-| 解決の部品の障害（送り先の名前） | 送り先へつながない。決定表の行は availability-and-failure-modes の領域で足す |
+| 解決の部品の障害（送り先の名前） | 送り先へつながない（DT-FAIL-1 の F21。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） |
 
 ## 14. テスト
 
@@ -273,7 +273,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 
 | Story | Epic | 内容 |
 | --- | --- | --- |
-| `aws-accounts-and-network` | E1 | 4.1 節の区画の要件（`signing-prod`、`log-archive`、`watch` に加え、ADR-0074 にない `identity` と `pop-mgmt` を含む）を満たす構成（infrastructure の領域と一緒に） |
+| `aws-accounts-and-network` | E1 | 4.1 節の区画の要件（`signing-prod`、`log-archive`、`watch`、`identity`、`pop-mgmt`。統合で ADR-0074 に足した）を満たす構成（infrastructure の領域と一緒に） |
 | `key-inventory`（新） | E1 | 8 節の台帳の CI の検査（IAM、台帳にない鍵） |
 | `pop-mgmt-access`（新） | E2 | 踏み台、SSH の CA、JIT、操作の記録（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | `pop-secure-boot-and-disk`（新） | E2 | 起動の検証、TPM と網の解錠、隔離の手順 |

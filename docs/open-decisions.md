@@ -117,7 +117,7 @@
 | netskope | [ADR-0033](../systems/netskope/docs/decisions/0033-policy-bundle-layout-and-rule-bitsets.md) | 束を、軸の値ごとの規則のビット集合で組む | 2026-12-21 |
 | netskope | [ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md) | テナントの束を管理者の再認証で署名し、連番で巻き戻しを止める | 2026-12-21 |
 | netskope | [ADR-0035](../systems/netskope/docs/decisions/0035-unknown-values-and-unknown-user-rules.md) | 分からない値を明示の値にし、不明の利用者を別の一覧で判定する | 2026-12-21 |
-| netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) | ポリシーの版を 1 本の列で進め、段階の適用と戻しも新しい版にする | 2026-12-21 |
+| netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) | ポリシーのバージョンを 1 本の列で進め、段階の適用と戻しも新しいバージョンにする | 2026-12-21 |
 | netskope | [ADR-0038](../systems/netskope/docs/decisions/0038-shadow-evaluation-on-pop.md) | 影の評価は PoP で見出しの段まで行い、違いを集計で返す | 2026-12-21 |
 | netskope | [ADR-0039](../systems/netskope/docs/decisions/0039-admin-roles-publish-approval-and-audit-chain.md) | 管理者の役割を操作で分け、監査ログをハッシュの鎖で残す | 2026-12-21 |
 | netskope | [ADR-0040](../systems/netskope/docs/decisions/0040-url-category-taxonomy-and-bundle.md) | URL の分類を自前の体系で持ち、提供者の分類を写して束にする | 2026-12-21 |
@@ -326,6 +326,30 @@
 | PM-041 | Netskope | 本システムの運用者がテナントのログを見るのに、テナントの許可を要るか（P5） | 要る（期限つきのサポートの権限） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-042 | Netskope | 海外の事務所の社員を S1 で受けるか（P6） | 受ける。日本の PoP を通す | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-043 | Netskope | 管理されていない端末を S1 で受けるか（P7） | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-044 | Netskope | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか（P8） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-045 | Netskope | 捕らわれのポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値（P9） | 5 分・1 時間に 1 回 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-046 | Netskope | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか（P10） | 有料の設定として売る（ADR-0003） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-047 | Netskope | テナントの公開の承認の既定を 1 人にするか 2 人にするか（P11） | 1 人を既定にし、テナントが 2 人を選べる。検査を飛ばす範囲を広げる設定だけは常に 2 人 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-048 | Netskope | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops）（P12） | 許す | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-049 | Netskope | 段階の適用の 14 日の期限で、知らせるだけにするか自動で戻すか（P13） | 知らせるだけ | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-050 | Netskope | `disabled` の利用者を、不明の利用者の一覧を見ずに止めてよいか。共用の端末の扱い（PM と QA）（P14） | 止める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-051 | Netskope | テナントを作るときの雛形に入れる、不明の値の推奨の規則と動作（P15） | 決めていない（PM が案を選ぶ） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-052 | Netskope | 脅威の情報の速い経路を採るか。採らない場合、新しい悪いドメインが止まるまで最長 1 日以上かかる（P16） | 採る（ADR-0041 の案） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-053 | Netskope | リスクの点数に、日本向けの属性（保管の国、ISMAP）の重みを置くか（P17） | 置く | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-054 | Netskope | 暗号化したファイルを、承認していない送り先へ既定で止めるか。パスワードつきの zip を社外に送る慣習のある顧客では業務が止まる（P18） | 止める（テナントが変えられる） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-055 | Netskope | 顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか（P19） | 受けない。CSR の方式で顧客の PKI につなぐ | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-056 | Netskope | K9・NFR-012 の「SCIM の無効化から 5 分」を、本システムの受け口の受け取りから数えるか、IdP での無効化から数えるか（P20） | 受け口の受け取りから数える（IdP の同期の間隔は縮められない） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-057 | Netskope | SCIM を使わない顧客（CSV の取り込み）を S1 で受けるか。受けると K9 を満たせない（P21） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-058 | Netskope | 取引（page）の検索できる期間を、本家の 90 日に対し 30 日にしてよいか（P22） | 30 日（ADR-0011 の既定） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-059 | Netskope | 書き出しで `user_ref` を利用者の名前に解く設定を、テナントに許してよいか（PM と法務の L5）（P23） | 決めていない（法務の L5 の後） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-060 | Netskope | SIEM の書き出しの古い形の保守の期間は 6 か月で足りるか（P24） | 6 か月 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-061 | Netskope | 顧客向けの状況のページを PoP の単位で出すか、全体だけにするか（PM と Ops）（P25） | PoP の単位（東京・大阪） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-062 | Netskope | 法務の結論の前の本番（試しの顧客）で、復号なし（SNI の段だけ）で始めることを、顧客への提供として受け入れるか（P26） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-063 | Netskope | テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとは法務の L5 にかかわる（P27） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-064 | Netskope | 本システムの側の break-glass（`prod` の読み取り）を、テナントの許可なしに使ってよい場面の範囲（P5 と合わせて）（P28） | テナントをまたぐ事故とセキュリティの事象に限る | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-065 | Netskope | 海外の事務所の想定の見張りの端末の置き場所と回線（P6 の結論に合わせる）。自宅の回線の見張りの端末の置き方は Ops（P29） | P6 の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-066 | Netskope | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013）（P30） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-067 | Netskope | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか（P31） | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -376,6 +400,14 @@
 | DOC-041 | UNIX 系 OS | [boot-and-platform.md](../systems/unix-like/docs/architecture/boot-and-platform.md)、[concurrency-and-smp.md](../systems/unix-like/docs/architecture/concurrency-and-smp.md)、[capacity.md](../systems/unix-like/docs/architecture/capacity.md) | CPU の数の上限が 16（boot-and-platform）と `MAX_CPUS` 8（concurrency-and-smp、capacity）に分かれている | Dev | 待ち |
 | DOC-042 | UNIX 系 OS | [processes-and-scheduling.md](../systems/unix-like/docs/architecture/processes-and-scheduling.md)、[concurrency-and-smp.md](../systems/unix-like/docs/architecture/concurrency-and-smp.md) | `need_resched` の持ち主が `Task`（processes-and-scheduling）と `PerCpu`（concurrency-and-smp）に分かれている | Dev | 待ち |
 | DOC-043 | UNIX 系 OS | [memory.md](../systems/unix-like/docs/architecture/memory.md)、[filesystem.md](../systems/unix-like/docs/architecture/filesystem.md) | 128 MiB の VM のバッファキャッシュが 8 MiB（memory）と 512 個 = 2 MiB（filesystem）に分かれている | Dev | 待ち |
+| DOC-044 | Netskope | [ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md)、[ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)、[roadmap.md](../systems/netskope/docs/roadmap.md) | ADR-0013 の表が本番のポリシーの束を本システムの 2 人の承認で署名するとし、ADR-0034 はテナントの束を管理者の再認証で署名するとしていた。統合で ADR-0013 の表を束の種類ごとの根拠に書き分けた（注記つき） | Dev | 待ち（統合で ADR-0034 に揃えた。テックリードとセキュリティの承認） |
+| DOC-045 | Netskope | [ADR-0007](../systems/netskope/docs/decisions/0007-tenant-isolation-in-shared-proxy.md)、[ADR-0060](../systems/netskope/docs/decisions/0060-tenant-context-capability-type.md)、[ADR-0055](../systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md) | 明示のプロキシのテナントの決め方が、事務所の IP（ADR-0007・0060）とテナントごとの名前（ADR-0055）に分かれていた。統合でテナントごとの名前を正にし、名前のない入口は事務所の IP で、どちらもなければ止める形に揃えた | Dev | 待ち（統合で ADR-0055 に揃えた。テックリードの承認） |
+| DOC-046 | Netskope | [ADR-0005](../systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md)、[ADR-0029](../systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md) | 葉の証明書の有効期間が「7 日」（ADR-0005）と「作成から 7 日と送り先の証明書の期限の早い方」（ADR-0029）に分かれていた。統合で ADR-0005 を ADR-0029 の読みに揃えた | Dev | 待ち（統合で揃えた。テックリードの承認） |
+| DOC-047 | Netskope | [availability-and-failure-modes.md](../systems/netskope/docs/architecture/availability-and-failure-modes.md) の DT-FAIL-1 | 統合で、領域の文書にだけあった障害の行を F18〜F21 として足した。F19（マルウェアの検査のエンジンの片方の失敗で、残りの判定で決める）と F20（`policy-eval` の想定外の誤りで止める）の値は、領域の文書の記述から写したもので、表の期待する値として承認されていない | QA、Dev | 待ち |
+| DOC-048 | Netskope | [dlp.md](../systems/netskope/docs/architecture/dlp.md)、[availability-and-failure-modes.md](../systems/netskope/docs/architecture/availability-and-failure-modes.md) | `dlp_index_pending`（完全一致の索引がまだ PoP に届いていない）を、DLP の結果として扱うか、DT-FAIL-1 の行にするかが決まっていない | QA、Dev | 待ち |
+| DOC-049 | Netskope | [capacity.md](../systems/netskope/docs/architecture/capacity.md) の 5.2 節、[tls-interception.md](../systems/netskope/docs/architecture/tls-interception.md)、[ADR-0029](../systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md) | capacity は `pop-keyservice` への振り分けを名前のハッシュにする前提で HSM の必要量を出し、しない場合は最大で約 2 倍になるとする。tls-interception と ADR-0029 は振り分けの方式を書いていない | Dev | 待ち |
+| DOC-050 | Netskope | [ADR-0028](../systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)、[ADR-0073](../systems/netskope/docs/decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md) | HSM 1 台の要件が、500 件/秒を受けられる（ADR-0028）と、500 件/秒を使用率 60% 以下で受ける（ADR-0073）に分かれている。`tls-mint-poc` の機種の選び方が変わる | Dev | 待ち |
+| DOC-051 | Netskope | [quality.md](../systems/netskope/docs/quality.md) の 2.2.2 節 | 性質と決定表の ID の番号の桁が、領域ごとに 1 桁（DT-FAIL-1）と 3 桁（DT-URL-001）に分かれている。統合では付け直さず、一覧に両方を載せた | QA | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

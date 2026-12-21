@@ -1,6 +1,6 @@
 # Architecture: Netskope
 
-全体像と横断的な方針。領域ごとの設計は、同じディレクトリに領域ごとのファイルとして置く（一覧は 7 節。工程 2 で書く）。データモデルの正本は `data-model.md`（工程 4 で作る）、品質の戦略は [quality.md](../quality.md)、Epic と Story は [roadmap.md](../roadmap.md)、SLO と運用は [runbooks/](../runbooks/README.md) にある。
+全体像と横断的な方針。領域ごとの設計は、同じディレクトリに領域ごとのファイルとして置く（一覧は 7 節）。データモデルの正本は `data-model.md`（工程 4 で作る）、品質の戦略は [quality.md](../quality.md)、Epic と Story は [roadmap.md](../roadmap.md)、SLO と運用は [runbooks/](../runbooks/README.md) にある。
 
 この題材は、2 つの面に分かれる。**データプレーン**は東京と大阪の PoP で社員の通信を受けて調べる部分、**制御の面**は AWS 東京で管理の画面・ポリシー・ID・ログを持つ部分である。データプレーンは、制御の面が止まっても動き続ける（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。
 
@@ -60,6 +60,8 @@ flowchart TB
         db[("Aurora<br/>テナント、ポリシー、利用者")]
     end
 
+    signer["bundle-signer<br/>束の署名の境界（別のアカウント）"]
+
     dev --> gslb
     dev --> tgw --> proxy
     proxy --> keys
@@ -67,6 +69,8 @@ flowchart TB
     proxy --> net
     proxy --> spool --> logs
     agent --> proxy
+    pol --> signer
+    ids --> signer
     pol --> agent
     cat --> pol
     ids --> pol
@@ -86,7 +90,8 @@ flowchart TB
 | `pop-agent` | ポリシーの束・目録の束・ID の差分を取りに行き、署名を確かめて `inline-proxy` に入れ替えさせる。今の束の ID を報告する（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
 | `log-spool` | イベントを伏せてから手元のディスクに 24 時間ためて、制御の面へ送る（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 | `admin-api`・管理の画面 | テナントの管理者の入口。ポリシーの下書きと公開、試しの判定、影の評価の結果、設定（障害の時の型、復号しない規則、送り出しの IP、CA）、監査ログ |
-| `policy-service` | ポリシーのバージョンを PoP 向けの束に翻訳し、署名して配る。全 PoP の適用を見せる |
+| `policy-service` | ポリシーのバージョンを PoP 向けの束に翻訳し、`bundle-signer` に署名させて配る。全 PoP の適用を見せる |
+| `bundle-signer` | 別の AWS アカウント（`signing-prod`）の署名の境界。束の種類ごとの根拠（テナントの管理者の再認証、本システムの 2 人の承認、outbox の出どころ）を確かめてから署名し、連番を付ける（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)、[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)） |
 | `identity-sync` | SAML・OIDC のログイン（Auth0 の企業の接続の形）、SCIM の受け口、端末の証明書の発行と失効（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)） |
 | `catalog-service` | アプリの目録と署名、URL の分類と脅威の情報の供給を束にする。公開は人の承認（[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)、[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | ログの流れ | MSK、`log-processor`、列の形の保管（S3）と索引、`log-query`（検索）、`siem-export`、アラート、後での検査の Worker（DLP の写し、ML） |
@@ -140,22 +145,25 @@ sequenceDiagram
     participant A as テナントの管理者
     participant API as admin-api
     participant PS as policy-service
+    participant BS as bundle-signer（署名の境界）
     participant AG as pop-agent（各 PoP）
     participant P as inline-proxy
 
-    A->>API: 下書きを公開する（影の評価の結果を確かめた後）
-    API->>PS: 新しいバージョン（テナント、バージョンの番号）
+    A->>API: 下書きを公開する（影の評価の結果を確かめた後、IdP で再認証）
+    API->>PS: 新しいバージョン（テナント、バージョンの番号、再認証の応答）
     PS->>PS: 束に翻訳し、policy-ref との比べの検査を通す
-    PS->>PS: 署名する（内容のハッシュが ID）
-    PS-->>AG: 新しい束の ID を知らせる
+    PS->>BS: バージョンの内容、束、再認証の応答
+    BS->>BS: 応答を確かめ、翻訳し直して一致を確かめ、連番を付けて署名する
+    BS-->>PS: 署名した束（内容のハッシュが ID）
+    PS-->>AG: 新しい束の ID と連番を知らせる
     AG->>PS: 束を取りに行く（専用線の上の HTTPS）
-    AG->>AG: 署名、テナント、ID の巻き戻しを確かめる
+    AG->>AG: 署名、テナント、連番の巻き戻しを確かめる
     AG->>P: 束を入れ替える（新しい接続と取引から効く）
     AG-->>PS: 今の束の ID を報告する
     PS-->>API: 全 PoP の適用（p99 60 秒）
 ```
 
-1. 署名が合わない・前より古い束は読み込まず、前の束で執行を続け、Ops に知らせる。
+1. 署名が合わない・連番が今以下の束は読み込まず、前の束で執行を続け、Ops に知らせる。署名の根拠と連番は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) にある。
 2. 段階の適用は、束の中に「新しいバージョンを当てる組」を持たせて行う。全員に広げるのは次の公開である。
 
 **C. PoP の停止とクライアントの切り替え**
@@ -192,11 +200,11 @@ sequenceDiagram
 | トンネル | TCP/443 の TLS と UDP/443 の DTLS | [Netskope Client Network Configuration](https://docs.netskope.com/en/netskope-client-network-configuration) |
 | PoP の選び方 | GSLB の API が送り元の IP の位置から近いデータセンターを既定で 10 返し、クライアントが RTT を測って選ぶ。GSLB に届かなければ DNS over HTTPS、次に端末の DNS | 同上 |
 | Fail Close | トンネルを張れないときに止める。ドメイン・IP・証明書の固定の例外は通し、分類の例外は止める。事務所の中と外で別に設定できる。RFC 1918 は既定で外す | [Creating a Steering Configuration](https://docs.netskope.com/en/creating-a-steering-configuration) |
-| 証明書を固定したアプリ | 既定で通り道から外す。管理者が独自のアプリを足せる | [Certificate Pinned Applications](https://docs.netskope.com/en/certificate-pinned-applications)（検索の結果の要約で確かめた。本文は**未検証**） |
-| アプリの評価 | 0〜100 の点数と 5 つの段（Cloud Confidence Index） | [Cloud Confidence Index](https://docs.netskope.com/en/cloud-confidence-index/)（検索の結果の要約で確かめた） |
-| 専用の送り出しの IP | データセンターごとに顧客専用の IP を割り当てる | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf) |
+| 証明書を固定したアプリ | 既定で通り道から外す。管理者が独自のアプリを作り、例外に足せる | [Certificate Pinned Applications](https://docs.netskope.com/en/certificate-pinned-applications)（統合で本文を確かめた） |
+| アプリの評価 | 0〜100 の点数と 5 つの段（Poor、Low、Medium、High、Excellent。Cloud Confidence Index） | [Cloud Confidence Index](https://docs.netskope.com/en/cloud-confidence-index/)（統合で本文を確かめた） |
+| 専用の送り出しの IP | データセンターごとに顧客専用の IP を割り当てる。テナントに固有の固定の IP で、日本を含む地域ごとのライセンスがある。データセンターあたりの数は**未検証** | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)、[Dedicated Egress IP のデータシート（2024-11）](https://www.netskope.com/wp-content/uploads/2023/01/2024-11-Dedicated-Egress-IPs-DS-617-5.pdf)（統合で本文を確かめた） |
 | プロキシの実装、言語、CA の鍵の保管、ポリシーの評価の方式、障害の時の部品ごとの振る舞い（Fail Close の外） | 公式の資料で確かめられなかった | **未検証** |
-| 遅れと可用性の SLA の値 | データシートは「業界最高の SLA」とだけ書き、値は確かめられなかった | **未検証** |
+| 遅れと可用性の SLA の値 | 検索の結果の要約に、インラインのサービスの可用性 99.999%、処理の遅れが復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の記述がある。頁の本文は取り出せず（スクリプトで描く頁）、契約の文書も確かめられなかった | [NewEdge の頁](https://www.netskope.com/netskope-one/newedge)、[2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance)。値は**未検証**（[pop-and-network.md](pop-and-network.md) の 3 節） |
 
 いずれも 2026-12-21 に確認。この設計は振る舞いを参考にするが、本家のコード・データ・目録・ライブラリは使わない（[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
 
@@ -210,6 +218,24 @@ sequenceDiagram
 | アプリの目録 | 数万のアプリと独自の点数 | 自前の目録（S1 は約 300）と公開した式の点数 | 本家の目録を使えない（リポジトリ共通の ADR-0007）。理由を顧客が確かめられる（[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)） |
 | QUIC | **未検証** | S1 は復号せず、TCP に戻させる | 復号の仕組みを TCP に絞る（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
 | 名前 | 本家の名前を含むドメインとクライアント | `<brand>-client`、`gateway-<pop>.<brand>.<domain>` | リポジトリ共通の ADR-0006 |
+| 遅れの測り直し（クライアント） | セッションの間に測り直さない（**未検証**） | 網の変化のたび、1 時間ごと、切り替えの後に測り直す | 近い PoP が戻ったら戻す（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)、[steering-and-client.md](steering-and-client.md) の 3 節） |
+| GSLB に届かないとき | DNS over HTTPS、次に端末の DNS | 前回の候補の一覧、次に PoP の固定の名前を DNS で引く | [ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md) |
+| CA の秘密鍵の取り込み | 顧客の CA の秘密鍵を取り込める | 受けない。本システムの根か CSR だけ | 顧客の社内の根の鍵の漏れの範囲を広げない（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[tls-interception.md](tls-interception.md) の 3 節） |
+| 既定の CA | 本家の共通の根と中間の CA | テナントごとの根か、テナントの PKI の CSR | 1 つの鍵の漏れを 1 つのテナントに閉じる（ADR-0005） |
+| 顧客の手元の HSM | KMIP で顧客の HSM が署名する形がある | 持たない（後の Epic で受けるかは PM の判断待ち P19） | データプレーンは外に問い合わせない（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| DLP の規則の勝ち方 | DLP の「Alert and Continue」がある | 1 つの一覧で最初に当たった規則が勝つ | 結果を予想できる形に揃える（[ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md)） |
+| 当たらないときの既定 | 既定で許す | テナントが選ぶ（既定は許して記録） | [ADR-0006](../decisions/0006-policy-model-and-compilation.md) |
+| 公開の形 | **未検証** | 影の評価と段階の適用をバージョンの状態として持ち、公開に管理者の再認証を求める | [ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)、[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) |
+| URL の分類のデータ | 独自の ML のエンジンの分類 | 提供者の供給を自前の体系に写す | 本家のデータを使えない。提供者を入れ替えられる（[ADR-0040](../decisions/0040-url-category-taxonomy-and-bundle.md)） |
+| クラウドの砂場 | 上位のライセンスで持つ | S1 は持たない | ファイルを外へ送らない（法務の L4。[ADR-0043](../decisions/0043-provider-query-data-minimization.md)） |
+| 大きなファイルのマルウェアの検査 | 16〜400 MB から選ぶ（**未検証**） | 100 MiB の固定、超えたら `malware.on_oversize` | [ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md) |
+| アプリの点数の式 | CSA の指針から取った基準、0〜100 | 9 つの公開の属性の重みの和、0〜100。未確認は 0 点 | 式と出典を顧客が確かめられる（[ADR-0044](../decisions/0044-app-risk-score-formula.md)） |
+| 操作の見分け | 本文の扱いは**未検証** | 操作とインスタンスは URL と見出しだけで決める | 2 つの段の判定を守る（[ADR-0045](../decisions/0045-app-signature-format-and-header-stage.md)） |
+| 完全一致の索引 | 各項目を SHA-256 にして上げる | テナントの鍵の HMAC-SHA256（先頭 64 ビット）をテナントの手元で作る | 値の数の少ない列の総当たりを防ぐ（[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） |
+| 暗号化したファイル | **未検証** | 規則の `dlp.on_unscannable` で扱う（既定は承認していない送り先へ止める） | 黙って通さない（[ADR-0050](../decisions/0050-text-extraction-worker-and-unscannable.md)） |
+| 明示のプロキシの利用者 | 送り元の IP の結び付けが既定で有効 | 既定で無効。Cookie だけで結ぶ | 事務所の NAT での取り違えを避ける（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） |
+| 取引（page）の検索の期間 | 30 日（Transaction）・90 日（Page などの多く） | 30 日（PM の判断待ち P22） | 1 日 10 億件の費用と、記録を短く持つ方針（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)、[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) の 3 節） |
+| 書き出しの方式 | 顧客のバケットへの流し出し | それに加え、HTTPS の送り込みと syslog を直接に持つ | SIEM のない中小の顧客と、日本で多い syslog の受け口のため（[ADR-0057](../decisions/0057-siem-export-delivery.md)） |
 
 ## 2. 規模の段階
 
@@ -219,7 +245,7 @@ sequenceDiagram
 | S2 | 300 | 50 万 | 10 PB/月 | 250 Gbps | 最大 70 万件/秒 | 100 億件/日 | 国内 4、シンガポール、米国の西海岸 | 海外の PoP（法務の L4・L6）。大きなテナントの専用の組。ZTNA と API の CASB を足す |
 | S3 | 2,000 | 300 万 | 60 PB/月 | 1.5 Tbps | 最大 400 万件/秒 | 600 億件/日 | 15 | エニーキャストの入口。ログの保管をセルに分ける（[Datadog の ADR-0003](../../../datadog/docs/decisions/0003-tenancy-cells-and-isolation.md) の形） |
 
-- 数値は本システムの想定である。社員 1 人の通る量は月 20 GB と置いた（会議の音声と映像は例外の一覧で直接に出し、数えない）。業務時間（平日 9 時間 × 22 日）の平均は 1 人 約 0.22 Mbps、5 万人で約 11 Gbps。最大は平均の 2.3 倍（朝と昼の後の山、大きな更新の配布）で 25 Gbps と置いた。`traffic-profile-poc` で、最初の顧客の通信の形から直す。
+- 数値は本システムの想定である。社員 1 人の通る量は月 20 GB と置いた（会議の音声と映像は例外の一覧で直接に出し、数えない）。業務時間（平日 9 時間 × 22 日）の平均は 1 人 約 0.22 Mbps、5 万人で約 11 Gbps。最大は平均の 2.3 倍（朝と昼の後の山）で 25 Gbps と置いた。`traffic-profile-poc` で、最初の顧客の通信の形から直す。OS と Office の大きな更新を 6 万台が同じ日に受けると、4 時間で平均 約 33 Gbps になり、この最大を超える（[capacity.md](capacity.md) の 4 節）。テナントの MDM の段階の配布に頼るか、配布の宛先を例外にできるようにするか、PoP の容量を増やすかは PM の判断待ち（[intent.md](../intent.md) の P30）。本システムのクライアントの更新は、例外の一覧で PoP を通らない（[steering-and-client.md](steering-and-client.md) の DT-STEER-1 の 5）。
 - HTTP の取引は、1 件の平均の応答を 50 KB と置き、11 Gbps ÷ 400 kbit ≒ 2.7 万件/秒。最大は 7 万件/秒。新しい TLS の接続は取引の約 3 割で、最大 2 万件/秒。葉の証明書の作成（キャッシュの外れ）は最大 500 件/秒と見込む。
 - イベントは取引ごとに 1 件として、業務時間の平均 2.7 万件/秒 × 9 時間 ≒ 8.7 億件に、時間外を足して 1 日 10 億件。1 件 約 1 KB で 1 日 約 1 TB、圧縮で約 150 GB。
 - 同時の流れ（トンネルの接続）は、端末 6 万のうち業務時間に約 4 万。
@@ -227,7 +253,7 @@ sequenceDiagram
 
 ### 2.1 費用のモデル
 
-保護する利用者 1 人の月の原価を、次の和で見る。単価は capacity の領域で、見積もりと公開の価格から入れる。
+保護する利用者 1 人の月の原価を、次の和で見る。単価と内訳の正本は [capacity.md](capacity.md) の 8 節で、下の表はその要約である。
 
 ```
 利用者あたりの月の原価 = PoP（機器の償却 ＋ ラックと電源 ＋ 回線と peering ＋ HSM）÷ 利用者の数
@@ -241,12 +267,12 @@ sequenceDiagram
 
 | 部品（S1） | 月の見込み（USD） | 備考 |
 | --- | --- | --- |
-| PoP 2 つ（機器の償却 48 か月、ラック 4 本ずつ、回線 25 Gbps の契約、peering、HSM） | 約 6 万 | 1 つ 約 3 万。単価は**未検証**（`pop-cost-poc`） |
+| PoP 2 つ（機器の償却 48 か月、ラック 4 本ずつ、回線 25 Gbps の契約、peering、洗浄のサービスの待機、HSM） | 約 6.6 万 | 1 つ 約 3.3 万（capacity.md の 8 節の内訳）。単価は**未検証**（`pop-cost-poc`） |
 | 専用線（PoP と AWS 東京、各 10 Gbps を 2 本） | 約 0.5 万 | **未検証** |
 | 制御の面（Fargate、Aurora、MSK） | 約 1.5 万 | |
 | ログ（1 日 10 億件、索引と 30〜90 日の検索、1 年の保管） | 約 2 万 | [Datadog の題材](../../../datadog/docs/architecture/README.md)の保管の形で見積もる |
 | 検査の提供者 | 約 4 万 | 利用者あたり 0.8 USD と置いた。**未検証**（選定の後に入れる） |
-| 合計 | 約 14 万（利用者 1 人 約 2.8 USD） | ±50%。K10 の目標は 3 USD 以下 |
+| 合計 | 約 14.6 万（利用者 1 人 約 2.9 USD） | ±50%。K10 の目標は 3 USD 以下で、差は小さい（PM の判断待ち P31） |
 
 - 比べ：同じ 1 PB/月をパブリッククラウド（AWS 東京）から送り出すと、送り出しの料金だけで月 約 8 万 USD になる見込み（公開の段階の料金からの概算。**未検証**）。PoP をコロケーションに置く理由である（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
 - 最も大きいのは、PoP の固定の原価（S1 では利用者が少なく割高）と検査の提供者の料金である。S2 で PoP あたりの利用者が増えると、利用者あたりの PoP の原価は下がる。
@@ -256,9 +282,9 @@ sequenceDiagram
 | ID | 項目 | S1 の目標 | 備考 |
 | --- | --- | --- | --- |
 | NFR-001 | 足す遅れ | 見出しの段までに PoP が足す遅れ p99 20ms・p50 3ms（復号を含み、葉の証明書がキャッシュにあるとき）。TLS の握手の追加 p99 30ms | [ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)。`proxy-throughput-poc` で確かめる |
-| NFR-002 | 本文の検査 | 10 MiB 以下のアップロードの DLP の内側の検査 p95 500ms、20 MiB で p99 2 秒 | [ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md) |
+| NFR-002 | 本文の検査 | 10 MiB 以下のアップロードの DLP の内側の検査 p95 500ms、20 MiB で p99 2 秒。PoP が本文の最後のバイトを受けてから本文の段の判定までを測る（流しながらの照合は受け取りと重なるので数えない） | [ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md)、[dlp.md](dlp.md) の 2 節、[observability.md](observability.md) の SLI |
 | NFR-003 | ポリシー | 見出しの段の判定 p99 200µs。公開から全 PoP での適用まで p99 60 秒 | [ADR-0006](../decisions/0006-policy-model-and-compilation.md) |
-| NFR-004 | 可用性 | データプレーン（どれかの PoP で受けられる）月間 99.99%。1 つの PoP 月間 99.9%。管理の画面 月間 99.9%。ログの検索 月間 99.5%。予定の作業（drain での移し）は数えない | 本家の SLA の値は**未検証** |
+| NFR-004 | 可用性 | データプレーン（どれかの PoP で受けられる）月間 99.99%。1 つの PoP 月間 99.9%。管理の画面 月間 99.9%。ログの検索 月間 99.5%。予定の作業（drain での移し）は数えない | 本家の SLA の値（99.999% の記述）は**未検証**（1.4 節）。本システムは自前の PoP 2 つで 99.99% を目標にする |
 | NFR-005 | PoP の切り替え | PoP の停止から別の PoP の流れを開くまで p95 10 秒・p99 30 秒 | [ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md) |
 | NFR-006 | 障害の時の振る舞い | 決定表と違う振る舞い 0。制御の面の障害で執行が変わった件数 0 | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) |
 | NFR-007 | テナントの隔離 | 別のテナントのポリシー・葉の証明書・DLP の索引・イベントが使われた・見えた件数 0 | [ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md) |
@@ -292,7 +318,7 @@ sequenceDiagram
 
 ## 5. 主な決定
 
-どれも `proposed`（2026-12-21。人の承認を待つ）。0001〜0013 は最初の設計の起票で、下の表に置く。領域ごとの ADR は、7 節の番号の範囲で起票する。
+どれも `proposed`（2026-12-21。人の承認を待つ）。0001〜0013 は最初の設計の起票で、下の表に置く。領域ごとの ADR（0014〜0078）は 7 節の番号の範囲で起票し、一覧は [decisions/README.md](../decisions/README.md) にある。範囲の空きは 0036（policy-model-and-engine）と 0052（dlp）で、次にその領域で起票するときに使う。
 
 | ADR | 決定 |
 | --- | --- |
@@ -342,7 +368,7 @@ sequenceDiagram
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L9） | [intent.md](../intent.md) の「法務の確認待ち」。結論まで、そこに挙げた Story の spec を承認しない |
-| PM の判断待ち（P1〜P7） | [intent.md](../intent.md) の「PM の判断待ち」。関係する Epic の spec の前 |
+| PM の判断待ち（P1〜P31） | [intent.md](../intent.md) の「PM の判断待ち」。関係する Epic の spec の前 |
 | プロキシの 1 台あたりの性能 | E4 の前の `proxy-throughput-poc`（[ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)） |
 | HSM の機種と葉の証明書の作成の性能 | E5 の前の `tls-mint-poc`（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
 | コロケーション・回線・機器の単価 | E2 の前の `pop-cost-poc`（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
@@ -351,37 +377,37 @@ sequenceDiagram
 | QUIC の復号、ECH の扱い | tls-interception の領域。HTTP/3 の利用が増えた段階 |
 | 本家の振る舞いで未確認のもの（プロキシの実装、CA の鍵の保管、部品ごとの障害の時の振る舞い、SLA の値） | 公式の資料で確かめられなかった。本システムの値を使う |
 
-決めた経緯（工程ごとの「決定」の記録）は、工程 3 から `design-log.md` に書く。
+決めた経緯（工程ごとの「決定」の記録）は [design-log.md](design-log.md) にある。
 
 ## 7. 領域の文書
 
-工程 2 で、下の表の 1 行ごとに 1 つの文書を書く。領域の担当は、下の表の番号の範囲の中で ADR を採番する（範囲の外に出るときは、この表を先に更新する）。持ち主は、どれも Dev が書き、「レビュー」の列のロールが確認する。
+工程 2 で、下の表の 1 行ごとに 1 つの文書を書いた。領域の担当は、下の表の番号の範囲の中で ADR を採番する（範囲の外に出るときは、この表を先に更新する）。持ち主は、どれも Dev が書き、「レビュー」の列のロールが確認する。
 
 | ファイル | 範囲 | ADR | レビュー | 関わる Epic |
 | --- | --- | --- | --- | --- |
-| `steering-and-client.md` | クライアントの通信の捕まえ方（OS ごと）、流れの形と HTTP/2 への戻り、例外の一覧、捕らわれのポータル、端末の登録と証明書の更新、端末の状態、クライアントの更新と配布、PAC と明示のプロキシ（法務の L6） | 0014–0018 | QA、Ops | E3 |
-| `pop-and-network.md` | PoP の機器の構成（プロキシ、検査、鍵、ログ）、PoP の中の負荷の分散、`gslb` と健康、drain、AS と IP のブロック、送り出しの IP（共用と専用）、peering と回線、DDoS の守り、エニーキャスト（S3）（法務の L1） | 0019–0022 | Ops、セキュリティ | E2 |
-| `inline-proxy.md` | 接続の受け付け、HTTP/1.1・HTTP/2 の両側、取引の組み立て、本文の流しと待たせ方、送り先への接続とプール、止めた画面と注意の画面、互換の問題の扱い、資源の上限 | 0023–0027 | QA | E4 |
-| `tls-interception.md` | テナントの CA の作り方（根と CSR）、HSM の構成と写し、葉の証明書の作成とキャッシュと前もっての作成、送り先の証明書の検証と信頼の一覧、復号しない規則、証明書の固定、相互 TLS、QUIC と ECH（法務の L2） | 0028–0031 | セキュリティ、QA、法務 | E5 |
-| `policy-model-and-engine.md` | 規則のモデルと動作、2 つの段の判定、束の形と翻訳、`policy-eval` と `policy-ref`、束の署名と配布、遅れの予算、不明の利用者の規則 | 0032–0036 | QA | E6 |
-| `admin-console-and-policy-lifecycle.md` | 管理の画面、下書きと公開とバージョン、試しの判定、影の評価、段階の適用と戻し、管理者の役割、監査ログ、社員への知らせの画面と規程の雛形（法務の L5） | 0037–0039 | PM、QA、法務 | E7 |
-| `url-categories-and-threat-protection.md` | URL の分類の体系と供給、テナントの上書き、脅威の情報、マルウェアの検査の流れ、`scan-broker` と提供者のアダプター、結果のキャッシュ、提供者への送るもの（法務の L4） | 0040–0043 | QA、セキュリティ、法務 | E8 |
-| `saas-app-catalog-and-inline-casb.md` | アプリの目録と属性、リスクの点数の式、署名の書き方と `app-id`、インスタンスの見分けと登録、テナントの制限の見出し、署名の回帰の試験と公開、当たらない率の見張り（法務の L3） | 0044–0047 | QA、PM | E9 |
-| `dlp.md` | プロファイルと型（マイナンバー、カード番号ほか）、辞書、完全一致と指紋の索引、文字の取り出し、上限と `on_oversize`、後での検査と ML、一致の記録と伏せ方、誤検知の扱い（法務の L9） | 0048–0052 | QA、法務 | E10 |
-| `identity-and-provisioning.md` | SAML・OIDC（Auth0 の引き継ぎ）、SCIM の受け口と差分の配布、無効化の反映、端末の証明書の発行と失効、明示のプロキシの認証、管理者の break-glass | 0053–0055 | セキュリティ、QA | E11 |
-| `event-logs-alerts-and-siem.md` | イベントの種類と項目、伏せ方の規則、`log-spool`、取り込みと保管と検索（Datadog の引き継ぎ）、保持、アラート、`siem-export` の方式、サポートの権限での参照（法務の L3・L5・L8） | 0056–0059 | QA、Ops、法務 | E12 |
-| `tenant-isolation.md` | テナントの決定、`TenantContext`、鍵とキャッシュと索引の分け方、資源の上限と公平な待ち、制御の面の RLS、大きなテナントの専用の組（S2）、見張りのテナント | 0060–0062 | セキュリティ、QA | E13 |
-| `availability-and-failure-modes.md` | 決定表と 3 つの型と上書き、`failure-mode` の crate、部品ごとの障害の見つけ方、制御の面の障害の時の古さの扱い、PoP の切り替え、`inspection_skipped` の記録と見張り | 0063–0065 | QA、Ops、PM | E14 |
-| `regulatory-compliance-japan.md` | 電気通信事業法と通信の秘密（L1・L2）、個人情報と越境（L3・L4）、労務のモニタリングの境界（L5）、輸出管理（L6）、捜査機関の照会（L8）、番号法（L9）、`legal.*` の値の一覧 | 0066–0067 | 法務 | E15 |
-| `security.md` | 脅威モデル（CA の鍵、PoP の機器、運用者、テナントの取り違え、クライアントの改ざん、プロキシの悪用）、アカウントと網の分け方、運用者の期限つきの権限と監査、漏えいの対応、ISMAP（L7） | 0068–0070 | セキュリティ | E1、E16 |
-| `observability.md` | PoP と制御の面の計測、SLI（足す遅れ、切り替え、適用の時間、欠け）、見張りの端末と合成のアカウント、秘密を含まない計測の型 | 0071–0072 | Ops | E1、E16 |
-| `capacity.md` | 負荷のモデル（朝の山、大きな更新の配布、攻撃の通信）、PoP の部品ごとの必要量、費用のモデルと単価、負荷の試験 | 0073 | Ops | E16 |
-| `infrastructure.md` | 制御の面の AWS のアカウントと網、PoP と AWS の専用線、束の署名の境界のアカウント、DR（大阪）、段階を上げる基準、海外の PoP（法務の L4・L6） | 0074–0076 | Ops、セキュリティ | E1、E16 |
-| `delivery.md` | CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、束の公開の手順、クライアントの段階の配布、制御の面のデプロイ、フラグ | 0077–0078 | QA、Ops | E1、E16 |
+| [steering-and-client.md](steering-and-client.md) | クライアントの通信の捕まえ方（OS ごと）、流れの形と HTTP/2 への戻り、例外の一覧、捕らわれのポータル、端末の登録と証明書の更新、端末の状態、クライアントの更新と配布、PAC と明示のプロキシ（法務の L6） | 0014–0018 | QA、Ops | E3 |
+| [pop-and-network.md](pop-and-network.md) | PoP の機器の構成（プロキシ、検査、鍵、ログ）、PoP の中の負荷の分散、`gslb` と健康、drain、AS と IP のブロック、送り出しの IP（共用と専用）、peering と回線、DDoS の守り、エニーキャスト（S3）（法務の L1） | 0019–0022 | Ops、セキュリティ | E2 |
+| [inline-proxy.md](inline-proxy.md) | 接続の受け付け、HTTP/1.1・HTTP/2 の両側、取引の組み立て、本文の流しと待たせ方、送り先への接続とプール、止めた画面と注意の画面、互換の問題の扱い、資源の上限 | 0023–0027 | QA | E4 |
+| [tls-interception.md](tls-interception.md) | テナントの CA の作り方（根と CSR）、HSM の構成と写し、葉の証明書の作成とキャッシュと前もっての作成、送り先の証明書の検証と信頼の一覧、復号しない規則、証明書の固定、相互 TLS、QUIC と ECH（法務の L2） | 0028–0031 | セキュリティ、QA、法務 | E5 |
+| [policy-model-and-engine.md](policy-model-and-engine.md) | 規則のモデルと動作、2 つの段の判定、束の形と翻訳、`policy-eval` と `policy-ref`、束の署名と配布、遅れの予算、不明の利用者の規則 | 0032–0036 | QA | E6 |
+| [admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md) | 管理の画面、下書きと公開とバージョン、試しの判定、影の評価、段階の適用と戻し、管理者の役割、監査ログ、社員への知らせの画面と規程の雛形（法務の L5） | 0037–0039 | PM、QA、法務 | E7 |
+| [url-categories-and-threat-protection.md](url-categories-and-threat-protection.md) | URL の分類の体系と供給、テナントの上書き、脅威の情報、マルウェアの検査の流れ、`scan-broker` と提供者のアダプター、結果のキャッシュ、提供者への送るもの（法務の L4） | 0040–0043 | QA、セキュリティ、法務 | E8 |
+| [saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md) | アプリの目録と属性、リスクの点数の式、署名の書き方と `app-id`、インスタンスの見分けと登録、テナントの制限の見出し、署名の回帰の試験と公開、当たらない率の見張り（法務の L3） | 0044–0047 | QA、PM | E9 |
+| [dlp.md](dlp.md) | プロファイルと型（マイナンバー、カード番号ほか）、辞書、完全一致と指紋の索引、文字の取り出し、上限と `on_oversize`、後での検査と ML、一致の記録と伏せ方、誤検知の扱い（法務の L9） | 0048–0052 | QA、法務 | E10 |
+| [identity-and-provisioning.md](identity-and-provisioning.md) | SAML・OIDC（Auth0 の引き継ぎ）、SCIM の受け口と差分の配布、無効化の反映、端末の証明書の発行と失効、明示のプロキシの認証、管理者の break-glass | 0053–0055 | セキュリティ、QA | E11 |
+| [event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) | イベントの種類と項目、伏せ方の規則、`log-spool`、取り込みと保管と検索（Datadog の引き継ぎ）、保持、アラート、`siem-export` の方式、サポートの権限での参照（法務の L3・L5・L8） | 0056–0059 | QA、Ops、法務 | E12 |
+| [tenant-isolation.md](tenant-isolation.md) | テナントの決定、`TenantContext`、鍵とキャッシュと索引の分け方、資源の上限と公平な待ち、制御の面の RLS、大きなテナントの専用の組（S2）、見張りのテナント | 0060–0062 | セキュリティ、QA | E13 |
+| [availability-and-failure-modes.md](availability-and-failure-modes.md) | 決定表と 3 つの型と上書き、`failure-mode` の crate、部品ごとの障害の見つけ方、制御の面の障害の時の古さの扱い、PoP の切り替え、`inspection_skipped` の記録と見張り | 0063–0065 | QA、Ops、PM | E14 |
+| [regulatory-compliance-japan.md](regulatory-compliance-japan.md) | 電気通信事業法と通信の秘密（L1・L2）、個人情報と越境（L3・L4）、労務のモニタリングの境界（L5）、輸出管理（L6）、捜査機関の照会（L8）、番号法（L9）、`legal.*` の値の一覧 | 0066–0067 | 法務 | E15 |
+| [security.md](security.md) | 脅威モデル（CA の鍵、PoP の機器、運用者、テナントの取り違え、クライアントの改ざん、プロキシの悪用）、アカウントと網の分け方、運用者の期限つきの権限と監査、漏えいの対応、ISMAP（L7） | 0068–0070 | セキュリティ | E1、E16 |
+| [observability.md](observability.md) | PoP と制御の面の計測、SLI（足す遅れ、切り替え、適用の時間、欠け）、見張りの端末と合成のアカウント、秘密を含まない計測の型 | 0071–0072 | Ops | E1、E16 |
+| [capacity.md](capacity.md) | 負荷のモデル（朝の山、大きな更新の配布、攻撃の通信）、PoP の部品ごとの必要量、費用のモデルと単価、負荷の試験 | 0073 | Ops | E16 |
+| [infrastructure.md](infrastructure.md) | 制御の面の AWS のアカウントと網、PoP と AWS の専用線、束の署名の境界のアカウント、DR（大阪）、段階を上げる基準、海外の PoP（法務の L4・L6） | 0074–0076 | Ops、セキュリティ | E1、E16 |
+| [delivery.md](delivery.md) | CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、束の公開の手順、クライアントの段階の配布、制御の面のデプロイ、フラグ | 0077–0078 | QA、Ops | E1、E16 |
 | `data-model.md`・`data-model/` | データモデルの正本（工程 4） | なし（各領域の ADR を参照する） | QA | 全 Epic |
-| `design-log.md` | 設計の工程ごとの「決定」の記録（工程 3 から） | なし | なし | なし |
+| [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録（工程 3 から） | なし | なし | なし |
 
-- 範囲の空きは、領域の工程の後で 5 節に書く。次に採番する ADR は、各領域の範囲の最初の番号である。
+- 範囲の空きは 5 節に書いた（0036、0052）。次に採番する ADR は、各領域の範囲の空いた番号か、範囲を広げた後の番号である。
 - 範囲を決めたときに、`decisions/` に 0014 以降の番号がないことを確かめた（2026-12-21）。
 
 ## 8. Epic

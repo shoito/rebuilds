@@ -44,6 +44,8 @@ date: 2026-12-21
 | ML の分類器 | 制御の面の非同期の Worker から提供者を呼ぶ（[ADR-0008](0008-dlp-inline-and-async-boundary.md)） | 非同期 | 再試行。アラートの遅れとして見張る |
 
 - 検査の結果は、ファイルのハッシュで PoP にためる（悪いものは 7 日、きれいなものは 24 時間）。同じファイルを何度も調べない。
+
+  > 2026-12-21 の注記：キャッシュの鍵は、テナントごとの `(tenant_id, sha256)` にした（[ADR-0042](0042-malware-scan-flow-and-buffering.md)。テナントをまたいでキャッシュを共有しない [ADR-0007](0007-tenant-isolation-in-shared-proxy.md) に合わせる）。統合で注記した（[design-log.md](../architecture/design-log.md)）。
 - 提供者のクラウドへ送るもの（ハッシュ、ファイル）は、テナントの設定で制限できる。既定はハッシュだけを送り、ファイルは送らない（法務の L4）。
 
 ## Consequences

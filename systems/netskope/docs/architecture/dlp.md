@@ -104,12 +104,12 @@ NFR-002 の「検査の時間」は、PoP が本文の最後のバイトを受�
 
 | 理由のコード | 起きる条件 | 扱いを決めるもの | 承認していない送り先（既定） | 承認した会社のインスタンス（既定） |
 | --- | --- | --- | --- | --- |
-| `oversize` | 本文が 20 MiB を超える | 規則の `on_oversize` | `block` | `allow_and_scan_later` |
+| `oversize` | 本文が 20 MiB を超える | 規則の `dlp.on_oversize` | `block` | `allow_and_scan_later` |
 | `too_deep` | アーカイブの深さが 3 を超える | 同上 | `block` | `allow_and_scan_later` |
 | `too_many_files` | 中のファイルが 1,000 を超える | 同上 | `block` | `allow_and_scan_later` |
 | `expansion_ratio` | 1 項目の展開の比が 100 倍を超える、展開の後の合計が 100 MiB を超える | 同上 | `block` | `allow_and_scan_later` |
 | `text_limit` | 取り出した文字が 2,000 万字、PDF が 2,000 頁を超える | 同上 | `block` | `allow_and_scan_later` |
-| `encrypted` | パスワードで暗号化した zip・Office・PDF | 規則の `on_unscannable` | `block` | `allow`（`inspection_skipped`。後で調べても読めない） |
+| `encrypted` | パスワードで暗号化した zip・Office・PDF | 規則の `dlp.on_unscannable` | `block` | `allow`（`inspection_skipped`。後で調べても読めない） |
 | `unsupported_format` | 古い OLE の Office、7z、RAR など | 同上 | `block` | `allow_and_scan_later` |
 | `corrupt` | 形式の作りが壊れている | 同上 | `block` | `allow_and_scan_later` |
 | 時間切れ、`extract-worker` の誤り | 2 秒の予算を超える、プロセスの停止 | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表の「DLP の内側の検査」の行 | 型による（`balanced` は `block`） | 型による（`balanced` は通して後で調べる） |
@@ -284,7 +284,7 @@ gantt
 
 ## 9. Story の候補
 
-roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-and-patterns`・`content-extraction`・`edm-and-fingerprints`・`oversize-and-async-scan`・`dlp-incident-records` を、次のように分けることを提案する。
+roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-and-patterns`・`content-extraction`・`edm-and-fingerprints`・`oversize-and-async-scan`・`dlp-incident-records` を、次のように分けることを提案する（統合で roadmap の E10 に反映した）。
 
 | Story | 内容 |
 | --- | --- |
@@ -300,7 +300,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 
 ## 10. 未解決の問い
 
-- 索引の束が届く前の「一致なし」（`dlp_index_pending`）を、障害の時の決定表の行として扱うか（availability-and-failure-modes の領域と決める）。
+- 索引の束が届く前の「一致なし」（`dlp_index_pending`）を、障害の時の決定表の行として扱うか（availability-and-failure-modes の領域と決める）。統合では行にせず、QA とテックリードの判断に回した（[docs/open-decisions.md](../../../../docs/open-decisions.md) の 4 節）。
 - 古い OLE の Office と 7z・RAR を S1 で取り出すか。顧客の通信の形（`traffic-profile-poc`）で、`unsupported_format` の率を見て決める。
 - テナントの手元の道具（`dlp-indexer`）を、どの OS 向けに、どう配るか（steering-and-client の配布の仕組みを使うか）。
 
@@ -322,7 +322,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 **runbooks**
 
 - 1 節の SLI の案：`extract-worker` の再起動の数、`inspection_skipped` の理由のコードごとの率（`encrypted`・`unsupported_format` を含む）、`dlp_index_pending` の件数。NFR-002 の計り方（最後のバイトから結果まで）を observability と合わせる。
-- 2 節に `legal.dlp_mynumber_profile_enabled`・`legal.dlp_match_snippet_allowed`（どちらも既定 `false`）を `legal.*` の一覧として足す。
+- 2 節に `legal.dlp_mynumber_profile_enabled`・`legal.dlp_match_snippet_allowed`（どちらも本番の未設定の時は無効。[regulatory-compliance-japan.md](regulatory-compliance-japan.md) の 4.2 節）を `legal.*` の一覧として足す。
 - 手順の案：`dlp-false-positive-surge.md`（ある規則の報告と進んだ率が急に増えたとき：テナントへの知らせ、規則を `coach` に下げる提案。テナントのポリシーは本システムの側で変えない）。
 
 **data-model**
@@ -341,9 +341,9 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 | `async_scan_jobs` | `tenant_id`、写しの参照、規則、状態、結果、写しを消した時刻 | 制御の面（日本）。写しは最長 24 時間 |
 | イベント `dlp_incident` の列 | 規則、プロファイル、一致の種類ごとの数、ファイル名、大きさ、SHA-256、インスタンスの種類、動作、`inspection_skipped` の理由 | ログ（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 
-**README.md の 1.4 節（本家との意図した違い）に足す候補**
+**README.md の 1.4 節（本家との意図した違い）に足す候補**（統合で反映した）
 
 | 項目 | 本家 | 本システム | 理由・根拠 |
 | --- | --- | --- | --- |
 | 完全一致の索引 | 各項目を SHA-256 にして上げる | テナントの鍵の HMAC-SHA256（先頭 64 ビット）をテナントの手元で作る | 値の数の少ない列の総当たりを防ぐ（ADR-0049） |
-| 暗号化したファイル | **未検証** | 規則の `on_unscannable` で扱う（既定は承認していない送り先へ止める） | 黙って通さない（ADR-0050） |
+| 暗号化したファイル | **未検証** | 規則の `dlp.on_unscannable` で扱う（既定は承認していない送り先へ止める） | 黙って通さない（ADR-0050） |

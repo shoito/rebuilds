@@ -4,7 +4,7 @@
 - 対応するアラート: 制御の面の東京のリージョンの障害、Aurora の大阪への写しの遅れ、MSK の障害
 - 最終確認日: 2026-12-21
 
-方針は [README.md](README.md) の 1 節（RTO 4 時間・RPO 5 分）。構成の詳細は infrastructure の領域（工程 2 で書く）。PoP の障害は [pop-failover.md](pop-failover.md) を使う。
+方針は [README.md](README.md) の 1 節（RTO 4 時間・RPO 5 分）。構成と RTO の予算の詳細は [infrastructure.md](../architecture/infrastructure.md) の 4.6 節（[ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md)）。PoP の障害は [pop-failover.md](pop-failover.md) を使う。
 
 ## 症状
 
@@ -26,11 +26,17 @@
 
 ## 対処
 
-1. **データプレーンを守る。** PoP の束と設定を変えない。束の古さのアラートは、制御の面の障害の間は抑える。
+1. **データプレーンを守る。** PoP の束と設定を変えない。束の古さのアラートは、制御の面の障害の間は抑える（チケットは残す。古さの知らせの時間は [availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.6 節：束と ID の差分 15 分、目録の束 24 時間）。
 2. 障害が 1 時間を超える見込みなら、IC と Ops の責任者が大阪への切り替えを判断する。
-3. 切り替え：Aurora の大阪の写しを書き込みに昇格し、制御の面のサービスを大阪で起動し、`pop-agent` と `log-spool` の送り先と、管理の画面の DNS を大阪に向ける。専用線は大阪の PoP から大阪のリージョンへの経路を使う。
+3. 切り替え（順序は infrastructure.md の 4.6 節の RTO の予算の表のとおり）：
+   1. `ops.policy_publish_enabled`・`ops.catalog_publish_enabled` で公開を止めたまま、Aurora の大阪の写しを書き込みに昇格する。
+   2. 大阪の Fargate の台数を上げる。`bundle-signer` を大阪の写しの鍵（同じ鍵の材料。PoP の信頼の一覧は変えない）で動かす。
+   3. `pop-agent` と `log-spool` の送り先と、管理の画面の DNS を大阪に向ける。専用線は、両方の PoP の専用線から Direct Connect Gateway を経て大阪の Transit Gateway へ届く経路を使う（PoP の側の経路は変えない。[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)）。
+   4. イベントの送り直しの開始の位置（S3 に書き終えた最後の位置。`log_ingest_positions`）を確かめてから、`log-spool` の送り直しを始める。
+   5. 公開を開ける（作成者と別の 2 人の承認）。
 4. SCIM の差分は、IdP の側の再送（テナントの IdP の設定による）と、切り替えの後の全件の取り込みで追いつく。
-5. 東京が戻ったら、平日の昼に、大阪から東京へ同じ手順で戻す。
+5. 制御の面の停止が 24 時間を超えたら、端末の証明書の期限（7 日）を確かめる。切れ始める端末が出る時刻を見積もり、PM とテナントへの知らせを決める（availability-and-failure-modes.md の 4.6 節）。
+6. 東京が戻ったら、平日の昼に、大阪から東京へ同じ手順で戻す。
 
 ## エスカレーション
 

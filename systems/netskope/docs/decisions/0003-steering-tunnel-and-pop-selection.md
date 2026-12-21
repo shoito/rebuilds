@@ -38,7 +38,7 @@ PoP の選び方：
 - 運ぶ層は HTTP/3。PoP への最初の接続で UDP/443 が 3 秒で通らなければ、HTTP/2 over TLS（TCP/443）に切り替え、そのネットワークではしばらく（既定 1 時間）HTTP/2 を使う。
 - クライアントと PoP の認証は、端末ごとのクライアント証明書による相互 TLS（鍵は端末の TPM・Secure Enclave に置き、外に出さない）。証明書はテナントと端末と利用者に結び付く（[ADR-0012](0012-identity-federation-and-user-binding.md)）。
 - 捕まえない通信（例外）：PoP 自身と GSLB の宛先、テナントの IdP（再ログインのため）、捕らわれのポータル（captive portal）の検出、RFC 1918 の宛先、テナントが指定した宛先（会議の音声と映像の宛先など）。例外の一覧は、ポリシーと同じ束で配る（[ADR-0006](0006-policy-model-and-compilation.md)）。
-- 会社の端末でない場合と、クライアントを入れられない場所は、PAC ファイルと明示のプロキシ（`proxy.<brand>.<domain>`、TCP 8080・443）で受ける。利用者の認証は IdP への転送と、テナントの認証のドメインの Cookie で行う（[ADR-0012](0012-identity-federation-and-user-binding.md)）。
+- 会社の端末でない場合と、クライアントを入れられない場所は、PAC ファイルと明示のプロキシ（テナントごとの `proxy-<tenant>.<brand>.<domain>` の TCP 443、PAC の `HTTPS` の型を使えないブラウザには `proxy.<brand>.<domain>` の TCP 8080。テナントの決め方は [ADR-0055](0055-explicit-proxy-authentication.md)）で受ける。利用者の認証は IdP への転送と、テナントの認証のドメインの Cookie で行う（[ADR-0012](0012-identity-federation-and-user-binding.md)）。
 
 ### PoP の選び方と切り替え
 

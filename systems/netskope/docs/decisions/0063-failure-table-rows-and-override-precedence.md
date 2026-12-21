@@ -58,6 +58,8 @@ ADR-0004 にない障害：
 
 - 他の領域が、自分の部品の障害の行を足すときは、その領域の ADR で値を決め、DT-FAIL-1 に行を足す（tls-interception の失効の情報、identity-and-provisioning の IdP の障害、dlp の索引の読み込みの失敗など）。
 
+> 2026-12-21 の注記：統合で DT-FAIL-1 に F18〜F21（失効の応答、マルウェアの検査のエンジンの片方だけの失敗、`policy-eval` の想定外の誤り、名前の解決の部品の障害）を足し、結果の列挙に `remaining_engine_result`（残りのエンジンの判定で決め、`degraded` を記録する。F19）を足した。4 行とも上書きできない。値の確かめは [availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.2 節にある。
+
 ### 他の案を選ばなかった理由
 
 - **1（後勝ち）**：並びの順で結果が変わり、管理者が気づかずに弱い上書きを後ろに置く。

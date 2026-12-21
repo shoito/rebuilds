@@ -40,7 +40,7 @@ SaaS のアプリの目録と、インラインの CASB（アプリ・インス�
 
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
-| アプリの評価 | Cloud Security Alliance の指針から取った基準でアプリを評価し、1〜100 の点数と 5 つの段（Poor、Low、Medium、High、Excellent）に分ける。App Catalog は以前の CCI | [Cloud Confidence Index](https://docs.netskope.com/en/cloud-confidence-index/)、[App Catalog](https://docs.netskope.com/en/netskope-help/admin-console/cloud-confidence-index/app-catalog/)（2026-12-21。検索の結果の要約で確かめた） |
+| アプリの評価 | Cloud Security Alliance の指針から取った基準でアプリを評価し、0〜100 の点数と 5 つの段（Poor、Low、Medium、High、Excellent）に分ける。App Catalog は以前の CCI | [Cloud Confidence Index](https://docs.netskope.com/en/cloud-confidence-index/)（2026-12-21。統合で本文を確かめ、点数の範囲を 1〜100 から 0〜100 に直した）、[App Catalog](https://docs.netskope.com/en/netskope-help/admin-console/cloud-confidence-index/app-catalog/)（2026-12-21。検索の結果の要約で確かめた） |
 | インスタンス | インスタンスの ID でアプリのテナント・インスタンスを見分ける（例：組織の Google Drive と個人の Google Drive）。管理の画面のプロファイルでインスタンスを作る | [App Instance Profile](https://docs.netskope.com/en/app-instance-profile/)（2026-12-21。検索の結果の要約で確かめた） |
 | 見出しの挿入 | Asana、Cisco Webex、Dropbox、Google Workspace、Microsoft、Slack などの既定の見出しがあり、他のアプリにも独自の見出しを足せる。同じ名前の見出しがあれば上書きする。Google では既にログインしている一部のサービスを止められない | [Header Insertion](https://docs.netskope.com/en/header-insertion)（2026-12-21） |
 | 目録の数、点数の重み、署名の形式、署名の更新の頻度と承認、当たらない率の見張り | 公式の資料で確かめられなかった | **未検証** |
@@ -258,7 +258,7 @@ stateDiagram-v2
 
 ## 9. Story の候補
 
-roadmap の [E9](../roadmap.md) に足す候補。既にある `app-catalog`・`app-signatures-and-app-id`・`instance-registration`・`top50-activity-signatures`・`catalog-publish-and-monitor` を、次のように分けることを提案する。
+roadmap の [E9](../roadmap.md) に足す候補。既にある `app-catalog`・`app-signatures-and-app-id`・`instance-registration`・`top50-activity-signatures`・`catalog-publish-and-monitor` を、次のように分けることを提案する（統合で roadmap の E9 に反映した。`top50-activity-signatures` は残した）。
 
 | Story | 内容 |
 | --- | --- |
@@ -308,9 +308,9 @@ roadmap の [E9](../roadmap.md) に足す候補。既にある `app-catalog`・`
 | `app_miss_rate_hourly` | `app_id`、時刻、PoP、要求の件数、`unknown` の件数 | 計測（テナントの ID なし） |
 | イベントの列 | `app_id`、`activity`、`instance`（種類）、`instance_id`、`tenant_restriction` | ログ（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 
-**README.md の 1.4 節（本家との意図した違い）に足す候補**
+**README.md の 1.4 節（本家との意図した違い）に足す候補**（統合で反映した）
 
 | 項目 | 本家 | 本システム | 理由・根拠 |
 | --- | --- | --- | --- |
-| アプリの点数 | CSA の指針から取った基準、1〜100 | 9 つの公開の属性の重みの和、0〜100。未確認は 0 点 | 式と出典を顧客が確かめられる（ADR-0044） |
+| アプリの点数 | CSA の指針から取った基準、0〜100 | 9 つの公開の属性の重みの和、0〜100。未確認は 0 点 | 式と出典を顧客が確かめられる（ADR-0044） |
 | 操作の見分け | 本文の扱いは**未検証** | 操作とインスタンスは URL と見出しだけで決める | 2 つの段の判定を守る（ADR-0045） |

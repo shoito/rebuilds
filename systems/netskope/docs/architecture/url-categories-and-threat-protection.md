@@ -218,7 +218,7 @@ sequenceDiagram
 | — | — | `malicious` | `malicious` | — |
 | どちらかが `suspicious`（`malicious` なし） | | `malicious` 以外 | `suspicious` | — |
 | `clean` | `clean` | `malicious` 以外 | `clean` | — |
-| `clean` | 失敗（時間切れ・誤り） | `malicious` 以外 | `clean`（`degraded`） | 決定表に足す行（「片方のエンジンだけが失敗」）に従う。行が入るまで実装しない（ADR-0042） |
+| `clean` | 失敗（時間切れ・誤り） | `malicious` 以外 | `clean`（`degraded`） | DT-FAIL-1 の F19（`remaining_engine_result`。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） |
 | 失敗 | 失敗 | `malicious` 以外 | `error` | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の「マルウェアの検査のエンジン」の行 |
 
 - ハッシュの評判の時間切れ・誤りは、評判なしで静的の結果だけで決める（ADR-0009）。`legal.scan_hash_lookup_offshore_allowed` が `false` で受け口が日本の外なら、評判を引かない（ADR-0043）。
@@ -228,9 +228,9 @@ sequenceDiagram
 | 真の形式 | 組 | 大きさ | 流し方 | 判定の前に送るもの |
 | --- | --- | --- | --- | --- |
 | 実行形式（PE・ELF・Mach-O）、スクリプト、アーカイブ、マクロを持てる Office | `high_risk` | 100 MiB 以下 | 全部を持つ | なし |
-| 同上 | `high_risk` | 100 MiB 超 | 規則の `on_oversize`（既定：ハッシュの評判だけで決め、最後の 64 KiB を持つ） | 本文 − 64 KiB |
+| 同上 | `high_risk` | 100 MiB 超 | 規則の `malware.on_oversize`（既定：ハッシュの評判だけで決め、最後の 64 KiB を持つ） | 本文 − 64 KiB |
 | その他（文書、画像、PDF など） | `other` | 100 MiB 以下 | 最後の 64 KiB を持つ | 本文 − 64 KiB |
-| 同上 | `other` | 100 MiB 超 | 規則の `on_oversize`（同上） | 本文 − 64 KiB |
+| 同上 | `other` | 100 MiB 超 | 規則の `malware.on_oversize`（同上） | 本文 − 64 KiB |
 
 - `on_oversize` で検査を飛ばして通したときは、`inspection_skipped` に `oversize` を書く。
 - アーカイブの中身はエンジンが展開する。展開の上限（深さ、数、合計）はエンジンのプロセスの資源の上限（6 節）で守る。
@@ -327,7 +327,7 @@ roadmap の [E8](../roadmap.md) に足す候補。
 | `scan-verdict-merge-and-cache` | DT-SCAN-001、テナントごとのキャッシュ |
 | `provider-query-minimization` | 出口、問い合わせの項目、受け口の場所の `legal.*`（ADR-0043。法務：L4） |
 
-既にある `url-category-poc`・`category-and-threat-bundles`・`scan-broker`・`malware-scanning` は、上の Story と重なる。統合の時に分け方を決める。
+既にある `url-category-poc`・`category-and-threat-bundles`・`scan-broker`・`malware-scanning` は、上の Story と重なる。統合（2026-12-21）で、`url-category-poc` と `scan-broker` を残し、`category-and-threat-bundles` と `malware-scanning` を上の Story に置き換えた（[roadmap.md](../roadmap.md) の E8）。
 
 ## 10. 未解決の問い
 
@@ -368,7 +368,7 @@ roadmap の [E8](../roadmap.md) に足す候補。
 | `tenant_threat_exceptions`・`tenant_hash_allowlist` | `tenant_id`、名前または SHA-256、理由、作った管理者、期限 | Aurora（RLS）。ポリシーの束に入る |
 | イベント `malware_alert` の列 | SHA-256、真の形式、判定、エンジン、`degraded`、`inspection_skipped` の理由 | ログ（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 
-**README.md の 1.4 節（本家との意図した違い）に足す候補**
+**README.md の 1.4 節（本家との意図した違い）に足す候補**（統合で反映した）
 
 | 項目 | 本家 | 本システム | 理由・根拠 |
 | --- | --- | --- | --- |

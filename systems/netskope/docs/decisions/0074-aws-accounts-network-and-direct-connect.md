@@ -43,6 +43,8 @@ PoP との経路：
 | `signing-prod` | 束の署名の鍵（KMS の非対称鍵、東京と大阪に写す）と、署名の依頼を受ける小さなサービス | 署名の承認者（人）。`prod` からは署名の依頼の API だけ |
 | `signing-nonprod` | 試験の署名の鍵 | Dev、QA |
 | `watch` | 見張りの端末の集約、見張りのテナントの確かめ、外からの心拍（主は大阪） | Ops |
+| `identity` | 端末の発行の中間 CA の KMS の鍵（テナントごと） | `identity-sync` のタスクの役割の `Sign` だけ（[ADR-0054](0054-device-certificate-lifecycle.md)） |
+| `pop-mgmt` | PoP の管理の網の踏み台、SSH の CA、ディスクの解錠の配り手、BMC への経路 | 運用者の JIT（[ADR-0068](0068-pop-hardware-protection-and-operator-access.md)） |
 
 - 人の権限は期限つきの割り当てだけ（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)）。AI エージェントは `prod`・`signing-*`・`watch` と PoP の管理の網に経路を持たない（[ADR-0013](0013-agent-boundaries.md)）。
 - SCP：東京（ap-northeast-1）と大阪（ap-northeast-3）の外のリージョンでの資源の作成と書き込みを、グローバルなサービスの必要な分を除いて禁止する（NFR-014、roadmap の `aws-accounts-and-network`）。
@@ -50,8 +52,10 @@ PoP との経路：
 ### 束の署名の境界
 
 - `signing-prod` に、束の署名の鍵と、署名の依頼を確かめる `bundle-signer` を置く。何を確かめてから署名するか（テナントのポリシーの束は、テナントの管理者の再認証の応答と翻訳し直しの一致。目録と分類の束は本システムの 2 人の承認）は [ADR-0034](0034-bundle-signing-sequence-and-distribution.md) が決める。この ADR は器（アカウント、経路、鍵の置き場所）だけを持つ。
-- `prod` から `signing-prod` へは、PrivateLink の署名の依頼の API だけが届く。依頼を出せるのは `policy-service`・`catalog-service` の役割だけで、エージェントの資格では依頼を作れない。
-- 署名の鍵は KMS の非対称鍵（ECDSA P-256）で、東京を主、大阪に写しを置く（同じ鍵の材料。[ADR-0075](0075-osaka-dr-for-control-plane.md)）。PoP は 1 つの公開鍵を信じればよい。鍵の使用の権限は `bundle-signer` の役割だけ。
+- `prod` から `signing-prod` へは、PrivateLink の署名の依頼の API だけが届く。依頼を出せるのは `policy-service`・`catalog-service`・`identity-sync`（ID の差分。[ADR-0053](0053-scim-intake-and-identity-delta.md)）の役割だけで、エージェントの資格では依頼を作れない。
+- 署名の鍵は KMS の非対称鍵（ECDSA P-256）で、東京を主、大阪に写しを置く（同じ鍵の材料。[ADR-0075](0075-osaka-dr-for-control-plane.md)）。鍵は束の種類ごとに分ける（ポリシーと共通の束の鍵、ID の差分の鍵、脅威の情報の速い経路の鍵 `threat-fastpath`。[ADR-0070](0070-key-inventory-and-rotation.md)、[ADR-0041](0041-threat-intel-fast-path-publication.md)）。PoP は種類ごとに信じる公開鍵を分け、ほかの種類の鍵の署名を受けない。東京と大阪の写しは同じ鍵の材料なので、DR で PoP の信頼の一覧を変えない。鍵の使用の権限は `bundle-signer` の役割だけ。
+
+> 2026-12-21 の注記：統合で 2 点を改めた。(1) アカウントの表に、security の領域が要る `identity`（端末の発行の CA）と `pop-mgmt`（踏み台、SSH の CA、解錠）を足した。(2) 「PoP は 1 つの公開鍵を信じればよい」を、束の種類ごとの鍵（ADR-0070）に直した。「1 つ」は東京と大阪の写しが同じ鍵の材料である意味だった。
 
 ### PoP と AWS の経路
 

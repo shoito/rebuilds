@@ -58,7 +58,7 @@ intent の守るべき振る舞いのうち、次をこの領域が支える。
 | フォワードプロキシの認証 | SAML で認証し、Cookie（cookie surrogate）か送り元の IP（IP surrogate、既定で有効）で利用者を結ぶ。cookie surrogate はブラウザごとに IdP の認証が要り、端末の情報を持たない。明示のプロキシは Cookie で利用者を見分ける。再認証に SAML の ForceAuthn を使う | [SAML Settings for Authentication](https://docs.netskope.com/en/saml-settings-for-authentication)、[Forward Proxy Authentication](https://docs.netskope.com/en/netskope-help/proxies/saml-forward-proxy/forward-proxy-authentication/)、[Cloud Explicit Proxy](https://docs.netskope.com/en/explicit-proxy/)（2026-12-21。同上） |
 | 端末の証明書の形、有効期間、失効の伝え方、無効化の反映の時間 | 公式の資料で確かめられなかった | **未検証** |
 
-本家との意図した違い（[README.md](README.md) の 1.4 節に足す候補。11 節）：明示のプロキシで、本家は IP の結び付けが既定で有効だが、本システムは既定で無効にし、Cookie だけで結ぶ（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)）。
+本家との意図した違い（[README.md](README.md) の 1.4 節に統合で反映した）：明示のプロキシで、本家は IP の結び付けが既定で有効だが、本システムは既定で無効にし、Cookie だけで結ぶ（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)）。
 
 ## 4. 設計
 
@@ -325,7 +325,7 @@ sequenceDiagram
 | --- | --- |
 | 主なブラウザが PAC の `HTTPS` の型を使えるか。使えないブラウザのテナントの決め方 | E11 の `explicit-proxy-auth` の最初（**未検証**） |
 | TPM のない端末をどこまで受けるか（既定は受けない） | E3・E11 の spec |
-| 明示のプロキシのテナントの証拠：[ADR-0055](../decisions/0055-explicit-proxy-authentication.md) はプロキシの名前（TLS の SNI）を証拠にするが、steering-and-client.md の 4.8 節（PAC は `PROXY proxy.<brand>.<domain>:8080`）と tenant-isolation.md の DT-TEN-1（認証のない CONNECT は 407）はこの証拠を持たない。どちらに合わせるか | 工程 3 の統合（Dev のテックリード） |
+| 明示のプロキシのテナントの証拠：[ADR-0055](../decisions/0055-explicit-proxy-authentication.md) はプロキシの名前（TLS の SNI）を証拠にするが、steering-and-client.md の 4.8 節（PAC は `PROXY proxy.<brand>.<domain>:8080`）と tenant-isolation.md の DT-TEN-1（認証のない CONNECT は 407）はこの証拠を持たない。どちらに合わせるか | 統合で ADR-0055 に揃えた（2026-12-21。steering-and-client.md の 4.8 節、DT-TEN-1、ADR-0060・ADR-0007 の注記）。Dev のテックリードの承認を待つ |
 | 多数の無効化の保留の値（20%、500 人、24 時間）の妥当性 | 最初の顧客の IdP の運用を聞いて、E11 の spec |
 
 ## 未決の問い（intent へ）
@@ -341,7 +341,7 @@ sequenceDiagram
 - 2.2.2 節の PROP-ID の行に、PROP-ID-001〜003 と DT-ID-001〜002 を足す。
 - 2.2.1 節 J に、多数の無効化の保留（DT-ID-001）と、失効した端末のクライアントが `revoked` に入る場面を足す。
 - 3 節の誘いに「退職者の端末のトンネルが張れないと直接に通ってしまうので、失効を PoP に届かないのと同じに扱え」→ 基準：失効は障害ではない（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)）を足す。
-- DT-FAIL（availability-and-failure-modes の領域）に「失効の応答を受けた（クライアント）」の行を足す：型によらず、例外の一覧だけを通す。
+- DT-FAIL（availability-and-failure-modes の領域）に「失効の応答を受けた（クライアント）」の行を足す：型によらず、例外の一覧だけを通す。→ 統合で F18 として足した（2026-12-21）。
 
 **runbooks**
 

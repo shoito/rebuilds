@@ -109,31 +109,55 @@ S1 の判定（E16）で、次をすべて満たす。
 
 ### 法務の確認待ち
 
-設計はどの結論にも対応できる形にするが、結論は出さない。**下の表の「承認を止める spec」は、確認が済むまで PM・QA が承認しない。** どれも「法務の確認待ち」である。
+設計はどの結論にも対応できる形にするが、結論は出さない。各行の後半の「工程 2 で足した問い」は、領域の文書が足した具体の問いで、統合（2026-12-21）でここに集めた。**下の表の「承認を止める spec」は、確認が済むまで PM・QA が承認しない。** どれも「法務の確認待ち」である。
 
 | # | 問い | 関係する設計 | 承認を止める spec |
 | --- | --- | --- | --- |
-| L1 | 電気通信事業法：本システムが、他人の通信を媒介する電気通信事業に当たるか。当たるなら登録か届出のどちらが要るか。顧客の会社の社員の通信を、顧客の委託で中継することの位置づけ。テナント専用の送り出しの IP、海外の事務所の通信の中継で変わるか | pop-and-network、regulatory-compliance-japan の領域、[ADR-0001](decisions/0001-platform-and-stack.md) | GA の判定（E16） |
+| L1 | 電気通信事業法：本システムが、他人の通信を媒介する電気通信事業に当たるか。当たるなら登録か届出のどちらが要るか。顧客の会社の社員の通信を、顧客の委託で中継することの位置づけ。テナント専用の送り出しの IP、海外の事務所の通信の中継で変わるか。工程 2 で足した問い：テナント専用の送り出しの IP を持つことと、洗浄のサービスへの迂回で通信が日本の外の設備を通ること（[pop-and-network.md](architecture/pop-and-network.md)、L4 と合わせて）。事故の記録として前もって持つべき項目と、該当する場合の報告の様式と期限（[regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md)） | pop-and-network、regulatory-compliance-japan の領域、[ADR-0001](decisions/0001-platform-and-stack.md) | GA の判定（E16） |
 | L2 | 通信の秘密：TLS の復号、中身の検査、記録が、電気通信事業法の通信の秘密（第 4 条）に触れるか。触れるなら、誰の同意（顧客の会社か、社員一人ひとりか、通信の相手方か）がどの形で要るか。正当業務行為として扱える範囲。復号しない分類の既定（金融、医療）の妥当性 | [ADR-0005](decisions/0005-tls-interception-and-tenant-ca.md)、[ADR-0011](decisions/0011-event-logs-privacy-and-retention.md)、tls-interception の領域 | E5 の復号の既定の有効化、E12 の記録の既定、GA |
-| L3 | 個人情報保護法：本システムは顧客の個人データの取扱いの委託先か。社員の利用の記録の利用目的。テナントの通信から作る統計・脅威の情報・アプリの目録の改善に、テナントをまたいで使ってよいか。安全管理措置と、漏えい等の報告の分担 | [ADR-0011](decisions/0011-event-logs-privacy-and-retention.md)、event-logs-alerts-and-siem、security の領域 | E12 の保持の既定、E9 の目録の改善の仕組み |
-| L4 | 越境移転：S2 の海外の PoP で日本の社員の通信を処理すること、海外の事務所の社員の通信を日本で処理・保管すること（現地の法令を含む）、検査の提供者のクラウドへハッシュやファイルを送ることの扱い | [ADR-0009](decisions/0009-inspection-engines-boundary.md)、[ADR-0011](decisions/0011-event-logs-privacy-and-retention.md)、infrastructure の領域 | E8 の提供者への問い合わせの既定、S2 の海外の PoP |
-| L5 | 労務上のモニタリング：社員の通信の監視について、顧客の会社が持つ責任（規程、目的の特定、社員への周知、労働組合との協議）と、本システムが提供する機能（社員への知らせの画面、記録する項目の一覧、規程の雛形）の境界。本システムが社員に直接知らせる義務があるか | admin-console-and-policy-lifecycle、event-logs-alerts-and-siem の領域 | E7 の知らせの画面、E12 の記録の既定 |
-| L6 | 暗号の輸出管理：外為法の下で、暗号の機能を持つクライアントとプロキシのソフトウェア、HSM を含む機器を海外の事務所・海外の PoP へ持ち出すことの該非の判定と手続き | steering-and-client、infrastructure の領域 | S2 の海外の PoP、海外の事務所へのクライアントの配布 |
+| L3 | 個人情報保護法：本システムは顧客の個人データの取扱いの委託先か。社員の利用の記録の利用目的。テナントの通信から作る統計・脅威の情報・アプリの目録の改善に、テナントをまたいで使ってよいか。安全管理措置と、漏えい等の報告の分担。工程 2 で足した問い：未分類の名前を提供者に問い合わせること、全テナントで集めた未分類の名前の数や、アプリごとの当たらない率・影の評価の違いの数をテナントをまたいで使うこと（[url-categories-and-threat-protection.md](architecture/url-categories-and-threat-protection.md)、[saas-app-catalog-and-inline-casb.md](architecture/saas-app-catalog-and-inline-casb.md)）。漏えい等の報告の主体と分担（[security.md](architecture/security.md)。設計は本システムがテナントへ 24 時間以内に第一報を出す形）。SCIM で削除した利用者の氏名とメールアドレスを持つ日数（既定 30 日。[identity-and-provisioning.md](architecture/identity-and-provisioning.md)） | [ADR-0011](decisions/0011-event-logs-privacy-and-retention.md)、event-logs-alerts-and-siem、security の領域 | E12 の保持の既定、E9 の目録の改善の仕組み |
+| L4 | 越境移転：S2 の海外の PoP で日本の社員の通信を処理すること、海外の事務所の社員の通信を日本で処理・保管すること（現地の法令を含む）、検査の提供者のクラウドへハッシュやファイルを送ることの扱い。工程 2 で足した問い：日本の外の受け口へ SHA-256 だけを送ること（`legal.scan_hash_lookup_offshore_allowed`）、後での検査の写しの本文を ML の提供者に送ること（[dlp.md](architecture/dlp.md)）、テナントが自分の SIEM・S3 を日本の外に置くときの書き出しの扱い（[event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md)） | [ADR-0009](decisions/0009-inspection-engines-boundary.md)、[ADR-0011](decisions/0011-event-logs-privacy-and-retention.md)、infrastructure の領域 | E8 の提供者への問い合わせの既定、S2 の海外の PoP |
+| L5 | 労務上のモニタリング：社員の通信の監視について、顧客の会社が持つ責任（規程、目的の特定、社員への周知、労働組合との協議）と、本システムが提供する機能（社員への知らせの画面、記録する項目の一覧、規程の雛形）の境界。本システムが社員に直接知らせる義務があるか。工程 2 で足した問い：クライアントの手元の記録（送り先の名前と時刻）を、PoP に届くまで端末に 7 日持つこと（[steering-and-client.md](architecture/steering-and-client.md)）。書き出しで `user_ref` を名前に解く設定（P23 と合わせて） | admin-console-and-policy-lifecycle、event-logs-alerts-and-siem の領域 | E7 の知らせの画面、E12 の記録の既定 |
+| L6 | 暗号の輸出管理：外為法の下で、暗号の機能を持つクライアントとプロキシのソフトウェア、HSM を含む機器を海外の事務所・海外の PoP へ持ち出すことの該非の判定と手続き。工程 2 で足した問い：クライアントの自己更新の配布が、海外の事務所の端末へ暗号の機能を持つソフトを送ることになる点。P6 で海外の事務所を受けるとしても、L6 の結論まで海外の事務所へクライアントを配れない（[regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) の 4.2 節の行 12） | steering-and-client、infrastructure の領域 | S2 の海外の PoP、海外の事務所へのクライアントの配布 |
 | L7 | ISMAP：政府の機関を顧客にするときの登録の要否と、要る管理策（後の Epic） | security の領域 | 政府向けの Epic（MVP の外） |
-| L8 | 捜査機関等からの照会・差押え：テナントのログの開示の求めへの対応の手順、顧客への知らせ、ログの保持の期間との関係 | event-logs-alerts-and-siem、regulatory-compliance-japan の領域 | E12 の保持の上限、`legal-request` の手順 |
-| L9 | 番号法：DLP がマイナンバーを含む通信を見つけ、一致の記録を残すことが、特定個人情報の収集・保管に当たるか。一致した部分の文字を伏せた形で持つこと（[ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md)）の可否 | [ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md)、dlp の領域 | E10 のマイナンバーのプロファイルの有効化 |
+| L8 | 捜査機関等からの照会・差押え：テナントのログの開示の求めへの対応の手順、顧客への知らせ、ログの保持の期間との関係。工程 2 で足した問い：保全の既定の期限（90 日）と、テナントへの知らせの既定（知らせる）の妥当性（[ADR-0067](decisions/0067-legal-request-and-preservation.md)） | event-logs-alerts-and-siem、regulatory-compliance-japan の領域 | E12 の保持の上限、`legal-request` の手順 |
+| L9 | 番号法：DLP がマイナンバーを含む通信を見つけ、一致の記録を残すことが、特定個人情報の収集・保管に当たるか。一致した部分の文字を伏せた形で持つこと（[ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md)）の可否。工程 2 で足した問い：テナントの手元で作ったマイナンバーの列の鍵つきハッシュの索引（値の除外を含む）を本システムが持つこと、一致の「数」だけを記録すること（[dlp.md](architecture/dlp.md)、[ADR-0049](decisions/0049-edm-and-fingerprint-index.md)） | [ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md)、dlp の領域 | E10 のマイナンバーのプロファイルの有効化 |
 
 ### PM の判断待ち
 
 | # | 問い | 推奨 | 置き場所 |
 | --- | --- | --- | --- |
-| P1 | 障害の時の型の既定 | `balanced`（本文の検査が要る通信だけ止め、他は通す） | [ADR-0004](decisions/0004-fail-open-and-fail-closed.md) |
+| P1 | 障害の時の型の既定。あわせて、F15（後での検査の写しを取れないときは写しなしで通す）を `balanced` の説明に含めて顧客に示すか | `balanced`（本文の検査が要る通信だけ止め、他は通す） | [ADR-0004](decisions/0004-fail-open-and-fail-closed.md)、[availability-and-failure-modes.md](architecture/availability-and-failure-modes.md) |
 | P2 | DLP の一致した部分の文字を既定で記録するか | 記録しない。テナントが伏せた形で有効にできる | [ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md) |
 | P3 | URL の問い合わせの文字列を既定で記録するか | 記録しない。テナントが伏せた形で有効にできる | [ADR-0011](decisions/0011-event-logs-privacy-and-retention.md) |
 | P4 | PoP を S1 からコロケーションに置くか、クラウドで始めるか | S1 からコロケーション | [ADR-0001](decisions/0001-platform-and-stack.md) |
 | P5 | 本システムの運用者がテナントのログを見るのに、テナントの許可を要るか | 要る（期限つきのサポートの権限） | [ADR-0011](decisions/0011-event-logs-privacy-and-retention.md) |
 | P6 | 海外の事務所の社員を S1 で受けるか | 受ける。日本の PoP を通す（遅れは増える） | [ADR-0003](decisions/0003-steering-tunnel-and-pop-selection.md) |
 | P7 | 管理されていない端末（個人の端末）を S1 で受けるか | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [ADR-0012](decisions/0012-identity-federation-and-user-binding.md) |
+| P8 | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか | 決めていない | [steering-and-client.md](architecture/steering-and-client.md) の 4.8 節 |
+| P9 | 捕らわれのポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値 | 5 分・1 時間に 1 回 | [ADR-0015](decisions/0015-network-location-and-captive-portal.md) |
+| P10 | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか | 有料の設定として売る（ADR-0003） | [ADR-0021](decisions/0021-egress-ip-pools-and-stickiness.md) |
+| P11 | テナントの公開の承認の既定を 1 人にするか 2 人にするか | 1 人を既定にし、テナントが 2 人を選べる。検査を飛ばす範囲を広げる設定だけは常に 2 人 | [ADR-0039](decisions/0039-admin-roles-publish-approval-and-audit-chain.md) |
+| P12 | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops） | 許す | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md)、[runbooks/bad-bundle-rollout.md](runbooks/bad-bundle-rollout.md) |
+| P13 | 段階の適用の 14 日の期限で、知らせるだけにするか自動で戻すか | 知らせるだけ | [ADR-0037](decisions/0037-policy-version-lifecycle-and-staged-rollout.md) |
+| P14 | `disabled` の利用者を、不明の利用者の一覧を見ずに止めてよいか。共用の端末の扱い（PM と QA） | 止める | [ADR-0035](decisions/0035-unknown-values-and-unknown-user-rules.md) |
+| P15 | テナントを作るときの雛形に入れる、不明の値の推奨の規則と動作 | 決めていない（PM が案を選ぶ） | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
+| P16 | 脅威の情報の速い経路を採るか。採らない場合、新しい悪いドメインが止まるまで最長 1 日以上かかる | 採る（ADR-0041 の案） | [ADR-0041](decisions/0041-threat-intel-fast-path-publication.md) |
+| P17 | リスクの点数に、日本向けの属性（保管の国、ISMAP）の重みを置くか | 置く | [ADR-0044](decisions/0044-app-risk-score-formula.md) |
+| P18 | 暗号化したファイルを、承認していない送り先へ既定で止めるか。パスワードつきの zip を社外に送る慣習のある顧客では業務が止まる | 止める（テナントが変えられる） | [ADR-0050](decisions/0050-text-extraction-worker-and-unscannable.md)、[dlp.md](architecture/dlp.md) |
+| P19 | 顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか | 受けない。CSR の方式で顧客の PKI につなぐ | [tls-interception.md](architecture/tls-interception.md) の 10 節 |
+| P20 | K9・NFR-012 の「SCIM の無効化から 5 分」を、本システムの受け口の受け取りから数えるか、IdP での無効化から数えるか | 受け口の受け取りから数える（IdP の同期の間隔は縮められない） | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
+| P21 | SCIM を使わない顧客（CSV の取り込み）を S1 で受けるか。受けると K9 を満たせない | 決めていない | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
+| P22 | 取引（page）の検索できる期間を、本家の 90 日に対し 30 日にしてよいか | 30 日（ADR-0011 の既定） | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
+| P23 | 書き出しで `user_ref` を利用者の名前に解く設定を、テナントに許してよいか（PM と法務の L5） | 決めていない（法務の L5 の後） | [ADR-0057](decisions/0057-siem-export-delivery.md) |
+| P24 | SIEM の書き出しの古い形の保守の期間は 6 か月で足りるか | 6 か月 | [ADR-0078](decisions/0078-contract-compat-window-and-shared-bundle-rings.md)、[delivery.md](architecture/delivery.md) |
+| P25 | 顧客向けの状況のページを PoP の単位で出すか、全体だけにするか（PM と Ops） | PoP の単位（東京・大阪） | [observability.md](architecture/observability.md) |
+| P26 | 法務の結論の前の本番（試しの顧客）で、復号なし（SNI の段だけ）で始めることを、顧客への提供として受け入れるか | 決めていない | [ADR-0066](decisions/0066-legal-config-catalog-and-privacy-side-defaults.md) |
+| P27 | テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとは法務の L5 にかかわる | 決めていない | [ADR-0065](decisions/0065-inspection-skipped-reasons-and-monitoring.md) |
+| P28 | 本システムの側の break-glass（`prod` の読み取り）を、テナントの許可なしに使ってよい場面の範囲（P5 と合わせて） | テナントをまたぐ事故とセキュリティの事象に限る | [security.md](architecture/security.md)、[ADR-0059](decisions/0059-support-access-to-tenant-logs.md) |
+| P29 | 海外の事務所の想定の見張りの端末の置き場所と回線（P6 の結論に合わせる）。自宅の回線の見張りの端末の置き方は Ops | P6 の後に決める | [ADR-0072](decisions/0072-canaries-in-watch-account-and-heartbeats.md) |
+| P30 | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013） | 決めていない | [capacity.md](architecture/capacity.md) の 4 節・10 節 |
+| P31 | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [capacity.md](architecture/capacity.md) の 8 節 |
 
 ### 選定・計測で決めるもの（法務以外）
 
@@ -149,12 +173,13 @@ S1 の判定（E16）で、次をすべて満たす。
 
 いずれも 2026-12-21 に確認。
 
+- 可用性と遅れの SLA：[NewEdge の頁](https://www.netskope.com/netskope-one/newedge) と [2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance) について、検索の結果の要約に 99.999%、復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の記述がある。頁の本文は取り出せず、値は**未検証**。
 - Netskope, [NewEdge のデータシート（2026-03、333-12）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)：120 以上のデータセンター・80 以上の地域、どのデータセンターも全機能を持つ。bare metal の上の single-pass の処理。全機能のデータセンターの地図に TOKYO と OSAKA-KOBE。顧客専用の送り出しの IP をデータセンターごとに割り当てる。日本に現地の法人を持ち、機器とデータセンターの契約を持つ。
 - Netskope Docs, [Netskope Client Network Configuration](https://docs.netskope.com/en/netskope-client-network-configuration)：トンネルは TCP/443 の TLS と UDP/443 の DTLS。GSLB の API が送り元の IP の位置から近いデータセンターを既定で 10 返し、クライアントが RTT を測って選ぶ。GSLB に届かなければ DNS over HTTPS、次に端末の DNS に戻る。
 - Netskope Docs, [Creating a Steering Configuration](https://docs.netskope.com/en/creating-a-steering-configuration)：Fail Close はトンネルを張れないときに通信を止める。ドメイン・IP・証明書の固定の例外は通し、分類の例外は止める。クライアントの 136.0.0 から事務所の中と外で別に設定できる。RFC 1918 は既定で外す。
-- Netskope Docs, [Certificate Pinned Applications](https://docs.netskope.com/en/certificate-pinned-applications)：既定の証明書を固定したアプリは、既定で通り道から外す。管理者が独自のアプリを足せる（検索の結果の要約で確かめた。本文は**未検証**）。
-- Netskope Docs, [Cloud Confidence Index](https://docs.netskope.com/en/cloud-confidence-index/)：アプリを 0〜100 で点数付けし、5 つの段（Poor〜Excellent）に分ける（検索の結果の要約で確かめた）。
-- Netskope, [Dedicated Egress IP のデータシート（2024-11）](https://www.netskope.com/wp-content/uploads/2023/01/2024-11-Dedicated-Egress-IPs-DS-617-5.pdf)：データプレーンごとに最低 2 つの専用の IP を割り当てる（検索の結果の要約で確かめた。本文は**未検証**）。
+- Netskope Docs, [Certificate Pinned Applications](https://docs.netskope.com/en/certificate-pinned-applications)：既定の証明書を固定したアプリは、既定で通り道から外す。管理者が独自のアプリを作り、例外に足せる（統合で本文を確かめた）。
+- Netskope Docs, [Cloud Confidence Index](https://docs.netskope.com/en/cloud-confidence-index/)：アプリを 0〜100 で点数付けし、5 つの段（Poor、Low、Medium、High、Excellent）に分ける（統合で本文を確かめた）。
+- Netskope, [Dedicated Egress IP のデータシート（2024-11）](https://www.netskope.com/wp-content/uploads/2023/01/2024-11-Dedicated-Egress-IPs-DS-617-5.pdf)：テナントに固有の固定の送り出しの IP を割り当て、日本を含む地域ごとのライセンスがある（統合で本文を確かめた）。データセンターあたりの数は本文になく**未検証**（工程 1 で書いた「最低 2 つ」は統合で外した）。
 - SecurityWeek, [Netskope Raises Over $908 Million in IPO](https://www.securityweek.com/netskope-raises-over-908-million-in-ipo/)：2025 年 9 月 18 日に Nasdaq（NTSK）で取引を始めた。顧客の数（4,300 以上）は Renaissance Capital の報道による二次の資料で、**未検証**。
 - e-Gov 法令検索, [電気通信事業法](https://laws.e-gov.go.jp/law/359AC0000000086)：第 4 条（通信の秘密の保護）、第 9 条（登録）、第 16 条（届出）。本システムへの当てはめは**法務の確認待ち**（L1・L2）。
 - 総務省, [電気通信事業参入マニュアル［追補版］（令和 5 年 1 月 30 日改定）](https://www.soumu.go.jp/main_content/000477428.pdf)：電気通信事業の該当性の考え方と事例。当てはめは L1。

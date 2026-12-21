@@ -61,7 +61,7 @@ intent の守るべき振る舞いのうち、「検査を飛ばして通した�
 | 対象の OS のバージョン | 公式の文書を確かめられなかった（第三者の資料の写しは互いに食い違う） | **未検証**（2026-12-21） |
 | 通信の捕まえ方（OS の仕組み）、端末の状態の確かめ方、切り替えの時間 | 公式の資料で確かめられなかった | **未検証**（2026-12-21） |
 
-本家との意図した違い（[README.md](README.md) の 1.4 節へ足す候補）：
+本家との意図した違い（[README.md](README.md) の 1.4 節に統合で反映した）：
 
 | 項目 | 本家 | 本システム | 理由 |
 | --- | --- | --- | --- |
@@ -215,7 +215,8 @@ gantt
 
 クライアントのない場合（管理されていない端末、クライアントを入れられない場所）の入口。
 
-- PAC ファイルは、テナントごとに `proxy.<brand>.<domain>` から配る。中身は、例外の一覧（DT-STEER-1 の 2〜4 に当たる宛先）を `DIRECT`、他を `PROXY proxy.<brand>.<domain>:8080` にする。PAC は束と同じ例外の一覧から作る（別に書かない）。
+- PAC ファイルは、テナントごとに `pac-<tenant>.<brand>.<domain>` から配る。中身は、例外の一覧（DT-STEER-1 の 2〜4 に当たる宛先）を `DIRECT`、他を `HTTPS proxy-<tenant>.<brand>.<domain>:443` にする。ブラウザは TLS でプロキシにつなぎ、SNI の名前でテナントが決まる（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)、[tenant-isolation.md](tenant-isolation.md) の DT-TEN-1）。PAC は束と同じ例外の一覧から作る（別に書かない）。
+- PAC の `HTTPS` の型を使えないブラウザ（主なブラウザで使えるかは**未検証**。E11 の `explicit-proxy-auth` で確かめる）には `PROXY proxy.<brand>.<domain>:8080` を返す。この場合、テナントは事務所の送り元の IP でだけ決まり、事務所の外からはテナントが決まらず止まる。
 - 明示のプロキシは TCP の CONNECT だけを受ける（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。認証は identity-and-provisioning の領域（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)）。
 - PAC では、どの PoP にも届かないときの振る舞いをブラウザが決める（PAC の `PROXY` の後ろに `DIRECT` を書くかどうか）。既定は、型が `security_first` のテナントでは `DIRECT` を書かず、他の型では書く。これは DT-FAIL-1 の「どの PoP にも届かない」の行と同じ結果になるように PAC を作るということで、別の規則ではない。PAC の `DIRECT` で出た通信は、本システムには見えず記録できない（7 節）。
 

@@ -30,7 +30,7 @@ date: 2026-12-21
 ### 原則
 
 - **制御の面の障害で、執行を変えない。** PoP は、最後に受け取ったポリシー・証明書・ID の対応・例外の一覧で動き続ける。古さに期限を設けない（古いまま執行し、15 分で Ops に知らせる）。制御の面の障害は、開け閉めの判断の対象にしない。
-- **ログの障害で、通信を止めない。** PoP は手元の記録（`log-spool`）に 24 時間ためる。あふれたら古いものから捨て、捨てた数を欠けの記録として残す。
+- **ログの障害で、通信を止めない。** PoP は手元の記録（`log-spool`）に 24 時間ためる。あふれたら古いものから捨て（種類の段ごと。下の注記）、捨てた数を欠けの記録として残す。
 - **通すときも記録する。** 検査を飛ばして通した通信は、`inspection_skipped` の理由のコードつきでイベントを書き、テナントに見せる。
 - **開け閉めの判断は 1 か所。** 表は `failure-mode` の crate の 1 つの関数（`decide_on_failure(component, traffic_class, profile, overrides)`）にだけ書く。部品のコードは、障害を報告するだけで、通すか止めるかを自分で決めない。
 
@@ -54,6 +54,12 @@ date: 2026-12-21
 - テナントは 3 つの型から 1 つを選び、行ごとに上書きできる。上書きは、事務所の中と外、端末の組（会社の端末・個人の端末）で分けられる。上書きを含む設定はポリシーと同じくバージョンを持ち、変更は監査に残る（[ADR-0006](0006-policy-model-and-compilation.md)）。
 - 型の既定は `balanced` にする（PM の判断待ち P1）。
 - 表の値は本システムの既定である。本家の部品ごとの振る舞いは、クライアントの Fail Close 以外は**未検証**。
+
+> 2026-12-21 の注記：統合で次を改めた。上の表の行の値は変えていない。表の全体の正本は [availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の DT-FAIL-1 で、上の 11 行は F01〜F11 に当たる。
+>
+> - 行を足した：制御の面に届かない（F12）、PoP の機械の過負荷・テナントの検査の待ちのあふれ・写しを取れない・捕らわれのポータル・ハッシュの評判（F13〜F17。[ADR-0063](0063-failure-table-rows-and-override-precedence.md)）、失効の応答を受けた（F18。[ADR-0054](0054-device-certificate-lifecycle.md)）、マルウェアの検査のエンジンの片方だけの失敗（F19。[ADR-0042](0042-malware-scan-flow-and-buffering.md)）、`policy-eval` の想定外の誤り（F20）、送り先の名前の解決の部品の障害（F21。[ADR-0069](0069-proxy-egress-deny-and-abuse-prevention.md)）。
+> - 「利用者が分からない（ID の対応がない・古い）」の「古い」は、利用者の状態を変えない意味に読む（古さに期限を設けない原則のまま）。ID の層で `disabled` の利用者は、この行に当てず止める（[ADR-0035](0035-unknown-values-and-unknown-user-rules.md)）。
+> - ログの手元の保管があふれたときは、種類の段の低い順（取引 → アプリの操作 → それ以外）に、段の中で古いものから捨てる（[ADR-0056](0056-event-envelope-spool-and-count-reconciliation.md)）。原則の「古いものから捨てる」を細かくしたもの。
 
 ## Consequences
 
