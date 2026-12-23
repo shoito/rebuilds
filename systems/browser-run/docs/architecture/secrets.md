@@ -53,7 +53,7 @@ ADR-0002 の段の表では、「保管庫の、まだ使っていない秘密�
 | 項目 | 中身 |
 | --- | --- |
 | 名前 | `crm-login` のような英小文字。テナントの中で 1 つ |
-| 種類 | `password`、`totp`、`text` |
+| 種類 | `password`、`totp`、`text`、`provider`（抽出のモデルの鍵。VM には入れず、`job-service` が提供者への要求に付ける。[quick-actions.md](quick-actions.md)） |
 | 使ってよいホスト | 正確な名前だけ。10 まで。`*.` は使えない |
 | 値 | 4 KiB まで。登録した後は、誰も読み返せない |
 | 承認 | 使うたびに人の承認が要るか |
@@ -91,16 +91,16 @@ stateDiagram-v2
 | S05 | 方針が `list` でない。または、欄のホストが許可の一覧にない | `secret-vault` | 拒む | `host_not_in_policy` |
 | S06 | 欄のある枠のオリジンが `https` でない。または、使ってよいホストに合わない | 両方 | 拒む | `origin_mismatch` |
 | S07 | 上の枠のどれかが、使ってよいホストに合わない | `cdp-gateway` | 拒む | `ancestor_mismatch` |
-| S08 | 欄の種類が、秘密の種類に合わない | `cdp-gateway` | 拒む | `field_mismatch` |
+| S08 | 欄の種類が、秘密の種類に合わない。`provider` は、どの欄にも合わない | `cdp-gateway` | 拒む | `field_mismatch` |
 | S09 | 10 分に 5 回を超えた | `secret-vault` | 拒む。管理者に知らせる | `too_many` |
-| S10 | 承認が要るのに、済んでいない | `secret-vault` | 承認を求める | `needs_approval` |
+| S10 | 承認が要るのに、署名した許しがない。または、許しの署名・セッション・秘密の名前・ホスト・期限が合わない。または、もう使った | `secret-vault` | 承認を求める | `needs_approval` |
 | S11 | どれにも当たらない | — | 差し込む | `injected` |
 
 - S03 で、「名前がない」と「宣言していない」を同じ理由にする。名前の一覧を探らせないためである。
-- 人に承認を求めるのは、ほかの条件が全部合った後だけにする。承認で、ほかの行は越えられない。承認は 1 回の差し込みで使い切る。
+- 人に承認を求めるのは、ほかの条件が全部合った後だけにする。承認で、ほかの行は越えられない。承認は 1 回の差し込みで使い切る。許しは、台帳で `approved` を確かめた `api` が署名して作り、`cdp-gateway` が頼みに添える。`secret-vault` は、署名と、自分の DB の「使った許し」を確かめる。`cdp-gateway` の「承認済み」という申告だけでは出さない。
 - S06 と S08 は、値を入れる呼び出しの中で、もう一度確かめる（ADR-0059）。途中でページが移れば、入らない。
 - 段 2 の相手は、S06〜S08 を偽れる。S03〜S05、S09、S10 は偽れない。だから、渡る値は、そのセッションが宣言した秘密に限られる。直接に出ていける先は、許可の一覧のホストに限られる。
-- 秘密を宣言できるのは、セッションを作るときだけである。1 つのセッションで 10 まで。MCP では、管理者が用意した接続の型から選ぶ（[mcp-and-agent-safety.md](mcp-and-agent-safety.md)）。
+- 秘密を宣言できるのは、セッションを作るときだけである。1 つのセッションで 10 まで。MCP では、管理者が用意した接続の設定（`access_profile`）から選ぶ（[mcp-and-agent-safety.md](mcp-and-agent-safety.md)）。
 
 **1 回だけの操作の基本の認証**（[quick-actions.md](quick-actions.md) の `authenticate`）は、欄ではなく `Fetch.authRequired` への返事で入れる。同じ表を使い、欄に関わる行だけを次のように読み替える。
 
@@ -123,7 +123,7 @@ sequenceDiagram
   participant V as microVM
   E->>G: 欄 e12 に secret crm-login
   G->>G: S01〜S03、枠のオリジンと種類（S06〜S08）
-  G->>S: セッション、名前、オリジン
+  G->>S: セッション、名前、オリジン、許し（要るとき）
   S->>S: 自分の DB の登録だけで S03〜S06、S09、S10
   alt 条件に外れた
     S-->>G: 理由のコード
@@ -167,15 +167,17 @@ sequenceDiagram
 | K07 | 接続の記録 | ホストまで。道と問い合わせの文字列を書かない | [egress-control.md](egress-control.md) |
 | K08 | 画面の記録 | 入力欄を全部伏せる。指紋で伏せる。見えない引き渡しの間は止める | [recording.md](recording.md) |
 | K09 | ライブビュー | 伏せない。見る権限で絞る | [live-view-and-handoff.md](live-view-and-handoff.md) |
-| K10 | 承認の画面と知らせ | 秘密の名前、ホスト、ファイルの名前まで | [mcp-and-agent-safety.md](mcp-and-agent-safety.md) |
-| K11 | Webhook・メールの知らせ | 理由のコードと ID まで。秘密の名前も入れない | [tenancy-and-access.md](tenancy-and-access.md) |
-| K12 | クラッシュの記録 | VM・`cdp-gateway`・`secret-vault` のメモリーの写しを取らない。Chromium の報告を送らない | [isolation.md](isolation.md)、この領域 |
+| K10 | 承認の画面（サインインした人だけ） | 秘密の名前、ホスト、ファイルの名前まで | [mcp-and-agent-safety.md](mcp-and-agent-safety.md) |
+| K11 | Webhook・メールの知らせ（承認の頼みを含む） | 種類、理由のコード、ID、画面へのリンクまで。秘密の名前も入れない | [tenancy-and-access.md](tenancy-and-access.md) |
+| K12 | クラッシュの記録 | VM・`cdp-gateway`・`secret-vault` のメモリーの写しを取らない（例外は、隔離の破れを調べるときのホスト）。Chromium の報告を送らない | [isolation.md](isolation.md)、この領域 |
 | K13 | 監査ログ | 名前・ホスト・時刻・人まで | [tenancy-and-access.md](tenancy-and-access.md) |
 | K14 | 登録の画面 | `secret-vault` の口へ直接送る。`api` を通さない。画面に戻さない | この領域 |
 | K15 | 1 回だけの操作の引数（見出し、Cookie、基本の認証） | 要求の本文を、ログに残さない。資格が入った要求の結果は写さない | [quick-actions.md](quick-actions.md) |
 | K16 | 抽出のモデルの提供者 | ページの文字だけを送る。Cookie・見出し・秘密を送らない | 同上 |
 | K17 | ファイルの名前 | ログに書かない | [files.md](files.md) |
 | K18 | サポートの担当者 | テナントの許可と、期限つきの権限が要る | [tenancy-and-access.md](tenancy-and-access.md) |
+| K20 | 計測の指標と、ホストから読む数 | 一覧にある項目だけ。URL・ホストの名前・文字を項目にしない（[ADR-0099](../decisions/0099-telemetry-allowlist-and-pull-from-hosts.md)） | [observability-and-release.md](observability-and-release.md) |
+| K21 | 接続の設定・記録からの許可の案 | ホストの名前まで。道を出さない | [egress-control.md](egress-control.md) |
 | K19 | DB の写しと復元 | 暗号文だけ。鍵は `secret-vault` のロールだけが使える | [infrastructure.md](infrastructure.md) |
 
 試験は、行ごとに目印の値を 1 つ流し、出口を全部集めて探す。K03 と K09 は「出ることがある」と書いた行なので、0 件を求めない。
@@ -245,10 +247,11 @@ sequenceDiagram
 
 | Epic | Story |
 | --- | --- |
+| E7-S1 | `session-service` からの登録と終わりの知らせ（[session-lifecycle.md](session-lifecycle.md) と一緒） |
 | E7-S1 | 登録の画面と `secret-vault` の口、鍵、状態 |
 | E7-S2 | 欄に結んだ差し込みと、DT-SEC-1 |
 | E7-S2 | `secret-vault` の 2 重の確かめと、回数の上限 |
-| E7（足す案） | ワンタイムコード |
+| E7-S5 | ワンタイムコード |
 | E7-S3 | DT-LEAK-1 の試験の枠。行を足し忘れたら CI が落ちる |
 | E9-S2 | 指紋での伏せ |
 
@@ -264,6 +267,6 @@ sequenceDiagram
   - `secrets`（`tenant_id`、`secret_id`、`name`、`kind`、`hosts[]`、`needs_approval`、`status`、`version`）
   - `secret_values`（`secret_id`、`version`、`ciphertext`、`wrapped_dek_id`）
   - `session_registrations`（`session_id`、`tenant_id`、`secret_ids[]`、`allow[]`、`expires_at`、`closed_at`）
-  - `secret_releases`（`session_id`、`secret_id`、`origin`、`approval_id`、`released_at`）。監査の行。追記だけ
+  - `secret_releases`（`session_id`、`secret_id`、`origin`、`approval_id`、`released_at`）。監査の行。追記だけ。`approval_id` は一意にし、同じ許しを 2 回使わせない
   - `totp_uses`（`secret_id`、`time_step`）。この組を一意にする。1 日で消す
 - **手元の状態**：`cdp-gateway` の指紋とその鍵（メモリーだけ）、`secret-vault` の解いたデータの鍵（5 分）。

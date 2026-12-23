@@ -209,6 +209,8 @@ login.idp.example
 
 ### 4.9 量の見積もり（S1）
 
+[infrastructure.md](infrastructure.md) の 4.2 節の平均 約 1.5 Gbps は、VM 1 つを 1 Mbps と置いた上の見積もりで、台の大きさを決めるのに使う。この節の平均 0.7 Gbps は、使い方から積んだものである。どちらも測るまでは仮定とし、大きいほうで備える。
+
 仮定：1 ページ 3 MB、セッション 1 つの平均 0.5 Mbps。どちらも `crawl-cost-poc` とベータで測る。
 
 | | 平均 | 最大 |
@@ -218,7 +220,7 @@ login.idp.example
 | 合計 | 約 87 MB/秒（0.7 Gbps、月に約 230 TB） | 約 288 MB/秒（2.3 Gbps） |
 
 - AZ を 1 つ失うと 4 台になる。最大で、1 台 0.6 Gbps である。
-- 接続の数は、最大で 1,450 の VM × 32 ＝ 46,400。4 台なら 1 台に 11,600 になる。
+- 接続の数は、最大で、使っている 1,300 の VM × 32 ＝ 41,600（温めた VM は外へつながない）。4 台なら 1 台に 10,400 になる。
 
 ## 5. 障害のときの振る舞い
 
@@ -250,7 +252,7 @@ login.idp.example
 
 - `dialer` は、VM からの全部の入力を信頼しない。`CONNECT` の行、見出し、ClientHello の解析を、常時ファジングする。
 - 判定と防火壁の 2 段で、内部とメタデータを止める（ADR-0051）。
-- 方針と許しの署名の鍵は、別にする。`cdp-gateway` が破られても、方針は作れない。許しの署名は、承認の記録を確かめた側だけが行う（[mcp-and-agent-safety.md](mcp-and-agent-safety.md) への要件）。
+- 方針と許しの署名の鍵は、別にする。`cdp-gateway` が破られても、方針は作れない。許しの署名は、台帳で承認を確かめた `api` だけが行う（[mcp-and-agent-safety.md](mcp-and-agent-safety.md) の 7 節）。
 - 段 3 のホストは、そこにいるセッションの方針を使って外へ出られる。方針の期限と、証明書の失効で止める（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
 - 判定の表と、公開でないアドレスの表は、CODEOWNERS でセキュリティに割り当てる（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 
@@ -276,8 +278,8 @@ login.idp.example
 | E4-S3 | 一覧の書き方、名前付きの一覧、拒否 |
 | E4-S3 | 例外の許し（承認の画面は E10-S3） |
 | E4-S4 | 台どうしの数の交換と、全体の禁止の一覧の配布 |
-| E4（足す案） | 送り出しの IP の組と、公開の一覧 |
-| E4（足す案） | 接続の記録と `legal.egress_log_detail` |
+| E4-S6 | 送り出しの IP の組と、公開の一覧 |
+| E4-S7 | 接続の記録と `legal.egress_log_detail` |
 | E4-S5 | 止めたホストからの案。始めは全部外した状態で見せる |
 
 ## 10. 未決の問い（intent へ）

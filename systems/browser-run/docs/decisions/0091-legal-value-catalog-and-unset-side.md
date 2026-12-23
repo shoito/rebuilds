@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context
 
-- 法務の L1〜L10 が決まるまで、当たる機能を本番で有効にしない（[intent.md](../intent.md) の Constraints）。
+- 法務の L1〜L11 が決まるまで、当たる機能を本番で有効にしない（[intent.md](../intent.md) の Constraints）。
 - 一覧の形、`legalValue(key, at)` だけで読むこと、承認の記録を必須にすることは、[Coinbase の ADR-0062](../../../coinbase/docs/decisions/0062-legal-config-catalog-and-approval.md) にある。
 - 未設定のときにどちらへ倒すかは、題材で違う。[Netskope の ADR-0066](../../../netskope/docs/decisions/0066-legal-config-catalog-and-privacy-side-defaults.md) は、記録しない・送らない側に倒す。
 - この題材では、「記録しない」に倒しきれないものがある。操作の記録と監査は、何が起きたかを示す守りである。

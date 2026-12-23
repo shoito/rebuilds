@@ -177,7 +177,7 @@
 | browser-run | [ADR-0008](../systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md) | 操作権は 1 つだけにし、人が持つ間は自動の操作を中継で止める | 2026-12-23 |
 | browser-run | [ADR-0009](../systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md) | 記録を「操作の記録」と「画面の記録」に分け、信頼の度合いを変える | 2026-12-23 |
 | browser-run | [ADR-0010](../systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md) | 悪い指示は見抜けない前提で、外の関門と人の承認で被害を絞る | 2026-12-23 |
-| browser-run | [ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) | クローラーは署名で名乗り、全テナントの合計でオリジンごとに速さを守る | 2026-12-23 |
+| browser-run | [ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) | クローラーは署名で名乗り、全テナントの合計でホストごとに速さを守る | 2026-12-23 |
 | browser-run | [ADR-0012](../systems/browser-run/docs/decisions/0012-metering-quotas-and-fairness.md) | 使用量はホストの単調時計で測り、同時の数は台帳のトランザクションで数える | 2026-12-23 |
 | browser-run | [ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md) | 作り手のエージェントを、本番の VM・秘密・記録・関門の値から外す | 2026-12-23 |
 | browser-run | [ADR-0014](../systems/browser-run/docs/decisions/0014-vm-devices-and-scratch-disk.md) | VM の装置を最小の形に固定し、書き込みの層は VM ごとの鍵で暗号化する | 2026-12-23 |
@@ -582,7 +582,7 @@
 | app-store | 15 | [intent.md](../systems/app-store/docs/intent.md) |
 | auth0 | 8 | [intent.md](../systems/auth0/docs/intent.md) |
 | bitwarden | 9 | [intent.md](../systems/bitwarden/docs/intent.md) |
-| browser-run | 10 | [intent.md](../systems/browser-run/docs/intent.md) |
+| browser-run | 11 | [intent.md](../systems/browser-run/docs/intent.md) |
 | coinbase | 19 | [intent.md](../systems/coinbase/docs/intent.md) |
 | datadog | 10 | [intent.md](../systems/datadog/docs/intent.md) |
 | dropbox | 10 | [intent.md](../systems/dropbox/docs/intent.md) |
@@ -759,6 +759,11 @@
 | PM-142 | VS Code | アプリの開発の倉庫を公開にするか（P14） | 推奨なし。S1 は非公開で始め、CI の月 約 3,300 USD を見込む。L4・L6 の結論の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-143 | App Store | L3・L13 の結論が遅れたとき、国内の開発者だけの有料の販売で先に公開するか（P13） | する。国外の開発者は無料のアプリだけにする。品ぞろえは減る | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-144 | App Store | 公的機関の求めを受ける、法務の夜間・休日の連絡先を置くか（P14） | 置く。2 人の輪番。P11 の当番と合わせて決める | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-145 | Browser Run | MCP の接続で、秘密の差し込みに毎回の承認を求めるのを既定にするか（P19。セキュリティと決める） | 既定は求めない（`auto`）。登録の画面で `approve` を選べる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-146 | Browser Run | テナントの IdP でのサインイン（SSO）の必須化を、S1 に入れるか（P20） | 入れる。SCIM は S2 | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-147 | Browser Run | 契約した同時の数に値を付けるか（P21。P1 と一緒に決める） | 既定の 50 は含め、増やす分だけ月額にする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-148 | Browser Run | MVP の請求書と支払いを、何で行うか（P22） | 外の請求の製品をアダプターの後ろで使い、本システムは請求の行までを作る | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-149 | Browser Run | 構造化の抽出のモデルの費用を、ブラウザ時間の価格に含めるか（P23。P1・P14 と一緒に決める） | 含めず、使った量で別に請求する | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -833,6 +838,10 @@
 | DOC-065 | App Store | [ADR-0099](../systems/app-store/docs/decisions/0099-data-classes-and-retention.md)、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 10 節 | すべての表に区分を求めるが、9 つの区分に、開発者の業務の設定（段階のリリース、提出の付随の表）や outbox に当たるものがない。区分を 1 つ足すか、近い区分を当てるか。データモデルでは近い区分を当てた | Dev（セキュリティ） | 待ち |
 | DOC-066 | App Store | [ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md)、[ADR-0048](../systems/app-store/docs/decisions/0048-stop-reach-measurement.md)、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 9 節 | `signing-prod` の記録と名簿、停止の届いた数（`stop_reach`）を置く器（DB の種類）と、大阪での持ち方が決まっていない | Dev | 待ち |
 | DOC-067 | App Store | [README.md](../systems/app-store/docs/architecture/README.md) の 1.2・7 節、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 9 節 | 買い手と開発者のサインイン（パスキー、セッション、復旧）を設計する領域がなく、運用者の画面の API もコンテナの表にない。領域の文書を足すか、既存の領域に入れるか | Dev（テックリード） | 待ち |
+| DOC-068 | Browser Run | [ADR-0069](../systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md)、[ADR-0009](../systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md) | 操作の記録は「いつも書く」が、S3 などの障害では書けない。5 分か 4 MiB で自動の書き込みを止める形に揃えたが、記録の障害で顧客の仕事が止まることを受け入れるかの確認が要る | Dev（テックリード）と Ops | 待ち |
+| DOC-069 | Browser Run | [ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md)、[crawler.md](../systems/browser-run/docs/architecture/crawler.md) | 「IP で毎秒 10」に数える対象がなかった。クロールの新しい接続の、全テナントの合計と読んで揃えた。数える単位もオリジンからホストに変えた。この読みの承認が要る | Dev（テックリード） | 待ち |
+| DOC-070 | Browser Run | [live-view-and-handoff.md](../systems/browser-run/docs/architecture/live-view-and-handoff.md) の 4.7 節 | 引き渡しの延長は 5 分を 10 回だが、期限を始めから 10 分より長くすると、上限の 60 分で 10 回に届かない。WCAG 2.2 の 2.2.1 を満たすか、例外に当たるか | QA | 待ち |
+| DOC-071 | Browser Run | [cdp-gateway.md](../systems/browser-run/docs/architecture/cdp-gateway.md) の DT-CDP-1、[ADR-0035](../systems/browser-run/docs/decisions/0035-cdp-command-table-and-effects.md) | CDP の命令 682 個の分類は、設計の案である。許す側の行に誤りがないかの見直しが要る | セキュリティと Dev（テックリード） | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

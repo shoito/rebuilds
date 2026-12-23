@@ -42,7 +42,8 @@ flowchart TB
   subgraph cp["制御の面（AWS 東京、Fargate）"]
     api["api と mcp-server"]
     sess["session-service"]
-    jobs["job-service<br/>（1 回の操作、クロール）"]
+    jobs["job-service と robots-fetcher<br/>（1 回の操作、クロール）"]
+    fs["file-service と、網のない worker<br/>（検査、抽出）"]
     db[("Aurora")]
     vault["secret-vault と bot-signer"]
     usage["usage-service"]
@@ -63,28 +64,36 @@ flowchart TB
   lv --> gw
   api --> sess
   jobs --> gw
+  jobs --> fs
   sess --> db
+  sess -->|"心拍"| usage
   usage --> db
   gw --> vault
-  sess -->|"fleet-api"| ha
+  sess -->|"割り当て、方針、閉じる"| ha
+  ha -->|"fleet-api：報告と心拍"| sess
+  fs -->|"ファイルを取りに行く"| ha
   gw --> ha
   ha -->|"vsock"| vm
   vm -->|"唯一の網"| eg
   eg --> site
-  ha -->|"心拍"| usage
 ```
+
+ホストから始まる道は、`fleet-api` への報告と、`egress-proxy` への通信の 2 本だけである。使用量の心拍も `fleet-api` に載り、キューを通って `usage-service` に届く（[ADR-0084](../decisions/0084-usage-records-from-cumulative-heartbeats.md)、[ADR-0093](../decisions/0093-accounts-and-one-way-network.md)）。
 
 | 部品 | 責務 | 言語 | 信頼 |
 | --- | --- | --- | --- |
 | `api`・`mcp-server` | 公開の HTTP の API、MCP の道具、認証 | TypeScript | 信頼する |
-| `session-service` | セッションの台帳とステートマシン、ホストの選択、同時の数、`fleet-api`（ホストとの唯一の口） | TypeScript | 信頼する |
-| `job-service` | スクリーンショットなどの 1 回だけの操作、クロールの順番待ち、robots.txt | TypeScript | 信頼する |
+| `session-service` | セッションの台帳とステートマシン、ホストの選択と入れ替え（`fleet-controller`）、同時の数、`fleet-api`（ホストが呼べる、制御の面の唯一の口） | TypeScript | 信頼する |
+| `job-service` | スクリーンショットなどの 1 回だけの操作、クロールの順番待ち | TypeScript | 信頼する |
+| `robots-fetcher` | robots.txt とサイトマップを、`egress-proxy` を通して読む | TypeScript | DB の権限を持たない。中身は信頼しない |
+| `file-service` | ファイルをホストから取りに行く、差し入れる、隔離の置き場、渡すこと | TypeScript | 信頼する。中身は信頼しない |
+| `file-scanner`・`extract-worker` | ファイルの検査、HTML から文字への変換 | TypeScript と第三者の検査の部品 | 網も権限も持たない。1 件ごとに捨てる |
 | `secret-vault`・`bot-signer` | 秘密の保管と取り出し、クローラーの署名 | TypeScript、KMS | 最も厳しく守る |
 | `usage-service` | 使用量の集計、上限の速報 | TypeScript | 信頼する |
 | `cdp-gateway` | CDP の全部のメッセージの検査、操作権、秘密の差し込み、操作の記録 | Rust | 信頼する。両側からの入力は信頼しない |
 | `live-view` | 画面の画像の配信、人の入力の受け付け。別のドメイン | Rust | 信頼する |
 | `egress-proxy` | 名前の解決、送り先の判定、送り先ごとの速さ | Rust | 信頼する。内部への経路を持たない |
-| `host-agent` | VM の起動と破棄、プール、計測、ファイルの出し入れ | Rust | 担当のセッションの範囲だけ |
+| `host-agent` | VM の起動と破棄、プール、計測、ファイルの読み書きの口（取りに来るのは `file-service`） | Rust | 担当のセッションの範囲だけ |
 | `recording-writer` | 記録の受け取り、2 回目の伏せ、保管 | TypeScript | 信頼する |
 | `guest-agent`・Chromium | ブラウザを動かし、vsock とつなぐ | Rust、第三者 | **信頼しない** |
 
@@ -144,7 +153,7 @@ sequenceDiagram
   P->>G: サインインして引き取る
   G->>G: 操作権を人に移し、番号を 1 つ上げる
   G->>V: 仕込まれたスクリプトを外し、読み込み直す
-  Note over E,G: 見えない引き渡し：画面もイベントも届かず、記録も止まる
+  Note over E,G: 見えない引き渡し：画面もイベントも届かず、画面の記録も止まる
   P->>G: パスワードを入力する
   G->>V: 入力を渡す
   E->>G: クリックの命令
@@ -180,21 +189,22 @@ sequenceDiagram
 
 | 事柄 | 本家 | 出典 |
 | --- | --- | --- |
-| 上限（有料） | 同時 200、新しいブラウザ 3 件/秒、1 回だけの操作 30 件/秒。待つ時間は 60 秒、`keep_alive` で最長 20 分。使っている間の寿命に決まった上限はない | [Limits](https://developers.cloudflare.com/browser-run/limits/) |
+| 上限（有料） | 同時 200、新しいブラウザ 3 件/秒、1 回だけの操作 30 件/秒（2026-08-20 から）。待つ時間は 60 秒、`keep_alive` で最長 20 分。使っている間の寿命に決まった上限はない | [Limits](https://developers.cloudflare.com/browser-run/limits/) |
 | 終わりの理由 | 正常、待ちの時間切れ、Chromium の異常終了、接続の誤り、立ち退き（保守やリリース） | [Close reasons](https://developers.cloudflare.com/browser-run/reference/browser-close-reasons/) |
-| 価格 | 月 10 時間まで含み、その後 1 時間 0.09 USD。同時 10 を超えた 1 つにつき月 2.00 USD | [Pricing](https://developers.cloudflare.com/browser-run/pricing/) |
-| 入り口 | CDP（WebSocket）、Puppeteer、Playwright、MCP（第三者のクライアントから CDP でつなぐ）、1 回だけの操作 | [CDP](https://developers.cloudflare.com/browser-run/cdp/)、[MCP](https://developers.cloudflare.com/browser-run/cdp/mcp-clients/) |
+| 価格 | 月 10 時間まで含み、その後 1 時間 0.09 USD。同時 10 を超えた 1 つにつき月 2.00 USD（日ごとの最大の、月の平均）。月の合計を 1 時間の単位に四捨五入する | [Pricing](https://developers.cloudflare.com/browser-run/pricing/) |
+| 入り口 | CDP（WebSocket）、Puppeteer、Playwright、MCP（第三者の CDP のサーバーと、本家が配る Playwright MCP の派生）、1 回だけの操作、コードを送って動かす `/script`（2026-11。[変更の記録](https://developers.cloudflare.com/changelog/product/browser-run/)） | [CDP](https://developers.cloudflare.com/browser-run/cdp/)、[MCP](https://developers.cloudflare.com/browser-run/cdp/mcp-clients/) |
 | 送り先 | セッションごとの許可の一覧（ホスト 50 まで）。指定しなければ制限なし。1 回だけの操作では使えない | [Guardrails](https://developers.cloudflare.com/browser-run/features/guardrails/) |
-| ライブビュー | 署名つきの URL。期限は既定 5 分。見るだけの指定もできる | [Live View](https://developers.cloudflare.com/browser-run/features/live-view/) |
-| 引き渡し | 2026-07 に、引き渡しの命令と「完了・失敗」の返事が入った | [Human in the Loop](https://developers.cloudflare.com/browser-run/features/human-in-the-loop/) |
+| ライブビュー | 署名つきの URL。期限は既定 5 分（1 分〜1 時間）。`{"mode":"readonly"}` で見るだけにできる | [Live View](https://developers.cloudflare.com/browser-run/features/live-view/) |
+| 引き渡し | 2026-07 に、引き渡しの命令と「完了・失敗」の返事が入った。期限は最長 30 分。指定しなければ期限なし | [Human in the Loop](https://developers.cloudflare.com/browser-run/features/human-in-the-loop/) |
 | 記録 | DOM のイベント（`rrweb`）、開始のときに有効にする、入力の欄は既定で伏せる、30 日 | [Session Recording](https://developers.cloudflare.com/browser-run/features/session-recording/) |
-| クロール | 最大 10 万ページ、robots.txt と `crawl-delay` を守る、既定はドメインごとに 0.5 秒、結果は 14 日 | [/crawl](https://developers.cloudflare.com/browser-run/quick-actions/crawl-endpoint/) |
+| クロール | 最大 10 万ページ、robots.txt と `crawl-delay` を守る、既定はドメインごとに 0.5 秒、結果は 14 日。自分のサイトは、間隔なしで同時に 10 ページまで（2026-12） | [/crawl](https://developers.cloudflare.com/browser-run/quick-actions/crawl-endpoint/) |
 | 名乗り | 全部の要求に Web Bot Auth の署名と見出しが付き、外せない | [自動の見出し](https://developers.cloudflare.com/browser-run/reference/automatic-request-headers/) |
 | 中の作り | コンテナの上の温めたブラウザのプールを地域ごとに持つ。割り当ての記録は、結果整合の KV から、場所ごとの SQL の DB に替えた。1 つのブラウザは同時に 1 人が使う | [ブログ（2026-05）](https://blog.cloudflare.com/browser-run-containers/) |
-| 自前のエンジン | Kitesurf（ベータ）。公開の中央値で、スクリーンショット 1 回は Chromium が CPU 1,173 ms・メモリ 271.0 MiB、Kitesurf が 380 ms・57.8 MiB | [Kitesurf](https://developers.cloudflare.com/browser-run/kitesurf/) |
+| WebGL | 普通のセッションと 1 回だけの操作では使えない。試験用のセッション（`lab=true`）だけで使える（2026-12-14） | [変更の記録](https://developers.cloudflare.com/changelog/product/browser-run/) |
+| 自前のエンジン | Kitesurf（ベータ。2026-11 にオープンソースにした）。公開の中央値で、スクリーンショット 1 回は Chromium が CPU 1,173 ms・メモリ 271.0 MiB、Kitesurf が 380 ms・57.8 MiB | [Kitesurf](https://developers.cloudflare.com/browser-run/kitesurf/) |
 
 - [2026-04 のブログ](https://blog.cloudflare.com/ja-jp/browser-run-for-ai-agents)の上限（同時 120 など）は、Limits のページと違う。新しいほうの Limits のページを使った。
-- **未検証**（公開の文書に見つからなかった）：使い終わったブラウザを捨てるか使い回すか、コンテナの中の隔離の作り、止めている CDP の命令の一覧、WebRTC・QUIC・内部のアドレスの扱い、引き渡しの間に自動の操作を止めるか、全テナントの合計でオリジンごとの速さを守るか。
+- **未検証**（公開の文書に見つからなかった）：使い終わったブラウザを捨てるか使い回すか、コンテナの中の隔離の作り、止めている CDP の命令の一覧、WebRTC・QUIC・内部のアドレスの扱い、引き渡しの間に自動の操作を止めるか、違うアカウントの合計でドメインごとの速さを守るか、ダウンロードの扱い、Browser Run に固有の使ってはいけない用途、監査ログに出る操作。2026-12-23 に、文書・変更の記録・ブログ・サービスごとの規約をもう一度読んだが、書かれていなかった。
 
 **本家との意図した違い**
 
@@ -209,6 +219,21 @@ sequenceDiagram
 | クロールの間隔 | 0.5 秒 | 1 秒。全テナントの合計 | 相手から見た速さを守る（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)） |
 | 本システムの不足 | 書かれていない | 503 で分ける | 使いすぎと見分ける（[ADR-0012](../decisions/0012-metering-quotas-and-fairness.md)） |
 | エンジン | Chromium と自前のエンジン | Chromium だけ | ブラウザは核ではない（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| 待つ時間の数え方 | 命令が来ない時間 | つないだ接続がない時間 | 考えている間のエージェントを切らない（[ADR-0026](../decisions/0026-timers-run-on-host.md)） |
+| 許可の一覧の書き方 | 50 まで。`*` を好きな所に 1 つ | 200 まで。先頭の `*.` だけ | 似た名前に合う書き方をなくす（[ADR-0052](../decisions/0052-allowlist-patterns-and-exceptions.md)） |
+| 1 回だけの操作の時間 | 段ごとに最長 2 分など | 全体で 60 秒 | 占有の上限を決める（[ADR-0046](../decisions/0046-synchronous-quick-actions-and-one-retry.md)） |
+| 1 回だけの操作の写し | 既定 5 秒 | 既定は写さない | 古い画面と、テナントの混ざりを避ける（[ADR-0048](../decisions/0048-result-cache-off-by-default.md)、PM の P15） |
+| 要素の抜き出し（`/scrape`）、コードの実行（`/script`） | ある | 出さない | 道具を少なく保つ。CDP でできる（[quick-actions.md](quick-actions.md)） |
+| MCP での任意の JavaScript | 第三者のサーバーにより動く | 道具に入れない | だまされたときにできることを絞る（[ADR-0041](../decisions/0041-mcp-tools-and-access-profiles.md)） |
+| API のキー | アカウントの権限 1 つ | 接続の設定と同時の数の上限を必ず付ける | 漏れたときの被害を絞る（[ADR-0080](../decisions/0080-restricted-keys-with-ceilings.md)） |
+| 同時の数の課金 | 測った最大の平均 | 契約した数 | 請求を前もって読めるようにする（[ADR-0086](../decisions/0086-price-structure-hours-and-contracted-concurrency.md)、PM の P21） |
+| ブラウザ時間の丸め | 月の合計を 1 時間に四捨五入 | 月の合計を 0.01 時間に切り捨て | 多く請求しない（[metering-and-billing.md](metering-and-billing.md)） |
+| 時間切れの課金 | `waitForTimeout` の失敗は課金しない | 相手のサイトが遅い時間切れは課金する | ブラウザは使われている（[metering-and-billing.md](metering-and-billing.md)） |
+| クロールの使い道の申告 | 既定は 3 つの全部 | 既定なし。必ず書く | 考えずに読むことを防ぐ（[ADR-0075](../decisions/0075-robots-interpretation-and-usage-preferences.md)） |
+| robots.txt が 401・403・429 | 書かれていない | 全部を禁止と見なす | 断りの印でありうる（同上） |
+| 1 つのジョブのページ | 最大 10 万 | 最大 3 万 | 1 日の上限と 7 日で、それ以上は終わらない（[crawler.md](crawler.md)） |
+| 自分のサイトのクロール | 同時に 10 ページまで | 5 ページまで | 1 つのジョブの VM を抑える（[ADR-0077](../decisions/0077-site-ownership-and-owner-lane.md)） |
+| ログインが要るページのクロール | Cookie や見出しを渡せる | 読まない | [ADR-0011](../decisions/0011-crawler-identity-and-politeness.md) |
 
 ## 2. 規模の段階
 
@@ -226,11 +251,23 @@ sequenceDiagram
 | 平均の CPU | 0.15 コア | 0.15 コア | 0.12 コア | `microvm-density-poc` |
 | 1 台のセッション | 150 | 150 | 200 | `microvm-density-poc` |
 | 温めておく VM | 150 | 1,000 | 6,000 | `warm-start-poc` |
-| 同時の VM の最大（下の計算） | 1,450 | 14,000 | 約 13 万 | — |
+| 壊している途中の VM（最大の貸し出し × 平均 1 秒。仮定） | 約 72 | 約 720 | 約 7,000 | `warm-start-poc` |
+| 同時の VM の最大（下の計算） | 約 1,522 | 約 14,700 | 約 14 万 | — |
 | ホスト（`m7i.metal-24xl`） | 15 台（3 AZ × 5） | 最大 140 台 | 別の機種と借りたデータセンターを比べる | — |
 | 地域 | 東京 | 東京と大阪 | 国外を含む（E16） | PM の判断 |
 
-**S1 の最大の計算**：セッション 1,000 ＋ 1 回だけの操作 200（50 件/秒 × 4 秒）＋ クロールの上限 100（平均は 100 万 ÷ 86,400 × 4 秒 ＝ 約 46）＋ 温める分 150 ＝ 1,450。1 つの AZ を失った 10 台で 1,500 を置けるので、足りる。
+**S1 の最大の計算**：セッション 1,000 ＋ 1 回だけの操作 200（50 件/秒 × 4 秒）＋ クロールの上限 100（平均は 100 万 ÷ 86,400 × 4 秒 ＝ 約 46）＋ 温める分 150 ＋ 壊している途中 約 72（72 件/秒 × 1 秒）＝ 約 1,522。普段の 15 台（2,250）には収まる。
+
+**AZ を 1 つ失い、最大の使用が重なったとき**：残る 10 台の枠は 1,500 で、22 足りない。台数は足さず、次の順に受け付けを減らす（[ADR-0022](../decisions/0022-count-destroying-vms-in-capacity.md)、段の条件は [ADR-0087](../decisions/0087-admission-order-kind-slots-and-shortage-tiers.md)）。
+
+| 順 | 落ちるもの | いつ |
+| --- | --- | --- |
+| 1 | 新しいクロールのページが待つ | 空きが 20% を切る |
+| 2 | 保証を超える 1 回だけの操作が 503 | 同じ時（段 1） |
+| 3 | 1 回だけの操作の全部と、保証を超えるセッションが 503 | 空きが 10% を切る（段 2）。使用 1,300 と壊す分 72 が全部重なると、空きは 8.5% |
+| — | 走っているもの | 切らない |
+
+クロールの 100 が抜けると、空きは 15.2% に戻り、温める分を足しても 1,422 で収まる。戻るまでの目標は 5 分である（NFR-016）。S2 も同じ形で、140 台から AZ を 1 つ失うと約 14,000 の枠に約 14,700 が要る。クロールの上限（約 1,000）を待たせて受ける。
 
 **1 台に 150 の根拠**：メモリは 384 GiB からホストの分 44 GiB を引いた 340 GiB を、1 つ 2.15 GiB（VM 2 GiB と VMM の分）で割ると 158。CPU は、SMT を切った 48 コアに対して、平均 0.15 コア × 150 ＝ 22.5 コア。山では足りなくなりうるので、測って決める。
 
@@ -244,10 +281,21 @@ sequenceDiagram
 | --- | --- | --- |
 | 平均の台数 | 15（増減させない） | 90（夜に減らす。仮定） |
 | ホストの費用／月 | 68,438 USD | 410,625 USD |
-| その他（制御の面、中継、保管、通信。仮定） | 10,000 USD | 40,000 USD |
+| その他（下の内訳。仮定） | 10,000 USD | 40,000 USD |
 | 売れるブラウザ時間／月 | 約 31.8 万時間（平均 436 個 × 730） | 約 440 万時間（平均 6,026 個 × 730） |
 | **1 ブラウザ時間あたり（オンデマンド）** | **約 0.25 USD** | **約 0.10 USD** |
 | 同（ホストが 3 割引きになると仮定） | 約 0.18 USD | 約 0.07 USD |
+
+「その他」の S1 の内訳は次のとおり。
+
+| 項目 | 月 | 根拠 |
+| --- | --- | --- |
+| ホストの EBS（gp3、15 台 × 600 GiB ＝ 9,000 GiB） | 約 864 USD | 1 GB・月 0.096 USD（東京。[EBS の価格](https://aws.amazon.com/ebs/pricing/)。GitHub の題材で 2026-09-26 に確認した値）。IOPS と帯域の追加は入れていない |
+| 毎週の入れ替えで、新旧のホストが重なる分 | 最大 約 2,800 USD | [ADR-0094](../decisions/0094-host-replacement-with-surge-and-join-checks.md) |
+| 制御の面、中継、`egress-proxy`、Aurora、S3、送り出しの通信、ログ | 約 6,300 USD | 残り。見積もりではなく、置いた枠 |
+
+- 制御の面などだけで 10,000 USD かかるなら、合計は約 82,100 USD になり、1 ブラウザ時間は約 0.26 USD（ホストが 3 割引きなら約 0.19 USD）になる。結論は変わらない。`microvm-density-poc` の後に見積もり直す。
+- **入れていないもの**：構造化の抽出のモデルの費用。ブラウザ時間とは別に増え、使った文字の量で決まる。価格に含めるか、別に請求するかは PM の P23。
 
 - **S1 では、本家の公開の価格（0.09 USD）では赤字になる。** 原因は、台数の余りである。AZ を 1 つ失っても続ける分、温める分、山と平均の差で、平均の使用は容量の約 2 割にとどまる。始めの価格は PM の P1 で決める。
 - 費用を下げる順：(1) 平均の使用を上げる（クロールを夜に寄せる）、(2) VM を小さくする（1 回だけの操作は 1 GiB）、(3) 台数を時間で増減させる、(4) 長期の契約。割引の率は未検証である。
@@ -267,15 +315,15 @@ sequenceDiagram
 | NFR-008 | VM の破棄 | 終わりから p99 10 秒。使い回し 0 件 |
 | NFR-009 | ブラウザの直しが全部のセッションに行き渡るまで | 悪用されている欠陥 24 時間、セキュリティの直し 72 時間、普通 7 日（公開から） |
 | NFR-010 | 本システムの理由で失われるセッション | 0.1% 以下（月） |
-| NFR-011 | 使用量の正確さ | 台帳とホストの差 0.1% 以下。実際より多い請求 0 件 |
+| NFR-011 | 使用量の正確さ | ホストごとに、台帳より多い側の差 0.1% 以下。理由を説明できない差 0.1% 以下（[ADR-0085](../decisions/0085-usage-close-reconciliation-and-corrections.md)）。実際より多い請求 0 件 |
 | NFR-012 | 秘密の値がログ・文脈・記録に出る | 0 件 |
 | NFR-013 | 記録の消去 | 期限から 24 時間以内 |
-| NFR-014 | クロールの規則の破り（robots.txt、オリジンごとの速さ） | 0 件 |
+| NFR-014 | クロールの規則の破り（robots.txt、ホストごとの速さ） | 0 件 |
 | NFR-015 | 制御の面の停止 | 走っているセッションは寿命まで続く。新しい貸し出しだけが止まる |
 | NFR-016 | 災害 | AZ の停止：5 分で新しい貸し出しが平常に戻る。その AZ のセッションは失われる。東京の停止：台帳と設定は RPO 5 分。貸し出しの再開は PM の P13 |
 | NFR-017 | アクセシビリティ | 管理の画面とライブビューの操作は WCAG 2.2 AA |
 | NFR-018 | データの場所 | 記録・ファイル・クロールの結果・ログを日本の中に置く（S1） |
-| NFR-019 | 費用 | S1 で 1 ブラウザ時間 0.20 USD 以下、S2 で 0.09 USD 以下 |
+| NFR-019 | 費用 | S1 で 1 ブラウザ時間 0.20 USD 以下、S2 で 0.09 USD 以下。オンデマンドの価格では、どちらもまだ届かない（2.1 節） |
 
 ## 4. 技術スタック
 
@@ -312,6 +360,8 @@ sequenceDiagram
 | [0012](../decisions/0012-metering-quotas-and-fairness.md) | 使用量はホストの時計で測り、同時の数は台帳で数える |
 | [0013](../decisions/0013-agent-boundaries.md) | 作り手のエージェントを、本番の VM・秘密・関門の値から外す |
 
+領域の決定（0014 から後）は、7 節の表の文書と、[ADR の一覧](../decisions/README.md) にある。
+
 **ほかの題材を引き継ぐもの**（ここでは設計し直さない）
 
 | 事柄 | 引き継ぐ先 |
@@ -335,7 +385,7 @@ sequenceDiagram
 | VM からホストへ抜ける欠陥 | 1 台の最大 150 のセッションが漏れる | 小さめのホスト、7 日で入れ替え、jailer、ペンテスト（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)） |
 | 密度が仮定（150）に届かない | 費用が増える | `microvm-density-poc` を最初に行う |
 | S1 の費用が、本家の価格を大きく超える | 売れない | PM の P1。平均の使用を上げる仕事（夜のクロール）を先に作る |
-| CDP の命令の分類が 2 週間ごとに要る | 分類が遅れると、ブラウザの更新が止まる | 差分から案を作る。増えた命令は止めて出せるようにする |
+| CDP の命令の分類が 2 週間ごとに要る | 分類が遅れると、ブラウザの更新が止まる | 差分から案を作る。増えた命令は、止める行（`unreviewed`）を機械が足すので、分類を待たずにブラウザを出せる。人は 14 日以内に分類する（[ADR-0035](../decisions/0035-cdp-command-table-and-effects.md)） |
 | 既存のクライアントが動かない | 移ってもらえない | `cdp-compat-poc`。動かないものを公開する |
 | 1 つのテナントの悪用で、本システムの名前が悪くなる | 多くのサイトに止められる | 名乗りと窓口、送り先ごとの合計の速さ、無料の枠を作らない（P3） |
 | 許可の一覧が面倒で、「全部よい」が選ばれる | 悪い指示の被害が広がる | 秘密と MCP では必須にする。最初の実行から一覧の案を作る |
@@ -345,35 +395,37 @@ sequenceDiagram
 ### 残る未解決事項（2026-12-23）
 
 - 温める VM の作り方：普通の起動か、スナップショットか（`snapshot-uniqueness-poc`）。
-- Chromium を自分でビルドするか、公開のバイナリを使うか（`browser-supply-poc`、法務の L10）。
+- 自分でビルドした Chromium（[ADR-0031](../decisions/0031-chromium-source-build.md)）が、公開から 10 時間以内に検査まで終わるか（`browser-supply-poc`、法務の L10）。
 - ライブビューの送り方：画像か、WebRTC か（`live-view-latency-poc`）。
 - 構造化の抽出に使うモデルの提供者と、その置き場所（PM の P14、法務の L4）。
 - 大阪に、ブラウザのホストを持つか（PM の P13）。
+- 補充が 2 秒で済むか。3 秒なら、温める数を増やさないと NFR-002 を守れない（[ADR-0020](../decisions/0020-pool-target-and-waiting.md)、`warm-start-poc`）。
+- 契約した同時の数の課金、請求の手段、抽出の費用（PM の P21〜P23）。
 
 ## 7. 領域の文書
 
-工程 2 で、下の表の 1 行ごとに 1 つの文書を書く（まだないので、リンクにしていない）。領域の担当は、番号の範囲の中で ADR を採番する。範囲には、1〜2 個の余りを入れた。外に出るときは、この表を先に更新する。
+下の表の 1 行ごとに 1 つの文書がある。ADR の列は、使った番号と、かっこの中に領域の番号の範囲を書いた。新しい ADR は範囲の中で採番し、外に出るときはこの表を先に更新する。設計の経緯は [design-log.md](design-log.md) にある。
 
 | ファイル | 範囲 | ADR | レビュー | Epic |
 | --- | --- | --- | --- | --- |
-| `isolation.md` | VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、段ごとの試験、ホストの守り | 0014–0019 | セキュリティ | E1 |
-| `pool-and-capacity.md` | 温める VM、ホストの選択、補充、台数の計算、AZ の偏り、スナップショット | 0020–0024 | Ops | E1、E2 |
-| `session-lifecycle.md` | ステートマシンの全部の遷移、つなぎ直し、待つ時間、寿命、理由のコード、`fleet-api` | 0025–0029 | QA | E2 |
-| `browser-supply-and-patching.md` | Chromium の取り込み、イメージ、フォント、カナリア、緊急の直し、古さの指標（法務の L10） | 0030–0034 | Ops、セキュリティ | E5 |
-| `cdp-gateway.md` | 命令の表、引数の書き換え、流量、クライアントの互換、見るだけの接続 | 0035–0040 | QA、セキュリティ | E3 |
-| `mcp-and-agent-safety.md` | MCP の道具、`snapshot` の形、信頼しない内容の印、強制の承認と頼む承認 | 0041–0045 | PM、セキュリティ | E10 |
-| `quick-actions.md` | スクリーンショット、PDF、HTML、Markdown、リンク、構造化の抽出、写しの扱い（法務の L1） | 0046–0049 | QA | E6 |
-| `egress-control.md` | `egress-proxy`、名前の解決、判定の表、送り出しの IP、許可の一覧の書き方（法務の L6） | 0050–0055 | セキュリティ | E4 |
-| `files.md` | ダウンロードとアップロード、検査、保管、期限 | 0056–0058 | QA、セキュリティ | E7 |
-| `secrets.md` | `secret-vault`、差し込みの条件、ワンタイムコード、漏れの経路の表（法務の L2） | 0059–0063 | セキュリティ、法務 | E7 |
-| `live-view-and-handoff.md` | 画面の送り方、入力、操作権、見えない引き渡し、リンクと権限、アクセシビリティ | 0064–0068 | QA、PM | E8 |
-| `recording.md` | 2 つの記録の形、伏せ方、保管、再生、消去と保全（法務の L5・L9） | 0069–0073 | QA、法務 | E9 |
-| `crawler.md` | ジョブと順番待ち、robots.txt、速さ、名乗りと署名、重複の扱い、結果の保管（法務の L1・L3・L4） | 0074–0079 | PM、法務 | E11 |
-| `tenancy-and-access.md` | テナント、サインイン、API キー、役割、RLS、監査ログ、管理の画面 | 0080–0083 | セキュリティ | E1、E13 |
-| `metering-and-billing.md` | 心拍と使用量、締めと訂正、価格の形、上限、429 と 503、公平さ、費用の上限 | 0084–0088 | PM、QA | E12 |
-| `abuse-and-legal.md` | 使ってはいけない用途、テナントの審査と停止、サイトの窓口、照会、`legal.*` の一覧（法務の L1〜L9） | 0089–0092 | 法務、PM | E11、E13 |
-| `infrastructure.md` | アカウント、網、ベアメタルの入れ替え、DR、Terraform | 0093–0098 | Ops | E1 |
-| `observability-and-release.md` | SLI、見張り、ログの規則、段のリリース、フラグ、CI の関門 | 0099–0103 | Ops、QA | E1、E13 |
+| [isolation.md](isolation.md) | VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、段ごとの試験、ホストの守り | 0014–0017（0014–0019） | セキュリティ | E1 |
+| [pool-and-capacity.md](pool-and-capacity.md) | 温める VM、ホストの選択、補充、台数の計算、AZ の偏り、スナップショット | 0020–0023（0020–0024） | Ops | E1、E2 |
+| [session-lifecycle.md](session-lifecycle.md) | ステートマシンの全部の遷移、つなぎ直し、待つ時間、寿命、理由のコード、`fleet-api` | 0025–0027（0025–0029） | QA | E2 |
+| [browser-supply-and-patching.md](browser-supply-and-patching.md) | Chromium の取り込み、イメージ、フォント、カナリア、緊急の直し、古さの指標（法務の L10） | 0030–0033（0030–0034） | Ops、セキュリティ | E5 |
+| [cdp-gateway.md](cdp-gateway.md) | 命令の表、引数の書き換え、流量、クライアントの互換、見るだけの接続 | 0035–0038（0035–0040） | QA、セキュリティ | E3 |
+| [mcp-and-agent-safety.md](mcp-and-agent-safety.md) | MCP の道具、`snapshot` の形、信頼しない内容の印、強制の承認と頼む承認 | 0041–0043（0041–0045） | PM、セキュリティ | E10 |
+| [quick-actions.md](quick-actions.md) | スクリーンショット、PDF、HTML、Markdown、リンク、構造化の抽出、写しの扱い（法務の L1） | 0046–0048（0046–0049） | QA | E6 |
+| [egress-control.md](egress-control.md) | `egress-proxy`、名前の解決、判定の表、送り出しの IP、許可の一覧の書き方（法務の L6） | 0050–0053（0050–0055） | セキュリティ | E4 |
+| [files.md](files.md) | ダウンロードとアップロード、検査、保管、期限 | 0056–0057（0056–0058） | QA、セキュリティ | E7 |
+| [secrets.md](secrets.md) | `secret-vault`、差し込みの条件、ワンタイムコード、漏れの経路の表（法務の L2） | 0059–0062（0059–0063） | セキュリティ、法務 | E7 |
+| [live-view-and-handoff.md](live-view-and-handoff.md) | 画面の送り方、入力、操作権、見えない引き渡し、リンクと権限、アクセシビリティ | 0064–0067（0064–0068） | QA、PM | E8 |
+| [recording.md](recording.md) | 2 つの記録の形、伏せ方、保管、再生、消去と保全（法務の L5・L9） | 0069–0072（0069–0073） | QA、法務 | E9 |
+| [crawler.md](crawler.md) | ジョブと順番待ち、robots.txt、速さ、名乗りと署名、重複の扱い、結果の保管（法務の L1・L3・L4） | 0074–0077（0074–0079） | PM、法務 | E11 |
+| [tenancy-and-access.md](tenancy-and-access.md) | テナント、サインイン、API キー、役割、RLS、監査ログ、管理の画面 | 0080–0082（0080–0083） | セキュリティ | E1、E13 |
+| [metering-and-billing.md](metering-and-billing.md) | 心拍と使用量、締めと訂正、価格の形、上限、429 と 503、公平さ、費用の上限 | 0084–0087（0084–0088） | PM、QA | E12 |
+| [abuse-and-legal.md](abuse-and-legal.md) | 使ってはいけない用途、テナントの審査と停止、サイトの窓口、照会、`legal.*` の一覧（法務の L1〜L11） | 0089–0091（0089–0092） | 法務、PM | E11、E13 |
+| [infrastructure.md](infrastructure.md) | アカウント、網、ベアメタルの入れ替え、DR、Terraform | 0093–0095（0093–0098） | Ops | E1 |
+| [observability-and-release.md](observability-and-release.md) | SLI、見張り、ログの規則、段のリリース、フラグ、CI の関門 | 0099–0102（0099–0103） | Ops、QA | E1、E13 |
 
 ## 8. Epic
 

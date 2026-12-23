@@ -189,15 +189,16 @@ sequenceDiagram
   W->>S: ホスト h-07 を隔離
   S->>D: 証明書の番号を拒む一覧に載せる（5 秒以内）
   par
-    D--xH: fleet-api、egress-proxy、cdp-gateway が切る
+    D--xH: fleet-api、egress-proxy、cdp-gateway が、開いている接続も切る
   and
     S->>N: 何も通さない規則に替える
   end
   S->>S: h-07 のセッションを closing、続けて closed にする
-  Note over H: 消さずに残す。写しを隔離したアカウントへ
+  Note over H: 止めずに残し、メモリ、ディスクの順に写す
 ```
 
 - 隔離の後、ホストが何を報告しても、受けない。
+- ホストを止めない。止めると、メモリの中身がなくなる。写しの取り方と順は [vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md) が正本である。
 - 閉じる理由は、疑いなら `internal_error`、ホストの故障なら `host_lost`。どちらも課金しない。
 
 ### 4.7 例：1 つの VM が乗っ取られ、その後にホストが疑われる
@@ -289,7 +290,7 @@ PM・法務に新しく聞くことはない。計測で決めるものは次の
 ## 11. quality.md・runbooks・data-model への項目
 
 - **quality.md**：PROP-ISO-1〜3、DT-ISO-1、I1〜I6 と段の表の対応の検査。
-- **runbooks**：[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md) の対処 1〜3 を、隔離の 1 つの操作にまとめる。新しい手順の候補は「`stuck` の VM が続くホスト」。上限の表に、隔離 5 秒、証明書 24 時間を足す。
+- **runbooks**：[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md) の対処 1 を、隔離の 1 つの操作にした（反映した）。新しい手順の候補は「`stuck` の VM が続くホスト」。上限の表に、隔離 5 秒、証明書 24 時間を足す。
 - **data-model**：
   - `hosts`（持ち主は [infrastructure.md](infrastructure.md)。状態の値もそこに従う）に足す列：`boot_id`、`cert_serial`、`guest_generation`、`quarantined_at`、`quarantine_reason`
   - `revoked_host_certs`：`cert_serial`、`host_id`、`revoked_at`

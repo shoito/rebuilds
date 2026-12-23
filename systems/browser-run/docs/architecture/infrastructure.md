@@ -91,6 +91,7 @@ flowchart LR
   bp --> eg
   cp -->|"robots.txt"| eg
   eg --> site
+  cp -->|"秘密の登録と、終わりの知らせ"| vault
   watch -->|"公開の入り口だけ"| pub
 ```
 
@@ -106,9 +107,17 @@ flowchart LR
 | `session-service`・`cdp-gateway`・ファイルの部品 → ホスト | 相互 TLS。相手の証明書の役割で、使える命令を分ける | CDP の接続は 1,250 前後 |
 | ホスト → `fleet-api` | 相互 TLS。証明書は 24 時間（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)） | 1 台で最大、毎秒 4 件（[ADR-0027](../decisions/0027-fleet-api-direction-and-host-loss.md) の補充の報告）と、10 秒ごとの報告 |
 | ホスト → `egress-proxy` | どのセッションかを、`host-agent` が付ける（[ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md)） | 平均 約 1.5 Gbps（VM 1 つ 1 Mbps の仮定。`microvm-density-poc` で測る） |
+| `cdp-gateway` → `vault-prod`（`secret-vault`・`bot-signer`） | PrivateLink、相互 TLS | 差し込みと、署名 毎秒 175 件（[crawler.md](crawler.md)） |
+| `session-service` → `vault-prod`（`secret-vault` の登録の口） | PrivateLink、相互 TLS。`session-service` の役割だけ | 秘密を宣言したセッションの作成・終わり・方針を狭めた時（[ADR-0060](../decisions/0060-secret-vault-double-check-and-value-path.md)） |
+| 管理者のブラウザ → `secret-vault` の登録の画面 | 公開の入り口。サインインと再認証 | わずか |
+| `recording-writer` → `egress-prod` の接続の記録のバケット | 読むだけの権限。網の道ではなく、S3 の方針で許す | 束ごと（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)） |
+| `job-service` → 抽出のモデルの提供者 | `prod` の送り出しのプロキシ。提供者のホストだけを許す。VM と `egress-proxy` は通らない | 抽出の要求だけ（[ADR-0047](../decisions/0047-extraction-without-tools-and-with-evidence.md)） |
+| 拒むホストの証明書と、全体の禁止の一覧 → `egress-proxy`・`cdp-gateway`・`fleet-api` | 署名した一覧を、受ける側が取りに行く | 証明書は 5 秒以内、禁止は 10 分以内 |
 | `egress-proxy` → 外 | — | 同上。公開の IP を台に直接付け、NAT を挟まない |
 
-- `cdp-gateway` の前の負荷分散は、使われない接続を既定の 350 秒で切る（[NLB の文書](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)、確認日 2026-12-23）。人の返事を待つ間も接続を残すため、`cdp-gateway` に、350 秒より短い間隔の ping を求める。
+- `cdp-gateway` の前の負荷分散は、使われない接続を既定の 350 秒で切る（[NLB の文書](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)、確認日 2026-12-23）。人の返事を待つ間も接続を残すため、`cdp-gateway` は 10 秒ごとに ping を送る（[cdp-gateway.md](cdp-gateway.md)）。
+- `file-scanner` と `extract-worker` は、`prod` の、外への経路のないサブネットのタスクで動かす。タスクは待たせておき、1 件ごとに、網の名前空間も権限も持たない新しいプロセスを作って捨てる。タスクの役割に AWS の権限を付けない。入力と出力は、呼び出した部品（`file-service`・`job-service`）が渡し、結果を受け取る。
+- 登録可能なドメインは 5 つ持つ：製品、ライブビュー、記録の再生、ファイルの取り出し、名乗りの説明と署名の一覧。どれも別の Cookie の範囲にする。
 - ホストから S3 などへの道を作らない。ファイル、記録、ログは、`prod` の側が取りに行くか、`fleet-api` に載せる。
 
 ### 4.3 AZ の配置
@@ -127,7 +136,7 @@ flowchart LR
 
 ### 5.1 ホストのステートマシン
 
-遷移の要約。状態の名前は [isolation.md](isolation.md) と [pool-and-capacity.md](pool-and-capacity.md) に合わせる。失われたかの判断は、[session-lifecycle.md](session-lifecycle.md) の決定表（DT-SES-2）が正本である。
+遷移の要約。状態の名前の正本はこの図で、[isolation.md](isolation.md) と [pool-and-capacity.md](pool-and-capacity.md) もこの名前を使う。失われたかの判断は、[session-lifecycle.md](session-lifecycle.md) の決定表（DT-SES-2）が正本である。
 
 ```mermaid
 stateDiagram-v2
@@ -149,8 +158,8 @@ stateDiagram-v2
 
 - `accepting` のホストだけが、新しい貸し出しを受ける。
 - 起動してから 60 分たっても参加しない台は、台帳に行がないまま消す。
-- `quarantined` は一方通行である。`fleet-api`・`egress-proxy`・`cdp-gateway` がそのホストの証明書を拒み、網の規則も全部を止める（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）。
-- 故障で隔離したホストは、記録を取って自動で消す。侵害の疑いのものは、ディスクの写しを `security` の隔離した場所に移すまで残す。消すのは人だけが行う（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
+- `quarantined` は一方通行である。`fleet-api`・`egress-proxy`・`cdp-gateway` がそのホストの証明書を拒んで、開いている接続も切り、網の規則も全部を止める（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）。
+- 故障で隔離したホストは、記録を取って自動で消す。侵害の疑いのものは、動かしたままメモリとディスクの写しを取り、`security` の隔離した場所に移すまで、止めも消しもしない。EC2 を止めるとメモリの中身がなくなるからである。消すのは人だけが行う（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
 - 参加の検査の中身は ADR-0094。
 
 ### 5.2 入れ替えの判断（DT-INF-1）
@@ -203,7 +212,8 @@ gantt
 
 - 普段の入れ替えでは、1 台につき最長 6 時間 50 分、新旧が重なる。15 台で週に約 100 台・時間、いつもの 2,520 台・時間の約 4% である。月に最大で約 2,800 USD になる。
 - ホストの EBS は、1 台 600 GiB（[ADR-0014](../decisions/0014-vm-devices-and-scratch-disk.md)）。
-- どちらも、[README.md](README.md) の 2.1 節の「その他」10,000 USD（仮定）の中で見る。分けた見積もりは、`microvm-density-poc` の後に作る。
+- gp3 を 1 GB・月 0.096 USD と置くと、15 台で月に約 864 USD。
+- どちらも、[README.md](README.md) の 2.1 節の「その他」10,000 USD（仮定）の内訳に入れてある。残りは約 6,300 USD で、足りるかは `microvm-density-poc` の後に確かめる。
 - 容量の予約は 15 台分だけにする。予約は、使っても使わなくても同じ料金なので、動いている 15 台の分は増えない。長期の契約の割引も、同じ PoC の後に決める。
 
 ## 6. 環境

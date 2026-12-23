@@ -33,7 +33,9 @@ date: 2026-12-23
 
 ### 隔離（quarantine）
 
-隔離は、次の 3 つが、そのホストの証明書を拒む状態である：`fleet-api`、`egress-proxy`、`cdp-gateway`。証明書の番号を拒む一覧に載せ、5 秒以内に行き渡らせる。加えて、網の規則（セキュリティグループ）を、何も通さないものに替える。
+隔離は、次の 3 つが、そのホストの証明書を拒む状態である：`fleet-api`、`egress-proxy`、`cdp-gateway`。証明書の番号を拒む一覧に載せ、5 秒以内に行き渡らせる。3 つとも、開いている接続も切る。加えて、網の規則（セキュリティグループ）を、何も通さないものに替える。規則を替えても、既に追跡している接続はすぐには切れないことがある（[AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html)、確認日 2026-12-23）。だから、切るのは相手の側で行い、規則は新しい接続を止めるために使う。
+
+ホストは、止めも再起動もしない。止めると、メモリの中身がなくなる。写しは、隔離した後、動かしたまま取る（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
 
 - 隔離したホストの VM は、外へも、借り手へも届かない。だから、**壊したことを確かめられなくても、セッションを `closed` にしてよい**（[ADR-0027](0027-fleet-api-direction-and-host-loss.md)）。
 - 隔離は一方通行にする。隔離したホストは、貸し出しに戻さない。消して作り直す。

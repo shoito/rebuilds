@@ -6,8 +6,9 @@ AI のエージェントと自動化のコードに、クラウドの上のブ�
 
 ## 最初に読むもの
 
-- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L10）と PM の判断待ち（P1〜P18）
+- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L11）と PM の判断待ち（P1〜P23）
 - [docs/architecture/README.md](docs/architecture/README.md) — 全体像、流れ、規模、領域の計画
+- 触る領域の文書（`docs/architecture/` の 18 本。一覧は architecture/README.md の 7 節）と、統合の記録 [design-log.md](docs/architecture/design-log.md)
 - [docs/decisions/](docs/decisions/README.md) — ADR。特に 0002（破られた段の表）、0006（送り先）、0007（秘密）、0008（操作権）、0013（エージェントの境界）
 - [docs/quality.md](docs/quality.md)・[docs/roadmap.md](docs/roadmap.md)・[docs/runbooks/](docs/runbooks/README.md)
 

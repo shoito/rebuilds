@@ -30,7 +30,7 @@ date: 2026-12-23
 - `host-agent` が、ホストの単調時計で測り、10 秒ごとの心拍と終わりを出す。1 件ごとに `(session_id, seq)` を付ける。受ける側は、この組で重複を捨てる。
 - 終わりが来ないときは、**最後の心拍まで**で締める。足りない側に倒す。
 - 端数は、日ごとに秒で合計する。`usage_records` は追記だけで、直すときは打ち消しの行を足す。
-- 請求の計算は Stripe の題材の形に渡す。数え方の一般の設計（1 回だけの集計、締めと訂正）は [Datadog の ADR-0055](../../../datadog/docs/decisions/0055-exactly-once-usage-aggregation-and-overage.md)、二重の計上を防ぐ台帳は [Stripe の ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md) にある。
+- 請求の計算には、締めた合計を請求の行として渡す。[Stripe の題材](../../../stripe/docs/intent.md)は、継続の課金（Billing）を MVP の外に置いている。請求書と入金の手段は PM の P22 を待つ。数え方の一般の設計（1 回だけの集計、締めと訂正）は [Datadog の ADR-0055](../../../datadog/docs/decisions/0055-exactly-once-usage-aggregation-and-overage.md)、二重の計上を防ぐ台帳は [Stripe の ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md) にある。
 
 | 終わりの理由 | 課金 |
 | --- | --- |
@@ -45,7 +45,7 @@ date: 2026-12-23
 
 | 上限 | 数え方 | 超えたとき |
 | --- | --- | --- |
-| 同時の数（テナント） | Aurora の `tenant_slots` の行を、`UPDATE ... WHERE used < cap` で取る。閉じたら、同じトランザクションで返す | 429 |
+| 同時の数（テナントと、セッション・1 回だけの操作・クロールの種類の組） | Aurora の `tenant_slots` の行を、`UPDATE ... WHERE used < cap` で取る。閉じたら、同じトランザクションで返す | 429 と `Retry-After`（10 秒） |
 | 作る速さ（テナント） | GCRA（Valkey） | 429 と `Retry-After` |
 | 1 回だけの操作の速さ | GCRA（Valkey） | 429 と `Retry-After` |
 | 月の費用の上限（テナントが決める） | 使用量の速報 | 新しい貸し出しを断る。走っているものは切らない |
@@ -57,8 +57,10 @@ date: 2026-12-23
 
 ### 公平さ
 
-- 空きが 20% を切ったら、テナントごとに「保証の分」（契約の同時の数の半分）までは先に渡し、残りを借りとして分ける（[Netskope の ADR-0061](../../../netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md)）。
+- 空きが 20% を切ったら、テナントごとに「保証の分」までは先に渡し、残りを借りとして分ける。保証の分は、契約の同時の数の半分と、**今の容量を契約の割合で分けた数**の、小さいほうである。契約の半分を必ず渡す約束ではなく、不足のときの目安である（式は [ADR-0087](0087-admission-order-kind-slots-and-shortage-tiers.md)。考え方は [Netskope の ADR-0061](../../../netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md)）。
 - 混んだら、クロール、1 回だけの操作、セッションの順に、新しい受け付けを絞る。走っているセッションは切らない。
+
+> 2026-12-23 の注記：はじめの保証は「契約の半分」だった。S1 の契約の合計は最大 500 × 50 ＝ 25,000 で、半分の 12,500 でも容量の 2,250 を超える。守れない約束なので、容量で頭を打つ形に変えた。同時の数も、種類ごとに分けた。
 
 ### 退けた理由
 

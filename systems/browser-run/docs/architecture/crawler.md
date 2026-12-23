@@ -424,7 +424,7 @@ sequenceDiagram
 
 - [egress-control.md](egress-control.md)：`robots-fetcher` を、VM ではない呼び出し元として受ける。証明書は `host-agent` と別にし、方針は `crawl` の組・ホスト 1 つだけにする。
 - [infrastructure.md](infrastructure.md)：`prod` の `robots-fetcher` から `egress-proxy` への道（始めるのは `prod` の側だけ。[ADR-0093](../decisions/0093-accounts-and-one-way-network.md) の表にある）と、`cdp-gateway` から `vault-prod` の `bot-signer` への道。
-- [session-lifecycle.md](session-lifecycle.md)：クロールのセッションの待つ時間を 10 秒にする。
+- [session-lifecycle.md](session-lifecycle.md)：クロールのセッションの待つ時間を 10 秒にする（反映した）。
 - [cdp-gateway.md](cdp-gateway.md)：文書の要求を止めて署名を足すこと、部品への robots.txt、1 ページ 30 秒の期限、リースの番号の受け取り。借り手の `Fetch` の利用とぶつからないこと。
 - [quick-actions.md](quick-actions.md)：文書の要求に署名を付ける。署名を作れなければ 503。
 
@@ -435,11 +435,11 @@ sequenceDiagram
 | E11-S1 | `crawl-jobs-and-frontier` | ジョブ、URL の判定、重複、DT-CRL-3・4 |
 | E11-S2 | `robots-and-usage-preferences` | `robots-fetcher`、DT-CRL-1、使い道の対応 |
 | E11-S3 | `host-lanes` | ホストの列、テナントの交代、DT-CRL-2、PROP-CRL-1・2 |
-| E11-S4 | `bot-signer-and-directories` | 署名、2 つの一覧、鍵の交換、説明の頁 |
-| E11-S5 | `site-ownership` | 所有の確かめ、所有者の列（窓口は [abuse-and-legal.md](abuse-and-legal.md)） |
-| E11（新しい候補） | `crawl-results` | 結果の保管、取り出し、Webhook、消去 |
+| E6-S4（署名の部品）、E11-S4（クローラーの名乗り） | `bot-signer-and-directories` | 署名、2 つの一覧、鍵の交換、説明の頁 |
+| E11-S6 | `site-ownership` | 所有の確かめ、所有者の列（窓口は [abuse-and-legal.md](abuse-and-legal.md)） |
+| E11-S7 | `crawl-results` | 結果の保管、取り出し、Webhook、消去 |
 
-`bot-signer` は、1 回だけの操作（E6）も使う。E11-S4 の署名の部分を、E6 の本番より前に終える必要がある。
+`bot-signer` は、1 回だけの操作（E6）も使う。だから、署名の部品は E6-S4 に移した（[roadmap.md](../roadmap.md)）。
 
 ## 14. 未解決の問い
 
@@ -447,9 +447,9 @@ sequenceDiagram
 - 普通の間隔 1 秒が、小さなサイトに十分にゆっくりかは、申し出の数で見直す。
 - `Content-Usage` と Web Bot Auth は、どちらも下書きである。半年ごとに、対応の表と署名の形を見直す。
 
-### 未決の問い（intent へ）
+### 未決の問い（intent の L1）
 
-新しい PM の問いはない。既にある P7・P8・P9 と、法務の L1・L3・L4 を待つ。L1 に、次の材料を足してほしい：使い道の申告（特に `ai_train`）を受けるか、`Content-Signal` と `Content-Usage` の断りをどう扱うか、何も書かれていない場合の意味。
+新しい PM の問いはない。既にある P7・P8・P9 と、法務の L1・L3・L4 を待つ。L1 に、次の材料を足した：使い道の申告（特に `ai_train`）を受けるか、`Content-Signal` と `Content-Usage` の断りをどう扱うか、何も書かれていない場合の意味。
 
 ## 15. quality.md・runbooks・data-model への項目
 

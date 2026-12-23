@@ -30,7 +30,7 @@
 
 1. **漏れの疑いが先。** SEV1 の疑いなら、直すより先に [vm-escape-suspicion.md](vm-escape-suspicion.md) で止める。
 2. 新しい貸し出しだけを止めるときは、`ops.session_create_enabled` を閉じる。走っているセッションは続く。
-3. 不足のときは、クロール、1 回だけの操作の順に閉じて、セッションに空きを回す。
+3. 不足のときは、段（[ADR-0087](../decisions/0087-admission-order-kind-slots-and-shortage-tiers.md)）が自動で、クロール、1 回だけの操作の順に絞る。動いていなければ、同じ順に `ops.*` で閉じる。
 4. 直近のデプロイが疑わしければ、戻す（[deploy-and-rollback.md](deploy-and-rollback.md)）。
 5. **してはいけないこと**：`egress-proxy` を迂回する。VM を使い回す。許可の一覧を広げて急場をしのぐ。
 6. 状況のページに、影響と、つなぎ直せるかどうかを書く。

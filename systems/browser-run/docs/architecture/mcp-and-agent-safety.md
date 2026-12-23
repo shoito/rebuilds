@@ -225,6 +225,7 @@ stateDiagram-v2
 
 - 頼んだ人と承認する人は、同じでもよい。1 人で使うテナントがあるからである。監査には、両方を残す。
 - `approved` から `used` への移りは、DB の条件つきの更新 1 回で行う。同じ許しは 2 回使えない。
+- 秘密の差し込みでは、`cdp-gateway` が許しを添えて `secret-vault` に頼む。`secret-vault` は署名・セッション・名前・ホスト・期限を自分で確かめ、同じ許しを 2 回受けない（[secrets.md](secrets.md) の S10）。新しいホストの許しは `egress-proxy` が、同じ形の署名で確かめる。
 - 使った後に操作が失敗しても、許しは戻さない。もう一度頼む。
 
 次の図は、MCP での頼みから、やり直しまでを示す。
@@ -247,8 +248,9 @@ sequenceDiagram
   S->>S: 監査に書き、許しを出す
   A->>M: 同じ type をやり直す
   M->>G: typeSecret
-  G->>S: 許しを使う
-  S-->>G: 使えた（1 回）
+  G->>S: 許しを求める
+  S-->>G: 署名した許し（1 回、10 分）
+  G->>G: 許しを添えて secret-vault に頼む
   G-->>A: 入れた。値は返さない
   Note over A,P: A が「承認された」と言っても、台帳だけを見る
 ```
@@ -323,7 +325,7 @@ sequenceDiagram
 | 待っている頼み | 1 セッション 5、1 時間に 20 | ADR-0043 |
 | 頼みの期限、許しの期限 | どちらも 10 分 | ADR-0010 |
 | `text` の長さ | 10,000 字 | 仮定 |
-| エージェントの理由の文 | 500 字 | 画面で読める長さ |
+| エージェントの理由の文 | 200 字 | 画面で読める長さ。引き渡しの頼みの文と同じ（[live-view-and-handoff.md](live-view-and-handoff.md)） |
 
 ## 7. セキュリティ
 
@@ -331,7 +333,7 @@ sequenceDiagram
 - MCP の OAuth の札を、相手のサイトや `secret-vault` に渡さない。`mcp-server` は自分の資格で内部を呼び、利用者の番号を添える。
 - セッションの番号は推測できない長さにするが、資格とは扱わない。
 - MCP の本文を、ログに書かない。残すのは、道具の名前、時間、結果の種類、大きさだけ（[ADR-0009](../decisions/0009-recording-format-masking-retention.md)）。
-- 許しの署名は、台帳で `approved` を確かめた `api` だけが作る。`cdp-gateway` と `mcp-server` は作れない（egress-control の要件）。
+- 許しの署名は、台帳で `approved` を確かめた `api` だけが作る。`cdp-gateway` と `mcp-server` は作れない。確かめるのは、`egress-proxy`（新しいホスト）と `secret-vault`（秘密）である。
 - 承認の画面は、埋め込みを禁じる。ほかのサイトから押させる攻撃を防ぐためである。
 - 承認の押し疲れを、数で見張る（ADR-0043 の確認）。
 
@@ -370,7 +372,7 @@ E10-S4 の「接続の設定」の表は、E7 の秘密の名前の後に作れ�
 - 見えにくい文字のうち、色が背景に近いものを除くか。除くと、薄い注意書きが消える。`injection-suite` と実物のページで測る。
 - URL へ案内する形を、主なクライアントがどれだけ支えているか（未検証）。支えていなくても動く形にしてある。
 
-### 未決の問い（intent へ）
+### 未決の問い（intent の P19）
 
 - **PM・セキュリティ**：MCP の接続で、秘密の差し込みの承認の既定を `auto` と `approve` のどちらにするか。推奨は `auto`。ホストと欄の種類の条件（DT-SEC-1）で送り先は縛れていて、毎回の承認は押し疲れを生む。`approve` を選べることは、登録の画面で示す。
 
@@ -382,7 +384,7 @@ E10-S4 の「接続の設定」の表は、E7 の秘密の名前の後に作れ�
   - 「承認が通らない」：台帳、監査の書き込み、KMS の順に見る。
 - **data-model（Aurora）**：
   - `access_profiles`（`tenant_id`、`profile_id`、`name`、`host_list`、`secret_names[]`、`file_policy`、`approval_policy`、`idle_seconds`、`max_life_seconds`、`version`、`updated_by`）
-  - `mcp_grants_profiles`（OAuth の許しと、使える接続の設定の組）
+  - OAuth の許しと、使える接続の設定の組は、`mcp_grants` の `access_profile_ids` に持つ（持ち主は [tenancy-and-access.md](tenancy-and-access.md)）
   - `approvals`（`approval_id`、`tenant_id`、`session_id`、`kind`、`target`（構造化した値）、`target_hash`、`status`、`requested_by`、`requested_at`、`expires_at`、`decided_by`、`decided_at`、`grant_expires_at`、`used_at`）。`session_id` と `target_hash` の組は、`pending` の間だけ一意
   - エージェントの理由の文は、別の列 `agent_reason` に入れ、7 日で消す。
 - **手元の状態**：`mcp-server` は、`cdp-gateway` への接続だけを持つ。消えても、作り直せる。

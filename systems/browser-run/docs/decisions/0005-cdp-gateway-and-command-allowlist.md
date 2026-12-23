@@ -38,16 +38,19 @@ date: 2026-12-23
 | --- | --- | --- |
 | 普通の操作 | `Page.navigate`、`Runtime.evaluate`、`Input.*`、`DOM.*` の多く、`Page.captureScreenshot`、`Page.printToPDF` | 通す |
 | 引数を確かめる・書き換える | `Target.createBrowserContext`（プロキシの指定を拒む）、`DOM.setFileInputFiles`（アップロード済みのファイルの ID だけを受け、道に直す）、`Emulation.setUserAgentOverride`（識別の語を消せない） | 直してから通す |
-| 本システムが使う | `Browser.setDownloadBehavior`、`Page.setDownloadBehavior`、`Page.startScreencast`、記録のためのスクリプト | 借り手には止める。同じことは API で行う |
+| クライアントが必ず送る | `Browser.setDownloadBehavior`、`Browser.close` | 誤りにせずに受ける。前者は、置き場所の指定を捨てて直してから通す。後者は VM に送らず、セッションを閉じる（[ADR-0038](0038-commands-that-clients-always-send.md)） |
+| 本システムが使う | `Page.setDownloadBehavior`、`Page.startScreencast`、記録のためのスクリプト | 借り手には止める。同じことは API で行う |
 | ホストと構成に触れる | `Browser.getBrowserCommandLine`、`Browser.executeBrowserCommand`、`SystemInfo.*`、`Tethering.*`、`Extensions.*`、`PWA.*`、`DeviceAccess.*`、`FileSystem.*` | 止める |
 | 守りを外す | `Security.setIgnoreCertificateErrors`、`Target.exposeDevToolsProtocol`、`Target.setRemoteLocations`、`Browser.crash` | 止める |
 | 一覧にない | 新しいバージョンで増えた命令 | **止める** |
+
+> 2026-12-23 の注記：はじめは `Browser.setDownloadBehavior` を止める側に置いていた。Puppeteer と Playwright がつなぐときに送るので、直して通す形に変えた。守る約束（置き場所を借り手が決められない）は変わらない。
 
 止めた命令には、CDP の誤りとして `<brand>.command_not_allowed` を返す。黙って捨てない。命令ごとの表の正本は、領域の文書（`cdp-gateway.md`）に置く。
 
 ### 新しいバージョンへの追従
 
-- 許可の一覧は、Chromium のバージョンごとに生成した定義と組にする。新しいバージョンの定義との差分を CI が作る。増えた命令は「一覧にない」で始まり、人が分類する。
+- 許可の一覧は、Chromium のバージョンごとに生成した定義と組にする。新しいバージョンの定義との差分を CI が作る。増えた命令は、表に `unreviewed`（未確認。止める）の行として入る。行があれば新しいブラウザを出せる。止めたまま出し、人が後から分類する（[ADR-0035](0035-cdp-command-table-and-effects.md)）。
 - 利用者のクライアント（Puppeteer、Playwright）の支えるバージョンの幅を決め、その組み合わせの互換の試験を通す。幅は `cdp-compat-poc` で決める。
 
 ### 流量
@@ -59,7 +62,7 @@ date: 2026-12-23
 ### MCP
 
 - 遠隔の MCP サーバー（HTTP）を出す。認可は OAuth で、詳細は [Slack の MCP の設計](../../../slack/docs/architecture/mcp.md)を引き継ぐ。
-- 道具は、CDP をそのまま出さず、`navigate`・`click`・`type`・`snapshot`・`screenshot`・`request_human` のような少ない数にする。`type` は秘密の参照を受けられる（[ADR-0007](0007-secrets-out-of-context-logs-and-recordings.md)）。
+- 道具は、CDP をそのまま出さず、`navigate`・`click`・`type`・`snapshot`・`screenshot`・`request_human` のような少ない数にする。一覧の正本は [mcp-and-agent-safety.md](../architecture/mcp-and-agent-safety.md) に置く。`type` は秘密の参照を受けられる（[ADR-0007](0007-secrets-out-of-context-logs-and-recordings.md)）。
 - 道具の結果のうち、ページから来た文字には「信頼しない内容」の印を付ける（[ADR-0010](0010-prompt-injection-and-approval-gates.md)）。
 
 ### 退けた理由
@@ -78,6 +81,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 定義の全部の命令が、分類の表のどれかに当たる（DT-CDP-1）。分類のない命令が 1 つでもあれば、新しいブラウザを出せない。
+- 定義の全部の命令が、分類の表のどれかに当たる（DT-CDP-1）。行のない命令が 1 つでもあれば、新しいブラウザを出せない。`unreviewed` の行は「ある」に数える。
 - 止める命令を全部送り、通らないことを確かめる。引数の書き換えは、性質ベースのテストで確かめる（PROP-CDP-1）。
 - `cdp-gateway` のメッセージの解析を、常時ファジングする。

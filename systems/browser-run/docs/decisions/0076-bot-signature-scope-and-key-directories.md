@@ -8,7 +8,7 @@ date: 2026-12-23
 ## Context
 
 - [ADR-0011](0011-crawler-identity-and-politeness.md) は、署名の鍵を VM の外に置き、オリジンと 60 秒に結ぶと決めた。何を覆うか、鍵の数、替え方は決めていない。
-- 仕様の下書き（[draft-meunier-webbotauth-httpsig-protocol-02](https://datatracker.ietf.org/doc/draft-meunier-webbotauth-httpsig-protocol/)、確認日 2026-12-23）は、次を書いている。
+- 仕様の下書き（[draft-ietf-webbotauth-httpsig-protocol-01](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/)、2026-10-29、確認日 2026-12-23。個人の下書き draft-meunier-webbotauth-httpsig-protocol-02 を引き継いだ作業部会の文書）は、次を書いている。
   - `@authority` だけの署名は、期限まで、そのホストの任意の道に使える。`@method` と `@path` を足すと狭まる。
   - 1 つの署名を多くの要求に使うのは避ける。違う目的の bot は、鍵と一覧を分ける。
   - 取り消しの仕組みはない。一覧から外しても、相手の写しが切れるまで通る。

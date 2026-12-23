@@ -22,8 +22,8 @@ AI のエージェントと自動化のコードに、クラウドの上のブ�
 | --- | --- |
 | [docs/](docs/README.md) | 設計ドキュメントの入口 |
 | [docs/intent.md](docs/intent.md) | 何を、なぜ作るか。法務の確認待ちと PM の判断待ち |
-| [docs/architecture/](docs/architecture/README.md) | 全体像、規模の段階、費用、領域の計画 |
-| [docs/decisions/](docs/decisions/README.md) | ADR |
+| [docs/architecture/](docs/architecture/README.md) | 全体像、規模の段階、費用、領域の文書 18 本、[統合の記録](docs/architecture/design-log.md) |
+| [docs/decisions/](docs/decisions/README.md) | ADR（0001〜0102 の範囲） |
 | [docs/quality.md](docs/quality.md) | 品質の戦略 |
 | [docs/roadmap.md](docs/roadmap.md) | Epic と Story |
 | [docs/runbooks/](docs/runbooks/README.md) | SLO と手順 |

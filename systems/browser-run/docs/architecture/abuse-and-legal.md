@@ -2,7 +2,7 @@
 
 使ってはいけない用途、テナントの審査と処置、相手のサイトの窓口、捜査機関などからの照会、`legal.*` の値の一覧の設計。全体像は [README.md](README.md) にある。
 
-**この文書は、法令の結論を書かない。** 当たる条文と問いは [intent.md](../intent.md) の L1〜L10 にあり、すべて法務の確認待ちである。ここに書くのは、どの結論になっても動く手順と、結論が出るまで何を閉じておくかである。
+**この文書は、法令の結論を書かない。** 当たる条文と問いは [intent.md](../intent.md) の L1〜L11 にあり、すべて法務の確認待ちである。ここに書くのは、どの結論になっても動く手順と、結論が出るまで何を閉じておくかである。
 
 | 対象 | 決定 |
 | --- | --- |
@@ -210,7 +210,7 @@ sequenceDiagram
 | クロールの結果 | 14 日 | できる | 第三者の著作物と個人のデータを含む |
 | ダウンロードのファイル | [files.md](files.md) | できる | 同上 |
 | 使用量 | [metering-and-billing.md](metering-and-billing.md) | できる | — |
-| 走っているブラウザの中身 | セッションの間 | **しない** | メモリの写しを取らない（[ADR-0007](../decisions/0007-secrets-out-of-context-logs-and-recordings.md)） |
+| 走っているブラウザの中身 | セッションの間 | **しない** | 照会のために、メモリの写しを取らない（[ADR-0007](../decisions/0007-secrets-out-of-context-logs-and-recordings.md)） |
 | 秘密の値 | テナントが消すまで | 値は取り出さない | 渡す道具を作らない |
 | 通信の中身 | 持っていない | — | 「ない」と答える |
 
@@ -242,6 +242,7 @@ sequenceDiagram
 | `legal.disclosure_export_enabled` | L9 | この文書 | 保全だけ。取り出しは閉じる | はい |
 | `legal.disclosure_notice_policy` | L9 | この文書 | 案件ごとに法務が決める。既定の動きを持たない | はい |
 | `legal.audit_retention_days` | L5・L9 | [tenancy-and-access.md](tenancy-and-access.md) | 365 を上限にする | はい |
+| `legal.usage_retention_months` | L11 | [metering-and-billing.md](metering-and-billing.md) | 使用量の合計と請求の行を消さない（消去の仕事を動かさない） | はい |
 | `legal.browser_distribution_confirmed` | L10 | [browser-supply-and-patching.md](browser-supply-and-patching.md) | 本番のイメージを公開しない | はい |
 
 - robots.txt をセッションに当てるか（P7・L3）は、値にしない。今の形（当てない）は [ADR-0011](../decisions/0011-crawler-identity-and-politeness.md) の決定であり、変えるなら ADR を直す。
@@ -297,6 +298,8 @@ sequenceDiagram
 
 ### 12.1 ほかの領域に求めること
 
+2026-12-23 の統合で、どれも相手の文書に入った（[design-log.md](design-log.md)）。
+
 - [egress-control.md](egress-control.md)：
   - 方針に、R1 の「遅らせるホストと、テナントの合計の速さ」の項目を足す。
   - 全体の禁止の一覧の行に、範囲（`crawl`・`all`）を持たせ、方針の「入り口の種類」と比べる。
@@ -328,9 +331,9 @@ sequenceDiagram
 - 5.4 節のような集中で、遅らせた後の速さ（毎秒 2）が、小さなサイトにとって十分に遅いか。
 - 不足のときの、夜の 2 人目の呼び出しの体制（Ops）。
 
-### 未決の問い（intent へ）
+### 未決の問い（intent の L6・L8・L9）
 
-新しい PM の問いはない。P3 と P12 の材料は、5.1 節と 4 節に書いた。法務には、次の材料を既にある L に足してほしい。
+新しい PM の問いはない。P3 と P12 の材料は、5.1 節と 4 節に書いた。法務の L に、次の材料を足した。
 
 - **L6**：テナントとホストの組ごとの数を、悪用を見つけるために 30 日持つこと。サイトの申し出で、特定の送り先を全部のテナントに止めること。
 - **L8**：処置の段（特に、走っているセッションを閉じる R4）と、止めた間の費用の扱いを、規約でどう書くか。

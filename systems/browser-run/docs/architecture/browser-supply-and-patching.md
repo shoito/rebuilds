@@ -38,7 +38,8 @@ Chromium の取り込み、ゲストのイメージ、フォント、起動の�
 | ブラウザのバージョン | 変更の記録に「既定のブラウザを Chrome 152 に上げた」とある | [Changelog](https://developers.cloudflare.com/browser-run/changelog/) |
 | 新しいリリースと、動いているセッション | リリースのときに閉じる | [Limits](https://developers.cloudflare.com/browser-run/limits/) |
 | フォント | 決まったフォントが入っている。ほかは、描くときに読み込む | [FAQ](https://developers.cloudflare.com/browser-run/faq/) |
-| 直しの期限の約束、Chromium の手に入れ方、WebGL の扱い | 見つからなかった | **未検証** |
+| WebGL | 普通のセッションと 1 回だけの操作では使えない。試験用のセッションだけで使える（2026-12-14） | [変更の記録](https://developers.cloudflare.com/changelog/product/browser-run/) |
+| 直しの期限の約束、Chromium の手に入れ方 | 見つからなかった | **未検証** |
 
 Chromium について確かめたこと。
 
@@ -133,7 +134,7 @@ flowchart LR
 
 ### 4.5 フォント
 
-- 日本語（ゴシックと明朝）、中国語・韓国語、ラテン、絵文字、記号の組を入れる。候補は Noto の CJK の組。条件は L10 で確かめる（配布の頁では、条件の文面を読み取れなかった。未検証）。
+- 日本語（ゴシックと明朝）、中国語・韓国語、ラテン、絵文字、記号の組を入れる。候補は Noto の CJK の組。配布の条件は SIL Open Font License 1.1 である（[配布の頁の LICENSE](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE)、確認日 2026-12-23）。貸す用途と、画像・PDF に入る場合の扱いは L10 で確かめる。
 - フォントのバージョンは固定し、ブラウザの更新とは別の変更にする。同じ変更に混ぜると、画像の違いの原因が分からなくなる。
 - 緊急の直しでは、フォントを変えない。
 
@@ -230,7 +231,7 @@ gantt
 
 ## 10. 未決の問い（intent へ）
 
-- 法務の L10 に、次の 2 点を足して確かめる：自分でビルドした Chromium を、名前と印をどう扱って貸すか。フォントを、画像と PDF の形で利用者に渡すこと。
+- 法務の L10 に、次の 2 点を足した：自分でビルドした Chromium を、名前と印をどう扱って貸すか。フォントを、画像と PDF の形で利用者に渡すこと。
 - PM に新しく聞くことはない。WebGL を使えないことは、「動かないものの一覧」に入れ、求めの数を数える。
 
 ## 11. quality.md・runbooks・data-model への項目

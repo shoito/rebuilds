@@ -15,7 +15,7 @@ Browser Run の再構築に関する決定。リポジトリ共通の決定は [
 | [0008](0008-live-view-and-control-lock.md) | 操作権は 1 つだけにし、人が持つ間は自動の操作を中継で止める | proposed |
 | [0009](0009-recording-format-masking-retention.md) | 記録を「操作の記録」と「画面の記録」に分け、信頼の度合いを変える | proposed |
 | [0010](0010-prompt-injection-and-approval-gates.md) | 悪い指示は見抜けない前提で、外の関門と人の承認で被害を絞る | proposed |
-| [0011](0011-crawler-identity-and-politeness.md) | クローラーは署名で名乗り、全テナントの合計でオリジンごとに速さを守る | proposed |
+| [0011](0011-crawler-identity-and-politeness.md) | クローラーは署名で名乗り、全テナントの合計でホストごとに速さを守る | proposed |
 | [0012](0012-metering-quotas-and-fairness.md) | 使用量はホストの単調時計で測り、同時の数は台帳のトランザクションで数える | proposed |
 | [0013](0013-agent-boundaries.md) | 作り手のエージェントを、本番の VM・秘密・記録・関門の値から外す | proposed |
 | [0014](0014-vm-devices-and-scratch-disk.md) | VM の装置を最小の形に固定し、書き込みの層は VM ごとの鍵で暗号化する | proposed |

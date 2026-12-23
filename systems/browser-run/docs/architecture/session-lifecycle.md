@@ -56,8 +56,8 @@
 
 | 値 | `session` | `quick_action` | `crawl` |
 | --- | --- | --- | --- |
-| 待つ時間 | 既定 60 秒、10 秒〜20 分 | 10 秒 | 30 秒 |
-| 寿命 | 6 時間 | 3 分（仮定。正本は [quick-actions.md](quick-actions.md)） | 10 分か 50 ページ（[ADR-0003](../decisions/0003-single-use-vms-and-warm-pool.md)） |
+| 待つ時間 | 既定 60 秒、10 秒〜20 分。MCP の接続の設定では既定 300 秒 | 10 秒 | 10 秒 |
+| 寿命 | 6 時間 | 3 分（仮定。操作そのものの上限は 60 秒。正本は [quick-actions.md](quick-actions.md)） | 10 分か 50 ページ（[ADR-0003](../decisions/0003-single-use-vms-and-warm-pool.md)） |
 | 予告 | 10 分前、1 分前 | なし | なし |
 | つなぎ直し | できる | できない。失敗として返す | できない。ジョブが別の VM でやり直す |
 | つなぐ者 | 借り手 | `job-service` | `job-service` |
@@ -150,6 +150,18 @@ sequenceDiagram
 - 延ばす操作（`PATCH /sessions/{id}`）で変えられるのは、待つ時間だけである。寿命は延ばせない（PM の P2）。
 - 予告は、CDP では `<Brand>.sessionEnding`、MCP では次の結果の付け足し、Webhook では `session.expiring` で届ける。
 
+- `sessions` は、つなぐ札の今の番号（`connect_epoch`）を持つ。札を取り直すと 1 つ増やし、`host-agent` に伝える（[ADR-0081](../decisions/0081-session-connect-token.md)）。
+
+**秘密を宣言したセッション**は、`secret-vault` に登録する（[ADR-0060](../decisions/0060-secret-vault-double-check-and-value-path.md)）。`secret-vault` は `prod` の DB を読めないので、`session-service` が知らせる。
+
+| 時 | 知らせること | 届かないとき |
+| --- | --- | --- |
+| `allocating` の間、`Assign` の前 | セッションの ID、宣言した秘密、許可の一覧、期限（寿命の終わり） | 1 秒で 1 回やり直し、だめならセッションを作らない（503、`secret_unavailable`） |
+| 方針を狭めた | 狭めた許可の一覧と `policy_seq` | outbox で届くまで送る。送り先は、先に `egress-proxy` の側で狭まっている |
+| `closing` に入った | 終わり | outbox で送る。届かなくても、登録は期限で切れる。5 分ごとに照らす |
+
+**まとめて閉じる操作**：テナントの処置 R4（[ADR-0089](../decisions/0089-metadata-signals-and-human-stop.md)）では、2 人の承認の記録を確かめてから、そのテナントの `closed` でない全部のセッションに S23 を起こす。理由は `policy_terminated`、細目は `tenant_restricted`。API キーの漏れでの失効も同じ道を使い、理由は `client_closed` とする。
+
 ### 4.4 fleet-api とホストの報告
 
 呼び出しの一覧は [ADR-0027](../decisions/0027-fleet-api-direction-and-host-loss.md) にある。順が入れ替わっても壊れないための規則は次のとおり。
@@ -211,6 +223,7 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
 | `Assign` の時間切れ | 1.5 秒 | 先のホストに `Close`、別のホストで 1 回やり直す | S4 |
 | ホストの停止 | 報告の途切れ | DT-SES-2。約 70 秒で枠が戻る | 借り手が作り直す |
 | 制御の面の停止 | 見張り | 4.7 節 | 自動 |
+| `secret-vault` に登録できない | 1 秒の時間切れ | 秘密を宣言したセッションだけを作らない。ほかは続く | `secret-vault` の回復 |
 | ホストと制御の面の間だけの切断 | L5 | セッションは続く | 網を直す |
 | `cdp-gateway` の停止 | 通り道の切断 | `idle` になり、つなぎ直せる | 別の台へ |
 | 破棄を確かめられない | 10 秒 | `closing` のまま。3 回でホストを外す | [isolation.md](isolation.md) |
@@ -256,6 +269,7 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
 | E2 | 寿命、予告、延ばす操作 | 予告が 3 つの道で届く |
 | E2 | drain | 走っているものが期限で閉じ、ホストが空になる |
 | E2 | ホストが失われた判断と、制御の面の停止 | DT-SES-2、4.7 節の台本 |
+| E7 | `secret-vault` への登録と、終わりの知らせ | 登録を落とすと、セッションが作られない |
 | E2 | 照らし合わせ | 差を 5 分以内に見つけて直す |
 
 ## 10. 未決の問い（intent へ）
@@ -269,6 +283,6 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
   - 新しい手順の候補 `hosts-not-reporting.md`：L3 と L5 の見分け方。
   - 指標：理由ごとの終わりの数、`closing` の長さ、`suspect` の数、`idle` からつなぎ直した率。
 - **data-model**：
-  - `sessions`：`id`、`tenant_id`、`kind`、`status`、`version`、`host_id`、`close_reason`、`close_detail`、`allocated_at`、`active_at`、`closing_at`、`closed_at`、`idle_timeout_ms`、`max_lifetime_ms`、`expected_deadline`、`policy_seq`（RLS。日ごとの区画、90 日）
+  - `sessions`：`id`、`tenant_id`、`kind`、`status`、`version`、`host_id`、`connect_epoch`、`created_by_kind`、`created_by_id`、`secret_registered_at`、`close_reason`、`close_detail`、`allocated_at`、`active_at`、`closing_at`、`closed_at`、`idle_timeout_ms`、`max_lifetime_ms`、`expected_deadline`、`policy_seq`（RLS。日ごとの区画、90 日）
   - `session_events`：`session_id`、`seq`、`event`、`from`、`to`、`ignored`、`actor`、`at`
-  - ホストの手元：`close_journal`（`session_id`、`seq`、理由、始まりからの経過）
+  - ホストの手元：操作権の番号・持ち主・引き渡しの種類、つなぐ札の今の番号、VM に渡した命令の数（新しい `cdp-gateway` に渡す）。`close_journal`（`session_id`、`seq`、理由、始まりからの経過）

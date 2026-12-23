@@ -29,16 +29,21 @@ stateDiagram-v2
   [*] --> allocating
   allocating --> active : VM を割り当てた
   allocating --> closed : 空きがない、または時間切れ
+  allocating --> closing : 割り当ての途中で期限が切れた、または取り消した
   active --> idle : 最後の接続が切れた
   idle --> active : つなぎ直した
-  idle --> closing : 待つ時間が切れた
+  idle --> closing : 待つ時間が切れた、drain、閉じた、または壊れた
   active --> draining : リリースか寿命の予告
-  idle --> closing : drain の間は待たない
+  idle --> draining : 寿命の予告の後につないだ
   draining --> closing : 期限が来た、または借り手が閉じた
   active --> closing : 借り手が閉じた、または壊れた
-  closing --> closed : VM を壊したことを確かめた
+  closing --> closed : VM の破棄か、ホストの隔離を確かめた
   closed --> [*]
 ```
+
+遷移の全部の行の正本は、[session-lifecycle.md](../architecture/session-lifecycle.md) の決定表（DT-SES-1）である。
+
+> 2026-12-23 の注記：図に、割り当ての途中の期限切れと取り消し、予告の後につないだ `idle`、ホストの隔離での終わりを足した。落ちたホストでは、VM を壊したことを確かめられないからである。
 
 - **持ち主**：セッションは、割り当てたホストに固定する。別のホストへ移さない。会議を別の台へ移す Zoom の設計（[ADR-0013](../../../zoom/docs/decisions/0013-media-node-failover-and-reattach.md)）とは違い、ホストが落ちたらセッションは終わる（理由は `host_lost`）。持ち主を争う場面がないので、リースは要らない。
 - **つなぎ直し**：同じセッションの ID と、テナントの資格でつなぐ。切れていた間の CDP のイベントは、送り直さない。借り手は、開いているタブの一覧から状態を作り直す。
@@ -55,7 +60,7 @@ stateDiagram-v2
 | セキュリティの直し | 72 時間 | 寿命まで待つ（最長 6 時間） |
 | 既に悪用されている欠陥 | 24 時間 | 30 分前に知らせ、期限で閉じる |
 
-24 時間の内訳：取り込みと検査 10 時間、カナリア（1 台、内部のテナント）2 時間、段の入れ替え 8 時間（ホストごとに 30 分の予告の後で閉じる）、余り 4 時間。
+24 時間の内訳：取り込みと検査 10 時間、カナリア（1 台、内部のテナント）2 時間、段の入れ替え 8 時間（ホストごとに 30 分の予告の後で閉じる。[ADR-0094](0094-host-replacement-with-surge-and-join-checks.md) の計算では約 6 時間）、余り 4 時間。
 
 - ホストは新しいイメージで足し、古いホストへの貸し出しを止め、空になったら消す（[Zoom の ADR-0055](../../../zoom/docs/decisions/0055-media-node-rolling-replacement.md) と同じ形）。
 - `cdp-gateway` などの中継の部品の入れ替えでは、セッションを閉じない。接続だけが切れ、借り手はつなぎ直す。
@@ -74,5 +79,5 @@ stateDiagram-v2
 ## Confirmation
 
 - 遷移の決定表（DT-SES-1）の全行を、表駆動のテストで確かめる。
-- 性質：任意の並びで、`closed` のセッションに生きている VM がない。生きている VM には、必ず 1 つの `closed` でないセッションか、プールの記録がある（PROP-SES-1）。
+- 性質：任意の並びで、`closed` のセッションに生きている VM がない。生きている VM には、必ず 1 つの `closed` でないセッションか、プールの記録がある（PROP-SES-1）。ただし、隔離したホスト（[ADR-0017](0017-host-identity-and-quarantine.md)）の VM は除く。外との道を断ったので、生きていても誰も使えない。
 - 四半期ごとに、緊急の直しの訓練を行い、24 時間の内訳を測る（[browser-emergency-patch.md](../runbooks/browser-emergency-patch.md)）。
