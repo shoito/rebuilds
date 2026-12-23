@@ -118,7 +118,7 @@ flowchart TD
 
 - `principal_type`：`user`・`group`・`team`（チームの全員）。
 - `role`：`owner`・`editor`・`viewer`。`owner` は名前空間に 1 つ（`shared_folder` は利用者、`team_space`・`team_folder` はチーム）。
-- `disabled_reason`：`external_policy`（方針で無効）、`account_suspended` など。無効の行は判定に使わない。
+- `disabled_reason`：`external_policy`（方針で無効）など。無効の行は判定に使わない。アカウントの停止では書かない。役割は残し、`can()` が停止の主体を拒む（[accounts-and-teams.md](accounts-and-teams.md) の 12 節）。
 - `ns_access`（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の RLS の外の表）は、`ns_grants` から作る「主体 → 名前空間、役割、持ち主のテナント」の写しで、`packages/access` だけが書く。主体は `user`・`group`・`team` のまま持ち、利用者ごとに展開しない（グループ 1 つに 1 万人いても 1 行）。
 
 ### 5.2 読める名前空間の集合

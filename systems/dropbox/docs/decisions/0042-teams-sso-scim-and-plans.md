@@ -41,7 +41,7 @@ date: 2026-10-09
 ### SCIM
 
 - SCIM 2.0 の `Users` と `Groups`。チームごとの Bearer のトークン（`<brand>_scim_`）。冪等にする。
-- 停止（`active=false`）はメンバーを `suspended` にし、[ADR-0041](0041-accounts-auth-and-device-credentials.md) の取り消しを行う。チームの方針で端末の切り離しか、切り離しと消去を指示する（[ADR-0043](0043-admin-roles-device-wipe-and-member-access.md)）。`DELETE` は退出の手順を始め、データをすぐに消さない。
+- 停止（`active=false`）は IdP の印としてメンバーに付け、管理者の停止とは別に持つ（2026-12-24 に足した。[accounts-and-teams.md](../architecture/accounts-and-teams.md) の 12 節）。どちらかが残る間は `suspended` のままにする。停止では、[ADR-0041](0041-accounts-auth-and-device-credentials.md) の取り消しを行う。チームの方針で端末の切り離しか、切り離しと消去を指示する（[ADR-0043](0043-admin-roles-device-wipe-and-member-access.md)）。`DELETE` は退出の手順を始め、データをすぐに消さない。
 
 ### 個人とチーム
 

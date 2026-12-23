@@ -74,9 +74,9 @@ flowchart LR
 
 | 表 | 置き場所 | 中身 |
 | --- | --- | --- |
-| `accounts` | RLS の外（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の一覧） | 主のメールアドレス（正規化）、表示の名前、ロケール、状態（`active`・`suspended`・`deleted`）、テナント、作成の時刻。Better Auth の表（セッション、パスキー、外部のアカウント、検証の値）を同じスキーマ `auth` に置く |
-| `tenants` | RLS の外 | `kind`（`personal`・`team`）、名前、プラン、状態（`active`・`suspended`・`purging`）、データの地域（S1 は `jp` だけ） |
-| `members` | テナントの表 | `(tenant_id, member_id)`、`account_id`、表示の名前、状態、ルートの名前空間、SCIM の外部の ID、参加の時刻 |
+| `accounts` | RLS の外（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の一覧） | 主のメールアドレス（正規化）、表示の名前、ロケール、状態（`active`・`suspended`・`deleted`）、ログインを止めた時刻、削除の依頼の時刻、テナント、作成の時刻。Better Auth の表（セッション、パスキー、外部のアカウント、検証の値）を同じスキーマ `auth` に置く |
+| `tenants` | RLS の外 | `kind`（`personal`・`team`）、名前、プラン、状態（`active`・`suspended`・`purging`）、削除の依頼の時刻と依頼した人、データの地域（S1 は `jp` だけ） |
+| `members` | テナントの表 | `(tenant_id, member_id)`、`account_id`、表示の名前、状態、管理者が止めた時刻と IdP が止めた時刻、ルートの名前空間、SCIM の外部の ID、参加の時刻 |
 | `groups`・`group_members` | テナントの表 | チームのグループ、メンバー。SCIM の外部の ID |
 | `devices` | RLS の外 | 端末（13 節） |
 | `tenant_plans` | テナントの表 | プラン、席の数、容量の上限（7 節）。使用量 `tenant_usage` は [namespaces-and-sharing.md](namespaces-and-sharing.md) の 8 節 |
@@ -172,7 +172,10 @@ sequenceDiagram
 
 - **作成**：5.1 節の手段で入ったメールアドレスに、アカウントがなければ作る。メールのコードか、`email_verified` の外部のアカウントで、メールアドレスを確かめる。チームの確認したドメインのメールアドレスなら、そのチームの招待か SSO へ案内する（10.1 節）。
 - **削除**：本人が設定から依頼する（`recent_auth`）。7 日の猶予の間は `suspended` で取り消せる。猶予の後の消し方は [security.md](security.md) の 8 節（法務の L6）。
+- **ログインを止めることと、削除の依頼は、別の時刻で持つ**（`login_locked_at`・`deletion_requested_at`）。どちらかがあれば `suspended`、どちらもなければ `active` で、状態は同じ行のトリガーが求める。依頼の取り消しは依頼だけを、ログインの再開は `login_locked_at` だけを消す。ログインを止めている間は、本人の画面からの取り消しも受けず、消す処理も始めない。
 - 本人が持ち主の共有フォルダーは、削除の前に持ち主を移すよう促す。移さなければ、他のメンバーから外す（`unmount`。[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)）。
+
+> 2026-12-24 の注記：2 つ目の項目を足した。前は、どちらも `suspended` の 1 つの値だった。乗っ取った者が削除を頼む → 運用がログインを止める → 乗っ取った者が依頼を取り消す、の順で `active` に戻り、また入れた。取り消さなければ、7 日が過ぎて、見直しの間に全部が消えた（使い捨てのモデルで確かめた）。
 
 ## 7. プランと容量
 
@@ -263,7 +266,7 @@ ADR-0042。
 ### 10.3 SCIM
 
 - SCIM 2.0（RFC 7643・7644）の `Users` と `Groups`。入口は `https://auth.<brand>.<domain>/scim/v2/`。Bearer のトークン（`<brand>_scim_`、チームごと、SHA-256 だけを保存、作り直せる）。
-- `active=false`（停止）は、メンバーを `suspended` にし、5.4 節の取り消しを行う。チームの方針 `on_deprovision`（`unlink`・`unlink_and_wipe`。既定は `unlink`）で、端末を切り離すか、消去も指示する。
+- `active=false`（停止）は、メンバーに IdP の停止の印を付け、5.4 節の取り消しを行う。`active=true` は、IdP の印だけを消す（12 節）。チームの方針 `on_deprovision`（`unlink`・`unlink_and_wipe`。既定は `unlink`）で、端末を切り離すか、消去も指示する。
 - `DELETE` は、停止と同じに扱い、12 節の退出の手順を始める。データはすぐに消さない。
 - 要求は冪等にする（外部の ID で引く）。1 チーム 1 秒 20 要求まで。超えれば 429。
 
@@ -303,17 +306,20 @@ ADR-0043。
 ```mermaid
 stateDiagram-v2
   [*] --> active
-  active --> suspended: 管理者・SCIM の停止
-  suspended --> active: 再開
+  active --> suspended: 管理者か SCIM の停止
+  suspended --> active: どちらの停止も残っていない
   suspended --> removed: 退出の確定
   active --> removed: 退出
   removed --> [*]: フォルダーの引き継ぎ・30 日の後の削除
 ```
 
 - **停止**：5.4 節の取り消し。端末は切り離し、方針により消去も指示する（13 節）。ルートの名前空間はそのまま残す。共有フォルダーの役割は残し、`can()` が停止の主体を拒む。
+- **管理者の停止と IdP（SCIM）の停止は、別の時刻で持つ。** それぞれが自分の印だけを付けて消し、どちらかが残る間は `suspended` のままにする。すでに停止中でも、後の停止の取り消しと端末の指示は行う。管理画面には、どちらが止めているかを出す。SCIM の応答の `active` は、IdP の印だけから返す。
 - **退出**：管理者が引き継ぎ先のメンバーを選ぶ。退出したメンバーのルートの名前空間を、引き継ぎ先のメンバーのルートに `<名前> のファイル` のフォルダーとして載せ、持ち主を引き継ぎ先にする（`ns_access` の行と `mount` の書き込みだけ。中身を写さない）。退出したメンバーが持ち主の共有フォルダーは、引き継ぎ先を `editor` として足してから、同じテナントの中の `transfer_owner` で持ち主を移す（[ADR-0026](../decisions/0026-membership-lifecycle-and-quota.md)）。
 - 引き継ぎ先を 30 日選ばなければ、ルートの名前空間は `team_admin` の「退出したメンバーのファイル」に載る。消すのは管理者の明示の操作だけ（[security.md](security.md) の 8 節の流れ）。
 - 退出したメンバーの監査ログは、チームのテナントに残る（保持は法務の L3・L6）。
+
+> 2026-12-24 の注記：2 つ目の項目を足した。前は、後から書いたほうが勝った。管理者がメンバーを止める → IdP が、いつもの照合で `active=true` を送る、の順で、止めたはずの人が入れた。止めた側を 1 つだけ覚える案でも、IdP が後から止めたことが残らず、管理者が再開すると、退職した人が入れた（使い捨てのモデルで確かめた）。
 
 ## 13. 端末の一覧と、遠隔の切り離し・消去
 
@@ -366,7 +372,7 @@ stateDiagram-v2
 
 | 種類 | 内容 |
 | --- | --- |
-| 性質ベース | 任意の停止・切り離し・方針の変更・役割の変更の列で、停止した主体と切り離した端末の要求が、60 秒（模型の時計）を過ぎた後に、どの経路（API、同期、Notify、Link、SCIM）でも通らない |
+| 性質ベース | 任意の停止・切り離し・方針の変更・役割の変更の列で、停止した主体と切り離した端末の要求が、60 秒（模型の時計）を過ぎた後に、どの経路（API、同期、Notify、Link、SCIM）でも通らない。停止の理由（管理者、IdP、乗っ取りの疑い、削除の依頼）をどの順で重ねて外しても、1 つでも残る間は通らない |
 | 性質ベース | 更新トークンの任意の使い方の列で、再使用を見つけたら、その端末のすべての資格情報が無効になる。正しい使い方の列では切れない |
 | 性質ベース | 容量の数え方は PROP-NS-004（[namespaces-and-sharing.md](namespaces-and-sharing.md)）。この文書では、プランの変更（下げる）と容量の超過の後に、どの経路でも中身が消えないことを確かめる |
 | 決定表 | 5.5 節の再認証の要否、11.1 節の役割と操作（`can()` の決定表に入れる）、7.1 節のプランと機能 |
@@ -428,7 +434,7 @@ stateDiagram-v2
 ### runbooks
 
 - `idp-outage.md`：IdP の障害のときの break-glass のパスキー、チームへの知らせ。
-- `account-takeover.md`：乗っ取りの疑いのときの、ログインの停止、全セッションの取り消しと端末の切り離し、足されたものの見直し、再開、巻き戻しの案内。この順で行う（[security.md](security.md) の 3.3 節と共同）。
+- `account-takeover.md`：乗っ取りの疑いのときの、ログインの停止、全セッションの取り消しと端末の切り離し、足されたものと削除の依頼の見直し、再開、巻き戻しの案内。この順で行う（[security.md](security.md) の 3.3 節と共同）。
 
 ### data-model への項目
 

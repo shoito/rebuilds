@@ -200,7 +200,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | E3 | DT-META-001〜003 | PROP-META-001〜006 | [metadata-and-journal.md](architecture/metadata-and-journal.md) |
 | E4 | DT-SYNC-001〜003 | PROP-SYNC-001〜010 | [sync-engine.md](architecture/sync-engine.md) |
 | E5 | DT-FS-001〜003、DT-DESK-001・002 | PROP-FS-001〜004、PROP-DESK-001・002 | [file-system-integration.md](architecture/file-system-integration.md)、[desktop-client.md](architecture/desktop-client.md) |
-| E6 | DT-NS-001〜003、DT-LINK-001・002 | PROP-NS-001〜005、PROP-LINK-001〜004 | [namespaces-and-sharing.md](architecture/namespaces-and-sharing.md)、[shared-links.md](architecture/shared-links.md) |
+| E6 | DT-NS-001〜003、DT-LINK-001・002 | PROP-NS-001〜005、PROP-LINK-001〜005 | [namespaces-and-sharing.md](architecture/namespaces-and-sharing.md)、[shared-links.md](architecture/shared-links.md) |
 | E8 | DT-VER-001〜003 | PROP-VER-001〜006 | [versions-and-recovery.md](architecture/versions-and-recovery.md) |
 | E9 | 中身の検査の `scan_state` と経路の表（[ADR-0046](decisions/0046-content-scanning-framework.md)） | PROP-PREV-001〜003、PROP-SRCH-001〜003 | [previews-and-thumbnails.md](architecture/previews-and-thumbnails.md)、[search.md](architecture/search.md) |
 | E10 | DT-CAM-001 | PROP-CAM-001・002 | [mobile-and-camera-upload.md](architecture/mobile-and-camera-upload.md) |

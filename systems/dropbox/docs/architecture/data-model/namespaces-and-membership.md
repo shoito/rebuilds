@@ -199,14 +199,14 @@ erDiagram
 | `principal_id` | `uuid` | NOT NULL | — | `account_id`・`group_id`・`tenant_id` |
 | `role` | `text` | NOT NULL | — | `owner`・`editor`・`viewer` |
 | `inherit` | `boolean` | NOT NULL | `true` | 親の名前空間の付与を継ぐか（`team_folder` だけ意味を持つ） |
-| `disabled_reason` | `text` | NULL | — | `external_policy`・`account_suspended` など。無効の行は判定に使わない |
+| `disabled_reason` | `text` | NULL | — | `external_policy`・`owner_removed`。無効の行は判定に使わない。アカウントの停止では書かない |
 | `granted_by` | `uuid` | NOT NULL | — | `account_id` |
 | `granted_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, ns_id, principal_type, principal_id)`。FK `(tenant_id, ns_id)` → `namespaces`。
 - 一意：`UNIQUE (ns_id) WHERE role = 'owner'`（`owner` は 1 つ）。
 - 索引：`(tenant_id, ns_id, principal_type) WHERE disabled_reason IS NULL` — メンバーの一覧、上限（直接の利用者 5,000、グループ 500）の数え。
-- CHECK：`principal_type IN (…)`、`role IN (…)`、`disabled_reason IS NULL OR disabled_reason IN ('external_policy','account_suspended','owner_removed')`。
+- CHECK：`principal_type IN (…)`、`role IN (…)`、`disabled_reason IS NULL OR disabled_reason IN ('external_policy','owner_removed')`。
 - 書く：`access`。同じトランザクションで `ns_access` を直し、関わる主体の `access_version` を上げる。
 - RLS：名前空間の表。
 - 保持：外す・共有の解除で行を消す（履歴は監査ログ）。

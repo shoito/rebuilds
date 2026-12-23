@@ -118,7 +118,7 @@ sequenceDiagram
     L-)DB: link_access_events (async, outbox)
 ```
 
-- `can()` の入力：リンクの状態、期限、今の方針（6 節）、見せる相手、パスワードの確かめの有無、ログインした主体、ノードが今も名前空間 `ns_id` の中にあり、削除されていないこと、今のリビジョンの中身の検査の結果（`scan_state` が `malicious`・`hash_match`・`integrity_mismatch` なら配信とプレビューを止める。`pending` は検査の範囲に入る `anyone` のリンクでだけ「確認中」にする。[security.md](security.md) の 6 節、[ADR-0046](../decisions/0046-content-scanning-framework.md)）。
+- `can()` の入力：リンクの状態、期限、そのファイル・フォルダーを止めている通報があるか（10 節）、今の方針（6 節）、見せる相手、パスワードの確かめの有無、ログインした主体、ノードが今も名前空間 `ns_id` の中にあり、削除されていないこと、今のリビジョンの中身の検査の結果（`scan_state` が `malicious`・`hash_match`・`integrity_mismatch` なら配信とプレビューを止める。`pending` は検査の範囲に入る `anyone` のリンクでだけ「確認中」にする。[security.md](security.md) の 6 節、[ADR-0046](../decisions/0046-content-scanning-framework.md)）。
 - 拒否の理由（ない・無効・期限切れ・方針・ノードがない）を訪れた人に区別して見せない。理由はアクセスの記録にだけ残す。パスワードの入力の画面だけは、有効なリンクで出る（避けられない）。
 - パスワードの確かめの印は、`lk_<link_id>` の署名つきの Cookie（12 時間、`HttpOnly`、`Secure`、`SameSite=Lax`、`www` のドメイン）に、リンクの `password_version` を入れる。パスワードを変えたら、古い印は効かない。
 - 中身の URL（プレビュー 5 分、ダウンロードの計画のブロックの URL 15 分）は、確かめた後にだけ出す。無効化の後も、出した URL は最長 15 分使える（2 節）。
@@ -163,19 +163,18 @@ stateDiagram-v2
     active --> expired: expires_at passed
     active --> revoked: owner or admin revokes
     active --> disabled_by_policy: policy narrowed
-    active --> suspended: abuse triage
-    suspended --> active: triage clears
-    suspended --> removed: takedown decided
     expired --> active: owner extends expiry
     revoked --> [*]
-    removed --> [*]
     disabled_by_policy --> [*]
 ```
 
 - `expired` は時刻で決まり、解決のたびに比べる（行の書き換えは後で Worker が行う）。
-- `revoked`・`removed`・`disabled_by_policy` は戻さない。持ち主は新しいリンクを作る（`removed` のノードには作れない。0028）。
+- `revoked`・`disabled_by_policy` は戻さない。持ち主は新しいリンクを作る。
+- 通報で止めることは、この状態に入れない。通報ごとに別に持ち、解決のたびに読む（10 節）。
 - ノードの削除は状態を変えない（5.2 節）。名前空間の共有の解除・持ち主のアカウントの停止は、解決のときの `can()` で止まる。
 - 状態の変化は監査ログに書く（[security.md](security.md)）。
+
+> 2026-12-24 の注記：`suspended` と `removed` を、この状態から外した。前は、持ち主が決めることと、通報で止めることが、1 つの値だった。2 件の通報で止める → 1 件目が誤りと分かる、の順で、2 件目が残っているのに開いた。リンクの期限が切れている間に通報が来て、持ち主が期限を延ばしても開いた（使い捨てのモデルで確かめた）。
 
 ## 8. アクセスの記録
 
@@ -209,13 +208,15 @@ ADR-0028。設計の枠だけを決め、手順・期限・判断の基準は**�
 flowchart LR
   R["通報（リンクの画面、フォーム、メール）"] --> Q["abuse_reports に記録（link_id、種類、通報者の連絡先）"]
   Q --> T["受付の担当（Ops と法務）が確かめる"]
-  T -->|疑いが強い・緊急| S["suspended（訪問者には 404 と同じ画面）"]
+  T -->|疑いが強い・緊急| S["この通報で止める（訪問者には 404 と同じ画面）"]
   T -->|根拠なし| C["closed"]
   S --> D{"法務の判断"}
-  D -->|送信防止の措置| X["removed（そのノードに新しいリンクを作らせない）"]
-  D -->|当たらない| A["active に戻す"]
+  D -->|送信防止の措置| X["止めたままにする（戻さない）"]
+  D -->|当たらない| A["この通報だけを外す<br/>ほかの通報が残れば、開かない"]
 ```
 
+- **通報は 1 件ずつ判断し、止めるのはファイルかフォルダー（ノード）の単位にする。** 止めている通報（`abuse_reports` の `state = 'suspended'`、または `decision = 'remove'`）が 1 件でも残る間は、そのノードのどのリンクも開かず、新しいリンクも作れない。リンクの行には写しを持たず、解決のたびに `node_link_stopped(node_id)` で読む。ノードの ID は名前空間をまたいで移しても変わらないので、移しても止めは残る。
+- そのファイルを含むフォルダーのリンクと、中身の写し（別のノード）まで止めるかは、**法務の確認待ち：L2**。
 - 止めるのはリンクだけで、持ち主のアカウントのファイルは消さない。アカウントへの措置は [security.md](security.md) と法務の判断。
 - 持ち主への知らせの要否と時期、通報者への回答、記録の保持は L2・L3 の結論で決める。
 - 既知の違法なコンテンツのハッシュの照合とマルウェアの検査は、[security.md](security.md) の中身の検査の枠（[ADR-0046](../decisions/0046-content-scanning-framework.md)。`content_scan_policy` の `link_public`）を使い、この文書では別に作らない。結果（`scan_state`）を解決の `can()` の入力にする（5.1 節）。範囲は**法務の確認待ち：L1・L2**で、結論まで空。
@@ -243,7 +244,7 @@ flowchart LR
 | `link_tokens`（RLS の外） | `token_hash`（SHA-256）→ `link_id`、`ns_id`、`tenant_id` | `(token_hash)` | 4.1 |
 | `link_access_events`（名前空間の表、日で分割） | 8 節。保持は L3 の結論まで 90 日 | `(tenant_id, ns_id, link_id, at)` | 8 |
 | `link_bandwidth_daily` | `link_id`、日、バイト | `(tenant_id, link_id, day)` | 9 |
-| `abuse_reports`（RLS の外、運用のロールだけ） | 対象の `link_id`、種類、通報者の連絡先、状態、判断、担当 | `(report_id)`、`(link_id)` | 10 |
+| `abuse_reports`（RLS の外、運用のロールだけ） | 対象の `link_id` と `node_id`、種類、通報者の連絡先、状態、判断、担当 | `(report_id)`、`(link_id)`、`(node_id)`（止めている行） | 10 |
 | `team_policies` に足す列 | 6 節の設定 | — | 6 |
 | Valkey | レート制限の数、帯域の日の数、方針のキャッシュ | 各 1 分〜1 日 | 9、6 |
 
@@ -251,8 +252,8 @@ flowchart LR
 
 決定表：
 
-- **DT-LINK-001（作成）**：プラン × 方針 × 見せる相手 × パスワード・期限・ダウンロードの設定 × ノードの状態（`removed` の対象）× 名前空間の役割（`can(actor, create_link)` は `R ≥ viewer`、ただし `team_folder` と `shared_folder` は名前空間の方針 `members_can_create_links`（既定 `viewer` 以上））。
-- **DT-LINK-002（解決）**：状態 × 期限 × 方針（今の値）× 見せる相手とログインの有無 × パスワードの印 × ノードの場所（同じ名前空間・別の名前空間・削除）→ 許す・パスワード・拒否（同じ画面）。
+- **DT-LINK-001（作成）**：プラン × 方針 × 見せる相手 × パスワード・期限・ダウンロードの設定 × 止めている通報の有無 × 名前空間の役割（`can(actor, create_link)` は `R ≥ viewer`、ただし `team_folder` と `shared_folder` は名前空間の方針 `members_can_create_links`（既定 `viewer` 以上））。
+- **DT-LINK-002（解決）**：状態 × 期限 × 止めている通報の有無 × 方針（今の値）× 見せる相手とログインの有無 × パスワードの印 × ノードの場所（同じ名前空間・別の名前空間・削除）→ 許す・パスワード・拒否（同じ画面）。
 
 性質ベーステスト：
 
@@ -260,6 +261,7 @@ flowchart LR
 - **PROP-LINK-002（範囲の外を返さない）**：任意の木とフォルダーのリンクで、応答の名前とパスが、リンクのフォルダーの子孫に限られ、中のマウントのノードを含まない。
 - **PROP-LINK-003（理由を区別しない）**：拒否の理由の違う 2 つのリンクで、訪問者への応答（状態のコード、本文、ヘッダー）が一致する。
 - **PROP-LINK-004（パスワードの印）**：パスワードを変えた後、古い印で中身が返らない。
+- **PROP-LINK-005（通報の重なり）**：通報、判断、期限切れと延長、取り消し、作り直し、別の名前空間への移動の任意の列で、止めている通報が 1 件でも残る間、そのノードのどのリンクも中身・名前を返さない。1 件も残らなければ、持ち主の設定のとおりに開く。
 
 結合テスト：トークンの CRC32 の誤りが DB を引かずに 404。レート制限と帯域の上限の各行（仮想の時計）。ダウンロードの禁止のリンクで、ブロックの URL が応答に現れない。
 
@@ -269,7 +271,7 @@ flowchart LR
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E6 | `shared-links` | 4〜8 節（ADR-0027。DT-LINK-001・002、PROP-LINK-001〜004）。`anyone` の公開は法務：L1・L2・L5 |
+| E6 | `shared-links` | 4〜8 節（ADR-0027。DT-LINK-001・002、PROP-LINK-001〜005）。`anyone` の公開は法務：L1・L2・L5 |
 | E6 | `link-abuse-controls` | 9 節（ADR-0028）。新しい Story の提案 |
 | E6 | `link-abuse-report` | 10 節。法務：L2 |
 | E6 | `leak-path-tests` | 漏れの経路の表の「共有リンク」の行に、PROP-LINK-002・003 を足す |

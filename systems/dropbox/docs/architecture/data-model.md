@@ -127,7 +127,7 @@ CREATE POLICY ns_scope ON <t>
 | 経路 | 中身 | DB のロール・関数 | 触れる表 |
 | --- | --- | --- | --- |
 | X1 | 重複排除の写し：読める他のテナントの名前空間のブロックを、書き込み先のテナントへ S3 の中で写す | `x1_copy`。元のテナントの `ns_block_refs` を `app.ns_ids` の中で読み、先のテナントの文脈で `blocks` を書く | `ns_block_refs`、`blocks` |
-| X2 | 共有リンクの解決 | `link`。`link_resolve(token_hash)` が `link_tokens` から `(tenant_id, ns_id, link_id)` を返し、その名前空間の文脈で読む | `link_tokens`、`shared_links`、`nodes`、`revisions` |
+| X2 | 共有リンクの解決 | `link`。`link_resolve(token_hash)` が `link_tokens` から `(tenant_id, ns_id, link_id)` を返し、その名前空間の文脈で読む。通報で止めているかは、`node_link_stopped(node_id)` が、はい・いいえだけを返す | `link_tokens`、`shared_links`、`nodes`、`revisions`、`abuse_reports` |
 | X3 | システムの作業（GC、照合、容量の集計、保持の期限、テナントの消去、通知の行の作成） | `gc`・`lifecycle`・`quota`・`scrubber`・`purge`・`notifier`。テナントを 1 つずつ `app.tenant_id` に設定し、名前空間は `app.ns_ids` に 1,000 ずつ入れる | 各表 |
 | X4 | Relay の outbox の読み出し、SLI の集計 | `relay`（`outbox` の `SELECT` と `sent_at` の `UPDATE` だけ、`BYPASSRLS`）、`slo` | `outbox`、`ns_journal`（集計の読み取りだけ）、`maint.*` |
 | X5 | 共有の参加と退出の反映 | `access`。外したメンバーのルートに `unmount` を書く。参加は招かれた人のテナントの文脈で、招待を `ns_invite_resolve()` で引く（D-21） | `ns_grants`、`ns_access`、`ns_invites`、`nodes`、`ns_journal` |
@@ -149,11 +149,11 @@ CREATE POLICY ns_scope ON <t>
 | `verifier` | `block-verifier` | `blocks`（作成、`pin_until`）、`block_grants` の `INSERT`、`upload_blocks.state` |
 | `gc` | `block-gc` | `blocks` の `deleting` と削除、`block_gc_log` の `INSERT` |
 | `x1_copy` | X1 | 3.3 節 |
-| `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()` |
+| `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()`、`node_link_stopped()` |
 | `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans` の書き込み、`auth_resolve_domain()` |
 | `webhook` | `webhook-fanout`・`webhook-sender` | `oauth_apps`・`oauth_grants` の読み出し、`webhook_deliveries`、`ns_access` の読み出し |
 | `relay` | `relay` | 3.3 節の X4 |
-| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
+| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs` と `begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
 | `audit_writer` | すべての書き込みのサービス | `tenant_audit_events` の `INSERT` だけ |
 | `auditor` | 監査の画面と書き出し | `tenant_audit_events` の `SELECT`（RLS の中）、名前の列を持たないビュー |
 | `abuse_ops` | 通報の受付 | `abuse_reports` |
