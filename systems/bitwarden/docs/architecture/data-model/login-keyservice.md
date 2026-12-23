@@ -32,13 +32,14 @@ flowchart LR
 
 | もの | 形 | 置き場所 | 読めるもの | 寿命 |
 | --- | --- | --- | --- | --- |
-| `oprf_seed`（`seed_epoch` ごと） | 64 バイト。KMS の鍵で包む | `login-keys` の東京と大阪。3 つ目は媒体 | タスクのメモリだけ | **周期で替えない**（[ADR-0074](../../decisions/0074-key-inventory-and-rotation.md)）。`seed_epoch` を参照する `opaque_records` が 0 になったら消す |
+| `oprf_seed`（`seed_epoch` ごと） | 64 バイト。KMS の鍵で包む | `login-keys` の東京と大阪。3 つ目は媒体 | タスクのメモリだけ | **周期で替えない**（[ADR-0074](../../decisions/0074-key-inventory-and-rotation.md)）。`seed_epoch` を参照する `opaque_records` が 0 になってから、14 日たったら消す |
 | 鍵交換の秘密鍵 | 同上 | 同上 | 同上 | 同上 |
 | 途中の状態を封じる鍵 | タスクが共有する AES-256-GCM の鍵 | `login-keys` の KMS で包む。大阪とは分ける（仮） | 同上。起動の時だけ開く | タスクの入れ替えの時に替え、新旧を 2 分以上重ねる（仮。間隔は未定）。暗号の担当（CR-11）と Ops の確認待ち（DOC-079。[security.md](../security.md) の 6 節） |
 | `seed_epoch` の一覧 | 番号、作った日、状態（`current`・`migrating`・`retired`） | 同上 | 秘密ではない | 消さない |
 | 使用の記録 | 口の名前、結果、時間だけ | `log-archive` | 秘密ではない | 1 年（仮） |
 
 - 包んだ秘密を置く器（Secrets Manager か S3）は決まっていない。`login-keyservice-custody`（E3）で決める。
+- 14 日は、バックアップの保持（[ADR-0080](../../decisions/0080-short-backup-retention.md)）に合わせる。戻した DB には、まだ移っていない人の登録がある。2026-12-24 に足した。前は 0 になったらすぐ消すとしていて、戻した時に、その人たちの正しいマスターパスワードが使えなくなった。
 - 種を読む API、書き出す口、値を画面に出す道具はない（[ADR-0075](../../decisions/0075-operator-access-and-split-of-secrets.md)）。
 - **失うと、マスターパスワードで誰も開けなくなる。** 開いている端末、PRF のパスキー、回復コードは残る。
 

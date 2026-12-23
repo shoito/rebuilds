@@ -75,7 +75,7 @@ erDiagram
 
 - push の中身は「変わった」だけ。保管庫の ID も入れない。
 
-**`narrowing_outbox`**（`narrowing_journal` へ写す控え）：`operation_id`（主キー）、`scope_id`、`kind`、`target_id`、`committed_at`、`shipped_at`。狭める操作と同じトランザクションで書く。書くのは `account-api` と `org-api`、送るのは `worker`。
+**`narrowing_outbox`**（`narrowing_journal` へ写す控え）：`operation_id`（主キー）、`scope_id`、`kind`、`target_id`、`ak_epoch`、`committed_at`、`shipped_at`。狭める操作と同じトランザクションで書く。書くのは `account-api` と `org-api`、送るのは `worker`。
 
 - `kind` は [ADR-0079](../../decisions/0079-osaka-warm-standby-and-reopen-order.md) の対象の一覧と同じ。
 - 送り終えていない行が 1 分を超えたら知らせる。
@@ -89,11 +89,13 @@ erDiagram
 | `scope_id`（パーティションキー） | アカウントか組織の ID |
 | `committed_at#operation_id`（ソートキー） | 時刻の順に並ぶ |
 | `kind`、`target_id` | 操作の種類と、対象の ID |
+| `ak_epoch` | `account_rekey` の時だけ。切り替えた後の番号 |
 | `expires_at` | 35 日。TTL |
 
 - 東京で書き、大阪へ写す。写しの遅れの分は失いうる。
 - **2 度当てても同じ結果になる操作だけを入れる。** 「止める・外す・消す求め」で、「足す・戻す」は入れない。
 - マスターパスワードの変更は「古い登録を止める」として入れる。新しい登録の記録は入れない。推測の材料を、もう 1 か所に増やさないためである。
+- `account_rekey` は「古い登録と、古い包みを止める」として入れる。当てるのは、DB の `ak_epoch` がその番号より小さい時だけである。古い登録に `login_blocked_at` を付け、`accounts.lost_ak_epoch` に番号を入れる。行は消さない。
 - **これだけを盗まれると**：誰が抜けたか、誰が手段を変えたかの ID と時刻が分かる。名前とメールアドレスは分からない。
 
 ## 4. 消す仕事

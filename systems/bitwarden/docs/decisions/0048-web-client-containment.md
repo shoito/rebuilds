@@ -20,7 +20,7 @@ Web のクライアントは、開くたびに配布元を信じる。その穴�
 1 を採用する。
 
 - **保存しない**：同期した暗号文、`local_wrap`、ほかの包みを、IndexedDB・localStorage・HTTP の保存に置かない。Service Worker を登録しない。開くたびに取り直す。10,000 項目で約 14 MB になる（[sync-and-offline.md](../architecture/sync-and-offline.md) の 4.2 節の見込み）。
-- **例外は未送信の変更だけ**：[ADR-0025](0025-local-store-and-locked-sync.md) の未送信の列は、IndexedDB に置く。`account_key` から導いた鍵で暗号化してあり、開くための包みは同じ PC に残らない。もう一度ログインすれば続きを送れる。送り終えたか、ログアウトで捨てたら消す。
+- **例外は未送信の変更だけ**：[ADR-0025](0025-local-store-and-locked-sync.md) の未送信の列は、IndexedDB に置く。`account_key` から導いた鍵で暗号化してあり、開くための包みは同じ PC に残らない。もう一度ログインすれば続きを送れる。送り終えたか、ログアウトで捨てたら消す。ただし、その間に別の端末で `account_rekey` をすると、開ける鍵がもうない（[crypto-core.md](../architecture/crypto-core.md) の 4.7 節）。2026-12-24 に書き足した。前は、いつでも送れると読めた。
 - **鍵**：`vault-core` は専用の Worker の中で動かし、画面とはメッセージで話す。画面へ渡すのは、いま表示する中身だけ。
 - **CSP**：[web-client-and-extension.md](../architecture/web-client-and-extension.md) の 4.6 節の値を正とする。`script-src` は自分の配布元と WebAssembly だけ、`require-trusted-types-for 'script'`、`frame-ancestors 'none'`。
 - **HTML を組み立てない**：メモを含め、項目の中身はどれも文字として出す。リンクは `https:` と `http:` だけを開き、利用者の操作を要る。

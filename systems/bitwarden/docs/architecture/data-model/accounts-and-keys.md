@@ -29,8 +29,8 @@ erDiagram
     }
     identities {
         uuid account_id PK
-        int ak_epoch PK
-        bytea fingerprint
+        bytea fingerprint PK
+        int ak_epoch
         bytea sealed_private_keys
     }
     public_identities {
@@ -60,7 +60,8 @@ erDiagram
 | `status` | `text` | 読める | `active`・`suspended`・`deleting` |
 | `suspended_at`、`suspend_action_id` | `timestamptz`、`uuid` | 読める | 止めた時刻と、`support_actions` の番号。2 人の承認が要る |
 | `deletion_requested_at` | `timestamptz` | 読める | `deleting` の時だけ。72 時間の待ちの間も `deleting` にし、取り消したら `active` に戻す。待ちの終わりは `deletion_jobs.not_before`。段は [ADR-0073](../../decisions/0073-deletion-order-and-precedence.md) |
-| `ak_epoch` | `integer` | 読める | AK の世代。1 から始め、増やすだけ。`account_rekey` と作り直しで 1 上がる |
+| `ak_epoch` | `integer` | 読める | AK の世代。1 から始め、増やすだけ。`account_rekey` と作り直しで 1 上がる。`lost_ak_epoch` があれば、それより大きくする |
+| `lost_ak_epoch` | `integer` | 読める | ふだんは空。復旧で `account_rekey` を失った時に、`narrowing_journal` にあった番号を入れる。空でない間は、包みを渡さず、個人の保管庫の継ぎ足しも受けない。次の入れ替えと作り直しは、これより大きい番号で行い、空に戻す（[ADR-0079](../../decisions/0079-osaka-warm-standby-and-reopen-order.md)） |
 | `suite_write` | `smallint` | 読める | このアカウントが最後に書いた方式の番号。移行の残りを数えるためだけに使う。**端末は、この値で方式を選ばない**（[ADR-0004](../../decisions/0004-ciphertext-format-and-crypto-agility.md)） |
 | `master_password_changed_at` | `timestamptz` | 読める | 設定の画面に出す |
 | `created_at`、`updated_at` | `timestamptz` | 読める | |
@@ -94,13 +95,15 @@ erDiagram
 
 | 列 | 型 | 区分 | 意味と制約 |
 | --- | --- | --- | --- |
-| `account_id`、`ak_epoch` | `uuid`、`integer` | 読める | 主キー |
-| `fingerprint` | `bytea`（32） | 読める | `public_identities` への参照 |
+| `account_id`、`fingerprint` | `uuid`、`bytea`（32） | 読める | 主キー。`fingerprint` は `public_identities` への参照。今の組は、`public_identities.retired_at` が空のもの |
+| `ak_epoch` | `integer` | 読める | 封じている AK の世代。`sealed_id` が空の行は、前の組も `accounts.ak_epoch` と同じ |
 | `sealed_private_keys` | `bytea` | **暗号文** | X25519 と Ed25519 の秘密鍵の封 |
 | `sealed_id` | `uuid` | 読める | 作り直しで封じたもの |
 | `created_at` | `timestamptz` | 読める | |
 
-- `account_rekey` の切り替えで、前の行を消す。前の公開鍵は `public_identities` に残る。
+- `account_rekey` の切り替えで、前の組も新しい AK で封じ直す。前の公開鍵にあてた箱がなくなり、名簿に新しい指紋が載ったら、前の行を消す。前の公開鍵は `public_identities` に残る。
+
+> 2026-12-24 の注記：前は、切り替えで前の行を消していた。本人だけが開けるコレクションが、開かなくなった（[crypto-core.md](../crypto-core.md) の 4.7 節）。
 
 ## 5. `public_identities`
 

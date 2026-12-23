@@ -77,7 +77,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 目録 | 古い目録、項目を隠す、つながらない目録、端末ごとに違う目録、同じ番号の枝分かれ、保管庫の消失、統合の印の偽り、`restore_epoch` の悪用 |
 | 方式とログイン | 許可の一覧にない `suite`、弱い KDF の番号、古い形式を名乗る、別の人の包み、古い登録の記録 |
 | 公開鍵 | 新しいメンバー・管理者・回復の鍵のすり替え、確かめた後の変更、引き継ぎで渡す相手のすり替え |
-| 名簿と権限 | 人を足す、外した人を戻す、古い名簿、起点の置き換え、招待していない組織、別の組織の鍵を送りつける、権限の表の戻し、`view` の人の書き込み、抜けた人の後からの署名 |
+| 名簿と権限 | 人を足す、外した人を戻す、古い名簿、起点の置き換え、招待していない組織、別の組織の鍵を送りつける、権限の表の戻し、`view` の人の書き込み、抜けた人の後からの署名。抜けた人がまだ並ぶ正しい権限の表は、受け入れる |
 | 方針 | 署名のない方針、方針の戻し |
 | 回復・端末 | 勝手な回復の開始、知らない端末の承認の依頼、知らせを送らない、偽の回復の鍵、承認を飛ばした実行、封じた保管庫を今のものとして返す |
 
@@ -87,6 +87,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 - 2〜5 台、任意の編集・削除・切断・時計のずれ・途中の停止・復旧を混ぜる。保存したと見せた全部のパスワードが、今の値、`replaced`（その後の普通の変更が 10 回まで）、`conflict`、ゴミ箱、手元の控えのどれかにある（PROP-SYNC-001）。
 - 移行（KDF、`suite`、鍵の世代の更新）を、全部の書き込みの直前と直後で止める。
+- 圏外の端末に送っていない変更がある時に、ほかの端末で、マスターパスワードの変更、`account_rekey`、回復をする。つながった後、ログインし直した直後、包み直しの直前と直後で止める。外した端末は、30 日を超えて圏外だった後でも、手元を消す。
 
 **C. 自動入力とパスキー（DT-FILL）**
 
@@ -100,11 +101,23 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **E. 強さの移行**
 
 - 許可の一覧の外、今より弱い値、途中で切れた登録のやり直し、2 台で同時の移行。
+- 前のマスターパスワードで始めたものが、変更の後に届く。登録のやり直し、2 台目の変更、ログインの 3 通目、2 つ目の要素の 4 つを試す。
+- 全員が新しい種へ移った後に、移る前の日のバックアップへ戻す。正しいマスターパスワードで開く。
 
 **F. 人が行う試験**
 
 - 紙の回復コードだけで戻れるか、30 桁の指紋を電話で確かめられるかを、初めての人で試す。
 - 登録のない人のログインと、ある人のログインで、応答の時間の差から登録の有無が分からないかを測る。
+
+**G. 鍵の入れ替え、回復、復旧の順番（PROP-KEY-004、PROP-REC-005、PROP-SHARE-005）**
+
+2026-12-24 の見直しで、前の設計が壊れた順番である（[design-log.md](architecture/design-log.md)）。
+
+- 仕事用を持つメンバー、1 人だけの所有者、メンバーが `manage` を持つコレクションの所有者が、`account_rekey` をする。2 人の所有者が続けてする。
+- `account_rekey` かマスターパスワードの変更の直後に、DB だけが前に戻る。変えた端末がある時と、なくした時。登録をやり直した後に、送り直しが届く時。
+- 新しい回復コードを見せた後、切り替えの直前と直後で、アプリを止める。
+- 1 人を外し、世代の下書きの間に 2 人目を外す。Web と新しい端末でも開く。
+- 他人の始めた回復が待っている間に、本人が、マスターパスワード、回復コード、アカウントの鍵を替える。
 
 ### 2.2.2 決定表と性質の一覧
 
@@ -112,11 +125,11 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 | 領域 | 決定表 | 性質 |
 | --- | --- | --- |
-| [crypto-core.md](architecture/crypto-core.md) | DT-CTX-001、DT-ERR-001、DT-SUITE-001 | PROP-KEY-001〜003、PROP-FMT-001〜005 |
-| [login-and-sessions.md](architecture/login-and-sessions.md) | DT-LOGIN-001・002、DT-KDF-001、DT-DEVICE-001 | PROP-LOGIN-001〜003 |
+| [crypto-core.md](architecture/crypto-core.md) | DT-CTX-001、DT-ERR-001、DT-SUITE-001 | PROP-KEY-001〜004、PROP-FMT-001〜005 |
+| [login-and-sessions.md](architecture/login-and-sessions.md) | DT-LOGIN-001・002、DT-KDF-001、DT-DEVICE-001 | PROP-LOGIN-001〜004 |
 | [sync-and-offline.md](architecture/sync-and-offline.md) | DT-SYNC-001〜004 | PROP-SYNC-001〜005 |
-| [organizations-and-sharing.md](architecture/organizations-and-sharing.md) | DT-SHARE-001〜004 | PROP-SHARE-001〜004 |
-| [recovery.md](architecture/recovery.md) | DT-REC-001〜004 | PROP-REC-001〜004 |
+| [organizations-and-sharing.md](architecture/organizations-and-sharing.md) | DT-SHARE-001〜004 | PROP-SHARE-001〜005 |
+| [recovery.md](architecture/recovery.md) | DT-REC-001〜004 | PROP-REC-001〜005 |
 | [autofill.md](architecture/autofill.md) | DT-FILL、DT-FILL-APP、DT-FILL-FIELD、DT-FILL-PII、DT-FILL-SAVE | PROP-FILL-001〜005 |
 | [passkeys.md](architecture/passkeys.md) | DT-PK-001・002 | PROP-PK-001〜003 |
 | [web-client-and-extension.md](architecture/web-client-and-extension.md) | DT-LOCK-001、DT-MSG-001 | PROP-EXT-001〜003 |
@@ -210,7 +223,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | --- | --- | --- |
 | E1 基盤 | 端から端の 1 本、アカウントの分け方の検査 | 1 項目が 2 台で同期する |
 | E2 `vault-core` | 標準と固定のベクトル、PROP-KEY、PROP-FMT、`vault-ref` | 外部の設計のレビューと実装のレビューが終わる（CR-01〜10） |
-| E3 ログイン | OPAQUE のベクトル、下げの拒否、移行の中断、`opaque-load-poc` | 同上（CR-11〜17、CR-33）。種の復元の訓練が通る |
+| E3 ログイン | OPAQUE のベクトル、下げの拒否、移行の中断、`account_rekey` の順番（2.2.1 節 G）、`opaque-load-poc` | 同上（CR-11〜17、CR-33）。種の復元の訓練が通る |
 | E4 同期 | PROP-SYNC、シミュレーター、`evil-server` の目録 | 夜間 20 万件が 14 日緑。CR-31・32 のレビューが終わる |
 | E5 Web と拡張 | メモリの検査、CSP、拡張のメッセージのファジング、アクセシビリティ | 施錠の表（DT-LOCK-001）が全部緑 |
 | E6 スマートフォン | 実機の施錠・生体・オフライン | 基準の端末で NFR-001 |

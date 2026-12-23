@@ -74,11 +74,11 @@ erDiagram
 | `seed_epoch` | `integer` | 読める | どの種で作ったか |
 | `ksf_id` | `smallint` | 読める | KDF の構成の番号（DT-KDF-001） |
 | `record` | `bytea` | **読める（推測の材料）** | RFC 9807 の登録の記録。パスワードも `export_key` も入っていないが、**種と合わさると、手元で推測できる** |
-| `login_blocked_at` | `timestamptz` | 読める | 復旧で変更を失った古い記録。ログインを受けない（[ADR-0079](../../decisions/0079-osaka-warm-standby-and-reopen-order.md)） |
+| `login_blocked_at` | `timestamptz` | 読める | 復旧で変更を失った古い記録。ログインを受けない（[ADR-0079](../../decisions/0079-osaka-warm-standby-and-reopen-order.md)）。封じた後に、前の保管庫を開く時は見ない |
 | `sealed_id` | `uuid` | 読める | 作り直しで封じたもの。前の保管庫を開く時だけ使う |
 | `created_at` | `timestamptz` | 読める | |
 
-- マスターパスワードの変更は、新しい行を足し、古い行と古い包みを消すまでを 1 つのトランザクションで行う。
+- マスターパスワードの変更は、新しい行を足し、古い行と古い包みを消すまでを 1 つのトランザクションで行う。その中で、消す行の `credential_id` が、始めた時に見たものと同じかを確かめる。違えば、何も変えない。引き上げ、種の入れ替え、回復、`account_rekey` も同じ。
 
 ## 3. 試行と確認
 
@@ -87,7 +87,7 @@ erDiagram
 | 列 | 型 | 区分 | 意味と制約 |
 | --- | --- | --- | --- |
 | `attempt_id` | `uuid` | 読める | 主キー |
-| `account_id` | `uuid` | 読める | ない人への偽の応答では空。**この差を応答に出さない** |
+| `account_id`、`credential_id` | `uuid`、`bytea`（32） | 読める | ない人への偽の応答では空。**この差を応答に出さない。** 3 通目の後に、`credential_id` が今の登録と同じかを見る |
 | `keyservice_sealed_state` | `bytea` | **読めない**（`login-keyservice` の封） | `account-api` も開けない。1 回使うか、2 分で空にする |
 | `ksf_id`、`expires_at` | `smallint`、`timestamptz` | 読める | |
 
@@ -126,13 +126,14 @@ erDiagram
 | --- | --- | --- | --- |
 | `session_hash` | `bytea`（32） | **ハッシュ** | 主キー。256 ビットの秘密の SHA-256。もとの値は、要求のたびに届くが置かない |
 | `account_id`、`device_id` | `uuid` | 読める | |
-| `state` | `text` | 読める | `pending`・`active`・`stale`・`revoked` |
+| `state` | `text` | 読める | `pending`・`active`・`stale`・`revoked`。`revoked` にするのは、端末を外した時と、アカウントを消した時だけ |
 | `authenticated_at` | `timestamptz` | 読める | やり直しの 5 分を測る |
 | `last_ip` | `inet` | 読める | 最後の 1 つだけ。終わったら空にする（ADR-0081） |
 | `idle_expires_at`、`expires_at` | `timestamptz` | 読める | [ADR-0022](../../decisions/0022-device-sessions-and-step-up.md) の期限 |
 | `created_at`、`ended_at` | `timestamptz` | 読める | |
 
 - セッションを盗んでも、得られるのは暗号文と「読める」列だけである。
+- `stale` と `revoked` の行は、Web を除いて、その端末がログインし直すか、消し終えたと伝えるまで残す（ADR-0081）。`devices` の行が先に消えるので、`device_id` は外部キーにしない。
 
 ## 5. パスキーと 2 段階のログイン
 

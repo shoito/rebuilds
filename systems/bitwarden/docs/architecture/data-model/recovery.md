@@ -91,7 +91,7 @@ erDiagram
 | `state` | `text` | 読める | recovery.md の 4.3 節の図 |
 | `started_ip`、`started_device_kind` | `inet`、`text` | 読める | 知らせに出す。終わったら IP を空にする |
 | `first_notice_at`、`paused_seconds`、`ready_at` | | 読める | 待ちは最初の知らせから数える。知らせを送れない間の長さを足す |
-| `expires_at`、`completed_at`、`cancelled_at`、`cancelled_by` | | 読める | `cancelled_by` は `device`・`email` |
+| `expires_at`、`completed_at`、`cancelled_at`、`cancelled_by` | | 読める | `cancelled_by` は `device`・`email`・`key_change`（本人が鍵か回復コードを替えた） |
 
 - `ready_at` を早める `UPDATE` は、トリガーで拒む。遅らせることだけができる。
 - `recovery_notices`：主キー `(request_id, kind, channel)`。`handed_off_at`、`result`。5 回 × メールと端末。止める設定の列はない。

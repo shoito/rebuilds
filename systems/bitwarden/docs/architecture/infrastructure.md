@@ -344,7 +344,7 @@ flowchart LR
 
 | 表・列 | 中身 |
 | --- | --- |
-| `narrowing_journal`（DynamoDB） | `scope_id`、`committed_at` と操作の ID、`kind`、`target_id` |
+| `narrowing_journal`（DynamoDB） | `scope_id`、`committed_at` と操作の ID、`kind`、`target_id`、`ak_epoch`（`account_rekey` の時だけ） |
 | `narrowing_outbox` | 控え。`operation_id`、`kind`、`target_id`、`shipped_at` |
 | `sync_restore_state` | sync-and-offline の領域が持つ。上げるのはこの領域のワークフロー。理由の列を足すよう求める |
 | 端末の手元 | 直前の登録の最後の通と包み（長さは login-and-sessions の領域） |
