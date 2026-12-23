@@ -324,6 +324,66 @@
 | kindle | [ADR-0011](../systems/kindle/docs/decisions/0011-speech-and-accessibility.md) | 作者の読み上げの設定は、読み上げソフトを止めない | 2026-12-23 |
 | kindle | [ADR-0012](../systems/kindle/docs/decisions/0012-reading-history-privacy.md) | 読書の記録は目的ごとに分け、作者には合計だけを見せる | 2026-12-23 |
 | kindle | [ADR-0013](../systems/kindle/docs/decisions/0013-agent-boundaries.md) | 取り下げ・支払いの式・鍵・組版の正解を AI エージェントに任せない | 2026-12-23 |
+| kindle | [ADR-0014](../systems/kindle/docs/decisions/0014-canonical-text-and-block-boundaries.md) | 正本の文字の列の作り方と、まとまりの区切りの固定 | 2026-12-23 |
+| kindle | [ADR-0015](../systems/kindle/docs/decisions/0015-block-identity-and-character-mapping.md) | 段落の ID の引き継ぎと、文字ごとの対応の作り方 | 2026-12-23 |
+| kindle | [ADR-0016](../systems/kindle/docs/decisions/0016-direct-maps-from-every-live-revision.md) | 過去の各バージョンから最新への対応表を直接作る | 2026-12-23 |
+| kindle | [ADR-0017](../systems/kindle/docs/decisions/0017-standard-page-boundaries-and-carry-over.md) | 標準ページの境目の決め方と、改訂の前後の対応 | 2026-12-23 |
+| kindle | [ADR-0018](../systems/kindle/docs/decisions/0018-greedy-line-breaking-with-push-in-first.md) | 改行は行ごとに決め、詰めるほうを先に試す | 2026-12-23 |
+| kindle | [ADR-0019](../systems/kindle/docs/decisions/0019-ruby-placement-and-overhang.md) | ルビは親文字の中央にそろえ、仮名にだけ掛ける | 2026-12-23 |
+| kindle | [ADR-0020](../systems/kindle/docs/decisions/0020-provisional-page-and-break-cache.md) | 仮の 1 枚は段落の頭から行を組み、切れ目の控えは位置だけを持つ | 2026-12-23 |
+| kindle | [ADR-0021](../systems/kindle/docs/decisions/0021-bundled-body-fonts.md) | 本文の書体は、明朝・ゴシック・UD の 3 つを同梱する | 2026-12-23 |
+| kindle | [ADR-0024](../systems/kindle/docs/decisions/0024-book-ir-and-dropped-text-ledger.md) | Book IR の 2 つの層と、捨てた文字の帳簿 | 2026-12-23 |
+| kindle | [ADR-0025](../systems/kindle/docs/decisions/0025-conversion-sandbox-and-sealer.md) | 入稿を開く役と、鍵を使う役を分ける | 2026-12-23 |
+| kindle | [ADR-0026](../systems/kindle/docs/decisions/0026-package-parts-manifest-and-part-keys.md) | 部分ごとの鍵を本の鍵で包み、改訂で同じ部分を使い回す | 2026-12-23 |
+| kindle | [ADR-0027](../systems/kindle/docs/decisions/0027-rebuild-rollout-and-device-pickup.md) | 変換の直しを、変わるものの種類ごとに広げる | 2026-12-23 |
+| kindle | [ADR-0029](../systems/kindle/docs/decisions/0029-device-storage-by-recoverability.md) | 端末の保管を、失えないものと作り直せるものに分ける | 2026-12-23 |
+| kindle | [ADR-0030](../systems/kindle/docs/decisions/0030-reader-session-in-core.md) | 読む画面の状態は核が持ち、OS の側は絵と入力だけを扱う | 2026-12-23 |
+| kindle | [ADR-0031](../systems/kindle/docs/decisions/0031-old-app-versions-and-local-books.md) | 古いアプリでも、手元の本は開ける | 2026-12-23 |
+| kindle | [ADR-0032](../systems/kindle/docs/decisions/0032-no-browser-reading-in-s1.md) | S1 ではブラウザで本を読めないことにする | 2026-12-23 |
+| kindle | [ADR-0033](../systems/kindle/docs/decisions/0033-spread-groups-computed-at-conversion.md) | 見開きの組は変換で決め、空きはページとして数えない | 2026-12-23 |
+| kindle | [ADR-0034](../systems/kindle/docs/decisions/0034-image-variants-and-codecs.md) | 漫画の画像を 4 つの組で前もって作る | 2026-12-23 |
+| kindle | [ADR-0035](../systems/kindle/docs/decisions/0035-image-prefetch-and-network-behaviour.md) | 漫画の先読みは、組を単位に順位を付けて取る | 2026-12-23 |
+| kindle | [ADR-0036](../systems/kindle/docs/decisions/0036-display-caps-table-and-unknown-devices.md) | 画面の能力の表は署名して配り、知らない端末では控えめに動く | 2026-12-23 |
+| kindle | [ADR-0037](../systems/kindle/docs/decisions/0037-refresh-plan-and-ghost-budget.md) | 描き直しの種類を、残像の予算から決める | 2026-12-23 |
+| kindle | [ADR-0038](../systems/kindle/docs/decisions/0038-epaper-device-admission.md) | 電子ペーパーの機種は、実機の関門を通ったものだけを「対応」と書く | 2026-12-23 |
+| kindle | [ADR-0039](../systems/kindle/docs/decisions/0039-position-records-and-reread-rounds.md) | 位置は端末ごとの 2 点で持ち、読み返しの回で区切る | 2026-12-23 |
+| kindle | [ADR-0040](../systems/kindle/docs/decisions/0040-state-based-sync-with-per-reader-sequence.md) | 差分の同期は、読者ごとの番号を各行に付けて行う | 2026-12-23 |
+| kindle | [ADR-0041](../systems/kindle/docs/decisions/0041-annotation-merge-by-base-revision.md) | メモのぶつかりは「どの状態を見て直したか」で見分ける | 2026-12-23 |
+| kindle | [ADR-0042](../systems/kindle/docs/decisions/0042-annotation-export-on-device.md) | メモの書き出しは端末で作り、引用の量を設定で決める | 2026-12-23 |
+| kindle | [ADR-0044](../systems/kindle/docs/decisions/0044-entitlements-separate-from-licences.md) | 権利はサーバーの記録、ライセンスは端末の控えとして分ける | 2026-12-23 |
+| kindle | [ADR-0045](../systems/kindle/docs/decisions/0045-licence-document-and-signed-stop-notices.md) | ライセンスも停止の知らせも、署名した文書で渡す | 2026-12-23 |
+| kindle | [ADR-0046](../systems/kindle/docs/decisions/0046-device-registration-and-slots.md) | 端末の枠は登録中の端末だけで数え、作り直しを 1 台と見る | 2026-12-23 |
+| kindle | [ADR-0047](../systems/kindle/docs/decisions/0047-release-judgement-and-trusted-time.md) | 発売はサーバーの 2 か所で判定し、読み放題の期限は進むだけの時刻で見る | 2026-12-23 |
+| kindle | [ADR-0049](../systems/kindle/docs/decisions/0049-revision-kind-from-measured-diff.md) | 改訂の種類は、作者の申告と測った差の重いほうで決める | 2026-12-23 |
+| kindle | [ADR-0050](../systems/kindle/docs/decisions/0050-availability-holds-per-reason.md) | 取り下げは理由ごとの札で表し、いちばん厳しい札に従う | 2026-12-23 |
+| kindle | [ADR-0051](../systems/kindle/docs/decisions/0051-withdrawal-approval-wait-and-limits.md) | 買った人に響く操作は、承認・待ち・上限の順に通す | 2026-12-23 |
+| kindle | [ADR-0052](../systems/kindle/docs/decisions/0052-listing-release-snapshots.md) | 公開は、審査した組の写しを指す | 2026-12-23 |
+| kindle | [ADR-0053](../systems/kindle/docs/decisions/0053-rights-grants-and-evidence.md) | 投稿者の権利を、範囲と期間のある記録で持つ | 2026-12-23 |
+| kindle | [ADR-0054](../systems/kindle/docs/decisions/0054-price-schedule-and-pricing-model.md) | 値段は日時のある表で持ち、決める人を契約の値にする | 2026-12-23 |
+| kindle | [ADR-0055](../systems/kindle/docs/decisions/0055-sample-package-boundary.md) | 試し読みは標準ページで測り、段落の切れ目で終える | 2026-12-23 |
+| kindle | [ADR-0057](../systems/kindle/docs/decisions/0057-membership-fee-by-calendar-month.md) | 会費を、暦の月に日の数で割り当てる | 2026-12-23 |
+| kindle | [ADR-0058](../systems/kindle/docs/decisions/0058-lifetime-count-at-close.md) | 「生涯で 1 回」は、届いた順でなく締めの時に決める | 2026-12-23 |
+| kindle | [ADR-0059](../systems/kindle/docs/decisions/0059-common-share-and-unfunded-reading.md) | 共通の分は、読んだ量でなく読んだ会員の数で分ける | 2026-12-23 |
+| kindle | [ADR-0060](../systems/kindle/docs/decisions/0060-holds-close-and-adjustments.md) | 保留は額を取り分けて持ち、締めた月を書き換えない | 2026-12-23 |
+| kindle | [ADR-0062](../systems/kindle/docs/decisions/0062-in-book-search-by-scanning.md) | 本の中の検索は、そろえた文字の列を端から走査する | 2026-12-23 |
+| kindle | [ADR-0063](../systems/kindle/docs/decisions/0063-word-boundaries-computed-at-conversion.md) | 語の区切りと読みは変換のときに作り、本に付ける | 2026-12-23 |
+| kindle | [ADR-0064](../systems/kindle/docs/decisions/0064-dictionary-packs-and-licences.md) | 辞書は種類ごとの別の束で配り、ライセンスの違うデータを混ぜない | 2026-12-23 |
+| kindle | [ADR-0065](../systems/kindle/docs/decisions/0065-speech-spans-over-canonical-text.md) | 読み上げの文は、正本の範囲に結び付けた差し替えで作る | 2026-12-23 |
+| kindle | [ADR-0066](../systems/kindle/docs/decisions/0066-screen-reader-virtual-elements.md) | 読み上げソフトには、段落ごとの見えない要素で本文を渡す | 2026-12-23 |
+| kindle | [ADR-0067](../systems/kindle/docs/decisions/0067-accessible-text-requests.md) | 購入者への電子データは求めごとの案件で渡す | 2026-12-23 |
+| kindle | [ADR-0068](../systems/kindle/docs/decisions/0068-reading-stores-and-monthly-pseudonyms.md) | 読書の記録を 4 つの保管に分け、月ごとの乱数の ID でつなぐ | 2026-12-23 |
+| kindle | [ADR-0069](../systems/kindle/docs/decisions/0069-author-statistics-buckets.md) | 作者の統計は、引き算で少人数に戻せない区切りで出す | 2026-12-23 |
+| kindle | [ADR-0070](../systems/kindle/docs/decisions/0070-legal-catalogue-and-notices.md) | 法務の値と画面の表示を、欠けたら閉じる目録で持つ | 2026-12-23 |
+| kindle | [ADR-0071](../systems/kindle/docs/decisions/0071-accounts-and-one-way-paths.md) | AWS のアカウントの分け方と、アカウントをまたぐ経路 | 2026-12-23 |
+| kindle | [ADR-0072](../systems/kindle/docs/decisions/0072-operator-permissions-and-audit.md) | 運用者の権限と、読書を映さない監査ログ | 2026-12-23 |
+| kindle | [ADR-0073](../systems/kindle/docs/decisions/0073-author-account-takeover.md) | 作者のアカウントの乗っ取りへの、追加の確認と待ち | 2026-12-23 |
+| kindle | [ADR-0074](../systems/kindle/docs/decisions/0074-aurora-clusters-by-purpose.md) | 目的ごとに 3 つの Aurora に分ける | 2026-12-23 |
+| kindle | [ADR-0075](../systems/kindle/docs/decisions/0075-release-surge-prescale-and-admission.md) | 発売の瞬間は、予約の数で前もって増やし、待つ人を先に通す | 2026-12-23 |
+| kindle | [ADR-0076](../systems/kindle/docs/decisions/0076-osaka-standby-and-publish-after-copy.md) | 大阪の待機の形と、写しがそろってからの公開 | 2026-12-23 |
+| kindle | [ADR-0078](../systems/kindle/docs/decisions/0078-telemetry-types-without-reading.md) | 計測は 6 つの型だけにし、人と本を同じ行に書かない | 2026-12-23 |
+| kindle | [ADR-0079](../systems/kindle/docs/decisions/0079-independent-watch-and-unverified-state.md) | 別のアカウントの見張りと、「確かめられていない」の扱い | 2026-12-23 |
+| kindle | [ADR-0080](../systems/kindle/docs/decisions/0080-ci-gates-by-changed-path.md) | 触れた場所ごとの CI の関門と、正解の変更の分け方 | 2026-12-23 |
+| kindle | [ADR-0081](../systems/kindle/docs/decisions/0081-staged-rollout-per-artifact-and-store.md) | 段階の配布を、出すものと店ごとに決める | 2026-12-23 |
 | netskope | [ADR-0001](../systems/netskope/docs/decisions/0001-platform-and-stack.md) | 制御の面は共通の基盤、データプレーンは自前の PoP に置く | 2026-12-21 |
 | netskope | [ADR-0002](../systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md) | データプレーンのプロキシを Rust で自作し、汎用の crate を使う | 2026-12-21 |
 | netskope | [ADR-0003](../systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md) | 通信を HTTP/3 の上の流れで PoP に運び、GSLB と遅れで PoP を選ぶ | 2026-12-21 |
@@ -564,6 +624,7 @@
 | coinbase | [ADR-0041](../systems/coinbase/docs/decisions/0041-eth-deposit-detection-and-sweep.md) | ETH の入金を内部の送金まで見つけ、条件で集め直す | eth-deposit-sweep-poc の結果（E5 の前） |
 | coinbase | [ADR-0048](../systems/coinbase/docs/decisions/0048-node-client-diversity-and-upgrades.md) | ETH の 2 組は違う種類のクライアントにし、1 台ずつ更新する | node-ops-poc の結果（E5 の前） |
 | github | [ADR-0034](../systems/github/docs/decisions/0034-multi-region-repository-placement.md) | S3 では、リポジトリにホームのリージョンを割り当て、他のリージョンに非同期の読み取りの複製を置く | E11 の staging での検証（S3 の前） |
+| kindle | [ADR-0077](../systems/kindle/docs/decisions/0077-stage-up-criteria-and-reader-shards.md) | 段階を上げる基準、読者での分割、2 つ目の CDN | S2 への移行を始めるとき |
 | netskope | [ADR-0076](../systems/netskope/docs/decisions/0076-overseas-pop-placement.md) | 海外の PoP は日本の制御の面に従え、鍵とログを国で絞る | S2 の海外の PoP の手配を始めるとき（法務の L4・L6 の結論の後） |
 | notion | [ADR-0030](../systems/notion/docs/decisions/0030-cdc-data-lake.md) | S2 で、変更データの取り込み（CDC）によるデータレイクを S3 に作る | S2 への移行を始めるとき |
 | slack | [ADR-0023](../systems/slack/docs/decisions/0023-cell-based-architecture.md) | S3 でセル構成に移る | S3 への移行を始めるとき |
