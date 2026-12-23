@@ -75,7 +75,7 @@ ADR-0052。
 | `collections` | keyword の配列（コレクションの ID） | コレクションの中の絞り込み |
 | `metafields_kv` | keyword の配列（`ns.key=値`。定義で「絞り込みに使う」にしたものだけ） | ファセット |
 | `created_at`、`published_at` | date | 並べ替え |
-| `catalog_version` | long | 外部のバージョン |
+| `catalog_version` | long | 外部のバージョン（`external_gte`。4.4 節） |
 
 - 索引の欄の数は、ショップに依らず固定（`options_kv`・`metafields_kv` の形で、ショップの値で欄が増えない）。
 
@@ -103,16 +103,18 @@ search 時   : 同じ解析。ただし入力のひらがなを icu_transform（
 flowchart LR
     ob["outbox（ポッド）<br/>products/*、collections/membership_changed、<br/>products/published"] --> sns["SNS"] --> q["SQS search-index（ポッド）"]
     q --> idx["search-indexer"]
-    idx --> rd["Aurora の読み出しの写し<br/>（SET LOCAL app.shop_id、商品を読む）"]
-    rd --> bulk["_bulk（1 秒か 500 件でまとめる）<br/>version_type=external、version=catalog_version"]
+    idx --> rd["Aurora の読み出しの写し<br/>（SET LOCAL app.shop_id、商品を読む。<br/>事象の番号より古ければ、書き込みの主を読む）"]
+    rd --> bulk["_bulk（1 秒か 500 件でまとめる）<br/>version_type=external_gte、version=catalog_version"]
     bulk --> os[("OpenSearch")]
-    job["日次：sales_30d、available の照合"] --> bulk
+    job["15 分ごと：在庫の有無が変わった商品<br/>日次：sales_30d、索引と DB の照合"] --> idx
 ```
 
-- `search-indexer` は事象の中身を使わず、事象を受けたら商品を読み直して文書を作る（事象が欠けても、次の事象で正しい形になる）。
-- 外部のバージョン（`catalog_version`）で書くので、古い事象が後に届いても、新しい文書を上書きしない。削除は、`catalog_version` を上げた削除の印の文書（`deleted: true`）で書き、日次で消す。
+- `search-indexer` は事象の中身を使わず、事象を受けたら商品を読み直して文書を作る（事象が欠けても、次の事象で正しい形になる）。**読んだ `catalog_version` が事象の番号より古ければ、書き込みの主から読み直す。** 遅れた写しの中身で書くと、次に商品を変えるまで直らない。
+- 書き込みは、いつも商品の全体を、外部のバージョン（`version_type=external_gte`、`catalog_version`）で書く。古い事象が後に届いても、新しい文書を上書きしない。削除は、`catalog_version` を上げた削除の印の文書（`deleted: true`）で書く。書いてから 1 日を過ぎた印を、日次で消す。OpenSearch が消した文書の番号を覚えているのは 60 秒だけで（`index.gc_deletes`。[Delete document](https://docs.opensearch.org/latest/api-reference/document-apis/delete-document/)、2026-12-24 に確認）、書いてすぐに消すと、遅れて届いた書き込みで商品が戻る。
 - 索引の `refresh_interval` は 1 秒。反映の時間 ≒ outbox の遅れ（p95 2 秒）＋まとめ（1 秒）＋refresh（1 秒）で、p95 30 秒に余裕がある。
-- `available` と `sales_30d` は速く変わるので事象で更新せず、日次（`sales_30d`）と 15 分ごと（`available` の差分。在庫の領域の `inventory_levels/update` の事象をまとめる）で部分の更新をする。在庫の有無の絞り込みは目安で、買えるかどうかはチェックアウトで決まる。
+- `available` と `sales_30d` は速く変わるので商品の事象では更新せず、日次（`sales_30d`）と 15 分ごと（`available`。在庫の領域の `inventory_levels/update` の事象をまとめ、有無が変わった商品だけ）で、商品を読み直して全体を書く。`external_gte` は番号が同じでも書けるので、`catalog_version` は上げない。在庫の有無の絞り込みは目安で、買えるかどうかはチェックアウトで決まる。
+  - **この 2 つの欄だけを、部分の更新で書かない。** 部分の更新は、文書のバージョンを 1 つ進める（[Update document](https://docs.opensearch.org/latest/api-reference/document-apis/update-document/)、2026-12-24 に確認）。その後に届いた商品の変更が「古い」として捨てられ、販売を止めた商品が検索に出続ける。
+  - 番号が同じ書き込みは、後から書いたほうが残る。1 つ前の在庫の有無が残りうるので、日次の照合で、索引の `catalog_version`・`available`・`sales_30d` を DB と比べ、違う商品を書き直す。DB にない商品の文書は消す。
 - 予約の公開は、`status_visible_from` で問い合わせの時に絞る（ジョブを待たない）。
 
 ### 4.5 作り直し
@@ -251,7 +253,7 @@ lift(A,B) = count(A と B を含む注文) × N / (count(A を含む注文) × c
 ## 11. テストと性質
 
 - **PROP-SRCH-001（分離）**：任意の 2 つ以上のショップの商品（同じ名前・SKU を含む）と任意の入力で、`searchProducts` の結果・予測・ファセットの数に、他のショップの商品が出ない。`ctx` を経ずに問い合わせを作るコードが lint で拒まれる（[quality.md](../quality.md) の 2.2.1 節 G）。
-- **PROP-SRCH-002（反映の順序）**：任意の順序で届く同じ商品の事象の列の後、索引の文書は最大の `catalog_version` の DB の状態と一致する。
+- **PROP-SRCH-002（反映の順序）**：任意の順序で届く同じ商品の事象の列の後、索引の文書は最大の `catalog_version` の DB の状態と一致する。途中に在庫の有無と売れた数の書き込みを重ね、読み出しの写しを遅らせても同じ。在庫の有無と売れた数は、日次の照合の後に一致する。
 - **PROP-SRCH-003（公開）**：非公開・予約の公開の前・別のチャネルだけに公開の商品は、結果に出ない。
 - **PROP-SRCH-004（決定性）**：同じ索引の状態と問い合わせで、順序が同じ。ページを続けて読むと、重なりも抜けもない。
 - **PROP-REC-001（関連）**：`lift` の参照の実装（SQL でない素直な数え上げ）と、上位 20 が一致する。共起 3 未満の組は出ない。

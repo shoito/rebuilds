@@ -26,6 +26,7 @@ erDiagram
         bigint repo_id PK
         integer shard_no PK
         bytea commit_sha
+        bigint repo_version
         text s3_key
         bigint size_bytes
     }
@@ -33,11 +34,14 @@ erDiagram
         bigint repo_id PK
         bigint search_node_id PK
         bytea commit_sha
+        bigint repo_version
     }
     code_index_state {
         bigint repo_id PK
         bytea indexed_commit
         bytea target_commit
+        bigint indexed_repo_version
+        bigint target_repo_version
         text status
         timestamptz lease_until
     }
@@ -46,6 +50,7 @@ erDiagram
         bigint repo_id FK
         bigint issue_id FK
         text reason
+        bigint repo_version
         timestamptz cleared_at
     }
 ```
@@ -80,7 +85,8 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 | `repo_id` | bigint | NO | | |
 | `shard_no` | integer | NO | | 0 から |
 | `commit_sha` | bytea | NO | | 索引したデフォルトブランチのコミット |
-| `s3_key` | text | NO | | `code-index/{repo_id}/{commit_sha}/{shard_no}.zoekt` |
+| `repo_version` | bigint | NO | | 作り始めに読んだ `repositories.search_version`。シャードに書いた権限の属性の番号 |
+| `s3_key` | text | NO | | `code-index/{repo_id}/{commit_sha}-{repo_version}/{shard_no}.zoekt` |
 | `size_bytes` | bigint | NO | | 1 つ 4 GB 未満 |
 | `built_at` | timestamptz | NO | now() | |
 
@@ -97,15 +103,16 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 | `repo_id` | bigint | NO | | |
 | `search_node_id` | bigint | NO | | |
 | `commit_sha` | bytea | YES | | そのノードが読み込み終えたコミット。NULL は読み込み中 |
+| `repo_version` | bigint | YES | | そのノードが読み込み終えたシャードの番号。NULL は読み込み中 |
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`(repo_id, search_node_id)`。FK：`search_node_id` → `code_index_nodes.id`。
 - 索引：`(search_node_id)` — ノードの故障での置き直し。
-- 「両方のノードで検索できる」の判定（`code_index_lag`、除外の片付け）に `commit_sha` を使う。
+- 「両方のノードで検索できる」の判定は、`code_index_lag` では `commit_sha` を、除外の片付けでは `repo_version` を使う。公開の種類だけの変更では、`commit_sha` は変わらない。
 
 ### `code_index_state`
 
-コードの索引の進み具合。イベントは `target_commit` を進めるだけにし、作業は `lease_until` で 1 台だけが取る。出典：同 3.3 節。
+コードの索引の進み具合。イベントは `target_commit` と `target_repo_version` を進めるだけにし、作業は `lease_until` で 1 台だけが取る。出典：同 3.3 節。
 
 - 区分：S／分割：なし／保持：リポジトリの削除で消す／S1：100 万行
 
@@ -114,6 +121,8 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 | `repo_id` | bigint | NO | | |
 | `indexed_commit` | bytea | YES | | 作り終えたコミット |
 | `target_commit` | bytea | YES | | 作るべきコミット（デフォルトブランチの ref） |
+| `indexed_repo_version` | bigint | YES | | 作り終えたシャードの番号 |
+| `target_repo_version` | bigint | YES | | 作るべき番号（`repositories.search_version`）。公開の種類・持ち主の変更で進む |
 | `target_updated_at` | timestamptz | YES | | 60 秒のまとめの起点 |
 | `status` | text | NO | `'idle'` | `idle`・`pending`・`building`・`failed`・`skipped`（空、デフォルトブランチなし、fork の規則） |
 | `partial` | boolean | NO | false | 2 GiB で打ち切った |
@@ -135,6 +144,7 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 | `repo_id` | bigint | NO | | |
 | `issue_id` | bigint | YES | | Issue の移動のとき |
 | `reason` | text | NO | | `visibility_changed`・`owner_changed`・`enterprise_changed`・`deleted`・`issue_transferred` |
+| `repo_version` | bigint | YES | | 変更の直後の `repositories.search_version`。これより古い文書かシャードが残る間は片付けない。Issue の移動では NULL |
 | `created_at` | timestamptz | NO | now() | |
 | `cleared_at` | timestamptz | YES | | OpenSearch と Zoekt の両方が済んだ時刻 |
 

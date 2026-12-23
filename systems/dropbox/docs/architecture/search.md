@@ -55,7 +55,7 @@ ADR-0034。
 
 ### 4.1 名前の索引 `names-v<N>`
 
-ノード（ファイル・フォルダー）ごとに 1 文書。文書の ID は `node_id`。マウントのノードは入れない（載せた名前空間の最上位のノードを、その名前空間の文書として入れる）。
+ノード（ファイル・フォルダー）ごとに 1 文書。文書の ID は `{ns_id}:{node_id}`。番号（`ns_seq`）は名前空間ごとに数えるので、名前空間をまたいで同じ文書を使わない（6 節）。マウントのノードは入れない（載せた名前空間の最上位のノードを、その名前空間の文書として入れる）。
 
 | 項目 | 型・解析 | 用途 |
 | --- | --- | --- |
@@ -69,13 +69,14 @@ ADR-0034。
 | `ext` | keyword | 種類の絞り込み |
 | `is_folder` | boolean | 絞り込み |
 | `size`、`modified_at` | long、date | 絞り込み、並べ替え |
+| `deleted_at` | date | 削除の印（6 節）。印を書いた時刻。値のある文書は、照会で必ず除く |
 | `ns_seq` | — | 外部のバージョン（6 節） |
 
 - 名前とパスは、この索引の中だけに写す（[ADR-0008](../decisions/0008-node-identity-and-names.md)）。表示のパスは入れない。返す時に Aurora で作る（5.3 節）。
 
 ### 4.2 本文の索引 `content-v<N>`
 
-チームのプランの名前空間（持ち主のテナントがチームのプラン）の、今のリビジョンのファイルごとに 1 文書。
+チームのプランの名前空間（持ち主のテナントがチームのプラン）の、今のリビジョンのファイルごとに 1 文書。文書の ID、削除の印、外部のバージョンは、名前の索引と同じ。
 
 | 項目 | 型・解析 | 用途 |
 | --- | --- | --- |
@@ -88,6 +89,7 @@ ADR-0034。
 
 - 本文は 1 ファイルの先頭 1 MiB の文字まで（抽出の上限は [previews-and-thumbnails.md](previews-and-thumbnails.md) の 7 節と合わせる）。
 - 本文は索引に入れるが、`_source` に本文を持たない（`body` は `store: false`、`_source` から除く）。抜粋は 5.3 節のとおり、確かめ直しの後に S3 の抽出のテキストから作る。索引の写しの中に本文の全体の写しを増やさないため。
+- 一部だけの更新（`_update`、`update_by_query`）は、`_source` から文書を作り直すので、除いた本文を失う（[Source](https://docs.opensearch.org/latest/mappings/metadata-fields/source/)、2026-12-24 に確認）。本文の文書は、いつも丸ごと書く（6 節）。
 
 ### 4.3 解析
 
@@ -124,7 +126,7 @@ sequenceDiagram
     S-->>C: up to 25 results, next cursor, approximate count
 ```
 
-- 読める名前空間の集合で `terms` の絞り込みをする。集合が 10,000 を超える主体（ほとんどいない）は、名前空間を 10,000 ずつに分けて照会する。
+- 読める名前空間の集合で `terms` の絞り込みをし、削除の印のある文書を除く。集合が 10,000 を超える主体（ほとんどいない）は、名前空間を 10,000 ずつに分けて照会する。
 - 経路（routing）は、集合の名前空間の持ち主のテナントの ID の集まり（多くの利用者で 1〜5）。叩く分片を減らす。
 - 本文の検索は、主体のプランが本文の検索を含むときだけ `content-v<N>` も照会し、名前と本文の結果を点数で混ぜる（本文の一致は 0.5 倍）。
 - フォルダーの中だけの検索は、そのフォルダーが名前空間の最上位なら `ns_id` の絞り込み、それ以外は `ancestor_ids` の絞り込み。
@@ -150,27 +152,36 @@ ADR-0034。
 flowchart LR
   OB["outbox: ns_committed(ns_id, seq range)"] --> SQ["SQS index-names (FIFO, group = ns_id)"]
   SQ --> IX["indexer"]
-  IX --> J["read ns_journal rows (ns_id, seq range)"]
-  J --> BU["bulk upsert / delete<br/>version = ns_seq, version_type = external"]
+  IX --> J["ns_journal rows (ns_id, seq range):<br/>which nodes changed"]
+  J --> ND["read the nodes as they are now, and ns_seq<br/>(one snapshot of Aurora)"]
+  ND --> BU["bulk: whole documents or deletion marks<br/>version = ns_seq, version_type = external"]
   BU --> OSN["names-vN"]
+  IX --> MV{"folder moved, deleted or restored?"}
+  MV -->|yes| DQ["SQS index-descendants"]
+  DQ --> LS["list the descendants in Aurora,<br/>1,000 at a time"]
+  LS --> ND
   IX --> EX{"team plan file, content changed?"}
   EX -->|yes| TQ["text-extract-jobs"]
   TQ --> TX["text-extractor (sandbox)"]
   TX --> IC["indexer: content-vN upsert (version = ns_seq)"]
 ```
 
-- 合図は outbox、中身は `ns_journal`。indexer は合図の `seq` の範囲のジャーナルの行を読み、ノードごとに最後の状態に畳んでから当てる。
-- OpenSearch の文書のバージョンに `ns_seq` を使い（`version_type=external`）、古い更新が新しい更新を上書きしない。削除も同じバージョンで当てる。
+- 合図は outbox、変わったノードの一覧は `ns_journal`、中身は Aurora の今の状態。indexer は、合図の `seq` の範囲の行からノードを選び、ノードの今の状態（名前、祖先、見えるか）と名前空間の今の `ns_seq` を 1 つのスナップショットで読み、文書を丸ごと書く。自分か祖先が削除されていれば、見えない。読んだ `ns_seq` が合図の範囲の終わりに届いていなければ、writer から読み直す。
+- 文書のバージョンは、読んだ時の `ns_seq`（`version_type=external`）。古い更新が新しい更新を上書きしない。
+- 見えないノードと、行のなくなったノードの文書は、消さずに、削除の印（`deleted_at`。名前と本文は空）を同じバージョンの決まりで書き、7 日後に消す。OpenSearch が消した文書の番号を覚えているのは 60 秒だけで（`index.gc_deletes`。[Delete document](https://docs.opensearch.org/latest/api-reference/document-apis/delete-document/)、2026-12-24 に確認）、その後に遅れて届いた書き込みで、文書が戻る。隠した入れ物の中のノード（[metadata-and-journal.md](metadata-and-journal.md) の 6.2 節）は飛ばし、出した時に書く。
 - SQS は FIFO で、メッセージのグループを `ns_id` にする（名前空間の中の順序を保つ）。外部のバージョンがあるので、順序が崩れても結果は同じ。
 - 名前空間ごとに `index_checkpoints(ns_id, names_seq, content_seq)` を持つ。合図が落ちても、5 分ごとの掃除で `namespaces.ns_seq` と比べて追いつく。
-- **祖先の移動**：フォルダーの移動・名前の変更で、子孫の `ancestor_ids` が変わる。indexer は、移動したフォルダーを祖先に持つ文書を `update_by_query` で直す（1 回 10,000 件ずつ、背景の優先度）。名前の変更だけなら子孫は変えない（`ancestor_ids` は ID なので）。直すまでの間、フォルダーの中だけの検索は古い場所で絞られる（5.3 節の確かめ直しで、範囲の外のものは落とす）。
-- **名前空間をまたぐ移動**：元の名前空間の `delete` と、移動先の `upsert` として当てる（[ADR-0008](../decisions/0008-node-identity-and-names.md)）。文書の ID は `node_id` のままで、`ns_id` が変わる。
+- **フォルダーの移動・削除・復元**：子孫の行は変わらず、ジャーナルにはフォルダーの 1 行しかない（[metadata-and-journal.md](metadata-and-journal.md) の 4.3 節）。しかし、子孫の文書は変わる（`ancestor_ids` と、見えるかどうか）。indexer は、子孫を Aurora から一覧し、名前と本文の文書を、上と同じ決まりで丸ごと書く。`subtree_listing` の行（名前空間をまたぐ移動で「出す」など）でも同じ。別の待ち行列（`index-descendants`）で 1,000 件ずつ、背景の優先度で進め、名前空間の次の更新を待たせない。`index_checkpoints` は、この待ち行列と `text-extract-jobs` に積んでから進める。名前の変更だけなら子孫は変えない（`ancestor_ids` は ID なので）。直すまでの間、フォルダーの中だけの検索は古い場所で絞られる（5.3 節の確かめ直しで、範囲の外のものは落とす）。
+  - 削除で子孫の文書を残すと、確かめ直しで落ちるだけの候補が残る。照会は 400 件までしか引かないので（5.3 節）、消したファイルが候補を埋め、似た名前の生きているファイルが出なくなる。
+  - `update_by_query` で `ancestor_ids` だけを書き換えることはしない。始めた時に検索に見えていた文書しか選ばないので（[Update by query](https://docs.opensearch.org/latest/api-reference/document-apis/update-by-query/)、2026-12-24 に確認）、移動の直前に保存したファイルが漏れ、フォルダーの中だけの検索にずっと出ない。本文の文書では、本文も失う（4.2 節）。
+  - 本文の文書は、今のリビジョンのテキストがそろっているときだけ書く。そろっていなければ書かずに終え、抽出が終わった時に、その時の場所で書く。前のリビジョンのテキストを新しい番号で書くと、後から届く今のリビジョンが「古い」として捨てられる。今のリビジョンの抽出に失敗したら、削除の印を書く。書かないと、もうファイルにない文字で当たり続ける。テキストが 90 日の期限で消えていれば、抽出し直す。
+- **名前空間をまたぐ移動**：元の名前空間の文書に削除の印を付け、移動先の名前空間に新しい文書を書く（[ADR-0008](../decisions/0008-node-identity-and-names.md)）。同じ文書に書き続けると、よく使う名前空間（`ns_seq` が大きい）から、作ったばかりの共有フォルダー（`ns_seq` が小さい）へ移したファイルが「古い」として捨てられ、どの検索にも出ない。
 - **共有の変更**：権限は照会の時に絞るので、索引を直さない。
-- **プランの変更**：チームのプランへ上げたら、本文の索引を名前空間ごとに背景で作る。下げたら、本文の文書を消す。
+- **プランの変更**：チームのプランへ上げたら、本文の索引を名前空間ごとに背景で作る。下げたら、本文の文書に削除の印を付ける。
 
 ## 7. 作り直し
 
-- 解析器か項目を変えたら、新しい番号の索引（`names-v<N+1>`）を作り、名前空間ごとに Aurora の今の木（ジャーナルではなく木の一覧）から入れ、その時点の `ns_seq` を `index_checkpoints` に記録し、以後をジャーナルから追う。全部が追いついたら別名（alias）を切り替える。
+- 解析器か項目を変えたら、新しい番号の索引（`names-v<N+1>`）を作り、名前空間ごとに Aurora の今の木（ジャーナルではなく木の一覧）から入れ、その時点の `ns_seq` を文書のバージョンにして `index_checkpoints` にも記録し、以後をジャーナルから追う。全部が追いついたら別名（alias）を切り替える。
 - 本文の作り直しは、S3 の抽出のテキストから入れる。抽出器のバージョンが変わったときだけ、抽出し直す。
 - S1 の量（名前 25 億文書）の作り直しの時間と大きさは `search-sizing-poc` で測る。目安は 48 時間以内。
 
@@ -187,7 +198,7 @@ flowchart LR
 | OpenSearch が落ちる | 検索が使えない | 検索だけを 503 にし、同期・一覧は続ける。Web は「検索が使えない」と出す。SLO は検索の SLI で見る |
 | 索引の遅れ | 新しいファイルが出ない、消えたものが出る | 消えたものは確かめ直しで落ちる。名前の索引の遅れの p95 が 10 分を超えたらチケット（[runbooks](../runbooks/README.md)） |
 | 確かめ直しの誤り | 漏れ | 応答の監査（抜き取りを `can()` に通し直す）。漏れの経路を `ops.search_enabled` で止め、前のイメージへ戻す |
-| 祖先の直しの遅れ | フォルダーの中だけの検索に古い場所の結果 | 確かめ直しで範囲の外を落とす |
+| 子孫の書き直しの遅れ | フォルダーの中だけの検索に古い場所の結果。消したフォルダーの中のファイルが候補に残る | 確かめ直しで、範囲の外と、見えないものを落とす |
 | 抽出の失敗 | 本文が出ない | 名前の検索は出る。`failed` の理由ごとに数える |
 
 ## 10. data-model への項目
@@ -197,15 +208,15 @@ flowchart LR
 | `index_checkpoints`（名前空間の表） | `names_seq`、`content_seq`、`index_version`、`updated_at` | `(tenant_id, ns_id)` | 6、7 |
 | `extracted_texts`（名前空間の表） | [previews-and-thumbnails.md](previews-and-thumbnails.md) の 12 節 | `(tenant_id, ns_id, rev_id)` | 4.2、5.3 |
 | `ns_directory` に足す列（S2） | `search_cohort` | — | 8 |
-| OpenSearch | `names-v<N>`、`content-v<N>`、別名 `names`・`content` | 文書の ID は `node_id`、routing は `tenant_id` | 4 |
-| SQS | `index-names`（FIFO、グループは `ns_id`）、`text-extract-jobs` | — | 6 |
+| OpenSearch | `names-v<N>`、`content-v<N>`、別名 `names`・`content` | 文書の ID は `{ns_id}:{node_id}`、routing は `tenant_id` | 4 |
+| SQS | `index-names`（FIFO、グループは `ns_id`）、`index-descendants`、`text-extract-jobs` | — | 6 |
 
 ## 11. テスト
 
 - **日本語の取りこぼしの集まり**（E9 の合否基準）：1 文字の名前（「株」）、ひらがなとカタカナの揺れ（「ほうこく」と「ホウコク」）、全角と半角（「ＡＢＣ」と「ABC」、「ｶﾞ」と「ガ」）、NFD の名前、長音の揺れ（「サーバー」と「サーバ」）、複合語の部分（「議事録」の中の「事録」）、拡張子の中の一致、絵文字。照会と期待する結果の組を表にして、すべて当たることを確かめる。
 - **PROP-SRCH-001（読めないものを返さない）**：任意の名前空間・共有・退出・方針の変更・索引の遅れの列で、検索の結果（名前、パス、抜粋、件数の上限の扱い）に、主体の読めない名前空間のものが出ない。
-- **PROP-SRCH-002（索引と木の一致）**：任意の書き込みの列の後、indexer が追いついたら、名前の索引の文書の集まりが、削除されていないノードの集まりと一致する（`node_id`、`ns_id`、`name`、`ancestor_ids`）。
-- **PROP-SRCH-003（古い更新で戻らない）**：任意の順序で合図とジャーナルを当てても、文書は最後の `ns_seq` の状態になる。
+- **PROP-SRCH-002（索引と木の一致）**：任意の書き込みの列の後、indexer が追いついたら、削除の印のない文書の集まりが、削除されていないノードの集まりと一致する（`node_id`、`ns_id`、`name`、`ancestor_ids`。本文の索引は、今のリビジョンのテキストも）。書き込みの列には、保存の直後のフォルダーの移動、フォルダーの削除と復元、番号の小さい名前空間への移動、移動と重なる本文の抽出を含める。
+- **PROP-SRCH-003（古い更新で戻らない）**：任意の順序で合図とジャーナルを当て、reader を遅らせ、書き込みを 60 秒より長く遅らせても、文書は最後の `ns_seq` の状態になる。消したノードの文書は戻らない。
 - 負荷：名前の検索 p99 1 秒、更新の遅れ p95 60 秒（`search-sizing-poc` と E13）。
 
 ## 12. Story の候補

@@ -121,7 +121,7 @@ Issue、ラベル、マイルストーン、担当者、sub-issue と Issue の�
 - コメントと担当者は保つ。ラベルは名前で、マイルストーンは名前と期限で、移動先のものに対応させる。対応しないものは外す。
 - 移動先で新しい番号を振る。元の `(repo_id, number)` は `issue_redirects` に残し、元の URL・API はリダイレクトする。元の番号は欠番になる。
 - 同じトランザクションで：`issues.repo_id` と `number` を書き換え、子の表の `repo_id` を書き換え、`transferred` のイベントを積み、outbox に `issue.transferred` を書く。子の表の行数が多い Issue（例：コメント 1 万件）は、トランザクションが長くなる。上限を超えるものは、非同期の移動（移動中の状態を持つ）にする。上限の値は負荷試験で決める。
-- 検索の文書は、元の文書を消し、新しい文書を作る。同じリポジトリの持ち主の中の移動なので、公開の種類の変化は「公開 → 公開」「非公開 → 非公開」「公開 → 非公開」だけになる。最後の場合は、検索の除外の表（[search.md](search.md) の 4.3 節）に、その Issue の行を同じトランザクションで書く。
+- 検索の文書は、元の文書を tombstone にし、移動先のリポジトリの ID を含む新しい文書を作る（[search.md](search.md) の 5.3 節）。同じリポジトリの持ち主の中の移動なので、公開の種類の変化は「公開 → 公開」「非公開 → 非公開」「公開 → 非公開」だけになる。最後の場合は、検索の除外の表（[search.md](search.md) の 4.3 節）に、その Issue の行を同じトランザクションで書く。
 - 通知のスレッドの購読は、移動先へ引き継ぐ。移動先を読めない購読者の購読は外す。
 
 ### 9.1 他のホスティングからの取り込み
@@ -187,6 +187,7 @@ Issue の変更は、同じトランザクションで outbox に書く。受け
 | `issue_comment.created` / `edited` / `deleted` | 通知、検索、Webhook |
 | `issue.labeled` / `assigned` / `milestoned` / `typed` / `locked` / `pinned` と、その逆 | 検索、Webhook（`assigned` は通知も） |
 | `sub_issue.added` / `removed` | 検索、Webhook |
+| `label.edited` / `milestone.edited` / `issue_type.edited`（名前の変更） | 検索（付いている Issue の番号を上げて流す。[search.md](search.md) の 5.3 節）、Webhook |
 
 outbox から SQS への受け渡しは、[notifications.md](notifications.md) の 2 節と同じ仕組みを使う。
 

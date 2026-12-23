@@ -244,10 +244,10 @@
 
 ## 7. OpenSearch（ポッドごと）
 
-- 索引 `products_v<n>`、別名 `products`、主のシャード 3、写し 1、`_routing = shop_id`、文書の ID `<shop_id>:<product_id>`、`version_type=external`・`version=catalog_version`（[ADR-0052](../../decisions/0052-search-index-per-pod-and-japanese-analysis.md) の注記）。
-- 欄（[search-and-recommendations.md](../search-and-recommendations.md) の 4.2 節）：`shop_id`、`product_id`、`channels`、`status_visible_from`、`deleted`、`title`（`title.bigram`・`title.reading`）、`body`、`vendor`、`product_type`、`tags`、`category_path`、`skus`、`barcodes`、`options_kv`（`名前=値`）、`price_min`、`price_max`、`available`、`sales_30d`、`collections`、`metafields_kv`、`created_at`、`published_at`、`catalog_version`。欄の数はショップに依らず固定。
+- 索引 `products_v<n>`、別名 `products`、主のシャード 3、写し 1、`_routing = shop_id`、文書の ID `<shop_id>:<product_id>`、`version_type=external_gte`・`version=catalog_version`、いつも文書の全体を書く（[ADR-0052](../../decisions/0052-search-index-per-pod-and-japanese-analysis.md) の注記）。
+- 欄（[search-and-recommendations.md](../search-and-recommendations.md) の 4.2 節）：`shop_id`、`product_id`、`channels`、`status_visible_from`、`deleted`、`deleted_at`（印を書いた時刻）、`title`（`title.bigram`・`title.reading`）、`body`、`vendor`、`product_type`、`tags`、`category_path`、`skus`、`barcodes`、`options_kv`（`名前=値`）、`price_min`、`price_max`、`available`、`sales_30d`、`collections`、`metafields_kv`、`created_at`、`published_at`、`catalog_version`。欄の数はショップに依らず固定。
 - 個人のデータを入れない（商品の値だけ）。返す前に各件の `_source.shop_id` を `ctx.shop_id` と比べ、違う件は捨てて数える。
-- 削除の印の文書（`deleted: true`）は日次で消す。ショップの削除は `shop_id` の `delete_by_query`。
+- 削除の印の文書（`deleted: true`）は、書いてから 1 日を過ぎたものを日次で消す。ショップの削除は `shop_id` の `delete_by_query`。
 
 ## 8. 関数の入出力
 

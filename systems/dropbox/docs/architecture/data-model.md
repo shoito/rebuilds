@@ -205,7 +205,7 @@ CREATE POLICY ns_scope ON <t>
 | `renderer_version`・`extractor_version`・`index_version`・`chunker_version`・`names_version` | 各表 | コードのバージョンで決める（フラグにしない） | 作り直しの判定 |
 
 - トリガーで、`ns_seq`・`node_ver`・`access_version`・`auth_epoch` を下げる更新を拒む。
-- OpenSearch の文書のバージョンは `ns_seq`（`version_type=external`。[search.md](search.md) の 6 節）。
+- OpenSearch の文書のバージョンは、中身と同じスナップショットで読んだ、その名前空間の `ns_seq`（`version_type=external`。[search.md](search.md) の 6 節）。名前空間ごとに数えるので、文書の ID に `ns_id` を入れる。
 
 ### 3.8 時刻
 
@@ -675,7 +675,7 @@ erDiagram
 | 保持の期間（ジャーナル、リビジョン、アクセスの記録、監査、IP アドレス、カメラの索引） | 法務の L3・L6・L8。結論まで既定の値（3.10 節） |
 | `node_versions` の行の数（S1 で約 75 億と見込んだ）と大きさ | E8 の前に、バージョンの数の分布を合成で測る（Dev） |
 | `delivery_samples` の抜き取りの率（すべてを数えると 1 日 最大 8 億行） | E13 の `slo-aggregator`（Ops） |
-| 抽出したテキストを 90 日で消した後の本文の索引の作り直しと抜粋（抽出し直しの費用） | E9 の `search-sizing-poc` |
+| 抽出したテキストを 90 日で消した後の本文の索引の作り直し、フォルダーの移動と復元での書き直し、抜粋（抽出し直しの費用） | E9 の `search-sizing-poc` |
 | `abuse_reports` の通報者の連絡先の保持と暗号化 | 法務の L2・L3 |
 | 端末の SQLite のスキーマのバージョンの上げ方（1 リリースは広げるだけ） | [delivery.md](delivery.md) の 7.3 節のとおり。E4 で確かめる |
 | 本家の内部のメタデータの形 | 公開の資料にない（**未検証**のまま） |

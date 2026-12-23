@@ -88,6 +88,7 @@ Relay を通らないキュー：
 | `block-verify` | S3 `incoming` の ObjectCreated | S3 のイベント（キー `u/<upload_id>/<n>`）。遅れの戻しは 60 秒 | `block-verifier` | [block-storage.md](../block-storage.md) の 4.2 節 |
 | `preview-jobs-interactive`・`preview-jobs` | `api`（見たとき）、`preview-orchestrator` | `{job_id, tenant_id, rev_id, kind, renderer_version, input: [{url, sha256, size, offset}], output_url, limits}`。見えない時間 2 分 | `preview-renderer`（sandbox） | [previews-and-thumbnails.md](../previews-and-thumbnails.md) の 6.2 節 |
 | `text-extract-jobs` | `preview-orchestrator`、`indexer` | 同上の形（出力はテキスト） | `text-extractor`（sandbox） | 同上 |
+| `index-descendants` | `indexer`（フォルダーの移動・削除・復元、`subtree_listing` の行） | `{tenant_id, ns_id, node_id, seq, after_node_id?}`（`seq` は、元になったジャーナルの行の番号。1,000 件ごとに続きを積む） | `indexer` | [search.md](../search.md) の 6 節 |
 | `scan-jobs` | orchestrator | 同上の形（出力は判定と `verified_sha256`） | `content-scanner`（sandbox） | [ADR-0046](../../decisions/0046-content-scanning-framework.md) |
 | `sandbox-results` | sandbox のタスク | `{job_id, state, reason_code?, output: {size, sha256}?, verified_sha256?, verdict?}` | `preview-orchestrator`、scan の orchestrator | [ADR-0032](../../decisions/0032-sandboxed-preview-pipeline.md) |
 | `export-results` | `export-builder` | `{tenant_id, export_id, state, reason?, size?}` | `api`（`export_jobs`） | [ADR-0054](../../decisions/0054-server-assembled-downloads.md) |
@@ -182,7 +183,7 @@ User-Agent: <Brand>-Webhook/1
 
 ## 7. OpenSearch
 
-[ADR-0034](../../decisions/0034-search-index-and-permission-filter.md)、[search.md](../search.md) の 4・6 節。文書の ID は `node_id`、`routing` は `tenant_id`、文書のバージョンは `ns_seq`（`version_type=external`）。別名 `names`・`content` を切り替えて作り直す。
+[ADR-0034](../../decisions/0034-search-index-and-permission-filter.md)、[search.md](../search.md) の 4・6 節。文書の ID は `{ns_id}:{node_id}`、`routing` は `tenant_id`、文書のバージョンは、中身と同じスナップショットで読んだ `ns_seq`（`version_type=external`）。いつも文書の全体を書く。別名 `names`・`content` を切り替えて作り直す。
 
 ### 7.1 `names-v<N>`
 
@@ -215,7 +216,8 @@ User-Agent: <Brand>-Webhook/1
       "ext":          { "type": "keyword" },
       "is_folder":    { "type": "boolean" },
       "size":         { "type": "long" },
-      "modified_at":  { "type": "date" }
+      "modified_at":  { "type": "date" },
+      "deleted_at":   { "type": "date" }
     }
   }
 }
@@ -244,7 +246,8 @@ User-Agent: <Brand>-Webhook/1
         "fields": { "ngram": { "type": "text", "analyzer": "ja_body_bigram" } }
       },
       "body_ocr":          { "type": "text", "analyzer": "ja_body_morph", "store": false },
-      "extractor_version": { "type": "keyword" }
+      "extractor_version": { "type": "keyword" },
+      "deleted_at":        { "type": "date" }
     }
   }
 }
