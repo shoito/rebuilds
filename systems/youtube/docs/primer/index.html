@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">視聴回数は、なぜあとから減ることがあるのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。動画の解像度とビットレートの意味</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">フレームと GOP、コーデックの費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR と再生の品質、CDN とロングテール、ライブの取り込みと LL-HLS、ライブチャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、リアルタイムの映像と符号器の層は <a href="../../../zoom/docs/primer/index.html">Zoom の資料</a>に、おすすめと fan-out は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -732,7 +733,7 @@ h720-c24/index.m3u8</code></pre>
       <tr><th>層</th><th>いつ</th><th>使い道</th></tr>
       <tr><td><a class="t" href="#g-provisional">仮の数</a></td><td>出来事を受けてすぐ（p95 60 秒）</td><td>公開の数の表示、急な人気の検知</td></tr>
       <tr><td>1 時間の確定</td><td>時間の終わりから 70 分後</td><td>公開の数、分析の速報</td></tr>
-      <tr><td><a class="t" href="#g-confirmed">1 日の確定</a></td><td>翌日の JST 6:00</td><td>収益、収益化の条件、AV1 の時機、人気の順位</td></tr>
+      <tr><td><a class="t" href="#g-confirmed">1 日の確定</a></td><td>翌日の JST 6:00（その日の出来事がそろってから）</td><td>収益、収益化の条件、AV1 の時機、人気の順位</td></tr>
     </table>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="公開の視聴回数の時間の変化。仮の数で出来事からすぐ増える。1 時間の確定（時間の終わりから 70 分後）で、検証の規則に落ちた分だけ減る。1 日の確定（翌日 JST 6:00）でまた少し減る。減った数と理由は記録して創作者に見せる">
@@ -759,6 +760,7 @@ h720-c24/index.m3u8</code></pre>
       <figcaption>速い数は後で直る。お金に使うのは、1 日ぶんを集めて検証した数だけ</figcaption>
     </figure>
     <p>公開の数は「確定 ＋ それより後の仮」なので、<strong>確定で減ることがあります</strong>。減った数と理由（規則の ID）を記録し、創作者に見せます。</p>
+    <p>視聴は、見た日ではなく、出来事が届いた日に数えます。同じ再生は、前の日までに数えていないかも見て、1 回だけ数えます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../datadog/docs/primer/index.html#watermark">Datadog</a>：「ここまでそろった」を一番遅い書き手の取り込みの時刻で決め、モニターはそれを待ってから評価する</li>
     </ul></aside>
@@ -939,7 +941,7 @@ h720-c24/index.m3u8</code></pre>
 
   <section class="s" id="datamodel">
     <h2>データモデルの読み方</h2>
-    <p>Aurora の 141 表を、領域ごとの 14 のファイルに分けています。テナントは 1 つで、持ち主（本人・チャンネル・権利者）ごとに RLS をかけます。見える範囲は表ではなく <a class="t" href="#g-playable">playable()</a> の 1 つの関数で決めます。主な表のつながりは次のとおりです。まず <code>channels</code> と <code>videos</code> の 2 つの表から見てください。</p>
+    <p>Aurora の 142 表を、領域ごとの 14 のファイルに分けています。テナントは 1 つで、持ち主（本人・チャンネル・権利者）ごとに RLS をかけます。見える範囲は表ではなく <a class="t" href="#g-playable">playable()</a> の 1 つの関数で決めます。主な表のつながりは次のとおりです。まず <code>channels</code> と <code>videos</code> の 2 つの表から見てください。</p>
     <pre class="mermaid">erDiagram
   channels ||--o{ videos : "publishes"
   videos ||--o{ renditions : "per gen"

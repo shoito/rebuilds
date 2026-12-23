@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>視聴回数は、なぜあとから減ることがあるのか | rebuilds</title>
+<meta name="description" content="次に起こることを選んで、支払いがおかしくなる順番を見つけてください。視聴回数をすぐ出す数と、確かめてから支払う数に分け、同じ再生を 1 回だけ数える設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="視聴回数は、なぜあとから減ることがあるのか">
+<meta property="og:description" content="次に起こることを選んで、支払いがおかしくなる順番を見つけてください。視聴回数をすぐ出す数と、確かめてから支払う数に分け、同じ再生を 1 回だけ数える設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/youtube/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/youtube/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+<style>
+  /* The number that everybody sees, and one mark for each record of a day. Only this page has them. */
+  .seen dd { font-size: 20px; line-height: 1.3; }
+  .seen small { font-size: 16px; color: var(--muted); }
+  #cards dd b, #cards dd del { display: inline-block; min-width: 18px; margin-left: 3px; font-size: 12px; line-height: 18px; text-align: center; color: #fff; background: var(--navy); border-radius: 4px; }
+  #cards dd .B { background: var(--muted); }
+  #cards dd .x { background: var(--red); }
+  #cards dd del { color: var(--muted); background: var(--grid); }
+  @media (max-width: 699px) {
+    #cards > div { grid-template-columns: 4em 1fr; }
+    #cards dl { grid-template-columns: 1.3fr 1fr; }
+    #cards > div:nth-child(2) dl { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>YouTube</span></header>
+<main>
+  <h1>視聴回数は、なぜあとから減ることがあるのか</h1>
+  <p class="lead">大みそかの 23 時 50 分に、A さんと B が、同じ動画を再生しました。B は後で、本物の視聴でないと分かります。<strong>次に起こることを選んで、支払いがおかしくなる順番を見つけてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#views">YouTube の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に、2026 年 12 月 23 日まで残っていた穴です。</strong>すぐ出す数と支払う数を分けることも、同じ再生を 2 回数えないことも、決めてありました。抜けていたのは、日をまたいだ時の数え方です。確かめる手順には、その日の記録を全部見直すとだけありました。遅れて届いた記録をどちらの日に入れるかも、前の日の分と比べることも、書いてありませんでした。</p>
+      <p>1 日ずつ見れば、どちらの日も正しいので、気づきにくい穴です。文書は、12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md">見直しの記録</a>）。穴はほかにもありました。著作権の申し立てと、規則の違反の、2 つの理由で止めた動画です。申し立てが取り下げられると、違反で止めた分が残っていても、また再生できる手順でした。これも同じ日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/cdn-and-delivery.md">配信の設計</a>の 10 節）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>視聴回数に限りません。外から届く記録を数えて、お金や順位を決める所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>すぐ見せる数と、お金を動かす数を分けたか。</strong>すぐ見せる数は、後で直せます。払ったお金は、簡単には戻りません。どちらの数を何に使うかを、先に決めます。</li>
+      <li><strong>「1 回だけ」は、どの範囲での 1 回か。</strong>同じ日の中だけ、同じサーバーの中だけ、覚えている間だけになっていないかを見ます。その境目をまたいで、同じものがもう一度届いたら、どうなるでしょう。</li>
+      <li><strong>締めた後に届いたものを、どこに入れるか。</strong>締めた分を直すのか、次の分に足すのかを決めます。決めていないと、どちらにも入らないか、両方に入ります。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>本物でない視聴を、どう見分けるか。</strong>わざと入れていません。見分け方は、このページには載せません。ここでは、確かめれば必ず見つかることにしました。実際には、見逃すことも、本物を除いてしまうこともあります。</li>
+      <li><strong>どのくらいの頻度で起きるか。</strong>返事が消えることも、支払いの後に記録が届くことも、ここでは好きなように起こせます。実際の割合は、動かして測るしかありません。</li>
+      <li><strong>もっと待ってから支払ったら。</strong>遅れた記録がそろうまで待てば、見た日に数えても、支払いは合います。文書でも、広告のお金を計算するのは 3 日後です。それでも届いた日に数えるのは、次の朝に決めた数を、後から変えないためです。その数は、人気の順位などにも使います。</li>
+      <li><strong>届くのが遅すぎた記録と、端末の時計。</strong>文書では、再生を始めてから 30 時間までに届いた記録を数えます。それより遅いと、本当に見た分でも数えません。工夫 2 の「見た日」は、いつも正しく分かることにしました。端末の時計は、ずれていることがあります。文書では、数える日を決めるのに使いません。</li>
+      <li><strong>1 時間ごとの確かめ。</strong>文書では、次の朝のほかに、1 時間ごとにも確かめます。だから、数が減る機会は 2 回あります。数を入れ替える瞬間に、どう見えるかは試していません。</li>
+      <li><strong>東京のサーバーが、丸ごと戻らなくなったら。</strong>文書では、大阪で続けます。ただし、視聴の記録の写しは、大阪にありません。まだ確かめていない分（最大で約 30 時間分）は、数えられなくなります。前の日の分と比べることもできないので、もう一度届いた記録は、もう一度数えます。写しを置くかどうかは、人の判断を待っています（<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>）。</li>
+      <li><strong>ここに書いていない動き。</strong>0 時をまたいで見続けた再生と、支払いの後で確かめ方が変わった時は、別の小さなモデルで試し、見つけた穴を文書で直しました。1 回分がいくらで、だれとだれで分けるかは、入れていません。月の締めと、1 日分のお金の計算が重なる順番は、まだ試していません。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../workday/lab/index.html">1 円もずれない給与をどう計算するのか</a>（Workday）。こちらも、払い終えた月は変えずに、後から分かった分を次の月で払う話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../vscode/lab/index.html">他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか</a>（VS Code）</li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">YouTube の設計の資料</a>（約 25 分）。途中で切れても続きから送れるアップロード、回線に合わせた画質の選び方、著作権の照合、収益の分け方まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">視聴回数を 2 段で出す決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/monetization-and-payouts.md">収益と支払いの設計</a>。文書では、すぐ出す数を仮の数、確かめた数を確定の数、「見た」の記録を出来事、再生ごとの番号を <code>sid</code> と呼んでいます。同じものが何度届いても 1 回分にしかならないことを、冪等（べきとう）と言います。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、YouTube の運営会社とは関係がなく、実際の YouTube の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>
