@@ -111,7 +111,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **G. ログ（漏れの経路と欠け）**
 
 - **漏れの経路の表**：伏せる値（問い合わせの文字列、一致した部分の文字、氏名とメールアドレス、送り元の IP）が、既定の設定で、イベント、検索の結果、SIEM への書き出し、アラートの本文、制御の面のアプリのログ、トレースに出ないことを、経路の表の行ごとに確かめる。表の行は、新しい経路を足す変更で足す。工程 2 で足した行：クライアントの手元の `inspection_skipped` の記録、試しの判定、影の評価の違いの見本、監査ログ、書き出し用のバッチ、アラートの知らせ（メール、Webhook）、サポートの参照の画面、メトリクス、アプリのログ、トレース、`watch` の結果。
-- **欠け**：PoP の `log-spool` の書いた数と、保管の数を、PoP と時間の窓ごとに照らす。ログの送り出しを止めて 24 時間ためてから戻し、欠けがない。24 時間を超えたら、捨てた数が欠けの記録に残る。あふれたときは種類の段の順（取引 → アプリの操作 → それ以外）に捨て、欠けの記録がテナントに見える（[ADR-0056](decisions/0056-event-envelope-spool-and-count-reconciliation.md)）。検査せずに通した記録は、最後まで残る（PROP-LOG-004）。
+- **欠け**：PoP の `log-spool` の書いた数と、保管の数を、PoP と時間の窓ごとに照らす。ログの送り出しを止めて 24 時間ためてから戻し、欠けがない。24 時間を超えたら、捨てた数が欠けの記録に残る。あふれたときは種類の段の順（取引 → アプリの操作 → それ以外）に捨て、欠けの記録がテナントに見える（[ADR-0056](decisions/0056-event-envelope-spool-and-count-reconciliation.md)）。検査せずに通した記録は、最後まで残る（PROP-LOG-004）。専用線を切ってためている間に、機械をディスクごと失わせる。照らし合わせが差 0 と言わず、欠けの記録がテナントに見える（PROP-LOG-005）。
 - **大阪への切り替えの欠け**：Aurora の写しと S3 の写しを別々に遅らせてから、大阪へ切り替える。件数の記録と S3 の数の比べで、足りない窓がすべて送り直される（PROP-LOG-002）。
 
 **H. 遅れと互換**
@@ -148,7 +148,7 @@ ID は各領域の文書の「テストと性質」の節で付けた。テス�
 | アプリの識別（E9） | DT-APP-001〜005、PROP-APP-001〜003 | [saas-app-catalog-and-inline-casb.md](architecture/saas-app-catalog-and-inline-casb.md) |
 | DLP（E10） | DT-DLP-001〜003、PROP-DLP-001〜005 | [dlp.md](architecture/dlp.md) |
 | ID（E11） | DT-ID-001〜004、PROP-ID-001〜003 | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
-| ログ（E12） | DT-LOG-001〜003、PROP-LOG-001〜004 | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
+| ログ（E12） | DT-LOG-001〜003、PROP-LOG-001〜005 | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
 | 通り道（E3） | DT-STEER-001〜004、PROP-STEER-001〜006 | [steering-and-client.md](architecture/steering-and-client.md) |
 | PoP とネットワーク（E2） | DT-POP-001・002、PROP-POP-001〜004 | [pop-and-network.md](architecture/pop-and-network.md) |
 | 日本の法令（E15） | DT-LEGAL-001・002 | [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) |

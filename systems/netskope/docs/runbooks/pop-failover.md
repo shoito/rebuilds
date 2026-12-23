@@ -31,7 +31,7 @@
 2. **停止なら**、`gslb` がその PoP を候補から外していることを確かめる。外れていなければ手で外す。機械の `shedding` が PoP の半分を超えたときに `gslb` が `degraded` にしていることも確かめる（[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)）。
    HSM が 2 台とも止まった（PoP は動いている）ときは `gslb` は PoP を外さない。キャッシュの外れの葉が DT-FAIL-001 の F03・F04 になり続けるなら、drain で別の PoP へ移すかを判断する（[availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.8 節）。
 3. 残りの PoP の余裕が 20% を切ったら、`inspection_skipped` の率と足す遅れを見ながら、資源の上限の一時的な調整を検討する（[README.md](README.md) の 2 節。7 日で戻す）。
-4. 原因を取り除く：直近の変更なら戻す（[deploy-and-rollback.md](deploy-and-rollback.md)）。機器・回線の故障なら、コロケーションの作業の依頼と回線の事業者への連絡。
+4. 原因を取り除く：直近の変更なら戻す（[deploy-and-rollback.md](deploy-and-rollback.md)）。機器・回線の故障なら、コロケーションの作業の依頼と回線の事業者への連絡。機械のディスクを読めれば、替える前に、残っている記録を送る。読めなければ、その機械を「失った」と登録し、欠けの記録を出す（[event-logs-alerts-and-siem.md](../architecture/event-logs-alerts-and-siem.md) の 4.3 節）。
 5. 戻すとき：その PoP の見張りが 30 分続けて緑になり、全機械のバンドルと ID の層の連番がもう一方の PoP と揃ってから、drain を解く（作成者と別の 2 人の承認）。一度に全部の流れを戻さず、`gslb` の重みで段階に戻す。
 
 ## エスカレーション

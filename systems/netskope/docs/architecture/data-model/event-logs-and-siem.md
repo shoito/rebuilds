@@ -114,7 +114,7 @@ erDiagram
 
 | データの組 | 中身 | 保持 |
 | --- | --- | --- |
-| `spool_manifest` | 1 分ごとの `(machine_id, tenant_id, event_type, minute)` の `written`・`dropped`・`seq_from`・`seq_to`。イベントと同じ流れで送り、捨てる対象にしない | 13 か月 |
+| `spool_manifest` | 1 分ごとの `(machine_id, tenant_id, event_type, minute)` の `written`・`dropped`・`seq_from`・`seq_to`。イベントと同じ流れで送り、捨てる対象にしない。機械ごとに、その分を出し終えた印の行（`tenant_id`・`event_type` は空）も、書いた数が 0 でも 1 行送る | 13 か月 |
 | `shadow_diff_minutely` | 影の評価の集計（[policy-and-bundles.md](policy-and-bundles.md) の 4 節） | 影の評価の終わりから 30 日 |
 | `failure_audit_mismatches` | 障害の時の表との違い：時刻、PoP、部品、トラフィックの種類、型、上書き、実際の結果、数え直しの結果（ID と理由のコードだけ。[observability.md](../observability.md)） | 13 か月 |
 | `breaker_events` | サーキットブレーカーの遷移：`pop_id`、`machine_id`、`component`、`from_state`、`to_state`、`at`、`skipped_count`（テナントの ID を持たない） | 13 か月 |
@@ -144,7 +144,7 @@ erDiagram
 
 ### 3.3 `log_gaps`
 
-`log-spool` があふれて捨てた範囲（ADR-0056 の `log_gap`）。テナントに見せる。区分 C。月ごとの分割、13 か月。
+`log-spool` があふれて捨てた範囲と、機械をディスクごと失って送れなかった範囲（ADR-0056 の `log_gap`）。テナントに見せる。区分 C。月ごとの分割、13 か月。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -152,8 +152,8 @@ erDiagram
 | `pop_id`・`machine_id` | `text` | NOT NULL | |
 | `event_type` | `text` | NOT NULL | |
 | `range_from`・`range_to` | `timestamptz` | NOT NULL | 領域の文書の `from`・`to` |
-| `dropped_count` | `bigint` | NOT NULL | |
-| `reason` | `text` | NOT NULL | `spool_full` など |
+| `dropped_count` | `bigint` | NULL | 機械を失った時は、数も分からないので NULL |
+| `reason` | `text` | NOT NULL | `spool_full`、`machine_lost` など |
 
 ### 3.4 `log_reconciliation`
 
