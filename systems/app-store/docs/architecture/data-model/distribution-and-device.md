@@ -154,7 +154,7 @@ erDiagram
 
 段階のリリース。公開 1 回ごとに 1 行。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：public。
+- 置き場所：`catalog`。書く者：`developer-portal`。区分：business。
 - 量：約 1,000 行/日。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -176,7 +176,7 @@ erDiagram
 
 段階の遷移。追記だけ。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：public。
+- 置き場所：`catalog`。書く者：`developer-portal`。区分：business。
 - 量：約 5,000 行/日。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |

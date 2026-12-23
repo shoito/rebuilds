@@ -27,7 +27,7 @@ date: 2026-12-21
 
 - 形：`<component>.<cause>`。
   - `component`：`leaf_cert`、`malware_scan`、`dlp_inline`、`async_copy`、`client_steering`
-  - `cause`：`timeout`、`error`、`circuit_open`、`queue_full`、`oversize`、`disabled`、`unreachable`、`no_pop`、`captive_portal`
+  - `cause`：`timeout`、`error`、`circuit_open`、`queue_full`、`index_pending`、`oversize`、`disabled`、`unreachable`、`no_pop`、`captive_portal`
 - 組の一覧（使ってよい組）は `failure-mode` の crate が持ち、DT-FAIL-1 の各行が返す組と一致させる。一覧の外の組は型で作れない（[ADR-0063](0063-failure-table-rows-and-override-precedence.md)）。
 - イベントの項目は [ADR-0011](0011-event-logs-privacy-and-retention.md) の取引の項目に、`inspection_skipped`（真偽）と `skip_reason`（上の組）と `failure_profile`（型）を足す。伏せ方は ADR-0011 と同じ。
 

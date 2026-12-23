@@ -6,6 +6,8 @@
 
 前提の設計は [ADR-0032](../decisions/0032-house-share-settlement.md) と [segregation-and-reconciliation.md](../architecture/segregation-and-reconciliation.md) の 6・7 節。不足をどれだけの時間・額まで許すかは法務の確認待ち（L2・L3）で、結論までは上の既定で運用し、不足の額と時間を分別管理の日次の報告に出す。**利用者の財産と本システムの財産を同じアドレス・口座に混ぜて解かない。**
 
+仮の扱い（2026-12-23）：暗号資産の `house_wallet` → 利用者用のホットの移し替えは、署名の方針が拒む。経路が決まるまで販売所の買いを公開しないので、この向きの詰まりは起きないはずである。起きていたら、販売所の買いが公開されていないかを先に確かめて止める。確認：セキュリティ・財務・法務（DOC-026）。
+
 ## 症状
 
 - 販売所の買いで利用者に渡した BTC・ETH が `house_wallet` に残り、利用者用のホットのウォレットへの移し替えが 1 時間を超えて終わらない、または累計が閾値を超えたのに即時の精算が動かない。
@@ -30,7 +32,7 @@
 1. **販売所の偏りを増やす向きの提示を止める**（不足が閾値を超えている間。brokerage-quotes の側の規則）。不足をこれ以上増やさない。
 2. **ジョブの停止**：`rebalancer`・`funding` を起こし直す。精算は両方向を差し引いて資産ごとに 1 回の移し替えにする規則のまま動かす。
 3. **移し替えの詰まり**：置き換えの規則で解く（[stuck-withdrawals.md](stuck-withdrawals.md)、[ADR-0044](../decisions/0044-stuck-transaction-replacement.md)）。別の取引を作らない。
-4. **署名の方針で拒まれた**：許可の一覧の宛先と方針の行を確かめる。方針の変更が要るなら [signing-policy-rollout.md](signing-policy-rollout.md) の手順で、運用で迂回しない。
+4. **署名の方針で拒まれた**：許可の一覧の宛先と方針の行を確かめる。`house_wallet` → 利用者用のホットは、今は必ず拒まれる（上の仮の扱い）。販売所の買いの提示を止め、エスカレーションへ。方針の変更が要るなら [signing-policy-rollout.md](signing-policy-rollout.md) の手順で、運用で迂回しない。
 5. **銀行の障害**：回復を待つ。1 営業日を超えるなら、全銀の形式のファイルの予備の手段を財務と Ops の 2 人の承認で使う（[ADR-0050](../decisions/0050-fiat-withdrawals-idempotency-and-inquiry.md)）。
 6. 精算の仕訳（`internal_transfer`）が書かれ、対象の行に束の ID が付き、不足が 0 に戻ったことを確かめてから、止めた提示を戻す。
 

@@ -157,7 +157,7 @@ ADR-0051。
 | `ns_block_refs` | 約 70 億 | 1.0 TB |
 | その他（共有、リンク、アップロード、outbox、監査、アカウント） | — | 0.5 TB |
 
-- `ns_journal` が最大の表である。保持（90 日）は法務の L6 で変わりうる。365 日なら 約 38 TB になり、S2 の基準（100 TiB）の前に効く。
+- `ns_journal` が最大の表である。保持（92 日）は法務の L6 で変わりうる。365 日なら 約 38 TB になり、S2 の基準（100 TiB）の前に効く。
 
 ### 5.2 ECS（東京、S1、初期見積もり）
 
@@ -269,7 +269,7 @@ ADR-0051。
 | Valkey のシャードの pub/sub | E3 の `notify-gateway` |
 | プレビューの作る時（すぐか、初めて見たときか）と量 | [previews-and-thumbnails.md](previews-and-thumbnails.md) |
 | OpenSearch の大きさと費用 | E9 の `search-sizing-poc` |
-| ジャーナルの保持（90 日か 365 日か）による容量 | **法務の確認待ち：L6** |
+| ジャーナルの保持（92 日か 365 日か）による容量 | **法務の確認待ち：L6** |
 
 ## 11. quality.md・runbooks・data-model への項目
 

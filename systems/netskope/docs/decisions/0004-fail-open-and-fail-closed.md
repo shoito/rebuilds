@@ -57,7 +57,7 @@ date: 2026-12-21
 
 > 2026-12-21 の注記：統合で次を改めた。上の表の行の値は変えていない。表の全体の正本は [availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の DT-FAIL-1 で、上の 11 行は F01〜F11 に当たる。
 >
-> - 行を足した：制御の面に届かない（F12）、PoP の機械の過負荷・テナントの検査の待ちのあふれ・写しを取れない・捕らわれのポータル・ハッシュの評判（F13〜F17。[ADR-0063](0063-failure-table-rows-and-override-precedence.md)）、失効の応答を受けた（F18。[ADR-0054](0054-device-certificate-lifecycle.md)）、マルウェアの検査のエンジンの片方だけの失敗（F19。[ADR-0042](0042-malware-scan-flow-and-buffering.md)）、`policy-eval` の想定外の誤り（F20）、送り先の名前の解決の部品の障害（F21。[ADR-0069](0069-proxy-egress-deny-and-abuse-prevention.md)）。
+> - 行を足した：制御の面に届かない（F12）、PoP の機械の過負荷・テナントの検査の待ちのあふれ・写しを取れない・捕らわれのポータル・ハッシュの評判（F13〜F17。[ADR-0063](0063-failure-table-rows-and-override-precedence.md)）、失効の応答を受けた（F18。[ADR-0054](0054-device-certificate-lifecycle.md)）、マルウェアの検査のエンジンの片方だけの失敗（F19。`security_first` の危ない形式だけ止め、ほかは残りのエンジンの判定で決める。[ADR-0042](0042-malware-scan-flow-and-buffering.md)）、`policy-eval` の想定外の誤り（F20）、送り先の名前の解決の部品の障害（F21。[ADR-0069](0069-proxy-egress-deny-and-abuse-prevention.md)）。
 > - 「利用者が分からない（ID の対応がない・古い）」の「古い」は、利用者の状態を変えない意味に読む（古さに期限を設けない原則のまま）。ID の層で `disabled` の利用者は、この行に当てず止める（[ADR-0035](0035-unknown-values-and-unknown-user-rules.md)）。
 > - ログの手元の保管があふれたときは、種類の段の低い順（取引 → アプリの操作 → それ以外）に、段の中で古いものから捨てる（[ADR-0056](0056-event-envelope-spool-and-count-reconciliation.md)）。原則の「古いものから捨てる」を細かくしたもの。
 

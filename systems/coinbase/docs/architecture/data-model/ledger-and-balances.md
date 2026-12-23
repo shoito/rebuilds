@@ -85,7 +85,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `ledger_account_id` | `uuid` | NOT NULL | |
 | `kind` | `text` | NOT NULL | `user_available`・`user_hold`・`wallet`・`bank`・`trust`・`fiat_in_transit`・`house_wallet`・`house_inventory`・`fee_revenue`・`network_fee_expense`・`bank_fee_expense`・`suspense` |
-| `qualifier` | `text` | NULL | `wallet` の段（`hot`・`warm`・`cold`）、`bank`・`trust` の口座（`user_deposit`・`user_payout`・`house`・信託の口座）、`suspense` の元（`chain`・`bank`・`trust`・`reorg`・`wallet_loss`） |
+| `qualifier` | `text` | NULL | `wallet` の段（`hot`・`warm`・`cold`、ETH の入金のアドレスの `deposit`（仮。DOC-029））、`bank`・`trust` の口座（`user_deposit`・`user_payout`・`house`・信託の口座）、`suspense` の元（`chain`・`bank`・`trust`・`reorg`・`wallet_loss`） |
 | `owner_account_id` | `uuid` | NULL | `user_*` だけ。利用者の `account_id` |
 | `asset` | `text` | NOT NULL | `BTC`・`ETH`・`JPY` |
 | `property_class` | `text` | NOT NULL | `user`・`house`・`location`・`suspense` |
@@ -129,7 +129,8 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(idempotency_key)`。仕訳を書くトランザクションの最初に `INSERT … ON CONFLICT DO NOTHING RETURNING` で取り、0 行なら既にある仕訳の ID を返して何も書かない（同じ `trade_seq` の再実行は成功として扱う。[ledger-and-balances.md](../ledger-and-balances.md) の 7 節）。
-- 保持：13 か月（仕訳の区切りを S3 へ移すときに同じ範囲を消す）。それより古いキーの再実行は起きない（MSK の保持 7 日、`pending_submit` の送り直し 60 秒）。区分：F。S1 の量：1 日 約 930 万行。
+- 保持：注文の拘束・戻しのキー（`order:<order_id>:…`）だけ 13 か月で消す。ほかのキー（入金、出金、移し替え、仮勘定、打ち消しなど）は消さない。消すと、古い仕訳の打ち消しの作り直し、ノードの作り直しでのブロックの読み直し、銀行の明細の取り込み直しで、二重に記帳しうるためである（2026-12-23、DOC-028）。
+- 注文のキーを消し始めるのは、消した後の送り直しを、ほかの守り（`holds` の状態、`orders` の一意）で弾けると Dev が確かめてからにする。注文の再実行の元は、MSK の保持 7 日と `pending_submit` の送り直し 60 秒である。区分：F。S1 の量：1 日 約 930 万行（残すのは 約 30 万行、1 年 約 1.1 億行）。
 
 ### 2.4 `journal_lines`
 
@@ -178,12 +179,14 @@ erDiagram
 | `fiat_withdrawal_request` | `user_hold` | `fiat_in_transit`、`fee_revenue` |
 | `fiat_withdrawal_settle` | `fiat_in_transit`、`bank_fee_expense` | `bank` |
 | `fiat_withdrawal_return` | `fiat_in_transit`、`fee_revenue` | `user_available` |
-| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet` | 移し元 |
+| `fiat_withdrawal_refund`（仮。DOC-029） | `bank` | `user_available` |
+| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet`、`network_fee_expense`（仮。DOC-029） | 移し元 |
 | `suspense_in`・`suspense_out` | `suspense` か相手の口座 | 相手の口座か `suspense` |
 | `reversal` | 元の仕訳の逆 | 元の仕訳の逆 |
 
 - `deposit_reversal_hold`（[deposits.md](../deposits.md) の 5 節）は型でなく、`hold`（`source_type = reorg`、冪等キー `reorg:<deposit_id>:hold`）である。足りない分は `suspense_in`（`suspense:reorg`）。
-- `fiat_withdrawal_return` は [ledger-and-balances.md](../ledger-and-balances.md) の 5 節の本文と [fiat-and-banking.md](../fiat-and-banking.md) の 6.2 節にあり、手数料を返す。完了の後の組戻し（`returned`）の型の名前は未定（[data-model.md](../data-model.md) の 9 節）。
+- `fiat_withdrawal_return` は [ledger-and-balances.md](../ledger-and-balances.md) の 5 節の本文と [fiat-and-banking.md](../fiat-and-banking.md) の 6.2 節にあり、手数料を返す。
+- 仮の扱い（2026-12-23）：完了の後の組戻し（`returned`）は `fiat_withdrawal_refund`、ETH の入金は `wallet` の段 `deposit` に書く。確認：Dev・財務（DOC-029。[ledger-and-balances.md](../ledger-and-balances.md) の 5 節）。
 
 ### 2.6 `balances`・`ledger_balances`
 

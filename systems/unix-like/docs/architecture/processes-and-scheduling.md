@@ -95,7 +95,7 @@ ADR-0007 に従い、項目を「まとまり（`Process`）」と「実行の�
 | アドレスの空間（memory の領域） | 例外の入口で保存したユーザーのレジスタ（`TrapFrame`、カーネルのスタックの上端） |
 | ファイルの表、作業のディレクトリ、`umask`（filesystem の領域） | 浮動小数点・SIMD のレジスタの保存の場所 |
 | シグナルの設定（signals の領域） | シグナルのマスク、実行の流れ宛ての保留（signals の領域） |
-| 終わりの状態（`exit_code`）、時間の計数 | 走っているコアの番号、`need_resched` の印 |
+| 終わりの状態（`exit_code`）、時間の計数 | 走っているコアの番号（再スケジュールの印 `need_resched` は、コアごとの `PerCpu` に置く。[concurrency-and-smp.md](concurrency-and-smp.md) の 4.2 節） |
 | 利用者とグループ（security の領域） | — |
 
 - プロセスの表は、PID から `Process` を引く表と、親子の木の 2 つ。どちらも 1 つのスピンロック（`proc_tree`）で守る。
@@ -379,7 +379,7 @@ sequenceDiagram
 
 ## 10. 未解決の問い
 
-- **カーネルの浮動小数点・SIMD の禁止と ADR-0001 の対象。** ADR-0001 はビルドの対象を `aarch64-unknown-none` とする。この対象は浮動小数点・SIMD を使ってよい設定と理解している（未検証）。カーネルで使わせないには、浮動小数点を使わない対象（`aarch64-unknown-none-softfloat`）にするか、対象の機能の設定で止めるかが要る。選べないなら、例外の入口のたびに浮動小数点・SIMD のレジスタを保存することになり、NFR-006 に響く。delivery の領域と Dev（テックリード）の判断が要る。
+- **カーネルの浮動小数点・SIMD の禁止と ADR-0001 の対象。** 解決（2026-12-23、DOC-035）：カーネルの対象を、浮動小数点を使わない `aarch64-unknown-none-softfloat` に揃えた（[ADR-0150](../decisions/0150-toolchain-pinning-and-reproducible-build.md)）。例外の入口で浮動小数点・SIMD のレジスタを保存しない。
 - `PT_INTERP` のある ELF に `ENOEXEC` を返すのを、説明のある差に入れるか（Linux は解釈の道具を動かす）。推奨は入れる（S2 で動的リンクを入れるまで）。
 - `#!` で始まるスクリプトをカーネルで扱うか。推奨は S1 では扱わず、シェルが `ENOEXEC` を受けて自分で読む形にする。musl の `execvp` が `ENOEXEC` で `/bin/sh` を呼ぶかは未検証。terminals-and-shell の領域と合わせる。
 - `wait4` の `rusage` の時間以外の項目を 0 にする差を、説明のある差に入れるか（QA）。

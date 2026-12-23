@@ -77,7 +77,7 @@ ADR-0011。ポッドの中身は [ADR-0002](../decisions/0002-pods-and-shop-plac
 | 見張り（`canary`） | `p00` | 見張りのショップ（`canary`）、社内のショップ、試しのショップ | 1 | 最小 |
 | 専用（`dedicated`） | `d01`〜 | 1 つの大きなショップ（S2 から） | 0 | ショップごと |
 
-- 見張りのポッド `p00` は、デプロイの段（[runbooks/](../runbooks/README.md) の 3 節の「見張りのショップのポッド」）のために足した。[architecture/README.md](README.md) の 2 節の「4（＋隔離 1）」に、最小の大きさの 1 つが加わる。
+- 見張りのポッド `p00` は、デプロイの段（[runbooks/](../runbooks/README.md) の 3 節の「見張りのショップのポッド」）のために足した。[architecture/README.md](README.md) の 2 節の表のとおり、S1 は共有 4・隔離 1・見張り 1 である。
 - 隔離のポッドは、セールのない間は空か、終わったセールのショップの戻り待ちだけになる。空の間は最小の大きさに縮める（[capacity.md](capacity.md) の 5 節）。
 - ポッドの ID は 3 文字（KeyValueStore の値を短くするため）。一度使った ID を再利用しない。
 

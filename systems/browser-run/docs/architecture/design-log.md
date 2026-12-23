@@ -42,10 +42,13 @@
 | --- | --- |
 | PM | P19（MCP の秘密の差し込みの承認の既定。セキュリティと）、P20（SSO を S1 に入れるか）、P21（同時の数の値）、P22（請求と支払いの手段）、P23（抽出の費用）。[intent.md](../intent.md) |
 | 法務 | L11（使用量と請求の行の保持）を足した。L1・L6・L8・L9・L10 に材料を足した |
-| Dev・Ops | 操作の記録が 5 分か 4 MiB 書けないとき、自動の書き込みを止めてよいか（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)）。止めれば仕事が止まり、続ければ記録に穴があく |
-| Dev | 「IP ごとに毎秒 10」を、クロールの新しい接続の全テナントの合計と読んだこと（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)） |
-| QA | 引き渡しの期限を始めから 10 分より長くしたとき、WCAG 2.2.1 の「10 回以上延ばせる」を満たせるか（[live-view-and-handoff.md](live-view-and-handoff.md) の 4.7 節） |
-| セキュリティ | CDP の命令 682 個の分類（[cdp-gateway.md](cdp-gateway.md) の DT-CDP-1） |
+| Dev・Ops | 操作の記録が 5 分か 4 MiB 書けないとき、自動の書き込みを止めてよいか（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)）。止めれば仕事が止まり、続ければ記録に穴があく。**結果（2026-12-23）**：止めると決めた。対象は自動の `write` と `secret_read`（DOC-068） |
+| Dev | 「IP ごとに毎秒 10」を、クロールの新しい接続の全テナントの合計と読んだこと（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)）。**結果（2026-12-23）**：この読みで決めた（DOC-069） |
+| QA | 引き渡しの期限を始めから 10 分より長くしたとき、WCAG 2.2.1 の「10 回以上延ばせる」を満たせるか（[live-view-and-handoff.md](live-view-and-handoff.md) の 4.7 節）。**仮の扱い（2026-12-23）**：始めの期限を 1〜10 分に絞る。QA の確認待ち（DOC-070） |
+| セキュリティ | CDP の命令 682 個の分類（[cdp-gateway.md](cdp-gateway.md) の DT-CDP-1）。**仮の扱い（2026-12-23）**：危険が大きい 5 つを狭い側に倒し、見直しの順番を 4.3.1 節に書いた。セキュリティと Dev の確認待ち（DOC-071） |
+| セキュリティ | RLS の外に置く表の一覧（[tenancy-and-access.md](tenancy-and-access.md) の 6 節）。**仮の扱い（2026-12-23）**：抜けていた `price_book` を足し、承認まで表を増やさない（DOC-072） |
+| 法務・PM | 期間の決まっていなかった行の保持（[ADR-0083](../decisions/0083-row-retention-where-undecided.md)）。**仮の扱い（2026-12-23）**：案の値のまま持ち、本番では有効にしない（DOC-073） |
+| Dev・法務 | 保全の写しを大阪にも置くか。**結果（2026-12-23）**：置くと決めた（[ADR-0095](../decisions/0095-osaka-standby-without-browser-hosts.md)）。保全の範囲と期間は L9 の確認待ち（DOC-074） |
 
 ### 事実の確認（2026-12-23）
 

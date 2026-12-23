@@ -261,7 +261,7 @@ erDiagram
 
 停止の一覧が届いた端末を 1 回ずつ数える。
 
-- 置き場所：届いた数の置き場（器は未定）。書く者：`storefront-api`。区分：telemetry。
+- 置き場所：届いた数の置き場（専用の Valkey）。書く者：`storefront-api`。区分：telemetry。
 - 量：約 1,000 万行（端末 1 台に 1 行を上書き）。保持：35 日。
 
 | 列 | 型 | NULL | 説明 |
@@ -273,7 +273,25 @@ erDiagram
 | `last_seen_at` | `timestamptz` | 不可 | 分母（直近 60 分・30 日）に使う |
 
 - **アカウント、アプリ、措置の ID、IP の列を置かない**（PROP-ENF-4）。
-- `catalog` と別の置き場所に置く。器は決まっていない（[data-model.md](../data-model.md) の 9 節）。
+- `catalog` と別の置き場所に置く。検索用と分けた専用の Valkey にする（2026-12-23 に決めた。DOC-066）。鍵が `reach_token`、値がほかの列で、期限は 35 日。1,000 万 × 約 150 バイト（見積もり）＝ 約 1.5 GB。
+- 最大 約 3.3 万件/秒の上書きを受ける。受けられるかは `stop-propagation-poc` で測る（**未検証**）。失えば、端末の次の知らせから数え直す。その間、届いた割合は分からない。
+
+### 2.10 `stop_reach_hourly`
+
+届いた割合の集計。1 時間ごとに `stop_reach` から作る。
+
+- 置き場所：`catalog`。書く者：`enforcement-service`。区分：telemetry。
+- 量：24 行/日 × 見ている連番の数。保持：13 か月（案）。
+
+| 列 | 型 | NULL | 説明 |
+| --- | --- | --- | --- |
+| `as_of` | `timestamptz` | 不可 | 主キー。1 時間に丸める |
+| `epoch` | `integer` | 不可 | 主キー |
+| `seq` | `bigint` | 不可 | 主キー。見ている一覧の連番 |
+| `denominator_kind` | `text` | 不可 | 主キー。`online_60m`・`all_30d` |
+| `reached`・`denominator` | `bigint` | 不可 | 端末の数。割合はこの 2 つから出す |
+
+- `reach_token` を写さない。15 分・60 分の割合は `stop_reach` から直接に出し、この表は後で振り返るために使う。
 
 ## 3. 承認から端末まで、たどる鍵
 

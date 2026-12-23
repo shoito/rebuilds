@@ -275,7 +275,7 @@
     </ul>
     <p>どの段でも、利用者のデータは消しません。アプリを端末から消す段も、初めから持ちません。</p>
     <p>ほかの作り方も考えました。起動のたびに端末がストアへ尋ねれば、いつでも止められます。しかしストアが落ちた日に、すべてのアプリが起動しなくなります。誰がいつ何を開いたかも、ストアに集まってしまいます。だから採りませんでした。</p>
-    <p class="doc-only"><small>設計で効くところ：段の全部の行（DT-ENF-1）と採らなかった案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、害から段を選ぶ表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 4.1 節。機械の仮の措置の範囲をこれでよいとするかは、テックリードの判断待ちです（DOC-059）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：段の全部の行（DT-ENF-1）と採らなかった案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、害から段を選ぶ表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 4.1 節。機械が自分で止めてよいのは、既知のマルウェアと完全に一致した時の配信だけで、最長 24 時間です。起動は止めません。</small></p>
   </section>
 
   <section class="s" id="stop-example">
@@ -348,7 +348,7 @@
       </div>
       <p class="why">端末は小さい番号のビルドを入れないので、213 が出るか A4 が効くまで 212 が動きます。起動を止めるのは A4 からで、A2 は配信を変えるだけです（ADR-0002、ADR-0042）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：つながらない端末の表（DT-ENF-2）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、山の上の端末の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/device-contract.md">device-contract.md</a> の 7.2 節、番号を戻さない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md">ADR-0042</a>。この限りを受け入れるか、狭い例外を作るかは、判断待ちです（DOC-058）。OS を改造した端末も止められません。</small></p>
+    <p class="doc-only"><small>設計で効くところ：つながらない端末の表（DT-ENF-2）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、山の上の端末の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/device-contract.md">device-contract.md</a> の 7.2 節、番号を戻さない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md">ADR-0042</a>。緊急でも、この規則に例外は作りません。例外の印が漏れると、穴のある古いビルドへ戻す道具になるからです。OS を改造した端末も止められません。</small></p>
   </section>
 
   <section class="s" id="undo">
@@ -550,7 +550,7 @@
 
   <section class="s" id="data-model">
     <h2>データモデルの読み方</h2>
-    <p>サーバーの表は 178 あります。全部を追う必要はありません。この資料で見た 3 つの道筋、「審査から端末へ」「停止から端末へ」「購入から支払いへ」の主な表だけを並べます。</p>
+    <p>サーバーの表は 179 あります。全部を追う必要はありません。この資料で見た 3 つの道筋、「審査から端末へ」「停止から端末へ」「購入から支払いへ」の主な表だけを並べます。</p>
     <pre class="mermaid">erDiagram
   apps ||--o{ submissions : "提出"
   submissions ||--o{ review_decisions : "決定"

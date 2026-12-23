@@ -103,7 +103,7 @@ flowchart LR
 ```
 
 - `pop-keyservice` は PoP に 2 つ置き、どちらも両方の HSM を使う（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。`inline-proxy` は、キャッシュの鍵 `(tenant_id, SAN の組のハッシュ)` のハッシュで 2 つに振り分け（2 段目に同じ葉を 2 つ持たない）、片方が止まればもう片方を使う。
-- `pop-keyservice` の HSM の役割は「署名」だけ。鍵の作成・写し・停止・廃棄は、人の 2 人の役割で HSM を操作する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- `pop-keyservice` の HSM の役割は、テナントの CA の鍵では「署名」だけ。仮の扱い（2026-12-23）：PoP の包みの鍵では「包みを開ける」だけの別の役割を使う（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)）。確認：セキュリティ、Dev（テックリード）（DOC-053）。鍵の作成・写し・停止・廃棄は、人の 2 人の役割で HSM を操作する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 - 信頼の一覧と失効の情報は `catalog-service` が束にし、`pop-agent` が署名を確かめて入れ替える（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)）。
 
 ### 4.2 テナントの CA の状態
@@ -249,7 +249,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 
 | 項目 | 値 | 根拠 |
 | --- | --- | --- |
-| 前もっての作成（同じ日の 05:00） | 30 テナント × 5,000 名前 = 15 万件。500 件/秒で 300 秒 | [ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
+| 前もっての作成（同じ日の 05:00） | 30 テナント × 5,000 名前 = 15 万件。500 件/秒で 300 秒（HSM 1 台の能力 833 件/秒を使い切れば約 180 秒） | [ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
 | 2 段目の大きさ | 30 テナント × 10 万件 × 約 2 KiB ≒ 6 GiB（`pop-keyservice` 1 つあたり） | 同上 |
 | 新しい TLS の接続のうち復号するもの | 2 万件/秒のうち、復号しない規則に当たらないもの | DT-TLS-1 |
 | HSM での作成（2 段目にも外れたもの） | 最大 500 件/秒（2.5%） | [architecture/README.md](README.md) の 2 節 |
@@ -258,7 +258,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 
 1. `files.example-saas.jp`：前日の上位 5,000 に入っていた。`inline-proxy` の機械 3 は再起動の直後で 1 段目にないが、2 段目にある。葉の取得 2ms、TLS の握手の追加は送り先の握手を含めて 18ms（NFR-001 の 30ms の中）。
 2. `new-vendor.example.co.jp`：テナント T では初めての名前。2 段目にもない。`pop-keyservice` が P-256 の鍵をメモリで作り、HSM 1 で署名する。HSM の署名の時間は `tls-mint-poc` で測る値で、ここでは 10ms と置いた（**未検証**）。葉の取得 14ms、握手の追加 27ms。
-3. 09:05 に HSM 1 が故障した。`pop-keyservice` は HSM 2 だけで署名を続ける。HSM 2 は 1 台で 500 件/秒を受けられる機種を選んでいる（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。テナント T の葉の作成は、DRR の重み（2,000 ÷ 50,000 = 4%）で保証された 20 件/秒を下回らない（[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md)）。
+3. 09:05 に HSM 1 が故障した。`pop-keyservice` は HSM 2 だけで署名を続ける。HSM 2 は 1 台で 500 件/秒を使用率 60% 以下で受ける機種（約 833 件/秒以上）を選んでいる（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。テナント T の葉の作成は、DRR の重み（2,000 ÷ 50,000 = 4%）で保証された 20 件/秒を下回らない（[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md)）。
 4. 仮に HSM が 2 台とも止まったら：2 段目にある名前（前もって作った 15 万件を含む）は復号を続ける。2 段目にない名前は `leaf_cert.error` になり、`balanced` の型では、本文の検査が要る規則に当たれば止め、他は復号せずに SNI の段の判定で通す（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表）。通したものは `inspection_skipped` を記録する。
 
 ## 5. 障害のときの振る舞い
@@ -278,7 +278,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 | 項目 | 既定（S1） | 根拠 |
 | --- | --- | --- |
 | HSM の台数 | PoP ごとに 2 台（全 4 台がすべての鍵を持つ） | [ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) |
-| 葉の作成（HSM の署名） | PoP ごとに最大 500 件/秒。1 台で受けられる機種 | [architecture/README.md](README.md) の 2 節、`tls-mint-poc` |
+| 葉の作成（HSM の署名） | PoP ごとに最大 500 件/秒。1 台で使用率 60% 以下で受ける機種（約 833 件/秒以上） | [architecture/README.md](README.md) の 2 節、`tls-mint-poc` |
 | テナントの葉の作成の借りの上限 | PoP の作成の能力の 20% | [ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md) |
 | 1 段目のキャッシュ | テナントごとに 2 万件（1 つの機械で最大 60 万件、約 1.2 GiB） | [ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
 | 2 段目のキャッシュ | テナントごとに 10 万件 | 同上 |
@@ -291,7 +291,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 
 ## 7. セキュリティ
 
-- **CA の鍵の漏れ**：鍵は HSM の中で作り、取り出せない・署名だけの属性にする。`pop-keyservice` は署名の役割だけ。鍵の作成・写し・停止・廃棄は人の 2 人（[ADR-0013](../decisions/0013-agent-boundaries.md)）。HSM の記録を毎日照らす（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。
+- **CA の鍵の漏れ**：鍵は HSM の中で作り、取り出せない・署名だけの属性にする。`pop-keyservice` は、CA の鍵には署名の役割だけを持つ。鍵の作成・写し・停止・廃棄は人の 2 人（[ADR-0013](../decisions/0013-agent-boundaries.md)）。HSM の記録を毎日照らす（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。
 - **別のテナントの鍵での署名**：署名の直前に、鍵のラベルの `tenant_id` と `TenantContext` を照らす。キャッシュの鍵にテナントを含める（PROP-TLS-1）。
 - **偽の送り先**：厳しい検証、失効の集合、弱い鍵の拒否（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)）。検証に失敗した送り先の SAN を写した葉を作らない。
 - **CSR の方式での誤った証明書**：上げられた証明書の公開鍵が HSM の鍵と一致し、CA の制約を満たすことを確かめる（DT-TLS-4）。
@@ -327,7 +327,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 
 | Story | 内容 | ADR |
 | --- | --- | --- |
-| `tls-mint-poc` | HSM の機種、1 台の署名の性能と遅れ、区画と鍵の数の上限 | 0005、0028 |
+| `tls-mint-poc` | HSM の機種、1 台の署名の性能（合格の線は ECDSA P-256 で続けて 833 件/秒以上）とそのときの遅れ、区画と鍵の数の上限 | 0005、0028、0073 |
 | `hsm-pair-and-replication` | PoP ごとの 2 台、4 台への写し、HSM の操作の役割、毎日の記録の照らし合わせ | 0028 |
 | `tenant-ca-provisioning` | 根と CSR の流れ、DT-TLS-4、CA の制約の確かめ、主体の名前 | 0005、0028 |
 | `leaf-cert-cache` | 葉の中身、2 段のキャッシュ、前もっての作成、PROP-TLS-1・PROP-TLS-2 | 0029 |
@@ -342,7 +342,7 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md) の 43 行目は、葉の有効期間を「7 日」と「送り先の証明書から写す」の両方で書いている。[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) は早いほうを取ると読んだ | 統合で ADR-0005 の文言を ADR-0029 の読みに揃えた（2026-12-21）。Dev（テックリード）の承認を待つ |
+| [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md) の 43 行目は、葉の有効期間を「7 日」と「送り先の証明書から写す」の両方で書いている。[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) は早いほうを取ると読んだ | 統合で ADR-0005 の文言を ADR-0029 の読みに揃えた（2026-12-21）。2026-12-23 に、この読みに決めた（DOC-046） |
 | HSM の機種、署名の遅れ、1 つの区画に置ける鍵の数 | `tls-mint-poc` |
 | 顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか | PM（下の「未決の問い」） |
 | ECH の割合が増えたときの扱い（クライアントでの ECH の設定の取り除き） | steering-and-client の領域。`name_unknown` の率を見て |

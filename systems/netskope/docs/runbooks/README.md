@@ -42,7 +42,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | PoP とネットワーク | 機械ごとの流れの偏り、`gslb` の外からの確かめの成功率、送り出しの IP の送り先ごとの同時の接続 |
 | URL と脅威 | 脅威の情報の束の古さ（最後の差分から 1 時間でチケット）、分類の束の古さ（24 時間でチケット）、エンジンの再起動の数 |
 | アプリの識別 | 当たらない率の判定の件数、影の評価で止まった件数 |
-| DLP | `extract-worker` の再起動の数、`inspection_skipped` の理由のコードごとの率（`encrypted`・`unsupported_format` を含む）、`dlp_index_pending` の件数 |
+| DLP | `extract-worker` の再起動の数、`inspection_skipped` の理由のコードごとの率（`encrypted`・`unsupported_format` を含む）、`dlp_inline.index_pending` の件数（止めたものも数える） |
 | 障害の時 | 遮断器の開いた時間（部品・PoP ごと）、束と ID の古さ |
 
 ## 2. 上限と容量のパラメーター

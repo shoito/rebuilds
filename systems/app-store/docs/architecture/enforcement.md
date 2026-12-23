@@ -76,7 +76,7 @@ A1（新しい入手だけを止め、前の人は更新できる）は、本家
 | 今 | 出来事 | 次 | 条件 |
 | --- | --- | --- | --- |
 | — | 作る | `draft` | 根拠が 1 つ以上 |
-| — | 既知のマルウェアとの完全な一致 | `provisional` | A1〜A3 のうち、A1 から。A4 以上は不可。24 時間 |
+| — | 既知のマルウェアとの完全な一致 | `provisional` | A1〜A3 に限る（A1 だけには限らない）。起動は止めない。A4 以上は不可。24 時間で外れる |
 | `provisional` | 人が確かめた | `active` | T&S の担当 1 人 |
 | `provisional` | 24 時間、または誤りと判断 | `reversed` | 期限の 4 時間前に責任者を呼ぶ |
 | `draft` | A0〜A3 を命じる | `active` | DT-ENF-1 の 1 人。すぐ効く |
@@ -252,6 +252,7 @@ gantt
 | 契約の番号・機種・地域ごと | 同じ | 詰まりを探す。100 台に満たないますは隠す |
 | まだ届いていない端末 | — | 残る危険。割合の横に必ず出す |
 
+- 数は専用の Valkey の `stop_reach` から出し、割合を 1 時間ごとに `catalog` の `stop_reach_hourly` に残す。Valkey を失うと、数え直すまで割合を「不明」と出す。停止を届ける経路には関わらない。
 - 15 分の時点では、60 分の分母がまだ決まらない。画面には「今までに通信した端末」での途中の値を「仮」と付けて出し、60 分で確定する。
 
 ## 10. 障害のときの振る舞い
@@ -322,4 +323,4 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
   - `enforcement_approvals`（`action_id`, `direction`, `approver_id`, `role`, `payload_hash`, `signature`, `expires_at`）
   - `stoplist_publications`（`epoch`, `seq`, `snapshot_hash`, `rows_added`, `rows_removed`, `published_at`）
   - `enforcement_notices`（`action_id`, `audience`, `sent_at`, `withheld_reason`）
-  - 別の置き場所：`stop_reach`（`reach_token`, `epoch`, `seq`, `first_seen_at`。35 日で消す）
+  - 専用の Valkey：`stop_reach`（`reach_token`, `epoch`, `seq`, `first_seen_at`。35 日で消す）

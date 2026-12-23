@@ -150,10 +150,10 @@ erDiagram
     repository_networks ||--|{ repositories : "groups"
     repository_networks ||--|{ network_replicas : "placed on"
     storage_nodes ||--o{ network_replicas : "hosts"
-    repositories ||--o{ repository_checksums : "has one"
+    repositories ||--|| repository_checksums : "has one"
     repositories ||--o{ repository_refs : "mirrors"
     repositories ||--o{ issues : "has"
-    issues ||--o{ pull_requests : "0 or 1"
+    issues ||--o| pull_requests : "0 or 1"
     pull_requests ||--o{ pull_request_reviews : "has"
     repositories ||--o{ rulesets : "has"
     repositories ||--o{ check_runs : "has"
@@ -169,7 +169,7 @@ erDiagram
     repositories ||--o{ audit_events : "records"
 ```
 
-- `issues` と `pull_requests` は 1 対 0..1（`pull_requests.issue_id` が主キー）。`repositories` と `repository_checksums` は 1 対 1。どちらも図の記法の制約で `||--o{` で描いた。
+- `issues` と `pull_requests` は 1 対 0..1（`pull_requests.issue_id` が主キー）。`repositories` と `repository_checksums` は 1 対 1。
 
 ## 4. 横断の不変条件
 

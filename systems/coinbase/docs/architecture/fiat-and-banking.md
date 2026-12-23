@@ -110,10 +110,11 @@ stateDiagram-v2
 | `accepted` | 銀行が受け付けた | `completed`、`failed` | — |
 | `completed` | 結果の照会で振込の完了を確かめた | `returned` | `fiat_withdrawal_settle`（`fiat_in_transit` から `bank:user_payout`、銀行の振込の手数料） |
 | `failed` | 銀行が拒否した、振込が不能だった | — | `fiat_withdrawal_return`（`fiat_in_transit` から `user_available`、手数料を返す） |
-| `returned` | 完了の後に組戻し・資金の返却が着金した | — | 返却の着金を `bank:user_payout` から `user_available` へ |
+| `returned` | 完了の後に組戻し・資金の返却が着金した | — | `fiat_withdrawal_refund`（戻ってきた額だけを `bank:user_payout` から `user_available` へ。仮） |
 | `rejected` | 送らずに終えた（拘束の不足、口座の止め、制限） | — | `hold_release` |
 
 - 遷移は 1 つの関数だけが書き、遷移ごとに `fiat_withdrawal_events` に行を足す。`submitted` 以降は `rejected` に進めない。
+- 仮の扱い（2026-12-23）：`returned` の仕訳は `fiat_withdrawal_refund` にし、失敗の `fiat_withdrawal_return` と分ける（[ledger-and-balances.md](ledger-and-balances.md) の 5 節）。同じ着金を `fiat_deposit` として二重に記帳しない。口座が `frozen` なら、記帳してすぐ拘束に移す。出金の手数料を返すか、組戻しの手数料を誰が持つか、銀行が手数料を引いて戻した時の差額の扱いは財務が決める。確認：Dev・財務（DOC-029）。
 - `unknown` では依頼し直さない。結果の照会で依頼の番号の状態を確かめ、照会しても分からなければ Ops の確認に回す（Stripe の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の形）。
 - 同じ口座に、解けていない出金の制限（`withdrawal_restrictions`、`scope = account`、理由 `deposit_maturity`。6 承認の前の BTC の入金）があれば、日本円の出金を `held` の前で待たせる（[ADR-0039](../decisions/0039-deposit-state-machine-and-withdrawal-lock.md)。[ADR-0029](../decisions/0029-hold-kinds-and-withdrawal-restrictions.md) の残した経路を閉じる）。円換算の額を引く式は使わない（ADR-0050 の 2026-11-15 の注記）。参照の価格に依らない。
 - 出金の手数料は表の固定の額（[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)）。`ops.fiat_withdrawals_enabled` を切ると、`submitted` の前の出金を止める（[runbooks/README.md](../runbooks/README.md) の 2 節）。

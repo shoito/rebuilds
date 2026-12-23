@@ -32,7 +32,7 @@
 3. **マイグレーション**：戻さない。広げる段だけなので、前のイメージが今の DB で動く。縮める段の後は前へ戻さない。
 4. **台帳（`ledger`・`ledger-poster`・`reconcilers`）**：単独の日に出しているので、そのサービスだけを前のイメージに戻す。記帳の誤りは打ち消しの仕訳で直す（財務の承認。[ledger-reconciliation-mismatch.md](ledger-reconciliation-mismatch.md)）。
 5. **エンジン**：板を止める（[market-halt.md](market-halt.md)）。前のビルドの ID で `engine_build_change` を sequencer に送ってから前のビルドに戻し（[ADR-0074](../decisions/0074-engine-swap-in-planned-halt-window.md)。日次の再生がこの `seq` でビルドを切り替える）、最後のスナップショットと記録から再生して、要約が入れ替えの前の本番と一致することを確かめてから、取り消しだけ → 取引中の順で再開する。入れ替えの後に出た約定は、再生の結果と比べ、違いがあれば IC と Dev のテックリードが扱いを決める。
-6. **署名の方針・署名の境界**：ホットの自動の署名を止め、手続き中の依頼が片付くのを待ってから、前の方針のバージョンの束（2 人の承認の署名つき。[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）に戻す。前のバージョンへ戻すのも新しい束として出す（緩める向きなら 24 時間の待ちがかかる。[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)）。境界の部品は前のイメージに戻し（テックリードとセキュリティの 2 人の承認）、`custody-nonprod` と本番の試験の出金を通してから 2 人の承認で開ける。
+6. **署名の方針・署名の境界**：ホットの自動の署名を止め、手続き中の依頼が片付くのを待ってから、前の方針の中身で次のバージョンの束を作り（2 人の承認の署名つき。[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）、[signing-policy-rollout.md](signing-policy-rollout.md) の手順で入れる。緩める向きなら、自動の署名を止める前に届けて 24 時間待つ。仮の扱い（2026-12-23）：障害の時も例外を作らず、待つ間は承認の段（P04・P05）で払う。確認：セキュリティ（DOC-025。[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)）。境界の部品は前のイメージに戻し（テックリードとセキュリティの 2 人の承認）、`custody-nonprod` と本番の試験の出金を通してから 2 人の承認で開ける。
 7. **設定の束**（規則の表、資産と銘柄の設定）：前のバージョンの束を出し直す。銘柄の設定は sequencer を通した変更の入力で、板の停止の時間の中で入れる。
 8. **アプリ**：App Store の段階のリリース・Google Play の段階の公開を止める。修正は臨時のバージョンで出す。
 9. **ホットフィックス**：`main` に入れて通常の段で出す。各段の 30 分は Ops の判断で 10 分に縮めてよい。凍結の中は作成者と別の Ops の承認。

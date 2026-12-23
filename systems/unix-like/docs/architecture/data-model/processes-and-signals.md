@@ -124,7 +124,7 @@ S1 は 1 つの `Process` に 1 つの `Task`、`tid` = `pid`。状態の項目�
 | `restart` | 列挙と値 | 再開の情報（`nanosleep` の期限など） |
 | `on_cpu` | `Option<u8>` | 走っているコアの番号 |
 
-`need_resched` は [processes-and-scheduling.md](../processes-and-scheduling.md) の 4.1 節では `Task` の項目、[concurrency-and-smp.md](../concurrency-and-smp.md) の 4.2 節では `PerCpu` の項目である。ここでは `PerCpu` に置いた（タイマーの割り込みはコアに来て、そのコアの今の実行の流れに効くため。D-12）。
+`need_resched` は `Task` でなく `PerCpu` に置く（タイマーの割り込みと IPI はコアに来て、そのコアの今の実行の流れに効くため。D-12、DOC-042）。
 
 ### 2.3 `TrapFrame`
 

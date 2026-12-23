@@ -73,3 +73,16 @@
 - **見つけた食い違い**：精算の `to_user`（本システムのウォレット → 利用者用のホット。ADR-0032）を ADR-0037 と DT-POL が許さない（G1）。データモデルはこの経路を持たず、custody-and-keys と segregation-and-reconciliation の持ち主に委ねた。
 
 残したもの：署名の境界の記録の器、`kyc-vault` の人ごとの鍵の表、日本円の出金の `returned` の仕訳の型、販売所の提示の量、`orders` の分け方、入金のアドレスの残高の台帳での置き方（[data-model.md](data-model.md) の 9 節）。
+
+## 2026-12-23：食い違いの扱い
+
+[docs/open-decisions.md](../../../../docs/open-decisions.md) の DOC-024〜029 の結果。
+
+- **決めたもの**（推奨で決めた）：
+  - 署名の方針の切り替え（DOC-024）：猶予なし。前の束は次が有効になった時に `retired`。緩める変更は先に `pending` で届けて 24 時間待ち、人の操作で有効にする。
+  - 冪等キー（DOC-028）：分割しない `idempotency_keys`。消すのは注文の拘束・戻しのキーだけ（13 か月）。
+- **仮の扱い**（確認を待つ）：
+  - 方針のロールバックも 24 時間の例外なし（DOC-025。セキュリティ）。
+  - 精算の `house_wallet` → 利用者用のホットは拒んだまま、販売所の買いを公開しない（DOC-026。セキュリティ・財務・法務）。
+  - `trading_suspended` は売りも止める（DOC-027。法務・コンプライアンス）。
+  - 組戻しの型 `fiat_withdrawal_refund` と、ETH の入金のアドレスの口座 `wallet:deposit:ETH`（DOC-029。Dev・財務）。

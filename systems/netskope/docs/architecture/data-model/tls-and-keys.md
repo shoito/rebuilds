@@ -102,7 +102,7 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー（`key_kind`、`generation` と） |
-| `key_kind` | `text` | NOT NULL | `data`（DLP の索引と写しの暗号化。台帳の行 10）・`edm_hmac`（完全一致の索引と値の除外の HMAC。ADR-0049）・`log_hmac`（伏せ方の `hmac`。行 9）・`proxy_cookie`（明示のプロキシの Cookie。行 8） |
+| `key_kind` | `text` | NOT NULL | `data`（DLP の索引と写しの暗号化。台帳の行 10）・`edm_hmac`（完全一致の索引と値の除外の HMAC。行 16。ADR-0049）・`log_hmac`（伏せ方の `hmac`。行 9）・`proxy_cookie`（明示のプロキシの Cookie。行 8） |
 | `generation` | `integer` | NOT NULL | |
 | `wrapped_by_kms` | `bytea` | NOT NULL | |
 | `kms_key_arn` | `text` | NOT NULL | テナントごとの KMS の鍵 |
@@ -121,7 +121,7 @@ PoP の HSM の包みの公開鍵で包み直したテナントの鍵（ADR-0062
 | `pop_hsm_key_label` | `text` | NOT NULL | PoP の包みの鍵。交換・停止で包み直す |
 | `created_at` | `timestamptz` | NOT NULL | |
 
-- どの `key_kind` をこの形で配るかは [../data-model.md](../data-model.md) の 10 節の G2（DOC-053）。ADR-0062 が決めているのは `data` だけである。
+- 仮の扱い（2026-12-23）：4 種類の `key_kind` をすべてこの形で配る。確認が済むまで、本番の鍵を作らない。確認：セキュリティ、Dev（テックリード）（DOC-053。[../data-model.md](../data-model.md) の 10 節の G2）。
 
 ### 2.5 `key_inventory`
 
@@ -130,7 +130,7 @@ PoP の HSM の包みの公開鍵で包み直したテナントの鍵（ADR-0062
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `key_row_id` | `uuid` | NOT NULL | 主キー |
-| `key_no` | `integer` | NOT NULL | 台帳の行（1〜14） |
+| `key_no` | `integer` | NOT NULL | 台帳の行（1〜17） |
 | `key_id` | `text` | NOT NULL | KMS の ARN、HSM のラベルなど。一意 |
 | `location` | `text` | NOT NULL | `hsm`・`kms`・`tpm`・`memory` |
 | `account` | `text` | NULL | AWS のアカウント、PoP |
@@ -157,7 +157,7 @@ HSM の記録と `pop-keyservice` の記録の毎日の照らし合わせ。区�
 | もの | 置き場所 | 中身 | 消え方 |
 | --- | --- | --- | --- |
 | テナントの発行の CA の鍵 | PoP の HSM（各 PoP 2 台、4 台に写す） | ラベル `tca-<tenant_id>-g<世代>`、取り出せない・署名だけ | 世代の `retired` の後、調べを終えて廃棄（2 人） |
-| PoP の包みの鍵 | 同上 | PoP ごと、HSM の中で作る | 交換・停止。機械の隔離で利用者の一覧から外す（[ADR-0068](../../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
+| PoP の包みの鍵 | 同上 | PoP ごと、HSM の中で作る。取り出せない・包みを開けるだけ（仮の扱い。DOC-053） | 交換・停止。機械の隔離で利用者の一覧から外す（[ADR-0068](../../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | 葉の証明書の 1 段目 | `inline-proxy` のメモリ | `(tenant_id, SAN の組のハッシュ)`、テナントごとに 2 万件の LRU | 7 日か送り先の期限の早い方 |
 | 葉の証明書の 2 段目 | `pop-keyservice` のメモリ（`key-node`） | 同上、テナントごとに 10 万件。期限の 1 日前に作り直す | 同上 |
 | 前もって作る名前の回数 | `pop-keyservice` のメモリと、テナントの `data` の鍵で暗号化したディスク | テナントごとの前日の名前の回数。上位 5,000 を毎日 05 時に作り直す | 毎日置き換え。PoP の外に送らない（ADR-0029） |

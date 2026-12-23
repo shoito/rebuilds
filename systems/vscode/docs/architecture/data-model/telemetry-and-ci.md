@@ -92,11 +92,20 @@ erDiagram
 | `extension_download_counts` | [拡張と公開](extensions-and-publication.md) の 2.7 節 | 拡張の頁 | 13 か月 |
 
 - 目録の要求の元の行は、集計の後 7 日で消す（この工程の案。止める一覧の届きを数え直すため）。
-- 沈黙の計算は、`prod` の取得の数と `telemetry` の `update_results` の両方が要る。2 つのアカウントの間に経路がないので、合わせる場所が決まっていない（[data-model.md](../data-model.md) の 10 節）。
+- 沈黙の計算は、`prod` の取得の数と `telemetry` の `update_results` の両方が要る。2 つのアカウントの間に経路がないので、どちらも集計を `watch` に書き、そこで計算する（4 節。ADR-0084）。
 
 ## 4. `watch`（大阪）
 
 `probe_results`：時刻、見張りの端末の名前、試み（`control_drill`・`tampered_sample`・`update`・`heartbeat`）、番号、結果、かかった時間。自社の 4 台だけなので、端末の名前を持ってよい。13 か月。
+
+段階の配布の判定（ADR-0084）のために、次の 2 つも持つ。どちらも 13 か月。
+
+| 名前 | 列 | 書く者 |
+| --- | --- | --- |
+| `rollout_inputs` | 時、元（`prod`・`telemetry`）、番号、OS、CPU、項目（取得の数、更新の結果、同意した端末の数、異常終了、打鍵の分布）、値、届いた時刻 | `prod` と `telemetry` の集計。書くだけで、読めない |
+| `rollout_judgements` | 時、番号、段階、DT-UPD-004 の行、計算に使った値、欠けた入力、頼んだ署名の依頼の番号。100% の 7 日後の検定の結果もここに置く | `watch` の判定の部品。足すだけ |
+
+- 端末の識別子と、生の計測は入れない。
 
 ## 5. CI と、リポジトリの中のファイル
 

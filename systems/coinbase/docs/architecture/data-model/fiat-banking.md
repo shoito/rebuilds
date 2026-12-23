@@ -148,7 +148,7 @@ erDiagram
 | `hold_id` | `uuid` | NULL | ledger の `holds`（`fiat_withdrawal`） |
 | `batch_id` | `uuid` | NULL | `fiat_payout_batches` |
 | `bank_request_ref` | `text` | NULL | 依頼の番号。採番して保存してから送る |
-| `journal_ids` | `uuid[]` | NOT NULL | 書いた仕訳（`fiat_withdrawal_request`・`_settle`・`_return`） |
+| `journal_ids` | `uuid[]` | NOT NULL | 書いた仕訳（`fiat_withdrawal_request`・`_settle`・`_return`・`_refund`（仮。DOC-029）） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(fiat_withdrawal_id)`。部分 UK `(bank_request_ref) WHERE bank_request_ref IS NOT NULL`。

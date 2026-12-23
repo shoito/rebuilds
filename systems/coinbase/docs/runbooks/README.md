@@ -79,7 +79,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 写しのエンジン | 持ち主の記録の期限 5 秒（更新 1 秒）。切り替えの後の写しの回復 15 分 | [ADR-0015](../decisions/0015-shadow-engine-failover.md)、[ADR-0072](../decisions/0072-matching-placement-across-azs.md) | — |
 | ウォームの目標 | 利用者の暗号資産の 2%。最小の移し替えは目標の 10% | [ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) | — （署名の方針） |
 | 口座の自動の署名の累計 | 24 時間で 300 万円。超えた依頼は承認に回る | [custody-and-keys.md](../architecture/custody-and-keys.md) の 6.2 節 | — （署名の方針） |
-| 承認の期限、緩める変更の待ち | 承認は 30 分（求めてから 3 営業日で `rejected`）。方針を緩める変更は 24 時間後に有効 | [ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)、[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)、[ADR-0042](../decisions/0042-withdrawal-transition-table.md) | — |
+| 承認の期限、緩める変更の待ち | 承認は 30 分（求めてから 3 営業日で `rejected`）。方針を緩める変更は 24 時間待ってから人の操作で有効にする | [ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)、[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)、[ADR-0042](../decisions/0042-withdrawal-transition-table.md) | — |
 | 出金の置き換えと手続き中の数 | 詰まりの判定 BTC 6 ブロック・ETH 25 ブロック、置き換え 5 回まで。1 口座の手続き中の出金は資産ごとに 10 件 | [ADR-0044](../decisions/0044-stuck-transaction-replacement.md)、[withdrawals.md](../architecture/withdrawals.md) | — |
 | CS の参照 | 担当者ごとに 1 日 80 口座、1 時間 30 件で知らせ | [ADR-0065](../decisions/0065-operator-access-and-cs-view-scope.md) | — （実績で見直す） |
 | 本システムの持ち分の精算 | 利用者の財産の不足の向きは 1 時間ごと、累計が円換算 1,000 万円で即時。余りの向きは毎日 | [ADR-0032](../decisions/0032-house-share-settlement.md) | — （法務の L2・L3 の後に見直す） |
@@ -100,7 +100,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - **エンジンの入れ替え**：`engine-core` の変更は、まず写しのエンジンだけに入れ、本番の入力で 24 時間、要約が一致することを確かめる（出力の形を変えない変更に限る）。その後、予定した板の停止の時間（平日の早朝、既定 10 分）に、本番のエンジンを入れ替える。出力の形を変える変更は、記録の形のバージョンを上げ、再生の道具が両方を読めることを先に出す。
   - 入れ替えは、停止の入力の後に sequencer を通した入れ替えの入力（`engine_build_change`、ビルドの ID と記録の形のバージョン）を送って行う。この `seq` から後を新しいビルドで処理し、日次の再生も同じ `seq` でビルドを切り替える（[ADR-0074](../decisions/0074-engine-swap-in-planned-halt-window.md)）。
   - 停止の時間の中で `cancel_only` に入れなければ、板を止めたままにして IC を立てる。取引中にしない。前のビルドで再開してから原因を調べる（[engine-swap.md](engine-swap.md)）。
-- **署名の方針と署名の境界**：方針の新しいバージョンは、2 人の承認の署名つきの束で境界に入れる（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）。切り替えは、ホットの自動の署名を止め、前のバージョンで判定した手続き中の依頼が片付くのを待ってから新しいバージョンを有効にする。新旧を並べて使う猶予の期間は置かない（[signing-policy-rollout.md](signing-policy-rollout.md)）。境界の部品の入れ替えも、ホットの自動の署名を止めてから行い、`custody-nonprod` の試験と、本番の見張りのウォレットへの試験の出金を通してから 2 人の承認で開ける。
+- **署名の方針と署名の境界**：方針の新しいバージョンは、2 人の承認の署名つきの束で境界に入れる（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）。切り替えは、ホットの自動の署名を止め、前のバージョンで判定した手続き中の依頼が片付くのを待ってから新しいバージョンを有効にする。新旧を並べて使う猶予の期間は置かない。緩める変更は、止める前に `pending` で届けて 24 時間待つ（[signing-policy-rollout.md](signing-policy-rollout.md)）。境界の部品の入れ替えも、ホットの自動の署名を止めてから行い、`custody-nonprod` の試験と、本番の見張りのウォレットへの試験の出金を通してから 2 人の承認で開ける。
 - **`legal.*` は別の手順。** `legal.*` の値の変更は、法務・財務の承認の記録を添えて、平日の昼に Ops が適用する。適用の前後で照合とウォレットの割合を回す。
 - **段階のデプロイ**（Fargate のサービス）：検証 → 見張りの口座だけ → 本番の 5% → 25% → 100%。各段で 30 分、自動のロールバックの条件を見る。
 - **自動のロールバックの条件**：受け付けの 5xx と p99、拘束の照合の不一致、約定の記帳の重複と遅れ、使える残高の負、方針の判定の食い違い、入金の記帳の停止、販売所の受け入れの 5xx。

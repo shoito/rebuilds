@@ -451,7 +451,7 @@ login.idp.example</code></pre>
     </table>
     <p>「危ないものだけ止める」ではいけないのでしょうか。ブラウザは 2 週間ごとに新しくなり、命令も増えます。危ない命令が増えた日に、黙って通ってしまいます。</p>
     <p>ただし、この表は<strong>壁ではありません</strong>。ページの中で好きな JavaScript を動かす命令は、通すからです。それを止めると、多くの自動化が動きません。ほかの会社を守っているのは、あくまで VM の壁です。表の役目は、行き先や記録や名乗りの約束を、命令 1 つで外されないようにすることです。</p>
-    <div class="callout warn"><span class="label">まだ案です</span><p>682 の命令の分類は、設計の提案です。通す側に誤りがないかを、セキュリティの担当が見直すのを待っています（DOC-071）。</p></div>
+    <div class="callout warn"><span class="label">まだ案です</span><p>682 の命令の分類は、設計の提案です。通す側に誤りがないかを、セキュリティと開発の担当が見直すのを待っています（DOC-071）。それまでは、ページの隠した値を読める命令などを、仮に厳しい側へ寄せています。</p></div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0005-cdp-gateway-and-command-allowlist.md">ADR-0005</a>、分類と新しい命令の扱いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0035-cdp-command-table-and-effects.md">ADR-0035</a>、命令ごとの表（DT-CDP-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/cdp-gateway.md">cdp-gateway.md</a> の 4.3 節。</small></p>
   </section>
 
@@ -472,7 +472,7 @@ login.idp.example</code></pre>
       <tr><td>命令の結果、かかった時間、ページが移った先の知らせ</td><td><strong>偽れる。</strong>返事を作るのはブラウザだから</td></tr>
     </table>
     <p>記録そのものが、秘密の漏れ口になってもいけません。操作の記録には、打った文字でなく長さだけを書きます。保管庫から入れた秘密は、長さも書きません。画面の記録では、入力の欄を全部伏せます。それでも、画面の別の場所に写った文字や、画像の中の文字は残ることがあります。</p>
-    <p>置いておく期間は、操作の記録が 90 日、画面の記録が 30 日の案です。PM と法務の確認の後に決まります（P6、L5・L9）。操作の記録が書けない障害では、5 分か 4 MiB までため、その後は AI の側の、画面を変える操作を断る案にしています。仕事を止めてまで記録を守るかは、Dev と Ops の確認待ちです（DOC-068）。</p>
+    <p>置いておく期間は、操作の記録が 90 日、画面の記録が 30 日の案です。PM と法務の確認の後に決まります（P6、L5・L9）。操作の記録が書けない障害では、5 分か 4 MiB までため、その後は AI の側の、画面を変える操作と、Cookie などの秘密を読む操作を断ります。仕事が止まっても、記録のない操作は通しません。</p>
     <div class="quiz" data-answer="2">
       <p class="q">事故の調べで、画面の記録には送信の様子がなく、関門の行には、許可した共有のサイトへの接続が 40 回ありました。まず、どちらを手がかりにするか。</p>
       <div class="opts">

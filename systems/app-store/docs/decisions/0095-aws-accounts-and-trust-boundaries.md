@@ -30,8 +30,8 @@ date: 2026-12-23
 | アカウント | 中身 |
 | --- | --- |
 | `management`、`security`、`log-archive`、`shared` | 引き継ぐ形のとおり。`security` に、承認と署名の照合を置く（[ADR-0096](0096-operator-access-and-audit-log.md)） |
-| `prod` | ストアのサービス、3 つの Aurora、Valkey、OpenSearch、公開の束の S3 |
-| `signing-prod` | HSM、KMS、`signing-service`。東京と大阪 |
+| `prod` | ストアのサービス、3 つの Aurora、Valkey（検索用と、届いた数用の 2 つ）、OpenSearch、公開の束の S3 |
+| `signing-prod` | HSM、KMS、`signing-service`、署名の記録と名簿の専用の Aurora。東京と大阪 |
 | `analysis-prod` | 提出を受ける S3（隔離の置き場）、`package-processor`（[ADR-0022](0022-single-use-analysis-sandboxes.md)） |
 | `dynamic-analysis` | 動的な検査のエミュレーターと実機の群（同上） |
 | `watch` | 見張りの端末、合成監視、心拍の受け手（[ADR-0097](0097-independent-watch-account.md)） |

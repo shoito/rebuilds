@@ -145,7 +145,7 @@ erDiagram
 
 売る物の価格の予定。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：public。
+- 置き場所：`catalog`。書く者：`developer-portal`。区分：business・public。
 - 量：約 30 万行 × 国。S1 は日本だけ。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |

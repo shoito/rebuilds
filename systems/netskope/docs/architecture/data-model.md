@@ -48,7 +48,7 @@
 | ログの保管と索引（Datadog の題材の形） | イベントの本体、影の評価の集計、運用の計測のデータの組 | 問い合わせにいつも `tenant_id` を付ける（`log-query` の RLS の形）。サポートの役割は許可の範囲の条件を付ける | 同上 |
 | AppConfig | `release.*`・`ops.*`・`legal.*`（`legal.*` のカタログと値） | `legal.*` は法務の承認（[ADR-0066](../decisions/0066-legal-config-catalog-and-privacy-side-defaults.md)） | [regulatory-and-legal.md](data-model/regulatory-and-legal.md) |
 | KMS（`prod`・`identity`・`signing-prod`） | テナントごとの KMS の鍵（テナントの鍵を包む）、端末の発行の中間 CA、束の署名の鍵 | 鍵ごとに使える役割を 1 つ（[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)） | [tls-and-keys.md](data-model/tls-and-keys.md) |
-| PoP の HSM（各 PoP 2 台） | テナントの発行の CA の鍵（ラベルは `tenant_id` と世代）、PoP の包みの鍵 | 取り出せない、署名だけ。ラベルと `TenantContext` の照合（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)） | 同上 |
+| PoP の HSM（各 PoP 2 台） | テナントの発行の CA の鍵（ラベルは `tenant_id` と世代）、PoP の包みの鍵 | 取り出せない。CA の鍵は署名だけ、包みの鍵は包みを開けるだけ（後の方は仮の扱い。10 節の G2）。ラベルと `TenantContext` の照合（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)） | 同上 |
 | PoP の機械のメモリ | 束から組み立てた表、ID の層、葉の証明書の 1 段目のキャッシュ、テナントの鍵（開けた後）、伏せる前の値 | `TenantMap<T>`（[ADR-0060](../decisions/0060-tenant-context-capability-type.md)） | 各 `data-model/` の「PoP の中」 |
 | PoP の機械のディスク（暗号化。鍵は TPM と網の上での解錠。[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） | 最後に受け取った束、今の連番、`log-spool` の手元の保管（24 時間）、計測の手元の保管（24 時間）、DLP の索引（テナントの鍵で暗号化）、前もって作る名前の回数 | テナントの鍵で暗号化するもの（索引、名前の回数）と、機械の鍵だけのもの | 同上 |
 | 端末（クライアント） | 端末の鍵（TPM・Secure Enclave）、端末の証明書、例外の一覧の写し、PoP を通さずに通した接続の記録（7 日か 10 万件） | 端末の鍵で暗号化 | [client-and-steering.md](data-model/client-and-steering.md) |
@@ -151,7 +151,7 @@ CREATE POLICY tenant_isolation ON <t>
 
 - 連番の正本は署名の境界の `bundle_seq_counters`（`bundle_kind` と `tenant_id` の組ごと。共通の束は `tenant_id` が NULL）。Aurora の `policy_bundles.bundle_seq`・`shared_bundles.bundle_seq`・`identity_deltas.id_seq` は、境界が返した値の写しである（7 節の N5）。
 - PoP は、束の種類とテナントごとの今の連番を機械のディスクに書き、再起動の後も使う。連番が今以下の束は読み込まない（ADR-0034）。ID の差分は連番の続きだけを当て、飛んだら全体の写しを取る（ADR-0053）。
-- テナントの鍵（DLP の索引の鍵、ログの HMAC の鍵、明示のプロキシの Cookie の鍵）は、`pop_wrapped_keys` の PoP の HSM で包んだ形で束と一緒に届く（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)。どの鍵をこの形にするかは 10 節の G2）。
+- テナントの鍵（DLP の索引の鍵、ログの HMAC の鍵、明示のプロキシの Cookie の鍵）は、`pop_wrapped_keys` の PoP の HSM で包んだ形で束と一緒に届く（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)。仮の扱い。10 節の G2）。
 
 ### 3.5 データの区分と暗号化
 
@@ -419,7 +419,7 @@ sequenceDiagram
 - **N11 名前の細かい揃え**：ADR-0056 の欠けの記録 `log_gap` は表 `log_gaps`、break-glass の `admin_ref` は `admin_id`、PoP の `last_pop` は `last_pop_id`。
 - **N12 領域の文書になかった表を足した**：`tenants`、`tenant_idp_connections`、`tenant_admins`、`mdm_connections`（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md) の MDM の API の接続）、`outbox`、境界の `admin_role_replicas`（[ADR-0039](../decisions/0039-admin-roles-publish-approval-and-audit-chain.md) の役割の写し）・`bundle_signing_records`。
 - **N13 共通の目録の ID は `text` の slug**（`cat.<slug>`、`app.<slug>`）。テナントの行は UUIDv7。
-- **N14 端末の状態の上書きは ID の差分で配る**（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)。ADR-0053 の差分の中身の書き方との食い違いは 10 節の G1）。
+- **N14 端末の状態の上書きは ID の差分で配る**（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)、[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)。10 節の G1）。
 
 ## 8. 段階ごとの変化
 
@@ -443,5 +443,5 @@ sequenceDiagram
 
 | # | 場所 | 食い違い | データモデルでの扱い |
 | --- | --- | --- | --- |
-| G1 | [ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md) と [ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)、[steering-and-client.md](steering-and-client.md) の 4.6 節 | ADR-0053 は ID の差分の中身を「利用者の状態、組のビット集合、失効した端末の一覧だけ」とし、ADR-0017 は MDM と食い違った端末の状態の項目を「利用者と組の差分と同じ流れ」で配るとする | `device_posture_overrides` を ID の差分の 4 つ目の中身として配る（DOC-052） |
-| G2 | [ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md) と [ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)、[security.md](security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んで束で配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない | `tenant_keys` と `pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れる形にした。どの鍵をこの形にするかと台帳の行は DOC-053 |
+| G1 | [ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md) と [ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)、[steering-and-client.md](steering-and-client.md) の 4.6 節 | ADR-0053 は ID の差分の中身を「利用者の状態、組のビット集合、失効した端末の一覧だけ」とし、ADR-0017 は MDM と食い違った端末の状態の項目を「利用者と組の差分と同じ流れ」で配るとする | `device_posture_overrides` を ID の差分の 4 つ目の中身として配る。2026-12-23 にこの形に決め、ADR-0053 と ADR-0017 を揃えた（DOC-052） |
+| G2 | [ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md) と [ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)、[security.md](security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んで束で配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない | `tenant_keys` と `pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れる形にした。仮の扱い（2026-12-23）：4 種類すべてを ADR-0062 の形で配り、確認まで本番の鍵を作らない。台帳に行 16・17 を足した。確認：セキュリティ、Dev（テックリード）（DOC-053） |

@@ -25,7 +25,7 @@ date: 2026-12-21
 
 - クライアントは、端末の状態（`managed`、`os_patch_level`、`disk_encrypted`、`mdm_enrolled`、`client_version`）を 15 分ごとと網の変化のたびに集め、端末の鍵（TPM・Secure Enclave）で署名して、流れを開くときに PoP へ渡す。PoP の `tunnel-gw` は署名を端末の証明書で確かめ、`TenantContext` と一緒に接続に付ける（[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)）。
 - 報告が 60 分より古い（スリープの後など）とき、各項目を `unknown` とする。
-- `identity-sync`（制御の面）は、テナントが MDM の API をつないだ場合、1 時間ごとに端末の一覧と状態を取り、クライアントの報告と照らす。食い違った項目は、次の束の差分で「この端末のこの項目は `unknown`」として PoP に配る（利用者と組の差分と同じ流れ。[ADR-0006](0006-policy-model-and-compilation.md)）。
+- `identity-sync`（制御の面）は、テナントが MDM の API をつないだ場合、1 時間ごとに端末の一覧と状態を取り、クライアントの報告と照らす。食い違った項目は、次の ID の差分で「この端末のこの項目は `unknown`」として PoP に配り、一致に戻れば上書きを消す差分を配る（利用者と組の差分と同じ流れ。[ADR-0053](0053-scim-intake-and-identity-delta.md)）。
 - ポリシーの条件は、各項目について `true`・`false`・`unknown` の 3 つを持つ。`unknown` をどう扱うかは規則が決める（既定の雛形は「会社の端末の条件で `unknown` は当たらない」）。
 - 端末の状態の確かめは、端末の検査（EDR）ではない（intent の Non-goals）。
 

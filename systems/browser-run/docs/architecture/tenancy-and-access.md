@@ -244,8 +244,10 @@ sequenceDiagram
 | `users`、`console_sessions` | 1 人が 2 つ以上のテナントに入れる | 持たない。`api` が、本人と同じテナントの人だけを返す |
 | リリース、規則の変更、`ops.*` と `legal.*` の記録、`usage_reconciliations`、`outbox` | 運用と、全体の照らし合わせ | `outbox` だけが持つ。サービスの役だけが読む |
 | 運用者の監査 | テナントの外 | 対象として持つ |
+| `price_book` | 全テナントに同じ単価 | 持たない。直すのは `usage-service` だけ（2 人の承認の後） |
 
 - `host-agent` は DB につながない。`fleet-api` は、mTLS の証明書のホストに割り当てたセッションの行だけを返す。
+- **仮の扱い（2026-12-23）**：表の役割の許可を最小にし、承認までこの一覧の表を増やさない。`probe_runs` は別の DB（`watch`）にあるので、この一覧の対象ではない。確認：セキュリティ（DOC-072）。見てもらうのは、`users` と `console_sessions` を `api` の関数だけで守ること、テナントの ID を持つ `outbox`・処置の表・`tenant_destination_hourly` を専用の役だけに読ませること、テナントをまたぐ関数が 5 つであること（[data-model.md](data-model.md) の 3.3 節）。
 - 1 つの要求の間に、テナントを切り替えない。まとめて処理する仕事は、テナントごとにトランザクションを分ける。
 
 ## 7. 監査ログ

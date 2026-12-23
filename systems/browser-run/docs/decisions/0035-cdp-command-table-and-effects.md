@@ -41,6 +41,8 @@ date: 2026-12-23
 - 迷ったら、強いほうの効果にする。`Runtime.evaluate` は、読むだけに使えても `write` である（ADR-0008）。
 - 表の正本は [cdp-gateway.md](../architecture/cdp-gateway.md) の DT-CDP-1 に置く。開発リポジトリでは、同じ内容を機械で読めるデータにし、`cdp-gateway` に組み込む。
 
+> 仮の扱い（2026-12-23）：見直しまで、秘密の値を運びうる命令（`DOMStorage.enable`、DOM とページの中身を返す命令）を `secret_read` にし、名乗りと計測の抜け道になりうる引数を断る。一覧と見直しの順番は [cdp-gateway.md](../architecture/cdp-gateway.md) の 4.3.1 節。確認：セキュリティと Dev（DOC-071）。
+
 ### 新しいバージョン
 
 | 差分 | 扱い |

@@ -287,6 +287,6 @@ ADR-0083。普段は 1 日 1 通、公開を止める条件に当たる出来事
 | 表・手元の状態 | 中身 |
 | --- | --- |
 | `telemetry_daily`（`watch`） | 日、クライアント、バージョン、OS、指標、件数 |
-| `log_ref_keys`（`prod` の秘密の保管） | 月、鍵、捨てる日 |
+| `log_ref_keys`（`prod` の Secrets Manager） | 月、鍵、捨てる日 |
 | 端末の手元：`diagnostics` | 理由のコード、番号、時刻、項目の ID。暗号化。200 件 |
 | 端末の手元：`telemetry_consent` | 同意の有無、日付、説明の文のバージョン |

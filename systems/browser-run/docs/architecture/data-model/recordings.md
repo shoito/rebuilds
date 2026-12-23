@@ -140,7 +140,7 @@ erDiagram
 | 記録のバケット | `op/<tenant_id>/<日>/<recording_id>/chunk-<chunk_seq>` | 操作の行の束。JSON Lines を縮め、記録の鍵で暗号化 | `recording-writer` |
 | 同上 | `screen/<tenant_id>/<日>/<recording_id>/chunk-<chunk_seq>` | `rrweb` のイベント。伏せた後だけ | 同上 |
 | 同上 | `op`・`screen` の下の `<recording_id>/final` | 仕上げた 1 つのまとまり。接続の行を混ぜ、欠けを書く | 同上 |
-| 保全のバケット | `<hold_id>/<recording_id>` | 保全した記録の写し。期限の規則を持たない | 保全の仕事 |
+| 保全のバケット | `<hold_id>/<recording_id>` | 保全した記録の写し。期限の規則を持たない。大阪にも写す | 保全の仕事 |
 
 操作の行（1 行）の項目は次のとおり。値を書かない規則は DT-REC-1 にある。
 

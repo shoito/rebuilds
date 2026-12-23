@@ -88,7 +88,7 @@ erDiagram
 | `loglevel` | 0〜7 | 6 | observability |
 | `init` | 絶対のパス、`PATH_MAX` 以下 | `/sbin/init` | processes-and-scheduling |
 | `test` | `[a-z0-9_-]`、64 字以下 | なし（試験の形でない） | conformance-and-testing |
-| `maxcpus` | 1〜16 | 制限なし | boot-and-platform（D-11 の食い違いあり） |
+| `maxcpus` | 1〜8 | 制限なし（`MAX_CPUS` の 8 まで） | boot-and-platform |
 
 ### 2.3 デバイスツリーの上限
 
@@ -104,7 +104,7 @@ erDiagram
 | `reg` の組の数（1 つのノード） | 64 |
 | `#address-cells`・`#size-cells` | 1 か 2 |
 | メモリの範囲の数 | 32 |
-| CPU の数 | 16（[concurrency-and-smp.md](../concurrency-and-smp.md) の `MAX_CPUS` 8 と食い違う。D-11） |
+| CPU の数 | 8（[concurrency-and-smp.md](../concurrency-and-smp.md) の `MAX_CPUS`。D-11） |
 
 ### 2.4 `boot_stage`
 

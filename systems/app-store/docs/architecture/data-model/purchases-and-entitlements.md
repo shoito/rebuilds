@@ -300,7 +300,7 @@ erDiagram
 
 `catalog` の価格の予定の写し。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：public。
+- 置き場所：`commerce`。書く者：`commerce-service`。区分：business・public。
 - 量：約 30 万行 × 改訂。保持：元と同じ。
 
 | 列 | 型 | NULL | 説明 |

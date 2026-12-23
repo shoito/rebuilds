@@ -29,10 +29,10 @@ flowchart LR
         rlog["公開の記録、署名の鍵"]
     end
     ddb["narrowing_journal"]
-    ledger["案件と権限の台帳<br/>置き場は未定"]
+    ledger["security<br/>案件・権限・弱点の台帳"]
 
     aurora -->|"1 日 1 回"| snap
-    aurora -->|"1 分ごと"| audit
+    aurora -->|"5 分ごと"| audit
     aurora -->|"狭める操作"| ddb
 ```
 
@@ -42,12 +42,12 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | Aurora の時点の復元 | `prod` | 自動 | DB の全部 | 14 日 | — |
 | 日次の写し（東京、大阪） | `backup` | 自動。`prod` は消せない | DB の全部。`backup` の KMS の鍵 | 14 日。早く消せない | 1 日に DB 1 つ分。差分の大きさは PoC で測る |
-| 監査のセグメント | `log-archive` | `worker`（置くだけ） | 1 分ごとの行の列、前のハッシュ。S3 Object Lock | 既定 1 年、最長 7 年（P10） | 1 年で約 164 GB（圧縮の前） |
+| 監査のセグメント | `log-archive` | `worker`（置くだけ） | 5 分ごと（1,000 件で早く閉じる）の行の列、前のハッシュ。S3 Object Lock | 既定 1 年、最長 7 年（P10） | 1 年で約 164 GB（圧縮の前） |
 | 運用者の操作、CloudTrail | `log-archive` | 自動 | 誰が何の権限を使ったか | 1 年（仮） | — |
 | アプリの記録 | `prod` | Collector | 許可の一覧の項目だけ。人は月ごとの印（`account_ref`） | 30 日 | — |
 | トレース | `prod` | Collector | 同上。5% | 7 日 | — |
 | WAF の記録 | `prod` | 自動 | **IP の全部**と、要求の行 | 7 日 | — |
-| 記録の印の鍵（`log_ref_keys`） | `prod` | 自動 | 月ごとの HMAC の鍵 | その月の最後の記録が消えるまで | 2〜3 個 |
+| 記録の印の鍵（`log_ref_keys`） | `prod` の Secrets Manager | 自動 | 月ごとの HMAC の鍵 | その月の最後の記録が消えるまで | 2〜3 個 |
 | `telemetry_daily` | `watch` | 計測の受け口 | 日、クライアント、バージョン、OS、指標、件数。**アカウントも項目の ID もない** | 400 日 | 1 日数万行の見込み |
 | 照合の結果、心拍 | `watch` | `watch` | 配布物のハッシュ、鎖の検証 | 400 日（仮） | — |
 | `client_releases` | `client-release` | 署名の関門 | `release_id`、対象、バージョン、`state`、`stage`、`started_at`、`log_seq` | 消さない | 1 年に数百行 |
@@ -57,15 +57,17 @@ flowchart LR
 | キュー（SQS） | `prod` | `worker` | ID だけ。メールの中身は `outbox` に置く | 4 日（仮） | — |
 | `external_destinations`、`key_ledger` | コードと同じ場所 | PR | 台帳 | 履歴に残る | — |
 
-置き場がまだ決まっていない台帳が 3 つある（[data-model.md](../data-model.md) の 9 節の G3）。
+次の 3 つの台帳は、`security` のアカウントに置く（2026-12-23 に決めた。DOC-081）。表、役割、鍵は 1 つずつ分け、変更はどれも `log-archive` の消せない保管へ写す。`data` の組は触れない。
 
-| 台帳 | 列 | `prod` の DB に置かない理由 |
-| --- | --- | --- |
-| `authority_requests` | `case_id`、`received_at`、`requester`、`legal_basis`、`scope`、`decision`、`user_notice_decision`、`extracted_hash`、`closed_at` | 誰が求められたかを、DB の読み取りの権限を持つ人に見せない |
-| `privileged_access_grants` | `grant_id`、`operator_id`、`team`、`permission`、`case_ref`、`approved_by_1`、`approved_by_2`、`state`、`started_at`、`ended_at`、`rows_read`、`reviewed_by` | 権限の持ち主が、自分の記録を書き換えられないようにする。`log-archive` にも写す |
-| `vulnerability_reports` | `report_id`、`received_at`、`severity`、`attacker_row`、`fixed_in_release`、`published_at` | 直す前の弱点が、DB の写しから漏れないようにする |
+| 台帳 | 列 | `prod` の DB に置かない理由 | 書ける人 |
+| --- | --- | --- | --- |
+| `authority_requests` | `case_id`、`received_at`、`requester`、`legal_basis`、`scope`、`decision`、`user_notice_decision`、`extracted_hash`、`closed_at` | 誰が求められたかを、DB の読み取りの権限を持つ人に見せない | 法務の役だけ。見てよい人と保持の長さは、法務の確認待ち（L4） |
+| `privileged_access_grants` | `grant_id`、`operator_id`、`team`、`permission`、`case_ref`、`approved_by_1`、`approved_by_2`、`state`、`started_at`、`ended_at`、`rows_read`、`reviewed_by` | 権限の持ち主が、自分の記録を書き換えられないようにする | 権限を出す仕組みと、見直す人。権限を受けた本人は書けない |
+| `vulnerability_reports` | `report_id`、`received_at`、`severity`、`attacker_row`、`fixed_in_release`、`published_at` | 直す前の弱点が、DB の写しから漏れないようにする | 暗号とセキュリティの担当だけ |
 
 `support_cases` と `privileged_access_grants` は、案件の番号で結ぶ。
+
+割り当ての管理者は `security` に入れるので、自分の権限の記録に触れる恐れが残る。`log-archive` の写しと照らして見つける。`log-archive` そのものは状態を更新できず、`watch` は見張りの独立を崩し、専用のアカウントは少人数で保つ物が増えるので、置き場にしなかった。
 
 ## 3. 1 つだけを盗まれた時
 
@@ -78,6 +80,7 @@ flowchart LR
 | 開いた種（KMS の権限ごと） | 種と OPAQUE の秘密鍵 | 登録の記録がないので、推測を始められない | DB の写しが後で漏れれば推測が始まる。サーバーのふりもできる |
 | `narrowing_journal` | 誰が抜けた・手段を替えたの ID と時刻 | ほかの全部 | — |
 | `log-archive` | 組織ごとの、人と項目の ID と時刻、/24 の網。社員の働く時間が分かる | 名前と中身 | Aurora と合わせると、誰の行かが分かる |
+| `security` の台帳 | 誰について開示を求められたか、運用者の権限の記録、直す前の弱点 | 利用者の中身 | 直す前の弱点が攻撃に使われる |
 | `prod` の記録、WAF | IP、時刻、月ごとの印 | 誰かの名前。印の鍵が別なら結べない | — |
 | `watch` | バージョンごとの件数 | 人の区別 | 書き換えられると、検知が止まる |
 | `client-release` の署名の鍵 | 保存された中身は何も | — | **盗んだ物でなく、次に配る物が危ない。** 悪い更新を動かした利用者は全部を失う |

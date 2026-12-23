@@ -26,6 +26,8 @@ date: 2026-12-23
 - 自動の側が止めうるもの（`Fetch` で止まった要求、待たせた新しいタブ、デバッガーの停止）は、中継が代わりに、変更なしで進める。一覧は [cdp-gateway.md](../architecture/cdp-gateway.md) の DT-CDP-3 に置く。
 - `read` の接続は、`Network` の領域を使えない。要求の見出しに Cookie が入るからである。
 
+> 仮の扱い（2026-12-23）：`read` の接続では、DOM とページの中身を返す命令も使えない（`secret_read` にした）。隠した欄の値が入るからである。確認：セキュリティと Dev（DOC-071。[cdp-gateway.md](../architecture/cdp-gateway.md) の 4.3.1 節）。
+
 ### 退けた理由
 
 - 2 は、`Fetch.continueRequest` で送り先や本文を変えられる。人の操作の中身を、スクリプトが書き換えられる。

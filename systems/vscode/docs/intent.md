@@ -65,7 +65,7 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 | K2 | 起動とメモリ | 前の状態で打てるまで p95 1.5 秒、拡張なしで 700 MB 以下 |
 | K3 | 拡張が打鍵を遅くしない | 毒の拡張を入れて p99 の悪化 1ms 以内 |
 | K4 | 古い言語機能の結果で壊れた編集 | 0 |
-| K5 | 編集の消失 | 異常終了の注入 10 万回で、約束の上限を超える消失 0 |
+| K5 | 編集の消失 | 異常終了の注入 10 万回で、約束の上限を超える消失 0。例外は、最初の全文の写しが終わる前に落ち、元のファイルも外から変わった時だけ（[ADR-0035](decisions/0035-recovery-log-format-and-base.md)） |
 | K6 | 外の変更の黙った上書き | 競合の表の全部の行で 0 |
 | K7 | 供給網 | 改変・古い目録・止めた拡張の導入 0。止めてから 95% の端末に 2 時間以内 |
 | K8 | 更新 | 起動しない見本からの自動の戻し 100% |
@@ -141,14 +141,21 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 | P8 | レジストリを通さない拡張の導入を許すか | 開発者の設定でだけ許し、印を出し続ける | [ADR-0007](decisions/0007-extension-registry-supply-chain.md) |
 | P9 | 誰から、何の代金を取るか（無料、組織の管理の機能、拡張の販売） | S1 は無料で、拡張の販売は扱わない。誰から取るかは S2 の前に決める | [architecture/README.md](architecture/README.md) の 2.1 節 |
 | P10 | 支える OS の古さ | macOS は最新から 3 つ、Windows は 11 だけ。CEF が支える範囲を超えない | [architecture/README.md](architecture/README.md) の 3 節 |
-| P11 | 拡張の頁に、利用者の評価と感想を載せるか | S1 では載せない。導入の数と通報だけにする。偽の評価への対応と、第三者の投稿の責任（L3）が増えるため | [extension-registry.md](architecture/extension-registry.md) の 10 節 |
+| P11 | 拡張の頁に、利用者の評価と感想を載せるか | S1 では載せない。取得の数と通報だけにする。偽の評価への対応と、第三者の投稿の責任（L3）が増えるため | [extension-registry.md](architecture/extension-registry.md) の 10 節 |
 | P12 | S1 で支える CPU | macOS は arm64、Windows は x64 だけ。最新から 3 つの macOS のうち 2 つは Intel の Mac でも動くので、Intel の Mac を外すことを明記する | [app-update-and-delivery.md](architecture/app-update-and-delivery.md) の 10 節 |
 | P13 | AI エージェントの外の道具の接続（MCP）を S1 に入れるか | 入れない。S2 で、道具ごとの許しと送り先の表示を設計してから入れる | [ai-agent-editing.md](architecture/ai-agent-editing.md) の 10 節 |
 | P14 | アプリの開発の倉庫を公開にするか | S1 は非公開で始め、CI の月 約 3,300 USD を見込む。公開にすれば標準の CI の機械は無料になるが、L4・L6 の答えと、脆弱性の扱いが変わる。L4・L6 の結論の後に見直す | [infrastructure.md](architecture/infrastructure.md) の 4.7 節 |
 
 ### テックリード・QA・Ops の判断待ち
 
-[docs/open-decisions.md](../../../docs/open-decisions.md) の 4 節（DOC-054〜057）に載せた。tree-sitter を第三者の部品と認めるか、最初の写しの前の隙を「失わない」の例外と認めるか、異常終了の止める条件の形、ビルド B と署名の Mac の置き場所の 4 つである。
+[docs/open-decisions.md](../../../docs/open-decisions.md) の 4 節に載せた 4 つのうち、3 つは 2026-12-23 に決まった。
+
+| 番号 | 問い | 結果 |
+| --- | --- | --- |
+| DOC-054 | 最初の写しの前の隙を「失わない」の例外と認めるか | 3 つの条件が重なる時だけの例外とする（[ADR-0035](decisions/0035-recovery-log-format-and-base.md)） |
+| DOC-055 | tree-sitter を第三者の部品と認めるか | 認める。替えられる境界を条件にする（[ADR-0029](decisions/0029-tree-sitter-provenance-and-engine-boundary.md)）。文法ごとの条件は法務の確認待ち（L4） |
+| DOC-056 | 異常終了の止める条件の形 | 1.5 倍の自動の停止を残し、100% の 7 日後に 1 回の検定を足す（[ADR-0070](decisions/0070-rollout-judgement-with-small-samples.md)） |
+| DOC-057 | ビルド B と署名の Mac の置き場所 | 待ち。仮の扱いは [ADR-0086](decisions/0086-macos-and-windows-ci-environments.md)。確認：Ops |
 
 ### 選定・計測で決めるもの（法務以外）
 

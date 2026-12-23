@@ -56,6 +56,19 @@
 - 暗号の担当と外部の専門家：[crypto-core.md](crypto-core.md) の表 CR の全部。特に、設計を統合の中で足した CR-37（仕事用の引き継ぎ）と、例外の CR-40。
 - ADR の注記は、承認の時に本文と一緒に読んでもらう。
 
+**結果（2026-12-23）**
+
+| 項目 | 扱い |
+| --- | --- |
+| 仕事用の引き継ぎ（P1、CR-37） | 仮の扱い（2026-12-23）：実行を出さず、依頼を待たせ、保管庫は `held` のまま残す。PM と、暗号の担当・外部のレビューの確認待ち（DOC-075） |
+| `storage.session` の例外（CR-40） | 仮の扱い（2026-12-23）：使わない。鍵を持つ所が止まったら施錠する。暗号の担当の確認待ち（DOC-076） |
+| ADR-0002・0004・0005 の注記 | 仮の扱い（2026-12-23）：狭いほうの説明を正とする。暗号の担当の確認待ち（DOC-077） |
+| ADR-0008・0011・0041・0072 の注記（パスキーの BS、検査の結果の置き場、同等のドメインの置き場、Digital Asset Links） | 決定：今の注記の読みで確定した。外部への送信の扱いは、法務の確認待ち（L2）（DOC-078） |
+| ログインの途中の状態を封じる鍵 | 仮の扱い（2026-12-23）：起動の時だけ開く鍵として台帳に足す。暗号の担当（CR-11）と Ops の確認待ち（DOC-079） |
+| `account_ref` の鍵の置き場 | 決定：`prod` の Secrets Manager（DOC-080） |
+| 3 つの台帳の置き場 | 決定：`security` のアカウント。`authority_requests` を見てよい人と保持は、法務の確認待ち（L4）（DOC-081） |
+| 監査のセグメントの間隔 | 決定：5 分。1,000 件で早く閉じる（DOC-082） |
+
 ### 事実の確認（2026-12-23）
 
 | 項目 | 結果 |
@@ -96,8 +109,8 @@
 | [import-export-and-health.md](import-export-and-health.md) | なし | `import_id`、`imported_from`、`password_changed_at`、`health_results`、書き出しのファイルの形 |
 | [admin-and-audit.md](admin-and-audit.md) | `org_audit_events`、`org_audit_segments`、`org_policy_documents`、`support_cases` | 送る前の申告の列、鎖の先頭の控え |
 | [billing-and-plans.md](billing-and-plans.md) | `org_contracts`、`org_contract_transitions`、`org_seat_periods`、`org_entitlements`、`billing_webhook_inbox`、`contract_notices` | — |
-| [regulatory-compliance-japan.md](regulatory-compliance-japan.md) | `legal_config_values`、`legal_config_changes`、`authority_requests`（別の DB）、`preservation_holds` | 送信ごとの同意。`external_destinations` はコードと同じ場所 |
-| [security.md](security.md) | `privileged_access_grants`、`vulnerability_reports`（別の台帳） | `key_ledger` はコードと同じ場所 |
+| [regulatory-compliance-japan.md](regulatory-compliance-japan.md) | `legal_config_values`、`legal_config_changes`、`authority_requests`（`security` のアカウント）、`preservation_holds` | 送信ごとの同意。`external_destinations` はコードと同じ場所 |
+| [security.md](security.md) | `privileged_access_grants`、`vulnerability_reports`（どちらも `security` のアカウント） | `key_ledger` はコードと同じ場所 |
 | [infrastructure.md](infrastructure.md) | `narrowing_journal`（DynamoDB）、`narrowing_outbox` | — |
 | [observability.md](observability.md) | `telemetry_daily`（`watch`）、`log_ref_keys` | `diagnostics`、`telemetry_consent` |
 | [capacity.md](capacity.md) | `rate_counters`、`service_state.shed_level` | `last_verified_sync_at`、`next_attempt_at` |
@@ -149,7 +162,7 @@
 | 10,000 項目が約 12 MB（ADR-0048）と約 14 MB（sync-and-offline） | 約 14 MB | [ADR-0048](../decisions/0048-web-client-containment.md) |
 | 復旧のやり直しの対象に、組織の削除と、封じた保管庫を早く消す求めがない | 足した | [ADR-0079](../decisions/0079-osaka-warm-standby-and-reopen-order.md) |
 | `recovery_codes` が「`account_id` で一意」だと、作り直しの間の 2 つを置けない | 部分的な一意を 2 つ | [recovery.md](data-model/recovery.md) の 2 節 |
-| DB の合計が約 125 GB | 表の形が決まり、約 150 GB の見込み。前の計算は残した | [capacity.md](capacity.md) の 7.1 節 |
+| DB の合計が約 125 GB | 表の形が決まり、約 150 GB の見込み（後で、監査のセグメントを 5 分ごとにして約 140 GB）。前の計算は残した | [capacity.md](capacity.md) の 7.1 節 |
 
 ### 判断に回したもの
 

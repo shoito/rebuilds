@@ -34,7 +34,7 @@ API の入口：
 | アカウント | 中身 | 失うと起きること |
 | --- | --- | --- |
 | `management` | Organizations、SCP、人のログイン（Identity Center） | 全部。ワークロードを置かない |
-| `security`・`log-archive` | 検知の道具、CloudTrail、監査の写し（消せない保管） | 記録の信用 |
+| `security`・`log-archive` | 検知の道具、CloudTrail、監査の写し（消せない保管）。`security` には、開示の求め・期限つきの権限・弱点の報告の台帳 | 記録の信用。求めを受けた人と、直す前の弱点 |
 | `shared` | サーバーのイメージ、CI の起点、画面（Grafana） | サーバーのコード |
 | `prod` | API 3 種、`worker`、Aurora | 平文で持つ項目。中身は読めない |
 | `login-keys` | `login-keyservice`、種を包む KMS の鍵 | DB と合わさると、推測が始まる |
@@ -56,12 +56,15 @@ API の入口：
 | `data` | `prod`、`backup` の復元 |
 | `login-keys` | `login-keys` |
 | `release` | `client-release`（親のゾーンと、ドメインの登録の業者を含む） |
-| 割り当ての管理 | `management`、`security` |
+| 割り当ての管理 | `management`、`security`（台帳の表を除く） |
+| 法務、暗号とセキュリティの担当 | `security` の中の、自分の台帳の表だけ |
 
 - **`backup` を `data` の側に置く。** 古い DB も、種と合わされば推測の材料になる。`login-keys` の人には渡さない。
 - `watch` の変更は、`data` と `release` のどちらの人も 1 人ではできない。配った者が見張りを黙らせないためである。
 - サーバーのデプロイの役割は、`prod` のデータを読めない。
 - エージェントは、`dev` と `staging` の外に役割を持たない（[ADR-0013](0013-agent-boundaries.md)）。
+
+> 2026-12-23 の注記：`authority_requests`・`privileged_access_grants`・`vulnerability_reports` を `security` に置くと決めた。表・役割・鍵を分け、変更は `log-archive` に写す。割り当ての管理者は役割を作り替えられるので、自分の記録に触れる恐れは残り、写しと照らして見つける（DOC-081。[stores.md](../architecture/data-model/stores.md) の 2 節）。
 
 ### 残る穴
 

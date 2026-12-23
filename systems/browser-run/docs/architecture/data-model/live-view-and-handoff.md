@@ -96,7 +96,7 @@ erDiagram
 | `mode` | `text` | NOT NULL | `hidden`（見えない。既定）・`shared`（普通） |
 | `requested_by` | `text` | NULL | NULL は、人が自分で引き取った |
 | `request_text` | `text` | NULL | 借り手が書いた文。200 字まで。信頼しない |
-| `deadline` | `timestamptz` | NOT NULL | 頼みから 10 分（既定）。延長を足して 60 分まで |
+| `deadline` | `timestamptz` | NOT NULL | 頼みから 10 分（既定）。指定は 1〜10 分（仮。DOC-070）。延長を足して 60 分まで |
 | `extended_count` | `smallint` | NOT NULL | 10 まで |
 | `taken_by` | `uuid` | NULL | |
 | `taken_at` | `timestamptz` | NULL | |

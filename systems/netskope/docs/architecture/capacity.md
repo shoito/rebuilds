@@ -73,9 +73,9 @@
 
 ### 5.2 HSM と葉の証明書
 
-- 葉のキャッシュは 2 段で、2 段目は PoP に 2 つの `pop-keyservice` が持つ（[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md)）。10 台の `pop-node` が同じ名前を別々に作ることはない。ただし、`inline-proxy` が 2 つの `pop-keyservice` に名前と関係なく振り分けると、同じ名前を 2 つがそれぞれ作り、外れは最大で 2 倍（1,000 件/秒）になりうる。
-- HSM は 2 台で、1 台で最大を使用率 60% 以下で受ける（[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)）。外れが 500 件/秒なら 1 台 約 830 件/秒以上、2 倍なら約 1,700 件/秒以上の ECDSA P-256 の署名の能力が要る（機種の能力は**未検証**、`tls-mint-poc`）。[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) は「1 台で 500 件/秒を受けられる機種」としており、この 60% の余裕はそれより厳しい。
-- `pop-keyservice` への振り分けを `(tenant_id, 名前)` のハッシュにすれば重複は起きない。tls-interception の領域へ問いとして渡す（10 節）。
+- 葉のキャッシュは 2 段で、2 段目は PoP に 2 つの `pop-keyservice` が持つ（[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md)）。10 台の `pop-node` が同じ名前を別々に作ることはない。`inline-proxy` は、キャッシュの鍵 `(tenant_id, SAN の組のハッシュ)` のハッシュで 2 つの `pop-keyservice` に振り分けるので、2 つが同じ葉を作る重複も起きない（ADR-0029。名前と関係なく振り分けると、外れは最大で 2 倍の 1,000 件/秒になりうる）。
+- HSM は 2 台で、1 台で最大を使用率 60% 以下で受ける（[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)）。外れは最大 500 件/秒なので、500 ÷ 0.6 ≒ 1 台 約 833 件/秒以上の ECDSA P-256 の署名の能力（続けて出せる量）が要る（機種の能力と単価は**未検証**、`tls-mint-poc`）。[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) も同じ要件である。
+- 重みつきの公平な上限の元の値 `R_mint`（[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md)）は、PoP ごとに 500 件/秒とする（HSM の能力 833 件/秒ではなく、使ってよい量）。
 - `pop-keyservice` は `key-node` 2 台で動かす（[ADR-0019](../decisions/0019-pop-node-layout-and-ecmp-drain.md)）。2 段目のキャッシュ（1 つあたり約 6 GiB。[tls-interception.md](tls-interception.md)）が入るメモリを持つ。
 
 ### 5.3 回線
@@ -98,7 +98,7 @@
 | DLP・マルウェアのインシデント | 取引の 0.1% と置いて約 100 万件 | 約 3.7 億件 | 検索 1 年 |
 | 監査（管理の操作） | 数千件 | 数百万件 | 5 年 |
 | 「後で調べる」の写し | **未検証** | — | 保持は最長 24 時間（[ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md)） |
-| 葉の証明書（PoP のメモリ） | テナントごとの上位の数千 ＋ 使った名前 | — | 7 日で切れる |
+| 葉の証明書（PoP のメモリ） | テナントごとの上位の数千 ＋ 使った名前 | — | 最長 7 日で切れる（送り先の証明書の期限が早ければその日） |
 
 ## 7. 常設の容量の規則
 
@@ -162,7 +162,7 @@ PoP の 1 つあたりの内訳。単価はすべて**未検証**で、`pop-cost
 ## 10. 未解決の問い
 
 - 機械 1 台の能力（5.1 節の 4 つの仮定）。`proxy-throughput-poc`。
-- `pop-keyservice` への振り分けを名前のハッシュにするか（5.2 節）。しないと、HSM の必要な能力が最大で約 2 倍になる。tls-interception の領域へ。
+- `pop-keyservice` への振り分け → ADR-0029 のハッシュの振り分けで確定した（2026-12-23。DOC-049。5.2 節）。
 - 張り直しの山（LT-3）で、60% の余裕で足りるか。
 - 「後で調べる」の写しの量と、専用線への影響。
 - peering へ出せる割合。

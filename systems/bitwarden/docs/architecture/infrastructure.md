@@ -219,7 +219,7 @@ ADR-0080。保持は 14 日で、`backup` のアカウントに置く。
 | --- | --- | --- | --- |
 | Aurora の時点の復元 | 連続 | 14 日 | `prod` |
 | 日次の写し（東京、大阪） | 1 日 | 14 日。期限の前に消せない | `backup` |
-| 監査の写し | 1 時間 | admin-and-audit の領域が決める | `log-archive` |
+| 監査の写し | 5 分 | admin-and-audit の領域が決める | `log-archive` |
 | 包んだ種 | 作った時 | login-and-sessions の領域が決める | `login-keys` |
 
 時点へ戻すのは、DB の全体だけである。1 人の利用者だけを戻す手順は作らない。

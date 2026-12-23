@@ -81,7 +81,7 @@ date: 2026-12-23
 | Microsoft が作った言語サーバー（TypeScript、Python の一部など） | 利用者が選ぶ外のプログラム。同梱しない | 第三者の拡張が起動の仕方を書く。使用の条件は公開者の責任で示す |
 
 - Wasmtime（`extension-host`）と CEF は、第三者の汎用の部品として使う。
-- tree-sitter（`syntax-host`）は、第三者の部品と分類することを**提案**し、Dev のテックリードの判断を待つ。始まりに GitHub が関わったという二次の資料があるが、著作権の表示は個人で、今の保守の組織が Microsoft のものだと示す資料は見つからない。確かめたことと、退けられた時の代わりは [ADR-0029](0029-tree-sitter-provenance-and-engine-boundary.md) にある。Microsoft が配る `@vscode/tree-sitter-wasm` は使わない。
+- tree-sitter（`syntax-host`）は、第三者の汎用の部品と分類する（2026-12-23 に決めた。DOC-055）。文法ごとの条件は法務の確認待ち（L4）。始まりに GitHub が関わったという二次の資料があるが、著作権の表示は個人で、今の保守の組織が Microsoft のものだと示す資料は見つからない。確かめたことと、使えなくなった時の代わりは [ADR-0029](0029-tree-sitter-provenance-and-engine-boundary.md) にある。Microsoft が配る `@vscode/tree-sitter-wasm` は使わない。
 
 ## Consequences
 

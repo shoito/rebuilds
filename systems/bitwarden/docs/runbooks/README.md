@@ -40,7 +40,7 @@ Ops が使えるフラグ。どれも止めるだけに使い、戻すのは 2 �
 | --- | --- | --- |
 | `ops.sync_writes_enabled` | 同期の書き込み | 端末は手元にためる |
 | `ops.registration_enabled` | 新しい登録 | 既存の利用者は使える |
-| `ops.org_recovery_enabled` | 組織の回復と、仕事用の引き継ぎの実行 | 依頼は受けて待たせる。取り消しはできる |
+| `ops.org_recovery_enabled` | 組織の回復と、仕事用の引き継ぎの実行（引き継ぎの実行は、まだ出していない。DOC-075） | 依頼は受けて待たせる。取り消しはできる |
 | `ops.web_client_enabled` | Web のクライアントの配信 | 拡張とアプリは使える |
 | `ops.device_approval_enabled` | 新しい端末の承認 | マスターパスワードで開ける |
 | `ops.billing_enforcement_enabled` | 契約の状態による制限 | 払っていない組織も、制限なしで使える |

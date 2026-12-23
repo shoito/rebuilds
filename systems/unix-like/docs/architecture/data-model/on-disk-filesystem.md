@@ -84,7 +84,7 @@ erDiagram
 | データの区画 | 残り | 2053〜65535 | 1284〜16383 | 324〜4095 |
 
 - 256 MiB の例は [filesystem.md](../filesystem.md) の 5.1 節、64 MiB の例は [userland-and-libc.md](../userland-and-libc.md) の 6.3 節（inode 4096 個、inode の表 256 ブロック）、16 MiB の例は [conformance-and-testing.md](../conformance-and-testing.md) の 7.3 節（4096 ブロック、ジャーナル 256、inode 1024 個）から計算した。
-- 16 MiB の例のジャーナル 256 ブロックでは、1 つの取引の上限 1016 ブロックが入らない。扱いは [journal.md](journal.md) の 2 節（D-7）。
+- 16 MiB の例のジャーナル 256 ブロックでは、1 つの取引の上限は 254 ブロックになる（[journal.md](journal.md) の 2 節の `cap`。D-7）。
 
 ## 3. 表
 
@@ -102,7 +102,7 @@ erDiagram
 | 0x014 | `block_size` | `u32` | 4096 固定。ほかの値なら上げない（DT-FS-001 の 3 行目として扱う） |
 | 0x018 | `block_count` | `u32` | ディスクのブロックの数（256 MiB で 65536） |
 | 0x01C | `inode_count` | `u32` | inode の表の枠の数（256 MiB で 16384。使える番号は 1〜16383） |
-| 0x020 | `journal_start`、`journal_len` | `u32`×2 | ジャーナルの区画（2、1024） |
+| 0x020 | `journal_start`、`journal_len` | `u32`×2 | ジャーナルの区画（2、1024）。`journal_len` が 256 より小さければ上げない（DT-FS-001 の 3 行目） |
 | 0x028 | `inode_bitmap_start`、`inode_bitmap_len` | `u32`×2 | inode の空きの表（1026、1） |
 | 0x030 | `data_bitmap_start`、`data_bitmap_len` | `u32`×2 | データの空きの表（1027、2） |
 | 0x038 | `inode_table_start`、`inode_table_len` | `u32`×2 | inode の表（1029、1024） |
@@ -158,7 +158,7 @@ inode の表の中の 256 バイトの枠。inode の番号 n の枠は、inode 
 | 0x48 | `direct` | `[u32; 12]` | 直接のブロック。0 は割り当てていない |
 | 0x78 | `single_indirect` | `u32` | 一重の間接のブロック。0 はない |
 | 0x7C | `double_indirect` | `u32` | 二重の間接のブロック。0 はない |
-| 0x80 | `truncate_target` | `u64` | 切り詰めの目標の大きさ。`flags` のビット 1 が立っているときだけ意味を持つ（ADR-0072。**案**。D-5） |
+| 0x80 | `truncate_target` | `u64` | 切り詰めの目標の大きさ。`flags` のビット 1 が立っているときだけ意味を持つ（ADR-0072。D-5） |
 | 0x88 | （予約） | — | 0 で埋める |
 | 0xFC | `checksum` | `u32` | CRC32C。0x00〜0xFB の全部 |
 

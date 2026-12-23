@@ -141,7 +141,7 @@ erDiagram
 
 - キー：PK `(transfer_id)`。CHECK：`amount > 0`。`(route = 'cold_to_warm') = (ceremony_id IS NOT NULL)`。`from_wallet_id <> to_wallet_id`。
 - 索引：`(state) WHERE state NOT IN ('completed','rejected')` — 照合の途中の項目（移し元は減り、移し先は確定の記帳の前）。
-- 精算の `to_user`（本システムのウォレット → 利用者用のホット）の経路は持たない。ADR-0032 と ADR-0037 の食い違いで、[data-model.md](../data-model.md) の 10 節の G1 に挙げた。
+- 精算の `to_user`（本システムのウォレット → 利用者用のホット）の経路は持たない。仮の扱い（2026-12-23）：拒んだままにし、経路が決まるまで販売所の買いを公開しない。確認：セキュリティ・財務・法務（DOC-026。[data-model.md](../data-model.md) の 10 節の G1）。
 - RLS：なし。区分：F・C。保持：取引の記録と同じ。S1 の量：1 日 数十行（10 分ごとの判定のうち、最小の額を超えたものだけ）。
 
 ### 2.4 `ceremonies`

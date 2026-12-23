@@ -139,7 +139,7 @@ erDiagram
 | `kind` | `text` | NOT NULL | `edm`・`fingerprint` |
 | `key_generation` | `integer` | NOT NULL | `edm_hmac` と `data` の鍵の世代 |
 | `size_bytes` | `bigint` | NOT NULL | |
-| `state` | `text` | NOT NULL | `building`・`signed`・`distributed`・`retired`（新しい鍵の索引の配布の後に古いものを消す。[ADR-0062](../../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） |
+| `state` | `text` | NOT NULL | `building`・`signed`・`distributed`・`retired`。`distributed`（全 PoP が適用を報告した）になるまで、これを指すポリシーのバージョンを公開できない。指すポリシーが `active` の間は `retired` にしない（新しい鍵の索引の配布の後に古いものを消す。[ADR-0062](../../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） |
 | `signed_at` | `timestamptz` | NULL | |
 
 ### 2.6 `dlp_exceptions`

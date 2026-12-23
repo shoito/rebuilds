@@ -32,7 +32,7 @@
 | [extensions-and-publication.md](data-model/extensions-and-publication.md) | Aurora：拡張、バージョン、文法、証拠、検査、取得の数 | 8 表 |
 | [review-control-and-operations.md](data-model/review-control-and-operations.md) | Aurora：運営の人、承認、審査、止める一覧、通報、操作の記録 | 8 表 |
 | [app-releases-and-signing.md](data-model/app-releases-and-signing.md) | Aurora：リリースと段階。署名の境界：依頼、目録の番号、資格の写し | 3 表と 6 表 |
-| [telemetry-and-ci.md](data-model/telemetry-and-ci.md) | S3：計測、異常終了、更新の結果、CDN の集計、見張り、CI | 12 種類 |
+| [telemetry-and-ci.md](data-model/telemetry-and-ci.md) | S3：計測、異常終了、更新の結果、CDN の集計、見張りと段階の判定、CI | 14 種類 |
 
 合計：Aurora 26 表、署名の境界 6 表、手元の SQLite 23 表（全部のファイルにある `store_meta` を除く）。
 
@@ -47,7 +47,7 @@
 | S3（`prod`、東京と大阪） | 束、文法の WASM、アプリ、署名した目録 | 束は `registry-api`、目録は `metadata-signer` |
 | `signing-prod` の DB と KMS | 署名の依頼、番号、資格の写し、鍵 | `metadata-signer` |
 | `telemetry` の S3 | 計測、異常終了、更新の結果、記号の表 | `telemetry-intake`、集計、リリースの道具（記号の表だけ） |
-| `watch` の S3（大阪） | 見張りの結果 | 見張り |
+| `watch` の S3（大阪） | 見張りの結果、段階の判定の入力と結果 | 見張り、判定の部品。入力は `prod` と `telemetry` の集計（書くだけ） |
 | `security` の S3 | 署名の記録、`operator_audit` の写し | 足すだけ |
 
 **メモリだけに持つもの**（落ちたら消えてよい）：開いた文書の本文と取り消しの履歴、`last_synced`、ファイルの一覧と監視の状態、`op_id` の結果（1,000 件・10 分）、Git の倉庫の状態と 1 回限りの札、`ApprovalTicket`（10 分）、端末の画面と履歴、拡張の `Activating` などの短い状態。
@@ -399,10 +399,10 @@ flowchart LR
 
 ## 10. 領域の文書・ADR との食い違い
 
-直したもの（名前と、置き場の明らかな誤り）は [design-log.md](design-log.md) に書いた。人の判断が要るものは次の 3 つ。
+直したもの（名前と、置き場の明らかな誤り）は [design-log.md](design-log.md) に書いた。人の判断に回した次の 3 つは、2026-12-23 に決まった。
 
-| 場所 | 食い違い | 今の扱い |
+| 場所 | 食い違い | 決まった形 |
 | --- | --- | --- |
-| ADR-0080・0070 と ADR-0084 | 沈黙の計算と自動の停止には、`prod` の取得の数、`telemetry` の更新の結果、`signing-prod` の「0 にするだけ」の 3 つが要る。しかし `telemetry` と `prod` に経路がない | 合わせる場所を決めていない |
-| [extension-registry.md](extension-registry.md) 4.9 節と ADR-0080 | 導入の数は「同じ網からの繰り返しを 1 に数える」とあるが、CDN の記録に IP アドレスを書かない | 除かずに数え、「取得の数」と呼ぶ |
-| [workspace-and-files.md](workspace-and-files.md) 4.2 節と [workbench-and-settings.md](workbench-and-settings.md) の DT-WB-003 | `workspace-host` の起動し直しの待ちが、0・1・4 秒と 0.5・1・2・4 秒で違う | データモデルに影響しない |
+| ADR-0080・0070 と ADR-0084 | 沈黙の計算と自動の停止には、`prod` の取得の数、`telemetry` の更新の結果、`signing-prod` の「0 にするだけ」の 3 つが要る。しかし `telemetry` と `prod` に経路がない | `watch` に集めて判定する（DOC-061。ADR-0084） |
+| [extension-registry.md](extension-registry.md) 4.9 節と ADR-0080 | 導入の数は「同じ網からの繰り返しを 1 に数える」とあるが、CDN の記録に IP アドレスを書かない | 除かずに数え、「取得の数」と呼ぶ（DOC-062） |
+| [workspace-and-files.md](workspace-and-files.md) 4.2 節と [workbench-and-settings.md](workbench-and-settings.md) の DT-WB-003 | `workspace-host` の起動し直しの待ちが、0・1・4 秒と 0.5・1・2・4 秒で違う | DT-WB-003 を正本にし、0.5・1・2・4 秒に揃えた（DOC-063） |

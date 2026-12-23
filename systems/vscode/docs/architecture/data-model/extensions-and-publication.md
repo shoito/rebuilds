@@ -1,6 +1,6 @@
 # Data model: 拡張と公開
 
-拡張、バージョン、文法の WASM、公開の証拠、検査の結果、導入の数。振る舞いは [extension-registry.md](../extension-registry.md)、方針は [ADR-0007](../../decisions/0007-extension-registry-supply-chain.md)・[ADR-0064](../../decisions/0064-publication-scan-and-human-review.md)・[ADR-0065](../../decisions/0065-tuf-roles-and-evidence-based-online-signing.md)。
+拡張、バージョン、文法の WASM、公開の証拠、検査の結果、取得の数。振る舞いは [extension-registry.md](../extension-registry.md)、方針は [ADR-0007](../../decisions/0007-extension-registry-supply-chain.md)・[ADR-0064](../../decisions/0064-publication-scan-and-human-review.md)・[ADR-0065](../../decisions/0065-tuf-roles-and-evidence-based-online-signing.md)。
 
 - Aurora の `registry` スキーマ。書くのは `registry-api` だけである。`registry-scan` は DB に触れず、署名した結果を待ち行列で返す（[ADR-0084](../../decisions/0084-aws-accounts-and-network.md)）。
 - 端末はこの DB を読まない。端末にとっての正本は、署名した目録である。DB と目録の違いは 1 時間ごとに照らし合わせる。

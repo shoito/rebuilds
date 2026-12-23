@@ -356,7 +356,7 @@ sequenceDiagram
 | `tenant_restrictions` | `restriction_id`、`tenant_id`、`level`、`scope`（ホスト、機能）、`status`、`reason_code`、`evidence_refs`、`proposed_by`、`approved_by`、`starts_at`、`expires_at`、`review_at`、`lifted_by` | RLS の外。テナントには、見せる列だけの写しを出す |
 | `restriction_appeals` | `restriction_id`、`received_at`、`reviewer`、`decision`、`decided_at` | |
 | `tenant_destination_hourly` | `tenant_id`、`host`、`hour`、`connections`、`sessions`、`short_sessions`、`denied` | 30 日 |
-| `site_requests` | `request_id`、`host`、`kind`、`contact`（暗号化）、`ours`、`ownership`、`status`、`received_at`、`replied_at` | RLS の外 |
+| `site_requests` | `request_id`、`host`、`kind`、`contact_ciphertext`、`ours`、`ownership`、`status`、`received_at`、`replied_at` | RLS の外 |
 | `global_denylist` | `entry_id`、`host_pattern`、`scope`、`reason`、`request_id`、`added_by`、`expires_at`、`review_at`、`removed_by` | 判定で使う形は [egress-control.md](egress-control.md) |
 | `legal_cases`・`legal_holds`・`legal_exports` | Netskope の ADR-0067 の形。`provisional`（仮の印）を足す | RLS の外 |
 | `legal_config_versions`・`legal_config_changes` | Coinbase の ADR-0062 の形 | |

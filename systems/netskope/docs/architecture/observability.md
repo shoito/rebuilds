@@ -144,7 +144,7 @@ runbooks の 1 節の SLI ごとに、数える場所と指標を決める。
 
 ### 4.5 外からの見張り（`canary`）
 
-[ADR-0072](../decisions/0072-canaries-in-watch-account-and-heartbeats.md) で決める。見張りは `watch` のアカウントにあり、本体の公開の入口（`gslb.<brand>.<domain>`、`gateway-<pop>.<brand>.<domain>`、`proxy.<brand>.<domain>`）だけを通る。
+[ADR-0072](../decisions/0072-canaries-in-watch-account-and-heartbeats.md) で決める。見張りは `watch` のアカウントにあり、本体の公開の入口（`gslb.<brand>.<domain>`、`gateway-<pop>.<brand>.<domain>`、見張りのテナントの `proxy-<tenant>.<brand>.<domain>`）だけを通る。見張りは事務所の IP の外にあるので、名前のない `proxy.<brand>.<domain>` では止まる（DT-TEN-1）。
 
 ```mermaid
 sequenceDiagram

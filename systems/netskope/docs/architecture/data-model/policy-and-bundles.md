@@ -166,7 +166,7 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `machine_id` | `text` | NOT NULL | 主キー（`bundle_kind`、`tenant_key` と） |
-| `bundle_kind` | `text` | NOT NULL | `policy`・`identity`・`dlp_index`・共通の種類 |
+| `bundle_kind` | `text` | NOT NULL | `policy`・`identity`・`dlp_index`・共通の種類。`dlp_index` の行は、索引を指すポリシーを公開できるかの判断に使う（ADR-0037） |
 | `tenant_key` | `uuid` | NOT NULL | テナントの束は `tenant_id`、共通の束は全 0 の UUID（主キーに NULL を置かない） |
 | `bundle_id` | `bytea` | NULL | `identity` は NULL |
 | `bundle_seq` | `bigint` | NOT NULL | `identity` は `id_seq` |
@@ -212,7 +212,7 @@ erDiagram
 | `bundle_id` | 束の内容のハッシュ |
 | `basis` | `admin_reauth`・`support_rollback`・`two_person`・`outbox`・`threat_fastpath` |
 | `evidence_ref` | 再認証の応答の ID、承認者、outbox の範囲 |
-| `signing_key_id` | 束の種類ごとの鍵（[security.md](../security.md) の 8 節の行 4・5） |
+| `signing_key_id` | 束の種類ごとの鍵（[security.md](../security.md) の 8 節の行 4・5・15） |
 | `signed_at` | |
 
 ### 3.3 `admin_role_replicas`

@@ -206,8 +206,9 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `external-review-2` | E8・E9 の外部のレビュー |
 | `recovery-waits` | 24・72 時間の待ち、取り消し、知らせ（ADR-0035） |
 | `account-reset-and-sealed-vault` | 作り直しと、封じた保管庫の 90 日 |
-| `work-handover` | 抜けた人の仕事用を渡す（DT-REC-3、P1） |
+| `work-handover` | 抜けた人の仕事用を `held` で残し、引き継ぎの依頼を受けて待たせる（DT-REC-3 の `requested` まで） |
 | `recovery-yearly-check` | 30 日後と 1 年ごとの、回復コードの確かめ |
+| `work-handover-execute` | **まだ出せない。** 承認して、開いて渡す（DT-REC-3 の残り）。P1 の判断と、CR-37 のレビューの後に始める。ほかの Story は、これを待たない（DOC-075） |
 
 ### E10 取り込み・書き出しと健康の検査
 

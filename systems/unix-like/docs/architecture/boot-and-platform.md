@@ -186,7 +186,7 @@ stateDiagram-v2
 | `loglevel=` | 0〜7 | [observability.md](observability.md) |
 | `init=` | 絶対のパス、`PATH_MAX` 以下 | [processes-and-scheduling.md](processes-and-scheduling.md) |
 | `test=` | 試験の名前（`[a-z0-9_-]` で 64 字以下） | [conformance-and-testing.md](conformance-and-testing.md) |
-| `maxcpus=` | 1〜16 | 6 節 |
+| `maxcpus=` | 1〜8（`MAX_CPUS`）。8 を超える値は 8 として扱い、記録する | 6 節 |
 
 - 全体で 1,024 バイト以下、引数は 32 個以下、印字できる ASCII だけ。超えたら引数を全部捨て、既定で起動して記録する。
 - 知らない引数は無視して記録する（ADR-0002）。同じ引数が 2 回あれば後のものを使う。
@@ -260,7 +260,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | `Listed` | `CPU_ON` が `SUCCESS` | `Starting` | — |
 | `Listed` | `CPU_ON` がそれ以外 | `Excluded` | 戻りの値 |
-| `Listed` | `maxcpus` を越える | `Excluded` | `maxcpus` |
+| `Listed` | `maxcpus` か `MAX_CPUS`（8）を越える | `Excluded` | `maxcpus` か `MAX_CPUS` |
 | `Starting` | 準備の印 | `Online` | 起きるまでの時間 |
 | `Starting` | 500 ms を越える | `Excluded` | 時間切れ |
 | `Online` | パニックの停止の SGI | `Halted` | — |
@@ -270,7 +270,7 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Listed: デバイスツリーの cpu ノード
     Listed --> Starting: CPU_ON が SUCCESS
-    Listed --> Excluded: CPU_ON の失敗、maxcpus
+    Listed --> Excluded: CPU_ON の失敗、maxcpus、MAX_CPUS
     Starting --> Online: 準備の印
     Starting --> Excluded: 500 ms を越える
     Online --> Halted: パニックの停止、SYSTEM_OFF
@@ -337,7 +337,7 @@ capacity.md の図も、この文書の段の順序（4.1 節。ファイルシ�
 | 性質の値の大きさ | 64 KiB | 1 つの値で解析の時間を使い切らせない |
 | `reg` の組の数（1 つのノード） | 64 | メモリの範囲の分割 |
 | メモリの範囲の数 | 32 | 地図の表を固定の大きさにする |
-| CPU の数 | 16（S1 の目標は 4） | S3 の範囲 |
+| CPU の数 | 8（`MAX_CPUS`。S1 の目標は 4） | S2 の範囲。S3 で 16 に上げる |
 | 起動の引数 | 1,024 バイト、32 個 | 4.4 節 |
 | 副のコアの待ち | 1 コアにつき 500 ms | 起動の時間の予算を壊さない上限 |
 

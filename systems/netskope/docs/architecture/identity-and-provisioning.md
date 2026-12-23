@@ -120,7 +120,7 @@ sequenceDiagram
     A-->>B: 当てた id_seq を報告する
 ```
 
-1. 無効化は優先の流れで、すぐに差分にする。組の変更と新しい利用者は 10 秒ごとにまとめる。
+1. 無効化は優先の流れで、すぐに差分にする。組の変更、新しい利用者、端末の状態の上書き（MDM と食い違った項目を `unknown` にする）は 10 秒ごとにまとめる。
 2. 連番が飛んだ `pop-agent` は、テナントの全体の写し（毎時作る）を取りに行く。取るまでは今の状態で判定を続ける。
 3. 当てた `id_seq` の報告で、管理の画面に全 PoP の反映を見せる（ポリシーの適用の見せ方と同じ）。
 
@@ -325,7 +325,7 @@ sequenceDiagram
 | --- | --- |
 | 主なブラウザが PAC の `HTTPS` の型を使えるか。使えないブラウザのテナントの決め方 | E11 の `explicit-proxy-auth` の最初（**未検証**） |
 | TPM のない端末をどこまで受けるか（既定は受けない） | E3・E11 の spec |
-| 明示のプロキシのテナントの証拠：[ADR-0055](../decisions/0055-explicit-proxy-authentication.md) はプロキシの名前（TLS の SNI）を証拠にするが、steering-and-client.md の 4.8 節（PAC は `PROXY proxy.<brand>.<domain>:8080`）と tenant-isolation.md の DT-TEN-1（認証のない CONNECT は 407）はこの証拠を持たない。どちらに合わせるか | 統合で ADR-0055 に揃えた（2026-12-21。steering-and-client.md の 4.8 節、DT-TEN-1、ADR-0060・ADR-0007 の注記）。Dev のテックリードの承認を待つ |
+| 明示のプロキシのテナントの証拠：[ADR-0055](../decisions/0055-explicit-proxy-authentication.md) はプロキシの名前（TLS の SNI）を証拠にするが、steering-and-client.md の 4.8 節（PAC は `PROXY proxy.<brand>.<domain>:8080`）と tenant-isolation.md の DT-TEN-1（認証のない CONNECT は 407）はこの証拠を持たない。どちらに合わせるか | 統合で ADR-0055 に揃えた（2026-12-21。steering-and-client.md の 4.8 節、DT-TEN-1、ADR-0060・ADR-0007 の注記）。2026-12-23 に、この読みに決めた（DOC-045） |
 | 多数の無効化の保留の値（20%、500 人、24 時間）の妥当性 | 最初の顧客の IdP の運用を聞いて、E11 の spec |
 
 ## 未決の問い（intent へ）

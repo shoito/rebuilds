@@ -170,7 +170,7 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `tls-mint-poc` | HSM の機種、1 台の署名の性能と遅れ、区画と鍵の数の上限（ADR-0005、ADR-0028） |
+| `tls-mint-poc` | HSM の機種、1 台の署名の性能（合格の線は ECDSA P-256 で続けて 833 件/秒以上）とそのときの遅れ、区画と鍵の数の上限（ADR-0005、ADR-0028、ADR-0073） |
 | `hsm-pair-and-replication` | PoP ごとの 2 台、4 台への写し、HSM の操作の役割、毎日の記録の照らし合わせ（ADR-0028） |
 | `tenant-ca-provisioning` | 根と CSR の流れ、DT-TLS-4、CA の制約の確かめ、主体の名前（ADR-0005、ADR-0028） |
 | `leaf-cert-cache` | 葉の中身、2 段のキャッシュ、前もっての作成、PROP-TLS-1・2（ADR-0029） |

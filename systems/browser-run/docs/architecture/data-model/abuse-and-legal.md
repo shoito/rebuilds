@@ -146,7 +146,7 @@ erDiagram
 サイトの持ち主からの申し出。
 
 - 書く者：窓口の口。見える範囲：運用。区分 P。
-- 保持：終わりから 1 年。`contact` は 90 日で消す（[ADR-0083](../../decisions/0083-row-retention-where-undecided.md)。L5 の確認待ち）。S1 の量：年に数百行（仮定）。
+- 保持：終わりから 1 年。`contact_ciphertext` は、答えてから 90 日、遅くとも受け付けから 1 年（案）で消す（[ADR-0083](../../decisions/0083-row-retention-where-undecided.md)。L5 の確認待ち）。S1 の量：年に数百行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -245,10 +245,11 @@ erDiagram
 | `outcome` | `text` | NOT NULL | `copied`・`too_late`（もう `erasing` だった） |
 | `object_key` | `text` | NULL | 保全のバケット。`copied` で NOT NULL |
 | `wrapped_key` | `bytea` | NULL | 保全の鍵で包み直したもの |
+| `replica_verified_at` | `timestamptz` | NULL | 大阪の写しを確かめた時。NULL の間は、元を消さない |
 | `sha256` | `bytea` | NULL | |
 | `created_at` | `timestamptz` | NOT NULL | |
 
-- 監査ログ・使用量・クロールの表は、区画を外す前に、当たる行をここへ写す。写し終わるまで、区画を外さない。
+- 監査ログ・使用量・クロールの表は、区画を外す前に、当たる行をここへ写す。大阪の写しを確かめるまで、区画を外さない。
 
 ### 2.9 `legal_exports`
 

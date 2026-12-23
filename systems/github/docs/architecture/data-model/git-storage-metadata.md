@@ -14,7 +14,7 @@ erDiagram
     storage_nodes ||--o{ network_replicas : "hosts"
     repository_networks ||--|{ network_replicas : "replicated as"
     repository_networks ||--|{ repositories : "groups"
-    repositories ||--o{ repository_checksums : "summarized by"
+    repositories ||--|| repository_checksums : "summarized by"
     repositories ||--o{ ref_transactions : "updated by"
     repositories ||--o{ repository_refs : "mirrored as"
     repositories ||--o{ push_events : "logs"
@@ -120,7 +120,7 @@ erDiagram
     }
 ```
 
-- `repositories` と `repository_checksums` は 1 対 1（図の記法の制約で `||--o{` で描いた）。
+- `repositories` と `repository_checksums` は 1 対 1。
 
 ## テーブル
 

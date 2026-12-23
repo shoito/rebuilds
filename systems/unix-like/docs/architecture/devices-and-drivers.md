@@ -307,7 +307,7 @@ QEMU の `virt` で、ファイルシステムがブロック 1234 に 4 KiB を
 
 - Virtualization.framework の PCI の装置が、起動の前に BAR を割り当て済みか。割り当て済みなら、カーネルが割り当て直してよいか（VM の監視者が前提にする番地と食い違わないか）。`vz-devicetree-poc` で確かめ、ADR-0080 を直す。
 - INTx の写像が 2 つの場のデバイスツリーにあるか。どちらかになければ、MSI-X（ITS）か待ち合わせの方式が要る。待ち合わせの方式だけで NFR-007 を満たせるかを計測する。
-- Virtualization.framework のブロックの装置が `VIRTIO_BLK_F_FLUSH` を出すか。出さなければ、ADR-0083 では読み出し専用になり、S1 が成り立たない。その場合は `CONFIG_WCE` の書き通しの方式を代わりに使うかを決める。[filesystem.md](filesystem.md) の 3 節は「ない場は、書き込みの完了を安定とみなすしかない」としていて、この文書（読み出し専用にする）と食い違う。virtio の 5.2.6 では、`FLUSH` を出さない装置の完了は持続を約束しない。どちらに合わせるかを Dev（テックリード）が決める。
+- Virtualization.framework のブロックの装置が `VIRTIO_BLK_F_FLUSH` を出すか。出さなければ、ADR-0083 では読み出し専用になり、S1 が成り立たない。その場合は `CONFIG_WCE` の書き通しの方式を代わりに使うかを、ADR を改めて決める。[filesystem.md](filesystem.md) も読み出し専用に揃えた（2026-12-23、DOC-038）。
 - 起動器のディスクの同期の方式を `full` に固定すると、NFR-007（100 MB/s）を満たせるか。`fs-journal-poc` と合わせて計測する。
 
 ## 14. quality.md・runbooks・data-model への項目

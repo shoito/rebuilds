@@ -363,7 +363,7 @@ PR ごとの段と時間の予算は [capacity.md](capacity.md) の 7.1 節を�
 - 配るイメージに署名を付けるか（[security.md](security.md) と合わせる）。推奨は S1 では付けず、目録のハッシュとタグで足りるとする。
 - `NOTICE` の形と、試験の道具のバイナリを配るか（法務の確認待ち：L3）。
 - arm64 の実行環境で KVM が使えないとき、CI の QEMU を x64 の TCG にするか、arm64 の TCG にするか（`ci-qemu-parity-poc` の計測で決める。[capacity.md](capacity.md) の 7.1 節）。
-- ADR-0001 はカーネルの対象を `aarch64-unknown-none` と書いている。この文書は `-softfloat` を選んだ（ADR-0150）。ADR-0001 の文を直すかを Dev（テックリード）が決める。
+- 解決（2026-12-23、DOC-035）：カーネルの対象は `aarch64-unknown-none-softfloat`（ADR-0150）。ADR-0001 に注記を足した。
 
 ## 16. quality.md・runbooks・data-model への項目
 

@@ -7,7 +7,7 @@
 | ADR | 決定 |
 | --- | --- |
 | [0034](../decisions/0034-cold-key-quorum-and-locations.md) | コールドの鍵を 3-of-5 にし、東京 2・大阪 2・その他 1 に置く。1 か所の侵害で署名できず、1 か所を失っても署名できる |
-| [0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を表と値の 1 つの束にし、上から最初に当たる行で決め、最後の行で拒む。束はセキュリティと財務の 2 人が署名し、緩める変更は 24 時間後に有効にする |
+| [0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を表と値の 1 つの束にし、上から最初に当たる行で決め、最後の行で拒む。束はセキュリティと財務の 2 人が署名し、緩める変更は 24 時間待ってから人の操作で有効にする |
 | [0036](../decisions/0036-approver-keys-and-approval-payload.md) | 承認者は会社が配る FIDO2 の鍵で、承認の内容（ID、資産、額、宛先、束の ID、期限 30 分）に署名する。境界が取引の中身と照らす |
 | [0037](../decisions/0037-transfer-routes-and-warm-target.md) | 移し替えの経路を 6 本に固定し、宛先は本システムのウォレットの許可の一覧だけ。ウォームの目標は 2%、最小の移し替えは目標の 10% |
 
@@ -67,6 +67,8 @@ S1 の利用者の暗号資産を 1,500 億円として（[README.md](README.md)
 ### 4.1 移し替え
 
 `rebalancer` は 10 分ごとに、段ごとのチェーンの上の残高（自前のノード）と目標を比べ、[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の 6 本の経路のどれかで依頼を作る。次の図は経路を示す。どの経路も宛先は本システムのウォレットの許可の一覧のアドレスだけである。
+
+仮の扱い（2026-12-23）：販売所の精算の「本システムのウォレット → 利用者用のホット」は、経路にも DT-POL にも足さず、P13 で拒んだままにする。経路が決まるまで販売所の買いを公開しない。レビューに出す案は [ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の注記にある。確認：セキュリティ・財務・法務（L2・L3・L16）（DOC-026）。
 
 ```mermaid
 flowchart LR
@@ -184,6 +186,7 @@ sequenceDiagram
 - P04 で、ホットの残高が足りないときは、ウォームから署名する（ADR-0008 の表の「足りなければウォーム」）。P05 で、ウォームが足りないときは、出金は `waiting_funds` で儀式を待つ（[withdrawals.md](withdrawals.md)）。
 - 宛先の種類 `user_allowlisted` は、宛先の登録を境界が記録した時刻から待ち時間を過ぎたものである（[ADR-0045](../decisions/0045-allowlist-registration-recorded-in-boundary.md)）。
 - 行の番号（`P01` など）は、署名の記録に残す。
+- 本システムのウォレットから利用者用のホットへの依頼は、P13 で拒む（4.1 節の仮の扱い。DOC-026）。
 
 ### 6.3 方針の束の出し方
 
@@ -195,15 +198,16 @@ stateDiagram-v2
     drafted --> signed: セキュリティと財務の署名
     signed --> pending: 境界に入れる（緩める変更）
     signed --> active: 境界に入れる（厳しくする変更）
-    pending --> active: 24 時間が過ぎた
+    pending --> active: 24 時間の後に、人の操作で有効にする
     pending --> withdrawn: 取り下げ
-    active --> retired: 次の束が有効になって 1 時間
+    active --> retired: 次の束が有効になった時
     active --> withdrawn: 取り下げ（侵害の疑い）
     retired --> [*]
     withdrawn --> [*]
 ```
 
 - 「緩める」は、額の段の上限を上げる、累計を広げる、`deny` の行を外す、`auto` の行を増やすこと。CI が前の束との差から判定し、`pending` の時間を付ける。判定に迷う差は緩める側に数える。
+- 有効な束は常に 1 つ。緩める束は、自動の署名を動かしたまま `pending` で届ける。24 時間が過ぎても自動では切り替わらず、自動の署名を止めてから人の操作で有効にする（[delivery.md](delivery.md) の 4.9 節、[runbooks/signing-policy-rollout.md](../runbooks/signing-policy-rollout.md)）。
 - 承認者の一覧と、本システムのウォレットの許可の一覧も、同じステートマシンで出す（[ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)、[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md)）。外す変更はすぐに有効にする。
 
 ## 7. 例：ホットの補充からコールドの儀式まで
@@ -270,7 +274,7 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | 性質（PROP-CUS） | 任意の依頼の列で方針の外の署名 0。最後の行に当たる依頼の署名 0。承認の内容と中身が違う依頼の署名 0。境界の記録の累計が上限を超える自動の署名 0。表にない経路の移し替えの署名 0。移し替えの後に割合が上限以下に戻る |
 | 性質（鍵の配置） | 任意の 1 か所の鍵で閾値に届かない。任意の 1 か所を除いて閾値に届く |
 | 束の検査 | 最後の行が `deny`。緩める変更に `pending` の時間が付く |
-| 障害の注入 | 提供者の時間切れ、価格の欠け、ウォームの不足、2 つの束の切り替えの途中 |
+| 障害の注入 | 提供者の時間切れ、価格の欠け、ウォームの不足、束の切り替えの途中（境界と `wallet-orchestrator` の束の ID が違う）、`pending` の 24 時間が過ぎても自動で切り替わらないこと |
 | 訓練 | 鍵の復旧（年 1 回、試験の鍵）、儀式の手順（E16 の `ceremony-audit`） |
 
 ## 12. Story の候補

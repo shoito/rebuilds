@@ -79,7 +79,7 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `run_id` | `uuid` | NOT NULL | |
-| `kind` | `text` | NOT NULL | `REC-HOLD`・`REC-TRADE`・`REC-CHAIN-HOT`・`REC-CHAIN-COLD`・`REC-HOUSE`・`REC-BANK`・`REC-TRUST`・`REC-SEG` |
+| `kind` | `text` | NOT NULL | `REC-HOLD`・`REC-TRADE`・`REC-CHAIN-HOT`・`REC-CHAIN-DEPOSIT`（仮。DOC-029）・`REC-CHAIN-COLD`・`REC-HOUSE`・`REC-BANK`・`REC-TRUST`・`REC-SEG` |
 | `asset` | `text` | NULL | |
 | `tier` | `text` | NULL | チェーンの照合の段 |
 | `block_height`・`block_hash` | `bigint`・`text` | NULL | 2 台が同じブロックを返した高さ h |
@@ -128,6 +128,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | |
 | `completed_at` | `timestamptz` | NULL | |
 
+- 暗号資産の `to_user` の束は、移し替えの経路が決まるまで作らない（[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の仮の扱い。DOC-026）。
 - キー：PK `(batch_id)`。CHECK：`amount > 0`。`direction IN ('to_user','to_house')`。
 - 不足の額と時間は分別管理の日次の報告に出す（閾値と頻度は法務の L2・L3 で見直す）。区分：F。保持：取引の記録と同じ。S1 の量：1 日 約 70 行（3 資産 × 24 回）。
 

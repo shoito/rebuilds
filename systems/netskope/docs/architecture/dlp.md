@@ -228,12 +228,17 @@ gantt
 | `extract-worker` の停止・メモリの使い切り | プロセスの監視、依頼の失敗 | その依頼は ADR-0004 の表の「DLP の内側の検査」の行（`balanced` は承認していない送り先へ止める） | プロセスの再起動。5 分に 3 回を超えたら Ops に知らせる |
 | 照合の時間切れ（2 秒） | 予算の計時 | 同上 | 遅い形式・テナントを計測で見つける |
 | DLP の索引の束の署名・ID の検査の失敗 | `pop-agent` の拒否 | 前の正しい索引の束で照合する | 束を作り直す |
-| 索引の束がまだ届かない（新しいテナント・新しい表） | 束の ID の報告 | その完全一致・指紋の条件は「一致なし」として判定し、イベントに `dlp_index_pending` を書く | 束の配布（p99 60 秒） |
+| 索引の束がまだ届かない（新しいテナント・新しい表） | 束の ID の報告 | 「一致なし」にせず、`dlp_inline.index_pending` として DT-FAIL-1 の F07・F08 で決める | 束の配布（p99 60 秒） |
 | 写しの受け口・Worker の停止 | 受け口の失敗、待ち行列の長さ | 写しを取れないものは `inspection_skipped`（理由 `async_unavailable`）。内側の判定は変えない | 戻れば新しい写しから再開。失った写しは取り直さない |
 | ML の提供者の停止 | 呼び出しの失敗 | 再試行。アラートの遅れとして見張る（ADR-0009） | 提供者が戻れば再試行 |
 | 検査のバッファのテナントの上限 | 待ちの長さ | 新しい検査を待たせ、待ちが長いと ADR-0004 の表（ADR-0007） | 負荷が下がれば戻る |
 
-索引の束が届く前の「一致なし」は、黙って通す経路になりうる。`dlp_index_pending` を記録し、テナントの管理の画面で「索引の適用待ち」を見せる。決定表で扱うべきかは 10 節の問いにした。
+索引の束が届く前に「一致なし」とすると、黙って通す経路になり、「当たらない」を条件に持つ規則は逆に真になる（[ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md)）。そこで 2 つで守る。
+
+1. 索引の束が全 PoP に届くまで、その索引を指すポリシーのバージョンを公開できない（[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)）。管理の画面で「索引の適用待ち」を見せる。
+2. それでも PoP に索引がないとき（機械がディスクを失ったなど）は、`dlp_inline.index_pending` として F07・F08 で決める。
+
+古い索引の束は、それを指すポリシーが `active` の間、PoP から消さない。
 
 ## 6. 上限
 
@@ -300,7 +305,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 
 ## 10. 未解決の問い
 
-- 索引の束が届く前の「一致なし」（`dlp_index_pending`）を、障害の時の決定表の行として扱うか（availability-and-failure-modes の領域と決める）。統合では行にせず、QA とテックリードの判断に回した（[docs/open-decisions.md](../../../../docs/open-decisions.md) の 4 節）。
+- 索引の束が届く前の扱い → 2026-12-23 に決めた（DOC-048。5 節）。DT-FAIL-1 に行は足さず、F07・F08 の原因 `index_pending` にする。
 - 古い OLE の Office と 7z・RAR を S1 で取り出すか。顧客の通信の形（`traffic-profile-poc`）で、`unsupported_format` の率を見て決める。
 - テナントの手元の道具（`dlp-indexer`）を、どの OS 向けに、どう配るか（steering-and-client の配布の仕組みを使うか）。
 
@@ -321,7 +326,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 
 **runbooks**
 
-- 1 節の SLI の案：`extract-worker` の再起動の数、`inspection_skipped` の理由のコードごとの率（`encrypted`・`unsupported_format` を含む）、`dlp_index_pending` の件数。NFR-002 の計り方（最後のバイトから結果まで）を observability と合わせる。
+- 1 節の SLI の案：`extract-worker` の再起動の数、`inspection_skipped` の理由のコードごとの率（`encrypted`・`unsupported_format` を含む）、`dlp_inline.index_pending` の件数（止めたものも数える）。NFR-002 の計り方（最後のバイトから結果まで）を observability と合わせる。
 - 2 節に `legal.dlp_mynumber_profile_enabled`・`legal.dlp_match_snippet_allowed`（どちらも本番の未設定の時は無効。[regulatory-compliance-japan.md](regulatory-compliance-japan.md) の 4.2 節）を `legal.*` の一覧として足す。
 - 手順の案：`dlp-false-positive-surge.md`（ある規則の報告と進んだ率が急に増えたとき：テナントへの知らせ、規則を `coach` に下げる提案。テナントのポリシーは本システムの側で変えない）。
 

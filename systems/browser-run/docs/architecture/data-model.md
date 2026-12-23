@@ -125,7 +125,7 @@
 | `tenant_restrictions` | 処置の口。R1 だけは信号の集計の仕事 | 運用 | 終わりから 1 年 | 年に数百行（仮定） |
 | `restriction_appeals` | 処置の口 | 運用 | `tenant_restrictions` と同じ | 年に数十行 |
 | `tenant_destination_hourly` | 信号の集計の仕事 | 運用 | 30 日。日で分ける（扱いは L6） | 1 日 約 120 万行（1 テナント 100 ホストと仮定） |
-| `site_requests` | 窓口の口 | 運用 | 終わりから 1 年。`contact` は 90 日で消す（[ADR-0083](../decisions/0083-row-retention-where-undecided.md)。L5 の確認待ち） | 年に数百行（仮定） |
+| `site_requests` | 窓口の口 | 運用 | 終わりから 1 年。`contact_ciphertext` は、答えてから 90 日、遅くとも受け付けから 1 年（案）で消す（[ADR-0083](../decisions/0083-row-retention-where-undecided.md)。L5 の確認待ち） | 年に数百行（仮定） |
 | `global_denylist` | 窓口の口（入れるのは 1 人、外すのは 2 人） | 運用 | 外してから 1 年 | 数百行 |
 | `legal_cases` | 法務の口 | 運用 | 法務の結論まで消さない（L9） | 年に数件 |
 | `legal_holds` | 法務の口。仮の印は Ops とセキュリティの 2 人 | 運用 | 法務の結論まで消さない | 年に数十件 |
@@ -420,9 +420,9 @@ sequenceDiagram
 - `invoice_lines.amount` を、通貨の最小の単位へいつ丸めるか。外の請求の製品（P22 で使うと決めた。どれにするかは未定）と通貨（P24）が決まってから書く。今は小数 6 桁で持つ。
 - 抽出の費用を別に請求する（P23）なら、`extraction_calls` の 30 日では足りない。請求の元の行を、使用量と同じ保持で足す。
 - `source_ip` を監査に持つ期間と、接続の行に IP・大きさ・時間を足すか（`legal.egress_log_detail`）は、L5・L6 の確認待ち。
-- [ADR-0083](../decisions/0083-row-retention-where-undecided.md) の期間は、L5・L8・L9 の後に確定する。
+- [ADR-0083](../decisions/0083-row-retention-where-undecided.md) の期間は、L5・L8・L9 の後に確定する。それまでは案の値で持ち、本番では有効にしない（仮の扱い。DOC-073）。
 - 大阪に切り替えた後、写していない置き場（ファイル、クロールの結果）を指す行が残る。`files` は `lost`、`crawl_results.s3_key` は NULL にする。切り替えの手順に、この直しを入れる。
-- 保全の写し（S3）を大阪にも置くか。保全する物の置き場所は決まっているが、写しの数は書かれていない。案件が始まる前に決める。
+- 保全の写し（S3）は、大阪にも置く（2026-12-23 に決めた。DOC-074）。保全の範囲と期間は L9 の確認待ち。
 - `vault-prod` の監査の行は、`api` が PrivateLink で読みに行って写す形で書いた。`secret-vault` の口に、読むだけの操作を 1 つ足すことになる。E7-S1 で形を決める。
 - `robots_cache.rules` は最大で 1 万行になる。大きさの分布を測り、S3 に移すかを決める。
 
@@ -431,7 +431,7 @@ sequenceDiagram
 | # | 場所 | 食い違い | 扱い |
 | --- | --- | --- | --- |
 | G1 | [metering-and-billing.md](metering-and-billing.md) の 12 節の `tenant_slots` | `used <= cap` の制約があると、契約の減（[ADR-0086](../decisions/0086-price-structure-hours-and-contracted-concurrency.md)）を書けない時がある | N6 のとおり、文書を直した |
-| G2 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節 | RLS の外に置く表の一覧に、ホスト、リリース、見張り、`users` などがなかった | 一覧に足した。セキュリティの承認が要る |
+| G2 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節 | RLS の外に置く表の一覧に、ホスト、リリース、見張り、`users` などがなかった | 一覧に足した。`price_book` も抜けていたので足した。承認まで表を増やさない（仮の扱い）。セキュリティの確認待ち（DOC-072） |
 | G3 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節の「送り先ごとの合計」 | 「合計の行にはテナントの ID を持たない」とあるが、`tenant_destination_hourly` はテナントとホストの組で数える（[abuse-and-legal.md](abuse-and-legal.md)、L6） | 「持つ」に直した。ログの扱いは L6 の確認待ち |
 | G4 | [ADR-0003](../decisions/0003-single-use-vms-and-warm-pool.md) の「台帳に `destroyed` を書く」 | `sessions.status` に `destroyed` はない | `closed` に揃えた |
 | G5 | [ADR-0085](../decisions/0085-usage-close-reconciliation-and-corrections.md) の `daily_closed`・`month_closed` | `usage_periods` は、`period_kind` と `status` の組で表す | 名前だけを揃えた |

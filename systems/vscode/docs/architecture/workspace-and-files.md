@@ -112,7 +112,7 @@ flowchart LR
 | `ready` | プロセスの終了 | `restarting` | 同上 |
 | `lost` | つながり、`host_epoch` が同じ | `ready` | 続きの番号から送り直す |
 | `lost` | つながり、`host_epoch` が違う | `resync` | — |
-| `restarting` | 起動し直した（待ちは DT-WB-003 の 0・1・4 秒） | `resync` | — |
+| `restarting` | 起動し直した（待ちは [workbench-and-settings.md](workbench-and-settings.md) の DT-WB-003） | `resync` | — |
 | `restarting` | 10 分に 5 回落ちた | `failed` | 「もう一度」のボタン |
 | `resync` | 購読を作り直し、文書を比べ終えた | `ready` | 帯を消す |
 

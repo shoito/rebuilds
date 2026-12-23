@@ -7,7 +7,7 @@ date: 2026-12-21
 
 ## Context
 
-`tunnel-gw` は、クライアントの HTTP/3・HTTP/2 の流れ、明示のプロキシの CONNECT、PAC の入口を終端し、端末の証明書やプロキシの認証からテナントと利用者を決める（[ADR-0003](0003-steering-tunnel-and-pop-selection.md)、[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)、[ADR-0012](0012-identity-federation-and-user-binding.md)）。`inline-proxy` は、その流れの中身（利用者の TCP の接続 1 本分）を受けて、TLS の判断、HTTP、判定、検査を行う（[ADR-0002](0002-data-plane-proxy-in-rust.md)）。
+`tunnel-gw` は、クライアントの HTTP/3・HTTP/2 の流れ、明示のプロキシの CONNECT、PAC の入口を終端し、端末の証明書、明示のプロキシの名前と Cookie、事務所の送り元の IP からテナントと利用者を決める（[ADR-0003](0003-steering-tunnel-and-pop-selection.md)、[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)、[ADR-0012](0012-identity-federation-and-user-binding.md)）。`inline-proxy` は、その流れの中身（利用者の TCP の接続 1 本分）を受けて、TLS の判断、HTTP、判定、検査を行う（[ADR-0002](0002-data-plane-proxy-in-rust.md)）。
 
 2 つは別のサービスである（[ADR-0001](0001-platform-and-stack.md) の 5 つの Rust のサービス）。決める必要があるのは、`tunnel-gw` が決めたテナント・利用者・端末・元の送り先を、どの形で `inline-proxy` に渡すかである。
 

@@ -298,7 +298,7 @@ sequenceDiagram
 - 経路の機器が、resilient hashing と、IP とポートの範囲での振り分けを両方できるか（`pop-hardware-baseline`。**未検証**）。
 - 外の洗浄のサービスの選定と、洗浄の場所が日本の外になる場合の扱い。
 - IPv6 の入口と送り出しを S1 で持つか。
-- `inline-proxy` から 2 つの `pop-keyservice` への振り分けを、`(tenant_id, 名前)` のハッシュにするか（2 段目のキャッシュの重複を避ける。tls-interception の領域へ。[capacity.md](capacity.md) の 5.2 節）。
+- `inline-proxy` から 2 つの `pop-keyservice` への振り分け → `(tenant_id, SAN の組のハッシュ)` のハッシュで確定した（2026-12-23。DOC-049。[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md)、[capacity.md](capacity.md) の 5.2 節）。
 
 ### 未決の問い（intent へ）
 

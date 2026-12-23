@@ -29,7 +29,7 @@
 | [device-stores.md](data-model/device-stores.md) | 端末の手元とメモリ | — |
 | [stores.md](data-model/stores.md) | Aurora の外の置き場と、**盗まれた時に渡るもの** | — |
 
-`prod` の Aurora の表は 63。ほかに、`client-release` の 2 つ、`watch` の 1 つ、置き場の決まっていない台帳の 3 つがある。
+`prod` の Aurora の表は 63。ほかに、`client-release` の 2 つ、`watch` の 1 つ、`security` の台帳の 3 つがある。
 
 ## 2. 置き場所
 
@@ -40,6 +40,7 @@
 | `narrowing_journal`（DynamoDB） | `prod` | 正本ではない。やり直しのための控え | DB が無事なら困らない |
 | 日次の写し | `backup` | 写し | 作り直す |
 | 監査のセグメント（S3） | `log-archive` | 90 日より前の監査の正本 | 戻らない |
+| 開示の求め、期限つきの権限、弱点の報告の台帳 | `security`。変更は `log-archive` に写す | 正本 | `log-archive` の写しから作り直す |
 | 公開の記録 | `client-release` と、外の Rekor | 正本 | 外の写しと比べて戻す |
 | 計測と照合 | `watch` | 正本 | 検知が止まる |
 | 端末の手元 | 利用者の端末 | 写し。**ただし、未送信の列だけは正本** | 未送信の変更を失う |
@@ -186,7 +187,7 @@
 | `org_recovery_requests` | org-api | O | — | — | 終わって 1 年 | 数千 |
 | `work_handover_requests` | org-api | O | — | — | 終わって 1 年 | 数千 |
 | `org_audit_events` | 3 つの API | O | — | 日 | 90 日。後は S3 | 1 億 3,500 万 |
-| `org_audit_segments` | worker | O | — | 日 | 90 日。後は S3 | 最大 約 5,400 万 |
+| `org_audit_segments` | worker | O | — | 日 | 90 日。後は S3 | 約 1,080 万 |
 | `vault_delivery_marks` | sync-api | O | — | — | 抜けて 1 年 | 約 75 万 |
 | `support_cases` | org-api（運用者の口） | S | — | — | 閉じて 1 年 | 数千 |
 | `support_actions` | org-api（運用者の口） | S | — | — | 閉じて 1 年 | 数万 |
@@ -398,22 +399,22 @@ sequenceDiagram
 | capacity.md の合計 | 約 125 GB |
 | 項目の包みを別の行にした分（3,810 万 × 約 124 バイト） | 約 4.7 GB |
 | 目録の組の、行の見出しと索引（2,900 万 × 約 120 バイト） | 約 3.5 GB |
-| 監査のセグメント（最大で 5,400 万 × 約 250 バイト） | 最大 約 13.5 GB |
+| 監査のセグメント（約 1,080 万 × 約 250 バイト） | 約 2.7 GB |
 | そのほかの表 | 約 1〜2 GB |
-| 合計 | **約 150 GB** |
+| 合計 | **約 140 GB** |
 
 - 行の見出しと索引の大きさは計算の値で、測っていない。`manifest-poc` で確かめる。
-- 増える分の半分は、監査のセグメントを 1 分ごとに切ることから来る（9 節の G8）。
+- 監査のセグメントは、5 分ごと（12 万個/日 × 90 日）で数えた。動く時間を 1 日 300 分と置いた値で、出来事が一日じゅうに散れば、最大 57.6 万個/日（2,000 組織 × 288）になりうる（9 節の G8）。
 
 ## 9. この工程で決めなかったこと
 
 | # | 項目 | 今の扱い | 決める人 |
 | --- | --- | --- | --- |
 | G1 | サーバーがコレクションの種類（`shared`・`work`・`admin`・`settings`）を知る | 席、引き継ぎ、回復の手順に要るので持つ。DB を盗んだ者に「どれが管理用か」が分かる。ADR-0002 の表に書いた | 暗号の担当 |
-| G2 | `login-keyservice` の、途中の状態を封じる鍵が、鍵の台帳（[security.md](security.md) の表 KEY）にない。KMS の復号の見張りの数（タスク × 鍵の数）も変わる | 置き方を E3 で決め、台帳に足す | 暗号の担当、Ops |
-| G3 | `authority_requests`・`privileged_access_grants`・`vulnerability_reports` の置き場 | `prod` の DB に置かないことだけを決めた | Ops、法務 |
+| G2 | `login-keyservice` の、途中の状態を封じる鍵が、鍵の台帳（[security.md](security.md) の表 KEY）にない。KMS の復号の見張りの数（タスク × 鍵の数）も変わる | 仮の扱い（2026-12-23）：起動の時だけ開く鍵として台帳に足し、見張りの式を「タスクの数 × そのタスクが開く鍵の数」に揃えた（DOC-079） | 暗号の担当（CR-11）、Ops |
+| G3 | `authority_requests`・`privileged_access_grants`・`vulnerability_reports` の置き場 | 3 つとも `security` のアカウントに置く（2026-12-23 に決めた。DOC-081）。[stores.md](data-model/stores.md) の 2 節 | 決定。`authority_requests` を見てよい人と保持は、法務の確認待ち（L4） |
 | G4 | アカウントの削除に、取り消せる待ちを置くか | 置かない（ADR-0073） | PM |
 | G5 | 保全の印の後に利用者が書き換えた項目の、前の中身を残すか | 残らない | 法務（L4） |
 | G6 | 契約、請求先、開示の求めの保持の期間 | 消さずに置く | 法務、税務（L4、L11） |
 | G7 | `manifest_buckets` を 1 行ずつ置くか、まとめるか | 1 行ずつ | `manifest-poc` |
-| G8 | 監査のセグメントの間隔。1 分では、1 つに平均 2〜3 件しか入らない | [ADR-0064](../decisions/0064-audit-event-shape-and-delivery-ranges.md) のとおり 1 分 | Dev、Ops |
+| G8 | 監査のセグメントの間隔。1 分では、1 つに平均 2〜3 件しか入らない | 5 分にし、1,000 件で早く閉じる（2026-12-23 に決めた。DOC-082。[ADR-0064](../decisions/0064-audit-event-shape-and-delivery-ranges.md)） | 決定 |

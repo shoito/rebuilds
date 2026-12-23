@@ -18,7 +18,7 @@
 | [review.md](data-model/review.md) | 決定と署名、指針、例、二重の審査、異議 | 11 |
 | [signing.md](data-model/signing.md) | 証明書、署名の記録、名簿 | 3 |
 | [distribution-and-device.md](data-model/distribution-and-device.md) | バリアント、目録、詰め合わせ、段階のリリース。端末の手元の状態 | 7 |
-| [enforcement.md](data-model/enforcement.md) | 案件、措置、承認、停止の一覧、届いた数 | 9 |
+| [enforcement.md](data-model/enforcement.md) | 案件、措置、承認、停止の一覧、届いた数 | 10 |
 | [purchases-and-entitlements.md](data-model/purchases-and-entitlements.md) | 注文、試行、取引、権利、`commerce` の写し | 13 |
 | [subscriptions.md](data-model/subscriptions.md) | 契約、期間、変更、止める印 | 8 |
 | [refunds-and-notifications.md](data-model/refunds-and-notifications.md) | 返金、チャージバック、開発者への通知 | 8 |
@@ -29,7 +29,7 @@
 | [search-and-ratings.md](data-model/search-and-ratings.md) | 検索、ランキング、評価、不正の対策 | 18 |
 | [security-and-operations.md](data-model/security-and-operations.md) | 監査、権限、照合、保全、outbox。クラスタの外の置き場所 | 8 |
 
-合計：Aurora の物理の表は 178（`catalog` 98、`commerce` 45、`ledger` 35）。3 つのクラスタに同じ形で置く 4 表は、それぞれに数えた。ほかに `signing-prod` 2、`security` 2、届いた数の置き場 1。
+合計：Aurora の物理の表は 179（`catalog` 99、`commerce` 45、`ledger` 35）。3 つのクラスタに同じ形で置く 4 表は、それぞれに数えた。ほかに `signing-prod` 2、`security` 2、届いた数の置き場 1。
 
 ## 2. 置き場所
 
@@ -38,12 +38,12 @@
 | Aurora `catalog`（`prod`） | 開発者、アプリ、審査、措置、配信、検索、評価、価格 | 領域のサービス。表ごとに 1 つ（3.1 節） | Global Database の二次。遅れの強制なし。停止の一覧は、配った一覧から戻す |
 | Aurora `commerce`（`prod`） | アカウント、注文、権利、定期購入、返金、家族、通知 | `commerce-service` だけ | 同上。遅れ 20 秒で呼び出す。失った注文は提供者の一覧と端末の証明から戻す |
 | Aurora `ledger`（`prod`） | 仕訳、残高、料率と税、締め、支払い、別の道の報告（`partner_data`） | `ledger-service` だけ | 同上。`rds.global_db_rpo` を 60 秒に強制 |
-| `signing-prod` のアカウント | `signing_ledger`、`signer_registry`、中間の鍵（HSM） | `signing-service` だけ | 記録は両方の地域の S3 に写す。器は 9 節 |
+| `signing-prod` のアカウント | `signing_ledger`、`signer_registry`、中間の鍵（HSM） | `signing-service` だけ | 専用の小さな Aurora PostgreSQL（`prod` と共有しない）。Global Database の二次を大阪に置き、1 分ごとに両方の地域の消せない S3 に写す |
 | `security` のアカウント | 照合の実行と差 | `security-reconciler` だけ。`prod` から書けない | S3 に写す |
 | `log-archive` のアカウント（S3、Object Lock） | 監査ログ、署名の記録、CloudTrail、古い仕訳 | 追記の役割だけ | 両方の地域 |
 | `analysis-prod`・`dynamic-analysis` の S3 | 元の束、作り直したファイル、所見の根拠、録画 | `package-processor`、動的な検査 | 元の束だけを写す |
 | `prod` の S3 と CDN 2 社 | 目録、詰め合わせ、停止の一覧、信頼の束、認可の一覧、画像 | 署名のあるものは `signing-service` | 両方の地域に書いてから公開する |
-| 届いた数の置き場（`stop_reach`） | 端末の乱数と、一覧の連番 | `storefront-api` | 持たない。失えば数え直す |
+| 届いた数の置き場（`stop_reach`）。検索用と分けた専用の Valkey | 端末の乱数と、一覧の連番 | `storefront-api` | 持たない。失えば数え直す。割合は 1 時間ごとに `catalog` の `stop_reach_hourly` に残す |
 | OpenSearch、Valkey | 検索の索引、店に出してよいかの印 | `search-indexer`、措置の処理 | `catalog` から作り直す |
 | SNS・SQS | outbox の出来事 | relay | 送り直す |
 | AppConfig と Git | `release.*`・`ops.*`・`legal.*`、データの区分の表 | 承認の付いた変更 | 両方の地域 |
@@ -86,7 +86,7 @@
 | `subscription_groups` | `developer-portal` | public | 約 1 万行 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
 | `submissions` | `developer-portal` | submission | 1,000 行/日 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
 | `remote_behaviors` | `developer-portal` | submission | 1 提出に平均 3 行、200 行まで | `submissions` と同じ | [apps-and-submissions](data-model/apps-and-submissions.md) |
-| `releases` | `developer-portal` | public | 約 5 万行 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
+| `releases` | `developer-portal` | business | 約 5 万行 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
 | `change_class_versions` | `developer-portal` | public | 年に数行 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
 | `analysis_runs` | `review-service`（取り込み） | submission | 約 3,700 行/日（提出 1,000 × 静的・動的と、見直し 1,686 本） | 消さない | [analysis](data-model/analysis.md) |
 | `findings` | `review-service`（取り込み） | submission | 約 18 万行/日（1 回に 50 項目と置く） | 消さない | [analysis](data-model/analysis.md) |
@@ -112,8 +112,8 @@
 | `manifests` | `review-service`（取り込み） | public | 約 1.2 万行/日と、鍵の交換のときの 60 万 | 取り下げの後 1 年 | [distribution-and-device](data-model/distribution-and-device.md) |
 | `packs` | `review-service`（取り込み） | submission | 約 600 万行 | 参照がなくなって 30 日。S3 のバージョンでさらに 30 日 | [distribution-and-device](data-model/distribution-and-device.md) |
 | `manifest_packs` | `review-service`（取り込み） | submission | 約 6,000 万行（目録 60 万 × 約 100） | 目録と同じ | [distribution-and-device](data-model/distribution-and-device.md) |
-| `rollouts` | `developer-portal` | public | 約 1,000 行/日 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
-| `rollout_events` | `developer-portal` | public | 約 5,000 行/日 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
+| `rollouts` | `developer-portal` | business | 約 1,000 行/日 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
+| `rollout_events` | `developer-portal` | business | 約 5,000 行/日 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
 | `device_contract_versions` | `developer-portal` | public | 年に 1〜2 行 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
 | `enforcement_cases` | `enforcement-service` | linkage | 約 300 行/月（想定） | 消さない。束は閉じてから 3 年 | [enforcement](data-model/enforcement.md) |
 | `enforcement_actions` | `enforcement-service` | submission | 約 600 行/月 | 消さない | [enforcement](data-model/enforcement.md) |
@@ -123,8 +123,9 @@
 | `stoplist_publications` | `enforcement-service` | public | 年に約 1,000 行 | 消さない | [enforcement](data-model/enforcement.md) |
 | `enforcement_notices` | `enforcement-service` | submission | 約 2,000 行/月 | 消さない | [enforcement](data-model/enforcement.md) |
 | `app_impact_stats` | `enforcement-service` | telemetry | 約 20 万行 | 35 日 | [enforcement](data-model/enforcement.md) |
+| `stop_reach_hourly` | `enforcement-service` | telemetry | 24 行/日 × 見ている連番の数 | 13 か月（案） | [enforcement](data-model/enforcement.md) |
 | `price_points` | `developer-portal` | public | 国ごとに 約 300 行（日本は 276 段） | 消さない | [pricing-and-ledger](data-model/pricing-and-ledger.md) |
-| `price_schedules` | `developer-portal` | public | 約 30 万行 × 国。S1 は日本だけ | 消さない | [pricing-and-ledger](data-model/pricing-and-ledger.md) |
+| `price_schedules` | `developer-portal` | business・public | 約 30 万行 × 国。S1 は日本だけ | 消さない | [pricing-and-ledger](data-model/pricing-and-ledger.md) |
 | `distribution_targets` | `review-service` | submission | 1 提出に平均 1.2 行 | 提出と同じ | [openness-and-compliance](data-model/openness-and-compliance.md) |
 | `alternative_stores` | `review-service` | public | 数十行 | 消さない | [openness-and-compliance](data-model/openness-and-compliance.md) |
 | `alternative_store_events` | `review-service` | audit | 年に数十行 | 消さない | [openness-and-compliance](data-model/openness-and-compliance.md) |
@@ -172,7 +173,7 @@
 | `app_account_refs` | `commerce-service` | linkage | 約 1 億行 | 退会まで | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
 | `entitlement_proofs` | `commerce-service` | linkage | 約 5,000 万行（端末 1 台に買い物のあるアプリ 5 つ） | 90 日使われなければ消す（想定） | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
 | `product_copies` | `commerce-service` | public | 約 30 万行 | 元と同じ | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
-| `price_copies` | `commerce-service` | public | 約 30 万行 × 改訂 | 元と同じ | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
+| `price_copies` | `commerce-service` | business・public | 約 30 万行 × 改訂 | 元と同じ | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
 | `app_sale_copies` | `commerce-service` | public | 約 5 万行 | 元と同じ | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
 | `app_ownership_copies` | `commerce-service` | public | 約 6 万行 | 消さない | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
 | `money_rule_copies` | `commerce-service` | public | 約 10 万行 | 元と同じ | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
@@ -247,7 +248,7 @@
 | `audit_events` | 操作をしたサービス | audit | 約 10 万行/月（3 つの合計。想定） | 7 年。`log-archive` へ 1 分ごとに写す | [security-and-operations](data-model/security-and-operations.md) |
 | `audit_heads` | 操作をしたサービス | audit | クラスタに 1 行 | 最新 | [security-and-operations](data-model/security-and-operations.md) |
 | `legal_holds` | 操作をしたサービス | audit | 数百行（想定） | 外してから 7 年 | [security-and-operations](data-model/security-and-operations.md) |
-| `outbox` | 操作をしたサービス | — | 最大 約 1,000 行/秒（`commerce`） | 送ってから 7 日 | [security-and-operations](data-model/security-and-operations.md) |
+| `outbox` | 操作をしたサービス | 中身による | 最大 約 1,000 行/秒（`commerce`） | 送ってから 7 日 | [security-and-operations](data-model/security-and-operations.md) |
 
 **Aurora の外**
 
@@ -310,12 +311,12 @@
 
 ### 3.5 データの区分と暗号化
 
-区分は [security-and-operations.md](security-and-operations.md) の 4.6 節の 9 つ。目録の「区分」の列は、表の中のいちばん重いものを先に書く。
+区分は [security-and-operations.md](security-and-operations.md) の 4.6 節の 10。目録の「区分」の列は、表の中のいちばん重いものを先に書く。
 
 - `secret`・`vault` の列は、アプリの側で AES-256-GCM の鍵で暗号化する。列の名前は `_enc` で終わる。鍵は KMS の `vault` の鍵で包み、アカウントか開発者ごとに分ける。
 - 照らすための値は HMAC にし、`_hash` で終わる名前にする。鍵のバージョンを持つ。
 - `linkage`（人とアプリの組）を置く表は、購入と権利、評価、番号を隠した不正の出来事、案件の 4 つの種類だけ。ほかの表に `account_id` と `app_id` を並べると CI で落とす。
-- 9 つの区分に、開発者の業務の設定（段階のリリース、役割など）に当たるものがない。ここでは近い区分を当てた（10 節の G3）。
+- 開発者の業務の設定（公開前の価格、段階のリリースなど）は `business` である。outbox は、運ぶ中身のいちばん重い区分を引き継ぐ。`topic` ごとに `data_class_registry` に登録する（ADR-0099）。
 
 ### 3.6 時刻
 
@@ -535,8 +536,7 @@ N1〜N8 は [design-log.md](design-log.md) の「次の工程で名前と正本�
 
 ## 9. 持ち越し
 
-- `signing-prod` の記録と名簿の**器**（DB の種類）と、大阪での持ち方。追記だけ、連番に欠けがない、両方の地域から読める、の 3 つを満たすものを選ぶ。`signing-and-keys` の領域。
-- `stop_reach` の器。1,000 万行の上書きと、公開の直後の 約 3.3 万件/秒を受ける。CDN の記録から作る形も比べる。`enforcement` の領域。
+- `signing-prod` の Aurora と `stop_reach` の Valkey の大きさと費用。器は 2026-12-23 に決めた（2 節。DOC-066）。`stop_reach` が 約 3.3 万件/秒の上書きを受けられるかは、`stop-propagation-poc` で測る（**未検証**）。
 - 買い手と開発者の**サインイン**（パスキー、セッション、復旧）を設計する領域がない。`portal_users.passkeys` は、置き場所だけを仮に示した。
 - 運用者の画面の API の、コンテナの名前と置き場所。[README.md](README.md) の 1.2 節の表にない。
 - 想定で置いた保持：`purchase_intents` 90 日、`usage_tickets` 60 日、`recheck_selections` 3 年、`chart_runs` 13 か月、`families` 1 年、`entitlement_proofs` 90 日。法務の結論の後に `legal.retention` へ入れる。
@@ -545,7 +545,7 @@ N1〜N8 は [design-log.md](design-log.md) の「次の工程で名前と正本�
 
 | # | 食い違い | この文書での扱い |
 | --- | --- | --- |
-| G1 | [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md) は、署名の前に必ず `signing_ledger` に書くとするが、署名してよい条件の表に、領収と権利の証明の行がない。最大 約 350 件/秒で、ほかの署名の 1,000 倍を超える | 表に入れず、`purpose` の値にも置かない。決定を待つ |
+| G1 | [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md) は、署名の前に必ず `signing_ledger` に書くとするが、署名してよい条件の表に、領収と権利の証明の行がない。最大 約 350 件/秒で、ほかの署名の平均の 約 2,300 倍（平均どうしでは 約 150 倍） | 仮の扱い（2026-12-23）：表に入れず、`purpose` の値にも置かない。件数を 1 時間ごとに比べる（ADR-0033）。確認：Dev（セキュリティ）（DOC-064） |
 | G2 | [ADR-0052](../decisions/0052-entitlement-lines-and-folding.md) の `(source_type, source_id, cause_id)` の一意は、アカウントで分けた表では、そのままの形で張れない | `account_id` を足した。`source_id` からアカウントが 1 つに決まるので、意味は変わらない |
-| G3 | [ADR-0099](../decisions/0099-data-classes-and-retention.md) は、すべての表に区分を求めるが、9 つの区分に、開発者の業務の設定や outbox に当たるものがない | 近い区分を当て、`outbox` は「—」とした。区分を足すかの判断を待つ |
+| G3 | [ADR-0099](../decisions/0099-data-classes-and-retention.md) は、すべての表に区分を求めるが、9 つの区分に、開発者の業務の設定や outbox に当たるものがない | 解いた（2026-12-23。DOC-065）。`business` を足し、`outbox` は中身の区分を引き継ぐ |
 | G4 | スキーマの名前が `partner-data`（openness の文書と ADR）だった。引用しない SQL の識別子にできない | `partner_data` に揃えた |

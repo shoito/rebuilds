@@ -5,7 +5,7 @@
 前提となる決定は次のとおり。
 
 - ABI は Linux の AArch64 の一部に合わせる。番号は x8、引数は x0〜x5、戻り値は x0、失敗は `-errno`。表にない番号は `ENOSYS`（[ADR-0005](../decisions/0005-linux-aarch64-syscall-abi-subset.md)）
-- ユーザーのメモリは `UserPtr<T>`・`UserSlice` と `copy_from_user`・`copy_to_user`・`copy_str_from_user` を通してだけ読み書きし、フォルトから `EFAULT` に回復する（[ADR-0011](../decisions/0011-user-memory-access-boundary.md)）
+- ユーザーのメモリは `UserPtr<T>`・`UserSlice` と `copy_from_user`・`copy_to_user`・`copy_str_from_user` を通してだけ読み書きし、番地か権限の誤りのフォルトから `EFAULT` に回復する。メモリ不足は `SIGKILL`（[ADR-0011](../decisions/0011-user-memory-access-boundary.md)）
 - ユーザーの空間は下位の 48 ビット、カーネルは上位。PAN を使える CPU では有効にする（[ADR-0006](../decisions/0006-virtual-memory-layout-and-cow.md)）
 - 4 層の検証（ホスト、VM のシステムコールの試験、適合と差分、ファジング）（[ADR-0010](../decisions/0010-verification-strategy.md)）
 
@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | REQ-SYS-001 | `syscall_table` にない番号、状態が「未実装」の番号は、副作用なしに `-ENOSYS` を返し、番号ごとの回数を記録する | ADR-0005 |
 | REQ-SYS-002 | どのシステムコールも、x0 に 0 以上の値か、-4095〜-1 の `-errno` を返す。内部の印（再開の印など）を x0 に残して EL0 に戻らない | ADR-0005、ADR-0051 |
-| REQ-SYS-003 | ユーザーの番地は `UserPtr`・`UserSlice` を経てだけ読み書きする。範囲の外・写されていない・権限のない番地は `-EFAULT` にし、パニックしない | NFR-005、ADR-0011 |
+| REQ-SYS-003 | ユーザーの番地は `UserPtr`・`UserSlice` を経てだけ読み書きする。範囲の外・写されていない・権限のない番地は `-EFAULT` にし、パニックしない。メモリ不足は `SIGKILL`（DT-MEM-001-10） | NFR-005、ADR-0011 |
 | REQ-SYS-004 | 受け渡しの構造体の大きさと各項目の位置が、Linux の AArch64 の ABI と一致する | ADR-0005、ADR-0052 |
 | REQ-SYS-005 | 旗の引数に、知らないビットや組み合わせの許されない値があれば `-EINVAL` を返し、黙って無視しない（Linux が無視するものは表の注に書いて合わせる） | ADR-0050 |
 | REQ-SYS-006 | 構造体の引数は一度だけカーネルに写してから検査し、使う。検査の後にユーザーのメモリをもう一度読まない | ADR-0011 |
@@ -253,7 +253,7 @@ x1 がスタックの上の端の手前 3 バイト（0x0000_ffff_efff_fffd。�
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
 | 表にない番号、未実装の番号 | 表を引く | `-ENOSYS`。番号ごとの回数を数え、プロセスごとに最初の 1 回だけ記録する | 試験の結果に回数の一覧を添え、どの未実装が呼ばれたかを示す |
-| ユーザーの番地のフォルト（写しの関数の中） | 回復の表 | `-EFAULT`（ADR-0053） | なし（利用者の誤り） |
+| ユーザーの番地のフォルト（写しの関数の中） | 回復の表 | 番地か権限の誤りは `-EFAULT`（ADR-0053）。メモリ不足は `SIGKILL`（[memory.md](memory.md) の DT-MEM-001-10） | なし（利用者の誤り） |
 | ユーザーの番地のフォルト（写しの関数の外） | 回復の表に載っていない | パニック、クラッシュの記録 | カーネルの誤り。[runbooks/kernel-panic-triage.md](../runbooks/kernel-panic-triage.md) |
 | 再開の印がシグナルの検査の後に残った | 戻る直前の検査 | デバッグのビルドはパニック。リリースは `-EINTR` と記録 | 誤りを直す |
 | 構造体の形の食い違い | ADR-0052 の正解の表との照合（CI） | ビルドの試験の失敗 | `abi` の crate を直す |

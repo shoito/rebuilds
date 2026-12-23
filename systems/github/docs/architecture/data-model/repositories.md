@@ -13,7 +13,7 @@ erDiagram
     owners ||--o{ repositories : "owns"
     repository_networks ||--|{ repositories : "groups"
     repositories ||--o{ repositories : "forked to"
-    repositories ||--o{ repository_stats : "has one"
+    repositories ||--|| repository_stats : "has one"
     repositories ||--o{ repository_topics : "tagged"
     repositories ||--o{ repository_collaborators : "grants"
     users ||--o{ repository_collaborators : "granted"

@@ -50,7 +50,7 @@ SLO、上限、リリース、アラートと手順の正本。品質の判定�
 | 待つ時間 | 既定 60 秒、上限 20 分 | [ADR-0004](../decisions/0004-session-lifecycle-drain-and-patching.md) |
 | 寿命 | 6 時間。10 分前と 1 分前に予告 | 同上 |
 | メッセージ | 借り手から 8 MiB、ブラウザから 64 MiB | [ADR-0005](../decisions/0005-cdp-gateway-and-command-allowlist.md) |
-| 引き渡しの期限 | 既定 10 分、上限 60 分 | [ADR-0008](../decisions/0008-live-view-and-control-lock.md) |
+| 引き渡しの期限 | 既定 10 分。指定は 1〜10 分（仮。QA の確認待ち、DOC-070）。延長を足して 60 分まで | [ADR-0008](../decisions/0008-live-view-and-control-lock.md) |
 | ライブビューのリンク | 5 分、1 回 | 同上 |
 | 同時の数（テナントの既定） | 50 | [intent.md](../intent.md) の P16 |
 | クロールの間隔 | ホストごとに 1 秒、同時 1（全テナントの合計） | [ADR-0011](../decisions/0011-crawler-identity-and-politeness.md) |
@@ -63,7 +63,7 @@ SLO、上限、リリース、アラートと手順の正本。品質の判定�
 | 隔離の行き渡り、ホストの証明書 | 5 秒、24 時間 | [ADR-0017](../decisions/0017-host-identity-and-quarantine.md) |
 | 報告が途切れたホスト | 30 秒で貸し出しから外す | [ADR-0027](../decisions/0027-fleet-api-direction-and-host-loss.md) |
 | 緊急の入れ替えで、同時に足す台 | AZ ごとに 2 | [ADR-0094](../decisions/0094-host-replacement-with-surge-and-join-checks.md) |
-| 操作の記録が書けないとき | 5 分か 4 MiB で、自動の書き込みを止める | [ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md) |
+| 操作の記録が書けないとき | 5 分か 4 MiB で、自動の `write` と `secret_read` を止める | [ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md) |
 | ホストの入れ替え | 7 日 | [ADR-0002](../decisions/0002-microvm-isolation-and-threat-model.md) |
 
 ## 3. リリースとロールバック
@@ -117,7 +117,7 @@ SLO、上限、リリース、アラートと手順の正本。品質の判定�
 | `secret-leak.md` | 差し込みの拒否の急増、漏れの疑い、`secret-vault` の停止 | 値を直接渡す道に切り替えない | E7 |
 | `file-scan-backlog.md` | 検査の待ちが 30 分を超える、悪いファイルが見つかる | 検査を飛ばして渡さない | E7 |
 | `control-lock-breach.md` | 人が持つ間に自動の命令が通った、`live-view` の停止 | SEV2。引き渡しを止める | E8 |
-| `recording-failure.md` | 記録が書けない、消し残し、記録に秘密が見つかった | 自動の書き込みが止まる 5 分より前に気づく。記録なしで続ける設定を作らない | E9 |
+| `recording-failure.md` | 記録が書けない、消し残し、記録に秘密が見つかった | 自動の操作（`write` と `secret_read`）が止まる 5 分より前に気づく。保管が止まると、全部のセッションがほぼ同時に止まる。記録なしで続ける設定を作らない | E9 |
 | `approval-surge.md` | 承認の頼みの急増、承認が通らない | どのホストか、同じページか。自動の承認を足さない | E10 |
 | `signing-key-leak.md` | `bot-signer` の鍵、つなぐ札の鍵、API キーの漏れ | 一覧から外し、新しい鍵を足す。外した後も 1 時間は通りうる | E6 |
 | `usage-reconciliation.md` | 締めが `held` になった | ホスト、種類、理由の順に絞る。許しの幅を広げて通さない。打ち消しは 2 人 | E12 |

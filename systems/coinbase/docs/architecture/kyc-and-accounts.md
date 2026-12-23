@@ -129,17 +129,19 @@ stateDiagram-v2
 
 `identity.capabilities(account_id)` が、この表だけで答える。各サービスは結果の真偽だけを見る。
 
-| 条件 | ログイン | 日本円の入金 | 買い（販売所・取引所） | 売り・取り消し | 暗号資産の入金の記帳 | 暗号資産の出金 | 日本円の出金 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `applying`・`verifying`・`review` | ○ | × | × | × | × | × | × |
-| `active`・`verified`・制限なし | ○ | ○ | ○ | ○ | ○ | ○（cooldown の外） | ○（cooldown の外） |
-| `active`・`restricted` | ○ | ○ | × | ○ | ○ | × | ○（本人の名義の口座だけ） |
-| `active`・`frozen` | ○（照会だけ） | ×（着金は記帳し拘束） | × | ×（止める時に未約定を取り消す） | ×（検出と追跡は続ける） | × | × |
-| `closing`・`closed`・`rejected` | × | × | × | × | × | × | × |
+| 条件 | ログイン | 日本円の入金 | 買い（販売所・取引所） | 売り | 取り消し | 暗号資産の入金の記帳 | 暗号資産の出金 | 日本円の出金 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `applying`・`verifying`・`review` | ○ | × | × | × | × | × | × | × |
+| `active`・`verified`・制限なし | ○ | ○ | ○ | ○ | ○ | ○ | ○（cooldown の外） | ○（cooldown の外） |
+| `active`・`restricted`（`trading_suspended` を除く） | ○ | ○ | × | ○ | ○ | ○ | × | ○（本人の名義の口座だけ） |
+| `active`・`restricted`（`trading_suspended` が 1 つでもある） | ○ | ○ | × | × | ○（止める時に板の注文を全部取り消す） | ○ | × | ○（本人の名義の口座だけ） |
+| `active`・`frozen` | ○（照会だけ） | ×（着金は記帳し拘束） | × | × | 止める時に本システムが未約定を取り消す | ×（検出と追跡は続ける） | × | × |
+| `closing`・`closed`・`rejected` | × | × | × | × | × | × | × | × |
 
+- 仮の扱い（2026-12-23）：`trading_suspended`（コンプライアンスの調べの間の取引の停止）は、売りの新しい注文も止め、板の注文を取り消し、本人の取り消しは通す。売りを通すと、調べの間に売り抜けられ、約定は戻せないためである。売りを止めなくてよい場合は `compliance_hold` を使う。確認：法務（L7）・コンプライアンス（DOC-027）。
 - `frozen` に入るとき、`identity` は未約定の注文の取り消しを `order-gateway` に依頼する（[ADR-0004](../decisions/0004-order-entry-holds-and-idempotency.md) の取り消しの入力）。取り消しで戻る拘束は `available` に戻るが、出金も注文もできない。
 - `frozen` の間に届いた日本円の着金は、記帳してから拘束の口座に移す（返却は組戻しの手順。fiat-and-banking の領域）。暗号資産の入金の記帳を止める理由は、制裁の対象の疑いの間に残高に入れないためである（法務の L6）。
-- `restricted` の理由のコードの例：`reverify_due`（再確認の期限切れ）、`suitability_limit`（適合性の上限。4.6 節）、`surveillance_hold`（market-surveillance の措置）、`compliance_hold`。
+- `restricted` の理由のコードの例：`reverify_due`（再確認の期限切れ）、`suitability_limit`（適合性の上限。4.6 節）、`surveillance_hold`（market-surveillance の措置）、`compliance_hold`、`trading_suspended`（売りも止める）。
 - `frozen` の理由のコードの例：`takeover_lock`（本人の「これは私ではない」）、`sanctions_match`、`legal_order`（差押え・凍結の要請。法務の L6・L14）、`deceased`（法務の L14）、`surveillance_suspension`（market-surveillance の取引の停止。[market-surveillance.md](market-surveillance.md) の 5.2 節）。
 
 ### 4.5 制限の反映の速さ

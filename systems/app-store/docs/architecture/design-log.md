@@ -49,6 +49,7 @@
 - PM：P2・P3・P4・P8・P9・P10・P11 の中身を広げ、P13（国内の開発者だけで先に公開するか）と P14（法務の夜間・休日の連絡先）を足した（[intent.md](../intent.md)）。
 - 法務：L1・L5・L6・L7・L8・L9・L11・L13・L14・L15 に、領域で見つけた問いを足した（同上）。
 - Dev・QA・Ops：更新した端末が前へ戻らない限り（[ADR-0005](../decisions/0005-app-build-version-metadata-model.md)、[ADR-0042](../decisions/0042-privileged-install-agent-and-verify-order.md)）、自動の仮の措置の範囲（[ADR-0002](../decisions/0002-stopping-apps-after-release.md)）、`commerce` の RPO を設定で守らないこと（[ADR-0098](../decisions/0098-osaka-recovery-with-stop-path-first.md)）を、統合で揃えた読みとして承認するか。
+  - 結果（2026-12-23）：3 つとも今の形のままと決めた（DOC-058・059・060）。番号を下げる例外は作らない。自動の仮の措置は、完全な一致だけ、A1〜A3、24 時間、起動は止めない。購入の RPO 1 分は目標とし、設定で強制しない。
 - OS の提供者：[README.md](README.md) の 6 節の 4 つの項目。
 
 ### 事実の確認（2026-12-23）
@@ -120,7 +121,7 @@
 
 ## 2026-12-23：データモデル
 
-工程 4 で [data-model.md](data-model.md) と [data-model/](data-model/) の 16 のファイルを作った。Aurora の物理の表 178（`catalog` 98、`commerce` 45、`ledger` 35）と、`signing-prod` の 2 表、`security` の 2 表、停止の届いた数の置き場、端末の手元の 16 種類の状態、S3・検索・設定の置き場所を書いた。どれも Dev（テックリード）の承認を待つ草案である。
+工程 4 で [data-model.md](data-model.md) と [data-model/](data-model/) の 16 のファイルを作った。Aurora の物理の表 179（`catalog` 99、`commerce` 45、`ledger` 35）と、`signing-prod` の 2 表、`security` の 2 表、停止の届いた数の置き場、端末の手元の 16 種類の状態、S3・検索・設定の置き場所を書いた。どれも Dev（テックリード）の承認を待つ草案である。
 
 ### 8 つの項目への答え
 
@@ -154,5 +155,10 @@
 
 ### 持ち越し
 
-- `signing-prod` の記録と `stop_reach` の器、サインインの領域、運用者の画面のコンテナの名前（[data-model.md](data-model.md) の 9 節）。
-- 領収と権利の証明を `signing_ledger` に書くか、データの区分を足すか（同じく 10 節の G1・G3）。
+- サインインの領域、運用者の画面のコンテナの名前（[data-model.md](data-model.md) の 9 節）。
+- 領収と権利の証明を `signing_ledger` に書くか（同じく 10 節の G1）。仮の扱いを ADR-0033 に書いた。確認：Dev（セキュリティ）（DOC-064）。
+
+持ち越しのうち、次の 2 つは 2026-12-23 に決まった。
+
+- データの区分（DOC-065）：`business` を足し、outbox は中身の区分を引き継ぐ（ADR-0099）。
+- 器（DOC-066）：署名の記録と名簿は専用の Aurora PostgreSQL、`stop_reach` は専用の Valkey。`catalog` に `stop_reach_hourly` を足した。ADR-0098 の失う量「0」も直した。

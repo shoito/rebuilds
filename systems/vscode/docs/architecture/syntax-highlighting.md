@@ -234,8 +234,11 @@ TypeScript（TSX を含む）、JavaScript、JSON、HTML、CSS、Markdown、Pyth
 ## 10. 未決の問い（intent へ）
 
 - PM の判断が要る新しい問いはない。
-- **tree-sitter の分類（Dev のテックリード。DOC-055）**：統合で一次の資料を調べ、ADR-0029 の表に足した。Microsoft の所有を示す資料は見つからない。それでも境界の例なので、第三者の部品と認めるかは人が決める。
-- 文法の条件の表示は、既にある L4 に含める。
+- 文法ごとの条件と表示は、既にある L4 に含める（法務の確認待ち）。結論まで E8 の spec を始めない。
+
+### 決まった問い
+
+- **tree-sitter の分類（DOC-055。2026-12-23 に決定）**：第三者の汎用の部品と認め、`SyntaxEngine` の境界で替えられることを条件にする。Microsoft の所有を示す資料は見つからないが、「ない」ことの証明ではない（ADR-0029 の表）。
 
 ## 11. quality.md・runbooks・data-model への項目
 

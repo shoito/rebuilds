@@ -33,7 +33,7 @@ AWS のアカウント、信用の境界、運用者の権限、監査ログ、�
 | NFR-005 | 承認のない署名 0 件。毎日の照合 |
 | NFR-009 | 購入の可用性 月 99.95% |
 | NFR-014 | ストアが全部止まっても、入っているアプリに影響 0 |
-| NFR-016 | 台帳・購入 RPO 1 分・RTO 1 時間、停止の一覧 RTO 30 分、審査 RTO 8 時間 |
+| NFR-016 | 台帳 RPO 1 分（設定で守る）、購入 RPO 1 分（目標。設定では守らない）、どちらも RTO 1 時間、停止の一覧 RTO 30 分、審査 RTO 8 時間 |
 | NFR-018 | 開発者に渡す番号を突き合わせられない |
 
 | ID | 要件 |
@@ -79,7 +79,7 @@ flowchart LR
 ```
 
 - **停止の経路の独立（REQ-OPS-7）**：`enforcement-service` は、`review-service` と別のタスク、別の DB の接続の枠（`catalog` の接続の 10%）、別の待ち行列を持つ。審査の画面の負荷で、停止の承認が待たされない。
-- 停止の経路が使う部品は、`enforcement-service`、`catalog`、`signing-service`、S3、CDN の 5 つだけにする。Valkey、OpenSearch、`commerce`、AppConfig が止まっても動く。
+- 停止の経路が使う部品は、`enforcement-service`、`catalog`、`signing-service`（署名の記録の Aurora を含む）、S3、CDN の 5 つだけにする。Valkey、OpenSearch、`commerce`、AppConfig が止まっても動く。
 
 ### 4.2 脅威
 
@@ -151,7 +151,7 @@ sequenceDiagram
     end
 ```
 
-- 比べるのは、目録と停止の一覧の署名。領収の署名（量が多く、人の承認がない）は、`commerce` の取引の数と 1 時間ごとに比べる。
+- 比べるのは、目録と停止の一覧の署名。領収の署名（量が多く、人の承認がない）は、`commerce` の取引と証明の発行の数と 1 時間ごとに比べる。`signing_ledger` には 1 件ずつ書かない（仮の扱い（2026-12-23）。確認：Dev（セキュリティ）（DOC-064）。案と残る危険は [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md)）。
 - 監査ログの例：「2026-12-01 10:02、運用者 `op_31`、案件 `case_9f2`、操作 `purchase.view`、承認者なし」。アカウントもアプリも書かない（ADR-0096）。
 
 ### 4.5 観測と見張り（ADR-0097）
@@ -184,10 +184,13 @@ SLO の値は [runbooks/README.md](../runbooks/README.md) の 1 節が正本で�
 | `linkage` | 購入、権利、評価、不正の出来事 | `commerce`、`catalog`、S3（番号を隠す） | 出さない | 購入は税と会計の期間、不正の出来事は 13 か月、評価は消されるまで |
 | `subject` | 検索の履歴、年齢の区分、家族 | `catalog`、`commerce` | 出さない | 検索の履歴 90 日、ほかは退会まで |
 | `submission` | 公開前の束、審査の記録、動的な検査の録画 | `analysis-prod`、審査の S3 | ID だけ | 下の表 |
+| `business` | 開発者の業務の設定：公開前の価格と予定、段階のリリース、公開の日時、役割 | `catalog`、`commerce` | ID だけ | 契約の終わりから `legal.retention` |
 | `money` | 注文の額、仕訳、支払い | `commerce`、`ledger` | ID と額 | `legal.retention` |
 | `audit` | 運用者の操作、署名の記録 | `log-archive` | — | 7 年 |
 | `telemetry` | ログ、メトリクス、CDN の記録 | CloudWatch、S3 | — | ログ 30 日と S3 で 1 年、CDN の記録 7 日、異常な終了 90 日 |
 | `public` | 掲載情報、公開したレビュー、目録 | どこでも | 出してよい | 公開の間と 1 年 |
+
+- outbox は独立の区分を持たず、運ぶ中身のいちばん重い区分を引き継ぐ。`topic` ごとに登録する（ADR-0099）。
 
 **開発者の元の束の保持**（[ADR-0040](../decisions/0040-pack-retention-and-sweep.md) からの求め）：
 
@@ -198,7 +201,7 @@ SLO の値は [runbooks/README.md](../runbooks/README.md) の 1 節が正本で�
 | A4〜A6 で止めたビルドの束 | 証拠として、案件が閉じてから 3 年 |
 | 審査の決定の行（束のハッシュを含む） | 消さない |
 
-- `reach_token` の記録（`stop_reach`）は、アカウント・アプリの列を持たせず、`catalog` と別の置き場所に 35 日だけ置く（ADR-0048）。
+- `reach_token` の記録（`stop_reach`）は、アカウント・アプリの列を持たせず、`catalog` と別の専用の Valkey に 35 日だけ置く（ADR-0048）。
 - KMS と HSM の使用の記録（CloudTrail）は、東京と大阪の両方から `log-archive` の消せない S3 へ写し、`audit` の期間を当てる。
 - 保全の印（案件、公的機関の求め、争い）の付いた行は消さない。
 - 端末の手元に、取得と更新の記録を 7 日分だけ置く。問い合わせの時に、本人が見て送る。

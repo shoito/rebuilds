@@ -122,7 +122,7 @@ K5 は、端末の匿名の集計と、サーバーから見える数だけで�
 
 | # | 問い | 推奨 | 置き場所 |
 | --- | --- | --- | --- |
-| P1 | 組織の回復で、個人の保管庫を対象から外すか（本家は利用者の鍵を戻せる） | 外す。仕事用のコレクションを分ける。抜けた人の仕事用は、2 人の承認と本人への知らせで、名指しの 1 人に渡せるようにする。渡すまで、期限で勝手に消さない | [ADR-0006](decisions/0006-recovery-without-operator-access.md)、[recovery.md](architecture/recovery.md) の 4.6 節 |
+| P1 | 組織の回復で、個人の保管庫を対象から外すか（本家は利用者の鍵を戻せる） | 外す。仕事用のコレクションを分ける。抜けた人の仕事用は、2 人の承認と本人への知らせで、名指しの 1 人に渡せるようにする。渡すまで、期限で勝手に消さない。判断まで、引き継ぎの実行は出さない（DOC-075） | [ADR-0006](decisions/0006-recovery-without-operator-access.md)、[recovery.md](architecture/recovery.md) の 4.6 節 |
 | P10 | 監査の保持の期間 | 既定 1 年、最長 7 年。量の見込みは 90 日で約 41 GB、1 年で約 164 GB（1 人 1 日 30 件の仮定）。90 日より古いものは S3 に置く | [ADR-0012](decisions/0012-organization-admin-and-audit.md)、[capacity.md](architecture/capacity.md) の 7.1 節 |
 | P12 | サイトの TOTP の種を、パスワードと同じ保管庫に入れてよいか | 許す。2 つの要素が 1 か所になることを説明する | [web-client-and-extension.md](architecture/web-client-and-extension.md) |
 | P16 | クライアントのソースを公開するか | 公開を推す。再現できるビルドを外から確かめるのに要る。公開しないと、公開の記録に書いたコミットも外から確かめられない | [ADR-0009](decisions/0009-client-integrity-and-distribution.md) |

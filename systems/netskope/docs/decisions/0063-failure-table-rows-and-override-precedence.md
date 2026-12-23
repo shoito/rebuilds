@@ -59,6 +59,8 @@ ADR-0004 にない障害：
 - 他の領域が、自分の部品の障害の行を足すときは、その領域の ADR で値を決め、DT-FAIL-1 に行を足す（tls-interception の失効の情報、identity-and-provisioning の IdP の障害、dlp の索引の読み込みの失敗など）。
 
 > 2026-12-21 の注記：統合で DT-FAIL-1 に F18〜F21（失効の応答、マルウェアの検査のエンジンの片方だけの失敗、`policy-eval` の想定外の誤り、名前の解決の部品の障害）を足し、結果の列挙に `remaining_engine_result`（残りのエンジンの判定で決め、`degraded` を記録する。F19）を足した。4 行とも上書きできない。値の確かめは [availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.2 節にある。
+>
+> 2026-12-23 の注記：F20 は `block` で決めた。F19 は `balanced` と `availability_first` を `remaining_engine_result`、`security_first` の危ない形式（F05 の種類）だけを `block` に決めた。原因に `circuit_open` も含める（DOC-047）。DLP の索引の束が PoP に届いていないときは、行を足さず、`dlp_inline` の原因 `index_pending` として F07・F08 に当てる（DOC-048）。
 
 ### 他の案を選ばなかった理由
 
@@ -78,5 +80,5 @@ ADR-0004 にない障害：
 ## Confirmation
 
 - 表駆動のテスト（DT-FAIL-1、DT-FAIL-2）：行 × 型 × 上書きの全組み合わせを `decide_on_failure` に流し、期待する結果と一致する。期待する値は QA が持つ。
-- 性質（PROP-FAIL-1）：任意の上書きの集合で、結果が 1 つに決まり、上書きできない行の結果は型と上書きで変わらない。`pass_*` の結果には必ず理由のコードがある。
+- 性質（PROP-FAIL-1）：任意の上書きの集合で、結果が 1 つに決まり、上書きできない行の結果は上書きで変わらない（型ごとの値は DT-FAIL-1 のとおり）。`pass_*` の結果には必ず理由のコードがある。
 - lint：`failure-mode` の外で `FailureOutcome` を作らない。

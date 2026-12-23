@@ -31,6 +31,7 @@
    | `fs: previously marked error, run fsck` | 読み出し専用 | 前の起動で食い違いを見つけている。ホストの `fsck` で検査する |
    | `fs: ro-compat feature` | 読み出し専用 | ディスクの形のバージョンを確かめる |
    | `fs: bad journal descriptor` | 再生せず読み出し専用 | ジャーナルの記述のブロックの壊れとして、1 の手順で再現を試みる |
+   | `fs: device has no flush, durability not guaranteed` | 読み出し専用 | ディスクの壊れではない。起動器のディスクの設定と、装置がフラッシュの印を出すかを確かめる（[ADR-0083](../decisions/0083-virtio-blk-flush-and-request-ordering.md)） |
 
 5. ブロックの要求の時間の上限か `IOERR` なら：起動器のディスクの同期の方式（`targets/vz.toml` は `full`）と、ホストのディスクの空きを確かめる（[devices-and-drivers](../architecture/devices-and-drivers.md) の 14 節）。
 

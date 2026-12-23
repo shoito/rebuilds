@@ -84,7 +84,7 @@ flowchart TB
 | `metadata-signer` | 目録の署名の境界。別の AWS アカウント。証拠と人のパスキーを自分で確かめてから署名する（[ADR-0065](../decisions/0065-tuf-roles-and-evidence-based-online-signing.md)） |
 | CDN（CloudFront + S3） | 目録、拡張、アプリの更新の配布 |
 | `telemetry-intake` | 同意した計測の受け口（[ADR-0013](../decisions/0013-telemetry-and-privacy.md)） |
-| `watch` | 外からの見張り。大阪の別のアカウント（[ADR-0084](../decisions/0084-aws-accounts-and-network.md)） |
+| `watch` | 外からの見張りと、段階の配布の判定。大阪の別のアカウント（[ADR-0084](../decisions/0084-aws-accounts-and-network.md)） |
 
 原則は 5 つ。
 
@@ -308,7 +308,7 @@ sequenceDiagram
 | NFR-002 | 拡張の影響 | 毒の拡張を足した時の、打鍵の処理の p99 の悪化 1ms 以内 | 拡張なしと交互に測る | 同上 |
 | NFR-003 | 起動 | 文書 5 つを戻し、打てるまで p95 1.5 秒（OS の起動の直後）、0.7 秒（2 回目） | プロセスの開始から、最初の打鍵が描かれるまで。各 50 回 | `ui-shell-poc` |
 | NFR-004 | メモリと待機 | 1 窓・10 万ファイル・拡張なしで全プロセスの合計 700 MB。拡張 20 個で足す分 600 MB。操作のない時の CPU 平均 1% 以下 | OS の計測。30 分の後 | `ui-shell-poc`、`ext-runtime-poc` |
-| NFR-005 | 失わない | ADR-0008 の表の上限を超える消失 0。黙った上書き 0 | 異常終了の注入 10 万回、競合の表 | `durability-poc` |
+| NFR-005 | 失わない | ADR-0008 の表の上限を超える消失 0（[ADR-0035](../decisions/0035-recovery-log-format-and-base.md) の 1 つの例外を除く）。黙った上書き 0 | 異常終了の注入 10 万回、競合の表 | `durability-poc` |
 | NFR-006 | 大きなファイル | 50 MB の最初の画面 p95 1 秒。512 MB は限定で 3 秒。打鍵は NFR-001 のまま | 合成のファイル | `text-buffer-poc` |
 | NFR-007 | フォルダー全体の検索 | 10 万ファイル・2 GB で、最初の結果 p95 500ms、全部 5 秒（OS のキャッシュなし） | 固定の倉庫と 20 の検索の語 | `large-workspace-poc` |
 | NFR-008 | 拡張の隔離 | 権限の外の操作 0。`extension-host` の異常終了から戻るまで p95 3 秒。その間の編集の停止 0 | 拒否の側の試験、停止の注入 | `ext-runtime-poc` |
@@ -328,7 +328,7 @@ sequenceDiagram
 | 画面 | TypeScript と、CEF の上の DOM。画面の部品は小さな自作のもの | 2 つの OS で同じエンジン。IME と読み上げ（ADR-0004） | 学習のデータが多い。DOM の写しで、画面の違いを文字で確かめられる |
 | 画面と核の間 | `ui-protocol`。Rust の型から TypeScript の型を生成 | 往復を 1 回に保つ | 食い違いが型の誤りになる |
 | 画面の側と実行の側の間 | `exec-protocol`。Protocol Buffers、機能の交渉つき | リモート開発の備え（ADR-0001） | 遅れと切断を注入した模型で試せる |
-| 構文の色 | tree-sitter。文法の字句の処理を WASM で動かす（部品の分類はテックリードの判断待ち。[ADR-0029](../decisions/0029-tree-sitter-provenance-and-engine-boundary.md)） | 変わった所だけ解析できる。文法の誤りが `main` を落とさない | 文法ごとの見本と期待の色を、機械で比べられる |
+| 構文の色 | tree-sitter。文法の字句の処理を WASM で動かす（第三者の部品と認め、替えられる境界で包む。[ADR-0029](../decisions/0029-tree-sitter-provenance-and-engine-boundary.md)） | 変わった所だけ解析できる。文法の誤りが `main` を落とさない | 文法ごとの見本と期待の色を、機械で比べられる |
 | 拡張 | Wasmtime、Component Model、WIT（ADR-0006） | 何も渡さない所から始まる | API の正本が 1 つの型の定義で、差分を機械で検査できる |
 | 検索 | Rust の `ignore`・`regex`・`grep-searcher` などの crate | 第三者の汎用の部品。速く、別のプログラムを起動しない | 結果を素朴な実装と比べられる |
 | Git | 利用者の機械の Git をコマンドで使う | 設定、認証、hook の振る舞いが端末と同じになる。詳細は git の領域 | 同じ操作を端末で再現して調べられる |
@@ -395,10 +395,8 @@ sequenceDiagram
 | EditContext か、隠した textarea か | E4 の前の `ime-a11y-poc` |
 | TypeScript の拡張が実用になるか | E9 の前の `ext-runtime-poc` |
 | AI のコマンドの砂場の作り方（特に macOS） | E16 の前の `agent-sandbox-poc` |
-| tree-sitter を第三者の部品と認めるか | Dev のテックリード。E8 の spec の前（ADR-0029。[open-decisions](../../../../docs/open-decisions.md) の DOC-055） |
-| 最初の全文の写しが終わる前の隙を、「失わない」の例外と認めるか | QA。E6 の spec の前（ADR-0035。DOC-054） |
-| 異常終了の止める条件の形 | QA。E15 の spec の前（ADR-0070。DOC-056） |
-| ビルド B と署名の Mac を置く場所 | Ops。E15 の前（ADR-0086。DOC-057） |
+| tree-sitter の文法ごとの条件 | 法務の確認待ち（L4）。結論まで E8 の spec を始めない（ADR-0029） |
+| ビルド B と署名の Mac を置く場所 | Ops。E15 の前。それまでは ADR-0086 の仮の扱い（[open-decisions](../../../../docs/open-decisions.md) の DOC-057） |
 
 ## 7. 領域の文書
 

@@ -42,7 +42,9 @@ date: 2026-12-19
 - 引き受けるコスト：
   - Virtualization.framework の装置が `FLUSH` を出さなければ、S1 のファイルシステムが書けない。`vz-devicetree-poc` で最初に確かめる。
   - `flush()` が先の書き込みを全部待つので、並行の書き込みが多いと待ちが長い。NFR-007 の計測で確かめる。
-  - [filesystem.md](../architecture/filesystem.md) の 3 節は、`FLUSH` がない場合に「完了を安定とみなすしかない」としていて、この ADR と食い違う。どちらに合わせるかを決める。
+  - 確定のブロックが有効なまま残ったディスクを、読み出し専用の装置で上げるときの扱いは、まだ決めていない（[filesystem.md](../architecture/filesystem.md) の 7.4 節）。
+
+> 2026-12-23 の注記：[filesystem.md](../architecture/filesystem.md) の「書き込みの完了を安定とみなす」をやめ、この ADR に揃えた（DOC-038）。
 
 ## Confirmation
 

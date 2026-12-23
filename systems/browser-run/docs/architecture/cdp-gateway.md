@@ -124,10 +124,10 @@ sequenceDiagram
 
 表は、確かめた定義の 59 領域・682 命令の全部を覆う。読み方は次のとおり。
 
-- 「例外」にない命令は、その行の既定になる。
+- 「例外」にない命令は、その行の既定になる。この読み方は、確かめた 682 命令だけに使う。新しく増えた命令は、既定にせず `block` にする（[ADR-0035](../decisions/0035-cdp-command-table-and-effects.md)）。開発リポジトリの表は、1 命令 1 行に展開して固定する。
 - `get*` のような書き方より、名前を書いた例外が勝つ。
 - 効果の意味は [ADR-0035](../decisions/0035-cdp-command-table-and-effects.md)。「止める」と「本システム」の行に効果はない。
-- 内訳は、通す 533、確かめる 24、本システム 6、止める 119。
+- 内訳は、通す 533、確かめる 24、本システム 6、止める 119。4.3.1 節の仮の扱いは、効果と引数だけを狭めるので、この数は変わらない。
 
 | 領域 | 命令の数 | 既定 | 既定の効果 | 例外 |
 | --- | --- | --- | --- | --- |
@@ -143,10 +143,10 @@ sequenceDiagram
 | `CacheStorage` | 5 | 通す | `write` | 通す・`secret_read`：`request*` |
 | `Cast` | 6 | 止める | — | — |
 | `CrashReportContext` | 1 | 止める | — | — |
-| `DOM` | 57 | 通す | `write` | 通す・`conn`：`enable`、`disable`、`setInspectedNode`、`setNodeStackTracesEnabled`、`discardSearchResults`<br/>通す・`read`：`get*`、`describeNode`、`collectClassNamesFromSubtree`、`performSearch`、`pushNodeByPathToFrontend`、`pushNodesByBackendIdsToFrontend`、`querySelector`、`querySelectorAll`、`requestChildNodes`、`requestNode`、`resolveNode`<br/>確かめる・`write`：`setFileInputFiles`<br/>止める：`getFileInfo` |
+| `DOM` | 57 | 通す | `write` | 通す・`conn`：`enable`、`disable`、`setInspectedNode`、`setNodeStackTracesEnabled`、`discardSearchResults`<br/>通す・`secret_read`（仮）：`getDocument`、`getFlattenedDocument`、`getOuterHTML`、`getAttributes`、`describeNode`、`performSearch`<br/>通す・`read`：`get*`、`collectClassNamesFromSubtree`、`pushNodeByPathToFrontend`、`pushNodesByBackendIdsToFrontend`、`querySelector`、`querySelectorAll`、`requestChildNodes`、`requestNode`、`resolveNode`<br/>確かめる・`write`：`setFileInputFiles`<br/>止める：`getFileInfo` |
 | `DOMDebugger` | 10 | 通す | `write` | 通す・`read`：`getEventListeners` |
 | `DOMSnapshot` | 4 | 通す | `secret_read` | 通す・`conn`：`enable`、`disable` |
-| `DOMStorage` | 6 | 通す | `write` | 通す・`conn`：`enable`、`disable`<br/>通す・`secret_read`：`getDOMStorageItems` |
+| `DOMStorage` | 6 | 通す | `write` | 通す・`conn`：`disable`<br/>通す・`secret_read`：`enable`（仮）、`getDOMStorageItems` |
 | `DeviceAccess` | 4 | 止める | — | — |
 | `DeviceOrientation` | 2 | 通す | `write` | — |
 | `DigitalCredentials` | 1 | 止める | — | — |
@@ -169,7 +169,7 @@ sequenceDiagram
 | `Network` | 35 | 通す | `write` | 通す・`conn`：`disable`、`configureDurableMessages`、`setAttachDebugStack`、`enableReportingApi`、`enableDeviceBoundSessions`<br/>通す・`secret_read`：`enable`、`getAllCookies`、`getCookies`、`getResponseBody`、`getRequestPostData`、`searchInResponseBody`、`streamResourceContent`<br/>通す・`read`：`canClearBrowserCache`、`canClearBrowserCookies`、`canEmulateNetworkConditions`、`getCertificate`、`getSecurityIsolationStatus`、`fetchSchemefulSite`<br/>確かめる・`write`：`setExtraHTTPHeaders`、`setUserAgentOverride`、`loadNetworkResource` |
 | `Overlay` | 31 | 通す | `write` | 通す・`conn`：`enable`、`disable`<br/>通す・`read`：`get*` |
 | `PWA` | 7 | 止める | — | — |
-| `Page` | 68 | 通す | `write` | 通す・`conn`：`enable`、`disable`、`setLifecycleEventsEnabled`<br/>通す・`read`：`get*`、`captureScreenshot`、`captureSnapshot`、`printToPDF`、`searchInResource`<br/>確かめる・`write`：`navigate`、`handleFileChooser`<br/>本システム：`setDownloadBehavior`、`startScreencast`、`stopScreencast`、`screencastFrameAck`、`startScreenRecording`、`stopScreenRecording`<br/>止める：`crash`、`getSpellCheckCustomDictionary`、`setAdBlockingEnabled`、`produceCompilationCache`、`addCompilationCache`、`clearCompilationCache`、`setSPCTransactionMode`、`setRPHRegistrationMode`、`generateTestReport` |
+| `Page` | 68 | 通す | `write` | 通す・`conn`：`enable`、`disable`、`setLifecycleEventsEnabled`<br/>通す・`secret_read`（仮）：`getResourceContent`、`searchInResource`、`captureSnapshot`<br/>通す・`read`：`get*`、`captureScreenshot`、`printToPDF`<br/>確かめる・`write`：`navigate`、`handleFileChooser`<br/>本システム：`setDownloadBehavior`、`startScreencast`、`stopScreencast`、`screencastFrameAck`、`startScreenRecording`、`stopScreenRecording`<br/>止める：`crash`、`getSpellCheckCustomDictionary`、`setAdBlockingEnabled`、`produceCompilationCache`、`addCompilationCache`、`clearCompilationCache`、`setSPCTransactionMode`、`setRPHRegistrationMode`、`generateTestReport` |
 | `Performance` | 4 | 通す | `conn` | 通す・`read`：`getMetrics` |
 | `PerformanceTimeline` | 1 | 通す | `conn` | — |
 | `Preload` | 2 | 通す | `conn` | — |
@@ -205,6 +205,41 @@ sequenceDiagram
 - `Emulation.setAutomationOverride` と `setNavigatorOverrides` は止める。自動の操作であることを隠す道になる（bot 対策を回避しない。[intent.md](../intent.md)）。
 - 通す命令の中にも、Cookie や通信の中身を読めるものがある。表はテナントの境界ではない。ADR-0005 の 3 つの目的（ホストの情報を守る、本システムの設定を守る、使わない機能を閉じる）のためにある。
 
+#### 4.3.1 分類の見直しと、仮の扱い
+
+仮の扱い（2026-12-23）：許す側のうち、危険が大きいと読んだ次の 5 つを、狭い側に倒す。確認：セキュリティと Dev（DOC-071）。命令の定義の説明を読んだだけで、実機では試していない。
+
+| # | 命令 | 心配 | 仮の扱い |
+| --- | --- | --- | --- |
+| 1 | `Network.setExtraHTTPHeaders`、`Fetch.continueRequest` の見出し | `User-Agent` と `Sec-CH-UA*` を上書きすると、名乗りの語を外せる恐れがある | この見出しも断る（4.4 節） |
+| 2 | `Tracing.start` | `perfettoConfig` を渡すと、固定した種類の一覧が使われない | `perfettoConfig` と `traceConfig` を断る（4.4 節） |
+| 3 | `DOMStorage.enable` | イベントが、localStorage の値を運ぶ | `conn` から `secret_read` に |
+| 4 | `DOM` の `getDocument`・`getFlattenedDocument`・`getOuterHTML`・`getAttributes`・`describeNode`・`performSearch` | 隠した欄の値（CSRF の値など）を読める | `read` から `secret_read` に |
+| 5 | `Page` の `getResourceContent`・`searchInResource`・`captureSnapshot` | `Network.getResponseBody` と同じ種類の中身を返す | `read` から `secret_read` に |
+
+- 失うもの：見るだけの接続（`read`）では、DOM とページの中身を取れなくなる。画面の画像は見られる。
+- まだふさいでいないもの：`DOM.requestChildNodes` や `Accessibility` の `get*` からも、似た値が読める恐れがある。下の見直しの順 2 で、人が見る。
+
+次の 3 つは、まだ分類を変えない。人が見て決める。
+
+| # | 命令 | 心配 |
+| --- | --- | --- |
+| 6 | `Runtime`・`Log`・`Console`・`Audits` の `enable`、`Network.enableReportingApi`・`enableDeviceBoundSessions`、`Page.getNavigationHistory`・`getResourceTree` | イベントや答えに、引数や URL の問い合わせの文字列が載る |
+| 7 | `WebAuthn.addVirtualAuthenticator`・`addCredential` | 仮の認証器に鍵を入れられる。「パスキーの鍵は VM に入れない」（[ADR-0061](../decisions/0061-totp-in-vault-and-human-only-factors.md)）と合わない恐れ。使う人が出るまで止める案がある |
+| 8 | `FedCm.selectAccount`・`clickDialogButton`、`Page.setBypassCSP`・`addScriptToEvaluateOnNewDocument`、`Page.reload` の `scriptToEvaluateOnLoad`、`Fetch.fulfillRequest`・`continueWithAuth`、`Network.replayXHR`、`Overlay.setPausedInDebuggerMessage`、`Input.setIgnoreInputEvents` | 効果は `write` で合うが、重い。引き渡しの後に残る、送信を繰り返す、人の画面に偽の文字を出す、など。残す理由を 1 つずつ書く |
+
+見直しの順番と、人が見る範囲は次のとおり。`conn` と `read` は扱いが同じ（4.5 節）なので、この 2 つの取り違えは追わない。
+
+| 順 | 対象 | 見方 |
+| --- | --- | --- |
+| 1 | 「確かめる」24 個の、全部の引数 | 人が全件 |
+| 2 | `read` と `conn` のうち、答えかイベントで中身を返しうる領域：`DOM`、`Page`、`DOMStorage`、`Runtime`、`Log`、`Console`、`Audits`、`Network`、`Storage`、`Debugger`、`CSS`、`Accessibility` | 人が全件。上の 6 を含む |
+| 3 | `write` のうち、上の 7 と 8 | 人が全件 |
+| 4 | 残りの「通す」 | 合成のページでの機械の試験（ADR-0035 の Confirmation）と、人の抜き取り |
+| 5 | 「止める」119 個 | 使えないという求めが出てから |
+
+1〜3 はセキュリティが承認し、4 の試験は Dev が作る。
+
 ### 4.4 引数の規則
 
 | 命令 | 規則 |
@@ -213,13 +248,13 @@ sequenceDiagram
 | `Target.createBrowserContext` | `proxyServer`・`proxyBypassList`・`originsWithUniversalNetworkAccess` があれば断る |
 | `Target.attachToTarget`・`setAutoAttach`・`autoAttachRelated`・`attachToBrowserTarget` | `flatten` は `true` だけ。返る番号を仮の番号にし、接続の持ち物に足す |
 | `Emulation.setUserAgentOverride`・`Network.setUserAgentOverride` | 名乗りの語 `<Brand>Browser` を足し直す。消した値は通らない（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)）。`userAgentMetadata` の銘柄の一覧にも足す |
-| `Network.setExtraHTTPHeaders`、`Fetch.continueRequest` の `headers` | `Signature`・`Signature-Input`・`Signature-Agent`・`<brand>-*` を断る。値は記録しない |
+| `Network.setExtraHTTPHeaders`、`Fetch.continueRequest` の `headers` | `Signature`・`Signature-Input`・`Signature-Agent`・`<brand>-*` を断る。`User-Agent` と `Sec-CH-UA*` も断る（仮。4.3.1 節）。値は記録しない |
 | `Fetch.continueRequest` の `url`、`Fetch.enable` の `patterns` | `url` のスキームは上の行と同じ。送り先の判定は `egress-proxy` がする |
 | `DOM.setFileInputFiles`、`Page.handleFileChooser`、`Input.dispatchDragEvent` の `data.files` | `file:<番号>` だけ。[files.md](files.md) の規則で VM の中の道に直す |
 | `Browser.grantPermissions`・`setPermission` | 許すのは、位置、通知、クリップボードの書き込み、カメラ、マイク。カメラとマイクは、中身のない模型が返る。手元の機器・ローカルの網・ファイルの許可は断る |
 | `Browser.setDownloadBehavior`、`Browser.close` | [ADR-0038](../decisions/0038-commands-that-clients-always-send.md) |
 | `IO.read`・`IO.resolveBlob`・`IO.close` | その接続が受け取った流れの番号だけ。1 回 4 MiB まで |
-| `Tracing.start` | 種類（category）の一覧を固定する。`tracingBackend: system` は断る |
+| `Tracing.start` | 種類（category）の一覧を固定する。`tracingBackend: system` は断る。`perfettoConfig` と `traceConfig` も断る（仮。4.3.1 節） |
 
 - ページの JavaScript は、`Signature` という名前の見出しを自分の `fetch()` に付けられる。中継は、これを止めない。署名の鍵がないので、正しい署名にはならない。
 - `Page.navigate` で禁止したスキームも、ページの中からの移動は、Chromium の規則に任せる。

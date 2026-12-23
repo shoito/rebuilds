@@ -185,11 +185,12 @@ stateDiagram-v2
 | 制限 | 付ける者 | 新しい注文 | 取り消し | 板の注文 |
 | --- | --- | --- | --- | --- |
 | `kyc_incomplete` | identity | 拒む | 通す | なし（確認の前は注文できない） |
-| `trading_suspended` | compliance、surveillance（調べの間） | 拒む | 通す | 全部を取り消す |
+| `trading_suspended` | compliance（調べの間。surveillance は `surveillance_hold`・`surveillance_suspension` を使う） | 拒む | 通す | 全部を取り消す |
 | `takeover_suspected` | identity、security | 拒む | 通す | 全部を取り消す |
 | `frozen` | compliance（制裁の一致、差押え。法務の L6・L14） | 拒む | 通す | 全部を取り消す |
 | `closing` | identity（退会の手続き） | 拒む | 通す | 全部を取り消す |
 
+- 仮の扱い（2026-12-23）：`trading_suspended` は売りの新しい注文も拒む（[kyc-and-accounts.md](kyc-and-accounts.md) の DT-KYC-001 と同じ）。確認：法務（L7）・コンプライアンス（DOC-027）。
 - 制限を付けると、`order-gateway` が板ごとに `AccountBlock`（全部の取り消しを含む）を sequencer に送る。エンジンは解除の `AccountUnblock` まで、その口座の新しい注文を拒む（[matching-engine.md](matching-engine.md) の 4.4 節）。`order-gateway` の検査と、制限を付けた後の入力の間の競りを、エンジンの止めで閉じる。
 - 解除は付けた者の側の承認の手順に従う（`frozen` は作成者と別の人の承認）。解除の後に `AccountUnblock` を送る。
 - 出金・販売所の止めは、それぞれ withdrawals と [brokerage-quotes.md](brokerage-quotes.md) が同じ制限の行を読んで決める。

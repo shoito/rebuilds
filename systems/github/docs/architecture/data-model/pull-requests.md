@@ -10,7 +10,7 @@
 
 ```mermaid
 erDiagram
-    issues ||--o{ pull_requests : "0 or 1"
+    issues ||--o| pull_requests : "0 or 1"
     repositories ||--o{ pull_requests : "base of"
     repositories ||--o{ pull_requests : "head of"
     pull_requests ||--o{ pull_request_reviews : "reviewed"
@@ -20,7 +20,7 @@ erDiagram
     pull_requests ||--o{ review_requests : "requests"
     teams ||--o{ review_requests : "requested"
     pull_requests ||--o{ pull_request_merges : "merged by"
-    pull_requests ||--o{ auto_merge_requests : "0 or 1"
+    pull_requests ||--o| auto_merge_requests : "0 or 1"
     pull_requests ||--o{ pull_request_events : "emits"
     repository_networks ||--o{ pull_request_merge_states : "caches"
 

@@ -41,7 +41,7 @@ Rust の対象の文書は、カーネルを書くときは浮動小数点を使
   - カーネルで浮動小数点を使わないので、例外の入口の保存が軽い（NFR-006）。
 - 引き受けるコスト：
   - Rust のバージョンを上げる PR を定期的に作る必要がある。
-  - `-softfloat` は ADR-0001 の文（`aarch64-unknown-none`）より狭い。ADR-0001 を直すかを決める必要がある。
+  - `-softfloat` は ADR-0001 の文（`aarch64-unknown-none`）より狭い。ADR-0001 に、この対象に絞った旨を注記した（2026-12-23、DOC-035）。
   - 夜ごとに 2 回ビルドする分、CI の時間が増える（[capacity.md](../architecture/capacity.md) の 7.2 節の費用に入れる）。
 
 ## Confirmation

@@ -303,7 +303,7 @@ S1 の一覧。国と相手の名称は、選定と契約の後に確かめて�
 - data-model：
   - `legal_config_values`：鍵、値、有効の期間、承認の記録の番号
   - `legal_config_changes`：前、後、適用した人、時刻
-  - `authority_requests`：案件、受けた時刻、根拠、範囲、判断、知らせの判断（別の DB）
+  - `authority_requests`：案件、受けた時刻、根拠、範囲、判断、知らせの判断（`security` のアカウント）
   - `preservation_holds`：案件、対象、始め、解いた時刻
   - `external_destinations`：台帳。コードと同じ場所に置き、DB には持たない
   - 端末の中：外部への送信ごとの同意（選んだ時刻、台帳のバージョン）

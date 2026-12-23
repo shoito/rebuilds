@@ -150,4 +150,5 @@ erDiagram
 `preapproved_changes`：`version`（主キー）、`targets_sha256`、`targets_body`（割合を 0 にした `targets`）、`approver_credentials`、`approved_at`、`expires_at`（`targets` の期限の 90 日と同じ）、`used_at`。
 
 - `to_percent = 0` のほかの変更は入れられない。`metadata-signer` が、今の `targets` との差を確かめる。
+- 使うように頼めるのは、`watch` の判定の部品と、Ops の 1 人だけである（ADR-0084）。
 - 段階を 1 つ進めるたびに、次の「0 にするだけ」も一緒に承認する。今の `targets` に合わない古いものは使えない。

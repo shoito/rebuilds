@@ -315,7 +315,7 @@ roadmap の E1 の `aws-accounts-and-network`・`bundle-signing-boundary`、E2 �
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| [ADR-0013](../decisions/0013-agent-boundaries.md) の 34 行目は、本番のポリシーの束の署名を「2 人の人の承認でだけ」とし、NFR-003（公開から適用まで p99 60 秒）・[ADR-0006](../decisions/0006-policy-model-and-compilation.md) の 54 行目（`policy-service` の署名の鍵で署名）と読み方が分かれる。テナントのポリシーの束の確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) が決め、この領域はそれに従う | 統合で ADR-0013 と ADR-0006 の文言を ADR-0034 に揃えた（2026-12-21、[design-log.md](design-log.md)）。Dev（テックリード）とセキュリティの承認を待つ |
+| [ADR-0013](../decisions/0013-agent-boundaries.md) の 34 行目は、本番のポリシーの束の署名を「2 人の人の承認でだけ」とし、NFR-003（公開から適用まで p99 60 秒）・[ADR-0006](../decisions/0006-policy-model-and-compilation.md) の 54 行目（`policy-service` の署名の鍵で署名）と読み方が分かれる。テナントのポリシーの束の確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) が決め、この領域はそれに従う | 統合で ADR-0013 と ADR-0006 の文言を ADR-0034 に揃えた（2026-12-21、[design-log.md](design-log.md)）。2026-12-23 に、この読みに決めた（DOC-044） |
 | 予備の VPN の契約の帯域、専用線の単価 | `pop-cost-poc`（E2） |
 | 「後で調べる」の写しの量 | dlp の領域の見積もり |
 | 取り込みの側の追いつきの速さ（MSK、`log-processor`） | event-logs-alerts-and-siem の領域 |

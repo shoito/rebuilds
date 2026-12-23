@@ -333,7 +333,7 @@ sequenceDiagram
 
 ## 7. この工程で決めたこと（2026-12-19）
 
-領域の文書と ADR の間で、形・位置・名前が決まっていなかったところを、推奨の案で決めた。ADR の決定は変えていない。ADR が要る候補は D-7・D-9・D-10 で、Dev（テックリード）の確認を待つ（[design-log.md](design-log.md) への記録は統合の担当が行う）。
+領域の文書と ADR の間で、形・位置・名前が決まっていなかったところを、推奨の案で決めた。ADR の決定は変えていない。ADR が要る候補は D-9・D-10 で（D-7 は 2026-12-23 に ADR-0071 へ注記した）、Dev（テックリード）の確認を待つ（[design-log.md](design-log.md) への記録は統合の担当が行う）。
 
 | # | 決めたこと | 理由 |
 | --- | --- | --- |
@@ -343,12 +343,12 @@ sequenceDiagram
 | D-4 | inode の番号 n の枠は inode の表の n × 256 バイト目で、枠 0 は使わない。使える番号は 1〜`inode_count` − 1 | [filesystem.md](filesystem.md) の 8 節の例（inode 12 は 3072 バイト目）に合わせた |
 | D-5 | inode に `truncate_target`（`u64`、0x80）を足した | ADR-0072 は inode に「目標の大きさ」を持つとするが、[filesystem.md](filesystem.md) の 5.3 節の inode の表に項目がなかった |
 | D-6 | 空きの表のビットは LSB が先。データの空きの表はディスクの全部のブロックを覆い、管理の区画は 1 | 「ブロックの数 / 32768」という大きさの決め方から、全部のブロックを覆うと読んだ |
-| D-7 | 1 つの取引の上限を min(1016, `journal_len` − 2) とし、3/4 と予約の判定もこの値から計算する（**案**） | `mkfs` の下限 256 と電源断の注入の像（ジャーナル 256）では、ADR-0071 の 1016 が入らない。ADR-0071 の確かめが要る |
+| D-7 | 1 つの取引の上限を min(1016, `journal_len` − 2) とし、3/4 と予約の判定もこの値から計算する（2026-12-23 に決めた。DOC-039） | `mkfs` の下限 256 と電源断の注入の像（ジャーナル 256）では、1016 が入らない。ADR-0071 に注記を足した |
 | D-8 | ディレクトリの項目の `kind` は inode の `kind` と同じ値で持ち、`d_type` へは境界の関数で写す | ディスクの値と ABI の値を分ける（ADR-0052 の考え方） |
 | D-9 | `syscall_table` の行に `errnos`（返しうる `errno` の一覧）を入れた（**案**） | [syscalls-and-abi.md](syscalls-and-abi.md) の 16 行目の要約とファジングの判定 3 が使うが、ADR-0050 の項目にない。ADR-0050 の更新が要る |
 | D-10 | `TrapFrame` は名前のある項目だけで 288 バイト（16 バイトの倍数）。2026-12-19 の統合で ADR-0043 の「296 バイト」の誤りを直した | [ADR-0043](../decisions/0043-register-save-and-context-switch.md) |
-| D-11 | CPU の数の上限は食い違いのまま残し、`PerCpu` の数は `MAX_CPUS` 8 にした | [boot-and-platform.md](boot-and-platform.md) は 16（`maxcpus=` 1〜16）、concurrency-and-smp と capacity は `MAX_CPUS` 8 |
-| D-12 | `need_resched` は `PerCpu` に置いた | processes-and-scheduling は `Task`、concurrency-and-smp は `PerCpu` に置いていた。タイマーの割り込みと IPI はコアに来る |
+| D-11 | CPU の数の上限と `PerCpu` の数は `MAX_CPUS` 8 にした（2026-12-23 に [boot-and-platform.md](boot-and-platform.md) も 8 に揃えた。DOC-041） | S1 は 1〜4 コア、S2 は 1〜8 コア。16 は S3 で上げる |
+| D-12 | `need_resched` は `PerCpu` に置いた | 2026-12-23 に全部の文書を `PerCpu` に揃えた（DOC-042）。タイマーの割り込みと IPI はコアに来る |
 | D-13 | 行の多い表（`lock_order`、`syscall_table`、正解の表、数の一覧、`limits`）は、行の正本を元の場所に残し、ここには形だけを書く | 2 か所に書くと食い違う。`lock_order` の置き場所は [concurrency-and-smp.md](concurrency-and-smp.md) の 11 節の問いへの答え |
 | D-14 | `Process` に `name`（16 バイト）と `did_exec` を足した（**案**） | `/proc/<pid>/stat`・クラッシュの記録の `task:` と、`setpgid` の `EACCES` の規則が要るのに、4.1 節の表に置き場所がなかった |
 | D-15 | `AddressSpace` に `brk_start`・`brk_end`・`mmap_hint` を足した（**案**） | `brk` と `mmap` の振る舞い（[memory.md](memory.md) の 4.8 節）に要る値の置き場所がなかった |
@@ -356,21 +356,21 @@ sequenceDiagram
 
 ## 8. 領域の文書との食い違い
 
-見つけた食い違い。ADR の値に合わせれば済むものは 2026-12-19 に直した（[design-log.md](design-log.md)）。設計の判断が要るものは [docs/open-decisions.md](../../../../docs/open-decisions.md) の 4 節（DOC-039〜043）で Dev に回した。
+見つけた食い違い。ADR の値に合わせれば済むものは 2026-12-19 に直した（[design-log.md](design-log.md)）。設計の判断が要るものは [docs/open-decisions.md](../../../../docs/open-decisions.md) の 4 節（DOC-039〜043）で Dev に回し、2026-12-23 に決めた。
 
 | # | 食い違い | 場所 | この data-model の扱い |
 | --- | --- | --- | --- |
 | 1 | `TrapFrame` の大きさ 296 バイトと、項目の和 288 バイト | [ADR-0043](../decisions/0043-register-save-and-context-switch.md) の 24 行目、[processes-and-scheduling.md](processes-and-scheduling.md) の 171 行目 | D-10 | `TrapFrame` は名前のある項目だけで 288 バイト（16 バイトの倍数）。2026-12-19 の統合で ADR-0043 の「296 バイト」の誤りを直した | 解決：288 バイトに直した（ADR-0043）。元の扱い：[ADR-0043](../decisions/0043-register-save-and-context-switch.md) |
 | 2 | `TrapFrame` の項目に `TPIDR_EL0` がない | [syscalls-and-abi.md](syscalls-and-abi.md) の 344 行目（ADR-0043 にはある） | 解決：syscalls-and-abi.md に足した。元の扱い：ADR-0043 に合わせて入れた |
 | 3 | `syscall_table` の行の「返しうる `errno`」 | [syscalls-and-abi.md](syscalls-and-abi.md) の 16 行目、[conformance-and-testing.md](conformance-and-testing.md) の 294 行目にあり、[ADR-0050](../decisions/0050-syscall-table-row-shape.md) の 29 行目と [syscalls-and-abi.md](syscalls-and-abi.md) の 4.2 節（113 行目まで）にない | 解決：ADR-0050 と syscalls-and-abi.md の行の項目に足した。元の扱い：D-9 |
-| 4 | ジャーナル 256 ブロック（`mkfs` の下限、電源断の注入の像）と、1 つの取引 1016 ブロック | [filesystem.md](filesystem.md) の 200 行目、[conformance-and-testing.md](conformance-and-testing.md) の 260 行目、[ADR-0071](../decisions/0071-journal-format-and-commit-protocol.md) の 28・30 行目 | DOC-039。元の扱い：D-7 |
-| 5 | inode の切り詰めの目標の大きさの項目がない | [filesystem.md](filesystem.md) の 237 行目（[ADR-0072](../decisions/0072-orphan-list-and-chunked-truncation.md) の 24 行目は持つとする） | DOC-040。元の扱い：D-5 |
+| 4 | ジャーナル 256 ブロック（`mkfs` の下限、電源断の注入の像）と、1 つの取引 1016 ブロック | [filesystem.md](filesystem.md) の 200 行目、[conformance-and-testing.md](conformance-and-testing.md) の 260 行目、[ADR-0071](../decisions/0071-journal-format-and-commit-protocol.md) の 28・30 行目 | 解決（2026-12-23、DOC-039）：上限を min(1016, `journal_len` − 2) にした。元の扱い：D-7 |
+| 5 | inode の切り詰めの目標の大きさの項目がない | [filesystem.md](filesystem.md) の 237 行目（[ADR-0072](../decisions/0072-orphan-list-and-chunked-truncation.md) の 24 行目は持つとする） | 解決（2026-12-23、DOC-040）：filesystem.md の表に足した。元の扱い：D-5 |
 | 6 | ディレクトリの項目の長さが「8 の倍数」 | [security.md](security.md) の 158 行目（[filesystem.md](filesystem.md) の 253 行目と ADR-0070 は 4 の倍数） | 解決：4 の倍数に直した（ADR-0070）。元の扱い：4 の倍数 |
 | 7 | ELF のファイルの上限 256 MiB | [security.md](security.md) の 157 行目（[processes-and-scheduling.md](processes-and-scheduling.md) の 331 行目、ADR-0042、capacity の 6 節は 64 MiB） | 解決：64 MiB に直した（ADR-0042）。元の扱い：64 MiB |
 | 8 | ディスクの容量の上限 2 TiB | [devices-and-drivers.md](devices-and-drivers.md) の 259 行目（[filesystem.md](filesystem.md) の 469 行目は 2^32 ブロック = 16 TiB） | 解決：16 TiB に直した（filesystem.md）。元の扱い：16 TiB（ADR-0070 の 32 ビットの番号） |
-| 9 | CPU の数の上限 16 と `MAX_CPUS` 8 | [boot-and-platform.md](boot-and-platform.md) の 189・340 行目、[concurrency-and-smp.md](concurrency-and-smp.md) の 266 行目、[capacity.md](capacity.md) の 171 行目 | DOC-041。元の扱い：D-11 |
-| 10 | `need_resched` の持ち主 | [processes-and-scheduling.md](processes-and-scheduling.md) の 98 行目、[concurrency-and-smp.md](concurrency-and-smp.md) の 108 行目 | DOC-042。元の扱い：D-12 |
-| 11 | 128 MiB の VM のバッファキャッシュ 8 MiB と 512 個（2 MiB） | [memory.md](memory.md) の 277 行目、[filesystem.md](filesystem.md) の 306 行目 | DOC-043。元の扱い：filesystem の 512 個（[journal.md](data-model/journal.md) の 3.6 節） |
+| 9 | CPU の数の上限 16 と `MAX_CPUS` 8 | [boot-and-platform.md](boot-and-platform.md) の 189・340 行目、[concurrency-and-smp.md](concurrency-and-smp.md) の 266 行目、[capacity.md](capacity.md) の 171 行目 | 解決（2026-12-23、DOC-041）：8 に揃えた。元の扱い：D-11 |
+| 10 | `need_resched` の持ち主 | [processes-and-scheduling.md](processes-and-scheduling.md) の 98 行目、[concurrency-and-smp.md](concurrency-and-smp.md) の 108 行目 | 解決（2026-12-23、DOC-042）：`PerCpu` に揃えた。元の扱い：D-12 |
+| 11 | 128 MiB の VM のバッファキャッシュ 8 MiB と 512 個（2 MiB） | [memory.md](memory.md) の 277 行目、[filesystem.md](filesystem.md) の 306 行目 | 解決（2026-12-23、DOC-043）：512 個（2 MiB）に揃えた。元の扱い：filesystem の 512 個（[journal.md](data-model/journal.md) の 3.6 節） |
 | 12 | 2 つの ID が同じ性質（`PIPE_BUF` 以下の書き込みが混ざらない） | [quality.md](../quality.md) の PROP-PROC-006 と PROP-FS-010 | 解決：PROP-PROC-006 にまとめ、PROP-FS-010 は欠番。元の扱い：両方を書いた |
 
 ## 9. 持ち越し
@@ -378,7 +378,7 @@ sequenceDiagram
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | ディスクの位置と魔法の数（案）の確定 | E5 の `fs-journal-poc`。形の crate と `mkfs`・`fsck` を作るとき |
-| `TrapFrame` の 8 バイト、取引の上限、`errnos` の項目 | Dev が ADR-0043・0071・0050 を確かめる（D-7・D-9・D-10） |
+| `TrapFrame` の 8 バイト、`errnos` の項目 | Dev が ADR-0043・0050 を確かめる（D-9・D-10） |
 | 受け渡しの構造体（`stat`、`termios`、`sigaction`、`siginfo_t`、`ucontext_t`）の大きさと位置 | ADR-0052 の正解の表（L2 の結論の後） |
 | `/proc/<pid>/cmdline` の中身の置き場所（カーネルが写しを持つか、ユーザーのスタックから読むか） | processes-and-scheduling の領域 |
 | シグナルの戻りの台のページの番地 | memory の領域（[signals.md](signals.md) の 4.6 節が預けた） |

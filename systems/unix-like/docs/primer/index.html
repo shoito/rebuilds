@@ -481,7 +481,7 @@
         <text x="365" y="196" class="v-mid v-small">番号・n・CRC32C</text>
         <rect x="480" y="152" width="300" height="56" rx="6" class="v-box"/>
         <text x="630" y="176" class="v-mid">記録のブロック</text>
-        <text x="630" y="196" class="v-mid v-small">変えたメタデータの写し（最大 1016）</text>
+        <text x="630" y="196" class="v-mid v-small">変えたメタデータの写し（この例で最大 1016）</text>
       </svg>
       <figcaption>256 MiB のイメージ（65536 ブロック）の例。ジャーナルは既定 1024 ブロック（4 MiB）</figcaption>
     </figure>
@@ -498,7 +498,7 @@
     <p>ファイルを 1 つ作るだけで、inode の空きの表、inode、ディレクトリの 3 つのブロックが変わります。途中で電源が切れると「どこからも指されない inode」や「空きの表では空きなのに使われているブロック」が残ります。DB の取引と同じ問題を、DB の下で解く必要があります。</p>
     <p><a class="t" href="#g-journal">ジャーナル</a>は先に書く記録（WAL）です。変えるメタデータのブロックを、まずジャーナルに書き、<a class="t" href="#g-commit">確定</a>の印を書いてから本来の場所に書きます。データは、それを指すメタデータの確定より前に本来の場所に書きます（順序つきの方式）。順序を守らせるのが<a class="t" href="#g-flush">フラッシュ</a>です。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 440" role="img" aria-label="/a.txt を作って 10000 バイト書き fsync したときの、ディスクへの書き込みの順と、各時点で電源が切れたら再生の後に何が残るか。1 でデータと記述と記録のブロックを書き、2 でフラッシュする。2 の前に切れたら /a.txt はない。3 で確定のブロックを書く。2〜4 の間に切れたら確定のブロックの CRC32C が合わず捨てる。4 のフラッシュで fsync が 0 を返し、約束が成り立つ。5 で本来の場所に書いてフラッシュする。4 の後 5 の途中で切れたら再生して /a.txt は 10000 バイト。6 で確定のブロックを 0 で上書きしてフラッシュする。5〜6 の途中で切れたらもう一度再生しても同じ">
+      <svg class="viz" viewBox="0 0 800 440" role="img" aria-label="/a.txt を作って 10000 バイト書き fsync したときの、ディスクへの書き込みの順と、各時点で電源が切れたら再生の後に何が残るか。1 でデータと記述と記録のブロックを書き、2 でフラッシュする。2 の前に切れたら /a.txt はない。3 で確定のブロックを書く。2〜4 の間に切れたら、確定のブロックが途中までなら捨て、全部届いていれば再生する。4 のフラッシュで fsync が 0 を返し、約束が成り立つ。5 で本来の場所に書いてフラッシュする。4 の後 5 の途中で切れたら再生して /a.txt は 10000 バイト。6 で確定のブロックを 0 で上書きしてフラッシュする。5〜6 の途中で切れたらもう一度再生しても同じ">
         <g data-step="1">
           <text x="210" y="34" class="v-mid v-strong">ディスクへの書き込み（順）</text>
           <text x="600" y="34" class="v-mid v-strong">ここで電源が切れたら（再生の後）</text>
@@ -518,7 +518,7 @@
           <text x="210" y="222" class="v-mid v-small">取引 41、n = 4、CRC32C</text>
           <rect x="420" y="178" width="360" height="56" rx="6" class="v-box v-ng"/>
           <text x="600" y="202" class="v-mid">2〜4 の間に切れた</text>
-          <text x="600" y="222" class="v-mid v-small">確定のブロックの CRC32C が合わず捨てる</text>
+          <text x="600" y="222" class="v-mid v-small">確定が途中までなら捨てる。全部届けば再生</text>
         </g>
         <g data-step="3">
           <rect x="20" y="242" width="380" height="56" rx="6" class="v-box v-accent v-strong"/>
@@ -547,7 +547,7 @@
       </svg>
       <ol class="viz-cap">
         <li>256 MiB のイメージで、シェルが <code>/a.txt</code> を作り 10000 バイト書いて <code>fsync</code> する（取引 41）。まずデータのブロックと、ジャーナルの記述・記録のブロックを書き、フラッシュする。この前に切れても、ファイルはないだけで整合している。</li>
-        <li>確定のブロックを書く。装置が書き込みの原子性を約束するのは 512 バイトの単位なので、4 KiB の確定のブロックが途中で切れることがある。その場合は自分の CRC32C が合わず、取引ごと捨てる。</li>
+        <li>確定のブロックを書く。装置が書き込みの原子性を約束するのは 512 バイトの単位なので、4 KiB の確定のブロックが途中で切れることがある。その場合は自分の CRC32C が合わず、取引ごと捨てる。全部届いていれば再生する。</li>
         <li>2 回目のフラッシュが終わった時点で、<code>fsync</code> が 0 を返す。ここまでフラッシュ 2 回（1 回 0.3 ms とすれば約 1 ms。計測は capacity の領域）。</li>
         <li>記録したメタデータを本来の場所に書き、フラッシュする。この途中で切れても、確定のブロックが有効なので、次の起動で記録から再生する。</li>
         <li>確定のブロックを 0 で上書きしてフラッシュし、ジャーナルを空にする。この取引で解放したブロックは、ここまで使い回さない。再生は冪等なので、何度切れても同じ結果になる。</li>
@@ -555,14 +555,14 @@
       <figcaption>確定のブロックが安定する前は「なかったこと」、安定した後は「全部あったこと」になる。半分だけは残らない</figcaption>
     </figure>
     <ul>
-      <li data-frag>複数のシステムコールの変更を 1 つの取引にまとめて確定します（グループの確定）。確定のきっかけは <code>fsync</code>・記録の数が 762（1016 の 3/4）を超えた・最初の操作から 5 秒、などの早いほうです。</li>
+      <li data-frag>複数のシステムコールの変更を 1 つの取引にまとめて確定します（グループの確定）。確定のきっかけは <code>fsync</code>・記録の数が上限の 3/4 を超えた（既定の大きさで 762）・最初の操作から 5 秒、などの早いほうです。</li>
       <li data-frag><code>fsync</code> しなければ、電源断で最大 5 秒分の変更を失います。<code>fsync</code> は、ジャーナルが 1 本なので、そのファイルに限らず今の取引の全部を確定します。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../figma/docs/primer/index.html#durability">Figma</a>：S3 のファイル全体のチェックポイントに、その後に確定した変更のジャーナルの残りを当ててファイルを開く</li>
       <li><a href="../../../github/docs/primer/index.html#replication">GitHub</a>：ディスクを持つノードを使い捨てにし、別々の AZ の 3 つの複製の過半数に書けたときだけ成功を返す</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 7 節と 8 節（この例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">ADR-0071</a>。5 の後のフラッシュは ADR-0071 が足したもので、ADR-0008 との差は Dev の判断待ちです（open-decisions の DOC-036）。追記の記録と再生の考え方は Datadog と Dropbox の題材にもあります。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 7 節と 8 節（この例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">ADR-0071</a>。5 の後のフラッシュは ADR-0071 が足したもので、ADR-0008 にも注記しました。追記の記録と再生の考え方は Datadog と Dropbox の題材にもあります。</small></p>
   </section>
 
   <section class="s" id="replay">
@@ -578,7 +578,7 @@
     </table>
     <p>食い違いを黙って直して上げることはしません。直すのはホストの <code>fsck --repair</code> だけです。開いたまま消したファイルと大きな切り詰めは、スーパーブロックの<a class="t" href="#g-orphan">孤児の一覧</a>に載せ、再生の後にたどって終わらせます。</p>
     <div class="quiz" data-answer="1">
-      <p class="q"><code>/a.txt</code> を書いて <code>fsync</code> を呼びました。確定のブロックを書き始めた後、2 回目のフラッシュが終わる前に電源が切れました。次の起動の後は？</p>
+      <p class="q"><code>/a.txt</code> を書いて <code>fsync</code> を呼びました。確定のブロックが途中までしかディスクに届かないうちに電源が切れました。次の起動の後は？</p>
       <div class="opts">
         <button><code>/a.txt</code> はない。確定のブロックが不完全なので、その取引を捨てる</button>
         <button data-why="記録のブロックがあっても、確定のブロックの CRC32C が合わない取引は再生しません。"><code>/a.txt</code> は 10000 バイトで残る。記録のブロックはもう書いてあるので再生する</button>

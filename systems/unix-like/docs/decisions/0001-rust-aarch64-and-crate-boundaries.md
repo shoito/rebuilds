@@ -29,6 +29,9 @@ date: 2026-12-19
 1 を採用する。
 
 - **言語**：Rust の安定版。夜間版の機能に頼らない。カーネルと、カーネルに入る crate は `#![no_std]` で、`alloc` はカーネルのヒープが用意できてから使う。対象は `aarch64-unknown-none`（ビルドの対象のバージョンは delivery の領域で固定する）。
+
+> 2026-12-23 の注記：カーネルの対象は `aarch64-unknown-none-softfloat` に絞った（[ADR-0150](0150-toolchain-pinning-and-reproducible-build.md)）。カーネルで浮動小数点・SIMD のレジスタを使わず、例外の入口で保存しないためである（[ADR-0043](0043-register-save-and-context-switch.md)。DOC-035）。
+
 - **CPU**：AArch64（ARMv8.0 を最低にし、ARMv8.1 の PAN などの機能は、起動のときに CPU の ID レジスタで有無を見て使う）。カーネルは EL1 で動き、ユーザーは EL0 で動く。
 - **crate の分け方**：ハードウェアに触れない論理（ファイルシステムの形とジャーナル、ページテーブルの組み立て、スケジューラの選び方、ELF の解析、デバイスツリーの解析、行の規律、シグナルの状態の遷移）は、ハードウェアに依存しない crate に置き、ホスト（Mac と CI の Linux）で、ふつうの単体の試験と性質ベーステストを動かせるようにする。ハードウェアに触れる部分（`arch`：例外、システムレジスタ、MMU の有効化、GIC、タイマー、PSCI）は、1 つの crate に閉じ込める。
 - **`unsafe` の規則**：`unsafe` のブロックには `// SAFETY:` の注で、何が守られているから安全かを書く。`unsafe` を持てる crate を、`arch`・メモリの管理・ドライバの MMIO の層に限り、それ以外の crate では `#![forbid(unsafe_code)]` にする。

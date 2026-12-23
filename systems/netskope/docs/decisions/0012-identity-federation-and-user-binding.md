@@ -45,7 +45,9 @@ IdP との連携（SAML、OIDC）と取り込み（SCIM）は、他の題材で�
 
 ### クライアントのない場合
 
-- PAC と明示のプロキシで来た通信は、最初にテナントの認証のドメイン（`auth-<tenant>.<brand>.<domain>`）へ転送し、IdP でログインさせ、プロキシの認証の Cookie を出す。HTTPS の CONNECT では Cookie を見られないので、明示のプロキシの認証（`Proxy-Authorization`）の型を使う（identity-and-provisioning の領域で決める）。
+- PAC と明示のプロキシで来た通信は、最初にテナントの認証のドメイン（`auth-<tenant>.<brand>.<domain>`）へ転送し、IdP でログインさせ、プロキシの認証の Cookie を出す。HTTPS の CONNECT では Cookie を見られないので、テナントはプロキシの名前（なければ登録した事務所の送り元の IP）で決め、利用者は復号の後の転送で付ける Cookie で決める（[ADR-0055](0055-explicit-proxy-authentication.md)）。`Proxy-Authorization` は使わない。
+
+  > 2026-12-23 の注記：初めは「`Proxy-Authorization` の型を使う」と書いていた。ADR-0055 はこの型を採らなかったので、揃えた（DOC-045）。
 - 利用者を決められない通信は、テナントの「不明の利用者」の規則で判定する（[ADR-0004](0004-fail-open-and-fail-closed.md)）。
 
 ## Consequences

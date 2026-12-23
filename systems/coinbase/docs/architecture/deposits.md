@@ -187,11 +187,12 @@ sequenceDiagram
     SG-->>W: 署名した取引
     W->>N: 放送（2 台）
     N-->>W: 確定
-    W->>L: 振り替えの記帳（入金のアドレスからホットへ、チェーンの手数料）
+    W->>L: 振り替えの記帳（wallet:deposit:ETH から wallet:hot:ETH へ、チェーンの手数料）
 ```
 
 - 起動の条件：アドレスの記帳済みの残高が 0.05 ETH 以上、または最後の入金の記帳から 24 時間を過ぎて 0.005 ETH 以上（本システムの値。`eth-deposit-sweep-poc` で手数料と比べて見直す）。
 - 手数料：ETH 本体の送金は、アドレス自身の残高から手数料を払う。送る額は「残高 − 21,000 gas × `maxFeePerGas`」。払った手数料は `network_fee_expense:ETH` に記帳し、利用者の残高は減らさない。本システムから手数料の ETH を送る必要はない（ADR-0009 の「本システムが送る」は、トークンを扱うときの話になる。10 節）。
+- 仮の扱い（2026-12-23）：ETH の入金は `wallet:deposit:ETH` に記帳し、集め直しの確定で `internal_transfer` として `wallet:hot:ETH` と `network_fee_expense:ETH` へ移す。確認：Dev・財務（DOC-029。[ledger-and-balances.md](ledger-and-balances.md) の 5 節）。
 - 集め直しは、署名の方針の「宛先が本システムのホットのウォレットに固定」の行で自動に署名する。額は承認の段に数えない（custody-and-keys の領域で方針の行を決める）。
 - 1 つのアドレスに、集め直しを同時に 2 つ作らない（`eth_sweeps` の `(address_id) where state in (未完了)` の一意の制約）。nonce はアドレスごとにノードから読み、`nonce-and-utxo-guard` が確かめる（[ADR-0007](../decisions/0007-signing-service-and-key-custody.md)）。
 - 集め直しの前の入金のアドレスの残高は、ネットワークにつながる額に数える（[ADR-0006](../decisions/0006-wallet-tiers-and-cold-ratio.md)）。
@@ -255,7 +256,7 @@ gantt
 
 1. 14:00:12 のスロットのブロックに入り、2 組が同じブロックを返して `confirming`。トラベルルールの情報は、宛先の登録のない入金なので、B に送り手の種類（自分のウォレット）を画面で尋ねる（法務の L5 の結論まで、尋ねる形は既定の案）。
 2. 14:00 から約 2 エポック（1 エポック ＝ 32 スロット × 12 秒 ＝ 6.4 分）で確定が進む。14:13 に、2 組の合意のクライアントの確定のブロックの高さが入金のブロックを超え、同じブロックの ID なので `credited`、同時に `withdrawable`。
-3. 2 ETH は集め直しの条件（0.05 ETH 以上）を満たし、14:15 に集め直しの取引を作る。手数料の上限 21,000 gas × 30 gwei ＝ 0.00063 ETH を引いた 1.99937 ETH をホットへ送る。実際に払った手数料（例：21,000 × 3 gwei ＝ 0.000063 ETH）を `network_fee_expense:ETH` に、送り残しはアドレスに残し、次の集め直しに含める。
+3. 2 ETH は集め直しの条件（0.05 ETH 以上）を満たし、14:15 に集め直しの取引を作る。手数料の上限 21,000 gas × 30 gwei ＝ 0.00063 ETH を引いた 1.99937 ETH をホットへ送る。実際に払った手数料（例：21,000 × 3 gwei ＝ 0.000063 ETH）を `network_fee_expense:ETH` に、送り残しはアドレスに残し、次の集め直しに含める。台帳の `wallet:deposit:ETH` は 2 − 1.99937 − 0.000063 ＝ 0.000567 ETH になり、アドレスの残高と一致する（仮の扱い。DOC-029）。
 4. 別の入金（0.5 ETH）は、確定の前に入金のブロックが鎖から外れた（`reorged`）。記帳していないので台帳は動かない。12 秒後に同じ取引が別のブロックに入り直し、`detected` に戻る。
 
 ## 10. 障害のときの振る舞い
@@ -312,7 +313,7 @@ gantt
 | ERC-20 のトークンの誤送の返却を扱うか | PM の判断待ち（P6） | MVP は扱わない。返却は MVP の後に、本人確認と手数料の規則とともに |
 | ETH の入金のアドレスの方式 | `eth-deposit-sweep-poc` | 利用者ごとの通常のアドレス（ADR-0009 の既定） |
 | 6 承認の前の出金の制限の範囲（ADR-0029 は入金の資産の額だけ、ADR-0039 は口座の全部の出金） | 2026-11-15 の統合で決めた（[design-log.md](design-log.md)） | `withdrawal_restrictions` に範囲（`scope` ＝ `account`・`asset`）の列を足し、`deposit_maturity` は `account` にした（ADR-0029・ADR-0050 の注記、[ledger-and-balances.md](ledger-and-balances.md) の 6.2 節） |
-| 台帳の口座で入金のアドレスの残高を `wallet:hot:ETH` の中に持つか、別の口座（例：`wallet:hot_deposit:ETH`）にするか | ledger-and-balances の領域 | 別の口座。照合で集め直しの前の残高を分けて見られる |
+| 台帳の口座で入金のアドレスの残高を `wallet:hot:ETH` の中に持つか、別の口座（例：`wallet:hot_deposit:ETH`）にするか | Dev・財務（DOC-029） | 仮の扱い（2026-12-23）：別の口座 `wallet:deposit:ETH`。照合で集め直しの前の残高を分けて見られる |
 
 ## 15. Story の候補
 

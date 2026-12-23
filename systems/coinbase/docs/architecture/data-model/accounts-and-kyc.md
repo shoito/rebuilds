@@ -143,7 +143,7 @@ erDiagram
 | `deceased` | `frozen` | compliance | 止める | 止める | 取り消す | 止める | 止める | 止める | 同上 | — |
 | `surveillance_suspension` | `frozen` | surveillance | 止める | 止める | 取り消す | 止める | 止める | 止める | 監視の責任者（提案者と別） | — |
 
-- `restricted` の行は DT-KYC-001 の `restricted` の行と同じ扱い、`frozen` の行は `frozen` の行と同じ扱い（`frozen` は日本円の着金を記帳して拘束する）。**`trading_suspended` だけが DT-KYC-001 の `restricted` の行と違う**（売りも止め、板の注文を取り消す）。DT-KYC-001 にこの違いを足すのは kyc-and-accounts の持ち主（[data-model.md](../data-model.md) の 10 節の G2）。
+- `restricted` の行は DT-KYC-001 の `restricted` の行と同じ扱い、`frozen` の行は `frozen` の行と同じ扱い（`frozen` は日本円の着金を記帳して拘束する）。**`trading_suspended` だけは、DT-KYC-001 でも別の行**（売りも止め、板の注文を取り消す）。仮の扱い（2026-12-23）：この厳しい側にする。確認：法務（L7）・コンプライアンス（DOC-027。[data-model.md](../data-model.md) の 10 節の G2）。
 - ADR-0019 の `kyc_incomplete` と `closing` は行にしない。寿命の状態（`applying`・`verifying`・`review` と `closing`）が DT-KYC-001 で同じ止めを表す。
 
 ### 2.4 `organizations`
