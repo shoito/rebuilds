@@ -204,7 +204,7 @@ stateDiagram-v2
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| `log-archive` への写しが遅れる | 5 分の遅れ | 操作は続ける（元の行は DB にある）。60 分で O1〜O3、O6、O10〜O12 を止める | 写しを追いつかせ、鎖を確かめて開ける |
+| `log-archive` への写しが遅れる | 5 分の遅れ | 操作は続ける（元の行は DB にある）。60 分で O1〜O3、O6、O10〜O12、O15 を止める | 写しを追いつかせ、鎖を確かめて開ける |
 | パスキーの確認の部品が止まる | 成功の率 | 作者の大事な操作と、運用者の承認を止める。下書きと販売は続く | 部品の回復。O4 の「止める」だけは、運用者の回線から別の確認で使える |
 | KMS の突き合わせが止まる | K5 | ライセンスは続ける。変換の公開を止める | 記録から後で突き合わせる |
 | 緊急の権限が切れない | 毎時の棚卸し | 自動で外す | 原因を直し、使われた時間を見直す |
@@ -270,6 +270,6 @@ stateDiagram-v2
 
 2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
-- **quality.md**：DT-ACC、DT-OPS、DT-ATO、DT-KEYUSE、PROP-SEC-001〜004 を 2.2 節の一覧に足す。
+- **quality.md**：DT-ACC、DT-OPS、DT-ATO、DT-KEYUSE、PROP-SEC-001〜005 を 2.2 節の一覧に足す。
 - **runbooks**：新しい手順 `author-account-takeover.md`（作者の乗っ取り。E9）、`operator-credential-leak.md`（運用者の資格の漏れ。E1）。`book-key-leak.md` のきっかけに K1〜K3 を足す。
 - **data-model**：`operator_cases`、`operator_grants`、`approvals`（中身のハッシュと署名）、`audit_entries`（`prev_hash`、`case_id`）、`author_sensitive_changes`（状態、`effective_at`、`cancelled_by`）、`payout_hold_until`。
