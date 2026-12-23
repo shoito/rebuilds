@@ -295,7 +295,7 @@ ADR-0032。
 
 ### 5.3 購読の計算の場所
 
-- 購読（`SyncSubscription`）は、Writer がメンバーシップ・ロール・状態・チームの公開を変えるトランザクションの中で、`groupsFor` の前と後の差として書く（ADR-0013）。Gateway・Sync API は、握手の時に `sync_subscriptions` を読む（`groupsFor` を DB から計算し直さない）。
+- 購読（`SyncSubscription`）は、Writer がメンバーシップ・ロール・状態・チームの公開を変えるトランザクションの中で、`groupsFor` の前と後の差として書く（ADR-0013）。Gateway・Sync API は、`sync_subscriptions` を読む（`groupsFor` を DB から計算し直さない）。Gateway は握手の番号と、Sync API は返す行と、同じ写しで読む。別々に読むと、間に起きた脱退を見落とす（[sync-engine.md](sync-engine.md) の 9.3 節、[bootstrap-and-partial-sync.md](bootstrap-and-partial-sync.md) の 4.3 節。2026-12-23 に足した）。
 - Writer の中の `groupsFor` と、表の `sync_subscriptions` の食い違いは、1 日 1 回の監査のジョブで数える（`subscription_drift`）。0 でなければ、差を Writer のシステムのトランザクションで直し、調べる。
 
 ## 6. ゲストと `members` のグループ

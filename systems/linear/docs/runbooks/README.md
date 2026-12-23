@@ -15,7 +15,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 操作の遅延 | 主要な Action の入力から描画（RUM、`ws_band` が L・XL） | **週の p99 50ms**（NFR-001） | 2 日続けて超えたらチケット | ○ |
 | 起動 | 経路ごとの操作できるまで（RUM） | **手元 p95 1.5 秒、全体（小）p95 3 秒、部分（最大）p95 10 秒**（NFR-003） | 3 日続けて超えたらチケット | ○ |
 | outbox の耐久 | 失った未送信の件数（ブラウザの消去を除き、別に数える）（RUM、`client_devices`） | **0**（NFR-004、K4） | 1 件で呼び出し（SEV2 から） | ○ |
-| 収束 | 収束の監査の `unexplained`（[observability.md](../architecture/observability.md) の 4 節） | **0**（NFR-005、K5） | 1 件で呼び出し（SEV2 から） | ○ |
+| 収束 | 収束の監査の `unexplained` と `behind`（[observability.md](../architecture/observability.md) の 4 節） | **0**（NFR-005、K5） | 1 件で呼び出し（SEV2 から） | ○ |
 | テナントと非公開のチームの分離 | 配信の監査の不一致、`orphan_rows`、`subscription_drift` の見てよくない方向のずれ（同 4.4 節） | **0**（NFR-008、K7） | 1 件で呼び出し（SEV1 の候補） | ○ |
 | 公開 API の遅延 | 1 件の読み出しの GraphQL | **p99 500ms**（NFR-009） | 1 日続けて超えたらチケット | |
 | Webhook | 確定から最初の送信 | **p95 30 秒**（NFR-009） | p95 が 5 分を超えたらチケット | |
@@ -87,7 +87,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 書き込みの経路の SLO の速いバーンレート（page）・遅いバーンレート（ticket）、差分の配信・ブートストラップの SLO | [incident-response.md](incident-response.md) | 作成済み | `slo-dashboards-alerts` |
 | 送信から ack の遅れ（p99 1 秒が 10 分。page）、ロックの待ち（上位のワークスペースの p99 200ms が 10 分。ticket） | [incident-response.md](incident-response.md) の「伝播の遅れ」、`writer-lock-contention.md`（sync-engine.md の 15 節、capacity.md の 12 節） | 作成済み（個別の手順は E2 で作成） | `writer-admission-buckets`、`writer-throughput-poc` |
 | 伝播の遅れ（page）、差分の配信の停止（page、SEV1 の候補）、Relay の遅れ（`sync_outbox` の最古 5 秒。page）、Gateway の欠けの埋めの急増（ticket） | [incident-response.md](incident-response.md) の「伝播の遅れ」、`sync-propagation-lag.md`（sync-engine.md の 15 節） | 作成済み（個別の手順は E2 で作成） | `propagation-timestamps`、`synthetic-sync-clients`、`relay-workspace-publish` |
-| 収束の不一致（`unexplained` 1 件。page、SEV2 から） | [incident-response.md](incident-response.md) の「収束の不一致」、`convergence-mismatch.md`（sync-engine.md の 15 節） | 作成済み（個別の手順は E12 で作成） | `convergence-audit` |
+| 収束の不一致（`unexplained` か `behind` が 1 件。page、SEV2 から） | [incident-response.md](incident-response.md) の「収束の不一致」、`convergence-mismatch.md`（sync-engine.md の 15 節） | 作成済み（個別の手順は E12 で作成） | `convergence-audit` |
 | 非公開のチームの漏えいの疑い（配信の監査、`orphan_rows`、`subscription_drift`。page、SEV1 の候補） | [incident-response.md](incident-response.md) の「非公開のチームの漏えいの疑い」、`private-team-leak-response.md`（bootstrap-and-partial-sync.md の 14 節、permissions-and-teams.md の 13 節） | 作成済み（個別の手順は E4 で作成） | `delivery-audit`、`subscription-audit`、`team-privacy-toggle` |
 | 購読のずれ（`subscription_drift` の見てよい方向。ticket） | `subscription-drift-repair.md`（permissions-and-teams.md の 13 節） | E4 で作成 | `subscription-audit` |
 | 端末の保存の消去の増加（`lost_local`・`corrupt` が平常の 3 倍を 1 時間。ticket、10 倍で page） | [incident-response.md](incident-response.md) の「端末の保存の消去」、`client-storage-eviction.md`（client-store-and-offline.md の 15 節） | 作成済み（個別の手順は E3 で作成） | `lost-local-notice`、`client-storage-telemetry` |

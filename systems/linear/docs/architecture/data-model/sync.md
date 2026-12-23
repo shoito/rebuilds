@@ -333,7 +333,7 @@ Relay が読む「どの範囲を出すか」の行。中身を持たない（[s
 | `groups_hash` | `text` | NO | | |
 | `models` | `jsonb` | NO | | `{Issue: [{b, n, h}, …], …}`（桶のハッシュ） |
 | `orphan_rows` | `integer` | NO | `0` | |
-| `result` | `text` | NO | `'pending'` | `pending`・`match`・`skipped`・`mismatch`・`followup_sent`・`resolved` |
+| `result` | `text` | NO | `'pending'` | `pending`・`match`・`skipped`・`behind`・`mismatch`・`followup_sent`・`resolved`（`behind` は 2026-12-23 に足した。[observability.md](../observability.md) の 4.2 節） |
 | `skipped_rows` | `integer` | NO | `0` | 保持の外で作り直せなかった行 |
 | `created_at` | `timestamptz` | NO | `now()` | |
 

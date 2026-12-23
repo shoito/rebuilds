@@ -118,7 +118,7 @@ ADR-0056。
 | 拒否の率（`invalid`・`forbidden`） | 同上 | 2 倍 |
 | やり直しの `migration`・`corrupt` | — | 0.5% 以上 |
 | JavaScript のエラーの率 | 同上 | 2 倍 |
-| 収束の監査の `unexplained` | — | 1 件 |
+| 収束の監査の `unexplained`・`behind` | — | 1 件 |
 
 ## 6. Electron の自動更新と最低のバージョン
 

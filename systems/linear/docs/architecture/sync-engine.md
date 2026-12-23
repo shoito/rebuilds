@@ -184,7 +184,9 @@ stateDiagram-v2
 
 - `done` は、`s` までの差分を IndexedDB に保存したとき。同じ IndexedDB のトランザクションで outbox の行を `done` にし、15 分後に消す（[ADR-0014](../decisions/0014-indexeddb-layout-durability-and-migrations.md)。ADR-0005 の「確定したら消す」を 15 分遅らせる）。残す理由は [client-store-and-offline.md](client-store-and-offline.md) の 5.2 節。
 - `acked(s)` のまま `pending` から外さない。`s` までの差分が届く前に外すと、画面が一瞬古い値に戻る（ADR-0002）。
-- 送信の順は outbox の順（`seq`）。前のトランザクションの結果を待たずに続きを送ってよい（4.3 節の 4 個まで）。Writer は同じ接続の `submit` を順に処理する（5.2 節）ので、作成の後の更新が先に当たることはない。
+- 送信の順は outbox の順（`seq`）。前のトランザクションの結果を待たずに続きを送ってよい（4.3 節の 4 個まで）。
+- **後の変更は、前の変更を追い越さない。** 1 つ前のトランザクションの結果をまだ知らないまま続きを送るときは、その ID を `submit` の `prev` に書く（9.2 節）。Writer は、`prev` の結果が記録されるまで、続きを当てない（5.2 節）。
+  > 2026-12-23 の注記：「Writer は同じ接続の `submit` を順に処理するので、作成の後の更新が先に当たることはない」としていた。前の `submit` だけが `retry` になると、後の `submit` が先に確定する。同じフィールドを続けて変えたときは、送り直した前の値が後から確定し、最後に選んだ値が消えた。
 
 ## 5. Writer
 
@@ -204,6 +206,7 @@ BEGIN;  -- READ COMMITTED
 SET LOCAL app.workspace_id = $ws;                          -- RLS（ADR-0004）
 SELECT last_sync_id, sync_epoch FROM workspace_sync
  WHERE workspace_id = $ws FOR UPDATE;                     -- (1) 最初にロック
+-- (1a) submit に prev があり、tx_results に (ws, prev) がなければ、何も当てずに ROLLBACK し、retry を返す
 -- (2) Tx ごとに：
 SAVEPOINT tx_n;
   -- 冪等：tx_results に (ws, client_tx_id) があれば、前の結果を返して次へ
@@ -220,6 +223,7 @@ COMMIT;
 - **ロックを最初に取る。** 検証の読み出しと適用の間に、他の書き込みが入らない。削除された親への参照、循環、並びの鍵の重なりを、ロックの中で確かめられる。代わりに、ロックの保持の時間が検証の時間だけ伸びる。1 トランザクションの検証と適用を 2ms 以内に収め、S1 の 1 ワークスペースの上限（1 秒 300 件。README の 2 節）を E2 の PoC で確かめる。足りなければ、ロックの前に検証して、ロックの中で読んだ行の `updated_sync_id` が変わっていないことを確かめる方式（楽観的な検証）に替える ADR を書く。
 - **`sync_id` は変更（sync action）ごとに 1 つ振る。** ワークスペースの中で欠けなく続く。拒否したトランザクションは番号を使わない（ロールバックするので）。トランザクションの確定の `sync_id` は、その最後の変更の番号である（ADR-0007）。
 - **拒否も記録する。** 拒否の結果を `tx_results` に書くので、再送にも同じ拒否を返せる。拒否は `sync_actions` に載せない（ADR-0002）。
+- **前の結果がなければ、続きを当てない。** `prev` の結果（確定か拒否）が `tx_results` にない間は、`submit` 全体に `retry` を返す。確かめはロックの中で行うので、前の `submit` が別の Writer で待っていても、送る間に接続が替わっても、確定の順は端末が選んだ順になる。
 - **再試行できる失敗**（ロックの待ちの時間切れ、DB のフェイルオーバー、直列化の失敗）は、トランザクションを拒否しない。Writer は全体をロールバックし、Gateway に `retry` を返す。クライアントは同じ `client_tx_id` で送り直す。
 - **ロックの待ち**：`lock_timeout = 2s`。大きな一括の書き込み（インポート）が他の利用者を待たせないよう、インポートは 1 回の DB のトランザクションを 200 件までにする（import-export の領域）。
 
@@ -230,6 +234,7 @@ COMMIT;
 | # | 条件 | 結果 | コード |
 | --- | --- | --- | --- |
 | 1 | `fv` が受け付けるバージョンにない | 全体を拒否しない。`submit` 全体に `upgrade_required` | — |
+| 1a | `prev` の結果が `tx_results` にない | 全体を拒否しない。`submit` 全体に `retry`（5.2 節） | — |
 | 2 | 同じ `client_tx_id` の結果がある | 前の結果を返す（適用しない） | 前の結果 |
 | 3 | トランザクションが上限（4.3 節）を超える | 拒否 | `too_large` |
 | 4 | 対象のモデルが存在しない（`create` 以外） | 拒否 | `not_found` |
@@ -394,6 +399,9 @@ conns[ws]     : 接続ごとの { groups: Set, sent_to: sync_id, queue }
    - `SyncSubscription` の変更が接続の利用者のものなら、**その sync_id の直後から**接続の `groups` を変える。絞る前の列を順に処理するので、どの接続でも、参加・脱退の位置が `sync_id` で決まる。
 4. 接続へ `deltas {from: sent_to, to: 範囲の終わり, actions: [...]}` を送り、`sent_to` を進める。載せる変更が 0 件でも、1 秒に 1 回まで空のパケットで範囲を知らせる。
 5. 範囲の終わりは、必ずトランザクションの境（`tx_end`）にする。クライアントが半分だけのトランザクションを当てる状態を作らない。
+6. **静かなときも、番号を確かめる。** 5 秒ごとに、接続のあるワークスペースの今の `last_sync_id` を、まとめて 1 回で reader から読む（関数 `sync_heads`。[data-model.md](data-model.md) の 5 節）。`head` より進んでいれば、欠けと同じに `(head, その番号]` を読んで当てる。
+
+> 2026-12-23 の注記：手順 6 を足した。手順 2 は、次の範囲が届いて初めて欠けに気づく。ワークスペースの最後の変更の知らせが Valkey で落ちると、次の変更が来るまで、その Gateway につながる全員の画面が古いままになった。
 
 次の図は、手順 1〜4 の例である。Gateway の `head` と接続の `sent_to` が 10 のとき、`(10, 12]` が届き、続いて `(12, 14]` を飛ばして `(14, 15]` が届く。12 と 15 はトランザクションの境とする。
 
@@ -433,6 +441,7 @@ sequenceDiagram
 
 - 取り戻しの応答も、同じ範囲の形（`{from, to}` と変更の列）で返る。同じ判定で当てる。
 - 持っておくパケットは 16 MiB まで。超えたら持ったものを捨て、`(L, 今の head]` をまとめて取り戻す。
+- 比べる `L` は、保存する IndexedDB のトランザクションの中で読んだ `_meta.last_sync_id` にする。メモリーの値では比べない。書き手のタブが短い間 2 つになったとき、遅れた方が手元を古い状態に戻すため（[client-store-and-offline.md](client-store-and-offline.md) の 8.2 節）。
 - 1 つのパケットの保存は、1 つの IndexedDB のトランザクションで、モデルの行・`_meta.last_sync_id`・確定した outbox の行を `done` にする書き込みをまとめて書く（ADR-0005、ADR-0014、[client-store-and-offline.md](client-store-and-offline.md) の 4 節）。
 
 ### 7.6 伝播の遅延の予算（NFR-002：確定から他のクライアントの適用まで p99 1 秒）
@@ -531,7 +540,7 @@ ADR-0009。接続のライフサイクル（心拍、デプロイの時の穏や
 | `t` | 中身 |
 | --- | --- |
 | `hello` | `v`（プロトコルのバージョン）、`ticket`、`client_id`、`build`（殻とレンダラーの組 `shell@x.y.z+web@<hash>`。Web は `shell` を省く。[delivery.md](delivery.md) の 6 節）、`schema_hash`、`fv`（送る形のバージョン）、`workspace_id`、`last_sync_id`、`sync_epoch`、`groups_hash`、`pending: {count, oldest_at, oldest_fv}` |
-| `submit` | `req`（接続の中の連番）、`txs`（4.2 節の列） |
+| `submit` | `req`（接続の中の連番）、`prev`（outbox の順で、`txs` の 1 つ前にあるトランザクションの ID。その結果を知っていれば省く。4.4 節）、`txs`（4.2 節の列） |
 | `ping` | `ts`（画面が見えている間、30 秒ごと） |
 
 サーバー → クライアント：
@@ -541,7 +550,7 @@ ADR-0009。接続のライフサイクル（心拍、デプロイの時の穏や
 | `welcome` | `session_id`、`head`（今の `last_sync_id`）、`live_from`（この接続の差分がどこから始まるか）、`sync_epoch`、`floor`、`groups`（今の購読の一覧）、`mode`（`resume`・`catch_up`・`reset`）、`reset_reason`、`send`（`ok`・`upgrade_required`）、`retry_after_ms`（やり直しを散らす待ち）、`lost_local`（ブラウザに消された未送信の件数。[client-store-and-offline.md](client-store-and-offline.md) の 9.3 節）、`min_build`、`limits`、`flags`（クライアントのフラグ。[delivery.md](delivery.md) の 3 節）、`audit_followup`（収束の監査の 2 段目の求め `{audit_id, model, buckets}`。[observability.md](observability.md) の 4.3 節） |
 | `deltas` | `from`、`to`、`c`（範囲の最後のトランザクションの Writer のコミットの直前の時刻、ミリ秒。伝播の計測。[observability.md](observability.md) の 3.3 節）、`actions`（7.2 節。`[{s, tx, e, m, id, a, d, c, g}]`。`e` は `tx_end`、行の `c` は変わったフィールド） |
 | `ack` | `req`、`results: [{id, ok: true, s, server_ops?, overwrote?} ｜ {id, ok: false, code, detail}]` |
-| `retry` | `req`、`after_ms`（再試行できる失敗、流量の超過） |
+| `retry` | `req`、`after_ms`（再試行できる失敗、流量の超過、`prev` の結果がまだない） |
 | `kick` | `code`、`retry_after_ms` |
 | `pong` | `ts`（`ping` の値をそのまま）、`g_in`・`g_out`（Gateway が `ping` を受けた時刻と `pong` を返した時刻。時計の差の見積もり。[observability.md](observability.md) の 3.3 節） |
 
@@ -573,10 +582,9 @@ sequenceDiagram
   C->>GW: WSS 接続（URL にチケットを入れない）
   C->>GW: hello
   GW->>GW: チケットを GETDEL で消費。Origin を確かめる
-  GW->>GW: can() から購読の groups を計算（ADR-0004）
-  GW->>DB: workspace_sync を読む（head, floor, epoch）
+  GW->>DB: 1 つの写しで、購読（sync_subscriptions）と<br/>番号（workspace_sync の last_sync_id = p、floor、epoch）を読む
   GW->>GW: 9.4 節の決定表で mode を決める
-  GW-->>C: welcome（live_from = head）。以後の差分を流し始める
+  GW-->>C: welcome（groups、live_from = p）。p の次の変更から流す
   opt mode = catch_up
     C->>API: (L, live_from] を取る（その間の deltas は持っておく）
   end
@@ -585,10 +593,13 @@ sequenceDiagram
 
 - チケットを URL に入れないのは、プロキシとアクセスログに残るため。最初のメッセージで送る。
 - `hello` が 10 秒以内に届かなければ切る。
+- **購読と番号は、1 つの写しで読む**（`REPEATABLE READ, READ ONLY` の 1 つのトランザクション）。別々に読むと、間に起きた参加・脱退が、購読にも、その後の差分にも現れない。
+- **差分は、写しの番号 `p` の次から流す。** Gateway の `head` がもう `p` より先にあれば、`(p, head]` を 7.4 節の手順 2 と同じ読み方で読み、この接続にだけ順に当てる。その中に本人の参加・脱退があれば、7.4 節の手順 3 のとおりに効く。
+  > 2026-12-23 の注記：購読を読んだ後で `head` を読み、そこから流していた。その間にチームから外れた人には、非公開のチームの変更が届き続けた。加わった人には、変更が届かないのに「これで全部」と伝えた。
 
 ### 9.4 握手の決定表
 
-上から評価し、最初に当たった行で決める。
+上から評価し、最初に当たった行で決める。`head` は、9.3 節の写しで読んだ番号 `p` である。
 
 | # | 条件 | `mode` | `reset_reason` |
 | --- | --- | --- | --- |
@@ -600,6 +611,7 @@ sequenceDiagram
 | 6 | `last_sync_id < head` | `catch_up` | — |
 | 7 | それ以外 | `resume` | — |
 
+- 行 2・3 に reader の値で当たったら、購読と番号を writer から読み直して、もう一度決める。reader が遅れていると、追いついている端末まで先に進みすぎたように見え、要らないやり直しになるため（2026-12-23 に足した）。
 - `groups_hash` が `welcome.groups` と違えば、どの `mode` でも、クライアントは先に購読の差を処理する（外れたグループの消去、加わったグループの部分のブートストラップ。[bootstrap-and-partial-sync.md](bootstrap-and-partial-sync.md) の 7.5 節）。
 - `fv` が受け付けるバージョンにないときは、`welcome.send = upgrade_required` にする。差分は受けるが、送らない（ADR-0005）。
 - 行 5 の 50,000 は ADR-0003 の仮の値。E3 の PoC で、取り戻しとやり直しの時間を比べて決める。
@@ -615,7 +627,7 @@ GET /sync/deltas?workspace=…&after=L&until=H&limit=5000
 {"t":"next","after":X}       // 続きがあるとき
 ```
 
-- 同期グループの絞り込みは、Gateway と同じ関数で行う（ADR-0004）。`evict` も同じ規則で作る。
+- 同期グループの絞り込みは、Gateway と同じ関数で行う（ADR-0004）。`evict` も同じ規則で作る。購読は、変更と同じ写しで読む（9.3 節と同じ理由）。
 - `after < floor` なら `410 too_old`。クライアントはやり直しのブートストラップをする。
 - 1 回の応答は 5,000 変更まで。範囲の終わりはトランザクションの境にする。
 
@@ -640,7 +652,8 @@ GET /sync/deltas?workspace=…&after=L&until=H&limit=5000
 | クライアントの接続が切れた | `sent` のトランザクションの結果が分からない | 再接続で `queued` と `sent` を送り直す。`tx_results` で前の結果が返る（PROP-SYNC-002） |
 | Writer がコミットした後、ack の前に落ちた | ack が届かない | 同上。差分が先に届けば `L ≥ s` で `done` になるが、`s` を知らないので、送り直しの ack で知る |
 | Relay が遅れる・落ちる | 差分が遅れる | 担当の交代。Gateway は欠けを reader から埋める |
-| Valkey のメッセージが落ちた | Gateway の列に欠け | Gateway が reader から埋める（7.4 節） |
+| Valkey のメッセージが落ちた | Gateway の列に欠け | 次の範囲が届いたときか、5 秒ごとの番号の確かめで気づき、reader から埋める（7.4 節の手順 2・6） |
+| 続けて送った `submit` のうち、前のものだけが `retry` になった | 後のものが先に着く | `prev` の結果がないので、後のものにも `retry` を返す。クライアントは outbox の順に送り直す（4.4 節） |
 | Aurora の reader が遅れている | Gateway の埋めが遅れる | 2 秒で writer から読む |
 | Gateway のタスクが落ちた | 接続がすべて切れる | 乱数の待ちで再接続。`L` からの取り戻し |
 | Aurora のフェイルオーバー（AZ） | 書き込みが数十秒止まる | Writer は `retry` を返す。クライアントは outbox に貯める（NFR-006） |
@@ -668,22 +681,25 @@ GET /sync/deltas?workspace=…&after=L&until=H&limit=5000
   - Gateway の絞り込み、範囲の証明、欠けの埋め。
   - Sync API の取り戻しとブートストラップ。
 - 乱数はシードから作る。時刻は仮想の時計。ネットワークは経路ごとの待ち行列で、接続の中の順序は保ち、経路の間（ack と差分）の順序は揺らす。
-- 起こす出来事：操作、切断、再接続、クライアントの落ち（メモリーを失い、コミットした IndexedDB は残る）、Writer の ack の前の落ち、Valkey のメッセージの喪失・重複、Relay の遅れ、reader の遅れ、Gateway の落ち、グループの参加・脱退・移動・非公開への切り替え、保持の外への押し出し、DR の切り替え（最後の k 件を失い `sync_epoch` を上げる）、クライアントのバージョンの更新（1 つ前の形の outbox）。
+- 起こす出来事：操作、切断、再接続、クライアントの落ち（メモリーを失い、コミットした IndexedDB は残る）、Writer の ack の前の落ち、続けて送った `submit` の一部だけの `retry`、Valkey のメッセージの喪失（最後の 1 つを含む）・重複、Relay の遅れ、reader の遅れ、Gateway の落ち、グループの参加・脱退・移動・非公開への切り替え（接続を開いている途中、読み込みの途中を含む）、保持の外への押し出し、DR の切り替え（最後の k 件を失い `sync_epoch` を上げる）、クライアントのバージョンの更新（1 つ前の形の outbox）。
 - fast-check でシードと出来事の列を作り、失敗したら縮める。縮めた列は `sim/regressions/<日付>-<短い名前>.json` に残し、毎回の CI で再生する。
 - 回数：PR ごとに 2,000 の列（各 200 の出来事、クライアント 2〜6）。夜間に 20 万の列。同期エンジン・競合の規則・ブートストラップに触れる PR は、夜間と同じ回数を必須にする。
 
 ### 12.2 性質
 
-- **PROP-SYNC-001（収束）**：任意の出来事の列で、操作が止み全員が追いついた後、各クライアントの `confirmed` と `view` が、そのクライアントが見てよい範囲のサーバーの状態と一致する（正準形のハッシュ）。
+- **PROP-SYNC-001（収束）**：任意の出来事の列で、操作と障害が止み、全員がつながってから 10 秒（仮想の時計）たった時点で、各クライアントの `confirmed` と `view` が、そのクライアントが見てよい範囲のサーバーの状態と一致する（正準形のハッシュ）。
 - **PROP-SYNC-002（ちょうど 1 回）**：同じ `client_tx_id` のトランザクションは、何回送っても、最大 1 回だけ効く。outbox にコミットしたトランザクションは、最終的に確定か拒否のどちらか 1 つの結果を持つ。
 - **PROP-SYNC-003（欠けの検出の完全さ）**：クライアントの受けた範囲が `(0, L]` で連続していれば、`L` 以下の見てよい変更をすべて当てている。
-- **PROP-SYNC-004（範囲の証明の正しさ）**：Gateway が送った `deltas {from, to}` の変更の集合は、サーバーのログの `(from, to]` を接続の `groups` で絞ったものと等しい。
+- **PROP-SYNC-004（範囲の証明の正しさ）**：Gateway が送った `deltas {from, to}` の変更の集合は、サーバーのログの `(from, to]` を、それぞれの変更の時点の本人の購読で絞ったものと等しい。
 - **PROP-SYNC-005（直列）**：サーバーの状態は、確定したトランザクションを `sync_id` の順に 1 つずつ当てた結果と等しい。
 - **PROP-SYNC-006（ちらつきなし）**：自分の `set` が ack された後、`L ≥ s` になるまで、画面のそのフィールドの値は自分の値から変わらない。後に確定した他の人の値を除く。
 - **PROP-SYNC-007（拒否の見せ方）**：拒否されたトランザクションは `view` から消え、`_rejected` にちょうど 1 件ある。
 - **PROP-SYNC-008（並び）**：任意の挿入・移動の列の後、各 `order_scope` の中で鍵は一意で 64 バイト以下、全クライアントで同じ並び。まとめての挿入は、乱数の接頭辞が違う限り連続する。
 - **PROP-SYNC-009（集合）**：同時の `add` を失わない。`remove` は、それより前に確定した `add` だけを打ち消す。
 - **PROP-SYNC-010（上書きの記録）**：`base` より後に他の人が変えた `track_overwrites` のフィールドへの `set` は、必ず履歴に `overwrite` を 1 件残す。
+- **PROP-SYNC-011（追い越さない）**：1 つの端末のトランザクションは、outbox の順（`seq`）に結果を持つ。一部だけの `retry`、切断、書き手のタブの交代があっても変わらない。
+
+> 2026-12-23 の注記：PROP-SYNC-001 は「全員が追いついた後」、PROP-SYNC-004 は「接続の `groups` で絞ったもの」としていた。追いつかない端末と、間違った `groups` を持つ接続が、判定の外に置かれていた。
 
 ### 12.3 結合・障害注入
 
@@ -716,7 +732,7 @@ GET /sync/deltas?workspace=…&after=L&until=H&limit=5000
 | E2 | `fractional-keys` | 8.3 節の鍵、乱数の接頭辞、重なりと窓の振り直し、Worker の全体の振り直し |
 | E2 | `overwrite-record` | 8.4 節の `field_sync_ids`、履歴への記録、本人への通知 |
 | E2 | `gateway-permessage-deflate` | 9.1 節の permessage-deflate（窓 4 KiB、`ops.ws_deflate`）。圧縮の率と CPU の確定は E12 の `cost-baseline` |
-| E2 | `sync-simulator` | 12.1 節のシミュレーターと PROP-SYNC-001〜010、回帰の種の保存 |
+| E2 | `sync-simulator` | 12.1 節のシミュレーターと PROP-SYNC-001〜011、回帰の種の保存 |
 | E3 | `gateway-heartbeat-backoff` | 9.6 節の心拍、背圧、再接続の待ち |
 | E4 | `sync-ticket` | チケットの発行と消費（accounts-and-auth と共同） |
 | E12 | `sync-fault-injection` | 12.3 節の障害注入と負荷 |
@@ -739,6 +755,7 @@ GET /sync/deltas?workspace=…&after=L&until=H&limit=5000
 - **並びの鍵の振り直し**：48 バイトで窓（65 個から最大 1,024 個）。それ以上は Worker（ADR-0008）。
 - **上書きの通知**：`base` が 1 時間以上前の上書きだけを本人に知らせる（ADR-0002）。
 - **シミュレーターの回数**：PR ごとに 2,000、夜間に 20 万（ADR-0010）。
+- **順番の穴の直し（2026-12-23）**：`submit` の `prev`、5 秒ごとの番号の確かめ、購読と番号を 1 つの写しで読むこと。経緯は [design-log.md](design-log.md)。
 
 ### 持ち越し
 
@@ -757,7 +774,7 @@ GET /sync/deltas?workspace=…&after=L&until=H&limit=5000
 - 送信から ack の p50・p99（NFR-002 の 300ms）と、うちロックの待ちの時間。
 - 伝播の p50・p99（NFR-002 の 1 秒）を 7.6 節の区間ごとに。合成監視の 2 つのクライアントで測る。
 - 拒否の率（コードごと）。`forbidden`・`invalid_reference` の急な増加はクライアントの誤りの目安。
-- Gateway の欠けの埋めの回数と、クライアントの取り戻しの回数・範囲の大きさ。
+- Gateway の欠けの埋めの回数（次の範囲で気づいたものと、5 秒ごとの確かめで気づいたものを分ける）と、クライアントの取り戻しの回数・範囲の大きさ。
 - 上書きの記録の件数と、通知した件数。
 - 並びの鍵の長さの分布と、窓の振り直し・全体の振り直しの回数。
 - シミュレーターの回数と、見つかった失敗の種の数（夜間）。

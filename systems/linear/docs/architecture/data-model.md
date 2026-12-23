@@ -406,8 +406,9 @@ erDiagram
 | `resolve_integration_target(provider, external_key)` | `(workspace_id, installation_id)` の列 | `integration_installations` | `integrations` | 受け口 `/hooks/*` が署名の鍵とワークスペースを決める（D-10） |
 | `scheduler_due_items(kind, until, limit)` | `(workspace_id, id)` の列 | `issue_reminders`・`notification_deliveries`・`attachment_purges` | `worker` | 期限の来た行を探す定期のジョブ。受け取った `workspace_id` でコンテキストを設定し、行を RLS の下で読み直す（D-10） |
 | `auth.upsert_workspace_directory(...)` | なし | `auth.workspace_directory` | `worker` | 入り口の写しの書き込み（D-18） |
+| `sync_heads(workspace_ids)` | `(workspace_id, last_sync_id)` の列 | `workspace_sync` | `sync_reader` | Gateway が 5 秒ごとに、つながっているワークスペースの番号をまとめて確かめる（[sync-engine.md](sync-engine.md) の 7.4 節）。番号だけを返し、行の中身は RLS の下で読む（2026-12-23 に足した。D-23） |
 
-- 関数の追加も、この節の更新とセキュリティの担当の承認を要する。D-10・D-18 の 4 つは、この文書で起票した案で、承認を待つ（8 節）。
+- 関数の追加も、この節の更新とセキュリティの担当の承認を要する。D-10・D-18・D-23 の 5 つは、この文書で起票した案で、承認を待つ（8 節）。
 
 ### 5.1 DB のロール
 
@@ -483,12 +484,13 @@ erDiagram
 | D-20 | Better Auth の表の ID は `generateId` で UUIDv7、列の名前は既定（camelCase） | ID の規約を揃える。名前を変えると型と食い違う（[accounts-and-auth.md](accounts-and-auth.md) の 3.3 節） | [data-model/workspace-and-access.md](data-model/workspace-and-access.md) |
 | D-21 | `InboxState`・`NotificationPreference` は `User` の作成の派生で作る。`ViewPreference` の同時の初めての作成は `already_exists` で吸収する。`IssueReminder` は知らせた時に消す | 1 人 1 行のモデルを 2 台の端末が同時に作ると一意に当たる | [data-model/views-and-notifications.md](data-model/views-and-notifications.md) |
 | D-22 | 招待とリンクのトークンは、URL の slug で決めたコンテキストの中で引く | ワークスペースをまたぐ引きを増やさない | [data-model/workspace-and-access.md](data-model/workspace-and-access.md) |
+| D-23 | コンテキストの前の関数 `sync_heads` を起票した（2026-12-23。承認待ち） | Valkey の知らせが落ちたことに、次の変更が来なくても気づく必要がある。Gateway の 1 タスクは数千のワークスペースを見るので、1 つずつ RLS の下で読むと、5 秒ごとの確かめが reader の負荷になる | この文書の 5 節、[sync-engine.md](sync-engine.md) の 7.4 節 |
 
 ## 8. 持ち越し
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| D-10・D-18 の関数の承認 | Dev のテックリードとセキュリティの担当が、E4・E9・E10・E11 の spec の前に承認する |
+| D-10・D-18・D-23 の関数の承認 | Dev のテックリードとセキュリティの担当が、E4・E9・E10・E11 の spec の前に承認する。D-23 は E2 の spec の前 |
 | `issue_history`・`comments`・`issues` の `HASH (workspace_id)` の分割 | S2 の前に行の数を測って決める（[capacity.md](capacity.md)） |
 | `Project` の「最新の 3 件の更新」を一緒に読む被覆の鍵（件数で切る鍵は定義の言語にない） | E7。S1 はつながる更新を全部読む |
 | `ProjectDescription` のバージョン（イシューの本文のバージョンに当たるもの） | MVP の後 |

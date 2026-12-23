@@ -44,7 +44,7 @@
 ### 対処
 
 1. Relay：担当のない区画があれば、Relay のタスクを入れ替える。Valkey が落ちていれば、DB の勧告的ロックでの担当に切り替わっているかを見る。
-2. Valkey：障害なら、Gateway は reader から欠けを埋め続ける（遅いが正しい）。回復を待つ。
+2. Valkey：障害なら、Gateway は 5 秒ごとに番号を確かめ、reader から欠けを埋め続ける（遅いが正しい）。回復を待つ。
 3. Gateway の過負荷：タスクを増やす。1 つの大きなワークスペースの送信が原因なら、そのワークスペースの接続が散っているかを見る。
 4. 1 つのワークスペースのロックの待ち：`ops.write_budget.<origin>` でそのワークスペースの `api`・`notifier`・`worker`・`import` を絞る。インポートなら `paused` にする（`writer-lock-contention.md`、`import-degrades-workspace.md`）。
 5. 全体の Writer・Aurora：Writer の CPU なら増やす。Aurora の writer なら、重い問い合わせ（Worker の一括、書き出し）を止める（`ops.*` のフラグ）。
@@ -58,7 +58,7 @@
 
 ### 症状
 
-収束の監査で `unexplained` が 1 件以上（[observability.md](../architecture/observability.md) の 4.3 節）。または、利用者から「再読み込みで表示が変わった」の報告が続く。
+収束の監査で `unexplained` か `behind` が 1 件以上（[observability.md](../architecture/observability.md) の 4.3 節）。または、利用者から「再読み込みで表示が変わった」の報告が続く。
 
 ### 影響
 
@@ -70,6 +70,7 @@
 2. バージョンで偏っているか（特定のクライアントのバージョンだけか）、モデルで偏っているか、ワークスペースで偏っているか。
 3. その行の `sync_actions` を `L` の前後で読み（行の ID と `sync_id` と `changed`、`origin`）、直前に何が起きたか（移動、グループの変化、並びの振り直し、派生、インポート、DR）を見る。
 4. 端末の報告（2 段目の `(id, _u, 行のハッシュ)`）で、`_u` が合っていて中身が違うのか（当て方の誤り・正準形の違い）、`_u` から違うのか（差分の欠け・範囲の証明の誤り）を見分ける。
+5. `behind`（端末が古いまま止まっている）なら、行は調べなくてよい。その端末のつながる Gateway が、知らせを取りこぼしたまま気づいていない。5 秒ごとの番号の確かめ（[sync-engine.md](../architecture/sync-engine.md) の 7.4 節）が動いているか、同じ Gateway のほかの端末も遅れているかを見る。
 
 ### 対処
 
@@ -81,7 +82,7 @@
 
 ### 回復の確かめ
 
-該当の端末の再監査が `match`。同じ原因の新しい `unexplained` が 24 時間出ない。
+該当の端末の再監査が `match`。同じ原因の新しい `unexplained`・`behind` が 24 時間出ない。
 
 ## 場面 3：非公開のチームの漏えいの疑い
 

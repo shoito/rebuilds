@@ -105,7 +105,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `rebase-and-ack` | 載せ直しの規則、ちらつきの防止、`server_ops` |
 | `fractional-keys` | 分数インデックスの鍵、乱数の接頭辞、重なりと窓の振り直し、Worker の全体の振り直し |
 | `overwrite-record` | `field_sync_ids`、履歴への記録、本人への通知 |
-| `sync-simulator` | シミュレーターと PROP-SYNC-001〜010、回帰の種の保存 |
+| `sync-simulator` | シミュレーターと PROP-SYNC-001〜011、回帰の種の保存 |
 | `sim-in-ci` | シミュレーターの PR（2,000 の列）・夜間（20 万の列）の関門（delivery.md） |
 | `propagation-timestamps` | `committed_at`、`c` の運び、`pong` の時刻、区間のヒストグラム（observability.md の 3.3 節） |
 | `synthetic-sync-clients` | 伝播の合成監視（同 6 節） |

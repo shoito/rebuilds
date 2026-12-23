@@ -96,7 +96,7 @@ ADR-0049。すべて Fargate（ARM64）。サービスごとにタスク定義�
 - 接続はどのタスクにつないでもよい（スティッキーにしない）。Gateway は、接続のあるワークスペースの Valkey のチャンネル（`sync:<workspace_id>`）を購読し、ワークスペースの列の状態（`head`・`buffer`。[sync-engine.md](sync-engine.md) の 7.4 節）をタスクごとに持つ。
 - 1 つのワークスペースの接続が多くのタスクに散ると、各タスクが同じ差分を受ける（Valkey の複製）。S1 はこれを受け入れる（[capacity.md](capacity.md) の 5.2 節）。S2 で、ワークスペースの ID で ALB の転送を寄せるか（パスにワークスペースの ID を入れ、CloudFront Functions で振る）を決める。
 - デプロイ・縮小では、タスクの接続を 10 分かけて `kick: server_shutdown`（`retry_after_ms` は 0〜60 秒の乱数）で逃がす。ECS の登録解除の遅延は 15 分にする（[delivery.md](delivery.md) の 5 節）。
-- Gateway から Writer への呼び出しは ECS Service Connect（HTTP/2、TLS）。Writer のタスクの選び方はラウンドロビン（ワークスペースの割り当てはしない。ADR-0006）。
+- Gateway から Writer への呼び出しは ECS Service Connect（HTTP/2、TLS）。Writer のタスクの選び方はラウンドロビン（ワークスペースの割り当てはしない。ADR-0006）。続けて送った `submit` が別々のタスクに届いても、順番は `prev` で守る（[sync-engine.md](sync-engine.md) の 5.2 節）。
 
 ### 3.2 Writer と Relay
 
