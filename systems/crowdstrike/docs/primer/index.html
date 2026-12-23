@@ -154,7 +154,7 @@
       <figcaption>同じ誤りでも、置いた場所で被害の広がりが変わる</figcaption>
     </figure>
     <p>この設計は、OS が外向きに用意した仕組みだけを使います。Windows では Windows endpoint security platform、macOS では Endpoint Security です。代わりに、OS が見せないものは見えません。</p>
-    <div class="callout warn"><p><strong>まだ解けていない、いちばん大きなリスク</strong>：Windows の仕組みに登録できるのは、最初のリリースでは Microsoft Virus Initiative の会員だけです。条件には、市販の製品が実時間の防御を持つことと、12 か月以内の第三者の試験の認定があります。まだ製品のない会社が、OS のウイルス対策と並べて使う製品で満たせるかは<strong>分かっていません</strong>。6 万台のうち 5 万台がこの条件にかかっています。だから、Windows のセンサーを作る前に答えを得ます。入れない時は macOS を先に出す案を推奨し、近道としてドライバーを作ることはしません（PM の判断待ち P9）。</p></div>
+    <div class="callout warn"><p><strong>まだ解けていない、いちばん大きなリスク</strong>：Windows の仕組みに登録できるのは、最初のリリースでは Microsoft Virus Initiative の会員だけです。条件には、市販の製品が実時間の防御を持つことと、12 か月以内の第三者の試験の認定があります。まだ製品のない会社が、OS のウイルス対策と並べて使う製品で満たせるかは<strong>分かっていません</strong>。6 万台のうち 5 万台がこの条件にかかっています。だから、Windows のセンサーを作る前に答えを得ます。入れない時は macOS を先に出し、近道としてドライバーを作ることはしません（P9）。</p></div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0002-sensor-in-user-space-with-rust.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0017-windows-protected-service-and-membership.md">ADR-0017</a>（会員の条件と、作り始める前の関門）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-windows.md">sensor-windows.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-macos.md">sensor-macos.md</a>。</small></p>
   </section>
 

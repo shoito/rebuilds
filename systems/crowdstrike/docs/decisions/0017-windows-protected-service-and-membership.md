@@ -31,7 +31,7 @@ date: 2026-12-23
   1. OS のウイルス対策と並べる製品が、会員の条件を満たせるか
   2. 会員になる前の開発と試験を、どの署名で行えるか
   3. 第三者の試験を、いつ、どの機関で受けるか
-- **条件を満たせない時に、ドライバーへ逃げない。** Windows を後にする、対象を減らす、3 の案を採る、のどれにするかを PM が決める（[sensor-windows.md](../architecture/sensor-windows.md) の 14 節）。
+- **条件を満たせない時に、ドライバーへ逃げない。** macOS を先に出し、Windows は条件がそろうまで待つ（P9。2026-12-23 に決めた）（[sensor-windows.md](../architecture/sensor-windows.md) の 14 節）。
 - **守られたサービスにするもの**：`sensor-guard` と `sensor`。画面を持つ部品（社員への知らせ）は別のプロセスにし、守られた側から一方向に渡す。
 - **署名**は `delivery.md` の公開の手順の中だけで行う。開発のエージェントは、署名の口座に経路を持たない（[ADR-0013](0013-agent-boundaries-and-defensive-only.md)）。
 

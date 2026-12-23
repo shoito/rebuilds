@@ -125,6 +125,17 @@ S1 の判定（E14）で、次をすべて満たす。
 
 | # | 問い | 推奨 | 置き場所 |
 | --- | --- | --- | --- |
+| P37 | K10（1 台 月 0.8 USD）を見直すか | `sensor-cost-poc` の結果の後、GA の前に決める | [capacity.md](architecture/capacity.md) |
+
+### PM の確認済みの決定
+
+2026-12-23 に、いったん推奨どおりに決めた。PoC、計測、法務の結論で前提が変われば、見直す。番号は判断待ちのときのまま使う。
+
+- L の番号が付いた決定は、その結論が出るまで本番で有効にしない（P8、P17、P24、P29、P34、P35、P40）。
+- 決めたのは製品の範囲と既定である。ADR は `proposed` のままで、承認は別に要る。
+
+| # | 問い | 決定 | 置き場所 |
+| --- | --- | --- | --- |
 | P1 | S1 で、OS に元からあるウイルス対策を置き換えるか、並べて使うか | 並べて使う。ファイルの検査は OS に任せ、動きの検知と調査に集中する | [ADR-0012](decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md) |
 | P2 | Windows 10 と、新しい仕組みのない Windows 11 を受けるか | 受けない。カーネルのドライバーを作らずに済む端末だけを対象にする | [ADR-0002](decisions/0002-sensor-in-user-space-with-rust.md) |
 | P3 | 新しいテナントを、止める設定で始めるか、見つけるだけで始めるか | 14 日は見つけるだけにし、誤りを直してから止める設定にする | [ADR-0008](decisions/0008-response-automation-and-blast-limits.md) |
@@ -156,12 +167,11 @@ S1 の判定（E14）で、次をすべて満たす。
 | P29 | R2・R3 に先に選ばれることを、顧客にどう説明するか（L9 も関わる） | 契約か説明の文に書く。1 社あたりの割合の上限（5% と 15%）も示す | [ADR-0031](decisions/0031-ring-seats-and-stratified-selection.md) |
 | P30 | 除外の期限を、既定 90 日、最長 180 日でよいか | この値にする。短いほど安全だが、担当の手間が増える | [ADR-0029](decisions/0029-scoped-and-expiring-exclusions.md) |
 | P31 | 署名のない社内のソフトに、署名を付けることを導入の条件にするか | 条件にしない。付けることを勧める。付けなければ、更新のたびにハッシュの除外が要る | [detection-content.md](architecture/detection-content.md) |
-| P32 | センサーの重い弱点を直す時、輪の待ち（15 営業日）を縮めてよいか（Ops と決める） | 輪と判定は同じにし、2 人の承認で、待ちを各輪 1 営業日まで縮められるようにする。採るなら ADR-0004 と ADR-0034 の見直しが要る | [delivery.md](architecture/delivery.md) |
+| P32 | センサーの重い弱点を直す時、輪の待ち（15 営業日）を縮めてよいか（Ops と決める） | 輪と判定は同じにし、2 人の承認で、待ちを各輪 1 営業日まで縮められるようにする。（ADR-0034 に入れた） | [delivery.md](architecture/delivery.md) |
 | P33 | 端末が捨てた記録の数と、欠けた数を、テナントに見せるか | 見せる。隠すと、調べの漏れに気づけない | [telemetry-pipeline-and-search.md](architecture/telemetry-pipeline-and-search.md) |
 | P34 | 誰が誰の記録を検索したかを、テナントの監査の役に見せるか（L1 も関わる） | 見せる。監査の役だけ | [telemetry-pipeline-and-search.md](architecture/telemetry-pipeline-and-search.md) |
 | P35 | 検知の前後の記録を、30 日を超えて 1 年残すか（L2・L8 の結論が先） | 残す。検知 1 件に 1,000 件まで。社員向けの一覧に書く。結論までは切っておく | [ADR-0039](decisions/0039-event-storage-search-and-evidence.md) |
 | P36 | 1 つの AZ が朝の最大に止まった時、記録の遅れを認めるか（Ops と決める） | 認める。検知は守られる。認めないなら、受け口と処理を 1.5 倍にする | [capacity.md](architecture/capacity.md) |
-| P37 | K10（1 台 月 0.8 USD）を見直すか | `sensor-cost-poc` の結果の後、GA の前に決める | [capacity.md](architecture/capacity.md) |
 | P38 | テナントの管理者と連絡が取れない時も、運用者は隔離・解除をしない、でよいか | よい。緊急の連絡先を 2 つ、契約の時に求める | [ADR-0060](decisions/0060-operators-have-no-device-command-path.md) |
 | P39 | 署名の境界を作り直す約 6 時間、新しい隔離ができないことを、顧客に説明するか | 説明する | [security.md](architecture/security.md) |
 | P40 | 自社の社員の輪（R1）も、顧客の試しと同じ法務の関門で止めるか | 止める。社員の端末の記録という点で同じである | [ADR-0063](decisions/0063-legal-config-catalog-with-minimal-collection.md) |
@@ -169,8 +179,6 @@ S1 の判定（E14）で、次をすべて満たす。
 | P42 | 大阪へ切り替えた後の 1 時間、自動の隔離を止めてよいか | 止める。上限の数え直しが済むまで、誤りを広げない | [ADR-0070](decisions/0070-osaka-standby-with-signing-generation.md) |
 | P43 | 費用の表に入っていないもの（会員と第三者の試験、見張りの実機 8 台、予備 6 台、大阪の小さな MSK）を認めるか | 認める。額は E1 と E2 の始めに見積もり、K10 と合わせて見直す | [architecture/README.md](architecture/README.md) |
 | P44 | L1・L2・L7 と、L4 の知らせの部分の結論に、期日を求めるか | 求める。90 日の試しの前に要るので、GA の 90 日以上前にする | [regulatory-and-privacy-japan.md](architecture/regulatory-and-privacy-japan.md) |
-
-P9 から P44 は、工程 2 の領域の文書が出した問いを、統合（2026-12-23）で集めたもの。最初に答えが要るのは P9 と P44 である。
 
 ### 選定・計測で決めるもの
 

@@ -149,7 +149,7 @@ erDiagram
 | `device_id` | `uuid` | — | 登録のたびに新しい |
 | `state` | `text` | — | `unconfirmed`・`active`・`long_absent`・`expired`・`revoked`・`replaced`・`retired`（[identity-and-device-enrollment.md](../identity-and-device-enrollment.md) の 5.2 節） |
 | `device_name` | `text` | — | 端末から来た文字。信用しない |
-| `device_group_id` | `uuid` | — | → `device_groups`。1 台は 1 つの組に入る |
+| `device_group_id` | `uuid` | — | → `device_groups`。1 台は 1 つの組に入る。守りの設定が違う組へ移すには、2 人の承認（DT-ID-001） |
 | `os`・`model_family` | `text` | — | `windows`・`macos` と、機種の系列。輪の層に使う |
 | `hardware_ref` | `bytea` | 可 | TPM の固有の鍵のハッシュ（テナントごとの塩つき） |
 | `hardware_verified` | `boolean` | — | `false` は `hardware_unverified` の印 |

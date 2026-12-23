@@ -8,7 +8,7 @@ CI、センサーのビルドと署名、クラウドのデプロイ、フラグ
 | --- | --- | --- | --- |
 | クラウド | 毎日 | 検証 → 5% → 25% → 100% | [ADR-0073](../decisions/0073-receiver-first-order-and-contract-window.md) |
 | 規則、評判の一覧 | 平日に毎日 | 6 つの輪、約 3 営業日 | [ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md)、[ADR-0028](../decisions/0028-publish-gates-with-shipped-sensor-binaries.md) |
-| センサー | 月 1 回 | 6 つの輪、15 営業日 | [ADR-0034](../decisions/0034-sensor-rings-and-customer-timing-choices.md)、[ADR-0072](../decisions/0072-dual-build-and-os-vendor-signing-chain.md) |
+| センサー | 月 1 回 | 6 つの輪、15 営業日（重い弱点を直す時は最短 5 営業日） | [ADR-0034](../decisions/0034-sensor-rings-and-customer-timing-choices.md)、[ADR-0072](../decisions/0072-dual-build-and-os-vendor-signing-chain.md) |
 
 ## 1. 範囲
 
@@ -267,8 +267,8 @@ gantt
 
 ## 10. 未決の問い（intent へ）
 
-- **Microsoft の会員の条件と、署名の口座を持つまでの期間（PM、Dev）**：E2 の前に始めないと、R0 に入れない。`win-platform-poc` の中で確かめる。
-- **急ぎの安全の修正（PM、Ops）**：センサーの重い弱点を直す時も、15 営業日を待つか。推奨は「輪と判定は同じにし、待ちを各輪 1 営業日まで縮められるようにする。使うのは 2 人の承認」。ADR-0004 は緊急に出せるものを規則に限っているので、採るなら ADR の見直しが要る。
+- **Microsoft の会員の条件と、署名の口座を持つまでの期間（PM、Dev）**：E2 の前に始めないと、R0 に入れない。`mvi-and-signing-readiness` で確かめる。会員になれない時は macOS を先に出す（決定 P9）。
+- **急ぎの安全の修正（決定 P32）**：輪と判定は同じにし、2 人の承認で、待ちを各輪 1 営業日まで縮められる（合計で最短 5 営業日）。決まりは [ADR-0034](../decisions/0034-sensor-rings-and-customer-timing-choices.md) に置く。
 - macOS の署名と公証の決まり：`mac-platform-poc` で確かめる。
 
 ## 11. quality.md・runbooks・data-model への項目

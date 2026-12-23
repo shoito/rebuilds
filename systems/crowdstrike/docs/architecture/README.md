@@ -320,7 +320,7 @@ sequenceDiagram
 
 - **Windows の仕組みを使えないかもしれない（最も大きいリスク）**：Windows endpoint security platform（WESP）に登録できるのは、最初のリリースでは Microsoft Virus Initiative（MVI）の会員だけである。条件に、市販の製品が実時間の防御を持つことと、12 か月以内の第三者の試験の認定がある。まだ製品のない会社が、OS のウイルス対策と並べて使う製品（[ADR-0012](../decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md)）で満たせるかは分かっていない。**並べて使う方針と、会員の条件は、ぶつかるおそれがある。** 6 万台のうち 5 万台が、この条件にかかっている。
   - `mvi-and-signing-readiness` で、E2 のどの作業よりも先に答えを得る。答えがそろうまで E2 の spec を承認しない（[ADR-0017](../decisions/0017-windows-protected-service-and-membership.md)）。
-  - 入れない、または遅れる時は、macOS を先に出す案を推奨する（PM の判断待ち。P9）。**近道としてカーネルのドライバーを作らない。**
+  - 入れない、または遅れる時は、macOS を先に出し、Windows は条件がそろうまで待つ（P9。2026-12-23 に決めた）。**近道としてカーネルのドライバーを作らない。**
   - 出典（2026-12-23）：[WESP の入口](https://learn.microsoft.com/en-us/windows/win32/wesp/windows-endpoint-security-platform-portal)、[MVI の条件](https://learn.microsoft.com/en-us/defender-xdr/virus-initiative-criteria)。
 - **OS の仕組みで足りない**：会員になれても、要る出来事や停止ができないかもしれない。[API の概要](https://learn.microsoft.com/en-us/windows/win32/wesp/wesp-api-overview)には、センサーの返事を OS が待つ動作が出てこない（このページはプレビューと書かれている）。`win-platform-poc` で確かめる。足りなければ、対象か機能を減らすか、ADR-0002 を見直す。
 - **珍しい組み合わせでの停止**：0.1% の端末でだけ起きる不具合が R2 で止まるのは 12% で、多くは R3 で止まる（98%）。その時は最大 6,000 台に届いている。壊れるのは約 6 台で、自力の復旧で戻す。
@@ -336,7 +336,7 @@ sequenceDiagram
 
 | 項目 | いつ・どう決めるか |
 | --- | --- |
-| 法務の確認待ち（L1〜L9）、PM の判断待ち（P1〜P44） | [intent.md](../intent.md) |
+| 法務の確認待ち（L1〜L9）、PM の判断待ち（P37：K10 の見直し） | [intent.md](../intent.md) |
 | Windows の会員と署名の条件 | E2 の最初の `mvi-and-signing-readiness` |
 | Windows の仕組みの出来事・停止・守られたサービス | その後の `win-platform-poc` |
 | macOS の権利と、通信の隔離 | E3 の前の `mac-platform-poc` |

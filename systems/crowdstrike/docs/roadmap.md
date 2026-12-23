@@ -4,7 +4,7 @@
 
 - **最初に walking skeleton を通す。** テナントの作成 → 1 台の登録 → プロセスの起動の記録 → 1 つの規則（合成の印に当たる）→ 検知 → 画面 → 隔離と解除。Windows の仮想マシン 1 台で通す。
 - **壊れない仕組みを、検知より先に作る。** `sensor-guard`、`trial` の印、輪を、2 つ目の規則を書く前に入れる。
-- **Windows を使えるかを、最初に確かめる。** `mvi-and-signing-readiness` で、会員の条件、会員になる前の試験の署名、第三者の試験の時期の 3 つに答えを得る。答えがそろうまで、E2 の spec を承認しない（[ADR-0017](decisions/0017-windows-protected-service-and-membership.md)）。会員になれない、または遅れる時は、macOS を先に出す案を PM が決める（P9）。ドライバーは作らない。
+- **Windows を使えるかを、最初に確かめる。** `mvi-and-signing-readiness` で、会員の条件、会員になる前の試験の署名、第三者の試験の時期の 3 つに答えを得る。答えがそろうまで、E2 の spec を承認しない（[ADR-0017](decisions/0017-windows-protected-service-and-membership.md)）。会員になれない、または遅れる時は、macOS を先に出す（P9）。ドライバーは作らない。
 - **PoC を先に済ませる。** `win-platform-poc`（`mvi-and-signing-readiness` の後、E2 の前）、`mac-platform-poc`（E3 の前）、`sensor-cost-poc`（E4 の前）、`rollout-baseline-poc`（E5 の前）、`intel-provider-poc`（E7 の前）。
 - **普段の沈黙の率を、輪を作る前に測る。** 何も配らない時の率が 1% を大きく超えると、普段の道が R2 の入口で止まり続ける。
 - **契約を先に固定する。** `event-contract`、バンドルの形、命令の種類、3 つの決定表。

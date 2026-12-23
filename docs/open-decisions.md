@@ -928,50 +928,50 @@
 | PM-171 | App Store | メールだけで復旧した買い手に、登録済みの支払いの手段での購入を 72 時間止めてよいか（P15） | 止める。買った物、更新、続いている定期購入は使える。リカバリーコードのある人は止めない | [intent.md](../systems/app-store/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-172 | Kindle | メールだけで回復した読者に、前のメモと続きの場所を見せることと、新しい購入を、72 時間止めてよいか（P22） | 止める。買った本はすぐ読める。リカバリーコードのある人と、前からの端末がある人は待たない | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-173 | Kindle | サインアウトで、その端末の本と記録を消してよいか（P23） | 消す。買った本は取り直せる。未送信のメモは先に送り、送れなければ読者が選ぶ | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
-| PM-174 | CrowdStrike | S1 で、OS に元からあるウイルス対策を置き換えるか、並べて使うか（P1） | 並べて使う。ファイルの検査は OS に任せ、動きの検知と調査に集中する | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-175 | CrowdStrike | Windows 10 と、新しい仕組みのない Windows 11 を受けるか（P2） | 受けない。カーネルのドライバーを作らずに済む端末だけを対象にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-176 | CrowdStrike | 新しいテナントを、止める設定で始めるか、見つけるだけで始めるか（P3） | 14 日は見つけるだけにし、誤りを直してから止める設定にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-177 | CrowdStrike | 端末の自動の隔離を既定で有効にするか（P4） | 既定は切り。テナントが端末の組ごとに有効にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-178 | CrowdStrike | 自由に命令を打てる遠隔のシェルを S1 で出すか（P5） | 出さない。型の決まった操作だけにする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-179 | CrowdStrike | 顧客が検知の規則の更新を遅らせられる幅（P6） | 最大 48 時間。止めたままにはできない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-180 | CrowdStrike | 検索できる期間（P7） | 30 日。警告とインシデントは 1 年 | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-181 | CrowdStrike | AI の要約の既定（P8） | 切り。L3 の結論の後に、テナントが有効にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-182 | CrowdStrike | Microsoft Virus Initiative の会員になれない、または遅れる時、S1 の Windows（6 万台のうち 5 万台）をどうするか（P9） | macOS を先に出し、Windows は条件がそろうまで待つ。近道としてドライバーを作らない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-183 | CrowdStrike | Windows の対象を、ビルド 26200.9818 以降と 26300.9818 以降に限ってよいか（P2 の具体化）（P10） | 限る。最初の顧客に、対象のビルドの割合を聞く | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-184 | CrowdStrike | Windows で `strict`（初めて見る署名なしのものを止める）を選べない間、どう説明するか（P11） | 選べない理由を画面に出す。時期は `win-platform-poc` の後に書く | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-185 | CrowdStrike | MDM のない会社を受けるか（P12） | Windows の端末だけを受け、新しい端末の一覧を毎日確かめてもらう。MDM のない Mac は受けない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-186 | CrowdStrike | 直近 3 つの macOS を対象に保つか、27 以上に絞るか（P13） | 3 つを保つ。古い 2 つに、期限を過ぎた時の 2 つ目の守りがないことを説明する | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-187 | CrowdStrike | macOS で本体の戻しが自動でできない時、NFR-005 と K3 をどう測るか（QA と決める）（P14） | 規則のバンドルの戻しだけを 5 分以内の対象にし、本体は `passive` になるまでの時間で測る | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-188 | CrowdStrike | `safe_mode` の端末を自動で隔離するか（P15） | しない。故障が業務の停止になる。知らせだけにする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-189 | CrowdStrike | 電源断が 2 回続いて拒まれた正しい組を、もう一度試すか（QA と決める）（P16） | 試さない。次の公開を待つ | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-190 | CrowdStrike | L6 の結論まで、海外の事務所の端末をどう扱うか（P17） | 配らない。顧客に前もって伝える | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-191 | CrowdStrike | 検知の担当を何人置き、規則をどれだけの頻度で公開するか。`observe` の当たりを全部判定できる人数が要る（P18） | 平日に毎日を目標にする。判定が追いつかなければ、新しい規則の数を減らす | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-192 | CrowdStrike | 担当者が 1 人の会社で、2 人の承認をどうするか（P19） | 受けるが、契約の時に、承認の鍵を持つ 2 人目を求める。本システムの運用者は代わりにならない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-193 | CrowdStrike | 自動の隔離に、24 時間の上限（端末の 3% か 10 台の多いほう）を足すか（P20） | 足す。ゆっくり広がる誤りを止める。広い攻撃では、守りの足も引く | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-194 | CrowdStrike | 人が承認した大きな隔離（60 分に 10% か 20 台の多いほうを超える）に、15 分の待ちを置くか（P21） | 置く。待つ間に取り消せる。ただし、本物の攻撃への対応も 15 分遅れる | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-195 | CrowdStrike | 隔離を、日数で自動で解くか（P22） | 解かない。7 日ごとに担当者に知らせる | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-196 | CrowdStrike | 起きてから 1 時間を超えて届いた検知で、自動の隔離をするか（P23） | しない。人の承認にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-197 | CrowdStrike | 生の記録を、テナントの SIEM へ書き出せるようにするか（P24） | S1 では出さない。費用と L3 の結論の後に決める | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-198 | CrowdStrike | 夜間に自動の隔離の上限へ達した時、誰に知らせるか（P25） | テナントが決めた電話の当番。24 時間の監視の代行はしない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-199 | CrowdStrike | 止めた理由の種類を、社員の画面に出すか（P26） | 出さない。受付の番号だけを出し、担当者が伝える | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-200 | CrowdStrike | 重さが `medium` 以下のインシデントを、すぐ知らせる設定を置くか（P27） | S1 では置かない。1 日 1 回のまとめに入れる | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-201 | CrowdStrike | 規則を遅らせるテナントで、緊急の公開も遅らせるか（P28） | 既定は遅らせない。テナントが選べば遅らせる | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-202 | CrowdStrike | R2・R3 に先に選ばれることを、顧客にどう説明するか（L9 も関わる）（P29） | 契約か説明の文に書く。1 社あたりの割合の上限（5% と 15%）も示す | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-203 | CrowdStrike | 除外の期限を、既定 90 日、最長 180 日でよいか（P30） | この値にする。短いほど安全だが、担当の手間が増える | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-204 | CrowdStrike | 署名のない社内のソフトに、署名を付けることを導入の条件にするか（P31） | 条件にしない。付けることを勧める。付けなければ、更新のたびにハッシュの除外が要る | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-205 | CrowdStrike | センサーの重い弱点を直す時、輪の待ち（15 営業日）を縮めてよいか（Ops と決める）（P32） | 輪と判定は同じにし、2 人の承認で、待ちを各輪 1 営業日まで縮められるようにする。採るなら ADR-0004 と ADR-0034 の見直しが要る | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-206 | CrowdStrike | 端末が捨てた記録の数と、欠けた数を、テナントに見せるか（P33） | 見せる。隠すと、調べの漏れに気づけない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-207 | CrowdStrike | 誰が誰の記録を検索したかを、テナントの監査の役に見せるか（L1 も関わる）（P34） | 見せる。監査の役だけ | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-208 | CrowdStrike | 検知の前後の記録を、30 日を超えて 1 年残すか（L2・L8 の結論が先）（P35） | 残す。検知 1 件に 1,000 件まで。社員向けの一覧に書く。結論までは切っておく | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-209 | CrowdStrike | 1 つの AZ が朝の最大に止まった時、記録の遅れを認めるか（Ops と決める）（P36） | 認める。検知は守られる。認めないなら、受け口と処理を 1.5 倍にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-174 | CrowdStrike | S1 で、OS に元からあるウイルス対策を置き換えるか、並べて使うか（P1） | 並べて使う。ファイルの検査は OS に任せ、動きの検知と調査に集中する | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-175 | CrowdStrike | Windows 10 と、新しい仕組みのない Windows 11 を受けるか（P2） | 受けない。カーネルのドライバーを作らずに済む端末だけを対象にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-176 | CrowdStrike | 新しいテナントを、止める設定で始めるか、見つけるだけで始めるか（P3） | 14 日は見つけるだけにし、誤りを直してから止める設定にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-177 | CrowdStrike | 端末の自動の隔離を既定で有効にするか（P4） | 既定は切り。テナントが端末の組ごとに有効にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-178 | CrowdStrike | 自由に命令を打てる遠隔のシェルを S1 で出すか（P5） | 出さない。型の決まった操作だけにする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-179 | CrowdStrike | 顧客が検知の規則の更新を遅らせられる幅（P6） | 最大 48 時間。止めたままにはできない | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-180 | CrowdStrike | 検索できる期間（P7） | 30 日。警告とインシデントは 1 年 | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-181 | CrowdStrike | AI の要約の既定（P8） | 切り。L3 の結論の後に、テナントが有効にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-182 | CrowdStrike | Microsoft Virus Initiative の会員になれない、または遅れる時、S1 の Windows（6 万台のうち 5 万台）をどうするか（P9） | macOS を先に出し、Windows は条件がそろうまで待つ。近道としてドライバーを作らない | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-183 | CrowdStrike | Windows の対象を、ビルド 26200.9818 以降と 26300.9818 以降に限ってよいか（P2 の具体化）（P10） | 限る。最初の顧客に、対象のビルドの割合を聞く | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-184 | CrowdStrike | Windows で `strict`（初めて見る署名なしのものを止める）を選べない間、どう説明するか（P11） | 選べない理由を画面に出す。時期は `win-platform-poc` の後に書く | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-185 | CrowdStrike | MDM のない会社を受けるか（P12） | Windows の端末だけを受け、新しい端末の一覧を毎日確かめてもらう。MDM のない Mac は受けない | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-186 | CrowdStrike | 直近 3 つの macOS を対象に保つか、27 以上に絞るか（P13） | 3 つを保つ。古い 2 つに、期限を過ぎた時の 2 つ目の守りがないことを説明する | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-187 | CrowdStrike | macOS で本体の戻しが自動でできない時、NFR-005 と K3 をどう測るか（QA と決める）（P14） | 規則のバンドルの戻しだけを 5 分以内の対象にし、本体は `passive` になるまでの時間で測る | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-188 | CrowdStrike | `safe_mode` の端末を自動で隔離するか（P15） | しない。故障が業務の停止になる。知らせだけにする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-189 | CrowdStrike | 電源断が 2 回続いて拒まれた正しい組を、もう一度試すか（QA と決める）（P16） | 試さない。次の公開を待つ | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-190 | CrowdStrike | L6 の結論まで、海外の事務所の端末をどう扱うか（P17） | 配らない。顧客に前もって伝える | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-191 | CrowdStrike | 検知の担当を何人置き、規則をどれだけの頻度で公開するか。`observe` の当たりを全部判定できる人数が要る（P18） | 平日に毎日を目標にする。判定が追いつかなければ、新しい規則の数を減らす | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-192 | CrowdStrike | 担当者が 1 人の会社で、2 人の承認をどうするか（P19） | 受けるが、契約の時に、承認の鍵を持つ 2 人目を求める。本システムの運用者は代わりにならない | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-193 | CrowdStrike | 自動の隔離に、24 時間の上限（端末の 3% か 10 台の多いほう）を足すか（P20） | 足す。ゆっくり広がる誤りを止める。広い攻撃では、守りの足も引く | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-194 | CrowdStrike | 人が承認した大きな隔離（60 分に 10% か 20 台の多いほうを超える）に、15 分の待ちを置くか（P21） | 置く。待つ間に取り消せる。ただし、本物の攻撃への対応も 15 分遅れる | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-195 | CrowdStrike | 隔離を、日数で自動で解くか（P22） | 解かない。7 日ごとに担当者に知らせる | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-196 | CrowdStrike | 起きてから 1 時間を超えて届いた検知で、自動の隔離をするか（P23） | しない。人の承認にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-197 | CrowdStrike | 生の記録を、テナントの SIEM へ書き出せるようにするか（P24） | S1 では出さない。費用と L3 の結論の後に決める | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-198 | CrowdStrike | 夜間に自動の隔離の上限へ達した時、誰に知らせるか（P25） | テナントが決めた電話の当番。24 時間の監視の代行はしない | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-199 | CrowdStrike | 止めた理由の種類を、社員の画面に出すか（P26） | 出さない。受付の番号だけを出し、担当者が伝える | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-200 | CrowdStrike | 重さが `medium` 以下のインシデントを、すぐ知らせる設定を置くか（P27） | S1 では置かない。1 日 1 回のまとめに入れる | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-201 | CrowdStrike | 規則を遅らせるテナントで、緊急の公開も遅らせるか（P28） | 既定は遅らせない。テナントが選べば遅らせる | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-202 | CrowdStrike | R2・R3 に先に選ばれることを、顧客にどう説明するか（L9 も関わる）（P29） | 契約か説明の文に書く。1 社あたりの割合の上限（5% と 15%）も示す | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-203 | CrowdStrike | 除外の期限を、既定 90 日、最長 180 日でよいか（P30） | この値にする。短いほど安全だが、担当の手間が増える | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-204 | CrowdStrike | 署名のない社内のソフトに、署名を付けることを導入の条件にするか（P31） | 条件にしない。付けることを勧める。付けなければ、更新のたびにハッシュの除外が要る | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-205 | CrowdStrike | センサーの重い弱点を直す時、輪の待ち（15 営業日）を縮めてよいか（Ops と決める）（P32） | 輪と判定は同じにし、2 人の承認で、待ちを各輪 1 営業日まで縮められるようにする。（ADR-0034 に入れた） | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-206 | CrowdStrike | 端末が捨てた記録の数と、欠けた数を、テナントに見せるか（P33） | 見せる。隠すと、調べの漏れに気づけない | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-207 | CrowdStrike | 誰が誰の記録を検索したかを、テナントの監査の役に見せるか（L1 も関わる）（P34） | 見せる。監査の役だけ | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-208 | CrowdStrike | 検知の前後の記録を、30 日を超えて 1 年残すか（L2・L8 の結論が先）（P35） | 残す。検知 1 件に 1,000 件まで。社員向けの一覧に書く。結論までは切っておく | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-209 | CrowdStrike | 1 つの AZ が朝の最大に止まった時、記録の遅れを認めるか（Ops と決める）（P36） | 認める。検知は守られる。認めないなら、受け口と処理を 1.5 倍にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-210 | CrowdStrike | K10（1 台 月 0.8 USD）を見直すか（P37） | `sensor-cost-poc` の結果の後、GA の前に決める | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-211 | CrowdStrike | テナントの管理者と連絡が取れない時も、運用者は隔離・解除をしない、でよいか（P38） | よい。緊急の連絡先を 2 つ、契約の時に求める | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-212 | CrowdStrike | 署名の境界を作り直す約 6 時間、新しい隔離ができないことを、顧客に説明するか（P39） | 説明する | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-213 | CrowdStrike | 自社の社員の輪（R1）も、顧客の試しと同じ法務の関門で止めるか（P40） | 止める。社員の端末の記録という点で同じである | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-214 | CrowdStrike | 1 台だけの沈黙を、テナントに知らせるか（P41） | 知らせない。端末の一覧に出し、直前に重い検知があった時だけ知らせる。毎日の電源切りで知らせが埋まるのを避ける | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-215 | CrowdStrike | 大阪へ切り替えた後の 1 時間、自動の隔離を止めてよいか（P42） | 止める。上限の数え直しが済むまで、誤りを広げない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-216 | CrowdStrike | 費用の表に入っていないもの（会員と第三者の試験、見張りの実機 8 台、予備 6 台、大阪の小さな MSK）を認めるか（P43） | 認める。額は E1 と E2 の始めに見積もり、K10 と合わせて見直す | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
-| PM-217 | CrowdStrike | L1・L2・L7 と、L4 の知らせの部分の結論に、期日を求めるか（P44） | 求める。90 日の試しの前に要るので、GA の 90 日以上前にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-211 | CrowdStrike | テナントの管理者と連絡が取れない時も、運用者は隔離・解除をしない、でよいか（P38） | よい。緊急の連絡先を 2 つ、契約の時に求める | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-212 | CrowdStrike | 署名の境界を作り直す約 6 時間、新しい隔離ができないことを、顧客に説明するか（P39） | 説明する | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-213 | CrowdStrike | 自社の社員の輪（R1）も、顧客の試しと同じ法務の関門で止めるか（P40） | 止める。社員の端末の記録という点で同じである | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-214 | CrowdStrike | 1 台だけの沈黙を、テナントに知らせるか（P41） | 知らせない。端末の一覧に出し、直前に重い検知があった時だけ知らせる。毎日の電源切りで知らせが埋まるのを避ける | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-215 | CrowdStrike | 大阪へ切り替えた後の 1 時間、自動の隔離を止めてよいか（P42） | 止める。上限の数え直しが済むまで、誤りを広げない | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-216 | CrowdStrike | 費用の表に入っていないもの（会員と第三者の試験、見張りの実機 8 台、予備 6 台、大阪の小さな MSK）を認めるか（P43） | 認める。額は E1 と E2 の始めに見積もり、K10 と合わせて見直す | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-217 | CrowdStrike | L1・L2・L7 と、L4 の知らせの部分の結論に、期日を求めるか（P44） | 求める。90 日の試しの前に要るので、GA の 90 日以上前にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 
 ## 4. 文書の食い違い
 
@@ -1082,14 +1082,14 @@
 | DOC-101 | Netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) の状態の表の 15、[ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md) | 索引のバンドルを消さないのは、指すポリシーが `active` の間だけである。戻す先のバージョンの索引が消えていると、配り直すまで戻せず、作り直しにテナントの元の表が要ることもある。戻す先の索引をいつまで残すかが決まっていない | Dev、Ops | 待ち（仮の扱い：PoP に `active` と 1 つ前の分、S3 に 30 日残す。それより古いものへ戻すには索引を作り直す。確認：Ops） |
 | DOC-102 | Kindle | [infrastructure-and-capacity.md](../systems/kindle/docs/architecture/infrastructure-and-capacity.md) の 4.2 節と費用の表 | `account-service` の 3 台を足して合計は 36 台だが、費用の表は 33 台のまま。月 約 140 USD（想定）を足し、合計と 1 人あたりの費用を計算し直す | Ops | 解決（2026-12-23、推奨で決めた：月 約 110 USD を足した。合計 約 2.37 万 USD、1 人あたり 約 0.047 USD） |
 | DOC-103 | App Store | [ADR-0015](../systems/app-store/docs/decisions/0015-organisation-roles-and-sensitive-operations.md) と [accounts-and-sign-in.md](../systems/app-store/docs/architecture/accounts-and-sign-in.md) の DT-ACC-006 | ADR-0015 は「復旧の後は 72 時間、公開と口座の変更を止める」とだけ書き、だれの復旧かを決めていない。領域の文書は、組織の全体を止めるのは `owner` の復旧だけとし、ほかの人は本人の操作だけを止めた。この読み方でよいか | Dev | 解決（2026-12-23、推奨で決めた：領域の文書の読み方のとおり。組織の全体を止めるのは `owner` の復旧だけ） |
-| DOC-104 | CrowdStrike | [content-and-sensor-rollout.md](../systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md) の 4.8 節、[ADR-0004](../systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md) | ADR-0004 の緊急の道は業務時間の外も待ちを数え、R4 は 30 分で次へ進む。領域の文書は、R4 が席の半分の結果を待つので、夜は朝まで止まることが多いとする。案：朝まで待つことを受け入れ、起きている端末は輪が開いた順に守る。待たない案は、少ない結果で進むことになる | Ops | 待ち |
-| DOC-105 | CrowdStrike | [response-and-isolation.md](../systems/crowdstrike/docs/architecture/response-and-isolation.md) の 5.2 節、[ADR-0047](../systems/crowdstrike/docs/decisions/0047-isolation-as-desired-state-with-generation.md)、[ADR-0051](../systems/crowdstrike/docs/decisions/0051-approval-request-shows-what-is-signed.md) | 隔離の承認の期限は、境界が決め、承認のハッシュに入るとある。一方で「承認から 72 時間」なので、依頼の時には時刻が決まらず、ハッシュに入れられない。案：ハッシュには長さ（72 時間）を入れ、時刻は最後の承認の後に境界が決める | Dev、セキュリティ | 待ち（仮の扱い：ハッシュには長さだけを入れ、`approved_until` は境界が決める。確認：Dev、セキュリティ） |
-| DOC-106 | CrowdStrike | [infrastructure.md](../systems/crowdstrike/docs/architecture/infrastructure.md) の 5.2 節、[ADR-0003](../systems/crowdstrike/docs/decisions/0003-detection-content-as-typed-data.md)、[ADR-0029](../systems/crowdstrike/docs/decisions/0029-scoped-and-expiring-exclusions.md) | ADR は、全テナントに配る `exclusion` のバンドルと、テナントの除外を分けている。連番の表には `hash`・`behavior` とテナントごとの除外しかなく、全テナントの `exclusion` の数え方がない。案：種類ごとの行に `exclusion` を足す | Dev | 待ち（仮の扱い：全テナントの分は種類ごと、テナントの分はテナントごとに数える。確認：Dev） |
-| DOC-107 | CrowdStrike | [identity-and-device-enrollment.md](../systems/crowdstrike/docs/architecture/identity-and-device-enrollment.md) の DT-ID-001、[ADR-0045](../systems/crowdstrike/docs/decisions/0045-response-decision-table-and-approval-counting.md) | 端末の組を変えられる役割がない。自動の隔離を有効にするには 2 人の承認が要るが、有効な組へ端末を移せば、承認なしにその端末で有効になる。案：有効な組への移動にも 2 人の承認を求める | セキュリティ、PM | 待ち（仮の扱い：有効な組への移動は 2 人の承認。境界は応答がなければ組を変えない。確認：セキュリティ、PM） |
+| DOC-104 | CrowdStrike | [content-and-sensor-rollout.md](../systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md) の 4.8 節、[ADR-0004](../systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md) | ADR-0004 の緊急の道は業務時間の外も待ちを数え、R4 は 30 分で次へ進む。領域の文書は、R4 が席の半分の結果を待つので、夜は朝まで止まることが多いとする。案：朝まで待つことを受け入れ、起きている端末は輪が開いた順に守る。待たない案は、少ない結果で進むことになる | Ops | 解決（2026-12-23、案で決めた） |
+| DOC-105 | CrowdStrike | [response-and-isolation.md](../systems/crowdstrike/docs/architecture/response-and-isolation.md) の 5.2 節、[ADR-0047](../systems/crowdstrike/docs/decisions/0047-isolation-as-desired-state-with-generation.md)、[ADR-0051](../systems/crowdstrike/docs/decisions/0051-approval-request-shows-what-is-signed.md) | 隔離の承認の期限は、境界が決め、承認のハッシュに入るとある。一方で「承認から 72 時間」なので、依頼の時には時刻が決まらず、ハッシュに入れられない。案：ハッシュには長さ（72 時間）を入れ、時刻は最後の承認の後に境界が決める | Dev、セキュリティ | 解決（2026-12-23、案で決めた） |
+| DOC-106 | CrowdStrike | [infrastructure.md](../systems/crowdstrike/docs/architecture/infrastructure.md) の 5.2 節、[ADR-0003](../systems/crowdstrike/docs/decisions/0003-detection-content-as-typed-data.md)、[ADR-0029](../systems/crowdstrike/docs/decisions/0029-scoped-and-expiring-exclusions.md) | ADR は、全テナントに配る `exclusion` のバンドルと、テナントの除外を分けている。連番の表には `hash`・`behavior` とテナントごとの除外しかなく、全テナントの `exclusion` の数え方がない。案：種類ごとの行に `exclusion` を足す | Dev | 解決（2026-12-23、案で決めた） |
+| DOC-107 | CrowdStrike | [identity-and-device-enrollment.md](../systems/crowdstrike/docs/architecture/identity-and-device-enrollment.md) の DT-ID-001、[ADR-0045](../systems/crowdstrike/docs/decisions/0045-response-decision-table-and-approval-counting.md) | 端末の組を変えられる役割がない。自動の隔離を有効にするには 2 人の承認が要るが、有効な組へ端末を移せば、承認なしにその端末で有効になる。案：有効な組への移動にも 2 人の承認を求める | セキュリティ、PM | 解決（2026-12-23、案で決めた。除外と `strict` の違う組への移動にも広げた） |
 | DOC-108 | CrowdStrike | [regulatory-and-privacy-japan.md](../systems/crowdstrike/docs/architecture/regulatory-and-privacy-japan.md) の 7 節、[observability.md](../systems/crowdstrike/docs/architecture/observability.md) の 5 節 | 事故の証拠に「いつ止まり、いつ戻ったか」の心拍を挙げ、3 年残すとあるが、端末ごとの心拍の履歴を持つ設計がない。持てば、社員の勤務の様子を示しうる。案：履歴を持たず、輪の席の結果と復旧の履歴で出せる範囲にする | 法務（L1・L9）、Ops | 待ち（仮の扱い：履歴を持たない。確認：法務（L1・L9）、Ops） |
 | DOC-109 | CrowdStrike | [regulatory-and-privacy-japan.md](../systems/crowdstrike/docs/architecture/regulatory-and-privacy-japan.md) の 6 節、[ADR-0064](../systems/crowdstrike/docs/decisions/0064-legal-request-case-and-scoped-hold.md)、[ADR-0039](../systems/crowdstrike/docs/decisions/0039-event-storage-search-and-evidence.md) | 範囲の外の記録はいつもの期間で消えるとあるが、1 つのファイルに多くの端末の記録が入る。ファイルに保全の印を付けると、範囲の外の社員の記録も残る。案：範囲の行だけを別の場所に写し、元のファイルは期限どおりに消す。写しを証拠として認めるかは法務が決める | 法務（L8）、Dev | 待ち（仮の扱い：範囲の行だけを写す。確認：法務（L8）、Dev） |
-| DOC-110 | CrowdStrike | [ADR-0054](../systems/crowdstrike/docs/decisions/0054-fixed-roles-and-signer-bound-passkeys.md)、[identity-and-device-enrollment.md](../systems/crowdstrike/docs/architecture/identity-and-device-enrollment.md) の DT-ID-001、[ADR-0045](../systems/crowdstrike/docs/decisions/0045-response-decision-table-and-approval-counting.md) | `protection_admin` も除外、自動の隔離、重要な端末の変更を承認し、境界が応答を確かめる。ADR-0054 は、承認の鍵を持つ人を `responder` と `tenant_owner` で数えていて、`protection_admin` が鍵を持つかを書いていない。案：同じ登録の手順と 24 時間の待ちで、鍵を持たせる | セキュリティ | 待ち（仮の扱い：境界の表は `protection_admin` の鍵も入れられる形にする。確認：セキュリティ） |
-| DOC-111 | CrowdStrike | [capacity.md](../systems/crowdstrike/docs/architecture/capacity.md) の 5 節、[observability.md](../systems/crowdstrike/docs/architecture/observability.md) の 5 節 | Aurora の書き込みは、確定（毎秒 約 4 回）と検知だけを数えている。`device_health` の心拍（6 万台が 5 分ごとで毎秒 約 200 件）と、端末の 1 時間ごとの申告（均して毎秒 約 33 件）が入っていない。案：行に足し、負荷の試験で測る | Ops | 待ち（仮の扱い：表の形は変えず、LT-001 で測る。確認：Ops） |
+| DOC-110 | CrowdStrike | [ADR-0054](../systems/crowdstrike/docs/decisions/0054-fixed-roles-and-signer-bound-passkeys.md)、[identity-and-device-enrollment.md](../systems/crowdstrike/docs/architecture/identity-and-device-enrollment.md) の DT-ID-001、[ADR-0045](../systems/crowdstrike/docs/decisions/0045-response-decision-table-and-approval-counting.md) | `protection_admin` も除外、自動の隔離、重要な端末の変更を承認し、境界が応答を確かめる。ADR-0054 は、承認の鍵を持つ人を `responder` と `tenant_owner` で数えていて、`protection_admin` が鍵を持つかを書いていない。案：同じ登録の手順と 24 時間の待ちで、鍵を持たせる | セキュリティ | 解決（2026-12-23、案で決めた） |
+| DOC-111 | CrowdStrike | [capacity.md](../systems/crowdstrike/docs/architecture/capacity.md) の 5 節、[observability.md](../systems/crowdstrike/docs/architecture/observability.md) の 5 節 | Aurora の書き込みは、確定（毎秒 約 4 回）と検知だけを数えている。`device_health` の心拍（6 万台が 5 分ごとで毎秒 約 200 件）と、端末の 1 時間ごとの申告（均して毎秒 約 33 件）が入っていない。案：行に足し、負荷の試験で測る | Ops | 解決（2026-12-23、案で決めた） |
 
 ## 5. ADR が承認されたら直す文書
 
