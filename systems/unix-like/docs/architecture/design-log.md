@@ -48,14 +48,14 @@ ADR と食い違うものは、ADR を書き換えずに [docs/open-decisions.md
 - フラッシュを出さない装置：filesystem.md と ADR-0083。
 - 結果（2026-12-23、推奨で決めた）：対象は `-softfloat`、フラッシュは ADR-0071 の順、写しの中のメモリ不足は `SIGKILL`、フラッシュのない装置は読み出し専用。古い ADR には注記を足した（DOC-035〜038）。
 
-範囲の判断は [intent.md](../intent.md) の「PM の判断待ち」（P1〜P9）に、法務の問いは L2・L3 に足した。
+範囲の判断は [intent.md](../intent.md) の「PM の判断待ち」（P1〜P9。2026-12-23 に全部決めた）に、法務の問いは L2・L3 に足した。
 
 ### 持ち越し
 
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L3） | [intent.md](../intent.md)。結論まで、そこに挙げた spec を承認しない |
-| PM の判断待ち（P1〜P9） | [intent.md](../intent.md) |
+| PM の決定（P1〜P9） | [intent.md](../intent.md) |
 | Virtualization.framework の装置の形、メモリの下限、フラッシュの有無、署名の要件 | E1-S1 の `vz-devicetree-poc` |
 | CI の KVM の可否と、2 つの場の差 | E1-S3 の `ci-qemu-parity-poc` |
 | 適合の試験の集まり | E10-S1 の `conformance-suite-poc` |

@@ -103,7 +103,7 @@
     <p>Coinbase は、個人が暗号資産を<strong>売り買いし、預けておき、自分のウォレットへ出せる</strong>交換所です。本家は米国を中心に営み、日本の事業は 2023 年 1 月に止めました（報道で確かめた事実）。この設計は、日本の交換業者として BTC と ETH を扱う形で作り直します。</p>
     <pre class="mermaid">flowchart LR
   U["個人の投資家<br>アプリ・Web・API"] --> S["このシステム<br>販売所・取引所・台帳・保管"]
-  M["マーケットメイカー<br>(P1 の判断待ち)"] --> S
+  M["マーケットメイカー<br>(P1)"] --> S
   O["運用者・CS・<br>コンプライアンス・財務"] --> S
   S <--> C["Bitcoin・Ethereum<br>(自前のノード)"]
   S <--> B["提携銀行・信託銀行"]
@@ -165,7 +165,7 @@
     </div>
     <ul>
       <li data-frag>販売所の在庫（<code>house_inventory</code>）が偏ると、偏りを増やす向きのスプレッドを広げ、上限で提示を止めます。</li>
-      <li data-frag>MVP では在庫をヘッジしません（PM の判断待ち P3）。本システムが自分で取引所に注文を出すことは、利益相反の論点（法務の L7）です。</li>
+      <li data-frag>MVP では在庫をヘッジしません（P3）。本システムが自分で取引所に注文を出すことは、利益相反の論点（法務の L7）です。</li>
       <li data-frag>スプレッドの示し方は、法務の確認待ちです（L8）。</li>
     </ul>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0010-brokerage-quotes-and-inventory.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0024-brokerage-mid-price-and-spread.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0027-fee-schedules-and-rounding.md">ADR-0027</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/brokerage-quotes.md">brokerage-quotes.md</a>。</small></p>
@@ -690,7 +690,7 @@
     <ul>
       <li data-frag>記帳の<strong>前</strong>に外れたら、記帳していないので取り消すだけです。</li>
       <li data-frag>記帳の<strong>後</strong>に外れたら、その額を拘束し、足りない分を仮勘定（<code>suspense:reorg</code>）に置き、その資産の入金の記帳を止めます。</li>
-      <li data-frag>最小の入金額（BTC 0.0001、ETH 0.001）に満たない入金は記帳しません（<code>below_minimum</code>。PM の判断待ち P5）。<code>frozen</code> の後の扱いは法務の L6 です。</li>
+      <li data-frag>最小の入金額（BTC 0.0001、ETH 0.001）に満たない入金は記帳しません（<code>below_minimum</code>。P5）。<code>frozen</code> の後の扱いは法務の L6 です。</li>
     </ul>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/deposits.md">deposits.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0039-deposit-state-machine-and-withdrawal-lock.md">ADR-0039</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/runbooks/chain-reorg.md">chain-reorg.md</a>。図は主な遷移だけです。</small></p>
   </section>
@@ -1046,7 +1046,7 @@
     <p>まず全体像を読み、次に「板」「お金」「鍵」の 3 本の柱を読むと迷いません。</p>
     <div class="reading">
       <ol>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/intent.md">intent.md</a> <span>— 何を作るか、守るべき振る舞い、法務の確認待ちと PM の判断待ち</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/intent.md">intent.md</a> <span>— 何を作るか、守るべき振る舞い、法務の確認待ちと PM の決定</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、6 つの原則、主要な流れ、規模の段階、非機能要件</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/matching-engine.md">matching-engine.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/order-entry-and-risk.md">order-entry-and-risk.md</a> <span>— 板、sequencer、再生、拘束</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/ledger-and-balances.md">ledger-and-balances.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/segregation-and-reconciliation.md">segregation-and-reconciliation.md</a> <span>— 台帳、手数料、照合、信託</span></li>

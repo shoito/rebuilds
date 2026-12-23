@@ -21,7 +21,7 @@ S1 は 1 人の利用者で、権限は一部とした（[intent.md](../intent.m
 
 ## Decision
 
-2 を採用する（範囲は PM の判断待ち。[security.md](../architecture/security.md) の 10 節）。
+2 を採用する（範囲は P1。2026-12-23 に PM が決定。[security.md](../architecture/security.md) の 10 節）。
 
 - **資格**：実・実効・保存の uid と gid。プロセスの表の「まとまりのもの」（ADR-0007）。fork で引き継ぎ、`execve` で保存の uid・gid を実効の値にする。
 - **特権**：実効の uid が 0。ケイパビリティは持たない。

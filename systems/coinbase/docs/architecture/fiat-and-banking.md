@@ -117,7 +117,7 @@ stateDiagram-v2
 - 仮の扱い（2026-12-23）：`returned` の仕訳は `fiat_withdrawal_refund` にし、失敗の `fiat_withdrawal_return` と分ける（[ledger-and-balances.md](ledger-and-balances.md) の 5 節）。同じ着金を `fiat_deposit` として二重に記帳しない。口座が `frozen` なら、記帳してすぐ拘束に移す。出金の手数料を返すか、組戻しの手数料を誰が持つか、銀行が手数料を引いて戻した時の差額の扱いは財務が決める。確認：Dev・財務（DOC-029）。
 - `unknown` では依頼し直さない。結果の照会で依頼の番号の状態を確かめ、照会しても分からなければ Ops の確認に回す（Stripe の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の形）。
 - 同じ口座に、解けていない出金の制限（`withdrawal_restrictions`、`scope = account`、理由 `deposit_maturity`。6 承認の前の BTC の入金）があれば、日本円の出金を `held` の前で待たせる（[ADR-0039](../decisions/0039-deposit-state-machine-and-withdrawal-lock.md)。[ADR-0029](../decisions/0029-hold-kinds-and-withdrawal-restrictions.md) の残した経路を閉じる）。円換算の額を引く式は使わない（ADR-0050 の 2026-11-15 の注記）。参照の価格に依らない。
-- 出金の手数料は表の固定の額（[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)）。`ops.fiat_withdrawals_enabled` を切ると、`submitted` の前の出金を止める（[runbooks/README.md](../runbooks/README.md) の 2 節）。
+- 出金の手数料は表の固定の額（[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)）。退会の手続きの最後の出金だけは、1 口座に 1 回、0 円にする（[kyc-and-accounts.md](kyc-and-accounts.md) の 7 節）。`ops.fiat_withdrawals_enabled` を切ると、`submitted` の前の出金を止める（[runbooks/README.md](../runbooks/README.md) の 2 節）。
 
 ### 6.3 締めと束ね
 

@@ -148,7 +148,7 @@ erDiagram
 
 ### 2.4 `organizations`
 
-法人（PM の判断待ち P1）。実質的支配者の個人の項目は `kyc-vault` の `beneficial_owners`。定義元：同 4.8・15 節。
+法人（P1）。実質的支配者の個人の項目は `kyc-vault` の `beneficial_owners`。定義元：同 4.8・15 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

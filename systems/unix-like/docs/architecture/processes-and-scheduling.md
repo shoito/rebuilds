@@ -381,14 +381,14 @@ sequenceDiagram
 
 - **カーネルの浮動小数点・SIMD の禁止と ADR-0001 の対象。** 解決（2026-12-23、DOC-035）：カーネルの対象を、浮動小数点を使わない `aarch64-unknown-none-softfloat` に揃えた（[ADR-0150](../decisions/0150-toolchain-pinning-and-reproducible-build.md)）。例外の入口で浮動小数点・SIMD のレジスタを保存しない。
 - `PT_INTERP` のある ELF に `ENOEXEC` を返すのを、説明のある差に入れるか（Linux は解釈の道具を動かす）。推奨は入れる（S2 で動的リンクを入れるまで）。
-- `#!` で始まるスクリプトをカーネルで扱うか。推奨は S1 では扱わず、シェルが `ENOEXEC` を受けて自分で読む形にする。musl の `execvp` が `ENOEXEC` で `/bin/sh` を呼ぶかは未検証。terminals-and-shell の領域と合わせる。
+- `#!` で始まるスクリプトは、S1 のカーネルでは扱わない（P9。2026-12-23 に PM が決定）。シェルが `ENOEXEC` を受けて自分で読む形にする。musl の `execvp` が `ENOEXEC` で `/bin/sh` を呼ぶかは未検証。terminals-and-shell の領域と合わせる。
 - `wait4` の `rusage` の時間以外の項目を 0 にする差を、説明のある差に入れるか（QA）。
 - 時間の割り当ての 10 ms が、エミュレーション（CI の QEMU）でも試験の時間に収まるか（capacity の領域）。
 
 ## 11. quality.md・runbooks・data-model への項目
 
 - quality.md の 2.2.2：PROP-PROC-002〜007、DT-PROC-001〜003 を足す。
-- quality.md の 2.2.3 の説明のある差の候補：`PT_INTERP` の ELF に `ENOEXEC`、`wait4` の `rusage` の多くの項目が 0、`#!` のスクリプトをカーネルで扱わない（決まったら）。
+- quality.md の 2.2.3 の説明のある差の候補：`PT_INTERP` の ELF に `ENOEXEC`、`wait4` の `rusage` の多くの項目が 0、`#!` のスクリプトをカーネルで扱わない（P9）。
 - runbooks の 2 節の上限：プロセスの数 1024、PID 32767、`ARG_MAX` 128 KiB、ELF 64 MiB、時間の割り当て 10 ms、パイプ 64 KiB・`PIPE_BUF` 4096。
 - runbooks の 4 節：長い負荷の試験で「同じ印で 60 秒以上眠る」記録やゾンビの溜まりが出たときの調べ方（眠っている印と、最後に起こした者を記録から引く）。
 - data-model：`Process` と `Task` の項目（4.1 の表）、`TrapFrame`（288 バイト、`orig_x0` を含む）と `Context` の形、待ちの印の桶、パイプの溜めの形。

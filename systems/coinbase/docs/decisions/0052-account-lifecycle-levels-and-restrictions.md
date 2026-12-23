@@ -35,7 +35,7 @@ date: 2026-11-15
 - 制限：`account_restrictions` の行（`restricted` か `frozen`、理由のコード、立てた者の種類）。解除は行ごとに、立てた者の種類の承認で行う。重いほうが効く。
 - 使える機能：`identity.capabilities()` が DT-KYC-001（同 4.4 節）だけで答える。`frozen` に入るときは未約定の注文の取り消しを依頼する。
 - 写し：outbox の `account.capabilities_changed` で各サービスが写しを更新し、写しは 5 秒で切れる。`frozen` は写しを消す依頼を直接にも送る。出金は写しでなく正本で確かめ直す。
-- 1 つの `person_key` に個人の口座は 1 つ。法人は `organizations` と担当者・実質的支配者の確認で `verified` にし、同じ法人の口座を 1 つの自己約定の組にする（PM の判断待ち P1。入れないなら `release.corporate-accounts` の裏）。
+- 1 つの `person_key` に個人の口座は 1 つ。法人は `organizations` と担当者・実質的支配者の確認で `verified` にし、同じ法人の口座を 1 つの自己約定の組にする（P1。2026-12-23 に PM が決定。未完成の間は `release.corporate-accounts` の裏に置く）。
 - 適合性の申告は記録し、段に応じた上限（`legal.suitability_limits`）は本番で無効にしておく（法務の L12）。
 
 ### 他の案を選ばなかった理由

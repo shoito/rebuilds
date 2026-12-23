@@ -46,7 +46,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 出金の止めの待ち（BTC の 3〜6 承認の間） | p95 60 分 | チケット | [deposits.md](../architecture/deposits.md) |
 | 合意の頭の遅れ（ブロックの到着から 2 台の合意まで） | 30 秒 | チケット | [chain-nodes-and-confirmations.md](../architecture/chain-nodes-and-confirmations.md) |
 | ノードのディスクの使用率 | 値は `node-ops-poc` で決める | チケット（[node-upgrade.md](node-upgrade.md) の計画作業へ） | 同上 |
-| `compliance_review` の待ち | 営業時間の 4 時間（PM の判断待ち） | 超えた件数でチケット | [aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) |
+| `compliance_review` の待ち | 営業時間の 4 時間（P7） | 超えた件数でチケット | [aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) |
 | スクリーニングの判定の速さ | p95 10 秒 | チケット。提供者の障害なら [provider-outage.md](provider-outage.md) | 同上 |
 | `waiting_funds` の滞留、`approving` の 3 営業日の期限切れ | 滞留の時間、件数 0 | チケット（[hot-ratio-breach.md](hot-ratio-breach.md)、[cold-ceremony.md](cold-ceremony.md)） | [withdrawals.md](../architecture/withdrawals.md) |
 | 口座の制限の反映 | p99 5 秒 | 呼び出し（制限の後に注文・出金が通りうる） | [kyc-and-accounts.md](../architecture/kyc-and-accounts.md) |
@@ -70,7 +70,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ホットの目標と累計 | 利用者の暗号資産の 1%。自動の署名の 24 時間の累計はホットの目標の 50% | [ADR-0006](../decisions/0006-wallet-tiers-and-cold-ratio.md)、[ADR-0007](../decisions/0007-signing-service-and-key-custody.md) | — （署名の方針。セキュリティと財務の 2 人の承認） |
 | ネットワークにつながる額の上限 | `legal.hot_ratio_max`（本番は法務の L2 の後に有効） | [ADR-0006](../decisions/0006-wallet-tiers-and-cold-ratio.md) | — （`legal.*`。法務・財務の承認） |
 | 出金の承認の段 | 100 万円まで自動、1,000 万円まで 1 人、超えて 2 人 | [ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md) | — （署名の方針） |
-| 宛先の待ち時間 | 24 時間（PM の判断待ち P4）。認証の情報の変更の後 72 時間は出金を受けない | 同上 | — |
+| 宛先の待ち時間 | 24 時間（P4）。認証の情報の変更の後 72 時間は出金を受けない | 同上 | — |
 | 入金の閾値 | BTC 3 承認で記帳・6 承認で出金に使える。ETH は確定 | [ADR-0009](../decisions/0009-deposits-confirmations-and-own-nodes.md) | — （資産の設定。Dev・セキュリティの承認） |
 | 販売所の提示 | 期限 10 秒。中の価格の 2 つの差 2% で止める。受け入れの時の差 1% で拒む | [ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md) | スプレッドの基本の幅（広げるだけ） |
 | 販売所のスプレッドと在庫 | 基本の幅 BTC 100 bp・ETH 150 bp、上限 500 bp。在庫の目標 BTC 5 億円・ETH 2 億円、上限はその 2 倍。評価の損失 24 時間で 3,000 万円で全部の提示を止める | [ADR-0024](../decisions/0024-brokerage-mid-price-and-spread.md)、[ADR-0025](../decisions/0025-brokerage-inventory-target-and-replenishment.md) | 基本の幅（広げるだけ）。在庫の補充と処分は [brokerage-inventory-replenish.md](brokerage-inventory-replenish.md) |

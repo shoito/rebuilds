@@ -9,7 +9,7 @@ date: 2026-11-15
 
 交換業者の口座を乗っ取られると、預けた暗号資産がすぐに出ていき、取り戻せない。
 
-- intent はログインをパスキー、予備を TOTP とする。API キーの出金の権限は PM の判断待ち（P2。推奨：持たせない）。
+- intent はログインをパスキー、予備を TOTP とする。API キーには出金の権限を持たせない（P2。2026-12-23 に PM が決定）。
 - [ADR-0008](0008-withdrawal-pipeline-and-approvals.md) は、認証の情報の変更の後 72 時間は出金を受け付けないとし、値と契機をこの領域で確定するとした。宛先の待ち 24 時間（P4）は withdrawals の領域が持つ。
 - 取引の API は、マーケットメイカーの自動の売買で使う。署名の検査は `trading-api` で、受け付けの p99 20ms（NFR-001）の中で済ませる。
 - メルカリの題材が、パスキーと端末の鍵のセッション、重要な操作の強い確かめと振込の待ちを設計した（[ADR-0066](../../../mercari/docs/decisions/0066-sign-in-sessions-and-devices.md)、[ADR-0067](../../../mercari/docs/decisions/0067-account-takeover-step-up-and-payout-holds.md)）。

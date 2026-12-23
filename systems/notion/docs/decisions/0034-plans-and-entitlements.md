@@ -29,7 +29,7 @@ Slack の題材は、同じ問いを [ADR-0032](../../../slack/docs/decisions/00
 
 ## Decision
 
-1 を採用する（2026-10-25 に承認）。`limit.file.bytes` の値は、PM が価格の設計の中で決める（[open-decisions.md](../../../../docs/open-decisions.md) の PM-013）。
+1 を採用する（2026-10-25 に承認）。`limit.file.bytes` の値は、Free 5 MiB、有料のプラン 5 GiB にする（2026-12-23 に PM が決定。[open-decisions.md](../../../../docs/open-decisions.md) の PM-013）。本家と同じ値である（[Images, files & media](https://www.notion.com/help/images-files-and-media)、[Working with files and media](https://developers.notion.com/guides/data-apis/working-with-files-and-media)、2026-12-23 に検索の結果で確認）。
 
 | 表（`global` スキーマ） | 中身 |
 | --- | --- |
@@ -44,7 +44,7 @@ Slack の題材は、同じ問いを [ADR-0032](../../../slack/docs/decisions/00
   | `limit.guests.max` | 10 | 無制限 | 無制限 | 無制限 |
   | `limit.history.days` | 7 | 30 | 90 | 無制限 |
   | `limit.api.per_min`（連携ごと） | 180 | 180 | 600 | 600 |
-  | `limit.file.bytes`（1 ファイル） | PM が決める | 同左 | 同左 | 同左 |
+  | `limit.file.bytes`（1 ファイル） | 5 MiB | 5 GiB | 5 GiB | 5 GiB |
   | `feature.groups`・`feature.private_teamspaces`・`feature.saml_sso` | なし | なし | あり | あり |
   | `feature.scim`・`feature.audit_log_viewer`・`feature.security_policies`・`feature.trash_retention_config` | なし | なし | なし | あり |
 

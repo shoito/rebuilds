@@ -7,7 +7,7 @@
 - 板の入力は sequencer が通し番号（`seq`）と時刻（`ts`）を付けて MSK の入力の記録に書き、エンジンは約定と注文の状態を出力の記録に書く。記録は S3 に長く持つ（[ADR-0002](../decisions/0002-sequencer-and-event-journal.md)）
 - 同じ自己約定の組の注文どうしは約定しない（[ADR-0003](../decisions/0003-matching-rules-and-self-trade-prevention.md)）。仮装売買の監視は、組が違うが同じ人の疑いのある口座の間を見る
 - 参照の価格が 1 分で 15% 以上動いたら、エンジンが板を `cancel_only` にする。値は matching-engine の領域が持つ（ADR-0003）。この領域は止めずに見つけて調べる
-- 販売所の在庫は MVP ではヘッジせず、本システムの口座は板に注文を出さない（[ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md)。PM の判断待ち P3）
+- 販売所の在庫は MVP ではヘッジせず、本システムの口座は板に注文を出さない（[ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md)。P3）
 - 監視の規則は自前で書く（AGENTS.md の「核を自前で作る」）。`surveillance` のサービスと `packages/surveillance` に置く（[ADR-0001](../decisions/0001-platform-and-stack.md)）
 - 措置の止めは、口座の制限の行で表す（[ADR-0052](../decisions/0052-account-lifecycle-levels-and-restrictions.md)）
 
@@ -263,7 +263,7 @@ stateDiagram-v2
 - 取引の停止の間に本人の名義への日本円の出金を許すか（法務の L7）。
 - 協会が集める注文と取引のデータの様式と頻度（法務の L9）。
 - 役職員の取引を禁止にするか、申請と期間で縛るか、家族を含めるか（法務の L7。`legal.staff_trading_policy`）。
-- 販売所の在庫を板で調整する（PM の判断待ち P3 の後）なら、`SUR-HOUSE-1` を閾値つきの規則に替え、利益相反の監視を足す。
+- 販売所の在庫を板で調整する（P3 の後）なら、`SUR-HOUSE-1` を閾値つきの規則に替え、利益相反の監視を足す。
 
 ## 13. quality.md・runbooks・data-model への項目
 

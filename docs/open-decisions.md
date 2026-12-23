@@ -698,31 +698,31 @@
 | PM-009 | Shopify | 他の EC の基盤からの移行を MVP に入れるか、最初にどの基盤を受けるか | 自前の CSV の形と元の型のデータで受ける | [intent.md](../systems/shopify/docs/intent.md)、[ADR-0077](../systems/shopify/docs/decisions/0077-migration-import-from-other-platforms.md) | 解決（2026-10-25：独自の CSV の 4 種類を MVP に、元の型は後） |
 | PM-010 | Uber | 訪日の旅行者を MVP の対象にするか（アプリの言語） | 日本語と英語と、人が訳した定型文 | [intent.md](../systems/uber/docs/intent.md)、[ADR-0044](../systems/uber/docs/decisions/0044-app-languages-and-rider-driver-phrases.md) | 解決（2026-10-25：日本語と英語と定型文） |
 | PM-011 | Figma | 英語の UI を利用者に出す時期 | MVP は日本語だけ、英語は後から（仕組みは最初から両方） | [intent.md](../systems/figma/docs/intent.md)、[editor-and-tools.md](../systems/figma/docs/architecture/editor-and-tools.md) | 解決（2026-10-25：MVP から日本語と英語。推奨と違う判断） |
-| PM-013 | Notion | 1 ファイルの大きさの上限（`limit.file.bytes`）の値 | 価格の設計の中で決める。本家の値は未確認 | [ADR-0034](../systems/notion/docs/decisions/0034-plans-and-entitlements.md) | 待ち |
+| PM-013 | Notion | 1 ファイルの大きさの上限（`limit.file.bytes`）の値 | 価格の設計の中で決める。本家の値は未確認 | [ADR-0034](../systems/notion/docs/decisions/0034-plans-and-entitlements.md) | 解決（2026-12-23、新しい案で決めた：Free は 5 MiB、有料のプランは 5 GiB（本家と同じ）） |
 | PM-012 | YouTube | 音声解説を入れる時期 | MVP の後の候補 | [roadmap.md](../systems/youtube/docs/roadmap.md) | 解決（2026-10-25：MVP の後の候補のまま） |
-| PM-014 | Coinbase | 法人の口座とマーケットメイカーを MVP に入れるか | 入れる。板の流動性が取引所の価値を決める | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-015 | Coinbase | API キーに出金の権限を持たせるか | MVP では持たせない。出金は画面とパスキーだけ | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-016 | Coinbase | 販売所の在庫をヘッジするか | MVP はヘッジしない。在庫の上限とスプレッドで持つ | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-017 | Coinbase | 出金の宛先の許可の一覧を必須にするか | 必須にし、登録の後に 24 時間待つ | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-018 | Coinbase | 最小の額に満たない入金を、後の入金と合わせて記帳するか（P5） | しない。画面で最小の額を前もって知らせる | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-019 | Coinbase | ERC-20 のトークンの誤送を返却するか（P6） | MVP では扱わない | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-020 | Coinbase | `compliance_review` の判断までの目標と、営業時間の外の当番（P7） | 営業時間の中で 4 時間。時間外は優先の確認にだけ当番を置く | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-021 | Coinbase | メイカーへの払い戻しと、30 日の取引高による手数料の段を持つか（P8） | MVP は段 1 つで持たない（PM-014 の後に決める）。メイカーの率の既定は 500 ppm | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-022 | Coinbase | 退会のとき、最小の出金の額に届かない端数をどう扱うか（P9） | 推奨なし。既定の案は「残高が 0 のときだけ退会を受ける」 | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-023 | Coinbase | 未成年を受けるか（P10） | MVP では受けない | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-024 | Coinbase | API の切断で注文を取り消す仕組みを MVP に入れるか（P11） | PM-014 でマーケットメイカーを入れるなら入れる | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-025 | Coinbase | 注文ごとの公開の配信（level3 に当たるもの）を出すか（P12） | MVP では出さない | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-026 | Coinbase | 本番で入出金の見張り（canary）を回すか（P13） | 回す。mainnet で見張りのウォレットとの間に最小の額を動かす | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-027 | Coinbase | 領域の文書で置いた本システムの既定の値（累計 300 万円/24h、ウォーム 2%、CS 80 口座/日、注文の最大の数量、API の段、在庫の目標、スプレッド、損失の止め、自動の停止の閾値）をいつ誰と合意するか（P14） | 開発の既定として使い、GA の前に財務・Ops・セキュリティと合意する | [intent.md](../systems/coinbase/docs/intent.md) | 待ち |
-| PM-028 | UNIX 系 OS | S1 の権限の範囲（全部 uid 0 / 資格と検査を全部作る / ログインまで）（P1） | 資格と検査を全部作り、試験は一般の利用者に降りる | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-029 | UNIX 系 OS | 疑似端末を S1 に入れるか（P2） | S2。適合の試験の端末のまとまりが届かなければ見直す | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-030 | UNIX 系 OS | シェルの制御の構文を S1 に入れるか（P3） | S1 の後半 | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-031 | UNIX 系 OS | シンボリックリンクと FIFO を S1 に入れるか（P4） | シンボリックリンクは入れる。FIFO は S2 | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-032 | UNIX 系 OS | 投機の実行の副チャネルと KASLR・ASLR を S1 の外にするか（P5） | 外す | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-033 | UNIX 系 OS | ネットワーク（S2）を自前で作るか、既存の crate を使うか（P6） | 自前。予定が詰まれば既存の crate | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-034 | UNIX 系 OS | 起動器のバイナリを配るか、配るイメージに署名するか（P7） | 起動器はソースからビルドしてもらう。イメージの署名は S1 では付けない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-035 | UNIX 系 OS | CI を公開のリポジトリで回すか（P8） | 公開（費用 0） | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-036 | UNIX 系 OS | `#!` のスクリプトとリアルタイムシグナルの待ち行列を S1 に入れるか（P9） | どちらも S1 では扱わない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
+| PM-014 | Coinbase | 法人の口座とマーケットメイカーを MVP に入れるか | 入れる。板の流動性が取引所の価値を決める | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨に条件を足して決めた：入れる。公開までにマーケットメイカーと契約できなければ、取引所の公開を遅らせ、販売所から始める。法務の L4 の結論で見直す） |
+| PM-015 | Coinbase | API キーに出金の権限を持たせるか | MVP では持たせない。出金は画面とパスキーだけ | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-016 | Coinbase | 販売所の在庫をヘッジするか | MVP はヘッジしない。在庫の上限とスプレッドで持つ | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた。法務の L7 の結論で見直す） |
+| PM-017 | Coinbase | 出金の宛先の許可の一覧を必須にするか | 必須にし、登録の後に 24 時間待つ | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-018 | Coinbase | 最小の額に満たない入金を、後の入金と合わせて記帳するか（P5） | しない。画面で最小の額を前もって知らせる | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-019 | Coinbase | ERC-20 のトークンの誤送を返却するか（P6） | MVP では扱わない | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-020 | Coinbase | `compliance_review` の判断までの目標と、営業時間の外の当番（P7） | 営業時間の中で 4 時間。時間外は優先の確認にだけ当番を置く | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-021 | Coinbase | メイカーへの払い戻しと、30 日の取引高による手数料の段を持つか（P8） | MVP は段 1 つで持たない（PM-014 の後に決める）。メイカーの率の既定は 500 ppm | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-022 | Coinbase | 退会のとき、最小の出金の額に届かない端数をどう扱うか（P9） | 推奨なし。既定の案は「残高が 0 のときだけ退会を受ける」 | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：退会のときだけ、販売所の最小の額より少なくても残り全部を売れるようにし、日本円は手数料なしで本人の口座へ送る。1 円に満たない分は法務の L12・L14 の結論で決める） |
+| PM-023 | Coinbase | 未成年を受けるか（P10） | MVP では受けない | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた。法務の L12 の結論で見直す） |
+| PM-024 | Coinbase | API の切断で注文を取り消す仕組みを MVP に入れるか（P11） | PM-014 でマーケットメイカーを入れるなら入れる | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた：入れる） |
+| PM-025 | Coinbase | 注文ごとの公開の配信（level3 に当たるもの）を出すか（P12） | MVP では出さない | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-026 | Coinbase | 本番で入出金の見張り（canary）を回すか（P13） | 回す。mainnet で見張りのウォレットとの間に最小の額を動かす | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた。署名の方針の行はセキュリティと財務の合意が要る） |
+| PM-027 | Coinbase | 領域の文書で置いた本システムの既定の値（累計 300 万円/24h、ウォーム 2%、CS 80 口座/日、注文の最大の数量、API の段、在庫の目標、スプレッド、損失の止め、自動の停止の閾値）をいつ誰と合意するか（P14） | 開発の既定として使い、GA の前に財務・Ops・セキュリティと合意する | [intent.md](../systems/coinbase/docs/intent.md) | 解決（2026-12-23、推奨で決めた。値は財務・Ops・セキュリティと合意する） |
+| PM-028 | UNIX 系 OS | S1 の権限の範囲（全部 uid 0 / 資格と検査を全部作る / ログインまで）（P1） | 資格と検査を全部作り、試験は一般の利用者に降りる | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-029 | UNIX 系 OS | 疑似端末を S1 に入れるか（P2） | S2。適合の試験の端末のまとまりが届かなければ見直す | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-030 | UNIX 系 OS | シェルの制御の構文を S1 に入れるか（P3） | S1 の後半 | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-031 | UNIX 系 OS | シンボリックリンクと FIFO を S1 に入れるか（P4） | シンボリックリンクは入れる。FIFO は S2 | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-032 | UNIX 系 OS | 投機の実行の副チャネルと KASLR・ASLR を S1 の外にするか（P5） | 外す | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-033 | UNIX 系 OS | ネットワーク（S2）を自前で作るか、既存の crate を使うか（P6） | 自前。予定が詰まれば既存の crate | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-034 | UNIX 系 OS | 起動器のバイナリを配るか、配るイメージに署名するか（P7） | 起動器はソースからビルドしてもらう。イメージの署名は S1 では付けない | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-035 | UNIX 系 OS | CI を公開のリポジトリで回すか（P8） | 公開（費用 0） | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨に条件を足して決めた：公開（費用 0）。手元の Mac を、公開のリポジトリの試験の実行環境として登録しない） |
+| PM-036 | UNIX 系 OS | `#!` のスクリプトとリアルタイムシグナルの待ち行列を S1 に入れるか（P9） | どちらも S1 では扱わない | [intent.md](../systems/unix-like/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-037 | Netskope | 障害の時の型の既定（P1） | `balanced`（本文の検査が要る通信だけ止め、他は通す） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-038 | Netskope | DLP の一致した部分の文字を既定で記録するか（P2） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。法務の結論で見直す（L9）） |
 | PM-039 | Netskope | URL の問い合わせの文字列を既定で記録するか（P3） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |

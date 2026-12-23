@@ -214,7 +214,7 @@ sequenceDiagram
 | まとまり | システムコール（番号） |
 | --- | --- |
 | ファイルの入出力 | `openat`（56）、`close`（57）、`read`（63）、`write`（64）、`readv`（65）、`writev`（66）、`lseek`（62）、`dup`（23）、`dup3`（24）、`fcntl`（25）、`pipe2`（59）、`fsync`（82）、`ftruncate`（46）、`ioctl`（29） |
-| ファイルとディレクトリ | `newfstatat`（79）、`fstat`（80）、`mkdirat`（34）、`unlinkat`（35）、`renameat2`（276）、`linkat`（37）、`getdents64`（61）、`chdir`（49）、`getcwd`（17）、`faccessat`（48） |
+| ファイルとディレクトリ | `newfstatat`（79）、`fstat`（80）、`mkdirat`（34）、`unlinkat`（35）、`renameat2`（276）、`linkat`（37）、`symlinkat`（36）、`readlinkat`（78）、`getdents64`（61）、`chdir`（49）、`getcwd`（17）、`faccessat`（48） |
 | プロセス | `clone`（220。fork の形だけ）、`execve`（221）、`exit`（93）、`exit_group`（94）、`wait4`（260）、`getpid`（172）、`getppid`（173）、`setpgid`（154）、`getpgid`（155）、`setsid`（157）、`getsid`（156）、`set_tid_address`（96。musl の起動が呼ぶ） |
 | シグナル | `kill`（129）、`tgkill`（131）、`rt_sigaction`（134）、`rt_sigprocmask`（135）、`rt_sigpending`（136）、`rt_sigsuspend`（133）、`rt_sigreturn`（139）、`sigaltstack`（132）、`setitimer`（103） |
 | 時刻 | `clock_gettime`（113）、`nanosleep`（101） |

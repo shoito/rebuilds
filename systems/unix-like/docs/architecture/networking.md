@@ -176,7 +176,7 @@ S2 の開始のときに決める候補：ソケットの数は全体で 4096、
 
 | 問い | 選択肢 | 推奨 | 決める人 |
 | --- | --- | --- | --- |
-| ネットワークの層を自前で作るか、smoltcp を使うか。ネットワークが [リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md) の「題材の核」に入るか（AGENTS.md の核の一覧にはない） | (a) 自前、(b) smoltcp（0BSD）、(c) ARP・IPv4・UDP は自前、TCP だけ smoltcp | (a)。学ぶ価値と、差分の試験で Linux と比べるときの説明のしやすさのため。S2 の予定が詰まれば (b) | PM（範囲）・Dev |
+| ネットワークの層を自前で作るか、smoltcp を使うか。ネットワークが [リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md) の「題材の核」に入るか（AGENTS.md の核の一覧にはない） | (a) 自前、(b) smoltcp（0BSD）、(c) ARP・IPv4・UDP は自前、TCP だけ smoltcp | (a) に決めた（P6。2026-12-23 に PM が決定）。学ぶ価値と、差分の試験で Linux と比べるときの説明のしやすさのため。S2 の予定が詰まれば (b)。その前に、題材の核に入るかを Dev が決める | Dev |
 | IPv4 の断片の組み立て | (a) 受けた断片を捨てる、(b) 組み立てる | (a) から始める。送りは断片にしない（DF を立てる） | Dev |
 | `epoll` | S2 に入れるか | `poll`・`ppoll` だけで始める | PM |
 | TIME-WAIT の長さ | RFC 9293 の 2 × MSL = 4 分、本システムは 60 秒 | 60 秒（Linux の値に近いとされる。未検証） | Dev |

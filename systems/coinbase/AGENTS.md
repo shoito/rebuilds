@@ -4,7 +4,7 @@ Coinbase（暗号資産の交換所）の再構築の設計。日本の暗号資
 
 ## 最初に読むもの
 
-- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L19）と PM の判断待ち（P1〜P14）
+- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L19）と PM の決定（P1〜P14）
 - [docs/architecture/](docs/architecture/README.md) — 全体像、規模の段階、非機能要件、領域の計画
 - [docs/decisions/](docs/decisions/README.md) — ADR。特に 0002（板ごとの順序付けと事象の記録）、0003（マッチングの規則）、0004（注文の拘束と冪等）、0005（台帳と約定の記帳）、0006（ウォレットの段とコールドの割合）、0007（署名の境界と鍵の保管）、0008（出金の流れと承認）
 - [docs/quality.md](docs/quality.md)・[docs/roadmap.md](docs/roadmap.md)・[docs/runbooks/](docs/runbooks/README.md) — 品質の戦略、Epic と Story、SLO と、ウォレットの侵害・板の停止・チェーンの巻き戻しの運用

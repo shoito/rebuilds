@@ -4,7 +4,7 @@
 - 対応するアラート: 作業。在庫の `|d|` が 0.5 を超えた状態が 1 営業日続いた（チケット）、`d` が ±1 で片方の向きの提示を止めた、日本円の在庫が 1,000 万円を下回った
 - 最終確認日: 2026-11-15
 
-前提の設計は [ADR-0025](../decisions/0025-brokerage-inventory-target-and-replenishment.md) と [brokerage-quotes.md](../architecture/brokerage-quotes.md) の 4.5 節。MVP の補充と処分は、本システムの財産の受け入れと払い出しだけで、取引所の板での在庫の調整とヘッジは持たない（PM の判断待ち P3、法務の確認待ち L7）。補充する暗号資産をどこから、どう得るかも法務の L7 の問いで、この手順はその結論の後に確定する。**利用者の財産を在庫に使わない。**
+前提の設計は [ADR-0025](../decisions/0025-brokerage-inventory-target-and-replenishment.md) と [brokerage-quotes.md](../architecture/brokerage-quotes.md) の 4.5 節。MVP の補充と処分は、本システムの財産の受け入れと払い出しだけで、取引所の板での在庫の調整とヘッジは持たない（P3、法務の確認待ち L7）。補充する暗号資産をどこから、どう得るかも法務の L7 の問いで、この手順はその結論の後に確定する。**利用者の財産を在庫に使わない。**
 
 ## 症状
 

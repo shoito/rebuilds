@@ -113,7 +113,7 @@ flowchart TB
 | `rm` | `-r`・`-f` | `unlinkat` | XCU rm |
 | `cp` | `-r`（中身と mode を写す） | `openat`・`read`・`write`・`fchmod` | XCU cp |
 | `mv` | なし（`EXDEV` なら写して消す） | `renameat`、`EXDEV` のとき cp と rm の処理 | XCU mv |
-| `ln` | なし（ハードリンクだけ。`-s` はシンボリックリンクを持つときに足す） | `linkat` | XCU ln |
+| `ln` | `-s` | `linkat`・`symlinkat` | XCU ln |
 | `ps` | `-e`・`-f` の一部（PID・PPID・状態・名前） | `/proc/<pid>/stat` を読む（[filesystem.md](filesystem.md) の 4.6 節） | XCU ps |
 | `kill` | `-s 名前`・`-l`・`-数` | `kill` | XCU kill |
 | `uname` | `-a`・`-s`・`-n`・`-r`・`-v`・`-m` | `uname` | XCU uname |

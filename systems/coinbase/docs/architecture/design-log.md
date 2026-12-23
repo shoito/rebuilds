@@ -34,7 +34,7 @@
 - **手数料の見積もりの持ち主**（D10）：ノードからの見積もりは chain-nodes-and-confirmations、利用者の出金の手数料の表と引き上げの判断は withdrawals（README の 7 節）。
 - **税の書類**（D11）：利用者への年間の報告書は ledger-and-balances、税務署への提出は regulatory-compliance-japan（README の 7 節）。
 - **`kyc-vault` の中身**（D12。AGENTS.md）：公的個人認証の確かめの結果を置き、個人番号は受け取らない（集めるかは法務の L10）。
-- **本番の見張り**（D13）：取引の見張りは注文と取り消しだけで約定させない（仮装売買の形を避ける。法務の L7）。入出金の見張りは本番で最小の額を本システムの見張りのウォレットとの間で動かす（PM の判断待ち P13）。[observability.md](observability.md) の 4.5 節を既定の案にした。quality.md は quality の持ち主が直す。
+- **本番の見張り**（D13）：取引の見張りは注文と取り消しだけで約定させない（仮装売買の形を避ける。法務の L7）。入出金の見張りは本番で最小の額を本システムの見張りのウォレットとの間で動かす（P13）。[observability.md](observability.md) の 4.5 節を既定の案にした。quality.md は quality の持ち主が直す。
 - **口座の制限の表**（D14。[ADR-0019](../decisions/0019-account-trading-restrictions.md) の注記）：`account_restrictions` は kyc-and-accounts の 1 つの表（[ADR-0052](../decisions/0052-account-lifecycle-levels-and-restrictions.md) の列の形）にし、取引の理由（`kyc_incomplete` など）は `reason_code` の値として足す。理由ごとの扱いは理由の表 `restriction_reasons` で持つ。
 - **販売所の 2 つの規則**（D15。[ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md) の注記）：1% の比べは提示の時の中の価格と受け入れの時の中の価格（[ADR-0024](../decisions/0024-brokerage-mid-price-and-spread.md) と同じ）。スプレッドを広げるのは在庫の偏りを増やす向き（brokerage-quotes の式と同じ）。
 - **注文の行の正本**（D16）：README の 1.3 節 A の 2 を、core の `orders` が正本、ledger は拘束の行と仕訳を冪等キーで書く、に直した（[ADR-0017](../decisions/0017-order-row-states-across-clusters.md)）。

@@ -123,7 +123,7 @@ Slack の ADR-0015 を先例にする（[api-and-integrations.md](api-and-integr
 | --- | --- | --- |
 | T | マルウェア、HTML・SVG による XSS | スキャン。`<brand>usercontent.<domain>` から `X-Content-Type-Options: nosniff`、画像・PDF 以外は `Content-Disposition: attachment`、SVG は画像として再エンコードする |
 | I | ファイルの URL の使い回しで、権限を失った後も読める | ファイルは、属するブロックのページで `can()` を通したときだけ、短命（例：1 時間）の署名付き URL を出す。公開サイトのファイルも同じ仕組みで、`public` の主体で判定する |
-| D | 巨大なファイル | プランごとの上限、署名付きのアップロードの条件でサイズを縛る |
+| D | 巨大なファイル | プランごとの上限（Free 5 MiB、有料 5 GiB。[ADR-0034](../decisions/0034-plans-and-entitlements.md)）、署名付きのアップロードの条件でサイズを縛る。大きなファイルは分割して送り、部分ごとの大きさを署名で縛る。全部そろった後に実際の大きさを確かめ、上限を超えたら捨てる |
 
 ### 3.7 連携・Webhook・外向きの送信
 

@@ -26,7 +26,7 @@ date: 2026-11-15
 - 置かないもの：書類と顔の画像（提供者だけ。保存の期間と削除の依頼は提供者の選定の条件）、個人番号（MVP は集めない。税の報告で要るかは法務の L10）。
 - 関数：`nameKanaMatches`、`travelRuleOriginator`、`screeningSubject`、`reportSubject`、`revealForCase`（[kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 6.2 節）。真偽で足りるものは真偽だけを返す。`revealForCase` は期限つきの権限、理由、2 人の承認（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)）。
 - 監査：読み出しごとに同じトランザクションで監査の行を書き、ハッシュの鎖でつなぐ（Workday の ADR-0048）。
-- 退会：未約定の注文、拘束、手続き中の入出金、残高、`frozen`、開いた案件がどれも 0 のときだけ受け、`closing` にする。
+- 退会：未約定の注文、拘束、手続き中の入出金、残高、`frozen`、開いた案件がどれも 0 のときだけ受け、`closing` にする。売ることも出すこともできない端数は、退会の手続きの中でだけ残り全部を売れる（P9。2026-12-23 に PM が決定。[kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 7 節）。
 - 保持：退会から `legal.kyc_record_retention_days`・`legal.transaction_record_retention_days`（開発・検証の既定 2,555 日。本番は法務の L4・L11）。照会・差押えの間は legal hold（Workday の ADR-0049）。期限の後に人ごとの鍵を破棄し、`closed` にする。台帳と core には口座の ID と `person_key` だけが残る。
 
 ### 他の案を選ばなかった理由

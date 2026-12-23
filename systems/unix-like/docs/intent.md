@@ -116,18 +116,22 @@ S1 の判定（E14）で、次をすべて満たす。
 
 ### PM の判断待ち
 
-範囲の判断。選択肢と推奨は、それぞれの領域の文書と ADR にある（2026-12-19 の統合で集めた。[design-log.md](architecture/design-log.md)）。
+いま待ちのものはない。
 
-| # | 問い | 推奨 | 置き場所 |
+### PM の確認済みの決定
+
+2026-12-23 に決めた。番号は判断待ちのときのまま使う。
+
+| # | 問い | 決定 | 置き場所 |
 | --- | --- | --- | --- |
-| P1 | S1 の権限の範囲：全部 uid 0、資格と検査を全部作り試験は一般の利用者に降りる、ログインまで作る | 2 つ目 | [ADR-0122](decisions/0122-s1-credentials-and-file-permissions.md) |
+| P1 | S1 の権限の範囲：全部 uid 0、資格と検査を全部作り試験は一般の利用者に降りる、ログインまで作る | 資格と検査を全部作り、試験は一般の利用者に降りる | [ADR-0122](decisions/0122-s1-credentials-and-file-permissions.md) |
 | P2 | 疑似端末を S1 に入れるか | S2。適合の試験の端末のまとまりが届かなければ見直す | [ADR-0090](decisions/0090-single-console-tty-and-no-pty-in-s1.md) |
 | P3 | シェルの制御の構文（`if`・`for`・`while`・`case`、`$(...)`）を S1 に入れるか | S1 の後半 | [ADR-0093](decisions/0093-shell-grammar-subset-and-job-control.md) |
 | P4 | シンボリックリンクと FIFO を S1 に入れるか | シンボリックリンクは入れる。FIFO は S2 | [filesystem.md](architecture/filesystem.md) |
 | P5 | 投機の実行の副チャネルと、配置を乱数でずらすこと（KASLR・ASLR）を S1 の外にするか | 外す | [ADR-0120](decisions/0120-s1-hardening-baseline.md) |
 | P6 | ネットワーク（S2）を自前で作るか、既存の crate を使うか | 自前。予定が詰まれば既存の crate | [networking.md](architecture/networking.md) |
 | P7 | 起動器のバイナリと、配るイメージの署名 | 起動器は配らずソースからビルドしてもらう。イメージの署名は S1 では付けない | [delivery.md](architecture/delivery.md) |
-| P8 | CI を公開のリポジトリで回すか | 公開（費用 0）。私的なら月約 67 ドルの見込み | [capacity.md](architecture/capacity.md) |
+| P8 | CI を公開のリポジトリで回すか | 公開（費用 0）。私的なら月約 67 ドルの見込み。手元の Mac を、公開のリポジトリの試験の実行環境として登録しない | [capacity.md](architecture/capacity.md) |
 | P9 | `#!` のスクリプトをカーネルで扱うか、リアルタイムシグナルの待ち行列を S1 に入れるか | どちらも S1 では扱わない | [processes-and-scheduling.md](architecture/processes-and-scheduling.md)、[signals.md](architecture/signals.md) |
 
 ### 選定・計測で決めるもの（法務以外）

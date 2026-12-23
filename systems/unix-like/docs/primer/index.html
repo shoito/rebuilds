@@ -670,7 +670,7 @@
       <li>利用者が <code>fg</code> と打つ。シェルは前面を 51 にし、<code>kill(-51, SIGCONT)</code> で続けさせる。</li>
       <li><code>cat</code> の中断していた <code>read</code> がやり直され、今度は前面なので読める。</li>
     </ol></div>
-    <p>背面のグループが端末を読もうとすると <code>SIGTTIN</code> で止まります。S1 の端末は virtio のコンソール 1 つ（<code>/dev/console</code>）だけで、疑似端末は S2 です（PM の判断待ち P2）。</p>
+    <p>背面のグループが端末を読もうとすると <code>SIGTTIN</code> で止まります。S1 の端末は virtio のコンソール 1 つ（<code>/dev/console</code>）だけで、疑似端末は S2 です（P2）。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/terminals-and-shell.md">terminals-and-shell.md</a> の 4 節（4.9 節にこの例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0062-process-groups-sessions-and-orphans.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0090-single-console-tty-and-no-pty-in-s1.md">ADR-0090</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0091-line-discipline-in-interrupt-context.md">ADR-0091</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0093-shell-grammar-subset-and-job-control.md">ADR-0093</a>。</small></p>
   </section>
 
@@ -885,7 +885,7 @@
     <p>まず全体像を読み、次に「境界（メモリとシステムコール）」「落ちても壊れない（ファイルシステム）」「確かめ方」の 3 本の柱を読むと迷いません。</p>
     <div class="reading">
       <ol>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a> <span>— 何を作るか、6 つの価値、守るべき振る舞い、法務の確認待ちと PM の判断待ち</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a> <span>— 何を作るか、6 つの価値、守るべき振る舞い、法務の確認待ちと PM の決定</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、主要な流れ、本家と違う振る舞い、規模の段階、非機能要件</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/boot-and-platform.md">boot-and-platform.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/devices-and-drivers.md">devices-and-drivers.md</a> <span>— 起動の段、デバイスツリー、virtio</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/syscalls-and-abi.md">syscalls-and-abi.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/processes-and-scheduling.md">processes-and-scheduling.md</a> <span>— 空間の形、フォルト、コピーオンライト、境界、プロセス</span></li>

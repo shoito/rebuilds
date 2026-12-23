@@ -219,7 +219,7 @@ roadmap の E10 の `market-data-publisher`・`ws-gateway`・`daily-volume-publi
 | 問い | いつ・どう決めるか |
 | --- | --- |
 | 日々の売買高の公表の中身（販売所を含めるか、単位、時刻、場所） | 法務の確認待ち（L1）。`legal.daily_volume_definition` |
-| 注文ごとの配信（本家の `full`・`level3` に当たるもの）を出すか | PM の判断待ち（P12）。推奨：MVP は出さない。マーケットメイカー（P1）の求めと、見せ玉の監視（market-surveillance）の後に決める |
+| 注文ごとの配信（本家の `full`・`level3` に当たるもの）を出すか | MVP は出さない（P12。2026-12-23 に PM が決定）。マーケットメイカー（P1）の求めと、見せ玉の監視（market-surveillance）の後に決める |
 | 1 タスク 5,000 の接続で NFR-002 を満たすか | capacity の領域の負荷試験 |
 | 本家のローソク足の粒度と日の境界 | 公式の資料で確かめられなかった（**未検証**）。本システムの値を使う |
 

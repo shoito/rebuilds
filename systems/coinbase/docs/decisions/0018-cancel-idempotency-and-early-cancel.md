@@ -32,7 +32,7 @@ date: 2026-11-15
 - 印のある `order_id` の `NewOrder` は、検査より先に `OrderDone(canceled)` にする。印は `Tick` で期限を過ぎたら消す。
 - `NewOrder` は送りの期限（`order-gateway` が送った時刻 ＋ 10 秒）を持ち、sequencer は自分の時計で期限を過ぎた `NewOrder` を書かずに拒む。期限（10 秒）は印の寿命（60 秒）より短いので、印が消えた後に古い送りが届くことはない。時計は Amazon Time Sync で揃える。
 - 60 秒の送り直しの終わり（ADR-0004）では、`Cancel` を送り、`ledger-poster` は `CancelRecorded` か `OrderDone` を見てから拘束を戻す。
-- 口座の全部の取り消しは板ごとの `CancelAll` にする。API の切断の時の自動の取り消しは、PM の判断の後に足す（[order-entry-and-risk.md](../architecture/order-entry-and-risk.md) の 10 節）。
+- 口座の全部の取り消しは板ごとの `CancelAll` にする。応答が途絶えたときの自動の取り消しは、期限つきの予約で行う（P11。2026-12-23 に PM が決定。[order-entry-and-risk.md](../architecture/order-entry-and-risk.md) の 4.6 節）。
 
 ### 他の案を選ばなかった理由
 

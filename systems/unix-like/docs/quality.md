@@ -188,18 +188,18 @@ S1 で適合を確かめるインターフェースのまとまり。どの試�
 | まとまり | 主なインターフェース | S1 |
 | --- | --- | --- |
 | ファイルの入出力 | `open`、`close`、`read`、`write`、`lseek`、`dup`、`dup2`、`pipe`、`fsync`、`ftruncate` | 対象 |
-| ファイルとディレクトリ | `stat`、`fstat`、`mkdir`、`rmdir`、`unlink`、`rename`、`link`、`getdents`（`readdir` の下）、`chdir`、`getcwd` | 対象 |
+| ファイルとディレクトリ | `stat`、`fstat`、`mkdir`、`rmdir`、`unlink`、`rename`、`link`、`symlink`、`readlink`、`getdents`（`readdir` の下）、`chdir`、`getcwd` | 対象 |
 | プロセス | `fork`、`execve`、`_exit`、`wait`、`waitpid`、`getpid`、`getppid`、`setpgid`、`getpgrp`、`setsid` | 対象 |
 | シグナル | `kill`、`sigaction`、`sigprocmask`、`sigsuspend`、`sigpending`、`alarm`、`pause` | 対象 |
 | 時刻 | `clock_gettime`、`nanosleep`、`time` | 対象 |
 | メモリ | `brk`、`mmap`（無名のみ）、`munmap`、`mprotect` | 対象 |
 | 端末 | `tcgetattr`、`tcsetattr`、`isatty`、`tcsetpgrp` | 対象 |
-| 権限 | `getuid`、`geteuid`、`chmod`、`chown`、`umask`、`access` | 一部（S2 で全部） |
+| 権限 | `getuid`、`geteuid`、`chmod`、`chown`、`umask`、`access` | 対象（set-user-ID の `execve` と補助のグループは S2） |
 | スレッド、ソケット、ファイルの写像 | `pthread_*`、`socket` など、`mmap`（ファイル） | S2 |
 
 - 関数ごとの表の正本は、conformance-and-testing の領域（`conformance/targets.toml`）にある（[conformance-and-testing](architecture/conformance-and-testing.md) の 5.2 節）。この表は、まとまりの要約である。
-- 端末のまとまりのうち、疑似端末を使う試験は S1 では外す（ADR-0090。承認を待つ。[terminals-and-shell](architecture/terminals-and-shell.md)）。
-- 権限のまとまりは、ADR-0122 が承認されたら、「`getuid`・`geteuid`・`chmod`・`chown`・`umask`・`access` は対象、set-user-ID の `execve` と補助のグループは S2」と書き直す（[security](architecture/security.md) の 10 節）。
+- 端末のまとまりのうち、疑似端末を使う試験は S1 では外す（ADR-0090、P2。[terminals-and-shell](architecture/terminals-and-shell.md)）。
+- 権限のまとまりは、`getuid`・`geteuid`・`chmod`・`chown`・`umask`・`access` を対象にし、set-user-ID の `execve` と補助のグループは S2 にする（P1。2026-12-23 に PM が決定。ADR-0122、[security](architecture/security.md) の 10 節）。
 
 「説明のある差」の候補（表の正本は [conformance-and-testing](architecture/conformance-and-testing.md) の 6.3 節。各行は QA の承認を待つ）：
 
