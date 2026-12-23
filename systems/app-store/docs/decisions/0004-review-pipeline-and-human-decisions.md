@@ -45,7 +45,7 @@ stateDiagram-v2
     returned --> [*]
 ```
 
-- 遷移は `transitionSubmission()` の 1 か所だけが書き、`review_events` に行を足す。遷移の全行は `review-pipeline` の領域で確定する。
+- 遷移は `transitionSubmission()` の 1 か所だけが書き、`review_events` に行を足す。遷移の全行は [review-pipeline.md](../architecture/review-pipeline.md) の DT-REV-1 が正で、上の図は要約である。差し戻しからの取り下げ、期限切れ、異議の後の道などは図にない。
 - 開発者は、決定の前ならいつでも取り下げられる（`withdrawn`）。図では省いた。
 - 却下・差し戻しの後の再提出は、**新しい提出**として前の提出につなぐ。前の決定を書き換えない。
 
@@ -58,7 +58,8 @@ stateDiagram-v2
 | 危険の低い**更新**の承認 | よい | 新しい権限・新しい種類の購入・年齢の区分の変更・大きなコードの変化がなく、開発者の履歴がよいもの。10% を後から人が見る。使うかは PM の判断待ち P2 |
 | 新しいアプリの承認 | よくない | 必ず人 1 人 |
 | 却下 | よくない | 必ず人。指針の条の番号と、画面や手順の根拠を添える |
-| 開発者のアカウントの停止、公開の後の措置 | よくない | [ADR-0002](0002-stopping-apps-after-release.md) の表 |
+| 開発者のアカウントの停止 | よくない（鍵の漏れと乗っ取りの疑いでの 72 時間の `submission_hold` だけは自動） | [developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-3 |
+| 公開の後の措置 | よくない（A0 と、24 時間の仮の A1〜A3 だけは自動） | [ADR-0002](0002-stopping-apps-after-release.md) の DT-ENF-1 |
 | 異議の決定 | よくない | 最初の審査に関わっていない審査員 |
 
 - ML の点は、待ち行列の順と、審査員に見せる印にだけ使う。点だけで通さない・落とさない（[メルカリの ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md) と同じ考え方）。
@@ -77,7 +78,7 @@ stateDiagram-v2
 
 ### 他の案を選ばなかった理由
 
-- **2**：S1 でも審査員が約 140 人要る（本案は約 90 人。[architecture/README.md](../architecture/README.md) の 2.1 節）。危険の低い更新に時間を使い、新しいアプリを見る時間が減る。
+- **2**：S1 でも審査員が 約 163 人要る（本案は 約 104 人。どちらも想定で、待ち時間の余裕を含む。[architecture/README.md](../architecture/README.md) の 2.1 節）。危険の低い更新に時間を使い、新しいアプリを見る時間が減る。
 - **3**：誤った却下の理由を、だれも説明できない。検出の癖を学んだ悪い開発者だけが通る。
 
 ## Consequences

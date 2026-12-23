@@ -43,7 +43,7 @@ date: 2026-12-23
 | --- | --- | --- | --- | --- |
 | 1 | 開発者の端末 | `analysis-prod` の隔離の置き場 | 提出の束 | 期限 1 時間の署名つきの URL で書くだけ。読めない |
 | 2 | `prod` | `analysis-prod`、`dynamic-analysis` | 「この束を調べよ」の合図 | 待ち行列。提出の ID とハッシュだけ |
-| 3 | `analysis-prod`、`dynamic-analysis` | `prod` | 所見、ハッシュ、作ったチャンク（`dynamic-analysis` は所見だけ） | 待ち行列と、書くだけの S3。`prod` は形を検査し、ファイルを開かない |
+| 3 | `analysis-prod`、`dynamic-analysis` | `prod` | 所見、ハッシュ、作ったチャンク（`dynamic-analysis` は所見だけ） | 待ち行列と、書くだけの S3。`prod` は形を検査し、ファイルを開かない。所見の署名の鍵（`findings-attestor`）は `analysis-prod` の KMS に置き、束を開くタスクから届かない |
 | 4 | `prod` | `signing-prod` | 署名の依頼（提出・措置・取引・証明書の申請の ID） | PrivateLink の 1 つの API。呼べるのは `review-service`・`enforcement-service`・`commerce-service`・`developer-portal` の役割だけで、役割ごとに使える鍵の用途が 1 つ |
 | 5 | `signing-prod` | `prod` | 承認の記録とハッシュの読み取り | `catalog` の読み出しの専用のビューだけ |
 | 6 | `signing-prod` | `prod` の S3 | 署名した目録・停止の一覧 | 書くだけ。上書きできない |

@@ -162,7 +162,7 @@ gantt
 ```
 
 - 1,000 万台に 3 分で合図を送ると、毎秒 約 5.6 万。
-- 端末は 0〜2 分のずらしを入れて取る。5 分に 1,000 万台が 10 KB を取ると、約 2.7 Gbps、毎秒 約 3.3 万の要求になる。[security-and-operations.md](security-and-operations.md) の 4.8 節の 約 1.1 万は、15 分にならした値である。CDN とは、大きいほうで約束する。
+- 端末は 0〜2 分のずらしを入れて取る。5 分に 1,000 万台が 10 KB を取ると、約 2.7 Gbps、毎秒 約 3.3 万の要求になる。[security-and-operations.md](security-and-operations.md) の 4.8 節にも同じ 2 つの値を置いた。15 分にならすと 約 1.1 万、いちばん集まる 5 分で 約 3.3 万である。CDN との約束と負荷の試験は、大きいほうで行う。
 - プッシュが届かない端末は、次の API の応答の番号で気づく。それもない端末は 4 時間ごとの取得で気づく。24 時間で 90% は、この 2 つで届かせる。
 - 数字はどれも想定で、`stop-propagation-poc` で確かめる。
 
@@ -206,7 +206,9 @@ gantt
 | A6 | 一覧と、全アプリの A3・`purchase_stop`、開発者の証明書の失効、支払いの保留の求め | `app` と `cert` |
 
 - ほかのストアから入ったアプリには、A0〜A3 が効かない。A4 以上は安全の理由だけで、`listing` の審査の違反を根拠にできない（DT-OPN-1、[ADR-0010](../decisions/0010-open-distribution-and-payment-routes.md)）。理由のコードに `safety` の印がなければ、`signing-service` が拒む。
-- 購入の側へは `enforcement.applied`・`enforcement.reversed` を outbox で送る。使えなかった日数は、受けた側が数える。
+- 購入の側へは `enforcement.applied`・`enforcement.reversed` を outbox で送る。使えなかった日数は、受けた側が数える。A4 の後 7 日たっても直したビルドが公開されていなければ、`enforcement.unresolved` を 1 回送る。
+- 措置が付いた・外れたときは、同じ outbox の優先の経路で、検索と店の画面の写し（`storefrontVisible`）を先に替える（[search-and-ranking.md](search-and-ranking.md)）。
+- 大阪への切り替えの後は、連番が 1,000 以上飛ぶことがある（[ADR-0098](../decisions/0098-osaka-recovery-with-stop-path-first.md)）。端末は差分がなければ全体の写しを取る。飛びを誤りとして扱わない。
 
 ## 7. 戻し
 
@@ -301,7 +303,7 @@ gantt
 
 新しい問いはない。L1・L14 と P11 が、この領域の承認を止める。
 
-ほかの領域への求め：
+ほかの領域への求め（2026-12-23 の統合で、受ける側の文書か ADR にあることを確かめた）：
 
 - `subscriptions`・`refunds-and-notifications`：`enforcement.applied` を受けて請求を止め、`enforcement.reversed` で日数を延ばす。
 - `developer-payouts`：A6 で支払いを保留にする口。保留の判断はその領域が行う。
@@ -310,11 +312,13 @@ gantt
 
 ## 16. quality.md・runbooks・data-model への項目
 
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+
 - quality.md：DT-ENF-3〜5、PROP-ENF-3〜5 を足す。判定基準に「頭の古さ 2 時間以内」を足す。
 - runbooks：`malicious-app-stop.md` に DT-ENF-3 への参照を足す。`stoplist-head-stale.md`（頭の出し直しの停止）を新しく作る。README の 1 節に、頭の古さの SLI を足す。
 - data-model（`catalog`）：
   - `enforcement_cases`（`id`, `source`, `subject`, `evidence_refs`, `opened_by`）
-  - `enforcement_actions`（`id`, `case_id`, `level`, `target`, `reason_code`, `safety`, `state`, `rows_hash`, `impact`, `review_due_at`）、`enforcement_events`（追記だけ）
+  - `enforcement_actions`（`id`, `case_id`, `level`, `target`, `reason_code`, `safety`, `state`, `rows_hash`, `impact`, `review_due_at`）、`enforcement_events`（追記だけ。`origin` は `operator` か `recovered`。後者は、切り替えの後に配った一覧から書き戻した行）
   - `enforcement_approvals`（`action_id`, `direction`, `approver_id`, `role`, `payload_hash`, `signature`, `expires_at`）
   - `stoplist_publications`（`epoch`, `seq`, `snapshot_hash`, `rows_added`, `rows_removed`, `published_at`）
   - `enforcement_notices`（`action_id`, `audience`, `sent_at`, `withheld_reason`）

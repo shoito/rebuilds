@@ -54,11 +54,13 @@ intent の守るべき振る舞いのうち、「自社のアプリも、同じ�
 | 手での上書き | 限られた場合に、結果からアプリを外す・足すことがある | 同上 |
 | 名前と検索の語の長さ | 名前 2〜30 文字、副題 30 文字。検索の語は 100（頁により「文字」と「バイト」の表記が違う）。宣伝の一文は順位に効かない | [App information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/)、[Platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) |
 | 措置（2025 年） | 検索から外したもの 約 7,800、ランキングから外したもの 約 11,500 | [不正の対策の発表（2026-05）](https://www.apple.com/newsroom/2026/05/the-app-store-stopped-over-2-point-2-billion-usd-in-fraudulent-transactions-in-2025/) |
-| ランキングの計算の式と窓 | 公式の資料で確かめられなかった | **未検証** |
+| ランキングの窓 | 上位のランキングは、およそ過去 24 時間のダウンロードの多さで並べる | [DSA の危険の評価の報告（2025-11）](https://www.apple.com/legal/dsa/20251119_app-store_risk-assessment-report_non-confidential.pdf)（欧州向け。日本でも同じかは**未検証**） |
+| ランキングの計算の式、要素の重み | 公式の資料で確かめられなかった | **未検証** |
 
 本家との意図した違い：
 
 - 新しいアプリを持ち上げず、中央の値に寄せる（ADR-0080）。
+- ランキングの窓は 24 時間ではなく、7 日の減る重みにする（[ADR-0081](../decisions/0081-charts-window-and-contribution-caps.md)）。1 日だけの買った入手で上がりにくくするため。
 - 結果に、手でアプリを足さない。外すのは、記録の残る I2 の措置だけにする。
 - 売上のランキングを作らない（ADR-0081）。
 
@@ -283,11 +285,13 @@ gantt
 
 ## 10. 未決の問い（intent へ）
 
-新しい PM の判断待ちはない。法務の L9 に、次の 1 文を足すことを提案する。
+新しい PM の判断待ちはない。法務の L9 に、次の 1 文を足した（[intent.md](../intent.md)）。
 
 - 使い続けた割合の札（アカウントと結ばない 1 ビットの報告）が、端末の利用の情報の取得として、同意や表示を要するか（ADR-0080）。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 - **quality.md**：表駆動の一覧に DT-RNK を足す。領域の重点 G に、名前の乗っ取りと検索の語の詰め込みを足す。
 - **runbooks**：`ops.chart_publish_enabled`（止めるだけ。最後の正しい回を出し続ける）。`ranking-manipulation.md` に、前の回との比べで止まったときの確かめ方を書く。SLI に、検索の可用性と、措置から消えるまでの時間を足す。

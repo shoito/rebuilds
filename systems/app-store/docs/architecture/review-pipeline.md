@@ -48,7 +48,10 @@
 | 不具合の直しの先送り | 前に承認されたアプリの更新で、法令と安全に関わらなければ、次の更新で直すと答えて通せる。先送りした問題は、もう一度は先送りできない | [Bug Fix Submission](https://developer.apple.com/help/app-review/after-submitting-for-review/bug-fix-submissions) |
 | 異議 | 却下 1 件に 1 回。App Review Board が見る。直して出し直したときは、異議を出さない | [Appeal](https://developer.apple.com/help/app-review/after-submitting-for-review/appeal-to-the-app-review-board) |
 | 提出の状態 | 提出・項目・アプリの 3 つの層に、それぞれ状態がある | [Statuses](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-submission-statuses/) |
-| 審査員の人数、1 件の時間、自動で承認する割合、二重の審査の有無、異議の答えの期限 | — | **未検証** |
+| 人の審査（欧州向けの報告） | すべてのアプリと更新が、人の審査を受ける。審査の担当は 500 人を超える | [DSA の危険の評価の報告（2025-11）](https://www.apple.com/legal/dsa/20251119_app-store_risk-assessment-report_non-confidential.pdf)、[同（2024-12）](https://www.apple.com/legal/dsa/20241212_app-store_risk-assessment-report_non-confidential.pdf)。日本でも同じかは**未検証** |
+| 1 件の時間、日本での自動と人の割合、二重の審査の有無、異議の答えの期限 | — | **未検証** |
+
+危険の低い更新を人を通さずに承認すること（P2）は、欧州向けの報告にある本家の形と違う。違いを引き受ける条件が、6 節の DT-REV-3 である。
 
 ## 4. 遷移（DT-REV-1）
 
@@ -148,7 +151,7 @@ stateDiagram-v2
 
 ### 5.2 例：何人いれば間に合うか
 
-[README.md](README.md) の 2.1 節は、審査員を約 92 人と見積もった。これは仕事の量をちょうどこなす人数で、余裕が入っていない。
+仕事の量をちょうどこなす人数は約 92 人だが、余裕がない。[README.md](README.md) の 2.1 節は、下の試算から 104 人（想定）を使う。
 
 - 必要な審査：1 か月に（1.8 万 ＋ 0.12 万）× 1.15 ＝ 22,080 回。
 - 92 人の力：92 × 120 時間 ÷ 0.5 時間 ＝ 22,080 回。使う割合は 100% で、少しの山でも列が縮まらない。
@@ -163,7 +166,7 @@ stateDiagram-v2
 | **104** | **91%** | **96%** | **98%** |
 | 108 | 96% | 98% | 99% |
 
-- **S1 は 104 人で見積もるのがよい**（92 人より 12 人、月 約 960 万円多い）。100 人は、全体の数字では NFR-006 を満たすが、人が見た分の 90% には届かず、悪い年には 70% まで落ちた。
+- **S1 は 104 人で見積もる**（92 人より 12 人、月 約 960 万円多い）。100 人は、全体の数字では NFR-006 を満たすが、人が見た分の 90% には届かず、悪い年には 70% まで落ちた。
 - このためし方は、技能の分かれ、病欠、1 件の時間の散らばりを含まない。実際はもう少し要る。`review-triage-poc` の実測で置き直す。
 - P2 で自動の承認を使わないと決まれば、同じ余裕（約 13%）を見て 約 163 人になる。
 
@@ -186,7 +189,7 @@ stateDiagram-v2
 | M10 | 開いている案件がない。直近 7 日の通報が、いつもの 3 倍を超えていない |
 
 - 掲載情報だけの提出は、説明・検索の言葉・画面の写しだけの変更で、C9（似たアプリ）と C12 に当たらず、M7〜M10 を満たすときに、自動で承認できる。
-- 自動で承認したものの 10% を、後から人が見る。選ばれた更新は、段階のリリースを 5% で待たせる（[ADR-0027](../decisions/0027-auto-approval-conditions.md)）。「待たせる」は、A0 の行を置いて外す形にする。
+- 自動で承認したものの 10% を、後から人が見る。選ばれた更新は、段階のリリースを 5% で待たせる（[ADR-0027](../decisions/0027-auto-approval-conditions.md)）。「待たせる」は、A0 の行を置いて外す形にする。対象は `review-service` の外の部品（[automated-analysis.md](automated-analysis.md) の見直しの選択）が選ぶ。承認した側が、見られるものを選べないようにするため。
 - `ops.auto_approval_enabled` を閉じると、T05 は起きず、すべて T06 になる。104 人では追いつかないので、`review-backlog` の手順を同時に始める。
 
 ## 7. 揃った判断
@@ -315,14 +318,14 @@ stateDiagram-v2
 | E5 | `guideline-versions-and-precedents` | 送った時のバージョン、`immediate` |
 | E5 | `double-review-sampling` | 2 人目に何も見せない、条ごとの判定 |
 | E5 | `expedite-and-appeal` | DT-REV-4 の上限、8.2 の例 |
-| E5 | `review-queue-and-clocks`（新） | 2 つの時計、自動と人を分けた計測 |
-| E5 | `auto-approval-shadow`（新） | DT-REV-3、3 か月の影の評価。P2 の後に開く |
-| E6 | `reviewer-decision-signatures`（新） | `signing-service` での確かめ、審査員の鍵の一覧 |
+| E5 | `review-queue-and-clocks` | 2 つの時計、自動と人を分けた計測 |
+| E5 | `auto-approval-shadow` | DT-REV-3、3 か月の影の評価。P2 の後に開く |
+| E6 | `reviewer-decision-signatures` | `signing-service` での確かめ、審査員の鍵の一覧 |
 
 ### 未決の問い（intent へ）
 
-- **P3 に足す情報**：審査の時間を公開するときは、自動の承認と人の審査を分けて示すことを勧める。混ぜると、人が見る分の 83% が間に合うだけで、全体の 90% を満たす。
-- **P2 に足す情報**：差の 52 人は、余裕を見ない計算での値である。余裕を見ると、使う場合 104 人、使わない場合 約 163 人で、差は 約 59 人になる。
+- **P3 の材料**：審査の時間を公開するときは、自動の承認と人の審査を分けて示すことを勧める。混ぜると、人が見る分の 83% が間に合うだけで、全体の 90% を満たす。
+- **P2 の材料**：余裕を見ると、自動の承認を使う場合 104 人、使わない場合 約 163 人で、差は 約 59 人になる（想定）。
 
 どちらも新しい問いではなく、今ある P2・P3 の材料である。
 
@@ -334,6 +337,8 @@ stateDiagram-v2
 | 夜間と休日の審査の人数 | 提出の時間の分布の実測 | E5 の承認の前 |
 
 ## 13. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**
 
@@ -347,10 +352,6 @@ stateDiagram-v2
 - `review-backlog.md`（計画）に、急ぎの受け付けの止め方、待ち時間の公開、人の足し方、条件を緩めないことを入れる。
 - 計画の手順に `reviewer-key-compromise.md` を足す。
 - 定期作業に、異議の取り消しの率と条ごとの食い違いの見直し（毎週）、審査員の公開鍵の一覧の棚卸し（毎月）を足す。
-
-**README.md**
-
-- 2.1 節の審査員の数に、余裕（約 13%）を足すかを統合で決める。
 
 **data-model**（`catalog`）
 

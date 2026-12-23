@@ -311,12 +311,12 @@ sequenceDiagram
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E11 | `ledger-journals` | 8.1・8.2 節、PROP-LED-1 |
-| E11 | `cumulative-partial-refunds` | 9 節、PROP-LED-2（**新しい候補**） |
+| E11 | `cumulative-partial-refunds` | 9 節、PROP-LED-2 |
 | E11 | `price-tiers-and-fx` | 4 節、DT-PRC-1 |
 | E11 | `commission-schedule` | 5 節、DT-COM-1、90 日先の検査 |
 | E11 | `tax-rule-table` | 6.1・6.2 節、DT-TAX-1・2 |
-| E11 | `monthly-commission-tax` | 7 節（**新しい候補**） |
-| E11 | `tax-documents` | 6.3 節（**新しい候補**）。L5 の後 |
+| E11 | `monthly-commission-tax` | 7 節 |
+| E11 | `tax-documents` | 6.3 節。L5 の後 |
 | E11 | `reconciliation` | 8.3 節、`ledger-mismatch.md` |
 
 ## 15. 未解決の問い
@@ -326,12 +326,14 @@ sequenceDiagram
 
 ### 未決の問い（intent へ）
 
-新しい PM の判断待ちはない。次の 2 つを、今ある問いの中身に足すことを提案する。
+新しい PM の判断待ちはない。次の 2 つを、今ある問いの中身に足した（[intent.md](../intent.md)）。
 
 - P4：低い率の区分を、年の途中で当てはまったときにすぐ使うか。定期購入の 1 年を過ぎた率を分けるか。
 - L5：前の月の手数料を返金で戻したときの書類の形と、手数料の消費税を月に 1 回計算し直すことの扱い。
 
 ## 16. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**：2.2 節の表駆動に DT-PRC・DT-COM を足す。性質に PROP-PRC を足す。2.2.1 節 E に「160 円を 3 回に分けて返す」「率の変わり目をまたぐ支払い」「160 円 × 1,000 件の月の調整」を足す。
 

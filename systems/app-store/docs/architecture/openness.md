@@ -54,7 +54,7 @@
 | 外へのリンクの時間 | もう 1 つの大きなストアは、押してから 24 時間以内が対象 | 同上 |
 | 報告 | 暦の月の終わりから 15 日以内。返金、訂正、更新、買わなかった印も含む | [Reporting tokens and transactions](https://developer.apple.com/help/app-store-connect/making-payments-to-apple/reporting-tokens-and-transactions) |
 | 請求 | 請求の日から 30 日。未払いには、利息、売上との相殺、更新の停止、配信の停止がありうる | [Overview of making payments](https://developer.apple.com/help/app-store-connect/making-payments-to-apple/overview-of-making-payments-to-apple/) |
-| 監査の範囲と頻度 | 読んだ頁に書かれていない | **未検証** |
+| 監査 | 監査の権利は開発者の使用許諾の契約による、とだけ書く。範囲と頻度は確かめていない（**未検証**） | 同上 |
 
 意図した違い：
 
@@ -309,29 +309,31 @@ gantt
 | E17 | `payment-routes` | 5.1・5.2 節、印 |
 | E17 | `route-notices` | 5.3・5.4 節、DT-OPN-3。文言は法務 |
 | E17 | `reported-transactions` | 6 節の報告、PROP-OPN-3 |
-| E17 | `route-invoices-and-arrears` | 6 節の請求、DT-OPN-4（**新しい候補**） |
-| E17 | `route-audits` | 6.3 節（**新しい候補**）。最初の請求の 3 か月後でよい |
-| E17 | `self-preference-review` | 7 節の壁と四半期の比べ（**新しい候補**）。道を開く前にも要る |
+| E17 | `route-invoices-and-arrears` | 6 節の請求、DT-OPN-4 |
+| E17 | `route-audits` | 6.3 節。最初の請求の 3 か月後でよい |
+| E17 | `self-preference-review` | 7 節の壁と四半期の比べ。道を開く前にも要る |
 
 ## 12. 未解決の問い
 
-- 目録に配る先を載せる形は `signing-and-keys`・`device-contract` の領域と合わせる。端末に載ると直しにくいので、E8 の前に固める。
+- 目録に配る先を載せる形は、[ADR-0037](../decisions/0037-manifest-chunks-and-pack-files.md)（`distribution_targets`）と、[device-contract.md](device-contract.md) の V6a で揃った。端末に載ると直しにくいので、E8 の前に、認可の一覧の形と合わせて凍結する。
 - 「1 つのビルドを、あるストアから入れ、別のストアから更新する」ときの、利用者への見せ方。
 
 ### 未決の問い（intent へ）
 
 | 問い | 推奨 | 理由 |
 | --- | --- | --- |
-| 文字だけの案内に手数料をかけないと決めてよいか（P4 に足す） | かけない | 本家と、もう 1 つの大きなストアの両方がかけていない。かけるには利用者を追う必要がある |
-| 13 歳未満に、別の決済を保護者の門の後で認めるか（P10 に足す） | 認めない（今の ADR-0012 のまま） | 額を保護者が確かめられない。ただし本家は認めており、L1 の例外の説明が要る |
+| 文字だけの案内に手数料をかけないと決めてよいか（P4 に足した） | かけない | 本家と、もう 1 つの大きなストアの両方がかけていない。かけるには利用者を追う必要がある |
+| 13 歳未満に、別の決済を保護者の門の後で認めるか（P10 に足した） | 認めない（今の ADR-0012 のまま） | 額を保護者が確かめられない。ただし本家は認めており、L1 の例外の説明が要る |
 
-法務の L1 に、「知らせの画面」「未払いを理由に道を閉じること」「監査の範囲」の 3 つを、例外や妨げに当たるかの確認として足すことを提案する。
+法務の L1 に、「知らせの画面」「未払いを理由に道を閉じること」「監査の範囲」の 3 つを、例外や妨げに当たるかの確認として足した（[intent.md](../intent.md)）。
 
 ## 13. quality.md・runbooks・data-model への項目
 
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+
 **quality.md**：性質に PROP-OPN を足す。5 節の E17 の合否に「印の行から人をたどれない」「自社の役割で他社の売上が読めない」を足す。
 
-**runbooks**：フラグに `ops.route_tokens_enabled`（新しい印を止めるだけ）を足す。定期作業に、毎月の請求（経理）、四半期の監査と比べ（法務、監査の担当）を足す。新しい手順の候補：`alternative-store-suspension.md`。
+**runbooks**：フラグに `ops.route_tokens_enabled`（新しい印を止めるだけ）を足す。定期作業に、毎月の請求（経理）、四半期の監査と比べ（法務、監査の担当）を足す。計画の手順：`alternative-store-suspension.md`。
 
 **data-model**
 

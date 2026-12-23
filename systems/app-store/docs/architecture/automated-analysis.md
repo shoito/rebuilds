@@ -266,8 +266,8 @@ sequenceDiagram
 | E4 | `dynamic-analysis-farm` | 初期化の確かめ、C10・C11、1 日 5,572 回 |
 | E4 | `similar-app-detection` | 7 節。L15 の結論の後 |
 | E4 | `post-release-recheck` | 4 つの組、双子、8.1 の例 |
-| E4 | `downloaded-code-rules`（新） | DT-ANL-2 |
-| E4 | `finding-evaluation-suite`（新） | 評価の集まり、影の評価 |
+| E4 | `downloaded-code-rules` | DT-ANL-2 |
+| E4 | `finding-evaluation-suite` | 評価の集まり、影の評価 |
 
 ### 未決の問い（intent へ）
 
@@ -282,6 +282,8 @@ sequenceDiagram
 | 悪意の型の供給元 | 2 社以上を比べる。アダプターの後ろに置く | E4 の前 |
 
 ## 13. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**
 

@@ -10,14 +10,22 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- | --- |
 | 停止の届き方 | 承認から 15 分・60 分以内に一覧を取ったオンラインの端末 | 95%・99%（NFR-001） | 訓練で外れたらチケット、実際の措置で外れたら呼び出し |
 | 停止の一覧の新しさ | CDN の一覧が、最後の公開と同じ連番 | 5 分以内 | 10 分で呼び出し |
+| 停止の一覧の頭の古さ | 頭の `issued_at` からの時間（1 時間ごとに出し直す） | 2 時間以内 | 呼び出し。24 時間を超えると、全端末で新しい入手が止まる |
 | 取得と更新の成功 | 端末の取得・更新のうち成功したもの（空き不足を除く） | 99.5%（NFR-007） | バーンレート |
 | 購入の可用性 | 見張りの購入の成功 | 月 99.95%（NFR-009） | バーンレート |
 | 購入の後の権利 | 払った後 5 分以内に権利がある | 99.99%（K6） | 10 件で呼び出し |
+| 結果の分からない請求 | `unknown` の最も古い経過時間 | 24 時間以内 | 24 時間で呼び出し。72 時間で人が確かめる |
+| 止める印の残り | `billing_holds` が 7 日を超えた契約（措置とチャージバックの印を除く） | 0 件 | チケット |
+| 返金の決定 | 2 営業日以内に決めた案件 | 95% | 待ち行列の報告、`refund-surge` |
 | 定期購入の遅れ | `next_action_at` から 1 時間以内に処理 | 99.9%（NFR-012） | 遅れ 1 時間で呼び出し |
 | 台帳の釣り合い | 5 分ごとの照合の差 | 0 円（NFR-013） | 1 件で呼び出し |
-| 審査の時間 | 48 時間以内に決めた提出 | 90%（NFR-006） | 毎日の報告、80% でチケット |
-| 承認と署名の照合 | 署名したビルドのうち、有効な承認があるもの | 100%（NFR-005） | 1 件で呼び出し（SEV1） |
+| 審査の時間 | 「ストアの時間」で 48 時間以内に決めた提出。全体と、人が見た分を分けて出す | どちらも 90%（NFR-006） | 毎日の報告、80% でチケット |
+| 自動の検査 | 2 時間以内に全部終わった提出。`inconclusive` の割合も並べる | 99% | チケット |
+| 公開の反映 | 公開を押してから、店の画面が替わるまで | p95 60 秒 | 10 分の遅れでチケット |
+| 検索 | 検索の可用性と、措置から結果に出なくなるまで | 99.9%、p99 60 秒 | 呼び出し |
+| 承認と署名の照合 | 署名したもののうち、有効な承認があるもの。件数は 5 分ごと、全部は毎日 | 100%（NFR-005） | 1 件で呼び出し（SEV1） |
 | 開発者への通知 | 60 秒以内の最初の送信 | 95%（NFR-015） | 10 分の遅れでチケット |
+| 開発者への支払い | 期日までに着金した開発者。見直しの日を過ぎた保留は 0 件 | 99.9%（K7） | その日のうちに経理が見る |
 
 - 窓は 30 日の移動の窓。エラーバジェットを使い切ったら、信頼性の作業を先にする。
 - 「オンラインの端末」は、承認の後の 60 分の間に、ストアへ 1 回でも通信した端末とする。つながらない端末の数は別に示し、割合から隠さない。
@@ -34,6 +42,12 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 新しい購入 | — | [ADR-0007](../decisions/0007-purchase-and-entitlement-model.md) | `ops.purchases_enabled`（止めるだけ） |
 | 自動の承認 | 条件は決定表 | [ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md) | `ops.auto_approval_enabled`（止めるだけ。人の待ち行列に回る） |
 | 支払いの一括 | 月 1 回 | [ADR-0009](../decisions/0009-money-ledger-tax-and-payouts.md) | `ops.payouts_enabled`（止めるだけ） |
+| 自動の返金 | 条件は DT-RFN-1 | [ADR-0061](../decisions/0061-refund-cases-and-automatic-lines.md) | `ops.auto_refund_enabled`（止めるだけ。人の待ち行列に回る） |
+| 別の決済・外へのリンクの印 | — | [ADR-0088](../decisions/0088-payment-route-tokens-and-notices.md) | `ops.route_tokens_enabled`（新しい印を止めるだけ） |
+| 詰め合わせの掃除 | 1 回に全体の 5% まで | [ADR-0040](../decisions/0040-pack-retention-and-sweep.md) | `ops.pack_sweep_enabled`（止めるだけ） |
+| ランキングの公開 | 1 時間ごと | [ADR-0081](../decisions/0081-charts-window-and-contribution-caps.md) | `ops.chart_publish_enabled`（止めるだけ。最後の正しい回を出す） |
+| 不正の規則 | 規則の束 | [ADR-0083](../decisions/0083-integrity-events-decisions-and-recount.md) | `ops.integrity_rule_disabled`（規則を 1 つずつ止めるだけ。止めた後に数え直す） |
+| 停止の一覧の取得の量 | 最大 約 3.3 万回/秒、約 2.7 Gbps（S1、想定） | [architecture/README.md](../architecture/README.md) の 2 節 | なし。CDN との契約の大きさに入れる |
 
 - `ops.*` を元に戻すときは、作った人と別の人の承認が要る。
 
@@ -81,6 +95,34 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 隔離した環境からの通信 | `sandbox-escape.md` | `package-processor-sandbox` |
 | 評価と順位の操作の波 | `ranking-manipulation.md` | `integrity-scoring-and-recount` |
 | 公的機関の求め | `public-authority-request.md`（法務の L14 の後） | `public-authority-requests` |
+| 停止の一覧の頭が古い | `stoplist-head-stale.md` | `stoplist-head-heartbeat` |
+| 端末が正しいアプリを拒む報告の急増 | `verify-regression.md` | `install-agent-verify-order` |
+| 詰め合わせの掃除の誤り | `pack-restore.md` | `pack-sweep` |
+| 見張りの心拍が止まった | `watch-heartbeat-lost.md` | `watch-account-and-heartbeats` |
+| 監査ログの鎖が切れた | `audit-chain-broken.md` | `operator-access-and-audit-log` |
+| 人とアプリの組がログにある | `linkage-found-in-logs.md` | `data-class-registry-and-log-allowlist` |
+| 審査員の鍵の漏れの疑い | `reviewer-key-compromise.md` | `reviewer-decision-signatures` |
+| 開発者のアカウントの乗っ取りの疑い | `developer-account-takeover.md` | `developer-restrictions-and-appeal` |
+| マルウェアの型の誤り | `malware-signature-false-positive.md` | `static-checks` |
+| 返金の求めの急増 | `refund-surge.md` | `refund-rules-and-queue` |
+| 承認のない未成年の請求（K10） | `minor-charge-without-approval.md` | `ask-guardian` |
+| ほかのストアの認可の停止 | `alternative-store-suspension.md`（L1・P6 の後） | `alternative-store-registry` |
+
+計画の仕事の手順（アラートではない）：中間の鍵の年 1 回の交換 `intermediate-key-rotation.md`（`key-rotation-drill`）、根の式 `root-ceremony.md`（`root-key-ceremony`）。
+
+計画の手順に入れること：
+
+| 手順 | 入れること |
+| --- | --- |
+| `renewal-backlog.md` | `ops.renewal_charging_enabled` の切り方と戻し方、期間の終わりの早い順の追いつき、当日の件数の照合 |
+| `ledger-mismatch.md` | `ledger_rejects` の見方、影の計算の差、締めを止める手順 |
+| `psp-outage.md` | `unknown` の数の見方、72 時間の人の確かめ、購入の受け付けの停止と再開 |
+| `payout-failure.md` | 提供者の停止、途中で落ちた一括、口座の乗っ取り、期日の遅れの知らせ |
+| `cdn-outage.md` | DT-DLV-3、1 社を外す・10% ずつ戻す |
+| `review-backlog.md` | 急ぎの受け付けの止め方、待ち時間の公開、人の足し方。自動の承認の条件を緩めない |
+| `sandbox-escape.md` | ハッシュの作り直し、署名の止め方 |
+| `ranking-manipulation.md` | 急な増えが正しい反応かの見方（公開したビルド、障害、報道）、前の回との比べで止まったときの確かめ |
+| `public-authority-request.md` | 代表の番号へのかけ直し、停止と情報の 2 つに分ける手順、急ぎの 2 人、断り方 |
 
 - 計画の手順ができるまでは、[incident-response.md](incident-response.md) で対応する。
 
@@ -89,9 +131,25 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 作業 | 頻度 | 持ち主 |
 | --- | --- | --- |
 | 承認と署名の照合の確認 | 毎日 | セキュリティ |
+| JIT の権限の抜き取り | 毎日 | セキュリティ |
+| `identity_links` の重なりの待ち行列 | 毎日 | T&S |
+| 未成年の注文と承認の照合の確認（K10） | 毎日 | CS |
 | 台帳と提供者・銀行の照合の確認 | 毎日 | 経理 |
 | 二重の審査の食い違いの見直し | 毎週 | 審査の責任者 |
 | 措置と承認者の記録の見直し | 毎週 | T&S、セキュリティ |
+| 異議の取り消しの率と、条ごとの食い違い | 毎週 | 審査の責任者 |
+| 率・税の行の 90 日先の検査の確認 | 毎週 | 経理 |
+| `legal.*` の空の鍵の一覧 | 毎週 | 法務、PM |
+| 締めと支払いの一括、別の決済の手数料の請求 | 毎月 | 経理 |
+| 国外の売上の年の合計の確認 | 毎月 | 経理 |
+| 透明性の報告の月の数の確定 | 毎月 | 法務、QA |
+| 数えなかった評価の抜き取り、星ごとの消した率の見直し | 毎月 | T&S |
+| 審査員の公開鍵の一覧の棚卸し | 毎月 | セキュリティ |
+| 承認のない署名の注入（検証の環境） | 毎月 | セキュリティ |
+| 役割の組の見直し | 四半期ごと | セキュリティ |
+| 別の決済の報告の監査、自社と他社の審査の比べ | 四半期ごと | 法務、監査の担当 |
+| 偽の公的機関の求めの訓練 | 半年ごと | 法務 |
+| 翌年の営業日の表 | 毎年 10 月 | 経理 |
 | 停止と戻しの訓練（見張りのアプリ） | 毎月 | Ops |
 | 当番の呼び出しの訓練（夜間、30 分以内に 2 人） | 四半期ごと | Ops |
 | 鍵の事故の訓練（DT-KEY-1）、大阪への切り替え | 半年ごと | セキュリティ、Ops |

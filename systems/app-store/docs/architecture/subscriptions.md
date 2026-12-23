@@ -167,7 +167,7 @@ DT-SUB-4。終わりが来たときに、印がある契約の扱い。
 
 - 1 と 2 は、enforcement の `enforcement.applied`・`enforcement.reversed` で付け外しする。戻しから 7 日以内に、全員の延長か返金を終える（[enforcement.md](enforcement.md) の 7 節）。
 - 1 と 2 が両方あるときは 1 を当てる。すべての印が外れるまで請求しない。
-- 1 の日数は、止まった時刻から外れた時刻までを、日に切り上げて数える。A4（特定のビルド）は、直したビルドに替えれば使えるので数えない。直したビルドが 7 日出なければ、1 と同じに扱う。
+- 1 の日数は、止まった時刻から外れた時刻までを、日に切り上げて数える。A4（特定のビルド）は、直したビルドに替えれば使えるので数えない。直したビルドが 7 日出なければ、1 と同じに扱う（`enforcement.unresolved` で知る）。
 - 終わりの前に外れた短い停止でも、日数は足す。
 
 ### 4.5 値上げ、試し、割引
@@ -264,26 +264,28 @@ gantt
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E12 | `renewal-peak-poc` | ADR-0058 |
-| E12 | `billing-calendar-and-anchors` | ADR-0057、`subscription-ref`（**新しい候補**） |
+| E12 | `billing-calendar-and-anchors` | ADR-0057、`subscription-ref` |
 | E12 | `subscription-state-machine` | DT-SUB-1、更新の処理 |
 | E12 | `grace-and-billing-retry` | DT-SUB-3、知らせ |
 | E12 | `plan-change` | DT-SUB-2、按分 |
-| E12 | `billing-holds-and-extension` | DT-SUB-4、停止の日数の延長（**新しい候補**。E9 と合わせる） |
+| E12 | `billing-holds-and-extension` | DT-SUB-4、停止の日数の延長（E9 と合わせる） |
 | E12 | `price-increase-consent` | 4.5 節 |
-| E12 | `introductory-offers` | 試し、署名した割引（**新しい候補**） |
+| E12 | `introductory-offers` | 試し、署名した割引 |
 
 ## 10. 未解決の問い
 
 - 提供者とカードの仕組みが、同じカードへの再請求を何回まで許すか。提供者の選定で確かめ、ADR-0058 の予定を直す。
 - 猶予 28 日の月ごとの契約では、猶予の終わりの近くで回収すると、数日で次の請求が来る。知らせに次の請求の日を必ず入れる。利用者の不満が多ければ見直す。
 - 最後の確認の画面の事項は L6 の結論を待つ。
-- `legal.price_increase_consent` は、[compliance-japan.md](compliance-japan.md) の目録にまだない。`when_unset` は `strict`（すべて同意を求める）を求める。
+- `legal.price_increase_consent` は [compliance-japan.md](compliance-japan.md) の 3.3 節にある。値がない間は `strict` で、すべて同意を求める。
 
 ### 未決の問い（intent へ）
 
-- **PM（P8 に足す）**：値上げを既存の契約に当てるかの既定を「新しい契約だけ」にしてよいか。開発者の収入に効く。推奨は「新しい契約だけ」。
+- **PM（P8 に足した）**：値上げを既存の契約に当てるかの既定を「新しい契約だけ」にしてよいか。開発者の収入に効く。推奨は「新しい契約だけ」。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**：2.2 節の表駆動に DT-SUB を足す（今の一覧にない）。2.2.1 節 D に「請求の後・期間の前の解約」「止める印の重なり」を足す。
 

@@ -119,15 +119,15 @@ DT-RFN-2。状態の細部、期限、順序の入れ替わりは [Stripe の di
 | --- | --- | --- | --- | --- | --- |
 | 1 | 開いた | 返金が済んでいる | 変えない | 返金の記録を証拠として出す | 二重に引かれた分を取り返す |
 | 2 | 開いた | 返金が `executing` | 変えない | 返金の取り消しを試みる。できなければ 1 | 同じ |
-| 3 | 開いた | 3,000 円未満 | 変えない | 争わない。4〜6 と同じ印を付ける | `chargeback_posted`（下の注） |
+| 3 | 開いた | 3,000 円未満 | 変えない | 争わない。4〜6 と同じ印を付ける | `chargeback_opened`（下の注） |
 | 4 | 開いた | 3,000 円以上、渡した記録がある | 変えない | 証拠の草案を作り、人が出す。`chargeback_open` の印 | 同じ |
 | 5 | 開いた | 3,000 円以上、渡した記録がない | 変えない | 争わない。開発者に知らせる | 同じ |
 | 6 | 開いた | 未成年の申し出がある | 変えない | 未成年の案件と結ぶ | 同じ |
-| 7 | 勝ち | — | 変えない | 印を外す | 開いた時の仕訳を打ち消す |
-| 8 | 負け | — | `revoked` | 印を外す。契約の今の期間なら `revoked` | 変えない（開いた時に済み）。提供者の手数料はストアが持つ |
-| 9 | 負けの後の逆転 | — | `restored` | — | 同じ |
+| 7 | 勝ち | — | 変えない | 印を外す | `chargeback_won`。仮の口座を打ち消す |
+| 8 | 負け | — | `revoked` | 印を外す。契約の今の期間なら `revoked` | `chargeback_lost`。返金と同じ割り方で、開発者の取り分も戻す。提供者の手数料はストアが持つ |
+| 9 | 負けの後の逆転 | — | `restored` | — | `chargeback_reversed`。負けた時の戻しを元に返す |
 
-- お金は、提供者が引いた時に動かす。仕訳は [pricing-tax-and-ledger.md](pricing-tax-and-ledger.md) の `chargeback_posted` で、返金と同じ口座から戻す。勝ちと逆転で打ち消す型も、その領域に求める。
+- 仕訳の型は [pricing-tax-and-ledger.md](pricing-tax-and-ledger.md) の 8.1 節が正本である。提供者が引いた時は、仮の口座（`suspense:chargeback`）に置く。**開発者の口座に触れるのは、負けた時だけ**。勝てば、開発者には何も起きない。
 - 開発者には、開いた時・勝ち・負けを知らせる。利用者の書いた理由の文は渡さず、種類のコードだけを渡す。
 
 ### 4.4 開発者への通知
@@ -248,8 +248,8 @@ sequenceDiagram
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E13 | `refund-rules-and-queue` | 4.1・4.2 節、CS の画面 |
-| E13 | `refund-execution-and-inquiry` | 実行、照会、返せないとき（**新しい候補**） |
-| E13 | `developer-usage-report` | `info_wait` と回答の API（**新しい候補**） |
+| E13 | `refund-execution-and-inquiry` | 実行、照会、返せないとき |
+| E13 | `developer-usage-report` | `info_wait` と回答の API |
 | E13 | `chargebacks` | DT-RFN-2 |
 | E13 | `server-notifications` | DT-NTF-1、番号、送信 |
 | E13 | `notification-history-api` | 履歴と照会 |
@@ -262,15 +262,17 @@ sequenceDiagram
 
 ### 未決の問い（intent へ）
 
-- **PM（P9 に足す）**：人の返金の判断に、月 約 14 人（想定）を置くか。置かないなら、額か回数の線を上げる。線を上げると、開発者の取り分も減る。
-- **法務（L14 に足す）**：A5・A6 で使えなくなった買い切りの補償の額（`legal.stop_compensation`。[compliance-japan.md](compliance-japan.md) の目録にまだない）。買ってからの日数で分けるか。
-- **法務（L9 に足す）**：保護者の同意の取り消しの通知で、相手が未成年と開発者に分かること。
+- **PM（P9 に足した）**：人の返金の判断に、月 約 14 人（想定）を置くか。置かないなら、額か回数の線を上げる。線を上げると、開発者の取り分も減る。
+- **法務（L14 に足した）**：A5・A6 で使えなくなった買い切りの補償の額（`legal.stop_compensation`。[compliance-japan.md](compliance-japan.md) の 3.4 節。値がない間は人が決める）。買ってからの日数で分けるか。
+- **法務（L9 に足した）**：保護者の同意の取り消しの通知で、相手が未成年と開発者に分かること。
 
 ## 11. quality.md・runbooks・data-model への項目
 
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+
 **quality.md**：2.2 節の性質に PROP-RFN・NTF、表駆動に DT-RFN・NTF を足す。2.2.1 節に、返金とチャージバックの同時を足す。
 
-**runbooks**：`refund-surge.md`（新しい候補。規則の誤り、大きな措置の後の集中）。`ops.auto_refund_enabled`（止めるだけ）を 2 節の表に足す。SLI に、2 営業日以内の返金の決定（95%）を足す。
+**runbooks**：`refund-surge.md`（計画。規則の誤り、大きな措置の後の集中）。`ops.auto_refund_enabled`（止めるだけ）を 2 節の表に足す。SLI に、2 営業日以内の返金の決定（95%）を足す。
 
 **data-model**（`commerce`）
 

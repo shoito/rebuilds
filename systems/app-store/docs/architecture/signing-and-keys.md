@@ -171,7 +171,12 @@ sequenceDiagram
 
 ### 5.1 照合
 
-毎日 06:00（日本時間）に、前の日の 3 者を照らす。
+2 つの間隔で照らす。場所はどちらも `security` のアカウントである（[ADR-0096](../decisions/0096-operator-access-and-audit-log.md)）。
+
+- **5 分ごと**：3 者の件数だけを比べる。15 分の遅れを許し、差が残れば SEV1。
+- **毎日 06:00（日本時間）**：前の日の全部を、1 件ずつハッシュまで照らす。
+
+見つかったものの扱いは、どちらも次の表による。
 
 | 見つかったもの | 意味 | すること |
 | --- | --- | --- |
@@ -268,20 +273,22 @@ stateDiagram-v2
 | Epic | Story |
 | --- | --- |
 | E6 | `store-verify-device-poc`（2 方式の検証の時間も測る）、`root-hsm-pq-survey`、`signing-throughput-poc`、`signature-envelope`、`trust-bundle`、`root-key-ceremony`、`signing-service`（DT-KEY-3）、`signing-ledger-reconciliation`、`developer-certificates`、`key-rotation-drill` |
-| E5 | `reviewer-key-signing`（審査の決定に、審査員の鍵の署名を付ける） |
+| E6 | `reviewer-decision-signatures`（審査の決定に、審査員の鍵の署名を付ける。[review-pipeline.md](review-pipeline.md) と共同） |
 
 ## 13. 未決の問い（intent へ）
 
 新しい問いはない。輸出管理（L12）は、2 方式の暗号を含むクライアントにも関わる。
 
-ほかの領域への求め：
+ほかの領域への求め（2026-12-23 の統合で、受ける側の文書か ADR にあることを確かめた）：
 
-- `review-pipeline`：審査員の承認に、鍵の署名を付ける。中身は、提出の ID、ビルドのハッシュ、掲載情報の改訂、`scope`、決定表のバージョン。
+- `review-pipeline`：審査員の承認に、鍵の署名を付ける。中身は、提出の ID、ビルドのハッシュ、掲載情報の改訂、`scope`、指針のバージョン、決定表のバージョン（[ADR-0026](../decisions/0026-submission-transitions-and-signed-decisions.md)）。
 - `automated-analysis`・`review-pipeline`：自動の承認に使う所見のハッシュと規則のバージョンの組に、`package-processor` の環境の鍵で署名する。
 - `security-and-operations`：`signing-prod` の大阪の側、CloudTrail の書き換えられない保管、名簿の変更の承認。
 - `developer-accounts`：証明書の再発行の前の、本人の確認のやり直し。
 
 ## 14. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 - quality.md：PROP-KEY-2・3、DT-KEY-2・3 を足す。2.2.1 の B に「2 方式の片方だけ」のベクトルを足す。
 - runbooks：`signing-key-compromise.md` に、世代 `epoch` を上げる手順と、7 節の時間の目標を足す。年 1 回の交換の手順（`intermediate-key-rotation.md`）と、根の式の手順（`root-ceremony.md`）を新しく作る。

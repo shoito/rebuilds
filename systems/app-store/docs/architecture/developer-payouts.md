@@ -297,10 +297,10 @@ sequenceDiagram
 | E15 | `monthly-close` | 4.1 節、営業日の表 |
 | E15 | `payout-batch-and-approval` | 4.2・4.3 節、DT-PAY-3 |
 | E15 | `payout-holds` | 5 節、DT-PAY-1 |
-| E15 | `negative-balance-and-writeoff` | ADR-0072（**新しい候補**） |
+| E15 | `negative-balance-and-writeoff` | ADR-0072 |
 | E15 | `developer-statements` | 8 節 |
 | E15 | `withholding` | 6 節、DT-PAY-2。L13 の後 |
-| E15 | `held-funds-daily-report` | 9 節（**新しい候補**）。L3 の前に作れる |
+| E15 | `held-funds-daily-report` | 9 節。L3 の前に作れる |
 
 ## 15. 未解決の問い
 
@@ -313,9 +313,11 @@ sequenceDiagram
 | --- | --- | --- |
 | L3・L13 の結論が遅れたとき、国内の開発者だけで先に公開するか | 国内だけで公開し、国外の開発者は無料のアプリだけにする | 両方を待つと、E9 と E10 が済んでも公開できない。ただし品ぞろえが減る |
 
-L13 には「組戻しの時に、納付した源泉の額をどう扱うか」を足すことを提案する。
+L13 には「組戻しの時に、納付した源泉の額をどう扱うか」を足した（[intent.md](../intent.md)）。
 
 ## 16. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**：2.2 節の性質と表駆動に PROP-PAY・DT-PAY を足す。5 節の E15 に「影の締めの 2 回が 0 円の差」を足す。
 

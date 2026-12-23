@@ -566,16 +566,16 @@
 | PM-077 | VS Code | 誰から、何の代金を取るか（無料、組織の管理の機能、拡張の販売）（P9） | 決めていない。S1 は無料で、拡張の販売は扱わない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-078 | VS Code | 支える OS の古さ（P10） | macOS は最新から 3 つ、Windows は 11 だけ。CEF が支える範囲を超えない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-079 | App Store | 製品の名前とドメイン（P1） | 設計では `<brand>` のまま進める | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
-| PM-080 | App Store | 危険の低い更新を、人を通さず自動で承認するか（P2） | 承認する。ただし影の評価を 3 か月通してから。しないと審査員が 約 52 人増える（想定） | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
-| PM-081 | App Store | 審査の時間の目標を、開発者への約束にするか（P3） | 目標として公開し、約束（補償）にはしない | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
-| PM-082 | App Store | 手数料の率と、小規模の開発者の低い率（P4） | 決めない。設計の計算では仮に 20% を使う。率は表で変えられる | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-080 | App Store | 危険の低い更新を、人を通さず自動で承認するか（P2） | 承認する。ただし影の評価を 3 か月通してから。しないと審査員が 104 人から 約 163 人に増える（約 59 人、月 約 4,700 万円。想定）。本家の欧州向けの報告は、すべての更新を人が見ると書くので、そこから外れる点になる | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-081 | App Store | 審査の時間の目標を、開発者への約束にするか（P3） | 目標として公開し、約束（補償）にはしない。自動の承認と、人が見た分を分けて公開する | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-082 | App Store | 手数料の率と、小規模の開発者の低い率。文字だけの案内にかけるか。低い率を年の途中から使うか。定期購入の 1 年を過ぎた率を分けるか（P4） | 率は決めない。設計の計算では仮に 20% を使い、表で変えられる。文字だけの案内にはかけない（本家と、もう 1 つの大きなストアもかけていない）。残る 2 つは率と一緒に決める | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-083 | App Store | 手数料を税込みと税抜きのどちらにかけるか（P5） | 税抜き | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-084 | App Store | MVP で、ほかのストアのアプリを受け入れるか（P6） | 契約と基準の審査までを MVP で作り、受け入れは L1 の結論の後に開く | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-085 | App Store | 別の決済を使う開発者に、ストアの課金の併置を必須にするか（P7） | 必須にする（本家と同じ）。返金と家族の共有を選べるようにするため。ただし L1 の結論を優先する | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
-| PM-086 | App Store | 同意が要る値上げの線（P8） | 値上げはすべて同意を求める。同意がなければ期間の終わりで終える | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
-| PM-087 | App Store | 規則だけで認める返金の額（P9） | 1 回 2,000 円、180 日で 3 回まで | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
-| PM-088 | App Store | 年齢の境目（13・18 歳）と、無料の入手にも承認を求めるか（P10） | ADR-0012 の表のとおり | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
-| PM-089 | App Store | A4〜A6 を承認する責任者の当番（夜間・休日）の人数と費用（P11） | T&S とセキュリティの 2 系統、各 4 人の輪番 | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-086 | App Store | 同意が要る値上げの線と、値上げを既存の契約に当てるかの既定（P8） | 値上げはすべて同意を求める。同意がなければ期間の終わりで終える。既定は「新しい契約だけ」にする | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-087 | App Store | 規則だけで認める返金の額と、残りを決める人の数（P9） | 1 回 2,000 円、180 日で 3 回まで。人の判断に 月 約 14 人（想定）を置く。置かないなら線を上げるが、開発者の取り分も減る | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-088 | App Store | 年齢の境目（13・18 歳）、無料の入手にも承認を求めるか、家族の共有の既定、13 歳未満に別の決済を認めるか（P10） | ADR-0012 の表のとおり。共有の既定は「しない」。13 歳未満の別の決済は認めない（本家は保護者の門の後で認める） | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-089 | App Store | A4〜A6 を承認する責任者の当番（夜間・休日）の人数と費用（P11） | T&S とセキュリティの 2 系統、各 4 人の輪番。同じ人が同時に持てない役割の組（[security-and-operations.md](../systems/app-store/docs/architecture/security-and-operations.md) の 4.3 節）を満たす人数にする | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-090 | App Store | 開発者の登録の料金（P12） | 取る。使い捨ての登録を減らす。学生と非営利は免除 | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-091 | Browser Run | 始めの価格。S1 の費用は 1 時間 約 0.18〜0.25 USD で、本家の公開の価格 0.09 USD を上回る（P1） | 日本の置き場所・許可の一覧・操作の記録を価値にし、0.25 USD 以上で始める。S2 で下げる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-092 | Browser Run | 寿命の上限 6 時間を受け入れるか（P2） | 受け入れる。長い仕事は、続きを作り直す手順を示す | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
@@ -629,6 +629,8 @@
 | PM-140 | VS Code | S1 で支える CPU（P12） | macOS は arm64、Windows は x64 だけ。Intel の Mac を外すことを明記する | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-141 | VS Code | AI エージェントの外の道具の接続（MCP）を S1 に入れるか（P13） | 入れない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-142 | VS Code | アプリの開発の倉庫を公開にするか（P14） | 推奨なし。S1 は非公開で始め、CI の月 約 3,300 USD を見込む。L4・L6 の結論の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-143 | App Store | L3・L13 の結論が遅れたとき、国内の開発者だけの有料の販売で先に公開するか（P13） | する。国外の開発者は無料のアプリだけにする。品ぞろえは減る | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-144 | App Store | 公的機関の求めを受ける、法務の夜間・休日の連絡先を置くか（P14） | 置く。2 人の輪番。P11 の当番と合わせて決める | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -693,6 +695,9 @@
 | DOC-055 | VS Code | [ADR-0029](../systems/vscode/docs/decisions/0029-tree-sitter-provenance-and-engine-boundary.md)、[ADR-0007](decisions/0007-no-reuse-of-original-implementation.md) | tree-sitter は、GitHub（Microsoft の傘下）の編集機のために始まった。著作権の表示は個人で、MIT。共通の ADR-0007 の「本家の実装」に当たらず、第三者の汎用の部品と認めるか。E8 の spec は、これが決まるまで始めない | Dev（テックリード） | 待ち |
 | DOC-056 | VS Code | [ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md)、[quality.md](../systems/vscode/docs/quality.md) 4 節 | 「異常終了が前の 1.5 倍で止める」は、S1 の台数では偶然でも止まり（10% の段階で約 19%）、本当に 1.5 倍でも約半分は見逃す。この形のまま人の確認で補うか、待つ期間を延ばすか、別の条件にするか | QA | 待ち |
 | DOC-057 | VS Code | [ADR-0086](../systems/vscode/docs/decisions/0086-macos-and-windows-ci-environments.md)、[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md) | 東京の EC2 に Apple のチップの Mac がないので、比べるビルドと署名の Mac を鍵の部屋の実機にした。部屋の場所、入れる人、予備の置き方、署名の鍵を持つ装置が決まっていない | Ops | 待ち |
+| DOC-058 | App Store | [ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md)、[ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md)、[ADR-0042](../systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md) | A2 と公開の戻しは、すでに更新した端末を直さない（端末は小さい番号のビルドを入れない）。直すのは大きい番号のビルドか A4 だけ、という限りをこのまま受け入れるか、ストアが署名した狭い例外（番号を下げる許し）を端末との契約に足すか。統合では、例外を作らない形に揃えた | Dev（セキュリティ） | 待ち |
+| DOC-059 | App Store | [ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md) の DT-ENF-1、[automated-analysis.md](../systems/app-store/docs/architecture/automated-analysis.md) | A2・A3 の「A1 と同じ」に、自動の仮の措置が含まれるかが読み取れなかった。統合では、既知のマルウェアとの完全な一致のときだけ A1〜A3 を 24 時間まで自動で置けると書いた（起動は止めない）。この範囲でよいか | Dev（テックリード） | 待ち |
+| DOC-060 | App Store | [README.md](../systems/app-store/docs/architecture/README.md) の NFR-016、[ADR-0098](../systems/app-store/docs/decisions/0098-osaka-recovery-with-stop-path-first.md) | 購入の RPO 1 分を、`commerce` の設定では守らない（守ると、大阪との網の障害で購入が止まる）。目標とし、失った注文を提供者の一覧と端末の証明から戻す。この扱いを受け入れるか、購入が止まってもよいとして強制するか | Ops | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

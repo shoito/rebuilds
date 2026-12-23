@@ -80,6 +80,7 @@ stateDiagram-v2
 - **組織**：法人番号で名前と所在地を引く。申し込んだ人の本人確認と、契約を結ぶ権限の確認（代表者への確認の連絡）を行う。国外の組織は、提供者の企業の照会を使う。
 - 個人事業主は、個人として登録する。屋号は、開発者の名前の横に出す補足とし、氏名の代わりにはしない（L6 の結論に従う）。
 - 1 年ごとの再確認は、開発者の証明書（1 年。[ADR-0003](../decisions/0003-trust-chain-and-key-custody.md)）の更新と同じ日に行う。60 日前から知らせる。
+- 証明書の失効の後の再発行は、本人の確認をもう一度してから行う（[ADR-0034](../decisions/0034-developer-certificate-lifecycle.md)）。漏れたのが鍵だけか、アカウントごとかが、失効の時点では分からないためである。
 - 拒むときは、理由の区分と、次にできることを知らせる。重なりの相手のアカウントは明かさない。
 - 学生・非営利の区分は、料金の免除（PM の P12）のために持つ。確認の強さは下げない。
 
@@ -279,24 +280,24 @@ sequenceDiagram
 | E2 | `organisation-roles` | DT-DEV-2、重い操作、監査ログ |
 | E2 | `agreement-versions` | 期日の後も配信が続く |
 | E2 | `app-transfer` | DT-DEV-4、7.3 の例 |
-| E2 | `developer-restrictions-and-appeal`（新） | DT-DEV-3、外したときに別の停止が残る |
-| E2 | `account-recovery-cooldown`（新） | PROP-DEV-3 |
-| E2 | `ci-submission-credentials`（新） | 期限切れ・別のアプリ・公開の拒否 |
+| E2 | `developer-restrictions-and-appeal` | DT-DEV-3、外したときに別の停止が残る |
+| E2 | `account-recovery-cooldown` | PROP-DEV-3 |
+| E2 | `ci-submission-credentials` | 期限切れ・別のアプリ・公開の拒否 |
 
 ## 13. 未解決の問い
 
 ### 未決の問い（intent へ）
 
-- **L6 に足す**：譲渡で定期購入の販売者が替わるときの、契約者への知らせと同意。
-- **L9 に足す**：譲渡の時に、買い手の番号の対応表を受ける側へ渡すことの位置づけ。
+- **L6 に足した**：譲渡で定期購入の販売者が替わるときの、契約者への知らせと同意。
+- **L9 に足した**：譲渡の時に、買い手の番号の対応表を受ける側へ渡すことの位置づけ。
 
 どちらも結論が出るまで、`app-transfer` の spec を承認しない。PM の判断を新しく求めるものはない。
 
-### ほかの領域への求め
+### ほかの領域への求め（2026-12-23 の統合で、受ける側にあることを確かめた）
 
 - `developer-payouts`：`payout` が閉じたときの保留と、譲渡の後の 60 日の返金の見込み。DT-PAY-1 の 5 行目と 6 行目が、これを受けている。
 - `enforcement`：A6 の行へ展開するとき、`app_ownership_periods` から除くアプリを引く（[ADR-0046](../decisions/0046-stoplist-format-head-and-heartbeat.md) と揃っている）。
-- `security-and-operations`：DT-OPS-2 に、アカウントの制限の 3 段の行を足す。人数の正本は DT-DEV-3。
+- `security-and-operations`：DT-OPS-2 に、アカウントの制限の 3 段の行がある。人数の正本は DT-DEV-3。
 
 ### この領域で決めるもの
 
@@ -306,6 +307,8 @@ sequenceDiagram
 | 契約への同意の 60 日 | 法務の確認 | E2 の承認の前 |
 
 ## 14. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**
 

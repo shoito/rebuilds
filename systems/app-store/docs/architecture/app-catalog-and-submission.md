@@ -156,7 +156,7 @@ ADR-0005 の表を、全項目に広げた。この表が正本である。比�
 
 ## 7. 前のものへの戻し（DT-APP-3）
 
-ADR-0005 は「審査なしで前へ戻せる」と書く。一方、端末は今より小さい番号のビルドを入れない（DC-4、[ADR-0042](../decisions/0042-privileged-install-agent-and-verify-order.md)）。両方を守ると、戻しの効く範囲は次のようになる。
+公開中の組は、審査なしで前へ戻せる（ADR-0005）。ただし、端末は今より小さい番号のビルドを入れない（DC-4、[ADR-0042](../decisions/0042-privileged-install-agent-and-verify-order.md)）。戻しの効く範囲は次のとおりで、A2 も同じ限りを持つ。
 
 | 戻すもの | 新しく入れる端末 | すでに新しいビルドの入った端末 | 審査 |
 | --- | --- | --- | --- |
@@ -233,11 +233,14 @@ flowchart LR
 | 束の大きさ（展開した後） | 4 GB（本家と同じ） |
 | 1 つのアプリに送れるビルド | 1 日 50 |
 | 掲載情報の言語 | 40 |
+| 検索の言葉 | 1 言語に 100 文字 |
 | 画面の写し | 1 言語・1 つの端末の大きさに 10 枚 |
 | 売る物 | 1 アプリに 1,000 |
 | 申告の行 | 1 アプリに 200 |
 | 原本を持つ期間 | [security-and-operations.md](security-and-operations.md) の 4.6 節の表（正本は `legal.retention`） |
 
+- 束の処理が済むと、提出の画面に、前のビルドからの更新の大きさの見積もりと、原因の大きいファイルの上位 5 つを出す（[distribution.md](distribution.md) の 4.1 節）。
+- 名前は、検索と同じ `appNameKey()` で鍵にし、提出の時に、公開中の名前と似すぎていないかを見る（[search-and-ranking.md](search-and-ranking.md)）。
 - 掲載情報の文字は、制御の文字と、向きを変える文字を除いてから保存する。画像と動画は、`package-processor` と同じ場所で開き、作り直したものだけを画面に出す。
 - 公開の前のビルドと掲載情報は、開発者の組織と審査の担当だけが読める。公開の前の情報を見た記録を残す。
 - 束に混ざった鍵や合言葉を見つけたら、開発者に知らせる。中身はログに書かない。
@@ -264,8 +267,8 @@ flowchart LR
 | E3 | `listing-revisions` | 写し、9 節の例 |
 | E3 | `re-review-class-table` | DT-APP-1、送る前の表示 |
 | E3 | `server-side-content-declaration` | 5 つの型、審査用のアカウント |
-| E3 | `publish-gate-and-live-pointer`（新） | DT-APP-2、同時の操作 |
-| E3 | `rollback-and-republish`（新） | DT-APP-3、直らない台数の表示 |
+| E3 | `publish-gate-and-live-pointer` | DT-APP-2、同時の操作 |
+| E3 | `rollback-and-republish` | DT-APP-3、直らない台数の表示 |
 
 ### 未決の問い（intent へ）
 
@@ -279,6 +282,8 @@ flowchart LR
 | 長く更新のないアプリの扱い | 公開の後の見直し（[automated-analysis.md](automated-analysis.md)）で、動かないアプリの数を測ってから | S2 の計画 |
 
 ## 14. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**
 

@@ -98,6 +98,7 @@ flowchart LR
 | DC-9 | 年齢の区分と家族の設定を、クライアントに読み取り専用で渡す | 変更が、次の起動までに伝わる |
 
 - DC-5 の「起動の道」には、位置や時刻での背景の起動、共有の画面、ホーム画面の部品、ほかのアプリからの呼び出しが入る。1 つでも抜ければ、止めたはずのアプリが動く。
+- DC-9 の正本はストアの記録である。OS は渡された写しを使い、自分の側で区分を変えない。
 - OS の提供者は、この表の試験の一式（`device-contract-suite`）を、OS の更新のたびに流して結果を渡す。
 
 ## 6. 入れる・更新する
@@ -244,6 +245,14 @@ DT-DVC-3：起動してよいか。DT-ENF-2（[ADR-0002](../decisions/0002-stopp
 | 取得の途中のものの保持 | 7 日 |
 | 最大の番号の記憶 | 400 日 |
 
+クライアントが手元に持つ、安全に関わらないもの：
+
+| もの | 扱い |
+| --- | --- |
+| 使い続けた割合の札（`usage_ticket`） | 端末の中だけに置き、28 日後に 1 ビットだけを、アカウントを付けずに送って消す（[ADR-0080](../decisions/0080-ranking-formula-and-usage-signal.md)）。`legal.usage_signal` に値がない間は作らない |
+| 評価を頼む窓 | アプリごとに 365 日に 3 回まで。数は端末で数える（[ratings-and-reviews.md](ratings-and-reviews.md)） |
+| 取得と更新の記録 | 7 日分。本人が見て送るときだけ外へ出る（[ADR-0099](../decisions/0099-data-classes-and-retention.md)） |
+
 ## 11. セキュリティ
 
 - `install-agent` の入口は、クライアントとほかのストアの両方から呼ばれる。どちらの入力も同じ検証を通す。ほかのストアのアプリも、`variant-signing` の署名がなければ入らない（[ADR-0010](../decisions/0010-open-distribution-and-payment-routes.md)）。
@@ -267,7 +276,7 @@ DT-DVC-3：起動してよいか。DT-ENF-2（[ADR-0002](../decisions/0002-stopp
 
 ## 14. 未決の問い（intent へ）
 
-新しい PM の問いはない。OS の提供者と決めることが 3 つある（README の 6 節の「OS が DC-5・DC-6 を満たすか」に足す）。
+新しい PM の問いはない。OS の提供者と決めることが 3 つある（README の 6 節に載せた）。
 
 1. `install-agent` と `launch-guard` を、`store-verify` の crate のまま取り込めるか。別の実装にするなら、試験のベクトルの合否を契約に入れる。
 2. 優先度の高い通り道の、1 日の回数と量の約束。
@@ -275,7 +284,9 @@ DT-DVC-3：起動してよいか。DT-ENF-2（[ADR-0002](../decisions/0002-stopp
 
 ## 15. quality.md・runbooks・data-model への項目
 
-- quality.md：DT-DVC-1〜4、PROP-DVC-1〜4 を足す（表の「PROP-」の一覧に DEV がない）。E8 の合否に「DC-5 の起動の道の全部で止まる」を足す。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+
+- quality.md：DT-DVC-1〜4、PROP-DVC-1〜4 を足す。E8 の合否に「DC-5 の起動の道の全部で止まる」を足す。
 - runbooks：`verify-regression.md`（正しいものを拒む不具合。V2〜V4 の報告の急増で呼び出す）。
 - data-model：
   - サーバー：`device_contract_versions`（`version`, `released_at`, `stoplist_support_until`, `manifest_support_until`）

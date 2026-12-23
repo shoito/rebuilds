@@ -303,28 +303,30 @@ stateDiagram-v2
 | E14 | `family-group-and-sharing` | 4.1・4.2 節 |
 | E14 | `ask-guardian` | 4.3・4.4 節 |
 | E14 | `age-band` | 4.5 節、金庫、誕生日の処理 |
-| E14 | `coming-of-age-handover` | 18 歳の 5 つの扱い（**新しい候補**） |
+| E14 | `coming-of-age-handover` | 18 歳の 5 つの扱い |
 | E14 | `minor-cancellation-case` | 4.6 節（L7 の後に承認） |
-| E14 | `guardian-app-permission` | 4.7 節（**新しい候補**） |
-| E14 | `guardian-gate` | 4.8 節（**新しい候補**。E17 が使う） |
+| E14 | `guardian-app-permission` | 4.7 節 |
+| E14 | `guardian-gate` | 4.8 節（E17 が使う） |
 
 ## 10. 未解決の問い
 
 - 年齢の上の側への確かめの方法。L7 の結論を待つ。
-- DC-9（年齢の区分と家族の設定をクライアントに伝える）で、OS が家族を別に持つとき、どちらを正本にするか。`device-contract` の領域と決める。この文書は、ストアの記録を正本とした。
-- `legal.age_bands`（境目の年齢）は、[compliance-japan.md](compliance-japan.md) の目録にまだない。値がないときは `strict`（ADR-0012 の表の 13 と 18）を求める。
+- DC-9 の正本は、ストアの記録とする（[device-contract.md](device-contract.md) の 5 節）。OS が家族を別に持つときの写し方は、OS の提供者と決める。
+- 境目の年齢は `legal.age_bands`（[compliance-japan.md](compliance-japan.md) の 3.3 節）から取る。値がない間は `strict` で、ADR-0012 の表の 13 と 18 を使う。
 - 未成年の利用者の割合を想定していない。承認の求めの量は、S1 の実測で見積もる。
 
 ### 未決の問い（intent へ）
 
-- **PM（P10 に足す）**：家族の共有の既定を「しない」にしてよいか。ほかの家族に買い物を知られないことを優先した。共有の利用は減る。
-- **法務（L7 に足す）**：13 歳未満の子どもの代わりに承認する人が、法定代理人であることを、どこまで確かめるか。
+- **PM（P10 に足した）**：家族の共有の既定を「しない」にしてよいか。ほかの家族に買い物を知られないことを優先した。共有の利用は減る。
+- **法務（L7 に足した）**：13 歳未満の子どもの代わりに承認する人が、法定代理人であることを、どこまで確かめるか。
 
 ## 11. quality.md・runbooks・data-model への項目
 
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+
 **quality.md**：2.2 節の性質に PROP-FAM、表駆動に DT-FAM を足す。2.2.1 節 F に、誕生日の前後と、共有の 7 日を足す。
 
-**runbooks**：`minor-charge-without-approval.md`（新しい候補。K10 の照合が外れたとき）。定期作業に、承認の照合の確認（毎日、CS）を足す。
+**runbooks**：`minor-charge-without-approval.md`（計画。K10 の照合が外れたとき）。定期作業に、承認の照合の確認（毎日、CS）を足す。
 
 **data-model**（`commerce`。生年月日だけはアカウントの金庫）
 

@@ -198,6 +198,9 @@ DT-ENT-1 の全行。上から順に当てる。
 | 販売をやめたアプリ・商品 | 権利は残る。再取得は A3 と起動の停止がない限りできる |
 | アカウントの削除 | 権利は消える。削除の前に、有効な契約と買った物の一覧を示し、契約を解約させる。取引の記録は `legal.retention` の間だけ残す |
 | アプリの譲渡 | 権利は変わらない。番号は 4.7 節 |
+| 大阪への切り替えで失った注文 | 端末が、署名した取引の証明を送る。サーバーは自分の署名を確かめ、提供者の請求の一覧と合えば、同じ `purchase_intent_id` で注文と権利を書き戻す。合わないものは人が見る（[disaster-recovery.md](../runbooks/disaster-recovery.md)） |
+
+アカウントがそのアプリを初めて手に入れた時は、出来事を outbox で不正の判定（[ratings-and-reviews.md](ratings-and-reviews.md) の `integrity_events`）へ渡す。2 回目からの再取得は、入手の数に入れない。
 
 ### 4.7 開発者ごとの番号
 
@@ -269,13 +272,13 @@ DT-ENT-1 の全行。上から順に当てる。
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E10 | `order-and-payment-attempt` | 4.1・4.2 節、DT-ENT-2 |
-| E10 | `payment-inquiry-and-late-success` | 照会、24・72 時間、遅れた成功の返し（**新しい候補**） |
+| E10 | `payment-inquiry-and-late-success` | 照会、24・72 時間、遅れた成功の返し |
 | E10 | `entitlement-events` | DT-ENT-3、`applyEntitlementEvent()` |
-| E10 | `delivery-confirmation` | 未完了の取引（**新しい候補**） |
+| E10 | `delivery-confirmation` | 未完了の取引 |
 | E10 | `signed-transactions` | 取引の証明、開発者の照会の API |
 | E10 | `offline-entitlement` | DT-ENT-1、機器の鍵、時計 |
 | E10 | `restore-purchases` | 4.6 節 |
-| E10 | `app-account-ref` | 4.7 節（**新しい候補**） |
+| E10 | `app-account-ref` | 4.7 節 |
 
 ## 10. 未解決の問い
 
@@ -288,6 +291,8 @@ DT-ENT-1 の全行。上から順に当てる。
 なし。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
 
 **quality.md**：2.2 節の表駆動に DT-ENT-2・3 を足す。2.2.1 節 D に「入れ直しの後の 2 回目の購入」「閉じた後の遅れた成功」を足す。
 
