@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：HTTP と SQL の基本。サーバーの監視とアラートを使ったことがある</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">可観測性の SaaS は「数字を貯めてグラフにする」だけに見えますが、タグの組み合わせで爆発する系列の数、遅れて届く点、平均できないパーセンタイル、日本語のログの検索、間引いたトレースからの正しい数、鳴りすぎ・鳴らなすぎのアラート、監視が止まったときの監視と、どこにも落とし穴があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号、規模の段階など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -75,7 +76,7 @@
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
         <div class="bad"><span class="label">壊れる場面</span><p>取り込みが止まると、自分のモニターも「データが来ない」まま、通知の経路ごと黙る。最も要るときに誰も気づけない。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
+        <div class="good"><span class="label">この設計では</span><p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置き、電話まで届くことを毎日試す。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -485,7 +486,7 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
       </ol>
       <figcaption>水位は「一番遅い書き手」で決まる。本システムの遅れは評価を遅らせるだけで、結果を変えない</figcaption>
     </figure>
-    <p>水位は壁の時計ではなく、ストリームの中身だけから決まります。そのため、読み直しても同じ判断になります。</p>
+    <p>水位は壁の時計ではなく、ストリームの中身だけから決まります。そのため、読み直しても同じ判断になります。ただし、水位が言うのは「届いた分は反映した」ことだけです。取り込みが止まっていて何も届かない間も水位は進むので、その間は「不完全」とします。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../youtube/docs/primer/index.html#views">YouTube</a>：視聴回数は仮の数をすぐ出し、時間の終わりから 70 分後と翌日に確定させ、お金には 1 日の確定の数だけを使う</li>
       <li><a href="../../../x/docs/primer/index.html#counters">X</a>：表示の数は正本から p95 5 秒遅れて追いつく写しとし、静かになった投稿を正本の行で数え直して照合する</li>
@@ -1047,11 +1048,12 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <p>「何も鳴らない」が「正常」なのか「監視が死んだ」のかを区別するため、<a class="t" href="#g-deadman">デッドマンスイッチ</a>を 3 段に置きます。</p>
     <div class="stepper">
       <ol>
-        <li><a class="t" href="#g-canary">canary</a> が毎分、外形監視の系列とログを本番に送り、読めることを確かめて心拍を書く。心拍が欠けたら鳴る。</li>
+        <li><a class="t" href="#g-canary">canary</a> が毎分、外形監視の系列とログを本番に送り、読めることを確かめて心拍を書く。心拍が欠けたら鳴る。同じ心拍を、オンコールのサービスにも直接送る。</li>
         <li>常に鳴っている Watchdog のアラートを、オンコールのサービスの心拍の受け口へ 1 分ごとに送る。途切れたら、オンコールのサービスの側が呼び出す。</li>
         <li>AMP の側で「指標が来ていない」「書き込みの数が 0」を監視する。</li>
       </ol>
     </div>
+    <p>この 3 段は、どれも機械から機械への合図です。オンコールのサービスから当番の電話まで届くことは、毎日 1 回、試しの呼び出しを人が受けて確かめます。どれか 1 つを抜くと何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
     <p>本システムでの社内の利用（ドッグフーディング）は調査のためだけに使い、呼び出しには使いません。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0062-independent-self-monitoring-path.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/observability.md">observability.md</a> の 3〜5 節（外形監視、デッドマンスイッチ、循環の依存の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">runbooks/self-monitoring-path-failure.md</a>。</div>
   </section>
@@ -1208,7 +1210,7 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p>
+      <p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置き、電話まで届くことを毎日試す。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
       <ul class="goals"><li>自分の障害を自分のサービスで監視すると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>

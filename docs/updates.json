@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Datadog「監視のサービス自身が止まったら、誰が気づくのか」",
+    "url": "systems/datadog/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Notion「なぜ同じ段落を同時に打っても文字が消えないのか」",
     "url": "systems/notion/lab/index.html"
   },
