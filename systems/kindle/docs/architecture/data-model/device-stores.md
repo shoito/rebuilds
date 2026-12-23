@@ -73,9 +73,9 @@ erDiagram
 | --- | --- | --- | --- |
 | `library_items` | `edition_id` | `source`、`availability`、`notice_code`、`hidden_at`、`change_seq`。端末だけの列：`current_content_rev`、`previous_content_rev`、`pending_content_rev`、`pending_lost_count`、`build_id`、`previous_build_id`、`image_variant`、`keep_all`、`last_opened_at` | 本棚にある間 |
 | `licences` | `edition_id` | `document`（署名したバイトの列）、`entry_seq`、`received_at` | 小さい `entry_seq` で上書きしない |
-| `reading_positions` | `edition_id`、`read_round` | `last_anchor`、`last_reason`（`read`・`jump`・`listen`）、`last_mono_at`、`last_boot_id`、`last_device_seq`、`max_anchor`、`max_device_seq`、`change_anchor`（文字の大きさを変える前の位置）。サーバーの答え：`resume_anchor`、`resume_device_id`、`furthest_anchor` | 本棚にある間 |
-| `annotations` | `annotation_id` | サーバーの `annotations` と同じ項目、`base_rev`（もとにした `rev`）、`dirty_fields` | 墓石は、受け付けられるまで |
-| `outbox` | `op_id` | `kind`、`payload`、`created_seq`、`mono_at`、`boot_id`、`wall_at`、`acked_at` | 受け付けの 24 時間後 |
+| `reading_positions` | `edition_id`、`read_round` | `last_anchor`、`last_reason`（`read`・`jump`・`listen`）、`last_mono_at`、`last_boot_id`、`last_server_at`、`last_after_at`、`last_device_seq`、`max_anchor`、`max_device_seq`、`change_anchor`（文字の大きさを変える前の位置）。サーバーの答え：`resume_anchor`、`resume_device_id`、`furthest_anchor` | 本棚にある間 |
+| `annotations` | `annotation_id` | サーバーの `annotations` と同じ項目、`dirty_fields` | 墓石は、受け付けられるまで |
+| `outbox` | `op_id` | `kind`、`payload`、`created_seq`、`mono_at`、`boot_id`、`server_at`、`after_at`、`acked_at` | 受け付けから 24 時間たち、その後に同じ `sync_epoch` の応答を受けるまで |
 | `meter_queue` | `meter_seq` | `edition_id`、`content_rev`、`read_date`、`std_page_ranges`、`seconds`、`mode`、`acked_at` | 90 日か 10,000 行まで。受けた分はすぐ消す |
 | `recently_removed` | `annotation_id` | メモの全項目、`removed_at` | 30 日 |
 | `revision_choices` | `edition_id` | `mode`、`accepted_content_rev`、`change_seq` | 本棚にある間 |
@@ -86,6 +86,7 @@ erDiagram
 | `settings` | `key` | 文字の大きさ、余白、声、辞書パック、電子ペーパーの表示。送らない | — |
 | `store_meta` | `key` | `schema_version`、`last_device_seq`、`last_meter_seq` | — |
 
+- `server_at` は、同じ起動の中で同期していたときの、記録した時のサーバーの時刻。`after_at` は、その前に最後に同期した時刻。どちらも記録した時に書く（[library-and-sync.md](../library-and-sync.md) の 4.2 節）。
 - `reading_positions` はサーバーと同じ名前にした。端末は自分の行だけを持つので、`device_id` の列はない。
 - `mode`（目か耳か）は、サーバーで時間の下限を決めるためだけに送る。サーバーには残さない。
 - 位置を書く時は、`reading_positions` と `outbox` を同じトランザクションで書く。位置の `outbox` は本ごとに最新の 1 行だけを残す。
@@ -113,8 +114,8 @@ erDiagram
 
 | 操作 | この端末 | ほかの端末 |
 | --- | --- | --- |
-| 1 冊の記録を消す | その本の `reading_positions`、未送信の位置と `meter_queue` を消す | 次につながった時に消す |
-| 全部の記録を消す | 同じことを全部の本に行う。メモは、選んだときだけ | `erased_epoch` を見て消す |
+| 1 冊の記録を消す | その本の `reading_positions`、未送信の位置と `meter_queue` を消す | 次につながった時に、`reading_states.erased_at` を見て、求めた時刻より前の分を消す |
+| 全部の記録を消す | 同じことを全部の本に行う。メモは、選んだときだけ | `erased_epoch` と `erased_at` を見て、求めた時刻より前の分を消す。メモと未送信のメモは、選んだときだけ |
 | 端末を外す・なくした | — | 外された端末は、次につながった時に全部を消す。つながらない間は残る |
 | サインアウト、別の読者のサインイン | 全部を消す。送れない未送信のメモだけを、暗号化して最長 30 日残す（[reader-accounts.md](../reader-accounts.md) の DT-SHARED） | 変わらない |
 | 退会 | 全部を消す | 同左 |

@@ -63,7 +63,7 @@ erDiagram
 読者ごとの続きの番号。書き込みの順を決める行。
 
 - 置き場：`reading`。書くのは `reader-api` だけ。
-- 運用者に読書が見えるか：見えない。「全部の記録」を消した後：`erased_epoch` を上げて残る。退会の後：消える。
+- 運用者に読書が見えるか：見えない。「全部の記録」を消した後：消した番号と時刻だけが残る。退会の後：消える。
 - 量：約 100 万。分割：しない。保持：アカウントのある間。
 
 | 列 | 型 | NULL | 説明 |
@@ -73,6 +73,8 @@ erDiagram
 | `sync_epoch` | `integer` | 不可 | 全部の取り直しのたびに上げる |
 | `epoch_reason` | `text` | 不可 | `initial`・`failover`・`restore`・`erased` |
 | `erased_epoch` | `integer` | 不可 | 最後に `erased` で上げた時の番号。なければ 0 |
+| `erased_at` | `timestamptz` | 可 | 最後に全部の記録を消す求めをした時刻。これより前の位置を受け取らない |
+| `annotations_erased_at` | `timestamptz` | 可 | 「メモも消す」を選んだ、最後の求めの時刻 |
 | `last_seq` | `bigint` | 不可 | 最後に付けた `change_seq` |
 | `purged_seq` | `bigint` | 不可 | ここまでの墓石は掃除した |
 
@@ -94,7 +96,8 @@ erDiagram
 | `read_round` | `integer` | 不可 | 主キーの 4 つ目 |
 | `reader_shard` | `smallint` | 不可 | — |
 | `last_anchor` | `jsonb` | 不可 | 最後の `read`。値の形は 3.3 節 |
-| `last_at` | `timestamptz` | 不可 | 直した時刻 |
+| `last_at` | `timestamptz` | 不可 | 直した時刻。分からないときは、いちばん早い場合の時刻（library-and-sync の 4.2 節の T3） |
+| `last_until` | `timestamptz` | 可 | 時刻が分からないときだけ。いちばん遅い場合の時刻 |
 | `last_device_seq` | `bigint` | 不可 | — |
 | `max_anchor` | `jsonb` | 不可 | いちばん先の `read` |
 | `max_at` | `timestamptz` | 不可 | — |
@@ -102,6 +105,7 @@ erDiagram
 | `updated_at` | `timestamptz` | 不可 | — |
 
 - `last_device_seq` が今より小さい書き込みは、`last_*` を変えない（PROP-SYNC）。
+- 記録を消すときは、`last_at` が求めた時刻より前の行を消す。`max_at` だけが前なら、`max_*` を `last_*` に合わせる。遅れて届いた記録にも、同じ決まりを当てる。
 
 ### 2.3 `reading_states`
 
@@ -121,14 +125,18 @@ erDiagram
 | `resume_at` | `timestamptz` | 可 | — |
 | `resume_device_id` | `uuid` | 可 | — |
 | `resume_device_seq` | `bigint` | 可 | — |
+| `later` | `jsonb` | 不可 | `resume` より後かもしれない点（端末、`Anchor`、2 つの時刻）。ふつうは空 |
 | `furthest_anchor` | `jsonb` | 可 | — |
 | `furthest_at` | `timestamptz` | 可 | — |
 | `carried_last` | `jsonb` | 可 | 掃除した端末の、最後の点と時刻 |
 | `carried_max` | `jsonb` | 可 | 掃除した端末の、いちばん先の点 |
 | `finished_at` | `timestamptz` | 可 | 読み終えた印 |
+| `erased_at` | `timestamptz` | 可 | この本の記録を消す求めをした時刻。これより前の位置を受け取らない |
+| `annotations_erased_at` | `timestamptz` | 可 | この本の記録と一緒に「メモも消す」を選んだ、最後の求めの時刻 |
 | `change_seq` | `bigint` | 不可 | — |
 
 - `(reader_id, change_seq)` に索引。
+- 1 冊の記録を消すと、行は残し、点を全部空にして `erased_at` を書く。つながっていなかった端末に、消したことを伝えるためである。2 つの `*_erased_at` は、メモの墓石と同じ 180 日で空にし、点のない行は消す。「全部の記録」を消したときは、すぐに消す。180 日より長くつながらなかった端末の位置は、戻ることがある。
 
 ### 2.4 `annotations`
 
@@ -151,9 +159,9 @@ erDiagram
 | `color` | `text` | 可 | — |
 | `body` | `text` | 可 | 10,000 文字まで |
 | `snippet` | `text` | 可 | 選んだ文の控え（L3） |
-| `alternates` | `jsonb` | 不可 | ぶつかった本文。10 個まで |
-| `rev` | `integer` | 不可 | — |
-| `field_revs` | `jsonb` | 不可 | 項目ごとの、最後に変えた `rev` と時刻 |
+| `alternates` | `jsonb` | 不可 | ぶつかった本文。1 つごとに、書いた `op_id`・時刻・端末を持つ。10 個まで |
+| `rev` | `integer` | 不可 | 行が変わるたびに 1 増える。件数の照らし合わせだけに使う |
+| `field_ops` | `jsonb` | 不可 | 項目ごとの、今の値を書いた `op_id` と時刻（[ADR-0041](../../decisions/0041-annotation-merge-by-base-revision.md)） |
 | `source_device_id` | `uuid` | 不可 | — |
 | `deleted_at` | `timestamptz` | 可 | 墓石 |
 | `change_seq` | `bigint` | 不可 | — |
@@ -244,9 +252,11 @@ erDiagram
 | --- | --- | --- |
 | 1 台の古い記録が後から届く | `last_device_seq`、`max_device_seq` | 小さければ、その点を変えない |
 | 2 台が違う場所で読んだ | `reading_positions` の各行の `last_at` と `last_anchor` | `reading_states.resume_*` を、library-and-sync の 4.3 節の順で選ぶ |
+| 1 台の時刻が分からない | `last_until` と `resume_at` | 後かもしれなければ `later` に入れ、本を開いたときに聞く |
 | いちばん先 | 同じ `read_round` の `max_anchor` を、最新の内容へ移して比べる | `furthest_*` |
 | 掃除した端末 | `carried_last`、`carried_max` | 行がなくなっても、答えは戻らない |
-| 2 台が同じメモを直した | `rev` と `field_revs` | 項目ごとに勝ちを決め、負けた本文を `alternates` に残す |
-| 消した後に、古い変更が届く | `deleted_at`、`rev` | [ADR-0041](../../decisions/0041-annotation-merge-by-base-revision.md) の表に従う。墓石は 180 日 |
+| 2 台が同じメモを直した | 操作の `replaces` と、`field_ops`・`alternates` の `op_id` | 項目ごとに決め、置き換えられていない本文を `alternates` に残す |
+| 消した記録が、別の端末から届く | `erased_at` と、記録の時刻 | 求めた時刻より前なら受け取らない |
+| 消した後に、古い変更が届く | `deleted_at` | [ADR-0041](../../decisions/0041-annotation-merge-by-base-revision.md) の表に従う。墓石は 180 日 |
 
 元の `Anchor` は、移した後も書き換えない。移した先は、端末がメモリの中で計算する。

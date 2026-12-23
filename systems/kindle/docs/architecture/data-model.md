@@ -61,9 +61,9 @@
 
 | 表・置き場 | 「全部の記録」を消した後 | 退会の後 |
 | --- | --- | --- |
-| `reading_positions`、`reading_states`、`reading_month_copies`、`annotation_ops` | なし（24 時間以内） | なし |
+| `reading_positions`、`reading_states`、`reading_month_copies`、`annotation_ops` | なし（24 時間以内）。求めた後に読んだ分は残る | なし |
 | `annotations` | **残る。** 読者が「メモも消す」を選んだときだけ消える | なし。前もって書き出しを勧める |
-| `reader_sync_states` | `erased_epoch` だけの意味で残る | なし |
+| `reader_sync_states` | 消した番号と時刻だけが残る | なし |
 | `library_items`、`revision_choices` | 買った本の行は残る。終わった借りた本は消える | なし |
 | `loans`（終わった行）と、その `licence_entries` | 異議の期間が終わった日に消える | 同左 |
 | `meter_pseudonyms` | 異議の期間が終わった月から消える。まだの月は、終わった日に消える | 同左 |
@@ -77,6 +77,7 @@
 | ほかの端末 | 次につながった時に消える。つながらない端末には残る | 同左 |
 
 - 残るもののうち、読んだ本が人に結びつくのは `annotations`、`read_marks` と `payout_member_numbers` の組、買った本の一覧、の 3 つである。消す画面に、この 3 つを名前で書く。
+- 1 冊だけを消したときは、その本の `reading_states` に、消した時刻だけの行が 180 日残る。つながっていない端末の古い位置を断るためである。消す画面に書く。
 - `read_marks` を残すのは、同じページへ二重に払わないためである。人の役割は、これを読めない。
 
 ### 2.3 持たないもの
@@ -231,7 +232,7 @@ sequenceDiagram
     participant B as 端末 B
 
     A->>A: reading_positions と outbox に書く
-    A->>API: Anchor、通し番号、age_ms
+    A->>API: Anchor、通し番号、何ミリ秒前か（age_ms）
     API->>DB: reader_sync_states の行を固め、last_seq を増やす
     API->>DB: reading_positions を直し、reading_states を計算する
     API-->>A: 受け付けた op_id
@@ -357,7 +358,7 @@ flowchart LR
 | I6 | 読者の操作なしに `annotations` の行が減らない | `deleted_at` を書ける操作は 2 つ（消す、記録を消す） | `annotation_count` の照らし合わせ |
 | I7 | 販売を止める印が、利用を止めない | `availability_holds.use_scope` は W4 だけ | DT-WD |
 | I8 | `metering` のどの列にも `reader_id` がない | スキーマの検査（列の名前と型） | CI |
-| I9 | 記録を消した後、どの端末からも古い記録が戻らない | `reader_sync_states.erased_epoch`。小さい番号の端末は、送る前に手元を消す | PROP-ERASE に、消した後の切り替えを足す |
+| I9 | 記録を消した後、どの端末からも古い記録が戻らない。消すと選んでいないメモは、未送信のものも残る | `reader_sync_states` と `reading_states` の `erased_at`。それより前の位置を、端末もサーバーも受け付けない。切り替えの後は、終わった求めをもう一度行う | PROP-ERASE に、消した後の切り替えを足す |
 | I10 | 消した月の写しが、締めの後に作られない | 締めの作業が `erase_requests` を見て、求めた月までの分を送らない | PROP-ERASE |
 | I11 | 同じ会員の同じページに、2 回払わない | `read_marks`、`already_counted_pages` | ADR-0058 の試験 |
 | I12 | 会員の枠が、会費（税抜き）を超えない | `month_allotments` の CHECK | PROP-PAY |
