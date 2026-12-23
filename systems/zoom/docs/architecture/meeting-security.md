@@ -37,10 +37,10 @@ Browser                    API（POST /v1/meetings/{number}/join）             
   │ number、join_key?、passcode?、display_name、device_key
   │ ───────────────────────▶│ 1. 流量の制限（8 節）
   │                         │ 2. 会議を引く。なければ 5 へ（同じ応答）
-  │                         │ 3. パスコード（または参加の鍵）の検査 → passcode_ok
+  │                         │ 3. パスコード（または参加の鍵）の検査 → join_proof
   │                         │ 4. 待合室を省けるか（bypass）の判定 → bypass_waiting
   │                         │ 5. 失敗は 404 meeting_not_found_or_passcode_invalid（同じ時間）
-  │◀─ join_token（passcode_ok、bypass_waiting、device_key_hash、ip_prefix_hash を含む）
+  │◀─ join_token（join_proof、bypass_waiting、device_key_hash、ip_prefix_hash を含む）
   │ ── WSS hello{token} ───────────────────────────────────────────────────────────▶│ 6. ban・ロック・定員・E2EE
   │                                                                                  │ 7. 待合室か入室か（3.2 節）
   │◀────────────────────────── welcome{status: waiting | admitted} ─────────────────│
@@ -62,10 +62,13 @@ Browser                    API（POST /v1/meetings/{number}/join）             
 | 5 | - | いいえ | いいえ | はい | いいえ | - | - | 待合室。主催者の一覧に「退出させた人と同じ回線」の印 |
 | 6 | - | いいえ | いいえ | いいえ | いいえ | はい | いいえ | 待合室 |
 | 7 | - | いいえ | いいえ | いいえ | いいえ | はい | はい | 入室 |
-| 8 | - | いいえ | いいえ | いいえ | いいえ | いいえ | - | 入室（API で `passcode_ok` を確かめ済み。ADR-0031 の不変条件により、待合室がなければパスコードがある） |
+| 8 | - | いいえ | いいえ | いいえ | いいえ | いいえ | はい | 入室 |
+| 9 | - | いいえ | いいえ | いいえ | いいえ | いいえ | いいえ | 会議に今パスコードがあり、`join_proof` が今のパスコードか参加の鍵を示していれば入室。それ以外は待合室 |
 
-- `role_hint = cohost`（予定の会議で指名した共同主催者）は、1 行目ではなく 6・7 行目で扱い、`bypass_waiting` を真にする。
-- 主催者がまだいない会議（Open）では、6・7・8 行目の「入室」も「主催者を待っています」の画面になる。会議の設定 `join_before_host` が真のときだけ、主催者の前に入室させる。`join_before_host` は、待合室が無効な会議でしか選べない（主催者のいない会議で、待合室の人を入れる人がいないため）。
+- 9 行目は、入る時にもう一度確かめるための行である。保存した会議には必ず待合室かパスコードがある（ADR-0031）が、待合室は主催者が会議の中で切れ、パスコードはトークンを出した後でも変わる。`join_proof` は、示したもの（`passcode`・`join_key`・`none`）と、それを設定した時刻である。Actor は、今の `meetings` の `passcode_set_at`・`join_key_rotated_at` と比べる。読めなければ待合室に入れる。
+- パスコードのない会議で待合室を切る主催者には、「リンクだけを持つ人は、これからも待合室に入ります」と画面で知らせる。
+- `role_hint = cohost`（予定の会議で指名した共同主催者）は、1 行目ではなく 7・8 行目で扱い、`bypass_waiting` を真にする。
+- 主催者がまだいない会議（Open）では、7〜9 行目の「入室」も「主催者を待っています」の画面になる。会議の設定 `join_before_host` が真のときだけ、主催者の前に入室させる。`join_before_host` は、待合室が無効な会議でしか選べない（主催者のいない会議で、待合室の人を入れる人がいないため）。
 - 定員（4 行目）は、主催者・共同主催者の資格を持つ人には効かない。
 
 ### 3.3 待合室を省く条件（`bypass_waiting`）
@@ -106,7 +109,7 @@ ADR-0031。
   - `passcode_ciphertext`：KMS で守るデータの鍵で暗号化した値（主催者と管理者の API だけが復号する）。
   - `passcode_hmac`：`HMAC-SHA256(pepper, meeting_id || passcode)`。照合はこちらで行い、定数時間で比べる。`pepper` は KMS で守り、参加の API のタスクだけが持つ。
 - パスコードをログ・トレース・メトリクスに出さない（本題材の AGENTS.md）。
-- パスコードを変えると、古いパスコードはすぐに使えない。既に入っている人は影響を受けない。参加の鍵は別に作り直す（[signaling-and-meetings.md](signaling-and-meetings.md) の 4.1 節）。
+- パスコードを変えると、古いパスコードはすぐに使えない。変える前に出した参加のトークンでは、待合室までしか入れない（3.2 節の 9 行目）。既に入っている人は影響を受けない。参加の鍵は別に作り直す（[signaling-and-meetings.md](signaling-and-meetings.md) の 4.1 節）。
 
 ## 5. 待合室
 
@@ -156,7 +159,7 @@ ADR-0032。
 | チャット | 全員へのメッセージと個別のメッセージを止める（主催者・共同主催者を除く） |
 | 名前の変更 | 止める |
 | 会議 | ロックする |
-| 録画 | 一時停止（`paused`）。止めない（止めると、主催者が再開の操作を忘れやすい） |
+| 録画 | 一時停止（`paused`）。止めない（止めると、主催者が再開の操作を忘れやすい）。録画の表示だけは、Recorder が止めたと答えてから、後の差分で変える |
 | 待合室 | 有効にする（無効だった会議も） |
 
 - 解除は項目ごとに主催者が戻す。一括で戻す操作は作らない（荒らしがいる状態で全部を戻さないため）。
@@ -176,9 +179,10 @@ POST /v1/meetings/instances/{instance_id}/reports
 - サーバーが自動で添えるもの：報告された人の表示の名前、`user_id` か `device_key_hash`、参加と退出の時刻、`ip_prefix_hash`、ASN、参加のしかた（Web・電話）。報告した人の同じ項目。
 - 自動で添えないもの：会議の音声・映像・チャットの本文。添付は、報告した人が自分の端末で見たものを、自分で選んで付けたものだけにする。通信の当事者が自分の受けた内容を示す形だが、扱いは L2 の結論に従う。
 - 報告は運営の Trust & Safety の待ち行列（管理の画面）に入る。対処：
-  - アカウントの停止（`users.status = suspended`。組織の管理者にも知らせる）
+  - アカウントの停止（`operator_stops`。組織の管理者にも知らせる）
   - 端末の鍵の全体の ban（`global_device_bans`、90 日）
-  - 報告された人の会議の主催の停止（荒らしが自分の会議を開いて誘う場合）
+  - 報告された人の会議の主催の停止（荒らしが自分の会議を開いて誘う場合。`operator_stops` の `scope = hosting`）
+  - どれも、報告 1 件の決定に 1 行を書く。異議を受けて解くのは、その行だけ（[accounts-and-admin.md](accounts-and-admin.md) の 3.4 節）
 - 報告と添付の保持は 1 年。報告した人・された人の開示の請求の扱いは L8 の結論に従う。
 
 ## 7. 会議のロック
@@ -250,8 +254,9 @@ ADR-0033。
 
 - **PROP-SEC-001（守り）**：任意の設定の操作（作成、更新、組織の設定の変更、カレンダーからの作成、公開 API）の列の後、`waiting_room = false` かつ `passcode = null` の会議は 0 件。
 - **PROP-SEC-002（ban）**：`host.remove` に `ack` を返した後、同じ `user_id`・`device_key_hash` の人が、`host.readmit` なしに Admitted になることはない。繰り返しの会議の別の回でも同じ。
-- **PROP-SEC-003（待合室）**：`bypass_waiting` が偽の参加者が、主催者・共同主催者の `admit` なしに Admitted になることはない（待合室が有効な間）。
+- **PROP-SEC-003（待合室）**：`bypass_waiting` が偽の参加者が、主催者・共同主催者の `admit` なしに Admitted になるのは、待合室が無効で、今のパスコードか参加の鍵を示した時だけ。待合室の入り・切り、パスコードの設定・変更・削除、トークンの発行がどの順で起きても同じ。
 - **PROP-SEC-004（一時停止）**：`meeting.suspended` の `seq` より後、主催者・共同主催者以外の producer が再開することはない（主催者が項目を戻すまで）。
+- **PROP-SEC-005（停止の理由）**：止める・解くの任意の列で、理由が 1 つでも残る間は使えず、1 つも残らなければ使える。組織・ユーザー・主催・アプリ・端末のどれでも同じ。
 
 ### 11.2 決定表
 
@@ -265,6 +270,8 @@ ADR-0033。
 | 1 つの会議に、100 個の IP からパスコードを総当たり | 1 時間 50 回で、鍵のない参加が止まる。主催者に知らせる |
 | 存在しない番号と、存在する番号の誤ったパスコード | 本文が同じ。応答の時間の p99 の差が 10ms 以内 |
 | ゲストを退出させ、IndexedDB を消して同じ回線から入り直す | 待合室に回り、主催者に印が見える |
+| パスコードのない会議で主催者が待合室を切った後に、待合室を省けない人が入る | 待合室に入る。主催者が入れるまで、見えず聞こえない |
+| パスコードを変える前に出たトークンで、変えた後に入る | 待合室に入る |
 | `host.suspend` の後、改造したクライアントが音声を送り続ける | 他の参加者に届かない |
 | 参加の鍵のある URL で、待合室の有効な会議に入る | 待合室に入る（鍵で省けない） |
 
@@ -332,9 +339,10 @@ ADR-0033。
 
 | 置き場所 | 中身 |
 | --- | --- |
-| Aurora `meetings`（列の追加） | `waiting_room`、`passcode_ciphertext`、`passcode_hmac`、`phone_passcode_ciphertext`、`phone_passcode_hmac`、`join_before_host`、`bypass`（`org`・`domains`・`invitees`）、`show_topic_in_waiting_room` |
+| Aurora `meetings`（列の追加） | `waiting_room`、`passcode_ciphertext`、`passcode_hmac`、`passcode_set_at`、`phone_passcode_ciphertext`、`phone_passcode_hmac`、`join_before_host`、`bypass`（`org`・`domains`・`invitees`）、`show_topic_in_waiting_room` |
 | Aurora `meeting_removals`（列の追加） | `device_key_hash`、`ip_prefix_hash`、`ip_pepper_version`、`expires_at`（最後の開催から 30 日） |
 | Aurora `abuse_reports` | `report_id`、`instance_id`、`reporter_user_id` か `reporter_device_key_hash`、`category`、`detail_ciphertext`、`context`、`ip_ciphertext`、`status`、`action`、`created_at`、`resolved_at`。対象は `abuse_report_subjects`、添付は `abuse_report_attachments`（子の表） |
 | Aurora `global_device_bans` | `device_key_hash`、`reason`、`report_id`、`expires_at` |
+| Aurora `operator_stops` | `subject_kind`、`subject_id`、`scope`、`reason`、`report_id`、`expires_at`、`lifted_at` |
 | Valkey `rl:{axis}:{value}` | 8.2 節のトークンバケット。`rl:nums:{ip_prefix}` は HyperLogLog |
 | Valkey `sec:{m}:pwfail` | 会議のパスコードの誤りの数（1 時間） |

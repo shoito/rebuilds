@@ -143,10 +143,10 @@ AWS の上の構成。アカウントとネットワーク、メディアのリ�
 | 状態 | 意味 | 新しい会議 |
 | --- | --- | --- |
 | `booting` | EIP の確認、worker の起動、自己診断（ループバックでの転送） | 置かない |
-| `active` | 健全 | 置く |
+| `active` | 健全 | 置く（心拍が 3 回欠けている間は置かない） |
 | `draining` | 計画した停止、入れ替え、攻撃を受けている | 置かない。既存の会議は続く |
 | `under_attack` | 防御のモード（[ADR-0045](../decisions/0045-ddos-defense-for-media-edge.md)） | 置かない |
-| `dead` | 心拍の欠落か、クライアントの途絶の報告（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） | 置かない。Auto Scaling のヘルスチェックを不健全にして入れ替える |
+| `dead` | 受けている人の半分を超える人の途絶の報告。受けている人がいない台では、心拍の欠落（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） | 置かない。Auto Scaling のヘルスチェックを不健全にして入れ替える |
 
 ## 4. メディアのリージョンと Edge
 
@@ -328,7 +328,7 @@ plan のポリシー検査（OPA・Checkov）で、次を拒否する。
 | Media Node（東京、c8gn.16xlarge、平均 12 台） | 約 42,000 | 約 42,000 | 4.775 USD/時 × 12 × 730。台数は consumer で決まり、帯域に依らない（[capacity.md](capacity.md) の 3 節） |
 | Media Node（大阪、c6gn.16xlarge × 3） | 約 7,700 | 約 7,700 | 3.495 USD/時 |
 | TURN（東京 6 台、大阪 2 台） | 約 13,000 | 約 13,000 | 東京は c8gn.8xlarge 2.3875 USD/時。大阪には c8gn がないので c6gn.8xlarge 1.7475 USD/時（[AWS Price List API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html) の `GetProducts`、2026-09-27 に確認）。小計は丸めの範囲で変わらない |
-| TURN と Media Node の間（向きごと 0.01 USD/GB） | 約 11,400（0.57 PB） | 約 16,400（0.82 PB） | 2.4 節 |
+| TURN と Media Node の間（向きごと 0.01 USD/GB） | 約 12,800（0.64 PB） | 約 17,700（0.89 PB） | 2.4 節 |
 | Shield Advanced（月額と入口の転送） | 約 3,500 | 約 3,500 | [ADR-0045](../decisions/0045-ddos-defense-for-media-edge.md) |
 | **メディアの配信の小計（K8 の分子）** | **約 390,000** | **約 605,000** | |
 | 制御の側（Fargate、Aurora、Valkey、CloudFront・ALB・WAF、NAT、観測、セキュリティのサービス） | 約 30,000 | 約 30,000 | Fargate の単価のほかは**未検証**（E1 の `cost-dashboard-k8` で請求から直す） |

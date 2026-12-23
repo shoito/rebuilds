@@ -63,7 +63,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | --- | --- | --- |
 | S | 改造したクライアントが、他人の `participant_id` や主催者を名乗る | 役割と身元は、API が署名した参加のトークンと Actor の状態で決める。クライアントの申告の役割を使わない（[signaling-and-meetings.md](signaling-and-meetings.md) の 13 節） |
 | T | 改造したクライアントが、帯域を使い切るほど送る、層の申告を偽る | Media Node の `setMaxIncomingBitrate`、受け手ごとの consumer の上限（[media-server-sfu.md](media-server-sfu.md) の 11 節） |
-| T | 偽の `media.stall` で、Node の付け替えを起こす | 1 人の報告では付け替えない。2 人以上か心拍の欠落（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） |
+| T | 偽の `media.stall` で、Node の付け替えを起こす | その Node で受けている人の半分に届かない報告では付け替えない（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） |
 | T | 偽の品質の数（`qos.report`）で SLI を歪める | SLI を Media Node の側の数と突き合わせる（[ADR-0051](../decisions/0051-qos-telemetry-pipeline.md)） |
 | I | 画面の外への漏えい（XSS で会議の内容や参加のトークンを取る） | CSP（`script-src 'self' 'wasm-unsafe-eval'`）、表示の名前・チャットのエスケープ（[clients.md](clients.md) の 11 節） |
 | I | 参加の鍵が URL から漏れる | 鍵は URL のフラグメントに置き、サーバーのログと `Referer` に残さない（[ADR-0006](../decisions/0006-meeting-id-and-join-url.md)） |
@@ -270,6 +270,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | 録画の削除の記録（`recording_deletions`） | 7 年 | 削除 | 同上 |
 | チャットのファイル（`chat_files`）と報告の添付 | チャットと同じ・報告と同じ | 削除（S3 も） | [data-model/meeting-runtime.md](data-model/meeting-runtime.md)、[data-model/safety.md](data-model/safety.md) |
 | 全体の端末の ban（`global_device_bans`） | 90 日＋ 30 日 | 削除 | [data-model/safety.md](data-model/safety.md) |
+| 運営による停止（`operator_stops`） | 解いた時か期限から 30 日 | 削除 | 同上 |
 | 会議の番号の履歴（`meeting_number_history`） | 再使用の禁止の 2 年の後、1 年ごとに削除 | 削除 | [data-model/scheduling.md](data-model/scheduling.md) |
 | カレンダーの接続（`calendar_connections`） | 取り消しから 30 日 | 削除 | 同上 |
 | 冪等のキー（`api_idempotency_keys`） | 24 時間 | 削除 | 同上 |

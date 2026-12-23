@@ -5,7 +5,7 @@
 ## 1. 共通の規則
 
 - **会議か組織で区切る。** Valkey のキーは会議（`{m}`）か軸の値を含める。S3 のキーは `{org}` を含める（I-26）。含めないのは、組織が決まる前に数える流量の制限（IP の軸）と、Node・TURN・Actor Host の心拍だけ。
-- 名前の中の `{...}` は置き換える部分（`{m}` は `meeting_id` の外の形、`{org}` は `org_id`）。**`{m}` だけは実際のキーでも波かっこを残し、Valkey のハッシュタグにする**（例：`mtg:{mtg_01J9...}:lease`）。1 つの会議のキーを同じスロットに置き、1 つの Lua のスクリプトで扱うため。その他は波かっこを残さない（例：`mnode:mn-tyo-a-017:load`）。
+- 名前の中の `{...}` は置き換える部分（`{m}` は `meeting_id` の外の形、`{instance}` は `instance_id` の外の形、`{org}` は `org_id`）。**`{m}` だけは実際のキーでも波かっこを残し、Valkey のハッシュタグにする**（例：`mtg:{mtg_01J9...}:lease`）。1 つの会議のキーを同じスロットに置き、1 つの Lua のスクリプトで扱うため。その他は波かっこを残さない（例：`mnode:mn-tyo-a-017:load`）。
 - 会議の内容を平文で置かない。チャットの本文は会議ごとのデータの鍵で暗号化してから置く（E2EE の会議は MLS の暗号文だけ）。
 - Valkey は失ってよい（大阪へ複製しない。[ADR-0007](../../decisions/0007-meeting-actor-lease-and-epoch.md)）。失ったときの振る舞いは各行の「失ったとき」。
 
@@ -19,10 +19,10 @@ ElastiCache（クラスタモード、3 シャード）。
 | --- | --- | --- | --- | --- | --- | --- |
 | `mtg:{m}:epoch` | string（整数） | なし（会議の終了で消す） | `epoch`。取るたびに `INCR`。減らない | Actor Host（Lua） | 取るときに下限（`meeting_instances.actor_epoch` と、取得を頼む Gateway が見た最大の `epoch` の大きい方＋ 1）を渡し、`epoch = max(INCR, 下限)` にする。Media Node が `stale_epoch` と見た最大の `epoch` を返したら、その値＋ 1 を下限にして取り直す（[data-model.md](../data-model.md) の 11.2 節の 16） | [signaling-and-meetings.md](../signaling-and-meetings.md) の 5.3 節 |
 | `mtg:{m}:lease` | string（JSON） | 6,000ms | `{host_id, epoch}`。2 秒ごとに `PEXPIRE` | Actor Host / Gateway | 持ち主が 4.5 秒で止まり、取り直す | 同上、ADR-0007 |
-| `mtg:{m}:snap` | string（JSON、圧縮） | 24 時間 | スナップショット（7 節）。変化があれば 500ms ごと | Actor Host | 回復は Aurora・Node の一覧・クライアントの申告から | 同 10.1 節 |
+| `mtg:{m}:snap` | string（JSON、圧縮） | 24 時間 | スナップショット（7 節）。変化があれば 500ms ごと。`instance_id` が今の開催と違えば、前の開催の残りなので使わない | Actor Host | 回復は Aurora・Node の一覧・クライアントの申告から | 同 10.1 節 |
 | `mtg:{m}:jti:{jti}` | string | 10 分 | `1`。参加のトークンの使い回しの検知 | Actor Host | 10 分の間、同じトークンを 2 回使える（トークンは 120 秒で失効するので影響は小さい） | 同 5.3 節 |
 | `mtg:{m}:invite:{token_hash}` | string（JSON） | 10 分 | `{issued_by, issued_at}`。`host.invite` の 1 回限りの招待のトークン（`GETDEL`） | Actor Host / API | 招待をやり直す | この文書（2026-09-28）、[meeting-security.md](../meeting-security.md) の 3.3 節 |
-| `mtg:{m}:chat` | Stream | 会議の終了から 24 時間 | 項目 `chat_seq`・`channel`・`ch_seq`・`from`・`from_name`・`text`（暗号文）・`file_id`・`reply_to`・`sent_at`・`deleted`。1 会議 20,000 件まで | Actor Host / Worker（`save_chat` と録画の `chat`） | 会議の間の履歴を失う。送受信は新しい Stream で続く | [chat-and-reactions.md](../chat-and-reactions.md) の 3.6 節 |
+| `mtg:{m}:chat:{instance}` | Stream | 会議の終了から 24 時間 | 開催ごとに 1 つ。項目 `chat_seq`・`channel`・`ch_seq`・`from`・`from_name`・`text`（暗号文）・`file_id`・`reply_to`・`sent_at`・`deleted`。1 会議 20,000 件まで | Actor Host / Worker（`save_chat` と録画の `chat`） | 会議の間の履歴を失う。送受信は新しい Stream で続く | [chat-and-reactions.md](../chat-and-reactions.md) の 3.6 節 |
 | `mtg:{m}:chat:cmid:{from}:{client_msg_id}` | string | 10 分 | `chat_seq`。重複の検出 | Actor Host | 10 分の間の再送が 2 件になりうる | 同 3.2 節 |
 | `sec:{m}:pwfail` | string（整数） | 1 時間 | 会議のパスコードの誤りの合計（50 回で鍵のない参加を止める） | API | 数え直し | [meeting-security.md](../meeting-security.md) の 8.2 節 |
 
@@ -52,7 +52,7 @@ ElastiCache（クラスタモード、3 シャード）。
 
 | キー | 型 | TTL | 中身 | 書く / 読む | 定めた場所 |
 | --- | --- | --- | --- | --- | --- |
-| `mnode:{node_id}:load` | hash | 5 秒 | 1 秒ごとの負荷の報告：worker ごとの CPU、consumer の数、送出の bps・pps、ENA の `*_allowance_exceeded` の増分、点（`score`）、`site`、`generation`、AZ | Node Agent（Assignment Service 経由）/ Assignment Service | [media-server-sfu.md](../media-server-sfu.md) の 8.1 節 |
+| `mnode:{node_id}:load` | hash | 5 秒 | 1 秒ごとの負荷の報告：worker ごとの CPU、受けている参加者の数、consumer の数、送出の bps・pps、ENA の `*_allowance_exceeded` の増分、点（`score`）、`site`、`generation`、AZ | Node Agent（Assignment Service 経由）/ Assignment Service | [media-server-sfu.md](../media-server-sfu.md) の 8.1 節 |
 | `mnode:{node_id}:state` | string | 5 秒 | `booting` / `active` / `draining` / `under_attack` / `dead` | 同上 | [infrastructure.md](../infrastructure.md) の 3.5 節 |
 | `mnode:index` | sorted set | なし | 要素は `node_id`、スコアは最後の報告の時刻。Assignment Service が 5 秒より古い要素を外す | Assignment Service | この文書（2026-09-28） |
 | `turn:{node_id}:load` | hash | 5 秒 | TURN の台の心拍と割り当ての数、中継の帯域 | TURN の台のエージェント / 参加の API（ICE のサーバーの一覧の重み） | [network-traversal.md](../network-traversal.md) |
@@ -154,7 +154,7 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 | `ack` | サーバー → クライアント | `id`、`seq`（か `chat_seq`） | — |
 | `err` | サーバー → クライアント | `id`、`code`、`retryable` | — |
 | `evt` | サーバー → クライアント | `epoch`、`seq`、`name`、`body` | `(epoch, seq)` で全順序 |
-| `snap` | サーバー → クライアント | `epoch`、`seq`、`body`（7 節の形から秘密を除いたもの） | — |
+| `snap` | サーバー → クライアント | `epoch`、`seq`、`body`（7 節の形から秘密を除き、本人が送る層の上限を足したもの） | — |
 | `eph` | サーバー → クライアント | `name`、`body` | なし（落としてよい） |
 | `ping`・`pong` | 両方向 | `ts` | — |
 
@@ -171,12 +171,13 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 | `host.lock`・待合室の設定・`host.suspend` | 状態 | スナップショット | `meeting_instances.locked`・`waiting_room`、`meeting_audit_events` | 監査の転送 |
 | `host.set_role` | 状態 | スナップショット | `meeting_participations.role`、`meeting_audit_events` | 監査の転送 |
 | `host.admit`・`deny`・`admit_all`・`to_waiting` | 状態 | スナップショット | `meeting_participations.admitted_at`・`leave_reason` | `participant.joined` |
-| `host.end` | Ending | 消す | `meeting_instances.ended_at`、参加の行を閉じる、`meeting_audit_events` | `meeting.ended`、`participant.left` |
+| `host.end` | Ending | 終わりに消す | `meeting_instances.status = ending`（書けてから配る）。終わりに `ended_at`、参加の行を閉じる、`meeting_audit_events` | `meeting.ended`、`participant.left` |
 | `consent.give` | 状態 | スナップショット | `capture_consents`（書けてから購読に足す） | — |
+| `capture.shown` | 人ごとの印 | — | — | — |
 | `recording.*`・`captions.*` | 状態 | スナップショット | `recordings`・`recording_segments`・`transcripts`、`meeting_audit_events` | `recording.started`・`recording.stopped`、終了で `recording.compose` |
-| `chat.send`・`chat.delete` | `chat_seq` | `mtg:{m}:chat` | 会議の後に `meeting_chat_messages`（`save_chat` のとき） | 会議の終了で `chat_save` |
+| `chat.send`・`chat.delete` | `chat_seq` | `mtg:{m}:chat:{instance}` | 会議の後に `meeting_chat_messages`（`save_chat` のとき） | 会議の終了で `chat_save` |
 | `reaction.send` | — | — | — | — |
-| `e2ee.commit`・`e2ee.app` | MLS のエポックと GroupInfo | スナップショット | 退出で `e2ee_credentials.revoked_at` | — |
+| `e2ee.commit`・`e2ee.app` | MLS のエポックと GroupInfo | スナップショット（コミットは、書けてから配る） | 退出で `e2ee_credentials.revoked_at` | — |
 | `media.*` | 購読と割り当て | スナップショット | 付け替えで `meeting_media_assignments` | — |
 | `qos.report` | 通らない | — | 退出で `participant_quality_summaries` | — |
 | `caption.partial`・`caption.final`（`eph`） | — | — | — | — |
@@ -264,11 +265,12 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 | 項目 | 中身 | 定めた場所 |
 | --- | --- | --- |
 | 会議ごとの最大の `epoch` | それより小さい指示を `409 stale_epoch` で拒否する。会議を閉じるまで持つ | [media-server-sfu.md](../media-server-sfu.md) の 4.3 節 |
+| 対象（producer・transport・受け手）ごとに最後に当てた `(epoch, order)` | それより古い呼び出しは、当てずに成功で答える | 同 4.2 節 |
 | router・transport・producer・consumer の表 | `inventory` で Actor に返す。作る呼び出しは `(meeting_id, participant_id, direction, media_generation)` で冪等 | 同 4 節 |
 | 音声の枠の転送器 | 100 人を超える会議の枠の状態 | 同 5.3 節、ADR-0057 |
 | Recorder・Transcriber の PlainTransport の SRTP の鍵 | Actor が渡す。保存しない | [ADR-0047](../../decisions/0047-keys-and-operator-access-to-media.md) |
 
-- Signaling Gateway も、会議ごとに最後に見た `epoch` をメモリに持ち、小さい `epoch` の差分を捨てる。
+- Signaling Gateway は、開催（`instance_id`）ごとに見た最大の `epoch` をメモリに持ち、小さい `epoch` の差分を捨てる（[signaling-and-meetings.md](../signaling-and-meetings.md) の 5.3 節）。
 - Node Agent が再起動したら消える。その Node の router も消えているので問題ない（付け替え）。
 
 ## 9. 鍵と秘密

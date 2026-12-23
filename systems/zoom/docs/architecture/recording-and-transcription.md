@@ -96,7 +96,7 @@ ADR-0025。
 | `off` | 録画していない | `starting` |
 | `starting` | Actor が全員に表示を配った。Recorder を割り当て中 | `on`、`failed` |
 | `on` | Recorder が RTP を受けて書いている | `paused`、`stopping` |
-| `paused` | 一時停止。Recorder は RTP を捨てる。表示は「一時停止中」 | `on`、`stopping` |
+| `paused` | 一時停止。Recorder は RTP を捨てる。捨て始めたと Recorder が答えてから、表示を「一時停止中」にする（7.1 節） | `on`、`stopping` |
 | `stopping` | 書き終わりを待つ | `off` |
 | `failed` | Recorder を 3 回割り当て直しても動かない | `off`（主催者に知らせる） |
 
@@ -126,14 +126,14 @@ Actor                          Recorder Pool（ECS）             Media Node（N
   │◀──── {recorder_id, rtp_ip, rtp_port, srtp_key_ref} ───────────│    │
   │ subscriptions.apply{receiver: rec_…, plain: {ip, port, srtp}, epoch} ───────────────────▶│
   │                                                                 │  PlainTransport を作り、
-  │                                                                 │  会議のすべての producer の consumer を作る
+  │                                                                 │  録ってよい人の producer の consumer を作る（7 節）
   │◀──────────────────── consumer の一覧（ssrc、payload type、producer_id）───────────────────│
   │ recorder.start{consumers, manifest_seed} ─▶│ 書き始める                                    │
   │ evt meeting.status{recording: on} を全員へ
 ```
 
 - **受ける層**：カメラは空間の層 1（360p 相当）までにする。ただし、合成で大きく出す見込みの人（主な話者、ピン留め）の分は層 2 まで。画面共有は最大の層。音声はすべての producer（話者の絞り込み（[ADR-0011](../decisions/0011-forwarding-and-layer-selection.md)）の対象にしない）。Recorder・Transcriber は RED に対応しない受け手として扱い、RED を剥がした Opus を受ける（[codecs-and-bandwidth-adaptation.md](codecs-and-bandwidth-adaptation.md)）。
-- **producer の出入り**：Actor は、producer が増えたり閉じたりするたびに、Recorder の受け手の購読（`subscriptions.apply` の差分）を更新する。同意していない人の producer は購読に入れない（7 節）。
+- **producer の出入り**：Actor は、producer が増えたり閉じたりするたびに、Recorder の受け手の購読（`subscriptions.apply`）を送り直す。同意していない人と、表示が出たと知らせていない人の producer は購読に入れない（7 節）。
 - **書き方（rtpseg）**：producer ごとに、受けた RTP のパケットをそのまま、受けた時刻（単調な時計の ns）と一緒に書く。10 秒ごとにファイルを閉じ、S3 の `raw/{org}/{recording_id}/{producer_id}/{seq}.rtpseg` に上げる。上げ終わったら、マニフェストに区切りを追記する。
   - SRTP は Recorder の入口で外す。書くのは、SRTP を外した RTP である。S3 の上では SSE-KMS で暗号化する（9 節）。
   - 生の RTP で書くので、Recorder は符号を解かない。CPU をほぼ使わない。1 タスクで多数の会議を受け持てるが、障害の影響を小さくするため、1 タスクで 1 会議とする（Fargate の最小の大きさで足りる見込み。**未検証**で、E8 の `recorder-rtp-capture` で 100 人の会議の CPU とメモリを測る）。
@@ -289,10 +289,14 @@ ADR-0027。
 ### 7.1 表示
 
 - 録画か文字起こしが `off` 以外のとき、クライアントは会議の画面の上端に、常に消せない表示を出す（「録画中」「一時停止中」「文字起こし中」）。
+- **録るより先に表示を点け、録るのをやめた後に消す。** 画面が「一時停止中」や表示なしの間に、その人の音声・映像を録らないためである。文字起こしも同じにする。
+  - 始める・再開する時：Actor は、先に全員へ状態を配る。クライアントは、表示を出したら `capture.shown` を送る。Actor は、今の状態の分の `capture.shown` が来た人の producer だけを、Recorder・Transcriber の購読に入れる。前に同意した人も、つなぎ直した人も同じにする。
+  - 一時停止・停止の時：Actor は、先に Recorder・Transcriber に止めさせる。答えが来るまで 1 秒ごとに指示を繰り返し、「止めた」と答えが来てから全員へ配る。
+  - Actor の持ち主が替わった時：新しい Actor は、状態を配る前に、Recorder・Transcriber に今の動きを尋ねる。書いているか、答えがなければ、「録画中」（「文字起こし中」）と配る。その後、その状態に合わせる指示を出し直す。
 - 待合室にいる人にも、会議が録画中であることを示す（`waiting` の画面に `meeting.status` の録画の項目だけを送る。参加者の一覧は送らない）。
 - 途中から入った人は、`welcome` のスナップショットで状態を受け、入ってすぐに表示する。
-- クライアントは、`hello` の `client.features` に `capture_indicator.v1` を入れる。入れていないバージョンのクライアントは、録画か文字起こしが動いている会議に入れない（`err{code: upgrade_required}`）。動いていない会議に入っていて、後から録画が始まったら、その接続を閉じる（`you.removed{reason: client_unsupported}`。ban には入れない）。
-- 電話からの参加（MVP の後）では、音声の案内で知らせる（[telephony.md](telephony.md)）。
+- クライアントは、`hello` の `client.features` に `capture_indicator.v1`（表示を出し、`capture.shown` を送れる印）を入れる。入れていないバージョンのクライアントは、録画か文字起こしが動いている会議に入れない（`err{code: upgrade_required}`）。動いていない会議に入っていて、後から録画が始まったら、その接続を閉じる（`you.removed{reason: client_unsupported}`。ban には入れない）。
+- 電話からの参加（MVP の後）では、音声の案内で知らせる（[telephony.md](telephony.md)）。案内を流し終えたら、Phone Bridge が `capture.shown` を送る。
 
 ### 7.2 同意
 
@@ -313,7 +317,7 @@ ADR-0027。
 | 2 | はい | 動いている種類すべてにある | 同上 | ほかの規則へ |
 | 3 | はい | 足りない | 同上 | 拒否 `consent_required`。同意の画面を出させる |
 | 4 | はい | - | 見る・聞く | 許す |
-| 5 | はい | 足りない | `consent.give{kind}` | 記録してから、購読に足す |
+| 5 | はい | 足りない | `consent.give{kind}` | 記録してから、`capture.shown` が来ている人の producer を購読に足す |
 
 ## 8. エンジンの評価（E8 の前）
 
@@ -331,7 +335,7 @@ ADR-0026。
 | Recorder のタスクが落ちた | 最大 10 秒＋付け替えの数秒を失う | 4.3 節。マニフェストに `gap`。3 回で `failed` |
 | S3 への書き込みが失敗する | Recorder の手元の区切りがたまる | 指数の待ちで再試行。手元に 5 分（約 1 GB の見込み。**未検証**で、E8 の `recorder-rtp-capture` で 100 人の会議の書き込みの量を測る）までためる。超えたら `failed` |
 | Media Node の付け替え | 付け替えの数秒を失う | 4.3 節 |
-| Actor の持ち主の交代 | 録画は続く（Recorder は最後の購読のまま受ける） | 新しい Actor がスナップショットと Aurora の `recordings` から状態を戻す。`inventory` の `rec_…` の受け手と突き合わせる |
+| Actor の持ち主の交代 | 録画は続く（Recorder は最後の購読のまま受ける） | 新しい Actor がスナップショットと Aurora の `recordings` から状態を戻し、配る前に Recorder・Transcriber に今の動きを尋ねる（7.1 節）。`inventory` の `rec_…` の受け手と突き合わせる |
 | Composer が失敗する | 録画が `processing` のまま | 3 回まで再試行。だめなら `compose_failed` にし、Ops に知らせる。生の区切りは 30 日残す |
 | Transcribe の流れの上限（`LimitExceededException`） | 新しい枠が開けない | 指数の待ちで再試行。字幕に「一部の話者の字幕が遅れています」を出す。上限の引き上げを申請する（runbook） |
 | Transcribe が東京で止まった | 字幕が止まる | 字幕を `degraded` にし、全員に示す。会議は続く。文字起こしは、録画から batch で作り直せる（5.5 節） |
@@ -361,6 +365,7 @@ ADR-0026。
 - **PROP-REC-002（同意）**：Recorder・Transcriber の購読の集合に入る producer は、すべて、その種類の同意の記録を持つ参加者のものである。
 - **PROP-REC-003（E2EE）**：E2EE の会議で、`rec_…`・`asr_…` の受け手の consumer が作られることはない。
 - **PROP-REC-004（マニフェスト）**：マニフェストの区切りの列は、producer ごとに `seq` が 1 ずつ増える。欠けた番号は、必ず `gap` の行で説明される。
+- **PROP-REC-005（録る間の表示）**：操作・指示の喪失・切断・持ち主の交代の任意の列のどの時点でも、音声か映像を書かれている人の画面には「録画中」（「文字起こし中」）が出ている。
 
 ### 11.2 決定表
 
@@ -372,6 +377,8 @@ ADR-0026。
 | --- | --- |
 | 3 人の会議を 10 分録画し、合成する | `speaker_share` と `audio` ができる。話者の切り替わりが、Actor の `speaker.active` と 500ms 以内で合う |
 | 録画中に Recorder のタスクを止める | 失うのは 15 秒以内。マニフェストに `gap`。合成は成功する |
+| 録画の一時停止を受けた直後に Actor Host を止める。Recorder への指示を 1 回落とす | 「一時停止中」と出ている間の音声が、録画に入らない |
+| 1 人の WebSocket だけを切り、その間に録画を再開する | その人の画面に表示が戻るまで、その人の音声が録画に入らない |
 | 録画中に Media Node を止める | 付け替えの後も録画が続く。producer の結び付け直しが正しい |
 | 同意しない参加者が、改造したクライアントで音声を送り続ける | Media Node で producer が `paused` のまま。録画の音声に現れない |
 | E2EE の会議で `recording.start`・`captions.start` と、Node への直接の `subscriptions.apply` | すべて拒否 |

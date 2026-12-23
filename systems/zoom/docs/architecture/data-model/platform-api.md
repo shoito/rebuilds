@@ -97,7 +97,7 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 | `owner_user_id` | `uuid` | NO | | 作った人 |
 | `kind` | `text` | NO | | `oauth` / `server` |
 | `name` | `text` | NO | | 同意の画面に出す |
-| `status` | `text` | NO | `'draft'` | `draft`（持ち主の組織だけ）/ `private`（許した組織だけ）/ `public`（審査の後、誰でも）/ `suspended` |
+| `status` | `text` | NO | `'draft'` | `draft`（持ち主の組織だけ）/ `private`（許した組織だけ）/ `public`（審査の後、誰でも）。使わせる範囲だけを表す。運営の停止は [safety.md](safety.md) の `operator_stops` |
 | `allowed_org_ids` | `uuid[]` | NO | `'{}'` | `private` のとき使える組織 |
 | `client_id` | `text` | NO | | 公開の ID |
 | `client_secret_hash` | `bytea` | YES | | `<brand>_cs_...` の SHA-256。入れ替えの間は `previous_client_secret_hash` にも持つ |
@@ -214,7 +214,7 @@ Webhook の受け口。行はアプリの持ち主の組織に属する。1 つ�
 | `secret_ciphertext` | `bytea` | NO | | `whsec_...` の暗号文 |
 | `previous_secret_ciphertext` | `bytea` | YES | | 入れ替えの 24 時間だけ。2 つの署名を付ける |
 | `previous_secret_expires_at` | `timestamptz` | YES | | |
-| `status` | `text` | NO | `'pending'` | `pending`（URL の確認の前）/ `active` / `disabled` |
+| `status` | `text` | NO | `'pending'` | `pending`（URL の確認の前）/ `active` / `disabled`。`disabled` から開く時は `pending` に戻す |
 | `validated_at` | `timestamptz` | YES | | |
 | `next_validation_at` | `timestamptz` | YES | | 72 時間ごとの再確認 |
 | `failing_since` | `timestamptz` | YES | | 最初の失敗から続く失敗の始まり。3 日で `disabled` |

@@ -83,7 +83,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `join-token-issue` | Ed25519 のトークン、`jti`（4.3 節） |
 | `signaling-gateway-connect` | サブプロトコル、`Origin`、`hello`・`welcome` |
 | `meeting-actor-core` | 待ち行列、`seq`、差分の配信 |
-| `actor-lease-epoch` | Lua のスクリプト、自分で止まる、フェンシング |
+| `actor-lease-epoch` | Lua のスクリプト、自分で止まる、フェンシング、持ち主のいない開催を探すジョブ |
 | `reconnect-resume` | 再接続用の秘密、差分とスナップショット |
 | `media-node-ami-pipeline` | Image Builder、arm64 の mediasoup（infrastructure の 3.2 節） |
 | `media-node-agent-skeleton` | worker の起動、コアへの固定、WebRtcServer、router |
@@ -143,7 +143,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `sfu-netem-suite` | sfu の回線の劣化の試験を CI で（行列の全部を夜間に） |
 | `red-forwarding` | mediasoup の RED の転送と剥がし、試験のベクトル、上流への提案 |
 | `downlink-allocation` | 優先度、上限の層、上げ下げの規則、音声の枠 |
-| `sender-layer-hint` | 使われない層を送り手に止めさせる（codecs の `unused-layer-pause` と 1 つにした） |
+| `sender-layer-hint` | 要らない上の層を送り手に止めさせる（codecs の `unused-layer-pause` と 1 つにした） |
 | `audio-top-n` | 受け手ごとに最大 3 本の音声 |
 | `keyframe-control` | キーフレームの要求の間隔 |
 | `active-speaker` | 話者の検出 |
@@ -276,7 +276,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `audio-slot-forwarder` | 100 人を超える会議の音声の枠（capacity の `audio-slot-consumers` と 1 つにした。前に E7 の PoC） |
 | `intra-region-cascade` | 台の間の PipeTransport、1 ホップのつなぎ（S2 の準備） |
 | `osaka-media-standby` | 大阪の最小の構成と、月次の確認 |
-| `dr-drill-region` | DR の訓練 |
+| `dr-drill-region` | DR の訓練。切り替えの後に、開いたままの開催を閉じる命令を含む |
 | `retention-jobs` | 保持の期限の削除のジョブ（1 つのジョブ）と毎日の監査 |
 
 ### E11 公開 API と Webhook

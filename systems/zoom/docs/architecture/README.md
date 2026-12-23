@@ -93,7 +93,7 @@ flowchart TB
 ### 1.3 主要な流れ
 
 - **会議への参加と接続の確立**：API で参加のトークンを得て、Gateway で検査し、Actor が待合室などを判定してから、Media Node に transport と producer を作る（[signaling-and-meetings.md](signaling-and-meetings.md) の 4.4 節）
-- **Media Node の障害と付け替え**：Actor が障害と判定し、予備の Node に `media_generation` を上げて付け替え、全員に `media.reattach` を送り、音声から先に戻す（[media-server-sfu.md](media-server-sfu.md) の 9.1 節）
+- **Media Node の障害と付け替え**：受けている人の途絶の報告から障害と判定し、Actor が予備の Node に `media_generation` を上げて付け替え、全員に `media.reattach` を送り、音声から先に戻す（[media-server-sfu.md](media-server-sfu.md) の 9.1 節）
 - **E2EE のグループの作成と参加**：最初の参加者がグループを作り、以後の参加者は Actor が保存した GroupInfo から外部コミットで入る（[e2ee.md](e2ee.md) の 6.4 節）
 
 ### 1.4 本家の形（確かめたこと）
@@ -125,7 +125,7 @@ flowchart TB
 
 ## 2. 規模の段階
 
-帯域は、参加者 1 人あたり **下り 2.5 Mbps（容量の前提）**、上り 0.8 Mbps で見積もる。下りの **期待の平均は 1.5 Mbps** で、費用の見込みには両方を並べる。本家のグループ通話の目安は、720p で上り 2.6 Mbps・下り 1.8 Mbps、音声だけで 60〜80 kbps（[Zoom の帯域の要件](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060748)、2026-09-27 に確認）。
+帯域は、参加者 1 人あたり **下り 2.5 Mbps（容量の前提）**、上り 1.1 Mbps で見積もる。下りの **期待の平均は 1.5 Mbps** で、費用の見込みには両方を並べる。本家のグループ通話の目安は、720p で上り 2.6 Mbps・下り 1.8 Mbps、音声だけで 60〜80 kbps（[Zoom の帯域の要件](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060748)、2026-09-27 に確認）。
 
 - 1.5 Mbps は、カメラを止めた参加者と、小さく表示される映像を含めた見込みである。全員がカメラをつけてギャラリーで見る会議が中心なら、2.5〜3.5 Mbps になる（[capacity.md](capacity.md) の 2 節）。1.5 Mbps は楽観の可能性があるので、容量（台数、送出、IP transit、クォータ）は 2.5 Mbps で見積もる。
 - どちらも**未検証**。E2 のベータで、`qos-report-pipeline` の要約から表示のしかたとカメラの割合を測り、[capacity.md](capacity.md) と [infrastructure.md](infrastructure.md) の 12 節を置き換える。
@@ -211,7 +211,7 @@ K8（参加者・分あたり） = （インターネットへの転送
 | [0010](../decisions/0010-media-node-process-layout.md) | Media Node は vCPU−2 個の mediasoup の worker を持ち、worker ごとの WebRtcServer で固定のポートを共有し、会議を worker の間で pipeToRouter でつなぐ |
 | [0011](../decisions/0011-forwarding-and-layer-selection.md) | 何を誰に送るかは Meeting Actor が決め、帯域の中での層は Media Node が選ぶ。音声は受け手ごとに最大 3 本にし、キーフレームの要求はまとめる |
 | [0012](../decisions/0012-media-assignment-and-cascading.md) | Media Assignment Service は資源の使用率の最大で点を付けて無作為の 2 台から選び、1 台に収まらない会議は PipeTransport で 1 ホップにつなぐ |
-| [0013](../decisions/0013-media-node-failover-and-reattach.md) | Media Node の障害は心拍とクライアントの途絶の報告で判定し、予備の Node へ新しい transport でつなぎ直し、音声を先に戻す |
+| [0013](../decisions/0013-media-node-failover-and-reattach.md) | Media Node の障害は受けている人の途絶の報告で判定し、予備の Node へ新しい transport でつなぎ直し、音声を先に戻す |
 | [0014](../decisions/0014-ice-strategy.md) | Media Node は ICE Lite で公開の host の候補（UDP と ICE-TCP）だけを出し、単独の STUN のサーバーを置かない |
 | [0015](../decisions/0015-turn-coturn-and-ephemeral-credentials.md) | TURN は coturn を自前で動かし、UDP・TCP 3478 と TLS 443 で待ち、一時的な資格情報を使い、中継の相手を Media Node に限る |
 | [0016](../decisions/0016-media-edge-addressing-and-security-groups.md) | Media Node と TURN は公開する範囲の Elastic IP と IPv6 を持ち、メディアのポートだけを全開の規則にして接続の追跡を外す |

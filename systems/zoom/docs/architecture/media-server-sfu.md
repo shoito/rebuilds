@@ -9,7 +9,7 @@ Media Node の中の作りと振る舞い。mediasoup v3 の worker・router・W
 | [0010](../decisions/0010-media-node-process-layout.md) | Media Node は 1 台に 1 つの制御のプロセス（Node Agent、TypeScript）と、vCPU−2 個の mediasoup の worker を持つ。worker ごとに WebRtcServer を 1 つ置き、UDP と TCP の固定のポート（20000＋worker の番号）で待つ。会議は worker ごとに router を持ち、参加者の transport を置いた worker の間を `pipeToRouter` で必要な分だけつなぐ |
 | [0011](../decisions/0011-forwarding-and-layer-selection.md) | 何を誰に送るか（購読の集合、層の上限、優先度）は Meeting Actor が決め、帯域の中で実際の層を選ぶのは Media Node（mediasoup の帯域の推定と `setPreferredLayers`・`setPriority`）に任せる。音声は受け手ごとに最大 3 本（声の大きい人＋主な話者＋直近の話者）にする。キーフレームの要求は、カメラで 1 秒、画面共有で 2 秒に 1 回にまとめる |
 | [0012](../decisions/0012-media-assignment-and-cascading.md) | Media Assignment Service は、Node の負荷の報告（1 秒ごと）から、4 つの資源の使用率の最大で点を付け、無作為の 2 台のうち低い方を選ぶ。S1 は 1 会議を 1 台に置く。S2 から、1 台に収まらない会議を PipeTransport（SRTP あり）で別の台へ広げる。送り手の Node から受け手の Node へ直接つなぎ、中継は 1 ホップに限る |
-| [0013](../decisions/0013-media-node-failover-and-reattach.md) | Media Node の障害は、Node の心拍（500ms ごと、3 回の欠落）と、クライアントの受信の途絶の報告で判定する。Actor は会議の開始時に予備の Node を決めておき、障害のときは新しい transport を作り直させ、音声を映像より先につなぐ。目標は音声が 5 秒以内に戻ること |
+| [0013](../decisions/0013-media-node-failover-and-reattach.md) | Media Node の障害は、その Node で受けている人の半分を超える人の、受信の途絶の報告で判定する。心拍（500ms ごと）の欠落では、新しい会議を置くのを止めるだけにする。Actor は会議の開始時に予備の Node を決めておき、障害のときは新しい transport を作り直させ、音声を映像より先につなぐ。目標は音声が 5 秒以内に戻ること |
 | [0057](../decisions/0057-audio-slots-for-large-meetings.md)（統合の工程） | 100 人を超える会議では、受け手ごとに 3 つの音声の枠を持たせ、枠の切り替えの転送器（`DirectTransport` か `PipeTransport`）で話者の音声を枠へ付け替えて送る。音声の consumer を人数の 2 乗で増やさない |
 
 ## 1. 目的と範囲
@@ -75,8 +75,9 @@ EC2（c7gn・c8gn の系列、パブリック IPv4＋IPv6。network-traversal.md
 | `transport.connect` | `transport_id`、`dtlsParameters` | — |
 | `transport.restartIce` | `transport_id` | 新しい `iceParameters` |
 | `producer.create` | `transport_id`、`kind`、`source`（`mic`・`cam`・`screen`）、`rtpParameters`、`paused` | `producer_id` |
-| `producer.pause`・`resume`・`close` | `producer_id` | — |
-| `subscriptions.apply` | 受け手ごとの購読の集合（5.1 節）の全体か差分 | 作った consumer のパラメーター |
+| `producer.pause`・`resume`・`close` | `producer_id`、`epoch`、`order` | — |
+| `transport.close` | `transport_id`、`epoch`、`order` | — |
+| `subscriptions.apply` | 受け手ごとの購読の集合（5.1 節）の全体。`epoch`、`order` | 作った consumer のパラメーター |
 | `consumer.resume` | `consumer_id` | — |
 | `inventory` | `meeting_id` | 会議の transport・producer・consumer の一覧と状態 |
 | `meeting.close` | `meeting_id`、`epoch` | — |
@@ -92,9 +93,10 @@ Node Agent → Actor Host（通知。Actor Host は会議の持ち主へ回す�
 | `producer.score` | `producer_id`、`score`（0〜10） |
 | `worker.died` | `worker_index`、影響を受けた会議と参加者 |
 
-### 4.2 冪等
+### 4.2 冪等と順番
 
 - `transport.create` などの作る呼び出しは、`(meeting_id, participant_id, direction, media_generation)` を鍵に冪等にする。Actor の再試行で 2 つ作らない。
+- 状態を変える呼び出し（`producer.*`、`transport.close`、`subscriptions.apply`）は、Actor が会議ごとに 1 つずつ増やす番号 `order` を持つ。Actor は、答えが来るまで 1 秒ごとに同じ呼び出しを繰り返す。Node は、対象（producer・transport・受け手）ごとに最後に当てた `(epoch, order)` を覚え、それより古い呼び出しは当てずに成功で答える。繰り返しや遅れで、古い「解除」が新しい「ミュート」の後に届いても、音声を出し直さない。
 
 ### 4.3 epoch の検査
 
@@ -110,7 +112,7 @@ ADR-0011。
 Actor は、受け手ごとに購読の集合を作り、`subscriptions.apply` で Node に送る。
 
 ```jsonc
-{ "meeting_id": "mtg_01J9...", "epoch": 7, "receiver": "p_2M",
+{ "meeting_id": "mtg_01J9...", "epoch": 7, "order": 4210, "receiver": "p_2M",
   "video": [ { "producer": "pr_cam_7Q", "max_spatial": 2, "max_temporal": 2, "priority": 200 },
              { "producer": "pr_scr_5K", "max_spatial": 0, "max_temporal": 2, "priority": 255 },
              { "producer": "pr_cam_9A", "max_spatial": 0, "max_temporal": 1, "priority": 50 } ],   // 値の決め方は codecs-and-bandwidth-adaptation.md の 6.3 節
@@ -148,7 +150,7 @@ Actor は、受け手ごとに購読の集合を作り、`subscriptions.apply` �
 ### 5.5 送り手の側の上限
 
 - 送り手の transport に `setMaxIncomingBitrate` を置く。値（3,000 kbps）は [codecs-and-bandwidth-adaptation.md](codecs-and-bandwidth-adaptation.md) の 6.1 節に従う。改造したクライアントが帯域を使い切ることを防ぐ役も兼ねる。
-- 誰も見ていない層は、送り手に送らせない。Node Agent は、ある層を受ける consumer が 0 の状態が 5 秒続いたら Actor に知らせる。Actor は送り手の端末に `media.layers.hint` を送り、送り手はその層の符号化を止める（`RTCRtpSender.setParameters` の `active: false`）。受け手が現れたら戻す（[codecs-and-bandwidth-adaptation.md](codecs-and-bandwidth-adaptation.md) の 5.2 節）。
+- 要らない上の層は、送り手に送らせない。Actor は、5.1 節で決めた受け手ごとの `max_spatial`（Recorder の分も含む）のうち、いちばん高いものを `media.layers.hint` で送り手の端末に知らせる。送り手は、それより上の層だけを止める（[codecs-and-bandwidth-adaptation.md](codecs-and-bandwidth-adaptation.md) の 5.2 節）。受けている consumer の数では決めない。今は誰も受けていない下の層が、回線の細くなった人の移る先になるためである。
 
 ## 6. 話者の検出
 
@@ -164,6 +166,7 @@ Actor は、受け手ごとに購読の集合を作り、`subscriptions.apply` �
 - Node Agent から明示的に `requestKeyFrame` を呼ぶのは、次のときだけにする。
   - 受け手の consumer を再開したとき（mediasoup が自動で求める。simulcast・SVC でない consumer は再開ですぐに要求し、simulcast・SVC の consumer は同期をやり直して層を選び直し、その層のキーフレームを求める。`SimpleProducerStreamManager::OnResumed` などの worker の実装、2026-09-27 に確認）
   - 付け替えの後に、新しい Node で最初の consumer を作ったとき
+  - 層を替えると決めたのに、consumer がまだ前の層を受けているとき（`currentLayers` で見る）。移るまで 1 秒ごとに繰り返す。mediasoup は、キーフレームが届かなければ 1 秒後に 1 回だけ求め直し、その後は求めない（[KeyFrameRequestManager.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/KeyFrameRequestManager.cpp)、2026-12-24 に確認）。2 回とも失われると、下げる時は太すぎる層が細い回線に流れ続けて映像が止まり、上げる時は粗いまま戻らない
 - 新しい参加者が 25 本の映像を同時に受け始めると、25 人の送り手にキーフレームの要求が集まる。Actor は、新しい参加者の `consume.resume` を、話者と共有を先にして、残りを 100ms ずつずらして返す。
 - 大きな会議（受け手 300 人以上。S2）で、1 人の送り手へのキーフレームの要求が多すぎるときは、層の切り替えに時間の層の境目を使う形（SVC）を優先する。mediasoup の資料が勧める「再符号化の中継」は、ウェビナーの Epic で検討する（Scalability の「Broadcasting」）。
 
@@ -174,7 +177,7 @@ ADR-0012。
 ### 8.1 Media Assignment Service
 
 - ECS の上の TypeScript のサービス。状態は、各 Node の最新の負荷の報告（メモリと Valkey）だけ。失っても、Node の次の報告（1 秒）で戻る。
-- Node の報告（1 秒ごと）：worker ごとの CPU、consumer の数、送出の bps と pps、ENA の `bw_out_allowance_exceeded`・`pps_allowance_exceeded`・`conntrack_allowance_exceeded` の増分、状態（`active`・`draining`）。
+- Node の報告（1 秒ごと）：worker ごとの CPU、受けている参加者の数、consumer の数、送出の bps と pps、ENA の `bw_out_allowance_exceeded`・`pps_allowance_exceeded`・`conntrack_allowance_exceeded` の増分、状態（`active`・`draining`）。
 - 点：`score = max(cpu / cpu_limit, egress_bps / egress_limit, pps / pps_limit, consumers / consumer_limit)`。各 `*_limit` は、E7 の負荷試験で決めるインスタンスの種類ごとの値。ENA の `*_allowance_exceeded` が直近 1 分に増えた Node は、点を 1.0 にする（新しい会議を置かない）。
 - 選び方：`score < 0.7` の Node から無作為に 2 台を選び、低い方にする（power of two choices。報告の 1 秒の遅れの間に、同じ Node へ会議が集まるのを防ぐ）。
 - 予約：会議の予定の人数（予定の会議なら招待の数、すぐの会議は 10 人）の分を、選んだ Node に仮に足しておく。実際の参加が報告に現れたら外す。
@@ -213,12 +216,14 @@ ADR-0013。
 
 | 信号 | 条件 | 早さ |
 | --- | --- | --- |
-| Node の心拍 | Assignment Service に 500ms ごと。3 回（1.5 秒）欠けたら「疑い」 | 1.5 秒 |
+| Node の心拍 | Assignment Service に 500ms ごと。3 回（1.5 秒）欠けたら「疑い」。新しい会議を置かないが、これだけでは付け替えない | 1.5 秒 |
 | クライアントの報告 | recv の transport で、RTP も RTCP も 1.5 秒受けていない（`getStats` の `packetsReceived` と RTCP の SR が増えない）とき、`media.stall{transport_id}` を送る | 約 1.5〜2 秒 |
 | Node の `transport.state` | 同じ Node の多数の transport が `disconnected` | Node が生きているときのネットワークの障害 |
 
-- Actor は、「心拍の疑い」か「同じ Node の参加者の 2 人以上（2 人以下の会議では全員）の `media.stall`」で、その Node を障害とみなす。1 人だけの `media.stall` は、その人の回線の問題として扱い、その人にだけ ICE restart を指示する（[network-traversal.md](network-traversal.md) の 6 節）。
-- Assignment Service は、障害とみなした Node を `dead` にし、他の会議の Actor にも知らせる（同じ Node の会議の Actor が一斉に付け替えを始める）。
+- Actor は、受けた `media.stall` をすぐに Assignment Service へ回す。Assignment Service は、**その Node で受けている人（全部の会議の合計）の半分を超える人が直近 3 秒に報告したら**、その Node を障害とみなして `dead` にする。そして、その Node の全部の会議の Actor に知らせる。Actor は一斉に付け替えを始める。
+- 半分に届かない報告は、何人からでも、その人たちの回線の問題として扱う。報告した人にだけ ICE restart を指示する（[network-traversal.md](network-traversal.md) の 6 節）。後から `dead` の知らせが来たら、付け替えに切り替える。
+- 心拍の欠落だけでは付け替えない。Node が止まったのか、Node と制御の側の間が切れただけなのかを、区別できないためである。受けている人がいない Node だけは、心拍の欠落で `dead` にする。
+- Assignment Service が 200ms 以内に答えなければ、Actor が自分の会議だけで決める。会議で受けている人の半分を超える人が報告していれば、その会議を付け替える。
 
 付け替え（`media_generation` を 1 つ上げる）の時刻の流れを図にする。区間ごとの予算（p95）は、図の下の表にある。
 
@@ -229,7 +234,7 @@ sequenceDiagram
     participant Y as 予備の Node Y
     participant C as クライアント
     Note over X: t=0 Node X が落ちる
-    Note over A: t≈1.5s 障害と判定（心拍の欠落か、クライアントの報告）
+    Note over A: t≈1.5s 障害と判定（受けている人の半分を超える人の media.stall）
     A->>Y: t≈1.6s router.ensure（epoch 付き）。media_generation = g+1
     A->>C: 全員に media.reattach（generation: g+1, reason: node_failed）
     Note over C: t≈1.7s 古い transport を閉じる。Device はそのまま（router の mediaCodecs が同じ）
@@ -295,9 +300,11 @@ sequenceDiagram
 | 受け手の損失 5%・20%（ランダムとバースト（Gilbert-Elliott）） | 音声の MOS の推定が NFR-003 を満たす。映像は層が下がっても、1 秒以上の停止が 1 分に 1 回以下（[quality.md](../quality.md) の 2.2.1 節で決めた） |
 | 揺らぎ 30ms・100ms | 音声の遅れ（mouth-to-ear）が NFR-001 を満たす |
 | 受け手の下り 3 Mbps → 500 kbps → 150 kbps → 3 Mbps | 5 秒以内に層が下がる。150 kbps で音声だけが続く。回復で 10 秒以内に元の層（NFR-009） |
-| 送り手の上り 500 kbps | 他の受け手は低い層を受け、止まらない。`media.layers.hint` で使わない層が止まる |
+| 送り手の上り 500 kbps | 他の受け手は低い層を受け、止まらない。`media.layers.hint` で、どの受け手の表示にも要らない上の層が止まる |
 | RTT 200ms | 遅れが NFR-001 の予算の中で RTT の分だけ伸びる |
 | 3 人の会議で 1 人の下りだけを 500 kbps | その人だけ低い層。他の 2 人は変わらない（ADR-0002 の Confirmation） |
+| 全員が 720p を 30 秒受けた後、1 人の下りだけを 500 kbps にし、30 秒たってから 3 Mbps に戻す | その人の映像は 1 秒以上止まらず、5 秒以内に低い層へ移る。戻したら 10 秒以内に元の層。他の人は変わらない |
+| 層を替えるためのキーフレームの要求を、続けて 3 回落とす | 1 秒ごとに求め直し、層が替わる |
 
 ### 12.2 障害の注入
 
@@ -308,8 +315,11 @@ sequenceDiagram
 | Node Agent を `SIGKILL`（worker は子プロセスなので一緒に止まる） | Node の障害と同じ |
 | Actor Host を止める | メディアは止まらない（受けた RTP の途切れ 0） |
 | 古い `epoch` の Actor から `producer.pause` | `stale_epoch` で拒否され、音声は止まらない |
+| `producer.pause` を 1 回落とす。`producer.resume` を `producer.pause` の後まで遅らせる | どちらも、Actor が最後に決めた状態に落ち着く |
 | Node と Assignment Service の間の分断（心拍だけが止まる） | クライアントの `media.stall` がないので、付け替えない（誤判定を起こさない） |
 | 1 人の参加者の回線を 10 秒切る | その人だけ ICE restart。他の人の付け替えはない |
+| 会議に 1 人だけでいる人の回線を 10 秒切る。3 人の会議で、同じ会社の 2 人の回線を 10 秒切る | 切った人だけ ICE restart。3 人目も、同じ Node の他の会議も途切れない |
+| Assignment Service を止めてから、Media Node を止める | Actor が会議ごとに決めて付け替え、全参加者の音声が 5 秒以内に戻る |
 | drain（make-before-break） | 音声の途切れが 500ms 以下（**未検証**。E10 の `make-before-break-migration` で測る） |
 
 ### 12.3 負荷
@@ -322,9 +332,10 @@ sequenceDiagram
 - **PROP-SFU-001（購読）**：任意の `view.update`・話者・共有の列で、受け手ごとの映像の consumer の数は 25 以下で、画面共有があれば必ず含まれる。
 - **PROP-SFU-002（層の上限）**：任意の表示の大きさで、consumer の `preferredLayers` は codecs-and-bandwidth-adaptation.md の 6.3 節の上限を超えない。
 - **PROP-SFU-003（冪等）**：`transport.create` を任意の回数再試行しても、`(meeting, participant, direction, generation)` ごとに 1 つ。
-- **PROP-SFU-004（epoch）**：任意の順で届いた呼び出しで、状態を変えるのは最大の `epoch` 以上のものだけ。
+- **PROP-SFU-004（epoch と順番）**：任意の順で届いた呼び出しで、状態を変えるのは最大の `epoch` 以上のものだけ。同じ `epoch` の中では、対象ごとに `order` の最も大きい呼び出しの状態に落ち着く。
 - **PROP-SFU-005（枠の連続）**：任意の話者の列と切り替えで、枠の出力の RTP の連番は抜けも重なりもなく増え、時刻は減らない。枠の中の送り手の切り替えは、保持の 1.5 秒より短い間隔で起きない（[ADR-0057](../decisions/0057-audio-slots-for-large-meetings.md)）。
 - **PROP-SFU-006（枠の数）**：`audio_mode = slots` の会議で、受け手 1 人の音声の consumer は 3 以下（下り 150 kbps 未満なら 2 以下）。
+- **PROP-SFU-007（層の行き先）**：任意の回線の変化・表示の変更・要求の喪失・再接続・Actor の交代の列が落ち着いた後、どの受け手も、回線と表示に収まるいちばん上の層を受けている。送り手が止めているのは、全部の受け手の上限より上の層だけ。
 
 ## 13. Story の候補
 
@@ -335,7 +346,7 @@ sequenceDiagram
 | E2 | `assignment-service-basic` | 8.1 節。負荷の報告、点、2 台からの選択、予備の Node |
 | E2 | `subscriptions-and-layers` | 5.1・5.2 節。購読の集合、層の上限、優先度 |
 | E4 | `audio-top-n` | 5.3 節 |
-| E4 | `sender-layer-hint` | 5.5 節。使われない層を送り手に止めさせる |
+| E4 | `sender-layer-hint` | 5.5 節。要らない上の層を送り手に止めさせる |
 | E4 | `keyframe-control` | 7 節 |
 | E4 | `active-speaker` | 6 節 |
 | E4 | `sfu-netem-suite` | 12.1 節の試験を CI で回す |
@@ -359,7 +370,7 @@ sequenceDiagram
 - **worker あたりの consumer の上限**：400（mediasoup の目安 500 に余裕を置く）。
 - **音声の絞り込み**：受け手ごとに最大 3 本（上位＋主な話者＋直近 1.5 秒）。下り 150 kbps 未満で 2 本。
 - **キーフレームの間隔**：カメラ 1,000ms、共有 2,000ms。
-- **Node の障害の判定**：心拍 1.5 秒の欠落、またはクライアント 2 人以上の途絶の報告。
+- **Node の障害の判定**：その Node で受けている人の半分を超える人の途絶の報告。心拍の欠落だけでは付け替えない。
 - **予備の Node**：会議ごとに別の AZ の 1 台を決めておく。資源は取らない。
 - **S2 のカスケード**：送り手の Node から受け手の Node へ直接の 1 ホップ。pipe は全部の層を運ぶ。
 - **大きな会議の音声**：100 人を超える会議は、受け手ごとに 3 つの音声の枠（[ADR-0057](../decisions/0057-audio-slots-for-large-meetings.md)。統合の工程で決めた）。

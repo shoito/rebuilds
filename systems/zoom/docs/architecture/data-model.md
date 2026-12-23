@@ -17,14 +17,14 @@
 | [data-model/identity.md](data-model/identity.md) | 組織、ドメイン、認証（Better Auth）、ユーザー、グループ、招待、SSO、設定の階層 | 15 |
 | [data-model/scheduling.md](data-model/scheduling.md) | 会議、会議の番号、繰り返しの例外、招待、代わりの主催者、PMI、カレンダーの連携、冪等のキー | 10 |
 | [data-model/meeting-runtime.md](data-model/meeting-runtime.md) | 開催、参加、Media Node の割り当て、E2EE の資格情報、チャットの保存とファイル、品質の要約 | 8 |
-| [data-model/safety.md](data-model/safety.md) | 退出させた人の ban、報告、全体の端末の ban | 5 |
+| [data-model/safety.md](data-model/safety.md) | 退出させた人の ban、報告、全体の端末の ban、運営による停止 | 6 |
 | [data-model/recording.md](data-model/recording.md) | 録画、区間、成果物、共有、再生の記録、削除の記録、同意、文字起こし、語彙 | 9 |
 | [data-model/platform-api.md](data-model/platform-api.md) | OAuth のアプリ・コード・承認・許可・トークン、Webhook の受け口と配送 | 7 |
 | [data-model/telephony.md](data-model/telephony.md) | 電話番号、通話、ダイヤルアウトの集計（E14、MVP の後） | 3 |
 | [data-model/governance.md](data-model/governance.md) | 利用の集計、レポートの書き出し、監査ログ 3 系統とハッシュの連鎖、outbox、リーガルホールド、サポートの参照の許可、クライアントのバージョン | 11 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 の置き場所、SQS・Firehose、品質の記録、シグナリングのメッセージ、outbox・Webhook の封筒、Actor と Media Node のメモリ、鍵と秘密、端末 | — |
 
-合計 68 表。ER 図は、全体図 1 つ（3 節）と、領域ごとの図 12 個（各ファイルの冒頭）。
+合計 69 表。ER 図は、全体図 1 つ（3 節）と、領域ごとの図 12 個（各ファイルの冒頭）。
 
 ## 2. 規約
 
@@ -119,7 +119,7 @@ CREATE POLICY org_isolation ON app.<t>
 | `app` | API、public-api、Signaling Gateway、Actor Host、Worker | テナントの表を RLS の下で読み書き。`global` の表は許した表だけ（2.4 節）。`BYPASSRLS` なし | ADR-0058 |
 | `number_resolver` | 会議の番号の関数の所有者（NOLOGIN） | `global.meeting_number_index`・`meeting_number_history` の読み書き。`app` はこの 2 表を直接読めず、関数だけを呼べる | ADR-0058、この文書（2026-09-28 に決定） |
 | `tenant_resolver` | 組織をまたぐ `SECURITY DEFINER` 関数の所有者（NOLOGIN） | 下の関数が読む表だけに `TO tenant_resolver USING (true)` のポリシーを持つ。`BYPASSRLS` なし | この文書（2026-09-28 に決定） |
-| `ts_operator` | Trust & Safety の画面、運用者の調べ | `BYPASSRLS`。読み取りと、報告・ban・ユーザーの停止の列の更新だけ。セッションの開始を `platform_audit_events` に残す | ADR-0058、[ADR-0047](../decisions/0047-keys-and-operator-access-to-media.md) |
+| `ts_operator` | Trust & Safety の画面、運用者の調べ | `BYPASSRLS`。読み取りと、報告・ban・運営による停止（`operator_stops`）の書き込みだけ。セッションの開始を `platform_audit_events` に残す | ADR-0058、[ADR-0047](../decisions/0047-keys-and-operator-access-to-media.md) |
 | `audit_exporter` | 監査ログの log-archive への転送 | 監査ログ 3 表の SELECT と、転送済みの印の UPDATE だけ | [ADR-0046](../decisions/0046-audit-logs-and-data-lifecycle.md) |
 | `partition_maint` | パーティションの作成と削除のジョブ | パーティションの CREATE・DETACH・DROP。行の読み書きはしない | この文書 |
 
@@ -137,7 +137,7 @@ CREATE POLICY org_isolation ON app.<t>
 | `resolve_invitation(token_hash)` | `tenant_resolver` | 招待の受諾。`org_id`・`invitation_id` | [accounts-and-admin.md](accounts-and-admin.md) の 3.3 節 |
 | `resolve_recording_share(token_hash)` | `tenant_resolver` | 外への録画の共有のリンク（`/rec/share/<token>`）。`org_id`・`share_id` | [recording-and-transcription.md](recording-and-transcription.md) の 6.2 節 |
 | `resolve_calendar_connection(connection_id)` | `tenant_resolver` | カレンダーの変更の通知の受け口（`/hooks/calendar/{provider}/{connection_id}`）。`org_id` | [scheduling-and-calendar.md](scheduling-and-calendar.md) の 6.3 節 |
-| `scheduler_due_orgs(kind, until)` | `tenant_resolver` | Worker の定期の処理（保持の削除、集計、カレンダーの毎日の取り込み、Webhook の受け口の再確認）で、対象の行がある `org_id` の一覧だけを返す。Worker は組織ごとに文脈を設定して回す | ADR-0058 |
+| `scheduler_due_orgs(kind, until)` | `tenant_resolver` | Worker の定期の処理（保持の削除、集計、カレンダーの毎日の取り込み、Webhook の受け口の再確認、持ち主のいない開催の確認）で、対象の行がある `org_id` の一覧だけを返す。Worker は組織ごとに文脈を設定して回す | ADR-0058 |
 
 ### 2.4 `global` スキーマ（RLS の外）の表とその理由
 
@@ -150,6 +150,7 @@ ADR-0058 の「組織に属さない表」。新しい表を `global` に置く�
 | `oauth_apps`、`oauth_authorization_codes`、`oauth_tokens` | アプリは組織をまたいで公開される。トークンとコードはハッシュで引いてから組織を知る | 読み書き（`identity` と public-api だけ） |
 | `meeting_number_index`、`meeting_number_history` | 参加の API は番号から組織を知る。2 年の再使用の禁止は全体で判定する | なし（2.3.2 節の関数だけ） |
 | `global_device_bans` | Trust & Safety の全体の ban。どの組織の会議にも効く | SELECT（参加の API）。書くのは `ts_operator` |
+| `operator_stops` | 運営による停止。組織そのものにも、組織を移った人にも効く | SELECT。書くのは `ts_operator` |
 | `phone_numbers` | 共用の番号は組織に属さない | SELECT |
 | `e2ee_ca_keys`、`client_releases` | 全体の設定 | SELECT |
 | `platform_audit_events`、`audit_chain_heads` | 運用者の操作は組織をまたぐ。連鎖の先頭は系統ごとに 1 行 | INSERT・SELECT（`audit_chain_heads` は UPDATE も） |
@@ -409,6 +410,7 @@ erDiagram
 | `abuse_report_subjects` | [safety](data-model/safety.md) | app | 同上 |
 | `abuse_report_attachments` | [safety](data-model/safety.md) | app | 同上 |
 | `global_device_bans` | [safety](data-model/safety.md) | global | 同上 |
+| `operator_stops` | [safety](data-model/safety.md) | global | [accounts-and-admin.md](accounts-and-admin.md) の 3.4 節、[meeting-security.md](meeting-security.md) の 6.3 節 |
 | `recordings` | [recording](data-model/recording.md) | app | [recording-and-transcription.md](recording-and-transcription.md) の 4 節 |
 | `recording_segments` | [recording](data-model/recording.md) | app | 同 4.1 節 |
 | `recording_files` | [recording](data-model/recording.md) | app | 同 4.4 節 |
@@ -447,10 +449,10 @@ erDiagram
 | # | 不変条件 | 守り方 | 決めた場所 |
 | --- | --- | --- | --- |
 | I-1 | 1 つの会議（`meetings` の行）に、同時に動く開催は 1 つだけ | `meeting_instances` の部分一意の索引 `UNIQUE (org_id, meeting_id) WHERE ended_at IS NULL`。表を分割しない（2.9 節） | [signaling-and-meetings.md](signaling-and-meetings.md) の 5.1 節、ADR-0034 |
-| I-2 | 古い `epoch` の指示は、Media Node・Gateway・Aurora のどこも変えない | Aurora は 2.10 節の条件つきの更新。Node と Gateway は会議ごとの最大の `epoch`（[stores.md](data-model/stores.md) の 8 節）。PROP-SIG-004 | [ADR-0007](../decisions/0007-meeting-actor-lease-and-epoch.md) |
-| I-3 | 待合室もパスコードもない会議はない | `meetings` の `CHECK (waiting_room OR passcode_hmac IS NOT NULL)`。書き込みは `assertJoinGuard` を通す 1 つのサービス関数に集める。PMI は `CHECK (type <> 'pmi' OR waiting_room)`。PROP-SEC-001・PROP-ADM-002・PROP-API-001・PROP-SCH-004 | [ADR-0031](../decisions/0031-waiting-room-and-passcode-rules.md)、ADR-0034 |
+| I-2 | 古い `epoch` の指示は、Media Node・Gateway・Aurora のどこも変えない | Aurora は 2.10 節の条件つきの更新。Node は会議ごと、Gateway は開催ごとの最大の `epoch`（[stores.md](data-model/stores.md) の 8 節）。同じ `epoch` の中の遅れた指示は、Node が対象ごとの `order` で当てない。PROP-SIG-004・PROP-SFU-004 | [ADR-0007](../decisions/0007-meeting-actor-lease-and-epoch.md) |
+| I-3 | 待合室もパスコードもない会議はない | `meetings` の `CHECK (waiting_room OR passcode_hmac IS NOT NULL)`。書き込みは `assertJoinGuard` を通す 1 つのサービス関数に集める。PMI は `CHECK (type <> 'pmi' OR waiting_room)`。待合室は会議の中でも切れるので、入る時に Actor が、示されたパスコードを今の値と比べる（[meeting-security.md](meeting-security.md) の 3.2 節の 9 行目）。PROP-SEC-001・PROP-SEC-003・PROP-ADM-002・PROP-API-001・PROP-SCH-004 | [ADR-0031](../decisions/0031-waiting-room-and-passcode-rules.md)、ADR-0034 |
 | I-4 | 退出させた人は、主催者が許すまで同じ会議（別の回を含む）に入れない | `meeting_removals` に書けてから `ack` と `you.removed` を送る。Actor は開催の開始と回復で、会議の有効な ban をすべて読む。ban は `meeting_id` に付き、最後の開催から 30 日。PROP-SIG-003・PROP-SEC-002 | [ADR-0032](../decisions/0032-removal-ban-suspend-and-reports.md)、ADR-0007 |
-| I-5 | 失ってはならない変更は、Aurora に書けてから配る | 退出させる（`meeting_removals`）、ロック・待合室の設定（`meeting_instances.locked`・`waiting_room`）、役割（`meeting_participations.role`）、同意（`capture_consents`）、録画の開始（`recordings`）。書けなければ `unavailable` で状態を変えない | ADR-0007、[ADR-0027](../decisions/0027-capture-consent-and-indicators.md) |
+| I-5 | 失ってはならない変更は、Aurora に書けてから配る | 退出させる（`meeting_removals`）、ロック・待合室の設定（`meeting_instances.locked`・`waiting_room`）、役割（`meeting_participations.role`）、同意（`capture_consents`）、録画の開始（`recordings`）、会議の終わり（`meeting_instances.status = ending`）。書けなければ `unavailable` で状態を変えない | ADR-0007、[ADR-0027](../decisions/0027-capture-consent-and-indicators.md) |
 | I-6 | 1 つの開催で、主催者は 0 人か 1 人 | Actor の状態で守る。`meeting_participations` は分割した表なので、部分一意の索引を置けない。PROP-SIG-005 | [signaling-and-meetings.md](signaling-and-meetings.md) の 9 節 |
 | I-7 | 会議の番号は全体で一意。消した番号は最後の開催から 2 年使わない | `meeting_number_index` の主キー、`meetings` の `UNIQUE (meeting_number) WHERE deleted_at IS NULL`、`meeting_number_history.reusable_after`。割り当ては `allocate_meeting_number` だけ | [ADR-0006](../decisions/0006-meeting-id-and-join-url.md) |
 | I-8 | 組織の行は、他の組織の文脈で読めず書けない | FORCE RLS、`org_id` を含む複合外部キー。RLS の試験 | [ADR-0058](../decisions/0058-tenant-tables-with-force-rls.md) |
