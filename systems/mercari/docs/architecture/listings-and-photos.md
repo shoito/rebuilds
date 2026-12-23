@@ -6,7 +6,7 @@
 
 - 購入は `purchaseListing` だけが行い、出品の行の条件つきの更新（`status = 'on_sale' AND version = $expected AND price = $price`）と取引の挿入を同じトランザクションで書く（[ADR-0002](../decisions/0002-transaction-state-machine-and-single-purchase.md)）
 - 出品の見える範囲は `listingVisible(viewer, listing)` の 1 か所で決める（[ADR-0007](../decisions/0007-single-tenant-and-party-visibility.md)）
-- 索引は出品のバージョンを外部のバージョンにする（[ADR-0008](../decisions/0008-search-engine-and-index.md)）
+- 索引は、出品のバージョンに売り手の状態の番号を足して、外部のバージョンにする（[ADR-0008](../decisions/0008-search-engine-and-index.md)、[ADR-0018](../decisions/0018-search-index-layout-and-japanese-analysis.md)）
 - T&S は同期の検査 → 公開 → 非同期の分類器 → 規則 → 人の審査 → 措置の記録の段に分ける。規則だけで効かせてよいのは `hold` と完全な一致の `block` まで（[ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md)）
 - 写真の変換は sharp を汎用の部品として使う（[ADR-0001](../decisions/0001-platform-and-stack.md)）
 

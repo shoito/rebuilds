@@ -14,7 +14,7 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | --- | --- | --- | --- | --- | --- |
 | `listing:{listing_id}:snap` | HASH（`status`、`version`、`price`） | 1 日（事象で上書き） | 出品の写し（購入の前の確かめ） | outbox の消費者・購入のコミットの後に `transactions` が書く。`transactions` が読む | [ADR-0026](../../decisions/0026-hot-listing-purchase-admission.md) |
 | `purchase:{listing_id}` | 文字列（勝った購入の試行の ID） | 15 秒 | 先着の印。`SET NX PX 15000`。取り消しのコミットの後に、値が自分の ID のときだけ消す（Lua） | `transactions` | [ADR-0002](../../decisions/0002-transaction-state-machine-and-single-purchase.md)、ADR-0026 |
-| `vis:{listing_id}` | HASH（`status`、`mod`、`seller_state`、`version`、`sentinel`） | 7 日（事象で上書き） | `listingVisible()` の写し | `search-indexer`（優先）が書く。`search-api`・`notifier-decide`・`alert-digester`・`transactions` が読む | [ADR-0007](../../decisions/0007-single-tenant-and-party-visibility.md) |
+| `vis:{listing_id}` | HASH（`status`、`mod`、`seller_state`、`version`、`sentinel`） | 7 日（事象で上書き） | `listingVisible()` の写し。`version` は検索の文書と同じ番号で、小さい番号では上書きしない | `search-indexer`（優先）が書く。`search-api`・`notifier-decide`・`alert-digester`・`transactions` が読む | [ADR-0007](../../decisions/0007-single-tenant-and-party-visibility.md) |
 | `sess:{token_hash}` | HASH（`user_id`、`device_id`、`strength`、`signed_in_at`、`session_id`） | 15 分 | `sessions` の写し | `identity` が書いて消す。`app-api` が読む | [ADR-0066](../../decisions/0066-sign-in-sessions-and-devices.md) |
 | `sms:rl:phone:{phone_hmac}:{yyyymmdd}`・`sms:rl:ip:{ip_hmac}:{yyyymmddhh}`・`sms:rl:dev:{device_id}:{yyyymmdd}` | 数 | 窓の終わり ＋ 1 時間 | SMS の上限（1 番号 1 日 5、1 IP 1 時間 10、1 端末 1 日 10） | `identity` | この文書 |
 | `rl:{action}:{subject_hash}:{window}` | 数 | 窓 ＋ 1 分 | 速さの上限（検索 1 人 1 分 120、写真 1 人 1 時間 300、通報 1 人 1 日 50、保存した検索の変更 1 人 1 分 10 など） | `app-api` | この文書 |
@@ -34,7 +34,7 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | `psp:cb:{provider}:{method}` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済のサーキットブレーカー（1 分で 20% 超、30 秒止める） | `payments` | この文書（[payments-and-escrow.md](../payments-and-escrow.md) の 6.2 節） |
 
 - Valkey が使えないとき：購入はタスクの中のセマフォ（4）と `lock_timeout` 200ms、セッションは core の読み出しの写し、`vis` は索引の `vis` と core、保存した検索は照合を止めて SQS に溜める、通知の `engagement` は後で再試行（[infrastructure.md](../infrastructure.md) の 7.4 節）。
-- 大阪：平常は空。切り替えで core から作り直す（`sess`、`vis`、`listing:*:snap`、`ss:*`）。
+- 大阪：平常は空。切り替えで core から作り直す（`sess`、`vis`、`listing:*:snap`、`ss:*`）。東京へ戻す時も、東京に残った中身は使わず、空にして作り直す。
 
 ## 2. 写真の配信の URL
 
@@ -102,7 +102,7 @@ outbox の行（[ops.md](ops.md) の 2.1 節）を `relay` が次の JSON にし
 | --- | --- | --- | --- |
 | `media-process` | S3 の `photos-incoming` の作成の通知 | `media-processor` | — |
 | `search-index` | `listing.*`（下を除く）、`reputation.tier_changed`、`catalog.published` | `search-indexer` | 最古の年齢 5 秒で警告 |
-| `search-index-priority` | `listing.status_changed`（措置・売り切れ・停止・削除・取引中）、`moderation.action_applied` | `search-indexer`（優先のタスク） | `vis:*` を先に書く |
+| `search-index-priority` | `listing.status_changed`（措置・売り切れ・停止・削除・取引中）、`account.status_changed`（売り手の全出品を書き直す） | `search-indexer`（優先のタスク） | `vis:*` を先に書く |
 | `saved-search-match` | `listing.published`、`listing.price_dropped` | `saved-search-matcher` | — |
 | `ts-screen` | `listing.published`・`listing.updated`、`photo.ready`、`comment.created`、`rating.published`、`abuse_filter.signal`、`chargeback.opened` | `trust-safety`（非同期の段） | — |
 | `ts-actions` | `moderation.action_applied`・`reversed` | `listings`・`identity`・`messaging`・`ratings`・`ledger`（保留の依頼）・`transactions`（取り消しの依頼）の適用の消費者 | 消費者ごとに別のキュー（`ts-actions-<service>`） |

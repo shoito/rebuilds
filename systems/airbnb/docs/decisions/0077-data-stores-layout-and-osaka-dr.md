@@ -26,10 +26,12 @@ date: 2026-10-10
 - **Aurora**：core（書き込み 1、読み出し 2）、ledger・content・vault（書き込み 1、読み出し 1）。core・ledger・content は I/O-Optimized、vault は標準の保存。PostgreSQL 18、`rds.force_ssl = 1`、自動のバックアップ 35 日、Global Database で大阪へ（二次の読み出し 1）。
 - **ledger の RPO**：主のクラスタに `rds.global_db_rpo = 60`。複製が 60 秒を超えて遅れたら commit を止める。止まった間、予約は進み、仕訳は outbox に溜まる。大阪のパラメーターは既定にする。core・content・vault は上限を置かない。
 - **Valkey**：クラスタモード 2 シャード（S1）。空室の写し、料金の要約、見積もりの写し、セッション、先着の印、速さの上限。失ってよい。大阪は空のクラスタで、切り替えの後に写しを作り直す。
-- **OpenSearch**：1 つのドメイン（データのノード 3、マスター 3）。1 時間ごとのスナップショットを大阪へ。切り替えで戻し、その後の outbox の事象で追いつく。戻す間の検索は「一時的に検索できない」（[search-and-ranking.md](../architecture/search-and-ranking.md) の 9 節）。
+- **OpenSearch**：1 つのドメイン（データのノード 3、マスター 3）。1 時間ごとのスナップショットを大阪へ。切り替えでは、失った範囲が始まる前に取り終えたものから戻し、全リスティングの番号を core と比べて書き直す。戻す間の検索は「一時的に検索できない」（[search-and-ranking.md](../architecture/search-and-ranking.md) の 9 節）。
 - **切り替え**：IC と Ops の責任者が決める。`ops.booking_enabled`・`ops.payouts_enabled`・`ops.ical_import_enabled`・`ops.partner_api_enabled.*` を止める → vault・core・ledger・content を昇格 → ECS と Valkey を広げる → エッジの元を大阪へ → 照合（`stay_claims`、180 日、予約と台帳、直近 15 分の決済の提供者への照会）→ 期限をずらす → 検索 → 予約 → PMS の書き込み → iCal の取り込み → 予約と台帳の照合が 0 になってから送金。
 - **期限**：`deadline-runner` を止め、再開の前に仮押さえ・リクエスト・見積もり・レビューの期限を止めた時間だけ後ろへずらす。`payout_release_at` はずらさない。`dr_events` に記録する。
-- **戻し**：東京へ戻すのは管理された switchover（RPO 0）。
+- **戻し**：東京へ戻すのは管理された switchover（RPO 0）。東京に残った検索の索引と Valkey の写しは使わず、core から作り直す。
+
+> 2026-12-24 の注記：最初の起票は「スナップショットから戻し、その後の outbox の事象で追いつく」だった。切り替えで core が少し前に戻ると、番号は大阪で使い直される。失った変更の文書は番号が大きいので、正しい書き込みを拒む。スナップショットの後に送り終えた事象も、流れ直さない（使い捨てのモデルで確かめた）。
 
 ### 他の案を選ばなかった理由
 

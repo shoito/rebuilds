@@ -325,6 +325,7 @@ sequenceDiagram
 ```
 
 - 措置の記録は content、出品の状態は core にあり、別のクラスタなので 1 つのトランザクションにできない。ADR-0009 のとおり、措置の記録と outbox を 1 つのトランザクションで書き、その後に各サービスの適用の消費者が、自分のクラスタの 1 つのトランザクションで状態の変更・記録・outbox を書く。適用は `moderation_action_id` で冪等。
+- アカウントの措置（`account_suspend` とその解除）は `identity` が適用し、`accounts.status` と `status_version` を同じトランザクションで変えて `account.status_changed` を出す。売り手の出品は、この事象で検索から外れ、また戻る（[search-and-discovery.md](search-and-discovery.md) の 4.4 節）。
 - 状態の変更の行には必ず `moderation_action_id` があり、T&S の理由の状態の変更で行のないものは起きない（PROP-TS-001）。
 - 適用の消費者が 30 秒で適用しなければ警告し、照合（5 分ごと：効いているはずの措置と、出品・アカウントの状態の比べ）で直す。
 

@@ -68,7 +68,7 @@ Aurora Global Database の計画外のフェイルオーバーは、複製の遅
 
 ### 東京へ戻す
 
-- 東京の回復の後、Aurora が東京を二次として加え直し、計画作業として switchover（RPO 0）で戻す。番号が保たれるので、`sync_epoch` も `dr_epoch` も上げない。
+- 東京の回復の後、Aurora が東京を二次として加え直し、計画作業として switchover（RPO 0）で戻す。番号が保たれるので、`sync_epoch` も `dr_epoch` も上げない。東京の Valkey は空にしてから使う（会議室の `booking_seq` は `dr_epoch` で跳ばないので、東京に残った空き時間の写しと番号が重なりうる。2026-12-24 に足した）。
 
 ### 他の案を選ばなかった理由
 

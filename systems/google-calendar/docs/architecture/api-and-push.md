@@ -358,6 +358,7 @@ flowchart LR
   S -->|失敗| B["後退の後に再試行"]
 ```
 
+- **`push:cal:*` の鍵がないことを「経路がない」と読むのは、印 `push:cal:ready`（期限 10 分）がある間だけにする。** 集合は Valkey の写しで、失われることがある。5 分ごとのジョブが、有効な経路を DB から読んで集合に足し、足し終えてから印を付け直す。印がなければ、Relay は全部の変更を振り分けに流し、振り分けが DB で絞る。印がないと、Valkey が空になった後や、大阪に切り替えた後に、どのカレンダーも「経路がない」と読まれ、通知が黙って止まる（2026-12-24 に足した）。
 - 1 つの経路には、送りが高々 1 つだけ待つ。待ちの間に来た変更は、同じ送りにまとまる（本文がないので、まとめても情報を失わない）。
 - 送る直前に経路の行を読み、`last_message_number` を 1 上げて番号を決める（同じトランザクションで送りの記録を書く）。
 - 時間の予算（NFR-012 の p95 30 秒）：Relay 1 秒、振り分け 2 秒、まとめ 1 秒、送り係の待ち 5 秒、相手 10 秒（接続 3 秒・全体 10 秒で切る）、余裕 11 秒。
@@ -408,7 +409,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | reader の遅れ | 書いた直後の読み出しが古い | `X-Read-After`（4.1 節）。差分は読めた最大の `seq` のトークン（[sync-and-caldav.md](sync-and-caldav.md) の 4.2 節） |
 | Writer の一時の停止（フェイルオーバー） | 書き込みが 503 | `Retry-After`。`Idempotency-Key` で安全に再送できる |
-| Valkey が落ちる | レート制限が近似、トークンの写しがない、経路の集合がない | 近似の枠（5 節）。トークンは DB で確かめる。Relay は経路の集合がなければ全カレンダーを振り分けに流し、振り分けが DB で絞る |
+| Valkey が落ちる | レート制限が近似、トークンの写しがない、経路の集合がない | 近似の枠（5 節）。トークンは DB で確かめる。Relay は、集合がそろっている印（7.3 節）がなければ全カレンダーを振り分けに流し、振り分けが DB で絞る |
 | 受け手が遅い・落ちている | 送りが溜まる | 経路ごとに待ちは 1 つ。送り係の同時の数を、受け手のホストごとに 20、テナントごとに 100 に絞る |
 | 振り分けが遅れる | 最初の送りが遅れる | SQS に残る。最初の送りの遅れの p95 を監視 |
 | tzdb の再計算・方針の変更で大量の変更 | 多くの経路が同時に動く | 経路ごとに 1 秒 1 回なので、送りの数は経路の数で抑えられる |
@@ -511,7 +512,7 @@ stateDiagram-v2
 | `org_settings` に足す列 | `oauth_apps_policy`、`oauth_apps_allowlist` | 6.3 |
 | `push_channels` | `(tenant_id, id)`、`app_id`、`user_id`、`client_channel_id`、`resource_type`、`resource_ref`、`address`、`token`、`secret_ciphertext`、`expires_at`、`state`、`last_message_number`、`failing_since`、`created_at`。一意 `(tenant_id, app_id, user_id, client_channel_id)` | 7.1 |
 | `push_deliveries` | `(tenant_id, channel_id, message_number)` を主キーに、`resource_state`、`attempt`、`http_status`、`latency_ms`、`created_on`。日の分割で 7 日 | 7.3 |
-| Valkey の `push:cal:{calendar_id}`・`push:pending:{channel_id}`、`rl:*` | 経路のあるカレンダーの集合、送りの待ち、レート制限のバケット | 5、7.3 |
+| Valkey の `push:cal:{calendar_id}`・`push:cal:ready`・`push:pending:{channel_id}`、`rl:*` | 経路のあるカレンダーの集合と、それがそろっている印、送りの待ち、レート制限のバケット | 5、7.3 |
 
 ## 出典
 

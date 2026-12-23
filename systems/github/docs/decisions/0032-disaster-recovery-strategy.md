@@ -47,7 +47,7 @@ AZ の障害は、[ADR-0003](0003-replicated-git-storage.md) の 3 つの複製�
 - **RTO 4 時間の範囲を、次のように定める。**
   - 4 時間以内：Web・API・DB と、直近 7 日に push か fetch のあったリポジトリ（約 20%）の読み書き。
   - 24 時間以内：残りのリポジトリ。アクセスされたものから先に戻し、それまでは「復元中」を返す。
-  - 落とすもの：Actions（東京の回復を待つか、別の計画作業で大阪に作る）、コード検索（作り直す）。
+  - 落とすもの：Actions（東京の回復を待つか、別の計画作業で大阪に作る）、検索（コードの索引も、Issue・Pull Request の索引も作り直す。2026-12-24 に、後の 1 つを書き足した）。
   - **この範囲を NFR-009 の定義とする**（2026-09-26 に既定案で決め、2026-09-28 に確定した。[architecture/README.md](../architecture/README.md) の 3 節、[architecture/design-log.md](../architecture/design-log.md)）。S1 から 2 を採る案（大阪にストレージのノードを 14 台前後常に置くので、月に数万ドル増える。[infrastructure.md](../architecture/infrastructure.md) の 9 節）は採らない。
 - **DB と Git の食い違い。** 切り替えの後、DB（RPO 1 秒未満）が Git（RPO 最大 15 分）にないコミットを指しうる。Git を正として DB の写しを作り直し（ADR-0005）、push の Event の記録から失った push を列挙して、利用者に再 push を頼む。合意の表（`repository_checksums`）も復元した ref に合わせ、失ったマージの PR は `open` に戻す（2026-12-23 に追加。合わせないと、どの複製も DB のチェックサムと一致せず、読めない。手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 6）。
 - 2 は、RTO を短くできるが、S1 で大阪に 14 台前後のストレージのノードを常に置くことになる。S2 で、活発なリポジトリだけを対象に採る（[infrastructure.md](../architecture/infrastructure.md) の 5.2 節）。

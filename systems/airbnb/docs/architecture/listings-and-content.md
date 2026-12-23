@@ -137,7 +137,7 @@ stateDiagram-v2
 | `listing_version` | 改訂の入れ替え、チェックインの時刻、即時予約、キャンセルポリシー | 見積もりの確かめ（[ADR-0037](../decisions/0037-quote-binding-and-idempotency.md)。違えば 409 `quote_expired`） |
 | `pricing_version` | 料金の規則・季節の規則・日付の上書きの変化 | 料金の写しと見積もりの記録。見積もりを無効にしない（[ADR-0037](../decisions/0037-quote-binding-and-idempotency.md)、[pricing-and-fees.md](pricing-and-fees.md) の 4.1 節） |
 | `calendar_version` | `stay_claims`・カレンダーの設定の変化 | 空室の写し（[ADR-0003](../decisions/0003-search-for-date-range-availability.md)） |
-| `search_version` | 上のどれかが上がる時と、状態・順位の材料の変化 | 検索の文書の外部のバージョン（[search-and-ranking.md](search-and-ranking.md) の 4.2 節） |
+| `search_version` | 上のどれかが上がる時と、状態・順位の材料の変化、ホストのアカウントの停止と解除、届出の状態の変化（そのホスト・その届出の全リスティング） | 検索の文書の外部のバージョン（[search-and-ranking.md](search-and-ranking.md) の 4.2 節） |
 
 - 4 つとも core の `listings` の列（`pricing_version` は `pricing_rules` の列）で、変化と同じトランザクションで上げる。
 
@@ -288,7 +288,7 @@ sequenceDiagram
 | 11 | 状態が `listed` | `visible` |
 
 - 見張りのリスティングは索引に入れるが、検索の結果を返す前に、見張りの利用者の外の閲覧者には行 3a で落とす。
-- 検索の索引には、行 3〜9 で `hidden` になるリスティングを入れない（`listing.state_changed`・措置・届出の変化の事象で消す）。行 4（ブロック）は閲覧者ごとなので、検索の結果を返す前に閲覧者のブロックの一覧で落とす（[search-and-ranking.md](search-and-ranking.md) の 5.4 節）。
+- 行 3・6・7・8・10 に当たるリスティングは、検索の索引では、出さない印だけの文書にする（`listing.state_changed` と届出の変化の事象で書く。[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。行 4（ブロック）は閲覧者ごとなので、検索の結果を返す前に閲覧者のブロックの一覧で落とす（同 5.4 節）。行 9 も閲覧者ごとだが、制限の表をまだ決めていない（[open-decisions.md](../../../../docs/open-decisions.md) の DOC-331）。
 - 行 8 は、届出の失効から検索の結果に出なくなるまで p99 60 秒（NFR-006）。
 
 ## 9. 表示の規則（枠組み。法務の確認待ち L1・L7・L13）

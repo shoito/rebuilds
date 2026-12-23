@@ -20,11 +20,12 @@
 | `cwlat:<calendar_id>` | 数 | 30 秒 | 直近 10 秒のロックの待ちの p99 | `packages/writer` | 同上 |
 | `rl:app_user:<client_id>:<user_id>`、`rl:app_tenant:<client_id>:<tenant_id>`、`rl:user_write:<user_id>`、`rl:tenant:<tenant_id>` | トークンバケット | — | 公開 API のレート制限（1 分 600・10,000・120・30,000） | `api` | [api-and-push.md](../api-and-push.md) の 5 節（名前はこの文書） |
 | `rl:ip:<用途>:<ip>` | 数 | 1 分〜1 時間 | 予約ページの枠（1 分 60）、ログインの失敗、ICS の公開（アドレスごとは `rl:ics:<token_hash>`） | `booking`・`auth`・`api` | 各領域（名前はこの文書） |
-| `cred:<sha256(token)>` | 文字列（JSON） | 60 秒 | OAuth のトークン・アプリ用のパスワードの照合の結果 `{tenant_id, account_id, user_id, scopes, kind}` | `api`・`caldav` | [ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)（名前はこの文書） |
-| `revoked:session:<session_id>`、`revoked:account:<account_id>` | 文字列 | 30 日 | 取り消し・停止の一覧 | `auth` → 全サービス | [accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節（名前はこの文書） |
+| `cred:<sha256(token)>` | 文字列（JSON） | 60 秒 | セッション・OAuth のトークン・アプリ用のパスワードの照合の結果 `{tenant_id, account_id, user_id, scopes, kind}` | `api`・`caldav` | [ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)（名前はこの文書） |
+| `revoked:session:<session_id>`、`revoked:account:<account_id>` | 文字列 | 30 日 | 取り消し・停止の一覧。早く効かせるためのもので、正本は資格の行 | `auth` → 全サービス | [accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節（名前はこの文書） |
 | `revoked` | pub/sub | — | `{session_id}` か `{account_id}`（`realtime` は 5 秒以内に切る） | `auth` → `realtime` | 同上 |
 | `cdf:ap:<app_password_id>`、`cdf:ipacct:<ip_or_/64>:<account_id>`、`cdf:ip:<ip_or_/64>` | 数 | 10 分（超えたら 15 分の止め） | CalDAV の認証の失敗の数 | `caldav` | [sync-and-caldav.md](../sync-and-caldav.md) の 6.7 節（名前はこの文書） |
 | `push:cal:<calendar_id>` | 集合 | — | 経路のあるカレンダー（その経路の ID） | `api` が作る、Relay が読む | [api-and-push.md](../api-and-push.md) の 7.3 節 |
+| `push:cal:ready` | 文字列 | 10 分 | 上の集合が、DB の有効な経路を全部入れ終えている印。5 分ごとに、入れ直してから付ける | ジョブが書く、Relay が読む | 同上 |
 | `push:pending:<channel_id>` | 文字列 | 1 時間 | 送りの待ち（1 つの経路に高々 1 つ） | `push-sender` | 同上 |
 | `imipq:user:<user_id>`、`imipq:tenant:<tenant_id>`、`imipq:pair:<event_object_id>:<recipient_hash>` | 時刻の窓つきの数 | 24 時間・1 時間 | iMIP の送信の上限の数え | `itip-delivery` | [invitations-and-itip.md](../invitations-and-itip.md) の 11.2 節（名前はこの文書） |
 | `nmerge:<user_id>:<event_object_id>` | 文字列（JSON） | 2 分 | 通知のまとめの待ち（変わった項目の群） | notifier | [reminders-and-notifications.md](../reminders-and-notifications.md) の 8 節（名前はこの文書） |

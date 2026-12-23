@@ -99,7 +99,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 
 ### 4.1 `listings_v<n>`（別名 `listings`）
 
-文書はリスティングごとに 1 つ、ID は `listing_id`。`version_type=external_gte`、`version=search_version` で書く。`listingVisible()` の行 3〜9 で `hidden` の件は入れない。正確な位置を入れない。
+文書はリスティングごとに 1 つ、ID は `listing_id`。`version_type=external_gte`、`version=search_version` で書く。検索に出さない件（`listingVisible()` の行 3・6・7・8・10）は、`search_version` と `hidden: true` だけの文書にし、1 日後に消す（[search-and-ranking.md](../search-and-ranking.md) の 4.4 節）。正確な位置を入れない。
 
 ```json
 {
@@ -107,6 +107,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
     "dynamic": "strict",
     "properties": {
       "search_version":   { "type": "long" },
+      "hidden":           { "type": "boolean" },
       "calendar_version": { "type": "long" },
       "approx_point":     { "type": "geo_point" },
       "municipality_code":{ "type": "keyword" },
@@ -218,7 +219,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | `booking-events` | 標準 | `payment.succeeded`・`payment.failed`・`payment.action_required` | `booking` | 予約・変更・損害の請求の遷移の関数に渡す。重なっても、順番が入れ替わっても、決定表が同じ結果にする |
 | `payments-events` | 標準 | `ledger.refund_due`、`reservation.payment_unapplied` | `payments` | 返金の依頼。冪等キーは決着の番号ごと・試行ごと |
 | `search-index` | 標準 | `listing.*`、`listing.calendar_changed`、料金、順位の材料 | `search-indexer` | 500ms まとめて書く |
-| `search-index-priority` | 標準 | `listing.state_changed`、措置、届出の失効 | `search-indexer` | `hidden` を p99 60 秒で消す |
+| `search-index-priority` | 標準 | `listing.state_changed`（ホストの停止と解除、届出の変化では、対象の全リスティングに 1 つずつ） | `search-indexer` | 出さない件に p99 60 秒で印を付ける |
 | `availability-cache` | 標準 | `listing.calendar_changed`、料金 | `availability-cache-writer` | |
 | `ical-fetch` | 標準 | `ical-scheduler` | `ical-fetcher`（`untrusted-egress`） | 本文にアドレスの暗号文（D-30） |
 | `ical-apply.fifo` | FIFO（グループ = `listing_id`） | `ical-fetcher` | `ical-sync` | 泊の区間と予定の鍵のハッシュ |

@@ -241,7 +241,7 @@ sequenceDiagram
 - **RPO 1 分**：Aurora Global Database の複製の遅れ（通常 1 秒未満。`AuroraGlobalDBRPOLag` 10 秒が 5 分で呼び出し。[runbooks/](../runbooks/README.md) の 4 節）。
 - **RTO 1 時間**：昇格（数分）、ECS の拡大（S1 で数百のタスク。Fargate の大阪で起こせる量は**未検証**。半年ごとの DR の訓練で測る）、OpenSearch の作り直しを待たない。
 - **決済の後始末**：東京の最後の 1 分に決済が済み、注文の行が大阪に届いていないチェックアウトは、照合の処理（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）が提供者の照会で見つけ、決定表で注文を作るか返金する。試行の行も届いていないものは、提供者の日次の突き合わせ（`payment-reconciliation-daily`）で見つけ、試行の行を作り直して返金する（[payments-integration.md](payments-integration.md) の 10 節）。
-- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover）で行う。
+- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover）で行う。東京に残った OpenSearch の索引は使わず、空から作り直す（[disaster-recovery.md](../runbooks/disaster-recovery.md)）。
 
 ## 8. 段階を上げる基準
 

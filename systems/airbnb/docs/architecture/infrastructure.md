@@ -302,7 +302,7 @@ sequenceDiagram
     WF->>OS: vault・core・ledger・content の二次を昇格（管理されたフェイルオーバー、並行）
     WF->>OS: ECS を広げる（identity・app-api・availability・booking → 他 → Worker）、Valkey を広げ、空室の写しを作り直す
     WF->>E: 元を大阪の ALB へ
-    WF->>OS: OpenSearch のドメインを作り、スナップショットから戻し、その後の outbox の事象で追いつく（並行）
+    WF->>OS: OpenSearch のドメインを作り、失った範囲の前のスナップショットから戻し、全件の番号を core と比べて書き直す（並行）
     WF->>OS: 照合：stay_claims、180 日、予約と台帳、直近 15 分の決済の試行の提供者への照会
     WF->>WF: 期限を止めた時間だけ後ろへずらす（payout_release_at を除く）
     WF->>WF: 検索 → 予約 → PMS の書き込み → iCal の取り込みを開ける
@@ -314,7 +314,7 @@ sequenceDiagram
 - **検索の落ちた形**：OpenSearch を戻す間、検索の画面は「一時的に検索できない」を出し、予約・リスティングの閲覧・PMS は止めない（[search-and-ranking.md](search-and-ranking.md) の 9 節の OpenSearch の全体の停止と同じ扱い）。戻す時間が RTO を超えるなら、core の読み出しの写しの PostGIS で地図の範囲と人数だけの検索を出す案を、DR の訓練の結果で search-and-ranking の領域と決める（13 節の持ち越し）。
 - **期限**：切り替えの間、`deadline-runner` は止める。再開の前に、仮押さえ・リクエスト・見積もり・レビューの期限を止めた時間だけ後ろへずらす（利用者の責任でない期限切れを作らない）。`payout_release_at` はずらさない（下限の時刻なので、遅れて release するだけでよい）。止めた時刻と戻した時刻は `dr_events` に書く。期限の扱いの細部は [booking-and-holds.md](booking-and-holds.md) と合意する。
 - **熱い日付と二重の予約**：切り替えで失った core の commit（最大で複製の遅れの分）の中に予約があれば、提供者の照会で決済の成功が見つかったのに予約がない予約は、運用の待ち行列で返金か再作成（`reserveStay` を通す。排他の制約が二重を拒む）を判断する。
-- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。
+- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。東京に残った検索の索引と Valkey の写しは使わず、core から作り直す。
 
 ### 7.4 部品の障害
 

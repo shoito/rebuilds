@@ -199,7 +199,7 @@ sequenceDiagram
 - **失った範囲の外への副作用**（iMIP の `SEQUENCE` の余白、リマインダーの重複、通知、外部からの iMIP の受信、送信の上限の数）の扱いは ADR-0044 の表。
 - **tzdb のバージョン**：大阪の AppConfig の `tzdata.active_version` が東京と同じことを、6.5 節の確認に入れる。違えば切り替えの前に合わせる。
 - **Web Push**：VAPID の鍵は Secrets Manager の大阪のレプリカで同じものを使う。購読はそのまま使える。
-- **東京へ戻す**：計画作業として switchover（RPO 0）で戻す。番号が保たれるので、`sync_epoch` も `dr_epoch` も上げない。
+- **東京へ戻す**：計画作業として switchover（RPO 0）で戻す。番号が保たれるので、`sync_epoch` も `dr_epoch` も上げない。東京の Valkey は、空にしてから使う。
 
 ### 6.4 論理的な破損と、テナントの戻し
 

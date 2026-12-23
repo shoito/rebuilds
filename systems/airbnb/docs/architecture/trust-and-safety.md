@@ -163,7 +163,7 @@ flowchart TD
 | `account_restrict`（予約・公開・メッセージの一部を止める） | アカウント | 人の審査の後 | 異議 |
 | `account_suspend` | アカウント | 人の審査の後 | 異議 |
 
-- 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions`（対象、種類、根拠：規則のバージョン・点・審査の判定・基準のコード、審査員、期限）を書いた後に、対象の持ち主のサービスの関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ。
+- 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions`（対象、種類、根拠：規則のバージョン・点・審査の判定・基準のコード、審査員、期限）を書いた後に、対象の持ち主のサービスの関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ。`account_suspend` とその取り消しでホストのアカウントの状態を変えるトランザクションは、そのホストの全リスティングの `search_version` も上げる（[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。
 - 本人に措置と理由の種類を知らせ（[messaging.md](messaging.md) の 9.1 節の `ts.action_notice`）、異議の操作を出す。
 - 異議は、元の判定と別の審査員が 72 時間以内に判定する。認容なら措置を取り消す措置（`revert`）を書いて戻す。
 

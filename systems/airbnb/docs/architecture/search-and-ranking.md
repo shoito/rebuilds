@@ -55,7 +55,7 @@
 ### 4.1 置き場所と形
 
 - **ドメイン**：東京の 3 AZ。リスティングの索引、地名の索引（[location-and-geo.md](location-and-geo.md) の 6 節）、写真のハッシュの索引（[listings-and-content.md](listings-and-content.md) の 6.3 節）を同じドメインに置く。
-- **索引**：`listings_v<スキーマの番号>` と別名 `listings`。文書はリスティングごとに 1 つ、ID は `listing_id`。`listingVisible()` の行 3〜9 で `hidden` の件は入れない。
+- **索引**：`listings_v<スキーマの番号>` と別名 `listings`。文書はリスティングごとに 1 つ、ID は `listing_id`。検索に出さない件（`listingVisible()` の行 3・6・7・8・10）は、`search_version` と `hidden: true` だけの文書にする（4.4 節）。
 - **大きさの見込み（S1）**：文書あたり 12 KB（5 言語の文、`stay_ranges` 最大 200 区間、価格の帯 25 か月）で 10 万件 1.2 GB。主シャード 2、写し 2（3 AZ に 1 つずつ）。検索の量（500 件/秒）を 3 つの写しで分ける。
 - **S2**：地域ごとの索引（日本、アジアの他の国）に分け、別名で束ねる（[ADR-0003](../decisions/0003-search-for-date-range-availability.md)）。
 
@@ -64,6 +64,7 @@
 | 欄 | 型 | 中身 |
 | --- | --- | --- |
 | `search_version` | 数 | 外部のバージョン（4.4 節） |
+| `hidden` | bool | 検索に出さない印。問い合わせはいつも `hidden: true` を除く（4.4 節） |
 | `calendar_version` | 数 | 写しとの古さの比べに使う |
 | `approx_point` | `geo_point` | ずらした位置 |
 | `municipality_code` | keyword | 自治体 |
@@ -131,16 +132,16 @@ flowchart LR
     acw --> vk[("Valkey<br/>avail・prc の写し")]
 ```
 
-- `search-indexer` は事象の中身を信じず、`listing_id` で core（書き込みの主）を読み、文書の全体を作って `version_type=external_gte`、`version=search_version` で書く。重複と順序の入れ替えは、バージョンで古い書き込みが捨てられることで吸収する。
-- `search_version` は、リスティング・改訂・状態・`stay_claims`・カレンダーの設定・料金の規則・順位の材料のどれかが変わるトランザクションで 1 上げる（[listings-and-content.md](listings-and-content.md) の 4.4 節）。[ADR-0003](../decisions/0003-search-for-date-range-availability.md) の「`calendar_version` を外部のバージョンにする」を、内容の変化も含む数に広げた。
-- 状態の変化・措置・届出の失効は `search-index-priority` で先に流す（`hidden` になった件を p99 60 秒で消す）。消すのも `external_gte` の削除で行う。
+- `search-indexer` は事象の中身を信じず、`listing_id` で core（書き込みの主）を読み、文書の全体を作って `version_type=external_gte`、`version=search_version` で書く。重複と順序の入れ替えは、バージョンで古い書き込みが捨てられることで吸収する。番号と中身は、1 つの写し（`REPEATABLE READ` のトランザクション）で読む。
+- `search_version` は、リスティング・改訂・状態・`stay_claims`・カレンダーの設定・料金の規則・順位の材料のどれかが変わるトランザクションで 1 上げる（[listings-and-content.md](listings-and-content.md) の 4.4 節）。**検索に出してよいかを決める値も同じ。** ホストのアカウントの停止と解除、届出の状態の変化は、同じトランザクションで、対象の全リスティングの `search_version` を `listing_id` の順に 1 上げ、リスティングごとに `listing.state_changed` を出す。上げないと、変化の前に読んだ文書が、同じ番号で後から届いて上書きし、出してはいけない件が検索に戻る（2026-12-24 に足した）。[ADR-0003](../decisions/0003-search-for-date-range-availability.md) の「`calendar_version` を外部のバージョンにする」を、内容の変化も含む数に広げた。
+- 状態の変化・措置・届出の失効は `search-index-priority` で先に流す（出さない件を p99 60 秒で検索から外す）。**文書は消さず、`hidden: true` だけの文書を、同じ番号の決まりで書く。** OpenSearch が消した文書の番号を覚えているのは 60 秒だけで（`index.gc_deletes`。[Delete document](https://docs.opensearch.org/latest/api-reference/document-apis/delete-document/)、2026-12-24 に確認）、それより遅れて届いた書き込みで、消した文書が戻るからである。印だけの文書は 1 日後に消す。
 - 同じリスティングの事象が 1 秒に何度も来たら（一括のブロック）、`search-indexer` は 500ms まとめてから 1 回書く。
 
 ### 4.5 日次の更新と照合
 
 - 毎日、物件の現地の 0 時 5 分の後に、その日のタイムゾーンのリスティングの `stay_ranges` の下の端を今日に進める（文書を作り直す）。遅れても、ステージ 2 の締め切りと予約できる期間の判定で落ちるので、正しさに影響しない（[ADR-0003](../decisions/0003-search-for-date-range-availability.md)）。
 - 同じ処理で `month_runs` と `price_bands` の窓を 1 日進める。
-- 照合：毎日、全リスティングの 1/7 について、DB から作った文書と索引の `search_version`・`stay_ranges` を比べ、違えば作り直す（取りこぼしの率の計測を兼ねる。8 節）。
+- 照合：毎日、全リスティングの 1/7 について、DB から作った文書と索引の `search_version`・`hidden`・`stay_ranges` を比べ、違えば作り直す（取りこぼしの率の計測を兼ねる。8 節）。出さない件は、文書がなくても一致とする。
 
 ## 5. 検索（2 段）
 
@@ -162,7 +163,7 @@ flowchart LR
 ```json
 {
   "size": 300,
-  "query": { "bool": { "filter": [
+  "query": { "bool": { "must_not": [ { "term": { "hidden": true } } ], "filter": [
     { "geo_bounding_box": { "approx_point": { "top_left": "…", "bottom_right": "…" } } },
     { "range": { "stay_ranges": { "gte": "2026-12-30", "lte": "2027-01-02", "relation": "contains" } } },
     { "range": { "max_guests": { "gte": 4 } } },
@@ -410,7 +411,7 @@ L = 1（閲覧者の表示の言語の原文がある）、0（ない）
 | PROP-SRCH-001 | 任意のリスティングの集まり（`stay_claims`、規則、料金）と検索の条件で、ステージ 2 を通った件はすべて `search-ref`（全件に `checkStayRules` と `price-ref` を素直に当てる）でも泊まれて価格の範囲に入る。`search-ref` で泊まれる件のうちステージ 1 の上限の中の件は、ステージ 2 で落ちない（[quality.md](../quality.md) の 2.2.1 節 E） |
 | PROP-SRCH-002 | 任意の `stay_claims`・準備の日・予約できる期間・今日と、泊数が `min_nights_floor` 以上の任意の滞在 `[ci, co)` で、滞在が `stay_ranges` のどれかに `contains` で含まれる ⇔ その `block_span` がどの有効な行とも重ならず、`today ≤ ci` かつ `co ≤ 窓の終わり`（4.3 節。区間の数が 200 以下の場合） |
 | PROP-SRCH-003 | 写しのビット列から判定した空きは、DB の `stay_claims` から判定した空きと一致する（同じ `calendar_version` で） |
-| PROP-SRCH-004 | 予約・ブロック・取り込み・設定の事象を重複と順序の入れ替えで流し、仮想の時計で 60 秒の後に、索引と写しが DB から作った値と一致する。古いバージョンの書き込みは捨てられる |
+| PROP-SRCH-004 | 予約・ブロック・取り込み・設定・措置・ホストの停止と解除・届出の変化の事象を、重複と順序の入れ替えで流す。文書を読んでから書くまでに 60 秒より長く遅れるものも入れる。すべて届いた 60 秒の後（仮想の時計）に、索引と写しが DB から作った値と一致し、出してはいけない件が検索に出ない |
 | PROP-SRCH-005 | Valkey を止めたとき、ステージ 2 の結果は写しのあるときと同じ |
 | PROP-SRCH-006 | 日付を決めない検索で選ばれた日程は、指定（週末・N 泊・月）に合い、`search-ref` で泊まれ、集めた候補の中で総額が最小（同じなら最も早い） |
 | PROP-SRCH-007 | `rank_v1` は Q・C・H・D・P について単調に増え、苦情の数について単調に減る。同じ点は `listing_id` で決まる。並べ替えは結果の集合を変えない |

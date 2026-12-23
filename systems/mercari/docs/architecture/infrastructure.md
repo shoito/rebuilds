@@ -220,7 +220,7 @@ sequenceDiagram
     WF->>OS: ledger・core・content の二次を昇格（管理されたフェイルオーバー、並行）
     WF->>OS: ECS を広げる（identity・app-api・transactions → 他のサービス → Worker）、Valkey を広げる
     WF->>E: 元を大阪の ALB へ
-    WF->>OS: OpenSearch のドメインを作り、スナップショットから戻す（並行。数時間）
+    WF->>OS: OpenSearch のドメインを作り、失った範囲の前のスナップショットから戻し、全件を core と比べて書き直す（並行。数時間）
     WF->>OS: 照合：出品と取引、取引と台帳、直近 10 分の支払いの試行の提供者への照会、配送の照会
     WF->>OS: 失った購入のお金：提供者の一覧と台帳を core と比べ、返す・閉じる・書き直す
     WF->>OS: 失った配送の受け付け：運送会社に聞き、行を書き直す
@@ -233,7 +233,7 @@ sequenceDiagram
 - **検索の落ちた形**：OpenSearch を戻す間、検索は core の読み出しの写しからの「カテゴリの新着」だけを返す（[search-and-discovery.md](search-and-discovery.md) と合意する）。保存した検索の照合は OpenSearch を使わないので続く。
 - **失った購入と振込のお金**：core と台帳は別々の時刻まで戻り、提供者と銀行は戻らない。core の最後の数秒の購入は、取引も支払いの試行も失うが、提供者の支払いと台帳の預かりは残る。台帳だけが預かりを失うこともある。購入を開ける前に、提供者の一覧（`listPayments`）と台帳を core と比べ、片付ける（[disaster-recovery.md](../runbooks/disaster-recovery.md) の 7）。片付けずに開けると、同じ品を別の人が買え、払った買い手のお金は、翌日の照合で人が見つけるまで残る。振込は、失った時刻の範囲の銀行の明細がそろうまで開けない。配送の受け付けの行も同じで、失った行は運送会社に聞いて書き直す。書き直さないと、売り手が渡した荷物の通知に合う行がなく、代金が買い手に返金されうる。
 - **期限**：切り替えの間、`deadline-runner` は止めたままにする。再開の前に、終わっていない取引の生きている期限を、止まった時間だけ後ろへずらす（利用者の責任でない期限切れを作らない。統合の工程で採った。[transactions-and-state-machine.md](transactions-and-state-machine.md) の 7.3 節、[ADR-0025](../decisions/0025-transaction-decision-table-and-deadline-pause.md) の注記）。止めた時刻と戻した時刻は `dr_events` に書く。
-- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。
+- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。東京に残った検索の索引と Valkey の中身は使わず、core から作り直す。
 
 ### 7.4 部品の障害
 

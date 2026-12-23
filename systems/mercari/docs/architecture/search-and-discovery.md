@@ -13,7 +13,7 @@
 
 | ADR | 決定 |
 | --- | --- |
-| [0018](../decisions/0018-search-index-layout-and-japanese-analysis.md) | 索引 `listings_v<n>`（別名 `listings`）は S1 で主シャード 8・写し 1。題名は Sudachi の C の単位の欄・B の単位の子の欄・2-gram の子の欄を持ち、2-gram の欄だけひらがなをカタカナに揃える。ブランドは別名を展開した `brand_text` で持つ。書き込みは `version_type=external_gte` と出品の `version`。売れた品は 365 日で消す。一致の定義 `match_v1`（語は全部の欄をまたいで全部を含む、または題名の 2-gram の 75%）を検索と保存した検索で共有する |
+| [0018](../decisions/0018-search-index-layout-and-japanese-analysis.md) | 索引 `listings_v<n>`（別名 `listings`）は S1 で主シャード 8・写し 1。題名は Sudachi の C の単位の欄・B の単位の子の欄・2-gram の子の欄を持ち、2-gram の欄だけひらがなをカタカナに揃える。ブランドは別名を展開した `brand_text` で持つ。書き込みは `version_type=external_gte` と、出品と売り手の状態の番号の和。売れた品は 365 日で消す。一致の定義 `match_v1`（語は全部の欄をまたいで全部を含む、または題名の 2-gram の 75%）を検索と保存した検索で共有する |
 | [0019](../decisions/0019-ranking-formula-v1.md) | 「おすすめ順」は `ranking_v1`：BM25 の点 × 新しさ（半減 72 時間、下限 0.5）× いいね（1 + 0.15·ln(1+いいね)、いいね 1,000 で頭打ち）× 売り手の段（0.8〜1.05）× 写真の質（0.9〜1.0）。上位 1,000 件だけを式で並べ直す。同じ点は出品の ID の降順。式はバージョンで出し、フラグで切り替えない |
 | [0020](../decisions/0020-likes-history-and-rule-recommendations.md) | いいねは content の本人の表と、出品のいいねの数の 10 秒ごとのまとめた加算で持つ。閲覧の履歴は 1 人 200 件・90 日で、使わない設定を持つ。おすすめは閲覧・いいねのカテゴリ × ブランドの新着、保存した検索の新着、カテゴリの人気の 3 つの候補を、決めた式で並べ、1 売り手 3 件までにする |
 
@@ -66,7 +66,7 @@
 | `listing_id` | keyword | ID、同じ点の並べ |
 | `seller_id` | keyword | ブロックの除外、1 売り手の上限 |
 | `status` | keyword（`on_sale`・`trading`・`sold`） | 既定は `on_sale` |
-| `vis` | keyword（`ok`・`hidden`） | 見える範囲の写し（`listingVisible()` の文脈に依らない部分：出品の措置、売り手の停止・退会）。`hidden` は索引から消すまでの間の印 |
+| `vis` | keyword（`ok`・`hidden`） | 見える範囲の写し（`listingVisible()` の文脈に依らない部分：出品の措置、売り手の停止・退会）。`hidden` の文書は、すぐに消さず、1 日後に消す。OpenSearch が消した文書の番号を覚えているのは 60 秒だけで（`index.gc_deletes`。[Delete document](https://docs.opensearch.org/latest/api-reference/document-apis/delete-document/)、2026-12-24 に確認）、それより遅れて届いた書き込みで戻るからである |
 | `mod_flags` | keyword の配列 | 措置の要約（価格の提案の標本から除く） |
 | `title` | text（`ja_c`）＋子の欄 `title.b`（`ja_b`）、`title.bigram`（`ja_bigram`） | 検索 |
 | `description` | text（`ja_c`） | 検索（低い重み） |
@@ -83,7 +83,7 @@
 | `seller_tier` | keyword（`new`・`standard`・`trusted`・`low`） | 順位（[ratings-and-reputation.md](ratings-and-reputation.md) の 5 節） |
 | `photo_quality` | half_float | 順位 |
 | `thumb` | keyword（索引しない） | 結果の表示の写真の ID |
-| `version` | long | 外部のバージョン |
+| `version` | long | 外部のバージョン。`listings.version` と、売り手の `accounts.status_version` の和（4.4 節） |
 
 - `description` は 1,000 文字までなので全文を入れる。`_source` は `description` を除いて持つ（結果の表示に説明は使わない。大きさを減らす）。
 
@@ -110,21 +110,23 @@ brand_norm  : normalizeBrandText と同じ規則（ICU と自前の対応表で�
 
 ```mermaid
 flowchart LR
-    core[("Aurora core<br/>listings、outbox")] --> relay["relay"] --> sns["SNS listing.*"]
+    core[("Aurora core<br/>listings、outbox")] --> relay["relay"] --> sns["SNS listing.*、account.status_changed"]
     sns --> qn["SQS search-index"]
     sns --> qp["SQS search-index-priority<br/>（措置・売り切れ・停止・削除・取引中）"]
     qn --> idx["search-indexer"]
     qp --> idxp["search-indexer（優先、別のタスク）"]
-    idx --> rd["core の読み出しの写しで出品を読む<br/>（version が事象より古ければ書き込み側で読む）"]
+    idx --> rd["core の読み出しの写しで、出品と売り手の状態を読む<br/>（番号が事象より古ければ書き込み側で読む）"]
     idxp --> rd
-    rd --> bulk["_bulk（0.5 秒か 200 件でまとめる）<br/>version_type=external_gte、version"]
+    rd --> bulk["_bulk（0.5 秒か 200 件でまとめる）<br/>version_type=external_gte、出品と売り手の番号の和"]
     bulk --> os[("OpenSearch listings")]
     idxp --> vk[("Valkey vis:{listing_id}<br/>（listingVisible の写し）")]
 ```
 
 - `search-indexer` は事象の中身を使わず、出品を読み直して文書を作る。事象が欠けても、次の事象で正しい形になる。
+- **文書の番号は、`listings.version` と、売り手の `accounts.status_version` の和にする**（1 つの写しで読む）。売り手の停止は、出品の `version` を上げない。出品の `version` だけで書くと、停止の前に読んだ文書が、同じ番号で後から届いて上書きし、停止した売り手の出品が検索に戻る。どちらの番号も減らないので、和は、どちらかが変わるたびに大きくなる（2026-12-24 に改めた）。
+- 売り手の状態の変化は、core の `account.status_changed` で受け、その売り手の全出品を書き直す。content の `moderation.action_applied` では始めない。措置が core に効く前に届くことがあり、停止の前の状態を読んでしまう。
 - `external_gte` にする理由：いいねの数の更新（7.1 節）で、同じ `version` の文書を書き直したい。`version` が小さい古い事象は拒まれる。同じ `version` の書き直しは、中身が同じか、いいねの数だけ新しい。
-- 措置・売り切れ・停止・削除は、優先の待ち行列で流し、`vis:{listing_id}` を先に書き、その後に索引を書く。検索の結果は返す前に `vis` を見るので、索引の反映を待たずに消える（5.4 節）。
+- 措置・売り切れ・停止・削除は、優先の待ち行列で流し、`vis:{listing_id}` を先に書き、その後に索引を書く。`vis` には文書と同じ番号を持たせ、今の値より小さい番号では書かない（Lua で比べる）。検索の結果は返す前に `vis` を見るので、索引の反映を待たずに消える（5.4 節）。
 - `refresh_interval` は 1 秒。
 
 **時間の予算（公開から検索に出るまで、p95）**
@@ -218,7 +220,7 @@ flowchart LR
 
 - 索引の欄の `status`・`vis` で絞った後、返す前に各件を `vis:{listing_id}`（Valkey）で確かめ、`listingVisible()`（`packages/visibility`）を閲覧者と文脈 `search` で呼ぶ。`hidden` は捨て、捨てた数を数える（SLI。目標は索引の反映が追いついた後の 0）。
 - 捨てた分は 33 件の余りで埋める。余りでも足りないときは、そのページは 30 件より少なくてよい（次のページの開始は `search_after` で正しく続く）。
-- Valkey が使えないときは、索引の `vis` だけで返し、購入は core の状態で必ず確かめる（ADR-0007）。
+- `vis:{listing_id}` の鍵がない件（7 日の間変わっていない）は、索引の `vis` で決める。Valkey が使えないときも、索引の `vis` だけで返し、購入は core の状態で必ず確かめる（ADR-0007）。
 - **見張りの出品**：`sentinel` の印を持つ出品は、`sentinel` の印を持つ閲覧者のときだけ `visible` で、それ以外の閲覧者には `hidden`（`listingVisible()` の措置の行の次の行。索引の `vis` にも `sentinel` を写し、検索の段で外す）。統合の工程で [observability.md](observability.md) の 4 節の提案を採った（[ADR-0007](../decisions/0007-single-tenant-and-party-visibility.md) の注記）。
 - ページの深さ：`newest`・価格・`likes` は `search_after` で 3,000 件（100 ページ）まで。`recommended` は 1,000 件まで。それより先は「条件を絞ってください」と出す。
 
@@ -308,7 +310,7 @@ pop24    = min(1, ln(1 + 24 時間のいいねの増え) / ln(101))
 | OpenSearch の 1 ノードの喪失 | 写しで続く | 自動で戻る。黄の状態が 30 分を超えたら警告 |
 | OpenSearch の全体の停止 | 検索が止まる | 検索の画面に「一時的に検索できない」。出品・購入は止めない。復旧の後、止まった間の事象を SQS から流す（SQS の保持 4 日） |
 | `search-indexer` の遅れ | 新しい出品が出ない | 最古の年齢で警告、タスクを増やす。優先の待ち行列は別のタスクで、通常の遅れの影響を受けない |
-| 事象の欠け | 文書が古い | 日次の照合：core の `listings` の `(listing_id, version, status)` と索引を 1/7 ずつ比べ、違えば読み直して入れる |
+| 事象の欠け | 文書が古い | 日次の照合：core から作った `(listing_id, 番号の和, status, vis)` と索引を 1/7 ずつ比べ、違えば読み直して入れる |
 | Valkey の喪失 | 最後の見える範囲の確かめが効かない | 索引の `vis` で返す。購入は core で拒む。優先の事象を流し直して `vis` を作り直す |
 | 解析器の誤り（辞書の更新で取りこぼし） | 引けない語 | 作り直しの前の試験のベクトル（11 節）で止める。出した後なら別名を古い索引に戻す（7 日残す） |
 | 人気の問い合わせの集中 | 遅れ | 同じ問い合わせ（正規化した語と絞り込み、ブロックの一覧のない匿名）の結果を 10 秒キャッシュする |
@@ -345,7 +347,7 @@ pop24    = min(1, ln(1 + 24 時間のいいねの増え) / ln(101))
 
 | ID | 性質・試験 |
 | --- | --- |
-| PROP-SRCH-001 | 任意の出品の事象（作成、編集、値下げ、措置、売り切れ、取り消しの戻し、いいねの数の更新）を重複と順序の入れ替えで流しても、最後の索引の文書は core の最後の内容と一致する（[quality.md](../quality.md) の 2.2.1 節 E） |
+| PROP-SRCH-001 | 任意の出品の事象（作成、編集、値下げ、措置、売り切れ、取り消しの戻し、いいねの数の更新）と、売り手の停止・解除・退会の申請とその取り消しを、重複と順序の入れ替えで流しても（読み出しの写しの遅れと、60 秒より長く遅れた書き込みを含む）、最後の索引の文書は core の最後の内容と一致する（[quality.md](../quality.md) の 2.2.1 節 E） |
 | PROP-SRCH-002 | 措置・売り切れ・停止の事象の後、仮想の時計で 60 秒以内に、検索の結果に出ない（`vis` と索引の両方を止めた場合を含む） |
 | PROP-SRCH-003 | 任意の問い合わせと閲覧者で、結果に `listingVisible()` が `hidden` の出品とブロックした売り手の出品が 0 件 |
 | PROP-SRCH-004 | `match_v1` の語の一致を満たす出品は、検索の結果（`newest`、深さの範囲の中）に必ず含まれる（参照の実装：語の集合での素直な判定） |
@@ -375,7 +377,7 @@ pop24    = min(1, ln(1 + 24 時間のいいねの増え) / ln(101))
 
 - **索引**：1 つの論理の索引、主シャード 8・写し 1、売れた品 365 日（ADR-0018）。
 - **解析**：`ja_c`・`ja_b`・`ja_bigram`。かなの揃えは 2-gram の欄だけ。ブランドは展開した `brand_text`。
-- **書き込み**：`external_gte` と出品の `version`。
+- **書き込み**：`external_gte` と、出品と売り手の状態の番号の和（2026-12-24 に改めた）。
 - **一致**：`match_v1`。検索は語か 2-gram、保存した検索は語だけ。
 - **順位**：`ranking_v1`（ADR-0019）。既定の並べ替えは新しい順。
 - **いいね・履歴・おすすめ**：ADR-0020。

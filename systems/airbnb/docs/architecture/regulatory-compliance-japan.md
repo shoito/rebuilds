@@ -119,6 +119,8 @@ flowchart TD
 | `verified` → `rejected` | 非公開 | 同上 | 同上 |
 | `annual_cap` の値の変更（規則の集まりの変更） | — | 新しい値で判定 | 取り消さない。超える年度を `regulatory_exceptions` に記録 |
 
+- `verified` になる・外れる変化は、同じトランザクションで、結び付いた全リスティングの `search_version` を 1 上げ、`listing.state_changed` を出す（ロックの順は、届出住宅 → リスティング）。検索は番号で新旧を決めるので、上げないと、失効の前に読んだ文書で検索に戻る（[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。
+
 ## 5. 180 日の数え
 
 [ADR-0065](../decisions/0065-regulated-nights-fiscal-year-and-external-overflow.md) で決めた。

@@ -234,6 +234,7 @@ stateDiagram-v2
 ```
 
 - `deleting`：全セッションを取り消し、プロフィールと出品を非公開にし、通知を止める。30 日の間はログインで取り消せる。
+- `accounts.status` を変えるトランザクションは（退会に限らず、停止・解除・`locked` も）、`status_version` を 1 上げ、outbox に `account.status_changed` を書く。検索は、この事象で売り手の全出品を書き直す（[search-and-discovery.md](search-and-discovery.md) の 4.4 節）。
 - `deleted` への処理（`account-eraser` のジョブ。冪等で、段ごとに記録する）：
   1. 公開のプロフィールを消し、ニックネームを「退会したユーザー」にする。
   2. 出品を検索から外す（売れた品の検索からも外す）。写真は [listings-and-photos.md](listings-and-photos.md) の保持の規則で消す。

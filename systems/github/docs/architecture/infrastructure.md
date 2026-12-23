@@ -139,7 +139,7 @@ staging は、ストレージのノード 6 台（AZ ごとに 2）、その他�
   - 残りは、アクセスされたものから先に戻し、24 時間以内にすべて戻す。戻るまでは「復元中」と表示し、Git の操作には再試行を促すエラーを返す。
   - この範囲を NFR-009 の定義にした（2026-09-26、既定案。[README.md](README.md) の 3 節と [design-log.md](design-log.md)）。
 - **Git と DB の食い違いを直す。** DB（Global Database）の RPO は通常 1 秒未満、Git は最大 15 分なので、切り替えの後、DB が、Git にないコミットを指すことがある（Pull Request の最新のコミットなど）。Git を正とし（ADR-0005）、合意の表（`repository_checksums`）と DB の写しを合わせ、失ったマージの PR を `open` に戻す。push の Event の記録から、失った push（リポジトリ、ref、新しいコミット）を列挙し、影響を受けた利用者に、もう一度 push するよう知らせる。
-- **大阪で落とすもの。** Actions（実行環境のアカウントは大阪に作らない。東京の回復を待つか、別の計画作業で作る）、コード検索（作り直す）。Webhook と通知は、DB の outbox から再開する。
+- **大阪で落とすもの。** Actions（実行環境のアカウントは大阪に作らない。東京の回復を待つか、別の計画作業で作る）、検索（コードの索引も、Issue・Pull Request・リポジトリの索引も、大阪に写しを持たず、作り直す）。Webhook と通知は、DB の outbox から再開する。
 - 大阪に常に置くもの：Aurora の二次クラスタ、Git のバックアップのバケット、S3 のレプリカ、ECR のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC、ストレージのノードの AMI のコピー。ストレージのノードと ECS は、切り替えのときに Terraform で作る。
 - 手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。
 

@@ -29,6 +29,7 @@ erDiagram
     accounts {
         uuid id PK
         text status
+        bigint status_version
         bytea phone_hmac UK "partial on live states"
         bytea phone_ct
         bytea email_hmac
@@ -132,6 +133,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | 利用者の ID |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`restricted`・`locked`・`suspended`・`phone_unbound`・`deleting`・`deleted` |
+| `status_version` | `bigint` | NOT NULL | `0` | `status` を変えるたびに、同じ更新で 1 上げる。検索の文書の番号に足す（[search-and-discovery.md](../search-and-discovery.md) の 4.4 節） |
 | `phone_hmac` | `bytea` | NULL | — | E.164 に正規化した番号の HMAC。`deleted` の後も 1 年残す |
 | `phone_ct` | `bytea` | NULL | — | 番号の暗号文。`deleted` で NULL |
 | `phone_last_verified_at` | `timestamptz` | NULL | — | 最後に SMS のコードを確かめた時刻（番号の再利用の判定） |
@@ -151,7 +153,7 @@ erDiagram
 - キー：PK `(id)`。部分 UK `(phone_hmac) WHERE status IN ('active','restricted','locked')` — 1 番号に有効なアカウントは 1 つ（PROP-ACC-001）。
 - 索引：`(email_hmac) WHERE email_hmac IS NOT NULL` — 重複の検査と `email_suppressions` の照合。`(phone_hmac) WHERE status IN ('phone_unbound','deleted','suspended')` — 再登録の制限。`(deleting_until) WHERE status = 'deleting'` — `account-eraser` の拾い。`(id) WHERE sentinel` — 見張りの一覧。
 - CHECK：`status IN (...)`。`status <> 'deleting' OR deleting_until IS NOT NULL`。`status <> 'deleted' OR (phone_ct IS NULL AND email_ct IS NULL AND birth_date_ct IS NULL)`。`(minor_consent_at IS NULL) = (minor_consent_version IS NULL)`。
-- RLS：本人（`id = app.actor_id`）。サービスの役割は `identity`・`account-eraser`・`visibility`（状態の列だけ）。
+- RLS：本人（`id = app.actor_id`）。サービスの役割は `identity`・`account-eraser`・`visibility`（`status` と `status_version` の列だけ）。
 - 区分：O（状態）・V（`*_ct`）。
 - 保持と削除：行は消さない。`deleted` で暗号の列を NULL にし、`phone_hmac` は 1 年（`suspended` のまま退会したものは T&S の規則の期間）で NULL にする（L5）。
 - S1 の量：登録 900 万（MAU 300 万の 3 倍と置いた見込み）。

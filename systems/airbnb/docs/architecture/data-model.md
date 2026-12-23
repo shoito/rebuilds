@@ -290,7 +290,7 @@ CREATE POLICY ts_rw ON <t> TO ts_reviewer, safety_agent USING (true) WITH CHECK 
 | `rules_version` | `listing_rules` | 規則の変更 | 同上 |
 | `pricing_version` | `pricing_rules` | 料金の規則・季節・日付の上書き | 写しの古さ（見積もりを無効にしない） |
 | `calendar_version` | `listings` | `stay_claims`・`calendar_days`・`listing_rules` の変化（一括でも 1 回） | `avail:` の写し、書き出しの `ETag`、照合 R6 |
-| `search_version` | `listings` | 上のどれか・状態・順位の材料 | 索引の外部のバージョン（`external_gte`） |
+| `search_version` | `listings` | 上のどれか・状態・順位の材料・ホストの停止と解除・届出の状態 | 索引の外部のバージョン（`external_gte`） |
 | `reservations.version` | 予約 | 遷移ごとに 1 | `expected_version`、PMS の `If-Match` |
 | `settlement_seq` | 予約、精算、台帳 | 変更の受諾・release の後のキャンセル | 決着の一意 |
 | `cancellation_policy_code`・`_version` | ポリシーの表、見積もり、予約 | 表の新しいバージョン | 予約の時のバージョンで返金（D-4） |

@@ -238,7 +238,8 @@ CREATE POLICY party_read ON <t> FOR SELECT
 
 | 値 | 置き場所 | 進め方 | 使い方 |
 | --- | --- | --- | --- |
-| `listings.version` | 出品 | 買い手に見える変更で 1 上げる（下げる更新を拒む） | 購入の条件、`If-Match`、索引の外部のバージョン |
+| `listings.version` | 出品 | 買い手に見える変更で 1 上げる（下げる更新を拒む） | 購入の条件、`If-Match`、索引の外部のバージョン（下の値を足す） |
+| `accounts.status_version` | アカウント | `status` の変更で 1 | 売り手の出品の、索引の外部のバージョンに足す |
 | `transactions.version` | 取引 | 遷移ごとに 1 | 遷移の `expected_version` |
 | `catalog_version` | カタログ | 公開で 1 | 出品の `category_tree_version`、カタログの行の `from_version`・`to_version`（D-7） |
 | `fee_table_version`・`shipping_rate_table_version` | 表、取引、仕訳 | 変更で新しいバージョン | 手数料・送料の再現 |
