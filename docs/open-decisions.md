@@ -291,6 +291,73 @@
 | vscode | [ADR-0011](../systems/vscode/docs/decisions/0011-app-update-and-rollback.md) | アプリは段階で自動更新し、起動できなければ前のバージョンに戻す | 2026-12-23 |
 | vscode | [ADR-0012](../systems/vscode/docs/decisions/0012-ai-agent-edits-and-commands.md) | AI の編集は戻せる形で当てて後から見せ、コマンドは実行の前に人が許す | 2026-12-23 |
 | vscode | [ADR-0013](../systems/vscode/docs/decisions/0013-telemetry-and-privacy.md) | 計測は同意した人からだけ集め、ソースコード・パス・打った文字を型で送れなくする | 2026-12-23 |
+| vscode | [ADR-0014](../systems/vscode/docs/decisions/0014-rope-leaf-node-layout-and-line-breaks.md) | rope の葉と節の大きさ、改行の数え方、古い木の片付け | 2026-12-23 |
+| vscode | [ADR-0015](../systems/vscode/docs/decisions/0015-undo-units-and-history-with-agent-edits.md) | 取り消しは 1 本の列で持ち、AI の編集は列の外に置いて位置をずらす | 2026-12-23 |
+| vscode | [ADR-0016](../systems/vscode/docs/decisions/0016-anchors-and-replica-delivery.md) | 印を相対の長さの木で持ち、写しは差分をまとめて送り、照合する | 2026-12-23 |
+| vscode | [ADR-0017](../systems/vscode/docs/decisions/0017-text-encodings-and-lossless-open.md) | 文字コードは推定してよいが、元のバイトに戻ることを確かめてから編集を許す | 2026-12-23 |
+| vscode | [ADR-0019](../systems/vscode/docs/decisions/0019-ui-protocol-frames-and-viewport.md) | 画面には見える行の差分だけを、番号つきのフレームで送る | 2026-12-23 |
+| vscode | [ADR-0020](../systems/vscode/docs/decisions/0020-line-wrapping-with-width-table.md) | 折り返しは幅の表で main が決め、測り直しは後から当てる | 2026-12-23 |
+| vscode | [ADR-0021](../systems/vscode/docs/decisions/0021-input-sequence-key-gate-and-editcontext.md) | 入力に番号を付けて EditContext と本文を揃え、キーの門を renderer に置く | 2026-12-23 |
+| vscode | [ADR-0022](../systems/vscode/docs/decisions/0022-text-diff-engine-and-diff-view.md) | 差分は 1 つの自作の部品で計算し、期限を超えたら粗い差分を出す | 2026-12-23 |
+| vscode | [ADR-0024](../systems/vscode/docs/decisions/0024-settings-layers-and-safety-classes.md) | 設定は 4 つの層で重ね、項目ごとの安全の印でワークスペースの値を絞る | 2026-12-23 |
+| vscode | [ADR-0025](../systems/vscode/docs/decisions/0025-window-per-workspace-and-ui-state.md) | 1 つの窓に 1 つのワークスペースを開き、画面の状態を本文と別に残す | 2026-12-23 |
+| vscode | [ADR-0026](../systems/vscode/docs/decisions/0026-organization-policy-via-os-management.md) | 組織の設定は OS の端末の管理から受け、利用者の設定より厳しい側にだけ効かせる | 2026-12-23 |
+| vscode | [ADR-0027](../systems/vscode/docs/decisions/0027-grammar-wasm-host-and-incremental-parsing.md) | 文法は WASM にして砂場の syntax-host で動かし、解析を細かく区切る | 2026-12-23 |
+| vscode | [ADR-0028](../systems/vscode/docs/decisions/0028-color-tokens-and-overlay-order.md) | 色は意味の番号で送り、重なりは属性ごとに上の層が勝つ | 2026-12-23 |
+| vscode | [ADR-0029](../systems/vscode/docs/decisions/0029-tree-sitter-provenance-and-engine-boundary.md) | tree-sitter を汎用の部品として使い、置き換えの境界を置く | 2026-12-23 |
+| vscode | [ADR-0030](../systems/vscode/docs/decisions/0030-exec-protocol-multiplexing-and-resume.md) | `exec-protocol` は 1 本の接続に 4 つの組を重ねて運ぶ | 2026-12-23 |
+| vscode | [ADR-0031](../systems/vscode/docs/decisions/0031-watch-events-as-hints-and-rescan.md) | 監視の知らせは手がかりとし、実物を読んで決め、溢れたら走査し直す | 2026-12-23 |
+| vscode | [ADR-0032](../systems/vscode/docs/decisions/0032-file-identity-names-and-case.md) | ファイルは名前のまま持ち、同じかどうかは OS の ID とフォルダーの性質で決める | 2026-12-23 |
+| vscode | [ADR-0033](../systems/vscode/docs/decisions/0033-folder-search-by-streaming-scan-and-journaled-replace.md) | フォルダーの検索は索引なしの走査で流し、置き換えは記録つきで 1 ファイルずつ行う | 2026-12-23 |
+| vscode | [ADR-0035](../systems/vscode/docs/decisions/0035-recovery-log-format-and-base.md) | 復元の記録は、文書ごとの「元の全文 + 変更の列」にし、元は後から写す | 2026-12-23 |
+| vscode | [ADR-0036](../systems/vscode/docs/decisions/0036-safe-save-replacement-and-recovery.md) | 保存は入れ替えの後にも比べ、置き換えられない時は記録つきでその場に書く | 2026-12-23 |
+| vscode | [ADR-0037](../systems/vscode/docs/decisions/0037-three-way-merge-as-proposal.md) | 外の変更との競合は、最後に合っていた本文を元に 3 者で比べ、取り込みは人が決める | 2026-12-23 |
+| vscode | [ADR-0038](../systems/vscode/docs/decisions/0038-restore-order-and-unreadable-logs.md) | 復元は見えている文書から行い、読めない記録は消さずに脇へ置く | 2026-12-23 |
+| vscode | [ADR-0039](../systems/vscode/docs/decisions/0039-shared-javascript-engine-for-extensions.md) | TypeScript の拡張は JavaScript の束で配り、エンジンはアプリが持つ | 2026-12-23 |
+| vscode | [ADR-0040](../systems/vscode/docs/decisions/0040-extension-call-model-and-backpressure.md) | 拡張は 1 つずつ順に呼び、待ちの列の溢れは呼び出しの種類で決める | 2026-12-23 |
+| vscode | [ADR-0041](../systems/vscode/docs/decisions/0041-extension-api-major-version-adapters.md) | 古い大きい番号の API は、最新の内部の API へ写す層で支える | 2026-12-23 |
+| vscode | [ADR-0042](../systems/vscode/docs/decisions/0042-extension-crash-attribution-and-quarantine.md) | ホストごと落とした拡張を、動いていた印と隔離のプロセスで絞り込む | 2026-12-23 |
+| vscode | [ADR-0043](../systems/vscode/docs/decisions/0043-separate-host-for-process-capable-extensions.md) | プログラムを起動できる拡張は、別の extension-host で動かす | 2026-12-23 |
+| vscode | [ADR-0045](../systems/vscode/docs/decisions/0045-language-server-declaration-and-lifecycle.md) | 言語サーバーは拡張の manifest で宣言させ、`workspace-host` が起動して見張る | 2026-12-23 |
+| vscode | [ADR-0046](../systems/vscode/docs/decisions/0046-completion-filtering-and-acceptance.md) | 補完は手元で絞り込み、確定のキーは「今の本文に合う、見えている候補」にだけ効かせる | 2026-12-23 |
+| vscode | [ADR-0047](../systems/vscode/docs/decisions/0047-overlapping-language-servers.md) | 複数の言語サーバーの答えは、機能ごとに「合わせる」か「1 つを選ぶ」かを決める | 2026-12-23 |
+| vscode | [ADR-0048](../systems/vscode/docs/decisions/0048-applying-workspace-edits.md) | 複数のファイルの書き換えは、先に全部を確かめ、控えを取ってから一度に当てる | 2026-12-23 |
+| vscode | [ADR-0049](../systems/vscode/docs/decisions/0049-terminal-state-in-pty-host-and-frames.md) | 端末の画面の状態は `pty-host` が持ち、画面には最新のコマだけを送る | 2026-12-23 |
+| vscode | [ADR-0050](../systems/vscode/docs/decisions/0050-terminal-rendering-with-webgl-grid.md) | 端末の格子は WebGL で描き、読み上げには同じ行の文字を渡す | 2026-12-23 |
+| vscode | [ADR-0051](../systems/vscode/docs/decisions/0051-shell-integration-with-nonce-marks.md) | シェルとの連携は起動の時に差し込み、合い言葉の付いた印だけを信じる | 2026-12-23 |
+| vscode | [ADR-0052](../systems/vscode/docs/decisions/0052-terminal-sequence-allowlist-and-safe-links.md) | 端末の出力は、許した列だけを解釈し、手元に効くものは人の操作を要する | 2026-12-23 |
+| vscode | [ADR-0053](../systems/vscode/docs/decisions/0053-git-cli-runner-and-minimum-version.md) | Git は利用者の機械のコマンドを `git-runner` だけから動かす | 2026-12-23 |
+| vscode | [ADR-0054](../systems/vscode/docs/decisions/0054-git-status-refresh-and-large-repositories.md) | Git の状態は監視をきっかけに 1 本ずつ取り直し、費用に合わせて間を空ける | 2026-12-23 |
+| vscode | [ADR-0055](../systems/vscode/docs/decisions/0055-partial-staging-and-guarded-discard.md) | 部分のステージは Git の差分から作った patch で行い、捨てる前に控えを取る | 2026-12-23 |
+| vscode | [ADR-0056](../systems/vscode/docs/decisions/0056-credential-relay-and-repository-config-guard.md) | Git の資格は中継だけして保存せず、倉庫の設定は信頼の範囲と自動の実行で抑える | 2026-12-23 |
+| vscode | [ADR-0057](../systems/vscode/docs/decisions/0057-agent-turn-and-approval-ticket.md) | 許しは `main` が出す券にし、見せた操作の中身と結ぶ | 2026-12-23 |
+| vscode | [ADR-0058](../systems/vscode/docs/decisions/0058-checkpoint-store-and-revert.md) | 控えは中身のハッシュで置き、戻す時は AI が最後に書いた中身と比べる | 2026-12-23 |
+| vscode | [ADR-0060](../systems/vscode/docs/decisions/0060-model-provider-adapter.md) | 提供者の違いは薄い変換の層に閉じ、送り先を自動で変えない | 2026-12-23 |
+| vscode | [ADR-0061](../systems/vscode/docs/decisions/0061-execution-defining-files-and-instructions.md) | 実行を決めるファイルは 1 つの一覧で決め、AI への指示の文は許しに影響させない | 2026-12-23 |
+| vscode | [ADR-0063](../systems/vscode/docs/decisions/0063-publisher-identity-and-names.md) | 公開は公開者の本人の証拠と束の中身を結び、名前は再利用しない | 2026-12-23 |
+| vscode | [ADR-0064](../systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md) | 公開の可否は検査の結果の表で決め、疑いは人が見る | 2026-12-23 |
+| vscode | [ADR-0065](../systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md) | 拡張とアプリの目録を分け、拡張の目録は証拠を確かめて自動で署名する | 2026-12-23 |
+| vscode | [ADR-0066](../systems/vscode/docs/decisions/0066-client-evaluated-extension-rollout.md) | 拡張の待ちと段階は、署名した時刻から手元で計算する | 2026-12-23 |
+| vscode | [ADR-0069](../systems/vscode/docs/decisions/0069-version-slots-and-fixed-launcher.md) | 変えない小さな launcher が、2 つの置き場のどちらを起動するか決める | 2026-12-23 |
+| vscode | [ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md) | 段階の配布は、1 件でも止め、台数が足りない項目は「判定できない」とする | 2026-12-23 |
+| vscode | [ADR-0071](../systems/vscode/docs/decisions/0071-cef-branch-tracking-and-urgent-updates.md) | CEF は Extended の枝を追い、急ぐ修正を深刻さと届き方で選ぶ | 2026-12-23 |
+| vscode | [ADR-0072](../systems/vscode/docs/decisions/0072-reproducible-unsigned-build-and-signing.md) | 2 か所で作って一致した成果物だけを、署名の境界で署名する | 2026-12-23 |
+| vscode | [ADR-0074](../systems/vscode/docs/decisions/0074-trust-record-identity-and-revocation.md) | 信頼の記録を、フォルダーの実体と結び、取り消しで実行の側を止める | 2026-12-23 |
+| vscode | [ADR-0075](../systems/vscode/docs/decisions/0075-spawn-guard-launch-specs.md) | 子のプロセスは、種類ごとの型を持つ起動の仕様からだけ起動する | 2026-12-23 |
+| vscode | [ADR-0076](../systems/vscode/docs/decisions/0076-secret-broker-and-os-key-store.md) | 秘密は `secret-broker` だけが OS の鍵の保管から読み、使うプロセスにだけ渡す | 2026-12-23 |
+| vscode | [ADR-0077](../systems/vscode/docs/decisions/0077-renderer-lockdown-and-untrusted-rich-text.md) | 画面のプロセスを網から切り、外から来た文は決まった部品の木に変えて描く | 2026-12-23 |
+| vscode | [ADR-0078](../systems/vscode/docs/decisions/0078-telemetry-events-and-consent.md) | 計測は手元で 1 時間ごとの数にまとめ、同意を目的ごとに分けて記録する | 2026-12-23 |
+| vscode | [ADR-0079](../systems/vscode/docs/decisions/0079-crash-reports-reduced-on-device.md) | 異常終了の記録は手元で番地だけに縮め、メモリの写しをすぐ消す | 2026-12-23 |
+| vscode | [ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md) | 端末の届きの SLI は、端末の ID なしに、持っている番号の割合で数える | 2026-12-23 |
+| vscode | [ADR-0081](../systems/vscode/docs/decisions/0081-latency-marks-and-paired-gate.md) | 打鍵の関門は、固定の機械で前のコードと交互に測って判定する | 2026-12-23 |
+| vscode | [ADR-0082](../systems/vscode/docs/decisions/0082-memory-budgets-and-pressure-steps.md) | メモリはプロセスごとに予算を持ち、足りない時は決めた順に手放す | 2026-12-23 |
+| vscode | [ADR-0083](../systems/vscode/docs/decisions/0083-single-limits-table-and-visible-degradation.md) | 手元の上限を 1 つの表で持ち、超えたら機能ごとに切って知らせる | 2026-12-23 |
+| vscode | [ADR-0084](../systems/vscode/docs/decisions/0084-aws-accounts-and-network.md) | 署名・検体の実行・計測を、レジストリと別の AWS アカウントに置く | 2026-12-23 |
+| vscode | [ADR-0085](../systems/vscode/docs/decisions/0085-distribution-continuity-and-osaka-dr.md) | 配布は大阪の写しへ自動で切り替え、公開は人が切り替える | 2026-12-23 |
+| vscode | [ADR-0086](../systems/vscode/docs/decisions/0086-macos-and-windows-ci-environments.md) | 機能の試験は借りた機械、遅れの計測は自前の実機、署名は別の機械で行う | 2026-12-23 |
+| vscode | [ADR-0087](../systems/vscode/docs/decisions/0087-simulators-with-one-seed.md) | 核は 1 つの種で再現する中の模型、OS と外の道具は別の模型で試す | 2026-12-23 |
+| vscode | [ADR-0088](../systems/vscode/docs/decisions/0088-crash-and-power-loss-injection.md) | 異常終了は本物のプロセスを止めて、電源断は書き込みの記録の再生で試す | 2026-12-23 |
+| vscode | [ADR-0089](../systems/vscode/docs/decisions/0089-ui-driver-and-manual-test-records.md) | 画面は意味の木で確かめ、手の試験は人の名前つきの記録だけを合格とする | 2026-12-23 |
 | リポジトリ共通 | [ADR-0010](decisions/0010-primer-reader-levels.md) | 前提知識の資料に読み手の 3 段を設け、要点と設計の判断の地図をデータから SVG で作る | 2026-11-29 |
 | リポジトリ共通 | [ADR-0011](decisions/0011-reader-hooks-and-reading-events.md) | 題材を読み始め・読み続ける仕掛けを資料に足し、読了と次の題材への移動を測る | 2026-12-20 |
 
@@ -308,6 +375,7 @@
 | unix-like | [ADR-0110](../systems/unix-like/docs/decisions/0110-network-stack-placement-and-threading.md) | ネットワークの層の置き場所と、受けた枠を処理する実行の流れ | S2 の開始（E14 の判定の後） |
 | unix-like | [ADR-0111](../systems/unix-like/docs/decisions/0111-tcp-scope-and-timers.md) | TCP の範囲と時間の値 | S2 の開始（E14 の判定の後） |
 | unix-like | [ADR-0160](../systems/unix-like/docs/decisions/0160-conformance-suites-and-target-table.md) | 適合の試験の集まりの役割と、関数ごとの対象の表 | conformance-suite-poc（E10-S1） |
+| vscode | [ADR-0059](../systems/vscode/docs/decisions/0059-agent-command-sandbox.md) | AI のコマンドの砂場は OS の仕組みで作り、起動のたびに効いているかを試す | E16 の前の agent-sandbox-poc の結果が出たとき |
 <!-- proposed-adrs:end -->
 
 ## 2. 法務の確認待ち（自動）
