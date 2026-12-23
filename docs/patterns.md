@@ -18,7 +18,7 @@
 | 大量のイベント | X → Datadog → YouTube | ファンアウト、数の集計、時系列の保存、取り込みの割り当て、配信 |
 | 業務のプラットフォーム | Salesforce → ServiceNow → Workday | メタデータ駆動、ワークフローと SLA、有効日付、給与の計算 |
 | リアルタイムと位置 | Slack → Zoom → Uber | 常時の接続、メディアの中継、位置の索引とマッチング |
-| 信頼と安全 | Auth0 → Netskope → Browser Run → App Store → Gmail → X → メルカリ | 認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し、乗っ取られる前提のブラウザの隔離と、だまされた AI を外から絞る関門 |
+| 信頼と安全 | Auth0 → Bitwarden → Netskope → Browser Run → App Store → Gmail → X → メルカリ | 認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し、乗っ取られる前提のブラウザの隔離と、だまされた AI を外から絞る関門、サーバーが開けられない保管庫と、それでも守れないもの |
 | 落ちても壊れない | Dropbox → VS Code → Datadog → UNIX 系 OS | 壊れずに届くファイルの同期、保存していない編集の復元と安全な保存、追記だけの記録と再生、電源断に耐えるジャーナルとフラッシュの順序 |
 
 ## ロールから探す
@@ -81,6 +81,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | VS Code | 拡張の公開の状態（公開・保留・却下・取り下げ・停止）と、証拠だけで進む遷移 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md) |
 | App Store | 審査の決定を、ビルドのハッシュと掲載情報の組に結ぶ | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#exact-build)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md)・[ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md) |
 | Browser Run | ブラウザの操作権を 1 人だけが持ち、番号で古い命令を断る。時間切れでは誰も持たない | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#handoff)・[ADR-0008](../systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md) |
+| Bitwarden | 待ちと取り消しのある、保管庫の回復 | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#recovery)・[ADR-0035](../systems/bitwarden/docs/decisions/0035-recovery-waits-and-sealed-vault.md) |
 
 ### 一回性と熱い行（売り越し・二重予約の防止）
 
@@ -118,6 +119,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Dropbox | 3 つの木とファイルの衝突 | [資料](https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/index.html#sync)・[ADR-0006](../systems/dropbox/docs/decisions/0006-sync-conflict-model.md) |
 | Google カレンダー・Gmail | 変更の記録と同期のトークン、JMAP と IMAP | [Google カレンダー ADR-0005](../systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md)・[Gmail ADR-0006](../systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md) |
 | VS Code | 書き手は 1 つ、ほかはバージョンつきの提案。遅れて届いた答えを、種類ごとに使う・ずらす・捨てる | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#stale)・[ADR-0002](../systems/vscode/docs/decisions/0002-text-buffer-and-versioning.md)・[ADR-0009](../systems/vscode/docs/decisions/0009-lsp-versioned-requests-and-stale-results.md) |
+| Bitwarden | 中身を読めないサーバーの上で、端末が値ごとに競合を合わせ、目録で巻き戻しに気づく | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#conflicts)・[ADR-0007](../systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md)・[ADR-0027](../systems/bitwarden/docs/decisions/0027-history-trash-and-long-offline.md) |
 
 ### 時間
 
@@ -180,6 +182,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Dropbox・Notion・Salesforce | 共有の権限での絞り込み | [Dropbox ADR-0034](../systems/dropbox/docs/decisions/0034-search-index-and-permission-filter.md)・[Notion ADR-0023](../systems/notion/docs/decisions/0023-search-engine-and-permission-filtering.md)・[Salesforce ADR-0032](../systems/salesforce/docs/decisions/0032-search-permission-post-filter.md) |
 | メルカリ・X | 日本語の解析 | [メルカリ ADR-0018](../systems/mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md)・[X ADR-0025](../systems/x/docs/decisions/0025-search-engine-and-japanese-analysis.md) |
 | Airbnb | 日付の範囲の空室で絞る 2 段の検索 | [資料](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#search)・[ADR-0003](../systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md) |
+| Bitwarden | 権限の境目を、サーバーの判定でなく、コレクションの鍵で作る | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#sharing)・[ADR-0005](../systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md)・[ADR-0030](../systems/bitwarden/docs/decisions/0030-collection-access-list-and-groups.md) |
 
 ### 鍵、金庫、監査ログ
 
@@ -198,6 +201,8 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | App Store | 開発者とストアの 2 段の署名、用途ごとの鍵、証拠を自分で読んでから署名する部品 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#signing)・[ADR-0003](../systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md)・[ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md) |
 | Browser Run | AI には秘密の名前だけを渡し、保管庫が条件を確かめ直してから差し込む | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#secrets)・[ADR-0007](../systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md)・[ADR-0060](../systems/browser-run/docs/decisions/0060-secret-vault-double-check-and-value-path.md) |
 | Browser Run | 信頼できる欄とできない欄を分けた操作の記録 | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#records)・[ADR-0009](../systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md)・[ADR-0069](../systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md) |
+| Bitwarden | 端末で作った鍵を開く手段ごとに包み、サーバーには包みだけを預ける | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#wrap-once)・[ADR-0002](../systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md) |
+| Bitwarden | パスワードの推測に要る秘密を、別のアカウントに離す | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#theft-one)・[ADR-0003](../systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md)・[ADR-0075](../systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md) |
 
 ### Webhook の署名と配信
 
@@ -249,6 +254,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | 打鍵の経路で何も待たない予算、開いたフォルダーの信頼、保存していない編集の復元、2 つ並べて自分で戻る更新、AI の編集の控えとコマンドの許し | [VS Code](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html) |
 | 公開した後に端末で止める段と同じ速さの戻し、届かない端末と前に戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査 | [App Store](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html) |
 | 破られた段ごとに残るものの表、1 回で捨てる VM と温める数、外へ出る 1 本の道、だまされた AI に止まるものと止まらないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表 | [Browser Run](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html) |
+| サーバーが知ることの表、置き場ごとに盗まれて渡るもの、公開鍵の指紋の照合、退職の時の鍵の世代と変えるべきパスワード、運用者が戻せない回復、送り元の決定表、狙い撃ちの Web を防げないこと | [Bitwarden](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html) |
 | カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験 | [UNIX 系 OS](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html) |
 
 ## この索引を直すとき

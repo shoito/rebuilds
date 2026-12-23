@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="同じ設計の問題が、どの題材のどの文書に出てくるかをテーマごとにまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223c">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223d">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -96,8 +96,8 @@
 </tr>
 <tr>
 <td>信頼と安全</td>
-<td>Auth0 → Netskope → Browser Run → App Store → Gmail → X → メルカリ</td>
-<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し、乗っ取られる前提のブラウザの隔離と、だまされた AI を外から絞る関門</td>
+<td>Auth0 → Bitwarden → Netskope → Browser Run → App Store → Gmail → X → メルカリ</td>
+<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し、乗っ取られる前提のブラウザの隔離と、だまされた AI を外から絞る関門、サーバーが開けられない保管庫と、それでも守れないもの</td>
 </tr>
 <tr>
 <td>落ちても壊れない</td>
@@ -319,6 +319,11 @@
 <td>ブラウザの操作権を 1 人だけが持ち、番号で古い命令を断る。時間切れでは誰も持たない</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html#handoff">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md" class="gh">ADR-0008</a></td>
 </tr>
+<tr>
+<td>Bitwarden</td>
+<td>待ちと取り消しのある、保管庫の回復</td>
+<td><a href="../../systems/bitwarden/docs/primer/index.html#recovery">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0035-recovery-waits-and-sealed-vault.md" class="gh">ADR-0035</a></td>
+</tr>
 </tbody></table>
 <h3>一回性と熱い行（売り越し・二重予約の防止）</h3>
 <p>同じものを二度売らないことを、DB の制約で保証し、集中する行の待ちを減らす。</p>
@@ -431,6 +436,11 @@
 <td>VS Code</td>
 <td>書き手は 1 つ、ほかはバージョンつきの提案。遅れて届いた答えを、種類ごとに使う・ずらす・捨てる</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#stale">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0002-text-buffer-and-versioning.md" class="gh">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0009-lsp-versioned-requests-and-stale-results.md" class="gh">ADR-0009</a></td>
+</tr>
+<tr>
+<td>Bitwarden</td>
+<td>中身を読めないサーバーの上で、端末が値ごとに競合を合わせ、目録で巻き戻しに気づく</td>
+<td><a href="../../systems/bitwarden/docs/primer/index.html#conflicts">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md" class="gh">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0027-history-trash-and-long-offline.md" class="gh">ADR-0027</a></td>
 </tr>
 </tbody></table>
 <h3>時間</h3>
@@ -622,6 +632,11 @@
 <td>日付の範囲の空室で絞る 2 段の検索</td>
 <td><a href="../../systems/airbnb/docs/primer/index.html#search">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md" class="gh">ADR-0003</a></td>
 </tr>
+<tr>
+<td>Bitwarden</td>
+<td>権限の境目を、サーバーの判定でなく、コレクションの鍵で作る</td>
+<td><a href="../../systems/bitwarden/docs/primer/index.html#sharing">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0030-collection-access-list-and-groups.md" class="gh">ADR-0030</a></td>
+</tr>
 </tbody></table>
 <h3>鍵、金庫、監査ログ</h3>
 <p>秘密のデータを封筒の暗号化で閉じ、運用者が読むときは理由と記録を残す。</p>
@@ -687,6 +702,16 @@
 <td>Browser Run</td>
 <td>信頼できる欄とできない欄を分けた操作の記録</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html#records">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md" class="gh">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md" class="gh">ADR-0069</a></td>
+</tr>
+<tr>
+<td>Bitwarden</td>
+<td>端末で作った鍵を開く手段ごとに包み、サーバーには包みだけを預ける</td>
+<td><a href="../../systems/bitwarden/docs/primer/index.html#wrap-once">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md" class="gh">ADR-0002</a></td>
+</tr>
+<tr>
+<td>Bitwarden</td>
+<td>パスワードの推測に要る秘密を、別のアカウントに離す</td>
+<td><a href="../../systems/bitwarden/docs/primer/index.html#theft-one">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md" class="gh">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md" class="gh">ADR-0075</a></td>
 </tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
@@ -851,6 +876,10 @@
 <tr>
 <td>破られた段ごとに残るものの表、1 回で捨てる VM と温める数、外へ出る 1 本の道、だまされた AI に止まるものと止まらないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html">Browser Run</a></td>
+</tr>
+<tr>
+<td>サーバーが知ることの表、置き場ごとに盗まれて渡るもの、公開鍵の指紋の照合、退職の時の鍵の世代と変えるべきパスワード、運用者が戻せない回復、送り元の決定表、狙い撃ちの Web を防げないこと</td>
+<td><a href="../../systems/bitwarden/docs/primer/index.html">Bitwarden</a></td>
 </tr>
 <tr>
 <td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験</td>

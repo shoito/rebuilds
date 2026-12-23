@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "題材を追加：Bitwarden",
+    "subject": "bitwarden"
+  },
+  {
+    "date": "2026-12-23",
     "title": "題材を追加：Browser Run",
     "subject": "browser-run"
   },

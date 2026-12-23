@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitwarden の前提知識 | rebuilds</title>
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bitwarden の前提知識 | rebuilds">
+<meta property="og:description" content="パスワードを預かるサーバーが、中身を開けられないとはどういうことか。包んだ鍵、離して置く秘密、盗まれた時に残るもの、共有と退職、回復、自動入力、クライアントの配布を、守れないものと一緒に図解で説明します。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="パスワードを預かるサーバーが、中身を開けられないとはどういうことか。包んだ鍵、離して置く秘密、盗まれた時に残るもの、共有と退職、回復、自動入力、クライアントの配布を、守れないものと一緒に図解で説明します。">
+<meta name="primer-home" content="../../../../index.html">
+<link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223d">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <p class="kicker">rebuilds · Bitwarden · 前提知識</p>
+    <h1>サーバーが開けられない保管庫の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">サーバーが丸ごと盗まれても、なぜパスワードは読まれないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本、Web サイトにログインした経験。暗号の知識は要らない</p>
+    <!-- /generated:intro -->
+    <p class="lead">鍵、包んだ鍵、わざと遅い計算から始めて、盗まれた時に何が残るか、共有、退職、回復、自動入力、クライアントの配布までを、1 人の利用者と 40 人の会社を追いながら説明します。暗号の知識は要りません。<a href="../../../../docs/primer/index.html#adr">ADR</a> やデータモデルの書き方など、どの題材にも共通の知識は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>サーバーの置き場ごとに、盗まれて読まれるものと読まれないものを説明できる</li><li>事故の後に、鍵の交換では足りず、何を変えればよいかを判断できる</li><li>共有や回復の機能を足す時に、誰が中身を開けるようになるかを見分けられる</li></ul></div>
+    <nav class="audience" aria-label="読み方を選ぶ">
+      <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
+      <a href="#what"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+    </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#vault">鍵・金庫・監査ログ</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#adr">ADR：決定の記録</a></p>
+    </details>
+    <!-- /generated:audience -->
+  </header>
+
+  <section class="s cover">
+    <p class="kicker">rebuilds · Bitwarden · 前提知識</p>
+    <h2>サーバーが開けられない保管庫の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">サーバーが丸ごと盗まれても、なぜパスワードは読まれないのか</p>
+    <!-- /generated:cover -->
+    <p class="lead">包んだ鍵、離して置く秘密、共有と退職、回復、自動入力、配布を、守れないものと一緒に知るための基礎</p>
+    <p class="hint">→ キーで進む · Esc で資料表示</p>
+  </section>
+
+  <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>利用者のパスワードを暗号化して、データベースに置く。開ける鍵も、同じ会社のサーバーに置く。忘れた人には、サポートが本人を確かめて開け直す。パスワードを見る権限は、社員の数人に絞る。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>サーバーに入られ、データベースと鍵が一緒に持ち出される。暗号化してあったはずの中身が、全員分読める。鍵がなくても、サポートのふりをした人が、開け直す口から入れる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>中身を開ける鍵は利用者の端末で作り、サーバーには「包んだ鍵」だけを預ける。包みを開けられるのは、本人のマスターパスワード、パスキー、回復コードだけである。推測に要る秘密は、別の金庫に離して置く。それも含めて全部盗まれたら、最後に残る守りはマスターパスワードの強さで、弱いものはいずれ当てられる。</p><p><a href="#wrap-once">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
+  <section class="s" id="summary">
+    <h2>5 分で読む要点</h2>
+    <p>Bitwarden は、たくさんのサイトのパスワードを 1 つの保管庫にまとめ、どの端末でも使えるようにするパスワードマネージャーです。この設計は個人 20 万・組織 2,000（S1、仮定）から始め、サーバーが中身を開けられない形と、それでも守れないものを中心に置きます。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 268" role="img" aria-label="利用者の端末、組織の管理者、運用者が、開けられない保管庫を使う。開けられない保管庫はログイン先のサイト、アプリのストア、公開の記録とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">利用者の端末</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">暗号文と包み</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">組織の管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">名簿と鍵の箱</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">運用者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">見えるのは外側だけ</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">ログイン先のサイト</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">端末から入力</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">アプリのストア</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">署名した配布物</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">公開の記録</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">配布物のハッシュ</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">開けられない保管庫</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">包んだ鍵</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">項目の暗号文</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">署名した名簿</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">離した推測の秘密</text></svg>
+      <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
+    </figure>
+    <div class="cards summary-points">
+      <div class="card"><p class="point-n">1</p><h3>サーバーには、包んだ鍵だけを預ける</h3><p>鍵は端末で作り、マスターパスワードなどで包んでから送ります。サーバーが持つのは、開けられない包みと暗号文です。メールアドレスや項目の数は見えます。</p><p><a href="#wrap-once">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>全部盗まれたら、強さだけが残る</h3><p>データベースだけでは、推測を始められません。離して置いた秘密まで盗まれると、回数の上限がなくなり、弱いマスターパスワードから開きます。</p><p><a href="#theft-all">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>鍵を替えても、渡した中身は戻らない</h3><p>盗まれた写しも、抜けた人が見たものも、鍵の交換では取り返せません。最後に効くのは、サイトのパスワードを変えることです。</p><p><a href="#leaving">詳しく →</a></p></div>
+    </div>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：アカウントの鍵を端末で作り、サーバーには包んだ鍵だけを預ける。サーバーが開けられる鍵を 1 つでも持てば、盗んだ人も、運用者も、同じ鍵で全員の中身を開けられるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+  </section>
+  <!-- /generated:summary -->
+
+  <section class="s" id="what">
+    <h2>150 個のパスワードを、1 か所に集めるということ</h2>
+    <p>通販、銀行、動画、勤怠。鈴木さんには、ログインするサイトが 150 あります。全部に同じパスワードを使えば、どこか 1 つが漏れた日に、残りも開きます。全部を変えれば、覚えられません。</p>
+    <p>そこで、サイトごとに長いパスワードを自動で作り、1 つの入れ物にしまいます。この入れ物を<a class="t" href="#g-vault">保管庫</a>、開ける時に打つ 1 つだけの合言葉を<a class="t" href="#g-master">マスターパスワード</a>と呼びます。保管庫を預かり、PC とスマートフォンで同じものを見せるのが、パスワードマネージャーの仕事です。</p>
+    <pre class="mermaid">flowchart LR
+  U["鈴木さん"] -->|"1 つだけ覚える"| D["PC とスマートフォン"]
+  D <-->|"同期"| S["保管庫を預かるサーバー"]
+  D -->|"サイトごとに別の値"| W["150 のサイト"]</pre>
+    <p>便利です。けれども、よく考えると怖い話でもあります。<strong>全員の、全部のパスワードが、1 つの会社のサーバーに集まる</strong>のです。泥棒から見れば、これほど狙いがいのある場所はありません。だからこの設計は「盗まれないようにする」だけでなく、「盗まれた後」から考え始めます。</p>
+    <table>
+      <tr><th>規模（どれも仮定）</th><th>S1（最初に作る）</th></tr>
+      <tr><td>個人のアカウント</td><td>20 万</td></tr>
+      <tr><td>組織</td><td>2,000（5 万人）</td></tr>
+      <tr><td>1 日に使う人</td><td>15 万人</td></tr>
+      <tr><td>1 人の項目（パスワードなど）</td><td>平均 150、上限 1 万</td></tr>
+      <tr><td>項目の全部</td><td><strong>約 3,800 万</strong></td></tr>
+    </table>
+    <div class="callout warn"><span class="label">この設計の今の状態</span><p>決定はどれも提案の段階で、人の承認を待っています。まだ何も作っていません。<strong>独立した暗号のレビューも、作る前の小さな実験（<a class="t" href="#g-poc">PoC</a>）も、まだ 1 つも行っていません。</strong>この資料の「読めない」「守れる」は設計のねらいで、確かめた結果ではありません。</p></div>
+    <p class="doc-only"><small>設計で効くところ：何を約束し、何を約束しないかは <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/intent.md">intent.md</a>、規模の計算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/README.md">architecture/README.md</a> の 2 節、レビューの関門は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a> の 2.1 節。</small></p>
+  </section>
+
+  <section class="s" id="key">
+    <h2>鍵と、「鍵をしまった箱」</h2>
+    <p>先に、紙と箱で考えます。通販のパスワードを紙に書き、頑丈な箱に入れて鍵をかけます。箱は貸し倉庫に預けます。倉庫の人は箱を持っていますが、中は読めません。鍵は鈴木さんが持っているからです。</p>
+    <p>コンピューターの<a class="t" href="#g-key">鍵</a>は、金属ではなく、とても長いでたらめな数です。この数を使って中身をかき混ぜると、読めない並びになります。これが<a class="t" href="#g-ciphertext">暗号文</a>です。同じ数を持つ人だけが、元に戻せます。</p>
+    <p>困るのは、その長い数を覚えられないことです。紙に書いて持ち歩くのも危ない。そこで、もう 1 つ小さな箱を使います。<strong>鍵を小さな箱にしまい、別の鍵で閉じる</strong>のです。これを「鍵を<a class="t" href="#g-wrap">包む</a>」と言います。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 210" role="img" aria-label="左の大きな箱はパスワードの紙を入れ、鍵 A で閉じてある。右の小さな箱は鍵 A を入れ、鍵 B で閉じてある。2 つの箱は倉庫に預ける。鍵 B だけは本人が持つ">
+        <rect x="20" y="20" width="540" height="160" rx="8" class="v-zone"/>
+        <text x="290" y="46" class="v-mid v-strong">倉庫に預けるもの</text>
+        <rect x="44" y="70" width="230" height="56" rx="6" class="v-box v-ok"/><text x="159" y="94" class="v-mid">大きな箱：パスワードの紙</text><text x="159" y="114" class="v-mid v-small">鍵 A で閉じてある</text>
+        <rect x="332" y="70" width="204" height="56" rx="6" class="v-box v-accent"/><text x="434" y="94" class="v-mid">小さな箱：鍵 A</text><text x="434" y="114" class="v-mid v-small">鍵 B で閉じてある</text>
+        <line x1="328" y1="98" x2="280" y2="98" class="v-line" marker-end="url(#v-arrow)"/><text x="304" y="88" class="v-mid v-label">開く</text>
+        <rect x="640" y="70" width="140" height="56" rx="6" class="v-box v-warn"/><text x="710" y="94" class="v-mid">鍵 B</text><text x="710" y="114" class="v-mid v-small">本人だけが持つ</text>
+        <line x1="636" y1="98" x2="542" y2="98" class="v-line" marker-end="url(#v-arrow)"/><text x="600" y="88" class="v-mid v-label">開く</text>
+        <text x="290" y="158" class="v-mid v-label">倉庫の人が 2 つとも持っていても、鍵 B がなければ開かない</text>
+      </svg>
+      <figcaption>箱も、鍵の入った箱も預けてよい。預けてはいけないのは、最後の鍵だけ</figcaption>
+    </figure>
+    <p>小さな箱の良いところは、<strong>いくつでも作れる</strong>ことです。同じ鍵 A の写しを、鍵 B でも鍵 C でも閉じておけば、どちらか 1 つがあれば開きます。大きな箱には触りません。この形が、後の節で何度も出てきます。</p>
+    <p class="doc-only"><small>設計で効くところ：どの鍵が何を開くかの表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a> の「鍵の階層」。暗号の部品は公開の標準だけを使い、自分たちで発明しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>）。</small></p>
+  </section>
+
+  <section class="s" id="slow">
+    <h2>短い合言葉を、わざとゆっくり鍵に変える</h2>
+    <p>鍵 B は、マスターパスワードから作りたいところです。人が覚えられるのは、それだけだからです。でも、人の作る合言葉は、長いでたらめな数よりずっと当てやすい。箱を手に入れた泥棒は、よくある合言葉を順に試すでしょう。</p>
+    <p>ここで、変わった守り方をします。<strong>合言葉を鍵に変える計算を、わざと重くする</strong>のです。本人は 1 日に数回なので、1 秒待っても困りません。泥棒は何億回も試すので、1 回の重さがそのまま壁になります。</p>
+    <div class="compare">
+      <div class="bad"><h3>軽い計算</h3><p>本人は一瞬。泥棒も一瞬なので、短い時間に膨大な数を試せます。</p></div>
+      <div class="good"><h3>重い計算</h3><p>本人は約 1 秒。泥棒も 1 回ごとに、同じ計算と 64 MiB のメモリを払わされます。</p></div>
+    </div>
+    <p>この計算を<a class="t" href="#g-kdf">鍵の導出</a>と呼びます。この設計では Argon2id という公開の方式を使い、64 MiB のメモリを 3 回なぞる値から始めます。開くまでの目標は、8 GB の PC で 1.0 秒以内、基準のスマートフォンで 1.5 秒以内です（どちらも 95% の人。実機ではまだ測っていません）。</p>
+    <p>ただし、これは<strong>時間を稼ぐ道具</strong>です。よくある合言葉なら、何回目かに必ず当たります。だから 15 文字以上を求め（P8 の判断待ち）、漏えいの一覧にあるものは登録の時に断ります。</p>
+    <p>もう 1 つ、サーバーでの確かめ方も普通と変えます。普通のサイトは、パスワードから作った値を送ってもらい、手元の値と比べます。この設計は <a class="t" href="#g-opaque">OPAQUE</a> という手順で、<strong>パスワードも、推測に使える材料も受け取らずに</strong>「合っている」とだけ確かめます。</p>
+    <p class="doc-only"><small>設計で効くところ：選んだ値と退けた案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md">ADR-0003</a>、値の決まりは <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/login-and-sessions.md">login-and-sessions.md</a> の 4.3 節。サーバー側でハッシュを比べる普通の形は <a href="../../../auth0/docs/primer/index.html#passwords">Auth0 の資料</a>にあります。計算の値を、サーバーの設定で下げる口は作りません。</small></p>
+  </section>
+
+  <section class="s" id="wrap-once">
+    <h2>一番大きな決定：サーバーには、包んだ鍵だけを預ける</h2>
+    <p>部品がそろいました。鈴木さんが登録すると、<strong>端末の中で</strong>、でたらめな長い鍵が 1 つ生まれます。<a class="t" href="#g-ak">アカウントの鍵</a>（<code>account_key</code>）です。サーバーは、この鍵を一度も見ません。</p>
+    <p>端末は、それを開く手段ごとに包みます。マスターパスワードで 1 つ、パスキーで 1 つ、紙の回復コードで 1 つ。サーバーに送るのは、閉じた包みだけです。パスワードなどの 1 件（項目）には、それぞれ専用の<a class="t" href="#g-itemkey">項目の鍵</a>を使います。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="開く手段のマスターパスワード、パスキー、回復コードは利用者が持つ。それぞれが包んだアカウントの鍵を開く。アカウントの鍵は項目の鍵を開き、項目の鍵は項目の中身を開く。サーバーにあるのは、包んだアカウントの鍵が 3 つ、包んだ項目の鍵、項目の暗号文">
+        <text x="110" y="34" class="v-mid v-strong">利用者が持つ</text>
+        <rect x="20" y="60" width="180" height="44" rx="6" class="v-box v-warn"/><text x="110" y="87" class="v-mid">マスターパスワード</text>
+        <rect x="20" y="130" width="180" height="44" rx="6" class="v-box v-warn"/><text x="110" y="157" class="v-mid">パスキー</text>
+        <rect x="20" y="200" width="180" height="44" rx="6" class="v-box v-warn"/><text x="110" y="227" class="v-mid">回復コード（紙）</text>
+        <rect x="260" y="14" width="520" height="250" rx="8" class="v-zone"/>
+        <text x="520" y="40" class="v-mid v-strong">サーバーにあるもの（どれも閉じている）</text>
+        <rect x="280" y="60" width="190" height="44" rx="6" class="v-box v-accent"/><text x="375" y="87" class="v-mid">包んだアカウントの鍵</text>
+        <rect x="280" y="130" width="190" height="44" rx="6" class="v-box v-accent"/><text x="375" y="157" class="v-mid">包んだアカウントの鍵</text>
+        <rect x="280" y="200" width="190" height="44" rx="6" class="v-box v-accent"/><text x="375" y="227" class="v-mid">包んだアカウントの鍵</text>
+        <rect x="560" y="96" width="200" height="44" rx="6" class="v-box v-ok"/><text x="660" y="123" class="v-mid">包んだ項目の鍵</text>
+        <rect x="560" y="180" width="200" height="44" rx="6" class="v-box v-ok"/><text x="660" y="207" class="v-mid">項目の暗号文</text>
+        <line x1="204" y1="82" x2="276" y2="82" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="204" y1="152" x2="276" y2="152" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="204" y1="222" x2="276" y2="222" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="474" y1="82" x2="556" y2="108" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="474" y1="152" x2="556" y2="120" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="474" y1="222" x2="556" y2="132" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="660" y1="144" x2="660" y2="176" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="400" y="296" class="v-mid">矢印は「これがあれば、次が開く」。左端の 1 つから、右端のパスワードまでつながる</text>
+        <text x="400" y="318" class="v-mid v-label">開いた後の鍵と中身は、端末のメモリの中だけに現れる</text>
+      </svg>
+      <figcaption>最初の矢印は、必ずサーバーの外から始まる。それが「開けられない」の意味</figcaption>
+    </figure>
+    <p>なぜ、マスターパスワードから作った鍵で、項目をそのまま閉じないのでしょうか。それだと、パスワードを変えるたびに、1 万件でも全部閉じ直すことになります。「パスキーでも開きたい」と思っても足せません。鍵を 1 枚はさめば、<strong>変えるのは包み 1 つ</strong>で済みます。</p>
+    <p>引き受けたことも、はっきり書いてあります。サーバーは中身で検索できません。開く手段を全部失えば、<strong>会社の誰にも戻せません</strong>。それは不親切だからではなく、戻せる人がいるなら、その人は読めるからです。</p>
+    <div class="callout key"><span class="label">ここまでの答え</span><p>読まれないのは、金庫が固いからではありません。<strong>開ける鍵が、盗まれた場所に置いてないから</strong>です。ただし「包みを開ける合言葉を当てる」という道が残ります。それは、この後の盗難の節で追います。</p></div>
+    <p class="doc-only"><small>設計で効くところ：鍵の階層と退けた案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a>、鍵のつながりの全部は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/crypto-core.md">crypto-core.md</a> の 4.1 節。端末にだけ置く第 2 の秘密を足すか（P14）は PM の判断待ちです。</small></p>
+  </section>
+
+  <section class="s" id="write-example">
+    <h2>例：600 バイトのメモが、1,317 バイトになるまで</h2>
+    <p>鈴木さんが、通販のパスワードを直しました。項目のバージョンは 40 から 41 になります。中身は、名前、URL、パスワード、メモを合わせて 600 バイト。端末の中で起きることを、数字で追います。</p>
+    <div class="stepper"><ol>
+      <li><strong>大きさをそろえる</strong>：600 バイトに詰め物を 424 足し、1,024 にします。サーバーに見える大きさを段にそろえ、中身の長さを当てにくくするためです。</li>
+      <li><strong>新しい項目の鍵を作る</strong>：32 バイトのでたらめな数です。前の鍵は使い回しません。</li>
+      <li><strong>中身を閉じる</strong>：項目の鍵で閉じ、改ざんを見つける印を付けます。1,155 バイトになります。</li>
+      <li><strong>項目の鍵を閉じる</strong>：アカウントの鍵から作った鍵で包みます。162 バイトです。</li>
+      <li><strong>送る</strong>：1,155 ＋ 162 ＝ <strong>1,317 バイト</strong>。サーバーが受け取るのは、この 2 つの閉じた箱と、「どの項目の 41 番目か」です。</li>
+    </ol></div>
+    <p>暗号化は「読めない」だけでは足りません。<strong>古いものとすり替えられても気づく</strong>必要があります。たとえばサーバーが、41 の箱に 40 の鍵の包みを付けて返したとします。端末は「これは 41 の箱のはず」という情報も一緒に確かめるので、開きません。</p>
+    <p>では、40 の箱と 40 の包みを、そろえて返したら。2 つは互いに合っています。そこで端末は、全項目の番号と指紋（中身から計算した短い値）を並べた<a class="t" href="#g-manifest">目録</a>も持ちます。目録は 41 と言っているので、開く前に止まります。</p>
+    <p>マスターパスワードを変える時は、この箱に触りません。アカウントの鍵そのものを替える時でも、1 万件の人が送り直すのは項目の鍵の包みで、約 1.6 MB です。</p>
+    <p class="doc-only"><small>設計で効くところ：この例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/crypto-core.md">crypto-core.md</a> の 4.5 節、アカウントの鍵の入れ替えは 4.7 節、箱の形は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0004-ciphertext-format-and-crypto-agility.md">ADR-0004</a>。検証に失敗したら、確かめを緩めて試し直すことはせず、理由のコードを付けて止めます。</small></p>
+  </section>
+
+  <section class="s" id="server-knows">
+    <h2>それでもサーバーが知っていること</h2>
+    <p>「サーバーは何も知りません」とは言えません。封筒の中は読めなくても、宛名と消印は見えるからです。設計は、見えるものを 1 枚の表に並べました。</p>
+    <table>
+      <tr><th>サーバーに見える</th><th>見えない</th></tr>
+      <tr><td>メールアドレス、表示の名前、契約、請求先</td><td>マスターパスワードと、その長さ</td></tr>
+      <tr><td>項目の数、段に丸めた大きさ、作成と更新の時刻</td><td>項目の名前、URL、利用者名、メモ、種類</td></tr>
+      <tr><td>端末の種類と名前、IP アドレス、同期の時刻</td><td>どのサイトに入力したか</td></tr>
+      <tr><td>組織の名前と名簿、誰がどのコレクションを開けるか</td><td>コレクションの名前と中身</td></tr>
+      <tr><td><strong>この製品自身の、2 段階のログインのコードの種</strong></td><td>ほかのサイトの、2 段階のログインの種</td></tr>
+    </table>
+    <p>最後の行は、特に大事です。2 段階のログインの 6 桁は、端末とサーバーが<strong>同じ種</strong>（<a class="t" href="#g-totp">TOTP の種</a>）から計算し、合うかを比べます。だからサーバーは、種を読めなければなりません。別の鍵で閉じて置きますが、サーバーには開けられます。</p>
+    <p>見えるものからでも、分かることはあります。「朝 9 時に毎日同期する」「経理のコレクションを開ける人は 3 人」。偽のメールを書くには、十分な材料です。だから漏れた時に「中身は無事です」とだけ言うのは、正しくありません。</p>
+    <p>便利さを捨てた所もあります。一覧にサイトのアイコンを出すには、サーバーか外の会社に「このサイトの絵をください」と頼みます。それは、使っているサイトの一覧を渡すのと同じです。だから取りません。頭の文字と色で代えます。</p>
+    <p class="doc-only"><small>設計で効くところ：表の全部の行は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a> の「サーバーが知ること」、列ごとの区分は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model.md">data-model.md</a> の 3.3 節。サーバーへ送る項目を足す時は、この表と一緒に変える決まりです。暗号文が個人のデータに当たるか、どう報告するかは法務の確認待ちです（L1）。</small></p>
+  </section>
+
+  <section class="s" id="theft-one">
+    <h2>盗まれたのが 1 か所だけなら、何が読まれるか</h2>
+    <p>ある朝、データベースのバックアップが 1 つ、外へ持ち出されたと分かりました。泥棒は手元で、好きなだけ時間をかけられます。何が読まれるでしょうか。</p>
+    <p>名簿、メールアドレス、項目の数と時刻は読まれます。中身は読まれません。では、鈴木さんの包みに、よくある合言葉を順に試したら。<strong>それも、まだ始められません。</strong></p>
+    <p>理由は、もう 1 つの秘密です。マスターパスワードから鍵を作る途中に、サーバーだけが持つ秘密を混ぜます。<a class="t" href="#g-seed">離した秘密</a>（<code>oprf_seed</code>）と呼びましょう。これはデータベースになく、別の AWS アカウントの小さな部品だけが使います。混ぜられなければ、合言葉が合っていたかも分かりません。</p>
+    <table>
+      <tr><th>盗まれた置き場（1 つだけ）</th><th>読まれるもの</th><th>推測</th></tr>
+      <tr><td>データベース</td><td>前の節の「見える」列。名簿は、狙った偽メールの材料になる</td><td>始められない</td></tr>
+      <tr><td>バックアップ（14 日分）</td><td>同じ。消した包みや、変える前のログインの記録も残っている</td><td>始められない</td></tr>
+      <tr><td>離した秘密（開いた形）</td><td>なし</td><td>ログインの記録がなければ、始められない</td></tr>
+      <tr><td>記録の保管</td><td>誰が、いつ、どの網から、どの項目の番号を使ったか</td><td>関係しない</td></tr>
+      <tr><td>配布物に署名する権限</td><td>保存された中身はなし。<strong>危ないのは、次に配る更新</strong></td><td>関係しない</td></tr>
+    </table>
+    <p>1 行目の「始められない」には、期限がありません。<strong>写しは泥棒の手に残り、来年、離した秘密が漏れたら、その日から推測が始まります。</strong>今からマスターパスワードを変えても、盗まれた写しの中の包みは、前のままです。</p>
+    <p>だから、データベースと離した秘密の両方に手が届く人を、作らないようにします。社員も、データベースの側、秘密の側、配布の側の 3 組に分け、ふだんは誰も権限を持ちません。</p>
+    <p class="doc-only"><small>設計で効くところ：置き場ごとの全部の行は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/stores.md">stores.md</a> の 3 節、人の分け方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md">ADR-0075</a>、実際に漏れた時の手順は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/vault-store-breach.md">runbooks/vault-store-breach.md</a>。離した秘密が無事だと証明できなければ、漏れたものとして進めます。</small></p>
+  </section>
+
+  <section class="s" id="theft-all">
+    <h2>全部盗まれたら、最後に何が残るか</h2>
+    <p>いよいよ、最初の問いの「丸ごと」です。データベースと、離した秘密の両方が盗まれました。鍵がそろったわけではありません。けれども、<strong>推測を止めていた栓が抜けます。</strong></p>
+    <table>
+      <tr><th>泥棒が持つもの</th><th>1 つのアカウントに試せる回数</th></tr>
+      <tr><td>データベースだけ</td><td>0 回</td></tr>
+      <tr><td>データベースと、動いている API の部品</td><td>1 日に最大 576 回（1 年で約 21 万回）</td></tr>
+      <tr><td><strong>データベースと、離した秘密</strong></td><td><strong>上限なし。1 回ごとに重い計算を払うだけ</strong></td></tr>
+    </table>
+    <p>こうなると、弱いマスターパスワードから順に開きます。開いた人の保管庫は、サイトのパスワードも、預けたパスキーも、2 段階のログインの種も、全部読まれます。<strong>この製品の 2 段階のログインは、ここでは守りになりません。</strong>泥棒は手元で試していて、ログインの画面を通らないからです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="データベースと離した秘密がそろうと手元で推測できる。弱いマスターパスワードは開き、その人の保管庫と、その人が開ける共有の項目が読まれる。推測できない強さのマスターパスワードと、パスキーや回復コードだけの人の保管庫は残る">
+        <rect x="20" y="40" width="170" height="44" rx="6" class="v-box v-ng"/><text x="105" y="67" class="v-mid">データベース</text>
+        <rect x="20" y="150" width="170" height="44" rx="6" class="v-box v-ng"/><text x="105" y="177" class="v-mid">離した秘密</text>
+        <rect x="270" y="95" width="170" height="44" rx="6" class="v-box v-warn"/><text x="355" y="122" class="v-mid">手元で推測</text>
+        <line x1="194" y1="66" x2="266" y2="106" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="194" y1="168" x2="266" y2="128" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="530" y="24" width="250" height="56" rx="6" class="v-box v-ng"/><text x="655" y="48" class="v-mid">弱いものは、いずれ開く</text><text x="655" y="68" class="v-mid v-small">その人が開ける共有の項目も</text>
+        <rect x="530" y="150" width="250" height="76" rx="6" class="v-box v-ok"/><text x="655" y="174" class="v-mid">残るもの</text><text x="655" y="194" class="v-mid v-small">推測できない強さの合言葉</text><text x="655" y="213" class="v-mid v-small">パスキー・回復コードだけの人</text>
+        <line x1="444" y1="110" x2="526" y2="62" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <line x1="444" y1="126" x2="526" y2="180" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+      </svg>
+      <figcaption>最初の問いの答えは「誰のものも読まれない」ではない。右の 2 つに分かれる</figcaption>
+    </figure>
+    <p>組織では、もっと広がります。<strong>弱いメンバーが 1 人いれば、その人が開ける共有の項目も開きます。</strong>回復の管理者なら、組織の全部です。だから管理者には、長いマスターパスワードかパスキーを求める意味があります。</p>
+    <p>盗まれた後に効くことは、1 つだけです。<strong>サイトの側のパスワードを変えること。</strong>マスターパスワードの変更は、これからの写しには効きますが、盗まれた写しには効きません。使い回したマスターパスワードも、ほかのサイトから漏れていれば守れません。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">データベースの写しと離した秘密が、盗まれたと分かりました。利用者に最初に頼むことは、どれか。</p>
+      <div class="opts">
+        <button data-why="変えても、盗まれた写しの中の包みは前のままです。頼む意味はありますが、これだけでは足りません。">マスターパスワードだけを変える</button>
+        <button>大事なサイトのパスワードを変える</button>
+        <button data-why="手元で推測する人は、ログインの画面を通りません。">2 段階のログインを新しく設定する</button>
+      </div>
+      <p class="why">写しは泥棒の手元にあり、鍵を替えても中の暗号文は変わりません。写しの中のパスワードを、使えない値にするのが先です（stores.md の 4 節）。</p>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：組で盗まれた時の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/stores.md">stores.md</a> の 4 節、回数の計算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/login-and-sessions.md">login-and-sessions.md</a> の 4.8 節、<strong>攻撃者ごとの表（説明の正本）</strong>は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a>。</small></p>
+  </section>
+
+  <section class="s" id="new-device">
+    <h2>新しいスマートフォンは、何を信じればよいのか</h2>
+    <p>鈴木さんが、スマートフォンを買い替えました。中は空です。マスターパスワードを打ち、2 段階のログインを通ると、サーバーが包んだ鍵を渡します。端末がそれを開き、保管庫が現れます。</p>
+    <p>2 段階のログインを設定していない人には、メールの 6 桁などの確認を必ず 1 つ求めます。合言葉を知っているだけの人を、知らない端末から入れないためです（この確認を外す設定を置くかは P17 の判断待ち）。古いスマートフォンが手元にあれば、QR コードを読んで鍵を渡すこともできます。</p>
+    <p>では、サーバーが悪意を持っていたら。古い端末は「前に見た番号は 41」と覚えているので、40 を出されれば気づきます。新しい端末には、<strong>その「前」がありません。</strong></p>
+    <div class="compare">
+      <div class="good"><h3>前に同期した端末</h3><p>番号が前より低ければ断ります。古い目録、古い包み、軽い計算への引き下げに気づけます。</p></div>
+      <div class="bad"><h3>初めての端末</h3><p>比べる相手がないので、<strong>1 台だけでは気づけません。</strong>Web は記憶を残さないため、開くたびにこの状態です。</p></div>
+    </div>
+    <p>害を狭める手はあります。包みは、本人の手段で開かなければ使えません。だからサーバーが作った偽の鍵は渡せません。計算の軽さにも下限があり、許可の一覧にない値は断ります。古い端末と新しい端末で、10 桁の数字を見比べる画面もあります。<strong>見比べなければ、分からないまま</strong>です。</p>
+    <p>これで十分かは、独立した暗号のレビューで確かめる項目に入っています。まだ確かめていません。</p>
+    <p class="doc-only"><small>設計で効くところ：分からないことの一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a> の「新しい端末の最初のログインで分からないこと」、QR コードでの渡し方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0021-device-approval-with-qr-and-psk.md">ADR-0021</a>、求めるものの表（DT-LOGIN-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/login-and-sessions.md">login-and-sessions.md</a> の 4.4 節。</small></p>
+  </section>
+
+  <section class="s" id="sharing">
+    <h2>共有は、相手の鍵を確かめてから</h2>
+    <p>40 人の会社で、営業の 12 人が、取引先のサイトのパスワードを一緒に使います。共有の入れ物を<a class="t" href="#g-collection">コレクション</a>と呼びます。サーバーは中を読めないのに、12 人には読める。どう作るのでしょうか。</p>
+    <p>使うのは、<a class="t" href="#g-pubkey">公開鍵</a>という道具です。郵便受けを思い浮かべてください。口からは誰でも入れられますが、取り出せるのは持ち主だけです。佐藤さんの端末は、コレクションの鍵を 12 人の「郵便受け」に 1 つずつ入れます。サーバーは、閉じた箱を配るだけです。</p>
+    <p>ここに、落とし穴が 1 つあります。<strong>「田中さんの郵便受けはこれです」と教えるのは、サーバー</strong>なのです。サーバーが嘘をつき、自分の郵便受けを教えたら、鍵はサーバーに届きます。</p>
+    <p>そこで、人の目と耳を使います。郵便受けから計算した 30 桁の数字（<a class="t" href="#g-fingerprint">指紋</a>）を、田中さんの画面にも出します。佐藤さんは<strong>電話か対面で聞き</strong>、画面に打ち込みます。合えば、その鍵を固定します。「一致しましたか」というボタンはありません。見ないで押せるからです。</p>
+    <ul>
+      <li>管理者と、回復の鍵を持つ人は、照合が必ず要ります。</li>
+      <li>一般のメンバーは勧めるだけで、飛ばすと「未照合」と表示し続けます（P2 の判断待ち）。<strong>飛ばした相手については、最初の 1 回だけサーバーを信じています。</strong></li>
+    </ul>
+    <p>もう 1 つ、正直に書くことがあります。「見るだけ」や「使うだけ」の権限は、画面の上の約束です。使うだけの人の端末にも鍵はあるので、技術のある人は値を取り出せます。</p>
+    <p class="doc-only"><small>設計で効くところ：鍵の単位と照合は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md">ADR-0005</a>、聞いた数字を入れさせる理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0031-invitation-and-fingerprint-entry.md">ADR-0031</a>、名簿に署名をつなぐ形は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0029-signed-roster-chain.md">ADR-0029</a>、権限の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/organizations-and-sharing.md">organizations-and-sharing.md</a> の 4.4 節。</small></p>
+  </section>
+
+  <section class="s" id="leaving">
+    <h2>例：田中さんが退職した日の 10 時</h2>
+    <p>90 日目、営業の田中さんが会社を去ります。営業のコレクションには 300 の項目があります。田中さんの端末は、昨日までの鍵を覚えています。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 210" role="img" aria-label="10:00 に外し、10:00:40 に配布が止まり、10:01 に鍵の世代が 2 に切り替わる。配布の停止から切り替えまでに書いた項目は、古い鍵で開く。10:02 に変えるべきパスワードの一覧が出る">
+        <line x1="40" y1="120" x2="770" y2="120" class="v-line" marker-end="url(#v-arrow)"/>
+        <g data-step="1"><rect x="40" y="40" width="150" height="56" rx="6" class="v-box v-warn"/><text x="115" y="64" class="v-mid">10:00</text><text x="115" y="84" class="v-mid v-small">名簿から外す</text><circle cx="115" cy="120" r="5" class="v-dot"/></g>
+        <g data-step="2"><rect x="230" y="40" width="150" height="56" rx="6" class="v-box v-accent"/><text x="305" y="64" class="v-mid">10:00:40</text><text x="305" y="84" class="v-mid v-small">配布が止まる</text><circle cx="305" cy="120" r="5" class="v-dot"/></g>
+        <g data-step="3"><rect x="305" y="112" width="190" height="16" class="v-box v-ng"/><text x="400" y="152" class="v-mid">この間に書いた項目</text><text x="400" y="172" class="v-mid v-small">古い鍵で開いてしまう</text></g>
+        <g data-step="4"><rect x="420" y="40" width="150" height="56" rx="6" class="v-box v-ok"/><text x="495" y="64" class="v-mid">10:01</text><text x="495" y="84" class="v-mid v-small">世代 2 の鍵へ</text><circle cx="495" cy="120" r="5" class="v-dot"/></g>
+        <g data-step="5"><rect x="610" y="40" width="160" height="56" rx="6" class="v-box v-warn"/><text x="690" y="64" class="v-mid">10:02</text><text x="690" y="84" class="v-mid v-small">変える 260 件の一覧</text><circle cx="690" cy="120" r="5" class="v-dot"/></g>
+      </svg>
+      <ol class="viz-cap">
+        <li>管理者の佐藤さんが、田中さんを外す</li>
+        <li>サーバーが、田中さんの端末へ新しい暗号文を渡すのをやめる</li>
+        <li>まだ鍵は同じ。この間に書いた項目は、暗号文さえ手に入れば、田中さんの鍵で開く</li>
+        <li>佐藤さんの端末が 300 の包みを作り直し、新しい世代の鍵に一度に切り替える。包みは約 50 KB</li>
+        <li>田中さんが開けたパスワードの一覧が出る。人が、サイトごとに変えていく</li>
+      </ol>
+      <figcaption>守られるのは「外した後」ではなく「切り替えた後」に書いた項目</figcaption>
+    </figure>
+    <p>鍵の<a class="t" href="#g-generation">世代</a>が替わっても、田中さんの頭やメモにある<strong>昨日のパスワードは、今日も使えます。</strong>だから本当の後始末は、260 件のサイトのパスワードを変えることです。30 日後に終わっていたのは 170 件（65%）でした。</p>
+    <p>切り替えには、そのコレクションを管理できる人の端末が要ります。サーバーは鍵を持たないので、代わりにはできません。この日、経理では管理できる人が翌日まで開かず、3 番目の窓が <strong>23 時間</strong>開いていました。</p>
+    <div class="quiz" data-answer="3">
+      <p class="q">鍵の切り替えが終わりました。管理者の画面に出す言葉として、正しいのはどれか。</p>
+      <div class="opts">
+        <button data-why="前に見たパスワードは、サイトの側で今も使えます。">営業のコレクションは、もう安全です</button>
+        <button data-why="切り替えの前に開けた項目は、すでに手元にあります。">田中さんは、もう何も読めません</button>
+        <button>残り 260 件のパスワードを変えてください</button>
+      </div>
+      <p class="why">鍵の切り替えが守るのは、これから書く項目だけです。鍵を替えただけで「安全になった」とは表示しない、と決めてあります（ADR-0005、0032）。</p>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：この例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/organizations-and-sharing.md">organizations-and-sharing.md</a> の 4.9 節、順番の理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0032-member-removal-and-staged-rekey.md">ADR-0032</a>。日付と人数は、文書の例の値です。</small></p>
+  </section>
+
+  <section class="s" id="recovery">
+    <h2>会社の誰も開けられないのに、どう取り戻すか</h2>
+    <p>金曜の 21 時。鈴木さんはマスターパスワードを思い出せず、2 段階のログインの電話もなくしました。サポートに頼んでも、開けられません。開けられる口を 1 つ作れば、鈴木さんのふりをした人も、そこを通れるからです。</p>
+    <p>手元に残っていたのは、登録の時に印刷した紙でした。<a class="t" href="#g-recovery">回復コード</a>です。これは包みを開く 3 つ目の鍵そのもので、サーバーは値を知りません。</p>
+    <div class="stepper"><ol>
+      <li><strong>金曜 21:00</strong>：紙のコードを打ち、回復を始めます。</li>
+      <li><strong>21:03</strong>：メールの確認が済み、<strong>72 時間の待ち</strong>が始まります。21:04、家のタブレットにも知らせが届きます。身に覚えがなければ、ここで取り消せます。</li>
+      <li><strong>月曜 21:03</strong>：待ちが明けます。</li>
+      <li><strong>火曜 8:10</strong>：鈴木さんが続きを行い、新しいマスターパスワードを決めます。保管庫はそのままです。</li>
+    </ol></div>
+    <p>待ちは、暗号の守りではありません。<strong>本人が気づくための時間</strong>です。紙とメールの両方を盗まれ、本人が知らせに気づかなければ、中身は読まれます。待つ時間は、残っている手段によって 0・24・72 時間に分けます（仮の値）。</p>
+    <p>紙もなければ、個人の中身は戻りません。空の保管庫で始め直します。前の保管庫はすぐに消さず、閉じたまま 90 日残します。後で紙が見つかるかもしれないからです（P19 の判断待ち）。</p>
+    <p>会社では、忘れた社員のために、組織の回復の鍵を置けます。<strong>戻せるのは組織の項目だけ</strong>で、社員個人の保管庫は対象にしません（P1 の判断待ち）。2 人の管理者の承認も要りますが、これはサーバーが守る手順です。回復の管理者 1 人と、悪意のあるサーバーが組めば破れます。</p>
+    <div class="quiz" data-answer="1">
+      <p class="q">「大口の顧客だけ、サポートが保管庫を開け直せるようにしたい」と頼まれました。起きることは、どれか。</p>
+      <div class="opts">
+        <button>その口は、なりすました人にも開く</button>
+        <button data-why="開け直せる人は、その時に中身も読めます。手続きを厳しくしても、読める力は消えません。">厳しい審査を通せば、安全は変わらない</button>
+        <button data-why="開ける鍵を会社に置くには、その顧客の包みの形を変えることになります。">今の暗号のままで、画面を足すだけで済む</button>
+      </div>
+      <p class="why">戻せる力と読める力は、同じ鍵です。だから例外を 1 つも作らないと決めています（ADR-0006）。</p>
+    </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../coinbase/docs/primer/index.html#signing">Coinbase</a>：顧客の資産を動かす鍵を、会社の複数の人と場所に分けて持つ。この設計は、会社が鍵を持たない。回復の鍵を複数の人に分ける形は、次の段階（S2）で検討する</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0006-recovery-without-operator-access.md">ADR-0006</a>、紙だけが残った例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/recovery.md">recovery.md</a> の 4.5 節、失った手段ごとの表（DT-REC-1）は 4.2 節、待ちと封じた保管庫は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0035-recovery-waits-and-sealed-vault.md">ADR-0035</a>。</small></p>
+  </section>
+
+  <section class="s" id="fill">
+    <h2>正しいサイトにだけ、入れる</h2>
+    <p>保管庫が無事でも、偽のサイトに自分で入れてしまえば同じです。人は <code>shop.example</code> と <code>sh0p.example</code> を見間違えます。プログラムは、文字を 1 つずつ比べられます。ここは、機械のほうが得意な仕事です。</p>
+    <p>ブラウザに足す小さなプログラム（拡張）は、保存した時の住所と、今のページの住所を比べます。</p>
+    <table>
+      <tr><th>保存した時</th><th>今のページ</th><th>どうするか</th></tr>
+      <tr><td><code>https://login.shop.example</code></td><td><code>https://login.shop.example</code></td><td>1 回の操作で入れる</td></tr>
+      <tr><td>同じ</td><td><code>https://blog.shop.example</code></td><td>両方の住所を見せて確認する</td></tr>
+      <tr><td>同じ</td><td><code>https://sh0p.example</code></td><td><strong>入れない。</strong>認めても入れない</td></tr>
+      <tr><td>同じ</td><td><code>http://login.shop.example</code></td><td>入れない。通信が暗号化されていない</td></tr>
+    </table>
+    <p>2 行目が「入れる」でないのには、訳があります。利用者が自分のページを <code>user.example.com</code> の形で作れるサービスがあるからです。後ろの名前が同じでも、持ち主が同じとは限りません。</p>
+    <p>そして、<strong>ページを開いただけでは、何も入れません。</strong>入れるのは、利用者が拡張の窓で選んだ時だけです。選ぶ画面も、ページの中には出しません。ページの上に置くと、悪いページが透明な絵を重ね、押す場所をだませるからです。</p>
+    <p>残る穴もあります。<strong>正しいサイトに悪いスクリプトが差し込まれていたら、入れた値は読まれます。</strong>住所は合っているので、拡張には区別できません。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">保存は <code>https://login.shop.example</code>。広告の枠の中に、まったく別の会社の住所のログイン欄が出ました。どうするか。</p>
+      <div class="opts">
+        <button data-why="見るのは、値を受け取る枠の住所です。外側のページの住所だけでは決めません。">外側が正しい店なので、入れる</button>
+        <button>枠の住所が違うので、入れない</button>
+        <button data-why="確認で通すのは、同じ持ち主と見込める範囲だけです。">確認の画面を出し、本人に任せる</button>
+      </div>
+      <p class="why">値を受け取るのは枠の側です。住所の持ち主が違えば、利用者が認めても入れません。押し間違いを、漏れにしないためです（ADR-0008、0038）。</p>
+    </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../browser-run/docs/primer/index.html#secrets">Browser Run</a>：AI には秘密の名前だけを渡し、AI の外で値を差し込む。この設計も、将来 AI に使わせる時は、入力の結果だけを返し、値や項目の一覧は渡さない（ADR-0013）</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：14 行の決定表（DT-FILL）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/autofill.md">autofill.md</a> の 4.2 節、理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0008-autofill-and-passkey-origin.md">ADR-0008</a>。ページの中のメニューを出すか（P3）は PM の判断待ち。試験の 200 サイトで成功 95% 以上、誤った相手への入力 0 件が目標です。</small></p>
+  </section>
+
+  <section class="s" id="passkeys">
+    <h2>パスキー：渡さずに、証明する</h2>
+    <p>パスワードの弱さは、<strong>相手に渡す</strong>ことにあります。偽のサイトに渡せば終わりです。<a class="t" href="#g-passkey">パスキー</a>は渡しません。サイトが出した問題に、手元の秘密の鍵で署名（本人だけが作れる印）を付けて返します。サイトが持つのは、印を確かめる側の鍵だけです。</p>
+    <p>署名には、サイトの住所も入ります。だから、偽サイトで作った印は、本物のサイトでは通りません。</p>
+    <p>この題材には、パスキーが<strong>2 種類</strong>出てきます。混ぜると、話が分からなくなります。</p>
+    <div class="cards">
+      <div class="card"><h3>この製品を開くためのもの</h3><p>マスターパスワードの代わりに、包みを開きます。鍵を作る機能（<a class="t" href="#g-prf">PRF</a>）のある端末だけで使えます。<strong>自分の保管庫の中には、しまいません。</strong>家の鍵を家の中に置いて出るのと、同じになるからです。</p></div>
+      <div class="card"><h3>ほかのサイトのために預かるもの</h3><p>秘密の鍵を、項目の暗号文の中に入れて同期します。どの端末でも使えます。使うたびに、本人の確かめを求めます（P23 の判断待ち）。</p></div>
+    </div>
+    <p>預かるパスキーには、代償があります。ふつうのパスキーは、1 台の端末の奥や OS の保管に置かれます。預ければ便利になりますが、<strong>保管庫が開くと、パスワードと一緒に読まれます。</strong>盗難の節の「全部読まれる」には、これも入ります。</p>
+    <p>2 段階のログインの種を、パスワードと同じ項目に置く時も同じです。2 つの鍵を、1 つの箱に入れることになります。画面では、大事なアカウントには別の端末か物理の鍵を勧めます（置けるようにするかは P12 の判断待ち）。</p>
+    <p class="doc-only"><small>設計で効くところ：預かるものと検査の表（DT-PK-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/passkeys.md">passkeys.md</a> の 4 節、開くためのパスキーは <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0020-passkey-unlock-with-prf.md">ADR-0020</a>、サイトの中でのパスキーの仕組みは <a href="../../../auth0/docs/primer/index.html#passkeys">Auth0 の資料</a>。</small></p>
+  </section>
+
+  <section class="s" id="unlocked">
+    <h2>開いている間は、守りが薄い</h2>
+    <p>ここまでの守りは、保管庫が<strong>閉じている</strong>時の話です。使うには、開けなければなりません。開いた鍵と中身は端末のメモリにあり、その端末に悪いプログラムがいれば、<strong>全部読まれます。</strong>設計は、ここを守れるとは言いません。できるのは、開いている時間を短くすることです。</p>
+    <p>鈴木さんの PC の 1 日です。拡張は、15 分触らなければ閉じます。</p>
+    <table>
+      <tr><th>時刻</th><th>できごと</th><th>閉じる予定</th></tr>
+      <tr><td>9:00:00</td><td>マスターパスワードで開く。0.8 秒かかる</td><td>9:15:01</td></tr>
+      <tr><td>9:04:00</td><td>通販のサイトに入力する</td><td>9:19:00 に延びる</td></tr>
+      <tr><td>9:17:00</td><td>ニュースを読む。拡張には触っていない</td><td>変わらない</td></tr>
+      <tr><td>9:18:30</td><td>6 桁のコードを入れる</td><td>9:33:30 に延びる</td></tr>
+      <tr><td>9:25:00</td><td>PC を閉じる</td><td>すぐに閉じる</td></tr>
+    </table>
+    <p>はじめの長さは、Web が 5 分、拡張が 15 分、スマートフォンが 1 分です（P7 の判断待ち）。「閉じない」は選べません。開いた鍵を、ディスクに置くことになるからです。</p>
+    <p>閉じた端末を盗まれた時も、差があります。スマートフォンには、OS の鍵の保管と、試す回数の制限が先にあります。拡張の手元の包みには、それがありません。<strong>盗んだ人は、手元で推測を始められ、重い計算の速さだけが守ります。</strong></p>
+    <p>コピーしたパスワードは 30 秒で消します。ただし、ブラウザを閉じた時や、OS の履歴に残ったものは消せません。「メモリから必ず消える」とも書きません。</p>
+    <p class="doc-only"><small>設計で効くところ：閉じる条件の 12 行（DT-LOCK-1）と 1 日の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/web-client-and-extension.md">web-client-and-extension.md</a> の 4.4 節と 4.9 節、上限の理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0010-unlocked-state-and-lock.md">ADR-0010</a>、端末を盗まれた時の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/stores.md">stores.md</a> の 5 節。</small></p>
+  </section>
+
+  <section class="s" id="conflicts">
+    <h2>電車の中で変えたパスワードを、失わない</h2>
+    <p>8:10、鈴木さんは電波のない電車で、あるサイトのパスワードを p1 から p2 に変えました。8:30、その変更がまだ届かないうちに、もう 1 台の PC で同じ項目のメモを直します。どちらが勝つべきでしょうか。</p>
+    <p>「新しいほうで上書き」なら、メモが勝ち、p2 が消えます。サイトの側はもう p2 です。<strong>消えたパスワードは、締め出しと同じ</strong>です。文書の編集とは、失うものの重さが違います。</p>
+    <p>サーバーには頼めません。中身を読めないからです。そこで、端末が合わせます。</p>
+    <div class="stepper"><ol>
+      <li><strong>8:45</strong>：電車が駅に着き、スマートフォンが送ります。サーバーは「保管庫は、もう 41 番まで進んでいます」と断ります。</li>
+      <li>スマートフォンは、離れる前の値、PC の値、自分の値の 3 つを並べます。</li>
+      <li>PC が変えたのはメモだけ、自分が変えたのはパスワードだけ。<strong>両方を採ります。</strong></li>
+      <li><strong>8:46</strong>：42 として送ります。</li>
+    </ol></div>
+    <p>PC でもパスワードを p3 に変えていたら、片方しか今の値にできません。その時は p2 を今の値にし、<strong>p3 も捨てずに「競合」として残し</strong>、どちらが正しいかを本人に聞きます。片方で消し、片方で直したら、直したほうを残します。</p>
+    <p>目録は、ここでも働きます。一度同期した端末は、サーバーが古い状態に戻したり、1 件だけ隠したりすると気づきます。気づけないのは、<strong>ただ返事をしないこと</strong>と、2 台に別々の状態を見せ続け、その 2 台が一度も出会わないことです。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../dropbox/docs/primer/index.html#conflicts">Dropbox</a>：ファイルの衝突は、競合のコピーを隣に残す。この設計は、1 件の中の値ごとに合わせ、合わない値だけを残す</li>
+      <li><a href="../../../linear/docs/primer/index.html#conflicts">Linear</a>：項目の型ごとに競合の規則を決め、サーバーが順番を付ける。この設計のサーバーは、番号しか見えない</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：時刻つきの例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/sync-and-offline.md">sync-and-offline.md</a> の 4.11 節、合わせ方の表（DT-SYNC-1）は 4.7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md">ADR-0007</a>。サーバーが止まっている間も、拡張とアプリは手元の写しで使えます。Web は手元に保管庫を残さないので、使えません。</small></p>
+  </section>
+
+  <section class="s" id="clients">
+    <h2>鍵を扱うプログラムそのものが、悪かったら</h2>
+    <p>最後に、いちばん痛い所です。包みを開くのは、利用者の端末で動くプログラムです。それを配るのは、この会社です。もし<strong>「マスターパスワードを外へ送る」1 行</strong>が混ざったら、ここまでの話は全部むだになります。動かした人は、保管庫の全部を失います。</p>
+    <p>拡張とアプリは、次の順で配ります。</p>
+    <div class="stepper"><ol>
+      <li><strong>2 つの環境で作る</strong>：別々に作った 2 つが、同じになるかを比べます。片方が汚れていれば、違いが出ます。</li>
+      <li><strong>2 人で署名する</strong>：片方の人だけでは出せません。AI のエージェントには、署名の道がありません。</li>
+      <li><strong>公開の記録に載せる</strong>：足すことしかできない記録に、配布物のハッシュを残します。</li>
+      <li><strong>見張る</strong>：別のアカウントの部品が、配られているものと記録を 5 分ごとに比べます。</li>
+      <li><strong>少しずつ広げる</strong>：社内、1%、10%、50%、100% の順です。</li>
+    </ol></div>
+    <p>1% の段も、万能ではありません。iOS の 15 万人なら、1% は 1,500 人。計測に同意した人が 450 人とすると、1,000 人に 1 人で起きる不具合を見つけられるのは、<strong>約 36%</strong> です。10% の段で約 99% になります。</p>
+    <div class="callout warn"><span class="label">防げないこと：Web の狙い撃ち</span><p>Web の画面は、開くたびにサーバーから届きます。サーバーか配信を握った人が、<strong>鈴木さん 1 人にだけ</strong>悪いページを返したら、見張りには正しいページが見えます。この設計は、これを防げません。Web の最初の画面にそう書き、拡張かアプリを勧めます。Web での解錠をはじめから許すかは、P4 の判断待ちです。</p></div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../app-store/docs/primer/index.html#signing">App Store</a>：配る側から見た、開発者とストアの 2 段の署名。この設計は、そのストアを使って配られる側にいる</li>
+      <li><a href="../../../vscode/docs/primer/index.html#supply-chain">VS Code</a>：他人の拡張の乗っ取りから被害までに、検査と待ち時間を置く</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0009-client-integrity-and-distribution.md">ADR-0009</a>、署名の関門と段は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/client-release.md">client-release.md</a> の 4 節、公開の記録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0056-public-release-log.md">ADR-0056</a>、疑いが出た時は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/client-release-compromise.md">runbooks/client-release-compromise.md</a>。ソースを公開するか（P16）は PM の判断待ちです。</small></p>
+  </section>
+
+  <section class="s" id="data-model">
+    <h2>データモデルの読み方</h2>
+    <p>主なデータベースの表は 63 あります。全部を追う必要はありません。アカウントから「包み」と「保管庫」の 2 本の枝を見て、次に組織の「人ごとの鍵の箱」を足します。</p>
+    <pre class="mermaid">erDiagram
+  accounts ||--o{ key_wraps : "手段ごとの包み"
+  accounts ||--o{ opaque_records : "ログインの記録"
+  accounts ||--o{ devices : "端末"
+  accounts ||--o{ vaults : "持つ"
+  vaults ||--o{ vault_items : "項目の暗号文"
+  vault_items ||--o| item_key_wraps : "項目の鍵の包み"
+  vaults ||--o{ manifest_headers : "目録"
+  organizations ||--o{ org_rosters : "署名した名簿"
+  organizations ||--o{ collections : "共有の入れ物"
+  collections ||--|| vaults : "中身"
+  collections ||--o{ collection_key_boxes : "人ごとの鍵の箱"</pre>
+    <p>読むコツは、<strong>名前の頭と終わり</strong>です。誰が開けられるかが、列の名前に書いてあります。</p>
+    <table>
+      <tr><th>名前の形</th><th>開けられる人</th></tr>
+      <tr><td><code>sealed_…</code></td><td>利用者の端末だけ</td></tr>
+      <tr><td><code>…_box</code></td><td>受け取る 1 人の端末だけ</td></tr>
+      <tr><td><code>kms_sealed_…</code></td><td><strong>サーバー</strong>（2 段階のログインの種など）</td></tr>
+      <tr><td><code>…_hash</code></td><td>元の値は置いていない（合うかを確かめるための値）</td></tr>
+      <tr><td>ほかのほとんどの列</td><td>サーバーに、そのまま見える</td></tr>
+    </table>
+    <ul>
+      <li>項目の種類（パスワード、カード、メモ）も暗号文の中です。サーバーから見ると、どれも同じ 1 行です。</li>
+      <li>中身と、項目の鍵の包みは別の表です。鍵の世代を替える時に、包みだけを書き直せます。</li>
+      <li>離した秘密は、この図にありません。別のアカウントにあり、図に入らないこと自体が守りです。</li>
+    </ul>
+    <p class="doc-only"><small>設計で効くところ：目録と約束は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model.md">data-model.md</a> の 4 節と 7 節、名前の決まりは 3.1 節、暗号文の中の形は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/item-contents.md">item-contents.md</a>、分けた理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0028-content-and-key-wrap-in-separate-rows.md">ADR-0028</a>。図は主な表だけです。</small></p>
+  </section>
+
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>「誰が読めるか」を、権限の設定でなく鍵の置き場で決める。そして、守れない場合を隠さずに表に書く。その 2 つの手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「何も見えません」と言わず、見えるものと守れないものを、利用者への説明の正本にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a>）</li>
+        <li>「忘れたら戻してほしい」という要望に、戻せる人は読める人だと答えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0006-recovery-without-operator-access.md">ADR-0006</a>）</li>
+        <li>退職の画面のゴールを「鍵の交換」でなく「変え終えたパスワードの数」に置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0032-member-removal-and-staged-rekey.md">ADR-0032</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>鍵を 1 枚はさむと、開く手段を足すのも替えるのも、包み 1 つで済みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a>）</li>
+        <li>サーバーの返事も、信用しない入力として扱い、番号と署名を確かめてから使います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md">ADR-0007</a>）</li>
+        <li>列の名前に、誰が開けられるかを書きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model.md">data-model.md</a> の 3.1 節）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>暗号の誤りは、画面が動いても見えません。悪いサーバーの役（<code>evil-server</code>）を自分で作って攻めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a>）</li>
+        <li>独立した暗号のレビューが終わるまで、鍵・ログイン・共有・回復の Epic を受け入れません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a> の 2.1 節）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>失うと誰も開けず、漏れると推測が始まる秘密を、別のアカウントに置き、2 人で復元を訓練します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/login-key-loss-or-compromise.md">runbooks/login-key-loss-or-compromise.md</a>）</li>
+        <li>無事だと証明できない秘密は、漏れたものとして知らせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/vault-store-breach.md">runbooks/vault-store-breach.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>任せないこと：暗号の方式と値、回復の方針、試験の正解、クライアントの署名と公開（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/roadmap.md">roadmap.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
+        <li>止める仕組み：署名、離した秘密、本番のデータベースへの道を、はじめから渡しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
+        <li>「検証に失敗したら、付帯情報なしで試し直すようにして」という頼みを、断れるかを試します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a> の 3 節）</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">マスターパスワードを、サーバーにどう確かめさせるか</p><p class="ctx">前提：サーバーは、いつか丸ごと盗まれるかもしれない。パスキーで鍵まで開ける端末は、まだそろっていない</p><div class="opts"><button>推測の材料を渡さない手順</button><button>ハッシュを送って比べる手順</button><button>パスキーだけを使う手順</button></div><div class="why"><p>この設計は「推測の材料を渡さない手順」を選びました。OPAQUE を使い、推測の材料をサーバーに渡さない。端末では Argon2id で計算を重くする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：推測に要る秘密を失うと、マスターパスワードでは誰も開けなくなる。端末の計算の時間も増える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>ハッシュを送って比べる手順</strong>：作りの簡単さを優先し、サーバーが推測の材料を受け取ってもよいとき</li><li><strong>パスキーだけを使う手順</strong>：利用者の端末が全部、パスキーで鍵まで開けると分かったとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">組織で共有する項目を、どの大きさの鍵で守るか</p><p class="ctx">前提：営業と経理で見せるものを分けたい。人は抜ける。サーバーの権限の誤りも起こりうる</p><div class="opts"><button>組織に 1 つだけの鍵</button><button>コレクションごとの鍵</button><button>グループ用の規格の鍵</button></div><div class="why"><p>この設計は「コレクションごとの鍵」を選びました。コレクションごと・世代ごとの鍵を作り、人ごとに包む。相手の公開鍵は、指紋で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：包みの数が、人とコレクションの掛け算で増える。指紋の照合は手間で、飛ばされやすい</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>組織に 1 つだけの鍵</strong>：全員が全部を見てよく、担当の境目を守る必要がないとき</li><li><strong>グループ用の規格の鍵</strong>：多数の端末が非同期に出入りし、流れ続けるやり取りを守りたいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">マスターパスワードを忘れた人を、誰が助けるか</p><p class="ctx">前提：人は必ず忘れる。一方で、会社の人が開けられる口は、なりすました人にも開く</p><div class="opts"><button>運用者が確かめて開く</button><button>本人が持つコードで開く</button><button>戻す道を何も持たない</button></div><div class="why"><p>この設計は「本人が持つコードで開く」を選びました。本人が紙などに保管した回復コードで開く。運用者は戻せない。組織が戻せるのは、組織の項目だけ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0006-recovery-without-operator-access.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：回復コードも失った個人の中身は、永久に失われる。サポートに苦情が来る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>運用者が確かめて開く</strong>：運用者が中身を読めてもよいと、利用者に約束を変えて伝えたとき</li><li><strong>戻す道を何も持たない</strong>：失っても作り直せる中身だけを預かるとき</li></ul></div></div>
+  </section>
+  
+  <section class="s" id="decisions">
+    <h2>設計の判断の地図</h2>
+    <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。どの判断も提案の段階で、人の承認と、独立した暗号のレビューを待っています。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 1181" role="img" aria-label="保管庫を開ける鍵を、どこで作り、どう預けるか：乱数の鍵を端末で作り、開く手段ごとに包んで預ける。項目は、書くたびに新しい鍵で暗号化する。マスターパスワードを、サーバーにどう確かめさせるか：OPAQUE を使い、推測の材料をサーバーに渡さない。端末では Argon2id で計算を重くする。組織で共有する項目を、どの大きさの鍵で守るか：コレクションごと・世代ごとの鍵を作り、人ごとに包む。相手の公開鍵は、指紋で確かめる。マスターパスワードを忘れた人を、誰が助けるか：本人が紙などに保管した回復コードで開く。運用者は戻せない。組織が戻せるのは、組織の項目だけ。パスワードを、どの画面から、どのサイトに入れるか：利用者の操作のたびに、拡張の窓から入れる。1 回の操作で入れるのは、ホストが同じときだけ。鍵を扱うプログラムそのものを、どう配るか：2 つの環境で同じものを作り、2 人で署名し、ハッシュを公開の記録に載せる。Web は残る穴を明記して出す" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">保管庫を開ける鍵を、</text><text x="4" y="92" style="font-size:15px" class="dm-q">どこで作り、どう</text><text x="4" y="112" style="font-size:15px" class="dm-q">預けるか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">乱数の鍵を端末で作り、開く手段ごとに包</text><text x="198" y="98" style="font-size:15px">んで預ける。項目は、書くたびに新しい鍵</text><text x="198" y="118" style="font-size:15px">で暗号化する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× マスターパスワードから導いた鍵で、項目を直接</text><text x="190" y="191" style="font-size:13px" class="dm-rej">に暗号化する</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 端末にだけ置く第 2 の秘密を足す（P14 の判断</text><text x="190" y="225" style="font-size:13px" class="dm-rej">待ち）</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">サーバーで検索や並べ替えができない。</text><text x="532" y="97" style="font-size:14px">開く手段を全部失うと、誰も戻せない。</text><text x="532" y="116" style="font-size:14px">項目の数と時刻は隠せない</text><line x1="0" y1="242" x2="800" y2="242" class="dm-rule"/><text x="4" y="270" style="font-size:15px" class="dm-q">マスターパスワードを、</text><text x="4" y="290" style="font-size:15px" class="dm-q">サーバーにどう確かめ</text><text x="4" y="310" style="font-size:15px" class="dm-q">させるか</text><rect x="186" y="254" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="276" style="font-size:15px">OPAQUE を使い、推測の材料をサーバー</text><text x="198" y="296" style="font-size:15px">に渡さない。端末では Argon2id で計算</text><text x="198" y="316" style="font-size:15px">を重くする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md"><text x="494" y="342" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="372" style="font-size:13px" class="dm-rej">× 導いたハッシュを送り、サーバーで比べる</text><text x="190" y="389" style="font-size:13px" class="dm-rej">× パスキーだけにし、マスターパスワードを持</text><text x="190" y="406" style="font-size:13px" class="dm-rej">たない</text><rect x="520" y="254" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="276" style="font-size:14px">推測に要る秘密を失うと、</text><text x="532" y="295" style="font-size:14px">マスターパスワードでは誰も開け</text><text x="532" y="314" style="font-size:14px">なくなる。端末の計算の時間も増える</text><line x1="0" y1="423" x2="800" y2="423" class="dm-rule"/><text x="4" y="451" style="font-size:15px" class="dm-q">組織で共有する項目</text><text x="4" y="471" style="font-size:15px" class="dm-q">を、どの大きさの鍵</text><text x="4" y="491" style="font-size:15px" class="dm-q">で守るか</text><rect x="186" y="435" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="457" style="font-size:15px">コレクションごと・世代ごとの鍵を作り、</text><text x="198" y="477" style="font-size:15px">人ごとに包む。相手の公開鍵は、指紋で</text><text x="198" y="497" style="font-size:15px">確かめる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md"><text x="494" y="523" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="553" style="font-size:13px" class="dm-rej">× 組織に 1 つの鍵を置き、制限はサーバーの権限</text><text x="190" y="570" style="font-size:13px" class="dm-rej">だけで守る</text><text x="190" y="587" style="font-size:13px" class="dm-rej">× MLS のグループの鍵を使う</text><text x="190" y="604" style="font-size:13px" class="dm-rej">× サーバーの言う公開鍵を信じる</text><rect x="520" y="435" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="457" style="font-size:14px">包みの数が、人とコレクションの掛け算</text><text x="532" y="476" style="font-size:14px">で増える。指紋の照合は手間で、飛ばさ</text><text x="532" y="495" style="font-size:14px">れやすい</text><line x1="0" y1="621" x2="800" y2="621" class="dm-rule"/><text x="4" y="649" style="font-size:15px" class="dm-q">マスターパスワードを</text><text x="4" y="669" style="font-size:15px" class="dm-q">忘れた人を、誰が</text><text x="4" y="689" style="font-size:15px" class="dm-q">助けるか</text><rect x="186" y="633" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="655" style="font-size:15px">本人が紙などに保管した回復コードで開く。</text><text x="198" y="675" style="font-size:15px">運用者は戻せない。組織が戻せるのは、</text><text x="198" y="695" style="font-size:15px">組織の項目だけ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0006-recovery-without-operator-access.md"><text x="494" y="721" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="751" style="font-size:13px" class="dm-rej">× 運用者が、本人確認の上で戻す</text><text x="190" y="768" style="font-size:13px" class="dm-rej">× 回復の道を持たない</text><text x="190" y="785" style="font-size:13px" class="dm-rej">× 組織が、メンバーの保管庫を全部戻せるよう</text><text x="190" y="802" style="font-size:13px" class="dm-rej">にする</text><rect x="520" y="633" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="655" style="font-size:14px">回復コードも失った個人の中身は、永久</text><text x="532" y="674" style="font-size:14px">に失われる。サポートに苦情が来る</text><line x1="0" y1="819" x2="800" y2="819" class="dm-rule"/><text x="4" y="847" style="font-size:15px" class="dm-q">パスワードを、どの</text><text x="4" y="867" style="font-size:15px" class="dm-q">画面から、どのサイト</text><text x="4" y="887" style="font-size:15px" class="dm-q">に入れるか</text><rect x="186" y="831" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="853" style="font-size:15px">利用者の操作のたびに、拡張の窓から</text><text x="198" y="873" style="font-size:15px">入れる。1 回の操作で入れるのは、ホスト</text><text x="198" y="893" style="font-size:15px">が同じときだけ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0008-autofill-and-passkey-origin.md"><text x="494" y="919" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="949" style="font-size:13px" class="dm-rej">× 入力欄の隣に、候補のメニューを出す（P3 の</text><text x="190" y="966" style="font-size:13px" class="dm-rej">判断待ち）</text><text x="190" y="983" style="font-size:13px" class="dm-rej">× ページを開いた時に自動で入れる</text><text x="190" y="1000" style="font-size:13px" class="dm-rej">× 登録可能なドメインが同じなら入れる</text><rect x="520" y="831" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="853" style="font-size:14px">操作が 1 回増える。正しいサイトに</text><text x="532" y="872" style="font-size:14px">差し込まれた悪いスクリプトは、入れた</text><text x="532" y="891" style="font-size:14px">値を読める</text><line x1="0" y1="1017" x2="800" y2="1017" class="dm-rule"/><text x="4" y="1045" style="font-size:15px" class="dm-q">鍵を扱うプログラム</text><text x="4" y="1065" style="font-size:15px" class="dm-q">そのものを、どう</text><text x="4" y="1085" style="font-size:15px" class="dm-q">配るか</text><rect x="186" y="1029" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="1051" style="font-size:15px">2 つの環境で同じものを作り、2 人で署名</text><text x="198" y="1071" style="font-size:15px">し、ハッシュを公開の記録に載せる。Web</text><text x="198" y="1091" style="font-size:15px">は残る穴を明記して出す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0009-client-integrity-and-distribution.md"><text x="494" y="1117" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="1147" style="font-size:13px" class="dm-rej">× Web のクライアントを出さない</text><text x="190" y="1164" style="font-size:13px" class="dm-rej">× 通常の CI から、そのまま配る</text><rect x="520" y="1029" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="1051" style="font-size:14px">急ぎの修正も 2 人と段階を通る。1 人</text><text x="532" y="1070" style="font-size:14px">だけを狙って返す悪い Web のページは、</text><text x="532" y="1089" style="font-size:14px">防げない</text></svg>
+      <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
+    </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">サーバーが丸ごと盗まれても、なぜパスワードは読まれないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>中身を開ける鍵は利用者の端末で作り、サーバーには「包んだ鍵」だけを預ける。包みを開けられるのは、本人のマスターパスワード、パスキー、回復コードだけである。推測に要る秘密は、別の金庫に離して置く。それも含めて全部盗まれたら、最後に残る守りはマスターパスワードの強さで、弱いものはいずれ当てられる。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>サーバーの置き場ごとに、盗まれて読まれるものと読まれないものを説明できる</li><li>事故の後に、鍵の交換では足りず、何を変えればよいかを判断できる</li><li>共有や回復の機能を足す時に、誰が中身を開けるようになるかを見分けられる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
+  </section>
+  <!-- /generated:decisions -->
+
+  <section class="s" id="naming">
+    <h2>本家と違うところ・名前の置き換え</h2>
+    <p>本家は Bitwarden です。公開の文書で分かる範囲だけを確かめました。本家のソースは公開されていますが、読まず、写しません。</p>
+    <table>
+      <tr><th>項目</th><th>本家（2026-12-23 に確認）</th><th>この設計</th></tr>
+      <tr><td>ログイン</td><td>導いたハッシュを送り、サーバーで比べる</td><td>推測の材料を送らない（OPAQUE）</td></tr>
+      <tr><td>組織の鍵</td><td>組織に 1 つ。替えられない</td><td>コレクションごと・世代ごと</td></tr>
+      <tr><td>組織の回復</td><td>利用者の鍵を戻せる</td><td>組織の項目だけ（P1 の判断待ち）</td></tr>
+      <tr><td>指紋の照合</td><td>5 つの英単語を見比べる</td><td>30 桁を聞いて、打ち込む</td></tr>
+      <tr><td>自動入力の画面</td><td>ページの中のメニューも選べる</td><td>ページの外だけ（P3 の判断待ち）</td></tr>
+      <tr><td>施錠</td><td>「しない」も選べる</td><td>上限がある（P7 の判断待ち）</td></tr>
+      <tr><td>オフライン</td><td>読み出しだけ</td><td>追加と編集もできる（Web を除く）</td></tr>
+      <tr><td>外部の評価</td><td>SOC 2 などを受け、評価の報告書を公開する</td><td><strong>まだ 1 つも受けていない</strong></td></tr>
+    </table>
+    <p>最後の行が大事です。上の違いは<strong>設計の選び方の違いで、「本家より安全」という意味ではありません。</strong>本家が古い状態への戻しをどう見つけるかなど、公開の文書で確かめられなかったことは<strong>未検証</strong>です。</p>
+    <p>製品名を含む識別子は <code>&lt;Brand&gt;</code> に置き換えます。部品は <code>vault-core</code>、<code>login-keyservice</code>、<code>origin-match</code> のような、一般の言葉の名前にします。</p>
+    <p class="doc-only"><small>設計で効くところ：違いの全部の行と出典は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/README.md">architecture/README.md</a> の 1.4 節、指紋の出典は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0031-invitation-and-fingerprint-entry.md">ADR-0031</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">リポジトリ共通の ADR-0007</a>。</small></p>
+  </section>
+
+  <section class="s" id="glossary">
+    <h2>用語集</h2>
+    <dl class="glossary">
+      <dt id="g-vault">保管庫</dt><dd>1 人、または 1 つのコレクションの項目をまとめた入れ物（vault）。</dd>
+      <dt id="g-master">マスターパスワード</dt><dd>保管庫を開くために覚える、1 つだけのパスワード（master password）。サーバーには送らない。</dd>
+      <dt id="g-key">鍵</dt><dd>中身を読めない形に変え、元に戻すための、長いでたらめな数（key）。この設計の主な鍵は 256 ビット。</dd>
+      <dt id="g-ciphertext">暗号文</dt><dd>鍵で読めない形にした中身（ciphertext）。元の読める形は平文（plaintext）と呼ぶ。</dd>
+      <dt id="g-wrap">包む</dt><dd>鍵を、別の鍵で暗号化すること（key wrapping）。包んだ鍵は、預けてもよい。</dd>
+      <dt id="g-kdf">鍵の導出</dt><dd>合言葉などから鍵を計算すること（key derivation）。合言葉には、わざと重い Argon2id を使う。</dd>
+      <dt id="g-opaque">OPAQUE</dt><dd>パスワードも推測の材料も渡さずに、合っていることを確かめるログインの手順。RFC 9807 にある公開の標準。</dd>
+      <dt id="g-ak">アカウントの鍵</dt><dd>端末で作る、その人の中心の鍵（<code>account_key</code>）。開く手段ごとに包んで預ける。</dd>
+      <dt id="g-itemkey">項目の鍵</dt><dd>項目 1 つだけを開く鍵（<code>item_key</code>）。書くたびに作り直す。</dd>
+      <dt id="g-seed">離した秘密</dt><dd>マスターパスワードの計算に混ぜる、サーバー側の秘密（<code>oprf_seed</code>）。別の AWS アカウントの <code>login-keyservice</code> だけが使う。文書では「種」とも書く。</dd>
+      <dt id="g-manifest">目録</dt><dd>保管庫の全項目の番号とハッシュを並べた、改ざんを見つけるための一覧（manifest）。</dd>
+      <dt id="g-totp">TOTP の種</dt><dd>30 秒ごとなどに変わる 6 桁のコードを計算する、元の秘密（time-based one-time password）。この製品自身の種と、サイトの種は置き場が違う。</dd>
+      <dt id="g-collection">コレクション</dt><dd>組織の中で、同じ人たちに見せる項目の入れ物（collection）。鍵の単位でもある。</dd>
+      <dt id="g-pubkey">公開鍵</dt><dd>閉じるだけ、または署名を確かめるだけに使える、人に渡してよい鍵（public key）。対になる秘密鍵（private key）は本人だけが持つ。</dd>
+      <dt id="g-fingerprint">指紋</dt><dd>公開鍵から計算した、30 桁の短い数字（fingerprint）。電話や対面で比べ、すり替えに気づく。</dd>
+      <dt id="g-generation">世代</dt><dd>コレクションの鍵の何代目か（generation）。人が抜けると、1 つ進める。</dd>
+      <dt id="g-recovery">回復コード</dt><dd>紙などに残す、包みを開くための長い乱数（recovery code）。登録の後で、もう一度見ることはできない。</dd>
+      <dt id="g-passkey">パスキー</dt><dd>秘密を渡さず、署名で本人だと示すログインの方法（passkey）。規格は WebAuthn。</dd>
+      <dt id="g-prf">PRF</dt><dd>パスキーから、いつも同じ鍵の材料を取り出す機能（pseudo-random function）。対応しない端末では、パスキーでログインできても、包みは開かない。</dd>
+      <dt id="g-poc">PoC</dt><dd>作る前に、いちばん怪しい前提だけを確かめる小さな実験（proof of concept）。</dd>
+    </dl>
+  </section>
+
+  <section class="s" id="reading">
+    <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a>（約 9 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/stores.md">stores.md</a> の 3〜5 節（約 5 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0006-recovery-without-operator-access.md">ADR-0006</a>（約 5 分）。</p></div>
+    <p>ADR-0002 の攻撃者の表を先に読むと、残りの文書が「この表のどの行を守り、どの行を守れないか」という話に見えてきます。</p>
+    <div class="reading">
+      <ol>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/intent.md">intent.md</a> <span>— 何を約束し、何を約束しないか、PM と法務の判断待ち</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、主な流れ、本家との違い、規模と費用</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/crypto-core.md">crypto-core.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/login-and-sessions.md">login-and-sessions.md</a> <span>— 鍵のつながり、箱の形、ログイン、新しい端末</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/organizations-and-sharing.md">organizations-and-sharing.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/recovery.md">recovery.md</a> <span>— 共有、退職、紙だけが残った夜</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/sync-and-offline.md">sync-and-offline.md</a> <span>— 目録、競合、長く離れた端末</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/autofill.md">autofill.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/passkeys.md">passkeys.md</a> <span>— 相手の住所の判定、2 種類のパスキー</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/web-client-and-extension.md">web-client-and-extension.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/mobile-clients.md">mobile-clients.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/client-release.md">client-release.md</a> <span>— 端末の中の部品、施錠、配布</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/security.md">security.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/infrastructure.md">infrastructure.md</a> <span>— 人と秘密の分け方、アカウントの構成</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model.md">data-model.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/stores.md">stores.md</a> <span>— 63 の表と、盗まれた時に渡るもの</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/bitwarden/docs/decisions">decisions/</a> <span>— 特に 0001〜0013。中心は 0002</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/design-log.md">design-log.md</a> <span>— 解いた食い違いと、判断に回したもの</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/README.md">runbooks/</a> <span>— レビューの関門、作る順、漏れた時の手順</span></li>
+      </ol>
+    </div>
+    <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
+  </section>
+
+</main>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223d"></script>
+</body>
+</html>
