@@ -107,7 +107,7 @@ sequenceDiagram
 | `invitation_sent`、`invitation_accepted`、`member_suspended`、`delivery_stopped` | `server` | 起きた |
 | `vault_delivered` | `server` | この人のこの端末に、この範囲の暗号文を渡した。読んだかは分からない |
 | `commit_accepted`、`commit_rejected` | `server` | 書き込みを受けた・断った。どの項目かと、理由のコード |
-| `recovery_requested`、`recovery_approved`、`recovery_executed` | `server` | 依頼、承認、実行。承認の数はサーバーの手順で、署名では示せない（[ADR-0036](../decisions/0036-organization-recovery-flow-and-key.md)） |
+| `recovery_requested`、`recovery_approved`、`recovery_executed`。抜けた人の仕事用の引き継ぎ（[DT-REC-3](recovery.md)）の `work_handover_requested`、`work_handover_approved`、`work_handover_executed` も同じ形 | `server` | 依頼、承認、実行。承認の数はサーバーの手順で、署名では示せない（[ADR-0036](../decisions/0036-organization-recovery-flow-and-key.md)） |
 | `policy_blocked` | `server` | 方針を満たさず、渡さなかった |
 | `support_viewed`、`operator_action` | `server` | 本システムの運用者が見た・止めた。案件の番号つき |
 | `item_viewed`、`item_revealed`、`item_copied`、`item_filled` | `client` | 端末がそう言った。**ないことは、使っていない証拠にならない** |
@@ -254,7 +254,7 @@ E8 は E12 より前に終わる計画なので、`vault_delivered` の記録は
 - 90 日より古い記録を開く時間。`audit-events` で測る。
 - 管理の画面を拡張にも置けば、行 3 の所有者と管理者の例外をなくせる。S2 で見直す。
 
-### 未決の問い（intent へ）
+### 未決の問い（intent の P20、P21）
 
 - **PM**：組織の書き出しの禁止を、個人の保管庫に効かせないこと（ADR-0063）でよいか。推奨は、効かせない。本家は個人の項目にも効くので、移ってくる会社の期待と違いうる。
 - **PM**：監査を外のシステム（SIEM）が取りに来る API を S1 に入れるか。推奨は、入れない。ファイルの書き出しで始める。

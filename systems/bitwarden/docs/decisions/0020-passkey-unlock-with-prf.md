@@ -18,7 +18,7 @@ WebAuthn Level 3 の 10.1.4 節（[本文](https://www.w3.org/TR/webauthn-3/)、
 
 本家は、PRF の鍵で鍵の組の秘密鍵を守り、公開鍵で利用者の鍵を包む。塩はサーバーが渡す。5 つまで（[Log in with passkeys](https://bitwarden.com/help/login-with-passkeys/)、同日に確認）。
 
-拡張では、Chrome 122 以上と Firefox 150 以上で、許可を得たドメインの RP ID を使える（[MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Use_the_web_authn_api)、同日に検索の要約で確認。Safari の拡張は**未検証**）。
+拡張では、Chrome 122 以上と Firefox 150 以上で、許可を得たドメインの RP ID を使える（[MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Use_the_web_authn_api)、同日に確認。Safari の拡張は、この文書に書かれておらず**未検証**）。
 
 ## Options
 

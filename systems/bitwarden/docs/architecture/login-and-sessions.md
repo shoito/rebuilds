@@ -294,7 +294,7 @@ sequenceDiagram
 | 対象 | 値 | 根拠 |
 | --- | --- | --- |
 | ログインの計算 | 500 件/s（知らない端末 400、既知 100） | ADR-0086 |
-| 端末 | 1 アカウント 50 台（仮） | 一覧を人が見分けられる数 |
+| 端末 | 数で止めない。50 台を超えたら本人に知らせる（仮） | 端末の数を絞らない（[intent.md](../intent.md) の P11）。知らせは、覚えのない端末に気づくため |
 | ログイン用のパスキー | 10 個（仮） | 包みの数と、画面 |
 | 途中の状態 | 2 分、1 回 | Argon2id が遅い端末でも 3 秒で終わる見込み |
 | 端末の承認の依頼 | 5 分、同時に 1 つ | 知らせの連打を防ぐ |
@@ -353,12 +353,12 @@ sequenceDiagram
 
 ## 10. 未解決の問い
 
-- 拡張で、Web と同じ RP ID のパスキーを使えるか。Chrome 122 以上と Firefox 150 以上は使える（検索の要約）。Safari は未検証。`passkey-unlock` で確かめる。
+- 拡張で、Web と同じ RP ID のパスキーを使えるか。Chrome 122 以上と Firefox 150 以上は使える（[MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Use_the_web_authn_api)、2026-12-23 に確認）。Safari は**未検証**。`passkey-unlock` で確かめる。
 - 認証器の種類ごとの、PRF の対応の割合。
 - 1 件の Argon2id の時間（場面 1 の 0.4 秒は仮）。`kdf-device-poc` で直す。
 - S2 で DPoP（[RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)）を入れるか。
 
-### 未決の問い（intent へ）
+### 未決の問い（intent の P17）
 
 | 問い | 推奨 | 理由 |
 | --- | --- | --- |
@@ -387,4 +387,4 @@ sequenceDiagram
 | `device_requests` | `request_id`、`account_id`、`ephemeral_pub`、`state`、`box`、`expires_at` |
 | 端末の手元 | セッションの秘密、端末の印、`max_ksf_id`、登録の最後の通（封じて 14 日） |
 
-TOTP の秘密は、サーバーが確かめに使うので読める。[ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md) の「サーバーが知るもの」の表に、この値があるかを統合で確かめる。
+TOTP の秘密は、サーバーが確かめに使うので読める。[ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md) の「サーバーが知ること」の表に書いた。

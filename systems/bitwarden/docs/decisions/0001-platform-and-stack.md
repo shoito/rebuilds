@@ -35,7 +35,7 @@ rebuilds のほかの題材では、AWS 東京（DR は大阪）、TypeScript、
 | 部分 | 言語と置き場所 | 持つもの |
 | --- | --- | --- |
 | `vault-core` | Rust。端末の中 | 鍵の導出と包み（`vault-crypto`）、暗号文の形式（`vault-format`）、同期と統合（`vault-sync`）、入力先の判定（`origin-match`）、取り込みと書き出し（`vault-port`） |
-| Web・拡張の画面 | TypeScript | 画面だけ。鍵の値を JavaScript の変数に出さない |
+| Web・拡張の画面 | TypeScript | 画面だけ。鍵の値を JavaScript の変数に出さない（例外の候補が 1 つある。下の注記） |
 | iOS・Android の画面 | Swift・Kotlin | 画面と、OS の鍵の保管・自動入力の口 |
 | `account-api`・`sync-api`・`org-api`・Worker | TypeScript（Hono＋Zod）。AWS 東京 | 暗号文、バージョンの番号、組織の名簿、監査の記録 |
 | `login-keyservice` | Rust。別の AWS アカウント（`login-keys`） | ログインの計算に使う秘密（[ADR-0003](0003-login-with-opaque-and-kdf.md)） |
@@ -47,6 +47,8 @@ rebuilds のほかの題材では、AWS 東京（DR は大阪）、TypeScript、
 - 2 は、4 つの実装の食い違いを試験で埋め続けることになる。
 - 3 は、スマートフォンの自動入力の拡張（メモリの上限が厳しい）で WebView を動かせない見込みで、OS の鍵の保管とも遠い。
 - b は、画面を持たない業務の API まで共通の型から外れる。
+
+> 2026-12-23 の注記：「鍵を JavaScript に出さない」の例外になりうるのは、背後のページが途中で止まるブラウザでの `storage.session` だけである（[ADR-0046](0046-extension-key-holding-context.md)）。使うには、PoC の結果と、暗号の担当の承認、外部のレビュー（[crypto-core.md](../architecture/crypto-core.md) の 7.1 節）が要る。今は、使うと決めていない。
 
 ## Consequences
 

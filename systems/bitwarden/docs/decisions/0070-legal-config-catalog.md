@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context
 
-[intent.md](../intent.md) の L1〜L9 は、結論が出ていない。結論で変わる値をコードに書くと、結論の前に本番で効いたり、後から探せなくなったりする。
+[intent.md](../intent.md) の L1〜L11 は、結論が出ていない。結論で変わる値をコードに書くと、結論の前に本番で効いたり、後から探せなくなったりする。
 
 カタログの形と承認の手順は [Coinbase の ADR-0062](../../../coinbase/docs/decisions/0062-legal-config-catalog-and-approval.md)、未設定の時に情報を出さない側へ倒す形は [Netskope の ADR-0066](../../../netskope/docs/decisions/0066-legal-config-catalog-and-privacy-side-defaults.md) にある。この題材で違うのは、**値を使う場所の多くが端末で、端末はサーバーの設定を信用しない**ことである。
 

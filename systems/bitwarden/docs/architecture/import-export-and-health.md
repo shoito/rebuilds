@@ -71,7 +71,7 @@
 | Dashlane | 種類ごとの CSV を入れた ZIP | [Import from Dashlane](https://bitwarden.com/help/import-from-dashlane/) |
 | Chrome | CSV。`url`、`username`、`password` の列 | [Chrome のヘルプ](https://support.google.com/chrome/answer/13068232) |
 | Safari | `Passwords.csv` を含む ZIP か CSV | [Import from Safari](https://bitwarden.com/help/import-from-safari/) |
-| Firefox | CSV。列の名前は確かめられなかった | **未検証** |
+| Firefox | CSV。列は `url`、`username`、`password`、`httpRealm`、`formActionOrigin`、`guid` と 3 つの時刻の見込み。`import-csv-json` で実物を見て確かめる | 検索の要約だけを見たので**未検証** |
 
 ## 4. 設計
 
@@ -195,7 +195,7 @@ sequenceDiagram
 - 詰め物の行（件数 0）は、一致しても「見つかった」にしない。
 - 前回から 30 日たっていない項目と、その後に変わっていない項目は、調べ直さない。
 - 相手が止まっている、または 429 を返したら、待つ間を倍に延ばし、3 回続けて失敗したら終える。残りは「調べられなかった」。
-- ブラウザの拡張と Web では、ブラウザが `Origin` を付ける見込みである（**未検証**）。そのとき、相手には本製品の利用者だと分かる。`breach-check` で確かめ、同意の画面の文に反映する。
+- ブラウザの拡張と Web では、別の送り元への要求に、ブラウザが `Origin` を付ける（[Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)、2026-12-23 に確認）。スクリプトからは消せない。拡張で付く値は**未検証**。そのとき、相手には本製品の利用者だと分かる。`breach-check` で確かめ、同意の画面の文に反映する。
 - `legal.breach_check_enabled` が `false` の間は、この行だけを隠す。マスターパスワードの検査は、組み込みの 100 万件の一覧で行う。
 - 組織の管理者には、サーバーがまとめた点数を出さない。管理者の端末が、開けるコレクションだけを同じ手順で調べる。
 
@@ -284,7 +284,7 @@ sequenceDiagram
 - Firefox の CSV の列。実物で確かめる。
 - iOS 26 と Android の、OS を通した受け渡し（CXP）を S2 で入れるか。平文のファイルをなくせるので、向きとしてはよい。
 
-### 未決の問い（intent へ）
+### 未決の問い（intent の P22）
 
 - **PM**：平文の書き出しを S1 で出すか。推奨は、警告つきで出す。出さないと、ほかの製品へ移れない。
 

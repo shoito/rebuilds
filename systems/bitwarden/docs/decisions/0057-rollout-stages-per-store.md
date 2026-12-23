@@ -12,7 +12,7 @@ date: 2026-12-23
 | 配り先 | できること |
 | --- | --- |
 | Chrome Web Store | 7 日の実の利用者が 10,000 人を超える項目だけ割合を選べる。割合を上げるのに審査は要らない（[Update](https://developer.chrome.com/docs/webstore/update)）。前のバージョンへの戻しは、新しい番号で、審査なしに出る（[Rollback](https://developer.chrome.com/docs/webstore/rollback)） |
-| Firefox（AMO） | 公式の文書で割合の公開を見つけられなかった（**未検証**）。戻しは、直前の承認済みのものを新しい番号で出し直す（[Version rollback](https://extensionworkshop.com/documentation/publish/version-rollback/)） |
+| Firefox（AMO） | 割合の公開を、公式の文書で見つけられなかった。Mozilla の意見の場に、これを求める要望がある（[Mozilla Connect](https://connect.mozilla.org/t5/ideas/gradual-roll-out-capabilities/idi-p/32129)、検索の要約で確認）。ないものとして設計する。戻しは、直前の承認済みのものを新しい番号で出し直す（[Version rollback](https://extensionworkshop.com/documentation/publish/version-rollback/)） |
 | App Store | 7 日で 1、2、5、10、20、50、100% の決まった段。止めるのは合計 30 日まで。利用者は手動でいつでも取れる（[Phased release](https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases)） |
 | Google Play | 割合を選べ、止めて再開できる。受け取った人は、そのバージョンに残る（[Staged rollouts](https://support.google.com/googleplay/android-developer/answer/6346149)） |
 

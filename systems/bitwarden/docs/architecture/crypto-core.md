@@ -58,7 +58,7 @@
 | 古い鍵の端末 | 入れ替えの後に古い鍵のまま書くと、中身が壊れて戻せないと注意する。先にログアウトすることを勧める | [Account encryption key](https://bitwarden.com/help/account-encryption-key/) |
 | 付帯情報に結ぶ文脈の中身 | 白書では確かめられなかった | **未検証** |
 
-白書の本文は、変更の履歴まで取得して読んだ。[intent.md](../intent.md) の「末尾の一部は読めていない」は、統合で直せる。
+白書の本文は、変更の履歴（2026-11-23 の改訂まで）を含めて読んだ。
 
 ## 4. 設計
 
@@ -293,6 +293,7 @@ sequenceDiagram
 | `E_HPKE` | 公開鍵の包みが開かない | 使わない。前の世代で読み続ける | ○ |
 | `E_EPOCH_OLD` | 見た最大より古い `ak_epoch`・世代 | 拒む。警告を出す | ○ |
 
+- **ほかの表との関係**：この表は、封・署名・包みの 1 つを開いた結果である。取り込むかの判断は、[sync-and-offline.md](sync-and-offline.md) の DT-SYNC-2 と、[organizations-and-sharing.md](organizations-and-sharing.md) の DT-SHARE-1 が行い、別の理由のコードを付ける。端末は両方を記録する。`E_MAC`・`E_SIG` は `manifest_auth`（名簿なら `roster_signer`、包みなら `wrap_signer`）に、`E_AEAD`・`E_PAD`・`E_KEY_MARK` は `item_decrypt` に、`E_EPOCH_OLD` は `wrap_epoch` に当たる。サーバーが返す `base_rev_stale`・`ak_epoch_stale` は、検証の失敗に数えない。
 - 利用者には、コードではなく「この項目は、改ざんか破損の疑いがあるため開けません」と、前の値の有無を見せる。
 - 失敗した後に、別の鍵・別の形・付帯情報なしで試し直す分岐を作らない（AGENTS.md）。
 
@@ -327,7 +328,7 @@ sequenceDiagram
 
 ### 7.1 暗号のレビューで確かめる箇所（表 CR）
 
-独立したレビューの依頼書の元にする。**どれも「未実施」であり、合格したものはない。** CR-11 からは [login-and-sessions.md](login-and-sessions.md)、CR-21 からは [recovery.md](recovery.md) にある。
+独立したレビューの依頼書の元にする。**どれも「未実施」であり、合格したものはない。** この節が一覧の正本である。CR-11〜CR-17 の中身は [login-and-sessions.md](login-and-sessions.md) の 7.1 節、CR-21〜CR-24 は [recovery.md](recovery.md) の 7.1 節にある。**全部の行のレビューが終わり、重大な指摘が直るまで、E2・E3・E8・E9 を受け入れない**（[quality.md](../quality.md) の 2.1 節）。
 
 | # | 組み合わせた箇所 | 確かめてほしいこと | 破れたときの影響 |
 | --- | --- | --- | --- |
@@ -341,6 +342,23 @@ sequenceDiagram
 | CR-08 | Ed25519 の確かめの端の扱い | 実装の間の違い | 端末ごとの判断の違い |
 | CR-09 | 項目の文脈（`object_rev` と目録のハッシュ） | ADR-0007 の目録と合わせて、戻しと入れ替えを全部見つけられるか | 古いパスワードの提示 |
 | CR-10 | OPAQUE の `export_key` から AK までの道（RFC 9807 の 10.4 節） | HKDF-SHA-512 の出力を HKDF-SHA-256 に入れる形。ADR-0003 の Argon2id の値の変更 | 個人の全項目 |
+
+ほかの領域で組み合わせた箇所。同じく、どれも「未実施」。
+
+| # | 組み合わせた箇所 | 確かめてほしいこと | 破れたときの影響 | 対象の Epic |
+| --- | --- | --- | --- | --- |
+| CR-31 | 3 段の目録と見出しの鎖（[ADR-0024](../decisions/0024-manifest-header-chain-and-buckets.md)） | 組の表と見出しの結び方。項目の欠け・戻し・枝分かれを全部見つけられるか | 古い値の提示、項目の隠し | E2、E4 |
+| CR-32 | `restore_epoch` と、手元の鎖の継ぎ足し（[ADR-0026](../decisions/0026-resend-after-restore-epoch.md)） | 悪意のあるサーバーが「復旧した」と言って、端末に戻しを受け入れさせられないか | 同上 | E4 |
+| CR-33 | 新しい端末の最初のログイン（[ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md)） | 古い包み、低い `ksf_id`、古い目録を見分けられない穴。許可の一覧と 10 桁の見比べで足りるか | 個人の全項目の古い状態 | E3 |
+| CR-34 | 名簿の起点の固定と、両方向の照合（[ADR-0029](../decisions/0029-signed-roster-chain.md)、[ADR-0031](../decisions/0031-invitation-and-fingerprint-entry.md)） | 起点の置き換え、別の組織への取り違え、片方だけの照合の扱い | 共有の全項目 | E8 |
+| CR-35 | 役割の変更の署名（ADR-0029） | 前の名簿の役割で判断する形に、権限を上げる道がないか | 同上 | E8 |
+| CR-36 | 締めと、下書きの切り替え（[ADR-0032](../decisions/0032-member-removal-and-staged-rekey.md)） | 抜けた人の署名を締めの後に通せないか。2 つの世代が混ざらないか。切り替えまでの窓の説明が正しいか | 抜けた人への漏れ | E8 |
+| CR-37 | 抜けた人の仕事用の引き継ぎ（[recovery.md](recovery.md) の 4.6 節） | 回復の鍵で開き、新しい世代で渡す順に、すり替えの余地がないか | 仕事用の項目 | E9 |
+| CR-38 | 書き出しのファイルの分けた部分の結び方（[ADR-0060](../decisions/0060-portable-encrypted-export.md)） | 部分の抜き取り・並べ替え・別のファイルとの混ぜを見つけられるか。ファイルのパスワードの強さ | 書き出した全項目 | E10 |
+| CR-39 | OS の鍵の保管での包みと、入力用の索引（[ADR-0051](../decisions/0051-mobile-local-store-and-fill-index.md)、[ADR-0052](../decisions/0052-autofill-extension-unlock-by-os-key.md)） | `device_unlock_key` の条件と、索引の鍵の分け方 | 端末の中の全項目 | E6 |
+| CR-40 | `storage.session` に AK を置く例外（[ADR-0046](../decisions/0046-extension-key-holding-context.md)） | 置いてよいか。**承認されるまで使わない** | 解錠中の全項目 | E5 |
+
+E4・E5・E6・E10 では、この表で対象にした行のレビューが終わるまで、その行の機能を出さない。レビューの回と範囲の分け方は、`crypto-review-package` で決める。
 
 ## 8. テスト
 
@@ -377,8 +395,8 @@ sequenceDiagram
 
 ## 10. 未解決の問い
 
-- HPKE の新しい文書が RFC になった時に、参照を替えるか。Base と PSK の形は残るので、`suite` 1 のバイト列は変わらない見込み（要確認）。
-- NIST は SP 800-38D の改訂に向けた意見の募集を行っている（[CSRC の頁](https://csrc.nist.gov/pubs/sp/800/38/d/r1/iprd)。頁の題だけを確認し、中身は**未検証**）。月 1 回の標準の見直しに入れる。
+- HPKE の新しい文書（[draft-ietf-hpke-hpke-06](https://datatracker.ietf.org/doc/draft-ietf-hpke-hpke/)、RFC 9180 を置き換える予定）は、2026-12-23 の時点で RFC Editor の列にある。RFC になった時に、参照を替えるか。耐量子の組は別の文書（[draft-ietf-hpke-pq-05](https://datatracker.ietf.org/doc/draft-ietf-hpke-pq/)、作業部会の草案）で、まだ RFC にならない。Base と PSK の形は残るので、`suite` 1 のバイト列は変わらない見込み（要確認）。
+- NIST は SP 800-38D（GCM）を改める準備をしている。2 回目の意見の募集は 2026-06-01 から 07-31 までで、96 ビットより短い検査の値をやめることと、広いブロックの GCM を足すことを挙げる。文書の草案はまだない（[CSRC の頁](https://csrc.nist.gov/pubs/sp/800/38/d/r1/2prd)、2026-12-23 に確認）。`suite` 1 の検査の値は 128 ビットなので、今は変えない。月 1 回の標準の見直しに入れる。
 - 10,000 項目の封を開く時間（HKDF が 1 項目に 4 回）。`suite-1-format` で計る。
 - 封じた値の大きさと時刻から、項目の種類を当てられる度合い。段で隠すのは中身の長さだけである。
 

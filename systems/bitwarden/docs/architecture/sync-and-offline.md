@@ -102,7 +102,7 @@ flowchart TB
     w1 -.->|"復号で確かめる"| i1
 ```
 
-大きさの見込み（1 項目は中身 1 KiB と封の見出しで約 1.1 KB、包みは約 170 バイト。[ADR-0015](../decisions/0015-single-seal-function-with-key-mark.md) の封の大きさを含む。`manifest-poc` で確かめる）：
+大きさの見込み（中身が 1 KiB の段の 1 項目で、暗号文 1,155 バイトと、項目の鍵の包み 162 バイト。合わせて 1,317 バイト。[ADR-0015](../decisions/0015-single-seal-function-with-key-mark.md) の封の大きさを含む。`manifest-poc` で確かめる）：
 
 | 保管庫の項目 | 空でない組 | 1 項目の変更で送る量 | 初めての同期 |
 | --- | --- | --- | --- |
@@ -167,7 +167,7 @@ stateDiagram-v2
 `sync-api` は、1 つの保管庫の行をロックして、次を 1 つのトランザクションで行う。
 
 1. 同じ `op_id` の見出しがあれば、書かずに前の結果を返す。
-2. `base_manifest_rev` が今の番号と同じかを見る。違えば 409 と今の番号を返す。
+2. `base_manifest_rev` が今の番号と同じかを見る。違えば 409（`base_rev_stale`）と今の番号を返す。
 3. 番号が 1 つ進み、前のハッシュ、表・組・暗号文のハッシュがつながることを見る。コレクションでは、署名と、書く権限も見る。
 4. 暗号文、包み、組、表、見出しを書く。`vault_seq` を進める。
 5. コレクションなら、受けたことを監査に書く（[admin-and-audit.md](admin-and-audit.md)）。
@@ -289,6 +289,8 @@ gantt
 | `headers`：確かめた見出し、7 日ぶん。見た最大の番号と `restore_epoch`、最後に確かめた時刻 | 平文（秘密を含まない） | 読める |
 | `rosters`：名簿と権限の表 | 平文（署名つき） | 読める |
 
+- `queue` に残っていない項目は、サーバーが受けたものとして扱う。預かるパスキーの BS（[ADR-0044](../decisions/0044-passkey-registration-durability.md)）は、この印から決める。
+- 生成した値の下書き（[ADR-0040](../decisions/0040-save-prompt-and-draft-first.md)）も普通の項目で、同じ列と目録で同期する。サーバーは下書きかどうかを知らない。
 - `headers` の「見た最大の番号」を書き換えられる者は、端末のファイルを書ける者である。攻撃者の表（[ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md)）の「端末のマルウェア」に当たり、守りの対象にしない。
 - 検索の索引は解錠中のメモリにだけ作る。スマートフォンの自動入力の索引は別に持つ（[ADR-0051](../decisions/0051-mobile-local-store-and-fill-index.md)）。
 - **別の端末で `account_rekey` をしたとき**（[ADR-0017](../decisions/0017-account-rekey-replaces-identity.md)）：`queue` は古い鍵で包まれている。端末は、手元の包みで古い鍵を開いて `queue` を読み、ログインし直して得た新しい鍵で包み直してから、手元の古い包みを消す。個人の保管庫では、見出しの `key_epoch` は `ak_epoch` を指す。

@@ -6,7 +6,7 @@
 - **計測してから値を決める。** `kdf-device-poc`、`crypto-library-review`、`repro-build-poc` を E2 の前に終える。
 - **形式と導出のラベルを先に固める。** E2 の最初の Story で固定のベクトルを作り、外部の設計のレビューを受けてから、ほかの Epic が使う。
 - **悪意のある相手を、本物より先に作る。** `evil-server` は E2 と同時、`site-sim` は E7 の前に作る。
-- **外部のレビューを日程に入れる。** E2・E3 をまとめて 1 回、E8・E9 をまとめて 1 回。委託先を E1 で決める。
+- **外部のレビューを日程に入れる。** E2・E3 をまとめて 1 回、E8・E9 をまとめて 1 回。委託先を E1 で決める。見る点は [crypto-core.md](architecture/crypto-core.md) の 7.1 節の表 CR にまとめてあり、どれも未実施である。E4・E5・E6・E10 にも、行ごとのレビューが終わるまで出さない機能がある。
 - **法務の確認が要る Story は、確認まで承認しない。** 設計と試験の準備は進める。
 - **未完成の機能は `release.*` の裏に置く。** ただし、検証の省略や弱い方式をフラグにしない。
 
@@ -88,6 +88,10 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `allowed-fields-check` | サーバーへ送る項目の許可の一覧と、CI の検査 |
 | `crypto-review-contract` | 外部の暗号のレビューの委託先、範囲、日程 |
 | `cost-baseline-poc` | S1 の費用 |
+| `jit-access`・`key-ledger-check` | 運用者の期限つきの権限と、鍵の台帳の突き合わせ（枠。仕上げは E13） |
+| `domain-ownership`・`backup-vault`・`server-delivery` | 親のドメイン、消せない写し、サーバーのイメージの署名と段階 |
+| `content-free-logging`・`watch-heartbeats` | 記録の許可の一覧、心拍と、`watch` からの呼び出し |
+| `legal-config-catalog`・`destination-register` | `legal.*` の一覧と、外部へ送る先の台帳 |
 
 ### E2 `vault-core`
 
@@ -100,6 +104,9 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `evil-server-base` | 暗号文と方式の嘘 |
 | `core-bindings` | WebAssembly、Swift、Kotlin の束縛 |
 | `external-review-1` | E2・E3 の外部のレビューと、指摘の対応 |
+| `hpke-box-and-sign` | 公開鍵の包みと署名（ADR-0016） |
+| `crypto-review-package` | 表 CR、鍵の図、表 LBL・CTX をまとめた依頼書 |
+| `marker-scan` | 目印の値と走査 |
 
 ### E3 ログインと端末
 
@@ -112,6 +119,11 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `passkey-unlock` | PRF での解錠と、対応しないときの案内 |
 | `device-approval` | 新しい端末を、登録済みの端末で承認する |
 | `opaque-load-poc` | 山と攻撃の時の処理 |
+| `account-rekey` | 侵害の疑いの時の入れ替え（ADR-0017） |
+| `device-sessions-and-step-up` | 端末の一覧と、守りを弱める操作のやり直し（ADR-0022） |
+| `password-change-and-resend` | 変更、ほかの端末を切る、復旧の後の送り直し |
+| `keyservice-delivery`・`kms-usage-reconciliation` | `login-keyservice` の別の経路と、復号と起動の照らし合わせ |
+| `login-lanes`・`synthetic-users` | 知っている端末の枠と、合成の利用者 |
 
 ### E4 同期とオフライン
 
@@ -124,6 +136,12 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `sync-simulator` | 決定的なシミュレーターと、悪意のある応答 |
 | `restore-epoch` | 復旧の後の送り直し |
 | `item-history-and-trash` | 履歴 10 件、ゴミ箱、削除の印 |
+| `locked-sync` | 施錠中の取り置きと送信（ADR-0025） |
+| `narrowing-journal` | 狭める操作の写し、やり直し、印の lint（ADR-0079） |
+| `lying-proxy` | 本番の嘘つきの中継（ADR-0084）。E8 で公開鍵の場面を足す |
+| `resync-spreading`・`load-shedding`・`account-limits` | 散らし、断る順、上限 |
+| `rls-and-object-binding` | 認可と PROP-SEC-1。E8 で組織の分を足す |
+| 読み出しだけの画面 | 古いクライアントの表示（`minimum-client-version` の一部） |
 
 ### E5 Web とブラウザの拡張
 
@@ -134,6 +152,8 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `lock-and-reauth` | 自動の施錠、操作のやり直し |
 | `extension-isolation` | 権限、メッセージの検査、送り元の扱い |
 | `web-csp-and-origin` | 別のホスト、CSP、SRI |
+| `password-generator`・`totp-codes`・`clipboard-clearing` | 生成、TOTP（P12 の後）、クリップボード |
+| `client-diagnostics` | 手元の診断と、同意した件数の送信（L2） |
 
 ### E6 iOS と Android
 
@@ -143,6 +163,8 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `biometric-unlock` | Keychain と Keystore |
 | `autofill-extension-shell` | 自動入力の拡張の枠と、メモリの上限の確かめ |
 | `content-free-push` | 中身のない知らせ |
+| `mobile-screen-privacy` | 画面の覆い、写しの防止、クリップボード |
+| `store-billing-inquiry` | アプリの中での契約の扱いを、Apple に問い合わせる |
 
 ### E7 自動入力とパスキー
 
@@ -154,6 +176,11 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `save-and-update-prompt` | 保存と更新の提案（ページの外） |
 | `mobile-fill` | iOS と Android の自動入力、アプリの結びつけ |
 | `passkey-provider` | 拡張、iOS、Android のパスキーの登録と署名 |
+| `fill-channel-poc`・`passkey-origin-poc` | 通り道の作りと、結びつきのないアプリの要求。`extension-fill` と `passkey-provider` の前 |
+| `field-detection`・`card-and-identity-fill` | 入力欄の見つけ方、カードと個人の情報 |
+| `equivalent-hosts` | 個人の組。組織の組は E12 |
+| `browser-allowlist` | Android のブラウザの許可の一覧 |
+| `passkey-core`・`passkey-durable-registration`・`passkey-lifecycle-ui` | 署名の核、保存してから返す順番、消す時の案内 |
 
 ### E8 組織と共有
 
@@ -163,26 +190,34 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `signed-member-list` | 名簿の署名の鎖 |
 | `fingerprint-verification` | 指紋の照合と固定、未確認の表示 |
 | `collection-keys` | 包みと世代 |
-| `member-removal` | 配布の停止、鍵の更新、変えるべきパスワードの一覧 |
+| `member-removal` | 配布の停止、鍵の更新、変えるべきパスワードの一覧。監査の `vault_delivered` の記録も、E12 を待たずにここで始める（後から足すと、前に渡した分が分からない） |
 | `evil-server-sharing` | 公開鍵と名簿の嘘 |
+| `collection-access-list` | 権限の表と署名（ADR-0030） |
+| `groups-in-admin-vault` | 管理用のコレクションと、グループの展開 |
+| `item-move` | 個人と組織の間の移動（DT-SHARE-4） |
 
 ### E9 回復
 
 | Story | 内容 |
 | --- | --- |
-| `recovery-code` | 作成、印刷、使用、作り直し |
+| `recovery-code` | 作成、印刷、使用、作り直し。**最初の外部の利用者より前に要る**ので、E9 の残りを待たない |
 | `org-recovery-key` | 回復の鍵、仕事用のコレクション |
 | `org-recovery-flow` | 依頼、2 人の承認、知らせ、作り直しと包み直し |
 | `external-review-2` | E8・E9 の外部のレビュー |
+| `recovery-waits` | 24・72 時間の待ち、取り消し、知らせ（ADR-0035） |
+| `account-reset-and-sealed-vault` | 作り直しと、封じた保管庫の 90 日 |
+| `work-handover` | 抜けた人の仕事用を渡す（DT-REC-3、P1） |
+| `recovery-yearly-check` | 30 日後と 1 年ごとの、回復コードの確かめ |
 
 ### E10 取り込み・書き出しと健康の検査
 
 | Story | 内容 |
 | --- | --- |
 | `import-csv-json` | 主な製品とブラウザ。解析は端末の中 |
-| `encrypted-export` | パスワードつきの書き出しと、平文の警告 |
+| `encrypted-export` | パスワードつきの書き出しと、平文の警告（P22）。E10 の中で先に作る |
 | `breach-check` | 範囲の問い合わせと同意（L2、L9） |
 | `weak-and-reused` | 端末の中での検査 |
+| `import-more-formats` | LastPass、Dashlane、Safari、Firefox、欄を選ぶ画面 |
 
 ### E11 クライアントの完全性と配布
 
@@ -193,6 +228,8 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `store-publishing` | 各ストアの公開と段階 |
 | `served-asset-watch` | 配っている物の照合 |
 | `minimum-client-version` | 古いクライアントの読み出しだけ |
+| `web-two-version-delivery` | 同時に 2 つまで、乱数だけの配り分け |
+| `android-code-transparency` | Android の成果物の外からの確かめ |
 
 ### E12 組織の管理、監査、契約
 
@@ -202,6 +239,9 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `audit-events` | 3 種類のイベント、鎖、書き出し |
 | `plans-and-billing` | プラン、席、決済の代行（L6、L7） |
 | `operator-console` | 中身のない運用者の画面 |
+| `audit-console-and-export` | 名前を当てる画面、書き出し、鎖の控え |
+| `seat-counting`・`restricted-mode`・`billing-reconciliation` | 席の数え方、支払いが止まった時、毎日の照らし合わせ |
+| `final-confirmation-screen` | 申し込みの最終の画面（L7 の後） |
 
 ### E13 公開の準備
 
@@ -210,7 +250,10 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `morning-unlock-poc`・`load-and-dr-drill` | 朝の山、大阪への切り替え |
 | `external-pentest` | K1・K2 を含む外部の診断 |
 | `security-explanation` | 攻撃者の表に合わせた、利用者向けの説明 |
-| `legal-sign-off` | L1〜L9 の結論の反映 |
+| `legal-sign-off` | L1〜L11 の結論の反映 |
+| `slo-dashboards` | SLI の画面と、消費の速さでの知らせ |
+| `breach-evidence-pack`・`authority-request-tool` | 法務へ渡す材料（L1）、開示の求めの台帳（L4 の後） |
+| `vulnerability-intake` | `security.txt`、窓口、方針の文（L10）。**試しの公開より先に作る** |
 | `go-no-go` | 公開の判断 |
 
 ## エージェントに任せないこと
@@ -232,3 +275,4 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 - SSO と SCIM（P6）、ページの中の候補の画面（P3）、ファイルの添付（P13）、第 2 の秘密（P14）
 - デスクトップの専用アプリ、コマンドラインの道具
 - パスキーと認証情報の、製品の間の直接の受け渡し（CXP。仕様が固まってから）
+- 関連する送り元のパスキー（`related-origins`。試験のサイトの失敗が 2% を超えたら）、家族向けのプラン（`family-plan`、P11）

@@ -42,7 +42,7 @@
 | 項目 | 本家 | 出典 |
 | --- | --- | --- |
 | 記録するもの | 個人、Premium、家族のアカウントでは、認証の試みや製品の使い方の具体的な情報を記録しないと書く。Teams と Enterprise では、IP を含めて記録し、管理者が見られる | [Administrative data](https://bitwarden.com/help/administrative-data/) |
-| 状態のページ | 部品ごとの状態を公開する。米国と EU の Web、API などを分ける | [status.bitwarden.com](https://status.bitwarden.com/)。検索の要約だけを見たので**未検証** |
+| 状態のページ | 部品ごとの状態を公開する。米国と EU の Web、API などを分ける | [status.bitwarden.com](https://status.bitwarden.com/)（2026-12-23 に確認） |
 | 端末の計測、異常の報告 | 上のページに記述がない | **未検証** |
 | SLO の値、合成監視の作り | 公式の文書で見つけられなかった | **未検証** |
 
@@ -95,9 +95,9 @@ flowchart LR
 ```json
 {
   "event": "sync.write",
-  "route": "PUT /v1/vaults/{id}/items",
+  "route": "POST /v1/vaults/{id}/commits",
   "status": 409,
-  "reason": "manifest_conflict",
+  "reason": "base_rev_stale",
   "duration_ms": 42,
   "client": "extension",
   "client_version": "1.8.2",
@@ -278,7 +278,7 @@ ADR-0083。普段は 1 日 1 通、公開を止める条件に当たる出来事
 
 ## 14. quality.md・runbooks・data-model への項目
 
-**quality.md**：DT-OBS-1、PROP-OBS-1・2。4.2 節に「嘘つきの中継」を足す。4.1 節と 3 節で、項目の ID の扱いが食い違って見える点を、「自動の計測には入れない。本人が送る診断には、本人が選べば入る」にそろえる。
+**quality.md**：DT-OBS-1、PROP-OBS-1・2。4.2 節に「嘘つきの中継」を足す。項目の ID は、自動の計測には入れない。本人が送る診断には、本人が選べば入る。
 
 **runbooks**：1 節の「未知の検証の失敗」に、数え方（同じ網から 1 日 1 件）を足す。`decrypt-failure-spike.md` に、最初に `watch` の中継の結果とクライアントのバージョンを見る手順。`watch` が止まった時の手順。
 

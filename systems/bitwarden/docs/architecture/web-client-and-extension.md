@@ -309,7 +309,7 @@ OS やほかのアプリのクリップボードの履歴に残ったものは�
 | --- | --- |
 | 拡張の保存の場所 | [sync-and-offline.md](sync-and-offline.md) の 4.10 節の置き場、`local_wrap`、セッションの秘密、アカウントに結びつかない設定 |
 | 拡張のメモリ | 鍵、復号した一覧、`lock_deadline`、クリップボードの値のハッシュ |
-| `storage.session`（止まるブラウザだけ） | `account_key`、`lock_deadline` |
+| `storage.session`（止まるブラウザだけ。暗号の担当の承認（CR-40）の後だけ） | `account_key`、`lock_deadline` |
 | Web の IndexedDB | 未送信の列だけ |
 | 項目の中身（暗号文の中） | `totp`（種、方式、桁、秒） |
 

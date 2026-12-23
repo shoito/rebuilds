@@ -14,7 +14,7 @@ date: 2026-12-23
 - 間の目録を、サーバーがいつまで、どの形で残すか。目録の全体を残すと、5,000 項目のコレクションでは 1 回の書き込みに約 285 KB（5,000 × 57 バイト）が増える。
 - 書き込みのたびに、端末が何を送り直すか。
 
-上の研究は、項目を個別に同期する製品で、部分の削除を木の形の認証で防げること、全体の戻しは手元の状態か信じられる第三者がなければ防げないことを述べる（[論文](https://www.usenix.org/system/files/conference/usenixsecurity26/sec26_prepub_scarlata.pdf)の 6 節、2026-12-23 に確認）。
+上の研究は、項目を個別に同期する製品で、部分の削除を木の形の認証で防げること、全体の戻しは手元の状態か信じられる第三者がなければ防げないことを述べる（[論文](https://www.usenix.org/system/files/conference/usenixsecurity26/sec26_prepub_scarlata.pdf)の 6 節。PDF だけにあり、Web のページで確かめられないので**未検証**）。
 
 ## Options
 

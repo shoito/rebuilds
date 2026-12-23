@@ -13,7 +13,7 @@ date: 2026-12-23
 
 - App Store の審査の指針 3.1.3(b) は、ほかの場所で買った機能をアプリで使わせてよいが、同じものをアプリ内の購入でも買えることを条件にする。3.1.3(c) は、組織へ直接に売るアプリについて、組織が買った契約の利用を認める。個人・家族への販売はアプリ内の購入を使う（[App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)）。
 - 日本の App Store では、別の決済と外部へのリンクも選べるが、アプリ内の購入も一緒に出すことと、手数料、月ごとの報告が条件になる（[Changes to iOS in Japan](https://developer.apple.com/support/app-distribution-in-japan/)）。
-- Google Play も、サブスクリプションに Play の請求を求める。日本で使える例外は確かめていない（[Payments](https://support.google.com/googleplay/android-developer/answer/9858738)、日本の扱いは**未検証**）。
+- Google Play も、サブスクリプションに Play の請求を求める。（[Payments](https://support.google.com/googleplay/android-developer/answer/9858738)）。日本には、Web の支払いのページへ移すしくみがあるが、Play の請求も並べて出すことが条件である。このしくみは 2026-09-30 に新しい受け付けを終え、2027-03-31 の後は別のしくみ（billing choice）へ移る（[External payments in Japan](https://support.google.com/googleplay/android-developer/answer/16787536)）。どちらも、アプリで売る場合の話で、S1 はアプリで売らない。
 
 ## Options
 

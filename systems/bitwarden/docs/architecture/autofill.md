@@ -250,7 +250,7 @@ flowchart TB
 
 ### 4.7 同等のドメイン
 
-決まりは [ADR-0041](../decisions/0041-equivalent-domains-by-owner.md)。DT-FILL の F1 だけに効く。個人の組は利用者の暗号化した設定に、組織の組は管理者の署名つきの方針に置く。サーバーが組を足しても、端末は使わない。
+決まりは [ADR-0041](../decisions/0041-equivalent-domains-by-owner.md)。DT-FILL の F1 だけに効く。個人の組は利用者の暗号化した設定に、組織の組は、所有者と管理者だけが書ける `settings` のコレクションの項目に置く（[ADR-0063](../decisions/0063-signed-policies-that-only-tighten.md)）。サーバーが組を足しても、端末は使わない。
 
 ### 4.8 例：`https://login.example.co.jp` の項目を使う
 
@@ -346,7 +346,7 @@ ADR-0008 の Confirmation が言う PROP-FILL は、この表の PROP-FILL-1 に
 | `field-detection`（新） | E7 | DT-FILL-FIELD、日本語の語、補助の辞書 |
 | `save-and-update-prompt` | E7 | DT-FILL-SAVE、下書き |
 | `card-and-identity-fill`（新） | E7 | DT-FILL-PII、日本の住所と読みがなの欄 |
-| `equivalent-hosts`（新） | E7、組織の分は E12 | 個人の組。組織の組は、署名つきの方針の後 |
+| `equivalent-hosts`（新） | E7、組織の分は E12 | 個人の組。組織の組は、`settings` のコレクションの後 |
 | `mobile-fill` | E7 | DT-FILL-APP |
 
 ## 10. 未決の問い（intent へ）
@@ -374,7 +374,7 @@ ADR-0008 の Confirmation が言う PROP-FILL は、この表の PROP-FILL-1 に
 | --- | --- |
 | 項目の中身（暗号文の中） | `urls`（値、足した時刻）、`trusted_apps`（パッケージ名、証明書の指紋、認めた時刻）、`draft`（生成の時刻、入れたホスト） |
 | 個人の設定の項目（暗号文の中） | `equivalent_hosts`、`never_save_hosts`、`fill_disabled_hosts` |
-| 組織の方針（署名つき） | `equivalent_hosts` |
+| `settings` のコレクションの項目（暗号文の中。目録に管理者の署名） | `equivalent_hosts` |
 | 拡張のメモリだけ | 通り道（接続、`origin`、`documentId`、祖先、期限）、送信された値 |
 
 サーバーの表は足さない。

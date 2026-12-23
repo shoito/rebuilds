@@ -13,7 +13,7 @@ date: 2026-12-23
 - 誰の署名で、何を変えられるか。
 - 新しいメンバーが、起点を何で信じるか。
 
-研究は、組織への所属に暗号の結びつきがなく、サーバーが利用者を別の組織に足せること（BW08）、作った直後の組織をサーバーが置き換えられること（BW09）を示した（[論文](https://www.usenix.org/system/files/conference/usenixsecurity26/sec26_prepub_scarlata.pdf)の 4.3 節、2026-12-23 に確認）。
+研究は、組織への所属に暗号の結びつきがなく、サーバーが利用者を別の組織に足せること（BW08）、作った直後の組織をサーバーが置き換えられること（BW09）を示した（[論文](https://www.usenix.org/system/files/conference/usenixsecurity26/sec26_prepub_scarlata.pdf)の 4.3 節。PDF だけにあり、Web のページで確かめられないので**未検証**）。
 
 ## Options
 
