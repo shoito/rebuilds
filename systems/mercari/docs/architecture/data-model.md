@@ -570,7 +570,7 @@ erDiagram
 | --- | --- | --- | --- |
 | 前 | Valkey | `listing:{id}:snap` を読み、`purchase:{id}` を `SET NX`（失ってよい） | DB に届く購入を 1 出品 1 件に絞る（[ADR-0026](../decisions/0026-hot-listing-purchase-admission.md)） |
 | L0 | ledger の 1 つ（印を取った試行だけ） | `balance_reservations`、`reserve` の仕訳（ポイントのロットの口座、売上金のロットの消費）、`account_balances` | 冪等キー `(purchase_attempt, <id>, reserve)`。足りなければ 402 |
-| C1 | core の 1 つ（`lock_timeout` 200ms） | `listings` の条件つきの更新（`on_sale`・`version`・`price`）→ `listing_events` → `transactions`（`created`、期限の列）→ `transaction_events`（`purchase`、`listing_price`）→ `outbox`（`transaction.created`） | 部分一意の索引、`(buyer_id, purchase_attempt_id)` の一意。0 行なら 409 と L0 の戻し |
+| C1 | core の 1 つ（`lock_timeout` 200ms） | `accounts` の 2 行（買い手と売り手）を `FOR SHARE` → `listings` の条件つきの更新（`on_sale`・`version`・`price`）→ `listing_events` → `transactions`（`created`、期限の列）→ `transaction_events`（`purchase`、`listing_price`）→ `outbox`（`transaction.created`） | 部分一意の索引、`(buyer_id, purchase_attempt_id)` の一意。0 行なら 409 と L0 の戻し |
 | L1（残高の分） | ledger の 1 つ（残高を使う取引だけ。C1 の直後に同期で） | `journals`（`hold_balance`）、`journal_lines`、`account_balances`、`balance_reservations.state = held` | 冪等キー `(transaction, <id>, hold_balance)`。`reserved` のときだけ移す。移せたと確かめるまで、C2 にも `paid` にも進まない |
 | C2 | core の 1 つ | `payment_attempts`（`created`）をコミットしてから提供者へ | 試行の ID = 参照の番号。冪等キー `<transaction_id>:capture` |
 | X1・C3 | core | `payment_inbox`（一意）→ 照会 → `payment_attempts` の条件つきの更新 → `transition(payment_succeeded)` → `transactions`（`paid`、`ship_due_at`）・`transaction_events`・`outbox`（`transaction.paid`） | 結果は 1 回（`transaction_event_emitted_at`）。照会で確かめない結果で進めない |

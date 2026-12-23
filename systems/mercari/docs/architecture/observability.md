@@ -60,7 +60,7 @@ runbooks の 1 節の SLI ごとの、指標と数える場所。
 
 | SLI（runbooks） | 指標 | 数える場所と方法 |
 | --- | --- | --- |
-| 購入と取引の可用性 | `purchase_requests_total{outcome}`、`txn_ops_requests_total{op,outcome}` | `transactions` の入口。`outcome` は `created`・`sold_out`・`in_progress`・`price_changed`・`insufficient_balance`・`rejected_bot`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`sold_out`〜`rejected_bot` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
+| 購入と取引の可用性 | `purchase_requests_total{outcome}`、`txn_ops_requests_total{op,outcome}` | `transactions` の入口。`outcome` は `created`・`sold_out`・`unavailable`・`in_progress`・`price_changed`・`insufficient_balance`・`rejected_bot`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`sold_out`〜`rejected_bot` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
 | 購入の速さ | `purchase_duration_seconds`（提供者の時間を除く） | `purchaseListing` の始まりから応答まで。提供者のスパンの時間を引く |
 | 負けの応答の速さ | `purchase_duration_seconds{outcome=sold_out\|in_progress}` | 同上 |
 | 検索と出品の可用性、検索の速さ | `search_requests_total{outcome}`、`search_duration_seconds`、`listing_write_requests_total{outcome}` | `search-api`、`listings` の入口 |

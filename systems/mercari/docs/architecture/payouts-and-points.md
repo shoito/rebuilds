@@ -66,13 +66,18 @@
 
 - 口座の番号と名義は、ledger の `bank_accounts` の表に封筒の暗号化の列で置く。鍵は利用者ごとの口座の金庫の鍵（ledger の `vault_keys`、`kms-vault-bank` で包む）で、復号は `payouts` のサービスの役割だけが、振込の依頼の時に行う（[security.md](security.md) の 5 節、[ADR-0069](../decisions/0069-key-layout-and-vault-envelope-encryption.md)）。行は本人の FORCE RLS。画面には下 4 桁と金融機関の名前だけを出す。同じ口座の多くのアカウントの検出には `bank_account_hmac` を使う。運用者が全桁を見るのは `vault.reveal_bank`（2 人目の承認）だけ（[ADR-0070](../decisions/0070-operator-access-vault-reveal-and-audit.md)）。
 - 提携銀行が口座の名義の照会を API で持つなら、登録の時に照会する（**未検証**。選定で確かめる）。持たなければ、最初の振込の結果（名義の不一致の不能）で確かめる。
-- 1 人の口座は 1 つ（MVP）。変更は新しい口座の登録で、古い口座を `replaced` にする。
+- 1 人の口座は 1 つ（MVP）。変更は新しい口座の登録で、古い口座を `replaced` にする（順は 4.2 節）。
 
 ### 4.2 変更の後の待ち
 
 - 口座の登録・変更と振込の申請は「大事な操作」で、直近 10 分の強い確認を求める。新しい端末での SMS のログイン、回復、電話番号・メール・口座の変更から 72 時間は、振込の申請を受け付けても実行しない（accounts-and-devices の領域の [ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)）。
-- `identity` が `account_holds` を書き、`payouts` はまとめの前に `payoutHoldUntil(user)` を読む。待ちの終わりの前の申請は `requested` のまま次のまとめに回す。
-- **錠を解く前に頼まれた申請は、送らない。** アカウントに錠がある間は、待ちに終わりがない。錠を解いた後のまとめでは、最後に解いた時刻（`payoutHoldUntil(user)` が一緒に返す）より前の `requested_at` の申請を `cancelled` にし、額を元のロットへ戻す。錠がかかった事象（`account.status_changed`）を受けた時にも、`requested` の申請を同じように取り消す。お金を早く戻すためで、事象が遅れても、まとめの前の確かめが止める。
+- `identity` が `account_holds` を書く。`payouts` は、まとめる申請を拾った後に `payoutHoldUntil(user)` を読み、待ちの終わりの前の申請は `requested` のまま次のまとめに回す。先に読むと、読んだ後に替わった口座への申請を拾う。
+- **口座は、次の順に替える。** 口座は ledger、セッションと待ちは core にあり、1 つのトランザクションでは書けない（2026-12-24 に改めた）。
+  1. 新しい口座を `pending` で書く。どこからも使わない。
+  2. `identity` が、core の 1 つのトランザクションで、セッションが生きていることを見て、待ち（`account_holds` の `bank_changed`）を書く。セッションが終わっていれば、口座の行を消して断る。
+  3. まだ `pending` なら、前の口座を `replaced` に、新しい口座を `active` にする。`pending` の行がなければ断る。
+- 途中で止まったら、同じ要求の再送が 2 から続ける。1 時間たった `pending` は消す。この順でないと、待ちのないまま新しい口座へ振り込む順と、錠を解いた後に届いた口座が有効になる順がある（使い捨てのモデルで確かめた）。
+- **錠を解く前に頼まれた申請は、送らない。** アカウントに錠がある間は、待ちに終わりがない。錠を解いた後のまとめでは、最後に解いた時刻（`payoutHoldUntil(user)` が一緒に返す）より前の `requested_at` の申請を `cancelled` にし、額を元のロットへ戻す。`requested_at` には、ledger に書いた時刻ではなく、`identity` がセッションを確かめた時刻を入れる。書いた時刻では、錠を解いた後に届いた申請を、解く前のものと見分けられない（2026-12-24 に足した）。錠がかかった事象（`account.status_changed`）を受けた時にも、`requested` の申請を同じように取り消す。お金を早く戻すためで、事象が遅れても、まとめの前の確かめが止める。
 - まとめの前に確かめた直後に錠がかかると、その回の振込は出る。30 分に 1 回、確かめてから銀行に頼むまでの数十秒である。
 - この待ちは本人の操作に結び付く決まった待ちで、T&S・運用の判断で止める `payout_blocks`（10 節）とは別に持つ。
 
@@ -305,7 +310,7 @@ sequenceDiagram
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `bank_accounts`（ledger、本人の RLS） | 金融機関・支店のコード、預金種目、口座番号と名義（封筒の暗号化）、下 4 桁、`bank_account_hmac`、状態（`active`・`unusable`・`replaced`）、登録の時刻 | `(owner_id, id)`、部分一意 `(owner_id) WHERE status = 'active'` | 4 |
+| `bank_accounts`（ledger、本人の RLS） | 金融機関・支店のコード、預金種目、口座番号と名義（封筒の暗号化）、下 4 桁、`bank_account_hmac`、状態（`pending`・`active`・`unusable`・`replaced`）、登録の時刻 | `(owner_id, id)`、部分一意 `(owner_id) WHERE status = 'active'` | 4 |
 | `bank_master`（ledger、設定） | 金融機関・支店のコードと名前 | `(bank_code, branch_code)` | 4.1 |
 | `bank_calendar`（ledger、設定） | 銀行の営業日 | `day` | 6.1 |
 | `payouts`（ledger、本人の RLS） | 利用者、口座、申請の額、振り込む額、手数料、状態、理由（`user`・`expiry_auto_payout`）、`payout_ref`、まとめ、不能の理由のコード | `id`、一意 `payout_ref`、部分一意 `(owner_id) WHERE status IN ('requested','batched','submitted','unknown','accepted')` | 5、6 |
@@ -322,7 +327,7 @@ sequenceDiagram
 
 - **PROP-PAYOUT-001（二重の振込なし）**：任意の銀行の応答（時間切れ、5xx、重複の結果、遅れ）と、どの段での処理の停止でも、1 つの申請の銀行への依頼の成功は 1 回で、依頼しないまま残るまとめがない。不明のときに再依頼しない（銀行の模型）。
 - **PROP-PAYOUT-002（仕訳と状態の一致）**：振込の状態ごとの仕訳の和が、申請の額・振り込んだ額・手数料と一致する。`failed` は手数料ごと戻し、`returned` は振り込んだ額だけ戻す。
-- **PROP-PAYOUT-003（止める条件）**：保留中、`chargeback_receivable` の残り、`payout_blocks`、`payoutHoldUntil(user)` の待ちの間に、振込の依頼が出ない。錠の前と錠の間に作られた申請（期限の後の自動の振込を含む）は、錠を解いた後も依頼に出ない。
+- **PROP-PAYOUT-003（止める条件）**：保留中、`chargeback_receivable` の残り、`payout_blocks`、`payoutHoldUntil(user)` の待ちの間に、振込の依頼が出ない（口座の変更が途中で止まる場合と、錠と同時に走る場合を含む）。錠の前と錠の間に作られた申請（期限の後の自動の振込を含む）は、錠を解いた後も依頼に出ない。
 - **PROP-PAYOUT-004（使用の順）**：任意の残高の組み合わせで、購入の引き当ては 7.1 節の順で、ロットの期限の近い順に消す。
 - **PROP-PAYOUT-005（ポイント）**：ポイントは振り込めない。戻しは元のロットへ戻り、期限は短くならない。無効の間に `points_expire` が書かれない。
 - **PROP-PAYOUT-006（引き当てと預かり）**：残高だけの購入と、残高とカード・コンビニ払いの購入で、同じ `Idempotency-Key` の再送、購入の失敗、T5、買い手の取り消し、措置、支払いの期限を任意の順に起こし、`ledger` の答えを失わせる。`paid` の取引には使った額の預かりがあり、支払いの前に終わった取引の分は元の口座に戻っている。

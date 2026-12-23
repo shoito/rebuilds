@@ -11,6 +11,7 @@
 | `recovery_methods`・`recovery_requests`・`send_as_identities` | directory `public` | `accounts` |
 
 - 秘密はハッシュか包んだ形だけで持つ：セッションとトークンは SHA-256（256 ビットの乱数なので塩なし）、パスワードは Argon2id、TOTP の種は列の暗号化。
+- セッションとトークンの行を足すトランザクションは、先に `accounts` の行を `FOR SHARE` で取り、`risk_state` を見る。錠をかける側は、`risk_state` を先に書き、その後の文で失効させる（[accounts-and-security.md](../accounts-and-security.md) の 5.4・9.2 節）。
 - `accounts.risk_state` を書くのは `accounts` の 1 つの処理だけで、変わるたびに `account_risk_events` を同じトランザクションで書く（[ADR-0057](../../decisions/0057-account-takeover-response.md)）。
 
 ## 1. ER 図
@@ -192,6 +193,7 @@ Web のセッション（`__Host-<brand>_sid`）。RLS の外。
 | `expires_at` | `timestamptz` | NOT NULL | — | 15 分 |
 
 - キー：PK `(device_code_hash)`。UK `(user_code_hash) WHERE state = 'pending'`。
+- アカウントに錠をかける時に、`approved_account_id` がそのアカウントの `approved` の行を `denied` にする。トークンに替える時は、`accounts` の行を `FOR SHARE` で取り、`risk_state` を見る（[accounts-and-security.md](../accounts-and-security.md) の 5.4・9.2 節）。
 - RLS：なし（`xt`）。承認の前はアカウントが決まらないので、`tenant_id` の RLS に置けない。ADR-0007 の RLS の外の一覧の「`sessions`、`oauth_tokens_index`（トークンのハッシュ → アカウント）」と同じ区分として扱う（D-20。[ADR-0007](../../decisions/0007-tenancy-accounts-orgs-and-rls.md) の 2026-10-10 の注記）。
 - 保持：期限から 1 日で消す。S1 の量：常に数千行。
 

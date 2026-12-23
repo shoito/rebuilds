@@ -43,9 +43,9 @@ date: 2026-10-10
 - 入力：`quote_id`、支払いの方法、ゲストの人数と内訳、ホストへのメッセージ（リクエストのとき）、`Idempotency-Key`。
 - 段（core の 1 つのトランザクション）：
   1. `(guest_id, idempotency_key)` の予約があれば、それを返す。
-  2. 見積もりを読み、期限・未使用・ゲストを確かめる。
-  3. 届出住宅に結んだリスティングなら `regulated_properties` の行を `FOR UPDATE` で取る（ロックの順は届出住宅 → リスティング。全経路で同じ順）。
-  4. リスティングの行を `FOR UPDATE` で取り、`listing_version` を見積もりと比べる。`checkStayRules` で規則を確かめる。
+  2. 見積もりを読み、期限・未使用・ゲストを確かめる。ゲストとホスト（`owner`）の `users` の行を `FOR SHARE` で取り、どちらかが退会の途中・停止・錠なら断る（2026-12-24 に足した）。
+  3. 届出住宅に結んだリスティングなら `regulated_properties` の行を `FOR UPDATE` で取る（ロックの順は利用者 → 届出住宅 → リスティング。全経路で同じ順）。
+  4. リスティングの行を `FOR UPDATE` で取り、公開中（`listed`）であることを見て、`listing_version` を見積もりと比べる。`checkStayRules` で規則を確かめる。
   5. 同じリスティングの期限の切れた `hold`・`request` を `released` にする（[ADR-0002](0002-availability-representation-and-double-booking.md)）。
   6. 予約の行を作る（即時予約は `pending_payment`、リクエストは `requested`）。
   7. `stay_claims` に挿入する（即時予約は `kind = 'hold'`・期限 10 分、リクエストは `kind = 'request'`・期限 24 時間、どちらも `claim_group = reservation_id`）。排他の制約に当たれば、トランザクションを戻して 409 `dates_unavailable`。
@@ -82,10 +82,10 @@ stateDiagram-v2
 - 状態の遷移は `packages/booking` の 1 つの関数 `transition(reservation_id, event, actor, expected_version)` だけが書く。行を `FOR UPDATE` で取り、決定表で遷移を決め、`reservation_events` に行（理由のコード、主体）を足し、outbox を書く。
 - `cancelled`・`declined`・`expired` への遷移は、同じトランザクションで `stay_claims` の行を `released` にし、まだ来ていない泊の `regulated_nights` を外す（[ADR-0006](0006-regulatory-night-cap-enforcement.md)）。
 - `confirmed` への遷移で、`stay_claims` の有効な行を `kind = 'reservation'`、`hold_expires_at = NULL` に変える。行が期限の後に外れていれば同じ泊を取り直し、取れなければ `cancelled`（`dates_lost`）にして全額を返す。`payout_release_at`、チェックインとチェックアウトの瞬間（物件のタイムゾーンで UTC に直した値）を書く。
-> 2026-12-23 の注記：「行がなければ取り直す」を足した。以前は行が残っている前提で書いていて、期限の直後に届いた支払いの成功で、行のない `confirmed` ができた（[booking-and-holds.md](../architecture/booking-and-holds.md) の 7.2 節）。
-
 - `in_stay`・`completed` は時刻で進む。`completed` でレビューの組を作る（reviews の領域）。
 - お金は状態の遷移の outbox から `ledger` が動かす（[ADR-0005](0005-payments-hold-capture-and-ledger.md)）。
+
+> 2026-12-23 の注記：「行がなければ取り直す」を足した。以前は行が残っている前提で書いていて、期限の直後に届いた支払いの成功で、行のない `confirmed` ができた（[booking-and-holds.md](../architecture/booking-and-holds.md) の 7.2 節）。
 
 ### 期限
 

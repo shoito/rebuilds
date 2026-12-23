@@ -48,7 +48,7 @@ date: 2026-10-10
   1. 同じ試行の ID の取引があれば、それを返す（冪等）。
   2. Valkey の `SET purchase:{listing_id} <attempt_id> NX PX 15000` を試す。取れなければ、Valkey の出品の写しで状態を見て、すぐに `409 sold_out` か `409 in_progress` を返す。Valkey が使えなければ、出品ごとの同時実行の上限（`transactions` のタスクの中のセマフォ、既定 4）を通して DB へ進む。
   3. 売上金・ポイントで払うときは、`ledger` に買い手の残高の引き当て（冪等キー `(purchase_attempt, <id>, reserve)`）を依頼する。足りなければ 402。
-  4. core の 1 つのトランザクションで、`UPDATE listings SET status = 'trading', version = version + 1 WHERE id = $1 AND status = 'on_sale' AND version = $2 AND price = $3 RETURNING ...`。1 行なら `transactions` を挿入し、`transaction_events` と outbox（`transaction.created`）を書く。
+  4. core の 1 つのトランザクションで、買い手と売り手の `accounts` の行を `FOR SHARE` で取る。どちらかが退会の途中・停止・錠なら断る（2026-12-24 に足した）。続けて、`UPDATE listings SET status = 'trading', version = version + 1 WHERE id = $1 AND status = 'on_sale' AND version = $2 AND price = $3 RETURNING ...`。1 行なら `transactions` を挿入し、`transaction_events` と outbox（`transaction.created`）を書く。
   5. 0 行なら、出品を読み、価格・バージョンの違い（`409 price_changed` と新しい価格）か売り切れを返す。3 の引き当てを戻す。
 - 部分一意の索引：`CREATE UNIQUE INDEX ON transactions (listing_id) WHERE state NOT IN ('cancelled', 'payment_expired')`。条件つきの更新を誤って外しても、二重の取引は挿入できない。
 - Valkey の印は、取引の作成で消さず、期限（15 秒）で消える。印は正しさに関わらない。

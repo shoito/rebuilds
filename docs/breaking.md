@@ -58,7 +58,7 @@
 
 **試す**：[Airbnb](../systems/airbnb/lab/index.html)（工夫なし、工夫 1）、[メルカリ](../systems/mercari/lab/index.html)（工夫なし）、[Shopify](../systems/shopify/lab/index.html)（工夫なし）、[Dropbox](../systems/dropbox/lab/index.html)（工夫 2）、[Workday](../systems/workday/lab/index.html)（工夫 2）
 
-**同じ型**：[Auth0](../systems/auth0/docs/architecture/design-log.md)（ログアウトの直前に始まった手続きが、後から新しいトークンを出す）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（失効したキーで作りかけていたブラウザが、動き出す）、[GitHub](../systems/github/docs/architecture/design-log.md)（マージの直後に push した分が、ブランチの自動削除で消える）、[Salesforce](../systems/salesforce/docs/architecture/design-log.md)（合計を数え直す係が、保存の前の値で上書きする）
+**同じ型**：[Auth0](../systems/auth0/docs/architecture/design-log.md)（ログアウトの直前に始まった手続きが、後から新しいトークンを出す）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（失効したキーで作りかけていたブラウザが、動き出す）、[GitHub](../systems/github/docs/architecture/design-log.md)（マージの直後に push した分が、ブランチの自動削除で消える）、[Salesforce](../systems/salesforce/docs/architecture/design-log.md)（合計を数え直す係が、保存の前の値で上書きする）、[メルカリ](../systems/mercari/docs/architecture/design-log.md)（退会を受け付ける途中で、その人の品が売れる）
 
 ### 2. 決める係が、2 つある
 
@@ -384,10 +384,11 @@
 
 - 動かす直前に、「頼まれた後に、止まったことがあるか」を見る。今は開いていても、見る。
 - 返す前に、生きている鍵、連絡先、待っている頼みを全部見せる。本人が残すと言ったものだけを残す。
+- 書きかけのものは、見せた一覧に出ない。書き終える時に、始めた時のログインと鍵が、今も生きているかを見る。「今は止まっていない」を見るだけでは、開けた後に書き終わるものを通す。
 - 開けるのは、いちばん後にする。先に開けると、見直している間に、残った鍵で入られる。
 - 止めている間は、消さない。消すように頼んだのが、本人とは限らない。
 
-**同じ型**：[メルカリ](../systems/mercari/docs/architecture/design-log.md)（止める前に頼まれた振り込みが、返した後に出る）、[Airbnb](../systems/airbnb/docs/architecture/design-log.md)（朝に作った送金の一覧が、止めた後に銀行へ行く）、[Gmail](../systems/gmail/docs/architecture/design-log.md)（乗っ取った人が予約したメールが、返した後に送られる）、[App Store](../systems/app-store/docs/architecture/design-log.md)・[Kindle](../systems/kindle/docs/architecture/design-log.md)（足された鍵で、また入られる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（足された口座に、収益が支払われる）
+**同じ型**：[メルカリ](../systems/mercari/docs/architecture/design-log.md)（止める前に頼まれた振り込みが、返した後に出る）、[Airbnb](../systems/airbnb/docs/architecture/design-log.md)（朝に作った送金の一覧が、止めた後に銀行へ行く）、[Gmail](../systems/gmail/docs/architecture/design-log.md)（乗っ取った人が予約したメールが、返した後に送られる）、[App Store](../systems/app-store/docs/architecture/design-log.md)・[Kindle](../systems/kindle/docs/architecture/design-log.md)（足された鍵で、また入られる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（足された口座に、収益が支払われる）、[X](../systems/x/docs/architecture/design-log.md)（途中だったログインが、返した後に使える）、[Figma](../systems/figma/docs/architecture/design-log.md)（乗っ取った人が頼んだ削除が、見直しの間に進む）
 
 ### 18. 止める理由が、2 つ重なる
 

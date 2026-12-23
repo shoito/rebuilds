@@ -320,7 +320,7 @@ sequenceDiagram
     A->>A: 連絡先・パスキーを確かめた時点の状態に戻す
     A->>U: 停止の申し出があれば見せ、本人のものでなければ取り消す
     T->>T: 乗っ取りの間の投稿を本人と確かめ、削除の候補を示す
-    A->>A: users.locked_at を消す（措置が残っていれば suspended のまま）
+    A->>A: users.locked_at を消し、本人が確かめに使ったもののほかの全セッションを取り消す（措置が残っていれば suspended のまま）
 ```
 
 - `locked` の間、本人はログインできるが、読み出しだけ（[accounts-and-auth.md](accounts-and-auth.md) の 8.1 節）。投稿・DM・フォローはできない。

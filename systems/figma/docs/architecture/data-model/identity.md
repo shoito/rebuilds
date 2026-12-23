@@ -29,6 +29,7 @@ erDiagram
         timestamptz email_suppressed_at
         timestamptz deletion_requested_at
         timestamptz anonymized_at
+        timestamptz login_locked_at
     }
     auth_identities {
         uuid id PK
@@ -98,6 +99,7 @@ erDiagram
 | `email_suppressed_at` | `timestamptz` | YES | | SES のバウンス・苦情で、通知のメールを止めた時刻（[comments-and-notifications.md](../comments-and-notifications.md) の 6 節） |
 | `deletion_requested_at` | `timestamptz` | YES | | 本人が削除を求めた時刻。30 日の猶予の起点（[security.md](../security.md) の 7 節） |
 | `anonymized_at` | `timestamptz` | YES | | 猶予の後に個人の情報（`email`・`name`）を消した時刻。行は残す |
+| `login_locked_at` | `timestamptz` | YES | | 運用がログインを止めた時刻（乗っ取りの疑い）。ある間は、セッションを作らず、匿名にする処理も始めない（[security.md](../security.md) の 4 節） |
 | `created_at`・`updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(id)`。

@@ -140,7 +140,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | --- | --- |
 | 再生の API、マニフェスト、セグメントの URL | 決定表の全行。措置の後 60 秒で配信が止まる。2 つの理由で止めた動画は、片方を外しても止まったままで、両方を外すと全部のノードで再生できる。地域だけの止めは、渡したトークンの再生も 60 秒以内に、その国でだけ止める。止めと外しの出来事が逆の順で届いても同じ（PROP-CDN-003・006） |
 | 写し（Valkey の `pv:`）を失った時、古い写しが残っていた時 | 写しの喪失、reader の遅れ、大阪への切り替え、東京への戻しのどれを挟んでも、止めた動画は 7 日の後も再生できず、許した動画は再生できる |
-| 終わったセッション、止めたアカウント | 終わったセッションの写しが残らない。止める理由が 2 つある時、片方を閉じても `locked` のまま（PROP-ACC-006〜008） |
+| 終わったセッション、止めたアカウント | 終わったセッションの写しが残らない。止める理由が 2 つある時、片方を閉じても `locked` のまま。錠に重なったログインと追加が残らない（PROP-ACC-006〜009） |
 | DRM のライセンス | メンバーでない、トークンの期限の後にライセンスが出ない |
 | 検索の結果と候補の補完 | 索引の写しの遅れの間も、返す前の `playable()` で除く。照合のブロックが外れた動画は、検索に戻る（PROP-SRCH-003） |
 | おすすめ（ホーム、次の動画）、通知 | 同上。子ども向けでの個人化 0 件 |
@@ -189,7 +189,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [comments-and-moderation.md](architecture/comments-and-moderation.md) | PROP-CMT-001〜005、PROP-MOD-001、DT-CMT-001〜003 | G |
 | [channels-subscriptions-and-notifications.md](architecture/channels-subscriptions-and-notifications.md) | PROP-SUB-001〜005、DT-SUB-001 | G |
 | [monetization-and-payouts.md](architecture/monetization-and-payouts.md) | PROP-REV-001〜007、PROP-MEM-001、DT-REV-001、DT-ADS-001 | — （参照の実装との比べ） |
-| [accounts-and-safety.md](architecture/accounts-and-safety.md) | PROP-ACC-001〜008、DT-ACC-001〜003 | G |
+| [accounts-and-safety.md](architecture/accounts-and-safety.md) | PROP-ACC-001〜009、DT-ACC-001〜003 | G |
 | [security.md](architecture/security.md) | PROP-SEC-001〜003、DT-SEC-001 | F、G |
 | [observability.md](architecture/observability.md) | PROP-OBS-001・002、DT-OBS-001 | I |
 | [delivery.md](architecture/delivery.md) | PROP-DLV-001〜003、DT-DLV-001 | A |

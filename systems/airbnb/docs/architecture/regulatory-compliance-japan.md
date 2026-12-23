@@ -5,7 +5,7 @@
 前提となる決定は次のとおり。
 
 - 届出住宅を `regulated_properties` で持ち、泊の日を `regulated_nights`（届出住宅 × 日）に予約と同じトランザクションで挿入し、年度の数を CHECK 制約で守る。自治体の規則はバージョンの付いた表。数え方の解釈と他の掲載先の泊は `legal.*`（[ADR-0006](../decisions/0006-regulatory-night-cap-enforcement.md)）
-- 予約のトランザクションのロックの順は、届出住宅 → リスティング → 予約（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)。[booking-and-holds.md](booking-and-holds.md) の 6.2 節）
+- 予約のトランザクションのロックの順は、利用者 → 届出住宅 → リスティング → 予約（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)。[booking-and-holds.md](booking-and-holds.md) の 6.2 節）
 - 宿泊者名簿と旅券の画像は vault に閉じる（[AGENTS.md](../../AGENTS.md)、security の領域）
 - 旅券の読み取りと本人確認は eKYC の提供者（identity-verification の領域）
 

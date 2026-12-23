@@ -122,7 +122,9 @@ stateDiagram-v2
 | 3 | `reservations.quote_id` に使われていない | 409 `quote_used`（同じゲストなら、その予約の ID を返す） |
 | 4 | `listing_version`・`rules_version`・`cancellation_policy_version` がリスティングの今の値と同じ | 409 `quote_expired`（新しい見積もりを返す） |
 | 5 | 要求の総額と通貨（画面が送る）= 見積もりの総額と通貨 | 409 `amount_mismatch`（画面の誤りを見つける） |
+| 6 | リスティングが `listed`、ホストのアカウントが `active`、`owner` が退会の途中でない | 409 `listing_unavailable`（見積もりの後に、止まったか休みになった） |
 
+- 行 4 と 6 は、行をロックした後に見る（6.2 節）。見積もりは 15 分使えるので、その間に、措置でリスティングが止まることがある。止まっても `listing_version` は上がらず、行 4 では気づけない（行 6 は 2026-12-24 に足した）。
 - 料金の上書き（`calendar_days`）の変化では見積もりを無効にしない。15 分の間は見積もりの額で予約できる（ゲストが見た額で払う。ホストが値上げした分は次の見積もりから効く）。
 - 届出住宅の上限・自治体の規則・空室は、見積もりで約束しない。予約の時に DB で確かめる。
 
@@ -166,10 +168,10 @@ sequenceDiagram
     alt block
         B-->>G: 403 booking_not_allowed（理由のコードは一般の文）
     end
-    B->>DB: BEGIN、届出住宅 → リスティングの FOR UPDATE、claimStay、予約、regulated_nights、outbox、COMMIT
-    alt 排他の制約・上限
+    B->>DB: BEGIN、2 人の利用者の FOR SHARE → 届出住宅 → リスティングの FOR UPDATE、claimStay、予約、regulated_nights、outbox、COMMIT
+    alt 止まっている・排他の制約・上限
         B->>V: 印を比べて消す
-        B-->>G: 409 dates_unavailable・regulatory_cap_reached・regulatory_day_blocked
+        B-->>G: 409 listing_unavailable・dates_unavailable・regulatory_cap_reached・regulatory_day_blocked
     end
     B->>P: 支払いを始める（即時予約は capture、リクエストは authorize）
     B-->>G: 201 予約（3-D セキュアの案内を含みうる）
@@ -196,22 +198,27 @@ sequenceDiagram
 -- one core transaction (READ COMMITTED)
 SET LOCAL lock_timeout = '200ms';
 SET LOCAL statement_timeout = '2s';
--- 1. regulated property first (if linked), then listing: same order on every path
+-- 1. the two people first: nobody who is leaving, stopped or locked books or is booked.
+--    RLS hides the host's rows from the guest, so this function is owned by identity (SECURITY DEFINER). It takes both
+--    rows of users FOR SHARE in the order of their ids, then, in a later statement, reads the host account.
+SELECT guest_status, owner_status, host_status FROM lock_parties($guest, $host_account);
+-- guest not fine -> ROLLBACK, 403; owner or host not fine -> ROLLBACK, 409 listing_unavailable
+-- 2. regulated property (if linked), then listing: same order on every path
 SELECT ... FROM regulated_properties WHERE id = $rp FOR UPDATE;      -- only if linked
-SELECT l.listing_version, l.cancellation_policy_code, l.time_zone, l.instant_book, r.rules_version
+SELECT l.state, l.host_account_id, l.listing_version, l.cancellation_policy_code, l.time_zone, l.instant_book, r.rules_version
   FROM listings l JOIN listing_rules r ON r.listing_id = l.id
- WHERE l.id = $listing FOR UPDATE OF l;
--- 2. checkStayRules in app code (pure), then expire stale holds for this listing
+ WHERE l.id = $listing FOR UPDATE OF l;   -- not 'listed', or under another host account by now -> ROLLBACK, 409 listing_unavailable
+-- 3. checkStayRules in app code (pure), then expire stale holds for this listing
 UPDATE stay_claims SET status = 'released', released_reason = 'expired', released_at = now()
  WHERE listing_id = $listing AND status = 'active'
    AND kind IN ('hold','request') AND hold_expires_at < now();
--- 3. reservation row
+-- 4. reservation row
 INSERT INTO reservations (id, guest_id, listing_id, host_account_id, quote_id, idempotency_key,
        request_hash, state, version, check_in, check_out, guests, charge_currency, charge_total,
        listing_currency, listing_total, cancellation_policy_version, hold_expires_at,
        request_expires_at, next_deadline_at, tzdata_version, ...)
 VALUES (uuidv7(), ..., 'pending_payment', 1, ...);
--- 4. claim
+-- 5. claim
 INSERT INTO stay_claims (id, listing_id, kind, status, nights, prep_nights, block_span,
        hold_expires_at, reservation_id, claim_group, version, ...)
 VALUES (uuidv7(), $listing, 'hold', 'active', daterange($ci, $co), $prep,
@@ -219,13 +226,15 @@ VALUES (uuidv7(), $listing, 'hold', 'active', daterange($ci, $co), $prep,
 ON CONFLICT ON CONSTRAINT stay_claims_no_overlap DO NOTHING
 RETURNING id;
 -- 0 rows -> ROLLBACK, 409 dates_unavailable
--- 5. regulated nights (if linked) -> CHECK violation -> ROLLBACK, 409 regulatory_cap_reached
--- 6. reservation_events, listings.calendar_version + 1, outbox(reservation.created, listing.calendar_changed)
+-- 6. regulated nights (if linked) -> CHECK violation -> ROLLBACK, 409 regulatory_cap_reached
+-- 7. reservation_events, listings.calendar_version + 1, outbox(reservation.created, listing.calendar_changed)
 ```
 
 - 予約の行を `stay_claims` の前に入れるのは、`stay_claims.reservation_id` の外部キーのため。重なれば全体を戻すので、負けた要求は行を残さない。
 - `regulated_nights` の挿入と上限の確かめは [regulatory-compliance-japan.md](regulatory-compliance-japan.md) の 5.3 節の関数を呼ぶ。
-- ロックの順は、届出住宅 → リスティング → 予約。キャンセル・日程の変更・期限の処理も同じ順で取る（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)）。
+- ロックの順は、利用者 → 届出住宅 → リスティング → 予約。利用者の行は、予約を作る時だけ取る。キャンセル・日程の変更・期限の処理も、残りを同じ順で取る（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)）。
+- **ゲストとホスト（`owner`）の `users` の行を先に取るのは、退会・錠・措置とすれ違わないためである。** 相手の側も、同じ行を `FOR UPDATE` で取ってから、予約を数えるか、止める（[accounts.md](accounts.md) の 10 節）。`FOR SHARE` なので、予約どうしは待たない（2026-12-24 に足した）。
+- `owner` の移し替えは、MVP に持たない（[accounts.md](accounts.md) の 9 節）。持つ時は、ホストのアカウントの行も `FOR SHARE` で取り、`owner` を読み直す。読み直さないと、前の `owner` の行を取ったまま、新しい `owner` の退会とすれ違う（使い捨てのモデルで確かめた）。
 
 ## 7. 遷移と期限
 
@@ -503,6 +512,7 @@ SELECT id FROM reservations
 - **PROP-BKG-007（参照との一致）**：`booking-ref`（1 つのロックで直列）に同じ操作の列を流したとき、成功する予約の数と最後の状態が一致する。
 - **PROP-BKG-008（住所の秘匿）**：任意の主体と予約の状態で、`exactLocationVisible`・`arrivalInfoVisible` は 10 節の表の通り（同 H）。
 - **PROP-BKG-009（払った人は、泊まれるか、返してもらえる）**：決済の成功の記録、期限の照会と取り消し、成功の知らせを任意の順に並べたとき、成功した試行は、確定した予約か受諾された変更の 1 つに結び付くか、全額が返る。
+- **PROP-BKG-010（去る人と、止まった相手）**：見積もり、予約、リスティングの停止、ホストのアカウントの停止と錠、ゲストとホストの退会を任意の順に並べたとき、止まった後に新しい予約は入らない。退会した人に、終わっていない予約は残らない。
 - **表駆動**：DT-BKG-001 の全 35 行、5.1 節の確かめ、7.3 節の期限の表、8.3 節の上限、9 節の理由のコード。
 - **仮想の時計**（`clock-sim`、同 D）：7.5 節の例、仮押さえの境、照会の延長、リクエストの期限（24 時間とチェックインの 2 時間前の早いほう）、送金の期限、`deadline-runner` の 2 時間の停止。
 - **負荷**：8.2 節の場面（50 件/秒の 1 リスティング・日付、Valkey あり・なし、決済の失敗 5%）で、二重の予約 0、負けの応答 p99 300ms（なしは 1 秒）、DB の接続 70% 以下（同 J）。
@@ -512,7 +522,7 @@ SELECT id FROM reservations
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E9 | `hot-dates-booking-poc` | 8 節の見込み（セマフォ 4、`lock_timeout`、写しの更新の遅れ、届出住宅のロックの待ち） |
-| E9 | `reserve-stay` | 5・6 節（ADR-0037。PROP-BKG-001・002・003） |
+| E9 | `reserve-stay` | 5・6 節（ADR-0037。PROP-BKG-001・002・003・010） |
 | E9 | `booking-state-machine` | 4・7 節（ADR-0035。表駆動、PROP-BKG-004・006） |
 | E9 | `booking-requests` | 9 節（ADR-0038）。断りの理由は法務：L2・L11 |
 | E9 | `booking-confirmation-screen` | 11 節。法務：L7・L1 |

@@ -38,6 +38,7 @@ erDiagram
         bigint floor_modseq
         bigint email_modseq
         bigint mailbox_modseq
+        bigint lock_epoch
     }
     changes {
         uuid tenant_id PK
@@ -120,11 +121,12 @@ erDiagram
 | `floor_modseq` | `bigint` | NOT NULL | `0` | 残っている change log の最も古い `modseq`。分割を落とすたびに上げる |
 | `email_modseq`・`thread_modseq`・`mailbox_modseq`・`submission_modseq`・`vacation_modseq` | `bigint` | NOT NULL | `0` | 型ごとの最後の `modseq`（JMAP の型ごとの状態。[client-sync-and-protocols.md](../client-sync-and-protocols.md) の 4.2 節） |
 | `modseq_jump_floor` | `bigint` | NULL | — | 最後の切り替えで跳ばした範囲の上の端 |
+| `lock_epoch` | `bigint` | NOT NULL | `0` | このシャードが知っている錠の回数（directory の `accounts.lock_epoch`）。要求の数がこれより小さければ、変更を拒む。大きければ、その値に上げて通す（[accounts-and-security.md](../accounts-and-security.md) の 5.4 節） |
 | `epoch_pending` | `boolean` | NOT NULL | `false` | 切り替えの後、最初の書き込みで `epoch` を進める印（切り替えの手順で全行に立てる） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, account_id)`。変更のトランザクションは最初にこの行を `FOR UPDATE` で取る（アカウントの書き込みの直列の点）。
-- CHECK：型ごとの値 `<= modseq`、`floor_modseq <= modseq`、`modseq < 2^63`。`modseq`・`epoch` を下げる更新をトリガーで拒む（[ADR-0006](../../decisions/0006-sync-protocol-jmap-imap-and-modseq.md)）。
+- CHECK：型ごとの値 `<= modseq`、`floor_modseq <= modseq`、`modseq < 2^63`。`modseq`・`epoch`・`lock_epoch` を下げる更新をトリガーで拒む（[ADR-0006](../../decisions/0006-sync-protocol-jmap-imap-and-modseq.md)）。
 - `preserved_purged` と `preserved` の印の `destroyed` は `modseq` を進めるが、型ごとの値と箱の `highest_modseq` を進めない（[client-sync-and-protocols.md](../client-sync-and-protocols.md) の 4.1 節）。
 - S1 の量：100 万行。
 

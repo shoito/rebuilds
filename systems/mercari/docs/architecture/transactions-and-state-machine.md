@@ -146,7 +146,7 @@ sequenceDiagram
         T->>L: reserve（(purchase_attempt, id, reserve)）
         L-->>T: 引き当て済み・402 不足
     end
-    T->>DB: BEGIN、UPDATE listings（status = on_sale、version、price が一致）
+    T->>DB: BEGIN、買い手と売り手の行の FOR SHARE、UPDATE listings（status = on_sale、version、price が一致）
     alt 1 行
         T->>DB: INSERT transactions、transaction_events、outbox（transaction.created）、COMMIT
         T->>V: SET listing:{id}:snap trading（書き込みの後、失ってよい）
@@ -156,11 +156,11 @@ sequenceDiagram
         end
         T->>P: 支払いの作成（カード・コンビニ払いの分があるとき）
         T-->>B: 201 取引（カードは 3-D セキュアの案内を含みうる）
-    else 0 行
+    else 0 行・退会の途中・停止・錠
         T->>DB: ROLLBACK、出品を読む
         T->>L: 引き当ての戻し
         T->>V: 印を比べて消す
-        T-->>B: 409 price_changed（新しい価格とバージョン）・sold_out
+        T-->>B: 409 price_changed（新しい価格とバージョン）・sold_out・unavailable
     end
 ```
 
@@ -168,6 +168,11 @@ sequenceDiagram
 -- inside one core transaction (READ COMMITTED)
 SET LOCAL lock_timeout = '200ms';
 SET LOCAL statement_timeout = '2s';
+-- the two people first: nobody who is leaving, stopped or locked buys or sells.
+-- RLS hides the seller's row from the buyer, so this function is owned by identity (SECURITY DEFINER).
+-- It takes both rows of accounts FOR SHARE in the order of their ids and returns only their states.
+SELECT buyer_status, seller_status FROM lock_parties($buyer_id, $seller_id);   -- $seller_id: read from the listing, never changes
+-- buyer not fine -> ROLLBACK, 403; seller not fine -> ROLLBACK, 409 unavailable
 UPDATE listings
    SET status = 'trading', version = version + 1, updated_at = now()
  WHERE listing_id = $listing_id AND status = 'on_sale'
@@ -202,6 +207,8 @@ CREATE UNIQUE INDEX transactions_purchase_attempt
 ### 5.2 ロックの順
 
 - 出品の行と取引の行の両方に触れる関数（`purchaseListing`、取引の取り消し、完了）は、必ず **出品 → 取引** の順にロックする。遷移の関数は、取引の `listing_id`（変わらない）で先に `SELECT ... FROM listings WHERE listing_id = $1 FOR UPDATE` を取ってから取引の行を取る。出品を書かない遷移（`paid` → `shipped` など）は取引の行だけを取る。
+- **`purchaseListing` は、その前に、買い手と売り手の `accounts` の行を取る（利用者 → 出品 → 取引）。** どちらかが退会の途中・停止・錠なら、買わせない。退会・停止・錠の側も、同じ行を `FOR UPDATE` で取ってから、取引を数えるか、止める（[accounts-and-devices.md](accounts-and-devices.md) の 9 節）。どちらが先でも、退会した人に取引は残らない。`FOR SHARE` なので、同じ売り手からの購入どうしは待たない（2026-12-24 に足した）。
+- 出品が販売中に戻る道（支払いの期限切れ、審査の終わりなど）では、売り手を見ない。買う時に必ず見る。
 - 出品の編集（価格の変更、停止）は出品の行だけを取る。出品の編集と取引の遷移は、出品の行のロックで直列になる。デッドロックは順序で起きない。
 
 ### 5.3 例：1 つの出品に 5,000 件/秒
@@ -497,6 +504,7 @@ SELECT id FROM transactions
 - **PROP-TXN-007（受取評価を経る）**：`completed` の取引は必ず行 31 か 32 か 36 を経ている。`delivered` だけで `received` にならない。
 - **PROP-TXN-009（全体の停止）**：大阪への切り替えの全体の停止と再開で、期限の遷移は停止の間に起きず、終わっていない取引の生きている期限は止まった時間だけ延びる（統合の工程で足した。7.3 節）。
 - **PROP-TXN-011（止まったままにならない）**：売り手が発送しない取引で、申し出・拒否・取り下げ・応答なしの任意の列を流す。運用の保留でない `paid`・`cancel_requested` の取引には、生きている期限か、買い手が今すぐ出せる `ship_overdue` の申し出が必ずある。`disputed` には、開いた案件がある。
+- **PROP-TXN-012（去る人と、止まった人）**：購入、支払いの期限、出品の停止と再開、措置、買い手と売り手の退会を任意の順に並べたとき、退会した人に進行中の取引は残らず、退会・停止・錠の後に新しい取引は始まらない。
 - **PROP-TXN-010（渡した品と払ったお金）**：任意の引き受け・入金・問題の報告・申し出・期限・措置・運用の判断と、相手先の答えと事象の遅れ・欠け・重複の列で、最後に次が成り立つ。運送会社が引き受けた往路の取引は、発送の後の運用の判断でしか `cancelled` にならない。引き受けを知らずに `paid` のまま残る取引はない。終わった取引に、返していないお金が残らない（6.4 節）。
 - **PROP-TXN-008（参照との一致）**：`txn-ref`（1 つのロックで直列）に同じ操作の列を流したときと、成功する購入の数と最後の状態が一致する。
 - **表駆動**：DT-TXN-001 の全 38 行、7.1 節の期限の表、6.3 節の出品の表。
@@ -508,7 +516,7 @@ SELECT id FROM transactions
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E7 | `hot-listing-purchase-poc` | 5.3 節の見込み（セマフォ 4、`lock_timeout`、写しの更新の遅れ）を測る |
-| E7 | `purchase-listing` | 5 節（ADR-0026。PROP-TXN-001・002・004） |
+| E7 | `purchase-listing` | 5 節（ADR-0026。PROP-TXN-001・002・004・012） |
 | E7 | `transaction-state-machine` | 4・6 節（ADR-0025。表駆動） |
 | E7 | `transaction-deadlines` | 7 節（ADR-0025。PROP-TXN-006、仮想の時計） |
 | E7 | `cancellations` | 6.4・8 節（ADR-0027。PROP-TXN-010・011） |

@@ -104,7 +104,7 @@ erDiagram
 | `released_by` | `uuid[]` | NULL | 外す依頼の作成者と 2 人目 |
 | `kept_items` | `text[]` | NULL | `takeover_lock` だけ。本人が残すと言ったもの（パスキー、端末、TOTP、連絡先、API キー、宛先、出金の口座）の ID |
 
-- キー：PK `(restriction_id)`。外部キー `(reason_code) → restriction_reasons`。CHECK：`(released_at IS NULL) = (released_by IS NULL)`、`reason_code <> 'takeover_lock' OR released_at IS NULL OR kept_items IS NOT NULL`。`kind` は理由の表の `kind` と同じ（トリガー）。`takeover_lock` を外す関数は、`kept_items` にないものが 1 つでも生きていれば拒む（[kyc-and-accounts.md](../kyc-and-accounts.md) の 5.4 節）。
+- キー：PK `(restriction_id)`。外部キー `(reason_code) → restriction_reasons`。CHECK：`(released_at IS NULL) = (released_by IS NULL)`、`reason_code <> 'takeover_lock' OR released_at IS NULL OR kept_items IS NOT NULL`。`kind` は理由の表の `kind` と同じ（トリガー）。`takeover_lock` を外す関数は、`kept_items` にないものが 1 つでも生きていれば拒み、本人のもののほかの全セッションを終える（[kyc-and-accounts.md](../kyc-and-accounts.md) の 5.4 節）。
 - `frozen` を立てる時は、口座の行（`accounts`）をロックする。出金を送る側も同じ行をロックして見るので、止めた後に送る出金はない（[withdrawals.md](../withdrawals.md) の 4.1 節）。
 - 書くと同じトランザクションで outbox に `account.capabilities_changed` を書く。`frozen` は写しを消す依頼を直接にも送り、`order-gateway` は板ごとに `AccountBlock` を送る。全部の行が解けたら `AccountUnblock`。
 - 索引：`(account_id) WHERE released_at IS NULL`。
@@ -174,7 +174,7 @@ erDiagram
 | `sessions` | `session_id`（PK）、`account_id`、`device_id`、`refresh_token_hash`、`expires_at`、`revoked_at` | アプリは 30 日の更新のトークン（使うたびに回す）、Web は 30 分・最長 12 時間 |
 
 - キー：`passkeys` UK `(credential_id)`、`sessions` UK `(refresh_token_hash)`。秘密の値はハッシュだけを持つ。
-- 「これは私ではない」で全セッションを消す（`revoked_at`）。
+- 「これは私ではない」で全セッションを消す（`revoked_at`）。`takeover_lock` を外す時にも、本人が使っている 1 つを除いて消す。作る時は、口座の行を `FOR SHARE` で取り、使った手段がまだあることを見る（同 5.1・5.4 節）。
 - RLS：本人。区分：O。保持：`passkeys`・`devices` は口座と同じ、`sessions` は期限の後 30 日。S1 の量：`passkeys` 約 60 万、`sessions` 約 100 万。
 
 ### 2.6 `api_keys`

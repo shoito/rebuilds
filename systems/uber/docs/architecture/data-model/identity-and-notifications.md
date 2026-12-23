@@ -138,6 +138,7 @@ erDiagram
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(refresh_token_sha256)`。索引：`(rider_id) WHERE revoked_at IS NULL`、`(expires_at)`。
+- 作る時は、`rider_accounts` の行を `FOR SHARE` で取り、`login` の制限がないことと、使った手段がまだあることを見る（security の 4 節）。2.5・2.6 節のセッションも、`drivers`・`operator_users` の行で同じにする。
 - 保持：期限か取り消しの後 30 日で消す。S1 の量：約 300 万行。
 
 ### 2.3 `passkeys`
@@ -288,4 +289,5 @@ SMS の送信の記録（**本文を持たない**）。定義元：notification
 
 - キー：PK `(id)`。FK `rider_id` → `rider_accounts`。索引：`(rider_id) WHERE lifted_at IS NULL` — 依頼とログインの時の判定。
 - CHECK：`kind IN (...)`、`placed_by <> approved_by`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。解く操作は、行の `id` を指定する。
+- 置く時は、`rider_accounts` の行を `FOR UPDATE` で取る。`login` なら、その後の文で、その人のセッションを取り消す（security の 4 節）。
 - 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（制限した回数）。

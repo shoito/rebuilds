@@ -155,6 +155,7 @@ erDiagram
 
 - キー：PK `id`。UK `token`。FK `user_id` → `auth.user(id)`（`ON DELETE CASCADE`）。
 - 索引：`(user_id)` — 端末の一覧と全部の取り消し。`(expires_at)` — 切れた行の掃除。
+- 作る時は、同じトランザクションで `users` の行を `FOR SHARE` で取り、使った手段がまだあることを見る（[accounts-and-auth.md](../accounts-and-auth.md) の 6.3 節）。
 - 保持：切れたら 7 日で消す。写しは Valkey の `sess:{sha256}`（[stores.md](stores.md) の 1.4 節）。S1 の量：200 万行。
 
 ### 2.3 `auth.account`
@@ -417,5 +418,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | 登録 | `auth.user`、`users`、`profiles`、`user_contacts`、`user_birthdates`、`outbox`（`accounts.registered`） |
 | 鍵の切り替え | `users`（`protected`・`state_version`）、`outbox`（`accounts.protected_changed`）。保留の申請の承認は [graph.md](graph.md) |
 | 状態の変更 | `users`（`locked_at`・`deactivated_at`・`deleted_at` のどれかと `state_version`）、`account_state_history`、`outbox`（`accounts.state_changed`）、`audit_events` |
+| ログイン | `auth.session`。先に `users` の行を `FOR SHARE` で取り、使った手段がまだあることを見る |
+| ロックの解除 | 「状態の変更」の行と、`auth.session`（本人が確かめに使った 1 つを除いて取り消す）、`outbox`（`accounts.sessions_revoked`） |
 | セッションの取り消し | `auth.session`、`outbox`（`accounts.sessions_revoked`） |
 | 連絡先の変更 | `user_contacts`（`pending`）、`audit_events`。保留の満了で `current` に入れ替える |

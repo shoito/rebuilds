@@ -96,7 +96,7 @@ erDiagram
 | 受け付けを残して取り消さない | 発送の前の取り消しは、取引の行のロックの中で、`cancelled` でない往路の `shipments` がないことを確かめる（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.4 節） |
 | 状態は遷移の関数だけ | `transactions` の `state`・期限の列の `UPDATE` 権限を `transactions` の役割だけに与え、関数の外の更新は lint で拒む |
 | 期限の拾い | `CREATE INDEX transactions_due ON transactions (next_deadline_at) WHERE next_deadline_at IS NOT NULL` |
-| ロックの順 | 出品 → 取引（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 5.2 節） |
+| ロックの順 | 利用者（購入の時だけ）→ 出品 → 取引（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 5.2 節） |
 
 ## 3. 表
 

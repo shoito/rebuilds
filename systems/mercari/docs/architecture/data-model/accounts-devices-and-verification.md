@@ -156,7 +156,7 @@ erDiagram
 - キー：PK `(id)`。部分 UK `(phone_hmac) WHERE status NOT IN ('deleted','phone_unbound')` — 1 番号に 1 つ。停止の間と退会の猶予の間も押さえる（PROP-ACC-001）。
 - 索引：`(email_hmac) WHERE email_hmac IS NOT NULL` — 重複の検査と `email_suppressions` の照合。`(phone_hmac) WHERE status IN ('phone_unbound','deleted')` — 再登録の制限（停止の措置が残ったまま退会したかは、`applied_measures` で見る）。`(deleting_until) WHERE deleting_until IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — `account-eraser` の拾い（錠がある間は消さない）。`(id) WHERE sentinel` — 見張りの一覧。
 - CHECK：`status IN (...)`。`status <> 'deleting' OR deleting_until IS NOT NULL`。`status NOT IN ('active','restricted') OR (deleting_until IS NULL AND deleted_at IS NULL AND locked_at IS NULL AND phone_unbound_at IS NULL)`（`active` を直接書くと失敗する）。`status <> 'deleted' OR (phone_ct IS NULL AND email_ct IS NULL AND birth_date_ct IS NULL)`。`(minor_consent_at IS NULL) = (minor_consent_version IS NULL)`。
-- RLS：本人（`id = app.actor_id`）。サービスの役割は `identity`・`account-eraser`・`visibility`（`status` と `status_version` の列だけ）。
+- RLS：本人（`id = app.actor_id`）。サービスの役割は `identity`・`account-eraser`・`visibility`（`status` と `status_version` の列だけ）。`transactions` は、関数 `lock_parties(buyer_id, seller_id)` だけを呼べる（持ち主は `identity`、`SECURITY DEFINER`。2 人の行を `FOR SHARE` で取り、状態だけを返す。[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 5.1 節）。
 - 区分：O（状態）・V（`*_ct`）。
 - 保持と削除：行は消さない。`deleted` で暗号の列を NULL にし、`phone_hmac` は 1 年（`suspended` のまま退会したものは T&S の規則の期間）で NULL にする（L5）。
 - S1 の量：登録 900 万（MAU 300 万の 3 倍と置いた見込み）。
@@ -225,6 +225,7 @@ WebAuthn の資格情報。定義元：[accounts-and-devices.md](../accounts-and
 - キー：PK `(id)`。部分 UK `(access_token_hash) WHERE access_token_hash IS NOT NULL`。
 - 索引：`(user_id) WHERE revoked_at IS NULL` — セッションの一覧と全取り消し。`(device_id)` — 端末の取り消し。
 - CHECK：`kind IN ('app','web')`。`kind <> 'app' OR device_id IS NOT NULL`。`(revoked_at IS NULL) = (revoke_reason IS NULL)`。
+- 作る時は、同じトランザクションで `accounts` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（[accounts-and-devices.md](../accounts-and-devices.md) の 5.2 節）。
 - RLS：本人。`app-api` のトークンの確かめは `identity` の役割で読む（Valkey の `sess:{token_hash}` がなければ）。
 - 区分：O。保持：失効・取り消しから 1 年で消す（[security.md](../security.md) の 7.1 節）。
 - S1 の量：生きている行 600 万、1 年で 2,000 万行（見込み）。
@@ -358,6 +359,7 @@ SMS の 6 桁のコード。定義元：[accounts-and-devices.md](../accounts-an
 | `completed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(user_id)`。索引：`(state, erase_after)`。
+- 消し始める前に `accounts` の行をロックし、`locked_at` がないこと、`deleting_until` が過ぎたこと、受け付けの条件（[accounts-and-devices.md](../accounts-and-devices.md) の 9.1 節）に当たらないことを見る。
 - RLS：なし（`account-eraser` の役割）。区分：M。保持：`done` から 1 年。S1 の量：1 日 3,000 行（見込み）。
 
 ### 2.12 `kyc_sessions`

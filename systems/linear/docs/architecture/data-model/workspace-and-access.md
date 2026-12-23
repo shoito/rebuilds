@@ -431,6 +431,7 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `email` | `text` | NO | 小文字 |
 | `emailVerified` | `boolean` | NO | メールの OTP か Google の `email_verified` で真 |
 | `image` | `text` | YES | |
+| `loginLockedAt` | `timestamptz` | YES | 追加の列。運用がログインを止めた時刻（乗っ取りの疑い）。ある間は、セッションを作らない（[accounts-and-auth.md](../accounts-and-auth.md) の 6.4 節） |
 | `createdAt`・`updatedAt` | `timestamptz` | NO | |
 
 - 主キー：`(id)`。一意：`(email)`。

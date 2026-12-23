@@ -194,7 +194,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | カテゴリ・ブランド・価格の提案（E4） | PROP-CAT-001〜006 | [categories-brands-and-pricing-suggestions.md](architecture/categories-brands-and-pricing-suggestions.md) の 10 節 |
 | 検索と発見（E5） | PROP-SRCH-001〜007 | [search-and-discovery.md](architecture/search-and-discovery.md) の 11 節 |
 | 保存した検索（E6） | PROP-SS-001〜007 | [saved-searches-and-alerts.md](architecture/saved-searches-and-alerts.md) の 11 節 |
-| 取引（E7） | PROP-TXN-001〜011、DT-TXN-001 | [transactions-and-state-machine.md](architecture/transactions-and-state-machine.md) の 15 節 |
+| 取引（E7） | PROP-TXN-001〜012、DT-TXN-001 | [transactions-and-state-machine.md](architecture/transactions-and-state-machine.md) の 15 節 |
 | 決済と預かり（E8） | PROP-PAY-001〜006、DT-PAY-001、DT-CB-001 | [payments-and-escrow.md](architecture/payments-and-escrow.md) の 16 節 |
 | 台帳と売上金（E9） | PROP-LED-001〜008 | [ledger-and-proceeds.md](architecture/ledger-and-proceeds.md) の 14 節 |
 | 振込とポイント（E10） | PROP-PAYOUT-001〜006 | [payouts-and-points.md](architecture/payouts-and-points.md) の 14 節 |

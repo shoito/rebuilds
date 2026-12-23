@@ -214,7 +214,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [search-and-ranking.md](architecture/search-and-ranking.md) | PROP-SRCH-001〜009 | — |
 | [pricing-and-fees.md](architecture/pricing-and-fees.md) | PROP-PRC-001〜007 | — |
 | [taxes.md](architecture/taxes.md) | PROP-TAX-001〜007 | — |
-| [booking-and-holds.md](architecture/booking-and-holds.md) | PROP-BKG-001〜009 | DT-BKG-001（35 行） |
+| [booking-and-holds.md](architecture/booking-and-holds.md) | PROP-BKG-001〜010 | DT-BKG-001（35 行） |
 | [cancellations-and-changes.md](architecture/cancellations-and-changes.md) | PROP-CXL-001〜006、PROP-ALT-001〜002 | DT-CXL-001（12 行）、DT-ALT-001（18 行） |
 | [payments-and-fx.md](architecture/payments-and-fx.md) | PROP-PAY-001〜003、PROP-FX-001〜003 | — |
 | [ledger-and-payouts.md](architecture/ledger-and-payouts.md) | PROP-LED-001〜006、PROP-PO-001 | — |

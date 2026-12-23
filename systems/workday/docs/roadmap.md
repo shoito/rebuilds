@@ -136,7 +136,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | Story | 内容 |
 | --- | --- |
 | `ui-shell-and-design-system` | `packages/ui`、`packages/i18n`、ルーティング、権限による画面の出し分け、axe の CI。`ui-asset-release-rollback.md` |
-| `auth-better-auth-and-sessions` | ログイン、パスキー、メールの OTP、セッションとその写し（PROP-INT-005）、再認証 |
+| `auth-better-auth-and-sessions` | ログイン、パスキー、メールの OTP、セッションとその写し（PROP-INT-005・006）、再認証 |
 | `sso-saml-oidc` | SSO の接続の登録、属性の結び（DT-INT-004）。`idp-outage.md` |
 | `account-lifecycle-timers` | 入社・退職の発効でのアカウントの有効化・無効化 |
 | `ui-as-of-and-history` | 時点の見せ方、将来の変更と保留中の案件（PROP-UI-002） |

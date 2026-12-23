@@ -171,7 +171,7 @@ erDiagram
 - キー：PK `(id)`。部分 UK `(email_hmac) WHERE status <> 'deleted'`、`(phone_hmac)` も同じ。
 - 索引：`(deleting_until) WHERE deleting_until IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — `account-eraser` の拾い。錠がある間は拾わない。
 - CHECK：`status IN (...)`。`kyc_level IN (...)`。`status <> 'deleting' OR deleting_until IS NOT NULL`。`(status = 'deleted') = (deleted_at IS NOT NULL)`。`status NOT IN ('active','restricted') OR (deleting_until IS NULL AND deleted_at IS NULL AND locked_at IS NULL)`（`active` を直接書くと失敗する）。`email_hmac IS NOT NULL OR phone_hmac IS NOT NULL OR status = 'deleted'`。
-- RLS：本人（`id = app.actor_id`）。サービス：`identity`、`notifier`（`*_ct` の読み出し）、`trust-safety`（`status`・`kyc_level` の読み出し）。
+- RLS：本人（`id = app.actor_id`）。サービス：`identity`、`notifier`（`*_ct` の読み出し）、`trust-safety`（`status`・`kyc_level` の読み出し）。`booking` は、関数 `lock_parties(guest_id, host_account_id)` だけを呼べる（持ち主は `identity`、`SECURITY DEFINER`。ゲストとホストの行を `FOR SHARE` で取り、2 人とホストのアカウントの状態だけを返す。[booking-and-holds.md](../booking-and-holds.md) の 6.2 節）。
 - 区分：O（`*_ct`・`*_hmac` は C）。
 - 保持：退会の後、平文の列と主体の鍵を消す。HMAC は 1 年（停止の措置が残ったまま退会した時は T&S の期間）。行は ID と `status = 'deleted'` で残す（予約・仕訳の参照のため）。
 - S1 の量：300 万行（初期見積もり。予約 6,000 件/日の 1 年のゲストと、ホスト）。1 行 400 バイトで 1.2 GB。
@@ -294,6 +294,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 - 索引：`(user_id) WHERE revoked_at IS NULL` — 一覧と一括の取り消し。
 - CHECK：`kind IN (...)`、`strength IN (...)`、`(kind = 'app') = (device_id IS NOT NULL)`。
 - 写し：Valkey の `sess:{token_hash}`（15 分。[stores.md](stores.md) の 1 節）。取り消しは行と outbox の事象を書き、コミットの後に鍵を消す。事象を受けた処理が、もう一度消す（5 秒）。写しの作り方は [accounts.md](../accounts.md) の 5.2 節。
+- 作る時は、同じトランザクションで `users` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（同じ節）。
 - RLS：本人。区分：O。保持：失効から 1 年。S1 の量：生きている行 500 万。
 
 ### 3.8 `refresh_tokens`
@@ -384,7 +385,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `completed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(user_id)`。索引：`(erase_after) WHERE stage = 'waiting'`。
-- 消し始める前に `users` の行をロックし、`locked_at` がないことと、`deleting_until` が過ぎたことを見る。
+- 消し始める前に `users` の行をロックし、`locked_at` がないこと、`deleting_until` が過ぎたこと、受け付けの条件（[accounts.md](../accounts.md) の 10.1 節）に当たらないことを見る。
 - RLS：サービス（`identity`、`account-eraser`）。区分：M。保持：完了から 10 年（退会の証跡。L8）。
 
 ### 3.13 `user_blocks`

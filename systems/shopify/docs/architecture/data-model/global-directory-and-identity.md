@@ -289,7 +289,7 @@ erDiagram
 | `email_normalized` | `text` | NOT NULL | — | 小文字・NFKC。ログインの引き |
 | `display_name` | `text` | NULL | — | |
 | `password_hash` | `text` | NULL | — | Argon2id。パスキーと SSO だけの人は NULL |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`locked`・`disabled` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`locked`（乗っ取りの疑い）・`disabled`。`active` でない間は、管理のセッションを作らない |
 | `locale` | `text` | NOT NULL | `'ja'` | |
 | `created_at`・`last_login_at` | `timestamptz` | — | — | |
 

@@ -25,7 +25,7 @@ date: 2026-10-10
 1 を採用する。詳細は [ledger-and-payouts.md](../architecture/ledger-and-payouts.md) の 6・7 節。
 
 - release：措置の保留（`payout_holds.kind = 'hold'`：`fraud_suspected`・`kyc_incomplete`・`kyc_mismatch`・`bank_returned`・`ops_case`）があれば `host_payable_hold`。なければ `host_payable` に入れ、`host_receivable` を型 23 で相殺する。
-- 決まった待ち（ledger の `payout_holds.kind = 'wait'`：`payout_account_changed` の 72 時間と、`new_host_first_stays`（最初の 3 件の予約の各 `check_out_at` + 24 時間まで。[ADR-0059](0059-fake-listing-signals-and-new-host-holds.md)）。core の `payout_waits`：ADR-0072 の他の理由）は仕訳を動かさない。`payout-batcher` がバッチの前に両方を読み、待ちのホストを外す。ホストのアカウントが `locked` の間も外す。銀行に頼む直前にもう一度、錠と口座を見る（2026-12-24 に足した。理由は ADR-0072 の注記）。
+- 決まった待ち（ledger の `payout_holds.kind = 'wait'`：`payout_account_changed` の 72 時間と、`new_host_first_stays`（最初の 3 件の予約の各 `check_out_at` + 24 時間まで。[ADR-0059](0059-fake-listing-signals-and-new-host-holds.md)）。core の `payout_waits`：ADR-0072 の他の理由）は仕訳を動かさない。`payout-batcher` がバッチの前に両方を読み、待ちのホストを外す。ホストのアカウントが `locked` の間も外す。銀行に頼む直前にもう一度、待ち・保留・錠と口座を見る（2026-12-24 に足した。理由は ADR-0072 の注記）。
 - バッチ：銀行の営業日（`bank_calendar`）の 09:00 に作り、09:30 に提携銀行の API で依頼（冪等キー `payout_id`）。API が 30 分使えなければ全銀の形式のファイル。最低の額なし。振込の手数料は本システム（`bank_fee_expense`）。
 - 送金の状態は `pending` → `submitted` → `paid`・`failed`・`returned`。組戻しは型 16 で `bank_returned` の保留。
 

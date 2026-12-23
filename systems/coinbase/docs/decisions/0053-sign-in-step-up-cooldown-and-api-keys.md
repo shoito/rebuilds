@@ -36,7 +36,7 @@ API キー：
 - 重要な操作（出金、宛先の登録と変更、パスキーの追加、TOTP の再設定、メール・電話番号の変更、API キーの作成、退会）は、直近 5 分のパスキーの確かめを求める。
 - 出金の待ち：パスキーの追加、TOTP の再設定、メール・電話番号の変更、回復の後 **72 時間**、暗号資産と日本円の出金を受けない。売買と入金は止めない。終わりの時刻を `cooldowns` に持ち、出金の依頼のたびに確かめる。
 - 知らせの「これは私ではない」で `frozen`（`takeover_lock`）を立て、全セッションを消す（[ADR-0052](0052-account-lifecycle-levels-and-restrictions.md)）。
-- 口座を返す時は、本人を確かめ、本人が残すと言わなかったパスキー・TOTP・連絡先・API キー・宛先を取り消してから、最後に `takeover_lock` を外す（[kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 5.4 節。2026-12-24 に足した）。
+- 口座を返す時は、本人を確かめ、本人が残すと言わなかったパスキー・TOTP・連絡先・API キー・宛先を取り消してから、最後に `takeover_lock` を外す。外す時に、本人のもののほかの全セッションも終える（[kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 5.4 節。2026-12-24 に足した）。
 - API キー：権限は `read` と `trade` だけ。ヘッダーは `<Brand>-Key`・`<Brand>-Timestamp`・`<Brand>-Signature`、時刻の差 30 秒まで。キーの ID は `<brand>_live_` で始める。期限 365 日、口座ごとに 10 本、任意の IP の許可の一覧。
 - セッションの形（端末の鍵で署名する回す更新のトークン、15 分のアクセスのトークン）はメルカリの題材の ADR-0066 を引き継ぐ。
 

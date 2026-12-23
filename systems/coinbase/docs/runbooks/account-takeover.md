@@ -32,7 +32,7 @@
 2. **兆しの資産の自動の署名を止める**：自動の停止が働いていなければ、その資産の `ops.hot_auto_signing_enabled.<asset>` を切る（承認の段で払い続ける）。承認者は、待ちを過ぎたばかりの口座と新しい宛先の出金を、本人への確かめの後に承認する。
 3. **共通の宛先を止める**：複数の口座から同じ宛先への出金があれば、その宛先の登録をコンプライアンスが `suspended` にする（[aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) の 5.4 節と同じ扱い）。
 4. **口座を止める**：乗っ取りが確かな口座は、CS の社員が `frozen`（`takeover_lock`）を立て、全セッションを消す。日本円の出金の口座の変更も取り消す（[fiat-and-banking.md](../architecture/fiat-and-banking.md)）。署名の前の出金と、銀行に送る前の日本円の出金は、自動で取り消される（[withdrawals.md](../architecture/withdrawals.md) の W28）。`signing` か `submitted` に入った後の出金は止められない。一覧にして、エスカレーションの「追う」に回す。
-5. **本人に返す**：[kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 5.4 節の順に進める。本人を確かめ（回復の eKYC のやり直しか、CS の確かめ）、生きているパスキー・TOTP・連絡先・API キー・宛先・出金の口座を全部見せ、残すと言わなかったものを取り消す。**最後に**、2 人目の承認で `takeover_lock` を外す（[account-restriction-release.md](account-restriction-release.md)）。先に外さない。外した後も 72 時間の待ちは数え直す。
+5. **本人に返す**：[kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 5.4 節の順に進める。本人を確かめ（回復の eKYC のやり直しか、CS の確かめ）、生きているパスキー・TOTP・連絡先・API キー・宛先・出金の口座を全部見せ、残すと言わなかったものを取り消す。**最後に**、2 人目の承認で `takeover_lock` を外す（[account-restriction-release.md](account-restriction-release.md)）。外す関数が、本人のもののほかの全セッションも終える。先に外さない。外した後も 72 時間の待ちは数え直す。
 6. **開ける**：兆しの率が普段に戻ってから、Ops とセキュリティの 2 人の承認で `ops.account_recovery_auto_enabled` と自動の署名を開ける（[tripwire-reopen.md](tripwire-reopen.md)）。
 
 ## エスカレーション

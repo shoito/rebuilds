@@ -134,9 +134,9 @@ flowchart TB
 1. 確認の画面を開くと、`pricing` が見積もり（`quote_id`、15 分）を作る。見積もりは料金の規則・キャンセルポリシー・税の表・為替の相場の ID とバージョン、各行の額を固定する。
 2. ゲストが支払いの方法を選び、`Idempotency-Key` と `quote_id` を送る。`booking` は 1 つの core のトランザクションで、次を行う。
    1. 同じ冪等キーの予約があれば、それを返す。
-   2. 見積もりの期限と金額を確かめる。
-   3. 届出住宅に結んだリスティングなら、`regulated_properties` の行をロックする（ロックの順は、届出住宅 → リスティング）。
-   4. リスティングの行をロックし、`checkStayRules` で滞在の規則を確かめる。
+   2. 見積もりの期限と金額を確かめる。ゲストとホストの `users` の行を `FOR SHARE` で取り、どちらかが退会の途中・停止・錠なら断る。
+   3. 届出住宅に結んだリスティングなら、`regulated_properties` の行をロックする（ロックの順は、利用者 → 届出住宅 → リスティング）。
+   4. リスティングの行をロックし、公開中（`listed`）であることと、`checkStayRules` の滞在の規則を確かめる。公開中でなければ 409 `listing_unavailable`。
    5. 同じリスティングの期限の切れた仮押さえを `released` にする。
    6. `stay_claims` に `kind = 'hold'`、`status = 'active'`、`claim_group = reservation_id`、`hold_expires_at = now() + 10 分` の行を挿入する。排他の制約に当たれば 409 `dates_unavailable`。
    7. 届出住宅なら、`regulated_nights` に泊の日を挿入し、年度の数を増やす。上限の CHECK に当たれば 409 `regulatory_cap_reached`。自治体の規則で禁じた日なら 409 `regulatory_day_blocked`。

@@ -195,6 +195,7 @@ erDiagram
 | `scopes` | `text[]` | NOT NULL | — | |
 | `code_challenge` | `text` | NOT NULL | — | PKCE の `S256` の値（`plain` を受けない） |
 | `redirect_uri` | `text` | NOT NULL | — | |
+| `auth_epoch` | `bigint` | NOT NULL | — | ログインの手段を確かめた時の `accounts.auth_epoch`。交換の時に、今の値と違えば拒む（[accounts-and-teams.md](../accounts-and-teams.md) の 5.4 節） |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 10 min` | |
 | `used_at` | `timestamptz` | NULL | — | 2 回目の使用で、そのコードから出したトークンを無効にする |
 

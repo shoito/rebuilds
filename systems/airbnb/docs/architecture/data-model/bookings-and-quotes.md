@@ -101,7 +101,7 @@ erDiagram
 | 状態は遷移の関数と決定表だけ | `reservation_events.dt_row`（DT-BKG-001 の 35 行）。`reservations.state` と期限の列の `UPDATE` 権限を遷移の役割だけに与える |
 | 操作の冪等 | `reservation_events (reservation_id, idempotency_key)` の一意。2 回目は前の結果を返す |
 | 期限の拾い | `reservations_due (next_deadline_at) WHERE next_deadline_at IS NOT NULL` |
-| ロックの順 | 届出住宅（`regulated_property_id`）→ リスティング → 予約。どの経路も同じ |
+| ロックの順 | 利用者（予約を作る時だけ）→ 届出住宅（`regulated_property_id`）→ リスティング → 予約。どの経路も同じ |
 
 ## 3. 表
 

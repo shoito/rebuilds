@@ -175,6 +175,8 @@ erDiagram
 | `state` | `text` | 不可 | `pending`・`approved`・`denied`・`used` |
 | `expires_at` | `timestamptz` | 不可 | 15 分 |
 
+- `takeover_lock` を付ける時に、その読者の `approved` の行を `denied` にする。`used` にする時は、`reader_accounts` の行を `FOR SHARE` で取り、錠がないことを見る（[reader-accounts.md](../reader-accounts.md) の 6.3 節）。
+
 ## 3. ほかの表に足した列
 
 | 表 | 列 | 説明 |

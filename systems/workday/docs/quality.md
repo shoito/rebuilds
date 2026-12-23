@@ -116,7 +116,7 @@ QA は Design 段の承認者として、各変更の `spec.md` を次の観点�
 | 割増と日割り（[architecture/payroll-jp-rules.md](architecture/payroll-jp-rules.md) の 13 節） | DT-JP-008（住民税の退職の月）、DT-JP-009（倍率。最低を下回る設定が拒まれる）、DT-JP-011（日割り）。PROP-JP-005（欠勤控除が働かなかった時間の割合を超えない）、PROP-JP-006、PROP-JP-007 |
 | 仕訳（[architecture/payments-and-accounting.md](architecture/payments-and-accounting.md) の 11 節） | DT-PMT-003・004、PROP-PMT-005（仕訳ごとに合計 0、未払金の残り）、PROP-PMT-006（バッチのバイト列と、どの仕訳もちょうど 1 つのバッチ）。7.2 節の仕訳の例（税理士の確認の後にゴールデンデータへ） |
 | レポート（[architecture/reporting.md](architecture/reporting.md) の 12 節） | DT-RPT-001・002、PROP-RPT-001〜004。3 人の部署の給与の合計が `aggregate` だけの利用者に伏せられ、給与の担当には出る。条件を 1 人ずつ変えた 2 回の実行で後が伏せられる。CSV の数式の注入が無害になる |
-| 連携と移行（[architecture/integrations-and-bulk.md](architecture/integrations-and-bulk.md) の 12 節） | DT-INT-001〜004、PROP-INT-001〜005。合成の 3 万人のテナントの移行の試しで、検証の報告の差 0 件。テストの IdP で SAML・OIDC の拒否の側。失効の前の行を読んだ要求が、失効の後にセッションの写しを書き戻さない（PROP-INT-005） |
+| 連携と移行（[architecture/integrations-and-bulk.md](architecture/integrations-and-bulk.md) の 12 節） | DT-INT-001〜004、PROP-INT-001〜006。合成の 3 万人のテナントの移行の試しで、検証の報告の差 0 件。テストの IdP で SAML・OIDC の拒否の側。失効の前の行を読んだ要求が、失効の後にセッションの写しを書き戻さない（PROP-INT-005） |
 | 画面（[architecture/self-service-ui.md](architecture/self-service-ui.md) の 12 節） | DT-UI-001・002、PROP-UI-001（別の利用者の雇用に打刻が結ばれない）・002（画面が値を作らない）、axe の違反 0 件 |
 | 観測 | すべてのアラートが runbook を注釈に持つ（CI）。ログのイベントの型が P0・P1 の ID だけを受け、Collector が許可リストにない属性を落とす |
 
@@ -235,7 +235,7 @@ SLI・SLO・アラート・リリースとロールバックは、Ops の [runbo
 | E2 オブジェクトモデルと有効日付 | 参照のモデル、同じ日の順序、過去の知識 | **PROP-TEMP-001〜009 が夜間の 20,000 回で失敗 0**。DT-TEMP-001〜005 の全行。1 人・1 facet の畳み込みが差分 100 件で 10ms 以内（Aurora の writer）。夜間の整合の検査が staging で食い違い 0 |
 | E3 Core HR | 雇用の重なり、閉包、退職の警告 | DT-HR-001〜003 と PROP-HR-001〜005 が通る。4 月 1 日付の定期の異動（1 万件）が 1 時間で完了する。退職の警告の境界の行は L12 の確認の後 |
 | E4 業務プロセスと権限 | 遷移、除外と委任、職務分掌、判定の経路の一致 | DT-BP-001〜005 と否定の表、PROP-BP-001〜008。**DT-SEC-001〜004 と S1〜S7 の各行、PROP-SEC-001〜007 が通る**。`can` の p99 1ms、方針の有効化の作り直し（3 万人）5 分以内。THR-010〜016 の拒否の側のテスト |
-| E5 セルフサービスとログイン | 時点の見せ方、アクセシビリティ、SSO | DT-UI-001・002、PROP-UI-002、PROP-INT-005。axe の違反 0、VoiceOver・NVDA の手の確認。SAML・OIDC の拒否の側（THR-044）と THR-001〜005。K8 の利用者の試験（合成のデータ）で 90% 以上 |
+| E5 セルフサービスとログイン | 時点の見せ方、アクセシビリティ、SSO | DT-UI-001・002、PROP-UI-002、PROP-INT-005・006。axe の違反 0、VoiceOver・NVDA の手の確認。SAML・OIDC の拒否の側（THR-044）と THR-001〜005。K8 の利用者の試験（合成のデータ）で 90% 以上 |
 | E6 勤怠 | 区分の境界、36 協定、打刻の冪等 | **DT-TIME-002 の境界の全行と DT-TIME-003 の M1〜M7 の行**、DT-TIME-006、PROP-TIME-001〜008。オフラインの打刻（PROP-UI-001）。打刻機の再送で件数が変わらない（PROP-INT-003、THR-043）。L17〜L22・L43 の確認の後に該当の Story を受け入れる |
 | E7 休暇 | 付与の全マス、斉一的付与、年 5 日 | **DT-ABS-002 の全マスと、斉一的付与の 18,300 通りの網羅の検査が通る**。DT-ABS-001・003・004、PROP-ABS-001〜006。ゴールデンデータ（4 月 1 日・10 月 1 日・2 月 29 日の入社、週 3 日、出勤率 79.9%・80.0%、育児休業をまたぐ基準日、失効の前日と当日）の期待値が社労士の確認つき |
 | E8 月次の給与計算 | ゴールデンデータセット、規則表、再現 | **ゴールデンデータセットの全件一致（不一致 0）と分類の網羅**。DT-JP-001〜011（E9 の行を除く）、DT-PAY-001〜004、PROP-PAY-001〜007、PROP-JP-001〜007。令和 8 年の規則表が 2 人の照合を経て公開され、改正の境界の事例が通る。合成の給与の実行が本番で毎日一致する。再現の抜き取りが staging で不一致 0。THR-024・025 の拒否の側と、職務分掌の S8（取り込みと照合を同じ人にできない） |

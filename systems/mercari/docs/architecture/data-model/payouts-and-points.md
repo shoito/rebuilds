@@ -125,13 +125,13 @@ erDiagram
 | `aad_version` | `smallint` | NOT NULL | `1` | 追加の認証データの列の組のバージョン |
 | `last4` | `char(4)` | NOT NULL | — | 画面の表示 |
 | `bank_account_hmac` | `bytea` | NOT NULL | — | 金融機関・支店・番号の HMAC（同じ口座の多くのアカウント） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`unusable`・`replaced` |
+| `status` | `text` | NOT NULL | `'pending'` | `pending`（まだ使わない）・`active`・`unusable`・`replaced`。`active` にする前に、セッションを見て、待ちを書く（同 4.2 節） |
 | `unusable_reason` | `text` | NULL | — | `account_closed`・`no_account`・`invalid_account_number`・`name_mismatch`・`invalid_account_type` |
 | `registered_at` | `timestamptz` | NOT NULL | `now()` | 72 時間の待ちの起点（`account_holds` は core） |
 | `replaced_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。部分 UK `(owner_id) WHERE status = 'active'` — 1 人 1 口座（MVP）。
-- 索引：`(owner_id, id)`。`(bank_account_hmac)` — 同じ口座の数え（T&S の兆し）。
+- 索引：`(owner_id, id)`。`(bank_account_hmac)` — 同じ口座の数え（T&S の兆し）。`(registered_at) WHERE status = 'pending'` — 1 時間たったものを消す。
 - CHECK：`bank_code ~ '^[0-9]{4}$'`。`branch_code ~ '^[0-9]{3}$'`。`(status = 'unusable') = (unusable_reason IS NOT NULL)`。
 - RLS：本人（読みは下 4 桁と金融機関だけを返す API を通す）。全桁は `vault.reveal_bank`（2 人目の承認）だけ。
 - 区分：V。保持：口座の削除・退会まで。退会で鍵（`vault_keys`）を破棄。S1 の量：300 万行。
@@ -185,7 +185,7 @@ erDiagram
 | `returned_amount` | `bigint` | NULL | — | 組戻し・資金返却の額 |
 | `request_journal_id` | `uuid` | NOT NULL | — | `payout_request` |
 | `final_journal_id` | `uuid` | NULL | — | `payout_settled`・`payout_failed`・`payout_returned` |
-| `requested_at` | `timestamptz` | NOT NULL | `now()` | |
+| `requested_at` | `timestamptz` | NOT NULL | — | `identity` がセッションを確かめた時刻（書いた時刻ではない）。自動の振込は `now()`。錠を解いた時刻と比べる（同 4.2 節） |
 | `batched_at` | `timestamptz` | NULL | — | |
 | `settled_at` | `timestamptz` | NULL | — | |
 | `failed_at` | `timestamptz` | NULL | — | |

@@ -243,6 +243,7 @@ erDiagram
 
 - キー：`sessions` PK `(session_id)`。`refresh_tokens` PK `(token_hash)`、FK `session_id → sessions`。
 - 索引：`sessions (account_id) WHERE revoked_at IS NULL` — 全セッションの失効、端末の一覧。`sessions (family_id)`、`refresh_tokens (family_id)` — 再利用の検出で系列を失効する。
+- 作る時は、同じトランザクションで `accounts` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（[accounts-and-safety.md](../accounts-and-safety.md) の 5.3 節）。
 - RLS：本人だけ（`account_id = app.actor_id`。`refresh_tokens` は `sessions` の結合のポリシー）。`svc_identity` に全行。
 - 保持：失効か期限から 30 日で消す。Valkey の写し `sess:{session_id}`（15 分。[stores.md](stores.md) の 1 節）。
 - S1 の量：`sessions` 約 1,500 万、`refresh_tokens` 約 3,000 万（回すたびに 1 行、30 日で消す）。

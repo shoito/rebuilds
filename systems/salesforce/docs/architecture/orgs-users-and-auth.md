@@ -197,6 +197,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 - セッションは Aurora（`identity`）に持ち、Cookie は組織のホスト名に結ぶ（`Secure`、`HttpOnly`、`SameSite=Lax`）。画面の状態を変える要求は `Origin` の検査と CSRF のトークン。
 - 無操作の期限は組織の設定（15 分〜12 時間、既定 2 時間）、絶対の期限は 24 時間（Better Auth は絶対の期限を持たないので自前で検査する。slack の ADR-0012）。
 - 利用者は自分のセッションの一覧を見て消せる。管理者は利用者のセッションを消せる（`manage_users`）。
+- **要求のたびに、利用者の行の `status` と `stops` も見る。** 権限の形（`perm_shape`）を求めるために、要求の始めに利用者の行を読んでいる（[sharing-and-record-access.md](sharing-and-record-access.md) の 3.3 節）。同じ読みで、`active` でないか、凍結の理由が 1 件でも残っていれば拒む。画面も API も同じにする。DT-AUTH-001 の行 1 が見るのはログインの始まりなので、凍結と同時に走っていたログインは、失効の後にセッションを作る（2026-12-24 に足した）。
 - **画面の API（本システムの SPA の要求）は、セッションの Cookie だけで通る。** OAuth のトークンでは通らない。画面の要求を API の割り当てに数えない代わりに、連携がそれを使えないようにする（[governor-limits.md](governor-limits.md) の 8.1 節）。
 
 ### 6.6 API の認証（OAuth）
@@ -343,6 +344,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 - 結合テスト（SSO の MFA）：`amr`・`AuthnContextClassRef` がない・一覧にない・一覧にある SSO の応答で、2 つ目の要素を求める・求めないが DT-AUTH-001 の行 5〜8 どおりになる。理由のない無効化が断られ、無効化が監査に残り管理者に知らされる。
 - 結合テスト（特権とパスキー）：特権を持つ利用者の TOTP・回復の番号を断る。特権を得た利用者のセッションが切れ、次のログインでパスキーの登録を求める。`sso_bypass` は、ハードウェアのキーを 2 つ登録するまで与えられない。
 - 性質ベーステスト：`PROP-AUTH-003`（草案）：任意の利用者・権限の付与・SSO の設定・主張の列で、特権を持つ利用者のセッションは、パスキーかフィッシングに強い主張でだけ作られる。
+- 性質ベーステスト：`PROP-AUTH-004`（草案）：ログインとトークンの交換が、凍結・無効化とその解除に任意の順で重なっても、凍結か無効の間の利用者の要求は、画面でも API でも通らない。
 - 上限の試験：8 節の値。
 - 外部のペンテスト（E12）：ログイン、SSO、トークン、権限の昇格。
 
@@ -373,7 +375,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | E2 | 利用者の招待・作成・無効化・凍結・匿名化 |
 | E2 | Better Auth のログイン（パスワード、MFA、パスキー、回復の番号）、DT-AUTH-001 |
 | E2 | 特権を持つ利用者のパスキーの必須と、非常用の管理者のハードウェアのキー 2 つ（DT-AUTH-001 の行 4・6・8、`PROP-AUTH-003`） |
-| E2 | セッション（無操作の期限、絶対の期限、一覧と取り消し）とログインの制限（時間帯、IP） |
+| E2 | セッション（無操作の期限、絶対の期限、一覧と取り消し、要求ごとの利用者の状態の確かめ。`PROP-AUTH-004`）とログインの制限（時間帯、IP） |
 | E2 | SSO（SAML・OIDC）、`federation_id`、JIT、`sso_bypass`、SSO の MFA の主張の確かめ（受け入れの一覧、理由つきの無効化）。法務の L2 の確認が済むまで spec を承認しない |
 | E2 | OAuth のクライアントとトークン（認可コード＋PKCE、クライアントクレデンシャル） |
 | E2 | 組織のドメインと名前の変更の転送 |

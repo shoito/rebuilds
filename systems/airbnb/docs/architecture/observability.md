@@ -61,7 +61,7 @@ runbooks の 1 節の SLI ごとの、指標と数える場所。
 
 | SLI（runbooks） | 指標 | 数える場所と方法 |
 | --- | --- | --- |
-| 予約と決済の可用性 | `booking_requests_total{op,outcome}` | `booking`・`pricing`・`payments` の入口。`op` は `quote`・`reserve`・`cancel`・`alter`・`accept`。`outcome` は `ok`・`dates_unavailable`・`quote_expired`・`regulatory_cap_reached`・`regulatory_day_blocked`・`card_declined`・`rejected_bot`・`rate_limited`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`dates_unavailable`〜`rate_limited` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
+| 予約と決済の可用性 | `booking_requests_total{op,outcome}` | `booking`・`pricing`・`payments` の入口。`op` は `quote`・`reserve`・`cancel`・`alter`・`accept`。`outcome` は `ok`・`dates_unavailable`・`listing_unavailable`・`quote_expired`・`regulatory_cap_reached`・`regulatory_day_blocked`・`card_declined`・`rejected_bot`・`rate_limited`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`dates_unavailable`〜`rate_limited` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
 | 予約の速さ | `reserve_stay_duration_seconds{kind=instant\|request}` | `reserveStay` の始まりから応答まで。提供者のスパンの時間を引く |
 | 負けの応答の速さ | `reserve_stay_duration_seconds{outcome=dates_unavailable\|in_progress}` | 同上。熱い日付の枠のものは `hot=true` |
 | 検索の可用性と速さ | `search_requests_total{kind,outcome}`、`search_duration_seconds{kind}` | `search-api` の入口。`kind` は `dated`・`flexible`・`autocomplete`。NFR-001 の p95・p99 を種類ごとに |

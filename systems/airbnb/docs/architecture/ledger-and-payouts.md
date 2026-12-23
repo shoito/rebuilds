@@ -259,7 +259,14 @@ CREATE TABLE escrow_settlements (
 
 - 口座（銀行、支店、種類、番号、名義のカナ）は vault に封筒の暗号化で持ち、`payouts` だけが読む（[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)、security の領域）。画面には下 4 桁だけを出す。
 - 登録と変更はホストのアカウントの `owner` だけ。変更には再認証（パスキー）を求める。
-- 送金の口座の変更の後 72 時間は、送金の実行を待たせる（[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。口座を持つ `payouts` が、口座の変更と同じ操作で ledger の `payout_holds` に `kind = 'wait'`・理由 `payout_account_changed` の行を書く。待ちは措置ではないので仕訳を動かさない。release は時刻どおりに `host_payable` へ行い、そこに溜まる。
+- 送金の口座の変更の後 72 時間は、送金の実行を待たせる（[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。口座を持つ `payouts` が、ledger の `payout_holds` に `kind = 'wait'`・理由 `payout_account_changed` の行を書く。待ちは措置ではないので仕訳を動かさない。release は時刻どおりに `host_payable` へ行い、そこに溜まる。
+- **口座は、次の順に替える。** 口座は vault、セッションは core、待ちは ledger にあり、1 つのトランザクションでは書けない（2026-12-24 に改めた）。
+  1. 新しい口座を `pending` で書く。どこからも使わない。
+  2. `identity` に、セッションが生きていることを聞く。終わっていれば、口座を `removed` にして断る。
+  3. 待ちの行を書く。
+  4. まだ `pending` なら、前の口座を `replaced` に、新しい口座を `active` にする。`pending` でなければ断る。
+- 途中で止まったら、同じ要求の再送が 2 から続ける。1 時間たった `pending` は `removed` にする。待ちだけが残っても、送金が 72 時間遅れるだけである。
+- この順でないと、守れないことが 2 つある（使い捨てのモデルで確かめた）。セッションを見てから口座を書くと、錠の見直しが終わった後に届いた口座が有効になる。口座を替えてから待ちを書くと、その間に作ったバッチが、待たずに新しい口座へ送る。
 - 連絡先の変更、回復、最後のパスキーの削除の後 72 時間の待ちは、`identity` が core の `payout_waits` に書く（accounts の領域。ADR-0072）。これも仕訳を動かさない。
 - `payout-batcher` はバッチを作る前に、ledger の `payout_holds`（`wait` と `hold`）と core の `payout_waits`（`identity.payoutWaitUntil(host_account)`）の両方を読み、待ち・保留のあるホストを外す。重なれば最も遅い終わりを使う。ホストのアカウントに錠（`locked_at`）がある間は、`payoutWaitUntil` が終わりのない待ちを返す。
 - 名義と本人確認の名前の照合は identity-verification の領域。合わなければ保留（`kyc_mismatch`）。
@@ -270,7 +277,7 @@ CREATE TABLE escrow_settlements (
 flowchart TD
     A["銀行の営業日 09:00（日本時間）<br/>payout-batcher"] --> B{"host_payable > 0、<br/>保留・待ち・錠なし"}
     B -->|はい| C["payouts 行（pending）と<br/>型 11（host_payable → payout_in_transit）"]
-    C --> K{"09:30 もう一度見る<br/>錠なし、口座が同じ"}
+    C --> K{"09:30 もう一度見る<br/>保留・待ち・錠なし、<br/>口座が同じ"}
     K -->|はい| D["提携銀行の API に依頼<br/>冪等キー payout_id"]
     K -->|いいえ| F
     D -->|受付| E["submitted"]
@@ -282,7 +289,7 @@ flowchart TD
 ```
 
 - 1 つのホストのアカウントに 1 日 1 つの送金。額は 09:00 の時点の `host_payable` の残高（相殺の後）。
-- **銀行に頼む直前（09:30）に、もう一度見る。** 09:00 にバッチを作った後に、本人が「これは私ではない」と押すことがある。ホストのアカウントに錠（`locked_at`）があるか、送金の行の口座（`payout_account_id`）が今の口座と違えば、頼まずに `failed` にし、額を `host_payable` に戻す（型 15）。次の営業日のバッチが、今の口座へ送る。この 30 分の間に本人が口座を変えたときも同じで、その日の分は、72 時間の待ちの後になる。全銀の形式のファイルを作る時も、もう一度見る。
+- **銀行に頼む直前（09:30）に、もう一度見る。** 09:00 にバッチを作った後に、本人が「これは私ではない」と押すことがある。バッチが待ちを読んだ直後に、口座が替わることもある。待ち・保留・錠（`locked_at`）のどれかがあるか、送金の行の口座（`payout_account_id`）が今の口座と違えば、頼まずに `failed` にし、額を `host_payable` に戻す（型 15）。次の営業日のバッチが、今の口座へ送る。この 30 分の間に本人が口座を変えたときも同じで、その日の分は、72 時間の待ちの後になる。全銀の形式のファイルを作る時も、もう一度見る。
 - 最低の額はない（[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md) の既定）。振込の手数料は本システムが負う（`bank_fee_expense`。ホストの明細に出さない）。
 - 送金の状態：`pending` → `submitted` → `paid`・`failed`・`returned`。前にだけ進む。
 - 提携銀行の API の使えないときの全銀の形式のファイルは、Mercari の題材の [payouts-and-points.md](../../../mercari/docs/architecture/payouts-and-points.md) の 6.3 節と同じ形。
@@ -383,7 +390,7 @@ ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・
 | `payout_batches`（ledger） | バッチの時刻、件数、方式（API・全銀） | `id` | 7.2 |
 | `payout_holds`（ledger） | 7.3 節（種類 `wait`・`hold`、理由、始まり、終わり、措置の ID） | `id`、`(host_account_id) WHERE ended_at IS NULL` | 7.3 |
 | `payout_waits` の読み出し（core。accounts の領域が持つ） | 連絡先の変更・回復・最後のパスキーの削除の待ち | — | 7.1 |
-| `payout_accounts`（vault） | 口座（封筒の暗号化）、変更の時刻 | `host_account_id` | 7.1 |
+| `payout_accounts`（vault） | 口座（封筒の暗号化）、状態（`pending`・`active`・`replaced`・`removed`）、変更の時刻 | `host_account_id` | 7.1 |
 | `bank_calendar`（ledger） | 銀行の営業日 | `day` | 6.1 |
 | `host_statements`（ledger） | 月ごとの明細の S3 の参照 | `(host_account_id, month)` | 8 |
 | `reconciliation_findings`（ledger） | 9 節の外れ | `(kind, found_at)` | 9 |
@@ -397,7 +404,7 @@ ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・
 - **PROP-LED-004（参照との一致）**：`ledger-ref`（素直な足し引き）と口座ごとの残高が一致する。
 - **PROP-LED-005（相殺）**：`host_receivable` は送金の前に `host_payable` と相殺され、送金の額は相殺の後の残高。
 - **PROP-LED-006（為替）**：`fx_positions` の確定の後、`fx_clearing` の通貨ごとの残高 = 開いた持ち高の和。
-- **PROP-PO-001（送金）**：任意の release・保留・口座の変更・送金の結果の列で、保留の間・口座の変更の後 72 時間・ホストのアカウントに錠がある間（措置と重なって `suspended` に見える時も）に送金はなく、同じ `host_payable` を 2 回送らない。バッチを作った後に錠がかかっても、口座が戻っても、前の口座の行は銀行に出ない。
+- **PROP-PO-001（送金）**：任意の release・保留・口座の変更（途中で止まる場合と、錠と同時に走る場合を含む）・送金の結果の列で、保留の間・口座の変更の後 72 時間・ホストのアカウントに錠がある間（措置と重なって `suspended` に見える時も）に送金はなく、同じ `host_payable` を 2 回送らない。バッチを作った後に錠がかかっても、口座が戻っても、前の口座の行は銀行に出ない。
 - **表駆動**：4.2 節の型ごとの借方・貸方、5.2〜5.4 節の例、7.3 節の保留の表。
 - **仮想の時計**（同 D）：release の時刻（物件のタイムゾーン、年末の銀行の休業日）、送金のバッチの時刻、72 時間の保留。
 - **障害の注入**：ledger の消費者の 10 分の停止、提携銀行の API の停止、組戻し（同 J）。

@@ -27,7 +27,7 @@
 | `slim:{account_id}` | HASH（分の桶 1,440） | 24 時間 | 送信の上限の数え | `outbound-gate` | [ADR-0021](../../decisions/0021-sending-limits-and-compromised-account-detection.md) |
 | `sburst:{account_id}` | 文字列（TAT） | 1 時間 | 短い時間の上限（1 分 60、1 時間 300） | `outbound-gate` | 同上 |
 | `mtasts:{domain}` | HASH | `max_age` | 相手の MTA-STS の方針、`id`、取得の時刻 | `mta-out` | [outbound-smtp-and-reputation.md](../outbound-smtp-and-reputation.md) の 6.4 節 |
-| `tok:{token_hash}` | 文字列（JSON：アカウント、クライアント、スコープ、期限、`session_family`） | 60 秒 | トークンの写し | `jmap-api`・`imap-server`・`submission` | [ADR-0055](../../decisions/0055-sign-in-methods-sessions-and-protocol-auth.md) |
+| `tok:{token_hash}` | 文字列（JSON：アカウント、クライアント、スコープ、期限、`session_family`、`lock_epoch`） | 60 秒 | トークンの写し | `jmap-api`・`imap-server`・`submission` | [ADR-0055](../../decisions/0055-sign-in-methods-sessions-and-protocol-auth.md) |
 | `revoked:{session_family}` | 文字列 | 90 日 | 失効の印 | `accounts` → 各サービス | 同上 |
 | `pwfail:{account_id}` | HASH | 1 時間 | パスワードの失敗の数と遅らせの期限 | `accounts` | 同上（名前はこの文書） |
 | `signup:ip:{ip}`・`signup:range:{range}` | 文字列（窓の数） | 1 時間 | 作成の速さ（IP 5、範囲 20） | `accounts` | [accounts-and-security.md](../accounts-and-security.md) の 4.2 節（名前はこの文書） |
