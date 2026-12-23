@@ -22,6 +22,8 @@ npm run check
 
 題材を 4〜5 題材ずつのグループに分け、グループごとに読むだけのサブエージェントを並行して起動する。共通の文書にも 1 つ割り当てる。指示は [references/reviewer-prompt.md](references/reviewer-prompt.md) の雛形に、1 の結果のうちそのグループに関係する要点を埋めて作る（既に分かっていることを報告し直させないため）。
 
+題材の約束が破れる順番を探すときは、[docs/breaking.md](../../../docs/breaking.md) の「使い方」に従い、型を上から当てる。見つけた順番は、小さなモデルで確かめてから穴と言う（[ADR-0012](../../../docs/decisions/0012-runnable-models-of-core-claims.md)）。
+
 ## 3. まとめて報告する
 
 - サブエージェントの主な指摘は、自分で grep して確かめてから使う。

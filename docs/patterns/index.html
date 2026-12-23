@@ -32,6 +32,7 @@
   .page .page-toc ol { margin: .3em 0 0; padding-left: 1.4em; columns: 2 16em; }
   .page a.gh::after { content: " ↗"; font-size: .8em; color: var(--muted); }
   .page h2 { font-size: 1.3em; margin: 1.8em 0 .7em; padding-bottom: .35em; border-bottom: 2px solid var(--accent); color: var(--accent-strong); }
+  .page tr:has(> td:last-child:empty) td { background: var(--surface); border-right-color: transparent; color: var(--accent-strong); }
   /* Keep cells readable on phones; the table scrolls sideways instead (primer.css). */
   .page table th, .page table td { min-width: 9em; overflow-wrap: break-word; }
 </style>
@@ -53,6 +54,7 @@
 <li>「最初に読む」は、そのテーマが題材の主な論点になっていて、いちばん詳しく書いてある題材。</li>
 <li>「資料」は前提知識の資料（GitHub Pages）の節、「ADR」は設計の決定。</li>
 <li>どの題材にも共通する土台（RLS、UUIDv7、outbox、冪等、フラグ）は、先に <a href="../primer/index.html">共通の前提知識</a> を読む。</li>
+<li>設計がどんな順番で壊れるかは、<a href="../breaking/index.html">壊れる順番の型</a> にまとめた。</li>
 </ul>
 <h2 id="s1">読む順の道筋</h2>
 <p>目的に合わせて、題材を次の順に読むと、前の題材の知識が次の題材の前提になる。</p>
@@ -809,6 +811,16 @@
 <td>Stripe</td>
 <td>不正の規則のエンジン</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0021-fraud-rules-engine.md" class="gh">ADR-0021</a></td>
+</tr>
+<tr>
+<td>Datadog・Zoom・Slack・Auth0</td>
+<td>止める理由を 1 件ずつ持ち、状態を求める</td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/security.md" class="gh">Datadog の解約</a>（5.3 節）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/accounts-and-admin.md" class="gh">Zoom のアカウント</a>（3.4 節）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model/identity.md" class="gh">Slack の表</a>（<code>workspaces</code>・<code>operator_stops</code>）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/tenants-and-applications.md" class="gh">Auth0 のテナント</a>（3.4 節）</td>
+</tr>
+<tr>
+<td>Coinbase・メルカリ・App Store・Gmail</td>
+<td>乗っ取られたアカウントを止め、本人に返す順番</td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/kyc-and-accounts.md" class="gh">Coinbase の口座</a>（5.4 節）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/accounts-and-devices.md" class="gh">メルカリの端末</a>（7.3 節）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/accounts-and-sign-in.md" class="gh">App Store のサインイン</a>（6.4 節）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/accounts-and-security.md" class="gh">Gmail の安全</a>（7 節）</td>
 </tr>
 <tr>
 <td>Dropbox・GitHub</td>

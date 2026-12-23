@@ -32,6 +32,7 @@
   .page .page-toc ol { margin: .3em 0 0; padding-left: 1.4em; columns: 2 16em; }
   .page a.gh::after { content: " ↗"; font-size: .8em; color: var(--muted); }
   .page h2 { font-size: 1.3em; margin: 1.8em 0 .7em; padding-bottom: .35em; border-bottom: 2px solid var(--accent); color: var(--accent-strong); }
+  .page tr:has(> td:last-child:empty) td { background: var(--surface); border-right-color: transparent; color: var(--accent-strong); }
   /* Keep cells readable on phones; the table scrolls sideways instead (primer.css). */
   .page table th, .page table td { min-width: 9em; overflow-wrap: break-word; }
 </style>

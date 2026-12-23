@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "30 の題材で見つけた穴を、「壊れる順番の型」18 個にまとめました",
+    "url": "docs/breaking/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Zoom「一人の回線が悪くても、なぜ全員の映像は乱れないのか」",
     "url": "systems/zoom/lab/index.html"
   },

@@ -1,6 +1,7 @@
 // Generates site pages from the documents (ADR-0009). Usage: node scripts/pages.mjs
 //   docs/patterns/index.html  from docs/patterns.md
 //   docs/agents/index.html    from docs/agents.md
+//   docs/breaking/index.html  from docs/breaking.md
 //   docs/glossary/index.html  from every primer's <dl class="glossary">
 //   the generated blocks of a primer from its summary.json (scripts/summaries.mjs)
 //   index.html                the questions (docs/questions.json, summary.json) and the recent updates (docs/updates.json)
@@ -27,6 +28,13 @@ const MD_PAGES = [
     out: 'docs/agents/index.html',
     description: '30 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
     lead: 'AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。30 の題材の答えを、型ごとに並べました。',
+  },
+  {
+    src: 'docs/breaking.md',
+    out: 'docs/breaking/index.html',
+    description: '約束が破れる順番を、18 の型に分けた一覧。型ごとに、例と直し方と、順番を選んで壊せるページ。',
+    lead: '1 つずつは正しく動くのに、ある順番で起きると、約束が破れます。それを自分の設計で探すための一覧です。',
+    toc: false, // its first table is the list of contents
   },
 ];
 const GLOSSARY_OUT = 'docs/glossary/index.html';
@@ -88,6 +96,7 @@ function shell({ out, title, description, body, script = '' }) {
   .page .page-toc ol { margin: .3em 0 0; padding-left: 1.4em; columns: 2 16em; }
   .page a.gh::after { content: " ↗"; font-size: .8em; color: var(--muted); }
   .page h2 { font-size: 1.3em; margin: 1.8em 0 .7em; padding-bottom: .35em; border-bottom: 2px solid var(--accent); color: var(--accent-strong); }
+  .page tr:has(> td:last-child:empty) td { background: var(--surface); border-right-color: transparent; color: var(--accent-strong); }
   /* Keep cells readable on phones; the table scrolls sideways instead (primer.css). */
   .page table th, .page table td { min-width: 9em; overflow-wrap: break-word; }
 </style>
@@ -116,15 +125,29 @@ const MERMAID = `<script type="module">
 </script>
 `;
 
-function markdownPage({ src, out, description, lead }) {
+// GitHub names a heading after its text. Here a section is #s1, #s2, …, and a numbered part ("### 3. …") keeps its number: #k3.
+function anchors(text) {
+  let sections = 0;
+  return new Map([...text.matchAll(/^(?:## (.+)|### ((\d+)\. .+))$/gm)].map(([, section, part, n]) => [
+    (section ?? part).toLowerCase().replace(/[^\p{L}\p{N}\- ]/gu, '').replace(/ /g, '-'), section ? `s${(sections += 1)}` : `k${n}`,
+  ]));
+}
+
+function markdownPage({ src, out, description, lead, toc: showToc = true }) {
   const text = read(src);
   const m = text.match(/^# (.+)\n/);
   if (!m) throw new Error(`${src}: missing "# " heading`);
   const title = m[1].trim();
+  const ids = anchors(text);
+  const inPage = (href) => {
+    const id = ids.get(decodeURIComponent(href.slice(1)));
+    if (!id) throw new Error(`${src}: no heading for ${href}`);
+    return `#${id}`;
+  };
   const marked = new Marked({
     gfm: true,
     walkTokens(t) {
-      if (t.type === 'link') t.href = rewriteHref(t.href, src, out);
+      if (t.type === 'link') t.href = t.href.startsWith('#') ? inPage(t.href) : rewriteHref(t.href, src, out);
     },
     renderer: {
       code({ text: code, lang }) {
@@ -133,6 +156,8 @@ function markdownPage({ src, out, description, lead }) {
       },
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
+        const part = depth === 3 && inner.match(/^(\d+)\. /);
+        if (part) return `<h3 id="k${part[1]}">${inner}</h3>\n`;
         if (depth !== 2) return false;
         toc.push(inner.replace(/<[^>]+>/g, ''));
         return `<h2 id="s${toc.length}">${inner}</h2>\n`;
@@ -146,7 +171,7 @@ function markdownPage({ src, out, description, lead }) {
   });
   const toc = [];
   const content = marked.parse(text.slice(m[0].length));
-  const tocHtml = toc.length > 2 ? `\n  <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol>${toc.map((t, i) => `<li><a href="#s${i + 1}">${t}</a></li>`).join('')}</ol></nav>` : '';
+  const tocHtml = showToc && toc.length > 2 ? `\n  <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol>${toc.map((t, i) => `<li><a href="#s${i + 1}">${t}</a></li>`).join('')}</ol></nav>` : '';
   const body = `<header class="hero">
   <h1>${esc(title)}</h1>
   <p class="page-lead">${esc(lead)} ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>${tocHtml}
@@ -298,16 +323,17 @@ function questionsHtml() {
   if (ids !== primers) throw new Error(`${QUESTIONS}: list every subject that has a primer, once`);
 
   const text = (s) => s.replace(/(\d) /g, '$1&nbsp;'); // no line break between a number and its unit
+  const labs = subjects.filter(hasLab).length;
+  const rest = subjects.length - labs;
   const row = (s) => {
     const primer = `systems/${s.id}/docs/primer/index.html`;
     const minutes = `約 ${readingMinutes(read(primer))} 分`;
-    const end = hasLab(s) ? `<b>動かせる</b><a class="min" href="${primer}">資料 ${minutes}</a>` : `<span class="min">${minutes}</span>`;
+    const end = hasLab(s) ? `${rest ? '<b>動かせる</b>' : ''}<a class="min" href="${primer}">資料 ${minutes}</a>` : `<span class="min">${minutes}</span>`;
     return `<li data-subject="${s.id}"><a class="t" href="${hasLab(s) ? lab(s.id) : primer}">${text(question(s.id))}</a><p><strong>${esc(s.name)}</strong><span>${esc(s.genre)}</span>${end}</p></li>`;
   };
-  const labs = subjects.filter(hasLab).length;
   return `
     <h2>${subjects.length} の問い</h2>
-    <p class="small">${text(`「動かせる」と書いた ${labs} 問は、自分で壊して確かめられます。ほかの ${subjects.length - labs} 問は、図解の資料を読めます。`)}</p>
+    <p class="small">${rest ? text(`「動かせる」と書いた ${labs} 問は、自分で壊して確かめられます。ほかの ${rest} 問は、図解の資料を読めます。`) : 'どの問いも、起こる順番を自分で選んで壊せます。図解で読むなら、「資料」からどうぞ。'}</p>
     <div class="cols">
 ${groups.map((g) => `      <div>
         <h3>${esc(g.title)}</h3>
@@ -342,13 +368,26 @@ function fill(file, blocks) {
   return html;
 }
 
-// Every page that can be played leads to the next one, in the order of the top page.
+// The kinds of breaking orders that can be tried on each lab page: { slack: [{ n: '5', title: '…' }, …], … }
+function kindsToTry() {
+  const kinds = {};
+  for (const part of read('docs/breaking.md').split(/^### /m).slice(1)) {
+    const [, n, title] = part.match(/^(\d+)\. (.+)/);
+    const [line = ''] = part.match(/^\*\*試す\*\*：.*$/m) ?? [];
+    for (const [, id] of line.matchAll(/systems\/([^/]+)\/lab\//g)) (kinds[id] ??= []).push({ n, title });
+  }
+  return kinds;
+}
+
+// Every page that can be played leads to the next one, in the order of the top page, and to other subjects that break in the same way.
 function labPages() {
+  const kinds = kindsToTry();
   const labs = JSON.parse(read(QUESTIONS)).flatMap((g) => g.subjects).filter(hasLab);
   return labs.map((s, i) => {
     const next = labs[(i + 1) % labs.length];
     return [lab(s.id), fill(lab(s.id), { next: `
-      <li>次の問い：<a href="../../${next.id}/lab/index.html">${question(next.id)}</a>（${esc(next.name)}）</li>
+      <li>次の問い：<a href="../../${next.id}/lab/index.html">${question(next.id)}</a>（${esc(next.name)}）</li>${kinds[s.id] ? `
+      <li>ほかの題材の、同じ壊れ方：${kinds[s.id].map((k) => `<a href="../../../docs/breaking/index.html#k${k.n}">${esc(k.title)}</a>`).join('、')}</li>` : ''}
       ` })];
   });
 }

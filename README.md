@@ -4,7 +4,7 @@
 
 > 非公式の思考実験です。各サービスの名前は題材を示すためにだけ使っており、各サービスの運営会社とは関係ありません。公開されている情報をもとに「作り直すなら」を考えたもので、本家の実際の作りとは異なります。
 
-**はじめての方へ**：[Slack のページ](https://shoito.github.io/rebuilds/systems/slack/lab/)か [Stripe のページ](https://shoito.github.io/rebuilds/systems/stripe/lab/)で、設計を自分の手で壊してみると入りやすい（各 5 分）。ほかの題材は、[公開サイト](https://shoito.github.io/rebuilds/)の問いの一覧から、図解の資料を読める。
+**はじめての方へ**：[Slack のページ](https://shoito.github.io/rebuilds/systems/slack/lab/)か [Stripe のページ](https://shoito.github.io/rebuilds/systems/stripe/lab/)で、設計を自分の手で壊してみると入りやすい（各 5 分）。30 の題材のどれにも同じようなページがあり、[公開サイト](https://shoito.github.io/rebuilds/)の問いの一覧から選べる。
 
 実際の開発は、題材ごとの開発リポジトリで行う（[ADR-0005](docs/decisions/0005-design-record-repository.md)）。
 
@@ -20,6 +20,7 @@
 - 人の判断を待っているもの（承認待ちの ADR、PM・法務の判断待ち、文書の食い違い）：[docs/open-decisions.md](docs/open-decisions.md)
 - AI エージェントを主な作り手にする設計の、題材をまたいだまとめ：[docs/agents.md](docs/agents.md)（任せないこと、誤りを止める仕組み、確認ループと eval、技術の選定）
 - テーマ別の索引と読む順の道筋：[docs/patterns.md](docs/patterns.md)（台帳、ステートマシン、ファンアウト、同期など、どの題材から読むか）
+- 約束が破れる順番の型：[docs/breaking.md](docs/breaking.md)（30 の題材で見つけた穴を 18 の型に分け、例、直し方、試せるページを付けた一覧）
 
 ## 題材
 
@@ -71,6 +72,7 @@
 │   ├── process.md             # 開発プロセス（方法論）の定義
 │   ├── patterns.md            # 題材をまたぐパターンの索引と読む順
 │   ├── agents.md              # AI エージェントの観点の、題材をまたいだまとめ
+│   ├── breaking.md            # 約束が破れる順番の型と、直し方
 │   ├── open-decisions.md      # 保留中の判断と食い違いの一覧
 │   ├── project-management.md  # GitHub での回し方
 │   ├── templates/             # 各成果物のテンプレート
@@ -79,7 +81,7 @@
 │   └── decisions/             # リポジトリ共通の ADR
 └── systems/<name>/            # 題材ごとの設計
     ├── AGENTS.md              # 題材固有のルール
-    ├── lab/                   # 芯の問いを確かめる小さなモデルと、読む人が壊せるページ（ADR-0012。あるのは一部の題材）
+    ├── lab/                   # 芯の問いを確かめる小さなモデルと、読む人が壊せるページ（ADR-0012）
     └── docs/
         ├── intent.md          # なぜ・何を作るか（PM）
         ├── architecture/      # 全体像と領域ごとの設計（Dev）

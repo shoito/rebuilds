@@ -5,6 +5,7 @@
 - 「最初に読む」は、そのテーマが題材の主な論点になっていて、いちばん詳しく書いてある題材。
 - 「資料」は前提知識の資料（GitHub Pages）の節、「ADR」は設計の決定。
 - どの題材にも共通する土台（RLS、UUIDv7、outbox、冪等、フラグ）は、先に [共通の前提知識](https://shoito.github.io/rebuilds/docs/primer/index.html) を読む。
+- 設計がどんな順番で壊れるかは、[壊れる順番の型](breaking.md) にまとめた。
 
 ## 読む順の道筋
 
@@ -232,6 +233,8 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | X・YouTube | 措置のモデル、スパムとボット、年齢と子ども | [X ADR-0038](../systems/x/docs/decisions/0038-moderation-action-model.md)・[X ADR-0040](../systems/x/docs/decisions/0040-spam-and-bot-defense.md)・[YouTube ADR-0052](../systems/youtube/docs/decisions/0052-moderation-actions-age-kids-and-promotion.md) |
 | メルカリ・Airbnb | T&S の段と ML の境界 | [メルカリ ADR-0009](../systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md)・[Airbnb ADR-0009](../systems/airbnb/docs/decisions/0009-trust-and-safety-and-ml-boundary.md) |
 | Stripe | 不正の規則のエンジン | [ADR-0021](../systems/stripe/docs/decisions/0021-fraud-rules-engine.md) |
+| Datadog・Zoom・Slack・Auth0 | 止める理由を 1 件ずつ持ち、状態を求める | [Datadog の解約](../systems/datadog/docs/architecture/security.md)（5.3 節）・[Zoom のアカウント](../systems/zoom/docs/architecture/accounts-and-admin.md)（3.4 節）・[Slack の表](../systems/slack/docs/architecture/data-model/identity.md)（`workspaces`・`operator_stops`）・[Auth0 のテナント](../systems/auth0/docs/architecture/tenants-and-applications.md)（3.4 節） |
+| Coinbase・メルカリ・App Store・Gmail | 乗っ取られたアカウントを止め、本人に返す順番 | [Coinbase の口座](../systems/coinbase/docs/architecture/kyc-and-accounts.md)（5.4 節）・[メルカリの端末](../systems/mercari/docs/architecture/accounts-and-devices.md)（7.3 節）・[App Store のサインイン](../systems/app-store/docs/architecture/accounts-and-sign-in.md)（6.4 節）・[Gmail の安全](../systems/gmail/docs/architecture/accounts-and-security.md)（7 節） |
 | Dropbox・GitHub | 共有のリンクの乱用、信用しない内容の隔離 | [Dropbox ADR-0028](../systems/dropbox/docs/decisions/0028-shared-link-abuse-controls.md)・[GitHub ADR-0013](../systems/github/docs/decisions/0013-untrusted-content-domain-isolation.md) |
 | VS Code | 他人の拡張の公開前の検査、待ち時間、公開の後の停止 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md)・[ADR-0064](../systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md) |
 | App Store | 公開した後の停止の段と戻し、必ず人が決める却下 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#stop-levels)・[ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md) |
