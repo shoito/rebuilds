@@ -98,7 +98,9 @@ ADR-0051。
 
 ### 5.3 判定のキャッシュ
 
-- 主体（所属またはキー）の「権限の集合」と「制限の述語」（6 節）を、`authz_version`（組織ごとの数。役割・所属・データセット・チームの変更で 1 上げる）と組で Valkey に持つ。要求ごとに `authz_version` を Valkey から読み、合わなければ Aurora から作り直す。
+- 主体（所属またはキー）の「権限の集合」と「制限の述語」（6 節）を、`authz_version`（組織ごとの数。役割・所属・データセット・チームの変更で 1 上げる）と組で Valkey に持つ。要求ごとに、今の `authz_version` と比べ、合わなければ Aurora から作り直す。
+- **「今の `authz_version`」も写しなので、60 秒より古いものを使わない。** 結果のキャッシュの世代と一緒に、読んだ時刻を付けて Valkey（`tver:<tenant_id>`）に置く。期限は、Valkey に書いた時ではなく、Aurora の writer から読んだ時から 60 秒とする（[otlp-and-api-keys.md](otlp-and-api-keys.md) の 7.3 節の `ik:` と同じ）。変更した側は、確定の後にこの鍵を消す。消し損ねても（`api` の停止、Valkey の主の交代）、60 秒で切れる。
+- **作り直すときは、番号を先に読み、権限と述語を後で読む**（どちらも writer から）。逆にすると、変更の前の権限に、変更の後の番号が付き、10 分使われる。
 - Valkey に届かないときは Aurora から作る（遅くなるが誤らない）。キャッシュの失いで権限を広げない。
 
 ## 6. データのアクセスの制限
@@ -373,6 +375,7 @@ sequenceDiagram
 | MSK の `audit` トピック | 監査の事象（`tenant_id`、種類、主体、対象の ID、数） | 8 |
 | S3 `<cell>/<tenant_id>/logs/audit-<日数>/...` | `audit` の索引のセグメント | 8.2 |
 | Valkey `authz:<tenant_id>:<principal>` | 権限の集合と述語、`authz_version` | 5.3 |
+| Valkey `tver:<tenant_id>` | 今の `authz_version` と `query_cache_generation` の写し、読んだ時刻（60 秒） | 5.3 |
 
 ## 出典
 

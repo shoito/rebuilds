@@ -74,7 +74,7 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | --- | --- | --- | --- | --- | --- |
 | `pc:{post_id}` | ハッシュ | 最後の更新から 30 日 | `like`・`repost`・`reply`・`quote`・`bookmark`・`view`、`l0`〜`l7`（`sub` ごとの最後の連番）、`s0`〜`s7`（リージョンつきのシャードの ID）、`t`（最後の更新、ミリ秒） | `cnt_apply`・`cnt_set`・`HINCRBY`（閲覧だけ） | [ADR-0023](../../decisions/0023-counter-aggregation-and-reconciliation.md)（TTL はこの文書） |
 | `uc:{user_id}` | ハッシュ | 同上 | `followers`・`following`・`posts`、`l0`〜`l7`・`s0`〜`s7`・`t` | 同上 | 同上 |
-| `pcd:{aggregator_id}` | Set | なし | 書き戻しの対象（変わった投稿・利用者の ID。`p:` か `u:` の前置き） | `counter-aggregator` | [engagement-and-counters.md](../engagement-and-counters.md) の 4.3 節 |
+| `pcd:{aggregator_id}`・`pcd:{aggregator_id}:work` | Set | なし | 書き戻しの対象（変わった投稿・利用者の ID。`p:` か `u:` の前置き）。`work` は、今書いている分 | `counter-aggregator` | [engagement-and-counters.md](../engagement-and-counters.md) の 4.3 節 |
 
 - `vk-counters` は数と連番だけを持つ。シャードの読み終わりの位置は Aurora の `stream_checkpoints`（[design-log.md](../design-log.md) の「2026-10-04：統合」）。
 - `pc:` がない投稿の読み出しは `post_counters` から入れる（連番を含む）。

@@ -35,7 +35,7 @@
 | `{<shop_id>}:clc:<email_hmac>` | HASH（コードのハッシュ、試みの数） | 10 分 | 買い手のログインの 1 回だけのコード | `storefront-renderer` | この文書（D-11） |
 | `{<shop_id>}:clc:rl:<email_hmac>`・`{<shop_id>}:clc:rl:ip:<ip_hash>` | 時刻の窓の数 | 1 時間 | コードの送信の上限（メール 5、IP 50） | 同上 | 同上 |
 | `{<shop_id>}:staffenter:<account_id>` | 文字列 | 60 秒 | 入場の判定の写し（所属・状態） | `admin-api` | [ADR-0063](../../decisions/0063-staff-identity-2fa-sso-and-collaborators.md)（名前はこの文書） |
-| `{<shop_id>}:inv:events:<inventory_item_id>` | 文字列（SET NX） | 1 秒 | `inventory_levels/update` の 1 品目 1 秒 1 回のまとめ | `workers` | [webhooks.md](../webhooks.md) の 4.1 節（名前はこの文書） |
+| `{<shop_id>}:inv:events:<inventory_item_id>:<location_id>` | 文字列（SET NX） | 1 秒 | `inventory_levels/update` のまとめの印（1 拠点の 1 品目につき 1 秒 1 回） | `workers` | [webhooks.md](../webhooks.md) の 4.1 節（名前はこの文書） |
 | `sys:inv:rebalance:<pod_id>` | リスト（`shop_id`・品目・拠点の組） | — | 枠の直しの依頼（失っても次の 0 で再び出る） | `checkout` → `inventory-rebalancer` | [ADR-0021](../../decisions/0021-inventory-slot-probing-and-rebalance.md) |
 | `sys:relay:wake` | pub/sub | — | outbox に行が入った合図（失っても `relay` は 1 秒ごとに読む） | 各サービス → `relay` | この文書 |
 

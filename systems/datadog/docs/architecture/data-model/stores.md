@@ -208,7 +208,8 @@ UsageReport {
 | `wm:{tenant_id}:{signal}` | 文字列 | 水位 `F` | 60 秒 | [query-and-cache.md](query-and-cache.md) の 5 節 |
 | `evaluated_through:{tenant_id}:{monitor_id}` | 文字列 | 評価の済んだ時刻 | 1 時間 | [monitors-and-notifications.md](monitors-and-notifications.md) の 4.2 節 |
 | `authz:{tenant_id}:{principal}` | ハッシュ | 権限の集合と述語、`authz_version` | 10 分 | [query-and-cache.md](query-and-cache.md) の 4 節 |
-| `qc:…`・`qgen:{tenant_id}`・`dash:…`・`open:…` | 文字列 | クエリの結果、世代、ダッシュボード | 4 節 | 同上 |
+| `tver:{tenant_id}` | ハッシュ | 今の `authz_version` と `query_cache_generation` の写し、`fetched_at` | `fetched_at` から 60 秒 | 同上 |
+| `qc:…`・`dash:…`・`open:…` | 文字列 | クエリの結果、ダッシュボード | 4 節 | 同上 |
 
 ## 4. SNS・SQS
 

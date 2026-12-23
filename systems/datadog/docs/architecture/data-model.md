@@ -181,8 +181,8 @@ CREATE POLICY tenant_scope ON <t>
 | 書く側の番号 | `maint.format_versions` | 読む側が全セルに行き渡ってから、計画作業で上げる | [ADR-0066](../decisions/0066-format-versioning-and-compatibility-windows.md) |
 | `pipeline_config_version`・`scrub_rules_version` | `pipeline_config_versions`、`logs` の各ログ | 変更のたびに上げる | [ADR-0030](../decisions/0030-log-pipeline-execution-model.md) |
 | `downtime_set_version` | `downtime_set_versions`、遷移の記録 | 変更のたびに上げる | [ADR-0043](../decisions/0043-downtimes-as-evaluation-input.md) |
-| `authz_version` | `tenants` | 役割・所属・データセット・チームの変更で上げる | [ADR-0051](../decisions/0051-roles-permissions-and-data-access-restrictions.md) |
-| `query_cache_generation` | `tenants`、Valkey `qgen:` | 削除の請求・保持・タグの選択・制限の定義の変更で上げる | [ADR-0026](../decisions/0026-query-cache-and-admission.md) |
+| `authz_version` | `tenants`、Valkey `tver:`（60 秒） | 役割・所属・データセット・チームの変更で上げる | [ADR-0051](../decisions/0051-roles-permissions-and-data-access-restrictions.md) |
+| `query_cache_generation` | `tenants`、Valkey `tver:`（60 秒） | 削除の請求・保持・タグの選択・制限の定義の変更で上げる | [ADR-0026](../decisions/0026-query-cache-and-admission.md) |
 | `tombstone_gen` | カタログ、墓標のファイルの名前 | 墓標を書くたびに上げる（累積） | [ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md) |
 | `epoch` | 貸し出し、`LimitUpdate`、`cardinality_limits` | 持ち主・上限が変わるたびに上げる。古い `epoch` を拒む | [ADR-0017](../decisions/0017-cardinality-admission-via-control-records.md)、[ADR-0020](../decisions/0020-block-flush-commit-and-replay.md) |
 
