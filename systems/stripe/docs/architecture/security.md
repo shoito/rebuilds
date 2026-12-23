@@ -167,6 +167,7 @@ CDE は [ADR-0020](../decisions/0020-cde-access-model.md)、CDE の外は [ADR-0
 ## 5. 暗号化と鍵の管理
 
 - **本体**：Slack の ADR-0017 と同じ方式にする。転送中はすべて TLS（内部も）、保存時はデータの種類ごとの KMS の CMK（`db`、`queue`、`files`、`audit`、`backup`、`secrets`、`logs`）。加えて、本人確認の書類の `kyc`、Webhook の署名の秘密の `webhook-secrets`（[events-and-webhooks.md](events-and-webhooks.md) の 7.3 節）、銀行の口座番号・名義の列の暗号化の `bank-accounts`（入金先と返金先の口座。2026-09-28 に追加。[data-model.md](data-model.md) の 3.10 節）を分ける。
+- `client_secret` を計算する HMAC の鍵 `client-secret` は、環境ごとに作り、Secrets Manager に置く（大阪にもレプリカ。[api.md](api.md) の 3.4 節）。
 - **CDE**：`cde-pan`（DEK を包む）、`cde-fp`（指紋の HMAC）、`cde-sad`（CVC の一時保管）と、CDE のストレージの鍵。役割ごとに使える操作を分ける（ADR-0019、[card-vault.md](card-vault.md) の 4・5 節）。
 - DR のため、`db`・`backup`・`secrets`・`cde-pan`・`cde-sad` はマルチリージョンキー（東京と大阪）にする。
 - 自動のローテーションは年 1 回（KMS の既定）。HMAC 鍵は手動（[card-vault.md](card-vault.md) の 5 節）。

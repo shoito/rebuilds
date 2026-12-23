@@ -52,6 +52,7 @@
 - **例外は、作成と確定を 1 回で送る PaymentIntent と、返金。** `Idempotency-Key` があれば、アカウント・環境・種類（PaymentIntent か返金か）・キーの SHA-256 から ID を決める（UUIDv8。[RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) の 5.8 節）。計画外のリージョンの切り替えで記録を失っても、再送が同じ ID と同じ参照番号になり、二重の請求と二重の返金を防げる（[ADR-0030](../decisions/0030-payments-disaster-recovery.md)）。その ID の行がもうあるときは、次のようにする。
   - 作成から 24 時間以内なら、同じ要求の再送とみなし、続きから進める（[api.md](api.md) の 7.3 節）。
   - それより古ければ、保存の切れたキーの使い回しなので、ふつうの UUIDv7 を使う。
+- **Charge の ID も例外で、いつも PaymentIntent の ID と試行の番号（`attempt_no`）から決める**（同じ UUIDv8）。アクワイアラへ送る参照番号と材料が同じなので、記録を失っても、照会の答えから同じ ID で作り直せる（[infrastructure.md](infrastructure.md) の 5.4 節）。
 - API の ID は `<接頭辞>_<UUID の base62、22 文字>`。接頭辞はテーブルから決まる。接頭辞が違う ID は、DB を引かずに 404 を返す。
 - **`created_at` は ID の時刻と同じ値にする。** 挿入のトリガー `set_created_at_from_id()` が `uuid_extract_timestamp(id)` を入れる。時刻を持たない ID（上の例外）では、渡された時刻か、なければ挿入の時刻を入れる。ID だけから日ごと・月ごとのパーティションを絞れる。例外は `ledger_postings`（仕訳と同じ `created_at`。[data-model/ledger.md](data-model/ledger.md)）と `settlement_lines`（ファイルの取り込みの時刻。[data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md)）。
 - オブジェクトの接頭辞は本家に合わせる（秘密ではないため。[design-log.md](design-log.md) の決定）。キー・秘密の接頭辞だけを `<brand>_` 付きにする（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
@@ -75,7 +76,7 @@
 | --- | --- |
 | `<brand>_{pk\|sk\|rk}_{live\|test}_{本体}` | API キー（[auth-and-keys.md](auth-and-keys.md) の 5.2 節） |
 | `<brand>_whsec_{32 バイト}` | Webhook の署名の秘密 |
-| `pi_..._secret_...`、`cs_..._secret_...`、`seti_..._secret_...` | `client_secret`（DB にはハッシュだけ） |
+| `pi_..._secret_...`、`cs_..._secret_...`、`seti_..._secret_...` | `client_secret`（ID から計算する。DB に置かない。[api.md](api.md) の 3.4 節） |
 | `vc_` ＋ 128 bit | Vault の `card_ref`。**CDE の外に出さない** |
 
 - 公開しない内部の行（仕訳、口座、照合など）は接頭辞を持たない。ログと画面には UUID をそのまま出す。
@@ -186,7 +187,7 @@ RLS を掛けない（テナントの外の）テーブルは次だけ。**こ�
 | サンドボックスの API キーの秘密（`api_keys.secret_ciphertext`） | 列の暗号化 | `secrets` |
 | 銀行の口座番号・名義（`bank_accounts`、`refund_bank_details`） | 列の暗号化。検索は下 4 桁と HMAC で行う | `bank-accounts`（2026-09-28 に追加） |
 | 本番の API キーの秘密 | SHA-256 のハッシュだけ（復号できる形で持たない） | — |
-| `client_secret` | SHA-256 のハッシュだけ | — |
+| `client_secret` | DB に置かない。ID から HMAC で計算する（[api.md](api.md) の 3.4 節） | `client-secret`（Secrets Manager。大阪にもレプリカ） |
 | PAN（Vault DB） | AWS Encryption SDK でエンベロープ暗号化（AES-256-GCM） | `cde-pan`（[ADR-0019](../decisions/0019-vault-encryption-and-key-hierarchy.md)） |
 | CVC（CDE の ElastiCache） | 列の暗号化、TTL 30 分 | `cde-sad` |
 | 指紋 | KMS の HMAC | `cde-fp` |

@@ -232,7 +232,7 @@ success_url へ戻す ／ 加盟店のサーバーには checkout.session.comple
 
 | テーブル | 主な列 | 備考 |
 | --- | --- | --- |
-| `checkout_sessions` | `account_id`、`id`、`mode`、`ui_mode`、`status`、`payment_status`、`payment_intent_id`、`setup_intent_id`、`customer_id`、`line_items`、`amount_total`、`currency`、`locale`、`success_url`、`cancel_url`、`return_url`、`expires_at`、`client_secret_hash` | RLS。期限切れはジョブで `expired` にし（PaymentIntent を取り消せたときだけ。3.1 節）、`checkout.session.expired` を出す |
+| `checkout_sessions` | `account_id`、`id`、`mode`、`ui_mode`、`status`、`payment_status`、`payment_intent_id`、`setup_intent_id`、`customer_id`、`line_items`、`amount_total`、`currency`、`locale`、`success_url`、`cancel_url`、`return_url`、`expires_at` | RLS。期限切れはジョブで `expired` にし（PaymentIntent を取り消せたときだけ。3.1 節）、`checkout.session.expired` を出す |
 | `checkout_branding` | `account_id`、`logo_file_id`、`icon_file_id`、`brand_color`、`accent_color`、`font`、`shape` | 環境ごと |
 | `konbini_vouchers` | `account_id`、`payment_intent_id`、`voucher_token_hash`、`confirmation_number`、`store_codes`、`expires_at`、`status` | 払込票のページの ID と、店舗ごとの支払い番号（この表に置く） |
 

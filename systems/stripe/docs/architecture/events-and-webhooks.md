@@ -82,6 +82,7 @@ flowchart TB
 - `events` の行には、その時点のリソースの **正規形**（内部の最新の型）と `previous_attributes` と `api_version` を入れる。バージョンごとの描画は保存しない（ADR-0026）。
 - Event の生成は冪等にする。同じ内部の操作 ID（[ADR-0004](../decisions/0004-idempotency.md) の内部の層）から 2 つの Event を作らない。主に遷移関数の冪等（同じ結果への遷移は何もしない）で守り、DB では日ごとのパーティションの中で `(account_id, idempotency_source, created_on)` を一意にする（パーティションをまたぐ一意は張れないため。[data-model/events-and-webhooks.md](data-model/events-and-webhooks.md) の 2.2 節）。本家は「まれに 2 つの Event が別々に作られる」ことがあるとしている（[重複するイベントを処理する](https://docs.stripe.com/webhooks#handle-duplicate-events)）。本システムは作らない設計にするが、加盟店向けの案内は本家と同じにする（9 節）。
 - Event を出さない遷移もある。カードのオーソリやキャプチャを送り始めて `processing` になるときは出さず、結果が分からなくなったときに `payment_intent.processing` を出す（[payments.md](payments.md) の 13 節）。
+- 計画外のリージョンの切り替えの後に作り直した決済の Event は、`metadata` などの中身が埋まるまで出さない（[infrastructure.md](infrastructure.md) の 5.4 節）。
 
 ### 3.3 MVP で出す種類
 

@@ -465,7 +465,7 @@ sequenceDiagram
 | 拒否 | `requires_payment_method` にする |
 | 取り消し済み | `requires_capture` だったなら `canceled`、ほかは `requires_payment_method` にする |
 | オーソリだけで、大阪の行にもその試行がある | 7.4 節の 2 と同じに反映する。行がもう `requires_capture` なら、そのまま |
-| オーソリだけで、大阪の行にその試行がない | キャプチャの要求なら、その試行を作って進める。ほかの要求なら、取り消してから、次の番号で受ける。照会の答えからは、どのカードの承認かが分からないためである。要求がなければ（ジョブのとき）、照合済みとせず、手作業の確認の一覧に残す。加盟店に成功と伝えた後かもしれない（[infrastructure.md](infrastructure.md) の 5.4 節） |
+| オーソリだけで、大阪の行にその試行がない | キャプチャの要求なら、その試行を作って進める。ほかの要求なら、取り消してから、次の番号で受ける。照会の答えからは、どのカードの承認かが分からないためである。作る試行のカードは、分からないままにする（[infrastructure.md](infrastructure.md) の 5.4 節の `missing_details`）。要求がなければ（ジョブのとき）、照合済みとせず、手作業の確認の一覧に残す。加盟店に成功と伝えた後かもしれない（[infrastructure.md](infrastructure.md) の 5.4 節） |
 | 見つからない | 合わせるものはない。`sent`・`unknown` の試行があれば、7.4 節の 3 に進む |
 
 - 照会できないときと、切り替えから `inquiry_consistency_window` がたっていないときは、503 と `<Brand>-Should-Retry: true` を返す。照会の間に行が変わっていたら、答えを捨てて聞き直す。古い答えを書くと、キャプチャ済みの決済を `requires_capture` に戻してしまう。

@@ -32,7 +32,7 @@ erDiagram
         bigint amount_capturable
         bigint amount_received
         bigint amount_funded "bank transfer"
-        text client_secret_hash
+        text missing_details "after an unplanned failover"
     }
     charges {
         uuid account_id PK, FK
@@ -141,12 +141,12 @@ erDiagram
 | `amount_capturable` | `bigint` | NOT NULL | `0` | オーソリの承認（`manual`）で入れ、キャプチャの受理・取り消しで 0 にする。キャプチャを送っている間は変えない |
 | `amount_received` | `bigint` | NOT NULL | `0` | |
 | `amount_funded` | `bigint` | NOT NULL | `0` | 銀行振込で現金残高から充てた額。`amount_remaining = amount - amount_funded` |
-| `client_secret_hash` | `bytea` | NOT NULL | — | `client_secret` の秘密の部分の SHA-256 |
 | `next_action` | `jsonb` | NULL | — | `use_<brand>_sdk`・`redirect_to_url`・`konbini_display_details`・`display_bank_transfer_instructions` |
 | `last_payment_error` | `jsonb` | NULL | — | `code`・`decline_code`・`message`・`payment_method` |
 | `cancellation_reason` | `text` | NULL | — | 本家の値 |
 | `canceled_at` | `timestamptz` | NULL | — | |
 | `processing_since` | `timestamptz` | NULL | — | `processing` に入った時刻。24 時間の監視 |
+| `missing_details` | `text[]` | NULL | — | 計画外のリージョンの切り替えの後に照会だけで作り直し、まだ分からない項目の名前（`metadata`・`customer` など）。埋めたものから外し、なくなれば `NULL`（[infrastructure.md](../infrastructure.md) の 5.4 節） |
 | `acquirer_checked_at` | `timestamptz` | NULL | — | 計画外のリージョンの切り替えの後に、アクワイアラと照合した時刻。`ops.last_failover_at` より前か `NULL` なら、変える前に照合する（[payments.md](../payments.md) の 7.7 節） |
 | `description` | `text` | NULL | — | |
 | `statement_descriptor` | `text` | NULL | — | |
@@ -171,10 +171,11 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `account_id` | `uuid` | NOT NULL | — | |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | `ch_` |
+| `id` | `uuid` | NOT NULL | — | `ch_`。PaymentIntent の ID と `attempt_no` から決める（[data-model.md](../data-model.md) の 3.1 節） |
 | `payment_intent_id` | `uuid` | NOT NULL | — | |
 | `attempt_no` | `smallint` | NOT NULL | — | PaymentIntent の中の試行の番号（1 から）。参照番号に入れる |
-| `payment_method_id` | `uuid` | NOT NULL | — | |
+| `payment_method_id` | `uuid` | NULL | — | `NULL` は、`missing_details` に `payment_method` があるときだけ |
+| `missing_details` | `text[]` | NULL | — | `payment_intents` と同じ。`payment_method`・`payment_method_details`・`billing_details`・`client_ip` など |
 | `amount` | `bigint` | NOT NULL | — | オーソリを求めた額 |
 | `currency` | `text` | NOT NULL | — | |
 | `internal_status` | `text` | NOT NULL | `'pending_send'` | `pending_send`・`sent`・`unknown`・`failed_before_send`・`authorized`・`declined`・`reversed`・`captured`・`partially_refunded`・`refunded`（[payments.md](../payments.md) の 7.2 節） |
@@ -208,8 +209,8 @@ erDiagram
 - 部分一意索引（二重オーソリの防止。[data-model.md](../data-model.md) の 5 節）：
   - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('authorized','captured','partially_refunded','refunded') AND void_requested_at IS NULL` — 取り消しを始めた試行は数えない。数えると、その受理を待つ間に承認された別のカードの結果を書けない（[payments.md](../payments.md) の 3.2 節）
   - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('pending_send','sent','unknown')`
-- 索引：`(account_id, payment_intent_id, id DESC)` — PaymentIntent の試行の一覧。`(connector, acquirer_txn_id)` — 通知の特定（`resolve_by_acquirer_txn`）。`(capture_before) WHERE internal_status = 'authorized'` — オーソリの失効（`sweeper`）。`(updated_at) WHERE internal_status = 'unknown'` — 回復のジョブ。`(updated_at) WHERE internal_status IN ('pending_send','sent')` — 途中で止まった試行。`(updated_at) WHERE internal_status = 'authorized' AND (capture_requested_at IS NOT NULL OR void_requested_at IS NOT NULL)` — 終わらないキャプチャと取り消し（どちらも `sweeper`）。
-- CHECK：`amount > 0`、`amount_captured <= amount`、`amount_refunded <= amount_captured`、`amount_to_capture BETWEEN 1 AND amount`、`(capture_requested_at IS NULL) = (amount_to_capture IS NULL)`、`capture_requested_at IS NULL OR void_requested_at IS NULL`、`internal_status IN (...)`。`captured_at` は `NULL` 以外への上書きをトリガーで拒否する。
+- 索引：PaymentIntent の試行の一覧は、上の UK を番号の逆順に読む（ID は作成の順に並ばない）。`(connector, acquirer_txn_id)` — 通知の特定（`resolve_by_acquirer_txn`）。`(capture_before) WHERE internal_status = 'authorized'` — オーソリの失効（`sweeper`）。`(updated_at) WHERE internal_status = 'unknown'` — 回復のジョブ。`(updated_at) WHERE internal_status IN ('pending_send','sent')` — 途中で止まった試行。`(updated_at) WHERE internal_status = 'authorized' AND (capture_requested_at IS NOT NULL OR void_requested_at IS NOT NULL)` — 終わらないキャプチャと取り消し（どちらも `sweeper`）。
+- CHECK：`amount > 0`、`amount_captured <= amount`、`amount_refunded <= amount_captured`、`amount_to_capture BETWEEN 1 AND amount`、`(capture_requested_at IS NULL) = (amount_to_capture IS NULL)`、`capture_requested_at IS NULL OR void_requested_at IS NULL`、`internal_status IN (...)`、`payment_method_id IS NOT NULL OR 'payment_method' = ANY(missing_details)`。`captured_at` は `NULL` 以外への上書きをトリガーで拒否する。
 - 保持：7 年。その後は `billing_details`・`client_ip` を除く。
 - S1 の量：1 日 約 1,000 万行（確定＋再試行）。
 
@@ -261,7 +262,6 @@ erDiagram
 | `payment_method_id` | `uuid` | NULL | — | |
 | `payment_method_types` | `text[]` | NOT NULL | `'{card}'` | MVP は `card` だけ |
 | `latest_attempt_id` | `uuid` | NULL | — | → `setup_attempts` |
-| `client_secret_hash` | `bytea` | NOT NULL | — | |
 | `next_action` | `jsonb` | NULL | — | |
 | `last_setup_error` | `jsonb` | NULL | — | |
 | `cancellation_reason` | `text` | NULL | — | `abandoned`・`requested_by_customer`・`duplicate` |
