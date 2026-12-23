@@ -151,7 +151,7 @@ erDiagram
 - 主キー：`(tenant_id, organization_id, user_pk)`（メンバーシップの確認）。
 - 索引：`(tenant_id, user_pk)`（利用者の属する組織の一覧。`post_login_prompt`）。
 - 外部キー：`organizations`・`users` へ `ON DELETE CASCADE`。
-- 削除は、同じトランザクションで outbox に `organization.member_removed` を入れ、Worker が系列を `membership_removed` で失効させる。
+- 削除は、同じトランザクションで outbox に `organization.member_removed` を入れ、Worker が系列を `membership_removed` で失効させる（外した時刻より後に作られた系列は除く。[organizations.md](../organizations.md) の 5.1 節）。
 
 ### organization_roles
 

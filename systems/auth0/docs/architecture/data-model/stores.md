@@ -143,14 +143,14 @@ User-Agent: <Brand>-LogStreams/1.0
 | `tenant.config_changed` | `{ tenant_id, version }` | Valkey の `cfg:changed` |
 | `tenant_hostname.changed` | `{ hostname, tenant_id, version, op: "upsert" | "delete" }` | 全タスク（ホスト名の表の差分） |
 | `jwks.changed` | `{ tenant_id, state_version }` | Worker（`jwks-publish`） |
-| `session.ended` | `{ tenant_id, session_id, sid, reason }` | Worker（Back-Channel Logout、系列の失効） |
+| `session.ended` | `{ tenant_id, session_id, sid, reason }` | Worker（ログのイベント）。系列の失効と Back-Channel Logout の配送の行は、セッションを終えたトランザクションが済ませている |
 | `backchannel_logout.requested` | `{ tenant_id, delivery_id }` | Worker（`backchannel-logout`） |
 | `user.created`・`user.updated` | `{ tenant_id, user_id }` | Worker（`last_login_at` などの遅れた書き込み、ログストリーム） |
-| `user.blocked`・`user.deleted` | `{ tenant_id, user_id }` | Worker（セッション・系列の失効、ログの仮名化） |
+| `user.blocked`・`user.deleted` | `{ tenant_id, user_id }` | Worker（ログストリーム、ログの仮名化）。セッション・系列は、ブロック・削除のトランザクションが終えている |
 | `user.identity_linked`・`user.identity_unlinked` | `{ tenant_id, user_id, secondary_user_id?, connection_id }` | Worker |
 | `user.link_ambiguous` | `{ tenant_id, connection_id }` | 指標だけ |
 | `organization.member_removed` | `{ tenant_id, organization_id, user_pk }` | Worker（系列の失効。E14） |
-| `apple.notification` | `{ tenant_id, connection_id, event_type, identity_id }` | Worker（Apple のサーバー間の通知） |
+| `apple.notification` | `{ tenant_id, connection_id, event_type, identity_id, issued_at }` | Worker（Apple のサーバー間の通知）。`issued_at` は通知の `iat` |
 | `custom_domain.transition` | `{ tenant_id, custom_domain_id, to }` | Worker（`custom-domain`） |
 
 - `user.*` の `user_id` は外に出す値。ログストリームと Back-Channel Logout がそのまま使う。
@@ -162,11 +162,11 @@ User-Agent: <Brand>-LogStreams/1.0
 | --- | --- | --- | --- |
 | `auth-events` | `log_event` | log-ingester | あり（秘密の疑いは捨てる） |
 | `email-auth`・`email-notify` | `email_outbox` の行 | 送信の Worker | あり |
-| `backchannel-logout` | `session.ended`、`backchannel_logout.requested` | Worker（`worker-egress`） | あり |
+| `backchannel-logout` | `backchannel_logout.requested` | Worker（`worker-egress`） | あり |
 | `log-stream-delivery` | `log_stream_notify` の変化の通知 | log-streamer（`worker-egress`） | なし（カーソルで回復） |
 | `jwks-publish` | `jwks.changed` | Worker | あり |
 | `custom-domain` | `custom_domain.transition`、定期の確認 | Worker | あり |
-| `user-events` | `user.*`、`organization.*`、`apple.notification` | Worker | あり |
+| `user-events` | `user.*`、`organization.*`、`apple.notification`、`session.ended` | Worker | あり |
 
 - 本文は outbox の行の ID と `topic` と `payload`。受け手は冪等に作る（同じ事象を 2 回受けてよい）。
 - キューの流量とタスク数は [capacity.md](../capacity.md) の 2.8 節。

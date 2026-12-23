@@ -307,7 +307,7 @@ erDiagram
 | `initiate_login_uri` | `text` | YES | | |
 | `is_first_party` | `boolean` | NO | `true` | |
 | `require_pkce` | `boolean` | NO | `true` | |
-| `refresh_token` | `jsonb` | NO | | `rotation`、`leeway_seconds`（0〜60）、`lifetime_seconds`、`idle_lifetime_seconds`、`binding`（`session`・`independent`）（ADR-0003、ADR-0008、ADR-0029） |
+| `refresh_token` | `jsonb` | NO | | `rotation`、`leeway_seconds`（0〜60。既定 60）、`lifetime_seconds`、`idle_lifetime_seconds`、`binding`（`session`・`independent`）（ADR-0003、ADR-0008、ADR-0029） |
 | `oidc_backchannel_logout` | `jsonb` | YES | | `backchannel_logout_uri` など（ADR-0028） |
 | `client_metadata` | `jsonb` | NO | `'{}'` | 文字列の値だけ。キー 10 件、値 255 文字 |
 | `legacy_token_endpoint_aud` | `boolean` | NO | `false` | `private_key_jwt` の `aud` の互換。GA から 12 か月で列ごと消す |

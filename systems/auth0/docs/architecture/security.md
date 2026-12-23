@@ -166,7 +166,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | SEC-004 | 2.1.1 `code_challenge_method` | SHOULD（S256） | S256 だけを受け、`plain` を拒否する（**追加**）。discovery に `code_challenge_methods_supported: ["S256"]` | authentication-flows | `plain` の要求 |
 | SEC-005 | 4.8 PKCE の格下げ | MUST | 認可の要求に `code_challenge` がないのに、交換で `code_verifier` が来たら拒否 | authentication-flows | 格下げの交換 |
 | SEC-006 | 4.5 認可コードの注入 | MUST | コードは発行したクライアントと `redirect_uri` に結ぶ。PKCE で検証 | authentication-flows | 別のクライアントのコード、別の `redirect_uri` での交換 |
-| SEC-007 | 4.5、RFC 6749 の 4.1.2 コードの再利用 | MUST | 1 回限り・60 秒。2 回目で、そのコードから出したトークンを失効（ADR-0003） | authentication-flows、sessions-and-sso | 2 回目の交換と、その後の先のトークンの使用 |
+| SEC-007 | 4.5、RFC 6749 の 4.1.2 コードの再利用 | MUST | 1 回限り・60 秒。クライアントの認証と PKCE の合う 2 回目で、そのコードから出したトークンを失効（ADR-0003） | authentication-flows、sessions-and-sso | 2 回目の交換と、その後の先のトークンの使用。証明の合わない要求の後も、正規の交換は通ること |
 | SEC-008 | 4.4 mix-up | SHOULD | 認可の応答に `iss`（RFC 9207）。discovery に `authorization_response_iss_parameter_supported: true` | authentication-flows | 応答に `iss` がない・違う |
 | SEC-009 | 2.1.2 暗黙フロー | SHOULD NOT | 提供しない。`response_type=token`・`id_token token` を拒否（[intent.md](../intent.md)） | authentication-flows | `response_type=token` |
 | SEC-010 | 2.2.2、4.14 リフレッシュトークンの保護 | MUST（公開クライアントは送信者の制約かローテーション） | 公開クライアントはローテーションと再利用の検知を必須。機密のクライアントはクライアント認証。DPoP（送信者の制約）は MVP の後 | sessions-and-sso | 使用済みのトークン、別のクライアントのトークン |

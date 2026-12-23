@@ -64,7 +64,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `ses-accounts-and-shared-domain` | SES のアカウント（東京・大阪・予備）、本番の利用の申請、共有の送信ドメインの DKIM・MAIL FROM・DMARC（[ADR-0040](decisions/0040-email-sending-platform.md)） |
 | `edge-and-multitenant-distribution` | edge のアカウント、通常の配信、マルチテナントの配信の雛形、Worker のロールの引き受け（[ADR-0058](decisions/0058-edge-and-custom-domains.md)） |
 | `otp-hmac-helper` | pepper の鍵で HMAC を計算する共通の部品（メールの OTP 用）と、ログの許可リストへの追加 |
-| `osaka-warm-standby-skeleton` | 大阪の Global Database の二次、KMS のレプリカ、最小のタスク、大阪からの合成監視の骨格（[ADR-0060](decisions/0060-disaster-recovery-and-stages.md)） |
+| `osaka-warm-standby-skeleton` | 大阪の Global Database の二次、KMS のレプリカ、最小のタスク、大阪からの合成監視の骨格。セキュリティを強める操作が複製を確かめる部品と、`highest_lsn_written` の確かめ（[ADR-0060](decisions/0060-disaster-recovery-and-stages.md)） |
 
 ### E2 テナント・アプリ・Management API
 
@@ -99,7 +99,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `discovery-and-metadata` | discovery と RFC 8414 のメタデータの生成 |
 | `login-transactions` | `login_transactions` の表、`/authorize` からの作成、handle と `__Host-<brand>_tx` の結び付け、ステートマシンの骨格 |
 | `authorize-endpoint` | `/authorize` のパラメーターの検証、`redirect_uri` の照合、エラーの画面 |
-| `authorization-code-grant` | コードの発行・消費・再利用の検知、PKCE、`iss` の応答 |
+| `authorization-code-grant` | コードの発行・消費・再利用の検知（照合、署名、1 つのトランザクションの順）、PKCE、`iss` の応答 |
 | `client-authentication` | 4 つの方式、秘密の 2 つまでの並行、`private_key_jwt` の `jti` と `aud`（`issuer` だけ。互換のフラグ `legacy_token_endpoint_aud`） |
 | `token-claims-and-lifetimes` | ID トークン・アクセストークンのクレーム（`amr`・`acr`・`auth_time`、`gty`）、有効期間、大きさの上限、`acr_values_supported` |
 | `client-credentials-grant` | M2M、DB に書かない経路 |
@@ -128,7 +128,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `ses-tenant-per-tenant` | SES のテナントの作成と送信の上限 |
 | `ses-results-and-suppression` | 送信の結果（EventBridge）、`email_messages`、抑止 |
 | `signup-verify-first` | verify-first のサインアップ（`signup_code`、「登録済み」のメール）と即時のサインアップの切り替え、ユーザーの作成 |
-| `password-reset` | 再設定（チケット、URL からの除去、セッションとリフレッシュトークンの失効） |
+| `password-reset` | 再設定（チケットと宛先の照合、URL からの除去、セッションとリフレッシュトークンの失効） |
 | `email-verification-link` | 確認のリンク（`GET` の確認の画面と `POST` の確定） |
 | `password-change` | ログイン中のパスワードの変更、メールアドレスの変更と古いアドレスへの通知 |
 | `attack-protection-login-basics` | ログイン・サインアップ・再設定の要求の段 1・3（`enforce` の既定）、ブロックの画面の文言（列挙の防止） |
@@ -152,12 +152,12 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `session-store-and-cookie` | `sessions`、`__Host-<brand>_session`、Valkey のキャッシュ、秘密の作り直し |
 | `session-lifetimes` | 使われない期間・最終の期限・永続の設定と、`last_active_at` の間引き |
 | `sso-decision` | SSO の判定と `session_clients`、`acr`・要素ごとの認証の時刻の記録 |
-| `refresh-token-grant` | ローテーション、猶予、再利用の検知、200 個の上限、スコープの縮小（[data-model/login-and-sessions.md](architecture/data-model/login-and-sessions.md) の 2 節） |
+| `refresh-token-grant` | ローテーション（1 つ先までのトークン）、猶予、再利用の検知、200 個の上限、スコープの縮小（[data-model/login-and-sessions.md](architecture/data-model/login-and-sessions.md) の 2 節） |
 | `refresh-session-binding` | 系列の `binding`、ログアウトでの失効、再利用の検知でのセッションの終了 |
 | `revocation-endpoint` | RFC 7009 |
 | `rp-initiated-logout` | `/oidc/logout`、`/u/logout` の確認の画面、`allowed_logout_urls` の照合（SEC-014） |
 | `backchannel-logout-delivery` | outbox、Worker、Auth の内部の API、再試行、SSRF の検査 |
-| `session-management-api` | セッションの一覧・取り消し・すべての端末からのログアウト |
+| `session-management-api` | セッションの一覧・取り消し・すべての端末からのログアウト（[sessions-and-sso.md](architecture/sessions-and-sso.md) の 5.1 節の関数。ブロック・削除・パスワードの変更も使う） |
 | `block-delete-revocation` | ブロック・削除に伴うセッションとリフレッシュトークンの失効、Back-Channel Logout |
 | `device-authorization-grant` | `/oauth/device/code`、`/activate`、ポーリング、`slow_down` |
 

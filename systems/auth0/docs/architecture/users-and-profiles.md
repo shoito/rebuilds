@@ -127,6 +127,7 @@ CREATE TABLE user_tombstones (
 - データベース接続の ID では、同じ接続の中で一意でなければ 409 を返す。
 - ソーシャル接続の ID のメールアドレスは、Management API では変えられない（IdP の値で上書きされるため。`sync_user_profile` が `on_first_login` のときだけ変えられる）。
 - 変更の前のメールアドレスには、変更の通知を送る（テナントの設定。既定は有効）。乗っ取りの早い発見のため。
+- 前のアドレスへ送った確認・再設定のリンクは、変更の後は使えない（[connections.md](connections.md) の 4.5 節）。
 
 ## 4. メタデータ
 
@@ -286,15 +287,15 @@ stateDiagram-v2
 | 発行済みのアクセストークン | 期限まで有効（JWT。[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md)）。すぐに止めたいテナントには短い有効期間を勧める |
 
 - ブロックと解除は Management API（`PATCH /users/{id}` の `blocked`）で行う。`blocked_by` に理由の種類を残す。
-- ブロックすると、outbox から `user.blocked` を出し、Back-Channel Logout を送る（[sessions-and-sso.md](sessions-and-sso.md)）。
+- `status` の変更、すべてのセッションと系列の終了、Back-Channel Logout の配送の行の作成を、1 つのトランザクションで行う（[sessions-and-sso.md](sessions-and-sso.md) の 5.1 節）。途中のログインと、承認済みでまだトークンを得ていない端末も止まる。outbox の `user.blocked` は、ログとログストリームのために出す。
 
 ### 7.3 削除
 
-- Management API の `DELETE /users/{id}`。[ADR-0055](../decisions/0055-data-retention-and-deletion.md) の手順に、`sub` の再利用の禁止を足す。1 つのトランザクションで次を行う。
-  1. `user_identities`、パスワードの資格情報、MFA の要素、パスキー、リカバリーコード、同意（grants）、ブルートフォースのブロックの行、セッション、リフレッシュトークンの系列を物理削除する。以後、ログインもトークンの更新もできない。
+- Management API の `DELETE /users/{id}`。[ADR-0055](../decisions/0055-data-retention-and-deletion.md) の手順に、`sub` の再利用の禁止を足す。1 つのトランザクションで次を行う。ユーザーの行を最初に取り、セッションと系列は [sessions-and-sso.md](sessions-and-sso.md) の 5.1 節の順で消す。
+  1. `user_identities`、パスワードの資格情報、MFA の要素、パスキー、リカバリーコード、同意（grants）、ブルートフォースのブロックの行、セッション、リフレッシュトークンの系列を物理削除する。以後、ログインもトークンの更新もできない。Back-Channel Logout の配送の行は、セッションを消す前に作る（消した後では、送り先のアプリが分からない）。
   2. `users` の行を墓石にする：`status = deleted`、`deleted_at` を付け、`email`・名前・`picture`・メタデータ・`last_ip` を消す。
   3. `user_tombstones` に `user_id` の HMAC を入れる。
-  4. outbox に `user.deleted`（`user_id` だけ）を入れる。Worker が Back-Channel Logout とログストリームを送る。
+  4. outbox に `user.deleted`（`user_id` だけ）を入れる。Worker がログの仮名化とログストリームを行う。
 - 墓石の行は 30 日後に Worker が物理削除する。`user_tombstones` は消さない（`sub` を再び割り当てないため。個人データは HMAC の値だけ）。
 - 同じメールアドレスでの再登録は、墓石の間も許す（新しい `user_id` になる。ADR-0055）。
 - **認証のログ**：ADR-0055 に従い、非同期のジョブでログの中の個人データ（メールアドレス、名前）を仮名に置き換える。`user_id` と IP は、攻撃の調査のため、ログの保持の期間（[intent.md](../intent.md) の L5）まで残す。法務の L1・L5・L7 の結論で変えうる。
@@ -408,7 +409,8 @@ stateDiagram-v2
 
 ### 12.3 その他
 
-- 結合テスト：ブロックしたユーザーのリフレッシュトークンが、ブロックの直後から `invalid_grant` になる。
+- 結合テスト：ブロックしたユーザーのリフレッシュトークンが、ブロックの直後から `invalid_grant` になる。ブロックの前に MFA の画面まで進んでいたログインも完了しない。
+- 結合テスト：ユーザーを削除すると、そのセッションでトークンを出していたアプリに Back-Channel Logout が届く。
 - 結合テスト：削除したユーザーの `user_id` を指定した作成・インポートが失敗する。
 - 負荷試験（E12）：100 万ユーザーのテナントで、検索の p99 が 2 秒に収まる代表の問い合わせの集合を決める。
 

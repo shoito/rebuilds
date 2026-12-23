@@ -185,6 +185,7 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 | `locale` | `text` | NO | | `ja`・`en` |
 | `connection_id` | `uuid` | YES | | |
 | `user_pk` | `uuid` | YES | | 認証が済んだユーザー |
+| `auth_epoch` | `bigint` | YES | | `user_pk` を決めたときの `users.auth_epoch`。パスワードなら、照合する前に、ハッシュと同じ文で読む。完了のときに今の値と比べる（[sessions-and-sso.md](../sessions-and-sso.md) の 5.1 節） |
 | `amr` | `text[]` | NO | `'{}'` | 満たした要素 |
 | `idp_state_hash` | `bytea` | YES | | ソーシャル IdP へ送った `state` の SHA-256 |
 | `idp_nonce_hash` | `bytea` | YES | | |
@@ -229,8 +230,8 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 
 - 主キー：`(tenant_id, id)`。分割：`RANGE (id)` で 1 日ごと。
 - 索引：`(tenant_id, code_hash)`（交換の引き当て。一意の制約は置かない理由は `login_transactions` と同じ）。
-- 消費：`UPDATE ... SET consumed_at = now() WHERE ... AND consumed_at IS NULL RETURNING`。0 行なら再利用として `refresh_family_id` の系列を `revoke_reason = 'code_reuse'` で失効させる。
-- 外部キー：パーティションの表から他の表へは張らない（`session_id` の行はセッションの終了で消えうる。交換の関数が確かめる）。
+- 消費：クライアントの認証と PKCE の証明を確かめ、署名を済ませた後の、1 つのトランザクションで行う（[authentication-flows.md](../authentication-flows.md) の 5.4 節）。セッションの行を `FOR SHARE` で取って `ended_at IS NULL` を確かめ、`UPDATE ... SET consumed_at = now() WHERE ... AND consumed_at IS NULL RETURNING` を行い、系列を作って `refresh_family_id` に書く。0 行なら再利用として `refresh_family_id` の系列を `revoke_reason = 'code_reuse'` で失効させる。
+- 外部キー：パーティションの表から他の表へは張らない。`session_id` の行はユーザーの削除と保持のジョブで消えうる。行がなければ、終わったセッションと同じに扱う（上の消費の関数が確かめる）。
 - 保持：2 日前より古いパーティションを `DROP`。
 - S1 の規模：1 日 約 2,000 万行（ピーク 750 件/秒）。
 
@@ -285,14 +286,17 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 | `token_hash` | `bytea` | NO | | `<brand>_rt_...` の SHA-256 |
 | `family_id` | `uuid` | NO | | |
 | `seq` | `integer` | NO | | 系列の中の 1, 2, 3 … |
-| `issued_at` | `timestamptz` | NO | `now()` | |
-| `used_at` | `timestamptz` | YES | | ローテーションで設定。猶予の外の再使用で系列を失効させる |
+| `token_ciphertext` | `bytea` | YES | | このトークンそのもの。1 つ前（`seq` − 1）のトークンから導いた鍵で暗号化する（[ADR-0004](../../decisions/0004-credential-storage.md)）。`seq` が 1 の行と、使用済みの行では NULL |
+| `created_at` | `timestamptz` | NO | `now()` | 行を作った時刻。渡した時刻は、1 つ前の行の `used_at` |
+| `used_at` | `timestamptz` | YES | | 最初に使われた時刻。猶予はここから数える。2 回目が来ても書き換えない |
 
 - 主キー：`(tenant_id, token_hash)`（交換の引き当て）。
 - 一意：`(tenant_id, family_id, seq)`。
 - 外部キー：`(tenant_id, family_id)` → `refresh_token_families` `ON DELETE CASCADE`。
-- 並行の要求は、系列の行の `SELECT ... FOR UPDATE` で順に処理する。
-- S1 の規模：**1 日 約 5,000 万行が増え、系列の寿命（既定 30 日）まで残る。最大で十数億行**（リフレッシュのピーク 1,450 件/秒、平均をその 4 割と仮定）。[capacity.md](../capacity.md) の 2.4 節はこの行を数えていない。E12 で実測し、S2 のシャードの前に扱いを決める（[data-model.md](../data-model.md) の 8 節の持ち越し）。
+- 検査：`CHECK (used_at IS NULL OR token_ciphertext IS NULL)`。
+- **行は 1 つ先まで作っておく。** 系列を作るときに `seq` 1（渡す）と 2（次）を入れる。`seq` n のトークンが使われたら、その行の `used_at` を書いて暗号文を消し、n + 1 を渡し、n + 2 の行を入れる。n + 1 の行がなければ、一緒に作る（リージョンの切り替えで n − 1 の使用を失ったときだけ起きる。そのときは n − 1 の `used_at` も書く）。`rotation` が偽の系列は、`seq` 1 だけを持つ。
+- 並行の要求は、系列の行の `SELECT ... FOR UPDATE` で順に処理する。トークンの行は、そのロックを取った後の文で読み直す。判定の表は [authentication-flows.md](../authentication-flows.md) の 7.2 節。
+- S1 の規模：**1 日 約 5,000 万行が増え、系列の寿命（既定 30 日）まで残る。最大で十数億行**（リフレッシュのピーク 1,450 件/秒、平均をその 4 割と仮定）。1 つ先の行は、有効な系列に 1 行ずつ（約 5,000 万行）加わる。[capacity.md](../capacity.md) の 2.4 節はこの行を数えていない。E12 で実測し、S2 のシャードの前に扱いを決める（[data-model.md](../data-model.md) の 8 節の持ち越し）。
 
 ### grants
 
@@ -327,6 +331,7 @@ OAuth の同意（ユーザー × アプリ × API → 許したスコープ）�
 | `audience` | `text` | YES | | |
 | `status` | `text` | NO | `'pending'` | `pending`・`approved`・`denied`・`consumed`・`expired` |
 | `user_pk` | `uuid` | YES | | 承認した利用者 |
+| `auth_epoch` | `bigint` | YES | | 承認のときの `users.auth_epoch`。トークンの要求のときに今の値と比べる（[authentication-flows.md](../authentication-flows.md) の 7.4 節） |
 | `interval_seconds` | `integer` | NO | `5` | `slow_down` で増やす |
 | `last_polled_at` | `timestamptz` | YES | | |
 | `expires_at` | `timestamptz` | NO | | |
@@ -429,7 +434,7 @@ PAR（RFC 9126。ADR-0010）。
 
 ### backchannel_logout_deliveries
 
-Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトークンは送るたびに Signer で作り、保存しない。
+Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトークンは送るたびに Signer で作り、保存しない。**行は、セッションを終えるトランザクションが作る。** Worker は行を読んで送り、状態を書くだけで、作れない（INSERT の権限を持たない）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -437,7 +442,7 @@ Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトーク�
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `session_id` | `uuid` | YES | | 外部キーなし（セッションやユーザーが先に消えうる） |
 | `client_id` | `text` | NO | | |
-| `logout_claims` | `jsonb` | NO | | ログアウトトークンに入れる `sub` と `sid`。秘密を含めない |
+| `logout_claims` | `jsonb` | NO | | ログアウトトークンに入れる `iss`（セッションのホストから）・`sub`・`sid`。秘密を含めない |
 | `state` | `text` | NO | `'pending'` | `pending`・`delivered`・`failed` |
 | `attempts` | `integer` | NO | `0` | |
 | `next_attempt_at` | `timestamptz` | YES | | |
@@ -451,6 +456,8 @@ Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトーク�
 - S1 の規模：数十万行。
 
 > `logout_claims.sub` は、外に出す `user_id` の写し。[data-model.md](../data-model.md) の 2.4 節の「`user_id` の列を持つのは `users` と `logs` だけ」の規則には当たらない（列ではなく、送る本文の一部）。ユーザーの削除の後にも送れるよう、写しを持つ。
+>
+> 2026-12-24 の注記：当初は、Worker が `session.ended` を受けてから `session_clients` を読み、行を作っていた。ユーザーの削除は、同じトランザクションで `sessions` と `session_clients` も消すので、Worker には送り先が見つからなかった（使い捨てのモデルで確かめた）。
 
 ## 4. 画面（ブランディング・規約・同意）
 

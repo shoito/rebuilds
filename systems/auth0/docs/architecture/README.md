@@ -99,6 +99,7 @@ flowchart TB
 - 暗黙フローとパスワードのグラント（ROPG）を持たない。PKCE は `S256` だけを受ける（RFC 9700。intent の Non-goals、[authentication-flows.md](authentication-flows.md) の 5.3 節・7.5 節）。
 - ログインの画面はホスト型の Universal Login に限り、埋め込み型の部品と独自のプッシュの認証アプリを持たない（intent の Non-goals）。
 - 公開のアプリのアクセストークンの既定を 3,600 秒、リフレッシュトークンの使われない期間の既定を 15 日と、本家より短くする（[authentication-flows.md](authentication-flows.md) の 8.1 節、[ADR-0008](../decisions/0008-token-lifetimes-and-claims.md)）。
+- 使用済みのリフレッシュトークンが猶予の内にもう一度来たら、新しいトークンではなく、最初に渡したのと同じ次のトークンを返す。猶予の既定は 60 秒にする。本家は既定で猶予がなく、置いたときは新しいトークンを出す（2026-12-24 に確認。[authentication-flows.md](authentication-flows.md) の 7.2 節、[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md)）。
 - リージョンは日本だけ。本家の SDK・Management API との完全な互換は目標にせず、標準のプロトコルで互換にする（intent の Constraints・Non-goals）。
 
 ## 2. 規模の段階
@@ -140,7 +141,7 @@ flowchart TB
 | NFR-001 | 認証の経路の可用性（[ADR-0005](../decisions/0005-authentication-path-availability.md) の定義のエンドポイント） | 月間 99.99%（本番のテナント） | 本家の Enterprise の SLA と同じ（[Auth0 Pricing](https://auth0.com/pricing)、2026-09-27 に確認）。開発・ステージングのテナントは対象外 |
 | NFR-002 | ログインの処理時間 | パスワードの送信から応答まで p99 500ms 以内。`/authorize` からログインの画面の表示まで p99 300ms 以内 | Argon2id を含む。外部の IdP とメールの待ちを除く |
 | NFR-003 | トークンの発行 | `/oauth/token` の p99 150ms 以内（Signer を含む）。1 秒 3,000 件を捌く | S2 は 30,000 件/秒 |
-| NFR-004 | 管理の経路 | Management API の可用性 月間 99.9%、p99 500ms 以内（一覧・検索・ログを除く） | 認証の経路とは別に測る |
+| NFR-004 | 管理の経路 | Management API の可用性 月間 99.9%、p99 500ms 以内（一覧・検索・ログと、大阪への複製を確かめる待ちを除く） | 認証の経路とは別に測る。待ちは、ブロック・取り消しなどだけにあり、最大 2 秒（[ADR-0060](../decisions/0060-disaster-recovery-and-stages.md)） |
 | NFR-005 | 耐久性と AZ の障害 | 成功を返したユーザーの作成、資格情報と設定の変更を失わない。RPO 0、RTO 5 分以内 | 切り替えの間も、ADR-0005 の縮退で一部が続く |
 | NFR-006 | リージョンの障害 | RPO 1 分以内、RTO 1 時間以内 | S2 で RTO 15 分以内（本家の Private Cloud の値に寄せる） |
 | NFR-007 | 秘密の保護 | パスワード・クライアントシークレット・トークン・TOTP の種を平文で保存しない。ログ・トレースに出た件数 0 件。署名の秘密鍵は Signer の外に平文で出ない | [ADR-0003](../decisions/0003-token-formats-and-signing-keys.md)、[ADR-0004](../decisions/0004-credential-storage.md) |

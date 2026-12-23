@@ -113,8 +113,8 @@ stateDiagram-v2
 ### 3.5 置き場所と読み方
 
 - 読み：Valkey の `sess:{t:<tenant_id>}:<secret_hash>`（TTL 60 秒。キーの形は [data-model/stores.md](data-model/stores.md) の 1 節）→ なければ Aurora の reader → なければ writer。
-- 終わらせる操作：Aurora の writer で `ended_at` を書き、同じトランザクションで outbox に `session.ended` を入れる。その後、Valkey のキーを消す。
-- Valkey のキーを消せなかったとき（Valkey の障害の途中）、他のタスクがキャッシュを最大 60 秒読みうる。**終わったセッションで SSO が通る時間の上限は 60 秒。** Valkey が使えないタスクは DB を読むので、この窓はキャッシュが残ったまま Valkey に届くタスクだけに生じる。
+- 終わらせる操作：Aurora の writer の 1 つのトランザクションで、`ended_at` を書き、結び付いた系列を失効させ（7 節）、Back-Channel Logout の配送の行（6.2 節）と outbox の `session.ended` を入れる。その後、Valkey のキーを消す。
+- Valkey のキーを消せなかったとき（Valkey の障害の途中）、他のタスクがキャッシュを最大 60 秒読みうる。**終わったセッションで SSO が通る時間の上限は 60 秒。** Valkey が使えないタスクは DB を読むので、この窓はキャッシュが残ったまま Valkey に届くタスクだけに生じる。窓の間に出たコードも、トークンにはならない。交換のときに、DB のセッションの行を確かめるため（[authentication-flows.md](authentication-flows.md) の 5.4 節）。
 - 1 ユーザーの `active` なセッションは 100 個まで。超えたら最も古いものを `superseded` で終える（本システムの決定。本家の上限は未検証）。
 
 ## 4. SSO
@@ -156,6 +156,29 @@ stateDiagram-v2
 - 取り消しは Back-Channel Logout を送る（6.3 節）。
 - 終わったセッションの行は、`ended_at`・期限から 30 日で消す（調査のため。保持の全体は security.md の [ADR-0055](../decisions/0055-data-retention-and-deletion.md) に合わせる）。
 
+### 5.1 利用者の全部を終える操作
+
+パスワードの変更・再設定、ブロック、削除、「すべての端末からログアウト」は、そのユーザーのセッションと系列をまとめて終える（パスワードの変更だけは、今のセッションを残す。[connections.md](connections.md) の 4.7 節）。**変更そのものと同じ 1 つのトランザクションで行い、Worker に後から行わせない。** 後から行うと、変更の後に本人がログインし直したセッションまで終えてしまう。
+
+1. ユーザーの行を更新する（ブロックなどの変更と、`users.auth_epoch` に 1 を足す）。パスワードの変更なら、ハッシュもここで書く。
+2. 終わっていないセッションに `ended_at` を書く（削除なら行を消す）。
+3. 失効していない系列に `revoked_at` を書く（削除なら行を消す）。パスワードの変更で残すセッションに結び付いた系列も含む。そのアプリは、SSO で画面を出さずに取り直せる。
+4. 終えたセッションごとに、Back-Channel Logout の配送の行（6.2 節）と outbox の `session.ended` を入れる。削除では、2 でセッションを消す前に入れる。
+5. コミットの後に、Valkey のキーを消す。
+
+MFA の再設定（[mfa-and-passkeys.md](mfa-and-passkeys.md) の 8 節）は、セッションと系列を終えないが、`auth_epoch` には 1 を足す。前の要素で MFA を通した途中のログインは、やり直しになる。
+
+**1 → 2 → 3 の順は変えない。** 途中のコードの交換はセッションの行を、途中のログインと端末はユーザーの行を取って系列を作る。先にその行を取りに行けば、作り終わるのを待ってから、できた系列も失効させられる。系列を先に失効させると、その直後にできた系列が残る。
+
+途中のものは、次の表のとおり、作る側が同じ行を確かめる。どれも `FOR SHARE` で取り、確かめてからコミットまで放さない。
+
+| 途中のもの | 確かめること | 合わないとき |
+| --- | --- | --- |
+| 認可コードの交換（[authentication-flows.md](authentication-flows.md) の 5.4 節） | セッションの行の `ended_at` が NULL | `invalid_grant` |
+| ログインの完了（最初の要素は済み、MFA・同意の途中。[universal-login.md](universal-login.md) の 3.2 節の行 11） | ユーザーの行の `status` が `active` で、`auth_epoch` がトランザクションの値と同じ。今のセッションを続けるなら、その行の `ended_at` も NULL | ログインの画面からやり直す |
+| 端末の承認（[authentication-flows.md](authentication-flows.md) の 7.4 節） | 承認に使うセッションの行の `ended_at` が NULL | ログインの画面からやり直す |
+| 承認済みの端末のトークンの要求（同上） | ユーザーの行の `status` が `active` で、`auth_epoch` が承認のときの値と同じ | `invalid_grant` |
+
 ## 6. ログアウト
 
 [ADR-0028](../decisions/0028-logout-rp-initiated-and-back-channel.md)。
@@ -188,17 +211,18 @@ stateDiagram-v2
 - ヒントの `sid` のセッションが別のブラウザにあっても、終えない。終えるのは、要求を送ったブラウザのセッションだけ（`id_token_hint` を持つ人が他のブラウザのセッションを終えられないようにする）。アプリの側から特定のセッションを終えたいときは、Management API のセッションの取り消しを使う。
 - `allowed_logout_urls` の登録の規則は、`redirect_uri` と同じ（ワイルドカードなし。[ADR-0006](../decisions/0006-authorization-code-pkce-and-exact-redirect.md)）。本家はワイルドカードを許す。
 - GET と POST（`application/x-www-form-urlencoded`）の両方を受ける。
-- 終える処理：`sessions.ended_at` を書き、結び付いたリフレッシュトークンの系列を失効させ（7 節）、outbox に `session.ended` を入れる。1 つのトランザクションで行う。その後に Cookie を消す（`Max-Age=0`）。
+- 終える処理：`sessions.ended_at` を書き、結び付いたリフレッシュトークンの系列を失効させ（7 節）、配送の行（6.2 節）と outbox の `session.ended` を入れる。1 つのトランザクションで行う。大阪への複製を確かめてから（最大 2 秒。[infrastructure.md](infrastructure.md) の 6.3 節）、Cookie を消して（`Max-Age=0`）答える。
 - Aurora の writer に書けないとき：Cookie を消さずに、再試行を促すエラーの画面を出す。Cookie だけを消すと、サーバーのセッションと Back-Channel Logout が残ったままになるため。
 
 ### 6.2 Back-Channel Logout
 
 ```
 Auth（ログアウト）          outbox → Relay → SQS          Worker                    Auth（内部 API）  Signer    RP
-  │ sessions.ended_at、session.ended ─▶│
-  │                                      │──────────────▶│ session_clients から、
-  │                                      │               │ backchannel_logout_uri のあるアプリを選ぶ
-  │                                      │               │ アプリごとに 1 つの配送の行を作る
+  │ 1 つのトランザクションで              │               │
+  │ ・sessions.ended_at                   │               │
+  │ ・配送の行（アプリごとに 1 つ）        │               │
+  │ ・backchannel_logout.requested ─────▶│               │
+  │                                      │──────────────▶│ 配送の行を読む
   │                                      │               │──── ログアウトトークンを求める ─▶│──署名─▶│
   │                                      │               │◀─────────────── logout+jwt ──────│◀──────│
   │                                      │               │── POST logout_token=... ─────────────────────────▶│
@@ -223,10 +247,11 @@ Auth（ログアウト）          outbox → Relay → SQS          Worker     
 }
 ```
 
+- **送り先は、セッションを終えるトランザクションの中で決める。** `session_clients` から、`backchannel_logout_uri` を持つアプリを選び、アプリごとに 1 つの配送の行（`backchannel_logout_deliveries`）を作る。Worker が後から選ぶと、ユーザーの削除で `sessions` と `session_clients` が消えた後になり、送り先が見つからない。
 - `sub` と `sid` を常に両方入れる（アプリの `backchannel_logout_session_required` によらない）。`nonce` を入れない。
 - `exp` は `iat` の 120 秒後。本家の例（受け手の古さの上限 2 分）に合わせる。
 - **再試行のたびに、新しいトークン（新しい `jti`・`iat`）を作る。** 古いトークンを送り直すと、受け手の古さの検査で落ちる。
-- **Worker は Signer を直接呼ばない。** Signer は Auth のタスクからの要求だけを受ける（[ADR-0059](../decisions/0059-signer-isolation.md)）。Worker は、Auth の内部の API（相互 TLS）にログアウトトークンを求める。内部の API は、セッションが本当に `ended` で、そのアプリが `session_clients` にあるときだけトークンを作る。Worker が乗っ取られても、生きたセッションのログアウトトークンは作れない。
+- **Worker は Signer を直接呼ばない。** Signer は Auth のタスクからの要求だけを受ける（[ADR-0059](../decisions/0059-signer-isolation.md)）。Worker は、Auth の内部の API（相互 TLS）に、配送の行の ID を渡してログアウトトークンを求める。内部の API は、その行の `client_id` と `logout_claims` からだけトークンを作る。行を作れるのはセッションを終えるトランザクションだけで、Worker は INSERT の権限を持たない。Worker が乗っ取られても、生きたセッションのログアウトトークンは作れない。
 
 送り方：
 
@@ -279,7 +304,7 @@ Auth（ログアウト）          outbox → Relay → SQS          Worker     
 | `binding` | 意味 | 既定のアプリ |
 | --- | --- | --- |
 | `session` | セッションが終わる（ログアウト、取り消し、期限）と、系列も使えなくなる。系列の利用はセッションの「使われた」に数える（3.4 節） | SPA、機密の Web アプリ |
-| `independent` | セッションが終わっても、系列は使える。止まるのは、失効・再利用の検知・系列の期限・ユーザーのブロック／削除・「すべての端末からログアウト」のとき | Native、デバイスのフロー |
+| `independent` | セッションが終わっても、系列は使える。止まるのは、失効・再利用の検知・系列の期限・パスワードの変更／再設定・ユーザーのブロック／削除・「すべての端末からログアウト」のとき | Native、デバイスのフロー |
 
 次の図は、同じセッションで出した 2 つの系列の寿命を、時刻の順に示す。期限はどれも既定の値（セッションの最終の期限 7 日は 3.4 節、系列の最終の期限 30 日は [authentication-flows.md](authentication-flows.md) の 8.1 節）である。
 
@@ -299,7 +324,7 @@ sequenceDiagram
     Note over S,FS: セッションも系列も使えなくなる
     Note over FI: 使える
   end
-  Note over FI: 30 日：系列の最終の期限。それより前でも、失効・再利用の検知・ユーザーのブロック／削除・「すべての端末からログアウト」で止まる
+  Note over FI: 30 日：系列の最終の期限。それより前でも、失効・再利用の検知・パスワードの変更／再設定・ユーザーのブロック／削除・「すべての端末からログアウト」で止まる
 ```
 
 - アプリの設定で、既定を変えられる。
@@ -324,6 +349,7 @@ sequenceDiagram
 失敗の形：
 
 - **RP がログアウトを受け取れない**：36 分で諦める。利用者は、そのアプリにログインしたままになる。テナントのダッシュボードに失敗の数を出し、RP の側でセッションの期限を短くするよう勧める。
+- **大阪への複製の遅れ**：ログアウトと取り消しの答えが、最大 2 秒遅れる。それでも確かめられなければ、答えを返して件数を数える。その操作だけは、直後のリージョンの切り替えで戻りうる（[infrastructure.md](infrastructure.md) の 6.3 節）。
 - **使われない期間の判定の早まり**：`last_active_at` の書き込みの間引きで、最大 5 分早く切れる（3.4 節）。
 - **大量の取り消し**（多数のユーザーの削除、テナントの全セッションの取り消し）：Back-Channel Logout がテナントの並行の上限で詰まり、遅れる。Worker の待ち行列の深さを監視する。
 
@@ -338,7 +364,7 @@ sequenceDiagram
 | オープンリダイレクト | `post_logout_redirect_uri` は、アプリを決められたときの登録の値だけ |
 | ログアウトトークンの偽造・流用 | テナントの鍵で署名、`typ: logout+jwt`、`aud` はアプリ、`exp` は 120 秒、`jti` は毎回新しい |
 | SSRF | `backchannel_logout_uri` の登録と送信の時の検査、専用の出口 |
-| Worker の乗っ取り | Worker は Signer を呼べない。内部の API は `ended` のセッションのトークンだけを作る |
+| Worker の乗っ取り | Worker は Signer を呼べない。内部の API は配送の行からだけトークンを作り、Worker は行を作れない |
 | セッションの秘密の漏えい | ログ・トレースに Cookie の値・`secret_hash` を出さない（[AGENTS.md](../../AGENTS.md)）。ログに出すのは `sid` とセッションの `id` だけ |
 | 個人データ | セッションの IP・端末は個人データ。保持は 5 節と [ADR-0055](../decisions/0055-data-retention-and-deletion.md) |
 
@@ -356,9 +382,10 @@ sequenceDiagram
 ### 10.2 性質ベーステスト
 
 - 任意の操作の列（ログイン、SSO、MFA、ログアウト、取り消し、時間の経過）で、`ended`・`expired` のセッションが `active` に戻らない。
-- 任意の操作の列で、`ended` のセッションの Cookie による `/authorize` は、キャッシュの窓（60 秒）の後はコードを出さない。
+- 任意の操作の列で、`ended` のセッションの Cookie による `/authorize` は、キャッシュの窓（60 秒）の後はコードを出さない。窓の間に出たコードは交換できない。
+- 5.1 節の操作と、途中のコードの交換・ログイン・端末の承認・端末のトークンの要求の任意の割り込みで、操作のコミットの後に、その前のものから作られた有効なセッションと系列が残らない（パスワードの変更で残す、今のセッションのものを除く）。操作の後にログインし直したセッションと系列は終わらない。
 - 任意の操作の列で、`session` の系列は、結び付いたセッションが `active` でない間、リフレッシュに成功しない。
-- 任意のログアウトで、`backchannel_logout_uri` を持ち `session_clients` にあるアプリには、少なくとも 1 回の送信の試行がある。
+- 任意のログアウト（ユーザーの削除を含む）で、`backchannel_logout_uri` を持ち `session_clients` にあったアプリには、少なくとも 1 回の送信の試行がある。
 - 任意のログアウトトークンは、`nonce` を持たず、`sub` と `sid` を持ち、`events` に Back-Channel Logout の事象を持ち、`exp − iat = 120`。
 - 認証の段階が変わった後、前の Cookie の秘密ではセッションを読めない。
 
@@ -390,7 +417,7 @@ sequenceDiagram
 | E5 | `rp-initiated-logout` | `/oidc/logout`、`/u/logout` の確認の画面、`allowed_logout_urls` の照合 |
 | E5 | `backchannel-logout-delivery` | outbox、Worker、内部の API、再試行、SSRF の検査 |
 | E5 | `refresh-session-binding` | 系列の `binding`、ログアウトでの失効、再利用の検知でのセッションの終了 |
-| E5 | `session-management-api` | セッションの一覧・取り消し・すべての端末からのログアウト |
+| E5 | `session-management-api` | セッションの一覧・取り消し・すべての端末からのログアウト（5.1 節の関数。ブロック・削除・パスワードの変更も同じ関数を使う） |
 | E9 | `dashboard-user-sessions` | ユーザーの詳細の画面のセッションの一覧と取り消し、Back-Channel Logout の失敗の数 |
 | E10 | `session-log-events` | `slo`・`flo`、`oidc_backchannel_logout_succeeded`・`oidc_backchannel_logout_failed` などのログのイベント（outbox の事象 `session.ended` から作る） |
 
@@ -441,7 +468,7 @@ sequenceDiagram
 | --- | --- |
 | `sessions` | 3.2 節 |
 | `session_clients` | `tenant_id`、`session_id`、`client_id`、`first_issued_at`、`last_issued_at` |
-| `backchannel_logout_deliveries` | `tenant_id`、`id`、`session_id`、`client_id`、`attempts`、`next_attempt_at`、`last_status`、`last_error`（秘密を含めない）、`state`（`pending`・`delivered`・`failed`）、`created_at` |
+| `backchannel_logout_deliveries` | `tenant_id`、`id`、`session_id`、`client_id`、`logout_claims`、`attempts`、`next_attempt_at`、`last_status`、`last_error`（秘密を含めない）、`state`（`pending`・`delivered`・`failed`）、`created_at` |
 | `refresh_token_families` の追加の欄 | `session_id`、`binding`。列の定義は [data-model/login-and-sessions.md](data-model/login-and-sessions.md) の 2 節にまとめた |
 | `clients` の追加の欄 | `oidc_backchannel_logout`（`backchannel_logout_uri` を持つ）、`refresh_token` の中の `binding`（tenants-and-applications.md の `clients` の表に足す。`allowed_logout_urls` は同じ表にある） |
 | `tenants` の追加の欄 | `session_idle_minutes`、`session_absolute_minutes`、`session_persistent` |

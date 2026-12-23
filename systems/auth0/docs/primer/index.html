@@ -434,21 +434,22 @@
       <ol class="viz-cap">
         <li>ログインで系列 F を作り、RT1 を出す。攻撃者が、何らかの方法で RT1 を盗んでいたとする。</li>
         <li>アプリが RT1 を使う → RT2 と新しいアクセストークンを出し、RT1 を使用済みにする。</li>
-        <li>攻撃者が盗んでいた RT1 を使う。使用済みなので「再利用」と判定する。</li>
+        <li>しばらくして、攻撃者が盗んでいた RT1 を使う。使用済みなので「再利用」と判定する。</li>
         <li>系列 F をすべて失効させる（正規の利用者の RT2 も）。結び付いたセッションも終える。</li>
         <li>正規の利用者は次の更新で失敗し、ログインし直す。この不便が、盗用を見つける代わりの費用。</li>
       </ol>
       <figcaption>どちらが本物かは分からない。だから再利用を見たら、系列ごと止める</figcaption>
     </figure>
+    <p>使用済みのトークンは、盗用でなくても再び来ます。答えが通信の途中で失われると、正規のアプリは RT2 を受け取れず、RT1 をもう一度送るからです。そこで、最初の使用から 60 秒（猶予）の内で、RT2 がまだ使われていなければ、<strong>同じ RT2</strong> をもう一度返します。ここで別の新しいトークンを出すと、系列が 2 本に分かれ、攻撃者と利用者が別々の枝を使い続けて、盗用に気づけません。</p>
     <p>系列はアプリの設定でセッションに結び付けます（<code>binding</code>）。<code>session</code>（SPA・Web の既定）はログアウトで一緒に止まり、<code>independent</code>（ネイティブ・デバイスの既定）はログアウトの後も使えます。</p>
     <div class="quiz" data-answer="1">
-      <p class="q">2 つのタブが同じリフレッシュトークンで同時に更新を送りました（猶予は既定の 0 秒）。遅れた方はどうなりますか？</p>
+      <p class="q">2 つのタブが同じリフレッシュトークンで同時に更新を送りました（猶予は既定の 60 秒）。遅れた方はどうなりますか？</p>
       <div class="opts">
-        <button>再利用とみなされ、系列ごと失効する</button>
-        <button>同じ新しいトークンを受け取る</button>
-        <button data-why="待たされた後に届くのは、すでに使われたトークンです。猶予が 0 秒なので、再利用とみなされます。">先の要求を待ち、別の新しいトークンを受け取る</button>
+        <button>先の要求と同じ、次のトークンを受け取る</button>
+        <button data-why="猶予の内で、次のトークンがまだ使われていないので、再利用とみなしません。">再利用とみなされ、系列ごと失効する</button>
+        <button data-why="別のトークンを出すと系列が 2 本に分かれ、2 人がそれぞれの枝を使い続けても気づけなくなります。">先の要求とは別の、新しいトークンを受け取る</button>
       </div>
-      <p class="why">行のロックで順に処理するので、遅れた方は使用済みのトークンを送ったことになり、系列ごと失効します（テナントは猶予を 0〜60 秒で設定でき、SDK には更新を 1 つのタブに寄せるよう文書で勧めます。authentication-flows.md の 7.2 節）。ロックで待たされても、受け取るのは新しいトークンではなく、再利用の判定です。</p>
+      <p class="why">行のロックで順に処理するので、遅れた方は使用済みのトークンを送ったことになります。猶予の内なので、先の要求と同じ次のトークンを返し、系列は 1 本のまま続きます。猶予を 0 秒にしたテナントでは、再利用とみなされて系列ごと失効します（authentication-flows.md の 7.2 節）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/authentication-flows.md">authentication-flows.md</a> の 7.2 節の決定表、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0029-refresh-token-session-binding.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/sessions-and-sso.md">sessions-and-sso.md</a> の 7 節。</div>
   </section>

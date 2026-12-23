@@ -149,7 +149,7 @@ S1（対話のログイン 500 件/秒、トークンの発行 3,000 件/秒、�
 
 | リソース | 構成 | 根拠 |
 | --- | --- | --- |
-| Aurora PostgreSQL 18 | writer `db.r8g.4xlarge` × 1、reader 同型 × 2（別の AZ）。I/O-Optimized。大阪の Global Database の二次に reader 同型 × 1 | [architecture/README.md](README.md) の 2 節の「writer 1 台＋reader 2 台」。書き込みのピーク 約 1.3 万行/秒（capacity.md の 2.3 節） |
+| Aurora PostgreSQL 18 | writer `db.r8g.4xlarge` × 1、reader 同型 × 2（別の AZ）。I/O-Optimized。大阪の Global Database の二次に reader 同型 × 1 | [architecture/README.md](README.md) の 2 節の「writer 1 台＋reader 2 台」。書き込みのピーク 約 1.4 万行/秒（capacity.md の 2.3 節） |
 | Aurora PostgreSQL 18（ログ） | writer `db.r8g.2xlarge` × 1、reader 同型 × 1。I/O-Optimized。大阪は Global Database の headless の二次 | 認証のイベントのログの専用のクラスタ（[ADR-0043](../decisions/0043-log-storage-and-search.md)、[logs-and-streams.md](logs-and-streams.md) の 4.1 節）。1 日 約 1 億件の書き込み。大きさは本書の初期見積もり |
 | RDS Proxy | 使わない | `SET LOCAL` のテナントのコンテキストで接続が固定される（Slack の capacity.md の 2.2 節と同じ） |
 | ElastiCache（Valkey） | `cache.r7g.large`、クラスタモード 3 シャード × （プライマリ 1＋レプリカ 1） | セッションのキャッシュ、レート制限、攻撃の防御の数。失ってよい（ADR-0005） |
@@ -207,7 +207,8 @@ S1 から大阪に**ウォームスタンバイ**を持つ（[ADR-0060](../decis
 - **署名鍵は同じなので、切り替えの後も発行済みのトークンは有効のまま**（ADR-0005）。JWKS も同じ。
 - **POST の要求はオリジングループで切り替わらない**（ADR-0058）。切り替えのワークフローが、CloudFront の配信のオリジンを大阪の ALB に変える（`global/edge` の変数 `active_region`）。
 - **失った範囲のやり直し**（ADR-0060）：失った範囲の、パスワードの変更・再設定、MFA の要素の削除、ユーザーのブロック・削除、ログアウト、リフレッシュトークンの失効、署名鍵の失効、クライアントシークレットのローテーションを、log-archive の記録から大阪の DB へやり直す。手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。
-- **署名鍵の失効は、大阪への複製を確かめてから完了を返す**（ADR-0060。`aurora_global_db_status()` のリージョンごとの `highest_lsn_written` と比べる。コミットの LSN の得方は未検証で、E1 で決める）。
+- **セキュリティを強める操作は、大阪への複製を確かめてから完了を返す**（ADR-0060）。ログアウト・取り消し・失効・パスワードの変更・MFA の要素の削除・ブロック・削除などは最大 2 秒、署名鍵の失効は最大 30 秒待つ。コミットの後に `aurora_global_db_status()` で東京の `highest_lsn_written` を読み、大阪の値がそれに届くのを待つ（東京の値がそのコミットを必ず含むかは未検証で、E1 で確かめる）。待つ間は DB の接続もロックも持たない。問い合わせは 1 タスクに 1 本（200 ミリ秒ごと）で、待っている要求が分け合う。大阪に二次がない間（切り替えの直後）は待たない。
+- **ログイン・更新・トークンの発行は待たない。** 更新を 1 回ぶん失っても続けられるように、リフレッシュトークンは 1 つ先まで決めておく（[authentication-flows.md](authentication-flows.md) の 7.2 節）。
 
 ### 6.4 論理的な破損
 
