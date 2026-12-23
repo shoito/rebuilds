@@ -278,5 +278,7 @@ E8 は E12 より前に終わる計画なので、`vault_delivered` の記録は
 | `org_audit_events` | [ADR-0064](../decisions/0064-audit-event-shape-and-delivery-ranges.md) の行の形。日ごとの区切り、90 日。アプリの役割は追記だけ |
 | `org_audit_segments` | `(org_id, segment_no)`、`prev_hash`、`hash`、`from_event_id`、`to_event_id`、`storage_key` |
 | `org_policy_documents` | `(org_id, document_hash)`、`document`、`effective_at` |
-| `support_cases` | `case_id`、`operator_id`、`target_type`、`target_id`、`opened_at`、`approved_by` |
+| `support_cases` | `case_id`、`operator_id`、`target_type`、`target_id`、`opened_at` |
+| `support_actions` | `action_id`、`case_id`、`action`、`performed_by`、`approved_by_1`、`approved_by_2` |
+| `vault_delivery_marks` | `(vault_id, account_id, device_id)`、`min_from_seq`、`max_to_seq` |
 | 端末 | 送る前の申告の列、`admin` のコレクションの中の鎖の先頭の控え |

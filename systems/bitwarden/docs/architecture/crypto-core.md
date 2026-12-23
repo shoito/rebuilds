@@ -420,9 +420,11 @@ E4・E5・E6・E10 では、この表で対象にした行のレビューが終�
 
 | 表・手元の状態 | 主な列 |
 | --- | --- |
-| `key_wraps` | `account_id`、`wrap_id`（手段の ID）、`method`（`password`・`passkey`・`recovery`）、`ak_epoch`、`sealed`、`created_at`。`(account_id, wrap_id)` で一意 |
-| `identities` | `account_id`、`ak_epoch`、`x25519_pub`、`ed25519_pub`、`fingerprint`、`sealed_private_keys` |
+| `key_wraps` | `account_id`、`wrap_id`（手段の ID）、`method`（`password`・`passkey`・`recovery`）、`ak_epoch`、`sealed_account_key`、`created_at`。`(account_id, wrap_id)` で一意 |
+| `identities` | `account_id`、`ak_epoch`、`fingerprint`、`sealed_private_keys` |
+| `public_identities` | `fingerprint`、`account_id`、`x25519_pub`、`ed25519_pub`。替えた後も残す |
 | `accounts`（足す列） | `ak_epoch`、`suite_write` |
-| `account_rekey_drafts` | `draft_id`、`account_id`、`from_epoch`、`item_id`、`object_rev`、`sealed_item_key`、`expires_at` |
-| `items`（足す列） | `suite`、`format`、`sealed_content`、`sealed_item_key`、`object_rev`、`key_epoch` |
+| `rekey_drafts`・`rekey_draft_items`（コレクションの世代の更新と同じ表） | `draft_id`、`vault_id`、`kind`、`from_epoch`、`expires_at`。行ごとに `object_id`、`object_rev`、`sealed_item_key` |
+| `vault_items`（足す列） | `suite`、`format`、`sealed_content`、`object_rev` |
+| `item_key_wraps`（足す列） | `sealed_item_key`、`object_rev`、`key_epoch` |
 | 端末の手元 | `max_ak_epoch`、`local_wrap`（塩、KDF の番号、封）、固定した自分の指紋 |

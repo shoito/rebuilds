@@ -22,10 +22,11 @@
 | [architecture/infrastructure.md](architecture/infrastructure.md) | アカウント、大阪への切り替え、バックアップ、CI/CD | Ops、Dev |
 | [architecture/observability.md](architecture/observability.md) | 中身を含まない計測、合成監視、SLI | Ops、QA |
 | [architecture/capacity.md](architecture/capacity.md) | 山と殺到、断る順、保存の量、費用 | Ops、Dev |
-| [architecture/design-log.md](architecture/design-log.md) | 設計の経緯：解いた食い違い、事実の確認、データモデルへの項目 | Dev |
+| [architecture/data-model.md](architecture/data-model.md)・[architecture/data-model/](architecture/data-model/) | データモデル：列ごとの「サーバーが読めるか」、規約、目録、ER 図、道筋、不変条件、盗まれた時に渡るもの | Dev、暗号の担当 |
+| [architecture/design-log.md](architecture/design-log.md) | 設計の経緯：解いた食い違い、事実の確認、データモデルで決めたこと | Dev |
 | [decisions/](decisions/) | ADR | Dev、暗号の担当 |
 | [quality.md](quality.md) | リスク、外部の暗号のレビューの関門、`evil-server`、テスト計画 | QA |
 | [roadmap.md](roadmap.md) | 進め方の原則、Epic と Story、依存の図、エージェントに任せないこと | PM |
 | [runbooks/](runbooks/README.md) | SLO、上限、リリース、障害と侵害への手順 | Ops |
 
-これから作る文書：データモデル、前提知識の資料。
+これから作る文書：前提知識の資料。

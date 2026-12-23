@@ -112,3 +112,47 @@
 - `vault_items.created_seq` を落とさない。「渡した」の範囲から項目を出すのに要る。
 - `accounts` の全部の列は、どの文書にもまとまっていない。
 - 消す時：アカウントの作り直し、組織の 180 日、保全の印のある行、封じた保管庫の 90 日の順と優先を、1 か所に書く。
+
+## 2026-12-23：データモデル
+
+上の一覧を表にし、[data-model.md](data-model.md) と [data-model/](data-model/) の 13 のファイルに書いた。`prod` の Aurora の表は 63。ADR はどれも `proposed` のままで、**独立した暗号のレビューも、PoC も行っていない。**
+
+### 最初に決めた 4 つ
+
+| 項目 | 結論 | 場所 |
+| --- | --- | --- |
+| 項目の表の名前と形 | `vault_items`（中身）と `item_key_wraps`（包み、1 項目に 1 行）。端末の手元は `local_items` | [ADR-0028](../decisions/0028-content-and-key-wrap-in-separate-rows.md) |
+| 包んだ鍵の列の名前 | 共通鍵の封は `sealed_*`、公開鍵の箱は `*_box`、サーバーが開けるものは `kms_sealed_*` | [data-model.md](data-model.md) の 3.1 節 |
+| `accounts` の全部の列 | 18 列。領域の文書になかったもの（2 つ目のメールアドレス、削除の求め、止めた時刻など）を足した | [accounts-and-keys.md](data-model/accounts-and-keys.md) の 2 節 |
+| 消す順と優先 | 保全、取り消しの待ち、知らせ、期限の順に見る。配布の停止、包み、中身、平文の順に消す | [ADR-0073](../decisions/0073-deletion-order-and-precedence.md) |
+
+### 名前をそろえたもの
+
+| 前 | 後 | 理由 |
+| --- | --- | --- |
+| `collection_key_wraps` | `collection_key_boxes` | 公開鍵の箱なので |
+| `account_rekey_drafts` と `rekey_drafts` | `rekey_drafts`・`rekey_draft_items` | 同じ仕事を 1 つの形で |
+| `collection_acl`、`admin_vault` | `collection_acls`、`collections.kind` の `admin` | ADR-0030 だけが違う名前だった |
+| `org_recovery_keys.key_epoch` | `recovery_epoch` | コレクションの世代と紛らわしい |
+| `login_passkeys.credential_id` | `passkey_credential_id` | OPAQUE の `credential_id` と紛らわしい |
+| `sealed_state`、`sealed_secret` | `keyservice_sealed_state`、`kms_sealed_secret` | 端末だけが開ける封と区別する |
+| `organizations.plan_id`、`login_passkeys.has_wrap`、`collections.key_epoch` | 置かない | ほかの表と二重だった |
+
+足した表：`public_identities`、`email_challenges`、`two_step_backup_codes`、`account_change_markers`、`collection_access`、`vault_delivery_marks`、`support_actions`、`org_billing_contacts`、`billing_checkouts`、`outbox`、`deletion_jobs`。どれも、領域の文書に振る舞いがあり、置く場所がなかったものである。
+
+### 直した値と説明
+
+| 食い違い | 結論 | 直した文書 |
+| --- | --- | --- |
+| 「サーバーが知ること」の表に、列に現れるものが載っていない | 足した：表示の名前、2 つ目のメールアドレス、請求先、端末の名前、知らせの宛先、鍵の世代、削除の印、コレクションの種類、方針の残り、端末の申告 | [ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md)、[vault-store-breach.md](../runbooks/vault-store-breach.md) |
+| 弱いメンバー 1 人から組織の中身が開くことと、Web が開くたびに「新しい端末」と同じであることが、書かれていない | 足した | [ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md) |
+| 10,000 項目が約 12 MB（ADR-0048）と約 14 MB（sync-and-offline） | 約 14 MB | [ADR-0048](../decisions/0048-web-client-containment.md) |
+| 復旧のやり直しの対象に、組織の削除と、封じた保管庫を早く消す求めがない | 足した | [ADR-0079](../decisions/0079-osaka-warm-standby-and-reopen-order.md) |
+| `recovery_codes` が「`account_id` で一意」だと、作り直しの間の 2 つを置けない | 部分的な一意を 2 つ | [recovery.md](data-model/recovery.md) の 2 節 |
+| DB の合計が約 125 GB | 表の形が決まり、約 150 GB の見込み。前の計算は残した | [capacity.md](capacity.md) の 7.1 節 |
+
+### 判断に回したもの
+
+- 決まっていなかった保持の期間は、[ADR-0081](../decisions/0081-row-retention-where-undecided.md) に仮の値を置いた。
+- 残した論点は [data-model.md](data-model.md) の 9 節の G1〜G8。このうち PM の判断は G4（アカウントの削除に待ちを置くか）。
+- 端末の手元で `ak/local-store` の用途を 3 つ足した（登録の最後の通、監査の申告、診断）。暗号の担当が確かめる。

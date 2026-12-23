@@ -336,11 +336,12 @@ K7 の割合は、管理者が同意した組織だけ、端末から件数で�
 
 | 表 | 主な列 |
 | --- | --- |
-| `organizations` | `org_id`、`name`、`org_fingerprint`、`current_roster_rev`、`plan_id` |
-| `org_rosters` | `(org_id, roster_rev)`、`document`、`document_hash`、`signer_account_id`、`accepted_at`。全部残す |
+| `organizations` | `org_id`、`name`、`org_fingerprint`、`current_roster_rev`。プランは `org_contracts` |
+| `org_rosters` | `(org_id, roster_rev)`、`document`、`document_hash`、`signer_fingerprint`、`accepted_at`。全部残す |
 | `org_members` | `(org_id, account_id)`、`status`（DT-SHARE-3）、`role`、`verified`、`suspended_at`。名簿の写しで、守りの正本は名簿 |
 | `org_invitations` | `invitation_id`、`org_id`、`email`、`role`、`expires_at`、`accepted_account_id` |
-| `collections` | `collection_id`（`vault_id` と同じ）、`org_id`、`kind`（`shared`・`work`・`admin`・`settings`）、`key_epoch`、`rekey_pending_since` |
-| `collection_acls` | `(collection_id, acl_rev)`、`document`、`document_hash`、`signer_account_id` |
-| `collection_key_wraps` | `(collection_id, key_epoch, recipient)`、`wrap`、`sender_account_id`。`recipient` はアカウントか回復の鍵 |
-| `rekey_drafts` | `draft_id`、`collection_id`、`target_epoch`、`base_manifest_rev`、`started_by`、`expires_at` |
+| `collections` | `collection_id`（`vault_id` と同じ）、`org_id`、`kind`（`shared`・`work`・`admin`・`settings`）、`rekey_pending_since`。鍵の世代は `vaults.key_epoch` |
+| `collection_acls` | `(collection_id, acl_rev)`、`document`、`document_hash`、`signer_fingerprint` |
+| `collection_key_boxes` | `(collection_id, key_epoch, recipient_fingerprint)`、`collection_key_box`、`sender_fingerprint`。受け取るのはアカウントか回復の鍵 |
+| `collection_access` | `(collection_id, account_id)`、`permission`、`delivery_stopped_at`。権限の表の写し |
+| `rekey_drafts` | `draft_id`、`vault_id`、`target_epoch`、`base_manifest_rev`、`started_by`、`expires_at` |

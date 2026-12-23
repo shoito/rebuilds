@@ -119,6 +119,7 @@
 | bitwarden | [ADR-0025](../systems/bitwarden/docs/decisions/0025-local-store-and-locked-sync.md) | 未送信の変更は暗号化して先に手元へ保存し、施錠中は確かめずに取り置く | 2026-12-23 |
 | bitwarden | [ADR-0026](../systems/bitwarden/docs/decisions/0026-resend-after-restore-epoch.md) | 復旧の後は、手元の見出しの鎖をそのまま継ぎ足して戻す | 2026-12-23 |
 | bitwarden | [ADR-0027](../systems/bitwarden/docs/decisions/0027-history-trash-and-long-offline.md) | 履歴・ゴミ箱は中身の中に持ち、競合の負けた値は利用者が見るまで残す | 2026-12-23 |
+| bitwarden | [ADR-0028](../systems/bitwarden/docs/decisions/0028-content-and-key-wrap-in-separate-rows.md) | 項目の中身と鍵の包みを別の行に置き、端末が作る ID に時刻を入れない | 2026-12-23 |
 | bitwarden | [ADR-0029](../systems/bitwarden/docs/decisions/0029-signed-roster-chain.md) | 名簿は全体を毎回書き、変更できる役割が署名した鎖にする | 2026-12-23 |
 | bitwarden | [ADR-0030](../systems/bitwarden/docs/decisions/0030-collection-access-list-and-groups.md) | コレクションの権限の表に署名し、グループは端末が人へ展開する | 2026-12-23 |
 | bitwarden | [ADR-0031](../systems/bitwarden/docs/decisions/0031-invitation-and-fingerprint-entry.md) | 指紋は「一致した」を押させず、聞いた数字を入れさせる | 2026-12-23 |
@@ -156,12 +157,14 @@
 | bitwarden | [ADR-0070](../systems/bitwarden/docs/decisions/0070-legal-config-catalog.md) | 法務の結論は `legal.*` のカタログで持ち、未設定なら送らない・売らない側にする | 2026-12-23 |
 | bitwarden | [ADR-0071](../systems/bitwarden/docs/decisions/0071-authority-requests-and-preservation.md) | 開示の求めは案件で受け、持っているものの範囲だけを 2 人で取り出す | 2026-12-23 |
 | bitwarden | [ADR-0072](../systems/bitwarden/docs/decisions/0072-external-destination-register.md) | 外部へ送る情報を 1 つの台帳で持ち、画面と通信の検査に同じものを使う | 2026-12-23 |
+| bitwarden | [ADR-0073](../systems/bitwarden/docs/decisions/0073-deletion-order-and-precedence.md) | 消す時は、保全・取り消しの待ち・期限の順に見て、鍵の包みから先に消す | 2026-12-23 |
 | bitwarden | [ADR-0074](../systems/bitwarden/docs/decisions/0074-key-inventory-and-rotation.md) | 運用の鍵を 1 つの台帳で持ち、鍵ごとに失った時と漏れた時を決める | 2026-12-23 |
 | bitwarden | [ADR-0075](../systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md) | 運用者は常設の権限を持たず、DB と種に同じ人が届かないようにする | 2026-12-23 |
 | bitwarden | [ADR-0076](../systems/bitwarden/docs/decisions/0076-vulnerability-intake-and-disclosure.md) | 脆弱性の報告を公開の窓口で受け、直した後に守れなかったことも公表する | 2026-12-23 |
 | bitwarden | [ADR-0078](../systems/bitwarden/docs/decisions/0078-accounts-network-and-separation-of-duties.md) | AWS のアカウント、ドメイン、API の入口の分け方 | 2026-12-23 |
 | bitwarden | [ADR-0079](../systems/bitwarden/docs/decisions/0079-osaka-warm-standby-and-reopen-order.md) | 大阪への切り替えの形と、書き込みを開けるまでの順序 | 2026-12-23 |
 | bitwarden | [ADR-0080](../systems/bitwarden/docs/decisions/0080-short-backup-retention.md) | DB のバックアップの保持の長さと、置き場所 | 2026-12-23 |
+| bitwarden | [ADR-0081](../systems/bitwarden/docs/decisions/0081-row-retention-where-undecided.md) | 期間の決まっていない行は、使い終わったら短く消し、争いに要る行は 1 年残す | 2026-12-23 |
 | bitwarden | [ADR-0082](../systems/bitwarden/docs/decisions/0082-content-free-server-telemetry.md) | サーバーの記録に載せる項目と、利用者の印 | 2026-12-23 |
 | bitwarden | [ADR-0083](../systems/bitwarden/docs/decisions/0083-client-telemetry-counts-to-watch.md) | 端末の計測の中身と、受け取る場所 | 2026-12-23 |
 | bitwarden | [ADR-0084](../systems/bitwarden/docs/decisions/0084-watch-canaries-and-lying-proxy.md) | 外からの見張りの作りと、守りが動いていることの確かめ方 | 2026-12-23 |
@@ -837,6 +840,7 @@
 | PM-157 | Bitwarden | iOS のキーボードの上に、利用者名の候補を出すか（P24） | S1 では出さない。サイトと利用者名の一覧が、保管庫の外に残る | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-158 | Bitwarden | 払わない組織の共有の項目を、いつ消すか（P25） | 180 日と 3 回の知らせの後 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-159 | Bitwarden | 運用に最低 7 人を置けるか（P26） | 置く。足りなければ公開を遅らせる。兼ねると、1 人の乗っ取りで DB と種の両方が漏れる | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-160 | Bitwarden | アカウントの削除に、取り消せる待ちを置くか。置かないと、2 つ目の要素まで奪った者がすぐに消せる | 置かない（求めにすぐ応じる）。置くなら、封じた保管庫を早く消す時と同じ 72 時間 | [ADR-0073](../systems/bitwarden/docs/decisions/0073-deletion-order-and-precedence.md) | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -922,6 +926,10 @@
 | DOC-076 | Bitwarden | [ADR-0001](../systems/bitwarden/docs/decisions/0001-platform-and-stack.md)、[ADR-0010](../systems/bitwarden/docs/decisions/0010-unlocked-state-and-lock.md)、[ADR-0046](../systems/bitwarden/docs/decisions/0046-extension-key-holding-context.md) | 「鍵を JavaScript に出さない」と「`storage.session` に置く」が両立しない。背後のページが止まるブラウザだけの例外とし、承認（CR-40）まで使わないと注記した。例外を認めるか | Dev（暗号の担当） | 待ち |
 | DOC-077 | Bitwarden | [ADR-0002](../systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md)、[ADR-0004](../systems/bitwarden/docs/decisions/0004-ciphertext-format-and-crypto-agility.md)、[ADR-0005](../systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md) | 抜けた人からの守り、サーバーが知ること、nonce の理由、世代を上げる人が、後の ADR（0015、0021、0032）と違った。慎重なほうに直して注記した。この読みでよいか | Dev（暗号の担当） | 待ち |
 | DOC-078 | Bitwarden | [ADR-0008](../systems/bitwarden/docs/decisions/0008-autofill-and-passkey-origin.md)、[ADR-0011](../systems/bitwarden/docs/decisions/0011-breached-password-check.md)、[ADR-0041](../systems/bitwarden/docs/decisions/0041-equivalent-domains-by-owner.md)、[ADR-0072](../systems/bitwarden/docs/decisions/0072-external-destination-register.md) | BS の印、検査の結果の置き場所、同等のドメインの置き場所、Digital Asset Links の例外が、ほかの ADR（0044、0061、0063、0043）と違った。後の ADR にそろえて注記した。この読みでよいか | Dev | 待ち |
+| DOC-079 | Bitwarden | [security.md](../systems/bitwarden/docs/architecture/security.md) 6 節、[ADR-0019](../systems/bitwarden/docs/decisions/0019-opaque-identifiers-and-keyservice-limits.md)、[login-keyservice.md](../systems/bitwarden/docs/architecture/data-model/login-keyservice.md) | `login-keyservice` がログインの途中の状態を封じる共有の鍵が、鍵の台帳（表 KEY）にない。置くと、KMS の復号の見張りの数（タスク × 鍵の数）も変わる | 暗号の担当、Ops | 待ち |
+| DOC-080 | Bitwarden | [observability.md](../systems/bitwarden/docs/architecture/observability.md) 14 節、[security.md](../systems/bitwarden/docs/architecture/security.md) 6 節 | 記録の印（`account_ref`）の鍵の置き場所が、「`prod` の秘密の保管」と「`prod` の KMS」で違う。漏れた時の扱いが変わる | Ops、暗号の担当 | 待ち |
+| DOC-081 | Bitwarden | [regulatory-compliance-japan.md](../systems/bitwarden/docs/architecture/regulatory-compliance-japan.md) 12 節、[security.md](../systems/bitwarden/docs/architecture/security.md) 14 節 | `authority_requests`・`privileged_access_grants`・`vulnerability_reports` を「別の DB・別の台帳」とだけ書き、どのアカウントに置くかがない。`prod` に置かないことだけ決めた | Ops、法務 | 待ち |
+| DOC-082 | Bitwarden | [ADR-0064](../systems/bitwarden/docs/decisions/0064-audit-event-shape-and-delivery-ranges.md)、[data-model.md](../systems/bitwarden/docs/architecture/data-model.md) 8・9 節 | 監査のセグメントを組織ごとに 1 分で切ると、1 つに平均 2〜3 件しか入らず、最大で 1 日約 60 万個になる。間隔を延ばすかを決める | Dev、Ops | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

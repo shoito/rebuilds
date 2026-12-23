@@ -272,7 +272,7 @@ sequenceDiagram
 
 **KDF はサーバーの負荷にならない。** Argon2id は端末で動く。サーバーのログインの計算は、楕円曲線の計算が数回だけである。朝の解錠の多くは手元の包みで開き、サーバーには差分の同期だけが来る。
 
-大きさの計算（S1）：項目だけで 3,810 万 × 1,317 バイト ＝ 約 50 GB。列、索引、目録、見出し、90 日の監査を足すと約 125 GB になる（[capacity.md](capacity.md) の 7.1 節）。新しい端末の最初の同期は、150 項目で約 0.2 MB、上限の 10,000 項目で約 14 MB である。
+大きさの計算（S1）：項目だけで 3,810 万 × 1,317 バイト ＝ 約 50 GB。列、索引、目録、見出し、90 日の監査を足すと約 125 GB になる（[capacity.md](capacity.md) の 7.1 節）。新しい端末の最初の同期は、150 項目で約 0.2 MB、上限の 10,000 項目で約 14 MB である。データモデルの後の見込みは約 150 GB である（[data-model.md](data-model.md) の 8 節）。
 
 | 先送りすること | 始める条件 |
 | --- | --- |
@@ -388,13 +388,13 @@ S1 の月あたりの見積もり。単価の確認はまだなので、全体�
 
 ## 7. 領域の文書
 
-ADR の番号は、領域に割り当てた範囲の中で取る。余りの番号は 0018、0023、0028、0033、0037、0045、0050、0054、0062、0066、0073、0077、0081、0087 で、その領域が次に使う。
+ADR の番号は、領域に割り当てた範囲の中で取る。余りの番号は 0018、0023、0033、0037、0045、0050、0054、0062、0066、0077、0087 で、その領域が次に使う。
 
 | ファイル | 範囲 | ADR | レビュー | 関わる Epic |
 | --- | --- | --- | --- | --- |
 | [crypto-core.md](crypto-core.md) | 鍵の導出とラベル、COSE の形、方式の組の入れ替え、ベクトル、束縛 | 0014〜0017 | 暗号の担当、Dev、外部 | E2 |
 | [login-and-sessions.md](login-and-sessions.md) | OPAQUE、`login-keyservice`、2 段階のログイン、パスキーでのログイン、端末の承認、セッション | 0019〜0022 | 暗号の担当、Dev、Ops | E3 |
-| [sync-and-offline.md](sync-and-offline.md) | 目録、連番、オフラインの列、統合、復旧の世代、履歴とゴミ箱 | 0024〜0027 | Dev、QA | E4 |
+| [sync-and-offline.md](sync-and-offline.md) | 目録、連番、オフラインの列、統合、復旧の世代、履歴とゴミ箱 | 0024〜0028 | Dev、QA | E4 |
 | [organizations-and-sharing.md](organizations-and-sharing.md) | 名簿の署名、コレクション、役割、指紋、鍵の世代の更新 | 0029〜0032 | 暗号の担当、PM、QA | E8 |
 | [recovery.md](recovery.md) | 回復コード、組織の回復、知らせと待ち | 0034〜0036 | PM、暗号の担当、QA | E9 |
 | [autofill.md](autofill.md) | 入力欄の見つけ方、DT-FILL、iframe、保存の提案、同等のドメイン | 0038〜0041 | Dev、QA | E7 |
@@ -405,13 +405,13 @@ ADR の番号は、領域に割り当てた範囲の中で取る。余りの番�
 | [import-export-and-health.md](import-export-and-health.md) | 他製品からの取り込み、暗号化した書き出し、漏えい・使い回しの検査 | 0059〜0061 | Dev、PM | E10 |
 | [admin-and-audit.md](admin-and-audit.md) | 組織の方針、監査の種類と鎖、運用者の画面 | 0063〜0065 | PM、Ops、QA | E12 |
 | [billing-and-plans.md](billing-and-plans.md) | プラン、席の数え方、決済の代行、解約の後の扱い | 0067〜0069 | PM、Dev | E12 |
-| [regulatory-compliance-japan.md](regulatory-compliance-japan.md) | 個人情報、外部送信、輸出、開示の求め、相続、未成年、特商法 | 0070〜0072 | 法務、PM | E13 |
+| [regulatory-compliance-japan.md](regulatory-compliance-japan.md) | 個人情報、外部送信、輸出、開示の求め、相続、未成年、特商法 | 0070〜0073 | 法務、PM | E13 |
 | [security.md](security.md) | 脅威の一覧、鍵の置き場所、サーバーの守り、脆弱性の受付 | 0074〜0076 | Ops、暗号の担当 | E1、E13 |
-| [infrastructure.md](infrastructure.md) | アカウントの分け方、ネットワーク、大阪の DR、CI/CD | 0078〜0080 | Ops、Dev | E1、E13 |
+| [infrastructure.md](infrastructure.md) | アカウントの分け方、ネットワーク、大阪の DR、CI/CD | 0078〜0081 | Ops、Dev | E1、E13 |
 | [observability.md](observability.md) | 中身を含まない計測、合成監視、SLO | 0082〜0084 | Ops、QA | E1、E13 |
 | [capacity.md](capacity.md) | 朝の山、取り直しの殺到、上限、費用 | 0085、0086 | Ops、Dev | E4、E13 |
 
-このほかに、工程ごとの経緯の [design-log.md](design-log.md) がある。データモデルは次の工程で書く。
+このほかに、工程ごとの経緯の [design-log.md](design-log.md) がある。データモデルの正本は [data-model.md](data-model.md)（規約、目録、全体の ER 図、道筋、不変条件）と [data-model/](data-model/) である。列ごとに「サーバーが読めるか」を書いた。置き場所ごとに盗んだ者が何を得るかは [data-model/stores.md](data-model/stores.md) の 3〜5 節にある。
 
 ## 8. 進め方
 

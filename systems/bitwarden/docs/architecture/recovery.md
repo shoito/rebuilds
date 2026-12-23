@@ -388,11 +388,11 @@ CR-24 への今の案：`account_id` は変えず、`ak_epoch` を前の値に 1
 
 | 表・手元の状態 | 主な列 |
 | --- | --- |
-| `recovery_codes` | `account_id`（一意）、`auth_hash`（SHA-256）、`wrap_id`、`state`、`confirmed_at`、`last_checked_at` |
+| `recovery_codes` | `recovery_code_id`（包みの `wrap_id` と同じ）、`account_id`、`auth_hash`（SHA-256）、`state`、`confirmed_at`、`last_checked_at` |
 | `recovery_requests` | `request_id`、`account_id`、`path`（R4〜R6、R9）、`state`、`first_notice_at`、`ready_at`、`expires_at`、`cancelled_by` |
 | `recovery_notices` | `request_id`、`kind`、`channel`、`handed_off_at` |
 | `sealed_vaults` | `sealed_id`、`account_id`、`ak_epoch`（封じた時の値）、`sealed_at`、`purge_at`、`imported_at` |
-| `org_recovery_keys` | `org_id`、`key_epoch`、`public_key`、`fingerprint`、`state` |
-| `org_recovery_key_boxes` | `org_id`、`key_epoch`、`account_id`、`box`、`signed_by` |
-| `work_handover_requests` | `request_id`、`org_id`、`collection_id`、`left_account_id`、`recipient_account_id`、`state`（DT-REC-3）、`approved_by_1`、`approved_by_2`、`reason`、`expires_at` |
+| `org_recovery_keys` | `org_id`、`recovery_epoch`、`public_key`、`fingerprint`、`state` |
+| `org_recovery_key_boxes` | `org_id`、`recovery_epoch`、`account_id`、`recovery_key_box`、`signer_fingerprint` |
+| `work_handover_requests` | `request_id`、`org_id`、`collection_id`、`left_account_id`、`recipient_account_id`、`state`（DT-REC-3）、`approved_by_1`、`approved_by_2`、`reason_code`、`expires_at` |
 | `org_recovery_requests` | `request_id`、`org_id`、`target_account_id`、`state`、`approved_by_1`、`approved_by_2`、`reason_code`、`expires_at` |

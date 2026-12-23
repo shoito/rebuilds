@@ -282,7 +282,7 @@ gantt
 
 | 置くもの | 形 | 施錠中に使えるか |
 | --- | --- | --- |
-| `items`：同期した暗号文と包み | サーバーの暗号文のまま | 復号できない |
+| `local_items`：同期した暗号文と包み | サーバーの暗号文のまま | 復号できない |
 | `base`：統合の元にする前の暗号文。未送信の変更がある項目だけ | 同上 | 同上 |
 | `queue`：未送信の変更 | 用途を分けた鍵で暗号化 | 作り終えたものは送れる |
 | `staged`：施錠中に受けた変更 | サーバーの暗号文のまま。未確認 | 使わない |
@@ -396,9 +396,9 @@ gantt
 | 表・手元の置き場 | 主な列 |
 | --- | --- |
 | `vaults` | `vault_id`、`kind`（`personal`・`collection`）、`owner_account_id` か `org_id`、`vault_seq`、`manifest_rev`、`key_epoch` |
-| `vault_items` | `(vault_id, object_id)`、`object_rev`、`ciphertext`、`content_hash`、`size_class`、`created_seq`、`seq`、`written_at`、`tombstone` |
-| `item_key_wraps` | `(vault_id, object_id, key_epoch)`、`object_rev`、`wrap` |
+| `vault_items` | `(vault_id, object_id)`、`object_rev`、`sealed_content`、`content_hash`、`size_class`、`created_seq`、`updated_seq`、`written_at`、`tombstone` |
+| `item_key_wraps` | `(vault_id, object_id)`、`object_rev`、`key_epoch`、`sealed_item_key` |
 | `manifest_headers` | `(vault_id, manifest_rev)`、`header`、`header_hash`、`op_id`（保管庫の中で一意）、`written_at`。180 日 |
 | `manifest_buckets`・`manifest_tables` | `(vault_id, bucket_no)`、`entries`、`hash`。今のものだけ |
 | `sync_restore_state` | `restore_epoch`、`raised_at`、`reason`、`extensions_until`。上げるのは infrastructure の領域のワークフロー |
-| 端末 | `items`、`base`、`queue`、`staged`、`headers`、`rosters`（4.10 節） |
+| 端末 | `local_items`、`base`、`queue`、`staged`、`headers`、`rosters`（4.10 節） |

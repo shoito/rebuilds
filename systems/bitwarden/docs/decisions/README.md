@@ -30,6 +30,7 @@ Bitwarden の再構築に関する決定。リポジトリ共通の決定は [do
 | [0025](0025-local-store-and-locked-sync.md) | 未送信の変更は暗号化して先に手元へ保存し、施錠中は確かめずに取り置く | proposed |
 | [0026](0026-resend-after-restore-epoch.md) | 復旧の後は、手元の見出しの鎖をそのまま継ぎ足して戻す | proposed |
 | [0027](0027-history-trash-and-long-offline.md) | 履歴・ゴミ箱は中身の中に持ち、競合の負けた値は利用者が見るまで残す | proposed |
+| [0028](0028-content-and-key-wrap-in-separate-rows.md) | 項目の中身と鍵の包みを別の行に置き、端末が作る ID に時刻を入れない | proposed |
 | [0029](0029-signed-roster-chain.md) | 名簿は全体を毎回書き、変更できる役割が署名した鎖にする | proposed |
 | [0030](0030-collection-access-list-and-groups.md) | コレクションの権限の表に署名し、グループは端末が人へ展開する | proposed |
 | [0031](0031-invitation-and-fingerprint-entry.md) | 指紋は「一致した」を押させず、聞いた数字を入れさせる | proposed |
@@ -67,12 +68,14 @@ Bitwarden の再構築に関する決定。リポジトリ共通の決定は [do
 | [0070](0070-legal-config-catalog.md) | 法務の結論は `legal.*` のカタログで持ち、未設定なら送らない・売らない側にする | proposed |
 | [0071](0071-authority-requests-and-preservation.md) | 開示の求めは案件で受け、持っているものの範囲だけを 2 人で取り出す | proposed |
 | [0072](0072-external-destination-register.md) | 外部へ送る情報を 1 つの台帳で持ち、画面と通信の検査に同じものを使う | proposed |
+| [0073](0073-deletion-order-and-precedence.md) | 消す時は、保全・取り消しの待ち・期限の順に見て、鍵の包みから先に消す | proposed |
 | [0074](0074-key-inventory-and-rotation.md) | 運用の鍵を 1 つの台帳で持ち、鍵ごとに失った時と漏れた時を決める | proposed |
 | [0075](0075-operator-access-and-split-of-secrets.md) | 運用者は常設の権限を持たず、DB と種に同じ人が届かないようにする | proposed |
 | [0076](0076-vulnerability-intake-and-disclosure.md) | 脆弱性の報告を公開の窓口で受け、直した後に守れなかったことも公表する | proposed |
 | [0078](0078-accounts-network-and-separation-of-duties.md) | AWS のアカウント、ドメイン、API の入口の分け方 | proposed |
 | [0079](0079-osaka-warm-standby-and-reopen-order.md) | 大阪への切り替えの形と、書き込みを開けるまでの順序 | proposed |
 | [0080](0080-short-backup-retention.md) | DB のバックアップの保持の長さと、置き場所 | proposed |
+| [0081](0081-row-retention-where-undecided.md) | 期間の決まっていない行は、使い終わったら短く消し、争いに要る行は 1 年残す | proposed |
 | [0082](0082-content-free-server-telemetry.md) | サーバーの記録に載せる項目と、利用者の印 | proposed |
 | [0083](0083-client-telemetry-counts-to-watch.md) | 端末の計測の中身と、受け取る場所 | proposed |
 | [0084](0084-watch-canaries-and-lying-proxy.md) | 外からの見張りの作りと、守りが動いていることの確かめ方 | proposed |

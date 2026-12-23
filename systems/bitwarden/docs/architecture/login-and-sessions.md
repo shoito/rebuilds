@@ -378,13 +378,13 @@ sequenceDiagram
 | 表・手元の状態 | 主な列 |
 | --- | --- |
 | `opaque_records` | `account_id`、`credential_id`（一意）、`seed_epoch`、`ksf_id`、`record`、`created_at`、`login_blocked_at` |
-| `login_attempts` | `attempt_id`、`account_id`（なければ空）、`sealed_state`、`expires_at`（2 分） |
+| `login_attempts` | `attempt_id`、`account_id`（なければ空）、`keyservice_sealed_state`、`expires_at`（2 分） |
 | `login_counters` | `account_id`、`scope`（`known:<device_id>`・`unknown`）、`consecutive_failures`、`blocked_until` |
-| `devices` | `device_id`、`account_id`、`kind`、`name`、`first_seen_at`、`last_seen_at`、`revoked_at` |
+| `devices` | `device_id`、`account_id`、`kind`、`display_name`、`push_provider`、`push_token`、`first_seen_at`、`last_seen_at`、`revoked_at` |
 | `sessions` | `session_hash`、`device_id`、`state`、`authenticated_at`、`idle_expires_at`、`expires_at` |
-| `login_passkeys` | `credential_id`、`account_id`、`public_key`、`sign_count`、`has_wrap`、`name` |
-| `two_step_methods` | `method_id`、`account_id`、`type`、`sealed_secret`（KMS）、`failures` |
-| `device_requests` | `request_id`、`account_id`、`ephemeral_pub`、`state`、`box`、`expires_at` |
+| `login_passkeys` | `passkey_credential_id`、`account_id`、`public_key`、`sign_count`、`display_name`。開けるかは `key_wraps` の行の有無で決める |
+| `two_step_methods` | `method_id`、`account_id`、`type`、`kms_sealed_secret`。失敗の数は `login_counters` |
+| `device_requests` | `request_id`、`account_id`、`ephemeral_public_key`、`state`、`account_key_box`、`expires_at` |
 | 端末の手元 | セッションの秘密、端末の印、`max_ksf_id`、登録の最後の通（封じて 14 日） |
 
 TOTP の秘密は、サーバーが確かめに使うので読める。[ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md) の「サーバーが知ること」の表に書いた。
