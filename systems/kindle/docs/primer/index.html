@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と SQL の基本、スマートフォンで文章を読んだ経験。組版や暗号の知識は要らない</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">「120 ページ」がなぜ当てにならないのかから始めて、場所の覚え方、日本語の組み方、本の改訂、2 台の端末、買った本の守り方と止め方、読み放題の分け方までを、短い自作の話を例に説明します。<a href="../../../../docs/primer/index.html#adr">ADR</a> やデータモデルの書き方など、どの題材にも共通の知識は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -329,9 +330,9 @@
       </ol>
       <figcaption>届いた順ではなく、読んだ順で決める。端末の時計の 3 日のずれも入らない</figcaption>
     </figure>
-    <p>「大きいほうを残す」では、読み返す人がいつも先へ飛ばされます。「後に届いたほうを残す」では、地下鉄の古い記録が勝ちます。そこで 2 つに分けました。<strong><a class="t" href="#g-resume">最後に読んだ所</a></strong>へは自動で移り、<strong><a class="t" href="#g-furthest">いちばん先</a></strong>はボタンを押した時だけ移ります。</p>
+    <p>「大きいほうを残す」では、読み返す人がいつも先へ飛ばされます。「後に届いたほうを残す」では、地下鉄の古い記録が勝ちます。そこで 2 つに分けました。<strong><a class="t" href="#g-resume">最後に読んだ所</a></strong>へは自動で移り、<strong><a class="t" href="#g-furthest">いちばん先</a></strong>はボタンを押した時だけ移ります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>自動で移るのは、開いてすぐに答えが届き、まだめくっていない時だけです。その端末に送っていない記録があれば、勝手に移らず「移りますか」と聞きます。</p>
-    <div class="callout warn"><span class="label">限り</span><p>位置は、本を閉じた時や画面を消した時にすぐ送ります。<strong>開いたまま置いた端末の位置は、スマートフォンで最大 30 秒、電子ペーパーで最大 10 分古いことがあります。</strong>つながらない端末の続きは、つながるまで届きません。</p></div>
+    <div class="callout warn"><span class="label">限り</span><p>位置は、本を閉じた時や画面を消した時にすぐ送ります。<strong>開いたまま置いた端末の位置は、スマートフォンで最大 30 秒、電子ペーパーで最大 10 分古いことがあります。</strong>つながらない端末の続きは、つながるまで届きません。端末を再起動して、いつ読んだか分からなくなった時は、どちらから続けるかを聞きます。</p></div>
     <div class="quiz" data-answer="1">
       <p class="q">この後、読者がスマートフォンで本を開きます。どこが出ますか。</p>
       <div class="opts">
@@ -341,7 +342,7 @@
       </div>
       <div class="why">最後に読んだのは、22:40 の 48,900 です。52,900 は「いちばん先」としてボタンで選べます。大きさでも、届いた順でもなく、読んだ時刻で決めます。</div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md">ADR-0004</a>、開いた時の 8 行の決定表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">library-and-sync.md</a> の 4.5 節、この例は 4.6 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md">ADR-0004</a>、開いた時の 9 行の決定表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">library-and-sync.md</a> の 4.5 節、この例は 4.6 節。</small></p>
   </section>
 
   <section class="s" id="notes">
