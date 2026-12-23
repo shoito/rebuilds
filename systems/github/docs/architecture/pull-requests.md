@@ -77,7 +77,7 @@ head または base の ref が動くと、ストレージが Event（`repo_id`�
    - 次に、1 つのトランザクションで、`head_sha`、タイムラインの記録（「N 件のコミットを追加」、force push なら旧と新）、`pull_request.synchronize` の Event（11 節）を書く。
    - 残りは、この Event を受けて行う：マージ可能かの再計算（3.3 節）、古いレビューのコメントの位置の付け直し（4.3 節）、古い承認の取り消し（ruleset の設定による。4.5 節）、自動マージの取り消し（9 節）。Actions と Webhook も、この Event で動く。
 3. base が動いた PR：マージ可能かを「計算中」にし、再計算を積む（3.3 節）。
-4. base が動いた PR：base に head が含まれたかを調べる（1.3 節）。
+4. base が動いた PR：マージの記録が `succeeded` なら、`merged` にする（6.2 節）。記録がなければ、base に head が含まれたかを調べる（1.3 節）。
 
 - Event の順序には頼らない。同じ PR への更新は、PR の行のロックで直列にする。Git で読んだ SHA が DB の `head_sha` と同じなら何もしない（冪等）。
 - PR を作ったときと `reopen` したときも、その Event（`opened`・`reopened`）を受けて、同じ処理を 1 回行う。作成が head を読んでから行を書くまでの間の push は、Event を処理するときに PR の行がなく、見落とすからである。
@@ -115,6 +115,7 @@ head または base の ref が動くと、ストレージが Event（`repo_id`�
 | マージ可能か | `(network_id, base_sha, head_sha)` | DB の `pull_request_merge_states`（下） |
 | テストマージのコミット | 同上 | Git（`refs/pull/{number}/merge`） |
 
+- **テストマージは、使う前に objects が残っているかを確かめる。** なければ作り直す。どの ref からも到達できなくなった後に、保守で消えていることがある（[git-storage.md](git-storage.md) の 8.1 節。2026-12-24 に追加）。
 - `opts` は、空白の無視、rename の検出の有無など、結果を変える選択肢だけを含める。
 - 共有のキャッシュの基盤（Valkey か S3 か）は [infrastructure.md](infrastructure.md) で決める。
 - 権限の判定は、キャッシュの前に行う。キャッシュのキーはネットワーク単位だが、キャッシュからの読み取りは、判定を通った要求からだけにする（ADR-0002）。
@@ -379,14 +380,22 @@ sequenceDiagram
     Note over A: (1) can(actor, write, base_repo)
     Note over A,D: (2) evaluate(..., merge(method)) を DB の写しで事前判定
     A->>D: (3) pull_request_merges に「開始」を記録<br/>（expected_base_sha, head_sha, method）
-    A->>S: (4) MergePullRequest(base_ref, expected_base_sha, head_sha, method, message, signer)
+    A->>S: (4) MergePullRequest(merge_id, base_ref, expected_base_sha, head_sha, method, message, signer)
     Note over S: Git の現在の base・head を読み、expected と違えば失敗（競合）<br/>evaluate を現在の SHA で再評価（ADR-0011）<br/>コミットを作り、署名する
-    S->>D: base の ref を比較交換で更新（複製の合意、ADR-0003・ADR-0006）、outbox に ref の Event
+    S->>D: base の ref を比較交換で更新（複製の合意、ADR-0003・ADR-0006）。<br/>同じトランザクションで、(3) の記録を「成功」にし、outbox に ref の Event
     S-->>A: 結果
-    A->>D: (5) PR を merged にし、merge_commit_sha を記録
+    A->>D: (5) PR を merged にし、merge_commit_sha を写す
 ```
 
-- 正本は Git の ref の更新（4）。（5）の前に API が落ちても、ref の Event の処理（2 節の 4）が「base に head が含まれた」ことを検出し、（3）の記録と照合して `merged` にする。二重のマージは、（4）の比較交換で起こらない。
+- **マージできたかは、（3）の記録で決まる。** base の更新を確定するトランザクションで、記録も `succeeded` にする（[git-storage.md](git-storage.md) の 5.2 節）。base だけが動いて、記録が残らないことはない。PR の `merged` は、この記録の写しである。（5）の前に API が落ちたら、ref の Event の処理（2 節の 4）が、記録を見て `merged` にする。
+- **2 回目のマージは、base を動かす前に断る。** base の更新を予約するトランザクションで、自分の記録がまだ `started` で、その PR に `succeeded` の記録がないことを確かめる。同じリポジトリの更新は 1 つずつ進むので、2 つのマージが両方とも通ることはない。
+- **PR を閉じる、base を変える、キューから外すときは、先に記録を見る。** （3）とこれらの操作は、PR の行のロックで 1 つずつ行う。
+  - `started` で、更新の予約がない記録は、`failed` にしてから操作を行う。遅れていたマージは、予約のときに断られる。
+  - 更新の予約がある記録は、確定か中止を待つ。
+  - `succeeded` の記録があれば、操作を行わず、PR を `merged` にする。
+
+> 2026-12-24 の注記：以前は、（5）の前に API が落ちたら、base に head が含まれることから見つけるとしていた。squash と rebase は新しいコミットを作るので、base に head は含まれない。PR が `open` のまま残り、もう一度マージすると、base に同じ PR のコミットが 2 つできた。
+
 - 利用者の要求には `expected_head_sha` を付けられるようにする（本家の REST API の `sha` 引数に相当）。画面で見た head と違えば失敗させ、見ていないコミットのマージを防ぐ。
 - マージの後、head のブランチの自動削除（リポジトリの設定）を行う。削除も ruleset を通す。**消すのは、head がマージした `head_sha` のままのときだけにする**（比較交換）。違えば、ブランチを残す（2026-12-23 に修正。以前は確かめずに消し、マージの直後に成功した push を失った）。
 
@@ -461,9 +470,12 @@ sequenceDiagram
 
 - グループの一時的なブランチの tip は、キューの設定の方式で作った「取り込んだ後の base の姿」そのものである。チェックが通ったら、base の ref を **その SHA へ早送り（fast-forward）で比較交換** する。作り直さないので、検査した SHA と取り込む SHA が一致する。
 - **取り込む直前に、グループの各 PR の head を Git で読む。** キューに入れたときの `head_sha` と違う PR は外し（理由：head の変更）、その PR を含むグループを作り直す。外さないと、後から push したコミットが base にないまま、PR が `merged` になる。本家の文書には、キューに入っている PR に push したときの振る舞いの記述がない（[Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)、2026-12-23 に確認。**未検証**）。本システムの規則とする。
-- base が他の経路で動いていたら（バイパスの push など）、比較交換が失敗する。キューの全グループを作り直す。
+- **早送りも、マージの記録と一緒に決める。** 早送りの前に、グループの PR ごとに `pull_request_merges` の行を書き、6.2 節と同じ条件で base を動かす。Worker は、ほかの Worker から引き継いだときと、グループを作り直す前に、この記録を見る。`succeeded` の PR はもう base に入っているので、`merged` にしてキューから外す。
+- base が他の経路で動いていたら（バイパスの push など）、比較交換が失敗する。残っている PR で、キューの全グループを作り直す。
 - 取り込みのたびに、ruleset の push の規則を再評価する（5.3 節）。
 - 状態とタイムライン：`enqueued`、`dequeued`（理由：失敗、手動、衝突、base の変更、head の変更、タイムアウト）、`merged`。
+
+> 2026-12-24 の注記：早送りとマージの記録を、一緒に決めるようにした。以前は、早送りの後、DB に書く前に Worker が止まると、次の Worker には、base が他の経路で動いたように見えた。取り込んだ PR を、もう一度積み直した。
 
 ### 8.4 状態の持ち方
 

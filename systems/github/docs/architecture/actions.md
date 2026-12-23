@@ -74,8 +74,11 @@ push・PR・Issue・schedule・dispatch
 
 - **`pull_request` の実行は、Event が指す head のテストマージができてから始める。** 使うのは、その head と、計算した時の base の組の結果（`pull_request_merge_states` の `test_merge_sha`）である。`refs/pull/N/merge` は、前の head の結果のことがあるので使わない。計算が終わるまで待ち、衝突があるか計算できなければ、実行を作らない（衝突のときは本家も走らせない。2026-12-23 に確認）。
 - **その結果は、PR の head のコミットに付ける。** `workflow_runs.head_sha` は head、`merge_sha` は走らせたテストマージのコミットを持つ。ruleset は head のチェックを見る（[pull-requests.md](pull-requests.md) の 5.4 節）。
+- **ジョブは、待っている間に ref が動いても、自分の `<BRAND>_SHA` を取得できる。** base が動いてテストマージを作り直すか、ブランチが消えると、その SHA はどの ref からも到達できなくなる。非公開のネットワークでも、そのジョブにだけは返す（[git-storage.md](git-storage.md) の 7.2 節）。やり直せる間は、objects も消さない（同 8.1 節）。
 
 > 2026-12-23 の注記：上の 2 つを足した。以前は、Event を受けた時の `refs/pull/N/merge` で走らせていた。計算が終わる前だと、1 つ前の head の中身で走り、新しい head が、確かめられないまま成功になった。チェックを付ける先も「対象のコミット」とだけ書き、テストマージに付けると読むと、head を見る ruleset の必須のチェックがいつまでも揃わなかった。
+>
+> 2026-12-24 の注記：3 つ目の、待っているジョブの項目を足した。以前は、非公開のネットワークで、待っている間に base が動くと、ジョブが対象のコミットを取得できずに失敗した。
 
 - **`<BRAND>_TOKEN` で起こしたイベントからは、原則として実行を作らない。** 本家と同じく、`workflow_dispatch` と `repository_dispatch` を除く。PR を `<BRAND>_TOKEN` で作った・更新したときの `pull_request` は、書き込みの権限のある人の承認を待つ実行にする（本家の挙動）。無限の連鎖を防ぐ。
 - **受け付けの制限**：本家の制限（リポジトリあたり 10 秒に 1,500 イベント、全体で 10 秒に 500 実行の作成）に倣い、リポジトリごとのトークンバケットで絞る（[Actions limits](https://docs.github.com/en/actions/reference/limits)）。
@@ -128,7 +131,7 @@ stateDiagram-v2
 
 - 結論（`conclusion`）は `success`・`failure`・`cancelled`・`skipped`・`timed_out`・`action_required`・`startup_failure`・`neutral`。本家の [Checks API](https://docs.github.com/en/rest/checks/runs) の値にそろえる。
 - 実行の最長は 35 日（本家と同じ）。超えたら `cancelled` にする。
-- 再実行は 1 つの実行につき 50 回まで。再実行は `run_attempt` を増やし、ジョブを作り直す。
+- 再実行は 1 つの実行につき 50 回まで、最初の実行から 30 日以内（本家と同じ。[Re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)、2026-12-24 に確認）。再実行は `run_attempt` を増やし、ジョブを作り直す。
 
 ### 4.2 ジョブ
 

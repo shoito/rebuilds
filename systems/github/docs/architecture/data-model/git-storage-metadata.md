@@ -209,6 +209,7 @@ erDiagram
 - 索引：`(created_at) WHERE state = 'pending'` — 30 秒を過ぎた `pending` の回収と、最古の経過時間の監視。
 - CHECK：`state IN (...)`、`(state = 'pending') = (resolved_at IS NULL)`。
 - 確定と中止は `UPDATE ... SET state = $2 WHERE id = $1 AND state = 'pending'` で書く。更新が 0 行なら、相手（coordinator か回収）が先に決めている。`repository_checksums` を変えず、coordinator は成功を返さない。
+- マージによる更新では、同じトランザクションで、`ref_transaction_id` がこの `id` の `pull_request_merges` の行も `succeeded` か `failed` にする（[pull-requests.md](pull-requests.md)）。
 
 ### `repair_jobs`
 

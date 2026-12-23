@@ -154,6 +154,10 @@ sequenceDiagram
   - `network_replicas` の行をロックして読み直し、ack を返した複製のうち、今も `healthy` のものが 2 つ以上ある。
 - 同じトランザクションで、`healthy` なのに ack のない複製を `out_of_sync` にする。PREPARE を送った後で `healthy` になった複製も含める。
 - 同じトランザクションで、outbox の Event（`repository.refs_updated`）を書く。写しを持つ受け手は、Event の中身を順に当てるのではなく、Git の今の ref に合わせる（ADR-0005）。
+- **マージによる更新では、PR のマージの記録（`pull_request_merges`）も、この手順の中で決める**（[pull-requests.md](pull-requests.md) の 6.2 節）。
+  - 2 の予約と同じトランザクションで、記録がまだ `started` で、その PR に `succeeded` の記録がないことを確かめ、記録に `txn_id` を書く。1 つでも欠けたら、予約しない。
+  - 確定と同じトランザクションで `succeeded` に、中止と同じトランザクションで `failed` にする。5.3 節の回収が決めるときも同じ。
+  - PR の行は、ここではロックしない。PR の Worker は、その行をロックしたまま `refs/pull/*` を更新するので、互いに待つことになる。
 - 3 で ack が 2 つ未満なら、成功を返さない。4 を書く前に coordinator が落ちた場合は、5.3 節の回収で決着させる。
 
 ### 5.3 途中で止まったときの回収
@@ -165,7 +169,7 @@ sequenceDiagram
 | `healthy` の複製の答え | 決め方 |
 | --- | --- |
 | `after` が 2 つ以上 | `committed`。5.2 節の 4 と同じ書き込みをする（outbox も書く） |
-| `after` が 1 つ以下で、`before` がある | `aborted`。予約を外す |
+| `after` が 1 つ以下で、`before` がある | `aborted`。予約を外す。マージの記録があれば `failed` にする |
 | `before` がなく、答えない複製がある | 決めずに聞き直す。ノードを失ったと決めたら（6.1 節）、その複製を除いて数える |
 | `after` の 1 つだけ | `committed`。中止すると、`healthy` の複製がなくなる |
 
@@ -264,6 +268,11 @@ objects がネットワークで共有されるので、次のことが起きる
   - 本家も「ネットワークのどのリポジトリに push したコミットも、上流を含むネットワークの他のリポジトリから到達できうる」と文書にしている（[About permissions and visibility of forks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks)、2026-09-26 に確認）。
   - **公開のネットワーク**：本家と同じく仕様として受け入れる。Web・API の SHA の参照（LEAK-WEB-02）と同じ扱いにする。
   - **非公開のネットワーク**：到達可能性の検査を既定でかける（2026-09-28 の決定。ADR-0007 の注記）。`gitd` が v2 の `want` を、要求したリポジトリの ref からの到達可能性で検査する（v0 の `allowReachableSHA1InWant` の無効に相当する処理を、v2 に自前で足す。Git の本体の設定だけでは実現できない）。Web・API の SHA の参照も、同じ検査をストレージの読み取りの RPC で行う。到達できなければ、Git は `not our ref`、Web・API は 404 を返す。検査は commit-graph と到達可能性のビットマップで行い、`(repo_id, ref のチェックサム, sha)` で結果をキャッシュする。本家より厳しいので、**本家との違い** として記録する。E1 の `fork-network-want-poc` で v0・v1・v2 の実際の振る舞いを結合テストに固定し、検査の費用を測る。実装は E3 の `fork-network-reachability-check` で行う。
+  - **非公開のネットワークの検査の例外は、1 つだけ：ジョブは、自分の実行の `<BRAND>_SHA` を、ref から到達できなくても取得できる**（2026-12-24 に追加）。待っている間に、base が動いてテストマージを作り直したり、ブランチを消したりすると、対象のコミットはどの ref からも到達できなくなるからである。
+    - フロントエンドが、ジョブの `<BRAND>_TOKEN` から実行を引き、DB にある SHA を 1 つだけ `gitd` に渡す。要求の中の値では決めない。
+    - 返すのは、そのコミットと、そこから到達できる objects だけである。ほかの SHA は、同じリポジトリの別の実行の SHA でも、上の検査を通らなければ返さない。
+    - この結果はキャッシュに入れない。入れると、後で同じ SHA を求めた人にも返してしまう。
+    - API の SHA の参照にも、同じ例外を使う。PAT とデプロイキーでの取得には使わない。
   - alternates の先の `network.git` の ref（`refs/networks/*`）は、そのリポジトリの ref として広告しない（v2 の `ls-refs` はリポジトリ自身の ref だけを返す）。
 - 秘密情報を push してしまった場合の完全な消去は、本家と同じく運用の手順で行う（11.3 節）。
 
@@ -288,6 +297,7 @@ objects がネットワークで共有されるので、次のことが起きる
 
 - 猶予（cruft の expiration）は 2 週間から始める。push の途中の objects や、進行中の読み取りが参照する objects を消さないため（Scaling Git's garbage collection の「消す前に push が参照すると壊れる」問題）。値は [capacity.md](capacity.md) のパラメーターにする。
 - **objects を消す直前に、根を読み直す。** `network.git` の `refs/networks/*` は写しなので、遅れていることがある。全体の repack は、古いパックを消す直前に、ネットワークの全てのリポジトリの今の ref を読み、そこから到達できる objects を残す。読み始めてから消し終わるまで、その複製は、このネットワークの `prepare` を待たせる（2026-12-23 に追加。以前は、repack の間に開いた PR の objects を消す順番があった）。
+- **実行の `<BRAND>_SHA` も根に加える。** 上の読み直しのときに、終わっていない実行と、まだやり直せる実行（[actions.md](actions.md) の 4.1 節）の SHA を DB から読む。2 週間の猶予には頼れない。猶予は、到達できなくなった時からではなく、objects を書いた時から数える。ジョブは、承認や待ち時間で 30 日まで待つこともある。Git には `gc.recentObjectsHook` で渡せる（[git-gc](https://git-scm.com/docs/git-gc)、2026-12-24 に確認。2026-12-24 に追加）。
 - 保守は、ref を変えないので、チェックサムに影響しない。各複製で独立に行う。
 - 同じネットワークの 3 つの複製で、同時に全体の repack をしない。常に 2 つ以上が通常の性能で読み取りを返せるようにする。
 - 実行の契機は、push の回数、パックの数、loose objects の数、前回からの経過時間で決める。本家の Git の `git maintenance`（[git-maintenance](https://git-scm.com/docs/git-maintenance)）の各作業を、スケジューラから明示的に呼ぶ（ノードの cron に任せない。負荷とタイミングを全体で制御するため）。

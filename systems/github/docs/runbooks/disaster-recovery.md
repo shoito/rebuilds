@@ -68,8 +68,8 @@
    3. 残り（アクセスされたものを先に）
    - 最初は複製を 1 つで戻し、全体が戻ってから 3 つにそろえる。1 つの間は、書き込みを受けない（読み取りだけ）。優先度 2 までが 3 つにそろったら、そのリポジトリの書き込みを開く。
 6. **DB と Git の食い違いを直す。** 復元したリポジトリごとに、読み取りを開く前に行う（[ADR-0005](../decisions/0005-git-as-source-of-truth.md)）。
-   - **復元を、1 回の ref の更新として DB に書く。** 1 つのトランザクションで、`repository_checksums` の `checksum` を復元した ref から計算した値にし、`version` を 1 進め、`pending_version` を空にする。`pending` の `ref_transactions` は `aborted` にする。`push_events` の行（`via = restore`）と outbox の `repository.refs_updated` も書く。ref の写しと open の PR は、この Event を受けた Worker が Git に合わせる。
-   - **失ったマージの PR を `open` に戻す。** `merged` の PR のうち、復元した base から `merge_commit_sha` に到達できないものを戻し、`pull_request_merges` の行を `failed`（`lost_in_restore`）にする。成功のままだと、もう一度マージできない。調べるのは、失った push が base を動かした PR だけでよい。
+   - **復元を、1 回の ref の更新として DB に書く。** 1 つのトランザクションで、`repository_checksums` の `checksum` を復元した ref から計算した値にし、`version` を 1 進め、`pending_version` を空にする。`pending` の `ref_transactions` は `aborted` にし、それを予約したマージの記録は `failed` にする。`push_events` の行（`via = restore`）と outbox の `repository.refs_updated` も書く。ref の写しと open の PR は、この Event を受けた Worker が Git に合わせる。
+   - **失ったマージの PR を `open` に戻す。** `pull_request_merges` の `succeeded` の行のうち、復元した base から `merge_commit_sha` に到達できないものを `failed`（`lost_in_restore`）にし、その PR を `open` に戻す。PR の `state` ではなく、この記録で探す。まだ `merged` と書かれていない PR もあるからである。成功の記録が残ると、もう一度マージできない。調べるのは、失った push が base を動かした PR だけでよい。
    - push の Event の記録のうち、復元した ref より新しいもの（失った push）と、`open` に戻した PR を一覧にして保存する。
 
    > 2026-12-23 の注記：以前は、ref の写しだけを作り直していた。DB のチェックサムは復元した ref より進んでいるので、どの複製も一致せず、復元したリポジトリを読めなかった。失ったマージの PR も `merged` のまま残った。

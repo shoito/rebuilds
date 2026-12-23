@@ -268,7 +268,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 
 ### `pull_request_merges`
 
-マージの開始と完了の記録。API が落ちても、ref の Event の処理がこれと照合して `merged` にする。出典：同 6.2 節。
+マージの記録。マージできたかの正本で、PR の `state` はその写し。base の ref の更新と、同じトランザクションで決める。出典：同 6.2・8.3 節、[git-storage.md](../git-storage.md) の 5.2 節。
 
 - 区分：R／分割：なし／保持：PR と同じ／S1：700 万行
 
@@ -283,14 +283,17 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 | `head_sha` | bytea | NO | | |
 | `via` | text | NO | `'api'` | `api`・`web`・`auto_merge`・`merge_queue`・`local_push` |
 | `state` | text | NO | `'started'` | `started`・`succeeded`・`failed` |
-| `merge_commit_sha` | bytea | YES | | |
-| `failure_reason` | text | YES | | `base_moved`・`ruleset`・`conflict`、`lost_in_restore`（災害復旧で base がマージの前に戻った）など |
+| `ref_transaction_id` | uuid | YES | | 予約した base の更新（`ref_transactions.id`）。キューの取り込みでは、グループの全ての行が同じ値を持つ。元の行は 7 日で消えるので、FK は張らない |
+| `merge_commit_sha` | bytea | YES | | 予約のときまでに書く |
+| `failure_reason` | text | YES | | `base_moved`・`ruleset`・`conflict`、`aborted`（base の更新が中止になった）、`cancelled`（閉じた、base を変えた、キューから外した）、`lost_in_restore`（災害復旧で base がマージの前に戻った）など |
 | `started_at` | timestamptz | NO | now() | |
 | `finished_at` | timestamptz | YES | | |
 
 - PK：`id`。FK：`pull_request_id` → `pull_requests.issue_id`。
 - UK：`(pull_request_id) WHERE state = 'succeeded'` — 二重のマージを記録の側でも防ぐ。
-- 索引：`(pull_request_id, started_at DESC)`。
+- 索引：`(pull_request_id, started_at DESC)`、`(ref_transaction_id) WHERE ref_transaction_id IS NOT NULL` — 確定と中止で引く。
+- 予約：`version` を予約した後に、同じトランザクションで `UPDATE ... SET ref_transaction_id = $txn WHERE id = ANY($ids) AND state = 'started'` を実行する。同じ PR に `succeeded` の行がないことも条件にする。更新した行が足りなければ、`version` の予約ごと取り消す。
+- 取り消し：`UPDATE ... SET state = 'failed' WHERE pull_request_id = $1 AND state = 'started' AND ref_transaction_id IS NULL`。
 
 ### `auto_merge_requests`
 

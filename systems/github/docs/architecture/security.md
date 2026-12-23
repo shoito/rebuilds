@@ -87,7 +87,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | --- | --- | --- |
 | S | 盗んだ SSH の鍵・トークンでの接続 | 鍵・トークンの失効を数秒で反映する（12 節）。弱い鍵の登録を拒否する（RSA 2048 bit 未満、DSA）。トークンは DB にハッシュだけを置く（ADR-0028） |
 | S | SSH のホスト鍵のなりすまし・漏洩 | ホスト鍵は Secrets Manager に置き、フロントエンドのメモリにだけ展開する。フィンガープリントを API（meta 相当）と文書で公開する。種類（Ed25519・ECDSA・RSA）ごとに独立して入れ替えられるようにする。本家は 2023-03-24 に RSA のホスト鍵が公開のリポジトリに一時露出し、RSA だけを入れ替えた（[We updated our RSA SSH host key](https://github.blog/news-insights/company-news/we-updated-our-rsa-ssh-host-key/)） |
-| I | 権限のないリポジトリの `upload-pack` | 判定関数を通してからストレージにつなぐ（ADR-0004）。fork のネットワークでオブジェクトを共有していても、要求したリポジトリから到達できるオブジェクトだけを返す（[git-storage.md](git-storage.md)） |
+| I | 権限のないリポジトリの `upload-pack` | 判定関数を通してからストレージにつなぐ（ADR-0004）。fork のネットワークでオブジェクトを共有していても、要求したリポジトリから到達できるオブジェクトだけを返す。例外は、ジョブが自分の実行のコミットを取得するときだけ（[git-storage.md](git-storage.md) の 7.2 節） |
 | T | 保護されたブランチへの不正な ref の更新 | `receive-pack` の前に ruleset を評価する（[pull-requests.md](pull-requests.md)）。push は ADR-0003 の合意の後にだけ成功を返す |
 | D | 巨大な clone の大量実行、遅い接続の占有 | 接続の数・時間・転送量の上限。アカウント・IP・リポジトリごとの同時実行の上限（[git-protocols.md](git-protocols.md)） |
 | R | push・clone を誰がしたか追えない | push は監査ログ（ADR-0029）。clone・fetch は内部のアクセスログ（トークンの ID を含む） |
