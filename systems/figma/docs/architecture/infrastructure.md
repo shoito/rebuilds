@@ -107,10 +107,11 @@ sequenceDiagram
 - **WebSocket の期限**：
   | 部品 | 期限 | 設定 |
   | --- | --- | --- |
-  | クライアント | 20 秒ごとに `Ping` | [multiplayer.md](multiplayer.md) の 4.2 節 |
+  | クライアント | 20 秒ごとに `Ping`。40 秒のあいだ何も届かなければ、切れたとみなして再接続する | [multiplayer.md](multiplayer.md) の 4.2・9 節 |
   | CloudFront | WebSocket に固有のアイドルの期限は資料にない。オリジンの応答の期限（既定 30 秒。オリジンからの次のパケットまで）を 60 秒にする。応答の完了の期限は設定しない（[Origin settings](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html)、2026-09-27 に確認） | 応答の期限が WebSocket のフレームに効くか、接続の長さの上限は **未検証**。E3 の `gateway-edge-websocket` の PoC で 8 時間切れないことを確かめる |
   | ALB | アイドル 300 秒（既定 60 秒、1〜4,000 秒で変えられる） | [ALB の属性](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html)、2026-09-27 に確認 |
   | Gateway | 60 秒 `Ping` がなければ切る。20 秒のあいだ送っていない接続に `Pong` を送る（CloudFront の応答の期限の中にオリジンからのパケットを置く） | アプリ |
+  | Gateway と Document Server の間 | 2 秒ごとに `Ping` を送り合う。10 秒のあいだ何も届かなければ、切れたとみなす（`ds_liveness` の期限と同じ長さ） | アプリ。[multiplayer.md](multiplayer.md) の 9 節 |
 - ALB は、WebSocket の接続を確立したターゲットに固定する。ターゲットの選び方は「未処理の要求が最も少ない」で、接続の数では選ばない（[ターゲットグループの属性](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html)、2026-09-27 に確認）。Gateway の間で接続の数が偏ったら、多い Gateway が新しい接続に `Kick(overloaded, retry_after_ms)` を返して、再接続で散らす。
 - **Gateway の入れ替え**：登録解除の遅延を 180 秒にし、その間に接続を `Kick(server_shutdown)` で少しずつ切る（Slack の [ADR-0022](../../../slack/docs/decisions/0022-zero-downtime-deploy-and-migrations.md) の Gateway の形）。`retry_after_ms` を 0〜60 秒に散らす。1 回に入れ替えるのは全体の 10%。
 
@@ -158,9 +159,11 @@ file_leases（DynamoDB、グローバルテーブル）
 | きれいに手放す | Document Server がチェックポイントを書いた後（`durable_seq` まで）、`SET state = released, released_seq = :s REMOVE gsi_owner IF owner_task = :me AND epoch = :e` |
 | 渡す（ドレイン） | ジャーナルを書き切った後、`SET state = handoff, released_seq = :s IF ...`。router がすぐに次の持ち主を割り当てる |
 | 落ちた | `ds_liveness` の期限が切れる。次に開く要求で割り当て直される。誰も開かなければ回復のジョブ（5.3 節） |
+| 生きている持ち主が、ファイルを持っていない | 10 秒書けずに手放した、生存を 8 秒延ばせずに状態を捨てた、フェンスを上げた返事を受け取れなかった、のどれか。Document Server は、Gateway からの `open_session` に `not_held { epoch }` を返す。Gateway は router に割り当て直しを求め、router は `IF epoch = :old` で `epoch` を 1 上げて割り当てる（同じタスクでもよい） |
 | 完全な削除 | 削除のジョブの最初の手順で `SET state = deleted, epoch = <最大値> REMOVE gsi_owner`。以後 router は割り当てない |
 
 - 割り当ての後、新しい持ち主はジャーナルのフェンスを `epoch` で上げてから回復する。フェンスが最後の防御である（ADR-0024）。
+- 割り当て直しのたびに `epoch` を上げるので、手放した後に届いた古い書き込みは、同じタスクのものでもフェンスで止まる。
 - router は延長の経路にいない。router が止まると新しく開けなくなるが、開いているファイルは続く。
 - 持ち主の対応は Valkey（30 秒）と Gateway のプロセスの中に持つ。Document Server への接続が失敗したら取り直す。
 

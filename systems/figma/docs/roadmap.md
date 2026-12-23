@@ -124,7 +124,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `remote-selection-and-cursors` | 他の人の選択の枠と名前のラベル（editor-and-tools） |
 | `follow-viewport` | 視点を追う |
 | `multiplayer-undo` | Undo と Redo（`derived` のプロパティを項目にしない） |
-| `mp-simulator-props` | 収束のシミュレーターと PROP-MP-001〜008 |
+| `mp-simulator-props` | 収束のシミュレーターと PROP-MP-001〜009 |
 | `protocol-and-schema-compat` | バージョンの照合（`protocol_version`、`schema/history.json`、受け入れの一覧、再読み込みの 2 つの強さ）（ADR-0053） |
 | `doc-feature-flags` | 文書のフラグと `Welcome.features` |
 | `schema-write-gate` | 書き込みの解禁（`schema.<prop>.write`） |

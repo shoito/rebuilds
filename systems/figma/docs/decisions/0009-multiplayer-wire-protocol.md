@@ -29,9 +29,11 @@ date: 2026-09-27
 
 - WebSocket のバイナリのフレーム。符号化は [ADR-0008](0008-canonical-binary-serialization.md)。メッセージの種類は `Hello`・`Changes`・`Presence`・`Follow`・`LoadPage`・`Ping` と、`Welcome`・`Ack`・`Reject`・`Committed`・`PageData`・`PresenceBatch`・`Participants`・`RoleChanged`・`ResumeToken`・`Kick`・`Pong`（`ResumeToken` は 2026-09-27 に足した。[permissions-and-sharing.md](../architecture/permissions-and-sharing.md) の 5.5 節）。
 - 変更は `ChangeSet`（1 つの利用者の操作）を単位に送り、原子的に当てる。`seq` は `ChangeSet` ごとに 1 つ。
-- セッションごとの `client_seq` を 1 ずつ増やす。サーバーは `last_client_seq` をセッションの表に持ち、ジャーナルとチェックポイントに残す。再送は `≤ last_client_seq` で重複として `Ack` だけを返す。飛びは `Reject(out_of_order)`。
+- セッションごとの `client_seq` を 1 ずつ増やす。サーバーは、確定した最後の番号（`last_client_seq`）をセッションの表に持ち、ジャーナルとチェックポイントに残す。重複と飛びは、判定した最後の番号（`judged_client_seq`。拒否した番号でも進む。メモリだけ）で見る。それ以下は捨て、飛びは `Reject(out_of_order)`。`Welcome` の後の最初の番号だけは、飛んでいても受ける。
 - 確定の順：検証 → `seq` → メモリに適用 → ジャーナル → `Committed`。ジャーナルに書く前の変更は、誰にも見せない。
 - `Committed` は Gateway のタスクごとに 1 回送る。Gateway が接続に分け、送り手には `Ack`（`ops` を省く）に変える。
+- 再接続では、前の接続を外し、受け取った変更をジャーナルに書き終えてから `Welcome` を返す。受け損ねた範囲は、本人の変更も `ops` の付いた `Committed` で送る。クライアントは、それが届くか `Welcome.seq` に追いつくまで `pending` を外さない。
+  - > 2026-12-23 の注記：前は、再送を `last_client_seq` だけで見て、再接続でも本人の変更には `Ack` だけを返していた。使い捨てのモデルでは、`Ack` の前に切れると本人の画面だけが古い値に戻り、1 つ拒否されると後の編集が保存されなくなった。
 - 接続のチケット（または同じ持ち主への再接続での再開のトークン）は URL に入れず、最初のメッセージで送る。`schema_hash` が合わなければ `Kick(version_mismatch)`。
 - 2 を採らない理由：1 つの操作が半分だけ当たる状態が他の人に見える。`create` の重複と Undo の記録のずれを、個別に扱うことになる。
 - 3 を採らない理由：持ち主が確定の前に落ちると、他の人が見た変更が消える（ADR-0003 と同じ理由）。
@@ -51,5 +53,5 @@ date: 2026-09-27
 ## Confirmation
 
 - 性質ベーステスト（PROP-MP-004・005）：`Ack` を受けた変更はすべてサーバーの履歴にあり、同じ `(session_id, client_seq)` は 1 回だけ当たる。
-- 障害注入のテスト：`Committed` の送信の前後で Document Server を落とし、クライアントの送り直しで重複も欠落も起きない。
+- 障害注入のテスト：`Committed` の送信の前後で Document Server を落とし、クライアントの送り直しで重複も欠落も起きない。本人の画面も、サーバーの状態と一致する。
 - 計測：Document Server の送信のバイト数を、接続の数と Gateway の数で割って、Gateway の数に比例することを確かめる。

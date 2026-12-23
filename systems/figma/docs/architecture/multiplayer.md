@@ -64,9 +64,9 @@ Document Server
 
 | メッセージ | 中身 |
 | --- | --- |
-| `Hello` | `file_id`、`auth`（次のどちらか。`Ticket`：API が判定関数を通した後に出す、60 秒の署名付きの能力のチケット。[permissions-and-sharing.md](permissions-and-sharing.md) の 5.4 節。`ResumeToken`：同じ持ち主への再接続で使う、Gateway の再開のトークン。同 5.5 節）、`protocol_version`、`schema_hash`、`engine_version`（ビルドの ID）、`resume: Option<{session_id, last_seq}>`、`current_page` |
+| `Hello` | `file_id`、`auth`（次のどちらか。`Ticket`：API が判定関数を通した後に出す、60 秒の署名付きの能力のチケット。[permissions-and-sharing.md](permissions-and-sharing.md) の 5.4 節。`ResumeToken`：同じ持ち主への再接続で使う、Gateway の再開のトークン。同 5.5 節）、`protocol_version`、`schema_hash`、`engine_version`（ビルドの ID）、`resume: Option<{session_id, last_seq, region_gen}>`（`region_gen` は、前の `Welcome` で受けた世代。9 節）、`current_page` |
 | `Changes` | `client_seq: u32`、`ops: ChangeSet`（`origin` を含む。[document-model.md](document-model.md) の 7 節） |
-| `LoadPage` | `page_id`（読み込んでいないページの変更がたまりすぎたとき。6.3 節） |
+| `LoadPage` | `page_id`（読み込んでいないページの変更がたまりすぎたときと、移ってきたノードの中身が手元に足りないとき。6.3 節） |
 | `Presence` | `page_id`、`cursor: Option<(f32, f32)>`、`selection: Vec<NodeId>`（100 まで）、`viewport: Rect＋zoom`、`state`（`idle`・`editing_text`・`dragging`） |
 | `Follow` | `target_session: Option<u32>`（視点を追う。`None` でやめる） |
 | `Ping` | 時刻 |
@@ -75,11 +75,11 @@ Document Server
 
 | メッセージ | 中身 |
 | --- | --- |
-| `Welcome` | `session_id`、`level`、`resumed: bool`、`last_client_seq`、`seq`、`load: LoadPlan`（[file-storage-and-history.md](file-storage-and-history.md) の 6 節）、`participants`、`features`（文書のフラグ。ADR-0055）、`batch_interval_ms`（まとめの間隔。ADR-0052） |
+| `Welcome` | `session_id`、`level`、`resumed: bool`、`judged_client_seq`（判定した最後の番号。4.4 節）、`seq`（ジャーナルに書けた最後の `seq`）、`region_gen`（今の世代。[ADR-0048](../decisions/0048-osaka-dr-with-journal-generations.md)）、`load: LoadPlan`（[file-storage-and-history.md](file-storage-and-history.md) の 6 節）、`participants`、`features`（文書のフラグ。ADR-0055）、`batch_interval_ms`（まとめの間隔。ADR-0052） |
 | `Ack` | `client_seq`、`seq`、`server_ops: Vec<Op>`（サーバーが書き換えた値、足した操作） |
 | `Reject` | `client_seq`、`code`（6 節の表）、`detail`（ノードの ID だけ。中身を含めない） |
-| `Committed` | `seq`、`session_id`、`client_seq`、`ops`、`server_ops`（他の人の確定した変更） |
-| `PageData` | `page_id`、`chunk_refs`、`at_seq`（`LoadPage` への応答） |
+| `Committed` | `seq`、`session_id`、`client_seq`、`ops`、`server_ops`（他の人の確定した変更。再接続で受け損ねた範囲を送るときは、自分の変更も入る。9 節） |
+| `PageData` | `page_id`、`chunk_refs`、`at_seq`（`LoadPage` への応答。`at_seq` までの `Committed` を送り終えてから返す。6.3 節） |
 | `PresenceBatch` | `entries: [{session_id, page_id, cursor, selection, viewport, state}]`（変わったものだけ） |
 | `Participants` | 参加と退出（`session_id`、`user_id`、`level`、`color`） |
 | `RoleChanged` | `level`（`view`・`edit`・`owner`）、`batch_interval_ms`（書き込みの予算の段が変わったときの指示。ADR-0052） |
@@ -87,7 +87,7 @@ Document Server
 | `Kick` | `reason`（`owner_changed`・`forbidden`・`file_deleted`・`version_mismatch`・`overloaded`・`server_shutdown`・`resync_required`・`ticket_required`）、`retry_after_ms` |
 | `Pong` | 時刻（`Ping` への応答。Gateway は、20 秒のあいだ何も送っていない接続にも送る。[infrastructure.md](infrastructure.md) の 4 節） |
 
-- `Committed` は、Document Server が Gateway に 1 回だけ送る。Gateway は、送り手の接続には `Ack` に変えて送る（`ops` を省く）。
+- `Committed` は、Document Server が Gateway に 1 回だけ送る。Gateway は、送り手の接続には `Ack` に変えて送る（`ops` を省く）。再接続で受け損ねた範囲（9 節）だけは、送り手にも `ops` の付いた `Committed` のまま送る。
 - 利用者の名前・アイコンは、メッセージに含めない。`user_id` から、UI の殻が API で取る（権限の判定を API に寄せる）。
 
 ### 4.3 接続の確立
@@ -106,7 +106,7 @@ sequenceDiagram
   Note over R: なければ割り当て（ADR-0047）
   GW->>DS: open_session(file, user, level, resume)
   alt resume が有効
-    Note over DS: 同じ session_id
+    Note over DS: 同じ session_id。前の接続を外す<br/>受け取った変更をジャーナルに書き終える
   else それ以外
     Note over DS: session_open をジャーナルに書く（ADR-0007）
   end
@@ -117,7 +117,8 @@ sequenceDiagram
 ```
 
 - バージョンの照合は [ADR-0053](../decisions/0053-client-server-version-skew.md) による。Document Server は `protocol_version`（今のバージョンと 1 つ前のバージョンを話す）、`schema_hash`（今の表から追加だけでたどれる直近 30 日の一覧）、`engine_version`（`min_client_build` 以上）を確かめる。どれかが外れたときだけ `Kick(version_mismatch, retry_after_ms)`（0〜5 分に散らす）を返し、クライアントは強い再読み込みをする。`schema_hash` が違っても一覧の中なら、接続を続ける（[delivery.md](delivery.md) の 4 節）。
-- `resume` は、同じ利用者の同じファイルのセッションで、セッションの表にあるときだけ受ける。他の利用者の `session_id` は受けない。
+- `resume` は、同じ利用者の同じファイルのセッションで、セッションの表にあるときだけ受ける。他の利用者の `session_id` は受けない。受けたら、そのセッションの前の接続を外す。前の接続で送られた `Changes` がその後に届いても捨てる（クライアントが送り直す）。
+- `resume` への `Welcome` は、それまでに受け取った変更をジャーナルに書き終えてから作る。先に返すと、クライアントが「判定済み」と受け取った変更が、書く前の停止で消える。`Welcome` は `Committed` と同じストリームに入れ、`Welcome.seq` より後の `Committed` が先に届かないようにする。
 - 再接続では、最後に受けた再開のトークンが期限の内なら、チケットの代わりに使う（API を通さない）。Gateway は、署名・期限・`rid` の使い回し・`epoch` が今の割り当てと等しいこと・組織の `acl_version`・ログインのセッションの取り消しを確かめる。外れたら `Kick(ticket_required)` を返し、クライアントは API のチケットを取って、0〜1 秒の乱数だけ待ってつなぎ直す（permissions-and-sharing.md の 5.5 節）。
 - チケットは URL に入れない（プロキシとアクセスログに残るため）。最初のメッセージで送る。
 
@@ -129,7 +130,8 @@ Document Server は、ファイルごとに次の表を持つ。チェックポ�
 | --- | --- |
 | `session_id` | ADR-0007 |
 | `user_id` | セッションを開いた利用者 |
-| `last_client_seq` | 確定した最後の `client_seq`。再送の重複を除く |
+| `last_client_seq` | 確定した最後の `client_seq` |
+| `judged_client_seq` | 判定した最後の `client_seq`。`seq` を振った番号と、`Reject` した番号（`out_of_order` を除く）の両方で進む。再送の重複を除く。メモリにだけ持ち、チェックポイントとジャーナルに書かない。回復した直後は `last_client_seq` と同じ値から始める |
 | `opened_seq`・`last_active_at` | 表の掃除に使う |
 | `verified_level` | その持ち主（`epoch`）の間に、API のチケットで確かめた最も高い水準。再開のトークンでの再接続の上限に使う（[permissions-and-sharing.md](permissions-and-sharing.md) の 5.5 節）。メモリにだけ持ち、チェックポイントとジャーナルに書かない |
 
@@ -138,11 +140,12 @@ Document Server は、ファイルごとに次の表を持つ。チェックポ�
 ### 4.5 変更と確定
 
 1. クライアントは、利用者の操作ごとに `ChangeSet` を作り、自分の画面に当て（7 節）、`client_seq` を 1 つ進めて送る。
-2. ドラッグなど続く操作は、20Hz（50ms）ごとに 1 つの `ChangeSet` にまとめる。同じ `(ノード, プロパティ)` は最後の値だけにする。
+2. ドラッグなど続く操作は、20Hz（50ms）ごとに 1 つの `ChangeSet` にまとめる。同じ鍵（`(ノード, プロパティ)`。`map` のプロパティは要素ごと）は最後の値だけにする。
 3. file actor は、`client_seq` を確かめる。
-   - `≤ last_client_seq`：確定済みの再送。適用せず、`Ack { duplicate }` を返す。
-   - `= last_client_seq + 1`：処理する。
+   - `≤ judged_client_seq`：判定済みの番号。適用せずに捨てる（クライアントは `Welcome` でこの番号を受け、それ以下を送り直さない。9 節）。
+   - `= judged_client_seq + 1`：処理する。`Welcome` の後の最初の `Changes` だけは、`judged_client_seq` より大きければ、番号が飛んでいても処理する（拒否された番号は送り直されないため）。
    - それ以外：`Reject(out_of_order)`。クライアントは再接続する。
+   > 2026-12-23 の注記：前は、確定した最後の番号（`last_client_seq`）より 1 大きい番号だけを受けていた。これでは、1 つ拒否されると次の番号が飛んで見え、その人の残りの編集がいつまでも `out_of_order` になって保存されない。
 4. 検証する（6 節）。通れば `seq` を振り、メモリの `Doc` に当て、ジャーナルの書き込みの待ち行列に入れる。
 5. ジャーナルに書けたら（group commit。[file-storage-and-history.md](file-storage-and-history.md) の 4 節）、その範囲の `ChangeSet` について、`Committed` を Gateway に送る。
 6. 書けないまま持ち主でなくなったら（条件付きの書き込みの失敗）、メモリの状態を捨て、全員に `Kick(owner_changed)` を送る。未確定の変更は、クライアントが新しい持ち主へ送り直す（9 節）。
@@ -218,8 +221,19 @@ ADR-0010。子の並びは、各ノードの `parent_index.key`（`OrderKey`）�
 
 ### 6.3 読み込んでいないページへの変更
 
-- クライアントは、読み込んでいないページのノードへの `Committed` を、ノードの ID ごとに保留する。そのページのチャンクを読んだら、保留した変更を `seq` の順に当てる（チャンクは保留より前の `seq` の状態なので、結果は正しい）。
-- 保留が 20 MiB を超えたら、`LoadPage` で今の `seq` のページを求める。Document Server はそのページを直列化して `PageData` を返す（[file-storage-and-history.md](file-storage-and-history.md) の 6 節）。
+クライアントは、ページごとに「読み終えたか」を持つ。まだ開いていないページ、中身を待っているページ、読み直しているページは、読み終えていない。
+
+- 読み終えていないページがある間、確定した変更をすべて取っておく（他の人の `Committed`、`LoadPlan.tail`、`Ack` を受けた自分の変更）。手元にあるノードへの変更は、すぐに当てたうえで、これも取っておく（後から読むページの古い中身に、もう移ったノードや消えたノードが入っていることがあるため）。
+- ページの中身が届いたら、その `seq`（`LoadPlan.manifest_seq` か `PageData.at_seq`）より後の変更を、取っておいた中から `seq` の順に中身へ当て、それから画面に足す。
+- 移動の `Committed` には、動いたノードの中身も、その中のノードも付かない。次のときは、移った先のページを `LoadPage` で読み直す。読み直さないと、足りないノードが、この人の画面にだけ現れない。
+  - 読み終えていないページから、読み終えたページへ、ノードが移ってきた。手元にあるノードでも読み直す（離れている間に、手元にないノードが中に入ったことがあるため）。
+  - 届いた中身に取っておいた変更を当てると、その中身にないノードが移ってきていた。
+- つなぎ直したら、中身を待っているページの `LoadPage` を送り直す。
+- 取っておいた分が 20 MiB を超えたら捨て、その後に開くページは `LoadPage` で今の状態を求める。ページの中身を待つ間は捨てない。
+- Document Server は、`LoadPage` を受けた時の `Doc` の写しを直列化し、その `seq`（`at_seq`）までの `Committed` をその接続へ送り終えてから `PageData` を返す（[file-storage-and-history.md](file-storage-and-history.md) の 6 節）。
+- 読み込んでいないページを消す操作では、先にそのページを読み込む。手元に `CANVAS` しかないまま消すと、Undo で中身を作り直せない（10 節）。
+
+> 2026-12-23 の注記：前は、手元にないノードへの変更だけを保留し、`PageData` はメモリの状態のまま返していた。そのため、別のページから移ってきたノードがその人にだけ見えない、消えたノードが古いチャンクから戻る、ジャーナルに書く前の変更が渡って停止の後もその人の画面にだけ残る、という順番があった。
 
 ## 7. クライアントの状態と合わせ直し
 
@@ -235,6 +249,7 @@ view = DocView { base: confirmed, overlay }   // 描画・レイアウト・ヒ�
 - 自分の操作：`overlay` に当て、`pending` に積み、送る。
 - 他の人の `Committed`：`confirmed` に当てる。`overlay` に同じ鍵があれば、画面は変わらない（自分の値が見え続ける。本家と同じ）。鍵がなければ画面が変わる。
 - 自分の `Ack`：`pending` の先頭を `confirmed` に当て（`server_ops` を含む）、その鍵を `overlay` から外す（後の `pending` に同じ鍵があれば、その値を残す）。
+- 再接続で届く自分の `Committed`：自分の `Ack` と同じに扱う。`confirmed` には、届いた `ops` を当て、同じ `client_seq` の `pending` があれば外す（9 節）。
 - 自分の `Reject`：拒否された `ChangeSet` を `pending` から外し、それが触れた鍵について `overlay` を作り直す（残りの `pending` の最後の値、なければ外す）。拒否された `ChangeSet` に依存する後の `pending`（そのノードへの `Set` など）は、サーバーで捨てられるので、そのまま送る。拒否の理由を画面に短く出す。
 - **他の人の `Delete`**：`overlay` の同じノードへの値があっても、ノードは画面から消える（サーバーは自分の `Set` を捨てるため）。
 - **一時的な循環**：`overlay` の `parent_index` と `confirmed` の組み合わせで循環ができたら、その循環に入るノードを `DocView` の子の列から外す。自分の変更が拒否されるか、相手の変更が確定すれば解ける（ADR-0002）。
@@ -290,14 +305,20 @@ stateDiagram-v2
 
 | 場面 | クライアント | サーバー |
 | --- | --- | --- |
-| 接続だけが切れた（Gateway の入れ替え、ネットワーク） | `Hello { resume: {session_id, last_seq} }` | 同じ持ち主なら、`last_seq` より後の `Committed` を、メモリの直近の 1 万件（または 60 秒）から送る。範囲の外なら `LoadPlan` で読み込み直しを指示する |
-| 持ち主が変わった（`Kick(owner_changed)`、Document Server の障害） | 同じく `resume` で再接続 | 新しい持ち主は、チェックポイントとジャーナルからセッションの表を戻しているので、`last_client_seq` を返せる。`last_seq` より後が手元にないときは読み込み直し |
-| 読み込み直し | `confirmed` を捨て、新しく読み込み、`pending` のうち `last_client_seq` より後を `overlay` に当て直す | — |
+| 接続だけが切れた（Gateway の入れ替え、ネットワーク） | `Hello { resume: {session_id, last_seq, region_gen} }` | 同じ持ち主なら、`last_seq` より後の `Committed` を、メモリの直近の 1 万件（または 60 秒）から送る。その人自身の変更も、`ops` を付けて送る。範囲の外なら `LoadPlan` で読み込み直しを指示する |
+| 持ち主が変わった（`Kick(owner_changed)`、Document Server の障害） | 同じく `resume` で再接続 | 新しい持ち主は、チェックポイントとジャーナルからセッションの表を戻しているので、確定した最後の番号を `judged_client_seq` として返せる。`last_seq` より後が手元にないときと、`region_gen` が今の世代と違うとき（大阪への切り替えの後。[ADR-0048](../decisions/0048-osaka-dr-with-journal-generations.md)）は読み込み直し |
+| 読み込み直し | `confirmed` を捨て、新しく読み込み、`pending` のうち `judged_client_seq` より後を `overlay` に当て直す | — |
 | セッションの表から外れていた（30 日） | 新しい `session_id` で開く | — |
 
-- どの場合も、クライアントは `Welcome.last_client_seq` 以下の `pending` を確定済みとして外し、残りを `client_seq` の順に送り直す。送り直しは、ジャーナルに記録した `(session_id, client_seq)` で重複を除く（4.5 節）。
+- `Welcome.judged_client_seq` より後の `pending` は、`client_seq` の順に送り直す。送り直しは、ジャーナルに記録した `(session_id, client_seq)` で重複を除く（4.5 節）。
+- `judged_client_seq` 以下の `pending` は、`Welcome` を受けた時にはまだ外さない。送られてくる `Committed` を順に当て、自分の変更が届いたら外す。`Welcome.seq` まで当てた後にも残っていれば、拒否されていたものなので、外して `Reject` と同じ知らせを出す。
+- 読み込み直しでは、`judged_client_seq` 以下の `pending` を、読み込みが終わった時に外す。確定したか拒否されたかは見分けられないので、件数だけを知らせ、Undo の履歴からも外す（10 節）。
+
+> 2026-12-23 の注記：前は、`Welcome` が返す番号（確定した最後の番号）以下の `pending` を、`Welcome` を受けた時に外し、受け損ねた自分の変更には `ops` のない `Ack` が届いていた。変更の値がどこにも残らず、本人の画面だけが古い値に戻って直らない。
+
 - `pending` の変更は、値の置き換え（意図）で書かれているので、新しい状態にもそのまま当てられる。対象が消えていれば、サーバーが捨てる。
 - Gateway と Document Server の間の接続が切れたら、Gateway はそのファイルの接続すべてに `Kick(owner_changed)` を送る（クライアントの再接続で Router から持ち主を引き直す）。
+- 切れたことは、無音でも判断する。Gateway と Document Server は 2 秒ごとに `Ping` を送り合い、10 秒のあいだ何も届かなければ切れたとみなす。クライアントは、40 秒のあいだ何も届かなければ切れたとみなして再接続する（Gateway は 20 秒以内に必ず何かを送る。4.2 節）。相手のホストや回線が黙って消えると、切断の知らせは来ない。
 - 再接続の殺到を避けるため、`retry_after_ms`、最初の 0〜5 秒の乱数の待ち、クライアントの指数の待ち（±20% の乱数）を使う（7.2 節）。
 - 持ち主が変わらない再接続（Gateway の入れ替え・喪失、ネットワーク）は、再開のトークンで API のチケットを取らずに入る。持ち主が変わった再接続（`Kick(owner_changed)`）は `epoch` が変わるので、API のチケットを取る（[capacity.md](capacity.md) の 2.2 節）。
 
@@ -306,19 +327,23 @@ stateDiagram-v2
 ADR-0012。
 
 - Undo の履歴は、クライアントごと・ファイルごとに持つ。他の人の変更は Undo しない。
-- **項目の作り方**：自分の `ChangeSet` を当てる直前に、触れた鍵ごとの「前の値」（`view` の値）と「自分が書いた値」を記録する。記録するのは入力のプロパティだけで、`derived` のプロパティ（`derived_layout`）は記録しない。レイアウトの修復の `Set`（`origin = LayoutRepair`）は項目にしない（ADR-0012 の注記、[layout.md](layout.md) の 4.2 節）。ドラッグのように 20Hz で分けた `ChangeSet` は、操作の始まりから終わりまでを 1 つの項目にまとめる。4 MiB を超えて分けた `ChangeSet` も 1 つの項目にする。
-- **Undo の実行**：項目の鍵ごとに、今の `view` の値が「自分が書いた値」と同じなら「前の値」に戻す新しい `ChangeSet` を作って送る。戻した入力から計算し直した `derived_layout` を同じ `ChangeSet` に入れる。違う（他の人が後から上書きした）鍵は戻さない。その時点の値で Redo の項目を作る（本家の「実行の時点で逆の履歴を書き換える」）。
-- **ノードの削除の Undo**：消したときに記録したノードと子孫のプロパティで、同じ ID のまま作り直す（[document-model.md](document-model.md) の 6 節）。親が消えていたら、同じページの直下に、元の絶対位置で作る。
+- **項目の作り方**：自分の `ChangeSet` を当てる直前に、触れた鍵ごとの「前の値」（`view` の値）と「自分が書いた値」を記録する。`Ack` を受けて `confirmed` に当てる時に、「前の値」を、その直前の `confirmed` の値に取り直す（ノードの削除では、消えるノードと子孫を丸ごと取り直す）。直前の値が同じ項目の書いたものなら、取り直さない。記録するのは入力のプロパティだけで、`derived` のプロパティ（`derived_layout`）は記録しない。レイアウトの修復の `Set`（`origin = LayoutRepair`）は項目にしない（ADR-0012 の注記、[layout.md](layout.md) の 4.2 節）。ドラッグのように 20Hz で分けた `ChangeSet` は、操作の始まりから終わりまでを 1 つの項目にまとめる。4 MiB を超えて分けた `ChangeSet` も 1 つの項目にする。
+- **送る時に決める**：Undo と Redo の中身は、送る時に決める。それより前の自分の変更の返事（`Ack` か `Reject`）がすべて来るまで待つ。切断中は、再接続して `Welcome.seq` まで追いつくまで待つ。返事が来ないうちに切れた Undo も、追いついた後に同じ `client_seq` で作り直す（戻す鍵がなければ、空の `ChangeSet` を送る）。待つ間も、画面には手元の「前の値」をすぐに出す。後の変更は、待っている Undo の後に送る。
+- **Undo の実行**：項目の鍵ごとに、今の `confirmed` の値が「自分が書いた値」と同じなら「前の値」に戻す新しい `ChangeSet` を作って送る。戻した入力から計算し直した `derived_layout` を同じ `ChangeSet` に入れる。違う（他の人が後から上書きした）鍵は戻さない。その時点の値で Redo の項目を作る（本家の「実行の時点で逆の履歴を書き換える」）。
+- Undo を送った後に確定した他の人の変更との間は、ほかの編集と同じく、後に届いた方が勝つ。
+- **ノードの削除の Undo**：記録したノードと子孫のプロパティで、同じ ID のまま作り直す（[document-model.md](document-model.md) の 6 節）。親が消えていたら、同じページの直下に、元の絶対位置で作る。`Ack` の時に、そのノードのページを読み終えていなければ（6.3 節）、中のノードが手元に足りないことがある。その削除は履歴から外し、戻せないことを知らせる。
 - **ノードの作成の Undo**：そのノードを消す。他の人がそのノードの下に子を足していたら、子ごと消える。消す前に子の数を数え、他の人の子があれば確認を出す。
 - 本家の原則「たくさん Undo して、コピーして、Redo で今に戻ったとき、文書は変わっていない」を、1 人の編集で守る。
 - Undo の `ChangeSet` がサーバーに拒否されたら（循環など）、その項目を捨て、理由を出す。
-- 履歴は 200 項目までで、タブを閉じると消える。
+- 履歴は 200 項目までで、タブを閉じると消える。読み込み直し（9 節）で返事が分からなくなった変更は、「前の値」を取り直せないので、履歴から外す。
+
+> 2026-12-23 の注記：前は、「前の値」を自分の画面から 1 回だけ取り、Undo の中身を押した時に決めていた。画面にまだ届いていない他の人の変更や、切断中に確定した他の人の変更を、Undo がそれより古い値で上書きする。読み終えていないページのノードを消したときの扱いも、決めていなかった。A の見ているフレームを B が別のページへ移し、中に X を入れる。A がそれを知らずにフレームを消して Undo すると、フレームだけが戻り、X は全員から消えたままになる。
 
 ## 11. 権限の変化
 
 - Gateway と Document Server は判定関数を持たない。接続時は、API が判定関数を通して発行した能力のチケットの `level` を使う（[ADR-0030](../decisions/0030-single-policy-engine-and-signed-capabilities.md)）。権限の変更は `acl.changed { org_id, acl_version, file_ids? }` として Gateway に届き、Gateway は該当する接続を API の一括の判定で判定し直す（[ADR-0031](../decisions/0031-org-acl-version-and-connection-revalidation.md)）。セッションの取り消し（`session.revoked`）も同じ経路で切る（[ADR-0043](../decisions/0043-authentication-sessions-and-org-sso.md)）。
   - 読めなくなった：`Kick(forbidden)`。クライアントは画面を閉じ、`pending` を捨てる。
-  - 編集できなくなった：Document Server のセッションの水準を変え、クライアントに `RoleChanged(view)`。以後の `Changes` は `Reject(forbidden)`。`pending` は捨て、件数を画面に出す。
+  - 編集できなくなった：Document Server のセッションの水準を変え、クライアントに `RoleChanged(view)`。以後の `Changes` は `Reject(forbidden)`。まだ送っていない `pending` は捨て、件数を画面に出す。送ったものは、確定していることがあるので、`Ack` か `Reject` が来るまで持つ（2026-12-23 に直した。前はすべて捨てていて、確定した自分の変更が本人の画面にだけ出なかった）。
 - 取りこぼしに備えて、Gateway は 5 分ごとに接続中のすべてのセッションを判定し直す。目標は、権限を外してから接続が切れるまで p99 10 秒（[permissions-and-sharing.md](permissions-and-sharing.md) の 9 節）。
 - ファイルをゴミ箱に入れたら、`Kick(file_deleted)`（[file-storage-and-history.md](file-storage-and-history.md) の 11 節）。
 
@@ -358,6 +383,8 @@ ADR-0011。
 | クライアントの接続が切れた | 未確定が残る | 9 節の `resume`。重複は `client_seq` で除く |
 | Gateway のタスクが落ちた | そのタスクの接続がすべて切れる | クライアントが別の Gateway に再接続する（ALB）。再接続の殺到は乱数の待ちで散らす |
 | Document Server が落ちた | 確定していない `ChangeSet` は失われる（確定済みはジャーナルにある） | 持ち主の生存の期限（10 秒＋猶予 2 秒）の後に別の持ち主が回復し（NFR-007、ADR-0047）、クライアントが送り直す |
+| Document Server のホストや回線が、切断の知らせなしに消えた | 閲覧だけの人は、古い画面を見続ける | 無音の時間で切れたとみなし、再接続する（9 節） |
+| 割り当てられたタスクが、ファイルを持っていない | 開けない | `not_held` を返し、Router が割り当て直す（[infrastructure.md](infrastructure.md) の 5.2 節） |
 | 二重の持ち主 | 片方のジャーナルの書き込みが失敗する | 失敗した方は `Kick(owner_changed)` を送り、状態を捨てる（[file-storage-and-history.md](file-storage-and-history.md) の 4.4 節） |
 | ジャーナルが遅い・スロットリング | 確定が遅れる。`pending` が伸びる | 再試行。10 秒書けなければ、ファイルを手放す（同上） |
 | 1 つの接続が遅い（送信の待ちが伸びる） | Gateway のメモリが伸びる | 8 MiB か 5 秒で `Kick(resync_required)` |
@@ -385,8 +412,31 @@ ADR-0011。
 - **PROP-MP-004（確定の順序）**：任意の障害の列で、`Ack` を受けた `ChangeSet` はすべて、最後のサーバーの状態の履歴に含まれる（ジャーナルへの書き込みの前に `Ack` しない）。
 - **PROP-MP-005（重複なし）**：任意の再送の列で、同じ `(session_id, client_seq)` は 1 回だけ当たる。
 - **PROP-MP-006（Undo）**：1 人の編集で、任意の操作の後に k 回 Undo、コピー、k 回 Redo すると、状態が元と一致する。
-- **PROP-MP-007（Undo は他人を戻さない）**：A の変更の後に B が同じ鍵を上書きし、A が Undo しても、その鍵は B の値のまま。
+- **PROP-MP-007（Undo は他人を戻さない）**：A の変更の後に B が同じ鍵を上書きし、それが A に届いてから A の Undo が送られても（切断中に押した Undo を含む）、その鍵は B の値のまま。B の変更が A の変更より前に確定していれば、A の Undo の後の値は B の値になる。
 - **PROP-MP-008（まとめての挿入）**：2 人が同じ隙間へ同時に n 個ずつ貼り付けても、それぞれのまとまりが連続する（乱数の接頭辞が異なる限り）。
+- **PROP-MP-009（黙って消えない）**：任意の切断・拒否・持ち主の交代・権限の変化の列で、自分の変更はどれも、確定して履歴に入るか、本人に知らせが出る。
+
+次の順番は、生成器に任せず、名前の付いたテストとしても入れる（2026-12-23。使い捨てのモデルで、直す前の規則か、直し方の案が壊れた順番）。
+
+| # | 順番 | 正しい結果 |
+| --- | --- | --- |
+| 1 | A の変更が確定する → `Ack` の前に切れる → A が再接続する | A の画面にも A の値が出る |
+| 2 | A の 1 つ目が拒否され、2 つ目が確定する → どちらの返事も届かずに切れる → A が再接続する | 2 つ目が残り、1 つ目は知らせが出る |
+| 3 | A の変更が拒否される → 持ち主が変わる → A が次の変更を送る | 次の変更が確定する |
+| 4 | A が変更を送る → 水準が `view` に下がる → 送った変更が確定する | A の画面にも、確定した値が出る |
+| 5 | B の変更が確定する → A が、それを知らずに同じ鍵を変える → A が Undo する | B の値に戻る |
+| 6 | A が Undo を送る → 届く前に切れる → B が同じ鍵を変える → A が再接続する | B の値が残る |
+| 7 | A が変更を送り、続けて Undo を押す → 変更が拒否される → A が次の変更をする | 次の変更が確定する |
+| 8 | A が同じ鍵を 2 回変えて Undo を送る → B が同じ鍵を変える → Undo が拒否される → A がもう一度 Undo を押す | B の値が残る |
+| 9 | B の変更が確定する → A が、それを知らずに同じ鍵を変える → `Ack` の前に切れ、読み込み直す → A が Undo を押す | B の変更より前の値に戻らない |
+| 10 | B が、A の読み込んでいないページのノードを、A の見ているページへ移す | A の画面にも出る |
+| 11 | 10 の後に、B か A がそのノードを消す → A が元のページを古いチャンクから読む | 消えたノードが戻らない |
+| 12 | B が、A の見ているフレームを、A の読み込んでいないページへ移す → そこで別のノードを中に入れる → フレームを元のページへ戻す | A の画面にも、中のノードごと出る |
+| 13 | 10 の後に、A の `LoadPage` の応答が届く前に接続が切れる → A が再接続する | A の画面にも出る |
+| 14 | B が、A の見ているフレームを、A の読み込んでいないページへ移し、別のノードを中に入れる → A が、それを知らずにフレームを消す → A が Undo を押す | 戻せないと知らせる。フレームだけを戻さない |
+| 15 | A が、読み込んでいないページを消す → A が Undo する | 中身ごと戻る |
+| 16 | `PageData` に入った変更がジャーナルに書かれる前に、Document Server が落ちる | A の画面に、ファイルにない変更が残らない |
+| 17 | 閲覧だけの A の Document Server が、知らせなしに消える → B が別の持ち主で変える | A の画面にも、B の変更が出る |
 
 ### 15.2 決定表
 
@@ -397,7 +447,7 @@ ADR-0011。
 
 - 閲覧だけの接続からの `Changes` が拒否される。
 - 共有を外された接続が、`acl.changed` から 10 秒以内に切られる。
-- Document Server の強制終了、Gateway の強制終了、Gateway と Document Server の間の分断、DynamoDB の遅延と失敗を注入し、PROP-MP-001・004 を確かめる（[file-storage-and-history.md](file-storage-and-history.md) の 14 節と共通の枠）。
+- Document Server の強制終了、Gateway の強制終了、Gateway と Document Server の間の分断（切断の知らせが届かないものを含む）、DynamoDB の遅延と失敗を注入し、PROP-MP-001・004・009 を確かめる（[file-storage-and-history.md](file-storage-and-history.md) の 14 節と共通の枠）。
 - 負荷：1 ファイルに 500 接続（編集 200）で、NFR-001 の p99 と、Document Server の CPU・送信の量を計測する（E12。[capacity.md](capacity.md) の L2）。
 
 ## 16. Story の候補
@@ -417,7 +467,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) のとおり。
 | E3 | `presence-cursors` | 12.1 節、ページごとの絞り込み |
 | E3 | `follow-viewport` | 12.2 節 |
 | E3 | `multiplayer-undo` | 10 節 |
-| E3 | `mp-simulator-props` | 15.1 節のシミュレーターと PROP-MP-001〜008 |
+| E3 | `mp-simulator-props` | 15.1 節のシミュレーターと PROP-MP-001〜009 |
 | E9 | `acl-change-kick` | 11 節（`acl.changed` の受け取りと判定し直し） |
 | E12 | `hot-file-load-test` | 500 接続の負荷試験と、まとめの間隔の自動の調整 |
 

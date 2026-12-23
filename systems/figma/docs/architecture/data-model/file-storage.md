@@ -156,7 +156,8 @@ erDiagram
 - 主キー：`(org_id, id)`。外部キー：`(org_id, file_id)` → `files`。
 - CHECK：`kind IN (...)`、`(kind = 'named') = (name IS NOT NULL)`、`seq >= 0`、`region_gen >= 1`。
 - 索引：`(org_id, file_id, id DESC)`（バージョンの一覧。新しい順に 50 件ずつ）、`(delete_after) WHERE delete_after IS NOT NULL`（無料のプランの期限。`scheduler_due_items`）。
-- 書き方：チェックポイントの `files` の更新と同じトランザクションで足す（`checkpoint_seq < :s` の条件で、再試行でも二重にならない）。
+- 書き方：チェックポイントの `files` の更新と同じトランザクションで足す。`files` の更新が 0 行でも、`state` が `purging` でなければ足す。`id` はバージョン 1 つにつき 1 回だけ決め、やり直しでも同じ値を使う。`ON CONFLICT (org_id, id) DO NOTHING` で二重にしない（[file-storage-and-history.md](../file-storage-and-history.md) の 5.2 節）。
+  > 2026-12-23 の注記：前は `checkpoint_seq < :s` の条件で二重を防いでいた。前のチェックポイントから変更がないと条件に合わず、利用者が付けた名前のバージョンも、復元の前のバージョンも残らなかった。
 - 保持：無料のプランは 30 日。過ぎたバージョンは、最新の 1 つを除いて消す（掃除でマニフェストも消す）。プランを下げたとき、既存のバージョンの `delete_after` を埋める。
 - 削除：ファイルの完全な削除で消す。
 - S1 の規模：1 年で約 5,000 万行（編集されたファイル 1 日 5 万 × 自動のバージョン 3。仮定）。
@@ -245,13 +246,13 @@ TransactWriteItems(
 )
 ```
 
-- フェンス：`UpdateItem journal[pk, 0] SET epoch = :E, owner = :me, fenced_at = :now IF attribute_not_exists(epoch) OR epoch < :E`。
+- フェンス：`UpdateItem journal[pk, 0] SET epoch = :E, owner = :me, fenced_at = :now IF attribute_not_exists(epoch) OR epoch < :E`。世代 2 以降で `base_*` がまだなければ、回復の後、受け付けの前に、`SET base_gen = ..., base_end_seq = ... IF epoch = :E` で書く（ADR-0048）。
 - 読み取りのパターン：
 
 | 用途 | 操作 |
 | --- | --- |
-| 回復・Render Worker・file-read | `Query pk = :pk AND seq > :checkpoint_seq`（強い整合性。1 MB ごとに続きを読む） |
-| 世代をまたぐ回復 | 今の世代の `seq = 0` を読み、`base_*` がなければ元の世代の `pk` を `Query`（ADR-0048） |
+| 回復・Render Worker・file-read | `checkpoint_gen` が今の世代のとき、`Query pk = :pk AND seq > :checkpoint_seq`（強い整合性。1 MB ごとに続きを読む） |
+| 世代をまたぐ回復・読み取り（`checkpoint_gen` が今の世代でないとき） | 今の世代の `seq = 0` を読む。`base_*` があれば、元の世代の `pk` を `base_end_seq` まで、続けて今の世代を `Query`。なければ、元の世代の `pk` を飛びの手前まで `Query`（ADR-0048） |
 | 完全な削除 | 全世代の `pk` を `Query` し、`BatchWriteItem` の削除（25 件ずつ） |
 | `dr-salvage` | 元の世代の `pk` で `seq > base_end_seq` を `Query` |
 
@@ -277,6 +278,7 @@ TransactWriteItems(
 | `ttl` | N | `deleted` のときだけ、400 日後 |
 
 - 割り当て：`UpdateItem ... SET epoch = epoch + 1, state = owned, owner_task = :t, ... IF epoch = :old`（初めてなら `attribute_not_exists(file_id)`）。
+- 割り当て直し：生きている持ち主が `not_held { epoch }` を返したら、`epoch` がその値のままのとき、割り当てと同じ書き込みで 1 上げる（[infrastructure.md](../infrastructure.md) の 5.2 節）。
 - 手放し：`SET state = released, released_seq = :s, released_at = :now REMOVE gsi_owner IF owner_task = :me AND epoch = :e`。
 - GSI `by_owner`：PK `gsi_owner`、SK `file_id`。射影は `KEYS_ONLY` に `org_id`・`epoch`・`state` を足す（INCLUDE）。回復のジョブが落ちたタスクのファイルを集める。毎日の見張りも読む。
 - 持ち主が有効なのは、`state = owned` で、`ds_liveness[owner_task]` の `incarnation` が一致し、`expires_at_ms + 2 秒 > now` のときだけ。
