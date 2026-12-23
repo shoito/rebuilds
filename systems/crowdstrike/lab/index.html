@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>守る道具の更新で、全社の PC を止めないためには | rebuilds</title>
+<meta name="description" content="次に起こることを選んで、被害が広がったり、残ったりする順番を見つけてください。更新が合わずに固まる PC があっても、全社の PC は止めない設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="守る道具の更新で、全社の PC を止めないためには">
+<meta property="og:description" content="次に起こることを選んで、被害が広がったり、残ったりする順番を見つけてください。更新が合わずに固まる PC があっても、全社の PC は止めない設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/crowdstrike/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>CrowdStrike</span></header>
+<main>
+  <h1>守る道具の更新で、全社の PC を止めないためには</h1>
+  <p class="lead">PC を守るソフトには、毎日のように更新が届きます。まれに、更新が合わずに固まる PC があります。<strong>次に起こることを選んで、被害が広がったり、残ったりする順番を見つけてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#silence">CrowdStrike の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に、2026 年 12 月 23 日まで書いてあった手順です。</strong>少しずつ配ること、「元気です」を待つこと、読み込む前に印を書くことは、決めてありました。抜けていたのは、更新を試し終わる前に、電源を切った PC のことです。夜のうちに更新を止めても、その PC は、翌朝に電源が入ると、更新を読み込む手順でした。</p>
+      <p>更新を止めると、新しく配るのは、すぐに止まります。だから、もう済んだように見えます。けれど、配った分は、PC の中に残っています。穴はほかにもありました。読み込んですぐ固まった PC は、「これから読み込む」と知らせることも、できない場合があります。配る側は、固まった PC に気づかないまま、ほかの PC の「元気です」だけで、次へ配る手順でした。どちらも、12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md">少しずつ配る設計</a>の 4.2 節と 4.5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>PC の更新に限りません。サーバーへのデプロイや、設定の変更のように、たくさんの相手に広げる所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>悪い知らせがないことを、順調と読んでいないか。</strong>止まった相手は、止まったと言えません。決めた時間までに「元気です」が来たかどうかを数えます。</li>
+      <li><strong>壊れた相手に、直す命令を送ろうとしていないか。</strong>壊れた後では、届かないかもしれません。壊れる前に、戻り方を相手の手元に書いておきます。</li>
+      <li><strong>「止めた」は、もう渡した分にも効くか。</strong>途中まで進んだ相手や、眠っている相手、順番を待つ仕事の中に、まだ残っていることがあります。使う直前に、もう一度確かめます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>固まった PC を、だれが起こすか。</strong>ここでは、固まった PC は、いつか必ず起動し直します。実際には、だれかが電源を入れ直すまで、止まったままのことがあります。OS の起動そのものが壊れたら、入れ直しても戻れません。</li>
+      <li><strong>止めた更新で、少しの間は動く PC。</strong>「よい」と言われてから読み込むまでの間に更新が止まると、その PC は、止めた更新を読み込みます。文書では、返事が効くのは 1 分だけです。「元気です」が届いた後で電源を切った PC も、次に起動した時は、止めた更新で動きます。どちらの PC にも、つながった時に、元に戻すよう知らせます。</li>
+      <li><strong>何日もたってから出る害。</strong>「元気です」は、10 分動いただけで送ります。その後で固まる更新なら、もう残りの PC にも配った後かもしれません。文書では、全部に届いた後でも、担当者が 1 人で止めて戻せます。</li>
+      <li><strong>先に配るのは、2 台で足りるか。</strong>A と B が無事でも、残りの中に、合わない PC があるかもしれません。文書では、60 台から始めて、6 回に分けて 6 万台まで広げます。普段は、約 3 営業日かかります。それでも、めったに起きない不具合は、見つかるのが遅れます。</li>
+      <li><strong>黙っている PC が、普段は何台いるか。</strong>電源を切っただけの PC も、「元気です」と知らせません。黙ったらすぐ止めることにすると、どの PC にも合う更新まで止まります。文書では、まだ配っていない PC が黙る割合と比べます。その割合は、まだ測っていません。</li>
+      <li><strong>ここに書いていない動き。</strong>電源を切る動きは、工夫 3 と工夫 4 にだけ入れました。固まった後の 2 回目の試し、更新で通信だけが切れる PC、更新を 1 つ逃した PC、遠くのデータセンターへの切り替えは、どこにも入れていません。この 4 つは、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。人の判断や、本物の PC での試しを待っている穴も、2 つあります（<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>）。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../app-store/lab/index.html">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</a>（App Store）。こちらも、止めたことを、知らせの届かなかった端末がどうやって知るかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../airbnb/lab/index.html">同じ夜の部屋が、なぜ二重に予約されないのか</a>（Airbnb）</li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">CrowdStrike の設計の資料</a>（約 20 分）。守るソフトを OS のどこで動かすか、困った時に通すか止めるか、PC をネットワークから切り離す力の上限、社員の記録の扱いまで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md">少しずつ広げ、「元気だ」で進む決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md">壊れた端末が自分で戻る決定</a>。文書では、PC を端末、守るソフトをセンサー、少しずつ広げる段を輪（R0〜R5）、「元気です」を <code>apply_healthy</code>、「今から読み込んでよいか」を <code>apply_intent</code> と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、CrowdStrike の運営会社とは関係がなく、実際の CrowdStrike の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">守る道具の更新で、全社の PC を止めないためには</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と SQL の基本、サーバーへのデプロイと戻しの経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">センサーとは何か、カーネルの中と外、ウイルス対策だけでは足りない理由、データとしての検知の規則、輪の配布、「沈黙」という信号、自力の復旧、端末の隔離、署名した命令を、設計の文書の読み方とつなげて説明します。守る側の仕組みだけを扱い、攻撃の手順は書きません。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -242,11 +243,12 @@
     </figure>
     <p>そこで、数えるものを逆にします。雪山の登山隊が、決めた時刻に無線で「無事です」と伝えるのと同じです。連絡がなければ、それだけで異常とみなします。</p>
     <div class="stepper"><ol>
-      <li>端末は、更新を読み込む直前に「これから当てる」（<code>apply_intent</code>）と送ります。</li>
+      <li>端末は、更新を読み込む直前に「今から読んでよいか」（<code>apply_intent</code>）と聞き、「よい」と返ってから読み込みます。受け取った後に電源が切れ、その間に更新が止まることがあるからです。</li>
       <li>10 分動いたら「元気だ」（<code>apply_healthy</code>）と送ります。</li>
-      <li>「これから」の後 15 分たっても「元気だ」が来なければ、<a class="t" href="#g-silence">沈黙</a>と数えます。</li>
+      <li>聞いた後 15 分たっても「元気だ」が来なければ、<a class="t" href="#g-silence">沈黙</a>と数えます。</li>
       <li>元気の報告がそろい、沈黙も多くない時だけ、次の輪を開けます。</li>
     </ol></div>
+    <p>誤りの報告を待つ場合と、元気の報告を待つ場合に何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
     <h3>電源を切っただけの端末と、どう見分けるか</h3>
     <p>社員が PC を閉じただけでも、報告は来ません。1 台を見ても区別はつきません。そこで、まだ当てていない端末にも同じ間隔で報告だけを送ってもらいます。これを<a class="t" href="#g-control">比べの組</a>と呼びます。電源を切る人は、どちらの組にも同じくらいいます。だから、<strong>差</strong>を見れば、更新のせいで増えた分が残ります。</p>
     <div class="quiz" data-answer="3">
@@ -319,7 +321,7 @@
     <p>輪は広がりを止めますが、先に当てた端末は壊れます。起動の途中で止まる端末には、クラウドからの「戻れ」も届きません。だから、戻る力を端末の中に置きます。</p>
     <p>難しいのは、再起動した端末が「前の回に何があったか」を覚えていないことです。落ちた瞬間には、もう何も書けません。そこで、<strong>落ちる前、試す前に書いておきます</strong>。山に入る前に、行き先を書いた紙を残すのと同じです。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="自力の復旧。正しい組で動いている端末が、これから試すという印をディスクに書き、その後で新しい組を読み込む。10 分動けば、それを正しい組にする。途中で終わると次の起動で印が残っているので、2 回目を試す。また失敗したら前の正しい組に戻る">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="自力の復旧。正しい組で動いている端末が、これから試すという印をディスクに書き、その後で新しい組を読み込む。10 分動き、元気の報告に返事が来れば、それを正しい組にする。途中で終わると次の起動で印が残っているので、更新が止まっていないかを聞いてから 2 回目を試す。また失敗したら前の正しい組に戻る">
         <g data-step="1">
           <rect x="20" y="24" width="210" height="56" rx="6" class="v-box v-ok"/>
           <text x="125" y="48" class="v-mid">前の正しい組で動く</text>
@@ -339,14 +341,14 @@
         </g>
         <g data-step="4">
           <rect x="560" y="130" width="220" height="56" rx="6" class="v-box v-ok"/>
-          <text x="670" y="154" class="v-mid">10 分動いた</text>
+          <text x="670" y="154" class="v-mid">10 分動き、返事が来た</text>
           <text x="670" y="174" class="v-mid v-small">これを正しい組にする</text>
           <line x1="670" y1="82" x2="670" y2="126" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
         </g>
         <g data-step="5">
           <rect x="290" y="130" width="210" height="56" rx="6" class="v-box v-warn"/>
           <text x="395" y="154" class="v-mid">途中で終わった</text>
-          <text x="395" y="174" class="v-mid v-small">印が残る。2 回目を試す</text>
+          <text x="395" y="174" class="v-mid v-small">印が残る。聞いて、2 回目</text>
           <line x1="572" y1="82" x2="504" y2="128" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
         </g>
         <g data-step="6">
@@ -359,29 +361,29 @@
       </svg>
       <ol class="viz-cap">
         <li>端末は、最後に正しく動いた組（センサー本体と規則のバンドル）で動いている。</li>
-        <li>新しい組が届いたら、読み込む前に「これから試す、1 回目」と書く。ディスクの奥まで書き終えるのを待つ。</li>
+        <li>新しい組が届いたら、今から読んでよいかをクラウドに聞く。「よい」と返ったら、読み込む前に「これから試す、1 回目」と書く。ディスクの奥まで書き終えるのを待つ。</li>
         <li>それから読み込む。ここから先は、いつ落ちてもよい。</li>
-        <li>10 分動いたら、新しい組を「正しい組」にし、「元気だ」と送る。</li>
-        <li>落ちたり、電源が切れたりすると、印だけが残る。次の起動で「前の回は途中で終わった」と分かる。電源が切れただけかもしれないので、もう 1 回試す。</li>
+        <li>10 分動いたら「元気だ」と送り、返事が来たら、新しい組を「正しい組」にする。返事がなければ、前の組に戻る。更新で通信が切れた端末が、それを正しいと決めないためである。</li>
+        <li>落ちたり、電源が切れたりすると、印だけが残る。次の起動で「前の回は途中で終わった」と分かる。電源が切れただけかもしれないので、もう 1 回試す。その前に、前の組で動きながら、更新が止まっていないかを、もう一度聞く。</li>
         <li>2 回続けて失敗したら、前の正しい組に戻る。捨てた組は、二度と試さない。</li>
       </ol>
     </figure>
-    <p>印を読んで決めるのは、<code>sensor-guard</code> という小さな別のプロセスです。規則を読まないので、悪い規則に巻き込まれません。前の正しい組でも 10 分に 3 回落ちるなら、<a class="t" href="#g-safe-mode"><code>safe_mode</code></a> に入り、規則を読まずに、クラウドとのつながりと新しい組の受け取りだけを続けます。目標は、99.9% の端末が起動から 5 分以内に人の手なしで戻ることです（NFR-005）。</p>
+    <p>印を読んで決めるのは、<code>sensor-guard</code> という小さな別のプロセスです。規則を読まないので、悪い規則に巻き込まれません。前の正しい組でも、10 分動く前に 3 回続けて落ちるなら、<a class="t" href="#g-safe-mode"><code>safe_mode</code></a> に入り、規則を読まずに、クラウドとのつながりと新しい組の受け取りだけを続けます。目標は、99.9% の端末が起動から 5 分以内に人の手なしで戻ることです（NFR-005）。</p>
     <div class="quiz" data-answer="1">
       <p class="q">新しい規則を読み込んでいる途中で、ノート PC の電池が切れました。印には「試す、1 回目」とあります。充電して起動すると、どうなるか。</p>
       <div class="opts">
-        <button>印を「2 回目」に書き換え、同じ規則をもう一度試す</button>
-        <button data-why="1 回の失敗では、電源が切れたのか、規則が悪いのかを区別できません。">規則が悪いとみなし、前の正しい規則にすぐ戻す</button>
-        <button>クラウドにつなぎ、どちらを使うかの指示を待つ</button>
+        <button>前の規則で動き、更新が止まっていないかを聞いてから、もう一度試す</button>
+        <button data-why="1 回の失敗では、電源が切れたのか、規則が悪いのかを区別できません。">規則が悪いとみなし、前の正しい規則に戻して、もう試さない</button>
+        <button>どちらの規則も読まずに、クラウドの指示を待つ</button>
       </div>
-      <p class="why">1 回目の失敗は電源のせいかもしれないので、もう一度試します。すぐ戻すと、正しい規則まで捨ててしまいます。クラウドの指示を待つ作りでは、つながらない端末が戻れません（ADR-0005、DT-FAIL-002 の S04）。</p>
+      <p class="why">印を「2 回目」に書き換えます。1 回目の失敗は電源のせいかもしれないので、もう一度試します。1 回で捨てると、正しい規則まで捨ててしまいます。ただし、電源が切れていた間に更新が止まったかもしれないので、先に聞きます。何も読まずに待つ作りでは、つながらない端末が守られません（ADR-0005、DT-FAIL-002 の S04）。</p>
     </div>
     <p>限りもあります。OS の起動そのものを壊す誤りからは戻れません。固まった端末は、誰かが電源を入れ直す必要があります。電源断が 2 回続くと、正しい規則も捨ててしまいます。この誤りは引き受け、次の公開を待ちます。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../unix-like/docs/primer/index.html#journal">UNIX 系 OS</a>：本来の場所に書く前に、変更をジャーナルに書く。電源が切れても、残った記録から正しい状態に戻せる。「先に書く」は同じ考え方</li>
       <li><a href="../../../vscode/docs/primer/index.html#update">VS Code</a>：新しいバージョンを今のものと並べて置き、小さな launcher が 2 回の失敗を見て、拡張を止めてもだめなら前へ戻す</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0022-recovery-state-record.md">ADR-0022</a>（印の形と数え方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-core-and-resilience.md">sensor-core-and-resilience.md</a> の 5 節（14 行の遷移の表と、電源が切れる例）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0022-recovery-state-record.md">ADR-0022</a>（印の形と数え方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-core-and-resilience.md">sensor-core-and-resilience.md</a> の 5 節（15 行の遷移の表と、電源が切れる例）。</small></p>
   </section>
 
   <section class="s" id="fail">

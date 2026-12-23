@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：CrowdStrike「守る道具の更新で、全社の PC を止めないためには」",
+    "url": "systems/crowdstrike/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Bitwarden「サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか」",
     "url": "systems/bitwarden/lab/index.html"
   },
