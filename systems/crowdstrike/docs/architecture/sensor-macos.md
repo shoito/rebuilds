@@ -261,4 +261,4 @@ PoC は、まだ行っていない。
 
 - **quality.md**：DT-MAC の接頭辞。E3 の合否に「起動を待たせる印がない」「許可の欠けが 5 分以内に出る」。
 - **runbooks**：許可の配り直し、`degraded` の一覧の見方、新しい macOS の公開の前の確かめ。
-- **data-model**：`devices.protection_level`（`full`・`degraded`・`passive`）、`devices.missing_permissions`、`devices.source_coverage`、`source_gaps`（`device_id`、`source`、`started_at`、`ended_at`、`reason`）。
+- **data-model**：`device_health.protection_level`（`full`・`degraded`・`passive`）、`device_health.missing_permissions`、`device_health.source_coverage`、`source_gaps`（`device_id`、`source`、`started_at`、`ended_at`、`reason`）。

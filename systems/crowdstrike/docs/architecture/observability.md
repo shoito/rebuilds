@@ -91,7 +91,7 @@ flowchart LR
 
 | 項目 | 何が分かるか |
 | --- | --- |
-| 動きの段（普段、`trial`、`last_known_good`、`safe_mode`） | 守りが弱まっている端末（[ADR-0005](../decisions/0005-last-known-good-self-recovery.md)） |
+| 動きの段（`last_known_good`（普段）、`trial`、`safe_mode`） | 守りが弱まっている端末（[ADR-0005](../decisions/0005-last-known-good-self-recovery.md)） |
 | センサー、バンドル、`trust-list`、設定の番号 | どの更新に偏っているか |
 | 出来事の数（見た・送った・捨てた） | つながっているのに記録が減った端末 |
 | `enforcement_skipped` と `rule_budget_exceeded` の数 | 止めるはずが通した数（[ADR-0006](../decisions/0006-sensor-failure-decision-table.md)） |

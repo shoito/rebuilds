@@ -97,3 +97,35 @@
 - `support_grants`（テナントが許す）と `operator_access_grants`（運用者の一時の権限）を分けるか。
 - `sensor_build_evidence` と `release_evidence` の重なり。
 - 端末の中の復旧の記録（RecoveryRecord）と手元の保管を、表と同じ文書に書くか。
+
+## 2026-12-23：データモデル
+
+[data-model.md](data-model.md) と [data-model/](data-model/) の 8 本を書いた。表は、本番の Aurora が 81、署名の境界が 12、`watch` と `lab` に 1 つずつ。列の置き方だけを決め、ADR は起票していない。数と決定は変えていない。人のレビューは、まだ受けていない。
+
+### 決めたこと
+
+- `devices` は登録と身元、`device_health` は心拍で変わる値を持つ。上の「`devices` に要る」とした 5 つの列は、`device_health` に置いた。
+- 端末は 1 つの `device_groups` にだけ入る。`strict` と自動の隔離を、組で決めるためである。
+- 2 つのビルドの証拠は、境界の `release_evidence` だけに置く。
+- `support_grants`（テナントが許す、72 時間）と `operator_access_grants`（運用者の権限、4 時間）は分け、後者が前者を指す。
+- 復旧の記録と手元の保管は、データモデルには置き場所と写しだけを書く。形の正本は [sensor-core-and-resilience.md](sensor-core-and-resilience.md) のまま。
+- 候補になかった 11 の表を足した：`tenants`、`tenant_contracts`、`tenant_idp_connections`、`group_members`、`admin_audit_log`、`device_groups`、`device_issuing_cas`、`mdm_connections`、`tenant_config_releases`、`signer_approver_credentials`、`outbox`。
+
+### 名前をそろえたもの
+
+一覧は [data-model.md](data-model.md) の 8 節にある。主なもの：
+
+- `protection_level` は `device_health` だけ。
+- `sensor_mode` は `last_known_good`（普段）・`trial`・`safe_mode`。`passive` は `protection_level` の値。
+- `sensor_build_evidence` は `release_evidence`、`rule_version` は `rule_revision`、`status` は `state`。
+
+### 判断に回したもの
+
+- DOC-105：隔離の承認の期限を、承認のハッシュにどう入れるか。
+- DOC-106：全テナントに配る `exclusion` のバンドルの番号の数え方。
+- DOC-107：端末の組を変える役割と承認。
+- DOC-108：事故の証拠としての心拍の履歴。
+- DOC-109：ファイルに混ざった、保全の範囲の外の記録。
+- DOC-110：`protection_admin` の承認の鍵。
+- DOC-111：Aurora の書き込みの見積もり。
+- 領域の文書にない保持の期間は「案」として置いた。Ops と法務（L2・L8・L9）が確かめる。

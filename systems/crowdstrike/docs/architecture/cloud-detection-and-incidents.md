@@ -324,12 +324,12 @@ sequenceDiagram
 
 | 表 | 主な列 |
 | --- | --- |
-| `detections` | `detection_id`、`device_id`、`rule_id`、`rule_version`、`source`（sensor・cloud）、`event_time`、`time_quality`、`received_at`、`confidence`、`severity`、`stage`、`entities` |
+| `detections` | `detection_id`、`device_id`、`rule_id`、`rule_revision`、`source`（sensor・cloud）、`event_time`、`time_quality`、`received_at`、`confidence`、`severity`、`stage`、`entities` |
 | `incidents` | `incident_id`、`state`、`severity`、`first_event_time`、`merged_into`、`split_from`、`oversized`、`resolution`、`assignee` |
 | `incident_detections` | `incident_id`、`detection_id`、`added_at` |
 | `incident_links` | `detection_a`、`detection_b`、`table_row`、`rarity_day` |
 | `incident_devices` | `incident_id`、`device_id`、`own_confidence`、`confidence`、`corroborated_by` |
 | `detection_verdicts` | `detection_id`、`verdict`、`reason_code`、`judged_by`、`judged_by_role`、`judged_at` |
 | `entity_rarity` | `day`、`kind`、`entity`、`device_count` |
-| `rule_scores` | `rule_id`、`rule_version`、`day`、`device_days`、`false_count`、`unjudged_count`（テナントをまたぐ集計。L2 の結論まで作らない） |
+| `rule_scores` | `rule_id`、`rule_revision`、`day`、`false_count`、`unjudged_count`（台・日は `rule_daily_stats` から取る。テナントをまたぐ集計。L2 の結論まで作らない） |
 | `incident_notifications` | `incident_id`、`reason`、`target`、`state`、`sent_at` |

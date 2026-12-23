@@ -245,4 +245,4 @@ PoC は、まだ行っていない。
 
 - **quality.md**：DT-WIN の接頭辞。E2 の合否に「会員の答えの記録」「成果物にドライバー 0」。
 - **runbooks**：センサーが起動できない、隔離中の端末の戻し方。
-- **data-model**：`devices.os_build`、`devices.sensor_protected`（守られたサービスで動いているか）、`devices.audit_policy_gap`、隔離の状態は [response-and-isolation.md](response-and-isolation.md) の `device_isolation` を使う。
+- **data-model**：`device_health.os_build`、`device_health.sensor_protected`（守られたサービスで動いているか）、`device_health.audit_policy_gap`、隔離の状態は [response-and-isolation.md](response-and-isolation.md) の `device_isolation` を使う。

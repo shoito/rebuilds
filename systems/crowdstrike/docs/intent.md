@@ -1,7 +1,7 @@
 # Intent: CrowdStrike を AI エージェント主体で再構築する
 
 - Author: shoito
-- Status: draft（PM の受理を待つ）
+- Status: draft（2026-12-23 に土台、16 の領域の文書、統合と事実の確認、データモデル、前提知識の資料までを書いた。PM の受理を待つ）
 - Date: 2026-12-23
 
 ## Problem

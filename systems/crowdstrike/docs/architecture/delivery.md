@@ -278,7 +278,7 @@ gantt
 
 | 表 | 主な列 |
 | --- | --- |
-| `sensor_releases` | `sensor_version`、`os`、`contract_version`、`commit_sha`、`seq_gen`、`seq_no`、`released_at`、`support_until` |
-| `sensor_build_evidence` | `sensor_version`、`builder`（`a`・`b`）、`unsigned_sha256`、`provenance_ref`、`sbom_ref` |
-| `os_vendor_signatures` | `sensor_version`、`vendor`、`approval_id`、`signed_sha256`、`signed_at` |
+| `sensor_releases` | `release_id`、`sensor_version`、`os`、`contract_version`、`source_commit`、`seq_gen`、`seq_no`、`released_at`、`support_until` |
+| `release_evidence`（署名の境界。[security.md](security.md) の 16 節と同じ表） | `release_id`、`source_commit`、`build_hash_a`、`build_hash_b`、`provenance_refs`、`sbom_hash` |
+| `os_vendor_signatures` | `release_id`、`vendor`、`approval_id`、`signed_sha256`、`signed_at` |
 | `cloud_deploys` | `service`、`image_digest`、`stage`、`started_at`、`result`、`approved_by` |

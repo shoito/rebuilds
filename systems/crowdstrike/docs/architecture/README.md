@@ -346,7 +346,7 @@ sequenceDiagram
 
 ## 7. 領域の文書
 
-16 本ある。ADR は、表の番号の範囲の中で採番する。どれも Dev が書き、「レビュー」のロールが確認する。工程ごとの経緯は [design-log.md](design-log.md) にある。
+領域の文書は 16 本、ほかにデータモデルがある。ADR は、表の番号の範囲の中で採番する。どれも Dev が書き、「レビュー」のロールが確認する。工程ごとの経緯は [design-log.md](design-log.md) にある。
 
 | ファイル | 範囲 | ADR | レビュー | 関わる Epic |
 | --- | --- | --- | --- | --- |
@@ -366,6 +366,7 @@ sequenceDiagram
 | [capacity.md](capacity.md) | 負荷のモデル（朝の起動、長い停止の後の送り直し、規則の配布）、部品ごとの必要量、費用、負荷の試験 | 0068 | Ops | E14 |
 | [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、署名の境界、大阪の DR、段階を上げる基準、検証の端末の部屋 | 0069–0071 | Ops、セキュリティ | E1、E13 |
 | [delivery.md](delivery.md) | CI/CD、再現できるビルド、OS の提供者の署名、クラウドのデプロイ、フラグ、規則の公開の手順 | 0072–0074 | QA、Ops | E1、E5 |
+| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本。規約、表の目録（本番 81、署名の境界 12、`watch`・`lab` 2）、全体の ER 図、主な道筋、横断の不変条件、Aurora の外の置き場所 | なし（各領域の ADR を参照する） | セキュリティ、QA | 全部 |
 
 ## 8. Epic
 

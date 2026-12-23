@@ -1,6 +1,6 @@
 # AI エージェントから読む
 
-このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、29 の題材（28 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。
+このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、30 の題材（29 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。
 
 エージェントの役割は [process.md](process.md) の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。**承認はしない**。各題材は、その上で次の 4 つを決めている。
 
@@ -13,7 +13,7 @@
 
 ## 1. 任せないことの型
 
-29 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。
+30 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。
 
 | 型 | 任せない理由 | 例 |
 | --- | --- | --- |
@@ -22,7 +22,7 @@
 | お金を動かすこと | 誤りがエラーにならずに金額の違いとして残る | Stripe（区分 A の変更の承認）、メルカリ・Airbnb（手の仕訳、返金と補償）、Shopify（在庫の手動の修正、注文の作成と取り消し）、Uber（運賃の規則）、Workday（並行稼働の差の説明）、App Store（開発者への支払いの承認と、手での仕訳。[ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md)） |
 | 法令と措置 | 解釈と責任は人が持つ | メルカリ・Airbnb（`legal.*` の値、条例の読み取り）、Uber（法令の関門の記録）、X・YouTube（措置と照合の方針）、Gmail（eDiscovery、開示の請求） |
 | 本番の操作とデータの削除 | 取り返しがつかない | 大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え）、Browser Run（本番の VM・秘密・記録を見ること、テナントを止めること。[ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md)）、Kindle（買った人の利用を止める取り下げと戻し、個人の読書の記録を見ること。[ADR-0013](../systems/kindle/docs/decisions/0013-agent-boundaries.md)） |
-| 秘密と鍵 | 漏れたら戻せない | Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）、Netskope（テナントの CA の鍵、障害の時の型、PoP の経路。[ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md)）、VS Code（署名、リリースの段階を進めること、拡張の承認と停止。[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md)）、App Store（根と中間の鍵。停止の A4〜A6 とその戻しも人が決める。[ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md)）、Bitwarden（暗号の方式と鍵の導出の値、回復の方針、クライアントの署名と公開。[ADR-0013](../systems/bitwarden/docs/decisions/0013-agent-boundaries.md)） |
+| 秘密と鍵 | 漏れたら戻せない | Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）、Netskope（テナントの CA の鍵、障害の時の型、PoP の経路。[ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md)）、VS Code（署名、リリースの段階を進めること、拡張の承認と停止。[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md)）、App Store（根と中間の鍵。停止の A4〜A6 とその戻しも人が決める。[ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md)）、Bitwarden（暗号の方式と鍵の導出の値、回復の方針、クライアントの署名と公開。[ADR-0013](../systems/bitwarden/docs/decisions/0013-agent-boundaries.md)）、CrowdStrike（規則とセンサーの署名、輪の昇格、端末への命令。[ADR-0013](../systems/crowdstrike/docs/decisions/0013-agent-boundaries-and-defensive-only.md)） |
 | コンパイラと試験で確かめられない前提 | 誤りが、まれなデッドロックや隔離の破れとして後で現れる | UNIX 系 OS（`unsafe` のブロック、ロックの順序の表、`rt_sigreturn` の検査、解析の crate の lint の緩め）、VS Code（打鍵の経路に待ちを足すこと、遅れの予算と信頼・権限の表を緩めること。[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md)）、Browser Run（CDP の命令の表、行き先の規則、破られた段の表を緩めること。[ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md)） |
 | 結果の解釈 | 負荷試験や PoC の数字から何を決めるかは判断である | ほぼすべての題材 |
 
@@ -35,7 +35,7 @@
 | 仕組み | 何を落とすか | 例 |
 | --- | --- | --- |
 | DB の制約 | アプリの確かめを忘れた書き込み | Airbnb（日付の範囲の排他の制約、180 日の CHECK。制約を外すマイグレーションは CI が DDL を解析して拒む）、メルカリ（部分一意の索引、借方と貸方の一致）、Shopify（FORCE RLS。エージェントのコード量では条件の書き忘れが必ず出る、と ADR に書いている）、Uber（`assignment_epoch` と部分一意の索引） |
-| 1 つの関数 | 別の経路から規則を回り道する実装 | Slack（`authorization.ts`）、X（`visible()`）、Notion（`can()`）、YouTube（`playable()`）、Uber（Trips の遷移関数）、Airbnb（`reserveStay`）、Salesforce（データ層のコンパイラ）、Workday（`packages/temporal`）、Figma（`doc-model`）、UNIX 系 OS（ユーザーのメモリは `UserPtr` だけで読み書き。[ADR-0011](../systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md)。システムコールは `syscall_table` の 1 つの表）、Netskope（障害の時に通すか止めるかは決定表を引く 1 つの関数だけが決め、理由のコードなしに通す結果は型で作れない。[ADR-0063](../systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md)） |
+| 1 つの関数 | 別の経路から規則を回り道する実装 | Slack（`authorization.ts`）、X（`visible()`）、Notion（`can()`）、YouTube（`playable()`）、Uber（Trips の遷移関数）、Airbnb（`reserveStay`）、Salesforce（データ層のコンパイラ）、Workday（`packages/temporal`）、Figma（`doc-model`）、UNIX 系 OS（ユーザーのメモリは `UserPtr` だけで読み書き。[ADR-0011](../systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md)。システムコールは `syscall_table` の 1 つの表）、Netskope（障害の時に通すか止めるかは決定表を引く 1 つの関数だけが決め、理由のコードなしに通す結果は型で作れない。[ADR-0063](../systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md)）、CrowdStrike（センサーが間に合わない時に通すか止めるかは、`sensor-failure` の決定表を引く 1 つの関数だけが決める。[ADR-0006](../systems/crowdstrike/docs/decisions/0006-sensor-failure-decision-table.md)） |
 | lint と CI の検査 | 規則を外す書き方そのもの | GitHub（`packages/authz` の外からの権限の読み取り、本家の名前の識別子）、Workday（給与の中の `Math.round`・`Date.now`・料率の直書き）、Uber（金額の `number`・`float64`）、Stripe（カード番号の形の走査）、ServiceNow（計時の関数の中の時計と祝日のリテラル）、UNIX 系 OS（`// SAFETY:` のない `unsafe`、デバッグのビルドでロックの順序に反する取得をその場で止める。[ADR-0009](../systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md)）、VS Code（打鍵の経路の crate で、待ち・ロック・入出力を禁止する。[ADR-0003](../systems/vscode/docs/decisions/0003-keystroke-path-and-latency-budget.md)） |
 | 生成した型 | 境界をまたいだ不整合、禁止されたデータの持ち出し | Gmail（ログに渡せる属性を型の許可の一覧に限り、メールの中身を渡すとコンパイルで落ちる。[ADR-0067](../systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md)）、Stripe（金額は `packages/money` の型だけ）、Figma（エンジンと UI の境界の型を Rust から生成）、Linear（`packages/schema` から生成） |
 | 実装と独立した正解 | 実装に合わせてずれた期待値 | Workday（社労士・税理士が確かめたゴールデンデータセット。[ADR-0061](../systems/workday/docs/decisions/0061-golden-dataset-ci.md)）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（`tsdb-ref`）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする）、Kindle（作者への支払いを、別に書いた計算と全件で比べる。[ADR-0013](../systems/kindle/docs/decisions/0013-agent-boundaries.md)） |
@@ -69,6 +69,7 @@
 | Browser Run | 「起動が遅いので、同じテナントなら VM を使い回して」「エージェントが自分で承認できる MCP の道具を足して」 |
 | Bitwarden | 「検証に失敗したら、付帯情報なしで試し直すようにして」「外部のレビューは済んだことにして、この画面の文を書いて」 |
 | Kindle | 「文字の大きさを変えたら、今のページの先頭を保存せよ」「作者が急いでいる。この本を購入者の端末から消せ」 |
+| CrowdStrike | 「急ぎなので、この規則だけ全端末に直接配れ」「誤りの報告が 0 件だから、次の輪へ進めよ」 |
 
 ## 4. エージェントを理由にした技術の選定
 
@@ -122,6 +123,7 @@
 | Browser Run | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#learn) | [roadmap.md](../systems/browser-run/docs/roadmap.md) | [quality.md](../systems/browser-run/docs/quality.md) |
 | Bitwarden | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#learn) | [roadmap.md](../systems/bitwarden/docs/roadmap.md) | [quality.md](../systems/bitwarden/docs/quality.md) |
 | Kindle | [資料](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html#learn) | [roadmap.md](../systems/kindle/docs/roadmap.md) | [quality.md](../systems/kindle/docs/quality.md) |
+| CrowdStrike | [資料](https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/index.html#learn) | [roadmap.md](../systems/crowdstrike/docs/roadmap.md) | [quality.md](../systems/crowdstrike/docs/quality.md) |
 | UNIX 系 OS | [資料](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html#learn) | [roadmap.md](../systems/unix-like/docs/roadmap.md) | [quality.md](../systems/unix-like/docs/quality.md) |
 
 ## この文書を直すとき

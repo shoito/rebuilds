@@ -379,7 +379,7 @@ Outcome = AllowAndRecheck(Skip) | Allow(Skip) | JudgeWith(LastGoodRules | LocalR
 - **quality.md**：DT-FAIL-002・DT-FAIL-003、PROP-REC-001〜005。E4 の合否は今のまま（電源断 10 万回）。
 - **runbooks**：`safe_mode` の端末の調べ方。`refused` のまま古い端末の一覧。
 - **data-model**：
-  - `device_health`（[observability.md](observability.md) の表）に足す列：`lkg_set_id`、`trial_set_id`、`trial_attempts`、`resource_level`、`protection_level`。`sensor_mode` は `trial`・`last_known_good`・`safe_mode`・`passive` の値を取る
+  - `device_health`（[observability.md](observability.md) の表）に足す列：`lkg_set_id`、`trial_set_id`、`trial_attempts`、`resource_level`、`protection_level`。`sensor_mode` は復旧の記録の `mode` と同じ `last_known_good`（普段）・`trial`・`safe_mode` の値を取る。`passive` は `protection_level` の値にする
   - `sensor_recovery_events`：`device_id`、`kind`（`trial_failed`・`reverted`・`safe_mode_entered`・`safe_mode_left`）、`artifact_id`、`cause`、`occurred_at`
   - `enforcement_skips`：`device_id`、`reason`、`operation`、`count`、`started_at`、`ended_at`
   - `device_refused_artifacts`：`device_id`、`artifact_id`、`refused_at`

@@ -82,6 +82,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | App Store | 審査の決定を、ビルドのハッシュと掲載情報の組に結ぶ | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#exact-build)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md)・[ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md) |
 | Browser Run | ブラウザの操作権を 1 人だけが持ち、番号で古い命令を断る。時間切れでは誰も持たない | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#handoff)・[ADR-0008](../systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md) |
 | Bitwarden | 待ちと取り消しのある、保管庫の回復 | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#recovery)・[ADR-0035](../systems/bitwarden/docs/decisions/0035-recovery-waits-and-sealed-vault.md) |
+| CrowdStrike | 試す前に印を書き、失敗したら自分で前に戻る端末の復旧 | [資料](https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/index.html#recover)・[ADR-0005](../systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md)・[ADR-0022](../systems/crowdstrike/docs/decisions/0022-recovery-state-record.md) |
 
 ### 一回性と熱い行（売り越し・二重予約の防止）
 
@@ -159,6 +160,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Netskope | 共有のプロキシでの、テナントごとの保証と借りの上限 | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#tenants)・[ADR-0061](../systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md) |
 | VS Code | 1 つの拡張が時間を使いすぎたときの、譲らせ方と打ち切り | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#wasm)・[ADR-0006](../systems/vscode/docs/decisions/0006-extension-isolation-permissions-and-api.md)・[ADR-0040](../systems/vscode/docs/decisions/0040-extension-call-model-and-backpressure.md) |
 | Browser Run | クロールの速さを、相手のホストごとに、全テナントの合計で数える | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#crawler)・[ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) |
+| CrowdStrike | 自動の隔離の台数の上限を、画面でなく署名の境界で数える | [資料](https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/index.html#isolate)・[ADR-0008](../systems/crowdstrike/docs/decisions/0008-response-automation-and-blast-limits.md)・[ADR-0046](../systems/crowdstrike/docs/decisions/0046-blast-limit-ledger-in-command-signer.md) |
 
 ### 数を数える
 
@@ -206,6 +208,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Bitwarden | 端末で作った鍵を開く手段ごとに包み、サーバーには包みだけを預ける | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#wrap-once)・[ADR-0002](../systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md) |
 | Bitwarden | パスワードの推測に要る秘密を、別のアカウントに離す | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#theft-one)・[ADR-0003](../systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md)・[ADR-0075](../systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md) |
 | Kindle | 本の鍵を端末の鍵で包み、買った本の許可に期限を付けない | [資料](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html#licence)・[ADR-0006](../systems/kindle/docs/decisions/0006-licence-and-rights-protection.md) |
+| CrowdStrike | 承認に結び付けた端末への命令を、別のアカウントが確かめ直してから署名する | [資料](https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/index.html#commands)・[ADR-0009](../systems/crowdstrike/docs/decisions/0009-typed-signed-remote-commands.md)・[ADR-0051](../systems/crowdstrike/docs/decisions/0051-approval-request-shows-what-is-signed.md) |
 
 ### Webhook の署名と配信
 
@@ -260,6 +263,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | 破られた段ごとに残るものの表、1 回で捨てる VM と温める数、外へ出る 1 本の道、だまされた AI に止まるものと止まらないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表 | [Browser Run](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html) |
 | サーバーが知ることの表、置き場ごとに盗まれて渡るもの、公開鍵の指紋の照合、退職の時の鍵の世代と変えるべきパスワード、運用者が戻せない回復、送り元の決定表、狙い撃ちの Web を防げないこと | [Bitwarden](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html) |
 | 文字で指す位置と改訂の対応表、どの端末でも同じ行になる整数の組版、文字の帳簿で抜けを止める変換、見開きの印、電子ペーパーの跡の予算、販売と利用を分けた取り下げの表、消した後に残るもの | [Kindle](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html) |
+| 報告できない端末を沈黙で見つける輪の配布、当てない端末との比べ、カーネルの外のセンサー、データとしての検知の規則、クラウドなしの自力の復旧 | [CrowdStrike](https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/index.html) |
 | カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験 | [UNIX 系 OS](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html) |
 
 ## この索引を直すとき

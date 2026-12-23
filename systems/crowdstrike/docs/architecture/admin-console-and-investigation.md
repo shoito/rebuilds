@@ -309,4 +309,4 @@ sequenceDiagram
 
 - **quality.md**：PROP-ADM の接頭辞を 2.2.1 節に足す。知らせの文の試し。漏れの経路の表に、CSV と要約の入力。
 - **runbooks**：要約の停止（`ops.ai_summary_enabled`、止めるだけ）。SIEM の書き出しの停止。
-- **data-model**：`approval_requests`（`kind`、`payload_hash`、`isolation_gen`、`status`、`expires_at`、`delay_until`）、`approvals`（`approver_id`、`credential_id`、`approved_at`）、`investigation_notes`、`saved_searches`、`siem_destinations`、`export_cursors`、`incident_summaries`（`input_event_ids`、`model_ref`、`dropped_sentences`、`feedback`）、`notice_settings`（`contacts`、`custom_line`、`version`）、`employee_notices`（`device_id`、`notice_kind`、`receipt_no`、`shown_at`）。
+- **data-model**：`approval_requests`（`kind`、`payload_hash`、`isolation_gen`、`state`、`expires_at`、`delay_until`）、`approvals`（`admin_id`、`credential_id`、`approved_at`）、`investigation_notes`、`saved_searches`、`siem_destinations`、`export_cursors`、`incident_summaries`（`input_event_ids`、`model_ref`、`dropped_sentences`、`feedback`）、`notice_settings`（`contacts`、`custom_line`、`version`）、`employee_notices`（`device_id`、`notice_kind`、`receipt_no`、`shown_at`）。

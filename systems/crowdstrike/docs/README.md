@@ -6,7 +6,9 @@
 | --- | --- | --- |
 | [intent.md](intent.md) | 問題、望む結果、MVP の範囲、成功の基準、制約、やらないこと、法務の確認待ち（L1〜L9）、PM の判断待ち（P1〜P44）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、主要な流れ、本家の形、規模の段階、費用、非機能要件、技術スタック、リスク、領域の文書（16 本）の一覧 | Dev |
-| [architecture/design-log.md](architecture/design-log.md) | 工程ごとの「決定」の記録（統合） | Dev |
+| [primer/index.html](primer/index.html) | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） | Dev |
+| [architecture/design-log.md](architecture/design-log.md) | 工程ごとの「決定」の記録（統合、データモデル） | Dev |
+| [architecture/data-model.md](architecture/data-model.md)・[data-model/](architecture/data-model/) | データモデルの正本。表の目録、ER 図、主な道筋、不変条件、領域ごとの列（8 本） | Dev |
 | [decisions/](decisions/README.md) | ADR の一覧（0001〜0073。0025・0030・0035・0040・0062・0065 は空き。どれも `proposed`） | Dev |
 | [quality.md](quality.md) | 品質戦略、リスク、テストの構成、性質と決定表の ID の一覧、確認ループと eval、本番での判定 | QA |
 | [roadmap.md](roadmap.md) | 進め方、Epic と Story、エージェントに任せないこと、後回しにしたもの | PM |
@@ -18,6 +20,4 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| `architecture/data-model.md` と `architecture/data-model/` | データモデル。表の候補は [design-log.md](architecture/design-log.md) の末尾 | Dev |
-| `primer/index.html` | 前提知識の資料 | Dev |
 | `runbooks/legal-request.md` | 照会の手順（法務の確認待ち：L8 の後） | Ops、法務 |

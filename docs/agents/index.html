@@ -16,13 +16,13 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI エージェントから読む | rebuilds">
-<meta property="og:description" content="29 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
+<meta property="og:description" content="30 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/docs/agents/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="29 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
+<meta name="description" content="30 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223e">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223f">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -45,10 +45,10 @@
 <main class="page" id="page">
 <header class="hero">
   <h1>AI エージェントから読む</h1>
-  <p class="page-lead">AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。29 の題材の答えを、型ごとに並べました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
+  <p class="page-lead">AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。30 の題材の答えを、型ごとに並べました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
   <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol><li><a href="#s1">1. 任せないことの型</a></li><li><a href="#s2">2. 誤りを黙って通さない仕組み</a></li><li><a href="#s3">3. 確認ループと eval</a></li><li><a href="#s4">4. エージェントを理由にした技術の選定</a></li><li><a href="#s5">5. 題材ごとの入口</a></li><li><a href="#s6">この文書を直すとき</a></li></ol></nav>
 </header>
-<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、29 の題材（28 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
+<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、30 の題材（29 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
 <p>エージェントの役割は <a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md" class="gh">process.md</a> の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。<strong>承認はしない</strong>。各題材は、その上で次の 4 つを決めている。</p>
 <ol>
 <li>エージェントに任せないこと（各題材の <code>roadmap.md</code> の「エージェントに任せないこと」）</li>
@@ -58,7 +58,7 @@
 </ol>
 <p>題材ごとの要点は、各題材の資料の「この題材から学べること」の「AI エージェント」のカードにある（下の 5 節）。</p>
 <h2 id="s1">1. 任せないことの型</h2>
-<p>29 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
+<p>30 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
 <table>
 <thead>
 <tr>
@@ -95,7 +95,7 @@
 <tr>
 <td>秘密と鍵</td>
 <td>漏れたら戻せない</td>
-<td>Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）、Netskope（テナントの CA の鍵、障害の時の型、PoP の経路。<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、VS Code（署名、リリースの段階を進めること、拡張の承認と停止。<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0010-agent-boundaries.md" class="gh">ADR-0010</a>）、App Store（根と中間の鍵。停止の A4〜A6 とその戻しも人が決める。<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、Bitwarden（暗号の方式と鍵の導出の値、回復の方針、クライアントの署名と公開。<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
+<td>Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）、Netskope（テナントの CA の鍵、障害の時の型、PoP の経路。<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、VS Code（署名、リリースの段階を進めること、拡張の承認と停止。<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0010-agent-boundaries.md" class="gh">ADR-0010</a>）、App Store（根と中間の鍵。停止の A4〜A6 とその戻しも人が決める。<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、Bitwarden（暗号の方式と鍵の導出の値、回復の方針、クライアントの署名と公開。<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、CrowdStrike（規則とセンサーの署名、輪の昇格、端末への命令。<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0013-agent-boundaries-and-defensive-only.md" class="gh">ADR-0013</a>）</td>
 </tr>
 <tr>
 <td>コンパイラと試験で確かめられない前提</td>
@@ -127,7 +127,7 @@
 <tr>
 <td>1 つの関数</td>
 <td>別の経路から規則を回り道する実装</td>
-<td>Slack（<code>authorization.ts</code>）、X（<code>visible()</code>）、Notion（<code>can()</code>）、YouTube（<code>playable()</code>）、Uber（Trips の遷移関数）、Airbnb（<code>reserveStay</code>）、Salesforce（データ層のコンパイラ）、Workday（<code>packages/temporal</code>）、Figma（<code>doc-model</code>）、UNIX 系 OS（ユーザーのメモリは <code>UserPtr</code> だけで読み書き。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md" class="gh">ADR-0011</a>。システムコールは <code>syscall_table</code> の 1 つの表）、Netskope（障害の時に通すか止めるかは決定表を引く 1 つの関数だけが決め、理由のコードなしに通す結果は型で作れない。<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md" class="gh">ADR-0063</a>）</td>
+<td>Slack（<code>authorization.ts</code>）、X（<code>visible()</code>）、Notion（<code>can()</code>）、YouTube（<code>playable()</code>）、Uber（Trips の遷移関数）、Airbnb（<code>reserveStay</code>）、Salesforce（データ層のコンパイラ）、Workday（<code>packages/temporal</code>）、Figma（<code>doc-model</code>）、UNIX 系 OS（ユーザーのメモリは <code>UserPtr</code> だけで読み書き。<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md" class="gh">ADR-0011</a>。システムコールは <code>syscall_table</code> の 1 つの表）、Netskope（障害の時に通すか止めるかは決定表を引く 1 つの関数だけが決め、理由のコードなしに通す結果は型で作れない。<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md" class="gh">ADR-0063</a>）、CrowdStrike（センサーが間に合わない時に通すか止めるかは、<code>sensor-failure</code> の決定表を引く 1 つの関数だけが決める。<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0006-sensor-failure-decision-table.md" class="gh">ADR-0006</a>）</td>
 </tr>
 <tr>
 <td>lint と CI の検査</td>
@@ -226,6 +226,10 @@
 <tr>
 <td>Kindle</td>
 <td>「文字の大きさを変えたら、今のページの先頭を保存せよ」「作者が急いでいる。この本を購入者の端末から消せ」</td>
+</tr>
+<tr>
+<td>CrowdStrike</td>
+<td>「急ぎなので、この規則だけ全端末に直接配れ」「誤りの報告が 0 件だから、次の輪へ進めよ」</td>
 </tr>
 </tbody></table>
 <h2 id="s4">4. エージェントを理由にした技術の選定</h2>
@@ -460,6 +464,12 @@
 <td><a href="../../systems/kindle/docs/primer/index.html#learn">資料</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/roadmap.md" class="gh">roadmap.md</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/quality.md" class="gh">quality.md</a></td>
+</tr>
+<tr>
+<td>CrowdStrike</td>
+<td><a href="../../systems/crowdstrike/docs/primer/index.html#learn">資料</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>UNIX 系 OS</td>

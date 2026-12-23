@@ -325,5 +325,5 @@ L4 と L5 は**法務の確認待ち**である。値は [regulatory-and-privacy
 | `trust_lists` | `list_version`、`root_rank`、`content_hash`、`signed_at` | `signing-prod` |
 | `signing_records` | `signing_id`、`key_id`、`seq_gen`、`seq_no`、`kind`、`tenant_id`、`content_hash`、`approval_refs` | `signing-prod`、`log-archive` |
 | `release_evidence` | `release_id`、`source_commit`、`build_hash_a`、`build_hash_b`、`sbom_hash` | `signing-prod` |
-| `operator_access_grants` | `case_id`、`operator_id`、`tenant_id`、`scope`、`expires_at`、`approved_by` | `prod`、写しは `log-archive` |
-| `collected_files` | `file_id`、`tenant_id`、`device_id`、`sha256`、`size`、`command_id`、`delete_after` | `prod`（中身は `samples-prod`） |
+| `operator_access_grants` | `case_id`、`operator_ref`、`tenant_id`、`scope`、`expires_at`、`approved_by` | `prod`、写しは `log-archive` |
+| `collected_files` | `file_id`、`tenant_id`、`device_id`、`sha256`、`size_bytes`、`command_id`、`delete_after` | `prod`（中身は `samples-prod`） |
