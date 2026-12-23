@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>フォロワー 1,000 万人へ、投稿をどう届けるのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、消したはずの投稿を出すか、出るはずの投稿を抜けさせてください。フォロワーが何人いる人の投稿も 1 回ずつ届ける設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="フォロワー 1,000 万人へ、投稿をどう届けるのか">
+<meta property="og:description" content="起こる順番を選んで、消したはずの投稿を出すか、出るはずの投稿を抜けさせてください。フォロワーが何人いる人の投稿も 1 回ずつ届ける設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/x/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/x/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>X</span></header>
+<main>
+  <h1>フォロワー 1,000 万人へ、投稿をどう届けるのか</h1>
+  <p class="lead">あなたは A をフォローしています。A が投稿すると、あなたのホームに出ます。<strong>次に起こることを選んで、消したはずの投稿を出すか、出るはずの投稿を抜けさせてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#celebrity">X の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>フォロワーの多い人の投稿を写さないことも、一覧を失ったときのことも、決めてありました。抜けていたのは、失った一覧が、次の投稿からまた始まる場合です。文書の手順では、一覧があれば、全部そろっていると読んでいました。</p>
+      <p>気づきにくい穴でした。失敗する順番はごくわずかで、そのときも、ホームはふつうに開きます。前の投稿が、そこにないだけです。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">ホームの作り方の設計</a>の 4.2 節）。穴はほかにもありました。しばらく閉じていたアプリを開くと、その間の投稿の一部が抜けたままになる手順も、その 1 つです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>SNS に限りません。速く読むために、元のデータの写しを持つ所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>写しが「ある」ことを、「全部ある」と読んでいないか。</strong>途中から作り直した写しも、見た目は同じです。どこからそろっているかを、写しと一緒に書いておきます。</li>
+      <li><strong>写した時に決めたことが、今も正しいか。</strong>写した後で、元が消されることも、見せてよい相手が変わることもあります。後から変わることは、読む時にもう一度確かめます。</li>
+      <li><strong>1 つの変更を、いちばん多くて何か所に写すか。</strong>ふつうは数百か所でも、1,000 万か所になる人がいるかもしれません。途中で止まったときに、どこまで済んだかが分かるかも確かめます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>作業が止まることも、一覧を失うことも、ここでは好きなように起こせます。実際の割合は、動かして測るしかありません。</li>
+      <li><strong>写すのにかかる時間と費用。</strong>このプログラムには、時計がありません。どこまで写したかを書いておけば、止まっても続きから写せるので、工夫 1 でも壊れません。それでも文書が写さないのは、1,000 万回写す間、ほかの人の投稿が待たされるからです。</li>
+      <li><strong>何人から写さないか。</strong>文書では、いまは 1 万人と仮に決めてあります。写す量と、開く時の速さの釣り合いなので、測って決め直します。</li>
+      <li><strong>一覧の終わりが欠けたら。</strong>工夫 4 で分かるのは、一覧がどこから始まるかだけです。予備のサーバーが、最後の投稿を受け取る前に代わると、終わりが欠けて、投稿が抜けます。文書では、最後の 5 分の投稿を、もう一度入れ直します。</li>
+      <li><strong>ここに書いていない動き。</strong>フォローしたり、やめたりすること、ホームの写しを失うこと、だれの投稿を混ぜるかの記録を失うこと、おすすめの順に並べることは、入れていません。初めの 3 つは、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a>（Slack）。こちらも、抜けていることに、どうやって気づくかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../google-calendar/lab/index.html">国が夏時間をやめても、なぜ会議は 9 時のままなのか</a>（Google カレンダー）</li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">X の設計の資料</a>（約 25 分）。見える範囲の決め方、おすすめの並べ方、いいねの数え方、投稿の番号まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">写す人と、開いた時に混ぜる人を分ける決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0014-home-timeline-replica-format.md">どこからそろっているかを、写しに持たせる決定</a>。文書では、前もって写すことをプッシュ、開いた時に混ぜることをプル、どこからそろっているかを complete_from と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、X の運営会社とは関係がなく、実際の X の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

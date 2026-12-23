@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">フォロワー 1,000 万人へ、投稿をどう届けるのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。キャッシュ（Redis など）を何に使うか</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">公開型の SNS は「短い文を保存して見せる」だけに見えますが、届ける・選ぶ・数える・守るのそれぞれに、分野に固有の考え方があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -404,6 +405,7 @@
       </ol>
       <figcaption>書き込みの量は閾値で上限が決まり、読み出しはフォロー中の大きな作者の数だけ増える。写しはいつでも作り直せる</figcaption>
     </figure>
+    <p>ただし、一度失った <code>ar:</code> は、次の投稿の 1 件だけで、また始まることがあります。それを「全部ある」と読むと、前の投稿が黙って抜けるので、どの時刻から後がそろっているかを写しに書き、足りない分は投稿の表から読みます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <div class="quiz" data-answer="3">
       <p class="q">フォロワー 1,000 万人の作者が投稿しました。この設計で、フォロワーのホームにはどう届きますか？</p>
       <div class="opts">
@@ -417,7 +419,7 @@
       <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：チャンネルの投稿を常時の接続へ押し出し、配信が落ちても受け手が seq の飛びに気づいて DB から追いつく</li>
       <li><a href="../../../youtube/docs/primer/index.html#chat">YouTube</a>：1 秒に 2,000 件のチャットを 20 万人へ配るため、1 秒ぶんを人が読める件数まで減らし、1 回作ったフレームを全員に使い回す</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0015-fanout-pipeline-and-burst-control.md">ADR-0015</a>（瞬間のピーク）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0016-timeline-rebuild-single-flight.md">ADR-0016</a>（作り直し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 5.4・5.5・7 節。</div>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0015-fanout-pipeline-and-burst-control.md">ADR-0015</a>（瞬間のピーク）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0016-timeline-rebuild-single-flight.md">ADR-0016</a>（作り直し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 4.2・5.4・5.5・7 節。</div>
   </section>
 
   <section class="s" id="tid">
