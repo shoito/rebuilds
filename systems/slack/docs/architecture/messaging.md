@@ -302,12 +302,12 @@ outbox に積むイベントの一覧。Relay が Valkey の Pub/Sub（リアル
 | `channel.created` | 消費する | `channel_id`、名前、種類、作成者 | ○ | | | | |
 | `channel.renamed` | 消費する | `channel_id`、新しい名前 | ○ | | | | |
 | `channel.archived` | 消費する | `channel_id`、`archived_by` | ○ | | | | |
-| `channel.updated` | 消費する | `channel_id`、変わった属性（トピック、説明、公開・非公開など） | ○ | | | | |
+| `channel.updated` | 消費する | `channel_id`、変わった属性（トピック、説明、公開・非公開など） | ○ | ○（S2。公開・非公開だけ） | | | |
 | `channel.member_joined` / `channel.member_left` | 消費する | `channel_id`、`member_id` | ○ | | ○（`member_left` だけ。未送信の通知の取り消し） | | |
 | `message.purged` | 消費しない | `messages`（消した投稿の `id` と `content_seq`）。保持の Worker が積む内部の知らせで、端末には配らない | | ○ | | | ○（添付の削除） |
 | `thread_subscription.updated` | 消費しない | `root_message_id`、`subscribed`、`last_read_seq` | ○（本人の端末だけ） | | | | |
 
-- **Worker は、イベントを「きっかけ」として扱い、中身は DB から読み直す。** SQS（標準キュー）は順序を保証せず、重複もある。DB の現在の状態を読めば、順序が入れ替わっても最終状態が正しくなる。
+- **Worker は、イベントを「きっかけ」として扱い、中身は DB から読み直す。** SQS（標準キュー）は順序を保証せず、重複もある。DB の現在の状態を読めば、順序が入れ替わっても最終状態が正しくなる。reader から読むときは、同じ文で `channels.last_seq` も読み、イベントの `seq` に届いていなければ writer から読み直す。
 - `content_seq` は、本文を最後に変えたイベント（作成・編集・削除）の `seq`。検索インデックスの書き込みで、古い内容が新しい内容を上書きしないためのバージョン番号に使う（[search.md](search.md)）。
 - Worker の冪等キーは `(workspace_id, channel_id, seq)`。
 - `channel.*` のイベントは、アプリへのイベント（[apps.md](apps.md) の 6.2 節）の元にもなる。自分の参加・退出は、別にメンバーのストリームの `channel.joined` / `channel.left` で知らせる（[realtime.md](realtime.md) の 5 節）。

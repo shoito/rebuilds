@@ -177,6 +177,8 @@ erDiagram
 | `kind` | `text` | NO | | `channel` / `dm` / `group_dm` |
 | `name` | `text` | YES | | `channel` だけ。小文字・数字・`-`・`_`、1〜80 文字 |
 | `is_private` | `boolean` | NO | `false` | `dm` / `group_dm` は常に true |
+| `visibility_seq` | `bigint` | NO | `0` | `is_private` を最後に変えた `channel.updated` の `seq`。一度も変えていなければ 0。S2 で足す（[search.md](../search.md) の 5.5 節） |
+| `visibility_indexed_seq` | `bigint` | NO | `0` | 検索の文書を書き直し終えた `visibility_seq`。後退しない。S2 で足す |
 | `dm_key` | `text` | YES | | `dm` / `group_dm` の参加者の `member_id` を並べて連結した値。同じ組の DM を 2 つ作らない |
 | `topic` | `text` | YES | | 250 文字まで |
 | `description` | `text` | YES | | 250 文字まで |
@@ -192,7 +194,7 @@ erDiagram
 - 一意：`UNIQUE (workspace_id, name) WHERE kind = 'channel'`。`UNIQUE (workspace_id, dm_key) WHERE kind IN ('dm', 'group_dm')`。
 - 外部キー：`(workspace_id, created_by_member_id)`、`(workspace_id, archived_by_member_id)` → `members`。
 - CHECK：`kind = 'channel'` と `name IS NOT NULL` は同値。`kind <> 'channel'` なら `is_private` と `dm_key IS NOT NULL`。`last_seq >= 0`、`member_count >= 0`。
-- 索引：主キー（チャンネルの取得と `last_seq` の採番）、`(workspace_id, is_private, name) WHERE kind = 'channel' AND archived_at IS NULL`（パブリックチャンネルの一覧・参加の画面）。
+- 索引：主キー（チャンネルの取得と `last_seq` の採番）、`(workspace_id, is_private, name) WHERE kind = 'channel' AND archived_at IS NULL`（パブリックチャンネルの一覧・参加の画面）。S2 で `(workspace_id) WHERE visibility_indexed_seq < visibility_seq` を足す（検索で除く、切り替え中のチャンネル）。
 - 採番：`UPDATE channels SET last_seq = last_seq + 1 WHERE ... RETURNING last_seq`。メッセージ・`channel_events`・`outbox` と同じトランザクション（I-2）。
 - 格納：`fillfactor = 70`、`autovacuum_vacuum_scale_factor = 0.01`（HOT 更新にする。[capacity.md](../capacity.md) の 3.1 節）。
 - 削除：アーカイブだけ。チャンネルの削除（ADR-0018 の「チャンネルの削除」）は管理者の操作として、メッセージを含めて保持の Worker の経路で消す。

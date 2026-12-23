@@ -44,12 +44,14 @@ S1 と S2 で、次の 3 つを共有する。バックエンドを替えても�
 | `workspace_id`、`message_id`、`channel_id`、`member_id`、`thread_root_id` | ID |
 | `created_at` | 投稿時刻 |
 | `content_seq` | 本文を最後に変えたイベントの `seq`（[messaging.md](messaging.md)）。バージョン番号として使う |
+| `is_private`、`visibility_seq` | S2 だけ。チャンネルが非公開か。それを最後に変えたイベントの `seq`（5.5 節） |
+| `indexed_at` | S2 だけ。indexer が書いた時刻。切り替えや復元の後に、作り直す文書を選ぶのに使う（[disaster-recovery.md](../runbooks/disaster-recovery.md)） |
 | `deleted` | 削除済みなら true。本文は空にする |
 | `has_file`、`has_link` | フィルタ用 |
 | `text` | `normalizeForSearch(toPlainText(body))` とファイル名。@メンバーはインデックス時点の表示名にする |
 
 - 表示名が変わっても、過去の文書は更新しない（既知の制限）。`from:` は ID で絞るので影響しない。
-- チャンネルの権限の情報（メンバー一覧、公開・非公開）は文書に入れない。権限はクエリ時に DB から得る（3 節）。メンバーの出入りで再インデックスが不要になり、権限の変更がすぐに効く。例外として、S2 では公開・非公開（`is_private`）だけを文書に持つ。パブリックチャンネルを ID で列挙せずに条件を書くため（5.3 節）。切り替えのときは、そのチャンネルの文書を再インデックスする。
+- チャンネルの権限の情報（メンバー一覧、公開・非公開）は文書に入れない。権限はクエリ時に DB から得る（3 節）。メンバーの出入りで再インデックスが不要になり、権限の変更がすぐに効く。例外として、S2 では公開・非公開（`is_private`）だけを文書に持つ。パブリックチャンネルを ID で列挙せずに条件を書くため（5.3 節）。切り替えのときは、そのチャンネルの文書を書き直す（5.5 節）。
 
 ### 2.3 インデックスの更新
 
@@ -58,8 +60,8 @@ API ─(tx)─▶ outbox ─▶ Relay ─▶ SQS: search-index ─▶ search ind
                                                                     └▶ S2: OpenSearch
 ```
 
-- indexer はイベントを「きっかけ」として扱い、メッセージの現在の状態を DB から読む（テナントのコンテキストを設定してから）。
-- 書き込みは `content_seq` でバージョンを比べ、古いバージョンで新しいバージョンを上書きしない。SQS の順序の入れ替わりと重複に耐える。**番号が同じなら、tombstone を優先する**（S2 では、tombstone だけを `external_gte` で書く。[OpenSearch の Index Document API](https://docs.opensearch.org/latest/api-reference/document-apis/index-document/)、2026-12-23 に確認）。保持期間で消した投稿は、番号が進まない。優先しないと、行を読み終えていた前のジョブが、消した本文を書き戻す。
+- indexer はイベントを「きっかけ」として扱い、メッセージの現在の状態を DB から読む（テナントのコンテキストを設定してから）。**reader から読み、同じ文で読んだ `channels.last_seq` がイベントの `seq` に届いていなければ、writer から読み直す。** 遅れた reader の中身で書くと、次にだれかがその投稿を変えるまで、最後の本文が検索に出ない。
+- 書き込みは `content_seq` でバージョンを比べ、古いバージョンで新しいバージョンを上書きしない。S2 のバージョンは、`content_seq` と `visibility_seq` の大きいほうにする（5.5 節）。SQS の順序の入れ替わりと重複に耐える。**番号が同じなら、tombstone を優先する**（S2 では、tombstone だけを `external_gte` で書く。[OpenSearch の Index Document API](https://docs.opensearch.org/latest/api-reference/document-apis/index-document/)、2026-12-23 に確認）。保持期間で消した投稿は、番号が進まない。優先しないと、行を読み終えていた前のジョブが、消した本文を書き戻す。
 - **削除は tombstone として書く**（`deleted = true`、本文は空）。物理的に消すと、遅れて届いた古いバージョンの書き込みで復活しうるため。tombstone は 7 日後に定期ジョブで消す。保持の Worker が消した投稿も、`message.purged` の知らせで同じに書く（[messaging.md](messaging.md) の「イベント」）。知らせがないと、期限を過ぎた本文が、インデックスに残り続ける。
 - 数件をまとめて書く（最大 100 件、または 500ms）。
 - 失敗したジョブは SQS の再試行に任せ、5 回失敗したら DLQ に送り、アラートを出す。
@@ -184,8 +186,8 @@ LIMIT :limit + 1;                              -- 1 件多く取り、次のペ�
 {
   "workspace_id": "keyword", "message_id": "keyword", "channel_id": "keyword",
   "member_id": "keyword", "thread_root_id": "keyword",
-  "is_private": "boolean",
-  "created_at": "date", "content_seq": "long", "deleted": "boolean",
+  "is_private": "boolean", "visibility_seq": "long",
+  "created_at": "date", "content_seq": "long", "deleted": "boolean", "indexed_at": "date",
   "has_file": "boolean", "has_link": "boolean",
   "text": { "type": "text", "analyzer": "ja_sudachi",
             "fields": { "gram": { "type": "text", "analyzer": "ja_1_2gram" } } }
@@ -224,7 +226,7 @@ LIMIT :limit + 1;                              -- 1 件多く取り、次のペ�
 
 - 読めるチャンネルの ID は、同じリクエストの中で `readable_channel_ids()` から得る。
 - `terms` の上限は既定で 65,536 件。1 人が読めるチャンネルがこれを超えることは想定しない。
-- パブリックチャンネルは非メンバーも検索できる（9 節の決定、E2）。`is_private` を文書に持ち、ゲスト以外は「`is_private = false` または 参加しているプライベートチャンネル」を条件にする。チャンネルの公開・非公開の切り替えでは、そのチャンネルの文書を再インデックスする。
+- パブリックチャンネルは非メンバーも検索できる（9 節の決定、E2）。`is_private` を文書に持ち、ゲスト以外の条件は、参加しているチャンネルであるか、`is_private = false` で、かつ切り替え中（5.5 節）でないかの、どちらかにする。参加しているチャンネルは、公開のものも ID で渡す。切り替え中でも、参加している人の検索からは消えない。
 - 利用者が OpenSearch のクエリ DSL を直接渡す経路は作らない。
 - 性質ベーステスト：任意の `SearchQuery` について、組み立てた要求が必ず `routing` と上の 3 つの `filter` を含む。
 
@@ -232,7 +234,7 @@ LIMIT :limit + 1;                              -- 1 件多く取り、次のペ�
 
 1. OpenSearch のドメイン、インデックスのテンプレート、別名を作る。
 2. indexer が、PostgreSQL と OpenSearch の両方に書く（フィーチャーフラグ）。
-3. バックフィル：ワークスペースごとに、`messages` を `message_id`（UUIDv7）の順に読み、チェックポイントを残しながら一括で書く。バージョンは `content_seq` の外部バージョンで書くので、二重書き込みの新しい内容を上書きしない。読み出しは DB の reader を使い、速度を絞る。
+3. バックフィル：ワークスペースごとに、`messages` を `message_id`（UUIDv7）の順に読み、チェックポイントを残しながら一括で書く。バージョンは 2.3 節の外部バージョンで書くので、二重書き込みの新しい内容を上書きしない。読み出しは DB の reader を使い、速度を絞る。
 4. 検証：
    - ワークスペースごとの件数（削除済みを除く）を突き合わせる。
    - シャドーリード：実際の検索を両方に投げ、上位 20 件の一致率を記録する。利用者には PostgreSQL の結果を返す。
@@ -241,6 +243,19 @@ LIMIT :limit + 1;                              -- 1 件多く取り、次のペ�
 7. 100% にして 4 週間、問題がなければ PostgreSQL への書き込みをやめ、`search.message_docs` を消す。
 
 マッピングの変更による再インデックスも、同じ手順（新しいインデックスへの二重書き込み、バックフィル、別名の付け替え）で行う。
+
+### 5.5 公開・非公開を切り替えたとき
+
+`is_private` は文書に写した値なので、チャンネルを切り替えたら、そのチャンネルのすべての文書を書き直す。
+
+1. API は、`is_private` と同じトランザクションで、`channels.visibility_seq` に、その `channel.updated` の `seq` を書く。
+2. indexer は、`channel.updated` で `is_private` が変わったときも受け取る。そのチャンネルのメッセージを、索引からではなく DB から `message_id` の順に 1,000 件ずつ読み、文書を丸ごと書く。続きの位置は、次の依頼に入れる。読み方は 2.3 節と同じにし、`messages` と `channels` は 1 つの文で読む。
+3. 最後まで書いたら、`channels.visibility_indexed_seq` を、その依頼の `seq` まで進める（`GREATEST`）。
+
+- **バージョンは、`content_seq` と `visibility_seq` の大きいほう**にする。どちらも同じチャンネルの番号なので、どちらが変わっても大きくなる。`content_seq` だけだと、書き直しは「同じ番号」として捨てられる（`external` は、大きい番号だけを受け付ける。[Index Document API](https://docs.opensearch.org/latest/api-reference/document-apis/index-document/)、2026-12-24 に確認）。
+- **切り替え中**は、`visibility_indexed_seq < visibility_seq` のチャンネルである。検索のたびに DB から得て、参加していない人の検索から除く。書き直しが終わるまで、文書の `is_private` は信じられない。15 分を過ぎても終わらなければ、アラートを出す。
+- **墓標の番号も、大きいほうにする。** `message.purged` を受け取った Worker は、`visibility_seq` を writer から読む。古い値で書くと、切り替えの後に書いた文書より番号が小さくなり、消した本文が残る。
+- S1 の表は `is_private` を持たないので、この手順は要らない。2 つの列は、S2 への移行（5.4 節）の 1 で足す。
 
 ## 6. 反映の遅れ（NFR-006）
 
@@ -255,7 +270,7 @@ LIMIT :limit + 1;                              -- 1 件多く取り、次のペ�
 
 - 指標 `search_index_lag`（イベントの作成時刻 → インデックスへの書き込み完了）を計測する。p99 が 10 秒を超える状態が 5 分続いたら、アラートを出す（[runbooks/README.md](../runbooks/README.md) への追加を Ops に依頼する）。
 - 合成監視の「投稿 → 検索でヒット」（[quality.md](../quality.md) の 4.2 節）で、端から端まで確かめる。
-- 権限の変更は、遅れなく反映される（3 節）。遅れるのは本文の変更だけ。
+- 権限の変更は、遅れなく反映される（3 節）。遅れるのは本文の変更と、S2 で公開に変えたチャンネルが、参加していない人の検索に出るまで（5.5 節）だけ。書き直しにかかる時間は、チャンネルの投稿の数で決まり、測っていない（**未検証**）。
 
 ## 7. データの削除
 
@@ -267,7 +282,8 @@ LIMIT :limit + 1;                              -- 1 件多く取り、次のペ�
 - 日本語の部分一致、ひらがな・カタカナの混在、全角・半角、1 文字の語（ADR-0004 の確認方法）。
 - 経路ごとの漏洩テスト：別のワークスペース、参加していないプライベートチャンネル、退出した直後のチャンネルのメッセージが、検索に出ない。
 - S1 と S2 で、同じクエリが同じ集合を返す（並べ替えを除く）。移行の前に、テスト用データで確かめる。
-- バージョンの比較：同じメッセージのイベントを任意の順序・重複で indexer に与えても、最終的な文書が DB の最新の状態と一致する。
+- バージョンの比較：同じメッセージのイベントを任意の順序・重複で indexer に与え、reader を遅らせても、最終的な文書が DB の最新の状態と一致する。S2 では、途中に公開・非公開の切り替え（続けて 2 回を含む）と、保持期間による削除を重ねても同じ。
+- 切り替えと復元の後に、DB にない編集・削除・切り替えの文書が、索引に残らない（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B と C）。
 
 ## 9. 未解決の問い
 

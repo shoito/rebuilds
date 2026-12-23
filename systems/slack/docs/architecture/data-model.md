@@ -363,7 +363,7 @@ erDiagram
 | I-9 | スキャンが済んでいないファイルは配らない | `files.status = 'ready'` のときだけ URL を発行する。S3 のタグによる制御と二重 | ADR-0015 |
 | I-10 | 既読の位置は後退せず、チャンネルの `last_seq` を超えない。古い世代の要求では動かない | `GREATEST(last_read_seq, LEAST(:seq, last_seq))`。要求の `seq_epoch` をいまの世代と比べる | [read-state-and-notifications.md](read-state-and-notifications.md) の 1 節 |
 | I-11 | 1 つのメッセージで、1 人への通知は最大 1 回 | `notification_log` の主キーと `INSERT ... ON CONFLICT DO NOTHING` | ADR-0014 |
-| I-12 | 検索の文書は、古いバージョンで新しいバージョンを上書きしない | `content_seq` の比較 | [search.md](search.md) の 2.3 節 |
+| I-12 | 検索の文書は、古いバージョンで新しいバージョンを上書きしない | `content_seq` の比較。S2 では `content_seq` と `visibility_seq` の大きいほう | [search.md](search.md) の 2.3・5.5 節 |
 | I-13 | 監査ログは追記だけ | `app` に `UPDATE`・`DELETE` を与えない。トリガーでも拒否する | ADR-0018 |
 | I-14 | 監査の対象の操作が成功したら、同じトランザクションに監査ログが 1 件ある | 表駆動の結合テスト | ADR-0018 |
 | I-15 | リーガルホールドの対象の内容は、どの経路でも失わない。通常の API・検索からは、消した投稿・期限を過ぎた投稿と区別がつかない | 物理削除を保持の Worker と `deleteFile` に集め、ホールドを確かめてから退避する。ホールドの作成とは advisory lock で順番を付ける（[data-model/governance.md](data-model/governance.md) の 4 節） | ADR-0019 |

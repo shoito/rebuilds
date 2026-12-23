@@ -180,16 +180,16 @@ Relay から Worker へのメッセージは「きっかけ」で、Worker は�
 {
   "workspace_id": "keyword", "message_id": "keyword", "channel_id": "keyword",
   "member_id": "keyword", "thread_root_id": "keyword",
-  "is_private": "boolean",
-  "created_at": "date", "content_seq": "long", "deleted": "boolean",
+  "is_private": "boolean", "visibility_seq": "long",
+  "created_at": "date", "content_seq": "long", "deleted": "boolean", "indexed_at": "date",
   "has_file": "boolean", "has_link": "boolean",
   "text": { "type": "text", "analyzer": "ja_sudachi",
             "fields": { "gram": { "type": "text", "analyzer": "ja_1_2gram" } } }
 }
 ```
 
-- 文書の ID は `message_id`。バージョンは `content_seq` の外部バージョン（`version_type: external`）。
-- チャンネルの公開・非公開を切り替えたら、そのチャンネルの文書を再インデックスする。
+- 文書の ID は `message_id`。バージョンは、`content_seq` と `visibility_seq` の大きいほうの外部バージョン（`version_type: external`。墓標だけ `external_gte`）。
+- チャンネルの公開・非公開を切り替えたら、そのチャンネルの文書をすべて書き直す（[search.md](../search.md) の 5.5 節）。
 - S3 のセル構成では、セルごとにドメインを持つ。
 
 ## 7. クライアントの IndexedDB
