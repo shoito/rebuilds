@@ -151,7 +151,7 @@ sequenceDiagram
 | 2 | 使えない名前（消した名前、見えない文字） | `Rejected` | 規則 |
 | 3 | バンドルに秘密がある | `Rejected` | ファイルの名前と種類。値は返さない。「漏れたものとして替える」 |
 | 4 | 部品の輸入が、宣言した権限を超える | `Rejected` | 足りない権限 |
-| 5 | 既知の悪意の型に当たる（高い確からしさ） | `Held`。公開者の新しい公開も止める | 「確認中」だけ |
+| 5 | 既知の悪意の型に当たる（高い確からしさ） | `Held`。公開者の新しい公開も止める（`publisher_stops` に、このバージョンの行を足す） | 「確認中」だけ |
 | 6 | 検査のどれかが、30 分の中に結果を出さない | `Held`。後で自動でやり直す | 「確認中」 |
 | 7 | 似た名前（ADR-0063） | `Held` | 近い名前 |
 | 8 | 重い権限（DT-EXT-001 の意味の `net`・`process`・`secrets` など）が増えた | `Held` | 増えた権限と、説明の欄 |
@@ -160,6 +160,7 @@ sequenceDiagram
 | 11 | AI の読み取りが、気になる点を挙げた | `Held` | 「確認中」 |
 | 12 | どれでもない | `Published` | 公開の時刻、自動の更新が始まる時刻 |
 
+- **公開者を止める理由は、1 件 1 行で持つ。** 5 行目で止めた行は、そのバージョンの審査が決まった時に外す。人が止めた行は、その件を閉じる時に外す。1 行でも残っていれば、新しい公開を受けない（2026-12-24 に決めた。前は、止めた印が公開者に 1 つだけで、2 つ重なると、片方が終わっただけで公開できた）。
 - 5 行目を `Rejected` にしないのは、誤りの検出で正しい公開者を締め出さないためと、調べる材料を残すためである。検体の保管の条件は法務の L8。
 - **文法の組み立て**：バンドルに文法のソースがあれば、`registry-scan` が使い捨ての機械で WASM に組み立てる。道具の番号は固定し、ネットワークにつながない。同じソースから 2 回作って一致することを見る。バンドルのハッシュ、道具の番号、WASM のハッシュを、結果と一緒に `scan` の鍵で署名する。WASM はバンドルと別のファイルとして配り、`ext-bin` の行に載せたハッシュで手元が確かめる。
 - 初めての公開者の最初の公開も、重い権限を持てば 8 行目に当たる（前のバージョンがないので、全部が「増えた」になる）。
@@ -396,6 +397,7 @@ flowchart TB
 | --- | --- |
 | `publishers` | `id`、`name`（一意。消しても残す）、`status`、`verified_domain`、`auto_update_hold_until`、`created_at` |
 | `publisher_members` | `publisher_id`、`account_id`、`role`（`owner`・`publisher`） |
+| `publisher_stops` | `publisher_id`、`scope`（`publish`・`all`）、`version_id`、理由の符号、`placed_at`、`lifted_at` |
 | `accounts`・`account_passkeys`・`publish_credentials` | 人、パスキー、15 分・1 回の資格（工程 4 で足した） |
 | `passkey_assertions`・`approvals` | パスキーの応答の 1 つの形と、承認した人（工程 4 で足した） |
 | `trusted_ci_bindings` | `publisher_id`、`issuer`、`repository`、`workflow`、`environment`、`active_from`（72 時間の待ち） |

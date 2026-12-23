@@ -266,13 +266,15 @@ erDiagram
 | `environment` | `text` | NOT NULL | — | `production`・`sub_production` |
 | `cell_id` | `text` | NOT NULL | — | |
 | `region` | `text` | NOT NULL | `'ap-northeast-1'` | テナントはリージョンに固定 |
-| `state` | `text` | NOT NULL | `'provisioning'` | `provisioning`・`active`・`moving`・`suspended`・`deleting`・`deleted` |
+| `state` | `text` | NOT NULL | `'provisioning'` | `provisioning`・`active`・`moving`・`suspended`・`deleting`・`deleted`。`provisioning` の後は、終わっていない実行（3.5 節）から求める値 |
 | `version` | `bigint` | NOT NULL | `1` | 台帳の写しの差分の反映 |
 | `created_at`・`suspended_at`・`deleted_at` | | | | |
 
 - キー：PK `(tenant_id)`。UK `(host_name)`、UK `(slug)`。FK `customer_id` → `customer`、`cell_id` → `cell`。
 - 索引：`(cell_id, state)` — セルの App の起動の時の全件の読み込み（5 分ごとの読み直しも）。
 - CHECK：`host_name = slug || '.<brand>.<domain>'` は設定の値で確かめる。同じ顧客のテナントが同じセルにあることは、作成と移動の手順で守る（トリガーでも確かめる）。
+- **`state` を書く時は、先にこの行をロックし、終わっていない移動と削除の実行を読み、同じトランザクションで書く。** 上から見て、`deleting` の削除があれば `deleting`、書き込みを止めている移動（`frozen`・`verifying`）があれば `moving`、30 日を待つ削除があれば `suspended`、どれもなければ `active`。実行を終えた側が、決め打ちで `active` と書かない（2026-12-24 に決めた。前は決めておらず、移動が終わると、削除を待つテナントが開く順番があった）。
+- 運用者がテナントを止める操作は、まだない。足す時も、この列に直接書かず、1 件 1 行の実行か停止の行を持つ。
 - 保持：削除の後も行を残す（`deleted`。ホスト名の再利用を 90 日禁止）。S1 の量：300 行。
 
 ### 3.4 `inbound_address`
@@ -296,9 +298,11 @@ erDiagram
 | 表 | 列 |
 | --- | --- |
 | `tenant_move_run` | `id`、`tenant_id`、`from_cell_id`、`to_cell_id`、`state`（`preparing`・`copying`・`catching_up`・`frozen`・`verifying`・`switched`・`reindexing`・`cleanup_pending`・`completed`・`failed`・`rolled_back`）、`frozen_at`、`switched_at`、`verification`（`jsonb`：表ごとの件数とハッシュ）、`cleanup_after`（切り替え ＋ 7 日）、`started_by`、`started_at`、`completed_at`、`error` |
-| `tenant_deletion_run` | `id`、`tenant_id`、`state`（`suspended`・`waiting`・`blocked_by_hold`・`deleting`・`completed`・`failed`）、`requested_by`、`requested_at`、`delete_after`（停止 ＋ 30 日）、`started_at`、`completed_at`、`proof`（`jsonb`：表ごと・S3・索引・Valkey の消した件数、DEK の破棄）、`error` |
+| `tenant_deletion_run` | `id`、`tenant_id`、`state`（`suspended`・`waiting`・`blocked_by_hold`・`deleting`・`completed`・`failed`・`cancelled`）、`requested_by`、`requested_at`、`delete_after`（停止 ＋ 30 日）、`started_at`、`completed_at`、`proof`（`jsonb`：表ごと・S3・索引・Valkey の消した件数、DEK の破棄）、`error` |
 
-- キー：どちらも PK `(id)`。FK `tenant_id` → `tenant_registry`。UK `(tenant_id) WHERE state NOT IN ('completed','failed','rolled_back')`（同時に 1 つ）。
+- キー：どちらも PK `(id)`。FK `tenant_id` → `tenant_registry`。UK `(tenant_id) WHERE state NOT IN ('completed','failed','rolled_back','cancelled')`（同時に 1 つ）。
+- 30 日の間に戻したら、削除の実行を `cancelled` にする。行を `waiting` のまま残すと、戻したテナントを、30 日後に削除のジョブが消す。`blocked_by_hold` の行は、毎日見直す。
+- 終わっていない移動がある間は、`deleting` に進まない。写した先のセルに、行が残るためである。
 - 操作はすべてプラットフォームの監査に残す。
 - 保持：7 年（L4・L5 の確認待ち）。S1 の量：数十行。
 

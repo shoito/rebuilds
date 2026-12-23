@@ -121,7 +121,8 @@ erDiagram
 | `erased_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id)`。
-- 索引：`(closing_at) WHERE state = 'closing'` — 解約の期限の作業（X4）。
+- 索引：`(closing_at) WHERE state IN ('closing','erasure_blocked')` — 解約の期限の作業（X4）。`erasure_blocked` も毎日見る。保留が外れたら、消去へ進むためである（[security.md](../security.md) の 5.3 節）。
+- `suspended` を書く操作は、まだない（送信の迷惑や規約の違反で止める範囲は、法務の L2・L7 の後に決める）。決める時は、停止を 1 件 1 行で別に持ち、`state` は残っている理由から求める。解約の取り消しで `active` と書くと、停止まで解けるからである。停止が残っている間は、消去を始めない。
 - CHECK：`kind IN (…)`、`state IN (…)`、`kind = 'org' OR name IS NULL`、`state <> 'closing' OR closing_at IS NOT NULL`。
 - 削除：行を消さない。`erased` の墓標で残す（ID を再利用しない）。
 - S1 の量：約 80.2 万行（個人 80 万、組織 2,000）。
@@ -151,7 +152,7 @@ erDiagram
 | `deletion_due_at` | `timestamptz` | NULL | — | 個人の消去の 7 日の取り消しの期間の終わり |
 
 - キー：PK `(tenant_id, account_id)`。UK `(account_id)`（シャードと Valkey の鍵は `account_id` だけで引くため。UUIDv7 なので衝突しない）。UK `(local_canon) WHERE local_canon IS NOT NULL`（本システムのドメインのアドレスの一意。`retired_locals` とも照らす）。FK `(tenant_id, ou_id)` → `org_units`、`mailbox_shard` → `mailbox_shards`。
-- 索引：`(tenant_id, ou_id, state)` — 組織の利用者の一覧、OU の保留の範囲の解決。`(mailbox_shard)` — シャードの移し替えの計画。`(deletion_due_at) WHERE state = 'active' AND deletion_due_at IS NOT NULL` — 消去の期限（X4）。
+- 索引：`(tenant_id, ou_id, state)` — 組織の利用者の一覧、OU の保留の範囲の解決。`(mailbox_shard)` — シャードの移し替えの計画。`(deletion_due_at) WHERE state = 'active' AND deletion_due_at IS NOT NULL` — 消去の期限（X4）。作業は、`risk_state` が `locked`・`recovering` の行を飛ばし、翌日にまた見る（[accounts-and-security.md](../accounts-and-security.md) の 10 節）。
 - CHECK：`state IN (…)`、`risk_state IN (…)`、`quota_state IN (…)`、`inbound_rate_multiplier BETWEEN 1 AND 10`。
 - RLS：`tenant_id` で FORCE RLS。宛先の解決は `address_index`（RLS の外）で `account_id` と `smtp_policy_class` を得て、状態は Valkey の `rcpt:{hmac}` に写す（[inbound-smtp.md](../inbound-smtp.md) の 8.1 節）。
 - 削除：`deleted` は墓標で残す。行の列は `primary_address`・`display_name_enc` を消す（`primary_address` は `deleted:<account_id>` に置き換える）。期限は法務の L6。

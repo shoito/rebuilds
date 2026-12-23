@@ -14,7 +14,7 @@
 | ファイル | 内容 | テーブル数 | ER 図 |
 | --- | --- | --- | --- |
 | この文書 | 規約、テナントの外の表、全体の ER 図、テーブルの索引、横断的な不変条件、テナントのコンテキスト、決めたこと | — | 1 |
-| [data-model/tenancy-and-applications.md](data-model/tenancy-and-applications.md) | アカウント、テナント、ホスト名の解決、設定のバージョン、メンバー、アプリ、資格情報、API、M2M の許可、カスタムドメイン | 13 | 2 |
+| [data-model/tenancy-and-applications.md](data-model/tenancy-and-applications.md) | アカウント、テナント、ホスト名の解決、設定のバージョン、メンバー、アプリ、資格情報、API、M2M の許可、カスタムドメイン、運用者の停止 | 14 | 2 |
 | [data-model/users-and-connections.md](data-model/users-and-connections.md) | ユーザー、墓標、ID、接続、パスワード、識別子、チケット、IdP のトークン。後のインポート・エクスポート、SCIM、エンタープライズ接続 | 16 | 2 |
 | [data-model/mfa-and-attack-protection.md](data-model/mfa-and-attack-protection.md) | 認証器、TOTP、WebAuthn、リカバリーコード、メールの OTP、登録のチケット、ブルートフォースのブロック、漏えいしたパスワードのバージョン | 8 | 1 |
 | [data-model/login-and-sessions.md](data-model/login-and-sessions.md) | ログインのトランザクション、認可コード、リフレッシュトークン、同意、デバイス認可、`jti`、PAR、セッション、Back-Channel Logout、ブランディング、規約と同意の記録 | 15 | 2 |
@@ -24,7 +24,7 @@
 | [data-model/operations.md](data-model/operations.md) | 監査、outbox、サポートの参照、リーガルホールド、DR、レート制限の上書き、非常用の経路、ダッシュボードの設定 | 10 | 1 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、認証のイベントの形、ログストリームの本文、outbox の事象、SQS | — | — |
 
-合計 92 テーブル（MVP 73、MVP の後 19）。ER 図は、全体図 1 つと領域ごとの図 13 個。
+合計 93 テーブル（MVP 74、MVP の後 19）。ER 図は、全体図 1 つと領域ごとの図 13 個。
 
 ## 2. 規約
 
@@ -355,6 +355,7 @@ erDiagram
 | `resource_servers` | 同上 | 内 | MVP | 同上の 5 節 |
 | `client_grants` | 同上 | 内 | MVP | 同上の 6 節、ADR-0034 |
 | `custom_domains` | 同上 | 内 | MVP | [custom-domains.md](custom-domains.md)、ADR-0038 |
+| `tenant_stops` | 同上 | 内 | MVP | [tenants-and-applications.md](tenants-and-applications.md) の 3.4 節 |
 | `users` | [users](data-model/users-and-connections.md) | 内 | MVP | [users-and-profiles.md](users-and-profiles.md) の 3 節、ADR-0018 |
 | `user_tombstones` | 同上 | 内 | MVP | 同上の 7 節、ADR-0020 |
 | `user_identities` | 同上 | 内 | MVP | 同上の 3・5 節、ADR-0014、ADR-0019 |

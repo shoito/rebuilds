@@ -76,7 +76,23 @@ account（請求・契約の単位。1 つの顧客の会社）
 | `suspended` | 未払い・濫用・法的な要請で止めた | 403 のエラーの画面。トークンの発行を止める。JWKS は配り続ける（発行済みのトークンの検証は、テナントの API の側で続く） | 読み取りだけ |
 | `deleting` | 削除の猶予（30 日。[ADR-0055](../decisions/0055-data-retention-and-deletion.md)） | 404 | 復元の操作だけ |
 
+状態は、残っている理由から求める。理由は別々に持ち、終わらせるのは自分の理由だけにする（2026-12-24 に決定）。
+
+| 理由 | 持つ所 | 終わらせる人 |
+| --- | --- | --- |
+| 削除の依頼 | `tenants.deleted_at` | アカウントの `owner`（復元） |
+| 濫用、法的な要請、乗っ取りの疑い | `tenant_stops` に 1 件 1 行 | 運用者。その件の行だけ |
+| 未払い | `accounts.status`（アカウントを止める理由は、これだけにする） | 請求の仕組み |
+
+- 上から順に見て、削除の依頼があれば `deleting`、なくて残りのどれかがあれば `suspended`、何もなければ `active` にする。復元しても、停止が残っていれば `suspended` に戻る。
+- 理由を足す時も終わらせる時も、先に `tenants` の行をロックし、それから残っている理由を読んで、同じトランザクションで `status` を書く。アカウントを止める時は、そのアカウントの全部のテナントで同じことをする。
+- `tenant_stops` の行がある間は、削除の猶予が過ぎても消去を始めない。外す前に、残っている削除の依頼を `owner` に確かめる。未払いは、消去を止めない。
+- `accounts.status` が `suspended` か、`tenant_stops` で止まっているテナントがあるアカウントでは、新しいテナントを作れない。
+- カスタムドメインの状態は、テナントの停止で変えない（[custom-domains.md](custom-domains.md) の 3.2 節）。止めている間も、ドメインから JWKS を配り続けるためである。
+
 状態の遷移は、プラットフォームの監査に残す（[ADR-0054](../decisions/0054-audit-log.md)）。
+
+> 2026-12-24 の注記：前は、状態が 1 つの値で、理由を終わらせた側が `active` を書いていた。通報 2 件で止めたテナントが、1 件の片付けで開いた。入金や復元でも、残っている停止が解けた（使い捨てのモデルで確かめた）。
 
 ### 3.5 メンバー
 
@@ -300,6 +316,7 @@ UNIQUE (tenant_id, client_id, audience, subject_type)
 | `account_members` | `account_id`、`member_user_id`、`role`（`owner`・`billing`） | RLS の外 |
 | `tenants` | `id`、`account_id`、`name`、`region`、`environment`、`status`、`created_at`、`deleted_at` | RLS の外（テナントの解決に使う） |
 | `tenant_name_tombstones` | `region`、`name`、`deleted_at` | 再利用の禁止 |
+| `tenant_stops` | `tenant_id`、`id`、`reason`、`source_ref`、`placed_by`、`placed_at`、`released_at` | RLS。書くのは運用者の操作だけ |
 | `tenant_members` | `tenant_id`、`member_user_id`、`roles`、`app_ids`、`invited_by` | RLS |
 | `tenant_member_invitations` | `tenant_id`、`id`、`email`、`roles`、`token_hash`、`expires_at` | RLS |
 | `clients` | `tenant_id`、`client_id`、`app_type`、`name`、`grant_types`、`token_endpoint_auth_method`、`callbacks`、`allowed_logout_urls`、`web_origins`、`allowed_origins`、`is_first_party`、`require_pkce`、`refresh_token`、`client_metadata`、`legacy_token_endpoint_aud`（`private_key_jwt` の `aud` の互換のフラグ。既定は偽、GA から 12 か月で廃止。[authentication-flows.md](authentication-flows.md) の 6.1 節）、`status` | RLS |

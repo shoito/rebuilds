@@ -56,7 +56,7 @@ erDiagram
 | `name` | `text` | 読める | 招待のメールと請求に使う |
 | `org_fingerprint` | `bytea`（32） | 読める | 起点の名簿のハッシュ。書いた後に変えられない。**端末は、この列でなく、自分が固定した値を使う** |
 | `current_roster_rev` | `bigint` | 読める | 増やすだけ |
-| `suspended_at` | `timestamptz` | 読める | 本システムが止めた時刻 |
+| `suspended_at` | `timestamptz` | 読める | 本システムが止めた時刻。戻していない停止（`support_actions`）のうち、一番古いもの。1 つもなければ空 |
 | `content_deleted_at` | `timestamptz` | 読める | 中身を消し終えた時刻（[ADR-0073](../../decisions/0073-deletion-order-and-precedence.md)） |
 | `created_at` | `timestamptz` | 読める | |
 

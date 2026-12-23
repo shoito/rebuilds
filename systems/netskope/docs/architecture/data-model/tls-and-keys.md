@@ -12,6 +12,7 @@
 erDiagram
     tenants ||--o{ tenant_cas : "generations"
     tenants ||--o{ tenant_trusted_cas : "trusts"
+    tenant_cas ||--o{ tenant_ca_suspicions : "stopped by"
     tenants ||--o{ tenant_keys : "key_kind and generation"
     tenant_keys ||--o{ pop_wrapped_keys : "rewrapped per PoP HSM"
     pops ||--o{ pop_wrapped_keys : "HSM wrap key"
@@ -25,6 +26,12 @@ erDiagram
         text method
         text state
         text hsm_key_label UK
+    }
+    tenant_ca_suspicions {
+        uuid tenant_id PK
+        uuid suspicion_id PK
+        int generation FK
+        timestamptz cleared_at
     }
     tenant_trusted_cas {
         uuid tenant_id PK
@@ -73,11 +80,11 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー（`generation` と） |
 | `generation` | `integer` | NOT NULL | |
 | `method` | `text` | NOT NULL | `brand_root`・`csr` |
-| `state` | `text` | NOT NULL | `requested`・`key_ready`・`awaiting_signature`・`distributing`・`active`・`rotating`・`suspended`・`retired` |
+| `state` | `text` | NOT NULL | `requested`・`key_ready`・`awaiting_signature`・`distributing`・`active`・`rotating`・`retired`。漏れの疑いで止めているかは、2.7 節の行で持つ |
 | `hsm_key_label` | `text` | NULL | `key_ready` 以降 NOT NULL。全体で一意。`CHECK (hsm_key_label LIKE 'tca-' \|\| tenant_id \|\| '-g' \|\| generation)`（I10） |
 | `csr_pem`・`cert_pem`・`chain_pem` | `text` | NULL | |
 | `not_after` | `timestamptz` | NULL | 本システムの根の方式は 2 年。期限の 90 日前に次の世代を始める |
-| `approved_by` | `text[]` | NULL | `suspended` から戻すときなど 2 人 |
+| `approved_by` | `text[]` | NULL | 鍵の作成など、2 人の承認が要る操作の人 |
 | `state_changed_at` | `timestamptz` | NOT NULL | |
 
 - 部分の一意：`(tenant_id) WHERE state IN ('active','rotating')`。`rotating` の間、新しい世代は `distributing`。
@@ -151,6 +158,22 @@ HSM の記録と `pop-keyservice` の記録の毎日の照らし合わせ。区�
 | `keyservice_sign_count` | `bigint` | NOT NULL | |
 | `export_attempts` | `integer` | NOT NULL | 取り出しの試み（0 でなければ SEV。NFR-008） |
 | `mismatch` | `bigint` | NOT NULL | |
+
+### 2.7 `tenant_ca_suspicions`
+
+CA の鍵の漏れの疑い。**事件 1 つに 1 行**で、晴れていない行が 1 つでもある世代の鍵は使えない（[tls-interception.md](../tls-interception.md) の 4.2 節）。区分 C。S1 で 年に数件（見込み）。
+
+| 列 | 型 | NULL | 説明 |
+| --- | --- | --- | --- |
+| `tenant_id`・`suspicion_id` | `uuid` | NOT NULL | 主キー |
+| `generation` | `integer` | NOT NULL | 疑いのある世代。`tenant_cas` への参照（`tenant_id` と） |
+| `source_ref` | `text` | NOT NULL | 事件の番号 |
+| `raised_by`・`raised_at` | | NOT NULL | 止めた 1 人と時刻 |
+| `cleared_by` | `text[]` | NULL | 晴らした 2 人 |
+| `cleared_at` | `timestamptz` | NULL | |
+
+- 索引：`(tenant_id, generation) WHERE cleared_at IS NULL`。一意にしない。
+- 晴れていない行は消さない。晴れた行は、その世代の行と同じ期間残す。
 
 ## 3. PoP の中
 

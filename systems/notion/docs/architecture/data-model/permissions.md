@@ -440,9 +440,8 @@ erDiagram
 | `allow_duplicate` | boolean | NO | `false` | テンプレートとしての複製 |
 | `published_at` / `published_by` | timestamptz / uuid | NO | | |
 | `unpublished_at` | timestamptz | YES | | |
-| `suspended_at` | timestamptz | YES | | 濫用による停止（`publishing_suspended`） |
-| `suspended_reason` | text | YES | | |
 
 - PK `(workspace_id, id)`。FK `(workspace_id, page_id)` → `blocks` ON DELETE CASCADE。
 - UK `(workspace_id, page_id) WHERE unpublished_at IS NULL`、`(workspace_id, slug) WHERE unpublished_at IS NULL`。
 - 索引は UK が兼ねる（描画サービスは `slug` から引く）。
+- 濫用による停止は、この行に持たない。止めている通報が残っているかを、ページで見る（[operations.md](operations.md) の `abuse_reports`）。この行は、公開し直すたびに新しくなるためである。

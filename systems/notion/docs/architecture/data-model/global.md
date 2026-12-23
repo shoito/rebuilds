@@ -17,6 +17,8 @@ erDiagram
   accounts ||--o{ passkeys : "パスキー"
   accounts ||--o{ account_workspaces : "所属の目録"
   workspaces ||--o{ account_workspaces : "所属の目録"
+  workspaces ||--o{ operator_stops : "運用者の停止"
+  public_integrations ||--o{ operator_stops : "運用者の停止"
   plans ||--o{ workspaces : "プラン"
   workspaces ||--o{ workspace_entitlements : "権利の上書き"
   shard_map ||--o{ workspaces : "logical_shard で所在"
@@ -45,6 +47,12 @@ erDiagram
     int logical_shard "0 から 479"
     text status "active など"
     text plan_id FK "plans"
+  }
+  operator_stops {
+    uuid id PK "UUIDv7"
+    text subject_kind "workspace integration"
+    uuid subject_id "止めた相手"
+    timestamptz lifted_at "外した時刻"
   }
   account_workspaces {
     uuid account_id PK "accounts"
@@ -232,16 +240,44 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `icon_file_id` | uuid | YES | | シャードの `files.id` |
 | `region` | text | NO | `'ap-northeast-1'` | 所在のリージョン。S3 の段階で意味を持つ（[infrastructure.md](../infrastructure.md) の 11 節） |
 | `logical_shard` | int | NO | | ID から計算した値の控え。ルーターが計算と照合する |
-| `status` | text | NO | `'active'` | `active` / `suspended` / `pending_deletion` / `deleted` |
+| `status` | text | NO | `'active'` | `active` / `suspended` / `pending_deletion` / `deleted`。残っている理由から求める値で、直接は書かない（下の「状態の求め方」） |
 | `plan_id` | text | NO | `'free'` | `plans.id` |
 | `created_by_account_id` | uuid | NO | | 作った人 |
 | `created_at` | timestamptz | NO | `now()` | |
-| `deletion_requested_at` | timestamptz | YES | | 削除の依頼 |
+| `deletion_requested_at` | timestamptz | YES | | 所有者の削除の依頼。取り消したら NULL |
 | `deleted_at` | timestamptz | YES | | 物理削除の完了 |
 
 - PK `(id)`。FK `plan_id` → `plans(id)`。UK `(slug) WHERE slug IS NOT NULL`。
 - CHECK：`logical_shard BETWEEN 0 AND 479`。`status IN (...)`。
 - 索引 `(slug)`：URL からワークスペースを引く。`(status, deletion_requested_at) WHERE status = 'pending_deletion'`：猶予の切れた削除を拾う。
+
+**状態の求め方**（2026-12-24 の決定）：止める理由は別々に持つ。所有者の依頼は `deletion_requested_at`、運用者の停止は `operator_stops` の行である。
+
+- 理由を足す時も終わらせる時も、先に `workspaces` の行をロックする。それから残っている理由を読み、同じトランザクションで `status` を求める。
+- 依頼があれば `pending_deletion`、なくて運用者の停止があれば `suspended`、どちらもなければ `active` にする。
+- 終わらせるのは、自分の理由だけである。所有者が依頼を取り消しても、運用者の停止が残っていれば `suspended` に戻る。
+- 運用者の停止がある間は、`workspace_delete` のジョブを始めない。外す前に、残っている依頼を所有者に確かめる。
+
+## operator_stops
+
+- 目的：運用者が、ワークスペースか公開の連携を止めた印。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
+- 正：[security.md](../security.md) の 7・8 節
+- 保持・削除：外してから 1 年で消す。外していない行は消さない。
+- 規模（S1）：少ない（運用者が止めた件数）
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | uuid | NO | | UUIDv7 |
+| `subject_kind` | text | NO | | `workspace` / `integration` |
+| `subject_id` | uuid | NO | | `workspaces.id` か `public_integrations.id`。種類が 2 つあるので、外部キーは張らない |
+| `reason` | text | NO | | 理由のコード。監査ログにも残す |
+| `source_ref` | text | YES | | もとの通報の番号 |
+| `operator_id` | text | NO | | 止めた運用者 |
+| `created_at` | timestamptz | NO | `now()` | |
+| `lifted_at` | timestamptz | YES | | 外した時刻 |
+
+- PK `(id)`。CHECK：`subject_kind IN ('workspace','integration')`。
+- 索引 `(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。
 
 ## account_workspaces
 
@@ -385,7 +421,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `client_secret_hash` | text | NO | | SHA-256。平文は作成時に一度だけ見せる |
 | `redirect_uris` | text[] | NO | | 完全一致で照合する |
 | `capabilities` | jsonb | NO | | 要求する能力（3.3 節） |
-| `status` | text | NO | `'active'` | `active` / `suspended` |
+| `status` | text | NO | `'active'` | `active` / `suspended`（運用者の停止が 1 件でも残る間。`operator_stops` から求める） |
 | `created_at` | timestamptz | NO | `now()` | |
 
 - PK `(id)`。FK `owner_account_id` → `accounts(id)`。索引 `(owner_account_id)`。

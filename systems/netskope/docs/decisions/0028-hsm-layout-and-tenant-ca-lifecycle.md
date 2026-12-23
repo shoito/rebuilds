@@ -59,11 +59,12 @@ date: 2026-12-21
 | `distributing` | 証明書がそろい、テナントが端末へ配っている | テナントが選んだ組（情報システム部など）だけ |
 | `active` | テナントが配り終えたと宣言した | する |
 | `rotating` | 新しい世代を `distributing` で配っている。古い世代で復号を続ける | する（古い世代） |
-| `suspended` | 漏れの疑いなどで使えなくした | しない（[ADR-0004](0004-fail-open-and-fail-closed.md) の「葉を作れない」の行） |
 | `retired` | 新しい世代に移り、古い世代を止めた。調べの後に廃棄する | — |
 
-- 遷移の正本は [tls-interception.md](../architecture/tls-interception.md) の DT-TLS-004。`suspended` への遷移は、セキュリティの 1 人の操作で即時に行える（止める操作）。`suspended` から戻す操作は 2 人の承認を要する（AGENTS.md の `ops.*` と同じ考え方）。
+- 遷移の正本は [tls-interception.md](../architecture/tls-interception.md) の DT-TLS-004。漏れの疑いで止める操作は、セキュリティの 1 人で即時に行える。戻す操作は 2 人の承認を要する（AGENTS.md の `ops.*` と同じ考え方）。止めている間、そのテナントの復号はしない（[ADR-0004](0004-fail-open-and-fail-closed.md) の「葉を作れない」の行）。
 - 世代の交換は、本システムの根の方式で 2 年、発行の CA の証明書の期限の 90 日前に始める。CSR の方式の期限はテナントの PKI に従い、期限の 90 日前に管理の画面で知らせる。
+
+> 2026-12-24 の注記：前は、停止を上の表の `suspended` という状態で持っていた。疑いを事件 1 つに 1 行で持つ形に改め、状態は世代の進みだけを表す。理由は [tls-interception.md](../architecture/tls-interception.md) の 4.2 節。
 
 ### 他の案を選ばなかった理由
 

@@ -57,9 +57,9 @@ erDiagram
 | `secondary_email`、`secondary_email_verified_at` | `text`、`timestamptz` | 読める | 任意。回復の知らせだけに使う |
 | `display_name` | `text` | 読める | 任意、64 文字まで。組織のメンバーに見える。名簿には入れない（[ADR-0029](../../decisions/0029-signed-roster-chain.md)） |
 | `locale` | `text` | 読める | メールの言語。既定は `ja` |
-| `status` | `text` | 読める | `active`・`suspended`・`deleting` |
-| `suspended_at`、`suspend_action_id` | `timestamptz`、`uuid` | 読める | 止めた時刻と、`support_actions` の番号。2 人の承認が要る |
-| `deletion_requested_at` | `timestamptz` | 読める | `deleting` の時だけ。72 時間の待ちの間も `deleting` にし、取り消したら `active` に戻す。待ちの終わりは `deletion_jobs.not_before`。段は [ADR-0073](../../decisions/0073-deletion-order-and-precedence.md) |
+| `status` | `text` | 読める | `active`・`suspended`・`deleting`。残っている理由から求める値（下） |
+| `suspended_at` | `timestamptz` | 読める | 止めた時刻。戻していない停止（`support_actions`）のうち、一番古いもの。1 つもなければ空 |
+| `deletion_requested_at` | `timestamptz` | 読める | `deleting` の時だけ。72 時間の待ちの間も `deleting` にし、取り消したら空にして、`status` を求め直す。待ちの終わりは `deletion_jobs.not_before`。段は [ADR-0073](../../decisions/0073-deletion-order-and-precedence.md) |
 | `ak_epoch` | `integer` | 読める | AK の世代。1 から始め、増やすだけ。`account_rekey` と作り直しで 1 上がる。`lost_ak_epoch` があれば、それより大きくする |
 | `lost_ak_epoch` | `integer` | 読める | ふだんは空。復旧で `account_rekey` を失った時に、`narrowing_journal` にあった番号を入れる。空でない間は、包みを渡さず、個人の保管庫の継ぎ足しも受けない。次の入れ替えと作り直しは、これより大きい番号で行い、空に戻す（[ADR-0079](../../decisions/0079-osaka-warm-standby-and-reopen-order.md)） |
 | `suite_write` | `smallint` | 読める | このアカウントが最後に書いた方式の番号。移行の残りを数えるためだけに使う。**端末は、この値で方式を選ばない**（[ADR-0004](../../decisions/0004-ciphertext-format-and-crypto-agility.md)） |
@@ -67,6 +67,7 @@ erDiagram
 | `created_at`、`updated_at` | `timestamptz` | 読める | |
 
 - CHECK：`(status = 'deleting') = (deletion_requested_at IS NOT NULL)`、`ak_epoch >= 1`。
+- `status` を書く時は、先にこの行をロックする。`deletion_requested_at` があれば `deleting`、なくて、戻していない停止があれば `suspended`、どちらもなければ `active`。同じトランザクションで書く。配布と書き込みは、停止と削除の求めのどちらが残っていても断る（2026-12-24 に決めた。前は、削除の求めの取り消しと、停止を戻す操作が、どちらも `active` と書けた。片方を終えると、もう片方まで解ける順番があった）。
 - `ak_epoch` を下げる `UPDATE` は、トリガーで拒む。
 - 持たない列：マスターパスワードの長さや強さ、ヒント、生年月日（年齢を集めるかは L6）、2 段階のログインの有無（`two_step_methods` から出す）。
 - 索引：主キー、`email` の一意。S1 で 250,000 行。

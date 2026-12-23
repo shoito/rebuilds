@@ -187,7 +187,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | フィルター・転送・時刻の仕事（E12） | PROP-FILT-001、PROP-FILT-002、DT-FILT-001、PROP-FWD-001、PROP-FWD-002、PROP-VAC-001、DT-VAC-001、PROP-SUB-001 | [filters-forwarding-and-automation.md](architecture/filters-forwarding-and-automation.md) の 11 節 |
 | 組織（E14） | PROP-ORG-001、PROP-ORG-002、PROP-ORG-003、PROP-ORG-004、PROP-ORG-005、DT-ORG-001、DT-ORG-002、DT-ORG-003 | [organizations-domains-and-routing.md](architecture/organizations-domains-and-routing.md) の 14 節 |
 | 保持と eDiscovery（E15） | PROP-RET-001、PROP-RET-002、PROP-RET-003、PROP-RET-004、PROP-RET-005、PROP-RET-006、DT-RET-001、DT-RET-002 | [retention-and-ediscovery.md](architecture/retention-and-ediscovery.md) の 13 節 |
-| アカウントと安全（E13） | PROP-ACCT-001、PROP-ACCT-002、PROP-ACCT-003、PROP-ACCT-004、PROP-ACCT-005、PROP-ACCT-006、DT-ACCT-001、DT-ACCT-002 | [accounts-and-security.md](architecture/accounts-and-security.md) の 14 節 |
+| アカウントと安全（E13） | PROP-ACCT-001、PROP-ACCT-002、PROP-ACCT-003、PROP-ACCT-004、PROP-ACCT-005、PROP-ACCT-006、PROP-ACCT-007、DT-ACCT-001、DT-ACCT-002 | [accounts-and-security.md](architecture/accounts-and-security.md) の 14 節 |
 | API と第三者（E8、E11、E13） | PROP-API-001、PROP-API-002、PROP-API-003、PROP-API-004、DT-API-001、DT-API-002 | [api-and-integrations.md](architecture/api-and-integrations.md) の 13 節 |
 | セキュリティ（E1、E13、E17） | PROP-SEC-001、PROP-SEC-002、PROP-SEC-003、PROP-SEC-004、PROP-SEC-005 | [security.md](architecture/security.md) の 14 節 |
 | 基盤（E1、E17） | PROP-INFRA-001、PROP-INFRA-002 | [infrastructure.md](architecture/infrastructure.md) の 13 節 |

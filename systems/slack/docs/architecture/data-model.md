@@ -13,7 +13,7 @@
 | ファイル | 内容 | テーブル数 |
 | --- | --- | --- |
 | この文書 | 規約、全体の ER 図、テーブルの索引、横断的な不変条件、テナントのコンテキスト | — |
-| [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、OAuth、ワークスペース、メンバー、認証ポリシー、招待、API トークン | 24 |
+| [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、OAuth、ワークスペース、メンバー、認証ポリシー、招待、API トークン、運用者の停止 | 25 |
 | [data-model/conversations.md](data-model/conversations.md) | チャンネル、メッセージ、スレッド、リアクション、メンション、ピン、リンクのプレビュー、会話の周辺 | 15 |
 | [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、DB の世代、通知の設定・記録・予定、リマインダー | 10 |
 | [data-model/files-and-search.md](data-model/files-and-search.md) | ファイル、添付、容量、検索用のテーブル | 4 |
@@ -21,7 +21,7 @@
 | [data-model/governance.md](data-model/governance.md) | プランと entitlement、監査ログ、保持ポリシー、リーガルホールド、エクスポート、セル（S3） | 13 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、検索のマッピング、outbox・イベント・ジョブのペイロード、クライアントの IndexedDB | — |
 
-合計 84 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
+合計 85 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
 
 ## 2. 規約
 
@@ -95,7 +95,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | `auth_find_joinable_workspaces(email_domain)` | ドメインでの参加の候補 | 同 8.3 節 |
 | `app_console_list_collaborators(app_id)` | 開発者コンソールのコラボレーター | [apps.md](apps.md) の 3.2 節 |
 | `hooks_resolve_webhook(webhook_id)` | Incoming Webhook の URL から、ワークスペースとインストールを引く | [apps.md](apps.md) の 11 節 |
-| `app_list_active_installations(app_id)` | アプリの `blocked` で全インストールを止める運用のジョブ | [apps.md](apps.md) の 14.2 節 |
+| `app_list_active_installations(app_id)` | 運用者がアプリを止めた時に、各ワークスペースの管理者へ知らせるジョブ | [apps.md](apps.md) の 14.2 節 |
 | `scheduler_due_items(kind, until, limit)` | 期限の来た行の `workspace_id` と主キーだけを返す。予約送信、リマインダー、保存のリマインド、メールの予定、アプリの配送の再試行、ファイルの GC と再スキャン。Worker は受け取った `workspace_id` でコンテキストを設定してから、行を RLS の下で読み直す | 各表の索引の節 |
 
 ### 2.4 命名
@@ -276,6 +276,7 @@ erDiagram
 | `oauth_consents` | [identity](data-model/identity.md) | 外 | 同上 |
 | `oauth_workspace_selections` | [identity](data-model/identity.md) | 外 | [public-api.md](public-api.md) の 4.1 節 |
 | `workspaces` | [identity](data-model/identity.md) | 根（RLS あり） | [identity-and-access.md](identity-and-access.md)、ADR-0019 |
+| `operator_stops` | [identity](data-model/identity.md) | 外 | ADR-0019、[apps.md](apps.md) の 14.2 節 |
 | `members` | [identity](data-model/identity.md) | 内 | ADR-0010、[identity-and-access.md](identity-and-access.md) |
 | `member_statuses` | [identity](data-model/identity.md) | 内 | [identity-and-access.md](identity-and-access.md) の「プロフィールとステータス」 |
 | `workspace_settings` | [identity](data-model/identity.md) | 内 | 複数（[messaging.md](messaging.md)、[read-state-and-notifications.md](read-state-and-notifications.md) ほか） |

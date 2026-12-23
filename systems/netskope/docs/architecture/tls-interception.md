@@ -120,10 +120,6 @@ stateDiagram-v2
     distributing --> active: テナントが配り終えたと宣言
     active --> rotating: 次の世代を配り始めた
     rotating --> retired: 次の世代が active になった
-    active --> suspended: 漏れの疑い
-    rotating --> suspended: 漏れの疑い
-    distributing --> suspended: 漏れの疑い
-    suspended --> active: 調べの後、2 人の承認
     retired --> [*]
 ```
 
@@ -138,12 +134,15 @@ DT-TLS-004（CA の世代の遷移）：
 | `awaiting_signature` | 証明書の受け取り | 上の外 | `awaiting_signature` | しない。管理の画面に理由 |
 | `distributing` | 配り終えた宣言 | テナントの管理者の操作 | `active` | する |
 | `active` | 交換の開始 | 期限の 90 日前、または管理者の操作 | `rotating`（古い世代） | する（古い世代） |
-| `rotating` | 次の世代が `active` | — | `retired` | 次の世代でする |
-| `distributing`・`active`・`rotating` | 停止 | セキュリティの 1 人の操作 | `suspended` | しない（決定表の「葉を作れない」） |
-| `suspended` | 戻し | 2 人の承認 | 止める前の状態 | 止める前と同じ |
+| `rotating` | 次の世代が `active` | 疑いが残っていても進む | `retired` | 次の世代でする |
+| `distributing`・`active`・`rotating` | 停止（漏れの疑い） | セキュリティの 1 人の操作 | 変わらない。疑いの行を 1 つ足す | しない（決定表の「葉を作れない」） |
+| 同上。疑いの行がある | 疑いを 1 つ晴らす | 2 人の承認。自分の事件の行だけ | 変わらない | 疑いが残っていれば、しない。1 つもなければ、上の行のとおり |
 
-- `suspended` に移すと、そのテナントの 1 段目と 2 段目の葉を捨てる（[runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md)）。
+- **世代の進みと、漏れの疑いを、1 つの状態に重ねない。** 疑いは、事件 1 つに 1 行で `tenant_ca_suspicions` に持つ。鍵を使えるのは、疑いの行が 1 つも残っていない世代だけである。
+- 疑いの行を足すと、そのテナントの 1 段目と 2 段目の葉を捨てる（[runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md)）。
 - `retired` の鍵は HSM で使えない状態にし、調べの期間（90 日）の後に 2 人の操作で廃棄する。
+
+> 2026-12-24 の注記：前は、停止を `suspended` という状態で持っていた。疑いが 2 件重なると、1 件が晴れただけで鍵が使えた。止めている間に次の世代へ移ると、戻した時に、使える世代が 2 つになる順番もあった（使い捨てのモデルで確かめた）。
 
 ### 4.3 CA の作り方
 
@@ -274,7 +273,7 @@ DT-TLS-001（復号しない規則を当てる順序。上から最初に当た�
 | `pop-keyservice` の 1 つの停止 | `inline-proxy` の取得の失敗 | もう 1 つの `pop-keyservice` を使う | 自動で再起動。2 段目は前もっての作成の名前から埋め直す |
 | 葉の取得の時間切れ（50ms） | `inline-proxy` の時間の予算 | `leaf_cert.timeout`（DT-FAIL-001 の F03・F04） | — |
 | `trust bundle` の配布の停止（制御の面の障害） | バンドルの古さ | 古い一覧と失効の集合で検証を続ける。48 時間で Ops に知らせる | 制御の面の回復の後に入れ替え |
-| CA の鍵の漏れの疑い | HSM の記録の照らし合わせ、外からの報告 | そのテナントの CA を `suspended` にする | [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) |
+| CA の鍵の漏れの疑い | HSM の記録の照らし合わせ、外からの報告 | そのテナントの CA を止める（疑いの行を足す） | [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) |
 | テナントの CA の証明書の期限切れ（CSR の方式で交換が遅れた） | 期限の 90・30・7 日前の知らせ | 期限の後は葉を作れない（`leaf_cert.error` と同じ扱い）。端末は葉を信じない | テナントの PKI で新しい CSR に署名 |
 
 ## 6. 上限
@@ -338,7 +337,7 @@ DT-TLS-001（復号しない規則を当てる順序。上から最初に当た�
 | `upstream-cert-validation` | DT-TLS-003、`trust bundle`、失効の集合、テナントの私的な CA、PROP-TLS-003 | 0030 |
 | `do-not-decrypt-rules` | DT-TLS-001・DT-TLS-002、相互 TLS の記録、ECH の外側の名前、PROP-TLS-004（法務：L2） | 0031 |
 | `quic-block` | UDP/443 の遮断と TCP への戻り（クライアントの側は steering-and-client） | 0005 |
-| `tenant-ca-rotation-drill` | 世代の交換と `suspended` の訓練（[runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md)） | 0028 |
+| `tenant-ca-rotation-drill` | 世代の交換と停止の訓練（[runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md)） | 0028 |
 
 roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`・`upstream-cert-validation`・`do-not-decrypt-rules`・`quic-block` に対応し、`hsm-pair-and-replication`・`tenant-ca-rotation-drill` を足す。
 
@@ -363,7 +362,7 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 
 ### runbooks
 
-- [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) の「新しい CA を作る」に、DT-TLS-004 の状態（`suspended` → 新しい世代の `requested`）と、4 台の HSM への写しの確かめを足す。
+- [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) の「新しい CA を作る」に、DT-TLS-004 の状態（疑いの行 → 新しい世代の `requested`）と、4 台の HSM への写しの確かめを足す。
 - HSM の故障の対応（1 台の交換と鍵の写し直し、2 台の停止の時の drain の判断）を新しい runbook の候補にする（`hsm-failure.md`）。
 - [runbooks/README.md](../runbooks/README.md) のアラートに、`trust bundle` の古さ 48 時間、`name_unknown`・`name_mismatch` の率、テナントの CA の期限の 30・7 日前を足す。
 
@@ -372,6 +371,7 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 | 表・置き場所 | 主な列 |
 | --- | --- |
 | Aurora `tenant_cas` | `tenant_id`、`generation`、`method`（`brand_root`・`csr`）、`state`（DT-TLS-004）、`hsm_key_label`、`csr_pem`、`cert_pem`、`chain_pem`、`not_after`、`approved_by`（2 人）、`state_changed_at` |
+| Aurora `tenant_ca_suspicions` | `tenant_id`、`suspicion_id`、`generation`、`source_ref`、`raised_by`、`raised_at`、`cleared_by`（2 人）、`cleared_at` |
 | Aurora `tenant_trusted_cas` | `tenant_id`、`cert_pem`、`crl_url`、`added_by`、`added_at` |
 | `tenant_tls_bypass`（データモデルではポリシーのバージョンの `content.settings.tls_bypass` の節。表にしない。[data-model.md](data-model.md) の 7 節の N8） | `tenant_id`、種類（名前、宛先、分類）、値、`added_by` |
 | バンドル `trust bundle` | バージョン、根の一覧、失効の集合（発行者、番号）、ECH の外側の名前の一覧、互換のための復号しない一覧、署名 |

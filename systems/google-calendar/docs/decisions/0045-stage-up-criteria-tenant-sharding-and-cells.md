@@ -70,7 +70,7 @@ flowchart LR
   - 空き時間：`freebusy-rpc`（`api` の内部の口。Service Connect、HTTP/2、TLS）で相手のクラスタの `freebusy_for` を呼ぶ。返す形（区間だけ）は変えない。テナントごとに 300ms で切る。
   - 共有されたカレンダー：カレンダーのテナントのクラスタへ読みに行く（書き込みの X4 も同じクラスタで `packages/writer` を通す）。1 つの画面のテナントの数だけ問い合わせる（[ADR-0004](0004-tenancy-and-rls.md) の Consequences）。
   - 保守用のスキーマの表（`reminder_plans`、`tenant_tz_usage`、SLI の記録）：クラスタごとに持ち、Relay・`worker-expander`・`worker-reminder-scheduler`・`slo-aggregator` をクラスタごとに動かす。
-- **テナントの移動**（大口を専用のクラスタへ）：移動先へ行をコピーし、`calendar_changes` を追いかけ、テナントを `moving` にして書き込みを数秒止め、`tenant_directory` を切り替える。`change_seq` と `calendar_changes` がそのまま移るので、`sync_epoch` を上げない。コピーの方式（論理レプリケーションか、変更のログの再生か）は、S2 の着手の前に別の ADR で決める。
+- **テナントの移動**（大口を専用のクラスタへ）：移動先へ行をコピーし、`calendar_changes` を追いかけ、テナントを `moving` にして書き込みを数秒止め、`tenant_directory` を切り替える。終わったら `status` を求め直す（解約の手続きの間のテナントを開かない。2026-12-24 に足した）。`change_seq` と `calendar_changes` がそのまま移るので、`sync_epoch` を上げない。コピーの方式（論理レプリケーションか、変更のログの再生か）は、S2 の着手の前に別の ADR で決める。
 - **検索**：S2 で専用の基盤へ移すかは search の領域で決める。
 
 ### S3：セルとリージョン

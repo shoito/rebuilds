@@ -111,9 +111,11 @@ erDiagram
 | `action_id`、`case_id` | 読める | 主キーと、案件 |
 | `action` | 読める | `viewed`・`mail_resent`・`suspended`・`unsuspended`。**この 4 つのほかを足すには ADR が要る** |
 | `target_type`、`target_id` | 読める | |
+| `lifts_action_id` | 読める | `unsuspended` だけ。戻す `suspended` の行の番号。一意 |
 | `performed_by`、`approved_by_1`、`approved_by_2` | 読める | 止める・戻すには 2 人の承認。3 人は別の人。戻す承認は、止めた時の人と違う。CHECK と関数 |
 | `reason_code`、`performed_at` | 読める | 自由な文は置かない |
 
+- **止めた 1 件を、戻す 1 件で終わらせる。** 別の案件で止めた分が残っていれば、止まったままにする。戻していない `suspended` の行は、案件を閉じても、期限が来ても消さない。
 - 組織が対象なら、同じトランザクションで `support_viewed` か `operator_action` を監査に書く。
 - 個人が対象なら、本人の設定の画面が、この表から日付と案件の番号を出す。領域の文書の「設定の画面に出る」を、これで満たす。
 - 1 人 1 日 80 件まで。

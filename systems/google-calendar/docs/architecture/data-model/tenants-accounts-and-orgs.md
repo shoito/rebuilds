@@ -213,6 +213,7 @@ erDiagram
 - キー：PK `id`。
 - 索引：`(status, purge_after) WHERE status = 'suspended'` — `tenant-purge` の対象。`(kind) WHERE kind = 'org'` — 組織を順に回す保守のジョブ。
 - CHECK：`kind IN ('personal','org','system')`、`status IN ('active','suspended','purging','moving')`、`(kind = 'org') = (name IS NOT NULL)`。
+- `status` は、行をロックしてから求める。`tenant-purge` が動いていれば `purging`、移動の間は `moving`、`suspended_at` があれば `suspended`、どれもなければ `active`。移動の終わりに、決め打ちで `active` と書かない（2026-12-24 に決めた。前は決めておらず、解約の手続きの間のテナントが移動の後に開き、期限が来ても消えない順番があった）。
 - RLS：なし（`ops`）。全ロールが読める（中身はテナントの属性だけ）。書くのは `auth`（作成）、`maintenance`（状態）、`tenant_move`。
 - 保持：`tenant-purge` の最後に行を消し、プラットフォームの監査に残す。S1 の量：約 30.3 万行。
 

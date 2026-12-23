@@ -141,7 +141,7 @@ model("WorkspaceSettings", {          // 1 ワークスペース 1 行
 | --- | --- |
 | `slug`・`name`・`timezone` | 画面と URL（[client-app.md](client-app.md) の 3.3 節）、サイクルと催促の既定のタイムゾーン（[cycles-and-projects.md](cycles-and-projects.md)） |
 | `region` | S3 のリージョンの固定（[infrastructure.md](infrastructure.md) の 10.2 節） |
-| `status`・`deletion_requested_at` | ワークスペースの削除の猶予（[security.md](security.md) の 9.1 節）、S2 のクラスタの移動（[infrastructure.md](infrastructure.md) の 10.1 節）。`pending_deletion`・`moving` の間、Writer は利用者の書き込みを受けない（`moving` は `retry`、`pending_deletion` は `forbidden`） |
+| `status`・`deletion_requested_at` | ワークスペースの削除の猶予（[security.md](security.md) の 9.1 節）、S2 のクラスタの移動（[infrastructure.md](infrastructure.md) の 10.1 節）。`pending_deletion`・`moving` の間、Writer は利用者の書き込みを受けない（`moving` は `retry`、`pending_deletion` は `forbidden`）。`moving` は `active` からだけ始め、`active` に戻す |
 | `members_can_invite`・`allowed_email_domains`・`login_methods`・`default_team_id` | 招待と参加、ログインの制限（[accounts-and-auth.md](accounts-and-auth.md) の 7・8 節） |
 | `api_keys_allowed`・`oauth_apps_allowed` | 公開 API（[api-and-webhooks.md](api-and-webhooks.md) の 6.2・6.3 節） |
 | `slack_unfurl_enabled` | Slack のリンクの展開（[integrations.md](integrations.md) の 5.4 節） |

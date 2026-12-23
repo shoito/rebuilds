@@ -177,7 +177,7 @@ flowchart LR
 | `upstream-cert-validation` | DT-TLS-003、`trust bundle`、失効の集合、テナントの私的な CA、PROP-TLS-003（ADR-0030） |
 | `do-not-decrypt-rules` | DT-TLS-001・002、相互 TLS の記録、ECH の外側の名前、PROP-TLS-004（ADR-0031。法務：L2） |
 | `quic-block` | UDP/443 の遮断と TCP への戻り（クライアントの側は E3 の `client-exceptions`） |
-| `tenant-ca-rotation-drill` | 世代の交換と `suspended` の訓練（[runbooks/tenant-ca-compromise.md](runbooks/tenant-ca-compromise.md)。ADR-0028） |
+| `tenant-ca-rotation-drill` | 世代の交換と停止の訓練（[runbooks/tenant-ca-compromise.md](runbooks/tenant-ca-compromise.md)。ADR-0028） |
 
 ### E6 ポリシーエンジン
 

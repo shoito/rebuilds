@@ -28,13 +28,13 @@
 | [recovery-and-save.md](data-model/recovery-and-save.md) | 手元：復元の記録、保存の途中の印 | ファイル 7 種類 |
 | [workbench-and-language-local.md](data-model/workbench-and-language-local.md) | 手元：設定、窓、画面の状態、補完の履歴 | JSON 7、SQLite 1 表 |
 | [update-and-diagnostics-local.md](data-model/update-and-diagnostics-local.md) | 手元：更新の置き場、同意、性能、異常終了 | ファイル 13 種類 |
-| [publishers.md](data-model/publishers.md) | Aurora：公開者、パスキー、CI の組、資格、応答 | 7 表 |
+| [publishers.md](data-model/publishers.md) | Aurora：公開者、パスキー、CI の組、資格、応答、公開者の停止 | 8 表 |
 | [extensions-and-publication.md](data-model/extensions-and-publication.md) | Aurora：拡張、バージョン、文法、証拠、検査、取得の数 | 8 表 |
 | [review-control-and-operations.md](data-model/review-control-and-operations.md) | Aurora：運営の人、承認、審査、止める一覧、通報、操作の記録 | 8 表 |
 | [app-releases-and-signing.md](data-model/app-releases-and-signing.md) | Aurora：リリースと段階。署名の境界：依頼、目録の番号、資格の写し | 3 表と 6 表 |
 | [telemetry-and-ci.md](data-model/telemetry-and-ci.md) | S3：計測、異常終了、更新の結果、CDN の集計、見張りと段階の判定、CI | 14 種類 |
 
-合計：Aurora 26 表、署名の境界 6 表、手元の SQLite 23 表（全部のファイルにある `store_meta` を除く）。
+合計：Aurora 27 表、署名の境界 6 表、手元の SQLite 23 表（全部のファイルにある `store_meta` を除く）。
 
 ## 2. 置き場所
 
@@ -208,6 +208,7 @@ erDiagram
     publishers ||--|{ publisher_members : "members"
     accounts ||--o{ publisher_members : "belongs"
     publishers ||--o{ trusted_ci_bindings : "trusts"
+    publishers ||--o{ publisher_stops : "stopped by"
     publishers ||--o{ extensions : "owns"
     extensions ||--o{ extension_versions : "versions"
     extension_versions ||--|| publication_evidence : "evidence"

@@ -25,7 +25,7 @@
 | [data-model/policy-and-bundles.md](data-model/policy-and-bundles.md) | ポリシーのバージョンと遷移、バージョンの内容の節、テナントのバンドル、共通のバンドル、PoP の適用の報告、社員への知らせ。署名の境界の連番・署名の記録・役割の写し | 6（境界 3） |
 | [data-model/identity-and-devices.md](data-model/identity-and-devices.md) | 利用者、組、所属、SCIM の符号、ID の差分、無効化の保留、端末、端末の証明書と発行の CA、登録の符号、端末の状態の上書き、MDM の接続 | 12 |
 | [data-model/client-and-steering.md](data-model/client-and-steering.md) | クライアントの設定、事務所の目印、クライアントのリリース。端末の手元の状態 | 3 |
-| [data-model/tls-and-keys.md](data-model/tls-and-keys.md) | テナントの CA、テナントが信じる CA、テナントの鍵、PoP の HSM で包んだ鍵、鍵の台帳、HSM の記録の照らし合わせ。HSM と葉のキャッシュ | 6 |
+| [data-model/tls-and-keys.md](data-model/tls-and-keys.md) | テナントの CA とその漏れの疑い、テナントが信じる CA、テナントの鍵、PoP の HSM で包んだ鍵、鍵の台帳、HSM の記録の照らし合わせ。HSM と葉のキャッシュ | 7 |
 | [data-model/saas-app-catalog.md](data-model/saas-app-catalog.md) | アプリ、属性、署名、目録のバージョン、インスタンス、テナントの制限の見出し、アプリの印、当たらない率 | 8 |
 | [data-model/url-categories-and-threats.md](data-model/url-categories-and-threats.md) | URL の分類、提供者の写しの表、速い経路の保留、独自の分類、脅威の例外、ハッシュの許可の一覧。PoP の検査の結果のキャッシュ | 6 |
 | [data-model/dlp.md](data-model/dlp.md) | プロファイル、辞書、完全一致の元、指紋の組、索引のバンドル、例外、誤検知の報告、一致の文脈、後での検査 | 9 |
@@ -35,7 +35,7 @@
 | [data-model/regulatory-and-legal.md](data-model/regulatory-and-legal.md) | `legal.*` のバージョンと変更、テナントの表明、捜査機関の照会、保全、取り出し | 6 |
 | [data-model/security-and-operations.md](data-model/security-and-operations.md) | 運用者の JIT、漏えいの事象、キャパシティと費用のレビュー、見張りのテナント、outbox。`watch` のアカウントの記録、ログの保管の運用の記録 | 6 |
 
-合計：Aurora の 91 表。署名の境界の記録 3、ログの保管の運用のデータの組 4（`shadow_diff_minutely`、`failure_audit_mismatches`、`breaker_events`、`spool_manifest`）と、イベントの本体、`watch` のアカウントの記録 2。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。5 節の道筋の図は `sequenceDiagram` 3 個と `flowchart` 1 個。
+合計：Aurora の 92 表。署名の境界の記録 3、ログの保管の運用のデータの組 4（`shadow_diff_minutely`、`failure_audit_mismatches`、`breaker_events`、`spool_manifest`）と、イベントの本体、`watch` のアカウントの記録 2。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。5 節の道筋の図は `sequenceDiagram` 3 個と `flowchart` 1 個。
 
 ## 2. 置き場所
 
@@ -73,7 +73,7 @@ DB の中のスキーマは `public` の 1 つ。表は持ち主のパッケー�
 | ID と端末 | `users`、`groups`、`group_members`、`scim_tokens`、`identity_deltas`、`deprovision_holds`、`devices`、`device_certificates`、`device_issuing_cas`、`enrollment_codes`、`device_posture_overrides`、`mdm_connections` | テナント |
 | クライアント | `client_configs`、`office_markers` | テナント |
 | 同 | `client_releases` | 共通 |
-| TLS と鍵 | `tenant_cas`、`tenant_trusted_cas`、`tenant_keys`、`pop_wrapped_keys` | テナント |
+| TLS と鍵 | `tenant_cas`、`tenant_ca_suspicions`、`tenant_trusted_cas`、`tenant_keys`、`pop_wrapped_keys` | テナント |
 | 同 | `key_inventory`、`hsm_reconciliations` | 運用 |
 | 目録 | `apps`、`app_attributes`、`app_signatures`、`catalog_versions` | 共通 |
 | 同 | `tenant_instances`、`tenant_restriction_settings`、`tenant_app_tags` | テナント |
@@ -359,7 +359,7 @@ flowchart LR
 | `distributing` | `tenant_cas.cert_pem`・`chain_pem`。ポリシーのバージョンの設定の節に、配る組の集合 | `admin-api`、公開の手順（5.1 節） |
 | `active` | `tenant_cas.state`、`approved_by` | 管理者の宣言 |
 | `rotating` → `retired` | 次の世代の行（`requested` から）、古い世代の `retired`。HSM の鍵の廃棄は調べの後 | 同上 |
-| `suspended` | `tenant_cas.state`（セキュリティの 1 人で即時。戻しは 2 人） | セキュリティ |
+| 漏れの疑い（状態は変えない） | `tenant_ca_suspicions`（セキュリティの 1 人で即時。晴らすのは 2 人） | セキュリティ |
 | 毎日 | `hsm_reconciliations`（HSM と `pop-keyservice` の署名の数、取り出しの試み） | 照らし合わせの Worker |
 
 ```mermaid

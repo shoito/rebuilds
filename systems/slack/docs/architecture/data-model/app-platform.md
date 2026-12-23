@@ -184,7 +184,7 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `owner_workspace_id` | `uuid` | NO | | 所有するワークスペース。→ `workspaces.id` |
 | `distribution` | `text` | NO | `'single_workspace'` | `single_workspace` / `distributed`。`distributed` から戻さない |
-| `review_status` | `text` | NO | `'none'` | `none` / `pending` / `approved` / `rejected` / `blocked` |
+| `review_status` | `text` | NO | `'none'` | `none` / `pending` / `approved` / `rejected`。運用者の停止は書かない（[identity.md](identity.md) の `operator_stops`） |
 | `published_version` | `integer` | YES | | 公開中のマニフェストのバージョン |
 | `created_by_member_id` | `uuid` | NO | | 所有するワークスペースのメンバー |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
@@ -301,13 +301,13 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 | `user_scopes` | `text[]` | NO | `'{}'` | 許したユーザーのスコープの上限 |
 | `bot_member_id` | `uuid` | NO | | ボットのメンバー |
 | `installed_by_member_id` | `uuid` | NO | | |
-| `state` | `text` | NO | | `pending_approval` / `active` / `suspended` / `uninstalled` |
+| `state` | `text` | NO | | `pending_approval` / `active` / `suspended`（このワークスペースの管理者の停止）/ `uninstalled` |
 | `suspended_at`、`uninstalled_at` | `timestamptz` | YES | | |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。一意：`UNIQUE (workspace_id, app_id)`（I-20）、`UNIQUE (workspace_id, bot_member_id)`。
 - 外部キー：`app_id` → `apps`、`(app_id, manifest_version)` → `app_manifest_versions`、`(workspace_id, bot_member_id)` → `members`（`members.installation_id` と循環するので `DEFERRABLE INITIALLY DEFERRED`）。
-- 索引：`(app_id) WHERE state = 'active'`（アプリの `blocked` で全インストールを止める。ワークスペースをまたぐので、運用のジョブが `app_list_active_installations(app_id)` で引く）。
+- 索引：`(app_id) WHERE state = 'active'`（運用者がアプリを止めた時に、各ワークスペースの管理者へ知らせる。ワークスペースをまたぐので、ジョブが `app_list_active_installations(app_id)` で引く）。
 - アンインストールしても行は残す（`uninstalled`）。ワークスペースの消去で消える。
 - S1 の規模：数万行。
 

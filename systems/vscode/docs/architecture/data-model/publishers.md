@@ -1,6 +1,6 @@
 # Data model: 公開者と資格
 
-公開者、所属する人、パスキー、CI の組、公開の短い資格。振る舞いは [extension-registry.md](../extension-registry.md) の 4.1 節・4.2 節、方針は [ADR-0063](../../decisions/0063-publisher-identity-and-names.md)・[ADR-0067](../../decisions/0067-signer-held-credentials-for-evidence.md)。
+公開者、所属する人、パスキー、CI の組、公開の短い資格、公開者の停止。振る舞いは [extension-registry.md](../extension-registry.md) の 4.1 節・4.2 節、方針は [ADR-0063](../../decisions/0063-publisher-identity-and-names.md)・[ADR-0067](../../decisions/0067-signer-held-credentials-for-evidence.md)。
 
 - Aurora の `registry` スキーマ。書くのは `registry-api` だけである。
 - ここにあるパスキーの公開鍵は、画面のログインに使う。公開の証拠を確かめるのは、`signing-prod` の写し（[app-releases-and-signing.md](app-releases-and-signing.md)）である。
@@ -15,6 +15,7 @@ erDiagram
     publishers ||--|{ publisher_members : "has"
     publishers ||--o{ trusted_ci_bindings : "trusts"
     trusted_ci_bindings ||--o{ publish_credentials : "issues"
+    publishers ||--o{ publisher_stops : "stopped by"
     accounts ||--o{ passkey_assertions : "signs"
     account_passkeys ||--o{ passkey_assertions : "verified by"
 
@@ -32,6 +33,12 @@ erDiagram
         uuid publisher_id PK
         text name UK
         text status
+    }
+    publisher_stops {
+        uuid publisher_stop_id PK
+        uuid publisher_id FK
+        text scope
+        timestamptz lifted_at
     }
     publisher_members {
         uuid publisher_id PK
@@ -85,7 +92,7 @@ erDiagram
 | `publisher_id` | `uuid` | NOT NULL | 主キー |
 | `name` | `text` | NOT NULL | 英小文字・数字・`-` |
 | `normalized_name` | `text` | NOT NULL | `-` を除いた形。一意。消しても残す |
-| `status` | `text` | NOT NULL | `active`・`publish_stopped`・`suspended`・`deleted` |
+| `status` | `text` | NOT NULL | `active`・`publish_stopped`・`suspended`・`deleted`。`deleted` のほかは、残っている停止（2.8 節）から求める値 |
 | `verified_domain`・`verified_at` | | NULL | ドメインの印 |
 | `ownership_changed_at` | `timestamptz` | NULL | 譲渡・復旧の時刻。DT-REG-001 の 10 行目（30 日） |
 | `publish_allowed_from` | `timestamptz` | NULL | 譲渡・復旧の 72 時間後 |
@@ -143,3 +150,21 @@ CI の OIDC と引き換えに渡す、15 分・1 回の資格。
 
 - challenge は `SHA-256(purpose ‖ payload_sha256 ‖ challenge_nonce)` にする。画面が見せた中身と、署名した中身を結ぶ。
 - 行は変えず、消さない。指す先の証拠が要らなくなる時がないからである。S1 で年 約 5,000 行（見込み）。
+
+### 2.8 `publisher_stops`
+
+公開者を止めた理由。**1 件に 1 行**で、`lifted_at` が空の行が 1 つでもあれば止まっている（[extension-registry.md](../extension-registry.md) の 4.3 節）。
+
+| 列 | 型 | NULL | 説明 |
+| --- | --- | --- | --- |
+| `publisher_stop_id` | `uuid` | NOT NULL | 主キー |
+| `publisher_id` | `uuid` | NOT NULL | |
+| `scope` | `text` | NOT NULL | `publish`（新しい公開を受けない）・`all`（資格も使えない） |
+| `version_id` | `uuid` | NULL | 検査が止めた時の、そのバージョン（DT-REG-001 の 5 行目）。人が止めた時は NULL |
+| `reason_code` | `text` | NOT NULL | |
+| `placed_at` | `timestamptz` | NOT NULL | |
+| `lifted_at` | `timestamptz` | NULL | 外した時刻 |
+
+- 索引：`(publisher_id) WHERE lifted_at IS NULL`。一意にしない。
+- `publishers.status` は、公開者の行をロックしてから求め、同じトランザクションで書く。`all` の行が残っていれば `suspended`、`publish` の行だけなら `publish_stopped`、1 行もなければ `active`。
+- 人が足す・外す操作は、`operator_audit` に残す。行は消さない。S1 で年に数件（見込み）。

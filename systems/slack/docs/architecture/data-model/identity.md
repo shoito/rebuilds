@@ -94,6 +94,7 @@ erDiagram
     workspaces ||--|| workspace_settings : "configured by"
     workspaces ||--|| workspace_auth_policies : "secured by"
     workspaces ||--o| workspace_mcp_policies : "controls MCP"
+    workspaces ||--o{ operator_stops : "stopped by"
     workspaces ||--o{ workspace_domains : "claims"
     workspaces ||--o{ workspace_sso_connections : "uses"
     sso_providers ||--o{ workspace_sso_connections : "mapped"
@@ -108,6 +109,12 @@ erDiagram
         text kind
         text status
         uuid primary_owner_member_id FK
+    }
+    operator_stops {
+        uuid id PK
+        text subject_kind
+        uuid subject_id
+        timestamptz lifted_at
     }
     members {
         uuid workspace_id PK
@@ -412,13 +419,14 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `id` | `uuid` | NO | `uuidv7()` | = `workspace_id` |
 | `name` | `text` | NO | | 1〜80 文字 |
 | `kind` | `text` | NO | `'standard'` | `standard` / `developer`（[public-api.md](../public-api.md) の 11 節） |
-| `status` | `text` | NO | `'active'` | `active` / `suspended`（運用者の停止）/ `pending_deletion` / `deleted` |
+| `status` | `text` | NO | `'active'` | `active` / `suspended` / `pending_deletion` / `deleted`。残っている理由から求める値で、直接は書かない（下の「状態の求め方」） |
 | `primary_owner_member_id` | `uuid` | YES | | 主たる所有者。作成のトランザクションの最後に設定する。`(id, primary_owner_member_id)` → `members (workspace_id, id)` |
 | `default_channel_id` | `uuid` | YES | | 全員が参加する既定のチャンネル。@everyone を使える場所（[messaging.md](../messaging.md)）。`(id, default_channel_id)` → `channels (workspace_id, id)` |
 | `created_by_account_id` | `uuid` | NO | | 作った人。開発用のワークスペースの作成の上限（1 人 2 つまで）に使う。→ `accounts.id` |
 | `expires_at` | `timestamptz` | YES | | 開発用のワークスペースの有効期限（6 か月） |
-| `deletion_requested_at` | `timestamptz` | YES | | 削除の依頼（ADR-0019） |
-| `purge_after` | `timestamptz` | YES | | 猶予期間（30 日）の終わり |
+| `deletion_requested_at` | `timestamptz` | YES | | owner の削除の依頼（ADR-0019）。取り消したら NULL |
+| `contract_ended_at` | `timestamptz` | YES | | 契約の終了による削除を、運用者が始めた時刻（ADR-0019）。契約が続くことになったら NULL |
+| `purge_after` | `timestamptz` | YES | | 猶予期間（30 日）の終わり。上の 2 つの両方があれば、遅いほうから 30 日 |
 | `deleted_at` | `timestamptz` | YES | | 消去の完了。行は ID と日時だけの墓標として残る |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
@@ -429,6 +437,35 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 - RLS：`USING (id = current_setting('app.workspace_id')::uuid)`。コンテキストの前の読み取り（`auth_resolve_member`、一覧）は `tenant_resolver` の関数で行う。
 - 保持：消去の後、墓標（`id`、`status`、`deleted_at`）を残し、他の列は消す（ADR-0019）。
 - S1 の規模：約 1 万行。
+
+**状態の求め方**（2026-12-24 に決定）：止める理由は、理由ごとに別に持つ。owner の依頼は `deletion_requested_at`、契約の終了は `contract_ended_at`、運用者の停止は `operator_stops` の行である。
+
+- 理由を足す時も終わらせる時も、先に `workspaces` の行をロックする。それから残っている理由を読み、同じトランザクションで `status` を求める。
+- 上の 2 つの列のどちらかがあれば `pending_deletion`、なくて運用者の停止があれば `suspended`、何もなければ `active` にする。
+- 終わらせるのは、自分の理由だけである。owner が取り消せるのは、自分の依頼だけである。
+- 消去のジョブは、`purge_after` を過ぎ、運用者の停止がないワークスペースだけを消す。消す直前に、行をロックしてもう一度確かめる。
+
+### operator_stops
+
+運用者が、ワークスペースかアプリを止めた印（テナントの外）。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | `uuid` | NO | `uuidv7()` | |
+| `subject_kind` | `text` | NO | | `workspace` / `app` |
+| `subject_id` | `uuid` | NO | | `workspaces.id` か `apps.id`。種類が 2 つあるので、外部キーは張らない |
+| `reason` | `text` | NO | | 理由のコード。監査ログにも残す |
+| `source_ref` | `text` | YES | | もとの通報か審査の番号 |
+| `created_by` | `text` | NO | | 運用者の ID |
+| `created_at` | `timestamptz` | NO | `now()` | |
+| `lifted_at` | `timestamptz` | YES | | 外した時刻 |
+
+- 主キー：`(id)`。
+- 索引：`(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。
+- 書くのは運用者の操作だけ。`platform_audit_events` に残す。外すのは、その件の行だけである。
+- アプリの停止は、この表だけで表す。アプリの審査の状態と、各ワークスペースのインストールの状態は変えない（[apps.md](../apps.md) の 14.2 節）。
+- 保持：外してから 1 年で消す。外していない行は消さない。
+- S1 の規模：少ない（運用者が止めた件数）。
 
 ### workspace_settings
 

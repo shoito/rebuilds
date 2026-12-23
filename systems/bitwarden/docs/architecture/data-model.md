@@ -190,7 +190,7 @@
 | `org_audit_segments` | worker | O | — | 日 | 90 日。後は S3 | 約 1,080 万 |
 | `vault_delivery_marks` | sync-api | O | — | — | 抜けて 1 年 | 約 75 万 |
 | `support_cases` | org-api（運用者の口） | S | — | — | 閉じて 1 年 | 数千 |
-| `support_actions` | org-api（運用者の口） | S | — | — | 閉じて 1 年 | 数万 |
+| `support_actions` | org-api（運用者の口） | S | — | — | 閉じて 1 年。戻していない停止は消さない | 数万 |
 | `org_contracts` | account-api、worker | O | — | — | L11 | 2,000 |
 | `org_contract_transitions` | 同上 | O | — | — | L11 | 数千 |
 | `org_seat_periods` | 同上 | O | — | — | L11 | 数万 |

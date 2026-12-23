@@ -132,7 +132,7 @@ DB ロール：
 | `comments` | `deleted_at`（本文を消す） | ページの物理削除と一緒 |
 | トークン・同意・招待 | `revoked_at`、`expires_at` | 30 日後に消す |
 | `members` | `deactivated_at`（無効化）、`anonymized_at`（アカウントの削除） | ワークスペースの削除と一緒。作成者などの参照を壊さないため、行は残す |
-| `workspaces`（global） | `status = pending_deletion`（30 日の猶予） | `deletion_jobs` の `workspace_delete` がシャードの行を `workspace_id` で消し、S3 のプレフィックスと検索の文書を消す |
+| `workspaces`（global） | `status = pending_deletion`（30 日の猶予。運用者が止めている間は進めない） | `deletion_jobs` の `workspace_delete` がシャードの行を `workspace_id` で消し、S3 のプレフィックスと検索の文書を消す |
 
 - ゴミ箱の根の子孫は行を書き換えない。祖先の鎖（自身と、間のブロックを含む）に `trashed_at` のあるブロックがあれば、ゴミ箱の中とみなす。
 - 外部キーの `ON DELETE CASCADE` は、ページの物理削除で子の表（`page_snapshots`、`discussions` など）を消すためだけに使う。論理削除では何も消さない。
@@ -358,6 +358,7 @@ erDiagram
 | `sessions` | G | セッション | 30 万 | 同上 | 同上 |
 | `verifications`、`two_factors`、`passkeys` | G | 確認のコード、MFA、パスキー | 小 | 同上 | 同上 |
 | `workspaces` | G | ワークスペースの一覧と所在 | 2 万 | 同上 | [ADR-0027](../decisions/0027-shard-router.md) |
+| `operator_stops` | G | 運用者の停止（1 件 1 行） | 少ない | 同上 | [security.md](security.md) の 7・8 節 |
 | `account_workspaces` | G | 所属の目録（`members` の写し） | 15 万 | 同上 | この文書（2026-09-28） |
 | `plans` | G | プランと権利 | 4 | 同上 | [permissions-and-sharing.md](permissions-and-sharing.md) の 2.3 節 |
 | `shard_map` | G | 論理シャード → 物理クラスタ | 480 | 同上 | [ADR-0027](../decisions/0027-shard-router.md) |
@@ -428,7 +429,7 @@ erDiagram
 | `recent_pages` | L | 最近開いたページ | 小 | 同上 | この文書（2026-09-28） |
 | `meta` | L | スキーマのバージョンなど | 数行 | 同上 | [editor.md](editor.md) の 10 節 |
 
-数：サーバーのテーブルは 78（`global` 21、シャード 56、`cluster_local` 1）、クライアントのテーブルは 8。ER 図は 12（全体 1、領域 11）。
+数：サーバーのテーブルは 79（`global` 22、シャード 56、`cluster_local` 1）、クライアントのテーブルは 8。ER 図は 12（全体 1、領域 11）。
 
 ## 4. 横断の不変条件
 

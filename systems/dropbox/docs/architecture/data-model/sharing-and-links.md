@@ -201,4 +201,4 @@ erDiagram
 
 - キー：PK `report_id`。索引：`(link_id)`、`(state, created_at) WHERE state IN ('open','triaging')` — 受付の待ち。`(node_id) WHERE state = 'suspended' OR decision = 'remove'` — 止めている通報。
 - RLS：なし。`abuse_ops` のロールだけ。`link` と `api` には、`node_link_stopped(node_id)`（止めている行があるかだけを返す関数）の実行だけを許す。判断は、この表の自分の行だけを変え、`shared_links` には書かない。
-- 保持：**L2・L3 の確認待ち**（消さない）。S1 の量：数千行。
+- 保持：**L2・L3 の確認待ち**（消さない）。期間が決まっても、止めている行（`state = 'suspended'`、`decision = 'remove'`）は、ノードがある間は消さない。消すと、止めたファイルのリンクが開く。S1 の量：数千行。

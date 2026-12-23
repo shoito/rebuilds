@@ -50,6 +50,7 @@ erDiagram
     uuid site_id FK "published_sites"
     text source "user_report auto_scan"
     text state "open reviewing actioned dismissed"
+    boolean stopping "公開を止めている"
   }
   rate_limit_overrides {
     uuid workspace_id PK "テナント"
@@ -198,7 +199,7 @@ erDiagram
 - 目的：公開サイトの通報と自動の検査の結果、確認の状態。
 - 正：[security.md](../security.md) の 8 節
 - 読み手：運用の道具が `sweeper` のロールで各シャードの未処理の行を集める。
-- 保持・削除：決着の 1 年後に消す（法務の確認待ちの L3 に従って見直す）。
+- 保持・削除：決着の 1 年後に消す（法務の確認待ちの L3 に従って見直す）。`stopping` の行は、ページがある間は消さない。消すと、止めたページが開く。
 - 規模（S1）：数万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -212,12 +213,13 @@ erDiagram
 | `reason` | text | NO | | `phishing` / `malware` / `spam` / `other` |
 | `score` | numeric | YES | | 自動の検査の点数 |
 | `state` | text | NO | `'open'` | `open` / `reviewing` / `actioned` / `dismissed` |
+| `stopping` | boolean | NO | `false` | この通報で公開を止めている。自動の検査が保留にした時と、運用者が取り下げを決めた時に真、公開を許すと決めた時に偽にする |
 | `reviewed_by` | text | YES | | 運用者 |
 | `created_at` | timestamptz | NO | `now()` | |
 | `resolved_at` | timestamptz | YES | | |
 
 - PK `(workspace_id, id)`。FK `(workspace_id, site_id)` → `published_sites`。
-- 索引 `(workspace_id, state, created_at)`、`(state, created_at) WHERE state IN ('open','reviewing')`（`sweeper` の例外）。
+- 索引 `(workspace_id, state, created_at)`、`(state, created_at) WHERE state IN ('open','reviewing')`（`sweeper` の例外）、`(workspace_id, page_id) WHERE stopping`（公開と閲覧の判定）。
 
 ## rate_limit_overrides
 

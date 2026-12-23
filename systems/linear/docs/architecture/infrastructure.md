@@ -292,9 +292,12 @@ ADR-0051。
 - 振り分け：Sync API・Gateway・Public API・Worker は、要求のワークスペースの ID から `workspace_directory` の写しでクラスタを引き、クラスタごとの接続のプールを使う。Writer・Relay はクラスタごとの設定で動く。
 - **ワークスペースの移動**（大口を専用のクラスタへ）：
   1. 移動先のクラスタへ、ワークスペースの行（全部の表）を `workspace_id` で絞ってコピーし、`sync_actions` の新しい行を追いかける（論理レプリケーションか、`sync_actions` の再生。方式は S2 の着手の前に別の ADR で決める）。
-  2. `workspace.status = moving` にし、Writer は `retry` を返す（書き込みを数秒止める。クライアントは outbox に貯める）。
+  2. `workspace.status = moving` にし、Writer は `retry` を返す（書き込みを数秒止める。クライアントは outbox に貯める）。始めるのは、`active` の時だけにする。削除の依頼が出ていれば移さない。`moving` の間に来た削除の依頼にも、`retry` を返す。
   3. 追いついたら `workspace_directory` を切り替え、Gateway にそのワークスペースの接続を `kick: server_shutdown` で逃がさせる。
   4. `sync_id` と `sync_actions` はそのまま移るので、**`sync_epoch` を上げない**（ADR-0013）。クライアントは `resume`・`catch_up` で続ける。
+
+  > 2026-12-24 の注記：前は、移動の間に来た削除の依頼を、どうするか決めていなかった。受けると、`status` と `deletion_requested_at` を結ぶ CHECK のために、移動を終えられない順番があった（使い捨てのモデルで確かめた）。
+
 - 検索は S2 で、大口のワークスペースを専用の索引へ移す（[search.md](search.md) の 3 節）。
 
 ### 10.2 S3：セルとリージョン

@@ -219,7 +219,7 @@ erDiagram
 - CHECK：`workspace_id = id`、`slug ~ '^[a-z0-9][a-z0-9-]{0,47}$'`、`region IN ('tokyo')`、`status IN (...)`、`status = 'pending_deletion'` と `deletion_requested_at IS NOT NULL` は同値。
 - 索引：主キー、`(lower(slug))` 一意（関数 `resolve_workspace_slug`。[data-model.md](../data-model.md) の 5 節）。
 - RLS：`workspace_id = current_setting('app.workspace_id')::uuid`。slug からの引きは関数だけ。
-- 書く主体：`slug`・`name`・`timezone` は DT-PERM-002。`status`・`region`・`deletion_requested_at` は Writer のシステムのトランザクション（削除・移動のジョブ）。
+- 書く主体：`slug`・`name`・`timezone` は DT-PERM-002。`status`・`region`・`deletion_requested_at` は Writer のシステムのトランザクション（削除・移動のジョブ）。`moving` は `active` からだけ始め、その間の削除の依頼には `retry` を返す（[infrastructure.md](../infrastructure.md) の 10.1 節）。
 - 削除：[security.md](../security.md) の 9.1 節の削除のジョブ（依頼から 30 日）。
 - S1 の規模：5,000 行。
 

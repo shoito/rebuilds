@@ -108,7 +108,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `slug` | `text` | — | 短い名前 |
 | `kind` | `text` | — | `customer`・`lab`・`staff`・`watch` |
-| `state` | `text` | — | `active`・`suspended`・`closed`。登録の判定（DT-ID-002 の 2 行目）が見る |
+| `state` | `text` | — | `active`・`suspended`・`closed`。登録の判定（DT-ID-002 の 2 行目）が見る。停止を外しても、`closed` は `active` に戻さない。止める理由が 2 つ以上になる操作を足す時は、理由ごとに行を持ち、この列は残っている理由から求める |
 | `detect_only_until` | `timestamptz` | 可 | 見つけるだけの期間の終わり（P3。初めは 14 日） |
 | `isolation_destinations` | `jsonb` | — | 隔離の時に残す宛先。5 つまで（[ADR-0008](../../decisions/0008-response-automation-and-blast-limits.md)） |
 | `ai_summary_enabled` | `boolean` | — | 既定は `false`。`legal.ai_summary_enabled` と両方が要る |

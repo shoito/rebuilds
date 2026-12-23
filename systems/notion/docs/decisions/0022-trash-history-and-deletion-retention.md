@@ -39,13 +39,15 @@ intent.md の「守るべき振る舞い」に、ページを削除しても決�
 - ページの履歴（スナップショット。[block-model.md](../architecture/block-model.md) の 8 節）は、毎日、消す時点のプランの日数を過ぎたバージョンを消す。プランを下げたら、次の実行で短い日数が効く。プランの区別を持つまで（MVP）は、block-model.md のとおり 30 日にする。
 - block-model.md の 9 節の「完全な削除」の Worker は、この ADR の「物理削除」の段階で動かす。利用者から見た完全な削除は取り消せないが、運用者は 30 日の間、所有者の依頼で戻せる。
 - Enterprise のゴミ箱の保持期間の変更は E10 で作る。
-- ワークスペースの削除は、30 日の猶予の後に `workspace_id` 単位で消す（Slack の ADR-0019 と同じ。本家の猶予は未検証）。
+- ワークスペースの削除は、30 日の猶予の後に `workspace_id` 単位で消す（Slack の ADR-0019 と同じ。本家の猶予は未検証）。所有者の依頼と、運用者の停止は別々に持つ。運用者が止めている間は、消去を始めない。
 - リーガルホールドは MVP に含めない。作るときは、Slack の ADR-0019 と同じく、ホールドが削除に優先する。
 - 1 は、誤操作を戻せず、intent.md の約束を満たせない。2 は「消した」と言えない。
 
 > 2026-09-27 の注記：Decision の「ゴミ箱へ入れたページは、検索の索引・通知・公開サイトから外す」のうち、検索の索引の扱いを次のとおり明確にする。ゴミ箱のページは索引から消さず、`in_trash: true` で残す。通常の検索には出さず、ゴミ箱の画面の検索からだけ出す。見られるのは `can_edit` 以上の人だけ（[search.md](../architecture/search.md) の 1・6.1 節、[security.md](../architecture/security.md) の 7 節）。索引の文書を消すのは物理削除のとき（tombstone、7 日後に削除）。Confirmation の「検索から消え」は「通常の検索から消え」と読む。
 
 > 2026-09-27 の注記：本家の値を確かめた（[Duplicate, delete, and restore content](https://www.notion.com/help/duplicate-delete-and-restore-content)、[Pricing](https://www.notion.com/pricing)、2026-09-27 に確認）。ゴミ箱 30 日、完全に削除した後の 30 日、履歴の Free 7 日・Plus 30 日・Business 90 日は一致する。Enterprise の履歴は、ヘルプでは任意の日数、料金の表では無制限。ワークスペースの削除は、本家では利用者向けの猶予がなくすぐ確定し、サポートが過去 30 日のバックアップから戻せる（[Delete a workspace](https://www.notion.com/help/delete-a-workspace)、2026-09-27 に確認）。本 ADR の 30 日の猶予は、本家より手厚い本システムの決定として残す（「本家の猶予は未検証」は解消）。
+
+> 2026-12-24 の注記：前は、ワークスペースの状態が 1 つの値だった。運用者が止めた後に所有者が削除を頼み、それを取り消すと、停止が解けた。依頼と停止を分けた（[data-model/global.md](../architecture/data-model/global.md) の `workspaces`。使い捨てのモデルで確かめた）。
 
 ## Consequences
 

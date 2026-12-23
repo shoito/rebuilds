@@ -204,7 +204,7 @@ Slack の ADR-0018 と同じ方式（操作と同じトランザクションで 
 | バックアップ | 35 日 | 期限で消える。削除の最終的な期限になる |
 
 - 本家の保持の値：ゴミ箱の 30 日、完全に削除した後の 30 日、履歴のプランごとの日数（[Duplicate, delete, and restore content](https://www.notion.com/help/duplicate-delete-and-restore-content)、[Pricing](https://www.notion.com/pricing)）。
-- **ワークスペースの削除**：所有者が再認証して依頼し、30 日の猶予の後に `workspace_id` 単位で消す（Slack の ADR-0019 と同じ）。本家は、ワークスペースの削除をすぐ確定させ、利用者向けの猶予を持たない。サポートが過去 30 日のバックアップから戻せる（[Delete a workspace](https://www.notion.com/help/delete-a-workspace)、[Workspace settings](https://www.notion.com/help/workspace-settings)、2026-09-27 に確認）。30 日の猶予は、本家より手厚い本システムの決定である。
+- **ワークスペースの削除**：所有者が再認証して依頼し、30 日の猶予の後に `workspace_id` 単位で消す（Slack の ADR-0019 と同じ）。本家は、ワークスペースの削除をすぐ確定させ、利用者向けの猶予を持たない。サポートが過去 30 日のバックアップから戻せる（[Delete a workspace](https://www.notion.com/help/delete-a-workspace)、[Workspace settings](https://www.notion.com/help/workspace-settings)、2026-09-27 に確認）。30 日の猶予は、本家より手厚い本システムの決定である。依頼と運用者の停止は別々に持つ。依頼を取り消しても、停止が残っていれば開かない。運用者が止めている間は、消去を始めない（[data-model/global.md](data-model/global.md) の `workspaces`）。
 - **アカウントの削除**：アカウントの個人情報を消し、各ワークスペースのメンバーを「削除されたユーザー」として匿名化する。共有したページはワークスペースのデータとして残る。プライベートの領域のページ（本人しか読めないもの）は、ゴミ箱に入れて通常の削除の段階に流す。アカウントの削除では、所有者に引き継ぐ経路は持たない（11 節）。この扱いと保持の期間は法務の確認待ち（[intent.md](../intent.md) の L1・L2）。メンバーの無効化では、E10 で、所有者が中身を読まずに別のメンバーへ移せる（[ADR-0033](../decisions/0033-transfer-private-pages-of-deactivated-members.md)）。
 - **削除の完了**：ページはゴミ箱から最長 30＋30＋35＝95 日で、バックアップを含めて消える。
 - 表 `deletion_jobs`：主キー `(workspace_id, id)`。列は `kind`（`page_purge`：物理削除 / `workspace_delete`：ワークスペースの削除 / `history_expire`：履歴の期限切れ）、`target_id`、`state`（`scheduled` / `running` / `done` / `failed`）、`scheduled_at`、`attempts`、`last_error`、`completed_at`。索引は `(workspace_id, state, scheduled_at)`。
@@ -220,13 +220,15 @@ Slack の ADR-0018 と同じ方式（操作と同じトランザクションで 
 | 通報 | すべての公開ページに「通報する」リンクを置く。通報は運用者の確認の列に入る |
 | 自動の検査 | 公開時と更新時に、外部リンクを URL の評判の API で確かめる。ログインの画面を装う文言・ブランドの名前とパスワードの入力の誘導を、ルールで点数付けする。点数が高ければ、公開を保留して確認に回す |
 | 新しいワークスペースの制限 | 作成から一定期間（例：7 日）は、公開できるページ数と、検索エンジンへの掲載を制限する |
-| 取り下げ | 運用者は公開を止められる（`publishing_suspended`）。止めた理由を監査ログに残し、所有者に通知する |
+| 取り下げ | 運用者は公開を止められる（`publishing_suspended`）。止めた理由を監査ログに残し、所有者に通知する。通報 1 件ごとに止め、1 件でも残っていれば止めたままにする |
 | 検索エンジン | 既定は `noindex`。濫用したワークスペースの掲載を止める |
 | レート制限 | ワークスペースの作成、招待、公開の操作。値は Slack の ADR-0029 を先例に決める |
 | 招待のスパム | ゲストの招待のメールに、送り主のワークスペースとメールアドレスを示す。1 日あたりの招待の上限 |
 
-- 表 `abuse_reports`：主キー `(workspace_id, id)`。列は `site_id`（`published_sites`）、`page_id`、`source`（`user_report` / `auto_scan`）、`reporter_email`（任意）、`reason`、`score`、`state`（`open` / `reviewing` / `actioned` / `dismissed`）、`reviewed_by`（運用者）、`created_at`、`resolved_at`。索引は `(workspace_id, state, created_at)`。運用者の確認の列は、運用の道具が各シャードのこの索引を引いてまとめる。
+- 表 `abuse_reports`：主キー `(workspace_id, id)`。列は `site_id`（`published_sites`）、`page_id`、`source`（`user_report` / `auto_scan`）、`reporter_email`（任意）、`reason`、`score`、`state`（`open` / `reviewing` / `actioned` / `dismissed`）、`stopping`（この通報で公開を止めている）、`reviewed_by`（運用者）、`created_at`、`resolved_at`。索引は `(workspace_id, state, created_at)` と、止めている通報の `(workspace_id, page_id)`。運用者の確認の列は、運用の道具が各シャードのこの索引を引いてまとめる。
 - 手順は runbook の `abuse-takedown`（E8）に書く。
+
+> 2026-12-24 の注記：前は、公開の行に停止の印を 1 つだけ持っていた。自動の検査と通報で 2 度止めたページが、片方の片付けで開いた。印は公開のたびに新しくなる行にあり、公開し直す時に前の行の印を見るかも決めていなかった（使い捨てのモデルで確かめた）。
 
 ## 9. AI エージェントと連携
 

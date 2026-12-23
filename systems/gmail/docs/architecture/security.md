@@ -171,9 +171,11 @@ flowchart TD
 | TRK | テナントの消去（解約の猶予の 30 日の後、個人のアカウントの消去の 7 日の後）。ただし保留・保全・`archived` のアカウントがある間は破棄しない | テナントのすべての blob・索引・列の暗号化が読めない。バックアップの中も読めない |
 
 - TRK の破棄は、`tenant_keys` の行の包んだ値を消し、Valkey と各台のキャッシュに失効を流す（1 時間以内に平文の写しが消える）。
-- 保留との関係：TRK の破棄の前に、`holds`・`preserved_messages`・`archived` の数を確かめ、1 つでもあれば `erasure_blocked` にして止める（[retention-and-ediscovery.md](retention-and-ediscovery.md) の 4.6 節）。
+- 保留との関係：TRK の破棄の前に、`holds`・`preserved_messages`・`archived` の数を確かめ、1 つでもあれば `erasure_blocked` にして止める（[retention-and-ediscovery.md](retention-and-ediscovery.md) の 4.6 節）。止めたテナントは毎日数え直し、1 つもなくなったら破棄する。
 - Aurora のバックアップ（35 日）には包んだ鍵が残るが、TRK を破棄すれば読めない。個々の blob の鍵の破棄は、バックアップの保持の 35 日の間は完全でない（[ADR-0030](../decisions/0030-blob-format-v1-and-envelope-keys.md) の Consequences）。期限の約束は**法務の確認待ち**（L6）。
 - 共有の blob（同じ配送の他のテナントの受け手）は、他のテナントの包んだ鍵が残るので読める。受け手は正しく受け取っているので漏れではない（[ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)）。
+
+> 2026-12-24 の注記：前は、期限の作業が `closing` のテナントだけを探した。保留で一度止まると、案件を閉じても、だれも見つけない。解約したのに消えないままになった（使い捨てのモデルで確かめた）。
 
 ### 5.4 鍵を扱う部品の守り
 
