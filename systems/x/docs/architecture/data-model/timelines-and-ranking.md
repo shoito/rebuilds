@@ -56,7 +56,7 @@ erDiagram
 | `tl:{viewer_id}` | `following`（閲覧者の `active` のフォロー先）× `posts (author_id, id DESC)` の直近 7 日・800 件 |
 | `ar:{author_id}` | `posts (author_id, id DESC)` の直近 7 日・200 件 |
 | `pl:{viewer_id}` | `following` × `user_counters.followers >= 1000` |
-| `fanout:pull_any` | `users.fanout_mode = 'pull'`（値は無限大）と、`fanout_mode_log` の `until > now()` の行 |
+| `fanout:pull_any` | `users.fanout_mode = 'pull'`（値は無限大）と、`fanout_mode_log` の `until > now()` の行。writer から読み、最後に印の要素 `0` を入れる |
 | `cv:{post_id}` | `posts (in_reply_to_post_id, id)` と `post_counters` |
 | `rk:{viewer_id}:{request_id}` | 作り直さない（切れたら新しい要求として並べる） |
 | 特徴（`pf:`・`af:`・`va:`・`vf:`・`ae:`・`th:`・`tp:`・`pop:jp`） | 出来事の流れとデータレイクから作る。失ったら空から溜め直す |
@@ -79,8 +79,8 @@ erDiagram
 - キー：PK `id`。FK `author_id` → `users`。
 - 索引：`(until) WHERE until IS NOT NULL` — `fanout:pull_any` の作り直し。`(author_id, changed_at DESC)` — 調査。
 - CHECK：`from_mode IN ('push','pull')`、`to_mode IN ('push','pull')`、`reason IN ('threshold','burst','manual')`。
-- 書く：`threshold` は Graph の数の消費者（`users.fanout_mode` と同じトランザクション）、`burst` は `fanout-router`。`burst` は `users.fanout_mode` を変えない。
-- 保持：1 年（この文書で決めた。閾値の見直しの材料）。S1 の量：月 数千行。
+- 書く：`threshold` は Graph の数の消費者（`users.fanout_mode` と同じトランザクション）、`burst` は `fanout-router`（プッシュしない投稿のたびに、`fanout:pull_any` より先に 1 行。期限を延ばすため、同じ作者でも省かない）。`burst` は `users.fanout_mode` を変えない。
+- 保持：1 年（この文書で決めた。閾値の見直しの材料）。S1 の量：`threshold` は月 数千行。`burst` は、瞬間のピーク（投稿 3,000 件/秒）の間だけ毎秒 約 30 行（大きな作者の投稿を 1% と見た初期見積もり）。
 
 ### 3.2 `ranking_feedback`
 

@@ -255,14 +255,14 @@ stateDiagram-v2
 | `deactivated` | ログインすると戻すかを聞く | プロフィールと投稿を隠す。数（フォロワーなど）からも外す | 全部を取り消す |
 | `deleted` | なし | 隠す。行は墓石（tombstone）で残し、中身は消す | なし |
 
-- **鍵アカウント** は状態ではなく、`users.protected` の印である。切り替えは Accounts が outbox（`accounts.protected_changed`）に書き、閲覧者の集合の写しを無効にする。切り替えの直後から、承認のない人には `visible()` が `hide` を返す（[follow-graph.md](follow-graph.md)、[quality.md](../quality.md) の 2.2.1 節）。
-- 状態の遷移は Accounts のサービスだけが書く。`users.state` の更新と outbox（`accounts.state_changed`）を同じトランザクションで書き、写し・検索・通知・カウンターは出来事で後始末する。`visible()` は `PostState` の作者の状態を見るので、後始末の前でも隠れる（NFR-009）。
+- **鍵アカウント** は状態ではなく、`users.protected` の印である。切り替えは Accounts が outbox（`accounts.protected_changed`）に書き、確定の直後に作者の状態の写し（`as:`）を書く。フォロワーの集合の写し（`vp:`）には触れない。承認済みのフォロワーには、隠す前の確かめで見える（[follow-graph.md](follow-graph.md) の 6 節）。切り替えの直後から、承認のない人には `visible()` が `hide` を返す（[follow-graph.md](follow-graph.md)、[quality.md](../quality.md) の 2.2.1 節）。
+- 状態の遷移は Accounts のサービスだけが書く。`users.state` の更新と outbox（`accounts.state_changed`）を同じトランザクションで書き、検索・通知・カウンターは出来事で後始末する。ホームの写しからは除かない（戻した時に埋め直す人がいない。[timeline-fanout.md](timeline-fanout.md) の 8 節）。`visible()` は `PostState` の作者の状態を見るので、後始末の前でも隠れる（NFR-009）。
 - T&S の措置（`suspended`）は、`moderation_actions` に根拠を書いてから、Accounts の内部の API を呼んで状態を変える（[trust-and-safety.md](trust-and-safety.md)）。
 
 ### 8.2 停止と削除
 
 - 停止（`deactivated`）：本人が重い操作の確かめ（5.4 節）の後に行う。アプリの中に入口を置く（App Store 5.1.1(v)）。
-- 猶予：**30 日**（`policy.deactivation_grace_days`）。中にログインし、戻すを選ぶと `active` に戻る。戻した時、写しと検索の索引は出来事で戻す。
+- 猶予：**30 日**（`policy.deactivation_grace_days`）。中にログインし、戻すを選ぶと `active` に戻る。戻した時、検索の索引は出来事で戻す。ホームの写しは残っているので、そのまま出る。
 - 30 日の満了で、Accounts のジョブが `deleted` に変え、削除の流れ（[security.md](security.md) の 7.2 節）を始める。
 - 法的な保全（開示・捜査の保全の要請）がかかっているアカウントは、猶予の満了でも中身を消さない（`legal_holds`。[security.md](security.md) の 7.3 節）。本人の画面上は削除済みとして扱う。
 - 凍結の最中に本人が停止しても、凍結の記録は保つ（措置の回避に使わせない）。

@@ -25,14 +25,18 @@ date: 2026-10-04
 1 を採用する。詳細は [timeline-fanout.md](../architecture/timeline-fanout.md) の 5 節。
 
 - `ar:` はフォロワーの数に関わらず全作者に持つ（直近 7 日・200 件）。S1 の想定で、7 日に投稿した作者 100 万人 × 平均 10 件 × 32 バイト ≒ 320 MB。ADR-0003 の「フォロワーの多い作者」から広げる。
-- 振り分け役は、`ar:` への挿入を済ませてから、プッシュの最初のページの仕事を作る。
+- 振り分け役は、`ar:` への挿入を済ませてから、プッシュの最初のページの仕事を作る。新しい投稿を `ar:` に入れるのは振り分け役だけで、別の消費者に分けない。
 - 待ち行列は `fanout-small`（フォロワー 1,000 人未満）と `fanout-large`（1,000 人以上、閾値未満）。Worker は `fanout-small` を先に取り、`fanout-large` にも 4 回に 1 回は取りに行く。
-- `fanout-large` の最も古い仕事が 10 秒を超えたら `burst` に入り、`T_burst = max(2,000, T / 2)` 以上の作者の新しい投稿をプッシュせず、`fanout:pull_any` に「今から 7 日」で入れる。最も古い仕事が 3 秒を下回って 5 分続いたら抜ける。
+- `fanout-large` の最も古い仕事が 10 秒を超えたら `burst` に入り、`T_burst = max(2,000, T / 2)` 以上の作者の新しい投稿をプッシュせず、`fanout_mode_log` に記録してから、`fanout:pull_any` に「今から 7 日」で入れる。最も古い仕事が 3 秒を下回って 5 分続いたら抜ける。
 - プル → プッシュの通常の切り替えでも、作者を `fanout:pull_any` に 7 日残す。
+- プッシュしない投稿のたびに、作者を `fanout:pull_any` に書く。今プルの作者は無限大、`burst` で回しただけの作者は「今から 7 日」。
+- `fanout:pull_any` は、全部入れ終えた印（要素 `0`）を持つ。印がなければ、Timeline のタスクは手元の写しを使い続け、Aurora の writer から作り直す。
 - 読み出しは、閲覧者の `pl:`（フォロワー 1,000 人以上のフォロー先）と `fanout:pull_any` の交わりの `ar:` を合わせる。`fanout:pull_any` は Timeline のタスクの手元に持ち、1 秒ごとに読み直す。
 - 値は `ops.fanout.*`（AGENTS.md）。`burst` の出入りは `fanout_mode_log` に記録する。
 - 2 を採らない理由：大きな作者のページで小さな作者の投稿が待ち、NFR-002 の p99 30 秒を外す。
 - 3 を採らない理由：ピークの後に、溜めた分の書き込みがもう一度来る。`ar:` の 7 日の合わせで足りる。
+
+> 2026-12-24 の注記：3 つを改めた。(1) `ar:` を誰が書くかを明記した。[ADR-0055](0055-kinesis-consumers-and-valkey-clusters.md) と [infrastructure.md](../architecture/infrastructure.md) は別の消費者（`author-recent`）が書くとしていて、プッシュが `ar:` より先に済む順番があった。(2) `fanout:pull_any` には「必要なら足す」だけだったので、期限が古いまま切れ、プルに回した投稿が全員のホームから消えた。(3) `fanout:pull_any` を失うと、空のリストとして読まれ、プルの作者の投稿が全部消えた。
 
 ## Consequences
 

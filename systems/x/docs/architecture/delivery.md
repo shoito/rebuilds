@@ -17,7 +17,7 @@ CI/CD（この題材に固有の関門：見える範囲の漏れの経路、fan
 | --- | --- | --- |
 | 見える範囲 | `packages/visibility`、読み出しの経路（`services/timeline`、`services/search-api`、`services/app-api`、`services/public-api`、`services/notification*`） | 漏れの経路の表の全行の結合テスト、`visible()` の決定表と性質の完全版 |
 | ID | `packages/tid` | 生成器の性質の完全版 |
-| タイムライン | `services/timeline`、`services/fanout-*`、`services/author-recent` | fan-out の性質の完全版（夜間と同じ） |
+| タイムライン | `services/timeline`、`services/fanout-*`、`services/timeline-maint` | fan-out の性質の完全版（夜間と同じ） |
 | 出来事の消費者 | `packages/stream-consumer`、`services/*` の消費者 | 出来事の再生 |
 | ランキング | `packages/ranking`、`services/ranking`、重みの設定 | オフラインの評価と前のバージョンとの比較（8 節） |
 | 文字数 | `packages/text` | クライアントとサーバーの例の集まり |

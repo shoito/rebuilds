@@ -115,7 +115,7 @@ sequenceDiagram
 ### 4.2 鍵と冪等性
 
 - `engagement` の流れの分ける鍵は `"{post_id}:{sub}"`、`sub = user_id mod 8`（返信・引用は返信した人・引用した人の ID、ブックマークは本人の ID の下 3 ビット）。[ADR-0005](../decisions/0005-event-log-and-outbox.md) の「投稿の ID」を細かくしたもの。1 つの投稿の出来事は最大 8 つのシャードに分かれる。
-- `pc:{post_id}` はハッシュで、数の欄と、`sub` ごとの最後に当てた Kinesis の連番（`l0`〜`l7`）とシャードの ID（`s0`〜`s7`）、最後の更新の時刻（`t`）を持つ。
+- `pc:{post_id}` はハッシュで、数の欄と、`sub` ごとの最後に当てた Kinesis の連番（`l0`〜`l7`）とシャードの ID（`s0`〜`s7`。リージョンつき。[infrastructure.md](infrastructure.md) の 6.4 節）、最後の更新の時刻（`t`）を持つ。
 - Function `cnt_apply(key, sub, shard_id, seq, deltas)`：`shard_id` が `s{sub}` と同じで `seq ≤ l{sub}` なら何もしない。それ以外は数を足し、`l{sub}`・`s{sub}`・`t` を書く。
   - シャードが違うときに受けるのは、シャードの分割・併合の後、親のシャードを読み終えてから子を読む（KCL の順）ことに頼る。同じ分ける鍵の連番が子のシャードで親より大きくなるかは、AWS の文書で保証の書き方を確かめていない（**未検証**）。
 - 消費者の再起動・持ち主の交代で同じ出来事を読み直しても、`seq` の比較で 2 回足さない。

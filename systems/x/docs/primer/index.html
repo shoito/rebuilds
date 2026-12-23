@@ -448,13 +448,13 @@
     <ul>
       <li data-frag><strong>なぜ 64 ビットか</strong>：ホームの写しは 1 項目に ID を 3 つ持ちます。UUIDv7（128 ビット）だと写しの記憶が倍になります。</li>
       <li data-frag><strong>調整なしで振れる</strong>：生成器の番号さえ重ならなければ、DB の連番を通さずに各サーバーで振れます。番号は DB で貸し出し、東京は 0〜511、大阪は 512〜1023 です。</li>
-      <li data-frag><strong>おおむね</strong>時刻の順（<a class="t" href="#g-ksorted">k-sorted</a>）：生成器の時計のずれの分、後で振った ID が小さいことがあります。新着の読み出しは 10 秒ぶん重ねて読みます。</li>
+      <li data-frag><strong>おおむね</strong>時刻の順（<a class="t" href="#g-ksorted">k-sorted</a>）：生成器の時計のずれの分、後で振った ID が小さいことがあります。新着の読み出しは、少し前まで戻して重ねて読みます。戻す幅は、ホームが 5 分（配り終わるまでの遅れも含む）、ほかの一覧が 10 秒です。</li>
       <li data-frag><strong>時計が戻ったら振らない</strong>：5ms までは待ち、それ以上は失敗させます。</li>
     </ul>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="ID の大きさの軸の上に投稿が並ぶ。前回の読み出しの最後が since_id。時計のずれで、since_id より少し小さい ID の投稿が後から確定する。since_id より後だけを読むと取りこぼす。10 秒ぶん戻して読めば拾え、重なった分はクライアントが捨てる">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="ID の大きさの軸の上に投稿が並ぶ。前回の読み出しの最後が since_id。時計のずれで、since_id より少し小さい ID の投稿が後から確定する。since_id より後だけを読むと取りこぼす。少し前まで戻して読めば拾え、重なった分はクライアントが捨てる">
         <rect x="420" y="78" width="160" height="66" rx="6" class="v-zone"/>
-        <text x="500" y="70" class="v-mid v-small">10 秒ぶん重ねる</text>
+        <text x="500" y="70" class="v-mid v-small">戻して重ねる</text>
         <path d="M40,110 H770" class="v-line" marker-end="url(#v-arrow)"/>
         <circle cx="120" cy="110" r="7" class="v-dot"/>
         <circle cx="200" cy="110" r="7" class="v-dot"/>
@@ -467,7 +467,7 @@
         <text x="580" y="46" class="v-mid v-small">since_id（前回の最後）</text>
         <text x="770" y="138" class="v-end v-small">ID の大きさ →</text>
         <text x="40" y="194" class="v-ng">since_id より後だけ読む → 遅れて確定した投稿を取りこぼす</text>
-        <text x="40" y="222" class="v-ok v-strong">10 秒ぶん戻して読む → 拾える。重なった分は ID で捨てる</text>
+        <text x="40" y="222" class="v-ok v-strong">少し前まで戻して読む → 拾える。重なった分は ID で捨てる</text>
       </svg>
       <figcaption>ID は「おおむね」時刻の順。ずれの幅だけ重ねて読み、重複を捨てれば取りこぼさない</figcaption>
     </figure>

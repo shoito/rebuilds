@@ -90,11 +90,11 @@ flowchart LR
     a["Post：確定<br/>committed_at"]
     b["Relay：Kinesis へ<br/>sent_at"]
     c["fanout-router：受信<br/>received_at"]
+    e["fanout-router：<br/>ar: に入れた<br/>inserted_at"]
     d["fanout-worker：<br/>写しに書いた<br/>written_at"]
-    e["author-recent：<br/>ar: に入れた<br/>inserted_at"]
     f["フォロワーの<br/>読み出し"]
-    a --> b --> c --> d --> f
-    c -.->|"プルの作者"| e --> f
+    a --> b --> c --> e --> d --> f
+    e -.->|"プルの作者"| f
 ```
 
 | メトリクス | 区間 | 次元 |
@@ -160,7 +160,7 @@ runbooks の 1 節の SLI を、どこで、どう数えるか。値は runbooks
 | `timeline.rebuild_rate`、`timeline.rebuild_inflight`、Aurora reader の CPU | `timeline-rebuild-storm.md` |
 | `counter.reconcile.diff_before`・`diff_after` | `counter-drift.md` |
 | `tid.pk_conflict`、`tid.clock_backward_fail` | `tid-collision.md` |
-| `valkey.memory_ratio{cluster}`、`valkey.evictions{cluster}` | `valkey-cluster-loss.md`（[infrastructure.md](infrastructure.md) の 18 節） |
+| `valkey.memory_ratio{cluster}`、`valkey.evictions{cluster}`、`valkey.primary_check_age{cluster}`（primary の確かめの古さ。1 分で呼び出し）、`timeline.replay_oldest_age`（読み直しの仕事の年齢） | `valkey-cluster-loss.md`（[infrastructure.md](infrastructure.md) の 18 節） |
 
 ## 7. 見える範囲の抜き取りの監査
 

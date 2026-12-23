@@ -33,13 +33,15 @@ date: 2026-10-04
 
 - ベースは `https://api.<brand>.<domain>/v1/`。OpenAPI 3.1 をコードから生成し、TypeScript の SDK を作る。
 - ID は 10 進の文字列。応答は `data`・`includes`・`meta`・`errors`。エラーは RFC 9457。書き込みは `Idempotency-Key` を受ける。
-- 一覧は `since_id`・`until_id`・`max_results`（既定 20、最大 100）と、HMAC で署名した不透明な `next_token`（24 時間）。`since_id` は 10 秒ぶん戻した位置から返し、クライアントが ID で重複を落とすことを文書に書く。
+- 一覧は `since_id`・`until_id`・`max_results`（既定 20、最大 100）と、HMAC で署名した不透明な `next_token`（24 時間）。`since_id` は窓（フォロー中のタイムラインは 5 分、他の一覧は 10 秒）のぶん戻した位置から返し、クライアントが ID で重複を落とすことを文書に書く。
 - 同じバージョンの中では足すだけ。壊す変更は `/v2/` にし、古いバージョンは 12 か月の告知（`Deprecation`・`Sunset`）の後に止める。
 - 見えない投稿は `not_found` と同じ形で返す。アプリのトークンの閲覧者は「ログインしていない人」。おすすめは公開 API に出さない。
 - トークンは `<brand>_oat_`・`<brand>_ort_`・`<brand>_app_`・`<brand>_ocs_` の接頭辞、base62 の乱数 32 文字、チェックサム 6 文字。SHA-256 で保存する。アクセストークン 2 時間、リフレッシュトークンは入れ替えと再使用の検出。
 - 2 を採らない理由：問い合わせの形が自由で、レート制限と計量の単位（返した投稿の件数）を決めにくい。画面の API とも形が分かれる。
 - 3 を採らない理由：本家の SDK との互換は目標にしない（[intent.md](../intent.md) の Non-goals）。名前の規則にも反する。
 - b を採らない理由：署名の方式が古く、PKCE で足りる。
+
+> 2026-12-24 の注記：`since_id` の窓を、フォロー中のタイムラインだけ 5 分にした。前はどの一覧も 10 秒で、配りが 10 秒より遅れた投稿は `since_id` の手前に入り、二度と返らなかった（[timeline-fanout.md](../architecture/timeline-fanout.md) の 6.3 節）。
 
 ## Consequences
 

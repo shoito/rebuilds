@@ -75,7 +75,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | DR の判断 | [disaster-recovery.md](disaster-recovery.md) | 作成済み | `dr-failover-workflow`、`dr-drill` |
 | fan-out の遅れ（合成監視の p99、SQS の最古のメッセージ、`burst` の長さ。page） | `fanout-backlog.md`（閾値を一時に下げる、Worker を増やす、DLQ の再投入） | 計画 | `fanout-worker`、`fanout-synthetic-monitor` |
 | 写しの作り直しの殺到（作り直しの率、`partial` の割合、Aurora の reader の負荷。page） | `timeline-rebuild-storm.md` | 計画 | `timeline-rebuild` |
-| Valkey のノード・クラスタの喪失 | `valkey-cluster-loss.md`（クラスタごとの影響と戻し方）、`author-recent-rebuild.md`（`ar:` の読み直し） | 計画 | `valkey-clusters`、`author-recent-cache` |
+| Valkey のノード・クラスタの喪失、primary の確かめの停止（1 分。page） | `valkey-cluster-loss.md`（クラスタごとの影響と戻し方）、`author-recent-rebuild.md`（喪失と昇格の後の、直近 5 分の読み直し） | 計画 | `valkey-clusters`、`author-recent-cache` |
 | 読み出しの抜け（`timeline.freshness_miss` の `unknown`。ticket） | `freshness-miss.md` | 計画 | `freshness-metrics` |
 | 見える範囲の監査の `hide_unexplained`（page、SEV1 の候補） | `visibility-leak.md` | 計画 | `visibility-audit` |
 | 閲覧者の集合の修復の遅れ（30 秒。page） | `viewer-sets-repair-lag.md`（劣化の運転への切り替え） | 計画 | `viewer-sets-cache` |

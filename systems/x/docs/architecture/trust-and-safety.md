@@ -106,12 +106,12 @@ sequenceDiagram
     T->>DB: commit
     T->>VK: ps_put / as_put new state
     T-->>M: applied
-    K->>C: timeline cleanup, search, media takedown, notification, counters
+    K->>C: ps/as repair, search, media takedown, notification, counters
 ```
 
 - **記録してから効かせる。** 措置の行と、投稿・アカウントの要約の更新と、outbox は同じトランザクションで書く。行のない要約の変更を作らない（[ADR-0038](../decisions/0038-moderation-action-model.md)）。
 - 確定の直後に `ps:`・`as:` の写しを新しいバージョンで書く（[ADR-0009](../decisions/0009-post-state-tombstones-and-state-cache.md)）。読み出しの `visible()` はここで効く。
-- 消費者（タイムラインの後始末、検索の索引、メディアの配信の停止、通知、カウンター、トレンドの除外）は、`moderation` の流れから冪等に処理する。60 秒の目標（NFR-009）は、写しの更新（数秒）とメディアの拒否の一覧（[media.md](media.md) の 8.4 節）で守り、他の消費者の遅れは後始末として扱う。
+- 消費者（状態の写しの補い、検索の索引、メディアの配信の停止、通知、カウンター、トレンドの除外）は、`moderation` の流れから冪等に処理する。60 秒の目標（NFR-009）は、写しの更新（数秒）とメディアの拒否の一覧（[media.md](media.md) の 8.4 節）で守り、他の消費者の遅れは後始末として扱う。ホームの写しからは除かない。措置の取り消しで戻るため（[timeline-fanout.md](timeline-fanout.md) の 8.1 節）。
 - 投稿の要約は、その投稿に効いている措置の行を全部畳み込んで計算し直す（一番新しい行だけを見ない）。同じ投稿に `label` と `geo_withhold` が同時にありうるため。
 
 ### 5.2 状態
@@ -346,7 +346,7 @@ flowchart TB
 
 | 事象 | 影響 | 扱い |
 | --- | --- | --- |
-| `moderation` の流れの遅れ | 検索・タイムラインの後始末・通知が遅れる | 見える範囲は `ps:`・`as:` の写しと `visible()` で先に効く。メディアは拒否の一覧で効く。60 秒の合成監視で検知（`takedown-propagation.md`） |
+| `moderation` の流れの遅れ | 検索・状態の写しの補い・通知が遅れる | 見える範囲は `ps:`・`as:` の写しと `visible()` で先に効く。メディアは拒否の一覧で効く。60 秒の合成監視で検知（`takedown-propagation.md`） |
 | 写しの書き込みの失敗 | 措置が読み出しに効くのが遅れる | 消費者が補い、写しの寿命（45 秒）で正本に戻る（[ADR-0009](../decisions/0009-post-state-tombstones-and-state-cache.md)） |
 | 作業の画面の停止 | 判断ができない | P0 は当番が緊急の手順（API を直接使う管理の道具、2 人の承認つき）で措置する。期限の監視は画面と別のジョブで動く |
 | 期限の監視のジョブの停止 | 警告が出ない | ジョブの心拍をアラートにする。合成の案件（期限の近い試験の案件）で毎日確かめる |

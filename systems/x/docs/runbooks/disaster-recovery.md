@@ -19,9 +19,9 @@
 
 ## 影響
 
-- A：数十秒、投稿・フォロー・DM の書き込みが失敗する。クライアントは同じ `client_request_id`・`client_msg_id` で再送する。確定を失わない。`vk-timeline` のレプリカの昇格の間、読み出しは作り直しに回る。
+- A：数十秒、投稿・フォロー・DM の書き込みが失敗する。クライアントは同じ `client_request_id`・`client_msg_id` で再送する。確定を失わない。`vk-timeline` のレプリカの昇格の間、読み出しは作り直しに回る。昇格したレプリカに最後の書き込みがないことがあり、直近 5 分の出来事をもう一度処理して埋める。
 - B：切り替えまで（目標 1 時間以内）、全部の読み書きが止まる。切り替えの後は次のとおり。
-  - 複製の遅延ぶん（RPO 1 分以内）の確定を失う。「確定」を返した投稿が消えうる。
+  - 複製の遅延ぶん（RPO 1 分以内）の確定を失う。「確定」を返した投稿が消えうる。同じ範囲の削除・ブロック・措置も失い、消した投稿がまた見える。
   - 送ったが東京の Kinesis で消費されなかった出来事は、送った outbox の行（1 時間残す）から送り直す。消費者は冪等なので重複はよい。
   - 閲覧の出来事と SQS の仕事は失う。fan-out の仕事は送り直した出来事から作り直される。
   - Valkey の写しは空から作り直す。最初の読み出しが遅く、ホームが短い（`partial`）利用者がいる。
@@ -46,6 +46,7 @@
 2. Aurora が別の AZ へ自動でフェイルオーバーしたことを確かめる。5 分たっても writer がなければ、手でフェイルオーバーする。
 3. `tid` の生成器の貸し出しが延ばせずに、投稿が `503 id_unavailable` になっていないかを見る（[posts-and-ids.md](../architecture/posts-and-ids.md) の 8.3 節）。writer が戻れば自動で回復する。
 4. Valkey のレプリカの昇格を確かめる。`timeline.rebuild_rate` が上限に張り付くなら、`timeline-rebuild-storm.md` に従う。
+   - 昇格の後に、読み直しの仕事が SQS の `timeline-replay-posts`・`timeline-replay-graph` に入り、なくなったことを確かめる。`valkey.primary_check_age` が 1 分を超えていたら、確かめが止まった時刻から今までの仕事を手で置く（[infrastructure.md](../architecture/infrastructure.md) の 7.2 節）。
 5. Gateway の再接続が残る 2 AZ に散って戻るか（0〜30 秒の乱数の待ち）を見る。
 6. AZ が回復したら、台数を平常に戻す。
 
@@ -58,13 +59,14 @@
 3. 失った範囲を記録する（「確認」の 4）。
 4. 「DR：大阪を有効化」のワークフローを大阪で起動する。ワークフローは次を順に行う。止まったら、止まった段から手で続ける。
    1. 大阪の Aurora を昇格する（`failover --allow-data-loss`）。
-   2. 大阪のサービスを広げる。Post・DM・Accounts・Media のタスクが **512〜1023 の番号だけ** を借りたことを `tid_generator_leases` で確かめる。
-   3. **フォロワーの多い作者の `ar:` を先に作る。** フォロワー 1,000 人以上の作者と `fanout:pull_any` の作者の `ar:` を、Aurora の `(author_id, id DESC)` から 7 日ぶん作る。東京の Kinesis は読めないので、流れの読み直しは使わない（[ADR-0016](../decisions/0016-timeline-rebuild-single-flight.md) の注記）。作らずに入口を開くと、フォロワーの多い作者の投稿がホームから消える。
-   4. 大阪の Relay が、切り替えの時刻の 15 分前から後に送った outbox の行を送り直す。
-   5. 作り直しの上限 `ops.timeline.rebuild_rate` を先に下げる（殺到を Aurora の reader で受けるため。reader を 6 台に広げる）。
-   6. 入口を大阪へ向ける（CloudFront のオリジン、Route 53）。
-   7. 書き込みを開く（`ops.writes_enabled = true`）。
-   8. 検索の索引を、最新のスナップショットから戻し、戻した時刻から後の出来事を読み直す。
+   2. **大阪の Valkey の 4 つのクラスタを空にし、消費者の読み始めを昇格の時刻にする。** 前の切り替えや待機の確かめの写しが残っていると、今の写しとして読まれる。
+   3. 大阪のサービスを広げる。Post・DM・Accounts・Media のタスクが **512〜1023 の番号だけ** を借りたことを `tid_generator_leases` で確かめる。
+   4. **`fanout:pull_any` を作り、その後でフォロワーの多い作者の `ar:` を先に作る。** 一覧は `users.fanout_mode` と `fanout_mode_log` から作る。`ar:` は、フォロワー 1,000 人以上の作者と一覧の作者について、Aurora の `(author_id, id DESC)` から 7 日ぶん作る。東京の Kinesis は読めないので、流れの読み直しは使わない（[ADR-0016](../decisions/0016-timeline-rebuild-single-flight.md) の注記）。一覧がないまま入口を開くと、フォロワーの多い作者の投稿がホームから消える。
+   5. 大阪の Relay が、切り替えの時刻の 15 分前から後に送った outbox の行を送り直す。
+   6. 作り直しの上限 `ops.timeline.rebuild_rate` を先に下げる（殺到を Aurora の reader で受けるため。reader を 6 台に広げる）。
+   7. 入口を大阪へ向ける（CloudFront のオリジン、Route 53）。
+   8. 書き込みを開く（`ops.writes_enabled = true`）。
+   9. 検索の索引を、失った範囲（「確認」の 4）より前に作ったスナップショットから戻し、その時刻より後に作られた投稿と、変わった投稿・作者を Aurora から作り直す（[infrastructure.md](../architecture/infrastructure.md) の 7.5 節）。最新のものが失った範囲にかかるときは、1 つ前を使う。
 5. 戻ったことを確かめる。
    - 大阪の合成監視（fan-out の遅延、削除の反映、見える範囲）が通る。
    - 読み出しの p99 が作り直しの目標（2 秒）に戻る。`partial` の割合が下がる。
@@ -80,7 +82,11 @@
 ### 東京へ戻す
 
 1. 東京の回復の後、Aurora が東京を二次として加え直したことを確かめる。
-2. 別の計画作業として、switchover（RPO 0）で東京へ戻す。事前に東京のタスクを広げ、`ar:` を B の 4 の 3 と同じ方法で作ってから入口を戻す。
+2. 別の計画作業として、switchover（RPO 0）で東京へ戻す。東京のタスクは先に広げておく（[infrastructure.md](../architecture/infrastructure.md) の 7.6 節）。
+   1. 大阪の書き込みを止める（`ops.writes_enabled = false`）。
+   2. switchover する。
+   3. **東京の Valkey の 4 つのクラスタを空にし、消費者の読み始めを switchover の時刻にする。** 東京の写しと流れは、障害の間も残っていることがある。空にせずに開くと、大阪にいた間の投稿が抜ける。
+   4. 残りは、B の 4 の 4〜9 と同じ順で、東京で行う。
 3. 東京のタスクが 0〜511 の番号を借り直したことを確かめる。大阪で振った ID はそのまま残る。
 
 ## エスカレーション

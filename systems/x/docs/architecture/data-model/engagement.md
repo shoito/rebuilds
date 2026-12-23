@@ -166,7 +166,7 @@ erDiagram
 | `post_id` | `bigint` | NOT NULL | — | |
 | `likes`・`reposts`・`replies`・`quotes`・`bookmarks` | `bigint` | NOT NULL | `0` | 写しの絶対の値 |
 | `views` | `bigint` | NOT NULL | `0` | 閲覧の概算。`GREATEST` で書く（減らない） |
-| `lsn` | `jsonb` | NOT NULL | `'{}'` | `sub`（0〜7）ごとの最後に当てた Kinesis の連番とシャードの ID：`{"l":["…"×8],"s":["…"×8]}` |
+| `lsn` | `jsonb` | NOT NULL | `'{}'` | `sub`（0〜7）ごとの最後に当てた Kinesis の連番と、リージョンつきのシャードの ID：`{"l":["…"×8],"s":["…"×8]}` |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `post_id`。`post_id` は論理の参照（投稿の `purged` の後も数を残す）。
