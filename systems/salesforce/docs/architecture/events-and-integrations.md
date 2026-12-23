@@ -111,7 +111,7 @@ sequenceDiagram
 - **`replay_id` は、組織の中で確定の順に単調に増える。** 論理シャードごとに書き手は 1 つで、組織は 1 つの論理シャードに属するため（[ADR-0010](../decisions/0010-record-tables-partitioning-and-pivots.md)）。形は `commit_ms`（48 ビット）｜シャードの中の連番（16 ビット）の 16 進 16 文字。Auth0 の再構築のログの `log_id` と同じ考え方（[auth0 の ADR-0042](../../../auth0/docs/decisions/0042-log-event-model-and-type-codes.md)）。
 - **レコードごとの順序が守られる理由**：同じレコードの 2 つの保存は、行ロック（手順 1 の `FOR UPDATE`）で順番になる。後の保存の outbox の行は、前の保存の確定の後に入れられるので、`id` が大きく、Relay が前の行と同じか後の読みで見る。Relay は `id` の順に送るので、後の変更が前の変更より小さい `replay_id` を持つことはない。`record_version`（`row_version`）でも確かめられる。
 - **トランザクションの境目**：同じ `tx_key` のイベントは、`tx_seq` の順に並び、連続した `replay_id` を持つ（Relay は 1 つのトランザクションの行を分けずに送る）。
-- 隙間のイベント：型の変換（[metadata-and-runtime.md](metadata-and-runtime.md) の 5 節）、整合の検査での直し、消去、組織の移動の中のデータの直しは、保存の手順を通らない。これらの仕事は、変えたレコードの ID を 200 件ずつ `GAP_UPDATE` として outbox に書く。
+- 隙間のイベント：型の変換（[metadata-and-runtime.md](metadata-and-runtime.md) の 5 節）、整合の検査での直し、消去、組織の移動の中のデータの直し、計画外のリージョンの切り替えで失った保存（[disaster-recovery.md](../runbooks/disaster-recovery.md) の「失った範囲の取り出し」）は、保存の手順を通らない。これらの仕事は、変えたレコードの ID を 200 件ずつ `GAP_UPDATE` として outbox に書く。
 - あふれ：1 つのトランザクションの DML の行は 1 万まで（[governor-limits.md](governor-limits.md)）なので、本家の 10 万のあふれは起きない。あふれのイベントは持たない。
 - 変更のイベントは、対象のオブジェクト（3.3 節）の変更だけを outbox に書く。対象でないオブジェクトは書かない（outbox の量を抑える）。ただし、Webhook と組織の検索の索引と統計は別の outbox の種類で扱う。
 
@@ -210,14 +210,14 @@ fields:
 | `alloc.cdc_objects` | 20 | 変更のイベントの対象のオブジェクト |
 | `tx.events_published` | 1 トランザクション 150 | 発行の呼び出しの回数（[governor-limits.md](governor-limits.md) の 4.1 節） |
 
-- 配信の割り当てを超えたら、SSE を 429 で閉じ、取り出しは 429 と `Retry-After`、Webhook は `paused_quota` にして送らない（ログは 3 日残るので、窓が空けば続きから送る）。
+- 配信の割り当てを超えたら、SSE を 429 で閉じ、取り出しは 429 と `Retry-After`、Webhook は、窓が空く時刻まで次の送信（`next_attempt_at`）を遅らせる。宛先の状態は変えない。ログは 3 日残るので、続きから送る。
 
 ## 5. Webhook（ADR-0035）
 
 ### 5.1 登録
 
 ```
-webhook_endpoints(org_id, id, name, url, status, sources[], run_as_user_id,
+webhook_endpoints(org_id, id, name, url, status, stops, sources[], run_as_user_id,
                   secret_enc, secret_prev_enc, secret_prev_expires_at,
                   cursor_replay_id, first_failure_at, last_success_at, created_by)
 ```
@@ -254,8 +254,9 @@ Content-Type: application/json
 
 - **署名**：`v1 = hex(HMAC-SHA256(秘密, "{t}.{本文}"))`。Stripe の再構築の形と同じにする（[stripe の ADR-0025](../../../stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md)）。受け手は、`t` が 5 分以内であることと、`v1` を定数時間で比べることを確かめる。秘密の入れ替えでは、古い秘密を最大 24 時間残し、その間は `v1=` を 2 つ並べる。再試行のたびに `t` と署名を作り直す。
 - **少なくとも 1 回**。受け手は `event_id` で重複を捨てる。順序は宛先ごとの `replay_id` の順で送るので、レコードごとの順序も守られる（1 つの宛先の送り手は 1 つ）。
-- **再試行**：同じまとまりを 1 秒・5 秒・30 秒で 3 回。その後は 1 分・5 分・15 分・1 時間ごと。宛先の 410 は、すぐに `disabled`。
-- **止める**：最初の失敗から 72 時間成功しなければ `disabled` にし、組織の管理者に知らせる。ログの保持（3 日）を過ぎると続きから送れないため。再開の時にカーソルが保持の外なら、残る最も古いイベントから再開し、「欠け」を知らせる（`gap_notified`）。
+- **再試行**：同じまとまりを 1 秒・5 秒・30 秒で 3 回。その後は 1 分・5 分・15 分・1 時間ごと。宛先の 410 は、すぐに止める。
+- **止める**：最初の失敗から 72 時間成功しなければ、`stops`（[data-model.md](data-model.md) の 3.12 節）に 1 件を足して止め、組織の管理者に知らせる。再開は、その 1 件だけを消す。管理者が使わないと決めた宛先（`status = disabled`）には、再開しても送らない。ログの保持（3 日）を過ぎると続きから送れないため。再開の時にカーソルが保持の外なら、残る最も古いイベントから再開し、「欠け」を知らせる（`gap_notified`）。
+  > 2026-12-24 の注記：前は、割り当ての超過、失敗の続き、管理者の判断を、`status` の 1 つの値で持っていた。失敗で止まった宛先に、管理者が「もう送らない」と決めても書く所がなく、別の人が再開すると、送らないはずの相手に届いた（使い捨てのモデルで確かめた）。
 - 1 つの不正なイベントで宛先の全体が止まるのを避けるため、同じまとまりへの 4xx が 24 時間続いたら、1 件ずつに分けて送り、それでも拒否される 1 件を飛ばして記録する（Auth0 の再構築の ADR-0044 と同じ）。
 - 配信は `alloc.events_delivered` に数える（件数）。
 - 配信の記録（`webhook_deliveries`）は、まとまりごとに 1 行（状態、HTTP の状態、所要時間、最初と最後の `replay_id`）を 7 日持つ。本文は持たない。Setup で直近の 100 件を見られる。
@@ -269,7 +270,7 @@ Content-Type: application/json
 ### 6.1 外向きの呼び出し（`call_webhook`）
 
 ```
-outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, headers, timeout_ms, status)
+outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, headers, timeout_ms, status, stops)
   auth_kind: none | bearer | basic | hmac（<Brand>-Signature と同じ形）
 ```
 
@@ -318,7 +319,7 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 | `events` のクラスタの障害 | Relay は outbox に残して待つ。保存は止めない（outbox は主の Aurora）。購読者は 503 で待つ |
 | 購読者が 3 日より長く止まる | 410 `REPLAY_ID_EXPIRED`。一括の問い合わせで取り直す |
 | 購読者の権限が外れる | 60 秒以内に 403 で閉じる |
-| Webhook の宛先が落ちている | 再試行、72 時間で `disabled`、管理者に知らせる |
+| Webhook の宛先が落ちている | 再試行、72 時間で止める、管理者に知らせる |
 | 1 つの宛先が遅い | 宛先ごとの送り手なので、他の宛先を待たせない。送信のネットワークの同時の送信は組織 20（`org_cap`） |
 | 宛先の検査で拒否 | 送らず、`blocked_destination` として記録し、管理者に知らせる。セキュリティの計測（`ssrf_blocked_total`）に数える |
 | SES の送信の拒否・割り当て | outbox に残して再試行。1 時間を超えたら警告 |
@@ -422,7 +423,7 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 - `outbound-ssrf-blocked-spike`：宛先の検査の拒否が急に増えた（攻撃の試み、または設定の誤り）。
 - `egress-ip-change`：送信元の IP を変える時の 30 日前の知らせの手順。
 - `ses-bounce-rate-high`：bounce の率が上がった組織の送信を止める判断。
-- SLI の追加の依頼（Ops へ）：確定から `events` までの遅れ、購読者への配信の遅れ、Webhook の成功率と遅れ、`disabled` の宛先の数、`ssrf_blocked_total`、SES の bounce と苦情の率。
+- SLI の追加の依頼（Ops へ）：確定から `events` までの遅れ、購読者への配信の遅れ、Webhook の成功率と遅れ、止まっている宛先の数、`ssrf_blocked_total`、SES の bounce と苦情の率。
 
 **data-model**
 

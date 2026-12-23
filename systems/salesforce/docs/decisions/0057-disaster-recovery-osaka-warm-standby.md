@@ -31,9 +31,11 @@ Aurora Global Database は、計画した切り替え（switchover）では RPO 
 - 切り替えの判断は Ops の当番（IC）が行う。東京の Aurora の writer が 10 分応答せず、AWS の障害の告知か、大阪からの合成監視の失敗が続く時。自動の切り替えはしない（切り替え自体が書き込みを失う操作のため）。
 - `rds.global_db_rpo` は設定しない（2 リージョンの推奨）。`AuroraGlobalDBRPOLag` を常に計測し、10 秒を超え続けたら警告する。
 - 切り替えの後：
+  - 書き込みを受ける前に、全ての組織の `metadata_version` と、全てのオブジェクトの `next_field_no` を 1,000 ずつ進める（計画外の切り替えだけ）。
   - OpenSearch は空から作り直す。作り直しが済むまで、全ての組織の検索を `degraded`（名前の前方一致）で答える。組織の作り直しは、有料の本番・ライセンスの多い順に進める。
   - Valkey は空で始まる。メタデータの部品は L3 から作り直す。割り当ては fail open で数え直す（[ADR-0042](0042-org-allocations-fair-queuing-and-limit-info.md)）。
   - Relay は、outbox の未送の行から続ける。`events` の `replay_id` は時刻を含むので、切り替えの前後で逆転しない。失った書き込みの分のイベントは、元から存在しない（正本と一致する）。
+  > 2026-12-24 の注記：3 つを改めた。（1）番号を進める段を足した。前は、大阪で足した項目が、失った項目と同じ番号になり、東京へ戻した後に、値が別の項目に入った。（2）東京へ戻す時も、OpenSearch と Valkey は空で始める。東京に残った索引には、失った値がある。（3）失った書き込みのイベントが「元から存在しない」とは限らない。`events` は別の Global Database で、遅れが違い、もう相手に届いていることもある。失った範囲を取り出したら、そのレコードに隙間のイベント（`GAP_*`）を出す。どれも使い捨てのモデルで確かめた（[infrastructure.md](../architecture/infrastructure.md) の 7.1 節、[disaster-recovery.md](../runbooks/disaster-recovery.md)）。
 - 失った範囲：切り替えの直前の `AuroraGlobalDBRPOLag` の値と、東京が応答しなくなった時刻を記録する。東京が戻ったら、Aurora が作る古い主のスナップショットから、失った書き込み（組織・レコード・メタデータのバージョン）を取り出し、組織ごとに知らせる。自動で書き戻さない（後の書き込みとぶつかるため）。
 - S3（一括・レポートの結果、添付、監査の保管）は大阪へ複製する。KMS はマルチリージョンの鍵（[ADR-0052](0052-key-hierarchy-and-per-org-data-keys.md)）。
   > 2026-09-28 の注記：項目の変更の履歴の `history` のクラスタ（[ADR-0047](0047-field-history-tracking-and-retention.md) の注記）も、主・`events` と同じく Global Database の副を大阪に置き、同じ判断で切り替える。
@@ -53,4 +55,5 @@ Aurora Global Database は、計画した切り替え（switchover）では RPO 
 
 - 訓練：staging で四半期に 1 回の failover、本番で年 1 回の switchover（RPO 0）。RTO と、作り直しの時間を記録する（[disaster-recovery.md](../runbooks/disaster-recovery.md)）。
 - 計測：`AuroraGlobalDBRPOLag` の p99 が 1 秒以内（NFR-008 の 1 分に余裕を持つ）。
+- 訓練：大阪で項目を足してから東京へ戻し、失った項目の値・履歴・検索の結果が、新しい項目に出ない。
 - 結合テスト：Valkey と OpenSearch が空の状態で、対話の経路が動き、検索が `degraded` を返す。

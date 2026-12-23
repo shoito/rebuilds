@@ -38,7 +38,7 @@
 ### 3.1 形
 
 ```
-orgs(org_id, name, kind, edition, status, migrating, shard_no, region, my_domain,
+orgs(org_id, name, kind, edition, status, stops, migrating, shard_no, region, my_domain,
      parent_org_id, sandbox_name, sandbox_kind, copied_at, refresh_available_at,
      locale, timezone, currency, fiscal_year_start_month,
      metadata_version, trial_ends_at, created_at, deletion_requested_at, purge_after)
@@ -47,8 +47,9 @@ orgs(org_id, name, kind, edition, status, migrating, shard_no, region, my_domain
 | 列 | 値 |
 | --- | --- |
 | `kind` | `production`、`sandbox`（`parent_org_id` あり）、`trial`（30 日）、`developer`（無料、小さな割り当て） |
-| `status` | `provisioning` → `active` ⇄ `read_only`（未払い・容量の超過）、`suspended`（利用規約の違反。ログイン不可）→ `deleting` → 消去。Sandbox は複製の間 `provisioning`（進みは `sandbox_requests.state`） |
-| `migrating` | 補助の状態（真偽）。組織の移動の書き込みの止めの間だけ真にし、書き込みの要求を 503 `ORG_MIGRATING`（`Retry-After`）で断る。読みは続ける。`status` とは別に持ち、どの `status` とも組み合わさる（2026-09-28。infrastructure の領域の依頼、[ADR-0056](../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
+| `status` | `provisioning` → `active` ⇄ `deleting` → 消去。Sandbox は複製の間 `provisioning`（進みは `sandbox_requests.state`） |
+| `stops` | 止める理由の一覧（[data-model.md](data-model.md) の 3.12 節）。`read_only`（書けない）は、未払い、容量の超過、運用者によるデータの修復。`suspended`（ログイン不可）は、利用規約の違反、Sandbox の事故。理由ごとに 1 件を置き、残っている中で強いほうに従う。2026-12-24 に `status` から分けた |
+| `migrating` | 補助の状態（真偽）。組織の移動の書き込みの止めの間だけ真にし、書き込みの要求を 503 `ORG_MIGRATING`（`Retry-After`）で断る。保存は、書く先のクラスタの値で決める（キャッシュでは決めない）。移動の後、元のクラスタでは真のまま残す。読みは続ける。`status` とは別に持ち、どの `status` とも組み合わさる（2026-09-28。infrastructure の領域の依頼、[ADR-0056](../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
 | `parent_org_id`、`sandbox_name`、`sandbox_kind`、`copied_at`、`refresh_available_at` | Sandbox の組織だけ。元の本番、Sandbox の名前と種類（`developer`・`developer_pro`・`partial`・`full`）、複製の時刻、次に再作成できる時刻（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 3・4 節） |
 | `locale`・`timezone`・`currency` | 既定 `ja_JP`・`Asia/Tokyo`・`JPY`（intent の MVP は JPY と日本語・英語） |
 | `fiscal_year_start_month` | 既定 4。問い合わせの言語の会計年度の関数（[ADR-0018](../decisions/0018-record-query-language.md)）が使う |
@@ -76,7 +77,7 @@ POST /signup（公開の申し込み）か、社内の営業の操作
 
 ### 3.3 削除
 
-- 管理者（`customize_application` と `manage_users` の両方）が削除を申し込むと、`deleting` にし、`deletion_requested_at` から **30 日の猶予**を置く。猶予の間は、管理者だけがログインでき、データの書き出し（一括の問い合わせ、メタデータの書き出し）だけができる。取り消せる。
+- 管理者（`customize_application` と `manage_users` の両方）が削除を申し込むと、`deleting` にし、`deletion_requested_at` から **30 日の猶予**を置く。猶予の間は、管理者だけがログインでき、データの書き出し（一括の問い合わせ、メタデータの書き出し）だけができる。取り消すと `active` に戻る。止める理由（`stops`）が残っていれば、止まったままである。
 - 猶予の後、組織の全ての行（主のクラスタの全ての表、`events` のクラスタ、`history` のクラスタの履歴、監査）、S3 のファイル、検索の文書、Valkey の鍵を消し、**最後に組織の DEK（`org_keys`）を破棄する**（security の領域の依頼。[security.md](security.md) の 7.1 節、[ADR-0052](../decisions/0052-key-hierarchy-and-per-org-data-keys.md)）。消し終えるまで 7 日以内にし、消し終えたことを `org_purge_log`（組織の ID のハッシュと日時だけ。RLS の外）に残す。
 - 監査のログの外部の保管（[audit-and-field-history.md](audit-and-field-history.md) の 3.4 節）も、保持の期間を待たずに組織の分を消すかは、法務の L5・L7 で決める。既定は「消す」。
 - Sandbox は元の本番と一緒に消す（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 4.5 節）。
@@ -115,7 +116,7 @@ POST /signup（公開の申し込み）か、社内の営業の操作
 ```
 users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
       last_name, first_name, last_name_kana, first_name_kana, phone,
-      profile_id, role_id, manager_id, license, status,
+      profile_id, role_id, manager_id, license, status, stops,
       locale, timezone, federation_id, is_integration, sso_bypass, created_at, deactivated_at, anonymized_at)
 ```
 
@@ -123,11 +124,11 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | --- | --- |
 | `invited` | 招待のメールを送った。まだログインしていない |
 | `active` | ログインでき、ライセンスを使う |
-| `frozen` | 一時的にログインを止める（調査中など）。ライセンスは使ったまま。セッションとトークンを失効する |
+| `frozen` | 一時的にログインを止める（調査中など）。ライセンスは使ったまま。セッションとトークンを失効する。`status` には書かず、`stops` に理由ごとに 1 件を置く。1 件でも残れば、ログインできない |
 | `deactivated` | ログインできない。ライセンスを返す。レコードの所有者・作成者としては残る |
 
 - **利用者は消さない。** レコードの `owner_id`・`created_by` などが指すため。無効にする。
-- 無効にする時：全てのセッションと OAuth のトークンを失効する。キューとグループの直接のメンバーから外し、閉包を直す（[sharing-and-record-access.md](sharing-and-record-access.md) の 4.4 節）。所有するレコードはそのまま（所有者の付け替えは管理者の一括の操作）。承認の作業の項目は、プロセスの管理者に付け替えを知らせる。
+- 無効にする時：全てのセッションと OAuth のトークンを失効する。キューとグループの直接のメンバーから外し、閉包を直す（[sharing-and-record-access.md](sharing-and-record-access.md) の 4.4 節）。所有するレコードはそのまま（所有者の付け替えは管理者の一括の操作）。承認の作業の項目は、プロセスの管理者に付け替えを知らせる。有効に戻す時は、ロールの分の閉包を直す。凍結の理由が残っていれば、有効に戻してもログインできない。
 - **匿名化**（法務の L1 の本人の請求）：無効の利用者の氏名・カナ・メール・電話を `匿名の利用者 <短い ID>` に置き換え、`anonymized_at` を入れる。監査・履歴の利用者の表示もこの名前になる（履歴の行は利用者の ID で持つため）。
 - `username` はメールの形で、**全ての組織で一意**にする（共通のログインの画面で、名前から組織を決めるため。6.2 節）。`email` は組織をまたいで同じでもよい（同じ人が複数の組織の利用者になれる）。
 - `manager_id` は承認の `manager_of_submitter`（[automation-flows.md](automation-flows.md) の 8.5 節）と、ロール階層とは別の上司の関係に使う。
@@ -280,7 +281,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | 3 | 権限セットの定義の変更 | `customize_application` がない | 403 |
 | 4 | 権限セットの定義の変更 | 変更の後の `P(権限セット) ⊄ P(操作する人)` | 403 `PERMISSION_ESCALATION` |
 | 5 | 利用者の操作（パスワードの再設定、MFA の解除、凍結、メール・`username` の変更、プロファイルの変更、無効化） | `P(相手) ⊄ P(操作する人)` | 403 `PERMISSION_ESCALATION` |
-| 6 | 無効化・凍結・権限の取り上げ | 相手が「最後の管理者」（`customize_application`・`manage_users`・`modify_all_data` を全て持つ有効な利用者が他にいない） | 400 `LAST_ADMIN` |
+| 6 | 無効化・凍結・権限の取り上げ | 相手が「最後の管理者」（`customize_application`・`manage_users`・`modify_all_data` を全て持ち、有効で凍結されていない利用者が他にいない） | 400 `LAST_ADMIN` |
 | 7 | SSO の JIT の既定の権限セット | 既定の権限セットの `P ⊄ P(設定する人)` | 403 `PERMISSION_ESCALATION` |
 | 8 | 上のどれにも当たらない | - | 許可（監査に残す） |
 

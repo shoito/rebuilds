@@ -185,17 +185,18 @@ erDiagram
 | `unique_case_sensitive` | `boolean` | NOT NULL | `false` | |
 | `external_id` | `boolean` | NOT NULL | `false` | 一意を伴う |
 | `indexed` | `boolean` | NOT NULL | `false` | `record_index_values` に書く |
+| `pivot_ready` | `boolean` | NOT NULL | `true` | 索引と一意の行が、全てのレコードで揃ったか。偽の間、問い合わせはピボットを使わない（[metadata-and-runtime.md](../metadata-and-runtime.md) の 5.5 節。2026-12-24 に足した） |
 | `default_expr` | `text` | NULL | — | 数式の言語 |
 | `data_class` | `text` | NOT NULL | `'none'` | `none`・`personal`・`sensitive`（[ADR-0038](../../decisions/0038-sandbox-types-and-masked-copy.md)） |
 | `searchable` | `boolean` | NOT NULL | `false` | 1 オブジェクト 20 まで |
 | `track_history` | `boolean` | NOT NULL | `false` | 1 オブジェクト 20 まで |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`converting`・`building`・`deleted` |
-| `deleted_at` | `timestamptz` | NULL | — | |
+| `state` | `text` | NOT NULL | `'active'` | `active`・`converting`・`building`。変換と作成の仕事の進みだけを表す（2026-12-24 に `deleted` を外した） |
+| `deleted_at` | `timestamptz` | NULL | — | 削除中（15 日は戻せる）。`state` とは別に変わる（[metadata-and-runtime.md](../metadata-and-runtime.md) の 5.3 節） |
 
 - キー：PK `(org_id, field_id)`。UK `(org_id, object_id, field_no)`、`(org_id, object_id, lower(api_name))`（削除中を含む）。FK `(org_id, object_id)` → `md_objects`。
-- 索引：`(org_id, object_id) WHERE state <> 'deleted'` — 部品のコンパイル。
-- CHECK：`field_no BETWEEN 1 AND 32767`、`NOT external_id OR is_unique`、`NOT (is_unique OR external_id) OR type IN ('text','number','email','autonumber')`、`state IN (...)`、`data_class IN (...)`、`(state = 'deleted') = (deleted_at IS NOT NULL)`。`field_no < md_objects.next_field_no` をトリガーで確かめる。`searchable`・`track_history`・`indexed` の数（20・20・50）は保存の時にデータ層で検査する。
-- 保持：削除の確定（15 日）で行を消す。`field_no` は欠番のまま。S1 の量：約 1,000 万行。
+- 部品のコンパイルは、UK `(org_id, object_id, field_no)` で引く。削除中の項目も入れる（ピボットの行を確定まで作り続けるため。2026-12-24 に、削除中を除く部分索引を外した）。
+- CHECK：`field_no BETWEEN 1 AND 32767`、`NOT external_id OR is_unique`、`NOT (is_unique OR external_id) OR type IN ('text','number','email','autonumber')`、`state IN (...)`、`data_class IN (...)`。`field_no < md_objects.next_field_no` をトリガーで確かめる。`searchable`・`track_history`・`indexed` の数（20・20・50）は保存の時にデータ層で検査する。
+- 保持：削除の確定で行を消す。予定の仕事は、まだ削除中で、今の `deleted_at` から 15 日たった時だけ確定する（同じ文書の 5.3 節）。`field_no` は欠番のまま。S1 の量：約 1,000 万行。
 
 ### 2.3 `md_relationships`
 
@@ -303,6 +304,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `field_id` | `uuid` | NOT NULL | — | |
 | `from_field_no`・`to_field_no` | `smallint` | NOT NULL | — | |
+| `reverts_id` | `uuid` | NULL | — | 戻しの変換の時、元の変換の `id`。元の変換の `from_field_no` に残した値も使う（5.2 節の 7。2026-12-24 に足した） |
 | `from_type`・`to_type` | `text` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | `'previewing'` | `previewing`・`ready`・`converting`・`switched`・`cancelled`・`failed` |
 | `policy` | `text` | NULL | — | 変換できない値：`blank`（空にする）・`abort` |
@@ -310,7 +312,7 @@ erDiagram
 | `progress` | `jsonb` | NOT NULL | `'{}'` | 済んだ ID の範囲の最後 |
 | `requested_by` | `uuid` | NOT NULL | — | |
 | `started_at`・`switched_at` | `timestamptz` | NULL | — | |
-| `old_purge_after` | `timestamptz` | NULL | — | `switched_at` ＋ 15 日。戻しのため古い `field_no` を残す期限 |
+| `old_purge_after` | `timestamptz` | NULL | — | `switched_at` ＋ 15 日。戻しのため古い `field_no` を残す期限。この変換を戻す変換が動いている間は、消去を始めない |
 
 - キー：PK `(org_id, id)`。部分一意 `(org_id, field_id) WHERE state IN ('previewing','ready','converting')`（1 つの項目に動いている変換は 1 つ）。
 - 保持：終わってから 1 年。

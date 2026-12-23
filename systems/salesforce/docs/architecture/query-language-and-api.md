@@ -195,6 +195,7 @@ ADR-0003 の段に沿って、次の順に処理する。
 | P5 全体 | オブジェクトの生きている行が 20 万件以下、または一括の問い合わせ | 組織・オブジェクトの範囲を主キーで読む |
 
 - P0 → P1・P2 のうち見積もりの最も小さいもの → P4 → P3 → P5 の順に選ぶ。どれも使えなければ 4.5 節。
+- 「索引のある項目」は、行が全てのレコードで揃った項目だけを指す（`pivot_ready` が真。[metadata-and-runtime.md](metadata-and-runtime.md) の 5.5 節。2026-12-24）。索引を後から付けた項目を、行が揃う前に使うと、行のないレコードが結果から落ちる。
 
 ### 4.2 統計
 
@@ -343,7 +344,7 @@ ORDER BY ... LIMIT ...;
 - システムの値（`id`、`object`、`row_version`）と、利用者の項目（`fields`）を分ける。カスタムの項目の名前が、システムの値の名前とぶつからない。
 - **数（`number`・`currency`・`percent`）は文字列で返す。** JSON の数を JS の倍精度で読むと、大きな金額や小数が丸まるため。本家の画面の API は、通貨・倍精度・整数・割合を JSON の数で返す（[User Interface API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_ui.pdf)、Winter '27 版、2026-09-28 に確認）。
 - 日付は `YYYY-MM-DD`、日時は UTC の ISO 8601（ミリ秒）。選択リストは `api_value`、複数選択は配列。空の項目は `null` を返す（キーを省かない）。
-- 作成・更新の本文も同じ `fields` の形にする。未知の項目は 400 `INVALID_FIELD`。
+- 作成・更新の本文も同じ `fields` の形にする。代わりに、`field_id` をキーにした `fields_by_id` でも受ける（どちらか 1 つ）。画面の保存はこちらを使う（[metadata-and-runtime.md](metadata-and-runtime.md) の 4.4 節。2026-12-24）。未知の項目は 400 `INVALID_FIELD`。
 
 ### 5.3 問い合わせとカーソル
 
@@ -403,7 +404,7 @@ ORDER BY ... LIMIT ...;
 | 401 | `INVALID_SESSION` | トークンの期限切れ・不正 |
 | 403 | `INSUFFICIENT_ACCESS`、`API_DISABLED` | 読めるが操作できない。API の権限がない |
 | 404 | `NOT_FOUND` | 無い、または読めない（区別しない） |
-| 409 | `CONFLICT`、`FIELD_CONVERTING`、`QUERY_INVALIDATED`、`ENTITY_IS_DELETED` | `row_version` の衝突、型の変換中、ページの間の項目の削除、削除中のオブジェクト |
+| 409 | `CONFLICT`、`FIELD_CONVERTING`、`FIELD_NOT_READY`、`QUERY_INVALIDATED`、`ENTITY_IS_DELETED` | `row_version` の衝突、型の変換中、行がまだ揃っていない外部の ID での指定、ページの間の項目の削除、削除中のオブジェクト |
 | 410 | `VERSION_RETIRED`、`CURSOR_EXPIRED` | |
 | 412 | `PRECONDITION_FAILED` | `If-Match` が合わない |
 | 413 | `PAYLOAD_TOO_LARGE` | 本文が 10MB を超える |
@@ -457,7 +458,7 @@ ORDER BY ... LIMIT ...;
 - 性質ベーステスト：
   - 任意の問い合わせ（文法から生成）で、構文の出力と読み直しが同じ AST になる。
   - 任意のスキーマ・レコード・問い合わせで、コンパイルした SQL の結果が、参照の評価器で全行を判定した結果と一致する（ADR-0002、ADR-0003）。3 値の論理、空、正規化、日付の範囲、タイムゾーン、会計年度の境目を多めに出す。
-  - **計画に依らない**：同じ問い合わせを、候補（P1〜P5）を強制して実行した結果が全て同じになる。
+  - **計画に依らない**：同じ問い合わせを、候補（P1〜P5）を強制して実行した結果が全て同じになる。索引を後から付けている途中も、項目を復元した後も、同じ。
   - 任意の静的なデータで、カーソルでページを最後まで読むと、各行をちょうど 1 回返す。並びの値を変えない変更が途中に入っても、同じ。
   - 任意の利用者と問い合わせで、結果・件数・集計・子・親の項目に、参照の評価器で読めないレコードと項目が出ない（[sharing-and-record-access.md](sharing-and-record-access.md) の PROP-SHR-003）。
 - 上限の試験：3.5 節の全ての上限で、ちょうどで通り、1 つ超えたら拒否する。集計の行を取得の行に数え、50,000 で通り、50,001 で巻き戻る。

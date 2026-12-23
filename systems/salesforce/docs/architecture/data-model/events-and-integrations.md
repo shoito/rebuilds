@@ -235,17 +235,18 @@ erDiagram
 | `org_id`・`id` | `uuid` | NOT NULL | — | |
 | `name` | `text` | NOT NULL | — | |
 | `url` | `text` | NOT NULL | — | `https://`・443 だけ。送る時にも検査する |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`paused_quota`・`disabled` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`disabled`（管理者が使わないと決めた）。割り当ての超過は `next_attempt_at` で待つ |
+| `stops` | `jsonb` | NOT NULL | `'[]'` | 失敗が続いた、事故の調査など、止める理由を 1 件ずつ（[data-model.md](../data-model.md) の 3.12 節） |
 | `sources` | `text[]` | NOT NULL | — | チャンネルとイベントの型 |
 | `run_as_user_id` | `uuid` | NOT NULL | — | 配信の権限（DT-EVT-001 と FLS）を決める利用者 |
 | `secret_enc` | `bytea` | NOT NULL | — | `<brand>_whsec_` の秘密。組織の `secrets` の DEK |
 | `secret_prev_enc` | `bytea` | NULL | — | 入れ替えの前の秘密（24 時間まで） |
 | `secret_prev_expires_at` | `timestamptz` | NULL | — | |
 | `cursor_replay_id` | `bigint` | NULL | — | 2xx を受けた最後 |
-| `next_attempt_at` | `timestamptz` | NULL | — | 再試行の予定 |
+| `next_attempt_at` | `timestamptz` | NULL | — | 再試行と、割り当ての窓が空くのを待つ予定 |
 | `attempt` | `smallint` | NOT NULL | `0` | 同じまとまりの試行の回数 |
 | `lease_owner`・`lease_until` | `text`・`timestamptz` | NULL | — | 送り手のリース（30 秒。1 つの宛先は同時に 1 つの送り手） |
-| `first_failure_at`・`last_success_at`・`gap_notified_at` | `timestamptz` | NULL | — | 72 時間で `disabled`、欠けの知らせ |
+| `first_failure_at`・`last_success_at`・`gap_notified_at` | `timestamptz` | NULL | — | 72 時間で止める（`stops`）、欠けの知らせ |
 | `created_by`・`created_at` | | NOT NULL | — | |
 
 - キー：PK `(org_id, id)`。索引 `(org_id, status)`。CHECK：`secret_prev_enc IS NULL OR secret_prev_expires_at IS NOT NULL`。
@@ -276,7 +277,7 @@ erDiagram
 
 | 表 | 列 | キー |
 | --- | --- | --- |
-| `outbound_endpoints` | `org_id`、`id`、`api_name`、`base_url`、`auth_kind`（`none`・`bearer`・`basic`・`hmac`）、`auth_secret_enc`（`bytea`、組織の `secrets` の DEK）、`headers`（`jsonb`、秘密を含めない）、`timeout_ms`（10,000、30,000 まで）、`status`（`active`・`disabled`） | PK `(org_id, id)`。UK `(org_id, api_name)` |
+| `outbound_endpoints` | `org_id`、`id`、`api_name`、`base_url`、`auth_kind`（`none`・`bearer`・`basic`・`hmac`）、`auth_secret_enc`（`bytea`、組織の `secrets` の DEK）、`headers`（`jsonb`、秘密を含めない）、`timeout_ms`（10,000、30,000 まで）、`status`（`active`・`disabled`）、`stops`（`jsonb`。止める理由を 1 件ずつ） | PK `(org_id, id)`。UK `(org_id, api_name)` |
 | `outbound_call_log` | `org_id`、`id`（`<Brand>-Delivery-Id`）、`at`、`endpoint_id`、`path`、`status`、`http_status`、`duration_ms`、`attempt` | PK `(org_id, id, at)`。`at` の日ごとの分割。索引 `(org_id, endpoint_id, at DESC)`。保持：7 日 |
 
 - 送信は outbox（`delivery`）から Worker が署名して prod-egress の SQS へ渡す（[stores.md](stores.md) の 4.4 節）。Sandbox へは `disabled` で、秘密なしで写す。

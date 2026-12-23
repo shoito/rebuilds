@@ -195,17 +195,20 @@ org_placements[org_id] があれば → (cell_id, cluster_id)
 2 写し      ：元に公開 org_move_<id>（全ての組織の表、WHERE org_id = '…'、publish_via_partition_root）→ 先で購読
 3 付随の写し：events の 3 日分と history の 18 か月分（同じ方法）、S3 の <org_id>/ の接頭辞、OpenSearch（先の索引へ作り直し）
 4 追いつき  ：遅れが 5 秒を下回り続ける
-5 止め      ：orgs.status の補助 migrating。書き込みを 503 ORG_MIGRATING（Retry-After）、Worker の組織の仕事を止める。目標 60 秒以内
+5 止め      ：メタデータの鍵の排他のロックを取り（動いている保存の確定を待つ）、orgs.migrating を真に。書き込みを 503 ORG_MIGRATING（Retry-After）、Worker の組織の仕事を止める。目標 60 秒以内
 6 照合      ：遅れ 0 を待ち、表ごとの行の数と ID の範囲ごとのハッシュを元と先で比べる
-7 切り替え  ：org_placements を書き、組織の設定のキャッシュを無効に。migrating を外す。Valkey の組織の鍵を先で作り直す
+7 切り替え  ：org_placements を書き、組織の設定のキャッシュを無効に。migrating は先のクラスタだけで外し、元では真のまま残す。Valkey の組織の鍵を先で作り直す
 8 後始末    ：購読と公開を消す。元の行は 7 日残し、その後 admin_cross_org で消す
 ```
 
 - 事実：PostgreSQL 15 以降は公開に行の絞りを付けられ、初期の同期にも絞りがかかる。`UPDATE`・`DELETE` を公開する時、絞りの列は replica identity に含まれる必要がある。分割の表は `publish_via_partition_root = true` で根の表の絞りを使う（[Row Filters](https://www.postgresql.org/docs/18/logical-replication-row-filter.html)）。全ての組織の表は主キーの先頭に `org_id` を持つので、既定の replica identity（主キー）で絞りの条件を満たす。Aurora PostgreSQL は論理レプリケーションを持つ（[Aurora PostgreSQL の論理レプリケーション](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.Logical.html)）。
 - 組織の表の一覧は、`org_id` の列を持つ全ての表から機械的に作る（手で書かない）。`org_id` を持ち RLS をかける表は 151（`main` 147、`events` 3、`history` 1。[data-model.md](data-model.md) の 1 節。2026-09-28 に数え直した）。
 - 組織の `shard_no` は変えない（ADR-0055）。行をそのまま写し、分割の形が同じ。
+- **止めは、書く先のクラスタで見る。** 保存は、手順 0 で `metadata_version` を確かめる時に、同じ行の `migrating` も見る。組織の設定のキャッシュ（60 秒）では決めない。そのため、主のクラスタを分ける時（S2）に、`orgs` のこの 2 つの列を、組織のレコードと同じクラスタへ移す。
 - 中止：6 までは、購読を消して先の行を消し、`migrating` を外すだけ。7 の後は逆向きの移動。
 - 所要時間の見込み：5,000 万件（約 100GB）の初期の同期に数時間、止めは数十秒（E12 の `org-migration-tool` で測る。未検証）。夜間に行う。
+
+> 2026-12-24 の注記：前は、切り替えの時に元の止めも外し、止めをどこで見るかと、動いている保存を待つことを書いていなかった。前の置き場所を覚えているタスクが元のクラスタに保存すると、その値は先になかった（使い捨てのモデルで確かめた）。
 
 ### 6.2 移動の間の各部品
 
@@ -240,11 +243,15 @@ org_placements[org_id] があれば → (cell_id, cluster_id)
 - 事実：Aurora Global Database の switchover は RPO 0。failover は非同期の複製の遅れの分を失いうる。RPO は普通は秒の単位、RTO は分の単位。管理された failover は古い主の書き込みを止める試み（write fencing）をするが、確実ではない。2 リージョンだけの時は `rds.global_db_rpo` を既定のままにすることが勧められている（[Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）。
 - 切り替えは人が決める（ADR-0057）。手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。
 - 失った範囲：切り替えの直前の `AuroraGlobalDBRPOLag` と、東京が応答しなくなった時刻を記録する。東京が戻ったら、Aurora が作る古い主のスナップショット（`rds:unplanned-global-failover-...`）から、失った書き込みを組織ごとに取り出して知らせる。自動で書き戻さない。
+- **番号を進める**：計画外の切り替えでは、書き込みを受ける前に、全ての組織の `metadata_version` と、全てのオブジェクトの `next_field_no` を 1,000 ずつ進める。失った変更が使った番号を、東京の Valkey に残る部品と、`history` の行（別の Global Database なので、主より先まで届いていることがある）が指しているため。`next_field_no` の上限は 32,767 なので、約 30 回まで進められる。計画した切り替え（RPO 0）では進めない。
+- **東京へ戻す時も、OpenSearch と Valkey は空で始める。** 東京に残った索引と部品には、失った保存の値と定義が入っている。
 - 訓練：staging で四半期に 1 回の failover、本番で年 1 回の switchover。
+
+> 2026-12-24 の注記：番号を進めることと、空の索引と Valkey で始めることを足した。前は、大阪で足した項目が、失った項目と同じ番号になった。東京へ戻すと、残っていた部品で保存が別の項目に入り、失った項目の履歴が新しい項目の履歴に出た。検索は、東京に残った索引を整合の検査で直すとしていたが、番号が同じ文書は「差がない」と数え、失った値で当たり続けた（どれも使い捨てのモデルで確かめた）。
 
 ### 7.2 論理的な破損
 
-- 誤ったマイグレーション・操作での破損は、PITR で別のクラスタに戻し、組織・表・ID の範囲を選んで取り出す。組織の全体を戻す時は、組織の移動（6 節）の道具で、戻したクラスタから元のクラスタへ写す（書き込みの止めの間に差し替える）。
+- 誤ったマイグレーション・操作での破損は、PITR で別のクラスタに戻し、組織・表・ID の範囲を選んで取り出す。組織の全体を戻す時は、組織の移動（6 節）の道具で、戻したクラスタから元のクラスタへ写す（書き込みの止めの間に差し替える）。開ける前に、その組織の `metadata_version` と `next_field_no` を、壊れた側の値より大きくする（7.1 節の「番号を進める」と同じ理由）。検索の文書は、消してから書き直す（[disaster-recovery.md](../runbooks/disaster-recovery.md) の D）。
 
 ## 8. Terraform の構成
 
@@ -308,7 +315,7 @@ infra/
 | `history` のクラスタの障害 | 同じく outbox に残して待つ。保存は止めない。履歴の画面・API・レポートは 503 |
 | OpenSearch の障害 | 検索は `degraded`（名前の前方一致） |
 | Valkey の障害 | L3 から作る。割り当ては fail open |
-| prod-egress の障害 | 送信は SQS に残り、再試行。72 時間で宛先が `disabled` になる前に復旧させる |
+| prod-egress の障害 | 送信は SQS に残り、再試行。72 時間で宛先が止まる前に復旧させる |
 | KMS（東京）の障害 | 平文の DEK のキャッシュ（5 分）で続け、切れたら組織のファイル・秘密を使う操作だけ 503 |
 | リージョンの障害 | 7 節 |
 

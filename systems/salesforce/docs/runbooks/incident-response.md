@@ -107,7 +107,7 @@ SEV1 では、指揮者は手を動かさない。
 アラート：マスキングの警告（複製の後の検査で、`personal`・`sensitive` の元の値の形が Sandbox の DB に見つかった）、分類の漏れた項目の検出、組織からの報告。背景は [sandboxes-and-deploy.md](../architecture/sandboxes-and-deploy.md) の 4.3 節と [ADR-0038](../decisions/0038-sandbox-types-and-masked-copy.md)。
 
 1. SEV2 で宣言し、セキュリティの担当と法務を呼ぶ（法務の L3）。
-2. **Sandbox を止める。** 該当の Sandbox の組織を `suspended` にし、ログインと API を止める。進行中の複製を止める。同じマスキングの設定・同じバージョンの複製の Worker で作った他の Sandbox も洗い出し、同じく止めるかを決める。
+2. **Sandbox を止める。** 該当の Sandbox の組織の `stops` に `suspended` を 1 件足し、ログインと API を止める。進行中の複製を止める。同じマスキングの設定・同じバージョンの複製の Worker で作った他の Sandbox も洗い出し、同じく止めるかを決める。
 3. **証拠を保全する。** 複製の記録（`sandbox_requests`、テンプレート、マスキングの設定、複製の Worker のバージョン）、Sandbox の監査・ログインの履歴（誰が入り、何を読み、書き出したか）を残す。値は写さない。
 4. **原因を分ける。**
    - 組織の分類の漏れ（カスタム項目が `none` のまま）：組織の設定の問題。複製の前の警告が出ていたかを確かめる。
@@ -127,7 +127,7 @@ SEV1 では、指揮者は手を動かさない。
    - 外への持ち出し：Webhook の宛先の変更（監査の `integration`）、OAuth のクライアントの作成、一括の問い合わせ・エクスポート（監査の `data_bulk`）、`view_all_data` の割り当ての変更（監査の `permission`）。
 3. **被害を止める。**
    - 組織をまたぐ：直近の変更を戻す。キャッシュ（Valkey のメタデータの部品、レポートの結果のキャッシュ）を消す。原因の経路の API をフラグで止める。止められなければ、影響するセル・クラスタの対話の経路を止めることを IC が決める。
-   - 持ち出し：組織の管理者と連絡をとり、乗っ取られた利用者を凍結し、セッションとトークンを失効させる（組織の管理者が行う。応答がなければ break-glass で運用者が行い、事後に知らせる。[ADR-0053](../decisions/0053-operator-access-and-data-lifecycle.md)）。不審な Webhook の宛先・外向きの呼び出しの宛先を `disabled` にする。不審な OAuth のクライアントを止める。
+   - 持ち出し：組織の管理者と連絡をとり、乗っ取られた利用者を凍結し、セッションとトークンを失効させる（組織の管理者が行う。応答がなければ break-glass で運用者が行い、事後に知らせる。[ADR-0053](../decisions/0053-operator-access-and-data-lifecycle.md)）。不審な Webhook の宛先・外向きの呼び出しの宛先は、`stops` に 1 件足して止める（組織の管理者の再開では開かない）。不審な OAuth のクライアントを止める。
 4. **証拠を保全する。** 監査の鎖を確かめる（`POST /api/v1/audit/verify`、錨との比べ）。CloudTrail、ALB のログ、アクセスのログ、Webhook の配信の記録（`webhook_deliveries`）、一括・エクスポートの記録を、調査のアカウントへ写す。
 5. **範囲を決める。** どの組織の、どのデータが、どの組織・宛先・利用者へ、いつからいつまで出たか。件数と種類（個人データを含むか）。値は写さない。
 6. **組織へ知らせる。** 影響した組織の管理者へ。組織をまたぐ場合は、データの持ち主の組織と、見えてしまった組織の両方。見えてしまった組織には、データの削除への協力を頼む。報告の要否（個人情報保護委員会、本人）と主体は法務が判断する（法務の L1）。
@@ -140,7 +140,7 @@ SEV1 では、指揮者は手を動かさない。
 | Aurora の主の writer | 書き込みが 503 | 自動の切り替えを待つ。10 分で戻らなければ [disaster-recovery.md](disaster-recovery.md) の B を考える |
 | `events` のクラスタ | 変更のイベント・Webhook が遅れる。保存は続く | Relay は outbox に残して待つ（`events-cluster-degraded`） |
 | `history` のクラスタ | 項目の変更の履歴の画面・API・レポートが 503。保存は続く | Relay は outbox に残して待つ（`history-cluster-degraded`） |
-| prod-egress（`sender`・SQS・NAT） | Webhook・外向きの呼び出しが遅れる。保存は続く | 送信は SQS に残って再試行される。72 時間で宛先が `disabled` になる前に復旧させる（`webhook-endpoint-disabled`） |
+| prod-egress（`sender`・SQS・NAT） | Webhook・外向きの呼び出しが遅れる。保存は続く | 送信は SQS に残って再試行される。72 時間で宛先が止まる前に復旧させる（`webhook-endpoint-disabled`） |
 | OpenSearch | 検索が `degraded` | 名前の前方一致で続く（`search-degraded`） |
 | Valkey | メタデータの読みが遅い、割り当ては fail open | L3 から作る（`metadata-cache-degraded`）。fail open の間の割り当ての超過は後で数える |
 | KMS | 組織のファイル・秘密を使う操作が 503 | DEK のキャッシュ（5 分）で続け、切れたら縮退（`kms-outage`） |

@@ -8,15 +8,15 @@ Valkey のキー、S3 の配置、OpenSearch の索引、outbox・イベント�
 
 | キー | 型 | TTL | 中身 | 書く・読む |
 | --- | --- | --- | --- | --- |
-| `md:{o:<org_id>}:cur` | string | なし（バージョンの変更で上書き） | 今のメタデータのバージョン | Relay（確定の後）→ Runtime（5 秒ごとにも読み直す） |
+| `md:{o:<org_id>}:cur` | string | 60 秒（2026-12-24 に「なし」から改めた） | 今のメタデータのバージョン | Relay（確定の後）→ Runtime（5 秒ごとにも読み直す）。なければ、Runtime が writer の `orgs.metadata_version` を読んで入れる |
 | `md:{o:<org_id>}:man:<version>` | string（MessagePack＋zstd） | 7 日（使われなければ） | manifest（部品の鍵の一覧）。不変 | Runtime・Worker |
 | `md:{o:<org_id>}:seg:<hash>` | string（MessagePack＋zstd） | 7 日 | コンパイル済みの部品（`object:<object_id>`・`picklists`・`sharing`・`permsets`・`layouts:<object_id>`・`report_types`）。鍵は内容と形のバージョンのハッシュ | 同上 |
 | `md:{o:<org_id>}:perm:<version>:<perm_shape>` | string | 7 日 | 権限の形ごとのオブジェクト × 権限、項目 × 権限の表 | Runtime |
 | `md:{o:<org_id>}:build:<hash>` | string（`SET NX`） | 10 秒 | 部品を作る人の印（同時に 1 つだけが作る） | Runtime・Worker |
 | チャンネル `md:version` | pub/sub | — | `{ "org_id", "version" }` | Relay → Runtime |
 | `host:<my_domain>` | string | 5 分 | ホスト名 → `org_id` | 入口（組織の解決） |
-| `org:{o:<org_id>}:cfg` | hash | 60 秒＋変更で消す | `shard_no`、置き場所、`status`、`migrating`、機能の組、割り当ての値 | 入口、Runtime |
-| `usr:{o:<org_id>}:<user_id>` | hash | 5 分＋変更で消す | `perm_shape`、プロファイル、ロール、ロケール | Runtime |
+| `org:{o:<org_id>}:cfg` | hash | 60 秒＋変更で消す | `shard_no`、置き場所、`status`、`stops`、`migrating`（入口で早く断るため。保存は DB の値で決める）、機能の組、割り当ての値 | 入口、Runtime |
+| `usr:{o:<org_id>}:<user_id>` | hash | 5 分＋変更で消す | プロファイル、ロール、ロケール。画面の既定と表示にだけ使い、アクセスの判定には使わない（`perm_shape` は 2026-12-24 に外し、要求ごとに DB から求める） | Runtime |
 | `st:{o:<org_id>}:<object_id>` | string | 1 時間 | 問い合わせの統計（`stats_*` の写し） | Runtime |
 | `alloc:{o:<org_id>}:<alloc_id>:<minute>` | integer | 25 時間 | 割り当ての 1 分の桶（1,440 個の合計で 24 時間の窓） | Runtime・Worker（`INCRBY`）。1 分ごとに `org_usage_minutes` へ写す |
 | `conc:{o:<org_id>}:long` | sorted set（要求 ID → 開始のミリ秒） | 要素は 2 分 30 秒で消す | 長い要求の同時実行（`conc.long_running`） | Runtime |
@@ -70,7 +70,7 @@ Valkey のキー、S3 の配置、OpenSearch の索引、outbox・イベント�
 | --- | --- | --- |
 | `_id` | — | `{org_id}:{record_id}` |
 | `_routing` | — | `org_id` |
-| `_version`（`version_type=external`） | — | `row_version`。古い書き込みを 409 で捨てる |
+| `_version`（`version_type=external`） | — | `row_version` ＋ `metadata_version`（1 つのスナップショットで読む。2026-12-24 に `row_version` から改めた）。小さい番号と同じ番号の書き込みを 409 で捨てる |
 | `org_id`・`object_id`・`record_id`・`owner_id` | `keyword` | 全ての問い合わせに `org_id` と `object_id` の絞りを付ける |
 | `row_version`・`metadata_version` | `long` | |
 | `name` | `text`（`icu_normalizer` → `kuromoji_tokenizer` → 品詞の除去 → カタカナ → 長音）。部分の項目 `name.ngram`（`cjk_bigram`）、`name.prefix`（`edge_ngram` 1〜20） | |
@@ -78,6 +78,7 @@ Valkey のキー、S3 の配置、OpenSearch の索引、outbox・イベント�
 | `texts` | `nested`：`f`（`short`、`field_no`）、`v`（`text`＋`v.ngram`） | FLS で読めない項目で一致させないため項目ごと。長いテキストは最初の 32KB |
 | `phones`・`emails` | `keyword` | 数字だけ・小文字 |
 | `updated_at` | `date` | |
+| `deleted` | `boolean` | 消したレコードの印。値の項目（`name`・`texts` など）を持たない。1 日たったら整合の検査が消す（[search.md](../search.md) の 4.5 節） |
 | `_source` | `includes: [org_id, object_id, record_id, row_version, metadata_version]` | **値を置かない**。表示の値は DB から読む |
 
 - 解析器は E5 の着手前の PoC で決める（既定は kuromoji＋2-gram）。索引の主シャードは索引ごとに 2、複製 1。

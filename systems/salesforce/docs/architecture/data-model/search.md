@@ -72,7 +72,7 @@ erDiagram
 
 ### 2.2 `search_reindex_jobs`
 
-作り直しの仕事（`searchable` の変更、型の変換、項目の削除、マッピングの変更、組織の移動）。
+作り直しの仕事（`searchable` の変更、型の変換、項目の削除と復元、選択リストの表示の値の変更、オブジェクトの復元、マッピングの変更、組織の移動、リージョンの切り替え）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ erDiagram
 | `state` | `text` | NOT NULL | `'queued'` | `queued`・`running`・`done`・`failed` |
 | `started_at`・`finished_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(org_id, id)`。部分一意 `(org_id, object_id) WHERE state IN ('queued','running')`。仕事は `jobs`（class `search_reindex`、組織ごとの同時 1）。保持：終わってから 30 日。
+- キー：PK `(org_id, id)`。部分一意 `(org_id, object_id) WHERE state = 'queued'`。動いている仕事があっても、次の 1 つを待たせられる（2026-12-24 に `running` を外した。前は、動いている間の変更の分を、だれも作り直さなかった）。仕事は、`running` にした後でバージョンを読む。仕事は `jobs`（class `search_reindex`、組織ごとの同時 1。`dedupe_key` はこの表の `id`）。保持：終わってから 30 日。
 
 ### 2.3 `search_consistency_progress`
 

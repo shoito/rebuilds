@@ -142,7 +142,7 @@ erDiagram
         uuid org_id PK
         uuid record_id PK
         smallint shard_no PK
-        uuid instance_id FK
+        uuid instance_id PK, FK
         text editability
     }
 ```
@@ -261,7 +261,7 @@ erDiagram
 | `org_id`・`field_id`・`parent_id` | `uuid` | NOT NULL | — | |
 | `since` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(org_id, field_id, parent_id)`。行を書く時に `jobs`（class `metadata_post`）で予約する。直したら消す。
+- キー：PK `(org_id, field_id, parent_id)`。行を書く時に `jobs`（class `metadata_post`）で予約する。親の行を取ってから子を数え、値を書くのと同じトランザクションで消す。
 
 ## 4. 承認のプロセス
 
@@ -320,4 +320,4 @@ erDiagram
 | `instance_id` | `uuid` | NOT NULL | — | |
 | `editability` | `text` | NOT NULL | — | `admin_only`・`admin_or_current_approver` |
 
-- キー：PK `(org_id, record_id, shard_no)`。申請で書き、プロセスの規則（承認・却下・取り消し）で消す。Sandbox へは写さない。S1 の量：数十万行。
+- キー：PK `(org_id, record_id, instance_id, shard_no)`（申請ごとに 1 行。2026-12-24 に `instance_id` を足した）。申請で書き、プロセスの規則（承認・却下・取り消し）で、その申請の行だけを消す。Sandbox へは写さない。S1 の量：数十万行。
