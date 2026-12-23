@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "動かせるページを公開：Linear「応答を待たずに描いても、なぜ全員の画面がそろうのか」",
+    "url": "systems/linear/lab/index.html"
+  },
+  {
+    "date": "2026-12-23",
     "title": "動かせるページを公開：Coinbase「取り消せない送金を、どう一度だけ送るのか」",
     "url": "systems/coinbase/lab/index.html"
   },

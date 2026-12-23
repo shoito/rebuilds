@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。ブラウザが手元にデータを保存できること</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">課題管理のツールは「イシューの表を CRUD する」だけに見えますが、この題材の設計の中心は、ワークスペースのデータを手元に持ち、サーバーを待たずに操作し、後でサーバーの順序に合わせる<strong>同期エンジン</strong>です。課題管理の分野の決まりと、ローカルファーストの同期の考え方を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -356,7 +357,7 @@
         <button data-why="やり直すのは、取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけです。">パケットを捨てて、ブートストラップを最初からやり直す</button>
         <button>欠けた (100, 120] を取り戻してから当てる</button>
       </div>
-      <p class="why"><code>from &gt; L</code> は欠けなので、パケットを持ったまま (100, 120] を HTTP で取り戻し、順に当てます。サーバーからの配信（Valkey というメモリーのストアの pub/sub）は落ちてよいものとして作り、正しさは範囲の連続と取り戻しが持つので、やり直すのは取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけです。</p>
+      <p class="why"><code>from &gt; L</code> は欠けなので、パケットを持ったまま (100, 120] を HTTP で取り戻し、順に当てます。サーバーからの配信（Valkey というメモリーのストアの pub/sub）は落ちてよいものとして作り、正しさは範囲の連続と取り戻しが持ちます。最後の知らせが落ちると次の範囲が来ないので、サーバーの側で 5 秒ごとに最新の番号も確かめます。やり直すのは取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけです。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../slack/docs/primer/index.html#ordering">Slack</a>：チャンネルごとの連番 seq を振り、受け手は「受け取った seq が直前 + 1 か」だけで欠けを見つけます</li>
@@ -480,6 +481,7 @@
       </ol>
       <figcaption>描くのは最初、確定は最後。pending から外すのは ack ではなく、差分が届いて手元に保存したとき</figcaption>
     </figure>
+    <p>同じ値を続けて 2 回変えたときは、2 つ目に「この前にもう 1 つある」と書いて送ります。Writer は、1 つ目が済むまで 2 つ目を当てません。1 つ目だけが送り直しになっても、先に選んだ値が後から戻ってくることはありません（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>他の人の差分が来たら、確定した値に当ててから、自分の未確定の操作を当て直します。これが<a class="t" href="#g-rebase">載せ直し</a>です。たとえば手元で優先度を High にした（未確定）ところへ、同僚がタイトルを変えた差分が届くと、画面は新しいタイトルと High になります。ある変更から決まる別の変更（状態の時刻、親の自動で閉じるなど）は、共有のコードの <a class="t" href="#g-derive"><code>derive</code></a> で求め、クライアントは同じコードで予測します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 4〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0006-transactions-writer-and-idempotency.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0025-derived-changes-in-writer.md">ADR-0025</a>。</div>
   </section>
