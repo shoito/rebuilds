@@ -4,6 +4,7 @@
 //   docs/glossary/index.html  from every primer's <dl class="glossary">
 //   the generated blocks of a primer from its summary.json (scripts/summaries.mjs)
 //   index.html                the questions (docs/questions.json, summary.json) and the recent updates (docs/updates.json)
+//   systems/*/lab/index.html  the link to the next question that can be played
 //   feed.xml                  an Atom feed of docs/updates.json (ADR-0011)
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -286,6 +287,9 @@ ${entries}
 
 // The top page: every question, grouped by what goes wrong (docs/questions.json), and the latest updates.
 const QUESTIONS = 'docs/questions.json';
+const lab = (id) => `systems/${id}/lab/index.html`;
+const hasLab = (s) => existsSync(path.join(root, lab(s.id)));
+const question = (id) => esc(JSON.parse(read(`systems/${id}/docs/primer/summary.json`)).question);
 function questionsHtml() {
   const groups = JSON.parse(read(QUESTIONS));
   const subjects = groups.flatMap((g) => g.subjects);
@@ -293,15 +297,12 @@ function questionsHtml() {
   const primers = listFiles(['systems/*/docs/primer/summary.json']).map((f) => f.split('/')[1]).sort().join(' ');
   if (ids !== primers) throw new Error(`${QUESTIONS}: list every subject that has a primer, once`);
 
-  const text = (s) => esc(s).replace(/(\d) /g, '$1&nbsp;'); // no line break between a number and its unit
-  const lab = (id) => `systems/${id}/lab/index.html`;
-  const hasLab = (s) => existsSync(path.join(root, lab(s.id)));
+  const text = (s) => s.replace(/(\d) /g, '$1&nbsp;'); // no line break between a number and its unit
   const row = (s) => {
     const primer = `systems/${s.id}/docs/primer/index.html`;
-    const { question } = JSON.parse(read(`systems/${s.id}/docs/primer/summary.json`));
     const minutes = `約 ${readingMinutes(read(primer))} 分`;
     const end = hasLab(s) ? `<b>動かせる</b><a class="min" href="${primer}">資料 ${minutes}</a>` : `<span class="min">${minutes}</span>`;
-    return `<li data-subject="${s.id}"><a class="t" href="${hasLab(s) ? lab(s.id) : primer}">${text(question)}</a><p><strong>${esc(s.name)}</strong><span>${esc(s.genre)}</span>${end}</p></li>`;
+    return `<li data-subject="${s.id}"><a class="t" href="${hasLab(s) ? lab(s.id) : primer}">${text(question(s.id))}</a><p><strong>${esc(s.name)}</strong><span>${esc(s.genre)}</span>${end}</p></li>`;
   };
   const labs = subjects.filter(hasLab).length;
   return `
@@ -328,17 +329,32 @@ function indexPage() {
       </ul>
       `,
   };
-  let html = read('index.html');
+  return fill('index.html', blocks);
+}
+
+function fill(file, blocks) {
+  let html = read(file);
   for (const [name, block] of Object.entries(blocks)) {
     const re = new RegExp(`(<!-- generated:${name} -->)[\\s\\S]*?(<!-- /generated:${name} -->)`);
-    if (!re.test(html)) throw new Error(`index.html: missing <!-- generated:${name} --> block`);
+    if (!re.test(html)) throw new Error(`${file}: missing <!-- generated:${name} --> block`);
     html = html.replace(re, (_, open, close) => open + block + close);
   }
   return html;
 }
 
+// Every page that can be played leads to the next one, in the order of the top page.
+function labPages() {
+  const labs = JSON.parse(read(QUESTIONS)).flatMap((g) => g.subjects).filter(hasLab);
+  return labs.map((s, i) => {
+    const next = labs[(i + 1) % labs.length];
+    return [lab(s.id), fill(lab(s.id), { next: `
+      <li>次の問い：<a href="../../${next.id}/lab/index.html">${question(next.id)}</a>（${esc(next.name)}）</li>
+      ` })];
+  });
+}
+
 export function pages() {
-  return [...MD_PAGES.map((p) => [p.out, markdownPage(p)]), [GLOSSARY_OUT, glossaryPage()], ...summaryPages(),
+  return [...MD_PAGES.map((p) => [p.out, markdownPage(p)]), [GLOSSARY_OUT, glossaryPage()], ...summaryPages(), ...labPages(),
     ['index.html', indexPage()], [FEED_OUT, feedXml()]];
 }
 
