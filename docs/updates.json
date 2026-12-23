@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Notion「なぜ同じ段落を同時に打っても文字が消えないのか」",
+    "url": "systems/notion/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Kindle「文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか」",
     "url": "systems/kindle/lab/index.html"
   },

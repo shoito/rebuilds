@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">なぜ同じ段落を同時に打っても文字が消えないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と SQL の基本。Google ドキュメントなどで同時に編集した経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">ブロックでできた文書とデータベース、同時編集、ページの木を継承する権限、ワークスペースでのシャーディング。設計の文書が前提にしている分野の知識を、先に押さえます。RLS・outbox・冪等・UUIDv7・ER 図の記号は<a href="../../../../docs/primer/index.html">共通の前提知識</a>にあります。</p>
     <!-- generated:audience -->
@@ -471,7 +472,7 @@
       <li data-frag><strong>交ざり</strong>：2 人が同じ位置に長く書くと、文字単位で交ざる（<a class="t" href="#g-interleaving">interleaving</a>）方式があります。本家の RGA より交ざりにくい Fugue を選んでいます（左から右へ続けて打つ普通の入力が交ざらないことが示されています）。</li>
       <li data-frag><strong>書式の広がり</strong>：太字の末尾で打った文字は太字になり、リンクの末尾で打った文字はリンクになりません。Peritext はこの区別を同時編集でも保ちます。</li>
     </ul>
-    <p>段落の分割（Enter）と結合は、文字の範囲（<a class="t" href="#g-textslice">text slice</a>）を別のブロックへ移す操作で表します。文字の ID は変わらないので、分割の後に届いた操作も正しい場所に当たります。</p>
+    <p>段落の分割（Enter）と結合（行頭の Backspace）は、文字の範囲（<a class="t" href="#g-textslice">text slice</a>）を別のブロックへ移す操作で表します。文字の ID は変わらないので、分割の後に届いた操作も正しい場所に当たります。結合は、つなげる先が今もすぐ上にあるときだけ当てます。どのブロックも、見えない 1 文字を先頭に持つので、空の行に打った文字も、結合の後で行き先を失いません（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <div class="quiz" data-answer="2">
       <p class="q">CRDT で文字を削除したとき、ID ごと消さずに墓標として残すのはなぜ？</p>
       <div class="opts">
@@ -536,11 +537,11 @@
       </svg>
       <ol class="viz-cap">
         <li>登場するのは、端末・API・ページの採番の行・DB・Relay・同じページを開いている他の端末。</li>
-        <li>打鍵を 100ms ごとに 1 つのトランザクションにまとめ、端末の待ち行列に保存してから送る。ID（UUIDv7）はクライアントが振る。</li>
+        <li>打鍵を 100ms ごとに 1 つのトランザクションにまとめ、端末の待ち行列に保存し、前の答えを受けてから送る。ID（UUIDv7）はクライアントが振る。</li>
         <li>API が、ページの <code>page_seqs</code> の行をロックする。これがページごとの書き込みの直列化になる。</li>
         <li>権限・値・木の不変条件を検証し、ブロック・操作のログ・<a href="../../../../docs/primer/index.html#outbox">outbox</a> を 1 つの DB トランザクションで書く。ここで seq が確定する。</li>
         <li>Relay が outbox を読む。</li>
-        <li>そのページを開いている人へ配る。受け手は <code>seq</code> が飛んでいたら欠けに気づき、差分を取り直す。</li>
+        <li>そのページを開いている人へ配る。受け手は、<code>seq</code> の飛びと、60 秒ごとの照合で欠けに気づき、差分を取り直す。</li>
         <li>応答が届かず端末が再送しても、端末ごとの連番 <code>tx_counter</code> が適用済みの値以下なら、サーバーは当てずに成功だけを返す。</li>
       </ol>
       <figcaption>順序はページの行のロックで 1 つに決まり、確定は DB のコミットで決まる。配信と再送は、正しさを崩さない</figcaption>
