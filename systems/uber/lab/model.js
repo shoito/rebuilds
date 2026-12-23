@@ -70,13 +70,13 @@ export function model(design, { cars = 2 } = {}) {
       const set = (what) => ({ car: s.car.map((c, k) => (k === i ? { is: what, who: what === 'free' ? null : who } : c)) });
       const never = () => ({ out: { ...s.out, [who]: [...s.out[who], i].sort() } });
       const yes = design.several && coming(s, who).length ? 'for nothing' : 'comes';
+      // A driver who says nothing has said no once the time is over. The service cannot tell that from a yes still on its way.
       if (is === 'asked') {
         can(`${car} says yes`, set(yes), outside);
-        can(`${car} says no`, { ...set('free'), ...never() }, outside);
+        can(`${car} says no or nothing`, { ...set('free'), ...never() });
         can(`the yes of ${car} is held up`, set('held up'), { failure: true });
       }
-      // The service cannot tell a driver who does not answer from a yes that is still on its way.
-      if (is === 'asked' || is === 'held up') can(`the time for ${car} is over`, { ...set(is === 'asked' ? 'free' : 'late'), ...never() });
+      if (is === 'held up') can(`the time for ${car} is over`, { ...set('late'), ...never() });
       if (is === 'held up' || is === 'late') can(`the yes of ${car} arrives`, set(is === 'held up' || design.any ? yes : 'free'));
     });
     return list;

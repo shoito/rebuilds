@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">近い車から順に呼ぶと、なぜ全体の待ちが延びるのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：SQL とトランザクションの基本。一意の制約の意味</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">配車のアプリは「近くの車を呼ぶ」だけに見えますが、中には位置の流れ、地理の索引、配車の最適化、到着の予測、運賃の制度、決済と精算があります。そして日本では、誰が客を運んでよいか・運賃をどう決めるかが法令で細かく決まっています。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -242,7 +243,7 @@
     <ul>
       <li><code>awaiting_fare</code>：メーターの額が届かないとき。<strong>ドライバーはここで解放され</strong>、次のオファーを受けられます。</li>
       <li>乗客の取り消しは、受諾の前は無料、受諾から 120 秒の猶予を過ぎると<a class="t" href="#g-cancel-fee">キャンセル料</a>（ドライバーが約束より遅れていれば無料）。到着から 300 秒待ち、乗車地の 200 m 以内なら<a class="t" href="#g-noshow">無断キャンセル</a>にできます。</li>
-      <li>ドライバーの取り消し（受諾から乗車の開始の前まで）は、乗車を <code>requested</code> に戻して優先して再配車します。ただし、理由が「安全」「乗客の迷惑行為」なら <code>cancelled_by_driver</code>（乗客への料金なし）、配車の期限（<code>dispatch_deadline</code>）の後なら <code>no_driver_found</code> で終わります。</li>
+      <li>ドライバーの取り消し（受諾から乗車の開始の前まで）は、乗車を <code>requested</code> に戻して優先して再配車します。3 分の期限は、そこから数え直します。ただし、理由が「安全」「乗客の迷惑行為」なら <code>cancelled_by_driver</code>（乗客への料金なし）で終わります。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#states">メルカリ</a>：取引の状態に順位を持たせ、遅れて届いた運送会社の事象で状態を後ろに戻しません</li>
@@ -404,6 +405,7 @@
       <figcaption>その場で一番近い車を取ると、次の依頼に遠い車しか残らない。依頼と車の組を<a class="t" href="#g-assignment">割り当て問題</a>として、合計が最小になるように解く</figcaption>
     </figure>
     <p data-frag>この設計の<a class="t" href="#g-batch">バッチのマッチング</a>は、区域ごとに 2 秒ごとに締め、索引から候補を取り、道路の上の迎車の ETA でコストの行列を作って最小にします。条件（車両の種類、営業区域、運行枠、位置の鮮度など E1〜E9）に合わない組は解けない組にします。計算が 300 ms を超えたら、<a class="t" href="#g-greedy">貪欲法</a>に切り替えます。最適ではなくても、配車を止めないためです。</p>
+    <p data-frag>待っている依頼が 1 件だけでも、2 秒の締めまで待ちます。先に決めると、すぐ後に届いた依頼に、遠い車しか残らないからです（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p data-frag>配車は同じ入力と乱数の種から同じ結果を出すように書き、判断の入力を記録します。アルゴリズムを変えるときは、記録を再生して変更前と比べます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 3・5・6・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0013-batch-assignment-solver.md">ADR-0013</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0042-replay-and-shadow-gates-for-dispatch-and-pricing.md">ADR-0042</a>。</div>
   </section>
@@ -416,7 +418,7 @@
       <tr><td>15 秒</td><td>アプリが表示する残り時間</td></tr>
       <tr><td>16.5 秒</td><td>サーバーの期限（配信と送信の遅れの猶予 1.5 秒）</td></tr>
       <tr><td>5 秒</td><td>アプリが「受け取った」と返さなければ取り下げ（罰則にしない）</td></tr>
-      <tr><td>3 分・10 回</td><td>成立しなければ <code>no_driver_found</code></td></tr>
+      <tr><td>3 分・10 回</td><td>探し始めてから、この中で成立しなければ <code>no_driver_found</code></td></tr>
     </table>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 216" role="img" aria-label="1 件のオファーの時間の軸。送ってから 5 秒以内にアプリが受け取ったと返さなければ取り下げる。アプリは 15 秒の残り時間を表示し、サーバーは配信の遅れの猶予 1.5 秒を足した 16.5 秒を期限にする">
@@ -892,7 +894,7 @@
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
     <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">配車の組み合わせ方とオファー</p><p class="ctx">前提：駅前などで依頼が重なる。運送の主体は事業者で、ドライバーはオファーを断れる</p><div class="opts"><button>依頼ごとに最短の車を選ぶ</button><button>区域ごとにバッチで組む</button><button>需要の予測を入れて組む</button></div><div class="why"><p>この設計は「区域ごとにバッチで組む」を選びました。区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：バッチの待ちの分、最初のオファーまでが長くなる。辞退が続くと成立までが長くなる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>依頼ごとに最短の車を選ぶ</strong>：依頼がまばらで、まとめて組む相手がいないとき（バッチの代わりとして残す）</li><li><strong>需要の予測を入れて組む</strong>：需要の予測と学習の基盤が整い、先の依頼まで見越して組みたいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">配車の組み合わせ方とオファー</p><p class="ctx">前提：駅前などで依頼が重なる。運送の主体は事業者で、ドライバーはオファーを断れる</p><div class="opts"><button>依頼ごとに最短の車を選ぶ</button><button>区域ごとにバッチで組む</button><button>需要の予測を入れて組む</button></div><div class="why"><p>この設計は「区域ごとにバッチで組む」を選びました。区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：バッチの待ちの分、最初のオファーまでが長くなる。辞退が続くと成立までが長くなる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>依頼ごとに最短の車を選ぶ</strong>：依頼がまばらで、すぐ後に次の依頼が来ることが、ほとんどないとき（計算が間に合わないときの代わりにも使う）</li><li><strong>需要の予測を入れて組む</strong>：需要の予測と学習の基盤が整い、先の依頼まで見越して組みたいとき</li></ul></div></div>
     <div class="quiz choice" data-answer="3"><p class="q">地理の単位とドライバーの位置の持ち方</p><p class="ctx">前提：オンラインのドライバーが 4 秒ごとに位置を送り、配車は数秒ごとに近くの候補をまとめて読む</p><div class="opts"><button>位置を PostGIS に書く</button><button>位置を Valkey の地理に置く</button><button>位置をメモリの索引に置く</button></div><div class="why"><p>この設計は「位置をメモリの索引に置く」を選びました。自前の六角形の階層の格子（geogrid）。位置はメモリの上の索引に置き、正本にしない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：格子と索引を自前で作り、索引の持ち主のリースと作り直しを自分で持つ</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>位置を PostGIS に書く</strong>：台数と更新が少なく、最新の位置をほかの表と SQL で結んで問いたいとき</li><li><strong>位置を Valkey の地理に置く</strong>：S1 の規模で、候補を読むたびの往復を受け入れられるとき</li></ul></div></div>
     <div class="quiz choice" data-answer="2"><p class="q">変動運賃をどう決めるか</p><p class="ctx">前提：運賃の変動には事業者ごとの認可が要り、幅は上下 5 割。複数の事業者が同じ基盤に乗る</p><div class="opts"><button>基盤が共通の倍率を計算する</button><button>事業者の時間帯の表で変える</button><button>事業者ごとの需給で計算する</button><button>変動運賃をまったく扱わない</button></div><div class="why"><p>この設計は「事業者の時間帯の表で変える」を選びました。事業者が決めた時間帯の表で、認可の幅（上下 5 割）の中だけで変える（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md">ADR-0020</a>）</p><p class="cost">引き受けたコスト：需給に即した細かい変動は、S1 ではできない。事業者ごとに価格の群が分かれ、候補が狭まりうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>基盤が共通の倍率を計算する</strong>：事業者の運賃をそろえて動かしても、競争法の上で問題がないと確かめられたとき</li><li><strong>事業者ごとの需給で計算する</strong>：需給の信号の作り方が、法務の確認（L9）で問題ないと分かったとき</li><li><strong>変動運賃をまったく扱わない</strong>：事業者が変動運賃の認可を受けておらず、固定の運賃だけで足りるとき</li></ul></div></div>
   </section>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>近い車から順に呼ぶと、なぜ全体の待ちが延びるのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、2 人を必要より長く待たせてください。ほぼ同時に車を呼んだ人たちが、合わせていちばん短い待ちで乗れる設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="近い車から順に呼ぶと、なぜ全体の待ちが延びるのか">
+<meta property="og:description" content="起こる順番を選んで、2 人を必要より長く待たせてください。ほぼ同時に車を呼んだ人たちが、合わせていちばん短い待ちで乗れる設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/uber/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/uber/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Uber</span></header>
+<main>
+  <h1>近い車から順に呼ぶと、なぜ全体の待ちが延びるのか</h1>
+  <p class="lead">近くに空車が 2 台あり、A と B が、それぞれ車を呼びます。<strong>次に起こることを選んで、2 人を必要より長く待たせてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#dispatch">Uber の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>2 秒ごとにまとめて組むことも、1 台ずつ頼むことも、遅れた返事を断ることも、決めてありました。ただし、待っている人が 1 人だけなら、2 秒を待たないことにしていました。1 人なら、いちばん近い車を選ぶのと、結果は同じだからです。</p>
+      <p>その 1 人だけを見れば、そのとおりです。抜けていたのは、すぐ後に呼ぶ人のことでした。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">配車の設計</a>の 3 節）。穴はほかにもありました。電波の届かない所で、ドライバーが先に取り消しても、乗客には分かりません。しばらくして乗客も取り消すと、キャンセル料を取られる手順でした。今は、ドライバーの端末に残った記録が届いてから、料金を決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>配車に限りません。来た仕事を、空いている人や機械に割り当てる所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>来た順に決めると、後の人に何が残るか。</strong>先の人にいちばんよい物を渡すと、後の人の分が、それ以上に悪くなることがあります。少しためてから決められないか、どれだけなら待てるかを考えます。</li>
+      <li><strong>急ぐための近道が、約束を破っていないか。</strong>「1 件だけなら、すぐに」のような例外は、その 1 件には正しく見えます。すぐ後に次が来たときのことまで、確かめます。</li>
+      <li><strong>返事がないことを、「断られた」と読んでいないか。</strong>遅れているだけかもしれません。返事の締め切りを 1 か所で決め、過ぎてから届いた返事は断って、相手にもそう伝えます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>続けて呼ぶことも、返事が遅れることも、ここでは好きなように起こせます。実際の割合は、動かして測るしかありません。</li>
+      <li><strong>2 秒の区切りをまたいで呼んだら。</strong>A が呼び、区切りが来て、そのすぐ後に B が呼ぶと、工夫 4 でも、合わせて 11 分になることがあります。区切りを長くすれば減りますが、そのぶん、だれもが長く待ちます。文書では、いまは 2 秒と決めてあります。</li>
+      <li><strong>断る車があったら。</strong>断られた人だけを、残った車で組み直します。ほかの人に頼んである車は、動かしません。車を 3 台にして試すと、合計がいちばん短くならない順番がありました。</li>
+      <li><strong>合計だけを見てよいか。</strong>着くまでの分数が違えば、合計がいちばん短い組が、1 人だけを長く待たせることもあります。文書では、15 分より遠い車には頼みません。最近返事をしなかった車も、少し後回しにします。</li>
+      <li><strong>ここに書いていない動き。</strong>道が混んで遅れること、もうすぐ空く車、カードの支払い、呼んだ後や受けた後の取り消し、遠くのデータセンターへの切り替えは、入れていません。あとの 3 つは、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../airbnb/lab/index.html">同じ夜の部屋が、なぜ二重に予約されないのか</a>（Airbnb）。こちらも、期限が切れたあとに、知らせが届いたときの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../google-calendar/lab/index.html">国が夏時間をやめても、なぜ会議は 9 時のままなのか</a>（Google カレンダー）</li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Uber の設計の資料</a>（約 20 分）。車の位置の集め方、着くまでの時間の見積もり、日本の運賃の決まり、支払い、安全の機能まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 100 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">まとめて組み、1 台ずつ頼むという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0015-offer-protocol-decision-log-and-replay.md">頼んでから返事を待つまでの手順の決定</a>。文書では、2 秒ごとにまとめて組むことをバッチ、車に頼むことをオファー、いちばん近い車から順に決めることを貪欲法、着くまでの時間を ETA と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Uber の運営会社とは関係がなく、実際の Uber の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>
