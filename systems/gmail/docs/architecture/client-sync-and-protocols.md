@@ -219,7 +219,7 @@ stateDiagram-v2
 
 | 名前 | 種類 | 中身 |
 | --- | --- | --- |
-| `<Brand>Thread/set` | メソッド | スレッドへの操作（`archive`、`addLabel`、`removeLabel`、`markRead`、`markUnread`、`trash`、`spam`、`notSpam`、`mute`、`unmute`、`snooze`）。`ifInState` を受ける |
+| `<Brand>Thread/set` | メソッド | スレッドへの操作（`archive`、`addLabel`、`removeLabel`、`markRead`、`markUnread`、`trash`、`spam`、`notSpam`、`mute`、`unmute`、`snooze`）。`emailIds`（押した時に画面にあったメッセージ）を必ず添え、それだけに当てる。`mute`・`unmute` はスレッドに当てる。`ifInState` を受ける |
 | `<Brand>Unsubscribe/set` | メソッド | 一括の配信停止の実行（[web-client.md](web-client.md) の 9 節。法務の L2） |
 | `<Brand>Device/set`・`/get` | メソッド | モバイルの端末の登録（[mobile-and-push.md](mobile-and-push.md) の 5 節） |
 | `<brand>:query` | `Email/query` の条件 | 検索の文字列 |
@@ -230,6 +230,7 @@ stateDiagram-v2
 | `<brand>:unsubscribe` | Email の性質 | 一括の配信停止のボタンを出せるか |
 | `<brand>:muted` | Thread の性質 | ミュート |
 | `<brand>:releaseAt` | EmailSubmission の性質（読み出しだけ） | 解放の時刻（元に戻す送信の窓の終わり、または予約の時刻）。6.6 節 |
+| `<brand>:operationId` | EmailSubmission の性質（作るときだけ） | 「送信」を押すごとに端末が作る ID（UUID）。6.6 節 |
 
 - 名前に `<Brand>`・`<brand>:` を付けるのは、標準の将来の名前とぶつからないためと、本家の名前を使わないため（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
 
@@ -239,6 +240,7 @@ stateDiagram-v2
 - 予約の送信は、`envelope.mailFrom.parameters` の `HOLDUNTIL`（時刻）か `HOLDFOR`（秒）で表す（RFC 4865）。予約は 1 アカウント 100 通まで、1 年先まで（[filters-forwarding-and-automation.md](filters-forwarding-and-automation.md) の 7.3 節）。
 - 元に戻す送信の窓（5・10・20・30 秒）は、サーバーがアカウントの設定から足す。`HOLD*` がなければ `sendAt` は作成の時刻（RFC 8621 の 7 節の MUST）で、窓の終わりは `<brand>:releaseAt` で返す。`HOLD*` があれば `sendAt` は解放の時刻。統合の検証で「`sendAt = 作成の時刻 + 窓`」から直した（[ADR-0041](../decisions/0041-jmap-extensions-and-mailbox-mapping.md) の注記）。
 - 作成の応答の後、`release_at` まで `undoStatus = pending`。メッセージは `DRAFT` を外して `SCHEDULED` を持つ（「送信済み」は持たない。[architecture/README.md](README.md) の 1.3 節 B）。`onSuccessUpdateEmail` で下書きの箱から送信済みの箱へ移す差分は、この保留の状態への移しとして当てる。
+- **同じ送信を 2 回作らない**：Web とアプリは、作成に `<brand>:operationId` を付ける。同じ ID の作成がもう一度届いたら、サーバーは新しく作らず、最初の依頼を今の状態のまま `created` に返す（取り消した後なら `canceled`）。応答を失った送り直しで 2 通にならず、取り消した後に遅れて届いた要求で送られることもない。
 - `undoStatus` を `canceled` にする更新は、まだ `pending` なら受け、メッセージを `DRAFT` に戻す。既に解放を始めていたら `cannotUnsend`（RFC 8621 の 7.5 節）。
 - 解放の後、`SCHEDULED` を外して `SENT` を付け、`undoStatus = final`。`deliveryStatus` は [outbound-smtp-and-reputation.md](outbound-smtp-and-reputation.md) の `submission_recipients` から作る。
 
@@ -411,7 +413,7 @@ sequenceDiagram
 | `labels` に足す列 | `uid_jump_floor` | — | 4.4 |
 | `all_mail_uids` | `message_id`、`uid`、`modseq`（`All Mail` の所属の UID） | 主キー `(tenant_id, account_id, message_id)`。一意 `(account_id, uid)` | 7.3 |
 | `message_keywords` | `message_id`、`keyword` | 主キー `(tenant_id, account_id, message_id, keyword)` | 6.4 |
-| `submissions`（本体） | `submission_id`、`email_id`、`identity_id`、`envelope_enc`（封筒の平文。列の暗号化。宛先の HMAC と数は `submission_recipients`）、`hold_kind`（`undo`・`scheduled`・`none`）、`release_at`、`undo_status`（`pending`・`final`・`canceled`）、`state`（[filters-forwarding-and-automation.md](filters-forwarding-and-automation.md) の 7.3 節）、`source`（`jmap`・`smtp`）、`created_modseq` | 主キー `(tenant_id, account_id, submission_id)`。索引 `(account_id, release_at) WHERE state='pending'` | 6.6 |
+| `submissions`（本体） | `submission_id`、`email_id`、`identity_id`、`envelope_enc`（封筒の平文。列の暗号化。宛先の HMAC と数は `submission_recipients`）、`hold_kind`（`undo`・`scheduled`・`none`）、`release_at`、`undo_status`（`pending`・`final`・`canceled`）、`state`（[filters-forwarding-and-automation.md](filters-forwarding-and-automation.md) の 7.3 節）、`source`（`jmap`・`smtp`）、`client_op_id`（`<brand>:operationId`）、`created_modseq` | 主キー `(tenant_id, account_id, submission_id)`。索引 `(account_id, release_at) WHERE state='pending'` | 6.6 |
 | `sent_dedupe` | `message_id_hdr_hash`、`message_id`、`expires_at`（24 時間） | 主キー `(tenant_id, account_id, message_id_hdr_hash)` | 7.6 |
 | outbox の種類 | `account.changed(account_id, modseq)` | — | 4.1 |
 

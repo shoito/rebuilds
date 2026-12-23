@@ -104,13 +104,13 @@ stateDiagram-v2
     inflight --> rejected: 拒否（notFound、forbidden、invalidProperties）
     rejected --> [*]: 画面から取り消し、知らせを出す
     confirmed --> [*]: サーバーの状態に含まれた
-    queued --> canceled: 利用者が取り消す（元に戻す）
+    queued --> canceled: 利用者が取り消す（一度も送っていないときだけ）
     canceled --> [*]
 ```
 
-- 操作は JMAP の差分（`mailboxIds/<id>: true|null`、`keywords/$seen: true|null`）か、拡張の `<Brand>Thread/set` で表し、全体の置き換えを使わない（[client-sync-and-protocols.md](client-sync-and-protocols.md) の 9 節）。集合の足し引きなので、他の端末の変更と順序を入れ替えても結果が同じ。
-- 各操作は手元の ID を持ち、同じ操作の再送が 2 回当たっても結果が同じ（差分が冪等）。
-- 「元に戻す」（アーカイブの直後のトースト）は、逆の差分を待ち行列に足す。まだ `queued` なら、元の操作を `canceled` にする。
+- 操作は JMAP の差分（`mailboxIds/<id>: true|null`、`keywords/$seen: true|null`）か、拡張の `<Brand>Thread/set` で表し、全体の置き換えを使わない（[client-sync-and-protocols.md](client-sync-and-protocols.md) の 9 節）。集合の足し引きなので、他の端末の変更と順序を入れ替えても結果が同じ。スレッドの操作には、押した時に画面にあったメッセージの ID を添える。溜めている間に届いた返信を、見ないまま片付けないため。
+- 各操作は手元の ID を持ち、同じ操作の再送が 2 回当たっても結果が同じ（差分が冪等）。メールの送信（`EmailSubmission/set` の作成）は差分ではないので、手元の ID を `<brand>:operationId` として送り、サーバーが 2 回目を除く（[client-sync-and-protocols.md](client-sync-and-protocols.md) の 6.6 節）。
+- 「元に戻す」（アーカイブの直後のトースト）は、逆の差分を待ち行列に足す。元の操作を一度も送っていなければ、送らずに `canceled` にする。一度でも送った操作は、応答を失って `queued` に戻っていても取り下げない。サーバーでは終わっていることがあるため。
 
 ### 5.3 載せ直し
 
@@ -143,6 +143,8 @@ stateDiagram-v2
 
 - 送信を押すと、`EmailSubmission/set` を送り、画面の下に「送信しています… 元に戻す」と、窓の残り（5・10・20・30 秒）を出す。窓は EmailSubmission の `<brand>:releaseAt` から数え、端末の時計のずれを `Date` の応答のヘッダーで補う。
 - 「元に戻す」は `undoStatus: canceled` の更新を送る。成功すれば作成の画面を元の内容で開く。`cannotUnsend` なら「送信を取り消せなかった」と出す。
+- 送信の応答を失っていたら、同じ `<brand>:operationId` で作成をもう一度送り、返った ID を取り消す。結果が分かるまで「取り消しています」と出し、取り消せたとは出さない。
+- 最初に送ってから 7 日を過ぎても結果の分からない送信は、送り直さない。元のメッセージを読み、`DRAFT` なら「送っていない」、そうでなければ「送った」と示す。サーバーの依頼の行は 30 日で消え、その後の送り直しは新しい送信になるため。
 - 予約の送信は、日時の選び方（今日の夕方、明日の朝、月曜の朝、任意）と、アカウントの時間帯で `HOLDUNTIL` を作る（[client-sync-and-protocols.md](client-sync-and-protocols.md) の 6.6 節）。予約の一覧は `in:scheduled`。100 通を超えたら作れないと出す。
 
 ## 7. HTML メールの安全な描画（ADR-0044）

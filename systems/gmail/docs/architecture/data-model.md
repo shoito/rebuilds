@@ -67,7 +67,7 @@
 | 種類 | 型 | 作り方 | 対象 |
 | --- | --- | --- | --- |
 | UUIDv7 | `uuid` | PostgreSQL 18 の `uuidv7()`（部品の中では同じ形を作るライブラリ） | `tenant_id`、`account_id`、`message_id`、`thread_id`、`label_id`、`spool_id`、`submission_id`、`blob_id`、ほぼすべての行の ID |
-| `blob_id` | `uuid` | `UUIDv7(spool_id の時刻) ＋ spool_id の HMAC の下位`（読み直しで同じ値） | blob |
+| `blob_id` | `uuid` | `UUIDv7(spool_id の時刻) ＋ spool_id の HMAC の下位`（読み直しで同じ値。隔離からの解放は `quarantine_id` から） | blob |
 | 役 `all` の `label_id` | `uuid` | 固定の `00000000-0000-7000-8000-000000000001`（D-9） | 仮想の箱 |
 | JMAP・IMAP の ID | `text` | `M`・`T`・`L`・`S`・`B` ＋ base64url（[stores.md](data-model/stores.md) の 7 節）。`EMAILID` は `(message_id, object_gen)` から | 外に出す ID。DB に持たない |
 | `modseq` | `bigint` | アカウントで 1 ずつ。切り替えで 2^24 跳ばす | change log、同期 |
@@ -123,9 +123,9 @@ X4 の作業は「どのアカウントに期限の来た行があるか」を�
 | `preserved_messages` | `(retain_until) WHERE … hold_ids が空` | 保全の行の期限 |
 | `sent_dedupe` | `(expires_at)` | 24 時間の掃除 |
 | `devices` | `(last_seen_at)` | 90 日の掃除 |
-| `submission_recipients` | `(first_attempt_at) WHERE state IN ('queued','deferred')` | 毎時の突き合わせ（SQS の欠け） |
+| `submission_recipients` | `(next_attempt_at) WHERE state IN ('queued','deferred')` | 毎時の突き合わせ（SQS の欠け） |
 | `search_accounts` | `(rebuild_state) WHERE rebuild_state IN ('queued','running')` | 索引の作り直し |
-| directory `quarantine_items` | `(expires_at) WHERE state = 'held'` | 隔離の 30 日 |
+| directory `quarantine_items` | `(expires_at) WHERE state = 'held'`、`(acted_at) WHERE state = 'releasing'` | 隔離の 30 日、解放の見届け（10 分ごと） |
 | directory `exports` | `(expires_at) WHERE state = 'ready'` | 書き出しの 15 日 |
 | directory `recovery_requests` | `(wait_until) WHERE state = 'waiting'` | 回復の 72 時間 |
 | directory `push_subscriptions` | `(expires_at)` | 購読の期限 |
@@ -212,7 +212,7 @@ X4 の作業は「どのアカウントに期限の来た行があるか」を�
 | 分割しない表 | — | — | 各表の「保持」 | X4 の作業（3.4 節） |
 
 - 分割した表の主キーと一意の制約は分割の鍵を含める。分割した表へは外部キーを張らない（論理の参照）。分割は `pg_partman` で先に作る（日 14 個、月 3 個）。
-- 重複の除きの一意が要る表は、分割の鍵が読み直しで同じ値になる形にする（`delivery_log.accept_day` は `delivery_id` の時刻から決める。D-1）。
+- 重複の除きの一意が要る表は、分割の鍵が読み直しで同じ値になる形にする（`delivery_log.accept_day` は `delivery_id` の時刻から、本システムの中の送信は解放の時刻から決める。D-1）。
 - **追記だけの表**：`changes`、`imap_vanished`、`delivery_log`、`audit_events`、`signin_events`、`account_risk_events`、`dkim_key_events`、`filter_rollouts`。ロールに UPDATE を与えないか、トリガーで拒む。
 - **消去の順**（[ADR-0031](../decisions/0031-blob-references-gc-and-quota.md)・[ADR-0060](../decisions/0060-key-hierarchy-and-crypto-erasure.md)）：メッセージの行を消す（保留・規則に当たれば保全の行へ移す）→ outbox で参照を外す → 参照 0 から 1 時間の確かめ → 包んだ鍵を消す（24 時間以内。NFR-015）→ 7 日の後に S3 のオブジェクトを消すかパックの詰め直しで落とす → S3 のバージョンと大阪の写しは 30 日（L6）→ Aurora のバックアップは 35 日。テナントの消去は TRK を消す（保留・保全・`archived` があれば止める）。
 
@@ -569,10 +569,10 @@ erDiagram
 | 段 | 部品とトランザクション | 書くもの | 守るもの |
 | --- | --- | --- | --- |
 | 1 受け付け | `mx-edge`（DB を書かない） | スプールのオブジェクト（S3）→ 配送の依頼（SQS）→ 250。拒めば `spool-rejected` のバッチ | 250 はスプールと依頼の両方の確定の後（[ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)）。確定の予算 5 秒で 451 |
-| 2 選別と展開 | `inbound-pipeline`・`spam-scorer`・`content-scanner`（DB を書かない） | 特徴の記録（S3、C1・C2）、展開の記録（S3）、再送の重複の印（Valkey） | 選別は配送ごとに 1 回。C3 はメモリーの中だけ |
+| 2 選別と展開 | `inbound-pipeline`・`spam-scorer`・`content-scanner`（DB を書かない） | 特徴の記録（S3、C1・C2）、展開の記録（S3）、再送の重複の印（Valkey。値は `spool_id`） | 選別は配送ごとに 1 回。C3 はメモリーの中だけ。重複の印を書いた後に止まっても、読み直しが配る |
 | 3 blob | `inbound-pipeline` → blob の目録のシャード（1 つのトランザクション）→ S3 | `blob_catalog`（`leased`）、`blob_wrapped_keys`（受け手のテナントごと）、`blob_refs`（`lease`）→ `blobs/…` に PUT | `blob_id` は `spool_id` から決まり、作成も PUT も冪等 |
 | 4 配送 | `mailstore.deliver`、受け手のシャードの 1 つのトランザクション（受け手ごと） | `delivery_log`（`ON CONFLICT DO NOTHING`。0 行なら終わり）→ `accounts_state`（`FOR UPDATE`、`modseq` を進める）→ スレッド（候補を `thread_id` の順に `FOR UPDATE`、合わせ）→ `messages` → `message_labels`（UID を振る）・`labels` の件数・`thread_labels` → `all_mail_uids` → `account_usage` → `changes` → `outbox`（`account.changed`、`message.delivered`、`blob.ref_added`） | 冪等（`(delivery_id, account_id)`）、受け手の文脈で書く（X2）、`modseq` の単調、迷惑メールとゴミ箱の排他、`threadId` を変えない |
-| 隔離 | 4 の代わりに directory の `quarantine_items` と S3 `quarantine/…`、その後シャードの `delivery_log`（`quarantined`） | | 写しが確定するまで終わりの印を書かない |
+| 隔離 | 4 の代わりにシャードの `delivery_log`（`quarantined`）、その後 S3 `quarantine/…` と directory の `quarantine_items`。解放は、鍵を `quarantine_id` にした新しい配送（3 と 4） | | 写しと行が確定するまで終わりの印を書かない |
 | 5 後追い | outbox → `blob-ref-applier`（`blob_refs` の `mailbox`）、`search-indexer` → `search-node`（小さなセグメント、`doc_no`）、`push-gateway`・`push-notifier` | | 参照は行の挿入で冪等。索引は p95 10 秒 |
 | 6 終わり | `inbound-pipeline` | すべての受け手が終わったら `spool-done` のバッチ（10 秒か 1,000 件）、`lease` を外す（全受け手の `mailbox` の参照が届いた後）、SQS のメッセージを消す | バッチを書く前に止まったら読み直しか掃除の役が載せ直す。配送は冪等 |
 
@@ -581,13 +581,13 @@ erDiagram
 | 不変条件 | 守り方（DB・形式・試験） | 根拠 |
 | --- | --- | --- |
 | **250 はスプールと待ち行列の確定の後だけ** | `mx-edge` のステートマシン：PUT（`x-amz-checksum-sha256`）と SQS の送信の両方の成功の後に 250、確定の予算 5 秒で 451。submission も `mailstore` の確定の後に 250 | [ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) |
-| **受け付けたメッセージを失わない** | 掃除の役（5 分ごと、`spool/` と `spool-done`・`spool-rejected` のバッチの突き合わせ）、DLQ を消さない、毎時の突き合わせ（1 時間で印のないもの 1 件で SEV1 の候補）、隔離の写しの前に終わりの印を書かない、大阪での配り直し（失うより重複）。PROP-CAP-001 | [ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)、[ADR-0064](../decisions/0064-storage-classes-and-region-replication.md) |
-| **配送は受け手ごとに 1 回** | `delivery_log` の PK `(tenant_id, account_id, accept_day, delivery_id)` と `ON CONFLICT DO NOTHING`。`accept_day` は `delivery_id` から決まる。保持 90 日 ≥ スプールの寿命 | [ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0051](../decisions/0051-address-groups-expansion-and-loop-prevention.md) |
+| **受け付けたメッセージを失わない** | 掃除の役（5 分ごと、`spool/` と `spool-done`・`spool-rejected` のバッチの突き合わせ）、DLQ を消さない、毎時の突き合わせ（1 時間で印のないもの 1 件で SEV1 の候補）、隔離の写しの前に終わりの印を書かない、大阪での配り直し（失うより重複。配った記録が写った時刻より後の印は数えない）。PROP-CAP-001、PROP-INFRA-002 | [ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)、[ADR-0064](../decisions/0064-storage-classes-and-region-replication.md) |
+| **配送は受け手ごとに 1 回** | `delivery_log` の PK `(tenant_id, account_id, accept_day, delivery_id)` と `ON CONFLICT DO NOTHING`。`accept_day` は `delivery_id`（本システムの中の送信は解放の時刻）から決まる。保持 90 日 ≥ スプールの寿命 | [ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0051](../decisions/0051-address-groups-expansion-and-loop-prevention.md) |
 | **受け付けた後に迷惑メールで送り返さない** | DSN を作るのは `delivery_log.result_code = dsn_created`（配送の不能）だけ。選別の判定から DSN の経路がない（PROP-FLT-003） | [ADR-0002](../decisions/0002-accept-then-filter.md) |
 | **blob のバイトは変わらない。配る形は読む時に当てる** | blob v1 は不変（nonce の決め方が不変に依る）。編集は `messages.view_edits` だけ。配った後の編集は `object_gen` を進める | [ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)、[ADR-0030](../decisions/0030-blob-format-v1-and-envelope-keys.md)、[ADR-0032](../decisions/0032-served-view-edits.md) |
 | **重複の排除は 1 つの配送の中だけ** | `blob_id` は `spool_id`・`submission_id` から決まり、中身のハッシュで引く索引を持たない（`orig_sha256` に索引を張らない。CI）。`dup:` は同じアカウントの再送の抑えで blob を共有しない | [ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md) |
 | **blob は参照が 0 になってから消す。参照 0 は戻らない** | `blob_refs` の行の集合、lease は全受け手の参照の後に外す、`zero` から 1 時間の確かめ（元の行があれば参照を足し直して警報）、鍵の破棄は 24 時間以内、物理の消去は 7 日の後 | [ADR-0031](../decisions/0031-blob-references-gc-and-quota.md) |
-| **迷惑メールとゴミ箱は排他** | `messages` の CHECK `NOT (trash_at IS NOT NULL AND spam_at IS NOT NULL)`、`message_labels` のトリガー、`apply_label_op`（DT-MBX の行 7・9）だけが所属を変える | [ADR-0004](../decisions/0004-labels-as-primary-mailbox-model.md)、[ADR-0033](../decisions/0033-label-operations-decision-table.md) |
+| **迷惑メールとゴミ箱は排他** | `messages` の CHECK `NOT (trash_at IS NOT NULL AND spam_at IS NOT NULL)`、`message_labels` のトリガー（所属と `trash_at`・`spam_at` の有無もそろえる）、`apply_label_op`（DT-MBX の行 7・9）だけが所属を変える | [ADR-0004](../decisions/0004-labels-as-primary-mailbox-model.md)、[ADR-0033](../decisions/0033-label-operations-decision-table.md) |
 | **`threadId` は変わらない（移すときは消して作り直す）** | 合わせで移るメッセージは `object_gen` を進め、change log に古い世代の `destroyed` と新しい世代の `created`（`regenerated`）。スレッドは自動で分けない | [ADR-0005](../decisions/0005-threading-algorithm.md)、[ADR-0034](../decisions/0034-threading-implementation-and-merge.md) |
 | **`modseq` はアカウントで単調に増える** | `accounts_state` を `FOR UPDATE` で取って 1 進める。下げる更新を拒むトリガー。切り替えで `epoch` を進めて 2^24 跳ばす。箱の `highest_modseq`・`uidnext` も下げない | [ADR-0006](../decisions/0006-sync-protocol-jmap-imap-and-modseq.md)、[ADR-0039](../decisions/0039-change-log-states-and-jmap-changes.md) |
 | **メールボックスの状態は `mailstore` だけが書き、同じトランザクションで change log と outbox を書く** | シャードの表の書き込みの権限は `mailstore` のロールだけ。変更の関数は `modseq`・`changes`・`outbox` を書かないとコミットできない（試験と lint） | [ADR-0006](../decisions/0006-sync-protocol-jmap-imap-and-modseq.md) |
@@ -610,14 +610,14 @@ erDiagram
 
 | # | 決めたこと | 理由 |
 | --- | --- | --- |
-| D-1 | `delivery_log` を directory でなく受け手のメールボックスのシャードに置き、配送と同じトランザクションで書く。配送の冪等の正本を兼ね、PK に `delivery_id` の時刻から決まる `accept_day` を含める。90 日 | 1 日 7,200 万行・90 日 1.3〜1.5 TB を directory に足さない。書き込みはシャードで分かれ、配送の行が 8 から 9 に増えるだけ。RLS の外の表を増やさない。メッセージを消しても読み直しで再び配らない |
+| D-1 | `delivery_log` を directory でなく受け手のメールボックスのシャードに置き、配送と同じトランザクションで書く。配送の冪等の正本を兼ね、PK に `delivery_id` の時刻から決まる `accept_day`（2026-12-24 から、本システムの中の送信は解放の日）を含める。90 日 | 1 日 7,200 万行・90 日 1.3〜1.5 TB を directory に足さない。書き込みはシャードで分かれ、配送の行が 8 から 9 に増えるだけ。RLS の外の表を増やさない。メッセージを消しても読み直しで再び配らない |
 | D-2 | `messages` の中心の列（`origin`、`delivery_id`、`subject`、`from_addr`、`header_summary`、`msgid_hash`、`sent_at`、`unsubscribe_kind`、`attachment_blocked`）を決めた | 領域の文書は足す列だけを持ち、本体の列がなかった |
 | D-3 | `message_labels` の `modseq` は所属の最後の変更（ADR-0004 の `added_modseq`）。`received_at` の写しを持つ | 箱の `MODSEQ`、所属ごとの `\Deleted`、箱の一覧の並び |
 | D-4 | `tenant_keks` の列は [security.md](security.md) の 13 節を正にした（`kek_id`、`day`、`kek_wrapped`、`trk_version`） | message-parsing-and-storage.md の行が KMS で包む古い形だった（ADR-0030 の注記） |
 | D-5 | `unsubscribe_actions` の列は [sender-authentication.md](sender-authentication.md) を正にした（`sender_domain`、`method`、`result`、`created_at`）。PK は web-client.md の `(tenant_id, account_id, message_id)` | 2 つの文書で列が違った |
 | D-6 | attachment-and-url-scanning.md の `image_settings` を `account_settings.external_images` にまとめた | 同じ値が 2 つの表にあった |
 | D-7 | `org_usage` はシャードごとの行で、組織の量はその和（数え直しの上書き） | 足し引きは重複と欠けでずれる |
-| D-8 | `delivery_log.delivery_id`（`spool_id` か `submission_id`）と `delivery_kind` | 本システムの中の送信の受け手も同じ冪等の表で扱う |
+| D-8 | `delivery_log.delivery_id`（`spool_id` か `submission_id`。2026-12-24 から、隔離の解放は `quarantine_id`）と `delivery_kind` | 本システムの中の送信の受け手も同じ冪等の表で扱う |
 | D-9 | JMAP・IMAP の ID の形、役 `all` の固定の `label_id`（[stores.md](data-model/stores.md) の 7 節） | `imap_vanished` が「固定の ID」を求めていた。外に出す ID の形を 1 つにする |
 | D-10 | outbox はどの DB も同じ形（`created_day` の日の分割、`lane` 16 本）。`outbox_relay_positions` は `(db_id, lane)` | ADR-0007 の「outbox の読み出しの位置」を表にし、アカウントの順を保つ |
 | D-11 | DMARC の `rua` の `org_token` は、テナントの ID を本システムの鍵で AES-SIV にした値。表で引かない | 組織の ID を推し量らせず、RLS の外の引きの表を足さない |

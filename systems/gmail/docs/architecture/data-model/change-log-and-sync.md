@@ -247,7 +247,7 @@ erDiagram
 | `db_id` | `text` | NOT NULL | — | `directory`・シャードの ID |
 | `lane` | `smallint` | NOT NULL | — | 0〜15 |
 | `owner` | `text` | NULL | — | 貸し出し中の `relay` のタスク |
-| `lease_until` | `timestamptz` | NULL | — | 30 秒 |
+| `lease_until` | `timestamptz` | NULL | — | 30 秒。`relay` は送るものがなくても延ばす。切り替えの時に、どこまで写っていたかを知るのにも使う（[infrastructure.md](../infrastructure.md) の 7.3 節） |
 | `last_created_at` | `timestamptz` | NULL | — | 最後に送った行の時刻 |
 
 - キー：PK `(db_id, lane)`。各 DB に、その DB の行だけを置く。RLS の外（ADR-0007）。S1 の量：DB ごとに 16 行。

@@ -91,7 +91,7 @@ sequenceDiagram
     P->>C: lease を外す（すべての受け手の参照が足された後）
 ```
 
-- blob の ID は配送の鍵 `spool_id` から決める（`blob_id = UUIDv7(spool_id の時刻) ＋ spool_id の HMAC の下位`）。読み直しで同じ配送をもう一度処理しても、同じ blob の ID になり、目録の行の作成と PUT は冪等になる。
+- blob の ID は配送の鍵 `spool_id` から決める（`blob_id = UUIDv7(spool_id の時刻) ＋ spool_id の HMAC の下位`）。隔離からの解放は別の配送なので、`quarantine_id` から決める。ほかの受け手が消して鍵を捨てた blob に当たらない。読み直しで同じ配送をもう一度処理しても、同じ blob の ID になり、目録の行の作成と PUT は冪等になる。
 - `mailstore.deliver` は `(spool_id, recipient)` が既にあれば何もせずに成功を返す（[ADR-0002](../decisions/0002-accept-then-filter.md)）。
 - lease は、すべての受け手の参照の行が目録に届いたことを確かめてから外す（[ADR-0031](../decisions/0031-blob-references-gc-and-quota.md)）。受け手のシャードの outbox が遅れても、lease があるので blob は消えない。
 - 送信（本システムの利用者が送る）は、`mailstore` が下書きの blob を作るときに lease を `submission_id` にする。本システムの中の宛先と「送信済み」は同じ blob を参照する（同じ配送）。

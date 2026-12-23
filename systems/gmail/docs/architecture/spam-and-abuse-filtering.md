@@ -111,7 +111,7 @@ flowchart TB
 | 添付と URL の検査 | 3 秒（[attachment-and-url-scanning.md](attachment-and-url-scanning.md) の 5 節） | 添付は 9.4 節の「後から選び直し」へ |
 | 全体 | 5 秒 | 取れた層だけで判定する。欠けた層が 2 つ以上なら `inbox`（判定なし）にして後から選び直す |
 
-- **後から選び直し**：判定なしで配ったメッセージと、添付の検査が終わらなかったメッセージは、`rescan` の待ち行列に入れ、24 時間の中で層がそろったら判定し直す。判定が `spam`・`spam_phish` に変わったら `mailstore` にラベルの変更を頼む（利用者がすでに動かしたメッセージは動かさず、警告の帯だけを付ける）。
+- **後から選び直し**：判定なしで配ったメッセージと、添付の検査が終わらなかったメッセージは、`rescan` の待ち行列に入れ、24 時間の中で層がそろったら判定し直す。判定が `spam`・`spam_phish` に変わったら `mailstore` にラベルの変更を頼む（利用者がすでに動かしたメッセージは動かさず、警告の帯だけを付ける。`messages.moved_by_user` を、ラベルを変えるのと同じトランザクションで確かめる）。
 - 欠けた層があるときは、閾値を上げない（迷惑メールに寄せない）。誤判定より見逃しを選び、後から選び直す。
 
 ### 4.4 データの区分の型
@@ -313,10 +313,15 @@ flowchart TB
 ## 10. 組織の隔離（ADR-0025）
 
 - 組織の管理者は、方針で次を隔離に置き換えられる：`spam_phish`、`spam`、`attachment_blocked`、拒否の一覧への当たり、DMARC の `reject` の失敗（[sender-authentication.md](sender-authentication.md) の 5.4 節の 8 行）。既定はどれも置き換えない（個人と同じ迷惑メールの箱）。
-- 隔離は、メールボックスに配らない。`inbound-pipeline` はスプールを `quarantine/<tenant_id>/<yyyy>/<mm>/<dd>/<quarantine_id>` に写し（スプールの鍵と別の、テナントの隔離の鍵で暗号化）、directory の `quarantine_items` に行を書く。受け手ごとに 1 行。その受け手の配送は「隔離」として終わり（`spool-done/` の印の条件を満たす）。
+- 隔離は、メールボックスに配らない。`inbound-pipeline` は次の順に書く。受け手ごとに 1 組で、3 つがそろったら、その受け手の配送は「隔離」として終わる（`spool-done/` の印の条件を満たす）。
+  1. 受け手のシャードの `delivery_log` に `quarantined`。
+  2. スプールの写し `quarantine/<tenant_id>/<yyyy>/<mm>/<dd>/<quarantine_id>`（スプールの鍵と別の、テナントの隔離の鍵で暗号化）。`quarantine_id` は `(spool_id, 受け手)` から決まるので、書き直しても同じ場所になる。
+  3. directory の `quarantine_items` の行。
+- 途中で止まったら、読み直しは 1 の記録を見て、判定をやり直さずに 2 から続ける。1 を最後に書くと、読み直しの判定が変わったときに、隔離と受信箱の両方に入る。
 - 管理者の画面（organizations-domains-and-routing.md）は、行の一覧（受け手、送り手のドメイン、理由のコード、時刻）と、選んだ 1 件のヘッダーの要約（From、件名、日付、添付の名前）を見せる。要約はスプールの写しから都度読み、`<brand>usercontent.<domain>` から描く。DB に件名を持たない。本文を見る操作は別の権限（組織の「隔離の確かめ」の役割）にし、監査に残す。本システムの運用者は見ない（[ADR-0008](../decisions/0008-spam-pipeline-boundary-and-secrecy.md)、法務の L7）。
-- **解放**：管理者が解放すると、`(spool_id, recipient)` の配送の依頼を、判定の上書き（`released_by_admin`、箱は `inbox`。`attachment_blocked` の印は残す）つきで載せ直す。配送は冪等なので、2 回押しても 1 通。
-- **削除と期限**：管理者の削除、または 30 日で、写しを消し、行を `deleted` にする。送り手に知らせない（後方散乱を作らない。[ADR-0002](../decisions/0002-accept-then-filter.md)）。
+- **解放**：管理者が解放すると、行を `held` から `releasing` に変え、新しい配送の依頼を載せる。配送の鍵は `quarantine_id`、本文は隔離の写しから読み、判定の上書き（`released_by_admin`、箱は `inbox`。`attachment_blocked` の印は残す）を付ける。元の鍵 `(spool_id, recipient)` には `quarantined` の記録があり、同じ鍵で載せ直しても何も配られないため、鍵を分ける。スプールは 7 日で消えるが、写しがあるので 30 日まで解放できる。鍵が同じなので、2 回押しても 1 通。送り手の再送の判定（[inbound-smtp.md](inbound-smtp.md) の 11.4 節）は当てない。
+- **解放の見届け**：10 分ごとの作業が、`releasing` になって 10 分を過ぎた行を見る。受け手のシャードに `quarantine_id` の配送の記録があれば `released` にして写しを消し、なければ依頼を載せ直す。依頼を載せる前に管理の API が止まっても、解放は終わる。
+- **削除と期限**：管理者の削除で `deleted`、30 日で `expired` にし、写しを消す。どちらも `held` の行だけに当て、`releasing` の行の写しは `released` になるまで消さない。送り手に知らせない（後方散乱を作らない。[ADR-0002](../decisions/0002-accept-then-filter.md)）。
 - 受け手への知らせ：組織の方針で、隔離の一覧の要約（件数と送り手のドメイン）を 1 日 1 回、受け手に送れる（既定は送らない）。
 
 ## 11. 組織の許可・拒否の一覧（ADR-0025）
@@ -401,7 +406,7 @@ flowchart LR
 | 新しいモデルの誤判定の急増 | 正規のメールが迷惑メールの箱へ | 誤判定の代わりの指標の 1.5 倍で `ops.filter_model_pinned` に戻す（`filter-false-positive-spike.md`）。戻した後、直近 24 時間に新しいバージョンで `spam` にしたメッセージを、前のバージョンで判定し直し、`inbox` になるものを受信箱へ戻す（利用者が動かしたものは除く） |
 | 報告の汚染（集団の報告） | 正規の送り手の評判が落ちる | 6.3 節の重みと上限。群れを見つけたら重みを 0 にして数えを作り直す |
 | 迷惑メールの急な波 | 見逃しが増える | 緊急の規則（12.3 節）、接続の絞り（[inbound-smtp.md](inbound-smtp.md) の 14 節） |
-| 隔離の写しの失敗 | 隔離できない | 写しが確定するまで `spool-done/` を書かない（SQS の読み直しで再び試す）。30 分続いたら、その受け手を `spam` の判定で配る（失わない方を選ぶ） |
+| 隔離の写しの失敗 | 隔離できない | 写しが確定するまで `spool-done/` を書かない（SQS の読み直しで再び試す）。30 分続いたら、その受け手には、解放と同じ鍵（`quarantine_id`）と `spam` の判定で配って終える（失わない方を選ぶ） |
 
 ## 17. 上限
 
@@ -439,7 +444,7 @@ flowchart LR
 | SQS `filter-events`、`rescan` | 評判の出来事、後から選び直し | 4.3、9.1 |
 | 学習のアカウントの S3 `training/labels/`（`feature_id`、ラベル、重み、時刻、アカウントの HMAC の桶） | 学習の行 | 9.5 |
 | 報告のサンプルのアカウントの S3 `samples/<submission_id>/message.eml.enc` と目録 `samples/<submission_id>/index.json`（`submission_id`、種類、提出の時刻、取り消しの時刻、HMAC の桶。DB にしない）。本人の取り消しの引きはシャードの `sample_submissions` | 同意のある報告のサンプル（C3） | 9.4 |
-| directory `quarantine_items`（`tenant_id`、`quarantine_id`（UUIDv7）、`spool_id`、`recipient_account_id`、`sender_domain`、`reason_codes`、`verdict`、`state`（`held`・`released`・`deleted`・`expired`）、`created_at`、`acted_by`、`acted_at`）。`tenant_id` で FORCE RLS | 組織の隔離 | 10 |
+| directory `quarantine_items`（`tenant_id`、`quarantine_id`（UUIDv7）、`spool_id`、`recipient_account_id`、`sender_domain`、`reason_codes`、`verdict`、`state`（`held`・`releasing`・`released`・`deleted`・`expired`）、`created_at`、`acted_by`、`acted_at`）。`tenant_id` で FORCE RLS | 組織の隔離 | 10 |
 | S3 `quarantine/<tenant_id>/…/<quarantine_id>`（テナントの隔離の鍵） | 隔離の写し | 10 |
 | directory `org_filter_lists`（`tenant_id`、`list`（`allow`・`block`）、`kind`（`domain`・`ip_range`・`attachment_type`）、`value`、`created_by`、`created_at`）、`org_filter_policy`（`tenant_id`、受け手への知らせ `recipient_digest`）。隔離に置き換える判定は OU の方針 `filter.quarantine_map`（`ou_policies`） | 組織の一覧と方針 | 10、11 |
 | モデルの登録：S3 `models/<filter_version>/`（モデル、閾値、規則のバンドル、特徴の作り方のバージョン、評価の結果、署名） | 選別のバージョン | 12 |
@@ -454,7 +459,7 @@ flowchart LR
 | PROP-FLT-003 | 任意の判定の列で、受け付けた後の選別は DSN を作らない（[quality.md](../quality.md) の 2.2.1 節 B） |
 | PROP-FLT-004 | 任意の報告の列で、1 つのテナントからの 1 日の寄与は鍵ごとの寄与の 20% を超えない |
 | PROP-FLT-005 | `MessageContent` の値は、ログ・トレース・特徴のストア・評判のストアに書かれない（型と、ログの走査の両方で確かめる） |
-| PROP-FLT-006 | 任意の解放の操作の列（2 回押し、期限との競合）で、隔離から解放した受け手のメールボックスには、メッセージがちょうど 1 通入る |
+| PROP-FLT-006 | 任意の順番（2 回押し、削除や期限との競合、スプールが消えた後の解放、管理の API と `inbound-pipeline` の停止、読み直しで判定が変わる）で、解放した受け手のメールボックスにはちょうど 1 通入り、削除・期限で閉じたものは入らない |
 | PROP-FLT-007 | 本文の指紋から、元の文の 3-gram の 50% 以上を当てる復元の試み（合成の文）が成功しない |
 | DT-FLT-001 | 5.5 節の上書きの順を、表駆動テストで全行確かめる。選別の範囲の設定（有効、止める、分類器なし）ごとに確かめる（[ADR-0008](../decisions/0008-spam-pipeline-boundary-and-secrecy.md) の Confirmation） |
 | DT-FLT-002 | 5.3 節の閾値と判定（やりとりのある相手の列を含む） |

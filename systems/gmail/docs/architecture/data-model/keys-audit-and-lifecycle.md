@@ -251,6 +251,7 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `failover`・`failback`・`drill` |
 | `started_at`・`finished_at` | `timestamptz` | | | |
 | `decided_by` | `text` | NOT NULL | — | |
+| `trusted_until` | `timestamptz` | NULL | — | `spool-done` の印を信じてよい時刻（[infrastructure.md](../infrastructure.md) の 7.3 節）。戻しでも使う |
 | `redelivered_count` | `bigint` | NULL | — | 大阪で配り直したスプールの数 |
 | `blob_missing_count` | `bigint` | NULL | — | |
 | `notes` | `text` | NULL | — | 中身を書かない |

@@ -20,7 +20,7 @@ erDiagram
     accounts ||--o| vacation : "auto reply"
     vacation ||--o{ vacation_replies : "replied senders"
     accounts ||--o{ timers : "due jobs"
-    submissions ||--o| timers : "release"
+    submissions ||--o{ timers : "release, DSN"
     messages ||--o| timers : "snooze wake"
 
     accounts {
@@ -91,7 +91,7 @@ erDiagram
 ```
 
 - `forward_targets ||--o{ account_settings`：すべてを転送する先（`forward_all_target_id`、任意）。確かめた先だけを指せる。
-- `submissions ||--o| timers`・`messages ||--o| timers`：`timers.ref_id` は `kind` で送信の依頼・メッセージ・`vacation`・転送の先を指す多態の参照（外部キーを張らない）。
+- `submissions ||--o{ timers`・`messages ||--o| timers`：`timers.ref_id` は `kind` で送信の依頼・メッセージ・`vacation`・転送の先を指す多態の参照（外部キーを張らない）。
 
 ## 2. 表
 
@@ -193,16 +193,17 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | |
 | `timer_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `kind` | `text` | NOT NULL | — | `submission_release`・`snooze_wake`・`vacation_end`・`forward_verify_expire` |
+| `kind` | `text` | NOT NULL | — | `submission_release`・`dsn_due`・`snooze_wake`・`vacation_end`・`forward_verify_expire` |
 | `due_at` | `timestamptz` | NOT NULL | — | |
 | `ref_id` | `uuid` | NOT NULL | — | `submission_id`・`message_id`・`account_id`・`target_id` |
 | `state` | `text` | NOT NULL | `'waiting'` | `waiting`・`done`・`canceled` |
 | `attempts` | `smallint` | NOT NULL | `0` | 解放の失敗で 5 秒後に再び |
+| `leased_until` | `timestamptz` | NULL | — | 見張りが取る時に 60 秒先にする。過ぎても `waiting` なら、次の見張りが取り直す |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `done_at` | `timestamptz` | NULL | — | 1 日の後に消す |
 
 - キー：PK `(tenant_id, account_id, timer_id)`。UK `(tenant_id, account_id, kind, ref_id) WHERE state = 'waiting'`（同じものの起こしを 2 つ作らない）。
 - 索引：`(due_at) WHERE state = 'waiting'` — X4 の発見の索引。見張りが 1 秒ごとに 500 行まで `FOR UPDATE SKIP LOCKED` で取る。`(done_at) WHERE state <> 'waiting'` — 1 日の後の削除。
 - CHECK：`kind IN (…)`、`state IN (…)`、`state = 'waiting' OR done_at IS NOT NULL`。
-- RLS：FORCE RLS。`sys_worker` には、`tenant_id`・`account_id`・`timer_id`・`kind`・`due_at`・`state` の列の `SELECT` と、行を取るための `UPDATE (state, done_at, attempts, due_at)` を、そのロールだけのポリシーで与える（[ADR-0061](../../decisions/0061-operator-access-cross-tenant-paths-and-audit.md) の列の権限）。
+- RLS：FORCE RLS。`sys_worker` には、`tenant_id`・`account_id`・`timer_id`・`kind`・`due_at`・`state`・`leased_until` の列の `SELECT` と、行を取るための `UPDATE (state, done_at, attempts, due_at, leased_until)` を、そのロールだけのポリシーで与える（[ADR-0061](../../decisions/0061-operator-access-cross-tenant-paths-and-audit.md) の列の権限）。
 - S1 の量：平均 40 件/秒・ピーク 300 件/秒が流れ、常に約 500 万行（スヌーズと予約が長く残る）。

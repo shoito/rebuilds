@@ -119,8 +119,8 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | 受け手 |
-| `accept_day` | `date` | NOT NULL | — | `delivery_id` の UUIDv7 の時刻の日（日本時間）。分割の鍵。読み直しでも同じ値になる |
-| `delivery_id` | `uuid` | NOT NULL | — | 受信は `spool_id`。本システムの中の送信の宛先は `submission_id`（[outbound-smtp-and-reputation.md](../outbound-smtp-and-reputation.md) の 4.1 節） |
+| `accept_day` | `date` | NOT NULL | — | `delivery_id` の UUIDv7 の時刻の日（日本時間）。`internal` は解放の日（4 節）。分割の鍵。読み直しでも同じ値になる |
+| `delivery_id` | `uuid` | NOT NULL | — | 受信は `spool_id`。隔離からの解放は `quarantine_id`（[spam-and-scanning.md](spam-and-scanning.md) の 4.3 節）。本システムの中の送信の宛先は `submission_id`（[outbound-smtp-and-reputation.md](../outbound-smtp-and-reputation.md) の 4.1 節） |
 | `delivery_kind` | `text` | NOT NULL | — | `inbound`・`internal` |
 | `message_id` | `uuid` | NULL | — | 配ったメッセージの行（`delivered` のとき） |
 | `result_code` | `text` | NOT NULL | — | `delivered`・`quarantined`・`duplicate_suppressed`・`group_not_permitted`・`dsn_created`（受け付けた後の配送の不能）・`dropped_policy`（組織の規則の `block`） |
@@ -130,17 +130,17 @@ erDiagram
 | `t_accept` | `timestamptz` | NOT NULL | — | 250 の時刻（`SpoolEnvelope.received_at`） |
 | `t_commit` | `timestamptz` | NOT NULL | `now()` | 配送の確定の時刻 |
 
-- キー：PK `(tenant_id, account_id, accept_day, delivery_id)`。配送は `INSERT … ON CONFLICT DO NOTHING` で始め、0 行なら既に配ったとして何もせず成功を返す（[ADR-0002](../../decisions/0002-accept-then-filter.md)）。
+- キー：PK `(tenant_id, account_id, accept_day, delivery_id)`。配送は `INSERT … ON CONFLICT DO NOTHING` で始め、0 行なら既に決まったとして何もせず、記録の `result_code` を返す（[ADR-0002](../../decisions/0002-accept-then-filter.md)）。`quarantined` が返ったら、`inbound-pipeline` は写しと行の続きを書く。
 - 索引：`(tenant_id, account_id, msgid_hmac, t_accept)` — サポートの道具の「届かない」の調べ。分割ごとの局所の索引。
 - CHECK：`delivery_kind IN (…)`、`result_code IN (…)`、`(result_code = 'delivered') = (message_id IS NOT NULL)`。
-- 書き込み：`mailstore.deliver` の 1 つのトランザクションで、メッセージの行・所属・スレッド・change log・outbox と一緒に書く。`delivered` 以外も、配送の作業が受け手について決めた時点で書く（隔離は `quarantine_items` を directory に書いた後、シャードにこの行を書く。D-1）。
+- 書き込み：`mailstore.deliver` の 1 つのトランザクションで、メッセージの行・所属・スレッド・change log・outbox と一緒に書く。`delivered` 以外も、配送の作業が受け手について決めた時点で書く（隔離は、写しと `quarantine_items` より先にこの行を書く。[spam-and-abuse-filtering.md](../spam-and-abuse-filtering.md) の 10 節）。
 - 読む：サポートの道具（`mailstore` の `DeliveryLog/query`、アカウントの文脈、列は ID・結果のコード・時刻だけを返す）、毎時の突き合わせの数え（X6 の SLI の集計：分割ごとの `count(*)` を時刻の範囲で数えるだけ）。
 - RLS：`tenant_id`・`account_id` で FORCE RLS。追記だけ（UPDATE を与えない）。
-- 分割：`accept_day` の日。保持：90 日（分割を `DROP`）。期限は**法務の確認待ち**（L1・L6）。90 日を変えるときは、スプールの寿命（7 日）と大阪の配り直しの範囲（2 時間）より長いことを守る（配送の冪等のため）。
+- 分割：`accept_day` の日。保持：90 日（分割を `DROP`）。期限は**法務の確認待ち**（L1・L6）。90 日を変えるときは、スプールの寿命（7 日。大阪の配り直しの範囲も同じ）より長いことを守る（配送の冪等のため）。
 - S1 の量：1 日約 7,200 万行（1 シャード約 900 万行）。1 行と索引で約 200 バイトとして、1 日約 14 GB、90 日で約 1.3 TB（1 シャード約 160 GB）。
 
 ## 4. 本システムの中の送信の配送
 
 - 本システムの中の宛先は、`outbound-gate` が `inbound-pipeline` へ配送の依頼として渡す（[outbound-smtp-and-reputation.md](../outbound-smtp-and-reputation.md) の 4.1 節）。スプールは作らず、送信者の blob を参照する（ADR-0007 の X3）。
-- 配送の鍵は `(submission_id, account_id)` で、`delivery_log.delivery_id = submission_id`、`delivery_kind = internal`。
+- 配送の鍵は `(submission_id, account_id)` で、`delivery_log.delivery_id = submission_id`、`delivery_kind = internal`。`accept_day` は、`submission_id` の時刻ではなく `submissions.released_at` の日にする。予約の送信は 1 年先まで作れる。作った日にすると、90 日より先の予約では書く先の分割がもう消えていて、配送が失敗し続ける。
 - blob の参照は、受け手のシャードの outbox から `mailbox` の参照を足す（送信者の lease は `submission_id`。[messages-and-blobs.md](messages-and-blobs.md) の 2.5 節）。

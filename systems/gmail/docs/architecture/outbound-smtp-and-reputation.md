@@ -139,6 +139,9 @@ stateDiagram-v2
 - `delivered`・`bounced`・`expired`・`canceled` で終わった依頼は、`mailstore` に宛先ごとの結果を書き、すべての宛先が終わったら送信の待ちの参照を外す。
 - `delivery_job` の正本は SQS のメッセージ（`submission_id`、blob の ID、宛先、試行の数、最初の試行の時刻）。可視の時間切れで後退を表す（最大 12 時間。後退の最大の間隔 4 時間より長い）。SQS の保持は 14 日で、5 日の期限より長い。
 - 宛先ごとの状態の正本は `mailstore` の `submission_recipients`。SQS のメッセージを失っても、`mailstore` の状態から依頼を作り直せる（13 節）。
+- **送る前に行を引き受ける**：`mta-out` は、宛先のアドレスを読むのと同じ呼び出しで、宛先の行を引き受ける。引き受けられるのは `queued`・`deferred` で `next_attempt_at` を過ぎた行だけで、`next_attempt_at` は依頼の可視の時間切れと同じ時刻まで進む。引き受けた行にだけ送る。終わった行だけの依頼は消し、時刻の来ていない行の依頼はその時刻まで待たせる。SQS が同じ依頼を 2 回渡しても、突き合わせが 2 つ目の依頼を作っても、1 つしか送らない。
+- 後退（7 節）と、組が絞られている間の待ちは、依頼の可視の時間と `next_attempt_at` の両方に書く。
+- 中の宛先の行は、`inbound-pipeline` が配り終えてから `delivered` にする。
 
 ## 5. IP プールとウォームアップ（ADR-0018）
 
@@ -299,6 +302,7 @@ stateDiagram-v2
   - 3 つ目：元のメッセージのヘッダー（`text/rfc822-headers`）。
 - 差出人は `mailer-daemon@<brand>.<domain>`。DSN は送信済みのメッセージと同じスレッドに入るよう、`In-Reply-To` と `References` に元の `Message-ID` を入れる。
 - 1 つの送信で複数の宛先が不達になったら、1 時間の中のものを 1 つの DSN にまとめる。
+- **まとめる待ちを行で持つ**：`bounced`・`expired` を書くのと同じトランザクションで、`timers` に `dsn_due` を書く（[filters-forwarding-and-automation.md](filters-forwarding-and-automation.md) の 7.1 節）。時刻は 1 時間後で、送っている途中の宛先がほかになければ今にする。時刻が来たら、`accounts_state` の行をロックしてから、`dsn_submission_id` のない不達の宛先を全部集め、DSN の配送とその列の書き込みを同じトランザクションで行う。ロックの前に集めると、その間に断られた宛先の知らせが抜ける。遅れの通知も、`delayed_notified` と同じトランザクションで配る。待ちを `mta-out` のメモリーに持つと、台の停止で不達の知らせが消える。
 
 ### 8.3 後方散乱の抑え
 
@@ -417,8 +421,8 @@ stateDiagram-v2
 
 | 事象 | 影響 | 扱い |
 | --- | --- | --- |
-| `outbound-gate` の停止 | 解放が遅れる | 依頼は `mailstore` に残る。リースの期限（60 秒）で他の台が拾う |
-| SQS の `outbound-<pool>` のメッセージを失った | 外の宛先が送られない | 毎時の突き合わせで、`mailstore` の `submission_recipients` が `queued` のまま 1 時間を過ぎたものを探し、依頼を作り直す |
+| `outbound-gate` の停止 | 解放が遅れる | 依頼は `mailstore` に残る。リース（60 秒。`timers.leased_until`）を過ぎたら、次の見張りが取り直し、他の台に渡す（[filters-forwarding-and-automation.md](filters-forwarding-and-automation.md) の 7.3 節） |
+| SQS の `outbound-<pool>` のメッセージか、中の宛先の配送の依頼を失った | 宛先に届かない | 毎時の突き合わせで、解放の済んだ送信（`submissions.state = 'released'`）の `submission_recipients` から、`queued`・`deferred` のまま `next_attempt_at` を 1 時間過ぎたものを探し（止めているプールと組を除く）、依頼を作り直す。予約の時刻を待っている送信には触れない。元の依頼が残っていても、外へは行を引き受けた 1 つだけが送り（4.3 節）、中の配送は冪等 |
 | `mta-out` の台の停止 | 送信中の依頼が止まる | SQS の可視の時間切れで他の台が拾う。相手に 250 を受けた後に `mailstore` に書く前の停止は、再送で 2 回届きうる（外への送信は「1 回以上」。[quality.md](../quality.md) の 2.2.1 節 F） |
 | Valkey の停止 | 速さと上限の数えがない | 速さは台ごとに上限を台数で割る。送信の上限は `mailstore` から数え直す。数え直せなければ関門は送信を待たせる（最大 1 分）、それでも駄目なら個人の上限を 1 時間 50 に固定して通す |
 | プールの IP がブロックリストに載った | そのプールの到達の低下 | [runbooks/README.md](../runbooks/README.md) の 5.2 節。IP を外し、ウォームアップの段から戻す（5.3 節） |
@@ -456,7 +460,7 @@ stateDiagram-v2
 | 置き場所 | 中身 | 節 |
 | --- | --- | --- |
 | メールボックスのシャード `submissions` に足す列：`gate_state`（`pending`・`released`・`held`・`rejected_limit`・`canceled`）、`gate_reason`、`pool`、`risk_score`、`outbound_verdict`、`released_at`、`signed_blob_prefix`（署名のヘッダー） | 送信の依頼の関門の状態（表の本体は client-sync-and-protocols.md と filters-forwarding-and-automation.md） | 4、10、11 |
-| メールボックスのシャード `submission_recipients`（`account_id`、`submission_id`、`recipient_hmac`、`recipient_domain`、`is_internal`、`state`（`queued`・`delivered`・`deferred`・`bounced`・`expired`・`canceled`）、`bounce_class`、`status_code`、`attempts`、`first_attempt_at`、`last_attempt_at`、`delayed_notified`）。宛先のアドレスの平文は `submissions.envelope_enc`（列の暗号化）にあり、この表と `delivery_job` には HMAC とドメインだけ。`mta-out` は送る時に `mailstore` から読む | 宛先ごとの状態の正本 | 4.3、8 |
+| メールボックスのシャード `submission_recipients`（`account_id`、`submission_id`、`recipient_hmac`、`recipient_domain`、`is_internal`、`state`（`queued`・`delivered`・`deferred`・`bounced`・`expired`・`canceled`）、`bounce_class`、`status_code`、`attempts`、`first_attempt_at`、`last_attempt_at`、`next_attempt_at`、`delayed_notified`、`dsn_submission_id`）。宛先のアドレスの平文は `submissions.envelope_enc`（列の暗号化）にあり、この表と `delivery_job` には HMAC とドメインだけ。`mta-out` は送る時に `mailstore` から読む | 宛先ごとの状態の正本 | 4.3、8 |
 | メールボックスのシャード `account_send_risk`（`account_id`、`score`、`model_version`、`signals`（理由のコードと値）、`band`、`updated_at`） | 乗っ取りの点 | 11 |
 | SQS `outbound-<pool>`（`delivery_job`：`submission_id`、`account_id`、`blob_id`、`mx_group`、`recipient_refs[]`、`attempt`、`first_attempt_at`、`pool`、`dkim_key_ids`） | 送信の待ち行列 | 4.3 |
 | Valkey `orl:{pool}:{group}`、`ogrp:{pool}:{group}`（`c`、`r`、止めの期限） | 組の速さと並行 | 6.2 |
@@ -475,7 +479,7 @@ stateDiagram-v2
 
 | ID | 性質・試験 |
 | --- | --- |
-| PROP-OUT-001 | 任意の関門・`mta-out`・`mailstore` の途中の停止と SQS の読み直しの列で、受け付けた送信の外の宛先はそれぞれ `delivered`・`bounced`・`expired`・`canceled` のどれかで終わり、外へ 1 回以上、中の宛先へちょうど 1 回届く |
+| PROP-OUT-001 | 任意の関門・`mta-out`・`mailstore` の途中の停止、SQS の依頼の読み直しと消失、組の絞り、毎時の突き合わせの列で、受け付けた送信の外の宛先はそれぞれ `delivered`・`bounced`・`expired`・`canceled` のどれかで終わり、外へ 1 回以上、中の宛先へちょうど 1 回届く。外へ 2 回届くのは、相手の 250 を書く前に止まったときだけ。`bounced`・`expired` の宛先は、送信者の受信箱の DSN にちょうど 1 回載る |
 | PROP-OUT-002 | 任意の送信の列で、どの時刻の 24 時間の窓でも、関門を通った宛先の合計はアカウントの上限を超えない（Valkey を失って数え直した場合を含む） |
 | PROP-OUT-003 | 任意の相手の応答の列で、組の `c` は 1 以上・上限以下で、絞りの応答の直後に増えない |
 | PROP-OUT-004 | 任意の SRS のアドレスの書き換え（大文字小文字、SRS1 の入れ子）で、本システムが作ったアドレスは 21 日の間ちょうど元に戻り、作っていないアドレスは戻らない |

@@ -327,10 +327,10 @@ sequenceDiagram
     end
 ```
 
-- 検査の結果（認証の結果、規則の当たり、ハッシュの当たり、時間切れになった検査）は、SQS の依頼の本文と、スプールの頭の封筒（11.1 節）の両方に入れる。依頼の本文は 256 KiB に収まる形（ID と理由のコードだけ）にする。
+- 検査の結果（認証の結果、規則の当たり、ハッシュの当たり、時間切れになった検査）は、SQS の依頼の本文に入れる。依頼の本文は 256 KiB に収まる形（ID と理由のコードだけ）にする。スプールの頭の封筒（10 節）には、PUT を始めた時に終わっていた検査の分だけが入る（検査と PUT を並べるため）。
 - 検査が 10 秒の予算を超えたら、その検査は「判定なし」として受け付ける（[ADR-0002](../decisions/0002-accept-then-filter.md)）。超えた検査の名前は `timed_out_checks` に入れ、受け付けた後の選別がやり直す。
 - 既知のマルウェアのハッシュの検査には MIME の解析が要る。`mx-edge` の中では、message-parsing-and-storage.md の上限の層（[ADR-0029](../decisions/0029-mime-parsing-limits-and-charsets.md)：深さ 32、パート 1,000、時間 2 秒）で解析し、添付の本体のハッシュだけを取る。上限に当たったら、この検査は「判定なし」にする。
-- 検査は S3 の PUT と並べるので、拒むメッセージもいったん S3 に書く。拒んだスプールは `spool-rejected/` の印を書き、ライフサイクルの規則で 1 日後に消える（11.3 節）。
+- 検査は S3 の PUT と並べるので、拒むメッセージもいったん S3 に書く。拒んだスプールは `spool-rejected/` の印を書き、掃除の役が 1 日後に消す（11.3 節）。
 
 ### 9.2 拒む・受け付けるの決定表
 
@@ -378,7 +378,7 @@ sequenceDiagram
 ### 11.3 掃除の役
 
 - 5 分ごとに、`[今 − 2 時間, 今 − 10 分]` の時間の範囲の `spool/` の一覧と、`spool-done/`・`spool-rejected/` のバッチ（範囲の時間と今まで）の中身を取る。読んだバッチはメモリーに覚え、次の回は新しいバッチだけを読む。`mx-edge` の `spool-rejected/` の印も、台ごとに 10 秒か 1,000 件で束ねる。
-- `spool/` にあって、`spool-done/` にも `spool-rejected/` にもないものは、配送の依頼を載せ直す（`attempt` を足す）。配送は冪等なので、載せ直しで重複しない。
+- `spool/` にあって、`spool-done/` にも `spool-rejected/` にもないものは、配送の依頼を載せ直す（`attempt` を足す）。配送は冪等なので、載せ直しで重複しない。スプールの頭にない検査の結果は「判定なし」とし、`inbound-pipeline` がやり直す。
 - S1 の量（1 時間 250 万の受け付け）で、`spool/` の一覧の要求は 1 回の掃除で約 5,000（1 回 1,000 件）。バッチは 1 日約 30 万（PUT と GET がそれぞれ）。1 通 1 つの印（1 日 6,000 万の PUT）と比べて小さい。
 - ライフサイクル：`spool/` は 7 日、`spool-done/`・`spool-rejected/` の印は 8 日、拒んだスプールの本体は `spool-rejected/` の印を見て掃除の役が 1 日後に消す。スプールの保持の日数は通信の内容の保持にあたり、**法務の確認待ち**（L6）。
 - 毎時の突き合わせ（[quality.md](../quality.md) の 4.2 節）：250 から 1 時間を過ぎて `spool-done/` のないものを数え、1 件でも SEV1 の候補にする。
@@ -386,8 +386,9 @@ sequenceDiagram
 ### 11.4 送り手の再送の重複の抑え
 
 - [ADR-0002](../decisions/0002-accept-then-filter.md) のとおり、受け手ごとに `(Message-ID, 本文の SHA-256)` を 24 時間覚え、同じなら 2 通目を配送しない。
-- 置き場所は Valkey の `dup:{account_id}:{hash(Message-ID, body_sha256)}`（寿命 24 時間）。Valkey を失うと 2 通が入りうるが、メールを失うことはない。消失より重複を選ぶ。
-- 判定は `inbound-pipeline` が配送の前に行う。`mx-edge` では行わない（250 の後に送り手が切れたかは、mx-edge には分からないため）。
+- 置き場所は Valkey の `dup:{account_id}:{hash(Message-ID, body_sha256)}`（寿命 24 時間）で、値は印を書いた `spool_id`。Valkey を失うと 2 通が入りうるが、メールを失うことはない。消失より重複を選ぶ。
+- 判定は `inbound-pipeline` が配送の前に行う。印がなければ自分の `spool_id` で書き（`SET NX`）、配送へ進む。印の値が自分の `spool_id` なら、前に自分が書いた印なので、配送へ進む。違う `spool_id` のときだけ、2 通目として `duplicate_suppressed` で終える。`mx-edge` では行わない（250 の後に送り手が切れたかは、mx-edge には分からないため）。
+- 値を比べるのは、印を書いた後、配る前にタスクが止まることがあるため。印があるかどうかだけを見ると、読み直しが自分の印を見て 2 通目と判断し、250 を返したメールが 1 通も届かない。印を配った後に書く形にもしない。2 つのタスクが同時に調べると、どちらも印を見ずに 2 通を配る。
 
 ## 12. 大阪の副 MX
 
@@ -460,7 +461,7 @@ sequenceDiagram
 | Valkey `rl:{kind}:{key}` | GCRA の TAT | 6.3 |
 | Valkey `rcpt:{hmac}` | 宛先の状態（`active`・`suspended`・`over_quota`・`none`）、`account_id`、`smtp_policy_class` | 8.1 |
 | Valkey `rrate:{account_id}:{range}`、`rrate:{account_id}` | 宛先ごとの受信の数え | 8.2 |
-| Valkey `dup:{account_id}:{hash}` | 再送の重複の抑え（24 時間） | 11.4 |
+| Valkey `dup:{account_id}:{hash}` | 再送の重複の抑え（24 時間）。値は印を書いた `spool_id` | 11.4 |
 | directory `domains` に足す列：`smtp_policy_class`、`local_part_policy`（点・大文字小文字）、`catch_all`、`mta_sts_hosted`、`mta_sts_mode` | 宛先の解決とトランザクションの分け | 7.2、8 |
 | directory `accounts` に足す列：`quota_state`（`ok`・`over`）、`inbound_rate_multiplier` | 容量の超過と受信の速さ | 8 |
 | directory `system_addresses`（あて先、受け手の種類） | 13 節のシステムのあて先 | 13 |
@@ -471,7 +472,7 @@ sequenceDiagram
 | ID | 性質・試験 |
 | --- | --- |
 | PROP-MX-001 | 任意の S3・SQS の失敗と遅れの注入で、確定していないメッセージに 250 を返さない（[quality.md](../quality.md) の 2.2.1 節 F） |
-| PROP-MX-002 | 任意の確定の途中の停止（PUT の前後、SQS の送信の前後、`spool-done` の前後）と掃除の役の実行の列で、250 を返したメッセージは受け手ごとにちょうど 1 回配られる |
+| PROP-MX-002 | 任意の途中の停止（PUT の前後、SQS の送信の前後、重複の印を書いた後で配る前、`spool-done` の前後）、送り手の送り直し、掃除の役の実行の列で、250 を返したメッセージは受け手ごとにちょうど 1 回配られる（Valkey は失わないとする） |
 | PROP-MX-003 | 任意のコマンドの列（順序の誤り、パイプライン、途中の切断）で、ステートマシンは 5.1 節の遷移だけをとり、接続とメモリーを漏らさない |
 | PROP-MX-004 | 任意のバイトの列の DATA で、終わりと判定するのは `<CRLF>.<CRLF>` と BDAT LAST だけで、密輸の印を含むものは 250 にならない |
 | PROP-MX-005 | 任意の到着の列で、GCRA の許した数は、どの長さ L の窓でも `上限 × L / 60 + バースト + 1` を超えない |

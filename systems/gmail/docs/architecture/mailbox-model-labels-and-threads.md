@@ -104,13 +104,13 @@
 | --- | --- | --- | --- | --- |
 | 1 | ラベル L を付ける（L は利用者のラベル・`STARRED`・`IMPORTANT`） | `SPAM`・`TRASH` なし | L を見える所属で足す | `label_added` |
 | 2 | 同上 | `SPAM` か `TRASH` あり | L を隠した所属で足す | `label_added`（`hidden`） |
-| 3 | `INBOX` を付ける（受信箱へ移す） | `SPAM` か `TRASH` あり | `SPAM`・`TRASH` を外し、隠した所属を戻し、`INBOX` を足す | `label_removed`、`label_added` |
+| 3 | `INBOX` を付ける（受信箱へ移す） | `SPAM` か `TRASH` あり | `SPAM`・`TRASH` を外し、隠した所属を戻し、`INBOX` を足す。`spam_at`・`trash_at` を消す | `label_removed`、`label_added` |
 | 4 | `INBOX` を付ける | `DRAFT` あり | 拒む（`invalidLabelForDraft`） | — |
 | 5 | `INBOX` を付ける | その他 | `INBOX` を足す。`SNOOZED` があれば外し、起こしの時刻を消す | `label_added` |
 | 6 | アーカイブ（`INBOX` を外す） | `INBOX` あり | `INBOX` を外す | `label_removed` |
-| 7 | 迷惑メールにする | `SPAM` なし | `H := INBOX の有無`。`INBOX`・`TRASH`・`SNOOZED` を外し、`SPAM` を足し、他を隠す | `label_added`、`label_removed`、`hidden` |
-| 8 | 迷惑メールではない | `SPAM` あり | `SPAM` を外し、隠した所属を戻し、`INBOX` を足す（受け取ったメッセージのとき） | `label_removed`、`label_added` |
-| 9 | ゴミ箱へ | `TRASH` なし | `H := INBOX の有無`（`SPAM` から来たときは偽）。`INBOX`・`SPAM`・`SNOOZED` を外し、`TRASH` を足し、他を隠す。`trash_at := 今` | `label_added`、`label_removed`、`hidden` |
+| 7 | 迷惑メールにする | `SPAM` なし | `H := INBOX の有無`。`INBOX`・`TRASH`・`SNOOZED` を外し、`SPAM` を足し、他を隠す。`spam_at := 今`、`trash_at` を消す | `label_added`、`label_removed`、`hidden` |
+| 8 | 迷惑メールではない | `SPAM` あり | `SPAM` を外し、隠した所属を戻し、`INBOX` を足す（受け取ったメッセージのとき）。`spam_at` を消す | `label_removed`、`label_added` |
+| 9 | ゴミ箱へ | `TRASH` なし | `H := INBOX の有無`（`SPAM` から来たときは偽）。`INBOX`・`SPAM`・`SNOOZED` を外し、`TRASH` を足し、他を隠す。`trash_at := 今`、`spam_at` を消す | `label_added`、`label_removed`、`hidden` |
 | 10 | ゴミ箱から戻す | `TRASH` あり | `TRASH` を外し、隠した所属を戻す。`H` が真なら `INBOX` を足す。`trash_at` を消す | `label_removed`、`label_added` |
 | 11 | 完全に削除 | どれでも | 行を消す。参照の外しを outbox へ。保留は blob に残る（[message-parsing-and-storage.md](message-parsing-and-storage.md) の 8.3 節） | `destroyed` |
 | 12 | `SENT`・`DRAFT`・`SCHEDULED` を付ける・外す | 利用者の操作 | 拒む（送信の流れだけが変える。7 節） | — |
@@ -119,14 +119,16 @@
 | 15 | スヌーズを起こす | `SNOOZED` あり | `SNOOZED` を外し、`INBOX` を足す。`inbox_at := 今`（受信箱の先頭に出す） | `label_removed`、`label_added` |
 
 - `SPAM`・`TRASH` を同時に持つ状態は、行 7・9 で他方を外すので作れない。
+- `spam_at` は `SPAM` を持つ間だけ、`trash_at` は `TRASH` を持つ間だけ値を持つ。配送で迷惑メールの箱に入れるときも `spam_at` を書く。受信箱へ戻したメッセージに印が残ると、30 日後の掃除（5.4 節）が受信箱から消す。迷惑メールの箱からゴミ箱へ移したときに残ると、2 つの印を同時に持てないので、移すこと自体が失敗する。
+- 利用者の操作（API・IMAP を含む）が `INBOX`・`SPAM`・`TRASH` を変えたら、同じトランザクションで `messages.moved_by_user` を真にする。後からの選び直し（[spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 4.3 節）は、箱を変える更新の条件にこれを入れる。先に読んで後で当てると、その間の利用者の操作を打ち消す。
 - 行 8 で「受け取ったメッセージ」は `SENT` を持たないもの。自分が送ったメッセージは `SPAM` にならない（送信の選別は保留で扱う）。
 - 受信箱の並びは、JMAP の拡張の並べ方 `<brand>:inboxAt`（`INBOX` を得た時刻）を使う。スヌーズから戻ったメッセージが先頭に来る。
 
 ### 5.2 スレッドへの操作
 
-- スレッドへの操作（アーカイブ、ラベル、既読、ゴミ箱、迷惑メール）は、操作の時点でスレッドに属し、`SPAM`・`TRASH` を持たないメッセージに、5.1 節の行を当てる（[ADR-0004](../decisions/0004-labels-as-primary-mailbox-model.md)）。ゴミ箱・迷惑メールの箱の画面からのスレッドの操作は、逆に `TRASH`・`SPAM` を持つメッセージだけに当てる。
+- スレッドへの操作（アーカイブ、ラベル、既読、ゴミ箱、迷惑メール、スヌーズ）には、押した時に画面にあったメッセージの ID を添える（`emailIds`）。そのうち、今もスレッドに属し、`SPAM`・`TRASH` を持たないメッセージに、5.1 節の行を当てる（[ADR-0004](../decisions/0004-labels-as-primary-mailbox-model.md)）。ゴミ箱・迷惑メールの箱の画面からのスレッドの操作は、逆に `TRASH`・`SPAM` を持つメッセージだけに当てる。
 - 1 つのスレッドの操作は 1 つの `modseq` で、メッセージごとに change log の行を書く。
-- 操作の後に届いたメッセージには当てない。クライアントが古いスレッドの姿で操作したとき（JMAP の `ifInState` なし）は、今のスレッドの姿に当てる。
+- 押した時に画面になかったメッセージには当てない。オフラインの端末の操作が後から届いたときも、その間に来た返信は受信箱に残る。今のスレッドの姿に当てると、誰も見ていない返信がゴミ箱に入り、30 日後に消える。押した時刻では比べない。端末の時計は信じられず、押す前に届いていても、画面に出ていないことがある。
 - 例：スレッド T にメッセージ a（`INBOX`、`仕事`）、b（`INBOX`、`SENT`）、c（`TRASH`、隠した `仕事`）がある。「T をアーカイブ」は a と b から `INBOX` を外し、c には触れない。
 
 ### 5.3 ミュートとスヌーズ
@@ -138,9 +140,9 @@
 ### 5.4 ゴミ箱と迷惑メールの箱の期限
 
 - `TRASH` は `trash_at`、`SPAM` は `spam_at` から 30 日で完全に削除する（5.1 節の行 11）。
-- 期限の掃除は、メールボックスのシャードごとに 1 時間おきに、`(trash_at)`・`(spam_at)` の索引で期限を過ぎた行を、アカウントごとに文脈を設定して 1,000 通ずつ消す（[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X4）。
+- 期限の掃除は、メールボックスのシャードごとに 1 時間おきに、`(trash_at)`・`(spam_at)` の索引で期限を過ぎた行を、アカウントごとに文脈を設定して 1,000 通ずつ消す（[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X4）。消すトランザクションの中で行をロックし、印が今も 30 日より前かをもう一度確かめる。一覧を取った後に利用者が戻したメッセージは消さない。
 - 保留のあるメッセージも、メールボックスの行は消える。blob は保留の参照で残る（[message-parsing-and-storage.md](message-parsing-and-storage.md) の 8.3 節）。保留の中の利用者の見え方は retention-and-ediscovery.md で決める。
-- 「ゴミ箱を空にする」「迷惑メールをすべて削除」は、同じ消し方を利用者の操作として行う。
+- 「ゴミ箱を空にする」「迷惑メールをすべて削除」は、同じ消し方を利用者の操作として行う。操作には、押した画面が最後に見た状態（`modseq`）を添え、その時までに箱へ入っていて、今も箱にあるものだけを消す（`message_labels` の所属の `modseq` で比べる）。オフラインの端末の操作が後から届いても、その間に迷惑メールと間違えられたメールは残る。
 
 ### 5.5 ラベルの名前の変更と消去
 
@@ -295,9 +297,10 @@ flowchart TB
 | ID | 性質・試験 |
 | --- | --- |
 | DT-MBX-001 | 5.1 節の決定表の全行（前の状態の組み合わせを生成し、行ごとの期待する後の状態と change log） |
-| PROP-MBX-001 | 任意の操作の列（JMAP・IMAP・フィルター・配送・期限の掃除を混ぜる）で、`SPAM` と `TRASH` を同時に持つメッセージがない |
+| PROP-MBX-001 | 任意の操作の列（JMAP・IMAP・フィルター・配送・期限の掃除を混ぜる）で、`SPAM` と `TRASH` を同時に持つメッセージがなく、`spam_at`・`trash_at` は、その箱にいる間だけ値を持つ |
 | PROP-MBX-002 | 任意の操作の列で、`SPAM`・`TRASH` を持つメッセージの他の所属は `hidden`。ゴミ箱へ移して戻す操作の対は、ラベルの所属（UID を除く）を元に戻す |
 | PROP-MBX-003 | 任意の操作の列で、ラベルとスレッドの件数が、行を数え直した値に等しい |
+| PROP-MBX-004 | 任意の順番（期限の掃除が一覧を取った後に戻す、箱を空にする間に戻す、オフラインの端末の操作が返信や配送の後に届く）で、受信箱に戻したメッセージと、押した時に画面になかったメッセージは消えない。後からの選び直しは、利用者が動かしたメッセージの箱を変えない |
 | PROP-THR-001 | 上限と 7 日の窓に当たらない任意のメッセージの集合と到着の順序で、スレッドの分け方が同じ（[quality.md](../quality.md) の 2.2.1 節 D） |
 | PROP-THR-002 | 任意の到着の列で、一度同じスレッドだった 2 つのメッセージは以後も同じスレッド。どのメッセージも 1 つのスレッドにだけ属する |
 | PROP-THR-003 | 正規化した件名が違うメッセージは、規則 1・3 で合わせない |
@@ -313,7 +316,7 @@ flowchart TB
 | --- | --- | --- |
 | E5 | `labels-and-exclusivity` | システムと利用者のラベル、隠す所属、DT-MBX（4・5.1 節） |
 | E5 | `thread-ops-mute-snooze` | スレッドへの操作、ミュート、スヌーズ（5.2・5.3 節） |
-| E5 | `trash-and-spam-expiry` | 30 日の期限の掃除（5.4 節） |
+| E5 | `trash-and-spam-expiry` | 30 日の期限の掃除、箱を空にする操作（5.4 節。PROP-MBX-004） |
 | E5 | `label-rename-and-delete` | 名前の変更、背景の消去（5.5 節） |
 | E5 | `threading-v1` | 規則、正規化、仮の節、合わせ、上限（6 節） |
 | E5 | `threading-property-tests` | PROP-THR-001〜004 |

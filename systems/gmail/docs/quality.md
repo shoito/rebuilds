@@ -115,7 +115,14 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **スプールの掃除**：SQS の依頼を落としたスプールが、掃除の役で拾い直されることを確かめる。
 - **blob の参照**：任意の配送・削除・保留・解約・パックの詰め直しの列で、参照のある blob が常に読めることを確かめる（[ADR-0003](decisions/0003-message-storage-layout-and-dedupe.md)）。保留の中のメッセージが、利用者の完全な削除の後も残ることを確かめる。
 - **数の照合**：負荷試験の終わりに、送った（250 を受けた）メールの数と、受け手のメールボックスに入った数を、受け手ごとに比べる。差 0。
-- **DR の訓練**：東京の受信を止め、大阪の副 MX が受け付け、東京の再開の後に配送されることを確かめる。大阪への切り替えで RPO を満たすことを確かめる（E17）。
+- **DR の訓練**：東京の受信を止め、大阪の副 MX が受け付け、東京の再開の後に配送されることを確かめる。大阪への切り替えで RPO を満たすことを確かめる。止めてから 3 時間後に切り替える回と、`spool-done` の印だけが写り、配った記録が写っていない回を含める。最後に東京を前の DB のまま起動し、何も送らず、何も配らないことを確かめる（E17、PROP-INFRA-002）。
+- **壊れた順番の再現**：2026-12-24 の見直し（[design-log.md](architecture/design-log.md)）で壊れた順番は、乱数に任せず、決まった順番の試験として必ず流す。
+  - 重複の印を書いた後、配る前に `inbound-pipeline` が止まる（PROP-MX-002）。
+  - 隔離のメールを解放する。解放の依頼を載せる前に管理の API が止まる。スプールが消えた後に解放する（PROP-FLT-006）。
+  - 迷惑メールの箱から受信箱へ戻して 30 日を過ぎる。迷惑メールの箱からゴミ箱へ移す（PROP-MBX-001）。オフラインで「迷惑メールをすべて削除」を押した後に、別のメールが迷惑メールの箱に入る。オフラインでスレッドをゴミ箱へ移し、その間に返信が届く。後からの選び直しが結果を出す間に、利用者がメールを受信箱へ戻す（PROP-MBX-004）。
+  - 見張りが解放を始めた後、渡す前に関門が止まる（PROP-SUB-001）。組の絞りで 1 時間を過ぎた宛先に、毎時の突き合わせが走る。`deferred` の宛先の依頼を失う。2 つの宛先が不達になった後、DSN を配る前に `mta-out` が止まる（PROP-OUT-001）。
+  - 送信の応答を失った後に「元に戻す」を押す。取り消した後に、遅れた要求が届く（PROP-SUB-001）。
+  - 本システムの中の宛先への、91 日先の予約の送信。作ってから 1 時間を過ぎた予約に、毎時の突き合わせが触れない（PROP-SUB-001）。
 
 **G. 漏れの経路の表**
 
@@ -172,7 +179,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 選別（E6） | PROP-FLT-001、PROP-FLT-002、PROP-FLT-003、PROP-FLT-004、PROP-FLT-005、PROP-FLT-006、PROP-FLT-007、DT-FLT-001、DT-FLT-002 | [spam-and-abuse-filtering.md](architecture/spam-and-abuse-filtering.md) の 19 節 |
 | 添付と URL（E6、E9） | PROP-SCAN-001、PROP-SCAN-002、PROP-SCAN-003、PROP-SCAN-004、PROP-SCAN-005、PROP-SCAN-006、PROP-SCAN-007、DT-SCAN-001 | [attachment-and-url-scanning.md](architecture/attachment-and-url-scanning.md) の 12 節 |
 | 解析と保存（E4） | PROP-MSG-001、PROP-MSG-002、PROP-MSG-008、PROP-MSG-009、PROP-MSG-003、PROP-MSG-004、PROP-MSG-005、PROP-MSG-006、PROP-MSG-007 | [message-parsing-and-storage.md](architecture/message-parsing-and-storage.md) の 13 節 |
-| ラベルとスレッド（E5） | DT-MBX-001、PROP-MBX-001、PROP-MBX-002、PROP-MBX-003、PROP-THR-001、PROP-THR-002、PROP-THR-003、PROP-THR-004、DT-THR-001 | [mailbox-model-labels-and-threads.md](architecture/mailbox-model-labels-and-threads.md) の 11 節 |
+| ラベルとスレッド（E5） | DT-MBX-001、PROP-MBX-001、PROP-MBX-002、PROP-MBX-003、PROP-MBX-004、PROP-THR-001、PROP-THR-002、PROP-THR-003、PROP-THR-004、DT-THR-001 | [mailbox-model-labels-and-threads.md](architecture/mailbox-model-labels-and-threads.md) の 11 節 |
 | 検索（E10） | PROP-SRCH-001、PROP-SRCH-002、PROP-SRCH-003、PROP-SRCH-004、PROP-SRCH-005、PROP-SRCH-006、DT-SRCH-001 | [search.md](architecture/search.md) の 14 節 |
 | 同期とプロトコル（E8、E11） | PROP-SYNC-001、PROP-SYNC-002、PROP-SYNC-003、PROP-SYNC-004、PROP-SYNC-005、PROP-SYNC-006、PROP-SYNC-007、DT-SYNC-001、PROP-SYNC-008 | [client-sync-and-protocols.md](architecture/client-sync-and-protocols.md) の 13 節 |
 | Web（E9） | PROP-WEB-001、PROP-WEB-002、PROP-WEB-003、PROP-WEB-004、PROP-WEB-005 | [web-client.md](architecture/web-client.md) の 15 節 |
@@ -188,7 +195,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 容量（E17） | PROP-CAP-001 | [capacity.md](architecture/capacity.md) の 13 節 |
 | デリバリー（E1、E6、E17） | PROP-DLV-001、PROP-DLV-002、PROP-DLV-003、PROP-DLV-004 | [delivery.md](architecture/delivery.md) の 9 節 |
 
-- 横断の性質：耐久性（2.2.1 節 F）は PROP-MX-001・002・PROP-MSG-*・PROP-CAP-001、分離（同 G）は PROP-SRCH-005・PROP-SRCH-006・PROP-RET-006・PROP-SEC-004・005、同期の収束（同 E）は PROP-SYNC-001〜008・PROP-WEB-001。
+- 横断の性質：耐久性（2.2.1 節 F）は PROP-MX-001・002・PROP-MSG-*・PROP-FLT-006・PROP-MBX-004・PROP-OUT-001・PROP-SUB-001・PROP-INFRA-002・PROP-CAP-001、分離（同 G）は PROP-SRCH-005・PROP-SRCH-006・PROP-RET-006・PROP-SEC-004・005、同期の収束（同 E）は PROP-SYNC-001〜008・PROP-WEB-001。
 - 統合の工程で足したもの：PROP-SRCH-006（保全のメッセージを利用者の検索に出さない）。PROP-SYNC-008（配る形のバイトが変わらない）と PROP-MSG-008・009（配る形の編集）は ADR-0032 に結び付けた。
 
 ### 2.3 エージェントの確認ループ

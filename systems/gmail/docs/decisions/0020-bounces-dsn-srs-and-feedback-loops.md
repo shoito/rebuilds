@@ -27,7 +27,10 @@ date: 2026-10-10
 1 を採用する。
 
 - 分類は 11 の種類（`hard_invalid_recipient`、`hard_domain`、`mailbox_full`、`message_too_big`、`auth_required`、`policy_reputation`、`rate_limited`、`content_rejected`、`tls_required`、`transient_other`、`unknown`）。拡張のコードと、事業者ごとの文の型の一覧（コードのバージョン）で決め、文そのものは残さない。
-- DSN は RFC 3464 の形で、説明は利用者の言語、元のヘッダーを添え、`mailstore` で送信者の受信箱に配る。1 時間の中の不達を 1 つにまとめる。
+- DSN は RFC 3464 の形で、説明は利用者の言語、元のヘッダーを添え、`mailstore` で送信者の受信箱に配る。1 時間の中の不達を 1 つにまとめる。まとめる待ちは、不達を書くのと同じトランザクションで作る `timers` の行（`dsn_due`）で持ち、DSN の配送と「知らせた」の記録（`dsn_submission_id`）も 1 つのトランザクションにする。
+
+> 2026-12-24 の注記：1 時間の待ちを何が持つかを決めていなかった。台のメモリーに持つと、待つ間に台が止まり、不達になった宛先を送信者が知らないままになる（使い捨てのモデルで確かめた）。
+
 - 外から受け付けたメールの DSN は、元の MAIL FROM の SPF の `pass` か揃う DKIM の `pass` があるときだけ、`system` のプールから `<>` で送る。
 - SRS は `SRS0=<hash>=<tt>=<domain>=<local>@srs.<brand>.<domain>`、hash は HMAC-SHA256 の 40 ビットを base32 の 8 文字、21 日で失効、小文字で比べる。鍵は 1 年ごとに替え、前の鍵を 21 日残す。
 - 送信に `Feedback-ID` と `X-<Brand>-Trace`（`submission_id` の HMAC）を付け、基盤の DKIM の署名に含める。FBL の報告からは、この 2 つだけを取り出し、元のメッセージはすぐ捨てる。引きの表は 90 日。

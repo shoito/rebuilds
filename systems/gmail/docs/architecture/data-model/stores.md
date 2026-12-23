@@ -18,7 +18,7 @@
 | `rl:{kind}:{key}` | 文字列（TAT） | 上限の窓 | 受信の速さ（GCRA。IP・範囲・ASN を 1 つの Lua で） | `mx-edge` | 同上 |
 | `rcpt:{hmac}` | HASH | あるもの 5 分、ないもの 60 秒 | 宛先の状態（`active`・`suspended`・`over_quota`・`none`）、`account_id`、`smtp_policy_class`。`{hmac}` は `address_index` の鍵 | `mx-edge`（外れは X1） | [inbound-smtp.md](../inbound-smtp.md) の 8.1 節 |
 | `rrate:{account_id}:{range}`・`rrate:{account_id}` | 文字列（TAT） | 窓 | 宛先ごとの受信の速さ | `mx-edge` | 同 8.2 節 |
-| `dup:{account_id}:{hash}` | 文字列（SET NX） | 24 時間 | 再送の重複の抑え。`hash = SHA-256(Message-ID ‖ body_sha256)` | `inbound-pipeline` | 同 11.4 節 |
+| `dup:{account_id}:{hash}` | 文字列（`SET NX`。値は印を書いた `spool_id`） | 24 時間 | 再送の重複の抑え。`hash = SHA-256(Message-ID ‖ body_sha256)`。値が自分の `spool_id` なら 2 通目としない | `inbound-pipeline` | 同 11.4 節 |
 | `shard:{account_id}` | 文字列 | 10 分 | `accounts.mailbox_shard` の写し（移し替えの通知で消す） | `mailstore`・`jmap-api`・`imap-server` | [ADR-0007](../../decisions/0007-tenancy-accounts-orgs-and-rls.md)（名前はこの文書） |
 | `bcat:{blob_id}` | 文字列（Protobuf） | 10 分 | 目録の行（場所と包んだ鍵。包んだ形のまま） | `mailstore` | [message-parsing-and-storage.md](../message-parsing-and-storage.md) の 7.4 節（名前はこの文書） |
 | `feat:{feature_id}` | 文字列 | 30 日 | 特徴の記録の Parquet のオブジェクトと行の位置 | `inbound-pipeline` → 報告の処理 | [spam-and-abuse-filtering.md](../spam-and-abuse-filtering.md) の 18 節（名前はこの文書） |
@@ -207,6 +207,7 @@ S3 `search/<account_id>/bitmaps/<applied_modseq>`。セグメントと同じ形�
 | `spool-done/<yyyy>/<mm>/<dd>/<hh>/<task_id>-<seq>` | 終わった `spool_id` の列（16 バイトの並び、最後に SHA-256） | 8 日 |
 | `spool-rejected/<yyyy>/<mm>/<dd>/<hh>/<host>-<seq>` | 拒んだ `spool_id` の列（同じ形） | 8 日。拒んだ本体は 1 日後に掃除の役が消す |
 | `expansion/<yyyy>/<mm>/<dd>/<spool_id>` | グループの展開の結果（Protobuf：受け手の `account_id` の集合、外のアドレス（C3）、飛ばしたグループと理由のコード） | 8 日 |
+| `region/writer`（`spool-osa` だけ） | 書き手のリージョン。`tyo` か `osa`（[infrastructure.md](../infrastructure.md) の 7.3 節）。東京の全部の部品が読む。スプールの鍵を配らないよう、SSE-S3 で置く。書けるのは Ops の昇格のロールだけ | 消さない |
 
 スプールのオブジェクト：
 
@@ -240,7 +241,7 @@ S3 `search/<account_id>/bitmaps/<applied_modseq>`。セグメントと同じ形�
 
 ### 3.4 隔離のバケット
 
-`quarantine/<tenant_id>/<yyyy>/<mm>/<dd>/<quarantine_id>`：スプールのオブジェクトの写し（3.1 節の形）。30 日で消す。
+`quarantine/<tenant_id>/<yyyy>/<mm>/<dd>/<quarantine_id>`：スプールのオブジェクトの写し（3.1 節の形）。隔離の行が終わった時に作業が消す（[spam-and-scanning.md](spam-and-scanning.md) の 4.3 節）。S3 のライフサイクル（37 日）は消し漏れの備え。
 
 ### 3.5 選別のバケット
 
@@ -291,14 +292,15 @@ S3 `search/<account_id>/bitmaps/<applied_modseq>`。セグメントと同じ形�
     {"i": 0, "kind": "account", "tenant_id": "0191…", "id": "0192…"},
     {"i": 1, "kind": "group", "tenant_id": "0191…", "id": "0193…"}
   ],
-  "checks": {"tier": "good", "sync": "pass", "timed_out": []},
+  "checks": {"tier": "good", "auth": {"spf": "pass", "dkim": [], "dmarc": "pass"}, "sync": "pass", "timed_out": []},
   "attempt": 1,
   "queued_at": "2026-10-10T09:00:01.234Z"
 }
 ```
 
-- 可視の時間切れ 5 分、10 回で DLQ（消さない）。掃除の役の載せ直しは `attempt` を足した同じ形。隔離の解放は `override = {"verdict": "inbox", "by": "released_by_admin"}` と、受け手を 1 つにした形。
-- 本システムの中の宛先の配送の依頼（`outbound-gate` から）は `delivery_id = submission_id`、`kind = "internal"` で、`bucket`・`object_key` の代わりに `blob_id` を持つ。
+- 可視の時間切れ 5 分、10 回で DLQ（消さない）。掃除の役の載せ直しは `attempt` を足した同じ形。隔離の解放は、`delivery_id = quarantine_id` と `override = {"verdict": "inbox", "by": "released_by_admin"}` を足し、`bucket`・`object_key` を隔離の写しに、受け手を 1 つにした形。
+- `checks.auth` は `SpoolEnvelope.auth_results` と同じ中身。スプールの頭には PUT の後に終わった検査の分が入らないので、この依頼の値を使う（[inbound-smtp.md](../inbound-smtp.md) の 9.1 節）。
+- 本システムの中の宛先の配送の依頼（`outbound-gate` から）は `delivery_id = submission_id`、`kind = "internal"` で、`bucket`・`object_key` の代わりに `blob_id` と `accept_day`（解放の日）を持つ。
 
 ### 4.2 `outbound-<pool>`（`delivery_job`）
 
@@ -319,6 +321,7 @@ S3 `search/<account_id>/bitmaps/<applied_modseq>`。セグメントと同じ形�
 ```
 
 - 宛先は 100 まで。宛先のアドレスは `mta-out` が `mailstore` から送信者の文脈で読む（`submissions.envelope_enc`。D-31）。可視の時間切れで後退を表す（最大 12 時間）。SQS の保持は 14 日。
+- 依頼は合図で、送ってよいかは `submission_recipients` の行が決める（[outbound-smtp-and-reputation.md](../outbound-smtp-and-reputation.md) の 4.3 節）。同じ宛先の依頼が 2 つあっても、行を引き受けた 1 つだけが送る。
 
 ### 4.3 `filter-events`・`rescan`
 

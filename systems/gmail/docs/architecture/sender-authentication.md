@@ -169,7 +169,7 @@ sequenceDiagram
 | 5 | `fail` | `quarantine` | あり | - | 受け付ける。救いの印を付け、点を少し足す |
 | 6 | `fail` | `quarantine` | なし | - | 受け付けて迷惑メールの箱（利用者の上書きはできる） |
 | 7 | `fail` | `reject` | あり | - | 受け付ける。救いの印を付け、点を足す |
-| 8 | `fail` | `reject` | なし | `quarantine_on_reject` | 受け付けて組織の隔離 |
+| 8 | `fail` | `reject` | なし | `dmarc_reject_to_quarantine` | 受け付けて組織の隔離 |
 | 9 | `fail` | `reject` | なし | `default` | SMTP の時点で `550 5.7.26` |
 
 - 「ARC の救い」は、5.3 節の連鎖が `cv=pass` で、連鎖の中の信頼する封印者の組の `ARC-Authentication-Results` が、作者のドメインに揃う `dmarc=pass`（または揃う `dkim=pass`・`spf=pass`）を記録しているときだけ。
@@ -203,7 +203,7 @@ sequenceDiagram
     end
 ```
 
-- 宛先の方針の組が `quarantine_on_reject` なら、救いのない場合も行 8 で受け付けて組織の隔離に入れる。
+- 宛先の方針の組が `dmarc_reject_to_quarantine` なら、救いのない場合も行 8 で受け付けて組織の隔離に入れる（[ADR-0002](../decisions/0002-accept-then-filter.md)・[ADR-0015](../decisions/0015-dmarc-policy-and-organizational-domain.md) の `quarantine_on_reject` と同じもの）。
 - 攻撃者が自分で ARC の組を付けても、封印者が信頼の一覧になければ救わない（ADR-0017 の「他の案を選ばなかった理由」の 2）。
 
 ### 5.5 Authentication-Results（RFC 8601）

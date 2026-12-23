@@ -202,23 +202,24 @@ S3 `features/<yyyy>/<mm>/<dd>/<hh>/<partition>.parquet`（本番のアカウン�
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `tenant_id`・`quarantine_id` | `uuid` | NOT NULL | `quarantine_id` は `uuidv7()` | S3 の写しのキーの最後 |
-| `spool_id` | `uuid` | NOT NULL | — | 解放で `(spool_id, recipient_account_id)` の配送の依頼を載せ直す |
+| `tenant_id`・`quarantine_id` | `uuid` | NOT NULL | — | `quarantine_id` は `(spool_id, recipient_account_id)` から決める（`UUIDv7(spool_id の時刻) ＋ HMAC の下位`）。S3 の写しのキーの最後で、解放の配送の鍵（`delivery_log.delivery_id`） |
+| `spool_id` | `uuid` | NOT NULL | — | もとの配送 |
 | `recipient_account_id` | `uuid` | NOT NULL | — | |
 | `sender_domain` | `text` | NOT NULL | — | From のドメイン |
 | `verdict` | `text` | NOT NULL | — | `spam`・`spam_phish`・`attachment_blocked`・`org_block`・`dmarc_reject` |
 | `reason_codes` | `text[]` | NOT NULL | `'{}'` | |
-| `state` | `text` | NOT NULL | `'held'` | `held`・`released`・`deleted`・`expired` |
+| `state` | `text` | NOT NULL | `'held'` | `held`・`releasing`（解放を押した。まだ届いていない）・`released`・`deleted`・`expired` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '30 days'` | |
 | `acted_by` | `uuid` | NULL | — | 解放・削除した管理者 |
-| `acted_at` | `timestamptz` | NULL | — | |
+| `acted_at` | `timestamptz` | NULL | — | 押した時刻 |
 
 - キー：PK `(tenant_id, quarantine_id)`。UK `(tenant_id, spool_id, recipient_account_id)`（読み直しで 2 行にしない）。
-- 索引：`(tenant_id, state, created_at DESC)` — 管理者の一覧。`(expires_at) WHERE state = 'held'` — X4 の発見の索引（30 日の期限）。
+- 索引：`(tenant_id, state, created_at DESC)` — 管理者の一覧。`(expires_at) WHERE state = 'held'`、`(acted_at) WHERE state = 'releasing'` — X4 の発見の索引（30 日の期限、10 分ごとの解放の見届け）。
+- 遷移：`held` → `releasing` → `released`、`held` → `deleted`、`held` → `expired` だけ。どれも前の状態を条件にした更新で行い、ほかはトリガーで拒む。
 - CHECK：`state IN (…)`、`verdict IN (…)`、`state = 'held' OR acted_at IS NOT NULL OR state = 'expired'`。
 - RLS：`tenant_id` で FORCE RLS。解放・削除・本文の閲覧は `audit_events`（`tenant_admin`）に同じトランザクションで書く。
-- 保持：写しは 30 日で消す。行は終わってから 90 日で消す（X4）。S1 の量：1 日約 2 万行。
+- 保持：写しは `released`・`deleted`・`expired` になった時に消す（`held` は 30 日で `expired`）。行は終わってから 90 日で消す（X4）。S1 の量：1 日約 2 万行。
 
 ### 4.4 `org_filter_lists`
 

@@ -59,6 +59,7 @@ erDiagram
         text recipient_domain
         boolean is_internal
         text state
+        timestamptz next_attempt_at
         text bounce_class
     }
     account_send_risk {
@@ -123,7 +124,7 @@ erDiagram
     }
 ```
 
-- `messages ||--o{ submissions`：1 つの下書き（メッセージ）から 1 つの送信。取り消して送り直すと 2 つ目の送信になる。
+- `messages ||--o{ submissions`：1 つの下書き（メッセージ）から 1 つの送信。取り消して送り直すと 2 つ目の送信になる。応答を失った同じ要求の送り直しは、`client_op_id` が同じなので増えない。
 - `submissions ||--o| fbl_trace`：外の宛先のある送信だけが行を持つ（任意）。directory とシャードの間の論理の参照。
 - `mx_groups ||--o{ submission_recipients`：`submission_recipients.mx_group` は論理の参照（別の DB）。
 
@@ -154,14 +155,15 @@ erDiagram
 | `risk_score` | `real` | NULL | — | 解放の時の乗っ取りの点 |
 | `outbound_verdict` | `text` | NULL | — | `pass`・`suspect`・`block` |
 | `signed_blob_prefix` | `bytea` | NULL | — | DKIM の署名のヘッダーと、7 ビットに直したときの前置き（1 回だけ署名） |
+| `client_op_id` | `uuid` | NULL | — | 端末が「送信」を押すごとに作る ID（JMAP の `<brand>:operationId`）。SMTP とシステムの送りは NULL |
 | `created_modseq` | `bigint` | NOT NULL | — | |
 | `released_at` | `timestamptz` | NULL | — | 関門を通った時刻 |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(tenant_id, account_id, submission_id)`。FK `(tenant_id, account_id, email_id)` → `messages`。
+- キー：PK `(tenant_id, account_id, submission_id)`。FK `(tenant_id, account_id, email_id)` → `messages`。UK `(tenant_id, account_id, client_op_id) WHERE client_op_id IS NOT NULL` — 同じ ID の作成は、新しい行を作らず最初の行を返す（[client-sync-and-protocols.md](../client-sync-and-protocols.md) の 6.6 節）。
 - 索引：`(tenant_id, account_id, release_at) WHERE state = 'pending'` — 送信の保留の一覧。`(tenant_id, account_id) WHERE state = 'pending' AND hold_kind = 'scheduled'` — 予約 100 通の数え。`(tenant_id, account_id, released_at) WHERE gate_state = 'released'` — 送信の上限の数え直し（Valkey の桶を失ったとき、直近 24 時間）。
 - CHECK：`hold_kind IN (…)`、`state IN (…)`、`undo_status IN (…)`、`gate_state IN (…)`、`hold_kind <> 'scheduled' OR release_at <= created_at + interval '366 days'`、`state <> 'released' OR released_at IS NOT NULL`。
-- 遷移：取り消しと解放は `WHERE state = 'pending'` の条件つきの更新で競う。`released`・`canceled` からの更新はトリガーで拒む（宛先ごとの状態は `submission_recipients`）。
+- 遷移：取り消しと解放は `WHERE state = 'pending'` の条件つきの更新で競う。`releasing` のまま 60 秒を過ぎた依頼は、次の見張りが続ける。`released`・`canceled` からの更新はトリガーで拒む（宛先ごとの状態は `submission_recipients`）。
 - `timers`（`submission_release`）を同じトランザクションで書く（[filters-forwarding-and-timers.md](filters-forwarding-and-timers.md) の 2.6 節）。
 - 削除：すべての宛先が終わり、30 日を過ぎた行を消す（X4）。送信済みのメッセージは残る。S1 の量：1 日 300 万行、常に約 1 億行。
 
@@ -179,11 +181,12 @@ erDiagram
 | `status_code` | `text` | NULL | — | 拡張の状態のコード（`5.1.1` など）。応答の文は持たない |
 | `attempts` | `smallint` | NOT NULL | `0` | |
 | `first_attempt_at`・`last_attempt_at` | `timestamptz` | NULL | — | 5 日の期限の起点 |
+| `next_attempt_at` | `timestamptz` | NOT NULL | `now()` | 次に送ってよい時刻。`mta-out` が引き受けるときは依頼の可視の時間切れまで、後退と組の絞りではその待ちの終わりまで進める |
 | `delayed_notified` | `boolean` | NOT NULL | `false` | 24 時間の遅れの DSN を送った |
-| `dsn_submission_id` | `uuid` | NULL | — | 送信者へ配った DSN |
+| `dsn_submission_id` | `uuid` | NULL | — | 送信者へ配った DSN。DSN の配送と同じトランザクションで書く |
 
 - キー：PK `(tenant_id, account_id, submission_id, recipient_hmac)`。FK → `submissions`（`CASCADE`）。
-- 索引：`(tenant_id, account_id, submission_id) WHERE state IN ('queued','deferred')` — 終わっていない宛先（送信の待ちの参照を外す判定）。`(first_attempt_at) WHERE state IN ('queued','deferred')` — 毎時の突き合わせ（SQS の欠けの作り直し）の X4 の発見の索引。
+- 索引：`(tenant_id, account_id, submission_id) WHERE state IN ('queued','deferred')` — 終わっていない宛先（送信の待ちの参照を外す判定）。`(next_attempt_at) WHERE state IN ('queued','deferred')` — 毎時の突き合わせ（SQS の欠けの作り直し）の X4 の発見の索引。`submissions.state = 'released'` の行だけを使う。
 - CHECK：`state IN (…)`、`state <> 'bounced' OR bounce_class IS NOT NULL`。終わった状態（`delivered`・`bounced`・`expired`・`canceled`）から動かさない（トリガー）。
 - S1 の量：1 日約 600 万行（1 通 2 宛先）、30 日で約 1.8 億行。
 
