@@ -182,18 +182,19 @@ erDiagram
 
 ## 3. 署名の境界の記録（`custody-prod`）
 
-器は未定で、ここは項目の形だけを決める。どれも境界の中の部品だけが書き、別のアカウントに写す。
+器は未定で、ここは項目の形だけを決める。どれも境界の中の部品だけが書き、監査のために別のアカウントに写す。どの記録も、東京と大阪の両方に書けてから応答を返す。各行に、書いた境界の世代（`epoch`）を持ち、古い世代からの書き込みは断る（[ADR-0076](../../decisions/0076-signature-on-record-in-both-regions-before-release.md)）。
 
 | 記録 | 主な項目 | 書く者 | 定義元 |
 | --- | --- | --- | --- |
 | `signing_policy_bundles` | `bundle_id`（内容のハッシュ）、`kind`（`policy`・`approvers`・`house_allowlist`）、`version`、`prev_hash`、`state`（`drafted`・`signed`・`pending`・`active`・`retired`・`withdrawn`）、`signatures`、`effective_at`、`retired_at` | `policy-verifier` | [custody-and-keys.md](../custody-and-keys.md) の 6.3・14 節、[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md) |
 | `approvers` | `approver_id`、`role`（運用・財務・コンプライアンス・セキュリティ）、`credential_public_keys`、`valid_from`、`valid_to`、`bundle_id` | `approval-verifier` | [ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md) |
-| `signing_records` | `request_id`、`request_kind`（`user_withdrawal`・`replacement`・`internal_transfer`・`deposit_sweep`・`house_transfer`）、`bundle_id`、`rule_no`、`approver_ids`、`txid`、`asset`、`amount`、`amount_jpy`（境界の中の参照の価格で計算し直した額）、`inputs_or_nonce`、`signed_at` | 署名の記録の部品 | 同 6.1・14 節 |
+| `signing_records` | `request_id`、`subject_id`（出金か移し替えの ID。置き換えと作り直しは、同じ `subject_id` に別の `request_id` を持つ）、`request_kind`（`user_withdrawal`・`replacement`・`recreation`・`internal_transfer`・`deposit_sweep`・`house_transfer`）、`account_id`（出金だけ）、`destination`、`bundle_id`、`rule_no`、`approver_ids`、`tx_digest`（受け付けた取引の要約）、`accepted_at`、`signed_tx`、`txid`、`asset`、`amount`、`fee`、`amount_jpy`（境界の中の参照の価格で計算し直した額）、`inputs_or_nonce`、`signed_at` | 署名の記録の部品 | 同 6.1・14 節 |
 | `boundary_destinations` | `account_id`、`asset`、`address`、`destination_kind`、登録の時の利用者のパスキーの署名、`recorded_at`（境界が受けた時刻）、`revoked_at` | `policy-verifier` | [ADR-0045](../../decisions/0045-allowlist-registration-recorded-in-boundary.md)、[withdrawals.md](../withdrawals.md) の 15 節 |
 | `boundary_credentials` | `account_id`、`credential_id`、`public_key`、`recorded_at`、認証の情報の変更の事象（TOTP の再設定、メール・電話番号の変更、回復）とその時刻 | 同上 | 同上 |
 | `tripwire_events`（写し） | [ops-and-observability.md](ops-and-observability.md) の 2.6 節と同じ項目。境界の中の見張りが自分で止めたもの | 境界の中の見張り | [ADR-0066](../../decisions/0066-automatic-withdrawal-tripwires.md) |
 
 - 境界は有効なバンドルを常に 1 つだけ持つ（[ADR-0035](../../decisions/0035-signing-policy-bundle-and-decision-table.md) の 2026-11-15 の注記）。`state = active` の行は `kind` ごとに 1 つ。
+- `signing_records` は、signer に頼む前に `tx_digest` と `accepted_at` を書き（受け付け）、署名の後に `signed_tx` と `txid` を書く。`signed_tx` は、東京と大阪の両方に書けてから渡す。大阪への切り替えでは、この記録から出金の行と拘束を戻す。`account_id`・`destination`・`fee` はそのために持つ（ADR-0076）。
 - `signing_records` の `request_id` は一意で、同じ依頼の ID に 2 度署名しない。同じ入力（BTC）・同じ nonce（ETH）に別の取引で署名しない（`nonce-and-utxo-guard`）。
 - 自動の署名の累計（口座の 24 時間 300 万円、ホットの自動の累計がホットの目標の 50%）は `signing_records` から数える。
 - 72 時間と 24 時間の待ちは `recorded_at` で数える。境界の記録は個人のデータを含まない（ID、公開鍵、アドレス）。S1 で 30 万口座分。

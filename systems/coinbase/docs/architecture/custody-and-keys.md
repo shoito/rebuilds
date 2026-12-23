@@ -10,6 +10,7 @@
 | [0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を表と値の 1 つのバンドルにし、上から最初に当たる行で決め、最後の行で拒む。バンドルはセキュリティと財務の 2 人が署名し、緩める変更は 24 時間待ってから人の操作で有効にする |
 | [0036](../decisions/0036-approver-keys-and-approval-payload.md) | 承認者は会社が配る FIDO2 の鍵で、承認の内容（ID、資産、額、宛先、バンドルの ID、期限 30 分）に署名する。境界が取引の中身と照らす |
 | [0037](../decisions/0037-transfer-routes-and-warm-target.md) | 移し替えの経路を 6 本に固定し、宛先は本システムのウォレットの許可の一覧だけ。ウォームの目標は 2%、最小の移し替えは目標の 10% |
+| [0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md) | 署名した取引は、東京と大阪の両方の記録に書けてから渡す。大阪への切り替えでは、東京を締め出し、記録から出金を戻してから動かす（2026-12-23） |
 
 0038 は空けておく（履行保証暗号資産の額の計算の方式を、法務の L2 の結論の後に起票する）。
 
@@ -158,9 +159,12 @@ sequenceDiagram
 | 1 | 取引の解読 | 未署名の取引を自分で解読し、宛先・額・手数料・入力（BTC）・nonce（ETH）を取り出す。依頼の要約と食い違えば拒む |
 | 2 | `policy-verifier` | バンドルの ID が有効か。DT-POL の最初に当たる行の結果。額を境界の中の参照の価格で計算し直す（差 2% で拒む）。累計を境界の記録から数える（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)） |
 | 3 | `approval-verifier` | 行が求める役割と数の承認。承認の内容と取引の中身の一致、期限、作成者でないこと、同じ人の 2 度目でないこと（[ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)） |
-| 4 | `nonce-and-utxo-guard` | 同じ依頼の ID、同じ入力、同じ nonce に、別の取引で署名していないか。置き換えなら宛先と額が前と同じか（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)） |
+| 4 | `nonce-and-utxo-guard` | 同じ依頼の ID、同じ入力、同じ nonce に、別の取引で署名していないか。置き換えなら宛先と額が前と同じか（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)）。通したら、依頼の ID と取引の要約を「受け付けた」と書いてから、次へ進む。同じ依頼の ID がまた来たら、受け付けた取引のまま進める |
 | 5 | signer のアダプター | HSM・MPC の提供者に署名を依頼する |
-| 6 | 署名の記録 | 依頼の ID、バンドルの ID、行の番号、承認者、取引の ID を、境界の記録（別のアカウントに写す）に書く |
+| 6 | 署名の記録 | 依頼の ID、バンドルの ID、行の番号、承認者、署名した取引を、東京と大阪の両方の境界の記録に書く。**両方に書けてから**、署名した取引を `wallet-orchestrator` に渡す（[ADR-0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md)）。監査のために、別のアカウントにも写す |
+
+- 署名した取引は、渡した時から、いつブロックに入ってもおかしくない。大阪が知らない取引を渡すと、東京が止まった後に、大阪が同じ出金にもう 1 つの取引を作る。
+- 承認の期限は、受け付けの時（4 の順）にだけ確かめる。受け付けた後に期限が切れても、同じ取引のまま進める。受け付ける前に切れた依頼は「期限切れで、受け付けていない」と断り、断ったことも書く。出金は `approving` に戻る（[withdrawals.md](withdrawals.md) の W27）。
 
 ### 6.2 方針の決定表（DT-POL の候補）
 
@@ -175,6 +179,7 @@ sequenceDiagram
 | P05 | `user_withdrawal` | ウォーム | `user_allowlisted` | 1,000 万円を超える | — | `approve(運用 1、コンプライアンスか財務 1)` |
 | P06 | `replacement` | 前の取引と同じ | 前の取引と同じ宛先と額 | 手数料が出金の手数料の表の値の 10 倍まで | — | `auto` |
 | P07 | `replacement` | 前の取引と同じ | 前の取引と同じ宛先と額 | 10 倍を超える | — | `approve(運用 1)` |
+| P14 | `recreation` | ホット・ウォーム | 前の取引と同じ宛先と額 | — | — | `approve(セキュリティ 1、財務 1)` |
 | P08 | `internal_transfer` | ホット・ウォーム | `house_cold` | — | — | `auto` |
 | P09 | `internal_transfer` | ウォーム | `house_hot` | ホットの目標の 100% まで | — | `approve(運用 1、財務 1)` |
 | P10 | `internal_transfer` | コールド | `house_warm` | — | — | `ceremony`（3-of-5）と `approve(運用 1、財務 1)` |
@@ -185,6 +190,7 @@ sequenceDiagram
 - P03 の口座の 24 時間の累計 300 万円は本システムの値（新しい値。ADR-0008 は「口座の 24 時間の累計」の上限を置くと決め、値を領域に任せた）。超えた依頼は P04 に落ちる。
 - P04 で、ホットの残高が足りないときは、ウォームから署名する（ADR-0008 の表の「足りなければウォーム」）。P05 で、ウォームが足りないときは、出金は `waiting_funds` で儀式を待つ（[withdrawals.md](withdrawals.md)）。
 - 宛先の種類 `user_allowlisted` は、宛先の登録を境界が記録した時刻から待ち時間を過ぎたものである（[ADR-0045](../decisions/0045-allowlist-registration-recorded-in-boundary.md)）。
+- P14（作り直し）は 2026-12-23 に足した。番号は足した順で、当てる順は表の並びである。境界はノードへの経路を持たない（[ADR-0071](../decisions/0071-aws-accounts-network-and-egress.md)）ので、「前の取引が確定しえない」ことを自分では確かめられない。承認する 2 人が、自前のノードと外部の見張りの両方で確かめる（[ADR-0044](../decisions/0044-stuck-transaction-replacement.md)）。
 - 行の番号（`P01` など）は、署名の記録に残す。
 - 本システムのウォレットから利用者用のホットへの依頼は、P13 で拒む（4.1 節の仮の扱い。DOC-026）。
 
@@ -235,7 +241,8 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
 | 2 か所の方針の判定の食い違い | 境界の拒否のうちオンラインが通した依頼（SLI） | 全資産の自動の署名と出金を止める（[security.md](security.md) の自動の停止） | [runbooks/hot-wallet-compromise.md](../runbooks/hot-wallet-compromise.md) |
-| HSM・MPC の提供者の障害 | signer のアダプターの誤り・時間切れ | 署名しない。出金は `signing` に留まる（作り直さない） | 提供者の回復の後に同じ依頼を流し直す。同じ依頼の ID の 2 度目の署名は guard が同じ取引に限る |
+| HSM・MPC の提供者の障害 | signer のアダプターの誤り・時間切れ | 署名しない。出金は `signing` に留まる（作り直さない） | 提供者の回復の後に同じ依頼を流し直す。受け付けた取引のまま進み、承認の期限が切れていても集め直さない（6.1 節） |
+| 大阪の境界に書けない | 記録の書き込みの失敗・時間切れ | 署名した取引を渡さない。出金は `signing` で待つ（ADR-0076） | 大阪の回復の後に同じ依頼を流し直す |
 | 境界の中の参照の価格が古い、2 つが食い違う | 価格の時刻と差 | 額の計算が要る行（P03〜P05、P09）で拒み、承認の行へも進めない | 価格の提供者の回復（[ADR-0011](../decisions/0011-external-providers-boundary.md)） |
 | ウォームが足りない | `rebalancer` の比べ | 大きな出金は `waiting_funds`。臨時の儀式を予定する | 儀式 |
 | 割合の超え | 10 分ごとの計測（NFR-007） | P01 で、コールドへの移し替え以外を拒む | `hot-ratio-breach.md`（計画） |
@@ -274,7 +281,7 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | 性質（PROP-CUS） | 任意の依頼の列で方針の外の署名 0。最後の行に当たる依頼の署名 0。承認の内容と中身が違う依頼の署名 0。境界の記録の累計が上限を超える自動の署名 0。表にない経路の移し替えの署名 0。移し替えの後に割合が上限以下に戻る |
 | 性質（鍵の配置） | 任意の 1 か所の鍵で閾値に届かない。任意の 1 か所を除いて閾値に届く |
 | バンドルの検査 | 最後の行が `deny`。緩める変更に `pending` の時間が付く |
-| 障害の注入 | 提供者の時間切れ、価格の欠け、ウォームの不足、バンドルの切り替えの途中（境界と `wallet-orchestrator` のバンドルの ID が違う）、`pending` の 24 時間が過ぎても自動で切り替わらないこと |
+| 障害の注入 | 提供者の時間切れ、受け付けの後の承認の期限切れ、大阪の境界に書けない、署名の直後の東京の停止（ADR-0076）、価格の欠け、ウォームの不足、バンドルの切り替えの途中（境界と `wallet-orchestrator` のバンドルの ID が違う）、`pending` の 24 時間が過ぎても自動で切り替わらないこと |
 | 訓練 | 鍵の復旧（年 1 回、試験の鍵）、儀式の手順（E16 の `ceremony-audit`） |
 
 ## 12. Story の候補
@@ -335,6 +342,6 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | `internal_transfers`（core） | `transfer_id`、`route`、`asset`、`amount`、`from_wallet_id`、`to_wallet_id`、`state`、`txid`、`requested_by` |
 | `signing_policy_bundles`（custody の記録） | `bundle_id`（内容のハッシュ）、`version`、`kind`（policy・approvers・house_allowlist）、`state`、`signatures`、`effective_at`、`retired_at` |
 | `approvers`（custody の記録） | `approver_id`、`role`、`credential_public_keys`、`valid_from`、`valid_to`、`bundle_id` |
-| `signing_records`（custody の記録） | `request_id`、`bundle_id`、`rule_no`、`approver_ids`、`txid`、`asset`、`amount_jpy`、`signed_at` |
+| `signing_records`（custody の記録。東京と大阪に同時に書く） | `request_id`、`subject_id`、`account_id`、`bundle_id`、`rule_no`、`approver_ids`、`tx_digest`、`accepted_at`、`signed_tx`、`txid`、`asset`、`amount_jpy`、`signed_at`、`epoch` |
 | `ceremonies`（core） | `ceremony_id`、`kind`、`site`、`holder_ids`、`witness_id`、`device_id`、`request_ids`、`recording_ref`、`started_at` |
 | `key_holders`（core） | `holder_id`、`key_slot`（1〜5）、`site`、`primary_or_backup`、`valid_from`、`valid_to` |

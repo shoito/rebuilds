@@ -35,8 +35,8 @@
    - 混みが収まる見込み：待つ（流し直しは続く）。
    - 急ぐ：運用の画面から 6 回目以降の置き換えを依頼する（運用 1 人の承認。宛先と額は変わらない）。
 3. **ETH のレーンの詰まり**：詰まった最古の nonce の取引だけを置き換える。後ろの nonce の出金は置き換えない（先頭が入れば続いて入る）。
-4. **入力・nonce が他の取引で使われた**：作り直しの条件（W22）に当たる。自動の停止が働き、セキュリティに知らせが行く（[tripwire-reopen.md](tripwire-reopen.md)）。手で作り直さない。
-5. **`signing` の滞留**：提供者の障害なら回復を待ち、同じ依頼を流し直す（guard が同じ取引だけを返す）。[provider-outage.md](provider-outage.md)。
+4. **入力・nonce が他の取引で使われた**：作り直しの条件（W22）に当たる。自動の停止が働き、セキュリティに知らせが行く（[tripwire-reopen.md](tripwire-reopen.md)）。手で作り直さない。調べが終わって開けた後、セキュリティと財務の 2 人が、自前のノードと外部の見張りで条件を確かめて承認する（DT-POL の P14）。
+5. **`signing` の滞留**：提供者の障害なら回復を待ち、同じ依頼を流し直す（guard が同じ取引だけを返す）。[provider-outage.md](provider-outage.md)。大阪の境界に書けない間も、ここで待つ（[ADR-0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md)）。応答がないまま、承認を集め直したり、`rejected` にしたりしない。境界が「期限切れで、受け付けていない」と答えた出金だけ、自動で `approving` に戻る（W27）。
 6. **`waiting_funds`**：補充の承認を急ぐか、臨時の儀式を予定する（[cold-ceremony.md](cold-ceremony.md)）。
 
 ## エスカレーション

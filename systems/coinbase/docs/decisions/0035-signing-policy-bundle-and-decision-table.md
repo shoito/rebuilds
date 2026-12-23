@@ -29,7 +29,7 @@ date: 2026-11-15
 
 | 列 | 値の例 |
 | --- | --- |
-| 依頼の種類 | `user_withdrawal`、`replacement`、`internal_transfer`、`deposit_sweep`、`house_transfer` |
+| 依頼の種類 | `user_withdrawal`、`replacement`、`recreation`（作り直し。2026-12-23 に足した。[ADR-0044](0044-stuck-transaction-replacement.md)）、`internal_transfer`、`deposit_sweep`、`house_transfer` |
 | 送り元の段 | `hot`、`warm`、`cold`、`deposit_address` |
 | 宛先の種類 | `user_allowlisted`（待ち時間を過ぎた宛先）、`house_cold`、`house_warm`、`house_hot`、`house_wallet`、`other` |
 

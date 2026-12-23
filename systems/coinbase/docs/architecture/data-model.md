@@ -383,7 +383,7 @@ sequenceDiagram
 | I11 | 板ごとに `seq` は 1 からの連番で、抜けも重なりもない。`epoch` は減らない | sequencer の fencing、エンジンの検査（抜け・小さい `epoch` で板を止める） | NFR-003・NFR-013、[ADR-0002](../decisions/0002-sequencer-and-event-journal.md) |
 | I12 | `trade_seq`・`book_seq` は板ごとの連番。出力の `output_hash[seq]` は前の値からの連鎖 | `engine-core` | 写しのエンジンの比べ、日次の再生（NFR-003） |
 | I13 | 板ごとに有効な `sequencer_leases` の持ち主は 1 つ。古い持ち主の書き込みは MSK のトランザクションの fencing で拒まれる | `sequencer_leases`、`transactional.id` | [ADR-0072](../decisions/0072-matching-placement-across-azs.md) の 2026-11-15 の注記 |
-| I14 | 1 つの出金に有効な取引は 1 つ（置き換えは同じ入力・同じ nonce・同じ宛先と額だけ） | `withdrawal_transactions` の一意、境界の `nonce-and-utxo-guard` | NFR-008、[ADR-0044](../decisions/0044-stuck-transaction-replacement.md) |
+| I14 | 1 つの出金に有効な取引は 1 つ（置き換えは同じ入力・同じ nonce・同じ宛先と額だけ）。東京が止まった後も同じ | `withdrawal_transactions` の一意、境界の `nonce-and-utxo-guard`、東京と大阪の両方に書く `signing_records` | NFR-008、[ADR-0044](../decisions/0044-stuck-transaction-replacement.md)、[ADR-0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md) |
 | I15 | 1 つの `quote_id` の受け入れの仕訳は 0 か 1 | `quote:<quote_id>` の一意 | PROP-BRK |
 | I16 | 解けていない口座の制限は行ごとに外す。重いほう（`frozen` ＞ `restricted`）が効く | `account_restrictions` の行、`identity.capabilities()`（DT-KYC-001） | PROP-KYC-002 |
 | I17 | 利用者の財産と本システムの財産を同じウォレット・口座に混ぜない | `wallets.property_class`、`ledger_accounts.property_class` | REC-HOUSE、REC-SEG |

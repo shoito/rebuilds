@@ -75,10 +75,12 @@ stateDiagram-v2
     approving --> rejected: 拒否・期限
     waiting_funds --> policy: 残高が戻った
     signing --> broadcast: 署名した
+    signing --> approving: 承認の期限切れ（署名の前）
     broadcast --> confirming: ブロックに入った
     broadcast --> replacing: 詰まった
     broadcast --> signing: 確定しえないと確かめた
     replacing --> broadcast: 置き換えを流した
+    replacing --> confirming: 前の取引がブロックに入った
     confirming --> broadcast: 巻き戻りで外れた
     confirming --> completed: 閾値に届いた
     completed --> [*]
@@ -109,19 +111,23 @@ stateDiagram-v2
 | W16 | `waiting_funds` | 段の残高が戻った | `policy` | 方針を判定し直す（古い承認を使わない） |
 | W17 | `requested`〜`waiting_funds`（`compliance_review` を除く） | 利用者が取り消した | `rejected`（`user_cancelled`） | 拘束を戻す |
 | W18 | `signing` | 署名した取引を受けた | `broadcast` | 2 台以上のノードへの放送 |
-| W19 | `signing` | 境界が拒んだ | `signing`（留まる） | SEV1 の候補（[security.md](security.md) の自動の停止）。`rejected` にしない |
-| W20 | `broadcast` | 取引がブロックに入った | `confirming` | 利用者に「送金済み、確認中」 |
+| W19 | `signing` | 境界が拒んだ（W27 を除く） | `signing`（留まる） | SEV1 の候補（[security.md](security.md) の自動の停止）。`rejected` にしない |
+| W20 | `broadcast`・`replacing` | この出金の取引（元と置き換え）のどれかがブロックに入った | `confirming` | 利用者に「送金済み、確認中」。置き換えの依頼が残っていれば取り下げる |
 | W21 | `broadcast` | 詰まりの判定（[ADR-0044](../decisions/0044-stuck-transaction-replacement.md)） | `replacing` | 置き換えの署名の依頼（DT-POL の P06・P07） |
-| W22 | `broadcast` | 作り直しの条件をチェーンで確かめた | `signing` | 新しい取引の署名の依頼（確かめの記録を添える） |
+| W22 | `broadcast` | 作り直しの条件をチェーンで確かめ、2 人が承認した（DT-POL の P14） | `signing` | 新しい取引の署名の依頼（承認を添える） |
 | W23 | `broadcast` | 結果が分からない、待ちの置き場から消えた | `broadcast`（留まる） | 同じ署名済みの取引を流し直す |
 | W24 | `replacing` | 置き換えの取引を受けた | `broadcast` | 放送 |
 | W25 | `confirming` | 取引のブロックが外れた | `broadcast` | 同じ取引を流し直す |
 | W26 | `confirming` | BTC 6 承認、ETH の確定 | `completed` | 出金の記帳（拘束、ウォレット、手数料の収益、チェーンの手数料。仕訳の型は ledger-and-balances の領域） |
+| W27 | `signing` | 境界が「承認の期限切れで、受け付けていない」と断った（[ADR-0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md)） | `approving` | 承認を集め直す。自動の停止の兆しに数えない |
 
 - 表にない遷移は `transitionWithdrawal()` が拒む。`signing` から後は `rejected` に行かない（ADR-0008）。
 - 口座に `scope = account` の解けていない出金の制限（理由 `deposit_maturity`）がある間は、W01 を行わず `requested` に留める。止めが解けたら W01・W02 を判定する（[ADR-0039](../decisions/0039-deposit-state-machine-and-withdrawal-lock.md)。2026-11-15 の統合）。
 - `ops.withdrawals_enabled.<asset>` を切っている間は、W09・W13 の遷移を止める（状態は変えない）。`signing` より後の出金の追跡と置き換えは続ける。
 - W19 で境界が拒むのは、オンラインの判定と境界の判定が食い違ったときで、方針の外の署名の SLI に数える。
+- W20 は、最後の取引だけでなく、この出金の取引を全部見る。置き換えの承認を待つ間に、元の取引が入ることがある。
+- W27 で `approving` に戻してよいのは、境界が「受け付けていない」と答えたときだけである。応答がない、または受け付けた後なら `signing` に留め、同じ依頼を流し直す。先の依頼が signer の手元に残っていると、集め直した承認で 2 つ目の取引に署名してしまうためである。
+- 大阪に切り替えた後は、境界の記録を大阪の DB に写し終えるまで、この表のどの遷移も動かさない（ADR-0076、[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。大阪の DB には、送ったはずの出金が `policy` や `approving` で残りうる。そこで取り消しを受けると、送った出金の残高を戻してしまう。
 
 ## 5. 宛先の許可の一覧
 
@@ -179,12 +185,13 @@ BTC を 1,000 万円とする（[README.md](README.md) の 1.3 節 A と同じ�
 | 項目 | BTC | ETH |
 | --- | --- | --- |
 | 1 つの出金の取引 | 1 つ（まとめない）（[ADR-0043](../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)） | 1 つ |
-| 入力 | 6 承認以上の UTXO から最小の組。お釣りは同じ段の内部のアドレス | 送り元のレーン（ホットは 4 つ） |
+| 入力 | 6 承認以上の UTXO から、お釣りが 0.002 BTC 以上残る最小の組。お釣りは同じ段の内部のアドレス | 送り元のレーン（ホットは 4 つ） |
 | 置き換えの印 | Replace-by-Fee を示す | 同じ nonce |
 | 手数料の見積もり | 3 ブロックの見積もり（chain-nodes-and-confirmations の領域） | 基本の手数料と優先の手数料（同） |
 | 利用者の手数料 | 0.0002 BTC | 0.002 ETH |
 | 最小の出金の額 | 0.0005 BTC | 0.01 ETH |
 
+- BTC の置き換えは、入力と、宛先に送る額を変えないので、手数料を上げる分はお釣りから出すしかない。お釣りが足りない取引は、詰まっても手数料を上げられない。お釣りの下限 0.002 BTC は、自動の置き換えの上限（表の手数料の 10 倍。DT-POL の P06）に合わせた（[ADR-0043](../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)）。
 - 利用者の手数料の表は財務が持つ。見積もりの 7 日の中央値が表の手数料を 1 日続けて超えたら、財務に知らせる。
 - 依頼の時の表のバージョンを出金に残し、表が変わっても、その出金の手数料は変えない。
 
@@ -216,7 +223,7 @@ sequenceDiagram
 
 - 結果が分からないときも、待ちの置き場から消えたときも、同じ署名済みの取引を流し直す。作り直さない。
 - 置き換えが 5 回を超えたら自動の置き換えを止め、`stuck-withdrawals.md` の手順で運用が判断する。
-- 作り直しは、この出金のどの取引の入力（nonce）も、この出金のものでない確定した取引で使われたと確かめたときだけ（W22）。本システムの鍵での別の署名しかありえないので、侵害の兆しとしてセキュリティに知らせる。
+- 作り直しは、この出金のどの取引の入力（nonce）も、この出金のものでない確定した取引で使われたと確かめたときだけ（W22）。本システムの鍵での別の署名しかありえないので、侵害の兆しとしてセキュリティに知らせ、作り直しにはセキュリティと財務の 2 人の承認を要する（P14）。
 
 ## 9. 障害のときの振る舞い
 
@@ -225,6 +232,9 @@ sequenceDiagram
 | チェーン分析・トラベルルールの提供者の障害 | アダプターの時間切れ | `screening` に留める（W06）。署名しない（NFR-015） | 回復の後に同じ依頼 |
 | 署名の境界の拒否 | W19、方針の外の署名の SLI | その出金は `signing` に留まる。全出金の自動の停止（[security.md](security.md)） | [runbooks/hot-wallet-compromise.md](../runbooks/hot-wallet-compromise.md) |
 | HSM・MPC の障害 | 署名の時間切れ | `signing` に留まる。同じ依頼を流し直す（境界の guard が同じ取引だけを返す） | 提供者の回復 |
+| 境界に届く前の承認の期限切れ | 境界の「受け付けていない」の応答 | W27 で `approving` に戻し、承認を集め直す | — |
+| 大阪の境界に書けない | 署名の依頼の時間切れ | `signing` に留まる。署名した取引は渡されない（ADR-0076） | 大阪の回復 |
+| 東京のリージョンの障害 | [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) | 大阪は、境界の記録を写してから遷移を動かす。記録にある出金は `broadcast` にして、同じ取引を流し直す | 切り替えの手順 |
 | ノード 1 台の障害 | 放送の誤り | 残りのノードに流す。2 台とも使えなければ `broadcast` に留め、流し直す | ノードの回復 |
 | 手数料の急騰 | 詰まりの判定の急増 | 置き換え（上限まで）。上限を超えたら承認の行 | `stuck-withdrawals.md` |
 | 巻き戻り | `confirming` の取引が外れた | W25 で同じ取引を流し直す | [runbooks/chain-reorg.md](../runbooks/chain-reorg.md) |
@@ -257,8 +267,8 @@ sequenceDiagram
 
 | 種類 | 中身 |
 | --- | --- |
-| 決定表 | DT-WD の全行（W01〜W26）と、表にない遷移の拒否 |
-| 性質（PROP-WD、`chain-sim`） | 1 つの出金から確定する取引は 0 か 1。`signing` の後の `rejected` 0。`rejected`・`completed` の拘束の残り 0。境界の時刻で待ち時間の中の宛先への署名 0。期限の切れた承認での署名 0。作り直しの条件を満たさない作り直し 0。宛先・額の違う置き換え 0 |
+| 決定表 | DT-WD の全行（W01〜W27）と、表にない遷移の拒否 |
+| 性質（PROP-WD、`chain-sim`） | 1 つの出金から確定する取引は 0 か 1。`signing` の後の `rejected` 0。`rejected`・`completed` の拘束の残り 0。境界の時刻で待ち時間の中の宛先への署名 0。期限の切れた承認での受け付け 0。作り直しの条件を満たさない作り直し 0。宛先・額の違う置き換え 0。どの時点で東京を止めても、確定する取引は 0 か 1 で、確定した出金の `rejected` 0（ADR-0076）。承認の期限切れで `signing` に残り続ける出金 0。元の取引が入った後に `replacing` に残り続ける出金 0 |
 | 結合 | regtest と ETH の開発用のチェーンで、依頼 → 承認 → 署名 → 放送 → 詰まり → 置き換え → 確定 → 巻き戻り → 流し直し |
 | 障害の注入 | 提供者の時間切れ、ノードの時間切れ、境界の拒否、`wallet-orchestrator` の再起動 |
 | E2E | 宛先の登録 → 待ち時間 → 出金（Playwright、Maestro）。アクセシビリティは [quality.md](../quality.md) の 2 節 |
@@ -296,7 +306,7 @@ sequenceDiagram
 **quality.md**
 
 - 2.2.1 節 E に足す：境界の時刻での待ち時間、利用者のパスキーの署名、承認の期限、作り直しの条件、待ちの置き場から消えた取引の流し直し、ETH のレーンの nonce の連続。
-- 決定表の名前：DT-WD（W01〜W26）。
+- 決定表の名前：DT-WD（W01〜W27）。
 - E7 の合否基準に足す：置き換えの 5 回の上限と、手数料の上限で承認に回ること。
 
 **runbooks**
@@ -316,7 +326,7 @@ sequenceDiagram
 | --- | --- |
 | `withdrawals`（core） | `withdrawal_id`、`account_id`、`asset`、`amount`、`fee`、`fee_table_version`、`destination_id`、`state`、`reason_code`、`policy_rule_no`、`policy_bundle_id`、`tier`、`lane`、`created_at` |
 | `withdrawal_events`（core） | `withdrawal_id`、`seq`、`from_state`、`to_state`、`rule_id`（W01 など）、`reason_code`、`actor`、`at` |
-| `withdrawal_transactions`（core） | `withdrawal_id`、`attempt`、`kind`（original・replacement・recreation）、`txid`、`inputs_or_nonce`、`fee_paid`、`broadcast_at`、`block_hash`、`confirmations` |
+| `withdrawal_transactions`（core） | `withdrawal_id`、`attempt`、`kind`（original・replacement・recreation）、`txid`、`signed_tx`、`inputs_or_nonce`、`fee_paid`、`broadcast_at`、`block_hash`、`confirmations` |
 | `withdrawal_approvals`（core） | `withdrawal_id`、`approver_id`、`role`、`payload_hash`、`expires_at`、`decision` |
 | `destinations`（core） | `destination_id`、`account_id`、`asset`、`address`、`kind`、`travel_rule_ref`、`registered_at_boundary`、`revoked_at` |
 | `withdrawal_fee_tables`（core） | `asset`、`version`、`fee`、`min_amount`、`effective_at`、`approved_by` |

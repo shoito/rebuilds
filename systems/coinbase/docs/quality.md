@@ -107,12 +107,15 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - 方針の外の署名 0（承認の欠け、同じ人の 2 度の承認、要約と取引の中身の食い違い、24 時間の累計の超え）。
   - `signing` の後に `rejected` になる遷移 0。
   - 宛先・額の違う置き換えの取引の署名 0。
-- **方針の決定表**：`wallet-orchestrator` と `policy-verifier` に同じ表の全行（DT-POL の P01〜P13）を流し、判定が一致する。期待する値の持ち主はセキュリティと財務。
+- **方針の決定表**：`wallet-orchestrator` と `policy-verifier` に同じ表の全行（DT-POL の P01〜P14）を流し、判定が一致する。期待する値の持ち主はセキュリティと財務。
 - **足す性質**（[custody-and-keys.md](architecture/custody-and-keys.md)、[withdrawals.md](architecture/withdrawals.md)）：
   - 依頼ごとに最初に当たる行が 1 つに決まる。最後の行（拒否）に当たる依頼の署名 0。承認の内容と取引の中身が違う依頼の署名 0。境界の記録から数えた累計が上限を超える自動の署名 0。
-  - 境界の時刻で、待ち時間の中の宛先への署名 0。期限の切れた承認での署名 0。利用者のパスキーの署名のない出金の署名 0。
+  - 境界の時刻で、待ち時間の中の宛先への署名 0。期限の切れた承認での受け付け 0。利用者のパスキーの署名のない出金の署名 0。
   - 作り直しの条件（前の取引が確定しえないことの確かめ）を満たさない作り直し 0。待ちの置き場から消えた取引の流し直しは、最初の署名済みの取引と同じバイト列（PROP-CHN-004）。ETH のレーンの nonce は抜けなく続く。
-- **出金の遷移の決定表**：DT-WD（W01〜W26）の全行と、表にない遷移の拒否（[ADR-0042](decisions/0042-withdrawal-transition-table.md)）。
+  - **署名の直後に東京が止まる**（[ADR-0076](decisions/0076-signature-on-record-in-both-regions-before-release.md)）：任意の時点で東京を止め（動いたまま切り離す場合を含む）、大阪の DB の写しの遅れを変えて切り替える。1 つの出金から確定する取引は 0 か 1。確定した出金の `rejected` 0。確定した分が使える残高に戻る件数 0。
+  - **承認の期限切れと signer の遅れ**：任意の時点で期限を切り、signer の応答を遅らせる。両方が確定しうる 2 つの取引に署名する件数 0。`signing` に残り続ける出金 0。置き換えの承認を待つ間に元の取引が入っても、`replacing` に残り続ける出金 0。
+  - BTC の出金の取引は、お釣りから自動の上限まで手数料を上げられる（[ADR-0043](decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)）。
+- **出金の遷移の決定表**：DT-WD（W01〜W27）の全行と、表にない遷移の拒否（[ADR-0042](decisions/0042-withdrawal-transition-table.md)）。
 
 **F. 入金と巻き戻り（`chain-sim`、regtest）**
 
@@ -168,8 +171,8 @@ ID は工程 2 で、各領域の文書の「テスト」の節で付けた。�
 | 台帳と残高（E4） | PROP-LED-001〜004 | DT-LED-001・002 | [ledger-and-balances.md](architecture/ledger-and-balances.md) |
 | 分別管理と照合（E13） | PROP-REC-001〜004 | DT-REC-001 | [segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md) |
 | 日本円の入出金（E3） | PROP-FIAT-001〜003 | DT-FIAT-001・002 | [fiat-and-banking.md](architecture/fiat-and-banking.md) |
-| 保管と署名（E6） | PROP-CUS | DT-POL（P01〜P13） | [custody-and-keys.md](architecture/custody-and-keys.md) |
-| 出金（E7） | PROP-WD | DT-WD（W01〜W26） | [withdrawals.md](architecture/withdrawals.md) |
+| 保管と署名（E6） | PROP-CUS | DT-POL（P01〜P14） | [custody-and-keys.md](architecture/custody-and-keys.md) |
+| 出金（E7） | PROP-WD | DT-WD（W01〜W27） | [withdrawals.md](architecture/withdrawals.md) |
 | 入金（E5） | PROP-DEP-001〜007 | DT-DEP | [deposits.md](architecture/deposits.md) |
 | チェーンのノード（E5） | PROP-CHN-001〜004 | DT-CHN-NODE | [chain-nodes-and-confirmations.md](architecture/chain-nodes-and-confirmations.md) |
 | AML とトラベルルール（E12） | PROP-AML-001〜005 | DT-AML-SCR、DT-AML-TR | [aml-and-travel-rule.md](architecture/aml-and-travel-rule.md) |

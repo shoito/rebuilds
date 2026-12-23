@@ -187,7 +187,7 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `custody-signing-poc` | HSM・MPC・チェーンの上の複数署名と提供者の比べ。ADR-0034 の 3-of-5 と場所の規則を満たせるかも見る。結果で [ADR-0007](decisions/0007-signing-service-and-key-custody.md) を決める（`decide_after`。法務：L13） |
-| `signing-boundary` | `custody` のアカウント、`policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、signer のアダプター（ADR-0007） |
+| `signing-boundary` | `custody` のアカウント、`policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、signer のアダプター（ADR-0007）。受け付けと署名を、東京と大阪の両方の記録に書いてから渡す（ADR-0076） |
 | `signing-policy-table` | 方針の決定表（DT-POL）、バンドルのステートマシン、緩める変更の 24 時間、バージョンと 2 人の承認、2 か所の判定の一致、CI の検査（ADR-0007、ADR-0035） |
 | `signing-policy-rollout` | 署名の方針の切り替えの手順（進行中の依頼を待つ、猶予なし）（[delivery.md](architecture/delivery.md)） |
 | `custody-pipeline` | `custody` の分かれたデプロイの経路、2 人の承認、変更の記録（[delivery.md](architecture/delivery.md)） |

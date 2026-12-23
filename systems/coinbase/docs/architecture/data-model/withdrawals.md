@@ -114,7 +114,7 @@ erDiagram
 | `withdrawal_id` | `uuid` | NOT NULL | |
 | `seq` | `integer` | NOT NULL | |
 | `from_state`・`to_state` | `text` | — | |
-| `rule_id` | `text` | NOT NULL | DT-WD の行（W01〜W26） |
+| `rule_id` | `text` | NOT NULL | DT-WD の行（W01〜W27） |
 | `reason_code` | `text` | NULL | |
 | `actor` | `text` | NOT NULL | 部品の名前か人の ID |
 | `at` | `timestamptz` | NOT NULL | |
@@ -132,9 +132,10 @@ erDiagram
 | `attempt` | `smallint` | NOT NULL | 1 から |
 | `kind` | `text` | NOT NULL | `original`・`replacement`・`recreation` |
 | `txid` | `text` | NOT NULL | |
+| `signed_tx` | `bytea` | NOT NULL | 署名した取引そのもの。流し直しは、このバイト列をそのまま送る |
 | `inputs_or_nonce` | `text` | NOT NULL | BTC は使った出力の一覧の正規の形、ETH は送り元のアドレスと nonce |
 | `fee_paid` | `numeric(38,0)` | NULL | 確定した取引のチェーンの手数料（`network_fee_expense`） |
-| `policy_rule_no` | `text` | NULL | 置き換えの行（P06・P07） |
+| `policy_rule_no` | `text` | NULL | 置き換えと作り直しの行（P06・P07・P14） |
 | `recreation_evidence_ref` | `text` | NULL | 作り直しの条件の確かめの記録 |
 | `broadcast_at` | `timestamptz` | NULL | |
 | `block_hash` | `text` | NULL | |

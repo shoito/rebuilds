@@ -77,4 +77,5 @@ Coinbase の再構築に関する決定。リポジトリ共通の決定は [doc
 | [0073](0073-osaka-dr-and-market-restart.md) | 大阪で入力の記録を追い続け、再生の終わりを正として板を再開する | proposed |
 | [0074](0074-engine-swap-in-planned-halt-window.md) | エンジンを写しで先に確かめ、予定した板の停止の時間に入れ替える | proposed |
 | [0075](0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定のバンドルとして出す | proposed |
+| [0076](0076-signature-on-record-in-both-regions-before-release.md) | 署名した取引は、東京と大阪の両方の記録に書けてから渡す | proposed |
 <!-- adr-index:end -->

@@ -36,9 +36,13 @@ date: 2026-11-15
 | `signing` の前の状態 → `rejected` | 利用者が取り消した（`user_cancelled`）。`compliance_review` の間は利用者が取り消せない（法務の L6 の結論まで） |
 | `broadcast` → `signing` | 前の取引が確定しえないとチェーンで確かめた（[ADR-0044](0044-stuck-transaction-replacement.md)）。新しい取引を作る |
 | `confirming` → `broadcast` | 取引のブロックが巻き戻りで外れた。同じ署名済みの取引を流し直す |
+| `signing` → `approving` | 境界に届く前に承認の期限が切れ、境界が「受け付けていない」と断った（2026-12-23 に足した） |
+| `replacing` → `confirming` | 置き換えを用意している間に、元の取引がブロックに入った（2026-12-23 に足した） |
 | `completed` の閾値 | BTC は 6 承認、ETH は確定（finalized）。入金の記帳の閾値（[ADR-0009](0009-deposits-confirmations-and-own-nodes.md)）より深くし、`completed` の後の巻き戻りを稀にする |
 
 - `compliance_review` で止める資産の扱い（拘束を戻して拒むか、凍結して留めるか）は法務の L6 の結論で決める。結論までは、拒む判断は `rejected`（拘束を戻す）、凍結の判断は `compliance_review` に留め、拘束を残す（ADR-0008 の「止めた間も拘束は戻さない」）。
+> 2026-12-23 の注記：上の表に 2 つの遷移を足した。どちらも、出口のない状態があったためである。承認の期限が切れた依頼を境界が断ると、出金は `signing` から動けなかった。置き換えの承認を待つ間に元の取引が入ると、`replacing` から動けず、送ったお金の記帳も拘束の戻しも終わらなかった。境界が「受け付けていない」と答えた依頼には、署名した取引がない（[ADR-0076](0076-signature-on-record-in-both-regions-before-release.md)）ので、`approving` に戻しても二重に送らない。
+
 - `signing` 以降は `rejected` に進めない（ADR-0008）。`ops.withdrawals_enabled.<asset>` を切ると、`signing` に入る遷移だけを止め、状態は変えない。
 - 遷移ごとに `withdrawal_events` に行を足し、理由のコードを残す。利用者の画面には状態と待ちの理由のコードだけを出す。
 
@@ -59,4 +63,4 @@ date: 2026-11-15
 ## Confirmation
 
 - 遷移の決定表（DT-WD）の全行を表駆動のテストで確かめる。表にない遷移を `transitionWithdrawal()` が拒む。
-- 性質（[quality.md](../quality.md) の 2.2.1 節 E）：任意の操作と放送の結果の列で、`signing` の後の `rejected` 0。`rejected` と `completed` の出金の拘束の残り 0。期限の切れた承認での署名 0。
+- 性質（[quality.md](../quality.md) の 2.2.1 節 E）：任意の操作と放送の結果の列で、`signing` の後の `rejected` 0。`rejected` と `completed` の出金の拘束の残り 0。期限の切れた承認での受け付け 0（2026-12-23 に「署名」から改めた。[ADR-0076](0076-signature-on-record-in-both-regions-before-release.md)）。
