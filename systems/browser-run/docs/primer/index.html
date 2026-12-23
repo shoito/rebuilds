@@ -489,17 +489,17 @@ login.idp.example</code></pre>
     <h2>使った時間を、ブラウザに聞かない</h2>
     <p>料金は、ブラウザを使った時間で決まります。奪われた VM に「何分使った？」と聞いたら、何と答えるでしょうか。1 分にも、10 時間にもできます。</p>
     <p>だから時間は、VM の外の機械が、自分の<a class="t" href="#g-monotonic">単調時計</a>（monotonic clock）で測ります。進むだけの時計なので、時刻合わせで戻ることもありません。10 秒ごとに累計を送り、別に持つ台帳の時刻とも照らします。</p>
-    <p>9 時に借り、31 分 12 秒ほど使った例です。1 時間 0.25 USD は、説明のための仮の単価です。</p>
+    <p>9 時に借り、31 分 12 秒ほど使った例です。単価は、始めの価格の 1 時間 50 円（税抜）です（P24）。</p>
     <table>
       <tr><th>終わり方</th><th>数える時間</th><th>料金</th></tr>
-      <tr><td>普通に閉じた</td><td>1,872.48 秒（0.5201 時間）</td><td>約 0.130 USD</td></tr>
+      <tr><td>普通に閉じた</td><td>1,872.48 秒（0.5201 時間）</td><td>約 26.0 円</td></tr>
       <tr><td>閉じた直後に機械が落ち、終わりの知らせがない</td><td>最後に届いた 1,870.0 秒まで</td><td>2.5 秒分を取らない</td></tr>
       <tr><td>途中で機械が落ちた</td><td>数えない</td><td>0</td></tr>
       <tr><td>破られた機械が、2 倍の時間を送ってきた</td><td>台帳の時間 ＋ 0.5 秒で切る</td><td>増えても 0.9 秒分。印を付けて調べ、打ち消す</td></tr>
     </table>
     <p>迷ったら、<strong>少なく請求する側</strong>に倒します。起動を待たせた時間も、壊す時間も数えません。人を待つ時間は数えます（P18）。</p>
     <p>断る時の言葉も分けます。借り手が自分の上限を超えたら 429、このサービスの空きが足りなければ 503 です。混ぜると、こちらの不足が「あなたの使いすぎ」に見えてしまいます。</p>
-    <div class="callout warn"><span class="label">値段の話：本家より高くつきます</span><p>S1 の費用は、1 時間に約 0.25 USD の見込みです。機械が 3 割引きで借りられても約 0.18 USD。本家の公開の価格 0.09 USD を上回ります。機械が 1 群止まっても続ける余り、温めて待つ VM、混む時と空く時の差のためです。始めの価格は 0.25 USD 以上にします（P1）。本家は同時の数にも料金を取るので、同じものを比べた数字ではありません。</p></div>
+    <div class="callout warn"><span class="label">値段の話：本家より高くつきます</span><p>S1 の費用は、1 時間に約 0.25 USD の見込みです。機械が 3 割引きで借りられても約 0.18 USD。本家の公開の価格 0.09 USD を上回ります。機械が 1 群止まっても続ける余り、温めて待つ VM、混む時と空く時の差のためです。始めの価格は 0.25 USD 以上と決め（P1）、円で 1 時間 50 円（税抜）にしました（P24。1 ドル 162 円で約 0.31 USD）。本家は同時の数にも料金を取るので、同じものを比べた数字ではありません。</p></div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0012-metering-quotas-and-fairness.md">ADR-0012</a>、この例と「課金するかの表」は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/metering-and-billing.md">metering-and-billing.md</a> の 4 節、費用の内訳は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/README.md">architecture/README.md</a> の 2.1 節。</small></p>
   </section>
 
@@ -661,7 +661,7 @@ login.idp.example</code></pre>
       <tr><td>ライブビューのリンク</td><td>URL を持つ人が開ける</td><td>初めの設定では、サインインも要る</td></tr>
       <tr><td>記録</td><td>画面の記録と、通信の中身</td><td>操作の記録を VM の外で別に書く。通信の中身は残さない</td></tr>
       <tr><td>クロールの間隔</td><td>0.5 秒</td><td>1 秒。全社の合計で数える</td></tr>
-      <tr><td>価格（1 時間）</td><td>月 10 時間まで含み、その後 0.09 USD</td><td>費用の見込みが約 0.18〜0.25 USD。価格は 0.25 USD 以上</td></tr>
+      <tr><td>価格（1 時間）</td><td>月 10 時間まで含み、その後 0.09 USD</td><td>費用の見込みが約 0.18〜0.25 USD。価格は 50 円（税抜。約 0.31 USD）</td></tr>
     </table>
     <p>本家が使い終わったブラウザを捨てるか、中をどう隔離しているか、引き渡しの間に自動の操作を止めるかは、公開の文書に見つからず<strong>未検証</strong>です。「この設計のほうが安全だ」という比べ方はできません。</p>
     <p>製品名を含む識別子は <code>&lt;Brand&gt;</code> に置き換えます。部品は <code>cdp-gateway</code>、<code>egress-proxy</code>、<code>secret-vault</code> のような、一般の言葉の名前にします。</p>
