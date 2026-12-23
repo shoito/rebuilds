@@ -165,8 +165,8 @@ erDiagram
 | `revision_id` | `uuid` | 不可 | 外部キー。`version_revisions.revision_id` |
 | `state` | `text` | 不可 | `scheduled`・`phasing`・`paused`・`completed`・`halted`・`superseded` |
 | `phase` | `integer` | 不可 | 0〜7。割合は 1・2・5・10・20・50・100% |
-| `phase_started_at` | `timestamptz` | 可 |  |
-| `paused_total` | `interval` | 不可 | 30 日まで（CHECK） |
+| `phase_started_at` | `timestamptz` | 可 | 段の 24 時間は、A2〜A6 が 1 つでも効いていた時間を引いて数える。その時間は `enforcement_events` から出す |
+| `paused_total` | `interval` | 不可 | 30 日まで（CHECK）。A2〜A6 が効いていた時間は入れない |
 | `can_expand_all` | `boolean` | 不可 |  |
 | `row_version` | `bigint` | 不可 |  |
 
@@ -185,7 +185,7 @@ erDiagram
 | `event_no` | `integer` | 不可 | 主キー |
 | `from_state`・`to_state` | `text` | 不可 |  |
 | `phase` | `integer` | 不可 |  |
-| `cause` | `text` | 不可 | `schedule`・`developer`・`auto_pause`・`enforcement` |
+| `cause` | `text` | 不可 | `schedule`・`developer`・`auto_pause`・`enforcement`（A0 だけ。A2〜A6 は状態を変えない） |
 | `metrics` | `jsonb` | 可 | 自動で止めたときの、異常終了の率と台数 |
 | `occurred_at` | `timestamptz` | 不可 |  |
 
@@ -209,7 +209,7 @@ erDiagram
 
 | 状態 | 書く者 | 中身 | 保持・上限 | 失ったとき |
 | --- | --- | --- | --- | --- |
-| 信頼のバンドル | `install-agent` | バンドルの番号、中間の鍵、方式の組。番号は戻さない | 最新 | 出荷の時のバンドルから取り直す |
+| 信頼のバンドル | `install-agent` | バンドルの番号、中間の鍵、方式の組。番号は戻さない | 最新 | 出荷の時のバンドルに戻り、すぐに最新を取り直す。知らない鍵の一覧を受けた時も取り直す |
 | 停止の一覧の写し 2 つ | `install-agent` | 世代、連番、行。書き終えたほうへ切り替える | 16 MB × 2 | 取り直す。取れない間は新しい入手だけ止める |
 | `launch-index` | `install-agent` | 入っているアプリに当たる行だけ。`launch-guard` が読む | 入っているアプリの数 | 一覧から作り直す |
 | アプリごとの最大のビルドの番号 | `install-agent` | `app_id` → 番号 | 消した後 400 日 | サーバーの公開中の番号を下限にする |
@@ -220,7 +220,7 @@ erDiagram
 | 権利の証明 | クライアント | アプリごとの証明。有効 30 日 | 期限まで | サーバーから取り直す |
 | 見たことのある最大のサーバーの時刻、機器の鍵の指紋 | クライアント | 時計を戻しても期限が延びないようにする | 初期化まで | 次の通信で得る |
 | 終わっていない `purchase_intent_id`、見た価格の `price_rev` | クライアント | 二重の購入を防ぐ | 注文が閉じるまで | サーバーの「開いている注文」で戻る |
-| `reach_token` | クライアント | 停止の届いた数のための乱数 | 毎月作り直す | 作り直す |
+| `reach_token` | クライアント | 停止の届いた数のための乱数 | 30 日ごとに作り直す。前のものが終わったことを、後から別に送る（[ADR-0048](../../decisions/0048-stop-reach-measurement.md)） | 作り直す。前の行は 35 日で消える |
 | `usage_ticket`、直近 14 日に開いた日の数 | クライアント | 使われ方の 1 ビットを返すためのチケット | 35 日（入手から 28 日の後、7 日の中でばらして送る） | 数えないだけ |
 | 送っていない仮の印、最後に取った知らせの文言 | クライアント | 別の道に、つながらずに入ったとき | 送るまで | 印のない取引として報告される |
 | 評価を頼んだ日時 | クライアント | サーバーへ送らない | 365 日 | もう一度聞くことがある |

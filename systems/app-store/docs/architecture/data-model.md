@@ -45,7 +45,7 @@
 | `analysis-prod`・`dynamic-analysis` の S3 | 元のバンドル、作り直したファイル、所見の根拠、録画 | `package-processor`、動的な検査 | 元のバンドルだけを写す |
 | `prod` の S3 と CDN 2 社 | 目録、詰め合わせ、停止の一覧、信頼のバンドル、認可の一覧、画像 | 署名のあるものは `signing-service` | 両方の地域に書いてから公開する |
 | 届いた数の置き場（`stop_reach`）。検索用と分けた専用の Valkey | 端末の乱数と、一覧の連番 | `storefront-api` | 持たない。失えば数え直す。割合は 1 時間ごとに `catalog` の `stop_reach_hourly` に残す |
-| OpenSearch、Valkey | 検索の索引、店に出してよいかの印 | `search-indexer`、措置の処理 | `catalog` から作り直す |
+| OpenSearch、Valkey | 検索の索引、店に出してよいかの印 | `search-indexer`、措置の処理 | 空から、`catalog` で作り直す。東京へ戻る時も同じ |
 | SNS・SQS | outbox の出来事 | relay | 送り直す |
 | AppConfig と Git | `release.*`・`ops.*`・`legal.*`、データの区分の表 | 承認の付いた変更 | 両方の地域 |
 | `watch` のアカウント（主は大阪） | 心拍と見張りの結果 | 見張りの端末 | 東京に依らない |
@@ -144,7 +144,7 @@
 | `report_metrics` | 運用者の画面 | public | 約 500 行/月 | 消さない | [openness-and-compliance](data-model/openness-and-compliance.md) |
 | `authority_requests` | 運用者の画面 | vault | 年に数十行（想定） | `legal.retention` | [openness-and-compliance](data-model/openness-and-compliance.md) |
 | `authority_decisions` | 運用者の画面 | vault | 求めに 1〜3 行 | 記録は `legal.retention`。渡した写しは 90 日 | [openness-and-compliance](data-model/openness-and-compliance.md) |
-| `app_search_state` | `search-service` | public | 約 5 万行 | アプリの公開の間 | [search-and-ratings](data-model/search-and-ratings.md) |
+| `app_search_state` | `search-service` | public | 約 5 万行 | アプリがある間 | [search-and-ratings](data-model/search-and-ratings.md) |
 | `generic_terms` | `search-service` | public | 5,000 行まで | 消さない | [search-and-ratings](data-model/search-and-ratings.md) |
 | `ranking_weight_versions` | `search-service` | public | 年に数十行 | 消さない | [search-and-ratings](data-model/search-and-ratings.md) |
 | `chart_runs` | `search-service` | public | 約 1,500 行/日（30 分類 × 2 種類 × 24） | 13 か月（想定） | [search-and-ratings](data-model/search-and-ratings.md) |
@@ -508,7 +508,7 @@ sequenceDiagram
 | I7 | 人の決定には署名がある。却下と新しいアプリの承認は人の決定だけ | `review_decisions` の CHECK とトリガー | 署名のない行を入れて拒まれる |
 | I8 | 公開中の組には、無効にされていない `baseline` と `listing` の承認があり、ハッシュが一致する | `publishRelease()` | 毎時、全部の `releases` を調べる |
 | I9 | `manifests` と `stoplist_publications` の `signing_seq` は、`signing_ledger` の `signed` の行を指す。切り替えで失った行は、`original_signing_seq` が同じ `recovered` の行で見る | `signing-service` | 5 分ごとの件数、毎日の全件（`reconciliation_runs`） |
-| I10 | 停止の一覧の `(epoch, seq)` は進むだけ。効いている行の全部のハッシュ ＝ `snapshot_hash` | `publishStoplist()`、`stoplist-ref` | 公開のたびに 2 つの実装で比べる |
+| I10 | 停止の一覧の `(epoch, seq)` は進むだけ。終わっていない公開は 1 つだけ。効いている行と、いま公開する措置の行の全部のハッシュ ＝ `snapshot_hash` | `publishStoplist()`、部分一意、`stoplist-ref` | 公開のたびに 2 つの実装で比べる |
 | I11 | A4〜A6 の行には、決まった人数の、期限の内の承認の署名がある | `enforcement-service` と `signing-service` の両方 | 承認のない依頼を毎月入れて拒まれる |
 | I12 | アプリの持ち主は、どの時刻にも 1 人 | 排他の制約、期間の関数 | 毎日、すき間と重なりを調べる |
 | I13 | `orders.developer_id` ＝ 注文を作った時刻の持ち主 | 写しの検算 | `ledger` の受け取りで比べ、違えば `ledger_rejects` |

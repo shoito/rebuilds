@@ -149,13 +149,13 @@ erDiagram
 索引の元。国ごと。
 
 - 置き場所：`catalog`。書く者：`search-service`。区分：public。
-- 量：約 5 万行。保持：アプリの公開の間。
+- 量：約 5 万行。保持：アプリがある間。取り下げても消さない。消すと番号が 1 に戻り、もう一度出した時の書き込みが索引に断られる。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `app_id` | `uuid` | 不可 | 主キー。外部キー |
 | `storefront` | `char(2)` | 不可 | 主キー |
-| `search_version` | `bigint` | 不可 | 索引の書き込みの順番。古いものを捨てる |
+| `search_version` | `bigint` | 不可 | 索引の書き込みの順番。古いものを捨てる。中身を読む前に、同じトランザクションで上げる（[ADR-0079](../../decisions/0079-search-index-per-storefront.md)） |
 | `name_key`・`name_main_key` | `text` | 不可 | 正規化した名前。似た名前を見つける |
 | `acq_30d` | `integer` | 不可 | 数えた入手の 30 日の数 |
 | `usage_rate` | `numeric(5,4)` | 可 |  |
@@ -453,8 +453,8 @@ erDiagram
 
 | 置き場所 | 中身 | 失ったとき |
 | --- | --- | --- |
-| OpenSearch `apps_jp` | 索引。約 1 GB。`search_version` を外のバージョンとして使う | `app_search_state` と掲載情報から作り直す |
-| Valkey `storefrontVisible:<app_id>` | 店に出してよいか | `releases` と措置から作り直す。引けない間は `catalog` を読む |
+| OpenSearch `apps_jp` | 索引。約 1 GB。`search_version` を外のバージョンとして使う | 空の索引に、`app_search_state` と掲載情報から入れる。地域を切り替えた時も同じ |
+| Valkey `storefrontVisible:<app_id>` | 店に出してよいか。30 秒で捨てる | `releases` と措置から作り直す。ないとき、引けない間は `catalog` を読む |
 | S3 `integrity/dt=…/`（Parquet） | 35 日より古い出来事と判断。`actor_ref` のまま | 作り直せない。大阪へ写す |
 
 ## 4. 決めたこと

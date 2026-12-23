@@ -3,7 +3,7 @@
 案件、措置、承認、停止の一覧の行と公開、知らせ、届いた割合。振る舞いは [enforcement.md](../enforcement.md)。段・人数は [ADR-0002](../../decisions/0002-stopping-apps-after-release.md) の DT-ENF-001 が正である。
 
 - 状態は `transitionEnforcement()`、一覧は `publishStoplist()` だけが書く。どちらも `enforcement-service` にある。
-- 一覧は、効いている `stoplist_rows` から毎回作り直す。差分を手で書かない。
+- 一覧は、効いている `stoplist_rows`（2.5 節）から毎回作り直す。差分を手で書かない。
 
 ## 1. ER 図
 
@@ -130,7 +130,7 @@ erDiagram
 | `target` | `jsonb` | 不可 | 対象の ID と範囲 |
 | `reason_code` | `text` | 不可 | 端末に出す理由。文は端末が持つ |
 | `safety` | `boolean` | 不可 | 安全の理由か |
-| `state` | `text` | 不可 | `draft`・`provisional`・`awaiting_approval`・`canary`・`active`・`confirmed`・`reversed`・`superseded`・`declined`・`aborted` |
+| `state` | `text` | 不可 | `draft`・`provisional`・`awaiting_approval`・`canary`・`active`・`confirmed`・`reversed`・`declined`・`aborted` |
 | `rows_hash` | `bytea` | 可 | 一覧に足す・外す行の全部のハッシュ。A4〜A6 で必須 |
 | `impact` | `jsonb` | 可 | 当たる端末・アプリ・払った人の幅 |
 | `lighter_level_reason` | `text` | 可 | 軽い段で足りない理由。A4〜A6 で必須 |
@@ -140,6 +140,7 @@ erDiagram
 
 - CHECK：A4〜A6 で `active` になるには `rows_hash` が NOT NULL。`provisional` は A1〜A3 だけ。
 - 1 つの措置が足す行は 1,000 まで。
+- 強い段の措置が効いても、前の軽い段の行は変えない（[enforcement.md](../enforcement.md) の 4.2 節）。
 - 効いている措置の読み出し：`(target_kind, target) WHERE state IN ('provisional','active','confirmed')` の索引。
 
 ### 2.3 `enforcement_events`
@@ -155,7 +156,7 @@ erDiagram
 | `event_no` | `integer` | 不可 | 主キー |
 | `from_state`・`to_state` | `text` | 不可 |  |
 | `actor_id` | `text` | 可 | 自動なら NULL |
-| `origin` | `text` | 不可 | `operator`・`rule`・`recovered`（切り替えの後に、配った一覧から書き戻した行） |
+| `origin` | `text` | 不可 | `operator`・`rule`・`recovered`（切り替えの後に、配った一覧に合わせて足した・外した行） |
 | `occurred_at` | `timestamptz` | 不可 |  |
 
 ### 2.4 `enforcement_approvals`
@@ -174,10 +175,13 @@ erDiagram
 | `payload` | `jsonb` | 不可 | 段、`rows_hash`、`impact`、期限の写し |
 | `payload_hash` | `bytea` | 不可 |  |
 | `signature` | `bytea` | 不可 | パスキーの署名 |
-| `signed_at` | `timestamptz` | 不可 |  |
+| `signed_at` | `timestamptz` | 不可 | 主キー |
 | `expires_at` | `timestamptz` | 不可 | 署名から 30 分 |
 
-- 追記だけ。1 人は 1 つの向きに 1 回（主キー）。
+- 追記だけ。30 分を過ぎたら、同じ人が新しい行を足せる。数えるのは期限の切れていない署名だけで、同じ人の行がいくつあっても 1 人と数える。
+
+> 2026-12-24 の注記：主キーは `(action_id, direction, approver_id)` で、1 人は 1 つの向きに 1 回だけだった。2 人目が 30 分より遅れると、1 人目は署名し直せず、その停止は二度と出せなかった（使い捨てのモデルで確かめた）。[ADR-0047](../../decisions/0047-enforcement-approval-payload.md) の「30 分を超えると取り直しになる」に合わせた。
+
 - 要る人数、戻しの「止めたときに承認していない人が 1 人以上」は、`enforcement-service` と `signing-service` が別々に確かめる。
 
 ### 2.5 `stoplist_rows`
@@ -198,7 +202,8 @@ erDiagram
 | `added_epoch`・`added_seq` | `bigint` | 不可 | 外部キー。足した公開。`stoplist_publications` |
 | `removed_epoch`・`removed_seq` | `bigint` | 可 | 外部キー。外した公開 |
 
-- 効いている行：`removed_seq IS NULL`。一意：`(action_id, row_kind, match_value)`。
+- 効いている行：`removed_seq IS NULL` で、措置が `active`・`confirmed` のもの。見張りの端末に出している措置の行は、その措置の公開の一覧にだけ入れる。
+- 一意：`(action_id, row_kind, match_value)`。戻しを先に公開して番号を取り直した措置は、`added_epoch`・`added_seq` を新しい公開に替える。
 - 1 行は一覧の中で 約 100 バイト。
 
 ### 2.6 `stoplist_publications`
@@ -218,8 +223,10 @@ erDiagram
 | `signing_seq` | `bigint` | 不可 | 別のクラスタの ID（外部キーなし）。`signing_ledger` の番号 |
 | `canary_passed_at` | `timestamptz` | 可 | 見張りの端末の合格 |
 | `published_at` | `timestamptz` | 可 | CDN 2 社に出した時刻 |
+| `abandoned_at` | `timestamptz` | 可 | 全体に出さないと決めた時刻（見張りで落ちた、戻しを先にした） |
 
-- 追記と、`canary_passed_at`・`published_at` の 1 回の記入だけ。
+- 追記と、`canary_passed_at`・`published_at`・`abandoned_at` の 1 回の記入だけ。
+- 部分一意：`((true)) WHERE published_at IS NULL AND abandoned_at IS NULL`。終わっていない公開は、いつも 1 つだけになる。1 分ごとの処理は、この行を見つけて続ける。
 - 1 時間ごとの頭の出し直しは行を足さない（連番と中身が同じ）。
 
 ### 2.7 `enforcement_notices`
@@ -256,6 +263,7 @@ erDiagram
 | `paying_users_band` | `text` | 可 | `commerce` から届く集計 |
 
 - 更新の問い合わせの件数から作る。端末やアカウントの列を持たない。
+- 行のないビルドと、公開から 2 日以内のビルドは、アプリの全体（ビルドの合計）で数える。アプリの行もなければ、1% 以上とみなす（[ADR-0047](../../decisions/0047-enforcement-approval-payload.md)）。
 
 ### 2.9 `stop_reach`
 
@@ -266,7 +274,7 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `reach_token` | `bytea` | 不可 | 主キー。端末が毎月作り直す乱数 |
+| `reach_token` | `bytea` | 不可 | 主キー。端末が 30 日ごとに作り直す乱数。前のものの行は、端末の知らせで消す |
 | `epoch` | `integer` | 不可 |  |
 | `seq` | `bigint` | 不可 | 見せた最後の連番 |
 | `first_seen_at` | `timestamptz` | 不可 | この連番を初めて見せた時刻 |
@@ -290,6 +298,7 @@ erDiagram
 | `seq` | `bigint` | 不可 | 主キー。見ている一覧の連番 |
 | `denominator_kind` | `text` | 不可 | 主キー。`online_60m`・`all_30d` |
 | `reached`・`denominator` | `bigint` | 不可 | 端末の数。割合はこの 2 つから出す |
+| `out_of_sight` | `bigint` | 可 | `all_30d` だけ。この連番が届かないまま、30 日の窓から出た端末の合計。減らさない |
 
 - `reach_token` を写さない。15 分・60 分の割合は `stop_reach` から直接に出し、この表は後で振り返るために使う。
 
@@ -297,7 +306,7 @@ erDiagram
 
 | 段 | 鍵 | 次へのつながり |
 | --- | --- | --- |
-| 承認 | `enforcement_approvals.(action_id, direction, approver_id)` | `payload_hash` に `rows_hash` が入る |
+| 承認 | `enforcement_approvals.(action_id, direction, approver_id, signed_at)` | `payload_hash` に `rows_hash` が入る |
 | 署名の記録 | `signing_ledger.signing_seq` | `evidence_refs` に `action_id` と署名者、`statement_hash` に一覧の頭 |
 | 公開 | `stoplist_publications.(epoch, seq)` | `signing_seq`、`snapshot_hash` |
 | 行 | `stoplist_rows.(added_epoch, added_seq)` | `action_id` で措置へ戻る |
