@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Auth0「盗まれたトークンに、どうやって気づくのか」",
+    "url": "systems/auth0/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Google カレンダー「国が夏時間をやめても、なぜ会議は 9 時のままなのか」",
     "url": "systems/google-calendar/lab/index.html"
   },

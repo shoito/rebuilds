@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">盗まれたトークンに、どうやって気づくのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP・Cookie・リダイレクトの基本。ログインの画面を作った経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">ログインは「パスワードを照合するだけ」に見えますが、OAuth・OpenID Connect の流れ、トークンと署名鍵、セッションとログアウト、MFA とパスキー、攻撃の防御のそれぞれに、標準と業界の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -76,7 +77,7 @@
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
         <div class="bad"><span class="label">壊れる場面</span><p>端末から盗まれると、攻撃者は利用者と並んで新しいアクセストークンを取り続けられます。サーバーには、どちらが本物か見分けがつきません。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>使うたびに新しいトークンに替えます。使用済みのトークンがもう一度来たら盗用の印とみなし、系列ごと失効させます。</p><p><a href="#refresh">仕組みを読む →</a></p></div>
+        <div class="good"><span class="label">この設計では</span><p>使うたびに新しいトークンに替えます。使用済みのトークンがもう一度来たら盗用の印とみなし、系列ごと失効させます。ただし、使ってから 60 秒の内で、次のトークンがまだ使われていなければ、答えが届かなかったと考えて、同じ次のトークンを返します。</p><p><a href="#refresh">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -91,7 +92,7 @@
     <div class="cards summary-points">
       <div class="card"><p class="point-n">1</p><h3>秘密鍵は Signer の外に出さない</h3><p>トークンはテナントの鍵で署名した、改ざんを見抜ける形式（JWT）です。秘密鍵を復号して署名できるのは専用の部品（Signer）だけで、外からの要求を受ける Auth は鍵を持ちません。</p><p><a href="#keys">詳しく →</a></p></div>
       <div class="card"><p class="point-n">2</p><h3>認可の要求はコード＋PKCE だけ</h3><p>トークンを URL で直接返す方式（暗黙フロー）は持たず、コードの横取りを防ぐ仕組み（PKCE）は S256 だけを受けます。戻り先の URL（redirect_uri）は登録と完全一致で照合し、ワイルドカードを許しません。</p><p><a href="#codeflow">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>リフレッシュトークンの再利用は盗用の印</h3><p>ログインを保つためのトークンを使うたびに新しいものに替え、使用済みのトークンが再び来たら、その系列をすべて失効させます。</p><p><a href="#refresh">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>リフレッシュトークンの再利用は盗用の印</h3><p>ログインを保つためのトークンを使うたびに新しいものに替え、使用済みのトークンが再び来たら、その系列をすべて失効させます。60 秒の内の送り直しには、同じ次のトークンを返します。</p><p><a href="#refresh">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：トークンはテナントの鍵で署名した JWT にし、秘密鍵は Signer の中だけで使う。KMS の Sign を毎回呼ぶと署名の上限と KMS の障害にトークンの発行が縛られ、認可サーバーの中で署名すると、外からの要求を受けるプロセスに鍵が載るためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0003-token-formats-and-signing-keys.md">ADR-0003</a>）</p></div>
     <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
@@ -440,7 +441,7 @@
       </ol>
       <figcaption>どちらが本物かは分からない。だから再利用を見たら、系列ごと止める</figcaption>
     </figure>
-    <p>使用済みのトークンは、盗用でなくても再び来ます。答えが通信の途中で失われると、正規のアプリは RT2 を受け取れず、RT1 をもう一度送るからです。そこで、最初の使用から 60 秒（猶予）の内で、RT2 がまだ使われていなければ、<strong>同じ RT2</strong> をもう一度返します。ここで別の新しいトークンを出すと、系列が 2 本に分かれ、攻撃者と利用者が別々の枝を使い続けて、盗用に気づけません。</p>
+    <p>使用済みのトークンは、盗用でなくても再び来ます。答えが通信の途中で失われると、正規のアプリは RT2 を受け取れず、RT1 をもう一度送るからです。そこで、最初の使用から 60 秒（猶予）の内で、RT2 がまだ使われていなければ、<strong>同じ RT2</strong> をもう一度返します。ここで別の新しいトークンを出すと、系列が 2 本に分かれ、攻撃者と利用者が別々の枝を使い続けて、盗用に気づけません（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>系列はアプリの設定でセッションに結び付けます（<code>binding</code>）。<code>session</code>（SPA・Web の既定）はログアウトで一緒に止まり、<code>independent</code>（ネイティブ・デバイスの既定）はログアウトの後も使えます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">2 つのタブが同じリフレッシュトークンで同時に更新を送りました（猶予は既定の 60 秒）。遅れた方はどうなりますか？</p>
@@ -967,7 +968,7 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>使うたびに新しいトークンに替えます。使用済みのトークンがもう一度来たら盗用の印とみなし、系列ごと失効させます。</p>
+      <p>使うたびに新しいトークンに替えます。使用済みのトークンがもう一度来たら盗用の印とみなし、系列ごと失効させます。ただし、使ってから 60 秒の内で、次のトークンがまだ使われていなければ、答えが届かなかったと考えて、同じ次のトークンを返します。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
       <ul class="goals"><li>リフレッシュトークンの再利用で盗用に気づける理由を説明できる</li><li>redirect_uri を完全一致で照合する理由を説明できる</li><li>ブロックした人のアクセストークンが、いつまで通るかを判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
