@@ -38,6 +38,7 @@ erDiagram
         bigint change_seq
         bigint floor_seq
         bigint booking_seq
+        text booking_tzdata_version
     }
     calendar_acl {
         uuid tenant_id PK
@@ -120,6 +121,7 @@ erDiagram
 | `change_seq` | `bigint` | NOT NULL | `0` | 最後に振った番号。書き込みの最初に `UPDATE ... SET change_seq = change_seq + n RETURNING` でロックする |
 | `floor_seq` | `bigint` | NOT NULL | `0` | 変更のログに残っている最小の番号。トークンの `seq` がこれより小さければ 410 |
 | `booking_seq` | `bigint` | NOT NULL | `0` | 予約ページの持ち主の主のカレンダーだけが使う。予約の区間の変更ごとに上げる（D-19） |
+| `booking_tzdata_version` | `text` | NULL | — | 予約の区間を計算したバージョン。予約ページの持ち主の主のカレンダーだけが使う（D-33） |
 | `created_by` | `uuid` | NULL | — | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deleted_at` | `timestamptz` | NULL | — | `secondary` などの削除。予定を消してから行を消す（`lifecycle`） |

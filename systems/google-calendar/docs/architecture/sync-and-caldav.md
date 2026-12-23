@@ -206,6 +206,7 @@ sequenceDiagram
 - 記号を ETag に入れるのは、ロールが `writer` から `reader` に下がったときに、クライアントの手元の全体の形を、区間だけの形に取り替えさせるためである。この場合はトークンも 410 になる（4.3 節）が、`sync-collection` を使わず ETag だけを比べるクライアントにも効かせる。
 - 持ち主以外の見る人で、1 つの予定の段が `FULL` と `BUSY` の間で変わった（予定ごとの公開範囲の変更。4.3 節）ときは、リソースの名前が変わる。`sync-collection` の差分では、変わった予定ごとに今の段の名前を `200` で、もう一方の段の名前を `404` で返す（手元にない名前の `404` はクライアントが無視する）。前の段を覚えずに済む。
 - 予定オブジェクトの `version` は、参加者の写しの自分の項目（出欠、アラーム）の変更でも上がる（[ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md)）。
+- `version` は、リージョンの切り替えの後も、前に出した値と重ならない（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md) の「番号を使い回さない」）。端末は ETag だけを比べるので、重なると、失った変更を持ち続ける。
 
 ### 6.4 書き込み
 
@@ -226,7 +227,7 @@ DT-DAV-001。`PUT` の判定。上の行から当てる。
 | 11 | `If-Schedule-Tag-Match` が今の Schedule-Tag と違う（参加者の写し） | `412` |
 | 12 | 既存のリソースの UID を変える | `403` `CALDAV:no-uid-conflict` |
 | 13 | 参加者の写しで、自分の項目以外を変える | `403` `CALDAV:allowed-attendee-scheduling-object-change`（7.2 節） |
-| 14 | 新しい名前 | `201`。予定オブジェクトを作る |
+| 14 | 新しい名前 | `201`。予定オブジェクトを作る。同じ UID の予定がごみ箱にあれば、その行を戻して中身を置き換える（[data-model.md](data-model.md) の 2.8 節） |
 | 15 | 既存の名前 | `204`。予定オブジェクトを変える |
 
 - `If-Match` のない `PUT` も受ける（RFC 4791 は求めない）。ただし、既存のリソースへの `If-Match` のない `PUT` の数を、クライアントの種類（`User-Agent` の大分類）ごとに数える。上書きの事故の調べに使う。
@@ -444,7 +445,7 @@ stateDiagram-v2
 | reader の遅れ | 差分に最新の数件が欠ける | トークンの `seq` を読めた最大にする（4.2 節）。次の差分で拾う |
 | 変更のログの分割を落とすジョブが遅れた | 保持より古い分割が残る | 正しさは変わらない。`floor_seq` を先に上げるので、古いトークンは 410 になる |
 | 見え方の変更が多いカレンダー | 410 の取り直しが続く | 410 の率をカレンダーごとに数え、上位を運用の画面に出す（`sync-token-reset-spike.md`） |
-| DR の切り替え | 全トークンが古い `epoch` になる | 全部のクライアントが取り直す。CalDAV のクライアントは `valid-sync-token` の後に全件の `sync-collection`。取り直しの集中を、CalDAV の要求の上限（10 節）で受ける |
+| DR の切り替え | 全トークンが古い `epoch` になる | 全部のクライアントが取り直す。CalDAV のクライアントは `valid-sync-token` の後に全件の `sync-collection` をし、ETag の違う予定だけを取り直す。切り替えの後の `version` は前の番号と重ならない（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）ので、失った変更を見た端末も取り直す。取り直しの集中を、CalDAV の要求の上限（10 節）で受ける |
 | OS のカレンダーが ETag を無視して上書き | 他の端末の変更が消える | `If-Match` のない上書きを数える（6.4 節）。主催者の写しの共有の項目は、変更の前後の差を変更の履歴に残す（監査ログ） |
 | ICS の購読の相手が遅い・巨大 | 取得が詰まる | 全体 30 秒・10 MiB で切る。`ics-fetcher` のタスクごとの同時の数を 50 に絞る |
 | ICS の購読の相手が UID を毎回変える | 毎回、全部の予定を消して作る | 同じ購読で 3 回続けて UID の 90% 以上が入れ替わったら、`unstable_uid` の印を付け、変更のログへの流量を 1 時間に 1 回に絞る |
@@ -490,6 +491,7 @@ stateDiagram-v2
 
 - **PROP-SYNC-001（差分と全件）**：任意の書き込みの列（並行、ACL の変更、tzdb の再計算、参加者の写しの `hidden`・`cancelled` を含む）と任意の時点のトークンで、差分を順に当てた結果が全件の取り直しと一致する（[quality.md](../quality.md) の 2.2.1 節 G）。Web・API・CalDAV の 3 つの経路で同じ例を使う。
 - **PROP-SYNC-002（切り詰め）**：任意の大きさの差分を 1,000 件で切って続きのトークンで繰り返した結果が、切らない差分と一致する。
+- **PROP-SYNC-003（切り替えの後の番号）**：任意の書き込みの列の最後の何件かを失わせて切り替え、続けて任意の書き込みをする。ETag だけを比べる端末が全件の ETag を取り直した後の手元が、サーバーと一致する。失った変更の ETag を付けた `If-Match` の書き込みは 412 になる。
 - **PROP-DAV-001（見え方）**：任意の ACL と公開範囲で、CalDAV の `calendar-data`・`calendar-query`（`text-match` を含む）・ICS の公開に、`redact()` が隠す項目が現れない。中身の語の `text-match` で `private` の予定が当たらない。
 - **PROP-DAV-002（往復）**：任意の予定オブジェクトを CalDAV で `GET` して同じ本文を `If-Match` つきで `PUT` しても、予定オブジェクトは変わらない（バージョンも上がらない）。
 - **PROP-DAV-003（参加者の写し）**：参加者の写しへの任意の `PUT` で、共有の項目が変わらない。受けた `PUT` の後の写しは、主催者の写しの共有の項目と一致する。
@@ -503,7 +505,7 @@ stateDiagram-v2
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E8 | `sync-tokens` | 4.2・4.3 節（DT-SYNC-001、PROP-SYNC-001・002） |
+| E8 | `sync-tokens` | 4.2・4.3 節（DT-SYNC-001、PROP-SYNC-001〜003） |
 | E8 | `change-log-retention` | 4.1 節の分割、`floor_seq`、墓標。保持は法務：L5 |
 | E8 | `web-sync-batch` | 5 節の束ねた差分（api-and-push の `POST /v1/sync` と共同） |
 | E8 | `caldav-discovery-and-propfind` | 6.1・6.2 節、6.7 節の認証 |
@@ -546,7 +548,7 @@ stateDiagram-v2
 
 ### quality.md
 
-- DT-DAV-001〜003、DT-SYNC-001、DT-ICS-001 と、PROP-SYNC-001・002、PROP-DAV-001〜003、PROP-ICS-001 を E8 のリリースの基準にする。
+- DT-DAV-001〜003、DT-SYNC-001、DT-ICS-001 と、PROP-SYNC-001〜003、PROP-DAV-001〜003、PROP-ICS-001 を E8 のリリースの基準にする。
 - 漏れの経路の表に「CalDAV の `text-match`」「ICS の秘密のアドレス（`free_busy`）」「ICS の公開の ATTENDEE」の行を足す。
 - 本番：差分の応答の p99（経路ごと）、410 と `valid-sync-token` の率、`If-Match` のない上書きの数、CalDAV の 4xx の率（クライアントの種類ごと）、ICS の購読の失敗の率と `disabled` の数。
 

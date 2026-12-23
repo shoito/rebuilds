@@ -70,7 +70,7 @@ RFC 5545 の要点：
 ### 4.2 バージョンの扱い
 
 - 予定の行と展開の索引の行は、派生の値と一緒に `tzdata_version` を持つ（[ADR-0002](../decisions/0002-time-representation.md)）。
-- 本番の全サービスと Worker は、AppConfig の `tzdata.active_version` が示す同じバージョンで動く。イメージには `active` とその前後のバージョンを入れ、切り替えは全サービスで一度に行う（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。新旧のバージョンが混ざるのは、ポーリングの間（約 15 秒）と、6.4 節の切り替えの窓だけである。
+- 本番の全サービスと Worker は、AppConfig の `tzdata.active_version` が示す同じバージョンで動く。イメージには `active` とその前後のバージョンを入れ、切り替えは全サービスで一度に行う（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。新旧のバージョンで計算する書き込みが混ざるのは、ポーリングの間（約 15 秒）だけである。計算し直しが終わるまでの前の値の扱いは 6.4 節。
 - API の応答は `tzdata_version` を返す。Web のクライアントのバージョンが古ければ、サーバーの派生の値で表示し、自分で計算し直さない。
 
 ## 5. 時刻の解き方
@@ -117,8 +117,8 @@ toLocal(utc: Instant, tzid: string, tz: TzData): { local: LocalDateTime; offsetS
 ### 5.3 カレンダーのタイムゾーンの変更
 
 1. 利用者がカレンダーのタイムゾーンを変える。`packages/writer` がカレンダーの属性を変え、`calendar_changes` に `kind=calendar` を載せる。
-2. `expander` が、そのカレンダーの `floating`・`date` の予定オブジェクトを 1,000 件ずつ計算し直す。それぞれバージョンを上げて変更のログに載せる（壁時計の時刻と日付は変えない）。
-3. `zoned` の予定は変えない。
+2. `expander` が、そのカレンダーの、マスターか上書きが `floating`・`date` の予定オブジェクトを 1,000 件ずつ計算し直す。それぞれバージョンを上げて変更のログに載せる（壁時計の時刻と日付は変えない）。
+3. `zoned` の時刻は変えない。
 
 ## 6. tzdb の更新
 
@@ -136,9 +136,9 @@ sequenceDiagram
   CI->>CI: 遷移の差分（今日から 10 年）と影響の見積もり
   CI->>H: PR と差分の報告
   H->>D: 採用を判断し、マージして新旧のバージョンを含むイメージをデプロイ（active は旧）
-  H->>D: AppConfig の tzdata.active_version を新しいバージョンに（Ops の承認）
+  H->>D: 変わったゾーンの行を残してから、AppConfig の tzdata.active_version を新しいバージョンに（Ops の承認）
   D->>E: 全タスクが新しいバージョンを 2 分続けて報告（切り替えの完了）
-  E->>E: 1. 会議室の予約の行（影響するゾーン）
+  E->>E: 1. 会議室と予約ページの行（影響する会議室・持ち主ごとに置き直す）
   E->>E: 2. 予定オブジェクト（施行の近い順）
   E->>X: 外部の参加者のいる予定の REQUEST（SEQUENCE は同じ）
   E->>H: 進み具合、残り、要確認の会議室の数
@@ -157,15 +157,17 @@ sequenceDiagram
 
 ### 6.3 計算し直し
 
-ADR-0012。
+ADR-0012・0049。計算し直すゾーンは、`tzdata.active_version` を変えるワークフローが、値を変える前に `ops.tz_recompute_runs` へ残す。今のバージョンと新しいバージョンの遷移の表を比べ、変わったゾーンごとに 1 行を足す。戻すときも、1 つ飛ばして上げるときも、同じ組で 2 回目に切り替えるときも足す。差分の報告（6.2 節）は採用を判断するためのもので、ここでは使わない。
 
-1. **対象を決める。** 差分の報告の区間ごとに、次を対象にする。
-   - `zoned`：`start_tzid` か `end_tzid` が変わったゾーンで、回が `changed_from` より後にあるもの（単発は `end_utc > changed_from`、繰り返しは `series_end_utc` が NULL か `changed_from` より後）。
+切り替えが完了したら、`expander` は残っている行を施行の近い順にすべて進める。計算は、行に書いたバージョンではなく、今の `active` で行う。
+
+1. **対象を決める。** 行のゾーンごとに、マスター**か上書きのどれか**が次に当たる予定オブジェクトを対象にする。マスターだけを見ると、別のゾーンへ動かした 1 回や、系列の終わりより後ろへ動かした 1 回が、古い規則のまま残る。
+   - `zoned`：`start_tzid` か `end_tzid` が変わったゾーンで、回が `changed_from` より後にあるもの（単発は `end_utc > changed_from`、繰り返しは `series_end_utc` が NULL か `changed_from` より後）。`series_end_utc` は、規則の最後の回だけでなく、RDATE の回と動かした上書きを含めた、いちばん遅い回の終わりである。
    - `floating`・`date`：持ち主のカレンダーのタイムゾーンが変わったゾーンのもの。
-2. **順序。** まず会議室の予約の行（`resource_bookings`）を持つ予定オブジェクト、次に `changed_from` の近い順、同じなら組織のテナントを先にする。
-3. **1 件の処理。** `packages/writer` で、予定オブジェクトの派生の値と `tzdata_version` を直し、バージョンを上げ、展開の索引の差分、会議室の予約の行、リマインダーの付け替え（outbox）、`calendar_changes` を書く。`start_local`・`start_tzid` は変えない。`SEQUENCE` は上げない。
+2. **順序。** まず、影響する会議室と予約ページの持ち主の行を置き直す（6.4 節）。次に予定オブジェクトを、`changed_from` の近い順、同じなら組織のテナントを先にして処理する。
+3. **1 件の処理。** `packages/writer` で、予定オブジェクトの派生の値と `tzdata_version` を直し、バージョンを上げ、展開の索引の差分、リマインダーの付け替え（outbox）、`calendar_changes` を書く。会議室と予約ページの行は、先に置き直した値と同じになる。`start_local`・`start_tzid` は変えない。`SEQUENCE` は上げない。
 4. **速さ。** 全体で 5,000 件/秒、1 テナント 500 件/秒を上限にする。1 つのカレンダーの書き込みの上限（1 秒 50 件、[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)）を超えないよう、カレンダーごとに順に流す。
-5. **完了の確認。** 影響するゾーンの、古いバージョンの索引の行の数が 0 になったら完了とする。採用から 24 時間を過ぎて残っていれば警報（[quality.md](../quality.md) の 4.1 節）。
+5. **完了の確認。** 1 の対象の予定オブジェクト（マスターと上書き）のうち、`tzdata_version` が `active` と違うものが 0 になったら完了とする。展開の索引の行では数えない。値の変わらない回の行は書かないので（[ADR-0010](../decisions/0010-occurrence-index-maintenance.md)）、前のバージョンが残る。採用から 24 時間を過ぎて残っていれば警報（[quality.md](../quality.md) の 4.1 節）。
 
 見積もり（S1）：あるゾーンを使う予定オブジェクトが全体の 1%（300 万件）なら、5,000 件/秒で 10 分。`Asia/Tokyo` の規則が変わる最悪の場合（3 億件の大半）は、施行の後に回があるものに絞っても約 2 億件で 11 時間。24 時間に収まるが、変更のログとクライアントの取り直しが集中する（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md) の Consequences）。
 
@@ -173,8 +175,8 @@ ADR-0012。
 
 - AppConfig のポーリングの間（約 15 秒）は、新しい書き込みが新旧どちらのバージョンで計算されるかが決まらない。`tzdata_version` の古い行は、計算し直しのジョブが拾う（バージョンの比べで対象にする）。
 - 計算し直しが終わるまで、影響するゾーンの未来の回は、索引で古いバージョンの値を持つ。空き時間と範囲の表示は、その値をそのまま使う。
-- **会議室・予約の区間**：切り替えの完了から、影響するゾーンの会議室の予約の行と予約ページの区間の計算し直しが終わるまでを「切り替えの窓」と呼ぶ。窓の中では、排他の制約が新旧のバージョンの区間を比べる。これを [ADR-0002](../decisions/0002-time-representation.md) の原則の唯一の例外として引き受け、扱いを [ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md) の「切り替えの窓」で決めた：重なりは後から承諾したほうを「要確認」にし、旧のバージョンの区間とだけ重なって辞退した予約（`conflict_tz_pending`）は、窓の終わりに判定し直す。
-- 窓を短くするため、会議室の予約の行と予約ページの区間を最初に直す。窓の長さは `tz_room_window_seconds` で見る。
+- **会議室・予約の区間**：切り替えの完了から、影響する会議室と予約ページの持ち主の行の置き直しが終わるまでを「切り替えの窓」と呼ぶ。置き直しは、1 つの会議室（持ち主）の行を、まとめて 1 つのトランザクションで今のバージョンにする。先に予約が来た会議室は、その予約のトランザクションが置き直してから判定する。排他の制約が比べるのは、いつも同じバージョンの区間どうしになる。手順は [ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md) の「切り替えの窓」と [rooms-and-resources.md](rooms-and-resources.md) の 8 節。
+- 窓を短くするため、会議室と予約ページの行を最初に直す。窓の長さは `tz_room_window_seconds` で見る。
 
 ### 6.5 外部への知らせ
 
@@ -217,7 +219,8 @@ ADR-0013。`packages/tz` の `normalizeTzid(tzid, vtimezone?, hints)` が、次�
 
 ### 7.2 知っている TZID の VTIMEZONE
 
-- 段 1〜4 で解けた TZID の VTIMEZONE の定義は使わない。本システムの tzdb で解く。
+- 段 1〜4 で解けた TZID の VTIMEZONE の定義は、予定の時刻を解くのには使わない。本システムの tzdb で解く。
+- 使うのは、UTC で届いた値（`UNTIL`、UTC の `RECURRENCE-ID` など）がどの回を指すかを読む時だけである（[events-and-recurrence.md](events-and-recurrence.md) の 3.3 節）。送り手はその値を自分の規則で計算しているので、本システムの規則で読むと違う時刻になる。
 - 送り手の VTIMEZONE と本システムの tzdb で、予定の回のオフセットが違えば、`vtimezone_mismatch` を数える。壁時計の時刻と TZID が送り手の意図なので、壁時計の時刻を保つ（[ADR-0002](../decisions/0002-time-representation.md)）。
 - 例：送り手の tzdb が古く、上の 6.6 節のゾーン `X/Y` を +04:00 のまま送ってきた。本システムは +03:00 で解く。送り手の画面とは 1 時間ずれるが、現地の 09:00 は同じである。
 
@@ -297,7 +300,7 @@ ADR-0013。`packages/tz` の `normalizeTzid(tzid, vtimezone?, hints)` が、次�
 | 事象 | 起きること | 備え |
 | --- | --- | --- |
 | 計算し直しのジョブが遅れる | 施行の後の回が古いオフセットのまま | 施行の近い順に流す。採用から 24 時間で残りがあれば警報。施行まで 24 時間を切ったら SEV2 |
-| 計算し直しの途中でバージョンを戻した（`tzdata.active_version` を前のバージョンに） | 新しいバージョンで直した行と、古いバージョンの行が混ざる | 戻したバージョンを「採用」とみなし、ジョブがバージョンの比べで残りを直す（行ごとに `tzdata_version` を持つので、どちらの方向にも収束する。PROP-TZ-004） |
+| 計算し直しの途中でバージョンを戻した（`tzdata.active_version` を前のバージョンに） | 新しいバージョンで直した行と、古いバージョンの行が混ざる | 戻す切り替えも、変わったゾーンの行を新しく残す（6.3 節）。前の行が途中でも、続きは今の `active` で計算する。どちらの方向にも収束する（PROP-TZ-004） |
 | 施行の直前の公表（7 日未満） | 採用が施行に間に合わない | 差分の報告に「急ぎ」の印。runbook の急ぎの採用の手順。K2 の対象外だが、施行の後の誤りの数を数える |
 | 外部への `REQUEST` が多すぎる | iMIP の送信の上限に当たる | 10 万通を超える見積もりは Ops の承認。施行の近い順に流す |
 | `windowsZones` の対応がない Windows の名前 | TZID が解けない | 段 5〜7 に落ちる。件数を監視し、表の更新を PR にする |
@@ -315,16 +318,17 @@ ADR-0013。`packages/tz` の `normalizeTzid(tzid, vtimezone?, hints)` が、次�
 決定表：
 
 - **DT-TZ-001（TZID の解き方）**：7.1 節の 7 段。製品ごとの TZID の実例の集まり（合成のもの）を入力にする。
-- **DT-TZ-002（計算し直しの対象）**：6.3 節の 1 の種類 × 回の位置（`changed_from` の前・後・またぐ）。
+- **DT-TZ-002（計算し直しの対象）**：6.3 節の 1 の種類 × 当たる所（マスター・上書き）× 回の位置（`changed_from` の前・後・またぐ、系列の終わりより後ろへ動かした上書き）。
 
 性質ベーステスト：
 
 - **PROP-TZ-001（往復）**：任意の壁時計の時刻・TZID・バージョンで、`toLocal(resolve(x))` は `gap` 以外で `x` に戻る。
 - **PROP-TZ-002（変わらないゾーン）**：任意の 2 つのバージョンで、遷移が変わらないゾーンの予定は、計算し直しの前後で派生の値が変わらず、変更のログに載らない。
 - **PROP-TZ-003（壁時計の保存）**：任意の予定と任意のバージョンの組で、計算し直しの後、`start_local`・`start_tzid`・`recurrence_id` が変わらず、`start_utc` が新しいバージョンの `resolve` に等しい。
-- **PROP-TZ-004（バージョンの収束）**：任意の順序でバージョンの採用と戻しを繰り返した後、ジョブが静かになると、すべての行が最後のバージョンの値になる。
+- **PROP-TZ-004（バージョンの収束）**：任意の順序でバージョンの採用と戻しを繰り返した後、ジョブが静かになると、すべての行が最後のバージョンの値になる。同じ組での 2 回目の切り替え、1 つ飛ばした採用、計算し直しの途中の戻し、間の編集を混ぜる。
 - **PROP-TZ-005（VTIMEZONE の往復）**：任意のゾーンと範囲で、書き出した VTIMEZONE を `normalizeTzid` の段 5 に通すと、元のゾーン（または同じ遷移のゾーン）に解ける。
 - **PROP-TZ-006（祝日）**：1955 年から 2027 年の各年で、生成した祝日と休日の集合が CSV と一致する。2028 年から 2100 年の各年で、振替休日は日曜日の祝日の後の最初の祝日でない日で、国民の休日は 2 つの祝日に挟まれた日である。
+- **PROP-TZ-007（対象の漏れ）**：任意の系列・上書き・編集の列とバージョンの組で、ジョブが静かになると、マスターと上書きのすべての派生の値が `active` の `resolve` に等しい。
 
 tzdb のバージョンの差分の試験（[quality.md](../quality.md) の 2.2.1 節 B）：過去の改正の集まり、合成の改正（6.6 節の例、施行の 2 日前の公表、計算し直しの途中の施行）、バージョンの混在。
 
@@ -340,7 +344,7 @@ tzdb のバージョンの差分の試験（[quality.md](../quality.md) の 2.2.
 | E3 | `tzid-aliases-and-windows-zones` | 7 節（ADR-0013。DT-TZ-001、PROP-TZ-005） |
 | E3 | `vtimezone-export` | 8 節（sync-and-caldav・invitations-and-itip と共同） |
 | E3 | `tzdata-diff-report` | 6.2 節 |
-| E3 | `tzdata-recompute-job` | 6.3・6.4 節（ADR-0012。DT-TZ-002、PROP-TZ-002〜004） |
+| E3 | `tzdata-recompute-job` | 6.3・6.4 節（ADR-0012。DT-TZ-002、PROP-TZ-002〜004・007） |
 | E3 | `tzdata-external-update` | 6.5 節（invitations-and-itip と共同） |
 | E3 | `tzdata-version-tests` | 過去の改正の集まりと合成の改正 |
 | E3 | `japanese-holidays-calendar` | 9 節（PROP-TZ-006）。公開は法務：L7 |
@@ -354,7 +358,7 @@ tzdb のバージョンの差分の試験（[quality.md](../quality.md) の 2.2.
 
 - **tzdb の更新で外部の参加者へ更新を送るか**：送る。施行の後に回がある予定だけ、同じ `SEQUENCE` で（ADR-0012。最初の設計の README の 6 節で持ち越していた問いを閉じる。その一覧は [design-log.md](design-log.md) に移していない。経緯は design-log.md の「2026-10-04：既定案」）。
 - **会議室の重なり**：後から確定したほうを「要確認」（ADR-0012、[rooms-and-resources.md](rooms-and-resources.md) の ADR-0020）。
-- **知っている TZID の VTIMEZONE**：使わない（ADR-0013）。
+- **知っている TZID の VTIMEZONE**：予定の時刻を解くのには使わない（ADR-0013）。
 - **知らない TZID**：遷移の照合で寄せる（ADR-0013）。
 - **祝日の表し方**：単発の終日の予定。`transparent`。
 - **春分・秋分の先の年**：「予定」の印で出す。
@@ -373,7 +377,7 @@ tzdb のバージョンの差分の試験（[quality.md](../quality.md) の 2.2.
 
 ### quality.md
 
-- DT-TZ-001・002、PROP-TZ-001〜006 と、tzdb のバージョンの差分の試験を E3 のリリースの基準にする。
+- DT-TZ-001・002、PROP-TZ-001〜007 と、tzdb のバージョンの差分の試験を E3 のリリースの基準にする。
 - 本番：古い `tzdata_version` の行の数（採用から 24 時間の後 0）、`tz_approximated`・`vtimezone_mismatch` の件数、計算し直しの進み具合。
 
 ### runbooks
@@ -387,7 +391,7 @@ tzdb のバージョンの差分の試験（[quality.md](../quality.md) の 2.2.
 | --- | --- | --- |
 | `packages/tzdata`（データ） | バージョン、ゾーンごとの遷移、末尾の規則、別名、`windowsZones`、遷移の指紋 | 4、7.1 |
 | `tenant_tz_usage`（保守用のスキーマ、RLS の外） | `(tenant_id, tzid)` を主キー、`first_seen_at` | 7.3 |
-| `tz_recompute_runs` | 採用ごとの `(from_version, to_version, zone, changed_from, 対象の数, 済みの数, 状態)` | 6.3 |
+| `tz_recompute_runs` | 切り替え（採用と戻し）ごとの `(switch_no, zone, from_version, to_version, changed_from, 対象の数, 済みの数, 状態)` | 6.3 |
 | `calendars` に足す列 | `timezone`（既定のタイムゾーン、`floating`・`date` の解き方） | 5.2 |
 | `event_objects` の列 | `recurrence_flags` に `tz_approximated` | 7.1 |
 | `packages/holidays-jp`（データ） | 規則の表、春分・秋分の表、例外の表（根拠つき）、元号の表 | 9.2、10 |

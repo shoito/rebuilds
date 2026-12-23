@@ -80,6 +80,7 @@ Relay を通らないキュー：
 | `ics-fetch`・`ics-apply` | 取得の予定のジョブ、`ics-fetcher` | `{tenant_id, subscription_id}`、`{tenant_id, subscription_id, body_s3_key, content_hash}` | `ics-fetcher`、`worker-ics-apply` |
 
 - どのキューも DLQ を持ち、最大の受信の回数は 5（`notify` は 3）。DLQ の深さを監視する。
+- `imip.send` と `booking.mail` は本文を持たない。Worker が今の行から本文を作り、その予定オブジェクトの `version` が大阪の reader で読めてから送る（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。まだ読めなければ、同じメッセージを遅らせて入れ直してから、元のメッセージを消す。受信の回数が増えないので、複製が長く止まっても DLQ に落ちない。
 - 大阪のキューは空で待つ。DR の後は outbox と各表から作り直す（[infrastructure.md](../infrastructure.md) の 4 節）。
 
 ## 4. Webhook の通知
@@ -144,7 +145,7 @@ mac     = HMAC-SHA256(鍵 k, payload) の先頭 16 バイト
 | ホーム | `/dav/calendars/<user_id>/` | 利用者の `calendar_list_entries`（`free_busy_reader` のカレンダーは出さない） |
 | コレクション | `/dav/calendars/<user_id>/<calendar_id>/` | `calendars.id`（共有されたカレンダーも持ち主と同じ ID） |
 | リソースの名前 | クライアントが付けた名前、`<UID>.ics`（UID が `[A-Za-z0-9._@-]` で 200 文字以下）、`<event_object_id>.ics`、`BUSY` の見る人には `<opaque_id>.ics` | `caldav_hrefs.href_name`、`event_objects.uid`・`id` |
-| ETag | 強い ETag `"<version>-<f\|g\|b>"`（`f`：`FULL`、`g`：`FULL_NO_GUESTS`、`b`：`BUSY`） | `event_objects.version` と `redact()` の段 |
+| ETag | 強い ETag `"<version>-<f\|g\|b>"`（`f`：`FULL`、`g`：`FULL_NO_GUESTS`、`b`：`BUSY`） | `event_objects.version` と `redact()` の段。前に出した値と重ならない（I-27） |
 | CTag（`CS:getctag`） | `"<change_seq>-<記号>"` | `calendars.change_seq` |
 | `Schedule-Tag` | `"<organizer_version>"`（参加者の写しだけ） | `event_objects.organizer_version` |
 | `getlastmodified` | `updated_at` | `event_objects.updated_at` |
@@ -199,7 +200,7 @@ mac     = HMAC-SHA256(鍵 k, payload) の先頭 16 バイト
 | `msg_id` | `itip_dedupe`・`itip_deliveries`・`calendar_changes.origin_msg_id`・`imip_outbound_log` |
 | `sequence`・`organizer_version` | 新旧の判定 `(sequence, organizer_version)` と参加者の写しの `organizer_sequence`・`organizer_version`（I-11） |
 | `recurrence_id` | 内部の `REQUEST`・`CANCEL` は系列の全体（`''`）。回だけの参加者にはその回 |
-| `payload` | 受け手に見せてよい形の予定オブジェクトの全体（`can_see_other_guests = false` なら参加者は主催者と受け手だけ）。256 KiB を超えたら `payload_s3_key`（2 節） |
+| `payload` | 受け手に見せてよい形の予定オブジェクトの全体（`can_see_other_guests = false` なら参加者は主催者と受け手だけ）。`attendees` の受け手の行に `reset_sequence` を入れる（系列と回ごと）。256 KiB を超えたら `payload_s3_key`（2 節） |
 | `reply` | `REPLY` だけ |
 | `base_organizer_version` | `X-MODIFY` の基のバージョン（違えば拒否。DT-ITIP-001 の行 13） |
 | `recipients` | バッチ（20 人、`itip-bulk` は 100 人）。`committed_at` は SLI の `organizer_committed_at` |

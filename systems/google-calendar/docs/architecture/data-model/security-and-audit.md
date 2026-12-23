@@ -9,7 +9,7 @@
 | `ops.platform_audit_events` | 外（追記だけ） | プラットフォームの監査 |
 | `ops.retention_policies` | 外 | 保持の期間の正本 |
 | `ops.legal_holds` | 外 | 法的な保全 |
-| `ops.platform_state` | 外 | 全体の状態（`sync_epoch`、DR の記録） |
+| `ops.platform_state` | 外 | 全体の状態（`sync_epoch`、DR の記録、リマインダーの計画の端） |
 | `ops.reconciliation_findings` | 外 | 照合が見つけた不一致 |
 
 ## 1. ER 図
@@ -71,6 +71,7 @@ erDiagram
         integer sync_epoch
         integer dr_epoch
         timestamptz dr_epoch_started_at
+        timestamptz reminder_planned_through
     }
     reconciliation_findings {
         timestamptz found_at PK
@@ -197,14 +198,15 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `smallint` | NOT NULL | `1` | |
 | `sync_epoch` | `integer` | NOT NULL | `1` | 同期のトークンの `epoch`。DR の切り替えと時点への復元で上げる（D-11） |
-| `dr_epoch` | `integer` | NOT NULL | `0` | DR の切り替えの回（`event_objects.seq_margin_epoch` と比べる） |
+| `dr_epoch` | `integer` | NOT NULL | `0` | DR の切り替えの回。切り替えと時点への復元で、書き込みを開ける前に、前に使ったどの値よりも大きくする。`version`・`change_seq` の跳びと、`event_objects.seq_margin_epoch` との比べに使う |
 | `dr_epoch_started_at` | `timestamptz` | NULL | — | 最後の切り替えの時刻 |
+| `reminder_planned_through` | `timestamptz` | NOT NULL | `now()` | リマインダーの計画の行を書き終えた端（送る時刻。[ADR-0030](../../decisions/0030-reminder-planning-horizon-and-replan.md)） |
 | `switch_log` | `jsonb` | NOT NULL | `'[]'` | 切り替えの記録（時刻、向き、RPO の見積もり） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。CHECK：`id = 1`。
 - 読み出し：全サービスが 10 秒ごとに読み、写しを持つ。トークンの検査に使う。
-- RLS：なし（`ops`）。書くのは DR のワークフロー（`maintenance`）。プラットフォームの監査に書く。
+- RLS：なし（`ops`）。書くのは DR のワークフロー（`maintenance`）。プラットフォームの監査に書く。`reminder_planned_through` の列だけは、`reminder-planner` が毎時に書く（`app` にこの列の `UPDATE` だけを許す。監査には書かない）。
 
 ### 4.2 `ops.reconciliation_findings`
 

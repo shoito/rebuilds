@@ -7,7 +7,7 @@
 | 置き場所 | 中身 |
 | --- | --- |
 | `ops.tenant_tz_usage` | テナントが使っている TZID |
-| `ops.tz_recompute_runs` | tzdb のバージョンの採用ごと・ゾーンごとの再計算の進み |
+| `ops.tz_recompute_runs` | tzdb のバージョンの切り替え（採用と戻し）ごと・ゾーンごとの再計算の進み |
 | 予定の行の `start_tzid`・`end_tzid`・`tzdata_version`、`calendars.timezone`、`users.timezone`、`buildings.timezone`、`booking_pages.timezone`、`working_hours.timezone` | 各表（TZID は IANA の正規の名前） |
 | `packages/tzdata`、`packages/holidays-jp` | 4 節 |
 | AppConfig の `tzdata.active_version` | 全サービスが使うバージョン（[stores.md](stores.md) の 9 節） |
@@ -31,9 +31,10 @@ erDiagram
     }
     tz_recompute_runs {
         uuid id PK
-        text from_version UK "with to and zone"
-        text to_version
+        bigint switch_no UK "with zone"
         text zone
+        text from_version
+        text to_version
         timestamptz changed_from
         bigint targets_total
         bigint targets_done
@@ -72,13 +73,14 @@ erDiagram
 
 ## 3. `ops.tz_recompute_runs`
 
-tzdb のバージョンの採用ごとの、ゾーンごとの再計算（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 6.3 節、[ADR-0012](../../decisions/0012-tzdb-update-recompute-and-propagation.md)）。
+tzdb のバージョンの切り替え（採用と戻し）ごとの、ゾーンごとの再計算（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 6.3 節、[ADR-0012](../../decisions/0012-tzdb-update-recompute-and-propagation.md)）。行は、切り替えのワークフローが、値を変える前に足す（[ADR-0049](../../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `from_version`・`to_version` | `text` | NOT NULL | — | `2026a-1` → `2026b-1` |
-| `zone` | `text` | NOT NULL | — | 遷移の変わったゾーン |
+| `switch_no` | `bigint` | NOT NULL | — | 切り替えの番号（最大の番号 + 1。ワークフローは同時に 1 つだけ動く） |
+| `zone` | `text` | NOT NULL | — | 前と後のバージョンで遷移が違うゾーン |
+| `from_version`・`to_version` | `text` | NOT NULL | — | `2026a-1` → `2026b-1`。記録のためで、計算には `active` を使う |
 | `changed_from` | `timestamptz` | NOT NULL | — | 遷移が変わり始める瞬間（施行） |
 | `phase` | `text` | NOT NULL | `'rooms'` | `rooms`（会議室の予約の行と予約の区間を先に）・`events`・`done` |
 | `targets_total` | `bigint` | NOT NULL | `0` | 対象の予定オブジェクトの数（見積もり） |
@@ -87,12 +89,12 @@ tzdb のバージョンの採用ごとの、ゾーンごとの再計算（[time-
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`running`・`done`・`failed` |
 | `started_at`・`finished_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `id`。UK `(from_version, to_version, zone)`。
+- キー：PK `id`。UK `(switch_no, zone)`。バージョンの組は鍵にしない（同じ組で 2 回目に切り替えた時にも行が要る）。
 - 索引：`(status, changed_from)` — 施行の近い順に進める。
 - CHECK：`phase IN ('rooms','events','done')`、`status IN (...)`、`targets_done <= targets_total OR status = 'running'`。
 - RLS：なし（`ops`）。読み書きは `tz_maintenance`。テナントごとの書き込みは、`tenants`・`tenant_tz_usage` で探したテナントのコンテキストで `packages/writer` を通す。
-- 完了の確認：影響するゾーンの、古いバージョンの `occurrences` の行の数が 0 になったら `done`（I-7）。
-- 保持：2 年。S1 の量：1 回の採用で数十行。
+- 完了の確認：対象の予定オブジェクト（マスターと上書き）のうち、`tzdata_version` が `active` と違うものが 0 になったら `done`（I-7）。
+- 保持：2 年。S1 の量：1 回の切り替えで数十行。
 
 ## 4. データのパッケージ
 

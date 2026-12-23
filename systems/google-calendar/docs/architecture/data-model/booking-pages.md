@@ -80,7 +80,7 @@ erDiagram
         uuid host_user_id
         uuid booking_id FK
         tstzrange span "exclusion when held or confirmed"
-        text status "held confirmed released"
+        text status "held confirmed needs_review released"
         timestamptz hold_expires_at
     }
     booking_idempotency {
@@ -107,6 +107,7 @@ erDiagram
         uuid tenant_id PK
         uuid id PK
         bigint booking_seq
+        text booking_tzdata_version
     }
     event_objects {
         uuid tenant_id PK
@@ -209,7 +210,7 @@ erDiagram
 | `page_id` | `uuid` | NOT NULL | — | |
 | `host_user_id` | `uuid` | NOT NULL | — | |
 | `event_object_id` | `uuid` | NULL | — | `confirmed` で作った予定オブジェクト |
-| `start_utc`・`end_utc` | `timestamptz` | NOT NULL | — | 予約の枠 |
+| `start_utc`・`end_utc` | `timestamptz` | NOT NULL | — | 予約の枠（派生の値。tzdb の再計算では区間と一緒に直す） |
 | `booker_name_ciphertext` | `bytea` | NULL | — | 予約者の名前（暗号文。消した後は NULL） |
 | `booker_email_ciphertext` | `bytea` | NULL | — | 予約者のメールアドレス（同上） |
 | `booker_email_hash` | `bytea` | NULL | — | 開示・削除の請求で探す SHA-256 |
@@ -245,9 +246,9 @@ erDiagram
 | `page_id` | `uuid` | NOT NULL | — | |
 | `booking_id` | `uuid` | NOT NULL | — | |
 | `span` | `tstzrange` | NOT NULL | — | `[開始, 終わり + 間の時間)` |
-| `status` | `text` | NOT NULL | — | `held`・`confirmed`・`released` |
+| `status` | `text` | NOT NULL | — | `held`・`confirmed`・`needs_review`（tzdb の再計算で重なった。制約の外だが塞がっているとみなす）・`released` |
 | `hold_expires_at` | `timestamptz` | NULL | — | `held` の 10 分の期限 |
-| `tzdata_version` | `text` | NOT NULL | — | 区間を計算したバージョン（切り替えの窓） |
+| `tzdata_version` | `text` | NOT NULL | — | 区間を計算したバージョン |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 ```sql
@@ -258,10 +259,10 @@ ALTER TABLE booking_reservations ADD CONSTRAINT booking_reservations_no_overlap
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, booking_id)` → `bookings`、`(tenant_id, page_id)` → `booking_pages`。
 - 排他の制約：上（I-2）。取り消し・変更・期限切れは `status = released`（行を消さない）。
-- 索引：GiST の排他の制約 — 枠の計算で持ち主の区間を読む（`span && [from, to)`）。`(tenant_id, host_user_id, hold_expires_at) WHERE status = 'held'` — 期限の切れた `held` を、同じ持ち主の次の予約のトランザクションで `released` にする。
-- CHECK：`status IN ('held','confirmed','released')`、`(status = 'held') = (hold_expires_at IS NOT NULL)`、`NOT isempty(span)`。
-- 書き込み：持ち主の主のカレンダーの行をロックした同じトランザクションで書き、`calendars.booking_seq` を上げる（D-19。枠のキャッシュの鍵）。
-- 分割：しない（D-5）。`lifecycle` が毎日、`upper(span) < now() − 30 日` の `released` の行を消す。終わった `confirmed` の行も 30 日後に消す（予約の記録は `bookings` に残る）。
+- 索引：GiST の排他の制約 — 枠の計算で持ち主の区間を読む（`span && [from, to)`）。`(tenant_id, host_user_id, hold_expires_at) WHERE status = 'held'` — 期限の切れた `held` を、同じ持ち主の次の予約のトランザクションで `released` にする。`(tenant_id, host_user_id) WHERE status = 'needs_review'` — 制約の外の区間を、枠の計算と新しい予約で読む。
+- CHECK：`status IN ('held','confirmed','needs_review','released')`、`(status = 'held') = (hold_expires_at IS NOT NULL)`、`NOT isempty(span)`。
+- 書き込み：持ち主の主のカレンダーの行をロックした同じトランザクションで書き、`calendars.booking_seq` を上げる（D-19。枠のキャッシュの鍵）。`calendars.booking_tzdata_version` が今のバージョンと違えば、先に持ち主の区間をまとめて置き直す（D-33）。予定のない `held` の行は、前のバージョンのページのタイムゾーンで壁時計の時刻に戻してから解き直す。
+- 分割：しない（D-5）。`lifecycle` が毎日、`upper(span) < now() − 30 日` の `released` の行を消す。終わった `confirmed`・`needs_review` の行も 30 日後に消す（予約の記録は `bookings` に残る）。
 - RLS：テナント。S1 の量：約 50 万行。
 
 ## 6. `booking_idempotency`

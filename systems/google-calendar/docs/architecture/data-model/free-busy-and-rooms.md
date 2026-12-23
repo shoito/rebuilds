@@ -49,6 +49,7 @@ erDiagram
         integer capacity
         text address_token UK
         bigint booking_seq
+        text booking_tzdata_version
     }
     resource_policies {
         uuid tenant_id PK
@@ -174,6 +175,7 @@ CREATE FUNCTION freebusy.freebusy_for(
 | `description` | `text` | NULL | — | |
 | `address_token` | `text` | NOT NULL | — | `r-<token>@resource.<brand>.<domain>` の `token`（アドレスの一部で秘密ではない） |
 | `booking_seq` | `bigint` | NOT NULL | `0` | 予約の行が変わるたびに上げる（空き時間のキャッシュ `fbr:*` の比べ） |
+| `booking_tzdata_version` | `text` | NULL | — | 予約の行を計算したバージョン（行がまだなければ NULL）。今のバージョンと違えば、次の書き込みが先に置き直す（D-33） |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`archived` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -247,6 +249,6 @@ ALTER TABLE resource_bookings ADD CONSTRAINT resource_bookings_no_overlap
 
 - CHECK：`status IN ('accepted','pending','needs_review')`、`(status = 'pending') = (accepted_at IS NULL)`、`NOT isempty(during)`。
 - 分割：しない（D-5）。`lifecycle` が毎日、`upper(during) < now()` の行を消す。
-- 切り替えの窓：tzdb の再計算の間、制約は新旧のバージョンの区間を比べる（[ADR-0012](../../decisions/0012-tzdb-update-recompute-and-propagation.md)）。`during` の `UPDATE` が制約に当たったら、`accepted_at` の新しいほうを `needs_review` にしてからやり直す。旧のバージョンの区間とだけ重なった辞退は、参加者の行の `decline_reason = conflict_tz_pending` で、窓の終わりに判定し直す。
+- tzdb の再計算：1 つの会議室の行を、会議室の行のロックの中でまとめて置き直す（[rooms-and-resources.md](../rooms-and-resources.md) の 8 節、[ADR-0012](../../decisions/0012-tzdb-update-recompute-and-propagation.md)）。制約が比べるのは、いつも同じバージョンの区間になる。`needs_review` の行は制約の外なので、新しい承諾の前に、全部の状態の GiST の索引で重なりを読む。
 - 書き込み：主催者の書き込みのトランザクションで、会議室の行をロックしてから書き、`resources.booking_seq` を上げる。範囲の端の移動は `expander.advance` が同じ手順で足す。
 - RLS：テナント（組織だけ）。保持：終わった回の行を毎日消す。S1 の量：約 2,000 万行（会議室 1 万 × 範囲の中の未来の回 約 2,000）。

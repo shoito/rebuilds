@@ -185,7 +185,7 @@ sequenceDiagram
   IC->>WF: 切り替えを決める
   WF->>TK: 入口を止める、ops.writes_enabled = false
   WF->>OS: Aurora の計画外のフェイルオーバー（大阪を昇格）
-  WF->>OS: 全体の sync_epoch を上げる、dr_epoch_started_at を記録
+  WF->>OS: 全体の sync_epoch と dr_epoch を上げる、dr_epoch_started_at を記録
   WF->>OS: サービスを広げる（api・caldav・realtime）
   WF->>OS: ops.writes_enabled = true
   WF->>WF: CloudFront のオリジン、dav の DNS、AppConfig の確認
@@ -194,15 +194,17 @@ sequenceDiagram
 
 - 事実（Aurora Global Database の計画外のフェイルオーバーで複製の遅延ぶんを失いうること、古い一次の書き込みを止める仕組みが最善努力であること、`rds.global_db_rpo` の意味）は、Linear の infrastructure.md の 6.3 節で 2026-09-28 に確かめたもの（[Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）を引き継ぐ。`rds.global_db_rpo` は設定しない。`AuroraGlobalDBRPOLag` が 10 秒を 5 分超えたら呼び出す。
 - **`sync_epoch` を必ず上げる**（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)）。Web・API・CalDAV のトークンはすべて 410 になる。取り直しの殺到の構成の広げ方は [capacity.md](capacity.md) の 5 節。
+- **`dr_epoch` も、書き込みを開ける前に上げる。** 切り替えの後の `version`・`change_seq` が、東京の出した番号と重ならなくなる（ADR-0044 の「番号を使い回さない」）。
+- **外部へのメールは、大阪に届いてから送る**（ADR-0044）。東京の `worker-itip-delivery`・`worker-notifier` が、大阪の Aurora の reader を読む。リージョンの間の VPC ピアリングで、この 2 つと、`tzdata.active_version` を切り替えるワークフロー（7 節）から、大阪の reader への経路だけを許す。DB のロールとテナントの設定は東京と同じにする。読めるまでの時間は E5 で測る（**未検証**）。
 - **失った範囲の外への副作用**（iMIP の `SEQUENCE` の余白、リマインダーの重複、通知、外部からの iMIP の受信、送信の上限の数）の扱いは ADR-0044 の表。
 - **tzdb のバージョン**：大阪の AppConfig の `tzdata.active_version` が東京と同じことを、6.5 節の確認に入れる。違えば切り替えの前に合わせる。
 - **Web Push**：VAPID の鍵は Secrets Manager の大阪のレプリカで同じものを使う。購読はそのまま使える。
-- **東京へ戻す**：計画作業として switchover（RPO 0）で戻す。番号が保たれるので `sync_epoch` を上げない。
+- **東京へ戻す**：計画作業として switchover（RPO 0）で戻す。番号が保たれるので、`sync_epoch` も `dr_epoch` も上げない。
 
 ### 6.4 論理的な破損と、テナントの戻し
 
 - **全体の破損**（誤ったマイグレーション）：PITR で隔離した VPC に新しいクラスタを戻し、失われた行だけを `packages/writer` の保守の経路で書き戻す。差分として配り、`sync_epoch` を上げない（番号は前へ進むだけ）。本番のクラスタを上書きしない。
-- **1 つのテナントを時点へ戻す**（顧客の誤りの大量の削除）：可能なら、PITR の写しから消えた予定オブジェクトを読み、`packages/writer` で作り直す（上と同じ）。表を差し替える方式は番号の意味を変えるので、そのテナントのカレンダーの `epoch` を上げる。参加者の写しと外部への iMIP の扱いは、作り直しの経路なら通常の書き込みと同じに流れる。
+- **1 つのテナントを時点へ戻す**（顧客の誤りの大量の削除）：可能なら、PITR の写しから消えた予定オブジェクトを読み、`packages/writer` で作り直す（上と同じ）。表を差し替える方式では番号が前へ戻る。使うなら、`version`・`change_seq` を差し替える前の値より先へ進め、カレンダーの `floor_seq` を上げて古いトークンを 410 にする（[data-model.md](data-model.md) の D-11、I-27）。参加者の写しと外部への iMIP の扱いは、作り直しの経路なら通常の書き込みと同じに流れる。
 - **展開の索引の破損**：予定オブジェクトから作り直せる写しなので、`expander` で作り直す（[events-and-recurrence.md](events-and-recurrence.md) の 9.5 節）。
 
 ### 6.5 大阪の待機の構成の確認
@@ -339,10 +341,10 @@ ADR-0045。
 | E1 | `caldav-ingress` | 2.2 節の `alb-dav`、ALB の WAF、SRV・TXT、`/.well-known/caldav` |
 | E1 | `ecs-services-skeleton` | 3 節のサービスとロール |
 | E1 | `terraform-root-modules` | 8.2 節とポリシー検査 |
-| E1 | `osaka-warm-standby` | 5 節の大阪の骨格、Global Database、6.5 節の確認 |
+| E1 | `osaka-warm-standby` | 5 節の大阪の骨格、Global Database、東京から大阪の reader を読む経路（6.3 節）、6.5 節の確認 |
 | E5 | `ses-inbound-dual-region` | 3.1 節の MX 10・20、受信の規則、`imip-inbound-relay`（invitations-and-itip と共同） |
 | E3 | `tzdata-runtime-switch` | 7 節の AppConfig の切り替え、`tzdata_active_version` の報告（delivery・time-zones-and-holidays と共同） |
-| E12 | `dr-failover-workflow` | 6.3 節のワークフロー、`dr_epoch_started_at`、iMIP の `SEQUENCE` の余白、リマインダーの DR の窓の計数（ADR-0044） |
+| E12 | `dr-failover-workflow` | 6.3 節のワークフロー、`dr_epoch`、`dr_epoch_started_at`、iMIP の `SEQUENCE` の余白、リマインダーの DR の窓の計数（ADR-0044） |
 | E12 | `dr-failover-drill` | DR の訓練（staging 四半期、本番の switchover 年 1 回） |
 | E12 | `tenant-pitr-restore` | 6.4 節のテナントの戻し |
 | E12 | `cost-baseline` | 12 節の確定 |
@@ -355,7 +357,7 @@ ADR-0045。
 
 - **CalDAV の入口**：CloudFront を通さず、WAF つきの ALB（ADR-0043）。[architecture/README.md](README.md) の 1.2 節の絵は、統合の工程でこの決定に合わせて直した。
 - **iMIP の受信**：東京を主、大阪を副の MX（ADR-0043）。
-- **DR**：ウォームスタンバイ、`sync_epoch` を上げる、iMIP の `SEQUENCE` の余白、リマインダーの重複の計数（ADR-0044）。
+- **DR**：ウォームスタンバイ、`sync_epoch` と `dr_epoch` を上げる、外部へのメールは大阪に届いてから、iMIP の `SEQUENCE` の余白、リマインダーの重複の計数（ADR-0044）。
 - **S2・S3**：テナントを単位のクラスタ、ディレクトリ、セル（ADR-0045）。
 - **tzdb**：イメージに複数のバージョン、AppConfig で切り替え（ADR-0049）。
 
@@ -386,7 +388,7 @@ ADR-0045。
 
 | 表・置き場所 | 中身 | 節 |
 | --- | --- | --- |
-| `platform_state`（保守用のスキーマ） | `dr_epoch_started_at`、`sync_epoch` の全体の値、切り替えの記録 | 6.3 |
+| `platform_state`（保守用のスキーマ） | `sync_epoch`・`dr_epoch` の全体の値、`dr_epoch_started_at`、切り替えの記録 | 6.3 |
 | `event_objects` に足す列 | `seq_margin_epoch`（DR の後の `SEQUENCE` の余白を当てた `epoch`） | 6.3、ADR-0044 |
 | `reminder_deliveries` に足す列 | `dr_window`（DR の窓の中の送信の印） | 6.3、ADR-0044 |
 | `tenant_directory`・`account_directory`・`imip_address_directory`（ディレクトリのクラスタ、S2 から） | テナント → クラスタ・リージョン・状態、メールアドレスのハッシュ → アカウント、受け口 → テナント | 11.1 |

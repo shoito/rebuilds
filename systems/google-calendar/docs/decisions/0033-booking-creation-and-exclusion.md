@@ -38,7 +38,10 @@ date: 2026-10-04
 1 と a を採用する。詳細は [booking-pages.md](../architecture/booking-pages.md) の 6〜9 節。
 
 - **トランザクション**：`packages/writer`（`origin = booking`）の 1 つのトランザクションで、持ち主の主のカレンダーの行をロックし（`change_seq`）、同じ持ち主の期限の切れた `held` を `released` にし、空きを確かめるカレンダーの予定ありを展開の索引で確かめ直し、1 日の上限を数え、`booking_reservations` に挿入し、`confirmed` なら予定オブジェクトと `calendar_changes` と outbox を書く。制約・予定ありの重なり・上限に当たれば 409 `slotUnavailable`。
-- **排他の制約**：`EXCLUDE USING gist (tenant_id WITH =, host_user_id WITH =, span WITH &&) WHERE (status IN ('held', 'confirmed'))`。`span = [開始, 終わり + 間の時間)`。各予約が自分の後ろの間を持つので、前後の両方の間が守られる。取り消し・変更・期限切れは `released` にして行を残す。
+- **排他の制約**：`EXCLUDE USING gist (tenant_id WITH =, host_user_id WITH =, span WITH &&) WHERE (status IN ('held', 'confirmed'))`。`span = [開始, 終わり + 間の時間)`。各予約が自分の後ろの間を持つので、前後の両方の間が守られる。取り消し・変更・期限切れは `released` にして行を残す。tzdb の再計算では持ち主 1 人の区間をまとめて置き直し、重なった `confirmed` の行は `needs_review`（制約の外。枠の計算と新しい予約では塞がっているとみなす）、重なった `held` の行は `released` にする。
+
+> 2026-12-24 の注記：初めは、再計算のジョブが区間を 1 件ずつ直すとし、重なった行を置く状態がなかった。続けて並んだ 2 件が同じだけ動くと、制約に当たって直せず、予約が古い時刻のまま残った（使い捨てのモデルで確かめた）。会議室と同じ置き直しにした（[ADR-0012](0012-tzdb-update-recompute-and-propagation.md) の「切り替えの窓」）。
+
 - **予定との重なり**：持ち主の予定は制約に入れない（重なってよいもの）。主のカレンダーへの書き込みとは行のロックで直列になる。他の空きを確かめるカレンダーへの同時の書き込みとは直列にならず、重なりうることを引き受け、数を測る。
 - **仮押さえ**：メールの確認を求めるページは、`held` と 10 分の期限で区間を塞ぎ、6 桁のコード（5 回まで）で `confirmed` にする。予定オブジェクトは `confirmed` の後に作る。
 - **予定と予約者**：持ち主を主催者に、予約者を外部の参加者（`accepted`）にする。確認のメールに `METHOD:REQUEST` の ICS を付け、ORGANIZER は予定ごとの受け口のアドレス（[ADR-0015](0015-imip-addressing-and-trust.md)）。予約者の辞退の `REPLY` は取り消しとして扱う。管理のリンク（160 ビットの `token`、ハッシュを保存）で取り消しと変更を受ける。
@@ -68,6 +71,6 @@ date: 2026-10-04
 ## Confirmation
 
 - 表駆動テスト：DT-BOOK-002（取り消しと変更）、DT-BOOK-003（組織の方針）。
-- 性質ベーステスト：PROP-BOOK-001（任意の並行の予約・取り消し・変更・期限切れで区間が重ならない。100 並行）、PROP-BOOK-003（主のカレンダーだけのページで予定と重ならない）。
+- 性質ベーステスト：PROP-BOOK-001（任意の並行の予約・取り消し・変更・期限切れで区間が重ならない。100 並行）、PROP-BOOK-003（主のカレンダーだけのページで予定と重ならない）、PROP-BOOK-006（tzdb の再計算での置き直し）。
 - 結合テスト：排他の制約の違反の 409、`held` の期限切れ、管理のリンク、辞退の `REPLY`。
 - 本番：確定した予約と予定ありの重なりの数、409 の率、WAF で止めた要求の数。

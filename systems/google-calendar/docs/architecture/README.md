@@ -96,7 +96,7 @@ flowchart TB
 
 1. `tzdata-watch` が新しい tzdb のリリースを見つけ、署名を確かめて、`packages/tzdata` にバージョンを足す PR を作る。CI が、未来の遷移が変わるゾーンと区間の差分の報告を作る。
 2. Dev と Ops が採用を決め、新旧のバージョンを含むイメージをデプロイする（`active` は旧のまま）。AppConfig の `tzdata.active_version` を新しいバージョンに切り替え、全サービスが同時に新しいバージョンで計算する（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
-3. 全タスクが新しいバージョンを報告したら、`expander` が会議室の予約の行を先に、次に施行の近い順に予定オブジェクトを計算し直す。壁時計の時刻を保ち、展開の索引、リマインダーの計画を直し、変わった予定を `calendar_changes` に載せる（[ADR-0002](../decisions/0002-time-representation.md)、[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。
+3. 全タスクが新しいバージョンを報告したら、`expander` が会議室の予約の行を会議室ごとに置き直し、次に施行の近い順に予定オブジェクトを計算し直す。壁時計の時刻を保ち、展開の索引、リマインダーの計画を直し、変わった予定を `calendar_changes` に載せる（[ADR-0002](../decisions/0002-time-representation.md)、[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。
 4. 会議室の予約が重なったら、後から承諾した予約を「要確認」にして知らせる（自動で辞退しない。[ADR-0020](../decisions/0020-room-approval-and-needs-review.md)）。切り替えの窓の扱いは ADR-0012。手順は [runbooks/tzdb-update.md](../runbooks/tzdb-update.md)。
 
 **C. リマインダーを送る**
@@ -272,7 +272,7 @@ flowchart TB
 品質の面のリスクの順位と対策は [quality.md](../quality.md) の 1 節にある。ここは設計の面のリスクを書く。
 
 - **展開の誤り**：RRULE の組み合わせ（`BYSETPOS`、`BYWEEKNO`、月末の `BYMONTHDAY=-1`、`WKST`、閏年の 2 月 29 日）、例外との重なり、夏時間の切り替えの存在しない時刻・2 回ある時刻で、回が増える・欠ける・ずれる。展開の意味を決め（[ADR-0008](../decisions/0008-recurrence-expansion-semantics.md)）、参照の実装との性質ベーステストと、展開の索引とその場の展開の本番の照合で抑える（[ADR-0010](../decisions/0010-occurrence-index-maintenance.md)、[quality.md](../quality.md)）。誤りは前のイメージへ戻して直す（フラグにしない）。
-- **tzdb の更新の取り違え**：本システムの中は AppConfig の 1 つの値でバージョンを揃える（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。外部（CalDAV のクライアント、iMIP の相手）は自分の tzdb を使うので、ずれは残る。VTIMEZONE を本システムの tzdb から作って付け（[ADR-0013](../decisions/0013-external-timezone-definitions.md)）、施行の後に回がある予定の外部の参加者へ同じ `SEQUENCE` の `REQUEST` を送る（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。切り替えの窓では、会議室の排他の制約が新旧のバージョンの区間を比べる（ADR-0012 の「切り替えの窓」）。
+- **tzdb の更新の取り違え**：本システムの中は AppConfig の 1 つの値でバージョンを揃える（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。外部（CalDAV のクライアント、iMIP の相手）は自分の tzdb を使うので、ずれは残る。VTIMEZONE を本システムの tzdb から作って付け（[ADR-0013](../decisions/0013-external-timezone-definitions.md)）、施行の後に回がある予定の外部の参加者へ同じ `SEQUENCE` の `REQUEST` を送る（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。会議室の予約の行は、会議室ごとにまとめて置き直す（ADR-0012 の「切り替えの窓」）。
 - **招待の写しの食い違い**：配送の遅れ・順序の入れ替わり・重複で、参加者の写しが古いバージョンのまま残る。状態の転送と `(SEQUENCE, 主催者のバージョン)` で古いメッセージを捨て（[ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md)）、毎日の照合のジョブで直す（[ADR-0006](../decisions/0006-organizer-and-attendee-copies.md)）。
 - **大きな招待の配送**：グループの招待で参加者が数千人になると、1 回の変更で数千の写しを書く。200 人を超える予定は `itip-bulk` のバッチにし、p99 60 秒にした。グループの展開の上限は MVP で 10,000 人（本家は 100,000 人。[ADR-0016](../decisions/0016-group-invitation-expansion.md)）。
 - **会議室の二重予約と繰り返し**：排他の制約は、展開の索引の範囲の中の回にしか効かない。範囲の外の会議室の予約を受けない（未来 548 日まで）。範囲の端のジョブが止まったら `indexed_through` より先の予約を受けない（[ADR-0019](../decisions/0019-room-booking-rows-and-recurring-acceptance.md)）。

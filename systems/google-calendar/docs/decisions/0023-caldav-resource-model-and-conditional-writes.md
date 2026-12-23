@@ -45,7 +45,10 @@ ETag：
 - URL：`/.well-known/caldav` → `/dav/`、主体 `/dav/principals/<user_id>/`、ホーム `/dav/calendars/<user_id>/`、コレクション `/dav/calendars/<user_id>/<calendar_id>/`、リソース `/dav/calendars/<user_id>/<calendar_id>/<href_name>`。DNS の SRV・TXT も出す（RFC 6764）。
 - 共有されたカレンダーは、見る人のホームに持ち主と同じ `calendar_id` と同じリソースの名前で出し、持ち主のテナントのコンテキストで読んで `redact()` を通す。
 - リソースの名前：クライアントが付けた名前を `caldav_hrefs` に保つ。サーバーが作るときは、UID が安全な文字だけなら `<UID>.ics`、それ以外は `<event_object_id>.ics`。
-- ETag は `"<object_version>-<記号>"`（[ADR-0021](0021-effective-role-and-redact-table.md) の段。`f`：`FULL`、`g`：`FULL_NO_GUESTS`、`b`：`BUSY`）。CTag も同じ記号を付ける。`BUSY` の予定のリソースの名前と UID は、見る人ごとの不透明な ID にする。1 つの予定の段が変わったら、`sync-collection` で今の段の名前を `200`、もう一方の段の名前を `404` で返す。
+- ETag は `"<object_version>-<記号>"`（[ADR-0021](0021-effective-role-and-redact-table.md) の段。`f`：`FULL`、`g`：`FULL_NO_GUESTS`、`b`：`BUSY`）。CTag も同じ記号を付ける。`BUSY` の予定のリソースの名前と UID は、見る人ごとの不透明な ID にする。1 つの予定の段が変わったら、`sync-collection` で今の段の名前を `200`、もう一方の段の名前を `404` で返す。`object_version` は、リージョンの切り替えの後も、前に出した番号と重ならない（[ADR-0044](0044-disaster-recovery-and-calendar-side-effects.md) の「番号を使い回さない」）。
+
+> 2026-12-24 の注記：初めは、切り替えの後の番号が、失った変更の番号と重なりえた。端末は ETag だけを比べるので、消えた時刻を持ち続けた（ADR-0044 の注記）。
+
 - `PUT` で保存した形が送られた形と正規の形で違えば、応答に ETag を返さない。
 - `PUT` の前提の違反は RFC 4791 の前提の要素で返す（判定は DT-DAV-001）。`If-Match`・`If-None-Match` を確かめ、違えば 412。
 - `calendar-query` の `text-match` は `redact()` の後の形で当てる。
@@ -76,5 +79,5 @@ ETag：
 ## Confirmation
 
 - 表駆動テスト：DT-DAV-001（`PUT` の判定）、DT-SYNC-001（トークンの検査）。
-- 性質ベーステスト：PROP-SYNC-001・002、PROP-DAV-001（見え方）、PROP-DAV-002（`GET` と `PUT` の往復で変わらない）。
+- 性質ベーステスト：PROP-SYNC-001〜003、PROP-DAV-001（見え方）、PROP-DAV-002（`GET` と `PUT` の往復で変わらない）。
 - 相互運用の試験：iOS・macOS のカレンダー、Thunderbird、DAVx5 で、発見、共有のカレンダー、507 の続き、`valid-sync-token`、権限の下がったカレンダーの入れ替わり（[quality.md](../quality.md) の 2.2.1 節 H）。

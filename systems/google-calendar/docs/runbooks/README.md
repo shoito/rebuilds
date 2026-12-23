@@ -45,6 +45,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 変更のログの保持 | 30 日（法務の L5 の後に確定） | [ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)、[ADR-0042](../decisions/0042-audit-log-and-data-lifecycle.md) | — |
 | 配送の並行 | 受け手ごとに並行、200 人を超える招待は `itip-bulk`（1 テナントの同時のバッチ 20） | [ADR-0006](../decisions/0006-organizer-and-attendee-copies.md)、[ADR-0016](../decisions/0016-group-invitation-expansion.md) | `ops.itip_delivery_concurrency` |
 | iMIP の送信の上限 | 主催者 24 時間で外部 2,000、作って 30 日以内の個人 200、組織 50,000 | [ADR-0015](../decisions/0015-imip-addressing-and-trust.md) | `ops.imip_outbound`（`.<tenant>`。止めるだけ） |
+| 外部へのメール（iMIP、予約者）を送る前の待ち | 元にした行が大阪の reader で読めるまで。複製が止まれば、Ops が決めるまで待つ | [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md) | `ops.mail_waits_for_osaka`（既定 true） |
 | 公開 API のレート制限 | （アプリ, 利用者）1 分 600、（アプリ, テナント）1 分 10,000、利用者の書き込み 1 分 120、テナント 1 分 30,000 | [ADR-0027](../decisions/0027-oauth-apps-scopes-and-rate-limits.md) | — |
 | CalDAV | 1 利用者 1 分 300、1 テナント 1 分 30,000。認証の失敗の上限は [sync-and-caldav.md](../architecture/sync-and-caldav.md) の 6.7 節（アカウントの全体を止めない） | [sync-and-caldav.md](../architecture/sync-and-caldav.md) の 6.7・10 節 | — |
 | Webhook の通知の経路 | 期限 既定 7 日・最大 30 日、経路ごとに 1 秒 1 回にまとめる、24 時間失敗で停止 | [ADR-0028](../decisions/0028-push-channels-signed-webhooks.md) | `ops.webhooks_enabled` |
@@ -63,9 +64,9 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - **tzdb のバージョンの採用**（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)。手順の正本は [tzdb-update.md](tzdb-update.md)）：
   1. `tzdata-watch` が新しい tzdb のリリースを見つけ、GPG の署名を確かめて、`packages/tzdata` にバージョンを足す PR を作る。差分の報告（変わるゾーンと区間、施行までの日数、影響する予定の見積もり、外部への `REQUEST` の見積もり）を Dev と Ops が見て、採用を決める。
   2. マージし、`/tzdata/<version>/` を S3 に置き、新旧のバージョンを含むイメージをデプロイする（`active` は旧のまま）。Web のクライアントは資産のバージョンに関係なく API の `tzdata_version` のゾーンを取るので、Web の資産の段階を速める必要はない。
-  3. AppConfig の `tzdata.active_version` を新しいバージョンにする（東京と大阪。Ops の承認）。全タスクが新しいバージョンを 2 分続けて報告したら、`expander` が計算し直しを始める。会議室の予約の行と予約ページの区間を先に直し、切り替えの窓（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）を短くする。古い `tzdata_version` の行が 0 になるまで見る。
+  3. 切り替えのワークフロー（Ops の承認）が、変わったゾーンの行を残してから、AppConfig の `tzdata.active_version` を新しいバージョンにする（東京と大阪）。全タスクが新しいバージョンを 2 分続けて報告したら、`expander` が計算し直しを始める。影響する会議室と予約ページの行を先に置き直し、切り替えの窓（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）を短くする。古い `tzdata_version` の行が 0 になるまで見る。
   4. 施行の日まで 7 日を切った改正は、凍結の期間でも急ぎの採用として扱う。
-  5. 戻すときは、`tzdata.active_version` を前のバージョンに戻す。行ごとに `tzdata_version` を持つので、計算し直しがどちらの方向にも収束する（デプロイは要らない）。
+  5. 戻すときは、同じワークフローで `tzdata.active_version` を前のバージョンに戻す。戻す切り替えも変わったゾーンの行を残すので、計算し直しがどちらの方向にも収束する（デプロイは要らない）。
 - **ロールバック**：まずフラグで戻す（`release.*`・`ops.*`）。次に 1 つ前のイメージ（マイグレーションは広げる段だけなので、前のバージョンが今の DB で動く）。縮める段の後は前へ戻さない。
 - 本番へのデプロイは Ops が承認する（作成者と別の人）。
 

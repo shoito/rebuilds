@@ -80,12 +80,12 @@ flowchart LR
 | 照合 | 頻度 | 中身 | 指標 |
 | --- | --- | --- | --- |
 | 展開の索引 | 毎時、予定オブジェクト 10,000 件 | その場の `expand()` と索引の行を比べる（[events-and-recurrence.md](events-and-recurrence.md) の 9.5 節） | `occurrence_mismatch_total{reason}`（`missing_row`・`extra_row`・`time_mismatch`・`stale_tzdata`） |
-| 古い tzdb のバージョン | 5 分 | `active` と違う `tzdata_version` の索引の行の数（影響するゾーンだけ。分割ごとの集計） | `stale_tzdata_rows`、採用からの経過の時間 |
+| 古い tzdb のバージョン | 5 分 | 計算し直しの対象の予定オブジェクト（マスターと上書き）のうち、`tzdata_version` が `active` と違うものの数（[time-zones-and-holidays.md](time-zones-and-holidays.md) の 6.3 節） | `stale_tzdata_rows`、採用からの経過の時間 |
 | 写し | 毎日 | 本システムの中の参加者の写しのバージョンと主催者の写しのバージョン（[ADR-0006](../decisions/0006-organizer-and-attendee-copies.md)） | `copy_drift_fixed_total`、写しの数に対する割合 |
 | 会議室の重なり | 毎時 | 自動で承諾する会議室の、承諾した予約の重なり（排他の制約の外で数え直す） | `room_overlap_total` |
 | リマインダー | 毎時 | 送るべきだった回と送信の記録（[ADR-0046](../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)） | `reminder_missing_total`、`reminder_duplicate_total{dr_window}` |
 | 応答の監査 | 常時、応答の 0.1% | API・CalDAV・ICS・空き時間の応答を抜き取り、`redact()` に通し直して、項目の有無を比べる。中身は記録しない | `redact_audit_mismatch_total{route}` |
-| 変更のログの欠け | 5 分 | カレンダーごとの `change_seq` の連続（最近 1 時間に書いたカレンダー） | `change_seq_gap_total` |
+| 変更のログの欠け | 5 分 | カレンダーごとの `change_seq` の連続（最近 1 時間に書いたカレンダー）。DR の切り替えの後の `dr_epoch × 2^32 + 1` への 1 回の跳びは数えない | `change_seq_gap_total` |
 
 - 応答の監査は、応答を返した後に非同期で行う（応答を遅らせない）。比べるのは「タイトル・場所・説明・参加者・添付・会議の URL の各項目があるか」の組だけで、値は比べない。
 - 照合が見つけた不一致は、ID と理由のコードだけを `reconciliation_findings` に書く。調査はここから始める（[quality.md](../quality.md) の 4.3 節）。

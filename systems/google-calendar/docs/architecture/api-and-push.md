@@ -128,7 +128,7 @@ ADR-0026。
 | --- | --- |
 | 時刻の種類（[ADR-0002](../decisions/0002-time-representation.md)） | `zoned`：`dateTime`（壁時計の時刻とその時のオフセット）＋`timeZone`。`utc`：`dateTime` が `Z` で `timeZone` なし。`floating`：`dateTime` がオフセットなしで `floating: true`。`date`：`date`（終わりを含まない） |
 | 入力の時刻 | `timeZone` があれば、`dateTime` のオフセットを捨てて壁時計の時刻だけを使う（オフセットが `resolve` の結果と違えば、応答の `warnings` に `offsetIgnored`）。`timeZone` がなくオフセットだけなら [ADR-0002](../decisions/0002-time-representation.md) の規則。繰り返しは `timeZone` を必須にする（400 `timeZoneRequired`） |
-| `recurrence` | RFC 5545 の行の配列。DTSTART・DTEND を含めない（本家と同じ）。受け付けの検査は [events-and-recurrence.md](events-and-recurrence.md) の 3.4 節 |
+| `recurrence` | RFC 5545 の行の配列。DTSTART・DTEND を含めない（本家と同じ）。受け付けの検査は [events-and-recurrence.md](events-and-recurrence.md) の 3.4 節。`UNTIL` は、同じ応答の `tzdataVersion` で解いた UTC で返す（保存は壁時計の時刻。同 3.3 節） |
 | `etag` | 予定オブジェクトの `version` と見え方の記号から作る（[sync-and-caldav.md](sync-and-caldav.md) の 6.3 節と同じ値の元） |
 | 見られない中身 | `redact()` が `BUSY` にした予定（[ADR-0021](../decisions/0021-effective-role-and-redact-table.md)）は、`id`（見る人ごとの不透明な ID）・`start`・`end`・`status`・`transparency`・`recurrence`・`visibility` だけを返し、`"redacted": true` を付ける。不透明な ID で 1 件を取る入口はない（一覧・範囲・差分でだけ返す）。`summary` に代わりの文字（「予定あり」）を入れるのは画面の役目。`FULL_NO_GUESTS` は参加者の一覧を主催者と見る人だけにし、`attendeesOmitted: true` |
 | `attendeesOmitted` | `guestsCanSeeOtherGuests=false` の参加者の写しでは、参加者の一覧を主催者と自分だけにし、`attendeesOmitted: true` |
@@ -412,7 +412,7 @@ stateDiagram-v2
 | 受け手が遅い・落ちている | 送りが溜まる | 経路ごとに待ちは 1 つ。送り係の同時の数を、受け手のホストごとに 20、テナントごとに 100 に絞る |
 | 振り分けが遅れる | 最初の送りが遅れる | SQS に残る。最初の送りの遅れの p95 を監視 |
 | tzdb の再計算・方針の変更で大量の変更 | 多くの経路が同時に動く | 経路ごとに 1 秒 1 回なので、送りの数は経路の数で抑えられる |
-| DR の切り替え | `epoch` が上がり、全部のトークンが 410 | 全部の経路へ `exists` を 1 回送り、受け手に差分の同期をさせる（410 で取り直す） |
+| DR の切り替え | `epoch` が上がり、全部のトークンが 410。`etag` は、前に出した値と重ならない（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)） | 全部の経路へ `exists` を 1 回送り、受け手に差分の同期をさせる（410 で取り直す） |
 
 ## 9. セキュリティ
 

@@ -55,7 +55,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `ecs-services-skeleton` | API・CalDAV・Realtime・Booking・Auth・Relay・Worker のサービスとロール |
 | `terraform-root-modules` | ルートモジュールとポリシーの検査 |
 | `aurora-rls-baseline` | テナントの RLS、`SET LOCAL`、RLS の検査、テナントをまたぐ経路の許可リスト（X1〜X11）と RLS の外の表の一覧の CI の照合（ADR-0004） |
-| `writer-and-change-log-skeleton` | `packages/writer`、カレンダーの `change_seq`、`calendar_changes`、outbox、ログを通らない書き込みの DB の権限での禁止、番号の欠けの監視（ADR-0005） |
+| `writer-and-change-log-skeleton` | `packages/writer`、カレンダーの `change_seq`、`calendar_changes`、outbox、ログを通らない書き込みの DB の権限での禁止、番号の欠けの監視、DR の後の番号の跳び（ADR-0005、ADR-0044） |
 | `ci-pipeline-baseline` | PR の関門、パスでの関門の追加、3 つの `TZ`、性質ベーステストの枠、テストの緩和の検出、本番の依存の禁止の一覧（ADR-0001、ADR-0048） |
 | `flags-appconfig` | `release.*`（kebab-case）・`ops.*`（snake_case）、`tzdata.active_version` の検証の関数、東京と大阪、長く残すフラグの週次の検査 |
 | `web-cohort-rollout` | CloudFront Functions と KeyValueStore での Web の段階的な切り替え、`<Brand>-Client-Min` |
@@ -65,7 +65,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `kms-keys-and-policies` | データの種類ごとの KMS の鍵、マルチリージョン（ADR-0041） |
 | `secret-storage` | 照合の値と封筒の暗号化、接頭辞とシークレットスキャンの登録（ADR-0041） |
 | `audit-log-table-and-archive` | 監査ログの表と、log-archive の Object Lock へのハッシュの連鎖つきの写し（ADR-0042） |
-| `osaka-warm-standby` | 大阪の骨格、Aurora Global Database、待機の構成の確認 |
+| `osaka-warm-standby` | 大阪の骨格、Aurora Global Database、東京から大阪の reader を読む経路、待機の構成の確認 |
 
 ### E2 予定と繰り返しの核
 
@@ -85,7 +85,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `occurrence-index` | 展開の索引の表、差分の書き込み、範囲の端の維持、本番の照合（ADR-0010。PROP-REC-002） |
 | `occurrence-reconciliation-metrics` | 照合の指標（理由のコードごと） |
 | `single-instance-exceptions` | 1 回分の変更・取り消し（PROP-REC-004） |
-| `this-and-following-split` | 「これ以降」の分割、上書きと EXDATE の移動（PROP-REC-003） |
+| `this-and-following-split` | 「これ以降」の分割、上書きと EXDATE の移動、終わりを壁時計の時刻で持つ（PROP-REC-003・009） |
 | `series-edit-rebasing` | 系列の全体の変更と上書きの付け替え（ADR-0009。DT-REC-002、PROP-REC-006） |
 | `inbound-recurrence-normalization` | 対応しない繰り返しの入力の正規化（ADR-0011。DT-REC-003） |
 | `calendar-write-admission` | `origin` ごとの書き込みの枠と混雑の制御（ADR-0047） |
@@ -102,11 +102,11 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `vtimezone-export` | VTIMEZONE の書き出し |
 | `tzdata-diff-report` | バージョンの差分の報告を CI で作る |
 | `tzdata-watch-and-rollout` | `tzdata-watch`、署名の確かめ、差分の報告の PR、`/tzdata/<version>/` の配置 |
-| `tzdata-runtime-switch` | AppConfig の `tzdata.active_version` の切り替え、`tzdata_active_version` の報告、切り替えの完了の判定（ADR-0049） |
-| `tzdata-recompute-job` | 再計算のジョブ（会議室の予約の行を先に、施行の近い順）、切り替えの窓、`conflict_tz_pending` の判定し直し（ADR-0012。DT-TZ-002、PROP-TZ-002〜004） |
+| `tzdata-runtime-switch` | AppConfig の `tzdata.active_version` の切り替え、`tzdata_active_version` の報告、切り替えの完了の判定、変わったゾーンの行を残すワークフロー（ADR-0049） |
+| `tzdata-recompute-job` | 再計算のジョブ（会議室と予約ページの行の置き直しを先に、施行の近い順）、切り替えの窓（ADR-0012。DT-TZ-002、PROP-TZ-002〜004・007） |
 | `tzdata-version-telemetry` | 古いバージョンの行、バージョンの不一致、未採用の指標 |
 | `tzdata-external-update` | 外部の参加者への同じ `SEQUENCE` の `REQUEST` |
-| `room-needs-review` | tzdb の計算し直しでの会議室の要確認（ADR-0020。PROP-ROOM-004） |
+| `room-needs-review` | tzdb の計算し直しでの会議室の置き直しと要確認（ADR-0020。PROP-ROOM-004・005） |
 | `tzdata-version-tests` | 過去の改正の集まりと合成の改正の試験 |
 | `japanese-holidays-calendar` | 祝日の法の規則からの生成、内閣府の CSV との照合、システムの公開のカレンダー（PROP-TZ-006）。公開は法務：L7 |
 | `wareki-display` | 和暦の表示の書式 |
@@ -137,14 +137,14 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `attendee-copies` | 参加者の写しと状態、共有の項目の書き込みの拒否（ADR-0006） |
 | `itip-internal-delivery` | 内部の iTIP のメッセージ、`itip-delivery`、状態の転送と新旧の判定（ADR-0014。DT-ITIP-001・002、PROP-ITIP-001・003） |
-| `rsvp-and-replies` | 出欠とコメント、回ごとの出欠、出欠を戻す（PROP-ITIP-002） |
+| `rsvp-and-replies` | 出欠とコメント、回ごとの出欠、出欠を戻す（PROP-ITIP-002・007） |
 | `guest-permissions` | 参加者の権限と `X-MODIFY`（PROP-ITIP-005） |
 | `group-invites` | グループの招待、展開、メンバーの変化の未来の予定への反映（ADR-0016） |
 | `organizer-change` | 主催者の変更 |
 | `copy-reconciliation` | 写しの照合のジョブ |
-| `itip-delivery-simulator` | 配送のシミュレーター（PROP-ITIP-001〜004） |
+| `itip-delivery-simulator` | 配送のシミュレーター（PROP-ITIP-001〜004・007） |
 | `itip-delivery-tracing` | `msg_id` の運び、`itip_deliveries`、運用の画面「招待の追跡」 |
-| `imip-outbound` | iMIP の送信（SES）、受け口のアドレス、送信元のドメインの認証（ADR-0015）。法務：L1・L2・L3 |
+| `imip-outbound` | iMIP の送信（SES。大阪で読めてから送る。ADR-0044）、受け口のアドレス、送信元のドメインの認証（ADR-0015）。法務：L1・L2・L3 |
 | `imip-inbound` | SES の受信、返事の照合と送信元の確かめ、外部からの招待の取り込み（DT-ITIP-003、PROP-ITIP-006） |
 | `ses-inbound-dual-region` | 東京を主・大阪を副の MX、`imip-inbound-relay` |
 | `ses-event-ingest` | SES の構成セットの事象の取り込み |
@@ -191,7 +191,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 
 | Story | 内容 |
 | --- | --- |
-| `sync-tokens` | 同期のトークン（署名、`filter_hash`・`view_hash`・`epoch`）、差分の応答、410・400（DT-SYNC-001、PROP-SYNC-001・002） |
+| `sync-tokens` | 同期のトークン（署名、`filter_hash`・`view_hash`・`epoch`）、差分の応答、410・400（DT-SYNC-001、PROP-SYNC-001〜003） |
 | `change-log-retention` | ログの日の分割と保持、`floor_seq`、墓標。保持の期間は法務：L5 |
 | `web-sync-batch` | 束ねた差分（`POST /v1/sync`） |
 | `realtime-gateway` | WebSocket の合図、再接続と取り戻し |
@@ -223,7 +223,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `reminder-burst-poc` | PoC：毎時 50 分 00 秒の集中（約 12 万件）での時計と notifier |
 | `reminder-settings` | リマインダーの設定、VALARM の対応（DT-REM-003） |
-| `reminder-buckets` | 計画の表、7 日の範囲、付け替えとバージョン（ADR-0030。DT-REM-001・002、PROP-REM-004） |
+| `reminder-buckets` | 計画の表、7 日の範囲、付け替えとバージョン（ADR-0030。DT-REM-001・002、PROP-REM-004・006） |
 | `reminder-timer-wheel` | シャードごとのタイマーホイール、借りと交代（ADR-0029） |
 | `reminder-delivery-ledger` | 送信の記録と重複の除去、遅れすぎたものの扱い、送る時の確かめ（PROP-REM-001〜003） |
 | `reminder-reconciliation` | 送り漏れの照合 |
@@ -241,7 +241,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `booking-page-settings` | 長さ、間の時間、1 日の上限、受け付けの期間、場所、組織の方針（DT-BOOK-003） |
 | `booking-slot-calculation` | 枠の計算（ADR-0032。DT-BOOK-001、PROP-BOOK-002・004・005） |
-| `booking-create-cancel` | 予約の作成（排他の制約）と取り消し・変更（ADR-0033。DT-BOOK-002、PROP-BOOK-001・003） |
+| `booking-create-cancel` | 予約の作成（排他の制約）と取り消し・変更（ADR-0033。DT-BOOK-002、PROP-BOOK-001・003・006） |
 | `booking-confirmation` | 予約者のメールの確認、確認のメール。法務：L3・L6 |
 | `booking-bot-protection` | ボットの対策とレート制限 |
 | `booking-privacy-controls` | 同意のチェック、ポリシーのリンク、保持のジョブの枠。法務：L6 |
@@ -269,7 +269,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `reminder-burst-load` | リマインダーの集中の負荷 L3 |
 | `ses-quota-increase` | SES の送信の率の引き上げ（東京・大阪） |
 | `tzdata-update-drill` | tzdb の更新の訓練（合成の改正を本番と同じ構成の環境で。切り替えの窓の長さ） |
-| `dr-failover-workflow` | DR のワークフロー、`dr_epoch_started_at`、iMIP の `SEQUENCE` の余白、リマインダーの DR の窓の計数（ADR-0044） |
+| `dr-failover-workflow` | DR のワークフロー、`dr_epoch`、`dr_epoch_started_at`、iMIP の `SEQUENCE` の余白、リマインダーの DR の窓の計数（ADR-0044） |
 | `dr-failover-drill` | 大阪への切り替えの訓練、`sync_epoch` の更新 |
 | `tenant-pitr-restore` | テナントの時点への戻し |
 | `interop-acceptance` | 相互運用の手動の確認の表（K9） |
@@ -287,7 +287,8 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 - **参照との食い違いの許可リストへの追加**：QA が判断する。
 - **tzdb のバージョンの採用の判断**：差分の報告を見て Dev と Ops が判断する。施行の日が近い改正の急ぎの採用も同じ。
 - **会議室の重なりや写しの食い違いを直すための、データの直接の書き換え**：Dev のテックリードと Ops が判断し、`packages/writer` を通す。
-- **大阪への切り替えの判断、`sync_epoch` の更新**：IC と Ops の責任者。
+- **大阪への切り替えの判断、`sync_epoch`・`dr_epoch` の更新**：IC と Ops の責任者。
+- **複製が止まった時に、外部へのメールを大阪を待たずに送る判断**：Ops の責任者。
 - **法務の判断**（L1〜L10）。
 - **負荷試験・PoC の結果の解釈**：数字は出せるが、上限・範囲・退路の採否は Dev と PM の判断。
 

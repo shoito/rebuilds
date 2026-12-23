@@ -34,7 +34,10 @@ date: 2026-10-04
 
 ### 変更のログ
 
-- `calendars` の行に `change_seq` を持つ。`packages/writer` は、書き込みのトランザクションの最初に、対象のカレンダーの行をロックし（`UPDATE ... SET change_seq = change_seq + n RETURNING`）、変更ごとに番号を振る。
+- `calendars` の行に `change_seq` を持つ。`packages/writer` は、書き込みのトランザクションの最初に、対象のカレンダーの行をロックし（`UPDATE ... SET change_seq = change_seq + n RETURNING`）、変更ごとに番号を振る。リージョンの切り替えの後の最初の書き込みでは、前に出した番号と重ならない所まで跳ぶ（[ADR-0044](0044-disaster-recovery-and-calendar-side-effects.md) の「番号を使い回さない」）。
+
+> 2026-12-24 の注記：初めは、切り替えの後も続きから振っていた。失った変更と同じ番号が別の変更に付いた（ADR-0044 の注記）。
+
 - 番号を振った変更を `calendar_changes(tenant_id, calendar_id, seq, kind, event_object_id, object_version, committed_at)` に、予定の変更と outbox と同じ DB のトランザクションで書く。`kind` は `upsert`・`delete`・`calendar`（カレンダーの属性）・`acl`（共有の変更）。
 - **ログを通らない書き込みを作らない。** 一括の修正、tzdb の更新の計算し直し（[ADR-0002](0002-time-representation.md)）、展開の範囲の端の移動で予定オブジェクトの見え方が変わるもの、方針の変更での ACL の無効化も、`packages/writer` を通して番号を振る。展開の索引の範囲の端の移動は予定オブジェクトを変えないので、ログに載せない。
 - 1 つの予定オブジェクトを複数のカレンダーが持つことはない（参加者の写しは別の予定オブジェクト。[ADR-0006](0006-organizer-and-attendee-copies.md)）。
@@ -84,4 +87,4 @@ date: 2026-10-04
 - 性質ベーステスト：任意の共有の変更の列で、`view_hash` が変わる変更の後に古いトークンで差分を取ると、410 になる。410 にならずに、見てはいけない予定の中身や、見てよくなった予定の欠けた差分を返さない。
 - 結合テスト：`packages/writer` を通らない書き込み（`event_objects` への直接の `UPDATE`）を、DB のロールの権限で拒否する。
 - CalDAV の相互運用の試験：対象のクライアントで、`sync-collection` の差分と、トークンの失効（RFC 6578 の `valid-sync-token` のエラー）からの取り直しが動く。
-- 本番：変更のログの番号の欠け（カレンダーごとの連続）を監視する。合成監視の 2 つのクライアントで、確定から差分の到着までを測る（NFR-002）。
+- 本番：変更のログの番号の欠け（カレンダーごとの連続。リージョンの切り替えの後の 1 回の跳びを除く）を監視する。合成監視の 2 つのクライアントで、確定から差分の到着までを測る（NFR-002）。
