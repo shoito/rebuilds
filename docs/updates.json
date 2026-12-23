@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：GitHub「なぜ成功と返した push は消えないのか」",
+    "url": "systems/github/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Dropbox「2 台で同時に直したファイルは、どちらが残るのか」",
     "url": "systems/dropbox/lab/index.html"
   },

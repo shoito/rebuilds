@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">なぜ成功と返した push は消えないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：Git の commit・branch・push を使った経験。HTTP の基本</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">Git がデータをどう持つか、Pull Request がどう取り込まれるか、権限と CI の安全がなぜ難しいか。設計の文書が前提にしている知識を、順に押さえます。共通の前提知識（RLS、outbox、冪等、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -324,6 +325,7 @@
       <figcaption>過半数（2 つ）に書けて DB で確定したときだけ成功を返す。1 台が落ちても push は失われない</figcaption>
     </figure>
     <p>複製が同期しているかは、全 ref の「名前と値」のハッシュの XOR である<a class="t" href="#g-checksum">チェックサム</a>で判定します。同じリポジトリへの push は、DB の <code>version</code> の <a class="t" href="#g-cas">CAS</a> で 1 列に並びます。</p>
+    <p>読むときも、DB のチェックサムと合う複製だけが答えます。途中で止まった push は、残りが後から届かないように全ての複製で止めてから、残すか取り消すかを決めます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <div class="quiz" data-answer="2">
       <p class="q">3 つの複製のうち 1 つにしか書けなかったとき、push はどうなりますか？</p>
       <div class="opts">
@@ -1000,7 +1002,7 @@
       </div>
       <div data-tab="振る舞いの違い">
         <ul>
-          <li>非公開のネットワークで、SHA の参照に到達可能性の検査をかける。</li>
+          <li>非公開のネットワークで、SHA の参照に到達可能性の検査をかける（CI のジョブが、自分の対象のコミットを取るときだけは除く）。</li>
           <li>Webhook は秘密を必須にし、宛先は https だけ。失敗は自動で 3 回まで再送する。</li>
           <li>2FA に SMS を使わない。クラシックの PAT も期限は最長 366 日。</li>
           <li>Web の画面は英語と日本語。</li>

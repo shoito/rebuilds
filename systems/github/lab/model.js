@@ -1,87 +1,72 @@
 // GitHub: any server can break at any moment. Why does a push stay once the answer was "success"?
 //
-// One branch on three servers, A, B and C, and one push. All three have received the commits and hold them ready.
-// What still travels is the word to move the branch. A front end sends it, counts who has moved, and answers the person.
+// One branch on three servers, A, B and C, and one push. The front end sends the push to the servers and answers the person.
+// The ledger, a row in the database, says whether the push is open, done or given up, and so which content is right.
 // There is no clock and no network here, only what can happen next.
-// Taken from git-storage.md 4.3 (who may answer a read), 5.2 (moving the branch), 5.3 (a push that got stuck) and 6.1 (repair),
-// and ADR-0006, which also says why it is not the first design here (option 2 there).
-// Left out: a second push, moving copies to other servers, forks, two servers in trouble at once, and reading while the database is down.
+// Taken from git-storage.md 4.3 (who may answer a read), 5.2 (moving the branch) and 5.3 (a push that got stuck), and ADR-0006.
+// Left out: a second push, repairing a server that is behind, forks, and two servers in trouble one after the other.
 
 // `holds` is our claim. `npm run lab` tries every order and fails if a claim is wrong, either way.
 export const designs = [
-  { id: 'one', holds: false },                                                    // success when A has it. B and C copy it from A later
-  { id: 'two', holds: false, two: true },                                         // success when two of the three have it. Any server may answer a read
-  { id: 'record', holds: false, two: true, record: true },                        // the database says which value is right, and only a server that has it may answer. As the documents had it until 2026-12-23
-  { id: 'stop', holds: false, two: true, record: true, stop: true },              // the clean-up stops the push on every server before it counts
-  { id: 'fresh', holds: true, two: true, record: true, stop: true, fresh: true }, // and every read asks the database again. As the documents have it now
+  { id: 'one', holds: false },                                                  // success when A has it. B and C copy A later, and take over when A is lost
+  { id: 'two', holds: false, two: true },                                       // success when two of the three have it. Any server answers a read
+  { id: 'ledger', holds: false, two: true, ledger: true },                      // only a server that agrees with the ledger answers. The next push is refused while this one is open
+  { id: 'tidy', holds: false, two: true, ledger: true, tidy: true },            // after 30 seconds the clean-up asks the servers and decides. As the documents had it until 2026-12-23
+  { id: 'stop', holds: true, two: true, ledger: true, tidy: true, stop: true }, // it stops the push on a server before it asks. As the documents have it now
 ];
 
-// How far `npm run lab` goes: any server may be lost, not only A. The clean-up asks one server after the other, and one may not answer.
+// How far `npm run lab` goes: the push arrives in any order, any server may be lost, and the clean-up asks one server after the other, which may not answer.
+// On the page the push arrives at A, then B, then C, only A may be lost, and the clean-up asks and decides in one move.
 export const deeper = { any: true, oneByOne: true };
 
 const without = (set, x) => set.replace(x, '');
-const plus = (set, x) => [...without(set, x), x].sort().join('');
 
 export function model(design, { any = false, oneByOne = false } = {}) {
-  // has: servers whose branch has moved. way: servers the word is still travelling to. good: servers the database trusts.
-  // push: 'open' until somebody decides. right: the value the database says is right. kept: what the front ends still believe it to be.
-  const start = { push: 'none', sender: true, way: '', has: '', good: 'ABC', alive: 'ABC', silent: false, right: 'old', kept: 'old', asked: {}, answer: null, read: null };
+  // way: servers the push is still travelling to. has: servers that have it. sender: the front end is at work. told: the person heard "success".
+  // read: what somebody saw after that. asked: what the clean-up has heard. trouble: a server was lost or did not answer.
+  const start = { way: design.two ? 'ABC' : 'A', has: '', alive: 'ABC', sender: true, ledger: 'open', told: false, read: null, asked: {}, trouble: false };
+
+  const content = (s, x) => (s.has.includes(x) ? 'new' : 'old');
+  const agrees = (s, x) => content(s, x) === (s.ledger === 'done' ? 'new' : 'old');
 
   function moves(s) {
     const list = [];
     const can = (name, next, kind) => list.push({ name, next: { ...s, ...next }, ...kind });
     const failure = { failure: true };
-    const outside = { outside: true };
-    const value = (x) => (s.has.includes(x) ? 'new' : 'old');
+    if (s.read) return list;
 
-    // The push. In the first design only A hears it from the front end, and the others copy A.
-    if (s.push === 'none') can('the push starts', { push: 'open', way: 'ABC' }, outside);
-    for (const x of s.way) if (design.two || x === 'A' || s.has.includes('A')) can(`it reaches ${x}`, { way: without(s.way, x), has: plus(s.has, x) });
-    const moved = [...s.has].filter((x) => s.good.includes(x)).join('');
-    if (s.push === 'open' && s.sender && moved.length >= (design.two ? 2 : 1)) {
-      can('success is answered', { push: 'done', answer: 'success', right: 'new', good: design.record ? moved : s.good, asked: {} });
+    for (const x of any ? s.way : s.way.slice(0, 1)) can(`it reaches ${x}`, { way: without(s.way, x), has: [...s.has, x].sort().join('') });
+    if (!design.two && s.has === 'A') can('B and C copy A', { has: s.alive });
+    if (s.sender && s.ledger === 'open' && s.has.length >= (design.two ? 2 : 1)) can('success is answered', { ledger: 'done', told: true, asked: {} });
+
+    // Somebody is sent to a server that the push has not reached. With the ledger, one that agrees with it answers instead.
+    if (design.two && s.told) for (const x of s.alive) if (!s.has.includes(x)) {
+      can(`someone reads from ${x}`, { read: content(s, design.ledger ? [...s.alive].find((y) => agrees(s, y)) : x) }, { outside: true });
     }
 
-    // A push is still open after 30 seconds, so the clean-up steps in. It cannot tell a dead front end from a slow one.
-    if (design.record && s.push === 'open') {
-      const begin = s.sender && !Object.keys(s.asked).length ? failure : undefined;
-      const says = (x) => (oneByOne ? s.asked[x] : value(x));
-      if (oneByOne) for (const x of s.good) if (!says(x)) {
-        can(`the clean-up asks ${x}`, { asked: { ...s.asked, [x]: value(x) }, ...(design.stop && { way: without(s.way, x) }) }, begin);
-        if (!s.silent && s.alive === 'ABC') can(`${x} does not answer`, { asked: { ...s.asked, [x]: 'nothing' }, silent: true }, failure);
+    // The push is still open after 30 seconds. The clean-up cannot tell a front end that stopped from a slow one.
+    if (design.tidy && s.ledger === 'open') {
+      const says = (x) => (oneByOne ? s.asked[x] : content(s, x));
+      for (const x of s.alive) if (!says(x)) {
+        can(`the clean-up asks ${x}`, { asked: { ...s.asked, [x]: content(s, x) }, ...(design.stop && { way: without(s.way, x) }) });
+        if (!s.trouble) can(`${x} does not answer`, { asked: { ...s.asked, [x]: 'nothing' }, trouble: true }, failure);
       }
-      if ([...s.good].every(says)) {
-        const keep = [...s.good].filter((x) => says(x) === 'new').length >= 2;
-        // From now on the database trusts only who is known to have the right value. Without `stop`: who is not known to have the wrong one.
-        const trusted = [...s.good].filter((x) => (keep ? says(x) === 'new' : design.stop ? says(x) === 'old' : says(x) !== 'new')).join('');
-        const next = { push: 'done', right: keep ? 'new' : 'old', good: trusted, asked: {}, ...(design.stop && !oneByOne && { way: '' }) };
-        can(keep ? 'the clean-up keeps it' : 'the clean-up gives up', next, oneByOne ? undefined : begin);
+      if ([...s.alive].every(says)) {
+        const keep = [...s.alive].filter((x) => says(x) === 'new').length >= 2;
+        can(keep ? 'the clean-up keeps it' : 'the clean-up gives up', { ledger: keep ? 'done' : 'given up', asked: {}, ...(design.stop && !oneByOne && { way: '' }) });
       }
-      if (s.sender) can('the front end stops', { sender: false, way: '' }, failure);
     }
 
-    // Repair: copy the branch from a server that is trusted and has the right value.
-    if (design.record && [...s.good].some((x) => value(x) === s.right)) {
-      for (const x of s.alive) if (!s.good.includes(x)) can(`${x} is repaired`, { has: s.right === 'new' ? plus(s.has, x) : without(s.has, x), way: without(s.way, x), good: plus(s.good, x) });
-    }
-
-    // Reading. Without `fresh`, the front ends go on for a few seconds with what the database said before.
-    if (s.answer === 'success' && !s.read) {
-      const wanted = design.fresh ? s.right : s.kept;
-      if (!design.record) for (const x of s.alive) can(`someone reads from ${x}`, { read: value(x) }, outside);
-      else if ([...s.alive].some((x) => value(x) === wanted)) can('someone reads the branch', { read: wanted }, outside);
-      if (design.record && !design.fresh && s.kept !== s.right) can('a few seconds pass', { kept: s.right }, outside);
-    }
-    if (s.alive === 'ABC' && !s.silent) for (const x of any ? 'ABC' : 'A') {
-      can(`${x} is lost`, { alive: without(s.alive, x), has: without(s.has, x), way: without(s.way, x), good: without(s.good, x) }, failure);
-    }
+    if (design.ledger && s.sender && s.ledger === 'open') can('the front end stops', { sender: false, way: '' }, failure);
+    if (!s.trouble) for (const x of any ? 'ABC' : 'A') can(`${x} is lost`, { alive: without(s.alive, x), has: without(s.has, x), way: without(s.way, x), trouble: true }, failure);
     return list;
   }
 
   function wrong(s) {
-    if (s.answer === 'success' && !s.has) return 'the push is gone';
+    if (s.told && !s.has) return 'the push is gone';
     if (s.read === 'old') return 'the branch goes back';
-    if (design.record && ![...s.good].some((x) => s.has.includes(x) === (s.right === 'new'))) return 'nobody can read the branch';
+    if (design.ledger && s.ledger === 'open') return 'nobody can push';
+    if (design.ledger && ![...s.alive].some((x) => agrees(s, x))) return 'nobody can read';
     return null;
   }
 
