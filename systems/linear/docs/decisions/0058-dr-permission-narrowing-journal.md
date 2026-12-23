@@ -52,6 +52,8 @@ Auth0 の題材は、失った範囲のセキュリティを強める操作を�
 - 書く順：Writer は、対象の操作を含むトランザクションで、サーバーだけの表 `narrowing_outbox` に同じ内容の行を書いてコミットする。コミットの後、ack を返す前に `narrowing_journal` へ書き、`narrowing_outbox.shipped_at` を埋める。書けなければ ack はそのまま返し、Relay が 1 秒ごとに残りを送る。認証のサービスのセッションの取り消しも、同じ 2 段で書く。
 - 東京の中の複製：DynamoDB は、200 の応答の時点で書き込みを永続化しており、リージョンの中の 3 つの AZ に複製する（[DynamoDB read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)、[Resilience and disaster recovery in Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/disaster-recovery-resiliency.html)、2026-09-28 に確認）。大阪への複製は非同期（既定の MREC）で、ふつう 1 秒以内に届く（同じ文書）。遅延を `ReplicationLatency` で見る。
 
+> 2026-12-24 の注記：`narrowing_outbox.shipped_at` は、セッションとトークンの取り消しでは、Valkey の写しを消して知らせを流し終えてから埋める。同じ行を、写しを消す処理のやり直しにも使うため（[accounts-and-auth.md](../architecture/accounts-and-auth.md) の 6.4 節）。
+
 ### やり直し
 
 - 大阪への昇格のワークフロー（ADR-0050）の順を、次のようにする。

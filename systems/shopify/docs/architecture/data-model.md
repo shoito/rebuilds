@@ -58,7 +58,7 @@
 | DB | スキーマ | 中身 | RLS |
 | --- | --- | --- | --- |
 | ポッド | `public` | ショップのデータの表（126） | 全部 FORCE RLS（3.3 節） |
-| ポッド | `sys` | RLS の外の 20 表（下の一覧）。ショップのデータの列を持たない | なし。ロールで絞る |
+| ポッド | `sys` | RLS の外の 21 表（下の一覧）。ショップのデータの列を持たない | なし。ロールで絞る |
 | 全体 | `directory` | `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_deletion_jobs`、`hotset_stats`、`pods`、`pod_groups`、`shop_load`、`shop_moves` | なし。`shop-directory`・`shop-mover`・`placement-planner` のロール |
 | 全体 | `identity` | アカウント、セッション、組織、SSO、パートナー、監査、署名の鍵 | なし。`identity` のロール |
 | 全体 | `registry` | 開発者、アプリ、バージョン、埋め込み、審査、関数、機械語 | 開発者の画面の経路だけ RLS（`developer_org_id`。D-2） |
@@ -76,7 +76,7 @@
 | 移し替えの表（注記） | `shop_relocations`、`shop_move_progress` |
 | outbox の読み出しの位置 | `outbox_relay_positions`（D-7） |
 | スキーマの移行の記録 | `schema_migrations` |
-| 全体の写し（`*_replica`、P5） | `app_definitions_replica`、`app_functions_replica`、`plan_limits_replica`、`signing_keys_replica`、`currencies_replica`、`locales_replica`、`fx_rates_replica`、`retention_policies_replica`、`legal_holds_replica`、`redaction_policies_replica` |
+| 全体の写し（`*_replica`、P5） | `app_definitions_replica`、`app_functions_replica`、`plan_limits_replica`、`signing_keys_replica`、`ended_admin_sessions_replica`、`currencies_replica`、`locales_replica`、`fx_rates_replica`、`retention_policies_replica`、`legal_holds_replica`、`redaction_policies_replica` |
 | 全体の参照のデータの写し（P5） | `tax_rates`、`postal_codes`、`carrier_profiles`、`product_categories` |
 | 列の暗号のデータの鍵 | `data_keys` |
 
@@ -176,7 +176,7 @@ X1 の作業は「どのショップに仕事があるか」を、ショップ�
 | P2 移し替え | ポッド → ポッド | `shop_moves`、`sys.shop_freeze`・`shop_relocations`・`shop_move_progress`、全テナントの表、Valkey の鍵 |
 | P3 全体の集計 | ポッド → 全体（SNS → `global-aggregate-in`） | `billing_usage`、`shop_load`、`reindex_jobs` の結果、待合室のセールの設定と在庫の予算（`waiting_room_sales`、Valkey の `wr:{…}:budget`。D-16） |
 | P4 スタッフの所属 | ポッド → 全体 | `staff_members` → `account_shops` |
-| P5 全体の定義の写し | 全体 → ポッド（SNS `global-replica` → `replica-apply`） | `sys` の写しの 14 表（3.1 節） |
+| P5 全体の定義の写し | 全体 → ポッド（SNS `global-replica` → `replica-apply`） | `sys` の写しの 15 表（3.1 節） |
 
 - 写しの行は `source_version`（または `version`）を持ち、ポッドは大きい番号の事象だけを当てる。写しの表は全ポッドに全部の行を持つ（ショップごとに絞らない。ショップのデータでないため）。
 - ポッドの要求は写しだけを読み、全体の Aurora を直接読まない。全体の DB への外部キーは張らない（別の DB）。

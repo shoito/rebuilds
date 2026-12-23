@@ -83,9 +83,9 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 
 | 鍵・チャンネル | 型 | TTL | 中身 | 書く・読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
-| `sess:{sha256(token)}` | 文字列（JSON） | 10 分 | `{user_id, session_id, state, age_band, flags, rate_multiplier}` | `auth` → 入口のサービス | [accounts-and-auth.md](../accounts-and-auth.md) の 6.2 節 |
+| `sess:{sha256(token)}` | 文字列（JSON） | 10 分 | `{user_id, session_id, state, age_band, flags, rate_multiplier}`。作る間は「作りかけ」の印（5 秒） | `auth` → 入口のサービス。`timeline-maint` は消すだけ | [accounts-and-auth.md](../accounts-and-auth.md) の 6.2 節 |
 | `sess:revoked` | sharded pub/sub | — | 取り消した `session_id` | `auth` → `gateway`・入口 | 同 6.3 節 |
-| `tok:{sha256(token)}` | 文字列（JSON） | 5 分 | `{user_id?, app_id, scopes, kind, expires_at}` | `public-api` | [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節 |
+| `tok:{sha256(token)}` | 文字列（JSON） | 5 分 | `{user_id?, app_id, scopes, kind, expires_at}`。作り方と消し方は `sess:` と同じ | `public-api` | [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節 |
 | `oac:{sha256(code)}` | 文字列（JSON） | 60 秒 | 認可コード → `{app_id, user_id, scopes, redirect_uri, code_challenge}`。`GETDEL` で 1 回だけ | `app-api`（認可の画面）→ `public-api` | この文書 |
 | `rl:{u:<id>}:<action>:<window>` | ハッシュ | 満杯に戻るまで | トークンバケット `(tokens, updated_at_ms)`。利用者の行動 | `rl_take` | [ADR-0047](../../decisions/0047-rate-limit-token-buckets.md)（鍵の形はこの文書） |
 | `rl:{u:<id>}:app:<app_id>:<group>`・`rl:{a:<app_id>}:<group>`・`rl:ip:<prefix>:<group>`・`rl:global:<group>` | ハッシュ | 同上 | 利用者×アプリ、アプリ、IP、全体の桶 | 同上 | 同上 |
@@ -113,7 +113,7 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `graph` | フォローする側の ID（`src_id`） | `follow.created`・`follow.requested`・`follow.approved`・`follow.deleted`・`block.created`・`block.deleted`・`mute.created`・`mute.deleted`・`author.fanout_mode_changed` | `graph`・数の消費者 | 写す（ミュートは本人だけの出来事として仮名にする） |
 | `engagement` | `"{post_id}:{sub}"`、`sub = user_id mod 8` | `like.created`・`like.deleted`・`repost.created`・`repost.deleted`・`reply.added`・`reply.removed`・`quote.added`・`quote.removed`・`bookmark.created`・`bookmark.deleted` | `engagement`・`post` | 写す（`bookmark.*` は数だけ） |
 | `moderation` | 対象の ID | `moderation.action_applied`・`moderation.action_reversed`・`moderation.action_expired`・`moderation.action_superseded`・`moderation.appeal_decided` | `ts` | 写す（`ts_*_daily` の元） |
-| `accounts` | 利用者の ID | `accounts.registered`・`accounts.protected_changed`・`accounts.state_changed`・`accounts.profile_changed`・`accounts.age_band_changed`・`accounts.risk_changed` | `accounts`・`ts` | 写す |
+| `accounts` | 利用者の ID | `accounts.registered`・`accounts.protected_changed`・`accounts.state_changed`・`accounts.profile_changed`・`accounts.age_band_changed`・`accounts.risk_changed`・`accounts.sessions_revoked` | `accounts`・`auth`・`ts` | 写す（`accounts.sessions_revoked` は除く） |
 | `views` | 閲覧者のセッションのハッシュ | 閲覧のバッチ（2.3 節） | `ingest`（outbox を通らない） | 写す |
 | `dm` | 会話の ID | `dm.message_created`・`dm.request_created`・`dm.request_accepted` | `dm` | **写さない** |
 | `audit` | 対象の ID | `audit.recorded` | 全部の書き込みのサービス | `audit-sink` が log-archive へ |

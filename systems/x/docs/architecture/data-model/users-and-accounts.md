@@ -414,4 +414,5 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | 登録 | `auth.user`、`users`、`profiles`、`user_contacts`、`user_birthdates`、`outbox`（`accounts.registered`） |
 | 鍵の切り替え | `users`（`protected`・`state_version`）、`outbox`（`accounts.protected_changed`）。保留の申請の承認は [graph.md](graph.md) |
 | 状態の変更 | `users`（`state`・`state_version`）、`account_state_history`、`outbox`（`accounts.state_changed`）、`audit_events` |
+| セッションの取り消し | `auth.session`、`outbox`（`accounts.sessions_revoked`） |
 | 連絡先の変更 | `user_contacts`（`pending`）、`audit_events`。保留の満了で `current` に入れ替える |

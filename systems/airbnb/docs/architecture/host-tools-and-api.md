@@ -148,7 +148,7 @@ sequenceDiagram
 - `redirect_uri` は登録した一覧と完全一致だけ。PKCE は `S256` だけを受ける。
 - トークンの接頭辞とチェックサムの形は、シークレットスキャンへの独自の形式の登録に使う（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。漏れの通報を受けたトークンは取り消す。
 - `partner-api` は要求ごとに、トークンのハッシュで `pms_grants` を引き、トランザクションの初めに `SET LOCAL app.host_account_id`、`app.host_role = 'pms'`、`app.pms_grant_id` を置く。RLS のポリシーは、`pms_grant_listings` があれば、その集合のリスティングの行だけを許す（[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)）。
-- 同意の取り消し（ホストの画面、`owner` の退会、ホストのアカウントの停止、アプリの停止）は、1 つのトランザクションで `pms_grants.revoked_at` を書き、トークンを全部失効させ、Valkey の写しを消す。5 秒以内に効く。そのアプリの `api_block` の行は残す（外部の予約を表すため。ホストが画面で外せる）。`grant.revoked` を Webhook で送る。
+- 同意の取り消し（ホストの画面、`owner` の退会、ホストのアカウントの停止、アプリの停止）は、1 つのトランザクションで `pms_grants.revoked_at` を書き、トークンを全部失効させる。コミットの後に Valkey の写しを消し、outbox の `grant.revoked` を受けた処理が、もう一度消す。写しの作り方と消し方は、セッションと同じ（[accounts.md](accounts.md) の 5.2 節）。5 秒以内に効く。そのアプリの `api_block` の行は残す（外部の予約を表すため。ホストが画面で外せる）。`grant.revoked` を Webhook で送る。
 
 ### 5.3 範囲
 

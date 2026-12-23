@@ -137,7 +137,7 @@ erDiagram
 - キー：`roles` PK `(shop_id, role_id)`、UK `(shop_id, name)`、UK `(shop_id, managed_key) WHERE managed_key IS NOT NULL`。`staff_member_roles` PK `(shop_id, account_id, role_id)`、FK → `staff_members`・`roles`（`ON DELETE CASCADE`）。
 - CHECK：`managed_key IS NULL OR cardinality(permissions) = 0`、権限の名前は `^[a-z_]+$`（一覧にあることは `packages/authz` で確かめる）。
 - トリガー：独自の役割は 1 ショップ 30 まで。`staff_manage` の主体が自分の持たない権限を含む役割を割り当てる変更は、アプリの関数で拒む（DB では形だけ）。
-- 変更のたびに Valkey のトークンの写し（`{<shop_id>}:tok:*` のそのスタッフの分）を消す（60 秒以内に効く）。
+- 変更のたびに Valkey のトークンの写し（`{<shop_id>}:tok:*` のそのスタッフの分）を消す（5 秒以内に効く。[app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節）。
 - RLS：テナントの表。S1 の量：役割 約 60 万行（既定 6 × 10 万＋独自）、割り当て 約 30 万行。
 
 ### 2.3 `staff_members`

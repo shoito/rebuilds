@@ -24,9 +24,6 @@
 | `revoked:session:<session_id>`、`revoked:account:<account_id>` | 文字列 | 30 日 | 取り消し・停止の一覧。早く効かせるためのもので、正本は資格の行 | `auth` → 全サービス | [accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節（名前はこの文書） |
 | `revoked` | pub/sub | — | `{session_id}` か `{account_id}`（`realtime` は 5 秒以内に切る） | `auth` → `realtime` | 同上 |
 | `cdf:ap:<app_password_id>`、`cdf:ipacct:<ip_or_/64>:<account_id>`、`cdf:ip:<ip_or_/64>` | 数 | 10 分（超えたら 15 分の止め） | CalDAV の認証の失敗の数 | `caldav` | [sync-and-caldav.md](../sync-and-caldav.md) の 6.7 節（名前はこの文書） |
-| `push:cal:<calendar_id>` | 集合 | — | 経路のあるカレンダー（その経路の ID） | `api` が作る、Relay が読む | [api-and-push.md](../api-and-push.md) の 7.3 節 |
-| `push:cal:ready` | 文字列 | 10 分 | 上の集合が、DB の有効な経路を全部入れ終えている印。5 分ごとに、入れ直してから付ける | ジョブが書く、Relay が読む | 同上 |
-| `push:pending:<channel_id>` | 文字列 | 1 時間 | 送りの待ち（1 つの経路に高々 1 つ） | `push-sender` | 同上 |
 | `imipq:user:<user_id>`、`imipq:tenant:<tenant_id>`、`imipq:pair:<event_object_id>:<recipient_hash>` | 時刻の窓つきの数 | 24 時間・1 時間 | iMIP の送信の上限の数え | `itip-delivery` | [invitations-and-itip.md](../invitations-and-itip.md) の 11.2 節（名前はこの文書） |
 | `nmerge:<user_id>:<event_object_id>` | 文字列（JSON） | 2 分 | 通知のまとめの待ち（変わった項目の群） | notifier | [reminders-and-notifications.md](../reminders-and-notifications.md) の 8 節（名前はこの文書） |
 | `pol:<tenant_id>:<calendar_id>:<account_id>` | 文字列 | 60 秒 | 実際のロールと `view_hash` の写し（Webhook の送る前の確かめ） | `push-sender`・`api` | [api-and-push.md](../api-and-push.md) の 7.5 節（名前はこの文書） |
@@ -64,7 +61,7 @@ Relay が `outbox` の行を読み、`topic` ごとに送る。メッセージ�
 | `imip.send` | SQS `imip-outbound` | `{msg_id, event_object_id, recipients[], method}` | `worker-itip-delivery`（iMIP の送信） | `imip_outbound_log` |
 | `reminder.replan` | SQS `reminder-replan` | `{tenant_id, user_id?, booking_id?, calendar_id, event_object_id, version}` | `reminder-planner` | `reminder_plan_heads.version` |
 | `search.upsert`・`search.delete` | SQS `search-index` | `{tenant_id, event_object_id, version}` | `indexer` | `event_search_docs.object_version` |
-| `push.fanout` | SQS `push-fanout`（経路のあるカレンダーだけ） | `{tenant_id, calendar_id, seq, kind}` | `push-sender` | 経路ごとのまとめ |
+| `push.fanout` | SQS `push-fanout`（全部の変更。経路があるかは振り分けが DB で見る） | `{tenant_id, calendar_id, seq, kind}` | `push-sender` | 経路ごとのまとめ |
 | `notify.event` | SQS `notify-events` | `{kind, recipient_tenant_id, user_id, event_object_id, recurrence_id?, change_codes[]}` | notifier | `notifications.merge_key` |
 | `booking.mail` | SQS `booking-mail` | `{tenant_id, booking_id, kind: code\|confirmed\|changed\|cancelled}` | notifier | 予約の状態 |
 | `ics.export`・`ics.import` | SQS `ics-jobs` | `{tenant_id, job_id}` | `worker-ics-apply` | ジョブの状態 |

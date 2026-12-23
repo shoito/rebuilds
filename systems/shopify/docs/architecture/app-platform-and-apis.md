@@ -99,6 +99,12 @@ sequenceDiagram
 
 - 要求の `X-<Brand>-Access-Token` のハッシュで導入の行を引き、`shop_id` を決める。URL のショップと違えば 401（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）。
 - リフレッシュトークンの再利用（一度入れ替えた古いものの使用）は、盗難の印として、一式（同じ導入のアクセストークンとリフレッシュトークンの全部）を取り消し、開発者に知らせる。
+- **Valkey の写しの作り方**：`admin-api` は、次の手順でだけ写しを作る。
+  1. 鍵がないときだけ、自分の番号の「作りかけ」の印を 5 秒置く（`SET NX`）。置けなければ、DB を引いて答え、写しは作らない。
+  2. ポッドの DB の書き込みの主から、トークン、導入、スタッフの所属、終わった管理のセッション（`sys.ended_admin_sessions_replica`）を読む。どれかが終わっていれば 401 を返す。
+  3. 印がまだ自分のものなら、写しに置き換える（Lua で比べて書く）。消えていたら、写しを作らない。
+- トークンの効きを変える操作（アプリの削除、再利用の検出、漏れの通報、所属と役割の変更、管理のセッションの取り消し）は、行と outbox の事象を 1 つのトランザクションで書き、コミットの後に写しを消す。事象を受けた `workers` が、もう一度消す（消す前に止まった時と、Valkey に届かなかった時のため）。5 秒以内に効く。
+- 写しを消すだけだと、その前に行を読んでいた要求が、消した後に古い写しを書き、さらに 60 秒使えた（2026-12-24 に改めた）。
 - オンラインのトークンの効く範囲は、アプリのスコープとスタッフの権限の交わり（`merchant-admin-and-staff.md` の権限の表）。
 - 秘密の漏れの検出（公開のリポジトリの走査の通報）を受ける口を持ち、通報されたトークンを取り消す（`security.md`）。
 
@@ -118,7 +124,7 @@ stateDiagram-v2
     redacted --> [*]
 ```
 
-- **削除**：1 つのトランザクションで、導入の行を `uninstalled` にし、トークンを全部取り消し、ショップごとの購読を消し、関数を外し、アプリの埋め込みを無効にし、outbox に `app/uninstalled` を書く。Valkey のトークンの写しを消す（5 秒以内の効き）。
+- **削除**：1 つのトランザクションで、導入の行を `uninstalled` にし、トークンを全部取り消し、ショップごとの購読を消し、関数を外し、アプリの埋め込みを無効にし、outbox に `app/uninstalled` を書く。Valkey のトークンの写しは、コミットの後と、事象を受けた時の 2 回消す（4.3 節。5 秒以内の効き）。
 - アプリの名前空間のメタフィールド（[catalog-and-pricing.md](catalog-and-pricing.md) の 7 節）は 30 日残し、再導入で戻る。30 日の後に消す。
 - 削除の後にアプリが持つ買い手のデータの扱い（アプリの開発者の義務、削除の依頼の Webhook の法的な位置づけ）は法務の確認待ち（L3）。
 
@@ -340,7 +346,7 @@ stateDiagram-v2
 | `developer_orgs`、`apps`、`app_versions`（全体） | 開発者、アプリ（`client_id`、`client_secret_hash`、`webhook_secret_ciphertext[2]`、配る範囲）、不変のバージョン（スコープ、保護のデータ、宣言の購読、関数、埋め込み、課金の計画） | 4.1 |
 | `app_definitions_replica`（ポッド、RLS の外の読み出しの写し） | トークンの発行とスコープの判定に要る列だけ | 4.1 |
 | `app_installations`（ポッド） | `(shop_id, app_id)`、`state`、`app_version_id`、`scopes`、`protected_data`、`approved_by`、`installed_at`、`uninstalled_at` | 4.2、4.4 |
-| `app_tokens`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`token_hash`、`family_id`、`staff_id`、`expires_at`、`rotated_from`、`revoked_at` | 4.3 |
+| `app_tokens`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`token_hash`、`family_id`、`staff_id`、`admin_session_id`、`expires_at`、`rotated_from`、`revoked_at` | 4.3 |
 | `oauth_codes`（ポッド） | `(shop_id, code_hash)`、`installation_id`、`expires_at`、`used_at` | 4.2 |
 | `api_idempotency`（ポッド） | `(shop_id, installation_id, key)`、`request_hash`、`response`、`expires_at` | 5.4 |
 | `bulk_operations`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`state`、`query`、`s3_key`、`row_count`、`error` | 5.5 |

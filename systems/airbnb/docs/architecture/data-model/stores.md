@@ -15,8 +15,8 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | `quote:{quote_id}` | 見積もりの写し（正本は `quotes`） | 15 分 | `pricing` | core から読む |
 | `claim:{listing_id}:{check_in}` | 熱い日付の先着の印（値は試みの ID） | 15 秒（`SET NX PX 15000`） | `booking` | リスティングごとの同時実行の上限 4 で DB へ |
 | `idem:{guest_id}:{key}` | 同じ冪等キーの合流 | 60 秒 | `booking` | DB の一意で 1 回に収まる |
-| `sess:{token_hash}` | セッションの写し（利用者、端末、強さ、ログインの時刻、ホストのアカウントの成員の一覧） | 15 分 | `identity` | core の読み出しの写し |
-| `pmstok:{hash}` | PMS のトークンの写し（同意、範囲、リスティングの集合） | 60 秒 | `partner-api` | core の読み出しの写し |
+| `sess:{token_hash}` | セッションの写し（利用者、端末、強さ、ログインの時刻、ホストのアカウントの成員の一覧）。作る間は「作りかけ」の印（5 秒。[accounts.md](../accounts.md) の 5.2 節） | 15 分 | `identity` | 作り直す。Valkey が使えない間は core の読み出しの写し |
+| `pmstok:{hash}` | PMS のトークンの写し（同意、範囲、リスティングの集合）。作り方は `sess:` と同じ | 60 秒 | `partner-api` | 同上 |
 | `vel:{kind}:{key}` | T&S の速さの数（端末、支払いの手段、IP の帯ごとの仮押さえ・見積もり・失敗） | 窓の長さ | `trust-safety`、`booking` | 数え直す（信号が一時に弱まる） |
 | `rl:api:{actor}`、`rl:pms:{app_id}:{host_account_id}`、`rl:pms:{app_id}`、`rl:otp:{target_hmac}`、`rl:otp_ip:{ip_prefix}` | 速さの上限のトークンバケット | 窓の長さ | 各入口 | タスクごとの上限で絞る（緩めない） |
 | `thread:{thread_id}`（pub/sub） | メッセージの更新の合図 | — | `messaging` | 端末が引き直す |
@@ -221,6 +221,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | `search-index` | 標準 | `listing.*`、`listing.calendar_changed`、料金、順位の材料 | `search-indexer` | 500ms まとめて書く |
 | `search-index-priority` | 標準 | `listing.state_changed`（ホストの停止と解除、届出の変化では、対象の全リスティングに 1 つずつ） | `search-indexer` | 出さない件に p99 60 秒で印を付ける |
 | `availability-cache` | 標準 | `listing.calendar_changed`、料金 | `availability-cache-writer` | |
+| `identity-events`・`partner-events` | 標準 | `session.revoked`・`account.locked`、`grant.revoked` | `identity`・`partner-api` | 取り消したトークンの鍵（`sess:`・`pmstok:`）を、もう一度消す |
 | `ical-fetch` | 標準 | `ical-scheduler` | `ical-fetcher`（`untrusted-egress`） | 本文にアドレスの暗号文（D-30） |
 | `ical-apply.fifo` | FIFO（グループ = `listing_id`） | `ical-fetcher` | `ical-sync` | 泊の区間と予定の鍵のハッシュ |
 | `media-processing` | 標準 | S3 の `photos-incoming` の作成の事象 | `media-processor` | |

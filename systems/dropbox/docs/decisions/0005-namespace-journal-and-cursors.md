@@ -54,7 +54,7 @@ date: 2026-10-09
 
 ### カーソル
 
-- カーソルは不透明な文字列で、中身は `{v, account_id, root_ns, positions: {ns_id → seq}, mount_hash, epoch}` を圧縮して HMAC の署名を付けたもの。利用者が他人の名前空間の位置を作れない。要求の本文で送り、URL に入れない。
+- カーソルは不透明な文字列で、中身は `{v, account_id, root_ns, positions: {ns_id → seq}, mount_hash, epoch, db_read_at}` を圧縮して HMAC の署名を付けたもの。利用者が他人の名前空間の位置を作れない。要求の本文で送り、URL に入れない。
   - `positions`：載せた各名前空間の、読み終えた番号。
   - `mount_hash`：カーソルを出した時点の載せた名前空間の集合と役割。`list/continue` の時点の集合と違えば、足された名前空間は番号 0 から、外された名前空間は `unmount` として返す。
   - `epoch`：全体の 1 つの値（`platform_state`）。DR の切り替え（Global Database の計画外のフェイルオーバー）と、運用者が DB を時点へ戻す操作（PITR からの戻し）でだけ上げる。利用者の復元と巻き戻しはジャーナルの普通の行で流すので上げない（[ADR-0030](0030-restore-and-rewind-as-journaled-batches.md)）。古い `epoch` のカーソルは取り直し（409 `reset`）。

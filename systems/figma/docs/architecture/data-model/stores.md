@@ -17,7 +17,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `vk-auth` | `jti:{jti}` | string | 90 秒（チケットの 60 秒＋時計のずれ） | `1`。`SET NX` で使い回しを拒む | Gateway | [permissions-and-sharing.md](../permissions-and-sharing.md) の 5.4 節 |
 | `vk-auth` | `rid:{rid}` | string | 60 秒 | `1`。再開のトークンの使い回しの拒否 | Gateway | 同 5.5 節 |
-| `vk-auth` | `acl_version:{org_id}` | string | 1 日 | 組織の最新の `acl_version`。`acl.changed` を受けた Gateway が大きいときだけ書く（Lua で比べる） | Gateway / Gateway | 同 5.5 節 |
+| `vk-auth` | `acl_version:{org_id}` | string | 1 日 | 組織の最新の `acl_version`。`acl.changed` を受けた時と、チケットで接続を受け入れた時に、大きいときだけ書く（Lua で比べる）。ないときは「変わっていない」と読まず、API の一括の判定に回す | Gateway / Gateway | 同 5.5 節 |
 | `vk-auth` | `revoked_session:{session_id}` | string | 2 分 | `1`。取り消したログインのセッションの印 | Gateway / Gateway | 同 5.5 節、ADR-0043 |
 | `vk-auth` | `rl:{scope}:{subject}:{limit}` | string | 窓＋バースト | トークンバケットの状態（GCRA の `TAT`）。`scope` は `acct`・`org`・`token`・`app`・`ip` | API・Worker | [api-and-webhooks.md](../api-and-webhooks.md) の 5 節、Slack の rate-limiting |
 | `vk-auth` | `px:{token_id}` | string | 1 分 | `/v1/images` の画素の予算（利用者×アプリで 1 分 200 メガピクセル） | API | 同 5 節 |

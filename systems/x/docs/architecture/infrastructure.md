@@ -141,7 +141,7 @@ ADR-0055。
 | `graph` | フォローする側の ID | フォロー、解除、申請、承認、ブロック、ミュート | オンデマンド |
 | `engagement` | `"{post_id}:{user_id mod 8}"`（[ADR-0023](../decisions/0023-counter-aggregation-and-reconciliation.md)） | いいね、取り消し、リポスト、ブックマーク、返信・引用の数 | オンデマンド |
 | `moderation` | 対象の ID | 措置、取り消し、異議の結果 | オンデマンド |
-| `accounts` | 利用者の ID | 登録、鍵の切り替え、状態の変更 | オンデマンド |
+| `accounts` | 利用者の ID | 登録、鍵の切り替え、状態の変更、セッションの取り消し | オンデマンド |
 | `views` | 閲覧者のセッションで分けた鍵（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md) が ADR-0005 の鍵を置き換えた） | 閲覧のバッチ（Ingest から） | オンデマンド |
 | `dm` | 会話の ID | DM の出来事（ID だけ。[ADR-0035](../decisions/0035-dm-conversation-model-and-storage.md)） | オンデマンド |
 | `audit` | 対象の ID | 監査の出来事（[security.md](security.md) の 6.1 節） | オンデマンド |

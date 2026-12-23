@@ -252,7 +252,7 @@ erDiagram
 
 - キー：PK `(shop_id, installation_id)`。UK `(shop_id, app_id)`。
 - CHECK：`state IN (…)`、`state <> 'uninstalled' OR uninstalled_at IS NOT NULL`。
-- 削除の 1 つのトランザクション：導入を `uninstalled`、トークンを全部取り消し、購読を消し、関数の設定を外し、outbox に `app/uninstalled`（Valkey の写しは 5 秒以内に消す）。
+- 削除の 1 つのトランザクション：導入を `uninstalled`、トークンを全部取り消し、購読を消し、関数の設定を外し、outbox に `app/uninstalled`（Valkey の写しは、コミットの後と、事象を受けた時の 2 回消す）。
 - 保持：`redacted` の 30 日後に消す。S1 の量：約 30 万行。
 
 ### 2.8 `app_tokens`（ポッド）
@@ -265,6 +265,7 @@ erDiagram
 | `token_hash` | `bytea` | NOT NULL | — | SHA-256 |
 | `family_id` | `uuid` | NOT NULL | — | 同じ導入の一式（再利用の検出で一式を取り消す） |
 | `staff_account_id` | `uuid` | NULL | — | オンラインのトークン |
+| `admin_session_id` | `uuid` | NULL | — | `admin_ui` のトークンの元の管理のセッション（入場の主張の `sid`） |
 | `scopes` | `text[]` | NOT NULL | — | 発行の時の効く範囲（オンラインはスコープと権限の交わりを実行の時に計算） |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
 | `rotated_from` | `uuid` | NULL | — | 入れ替えの元のリフレッシュトークン |
@@ -274,9 +275,9 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, token_id)`。UK `token_hash`（ショップをまたいで一意）。要求は URL のホストのショップで `SET LOCAL app.shop_id` してからハッシュで引く。別のショップのトークンは RLS で見えず 0 行になり 401（[ADR-0003](../../decisions/0003-tenancy-and-rls.md) の「URL のショップと一致しなければ 401」と同じ結果）。FK → `app_installations`（`ON DELETE CASCADE`）。
-- 索引：`(shop_id, family_id) WHERE revoked_at IS NULL` — 一式の取り消し。`(expires_at)` — 掃除。
-- CHECK：`kind IN (…)`、`octet_length(token_hash) = 32`、`kind NOT IN ('online_access','admin_ui') OR staff_account_id IS NOT NULL`。
-- 読み出しは Valkey の写し（`{<shop_id>}:tok:<hash>`、60 秒）を先に見る。保持：期限か取り消しの 1 日後に消す。S1 の量：約 300 万行。
+- 索引：`(shop_id, family_id) WHERE revoked_at IS NULL` — 一式の取り消し。`(admin_session_id) WHERE admin_session_id IS NOT NULL` — 終わった管理のセッションの写しを消す（`sys` の関数が、ショップの ID とハッシュだけを返す）。`(expires_at)` — 掃除。
+- CHECK：`kind IN (…)`、`(kind = 'admin_ui') = (admin_session_id IS NOT NULL)`、`octet_length(token_hash) = 32`、`kind NOT IN ('online_access','admin_ui') OR staff_account_id IS NOT NULL`。
+- 読み出しは Valkey の写し（`{<shop_id>}:tok:<hash>`、60 秒）を先に見る。写しの作り方は [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節。保持：期限か取り消しの 1 日後に消す。S1 の量：約 300 万行。
 
 ### 2.9 `oauth_codes`（ポッド）
 

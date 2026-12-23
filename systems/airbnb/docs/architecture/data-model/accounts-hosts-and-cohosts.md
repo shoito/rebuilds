@@ -291,7 +291,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 - キー：PK `(id)`。UK `(access_token_hash)`。FK `user_id → users`、`device_id → devices`。
 - 索引：`(user_id) WHERE revoked_at IS NULL` — 一覧と一括の取り消し。
 - CHECK：`kind IN (...)`、`strength IN (...)`、`(kind = 'app') = (device_id IS NOT NULL)`。
-- 写し：Valkey の `sess:{token_hash}`（15 分。[stores.md](stores.md) の 1 節）。取り消しは行を書き、同じ処理で写しを消す（5 秒）。
+- 写し：Valkey の `sess:{token_hash}`（15 分。[stores.md](stores.md) の 1 節）。取り消しは行と outbox の事象を書き、コミットの後に鍵を消す。事象を受けた処理が、もう一度消す（5 秒）。写しの作り方は [accounts.md](../accounts.md) の 5.2 節。
 - RLS：本人。区分：O。保持：失効から 1 年。S1 の量：生きている行 500 万。
 
 ### 3.8 `refresh_tokens`

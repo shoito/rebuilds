@@ -15,7 +15,7 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | `listing:{listing_id}:snap` | HASH（`status`、`version`、`price`） | 1 日（事象で上書き） | 出品の写し（購入の前の確かめ） | outbox の消費者・購入のコミットの後に `transactions` が書く。`transactions` が読む | [ADR-0026](../../decisions/0026-hot-listing-purchase-admission.md) |
 | `purchase:{listing_id}` | 文字列（勝った購入の試行の ID） | 15 秒 | 先着の印。`SET NX PX 15000`。取り消しのコミットの後に、値が自分の ID のときだけ消す（Lua） | `transactions` | [ADR-0002](../../decisions/0002-transaction-state-machine-and-single-purchase.md)、ADR-0026 |
 | `vis:{listing_id}` | HASH（`status`、`mod`、`seller_state`、`version`、`sentinel`） | 7 日（事象で上書き） | `listingVisible()` の写し。`version` は検索の文書と同じ番号で、小さい番号では上書きしない | `search-indexer`（優先）が書く。`search-api`・`notifier-decide`・`alert-digester`・`transactions` が読む | [ADR-0007](../../decisions/0007-single-tenant-and-party-visibility.md) |
-| `sess:{token_hash}` | HASH（`user_id`、`device_id`、`strength`、`signed_in_at`、`session_id`） | 15 分 | `sessions` の写し | `identity` が書いて消す。`app-api` が読む | [ADR-0066](../../decisions/0066-sign-in-sessions-and-devices.md) |
+| `sess:{token_hash}` | HASH（`user_id`、`device_id`、`strength`、`signed_in_at`、`session_id`） | 15 分 | `sessions` の写し。作る間は「作りかけ」の印（5 秒。[accounts-and-devices.md](../accounts-and-devices.md) の 5.2 節） | `identity` が書いて消す。`app-api` が読む | [ADR-0066](../../decisions/0066-sign-in-sessions-and-devices.md) |
 | `sms:rl:phone:{phone_hmac}:{yyyymmdd}`・`sms:rl:ip:{ip_hmac}:{yyyymmddhh}`・`sms:rl:dev:{device_id}:{yyyymmdd}` | 数 | 窓の終わり ＋ 1 時間 | SMS の上限（1 番号 1 日 5、1 IP 1 時間 10、1 端末 1 日 10） | `identity` | この文書 |
 | `rl:{action}:{subject_hash}:{window}` | 数 | 窓 ＋ 1 分 | 速さの上限（検索 1 人 1 分 120、写真 1 人 1 時間 300、通報 1 人 1 日 50、保存した検索の変更 1 人 1 分 10 など） | `app-api` | この文書 |
 | `price:current` | 文字列（`{stats_version}:{date}`） | なし | 今の価格の提案の名前空間 | `ml-inference` が付け替える | [ADR-0016](../../decisions/0016-price-suggestion-from-sold-percentiles.md) |
@@ -111,6 +111,7 @@ outbox の行（[ops.md](ops.md) の 2.1 節）を `relay` が次の JSON にし
 | `shipping-in` | `transaction.created`・`cancelled`・`dispute_resolved`、`legal_hold.*` | `shipping` | 住所の写し。取り消した取引に受け付けが残っていれば閉じる（ふつうは、取り消す前に閉じてある。[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.4 節） |
 | `ntf-security`・`ntf-transactional`・`ntf-engagement`・`ntf-announcement` | 通知の種類の一覧（[notifications.md](../notifications.md) の 4.2 節） | `notifier-decide` | 級ごとに消費者のプールを分ける |
 | `kyc-inbox` | eKYC の Webhook の受け口 | `identity` | 9 節 |
+| `session-cache` | `session.revoked`、`account.status_changed` | `identity` | 取り消したトークンの鍵（`sess:`）を、もう一度消す |
 | `payment-inbox`・`carrier-inbox` | 各受け口 | `payments`・`shipping` | inbox の表の行の ID だけを運ぶ |
 | 各 `*-dlq` | — | 運用 | 4 日（SQS の保持の最大は 14 日。DLQ は 14 日） |
 

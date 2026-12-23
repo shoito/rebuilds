@@ -291,7 +291,7 @@ Relay が読む「どの範囲を出すか」の行。中身を持たない（[s
 
 ### narrowing_outbox
 
-権限を狭める操作の、DR のための送り残し。Writer と認証のサービスが操作と同じトランザクションで書き、DynamoDB の `narrowing_journal` へ写す（[ADR-0058](../../decisions/0058-dr-permission-narrowing-journal.md)、[infrastructure.md](../infrastructure.md) の 6.3 節）。
+権限を狭める操作の、DR のための送り残し。取り消したセッションとトークンの写しを消す処理の、やり直しにも使う。Writer と認証のサービスが操作と同じトランザクションで書き、DynamoDB の `narrowing_journal` へ写す（[ADR-0058](../../decisions/0058-dr-permission-narrowing-journal.md)、[infrastructure.md](../infrastructure.md) の 6.3 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -304,12 +304,13 @@ Relay が読む「どの範囲を出すか」の行。中身を持たない（[s
 | `ops` | `jsonb` | NO | | やり直す操作。ID と列挙の値だけ |
 | `actor` | `jsonb` | NO | | `{kind, id}` |
 | `sync_id` | `bigint` | YES | | Writer の操作のとき、最後の `sync_id`。`auth` の操作は NULL |
-| `shipped_at` | `timestamptz` | YES | | `narrowing_journal` へ書けた時刻 |
+| `cache_keys` | `text[]` | YES | | 消す Valkey の鍵（`auth:sess:`・`api:cred:`。トークンの SHA-256 だけ）。`session_revoke`・`credential_revoke` の行だけが持つ。`narrowing_journal` へは写さない |
+| `shipped_at` | `timestamptz` | YES | | `narrowing_journal` へ書き、`cache_keys` の鍵を消して知らせを流し終えた時刻 |
 
 - 主キー：`(id)`。一意：`(client_tx_id, kind)`。
 - 索引：`(id) WHERE shipped_at IS NULL`（Relay の 1 秒ごとの送り残しの読み出し）、`(shipped_at)`（保持）。
 - CHECK：`kind` は上の 7 つ。`kind <> 'session_revoke'` なら `workspace_id IS NOT NULL`。
-- テナント：RLS の外（行は ID と列挙の値だけ）。`writer`・`auth` は INSERT、`relay` は `shipped_at` の UPDATE。
+- テナント：RLS の外（行は ID、列挙の値、鍵のハッシュだけ）。`writer`・`auth` は INSERT、`relay` は `shipped_at` の UPDATE。
 - 保持：送った行は 7 日（[security.md](../security.md) の 9 節）。送っていない行は消さない（監視は最古 5 秒で呼び出し）。
 - S1 の規模：1 秒に数件。7 日で数十万行。
 

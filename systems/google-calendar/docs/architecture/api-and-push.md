@@ -350,15 +350,16 @@ User-Agent: <Brand>-Push/1
 ```mermaid
 flowchart LR
   W["packages/writer<br/>calendar_changes と outbox"] --> R["Relay"]
-  R -->|"経路のあるカレンダーだけ（Valkey の集合 push:cal:*）"| Q["SQS push-fanout<br/>（calendar_id, seq）"]
+  R -->|"全部の変更（10 件ずつ）"| Q["SQS push-fanout<br/>（calendar_id, seq）"]
   Q --> F["push-sender（振り分け）"]
-  F --> P["経路ごとの待ち（Valkey push:pending:<channel>）<br/>1 秒に 1 回にまとめる"]
+  F -->|"DB の索引で経路を探す"| P["経路の行の pending_seq を 1 上げる<br/>1 秒に 1 回にまとめる"]
   P --> S["push-sender（送り係、egress）"]
   S --> H["受け手の URL"]
   S -->|失敗| B["後退の後に再試行"]
 ```
 
-- **`push:cal:*` の鍵がないことを「経路がない」と読むのは、印 `push:cal:ready`（期限 10 分）がある間だけにする。** 集合は Valkey の写しで、失われることがある。5 分ごとのジョブが、有効な経路を DB から読んで集合に足し、足し終えてから印を付け直す。印がなければ、Relay は全部の変更を振り分けに流し、振り分けが DB で絞る。印がないと、Valkey が空になった後や、大阪に切り替えた後に、どのカレンダーも「経路がない」と読まれ、通知が黙って止まる（2026-12-24 に足した）。
+- **Relay は全部の変更を流し、経路があるかは、振り分けが DB の索引で見る。** 多くのカレンダーには経路がないが、ピークの 1 秒 7,500 件でも、10 件ずつまとめれば SQS への要求は 1 秒 750 で済む。前は、経路のあるカレンダーの集合を Valkey に写し、Relay がそこで絞っていた。Valkey が空になったときや、主が替わって最後の書き込みだけが消えたときに、「経路がない」と読まれ、通知が黙って止まった（2026-12-24 に改めた）。
+- **送りの待ちは、経路の行の 2 つの番号で表す。** 変更があるたびに `pending_seq` を 1 上げる。送り終えたら、送る前に読んだ `pending_seq` を `sent_seq` に書く。`pending_seq` のほうが大きい経路が「待ち」である。送っている間に来た変更は番号が進むので、もう一度送る。待ちを Valkey に置くと、失った時に、変更の少ないカレンダーでは次の変更まで受け手が気づかなかった。
 - 1 つの経路には、送りが高々 1 つだけ待つ。待ちの間に来た変更は、同じ送りにまとまる（本文がないので、まとめても情報を失わない）。
 - 送る直前に経路の行を読み、`last_message_number` を 1 上げて番号を決める（同じトランザクションで送りの記録を書く）。
 - 時間の予算（NFR-012 の p95 30 秒）：Relay 1 秒、振り分け 2 秒、まとめ 1 秒、送り係の待ち 5 秒、相手 10 秒（接続 3 秒・全体 10 秒で切る）、余裕 11 秒。
@@ -409,7 +410,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | reader の遅れ | 書いた直後の読み出しが古い | `X-Read-After`（4.1 節）。差分は読めた最大の `seq` のトークン（[sync-and-caldav.md](sync-and-caldav.md) の 4.2 節） |
 | Writer の一時の停止（フェイルオーバー） | 書き込みが 503 | `Retry-After`。`Idempotency-Key` で安全に再送できる |
-| Valkey が落ちる | レート制限が近似、トークンの写しがない、経路の集合がない | 近似の枠（5 節）。トークンは DB で確かめる。Relay は、集合がそろっている印（7.3 節）がなければ全カレンダーを振り分けに流し、振り分けが DB で絞る |
+| Valkey が落ちる | レート制限が近似、トークンの写しがない | 近似の枠（5 節）。トークンは DB で確かめる。Webhook の経路と送りの待ちは DB にあるので、止まらない（7.3 節） |
 | 受け手が遅い・落ちている | 送りが溜まる | 経路ごとに待ちは 1 つ。送り係の同時の数を、受け手のホストごとに 20、テナントごとに 100 に絞る |
 | 振り分けが遅れる | 最初の送りが遅れる | SQS に残る。最初の送りの遅れの p95 を監視 |
 | tzdb の再計算・方針の変更で大量の変更 | 多くの経路が同時に動く | 経路ごとに 1 秒 1 回なので、送りの数は経路の数で抑えられる |
@@ -438,7 +439,7 @@ stateDiagram-v2
 - **PROP-API-001（経路の一致）**：任意の予定と書き込みの列で、API の `singleEvents=true` の回の `(id, start, end)` の集合が、同じ範囲の CalDAV の `expand` と、画面の手元の展開と一致する（NFR-009）。
 - **PROP-API-002（冪等）**：同じ `Idempotency-Key` の要求を何回送っても、効くのは 1 回で、応答は同じ。
 - **PROP-API-003（見え方）**：任意の ACL・公開範囲で、API の応答（取得・一覧・範囲・差分・回）に、`redact()` が隠す項目が現れない（[quality.md](../quality.md) の 2.2.1 節 D の「公開 API」の行）。
-- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列と送りの失敗・遅延で、受け手が最後に受けた通知の後に差分の同期をすれば、全件の取り直しと一致する。通知が落ちても、次の通知か期限の前の差分で取り戻せる。
+- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列（送っている間の変更を含む）と、送りの失敗・遅延、送り係の停止、Valkey の喪失で、受け手が最後に受けた通知の後に差分の同期をすれば、全件の取り直しと一致する（24 時間失敗し続けて止まった経路を除く）。
 - **PROP-HOOK-002（署名）**：任意のヘッダーの値・秘密・時刻で、受け手の検査の関数が、送り手の署名だけを受け入れる。
 - **PROP-HOOK-003（番号）**：1 つの経路の `<Brand>-Message-Number` は、送りごとに 1 ずつ増え、再試行では変わらない。
 
@@ -510,9 +511,9 @@ stateDiagram-v2
 | `oauth_apps` | `(tenant_id, client_id)`、種類（組織・個人）、名前、戻りの URL、範囲、`client_secret_hash`。解決のため、テナントの外の保守用のスキーマに `client_id → tenant_id` を写す | 6.1 |
 | `oauth_grants`・`oauth_tokens` | 認可（利用者、アプリ、範囲、一式の ID）、トークンのハッシュ、種類、期限、入れ替えの親、取り消し | 6.1 |
 | `org_settings` に足す列 | `oauth_apps_policy`、`oauth_apps_allowlist` | 6.3 |
-| `push_channels` | `(tenant_id, id)`、`app_id`、`user_id`、`client_channel_id`、`resource_type`、`resource_ref`、`address`、`token`、`secret_ciphertext`、`expires_at`、`state`、`last_message_number`、`failing_since`、`created_at`。一意 `(tenant_id, app_id, user_id, client_channel_id)` | 7.1 |
+| `push_channels` | `(tenant_id, id)`、`app_id`、`user_id`、`client_channel_id`、`resource_type`、`resource_ref`、`address`、`token`、`secret_ciphertext`、`expires_at`、`state`、`last_message_number`、`pending_seq`、`sent_seq`、`failing_since`、`created_at`。一意 `(tenant_id, app_id, user_id, client_channel_id)` | 7.1 |
 | `push_deliveries` | `(tenant_id, channel_id, message_number)` を主キーに、`resource_state`、`attempt`、`http_status`、`latency_ms`、`created_on`。日の分割で 7 日 | 7.3 |
-| Valkey の `push:cal:{calendar_id}`・`push:cal:ready`・`push:pending:{channel_id}`、`rl:*` | 経路のあるカレンダーの集合と、それがそろっている印、送りの待ち、レート制限のバケット | 5、7.3 |
+| Valkey の `rl:*` | レート制限のバケット | 5 |
 
 ## 出典
 

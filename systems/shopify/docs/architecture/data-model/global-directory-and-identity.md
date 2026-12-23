@@ -10,7 +10,7 @@
 | `partner_orgs`、`partner_members` | 全体 `identity` | `identity` |
 | `signing_keys` | 全体 `identity` | `identity`（鍵の入れ替えの作業） |
 | `domains` | ポッド `public`（RLS） | `workers`（`shop-directory` の事象を当てる） |
-| `signing_keys_replica` | ポッド `sys`（RLS の外、P5） | `workers`（P5 の当て） |
+| `signing_keys_replica`、`ended_admin_sessions_replica` | ポッド `sys`（RLS の外、P5） | `workers`（P5 の当て） |
 
 - 全体の表はショップのデータ（商品・注文・買い手の値）を持たない。持つのはショップの ID・ハンドル・ホスト・状態と、スタッフのアカウント（事業者の人の値）だけ（[ADR-0002](../../decisions/0002-pods-and-shop-placement.md)）。
 - スタッフのメールアドレスは全体の `identity` に置く。これは買い手の個人のデータ（D1）でなく、認証の情報（D3）とアカウントの連絡先として扱う（[security.md](../security.md) の 6.1 節）。
@@ -37,6 +37,7 @@ erDiagram
     accounts ||--o{ identity_audit_events : "audited"
     shops ||--o{ domains : "pod side copy"
     signing_keys ||--o| signing_keys_replica : "replicated (P5)"
+    admin_sessions ||--o| ended_admin_sessions_replica : "ended (P5)"
 
     shops {
         uuid shop_id PK
@@ -86,6 +87,10 @@ erDiagram
         uuid session_id PK
         bytea session_hash UK
         uuid account_id FK
+    }
+    ended_admin_sessions_replica {
+        uuid session_id PK
+        timestamptz revoked_at
     }
     account_shops {
         uuid account_id PK
@@ -143,7 +148,7 @@ erDiagram
 
 - `shops` → `domains` は全体からポッドへの写しで、DB の外部キーは張らない（別の DB）。`accounts` → `shops`（所有者）、`account_shops`・`organization_shops` の `shop_id` も同じ全体の DB の中の参照で、外部キーを張る。
 - `organization_shops` は 1 つのショップを 0 か 1 つの組織に結ぶ（`shop_id` が主キー）。
-- `signing_keys` → `signing_keys_replica` は P5 の写し（別の DB）。
+- `signing_keys` → `signing_keys_replica`、`admin_sessions` → `ended_admin_sessions_replica` は P5 の写し（別の DB）。
 
 ## 2. 表
 
@@ -308,7 +313,8 @@ erDiagram
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `session_id`。UK `session_hash`。FK `account_id` → `accounts`。索引：`(account_id) WHERE revoked_at IS NULL` — 一斉の取り消し。`(absolute_expires_at)` — 掃除。
-- 期限か取り消しの 1 日後に消す。S1 の量：約 10 万行。読み出しは Valkey の写し（`id:sess:<session_hash>`、60 秒）を先に見る。
+- 期限か取り消しの 1 日後に消す。S1 の量：約 10 万行。読み出しは Valkey の写し（`id:sess:<session_hash>`、60 秒）を先に見る。取り消しでは、この写しも消す（作り方と消し方は [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節と同じ）。
+- **`ended_admin_sessions_replica`（ポッド `sys`）**：取り消したセッションの写し（P5）。列は `session_id`（PK）、`revoked_at`、`replicated_at`。ポッドは、トークンの写しを作る時にここを見る（[merchant-admin-and-staff.md](../merchant-admin-and-staff.md) の 4.2 節）。15 分のトークンより長い 1 日を過ぎたら消す。S1 の量：数千行。
 
 ### 2.9 `account_shops`（全体 `identity`、P4 の写し）
 

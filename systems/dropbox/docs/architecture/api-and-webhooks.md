@@ -284,11 +284,11 @@ flowchart LR
   OB["outbox: ns_committed(ns_id, seq)"] --> F["webhook-fanout"]
   F --> R["readers(ns): ns_access の主体を展開"]
   R --> X["∩ app_subscriptions（Webhook を持ち、files.metadata.read を持つアプリの認可）"]
-  X --> P["pending(app) に account を足す（1 秒窓）"]
+  X --> P["認可の行の hook_seq を 1 上げる（1 秒窓）"]
   P --> S["webhook-sender（egress）"]
 ```
 
-- `webhook-fanout` は、名前空間の変更ごとに、その名前空間を読める主体（グループを展開）と、Webhook を持つアプリの認可の交わりを求め、アプリごとの「未送のアカウント」に足す。アプリのフォルダーのアプリは、その名前空間だけを見る。
+- `webhook-fanout` は、名前空間の変更ごとに、その名前空間を読める主体（グループを展開）と、Webhook を持つアプリの認可の交わりを求め、その認可の行（`oauth_grants`）の `hook_seq` を 1 上げる。`hook_seq` が、アプリに知らせ終えた番号（`hook_sent_seq`）より大きい行が、「未送のアカウント」である。アプリのフォルダーのアプリは、その名前空間だけを見る。
 - 同じ名前空間の変更は 1 秒の窓でまとめる。
 - 送る直前に、各アカウントについて、アプリの認可が生きていること、チームの方針がアプリを止めていないことを確かめる（60 秒の写し）。外れたアカウントは除く。
 
@@ -306,8 +306,10 @@ stateDiagram-v2
 ```
 
 - アプリごとに送りは同時に 1 本。待っている間に増えたアカウントは、次の送り（再試行を含む）に合わせる。少なくとも 1 回届ける。
+- 送る前に読んだ `hook_seq` を、2xx を受けた後に `hook_sent_seq` へ書く。送っている間に同じアカウントがまた変わると、番号が進んでいるので、もう一度送る。書く前に止まったときも、もう一度送る（受け手はカーソルで取りに来るので、重なってよい）。
+- 未送のアカウントを Valkey の集合に置くと、Valkey を失った時に知らせが消え、送っている間の 2 回目の変更も消えた（2026-12-24 に改めた）。
 - 再試行：10 秒、30 秒、2 分、10 分、30 分、以後 1 時間ごと（±10%）。`Retry-After` は 1 時間まで従う。
-- 24 時間失敗し続けたら `disabled_failing` にし、開発者にメールで知らせる。未送のアカウントは捨てる（受け手はカーソルで取れるので、中身は失われない）。
+- 24 時間失敗し続けたら `disabled_failing` にし、開発者にメールで知らせる。未送のアカウントは捨てる（`hook_sent_seq` を `hook_seq` に揃える。受け手はカーソルで取れるので、中身は失われない）。
 - 送りは egress の経路から。名前の解決の結果が私的なアドレスなら送らない。リダイレクトを追わない。接続 3 秒・全体 10 秒で切る。
 - 最初の送りは変更から p95 30 秒（NFR-012）。
 
@@ -327,13 +329,13 @@ stateDiagram-v2
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
 | `oauth_apps`（RLS の外） | アプリ、開発者のアカウント、種類（フル・アプリのフォルダー）、`redirect_uris`、許したスコープ、秘密のハッシュ、Webhook の URL・状態・秘密（KMS で暗号化）、状態 | `(app_id)` | 7、9 |
-| `oauth_grants`（RLS の外） | アカウント、アプリ、スコープ、`app_folder_ns_id`、作成・取り消しの時刻 | `(account_id, app_id)`、`(app_id, account_id)` | 7 |
+| `oauth_grants`（RLS の外） | アカウント、アプリ、スコープ、`app_folder_ns_id`、作成・取り消しの時刻、Webhook の番号（`hook_seq`・`hook_sent_seq`） | `(account_id, app_id)`、`(app_id, account_id)` | 7、9 |
 | `oauth_tokens`（RLS の外） | トークンのハッシュ、種類（`at`・`rt`）、系列、期限、使った時刻、取り消し | `(token_hash)`、`(grant_family_id)` | 7.1 |
 | `oauth_codes` | コードのハッシュ、PKCE の `code_challenge`、期限 | `(code_hash)` | 7.1 |
 | `team_app_policies`（テナントの表） | アプリごとの許す・止める | `(tenant_id, app_id)` | 7.3 |
 | `namespaces` に足す列 | `app_folder`（boolean）、`app_id` | — | 7.3 |
 | `webhook_deliveries`（RLS の外） | `delivery_id`、アプリ、アカウントの数、試行の数、結果、時刻。30 日で消す | `(app_id, created_at)` | 9.4 |
-| Valkey | レート制限の桶、long-poll と WebSocket の購読、Webhook の未送のアカウントの集合 `wh:pending:<app_id>` | — | 5、6、8、9 |
+| Valkey | レート制限の桶、long-poll と WebSocket の購読 | — | 5、6、8 |
 
 - `oauth_*` の表は名前・パスを持たない。`app_subscriptions` は `oauth_grants` と `oauth_apps` の Webhook の状態から引く（別の表にしない）。
 
@@ -350,7 +352,7 @@ stateDiagram-v2
 - **PROP-API-001（条件のない書き込みがない）**：API の定義のすべての書き込みの呼び出しが、`files/commit` の条件つきの操作に直る（[ADR-0006](../decisions/0006-sync-conflict-model.md) の Confirmation）。
 - **PROP-API-002（カーソル）**：任意の書き込みの列と任意の時点のカーソルで、`continue` を順に当てた結果が全件の取り直しと一致する（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md) の性質を公開 API の形で確かめる）。
 - **PROP-API-003（アプリのフォルダー）**：アプリのフォルダーのトークンで、どの呼び出しも、その名前空間の外の名前・中身・有無を返さない。
-- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列と受け手の失敗の列で、24 時間の中に回復した受け手は、変更のあった各アカウントを少なくとも 1 回受ける。
+- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列（送っている間の変更を含む）、受け手の失敗、`webhook-sender` の停止の列で、24 時間の中に回復した受け手は、変更のあった各アカウントを少なくとも 1 回受ける。
 - **PROP-HOOK-002（署名）**：本文か `t` を 1 ビット変えると、署名の検査が失敗する。
 - **PROP-HOOK-003（漏れなし）**：送る本文に、アカウントの ID 以外の識別（名前、パス、名前空間の ID）が含まれない。認可を取り消したアカウントは、取り消しの 60 秒後から含まれない。
 

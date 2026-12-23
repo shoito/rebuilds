@@ -200,10 +200,10 @@ ADR-0077。大きさと台数は [capacity.md](capacity.md) の 4 節。
 | `prc:{listing_id}` | 料金の写し：泊ごとに解決した料金と料金の要約の材料。約 3.1 KB（ADR-0025） | `availability-cache-writer` | 同上 |
 | `qs:{listing_id}:{ci}:{co}:{guests}:{pricing_version}`、`ss:{search_id}` | 料金の要約の写し、検索の結果の列（10 分） | `search-api` | 計算し直す |
 | `quote:{quote_id}` | 見積もりの写し（15 分。正本は core の `quotes`） | `pricing` | core から読む |
-| `sess:{token_hash}` | セッションの写し（15 分） | `identity` | core の読み出しの写し |
+| `sess:{token_hash}` | セッションの写し（15 分） | `identity` | 作り直す。Valkey が使えない間は core の読み出しの写し |
 | `claim:{listing_id}:{check_in}`、`idem:{guest_id}:{key}` | 熱い日付の先着の印（15 秒）、同じ冪等キーの合流（60 秒） | `booking` | リスティングごとの同時実行の上限 4 で DB へ（[ADR-0036](../decisions/0036-hot-date-admission-and-hold-limits.md)） |
 | `vel:{kind}:{key}` | T&S の速さの数 | `trust-safety`、`booking` | 数え直す（速さの信号が一時に弱まる） |
-| `pmstok:{hash}` | PMS のトークンの写し（60 秒） | `partner-api` | core の読み出しの写し |
+| `pmstok:{hash}` | PMS のトークンの写し（60 秒） | `partner-api` | 同上 |
 | `rl:*` | 速さの上限（API、PMS の `rl:pms:*`、コードの送信） | 各入口 | タスクごとの上限 |
 
 - 鍵の一覧の正本は [data-model/stores.md](data-model/stores.md) の 1 節。

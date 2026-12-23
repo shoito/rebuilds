@@ -35,7 +35,7 @@
 | --- | --- | --- | --- |
 | Aurora PostgreSQL 18（東京の主。大阪は Global Database の二次） | 予定オブジェクト、展開の索引、会議室・予約の区間、変更のログ、outbox、ACL、リマインダーの計画と記録、監査、`auth`・`ops` のスキーマ | 唯一の正本 | バックアップ・PITR・大阪への昇格（[infrastructure.md](infrastructure.md) の 6 節） |
 | Aurora（ディレクトリのクラスタ。S2 から） | `tenant_directory`、`account_directory`、`imip_address_directory` | 正本 | 同上（[ADR-0045](../decisions/0045-stage-up-criteria-tenant-sharding-and-cells.md)） |
-| Valkey（ElastiCache） | 合図の pub/sub、空き時間のキャッシュ、レート制限、書き込みの枠、Webhook の待ち、資格の写し、取り消しの一覧、失敗の数 | 正本ではない | 正しさは保たれる。遅くなるだけ（[data-model/stores.md](data-model/stores.md) の 1 節） |
+| Valkey（ElastiCache） | 合図の pub/sub、空き時間のキャッシュ、レート制限、書き込みの枠、資格の写し、取り消しの一覧、失敗の数 | 正本ではない | 正しさは保たれる。遅くなるだけ（[data-model/stores.md](data-model/stores.md) の 1 節） |
 | S3 | iMIP の生のメール、ICS の取り込み・書き出し・購読の本文、大きな iTIP の本文、保留の招待の本文、Web の資産、tzdata、監査ログの写し | 生のメールと ICS のファイルは正本（期限つき）。他は写し | バージョニングと大阪への複製（資産・tzdata） |
 | SNS・SQS | outbox から Worker へのきっかけ | 正本ではない | outbox と各表から送り直す |
 | AppConfig・CloudFront KeyValueStore | フラグ、`tzdata.active_version`、Web のバージョンの割合 | フラグの正本 | Terraform から作り直す |

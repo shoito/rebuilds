@@ -177,7 +177,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 送信者の認証（E3） | PROP-AUTH-001、PROP-AUTH-002、PROP-AUTH-003、PROP-AUTH-004、PROP-AUTH-005、DT-AUTH-001、DT-AUTH-002 | [sender-authentication.md](architecture/sender-authentication.md) の 15 節 |
 | 送信と評判（E7） | PROP-OUT-001、PROP-OUT-002、PROP-OUT-003、PROP-OUT-004、PROP-OUT-005、PROP-OUT-006、DT-OUT-001、DT-OUT-002、DT-OUT-003、DT-OUT-004 | [outbound-smtp-and-reputation.md](architecture/outbound-smtp-and-reputation.md) の 16 節 |
 | 選別（E6） | PROP-FLT-001、PROP-FLT-002、PROP-FLT-003、PROP-FLT-004、PROP-FLT-005、PROP-FLT-006、PROP-FLT-007、DT-FLT-001、DT-FLT-002 | [spam-and-abuse-filtering.md](architecture/spam-and-abuse-filtering.md) の 19 節 |
-| 添付と URL（E6、E9） | PROP-SCAN-001、PROP-SCAN-002、PROP-SCAN-003、PROP-SCAN-004、PROP-SCAN-005、PROP-SCAN-006、PROP-SCAN-007、DT-SCAN-001 | [attachment-and-url-scanning.md](architecture/attachment-and-url-scanning.md) の 12 節 |
+| 添付と URL（E6、E9） | PROP-SCAN-001、PROP-SCAN-002、PROP-SCAN-003、PROP-SCAN-004、PROP-SCAN-005、PROP-SCAN-006、PROP-SCAN-007、PROP-SCAN-008、DT-SCAN-001 | [attachment-and-url-scanning.md](architecture/attachment-and-url-scanning.md) の 12 節 |
 | 解析と保存（E4） | PROP-MSG-001、PROP-MSG-002、PROP-MSG-008、PROP-MSG-009、PROP-MSG-003、PROP-MSG-004、PROP-MSG-005、PROP-MSG-006、PROP-MSG-007 | [message-parsing-and-storage.md](architecture/message-parsing-and-storage.md) の 13 節 |
 | ラベルとスレッド（E5） | DT-MBX-001、PROP-MBX-001、PROP-MBX-002、PROP-MBX-003、PROP-MBX-004、PROP-THR-001、PROP-THR-002、PROP-THR-003、PROP-THR-004、DT-THR-001 | [mailbox-model-labels-and-threads.md](architecture/mailbox-model-labels-and-threads.md) の 11 節 |
 | 検索（E10） | PROP-SRCH-001、PROP-SRCH-002、PROP-SRCH-003、PROP-SRCH-004、PROP-SRCH-005、PROP-SRCH-006、DT-SRCH-001 | [search.md](architecture/search.md) の 14 節 |

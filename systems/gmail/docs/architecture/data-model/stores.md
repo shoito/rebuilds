@@ -22,7 +22,7 @@
 | `shard:{account_id}` | 文字列 | 10 分 | `accounts.mailbox_shard` の写し（移し替えの通知で消す） | `mailstore`・`jmap-api`・`imap-server` | [ADR-0007](../../decisions/0007-tenancy-accounts-orgs-and-rls.md)（名前はこの文書） |
 | `bcat:{blob_id}` | 文字列（Protobuf） | 10 分 | 目録の行（場所と包んだ鍵。包んだ形のまま） | `mailstore` | [message-parsing-and-storage.md](../message-parsing-and-storage.md) の 7.4 節（名前はこの文書） |
 | `feat:{feature_id}` | 文字列 | 30 日 | 特徴の記録の Parquet のオブジェクトと行の位置 | `inbound-pipeline` → 報告の処理 | [spam-and-abuse-filtering.md](../spam-and-abuse-filtering.md) の 18 節（名前はこの文書） |
-| `aidx:{attachment_hash}`・`uidx:{url_hash}`・`udidx:{url_domain}` | SET（`account_id:message_id`） | 72 時間 | 配った後の手当ての逆引き（専用のクラスタ） | `inbound-pipeline` → 手当ての作業 | [ADR-0027](../../decisions/0027-url-reputation-and-click-time-checks.md) |
+| `aidx:{attachment_hash}`・`uidx:{url_hash}`・`udidx:{url_domain}` | SET（`account_id:message_id`） | 72 時間 | 配った後の手当ての逆引き（専用のクラスタ）。失ったら change log と特徴の記録から作り直す | `inbound-pipeline` → 手当ての作業 | [ADR-0027](../../decisions/0027-url-reputation-and-click-time-checks.md) |
 | `orl:{pool}:{group}`・`ogrp:{pool}:{group}` | HASH | なし | 組の速さ（GCRA）と並行の `c`・`r`、止めの期限 | `mta-out` | [ADR-0019](../../decisions/0019-mta-out-queues-throttling-and-retries.md) |
 | `slim:{account_id}` | HASH（分の桶 1,440） | 24 時間 | 送信の上限の数え | `outbound-gate` | [ADR-0021](../../decisions/0021-sending-limits-and-compromised-account-detection.md) |
 | `sburst:{account_id}` | 文字列（TAT） | 1 時間 | 短い時間の上限（1 分 60、1 時間 300） | `outbound-gate` | 同上 |

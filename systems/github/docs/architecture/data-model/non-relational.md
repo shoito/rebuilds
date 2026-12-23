@@ -60,7 +60,7 @@
 | `diffstats:{network_id}:{merge_base_sha}:{head_sha}:{opts_hash}` | string（圧縮） | 差分のファイルの一覧と行数 | 7 日（追い出しだけ） | PR の画面。本文は S3（3 節） |
 | `mergeability:lock:{network_id}:{base_sha}:{head_sha}` | string | 計算中の Worker | 15 秒 | 同じキーの計算を 1 つにまとめる |
 | `codeowners:{repo_id}:{blob_sha}` | string | 解析した CODEOWNERS | 1 日 | PR の Worker |
-| `aq:{label}:owners` | sorted set | 待ちのある持ち主（Deficit Round Robin の順） | なし | Scheduler。失ったら `workflow_jobs` から作り直す |
+| `aq:{label}:owners` | sorted set | 待ちのある持ち主（Deficit Round Robin の順） | なし | Scheduler。30 秒ごとに `workflow_jobs` の `queued` と比べ、ないものを足す（失ったときも同じ） |
 | `aq:{label}:{owner_id}` | list | 持ち主の `queued` のジョブの ID（FIFO） | なし | Scheduler・Broker |
 | `aq:deficit:{label}` | hash | 持ち主ごとの deficit | なし | Scheduler |
 | `alog:{job_id}` | stream | ライブのログ（直近 10,000 行） | 1 時間 | Log service が `XADD`、画面が SSE で読む（`can()` の後） |

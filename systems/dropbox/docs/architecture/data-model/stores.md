@@ -41,8 +41,8 @@ ER 図は持たない（表ではないため）。表との結び付きは各�
 | 鍵・チャンネル | 種類 | TTL | 中身 | 書く・読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
 | `ns:<ns_id>` | pub/sub | — | `{"s":<seq>}`（「`ns_seq` が S になった」だけ） | Relay → Notify | [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)、[api-and-webhooks.md](../api-and-webhooks.md) の 6 節 |
-| `ns_head:<ns_id>` | 文字列 | 1 日 | 名前空間の最新の `ns_seq`（`list/continue` の速い道） | Relay → `api` | [capacity.md](../capacity.md) の 3.1 節 |
-| `ns_tail:<ns_id>` | リスト | 1 時間（触れるたびに延ばす） | 購読が 1,000 を超える名前空間のジャーナルの末尾（最大 1 万行、`ns_journal` の行の形。名前を含む） | `api` | 同上 |
+| `ns_head:<ns_id>` | 文字列 | 1 日 | 名前空間の最新の `ns_seq`（`list/continue` の速い道）。古いことがあるので、カーソルごとに 10 分に 1 回は DB を読む | Relay → `api` | [capacity.md](../capacity.md) の 3.1 節 |
+| `ns_tail:<ns_id>` | リスト | 1 時間（触れるたびに延ばす） | 購読が 1,000 を超える名前空間のジャーナルの末尾（最大 1 万行、`ns_journal` の行の形。名前を含む）。番号が抜けていれば使わない | `api` | 同上 |
 | `path:<ns_id>:<parent_id>:<name_key_hash>` | 文字列 | 60 秒 | `node_id`（パスの解決の前半 4 段。最後の段は DB で確かめる） | `api` | [metadata-and-journal.md](../metadata-and-journal.md) の 7.3 節（`name_key` はハッシュにして鍵に入れる。この文書） |
 | `acc:<account_id>:<access_version>` | 文字列（MessagePack） | 10 分 | 読める名前空間の集合 `{ns_id → role}` | `packages/access` | [namespaces-and-sharing.md](../namespaces-and-sharing.md) の 5.2 節 |
 | `dlurl:<tenant_id>:<hash>` | 文字列 | 30 分 | ブロックの配信の署名つき URL（期限の残りが 30 分以上なら使い回す） | `api` | [block-storage.md](../block-storage.md) の 7.1 節 |
@@ -54,7 +54,6 @@ ER 図は持たない（表ではないため）。表との結び付きは各�
 | `lbw:<link_id>:<yyyymmdd>` | 数 | 2 日 | リンクの 1 日の帯域（バイト） | `link` → 日次で `link_bandwidth_daily` | 同上 |
 | `pol:<tenant_id>` | 文字列 | 60 秒 | `team_policies` の写し（Link の解決のたびの評価） | `link`・`api` | [shared-links.md](../shared-links.md) の 6 節（名前はこの文書） |
 | `appok:<tenant_id>:<app_id>` | 文字列 | 60 秒 | `team_app_policies` と認可の写し（Webhook の送る前の確かめ） | `webhook-sender` | [ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)（名前はこの文書） |
-| `wh:pending:<app_id>` | 集合 | — | Webhook の未送のアカウントの ID | `webhook-fanout` → `webhook-sender` | [api-and-webhooks.md](../api-and-webhooks.md) の 9 節 |
 | `tok:<token_hash>` | 文字列 | 30 秒 | トークンの検証の結果 `{account_id, device_id?, app_id?, scopes, root_ns?, auth_epoch}` | `auth` → 全サービス | [accounts-and-teams.md](../accounts-and-teams.md) の 5.4 節（名前はこの文書） |
 | `revoked:token:<token_hash>`、`revoked:device:<device_id>`、`revoked:account:<account_id>:<auth_epoch>` | 文字列 | 30 日 | 取り消しの一覧（DB にもある） | `auth` → 全サービス | 同上 |
 | `revoked` | pub/sub | — | `{"k":"token"\|"device"\|"account","id":"…"}`（Notify は 5 秒以内に切る） | `auth` → 全サービス | 同上 |
@@ -128,7 +127,7 @@ Relay を通らないキュー：
 
 | 種類 | 形 | 期限 | 中身 | 決めた場所 |
 | --- | --- | --- | --- | --- |
-| 差分のカーソル | `c1.<base64url(payload)>.<base64url(mac)>` | 最後の利用から 90 日（`issued_at`） | `payload` = zstd(CBOR `{v:1, kid, account_id, scope: "tree"\|"folder", root_ns, folder_node_id?, positions: [[ns_id, seq], …], mount_hash, epoch, issued_at}`)。`mac` = HMAC-SHA256（鍵は `kid` で選ぶ。1 年ごとに入れ替え、古い鍵での確かめを 100 日残す） | [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)（形はこの文書） |
+| 差分のカーソル | `c1.<base64url(payload)>.<base64url(mac)>` | 最後の利用から 90 日（`issued_at`） | `payload` = zstd(CBOR `{v:1, kid, account_id, scope: "tree"\|"folder", root_ns, folder_node_id?, positions: [[ns_id, seq], …], mount_hash, epoch, issued_at, db_read_at}`)。`mac` = HMAC-SHA256（鍵は `kid` で選ぶ。1 年ごとに入れ替え、古い鍵での確かめを 100 日残す） | [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)（形はこの文書） |
 | 木の一覧のページ | `lt1.<base64url>.<mac>` | 24 時間 | `{ns_id, root_node_id?, after_node_id, snapshot_seq, issued_at}` | [ADR-0023](../../decisions/0023-tree-listing-snapshot-and-journal-retention.md)（形はこの文書） |
 | フォルダーの子の一覧のページ | `lc1.<base64url>.<mac>` | 24 時間 | `{ns_id, parent_id, after_name_key, issued_at}` | 同上 |
 | 検索の続き | `sr1.<base64url>.<mac>` | 15 分 | `{search_after, query_hash, account_id, access_version, issued_at}` | [search.md](../search.md) の 5.2 節（形はこの文書） |
