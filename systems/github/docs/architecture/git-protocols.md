@@ -139,7 +139,11 @@ sequenceDiagram
 }
 ```
 
-- `version` はリポジトリごとの通し番号で、Worker は `version` の順に処理する。飛びがあれば待ち、10 秒待っても来なければ Git から ref を読み直して写しを作り直す。
+- `version` はリポジトリごとの通し番号。Event は、遅れることも、二度届くことも、入れ替わることもある（SQS は順序も 1 回だけの配信も約束しない）。
+- DB に写しを持つ Worker（ref の写し、PR）は、Event を「変わった」という合図としてだけ使う。写しのロック（ref の写しはリポジトリごと、PR は PR の行）を取ってから Git の今の ref を読み、その値に合わせる。Git に ref がなければ、写しも消す。Webhook の `push` と Actions の起動は、Event の `before`・`after` をそのまま使う。
+
+> 2026-12-23 の注記：以前は、`version` の順に当て、飛びがあれば 10 秒待ってから Git を読み直すとしていた。読み直した後に、待っていた Event が届いて当たると、消したブランチが写しに戻った（[ADR-0005](../decisions/0005-git-as-source-of-truth.md) の注記）。
+
 - Worker が行うこと：PR の最新のコミットとマージ可能かの再計算（[pull-requests.md](pull-requests.md)）、コード検索の索引（[search.md](search.md)）、Webhook の `push`（[api-and-webhooks.md](api-and-webhooks.md)）、Actions の起動（[actions.md](actions.md)）、バックアップ（[git-storage.md](git-storage.md) の 9 節）、bundle の作り直しの判定（6.3 節）。
 - 1 つの push で大量の ref が動く場合（ミラーの push）も、Event は 1 つにまとめ、`updates` が 1,000 件を超えたら、本体を S3 に置いて参照だけを入れる。
 - post-receive のフックを、利用者が任意に置く仕組みはない（GitHub Enterprise Server の pre-receive のフックに相当するものは MVP の外）。

@@ -37,7 +37,7 @@ PR は「head の ref の変更を、base の ref に取り込む提案」であ
 
 ### 1.2 fork をまたぐ PR
 
-- head のリポジトリは、base と同じ fork のネットワークに属していなければならない。ネットワークはオブジェクトを共有するので（[git-storage.md](git-storage.md)）、head のコミットを base 側へ転送しなくても、ストレージの RPC で差分とマージを計算できる。
+- head のリポジトリは、base と同じ fork のネットワークに属していなければならない。`refs/pull/{number}/head` を書く前に、head のコミットをネットワークの共有の置き場へ移すので（[git-storage.md](git-storage.md) の 7.1 節）、base 側へ複製しなくても、ストレージの RPC で差分とマージを計算できる。fork を消しても、PR のコミットは残る。
 - PR を作れるのは、head のリポジトリを読めて、base のリポジトリを読める人。base に書き込み権限は要らない。
 - head への書き込み（提案の適用、「ブランチの更新」）は、head のリポジトリの書き込み権限が要る。base の保守者は、`maintainer_can_modify` が真のときだけ head に書ける。
 - **非公開の fork からの PR の head は、base を読める人にも見える。** 本家と同じく、PR を作った時点で head のコミットは base の `refs/pull/{number}/head` に写り、base を読める人に公開される。PR の作成画面で明示する。
@@ -59,31 +59,32 @@ stateDiagram-v2
     open --> merged : merge<br/>base に head が含まれた
     open --> closed : close
     closed --> open : reopen（head の ref があり、base に未取り込み）
+    merged --> open : 災害復旧で、マージの前の base に戻った
     merged --> [*]
 ```
 
-- `merged` は終端。`closed` は `reopen` できる。ただし head の ref が消えていたり、base に既に取り込まれていたりすると `reopen` できない。
+- `merged` は終端。例外は、リージョンの障害でマージの後の base を失ったときだけで、復旧の手順が `open` に戻す（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 6）。`closed` は `reopen` できる。ただし head の ref が消えていたり、base に既に取り込まれていたりすると `reopen` できない。
 - **下書き（draft）はマージできない。** CODEOWNERS へのレビューの依頼も、下書きの間は出さない（[About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)）。
-- **base に head が既に含まれたら、`merged` にする。** 利用者が手元でマージして base に push した場合、push の Event の処理で「`head_sha` が base の新しい tip から到達できる」ことを検出し、その push をマージとして記録する。本家も、手元で作ったマージのコミットを保護されたブランチに push したとき、GitHub が作るマージと中身が一致すれば受け付けると書いており、手元のマージを PR のマージとして扱う前提がある（[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)、2026-09-26 に確認）。検出の条件そのものは文書にない（**未検証**。E4 で本家を観測して合わせる）。
+- **base に head が既に含まれたら、`merged` にする。** 利用者が手元でマージして base に push した場合、push の Event の処理で「Git の今の head が base の新しい tip から到達できる」ことを検出し、その push をマージとして記録する。DB の `head_sha` では判定しない。head への push がまだ写っていないと、最後のコミットが base にないのに `merged` になる（2026-12-23 に修正）。本家も、手元で作ったマージのコミットを保護されたブランチに push したとき、GitHub が作るマージと中身が一致すれば受け付けると書いており、手元のマージを PR のマージとして扱う前提がある（[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)、2026-09-26 に確認）。検出の条件そのものは文書にない（**未検証**。E4 で本家を観測して合わせる）。
 
 ## 2. push の後の更新（ADR-0005）
 
-head または base の ref が動くと、ストレージが順序付きの Event（`repo_id`、`ref`、旧 SHA、新 SHA）を outbox に書く。PR の Worker がこれを読み、次を行う。
+head または base の ref が動くと、ストレージが Event（`repo_id`、`ref`、旧 SHA、新 SHA）を outbox に書く。PR の Worker は、これを「ref が動いた」という合図として使い、次を行う。SHA は Event から取らず、PR の行のロックを取ってから Git で読む。
 
 1. その ref を head か base に持つ open の PR を探す（`(head_repo_id, head_ref)` と `(repo_id, base_ref)` の索引）。
 2. head が動いた PR：
-   - `head_sha` と `refs/pull/{number}/head` を更新する。
-   - タイムラインに push を記録する（「N 件のコミットを追加」、force push なら旧と新）。
-   - 古いレビューのコメントの位置を付け直す（4.3 節）。
-   - 古い承認を取り消す（ruleset の設定による。4.5 節）。
-   - 自動マージを止める条件を調べる（9 節）。
-   - `pull_request.synchronize` の Event を出す（11 節）。Actions と Webhook がこれで動く。
-3. head か base が動いた PR：マージ可能かを「計算中」にし、再計算を積む（3.3 節）。
+   - 先に `refs/pull/{number}/head` を更新する。
+   - 次に、1 つのトランザクションで、`head_sha`、タイムラインの記録（「N 件のコミットを追加」、force push なら旧と新）、`pull_request.synchronize` の Event（11 節）を書く。
+   - 残りは、この Event を受けて行う：マージ可能かの再計算（3.3 節）、古いレビューのコメントの位置の付け直し（4.3 節）、古い承認の取り消し（ruleset の設定による。4.5 節）、自動マージの取り消し（9 節）。Actions と Webhook も、この Event で動く。
+3. base が動いた PR：マージ可能かを「計算中」にし、再計算を積む（3.3 節）。
 4. base が動いた PR：base に head が含まれたかを調べる（1.3 節）。
 
-- 処理は `(repo_id, ref)` の順序を守る。同じ PR への更新は、PR の行のロックで直列にする。Event の SHA が DB の `head_sha` と同じなら何もしない（冪等）。
+- Event の順序には頼らない。同じ PR への更新は、PR の行のロックで直列にする。Git で読んだ SHA が DB の `head_sha` と同じなら何もしない（冪等）。
+- PR を作ったときと `reopen` したときも、その Event（`opened`・`reopened`）を受けて、同じ処理を 1 回行う。作成が head を読んでから行を書くまでの間の push は、Event を処理するときに PR の行がなく、見落とすからである。
 - 目標：push の成功から PR の画面に新しいコミットが出るまで p95 3 秒（ADR-0005 の「p95 数秒」を具体化する）。
 - 画面は、DB の写しが古い可能性を前提にする。マージの実行では、必ず Git の ref の現在値で判定する（6.2 節）。
+
+> 2026-12-23 の注記：以前は、Event の SHA を `(repo_id, ref)` の順に当て、`head_sha` と `refs/pull/{number}/head` のどちらを先に書くかを決めていなかった。`head_sha` を書いた後に Worker が止まると、次は「同じ」とみなして何もしない。`refs/pull/{number}/head` は古いまま残り、マージ可能かの再計算や取り消しも抜けた。遅れた Event が当たると、PR が 1 つ前のコミットに戻った。
 
 ## 3. 差分とマージ可能かの計算（ADR-0010）
 
@@ -131,7 +132,7 @@ head または base の ref が動くと、ストレージが順序付きの Eve
 - 計算は、push の Event（2 節）と、PR の画面・API の読み取りの両方から積む。同じキーの計算は、1 つにまとめる（キーごとの排他）。
 - 1 回の計算の上限は 10 秒。超えたら `mergeable: false`、理由「計算できない」とし、画面では手元でのマージを案内する。本家は上限を公開していない（2026-09-26 に docs.github.com を確認。**未検証**。本システムの値とする）。
 - base が頻繁に動くリポジトリ（モノレポ）では、base の push ごとに全 open の PR を計算し直すと重い。次のように抑える。
-  - 画面か API で見られた PR、自動マージが有効な PR、merge queue に入っている PR を優先する。
+  - head が動いた PR（Actions の実行がテストマージを待つ。[actions.md](actions.md) の 3.1 節）、画面か API で見られた PR、自動マージが有効な PR、merge queue に入っている PR を優先する。
   - それ以外は、最後の計算から一定時間（例：5 分）経つまで積まない。見られたときに計算する。
 - `mergeable_state`（`clean`、`blocked`、`behind`、`dirty`、`unstable`、`draft`、`unknown`）は、マージ可能か（Git）と ruleset の評価（5 節）を合わせて、読み取りのときに組み立てる。保存しない。
 
@@ -257,6 +258,9 @@ flowchart TD
 - 本家は、新しい push、「ブランチの更新」、関係する PR が base に入ったことなどで差分が変わると、承認を古いものとして取り消す（[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)）。
 - ここでは、承認の時点の三点の差分の指紋（ファイルごとの blob の組のハッシュ）を承認に持たせ、head か base が動いたら指紋を計算し直し、違えば取り消す。加えて、merge base が変わったら、差分の中身が同じでも取り消す。本家は「merge base が承認の後に新しい変更を持ち込んだら古いものとして取り消し、merge base が変わったら再び承認されるまでマージできない」としている（[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)、2026-09-26 に確認）。以前の案（merge base が動くだけで差分が同じなら取り消さない）は、本家と違い、base から入った変更を承認なしに通しうるので改めた。
 - 取り消しは、タイムラインと監査ログに残し、`pull_request_review.dismissed` の Event を出す。
+- **マージの判定は、取り消しの処理を待たない。** 「古い承認の取り消し」が有効なら、評価の関数（5.3 節）は、指紋と merge base の両方が、いま評価する head と base のものと同じ承認だけを数える。Worker の取り消しは、画面と通知のためのものである。
+
+> 2026-12-23 の注記：以前は、Worker が取り消した後の状態だけを見て数えていた。push の後、`head_sha` が新しくなってから取り消しが終わるまでにマージすると、前のコミットへの承認で、誰も見ていないコミットが入った。
 
 ## 5. CODEOWNERS と ruleset（ADR-0011）
 
@@ -316,7 +320,7 @@ evaluate(repo, ref, operation, actor, context) -> { allowed, violations[], bypas
 
 1. `ref` に一致する `active` と `evaluate` の ruleset を集める（リポジトリと Organization の両方）。
 2. `active` の規則を集約する。数値は最大、真偽は OR、許すマージの方式は積集合、必須のチェックは和集合。
-3. 各規則を評価し、違反を集める。
+3. 各規則を評価し、違反を集める。承認は 4.5 節の条件で数える。
 4. 違反があり、`actor` がいずれの違反した規則の ruleset でもバイパスを持つなら許す。バイパスは ruleset ごとに判定する。ある ruleset のバイパスで、別の ruleset の違反は許さない。
 5. `evaluate` の ruleset の違反は、許否に使わず記録だけする。
 6. バイパスで通ったら、監査ログに残す。
@@ -335,7 +339,7 @@ evaluate(repo, ref, operation, actor, context) -> { allowed, violations[], bypas
 ### 5.4 必須のステータスチェック
 
 - チェックは、コミットの SHA に付く（外部の CI の commit status と、App の check run。[api-and-webhooks.md](api-and-webhooks.md)、[actions.md](actions.md)）。
-- PR の判定では `head_sha` のチェックを見る。merge queue では、グループのコミットの SHA のチェックを見る（8 節）。
+- PR の判定では `head_sha` のチェックを見る。Actions の `pull_request` の実行は、テストマージのコミットで走り、結果を head のコミットに付ける（[actions.md](actions.md) の 3.1 節）。merge queue では、グループのコミットの SHA のチェックを見る（8 節）。
 - 送り手を指定したチェックは、その App が送ったものだけを数える。名前の衝突によるなりすましを防ぐ。
 - 成功とみなす結論は `success`・`neutral`・`skipped`。それ以外、または未報告は未成功。
 - strict（最新の base を必須にする）では、base の tip が head から到達できることを要求する。満たさなければ `mergeable_state: behind` とし、「ブランチの更新」を案内する。本家では、strict で base の更新ごとに CI が要ることを代償としている（[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)）。merge queue はこの代償を減らすための仕組み。
@@ -384,7 +388,7 @@ sequenceDiagram
 
 - 正本は Git の ref の更新（4）。（5）の前に API が落ちても、ref の Event の処理（2 節の 4）が「base に head が含まれた」ことを検出し、（3）の記録と照合して `merged` にする。二重のマージは、（4）の比較交換で起こらない。
 - 利用者の要求には `expected_head_sha` を付けられるようにする（本家の REST API の `sha` 引数に相当）。画面で見た head と違えば失敗させ、見ていないコミットのマージを防ぐ。
-- マージの後、head のブランチの自動削除（リポジトリの設定）を行う。削除も ruleset を通す。
+- マージの後、head のブランチの自動削除（リポジトリの設定）を行う。削除も ruleset を通す。**消すのは、head がマージした `head_sha` のままのときだけにする**（比較交換）。違えば、ブランチを残す（2026-12-23 に修正。以前は確かめずに消し、マージの直後に成功した push を失った）。
 
 ### 6.3 衝突の解決
 
@@ -429,11 +433,11 @@ sequenceDiagram
     W->>G: 作り直す：base の最新＋A＋C
     W->>CI: merge_group（checks_requested）
     CI-->>W: グループ 1 が成功
-    Note over W: push の規則を再評価
+    Note over W: A の head が変わっていないかを確かめ、push の規則を再評価
     W->>G: base をグループ 1 の SHA へ早送り（比較交換）
     Note over W: A が merged
     CI-->>W: 作り直したグループ（A＋C）が成功
-    Note over W: push の規則を再評価
+    Note over W: C の head が変わっていないかを確かめ、push の規則を再評価
     W->>G: base をそのグループの SHA へ早送り（比較交換）
     Note over W: C が merged
     opt base が他の経路で動いていた（バイパスの push など）
@@ -456,9 +460,10 @@ sequenceDiagram
 ### 8.3 取り込み
 
 - グループの一時的なブランチの tip は、キューの設定の方式で作った「取り込んだ後の base の姿」そのものである。チェックが通ったら、base の ref を **その SHA へ早送り（fast-forward）で比較交換** する。作り直さないので、検査した SHA と取り込む SHA が一致する。
+- **取り込む直前に、グループの各 PR の head を Git で読む。** キューに入れたときの `head_sha` と違う PR は外し（理由：head の変更）、その PR を含むグループを作り直す。外さないと、後から push したコミットが base にないまま、PR が `merged` になる。本家の文書には、キューに入っている PR に push したときの振る舞いの記述がない（[Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)、2026-12-23 に確認。**未検証**）。本システムの規則とする。
 - base が他の経路で動いていたら（バイパスの push など）、比較交換が失敗する。キューの全グループを作り直す。
 - 取り込みのたびに、ruleset の push の規則を再評価する（5.3 節）。
-- 状態とタイムライン：`enqueued`、`dequeued`（理由：失敗、手動、衝突、base の変更、タイムアウト）、`merged`。
+- 状態とタイムライン：`enqueued`、`dequeued`（理由：失敗、手動、衝突、base の変更、head の変更、タイムアウト）、`merged`。
 
 ### 8.4 状態の持ち方
 
@@ -475,6 +480,9 @@ sequenceDiagram
   - base のブランチが変わった。
 - 予約した人が権限を失ったときも取り消す（本家の文書に記述がない。2026-09-26 に確認。**未検証**。予約した人としてマージするので、権限のない人のマージを避けるための本システムの規則）。
 - 条件を満たしたかの判定は、チェックの結果、レビュー、push の Event を受けた PR の Worker が行う。判定のたびに 6.2 節の手順を通すので、事前判定が古くても誤ってマージしない。
+- **マージの判定は、予約の取り消しを待たない。** マージする前に、予約した後に head へ push した人が、全員 base の書き込み権限を持つことを、`push_events` で確かめる。1 人でも持たなければ、マージせずに予約を取り消す。
+
+> 2026-12-23 の注記：上の項目を足した。以前は、push の Event の処理が予約を取り消すだけだった。`head_sha` が新しくなってから取り消しが終わるまでにチェックが揃うと、書き込み権限のない人のコミットが、前の予約で入った。
 
 ## 10. 下書き
 

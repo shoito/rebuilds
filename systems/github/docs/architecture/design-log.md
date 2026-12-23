@@ -43,3 +43,33 @@ PM の方針（本家 GitHub に寄せる、既定案）により、次のとお
 - **ネットワークの単位の表**（`network_replicas`、`pull_request_merge_states`、`commit_verifications`、`lfs_objects`）は `repo_id` を持てないので、リポジトリの `can()` を通った後にだけ読むシステムの表として扱う。
 - **足りなかったテーブルを最小の形で定めた**：`accounts`（Better Auth のパスワード）、`ssh_auth_fingerprints`、`owner_redirects`、`enterprises`・`enterprise_memberships`（E10）、`repository_stats`・`repository_topics`・`stars`、`issue_comments`、`notification_threads`・`email_suppressions`・`inbound_email_receipts`、`check_suites`・`check_runs`・`commit_statuses`、`merge_queues`（単一ライターのリース）、`releases`・`release_assets`、`repository_bundles`・`repository_backups`・`network_maintenance`・`lfs_usage`、`actions_policies`・`actions_token_revocations`・`runner_registration_tokens`、`oauth_grants`、`code_index_nodes`、`deletion_records`・`legal_holds`。
 - **保持の既定**：`push_events` は 5 週（バックアップの 35 日を覆う）、`ruleset_evaluations` は 180 日、`pull_request_events` は 90 日、`actions_usage` は 13 か月、`notification_deliveries` は 14 日、`deletion_records` は消去から 60 日。
+
+## 2026-12-23：壊れる順番を探す見直し
+
+芯の約束は「成功を返した push は、どのサーバーが壊れても消えず、ブランチが勝手に前へ戻らない。画面、マージ、チェックも、push したブランチと合っている」である。この約束がどの順番で壊れるかだけを探して、push からマージまでの文書と、復旧の手順を読み直した。見つけた候補は小さなモデルに書き、起こりうる順番を全部試した（リポジトリ共通の [ADR-0012](../../../../docs/decisions/0012-runnable-models-of-core-claims.md)）。読み直しもモデルも AI エージェントによるもので、人のレビューは受けていない。
+
+「2 つ以上の複製に書けてから成功を返す」という中心の手順は正しかった。穴は、その横で動く処理（回収、修復、読み取り、保守、写し、マージ、復旧）が、途中の push や、成功したばかりの push を見ていないところにあった。文書のままだと、約束が壊れる順番が 8 つあった。
+
+| 何が起きるか | 壊れる順番 | 直し方 |
+| --- | --- | --- |
+| リポジトリを、読むことも push することもできなくなる（DOC-205） | push の COMMIT が A に届く → 30 秒が過ぎ、回収が 3 つの複製に聞く（新しいのは A だけ）→ 遅れていた COMMIT が、聞かれた後の B と C に届く → 回収が中止と決める。DB は古い値、`healthy` の B と C は新しい値になる | 回収は、聞く前に、その push を全ての複製で止める。coordinator と回収の、先に書いた方で決める（[git-storage.md](git-storage.md) の 5.2・5.3 節、[ADR-0006](../decisions/0006-ref-update-consensus.md)） |
+| 成功を返した push が、どこにも残らない（DOC-206） | 新しい複製 D を DB と比べ、一致する → push が A と B で確定し（C には届かない）、成功を返す → B を失う → D を `healthy` と書く → ノードの退避が、それを見て A を消す | 修復・作成の途中の複製は push を受けない。`healthy` と書くのは、比べた後に push が入っていないときだけにする。ack は、今も `healthy` の複製の分だけ数える（同 5.2・6.1・6.3 節）。ネットワークを分けるときも同じ（同 7.2 節） |
+| fork を消すと、PR とマージした後のブランチのコミットが消える（DOC-207） | fork に push する → base へ PR を開く → 保守の前に fork を消す | 別のリポジトリの ref から指す前に、objects を共有の置き場へ移す。objects を消す直前に、今の ref を読み直す（同 7.1・8.1・11.1 節、[ADR-0007](../decisions/0007-fork-network-object-sharing.md)） |
+| 成功の直後に、push の前のブランチが返る（DOC-208） | COMMIT が A と C に届き、成功を返す → フロントエンドが、push の前に覚えたチェックサムを B に渡す → まだ古い B が一致し、答える | チェックサムは、要求のたびに DB の writer から読む。届かない間は、3 つの複製がそろったときだけ読ませる（同 4.3 節） |
+| PR と、DB の ref の写しが前に戻る（DOC-209） | Worker が `head_sha` を書いた後に止まる → やり直すと「同じ」なので何もせず、`refs/pull/{number}/head` が古いまま残る。または、消したブランチの作成の Event が、後から届く → 写しに戻る | Event は合図にだけ使い、ロックを取ってから Git の今の ref に合わせる（[pull-requests.md](pull-requests.md) の 2 節、[git-protocols.md](git-protocols.md) の 5.4 節、[ADR-0005](../decisions/0005-git-as-source-of-truth.md)） |
+| マージと重なった push が、ブランチごと消える。または、base に入っていないのに「マージ済み」になる（DOC-210） | マージする → head に push する → 自動削除が、そのブランチを消す。または、キューに入れる → head に push する → 前の head のまま取り込み、PR が `merged` になる | 自動削除は、head がマージした SHA のままのときだけ行う。キューは、取り込む直前に head を読む（[pull-requests.md](pull-requests.md) の 6.2・8.3 節、[ADR-0012](../decisions/0012-merge-queue-with-speculative-groups.md)） |
+| 確かめていないコミットに、前のチェック・承認・自動マージの予約が効く（DOC-211） | push する → 新しい head のテストマージができる前に、`pull_request` の実行が、1 つ前のもので走って成功する。または、push する → 古い承認や予約を取り消す前に、マージする | 実行は、Event が指す head のテストマージを待つ。承認は、今の差分と同じものだけを数える。自動マージの前に、予約の後に push した人の権限を確かめる（[actions.md](actions.md) の 3.1 節、[pull-requests.md](pull-requests.md) の 4.5・9 節） |
+| 大阪に切り替えた後、リポジトリを読めない。失ったマージの PR が「マージ済み」のまま残る（DOC-212） | PR をマージする → Git のバックアップに入る前に、東京が止まる → DB の写しには、マージが残っている → 復元した複製は、どれも DB のチェックサムと一致しない | 復元を、1 回の ref の更新として DB に書く。失ったマージの PR を `open` に戻す（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 6、[ADR-0032](../decisions/0032-disaster-recovery-strategy.md)） |
+
+- **待っても、push が止まったことにはならない。** 30 秒を長くしても、遅れに上限はないので、順番は残る。だから、待ってから聞くのではなく、止めてから聞く。
+- **条件は、外すと壊れるものだけを残した。** git-storage.md の 5.2・5.3・6.1・6.3 節に足した条件は、1 つずつ外して試し、どれも、外すと壊れる順番があった。
+- **2 つの故障が続くと、人の手が要る。** 回収の問い合わせに 1 台が答えず、もう 1 台を失うと、成功を返した push は残るが、`healthy` の複製がなくなり、だれも読めなくなる順番が残る。以前の手順は、ここですぐにバックアップから復元し、その後の push を失わせていた。モデルでは、どの順番でも、成功した push がそろった複製が 1 つは残っていた。先にそれを探す手順にした（[disaster-recovery.md](../runbooks/disaster-recovery.md) の C の 2）。
+- **採らなかった案**：
+  - DB に届かない間、2 つの複製が同じ答えなら読ませる。または、キャッシュした一覧の複製が、みな同じ答えなら読ませる。どちらも、退避や修復と重なると、成功した push を持たない複製だけがそろい、古いブランチを返した。
+  - Event を `version` の順に並べ直してから当てる。待つのをやめた後に届いた Event が、写しを前に戻した。
+- あわせて、文書どうしの食い違いを 2 つ直した。fork を消すときに、すぐに ref を消すか（[git-storage.md](git-storage.md) の 11.1 節）、90 日残すか（[ADR-0030](../decisions/0030-data-retention-and-deletion.md)）。`pull_request` の実行の結果を、テストマージに付けるか（[actions.md](actions.md) の 4.2 節）、head に付けるか（[pull-requests.md](pull-requests.md) の 5.4 節）。どちらも、後の方にそろえた。
+- **直していない穴**：
+  - squash か rebase のマージで、base を動かした後、PR を `merged` にする前に処理が止まると、PR が `open` のまま残る。もう一度マージすると、base に同じ PR のコミットが 2 つできる。
+  - 非公開のネットワークでは、base が動いてテストマージを作り直すと、待っているジョブが、自分の `<BRAND>_SHA` を取得できない。
+
+成功を返した push が残るかのモデルは [lab/model.js](../../lab/model.js) に残し、`npm run check` で動かし続ける。ほかは使い捨てのモデルで確かめた。モデルに入れていないのは、3 つ以上の故障の重なり、1 つのネットワークに多くのリポジトリがあるときに修復が終わるまでの時間、複製が止めた push を覚えておく期間、DB に長く届かないフロントエンド、速さと費用である。

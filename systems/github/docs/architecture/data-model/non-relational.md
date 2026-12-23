@@ -51,7 +51,7 @@
 | --- | --- | --- | --- | --- |
 | `perm:{user_id}:{repo_id}:{epoch}` | string | 実効のロールと、ブロック・方針の結果 | 5 分 | `packages/authz`。`epoch` は `permission_epochs` の世代を連ねた値 |
 | `authz:revocations`（チャネル） | pub/sub | 失効したトークンのハッシュ | — | 失効の API が送り、各タスクのメモリのキャッシュ（30 秒）を消す |
-| `route:{repo_id}` | hash | `network_id`、`healthy` の複製のノード、`checksum`、`version` | 5 秒 | Git フロントエンド・Web・API。ノードの喪失は `route:invalidate` のチャネルで即時に消す |
+| `route:{repo_id}` | hash | `network_id`、`healthy` の複製のノード（チェックサムは入れない。DB の writer から読む） | 5 秒 | Git フロントエンド・Web・API。ノードの喪失は `route:invalidate` のチャネルで即時に消す |
 | `rl:{resource}:{subject}` | string | GCRA の TAT | 割り当ての周期 | レート制限。`resource` は `core`・`graphql`・`search`・`git` など |
 | `rlc:{subject}` | sorted set | 進行中の要求（同時の要求の上限 100） | 60 秒 | レート制限 |
 | `notify:email:{user_id}`、`notify:email:{user_id}:{thread_id}` | string | メールのトークンバケット | 1 時間 | 通知の送信。使えなければ制限なしで送る |

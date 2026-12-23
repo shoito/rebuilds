@@ -140,7 +140,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
   - `(head_repo_id, head_ref) WHERE state = 'open'` — push の Event で head が動いた PR を探す。
   - `(repo_id, base_ref) WHERE state = 'open'` — base が動いた PR を探す。
   - `(repo_id, state, updated_at DESC)` — PR の一覧（`issues` と結ぶ前の絞り込み）。
-- 更新は PR の行のロックで直列にする。Event の SHA が `head_sha` と同じなら何もしない。
+- 更新は PR の行のロックで直列にする。ロックの中で Git の今の head を読み、`head_sha` と同じなら何もしない。違えば、`refs/pull/{number}/head` を動かしてから `head_sha` を書く（[pull-requests.md](../pull-requests.md) の 2 節）。
 
 ### `pull_request_merge_states`
 
@@ -189,6 +189,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 - UK：`(pull_request_id, reviewer_id) WHERE state = 'PENDING'`（下書きは 1 人 1 つ）。
 - CHECK：`state IN (...)`、`(state = 'PENDING') = (submitted_at IS NULL)`、`(state = 'DISMISSED') = (dismissed_by_id IS NOT NULL OR dismissal_reason IS NOT NULL)`。
 - 索引：`(pull_request_id, reviewer_id, submitted_at DESC)` — レビュアーごとの最新の結論。
+- 古い承認の取り消しが有効なら、マージの判定は、`diff_fingerprint` と `merge_base_sha` が今の値と同じ `APPROVED` だけを数える。`DISMISSED` に変わるのを待たない（同 4.5 節）。
 
 ### `review_threads`
 
@@ -283,7 +284,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 | `via` | text | NO | `'api'` | `api`・`web`・`auto_merge`・`merge_queue`・`local_push` |
 | `state` | text | NO | `'started'` | `started`・`succeeded`・`failed` |
 | `merge_commit_sha` | bytea | YES | | |
-| `failure_reason` | text | YES | | `base_moved`・`ruleset`・`conflict` など |
+| `failure_reason` | text | YES | | `base_moved`・`ruleset`・`conflict`、`lost_in_restore`（災害復旧で base がマージの前に戻った）など |
 | `started_at` | timestamptz | NO | now() | |
 | `finished_at` | timestamptz | YES | | |
 
@@ -311,6 +312,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 
 - PK：`pull_request_id`。FK：`pull_request_id` → `pull_requests.issue_id`、`enabled_by_id` → `users.id`。
 - 索引：`(repo_id) WHERE disabled_at IS NULL` — チェック・レビューの結果を受けた判定の対象。
+- マージする前に、`created_at` より後に head へ push した人の権限を、`push_events` で確かめる。`disabled_at` が入るのを待たない（同 9 節）。
 
 ### `pull_request_events`
 
