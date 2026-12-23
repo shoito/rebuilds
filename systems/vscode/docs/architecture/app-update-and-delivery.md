@@ -377,9 +377,9 @@ S2 では、1 つ前のバージョンとの差分を作り、目録に「差分
 - Extended の枝の支えの終わりと、次の枝の始まりの重なり（ADR-0071）。予定の表では、156 が 2027-01-04 まで、160 が 2026 年 12 月からで、重なりは数週間ある（[CEF の枝の表](https://chromiumembedded.github.io/cef/branches_and_building)、2026-12-23）。毎回そうなるかは見続ける。
 - 2 か所の一致が、Windows と macOS の両方で成り立つか（ADR-0072）。
 
-### 未決の問い（intent へ）
+### 決まった問い
 
-- **PM（P12、PM-140）**：S1 で支える CPU。推奨は、macOS の arm64 と Windows の x64 だけ。Intel の Mac と Windows の arm64 を足すと、作る・試す・手で確かめる組が 2 倍になる。P10 の「macOS は最新から 3 つ」は今 27・26・15 で、このうち 26 と 15 は Intel の Mac でも動く（二次の資料。Apple の資料では**未検証**）。
+- **PM（P12、PM-140。2026-12-23 に決定）**：S1 で支える CPU は、macOS の arm64 と Windows の x64 だけ。Intel の Mac と Windows の arm64 を足すと、作る・試す・手で確かめる組が 2 倍になる。P10 の「macOS は最新から 3 つ」は今 27・26・15 で、このうち 26 と 15 は Intel の Mac でも動く（二次の資料。Apple の資料では**未検証**）。
 
 ## 11. quality.md・runbooks・data-model への項目
 

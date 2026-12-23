@@ -356,7 +356,7 @@ interface edits {
 
 ### 未決の問い（intent へ）
 
-新しい PM の問いはない。P6（HTML の画面）、P7（言語）、P8（レジストリ外の導入）の推奨の上で書いた。
+新しい PM の問いはない。P6（HTML の画面）、P7（言語）、P8（レジストリ外の導入）の決定（2026-12-23）の上で書いた。
 
 ## 11. quality.md・runbooks・data-model への項目
 

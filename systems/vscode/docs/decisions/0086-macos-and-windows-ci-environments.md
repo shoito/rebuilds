@@ -34,7 +34,7 @@ date: 2026-12-23
 
 - 機械の仕様は [GitHub の資料](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) による。arm64 の macOS では、入れ子の仮想化が使えない。コンテナの要る試験（レジストリ、Aurora）は Linux で行う。
 - 遅れの計測の 2 台のうち 1 台が関門、もう 1 台が夜ごとと予備である。較正と合否の決め方は [ADR-0081](0081-latency-marks-and-paired-gate.md) が持つ。1 本の PR で約 18 分使う。
-- **Mac は EC2 を使わず、鍵の部屋に置く実機にする。** 東京の EC2 Mac は Intel の `mac1` だけで、Apple のチップの型がない（[リージョンごとの型の一覧](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-regions.html)。2026-12-23 に確認）。S1 で配るのは arm64 で（PM の判断待ち P12）、東京と大阪の外に資源を作らない決まり（[ADR-0084](0084-aws-accounts-and-network.md)）もある。
+- **Mac は EC2 を使わず、鍵の部屋に置く実機にする。** 東京の EC2 Mac は Intel の `mac1` だけで、Apple のチップの型がない（[リージョンごとの型の一覧](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-regions.html)。2026-12-23 に確認）。S1 で配るのは arm64 で（P12。2026-12-23 に PM が決定）、東京と大阪の外に資源を作らない決まり（[ADR-0084](0084-aws-accounts-and-network.md)）もある。
 - **2 か所の独立**：`build-mac`（A）と `verify-mac`（B）は、部屋、管理する人、網、OS を入れる元を分ける。A の側の人は、鍵の部屋に 1 人で入れない。どちらも仕事のたびに OS の利用者を作り直し、毎週 OS を入れ直す。B の機械は `release-build` の役割だけを、短い期限で引き受ける。
 - `sign-mac` は `signing-prod` の役割だけを引き受け、ふだんは電源を切る。使うには 2 人が要る。B とは別の機械にする。依存の多いビルドを、署名の資格の隣で動かさないためである。
 - 東京に Apple のチップの型が出たら、B と署名を EC2 Mac に移すかを見直す。EC2 Mac は、最短 24 時間の確保が要る（[EC2 Mac の資料](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-mac-instances.html)）。

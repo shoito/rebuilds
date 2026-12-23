@@ -221,7 +221,7 @@ E5・E10・E12 も E13 の前に終える（図では省いた）。Epic の番�
 | E13-S7 | 試用、解約、消去（`tenant-lifecycle`） | DT-TEN-3 |
 | E13-S8 | 信号、処置の段、異議（`abuse-signals-and-restrictions`） | DT-ABU-1、PROP-ABU-1 |
 | E13-S9 | 照会の案件、保全、仮の印（`legal-cases-and-holds`） | PROP-ABU-3。取り出しは L9 の後 |
-| E13-S10 | テナントの IdP でのサインイン | P20 で入れると決まったとき |
+| E13-S10 | テナントの IdP でのサインイン | P20 で S1 に入れると決まった（2026-12-23）。IdP の側で止めた人が、サインインできない |
 
 ## エージェントに任せないこと
 

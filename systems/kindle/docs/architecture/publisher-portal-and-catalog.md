@@ -29,7 +29,7 @@
 | 乗っ取りへの待ち（DT-ATO） | [ADR-0073](../decisions/0073-author-account-takeover.md) |
 | カート、決済、消費税の計算、返金 | [Shopify](../../../shopify/docs/architecture/README.md)、[Stripe](../../../stripe/docs/architecture/README.md) の題材 |
 
-売っている作品の検索は、[search-and-dictionary.md](search-and-dictionary.md) がこの領域に任せている。S1 の最小の形を 4.11 節に置く。範囲は PM の判断待ち（P18）。
+売っている作品の検索は、[search-and-dictionary.md](search-and-dictionary.md) がこの領域に任せている。S1 の最小の形を 4.11 節に置く。範囲は 2026-12-23 に PM が決定（P18）。
 
 ## 2. 要件
 

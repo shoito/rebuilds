@@ -21,7 +21,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。3 は PM の判断待ち（[intent.md](../intent.md) の P14）で、包みの種類を足せば後から入る。
+1 を採用する。3 は S1 では持たせない（[intent.md](../intent.md) の P14。2026-12-23 に PM が決定）。包みの種類を足せば後から入る。
 
 ### 鍵の階層
 
@@ -38,7 +38,7 @@ date: 2026-12-23
 導出は HKDF（[RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)）、暗号化は AES-256-GCM（[NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final)）、公開鍵の包みは HPKE（[RFC 9180](https://www.rfc-editor.org/rfc/rfc9180)）を使う。形式は [ADR-0004](0004-ciphertext-format-and-crypto-agility.md)。
 
 - **パスキーでのログイン**は、PRF に対応するブラウザと認証器でだけ AK を開く。対応しないときは、ログインはできるが、開くのに別の手段が要る。PRF は [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/) の 10.1.4 節にある。
-- **SSO でのログイン**は、IdP が鍵を渡さないので、AK を開けない。登録済みの端末での承認で開く。承認は、AK をその場で 1 回だけ渡す形で（[ADR-0021](0021-device-approval-with-qr-and-psk.md)）、サーバーに端末ごとの包みは残さない。SSO を MVP に入れるかは PM の判断待ち（P6）で、ここでは鍵の形だけを決める。
+- **SSO でのログイン**は、IdP が鍵を渡さないので、AK を開けない。登録済みの端末での承認で開く。承認は、AK をその場で 1 回だけ渡す形で（[ADR-0021](0021-device-approval-with-qr-and-psk.md)）、サーバーに端末ごとの包みは残さない。SSO は MVP に入れず（P6。2026-12-23 に PM が決定）、ここでは鍵の形だけを決める。
 - マスターパスワードを変えても、AK と項目は変わらない。AK を替える操作（侵害の疑い）は別に持ち、全部の包みを作り直す。
 
 ### サーバーが知ること

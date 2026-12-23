@@ -211,7 +211,7 @@
       <li data-frag><strong>道で要る拡張の希望は、コードでなく表で受けます。</strong>閉じ括弧の組や字下げの規則は、データとして先に読み込んでおきます。</li>
       <li data-frag><strong>約束を機械で見張ります。</strong>無限ループなどを仕込んだ「毒の拡張」を入れ、99% の打鍵が収まる時間（<a class="t" href="#g-p95">p99</a>）の悪化が 1ms 以内であることを、毎晩確かめる計画です。</li>
     </ul>
-    <p>代わりに、失うものがあります。色や波線は少し遅れて出ます。そして、キーの意味を丸ごと変える Vim のような操作は、拡張では作れません。エディタ自身の機能として作るかは、PM の判断待ちです（P2）。</p>
+    <p>代わりに、失うものがあります。色や波線は少し遅れて出ます。そして、キーの意味を丸ごと変える Vim のような操作は、拡張では作れません。エディタ自身の機能としても、S1 では作りません（P2）。</p>
     <div class="quiz" data-answer="2">
       <p class="q">入れている 20 個の拡張のうち、1 つが無限ループに入りました。そのまま文字を打ち続けると、どうなるか。</p>
       <div class="opts">
@@ -569,7 +569,7 @@
       <tr><td>38 秒</td><td><code>npm test</code> を頼む。利用者は「この会話の間」で許す</td></tr>
     </table>
     <p>もし利用者が 9 秒の行を読まずに許しても、2 枚目の壁があります。コマンドは<a class="t" href="#g-sandbox">砂場</a>（sandbox）の中で動き、初めは通信がなく、<code>.env</code> も読めません。だから外へは何も出ません。</p>
-    <p>毎回たずねると、人は疲れて読まなくなります。設計もこれを残る危険として認めています。砂場の中なら毎回たずねなくてよいかは PM の判断待ちです（P5）。砂場が macOS と Windows で狙いどおり働くかも、<code>agent-sandbox-poc</code> で確かめるまで分かりません。</p>
+    <p>毎回たずねると、人は疲れて読まなくなります。設計もこれを残る危険として認めています。それでも S1 では、砂場の中でも毎回たずねます。確認の疲れを測ってから見直します（P5）。砂場が macOS と Windows で狙いどおり働くかも、<code>agent-sandbox-poc</code> で確かめるまで分かりません。</p>
     <div class="quiz" data-answer="1">
       <p class="q"><code>npm test</code> を「この会話の間」許しました。次に AI が <code>npm test &amp;&amp; node clean.js</code> を頼んだら、どうなるか。</p>
       <div class="opts">
@@ -635,7 +635,7 @@
     <div class="cards">
       <div class="card"><h3>PM</h3><ul>
         <li>中心の約束のために、できなくなることを先に書きます。Vim のような拡張を作れないことを P2 として残しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/intent.md">intent.md</a>）</li>
-        <li>計測は同意した人だけ、を推奨にし、その代わりに少ない台数で分からないことを受け入れます（P3。<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0013-telemetry-and-privacy.md">ADR-0013</a>）</li>
+        <li>計測は同意した人だけにし、その代わりに少ない台数で分からないことを受け入れます（P3。<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0013-telemetry-and-privacy.md">ADR-0013</a>）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
         <li>「待たない」を心がけにせず、道の上の <code>async</code>・ロック・入出力を lint で禁じます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0003-keystroke-path-and-latency-budget.md">ADR-0003</a>）</li>

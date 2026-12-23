@@ -751,16 +751,16 @@
 | PM-066 | Netskope | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013）（P30） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-067 | Netskope | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか（P31） | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-068 | Netskope | SCIM で取り込まない管理者（委託先など）を持つか。持つなら管理者の連絡先を `users` の外に置くことになり、[security.md](../systems/netskope/docs/architecture/security.md) の 10 節（個人のデータは `users` だけ）と合わない | 持たない（管理者はテナントの IdP の社員で SCIM で取り込む。データモデルは `tenant_admins.user_ref` を NOT NULL にした） | [data-model.md](../systems/netskope/docs/architecture/data-model.md) の 9 節、[tenants-and-admins.md](../systems/netskope/docs/architecture/data-model/tenants-and-admins.md) の 2.3 節 | 待ち |
-| PM-069 | VS Code | Linux のデスクトップ版を S1 に入れるか（P1） | 入れない。実行の側だけ CI で動かし、S2 の始めに決める | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-070 | VS Code | Vim のような操作の体系を核の機能として作るか（拡張では作れない）（P2） | S1 では作らず、できないことを明記する。試しの利用者の声で S2 に入れる | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-071 | VS Code | 計測を、同意した人だけにするか、既定で送るか（P3） | 同意した人だけ | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-072 | VS Code | AI の提供者を、利用者の契約だけにするか、本システムが中継して売るか（P4） | 利用者の契約だけ | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-073 | VS Code | AI のコマンドを、砂場の中なら毎回たずねずに動かしてよいか（P5） | S1 は毎回たずねる。`agent-sandbox-poc` と確認の疲れの計測の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-074 | VS Code | 拡張が HTML で描く画面を S1 に入れるか（P6） | 入れない。宣言の部品だけで始める | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-075 | VS Code | 公式に支える拡張の言語（P7） | Rust と TypeScript。TypeScript は `ext-runtime-poc` の結果で確定する | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-076 | VS Code | レジストリを通さない拡張の導入を許すか（P8） | 開発者の設定でだけ許し、印を出し続ける | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-069 | VS Code | Linux のデスクトップ版を S1 に入れるか（P1） | 入れない。実行の側だけ CI で動かし、S2 の始めに決める | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-070 | VS Code | Vim のような操作の体系を核の機能として作るか（拡張では作れない）（P2） | S1 では作らず、できないことを明記する。試しの利用者の声で S2 に入れる | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-071 | VS Code | 計測を、同意した人だけにするか、既定で送るか（P3） | 同意した人だけ | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-072 | VS Code | AI の提供者を、利用者の契約だけにするか、本システムが中継して売るか（P4） | 利用者の契約だけ | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-073 | VS Code | AI のコマンドを、砂場の中なら毎回たずねずに動かしてよいか（P5） | S1 は毎回たずねる。`agent-sandbox-poc` と確認の疲れの計測の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-074 | VS Code | 拡張が HTML で描く画面を S1 に入れるか（P6） | 入れない。宣言の部品だけで始める | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-075 | VS Code | 公式に支える拡張の言語（P7） | Rust と TypeScript。TypeScript は `ext-runtime-poc` の結果で確定する | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-076 | VS Code | レジストリを通さない拡張の導入を許すか（P8） | 開発者の設定でだけ許し、印を出し続ける | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-077 | VS Code | 誰から、何の代金を取るか（無料、組織の管理の機能、拡張の販売）（P9） | 決めていない。S1 は無料で、拡張の販売は扱わない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-078 | VS Code | 支える OS の古さ（P10） | macOS は最新から 3 つ、Windows は 11 だけ。CEF が支える範囲を超えない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-078 | VS Code | 支える OS の古さ（P10） | macOS は最新から 3 つ、Windows は 11 だけ。CEF が支える範囲を超えない | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-079 | App Store | 製品の名前とドメイン（P1） | 設計では `<brand>` のまま進める | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-080 | App Store | 危険の低い更新を、人を通さず自動で承認するか（P2） | 承認する。ただし影の評価を 3 か月通してから。しないと審査員が 104 人から 約 163 人に増える（約 59 人、月 約 4,700 万円。想定）。本家の欧州向けの報告は、すべての更新を人が見ると書くので、そこから外れる点になる | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-081 | App Store | 審査の時間の目標を、開発者への約束にするか（P3） | 目標として公開し、約束（補償）にはしない。自動の承認と、人が見た分を分けて公開する | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
@@ -774,40 +774,40 @@
 | PM-089 | App Store | A4〜A6 を承認する責任者の当番（夜間・休日）の人数と費用（P11） | T&S とセキュリティの 2 系統、各 4 人の輪番。同じ人が同時に持てない役割の組（[security-and-operations.md](../systems/app-store/docs/architecture/security-and-operations.md) の 4.3 節）を満たす人数にする | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-090 | App Store | 開発者の登録の料金（P12） | 取る。使い捨ての登録を減らす。学生と非営利は免除 | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-091 | Browser Run | 始めの価格。S1 の費用は 1 時間 約 0.18〜0.25 USD で、本家の公開の価格 0.09 USD を上回る（P1） | 日本の置き場所・許可の一覧・操作の記録を価値にし、0.25 USD 以上で始める。S2 で下げる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-092 | Browser Run | 寿命の上限 6 時間を受け入れるか（P2） | 受け入れる。長い仕事は、続きを作り直す手順を示す | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-092 | Browser Run | 寿命の上限 6 時間を受け入れるか（P2） | 受け入れる。長い仕事は、続きを作り直す手順を示す | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-093 | Browser Run | 無料の枠を作るか（P3） | 作らない。支払いの手段を確かめた 14 日の試用にする（悪用を減らす） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-094 | Browser Run | サインインなしのライブビューのリンク（P4） | 既定で無効。管理者が有効にできる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-095 | Browser Run | 引き渡しの既定を「見えない」にするか（P5） | する | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-094 | Browser Run | サインインなしのライブビューのリンク（P4） | 既定で無効。管理者が有効にできる | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-095 | Browser Run | 引き渡しの既定を「見えない」にするか（P5） | する | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-096 | Browser Run | 保持：操作の記録 90 日（上限 1 年）、画面の記録 30 日、クロールの結果 14 日（P6） | この値で始める（L5・L9 の後に確定） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-097 | Browser Run | robots.txt を、セッションと 1 回だけの操作に当てるか（P7） | 当てない。ただし、1 つの送り先への速さの上限は当てる（L3 の後に確定） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-098 | Browser Run | クロールの間隔 1 秒と、1 つのホストの 1 日 1 万ページ（全テナントの合計）（P8） | この値で始める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-099 | Browser Run | 普通のセッションにも、名乗りの署名を付け、外せなくするか（P9） | 付ける。外せなくする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-100 | Browser Run | 許可の一覧の既定：MCP と秘密では必須、ほかは「公開のサイトは全部よい」（P10） | この線で始める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-101 | Browser Run | ダウンロードの既定（P11） | 無効。セッションごとに有効にする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-098 | Browser Run | クロールの間隔 1 秒と、1 つのホストの 1 日 1 万ページ（全テナントの合計）（P8） | この値で始める | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-099 | Browser Run | 普通のセッションにも、名乗りの署名を付け、外せなくするか（P9） | 付ける。外せなくする | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-100 | Browser Run | 許可の一覧の既定：MCP と秘密では必須、ほかは「公開のサイトは全部よい」（P10） | この線で始める | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-101 | Browser Run | ダウンロードの既定（P11） | 無効。セッションごとに有効にする | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-102 | Browser Run | 使ってはいけない用途の一覧（大量のアカウントの作成、買い占め、投票、個人の追跡など）（P12） | 一覧を作り、規約に入れる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-103 | Browser Run | 大阪に、ブラウザのホストを持つか（東京の停止のとき）（P13） | S1 は持たない。台帳の写しだけを置き、貸し出しの再開は 24 時間を目安にする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-103 | Browser Run | 大阪に、ブラウザのホストを持つか（東京の停止のとき）（P13） | S1 は持たない。台帳の写しだけを置き、貸し出しの再開は 24 時間を目安にする | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-104 | Browser Run | 構造化の抽出のモデル：本システムが選ぶか、テナントが選ぶか（P14） | 既定は日本の地域で動くモデル。テナントが自分の鍵で替えられる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-105 | Browser Run | 1 回だけの操作の結果の写し（本家は既定 5 秒）（P15） | 既定は写さない。有効にしてもテナントの中だけ | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-106 | Browser Run | テナントの同時の数の既定（P16） | 50。申請で上げる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-107 | Browser Run | S1 の本番の前に、外部のペンテストの合格を条件にするか（P17） | する（VM の root からの攻めを含める） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-105 | Browser Run | 1 回だけの操作の結果の写し（本家は既定 5 秒）（P15） | 既定は写さない。有効にしてもテナントの中だけ | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-106 | Browser Run | テナントの同時の数の既定（P16） | 50。申請で上げる | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-107 | Browser Run | S1 の本番の前に、外部のペンテストの合格を条件にするか（P17） | する（VM の root からの攻めを含める） | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-108 | Browser Run | 人の返事を待つ間のブラウザ時間に課金するか（P18） | する。待つ期限と、かかる額を画面に出す | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-109 | Bitwarden | 組織の回復で、個人の保管庫を対象から外すか（本家は利用者の鍵を戻せる）（P1） | 外す。仕事用のコレクションを分ける。抜けた人の仕事用は、2 人の承認と本人への知らせで、名指しの 1 人に渡せるようにする。渡すまで、期限で勝手に消さない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-110 | Bitwarden | 一般のメンバーの指紋の照合を必須にするか（P2） | 管理者と回復の鍵は必須、一般は勧めて「未確認」を表示。未確認が 20% を超えた組織には、警告を出し続ける | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-111 | Bitwarden | ページの中に候補を出す画面を S1 で入れないか（P3） | 入れない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-112 | Bitwarden | Web のクライアントでの解錠を、既定で許すか（P4） | 個人は許して説明する。組織は管理者が止められる | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-113 | Bitwarden | 回復コードの作成を飛ばせるか（P5） | 飛ばせるが、戻せないことへの同意を求める | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-114 | Bitwarden | 組織の SSO と SCIM を MVP に入れるか（依頼の MVP の一覧にない）（P6） | 入れない。鍵の形だけ用意する | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-115 | Bitwarden | 自動の施錠の既定と上限（P7） | 拡張 15 分・上限 4 時間、スマートフォン 1 分・上限 15 分 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-116 | Bitwarden | マスターパスワードの最小の長さ（P8） | 15 文字。組み合わせの規則なし | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-117 | Bitwarden | 漏えいの照合を既定で入れるか（P9） | 切り。初めて使う時に説明して選ぶ | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-110 | Bitwarden | 一般のメンバーの指紋の照合を必須にするか（P2） | 管理者と回復の鍵は必須、一般は勧めて「未確認」を表示。未確認が 20% を超えた組織には、警告を出し続ける | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-111 | Bitwarden | ページの中に候補を出す画面を S1 で入れないか（P3） | 入れない | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-112 | Bitwarden | Web のクライアントでの解錠を、既定で許すか（P4） | 個人は許して説明する。組織は管理者が止められる | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-113 | Bitwarden | 回復コードの作成を飛ばせるか（P5） | 飛ばせるが、戻せないことへの同意を求める | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-114 | Bitwarden | 組織の SSO と SCIM を MVP に入れるか（依頼の MVP の一覧にない）（P6） | 入れない。鍵の形だけ用意する | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-115 | Bitwarden | 自動の施錠の既定と上限（P7） | 拡張 15 分・上限 4 時間、スマートフォン 1 分・上限 15 分 | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-116 | Bitwarden | マスターパスワードの最小の長さ（P8） | 15 文字。組み合わせの規則なし | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-117 | Bitwarden | 漏えいの照合を既定で入れるか（P9） | 切り。初めて使う時に説明して選ぶ | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-118 | Bitwarden | 監査の保持の期間（P10） | 既定 1 年、最長 7 年。量の見込みは 90 日で約 41 GB、1 年で約 164 GB（1 人 1 日 30 件の仮定）。90 日より古いものは S3 に置く | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-119 | Bitwarden | プランと価格、無料の範囲（P11） | 個人の無料は端末の数を絞らない。共有と監査を有料に。個人・家族の有料のプランは S1 で売らない。守りと組織の回復は分けて売らない（有料のプランに含める） | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-120 | Bitwarden | サイトの TOTP の種を、パスワードと同じ保管庫に入れてよいか（P12） | 許す。2 つの要素が 1 か所になることを説明する | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-121 | Bitwarden | ファイルの添付を S1 に入れるか（P13） | 入れない。1 項目 64 KiB まで | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-122 | Bitwarden | マスターパスワードに加える第 2 の秘密を持たせるか（P14） | S1 は持たせず、強さの条件とパスキーで補う。S2 で選べる形を検討 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-123 | Bitwarden | 対応する OS とブラウザの下限（P15） | iOS 17、Android 14（自動入力だけなら下げる余地あり）、主なブラウザの直近 2 つ | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-121 | Bitwarden | ファイルの添付を S1 に入れるか（P13） | 入れない。1 項目 64 KiB まで | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-122 | Bitwarden | マスターパスワードに加える第 2 の秘密を持たせるか（P14） | S1 は持たせず、強さの条件とパスキーで補う。S2 で選べる形を検討 | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-123 | Bitwarden | 対応する OS とブラウザの下限（P15） | iOS 17、Android 14（自動入力だけなら下げる余地あり）、主なブラウザの直近 2 つ | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-124 | Bitwarden | クライアントのソースを公開するか（P16） | 公開を推す。再現できるビルドを外から確かめるのに要る。公開しないと、公開の記録に書いたコミットも外から確かめられない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-125 | Kindle | 1 アカウントに登録できる端末の数（P1） | 10 台。外す操作は 30 日に 5 台まで。本ごとの上限は設けない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-125 | Kindle | 1 アカウントに登録できる端末の数（P1） | 10 台。外す操作は 30 日に 5 台まで。本ごとの上限は設けない | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-126 | Kindle | 改訂の届け方の既定（P2） | 訂正は自動、変更は読者が選ぶ。買った時の内容も選べる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-127 | Kindle | 読み放題の分け方（会員ごとか、全体の基金か）と分配率。読まなかった会員の分の配り方（P3） | 会員ごと。分配率は 50% を仮に置き、`payout-sim-poc` の後に決める。読まなかった会員の分は、読んだ会員に同じ額ずつ足し、会費を超えさせない。量で分けると、機械でめくる 1 会員が会費の 8 倍を動かせる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-128 | Kindle | 漫画と文字の本の、量の係数。前付けと後付け（目次、奥付、広告）を量に入れるか（P4） | 固定レイアウト 0.5 を仮に置き、分野ごとの取り分を見て決める。前付けと後付けは数えない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
@@ -816,37 +816,37 @@
 | PM-131 | Kindle | S1 で成人向けの本を扱うか（P7） | 扱わない（L13 の結論の後に見直す） | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-132 | Kindle | サービスが終わるときに、読者へ何を約束するか（P8） | 終わりの知らせから 12 か月の再ダウンロードと、期限のないライセンス | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-133 | Kindle | 権利の理由で利用を止めたときの返金（P9） | 購入からの期間によらず全額。決済の側へ頼むのは、誤りを戻せるように、止めてから 72 時間の後 | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-134 | Kindle | ブラウザで読む機能を S1 に入れるか（P10） | 入れない。ブラウザは購入と投稿だけ | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-135 | Kindle | S1 で受ける電子ペーパーの端末（P11） | Android の系統で、鍵の保管と描き直しの種類を確かめられた 2 機種 | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-134 | Kindle | ブラウザで読む機能を S1 に入れるか（P10） | 入れない。ブラウザは購入と投稿だけ | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-135 | Kindle | S1 で受ける電子ペーパーの端末（P11） | Android の系統で、鍵の保管と描き直しの種類を確かめられた 2 機種 | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-136 | Kindle | 試し読みの量（P12） | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-137 | Kindle | 原価の目標 0.06 USD が妥当か（見込みは約 0.047 USD。漫画を読む量が 1.5 倍なら約 0.057 USD）（P13） | `delivery-cost-poc` の後に見直す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-138 | Kindle | 読み放題に入れる本に、ほかの店で売らないことを求めるか（P14） | 求めない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-139 | VS Code | 拡張の頁に、利用者の評価と感想を載せるか（P11） | S1 では載せない。導入の数と通報だけにする | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-140 | VS Code | S1 で支える CPU（P12） | macOS は arm64、Windows は x64 だけ。Intel の Mac を外すことを明記する | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
-| PM-141 | VS Code | AI エージェントの外の道具の接続（MCP）を S1 に入れるか（P13） | 入れない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-139 | VS Code | 拡張の頁に、利用者の評価と感想を載せるか（P11） | S1 では載せない。導入の数と通報だけにする | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-140 | VS Code | S1 で支える CPU（P12） | macOS は arm64、Windows は x64 だけ。Intel の Mac を外すことを明記する | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-141 | VS Code | AI エージェントの外の道具の接続（MCP）を S1 に入れるか（P13） | 入れない | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-142 | VS Code | アプリの開発の倉庫を公開にするか（P14） | 推奨なし。S1 は非公開で始め、CI の月 約 3,300 USD を見込む。L4・L6 の結論の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-143 | App Store | L3・L13 の結論が遅れたとき、国内の開発者だけの有料の販売で先に公開するか（P13） | する。国外の開発者は無料のアプリだけにする。品ぞろえは減る | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-144 | App Store | 公的機関の求めを受ける、法務の夜間・休日の連絡先を置くか（P14） | 置く。2 人の輪番。P11 の当番と合わせて決める | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-145 | Browser Run | MCP の接続で、秘密の差し込みに毎回の承認を求めるのを既定にするか（P19。セキュリティと決める） | 既定は求めない（`auto`）。登録の画面で `approve` を選べる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-146 | Browser Run | テナントの IdP でのサインイン（SSO）の必須化を、S1 に入れるか（P20） | 入れる。SCIM は S2 | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-146 | Browser Run | テナントの IdP でのサインイン（SSO）の必須化を、S1 に入れるか（P20） | 入れる。SCIM は S2 | [intent.md](../systems/browser-run/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-147 | Browser Run | 契約した同時の数に値を付けるか（P21。P1 と一緒に決める） | 既定の 50 は含め、増やす分だけ月額にする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-148 | Browser Run | MVP の請求書と支払いを、何で行うか（P22） | 外の請求の製品をアダプターの後ろで使い、本システムは請求の行までを作る | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-149 | Browser Run | 構造化の抽出のモデルの費用を、ブラウザ時間の価格に含めるか（P23。P1・P14 と一緒に決める） | 含めず、使った量で別に請求する | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-150 | Bitwarden | 2 段階のログインを設定しない人に、新しい端末のメールの確認を外す設定を認めるか（本家は認める）（P17） | 認めない。使い回したパスワード 1 つで入られる | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-151 | Bitwarden | マスターパスワードは分かるが、2 つ目の要素・回復コード・開ける端末を全部失った人を、メールと 72 時間の待ちで通すか（P18） | 通さない。2 段階のログインの設定の時に、回復コードの確かめを求める | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-150 | Bitwarden | 2 段階のログインを設定しない人に、新しい端末のメールの確認を外す設定を認めるか（本家は認める）（P17） | 認めない。使い回したパスワード 1 つで入られる | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-151 | Bitwarden | マスターパスワードは分かるが、2 つ目の要素・回復コード・開ける端末を全部失った人を、メールと 72 時間の待ちで通すか（P18） | 通さない。2 段階のログインの設定の時に、回復コードの確かめを求める | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-152 | Bitwarden | 作り直しの後に、前の保管庫を封じて 90 日残すことを、規約と画面に書くか（P19） | 書く。早く消せることも書く | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-153 | Bitwarden | 組織の書き出しの禁止を、個人の保管庫に効かせないか（本家は個人にも効く）（P20） | 効かせない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-154 | Bitwarden | 監査を外のシステム（SIEM）が取りに来る API を S1 に入れるか（P21） | 入れない。ファイルの書き出しで始める | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-153 | Bitwarden | 組織の書き出しの禁止を、個人の保管庫に効かせないか（本家は個人にも効く）（P20） | 効かせない | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-154 | Bitwarden | 監査を外のシステム（SIEM）が取りに来る API を S1 に入れるか（P21） | 入れない。ファイルの書き出しで始める | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-155 | Bitwarden | 平文の書き出しを S1 で出すか（P22） | 警告つきで出す。出さないと、ほかの製品へ移れない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-156 | Bitwarden | PC で、預かったパスキーを使うたびに本人の確かめを求め続けるか（P23） | S1 は求め続け、使うのをやめた割合を見る。確かめたと偽る案は採らない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
-| PM-157 | Bitwarden | iOS のキーボードの上に、利用者名の候補を出すか（P24） | S1 では出さない。サイトと利用者名の一覧が、保管庫の外に残る | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-156 | Bitwarden | PC で、預かったパスキーを使うたびに本人の確かめを求め続けるか（P23） | S1 は求め続け、使うのをやめた割合を見る。確かめたと偽る案は採らない | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-157 | Bitwarden | iOS のキーボードの上に、利用者名の候補を出すか（P24） | S1 では出さない。サイトと利用者名の一覧が、保管庫の外に残る | [intent.md](../systems/bitwarden/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-158 | Bitwarden | 払わない組織の共有の項目を、いつ消すか（P25） | 180 日と 3 回の知らせの後 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-159 | Bitwarden | 運用に最低 7 人を置けるか（P26） | 置く。足りなければ公開を遅らせる。兼ねると、1 人の乗っ取りで DB と種の両方が漏れる | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-160 | Bitwarden | アカウントの削除に、取り消せる待ちを置くか。置かないと、2 つ目の要素まで奪った者がすぐに消せる | 置かない（求めにすぐ応じる）。置くなら、封じた保管庫を早く消す時と同じ 72 時間 | [ADR-0073](../systems/bitwarden/docs/decisions/0073-deletion-order-and-precedence.md) | 待ち |
 | PM-161 | Kindle | 売れた本の、作者の取り分の率（P15） | 税抜きの 70% の 1 つだけにし、配信の費用を引かない。出版社とは契約で別の率を持てる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-162 | Kindle | 無料の体験で読まれた分と、返金された会費の分を、本システムが負担するか（P16） | 負担する。体験は 1 人 1 か月 445 円まで、返金は会費の 1% を目安に見張る | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-163 | Kindle | 「保護なし」の本を、買った人がファイル（EPUB 3）で受け取れる機能を S1 に入れるか（P17） | 入れる。S1 では、EPUB 3 で入稿したリフローの本だけ | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-164 | Kindle | 売り場の検索と並びを、S1 でどこまで作るか（P18） | 題・著者・ISBN の検索と新しい順だけ。売れた順とおすすめは作らない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-164 | Kindle | 売り場の検索と並びを、S1 でどこまで作るか（P18） | 題・著者・ISBN の検索と新しい順だけ。売れた順とおすすめは作らない | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-165 | Kindle | AI で作った中身の申告を、読者に見せるか（P19） | S1 は集めるだけにし、見せない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-166 | Kindle | S1 で、国語辞典のデータを契約して入れるか（P20） | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-167 | Kindle | 電子ペーパーのめくりの目標（K1、NFR-001）を、描き直しの種類で分けるか（P21） | 分ける。`page` は p95 450 ms、`full` は p95 900 ms。QA の確認も要る | [intent.md](../systems/kindle/docs/intent.md) | 待ち |

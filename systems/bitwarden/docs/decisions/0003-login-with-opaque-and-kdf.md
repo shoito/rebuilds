@@ -39,7 +39,7 @@ KDF：
 - **順序**：OPAQUE → 2 段階のログイン → 包んだ AK を返す。2 段階のログインは、サーバーが包みを渡すかを決めるもので、暗号の守りには数えない。方式と回復コードの扱いは Auth0 の題材を引き継ぐ（[ADR-0021](../../../auth0/docs/decisions/0021-authenticator-model-and-assurance-levels.md)、[ADR-0023](../../../auth0/docs/decisions/0023-otp-and-recovery-codes.md)）。
 - **推測の制限**：試行の数え方は [Auth0 の ADR-0024](../../../auth0/docs/decisions/0024-attack-protection-counters-and-enforcement.md) の形。存在しないアカウントには、RFC 9807 の 6.3.2.2 節の偽の応答を返す。
 - **オフラインの解錠**：OPAQUE はサーバーが要る。オフラインでは、端末にだけ置く包み（`local_wrap`：端末ごとの乱数を塩にした Argon2id）で開く（[ADR-0010](0010-unlocked-state-and-lock.md)）。
-- **マスターパスワードの条件**：15 文字以上、組み合わせの規則は課さず、漏えいの一覧と照らす。15 文字は、単独で使うパスワードへの NIST SP 800-63B-4 の要求と同じ値である（[SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)）。値は PM の判断待ち（P8）。
+- **マスターパスワードの条件**：15 文字以上、組み合わせの規則は課さず、漏えいの一覧と照らす。15 文字は、単独で使うパスワードへの NIST SP 800-63B-4 の要求と同じ値である（[SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)）。値は 2026-12-23 に PM が決定（P8）。
 
 ### 強さを替えるとき
 

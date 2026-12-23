@@ -262,7 +262,7 @@
     <p>いくつ並べればよいかは、かけ算で出ます。S1 の最も忙しい時に、1 秒に 72 件の貸し出しがあるとします。1 つを補うのに 2 秒かかるなら、その間に来るのは次の数です。</p>
     <div class="callout key"><p>72 件/秒 × 2 秒 ＝ 144。余りを見て <strong>約 150</strong>。15 台の機械に、10 ずつ並べます。</p></div>
     <p>目標は、頼んでから使えるまで、95% を 1 秒以内です。手元の計算の模型では、2 秒で補えれば 95% が 0.45 秒以内の待ちで済みます。3 秒かかると 1.74 秒に延び、目標を外します。本当の補う時間は、<code>warm-start-poc</code> で測るまで分かりません。</p>
-    <p>待っている VM も、45〜60 分で作り直します。ブラウザには欠陥の直しが次々に出るので、古いものを貸し続けないためです。貸した後も、1 つのセッションは最長 6 時間で終わります。この 6 時間を受け入れるかは、PM の判断待ちです（P2）。</p>
+    <p>待っている VM も、45〜60 分で作り直します。ブラウザには欠陥の直しが次々に出るので、古いものを貸し続けないためです。貸した後も、1 つのセッションは最長 6 時間で終わります。長い仕事は、続きから作り直す手順を示します（P2）。</p>
     <p class="doc-only"><small>設計で効くところ：数の式は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md">ADR-0003</a>、待ちの計算の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0020-pool-target-and-waiting.md">ADR-0020</a>、寿命と直しの期限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0004-session-lifecycle-drain-and-patching.md">ADR-0004</a>、機械が 5 台止まった朝の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/pool-and-capacity.md">pool-and-capacity.md</a> の 4.5 節。</small></p>
   </section>
 
@@ -314,7 +314,7 @@ login.idp.example</code></pre>
       <tr><td>登録した秘密を使う</td><td>必須</td></tr>
       <tr><td>それ以外</td><td>なければ、公開のサイトは全部よい。内部のアドレスは、どの場合も止める</td></tr>
     </table>
-    <p>この線の引き方は、PM の判断待ちです（P10）。広く調べものをする AI には、一覧は邪魔になります。その仕事は、秘密を使わない別のセッションに分けるよう勧めます。</p>
+    <p>広く調べものをする AI には、一覧は邪魔になります。その仕事は、秘密を使わない別のセッションに分けるよう勧めます。</p>
     <p class="doc-only"><small>設計で効くところ：書き方と 200 までの上限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0052-allowlist-patterns-and-exceptions.md">ADR-0052</a>、この例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/egress-control.md">egress-control.md</a> の 4.8 節。</small></p>
   </section>
 
@@ -424,7 +424,7 @@ login.idp.example</code></pre>
     </ol></div>
     <p>途中で読み込み直すのは、AI の側や前のページが置いたプログラムに、打った文字を写し取られないためです。</p>
     <p>残る危険もあります。サイト自身と、奪われたブラウザは、人の入力を見られます。だから人の画面には、今つながっているホストの名前を、ページの<strong>外の枠</strong>に大きく出します。ページの中の表示は、いくらでも偽れるからです。</p>
-    <p>引き渡しを「AI に何も見せない」形から始めるか（P5）、待っている間の料金を取るか（P18）は、PM の判断待ちです。人が本人の確認の情報を入れてよいかも、法務の確認待ちです（L2）。結論が出るまで、この形の引き渡しは閉じておきます。</p>
+    <p>引き渡しは、「AI に何も見せない」形を初めの設定にします（P5）。待っている間の料金を取るか（P18）は、PM の判断待ちです。人が本人の確認の情報を入れてよいかも、法務の確認待ちです（L2）。結論が出るまで、この形の引き渡しは閉じておきます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">田中さんが途中で席を立ち、10 分の期限が来ました。操作権はどうなるか。</p>
       <div class="opts">
@@ -528,7 +528,7 @@ login.idp.example</code></pre>
       <figcaption>相手から見れば、どの会社の頼みでも同じ 1 人の訪問者</figcaption>
     </figure>
     <ul>
-      <li data-frag><strong>速さは、全員の合計で守ります。</strong>1 つのホストで同時に開くのは 1 ページ、間は 1 秒、1 日に 1 万ページまでの案です（P8 の判断待ち）。</li>
+      <li data-frag><strong>速さは、全員の合計で守ります。</strong>1 つのホストで同時に開くのは 1 ページ、間は 1 秒、1 日に 1 万ページまでです。</li>
       <li data-frag><strong>名乗ります。</strong>クローラーの名前は変えられず、偽物と見分けられるよう署名を付けます（<a class="t" href="#g-botauth">Web Bot Auth</a>。まだ標準になる前の下書きです）。署名の鍵は VM に入れません。</li>
       <li data-frag><strong><a class="t" href="#g-robots">robots.txt</a> を守ります。</strong>読むなと書かれたページは読みません。借り手が外す設定もありません。</li>
       <li data-frag><strong>断られたら、引き下がります。</strong>サイトの持ち主の申し出には、1 営業日以内に応じるのが目標です。</li>
@@ -544,7 +544,7 @@ login.idp.example</code></pre>
       </div>
       <p class="why">数える単位は、頼んだ会社ではなく、相手のホストです。会社ごとに守っても、相手の負荷は会社の数だけ増えます（ADR-0011）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md">ADR-0011</a>、2 社が交代で読む例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/crawler.md">crawler.md</a> の 6.3 節、署名の範囲は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0076-bot-signature-scope-and-key-directories.md">ADR-0076</a>。普通のセッションにも署名を付けるか（P9）、robots.txt を当てるか（P7）は PM の判断待ち、相手の規約や著作権との関係は法務の確認待ちです（L1・L3）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md">ADR-0011</a>、2 社が交代で読む例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/crawler.md">crawler.md</a> の 6.3 節、署名の範囲は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0076-bot-signature-scope-and-key-directories.md">ADR-0076</a>。普通のセッションにも署名を付け、外せません（P9）。robots.txt を当てるか（P7）は PM の判断待ち、相手の規約や著作権との関係は法務の確認待ちです（L1・L3）。</small></p>
   </section>
 
   <section class="s" id="leftovers">
@@ -656,11 +656,11 @@ login.idp.example</code></pre>
     <p>本家は Cloudflare の Browser Run（前の名前は Browser Rendering）です。公開の文書で分かる範囲だけを確かめました。核には、本家とその運営者の製品を使いません。ブラウザの Chromium は別の組織が作る部品なので、改造せずに使います。</p>
     <table>
       <tr><th>項目</th><th>本家（2026-12-23 に確認）</th><th>この設計</th></tr>
-      <tr><td>セッションの寿命</td><td>使っている間は、決まった上限なし</td><td>最長 6 時間（P2 の判断待ち）</td></tr>
-      <tr><td>許可の一覧</td><td>指定しなければ制限なし。1 回だけの操作では使えない</td><td>全部の通信が対象。AI の入口と秘密では必須（P10 の判断待ち）</td></tr>
-      <tr><td>ライブビューのリンク</td><td>URL を持つ人が開ける</td><td>初めの設定では、サインインも要る（P4 の判断待ち）</td></tr>
+      <tr><td>セッションの寿命</td><td>使っている間は、決まった上限なし</td><td>最長 6 時間</td></tr>
+      <tr><td>許可の一覧</td><td>指定しなければ制限なし。1 回だけの操作では使えない</td><td>全部の通信が対象。AI の入口と秘密では必須</td></tr>
+      <tr><td>ライブビューのリンク</td><td>URL を持つ人が開ける</td><td>初めの設定では、サインインも要る</td></tr>
       <tr><td>記録</td><td>画面の記録と、通信の中身</td><td>操作の記録を VM の外で別に書く。通信の中身は残さない</td></tr>
-      <tr><td>クロールの間隔</td><td>0.5 秒</td><td>1 秒。全社の合計で数える（P8 の判断待ち）</td></tr>
+      <tr><td>クロールの間隔</td><td>0.5 秒</td><td>1 秒。全社の合計で数える</td></tr>
       <tr><td>価格（1 時間）</td><td>月 10 時間まで含み、その後 0.09 USD</td><td>費用の見込みが約 0.18〜0.25 USD。価格は P1 の判断待ち</td></tr>
     </table>
     <p>本家が使い終わったブラウザを捨てるか、中をどう隔離しているか、引き渡しの間に自動の操作を止めるかは、公開の文書に見つからず<strong>未検証</strong>です。「この設計のほうが安全だ」という比べ方はできません。</p>

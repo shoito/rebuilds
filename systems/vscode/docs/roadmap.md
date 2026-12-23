@@ -117,7 +117,7 @@ E17 は全部の Epic の後に行う。E4 と E15 は、最初の社内の配�
 | タスク（フォルダーに書いたコマンドを名前で動かす） | S2 の候補 | S1 は端末で足りる（[ADR-0005](decisions/0005-workspace-trust.md)） |
 | AI の外の道具の接続（MCP） | S2 の候補 | P13 |
 | 拡張の頁の評価と感想 | S2 の候補 | P11 |
-| Intel の Mac、arm64 の Windows | 決めていない | P12 |
+| Intel の Mac、arm64 の Windows | S1 では支えない。その後は決めていない | P12 |
 | 1 つの窓に複数のフォルダー | S2 の候補 | [ADR-0025](decisions/0025-window-per-workspace-and-ui-state.md) |
 | 再起動の後も残る取り消し | S2 の候補 | [ADR-0015](decisions/0015-undo-units-and-history-with-agent-edits.md) |
 | 右の全体の図（縮小の図） | 決めていない | スクロールの棒の印で始める |
