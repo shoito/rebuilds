@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">項目を自由に足しても、なぜ DB の表は増えないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：SQL と索引の基本。1 つの DB を多くの顧客で共有する考え方</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">CRM は「顧客の台帳」に見えますが、会社ごとに項目や画面や自動の処理を変えられ、しかも「誰に何を見せるか」を細かく決められる基盤です。設計の文書が前提にしている営業の業務の知識と、メタデータ駆動・共有のモデル・ガバナ制限の考え方を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -413,6 +414,7 @@
       </svg>
       <figcaption>値は番号の鍵で JSONB に入れ、意味はメタデータが持つ。検索に要る項目だけ型付きの表へ写す</figcaption>
     </figure>
+    <p>番号を再利用しないのは、消した項目の値を、後から作った項目に出さないためです。画面を開いている間に、名前が別の項目に移ることもあるので、画面の保存は、名前ではなく項目の ID を送ります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>JSONB の中には型付きの索引を張りにくいので、索引の要る項目だけ、型付きの<a class="t" href="#g-pivot">ピボットの表</a>へ同じトランザクションで写して引きます。本家も、型のない値の列と、型付きの索引の表という形を公開しています。値の検索が「どの索引で絞れるか」に左右されるので、問い合わせには<a class="t" href="#g-selective">選択性</a>の見積もりが要ります。</p>
     <div class="quiz" data-answer="1">
       <p class="q">ある組織が、取引先にカスタム項目 <code>x_region</code> を足しました。DB では何が起きますか？</p>

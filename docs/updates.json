@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Salesforce「項目を自由に足しても、なぜ DB の表は増えないのか」",
+    "url": "systems/salesforce/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：ServiceNow「金曜の夕方に来た障害の期限を、どう数えるのか」",
     "url": "systems/servicenow/lab/index.html"
   },
