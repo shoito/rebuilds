@@ -85,7 +85,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `ledger_account_id` | `uuid` | NOT NULL | |
 | `kind` | `text` | NOT NULL | `user_available`・`user_hold`・`wallet`・`bank`・`trust`・`fiat_in_transit`・`house_wallet`・`house_inventory`・`fee_revenue`・`network_fee_expense`・`bank_fee_expense`・`suspense` |
-| `qualifier` | `text` | NULL | `wallet` の段（`hot`・`warm`・`cold`、ETH の入金のアドレスの `deposit`（仮。DOC-029））、`bank`・`trust` の口座（`user_deposit`・`user_payout`・`house`・信託の口座）、`suspense` の元（`chain`・`bank`・`trust`・`reorg`・`wallet_loss`） |
+| `qualifier` | `text` | NULL | `wallet` の段（`hot`・`warm`・`cold`、ETH の入金のアドレスの `deposit`（DOC-029））、`bank`・`trust` の口座（`user_deposit`・`user_payout`・`house`・信託の口座）、`suspense` の元（`chain`・`bank`・`trust`・`reorg`・`wallet_loss`） |
 | `owner_account_id` | `uuid` | NULL | `user_*` だけ。利用者の `account_id` |
 | `asset` | `text` | NOT NULL | `BTC`・`ETH`・`JPY` |
 | `property_class` | `text` | NOT NULL | `user`・`house`・`location`・`suspense` |
@@ -180,14 +180,14 @@ erDiagram
 | `fiat_withdrawal_request` | `user_hold` | `fiat_in_transit`、`fee_revenue` |
 | `fiat_withdrawal_settle` | `fiat_in_transit`、`bank_fee_expense` | `bank` |
 | `fiat_withdrawal_return` | `fiat_in_transit`、`fee_revenue` | `user_available` |
-| `fiat_withdrawal_refund`（仮。DOC-029） | `bank` | `user_available` |
-| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet`、`network_fee_expense`（仮。DOC-029） | 移し元 |
+| `fiat_withdrawal_refund`（DOC-029） | `bank` | `user_available` |
+| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet`、`network_fee_expense`（DOC-029） | 移し元 |
 | `suspense_in`・`suspense_out` | `suspense` か相手の口座 | 相手の口座か `suspense` |
 | `reversal` | 元の仕訳の逆 | 元の仕訳の逆 |
 
 - `deposit_reversal_hold`（[deposits.md](../deposits.md) の 5 節）は型でなく、`hold`（`source_type = reorg`、冪等キー `reorg:<deposit_id>:hold`）である。足りない分は `suspense_in`（`suspense:reorg`）。
 - `fiat_withdrawal_return` は [ledger-and-balances.md](../ledger-and-balances.md) の 5 節の本文と [fiat-and-banking.md](../fiat-and-banking.md) の 6.2 節にあり、手数料を返す。
-- 仮の扱い（2026-12-23）：完了の後の組戻し（`returned`）は `fiat_withdrawal_refund`、ETH の入金は `wallet` の段 `deposit` に書く。確認：Dev・財務（DOC-029。[ledger-and-balances.md](../ledger-and-balances.md) の 5 節）。
+- 決定（2026-12-23）：完了の後の組戻し（`returned`）は `fiat_withdrawal_refund`、ETH の入金は `wallet` の段 `deposit` に書く（DOC-029。[ledger-and-balances.md](../ledger-and-balances.md) の 5 節）。
 
 ### 2.6 `balances`・`ledger_balances`
 

@@ -431,7 +431,7 @@ sequenceDiagram
 | # | 場所 | 食い違い | 扱い |
 | --- | --- | --- | --- |
 | G1 | [metering-and-billing.md](metering-and-billing.md) の 12 節の `tenant_slots` | `used <= cap` の制約があると、契約の減（[ADR-0086](../decisions/0086-price-structure-hours-and-contracted-concurrency.md)）を書けない時がある | N6 のとおり、文書を直した |
-| G2 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節 | RLS の外に置く表の一覧に、ホスト、リリース、見張り、`users` などがなかった | 一覧に足した。`price_book` も抜けていたので足した。承認まで表を増やさない（仮の扱い）。セキュリティの確認待ち（DOC-072） |
+| G2 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節 | RLS の外に置く表の一覧に、ホスト、リリース、見張り、`users` などがなかった | 一覧に足した。`price_book` も抜けていたので足した。セキュリティの承認なしに表を増やさない（決定 2026-12-23。DOC-072） |
 | G3 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節の「送り先ごとの合計」 | 「合計の行にはテナントの ID を持たない」とあるが、`tenant_destination_hourly` はテナントとホストの組で数える（[abuse-and-legal.md](abuse-and-legal.md)、L6） | 「持つ」に直した。ログの扱いは L6 の確認待ち |
 | G4 | [ADR-0003](../decisions/0003-single-use-vms-and-warm-pool.md) の「台帳に `destroyed` を書く」 | `sessions.status` に `destroyed` はない | `closed` に揃えた |
 | G5 | [ADR-0085](../decisions/0085-usage-close-reconciliation-and-corrections.md) の `daily_closed`・`month_closed` | `usage_periods` は、`period_kind` と `status` の組で表す | 名前だけを揃えた |

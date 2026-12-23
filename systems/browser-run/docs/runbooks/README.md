@@ -50,7 +50,7 @@ SLO、上限、リリース、アラートと手順の正本。品質の判定�
 | 待つ時間 | 既定 60 秒、上限 20 分 | [ADR-0004](../decisions/0004-session-lifecycle-drain-and-patching.md) |
 | 寿命 | 6 時間。10 分前と 1 分前に予告 | 同上 |
 | メッセージ | 借り手から 8 MiB、ブラウザから 64 MiB | [ADR-0005](../decisions/0005-cdp-gateway-and-command-allowlist.md) |
-| 引き渡しの期限 | 既定 10 分。指定は 1〜10 分（仮。QA の確認待ち、DOC-070）。延長を足して 60 分まで | [ADR-0008](../decisions/0008-live-view-and-control-lock.md) |
+| 引き渡しの期限 | 既定 10 分。指定は 1〜10 分（DOC-070）。延長を足して 60 分まで | [ADR-0008](../decisions/0008-live-view-and-control-lock.md) |
 | ライブビューのリンク | 5 分、1 回 | 同上 |
 | 同時の数（テナントの既定） | 50 | [intent.md](../intent.md) の P16 |
 | クロールの間隔 | ホストごとに 1 秒、同時 1（全テナントの合計） | [ADR-0011](../decisions/0011-crawler-identity-and-politeness.md) |

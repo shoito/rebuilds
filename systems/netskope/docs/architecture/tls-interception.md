@@ -103,7 +103,7 @@ flowchart LR
 ```
 
 - `pop-keyservice` は PoP に 2 つ置き、どちらも両方の HSM を使う（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。`inline-proxy` は、キャッシュの鍵 `(tenant_id, SAN の組のハッシュ)` のハッシュで 2 つに振り分け（2 段目に同じ葉を 2 つ持たない）、片方が止まればもう片方を使う。
-- `pop-keyservice` の HSM の役割は、テナントの CA の鍵では「署名」だけ。仮の扱い（2026-12-23）：PoP の包みの鍵では「包みを開ける」だけの別の役割を使う（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)）。確認：セキュリティ、Dev（テックリード）（DOC-053）。鍵の作成・写し・停止・廃棄は、人の 2 人の役割で HSM を操作する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- `pop-keyservice` の HSM の役割は、テナントの CA の鍵では「署名」だけ。決定（2026-12-23）：PoP の包みの鍵では「包みを開ける」だけの別の役割を使う（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)）（DOC-053）。鍵の作成・写し・停止・廃棄は、人の 2 人の役割で HSM を操作する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 - 信頼の一覧と失効の情報は `catalog-service` がバンドルにし、`pop-agent` が署名を確かめて入れ替える（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)）。
 
 ### 4.2 テナントの CA の状態
@@ -198,7 +198,7 @@ DT-TLS-003（送り先の証明書）：
 | 鍵と署名の強さ（RSA 2048 以上、SHA-1 以下でない） | `cert_weak` | 止める | 変えられない |
 | 失効の集合の古さ 48 時間超え | — | 古い集合で検証を続け、Ops に知らせる | — |
 
-- 検証に失敗した送り先には、通常の葉を作らない（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。例外は、止めた画面のための葉と、「それでも進む」で使う葉である（仮の扱い、2026-12-23。確認：セキュリティ、Dev。DOC-098）。
+- 検証に失敗した送り先には、通常の葉を作らない（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。例外は、止めた画面のための葉と、「それでも進む」で使う葉である（決定、2026-12-23。DOC-098）。
   - SAN は接続の名前だけ。送り先の証明書の SAN は写さない。
   - 期限は、作った時刻から 1 時間（案）。送り先の証明書の期限は見ない。期限切れの送り先では、早いほうを取ると葉も期限切れになり、画面を出せないためである。
   - 通常の 2 段のキャッシュに入れない。鍵を `(tenant_id, 接続の名前, 検証に失敗)` にした別の表に置く。送り先が直れば、次の接続から通常の葉になる。

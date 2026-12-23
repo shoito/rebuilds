@@ -152,7 +152,7 @@ sequenceDiagram
     end
 ```
 
-- 比べるのは、目録と停止の一覧の署名。領収の署名（量が多く、人の承認がない）は、`commerce` の取引と証明の発行の数と 1 時間ごとに比べる。`signing_ledger` には 1 件ずつ書かない（仮の扱い（2026-12-23）。確認：Dev（セキュリティ）（DOC-064）。案と残る危険は [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md)）。
+- 比べるのは、目録と停止の一覧の署名。領収の署名（量が多く、人の承認がない）は、`commerce` の取引と証明の発行の数と 1 時間ごとに比べる。`signing_ledger` には 1 件ずつ書かない（決定（2026-12-23）（DOC-064）。案と残る危険は [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md)）。
 - 監査ログの例：「2026-12-01 10:02、運用者 `op_31`、案件 `case_9f2`、操作 `purchase.view`、承認者なし」。アカウントもアプリも書かない（ADR-0096）。
 
 ### 4.5 観測と見張り（ADR-0097）

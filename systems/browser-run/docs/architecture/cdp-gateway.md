@@ -207,7 +207,7 @@ sequenceDiagram
 
 #### 4.3.1 分類の見直しと、仮の扱い
 
-仮の扱い（2026-12-23）：許す側のうち、危険が大きいと読んだ次の 5 つを、狭い側に倒す。確認：セキュリティと Dev（DOC-071）。命令の定義の説明を読んだだけで、実機では試していない。
+仮の扱い（2026-12-23）：許す側のうち、危険が大きいと読んだ次の 5 つを、狭い側に倒す。設計はこの形で進める。682 個の分類の見直しは、セキュリティと Dev に残る（DOC-071）。命令の定義の説明を読んだだけで、実機では試していない。
 
 | # | 命令 | 心配 | 仮の扱い |
 | --- | --- | --- | --- |
@@ -217,7 +217,7 @@ sequenceDiagram
 | 4 | `DOM` の `getDocument`・`getFlattenedDocument`・`getOuterHTML`・`getAttributes`・`describeNode`・`performSearch` | 隠した欄の値（CSRF の値など）を読める | `read` から `secret_read` に |
 | 5 | `Page` の `getResourceContent`・`searchInResource`・`captureSnapshot` | `Network.getResponseBody` と同じ種類の中身を返す | `read` から `secret_read` に |
 
-- 1 の理由（DOC-094）：要求の見出しを全部写して送り直す書き方のクライアントでは、値を変えていなくても、全部を断ると要求が止まる恐れがある（未検証）。値を黙って戻すと、書いた人が気づけないので、違う値は断る。見出しの名前は大文字と小文字を分けずに比べる。確認：セキュリティ、Dev。
+- 1 の理由（DOC-094）：要求の見出しを全部写して送り直す書き方のクライアントでは、値を変えていなくても、全部を断ると要求が止まる恐れがある（未検証）。値を黙って戻すと、書いた人が気づけないので、違う値は断る。見出しの名前は大文字と小文字を分けずに比べる。この扱いは 2026-12-23 に決めた。
 - 失うもの：見るだけの接続（`read`）では、DOM とページの中身を取れなくなる。画面の画像は見られる。
 - まだふさいでいないもの：`DOM.requestChildNodes` や `Accessibility` の `get*` からも、似た値が読める恐れがある。下の見直しの順 2 で、人が見る。
 
@@ -249,7 +249,7 @@ sequenceDiagram
 | `Target.createBrowserContext` | `proxyServer`・`proxyBypassList`・`originsWithUniversalNetworkAccess` があれば断る |
 | `Target.attachToTarget`・`setAutoAttach`・`autoAttachRelated`・`attachToBrowserTarget` | `flatten` は `true` だけ。返る番号を仮の番号にし、接続の持ち物に足す |
 | `Emulation.setUserAgentOverride`・`Network.setUserAgentOverride` | 名乗りの語 `<Brand>Browser` を足し直す。消した値は通らない（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)）。`userAgentMetadata` の銘柄の一覧にも足す |
-| `Network.setExtraHTTPHeaders`、`Fetch.continueRequest` の `headers` | `Signature`・`Signature-Input`・`Signature-Agent`・`<brand>-*` を断る。`User-Agent` と `Sec-CH-UA*` は、その対象の今の名乗りの値と同じなら通し、違うか重なっていれば理由を付けて断る。`Fetch.continueRequest` の一覧から抜けていれば、中継が今の値を足す（仮。4.3.1 節、DOC-094）。値は記録しない |
+| `Network.setExtraHTTPHeaders`、`Fetch.continueRequest` の `headers` | `Signature`・`Signature-Input`・`Signature-Agent`・`<brand>-*` を断る。`User-Agent` と `Sec-CH-UA*` は、その対象の今の名乗りの値と同じなら通し、違うか重なっていれば理由を付けて断る。`Fetch.continueRequest` の一覧から抜けていれば、中継が今の値を足す（4.3.1 節、DOC-094）。値は記録しない |
 | `Fetch.continueRequest` の `url`、`Fetch.enable` の `patterns` | `url` のスキームは上の行と同じ。送り先の判定は `egress-proxy` がする |
 | `DOM.setFileInputFiles`、`Page.handleFileChooser`、`Input.dispatchDragEvent` の `data.files` | `file:<番号>` だけ。[files.md](files.md) の規則で VM の中の道に直す |
 | `Browser.grantPermissions`・`setPermission` | 許すのは、位置、通知、クリップボードの書き込み、カメラ、マイク。カメラとマイクは、中身のない模型が返る。手元の機器・ローカルのネットワーク・ファイルの許可は断る |

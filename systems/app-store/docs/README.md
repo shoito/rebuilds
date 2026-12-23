@@ -4,7 +4,7 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、法務の確認待ち（L1〜L15）、PM の判断待ち（P1〜P15）、出典 | PM |
+| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、法務の確認待ち（L1〜L15）、PM の決定と判断待ち（P1〜P15。待ちは P4 だけ）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、主要な流れ、本家の形と違い、端末との契約、規模の段階、費用、非機能要件、領域の一覧 | Dev |
 | [decisions/](decisions/README.md) | ADR（0001〜0013 が土台、0014〜0103 が領域。空きの番号がある。どれも `proposed`） | Dev |
 | [quality.md](quality.md) | 品質戦略、リスク、領域ごとの重点、テスト計画 | QA |

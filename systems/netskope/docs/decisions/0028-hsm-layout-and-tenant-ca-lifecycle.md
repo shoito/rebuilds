@@ -44,7 +44,7 @@ date: 2026-12-21
 
 - 1 つの区画に全テナントの鍵を置く。鍵のラベルは `tenant_id` と鍵の世代を含み、属性は「取り出せない」「署名だけ」にする。
 
-  > 仮の扱い（2026-12-23）：上の「署名だけ」は、テナントの CA の鍵の話とする。PoP の包みの鍵（[ADR-0062](0062-pop-tenant-data-keys-dual-wrap.md)）は「取り出せない」「包みを開けるだけ」とし、使う役割を署名の役割と分ける。機種がこの分け方をできるかは `tls-mint-poc` で見る。確認：セキュリティ、Dev（テックリード）（DOC-053）。
+  > 決定（2026-12-23）：上の「署名だけ」は、テナントの CA の鍵の話とする。PoP の包みの鍵（[ADR-0062](0062-pop-tenant-data-keys-dual-wrap.md)）は「取り出せない」「包みを開けるだけ」とし、使う役割を署名の役割と分ける。機種がこの分け方をできるかは `tls-mint-poc` で見る（DOC-053）。
 
 - `pop-keyservice` は、`TenantContext` から鍵のハンドルを引く表を持ち、署名の前に、鍵のラベルの `tenant_id` が `TenantContext` と一致することを確かめる（[ADR-0060](0060-tenant-context-capability-type.md)）。
 - S2 で大きなテナントの専用の組を作るとき（[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)）は、そのテナントだけ別の区画にする。

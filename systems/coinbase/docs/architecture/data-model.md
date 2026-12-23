@@ -159,7 +159,7 @@ CREATE POLICY svc_rw ON <t> TO <svc_role_1>, <svc_role_2>   -- allowlist per tab
 | 販売所 | `quote:<quote_id>` |
 | 暗号資産の入金 | `deposit:<chain>:<txid>:<output_ref>`（BTC は出力の番号、ETH は trace の位置か log の番号） |
 | 暗号資産の出金 | `withdrawal:<withdrawal_id>:hold`、`withdrawal:<withdrawal_id>:complete`、`withdrawal:<withdrawal_id>:release` |
-| 日本円 | `fiat_deposit:<bank_txn_id>`、`fiat_withdrawal:<id>:hold`・`:request`・`:settle`・`:return`・`:refund`（仮。DOC-029）・`:release` |
+| 日本円 | `fiat_deposit:<bank_txn_id>`、`fiat_withdrawal:<id>:hold`・`:request`・`:settle`・`:return`・`:refund`（DOC-029）・`:release` |
 | 巻き戻り | `reorg:<deposit_id>:hold` |
 | 移し替え・仮勘定・打ち消し | `transfer:<id>`、`suspense:<case_id>:<n>`、`reversal:<journal_id>` |
 
@@ -362,7 +362,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | REC-HOLD | `holds`（`order`、`active`）とエンジンの未約定の写し | `reconciliation_runs` | 5 分 |
 | REC-TRADE | `journals`（`trade`）と出力の記録の `trade_seq` | 同上 | 1 分 |
-| REC-CHAIN-HOT・DEPOSIT（仮。DOC-029）・COLD・HOUSE | `ledger_balances`（`wallet:*`・`house_wallet:*`）、ノードの残高、途中の項目（`deposits`、`withdrawal_transactions`、`internal_transfers`、`eth_sweeps`） | `reconciliation_runs`、`reconciliation_items`、説明のつかない差は `suspense_cases` | 1 時間・毎日 |
+| REC-CHAIN-HOT・DEPOSIT（DOC-029）・COLD・HOUSE | `ledger_balances`（`wallet:*`・`house_wallet:*`）、ノードの残高、途中の項目（`deposits`、`withdrawal_transactions`、`internal_transfers`、`eth_sweeps`） | `reconciliation_runs`、`reconciliation_items`、説明のつかない差は `suspense_cases` | 1 時間・毎日 |
 | REC-BANK・TRUST | `ledger_balances`（`bank:*`・`trust:*`・`fiat_in_transit`）、銀行と信託の明細 | 同上、`trust_calculations` | 毎営業日 |
 | REC-SEG | 利用者の口座の和、置き場所の口座の和、`journal_lines.settlement_batch_id` の空の和 | `reconciliation_runs`、`segregation_reports` | 毎日（JST 0:00 の締め） |
 
@@ -418,15 +418,15 @@ sequenceDiagram
 | --- | --- |
 | 署名の境界の記録の器（DB の種類）と、写しの先のアカウント | `custody-signing-poc` の後、custody-and-keys の領域 |
 | `kyc-vault` の人ごとの鍵の表の形（`persons.key_id` の指す先） | E2 の `kyc-vault`。Workday の保管庫の形を写す |
-| 日本円の出金の `returned`（完了の後の組戻しの着金）の仕訳の型の名前 | 仮の扱い（2026-12-23）：`fiat_withdrawal_refund`。確認：Dev・財務（DOC-029） |
+| 日本円の出金の `returned`（完了の後の組戻しの着金）の仕訳の型の名前 | 決定（2026-12-23）：`fiat_withdrawal_refund`（DOC-029） |
 | `orders` の分け方（1 年 約 16 億行。口座のハッシュで分けるか、古い行を移すか） | Dev。S2 の前に保持の結論（L4・L11）と合わせて |
 | 販売所の提示の量（S1） | brokerage-quotes の領域（[capacity.md](capacity.md) の 4 節で**未検証**） |
-| 入金のアドレスの残高（ETH の集め直しの前）を `wallet:hot:ETH` に含めるか、別の口座にするか | ledger-and-balances の領域（[deposits.md](deposits.md) の 14 節）。[ledger-and-balances.md](ledger-and-balances.md) の 5 節の `crypto_deposit` は `wallet:<tier>:<asset>` に借記する。仮の扱い（2026-12-23）：別の口座 `wallet:deposit:ETH` に分ける。確認：Dev・財務（DOC-029） |
+| 入金のアドレスの残高（ETH の集め直しの前）を `wallet:hot:ETH` に含めるか、別の口座にするか | ledger-and-balances の領域（[deposits.md](deposits.md) の 14 節）。[ledger-and-balances.md](ledger-and-balances.md) の 5 節の `crypto_deposit` は `wallet:<tier>:<asset>` に借記する。決定（2026-12-23）：別の口座 `wallet:deposit:ETH` に分ける（DOC-029） |
 | 領域の文書と ADR の名前の直し（7 節の N1〜N9） | 各文書・ADR の持ち主 |
 
 ## 10. 領域の文書・ADR との食い違い
 
-データモデルで上のとおり揃えたが、元の文書は直していない。直すのは各文書の持ち主である。G1・G2・G7・G9・G10 だけは、2026-12-23 に元の文書も直した（G9 は決定、ほかは仮の扱い）。
+データモデルで上のとおり揃えたが、元の文書は直していない。直すのは各文書の持ち主である。G1・G2・G7・G9・G10 だけは、2026-12-23 に元の文書も直した（G7・G9・G10 は決定、G1・G2 は仮の扱い）。
 
 | # | 場所 | 食い違い | データモデルでの扱い |
 | --- | --- | --- | --- |
@@ -436,10 +436,10 @@ sequenceDiagram
 | G4 | [withdrawals.md](withdrawals.md) の 317・322 行 | `withdrawal_fee_tables` と `fee_table_version` は ADR-0027 の `fee_schedules` と重なる（N5） | `fee_schedules` にまとめた |
 | G5 | [fiat-and-banking.md](fiat-and-banking.md) の 224・226・227 行、[ledger-and-balances.md](ledger-and-balances.md) の 320 行 | `user_id` と `account_id` の 2 つの名前（N3） | `account_id` |
 | G6 | [deposits.md](deposits.md) の 127 行 | 仕訳の型 `deposit_reversal_hold` は ledger-and-balances の型の一覧にない（N6） | `hold`（`source_type = reorg`） |
-| G7 | [ledger-and-balances.md](ledger-and-balances.md) の 99 行（本文だけ）、[fiat-and-banking.md](fiat-and-banking.md) の 113 行 | `fiat_withdrawal_return` が 5 節の型の表にない。`returned` の仕訳の型に名前がない | `fiat_withdrawal_return` を型の一覧に入れた。仮の扱い（2026-12-23）：5 節の型の表に足し、`returned` は別の型 `fiat_withdrawal_refund` にする。確認：Dev・財務（DOC-029） |
+| G7 | [ledger-and-balances.md](ledger-and-balances.md) の 99 行（本文だけ）、[fiat-and-banking.md](fiat-and-banking.md) の 113 行 | `fiat_withdrawal_return` が 5 節の型の表にない。`returned` の仕訳の型に名前がない | `fiat_withdrawal_return` を型の一覧に入れた。決定（2026-12-23）：5 節の型の表に足し、`returned` は別の型 `fiat_withdrawal_refund` にする（DOC-029） |
 | G8 | [ledger-and-balances.md](ledger-and-balances.md) の 226 行 | 冪等キーの例 `trade:BTC-JPY:<trade_seq>` は、ほかの文書の `btc_jpy`（トピック、フラグ）と違う（N4） | `btc_jpy` |
 | G9 | [ledger-and-balances.md](ledger-and-balances.md) の 311 行、[capacity.md](capacity.md) の 200 行 | `journals.idempotency_key` の一意と、`journals` の月の分割は両立しない（PostgreSQL の分割の表は分割の鍵を含まない一意を持てない） | 解決（2026-12-23、DOC-028）：分割しない `idempotency_keys` で一意を守る（[ADR-0001](../decisions/0001-platform-and-stack.md) の ledger の「冪等キー」）。元の文書も直した |
-| G10 | [deposits.md](deposits.md) の 190 行 と [ledger-and-balances.md](ledger-and-balances.md) の 88 行 | 集め直しの記帳を「入金のアドレスからホットへ」と書くが、`crypto_deposit` は `wallet:<tier>:<asset>` に借記し、入金のアドレスの口座はない | 仮の扱い（2026-12-23）：`wallet:deposit:ETH` に分ける。確認：Dev・財務（DOC-029） |
+| G10 | [deposits.md](deposits.md) の 190 行 と [ledger-and-balances.md](ledger-and-balances.md) の 88 行 | 集め直しの記帳を「入金のアドレスからホットへ」と書くが、`crypto_deposit` は `wallet:<tier>:<asset>` に借記し、入金のアドレスの口座はない | 決定（2026-12-23）：`wallet:deposit:ETH` に分ける（DOC-029） |
 | G11 | [ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) の 34 行、[custody-and-keys.md](custody-and-keys.md) の 329 行 | 宛先の種類 `house_hot` など、`wallets.owner` の名前（N2） | `tier_hot` など、`property_class` |
 | G12 | [matching-engine.md](matching-engine.md) の 80・134 行、[kyc-and-accounts.md](kyc-and-accounts.md) の 168 行 | `stp_group_id` と `self_trade_group_id`（N8） | DB は `self_trade_group_id` |
 | G13 | [observability.md](observability.md) の 191 行 | 「本システムの口座の種類 `canary`」と、observability の data-model の `canary_accounts` の表 | `canary_accounts` の行で表し、`accounts.account_type` に値を足さない |

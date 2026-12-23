@@ -64,7 +64,7 @@
 | `user_available:<asset>` | 利用者 | 利用者の財産 | 使える残高（ADR-0005） |
 | `user_hold:<asset>` | 利用者 | 利用者の財産 | 拘束した残高。拘束の行（`holds`）の残りの和（ADR-0005） |
 | `wallet:<tier>:<asset>` | 本システム | 利用者の財産の置き場所 | 利用者用のウォレットの段ごとの残高（ADR-0005） |
-| `wallet:deposit:ETH` | 本システム | 利用者の財産の置き場所 | ETH の入金のアドレスの、集め直しの前の残高（**足す**。仮。DOC-029）。`legal.hot_ratio_max` の分子に入れる |
+| `wallet:deposit:ETH` | 本システム | 利用者の財産の置き場所 | ETH の入金のアドレスの、集め直しの前の残高（**足す**。DOC-029）。`legal.hot_ratio_max` の分子に入れる |
 | `bank:<account>`、`trust:<account>` | 本システム | 置き場所 | 銀行の口座、信託の口座（ADR-0005） |
 | `fiat_in_transit` | 本システム | 置き場所 | 銀行に依頼して結果の前の日本円（ADR-0005） |
 | `house_wallet:<asset>`、`house_inventory:<asset>` | 本システム | 本システムの財産 | 本システムのウォレット、販売所の在庫（ADR-0005、ADR-0010） |
@@ -86,21 +86,21 @@
 | `hold_release` | `user_hold` | `user_available` | `<source>:<id>:release` | `ledger-poster`、`wallet-orchestrator`、`funding` |
 | `trade` | 買い手の `user_hold:JPY`、売り手の `user_hold:<base>` | 売り手の `user_available:JPY`、買い手の `user_available:<base>`、`fee_revenue` の両方 | `trade:<pair>:<trade_seq>` | `ledger-poster` |
 | `brokerage` | 利用者の `user_available`（払う資産）、`house_inventory`（渡す資産） | `house_inventory`（受ける資産）、利用者の `user_available`（受ける資産） | `quote:<quote_id>` | `brokerage`（ADR-0010） |
-| `crypto_deposit` | BTC は `wallet:hot:BTC`、ETH は `wallet:deposit:ETH`（仮。DOC-029） | `user_available:<asset>` | `deposit:<chain>:<txid>:<vout>` | `deposit-watcher`（ADR-0009） |
+| `crypto_deposit` | BTC は `wallet:hot:BTC`、ETH は `wallet:deposit:ETH`（DOC-029） | `user_available:<asset>` | `deposit:<chain>:<txid>:<vout>` | `deposit-watcher`（ADR-0009） |
 | `crypto_withdrawal` | `user_hold`（額＋手数料）、`network_fee_expense` | `wallet:<tier>`（額＋チェーンの手数料）、`fee_revenue` | `withdrawal:<id>:complete` | `wallet-orchestrator`（ADR-0008） |
 | `fiat_deposit` | `bank:<account>` | `user_available:JPY` | `fiat_deposit:<bank_txn_id>` | `funding` |
 | `fiat_withdrawal_request` | `user_hold:JPY` | `fiat_in_transit`、`fee_revenue:JPY` | `fiat_withdrawal:<id>:request` | `funding` |
 | `fiat_withdrawal_settle` | `fiat_in_transit`、`bank_fee_expense:JPY` | `bank:<account>` | `fiat_withdrawal:<id>:settle` | `funding` |
-| `fiat_withdrawal_return` | `fiat_in_transit`、`fee_revenue:JPY` | `user_available:JPY` | `fiat_withdrawal:<id>:return` | `funding`（銀行での失敗。仮。DOC-029） |
-| `fiat_withdrawal_refund` | `bank:user_payout` | `user_available:JPY` | `fiat_withdrawal:<id>:refund` | `funding`（完了の後の組戻し。仮。DOC-029） |
-| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet`、`network_fee_expense`（チェーンの手数料。仮。DOC-029） | 移し元 | `transfer:<id>` | `rebalancer`、`funding`、財務の手順 |
+| `fiat_withdrawal_return` | `fiat_in_transit`、`fee_revenue:JPY` | `user_available:JPY` | `fiat_withdrawal:<id>:return` | `funding`（銀行での失敗。DOC-029） |
+| `fiat_withdrawal_refund` | `bank:user_payout` | `user_available:JPY` | `fiat_withdrawal:<id>:refund` | `funding`（完了の後の組戻し。DOC-029） |
+| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet`、`network_fee_expense`（チェーンの手数料。DOC-029） | 移し元 | `transfer:<id>` | `rebalancer`、`funding`、財務の手順 |
 | `suspense_in`・`suspense_out` | 仮勘定か相手の口座 | 相手の口座か仮勘定 | `suspense:<case_id>:<n>` | 財務の 2 人の承認（runbooks） |
 | `reversal` | 元の仕訳の逆 | 元の仕訳の逆 | `reversal:<journal_id>` | 財務の 2 人の承認 |
 
 - 1 つの仕訳は、資産ごとに借方と貸方の和が等しい（ADR-0005）。`trade` と `brokerage` だけが 2 つの資産を含む。
 - `crypto_withdrawal` は、拘束の額とチェーンの手数料の差を本システムが持つ（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)）。拘束のうち額と手数料の和を超える分はない（出金の手数料は表の固定の額で、拘束の時に決まる）。
 - 日本円の出金が銀行で失敗したら、`fiat_withdrawal_settle` の代わりに `fiat_in_transit` から `user_available:JPY` へ戻す型（`fiat_withdrawal_return`）を書く。手数料は返す（[fiat-and-banking.md](fiat-and-banking.md) の 6 節）。
-- 仮の扱い（2026-12-23）：次の 3 つを型の表に足した。確認：Dev・財務（型の追加は QA）（DOC-029）。
+- 決定（2026-12-23）：次の 3 つを型の表に足した（DOC-029）。
   - 完了した後の組戻しは、`fiat_withdrawal_return` でなく `fiat_withdrawal_refund` で書く。完了の時に `fiat_in_transit` は 0 に戻っているので、`return` を使うと負になる。書くのは戻ってきた額だけで、出金の手数料は返さない（案）。
   - 1 つの着金は、銀行の取引の番号で、`fiat_deposit` か `fiat_withdrawal_refund` のどちらか一方だけに限る。元の出金の額を超える組戻しと、`completed` を経ていない組戻しは `suspense:bank` に置く。
   - ETH の入金は `wallet:deposit:ETH` に書き、集め直しの確定で `internal_transfer` として `wallet:hot:ETH` へ移す。最初からホットに書くと、集め直しで二重になる。

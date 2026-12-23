@@ -79,7 +79,7 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `run_id` | `uuid` | NOT NULL | |
-| `kind` | `text` | NOT NULL | `REC-HOLD`・`REC-TRADE`・`REC-CHAIN-HOT`・`REC-CHAIN-DEPOSIT`（仮。DOC-029）・`REC-CHAIN-COLD`・`REC-HOUSE`・`REC-BANK`・`REC-TRUST`・`REC-SEG` |
+| `kind` | `text` | NOT NULL | `REC-HOLD`・`REC-TRADE`・`REC-CHAIN-HOT`・`REC-CHAIN-DEPOSIT`（DOC-029）・`REC-CHAIN-COLD`・`REC-HOUSE`・`REC-BANK`・`REC-TRUST`・`REC-SEG` |
 | `asset` | `text` | NULL | |
 | `tier` | `text` | NULL | チェーンの照合の段 |
 | `block_height`・`block_hash` | `bigint`・`text` | NULL | 2 台が同じブロックを返した高さ h |

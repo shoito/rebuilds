@@ -4,7 +4,7 @@
 
 ## 最初に読むもの
 
-- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L15）と PM の判断待ち（P1〜P15）
+- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L15）と PM の決定と判断待ち（P1〜P15。待ちは P4 だけ）
 - [docs/architecture/](docs/architecture/README.md) — 全体像、端末との契約、規模の段階、非機能要件、領域の文書の一覧
 - [docs/decisions/](docs/decisions/) — ADR。特に 0002（公開の後の停止）、0003（署名の鎖）、0004（審査）、0007（権利）、0009（お金）、0013（エージェントの範囲）
 - [docs/architecture/data-model.md](docs/architecture/data-model.md) — 表の目録、置き場所、写しの遅れ、不変条件

@@ -121,7 +121,7 @@ PoP の HSM の包みの公開鍵で包み直したテナントの鍵（ADR-0062
 | `pop_hsm_key_label` | `text` | NOT NULL | PoP の包みの鍵。交換・停止で包み直す |
 | `created_at` | `timestamptz` | NOT NULL | |
 
-- 仮の扱い（2026-12-23）：4 種類の `key_kind` をすべてこの形で配る。確認が済むまで、本番の鍵を作らない。確認：セキュリティ、Dev（テックリード）（DOC-053。[../data-model.md](../data-model.md) の 10 節の G2）。
+- 決定（2026-12-23）：4 種類の `key_kind` をすべてこの形で配る。鍵の扱いの検証（ADR-0062 の注記の点）が済むまで、本番の鍵を作らない（DOC-053。[../data-model.md](../data-model.md) の 10 節の G2）。
 
 ### 2.5 `key_inventory`
 
@@ -157,7 +157,7 @@ HSM の記録と `pop-keyservice` の記録の毎日の照らし合わせ。区�
 | もの | 置き場所 | 中身 | 消え方 |
 | --- | --- | --- | --- |
 | テナントの発行の CA の鍵 | PoP の HSM（各 PoP 2 台、4 台に写す） | ラベル `tca-<tenant_id>-g<世代>`、取り出せない・署名だけ | 世代の `retired` の後、調べを終えて廃棄（2 人） |
-| PoP の包みの鍵 | 同上 | PoP ごと、HSM の中で作る。取り出せない・包みを開けるだけ（仮の扱い。DOC-053） | 交換・停止。機械の隔離で利用者の一覧から外す（[ADR-0068](../../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
+| PoP の包みの鍵 | 同上 | PoP ごと、HSM の中で作る。取り出せない・包みを開けるだけ（DOC-053） | 交換・停止。機械の隔離で利用者の一覧から外す（[ADR-0068](../../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | 葉の証明書の 1 段目 | `inline-proxy` のメモリ | `(tenant_id, SAN の組のハッシュ)`、テナントごとに 2 万件の LRU | 7 日か送り先の期限の早い方 |
 | 葉の証明書の 2 段目 | `pop-keyservice` のメモリ（`key-node`） | 同上、テナントごとに 10 万件。期限の 1 日前に作り直す | 同上 |
 | 前もって作る名前の回数 | `pop-keyservice` のメモリと、テナントの `data` の鍵で暗号化したディスク | テナントごとの前日の名前の回数。上位 5,000 を毎日 05 時に作り直す | 毎日置き換え。PoP の外に送らない（ADR-0029） |

@@ -496,7 +496,7 @@
       <li data-frag><strong>退職</strong>：SCIM の無効化から、端末の証明書の失効と PoP の判定への反映まで p95 5 分です（NFR-012）。ID の層で無効の利用者は止めます。</li>
       <li data-frag><strong>クライアントのない場合</strong>：PAC と明示のプロキシでは、テナントの認証のドメインで IdP にログインさせ、プロキシの認証の Cookie で結びます。</li>
     </ul>
-    <p>利用者が分からない通信は、テナントの「不明の利用者」の規則で判定します（DT-FAIL-001 の F09）。ただし、クライアントのない端末が事務所の外からつないだときは、利用者が決まるまで止めます（仮の扱い）。プロキシの名前を知っただけの他人に、出口を使わせないためです。</p>
+    <p>利用者が分からない通信は、テナントの「不明の利用者」の規則で判定します（DT-FAIL-001 の F09）。ただし、クライアントのない端末が事務所の外からつないだときは、利用者が決まるまで止めます。プロキシの名前を知っただけの他人に、出口を使わせないためです。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0012-identity-federation-and-user-binding.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0054-device-certificate-lifecycle.md">ADR-0054</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md">ADR-0055</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/identity-and-provisioning.md">identity-and-provisioning.md</a>。SAML・OIDC の企業の接続の設計は Auth0 の題材を引き継ぎます。</small></p>
   </section>
 

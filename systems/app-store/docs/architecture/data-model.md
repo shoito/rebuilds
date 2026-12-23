@@ -559,7 +559,7 @@ N1〜N8 は [design-log.md](design-log.md) の「次の工程で名前と正本�
 
 | # | 食い違い | この文書での扱い |
 | --- | --- | --- |
-| G1 | [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md) は、署名の前に必ず `signing_ledger` に書くとするが、署名してよい条件の表に、領収と権利の証明の行がない。最大 約 350 件/秒で、ほかの署名の平均の 約 2,300 倍（平均どうしでは 約 150 倍） | 仮の扱い（2026-12-23）：表に入れず、`purpose` の値にも置かない。件数を 1 時間ごとに比べる（ADR-0033）。確認：Dev（セキュリティ）（DOC-064） |
+| G1 | [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md) は、署名の前に必ず `signing_ledger` に書くとするが、署名してよい条件の表に、領収と権利の証明の行がない。最大 約 350 件/秒で、ほかの署名の平均の 約 2,300 倍（平均どうしでは 約 150 倍） | 決定（2026-12-23）：表に入れず、`purpose` の値にも置かない。件数を 1 時間ごとに比べる（ADR-0033）（DOC-064） |
 | G2 | [ADR-0052](../decisions/0052-entitlement-lines-and-folding.md) の `(source_type, source_id, cause_id)` の一意は、アカウントで分けた表では、そのままの形で張れない | `account_id` を足した。`source_id` からアカウントが 1 つに決まるので、意味は変わらない |
 | G3 | [ADR-0099](../decisions/0099-data-classes-and-retention.md) は、すべての表に区分を求めるが、9 つの区分に、開発者の業務の設定や outbox に当たるものがない | 解いた（2026-12-23。DOC-065）。`business` を足し、`outbox` は中身の区分を引き継ぐ |
 | G4 | スキーマの名前が `partner-data`（openness の文書と ADR）だった。引用しない SQL の識別子にできない | `partner_data` に揃えた |

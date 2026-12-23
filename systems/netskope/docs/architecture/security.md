@@ -165,20 +165,20 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 5 | ID の差分の署名の鍵 | `signing-prod` の KMS（4 と別の鍵） | 同上 | 1 年 | 30 日 | 同上（ID の層の全体の写しを配り直す） |
 | 6 | 端末の根の CA | オフラインの HSM | セキュリティの 2 人 | 10 年 | 中間 CA の入れ替えの期間 | 全テナントの端末の登録のし直し（SEV1） |
 | 7 | 端末の発行の中間 CA（テナントごと） | `identity` の KMS | `identity-sync` | 1 年 | 7 日（証明書の有効期間） | そのテナントの中間 CA を `tunnel-gw` の信頼の一覧から外し、更新で新しい中間 CA の証明書に替える |
-| 8 | 明示のプロキシの Cookie の鍵（テナントごと） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（仮。下の注） | `inline-proxy`、認証のドメイン | 90 日 | 12 時間（Cookie の期限） | 交換し、そのテナントの Cookie をすべて無効にする |
-| 9 | ログの HMAC の鍵（テナントごと） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（仮。下の注） | `log-spool` | 既定は交換しない（テナントが選べる） | — | 交換し、テナントに照らし合わせの切れ目を知らせる |
+| 8 | 明示のプロキシの Cookie の鍵（テナントごと） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（下の注） | `inline-proxy`、認証のドメイン | 90 日 | 12 時間（Cookie の期限） | 交換し、そのテナントの Cookie をすべて無効にする |
+| 9 | ログの HMAC の鍵（テナントごと） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（下の注） | `log-spool` | 既定は交換しない（テナントが選べる） | — | 交換し、テナントに照らし合わせの切れ目を知らせる |
 | 10 | テナントのデータの鍵（DLP の索引、写し） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | `pop-keyservice`（HSM で開く）、後での検査の Worker | 1 年 | 再暗号化の期間 | 交換し、索引を作り直す |
 | 11 | 書き出しの宛先の鍵（HMAC、外部の ID） | `prod` の KMS で包む | `siem-export` | テナントが交換（90 日を勧める） | テナントが決める | テナントが交換する |
 | 12 | SCIM の符号 | ハッシュだけを持つ | — | 1 年の期限 | テナントが決める | テナントが失効させ、作り直す |
 | 13 | PoP の機械の証明書（制御の面への相互 TLS） | 機械の TPM | `pop-agent` | 30 日 | 7 日 | 機械を隔離する（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | 14 | 運用者の SSH の証明書 | 発行は `pop-mgmt` の SSH の CA | 運用者 | 1 時間 | — | SSH の CA の交換（全 PoP の信頼の一覧の更新） |
 | 15 | 脅威の情報の速い経路の署名の鍵（`threat-fastpath`。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。P16） | `signing-prod` の KMS（4・5 と別の鍵。`threat delta` の型だけ） | 境界の確かめのサービス | 1 年（案） | 30 日（案） | 全 PoP の信頼の一覧から外し、`ops.threat_fastpath_enabled` を切る。足した項目は 2 人の承認のバンドルで見直す（案） |
-| 16 | 完全一致の鍵（テナントごと。[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（仮。下の注） | `dlp-indexer`（管理者の認証）、PoP の照合 | 既定は交換しない（案） | — | 交換し、テナントが元の表から索引を作り直す（案） |
+| 16 | 完全一致の鍵（テナントごと。[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（下の注） | `dlp-indexer`（管理者の認証）、PoP の照合 | 既定は交換しない（案） | — | 交換し、テナントが元の表から索引を作り直す（案） |
 | 17 | PoP の包みの鍵（PoP ごと。[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | PoP の HSM（中で作り、取り出せない） | `pop-keyservice`（包みを開けるだけ。仮。下の注） | 未定（下の注） | 未定（下の注） | 交換し、制御の面が `wrapped_by_kms` から包み直して配る |
 
 - 1・2 は、テナントが CSR の方式（社内の PKI で署名）を選んだときは、根はテナントのもので、発行の CA の期限はテナントの PKI が決める（2 年以下を勧める）。
-- 仮の扱い（2026-12-23）：PoP で使うテナントの鍵 4 種類（行 8・9・10・16）は、すべて [ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md) の二重の包み（KMS と PoP の HSM）で配る。確認が済むまで、本番の鍵を作らない。確認：セキュリティ、Dev（テックリード）（DOC-053）。見る点は ADR-0062 の注記に書いた。
-- HSM と KMS の記録（作成、使用の数、写し）を毎日照らす対象は、1〜7、10、15 と、上の仮の扱いで HSM で開ける 8・9・16・17 である（[runbooks/README.md](../runbooks/README.md) の 5 節）。
+- 決定（2026-12-23）：PoP で使うテナントの鍵 4 種類（行 8・9・10・16）は、すべて [ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md) の二重の包み（KMS と PoP の HSM）で配る。鍵の扱いの検証（ADR-0062 の注記の点）が済むまで、本番の鍵を作らない（DOC-053）。見る点は ADR-0062 の注記に書いた。
+- HSM と KMS の記録（作成、使用の数、写し）を毎日照らす対象は、1〜7、10、15 と、上の決定で HSM で開ける 8・9・16・17 である（[runbooks/README.md](../runbooks/README.md) の 5 節）。
 
 ## 9. プロキシの悪用の防止
 

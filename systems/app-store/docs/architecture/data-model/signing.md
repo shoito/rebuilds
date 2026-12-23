@@ -118,7 +118,7 @@ erDiagram
 
 - 一意：`(purpose, statement_hash) WHERE result='signed'`。
 - 追記だけ。
-- 仮の扱い（2026-12-23）：領収と権利の証明（最大 約 350 件/秒）は、ここに 1 件ずつ書かない。件数を 1 時間ごとに比べる。案は [ADR-0033](../../decisions/0033-signing-evidence-and-daily-ledger.md)。確認：Dev（セキュリティ）（DOC-064）。
+- 決定（2026-12-23）：領収と権利の証明（最大 約 350 件/秒）は、ここに 1 件ずつ書かない。件数を 1 時間ごとに比べる。案は [ADR-0033](../../decisions/0033-signing-evidence-and-daily-ledger.md)（DOC-064）。
 
 ### 2.3 `signer_registry`
 

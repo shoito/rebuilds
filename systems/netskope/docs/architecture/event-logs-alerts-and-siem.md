@@ -277,7 +277,7 @@ sequenceDiagram
 ## 7. セキュリティ
 
 - 伏せる前の値は PoP の中のメモリだけにある。`log-spool` のディスク、MSK、保管、計測、エラーの文に出さない（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
-- `hmac` の鍵はテナントごとで、平文は `log-spool` のメモリにだけ置く。仮の扱い（2026-12-23）：制御の面の KMS と PoP の HSM の二重の包みで配る（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)）。確認：セキュリティ、Dev（テックリード）（DOC-053）。交換の周期は [security.md](security.md) の鍵の台帳。
+- `hmac` の鍵はテナントごとで、平文は `log-spool` のメモリにだけ置く。決定（2026-12-23）：制御の面の KMS と PoP の HSM の二重の包みで配る（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)）（DOC-053）。交換の周期は [security.md](security.md) の鍵の台帳。
 - 保管の S3 と MSK は日本の地域だけで、日本の外への書き込みをアカウントの設定（SCP）で止める（NFR-014）。
 - 書き出しの宛先の鍵（HMAC）、役割の引き受けの外部の ID、syslog の相互 TLS の鍵は KMS で包んで持ち、作成と交換は管理者の再認証と監査を要する。
 - AI エージェントは保管・検索・書き出しの本番に経路を持たない（[ADR-0013](../decisions/0013-agent-boundaries.md)）。調べに使うのは、人が取り出した ID と数と理由のコードだけの記録である。

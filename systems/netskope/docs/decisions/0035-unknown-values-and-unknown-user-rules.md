@@ -43,7 +43,7 @@ date: 2026-12-21
 | `disabled` | ID の層で無効化された（端末の証明書の失効がまだ届かない） | 一覧を見ずに止める（理由 `user_disabled`） | — |
 | `unknown` | 事務所の IP の通信、ID の層にない `user_ref` | テナントの不明の利用者の一覧 | `balanced`・`availability_first` はテナントの既定と同じ。`security_first` は止める |
 
-> 仮の扱い（2026-12-23）：明示のプロキシで、テナントが登録した事務所の IP の範囲の外から来た `unknown` は、この表の前に止める（[identity-and-provisioning.md](../architecture/identity-and-provisioning.md) の DT-ID-003）。確認：セキュリティ、Dev（テックリード）（DOC-097）。
+> 決定（2026-12-23）：明示のプロキシで、テナントが登録した事務所の IP の範囲の外から来た `unknown` は、この表の前に止める（[identity-and-provisioning.md](../architecture/identity-and-provisioning.md) の DT-ID-003）（DOC-097）。
 
 - 不明の利用者の一覧は、利用者と組の軸を持たない規則の一覧で、1 テナント 100 規則まで。評価の手順とバンドルの形は通常の一覧と同じ（[ADR-0032](0032-two-stage-evaluation-and-body-candidates.md)、ADR-0033）。
 - 無効化した利用者を止めるのは、退職した社員の持ち出しを、端末の証明書の失効（NFR-012、p95 5 分）より早く止めるためである。`disabled` は ID の層の明示の状態で、制御の面の障害で生じることはない（ADR-0004 の原則に反しない）。
