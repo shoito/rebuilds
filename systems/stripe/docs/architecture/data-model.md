@@ -49,7 +49,7 @@
 ### 3.1 ID と接頭辞
 
 - DB の ID は `uuid` 型の **UUIDv7**。PostgreSQL 18 の組み込みの `uuidv7()` で作る。文字列の ID を列に持たない（[api.md](api.md) の 3.3 節）。
-- **例外は、作成と確定を 1 回で送る PaymentIntent。** `Idempotency-Key` があれば、アカウント・環境・キーの SHA-256 から ID を決める（UUIDv8。[RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) の 5.8 節）。計画外のリージョンの切り替えで記録を失っても、再送が同じ ID と同じ参照番号になり、二重の請求を防げる（[ADR-0030](../decisions/0030-payments-disaster-recovery.md)）。その ID の行がもうあるときは、次のようにする。
+- **例外は、作成と確定を 1 回で送る PaymentIntent と、返金。** `Idempotency-Key` があれば、アカウント・環境・種類（PaymentIntent か返金か）・キーの SHA-256 から ID を決める（UUIDv8。[RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) の 5.8 節）。計画外のリージョンの切り替えで記録を失っても、再送が同じ ID と同じ参照番号になり、二重の請求と二重の返金を防げる（[ADR-0030](../decisions/0030-payments-disaster-recovery.md)）。その ID の行がもうあるときは、次のようにする。
   - 作成から 24 時間以内なら、同じ要求の再送とみなし、続きから進める（[api.md](api.md) の 7.3 節）。
   - それより古ければ、保存の切れたキーの使い回しなので、ふつうの UUIDv7 を使う。
 - API の ID は `<接頭辞>_<UUID の base62、22 文字>`。接頭辞はテーブルから決まる。接頭辞が違う ID は、DB を引かずに 404 を返す。
@@ -84,7 +84,7 @@
 
 - **テナントは加盟店のアカウント。** テナントテーブルは先頭の列に `account_id uuid NOT NULL` を持ち、主キーを `(account_id, id)` にする（[ADR-0002](../decisions/0002-account-tenancy.md)）。
 - **外部キーは `account_id` を含む複合キーにする。** 別の加盟店の行を指す行を DB が拒否する。
-- **索引は `account_id` を先頭に置く。** `(account_id, id DESC)` がそのまま一覧のカーソルになる（[api.md](api.md) の 5.1 節。PaymentIntent だけは `created_at` も入れる）。
+- **索引は `account_id` を先頭に置く。** `(account_id, id DESC)` がそのまま一覧のカーソルになる（[api.md](api.md) の 5.1 節。PaymentIntent と返金だけは `created_at` も入れる）。
 - 全テナントテーブルに次の方針を張る。`current_setting` の `missing_ok` を使わないので、コンテキストがなければ問い合わせ自体が失敗する（安全側）。
 
 ```sql

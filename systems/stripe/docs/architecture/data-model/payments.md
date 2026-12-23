@@ -147,6 +147,7 @@ erDiagram
 | `cancellation_reason` | `text` | NULL | — | 本家の値 |
 | `canceled_at` | `timestamptz` | NULL | — | |
 | `processing_since` | `timestamptz` | NULL | — | `processing` に入った時刻。24 時間の監視 |
+| `acquirer_checked_at` | `timestamptz` | NULL | — | 計画外のリージョンの切り替えの後に、アクワイアラと照合した時刻。`ops.last_failover_at` より前か `NULL` なら、変える前に照合する（[payments.md](../payments.md) の 7.7 節） |
 | `description` | `text` | NULL | — | |
 | `statement_descriptor` | `text` | NULL | — | |
 | `receipt_email` | `text` | NULL | — | PII |
@@ -219,7 +220,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `account_id` | `uuid` | NOT NULL | — | |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | `re_` |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | `re_`。`Idempotency-Key` があるときは、キーから決めた値を渡す（[data-model.md](../data-model.md) の 3.1 節） |
 | `charge_id` | `uuid` | NOT NULL | — | |
 | `payment_intent_id` | `uuid` | NOT NULL | — | |
 | `amount` | `bigint` | NOT NULL | — | |
@@ -241,7 +242,7 @@ erDiagram
 | `redacted_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(account_id, id)`。UK `(connector, connector_reference)`（両方が NOT NULL のとき）。FK `(account_id, charge_id)` → `charges`、`(account_id, payment_intent_id)` → `payment_intents`。
-- 索引：`(account_id, id DESC)` — 一覧。`(account_id, charge_id)` — 返金の合計。`(account_id, created_at) WHERE internal_status = 'awaiting_balance'` — 残高が増えた後に古い順に確かめ直す。`(updated_at) WHERE status = 'requires_action'` — 45 日の失効（`sweeper`）。`(updated_at) WHERE internal_status IN ('queued','sent','unknown')` — 途中で止まった返金と、結果不明の照会（`sweeper`）。
+- 索引：`(account_id, created_at DESC, id DESC)` — 一覧。PaymentIntent と同じ理由で、時刻で並べる。`(account_id, charge_id)` — 返金の合計。`(account_id, created_at) WHERE internal_status = 'awaiting_balance'` — 残高が増えた後に古い順に確かめ直す。`(updated_at) WHERE status = 'requires_action'` — 45 日の失効（`sweeper`）。`(updated_at) WHERE internal_status IN ('queued','sent','unknown')` — 途中で止まった返金と、結果不明の照会（`sweeper`）。
 - CHECK：`amount > 0`、`status IN (...)`、`destination_type IN (...)`。
 - 返金の合計がキャプチャ済みの額を超えないことは、`charges` の行を `FOR UPDATE` で取ってから `charges.amount_refunded` を加算して守る。
 - 保持：7 年。S1 の量：1 日 約 45 万行。

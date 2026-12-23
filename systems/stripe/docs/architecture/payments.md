@@ -95,7 +95,7 @@ stateDiagram-v2
 | `processing` | オーソリ拒否が `authentication_required` | 顧客がその場にいる取引（6.1 節） | 新しい試行を作り、3DS を始める。チャレンジが要れば `requires_action`、要らなければ `processing` のまま送る | なし |
 | `processing` | コネクタの結果不明 | タイムアウト、送信後の 5xx、応答を待つプロセスの停止（7.6 節） | `processing` のまま（試行を `unknown` にする） | なし |
 | 試行中・`requires_action`（3DS） | 計画外のリージョンの切り替え | カードの試行を送ったかが分からない（7.6 節） | `processing`（試行を `unknown` にする） | なし |
-| `processing` | 照会で承認と判明 | | 承認と同じ遷移 | 同上 |
+| `processing` | 照会で承認と判明 | 不正検知の段 3 も通す（7.4 節） | 承認と同じ遷移 | 同上 |
 | `processing` | 照会で未処理と判明し、取り消しが確定 | | `requires_payment_method`（`processing_error`） | なし |
 | `requires_action`（コンビニ） | 入金の速報 | | `succeeded` | 非同期の入金 |
 | `requires_action`（コンビニ） | 期限切れ（期限＋猶予） | | `requires_payment_method` | なし |
@@ -107,6 +107,10 @@ stateDiagram-v2
 | `processing`（キャプチャを送った） | 断られたと確かめた（7.5 節） | `capture_method = automatic`。オーソリを取り消す（void） | `requires_payment_method`（`processing_error`） | なし |
 | `processing`（キャプチャを送った） | 結果不明 | 同じ参照番号・同じ額で送り直す（7.5 節） | `processing` のまま | なし |
 | `requires_capture` | オーソリの期限切れ | `capture_before` を過ぎた | `canceled`（残りを解放） | なし |
+| `succeeded`・`canceled` のほか（カード） | 計画外のリージョンの切り替えの後の照合（7.7 節） | 最後の取引がキャプチャ済み | `succeeded` | キャプチャ |
+| 同上（`requires_capture` を除く） | 同上 | 最後の取引が拒否か取り消し済み | `requires_payment_method` | なし |
+| `requires_capture` | 同上 | 最後の取引が取り消し済み | `canceled` | なし |
+| `succeeded`・`canceled`・`requires_capture` のほか（カード） | 同上 | キャプチャを求められ、行にないオーソリが見つかった | `requires_capture`（続けてキャプチャの遷移へ） | なし |
 | `requires_payment_method`・`requires_confirmation`・`requires_action`・`requires_capture` | cancel | コンビニで支払い中でない | `canceled` | なし（`requires_capture` はコネクタに取り消しを送る） |
 | `succeeded`・`canceled` | 何でも | | 変わらない（終端） | — |
 
@@ -378,7 +382,7 @@ stateDiagram-v2
 ### 7.4 回復のジョブ
 
 1. **照会**：参照番号でコネクタに取引の状態を問い合わせる。間隔は 5 秒・30 秒・2 分・10 分・1 時間（`unknown_outcome.inquiry_schedule`）。
-2. **見つかった**：その結果（承認・拒否）を反映する。承認なら、`capture_method` に従って通常どおり進む。取り消し済みなら、こちらの送った取り消し（次の 3）が受理され、応答だけが失われている。`reversed` にし、PaymentIntent を `requires_payment_method`（`processing_error`）に戻す。
+2. **見つかった**：その結果（承認・拒否）を反映する。承認なら、不正検知の段 3 を通してから（[fraud.md](fraud.md) の 2 節）、`capture_method` に従って通常どおり進む。取り消し済みなら、こちらの送った取り消し（次の 3）が受理され、応答だけが失われている。`reversed` にし、PaymentIntent を `requires_payment_method`（`processing_error`）に戻す。
 3. **見つからない**：コネクタの「処理済みなら必ず照会で見える」時間（能力の `inquiry_consistency_window`）を過ぎてから、同じ参照番号で取り消し（リバーサル）を送る。取り消しが受理されたら `reversed` にし、PaymentIntent を `requires_payment_method`（`decline_code = processing_error`）に戻す。取り消しにも「該当する取引がない」と返ったら、受理と同じに扱う。整合性の時間を過ぎているので、オーソリは処理されていない。そうしないと、`processing` のまま残る。後から処理されることがないかは、接続先の仕様で確かめる（15 節）。
 4. **照会も取り消しもできない**（コネクタの障害）：`processing` のまま待つ。顧客にも加盟店にも失敗と言わない。24 時間を超えたら SEV2 とし、runbook の `unknown-outcome-backlog.md`（E3 で作る。[runbooks/README.md](../runbooks/README.md)）の手順で、コネクタの窓口に参照番号で確認する。
 5. **最後の守り**：コネクタの精算ファイルとの照合（[payouts-and-reconciliation.md](payouts-and-reconciliation.md)）で、こちらに成功の記録がない売上が見つかったら、ブレイクとして人が調べ、SEV2 とする（同じ文書の 5.3 節・5.4 節）。自動では取り消しも返金もしない。こちらが取り込み損ねただけの、正しい売上かもしれないからである。
@@ -426,7 +430,7 @@ sequenceDiagram
 
 ### 7.6 途中で止まった処理を拾う
 
-プロセスが止まるか、キューの再試行の上限（5 回）を超えると、誰も先へ進めない行が残る。`sweeper` が 1 分ごとに次の行を探し、`(account_id, id)` を SQS に積む。受け取ったワーカーは行を取り直し、まだ同じ状態のときだけ進める。動かない時間は `updated_at` から数え、送って失敗したときも進める。接続先が止まっている間に、同じ行を積み続けないためである。
+プロセスが止まるか、キューの再試行の上限（5 回）を超えると、誰も先へ進めない行が残る。`sweeper` が 1 分ごとに次の行を探し、`(account_id, id)` を SQS に積む。受け取ったワーカーは行を取り直し、まだ同じ状態のときだけ進める。リージョンの切り替えより前の行なら、進める前に照合する（7.7 節）。動かない時間は `updated_at` から数え、送って失敗したときも進める。接続先が止まっている間に、同じ行を積み続けないためである。
 
 | 残っている行 | 動かない時間 | すること |
 | --- | --- | --- |
@@ -445,6 +449,29 @@ sequenceDiagram
 - コンビニ・銀行振込の支払い待ち（`requires_action`）は拾わない。期限のジョブが扱う。支払い番号・振込先の発行の途中で止まった試行は、上の `pending_send` の行で終える。顧客に番号を見せていないので、払われることはない。計画外のリージョンの切り替えでは、番号を見せた記録が失われていることがある。その入金は、期限切れの後の入金と同じに扱い、顧客に返す（[payment-methods.md](payment-methods.md) の 5.2 節）。
 - **計画外のリージョンの切り替えの後は、カードの `pending_send` も「送ったかもしれない」とみなす。** `sent` のコミットが、複製の前に失われていることがあるためである。3DS の結果待ちのものも含む。`sweeper` を動かす前に、すべて `unknown`（PaymentIntent は `processing`）にして照会に回す（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。コンビニ・銀行振込の試行は変えない。変えると、支払い待ちの顧客が払っても、入金を反映できなくなる。
 - 送る前に `processing` にすることと、止まった試行を拾うことは、片方だけでは足りない。小さなモデルであり得る順番をすべて試すと、両方そろって初めて「請求されたのに、失敗か取り消しと伝わる」順番がなくなる（[lab/model.js](../../lab/model.js)）。
+
+### 7.7 リージョンの切り替えの後は、変える前に照合する
+
+計画外の切り替えでは、最後の数秒の記録を失う。大阪に行が残っていても、東京で起きたことより古いことがある。東京でキャプチャが済んだ決済が、大阪では `requires_capture` に見える。そのまま取り消しを受けると、請求した決済を「取り消した」と伝えてしまう。
+
+- **対象**：最後の計画外の切り替え（`ops.last_failover_at`）より前に作られ、まだ `succeeded`・`canceled` でないカードの PaymentIntent。
+- **時期**：切り替えの後、その行を最初に変える前に 1 度だけ。加盟店の要求（確定、更新、キャプチャ、取り消し、返金）でも、ジョブ（期限切れ、`sweeper`、結果不明の照会）でも同じ。照合したら `payment_intents.acquirer_checked_at` に時刻を書く。何日も後に届く要求があるので、回復の作業が終わっても、この規則は外さない。
+- **照会の範囲**：最後の試行の番号から順に、参照番号で照会する。使えるコネクタのすべてに聞き、3 つ続けて見つからなければ終える。1 つで終えてはいけない。送る前に終わった試行の番号は、アクワイアラに届いていないからである。
+- **合わせ方**：見つかった最後の番号の取引を、その決済の今とみなし、次の表で行を合わせてから、要求を受ける。それより前の番号にオーソリが残っていれば、取り消す（void）。次の試行には、見つかった最後の番号の次を使う。
+
+| 見つかった最後の取引 | 行を合わせる |
+| --- | --- |
+| キャプチャ済み | `succeeded` にする。額はアクワイアラの額を使う。仕訳と Event も書く |
+| 拒否 | `requires_payment_method` にする |
+| 取り消し済み | `requires_capture` だったなら `canceled`、ほかは `requires_payment_method` にする |
+| オーソリだけで、大阪の行にもその試行がある | 7.4 節の 2 と同じに反映する。行がもう `requires_capture` なら、そのまま |
+| オーソリだけで、大阪の行にその試行がない | キャプチャの要求なら、その試行を作って進める。ほかの要求なら、取り消してから、次の番号で受ける。照会の答えからは、どのカードの承認かが分からないためである。要求がなければ（ジョブのとき）、照合済みとせず、手作業の確認の一覧に残す。加盟店に成功と伝えた後かもしれない（[infrastructure.md](infrastructure.md) の 5.4 節） |
+| 見つからない | 合わせるものはない。`sent`・`unknown` の試行があれば、7.4 節の 3 に進む |
+
+- 照会できないときと、切り替えから `inquiry_consistency_window` がたっていないときは、503 と `<Brand>-Should-Retry: true` を返す。照会の間に行が変わっていたら、答えを捨てて聞き直す。古い答えを書くと、キャプチャ済みの決済を `requires_capture` に戻してしまう。
+- 照合の前の `GET` は、古い状態を返すことがある。
+- 失った取引を見落としても、キャプチャ済みなら、翌日の精算ファイルとの照合で見つかる（7.4 節の 5）。
+- どの順番でも「請求されたのに、失敗か取り消しと伝わる」「2 回請求する」「枠を押さえたまま忘れる」が起きないことを、使い捨てのモデルで確かめた。今の番号だけを聞く形、見つからない番号で終える形、ジョブでは照合しない形は、どれも壊れた（[design-log.md](design-log.md)）。
 
 ## 8. 再試行とコネクタの振り分け
 
@@ -492,6 +519,7 @@ sequenceDiagram
 - `POST /v1/refunds`（`payment_intent` か `charge`、省略時は全額、`amount` で一部、`reason`）。1 つの支払いに複数の返金を作れる。合計はキャプチャ済みの額を超えない（本家と同じ。[支払いの返金とキャンセル](https://docs.stripe.com/refunds)）。
 - 超えるかの検査は、Charge の行を `FOR UPDATE` で取って、返金の合計（`failed`・`canceled` を除く）と比べる。並行する 2 つの返金で超えない。
 - `requires_capture` の PaymentIntent は返金できない。取り消す（本家と同じ）。
+- `Idempotency-Key` があれば、返金の ID もキーから決める（[data-model.md](data-model.md) の 3.1 節）。計画外のリージョンの切り替えで記録を失っても、再送が同じ返金になる。別の ID にすると、参照番号も変わり、一部の返金を 2 回送ってしまう。キーのない要求は守れないので、返金には必ずキーを付けるよう案内する。
 - 返金先は元の決済手段だけ。
 - 進行中の Dispute（`needs_response`・`under_review`）がある支払いは返金できない。照会（`warning_*`）の段階は返金できる（[disputes.md](disputes.md)）。
 

@@ -132,7 +132,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 
 | 形 | 使う表 | 規則 |
 | --- | --- | --- |
-| **墓標（tombstone）** | `messages`、`search.message_docs` | 行を残して中身を消す。`deleted_at` を設定し、本文を空にする。`seq` と冪等キーの一意性を保つため（[messaging.md](messaging.md) の「削除」、ADR-0019） |
+| **墓標（tombstone）** | `messages`、`search.message_docs` | 行を残して中身を消す。`deleted_at` を設定し、本文を空にする。`seq` と冪等キーの一意性を保つため（[messaging.md](messaging.md) の「削除」、ADR-0019）。保持期間を過ぎた投稿も、返信かホールドの退避が残るあいだは、この形で残す |
 | **論理削除** | `accounts`、`workspaces`、`files`、`apps` など | `deleted_at`（または `status`）を設定し、非同期の Worker が後で物理削除する（ADR-0019） |
 | **無効化** | `members` | 行を消さない。`deactivated_at` を設定する（ADR-0010） |
 | **物理削除** | 関係の表（`reactions`、`pins`、`channel_members` など）、期限付きの表 | その場で `DELETE` する。期限付きの表はパーティションごと落とす |
@@ -366,8 +366,8 @@ erDiagram
 | I-12 | 検索の文書は、古いバージョンで新しいバージョンを上書きしない | `content_seq` の比較 | [search.md](search.md) の 2.3 節 |
 | I-13 | 監査ログは追記だけ | `app` に `UPDATE`・`DELETE` を与えない。トリガーでも拒否する | ADR-0018 |
 | I-14 | 監査の対象の操作が成功したら、同じトランザクションに監査ログが 1 件ある | 表駆動の結合テスト | ADR-0018 |
-| I-15 | リーガルホールドの対象は、どの経路でも物理削除しない | 物理削除を保持の Worker と `deleteFile` に集め、ホールドを確かめる | ADR-0019 |
-| I-16 | 削除済みのメッセージは本文を持たない | 削除と同じトランザクションで `body` を空にする（ホールド中は `held_message_versions` に退避） | ADR-0019、[messaging.md](messaging.md) |
+| I-15 | リーガルホールドの対象の内容は、どの経路でも失わない。通常の API・検索からは、消した投稿・期限を過ぎた投稿と区別がつかない | 物理削除を保持の Worker と `deleteFile` に集め、ホールドを確かめてから退避する。ホールドの作成とは advisory lock で順番を付ける（[data-model/governance.md](data-model/governance.md) の 4 節） | ADR-0019 |
+| I-16 | 削除・編集・保持期間で消えた本文は、ホールドの退避のほかに残らない | 同じトランザクションで `body` を空にする（ホールド中は `held_message_versions` に退避）。`channel_events` には、はじめから本文を書かない。検索のインデックスは墓標にする | ADR-0019、[messaging.md](messaging.md) |
 | I-17 | ワークスペースの主たる所有者は 1 人で、有効な owner である | `workspaces.primary_owner_member_id`。最後の owner の降格・無効化は 409 | [identity-and-access.md](identity-and-access.md) の 6.3 節 |
 | I-18 | SSO の振り分けに使える確認済みのドメインは、1 つのワークスペースだけ | `workspace_domains` の部分一意索引（ワークスペースをまたぐので `tenant_resolver` の関数で検査する） | 同 5.2 節 |
 | I-19 | スラッシュコマンドの名前はワークスペースで一意 | `UNIQUE (workspace_id, command)` | [apps.md](apps.md) の 9.2 節 |

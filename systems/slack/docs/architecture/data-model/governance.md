@@ -288,6 +288,7 @@ erDiagram
 | `released_by_member_id` | `uuid` | YES | | |
 
 - 索引：`(workspace_id) WHERE released_at IS NULL`（有効なホールドがあるか。ワークスペースの削除を拒む）。
+- **ホールドと削除は、順番を付ける。** ホールドを作る・対象を足すトランザクションは、ワークスペースごとの advisory lock を排他で取る。編集・削除・保持の Worker は、同じ lock を共有で取ってから、ホールドの対象かを確かめる。順番を付けないと、確かめた直後に始まったホールドの対象を、退避せずに消してしまう。
 - S1 の規模：数百行。
 
 ### legal_hold_targets
@@ -308,23 +309,24 @@ erDiagram
 
 ### held_message_versions
 
-ホールドの対象のメッセージの、元の内容と編集前・削除前のバージョン（ADR-0019）。通常の API・検索からは見えない。eDiscovery のエクスポートだけが読む。
+ホールドの対象のメッセージの、編集前・削除前・期限切れの前の内容（ADR-0019）。通常の API・検索からは見えない。eDiscovery のエクスポートだけが読む。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`id` | `uuid` | NO | | |
 | `message_id` | `uuid` | NO | | |
 | `channel_id`、`member_id` | `uuid` | NO | | 絞り込み用 |
-| `version_kind` | `text` | NO | | `before_edit` / `before_delete` |
+| `version_kind` | `text` | NO | | `before_edit` / `before_delete` / `before_expiry`（保持期間を過ぎた） |
 | `body` | `jsonb` | NO | | |
 | `body_format` | `smallint` | NO | | |
 | `ui_blocks` | `jsonb` | YES | | |
+| `file_ids` | `uuid[]` | NO | `'{}'` | 付いていた添付。ここにある間、file Worker は S3 から消さない（[files.md](../files.md) の 8 節） |
 | `captured_at` | `timestamptz` | NO | `now()` | |
 
 - 外部キー：`(workspace_id, message_id)` → `messages`（墓標の行は残るので張れる）。
 - 索引：`(workspace_id, message_id, captured_at)`。
-- 編集・削除のトランザクションの中で、対象がホールドされていれば書く。
-- 保持：どのホールドの対象でもなくなったら、保持の Worker が消す。
+- 編集・削除・保持の Worker のトランザクションの中で、対象がホールドされていれば書く。保持の Worker は、期限を過ぎた投稿をここに移してから、元の行を墓標にする。元の行に本文を残すと、履歴の API から読めてしまう。
+- 保持：どのホールドの対象でもなくなったら、保持の Worker が消す。元の投稿の行と添付は、その後で消す。
 - S1 の規模：ホールドの利用に比例。
 
 ### export_jobs

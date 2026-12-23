@@ -59,7 +59,7 @@
 | --- | --- |
 | HTTP（内部 API・外部公開 API） | `429`。`Retry-After`（秒）を必ず付ける。本文は `{"error": {"code": "rate_limited", "limit": "<名前>", "retry_after": <秒>}}` |
 | 外部公開 API だけ | 上に加えて、すべての応答に `RateLimit-Policy` と `RateLimit` ヘッダーを付ける。IETF の草案（draft-ietf-httpapi-ratelimit-headers-11、2026 年 5 月）に基づく。RFC になるまでは書式が変わりうることを、利用者向けの文書に明記する |
-| WebSocket | 受け付けの制限は `4029`、クライアントからの送信が多すぎるときは `4008` で切る（[realtime.md](realtime.md)） |
+| WebSocket | 受け付けの制限は `4029`、同時接続の上限は `4009`、クライアントからの送信が多すぎるときは `4008` で切る（[realtime.md](realtime.md)） |
 | MCP | JSON-RPC のエラーで `retry_after` を返す（[mcp.md](mcp.md)） |
 | 非同期（L6） | 捨てずに、SQS の遅延か再投入で遅らせる。期限（push の TTL など）を過ぎたら諦める |
 
@@ -90,7 +90,7 @@
 | OTP の送信 | メールアドレス / IP | 1 時間に 5 回 / 20 回 | 同上 |
 | WebSocket のチケットの発行 | セッション | 1 分に 10 回 | 同上 |
 | WebSocket の受け付け | Gateway のタスク | 1 秒に 200 | [capacity.md](capacity.md) の 3.4 節 |
-| 同時の WebSocket 接続 | メンバー（ワークスペースごと） | 10 本。超えたら古い接続から `4000` で切る | [realtime.md](realtime.md) の 12 節 |
+| 同時の WebSocket 接続 | メンバー（ワークスペースごと） | 10 本。超えたら古い接続から `4009` で切る。切られた側は、自動ではつなぎ直さない | [realtime.md](realtime.md) の 12 節 |
 | 同時の WebSocket 接続 | アカウント（ワークスペースをまたいだ合計） | 20 本 | ここで定める |
 | クライアントからの送信（ping 以外） | 接続 | 1 秒に 10 フレーム、1 フレーム 16 KB まで | ここで定める |
 | API トークンの検証の失敗 | IP | 1 分に 20 回 | [identity-and-access.md](identity-and-access.md) の 11 節 |

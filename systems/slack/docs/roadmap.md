@@ -97,7 +97,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | Story | 内容 |
 | --- | --- |
 | `relay-partitioned-outbox` | outbox のパーティションと、Relay のリース（`trace_context` を含む） |
-| `channel-events-catch-up` | `channel_events` と差分取得、`min_seq`、取り直しの印（`reset`）。履歴の応答に、時点の `last_seq` を足す（REQ-MSG-004 の MODIFIED） |
+| `channel-events-catch-up` | `channel_events` と差分取得（本文は残さず、返すときに埋める）、`min_seq`、取り直しの印（`reset`）。履歴の応答に、時点の `last_seq` を足す（REQ-MSG-004 の MODIFIED） |
 | `realtime-ticket-auth` | WebSocket のチケットと `Origin` の検査。15 分ごとの再検証（セッション、メンバー、購読の表）と、表に足す前の確認 |
 | `gateway-hello-ready` | 接続の確立と再開。チャンネルの一覧と番号は API に聞く（realtime.md の 3.1 節） |
 | `gateway-subscription-aggregation` | ノード単位の購読の集約 |

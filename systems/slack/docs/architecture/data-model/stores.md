@@ -77,7 +77,7 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 | `payload_v`、`payload` | `payload_v`、`payload` |
 | `trace_context` | `trace_context`（[observability.md](../observability.md) の 2.1 節） |
 
-- `seq` を消費するイベントは、同じ `event_id`・`seq`・`payload` で `channel_events` にも書く。
+- `seq` を消費するイベントは、同じ `event_id`・`seq` で `channel_events` にも書く。`payload` からは、`message.created` の `body`・`ui_blocks`・`mentions`・`files`、`message.edited` の `body`・`mentions`・`mentions_added`、`message.unfurls_updated` の `unfurls` を除く。差分の API が、返すときに今の行から埋める（[realtime.md](../realtime.md) の 6 節）。
 - 型は `packages/contract` の Zod（`type` による判別共用体）で持つ（ADR-0008）。1 イベント 16 KB まで。
 
 ### 4.2 チャンネルのストリーム（`seq` を消費する）
@@ -98,6 +98,8 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 | `channel.archived` | `channel_id`、`archived_by_member_id` |
 | `channel.updated` | `channel_id`、変わった属性（`topic`、`description`、`is_private`、ブックマーク） |
 | `channel.member_joined` / `channel.member_left` | `channel_id`、`member_id` |
+
+`message.purged`（`channel_id`、`messages`：`id` と `content_seq` の配列）は、保持の Worker が outbox に積む内部の知らせである。`seq` を消費せず、Valkey にも `channel_events` にも出さない。検索とファイルの Worker だけが受け取る。
 
 ### 4.3 メンバーのストリーム（`seq` を消費しない）
 

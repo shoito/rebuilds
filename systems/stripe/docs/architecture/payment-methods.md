@@ -79,7 +79,7 @@ Payments（本体）
 | `capture` | 参照番号、取引 ID、金額 | 結果 |
 | `void` | 参照番号、取引 ID、金額（一部の取り消し） | 結果 |
 | `refund` | 返金の参照番号、取引 ID、金額 | 結果（受理・拒否・結果不明） |
-| `inquire` | 参照番号 | 見つかった（承認・拒否・取り消し済み・キャプチャ済みなどの状態と、額）・見つからない・照会できない |
+| `inquire` | 参照番号 | 見つかった（承認・拒否・取り消し済み・キャプチャ済みなどの状態と、額。CVC・住所の照合の結果は、返す接続先だけ）・見つからない・照会できない |
 | `verify` | 参照番号、PaymentMethod | 口座確認の結果（SetupIntent 用） |
 | `authenticate_start` / `authenticate_result` | 参照番号、PaymentMethod、ブラウザーの情報 | frictionless / チャレンジの情報 / 失敗、ECI、認証の値 |
 | `parse_notification` | 通知の生データ | 正規化した通知（オーソリ・返金・Dispute・入金・EFW） |

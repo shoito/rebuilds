@@ -59,8 +59,8 @@ API ─(tx)─▶ outbox ─▶ Relay ─▶ SQS: search-index ─▶ search ind
 ```
 
 - indexer はイベントを「きっかけ」として扱い、メッセージの現在の状態を DB から読む（テナントのコンテキストを設定してから）。
-- 書き込みは `content_seq` でバージョンを比べ、古いバージョンで新しいバージョンを上書きしない。SQS の順序の入れ替わりと重複に耐える。
-- **削除は tombstone として書く**（`deleted = true`、本文は空）。物理的に消すと、遅れて届いた古いバージョンの書き込みで復活しうるため。tombstone は 7 日後に定期ジョブで消す。
+- 書き込みは `content_seq` でバージョンを比べ、古いバージョンで新しいバージョンを上書きしない。SQS の順序の入れ替わりと重複に耐える。**番号が同じなら、tombstone を優先する**（S2 では、tombstone だけを `external_gte` で書く。[OpenSearch の Index Document API](https://docs.opensearch.org/latest/api-reference/document-apis/index-document/)、2026-12-23 に確認）。保持期間で消した投稿は、番号が進まない。優先しないと、行を読み終えていた前のジョブが、消した本文を書き戻す。
+- **削除は tombstone として書く**（`deleted = true`、本文は空）。物理的に消すと、遅れて届いた古いバージョンの書き込みで復活しうるため。tombstone は 7 日後に定期ジョブで消す。保持の Worker が消した投稿も、`message.purged` の知らせで同じに書く（[messaging.md](messaging.md) の「イベント」）。知らせがないと、期限を過ぎた本文が、インデックスに残り続ける。
 - 数件をまとめて書く（最大 100 件、または 500ms）。
 - 失敗したジョブは SQS の再試行に任せ、5 回失敗したら DLQ に送り、アラートを出す。
 

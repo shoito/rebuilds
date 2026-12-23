@@ -145,7 +145,7 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 | `original_created_at` | `timestamptz` | NO | | |
 | `error` | `text` | NO | | |
 | `moved_at` | `timestamptz` | NO | `now()` | |
-| `resolved_at` | `timestamptz` | YES | | 調べて再投入・破棄した時刻 |
+| `resolved_at` | `timestamptz` | YES | | 調べて再投入・破棄した時刻。同じトランザクションで `payload` を `{}` にする（本文を残さない） |
 
 - 主キー：`(workspace_id, id)`。
 - RLS：`tenant_isolation` と、`relay` の INSERT のポリシー。
@@ -163,7 +163,7 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 | `event_id` | `uuid` | NO | | `outbox.event_id` と同じ。分割キー |
 | `type` | `text` | NO | | |
 | `payload_v` | `smallint` | NO | | |
-| `payload` | `jsonb` | NO | | そのチャンネルを読める人に見せてよい内容だけ |
+| `payload` | `jsonb` | NO | | ID・種類・件数・絵文字だけ。本文・メンション・添付・プレビューは入れず、返すときに今の行から埋める（[realtime.md](../realtime.md) の 6 節）。そのチャンネルを読める人に見せてよい内容に限る |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, channel_id, seq, event_id)`。`seq` の一意性は採番で守る（[data-model.md](../data-model.md) の 2.8 節、I-2）。
@@ -305,7 +305,7 @@ Web Push の購読（端末）。
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。
-- 外部キー：`(workspace_id, member_id)` → `members`、`(workspace_id, message_id)` → `messages`。
+- 外部キー：`(workspace_id, member_id)` → `members`。`message_id` には張らない。保持の Worker が、期限を過ぎた投稿を消せなくなるためである。投稿がなくなっていれば、リマインダーには「元のメッセージは削除されました」と出す。
 - 索引：`(remind_at) WHERE state = 'pending'`（`scheduler_due_items`）、`(workspace_id, member_id, remind_at)`（本人の一覧）。
 - 保持：`completed` / `canceled` を 90 日で消す。
 - S1 の規模：数百万行。

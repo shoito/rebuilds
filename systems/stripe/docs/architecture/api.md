@@ -72,7 +72,7 @@ https://api.<domain>/v1/<リソース>[/{id}[/<操作>]]
 - 形式は `<接頭辞>_<22 文字>`。22 文字は UUIDv7（128 ビット）の base62。
 - DB には `uuid` 型で持ち、接頭辞はテーブル（種類）から決める。文字列の ID を列に持たない。
 - UUIDv7 なので、ID の順が作成の順になり、ページングのカーソル（5 節）にそのまま使える。代わりに、ID から作成の時刻が分かる。`created` を公開しているので、隠す情報はない。
-- 例外は、作成と確定を 1 回で送る PaymentIntent。ID を `Idempotency-Key` から決めるので、作成の順に並ばない（[data-model.md](data-model.md) の 3.1 節）。長さと形は同じである。
+- 例外は、作成と確定を 1 回で送る PaymentIntent と、返金。ID を `Idempotency-Key` から決めるので、作成の順に並ばない（[data-model.md](data-model.md) の 3.1 節）。長さと形は同じである。
 - 接頭辞の付け方は本家に合わせる。本家は接頭辞の一覧を公式には文書にしていないため、API リファレンスの例の値から採った（例：`cus_`、`pi_`、`pm_`、`ch_`、`evt_`）。
 
 | 接頭辞 | 種類 | 接頭辞 | 種類 |
@@ -139,7 +139,7 @@ https://api.<domain>/v1/<リソース>[/{id}[/<操作>]]
 | 絞り込み | `created[gte]` などの範囲と、リソースごとの項目（`customer` など） |
 
 - カーソルは ID そのもの。ID が UUIDv7 なので、`WHERE (account_id, id) < (:account, :cursor) ORDER BY id DESC LIMIT n+1` で引ける。カーソルの ID が存在するかは確かめない（消えたオブジェクトの ID でも続きを引ける）。
-- **PaymentIntent だけは、作成の時刻と ID の順に並べる。** 作成の順に並ばない ID があるためである（3.3 節）。カーソルの行から `created_at` を引き、`WHERE (account_id, created_at, id) < (:account, :cursor_created_at, :cursor) ORDER BY created_at DESC, id DESC LIMIT n+1` で続きを引く。カーソルの行がなければ、空の一覧ではなく 404（`resource_missing`、`param` はカーソルの項目）を返す。空を返すと、加盟店は「新しい決済はない」と受け取る。本番の行は消さない（保持の後も、個人情報を除くだけ）ので、起こるのは、テスト環境のデータを消したときと、計画外のリージョンの切り替えで行を失ったときだけである（回復が終わるまでは 503。8.1 節）。
+- **PaymentIntent と返金だけは、作成の時刻と ID の順に並べる。** 作成の順に並ばない ID があるためである（3.3 節）。カーソルの行から `created_at` を引き、`WHERE (account_id, created_at, id) < (:account, :cursor_created_at, :cursor) ORDER BY created_at DESC, id DESC LIMIT n+1` で続きを引く。カーソルの行がなければ、空の一覧ではなく 404（`resource_missing`、`param` はカーソルの項目）を返す。空を返すと、加盟店は「新しい決済（返金）はない」と受け取る。本番の行は消さない（保持の後も、個人情報を除くだけ）ので、起こるのは、テスト環境のデータを消したときと、計画外のリージョンの切り替えで行を失ったときだけである（回復が終わるまでは 503。8.1 節）。
 - 一覧は、書いた直後でも一貫して読める（writer から読むか、reader の遅延を許さない一覧は writer を使う）。本家も v1 の上位の一覧は即時に一貫すると書いている（[API v2 overview](https://docs.stripe.com/api-v2-overview)）。
 - `total_count` は出さない（本家の v1 の一覧も出さない）。
 
@@ -271,7 +271,7 @@ idempotency_keys（test・live の各クラスタ。テナントテーブル、R
   - 作成と確定を 1 回で送る要求（`confirm=true`）：作成の後に止まることがあるので、前の PaymentIntent を見つける。試行がすでにコネクタへ送られていれば（`sent`・`unknown`）、送り直さずに今の状態（`processing`）を返す。結果は、[payments.md](payments.md) の 7 節の照会が確かめる。
   - 既にある PaymentIntent の確定：前の試行（Charge）を見つける。あとは同じ。試行がまだ `pending_send` なら、新しい試行を作らず、その試行を送る。
   - キャプチャ：Charge に `capture_requested_at` があれば、送り直さずに今の状態を返す。送り直しは `sweeper` がする（同じ文書の 7.6 節）。なければ、アクワイアラが断って元に戻した後なので、最初から始める。
-- **行がないのに、キーから決まる ID の PaymentIntent がもうあることがある。** 計画外のリージョンの切り替えで冪等の記録を失い、照会で PaymentIntent だけを作り直したときである。作成から 24 時間以内なら、3 行目と同じに、その続きから進める。金額か通貨が違えば、4 行目と同じに断る。ここで新しい ID を使うと、二重に請求する。
+- **行がないのに、キーから決まる ID の PaymentIntent か返金がもうあることがある。** 計画外のリージョンの切り替えで冪等の記録を失い、照会で PaymentIntent や返金だけを作り直したときである。作成から 24 時間以内なら、3 行目と同じに、その続きから進める（返金なら、今の状態を返す）。金額・通貨か、返金の対象が違えば、4 行目と同じに断る。ここで新しい ID を使うと、二重に請求するか、二重に返金する。
 - レート制限（429）とキーの認証の失敗（401）は冪等の層より前で返るので、記録しない。
 
 ### 7.4 冪等キーを付けない要求
@@ -334,7 +334,8 @@ idempotency_keys（test・live の各クラスタ。テナントテーブル、R
 | 429（レート制限、`lock_timeout`） | `true` |
 | 409 `idempotency_key_in_use` | `true` |
 | 503（ops フラグでの停止、依存先の一時的な障害で、副作用がないと分かっている） | `true` |
-| 503（計画外のリージョンの切り替えの後、回復が終わるまでの、見つからない PaymentIntent。[infrastructure.md](infrastructure.md) の 5.4 節） | `true` |
+| 503（計画外のリージョンの切り替えの後、回復が終わるまでの、見つからない PaymentIntent と返金。[infrastructure.md](infrastructure.md) の 5.4 節） | `true` |
+| 503（切り替えの前からの決済を変えるときに、アクワイアラと照合できない。[payments.md](payments.md) の 7.7 節） | `true` |
 | 400・401・403・404・402 | `false` |
 | 500（結果不明） | 付けない |
 

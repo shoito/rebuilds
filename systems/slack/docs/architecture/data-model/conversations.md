@@ -260,7 +260,7 @@ erDiagram
   - `(workspace_id, thread_root_id, seq) WHERE thread_root_id IS NOT NULL`：スレッドの返信（`seq` の昇順）。
   - 主キー：ID での取得。保持の Worker は、UUIDv7 の ID の範囲で古い行を選ぶ（時刻の索引を別に持たない）。
 - 履歴 API は `thread_root_id IS NULL OR also_send_to_channel` の行を返す。返信のない削除済みの行は返さない。
-- 保持：ワークスペース・チャンネルの保持ポリシー（既定は無期限）。物理削除は保持の Worker だけ（ADR-0019）。
+- 保持：ワークスペース・チャンネルの保持ポリシー（既定は無期限）。物理削除は保持の Worker だけ（ADR-0019）。子の行（リアクション、メンション、ピン留め、プレビューと添付の紐付け、スレッドの購読、保存）から順に消す。返信か、ホールドの退避（`held_message_versions`）が残る行は、墓標にして残し、それらがなくなってから消す。
 - 格納：既定のまま（[capacity.md](../capacity.md) の 3.1 節）。
 - S1 の規模：1 日 500 万行、1 年で約 18 億行・約 1.8 TB。
 
@@ -400,7 +400,7 @@ erDiagram
 | `channel_id` | `uuid` | NO | | |
 | `member_id` | `uuid` | NO | | 投稿者。本人だけが一覧・編集・取り消しできる |
 | `thread_root_id` | `uuid` | YES | | 返信の予約 |
-| `body` | `jsonb` | NO | | 本文の AST |
+| `body` | `jsonb` | NO | | 本文の AST。`sent`・`canceled` にするときに空にする |
 | `body_format` | `smallint` | NO | `1` | |
 | `client_msg_id` | `uuid` | NO | | 送るときの冪等キー |
 | `send_at` | `timestamptz` | NO | | |
@@ -410,7 +410,7 @@ erDiagram
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。
-- 外部キー：`channels`、`members`、`messages`（`thread_root_id`、`sent_message_id`）。
+- 外部キー：`channels`、`members`。`thread_root_id` と `sent_message_id` には張らない。保持の Worker が、期限を過ぎた投稿を消せなくなるためである。親が残っているかは、送るときに投稿の規則で確かめる。
 - 索引：`(send_at) WHERE state = 'scheduled'`（1 分ごとの Worker。ワークスペースをまたいで期限の来た行を探すので、`tenant_resolver` の関数 `scheduler_due_items` から引く。[data-model.md](../data-model.md) の 2.3 節）、`(workspace_id, member_id, send_at)`（本人の一覧）。
 - 保持：`sent` / `canceled` / `failed` を 30 日で消す。
 - S1 の規模：数十万行。

@@ -37,7 +37,7 @@
 
 ### 編集履歴は持たない
 
-- 前の本文は保存しない。利用者は「編集すれば前の内容は消える」と期待する。削除の意味（下記）とも揃う。
+- 前の本文は保存しない。利用者は「編集すれば前の内容は消える」と期待する。削除の意味（下記）とも揃う。差分の元（`channel_events`）にも、本文を書かない（[realtime.md](realtime.md) の 4 節）。
 - 保持期間やリーガルホールドで前の本文が必要になったら、編集の経路（1 か所）に「改訂の保存」を足す。詳細は [security.md](security.md) で扱う。
 
 ## 削除
@@ -61,6 +61,7 @@
   - `seq` と `client_msg_id` の一意性を保つ。再送が新しい投稿にならない。
   - 返信のあるスレッドの親を、「このメッセージは削除されました」として表示し続ける。
 - 履歴 API は、返信のない削除済みメッセージを返さない。返信のある親は tombstone として返す。
+- **保持期間を過ぎた投稿も、期限内の返信が残っていれば、同じ形の tombstone にする**（[ADR-0019](../decisions/0019-data-retention-and-deletion.md)）。削除済みと同じなので、新しい返信は付けられない（404）。
 - スレッドの親を削除しても、返信は残る。返信の削除は、親の `reply_count` を減らす。最後の返信だったら、`last_reply_seq` と `last_reply_at` を、残りの最大の返信の値に戻す（返信がなくなれば NULL）。
 
 ## スレッド
@@ -177,6 +178,7 @@ E3 の `scheduled-messages` で作る。
 - 送信は、1 分ごとに動く Worker が `send_at` を過ぎた行を取り、通常の投稿と同じ経路（権限の判定、`client_msg_id` による冪等）で投稿する。SQS の遅延（最大 15 分）は使わない。
 - 送信の時点で、投稿者がチャンネルを読めない・無効化されている場合は送らず、状態を `failed` にして本人に知らせる。
 - 予約は、本人だけが一覧・編集・取り消しできる。
+- 送ったときと取り消したときに、同じトランザクションで `body` を空にする。残すと、送った投稿を消しても、同じ本文がここに残る。送れなかった予約（`failed`）の本文は、本人が書き直せるよう、30 日残す。
 
 ## カスタム絵文字
 
@@ -302,13 +304,14 @@ outbox に積むイベントの一覧。Relay が Valkey の Pub/Sub（リアル
 | `channel.archived` | 消費する | `channel_id`、`archived_by` | ○ | | | | |
 | `channel.updated` | 消費する | `channel_id`、変わった属性（トピック、説明、公開・非公開など） | ○ | | | | |
 | `channel.member_joined` / `channel.member_left` | 消費する | `channel_id`、`member_id` | ○ | | ○（`member_left` だけ。未送信の通知の取り消し） | | |
+| `message.purged` | 消費しない | `messages`（消した投稿の `id` と `content_seq`）。保持の Worker が積む内部の知らせで、端末には配らない | | ○ | | | ○（添付の削除） |
 | `thread_subscription.updated` | 消費しない | `root_message_id`、`subscribed`、`last_read_seq` | ○（本人の端末だけ） | | | | |
 
 - **Worker は、イベントを「きっかけ」として扱い、中身は DB から読み直す。** SQS（標準キュー）は順序を保証せず、重複もある。DB の現在の状態を読めば、順序が入れ替わっても最終状態が正しくなる。
 - `content_seq` は、本文を最後に変えたイベント（作成・編集・削除）の `seq`。検索インデックスの書き込みで、古い内容が新しい内容を上書きしないためのバージョン番号に使う（[search.md](search.md)）。
 - Worker の冪等キーは `(workspace_id, channel_id, seq)`。
 - `channel.*` のイベントは、アプリへのイベント（[apps.md](apps.md) の 6.2 節）の元にもなる。自分の参加・退出は、別にメンバーのストリームの `channel.joined` / `channel.left` で知らせる（[realtime.md](realtime.md) の 5 節）。
-- 差分取得（`GET .../events?after_seq=N`）は、outbox ではなく、イベントを保存するテーブルから読む。テーブルの形は [realtime.md](realtime.md) で決める。
+- 差分取得（`GET .../events?after_seq=N`）は、outbox ではなく、イベントを保存するテーブルから読む。本文は残さず、返すときに今の行から埋める。テーブルの形は [realtime.md](realtime.md) で決める。
 
 ## データモデルへの追加
 
