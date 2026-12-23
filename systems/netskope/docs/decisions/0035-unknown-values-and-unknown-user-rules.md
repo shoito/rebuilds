@@ -30,6 +30,7 @@ date: 2026-12-21
 
 - アプリ（`unknown_app`）、インスタンスの種類（`unknown_instance`）、操作（`unknown_activity`）、分類（`uncategorized`）、端末の状態（`posture_unknown`）、国（`unknown_country`）を、それぞれの軸の値としてバンドルの表に持つ（[ADR-0033](0033-policy-bundle-layout-and-rule-bitsets.md)）。
 - 規則の条件は、名指しした値でだけ真になる。「Dropbox のアップロード」の条件は、操作が `unknown_activity` の取引で偽になる。軸に条件を持たない規則は、その軸が不明でも当たる。
+- 例外は 1 つだけ。葉の証明書を作れない接続の始まりに DT-FAIL-001 の F03 と F04 を選ぶときは、分からない軸を「当たるかもしれない」と読む。判定ではなく、止めるべきものがこの後に流れうるかを知るためである（[availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.2 節。2026-12-24 に足した。前は例外がなく、止めるはずのアップロードが F04 で通った）。
 - 管理の画面は、`block` の規則の条件が、復号しない送り先や署名のないアプリで分からない軸に依っているときに知らせる（admin-console-and-policy-lifecycle の領域）。例：「個人の Dropbox へのアップロードを止める」の下に、「Dropbox の `unknown_activity` を止める」を足すよう勧める。
 - 分からない値で判定した取引は、イベントにどの軸が不明だったかを書く（[ADR-0011](0011-event-logs-privacy-and-retention.md)）。
 

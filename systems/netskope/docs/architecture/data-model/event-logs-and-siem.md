@@ -101,7 +101,7 @@ erDiagram
 | `id_seq` | 整数 | ID の層 |
 | `redaction_rules_version` | 整数 | 伏せ方の節を当てた `active` のバージョンの `version_no`（N8） |
 | `user_ref`・`device_id` | UUID | 分からなければ空 |
-| 取引の項目 | | 送り先のドメインと URL の道、方法と状態、大きさ、分類、アプリ、判定、当たった規則、段、`transaction_id`、`http_malformed` の下位の種類、`aborted`、`coach` の理由と許しの期限、送り出しの IP の組、`inspection_skipped`・`skip_reason`・`failure_profile`、`tenant_evidence_conflict`、上限で拒んだ理由のコード、`shadow`（見本） |
+| 取引の項目 | | 送り先のドメインと URL の道、方法と状態、大きさ、分類、アプリ、判定、当たった規則、段、`transaction_id`、`http_malformed` の下位の種類、`aborted`、`coach` の理由と許しの期限、送り出しの IP の組、`inspection_skipped`・`skip_reason`・`failure_profile`・`skip_phase`（検査せずに通した取引だけ。通す前の 1 件目が `start`、終わりの 2 件目が `end`。`transaction_id` で結ぶ。[ADR-0065](../../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）、`tenant_evidence_conflict`、上限で拒んだ理由のコード、`shadow`（見本） |
 | アプリの操作の項目 | | `app_id`、`activity`、`instance`（`corporate`・`other`・`unknown`）、`instance_id`、`tenant_restriction`、ファイル名、大きさ、ハッシュ |
 | `dlp_incident` の項目 | | 規則、プロファイル、一致の種類ごとの数、ファイル名、大きさ、SHA-256、インスタンスの種類、動作、`inspection_skipped` の理由 |
 | `malware_alert` の項目 | | SHA-256、真の形式、判定、エンジン、`degraded`、`inspection_skipped` の理由 |
@@ -164,11 +164,11 @@ erDiagram
 | `tenant_id`・`pop_id`・`event_type`・`window_start` | | NOT NULL | 主キー |
 | `written`・`dropped`・`stored` | `bigint` | NOT NULL | |
 | `duplicates_removed` | `bigint` | NOT NULL | |
-| `missing` | `bigint` | NOT NULL | `written - dropped - stored`（0.01% を超えたらアラート） |
+| `missing` | `bigint` | NOT NULL | `written - dropped - stored`（目標は 0.01% 以下、0.1% を超えたらチケット。[runbooks/README.md](../../runbooks/README.md) の 1 節） |
 
 ### 3.5 `log_ingest_positions`
 
-S3 に書き終えた最後の位置（大阪で再開するとき、`log-spool` はこの位置の続きから送り直す。[ADR-0075](../../decisions/0075-osaka-dr-for-control-plane.md)）。区分 M。
+S3 に書き終えた最後の位置。取り込みの進みを見る。大阪で再開するときの送り直しの範囲は、この位置でなく、件数の記録と S3 にある数の比べで決める（[ADR-0075](../../decisions/0075-osaka-dr-for-control-plane.md)。2026-12-24 に直した）。区分 M。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -252,6 +252,6 @@ S3 に書き終えた最後の位置（大阪で再開するとき、`log-spool`
 | もの | 置き場所 | 中身 | 消え方 |
 | --- | --- | --- | --- |
 | 伏せる前の値 | `log-spool` のメモリだけ | 問い合わせの文字列、送り元の IP など | 伏せた後に捨てる |
-| 手元の保管 | 機械のディスク（暗号化） | 伏せた後のイベントを圧縮。その PoP が全体の最大を 24 時間受けた量（1 台 約 15 GB） | 送れたら消す。あふれたら `page` → `app_activity` → それ以外の順に古いものから捨て、`log_gap` を書く |
-| 件数の記録 | 同上 | `spool_manifest` の行 | 捨てない |
+| 手元の保管 | 機械のディスク（暗号化） | 伏せた後のイベントを圧縮。その PoP が全体の最大を 24 時間受けた量（1 台 約 15 GB） | 送った後も、書いてから 24 時間は消さない（ADR-0075）。あふれたら `page` → `app_activity` → それ以外の順に古いものから捨て、`log_gap` を書く。`inspection_skipped` のイベントと `client_skip` は、種類によらず最後の段（ADR-0056） |
+| 件数の記録 | 同上 | `spool_manifest` の行 | あふれても捨てない。大阪で再開したら、直近 24 時間の分を先に送る |
 | 送った位置 | 同上 | `(tenant_id)` ごとの送り終えた `spool_seq` | 置き換え |

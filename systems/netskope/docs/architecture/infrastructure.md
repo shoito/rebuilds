@@ -149,7 +149,7 @@ flowchart LR
 | アカウント | `signing-prod`（本番）、`signing-nonprod`（試験）。入れるのは署名の承認者だけ |
 | 経路 | `prod` の `policy-service`・`catalog-service`・`identity-sync` から PrivateLink の署名の依頼の API だけ |
 | 署名の鍵 | KMS の非対称鍵（ECDSA P-256）。バンドルの種類ごとに分ける（ポリシーと共通のバンドル、ID の差分、`threat-fastpath`。[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)）。東京を主、大阪に写し（同じ鍵の材料）。使用の権限は `bundle-signer` の役割だけ |
-| 境界の中の表 | テナントごとの連番 `bundle_seq`、管理者の役割の写し（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。境界の中の DB に置き、大阪へ写す |
+| 境界の中の表 | テナントごとの連番 `bundle_seq`、管理者の役割の写し（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。境界の中の DB に置き、大阪へ写す。大阪で使い始めるときは、署名の前に連番を 100 万進める（[ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md)） |
 | 記録 | 署名の記録を `log-archive` へ送る。毎週見直す（[runbooks/README.md](../runbooks/README.md) の定期の作業） |
 
 ### 4.5 帯域の見積もり
@@ -175,7 +175,8 @@ flowchart LR
 | もの | 大阪での持ち方 | RPO |
 | --- | --- | --- |
 | Aurora | Aurora Global Database の二次 | 5 分以内 |
-| イベント（保管済み） | S3 のリージョンをまたぐ写し | 写しの遅れの分 |
+| 署名の境界の DB | 大阪への写し。昇格の後、署名の前に連番を進める | 写しの遅れの分 |
+| イベント（保管済み） | S3 のリージョンをまたぐ写し。遅れた分は PoP の `log-spool` から送り直す | 0（PoP の 24 時間の中なら） |
 | イベント（まだ S3 にないもの） | PoP の `log-spool` から送り直す | 0（PoP の 24 時間の中なら） |
 | バンドルの署名の鍵、テナントのデータの鍵 | KMS の写しの鍵 | 0 |
 | バンドル（公開済み）、コンテナの画像 | S3・ECR の写し | 0 |
@@ -191,7 +192,7 @@ gantt
     section 判断
     障害の確かめと切り替えの判断 :d1, 00:00, 60m
     section 切り替え
-    Aurora の昇格と ops の停止 :s1, after d1, 15m
+    Aurora と境界の DB の昇格、連番を進める、ops の停止 :s1, after d1, 15m
     大阪の Fargate の台数を上げる :s2, after s1, 30m
     pop-agent と log-spool と管理の画面の名前を大阪へ :s3, after s2, 15m
     section 再開
@@ -267,7 +268,7 @@ gantt
 | 専用線と VPN の両方 | `pop-agent` の報告の途絶、`watch` の心拍 | データプレーンは最後のバンドルで執行を続ける。イベントは `log-spool` にためる（24 時間） | 経路の回復の後に送り直す（4.7 節） |
 | 東京の 1 つの AZ | AWS の Health Dashboard、ALB の健康の検査 | 残る 2 つの AZ で動く。Aurora は別の AZ へ切り替わる | 自動 |
 | 東京のリージョン | 同上、`watch`（主は大阪） | データプレーンは影響なし。1 時間を超える見込みで大阪へ切り替える | [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)、4.6 節 |
-| `bundle-signer` の停止 | 署名の失敗の率 | 新しいバンドルを公開できない。PoP は前のバンドルで動き続ける（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | `bundle-signer` の再起動。大阪の `bundle-signer` へ切り替え |
+| `bundle-signer` の停止 | 署名の失敗の率 | 新しいバンドルを公開できない。PoP は前のバンドルで動き続ける（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | `bundle-signer` の再起動。大阪の `bundle-signer` へ切り替え（最初の署名の前に、連番を 100 万進める。[ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md)） |
 | KMS の東京の障害 | 署名とデータの鍵の操作の失敗 | バンドルの公開が止まる。PoP は HSM で包んだデータの鍵で動き続ける（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | 大阪の写しの鍵を使う |
 
 ## 6. 上限
@@ -305,8 +306,8 @@ gantt
 | `bundle-signing-boundary` | `signing-prod` のアカウント、PrivateLink の経路、KMS の署名の鍵と大阪の写し、署名の記録の `log-archive` への送り出し（確かめの中身は E6 の `bundle-signer-tenant-policy`） | 0074、0034 |
 | `direct-connect` | 各 PoP の専用線 2 本、Direct Connect Gateway、東京と大阪の Transit Gateway | 0074 |
 | `backup-vpn` | 各 PoP の予備の VPN、BGP の経路の重み、間引きの設定 | 0074 |
-| `control-plane-dr` | 大阪の小さな待機、Aurora Global Database、KMS と ECR と S3 の写し、0 台の Fargate | 0075 |
-| `log-spool-resend` | `log-spool` の送った位置と保管の確かめの位置、Aurora の位置の記録、送り直しの帯域の上限 | 0075 |
+| `control-plane-dr` | 大阪の小さな待機、Aurora Global Database、KMS と ECR と S3 の写し、0 台の Fargate、連番を進める手順、PoP が知る無効化の受け取り、管理者の確かめの画面 | 0075 |
+| `log-spool-resend` | `log-spool` の 24 時間の保管、件数の記録と大阪の S3 の数の比べ、足りない窓の送り直し、帯域の上限 | 0075 |
 | `dr-drill` | 半年ごとの訓練、RTO・RPO の計測 | 0075 |
 
 roadmap の E1 の `aws-accounts-and-network`・`bundle-signing-boundary`、E2 の `direct-connect`、E14 の `control-plane-dr`、E16 の `dr-drill` に対応し、`backup-vpn`・`log-spool-resend` を足す。

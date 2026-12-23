@@ -89,6 +89,7 @@ erDiagram
 | 端末の鍵 | TPM・Secure Enclave（許したテナントだけソフトウェア） | 登録の時に作る。取り出せない | 登録のし直しで替える |
 | 端末の証明書 | OS の証明書の保管 | 7 日。残り 2 日で更新（[ADR-0054](../../decisions/0054-device-certificate-lifecycle.md)） | 期限 |
 | 設定と例外の一覧の写し | クライアントのディスク（端末の鍵で暗号化） | `client_configs`、`office_markers`、例外の一覧、PoP の候補の最後の答え | 新しい値で置き換え |
-| PoP を通さずに通した接続の記録 | 同上 | 時刻、送り先の名前（なければ IP）、大きさ、理由（`client_steering.no_pop`・`client_steering.captive_portal`）。URL の道と中身は持たない | 7 日か 10 万件。あふれたら古いものから捨て、捨てた数を残す。PoP に届いたら送る（ADR-0065） |
+| PoP を通さずに通した接続の記録 | 同上 | つなぐ前に書く 1 件（時刻、送り先の名前（なければ IP）、理由 `client_steering.no_pop`・`client_steering.captive_portal`）と、終わりに書く 1 件（大きさ）。URL の道と中身は持たない | PoP に届いたら送り、`log-spool` がディスクに書いたと答えたら消す。7 日か 10 万件であふれたら古いものから捨て、捨てた数を残す（ADR-0065） |
+| 断られた印 | 同上 | 断られた理由と時刻（`revoked`。ADR-0054） | 登録のし直し。再起動では消えない |
 | 端末の状態の報告 | メモリ | 5 項目を 15 分ごととネットワークの変化のたびに集め、端末の鍵で署名（[ADR-0017](../../decisions/0017-device-posture-reporting-and-freshness.md)） | 流れを開く時に送る |
 | ポータルの窓の回数 | メモリ | ネットワークごとの最後に窓を開いた時刻（1 時間に 1 回） | 再起動で消える |

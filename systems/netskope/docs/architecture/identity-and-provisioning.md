@@ -185,6 +185,7 @@ stateDiagram-v2
     active --> active: 更新（残り 2 日を切った）
     active --> revoked: 利用者の無効化、端末の削除、鍵の漏れの疑い
     active --> expired: 7 日の間に更新がない
+    expired --> revoked: 同上
     expired --> active: 利用者が active で、端末が削除されていない更新
     revoked --> [*]: 登録のし直し（新しい device_id）
 ```
@@ -193,19 +194,23 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `enrolling` → `active` | クライアントが登録の符号と CSR を送る | 符号が未使用で 5 分以内、CSR の鍵が TPM・Secure Enclave の証明（attestation）を持つか、テナントがソフトウェアの鍵を許している | 証明書（7 日）を出す。`device_id` を割り当てる |
 | `active` → `active` | 更新の要求（端末の鍵で署名） | DT-ID-002 | 新しい証明書（同じ鍵） |
-| `active` → `revoked` | SCIM の無効化、管理者の削除、セキュリティの判断 | — | 失効の一覧に入れる。ID の差分の優先の流れ |
-| `active` → `expired` | 期限の時刻 | — | なし（PoP は期限切れで拒む） |
+| `active`・`expired` → `revoked` | SCIM の無効化、管理者の削除、セキュリティの判断 | — | 失効の一覧に入れ、証明書の期限の 30 日後まで残す。ID の差分の優先の流れ |
+| `active` → `expired` | 期限の時刻 | — | なし（PoP は期限切れで拒み、理由を返す） |
 | `expired` → `active` | 更新の要求 | DT-ID-002。加えて、期限切れから 30 日以内 | 新しい証明書 |
 
 **更新の判定**（DT-ID-002。表が正）：
 
 | # | 利用者 | 端末 | 前の証明書 | 結果 |
 | --- | --- | --- | --- | --- |
-| 1 | `active` | `active` か `expired`（30 日以内） | 失効していない、署名が同じ鍵 | 出す |
-| 2 | `active` | `expired`（30 日を超える） | — | 拒む（`reenroll_required`） |
-| 3 | `disabled` か `held` の無効化の対象 | どれでも | — | 拒む（`user_disabled`）。`held` の間は前の証明書の期限まで通信できる |
+| 1 | `active`（`held` の無効化の対象を含む） | `active` か `expired`（30 日以内） | 失効していない、署名が同じ鍵 | 出す |
+| 2 | 同上 | `expired`（30 日を超える） | — | 拒む（`reenroll_required`） |
+| 3 | `disabled` | どれでも | — | 拒む（`user_disabled`） |
 | 4 | どれでも | `revoked` | — | 拒む（`device_revoked`） |
 | 5 | どれでも | どれでも | 署名の鍵が登録の鍵と違う | 拒み、セキュリティに知らせる（`key_mismatch`） |
+
+- 「拒む」を受けたクライアントは `revoked` に入り、登録のし直しまで出ない（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)）。
+
+  > 2026-12-24 の注記：前は、`held` の無効化の対象にも更新を拒んだ。「保留の間は前の状態で判定する」（DT-ID-001 の行 2）と合わず、誤りの無効化が保留になる → 証明書の期限が切れる → 更新を断られる → 管理者が保留を取り消す、の順で、社員の端末が締め出されたままになった（使い捨てのモデルで確かめた）。保留は長くて 24 時間なので、その間は前と同じに出す。無効化が決まれば、出した証明書も失効する。
 
 - 共用の端末は、OS のログインの利用者ごとに `device_id` と証明書を分ける（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)）。
 - TPM のない端末（ソフトウェアの鍵）を許すかは、テナントの設定（既定は許さない）。許したときは、証明書に `key_protection=software` を入れ、ポリシーの「端末の状態」の条件で使えるようにする。
@@ -292,7 +297,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | テナントの IdP の停止 | ログインの失敗の率 | 登録済みの端末の通信は続く（証明書の期限まで）。新しい登録、明示のプロキシの新しいログインはできない。管理者は break-glass | IdP の再開 |
 | SCIM が届かない（IdP の側の誤り） | テナントごとの最後の SCIM の受け取りからの時間（24 時間でテナントに知らせる） | 最後の状態で判定を続ける | IdP の側の修正 |
-| `identity-sync` の停止（制御の面の障害） | 健康の検査 | PoP は最後の ID の層で判定を続ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。更新は失敗し、証明書の期限まで通信できる | 大阪の DR。再開の後、outbox から差分を作る |
+| `identity-sync` の停止（制御の面の障害） | 健康の検査 | PoP は最後の ID の層で判定を続ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。更新は失敗し、証明書の期限まで通信できる | 大阪の DR。再開の後、全体の写しを配り、IdP の全員の同期をやり直してもらう（[ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md)） |
 | 署名の境界の停止 | 署名の待ちの長さ | 差分を出さない。PoP は前の状態で判定を続ける。無効化の反映が遅れる（5 分で Ops を呼ぶ） | 境界の再開 |
 | 差分の署名の検査の失敗 | `pop-agent` の拒みの記録 | 差分を当てず、前の状態で判定を続ける。全体の写しを取りに行く | 原因を調べる（[runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) に準じる） |
 | 利用者が ID の層にない（作成の差分の前に来た通信） | 判定の `user_unknown` | 「不明の利用者」の規則で判定する（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） | 次の差分 |
@@ -306,7 +311,7 @@ sequenceDiagram
 | 組 | 1 テナント 1 万、1 利用者の所属 500 | 同上。所属の上限は本システムの値 |
 | 端末 | 6 万（全体）。1 利用者 10 台 | 同上。1 利用者の台数は本システムの値 |
 | ID の層の PoP のメモリ | 1 利用者 約 1.3 KB（組のビット集合 1 万ビット ＋ 状態）× 5 万 ≒ 65 MB | 本システムの見積もり |
-| 失効の一覧 | 7 日分。1 日数百件の見込みで、数千件 | 本システムの見積もり |
+| 失効の一覧 | 約 37 日分（証明書の残り ＋ 30 日）。1 日数百件の見込みで、1 万件ほど | 本システムの見積もり |
 | SCIM の要求の速さ | 1 テナント 毎秒 50 件 | 本システムの値 |
 | ID の差分 | 1 つ 1 MiB まで。超える変更は分けるか、全体の写しにする | 本システムの値 |
 | 登録の符号 | 有効 5 分、1 回だけ | 本システムの値 |
@@ -324,7 +329,7 @@ sequenceDiagram
 
 | ID | 種類 | 中身 |
 | --- | --- | --- |
-| PROP-ID-001 | 性質 | SCIM の変更の任意の列（重複、順の入れ替え、連番の飛び）の後、PoP の ID の層が DB の状態と一致する（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)） |
+| PROP-ID-001 | 性質 | SCIM の変更の任意の列（重複、順の入れ替え、連番の飛び、機械の再起動、大阪への切り替え）の後、PoP の ID の層が DB の状態と一致する（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)） |
 | PROP-ID-002 | 性質 | 任意の証明書で、決めたテナントが検証に使えた中間 CA のテナントと一致する（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)） |
 | PROP-ID-003 | 性質 | 明示のプロキシで、Cookie から決めた利用者のテナントが、プロキシの名前で決めたテナントと一致する（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） |
 | DT-ID-001 | 決定表 | 多数の無効化の保留（4.3 節） |

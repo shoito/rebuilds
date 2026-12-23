@@ -99,7 +99,7 @@ flowchart TB
 | `key-node` | `pop-keyservice`（葉の作成と 2 段目のキャッシュ）を動かす小さな機械 2 台。管理ネットワークと HSM のネットワークにだけつなぐ | ADR-0019、[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
 | HSM | テナントの CA の鍵。PoP ごとに 2 台で、HSM の機能で写す | [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) |
 | 経路の機器 | 回線と IX の終端、BGP、ECMP（resilient hashing）、入口の ACL、送り出しのポートの範囲での振り分け | ADR-0019、[ADR-0021](../decisions/0021-egress-ip-pools-and-stickiness.md)、[ADR-0022](../decisions/0022-transit-peering-and-ddos-defense.md) |
-| 管理ネットワーク | 機器の構成、計測、`pop-agent` のバンドルの取得、`log-spool` の送り出し。利用者の通信用ネットワークと分ける | ADR-0019 |
+| 管理ネットワーク | 機器の構成、計測、`pop-agent` のバンドルの取得（制御の面から。答えがなければ、ほかの機械から）、`log-spool` の送り出し。利用者の通信用ネットワークと分ける | ADR-0019 |
 
 - `pop-node` の中の部品は、プロセスごとに CPU とメモリの上限（cgroup）を持つ。提供者の検査の SDK は別のプロセスで、ネットワークを持たない（[ADR-0009](../decisions/0009-inspection-engines-boundary.md)）。
 - 葉のキャッシュは 2 段で、1 段目は各 `pop-node` の `inline-proxy`、2 段目は `pop-keyservice` が持つ（[tls-interception.md](tls-interception.md)、ADR-0029）。
@@ -132,8 +132,8 @@ flowchart TB
 | `serving` | 過負荷（[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)） | `shedding` | 新しい流れに `GOAWAY`。今の流れは続ける |
 | `shedding` | 過負荷が 30 秒続けて解けた | `serving` | |
 | `draining` | 流れが 0、または 10 分たった | `withdrawn` | 残りの流れを切り、広告を取り下げる |
-| `withdrawn` | 作業が終わり、健康の確かめが 60 秒続けて通った | `serving` | 広告を始める |
-| `down` | 健康の確かめが 60 秒続けて通った | `serving` | 広告を始める |
+| `withdrawn` | 作業が終わり、健康の確かめが 60 秒続けて通り、規則と人の新しさを確かめた（下） | `serving` | 広告を始める |
+| `down` | 健康の確かめが 60 秒続けて通り、規則と人の新しさを確かめた（下） | `serving` | 広告を始める |
 
 ```mermaid
 stateDiagram-v2
@@ -143,9 +143,20 @@ stateDiagram-v2
     serving --> shedding : 過負荷
     shedding --> serving : 30 秒解けた
     draining --> withdrawn : 流れ 0 か 10 分
-    withdrawn --> serving : 60 秒健康
-    down --> serving : 60 秒健康
+    withdrawn --> serving : 60 秒健康、新しさを確かめた
+    down --> serving : 60 秒健康、新しさを確かめた
 ```
+
+- **戻る前に、規則と人の新しさを確かめる。** `pop-agent` は、バンドルと ID の層の最新の連番を 1 回問い合わせ、新しいものがあれば当ててから、広告を始める。
+  - 問い合わせる先は、まず制御の面。答えがなければ、同じ PoP のほかの機械と、もう一方の PoP の機械（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) の「配布」）。
+  - どこからも答えがなければ、手元の最後のもので戻る（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。
+  - ポリシーのバンドルか ID の層が手元にない機械は、取れるまで戻らない。
+
+  > 2026-12-24 の注記：前は、健康の確かめだけで戻った。管理者が規則を変える（社員が退職する）→ 機械 1 が当てる → 休んでいた機械 2 が起動し、60 秒健康で接続を受け始める → 接続が届く、の順で、変える前の規則が戻り、退職した人が通った。ID の層を失った機械では、退職した人が「不明の利用者」として判定された。3 つの条件（戻る前に確かめる、ほかの機械にも聞く、ID の層がなければ戻らない）は、1 つでも外すと壊れる（使い捨てのモデルで確かめた）。
+
+- **健康の確かめは、`log-spool` がディスクに書けることも見る。** ただし、書ける機械が PoP の半分を切ったら、この項目は見ない（外れていた機械も戻る）。
+
+  > 2026-12-24 の注記：この行を足した。書けない機械は、検査せずに通してよい通信も止める（[availability-and-failure-modes.md](availability-and-failure-modes.md) の F22）。端末のトンネルは同じ機械につながったままなので、開き直しても通らなかった。半分の条件がないと、どの機械も書けない時に全部が外れ、検査した通信まで止まった（どちらも使い捨てのモデルで確かめた）。
 
 - `GOAWAY` を受けたクライアントは、同じ入口の IP へ新しい接続を張り、ECMP で他の機械に届く（[steering-and-client.md](steering-and-client.md) の 4.3 節）。
 - PoP の drain（`ops.pop_drain.<pop>`）は、全機械を `draining` にし、`gslb` が候補から外す。戻すのは 2 人の承認で、`gslb` の重みで段階に戻す（[runbooks/pop-failover.md](../runbooks/pop-failover.md)）。
@@ -221,7 +232,7 @@ sequenceDiagram
     Note over A: 20:06 に残りの流れ 8（長い WebSocket）
     A->>R: 流れ 0 か 10 分（20:10:00）、広告を取り下げる
     D->>A: イメージを入れ替える（20:10〜20:14）
-    A->>R: 健康 60 秒の後に広告（20:15:00）
+    A->>R: 健康 60 秒と連番の確かめの後に広告（20:15:00）
 ```
 
 1. 20:00 の `GOAWAY` の後、600 台のクライアントは新しい流れを他の 9 台へ張る。9 台の流れは 1 台あたり約 600 → 約 667 に増える（各機械の上限の中。[capacity.md](capacity.md) の 5.1 節）。
@@ -234,7 +245,7 @@ sequenceDiagram
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| 機械 1 台の故障 | 健康の確かめ 3 秒、BFD 1 秒 | 広告の取り下げ。その機械の流れは切れ、クライアントが同じ入口に張り直す | 60 秒健康で戻す |
+| 機械 1 台の故障 | 健康の確かめ 3 秒、BFD 1 秒 | 広告の取り下げ。その機械の流れは切れ、クライアントが同じ入口に張り直す | 60 秒健康で、新しさを確かめてから戻す（4.3 節） |
 | 機械の過負荷 | CPU・メモリ・流れの数（ADR-0064） | `shedding`。新しい流れを他の機械へ | 30 秒解けたら戻す |
 | PoP の半分以上の機械が過負荷 | `pop-agent` | `gslb` に `degraded`。新しい端末を他の PoP へ | 解けたら `ok` |
 | 回線の事業者 1 つの停止 | BGP のセッションの切断 | もう 1 つの事業者と IX で受ける | 事業者の復旧 |
@@ -275,6 +286,7 @@ sequenceDiagram
 | PROP-POP-001 | 性質 | 機械の追加・取り下げの任意の列で、取り下げていない機械の既存の接続の振り先が変わらない（resilient hashing の模型） |
 | PROP-POP-002 | 性質 | 任意の健康の列で、`gslb` の答えの候補が空にならない |
 | PROP-POP-003 | 性質 | 同じ `(tenant_id, user_ref)` は、同じ PoP の中でどの機械からでも同じ送り出しの IP。専用の IP は別のテナントに使わない |
+| PROP-POP-004 | 性質 | 機械の停止・復帰、ディスクの読めない ID の層、制御の面の停止、専用線の切断の任意の列で、機械は、つながる相手のどれより古い規則と人で接続を受け始めない。1 台に届いたバンドルと ID の差分は、制御の面が止まっていても、つながるすべての機械に届く |
 
 - 検証の PoP での試験：機械の drain（切れる流れ 0）、機械の電源断、回線 1 つの切断、HSM 1 台の停止、洗浄のサービスへの迂回と戻し（四半期ごと）。
 - 負荷の試験は [capacity.md](capacity.md) の 9 節（LT-4 の接続の洪水）。

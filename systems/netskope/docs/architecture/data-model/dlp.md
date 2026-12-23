@@ -193,10 +193,10 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id`・`job_id` | `uuid` | NOT NULL | 主キー |
-| `event_id` | `uuid` | NOT NULL | 元の取引 |
+| `event_id` | `uuid` | NOT NULL | 元の取引（通す前に書いた 1 件目のイベント） |
 | `copy_ref` | `text` | NULL | 写しの S3 の鍵。消したら NULL |
 | `rule_id` | `text` | NOT NULL | |
-| `state` | `text` | NOT NULL | `queued`・`scanning`・`done`・`failed` |
+| `state` | `text` | NOT NULL | `queued`・`scanning`・`done`・`failed`・`lost`（写しが届かなかった。1 時間ごとの照らし合わせが足す。[../dlp.md](../dlp.md) の 4.7 節） |
 | `result` | `jsonb` | NULL | 一致の種類と数、ML の分類（アラートにする） |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `copy_deleted_at` | `timestamptz` | NULL | `CHECK (copy_deleted_at <= created_at + 24 時間)` を Worker が守る |

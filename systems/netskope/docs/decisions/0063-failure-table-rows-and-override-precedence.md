@@ -61,6 +61,8 @@ ADR-0004 にない障害：
 > 2026-12-21 の注記：統合で DT-FAIL-001 に F18〜F21（失効の応答、マルウェアの検査のエンジンの片方だけの失敗、`policy-eval` の想定外の誤り、名前の解決の部品の障害）を足し、結果の列挙に `remaining_engine_result`（残りのエンジンの判定で決め、`degraded` を記録する。F19）を足した。4 行とも上書きできない。値の確かめは [availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.2 節にある。
 >
 > 2026-12-23 の注記：F20 は `block` で決めた。F19 は `balanced` と `availability_first` を `remaining_engine_result`、`security_first` の危ない形式（F05 の種類）だけを `block` に決めた。原因に `circuit_open` も含める（DOC-047）。DLP の索引のバンドルが PoP に届いていないときは、行を足さず、`dlp_inline` の原因 `index_pending` として F07・F08 に当てる（DOC-048）。
+>
+> 2026-12-24 の注記：F22（検査せずに通す記録を手元に書けない）を足した。型によらず `block` で、上書きできない。検査せずに通すことが、ほかの行か規則の指定（`on_oversize` など）で決まった後に引く行である。鍵の部品は `skip_record`、結果の列挙は増えない（[ADR-0065](0065-inspection-skipped-reasons-and-monitoring.md)）。
 
 ### 他の案を選ばなかった理由
 

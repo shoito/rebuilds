@@ -298,11 +298,11 @@ flowchart LR
 | `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-001・002（ADR-0004、ADR-0063） |
 | `failure-profiles-and-overrides` | 3 つの型、上書きの範囲と選べる結果、管理の画面（P1） |
 | `circuit-breakers-and-shedding` | 時間の予算、サーキットブレーカー（DT-FAIL-003）、過負荷の `GOAWAY`（ADR-0064） |
-| `skip-reasons-and-monitoring` | 理由のコード、見張り、テナントの画面、古さの知らせ（ADR-0065。画面は理由のコードごと。P27） |
-| `fault-injection-suite` | DT-FAIL-001 の F01〜F21 の障害の注入 |
+| `skip-reasons-and-monitoring` | 理由のコード、通す前の記録（F22）、見張り、テナントの画面、古さの知らせ（ADR-0065。画面は理由のコードごと。P27） |
+| `fault-injection-suite` | DT-FAIL-001 の F01〜F22 の障害の注入 |
 | `failure-audit` | 障害の事象の数え直し（PROP-OBS-002） |
-| `control-plane-dr` | 大阪の小さな待機、Aurora Global Database、KMS と ECR と S3 の写し、0 台の Fargate（ADR-0075） |
-| `log-spool-resend` | `log-spool` の送った位置と保管の確かめの位置、Aurora の位置の記録、送り直しの帯域の上限（ADR-0075） |
+| `control-plane-dr` | 大阪の小さな待機、Aurora Global Database、KMS と ECR と S3 の写し、0 台の Fargate、連番を進める手順、PoP が知る無効化の受け取り、管理者の確かめの画面（ADR-0075） |
+| `log-spool-resend` | `log-spool` の 24 時間の保管、件数の記録と大阪の S3 の数の比べ、足りない窓の送り直し、帯域の上限（ADR-0075） |
 
 ### E15 日本の法令の対応
 

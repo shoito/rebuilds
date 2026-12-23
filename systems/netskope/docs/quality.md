@@ -70,9 +70,11 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **A. 障害の時の決定表（DT-FAIL）**
 
 - **表駆動**：部品 × トラフィックの種類 × 型 × 上書き（事務所の中と外、端末の組）の全組み合わせを `decide_on_failure` に流し、期待する結果と一致する。期待する値は QA が持つ。
-- **行**：DT-FAIL-001 の F01〜F21（F12〜F21 は工程 2 と統合で足した）、サーキットブレーカーの遷移（DT-FAIL-003）、過負荷での検査の飛ばし 0（PROP-FAIL-002）。
+- **行**：DT-FAIL-001 の F01〜F22（F12〜F21 は工程 2 と統合で、F22 は 2026-12-24 に足した）、サーキットブレーカーの遷移（DT-FAIL-003）、過負荷での検査の飛ばし 0（PROP-FAIL-002）。
+- **接続の始まりの選び方**：HSM を 2 台とも止める → 社員がファイルの受け渡しの SaaS へつなぐ → HSM を戻す → ファイルを送る、の順を、任意のポリシーで流す。DLP の規則に当たりうる接続は F03 になり、F04 で通した接続から、調べるべき本文が出ない（PROP-POL-006）。
+- **記録の順番**：検査せずに通すたびに、記録を書く前・書いた直後・通した直後・取引の途中で、プロキシ、`log-spool`、クライアントを止める。通したのに記録がないもの 0。記録を書けない間は、検査した通信だけが通る（F22、PROP-FAIL-004）。1 台だけが書けないときは、その機械が外れ、端末は別の機械で通る。全部の機械が書けなくても、検査した通信は止まらない。
 - **障害の注入**：手元の PoP で、HSM（1 台と 2 台の停止を分ける）・`pop-keyservice` の 1 つ・検査のエンジン・DLP・制御の面への接続・ログの送り出しを 1 つずつ止め、実際の通信（復号が要る規則、要らない規則、各種類のダウンロードとアップロード）が表のとおりに通る・止まることを確かめる。通したものに `inspection_skipped` が記録される。
-- **制御の面の障害**：制御の面を 24 時間止めても、PoP の判定が変わらない（バンドルの ID が変わらず、判定の結果が止める前と一致する）。
+- **制御の面の障害**：制御の面を 24 時間止めても、PoP の判定が変わらない（バンドルの ID が変わらず、判定の結果が止める前と一致する）。止める前に 1 台にだけ届いたバンドルと ID の差分は、ほかの機械にも届く（PROP-POP-004）。
 
 **B. テナントの分離（PROP-TEN）**
 
@@ -91,11 +93,14 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **生成器**：6 つの軸の任意の規則の一覧（重なり、隠れた規則、既定の規則、不明の値、不明の利用者の一覧）、任意の要求（利用者、組、端末の状態、アプリ、操作、送り先、DLP の結果、本文がない取引）。
 - **性質**：`policy-eval`（バンドル）と `policy-ref`（素直な上から順の解釈）の判定が一致する。見出しの段で決まった判定は、本文の段の結果で変わらない（本文の段に回るのは、DLP の規則が候補に残るときだけ）。判定は 200µs を超えない。
 - **バンドル**：署名のないバンドル、別のテナントのバンドル、古い ID のバンドルを `pop-agent` が読み込まない。
+- **戻る機械**：規則の変更と退職を配る途中で、機械の停止・再起動・復帰、制御の面の停止、専用線の切断を任意の順に混ぜる。戻った機械が、つながる相手のどれより古い規則と人で受け始めない。ID の層を読めない機械は戻らない（PROP-POP-004、PROP-ID-001）。
+- **公開と戻しの同時**：公開と戻しを同時に進め、署名の後で片方を遅らせる・止める。画面の `active` と PoP の規則が一致する（PROP-ADM-001）。
 
 **E. DLP（DT-DLP、PROP-DLP）**
 
 - **試験のベクトル**：マイナンバー（正しい検査の数字・誤った数字・区切りの違い・全角）、カード番号（Luhn の正誤、ブランドの桁）、辞書、完全一致、指紋。形式は docx・xlsx・pptx・pdf・csv・txt・zip の入れ子（深さ 1〜4）。列の見出しの語、しきい値の境界（9 件と 10 件）、展開の比、`encrypted`・`unsupported_format`。期待する値は QA が持つ。
 - **性質**：上限の外（大きさ、深さ、数、時間）と調べきれない本文が、規則の `dlp.on_oversize`・`dlp.on_unscannable` の指定どおりに扱われる。黙って通る件数 0。`dlp-match` と `dlp-ref` の一致の数が同じ。
+- **後での検査**：「後で調べる」で通した直後に `inline-proxy` を止め、写しを失わせる。1 時間ごとの照らし合わせが見つけ、「後で調べられなかった」とテナントに見える（[dlp.md](architecture/dlp.md) の 4.7 節）。
 - **合成のデータ**：マイナンバーとカード番号は、検査の数字の規則で生成した架空の値だけを使う。実在の番号を使わない。
 
 **F. アプリの識別（DT-APP）**
@@ -106,7 +111,8 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **G. ログ（漏れの経路と欠け）**
 
 - **漏れの経路の表**：伏せる値（問い合わせの文字列、一致した部分の文字、氏名とメールアドレス、送り元の IP）が、既定の設定で、イベント、検索の結果、SIEM への書き出し、アラートの本文、制御の面のアプリのログ、トレースに出ないことを、経路の表の行ごとに確かめる。表の行は、新しい経路を足す変更で足す。工程 2 で足した行：クライアントの手元の `inspection_skipped` の記録、試しの判定、影の評価の違いの見本、監査ログ、書き出し用のバッチ、アラートの知らせ（メール、Webhook）、サポートの参照の画面、メトリクス、アプリのログ、トレース、`watch` の結果。
-- **欠け**：PoP の `log-spool` の書いた数と、保管の数を、PoP と時間の窓ごとに照らす。ログの送り出しを止めて 24 時間ためてから戻し、欠けがない。24 時間を超えたら、捨てた数が欠けの記録に残る。あふれたときは種類の段の順（取引 → アプリの操作 → それ以外）に捨て、欠けの記録がテナントに見える（[ADR-0056](decisions/0056-event-envelope-spool-and-count-reconciliation.md)）。
+- **欠け**：PoP の `log-spool` の書いた数と、保管の数を、PoP と時間の窓ごとに照らす。ログの送り出しを止めて 24 時間ためてから戻し、欠けがない。24 時間を超えたら、捨てた数が欠けの記録に残る。あふれたときは種類の段の順（取引 → アプリの操作 → それ以外）に捨て、欠けの記録がテナントに見える（[ADR-0056](decisions/0056-event-envelope-spool-and-count-reconciliation.md)）。検査せずに通した記録は、最後まで残る（PROP-LOG-004）。
+- **大阪への切り替えの欠け**：Aurora の写しと S3 の写しを別々に遅らせてから、大阪へ切り替える。件数の記録と S3 の数の比べで、足りない窓がすべて送り直される（PROP-LOG-002）。
 
 **H. 遅れと互換**
 
@@ -118,10 +124,13 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **I. 切り替え（`client-sim`、DR の訓練）**
 
 - PoP の停止、GSLB の停止、UDP の遮断、キャプティブポータル（窓の 1 時間に 1 回の制限を含む）、スリープからの復帰、両方の PoP の停止（型ごと）で、クライアントが決めた順に移る。NFR-005 を満たす。
+- 古いバンドルを持つ PoP へ移っても、クライアントの例外の一覧と型は前に戻らない（PROP-STEER-006）。
+- 大阪への切り替えの訓練では、東京が、PoP にだけ届いた退職・規則の公開・イベントを残して止まった場面を作る。退職した人が入れない、最後の公開が写しにないことに管理者が気づける、イベントの欠けが 0（[ADR-0075](decisions/0075-osaka-dr-for-control-plane.md)）。
 
 **J. ID**
 
 - SCIM の無効化、組の変更、端末の削除が、5 分以内に PoP の判定と端末の証明書に反映される。失効した証明書でトンネルを張れない。失効した端末のクライアントは `revoked` に入る（DT-FAIL-001 の F18）。多数の無効化は保留になる（DT-ID-001）。
+- 退職、証明書の期限、端末の再起動、PoP と制御の面の停止を任意の順に混ぜる。一度断られた端末は、登録のし直しまで直接につながらない。保留の間と、保留を取り消した後の社員は、締め出されない（PROP-STEER-005）。
 
 ### 2.2.2 性質と決定表の一覧
 
@@ -129,19 +138,19 @@ ID は各領域の文書の「テストと性質」の節で付けた。テス�
 
 | 領域（Epic） | ID | 正本 |
 | --- | --- | --- |
-| 障害の時の振る舞い（E14） | DT-FAIL-001〜003、PROP-FAIL-001〜003 | [availability-and-failure-modes.md](architecture/availability-and-failure-modes.md) |
+| 障害の時の振る舞い（E14） | DT-FAIL-001〜003、PROP-FAIL-001〜004 | [availability-and-failure-modes.md](architecture/availability-and-failure-modes.md) |
 | テナントの隔離（E13） | DT-TEN-001・002、PROP-TEN-001〜005 | [tenant-isolation.md](architecture/tenant-isolation.md) |
 | TLS の復号（E5） | DT-TLS-001〜004、PROP-TLS-001〜004 | [tls-interception.md](architecture/tls-interception.md) |
 | インラインのプロキシ（E4） | DT-PRX-001〜003、PROP-PRX-001〜005 | [inline-proxy.md](architecture/inline-proxy.md) |
-| ポリシーエンジン（E6） | DT-POL-001・002、PROP-POL-001〜005 | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
+| ポリシーエンジン（E6） | DT-POL-001・002、PROP-POL-001〜006 | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
 | 管理の画面とライフサイクル（E7） | DT-ADM-001・002、PROP-ADM-001〜004 | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md) |
 | URL の分類と脅威（E8） | DT-URL-001〜003、PROP-URL-001〜003、DT-SCAN-001・002、PROP-SCAN-001・002 | [url-categories-and-threat-protection.md](architecture/url-categories-and-threat-protection.md) |
 | アプリの識別（E9） | DT-APP-001〜005、PROP-APP-001〜003 | [saas-app-catalog-and-inline-casb.md](architecture/saas-app-catalog-and-inline-casb.md) |
 | DLP（E10） | DT-DLP-001〜003、PROP-DLP-001〜005 | [dlp.md](architecture/dlp.md) |
 | ID（E11） | DT-ID-001〜004、PROP-ID-001〜003 | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
-| ログ（E12） | DT-LOG-001〜003、PROP-LOG-001〜003 | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
-| 通り道（E3） | DT-STEER-001〜004、PROP-STEER-001〜004 | [steering-and-client.md](architecture/steering-and-client.md) |
-| PoP とネットワーク（E2） | DT-POP-001・002、PROP-POP-001〜003 | [pop-and-network.md](architecture/pop-and-network.md) |
+| ログ（E12） | DT-LOG-001〜003、PROP-LOG-001〜004 | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
+| 通り道（E3） | DT-STEER-001〜004、PROP-STEER-001〜006 | [steering-and-client.md](architecture/steering-and-client.md) |
+| PoP とネットワーク（E2） | DT-POP-001・002、PROP-POP-001〜004 | [pop-and-network.md](architecture/pop-and-network.md) |
 | 日本の法令（E15） | DT-LEGAL-001・002 | [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) |
 | 安全（E1・E16） | DT-SEC-001・002 | [security.md](architecture/security.md) |
 | 可観測性（E1・E16） | DT-OBS-001、PROP-OBS-001・002 | [observability.md](architecture/observability.md) |

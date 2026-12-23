@@ -263,7 +263,7 @@ DT-TLS-001（復号しない規則を当てる順序。上から最初に当た�
 1. `files.example-saas.jp`：前日の上位 5,000 に入っていた。`inline-proxy` の機械 3 は再起動の直後で 1 段目にないが、2 段目にある。葉の取得 2ms、TLS の握手の追加は送り先の握手を含めて 18ms（NFR-001 の 30ms の中）。
 2. `new-vendor.example.co.jp`：テナント T では初めての名前。2 段目にもない。`pop-keyservice` が P-256 の鍵をメモリで作り、HSM 1 で署名する。HSM の署名の時間は `tls-mint-poc` で測る値で、ここでは 10ms と置いた（**未検証**）。葉の取得 14ms、握手の追加 27ms。
 3. 09:05 に HSM 1 が故障した。`pop-keyservice` は HSM 2 だけで署名を続ける。HSM 2 は 1 台で 500 件/秒を使用率 60% 以下で受ける機種（約 833 件/秒以上）を選んでいる（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。テナント T の葉の作成は、DRR の重み（2,000 ÷ 50,000 = 4%）で保証された 20 件/秒を下回らない（[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md)）。
-4. 仮に HSM が 2 台とも止まったら：2 段目にある名前（前もって作った 15 万件を含む）は復号を続ける。2 段目にない名前は `leaf_cert.error` になり、`balanced` の型では、本文の検査が要る規則に当たれば止め、他は復号せずに SNI の段の判定で通す（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表）。通したものは `inspection_skipped` を記録する。
+4. 仮に HSM が 2 台とも止まったら：2 段目にある名前（前もって作った 15 万件を含む）は復号を続ける。2 段目にない名前は `leaf_cert.error` になり、`balanced` の型では、本文の検査が要る規則に当たりうるなら止め、他は復号せずに SNI の段の判定で通す（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表）。通したものは `inspection_skipped` を記録する。
 
 ## 5. 障害のときの振る舞い
 

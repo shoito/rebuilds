@@ -41,7 +41,7 @@ URL の分類と脅威の防御の設計。全体像は [README.md](README.md) �
 
 intent の守るべき振る舞いのうち、次をこの領域が持つ。
 
-- 検査を飛ばして通したダウンロードは、`inspection_skipped` と理由のコード（`oversize`、`engine_timeout` など）を記録する。
+- 検査を飛ばして通したダウンロードは、`inspection_skipped` と理由のコード（`malware_scan.oversize`、`malware_scan.timeout` など）を記録する。
 - 署名のない分類のバンドル・脅威の情報のバンドルを PoP が読み込まない。
 
 ## 3. 本家の形（確かめたこと）

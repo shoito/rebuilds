@@ -81,7 +81,7 @@ erDiagram
 | `version_no` | `integer` | NOT NULL | テナントごとに 1 から |
 | `state` | `text` | NOT NULL | `draft`・`compiled`・`shadowing`・`staged`・`active`・`superseded`・`discarded` |
 | `revision` | `integer` | NOT NULL | 編集ごとに 1 上げる（楽観の排他。`revision_conflict`） |
-| `base_version` | `integer` | NULL | 下書きを作った時の `active`。公開の時に今の `active` と比べる（`base_outdated`） |
+| `base_version` | `integer` | NULL | 下書きを作った時の `active`。署名の前と、`active` と書くときに、今の `active` と比べる（`base_outdated`） |
 | `source_version_no` | `integer` | NULL | 戻しで作った行の、戻す先 X |
 | `content` | `jsonb` | NOT NULL | 2.1.1 の節 |
 | `content_hash` | `bytea` | NULL | `compiled` 以降 NOT NULL で変わらない（I5） |
@@ -101,7 +101,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `rules` | 通常の一覧と不明の利用者の一覧。規則ごとに ID、名前、6 つの軸の条件、動作、検査の指定、`dlp.on_oversize`・`dlp.on_unscannable`・`malware.on_oversize` | `policy_editor` | [policy-model-and-engine.md](../policy-model-and-engine.md) の 4.1 節 |
 | `default_rule` | 当たらないときの既定（既定は「許して記録」） | `policy_editor` | ADR-0006 |
-| `settings.failure` | 障害の時の型 `profile`（`balanced`・`availability_first`・`security_first`）と上書きの一覧 `overrides`（`row_id` F01〜F21、`device_group`・`location`（NULL 可）、`outcome`）。`(row_id, device_group, location)` で一意 | `settings_editor` | [availability-and-failure-modes.md](../availability-and-failure-modes.md)、[ADR-0063](../../decisions/0063-failure-table-rows-and-override-precedence.md)（旧 `failure_profiles`・`failure_overrides`） |
+| `settings.failure` | 障害の時の型 `profile`（`balanced`・`availability_first`・`security_first`）と上書きの一覧 `overrides`（`row_id` F01〜F22、`device_group`・`location`（NULL 可）、`outcome`）。`(row_id, device_group, location)` で一意 | `settings_editor` | [availability-and-failure-modes.md](../availability-and-failure-modes.md)、[ADR-0063](../../decisions/0063-failure-table-rows-and-override-precedence.md)（旧 `failure_profiles`・`failure_overrides`） |
 | `settings.tls_bypass` | 復号しないテナントの指定（種類 `name`・`destination`・`category`、値、足した管理者） | `settings_editor` | [tls-interception.md](../tls-interception.md)（旧 `tenant_tls_bypass`） |
 | `settings.client_exceptions` | クライアントの例外の一覧（名前、IP の範囲） | `settings_editor` | [steering-and-client.md](../steering-and-client.md) の DT-STEER-001 |
 | `settings.redaction` | 伏せ方の規則（項目ごとに `drop`・`hmac`・`truncate_ip`・`keep`） | `settings_editor` | [event-logs-alerts-and-siem.md](../event-logs-alerts-and-siem.md) の DT-LOG-001（旧 `redaction_rules`） |
@@ -200,7 +200,9 @@ erDiagram
 | `last_content_hash` | 最後に署名したバンドルの内容のハッシュ（ID の差分は最後の outbox の位置も） |
 | `updated_at` | |
 
-- 東京と大阪で同じ鍵の材料を使う（[design-log.md](../design-log.md)）。大阪で署名するときも、この表の写しの続きから進める。
+- 東京と大阪で同じ鍵の材料を使う（[design-log.md](../design-log.md)）。大阪へ切り替えたら、最初の署名の前に、すべての行の `last_seq` に 100 万を足す（[ADR-0075](../../decisions/0075-osaka-dr-for-control-plane.md)）。
+
+  > 2026-12-24 の注記：前は「この表の写しの続きから進める」だった。写しにない数分に使った番号と重なり、PoP が新しい変更を「もう持っている番号」として捨てた（使い捨てのモデルで確かめた）。
 
 ### 3.2 `bundle_signing_records`
 
@@ -231,7 +233,7 @@ erDiagram
 | もの | 置き場所 | 中身 | 消え方 |
 | --- | --- | --- | --- |
 | バンドルの本体 | 機械のディスク（暗号化） | 最後に受け取った各種類のバンドル。共通のバンドルは `t_all` まで前のバンドルも | 新しいバンドルで置き換え |
-| 今の連番 | 機械のディスク | `(bundle_kind, tenant_id)` ごとの `bundle_seq`・`id_seq` | 置き換え。再起動の後も使う（ADR-0034） |
+| 今の連番 | 機械のメモリ | `(bundle_kind, tenant_id)` ごとの `bundle_seq`・`id_seq`。ディスクのバンドルと ID の層の、署名の見出しから読む | 再起動のたびに読み直す（ADR-0034、ADR-0053） |
 | 組み立てた表 | `inline-proxy` のメモリ | ADR-0033 のビット集合の表（`TenantMap`） | 入れ替え |
 | 利用者の組のビット集合のため | 同上 | `(bundle_id, user_ref, id_seq)` を鍵 | バンドルか ID の層の入れ替え |
 | 影の評価の集計 | `log-spool` → ログの保管の `shadow_diff_minutely` | テナント × PoP × 1 分の `(今の規則、影の規則、今の動作、影の動作、段)` ごとの件数、`undetermined_body`、飛ばした数 | 影の評価の終わりから 30 日（ADR-0038） |

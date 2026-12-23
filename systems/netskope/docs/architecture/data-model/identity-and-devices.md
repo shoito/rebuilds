@@ -145,12 +145,13 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 | `tenant_id`・`id_seq` | | NOT NULL | 主キー。`id_seq` は境界の値の写し |
 | `kind` | `text` | NOT NULL | `delta`・`snapshot`（毎時） |
 | `outbox_from`・`outbox_to` | `bigint` | NOT NULL | 作った outbox の範囲（境界が確かめる） |
+| `resumed_from` | `bigint` | NULL | 大阪へ切り替えた後の最初の `snapshot` だけ。写しの最後の `id_seq`（ADR-0075） |
 | `content_hash` | `bytea` | NOT NULL | |
 | `priority` | `boolean` | NOT NULL | `disabled` を含む差分（すぐ知らせる） |
 | `size_bytes` | `bigint` | NOT NULL | |
 | `signed_at` | `timestamptz` | NOT NULL | |
 
-差分の中身：利用者ごとの状態（`active`・`disabled`）、組のビット集合（`bundle_group_index`）、失効した `device_id` の一覧（証明書の `not_after` まで。I17）、端末の状態の上書き（`device_posture_overrides`。N14、[../data-model.md](../data-model.md) の 10 節の G1）。
+差分の中身：利用者ごとの状態（`active`・`disabled`）、組のビット集合（`bundle_group_index`）、失効した `device_id` の一覧（証明書の `not_after` の 30 日後まで。I17）、端末の状態の上書き（`device_posture_overrides`。N14、[../data-model.md](../data-model.md) の 10 節の G1）。
 
 ### 2.6 `deprovision_holds`
 
@@ -249,5 +250,5 @@ MDM の照合で食い違った端末の状態の項目（DT-STEER-003 の 5 行
 
 | もの | 置き場所 | 中身 |
 | --- | --- | --- |
-| ID の層 | `inline-proxy`・`tunnel-gw` のメモリ、ディスクに最後の写しと今の `id_seq` | `user_ref` → 状態と組のビット集合、失効した `device_id` の集合、端末の状態の上書き。ポリシーのバンドルを入れ替えても残る（ADR-0053） |
+| ID の層 | `inline-proxy`・`tunnel-gw` のメモリ。ディスクには、最後の全体の写しと、その後に当てた差分（署名のついたまま。今の `id_seq` はこの 2 つから数える） | `user_ref` → 状態と組のビット集合、失効した `device_id` の集合、端末の状態の上書き。ポリシーのバンドルを入れ替えても残る（ADR-0053） |
 | 明示のプロキシの IP の結び付け | `inline-proxy` のメモリ | `(tenant_id, 送り元の IP)` → `user_ref`（30 分。テナントが有効にしたときだけ。[ADR-0055](../../decisions/0055-explicit-proxy-authentication.md)） |

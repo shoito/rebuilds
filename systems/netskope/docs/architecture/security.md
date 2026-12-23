@@ -96,7 +96,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | `watch` | 見張りの端末と見張りのテナントの制御 | 本番のテナントのデータに触れない |
 | 検証・開発 | 手元の PoP、ソフトウェアの HSM の模型、合成の SaaS | 本番の鍵・テナントのデータを持たない。エージェントが使える |
 | PoP の通信用ネットワーク | `tunnel-gw`、`inline-proxy`、`scan-broker`、`log-spool` | 端末と送り先との通信だけ |
-| PoP の管理ネットワーク | BMC、機械の管理の口、`pop-agent` の制御の面への経路 | `pop-mgmt` からだけ |
+| PoP の管理ネットワーク | BMC、機械の管理の口、`pop-agent` の制御の面への経路 | `pop-mgmt` からだけ。ほかに、`pop-agent` どうしがバンドルと ID の差分を渡し合う（機械の証明書の相互 TLS。[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)） |
 
 ## 5. 脅威モデル
 
@@ -170,7 +170,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 10 | テナントのデータの鍵（DLP の索引、写し） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | `pop-keyservice`（HSM で開く）、後での検査の Worker | 1 年 | 再暗号化の期間 | 交換し、索引を作り直す |
 | 11 | 書き出しの宛先の鍵（HMAC、外部の ID） | `prod` の KMS で包む | `siem-export` | テナントが交換（90 日を勧める） | テナントが決める | テナントが交換する |
 | 12 | SCIM の符号 | ハッシュだけを持つ | — | 1 年の期限 | テナントが決める | テナントが失効させ、作り直す |
-| 13 | PoP の機械の証明書（制御の面への相互 TLS） | 機械の TPM | `pop-agent` | 30 日 | 7 日 | 機械を隔離する（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
+| 13 | PoP の機械の証明書（制御の面と、ほかの機械の `pop-agent` への相互 TLS） | 機械の TPM | `pop-agent` | 30 日 | 7 日 | 機械を隔離する（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | 14 | 運用者の SSH の証明書 | 発行は `pop-mgmt` の SSH の CA | 運用者 | 1 時間 | — | SSH の CA の交換（全 PoP の信頼の一覧の更新） |
 | 15 | 脅威の情報の速い経路の署名の鍵（`threat-fastpath`。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。P16） | `signing-prod` の KMS（4・5 と別の鍵。`threat delta` の型だけ） | 境界の確かめのサービス | 1 年（案） | 30 日（案） | 全 PoP の信頼の一覧から外し、`ops.threat_fastpath_enabled` を切る。足した項目は 2 人の承認のバンドルで見直す（案） |
 | 16 | 完全一致の鍵（テナントごと。[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（下の注） | `dlp-indexer`（管理者の認証）、PoP の照合 | 既定は交換しない（案） | — | 交換し、テナントが元の表から索引を作り直す（案） |

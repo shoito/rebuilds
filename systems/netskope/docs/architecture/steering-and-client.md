@@ -40,7 +40,7 @@
 | --- | --- |
 | REQ-STEER-001 | TCP の 80・443 の接続のうち、例外の一覧に当たらないものは、すべて PoP への流れで運ぶ。捕まえ損ねて直接に出る接続 0 |
 | REQ-STEER-002 | PoP を通さずに通した接続（どの PoP にも届かない、キャプティブポータルの窓）は、`inspection_skipped` と理由のコードを手元に記録し、PoP に届いたら送る（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
-| REQ-STEER-003 | 例外の一覧、障害の時の型と上書き（クライアントの行）は、署名を確かめたバンドルからだけ読み込む（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
+| REQ-STEER-003 | 例外の一覧、障害の時の型と上書き（クライアントの行）は、署名・テナント・連番を確かめたバンドルからだけ読み込む。連番が今以下のものには戻さない（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)） |
 | REQ-STEER-004 | 流れの最初に、元の送り先（IP、ポート、名前）、場所（`office`・`remote`）、署名した端末の状態を PoP に渡す |
 | REQ-STEER-005 | 署名の合わない更新の包み、前より古い番号の包みを入れない |
 
@@ -97,7 +97,9 @@ flowchart LR
 | `client-core` | 例外の照合（DT-STEER-001）、`IP → 名前` の対応、流れの組み立て、ステートマシン（DT-STEER-004）、場所の判定とポータル（DT-STEER-002）、端末の状態の報告（DT-STEER-003）、手元の記録 |
 | 手元の状態 | 最後に受け取ったバンドルのクライアントの部分（例外の一覧、障害の時の型と上書き、場所の目印）、`gslb` の前回の候補、`inspection_skipped` の記録（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
 
-バンドルのクライアントの部分は、流れの上で PoP の `tunnel-gw` から受け取り、署名を確かめてから入れ替える（REQ-STEER-003）。PoP に届かない間は、最後のバンドルを使い続ける。
+バンドルのクライアントの部分は、流れの上で PoP の `tunnel-gw` から受け取り、署名・テナント・連番（今より大きい）を確かめてから入れ替える（REQ-STEER-003）。PoP に届かない間は、最後のバンドルを使い続ける。
+
+> 2026-12-24 の注記：前は、署名だけを確かめた。古いバンドルにも正しい署名がある。管理者が型を `security_first` に変える → 端末が東京から新しい部分を受け取る → 専用線が切れて遅れている大阪へ移る：古い部分に入れ替える → どの PoP にも届かなくなる、の順で、変える前の型が当たった（使い捨てのモデルで確かめた）。
 
 ### 4.2 捕まえと例外の照合（DT-STEER-001）
 
@@ -105,7 +107,8 @@ flowchart LR
 
 | # | 送り先 | 扱い | 記録 |
 | --- | --- | --- | --- |
-| 1 | PoP の入口、`gslb`、`portal-check.<brand>.<domain>` | 直接（捕まえない） | なし |
+| 1 | PoP の入口、`gslb`、`portal-check.<brand>.<domain>`、`identity-sync` の入口（登録の画面と証明書の更新） | 直接（捕まえない） | なし |
+| 1a | ステートマシンが `revoked` のとき（4.3 節）の、下の 2 と 5 のほかのすべて | 止める（DT-FAIL-001 の F18。型によらない） | 件数 |
 | 2 | テナントの IdP（再ログインのため。ADR-0003） | 直接 | 件数 |
 | 3 | RFC 1918 の宛先（ADR-0003） | 直接 | 件数 |
 | 4 | テナントが指定した宛先（会議の音声と映像など） | 直接 | 件数 |
@@ -124,17 +127,22 @@ flowchart LR
 
 | 今の状態 | 出来事 | 次の状態 | 動作 |
 | --- | --- | --- | --- |
-| `starting` | バンドルと証明書がある | `locating` | |
+| `starting` | 断られた印がディスクにある | `revoked` | 候補を探さない |
+| `starting` | 断られた印がなく、バンドルと証明書がある | `locating` | |
 | `locating` | `gslb` の候補を得た、または前回の候補・固定の名前がある | `measuring` | 候補の遅れを測る（差 5ms 以内は `gslb` の順。ADR-0003） |
 | `measuring` | 測り終えた | `connecting` | 最も短い候補へ |
 | `connecting` | HTTP/3 で張れた | `connected` | |
 | `connecting` | HTTP/3 が 3 秒で張れない | `connecting`（HTTP/2） | そのネットワークでは 1 時間 HTTP/2（ADR-0003） |
 | `connecting` | HTTP/2 も張れない | `connecting`（次の候補） | |
-| `connecting` | 全候補を 1 巡して張れない | `no_pop` | DT-FAIL-001 の行を当てる |
+| `connecting` | 全候補を 1 巡して張れない | `no_pop` | DT-FAIL-001 の F01 の行を当てる |
+| `connecting` | PoP が「証明書の期限が切れた」（`cert_expired`）と答えた | `connecting`（同じ候補） | 先に `identity-sync` へ更新を求める。新しい証明書が出たら、つなぎ直す |
+| `connecting` | 上の更新の答えがない | `no_pop` | DT-FAIL-001 の F01 の行を当てる |
 | `connected` | 4 秒の無応答、流れの切断 | `connecting`（次の候補） | 測り直さず、最後の遅れの順（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
 | `connected` | `GOAWAY`（drain） | `connecting`（次の候補） | 今の流れは終わるまで残す |
 | `connected` | 1 時間たった | `measuring` | 今の PoP は動かさず、次の新しい接続から選び直す |
-| どの状態でも | ネットワークの変化 | `probing` | 場所の目印とポータルの検出 |
+| `revoked` のほかのどの状態でも | 断られた。PoP が `device_revoked` か `reenroll_required` と答えたか、`identity-sync` が更新を拒んだ（DT-ID-002） | `revoked` | 断られた印をディスクに書く。DT-FAIL-001 の F18 の行を当てる |
+| `revoked` | 登録のし直しが済んだ | `locating` | 断られた印を消す |
+| `revoked` のほかのどの状態でも | ネットワークの変化 | `probing` | 場所の目印とポータルの検出 |
 | `probing` | ポータルの検出が 204 | `locating` | |
 | `probing` | ポータルの中（204 以外） | `captive_window` | 窓を開く（既定 5 分。1 時間に 1 回まで） |
 | `captive_window` | 検出が 204 になった | `locating` | 窓を閉じる |
@@ -156,9 +164,14 @@ stateDiagram-v2
     captive_window --> locating : 204
     captive_window --> no_pop : 窓が切れた
     no_pop --> locating : 30 秒
+    connecting --> revoked : 断られた
+    connected --> revoked : 断られた
+    revoked --> locating : 登録のし直し
 ```
 
-ネットワークの変化は、どの状態からでも `probing` に移る（図では省いた）。
+ネットワークの変化は、`revoked` のほかのどの状態からでも `probing` に移る（図では省いた）。
+
+> 2026-12-24 の注記：`revoked` の行と `cert_expired` の行を足した。前は、この表に `revoked` がなく、期限の切れた端末を「PoP に届かない」と同じに扱っていた。社員が退職する → 証明書の期限が切れる → PoP が退職を知る → 更新を断られる、の順で、断られた端末に F01 が当たり、検査なしで直接につながった。直すには 5 つのことが要った（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md) の同じ日の注記。使い捨てのモデルで確かめた）。
 
 ### 4.4 切り替えの時間の予算
 
@@ -262,7 +275,8 @@ sequenceDiagram
 | UDP/443 が止められている | HTTP/3 が 3 秒で張れない | HTTP/2（そのネットワークで 1 時間） | 1 時間後に HTTP/3 を試す |
 | どの PoP にも届かない | 全候補の失敗 | DT-FAIL-001 の行（型と上書き）。通したものを記録 | 30 秒ごとに試す |
 | キャプティブポータル | 検出が 204 以外 | 窓の間だけ直接（DT-STEER-002） | ログインで 204 |
-| 端末の証明書が切れた（制御の面の長い停止） | 相互 TLS の失敗 | `no_pop` と同じ | 証明書の更新（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md) の古さの知らせ） |
+| 端末の証明書が切れた | PoP の `cert_expired` の答え | 更新を求める。答えがないとき（制御の面の長い停止）だけ `no_pop` と同じ | 証明書の更新（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md) の古さの知らせ） |
+| 断られた（失効、登録のし直しが要る） | PoP か `identity-sync` の答え | `revoked`（F18）。再起動でもネットワークの変化でも変わらない | 登録のし直し |
 | クライアントの更新の不具合 | 段の自動で止める条件 | 次の段へ配らない。端末は前のバージョンに戻る | 修正の包みを新しい番号で出す |
 | OS の更新で捕まえが壊れる | 捕まえ損ねの見張り | 見張りで知らせる（クライアントは自分では気づけない場合がある） | 急ぎの修正を `early` と `stable` へ |
 
@@ -299,6 +313,8 @@ sequenceDiagram
 | PROP-STEER-002 | 性質 | 署名の合わない端末の状態の報告は、すべての項目が `unknown`（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)） |
 | PROP-STEER-003 | 性質 | 署名の合わない包み・古い番号の包みを入れない（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)） |
 | PROP-STEER-004 | 性質 | 任意の接続の列で、例外に当たらない TCP の 80・443 の接続は、PoP への流れか、`inspection_skipped` の記録のどちらかになる（REQ-STEER-001・002） |
+| PROP-STEER-005 | 性質 | 任意の出来事の列（退職、証明書の期限、再起動、PoP と制御の面の停止）で、一度断られた端末は、登録のし直しまで直接につながらない。断られていない社員の端末は `revoked` に入らない |
+| PROP-STEER-006 | 性質 | 任意の PoP の切り替えの列で、クライアントのバンドルの連番は下がらない（REQ-STEER-003） |
 
 - 障害の注入（[quality.md](../quality.md) の 2.2.1 節 I）：PoP の停止、`gslb` の停止、UDP の遮断、キャプティブポータル、両方の PoP の停止（型ごと）を `client-sim` と実機で。
 - 実機の互換：対象の OS のバージョンごとに、捕まえ損ね 0（見張りの端末）。

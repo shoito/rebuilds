@@ -325,7 +325,7 @@ sequenceDiagram
 | [0001](../decisions/0001-platform-and-stack.md) | 制御の面は共通の基盤（AWS 東京、TypeScript、Aurora）を引き継ぎ、データプレーンは東京と大阪のコロケーションの自前のサーバーに Rust で置く |
 | [0002](../decisions/0002-data-plane-proxy-in-rust.md) | インラインのプロキシは Rust で自作し、汎用の crate だけを使う。Envoy・nginx などを土台にしない。判定は純粋な crate に分ける |
 | [0003](../decisions/0003-steering-tunnel-and-pop-selection.md) | 端末の TCP の接続を HTTP/3 の上の流れで運び、HTTP/2 に戻る。GSLB の候補から遅れで PoP を選ぶ。PAC と明示のプロキシ、テナント専用の送り出しの IP |
-| [0004](../decisions/0004-fail-open-and-fail-closed.md) | 障害の時の開け閉めを、部品 × トラフィックの種類の決定表と 3 つの型（`availability_first`・`balanced`・`security_first`）で決める。制御の面とログの障害で執行を変えない |
+| [0004](../decisions/0004-fail-open-and-fail-closed.md) | 障害の時の開け閉めを、部品 × トラフィックの種類の決定表と 3 つの型（`availability_first`・`balanced`・`security_first`）で決める。制御の面の障害で執行を変えない。ログの障害で止めるのは、検査せずに通す記録を書けない通信だけ |
 | [0005](../decisions/0005-tls-interception-and-tenant-ca.md) | テナントごとの発行の CA の鍵を PoP の HSM に閉じ、葉の証明書を PoP で作ってためる。復号しない規則を接続の最初に当てる。S1 は QUIC を復号しない |
 | [0006](../decisions/0006-policy-model-and-compilation.md) | 6 つの軸の順序つきの規則の一覧を、PoP 向けの署名つきのバンドルに翻訳して配る。見出しの段と本文の段、影の評価、段階の適用 |
 | [0007](../decisions/0007-tenant-isolation-in-shared-proxy.md) | 共有のプロキシで、テナントを接続の最初に決めて型で運び、鍵・キャッシュ・索引・ログを分け、資源の上限と公平な待ちでうるさい隣を抑える |

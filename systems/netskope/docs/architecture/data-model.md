@@ -50,7 +50,7 @@
 | KMS（`prod`・`identity`・`signing-prod`） | テナントごとの KMS の鍵（テナントの鍵を包む）、端末の発行の中間 CA、バンドルの署名の鍵 | 鍵ごとに使える役割を 1 つ（[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)） | [tls-and-keys.md](data-model/tls-and-keys.md) |
 | PoP の HSM（各 PoP 2 台） | テナントの発行の CA の鍵（ラベルは `tenant_id` と世代）、PoP の包みの鍵 | 取り出せない。CA の鍵は署名だけ、包みの鍵は包みを開けるだけ（後の方は10 節の G2）。ラベルと `TenantContext` の照合（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)） | 同上 |
 | PoP の機械のメモリ | バンドルから組み立てた表、ID の層、葉の証明書の 1 段目のキャッシュ、テナントの鍵（開けた後）、伏せる前の値 | `TenantMap<T>`（[ADR-0060](../decisions/0060-tenant-context-capability-type.md)） | 各 `data-model/` の「PoP の中」 |
-| PoP の機械のディスク（暗号化。鍵は TPM とネットワーク越しの解錠。[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） | 最後に受け取ったバンドル、今の連番、`log-spool` の手元の保管（24 時間）、計測の手元の保管（24 時間）、DLP の索引（テナントの鍵で暗号化）、前もって作る名前の回数 | テナントの鍵で暗号化するもの（索引、名前の回数）と、機械の鍵だけのもの | 同上 |
+| PoP の機械のディスク（暗号化。鍵は TPM とネットワーク越しの解錠。[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） | 最後に受け取ったバンドル（今の連番はその見出しから読む）、最後の全体の写しとその後の ID の差分、`log-spool` の手元の保管（24 時間）、計測の手元の保管（24 時間）、DLP の索引（テナントの鍵で暗号化）、前もって作る名前の回数 | テナントの鍵で暗号化するもの（索引、名前の回数）と、機械の鍵だけのもの | 同上 |
 | 端末（クライアント） | 端末の鍵（TPM・Secure Enclave）、端末の証明書、例外の一覧の写し、PoP を通さずに通した接続の記録（7 日か 10 万件） | 端末の鍵で暗号化 | [client-and-steering.md](data-model/client-and-steering.md) |
 | `watch` のアカウント | 見張りの結果、心拍 | 本体のアカウントから読めない・変えられない（[ADR-0072](../decisions/0072-canaries-in-watch-account-and-heartbeats.md)） | [security-and-operations.md](data-model/security-and-operations.md) |
 | `log-archive` のアカウント | 署名の記録、監査ログの鎖の先頭、運用者の操作、HSM の記録 | 追記だけ | 同上 |
@@ -255,8 +255,8 @@ erDiagram
 | 1 | Aurora | `policy_versions`（`draft` → `compiled`。`content.objects` に部品の写し、`content_hash` が固まる。[ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）、`policy_version_transitions`、`admin_audit_log` | `policy-service`・`admin-api` |
 | 2 | （テナントの IdP） | 再認証の応答（`nonce` ＝ `content_hash`） | テナントの IdP |
 | 3 | 署名の境界 | `admin_role_replicas` で役割を確かめ、`content` から翻訳し直して一致を確かめ、`bundle_seq_counters` を 1 進め、`bundle_signing_records` を書く | `bundle-signer` |
-| 4 | S3、Aurora | バンドルの本体（`bundle_id` の名前）、`policy_bundles`、`policy_versions`（`active`、前の `active` は `superseded`）、`policy_version_transitions` | `policy-service` |
-| 5 | PoP のディスクとメモリ | バンドルの本体、今の連番、組み立てた表 | `pop-agent` |
+| 4 | S3、Aurora | バンドルの本体（`bundle_id` の名前）。`active` の行が 1 のときと同じかを確かめ、`policy_bundles`、`policy_versions`（`active`、前の `active` は `superseded`）、`policy_version_transitions` を 1 つのトランザクションで | `policy-service` |
+| 5 | PoP のディスクとメモリ | バンドルの本体（連番はその見出しにある）、組み立てた表 | `pop-agent` |
 | 6 | Aurora | `pop_bundle_status`（10 秒ごと） | `pop-agent` の報告を `policy-service` が書く |
 
 ```mermaid
@@ -275,14 +275,17 @@ sequenceDiagram
     BS->>BS: 役割の写し、翻訳し直し、bundle_seq_counters を進める
     BS-->>PS: 署名したバンドル（bundle_seq）
     PS->>S3: バンドルの本体を bundle_id の名前で置く
-    PS->>DB: policy_bundles、policy_versions（active）
+    PS->>DB: active が変わっていないかを確かめ、policy_bundles、policy_versions（active）
     PS-->>AG: 新しい bundle_id と bundle_seq を知らせる
     AG->>S3: バンドルを取る（専用線の上の HTTPS）
-    AG->>AG: 署名・テナント・形・連番を確かめ、ディスクに今の連番
+    AG->>AG: 署名・テナント・形・連番を確かめ、ディスクに置く
     AG-->>PS: 今の bundle_id と bundle_seq（10 秒ごと）
     PS->>DB: pop_bundle_status を書き換える
 ```
 
+- **4 で書く前に、もう一度確かめる。** `policy-service` は、`active` の行をロックし、1 で確かめた `active` のままかを同じトランザクションで比べる。違えば書かない。公開は `base_outdated` を返し、戻しは 1 の確かめからやり直して、新しい連番で署名し直す。PoP に知らせるのは、4 をコミットした後だけである。
+
+  > 2026-12-24 の注記：前は、署名の前に 1 回だけ確かめた。公開を署名する（連番 2）→ 戻しを署名し（連番 3）、`active` と書く → PoP が連番 3 を当てる → 公開を `active` と書く、の順で、画面は「公開済み」と出し、PoP は戻した規則のままだった。逆の順なら、画面は「戻した」と出し、PoP は誤った規則のままになる（使い捨てのモデルで確かめた）。
 - 戻しは、戻す先のバージョンの `content` を新しい `version_no` の行に写し、3〜6 をたどる（連番は前に進む。[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md) の 15 行）。
 - 共通のバンドル（`shared_bundles`）は、2 の代わりに本システムの 2 人の承認（`approved_by`）で、`t_canary`・`t_all` を見出しに書いて同じ道をたどる。
 
@@ -294,7 +297,7 @@ sequenceDiagram
 | 2 | Aurora | `devices`（`revoked`、理由 `user_disabled`）、`outbox` | `identity-sync` |
 | 3 | 署名の境界 | outbox の範囲とテナントと連番の続きを確かめ、`bundle_seq_counters`（`identity`）を進め、`bundle_signing_records` | `bundle-signer` |
 | 4 | S3、Aurora | 差分の本体、`identity_deltas` | `id-delta-builder` |
-| 5 | PoP | ID の層、今の `id_seq`。失効した端末の流れを切る | `pop-agent`、`tunnel-gw` |
+| 5 | PoP | ID の層、差分の本体（`id_seq` はその見出しにある）。失効した端末の流れを切る | `pop-agent`、`tunnel-gw` |
 | 6 | Aurora | `pop_bundle_status`（`identity`） | `policy-service` |
 
 ```mermaid
@@ -389,7 +392,7 @@ sequenceDiagram
 | I3 | `policy_bundles` の各行は `bundle_signing_records` の行と 1 対 1（`bundle_id`、`bundle_seq`、テナント、根拠の種類） | 境界の書き込み | 毎週の照らし合わせ（[runbooks/README.md](../runbooks/README.md) の 5 節） |
 | I4 | テナントごとに `active` のバージョンは高々 1 つ、進行中（`draft`・`compiled`・`shadowing`・`staged`）も高々 1 つ、`shadowing` も高々 1 つ | 部分の一意の索引 | DT-ADM-001 |
 | I5 | `compiled` 以降のバージョンの `content_hash` は `content` の SHA-256 と一致し、変わらない | `CHECK`（`state <> 'draft'` なら NOT NULL）、トリガーで `compiled` の後の `content` の更新を拒む | [ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md) の性質 |
-| I6 | ID の差分の `id_seq` はテナントごとに抜けがない。PoP は続きだけを当てる | 境界、`pop-agent` | [ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md) の拒否の側のテスト |
+| I6 | ID の差分の `id_seq` はテナントごとに抜けがない（大阪への切り替えと東京への戻しのたびに 1 回だけ飛び、全体の写しから始める。ADR-0075）。PoP は続きだけを当てる | 境界、`pop-agent` | [ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md) の拒否の側のテスト |
 | I7 | `groups.bundle_group_index` はテナントの中で一意で、組を消しても再利用しない | 一意の制約、番号の採番は `max + 1` | バンドルと差分の組の番号の一致（ADR-0053） |
 | I8 | 事務所の送り元の IP の範囲は、全テナントで重ならない。`tenants.slug` は全体で一意 | 除外の制約、一意の制約 | DT-TEN-001 |
 | I9 | 専用の送り出しの IP は 1 つのテナントだけに使う | `egress_ip_pools.ip` の主キーと `kind = dedicated` の `tenant_id` NOT NULL | PROP-POP-003 |
@@ -400,7 +403,7 @@ sequenceDiagram
 | I14 | `tenant_owner` の役割はテナントに 2〜5 人、break-glass は 2 人まで | `admin_role_bindings` と `break_glass_credentials` の遅延の制約のトリガー | [ADR-0039](../decisions/0039-admin-roles-publish-approval-and-audit-chain.md)、[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md) |
 | I15 | `admin_audit_log`・`support_access_log` はテナントごとのハッシュの鎖で、`seq` に抜けがない | 追記だけの権限、`prev_hash` | 鎖の先頭を 1 時間ごとに `watch` に写して比べる |
 | I16 | サポートの参照は、有効な `support_grants`（範囲・期限・取り消しなし）の中だけ | `log-query` のサポートの役割の条件 | ADR-0059 の拒否の側のテスト |
-| I17 | 失効した端末は、その証明書の `not_after` まで ID の差分の失効の一覧にある | 差分の作り方 | [ADR-0054](../decisions/0054-device-certificate-lifecycle.md) |
+| I17 | 失効した端末は、その証明書の `not_after` の 30 日後まで ID の差分の失効の一覧にある | 差分の作り方 | [ADR-0054](../decisions/0054-device-certificate-lifecycle.md) |
 
 ## 7. この工程で決めたこと（2026-12-21）
 

@@ -121,7 +121,7 @@ DT-PRX-001（接続の遷移）：
 | `hello` | 名前と復号の判断 | SNI の段の判定が `block` | `rejected` | TLS を張らずに閉じ、クライアントに通知（[ADR-0026](../decisions/0026-block-and-coach-response-delivery.md)） |
 | `hello` | 名前と復号の判断 | 復号する | `decrypting` | 送り先と握手して証明書を検証し、葉を得て利用者と握手する |
 | `decrypting` | 握手の結果 | 両側の握手が済んだ | `http` | ALPN で HTTP/2 か HTTP/1.1 を選ぶ |
-| `decrypting` | 握手の結果 | 葉を作れない | 決定表の結果 | 障害を報告し、`decide_on_failure` の結果（止める、または `tunneled` に移って SNI の段の判定）に従う |
+| `decrypting` | 握手の結果 | 葉を作れない | 決定表の結果 | 本文の検査が要る規則に当たりうるかを `policy-eval` に聞いて、障害を報告し、`decide_on_failure` の結果（止める、または `tunneled` に移って SNI の段の判定）に従う |
 | `decrypting` | 握手の結果 | 送り先の検証の失敗 | `rejected` か `http` | 既定は止めた画面のために利用者と握手してから 403。テナントが「それでも進む」を許した分類なら注意の画面（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)） |
 | `http`・`tunneled` | 閉じる・上限 | — | `closing` | 送り先と利用者の両方を閉じ、取引の途中ならイベントに `aborted` を書く |
 
@@ -158,7 +158,7 @@ sequenceDiagram
 - 見出しの段で `allow`・`block`・`coach` が決まった取引は、本文を待たない。本文の段に回るのは、DLP のプロファイルを条件に含む規則が候補に残ったときだけである（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。
 - HTTP/2 の接続では、流れごとに独立した取引として扱う。1 本の流れの本文の段が、同じ接続の他の流れを止めない。
 - 応答の本文（ダウンロード）の検査は、S1 ではマルウェアの検査だけ（[ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md)）。検査の要るダウンロードは、`scan-broker` の結果まで最後の部分を待たせる。待たせ方はアップロードと同じ（[ADR-0024](../decisions/0024-body-buffering-in-memory-with-hold.md)）。
-- 取引ごとに 1 件のイベントを `log-spool` へ渡す。項目は event-logs-alerts-and-siem の領域が決める。
+- 検査した取引は、終わりに 1 件のイベントを `log-spool` へ渡す。検査せずに通す取引は、通す前にも 1 件を渡し、ディスクに書いたという返事を待ってから通す（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)。2026-12-24 に足した）。項目は event-logs-alerts-and-siem の領域が決める。
 
 ### 4.4 本文の流しと待たせ方
 
@@ -223,9 +223,10 @@ RFC 9110・9112・9113 に沿って厳しく受け、あいまいなものは拒
 | `dlp_inline.queue_full`（F14） | 写しの池が空 | 池の待ち 500ms |
 | `malware_scan.timeout`・`malware_scan.error`（F05・F06）、`malware_scan.queue_full`（F14） | `scan-broker` の時間切れ・誤り・待ちのあふれ | 1 ファイル 1 秒（[ADR-0009](../decisions/0009-inspection-engines-boundary.md)） |
 | 利用者が分からない（F09） | 見出しに `user_ref` がない・対応が古い | — |
-| ログの送り出し（F11） | `log-spool` が受けられない | 通信は止めない（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） |
+| ログの送り出し（F11） | 検査した取引のイベントを、`log-spool` が受けられない | 通信は止めない（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） |
+| 検査せずに通す記録を書けない（F22） | `log-spool` が、ディスクに書いたと返さない | 100ms |
 
-- 決定表の結果が「通して後で調べる」なら、本文の写しを dlp の領域の経路へ渡し、写しを持てなければイベントに `inspection_skipped` と理由のコードを書く。
+- 決定表の結果が「通して後で調べる」なら、本文の写しを dlp の領域の経路へ渡し、写しを持てなければイベントに `inspection_skipped` と理由のコードを書く。写しはプロセスのメモリにあるので、渡し終える前に止まると失う。失ったことは、dlp の領域の照らし合わせで見つける（[dlp.md](dlp.md) の 4.7 節）。
 
 ### 4.9 例：個人の Dropbox への 8 MiB のアップロードを止める
 
@@ -274,7 +275,7 @@ sequenceDiagram
 | `tunnel-gw` の停止 | `inline-proxy` への受け渡しが止まる | その機械の新しい流れが来ない。`inline-proxy` の既存の接続は続く | 自動で再起動 |
 | `pop-keyservice` の停止 | 葉の取得の失敗 | 1 段目にない葉は `leaf_cert.error` を報告 | PoP の 2 つ目の `pop-keyservice` へ切り替え（[tls-interception.md](tls-interception.md)） |
 | `scan-broker` の停止 | 依頼の失敗 | `malware_scan.error` を報告 | `scan-broker` の再起動（url-categories-and-threat-protection の領域） |
-| `log-spool` が受けない | 書き込みの失敗・待ち | 通信は止めない。プロセスの中に 30 秒分ためて渡し直し、あふれたら捨てた数を数える | `log-spool` の回復の後に渡し直す |
+| `log-spool` が受けない | 書き込みの失敗・待ち | 検査した通信は止めない。プロセスの中に 30 秒分ためて渡し直し、あふれたら捨てた数を数える。検査せずに通す通信は、F22 で止める | `log-spool` の回復の後に渡し直す |
 | 送り先の障害（接続できない、時間切れ） | 接続の失敗 | 502・504 と短い本文。イベントに理由 | — |
 | メモリの不足の兆し（池の使用率 90%） | 計測 | 新しい本文の段の取引が池を待つ（[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md)） | 負荷の分散で機械を足す（capacity の領域） |
 
