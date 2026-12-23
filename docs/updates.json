@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：App Store「審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか」",
+    "url": "systems/app-store/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Uber「近い車から順に呼ぶと、なぜ全体の待ちが延びるのか」",
     "url": "systems/uber/lab/index.html"
   },

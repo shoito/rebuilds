@@ -1,80 +1,90 @@
-// App Store: an app that passed the review turns out to be harmful, and people agree to stop it.
-// Does it stop on a phone that already has it? And does it start again when they take the stop back?
+// App Store: an app that passed the review turns out to be harmful, and people decide to stop it.
+// Does it stop on a phone that already has it? And if the stop was a mistake, can the app be used again?
 //
-// One app, one phone that has it, a store in a main city, and a spare city that takes over when the main one is gone.
-// There is no clock and no network here, only what can happen next. Approvals and canary phones are left out: a decision goes out at once.
-// Taken from ADR-0002 (stop levels, how a phone gets the list), enforcement.md 5 and 6, ADR-0046 (the numbered list)
-// and ADR-0098 step 3 (the first list after the switch to the spare city).
+// One app, one phone, and the store. From the fourth design on, Osaka takes over when Tokyo stops.
+// There is no clock here, only what can happen next. Judged is the phone, when it is in range and has nothing more to fetch.
+//
+// Taken from docs/decisions/0002 (phones come and get a list of what is stopped, and a stop is taken back with a new list),
+// 0046 (the number on the list) and 0098 step 3 (the first list from Osaka), and docs/architecture/enforcement.md 6 and 7.
+// Left out: who decides, the test phones that get every list before the others do (so a decision could still be on its way out
+// when Tokyo stops), and the measures that only change what the store hands out (A0 to A3), which are not in the list.
 
 // `holds` is our claim. `npm run lab` tries every order and fails if a claim is wrong, either way.
 export const designs = [
-  { id: 'shelf', holds: false },                               // the app leaves the shelf, and phones hear nothing
-  { id: 'message', holds: false, message: true },              // every phone is told once
+  { id: 'shelf', holds: false },                               // the app leaves the shelf, and no phone hears of it
+  { id: 'message', holds: false, message: true },              // all phones are told, once
   { id: 'list', holds: false, list: true },                    // the store keeps a list of what is stopped, and phones come and get it
   { id: 'numbered', holds: false, list: true, numbers: true }, // a phone never goes back to a smaller number. As ADR-0098 had it until 2026-12-23
-  { id: 'base', holds: true, list: true, numbers: true, same: true }, // the spare city starts with the newest list that went out. As ADR-0098 has it now
+  { id: 'base', holds: true, list: true, numbers: true, same: true }, // Osaka starts with the newest list that went out. As ADR-0098 has it now
 ];
 
-// How far `npm run lab` goes.
-export const deeper = { turns: 5, asks: 3, offs: 2 };
+// How far `npm run lab` goes: five decisions, three more asks, out of range three times.
+export const deeper = { turns: 5, asks: 3, offs: 3 };
 
 export function model(design, { turns = 2, asks = 1, offs = 1 } = {}) {
-  // stopped: what people want now. out: the newest list that went out. Phones can get it even when a city is gone.
-  // spare: what the database of the spare city has. air: what is on its way to the phone. heard: the largest number the phone ever got.
+  // stopped: what people want now. out: the newest list (or message) that went out.
+  // copy: the list as the database of Osaka has it. air: what is on its way to the phone, in the order in which it was sent.
+  // phone: has it the app, is it in range, the largest number that it ever got, and does it stop the app?
+  // From the second design on, the app is there from the start: this is the phone that the first design forgets.
+  const hears = Boolean(design.message || design.list);
+  const first = { no: 1, stop: false };
   const start = {
-    stopped: false, turns: 0, city: 'main', out: { no: 0, stop: false }, spare: { no: 0, stop: false },
-    phone: { on: true, heard: 0, stop: false }, air: [], asks: 0, offs: 0,
+    stopped: false, turns: 0, out: first, copy: first, osaka: false,
+    phone: { app: hears, on: true, no: 1, stop: false }, air: [], asks: 0, offs: 0,
   };
 
   function moves(s) {
     const list = [];
     const can = (name, next, kind) => list.push({ name, next: { ...s, ...next }, ...kind });
-    const { phone, out, air } = s;
-    const room = air.length < 2; // at most two things are on their way to the phone at once
+    const { out, copy, phone, air } = s;
+    const outside = { outside: true };
+    const room = air.length < 2;    // at most two things are on their way at once
 
-    // People decide. A stop gets a new, larger number, and so does taking it back (ADR-0002).
-    if (s.city !== 'none' && s.turns < turns && (room || !design.message)) {
+    if (!phone.app && !out.stop) can('you get the app', { phone: { ...phone, app: true } }, outside);
+
+    // People decide. A stop makes a list with a new, larger number, and so does taking it back.
+    if (s.turns < turns && (room || !design.message)) {
       const next = { no: out.no + 1, stop: !s.stopped };
-      can(s.stopped ? 'people take it back' : 'people stop the app', {
-        stopped: next.stop, turns: s.turns + 1, out: next, spare: s.city === 'spare' ? next : s.spare,
-        air: design.message && phone.on ? [...air, next] : air, // a phone that is off never hears a message
-      }, { outside: true });
+      can(next.stop ? 'people stop the app' : 'people take it back', {
+        stopped: next.stop, turns: s.turns + 1, out: next, copy: s.osaka ? next : copy,
+        air: design.message && phone.on ? [...air, next] : air,    // a phone that is out of range never hears of it
+      }, outside);
     }
 
-    // The database of the spare city follows a little later, one change at a time. No phone waits for that.
-    if (s.city === 'main' && s.spare.no < out.no) can('the spare city hears of it', { spare: { no: s.spare.no + 1, stop: !s.spare.stop } }, { outside: true });
-    if (s.city === 'main') can('the main city is gone', { city: 'none' }, { failure: true });
-    if (s.city === 'none') {
-      // It jumps to a number that nobody has used. What does its first list say?
-      // Until 2026-12-23: its own database, plus what only the newest list has. Now: the newest list as it is.
-      const first = { no: out.no + 10, stop: design.same ? out.stop : s.spare.stop || out.stop };
-      can('the spare city takes over', { city: 'spare', out: first, spare: first });
+    // The database of Osaka follows a little later, one change at a time. No phone waits for it.
+    if (design.numbers && !s.osaka) {
+      if (copy.no < out.no) can('the copy in Osaka gets one change', { copy: { no: copy.no + 1, stop: !copy.stop } }, outside);
+      // Osaka goes on with a number that nobody has used. What is in its first list?
+      // Until 2026-12-23: what its own database has, and what only the newest list has. Now: the newest list as it is.
+      const next = { no: out.no + 1000, stop: design.same ? out.stop : copy.stop || out.stop };
+      can('Tokyo stops and Osaka takes over', { osaka: true, out: next, copy: next }, { failure: true });
     }
 
-    if (phone.on && s.offs < offs) can('the phone goes off', { phone: { ...phone, on: false }, air: [], offs: s.offs + 1 }, { outside: true });
-    if (!phone.on) can('the phone is on again', { phone: { ...phone, on: true } });
+    if (hears && phone.on && s.offs < offs) can('the phone goes out of range', { phone: { ...phone, on: false }, air: [], offs: s.offs + 1 }, outside);
+    if (!phone.on) can('the phone is back in range', { phone: { ...phone, on: true } });
 
-    // A phone asks until it has got the newest list once: a signal, or its own look every 4 hours, makes it ask (ADR-0002).
-    // It may also ask at any other time.
+    // Messages stay in order here. What a late one can do is the trouble of the next design.
+    if (design.message && air.length) can('the message arrives', { air: air.slice(1), phone: { ...phone, ...air[0] } });
+
+    // A phone asks until it has got the newest list once: a signal, or its own look every 4 hours, makes it ask.
+    // It can also ask when there is nothing new.
     if (design.list && phone.on && room && !air.some((a) => a.no === out.no)) {
-      const behind = phone.heard < out.no;
-      if (behind || s.asks < asks) can('the phone asks', { air: [...air, out], asks: s.asks + (behind ? 0 : 1) }, { outside: !behind });
+      const behind = phone.no < out.no;
+      if (behind || s.asks < asks) can('the phone asks for the list', { air: [...air, out], asks: s.asks + (behind ? 0 : 1) }, { outside: !behind });
     }
-    // Two answers can overtake each other on the way.
-    const newest = Math.max(phone.heard, ...air.map((a) => a.no));
-    for (const a of air) {
-      const stop = design.numbers && a.no < phone.heard ? phone.stop : a.stop; // with numbers, an older list changes nothing
-      can(`the ${a.no < newest ? 'older ' : ''}${design.message ? 'message' : 'answer'} arrives`, {
-        air: air.filter((b) => b !== a), phone: { ...phone, heard: Math.max(phone.heard, a.no), stop },
-      });
+    // One list can overtake another. With numbers, an older one changes nothing. Without them it counts until the phone looks again.
+    if (design.list) for (const a of air) {
+      const older = a.no < Math.max(phone.no, ...air.map((b) => b.no));
+      const next = a.no > phone.no ? a : { no: phone.no, stop: design.numbers ? phone.stop : a.stop };
+      can(older ? 'the older list arrives' : 'the list arrives', { air: air.filter((b) => b !== a), phone: { ...phone, ...next } });
     }
     return list;
   }
 
-  function wrong({ stopped, phone, out }) {
-    if (stopped && !phone.stop) return phone.heard === out.no ? 'the phone forgot the stop' : 'the harmful app still runs';
-    if (!stopped && phone.stop) return 'the freed app does not start';
-    return null;
+  function wrong({ stopped, phone }) {
+    if (!phone.app || phone.stop === stopped) return null;
+    if (!stopped) return 'the freed app cannot be used';
+    return design.list ? 'the phone forgot the stop' : 'the harmful app still runs';
   }
 
   return { start, moves, wrong };

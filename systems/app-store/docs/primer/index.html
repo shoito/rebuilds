@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本、スマートフォンのアプリを入れて使った経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">毎日のように押す「入手」のボタンの裏側を、順に追いかけます。会ったことのない人の作ったアプリを、誰が確かめ、誰の印で端末に入れ、悪いと分かったらどう止めるのか。間違えて止めたら、どう戻すのか。代金と権利の話も含めて、設計の文書を読むのに要る考え方を場面から説明します。共通の前提知識（ADR、規模の段階、ステートマシン、ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -289,7 +290,7 @@
       <li><strong>21:53</strong>：先に届けた社内の<a class="t" href="#g-canary">監視用の端末</a>で「Y の 212 だけが止まる」ことを確かめ、全体に公開します。</li>
       <li><strong>22:02</strong>：承認から 15 分。オンラインの端末の 95.8% に届きました。</li>
     </ol></div>
-    <p>端末に配るのは「Y を消せ」という命令ではありません。止めるものを並べた 1 枚の表、<strong><a class="t" href="#g-stoplist">停止の一覧</a></strong>（stoplist）です。ストアの署名と、進むだけの<a class="t" href="#g-seq">連番</a>が付いています。</p>
+    <p>端末に配るのは「Y を消せ」という命令ではありません。止めるものを並べた 1 枚の表、<strong><a class="t" href="#g-stoplist">停止の一覧</a></strong>（stoplist）です。ストアの署名と、進むだけの<a class="t" href="#g-seq">連番</a>が付いています。命令を 1 回送るだけでは、圏外の端末が聞き逃します。番号がなければ、遅れて届いた古い一覧を信じてしまいます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="承認から 15 分の内訳。署名に 1 分、監視用の端末での確認に 5 分、公開に 1 分。7 分から合図を 3 分で送り、端末は 7 分から 12 分の間に一覧を取る。残りの 3 分は余り">
         <rect x="25" y="20" width="50" height="44" rx="4" class="v-box"/><text x="50" y="47" class="v-mid">署名</text>
