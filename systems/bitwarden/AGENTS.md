@@ -4,7 +4,7 @@ Bitwarden（パスワードマネージャー）の再構築の設計。日本�
 
 ## 最初に読むもの
 
-- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L11）と PM の判断待ち（P1〜P27）
+- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L11）と PM の決定（P1〜P27。待ちはない）
 - [docs/architecture/](docs/architecture/README.md) — 全体像、本家との違い、規模、非機能要件、領域の一覧
 - [docs/decisions/](docs/decisions/) — ADR。特に 0002（鍵の階層と、サーバーが知ること、攻撃者の表）、0004（形式）、0005（共有）、0006（回復）、0009（クライアントの配布）、0013（エージェントの境界）
 - [docs/quality.md](docs/quality.md)・[docs/roadmap.md](docs/roadmap.md)・[docs/runbooks/](docs/runbooks/README.md) — 外部のレビューの関門、Epic と Story、侵害への手順

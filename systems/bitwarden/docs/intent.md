@@ -120,9 +120,7 @@ K5 は、端末の匿名の集計と、サーバーから見える数だけで�
 
 ### PM の判断待ち
 
-| # | 問い | 推奨 | 置き場所 |
-| --- | --- | --- | --- |
-| P27 | 有料のプランの価格の額（P11 は売る範囲だけを決めた） | 推奨なし。費用の見込みと試しの組織の声を見て、売り始める前に決める | [billing-and-plans.md](architecture/billing-and-plans.md) |
+今は、ない。
 
 ### PM の確認済みの決定
 
@@ -156,6 +154,7 @@ K5 は、端末の匿名の集計と、サーバーから見える数だけで�
 | P24 | iOS のキーボードの上に、利用者名の候補を出すか | S1 では出さない。サイトと利用者名の一覧が、保管庫の外に残る | [mobile-clients.md](architecture/mobile-clients.md) の 10 節 |
 | P25 | 払わない組織の共有の項目を、いつ消すか | 180 日と 3 回の知らせの後 | [ADR-0069](decisions/0069-behaviour-after-payment-stops.md) |
 | P26 | 運用に最低 7 人を置けるか | 置く。足りなければ公開を遅らせる。兼ねると、1 人の乗っ取りで DB と種の両方が漏れる | [ADR-0075](decisions/0075-operator-access-and-split-of-secrets.md) |
+| P27 | 有料のプランの価格の額（P11 は売る範囲だけを決めた） | 1 人 月 600 円、年払いは 6,000 円（どちらも税抜）で始める。試しの組織の声と費用の実測を見て、売り始める前に確定する | [billing-and-plans.md](architecture/billing-and-plans.md) |
 
 ### 選定・計測で決めるもの（法務以外）
 

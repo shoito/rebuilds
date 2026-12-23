@@ -2,7 +2,7 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| [intent.md](intent.md) | 何を、なぜ作るか。成功の基準。法務の確認待ち（L1〜L11）と PM の判断待ち（P1〜P27） | PM |
+| [intent.md](intent.md) | 何を、なぜ作るか。成功の基準。法務の確認待ち（L1〜L11）と PM の決定（P1〜P27。待ちはない） | PM |
 | [architecture/README.md](architecture/README.md) | 全体像、本家の形と違い、規模と費用、非機能要件、領域の一覧 | Dev |
 | [architecture/crypto-core.md](architecture/crypto-core.md) | 鍵の導出、暗号文の形、方式の入れ替え。**外部のレビューで見る点（表 CR）と、その状態** | 暗号の担当 |
 | [architecture/login-and-sessions.md](architecture/login-and-sessions.md) | OPAQUE、`login-keyservice`、2 段階のログイン、端末の承認、セッション | 暗号の担当、Dev |
