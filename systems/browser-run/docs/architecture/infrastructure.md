@@ -112,7 +112,7 @@ flowchart LR
 | 管理者のブラウザ → `secret-vault` の登録の画面 | 公開の入り口。サインインと再認証 | わずか |
 | `recording-writer` → `egress-prod` の接続の記録のバケット | 読むだけの権限。ネットワークの経路ではなく、S3 の方針で許す | バッチごと（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)） |
 | `job-service` → 抽出のモデルの提供者 | `prod` の送り出しのプロキシ。提供者のホストだけを許す。VM と `egress-proxy` は通らない | 抽出の要求だけ（[ADR-0047](../decisions/0047-extraction-without-tools-and-with-evidence.md)） |
-| 拒むホストの証明書と、全体の禁止の一覧 → `egress-proxy`・`cdp-gateway`・`fleet-api` | 署名した一覧を、受ける側が取りに行く | 証明書は 5 秒以内、禁止は 10 分以内 |
+| 拒むホストの証明書とセッション、全体の禁止の一覧 → `egress-proxy`・`cdp-gateway`・`fleet-api` | 署名した一覧を、受ける側が取りに行く | 証明書とセッションは 5 秒以内、禁止は 10 分以内 |
 | `egress-proxy` → 外 | — | 同上。公開の IP を台に直接付け、NAT を挟まない |
 
 - `cdp-gateway` の前の負荷分散は、使われない接続を既定の 350 秒で切る（[NLB の文書](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)、確認日 2026-12-23）。人の返事を待つ間も接続を残すため、`cdp-gateway` は 10 秒ごとに ping を送る（[cdp-gateway.md](cdp-gateway.md)）。
@@ -143,11 +143,11 @@ stateDiagram-v2
   [*] --> joining : fleet-api に参加した
   joining --> accepting : 検査の 5 つに通った
   joining --> gone : 30 分で通らない
-  accepting --> draining : 入れ替え、7 日、当番の操作
+  accepting --> draining : 入れ替え、7 日、当番の操作、外すと決めた
   accepting --> suspect : 報告が 30 秒ない
   draining --> suspect : 報告が 30 秒ない
   suspect --> accepting : 失われていない
-  suspect --> draining : 失われていない（空けている途中だった）
+  suspect --> draining : 失われていない（空けている途中か、外すと決めた）
   suspect --> quarantined : 失われたと決めた
   accepting --> quarantined : 侵害の疑い
   draining --> quarantined : 侵害の疑い
@@ -157,10 +157,14 @@ stateDiagram-v2
 ```
 
 - `accepting` のホストだけが、新しい貸し出しを受ける。
+- `stuck` が 3 回続いた、起動の失敗が 5 回続いた、名前空間や規則が決まりと違う、のどれかで「外す」と決めたら、`draining` にする。`accepting` には戻さない。
+- `suspect` の間に外すと決めたら、`drain_deadline` だけを書く。報告が戻ったとき、`drain_deadline` があれば `draining`、なければ `accepting` へ進む。
 - 起動してから 60 分たっても参加しない台は、台帳に行がないまま消す。
 - `quarantined` は一方通行である。`fleet-api`・`egress-proxy`・`cdp-gateway` がそのホストの証明書を拒んで、開いている接続も切り、ネットワークの規則も全部を止める（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）。
 - 故障で隔離したホストは、記録を取って自動で消す。侵害の疑いのものは、動かしたままメモリとディスクの写しを取り、`security` の隔離した場所に移すまで、止めも消しもしない。EC2 を止めるとメモリの中身がなくなるからである。消すのは人だけが行う（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
 - 参加の検査の中身は ADR-0094。
+
+> 2026-12-24 の注記：「外す」の 2 つの項目を足した。前は「貸し出しから外す」としか書いていなかった。それを `suspect` で表すと、次の報告が届いただけで `accepting` に戻り、規則の食い違ったホストが、また貸し出された（使い捨てのモデルで確かめた）。
 
 ### 5.2 入れ替えの判断（DT-INF-001）
 
@@ -288,6 +292,7 @@ sequenceDiagram
 ```
 
 - 守りは 2 つある。ホストが古い番号を拒むことと、東京が自分で主かを確かめることである。ホストがまだ番号 8 を見ていない間は、2 つ目だけが効く。
+- 東京のホストに残るセッションへ、大阪から送るのは `Close` だけにする。狭める時も閉じる（[ADR-0095](../decisions/0095-osaka-standby-without-browser-hosts.md)）。
 - 東京へ戻すのは、同じ手順を平日の昼に行う。番号は 9 になる。
 
 ## 8. 障害のときの振る舞い
@@ -365,4 +370,4 @@ sequenceDiagram
 | `host_images` | `image_id`、`ami_tokyo`、`ami_osaka`、`guest_generation`、`status`、`approved_by` | 承認の一覧 |
 | `host_events` | `host_id`、`event_seq`、`from_status`、`to_status`、`reason`、`actor`、`occurred_at` | 追記だけ |
 | `region_authority` | `region_epoch`、`primary_region`、`changed_by`、`changed_at` | 1 行 |
-| ホストの手元 | 見た最大の番号、証明書、VM の一覧、送っていない報告 | 再起動で消えてよい |
+| ホストの手元 | 見た最大の番号、証明書、VM の一覧、送っていない報告 | ホストごとの再起動では消えてよい。`host-agent` だけの再起動では残す |

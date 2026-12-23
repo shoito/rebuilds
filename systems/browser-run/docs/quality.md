@@ -49,7 +49,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 攻めの集まり | `breakout-suite`（VM の root から）、`egress-bypass`、`injection-suite` | 自前。KVM の使える CI の機械 | PR（影響する部品）、夜間（全部） |
 | 結合 | 作る、つなぐ、引き渡す、閉じる。合成のページだけを使う | `site-sim`、手元の microVM、Testcontainers | PR |
 | 互換 | 支える Puppeteer・Playwright × Chromium の組み合わせ | `cdp-compat` | 新しいブラウザのたび、夜間 |
-| 障害の注入 | ホストの停止、`egress-proxy` の停止、制御の面の停止、心拍の欠け | 自前の枠 | 夜間 |
+| 障害の注入 | ホストの停止、`host-agent` だけの停止、`egress-proxy` の停止と喪失、制御の面の停止、ホストとの間だけの切断、中継の停止、心拍の欠け。2.2.3 節の順番 | 自前の枠 | 夜間 |
 | 負荷 | S1 の最大（約 1,522 の VM、72 件/秒の貸し出し）。AZ を 1 つ止めた 1,500 の枠でも行い、決めた順（[ADR-0087](decisions/0087-admission-order-kind-slots-and-shortage-tiers.md)）に細ることを確かめる、1 テナントの急増 | 自前の生成器 | 段階を上げる前、毎月 |
 | アクセシビリティ | 管理の画面、ライブビューの操作の枠（引き取る、返す、ホストの確認、期限の知らせ）は WCAG 2.2 AA。画像の中身は読み上げられないので、そのことを画面で伝える。引き渡しの始めの期限は 1〜10 分に絞る（2026-12-23 に決めた）。2.2.1（時間の調整）を満たすか、10 分より長くできるかは、QA が確かめる（DOC-070。[live-view-and-handoff.md](architecture/live-view-and-handoff.md) の 4.7 節） | axe、キーボードだけの操作、読み上げの手の確認 | PR、リリースの前 |
 | 外からの見張り | 別のアカウントのテナント 2 つ | `canary` | 本番で常時 |
@@ -62,22 +62,22 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | --- | --- | --- |
 | [isolation.md](architecture/isolation.md) | DT-ISO-001 | PROP-ISO-001〜003 |
 | [pool-and-capacity.md](architecture/pool-and-capacity.md) | DT-POOL-001 | PROP-POOL-001〜004 |
-| [session-lifecycle.md](architecture/session-lifecycle.md) | DT-SES-001・002 | PROP-SES-001〜004。PROP-SES-001 は「隔離したホストのものを除く」と読む |
+| [session-lifecycle.md](architecture/session-lifecycle.md) | DT-SES-001・002 | PROP-SES-001〜005。PROP-SES-001 は「隔離したホストのものを除く」と読む |
 | [browser-supply-and-patching.md](architecture/browser-supply-and-patching.md) | DT-PATCH-001・002 | PROP-SUP-001・002 |
 | [cdp-gateway.md](architecture/cdp-gateway.md) | DT-CDP-001〜003 | PROP-CDP-001〜004 |
-| [mcp-and-agent-safety.md](architecture/mcp-and-agent-safety.md) | DT-MCP-001、DT-APR-001・002 | PROP-MCP-001・002、PROP-APR-001〜003 |
+| [mcp-and-agent-safety.md](architecture/mcp-and-agent-safety.md) | DT-MCP-001、DT-APR-001・002 | PROP-MCP-001〜003、PROP-APR-001〜003 |
 | [quick-actions.md](architecture/quick-actions.md) | DT-QCK-001 | PROP-QCK-001〜003 |
 | [files.md](architecture/files.md) | DT-FILE-001 | PROP-FILE-001〜003 |
 | [egress-control.md](architecture/egress-control.md) | DT-EGR-001・002 | PROP-EGR-001〜004 |
-| [secrets.md](architecture/secrets.md) | DT-SEC-001、DT-LEAK-001 | PROP-SEC-001〜004 |
-| [live-view-and-handoff.md](architecture/live-view-and-handoff.md) | DT-CTL-001〜003 | PROP-CTL-001〜003、PROP-LV-001 |
+| [secrets.md](architecture/secrets.md) | DT-SEC-001、DT-LEAK-001 | PROP-SEC-001〜005 |
+| [live-view-and-handoff.md](architecture/live-view-and-handoff.md) | DT-CTL-001〜003 | PROP-CTL-001〜004、PROP-LV-001 |
 | [recording.md](architecture/recording.md) | DT-REC-001・002 | PROP-REC-001〜003 |
 | [crawler.md](architecture/crawler.md) | DT-CRL-001〜005 | PROP-CRL-001〜004 |
-| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜004 |
+| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜005 |
 | [metering-and-billing.md](architecture/metering-and-billing.md) | DT-MTR-001、DT-QTA-001・002 | PROP-MTR-001〜003、PROP-QTA-001・002 |
 | [abuse-and-legal.md](architecture/abuse-and-legal.md) | DT-ABU-001・002、DT-LEG-001 | PROP-ABU-001〜003 |
 | [infrastructure.md](architecture/infrastructure.md) | DT-INF-001 | PROP-INF-001・002 |
-| [observability-and-release.md](architecture/observability-and-release.md) | DT-REL-001・002 | PROP-OBS-001、PROP-REL-001 |
+| [observability-and-release.md](architecture/observability-and-release.md) | DT-REL-001・002 | PROP-OBS-001、PROP-REL-001・002 |
 
 `breakout-suite` の攻めは I1〜I6 に分ける。ADR-0002 の段の表の「守れる」の行に、対応する試験が 1 つもなければ CI が落ちる。
 
@@ -91,6 +91,19 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 緩める差分の計算（DT-REL-002） | 承認がそろうまで進めない |
 | 夜間の全部（攻めの集まり、`cdp-compat`、負荷の縮めた組） | 翌日の本番への段を始めない |
 | ホストのイメージごとの、ベアメタルでの試験 | 段を始めない |
+
+#### 2.2.3 壊れる順番
+
+2026-12-24 の見直し（[design-log.md](architecture/design-log.md)）で壊れた順番を、障害の注入と決定的な模型のテストにする。手順の途中で止める差し込み口を使い、書いた順に動かす。
+
+1. A に貸す → `host-agent` だけを、VM を渡した直後に止めて戻す → B が借りる。B には別の VM が渡る。接続トークンの番号を上げた直後に止めても、古い番号のトークンは通らない（PROP-POOL-001）。
+2. ホストと制御の面の間だけを切る → 利用者が終える。送り先を拒否に足す、接続トークンを取り消す、も試す。遅くとも 10 秒で効く。その間に `session-service` を入れ替えても、遅れた返事が届いても同じである。線が切れていなくても、狭めた後にページが新しい接続を開かないとき、開いていた接続が切れる（PROP-SES-005）。大阪への切り替えの訓練では、写っていない番号の後に、東京に残るセッションの送り先を拒否に足す。セッションが閉じる。
+3. 作る要求が `api` を通る → キーを失効し、そのキーのセッションを閉じ終える → 作る要求が書き込む。要求は断られる。処置、解約、一覧を狭めることも、同じ順で試す（PROP-TEN-005）。
+4. 人が引き取る → 画面に「引き取った」と出た直後に、中継を落とす → 新しい中継がつなぐ → エージェントがクリックする。VM に届かない（PROP-CTL-001）。引き渡しの間に中継が落ちたままでも、期限は来る。
+5. 人が見えない引き渡しで入力する → 中継が落ちる → 人が返す → エージェントが読む。値が出ない（PROP-CTL-004）。秘密を差し込む → 中継が落ちる → `snapshot` を頼む。値が出ない。`recording-writer` も替わっていれば、断られる（PROP-SEC-005）。
+6. 命令を渡す → 中継が落ちる → 誰もつなぎ直さないまま終わる。記録に欠けが出る。`egress-proxy` の台をディスクごと失えば、接続の欠けが出る。ホストごと失えば、「数は不明」と出る（PROP-REC-001）。
+7. 障害 1 と障害 2 で同じフラグを閉じる → 障害 1 の理由を外す。開かない（PROP-REL-002）。同じ形で、`suspect` の間に外すと決めたホスト、費用の上限と R3 で止まったクロール（DT-CRL-004）、解約の後に R5 をかけたテナント（DT-TEN-003）を試す。
+8. `click` で「送信」が押される → 返事の前に `mcp-server` を止める。本システムは押し直さず、`snapshot` で済んだことが分かる（PROP-MCP-003）。
 
 ### 2.3 エージェントの確認ループ
 
@@ -177,19 +190,19 @@ pnpm test:integration --changed
 
 | Epic | 品質の重点 | 合否 |
 | --- | --- | --- |
-| E1 基盤と隔離 | 段の表の全部の行 | `breakout-suite` が全部通る。PROP-ISO-001〜003、PROP-INF-001、PROP-OBS-001、DT-LEG-001、DT-REL-002。1 台に 150 の結果が出ている |
-| E2 貸し出し | 遷移、つなぎ直し、使い回しなし | DT-SES-001・002、PROP-SES-001〜004、DT-POOL-001、PROP-POOL-001〜004、DT-TEN-002 |
+| E1 基盤と隔離 | 段の表の全部の行 | `breakout-suite` が全部通る。PROP-ISO-001〜003、PROP-INF-001、PROP-OBS-001、PROP-REL-002、DT-LEG-001、DT-REL-002。1 台に 150 の結果が出ている |
+| E2 貸し出し | 遷移、つなぎ直し、使い回しなし | DT-SES-001・002、PROP-SES-001〜005、DT-POOL-001、PROP-POOL-001〜004、DT-TEN-002 |
 | E3 CDP の中継 | 分類の漏れなし、互換、流量 | DT-CDP-001 に未分類 0、DT-CDP-002、PROP-CDP-001〜004、`cdp-compat` 100%、足す遅れ p99 5 ms |
 | E4 送り先 | 抜け道の全部 | DT-EGR-001・002、PROP-EGR-001〜004、`egress-bypass` 0 件 |
 | E5 供給と直し | 24 時間 | 訓練で内訳を満たす。DT-PATCH-001・002、DT-INF-001、DT-REL-001 |
 | E6 1 回の操作 | 正しさ、壊れたページ、大きいページ | 参照の結果との比べ（日本語 20 枚、差 0.1% 以下）、抽出の正しさの基準、DT-QCK-001、PROP-QCK-001〜003、PROP-CRL-004 |
-| E7 秘密とファイル | 漏れ、差し込みの条件 | DT-SEC-001、DT-LEAK-001、PROP-SEC-001〜004、DT-FILE-001、PROP-FILE-001〜003、漏れ 0 |
-| E8 ライブビュー | 競い合い、仕込まれたスクリプト | DT-CTL-001〜003、PROP-CTL-001〜003、PROP-LV-001、DT-CDP-003、WCAG 2.2 AA |
+| E7 秘密とファイル | 漏れ、差し込みの条件 | DT-SEC-001、DT-LEAK-001、PROP-SEC-001〜005、DT-FILE-001、PROP-FILE-001〜003、漏れ 0 |
+| E8 ライブビュー | 競い合い、仕込まれたスクリプト | DT-CTL-001〜003、PROP-CTL-001〜004、PROP-LV-001、DT-CDP-003、WCAG 2.2 AA |
 | E9 記録 | 伏せ、偽の記録の見せ方、消去 | 目印 0 件、消し残し 0、DT-REC-001・002、PROP-REC-001〜003 |
-| E10 MCP と承認 | 最悪の命令で被害が絞られる | `injection-suite`、DT-MCP-001、DT-APR-001・002、PROP-APR-001〜003、PROP-MCP-001・002 |
+| E10 MCP と承認 | 最悪の命令で被害が絞られる | `injection-suite`、DT-MCP-001、DT-APR-001・002、PROP-APR-001〜003、PROP-MCP-001〜003 |
 | E11 クロール | 合計の速さ、robots.txt | PROP-CRL-001〜003、DT-CRL-001〜005、DT-ABU-002 |
 | E12 計測と課金 | 重複と欠け | DT-MTR-001、PROP-MTR-001〜003、DT-QTA-001・002、PROP-QTA-001・002 |
-| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜004、DT-ABU-001、PROP-ABU-001〜003 |
+| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜005、DT-ABU-001、PROP-ABU-001〜003 |
 
 ## 6. 責任分担
 

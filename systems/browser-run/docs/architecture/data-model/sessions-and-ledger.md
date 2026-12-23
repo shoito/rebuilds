@@ -57,6 +57,7 @@ erDiagram
 | `host_id` | `uuid` | NULL | → `hosts`。割り当ての前は NULL |
 | `connect_epoch` | `integer` | NOT NULL | 接続トークンの今の番号（[ADR-0081](../../decisions/0081-session-connect-token.md)） |
 | `policy_seq` | `integer` | NOT NULL | 今の方針の番号 |
+| `host_pending_since` | `timestamptz` | NULL | 終わり・方針・`connect_epoch` を変え、ホストの返事を待ち始めた時刻。変えるのと同じトランザクションで書く。返事が今の行と同じときだけ NULL に戻す。5 秒を過ぎたら拒む一覧に載せる（[session-lifecycle.md](../session-lifecycle.md) の 4.4 節） |
 | `created_by_kind` | `text` | NOT NULL | `api_key`・`mcp_client`・`user`・`system` |
 | `created_by_id` | `text` | NOT NULL | キーの枠を返す先 |
 | `access_profile_id` | `uuid` | NULL | 使った接続の設定 |
@@ -69,13 +70,14 @@ erDiagram
 | `allocated_at`・`active_at`・`closing_at`・`closed_at` | `timestamptz` | NULL | 使用量は `closing_at` で止まる |
 | `idle_timeout_ms` | `integer` | NOT NULL | 10 秒〜20 分。種類ごとの既定は DT-SES-001 の前の表 |
 | `max_lifetime_ms` | `integer` | NOT NULL | `session` 6 時間、`quick_action` 3 分、`crawl` 10 分まで |
+| `host_command_count`・`host_connection_count` | `bigint` | NULL | 閉じた報告でホストが言った、渡した命令と、`egress-proxy` へ開いた道の数。`recording-writer` が欠けを数えるのに使う。ホストを失えば NULL |
 | `expected_deadline` | `timestamptz` | NULL | 表示と照らし合わせだけに使う。期限を数えるのはホスト |
 | `created_at` | `timestamptz` | NOT NULL | |
 
 - `CHECK ((status IN ('closing','closed')) = (close_reason IS NOT NULL))`。書いた後の `close_reason` と `closing_at` の変更は、トリガーで拒む（I3）。
 - `CHECK (kind <> 'session' OR max_lifetime_ms <= 21600000)`。
 - `CHECK (cardinality(secret_names) = 0 OR secret_registered_at IS NOT NULL OR status IN ('allocating','closing','closed'))`。
-- 索引：`(host_id) WHERE status <> 'closed'`（ホストの喪失、1 台 30 の上限）、`(expected_deadline) WHERE status <> 'closed'`、`(tenant_id, created_at DESC)`、`(crawl_job_id) WHERE crawl_job_id IS NOT NULL`。
+- 索引：`(host_id) WHERE status <> 'closed'`（ホストの喪失、1 台 30 の上限）、`(expected_deadline) WHERE status <> 'closed'`、`(tenant_id, created_at DESC)`、`(crawl_job_id) WHERE crawl_job_id IS NOT NULL`、`(host_pending_since) WHERE host_pending_since IS NOT NULL`。
 - `session_id` の範囲で日ごとに分ける。UUIDv7 は作った時刻の順に並ぶので、主キーを変えずに、日の区画をまるごと外せる。区画は 92 日後に外す（[ADR-0028](../../decisions/0028-session-keyed-partitions-and-durable-idempotency.md)）。寿命 6 時間を足しても、閉じてから 90 日を下回らない。
 - ホストの側から引く仕事は、`sessions_on_host(host_id)` でテナントと ID だけを得て、テナントごとに分けて書く。
 

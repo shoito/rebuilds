@@ -166,7 +166,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `event_id` | `uuid` | NOT NULL | 主キー |
 | `secret_id` | `uuid` | NOT NULL | |
-| `action` | `text` | NOT NULL | `create`・`rotate`・`suspend`・`resume`・`delete` |
+| `action` | `text` | NOT NULL | `create`・`rotate`・`suspend`・`delete`。止めた秘密は、新しい値を入れる `rotate` でだけ使えるようになる |
 | `actor_id` | `text` | NOT NULL | 人の `user_id` か、本システムの疑いの処置 |
 | `copied_seq` | `bigint` | NOT NULL | `secret_releases` と同じ連番の列 |
 | `occurred_at` | `timestamptz` | NOT NULL | |

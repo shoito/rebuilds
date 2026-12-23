@@ -75,7 +75,7 @@
 | S5 | `allocating` | 借り手が閉じた | — | `closing` | `client_closed` |
 | S6 | `active` | 数える接続が 0 になった | 引き渡しの途中でない | `idle` | — |
 | S7 | `active` | 数える接続が 0 になった | 引き渡しの待ちか、人が操作権を持つ | `active` | — |
-| S8 | `active` | 引き渡しが終わった | 数える接続が 0 | `idle`（待つ時間を 0 から） | — |
+| S8 | `active` | 引き渡しが終わった。中継がなければ、`host-agent` に控えた期限が来た | 数える接続が 0 | `idle`（待つ時間を 0 から） | — |
 | S9 | `idle` | つながった | — | `active` | — |
 | S10 | `idle` | 待つ時間が切れた | — | `closing` | `idle_timeout` |
 | S11 | `active` | 一度もつながらず、待つ時間が切れた | — | `closing` | `idle_timeout`（`never_connected`） |
@@ -124,7 +124,7 @@ stateDiagram-v2
 - 数える接続は [ADR-0026](../decisions/0026-timers-run-on-host.md) の表のとおり。見るだけの接続では、待つ時間は止まらない。
 - つなぎ直しは、同じセッションのトークンで行う（[ADR-0081](../decisions/0081-session-connect-token.md)）。切れていた間の CDP のイベントは送り直さない。借り手は、`Target.getTargets` から作り直す。
 - 切断の見つけ方は `cdp-gateway` が持つ。この領域が求めるのは、**切れてから 30 秒以内に、接続の数が 0 になる**ことである。
-- `cdp-gateway` の台が替わると、通り道が切れ、`idle` になる。借り手が 60 秒以内につなぎ直せば続く。
+- `cdp-gateway` の台が替わると、通り道が切れ、`idle` になる。借り手が 60 秒以内につなぎ直せば続く。引き渡しの間なら、その期限まで `active` のまま残る（S7）。
 
 待つ時間の例（既定 60 秒、寿命 6 時間）。
 
@@ -157,7 +157,7 @@ sequenceDiagram
 | 時 | 知らせること | 届かないとき |
 | --- | --- | --- |
 | `allocating` の間、`Assign` の前 | セッションの ID、宣言した秘密、許可の一覧、期限（寿命の終わり） | 1 秒で 1 回やり直し、だめならセッションを作らない（503、`secret_unavailable`） |
-| 方針を狭めた | 狭めた許可の一覧と `policy_seq` | outbox で届くまで送る。送り先は、先に `egress-proxy` の側で狭まっている |
+| 方針を狭めた | 狭めた許可の一覧と `policy_seq` | outbox で届くまで送る。送り先そのものは、遅くとも 10 秒で `egress-proxy` の側で止まる（4.4 節） |
 | `closing` に入った | 終わり | outbox で送る。届かなくても、登録は期限で切れる。5 分ごとに照らす |
 
 **まとめて閉じる操作**：テナントの処置 R4（[ADR-0089](../decisions/0089-metadata-signals-and-human-stop.md)）では、2 人の承認の記録を確かめてから、そのテナントの `closed` でない全部のセッションに S23 を起こす。理由は `policy_terminated`、細目は `tenant_restricted`。API キーの漏れでの失効も同じ道を使い、理由は `client_closed` とする。
@@ -168,6 +168,8 @@ sequenceDiagram
 
 - ホストの報告は `(host_id, boot_id, seq)` で重複を捨てる。古い `boot_id` の報告は受けない。
 - 報告にあるセッションのうち、台帳でそのホストに割り当てていないものは、受けずに知らせる。1 台のホストが、ほかのホストのセッションを閉じられない。
+- **終わり（`Close`）、狭めた方針（`UpdatePolicy`）、接続トークンの取り消しは、ホストに届くまで効いていない。** `session-service` は、変えるのと同じトランザクションで `sessions.host_pending_since` を書く。ホストは、閉じたか、`policy_seq`、`connect_epoch` を返す。行の今の値と同じときだけ、NULL に戻す。
+- **5 秒たっても返事がなければ**、そのセッションを、ホストの証明書と同じ署名した拒む一覧（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）に載せる。一覧の 1 行は、セッションの ID、終わったか、使ってよい最小の `policy_seq` と `connect_epoch` である。`cdp-gateway` と `egress-proxy` は、5 秒以内に、合わない接続を断り、開いているものも切る。だから、ホストと制御の面の間だけが切れても、遅くとも 10 秒で効く。返事が来るか `closed` になったら、一覧から外す。
 - 状態の報告は、台帳の遷移の関数を通る。ホストが「閉じた」と言っても、理由は、そのホストが言える 5 つ（`client_closed`、`idle_timeout`、`max_lifetime`、`drained`、`browser_crashed`）だけを受ける。
 
 ### 4.5 ホストが失われたという判断（DT-SES-002）
@@ -224,9 +226,9 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
 | ホストの停止 | 報告の途切れ | DT-SES-002。約 70 秒で枠が戻る | 借り手が作り直す |
 | 制御の面の停止 | 見張り | 4.7 節 | 自動 |
 | `secret-vault` に登録できない | 1 秒の時間切れ | 秘密を宣言したセッションだけを作らない。ほかは続く | `secret-vault` の回復 |
-| ホストと制御の面の間だけの切断 | L5 | セッションは続く | ネットワークを直す |
+| ホストと制御の面の間だけの切断 | L5 | セッションは続く。終えたもの、狭めたもの、取り消した接続トークンは、拒む一覧で止める（4.4 節） | ネットワークを直す |
 | `cdp-gateway` の停止 | 通り道の切断 | `idle` になり、つなぎ直せる | 別の台へ |
-| 破棄を確かめられない | 10 秒 | `closing` のまま。3 回でホストを外す | [isolation.md](isolation.md) |
+| 破棄を確かめられない | 10 秒 | `closing` のまま。3 回でホストを `draining` にする | [isolation.md](isolation.md) |
 | outbox の遅れ | 待ちの行の数 | 知らせと使用量が遅れる。状態は正しい | 自動 |
 
 ## 6. 上限
@@ -256,8 +258,9 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
   - PROP-SES-002：`closing` に入った後、理由が変わらない。
   - PROP-SES-003：待つ時間を超えたら 2 秒以内に閉じ始める。寿命を超える VM がない。
   - PROP-SES-004：1 つのセッションに VM は 1 つ以下。
+  - PROP-SES-005：終えた・狭めた・取り消したことは、ホストとの間がいつ切れても、`session-service` が入れ替わっても、遅くとも 10 秒で `cdp-gateway` と `egress-proxy` に効く。
 - **決定的な模型**：時計・ネットワーク・ホスト・台帳を 1 つのプロセスの中で動かし、切断・遅れ・順の入れ替わり・再起動を混ぜる。
-- **障害の注入**：制御の面を 20 分止める、1 つの AZ を止める、報告の道だけを切る（L5）。
+- **障害の注入**：制御の面を 20 分止める、1 つの AZ を止める、報告の道だけを切る（L5）、切ってから終える・狭める・取り消す。
 
 ## 9. Story の候補
 
@@ -278,11 +281,11 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-SES-002、PROP-SES-002〜004、決定的な模型。PROP-SES-001 の「隔離したホスト」の但し書き。
+- **quality.md**：DT-SES-002、PROP-SES-002〜005、決定的な模型。PROP-SES-001 の「隔離したホスト」の但し書き。
 - **runbooks**：
   - 新しい手順の候補 `hosts-not-reporting.md`：L3 と L5 の見分け方。
   - 指標：理由ごとの終わりの数、`closing` の長さ、`suspect` の数、`idle` からつなぎ直した率。
 - **data-model**：
-  - `sessions`：`id`、`tenant_id`、`kind`、`status`、`version`、`host_id`、`connect_epoch`、`created_by_kind`、`created_by_id`、`secret_registered_at`、`close_reason`、`close_detail`、`allocated_at`、`active_at`、`closing_at`、`closed_at`、`idle_timeout_ms`、`max_lifetime_ms`、`expected_deadline`、`policy_seq`（RLS。日ごとの区画、90 日）
+  - `sessions`：`id`、`tenant_id`、`kind`、`status`、`version`、`host_id`、`connect_epoch`、`created_by_kind`、`created_by_id`、`secret_registered_at`、`close_reason`、`close_detail`、`allocated_at`、`active_at`、`closing_at`、`closed_at`、`idle_timeout_ms`、`max_lifetime_ms`、`expected_deadline`、`policy_seq`、`host_pending_since`、`host_command_count`、`host_connection_count`（RLS。日ごとの区画、90 日）
   - `session_events`：`session_id`、`seq`、`event`、`from`、`to`、`ignored`、`actor`、`at`
-  - ホストの手元：操作権の番号・持ち主・引き渡しの種類、接続トークンの今の番号、VM に渡した命令の数（新しい `cdp-gateway` に渡す）。`close_journal`（`session_id`、`seq`、理由、始まりからの経過）
+  - ホストの手元：操作権の番号・持ち主・引き渡しの種類・期限、接続トークンの今の番号、VM に渡した命令の数（新しい `cdp-gateway` に渡す）、外へ開いた道の数。`close_journal`（`session_id`、`seq`、理由、始まりからの経過）

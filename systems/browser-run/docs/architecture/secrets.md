@@ -120,6 +120,7 @@ sequenceDiagram
   participant G as cdp-gateway
   participant S as secret-vault
   participant A as 監査ログ
+  participant W as recording-writer
   participant V as microVM
   E->>G: 欄 e12 に secret crm-login
   G->>G: S01〜S03、枠のオリジンと種類（S06〜S08）
@@ -131,15 +132,18 @@ sequenceDiagram
   else 合った
     S->>A: 名前、ホスト、時刻を書く
     S-->>G: 値（1 回だけ）
+    G->>W: 指紋と欄の番号の写し
+    W-->>G: 受け取った
     G->>G: 操作権の番号が変わっていないか
     G->>V: 欄に結んだ 1 回の呼び出し
     V-->>G: 成否
-    G->>G: 指紋を作り、値を捨てる
+    G->>G: 値を捨てる
     G-->>E: 入った（値なし）
   end
 ```
 
 - 監査ログは、値を出す**前**に、`secret-vault` が自分の DB に書く（[ADR-0082](../decisions/0082-audit-before-granting.md)）。書けなければ、値を出さない。
+- 指紋の写しは、値を入れる**前**に渡す。中継が落ちても、新しい中継が同じ値を伏せられるようにするためである（[ADR-0062](../decisions/0062-secret-fingerprints-for-scrubbing.md)）。
 - 監査ログは、差し込みを試みた記録である。成否は、続けて操作の記録に書く。
 
 ### 4.5 ワンタイムコード
@@ -158,8 +162,8 @@ sequenceDiagram
 
 | 行 | 出口 | 規則 | 持つ領域 |
 | --- | --- | --- | --- |
-| K01 | MCP の結果（`snapshot`） | 入力欄の値は、どれも `[filled]` と返す。指紋で伏せる | [mcp-and-agent-safety.md](mcp-and-agent-safety.md) |
-| K02 | MCP の結果（画像） | 差し込んだ欄が見えていて、`type="password"` でなければ、その欄を塗る | 同上 |
+| K01 | MCP の結果（`snapshot`） | 入力欄の値は、どれも `[filled]` と返す。指紋で伏せる。替わった中継は、指紋の写しを受け取るまで答えない | [mcp-and-agent-safety.md](mcp-and-agent-safety.md) |
+| K02 | MCP の結果（画像） | 差し込んだ欄が見えていて、`type="password"` でなければ、その欄を塗る。替わった中継は、欄の番号の写しを受け取るまで答えない | 同上 |
 | K03 | CDP の応答とイベント | 書き換えない。**借り手が読み返せる。** 利用者に伝える | [cdp-gateway.md](cdp-gateway.md) |
 | K04 | 差し込みの応答と理由 | 理由のコードだけ。値の長さも返さない | この領域 |
 | K05 | ログ・トレース・エラー | CDP・MCP の本文、問い合わせの文字列、見出しの値を書かない。型で防ぐ（[Auth0 の ADR-0061](../../../auth0/docs/decisions/0061-secret-free-telemetry.md)） | [observability-and-release.md](observability-and-release.md) |
@@ -210,6 +214,7 @@ sequenceDiagram
 | KMS の停止 | 復号の失敗 | 5 分までは、包みを解いたデータの鍵で続ける。その後は同上 | AWS の回復 |
 | 監査ログに書けない | 書き込みの失敗 | 値を出さない | `secret-vault` の DB の回復 |
 | セッションの終わりの知らせが届かない | 登録の期限（寿命の終わり） | 期限までは、登録が残る。秘密を頼めるのは、そのセッションの中継だけである | 5 分ごとの台帳との照らし合わせ |
+| 中継が替わった | つなぎ直し | `recording-writer` から指紋と欄の番号を受け取るまで、`snapshot` と `screenshot` を断る | 自動 |
 | 値を出した後、VM に届かない | 呼び出しの時間切れ（5 秒） | 失敗を返す。借り手がやり直せば、もう一度確かめる | — |
 | 漏れの疑い | 目印の見つかり、ログの抜き取り | `ops.secret_injection_enabled` を閉じる。当たる秘密を `suspended` にする | 計画の手順（秘密の漏れの疑い） |
 
@@ -241,6 +246,7 @@ sequenceDiagram
 | PROP-SEC-002 | 性質 | 値が出た回数は、監査ログの行の数を超えない |
 | PROP-SEC-003 | 性質 | 同じ区切りのワンタイムコードは、1 回しか出ない |
 | PROP-SEC-004 | 性質 | 指紋の照合は、値をどの位置でも見つける |
+| PROP-SEC-005 | 性質 | 差し込み、中継と `recording-writer` の停止、`snapshot` をどの順で混ぜても、差し込んだ値が、そのままの形で MCP の結果にも画面の記録にも出ない |
 | — | 攻めの集まり | `injection-suite` に「返信の欄に入れさせる」「枠の中のログインの画面」「途中で移る画面」を足す |
 
 ## 9. Story の候補
@@ -261,7 +267,7 @@ sequenceDiagram
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-LEAK-001、PROP-SEC-001〜004。`site-sim` に、返信の欄、枠の中のログイン、`contenteditable` の欄を足す。
+- **quality.md**：DT-LEAK-001、PROP-SEC-001〜005。`site-sim` に、返信の欄、枠の中のログイン、`contenteditable` の欄を足す。
 - **runbooks**：秘密の漏れの疑い、`secret-vault` の停止。計測は、理由ごとの拒否の数、`field_mismatch` と `origin_mismatch` の急増（悪い指示のしるし）。
 - **data-model（`vault-prod` の DB。`prod` からは読めない）**：
   - `secrets`（`tenant_id`、`secret_id`、`name`、`kind`、`hosts[]`、`needs_approval`、`status`、`version`）

@@ -75,7 +75,7 @@ SLO、上限、リリース、アラートと手順の正本。品質の判定�
 | `egress-proxy` | AZ ごと。前後の判定を比べる | 前のイメージ | 接続が切れる |
 | ホストのイメージ・Chromium | カナリア 1 台で 2 時間、その後 AZ ごと | 前のイメージ。**欠陥のあるブラウザには戻さない** | drain。最長 6 時間 |
 | CDP の表、送り先の禁止の範囲 | コードとして出す | 狭めるのは速く、広げるのは承認つき | なし |
-| フラグ | `ops.*` は止めるだけ。開けるのは 2 人の承認 | — | — |
+| フラグ | `ops.*` は止めるだけ。開けるのは 2 人の承認で、自分の理由だけを外す。ほかの理由が残れば、閉じたままになる | — | — |
 
 - 主な `ops.*`：`ops.session_create_enabled`、`ops.crawl_enabled`、`ops.quick_actions_enabled`、`ops.secret_injection_enabled`、`ops.recording_enabled`、`ops.file_delivery_enabled`（ファイルを渡すことだけを止める）、`ops.host_drain.<host>`。
 - 主な `release.*`：`release.file-downloads`、`release.file-uploads`、`release.quick-action-cache`。60 日で消す。

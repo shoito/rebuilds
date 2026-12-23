@@ -122,10 +122,12 @@ erDiagram
 | --- | --- | --- | --- |
 | `event_id` | `uuid` | NOT NULL | 主キー |
 | `flag` | `text` | NOT NULL | |
-| `value` | `text` | NOT NULL | `stopped`・`open` |
+| `cause` | `text` | NOT NULL | 障害か変更の番号 |
+| `action` | `text` | NOT NULL | `stop`（一覧に足す）・`lift`（この `cause` だけを外す） |
+| `causes_after` | `text[]` | NOT NULL | 変えた後に残る理由。空なら開いている |
 | `reason` | `text` | NOT NULL | |
 | `actor` | `text` | NOT NULL | |
-| `approver` | `text` | NULL | 戻すときは NOT NULL（2 人目） |
+| `approver` | `text` | NULL | `lift` では NOT NULL（2 人目） |
 | `occurred_at` | `timestamptz` | NOT NULL | |
 
 ### 2.5 `outbox`

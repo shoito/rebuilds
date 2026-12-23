@@ -100,6 +100,7 @@ erDiagram
 | `environment` | `text` | NOT NULL | `development`・`production` |
 | `status` | `text` | NOT NULL | `pending`・`trial`・`active`・`closing`・`closed`（DT-TEN-003） |
 | `trial_ends_at` | `timestamptz` | NULL | `trial` の始まりから 14 日 |
+| `contracted_at` | `timestamptz` | NULL | 契約した時刻。試用の間は NULL。解約を取り消したときの戻り先を決める |
 | `closing_at` | `timestamptz` | NULL | ここから 30 日は取り消せる |
 | `closed_at` | `timestamptz` | NULL | |
 | `terms_version` | `text` | NULL | 同意した規約（`legal.terms_version`） |

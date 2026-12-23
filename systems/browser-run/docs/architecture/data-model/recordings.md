@@ -68,8 +68,9 @@ erDiagram
 | `key_version` | `integer` | NOT NULL | → `tenant_keys` |
 | `object_key` | `text` | NULL | 仕上げた 1 つのまとまり |
 | `bytes` | `bigint` | NULL | |
-| `gap_count` | `integer` | NOT NULL | 欠けた命令の数。0 でなければ画面に出す |
-| `stop_reason` | `text` | NULL | `limit`・`rate`・`fingerprint_missing`・`writer_lost` |
+| `gap_count` | `integer` | NULL | 欠けた命令の数。仕上げで書く。0 でなければ画面に出す。仕上げた後の NULL は「数は不明」で、これも画面に出す |
+| `connection_gap_count` | `integer` | NULL | 欠けた接続の数。読み方は同じ。セッションの終わりから 6 時間後に確定する |
+| `stop_reason` | `text` | NULL | `limit`・`rate`・`fingerprint_missing`・`writer_lost`・`count_missing`（ホストの数が来ない） |
 | `mask_config_version` | `integer` | NOT NULL | → `recording_settings.version` |
 | `erased_at` | `timestamptz` | NULL | |
 
@@ -146,7 +147,7 @@ erDiagram
 
 | 項目 | 型 | 説明 |
 | --- | --- | --- |
-| `record_seq` | 整数 | `cdp-gateway` が付ける。1 ずつ増える。`host-agent` の数との差が欠け |
+| `record_seq` | 整数 | `cdp-gateway` が付ける。1 ずつ増える。仕上げの前に、`host-agent` の数（`sessions.host_command_count`）と比べ、差が欠け |
 | `t` | 時刻 | `cdp-gateway` の時計 |
 | `holder` | 文字 | `automation`・`preparing`・`human`・`none` |
 | `control_epoch` | 整数 | 操作権の番号 |

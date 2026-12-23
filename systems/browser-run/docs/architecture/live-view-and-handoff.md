@@ -115,6 +115,8 @@ stateDiagram-v2
 | C13 | どれでも | 中継が替わり、番号を受け取れなかった | `none` | ＋1 | `control_unknown` |
 | C14 | どれでも | セッションが閉じた | 終わり | — | 終わりの理由 |
 
+- 「次」に移ったと人と借り手に知らせるのは、`host-agent` が番号・持ち主・種類・期限を控えた後である。自動の側を止めることだけは、先に行う（[ADR-0065](../decisions/0065-control-transfer-barrier.md)）。
+- C13 では、直前の引き渡しの種類も分からない。見えない引き渡しの後として扱い、C11 の前に、入力欄を全部消す。
 - `none` の間は、誰の `write` も通らない。見え方は、直前の引き渡しのまま保つ。見えない引き渡しが時間切れになっても、`resumeControl` までは、画面もイベントも届かない。
 - `request_human` の `confirm`（[mcp-and-agent-safety.md](mcp-and-agent-safety.md)）は、操作権を動かさない。この表の外である。
 - 引き取りは、エージェントの同意を待たない。頼みがなくても行える。
@@ -168,7 +170,7 @@ sequenceDiagram
   L->>L: 印を引き換える（1 回）
   P->>L: 「引き取る」
   L->>G: 引き取り
-  G->>G: 番号 7 → 8、持ち主は人
+  G->>G: 番号 7 → 8、持ち主は人。host-agent にも控える
   G->>V: 途中のスクリプトを止める
   G->>V: 借り手の CDP のセッションを外す
   G->>V: 写しと Service Worker を消し、読み込み直す
@@ -266,7 +268,7 @@ sequenceDiagram
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
 | `live-view` の停止 | 接続の切断 | 操作権は人のまま。人は Cookie で別の台につなぎ直す | 自動の入れ替え |
-| `cdp-gateway` の持ち主の停止 | `host-agent` が 6 秒で気づく | 新しい中継が、番号と状態を `host-agent` から受け取る。だめなら C13 | 自動 |
+| `cdp-gateway` の持ち主の停止 | `host-agent` が 6 秒で気づく | 新しい中継が、番号と状態を `host-agent` から受け取る。だめなら C13。人が入力した欄は分からないので、返す時と期限切れでは、入力欄を全部消す（[ADR-0066](../decisions/0066-invisible-handoff-cleaning-and-return.md)） | 自動 |
 | 掃除の途中で、中継が止まった | 同上 | `preparing` のまま引き継ぎ、掃除を始めからやり直す | 自動 |
 | 台帳（Aurora）の停止 | 引き換えの失敗 | 新しいリンクを開けない。開いている画面と、引き取り・返しは続く | Aurora の回復 |
 | サインインの停止 | — | 新しく開けない。開いている人は続けられる | 相手の回復 |
@@ -299,9 +301,10 @@ sequenceDiagram
 | DT-CTL-001 | 決定表 | 4.3 節の全行と、表にない組（何も起きないこと） |
 | DT-CTL-002 | 決定表 | 4.4 節の全部の枡。API・イベント・見るだけの接続を含む |
 | DT-CTL-003 | 決定表 | 4.5 節の全行。送信の数が増えないこと |
-| PROP-CTL-001 | 性質 | 人が持つ間に、自動の `write` が VM に届かない（ADR-0008） |
+| PROP-CTL-001 | 性質 | 人が持つ間に、自動の `write` が VM に届かない（ADR-0008）。引き取った直後に中継が落ちる順を含む |
 | PROP-CTL-002 | 性質 | 番号は減らない。持ち主は 1 つ以下。中継の入れ替えを混ぜる |
 | PROP-CTL-003 | 性質 | 見えない引き渡しの間、借り手に届くのは `control_held` と終わりの知らせだけ |
+| PROP-CTL-004 | 性質 | 見えない引き渡しで人が入力した値は、中継がいつ替わっても、返した後に借り手から読めない（人が「残して返す」を選んだ時を除く） |
 | PROP-LV-001 | 性質 | 1 つの印は、並行に使っても 1 回しか引き換えられない |
 | — | 攻めの集まり | 仕込まれたスクリプト、偽の Service Worker、うその頼み、引き取りの連打 |
 | — | アクセシビリティ | axe、キーボードだけ、NVDA と VoiceOver での引き取り・返し・延長 |
@@ -332,7 +335,7 @@ P5・L2 の決まりとの関係：`legal.human_credential_entry_enabled` が未
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-CTL-002、DT-CTL-003、PROP-CTL-002・003、PROP-LV-001。`site-sim` に、送信の結果の画面と、偽の Service Worker の場面を足す。2.2.1 の例外の確かめ。
+- **quality.md**：DT-CTL-002、DT-CTL-003、PROP-CTL-002〜004、PROP-LV-001。`site-sim` に、送信の結果の画面と、偽の Service Worker の場面を足す。2.2.1 の例外の確かめ。
 - **runbooks**：操作権の破り（人が持つ間に通った命令）、`live-view` の停止。計測は、引き取りから止まるまでの時間、掃除の失敗の率、時間切れの率、R3 の率。
 - **data-model（Aurora）**：
   - `live_tickets`（`ticket_hash`、`session_id`、`audience_user_id`、`permission`、`expires_at`、`used_at`、`used_by`）

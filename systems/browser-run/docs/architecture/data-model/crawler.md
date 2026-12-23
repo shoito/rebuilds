@@ -84,7 +84,7 @@ erDiagram
 | `page_limit` | `integer` | NOT NULL | 既定 100、最大 30,000 |
 | `max_age_seconds` | `integer` | NOT NULL | 前の結果を使う幅。既定 86,400、0〜604,800 |
 | `status` | `text` | NOT NULL | `queued`・`running`・`held`・`completed`・`canceled`・`stopped`・`expired`・`rejected`（DT-CRL-004） |
-| `reason` | `text` | NULL | |
+| `reason` | `text` | NULL | 画面に出すだけ。`held` から戻す判断には使わない |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `finished_at` | `timestamptz` | NULL | |
 | `results_expire_at` | `timestamptz` | NULL | 終わりから 14 日（`legal.crawl_result_retention_days`） |

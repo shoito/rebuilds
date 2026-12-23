@@ -114,8 +114,8 @@ stateDiagram-v2
   [*] --> queued
   queued --> running : 最初の URL を読み始めた
   queued --> rejected : 始めの URL が読めない
-  running --> held : 機能の停止、費用の上限
-  held --> running : 解けた
+  running --> held : 機能の停止、費用の上限、R3
+  held --> running : 止める理由が 1 つもない
   running --> completed : 待ちの URL がなくなった
   running --> canceled : 利用者が止めた
   held --> canceled : 利用者が止めた
@@ -136,13 +136,17 @@ stateDiagram-v2
 | `queued` | 最初の URL の順番が来た | `running` | — | 続ける |
 | `queued` | 始めの URL が、robots.txt・使い道・禁止の一覧で読めない | `rejected` | なし | 捨てる。理由を返す |
 | `running` | `ops.crawl_enabled` が閉じた、費用の上限に届いた、R3 の処置 | `held` | 残す | 残す |
-| `held` | 理由がなくなった | `running` | 残す | 続ける |
+| `held` | 上の 3 つの理由が、1 つも残っていない | `running` | 残す | 続ける |
 | `running` | 待ちが空で、開いているページがない | `completed` | 残す | — |
 | `running`・`held` | 利用者が止めた | `canceled` | 残す | 捨てる |
 | `running`・`held` | 全体の禁止の一覧に入り、ほかに読むホストがない | `stopped` | 残す | 捨てる |
 | `running`・`held` | テナントの R4 の処置 | `stopped` | 残す。見せるかは処置による | 捨てる |
 | `running`・`held` | 作ってから 7 日 | `expired` | 残す | 捨てる |
 | 終わりの状態 | どの出来事でも | 変わらない | — | — |
+
+`held` から戻すときは、`crawl_jobs.reason` を見ずに、フラグ、費用の上限、R3 の処置の 3 つを、その場で全部見る。
+
+> 2026-12-24 の注記：「理由がなくなった」とだけ書いていた。理由の欄は 1 つなので、2 つ重なると、先に終わった方で再開し、R3 で止めたテナントのクロールが動き出した（使い捨てのモデルで確かめた）。
 
 `job-service` が落ちても、状態は Aurora にあるので続きから始まる。開いていたページは、リースが切れた後にもう一度読む。相手には、同じページが 2 回届くことがある。
 

@@ -214,6 +214,7 @@ stateDiagram-v2
 | 6 | 不足の段（DT-QTA-002） | 5 秒ごとの写し | 503 | `<brand>.capacity_limited` | 30 秒 |
 | 7 | 温めた VM を 3 秒待っても取れない | `session-service` | 503 | `<brand>.no_browser_available` | 5〜15 秒（ばらつかせる） |
 
+- 1 と、キーの失効は、5 で枠を取るトランザクションの中で、もう一度確かめる（[data-model.md](data-model.md) の 5.1 節）。
 - 5 で枠を取った後に 6 か 7 で断ったら、同じ処理の中で枠を返す。返せずに落ちた枠は、5 分ごとの照らし合わせが戻す。
 - 6 と 7 の 503 は、可用性の失敗に数える（NFR-001）。2 も数える。
 - `Retry-After` は目安である。同時の数は、いつ空くか分からないので、10 秒の決まった値にする。空きの数を返す API も出す。
@@ -362,4 +363,4 @@ P21・P22・P24 は、2026-12-23 に推奨のとおり決まった。L11 が残�
 | `tenant_slots` | `(tenant_id, kind)`、`used`、`cap` | 正本。取るときの `used < cap` の条件で守る。契約を減らすと、走っている数が `cap` を超えうるので、制約にはしない |
 | `tenant_limits` | `(tenant_id, item)`、`value`、`reason`、`expires_at` | 引き上げ |
 | `spend_limits` | `tenant_id`、`amount`、`notified_level` | 6.4 節 |
-| ホストの手元 | `session_id`、始まりの時計の値、最後の `seq`、未送信の終わり | 再起動で消えてよい |
+| ホストの手元 | `session_id`、始まりの時計の値、最後の `seq`、未送信の終わり | ホストごとの再起動では消えてよい。`host-agent` だけの再起動では残す |

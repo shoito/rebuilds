@@ -316,6 +316,7 @@ sequenceDiagram
     participant H as "host-agent"
     participant U as "usage-service"
     C->>S: "作る（冪等の鍵つき）"
+    S->>D: "テナントのロック（共有）を取り、失効と処置を読み直す"
     S->>D: "idempotency_keys, api_key_slots, tenant_slots, sessions, hosts.ready_net"
     S->>V: "使ってよい秘密と送り先を登録"
     V-->>S: "session_registrations を書いた"
@@ -337,6 +338,9 @@ sequenceDiagram
 - 冪等の鍵、枠、台帳の行は 1 つのトランザクションである。途中で落ちても、枠だけが減ることはない。
 - `closed` と、枠を返すことも 1 つのトランザクションである。
 - 中継と VM は、この図の DB のどれにも書かない。
+- **止める側との順は、テナントの助言ロックで決める。** 台帳の行を作るトランザクションと、最初の方針を書くトランザクションは、始めにロックを共有で取り、その次の文で、キーか MCP の許しの失効、許した人の役割、テナントの状態、処置、許可の一覧を読み直す。失効、メンバーの変更、処置（R1〜R5）、解約、一覧を狭めることは、同じロックを排他で取って書き、**コミットの後に**、走っているセッションを集める。だから、作る途中のセッションは、止める側に見つかるか、自分で断るかのどちらかになる。
+
+> 2026-12-24 の注記：最後の項目を足した。前は、`api` が 30 秒の写しで確かめた後、誰も読み直さなかった。作る要求を受け付ける → キーを失効する → そのキーのセッションを閉じ終える → 作る要求が書き込む、の順で、漏れたキーのブラウザが 1 つ残り、寿命まで動いた。ロックだけでも、読み直すだけでも、残る順番があった（使い捨てのモデルで確かめた）。
 
 ### 5.2 秘密を 1 回使う
 
@@ -345,7 +349,7 @@ sequenceDiagram
 | 1 | `approvals` | 承認が要るなら `pending`、人が決めて `approved` | `session-service`、`api` |
 | 2 | `cdp-gateway` のメモリー | 欄のオリジンと種類を確かめる（DT-SEC-001） | `cdp-gateway` |
 | 3 | `vault-prod` の `secret_releases` | 値を出す前の監査。`approval_id` の一意の制約で 1 回だけにする | `secret-vault` |
-| 4 | `cdp-gateway` のメモリー | 値は差し込んだら消す。指紋だけ残す | `cdp-gateway` |
+| 4 | `cdp-gateway` のメモリー | 指紋を作り、写しを `recording-writer` に渡してから差し込む。値は差し込んだら消す | `cdp-gateway` |
 | 5 | 操作の記録 | 「秘密 `名前` を入れた」。値も長さもない | `cdp-gateway` → `recording-writer` |
 | 6 | `approvals.used_at`、`audit_events` | 後からの写し | `api` |
 
@@ -373,7 +377,7 @@ sequenceDiagram
 | I1 | VM・`guest-agent`・中継は、Aurora、S3、SQS、保管庫に書けない | ネットワークの規則、役割に権限がないこと | 攻めの試験（`breakout-suite`）、役割の検査 |
 | I2 | `sessions.status` を変えるのは `transition()` だけ | DB の役割の列の権限、lint | DT-SES-001 の全部の組 |
 | I3 | `close_reason` と `closing_at` は 1 回だけ書く | トリガー | 性質：順を混ぜた出来事 |
-| I4 | 1 つの VM は 1 つのセッションにだけ割り当てる | `host-agent` の `vm_table`、`Assign` の冪等の鍵 | 5 分ごとの照らし合わせ |
+| I4 | 1 つの VM は 1 つのセッションにだけ割り当てる | `host-agent` の `vm_table`（口を開く前に書く）、`Assign` の冪等の鍵 | 5 分ごとの照らし合わせ |
 | I5 | `tenant_slots.used` は、閉じていない `sessions` の数と同じ | 同じトランザクション | 5 分ごとの照らし合わせ |
 | I6 | 方針は、後の番号ほど狭い | `session-service`、`egress-proxy`（見た最大の番号） | 性質：任意の差分 |
 | I7 | 10 分を超える例外の許しはない。拒否と全体の禁止は越えない | `egress_grants` の `CHECK`、`egress-proxy` | 性質、DT-EGR-001 |

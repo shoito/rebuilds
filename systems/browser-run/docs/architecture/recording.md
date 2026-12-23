@@ -80,7 +80,7 @@ flowchart LR
 ```
 
 - 2 つの記録は、別の置き場所に別の名前で置く。1 つのファイルに混ぜない。
-- `host-agent` は、記録を書かない。渡した命令の数だけを持ち、欠けを数えるのに使う。
+- `host-agent` は、記録を書かない。渡した命令の数と、`egress-proxy` へ開いた道の数だけを持ち、閉じた報告に載せる。`recording-writer` が、仕上げの前に、欠けを数えるのに使う。
 
 ### 4.2 操作の記録に書くもの（DT-REC-001）
 
@@ -96,7 +96,7 @@ flowchart LR
 | 承認 | 承認の ID、種類、結果、人 | 画面に出した文 |
 | ファイル | ファイルの ID、大きさ、検査の結果 | 名前、中身 |
 | 接続 | [egress-control.md](egress-control.md) の 4.6 節 | 同左 |
-| 欠け | 欠けた命令の数、始めと終わりの時刻 | — |
+| 欠け | 欠けた命令と接続の数、始めと終わりの時刻。数が分からなければ「不明」 | — |
 
 - 同じ種類のキーの命令が続くときは、1 行にまとめ、数を書く。
 - 自動の入力では長さを書く。秘密を `Input.insertText` で直接入れた利用者の値の長さは残る。秘密は差し込みの命令で入れるよう、文書で案内する。
@@ -131,11 +131,11 @@ flowchart LR
 stateDiagram-v2
   [*] --> writing : セッションが始まった
   writing --> available : 終わって 10 分以内に仕上げた
-  writing --> partial : 上限、量の超過、仕上げの失敗
+  writing --> partial : 上限、量の超過、仕上げの失敗、欠けの数が不明
   available --> held : 保全をかけた
   partial --> held : 保全をかけた
-  held --> available : 保全が解けた
-  held --> partial : 保全が解けた（途中までの記録）
+  held --> available : 保全が全部解けた
+  held --> partial : 保全が全部解けた（途中までの記録）
   available --> erasing : 期限、またはテナントが消した
   partial --> erasing : 期限、またはテナントが消した
   erasing --> erased : 東京と大阪の物が消えた
@@ -171,7 +171,7 @@ stateDiagram-v2
 
 - 左に画面の記録、右に操作の記録を並べ、同じ時刻に合わせる。画面の記録の時刻は、ページの時計ではなく、`cdp-gateway` が受けた時刻を使う。
 - 見えない引き渡しの間は、「10:06:30〜10:07:26 人が操作（記録なし）」という帯を出す。
-- 欠けは赤い帯と「欠け：命令 N 件」という文字で出す。色だけで示さない。
+- 欠けは赤い帯と「欠け：命令 N 件」という文字で出す。接続の欠けと、「数は不明」も同じに出す。色だけで示さない。
 - 操作の記録は表で、キーボードと読み上げで全部たどれる。画面の記録の代わりになる。
 - 再生は自動で始めない。動きを減らす設定に従い、速さは 0.5〜8 倍。
 
@@ -203,8 +203,9 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `recording-writer` の停止 | 受け取りが返らない | 中継が 4 MiB か 5 分ためる。超えたら自動の `write` と `secret_read` を断り、通した `read` は欠けに数える。画面の記録は捨てて `partial` | 自動の入れ替え |
 | S3 の停止 | 同上 | 同上 | S3 の回復 |
-| 中継の停止 | `host-agent` | 最大 10 秒を失い、欠けを書く。保管も止まっていれば、最大 5 分か 4 MiB | 自動 |
-| 接続の行が遅れる | 仕上げのとき、行がない | 6 時間まで後から足す。足したことを印に残す | `sidecar` の手元（1 GiB）から |
+| 中継の停止 | `host-agent` | 最大 10 秒を失い、欠けを書く。保管も止まっていれば、最大 5 分か 4 MiB。次の中継が来ないまま終わったら、仕上げで書く | 自動 |
+| 接続の行が足りない | 仕上げのとき、ホストが開いた道の数より少ない | 6 時間まで後から足し、足したことを印に残す。それでも足りなければ「欠け：接続 N 件」と書く | `sidecar` の手元（1 GiB）から |
+| ホストを失ったか隔離し、数が来ない | 閉じた報告がない | 「欠け：数は不明」と書き、`partial` にする | — |
 | 指紋が届かない | 仕上げの期限（10 分） | そのかたまりを捨てる | — |
 | 大阪の消去の失敗 | 毎日の照らし合わせ | `erasing` のまま、やり直す | 24 時間で SEV3、72 時間で SEV2 |
 | 台帳の停止 | — | 消去を止める。書き込みは S3 に続け、後で台帳に足す | Aurora の回復 |
@@ -232,11 +233,11 @@ stateDiagram-v2
 | --- | --- | --- |
 | DT-REC-001 | 決定表 | 4.2 節の全行に目印を流し、「書かない」が 0 件 |
 | DT-REC-002 | 決定表 | 4.5 節の全行 |
-| PROP-REC-001 | 性質 | 渡った命令の数 ＝ 行の数 ＋ 欠けの合計 |
+| PROP-REC-001 | 性質 | 渡った命令の数 ＝ 行の数 ＋ 欠けの合計。接続も同じ。数が来なければ「不明」と出る |
 | PROP-REC-002 | 性質 | 欄の値も長さも、画面の記録に残らない |
 | PROP-REC-003 | 性質 | 保全に成功した記録は、消えない |
 | — | 攻めの集まり | 偽のイベント、動くスクリプトを含む記録、巨大なイベント、時計の偽り |
-| — | 障害の注入 | S3 の停止、中継の停止、大阪の消去の失敗 |
+| — | 障害の注入 | S3 の停止、中継の停止（次の中継が来ないまま終わる場合を含む）、`egress-proxy` の台の喪失、ホストの喪失、大阪の消去の失敗 |
 
 ## 9. Story の候補
 
@@ -260,9 +261,9 @@ stateDiagram-v2
 - **quality.md**：DT-REC-001・002、PROP-REC-001〜003。毎日の照らし合わせに、大阪の写しを含める。
 - **runbooks**：記録が書けない（自動の操作が止まる前に気づく）、消し残し、記録に秘密が見つかった（対象の記録を見えなくし、秘密を替えてもらう）。計測は、受け取りの遅れ、欠けの数、捨てたイベントの数、期限を過ぎた物の数。
 - **data-model（Aurora）**：
-  - `recordings`（`recording_id`、`tenant_id`、`session_id`、`kind`、`status`、`started_at`、`ended_at`、`expires_at`、`erase_requested_at`、`wrapped_key`、`bytes`、`gap_count`、`stop_reason`、`mask_config_version`、`erased_at`）
+  - `recordings`（`recording_id`、`tenant_id`、`session_id`、`kind`、`status`、`started_at`、`ended_at`、`expires_at`、`erase_requested_at`、`wrapped_key`、`bytes`、`gap_count`、`connection_gap_count`、`stop_reason`、`mask_config_version`、`erased_at`）
   - `recording_chunks`（`recording_id`、`chunk_seq`、`object_key`、`first_seq`、`last_seq`、`hash`、`prev_hash`）。仕上げの後に消す
   - `recording_settings`（`tenant_id`、`operation_days`、`screen_days`、`mask_selectors[]`、`version`、`updated_by`）
   - 保全は、abuse-and-legal の `legal_holds` を読む。
 - **S3**：操作の記録、画面の記録、保全の写し、`egress-prod` の接続の行（7 日）。
-- **手元の状態**：`cdp-gateway` の送り待ち（4 MiB）と番号、`host-agent` の渡した命令の数、`recording-writer` の指紋と待ちのかたまり。
+- **手元の状態**：`cdp-gateway` の送り待ち（4 MiB）と番号、`host-agent` の渡した命令の数と開いた道の数、`recording-writer` の指紋と待ちのかたまり。

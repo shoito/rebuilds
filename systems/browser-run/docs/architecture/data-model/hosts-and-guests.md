@@ -77,7 +77,7 @@ erDiagram
 | `used` | `integer` | NOT NULL | 使っている VM |
 | `destroying` | `integer` | NOT NULL | 壊している途中と `stuck`。空きに数えない（[ADR-0022](../../decisions/0022-count-destroying-vms-in-capacity.md)） |
 | `cpu_pressure` | `numeric(5,2)` | NULL | PSI の 10 秒の平均（%）。20 を超えたら外す |
-| `joined_at`・`drain_deadline`・`quarantined_at`・`gone_at` | `timestamptz` | NULL | |
+| `joined_at`・`drain_deadline`・`quarantined_at`・`gone_at` | `timestamptz` | NULL | `drain_deadline` は、`suspect` の間でも書く。値があれば、`accepting` に戻さない |
 | `quarantine_reason` | `text` | NULL | `lost`・`suspected_compromise`・`operator` |
 
 - `CHECK (used >= 0 AND destroying >= 0 AND used <= slots)`。
@@ -101,7 +101,7 @@ erDiagram
 | `not_after` | `timestamptz` | NOT NULL | 出してから 24 時間 |
 | `revoked_at` | `timestamptz` | NULL | 隔離で、そのホストの**期限の前の全部**に同時に書く |
 
-- 拒む一覧は `revoked_at IS NOT NULL AND not_after > now()` の行から作り、署名して 5 秒以内に配る。
+- 拒む一覧は `revoked_at IS NOT NULL AND not_after > now()` の行と、`sessions.host_pending_since` が 5 秒より前の行（[sessions-and-ledger.md](sessions-and-ledger.md) の 2.1 節）から作り、署名して 5 秒以内に配る。
 - 秘密鍵は持たない。ホストの手元だけにある。
 
 ### 2.3 `host_events`
