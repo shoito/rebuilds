@@ -127,7 +127,7 @@ erDiagram
 | `content_sha256` | `bytea` | NULL | — | 今のリビジョンの写し（ファイル） |
 | `exec_bit` | `boolean` | NOT NULL | `false` | 実行の属性（[file-system-integration.md](../file-system-integration.md) の 8.4 節） |
 | `deleted_at` | `timestamptz` | NULL | — | 墓石 |
-| `deleted_reason` | `text` | NULL | — | `user`・`moved`・`rewind`・`restore_replaced` |
+| `deleted_reason` | `text` | NULL | — | `user`・`moved`・`rewind`・`restore_replaced`・`expired`（保持の期限で消し始めた印。もう戻せない） |
 | `hidden_batch_id` | `uuid` | NULL | — | 名前空間をまたぐバッチの隠した入れ物（木に出さない。[ADR-0022](../../decisions/0022-cross-namespace-batch-move-and-copy.md)） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -149,7 +149,7 @@ erDiagram
   - `kind = 'file' OR rev_id IS NULL`、`kind <> 'file' OR deleted_at IS NOT NULL OR rev_id IS NOT NULL`（見えているファイルは今のリビジョンを持つ）
   - 名前：`octet_length(name) <= 255`、`name !~ '[\x00-\x1f\x7f/]'`、`name NOT IN ('.','..')`、`parent_id IS NULL OR name <> ''`
   - `name_key` が NUL で始まるなら `name_key = E'\\x00' || node_id::text`（2 段の置き場所の仮の値だけ）
-  - `(deleted_at IS NULL) = (deleted_reason IS NULL)`、`deleted_reason IN ('user','moved','rewind','restore_replaced')`
+  - `(deleted_at IS NULL) = (deleted_reason IS NULL)`、`deleted_reason IN ('user','moved','rewind','restore_replaced','expired')`。`expired` からほかの値へ戻さない（トリガー）
   - `size IS NULL OR size BETWEEN 0 AND 2199023255552`（2 TiB）
 - トリガー：`node_ver` を下げる更新を拒む。`parent_id`・`name`・`deleted_at` が変わって `node_ver` が上がらない更新を拒む。`tenant_id`・`ns_id`・`node_id` の変更を拒む（名前空間をまたぐ移動は別の行を作る）。
 - 循環の検査と深さ（256 段）は `packages/committer` が 2 段目の後に行う（DB の制約にしない）。

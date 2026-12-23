@@ -95,9 +95,12 @@ flowchart TD
 ```
 
 - **端末の中**：（端末, OS の写真の ID, 変更の印）が同じで `done` の項目は上げない。写真を編集したら変更の印が変わり、同じノードの新しいリビジョンとして上げる（`base_rev` の条件つき。ノードが既に消されていれば新しいファイルとして作る）。
+- **大阪への切り替えの後**：`done` でも、サーバーが commit を失っていることがある。アプリは、起動・前景・背景の更新のたびに `GET /v1/config` の `epoch` を手元の値と比べる。違えば、応答の `losses` から、手元の `epoch` より後でいちばん早い `lost_since` を取る。`done`・`duplicate` の項目のうち、`rev_id`（`duplicate` は `node_id`）の時刻がそれより後のものを `files/find_lost_revisions` に聞き（[metadata-and-journal.md](metadata-and-journal.md) の 8.2 節）、失われたものを `queued` に戻す。戻すことと、手元の `epoch` を進めることは、1 つのトランザクションで書く。
 - **アカウントの中**：サーバーの `camera_upload_index(tenant_id, ns_id, account_id, content_sha256 → node_id)` を引き、同じ中身を既に上げていれば上げない。複数の端末、機種の変更、再インストールで重ねないため。この照会は本人が上げたものだけを引くので、他人の有無を漏らさない。
 - **ブロックの重複**：上の後でも、ブロックの重複排除の答え（[ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md)）が別に効く。
 - 利用者がカメラのアップロードのフォルダーから写真を消しても、`camera_upload_index` の行は残し、同じ写真を上げ直さない（利用者が意図して消したものを蘇らせない）。行は 1 年で消す。
+
+> 2026-12-23 の注記：「大阪への切り替えの後」を足した。これまでは `done` の写真を二度と上げなかったので、切り替えの直前に上げた写真は、端末にしかないのに「上げた」と示され続けた。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
 
 ## 7. 形式・置き場所・名前
 
@@ -164,6 +167,8 @@ stateDiagram-v2
     failed_retryable --> queued: backoff
     exporting --> failed_permanent: asset deleted or unreadable
     hashing --> failed_permanent: file too large
+    done --> queued: epoch changed and the server lost it
+    duplicate --> queued: epoch changed and the server lost it
     duplicate --> [*]
     done --> [*]
     failed_permanent --> [*]
@@ -206,6 +211,7 @@ ADR-0037。
 | 署名つき URL の期限切れ | 背景の送りが 403 | 起こされたときに取り直す |
 | アプリの再インストール | `camera_assets` が消える | アカウントの中の `camera_upload_index` で重ねない |
 | 同じ写真を 2 台が同時に上げる | 2 つ作りうる | 名前の作成の条件と `camera_upload_index` の一意（`(account_id, content_sha256)`）で、後の commit は 409 にし、重複として `done` にする |
+| 大阪への切り替えで、上げた写真の commit が失われた | アプリでは `done` のまま | 失われたものを聞いて `queued` に戻す（6 節） |
 | 通知の中身の取得の失敗 | 文が出せない | 決まった文だけを出す |
 
 ## 13. 上限
@@ -232,7 +238,7 @@ ADR-0037。
 ## 15. テスト
 
 - **合成の写真のライブラリ**（quality.md の 5 節の E10）：生成した画像と動画（HEIC、JPEG、DNG、MOV、Live Photo の対、編集した写真、iCloud に最適化した写真、撮影の日時のない項目、同じ秒の連写）を、シミュレーターと実機の写真のライブラリに入れる。本物の写真を使わない。
-- **PROP-CAM-001（重複 0・漏れ 0）**：任意の追加・編集・削除・アプリの終了・再インストール・2 台の同時の有効化・回線の切断の列の後、静かになったら、カメラのアップロードのフォルダーに、ライブラリの各項目の今の資源がちょうど 1 つある（利用者が消したものと方針で止めたものを除く）。
+- **PROP-CAM-001（重複 0・漏れ 0）**：任意の追加・編集・削除・アプリの終了・再インストール・2 台の同時の有効化・回線の切断・最後の commit を失う切り替えの列の後、静かになったら、カメラのアップロードのフォルダーに、ライブラリの各項目の今の資源がちょうど 1 つある（利用者が消したものと方針で止めたものを除く）。
 - **PROP-CAM-002（意図して消したものを蘇らせない）**：利用者がサーバーで消した写真は、上げ直されない。
 - **DT-CAM-001（方針）**：8.2 節の表 × 写真・動画 × 前景・背景。
 - **背景の試験**：iOS の背景の URLSession と BGProcessingTask、Android の WorkManager と前景のサービスを、実機で OS の制約（低データモード、省電力、熱）を変えて流す（`mobile-background-upload-poc`）。

@@ -94,6 +94,7 @@ ADR-0038。
 | `files/list_folder` | `{path, recursive, limit ≤ 2000}` → `{entries, cursor, has_more}` | 同上 |
 | `files/list_folder/continue` | `{cursor}` → 同上。カーソルが使えなければ 409 `reset` | 同上 |
 | `files/list_folder/get_latest_cursor` | 今の位置のカーソルだけ | 同上 |
+| `files/find_lost_revisions` | `{items ≤ 1000}` → サーバーが持っていないものだけ。大阪への切り替えの後に使う（[metadata-and-journal.md](metadata-and-journal.md) の 8.2 節） | 同上 |
 | `files/list_folder/longpoll`（`notify`） | `{cursor, timeout: 30〜480}` → `{changes, backoff?}` | 同上 |
 | `files/commit` | 操作の列（1 名前空間、1,000 件まで）。答えは `committed`・`need_blocks`・`blocks_pending` | `files.content.write`（中身）、`files.metadata.write`（移動など） |
 | `files/create_folder`・`move`・`copy`・`delete` | 1 つの操作の簡単な形。中で `files/commit` に直す | `files.metadata.write` |
@@ -101,7 +102,7 @@ ADR-0038。
 | `files/download_plan` | `{rev_id | path, first_block?, limit ≤ 1024}` → ブロックの一覧と URL | `files.content.read` |
 | `files/export`・`files/export/status` | `{paths | ids, format: zip | file}` → `202 {export_id}`、できたら署名つき URL（[ADR-0054](../decisions/0054-server-assembled-downloads.md)） | `files.content.read` |
 | `files/get_thumbnail`・`get_preview` | 署名つき URL | `files.content.read` |
-| `files/list_revisions`・`restore` | バージョンと復元（[versions-and-recovery.md](versions-and-recovery.md)） | 読み・`files.content.write` |
+| `files/list_revisions`・`restore` | バージョンと復元。削除したファイル・フォルダーは、戻す先の親と名前を付けられる（[versions-and-recovery.md](versions-and-recovery.md)） | 読み・`files.content.write` |
 | `files/search` | [search.md](search.md) | `files.metadata.read`（本文の抜粋は `files.content.read` も） |
 | `sharing/*`、`links/*` | 共有フォルダー、共有リンク | `sharing.read`・`sharing.write` |
 | `users/get_current_account`、`users/get_space_usage` | アカウント、容量 | `account.read` |
@@ -112,7 +113,7 @@ ADR-0038。
 - `id:<node_id>`：ノードの ID。移動しても変わらない。
 - `ns:<ns_id>/<相対のパス>`：名前空間の中のパス。共有フォルダーを、マウントの場所に依らずに指す。
 - `rev:<rev_id>`：読み出しのとき、リビジョンを指す。
-- 応答のノードは `id`、`name`、`path_display`（主体の木の中のパス）、`ns_id`、`rev`、`node_ver`、`size`、`content_sha256`、`modified_at`、`is_folder`、`is_mount` を持つ。
+- 応答のノードは `id`、`name`、`path_display`（主体の木の中のパス）、`ns_id`、`rev`、`node_ver`、`size`、`content_sha256`、`modified_at`、`is_folder`、`is_mount` を持つ。`node_ver` を返す応答は、全体に 1 つ `epoch` を持つ。
 - 読めないもの・ないものは同じ 404 `not_found`。
 
 ### 4.4 書き込みの方式
@@ -122,7 +123,7 @@ ADR-0038。
 | 方式 | 条件 | ぶつかったとき |
 | --- | --- | --- |
 | `add` | その親にその `name_key` がまだない | 409 `conflict`（`autorename: true` なら ` (1)` などの名前で作る） |
-| `update` | `base_rev` が今の `rev`（移動・名前の変更・削除は `base_node_ver`） | 409 `conflict` と今の状態 |
+| `update` | `base_rev` が今の `rev`（移動・名前の変更・削除は `base_node_ver` と `epoch`） | 409 `conflict` と今の状態。`epoch` が古ければ 409 `reset` |
 | `overwrite` | サーバーが同じトランザクションで今の `rev` を読み、それを `base_rev` にして書く | 起きない。前の中身はバージョン履歴に残り、ジャーナルに `base_rev` が載る |
 
 - 公式の SDK の既定は `add`。`overwrite` は利用者が明示したときだけ使う。`overwrite` でも前の中身はバージョン履歴に残るので、中身は失われない（黙って消えない）。ただし同時の編集の片方は「古いリビジョン」になるので、SDK の文書で `update` を勧める。

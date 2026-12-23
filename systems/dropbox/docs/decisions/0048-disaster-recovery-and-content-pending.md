@@ -10,7 +10,7 @@ date: 2026-10-09
 - NFR-005：リージョンの障害で、メタデータ RPO 1 分・RTO 1 時間、中身 RPO 15 分。欠けたブロックは、まだ持つ端末から送り直しを求める（[architecture/README.md](../architecture/README.md) の 3 節）。
 - メタデータは Aurora Global Database、中身は S3 の CRR（Replication Time Control、15 分を目標）で大阪へ写す（[ADR-0007](0007-block-storage-layout-on-s3.md)）。2 つの写しは独立に遅れ、大阪のメタデータが大阪にまだないブロックを指しうる。
 - Global Database の計画外のフェイルオーバーは、複製の遅れの分の commit を失いうる。失った番号は大阪で別の操作に振り直される。カーソルは `epoch` を持ち、DR の切り替えで上げると決めている（[ADR-0005](0005-namespace-journal-and-cursors.md)）。
-- 端末は手元のファイルとそのハッシュを持つ。Synced の木があるので、木を読み直しても手元の変更を失わない（[ADR-0006](0006-sync-conflict-model.md)）。
+- 端末は手元のファイルとそのハッシュを持つ。Synced の木があるので、木を読み直しても、まだ上げていない変更は失わない（[ADR-0006](0006-sync-conflict-model.md)）。失った commit で確定していた変更は、Synced に「確定した」と残る。
 - 他の題材（Google Calendar の ADR-0044）は、人の判断の切り替え、書き込みの停止、`sync_epoch` の更新を決めた。
 
 ## Options
@@ -24,10 +24,16 @@ date: 2026-10-09
 
 1 を採用する。
 
-- 切り替えは IC と Ops の責任者が決める。ワークフローは、東京の入口と `ops.writes_enabled`・`ops.uploads_enabled` を止め、Aurora を大阪で昇格させ、`epoch` を上げて `dr_failover_at` を記録し、`dr-content-check` を始め、大阪のサービスを広げ、CloudFront のオリジンを切り替え、書き込みを開く。
-- 古い `epoch` のカーソルはすべて 409 `reset`（ADR-0005 のとおり）。端末は木を読み直して Synced と比べる。
+- 切り替えは IC と Ops の責任者が決める。ワークフローは、東京の入口と `ops.writes_enabled`・`ops.uploads_enabled` を止め、Aurora を大阪で昇格させ、`epoch` を上げて `dr_failover_at` と `lost_since`（失ったかもしれない書き込みの始まり。切り替えの 60 分前）を記録し、`dr-content-check` を始め、大阪のサービスを広げ、確かめが終わってから CloudFront のオリジンを切り替え、書き込みを開く。
+- 古い `epoch` のカーソルはすべて 409 `reset`（ADR-0005 のとおり）。端末は木を読み直し、`lost_since` の後に確定したはずのリビジョンのうち、サーバーが持っていないものを聞く。失われたものは、まだ上げていない変更に戻し、上げ直す（[sync-engine.md](../architecture/sync-engine.md) の 7.4 節）。写真のアップロードも同じに聞く（[ADR-0036](0036-camera-upload-identity-and-background.md)）。
+
+> 2026-12-23 の注記：最初の起票は「端末は木を読み直して Synced と比べる」だけだった。これでは、失った commit の中身を持つ端末が、読み直しで自分の中身を消した。残るはずの最後の写しが、復旧の手順で消えていた。使い捨てのモデルで確かめた（[design-log.md](../architecture/design-log.md)）。
+
 - `dr-content-check` は、`dr_failover_at` の前 60 分（RTC の目標の 4 倍）に確定したリビジョンのブロックを、大阪の `blocks` で確かめる。欠けたものを `content_pending_blocks` に入れ、リビジョンを `content_state = pending` にする。
-- `pending` のリビジョンのダウンロードは 503 `content_pending`。読み直しの応答で印を付け、手元のファイルのハッシュが合う端末が欠けたブロックを通常のアップロードで送る。そろえば `ready` に戻す。
+- `pending` のリビジョンのダウンロードは 503 `content_pending`。読み直しの応答で印を付け、手元のファイルのハッシュが合う端末が、欠けたブロックをアップロードのセッションで送る。待ちのブロックには、commit もセッションも `have` でなく `need` と答える。そろえば `ready` に戻す。
+
+> 2026-12-23 の注記：最初の起票は「通常のアップロードで送る」とだけ書いていた。索引では `live` のままなので `have` と答えられ、送れなかった（[infrastructure.md](../architecture/infrastructure.md) の 6.4 節）。
+
 - 東京が戻れば、東京から残りを写す。どこにもない中身は `lost` にし、前のリビジョンを残して持ち主に知らせ、数を報告する。
 - `content` の CloudFront は `/b/*` に大阪の写しを第 2 のオリジンとして持つ（組み合わせの可否は E1 で確かめる）。
 - 戻すときは Aurora の switchover（RPO 0）で、`epoch` を上げない。大阪で受けたブロックは、平常から設定した大阪 → 東京の CRR で写る。
@@ -43,7 +49,7 @@ date: 2026-10-09
 
 - 良くなること：
   - 中身の欠けを切り替えの直後に数え、まだ持つ端末から埋められる。
-  - 失う中身を、どの端末も持たないものだけに絞り、数を報告できる。
+  - 失う中身を、どの端末も持たないものだけに絞り、数を報告できる。失った commit の編集も、端末から戻る。
 - 引き受けるコスト：
   - `epoch` の更新で、全端末が木を読み直す（[capacity.md](../architecture/capacity.md) の 3.3 節）。
   - 60 分の窓の外で CRR が遅れていたブロックは、毎週の照合まで見つからない。CRR の遅れが 15 分を超えたら呼び出すことで、窓の外の遅れを防ぐ。
@@ -52,5 +58,5 @@ date: 2026-10-09
 ## Confirmation
 
 - DR の訓練（staging、四半期）：CRR を止めた状態で切り替え、`pending` の数が止めた間のブロックと一致し、合成監視の端末からの送り直しで `ready` に戻り、メタデータ RPO 1 分・RTO 1 時間を満たす。
-- 性質ベーステスト（模型）：任意の CRR の遅れと切り替えの時刻で、切り替えの前 60 分のブロックのうち大阪にないものが、すべて `pending` になる。
+- 性質ベーステスト（模型）：任意の CRR の遅れと切り替えの時刻で、切り替えの前 60 分のブロックのうち大阪にないものが、すべて `pending` になる。失った commit の編集は、PROP-SYNC-010 で確かめる。
 - 結合テスト：`pending` のリビジョンのダウンロードが 503 `content_pending` を返し、署名つき URL を出さない。

@@ -177,16 +177,20 @@ sequenceDiagram
   IC->>WF: 切り替えを決める
   WF->>TK: 入口を止める、ops.writes_enabled = false、ops.uploads_enabled = false
   WF->>OS: Aurora の計画外のフェイルオーバー（大阪を昇格）
-  WF->>OS: epoch を上げる、dr_failover_at を記録
+  WF->>OS: epoch を上げる、dr_failover_at・lost_since を記録
   WF->>OS: dr-content-check を始める（切り替えの前 60 分のリビジョン）
   WF->>OS: サービスを広げる（api・auth・notify・link・relay）
+  OS-->>WF: dr-content-check が終わった
   WF->>WF: CloudFront のオリジンを大阪へ、AppConfig の確認
   WF->>OS: ops.writes_enabled = true、ops.uploads_enabled = true
   OS-->>IC: 合成監視の結果
 ```
 
 - **Aurora**：Global Database の計画外のフェイルオーバーで、複製の遅れの分を失いうる。古い一次の書き込みを止める仕組みは最善努力である。これらの事実は Linear の [infrastructure.md](infrastructure.md) の 6.3 節で 2026-09-28 に確かめたもの（[Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）を、Google Calendar の題材を通じて引き継ぐ。`AuroraGlobalDBRPOLag` が 10 秒を 5 分超えたら呼び出す（[runbooks/README.md](../runbooks/README.md) の 4 節）。
-- **`epoch` を必ず上げる**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)）。失った commit の番号が、大阪で別の操作に振り直されるため。古い `epoch` のカーソルはすべて 409 `reset` になり、端末は木を読み直して Synced と比べる。手元の変更は失わない（[ADR-0006](../decisions/0006-sync-conflict-model.md)）。取り直しの殺到の広げ方は [capacity.md](capacity.md) の 3.3 節。
+- **`epoch` を必ず上げる**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)）。失った commit の番号が、大阪で別の操作に振り直されるため。古い `epoch` のカーソルはすべて 409 `reset` になり、端末は木を読み直す。応答は `lost_since`（失ったかもしれない書き込みの始まり。切り替えの 60 分前）を持つ。端末は、その後に確定したはずのものをサーバーに聞き、失われたものを上げ直す（[sync-engine.md](sync-engine.md) の 7.4 節）。取り直しの殺到の広げ方は [capacity.md](capacity.md) の 3.3 節。
+
+> 2026-12-23 の注記：これまでは「Synced と比べるので、手元の変更は失わない」としていた。まだ上げていない変更はそのとおりだが、失った commit で確定していた変更は、端末が自分で古い中身に置き換えて消した。
+
 - **outbox**：大阪の `relay` は、昇格した DB の outbox の未送信の行から流し直す。Worker と Webhook は重複を受けても同じ結果になる（冪等）。
 - **中身**：6.4 節。
 - **ダウンロード**：`content` の CloudFront は `/b/*` に東京と大阪の 2 つのオリジンを持ち、東京が 5xx を返せば大阪の写しから読む（オリジンのフェイルオーバー）。SSE-KMS のバケット 2 つと OAC と鍵の方針の組み合わせで動くかは E1 の `edge-and-waf` で確かめる（**未検証**）。
@@ -199,9 +203,13 @@ sequenceDiagram
 1. `dr-content-check` が、`dr_failover_at` の前 60 分に確定したリビジョン（RTC の目標 15 分の 4 倍）のブロックを、大阪の `blocks` で HeadObject して確かめる。60 分より前のブロックは届いているとみなし、照合（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) の毎週の突き合わせ）で後から確かめる。
 2. 欠けたブロックを `content_pending_blocks(tenant_id, hash, since)` に入れ、それを指すリビジョンを `content_state = pending` にする。
 3. `pending` のリビジョンのダウンロードは 503 `content_pending`（`Retry-After`）を返す。Web と API は「復旧中」を示す。
-4. 端末は `epoch` の取り直しで木を読み直す。サーバーは `pending` のノードに印を付けて返す。手元のファイルの `content_sha256` がリビジョンと同じ端末は、欠けたブロックをアップロードの流れ（[block-storage.md](block-storage.md) の 4 節）で送る。`block-verifier` が確かめて `live` にし、全部そろったリビジョンを `ready` に戻す。
+4. 端末は `epoch` の取り直しで木を読み直す。サーバーは `pending` のノードに印を付けて返す。手元のファイルの `content_sha256` がリビジョンと同じ端末は、アップロードのセッション（[block-storage.md](block-storage.md) の 4.4 節）にブロックの一覧を渡し、`need` と答えられたものを送る（`finish` は呼ばない）。待ちのブロックには `have` と答えない（同 4.1 節）。`block-verifier` が確かめて `live` にし、全部そろったリビジョンを `ready` に戻す。
 5. 東京が戻ったら、東京の `blocks` から残りを写す（CRR が終わるのを待つか、写しのジョブ）。
 6. 東京を失い、どの端末も持たない中身は失われる。そのリビジョンは `lost` にし、前のリビジョンを残したまま持ち主に知らせる。数を SEV1 の報告に入れる（NFR-005 の中身の RPO 15 分を超えたものを数える）。
+
+- 大阪の入口は、`dr-content-check` が終わってから開く。端末は木を一度だけ読み直すので、先に読んだ端末には印が届かない。
+
+> 2026-12-23 の注記：これまでは「アップロードの流れで送る」とだけ書いていた。待ちのブロックも索引では `live` なので、commit は `have` と答え、送る URL を返さなかった。持っている端末が送れず、同じ中身の新しい commit は、中身のないまま通った。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
 
 - 確かめの量：S1 の 1 時間の新しいデータは、送信の平均 450 MB/秒（[capacity.md](capacity.md) の 1 節）で約 1.6 TB、ブロックの平均を 4 MiB〜1 MiB として約 40 万〜160 万個。HeadObject を 1,000 並行（1 回 50ms と見て 1 秒 2 万）で、数十秒〜2 分（本システムの見込み。E13 の `dr-failover-drill` で測る）。
 
@@ -388,7 +396,7 @@ main へのマージ ─▶ ビルド ─▶ shared の ECR ─▶ dev ─▶ st
 
 | 表・置き場所 | 中身 | 節 |
 | --- | --- | --- |
-| `platform_state`（保守用のスキーマ） | `epoch` の全体の値、`dr_failover_at`、切り替えの記録 | 6.3 |
+| `platform_state`（保守用のスキーマ） | `epoch` の全体の値、`dr_failover_at`、切り替えごとの `lost_since`、切り替えの記録 | 6.3 |
 | `content_pending_blocks`（テナントの表） | `(tenant_id, hash)`、`since`、状態 | 6.4 |
 | `revisions` に足す列 | `content_state`（`ready`・`pending`・`lost`） | 6.4 |
 | `ns_directory`・`tenant_directory`（S2 からディレクトリのクラスタ） | 名前空間 → テナント → クラスタ、テナント → クラスタ・セル・リージョン | 8 |

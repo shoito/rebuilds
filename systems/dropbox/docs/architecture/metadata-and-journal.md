@@ -55,7 +55,8 @@
 ```
 commit {
   ns_id,
-  base_seq,                 // クライアントがその名前空間を読み終えた番号（フォルダーの削除の条件）
+  epoch,                    // 番号を受けた時の epoch（move・delete・undelete で必須）
+  base_seq,                 // 計画を作った時に、その名前空間を読み終えていた番号（フォルダーの削除の条件）
   ops: [                    // 1〜1,000
     { op: "create",   temp_id, parent_id, name, is_folder, blocklist?, exec_bit? },
     { op: "update",   node_id, base_rev, blocklist, exec_bit? },
@@ -67,6 +68,7 @@ commit {
 ```
 
 - `parent_id` は、同じ commit の `create` の `temp_id` を指してよい。
+- `epoch` は、`list/continue`・木の一覧・commit の応答で受けた値を送る。`base_seq` は、送る時に新しくしない。計画の後に読んだ番号を付けると、計画が見ていない変更を「見た」ことにしてしまう。
 - `blocklist` は、ブロックの一覧（1,024 ブロック以下）か、アップロードのセッションの ID（大きなファイル。[block-storage.md](block-storage.md)）。
 
 ### 4.2 条件
@@ -80,18 +82,24 @@ commit {
 | `move` | `node_ver = base_node_ver`。行き先の親が見えている。行き先に同じ `name_key` がない（自分を除く）。循環しない。深さ 256 段以内 | `node_ver_mismatch`・`name_exists`・`cycle`・`too_deep` |
 | `delete`（ファイル） | `node_ver = base_node_ver` かつ `rev_id = base_rev` | `node_ver_mismatch`・`rev_mismatch` |
 | `delete`（フォルダー） | `node_ver = base_node_ver`。`base_seq` の後に、その子孫に触れたジャーナルの行がない。`base_seq ≥ floor_seq` | `subtree_changed`・`reset` |
-| `undelete`（ファイル） | `node_ver = base_node_ver`（削除の後の値）。親が見えている。同じ `name_key` がない | `node_ver_mismatch`・`parent_missing`・`name_exists` |
+| `undelete`（ファイル） | `node_ver = base_node_ver`（削除の後の値）。親が見えている。同じ `name_key` がない。`deleted_reason` が `expired` でない | `node_ver_mismatch`・`parent_missing`・`name_exists`・`gone` |
+| `update`・`move`・`delete`・`undelete` | ノードの行が残っている（保持の期限で消えていない） | `gone` |
+| `move`・`delete`・`undelete` | `epoch` が、同じトランザクションで読んだ `platform_state` の値と同じ（60 秒の写しで判断しない） | `reset`（`epoch`） |
 | どれも | ノードが名前空間をまたぐバッチの対象の部分木にない | `subtree_locked`（`Retry-After`） |
 
 - ファイルの `delete` に `base_rev` を求めるのは、他の端末の中身の変更の後に確定した削除が、その変更を黙って巻き込まないためである（[sync-engine.md](sync-engine.md) の 11.1 節）。[ADR-0006](../decisions/0006-sync-conflict-model.md) は削除の条件を `base_node_ver` と書いており、この ADR で `base_rev` を足す。
 - フォルダーの `delete` の `subtree_changed` は、決定表の 9（フォルダーの削除と、中への追加・変更）をサーバーで見つけるためにある。調べ方：その名前空間の `seq > base_seq` のジャーナルの行（多くは少ない）について、`node_id` の祖先をたどり、削除するフォルダーに当たるかを見る。祖先のたどりは 1 回の commit の中でキャッシュする。行が 10,000 を超えたら `subtree_changed` として返し、クライアントに読み直させる。
+- `epoch` を求めるのは、大阪への切り替えの後、失われた `node_ver` と `ns_seq` が別の書き込みに使い直されるためである。前の番号の `delete` は、番号だけを見ると条件を満たし、端末が見ていないファイルを巻き込む。`create` と `update` には求めない。名前と `rev_id` は使い直されず、取り直しを待つ間（最大 2 時間）も保存を上げ続けられる。
+
+> 2026-12-23 の注記：`epoch` の行と `gone` を足した。`base_seq` は「読み終えた番号」とだけ書いてあり、送る時の番号とも読めた。その読み方では、計画の後に他の人が足したファイルが、フォルダーの削除と一緒に消えた。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
 
 ### 4.3 フォルダーの削除と子孫
 
 - フォルダーの `delete` は、根の 1 行の `deleted_at` と `node_ver` だけを変える。子孫の行は変えない。子孫が見えるかは、祖先に削除があるかで決まる。
 - ジャーナルには根の `delete` の 1 行だけを書く。読む側は、子孫も消えたとみなす。
-- フォルダーの `undelete` は API に出さない（クライアントの計画では使わない。[sync-engine.md](sync-engine.md) の 6.2 節）。削除したフォルダーの復元は、[versions-and-recovery.md](versions-and-recovery.md) の復元の操作が、根の `undelete` を内部で使う。その時点の子孫（削除の前に個別に消されていなかったもの）がそろって戻る。ジャーナルには根の `upsert` を `subtree_listing` つきで 1 行書き、端末に子孫を一覧で読ませる（5.2 節）。
-- 削除の理由を `deleted_reason`（`user`・`moved`・`rewind`・`restore_replaced`）に持つ。「削除したファイル」の一覧は `moved` を出さない。
+- フォルダーの `undelete` は commit の API に出さない。削除したフォルダーの復元は、[versions-and-recovery.md](versions-and-recovery.md) の復元の操作が、根の `undelete` を内部で使う。クライアントの計画がこの操作を呼ぶのは、フォルダーの移動・名前の変更と削除がぶつかったときだけである（[sync-engine.md](sync-engine.md) の 6.2 節の行 3）。その時点の子孫（削除の前に個別に消されていなかったもの）がそろって戻る。ジャーナルには根の `upsert` を `subtree_listing` つきで 1 行書き、端末に子孫を一覧で読ませる（5.2 節）。
+- 内部の `undelete` は、戻す先の親と名前を指定できる。名前を変えて戻す復元、巻き戻し、上の行 3 が使う。
+- 削除の理由を `deleted_reason`（`user`・`moved`・`rewind`・`restore_replaced`・`expired`）に持つ。「削除したファイル」の一覧は `moved` と `expired` を出さない。`expired` は、保持の期限で消し始めた印で、もう戻せない（[versions-and-recovery.md](versions-and-recovery.md) の 4.3 節）。
 
 ### 4.4 1 回の commit の手順
 
@@ -125,7 +133,7 @@ sequenceDiagram
 
 | 結果 | 状態 | 中身 |
 | --- | --- | --- |
-| 確定 | 200 | `ns_seq`、操作ごとの `node_id`（`temp_id` の付け替え）・`rev_id`・`node_ver` |
+| 確定 | 200 | `epoch`、`ns_seq`、操作ごとの `node_id`（`temp_id` の付け替え）・`rev_id`・`node_ver` |
 | ブロックが足りない | 200（`need_blocks`） | ブロックごとの答え（[ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md)） |
 | 条件の不一致 | 409 | 合わなかった操作の番号、理由、そのノードの今の状態（読める範囲だけ） |
 | 書き込みの上限 | 429 | `Retry-After` |
@@ -266,9 +274,11 @@ stateDiagram-v2
 | --- | --- |
 | `issued_at` から 90 日を過ぎた | 409 `reset`（`expired`） |
 | 位置が `floor_seq` より古い | 409 `reset`（`truncated`） |
-| `epoch` が今と違う（DR の切り替え、DB の時点への戻し） | 409 `reset`（`epoch`） |
+| `epoch` が今と違う（DR の切り替え、DB の時点への戻し） | 409 `reset`（`epoch`）と `lost_since`。ほかの理由と重なっても、こちらを返す |
 | 載せた名前空間の集合・役割が変わった | 取り直しにしない。足された名前空間は番号 0 から、外された名前空間は `unmount` で返す（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
 
+- **`epoch` の取り直しでは、サーバーが確定した書き込みを失っていることがある。** `lost_since` は、失ったかもしれない書き込みの始まりの時刻である（`platform_state` の `losses`。[infrastructure.md](infrastructure.md) の 6.3 節）。カーソルの `epoch` より後に切り替えが 2 回あれば、早いほうを返す。遅いほうだけでは、1 回目に失ったものを聞けない。端末は、その後に確定したはずのものを `files/find_lost_revisions` に聞き、失われたものを上げ直す（[sync-engine.md](sync-engine.md) の 7.4 節）。
+- `files/find_lost_revisions` は、`(ns_id, node_id, rev_id)` を 1,000 件まで受け、行のないものだけを返す。フォルダーは `rev_id` を省き、ノードの行だけを見る。聞くのは、今も載せている名前空間のものだけにする。載せていないもの（外された、または参加か作成の commit が失われた）は、端末が [sync-engine.md](sync-engine.md) の 7.4 節の規則で片付ける。
 - 復元・巻き戻しはジャーナルの普通の行として流すので、`epoch` を上げない（[versions-and-recovery.md](versions-and-recovery.md)）。[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md) の「時点への復元で上げる」は、DB を時点へ戻す運用の操作を指すと読む。
 
 ## 9. 障害のときの振る舞い
@@ -296,7 +306,7 @@ stateDiagram-v2
 - **PROP-META-001（差分と全件の一致）**：任意の書き込みの列（並行、載せる・外す、名前空間をまたぐ移動とコピー、フォルダーの削除と `undelete`、復元）と、任意の時点のカーソルで、差分を順に当てた木が、全件を読み直した木と一致する。
 - **PROP-META-002（一覧と差分）**：一覧の途中に任意の書き込みを混ぜても、7.1 節の手順で作った木が、`listing_end_seq` の後の全件と一致する。
 - **PROP-META-003（一意）**：任意の commit の列の後、どの親にも同じ `name_key` の見えている子は 2 つない。2 段の置き場所で入れ替えが通る。
-- **PROP-META-004（削除が変更を巻き込まない）**：任意の並行の `update` と `delete` で、確定した中身が、最終の木か `undelete` できる削除にある（`base_rev` の条件）。
+- **PROP-META-004（削除が変更を巻き込まない）**：任意の並行の書き込みと `delete` で、確定した中身が、最終の木か `undelete` できる削除にある（`base_rev` の条件）。フォルダーの `delete` は、計画の時に見ていないものを巻き込まない。切り替えで番号が使い直されても成り立つ（`base_seq` と `epoch` の条件）。
 - **PROP-META-005（途中を見せない）**：名前空間をまたぐ移動の任意の段の時点で、どの名前空間の一覧と差分にも、写しの途中の行が出ない。移動の後、移動先の部分木は元の部分木と同じ形と中身を持つ。
 - **PROP-META-006（循環なし）**：任意の `move` の列の後、どのノードも自分の祖先にならない。
 

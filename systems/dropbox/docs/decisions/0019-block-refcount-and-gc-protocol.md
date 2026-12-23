@@ -36,8 +36,11 @@ GC の削除の手順：
 
 - `ns_block_refs.ref_count` は名前空間の中の参照の数。行の作成で `blocks.ns_ref_count` を +1（`orphaned` なら `live` に戻す）、行の削除で −1（0 なら `orphaned`、`orphaned_at=now()`）。`blocks` はテナントの表で、トランザクションのテナントは書き込み先の名前空間の持ち主なので、RLS の中で書ける（[ADR-0004](0004-tenancy-namespaces-and-rls.md)）。
 - ロックの順は、名前空間の行 → `ns_block_refs` → `blocks`（ハッシュの順）。
-- 検証したばかりのブロックは `orphaned` で入れ、`pin_until` をアップロードの期限にする。
-- GC の対象は `state='orphaned' AND orphaned_at < now()-7 日 AND (pin_until IS NULL OR pin_until < now())`。トランザクションで `ns_ref_count = 0` を確かめ直して `deleting` にして確定し、S3 の DeleteObjects で消し（削除のマーカー。古いバージョンは 30 日残る）、`block_gc_log` にバージョンを書いて行を消す。
+- 検証したばかりのブロックは `orphaned` で入れ、`pin_until` をアップロードの期限にする。既に行のあるブロックは、行をロックして `pin_until` を延ばしてから、S3 のオブジェクトを確かめる。
+
+> 2026-12-23 の注記：最初の起票は、行のあるブロックにピンを付ける時を決めていなかった。オブジェクトを確かめた後に付けると、その間に GC が消し、確定したファイルのブロックが S3 にない状態になった（[block-storage.md](../architecture/block-storage.md) の 4.2 節）。
+
+- GC の対象は `state='orphaned' AND orphaned_at < now()-7 日 AND (pin_until IS NULL OR pin_until < now())`。トランザクションで `ns_ref_count = 0` とピンを確かめ直して `deleting` にして確定し、S3 の DeleteObjects で消し（削除のマーカー。古いバージョンは 30 日残る）、`block_gc_log` にバージョンを書いて行を消す。
 - `deleting` のブロックは、commit の答えで `need`。`verify` は写さず 60 秒の遅れで待つ。`deleting` のまま 1 時間の行は GC がやり直す。
 - 毎週、`ns_ref_count` を `ns_block_refs` から数え直して比べる。食い違いは SEV の候補で、GC を止める。
 
@@ -61,5 +64,5 @@ GC の削除の手順：
 ## Confirmation
 
 - 性質ベーステスト：PROP-BLK-001（参照のあるブロックを消さない）、PROP-BLK-002（`ns_ref_count` の一致）を、commit・期限切れ・GC・セッションの期限・テナントの削除を並行に流して確かめる。
-- 結合テスト：GC の各段の途中の停止とやり直し、`deleting` の間の `verify` の待ち。
+- 結合テスト：GC の各段の途中の停止とやり直し、`deleting` の間の `verify` の待ち、`verify` がオブジェクトを確かめた直後の GC。
 - 本番：参照の監査 0 件、数え直しの食い違い 0 件（[runbooks](../runbooks/README.md)）。

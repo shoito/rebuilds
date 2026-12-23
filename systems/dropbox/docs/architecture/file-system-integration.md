@@ -76,14 +76,15 @@ flowchart TD
     byid -->|"ない"| newn["仮の ID で行を作る<br/>保存のしかたの規則（5 節）を当てる"]
     stat -->|"ない"| gone["そのパスにいた node_key に<br/>消えた候補の印。3 秒待つ"]
     gone -->|"3 秒の間に同じ File ID が<br/>別のパスに現れた"| upd
-    gone -->|"現れない"| del["Local から消す"]
+    gone -->|"現れず、もう一度 stat しても<br/>そのパスにない"| del["Local から消す"]
     upd --> dirty["dirty と静けさの待ち（2 秒）"]
     newn --> dirty
     del --> dirty
 ```
 
-- 消えた候補を 3 秒待つのは、同期のルートの中の移動が、別々のイベント（消えた・現れた）で届くことがあるため。待つ間は計画に入れない。
-- 同期のルートの外から入ったファイル（外から移した）は、新しい File ID なので作成になる。外へ出したファイルは、3 秒たっても現れないので削除になる（消しすぎの止めの対象。[sync-engine.md](sync-engine.md) の 10 節）。
+- 消えた候補を 3 秒待つのは、同期のルートの中の移動が、別々のイベント（消えた・現れた）で届くことがあるため。待つ間は計画に入れない。待ちの後にもう一度 `stat` し、そのパスに何かあれば消さない。
+- 置き換えと削除の途中（`prepared` の意図がある。[sync-engine.md](sync-engine.md) の 7.1 節）のノードは、消えた候補にしない。退避してから置くまで、元の名前が空くためである。Local の行は、意図の結果が書く。
+- 同期のルートの外から入ったファイル（外から移した）は、新しい File ID なので作成になる。フォルダーなら、中も列挙する（中のものにはイベントが来ないことがある）。外へ出したファイルは、3 秒たっても現れないので削除になる（消しすぎの止めの対象。[sync-engine.md](sync-engine.md) の 10 節）。
 
 ### 4.3 走査し直し
 
@@ -101,11 +102,13 @@ flowchart TD
 1. 走査の世代 `scan_gen` を上げる。
 2. 深さ優先でディレクトリーを列挙し、各項目を `stat` する。1 秒に 5,000 項目を上限にし、利用者の操作の妨げにならない速さにする（100 万ファイルで約 3.5 分）。
 3. 項目ごとに File ID で `local_nodes` を引き、違いがあれば直して `dirty` を付ける。`scan_gen` を書く。
-4. 最後に、`scan_gen` が古いままの Local の行を消す（消えたもの）。
-5. 走査の間に届いたイベントは、走査の後に当てる。
+4. 走査の間に届いたイベントを当てる。
+5. `scan_gen` が古いままの Local の行を、消えた候補にする（4.2 節）。3 秒待ち、もう一度そのパスを `stat` する。なければ消す。別の File ID のファイルがあれば、置き換えの保存として扱う（5 節）。
 
 - 走査し直しは Synced を変えない。だから、溢れた間に起きた削除も、Synced と比べて正しく「手元で消した」と判断できる（[ADR-0006](../decisions/0006-sync-conflict-model.md)）。
 - ハッシュは、`(File ID, 大きさ, mtime, ctime)` が Synced と違うファイルだけ取り直す。
+
+> 2026-12-23 の注記：これまでは、走査で見なかった行を先に消し、走査の間のイベントを後で当てていた。走査がまだ読んでいないフォルダーから、もう読んだフォルダーへ人が移したものは、どちらでも見つからない。だれも消していないフォルダーの削除を送り、中のファイルがほかの端末から消えた。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
 
 ## 5. アプリの保存のしかた
 
@@ -169,6 +172,25 @@ stateDiagram-v2
 | 移動の検出 | OS が項目の ID で知らせる | File ID で結ぶ（4.2 節） | 結んだ後は同じ |
 | 衝突の検出 | OS が `baseVersion` を渡す（**未検証**） | なし（エンジンが決める） | `baseVersion` は手がかりにだけ使い、決定表で決める |
 | 名前の制限 | APFS（255 UTF-8 バイト、`/` と NUL 以外） | NTFS（予約の名前、使えない文字、末尾の空白とピリオド） | 8 節 |
+
+### 6.5 人の保存を消さない置き換えと削除
+
+計画の時と同じかを確かめてから置き換える・消すまでの間にも、人は保存する。OS が条件を付けられるものは、その条件を使う。使えないものは、退避してから比べる（[sync-engine.md](sync-engine.md) の 7.1 節）。
+
+| 対象 | 置き換え | 削除 |
+| --- | --- | --- |
+| Windows のプレースホルダー（取り出したものを含む） | `CfUpdatePlaceholder` に `CF_UPDATE_FLAG_VERIFY_IN_SYNC` と、計画の時の USN を渡す。手元で変わっていれば失敗するので、計画し直す | 退避してから比べる |
+| Windows のふつうのファイル | 退避してから比べる | 同左 |
+| macOS の File Provider | OS に任せる。手元の保存と拡張からの更新が重なったとき、OS が手元の保存を残すかは**未検証**（`placeholder-platform-survey` で確かめる） | 同左 |
+
+手元の `rename` は、先にあるものを上書きしない形だけを使う。
+
+| OS | 使うもの | 先に名前があるとき |
+| --- | --- | --- |
+| macOS（APFS） | `renamex_np` に `RENAME_EXCL` | `EEXIST` で失敗する |
+| Windows（NTFS） | `MoveFileExW` に `MOVEFILE_REPLACE_EXISTING` を付けない | 失敗する |
+
+大文字小文字だけの名前の変更（7.1 節）は、先にあるのが自分自身なので、この形でも通る。macOS 27.3 の、大文字小文字を区別しない APFS では、使い捨てのプログラムで確かめた（2026-12-23）。Windows は**未検証**（`placeholder-platform-survey` で確かめる）。
 
 ## 7. 例
 
@@ -304,7 +326,7 @@ macOS で `会議:議事録.txt` と `CON.txt` が作られた。
 性質ベーステスト（模型のファイルシステム。[quality.md](../quality.md) の 2.2.1 節 A）：
 
 - **PROP-FS-001（走査し直しの一致）**：任意の操作の列とイベントの欠け・溢れの後、走査し直した Local が、イベントを欠けなく当てた Local と一致する。
-- **PROP-FS-002（移動の保存）**：同期のルートの中の任意の移動は、イベントの分かれ方・順序によらず、同じ `node_key` の移動になる（削除と作成にならない）。
+- **PROP-FS-002（移動の保存）**：同期のルートの中の任意の移動は、イベントの分かれ方・順序によらず、同じ `node_key` の移動になる（削除と作成にならない）。走査の途中の移動と、置き換えの途中の走査を必ず入れる。
 - **PROP-FS-003（置き換えの保存）**：一時のファイルに書いて置き換える保存は、同じ `node_key` の中身の変更になる。
 - **PROP-FS-004（名前の往復なし）**：NFC・NFD・大文字小文字だけの違いを任意に混ぜた名前の操作の列で、静かになった後に名前の変更の操作が出ない。
 
@@ -314,7 +336,7 @@ macOS で `会議:議事録.txt` と `CON.txt` が作られた。
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E5 | `placeholder-platform-survey` | 2 節の**未検証**の項目、6.4 節の差 |
+| E5 | `placeholder-platform-survey` | 2 節の**未検証**の項目、6.4・6.5 節の差 |
 | E5 | `fs-watcher-windows` | 4 節の Windows、走査し直し、移動の検出（ADR-0015。PROP-FS-001・002） |
 | E5 | `fs-observer-macos` | 4 節の macOS（File Provider の呼び出しから Local へ）（ADR-0015） |
 | E5 | `save-pattern-detection` | 5 節（DT-FS-002、PROP-FS-003） |
@@ -387,3 +409,9 @@ macOS で `会議:議事録.txt` と `CON.txt` が作られた。
 - Apple, [APFS Guide の FAQ](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/APFS_Guide/FAQ/FAQ.html)
 - Dropbox Help Center, [Dropbox on File Provider](https://help.dropbox.com/installs/dropbox-for-macos-support)
 - Dropbox Developers, [HTTP API documentation](https://www.dropbox.com/developers/documentation/http/documentation)
+
+次は 2026-12-23 に確認。
+
+- Microsoft Learn, [CfUpdatePlaceholder function](https://learn.microsoft.com/en-us/windows/win32/api/cfapi/nf-cfapi-cfupdateplaceholder)・[CF_UPDATE_FLAGS](https://learn.microsoft.com/en-us/windows/win32/api/cfapi/ne-cfapi-cf_update_flags)：同期が済んでいないプレースホルダーの更新を失敗させる指定と、渡した USN のままのときだけ更新する指定がある
+- Microsoft Learn, [MoveFileExW function](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw)：先にあるファイルを置き換えるのは `MOVEFILE_REPLACE_EXISTING` を付けたときだけ
+- Apple, macOS の手引き `rename(2)`（端末の `man 2 rename`）：`RENAME_EXCL` は、先に名前があると `EEXIST` を返す。対応するファイルシステムだけで使える

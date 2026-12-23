@@ -298,7 +298,7 @@ ADR-0053。
 | AppConfig | `client.min_supported_version`、`client.blocked_versions`、`client.rollout` | 3、5 |
 | S3（release）の目録 | プラットフォームとアーキテクチャごとの目録（Ed25519 の署名つき） | 5.1 |
 | `nodes` の影の列 `name_key_next`（移行の間だけ） | 新しい `names_version` の鍵 | 6.3 |
-| `GET /v1/config` の応答 | 受ける `chunker_version` の一覧、今の `names_version`、最低のバージョン | 6.2、6.3 |
+| `GET /v1/config` の応答 | 受ける `chunker_version` の一覧、今の `names_version`、最低のバージョン。`platform_state` の `epoch` と `losses`（切り替えごとの `lost_since`。[mobile-and-camera-upload.md](mobile-and-camera-upload.md) の 6 節） | 6.2、6.3 |
 
 ## 出典
 

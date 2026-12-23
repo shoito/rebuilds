@@ -268,7 +268,7 @@ User-Agent: <Brand>-Webhook/1
 | `client.*` | `client.min_supported_version`、`client.blocked_versions`、`client.rollout` | クライアントの配布 |
 | 構成 | `content_scan_policy`（検査ごとに `none`・`link_public`・`all_uploads`。法務の L1・L2 まで `none`） | 中身の検査の範囲。変更は `platform_audit_events` |
 
-- `GET /v1/config` は、受ける `chunker_version` の一覧、今の `names_version`、最低のバージョンを返す（サーバーのコードのバージョンで決まり、フラグではない）。
+- `GET /v1/config` は、受ける `chunker_version` の一覧、今の `names_version`、最低のバージョンを返す（サーバーのコードのバージョンで決まり、フラグではない）。`platform_state` の `epoch` と `losses`（切り替えごとの `lost_since`）も返す。
 
 ### 8.2 端末の OS の鍵の保管庫
 

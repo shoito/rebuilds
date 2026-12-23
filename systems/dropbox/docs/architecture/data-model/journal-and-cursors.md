@@ -100,6 +100,7 @@ erDiagram
         smallint id PK "always 1"
         bigint epoch
         timestamptz dr_failover_at
+        jsonb losses
     }
 ```
 
@@ -232,8 +233,9 @@ erDiagram
 | `epoch` | `bigint` | NOT NULL | `1` | DR の切り替えと運用者の DB の時点への戻しでだけ上げる |
 | `epoch_changed_at` | `timestamptz` | NOT NULL | `now()` | |
 | `dr_failover_at` | `timestamptz` | NULL | — | 最後の切り替えの時刻（`dr-content-check` の起点） |
+| `losses` | `jsonb` | NOT NULL | `'[]'` | `epoch` を上げるたびに `{epoch, lost_since}` を 1 つ足す。消さない。`lost_since` は、失ったかもしれない書き込みの始まり：大阪への切り替えなら `dr_failover_at` の 60 分前（複製の遅れがそれより長ければ、その分だけ前）、DB の時点への戻しなら戻した時点 |
 | `active_region` | `text` | NOT NULL | `'ap-northeast-1'` | |
 
 - キー：PK `id`。CHECK：`id = 1`、`epoch >= 1`。トリガーで `epoch` を下げる更新を拒む。
 - 変更はプラットフォームの監査（`platform_audit_events`）に書く。切り替えの記録の詳細もそちらに残す。
-- `api`・`notify` は 60 秒ごとに読み、手元に持つ。カーソルの `epoch` と違えば 409 `reset`（`epoch`）。
+- `api`・`notify` は 60 秒ごとに読み、手元に持つ。カーソルの `epoch` と違えば 409 `reset`（`epoch`）。commit の `epoch` は、この写しでなく、commit のトランザクションで読んだ値と比べる（[metadata-and-journal.md](../metadata-and-journal.md) の 4.2 節）。

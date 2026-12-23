@@ -142,7 +142,7 @@ CREATE POLICY ns_scope ON <t>
 | ロール | 使う | 主な権限 |
 | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。DDL |
-| `committer` | `packages/committer`（`api`・`restore-runner`・`lifecycle`・`tenant-purge`・`batch-runner`） | `namespaces`（`ns_seq`・`floor_seq`・`logical_bytes`・`share_state`）、`nodes`・`revisions`・`node_versions`・`ns_journal`・`ns_block_refs`・`locked_subtrees`・`ns_batches` の書き込み。`blocks` の `ns_ref_count`・`state`（`live`↔`orphaned`）。`outbox` の `INSERT`。**ノードとジャーナルを書けるのはこのロールだけ**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
+| `committer` | `packages/committer`（`api`・`restore-runner`・`lifecycle`・`tenant-purge`・`batch-runner`） | `namespaces`（`ns_seq`・`floor_seq`・`logical_bytes`・`share_state`）、`nodes`・`revisions`・`node_versions`・`ns_journal`・`ns_block_refs`・`locked_subtrees`・`ns_batches` の書き込み。`blocks` の `ns_ref_count`・`state`（`live`↔`orphaned`）。`outbox` の `INSERT`。`pending_purges` の取り消し（復元と同じトランザクション）。**ノードとジャーナルを書けるのはこのロールだけ**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
 | `committer_maint` | 保守の経路の埋め | `nodes.name_key_next` の `UPDATE` だけ（D-4） |
 | `api` | `api`・`notify` | 名前空間の表とテナントの表の `SELECT`。`uploads`・`upload_blocks`・`upload_session_entries`・`export_jobs`・`shared_links`（作成の関数）・`pending_purges`・`rewind_jobs` の書き込み |
 | `access` | `packages/access`、X5 | `ns_grants`・`ns_access`・`ns_invites`・`ns_directory`、`accounts.access_version` |
@@ -153,7 +153,7 @@ CREATE POLICY ns_scope ON <t>
 | `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans` の書き込み、`auth_resolve_domain()` |
 | `webhook` | `webhook-fanout`・`webhook-sender` | `oauth_apps`・`oauth_grants` の読み出し、`webhook_deliveries`、`ns_access` の読み出し |
 | `relay` | `relay` | 3.3 節の X4 |
-| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs`、`notifier` は `notification_events` |
+| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
 | `audit_writer` | すべての書き込みのサービス | `tenant_audit_events` の `INSERT` だけ |
 | `auditor` | 監査の画面と書き出し | `tenant_audit_events` の `SELECT`（RLS の中）、名前の列を持たないビュー |
 | `abuse_ops` | 通報の受付 | `abuse_reports` |
@@ -196,7 +196,7 @@ CREATE POLICY ns_scope ON <t>
 | --- | --- | --- | --- |
 | `ns_seq` | `namespaces.ns_seq` | `packages/committer` が commit の最初に `UPDATE … SET ns_seq = ns_seq + n RETURNING`（行のロック） | 名前空間の中の操作の順。単調、欠けなし（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
 | `floor_seq` | `namespaces.floor_seq` | 特別な場合（テナントの削除、名前空間の作り直し、手での修復）だけ上げる | これより古い位置のカーソルは取り直し（`truncated`） |
-| `epoch` | `maint.platform_state.epoch` | DR の切り替えと、運用者の DB の時点への戻しでだけ上げる | 違うカーソルは取り直し（`epoch`）。利用者の復元・巻き戻しでは上げない |
+| `epoch` | `maint.platform_state.epoch` | DR の切り替えと、運用者の DB の時点への戻しでだけ上げる | 違うカーソルは取り直し（`epoch`）。`move`・`delete`・`undelete` の commit は、違えば 409。利用者の復元・巻き戻しでは上げない |
 | `rev_id` | `revisions`、`nodes.rev_id` | 中身が変わるたびに新しい行 | 中身の条件（`base_rev`） |
 | `node_ver` | `nodes.node_ver` | 親・名前・削除の状態が変わるたびに 1 上げる | 置き場所の条件（`base_node_ver`） |
 | `access_version` | `auth.accounts.access_version` | 主体に関わる付与・グループ・方針・端末の変更で上げる | `acc:` のキャッシュの鍵 |
@@ -216,7 +216,7 @@ CREATE POLICY ns_scope ON <t>
 
 ### 3.9 削除・墓石・消去
 
-- **ノードは墓石にする。** `nodes.deleted_at`・`deleted_reason`（`user`・`moved`・`rewind`・`restore_replaced`）。フォルダーの削除は根の 1 行だけを変え、子孫は祖先の削除で見えなくなる（[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)）。
+- **ノードは墓石にする。** `nodes.deleted_at`・`deleted_reason`（`user`・`moved`・`rewind`・`restore_replaced`・`expired`）。フォルダーの削除は根の 1 行だけを変え、子孫は祖先の削除で見えなくなる（[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)）。
 - **古いリビジョン**は `revisions.superseded_at` を持ち、保持の期間（プラン）の間は残る。今のリビジョンは期限で消さない（[ADR-0029](../decisions/0029-revision-and-placement-retention.md)）。
 - **消去（purge）**は `lifecycle` が `packages/committer` で行う。行を消し、`ns_block_refs` を減らし、`ns_journal` に `purge` の 1 行を書く（利用者に返さない）。ジャーナルを通らない削除を作らない。
 - **ブロック**は `live` → `orphaned` → `deleting` → 行の削除。S3 は削除のマーカーの後 30 日で消える（[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)）。
@@ -591,27 +591,27 @@ erDiagram
 
 | 不変条件 | 守り方（DB・ジョブ・試験） | 根拠 |
 | --- | --- | --- |
-| **参照のあるブロックを消さない**：保持の期間の中のリビジョン（今のものを含む）の一覧のすべてのブロックは `live` で、S3 にある | `ns_block_refs` を `packages/committer` が同じトランザクションで増減。`blocks.ns_ref_count` は 0↔1 のときだけ。GC は `orphaned` から 7 日・ピンなし・行のロックの下で 0 を確かめ直してから `deleting` を確定し、S3 の削除の後に行を消す。毎日の参照の監査、毎週の数え直し。S3 のバージョニング 30 日 | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)、PROP-BLK-001・002 |
-| **commit は `have`・`copy`・`granted` のブロックだけを受ける**：索引にあるだけでは受けない。`deleting` のブロックは `need` | `classify()` は `ns_block_refs` の `(tenant_id, hash, ns_id)` の索引（`app.ns_ids` の中）と `block_grants` だけを引く。commit の同じトランザクションで `blocks.state <> 'deleting'` を確かめる | [ADR-0018](../decisions/0018-upload-sessions-and-block-grants.md)、PROP-BLK-003 |
+| **参照のあるブロックを消さない**：保持の期間の中のリビジョン（今のものを含む）の一覧のすべてのブロックは `live` で、S3 にある | `ns_block_refs` を `packages/committer` が同じトランザクションで増減。`blocks.ns_ref_count` は 0↔1 のときだけ。GC は `orphaned` から 7 日・ピンなし・行のロックの下で 0 を確かめ直してから `deleting` を確定し、S3 の削除の後に行を消す。`verifier` は、S3 を確かめる前に `pin_until` を延ばす。毎日の参照の監査、毎週の数え直し。S3 のバージョニング 30 日 | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)、PROP-BLK-001・002 |
+| **commit は `have`・`copy`・`granted` のブロックだけを受ける**：索引にあるだけでは受けない。`deleting` と、中身の待ち（`pending`・`lost`）のブロックは `need` | `classify()` は `ns_block_refs` の `(tenant_id, hash, ns_id)` の索引（`app.ns_ids` の中）と `block_grants` だけを引く。commit の同じトランザクションで `blocks.state <> 'deleting'` を確かめる | [ADR-0018](../decisions/0018-upload-sessions-and-block-grants.md)、PROP-BLK-003 |
 | **重複排除で他人の有無を漏らさない**：`need` の判定に書き込み先のテナントの索引の有無を使わない。URL・エラー・時間の形を揃える。容量は論理の大きさ | 上の索引の使い方。`incoming` への PUT をいつも求める。`logical_bytes`・`tenant_usage` は論理の大きさだけ。テナントをまたいで保存を重ねない（`blocks` の主キーに `tenant_id`、S3 のキーにテナント） | [ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md)、PROP-BLK-004、NFR-007 |
-| **ブロックは検証してから索引に入れる** | `blocks` の行は `verifier` のロールだけが作る。S3 の SHA-256 と大きさを `upload_blocks` と比べてから | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) |
+| **ブロックは検証してから索引に入れる** | `live` の行は `verifier` のロールだけが作る。S3 の SHA-256 と大きさを `upload_blocks` と比べてから。`scrubber` は、行のないオブジェクトに `orphaned` の行を作るだけ | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) |
 | **`ns_seq` は名前空間ごとに単調で、欠けも重なりもない** | `namespaces` の行のロックの下で振る。ロールバックした番号を使い回さない（同じトランザクションの中で振る）。下げる更新をトリガーで拒む。`slo-aggregator` が 1 分ごとに連続を確かめる | [ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)、[observability.md](observability.md) の 3.4 節 |
 | **ジャーナルを通らない書き込みがない**：ノード・リビジョン・置き場所の変更は、同じトランザクションで `ns_journal` と `outbox` に載る | `committer` のロールだけが書ける。復元・巻き戻し・保持の期限・管理者の操作も同じ経路。例外は影の列 `name_key_next` の埋めだけ（見え方を変えない。D-4） | [ADR-0005](../decisions/0005-namespace-journal-and-cursors.md) |
 | **名前は親ごとに `name_key` で一意** | `UNIQUE (ns_id, parent_id, name_key) WHERE deleted_at IS NULL`。2 段の置き場所で、どの時点でも満たす。マウントのノードも入る | [ADR-0008](../decisions/0008-node-identity-and-names.md)、[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-003 |
-| **黙って上書きしない**：書き込みはすべて条件つきで、ぶつかれば 409。同期の衝突は競合のコピーで残す | `create` は `name_key` の一意、`update` は `rev_id = base_rev`、`move`・`delete` は `node_ver = base_node_ver`、ファイルの `delete` は `base_rev` も、フォルダーの `delete` は `base_seq`。条件なしの上書きの操作を持たない（API の `overwrite` もサーバーが今の `rev` を `base_rev` にし、前の中身は履歴に残る） | [ADR-0006](../decisions/0006-sync-conflict-model.md)、[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-004 |
+| **黙って上書きしない**：書き込みはすべて条件つきで、ぶつかれば 409。同期の衝突は競合のコピーで残す | `create` は `name_key` の一意、`update` は `rev_id = base_rev`、`move`・`delete` は `node_ver = base_node_ver`、ファイルの `delete` は `base_rev` も、フォルダーの `delete` は `base_seq`。`move`・`delete`・`undelete` は `epoch` も。条件なしの上書きの操作を持たない（API の `overwrite` もサーバーが今の `rev` を `base_rev` にし、前の中身は履歴に残る） | [ADR-0006](../decisions/0006-sync-conflict-model.md)、[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-004 |
 | **循環しない、深さ 256 段まで** | `move` の 2 段目の後に祖先をたどって確かめる | [ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-006 |
 | **名前空間をまたぐ移動の途中を見せない** | 隠した入れ物（`hidden_batch_id`）の行は一覧と差分から外す。`batch_id` の行は返さない。出すのは 1 トランザクション | [ADR-0022](../decisions/0022-cross-namespace-batch-move-and-copy.md)、PROP-META-005 |
 | **読めない名前空間の行は読めない** | 名前空間の表は FORCE RLS（`app.ns_ids`）、テナントの表は FORCE RLS（`app.tenant_id`）。CI のスキーマの検査（3.3 節の一覧）。返す前に `can()` | [ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)、NFR-007 |
 | **RLS の外の表はファイルの名前・パス・中身を持たない** | スキーマの lint（列の名前の一覧）。3.3 節の一覧を CI が照らす | [ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) |
 | **カーソルの続きはジャーナルの保持の中にある** | `list/continue` のたびに位置を今の `ns_seq` まで進めて出し直す。最後の利用から 90 日で取り直し、分割は 92 日 | [ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)、[ADR-0023](../decisions/0023-tree-listing-snapshot-and-journal-retention.md) |
-| **今のリビジョンと見えているノードの今のバージョンは期限で消さない** | `packages/committer` が今のリビジョンの `purge` を拒む。`nodes.rev_id` → `revisions` の外部キー | [ADR-0029](../decisions/0029-revision-and-placement-retention.md) |
-| **復元・巻き戻しは途中の変更を上書きしない** | 計画の時の `rev_id`・`node_ver` を条件にし、409 は `rewind_skips` に記録 | [ADR-0030](../decisions/0030-restore-and-rewind-as-journaled-batches.md)、PROP-VER-003 |
+| **今のリビジョンと見えているノードの今のバージョンは期限で消さない** | `packages/committer` が今のリビジョンの `purge` を拒む。`nodes.rev_id` → `revisions` の外部キー。削除したものは、根を `expired` にして戻せなくしてから消す | [ADR-0029](../decisions/0029-revision-and-placement-retention.md) |
+| **復元・巻き戻しは途中の変更を上書きしない** | 始まり（`before_seq`）の後の変更を `node_versions` で見分けて外す。計画の時の `rev_id`・`node_ver` を条件にし、外したものと 409 は `rewind_skips` に記録 | [ADR-0030](../decisions/0030-restore-and-rewind-as-journaled-batches.md)、PROP-VER-003 |
 | **容量の超過とプランの変更で中身を消さない** | 容量は commit の判定にだけ使い、削除のジョブに入れない | [ADR-0026](../decisions/0026-membership-lifecycle-and-quota.md)、[ADR-0042](../decisions/0042-teams-sso-scim-and-plans.md) |
 | **ハッシュの照合はサーバーが計算した値だけを使う** | 照合の入力は `verified_sha256`。`content_sha256` と違えば `integrity_mismatch` | [ADR-0046](../decisions/0046-content-scanning-framework.md) |
 | **プレビューを使い回さない**：リビジョンごとに作る | `preview_entries` の主キーに `rev_id`。同じ `content_sha256` の別のリビジョンでも作り直す | [ADR-0033](../decisions/0033-preview-cache-and-delivery.md) |
 | **監査は追記だけで、連鎖が切れない** | `UPDATE`・`DELETE` をトリガーで拒む（分割の `DROP` を除く）。`row_hash = SHA-256(prev_hash ‖ 行)`。日の終わりの値を Object Lock へ | [ADR-0045](../decisions/0045-audit-log-and-data-lifecycle.md) |
 | **端末の意図の記録**：手元の操作は「意図 → 操作 → 結果」の順で、二重に消す・作ることがない | `intents` の `prepared` を `synchronous=FULL` で書く。再起動で観測と期待で解く | [ADR-0010](../decisions/0010-local-state-db-and-intent-log.md)、PROP-SYNC-007 |
-| **Synced は確かめた結果でしか進まない** | 端末の `synced_nodes` は、commit の成功か手元の操作の完了の後にだけ書く | [ADR-0006](../decisions/0006-sync-conflict-model.md)、PROP-SYNC-006 |
+| **Synced は確かめた結果でしか進まない** | 端末の `synced_nodes` は、commit の成功か手元の操作の完了の後にだけ書く。例外は、大阪への切り替えの後に、サーバーが失った行を直すとき（[sync-engine.md](sync-engine.md) の 7.4 節） | [ADR-0006](../decisions/0006-sync-conflict-model.md)、PROP-SYNC-006 |
 
 ## 7. この工程で決めたこと（2026-10-09）
 

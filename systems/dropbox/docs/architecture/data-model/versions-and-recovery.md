@@ -7,7 +7,7 @@
 | `rewind_jobs`・`rewind_skips` | テナントの表 | `api`（作成）、`restore-runner` |
 | `mass_change_events` | テナントの表 | `mass-change-detector` |
 | `tenant_retention_settings` | テナントの表 | 請求の Worker（プランの変更） |
-| `pending_purges` | 名前空間の表 | `api`（予約・取り消し）、`lifecycle`（実行） |
+| `pending_purges` | 名前空間の表 | `api`（予約・取り消し）、`committer`（復元での取り消し）、`lifecycle`（実行） |
 
 ## 1. ER 図
 
@@ -114,7 +114,7 @@ erDiagram
 | `root_node_id` | `uuid` | NULL | — | フォルダーの単位のとき |
 | `target_at` | `timestamptz` | NOT NULL | — | 利用者が選んだ時刻 t |
 | `target_seq` | `bigint` | NOT NULL | — | S_t（`node_versions` の `(ns_id, valid_from_at)` で求める） |
-| `before_seq` | `bigint` | NOT NULL | — | 始まりの直前の番号 S_before（取り消しに使う） |
+| `before_seq` | `bigint` | NOT NULL | — | 始まりの直前の番号 S_before（取り消しと、途中の変更の見分けに使う） |
 | `filters` | `jsonb` | NOT NULL | `'{}'` | 対象から外す変更（端末・人・拡張子） |
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`planning`・`running`・`paused`・`completed`・`completed_with_skips`・`cancelled` |
 | `progress_node_id` | `uuid` | NULL | — | `node_id` の範囲 10,000 ずつの位置（再開の点） |
@@ -139,7 +139,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `job_id` | `uuid` | NOT NULL | — | |
 | `node_id` | `uuid` | NOT NULL | — | |
-| `reason_code` | `text` | NOT NULL | — | `changed_after_start`・`name_exists`・`permission_changed` |
+| `reason_code` | `text` | NOT NULL | — | `changed_after_start`・`not_empty`（中に残すものがあるので消さなかったフォルダー）・`parent_missing`・`name_exists`・`permission_changed` |
 | `skipped_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, job_id, node_id)`（D-14）。FK `(tenant_id, job_id)` → `rewind_jobs`（`ON DELETE CASCADE`）。
@@ -207,5 +207,6 @@ erDiagram
 - キー：PK `(tenant_id, ns_id, purge_id)`。
 - 索引：`(execute_at) WHERE cancelled_at IS NULL AND executed_at IS NULL` — `lifecycle` の拾い。
 - CHECK：`(target_kind = 'revision') = (rev_id IS NOT NULL)`。
-- 実行は `packages/committer` の期限切れと同じ経路（`purge` の行）。今のリビジョンは対象にできない。`legal_holds` の対象は飛ばす。
+- そのノードを復元（`undelete`）したら、同じトランザクションで `cancelled_at` を入れる（[versions-and-recovery.md](../versions-and-recovery.md) の 5.2 節）。
+- 実行は `packages/committer` の期限切れと同じ経路（根に `expired` の印を付け、`purge` の行を書く）。今のリビジョンは対象にできない。`legal_holds` の対象は飛ばす。
 - RLS：名前空間の表。保持：実行・取り消しから 90 日（この文書で決めた）。S1 の量：数万行。

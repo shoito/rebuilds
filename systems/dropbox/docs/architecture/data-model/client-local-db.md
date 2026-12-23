@@ -84,12 +84,14 @@ erDiagram
         blob file_id
         integer mtime_ns
         integer exec_bit
+        integer uploaded_here
         integer excluded
     }
     intents {
         integer intent_id PK
         text kind "replace move delete mkdir"
         text node_key
+        blob aside_path
         text state "prepared done abandoned"
     }
     pending_commits {
@@ -101,6 +103,7 @@ erDiagram
     held_deletes {
         text node_key PK
         integer file_count
+        text base_json
         integer window_start_ms
         text answer
     }
@@ -108,6 +111,7 @@ erDiagram
         blob account_id PK
         text cursor
         text positions_json
+        integer epoch
         text pending_moved_to_json
     }
     sync_meta {
@@ -172,9 +176,10 @@ erDiagram
 | `exec_bit` | `INTEGER` | ○ | ○ | ○ | |
 | `hydration` | `TEXT` | — | ○ | — | `online_only`・`hydrating`・`local`・`pinned`（[ADR-0016](../../decisions/0016-placeholders-and-hydration-policy.md)） |
 | `unsyncable` | `TEXT` | — | ○ | — | 理由のコード：`invalid_char`・`reserved_name`・`trailing_space_dot`・`path_too_long`・`name_too_long`・`name_collision`・`invalid_encoding`・`symlink`・`ignored`・`special_file`（[file-system-integration.md](../file-system-integration.md) の 8.2 節） |
-| `scan_gen` | `INTEGER` | — | ○ | — | 走査の世代。古いままの行は消えたもの |
+| `scan_gen` | `INTEGER` | — | ○ | — | 走査の世代。古いままの行は、消えた候補にする |
 | `settle_until` | `INTEGER` | — | ○ | — | 大きさと更新の時刻が落ち着くまでの単調な時刻（2 秒） |
 | `vanish_at` | `INTEGER` | — | ○ | — | 消えた候補の印（移動の結び付けの猶予） |
+| `uploaded_here` | `INTEGER` | — | — | ○ | 今の `rev_id` を、この端末が上げた。大阪への切り替えの後にだけ使う（[sync-engine.md](../sync-engine.md) の 7.4 節） |
 | `excluded` | `INTEGER` | — | — | ○ | 選択型の同期で外した（[ADR-0011](../../decisions/0011-selective-sync-and-access-loss.md)） |
 | `dirty` | `INTEGER` | ○ | ○ | — | 計画の対象の印（[ADR-0009](../../decisions/0009-planner-dirty-set-and-ordering.md)） |
 
@@ -198,6 +203,7 @@ erDiagram
 | `node_key` | `TEXT` | |
 | `src_path`・`dst_path` | `BLOB` | 前後のパス（OS のバイト列） |
 | `staging_path` | `BLOB` | `.<brand>.cache/staging` の一時のファイル |
+| `aside_path` | `BLOB` | `.<brand>.cache/aside` に退避した元のファイル（`replace`・`delete`） |
 | `expect_before_json` | `TEXT` | 期待する前の観測 `{file_id, size, mtime_ns, sha256}` |
 | `expect_after_json` | `TEXT` | 期待する後の観測 |
 | `state` | `TEXT` | `prepared`・`done`・`abandoned` |
@@ -205,7 +211,7 @@ erDiagram
 
 - キー：PK `intent_id`。索引：`(state) WHERE state = 'prepared'` — 再起動での解き方（操作 × 観測の表。DT-SYNC-002）。
 - 大量の取り出しでは、意図を 100 件ずつまとめて書く。
-- 保持：`done`・`abandoned` は次の起動で消す。
+- 保持：`done`・`abandoned` は、退避したファイルを片付けた後、次の起動で消す。
 
 ### 3.3 `pending_commits`
 
@@ -229,6 +235,7 @@ erDiagram
 | --- | --- | --- |
 | `node_key` | `TEXT` | 削除の対象（フォルダーは根） |
 | `file_count` | `INTEGER` | 子孫のファイルの数 |
+| `base_json` | `TEXT` | 止めた時の条件の値 `{node_ver, rev_id, base_seq}`。送る時も、このまま使う |
 | `window_start_ms` | `INTEGER` | 窓の始まり（単調な時計） |
 | `answer` | `TEXT` | NULL・`sync_delete`・`restore_local` |
 | `answered_unix_ms` | `INTEGER` | 「削除を同期する」は 1 時間の窓で有効 |
@@ -240,9 +247,10 @@ erDiagram
 
 | 表 | 列 | キー | 説明 |
 | --- | --- | --- | --- |
-| `cursors`（デスクトップ） | `account_id BLOB`、`cursor TEXT`（不透明な文字列）、`positions_json TEXT`（名前空間ごとの読み終えた番号）、`pending_moved_to_json TEXT`（`moved_to` の削除の保留：`{ns_id, seq, node_key}`）、`updated_unix_ms` | PK `account_id` | 利用者の木の全体のカーソル（[ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)） |
+| `cursors`（デスクトップ） | `account_id BLOB`、`cursor TEXT`（不透明な文字列）、`positions_json TEXT`（名前空間ごとの読み終えた番号）、`epoch INTEGER`（番号を受けた時の値。commit に付ける）、`pending_moved_to_json TEXT`（`moved_to` の削除の保留：`{ns_id, seq, node_key}`）、`updated_unix_ms` | PK `account_id` | 利用者の木の全体のカーソル（[ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)） |
 | `folder_cursors`（モバイル） | `ns_id BLOB`、`cursor TEXT`、`updated_unix_ms` | PK `ns_id` | オフラインの保存の名前空間ごとのカーソル（[ADR-0037](../../decisions/0037-mobile-offline-files-and-content-free-push.md)） |
 
+- `epoch` が変わったら、`held_deletes` とまだ送っていない操作を捨て、計画し直す（[sync-engine.md](../sync-engine.md) の 7.4 節）。
 - カーソルの中身を端末で読まない（`positions_json` は、端末が `list/continue` の応答から写した表示と判断の手がかり）。形は [stores.md](stores.md) の 5 節。
 
 ### 3.6 `sync_meta`
@@ -256,6 +264,7 @@ erDiagram
 | `device_id` | サーバーの `devices.device_id` | [desktop-client.md](../desktop-client.md) の 15 節 |
 | `account_id` | 結んだアカウント（1 つだけ） | 同上 |
 | `names_version`・`chunker_version` | 使う規則のバージョン（`GET /v1/config` に合わせる） | [delivery.md](../delivery.md) の 6.2・6.3 節 |
+| `epoch`（モバイル） | 失われた写真を確かめ終えた `epoch` | [mobile-and-camera-upload.md](../mobile-and-camera-upload.md) の 6 節 |
 | `wipe_in_progress` | 消去の途中の印 | [ADR-0014](../../decisions/0014-desktop-unlink-and-wipe-execution.md) |
 | `sync_root_path` | 同期のフォルダーの場所（Windows） | [desktop-client.md](../desktop-client.md) の 5.3 節 |
 | `new_file_default` | `online_only`・`local` | 同上 |
@@ -315,7 +324,7 @@ erDiagram
 | `captured_unix_ms` | `INTEGER` | 撮影の日時（名前 `YYYY-MM-DD HH.MM.SS.<ext>` に使う） |
 
 - キー：PK `(device_id, os_asset_id, modification_marker)`。索引：`(state, next_retry_unix_ms)` — 送りの順。
-- `done` の項目は上げ直さない。アカウントの中の重複は、サーバーの `camera_upload_index` で防ぐ。
+- `done` の項目は上げ直さない。例外は、大阪への切り替えでサーバーが失ったもので、`queued` に戻す。アカウントの中の重複は、サーバーの `camera_upload_index` で防ぐ。
 
 ### 3.10 `offline_pins`（モバイル）
 

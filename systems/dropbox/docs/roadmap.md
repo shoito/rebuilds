@@ -112,7 +112,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `three-trees-model` | Remote・Local・Synced の木、ノードの結び付け、仮の ID |
 | `planner-and-conflict-table` | 計画と衝突の決定表（ADR-0006） |
 | `intent-log-and-recovery` | 意図の記録とクラッシュからの再開 |
-| `rescan-and-overflow` | 走査し直し、監視の溢れ、同期のフォルダーが見えないときの停止 |
+| `rescan-and-overflow` | 走査し直し、監視の溢れ、カーソルの取り直し、同期のフォルダーが見えないときの停止 |
 | `mass-delete-guard` | 消しすぎの止めと利用者の確かめ |
 | `conflicted-copy-naming` | 競合のコピーの名前（日本語・英語）。文言は法務：L10 |
 | `sync-simulator` | 決定的な同期のシミュレーター、サーバーの模型、契約の試験（quality.md の 2.2.1 節 A） |

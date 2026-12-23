@@ -47,8 +47,10 @@ date: 2026-10-09
 
 1. commit で「送れ」と答えたブロックに、サーバーが `incoming` のキーへの署名つきの PUT の URL（期限 15 分）を返す。モバイルの背景の送信で 15 分が足りるかは持ち越し（`mobile-background-upload-poc` で切れる頻度を測り、多ければモバイルの背景の URL だけ期限を延ばす。[mobile-and-camera-upload.md](../architecture/mobile-and-camera-upload.md) の 8.1 節）。URL は SHA-256 のチェックサムの指定を含む。ブロックは最大 16 MiB なので、マルチパートは使わない。
 2. クライアントが PUT する。S3 はチェックサムを計算し直し、合わなければ拒む（[Checking object integrity](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html)、2026-10-09 に確認）。署名でチェックサムの指定を強制できるかは `presigned-upload-poc` で確かめる。強制できなくても、次の 3 で確かめるので正しさは変わらない。
-3. `block-verifier` が、S3 の持つ SHA-256 を読み、番地のハッシュと大きさを確かめる。合えば、正規のキーへ S3 の中で写し（「ないときだけ書く」の条件つき。CopyObject は 2025-10-29 から `If-None-Match` の条件を受ける。[Amazon S3 adds conditional write functionality to copy operations](https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-s3-conditional-write-functionality-copy-operations)、2026-10-09 に確認。既にあれば写さない）、`incoming` を消し、ブロックの索引に `live` で入れる。合わなければ `incoming` を消して、commit に失敗を返す。
+3. `block-verifier` が、S3 の持つ SHA-256 を読み、番地のハッシュと大きさを確かめる。合えば、正規のキーへ S3 の中で写し（「ないときだけ書く」の条件つき。CopyObject は 2025-10-29 から `If-None-Match` の条件を受ける。[Amazon S3 adds conditional write functionality to copy operations](https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-s3-conditional-write-functionality-copy-operations)、2026-10-09 に確認。既にあれば写さない）、`incoming` を消し、ブロックの索引に `orphaned` とピンで入れる（最初の参照ができたら `live`。[ADR-0019](0019-block-refcount-and-gc-protocol.md)）。索引に行があれば、正規のキーを確かめる前にピンを付ける。合わなければ `incoming` を消して、commit に失敗を返す。
 4. commit は、一覧のすべてのブロックが、要求した主体にとって `have`（読める名前空間の参照にある）・`copy`（読める他のテナントの参照から写した）・`granted`（この主体が送って検証された許可がある）のどれかで、索引で `live` か `orphaned`（`deleting` でない）であることを、同じトランザクションで確かめる（[ADR-0018](0018-upload-sessions-and-block-grants.md)）。
+
+> 2026-12-23 の注記：3 は「`live` で入れる」と書いていて、ADR-0019 と食い違っていた。
 
 > 2026-10-09 の注記：最初の起票は「索引で `live` なら受ける」だった。これでは、読めない名前空間のブロックのハッシュを知るだけで、送らずに commit して他人の中身を自分のファイルにできる。ADR-0018 が受ける条件を `have`・`copy`・`granted` に絞り、この穴を塞いだ。
 
@@ -81,7 +83,9 @@ date: 2026-10-09
 
 - 毎日：ブロックの 0.1% を抜き取り、S3 の SHA-256 と索引を比べる。
 - 毎日：すべての確定したリビジョンのうち、その日に作られたものと抜き取りで、一覧のブロックが索引で `live` であることを確かめる。
-- 毎週：S3 Inventory と索引を突き合わせ、索引にないオブジェクト（GC の対象）と、オブジェクトのない索引の行（SEV の候補）を数える。
+- 毎週：S3 Inventory と索引を突き合わせ、索引にないオブジェクト（`orphaned` の行を足して GC に任せる）と、オブジェクトのない索引の行（SEV の候補）を数える。
+
+> 2026-12-23 の注記：最初の起票は、索引にないオブジェクトを直接の GC の対象にしていた。写した直後で、行をまだ書いていないブロックを消しえた。
 
 ### DR
 
