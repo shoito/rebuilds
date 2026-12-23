@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "題材を追加：App Store",
+    "subject": "app-store"
+  },
+  {
+    "date": "2026-12-23",
     "title": "題材を追加：VS Code",
     "subject": "vscode"
   },

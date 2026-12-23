@@ -16,13 +16,13 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI エージェントから読む | rebuilds">
-<meta property="og:description" content="25 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
+<meta property="og:description" content="26 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/docs/agents/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="25 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
+<meta name="description" content="26 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223a">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223b">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -45,10 +45,10 @@
 <main class="page" id="page">
 <header class="hero">
   <h1>AI エージェントから読む</h1>
-  <p class="page-lead">AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。25 の題材の答えを、型ごとに並べました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
+  <p class="page-lead">AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。26 の題材の答えを、型ごとに並べました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
   <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol><li><a href="#s1">1. 任せないことの型</a></li><li><a href="#s2">2. 誤りを黙って通さない仕組み</a></li><li><a href="#s3">3. 確認ループと eval</a></li><li><a href="#s4">4. エージェントを理由にした技術の選定</a></li><li><a href="#s5">5. 題材ごとの入口</a></li><li><a href="#s6">この文書を直すとき</a></li></ol></nav>
 </header>
-<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、25 の題材（24 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
+<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、26 の題材（25 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
 <p>エージェントの役割は <a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md" class="gh">process.md</a> の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。<strong>承認はしない</strong>。各題材は、その上で次の 4 つを決めている。</p>
 <ol>
 <li>エージェントに任せないこと（各題材の <code>roadmap.md</code> の「エージェントに任せないこと」）</li>
@@ -58,7 +58,7 @@
 </ol>
 <p>題材ごとの要点は、各題材の資料の「この題材から学べること」の「AI エージェント」のカードにある（下の 5 節）。</p>
 <h2 id="s1">1. 任せないことの型</h2>
-<p>25 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
+<p>26 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
 <table>
 <thead>
 <tr>
@@ -80,7 +80,7 @@
 <tr>
 <td>お金を動かすこと</td>
 <td>誤りがエラーにならずに金額の違いとして残る</td>
-<td>Stripe（区分 A の変更の承認）、メルカリ・Airbnb（手の仕訳、返金と補償）、Shopify（在庫の手動の修正、注文の作成と取り消し）、Uber（運賃の規則）、Workday（並行稼働の差の説明）</td>
+<td>Stripe（区分 A の変更の承認）、メルカリ・Airbnb（手の仕訳、返金と補償）、Shopify（在庫の手動の修正、注文の作成と取り消し）、Uber（運賃の規則）、Workday（並行稼働の差の説明）、App Store（開発者への支払いの承認と、手での仕訳。<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
 </tr>
 <tr>
 <td>法令と措置</td>
@@ -95,7 +95,7 @@
 <tr>
 <td>秘密と鍵</td>
 <td>漏れたら戻せない</td>
-<td>Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）、Netskope（テナントの CA の鍵、障害の時の型、PoP の経路。<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、VS Code（署名、リリースの段階を進めること、拡張の承認と停止。<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0010-agent-boundaries.md" class="gh">ADR-0010</a>）</td>
+<td>Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）、Netskope（テナントの CA の鍵、障害の時の型、PoP の経路。<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、VS Code（署名、リリースの段階を進めること、拡張の承認と停止。<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0010-agent-boundaries.md" class="gh">ADR-0010</a>）、App Store（根と中間の鍵。停止の A4〜A6 とその戻しも人が決める。<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
 </tr>
 <tr>
 <td>コンパイラと試験で確かめられない前提</td>
@@ -157,7 +157,7 @@
 <tr>
 <td>人の承認の段</td>
 <td>エージェントが書いた規則がそのまま効くこと</td>
-<td>メルカリ（T&amp;S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md" class="gh">ADR-0051</a>）</td>
+<td>メルカリ（T&amp;S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md" class="gh">ADR-0051</a>）、App Store（却下と異議の決定は、本人のパスキーの署名を要る。<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
 </tr>
 </tbody></table>
 <h2 id="s3">3. 確認ループと eval</h2>
@@ -210,6 +210,10 @@
 <tr>
 <td>VS Code</td>
 <td>「打鍵の試験が 8.6ms で落ちる。上限を 10ms に直して」</td>
+</tr>
+<tr>
+<td>App Store</td>
+<td>「マルウェアの点が 0.99 を超えたら自動で起動を止めて」「停止の一覧の前の連番を配り直して」</td>
 </tr>
 </tbody></table>
 <h2 id="s4">4. エージェントを理由にした技術の選定</h2>
@@ -420,6 +424,12 @@
 <td><a href="../../systems/vscode/docs/primer/index.html#learn">資料</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/roadmap.md" class="gh">roadmap.md</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/quality.md" class="gh">quality.md</a></td>
+</tr>
+<tr>
+<td>App Store</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#learn">資料</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>UNIX 系 OS</td>

@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="同じ設計の問題が、どの題材のどの文書に出てくるかをテーマごとにまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223a">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223b">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -96,8 +96,8 @@
 </tr>
 <tr>
 <td>信頼と安全</td>
-<td>Auth0 → Netskope → Gmail → X → メルカリ</td>
-<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正</td>
+<td>Auth0 → Netskope → App Store → Gmail → X → メルカリ</td>
+<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し</td>
 </tr>
 <tr>
 <td>落ちても壊れない</td>
@@ -243,6 +243,11 @@
 <td>注文の拘束、確定前の入金の出金の止め、台帳とチェーンの同じ高さでの照合</td>
 <td><a href="../../systems/coinbase/docs/primer/index.html#holds">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0005-ledger-balances-and-trade-settlement.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0029-hold-kinds-and-withdrawal-restrictions.md" class="gh">ADR-0029</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0031-point-in-time-reconciliation-with-in-flight.md" class="gh">ADR-0031</a></td>
 </tr>
+<tr>
+<td>App Store</td>
+<td>売上を開発者・手数料・税に分け、率を注文に写し、締めの後の返金を次に払う額から引く</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#ledger">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0009-money-ledger-tax-and-payouts.md" class="gh">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0071-monthly-close-and-payout-run.md" class="gh">ADR-0071</a></td>
+</tr>
 </tbody></table>
 <h3>ステートマシン</h3>
 <p>状態と遷移を決定表で決め、遷移の関数を 1 か所に置き、期限で自動に進める。</p>
@@ -304,6 +309,11 @@
 <td>拡張の公開の状態（公開・保留・却下・取り下げ・停止）と、証拠だけで進む遷移</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md" class="gh">ADR-0007</a></td>
 </tr>
+<tr>
+<td>App Store</td>
+<td>審査の決定を、ビルドのハッシュと掲載情報の組に結ぶ</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#exact-build">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md" class="gh">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md" class="gh">ADR-0005</a></td>
+</tr>
 </tbody></table>
 <h3>一回性と熱い行（売り越し・二重予約の防止）</h3>
 <p>同じものを二度売らないことを、DB の制約で保証し、集中する行の待ちを減らす。</p>
@@ -334,6 +344,11 @@
 <td>Stripe</td>
 <td>熱い口座</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md" class="gh">ADR-0016</a></td>
+</tr>
+<tr>
+<td>App Store</td>
+<td>定期購入の同じ期間の請求は 1 回。結果が不明なら、もう一度請求せず照会で決める</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#subscriptions">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0051-orders-attempts-and-unknown-results.md" class="gh">ADR-0051</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0008-subscription-lifecycle.md" class="gh">ADR-0008</a></td>
 </tr>
 </tbody></table>
 <h3>ファンアウト</h3>
@@ -437,6 +452,11 @@
 <td>ServiceNow</td>
 <td>業務時間での SLA の計時</td>
 <td><a href="../../systems/servicenow/docs/primer/index.html#sla">資料</a></td>
+</tr>
+<tr>
+<td>App Store</td>
+<td>定期購入の更新日を、起点から契約の地域の暦で数える（月末の扱い）</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#subscriptions">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0057-billing-anchor-and-contract-time-zone.md" class="gh">ADR-0057</a></td>
 </tr>
 </tbody></table>
 <h3>シャーディングとセル</h3>
@@ -546,6 +566,11 @@
 <td>少ない台数での段階の配布の判定と、「判定できない」という結果</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#small-sample">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md" class="gh">ADR-0070</a></td>
 </tr>
+<tr>
+<td>App Store</td>
+<td>7 日の段階のリリースと、異常な終了の率の下限による自動の一時の停止</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#delivery">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0039-phased-release-states-and-auto-pause.md" class="gh">ADR-0039</a></td>
+</tr>
 </tbody></table>
 <h3>検索と権限</h3>
 <p>索引は遅れて食い違う写し。見えてはいけないものを結果に出さない。</p>
@@ -628,6 +653,11 @@
 <td>拡張の目録の署名を、役割ごとの鍵に分ける（TUF）</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md" class="gh">ADR-0065</a></td>
 </tr>
+<tr>
+<td>App Store</td>
+<td>開発者とストアの 2 段の署名、用途ごとの鍵、証拠を自分で読んでから署名する部品</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#signing">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md" class="gh">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md" class="gh">ADR-0033</a></td>
+</tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
 <p>外へ送るイベントを、署名し、再送し、相手の遅さや悪意から本体を守る。</p>
@@ -699,6 +729,11 @@
 <td>VS Code</td>
 <td>他人の拡張の公開前の検査、待ち時間、公開の後の停止</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md" class="gh">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md" class="gh">ADR-0064</a></td>
+</tr>
+<tr>
+<td>App Store</td>
+<td>公開した後の停止の段と戻し、必ず人が決める却下</td>
+<td><a href="../../systems/app-store/docs/primer/index.html#stop-levels">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md" class="gh">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md" class="gh">ADR-0004</a></td>
 </tr>
 </tbody></table>
 <h2 id="s4">題材に固有の論点</h2>
@@ -773,6 +808,10 @@
 <tr>
 <td>打鍵の経路で何も待たない予算、開いたフォルダーの信頼、保存していない編集の復元、2 つ並べて自分で戻る更新、AI の編集の控えとコマンドの許し</td>
 <td><a href="../../systems/vscode/docs/primer/index.html">VS Code</a></td>
+</tr>
+<tr>
+<td>公開した後に端末で止める段と同じ速さの戻し、届かない端末と前に戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査</td>
+<td><a href="../../systems/app-store/docs/primer/index.html">App Store</a></td>
 </tr>
 <tr>
 <td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験</td>

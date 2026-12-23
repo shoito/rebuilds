@@ -18,7 +18,7 @@
 | 大量のイベント | X → Datadog → YouTube | ファンアウト、数の集計、時系列の保存、取り込みの割り当て、配信 |
 | 業務のプラットフォーム | Salesforce → ServiceNow → Workday | メタデータ駆動、ワークフローと SLA、有効日付、給与の計算 |
 | リアルタイムと位置 | Slack → Zoom → Uber | 常時の接続、メディアの中継、位置の索引とマッチング |
-| 信頼と安全 | Auth0 → Netskope → Gmail → X → メルカリ | 認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正 |
+| 信頼と安全 | Auth0 → Netskope → App Store → Gmail → X → メルカリ | 認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し |
 | 落ちても壊れない | Dropbox → VS Code → Datadog → UNIX 系 OS | 壊れずに届くファイルの同期、保存していない編集の復元と安全な保存、追記だけの記録と再生、電源断に耐えるジャーナルとフラッシュの順序 |
 
 ## ロールから探す
@@ -61,6 +61,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Uber・YouTube | 精算と照合、収益の分配と丸め | [Uber ADR-0025](../systems/uber/docs/decisions/0025-ledger-settlement-and-reconciliation.md)・[YouTube ADR-0057](../systems/youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md) |
 | Workday | 有給の付与の台帳、給与の仕訳の書き出し | [ADR-0024](../systems/workday/docs/decisions/0024-annual-leave-grant-ledger.md)・[ADR-0037](../systems/workday/docs/decisions/0037-payroll-journal-export.md) |
 | Coinbase | 注文の拘束、確定前の入金の出金の止め、台帳とチェーンの同じ高さでの照合 | [資料](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html#holds)・[ADR-0005](../systems/coinbase/docs/decisions/0005-ledger-balances-and-trade-settlement.md)・[ADR-0029](../systems/coinbase/docs/decisions/0029-hold-kinds-and-withdrawal-restrictions.md)・[ADR-0031](../systems/coinbase/docs/decisions/0031-point-in-time-reconciliation-with-in-flight.md) |
+| App Store | 売上を開発者・手数料・税に分け、率を注文に写し、締めの後の返金を次に払う額から引く | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#ledger)・[ADR-0009](../systems/app-store/docs/decisions/0009-money-ledger-tax-and-payouts.md)・[ADR-0071](../systems/app-store/docs/decisions/0071-monthly-close-and-payout-run.md) |
 
 ### ステートマシン
 
@@ -78,6 +79,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Coinbase | 出金と入金の状態（承認・署名・確定・巻き戻り） | [資料](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html#withdrawals)・[ADR-0042](../systems/coinbase/docs/decisions/0042-withdrawal-transition-table.md)・[ADR-0039](../systems/coinbase/docs/decisions/0039-deposit-state-machine-and-withdrawal-lock.md) |
 | Netskope | 部品が止まったときに通すか止めるか（止まった部品 × 通信の種類 × テナントの型の決定表） | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#fail-table)・[ADR-0004](../systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md)・[ADR-0063](../systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md) |
 | VS Code | 拡張の公開の状態（公開・保留・却下・取り下げ・停止）と、証拠だけで進む遷移 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md) |
+| App Store | 審査の決定を、ビルドのハッシュと掲載情報の組に結ぶ | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#exact-build)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md)・[ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md) |
 
 ### 一回性と熱い行（売り越し・二重予約の防止）
 
@@ -89,6 +91,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | メルカリ | 一品の購入、集中する出品 | [資料](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html#single-purchase)・[ADR-0026](../systems/mercari/docs/decisions/0026-hot-listing-purchase-admission.md) |
 | Airbnb | 日付の範囲の排他の制約 | [資料](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#exclusion)・[ADR-0002](../systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md)・[ADR-0036](../systems/airbnb/docs/decisions/0036-hot-date-admission-and-hold-limits.md) |
 | Stripe | 熱い口座 | [ADR-0016](../systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md) |
+| App Store | 定期購入の同じ期間の請求は 1 回。結果が不明なら、もう一度請求せず照会で決める | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#subscriptions)・[ADR-0051](../systems/app-store/docs/decisions/0051-orders-attempts-and-unknown-results.md)・[ADR-0008](../systems/app-store/docs/decisions/0008-subscription-lifecycle.md) |
 
 ### ファンアウト
 
@@ -124,6 +127,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | **Google カレンダー**（繰り返しとタイムゾーン） | 繰り返しの展開、例外、夏時間 | [資料](https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/index.html#recurrence)・[ADR-0003](../systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md)・[ADR-0008](../systems/google-calendar/docs/decisions/0008-recurrence-expansion-semantics.md) |
 | Airbnb | 物件の現地の日付、tz の更新 | [ADR-0019](../systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md) |
 | ServiceNow | 業務時間での SLA の計時 | [資料](https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/index.html#sla) |
+| App Store | 定期購入の更新日を、起点から契約の地域の暦で数える（月末の扱い） | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#subscriptions)・[ADR-0057](../systems/app-store/docs/decisions/0057-billing-anchor-and-contract-time-zone.md) |
 
 ### シャーディングとセル
 
@@ -160,6 +164,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Dropbox | ブロックの参照の数と GC | [資料](https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/index.html#gc)・[ADR-0019](../systems/dropbox/docs/decisions/0019-block-refcount-and-gc-protocol.md) |
 | Datadog | 課金のためのホストの数え方 | [ADR-0054](../systems/datadog/docs/decisions/0054-metering-units-and-host-counting.md) |
 | VS Code | 少ない台数での段階の配布の判定と、「判定できない」という結果 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#small-sample)・[ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md) |
+| App Store | 7 日の段階のリリースと、異常な終了の率の下限による自動の一時の停止 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#delivery)・[ADR-0039](../systems/app-store/docs/decisions/0039-phased-release-states-and-auto-pause.md) |
 
 ### 検索と権限
 
@@ -186,6 +191,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Coinbase | コールドの鍵の分け方、署名の方針の決定表、承認者の鍵 | [資料](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html#signing)・[ADR-0034](../systems/coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md)・[ADR-0035](../systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md)・[ADR-0036](../systems/coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md) |
 | Netskope | テナントごとの発行の CA を HSM に置き、葉の証明書を前もって作る | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#tls)・[ADR-0005](../systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md)・[ADR-0028](../systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) |
 | VS Code | 拡張の目録の署名を、役割ごとの鍵に分ける（TUF） | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0065](../systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md) |
+| App Store | 開発者とストアの 2 段の署名、用途ごとの鍵、証拠を自分で読んでから署名する部品 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#signing)・[ADR-0003](../systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md)・[ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md) |
 
 ### Webhook の署名と配信
 
@@ -210,6 +216,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | Stripe | 不正の規則のエンジン | [ADR-0021](../systems/stripe/docs/decisions/0021-fraud-rules-engine.md) |
 | Dropbox・GitHub | 共有のリンクの乱用、信用しない内容の隔離 | [Dropbox ADR-0028](../systems/dropbox/docs/decisions/0028-shared-link-abuse-controls.md)・[GitHub ADR-0013](../systems/github/docs/decisions/0013-untrusted-content-domain-isolation.md) |
 | VS Code | 他人の拡張の公開前の検査、待ち時間、公開の後の停止 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md)・[ADR-0064](../systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md) |
+| App Store | 公開した後の停止の段と戻し、必ず人が決める却下 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#stop-levels)・[ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md) |
 
 ## 題材に固有の論点
 
@@ -233,6 +240,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | 板とマッチングエンジン（sequencer と再生）、ホット・コールドのウォレットと署名の方針、チェーンの確定とリオーグ | [Coinbase](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html) |
 | 社員の通信の途中に入るプロキシ、TLS の復号と復号しない規則、端末からの通り道と PoP、インラインの CASB と DLP | [Netskope](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html) |
 | 打鍵の経路で何も待たない予算、開いたフォルダーの信頼、保存していない編集の復元、2 つ並べて自分で戻る更新、AI の編集の控えとコマンドの許し | [VS Code](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html) |
+| 公開した後に端末で止める段と同じ速さの戻し、届かない端末と前に戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査 | [App Store](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html) |
 | カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験 | [UNIX 系 OS](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html) |
 
 ## この索引を直すとき
