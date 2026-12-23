@@ -11,7 +11,8 @@
 // docs/architecture/data-model/device-stores.md 5 (what a device deletes, and when).
 // Left out: a copy of only one of the two stores (nobody can even start to guess), the backups (they keep an old wrapping for 14
 // more days), a second theft (the wrapped key stays the same until the owner changes that too), a phone that the owner removes
-// (it does wipe itself, and the screen says what that costs), an app that stops halfway, sharing and recovery.
+// (it does wipe itself, and the screen says what that costs), an app that stops halfway, sharing, recovery, and wrappings that open
+// with something else (a passkey, the recovery code).
 
 // `holds` is our claim. `npm run lab` tries every order and fails if a claim is wrong, either way.
 export const designs = [
@@ -30,14 +31,11 @@ export function model(design, { saves = 2, changes = 2 } = {}) {
   // vault: one entry for every saved password on the servers. It says what opens it: the key, or the master password with that number.
   // wraps: the master passwords that open a wrapping of the key on the servers.
   // phone: the master password it last logged in with, and what it has saved but not sent.
-  // copy: what opens the stolen copy. gone: a saved password was deleted before it was sent.
+  // copy: everything that was on the servers when it was stolen. gone: a saved password was deleted before it was sent.
   const start = { master: 0, vault: [], wraps: design.key === 'wrapped' ? [0] : [], phone: { login: 0, unsent: [] }, copy: null, gone: false, saved: 0 };
 
-  function opens({ master, vault, wraps }) {
-    if (design.key === 'beside') return 'nothing is needed';
-    const old = [...vault, ...wraps].some((n) => n !== 'key' && n < master);
-    return old ? 'an old master password' : 'the master password of that day';
-  }
+  // The master passwords that open something in what is, or was, on the servers. None is needed if the key is there too.
+  const opens = ({ vault, wraps }) => [...new Set([...vault, ...wraps])].filter((n) => n !== 'key').sort();
 
   function moves(s) {
     const list = [];
@@ -56,7 +54,7 @@ export function model(design, { saves = 2, changes = 2 } = {}) {
         wraps: design.key === 'wrapped' ? [...(design.others ? [] : wraps), master + 1] : [],
       }, outside);
     }
-    if (!s.copy && vault.length) can('everything on the servers is copied', { copy: opens(s) }, outside);
+    if (!s.copy && vault.length) can('everything on the servers is copied', { copy: { master, vault, wraps } }, { failure: true });
 
     // Where the old wrapping is gone, the phone finds out about the change before it can send anything.
     const loggedOut = Boolean(design.others) && phone.login < master;
@@ -69,9 +67,9 @@ export function model(design, { saves = 2, changes = 2 } = {}) {
   function wrong({ master, vault, copy, gone }) {
     if (gone) return 'a saved password is gone';
     if (vault.some((n) => n !== 'key' && n !== master)) return 'a saved password does not open';
-    if (copy === 'nothing is needed') return 'the copy opens at once';
-    return copy === 'an old master password' ? 'the copy opens with an old master password' : null;
+    if (copy && design.key === 'beside') return 'the copy opens at once';
+    return copy && opens(copy).some((n) => n < copy.master) ? 'the copy opens with an old master password' : null;
   }
 
-  return { start, moves, wrong };
+  return { start, moves, wrong, opens };
 }

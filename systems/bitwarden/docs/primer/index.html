@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本、Web サイトにログインした経験。暗号の知識は要らない</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">鍵、包んだ鍵、わざと遅い計算から始めて、盗まれた時に何が残るか、共有、退職、回復、自動入力、クライアントの配布までを、1 人の利用者と 40 人の会社を追いながら説明します。暗号の知識は要りません。<a href="../../../../docs/primer/index.html#adr">ADR</a> やデータモデルの書き方など、どの題材にも共通の知識は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -266,15 +267,15 @@
       <figcaption>最初の問いの答えは「誰のものも読まれない」ではない。右の 2 つに分かれる</figcaption>
     </figure>
     <p>組織では、もっと広がります。<strong>弱いメンバーが 1 人いれば、その人が開ける共有の項目も開きます。</strong>回復の管理者なら、組織の全部です。だから管理者には、長いマスターパスワードかパスキーを求める意味があります。</p>
-    <p>盗まれた後に効くことは、1 つだけです。<strong>サイトの側のパスワードを変えること。</strong>マスターパスワードの変更は、これからの写しには効きますが、盗まれた写しには効きません。使い回したマスターパスワードも、ほかのサイトから漏れていれば守れません。</p>
+    <p>盗まれた後に効くことは、1 つだけです。<strong>サイトの側のパスワードを変えること。</strong>マスターパスワードの変更は、これからの写しには効きますが、盗まれた写しには効きません（<a href="../../lab/index.html">順番を選んで試せます</a>）。ただし、盗まれた写しを開けた人は、中のアカウントの鍵も手に入れています。その鍵も替えるまで、これからの写しも開けます。だから、先に鍵を替え、それからサイトのパスワードを変えます。使い回したマスターパスワードも、ほかのサイトから漏れていれば守れません。</p>
     <div class="quiz" data-answer="2">
-      <p class="q">データベースの写しと離した秘密が、盗まれたと分かりました。利用者に最初に頼むことは、どれか。</p>
+      <p class="q">データベースの写しと離した秘密が、盗まれたと分かりました。盗まれた写しの中身を、役に立たなくするのは、どれか。</p>
       <div class="opts">
         <button data-why="変えても、盗まれた写しの中の包みは前のままです。頼む意味はありますが、これだけでは足りません。">マスターパスワードだけを変える</button>
         <button>大事なサイトのパスワードを変える</button>
         <button data-why="手元で推測する人は、ログインの画面を通りません。">2 段階のログインを新しく設定する</button>
       </div>
-      <p class="why">写しは泥棒の手元にあり、鍵を替えても中の暗号文は変わりません。写しの中のパスワードを、使えない値にするのが先です（stores.md の 4 節）。</p>
+      <p class="why">写しは泥棒の手元にあり、鍵を替えても中の暗号文は変わりません。写しの中のパスワードを、使えない値にします（stores.md の 4 節）。頼む順番は、マスターパスワード、アカウントの鍵、サイトのパスワードです。先にサイトを変えると、新しい値も前の鍵で開きます。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：組で盗まれた時の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/stores.md">stores.md</a> の 4 節、回数の計算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/login-and-sessions.md">login-and-sessions.md</a> の 4.8 節、<strong>攻撃者ごとの表（説明の正本）</strong>は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">ADR-0002</a>。</small></p>
   </section>

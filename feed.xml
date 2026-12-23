@@ -7,6 +7,12 @@
   <updated>2026-12-24T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
   <entry>
+    <title>動かせるページを公開：Bitwarden「サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/bitwarden/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-52</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
     <title>動かせるページを公開：App Store「審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか」</title>
     <link href="https://shoito.github.io/rebuilds/systems/app-store/lab/"/>
     <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-51</id>
