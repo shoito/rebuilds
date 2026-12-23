@@ -28,6 +28,19 @@
 | app-store | [ADR-0011](../systems/app-store/docs/decisions/0011-search-ranking-and-review-integrity.md) | 検索・順位・レビューの正しさの守り方 | 2026-12-23 |
 | app-store | [ADR-0012](../systems/app-store/docs/decisions/0012-privacy-and-minors.md) | 購入の履歴の扱い、開発者に見せる範囲、未成年の保護 | 2026-12-23 |
 | app-store | [ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md) | AI エージェントに任せる範囲 | 2026-12-23 |
+| browser-run | [ADR-0001](../systems/browser-run/docs/decisions/0001-platform-and-stack.md) | 制御の面は共通の AWS 基盤、ブラウザは東京のベアメタルに置く | 2026-12-23 |
+| browser-run | [ADR-0002](../systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md) | 1 セッションに 1 つの microVM を当て、ブラウザは破られる前提で守る | 2026-12-23 |
+| browser-run | [ADR-0003](../systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md) | VM は 1 回で捨て、温めた未使用の VM の数で待ち時間を抑える | 2026-12-23 |
+| browser-run | [ADR-0004](../systems/browser-run/docs/decisions/0004-session-lifecycle-drain-and-patching.md) | セッションは動かさず、6 時間の寿命と drain で新しいブラウザへ替える | 2026-12-23 |
+| browser-run | [ADR-0005](../systems/browser-run/docs/decisions/0005-cdp-gateway-and-command-allowlist.md) | CDP は VM の外の中継で読み、許可の一覧にある命令だけを通す | 2026-12-23 |
+| browser-run | [ADR-0006](../systems/browser-run/docs/decisions/0006-egress-proxy-and-ssrf.md) | ブラウザの通信は VM の外のプロキシだけを通し、送り先をそこで決める | 2026-12-23 |
+| browser-run | [ADR-0007](../systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md) | 秘密は参照で渡し、文脈・ログ・記録に値を出さない | 2026-12-23 |
+| browser-run | [ADR-0008](../systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md) | 操作権は 1 つだけにし、人が持つ間は自動の操作を中継で止める | 2026-12-23 |
+| browser-run | [ADR-0009](../systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md) | 記録を「操作の記録」と「画面の記録」に分け、信頼の度合いを変える | 2026-12-23 |
+| browser-run | [ADR-0010](../systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md) | 悪い指示は見抜けない前提で、外の関門と人の承認で被害を絞る | 2026-12-23 |
+| browser-run | [ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) | クローラーは署名で名乗り、全テナントの合計でオリジンごとに速さを守る | 2026-12-23 |
+| browser-run | [ADR-0012](../systems/browser-run/docs/decisions/0012-metering-quotas-and-fairness.md) | 使用量はホストの単調時計で測り、同時の数は台帳のトランザクションで数える | 2026-12-23 |
+| browser-run | [ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md) | 作り手のエージェントを、本番の VM・秘密・記録・関門の値から外す | 2026-12-23 |
 | coinbase | [ADR-0001](../systems/coinbase/docs/decisions/0001-platform-and-stack.md) | 共通の基盤を引き継ぎ、マッチングだけを Rust で EC2 に置く | 2026-11-15 |
 | coinbase | [ADR-0002](../systems/coinbase/docs/decisions/0002-sequencer-and-event-journal.md) | 板ごとの sequencer が順序を決め、MSK の記録を板の正本にする | 2026-11-15 |
 | coinbase | [ADR-0003](../systems/coinbase/docs/decisions/0003-matching-rules-and-self-trade-prevention.md) | 価格・時間の優先と自己約定の防止を engine-core にだけ書く | 2026-11-15 |
@@ -281,6 +294,7 @@
 | airbnb | 14 | [intent.md](../systems/airbnb/docs/intent.md) |
 | app-store | 15 | [intent.md](../systems/app-store/docs/intent.md) |
 | auth0 | 8 | [intent.md](../systems/auth0/docs/intent.md) |
+| browser-run | 10 | [intent.md](../systems/browser-run/docs/intent.md) |
 | coinbase | 19 | [intent.md](../systems/coinbase/docs/intent.md) |
 | datadog | 10 | [intent.md](../systems/datadog/docs/intent.md) |
 | dropbox | 10 | [intent.md](../systems/dropbox/docs/intent.md) |
@@ -402,6 +416,24 @@
 | PM-088 | App Store | 年齢の境目（13・18 歳）と、無料の入手にも承認を求めるか（P10） | ADR-0012 の表のとおり | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-089 | App Store | A4〜A6 を承認する責任者の当番（夜間・休日）の人数と費用（P11） | T&S とセキュリティの 2 系統、各 4 人の輪番 | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 | PM-090 | App Store | 開発者の登録の料金（P12） | 取る。使い捨ての登録を減らす。学生と非営利は免除 | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-091 | Browser Run | 始めの価格。S1 の費用は 1 時間 約 0.18〜0.25 USD で、本家の公開の価格 0.09 USD を上回る（P1） | 日本の置き場所・許可の一覧・操作の記録を価値にし、0.25 USD 以上で始める。S2 で下げる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-092 | Browser Run | 寿命の上限 6 時間を受け入れるか（P2） | 受け入れる。長い仕事は、続きを作り直す手順を示す | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-093 | Browser Run | 無料の枠を作るか（P3） | 作らない。支払いの手段を確かめた 14 日の試用にする（悪用を減らす） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-094 | Browser Run | サインインなしのライブビューのリンク（P4） | 既定で無効。管理者が有効にできる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-095 | Browser Run | 引き渡しの既定を「見えない」にするか（P5） | する | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-096 | Browser Run | 保持：操作の記録 90 日（上限 1 年）、画面の記録 30 日、クロールの結果 14 日（P6） | この値で始める（L5・L9 の後に確定） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-097 | Browser Run | robots.txt を、セッションと 1 回だけの操作に当てるか（P7） | 当てない。ただし、1 つのオリジンへの速さの上限は当てる（L3 の後に確定） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-098 | Browser Run | クロールの間隔 1 秒と、1 つのオリジンの 1 日 1 万ページ（全テナントの合計）（P8） | この値で始める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-099 | Browser Run | 普通のセッションにも、名乗りの署名を付け、外せなくするか（P9） | 付ける。外せなくする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-100 | Browser Run | 許可の一覧の既定：MCP と秘密では必須、ほかは「公開のサイトは全部よい」（P10） | この線で始める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-101 | Browser Run | ダウンロードの既定（P11） | 無効。セッションごとに有効にする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-102 | Browser Run | 使ってはいけない用途の一覧（大量のアカウントの作成、買い占め、投票、個人の追跡など）（P12） | 一覧を作り、規約に入れる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-103 | Browser Run | 大阪に、ブラウザのホストを持つか（東京の停止のとき）（P13） | S1 は持たない。台帳の写しだけを置き、貸し出しの再開は 24 時間を目安にする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-104 | Browser Run | 構造化の抽出のモデル：本システムが選ぶか、テナントが選ぶか（P14） | 既定は日本の地域で動くモデル。テナントが自分の鍵で替えられる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-105 | Browser Run | 1 回だけの操作の結果の写し（本家は既定 5 秒）（P15） | 既定は写さない。有効にしてもテナントの中だけ | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-106 | Browser Run | テナントの同時の数の既定（P16） | 50。申請で上げる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-107 | Browser Run | S1 の本番の前に、外部のペンテストの合格を条件にするか（P17） | する（VM の root からの攻めを含める） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-108 | Browser Run | 人の返事を待つ間のブラウザ時間に課金するか（P18） | する。待つ期限と、かかる額を画面に出す | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
