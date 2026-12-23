@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、法務の確認待ち（L1〜L15）、PM の判断待ち（P1〜P12）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、主要な流れ、本家の形と違い、端末との契約、規模の段階、費用、非機能要件、領域の計画 | Dev |
-| [decisions/](decisions/) | ADR（0001〜0013。どれも `proposed`） | Dev |
+| [decisions/](decisions/README.md) | ADR（0001〜0013。どれも `proposed`） | Dev |
 | [quality.md](quality.md) | 品質戦略、リスク、領域ごとの重点、テスト計画 | QA |
 | [roadmap.md](roadmap.md) | 進め方の原則、Epic と Story、依存、エージェントに任せないこと | PM |
 | [runbooks/](runbooks/README.md) | SLI と SLO、リリース、アラートと手順、定期作業 | Ops |
