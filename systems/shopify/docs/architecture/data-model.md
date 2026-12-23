@@ -221,9 +221,10 @@ X1 の作業は「どのショップに仕事があるか」を、ショップ�
 | `catalog_version` | `products` | 商品を変えるトランザクションで 1 上げる（下げる更新を拒む） | outbox、検索の外部のバージョン、Webhook の `<brand>_version`（[ADR-0016](../decisions/0016-collection-membership-and-catalog-events.md)） |
 | `order_version` | `orders` | 編集・遷移で 1 上げる | Admin API の比べ、Webhook の `<brand>_version` |
 | `inventory_levels.version` | `inventory_levels` | 熱くない操作と、事象のまとめ（1 品目 1 秒 1 回）で上げる | Webhook の `<brand>_version`（在庫） |
+| `version_epoch` | `shop_settings` | 変更を失った切り替えのたびに 1 上げる（下げない） | アプリに見せる番号の上の桁。`version_epoch × 10^12 ＋ 番号`（[webhooks.md](webhooks.md) の 5.1 節） |
 | `discounts.version` | `discounts`・`discount_versions` | 変更のたびに 1 上げる | 写しの `id@version`、送信の確かめ |
 | `checkouts.version`・カートの `version` | チェックアウト、Valkey | 比べて入れ替え | 並行の更新の検出 |
-| `attempt` | `checkouts`、試行 | 決済の失敗・取り消しで 1 上げる（5 回まで） | 冪等キー `<checkout_id>:<attempt>:<op>` |
+| `attempt` | `checkouts`、試行 | 決済の失敗・取り消しで 1 上げる（5 回まで。5 回目の後は上げずに `expired`） | 冪等キー `<checkout_id>:<attempt>:<op>` |
 | `tax_rules_version` | 3.7 節 | 規則を変えるリリースで上げる | 過去の注文の再計算 |
 | `loom_version` | テーマ | 消さない。足すだけ | 言語の意味（[ADR-0076](../decisions/0076-api-runtime-version-lifecycles.md)） |
 | `loom_ir_version` | `theme_versions`、IR の頭 | レンダラーは今と 1 つ前を読む | IR の形 |

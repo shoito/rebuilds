@@ -106,7 +106,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `shop_id`・`checkout_id` | `uuid` | NOT NULL | `checkout_id` は `uuidv7()` | |
 | `state` | `text` | NOT NULL | `'open'` | |
-| `attempt` | `integer` | NOT NULL | `1` | 決済の失敗・取り消しで 1 上げる。1 チェックアウト 5 回まで（カードテストの守り） |
+| `attempt` | `integer` | NOT NULL | `1` | 決済の失敗・取り消しで 1 上げる。1 チェックアウト 5 回まで（カードテストの守り）。5 回目の後は、上げずに `expired` にする |
 | `cart_token_hash` | `bytea` | NOT NULL | — | 写しの元のカートの鍵の SHA-256 |
 | `customer_id` | `uuid` | NULL | — | |
 | `email_ciphertext` | `text` | NULL | — | D1 |

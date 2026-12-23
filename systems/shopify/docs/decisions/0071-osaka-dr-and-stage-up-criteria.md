@@ -28,6 +28,9 @@ DR：
 - 大阪の平常：全ポッドと全体の Aurora の二次（読み出し 1、最小の型）、ECS のサービスの定義（ポッドはタスク 0、全体の `shop-directory`・`identity`・`edge-router` は 1）、Valkey の最小の空のクラスタ、S3 の CRR、ECR・KMS（複数のリージョンの鍵）・AppConfig・Secrets Manager の写し。OpenSearch は持たず、切り替えの後に作り直す。
 - 切り替えの順：チェックアウトの受け付けを止める → 全体の Aurora を昇格 → ポッドの Aurora を並行 10 で昇格 → ECS と Valkey を広げる → `sys:region = osaka` → 全ポッドで照合 → チェックアウトを開ける。判断は IC と Ops の責任者（[roadmap.md](../roadmap.md)）。
 - 失った範囲の決済は、照合の処理と提供者の日次の突き合わせで、注文を作るか返金する。
+
+> 2026-12-23 の注記：2 つ足した。(1) ポッドの Aurora を昇格したら、ECS を広げる前に、全ショップの `version_epoch` を 1 上げる。上げないと、アプリに見せる番号が戻り、正しい Webhook が捨てられる（[webhooks.md](../architecture/webhooks.md) の 5.1 節）。(2) 失った範囲を `ops.lost_ranges` に書く。日次の突き合わせは、この範囲を見て、試行の行ごと失われた決済を返す。以前は、返金の行を付ける試行がないので、返せなかった（[payments-integration.md](../architecture/payments-integration.md) の 10 節）。
+
 - 東京へ戻すのは、Global Database の管理された切り替えで、計画作業として行う。
 - 段階を上げる基準：共有のポッドの数（ポッドの組）、`mtd-storefront` の要求、KeyValueStore の熱い集まり、全体の Aurora の書き込みの CPU、最大のショップの大きさ、1 ショップのフラッシュセールの注文。上限の 60% で準備を始め、2 つが超えたら S2 の計画を始める。
 

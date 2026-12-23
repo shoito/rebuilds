@@ -58,6 +58,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | KeyValueStore の熱い集まり | 4 MB まで、3.5 MB で外し始める、固定の枠 1 MB、入れる条件 5 分で 30 件 | [ADR-0010](../decisions/0010-shop-routing-hot-set-and-custom-domains.md) | `ops.hotset_pinned_hosts`（固定の枠へ手で足す） |
 | Webhook の送り直し | 4 時間に 8 回（1・4・10・20・30・45・60・70 分）、48 時間の連続の失敗で購読を止める | [ADR-0061](../decisions/0061-webhook-delivery-and-signing.md) | — |
 | 決済の照会とサーキットブレーカー | 照会 5 秒・30 秒・2 分・5 分・10 分・以後 30 分ごと、24 時間で page。サーキットブレーカーは 1 分に 20 件以上かつ 50% 以上で開く | [ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) | — |
+| 切り替えで失った範囲 | — | [payments-integration.md](../architecture/payments-integration.md) の 10 節 | `ops.lost_ranges`（ポッドごとの時刻の範囲。[disaster-recovery.md](disaster-recovery.md) の手順 9 で足し、消さない） |
 | チェックアウトの受け付け | — | — | `ops.checkout_enabled`（ショップ・ポッドごとに止めるだけ） |
 | 関数の実行 | — | — | `ops.functions_enabled`（アプリごとに止めるだけ。止めると「効果なし」） |
 | Webhook の送信 | — | — | `ops.webhooks_enabled`（アプリごとに止めるだけ） |

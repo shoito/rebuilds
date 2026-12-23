@@ -127,7 +127,7 @@ erDiagram
 | `event_id` | `uuid` | NOT NULL | — | |
 | `topic` | `text` | NOT NULL | — | |
 | `resource_gid` | `text` | NOT NULL | — | `gid://<brand>/Order/<uuid>` |
-| `resource_version` | `bigint` | NOT NULL | — | `<brand>_version` |
+| `resource_version` | `bigint` | NOT NULL | — | `<brand>_version`（`version_epoch` を含む） |
 | `required_scope` | `text` | NULL | — | 一覧をスコープで絞る |
 
 - キー：PK `(shop_id, event_at, event_id)`。索引：`(shop_id, topic, event_at)` — 話題で絞った一覧。

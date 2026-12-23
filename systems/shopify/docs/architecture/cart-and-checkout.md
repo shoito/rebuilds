@@ -73,10 +73,10 @@ stateDiagram-v2
     [*] --> open: カートから作成
     open --> open: 連絡先・配送先・配送の方法・割引の変更（写しを捨てる）
     open --> payment_pending: 送信（写しの確認、引き当て、試行の作成）
-    payment_pending --> open: 決済の失敗・買い手の取り消し（戻し、attempt + 1）
+    payment_pending --> open: 決済の失敗・買い手の取り消し（戻し、attempt + 1。4 回目まで）
     payment_pending --> completed: completeCheckout（注文の作成）
     payment_pending --> refund_required: 決済は成功、注文を作れない
-    payment_pending --> expired: 60 分、支払いなし（照合の処理）
+    payment_pending --> expired: 60 分、支払いなし（照合の処理）、5 回目の失敗・取り消し
     refund_required --> refunded: 取り消し・返金の完了
     open --> abandoned: 7 日の無操作、許可証で作って 15 分送信なし
     completed --> [*]
@@ -133,7 +133,7 @@ sequenceDiagram
 - **送信の冪等**：買い手のブラウザは確認の段ごとに `Idempotency-Key`（UUIDv4）を作る。`checkout_submissions`（`checkout_id`、キー）に応答を 24 時間残し、同じキーの再送は同じ応答を返す。別のキーで `payment_pending` のチェックアウトに送信が来たら、今の試行の決済の続き（同じリダイレクトの URL）を返す。
 - **引き当ての順**：1 人あたりの上限 → 割引の回数 → 在庫。どれかが足りなければ、トランザクションを戻し、理由（`purchase_limit_exceeded`・`discount_unavailable`・`out_of_stock`）を返す。在庫を最後にして、熱い在庫の枠のロックを持つ時間を短くする。
 - **外部の呼び出しはトランザクションの外**：`createSession` はコミットの後に呼ぶ。時間切れのときは、試行は `created` のまま残り、照合の処理が参照の番号で照会する（[payments-integration.md](payments-integration.md) の 5 節）。買い手には「処理中」を返し、ブラウザは状態を問う。
-- **買い手の取り消し**（決済のページから戻る）：先に本システムの側で、今の試行をやめる。1 つのトランザクションで、引き当てを戻し、`open` にして `attempt` を 1 上げ、前の試行の `void` の依頼を outbox に書く。`void` はコミットの後に送る。断られたら（もう払っていた）照会し、行 0（7.2 節）でその決済を返金する。
+- **買い手の取り消し**（決済のページから戻る）：先に本システムの側で、今の試行をやめる。1 つのトランザクションで、引き当てを戻し、`open` にして `attempt` を 1 上げ、前の試行の `void` の依頼を outbox に書く。`void` はコミットの後に送る。断られたら（もう払っていた）照会し、行 0（7.2 節）でその決済を返金する。5 回目の試行なら、`attempt` は上げずに `expired` にし、新しいチェックアウトを案内する。この決済が通っていたら、行 6 で返金する。
 
 > 2026-12-23 の注記：以前は、先に `void` を送り、結果が `canceled` か `expired` なら `open` へ戻していた。`void` の前に照会した「成功」を持つ処理が、`void` の後に注文を作ると、だれも払っていない注文が残った（[design-log.md](design-log.md) の「2026-12-23」）。
 
@@ -227,7 +227,7 @@ completeCheckout(checkout_id, attempt, trigger):
 | 1 | `completed` | - | - | - | 既存の注文を返す | `completed` |
 | 2 | `refund_required`・`refunded` | - | - | - | 何もしない | そのまま |
 | 3 | `payment_pending` | `processing`・`not_found`（窓の内）・照会の失敗 | - | - | 照会の再試行を予約 | `payment_pending` |
-| 4 | `payment_pending` | `failed`・`canceled` | - | - | 引き当てを戻す。`attempt + 1` | `open` |
+| 4 | `payment_pending` | `failed`・`canceled` | - | - | 引き当てを戻す。`attempt + 1`（5 回目なら上げない） | `open`（5 回目なら `expired`） |
 | 5 | `payment_pending`・`expired`・`abandoned` | `authorized`・`captured` | 不一致 | - | 取り消しか返金 | `refund_required` |
 | 6 | `expired`・`abandoned` | `authorized`・`captured` | 一致 | - | 取り消しか返金 | `refund_required` |
 | 7 | `payment_pending` | `authorized`・`captured` | 一致 | 未戻し（期限の内外を問わず） | 注文を作り、確定 | `completed` |
@@ -241,6 +241,10 @@ completeCheckout(checkout_id, attempt, trigger):
 > 2026-12-23 の注記：行 0 を足した。以前の表は `attempt` を比べていなかった。買い手が戻ってやり直すと、前の試行の `canceled` の通知が遅れて届き、行 4 が今の試行を閉じた。そのまま買い手が払うと、状態は `open` で当てはまる行がなく、注文も返金もなかった（[design-log.md](design-log.md) の「2026-12-23」）。
 
 - 行 3 の `not_found` は、提供者の窓（`lookup_consistency_window`、既定 5 分）の内だけ。窓の外の `not_found` と `expired`（セッションの期限切れ）は、行 4 と同じに扱う。
+- 行 4 の「5 回目」は、1 つのチェックアウトで試せる回数の上限（[security.md](security.md) の 3.4 節）。`expired` にした後は、新しいチェックアウトを案内する。
+
+> 2026-12-23 の注記：行 4 と 5.3 節に、5 回目の扱いを足した。以前は、5 回目も `attempt` を上げようとして、1〜5 だけを許す CHECK に断られた。失敗したチェックアウトは `payment_pending` のまま終わらず、戻った買い手にはエラーが出た。
+
 - 行 5 の金額の不一致は、提供者の側の改ざんか設定の誤りの疑い。注文を作らず、セキュリティの事象として記録する（security の領域）。
 - 行 7・8・10 で、割引の回数・1 人あたりの上限の引き当てが戻されていて取り直せないときは、注文を作り、`over_limit_reasons` を付ける（[ADR-0029](../decisions/0029-checkout-completion-decision-table.md)）。
 - 「取り直せた」は、全行が、元の枠 → 他の枠 → 他の拠点の順で取れたこと。一部の行だけでは取り直せないとする（[inventory-and-reservations.md](inventory-and-reservations.md) の 5.3 節）。
@@ -336,6 +340,7 @@ completeCheckout(checkout_id, attempt, trigger):
 | 割引のコード | 商品・注文 5、送料 1 |
 | チェックアウトの無操作 | 7 日で `abandoned`。許可証で作って送信しないものは 15 分 |
 | 送信の冪等キーの保持 | 24 時間 |
+| 1 つのチェックアウトの決済の試行 | 5 回。5 回目が失敗か取り消しなら `expired` |
 | `payment_pending` の期限 | 60 分（照合の処理） |
 | 照合の間隔、`completeCheckout` を呼ぶまで | 1 分、送信から 5 分 |
 | 決済だけ済んだ状態のアラート | 15 分 |

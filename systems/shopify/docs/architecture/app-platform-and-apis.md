@@ -216,9 +216,9 @@ query {
 | HTTP | 401（トークン）、402（ショップの停止）、403（アプリの停止）、503（ショップの移し替えの停止の間。`Retry-After: 5`）、5xx |
 
 - ミューテーションは `Idempotency-Key` のヘッダーを受け、24 時間、同じ鍵と同じ本文のハッシュに同じ結果を返す（本文が違えば `IDEMPOTENCY_CONFLICT`）。鍵は（導入、鍵）で持つ。鍵と結果は、ミューテーションの変更と同じトランザクションで書く。
-- 在庫を ±n で動かすミューテーション（調整、入荷、拠点の間の移動）は、鍵を必須にする。鍵がなければ、何も変えずに `IDEMPOTENCY_KEY_REQUIRED` を返す。管理画面も鍵を付ける。
+- 在庫を ±n で動かすミューテーション（調整、入荷、拠点の間の移動）と、返金・行の取り消しのミューテーションは、鍵を必須にする。鍵がなければ、何も変えずに `IDEMPOTENCY_KEY_REQUIRED` を返す。管理画面も鍵を付ける。
 
-> 2026-12-23 の注記：在庫のミューテーションの鍵を必須にした。以前は任意だった。答えを受け取れなかったアプリが鍵なしで繰り返すと、同じ +n を 2 回足し、店にない数まで売れた。本家も、在庫の調整などのミューテーションで、2026-04 のバージョンから冪等の鍵を必須にしている（[Making idempotency mandatory](https://shopify.dev/changelog/making-idempotency-mandatory-for-inventory-adjustments-and-refund-mutations)、2026-12-23 に確認）。
+> 2026-12-23 の注記：これらの鍵を必須にした。以前は任意だった。答えを受け取れなかったアプリが鍵なしで繰り返すと、在庫では同じ +n を 2 回足し、店にない数まで売れた。返金と行の取り消しでは、もう 1 単位を返すか取り消した。本家も、在庫の調整と返金のミューテーションで、2026-04 のバージョンから冪等の鍵を必須にしている（[Making idempotency mandatory](https://shopify.dev/changelog/making-idempotency-mandatory-for-inventory-adjustments-and-refund-mutations)、2026-12-23 に確認）。
 
 - ショップの移し替えの停止の間（[ADR-0002](../decisions/0002-pods-and-shop-placement.md)）のミューテーションは 503 と `Retry-After: 5`。
 

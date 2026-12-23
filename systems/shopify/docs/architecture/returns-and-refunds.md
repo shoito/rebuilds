@@ -143,6 +143,7 @@ R = Σ 返す単位の paid_amount
 | 返品 | 事業者（検品の後、または前） | 5 節 |
 | 注文・行の取り消し（確定の後） | 取り消しの操作（[orders-and-fulfillment.md](orders-and-fulfillment.md) の 4 節） | 5 節（返す単位 = 取り消す単位） |
 | 注文のない決済（`refund_required` のチェックアウト、前の試行の成功） | `completeCheckout` の決定表の行 0・5・6・9（[cart-and-checkout.md](cart-and-checkout.md) の 7.2 節） | 決済の全額 |
+| 大阪への切り替えで、試行の行を失った決済 | 日次の突き合わせ（[payments-integration.md](payments-integration.md) の 10 節） | 決済の全額 |
 | 支払い待ちの取り消しの後の入金 | 期限の処理（[payments-integration.md](payments-integration.md) の 9.2 節） | 入金の全額 |
 
 ### 7.2 決定表 DT-RET-001（取り消しか返金か）
@@ -177,6 +178,7 @@ stateDiagram-v2
 ```
 
 - `refund-worker` は outbox の `refund.requested` で動き、冪等キー `<refund_id>:refund` で依頼する。`unknown` の間は、同じキーでの照会だけを行い、別のキーで送り直さない（[Stripe の payments.md](../../../stripe/docs/architecture/payments.md) の 7.5 節と同じ考え）。照会の予定は [payments-integration.md](payments-integration.md) の 7 節。
+- `<refund_id>:refund` が防ぐのは、1 つの返金を提供者へ 2 回頼むことだけである。`refund_id` は呼び出しのたびに新しい。答えを失ったアプリや画面が返金をもう 1 つ作ることは、Admin API の必須の冪等の鍵で防ぐ（[app-platform-and-apis.md](app-platform-and-apis.md) の 5.4 節）。
 - `failed` は事業者に知らせ、事業者が別の方法（手で振り込む）を記録できる（`refunds.manual_settlement`）。
 - 成功で、注文の `financial_status` を `partially_refunded`・`refunded` にし、outbox に `refunds/create` を書き、買い手に知らせる。提供者に何も送らずに閉じた行 2・6 では、`financial_status` と `refunded_amount` を変えない。
 - `refund_required` のチェックアウトは、今の試行の返金の成功で `refunded` にする。前の試行の返金（DT-CHK-001 の行 0）では、チェックアウトの状態を変えない。
@@ -223,7 +225,7 @@ stateDiagram-v2
 - **PROP-RET-001（上限）**：任意の返品・取り消し・返金の列と並行で、返金の和 ≤ 確定の額。
 - **PROP-RET-002（全額の保存）**：全単位を返し、送料を全額返したとき、返金の和 = 注文の合計（手数料なし）。
 - **PROP-RET-003（税の 2 方式）**：`independent` と `recompute` の税額が参照の実装 `tax-ref` と一致する。`recompute` では、返品の後の注文の残りの税額が、残りの対価から計算した値と一致する（[quality.md](../quality.md) の 2.2.1 節 D）。
-- **PROP-RET-004（返金は 1 回）**：依頼の重複、時間切れ、照会の遅れで、提供者の返金は 1 回。
+- **PROP-RET-004（返金は 1 回）**：依頼の重複、時間切れ、照会の遅れで、提供者の返金は 1 回。Admin API の答えを失い、同じ鍵で繰り返しても、返金の行は 1 つ。
 - **PROP-RET-005（在庫）**：返品の戻しの後に、在庫の不変条件と照合の R1〜R4 が成り立つ。
 - **表駆動**：DT-RET-001、3 節の遷移、4 節の戻し方の表。
 - **試験のベクトル**：6.2 節の例（差分と再計算、手数料あり）。

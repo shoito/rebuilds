@@ -95,6 +95,7 @@ erDiagram
 | `name` | `text` | NOT NULL | — | ショップの表示の名前（文書に出す名前は `shop_tax_settings.document_display_name`） |
 | `lifecycle_state` | `text` | NOT NULL | — | 全体の `shops.lifecycle_state` の写し（outbox の `shop/lifecycle`）。DT-PERM-001 の行 1・5、チェックアウトの拒否 |
 | `lifecycle_version` | `bigint` | NOT NULL | `0` | 写しの事象の番号。小さい事象を捨てる |
+| `version_epoch` | `integer` | NOT NULL | `0` | 変更を失った切り替えの回数。アプリに見せる番号の上の桁（[webhooks.md](../webhooks.md) の 5.1 節）。下げる更新を拒む |
 | `plan` | `text` | NOT NULL | — | 写し。`plan_limits_replica` を引く鍵 |
 | `base_currency` | `text` | NOT NULL | `'JPY'` | 基本の通貨。バリエーションの価格の通貨 |
 | `timezone` | `text` | NOT NULL | `'Asia/Tokyo'` | 文書の日付、テーマの `date` |

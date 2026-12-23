@@ -28,12 +28,12 @@
 1. **判断**：東京の回復の見込みが 1 時間を超えるなら切り替える。`dr_events` に記録を始める。
 2. **チェックアウトの受け付けを止める**（`ops.checkout_enabled`、全体）。
 3. **全体の Aurora の二次を昇格**（計画外のフェイルオーバー）。
-4. **全ポッドの Aurora の二次を昇格**（並行 10）。
+4. **全ポッドの Aurora の二次を昇格**（並行 10）。続けて、そのポッドの全ショップの `shop_settings.version_epoch` を 1 上げる。手順 5 でポッドのサービスを起こす前に終える。失った変更の分だけ番号が戻っているので、上げる前に送った Webhook は、受け手が古いものとして捨てることがある（[webhooks.md](../architecture/webhooks.md) の 5.1 節）。
 5. **ECS を広げる**：全体の面（`shop-directory`・`identity`・`edge-router`・`waiting-room`）→ ポッドの `checkout`・`storefront-*`・`workers`・`relay` の順。Valkey を広げる（空で始まる）。
 6. **元を切り替える**：KeyValueStore の `sys:region` を `osaka` にする（`fn-route` が大阪の VPC origin を選ぶ）。
-7. **照合を全ポッドで回す**：決済と注文（照会の API で、最後の 1 分に決済が済んで注文の行が届いていないものを、決定表で注文を作るか返金する）、在庫の照合（R1〜R4）。チェックアウトの行も届いていない決済は、翌日の `payment-reconciliation-daily` で見つけて返金する。
+7. **照合を全ポッドで回す**：決済と注文（照会の API で、最後の 1 分に決済が済んで注文の行が届いていないものを、決定表で注文を作るか返金する）、在庫の照合（R1〜R4）。試行の行も届いていない決済は、翌日の `payment-reconciliation-daily` が、手順 9 の範囲を見て返金する（[payments-integration.md](../architecture/payments-integration.md) の 10 節）。
 8. **チェックアウトを開ける**。OpenSearch の索引を Aurora から作り直し始める（その間、検索は前方一致）。
-9. **失った範囲**（ポッドごとの時刻の範囲）を `dr_events` に記録し、状況のページで知らせる。
+9. **失った範囲**（ポッドごとの時刻の範囲）を `dr_events` に記録し、状況のページで知らせる。範囲は、大阪に届いた最後の変更の 1 分前から、東京に要求が届かなくなった時刻まで。同じ範囲を `ops.lost_ranges` に足し、消さない（コンビニ払いなどは、数日後に払われることがある）。
 
 ### 東京へ戻す（計画作業）
 
