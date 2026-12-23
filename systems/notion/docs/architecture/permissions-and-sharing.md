@@ -81,6 +81,7 @@ Slack の [ADR-0010](../../../slack/docs/decisions/0010-accounts-and-workspace-m
 
 - **所有者も、ページの権限を迂回しない。** 他のメンバーのプライベートのページやゴミ箱のページは、所有者でも読めない。本家とは違う。本家は、所有者がプライベートのページを含むデータにアクセスしうると明記し、Enterprise では離脱から 30 日以内の利用者のプライベートのページを、所有者が別の利用者へ移せる（[Data your workspace owner can access](https://www.notion.com/help/data-accessible-by-your-workspace-owner)、[Transfer content from a deprovisioned user](https://www.notion.com/help/transfer-content-deprovisioned-user)、2026-09-27 に確認）。本システムは、通常の画面では所有者にも読ませない（差異。2026-09-26 の決定）。無効化したメンバーのプライベートのページは、E10（Enterprise）で、所有者が中身を読まずに別のメンバーへ移せるようにする。無効化から 30 日以内に限り、監査ログに残す（[ADR-0033](../decisions/0033-transfer-private-pages-of-deactivated-members.md)。2026-09-28 の決定）。Enterprise の管理者向けの内容の検索は、監査ログに残す別の経路として E10 で扱う。
 - 最後の所有者は、降格・無効化できない（409）。
+- 無効化したメンバーは、招待では戻れない。招待を受けても 403（`member_deactivated`）を返す。戻すのは、所有者かメンバーの管理者が無効化を解く操作だけである（2026-12-24 に足した。[Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 8.1 節と同じ）。
 
 ### 2.3 ゲストの上限
 
@@ -253,7 +254,19 @@ level(actor, page):
 
 ### 4.5 判定の決定表
 
-上から評価し、最初に一致した行を採る。
+**先に、ワークスペースが止まっていないかを見る。** 要求の始めに、`acl_version` と同じ読み取りで、`workspace_status`（`global.workspaces.status` の写し。[data-model/global.md](data-model/global.md)）を writer から読む。`active` でなければ、次の表で決める。
+
+| 入口 | 止まっている間 |
+| --- | --- |
+| メンバーでない人のセッション | 404。止まっていることも教えない |
+| 所有者のセッション | 次の 3 つだけを通す：止まっている理由の表示、自分の削除の依頼の取り消し、エクスポート。エクスポートは、運用者の停止（`operator_stops`）がある間は通さない。所有者のアカウントを、ほかの人が使っているかもしれない。ほかは 403（`workspace_suspended`） |
+| ほかのメンバーとゲスト、連携のトークン、MCP | 403（`workspace_suspended`） |
+| 開いている接続 | 判定し直し、`workspace.stopped` を送って閉じる（[collaboration.md](collaboration.md) の 7.2 節） |
+| 公開サイト | 404。写しを書いた後に、CDN のキャッシュも無効にする |
+| 通知・メール・Webhook | 送る直前に見て、送らずに捨てる |
+| 走っているインポート・エクスポート・複製 | 区切りごとに見て止め、できた分も渡さない。3 つの操作で頼んだエクスポートは、上の条件で続ける |
+
+次の表は、`active` の時に、上から評価し、最初に一致した行を採る。
 
 | # | 主体 | メンバーの解決 | ページ | 実効の水準 | 操作に要る水準（4.2） | 結果 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -333,6 +346,7 @@ level(actor, page):
 | メンバーのロールの変更・無効化 | ○ |
 | 連携の能力の変更、トークンの取り消し | ○ |
 | ワークスペースの方針（公開・ゲスト・エクスポートの禁止） | ○ |
+| ワークスペースの状態の写し（停止・再開・削除の依頼とその取り消し。4.5 節） | ○ |
 | 上に当たらないブロックの作成・編集・ページ内外の移動、ページのタイトル・本文の変更 | —（ブロックの `page_id` は判定のたびに行から読む） |
 
 - `acl_version` の行は、権限の変更をワークスペースの中で直列にする。上げる直前ではなく、検証の前にロックする（[collaboration.md](collaboration.md) の 7 節）。S1 の見込み（大きなワークスペースで毎分数十件）では問題にならない。S2 で競合が問題になれば、分け方を新しい ADR で決める（ADR-0019）。
@@ -355,6 +369,7 @@ flowchart TB
 ```
 
 - メンバー・グループ・チームスペースの変更のように、特定のページに結び付かない変更は、`root_page_id` を持たない `acl.changed` として流し、Gateway はそのワークスペースの全購読を判定し直す。
+- ワークスペースの停止も `root_page_id` を持たない。判定の答えが `workspace_suspended` なら、Gateway は `page.revoked` ではなく `workspace.stopped` を送る（同じ節）。
 - Gateway は DB に触れない。取りこぼしに備え、送る直前に `acl_version` を比べ、15 分ごとにすべての購読を判定し直す（[collaboration.md](collaboration.md) の 7.2 節）。
 
 ### 5.4 クライアントのローカルの保存
@@ -417,7 +432,7 @@ intent.md の Non-goals（Enterprise の管理）に従い、MVP では作らな
 | 4 | - | `full_access` | このページか上のページに、公開を止めている通報が 1 件でもある | 403（`publishing_suspended`） |
 | 5 | - | `full_access` | - | 公開する。監査ログに残す |
 
-公開サイトのオリジンでの閲覧：
+公開サイトのオリジンでの閲覧（ワークスペースが止まっていれば、この表の前に 404。4.5 節）：
 
 | # | ページ | `public` の水準 | 期限 | 結果 |
 | --- | --- | --- | --- | --- |

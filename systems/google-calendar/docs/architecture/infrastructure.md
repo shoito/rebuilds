@@ -133,7 +133,7 @@ flowchart LR
 | S3 | Web の資産、tzdata のゾーン、iMIP の受信の生のメール、ICS の取り込み・書き出し | 資産・tzdata は大阪へレプリケーション。生のメールは各リージョンの受信のバケット（レプリケーションしない。30 日で消える） |
 | SQS・SNS | 配送、受信、Webhook、索引、通知のキュー | 東京だけ。大阪は空のキュー（outbox から作り直す） |
 | AppConfig | `release.*`、`ops.*`、`tzdata.active_version` | 東京・大阪に同じ構成を持つ（Terraform）。切り替えは両方に当てる |
-| Secrets Manager | 同期のトークンの HMAC の鍵、Webhook の秘密の鍵の鍵 | 大阪へレプリカ |
+| Secrets Manager | 同期のトークンの HMAC の鍵、Webhook の秘密の鍵の鍵、削除した人のメールアドレスの HMAC の鍵 | 大阪へレプリカ |
 
 ## 5. S1 の構成と台数（初期見積もり）
 

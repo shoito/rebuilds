@@ -438,7 +438,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `registry_access` | `boolean` | NOT NULL | `false` | 名簿の権限（`owner` が与える。`calendar_and_reservations` にだけ意味がある。`owner`・`full` は役割で持つ） |
 | `invited_by` | `uuid` | NULL | — | |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | |
-| `removed_at` | `timestamptz` | NULL | — | 外した時刻。セッションのホストの権限は 5 秒で失効 |
+| `removed_at` | `timestamptz` | NULL | — | 外した時刻。セッションのホストの権限は 5 秒で失効。これより前に作った招待では戻れない |
 
 - キー：PK `(id)`。部分 UK `(host_account_id, user_id) WHERE removed_at IS NULL`、`(host_account_id) WHERE role = 'owner' AND removed_at IS NULL`。
 - 索引：`(user_id) WHERE removed_at IS NULL` — セッションの成員の一覧（`sess:` の写しに入れる）。

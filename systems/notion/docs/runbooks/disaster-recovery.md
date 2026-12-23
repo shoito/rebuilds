@@ -51,6 +51,7 @@
    - 東京の writer が生きていれば switchover（RPO 0）、応答しなければ failover（`--allow-data-loss`）。
    - `global` を最初に昇格させる。シャードのクラスタは、その後に並列で。
    - **failover を使ったクラスタでは、続けて番号の世代を変える。** そのクラスタの全シャードで、`workspace_acl_versions.seq_epoch` を、行ごとに新しい ID にする。失った分だけ `seq` が戻っているので、変えないと、先の番号まで持つ端末に新しい変更が出ない（[collaboration.md](../architecture/collaboration.md) の 8 節）。手順 9 で書き込みを開ける前に必ず行う。switchover（RPO 0）では変えない。変えると、全端末が写しを取り直す。
+   - **failover の後は、ワークスペースの状態も写し直す。** `global` とシャードで、失った範囲が違う。`global.workspaces.status_version` を、シャードの番号と比べて大きいほうに 1 足した番号にし、`status` をシャードへ書く（[data-model/global.md](../architecture/data-model/global.md) の「状態の写し」）。これも、書き込みを開ける前に行う。
 5. 大阪のネットワークとアプリの基盤を Terraform で作る（ECS、ALB、Valkey、SQS、OpenSearch のドメイン。状態ファイルは大阪のバケット）。イメージは大阪の ECR。OpenSearch のドメインは、できるのを待たずに先へ進む。`ops.search_indexing_enabled` を切り、`ops.search_rebuilding` を全シャードで立てておく。
 6. CloudFront のオリジンを大阪の ALB に切り替える。
 7. **突合する。** クラスタごとに昇格の時点がずれるので、次を確かめる。

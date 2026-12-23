@@ -125,7 +125,7 @@ erDiagram
 | `account_id` | `uuid` | 不可 | 主キー。外部キー |
 | `name_enc`・`email_enc`・`phone_enc` | `bytea` | 可 | アカウントごとのデータ鍵で暗号化 |
 | `email_hash` | `bytea` | 不可 | HMAC。一意 |
-| `previous_email_enc`・`previous_email_until` | `bytea`・`timestamptz` | 可 | アドレスを変えた後の 30 日。知らせと、強い復旧だけに使う（[accounts-and-sign-in.md](../accounts-and-sign-in.md)） |
+| `previous_emails_enc` | `bytea` | 可 | 30 日の中に変えた前のアドレスの一覧（アドレス、使い始めと終わりの日時）を、まとめて暗号化したもの。知らせと、強い復旧だけに使う（[accounts-and-sign-in.md](../accounts-and-sign-in.md)） |
 | `birth_date_enc` | `bytea` | 可 |  |
 | `data_key_ref` | `text` | 不可 | 消すときは鍵も捨てる |
 | `psp_customer_ref` | `text` | 可 | 支払いの手段は提供者の側にある |

@@ -99,7 +99,7 @@ flowchart LR
 
 | `kind` | 級 | 宛先 | 既定の経路 | まとめの鍵 |
 | --- | --- | --- | --- | --- |
-| `account.new_device_sign_in`、`account.phone_changed`、`account.email_changed`、`account.passkey_changed`、`account.bank_account_changed`、`account.locked` | `security` | 本人 | プッシュ＋メール＋お知らせ | なし |
+| `account.new_device_sign_in`、`account.phone_changed`、`account.email_changed`、`account.passkey_changed`、`account.bank_account_changed`、`account.locked`、`account.deletion_requested`、`account.deletion_due` | `security` | 本人 | プッシュ＋メール＋お知らせ | なし |
 | `payout.requested`、`payout.completed`、`payout.failed` | `security` | 本人 | プッシュ＋メール＋お知らせ | なし |
 | `txn.purchased`（売り手へ） | `transactional` | 売り手 | プッシュ＋メール＋お知らせ | 取引 |
 | `txn.paid`、`txn.shipped`、`txn.delivered`、`txn.received`、`txn.rated`、`txn.completed`、`txn.cancel_requested`、`txn.cancelled`、`txn.disputed`、`txn.resolved` | `transactional` | 相手 | プッシュ＋お知らせ（`txn.completed` はメールも） | 取引 |
@@ -225,7 +225,7 @@ sequenceDiagram
 
 | # | 条件 | 結果 |
 | --- | --- | --- |
-| 1 | 宛先のアカウントが `deleting`・`deleted`・`suspended` | 捨てる（`security` も送らない。ただし、錠がある間の `security` は 2 へ） |
+| 1 | 宛先のアカウントが `deleting`・`deleted`・`suspended` | 捨てる（`security` も送らない。ただし、錠がある間の `security` と、`deleting` の間の `account.deletion_requested`・`account.deletion_due` は 2 へ） |
 | 2 | 級が `security` | お知らせ＋設定によらず全経路で送る |
 | 3 | 対象の出品があり、`listingVisible(宛先, 出品, notification)` が `hidden` | 捨てる（理由のコードを記録）。取引の 2 者への `transactional` は文脈を `transaction` にして判定する |
 | 4 | 宛先が送り手（相手）をブロックしている、かつ級が `engagement` | 捨てる |

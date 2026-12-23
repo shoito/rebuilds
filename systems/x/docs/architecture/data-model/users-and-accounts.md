@@ -343,6 +343,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `kind` | `text` | NOT NULL | — | `phone`・`email` |
 | `slot` | `text` | NOT NULL | `'current'` | `current`・`pending`（変更の保留の間の新しい連絡先） |
 | `value_ct` | `bytea` | NOT NULL | — | 封筒の暗号文（`pii` の鍵） |
+| `previous_ct` | `bytea` | NULL | — | `current` の行だけ。30 日の中に替えられた前の値の一覧（値、使い始めと終わりの時刻）を、まとめて暗号化したもの |
 | `contact_hmac` | `bytea` | NOT NULL | — | 正規化した値の HMAC-SHA256（鍵 `contact-hmac`） |
 | `hmac_kid` | `smallint` | NOT NULL | — | HMAC の鍵のバージョン |
 | `verified_at` | `timestamptz` | NULL | — | |
@@ -353,7 +354,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 - 一意：`UNIQUE (contact_hmac) WHERE kind = 'email' AND slot = 'current'`（1 つのメールは 1 アカウント）。電話は 5 アカウントまで（`ts.registration.max_accounts_per_phone`）なので一意にせず、索引 `(contact_hmac) WHERE kind = 'phone'` で数える。
 - CHECK：`kind IN ('phone','email')`、`slot IN ('current','pending')`、`slot = 'current' OR pending_until IS NOT NULL`。
 - RLS：本人。重複の判定と数え上げは `auth` のロールが `SECURITY DEFINER` の関数 `contact_owner_count(hmac)` で行い、件数だけを返す。
-- 保持：アカウントがある間。削除の後は L2・L8 の確認待ち。S1 の量：450 万行。
+- 保持：アカウントがある間。`previous_ct` の中の値は、替えてから 30 日で消す（[accounts-and-auth.md](../accounts-and-auth.md) の 6.3 節）。削除の後は L2・L8 の確認待ち。S1 の量：450 万行。
 
 ### 4.3 `user_birthdates`
 
@@ -421,4 +422,4 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | ログイン | `auth.session`。先に `users` の行を `FOR SHARE` で取り、使った手段がまだあることを見る |
 | ロックの解除 | 「状態の変更」の行と、`auth.session`（本人が確かめに使った 1 つを除いて取り消す）、`outbox`（`accounts.sessions_revoked`） |
 | セッションの取り消し | `auth.session`、`outbox`（`accounts.sessions_revoked`） |
-| 連絡先の変更 | `user_contacts`（`pending`）、`audit_events`。保留の満了で `current` に入れ替える |
+| 連絡先の変更 | `user_contacts`（`pending`）、`audit_events`。保留の満了で `current` に入れ替え、前の値を `previous_ct` に足す |

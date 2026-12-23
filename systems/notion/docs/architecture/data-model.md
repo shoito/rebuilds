@@ -397,7 +397,7 @@ erDiagram
 | `guest_requests` | S | ゲストの追加の申請 | 数千 | 同上 | [permissions-and-sharing.md](permissions-and-sharing.md) の 2.3 節 |
 | `page_acls`、`page_acl_entries` | S | ACL | 500 万、1,500 万 | 同上 | 同上の 4.3 節 |
 | `page_general_access` | S | 一般アクセス | 300 万 | 同上 | 同上の 4.3・7 節 |
-| `workspace_acl_versions` | S | 権限のバージョン、番号の世代 | 2 万 | 同上 | 同上の 5 節 |
+| `workspace_acl_versions` | S | 権限のバージョン、番号の世代、ワークスペースの状態の写し | 2 万 | 同上 | 同上の 5 節 |
 | `workspace_settings` | S | ワークスペースの設定 | 2 万 | 同上 | この文書（2026-09-28） |
 | `workspace_security_policies` | S | セキュリティの方針 | 2 万以下 | 同上 | [permissions-and-sharing.md](permissions-and-sharing.md) の 10 節 |
 | `published_sites` | S | 公開サイト | 数十万 | 同上 | 同上の 8 節 |

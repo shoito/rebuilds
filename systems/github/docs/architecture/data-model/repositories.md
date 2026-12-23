@@ -225,7 +225,7 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `invitee_id` | bigint | NO | | |
 | `inviter_id` | bigint | NO | | |
 | `role` | text | NO | | |
-| `expires_at` | timestamptz | NO | | 7 日 |
+| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、今の時刻にする |
 | `accepted_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 

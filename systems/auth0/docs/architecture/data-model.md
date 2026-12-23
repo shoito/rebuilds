@@ -20,11 +20,11 @@
 | [data-model/login-and-sessions.md](data-model/login-and-sessions.md) | ログインのトランザクション、認可コード、リフレッシュトークン、同意、デバイス認可、`jti`、PAR、セッション、Back-Channel Logout、ブランディング、規約と同意の記録 | 15 | 2 |
 | [data-model/keys-and-secrets.md](data-model/keys-and-secrets.md) | 署名鍵（Signer が読む表）、鍵の操作、JWKS の書き出し、外部 IdP の鍵、テナントの DEK、pepper のバージョン | 8 | 1 |
 | [data-model/email-and-logs.md](data-model/email-and-logs.md) | メールのテンプレート・事業者・送信ドメイン・送信の待ち・記録・抑止、ログストリーム、ログのクラスタの表 | 10 | 2 |
-| [data-model/organizations-and-actions.md](data-model/organizations-and-actions.md) | Organizations（E14）と Actions（E13） | 12 | 2 |
+| [data-model/organizations-and-actions.md](data-model/organizations-and-actions.md) | Organizations（E14）と Actions（E13） | 13 | 2 |
 | [data-model/operations.md](data-model/operations.md) | 監査、outbox、サポートの参照、リーガルホールド、DR、レート制限の上書き、非常用の経路、ダッシュボードの設定 | 10 | 1 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、認証のイベントの形、ログストリームの本文、outbox の事象、SQS | — | — |
 
-合計 93 テーブル（MVP 74、MVP の後 19）。ER 図は、全体図 1 つと領域ごとの図 13 個。
+合計 94 テーブル（MVP 74、MVP の後 20）。ER 図は、全体図 1 つと領域ごとの図 13 個。
 
 ## 2. 規約
 
@@ -415,6 +415,7 @@ erDiagram
 | `log_stream_notify`（ログ） | 同上 | 外 | MVP | 同上の 6.2 節 |
 | `organizations` | [orgs-actions](data-model/organizations-and-actions.md) | 内 | 後（E14） | [organizations.md](organizations.md)、ADR-0051 |
 | `organization_members` | 同上 | 内 | 後（E14） | 同上、ADR-0052 |
+| `organization_removed_members` | 同上 | 内 | 後（E14） | 同上の 4 節、ADR-0051 |
 | `organization_roles` | 同上 | 内 | 後（E14） | 同上 |
 | `organization_member_roles` | 同上 | 内 | 後（E14） | 同上 |
 | `organization_connections` | 同上 | 内 | 後（E14） | 同上 |

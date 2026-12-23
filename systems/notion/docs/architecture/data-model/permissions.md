@@ -89,6 +89,7 @@ erDiagram
     uuid workspace_id PK "テナント"
     bigint acl_version "権限のバージョン"
     uuid seq_epoch "番号の世代"
+    text workspace_status "状態の写し"
   }
   workspace_settings {
     uuid workspace_id PK "テナント"
@@ -255,7 +256,7 @@ erDiagram
 
 ## invitations
 
-- 目的：まだメンバーでない人への招待（ワークスペースへの招待と、ページの共有によるゲストの招待）。受け入れで `members` の行を作る。2026-09-28 に最小の定義を置いた。
+- 目的：まだメンバーでない人への招待（ワークスペースへの招待と、ページの共有によるゲストの招待）。受け入れで `members` の行を作る。無効化したメンバーの行があれば、作らずに断る（2026-12-24 に足した）。2026-09-28 に最小の定義を置いた。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 2.2・4.6 節
 - トークン：`{workspace_id}` を埋め込んだ不透明なトークン。受け入れのリンクからシャードへ振り分ける（公開 API のトークンと同じ考え方。`global` に索引を持たない）。
 - 保持・削除：受け入れ・取り消し・期限（7 日）の 30 日後に消す。
@@ -367,7 +368,7 @@ erDiagram
 
 ## workspace_acl_versions
 
-- 目的：ワークスペースの権限のバージョン。権限の変更の直列化と、判定のキャッシュ・検索の文書の鍵（[ADR-0019](../../decisions/0019-workspace-acl-version-cache.md)）。番号の世代も置く。どちらも、要求のたびに writer から読む値である。
+- 目的：ワークスペースの権限のバージョン。権限の変更の直列化と、判定のキャッシュ・検索の文書の鍵（[ADR-0019](../../decisions/0019-workspace-acl-version-cache.md)）。番号の世代と、ワークスペースの状態の写しも置く。どれも、要求のたびに writer から読む値である。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 5 節
 - 規模：ワークスペースごとに 1 行
 
@@ -376,11 +377,14 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `acl_version` | bigint | NO | `1` | 単調に増える |
 | `seq_epoch` | uuid | NO | `uuidv7()` | 番号の世代。データを失う切り替えのたびに新しい ID にする（[collaboration.md](../collaboration.md) の 8 節）。連番にしないのは、戻した DB で同じ番号になりうるため |
+| `workspace_status` | text | NO | `'active'` | `global.workspaces.status` の写し。`active` でなければ、入口で断る（[permissions-and-sharing.md](../permissions-and-sharing.md) の 4.5 節） |
+| `status_version` | bigint | NO | `1` | 写した状態の番号。これより大きい番号だけを書く |
 | `updated_at` | timestamptz | NO | `now()` | |
 
 - PK `(workspace_id)`。
 - 上げるのは共通の関数 `bumpAclVersion(tx)` だけ（lint とレビューで守る）。要求の始めに、メンバーの解決と同じ読み取りで、writer から得る。
 - `seq_epoch` を変えるのは、[disaster-recovery.md](../../runbooks/disaster-recovery.md) の手順だけ。
+- `workspace_status` を書くのは、状態を写す関数だけ（[global.md](global.md) の「状態の写し」）。
 
 ## workspace_settings
 

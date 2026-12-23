@@ -248,7 +248,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `payment-election-change-notice` | 振込先の変更の本人への通知と再認証（THR-020。確認：L58） |
 | `payment-instructions` | 支払の指示（DT-PMT-002） |
 | `zengin-file-generation` | 全銀協の形式のファイル、カナの変換、支払元の口座の設定（DT-PMT-001、PROP-PMT-002・003） |
-| `payment-release-approval` | ハッシュに結ぶ承認、取り出しの手順と、その前の問い（DT-PMT-006）。`bank-file-release.md` |
+| `payment-release-approval` | ハッシュに結ぶ承認、取り出しの手順と、その前の問い（DT-PMT-006）、1 人を振込から外すこと（PROP-PMT-008）。`bank-file-release.md` |
 | `payment-returns-and-reissue` | 振込の不能と再支払い、振込以外の支払い（DT-PMT-005、PROP-PMT-007）。`payment-return-handling.md` |
 | `bank-file-osaka-rebuild-check` | 大阪での振込ファイルの作り直しとハッシュの一致の確認（[ADR-0055](decisions/0055-disaster-recovery-and-payday-continuity.md)） |
 | `payslip-documents` | 明細の文書、公開、通知。`payslip-publish-delay.md` |

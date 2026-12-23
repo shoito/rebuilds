@@ -387,8 +387,9 @@
 - 書きかけのものは、見せた一覧に出ない。書き終える時に、始めた時のログインと鍵が、今も生きているかを見る。「今は止まっていない」を見るだけでは、開けた後に書き終わるものを通す。
 - 開けるのは、いちばん後にする。先に開けると、見直している間に、残った鍵で入られる。
 - 止めている間は、消さない。消すように頼んだのが、本人とは限らない。
+- 待ってから消すなら、頼まれた時に本人へ知らせ、その知らせから止められるようにする。日数を置くだけでは、本人は気づけない。
 
-**同じ型**：[メルカリ](../systems/mercari/docs/architecture/design-log.md)（止める前に頼まれた振り込みが、返した後に出る）、[Airbnb](../systems/airbnb/docs/architecture/design-log.md)（朝に作った送金の一覧が、止めた後に銀行へ行く）、[Gmail](../systems/gmail/docs/architecture/design-log.md)（乗っ取った人が予約したメールが、返した後に送られる）、[App Store](../systems/app-store/docs/architecture/design-log.md)・[Kindle](../systems/kindle/docs/architecture/design-log.md)（足された鍵で、また入られる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（足された口座に、収益が支払われる）、[X](../systems/x/docs/architecture/design-log.md)（途中だったログインが、返した後に使える）、[Figma](../systems/figma/docs/architecture/design-log.md)（乗っ取った人が頼んだ削除が、見直しの間に進む）
+**同じ型**：[メルカリ](../systems/mercari/docs/architecture/design-log.md)（止める前に頼まれた振り込みが、返した後に出る）、[Airbnb](../systems/airbnb/docs/architecture/design-log.md)（朝に作った送金の一覧が、止めた後に銀行へ行く）、[Gmail](../systems/gmail/docs/architecture/design-log.md)（乗っ取った人が予約したメールが、返した後に送られる）、[App Store](../systems/app-store/docs/architecture/design-log.md)・[Kindle](../systems/kindle/docs/architecture/design-log.md)（足された鍵で、また入られる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（足された口座に、収益が支払われる）、[X](../systems/x/docs/architecture/design-log.md)（途中だったログインが、返した後に使える）、[Figma](../systems/figma/docs/architecture/design-log.md)（乗っ取った人が頼んだ削除が、見直しの間に進む）、[Workday](../systems/workday/docs/architecture/design-log.md)（前に渡した取り出しの URL で、取り消した振り込みのファイルが開く）、[GitHub](../systems/github/docs/architecture/design-log.md)・[Stripe](../systems/stripe/docs/architecture/design-log.md)（外した人が、前に送られた別の招待で戻る）
 
 ### 18. 止める理由が、2 つ重なる
 
@@ -406,8 +407,9 @@
 - 状態は、残っている行から求める。1 行も残っていない時だけ、開ける。
 - 状態を求める前に、止めるものの行をロックする。行を読んでからロックすると、その間に足された理由を見落とす。
 - 親を止めたことを、子の状態に写さない。使うたびに、両方を見る。
+- 外した人も、外したことを覚えておく。行ごと消すと、会社の名簿との照合や次のログインが、同じ人を作り直す。
 
-**同じ型**：[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（2 件の通報で止めたファイルが、1 件の片付けで開く）、[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)・[ServiceNow](../systems/servicenow/docs/architecture/design-log.md)（管理者が止めた人が、会社の名簿との照合で、また入れる）、[Zoom](../systems/zoom/docs/architecture/design-log.md)（組織の管理者が解くと、運営が止めた人が使える）、[Netskope](../systems/netskope/docs/architecture/design-log.md)（漏れの疑いが残る鍵を、また使う）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（調べている公開者が、また公開できる）
+**同じ型**：[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（2 件の通報で止めたファイルが、1 件の片付けで開く）、[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)・[ServiceNow](../systems/servicenow/docs/architecture/design-log.md)（管理者が止めた人が、会社の名簿との照合で、また入れる）、[Shopify](../systems/shopify/docs/architecture/design-log.md)・[Auth0](../systems/auth0/docs/architecture/design-log.md)（外した人が、もう一度ログインするだけで、また入れる）、[Zoom](../systems/zoom/docs/architecture/design-log.md)（組織の管理者が解くと、運営が止めた人が使える）、[Netskope](../systems/netskope/docs/architecture/design-log.md)（漏れの疑いが残る鍵を、また使う）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（調べている公開者が、また公開できる）
 
 ## この一覧で分からないこと
 

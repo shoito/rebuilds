@@ -207,7 +207,7 @@ erDiagram
 | `display_name` | `text` | NOT NULL | — | |
 | `locale` | `text` | NOT NULL | `'ja'` | `ja`・`en` |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`deleted`。`deleted` になるまでは、`login_locked_at` か `deletion_requested_at` があれば `suspended`、どちらもなければ `active`（トリガーが求める） |
-| `login_locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑いで、運用の人がログインを止めた時刻。本人との見直しが済んだ時だけ NULL に戻す（[security.md](../security.md) の 3.3 節） |
+| `login_locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑いで、運用の人か、本人が知らせの「自分ではない」で、ログインを止めた時刻。本人との見直しが済んだ時だけ NULL に戻す（[security.md](../security.md) の 3.3 節） |
 | `access_version` | `bigint` | NOT NULL | `1` | 読める名前空間の集合が変わるたびに上げる（[namespaces-and-sharing.md](../namespaces-and-sharing.md) の 5.2 節） |
 | `auth_epoch` | `bigint` | NOT NULL | `1` | 全セッションの取り消しで上げる |
 | `recent_auth_at` | `timestamptz` | NULL | — | 最後に認証し直した時刻（`recent_auth` の 10 分） |
@@ -261,7 +261,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `account_id` | `uuid` | NOT NULL | — | |
 | `display_name` | `text` | NOT NULL | — | 管理者が決めた表示の名前（本人のフォルダーのマウントの名前に使う） |
 | `status` | `text` | NOT NULL | `'active'` | `invited`・`active`・`suspended`・`removed`。`active` と `suspended` は、下の 2 つの時刻からトリガーが求める |
-| `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが書く |
+| `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが書く。IdP の印がない人を退出させた時も付ける。`removed` の間も残し、後から送った招待が受けられた時に消す |
 | `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
 | `root_ns_id` | `uuid` | NOT NULL | — | 本人の `user_root` の名前空間 |
 | `scim_external_id` | `text` | NULL | — | SCIM の `externalId` |

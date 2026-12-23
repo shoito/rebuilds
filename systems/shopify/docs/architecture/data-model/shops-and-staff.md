@@ -148,19 +148,20 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `shop_id`・`account_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `owner`・`staff`・`collaborator` |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`expired` |
+| `state` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`expired`・`removed`（ショップが外したスタッフ） |
 | `partner_id` | `uuid` | NULL | — | 協力者の所属元 |
 | `collaborator_pii_allowed` | `boolean` | NOT NULL | `false` | 協力者に `customers_pii_read`・`customers_export` を明示に与えたか（DT-PERM-001 の行 7） |
 | `expires_at` | `timestamptz` | NULL | — | 協力者は 180 日 |
 | `last_used_at` | `timestamptz` | NULL | — | 協力者は 90 日の未使用で外す |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | |
+| `removed_at` | `timestamptz` | NULL | — | ショップが外した時刻。`removed` の時だけ。これより前に送った招待では戻れない |
 | `membership_version` | `bigint` | NOT NULL | `1` | P4 の事象の番号（`account_shops.source_version`） |
 
 - キー：PK `(shop_id, account_id)`。UK `(shop_id) WHERE kind = 'owner'`（所有者は 1 人）。
-- 索引：`(shop_id, kind, state)` — スタッフの数の上限（協力者を数えない）。`(shop_id, expires_at) WHERE kind = 'collaborator'` — 期限の掃除。
+- 索引：`(shop_id, kind, state)` — スタッフの数の上限（協力者と `removed` を数えない）。`(shop_id, expires_at) WHERE kind = 'collaborator'` — 期限の掃除。
 - CHECK：`kind IN (…)`、`kind <> 'collaborator' OR (partner_id IS NOT NULL AND expires_at IS NOT NULL)`、`kind = 'collaborator' OR NOT collaborator_pii_allowed`。
 - トリガー：スタッフの数（`kind = 'staff'`）を `plan_limits_replica.staff_limit` で絞る。変更は outbox の `staff/membership_changed`（P4）と `audit_events` を同じトランザクションで書く。
-- RLS：テナントの表。保持：外した行は消す（履歴は監査ログ）。S1 の量：約 20 万行。
+- RLS：テナントの表。保持：外した協力者の行は消す（履歴は監査ログ）。外したスタッフの行は、`removed` で残す（[merchant-admin-and-staff.md](../merchant-admin-and-staff.md) の 4.3 節）。S1 の量：約 20 万行。
 
 ### 2.4 `staff_invitations`
 
@@ -174,6 +175,7 @@ erDiagram
 | `role_ids` | `uuid[]` | NOT NULL | — | 受けたときに付ける役割 |
 | `token_hash` | `bytea` | NOT NULL | — | リンクの乱数の SHA-256 |
 | `invited_by` | `uuid` | NOT NULL | — | |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '72 hours'` | |
 | `accepted_at`・`revoked_at` | `timestamptz` | NULL | — | |
 | `accepted_account_id` | `uuid` | NULL | — | |

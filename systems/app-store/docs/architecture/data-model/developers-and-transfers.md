@@ -13,6 +13,7 @@ erDiagram
     developers ||--o{ identity_links : "突き合わせ"
     developers ||--o{ developer_members : "所属"
     portal_users ||--o{ developer_members : "役割"
+    developers ||--o{ developer_invitations : "招待"
     agreement_versions ||--o{ agreement_acceptances : "同意"
     developers ||--o{ agreement_acceptances : "同意"
     developers ||--o{ developer_restrictions : "制限"
@@ -42,6 +43,12 @@ erDiagram
         uuid developer_id PK, FK
         uuid user_id PK, FK
         text role
+    }
+    developer_invitations {
+        uuid invitation_id PK
+        uuid developer_id FK
+        bytea token_hash
+        timestamptz expires_at
     }
     portal_users {
         uuid user_id PK
@@ -182,7 +189,7 @@ erDiagram
 | `role` | `text` | 不可 | `owner`・`admin`・`developer`・`finance`・`support` |
 | `app_scope` | `uuid[]` | 可 | NULL は全部のアプリ |
 | `last_used_at` | `timestamptz` | 可 |  |
-| `removed_at` | `timestamptz` | 可 |  |
+| `removed_at` | `timestamptz` | 可 | これより前に作った招待では戻れない |
 
 - 部分一意：`(developer_id) WHERE role='owner' AND removed_at IS NULL`。`owner` は 1 人。
 - 1 組織 500 人まで（トリガー）。
@@ -337,6 +344,28 @@ erDiagram
 
 - 有効な権利を持つ人の行だけを作る。`account_id` を置かない。
 - RLS：`developer_id` が一致し、`expires_at` の前の行だけ。前の持ち主には見せない。
+
+### 2.14 `developer_invitations`
+
+組織への招待（[developer-accounts.md](../developer-accounts.md) の 10 節）。リンクは 7 日、1 回だけ。2026-12-24 に足した。
+
+- 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
+- 量：約 2 万行/年（想定）。保持：受けた・取り消した・切れた日から 90 日（想定）。
+
+| 列 | 型 | NULL | 説明 |
+| --- | --- | --- | --- |
+| `invitation_id` | `uuid` | 不可 | 主キー |
+| `developer_id` | `uuid` | 不可 | 外部キー |
+| `email_enc` | `bytea` | 不可 | 招待先。`vault` の鍵で暗号化 |
+| `email_hash` | `bytea` | 不可 | HMAC。受ける人の `portal_users.email_hash` と比べる |
+| `role` | `text` | 不可 | `admin`・`developer`・`finance`・`support`。`owner` は招待で作らない |
+| `app_scope` | `uuid[]` | 可 | NULL は全部のアプリ |
+| `token_hash` | `bytea` | 不可 | SHA-256。一意 |
+| `invited_by` | `uuid` | 不可 | `portal_users` |
+| `expires_at` | `timestamptz` | 不可 | 作成から 7 日 |
+| `accepted_at`、`revoked_at` | `timestamptz` | 可 |  |
+
+- 受ける時は、有効な行を 1 つの `UPDATE` で取り、同じトランザクションで `developer_members` を書く。
 
 ## 3. 決めたこと
 

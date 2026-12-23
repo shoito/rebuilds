@@ -12,7 +12,7 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [developers-and-transfers.md](data-model/developers-and-transfers.md) | 開発者、確認、役割、契約、制限、持ち主の期間、譲渡 | 13 |
+| [developers-and-transfers.md](data-model/developers-and-transfers.md) | 開発者、確認、役割、招待、契約、制限、持ち主の期間、譲渡 | 14 |
 | [apps-and-submissions.md](data-model/apps-and-submissions.md) | アプリ、ビルド、掲載情報、提出、公開、売る物 | 13 |
 | [analysis.md](data-model/analysis.md) | 検査、所見、似たアプリ、見直し | 8 |
 | [review.md](data-model/review.md) | 決定と署名、指針、例、二重の審査、異議 | 11 |
@@ -30,7 +30,7 @@
 | [search-and-ratings.md](data-model/search-and-ratings.md) | 検索、ランキング、評価、不正の対策 | 18 |
 | [security-and-operations.md](data-model/security-and-operations.md) | 監査、権限、照合、保全、outbox。クラスタの外の置き場所 | 8 |
 
-合計：Aurora の物理の表は 190（`catalog` 104、`commerce` 51、`ledger` 35）。3 つのクラスタに同じ形で置く 4 表は、それぞれに数えた。ほかに `signing-prod` 2、`security` 2、届いた数の置き場 1。
+合計：Aurora の物理の表は 191（`catalog` 105、`commerce` 51、`ledger` 35）。3 つのクラスタに同じ形で置く 4 表は、それぞれに数えた。ほかに `signing-prod` 2、`security` 2、届いた数の置き場 1。
 
 ## 2. 置き場所
 
@@ -74,6 +74,7 @@
 | `portal_recovery_requests` | `developer-portal` | vault | 約 3,000 行/年（想定） | 18 か月 | [sign-in](data-model/sign-in.md) |
 | `portal_challenges` | `developer-portal` | secret | 約 3 万行/日（想定） | 24 時間 | [sign-in](data-model/sign-in.md) |
 | `developer_members` | `developer-portal` | vault | 約 15 万行 | 外れてから 18 か月 | [developers-and-transfers](data-model/developers-and-transfers.md) |
+| `developer_invitations` | `developer-portal` | vault | 約 2 万行/年（想定） | 終わってから 90 日（想定） | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `agreement_versions` | `developer-portal` | public | 年に数行 | 消さない | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `agreement_acceptances` | `developer-portal` | vault | 約 5 万行/年 | 契約の終わりから `legal.retention` | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `developer_restrictions` | `developer-portal` | submission | 年に数百行 | 消さない（決定の記録） | [developers-and-transfers](data-model/developers-and-transfers.md) |

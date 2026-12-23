@@ -256,7 +256,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `event_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `account_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | `new_device`・`step_up`・`stream_key_viewed`・`takeover_suspected`・`password_changed`・`mfa_changed`・`recovery` |
+| `kind` | `text` | NOT NULL | — | `new_device`・`step_up`・`stream_key_viewed`・`takeover_suspected`・`password_changed`・`email_changed`・`mfa_changed`・`recovery`・`deletion_requested`・`deletion_due` |
 | `asn` | `integer` | NULL | — | |
 | `at` | `timestamptz` | NOT NULL | `now()` | |
 

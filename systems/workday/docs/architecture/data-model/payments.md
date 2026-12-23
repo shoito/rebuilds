@@ -285,7 +285,8 @@ erDiagram
 | `file_sha256` | `bytea` | NOT NULL | — | 承認が結び付くハッシュ |
 | `s3_key` | `text` | NOT NULL | — | `bank-files/{tenant}/{file_id}`（`<brand>-bank-files` の鍵） |
 | `generation` | `int` | NOT NULL | `1` | 作り直しの回数（同じ指示からは同じバイト列。違えば SEV2） |
-| `state` | `text` | NOT NULL | `'generated'` | `generated`・`approved`・`downloaded`（取り出しの URL を出す前に書く。銀行に渡した印ではない）・`superseded` |
+| `state` | `text` | NOT NULL | `'generated'` | `generated`・`approved`・`downloaded`（取り出しの URL を出す前に書く。銀行に渡した印ではない）・`superseded`（1 人を外して、次のファイルに替えた。[payments-and-accounting.md](../payments-and-accounting.md) の 3.5 節） |
+| `url_seq` | `int` | NOT NULL | `0` | 取り出しの URL の番号。新しい URL を出す時、`superseded` にする時、実行を取り消す時に 1 つ進める。違う番号の URL では渡さない |
 | `approved_case_id` | `uuid` | NULL | — | `payroll_payment_release` の案件 |
 | `approved_sha256` | `bytea` | NULL | — | 承認のときのハッシュ（取り出しで `file_sha256` と比べる） |
 | `dr_regenerated_sha256` | `bytea` | NULL | — | 大阪での作り直しの確認のハッシュ（毎日。[ADR-0055](../../decisions/0055-disaster-recovery-and-payday-continuity.md)） |

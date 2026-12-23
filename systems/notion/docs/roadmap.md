@@ -179,7 +179,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `backups-and-restore-drill` | AWS Backup、Vault Lock、1 つのワークスペースだけを戻す手順（[infrastructure.md](architecture/infrastructure.md) の 8 節） |
 | `db-maintenance` | VACUUM と周回の監視、`pg_stat_statements`、runbook の `db-maintenance.md`（[capacity.md](architecture/capacity.md) の 3.1 節） |
 | `data-deletion-worker` | 削除の 3 段と物理削除、運用者による復元、runbook の `data-deletion.md`（[ADR-0022](decisions/0022-trash-history-and-deletion-retention.md)） |
-| `workspace-and-account-deletion` | ワークスペースの削除（30 日の猶予）、アカウントの削除と匿名化（[security.md](architecture/security.md) の 7 節） |
+| `workspace-and-account-deletion` | ワークスペースの削除（30 日の猶予）、止まっている間の入口（[permissions-and-sharing.md](architecture/permissions-and-sharing.md) の 4.5 節）、アカウントの削除と匿名化（[security.md](architecture/security.md) の 7 節） |
 | `abuse-reporting-and-takedown` | 通報、自動の検査、`publishing_suspended`、runbook の `abuse-takedown.md`（[security.md](architecture/security.md) の 8 節） |
 | `security-incident-runbook` | runbook の `security-incident.md` と、外部のペンテスト（[security.md](architecture/security.md) の 10 節） |
 | `analytics-daily-export` | S1 の分析：Aurora の日次のエクスポートと Athena（[ADR-0030](decisions/0030-cdc-data-lake.md) の S1） |

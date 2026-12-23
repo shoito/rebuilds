@@ -36,12 +36,12 @@ date: 2026-10-09
 - ドメインは `_<brand>-challenge.<ドメイン>` の TXT `<brand>-domain-verification=<token>` で確かめ、毎日確かめ直す。7 日見つからなければ `lapsed` にして知らせる。1 つのドメインは 1 つのチームだけが持つ。
 - SSO はチームに IdP を 1 つ。SAML 2.0（SP 起点だけ、署名した主張を必須）か OIDC（認可コード＋PKCE）。メンバーは IdP の主体の ID とチームの組で結ぶ。メールアドレスの一致だけで結ばない。
 - SSO を必須にできる。必須のとき、`team_admin` だけは登録したパスキーで入れる（break-glass。監査ログに残す）。
-- JIT は、確認したドメインのメールアドレスで、席に空きがあり、チームが許すときだけ。
+- JIT は、確認したドメインのメールアドレスで、席に空きがあり、チームが許すときだけ。管理者が退出させた人は、作り直さない（2026-12-24 に足した）。
 
 ### SCIM
 
 - SCIM 2.0 の `Users` と `Groups`。チームごとの Bearer のトークン（`<brand>_scim_`）。冪等にする。
-- 停止（`active=false`）は IdP の印としてメンバーに付け、管理者の停止とは別に持つ（2026-12-24 に足した。[accounts-and-teams.md](../architecture/accounts-and-teams.md) の 12 節）。どちらかが残る間は `suspended` のままにする。停止では、[ADR-0041](0041-accounts-auth-and-device-credentials.md) の取り消しを行う。チームの方針で端末の切り離しか、切り離しと消去を指示する（[ADR-0043](0043-admin-roles-device-wipe-and-member-access.md)）。`DELETE` は退出の手順を始め、データをすぐに消さない。
+- 停止（`active=false`）は IdP の印としてメンバーに付け、管理者の停止とは別に持つ（2026-12-24 に足した。[accounts-and-teams.md](../architecture/accounts-and-teams.md) の 12 節）。どちらかが残る間は `suspended` のままにする。退出した人も印を持ち続け、管理者の印がある人は、管理者の招待でだけ戻る（同）。停止では、[ADR-0041](0041-accounts-auth-and-device-credentials.md) の取り消しを行う。チームの方針で端末の切り離しか、切り離しと消去を指示する（[ADR-0043](0043-admin-roles-device-wipe-and-member-access.md)）。`DELETE` は退出の手順を始め、データをすぐに消さない。
 
 ### 個人とチーム
 

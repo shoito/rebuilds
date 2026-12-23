@@ -32,7 +32,7 @@ date: 2026-10-04
 - 状態：`active`、`locked`（乗っ取りの疑い）、`suspended`（T&S の措置）、`deactivated`（本人の停止）、`deleted`。鍵アカウントは状態ではなく `users.protected` の印。
 - `users.state` は、別々に持つ 4 つのもの（ロック、本人の停止、削除、凍結の措置）から求める生成列にする。Accounts は自分の時刻と outbox の出来事を、T&S は `moderation_actions` と `account_mod` を、それぞれ同じトランザクションで書く。
 - `visible()` は作者の状態を `PostState` から見るので、後始末の前でも隠れる。
-- 停止の猶予は 30 日（`policy.deactivation_grace_days`）。満了で `deleted` にし、削除の流れ（[security.md](../architecture/security.md) の 7.2 節）へ入れる。法的な保全のある対象は中身を消さない。ロックがある間は `deleted` にしない（2026-12-24 に足した。停止したのが、乗っ取った者かもしれない）。
+- 停止の猶予は 30 日（`policy.deactivation_grace_days`）。満了で `deleted` にし、削除の流れ（[security.md](../architecture/security.md) の 7.2 節）へ入れる。法的な保全のある対象は中身を消さない。ロックがある間は `deleted` にしない（2026-12-24 に足した。停止したのが、乗っ取った者かもしれない）。停止した時と満了の 3 日前に、本人へ知らせる（同）。
 - ハンドルは、変更の後 30 日、削除の後 90 日、他人に渡さない。古いハンドルの URL は転送しない。
 - 生年月日は暗号文で Accounts だけが持つ。区分の境（`policy.age.min`・`policy.age.adult`）は L5 の後に入れ、それまで登録の年齢の Story の spec を承認しない。
 - 2 を採らない理由：状態の判定が経路ごとに違う列を見ることになり、漏れの原因になる。生成列にすれば、判定が見る列は 1 つのままである。

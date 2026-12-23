@@ -117,6 +117,7 @@ SEV1 では、指揮者は手を動かさない。
    - 源泉所得税・社会保険料の差：遡及の扱いの決定表（DT-PAY-003）と年末調整での精算、届出の訂正の要否を、給与の担当と税理士・社労士が決める。
    - 明細：差の支払いの明細（遡及の行と期間を示す）を出す。確定した明細は書き換えない。
    - 仕訳：直す仕訳を足す（逆仕訳と調整。[ADR-0037](../decisions/0037-payroll-journal-export.md)）。出力したバッチは作り直さない。
+   - 振込ファイルを銀行に渡す前に、1 人の振込先の誤りか乗っ取りが分かった：その人だけを振込から外し、残りの人のファイルの承認を取り直す（[payments-and-accounting.md](../architecture/payments-and-accounting.md) の 3.5 節）。
    - 振込ファイルを銀行に渡した後、振込指定日の前に誤りが分かった：テナントが銀行と組戻しを相談する。実行はもう `released` なので、取り消せない（[payroll-engine.md](../architecture/payroll-engine.md) の 4.1 節）。組戻しが済んだ指示を `returned` にし、再支払いの指示か、振込以外の支払いで払い直す（[payments-and-accounting.md](../architecture/payments-and-accounting.md) の DT-PMT-005）。誤りの分は、上の不足・過払いと同じに扱う。
 
      > 2026-12-24 の注記：前は「取消（`payroll_cancel`）と作り直しを支える」としていた。[ADR-0004](../decisions/0004-payroll-engine.md) と 4.1 節は、`released` の実行の取消を認めていない。

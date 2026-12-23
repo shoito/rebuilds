@@ -162,7 +162,7 @@ erDiagram
 | `status` | `text` | NOT NULL | `active`・`removed` |
 | `invited_by` | `uuid` | NULL | |
 | `joined_at` | `timestamptz` | NOT NULL | |
-| `removed_at` | `timestamptz` | NULL | |
+| `removed_at` | `timestamptz` | NULL | これより前に作った招待では戻れない |
 
 - 有効な `owner` が 1 人以上いることを、遅延の制約のトリガーで守る。
 

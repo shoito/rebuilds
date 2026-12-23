@@ -58,6 +58,7 @@ erDiagram
         uuid tenant_id PK
         uuid account_id PK
         boolean is_enabled
+        text state
         timestamptz from_date
         timestamptz to_date
         integer epoch
@@ -164,6 +165,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | |
 | `is_enabled` | `boolean` | NOT NULL | `false` | |
+| `state` | `text` | NOT NULL | `'active'` | `active`・`suspended_pending_review`（錠で止めた。[accounts-and-security.md](../accounts-and-security.md) の 9.2 節）。`is_enabled` が真でも、`active` でなければ返さない |
 | `from_date`・`to_date` | `timestamptz` | NULL | — | 期間（アカウントの時間帯で入力） |
 | `subject` | `text` | NULL | — | C3 |
 | `text_body`・`html_body` | `text` | NULL | — | C3。HTML は浄化して保存（[ADR-0044](../../decisions/0044-safe-html-rendering.md)） |
@@ -172,7 +174,7 @@ erDiagram
 | `modseq` | `bigint` | NOT NULL | — | JMAP の `VacationResponse` の状態 |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(tenant_id, account_id)`。CHECK：`scope IN (…)`、`to_date IS NULL OR from_date IS NULL OR from_date < to_date`。
+- キー：PK `(tenant_id, account_id)`。CHECK：`scope IN (…)`、`state IN (…)`、`to_date IS NULL OR from_date IS NULL OR from_date < to_date`。
 - 期間の終わりは `timers`（`vacation_end`）。S1 の量：約 100 万行（行がないアカウントは無効）。
 
 ### 2.5 `vacation_replies`

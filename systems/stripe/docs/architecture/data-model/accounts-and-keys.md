@@ -257,7 +257,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `roles` | `text[]` | NOT NULL | — | `super_admin`・`admin`・`iam_admin`・`developer`・`analyst`・`dispute_analyst`・`refund_analyst`・`support_specialist`・`view_only`。複数は和 |
 | `invited_by_user_id` | `uuid` | NULL | — | 招待した人 |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | |
-| `deactivated_at` | `timestamptz` | NULL | — | 削除（行は監査のために残す） |
+| `deactivated_at` | `timestamptz` | NULL | — | 削除（行は監査のために残す）。これより前に作った招待では戻れない |
 
 - キー：PK `(account_id, user_id)`。FK `account_id` → `accounts(id)`、`user_id` → `auth.users(id)`。
 - 索引：`(user_id) WHERE deactivated_at IS NULL` — 利用者が入れるアカウントの一覧。RLS の前に要るので `SECURITY DEFINER` の `auth_list_member_accounts(user_id)` だけで引く。

@@ -46,6 +46,7 @@ erDiagram
     text region "S1 は東京"
     int logical_shard "0 から 479"
     text status "active など"
+    bigint status_version "状態の番号"
     text plan_id FK "plans"
   }
   operator_stops {
@@ -241,6 +242,8 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `region` | text | NO | `'ap-northeast-1'` | 所在のリージョン。S3 の段階で意味を持つ（[infrastructure.md](../infrastructure.md) の 11 節） |
 | `logical_shard` | int | NO | | ID から計算した値の控え。ルーターが計算と照合する |
 | `status` | text | NO | `'active'` | `active` / `suspended` / `pending_deletion` / `deleted`。残っている理由から求める値で、直接は書かない（下の「状態の求め方」） |
+| `status_version` | bigint | NO | `1` | `status` を求め直すたびに 1 上げる |
+| `status_copied_version` | bigint | NO | `1` | シャードへ写し終えた番号（下の「状態の写し」） |
 | `plan_id` | text | NO | `'free'` | `plans.id` |
 | `created_by_account_id` | uuid | NO | | 作った人 |
 | `created_at` | timestamptz | NO | `now()` | |
@@ -249,7 +252,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 - PK `(id)`。FK `plan_id` → `plans(id)`。UK `(slug) WHERE slug IS NOT NULL`。
 - CHECK：`logical_shard BETWEEN 0 AND 479`。`status IN (...)`。
-- 索引 `(slug)`：URL からワークスペースを引く。`(status, deletion_requested_at) WHERE status = 'pending_deletion'`：猶予の切れた削除を拾う。
+- 索引 `(slug)`：URL からワークスペースを引く。`(status, deletion_requested_at) WHERE status = 'pending_deletion'`：猶予の切れた削除を拾う。`(id) WHERE status_copied_version < status_version`：まだ写していない状態を拾う。
 
 **状態の求め方**（2026-12-24 の決定）：止める理由は別々に持つ。所有者の依頼は `deletion_requested_at`、運用者の停止は `operator_stops` の行である。
 
@@ -257,6 +260,16 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 - 依頼があれば `pending_deletion`、なくて運用者の停止があれば `suspended`、どちらもなければ `active` にする。
 - 終わらせるのは、自分の理由だけである。所有者が依頼を取り消しても、運用者の停止が残っていれば `suspended` に戻る。
 - 運用者の停止がある間は、`workspace_delete` のジョブを始めない。外す前に、残っている依頼を所有者に確かめる。
+
+**状態の写し**（2026-12-24 の決定）：要求は `global` を読まない。止まっているかは、シャードの `workspace_acl_versions` に置いた写しで見る（[permissions-and-sharing.md](../permissions-and-sharing.md) の 4.5 節）。
+
+1. `status` を求め直すトランザクションで、`status_version` を 1 上げる。
+2. 確定した後に、シャードへ `status` と `status_version` を書く。**手元の番号より大きい時だけ書く。** 同じトランザクションで `acl_version` を 1 上げ、`root_page_id` のない `acl.changed` を積む。
+3. `status_copied_version` をその番号にする。
+
+- 「止めた」「戻した」と答えるのは、2 が済んだ後である。途中で落ちた分は、Worker が 10 秒ごとに拾う。
+- 番号を比べないと、遅れて届いた前の答えが、後の答えを上書きする。止めた後に開いたり、戻した後に閉じたままになったりする。
+- S1 は同じクラスタなので 1 つのトランザクションでも書ける。それでも分けるのは、S2 で `global` を別のクラスタに移しても、手順を変えずに済むからである。
 
 ## operator_stops
 

@@ -260,6 +260,7 @@ sequenceDiagram
 - 組織の表は FORCE RLS で組織ごとに分ける。`identity_links` は、確認の担当の役割だけが読む。
 - 復旧は、いちばん弱い入口になる。メールだけで復旧できる道を作らない。確認をやり直し、72 時間の待ちを置く。手順は [accounts-and-sign-in.md](accounts-and-sign-in.md) の 9 節。
 - 招待のリンクは 7 日で切れ、1 回だけ使える。
+- **外した人は、外す前に送った招待では戻れない。** 招待は、1 人に 2 通出ていることがある。`developer_members` の行を書く文の条件で、`removed_at` と招待を作った時刻を比べ、外したほうが後なら受け付けない。先に見るだけだと、見た後に外された人が戻る（2026-12-24 に足した。使い捨てのモデルで確かめた）。
 - 問い合わせの窓口の人は、役割も口座も変えられない。
 
 ## 11. テスト
@@ -272,6 +273,7 @@ sequenceDiagram
   - PROP-DEV-004：どの時刻でも、アプリの持ち主はちょうど 1 人である。
   - PROP-DEV-005：お金が入る勘定は、元の注文の時刻の持ち主だけで決まる。
   - PROP-DEV-006：前の持ち主への A6 で、譲ったアプリは止まらない。
+  - PROP-DEV-007：招待（1 人に 2 通を含む）と外すことをどの順で混ぜても、外した人は、その後に送った招待を受けるまで、組織に戻らない。
 - 障害の注入：譲渡の有効の時刻をまたいで、outbox を止める・二重に送る・順を入れ替える。
 
 ## 12. Story の候補
@@ -279,7 +281,7 @@ sequenceDiagram
 | Epic | Story | 受け入れの要点 |
 | --- | --- | --- |
 | E2 | `developer-enrolment-and-identity` | 個人・法人・国外の法人の 3 つの道、DT-DEV-001 |
-| E2 | `organisation-roles` | DT-DEV-002、重い操作、監査ログ |
+| E2 | `organisation-roles` | DT-DEV-002、重い操作、招待（PROP-DEV-007）、監査ログ |
 | E2 | `agreement-versions` | 期日の後も配信が続く |
 | E2 | `app-transfer` | DT-DEV-004、7.3 の例 |
 | E2 | `developer-restrictions-and-appeal` | DT-DEV-003、外したときに別の停止が残る |
@@ -314,7 +316,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 
 **quality.md**
 
-- 単体と表駆動の欄に、DT-DEV-001〜004 と PROP-DEV-001〜006 を足す。
+- 単体と表駆動の欄に、DT-DEV-001〜004 と PROP-DEV-001〜007 を足す。
 - E2 の合否の基準に「7.3 の例の全行が、`ledger` の合成の締めと一致する」を足す。
 - E2 の法務の欄に L9 を足す。
 
@@ -331,6 +333,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | `developer_verifications` | `developer_id`、状態、提供者、提供者の番号、確かめた日時、次の期日 |
 | `identity_links` | ハッシュの種類、ハッシュ、`developer_id`（確認の担当だけが読む） |
 | `developer_members` | `developer_id`、`user_id`、役割、アプリの範囲、最後に使った日時 |
+| `developer_invitations` | `developer_id`、招待先、役割、アプリの範囲、トークンのハッシュ、期限（2026-12-24 に足した） |
 | `agreement_versions`・`agreement_acceptances` | 種類、バージョン、本文のハッシュ、期日／同意した人、日時 |
 | `developer_restrictions` | 段、理由、根拠、決めた人の一覧、始まりと終わり |
 | `app_ownership_periods` | `app_id`、`developer_id`、`valid_from`、`valid_to`（排他の制約。`commerce`・`ledger` に写し） |

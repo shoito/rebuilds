@@ -635,7 +635,7 @@ erDiagram
 | D-23 | change log の `flags_changed` のビット（bit0 `seen`、bit1 キーワード、bit2 `imap_deleted`、bit3 スヌーズ、bit4 ミュート、bit5 `preserved`） | `preserved` の印の置き場所を決める |
 | D-24 | 分割する表と期間（3.9 節） | 大きな表の保持を `DROP` で行う |
 | D-25 | `preserved_messages` の列の名前を `messages` に合わせた（`prefix_headers`、`size_logical`）。`thread_id`・`header_summary`・`view_edits`・`part_tree` を足した | eDiscovery の要約と書き出しの編集の表 |
-| D-26 | `filters`・`forward_targets`・`send_as_identities`・`recovery_methods`・`credentials`・`oauth_grants` の状態に `suspended_pending_review` を足した | ADR-0057 の `locked` の段 3 の置き場所 |
+| D-26 | `filters`・`forward_targets`・`vacation`・`send_as_identities`・`recovery_methods`・`credentials`・`oauth_grants` の状態に `suspended_pending_review` を足した | ADR-0057 の `locked` の段 3 の置き場所 |
 | D-27 | X4 の発見の索引の一覧（3.4 節） | アカウントを全部回さずに期限の行を見つける。行の中身はアカウントの文脈で読む |
 | D-28 | 検索のセグメントの鍵を、アカウントの索引の鍵から `segment_id` ごとに HKDF で導く。ビットマップも同じ | 四半期に 1 つの鍵で多くのセグメントを塊の番号の nonce で暗号化すると、nonce が重なる |
 | D-29 | パックの末尾 64 バイトの形、スプールのオブジェクトの頭の形と、8 MiB を超えるときのマルチパートの部分の順（[stores.md](data-model/stores.md) の 2.3・3.1 節） | 領域の文書は中身だけを決めていた。マルチパートは最後を除く部分が 5 MiB 以上を要る |

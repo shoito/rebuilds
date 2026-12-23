@@ -15,7 +15,7 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 | `sess:{token_sha256}` | セッションの要約（アカウント、テナント、期限、`step_up_at`） | アイドルの期限 | `packages/auth`。作り方と消し方は [integrations-and-bulk.md](../integrations-and-bulk.md) の 7.3 節 | DB（`auth_sessions`）から引く |
 | `at:{token_sha256}` | API のアクセストークン（`<brand>_at_`）の中身（テナント、API の利用者、連携用の利用者） | 15 分 | 認可の端点が書く。api が読む | 連携が取り直す |
 | `rl:{tenant}:{bucket}:{epoch_window}` | レート制限の計数（テナント、API の利用者、打刻の 1 テナント 200 件/秒） | 窓の長さ | api | 一時的に制限が緩む |
-| `dl:{token_sha256}` | 1 回限りの取り出しの URL（テナント、S3 のキー、操作者、目的） | 15 分。`GETDEL` で 1 回だけ | 振込ファイル・レポート・明細の取り出し | 取り出しを出し直す |
+| `dl:{token_sha256}` | 1 回限りの取り出しの URL（テナント、S3 のキー、操作者、目的。振込ファイルは `bank_files.url_seq` の番号も持ち、渡す前に行と比べる） | 15 分。`GETDEL` で 1 回だけ | 振込ファイル・レポート・明細の取り出し | 取り出しを出し直す |
 | `rpt:diff:{tenant}:{worker}:{source}:{column}` | 直近 24 時間の集計の実行ごとの対象の集合（雇用の ID をテナントの HMAC にした値の集合）。差分の攻撃の検知（DT-RPT-002 の #6） | 24 時間 | report-service | 検知が 24 時間弱くなる（監視に出す） |
 
 - 権限の表のキャッシュはバージョンがキーに入るので、無効化の操作は要らない（バージョンを上げれば古いキーは使われない）。

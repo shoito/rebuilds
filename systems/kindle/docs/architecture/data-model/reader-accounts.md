@@ -71,7 +71,7 @@ erDiagram
 | `reader_id` | `uuid` | 不可 | 主キー |
 | `email_enc` | `bytea` | 可 | 列の暗号。退会で消す |
 | `email_hash` | `bytea` | 可 | HMAC。一意 |
-| `previous_email_enc`、`previous_email_until` | `bytea`、`timestamptz` | 可 | 変えてから 30 日 |
+| `previous_emails_enc` | `bytea` | 可 | 30 日の中に変えた前のアドレスの一覧（アドレス、使い始めと終わりの日時）。まとめて列の暗号にかける |
 | `state` | `text` | 不可 | `active`・`closed` |
 | `created_at`、`closed_at` | `timestamptz` | `closed_at` は可 | — |
 

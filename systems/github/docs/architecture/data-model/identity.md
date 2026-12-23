@@ -421,7 +421,7 @@ Organization への招待。受諾で `org_memberships` を作る。出典：同
 | `role` | text | NO | `'member'` | |
 | `team_ids` | bigint[] | NO | `'{}'` | 受諾で入るチーム |
 | `inviter_id` | bigint | NO | | |
-| `expires_at` | timestamptz | NO | | 7 日 |
+| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、今の時刻にする |
 | `accepted_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 

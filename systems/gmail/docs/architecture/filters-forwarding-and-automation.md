@@ -209,7 +209,7 @@ JMAP の `VacationResponse`（RFC 8621 の 8 節）で設定する（`isEnabled`
 
 | # | 条件 |
 | --- | --- |
-| 1 | 不在の返信が有効で、今が `fromDate`〜`toDate` の中 |
+| 1 | 不在の返信が有効で、錠で止められておらず（`state` が `active`）、今が `fromDate`〜`toDate` の中 |
 | 2 | 最後の判定が `inbox`・`inbox_warn`（迷惑メールに返さない） |
 | 3 | 封筒の送り手（`Return-Path`）が空でない。`MAILER-DAEMON`・`postmaster`・`*-request`・`owner-*`・`noreply`・`no-reply` で始まらない |
 | 4 | `Auto-Submitted` がないか `no` |
@@ -321,7 +321,7 @@ stateDiagram-v2
 | メールボックスのシャード `filters` | `filter_id`、`position`、`query_text`（C3：利用者が書いた条件）、`ir`（Protobuf）、`analyzer_version`、`actions`（Protobuf）、`created_at`、`state`（`active`・`suspended_pending_review`） | 主キー `(tenant_id, account_id, filter_id)` | 4 |
 | `forward_targets` | `target_id`、`address`（C3）、`state`（`pending`・`verified`・`disabled`・`expired`・`removed`・`suspended_pending_review`）、`token_hash`、`code_hash`、`verify_sent_count`、`verified_at`、`fail_count`、`first_fail_at`、`disabled_reason` | 主キー `(tenant_id, account_id, target_id)` | 5.1 |
 | `account_settings` に足す列 | `forward_all_target_id`、`forward_keep`（`keep`・`read`・`archive`・`trash`）、`forward_notice_until` | — | 5.2 |
-| `vacation` | `is_enabled`、`from_date`、`to_date`、`subject`、`text_body`、`html_body`、`scope`（`all`・`contacts`・`org`）、`epoch`（覚えを消すため） | 主キー `(tenant_id, account_id)` | 6.1 |
+| `vacation` | `is_enabled`、`state`（`active`・`suspended_pending_review`）、`from_date`、`to_date`、`subject`、`text_body`、`html_body`、`scope`（`all`・`contacts`・`org`）、`epoch`（覚えを消すため） | 主キー `(tenant_id, account_id)` | 6.1 |
 | `vacation_replies` | `sender_hmac`、`epoch`、`last_sent_at` | 主キー `(tenant_id, account_id, sender_hmac)` | 6.2 |
 | `timers` | `timer_id`、`kind`、`due_at`、`ref_id`、`state`（`waiting`・`done`・`canceled`）、`leased_until` | 主キー `(tenant_id, account_id, timer_id)`。索引 `(due_at) WHERE state='waiting'` | 7.1 |
 | `submissions` の `state` | `pending`・`releasing`・`released`・`canceled`（表の本体は [client-sync-and-protocols.md](client-sync-and-protocols.md) の 12 節。関門の列は [outbound-smtp-and-reputation.md](outbound-smtp-and-reputation.md)） | — | 7.3 |

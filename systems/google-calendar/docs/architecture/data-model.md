@@ -11,7 +11,7 @@
 | ファイル | 内容 | 表の数 | ER 図 |
 | --- | --- | --- | --- |
 | この文書 | 規約、全体の ER 図、表の索引、RLS の外の表と DB のロール、横断の不変条件、決めたこと | — | 1 |
-| [data-model/tenants-accounts-and-orgs.md](data-model/tenants-accounts-and-orgs.md) | テナント、アカウント（`auth`）、利用者、利用者の設定、グループ、ディレクトリ、ドメイン、SSO、SCIM、組織の設定、管理の役割、閲覧の許可、テナントの移り、S2 のディレクトリ | 22 | 2 |
+| [data-model/tenants-accounts-and-orgs.md](data-model/tenants-accounts-and-orgs.md) | テナント、アカウント（`auth`）、利用者、利用者の設定、グループ、ディレクトリ、ドメイン、SSO、SCIM、組織の設定、管理の役割、閲覧の許可、削除した人、組織への招待、テナントの移り、S2 のディレクトリ | 24 | 2 |
 | [data-model/calendars-and-acl.md](data-model/calendars-and-acl.md) | カレンダー、ACL、組織の共有の方針、カレンダーの一覧の項目 | 4 | 1 |
 | [data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) | 予定オブジェクト（マスター）、上書き、参加者、展開の索引。時刻の列と iCalendar の往復 | 4 | 1（＋概念図 1） |
 | [data-model/time-zones.md](data-model/time-zones.md) | ゾーンの使用の記録、tzdb の再計算の記録、`packages/tzdata`・`packages/holidays-jp` の形 | 2 | 1 |
@@ -25,7 +25,7 @@
 | [data-model/security-and-audit.md](data-model/security-and-audit.md) | テナントの監査、プラットフォームの監査、保持の表、法的な保全、全体の状態、照合の結果 | 7 | 1 |
 | [data-model/stores.md](data-model/stores.md) | Valkey、S3、SNS・SQS とメッセージ、Webhook、CalDAV のリソースと ETag、同期のトークン、Web Push、iTIP のメッセージ、IndexedDB、AppConfig、データのパッケージ | — | 1 |
 
-合計 99 表（`auth` の 6 表、`ops` の 26 表、S2 のディレクトリの 2 表を含む）。ER 図は全体図 1 つと、領域ごとの図 15 個の計 16 個。ほかに、繰り返しの予定が行になるまでの概念図 1 つ（[data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) の 1 節）。
+合計 101 表（`auth` の 6 表、`ops` の 26 表、S2 のディレクトリの 2 表を含む）。ER 図は全体図 1 つと、領域ごとの図 15 個の計 16 個。ほかに、繰り返しの予定が行になるまでの概念図 1 つ（[data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) の 1 節）。
 
 ## 2. 規約
 
@@ -358,6 +358,8 @@ erDiagram
 | `org_settings` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 10 節 |
 | `admin_role_assignments` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 13 節 |
 | `admin_access_grants` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 14 節、ADR-0037 |
+| `removed_users` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 15 節 |
+| `org_invitations` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 8.2 節 |
 | `tenant_moves` | 内（行き先の組織） | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 7 節 |
 | `moved_event_objects` | 外（`ops`） | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 7.1 節 |
 | `tenant_directory`・`account_directory` | 外（S2 のディレクトリ） | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | [infrastructure.md](infrastructure.md) の 11.1 節 |
@@ -413,7 +415,7 @@ erDiagram
 | `legal_hold_rows` | 内 | [security-and-audit](data-model/security-and-audit.md) | ADR-0042 |
 | `platform_audit_events`・`retention_policies`・`legal_holds`・`platform_state`・`reconciliation_findings` | 外（`ops`） | [security-and-audit](data-model/security-and-audit.md) | [security.md](security.md) の 6・9 節、[infrastructure.md](infrastructure.md) の 6.3 節、[observability.md](observability.md) の 4 節 |
 
-- `auth` の 6 表、`ops` の 26 表、S2 の 2 表を含めて 99 表。
+- `auth` の 6 表、`ops` の 26 表、S2 の 2 表を含めて 101 表。
 - 展開の索引の形の変更の間だけ、影の表 `occurrences_v<N>` と列 `event_objects.indexed_through_v<N>` を足す（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。数に含めない。
 
 ## 5. RLS の外の表と DB のロール
