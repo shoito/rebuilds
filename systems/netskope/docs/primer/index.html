@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">社員の通信を全部調べる仕組みが落ちたら、通すか止めるか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP の見出しと TLS の証明書の基本、SQL の RLS の考え方</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">転送のプロキシ、TLS の復号と会社の CA、復号しない規則、SWG・CASB・DLP、PoP と通り道、データプレーンと制御の面、ポリシーのバンドル、障害の時に通すか止めるかの決定表、テナントの隔離、ログの伏せ方、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -76,7 +77,7 @@
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
         <div class="bad"><span class="label">壊れる場面</span><p>制御の面の障害や、検査のエンジン 1 つの時間切れで、数万人の社員のインターネットと SaaS が一斉に止まる。慌てて部品ごとに「通す」分岐を足すと、どこで検査が飛ぶのか誰も説明できなくなる。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>PoP は最後に受け取った署名つきのバンドルで判定を続け、制御の面に問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、通したものは理由のコードつきで記録する。</p><p><a href="#fail-table">仕組みを読む →</a></p></div>
+        <div class="good"><span class="label">この設計では</span><p>PoP は最後に受け取った署名つきのバンドルで判定を続け、制御の面に問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、調べずに通すものは、先に理由のコードつきで記録する。</p><p><a href="#fail-table">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -91,7 +92,7 @@
     <div class="cards summary-points">
       <div class="card"><p class="point-n">1</p><h3>会社の CA で復号し、復号しないものは先に決める</h3><p>PoP は、送り先の名前の証明書をテナントの CA で作って端末に見せ、TLS を 2 本に分けて中身を調べます。端末がそれを信じるのは、テナントの CA を信頼の一覧に入れたときだけです。銀行・医療や証明書を固定したアプリは、復号する前（ClientHello の段）に「復号しない」と決めます。</p><p><a href="#tls">詳しく →</a></p></div>
       <div class="card"><p class="point-n">2</p><h3>判定は PoP のメモリの中だけで行う</h3><p>テナントのポリシーは、制御の面で署名つきのバンドルに翻訳して PoP に配ります。PoP は通信の 1 件ごとに制御の面へ問い合わせず、見出しの段の判定を p99 200µs で行います。制御の面が止まっても、最後のバンドルで執行を続けます。</p><p><a href="#planes">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>障害の時は、決定表が通すか止めるかを決める</h3><p>止まった部品とトラフィックの種類の組ごとに、通すか止めるかを表の行で決め、顧客は 3 つの型（availability_first・balanced・security_first）から選びます。判断は failure-mode の crate の 1 つの関数だけが持ち、通したものは inspection_skipped として記録します。</p><p><a href="#fail-table">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>障害の時は、決定表が通すか止めるかを決める</h3><p>止まった部品とトラフィックの種類の組ごとに、通すか止めるかを表の行で決め、顧客は 3 つの型（availability_first・balanced・security_first）から選びます。判断は failure-mode の crate の 1 つの関数だけが持ち、調べずに通すものは、先に inspection_skipped として記録します。</p><p><a href="#fail-table">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：障害の時に通すか止めるかを、部品 × トラフィックの種類の決定表と 3 つの型で前もって決め、制御の面の障害では執行を変えない。検査の仕組みが止まったとき、全社のインターネットが止まるか検査なしで通るかを、製品の作りや設定の偶然でなく、顧客に説明できる表で決めるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>）</p></div>
     <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
@@ -260,7 +261,7 @@
     <ul>
       <li data-frag><strong>データプレーンは制御の面に問い合わせません。</strong>通信の 1 件ごとの判定は、PoP のメモリにあるバンドルだけで行います。見出しの段の判定は p99 200µs です。</li>
       <li data-frag>制御の面が止まっても、PoP は最後に受け取ったバンドル・証明書・ID の対応で執行を続けます。古さに期限は設けず、15 分で Ops に知らせます。</li>
-      <li data-frag>ログの送り出しが止まっても、PoP の <code>log-spool</code> が手元に 24 時間ためます。ログの障害で通信を止めません。</li>
+      <li data-frag>ログの送り出しが止まっても、PoP の <code>log-spool</code> が手元に 24 時間ためます。ログの障害で、検査した通信を止めません。検査せずに通す通信だけは、先に記録を書けなければ止めます。</li>
     </ul>
     <div class="quiz" data-answer="2">
       <p class="q">AWS 東京の制御の面が 2 時間止まりました（大阪での再開の RTO は 4 時間）。その間、社員の通信はどうなるか。</p>
@@ -372,24 +373,25 @@
 
   <section class="s" id="fail-table">
     <h2>決定表の読み方：HSM が止まった朝の例</h2>
-    <p>通すか止めるかは、<code>failure-mode</code> の crate の 1 つの関数 <code>decide_on_failure</code> だけが決めます。部品のコードは「止まった」と報告するだけで、自分で通す・止めるの分岐を書きません。表は DT-FAIL-001 で、全 21 行のうち主な行は次のとおりです。</p>
+    <p>通すか止めるかは、<code>failure-mode</code> の crate の 1 つの関数 <code>decide_on_failure</code> だけが決めます。部品のコードは「止まった」と報告するだけで、自分で通す・止めるの分岐を書きません。表は DT-FAIL-001 で、全 22 行のうち主な行は次のとおりです。</p>
     <table>
       <tr><th style="white-space:nowrap">行</th><th>止まった部品 × 種類</th><th><code>balanced</code></th><th><code>availability_first</code></th><th><code>security_first</code></th></tr>
       <tr><td style="white-space:nowrap">F01</td><td>どの PoP にも届かない（クライアント）</td><td>直接に通す</td><td>直接に通す</td><td>例外の一覧だけ通す</td></tr>
-      <tr><td style="white-space:nowrap">F03</td><td>葉を作れない × 本文の検査が要る規則</td><td>止める</td><td>復号せず通す</td><td>止める</td></tr>
-      <tr><td style="white-space:nowrap">F04</td><td>葉を作れない × 本文の検査が要らない規則</td><td>復号せず通す</td><td>復号せず通す</td><td>止める</td></tr>
+      <tr><td style="white-space:nowrap">F03</td><td>葉を作れない × 本文の検査が要る規則に当たりうる</td><td>止める</td><td>復号せず通す</td><td>止める</td></tr>
+      <tr><td style="white-space:nowrap">F04</td><td>葉を作れない × 本文の検査が要る規則に当たりえない</td><td>復号せず通す</td><td>復号せず通す</td><td>止める</td></tr>
       <tr><td style="white-space:nowrap">F05</td><td>マルウェアの検査 × 実行形式・マクロつき</td><td>止める</td><td>通して後で調べる</td><td>止める</td></tr>
       <tr><td style="white-space:nowrap">F07</td><td>DLP の検査 × 承認していない送り先</td><td>止める</td><td>通して後で調べる</td><td>止める</td></tr>
       <tr><td style="white-space:nowrap">F08</td><td>DLP の検査 × 会社のインスタンス</td><td>通して後で調べる</td><td>通して後で調べる</td><td>止める</td></tr>
       <tr><td style="white-space:nowrap">F12</td><td>制御の面に届かない</td><td colspan="3">最後の正しいバンドルで判定（上書きできない）</td></tr>
+      <tr><td style="white-space:nowrap">F22</td><td>検査せずに通す記録を書けない</td><td colspan="3">止める（上書きできない）</td></tr>
     </table>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決定表の例。入力は、部品が葉の証明書（HSM が止まった）、種類が本文の検査が要る規則、型が balanced、上書きはなし。decide_on_failure は F03 の行で止めると答える。同じ障害で本文の検査が要らない規則なら F04 で、復号せずに通す。通したものは inspection_skipped と理由のコード leaf_cert.circuit_open を記録する">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決定表の例。入力は、部品が葉の証明書（HSM が止まった）、種類が本文の検査が要る規則に当たりうる接続、型が balanced、上書きはなし。decide_on_failure は F03 の行で止めると答える。同じ障害でも当たりえない接続なら F04 で、復号せずに通す。通すものは、先に inspection_skipped と理由のコード leaf_cert.circuit_open を記録する">
         <g data-step="1">
           <rect x="20" y="20" width="300" height="44" rx="6" class="v-box"/>
           <text x="170" y="47" class="v-mid">部品：葉の証明書（HSM）</text>
           <rect x="20" y="74" width="300" height="44" rx="6" class="v-box"/>
-          <text x="170" y="101" class="v-mid">種類：本文の検査が要る規則</text>
+          <text x="170" y="101" class="v-mid">種類：本文の検査に当たりうる</text>
           <rect x="20" y="128" width="300" height="44" rx="6" class="v-box"/>
           <text x="170" y="155" class="v-mid">型：balanced（既定）</text>
           <rect x="20" y="182" width="300" height="44" rx="6" class="v-box v-muted"/>
@@ -405,29 +407,30 @@
         <g data-step="2">
           <rect x="590" y="40" width="190" height="56" rx="6" class="v-box v-ng"/>
           <text x="685" y="64" class="v-mid">F03：止める</text>
-          <text x="685" y="84" class="v-mid v-small">DLP の規則のアップロード</text>
+          <text x="685" y="84" class="v-mid v-small">DLP の規則に当たりうる</text>
           <line x1="552" y1="108" x2="586" y2="76" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
         </g>
         <g data-step="3">
           <rect x="590" y="130" width="190" height="56" rx="6" class="v-box v-warn"/>
           <text x="685" y="154" class="v-mid">F04：復号せず通す</text>
-          <text x="685" y="174" class="v-mid v-small">検査が要らない規則のとき</text>
+          <text x="685" y="174" class="v-mid v-small">当たりえない接続のとき</text>
           <line x1="552" y1="128" x2="586" y2="154" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
         </g>
         <g data-step="4">
           <rect x="350" y="230" width="430" height="56" rx="6" class="v-box v-ok"/>
-          <text x="565" y="254" class="v-mid">通したものは inspection_skipped を記録</text>
+          <text x="565" y="254" class="v-mid">通す前に inspection_skipped を記録</text>
           <text x="565" y="274" class="v-mid v-small v-mono">leaf_cert.circuit_open</text>
           <line x1="685" y1="188" x2="685" y2="226" class="v-line" marker-end="url(#v-arrow)"/>
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>月曜の朝、東京の PoP の HSM が 2 台とも止まり、サーキットブレーカーが開いた。社員が、テナントで初めての名前の SaaS へ、DLP の規則に当たるアップロードをする。葉は 2 段目のキャッシュにない。型は <code>balanced</code>、上書きはない。</li>
-        <li>F03 の行に当たり、止める。本文を調べられないまま、承認していない送り先へのアップロードを通さない。利用者は止めた画面を見る。</li>
-        <li>同じ障害でも、本文の検査が要らない規則（ニュースのサイトの閲覧など）なら F04 で、復号せずに SNI の段の判定で通す。判定が <code>block</code> なら止める（障害で判定の結果を変えない）。</li>
-        <li>F04 で通した取引は、<code>inspection_skipped</code> と理由のコード（<code>leaf_cert.circuit_open</code>）を記録し、テナントに見せる。黙って通す経路はない。</li>
+        <li>月曜の朝、東京の PoP の HSM が 2 台とも止まり、サーキットブレーカーが開いた。社員が、テナントで初めての名前の SaaS へつなぐ。この SaaS へのアップロードには、DLP の規則が当たりうる。葉は 2 段目のキャッシュにない。型は <code>balanced</code>、上書きはない。</li>
+        <li>F03 の行に当たり、接続の始まりに止める。何を送るかはまだ分からないので、「当たりうる」だけで選ぶ。本文を調べられないまま、承認していない送り先へのアップロードを通さない。葉がないので画面は出せず、端末のクライアントが知らせる。</li>
+        <li>同じ障害でも、本文の検査が要る規則に当たりえない接続（ニュースのサイトなど）なら F04 で、復号せずに SNI の段の判定で通す。判定が <code>block</code> なら止める（障害で判定の結果を変えない）。</li>
+        <li>F04 で通すときは、先に <code>inspection_skipped</code> と理由のコード（<code>leaf_cert.circuit_open</code>）を手元のディスクに記録し、それから通す。記録はテナントに見せる。書けなければ止める（F22）。黙って通す経路はない。</li>
       </ol>
     </figure>
+    <p>全部止める、全部通す、通した後で記録する、のそれぞれで何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
     <ul>
       <li data-frag>テナントは型を選び、上書きできる行だけを、事務所の中と外・会社の端末と個人の端末で上書きできます。上書きの値は表の「選べる結果」の中だけです。</li>
       <li data-frag>型の値と上書きは、ポリシーと同じくバージョンを持ち、バンドルに入って PoP に届きます。障害の時の型の既定と表の値の変更は、QA とテックリードの承認を要し、AI エージェントには任せません。</li>
@@ -444,7 +447,7 @@
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../datadog/docs/primer/index.html#selfmon">Datadog</a>：自分の障害を自分のモニターで監視すると黙るので、別のアカウントの仕組みで監視する。この設計も、監視用の端末と監視用のテナントを本体と別の <code>watch</code> のアカウントに置く（ADR-0072）</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md">ADR-0063</a>（行と上書きの順）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md">ADR-0064</a>（サーキットブレーカー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0065-inspection-skipped-reasons-and-monitoring.md">ADR-0065</a>（理由のコード）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.2 節（DT-FAIL-001 の全 21 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md">ADR-0063</a>（行と上書きの順）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md">ADR-0064</a>（サーキットブレーカー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0065-inspection-skipped-reasons-and-monitoring.md">ADR-0065</a>（理由のコード）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.2 節（DT-FAIL-001 の全 22 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節。</small></p>
   </section>
 
   <section class="s" id="bundles">
@@ -633,7 +636,7 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>PoP は最後に受け取った署名つきのバンドルで判定を続け、制御の面に問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、通したものは理由のコードつきで記録する。</p>
+      <p>PoP は最後に受け取った署名つきのバンドルで判定を続け、制御の面に問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、調べずに通すものは、先に理由のコードつきで記録する。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
       <ul class="goals"><li>会社の CA を端末に入れないと、TLS の中身を調べられない理由を説明できる</li><li>会社の Dropbox と個人の Dropbox を、ドメインでなくインスタンスで分ける理由を説明できる</li><li>部品の障害の場面を決定表に当てはめ、通すか止めるかを判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
@@ -715,7 +718,7 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/pop-and-network.md">pop-and-network.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/inline-proxy.md">inline-proxy.md</a> <span>— 通り道、PoP、プロキシ</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tenant-isolation.md">tenant-isolation.md</a> <span>— 復号、CA と HSM、テナントの隔離</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/policy-model-and-engine.md">policy-model-and-engine.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/saas-app-catalog-and-inline-casb.md">saas-app-catalog-and-inline-casb.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/dlp.md">dlp.md</a> <span>— 判定、識別、DLP</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> <span>— DT-FAIL-001 の全 21 行、上書き、サーキットブレーカー、古さの扱い</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> <span>— DT-FAIL-001 の全 22 行、上書き、サーキットブレーカー、古さの扱い</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/netskope/docs/decisions">decisions/</a> <span>— 特に 0004（障害の時）、0005（復号と CA）、0006（ポリシーのバンドル）、0007（テナントの隔離）、0011（ログ）、0013（エージェントの境界）</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model.md">data-model.md</a> <span>— 表・置き場所・データプレーンへの写しの正本</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯と、統合の工程で解いた食い違い</span></li>

@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Netskope「社員の通信を全部調べる仕組みが落ちたら、通すか止めるか」",
+    "url": "systems/netskope/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：CrowdStrike「守る道具の更新で、全社の PC を止めないためには」",
     "url": "systems/crowdstrike/lab/index.html"
   },
