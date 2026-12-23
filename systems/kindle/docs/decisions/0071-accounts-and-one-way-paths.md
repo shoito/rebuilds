@@ -28,7 +28,7 @@ ADR-0006 は署名の鍵を別のアカウントに置くと決め、[ADR-0025](
 
 | アカウント | 中身 |
 | --- | --- |
-| `prod` | API、`licence-service`、`catalog-service`、`reading-ledger`、Aurora、配信のパッケージの S3、CDN |
+| `prod` | API、`account-service`、`licence-service`、`catalog-service`、`reading-ledger`、Aurora、配信のパッケージの S3、CDN |
 | `keys-prod` | 本の鍵を包む鍵、ライセンスの署名の鍵、目録の署名の鍵（KMS）。東京と大阪 |
 | `convert-prod` | 入稿の元の置き場、途中の平文、`book-convert` の砂場、`package-sealer` |
 | `log-archive` | 監査とログの消せない写し |

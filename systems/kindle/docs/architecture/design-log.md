@@ -44,6 +44,7 @@
 - PM：P3・P4・P9・P10・P13 の中身を広げ、P15（売れた本の取り分）、P16（体験と返金の負担）、P17（保護なしの本のファイル）、P18（売り場の検索）、P19（AI の申告の表示）、P20（国語辞典の契約）、P21（電子ペーパーの目標）を足した（[intent.md](../intent.md)）。
 - 法務：L1・L3・L4・L5・L8・L9・L10・L11・L13・L14 に、領域で見つけた問いを足し、L15（辞書のデータの利用の許諾）を足した（同上）。
 - Dev（テックリード）：読者のサインインとアカウントの回復を設計する領域がない。[README.md](README.md) の 6 節に書いた。
+  - 結果（2026-12-23）：領域を足した。[reader-accounts.md](reader-accounts.md)（DOC-083）。
 
 ### 事実の確認（2026-12-23）
 
@@ -70,7 +71,7 @@
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L15）、PM の判断待ち（P1〜P21） | [intent.md](../intent.md)。結論まで、そこに挙げた spec を承認しない |
-| 読者のサインインとアカウントの回復 | テックリードが、領域を足すかを決める |
+| 読者のサインインとアカウントの回復 | 2026-12-23 に領域を足した（[reader-accounts.md](reader-accounts.md)） |
 | 想定の値（1 タスクの処理の数、漫画の割合、分ける率など） | [intent.md](../intent.md) の PoC の表 |
 | S2 のライセンスの署名の方式 | S2 の準備の始めに ADR を起票する（[licensing-and-protection.md](licensing-and-protection.md)） |
 | データモデルの正本 | 次の工程 |
@@ -156,3 +157,22 @@
 ### 残したもの
 
 「（案）」と書いた保持の期間と、本文の重なりの印の間引きは仮の値である。[data-model.md](data-model.md) の 9 節に集めた。
+
+## 2026-12-23：読者のアカウントの領域
+
+受け持つ文書のなかった、読者のサインインと回復を [reader-accounts.md](reader-accounts.md) に書いた（DOC-083）。Auth0 の題材との違いだけを書いてある。
+
+| 決めたこと | 置き場所 |
+| --- | --- |
+| 部品 `account-service` を足した。回復した人に、買った本はすぐ、メモとお金は 72 時間（案）待って渡す | [ADR-0082](../decisions/0082-reader-sign-in-and-staged-recovery.md) |
+| 1 台の端末の読者は 1 人。サインアウトで本と記録を消す。回復の待ちの間だけ、仮の枠を 1 つ使える | [ADR-0083](../decisions/0083-one-reader-per-device-and-temporary-slot.md) |
+| 表を 8 つ足した（`rights` のスキーマ `signin`）。サーバーの表は 96 種類になった | [data-model/reader-accounts.md](data-model/reader-accounts.md) |
+
+ほかの領域と合わせたこと：
+
+- 端末の枠：「外す・なくしたはいつでもできる」「10 台を超えない」と、回復の待ちがぶつかった。待ちの間は外せないことにし、満杯の人のために仮の枠を足した（DT-REGDEV の R12〜R14、ADR-0046）。
+- 争いの錠は、前からあった DT-LIC の C3（`account_locked`）に当てた。新しいライセンスは出ない。
+- 運用者の表に O14 を足した。
+- `account-service` の 3 台は、費用の表にまだ入れていない（[infrastructure-and-capacity.md](infrastructure-and-capacity.md) の 4.2 節）。
+
+残したもの：子どもの回復（L12）、保持の期間（L9）、待ちとサインアウトの既定（P22・P23）、費用の計算のやり直し。

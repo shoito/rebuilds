@@ -1,6 +1,6 @@
 # Data model: App Store
 
-データモデルの正本。規約、置き場所、表の目録、全体の ER 図、主な道筋、横断の不変条件、この工程で決めたことを置く。領域ごとの列・キー・索引・制約と ER 図は [data-model/](data-model/) の 16 のファイルに置く。
+データモデルの正本。規約、置き場所、表の目録、全体の ER 図、主な道筋、横断の不変条件、この工程で決めたことを置く。領域ごとの列・キー・索引・制約と ER 図は [data-model/](data-model/) の 17 のファイルに置く。
 
 - **列・制約・索引・置き場所の形の正本は、このファイルと `data-model/`** である。領域の文書は振る舞いの正本で、末尾の「data-model への項目」の表は提案の記録として残す。食い違えば、こちらに合わせる。ただし、ADR の決定と違うときは ADR が勝つ。
 - 実装の変更（開発リポジトリの `changes/`）で形を変えるときは、同じ時にここも変える。
@@ -23,13 +23,14 @@
 | [subscriptions.md](data-model/subscriptions.md) | 契約、期間、変更、止める印 | 8 |
 | [refunds-and-notifications.md](data-model/refunds-and-notifications.md) | 返金、チャージバック、開発者への通知 | 8 |
 | [accounts-and-family.md](data-model/accounts-and-family.md) | アカウントと金庫、年齢の区分、家族、承認 | 10 |
+| [sign-in.md](data-model/sign-in.md) | パスキー、セッション、復旧、待ちの印。買い手と開発者 | 11 |
 | [pricing-and-ledger.md](data-model/pricing-and-ledger.md) | 価格、料率、税、仕訳、残高、照合 | 17 |
 | [payouts.md](data-model/payouts.md) | 締め、支払い、保留、源泉、明細 | 11 |
 | [openness-and-compliance.md](data-model/openness-and-compliance.md) | ほかのストア、別の道の印と報告、`legal.*`、報告、公的機関の求め | 18 |
 | [search-and-ratings.md](data-model/search-and-ratings.md) | 検索、ランキング、評価、不正の対策 | 18 |
 | [security-and-operations.md](data-model/security-and-operations.md) | 監査、権限、照合、保全、outbox。クラスタの外の置き場所 | 8 |
 
-合計：Aurora の物理の表は 179（`catalog` 99、`commerce` 45、`ledger` 35）。3 つのクラスタに同じ形で置く 4 表は、それぞれに数えた。ほかに `signing-prod` 2、`security` 2、届いた数の置き場 1。
+合計：Aurora の物理の表は 190（`catalog` 104、`commerce` 51、`ledger` 35）。3 つのクラスタに同じ形で置く 4 表は、それぞれに数えた。ほかに `signing-prod` 2、`security` 2、届いた数の置き場 1。
 
 ## 2. 置き場所
 
@@ -67,6 +68,11 @@
 | `developer_verifications` | `developer-portal` | vault | 約 1.5 万行/年（新規 100 件/日のうち確認まで進むものと、年 1 回の再確認） | `developers` と同じ | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `identity_links` | `developer-portal` | vault | 約 20 万行 | `developers` と同じ。止めた開発者の行は残す | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `portal_users` | `developer-portal` | vault | 約 10 万行 | 最後の所属が終わってから 1 年（想定） | [developers-and-transfers](data-model/developers-and-transfers.md) |
+| `portal_passkeys` | `developer-portal` | vault | 約 15 万行 | 外してから 18 か月 | [sign-in](data-model/sign-in.md) |
+| `portal_sessions` | `developer-portal` | secret | 約 30 万行 | 終わってから 90 日 | [sign-in](data-model/sign-in.md) |
+| `portal_recovery_codes` | `developer-portal` | secret | 約 100 万行 | 使った・作り直した日から 90 日 | [sign-in](data-model/sign-in.md) |
+| `portal_recovery_requests` | `developer-portal` | vault | 約 3,000 行/年（想定） | 18 か月 | [sign-in](data-model/sign-in.md) |
+| `portal_challenges` | `developer-portal` | secret | 約 3 万行/日（想定） | 24 時間 | [sign-in](data-model/sign-in.md) |
 | `developer_members` | `developer-portal` | vault | 約 15 万行 | 外れてから 18 か月 | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `agreement_versions` | `developer-portal` | public | 年に数行 | 消さない | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `agreement_acceptances` | `developer-portal` | vault | 約 5 万行/年 | 契約の終わりから `legal.retention` | [developers-and-transfers](data-model/developers-and-transfers.md) |
@@ -163,6 +169,12 @@
 
 | 表 | 書く者 | 区分 | 量（S1） | 保持 | 詳細 |
 | --- | --- | --- | --- | --- | --- |
+| `account_passkeys` | `commerce-service` | subject | 約 1,300 万行（想定） | 外してから 90 日 | [sign-in](data-model/sign-in.md) |
+| `account_sessions` | `commerce-service` | secret | 約 1,500 万行（想定） | 終わってから 90 日 | [sign-in](data-model/sign-in.md) |
+| `account_recovery_codes` | `commerce-service` | secret | 約 1 億行（1 人 10 個） | 使った・作り直した日から 90 日 | [sign-in](data-model/sign-in.md) |
+| `account_recovery_requests` | `commerce-service` | subject | 約 20 万行/年（想定） | 終わってから 1 年 | [sign-in](data-model/sign-in.md) |
+| `account_holds` | `commerce-service` | subject | 約 30 万行/年（想定） | 終わってから 1 年 | [sign-in](data-model/sign-in.md) |
+| `signin_challenges` | `commerce-service` | secret | 約 10 万行/日（想定） | 24 時間 | [sign-in](data-model/sign-in.md) |
 | `account_ref_mappings` | `commerce-service` | linkage | 譲渡 1 回につき有効な買い手の数 | 90 日 | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `purchase_intents` | `commerce-service` | linkage | 約 1,200 万行/月 | 90 日（想定。注文は別に残る） | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
 | `orders` | `commerce-service` | linkage・money | 約 1,010 万行/月（都度 500 万、更新 約 510 万）。最大 300 件/秒 | `legal.retention`（税と会計の期間） | [purchases-and-entitlements](data-model/purchases-and-entitlements.md) |
@@ -260,7 +272,7 @@
 | `reconciliation_runs` | `security-reconciler`（置き場所は `security`） | audit | 件数が 5 分ごと（288 行/日 × 種類）、全件が毎日 | 7 年 | [security-and-operations](data-model/security-and-operations.md) |
 | `reconciliation_breaks` | `security-reconciler`（置き場所は `security`） | audit | ふだん 0 | 7 年 | [security-and-operations](data-model/security-and-operations.md) |
 
-「書く者」の `運用者の画面` は、運用者の API である。コンテナの名前は、まだ決まっていない（9 節）。
+「書く者」の `運用者の画面` は、コンテナ `operator-console` である（[README.md](README.md) の 1.2 節）。
 
 ### 3.2 ID と名前
 
@@ -287,7 +299,7 @@
 | 買い手 | `commerce` の自分の行、`catalog` の自分の評価と検索の履歴 | `SET LOCAL app.account_id` と FORCE RLS。家族の管理者は、子どもの分を関数で読む |
 | 審査員・T&S・CS・経理・法務 | 役割ごと | 役割のビューと JIT の権限（DT-OPS-2） |
 | 署名 | `catalog` の専用のビュー | 読むだけ。`review_decisions`、`finding_attestations`、`variants`、`developer_certificates`、`enforcement_*`、`app_impact_stats`、`app_transfers` |
-| 関数だけ | `vault.account_vault`、`identity_links` | `SELECT` をどの役割にも与えない |
+| 関数だけ | `vault.account_vault`、`identity_links`、スキーマ `signin` の 6 表、`portal_recovery_codes`・`portal_challenges` | `SELECT` をどの役割にも与えない |
 
 **開発者に見せない列。** `ratings.account_id`、`orders.account_id`・`payer_account_id`・年齢の区分、`refund_cases.buyer_note_enc`、`review_removal_appeals`、`search_history`、[accounts-and-family.md](data-model/accounts-and-family.md) の全部の表。開発者の API の応答の型に、これらの名前が現れたら CI で落とす。
 
@@ -368,6 +380,8 @@ erDiagram
     stoplist_publications ||--o{ stoplist_rows : "公開"
     stoplist_publications |o..|| signing_ledger : "署名"
     apps ||..o{ orders : "買われる"
+    accounts ||--|{ account_passkeys : "サインイン"
+    accounts ||--o{ account_holds : "待ち"
     accounts ||--o{ orders : "買う"
     accounts ||--o{ entitlements : "使える"
     orders ||..o{ journals : "記帳"
@@ -476,7 +490,7 @@ sequenceDiagram
 
 ### 5.5 退会
 
-1. `commerce`：`accounts` を `closed` に、`vault.account_vault` の行とデータ鍵を消す。家族を抜け、契約の更新を切る。outbox `account.closed`。
+1. `commerce`：`accounts` を `closed` に、`vault.account_vault` の行とデータ鍵、スキーマ `signin` の行を消す。家族を抜け、契約の更新を切る。outbox `account.closed`。
 2. `catalog`：`ratings`・`search_history` を消し、`rating_aggregates` を次の回で直す。
 3. `ledger`：何もしない。買い手の番号を持たないからである。
 4. 24 時間の後に、消し残りを照合する。`legal_holds` の付いた行は残し、読めなくする。
@@ -504,6 +518,7 @@ sequenceDiagram
 | I17 | 開いている支払いは、開発者と通貨に 1 つ。作った人は承認しない | 部分一意、トリガー | 並行テスト |
 | I18 | 保全の印の付いた行は消えない | `retention-sweeper` | 印を付けて、期限の後も残ることを見る |
 | I19 | 監査ログの鎖が切れていない | `audit_heads`、`log-archive` | 1 分ごとの写しの先頭を `watch` が見る |
+| I20 | 復旧の待ちの間に、止めた操作（DT-ACC-3・5）が成り立たない。復旧で `entitlements` の行は変わらない | `account_holds` を同じトランザクションで読む | PROP-ACC-1・2 |
 
 ## 7. この工程で決めたこと
 
@@ -537,8 +552,7 @@ N1〜N8 は [design-log.md](design-log.md) の「次の工程で名前と正本�
 ## 9. 持ち越し
 
 - `signing-prod` の Aurora と `stop_reach` の Valkey の大きさと費用。器は 2026-12-23 に決めた（2 節。DOC-066）。`stop_reach` が 約 3.3 万件/秒の上書きを受けられるかは、`stop-propagation-poc` で測る（**未検証**）。
-- 買い手と開発者の**サインイン**（パスキー、セッション、復旧）を設計する領域がない。`portal_users.passkeys` は、置き場所だけを仮に示した。
-- 運用者の画面の API の、コンテナの名前と置き場所。[README.md](README.md) の 1.2 節の表にない。
+- サインインの表の保持の値（[sign-in.md](data-model/sign-in.md)）。L9 の結論の後に `legal.retention` へ入れる。
 - 想定で置いた保持：`purchase_intents` 90 日、`usage_tickets` 60 日、`recheck_selections` 3 年、`chart_runs` 13 か月、`families` 1 年、`entitlement_proofs` 90 日。法務の結論の後に `legal.retention` へ入れる。
 
 ## 10. 領域の文書・ADR との食い違い

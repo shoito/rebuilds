@@ -92,6 +92,7 @@ Aurora は目的ごとに 3 つのクラスタに分ける（[ADR-0074](../decis
 | 読む核 | 読む画面の状態（`reader-session`）、組版（`typeset-core`）、位置と対応表（`book-position`）、開いてよいかの判定（`licence-policy`）、読んだ量（`read-meter`）、パッケージの読み取り（`book-package`）。I/O と時計を持たない |
 | 端末の保管 | 暗号化した本、ライセンス、位置、メモ、ページの切れ目の控え。オフラインで読むための正本 |
 | `reader-api` | 本棚、位置とメモの同期、読んだ量の受け取り、辞書の配布 |
+| `account-service` | 読者のアカウント、サインイン、回復、待ちの印（[ADR-0082](../decisions/0082-reader-sign-in-and-staged-recovery.md)）。本の鍵に届かない |
 | `licence-service` | 端末の登録、ライセンスの発行と署名、発売の時刻の判定（[ADR-0006](../decisions/0006-licence-and-rights-protection.md)） |
 | `catalog-service` | 作品と版、値段と設定、試し読み、改訂、取り下げの状態（[ADR-0007](../decisions/0007-revision-and-withdrawal.md)） |
 | `book-convert` | 入稿の検査、Book IR への変換、画像の組、対応表。網のない砂場で動き、鍵を持たない（[ADR-0005](../decisions/0005-book-package-and-conversion.md)、[ADR-0025](../decisions/0025-conversion-sandbox-and-sealer.md)） |
@@ -350,7 +351,7 @@ sequenceDiagram
 | Shopify | チェックアウト（[ADR-0005](../../../shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）、消費税の計算（[ADR-0017](../../../shopify/docs/decisions/0017-consumption-tax-calculation-and-rounding.md)）、返金（[ADR-0043](../../../shopify/docs/decisions/0043-refund-calculation-from-unit-allocations.md)） |
 | YouTube | 2 段の確定（[ADR-0007](../../../youtube/docs/decisions/0007-two-phase-view-counting.md)）、分配と丸め（[ADR-0057](../../../youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md)）、鍵の階層（[ADR-0021](../../../youtube/docs/decisions/0021-drm-key-hierarchy-and-license-proxy.md)）、変換の仕事の貸し出し（[ADR-0014](../../../youtube/docs/decisions/0014-pipeline-task-leases-and-idempotent-outputs.md)） |
 | Linear・Dropbox | 差分の同期（[ADR-0002](../../../linear/docs/decisions/0002-sync-model.md)）、同期の模擬（[ADR-0010](../../../linear/docs/decisions/0010-deterministic-sync-simulator.md)）、競合のコピー（[ADR-0006](../../../dropbox/docs/decisions/0006-sync-conflict-model.md)）、砂場（[ADR-0032](../../../dropbox/docs/decisions/0032-sandboxed-preview-pipeline.md)） |
-| Auth0 | パスキー（[ADR-0022](../../../auth0/docs/decisions/0022-webauthn-and-passkeys.md)）、入力の手段の少ない端末のログイン（[ADR-0009](../../../auth0/docs/decisions/0009-device-authorization-grant.md)）、鍵の階層（[ADR-0045](../../../auth0/docs/decisions/0045-kms-key-hierarchy.md)）、運用者の権限（[ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)） |
+| Auth0 | 読者のサインインの部品（一覧は [reader-accounts.md](reader-accounts.md) の 4 節）、パスキー（[ADR-0022](../../../auth0/docs/decisions/0022-webauthn-and-passkeys.md)）、入力の手段の少ない端末のログイン（[ADR-0009](../../../auth0/docs/decisions/0009-device-authorization-grant.md)）、鍵の階層（[ADR-0045](../../../auth0/docs/decisions/0045-kms-key-hierarchy.md)）、運用者の権限（[ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)） |
 | App Store | 定期購読の状態（[ADR-0008](../../../app-store/docs/decisions/0008-subscription-lifecycle.md)）、アプリの中の別の支払いと外へのリンク（[ADR-0010](../../../app-store/docs/decisions/0010-open-distribution-and-payment-routes.md)）、開発者の身元（[ADR-0014](../../../app-store/docs/decisions/0014-developer-identity-capabilities-and-restrictions.md)）、保護者の承認（[ADR-0076](../../../app-store/docs/decisions/0076-guardian-approval-bound-to-purchase.md)）、当局の照会（[ADR-0093](../../../app-store/docs/decisions/0093-public-authority-requests.md)） |
 
 ## 6. リスクと未解決事項
@@ -368,7 +369,7 @@ sequenceDiagram
   - 日本の iOS：別の支払いや、購入の頁へのリンクも選べるが、店の課金を並べて出すことと、手数料（外への案内から 7 日以内の売上の 15% など）が付く（[日本での配布](https://developer.apple.com/support/app-distribution-in-japan/)）。リーダーのアプリへの当てはめは書かれていない（**未検証**）。
   - 日本の Android：外の支払いのプログラムは 2026-09-30 に新しい登録を止め、2027-03-31 に終わる。後継は選べる課金のプログラム（[案内](https://support.google.com/googleplay/android-developer/answer/16787536?hl=en)）。
   - 店の側の設計は [App Store の ADR-0010](../../../app-store/docs/decisions/0010-open-distribution-and-payment-routes.md) にある。
-- **読者のサインインとアカウントの回復**：パスキー、セッション、回復を設計する領域がない。土台は Auth0 の題材を引き継ぐが、端末の登録・買った本・メモにつながる所（回復した人に、どの端末と本を渡すか）は書かれていない。領域を足すかの判断を待つ（[open-decisions.md](../../../../docs/open-decisions.md)）。
+- **読者のアカウントの回復**：受信箱を取られた人では、前からの端末がなければ、72 時間の後に本もメモも渡る。待ちと知らせで抑える（[reader-accounts.md](reader-accounts.md)）。
 - **法令の結論**：L1（契約の終わりの後の再ダウンロード）、L11（「買う」の意味）、L14（買った人の利用を止める条件）で、ライセンスと取り下げの表が変わりうる。表の値を設定で持つ。
 
 ### 残る未解決事項（2026-12-23）
@@ -376,7 +377,7 @@ sequenceDiagram
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L15） | [intent.md](../intent.md) の表。結論まで、そこに挙げた spec を承認しない |
-| PM の判断待ち（P1〜P21） | 同上。関係する Epic の spec の前 |
+| PM の判断待ち（P1〜P23） | 同上。関係する Epic の spec の前 |
 | 基準の端末の機種と、組む速さ | `typeset-poc`、`epaper-poc` |
 | 標準ページの重みの見直し | `std-page-poc` |
 | 漫画の画像の大きさ、配信の単価 | `manga-image-poc`、`delivery-cost-poc` |
@@ -407,10 +408,11 @@ sequenceDiagram
 | [security.md](security.md) | 脅威モデル（鍵、入稿のファイル、作者のアカウントの乗っ取り、不正な読書、運用者）、アカウントの分け方、監査ログ、運用者の権限 | 0071–0073 | セキュリティ | E1、E16 |
 | [infrastructure-and-capacity.md](infrastructure-and-capacity.md) | AWS の構成、CDN、発売の瞬間の負荷、読者での分割、費用のモデルと単価、大阪の DR、段階を上げる基準（P13） | 0074–0077 | Ops | E1、E16 |
 | [observability-and-delivery.md](observability-and-delivery.md) | SLI と計測、秘密と本文を含まない計測の型、見張りのアカウントと端末、CI の関門、アプリとエンジンの段階の配布、フラグ | 0078–0081 | Ops、QA | E1、E16 |
+| [reader-accounts.md](reader-accounts.md) | 読者のアカウント、サインイン、回復と待ち、サインアウト、共有の端末（L12、P22・P23） | 0082–0084 | セキュリティ、PM、法務 | E7、E15 |
 | [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本：表と、表でない置き場、書く者、消した後に残るもの、不変条件 | なし | QA | 全 Epic |
 | [design-log.md](design-log.md) | 工程ごとの「決定」の記録（工程 3 から） | なし | なし | なし |
 
-- 領域は 17 ある。使わなかった番号（0022、0023、0028、0043、0056）は空きとして残す。
+- 領域は 18 ある。使わなかった番号（0022、0023、0028、0043、0056、0084）は空きとして残す。
 
 ## 8. Epic
 

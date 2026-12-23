@@ -159,11 +159,14 @@ erDiagram
 | `key_level` | `text` | 不可 | `hardware`・`os_keystore` |
 | `reinstall_mark_hash` | `bytea` | 可 | 作り直しの印 |
 | `state` | `text` | 不可 | `active`・`replaced`・`removed`・`lost`・`wiped` |
+| `slot_kind` | `text` | 不可 | `normal`・`temporary`（回復の待ちの間の仮の枠。[ADR-0083](../../decisions/0083-one-reader-per-device-and-temporary-slot.md)） |
+| `slot_held_until` | `timestamptz` | 可 | 上限を超えたサインアウトの後、枠が空く時刻 |
+| `history_after` | `timestamptz` | 可 | この時刻まで、位置とメモを返さない（[ADR-0082](../../decisions/0082-reader-sign-in-and-staged-recovery.md)） |
 | `last_entry_seq` | `bigint` | 不可 | この端末へ出したライセンスの番号の、いちばん大きい値 |
 | `registered_at` | `timestamptz` | 不可 | — |
 | `last_seen_on` | `date` | 不可 | 日の単位 |
 
-- `active` は読者ごとに 10 台まで（読者の行を固めてから数える。PROP-DEVICE）。
+- `active` は、`temporary` を除いて読者ごとに 10 台まで。`temporary` は 1 台まで（読者の行を固めてから数える。PROP-DEVICE）。
 
 ### 2.5 `device_events`
 

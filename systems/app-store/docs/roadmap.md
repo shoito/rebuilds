@@ -75,19 +75,19 @@ flowchart LR
 | Epic | Story |
 | --- | --- |
 | E1 | `aws-accounts-and-network`、`aurora-three-clusters-and-rls`、`outbox-and-inbox`、`operator-access-and-audit-log`、`flags-and-legal-config`、`agent-identity-deny-tests`、`data-class-registry-and-log-allowlist`、`watch-account-and-heartbeats` |
-| E2 | `developer-enrolment-and-identity`、`organisation-roles`、`agreement-versions`、`app-transfer`、`developer-restrictions-and-appeal`、`account-recovery-cooldown`、`ci-submission-credentials` |
+| E2 | `portal-passkeys-and-sessions`、`developer-enrolment-and-identity`、`organisation-roles`、`agreement-versions`、`app-transfer`、`developer-restrictions-and-appeal`、`account-recovery-cooldown`、`ci-submission-credentials` |
 | E3 | `app-build-version-model`、`submission-upload`、`listing-revisions`、`re-review-class-table`、`server-side-content-declaration`、`publish-gate-and-live-pointer`、`rollback-and-republish` |
 | E4 | `package-processor-sandbox`、`static-checks`、`downloaded-code-rules`、`dynamic-analysis-farm`、`similar-app-detection`、`finding-evaluation-suite`、`post-release-recheck` |
 | E5 | `review-triage-poc`、`submission-state-machine`、`review-queue-and-clocks`、`reviewer-console`、`guideline-versions-and-precedents`、`double-review-sampling`、`expedite-and-appeal`、`auto-approval-shadow` |
 | E6 | `store-verify-device-poc`、`root-hsm-pq-survey`、`signing-throughput-poc`、`signature-envelope`、`trust-bundle`、`root-key-ceremony`、`signing-service`、`reviewer-decision-signatures`、`developer-certificates`、`signing-ledger-reconciliation`、`reproducible-build-for-verify-and-signing`、`key-rotation-drill` |
 | E7 | `delta-ratio-poc`、`cdn-price-poc`、`variant-builder`、`chunk-store-and-manifest`、`pack-builder`、`release-pointer-and-url`、`two-cdn-routing`、`phased-release`、`crash-rate-auto-pause`、`preload-and-update-pacing`、`pack-sweep`、`update-size-report` |
-| E8 | `device-contract-suite`、`install-agent-verify-order`、`client-install-and-update`、`atomic-swap-and-recovery`、`client-stoplist-check`、`launch-paths-inventory`、`disabled-app-screen`、`contract-version-negotiation`、`rating-prompt-quota`、`client-accessibility` |
+| E8 | `device-contract-suite`、`install-agent-verify-order`、`buyer-passkeys-and-sessions`、`client-install-and-update`、`atomic-swap-and-recovery`、`client-stoplist-check`、`launch-paths-inventory`、`disabled-app-screen`、`contract-version-negotiation`、`rating-prompt-quota`、`client-accessibility` |
 | E9 | `stop-propagation-poc`、`enforcement-actions-and-approval`、`approval-screen-and-impact`、`stoplist-publisher`、`stoplist-head-heartbeat`、`canary-fleet`、`stop-reach-dashboard`、`stop-reversal`、`stop-path-failover`、`monthly-stop-drill`、`user-and-developer-notices`、`enforcement-appeal-intake` |
-| E10 | `order-and-payment-attempt`、`disclosure-catalogue`、`payment-inquiry-and-late-success`、`entitlement-events`、`delivery-confirmation`、`signed-transactions`、`app-account-ref`、`offline-entitlement`、`restore-purchases` |
+| E10 | `order-and-payment-attempt`、`disclosure-catalogue`、`payment-inquiry-and-late-success`、`entitlement-events`、`delivery-confirmation`、`signed-transactions`、`app-account-ref`、`offline-entitlement`、`restore-purchases`、`buyer-recovery-and-holds`、`buyer-recovery-rate-survey` |
 | E11 | `ledger-journals`、`price-tiers-and-fx`、`commission-schedule`、`tax-rule-table`、`cumulative-partial-refunds`、`monthly-commission-tax`、`tax-documents`、`reconciliation` |
 | E12 | `renewal-peak-poc`、`billing-calendar-and-anchors`、`subscription-state-machine`、`grace-and-billing-retry`、`plan-change`、`billing-holds-and-extension`、`price-increase-consent`、`introductory-offers` |
 | E13 | `refund-rules-and-queue`、`refund-execution-and-inquiry`、`developer-usage-report`、`chargebacks`、`server-notifications`、`notification-history-api` |
-| E14 | `family-group-and-sharing`、`ask-guardian`、`age-band`、`coming-of-age-handover`、`minor-cancellation-case`、`guardian-app-permission`、`guardian-gate` |
+| E14 | `family-group-and-sharing`、`ask-guardian`、`age-band`、`coming-of-age-handover`、`minor-cancellation-case`、`guardian-app-permission`、`guardian-gate`、`child-account-recovery` |
 | E15 | `monthly-close`、`payout-batch-and-approval`、`payout-holds`、`negative-balance-and-writeoff`、`developer-statements`、`withholding`、`held-funds-daily-report` |
 | E16 | `search-index-and-ranking`、`storefront-visibility`、`charts`、`usage-ticket`、`ranking-explanation-page`、`ratings-and-reviews`、`review-moderation-queue`、`integrity-scoring-and-recount`、`displayed-rating-and-reset`、`integrity-actions` |
 | E17 | `self-preference-review`、`baseline-review-scope`、`payment-routes`、`route-notices`、`reported-transactions`、`route-invoices-and-arrears`、`route-audits`、`alternative-store-registry`、`alternative-store-safety-stop` |
@@ -98,6 +98,7 @@ Epic をまたぐ前後のうち、見落としやすいもの：
 - `disclosure-catalogue`（表示の事項）は、L6 の対応だが E10 に置く。最初の購入の画面と、E12 の申し込みの画面が使う。
 - `reviewer-decision-signatures` は、E5 の審査の画面と E6 の `signing-service` の両方を変える。E6 に置き、`submission-state-machine` の後に作る。
 - `billing-holds-and-extension` は、E9 の A5・A6 を有料のアプリに使う前に要る。
+- `portal-passkeys-and-sessions` は `organisation-roles` より、`buyer-passkeys-and-sessions` は `client-install-and-update` より前に要る。`child-account-recovery` は L7 の結論の後に開く。
 - `guardian-gate`（E14）は、E17 の `payment-routes` より前に要る。
 - `usage-ticket` は L9、`tax-documents` は L5、`withholding` は L13、`similar-app-detection` は L15 の結論の後に開く。
 - `auto-approval-shadow` は、影の評価の 3 か月を含む。評価が通るまで、結果は記録だけにする（P2）。

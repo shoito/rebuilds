@@ -51,6 +51,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 支払いの確定 | 翌月 15 日 | [ADR-0008](../decisions/0008-subscription-reading-and-payout.md) | `ops.monthly_close_enabled`（止めるだけ） |
 | 新しい公開 | DT-PUB を満たすもの | [publisher-portal-and-catalog.md](../architecture/publisher-portal-and-catalog.md) | `ops.new_publish_enabled`（止めるだけ） |
 | 規則だけで通す審査 | DT-REVIEW | 同上 | `ops.auto_review_enabled`（止めるだけ。止めると人へ回る） |
+| メールだけの回復 | 1 日 3 回 | [ADR-0082](../decisions/0082-reader-sign-in-and-staged-recovery.md) | `ops.weak_recovery_enabled`（止めるだけ。リカバリーコードの回復は続く） |
 | 読み放題の新しい貸し出し | 同時に 20 冊 | [subscription-and-payouts.md](../architecture/subscription-and-payouts.md) | `ops.new_loans_enabled`（止めるだけ。借りている本は読める） |
 | 新しいライセンスを出すアプリの下限 | 直近の 3 つのバージョン | [ADR-0031](../decisions/0031-old-app-versions-and-local-books.md) | `ops.min_licence_app_version`（上げるだけ。手元の買った本は読める） |
 | 作者に見せる数 | 20 人以上 | [ADR-0069](../decisions/0069-author-statistics-buckets.md) | `ops.author_stats_enabled`（止めるだけ） |
@@ -95,6 +96,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 読書の記録の漏れの疑い（page、SEV1 の候補） | `reading-history-leak.md`（報告の要否は法務：L9） | `history-stores-and-retention` |
 | アプリの配布の自動の停止（DT-REL） | `rollout-halted.md` | `staged-rollout-gates` |
 | 見張りの結果が「確かめられていない」 | `watch-unverified.md` | `watch-account-and-heartbeats` |
+| 読者の回復の求めの急な増加、乗っ取りの波 | `reader-account-takeover.md` | `reader-recovery` |
 | 作者のアカウントの乗っ取りの疑い（page） | `author-account-takeover.md`（振り込みの止めは法務：L8） | `author-step-up-and-holds` |
 | 運用者の資格の漏れの疑い（page、SEV1 の候補） | `operator-credential-leak.md` | `operator-access-and-audit` |
 | 誤った値段で売った | `wrong-price.md` | `pricing-and-sale-page` |
@@ -106,6 +108,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - すべてのアラートは、対応する手順の URL を注釈に持つ。
 - 計画の手順に入れること：
   - `midnight-release-surge.md`：DT-ADM の順、台数が増えないときの余力の下げ方、時計の誤差で外れた機械の見方。
+  - `reader-account-takeover.md`：`ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方（DT-OPS の O14）、手元の本が開くことの確かめ、メモを見られたかの調べ方（報告の要否は法務：L9）、大阪へ切り替えた時の待ちの置き直し。
   - `sync-divergence.md`：件数の違いとハッシュの違いを分ける。運用者は中身を見られないので、本人の端末の記録を渡してもらう。
   - `payout-close-mismatch.md`・`reading-fraud-wave.md`：合計が合わない場合と、1 日の印の数が前の 28 日の平均の 5 倍を超えた場合。
   - `reading-history-leak.md`：どの保管が漏れると何が分かるかの表（[privacy-and-regulatory-japan.md](../architecture/privacy-and-regulatory-japan.md) の 4.5 節）と、報告の日数。

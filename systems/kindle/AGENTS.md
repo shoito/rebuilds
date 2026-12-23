@@ -4,8 +4,8 @@ Kindle（電子書籍を買い、読み、出すサービス）の再構築の�
 
 ## 最初に読むもの
 
-- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L15）と PM の判断待ち（P1〜P21）
-- [docs/architecture/](docs/architecture/README.md) — 全体像、主要な流れ、規模の段階、非機能要件、17 の領域の文書。表と置き場の正本は [data-model.md](docs/architecture/data-model.md)。直したことの記録は [design-log.md](docs/architecture/design-log.md)
+- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L15）と PM の判断待ち（P1〜P23）
+- [docs/architecture/](docs/architecture/README.md) — 全体像、主要な流れ、規模の段階、非機能要件、18 の領域の文書。表と置き場の正本は [data-model.md](docs/architecture/data-model.md)。直したことの記録は [design-log.md](docs/architecture/design-log.md)
 - [docs/decisions/](docs/decisions/README.md) — ADR。特に 0002（位置）、0003（組版）、0004（同期）、0006（ライセンス）、0007（取り下げ）、0008（読み放題の支払い）、0013（エージェントの境界）
 - [docs/quality.md](docs/quality.md)・[docs/roadmap.md](docs/roadmap.md)・[docs/runbooks/](docs/runbooks/README.md) — 品質の戦略、Epic と Story、SLO と、誤った取り下げ・変換の退行・本の鍵の漏れへの対応
 
@@ -30,6 +30,8 @@ Kindle（電子書籍を買い、読み、出すサービス）の再構築の�
 
 - **黙って消さない。** ハイライト・しおり・メモは、同期・改訂・取り下げのどれでも、読者の操作なしに消えない。行き先を失ったら「行き先のないメモ」に残す（ADR-0002、ADR-0004、ADR-0007）。
 - **買った本に期限を付けない。** 買った本を開く処理で、サーバーへの問い合わせを必須にしない（ADR-0006）。
+- **サインインの状態で、手元の本を止めない。** セッションの期限、回復の待ち、争いの錠は、新しく渡すものだけを止める（ADR-0082）。
+- **人が替わった端末に、前の読者の題・位置・メモを残さない。** 隠すだけにせず消す。未送信のメモは、送るか、読者に選ばせてから消す（ADR-0083）。
 - **販売の停止と、買った人の利用の停止を、同じ操作・同じ列で表さない。** 利用の停止は ADR-0007 の表の W4 と W6、再ダウンロードの停止は W3〜W6 だけで行う。
 - **変換で落ちた文字には理由を付ける。** 理由のない抜けは「止める」にする（ADR-0005）。
 

@@ -146,7 +146,7 @@ BookKey  = { content_rev, key_gen, enc, wrapped }     // HPKE の結果
 | --- | --- | --- | --- | --- |
 | C1 | すべて | 端末が `active` でない | 断る。`lost`・`removed` なら、消す手順へ | `device_not_active` |
 | C2 | すべて | アプリが `ops.min_licence_app_version` より古い（[ADR-0031](../decisions/0031-old-app-versions-and-local-books.md)） | 断る。手元のライセンスは止めない | `app_too_old` |
-| C3 | すべて | アカウントが乗っ取りの疑いで止まっている | 断る。手元のライセンスは止めない | `account_locked` |
+| C3 | すべて | アカウントが乗っ取りの疑いで止まっている（`takeover_lock`。[reader-accounts.md](reader-accounts.md) の 6.3 節） | 断る。手元のライセンスは止めない | `account_locked` |
 | C4 | 購入 | 有効な権利がない（W6 を含む） | `stop` を渡す（前に出していれば）。なければ断る | `not_entitled` |
 | C5 | 購入 | 利用を止める札（W4）が、版の全部に効いている | `stop` を渡す | `use_stopped` |
 | C6 | 購入 | 発売の時刻の前 | 断る。時刻と待つ秒数を返す | `not_yet` |
@@ -251,6 +251,9 @@ sequenceDiagram
 | R9 | `lost`・`removed` | 端末が消し終えた | `wiped` | — | — |
 | R10 | `lost` | 「見つかった」。まだつながっていない。枠が空いている | `active` | 1 使う | 戻さない |
 | R11 | `wiped`・`replaced` | 登録 | 新しい行として R1 から | — | — |
+| R12 | `active` | その端末の上でのサインアウト。断らない | `wiped` | 1 空く。30 日に 5 回を超えていれば、次に外せる日に空く | 1 数える |
+| R13 | — | 登録。10 台あり、回復の待ちの間。90 日に 1 回 | `active`（仮の枠） | 使わない | — |
+| R14 | `active`（仮の枠） | 待ちが終わった | 読者が外す 1 台を選ぶまで仮の枠のまま。新しいライセンスは出さない | 選べば 1 使う | 外した分を数える |
 
 ```mermaid
 stateDiagram-v2
@@ -258,6 +261,7 @@ stateDiagram-v2
     active --> replaced : 同じ端末の作り直し
     active --> removed : 外す
     active --> lost : なくした
+    active --> wiped : サインアウト
     lost --> active : 見つかった
     lost --> wiped : つながって消した
     removed --> wiped : つながって消した
@@ -266,6 +270,7 @@ stateDiagram-v2
 ```
 
 - 端末の名前は読者が付ける。機種の名前を既定にする。
+- 回復の待ちの間は、外す・なくしたを断ることがある（[reader-accounts.md](reader-accounts.md) の DT-RETURN）。R12〜R14 の理由も同じ文書の 7 節にある。
 - 10 台と 5 回は P1 の値で、設定（`device_limits`）で持つ。
 
 ### 6.2 なくした端末
@@ -295,7 +300,7 @@ sequenceDiagram
 ### 6.3 登録の守り
 
 - 端末の鍵は、アプリから秘密の側を取り出せない保管に置く。専用の部品（`hardware`）を先に選び、なければ OS の保管（`os_keystore`）を使う。どちらもない機種は、登録を断る。[epaper.md](epaper.md) の DV-7 の条件はこれである。
-- 登録には、ログイン（パスキーか、[Auth0 の ADR-0009](../../../auth0/docs/decisions/0009-device-authorization-grant.md) の形）が要る。電子ペーパーは、スマートフォンで承認する。
+- 登録には、ログイン（パスキーか、[Auth0 の ADR-0009](../../../auth0/docs/decisions/0009-device-authorization-grant.md) の形。[reader-accounts.md](reader-accounts.md)）が要る。電子ペーパーは、スマートフォンで承認する。
 - 登録のたびに、前からの端末と連絡先へ知らせる。知らせに「これは私ではない」を付ける。
 - 端末の資格は、端末の鍵とは別の署名の鍵で持つ。どちらも取り出せない設定にする。
 
@@ -446,7 +451,7 @@ sequenceDiagram
 | DT-REGDEV | 決定表 | 6.1 節の全行 |
 | PROP-LIC | 性質 | 正しい署名の `stop` を含まない任意の応答の列で、買った本の「開ける」が変わらない |
 | PROP-ENT | 性質 | 知らせの順と回数を変えても、権利が同じ |
-| PROP-DEVICE | 性質 | `active` が 10 台を超えない。作り直しで枠が減らない |
+| PROP-DEVICE | 性質 | 仮の枠を除いて、`active` が 10 台を超えない。作り直しで枠が減らない |
 | PROP-TIME | 性質 | 端末の時計を任意に動かしても、買った本の判定が変わらない |
 
 - サーバーを 30 日止めた環境で、買った本 100 冊が開く。端末の時計を 1 年進めても開く。

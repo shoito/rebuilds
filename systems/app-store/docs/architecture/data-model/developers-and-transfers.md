@@ -156,7 +156,7 @@ erDiagram
 
 ### 2.4 `portal_users`
 
-開発者の画面に入る人。買い手のアカウント（`accounts`）とは別の表。
+開発者の画面に入る人。買い手のアカウント（`accounts`）とは別の表。パスキー、セッション、復旧は [sign-in.md](sign-in.md) の `portal_*` の 5 表にある。
 
 - 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
 - 量：約 10 万行。保持：最後の所属が終わってから 1 年（想定）。
@@ -166,7 +166,6 @@ erDiagram
 | `user_id` | `uuid` | 不可 | 主キー |
 | `email_enc` | `bytea` | 不可 | `vault` の鍵で暗号化 |
 | `email_hash` | `bytea` | 不可 | HMAC。一意 |
-| `passkeys` | `jsonb` | 不可 | パスキーの公開鍵、ID、カウンター、登録した日時 |
 | `disabled_at` | `timestamptz` | 可 |  |
 
 ### 2.5 `developer_members`

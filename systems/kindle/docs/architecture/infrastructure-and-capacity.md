@@ -52,7 +52,7 @@
 flowchart TB
   dev["端末"] --> cf["CloudFront<br/>署名つき Cookie、WAF"]
   subgraph tokyo["東京"]
-    api["reader-api、licence-service、<br/>catalog-service（Fargate、3 AZ）"]
+    api["reader-api、account-service、<br/>licence-service、catalog-service（Fargate、3 AZ）"]
     rights[("Aurora rights")]
     reading[("Aurora reading")]
     led["reading-ledger"]
@@ -91,9 +91,12 @@ flowchart TB
 | `reader-api`（本棚、同期） | 9 | 夜、位置 800 件/秒 | 9 |
 | `catalog-service` | 6 | 0 時の目録の要求 | 9 |
 | `reading-ledger` | 6 | 夜、締め | 12（締めの日だけ） |
+| `account-service` | 3 | 夜のサインイン | 3 |
 | `author-portal` | 3 | 平日の昼 | 3 |
 | outbox の送り出し、照らし合わせ | 3 | 毎日 3 時 | 3 |
-| 合計 | 33 | | |
+| 合計 | 36 | | |
+
+`account-service` の 3 台は 2026-12-23 に足した（[ADR-0082](../decisions/0082-reader-sign-in-and-staged-recovery.md)）。費用の表は 33 台のままで、月 約 140 USD（想定）を足した計算のやり直しが残っている。
 
 `book-convert` は待ち行列の長さで 0〜20 に増減し、この表に入れない。作り直しは `ops.rebuild_rate`（1 分 10 件）で抑える。
 

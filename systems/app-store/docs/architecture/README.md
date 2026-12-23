@@ -78,7 +78,7 @@ flowchart TB
 
 | コンテナ | 役割 | 実行基盤 |
 | --- | --- | --- |
-| `developer-portal` | 開発者の登録、組織と役割、提出、掲載情報、価格、売上の画面と API | Fargate（TypeScript） |
+| `developer-portal` | 開発者のサインイン、登録、組織と役割、提出、掲載情報、価格、売上の画面と API | Fargate（TypeScript） |
 | `package-processor` | 束の検査、バリアントの作成、チャンクの分割。信用しないファイルを開く唯一の場所 | 別アカウント `analysis-prod`。1 件ごとに捨てる Fargate のタスク（Rust） |
 | `findings-attestor` | 所見に署名する。束を開かない | `analysis-prod` |
 | 動的な検査 | アプリを実機とエミュレーターで動かし、振る舞いを記録する | 別アカウント `dynamic-analysis` の端末の群 |
@@ -86,10 +86,11 @@ flowchart TB
 | `enforcement-service` | 公開の後の措置、承認、停止の一覧の組み立て | Fargate。審査と別に配備する |
 | `signing-service` | 目録・停止の一覧・領収・開発者の証明書・ほかのストアの認可の一覧・信頼の束への署名。証拠を自分で確かめる | 別アカウント `signing-prod`、HSM |
 | `storefront-api` | 端末のクライアント向けの API。商品の画面、更新の有無、目録の URL | Fargate |
-| `commerce-service` | 注文、権利、定期購入、返金、家族、開発者への通知 | Fargate |
+| `commerce-service` | 買い手のサインインと復旧、注文、権利、定期購入、返金、家族、開発者への通知 | Fargate |
 | `ledger-service` | 台帳、手数料、税、締め、支払い | Fargate |
 | `search-service`（`search-indexer` を含む） | 索引、検索、順位、ランキング | Fargate、OpenSearch、Valkey |
 | `integrity-service`・`review-writer` | 数えるかどうかの判断、数え直し、評価とレビュー | Fargate |
+| `operator-console` | ストアの中の人の画面と API。役割、JIT の権限、CS・T&S・法務の操作（[security-and-operations.md](security-and-operations.md) の 4.3 節） | Fargate。社の端末からだけ届く |
 | Aurora `catalog`・`commerce`・`ledger` | 3 つのクラスタ。1.2 の図では後の 2 つをまとめた | Aurora PostgreSQL 18 |
 | S3・CDN | 束の原本、チャンク、目録、停止の一覧 | 東京と大阪の S3、CDN 2 社 |
 | `install-agent`・`launch-guard` | 端末での検証と入れ替え、起動の前の確認 | 端末の OS の特権の部分（[device-contract.md](device-contract.md)） |
@@ -344,6 +345,7 @@ S1 の 1 か月。1 ドル 150 円、単価はすべて想定で、見積もり�
 
 | 題材 | 参照するもの |
 | --- | --- |
+| Auth0 | サインインの部品：パスキー（[ADR-0022](../../../auth0/docs/decisions/0022-webauthn-and-passkeys.md)）、リカバリーコード（[ADR-0023](../../../auth0/docs/decisions/0023-otp-and-recovery-codes.md)）、セッション（[ADR-0027](../../../auth0/docs/decisions/0027-server-side-sessions.md)）。全部の一覧は [accounts-and-sign-in.md](accounts-and-sign-in.md) の 4 節 |
 | Stripe | 台帳（[ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md)）、冪等（[ADR-0004](../../../stripe/docs/decisions/0004-idempotency.md)）、熱い口座（[ADR-0016](../../../stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md)）、3 者の照合（[ADR-0017](../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)）、事業者の審査（[ADR-0022](../../../stripe/docs/decisions/0022-merchant-onboarding-and-kyc.md)）、通知の署名と送り直し（[ADR-0025](../../../stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md)） |
 | メルカリ | 期限で動く取引（[ADR-0002](../../../mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md)）、振込（[ADR-0038](../../../mercari/docs/decisions/0038-payout-batching-execution-and-failure-handling.md)）、日本語の検索（[ADR-0018](../../../mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md)）、不正の規則（[ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md)）、審査の案件（[ADR-0052](../../../mercari/docs/decisions/0052-review-cases-queues-and-appeals.md)） |
 | Coinbase | 根の鍵の式（[ADR-0034](../../../coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md)）、署名の方針の表（[ADR-0035](../../../coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md)）、承認者の鍵（[ADR-0036](../../../coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md)）、`legal.*` の目録（[ADR-0062](../../../coinbase/docs/decisions/0062-legal-config-catalog-and-approval.md)） |
@@ -385,11 +387,12 @@ VS Code の題材にある拡張の置き場は、小さく無料のものであ
 
 ## 7. 領域の文書
 
-19 の領域がある。空き番号は、その領域が後から起票するときに使う。
+20 の領域がある。空き番号は、その領域が後から起票するときに使う。
 
 | ファイル | 範囲 | ADR | 空き番号 | レビュー | 関わる Epic |
 | --- | --- | --- | --- | --- | --- |
 | [developer-accounts.md](developer-accounts.md) | 開発者の登録、本人と組織の確認、役割、契約への同意、アプリの譲渡、停止 | 0014–0016 | 0017 | PM、法務 | E2 |
+| [accounts-and-sign-in.md](accounts-and-sign-in.md) | 買い手と開発者のサインイン、セッション、復旧と、その後の待ち | 0102–0103 | 0104 | セキュリティ、PM、法務 | E2、E8、E10、E14 |
 | [app-catalog-and-submission.md](app-catalog-and-submission.md) | app・build・version・listing・release、提出、再審査の級、サーバーで変わる中身の申告 | 0018–0020 | 0021 | PM、QA | E3 |
 | [automated-analysis.md](automated-analysis.md) | 静的・動的な検査、隔離した環境、似たアプリの検出、公開の後の見直し | 0022–0024 | 0025 | セキュリティ | E4 |
 | [review-pipeline.md](review-pipeline.md) | 審査の遷移の全表、待ち行列、指針のバージョン、審査員の画面、揃った判断、急ぎ、異議 | 0026–0029 | 0030 | PM、QA | E5 |
@@ -409,7 +412,7 @@ VS Code の題材にある拡張の置き場は、小さく無料のものであ
 | [compliance-japan.md](compliance-japan.md) | L1〜L15、`legal.*`、表示、透明性の報告、公的機関の求め | 0091–0093 | 0094 | 法務 | E18 |
 | [security-and-operations.md](security-and-operations.md) | AWS のアカウント、運用者の権限、監査ログ、観測、容量、CI/CD、DR、データの保持 | 0095–0100 | 0101 | Ops、セキュリティ | E1、E18 |
 
-- 基礎の ADR は 0001–0013。領域の ADR を足すときは、その領域の空き番号を使い、足りなければ 0102 から採番する。
+- 基礎の ADR は 0001–0013。領域の ADR を足すときは、その領域の空き番号を使い、足りなければ 0105 から採番する。
 - 統合の記録と、データモデルの工程へ渡す表の一覧は [design-log.md](design-log.md) にある。
 - データモデルの正本は [data-model.md](data-model.md) と [data-model/](data-model/) で、ADR の範囲を持たない。買い手のアカウントの置き場所だけは、[ADR-0100](../decisions/0100-account-rows-and-vault-schema.md) で決めた。
 

@@ -20,7 +20,7 @@
 | --- | --- |
 | [docs/](docs/README.md) | 設計ドキュメントの入口 |
 | [docs/intent.md](docs/intent.md) | 何を、なぜ作るか |
-| [docs/architecture/](docs/architecture/README.md) | 全体像と、19 の領域の文書（7 節に一覧） |
+| [docs/architecture/](docs/architecture/README.md) | 全体像と、20 の領域の文書（7 節に一覧） |
 | [docs/architecture/design-log.md](docs/architecture/design-log.md) | 設計の工程ごとに決めたことの記録 |
 | [docs/decisions/](docs/decisions/README.md) | ADR。どれも `proposed` |
 | [docs/quality.md](docs/quality.md)、[docs/roadmap.md](docs/roadmap.md)、[docs/runbooks/](docs/runbooks/README.md) | 品質、進め方、運用 |

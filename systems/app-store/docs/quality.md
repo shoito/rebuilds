@@ -40,9 +40,9 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | レベル | 対象 | 道具 | 実行タイミング |
 | --- | --- | --- | --- |
 | 単体 | 遷移、料率、税、期間、順位の式 | Vitest、cargo test | 保存のたび、PR |
-| 性質ベース | PROP-DEV・APP・ANL・REV・KEY・DLV・DVC・ENF・ENT・SUB・RFN・NTF・PRC・LED・PAY・FAM・PRV・RNK・RAT・OPN・LGL・OPS | fast-check、proptest | PR（2,000 試行）、夜間（20 万試行） |
+| 性質ベース | PROP-DEV・ACC・APP・ANL・REV・KEY・DLV・DVC・ENF・ENT・SUB・RFN・NTF・PRC・LED・PAY・FAM・PRV・RNK・RAT・OPN・LGL・OPS | fast-check、proptest | PR（2,000 試行）、夜間（20 万試行） |
 | 参照の実装との比べ | `subscription-ref`、`ledger-ref`、`stoplist-ref` | 自前 | PR、夜間 |
-| 表駆動 | DT-DEV、DT-APP、DT-ANL、DT-REV、DT-KEY、DT-DLV、DT-DVC、DT-ENF、DT-ENT、DT-SUB、DT-RFN、DT-NTF、DT-PRC、DT-COM、DT-TAX、DT-PAY、DT-FAM、DT-PRV、DT-RNK、DT-RAT、DT-OPN、DT-LGL、DT-OPS、DT-AGT | Vitest、cargo test（spec の表を読む） | PR |
+| 表駆動 | DT-DEV、DT-ACC、DT-APP、DT-ANL、DT-REV、DT-KEY、DT-DLV、DT-DVC、DT-ENF、DT-ENT、DT-SUB、DT-RFN、DT-NTF、DT-PRC、DT-COM、DT-TAX、DT-PAY、DT-FAM、DT-PRV、DT-RNK、DT-RAT、DT-OPN、DT-LGL、DT-OPS、DT-AGT | Vitest、cargo test（spec の表を読む） | PR |
 | ファジング | 束の展開、目録、停止の一覧、証明書の解析 | cargo-fuzz | 夜間 |
 | 拒否の側 | 偽の署名、用途の違う鍵、期限切れ、小さいビルドの番号、書き換えたチャンク | 試験のベクトル | PR |
 | 結合 | 提出 → 審査 → 署名 → 端末、購入 → 権利 → 台帳 → 通知 | Testcontainers、`device-sim`、`psp-sim` | PR、夜間 |
@@ -59,6 +59,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **D 購入と定期購入**：提供者の応答の前後の 8 か所でプロセスを落とし、請求と権利が 1 回だけになること。5 年分の時計。起点が 29・30・31 日の契約。入れ直しの後の 2 回目の購入、閉じた後の遅れた成功、請求の後で期間の前の解約、止める印の重なり、返金とチャージバックの同時。
 - **E お金**：手で計算した例を、経理が承認する。率の変わり目の前後に買って返す例。通貨の最小の単位が違う国。160 円を 3 回に分けて返す例、率の変わり目をまたぐ支払い、160 円 × 1,000 件の月の税の調整。チャージバックの開始・負け・勝ち・覆りの仕訳。
 - **F 個人の情報**：DT-PRV-1 の全ますを、画面・API・書き出し・通知・ログで確かめる。誕生日の 0 時の前後、2 月 29 日の生まれ、共有の終わりの 7 日と元の終わりの前後。
+- **I サインインと復旧**：DT-ACC-3 を、復旧の強さ・操作・71:59 と 72:00 の全組で回す。攻撃者と本人の 2 人が、復旧・取り消し・連絡先の変更を任意の順に行い、弱い復旧だけの人が本人を締め出せないこと。サインインを全部止めて、入っているアプリが動くこと。
 - **G 順位とレビュー**：端末の群れ、買った評価、競合への低評価の攻撃、**悪い更新への正しい怒り**（除く率 0.5% 以下）、名前の乗っ取り、検索の語の詰め込みの 6 つの場面。
 - **H 運用の境界**：DT-OPS-1 にないアカウントの組の通信を全部試す。停止の案件を開いたまま東京を切り、連番が重ならず、行が消えないこと。
 
@@ -137,19 +138,19 @@ SLO・アラート・リリースは [runbooks/](runbooks/README.md) にある�
 | Epic | 重点 | リリースの合否基準 |
 | --- | --- | --- |
 | E1 基盤 | RLS、outbox、監査ログ、H | RLS の性質が緑。DT-OPS-1 の外の経路が 0。エージェントの身分から承認の API が拒まれる |
-| E2 開発者の登録 | 役割、なりすまし、譲渡 | DT-DEV-1〜4 が緑。譲渡の例（[developer-accounts.md](architecture/developer-accounts.md) の 7.3 節）の全行が、`ledger` の合成の締めと一致する。法務：L6・L9 |
+| E2 開発者の登録 | 役割、なりすまし、譲渡、復旧 | DT-DEV-1〜4 と DT-ACC-6 が緑。メールだけの復旧が全部拒まれる。譲渡の例（[developer-accounts.md](architecture/developer-accounts.md) の 7.3 節）の全行が、`ledger` の合成の締めと一致する。法務：L6・L9 |
 | E3 アプリと提出 | DT-APP-1〜3 | PROP-APP-1〜5 が緑。[app-catalog-and-submission.md](architecture/app-catalog-and-submission.md) の 9 節の例が通る。法務：L12 |
 | E4 自動の解析 | 隔離、ファジング、上限 | 隔離の試験で外への通信 0。7 日の連続のファジングで停止 0。環境を見分ける合成のアプリの 60% 以上を双子で見つける（想定。最初の計測で置き直す）。法務：L15 |
 | E5 審査 | C | PROP-REV が緑。`review-triage-poc` の結果が記録済み。自動の承認は、影の評価の 3 か月で、人が安全の条で却下したものを通す判断が 0 件になるまで開かない。法務：L8 |
 | E6 署名と鍵 | B、鍵の式 | 拒否の側が全部緑。DT-KEY-1 の訓練（世代を上げる場面を含む）。`store-verify-device-poc`・`root-hsm-pq-survey`・`signing-throughput-poc` |
 | E7 配信 | 組み立ての性質、CDN 1 社の停止 | PROP-DLV が緑。A3 の後 5 分で目録が取れない。最大 1 Tbps の計画を CDN と合意。`delta-ratio-poc`・`cdn-price-poc` |
-| E8 端末 | 電源断、容量の不足、小さい番号 | 実機の全場面が緑。起動の道の全部で A4 が効く。DC-1〜DC-9 を満たすことの確認 |
+| E8 端末 | 電源断、容量の不足、小さい番号 | 実機の全場面が緑。サインインを止めても、入っているアプリの起動が 1 台も止まらない。起動の道の全部で A4 が効く。DC-1〜DC-9 を満たすことの確認 |
 | E9 公開の後の措置 | A | DT-ENF が緑。停止の経路だけの大阪への切り替えが 30 分以内。負荷の試験は最大 約 3.3 万回/秒で行う。実機の訓練で NFR-001・NFR-002。`stop-propagation-poc`。法務：L1・L14 |
-| E10 購入と権利 | D | PROP-ENT が 7 日続けて緑。法務：L2・L9 |
+| E10 購入と権利 | D、I | PROP-ENT と PROP-ACC が 7 日続けて緑。法務：L2・L9 |
 | E11 価格・税・台帳 | E | DT-TAX-1 を経理が承認。PROP-LED-1 が緑。法務：L3・L4・L5 |
 | E12 定期購入 | D | `subscription-ref` と 5 年分が一致。DT-SUB-1〜4 が緑。`renewal-peak-poc`。法務：L6 |
 | E13 返金と通知 | 重複、順序、送り直し | 通知の欠けを履歴の API で全部取り直せる。法務：L7・L9 |
-| E14 家族と未成年 | F、承認の抜け | PROP-PRV-2 が緑。法務：L7 |
+| E14 家族と未成年 | F、I、承認の抜け | PROP-PRV-2 と DT-ACC-5 が緑。法務：L7 |
 | E15 開発者への支払い | E、保留、失敗 | 合成の開発者 1,000 で 3 回の締めが 0 円の差。本番の値での影の締めの 2 回も 0 円の差。法務：L3・L13 |
 | E16 検索・順位・レビュー | G | K9。正しい評価を除く率 1% 以下（`excluded` の月 1,000 件の抜き取りで測る）。法務：L8・L11 |
 | E17 開いた道 | DT-OPN-1〜4 | 率がコードにない。印の行から人をたどれない。自社の役割で他社の売上が読めない。画面の文言を法務が確認。法務：L1 |

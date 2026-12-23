@@ -4,9 +4,9 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、制約、やらないこと、法務の確認待ち（L1〜L15）、PM の判断待ち（P1〜P21）、PoC、出典 | PM |
-| [architecture/](architecture/README.md) | 全体像、主要な流れ、本家の形と意図した違い、規模の段階（S1〜S3）、費用のモデル、非機能要件、技術スタック、主な決定、リスク、領域（17）と ADR の番号の範囲、Epic。領域の文書は下の表 | Dev |
-| [decisions/](decisions/README.md) | ADR の一覧（0001〜0081。空きの番号がある。どれも `proposed`） | Dev |
+| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、制約、やらないこと、法務の確認待ち（L1〜L15）、PM の判断待ち（P1〜P23）、PoC、出典 | PM |
+| [architecture/](architecture/README.md) | 全体像、主要な流れ、本家の形と意図した違い、規模の段階（S1〜S3）、費用のモデル、非機能要件、技術スタック、主な決定、リスク、領域（18）と ADR の番号の範囲、Epic。領域の文書は下の表 | Dev |
+| [decisions/](decisions/README.md) | ADR の一覧（0001〜0083。空きの番号がある。どれも `proposed`） | Dev |
 | [quality.md](quality.md) | 品質の目標とリスク、テストの構成、領域ごとの重点、AI 自体の品質、本番での検証、Epic ごとの合否基準 | QA |
 | [roadmap.md](roadmap.md) | Epic と Story、依存、エージェントに任せないこと、後回しにしたもの | PM |
 | [runbooks/](runbooks/README.md) | SLI と SLO、リリースとロールバック、アラートと手順、定期作業 | Ops |
@@ -23,6 +23,7 @@
 | [epaper.md](architecture/epaper.md) | 遅い画面と電池で、どう読ませるか |
 | [library-and-sync.md](architecture/library-and-sync.md) | 本棚と、位置・メモの同期 |
 | [licensing-and-protection.md](architecture/licensing-and-protection.md) | 端末ごとのライセンス、発売の瞬間、なくした端末 |
+| [reader-accounts.md](architecture/reader-accounts.md) | 端末をなくした読者に、本・端末・メモをいつ渡すか。1 台を回して使うとき |
 | [revisions-and-withdrawals.md](architecture/revisions-and-withdrawals.md) | 改訂の届け方と、理由ごとの取り下げ |
 | [publisher-portal-and-catalog.md](architecture/publisher-portal-and-catalog.md) | 作者と出版社の画面、権利の確かめ、値段、審査 |
 | [subscription-and-payouts.md](architecture/subscription-and-payouts.md) | 読んだ量の数え方と、作者への分け方 |

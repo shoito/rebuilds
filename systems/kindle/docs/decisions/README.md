@@ -83,4 +83,6 @@ Kindle の再構築に関する決定。リポジトリ共通の決定は [docs/
 | [0079](0079-independent-watch-and-unverified-state.md) | 別のアカウントの見張りと、「確かめられていない」の扱い | proposed |
 | [0080](0080-ci-gates-by-changed-path.md) | 触れた場所ごとの CI の関門と、正解の変更の分け方 | proposed |
 | [0081](0081-staged-rollout-per-artifact-and-store.md) | 段階の配布を、出すものと店ごとに決める | proposed |
+| [0082](0082-reader-sign-in-and-staged-recovery.md) | 読者のサインインを専用の部品に置き、回復した人に、買った本はすぐ、メモとお金は 72 時間待って渡す | proposed |
+| [0083](0083-one-reader-per-device-and-temporary-slot.md) | 1 台の端末の読者は 1 人とし、サインアウトで本と記録を消す。回復の待ちの間だけ、仮の枠を 1 つ使える | proposed |
 <!-- adr-index:end -->

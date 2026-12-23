@@ -23,7 +23,7 @@ date: 2026-12-23
 1 を採用する。期限つき（JIT）の権限と「見せる」操作の形は [メルカリの ADR-0070](../../../mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md)、本人が渡した範囲だけを見る形は [Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)、ハッシュの鎖は [Workday の ADR-0048](../../../workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md) を引き継ぐ。この題材で決めるのは次の 4 つ。
 
 1. **操作と権限の組は DT-OPS**（[security.md](../architecture/security.md) の 4.3 節）で決め、表にない組は API が拒む。人数の正本が別の ADR にある行は、そちらに従う。
-2. **緊急の DB の読み取りは `rights` のクラスタだけ。** 位置とメモの `reading`、読んだ量の `metering`（[ADR-0074](0074-aurora-clusters-by-purpose.md)）には、人が入る役割を作らない。`rights` の中でも、会員と支払いの番号の対応（`store_link`。[ADR-0068](0068-reading-stores-and-monthly-pseudonyms.md)）は、この読み取りから除く。調べは、レビューを通した集計の処理を CI から流し、20 人未満の数を伏せて返す。
+2. **緊急の DB の読み取りは `rights` のクラスタだけ。** 位置とメモの `reading`、読んだ量の `metering`（[ADR-0074](0074-aurora-clusters-by-purpose.md)）には、人が入る役割を作らない。`rights` の中でも、会員と支払いの番号の対応（`store_link`。[ADR-0068](0068-reading-stores-and-monthly-pseudonyms.md)）と、読者のサインインの表（`signin`。[ADR-0082](0082-reader-sign-in-and-staged-recovery.md)）は、この読み取りから除く。調べは、レビューを通した集計の処理を CI から流し、20 人未満の数を伏せて返す。
 3. **監査の行に、読者の ID と本の ID を一緒に書かない。** 両方に関わる操作は、案件の ID だけを書く。組は案件の中にあり、開くには権限が要る。
 4. **監査は操作と同じトランザクションで書く。** 書けなければ操作も失敗させる。1 分ごとに `log-archive` へ写し、変更できない設定にする。
 

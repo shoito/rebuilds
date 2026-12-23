@@ -529,7 +529,7 @@
 
   <section class="s" id="data-model">
     <h2>データモデルの読み方</h2>
-    <p>サーバーの表は 88 種類あります。全部を追わず、読者から出る 2 本の枝だけを見ます。「開いてよいか」の枝と、「どこまで読んだか」の枝です。</p>
+    <p>サーバーの表は 96 種類あります。全部を追わず、読者から出る 2 本の枝だけを見ます。「開いてよいか」の枝と、「どこまで読んだか」の枝です。</p>
     <pre class="mermaid">erDiagram
   editions ||--|{ content_revisions : "内容のバージョン"
   content_revisions ||--o{ revision_maps : "対応表"
@@ -547,7 +547,7 @@
       <li><strong>図にない線に意味がある。</strong>支払いのための記録は別の置き場にあり、月ごとに変わる仮の番号で書きます。位置の表とは、そのままでは結べません。</li>
     </ul>
     <p>「版」という語にも注意してください。<code>editions</code> は商品としての版（第 2 版など）、<code>content_revisions</code> は同じ商品の中身の直しです。</p>
-    <p class="doc-only"><small>設計で効くところ：全体の図と約束は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> の 4 節と 6 節、借りた本を分けた理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0048-loans-separate-and-erasable.md">ADR-0048</a>。図は主な表だけです。読者のサインインと回復は、受け持つ文書がまだありません（DOC-083）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：全体の図と約束は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> の 4 節と 6 節、借りた本を分けた理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0048-loans-separate-and-erasable.md">ADR-0048</a>。図は主な表だけです。読者のサインインと回復は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/reader-accounts.md">reader-accounts.md</a> にあります。</small></p>
   </section>
 
   <section class="s" id="learn">
@@ -662,10 +662,10 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/typesetting-engine.md">typesetting-engine.md</a> <span>— 場所の指し方と、行の組み方</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">library-and-sync.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/reader-app.md">reader-app.md</a> <span>— 2 台の端末、メモ、読む画面</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/book-package-and-conversion.md">book-package-and-conversion.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/fixed-layout-and-manga.md">fixed-layout-and-manga.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/epaper.md">epaper.md</a> <span>— 原稿から画面まで</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/licensing-and-protection.md">licensing-and-protection.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/revisions-and-withdrawals.md">revisions-and-withdrawals.md</a> <span>— 開く許可、直し、止め方</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/licensing-and-protection.md">licensing-and-protection.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/revisions-and-withdrawals.md">revisions-and-withdrawals.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/reader-accounts.md">reader-accounts.md</a> <span>— 開く許可、直し、止め方、サインインと回復</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/subscription-and-payouts.md">subscription-and-payouts.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/privacy-and-regulatory-japan.md">privacy-and-regulatory-japan.md</a> <span>— 読んだ量の分け方と、読書の記録</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/speech-and-accessibility.md">speech-and-accessibility.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/search-and-dictionary.md">search-and-dictionary.md</a> <span>— 聞いて読む、探す、引く</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> <span>— 88 種類の表と、消した後に残るもの</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> <span>— 96 種類の表と、消した後に残るもの</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/kindle/docs/decisions">decisions/</a> <span>— 特に 0001〜0013。中心は 0002</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md">design-log.md</a> <span>— 解いた食い違いと、判断に回したもの</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/runbooks/README.md">runbooks/</a> <span>— 試し方、作る順、誤った取り下げの手順</span></li>

@@ -38,6 +38,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- DT-REGDEV の全行。PROP-DEVICE：任意の操作の列で、`active` の端末が 10 台を超えない。
+- DT-REGDEV の全行。PROP-DEVICE：任意の操作の列で、`active` の端末が 10 台を超えない（回復の待ちの間の仮の枠を除く。[ADR-0083](0083-one-reader-per-device-and-temporary-slot.md)）。
 - 作り直しを 3 回くり返しても、枠と外す回数が変わらない。
 - なくした端末をつないだとき、未送信のメモがサーバーに残り、位置が動かず、端末の本が消える。

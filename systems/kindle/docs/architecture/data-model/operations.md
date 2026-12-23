@@ -103,7 +103,7 @@ erDiagram
 | `grant_id` | `uuid` | 不可 | 主キー |
 | `case_id` | `uuid` | 不可 | — |
 | `operator_ref` | `text` | 不可 | — |
-| `operation_code` | `text` | 不可 | `O1`〜`O13` |
+| `operation_code` | `text` | 不可 | `O1`〜`O14` |
 | `expires_at` | `timestamptz` | 不可 | 2 時間。`O10` は 60 分、`O7` は 1 件 5 分 |
 | `revoked_at` | `timestamptz` | 可 | — |
 

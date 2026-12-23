@@ -42,6 +42,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 新しい購入 | — | [ADR-0007](../decisions/0007-purchase-and-entitlement-model.md) | `ops.purchases_enabled`（止めるだけ） |
 | 自動の承認 | 条件は決定表 | [ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md) | `ops.auto_approval_enabled`（止めるだけ。人の待ち行列に回る） |
 | 支払いの一括 | 月 1 回 | [ADR-0009](../decisions/0009-money-ledger-tax-and-payouts.md) | `ops.payouts_enabled`（止めるだけ） |
+| メールだけの復旧 | 1 アカウントに 1 日 3 回 | [ADR-0103](../decisions/0103-recovery-strength-and-staged-return.md) | `ops.weak_recovery_enabled`（止めるだけ。リカバリーコードの復旧は続く） |
 | 自動の返金 | 条件は DT-RFN-1 | [ADR-0061](../decisions/0061-refund-cases-and-automatic-lines.md) | `ops.auto_refund_enabled`（止めるだけ。人の待ち行列に回る） |
 | 別の決済・外へのリンクの印 | — | [ADR-0088](../decisions/0088-payment-route-tokens-and-notices.md) | `ops.route_tokens_enabled`（新しい印を止めるだけ） |
 | 詰め合わせの掃除 | 1 回に全体の 5% まで | [ADR-0040](../decisions/0040-pack-retention-and-sweep.md) | `ops.pack_sweep_enabled`（止めるだけ） |
@@ -103,6 +104,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 人とアプリの組がログにある | `linkage-found-in-logs.md` | `data-class-registry-and-log-allowlist` |
 | 審査員の鍵の漏れの疑い | `reviewer-key-compromise.md` | `reviewer-decision-signatures` |
 | 開発者のアカウントの乗っ取りの疑い | `developer-account-takeover.md` | `developer-restrictions-and-appeal` |
+| 買い手の復旧の求めの急な増加、乗っ取りの波 | `buyer-account-takeover.md` | `buyer-recovery-and-holds` |
 | マルウェアの型の誤り | `malware-signature-false-positive.md` | `static-checks` |
 | 返金の求めの急増 | `refund-surge.md` | `refund-rules-and-queue` |
 | 承認のない未成年の請求（K10） | `minor-charge-without-approval.md` | `ask-guardian` |
@@ -118,6 +120,8 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | `ledger-mismatch.md` | `ledger_rejects` の見方、影の計算の差、締めを止める手順 |
 | `psp-outage.md` | `unknown` の数の見方、72 時間の人の確かめ、購入の受け付けの停止と再開 |
 | `payout-failure.md` | 提供者の停止、途中で落ちた一括、口座の乗っ取り、期日の遅れの知らせ |
+| `buyer-account-takeover.md` | `ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方（DT-ACC-4）、買った物を止めないことの確かめ、返金へのつなぎ、東京から大阪へ切り替えた時の待ちの置き直し |
+| `developer-account-takeover.md` | `submission_hold`、証明書の取り消し、口座の保留、出たバージョンの確かめ、復旧の手順（DT-ACC-6）と急ぎの直しでの本人の確かめ方 |
 | `cdn-outage.md` | DT-DLV-3、1 社を外す・10% ずつ戻す |
 | `review-backlog.md` | 急ぎの受け付けの止め方、待ち時間の公開、人の足し方。自動の承認の条件を緩めない |
 | `sandbox-escape.md` | ハッシュの作り直し、署名の止め方 |

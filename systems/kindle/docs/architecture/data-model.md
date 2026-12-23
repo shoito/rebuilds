@@ -1,6 +1,6 @@
 # Data model: Kindle
 
-本システムの状態の、置き場所と規約の正本。表の列の正本は [data-model/](data-model/) の 12 のファイルで、この文書は、規約、全体の ER 図、道筋、例、横断の不変条件を持つ。領域の文書の「data-model」の項目は、提案の記録として残す。列が違うときは、ここが正である。振る舞いは領域の文書が、値（期間、上限、大きさ）は ADR が正である。
+本システムの状態の、置き場所と規約の正本。表の列の正本は [data-model/](data-model/) の 13 のファイルで、この文書は、規約、全体の ER 図、道筋、例、横断の不変条件を持つ。領域の文書の「data-model」の項目は、提案の記録として残す。列が違うときは、ここが正である。振る舞いは領域の文書が、値（期間、上限、大きさ）は ADR が正である。
 
 方針は 4 つである。
 
@@ -17,6 +17,7 @@
 | --- | --- | --- |
 | [catalog-and-publishing.md](data-model/catalog-and-publishing.md) | 作品、版、発売の時刻、店に出す写し、値段、権利の根拠、審査 | 17 |
 | [authors.md](data-model/authors.md) | 作者と出版社のアカウント、大事な操作の待ち | 4 |
+| [reader-accounts.md](data-model/reader-accounts.md) | 読者のアカウント、サインイン、回復、待ちの印 | 8 |
 | [content-and-packages.md](data-model/content-and-packages.md) | 内容のバージョン、対応表の目録、変換、部分の記録 | 12 |
 | [entitlements-and-licences.md](data-model/entitlements-and-licences.md) | 買った権利、借りた本、端末、ライセンス、本の鍵 | 8 |
 | [withdrawals.md](data-model/withdrawals.md) | 止める札、操作、申し立て | 4 |
@@ -28,7 +29,7 @@
 | [object-stores.md](data-model/object-stores.md) | S3、目録、部分の中身、鍵、キュー、控え | — |
 | [device-stores.md](data-model/device-stores.md) | 端末の 3 つの置き場、OS の保管、メモリ | — |
 
-サーバーの表は 88 種類。`outbox` と `processed_events` は `rights` と `reading` に 1 つずつあるので、置く数は 90（`rights` 71、うち `store_link` 2。`reading` 10。`metering` 9、うち `store_marks` 1）である。端末には、`user.sqlite` に 14、`cache.sqlite` に 3 の表がある。
+サーバーの表は 96 種類。`outbox` と `processed_events` は `rights` と `reading` に 1 つずつあるので、置く数は 98（`rights` 79、うち `store_link` 2、`signin` 8。`reading` 10。`metering` 9、うち `store_marks` 1）である。端末には、`user.sqlite` に 14、`cache.sqlite` に 3 の表がある。
 
 ## 2. 置き場所
 
@@ -40,6 +41,7 @@
 | --- | --- | --- | --- |
 | `rights` | 表ごとに 1 つの部品 | 作品、権利、端末、ライセンス、取り下げ、締めの状態、監査 | どこまで読んだかは**ない**。ただし、緊急の読み取り（O10。別の 2 人の承認、60 分）では、**買った本と借りた本の一覧が見える** |
 | `rights` の `store_link` | 受け取り口。消す仕事は月の行を消すだけ | 読者と、支払いの番号・仮の ID の対応 | 見えない。O10 からも外す |
+| `rights` の `signin` | `account-service` | 読者のメール、パスキー、セッション、回復 | 見えない。本の ID がない。O10 からも外す |
 | `reading`（`store_sync`） | `reader-api` | 位置、メモ、本棚の写し | 見えない。人の役割がない |
 | `metering`（`store_meter`） | 受け取り口と締めの作業 | 仮の ID ごとの読んだ範囲と金額 | 見えない。人の役割がない |
 | `metering`（`store_marks`） | 締めの作業 | 番号ごとの、数えたページ | 見えない。人の役割がない |
@@ -69,6 +71,7 @@
 | `read_marks`、`payout_member_numbers` | **残る。** どの本のどのページを数えたかと、数えた月 | **残る。** 会員をやめてから 24 か月 |
 | `entitlements`、注文 | 残る。買った本を読むために要る | 決済の側の決まり |
 | `payout_totals`、`month_closes`、`author_stat_buckets` | 読者の行ではない | 同左 |
+| `signin` の 8 表 | 残る。サインインに要る | `reader_accounts` の番号と終わりの日時だけが残る |
 | `erase_requests` | 消した事実だけが 40 日ほど残る | 同左 |
 | バックアップ | 35 日で消える。戻したら、`erase_requests` でもう一度消す | 同左 |
 | ほかの端末 | 次につながった時に消える。つながらない端末には残る | 同左 |
@@ -80,7 +83,7 @@
 
 読者の本名と住所、カードの番号、作者の口座の番号、本文を横断する検索の索引、検索した語、辞書で引いた語、障害の種類、ページをめくった時刻の列、部分の鍵と本の鍵の平文。
 
-**読者のアカウント**はどの領域も持たない（DOC-083）。この文書は `reader_id`（`uuid`）という参照だけを使う。要る約束は 3 つ：番号を使い回さない、退会の知らせを 1 回以上送る、認めた要求に `reader_id` を付ける。ログインの方法は決めない。
+**読者のアカウント**は [reader-accounts.md](data-model/reader-accounts.md) が持つ。ほかの表は `reader_id`（`uuid`）だけで指す。アカウントの側が守る約束は 3 つ：番号を使い回さない、退会の知らせを 1 回以上送る、認めた要求に `reader_id` を付ける。
 
 ## 3. 規約
 
@@ -178,10 +181,12 @@ erDiagram
 
 ```mermaid
 erDiagram
-    reader_account ||..o{ entitlements : "reader_id"
-    reader_account ||..o{ loans : "reader_id"
-    reader_account ||..o{ devices : "reader_id"
-    reader_account ||..o| reader_sync_states : "reader_id"
+    reader_accounts ||--|{ reader_passkeys : "signs in"
+    reader_accounts ||--o{ reader_holds : "waits"
+    reader_accounts ||..o{ entitlements : "reader_id"
+    reader_accounts ||..o{ loans : "reader_id"
+    reader_accounts ||..o{ devices : "reader_id"
+    reader_accounts ||..o| reader_sync_states : "reader_id"
     entitlements }o--|| editions : "bought"
     loans }o--|| editions : "borrowed"
     devices ||--o{ licence_entries : "latest per book"
@@ -194,7 +199,7 @@ erDiagram
     reader_sync_states ||--o{ library_items : "change_seq"
 ```
 
-`reader_account` は表ではなく、まだ領域のない読者のアカウントへの参照である。
+`reader_accounts` は `rights` の別のスキーマ `signin` にあり、外部キーを張らない。
 
 **読んだ量から支払いまで**（`store_link`、`metering`、`rights`）
 
@@ -360,6 +365,8 @@ flowchart LR
 | I14 | 監査に、読者と本の組がない | `audit_entries` の CHECK | PROP-SEC-3 |
 | I15 | 大阪にそろう前の内容を公開しない | `builds.osaka_ready_at` の CHECK | 切り替えの訓練 |
 | I16 | 部分の鍵が、目録のほかにない | `package_parts` に列がない。漏れの走査 | 毎日の走査 |
+| I17 | 弱い回復で登録した端末に、`history_after` の前は、位置・メモ・隠した本を返さない | `reader-api` が端末の行を見る。読めなければ返さない | PROP-RECOVER-2 |
+| I18 | 回復・取り消し・錠で、`entitlements` と `annotations` の行が減らない | `account-service` に、その 2 表を書く権限がない | PROP-RECOVER-3 |
 
 ## 7. この工程で決めたこと
 
@@ -395,7 +402,7 @@ flowchart LR
 | 「（案）」と書いた保持の期間（端末、辞書の束、入稿の一覧、書き出しなど） | 表の値を仮に使う。読者の行は `legal.retention` に足す | 法務（L9）、PM |
 | 貸し出しの行を消す時期 | ADR-0048 の仮の値 | 法務（L9） |
 | 本文の重なりの印の間引き（256 に 1 つ） | 仮。見つける率を `text_fingerprints` の PoC で測る | QA |
-| 読者のアカウントの表 | 参照の名前だけ | PM（DOC-083） |
+| サインインの表の保持の期間 | [reader-accounts.md](data-model/reader-accounts.md) の（案） | 法務（L9） |
 | `content_rev_usages` を 1 日 1 回にしてよいか | 公開の前に、もう一度だけ集める | Dev |
 
 ## 10. 領域の文書・ADR との食い違い

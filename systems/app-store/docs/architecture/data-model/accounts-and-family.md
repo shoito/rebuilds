@@ -125,6 +125,7 @@ erDiagram
 | `account_id` | `uuid` | 不可 | 主キー。外部キー |
 | `name_enc`・`email_enc`・`phone_enc` | `bytea` | 可 | アカウントごとのデータ鍵で暗号化 |
 | `email_hash` | `bytea` | 不可 | HMAC。一意 |
+| `previous_email_enc`・`previous_email_until` | `bytea`・`timestamptz` | 可 | アドレスを変えた後の 30 日。知らせと、強い復旧だけに使う（[accounts-and-sign-in.md](../accounts-and-sign-in.md)） |
 | `birth_date_enc` | `bytea` | 可 |  |
 | `data_key_ref` | `text` | 不可 | 消すときは鍵も捨てる |
 | `psp_customer_ref` | `text` | 可 | 支払いの手段は提供者の側にある |
@@ -269,4 +270,4 @@ erDiagram
 
 - 買い手のアカウントの行 `accounts` と、金庫 `account_vault` の置き場所を [ADR-0100](../../decisions/0100-account-rows-and-vault-schema.md)（`proposed`）で決めた。領域の文書は「アカウントの金庫」と書くだけで、どのクラスタのどの表かを決めていなかった。
 - `guardian_app_consents` を足した。[family-and-minors.md](../family-and-minors.md) の 4.7 節の取り消しを、置く表がなかった。
-- サインインの手段（パスキー、セッション、復旧）の表は、設計する領域がまだない。ここでは作らない（[data-model.md](../data-model.md) の 9 節）。
+- サインインの手段（パスキー、セッション、復旧）の表は、[sign-in.md](sign-in.md) に置く。

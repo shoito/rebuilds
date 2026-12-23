@@ -20,6 +20,7 @@
 | 端末での停止（A4〜A6）、A1〜A3 の行の作り方 | [enforcement.md](enforcement.md) |
 | 口座の確認、支払いの保留と最低の額、源泉徴収 | [developer-payouts.md](developer-payouts.md) |
 | 手数料の率と、小規模の開発者の区分の計算 | [pricing-tax-and-ledger.md](pricing-tax-and-ledger.md) |
+| サインインの手段、セッション、復旧の手順 | [accounts-and-sign-in.md](accounts-and-sign-in.md) |
 | ほかのストアの運営者の登録 | [openness.md](openness.md) |
 | 販売者の表示の事項 | [compliance-japan.md](compliance-japan.md) |
 
@@ -102,6 +103,7 @@ stateDiagram-v2
 | F10 | `account_suspended` | × | × | × | × | × |
 | F11 | `account_terminated` | × | × | × | × | × |
 
+- F8 の「復旧」は、`owner` の復旧である。ほかの人の復旧では、その人だけが 72 時間、公開と 5 節の ◎ の操作をできない（[accounts-and-sign-in.md](accounts-and-sign-in.md) の DT-ACC-6）。
 - `payout` の「×」は「払わないと決めた」ではなく「保留を求める」である。保留の扱いと期間は、[developer-payouts.md](developer-payouts.md) が決める。
 - `maintain` が閉じると、アプリごとに A1 の行を置く。再取得を止める A3 と、端末で止める A4〜A6 は、別に決める。
 - F3・F4・F7 で `submit` が閉じていても、**安全の直し**は出せる。T&S の担当が、案件に結んでそのアプリの提出を 1 件だけ開ける。穴のあるアプリを、事務の都合で放っておかないためである。
@@ -256,7 +258,7 @@ sequenceDiagram
 
 - 書類の画像を持たない。持つのは、結果・提供者の番号・日時・突き合わせのハッシュだけ。ハッシュの鍵は KMS に置き、アプリの DB から逆に引けないようにする。
 - 組織の表は FORCE RLS で組織ごとに分ける。`identity_links` は、確認の担当の役割だけが読む。
-- 復旧は、いちばん弱い入口になる。メールだけで復旧できる道を作らない。確認をやり直し、72 時間の待ちを置く。
+- 復旧は、いちばん弱い入口になる。メールだけで復旧できる道を作らない。確認をやり直し、72 時間の待ちを置く。手順は [accounts-and-sign-in.md](accounts-and-sign-in.md) の 9 節。
 - 招待のリンクは 7 日で切れ、1 回だけ使える。
 - 問い合わせの窓口の人は、役割も口座も変えられない。
 

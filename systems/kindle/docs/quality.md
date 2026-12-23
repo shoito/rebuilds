@@ -104,6 +104,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 - 題・本文・位置・メモ・会員の ID が、アプリのログ、落ちた時の報告、通知の本文、作者の画面、分析、サポートの画面に出ないことを、経路の行ごとに確かめる。
 - 経路の行には、次も入れる：端末の `user.sqlite`・`cache.sqlite`（本文の文字は、`Anchor` の控えと、読者が選んだ文だけ）、アプリの切り替えの画面、OS のクラウドの写し、CDN とエッジの防御のログ、トレース、CI の失敗の記録、探した語と引いた語、パッケージの目録。
+- 共有の端末：2 人の読者のサインインとサインアウト、通信の切断、電源断を任意に並べ、前の人の合成の題とメモが、画面・検索・通知・ファイルに出ない。弱い回復で登録した端末への答えに、待ちの前の位置とメモがない。
 - 作者の画面の数は、もとの人数が 20 未満のときに「20 人未満」になる。日・週・月の数の引き算で、少ない人数の分が求まらない。
 
 **H. 読み上げとアクセシビリティ（DT-TTS、PROP-TTS）**
@@ -129,6 +130,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 読むアプリ（E4） | DT-READ-001〜003、PROP-READ-001〜004 |
 | 位置と改訂（E5） | PROP-POS、PROP-POS-001〜006、PROP-MAP、DT-MAP、DT-POS-001・002 |
 | 本棚と同期（E6） | PROP-SYNC、PROP-ANNOT、PROP-RESET、PROP-EXPORT、DT-OPEN、DT-ANNOT、DT-RESET、DT-SHELF |
+| 読者のアカウント（E7） | DT-RECOVER、DT-RETURN、DT-SHARED、PROP-RECOVER-1〜3、PROP-SHARED-1・2 |
 | ライセンス（E7） | DT-LIC、DT-LICOPEN、DT-ENT、DT-REGDEV、DT-KEYUSE、DT-ADM、PROP-LIC、PROP-ENT、PROP-DEVICE、PROP-TIME、PROP-INF-1 |
 | 改訂と取り下げ（E8） | DT-WD、DT-WDSTATE、DT-WDGUARD、DT-CLAIM、DT-REVKIND、DT-REVDLV、PROP-WD、PROP-REV、PROP-REVDLV |
 | 投稿と作品（E9） | DT-PUB、DT-RIGHTS、DT-PRICE、DT-REVIEW、DT-ATO、PROP-PUB、PROP-PRICE、PROP-SAMPLE、PROP-INTAKE、PROP-SEC-4 |
@@ -231,7 +233,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | E4 読むアプリ | 速さ、オフライン、古いバージョンからの更新 | NFR-001・NFR-002。更新で本とメモが残る |
 | E5 位置 | B | PROP-POS・PROP-MAP が 7 日続けて緑。DT-MAP が緑 |
 | E6 本棚と同期 | 模擬（D） | 夜間 20 万の列が 7 日続けて緑。L3 の確認済み（書き出し） |
-| E7 ライセンス | E、鍵の扱い | DT-LIC が緑。NFR-008・NFR-009。L2・L11 の確認済み |
+| E7 ライセンス | E、G、鍵の扱い、読者の回復 | DT-LIC、DT-RETURN、PROP-RECOVER、PROP-SHARED が緑。`account-service` を 30 日止めても買った本が開く。NFR-008・NFR-009。L2・L11・L12（子どもの回復）の確認済み |
 | E8 改訂と取り下げ | E、承認と上限 | DT-WD が緑。誤った取り下げの訓練で 1 時間以内に戻る。L1・L11・L14 の確認済み |
 | E9 投稿と作品の管理 | 権利の確かめ、値段の表示、審査、アクセシビリティ | L1・L6・L7・L10・L12・L13 の確認済み |
 | E10 漫画 | 見開きの表、先読み | DT-SPREAD が緑。10 Mbps で 1 秒に 1 ページめくっても、白い画面が 0 回。`manga-image-poc` の結果が記録済み |

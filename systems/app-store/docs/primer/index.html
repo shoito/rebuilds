@@ -550,7 +550,7 @@
 
   <section class="s" id="data-model">
     <h2>データモデルの読み方</h2>
-    <p>サーバーの表は 179 あります。全部を追う必要はありません。この資料で見た 3 つの道筋、「審査から端末へ」「停止から端末へ」「購入から支払いへ」の主な表だけを並べます。</p>
+    <p>サーバーの表は 190 あります。全部を追う必要はありません。この資料で見た 3 つの道筋、「審査から端末へ」「停止から端末へ」「購入から支払いへ」の主な表だけを並べます。</p>
     <pre class="mermaid">erDiagram
   apps ||--o{ submissions : "提出"
   submissions ||--o{ review_decisions : "決定"
@@ -691,7 +691,7 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/device-contract.md">device-contract.md</a> <span>— 止める段、承認、停止の一覧、端末での確認</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/app-catalog-and-submission.md">app-catalog-and-submission.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/automated-analysis.md">automated-analysis.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/review-pipeline.md">review-pipeline.md</a> <span>— 提出、機械の検査、人の審査</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/signing-and-keys.md">signing-and-keys.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/distribution.md">distribution.md</a> <span>— 鍵と署名、差分、段階のリリース</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/purchases-and-entitlements.md">purchases-and-entitlements.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/subscriptions.md">subscriptions.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/family-and-minors.md">family-and-minors.md</a> <span>— 購入、定期購入、家族と未成年</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/purchases-and-entitlements.md">purchases-and-entitlements.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/subscriptions.md">subscriptions.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/family-and-minors.md">family-and-minors.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/accounts-and-sign-in.md">accounts-and-sign-in.md</a> <span>— 購入、定期購入、家族と未成年、サインインと復旧</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/pricing-tax-and-ledger.md">pricing-tax-and-ledger.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/developer-payouts.md">developer-payouts.md</a> <span>— 率と税、台帳、開発者への支払い</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/search-and-ranking.md">search-and-ranking.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/openness.md">openness.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/compliance-japan.md">compliance-japan.md</a> <span>— 順位、開いた道、法務の確認待ちの扱い</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/app-store/docs/decisions">decisions/</a> <span>— 特に 0001〜0013。中心は 0002（公開の後の停止）</span></li>
