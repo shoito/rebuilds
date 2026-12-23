@@ -120,6 +120,8 @@ PM の方針（本家に寄せ、判断が要るところは推奨の既定案�
 | 取り戻したアカウントに、ほかの人の足したものが残る（DOC-505） | 本人が「止める」を押す → 2 要素を設定し直すと、錠が解ける → 足されていた管理者、支払いの口座、予約の公開は生きている → 25 日に、ほかの人の口座へ送る。錠の間も、支払いと予約の公開と削除の作業は動いていた | 本人を前からの手段か身元の確認で確かめる。生きているものを全部見せ、残すものを選び終えてから、最後に解く。作業は、動く直前に錠を見る（[accounts-and-safety.md](accounts-and-safety.md) の 5.4 節、[monetization-and-payouts.md](monetization-and-payouts.md) の 8.2 節、[ADR-0060](../decisions/0060-authentication-2fa-and-creator-sessions.md)） |
 | 1 つの状態が 2 つの理由を表し、片方を外すと全部が解ける（DOC-506） | アカウントが乗っ取りの疑いで `locked` になる → 別の件でも止める：もう `locked` なので、どこにも書かれない → 本人の手続きが終わる → 別の件が残っているのに開く。strike と即時の終了、収益化を止める 3 つの理由も同じ。動画の措置は逆に、取り消しても `state` が `removed` のまま戻らない | 理由を、1 件ごとに別の行で持つ。対象の行を固定してから、残っている行を全部読み、状態を決め直す。措置は、動画の `state` を変えない（[accounts-and-safety.md](accounts-and-safety.md) の 5.4・9.3 節、[monetization-and-payouts.md](monetization-and-payouts.md) の 3 節、[comments-and-moderation.md](comments-and-moderation.md) の 7.3 節、[ADR-0052](../decisions/0052-moderation-actions-age-kids-and-promotion.md)、[ADR-0061](../decisions/0061-creator-tiers-strikes-and-account-standing.md)） |
 
+ページを作る間に、もう 1 つ見つけて直した。すぐ出す仮の数だけが、数えた `sid` を覚えていなかった。遅れて送り直された出来事で、公開の数が、次の 1 時間の確定まで 1 つ多く出た（DOC-542）。支払いには関わらない。数えた `sid` を、出来事を受ける時間（30 時間）だけ覚える。
+
 - **採らなかった案**：
   - 視聴を、見た日に足す。遅れて届いたら、その日の確定をやり直す。支払った後で、確定の数が変わった。
   - 受け口のディスクに貯めたまま、期限だけを 30 時間に延ばす。受け口が入れ替わると、まだ消えた。

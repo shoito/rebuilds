@@ -190,8 +190,11 @@ public(video) = Σ daily_final(d)          （d ≤ 最後に締めた日 D）
 ```
 
 - 3 つの層は、受けた時刻で分け、重ならない。1 つの `sid` の視聴は、1 つの層で 1 回だけ数える（5.2 節）。
+- 仮の数も、数えた `sid` を 30 時間覚え（`vd:`）、もうあるものは足さない。S04・S05 の窓も、同じ記録の時刻から数える。
 - 表示の値は `api` が 30 秒ごとに作り直し、Valkey の `vc:pub:{video_id}` に置く。動画のページはこの値を読む。
 - 1 時間の確定が遅れたら、その時間は仮の数のまま出す。数は止まらない。
+
+> 2026-12-24 の注記：前は、仮の数を足す作業が、24 時間の回数と、最後の視聴の時刻だけを覚えていた。答えが届かず、同じ出来事が遅れて送り直されると、次の 1 時間の確定まで、公開の数が 1 つ多く出た。確定の数と支払いは変わらない（使い捨てのモデルで確かめた）。
 
 ### 5.4 例
 
@@ -306,7 +309,7 @@ public(video) = Σ daily_final(d)          （d ≤ 最後に締めた日 D）
 | --- | --- | --- |
 | MSK の書き込みの失敗 | 受け口が書けない | 503 を返す。端末が持ち続け、送り直す。受け口には貯めない（4.2 節） |
 | `view-validator` の遅れ | 仮の数が止まる | 公開の数は前の値のまま。5 分の遅れで Ops を呼ぶ。消費者を足す |
-| Valkey の喪失 | 仮の数が消える | MSK（保持 3 日。[stores.md](data-model/stores.md) の 4.2 節）を、最後の 1 時間の確定の後から読み直して作り直す |
+| Valkey の喪失 | 仮の数が消える | MSK（保持 3 日。[stores.md](data-model/stores.md) の 4.2 節）を読み直して作り直す。`vd:` は 30 時間前から、仮の数は最後の 1 時間の確定の後から |
 | `view-verifier` の失敗 | 確定が遅れる | 仮の数で表示を続ける。1 日の確定が 24 時間（p99）を超えそうなら Ops を呼ぶ |
 | Iceberg への書き出しの遅れ | 確定に入らない出来事が出る | 1 日の確定は、そろうまで始めない（5.2 節）。6:00 を過ぎても待つ時は、Ops に知らせる |
 | 規則の誤り（多く除きすぎ） | 公開の数が大きく減る | 前の `ruleset_version` で作り直し、差を `view_adjustments` に戻しの理由で書く。計上した額も、同じだけ戻る（5.5 節） |
@@ -335,7 +338,7 @@ public(video) = Σ daily_final(d)          （d ≤ 最後に締めた日 D）
 | MSK `watch-events-rejected` | 理由のコード、時刻、`video_id` | — | 4.2 |
 | Iceberg `watch_events` | 4.4 節 | 分割 `event_date`・`hour` | 4.4 |
 | Iceberg `watch_sessions` | `sid`、`video_id`、`viewer_key`、`valid`、`engaged`、`watched_ms`、`reasons[]`、`ruleset_version`、切り口 | 分割 `event_date` | 7.2 |
-| Valkey | `vc:p:{video_id}:{hour}`（仮）、`vc:pub:{video_id}`（表示）、`vd:{video_id}:{viewer_key}`（S04・S05 の状態、24 時間）、`vh:{video_id}`（熱い印） | — | 4.3、5.2 |
+| Valkey | `vc:p:{video_id}:{hour}`（仮）、`vc:pub:{video_id}`（表示）、`vd:{video_id}:{viewer_key}`（数えた `sid`、30 時間）、`vh:{video_id}`（熱い印） | — | 4.3、5.2 |
 | `view_counts_hourly`・`view_counts_daily` | `video_id`、`hour`・`day`、`views`、`engaged_views`、`watch_ms`、`ruleset_version`、`computed_at` | `(video_id, hour)`・`(video_id, day)`。月ごとの分割 | 5.2 |
 | `video_view_totals` | 締めた日までの 1 日の確定の和（`views_total`、`through_day`）。公開の数の組み立てで日ごとの行を足し直さないため | `(video_id)` | 5.3 |
 | `view_adjustments` | `video_id`、`period`、`stage`（`provisional_to_hourly`・`hourly_to_daily`・`recompute`）、`delta`、`rule_id`、`ruleset_version`、`created_at` | `(video_id, period, stage, rule_id)` | 5.5 |

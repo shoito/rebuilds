@@ -21,7 +21,7 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | `chm:{account_id}` | 文字列（`channel_id` の一覧） | 60 秒 | 役割を持つチャンネル（`app.channel_ids` の元） | `api` | 同上 |
 | `vc:p:{video_id}:{yyyymmddhh}` | 文字列（INCR） | 48 時間 | 仮の視聴の数（時間ごと） | `view-validator` → `api` | [view-counting-and-analytics.md](../view-counting-and-analytics.md) の 5.2 節 |
 | `vc:pub:{video_id}` | 文字列（整数） | 1 時間 | 表示の公開の数（30 秒ごとに作り直す） | `api` → 動画のページ | 同 5.3 節 |
-| `vd:{video_id}:{viewer_key}` | HASH（24 時間の窓の回数、前の視聴の `sid` の作成の時刻） | 24 時間 | S04・S05 の状態 | `view-validator` | 同 4.3 節 |
+| `vd:{video_id}:{viewer_key}` | ZSET（数えた `sid` → その作成の時刻） | 30 時間（出来事を受ける時間と同じ） | 送り直しを 2 回足さないための印と、S04・S05 の状態 | `view-validator` | 同 4.3・5.3 節 |
 | `vh:{video_id}` | 文字列 | 1 時間 | 熱い動画の印（分割の鍵を `video_id#bucket` にする） | `view-validator` → `event-collector` | 同 4.3 節 |
 | `uh:{user_id}` | LIST（`video_id`） | 1 日 | 直近 200 本の視聴 | `history-writer` → `recommender` | [recommendations.md](../recommendations.md) の 11.1 節 |
 | `ua:{user_id}` | HASH（`channel_id` → 関係の特徴） | 7 日 | チャンネルとの関係 | 毎日の作業 → `recommender` | 同 6.2 節 |
