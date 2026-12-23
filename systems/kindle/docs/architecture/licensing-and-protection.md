@@ -501,7 +501,7 @@ sequenceDiagram
 
 | 表 | 主な列 |
 | --- | --- |
-| `entitlements` | `reader_id`、`edition_id`、`kind`（`purchase`・`loan`・`grant`）、`source`、`order_line_id`、`purchased_content_rev`、`protection_at_purchase`、`listen_allowed_at_purchase`、`granted_at`、`revoked_at`、`revoke_reason`、`refunded_at`。`(source, order_line_id)` で一意 |
+| `entitlements` | `reader_id`、`edition_id`、`kind`（`purchase`・`grant`。借りた本は `loans`。[ADR-0048](../decisions/0048-loans-separate-and-erasable.md)）、`source`、`order_line_id`、`purchased_content_rev`、`protection_at_purchase`、`listen_allowed_at_purchase`、`granted_at`、`revoked_at`、`revoke_reason`、`refunded_at`。`(source, order_line_id)` で一意 |
 | `devices` | `device_id`、`reader_id`、`name`、`model`、`wrap_public_key`、`auth_public_key`、`key_level`、`reinstall_mark_hash`、`state`、`registered_at`、`last_seen_at` |
 | `device_events` | `device_id`、`event`、`counts_as_removal`、`at` |
 | `licence_entries` | `device_id`、`edition_id`、`entry_seq`、`type`（`purchase`・`loan`・`stop`）、`content_revs`、`valid_until`、`reason_code`、`ref_id`、`issued_at`。購入で `valid_until` があれば CHECK で拒む |

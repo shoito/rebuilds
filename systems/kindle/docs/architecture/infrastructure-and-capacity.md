@@ -286,4 +286,4 @@ S1 の 1 か月、730 時間、1 USD は 1 USD のまま（円にしない）。
 
 - **quality.md**：DT-ADM、PROP-INF-1〜3 を足す。発売の負荷の試験に「KMS の既定の上限のまま」の場面を足す。
 - **runbooks**：`midnight-release-surge.md`（計画のもの）に、DT-ADM と、台数が増えないときの下げ方を書く。`disaster-recovery.md` に、24 時間以内の発売の日時の照らし合わせを足す。凍結の例外（23:30 の台数の変更）を 3 節に足す。
-- **data-model**：3 つのクラスタの割り当て、`reader_shard`（0〜255）、`content_revision.osaka_ready_at`（写しがそろった時刻）、`release_schedule.confirmed_after_failover`。
+- **data-model**：3 つのクラスタの割り当て、`reader_shard`（0〜255）、`builds.osaka_ready_at`（写しがそろった時刻）、`release_schedules.confirmed_after_failover_at`。

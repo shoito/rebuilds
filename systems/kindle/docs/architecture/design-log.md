@@ -113,3 +113,46 @@
 - `month_closes` は `rights`、金額の表は `metering`：締めの状態と金額が、クラスタをまたぐときの順を決める。
 - `reader_shard`：どの表に持たせるか（[ADR-0077](../decisions/0077-stage-up-criteria-and-reader-shards.md)）。
 - 表の名前の単数と複数（`operator_case` と `entitlements`）。複数に揃える。
+
+## 2026-12-23：データモデル
+
+[data-model.md](data-model.md) と [data-model/](data-model/) の 12 のファイルを書いた。上の「次の工程で名前と正本を揃えるもの」の 11 項目は、全部決めた。
+
+### 11 項目の結論
+
+| 項目 | 結論 |
+| --- | --- |
+| `meter_queue` と `reading_ranges` | `meter_queue` |
+| `positions` と `reading_positions` | 端末もサーバーも `reading_positions` |
+| `content_revs`・`content_revisions`・`content_revision` | `content_revisions` の 1 つ。大阪の写しの時刻だけは、変換の結果ごとなので `builds.osaka_ready_at`。札とライセンスの列の `content_revs` は、範囲の値として残した |
+| `loans` と `entitlements` | `loans` が正本。期限は `licence_entries.valid_until` だけ（[ADR-0048](../decisions/0048-loans-separate-and-erasable.md)） |
+| `release_schedule` と `editions.release_at` | `release_schedules` が正本。追記だけ |
+| `withdrawal_approvals` と `approval` | `approvals` の 1 つ |
+| 包んだ部分の鍵 | 署名した目録の中だけ |
+| `store_link` | `rights` の別のスキーマ・役割・鍵。緊急の読み取りから外す |
+| 締めの順 | `metering` を先に確定する（[ADR-0061](../decisions/0061-close-order-across-clusters.md)） |
+| `reader_shard` | `reading` の全部の読者の行と、`metering` の 5 つの表 |
+| 単数と複数 | 複数 |
+
+### ほかに変えた名前
+
+| 前 | 後 | 理由 |
+| --- | --- | --- |
+| `reader_sync`、`reading_state` | `reader_sync_states`、`reading_states` | 複数に揃えた |
+| `operator_case`、`operator_grant`、`audit_entry`、`author_sensitive_change`、`reconciliation_run`、`rollout` | それぞれの複数形 | 同上 |
+| `text_ledger`、`edition_accessibility` | `text_ledger_entries`、`edition_accessibility_reports` | 同上 |
+| `recovery_requests` | `author_recovery_requests` | 読者のアカウントの回復と取り違えない |
+| `cipher_sha256` | `part_sha256` | 試し読みの部分は暗号文ではない |
+| `sample_bps`、`rate_bps` | `sample_bp`、`rate_bp` | 万分率の列の終わりを揃えた |
+
+### 直した食い違い
+
+- 落とした文字の理由のコード：2 つの文書が、互いに相手を正本としていた。[book-package-and-conversion.md](book-package-and-conversion.md) の 4.2 節を正とし、[position-model.md](position-model.md) の名前を合わせた。
+- 記録を消した後に大阪へ切り替わると、つながっていなかった端末が古い記録を送り戻す穴があった。`reader_sync_states.erased_epoch` で塞いだ。
+- 見張りの会員の「支払いから除く」印を、月の行から会員の行へ移した。
+- 消す操作の表（DT-ERASE）に、終わった貸し出しの行を足した。
+- 本人あての月の写しを `rights` の `outbox` に通すと、緊急の読み取りで読んだ量が見える。締めの作業がキューへ直接送る形にした。
+
+### 残したもの
+
+「（案）」と書いた保持の期間と、本文の重なりの印の間引きは仮の値である。[data-model.md](data-model.md) の 9 節に集めた。

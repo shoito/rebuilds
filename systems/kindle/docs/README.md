@@ -32,11 +32,11 @@
 | [security.md](architecture/security.md) | 脅威、アカウントの分け方、運用者の権限 |
 | [infrastructure-and-capacity.md](architecture/infrastructure-and-capacity.md) | AWS の構成、発売の負荷、費用、大阪の DR |
 | [observability-and-delivery.md](architecture/observability-and-delivery.md) | 計測、見張り、CI の関門、段階の配布 |
+| [data-model.md](architecture/data-model.md)・[data-model/](architecture/data-model/) | データモデルの正本：表と置き場、書く者、消した後に残るもの、同じ行から開く例 |
 | [design-log.md](architecture/design-log.md) | 工程ごとに解いた食い違いと、事実の確認、データモデルに渡す項目 |
 
 ## これから作る文書
 
 | 文書 | 工程 |
 | --- | --- |
-| `architecture/data-model.md`・`architecture/data-model/` | 工程 4 |
 | `primer/index.html`（前提知識の資料） | 工程 5 |

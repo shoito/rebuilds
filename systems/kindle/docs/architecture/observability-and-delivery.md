@@ -258,4 +258,4 @@ stateDiagram-v2
 
 - **quality.md**：DT-TEL、DT-WATCH、DT-CI、DT-STAGE、DT-REL、PROP-TEL-1〜4 を足す。漏れの経路の表に、CDN のログ、エッジの防御のログ、トレース、CI の失敗の記録を足す。
 - **runbooks**：3 節のアプリの段を、DT-STAGE の iOS の割合に合わせて書き直す。計画のものに `rollout-halted.md`（配布の自動の停止）と `watch-unverified.md`（確かめられていない）を足す。
-- **data-model**：`telemetry_*` の 6 つの型（個人の表と結ばない）、`reconciliation_run`（比べた件数、差、終わった時刻、値）、`rollout`（バージョン、店、段、状態、止めた理由）、`store_link` の「支払いから除く」印（見張りの会員）。
+- **data-model**：`telemetry_*` の 6 つの型（個人の表と結ばない）、`reconciliation_runs`（比べた件数、差、終わった時刻、値）、`rollouts`（バージョン、店、段、状態、止めた理由）、`store_link` の「支払いから除く」印（見張りの会員）。

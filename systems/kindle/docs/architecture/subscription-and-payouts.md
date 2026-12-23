@@ -199,6 +199,7 @@ gantt
 ```
 
 - `blocked` から先へ、時間で進まない。確定が 15 日を過ぎるときは、作者に遅れと理由を知らせる。
+- 状態は `rights`、金額は `metering` にある。クラスタをまたいで書く順と、途中で落ちた時のやり直しは [ADR-0061](../decisions/0061-close-order-across-clusters.md) にある。
 - 計算をやり直しても、入力のハッシュが同じなら結果は同じである。承認は、入力と結果のハッシュに付ける。承認の後に入力が変わったら、承認は外れる。
 - 台帳への書き込みは `(月, 作者, 種類)` で 1 回だけにする。
 - 数え直しの `payout-ref` は、別の言語（Python）で、別の人が書く。`payout-core` のコードを読まずに、式の文書と表だけから作る。
@@ -334,7 +335,7 @@ gantt
 | `read_marks` | `store_marks` | 支払いの会員の番号、版、`content_rev`、範囲、数えた月 |
 | `month_allotments` | `store_meter` | 月、仮の ID、自分の分、足す額、枠 |
 | `payout_lines` | `store_meter` | 月、仮の ID、版、量、額、保留 |
-| `payout_totals` | `store_meter`（写しを `rights`） | 月、作者、版、額、調整、状態 |
+| `payout_totals` | `store_meter`（明細の写しを `rights` の `payout_statement_lines`） | 月、作者、版、額、調整、状態 |
 | `payout_holds`、`payout_adjustments` | `store_meter` | 元の月、理由、額、決めた人 |
-| `month_closes` | `rights` | 月、状態、入力と結果のハッシュ、承認 |
+| `month_closes` | `rights` | 月、状態、`run_id`、入力と結果のハッシュ。承認は `approvals`。書く順は [ADR-0061](../decisions/0061-close-order-across-clusters.md) |
 | 端末 | — | `meter_queue`（通し番号、版、範囲、秒、日） |

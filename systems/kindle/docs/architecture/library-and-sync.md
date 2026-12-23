@@ -269,7 +269,7 @@ sequenceDiagram
 ```
 
 - 同じ往復で、送ることと受けることを済ませる。電子ペーパーの起きている時間を短くする。
-- 番号を付ける行：`reading_state`、`annotations`、`library_items`、`revision_choices`（改訂の選び方。[revisions-and-withdrawals.md](revisions-and-withdrawals.md)）。
+- 番号を付ける行：`reading_states`、`annotations`、`library_items`、`revision_choices`（改訂の選び方。[revisions-and-withdrawals.md](revisions-and-withdrawals.md)）。
 - 開いているほかの端末への知らせは、内容のない「変わった」の合図だけを送る。届かなくても、次に開いたときに追いつく。電子ペーパーには送らない。
 
 ### 6.2 追いつき方（DT-RESET）
@@ -443,9 +443,9 @@ sequenceDiagram
 
 | 表 | 主な列 |
 | --- | --- |
-| `reader_sync` | `sync_epoch`、`epoch_reason`、`last_seq`、`purged_seq` |
+| `reader_sync_states` | `sync_epoch`、`epoch_reason`、`erased_epoch`、`last_seq`、`purged_seq` |
 | `reading_positions` | `edition_id`、`device_id`、`read_round`、`last_anchor`、`last_at`、`last_device_seq`、`max_anchor`、`max_at`、`updated_at`。`(reader_id, edition_id, device_id, read_round)` で一意 |
-| `reading_state` | `edition_id`、`read_round`、`resume_*`、`furthest_*`、`carried_last`、`carried_max`、`change_seq` |
+| `reading_states` | `edition_id`、`read_round`、`resume_*`、`furthest_*`、`carried_last`、`carried_max`、`change_seq` |
 | `annotations` | `annotation_id`、`edition_id`、`kind`、`start_anchor`、`end_anchor`、`rect`、`color`、`body`、`snippet`、`alternates`、`rev`、項目ごとの `*_at` と `*_rev`、`source_device_id`、`deleted_at`、`change_seq` |
 | `annotation_ops` | `op_id`（一意）、`result`、`received_at`。7 日で消す |
 | `library_items` | `edition_id`、`source`（`purchase`・`loan`・`preorder`）、`availability`、`notice_code`、`hidden_at`、`acquired_at`、`change_seq` |

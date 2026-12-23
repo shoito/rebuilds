@@ -487,7 +487,7 @@ stateDiagram-v2
 | `content_revisions`（列を足す） | `kind`、`declared_kind`、`changed_ratio_bp`、`longest_run`、`structure_changed`、`replaced_image_bp`、`repair_approved_by`、`rollout_state`、`rollout_percent` |
 | `availability_holds` | `hold_id`、`edition_id`、`reason`（`W1`〜`W5`）、`scope`、`content_revs`、`use_scope`、`starts_at`、`ended_at`、`end_reason`、`operation_id`、`evidence_ref`。W4 で `use_scope` がなければ CHECK で拒む |
 | `withdrawal_operations` | `operation_id`、`edition_id`、`reason`、`state`、`version`、`effective_at`、`affected_at_draft`、`affected_at_execution`、`claim_id`、`created_by` |
-| `withdrawal_approvals` | `operation_id`、`approver_id`、`role`、`content_hash`、`signature`、`approved_at`。`(operation_id, approver_id)` で一意 |
+| `approvals`（全部の操作で共通） | `subject_type`、`subject_id`、`content_hash`、`approver_ref`、`role`、`signature`、`approved_at`。同じ中身に 1 人 1 回 |
 | `withdrawal_notices` | `operation_id`、`cursor`、`sent_count`、`target_count`、`refund_requested_at` |
 | `rights_claims` | `claim_id`、`edition_id`、`claimant_ref`、`basis`、`state`、`info_due_at`、`author_due_at`、`decided_by`、`decision_reason` |
 

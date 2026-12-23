@@ -50,6 +50,7 @@ Kindle の再構築に関する決定。リポジトリ共通の決定は [docs/
 | [0045](0045-licence-document-and-signed-stop-notices.md) | ライセンスも停止の知らせも、署名した文書で渡す | proposed |
 | [0046](0046-device-registration-and-slots.md) | 端末の枠は登録中の端末だけで数え、作り直しを 1 台と見る | proposed |
 | [0047](0047-release-judgement-and-trusted-time.md) | 発売はサーバーの 2 か所で判定し、読み放題の期限は進むだけの時刻で見る | proposed |
+| [0048](0048-loans-separate-and-erasable.md) | 借りた本は買った権利と別の表に置き、終わった分を消せるようにする | proposed |
 | [0049](0049-revision-kind-from-measured-diff.md) | 改訂の種類は、作者の申告と測った差の重いほうで決める | proposed |
 | [0050](0050-availability-holds-per-reason.md) | 取り下げは理由ごとの札で表し、いちばん厳しい札に従う | proposed |
 | [0051](0051-withdrawal-approval-wait-and-limits.md) | 買った人に響く操作は、承認・待ち・上限の順に通す | proposed |
@@ -61,6 +62,7 @@ Kindle の再構築に関する決定。リポジトリ共通の決定は [docs/
 | [0058](0058-lifetime-count-at-close.md) | 「生涯で 1 回」は、届いた順でなく締めの時に決める | proposed |
 | [0059](0059-common-share-and-unfunded-reading.md) | 共通の分は、読んだ量でなく読んだ会員の数で分ける | proposed |
 | [0060](0060-holds-close-and-adjustments.md) | 保留は額を取り分けて持ち、締めた月を書き換えない | proposed |
+| [0061](0061-close-order-across-clusters.md) | 締めは `metering` を先に確定し、`rights` の状態を後から進める | proposed |
 | [0062](0062-in-book-search-by-scanning.md) | 本の中の検索は、そろえた文字の列を端から走査する | proposed |
 | [0063](0063-word-boundaries-computed-at-conversion.md) | 語の区切りと読みは変換のときに作り、本に付ける | proposed |
 | [0064](0064-dictionary-packs-and-licences.md) | 辞書は種類ごとの別の束で配り、ライセンスの違うデータを混ぜない | proposed |

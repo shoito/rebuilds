@@ -267,4 +267,4 @@ stateDiagram-v2
 
 - **quality.md**：DT-ACC、DT-OPS、DT-ATO、DT-KEYUSE、PROP-SEC-1〜4 を 2.2 節の一覧に足す。
 - **runbooks**：新しい手順 `author-account-takeover.md`（作者の乗っ取り。E9）、`operator-credential-leak.md`（運用者の資格の漏れ。E1）。`book-key-leak.md` のきっかけに K1〜K3 を足す。
-- **data-model**：`operator_case`、`operator_grant`、`approval`（中身のハッシュと署名）、`audit_entry`（`prev_hash`、`case_id`）、`author_sensitive_change`（状態、`effective_at`、`cancelled_by`）、`payout_hold_until`。
+- **data-model**：`operator_cases`、`operator_grants`、`approvals`（中身のハッシュと署名）、`audit_entries`（`prev_hash`、`case_id`）、`author_sensitive_changes`（状態、`effective_at`、`cancelled_by`）、`payout_hold_until`。

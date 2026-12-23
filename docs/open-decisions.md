@@ -357,6 +357,7 @@
 | kindle | [ADR-0045](../systems/kindle/docs/decisions/0045-licence-document-and-signed-stop-notices.md) | ライセンスも停止の知らせも、署名した文書で渡す | 2026-12-23 |
 | kindle | [ADR-0046](../systems/kindle/docs/decisions/0046-device-registration-and-slots.md) | 端末の枠は登録中の端末だけで数え、作り直しを 1 台と見る | 2026-12-23 |
 | kindle | [ADR-0047](../systems/kindle/docs/decisions/0047-release-judgement-and-trusted-time.md) | 発売はサーバーの 2 か所で判定し、読み放題の期限は進むだけの時刻で見る | 2026-12-23 |
+| kindle | [ADR-0048](../systems/kindle/docs/decisions/0048-loans-separate-and-erasable.md) | 借りた本は買った権利と別の表に置き、終わった分を消せるようにする | 2026-12-23 |
 | kindle | [ADR-0049](../systems/kindle/docs/decisions/0049-revision-kind-from-measured-diff.md) | 改訂の種類は、作者の申告と測った差の重いほうで決める | 2026-12-23 |
 | kindle | [ADR-0050](../systems/kindle/docs/decisions/0050-availability-holds-per-reason.md) | 取り下げは理由ごとの札で表し、いちばん厳しい札に従う | 2026-12-23 |
 | kindle | [ADR-0051](../systems/kindle/docs/decisions/0051-withdrawal-approval-wait-and-limits.md) | 買った人に響く操作は、承認・待ち・上限の順に通す | 2026-12-23 |
@@ -368,6 +369,7 @@
 | kindle | [ADR-0058](../systems/kindle/docs/decisions/0058-lifetime-count-at-close.md) | 「生涯で 1 回」は、届いた順でなく締めの時に決める | 2026-12-23 |
 | kindle | [ADR-0059](../systems/kindle/docs/decisions/0059-common-share-and-unfunded-reading.md) | 共通の分は、読んだ量でなく読んだ会員の数で分ける | 2026-12-23 |
 | kindle | [ADR-0060](../systems/kindle/docs/decisions/0060-holds-close-and-adjustments.md) | 保留は額を取り分けて持ち、締めた月を書き換えない | 2026-12-23 |
+| kindle | [ADR-0061](../systems/kindle/docs/decisions/0061-close-order-across-clusters.md) | 締めは `metering` を先に確定し、`rights` の状態を後から進める | 2026-12-23 |
 | kindle | [ADR-0062](../systems/kindle/docs/decisions/0062-in-book-search-by-scanning.md) | 本の中の検索は、そろえた文字の列を端から走査する | 2026-12-23 |
 | kindle | [ADR-0063](../systems/kindle/docs/decisions/0063-word-boundaries-computed-at-conversion.md) | 語の区切りと読みは変換のときに作り、本に付ける | 2026-12-23 |
 | kindle | [ADR-0064](../systems/kindle/docs/decisions/0064-dictionary-packs-and-licences.md) | 辞書は種類ごとの別の束で配り、ライセンスの違うデータを混ぜない | 2026-12-23 |
@@ -848,6 +850,7 @@
 | PM-165 | Kindle | AI で作った中身の申告を、読者に見せるか（P19） | S1 は集めるだけにし、見せない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-166 | Kindle | S1 で、国語辞典のデータを契約して入れるか（P20） | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-167 | Kindle | 電子ペーパーのめくりの目標（K1、NFR-001）を、描き直しの種類で分けるか（P21） | 分ける。`page` は p95 450 ms、`full` は p95 900 ms。QA の確認も要る | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-168 | Kindle | データモデルで「（案）」と書いた保持の期間（外した端末 1 年、改訂の選択と本棚の写しの退会後の扱い、辞書の束 2 年、入稿の一覧 2 年、書き出しの行 30 日など）をこのまま使うか。読者の行は法務（L9）も確かめる | 表の値を仮に使い、読者の行は `legal.retention` に足す | [data-model.md](../systems/kindle/docs/architecture/data-model.md) の 9 節 | 待ち |
 
 ## 4. 文書の食い違い
 

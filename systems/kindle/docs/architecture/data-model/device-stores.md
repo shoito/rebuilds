@@ -1,0 +1,119 @@
+# Data model: 端末の手元
+
+読む端末の 3 つの置き場と、OS の鍵の保管、メモリを持つ。振る舞いは [reader-app.md](../reader-app.md)、[library-and-sync.md](../library-and-sync.md)、[licensing-and-protection.md](../licensing-and-protection.md)、決定は [ADR-0029](../../decisions/0029-device-storage-by-recoverability.md)。
+
+- 書くのは、その端末のアプリだけである。サーバーは、答えを返すだけで、端末の行を直接変えない。
+- どの置き場も、OS のクラウドの写しと、端末の間の移しから外す。
+- 運用者は、端末の中を読めない。端末から送る不具合の記録に、題・本文・位置・メモの項目はない。
+- 共有の端末では、その端末を開ける人が、本棚と位置を見られる。隠す設定（`device_hidden`）は、画面に出さないだけである。
+
+## 1. 3 つの置き場
+
+| 置き場 | 失ったら | 書き方 | 量（1 台。想定） |
+| --- | --- | --- | --- |
+| `user.sqlite` | 送っていない分だけが戻らない | WAL、`synchronous=FULL` | 5〜50 MB |
+| `cache.sqlite` | 作り直す | WAL、`synchronous=NORMAL` | 1〜20 MB |
+| `parts/<hash>` | 取り直す | 別の名前で書き、ハッシュを確かめてから名前を変える | 本の大きさ |
+
+## 2. ER 図
+
+```mermaid
+erDiagram
+    device_identity ||--o{ licences : "wrapped for"
+    library_items ||--o| licences : "opens with"
+    library_items ||--o{ reading_positions : "rounds"
+    library_items ||--o{ annotations : "marks"
+    library_items ||--o{ meter_queue : "loans only"
+    annotations ||--o{ outbox : "sent by"
+    reading_positions ||--o{ outbox : "sent by"
+    library_items ||--o{ part_files : "current build"
+    library_items ||--o{ page_breaks : "cache"
+    annotations |o--o| recently_removed : "moved to"
+    device_identity {
+        uuid device_id PK
+    }
+    library_items {
+        uuid edition_id PK
+    }
+    licences {
+        uuid edition_id PK
+    }
+    reading_positions {
+        uuid edition_id PK
+        integer read_round PK
+    }
+    annotations {
+        uuid annotation_id PK
+        uuid edition_id FK
+    }
+    meter_queue {
+        integer meter_seq PK
+        uuid edition_id FK
+    }
+    outbox {
+        uuid op_id PK
+    }
+    recently_removed {
+        uuid annotation_id PK
+    }
+    page_breaks {
+        blob layout_key_hash PK
+        integer chapter_id PK
+    }
+    part_files {
+        blob part_sha256 PK
+    }
+```
+
+`part_files` は表ではなく、`parts/` のファイルである。
+
+## 3. `user.sqlite`
+
+| 表 | 主キー | 主な列 | 保持 |
+| --- | --- | --- | --- |
+| `library_items` | `edition_id` | `source`、`availability`、`notice_code`、`hidden_at`、`change_seq`。端末だけの列：`current_content_rev`、`previous_content_rev`、`pending_content_rev`、`pending_lost_count`、`build_id`、`previous_build_id`、`image_variant`、`keep_all`、`last_opened_at` | 本棚にある間 |
+| `licences` | `edition_id` | `document`（署名したバイトの列）、`entry_seq`、`received_at` | 小さい `entry_seq` で上書きしない |
+| `reading_positions` | `edition_id`、`read_round` | `last_anchor`、`last_reason`（`read`・`jump`・`listen`）、`last_mono_at`、`last_boot_id`、`last_device_seq`、`max_anchor`、`max_device_seq`、`change_anchor`（文字の大きさを変える前の位置）。サーバーの答え：`resume_anchor`、`resume_device_id`、`furthest_anchor` | 本棚にある間 |
+| `annotations` | `annotation_id` | サーバーの `annotations` と同じ項目、`base_rev`（もとにした `rev`）、`dirty_fields` | 墓石は、受け付けられるまで |
+| `outbox` | `op_id` | `kind`、`payload`、`created_seq`、`mono_at`、`boot_id`、`wall_at`、`acked_at` | 受け付けの 24 時間後 |
+| `meter_queue` | `meter_seq` | `edition_id`、`content_rev`、`read_date`、`std_page_ranges`、`seconds`、`mode`、`acked_at` | 90 日か 10,000 行まで。受けた分はすぐ消す |
+| `recently_removed` | `annotation_id` | メモの全項目、`removed_at` | 30 日 |
+| `revision_choices` | `edition_id` | `mode`、`accepted_content_rev`、`change_seq` | 本棚にある間 |
+| `device_hidden` | `edition_id` | この端末だけ出さない印。送らない | 外すまで |
+| `sync_cursor` | 1 行 | `sync_epoch`、`change_seq` | — |
+| `trusted_time` | 1 行 | `server_time`、`mono_at`、`boot_id`、`last_written` | — |
+| `device_identity` | 1 行 | `device_id`、2 つの鍵の名前（鍵そのものは OS の保管） | 登録している間 |
+| `settings` | `key` | 文字の大きさ、余白、声、辞書の束、電子ペーパーの表示。送らない | — |
+| `store_meta` | `key` | `schema_version`、`last_device_seq`、`last_meter_seq` | — |
+
+- `reading_positions` はサーバーと同じ名前にした。端末は自分の行だけを持つので、`device_id` の列はない。
+- `mode`（目か耳か）は、サーバーで時間の下限を決めるためだけに送る。サーバーには残さない。
+- 位置を書く時は、`reading_positions` と `outbox` を同じトランザクションで書く。位置の `outbox` は本ごとに最新の 1 行だけを残す。
+
+## 4. `cache.sqlite` とファイル
+
+| 置き場 | 鍵 | 中身 | 保持 |
+| --- | --- | --- | --- |
+| `page_breaks` | `edition_id`、`chapter_id`、`layout_key` のハッシュ | ページの先頭の `pos` の差の列、`engine_version`、`font_set_version`、`last_used_at` | 本ごとに新しい 8 つの `layout_key` |
+| `downloads` | `part_sha256` | 取得の途中のバイト数、順番 | 終わるまで |
+| `covers` | `cover_sha256` | 表紙の縮小の画像 | 使わない順に消す |
+| `parts/<hash>` | ファイルの名前 | 暗号化した部分 | 今の内容と、入れ替えの前の内容 |
+| 辞書の束 | `pack_id`、`pack_version` | 束のファイル | 読者が消すまで |
+
+`page_breaks` にあるページの切れ目は、位置ではない。文字の大きさを変えれば別の行になり、消しても失うものはない。
+
+## 5. 端末の OS の保管とメモリ
+
+| 場所 | 中身 |
+| --- | --- |
+| OS の安全な保管 | 鍵の組 2 つ（本の鍵を受け取る鍵、端末の資格の鍵）。外に取り出せない |
+| メモリだけ | 開いた本の鍵と部分の鍵、解いた本文、絵にしたページ、検索の語、移した先の `pos`、対応の段 |
+
+## 6. 消したときに端末に残るもの
+
+| 操作 | この端末 | ほかの端末 |
+| --- | --- | --- |
+| 1 冊の記録を消す | その本の `reading_positions`、未送信の位置と `meter_queue` を消す | 次につながった時に消す |
+| 全部の記録を消す | 同じことを全部の本に行う。メモは、選んだときだけ | `erased_epoch` を見て消す |
+| 端末を外す・なくした | — | 外された端末は、次につながった時に全部を消す。つながらない間は残る |
+| 退会 | 全部を消す | 同左 |

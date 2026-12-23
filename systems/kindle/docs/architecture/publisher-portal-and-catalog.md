@@ -402,13 +402,14 @@ sequenceDiagram
 
 | 表 | 主な列 |
 | --- | --- |
-| `works`、`editions` | 作者、レーベル、`live_release_id`、`release_at`、`sample_bps` |
+| `works`、`editions` | 作者、レーベル、`live_release_id`、`sample_bp` |
+| `release_schedules` | 発売の時刻の正本。変更のたびに 1 行足す |
 | `listing_releases` | `edition_id`、番号、`content_rev`、`metadata_rev`、`sample_rev`、区分、状態。追記だけ |
 | `metadata_revisions` | 題、読み、著者と役割、説明、表紙のハッシュ、分類 |
 | `rights_grants` | 根拠、配信を含むか、地域、始まり、終わりの種類と日、`post_term_redownload`、証拠の段、確かめた人 |
 | `price_schedules` | `edition_id`、税込みの円、始まり、終わり、`pricing_actor`、理由。値引きの期間に排他の制約 |
-| `royalty_schedules` | 契約の種類、`rate_bps`、期間 |
+| `royalty_schedules` | 契約の種類、`rate_bp`、期間 |
 | `review_decisions` | 写し、結論、理由、規則か人、2 人目 |
 | `intake_batches`、`intake_rows` | `(publisher_id, external_ref)` で一意、ハッシュ、状態 |
 | `text_fingerprints` | `content_rev`、窓の要約の値 |
-| `author_accounts`、`author_members`、`recovery_requests` | 役割、範囲、待ちの終わり |
+| `author_accounts`、`author_members`、`author_recovery_requests` | 役割、範囲、待ちの終わり |

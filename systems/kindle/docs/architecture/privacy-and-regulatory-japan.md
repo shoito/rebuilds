@@ -91,7 +91,7 @@ flowchart LR
 | 鍵の行 | 対象 | 仮の値 | 値がないとき |
 | --- | --- | --- | --- |
 | `retention.position_device` | 使っていない端末の位置の行 | 90 日。点は本ごとに 1 つへまとめる | `keep` |
-| `retention.meter` | `store_meter` の記録と、`store_link` の月の行 | 13 か月 | `keep` |
+| `retention.meter` | `store_meter` の記録、`store_link` の月の行、終わった貸し出し（`loans`） | 13 か月 | `keep` |
 | `retention.marks` | 会員をやめた後の `store_marks` | 24 か月 | `keep` |
 | `retention.payout_totals` | 作者ごとの支払いの合計 | 税と会計の期間 | `keep` |
 | `retention.diag` | 組版の不具合の記録 | 30 日 | `strict`（30 日で消す） |
@@ -131,6 +131,7 @@ flowchart LR
 | 7 | `store_marks` | 残す | 残す | `retention.marks` の後に消す |
 | 8 | 買った記録、注文 | 残す | 残す | 決済の側の決まり |
 | 9 | 端末の中の、位置とためた記録 | 消す | 消す。ほかの端末は次につながった時 | 同左 |
+| 10 | 読み放題で借りて、終わった本の記録（[ADR-0048](../decisions/0048-loans-separate-and-erasable.md)） | 変えない | 異議の期間が終わった日に消す | 同左 |
 
 - 7 を残すのは、同じページへ二重に払わないためである。画面には「読み放題で数えたページの印は残ります。作者への支払いを 1 回にするためで、残るのは作品・ページの範囲・数えた月です。会員をやめてから 24 か月で消えます」と出す。残してよいかは**法務の確認待ち（L9）**。
 - `store_sync` からは 24 時間以内に消え、バックアップからは 35 日以内に消える。バックアップから戻したときは、消した人の一覧（会員の ID と時刻だけ）で、もう一度消す。
@@ -306,7 +307,7 @@ flowchart TD
 | --- | --- |
 | DT-ERASE、DT-ANON | 表の全行 |
 | DT-LEGAL | 全部の鍵について、空・値あり・取り消しの 3 通り |
-| PROP-ERASE | 消した後、「消す」とした項目がどの保管にもない。同じページをもう一度数えない |
+| PROP-ERASE | 消した後、「消す」とした項目がどの保管にもない。同じページをもう一度数えない。異議の期間の後、終わった `loans` が残らない。消した後に大阪へ切り替えても、つながっていなかった端末から古い記録が戻らない |
 | PROP-ANON | 出したどの区切りも 20 人以上。足しても引いても 20 人未満が出ない |
 | PROP-LEGAL | 値が空の環境で、閉じるものが閉じ、買った本・メモ・消す操作が動く |
 
@@ -356,8 +357,8 @@ flowchart TD
 
 | 表 | 保管 | 主な列 |
 | --- | --- | --- |
-| `payout_member_numbers` | `store_link` | 会員、支払いの会員の番号 |
-| `meter_pseudonyms` | `store_link` | 番号、月、仮の ID、支払いから除く印（見張りの会員） |
+| `payout_member_numbers` | `store_link` | 会員、支払いの会員の番号、支払いから除く印（見張りの会員） |
+| `meter_pseudonyms` | `store_link` | 番号、月、仮の ID |
 | `reading_month_copies` | `store_sync` | 会員、月、版、数えたページ |
 | `erase_requests` | `rights` | 会員、範囲、求めた時刻、取り消しの期限、終わった時刻 |
 | `author_stat_buckets` | `rights` | 版、月、日の組、ページ、20 人以上かの印。人数は持たない |

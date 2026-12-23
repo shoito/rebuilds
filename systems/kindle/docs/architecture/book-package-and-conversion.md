@@ -92,13 +92,14 @@ Ledger   = { moved[code, source, count], dropped[code, source, count] }
 
 ### 4.2 理由のコード
 
-正本の文字の列に入れるもの・入れないものと、そのコードは、[position-model.md](position-model.md) の DT-POS-001 を正とする。ここでは、そのコードの帳簿での扱いと、入稿の形に固有のコードを足す。
+正本の文字の列に何を入れるかは、[position-model.md](position-model.md) の DT-POS-001 を正とする。コードの名前と帳簿での扱いは、この表を正とする。
 
 | コード | 帳簿 | 何か | 作者に見せるか |
 | --- | --- | --- | --- |
 | `ruby` | 移した | ルビの読み → 印へ | 見せない |
 | `image` | 移した | 画像の代わりの説明 → 画像のまとまりへ | 見せない |
 | `note_mark` | 移した | 注の印の文字 → 印へ | 見せない |
+| `list_marker` | 移した | 箇条の番号など、CSS が作る文字 → まとまりの見出しの番号へ | 見せない |
 | `source_space` | 捨てた | タグの間の改行と、続いた空白のまとめ | 数だけ |
 | `indent_space` | 捨てた | 段落の頭の字下げの空白 → 字下げの指定に置き換え | 数だけ |
 | `removed_active` | 捨てた | スクリプトとスタイルの中の文字 | 見せる |
@@ -449,10 +450,10 @@ gantt
 | `submissions` | `id`、`edition_id`、`format`、`source_object`、`source_sha256`、`size_bytes`、`received_at` |
 | `conversion_jobs` | `id`、`submission_id`、`content_rev_id`、`state`、`attempt`、`lease_token`、`lease_until`、`converter_version`、`image_profile`、`analyzer_version` |
 | `conversion_findings` | `job_id`、`check_code`、`severity`、`location`、`acknowledged_by`、`acknowledged_at` |
-| `text_ledger` | `job_id`、`kind`（残した・移した・捨てた）、`reason_code`、`char_count` |
-| `builds` | `id`、`content_rev_id`、`converter_version`、`image_profile`、`analyzer_version`、`text_sha256`、`manifest_name`、`state`、`expires_at` |
-| `package_parts` | `cipher_sha256`（主キー）、`edition_id`、`kind`、`size_bytes`、`plain_sha256`、`sealed_part_key_ref` |
-| `build_parts` | `build_id`、`cipher_sha256`、`ordinal`、`chapter_id`、`variant` |
+| `text_ledger_entries` | `job_id`、`kind`（残した・移した・捨てた）、`reason_code`、`char_count` |
+| `builds` | `id`、`content_rev_id`、`converter_version`、`image_profile`、`analyzer_version`、`canonical_sha256`、`manifest_sha256`、`osaka_ready_at`、`state`、`expires_at` |
+| `package_parts` | `part_sha256`、`edition_id`（2 つで主キー）、`kind`、`sealed`、`size_bytes`、`plain_sha256`。包んだ部分の鍵は目録にだけある |
+| `build_parts` | `build_id`、`part_sha256`、`ordinal`、`chapter_id`、`variant` |
 | `rebuild_campaigns` | `id`、`kind`（BLD-*）、`stage`、`approved_by`、`rate_per_min`、`stopped_reason` |
 
 端末の状態：本ごとの `content_rev`・`build_id`・前の `build_id`、部分の名前と受け取りの済み、`last_opened_at`。

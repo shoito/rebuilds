@@ -328,10 +328,10 @@ sequenceDiagram
 | --- | --- | --- |
 | `user.sqlite` | `library_items` | 本、内容のバージョン、選んだ内容、隠す、最後に開いた時刻 |
 | 同上 | `licences` | 署名した文書のバイトの列、本ごとの文書の番号、止めの理由 |
-| 同上 | `positions` | 本、読み返しの回、`Anchor`、理由、端末の通し番号、経過の時間 |
+| 同上 | `reading_positions` | 本、読み返しの回、`Anchor`、理由、端末の通し番号、経過の時間 |
 | 同上 | `annotations` | メモの ID、種類、始まりと終わりの `Anchor`、選んだ文、本文、色、もとの改訂の番号、消した印 |
 | 同上 | `outbox` | 操作の ID、種類、中身、作った順、受け付けられた時刻（24 時間残す） |
-| 同上 | `reading_ranges` | 読み放題の、まだ送っていない範囲（項目は subscription-and-payouts の領域） |
+| 同上 | `meter_queue` | 読み放題の、まだ送っていない範囲（項目は subscription-and-payouts の領域） |
 | 同上 | `settings`、`store_meta` | 設定、`schema_version`、端末の ID、続きの番号 |
 | `cache.sqlite` | `page_breaks`、`downloads`、`covers` | 切れ目の控え、取得の途中、表紙 |
 | ファイル | `parts/<hash>` | 暗号化した部分 |

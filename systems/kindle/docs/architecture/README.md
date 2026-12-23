@@ -1,6 +1,6 @@
 # Architecture: Kindle
 
-全体像と横断的な方針。領域ごとの設計は、同じディレクトリに領域ごとのファイルとして置く（一覧は 7 節）。工程ごとに直したことと、データモデルに渡す項目は [design-log.md](design-log.md) にある。データモデルの正本は `data-model.md`（工程 4 で書く）、品質の戦略は [quality.md](../quality.md)、Epic と Story は [roadmap.md](../roadmap.md)、SLO と運用は [runbooks/](../runbooks/README.md) にある。
+全体像と横断的な方針。領域ごとの設計は、同じディレクトリに領域ごとのファイルとして置く（一覧は 7 節）。工程ごとに直したことと、データモデルに渡す項目は [design-log.md](design-log.md) にある。データモデルの正本は `data-model.md`、品質の戦略は [quality.md](../quality.md)、Epic と Story は [roadmap.md](../roadmap.md)、SLO と運用は [runbooks/](../runbooks/README.md) にある。
 
 この題材の答えは 1 行で書ける。**場所を画面ではなく本文の文字で覚え、画面はその文字から毎回組み直す**（[ADR-0002](../decisions/0002-position-model.md)、[ADR-0003](../decisions/0003-typesetting-engine.md)）。本を読む仕事は端末がする。サーバーは、本を配り、端末の間をつなぎ、権利とお金を記録する。
 
@@ -407,10 +407,10 @@ sequenceDiagram
 | [security.md](security.md) | 脅威モデル（鍵、入稿のファイル、作者のアカウントの乗っ取り、不正な読書、運用者）、アカウントの分け方、監査ログ、運用者の権限 | 0071–0073 | セキュリティ | E1、E16 |
 | [infrastructure-and-capacity.md](infrastructure-and-capacity.md) | AWS の構成、CDN、発売の瞬間の負荷、読者での分割、費用のモデルと単価、大阪の DR、段階を上げる基準（P13） | 0074–0077 | Ops | E1、E16 |
 | [observability-and-delivery.md](observability-and-delivery.md) | SLI と計測、秘密と本文を含まない計測の型、見張りのアカウントと端末、CI の関門、アプリとエンジンの段階の配布、フラグ | 0078–0081 | Ops、QA | E1、E16 |
-| `data-model.md`・`data-model/` | データモデルの正本（工程 4） | なし | QA | 全 Epic |
+| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本：表と、表でない置き場、書く者、消した後に残るもの、不変条件 | なし | QA | 全 Epic |
 | [design-log.md](design-log.md) | 工程ごとの「決定」の記録（工程 3 から） | なし | なし | なし |
 
-- 領域は 17 ある。使わなかった番号（0022、0023、0028、0043、0048、0056、0061）は空きとして残す。
+- 領域は 17 ある。使わなかった番号（0022、0023、0028、0043、0056）は空きとして残す。
 
 ## 8. Epic
 

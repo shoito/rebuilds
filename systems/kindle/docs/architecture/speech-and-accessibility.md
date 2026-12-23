@@ -290,7 +290,7 @@ stateDiagram-v2
 
 | 表・部分 | 主な列 |
 | --- | --- |
-| `edition_accessibility` | 版、`content_rev`、文字か固定か、書き起こしの枚数、画像と説明の数、目次の項目の数 |
+| `edition_accessibility_reports` | 版、`content_rev`、文字か固定か、書き起こしの枚数、画像と説明の数、目次の項目の数 |
 | `listen_permissions` | 版、許すか、始まりの時刻、決めた人 |
 | 権利の行への列 | `listen_allowed_at_purchase` |
 | `reading_corrections` | 版、語、案、状態。送った人を持たない |
