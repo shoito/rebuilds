@@ -88,7 +88,7 @@
 
 ### 4.2 点を足す
 
-1. 制御のレコードなら、持ち分・タグの選択を更新する（[ADR-0017](../decisions/0017-cardinality-admission-via-control-records.md)）。`Tick` なら水位を更新する（[intake-and-agent.md](intake-and-agent.md) の 5.5 節）。
+1. 制御のレコードなら、持ち分・タグの選択を更新する（[ADR-0017](../decisions/0017-cardinality-admission-via-control-records.md)）。`Tick` なら水位と受け付けの空白を更新する（[intake-and-agent.md](intake-and-agent.md) の 5.5 節）。
 2. 系列の鍵で系列の行を引く。なければ上限の判断（[metrics-model-and-cardinality.md](metrics-model-and-cardinality.md) の 7.3 節）。
 3. 点の時刻の時間が、すでに閉じた時間なら拒み、`<brand>.ingest.late_after_flush` に数える（8.3 節。0 であるべき）。
 4. 時間の開いているチャンクの最後の時刻より新しければ、チャンクに足す（120 点で閉じて次を始める）。
@@ -99,7 +99,7 @@
 
 ### 4.3 チェックポイント
 
-- 貸し出しの持ち主（6.3 節）が 5 分ごとに、組織とパーティションごとのファイル（`<cell>/<tenant_id>/checkpoints/ckpt-24h/.../p<partition>-<seq>.ckpt`）を S3 に置く。中身は、前のチェックポイントの後に閉じたチャンクと、開いているチャンクの今のバイト、遅れのバッファー、累積の末尾、上限の状態、読んだオフセット。
+- 貸し出しの持ち主（6.3 節）が 5 分ごとに、組織とパーティションごとのファイル（`<cell>/<tenant_id>/checkpoints/ckpt-24h/.../p<partition>-<seq>.ckpt`）を S3 に置く。中身は、前のチェックポイントの後に閉じたチャンクと、開いているチャンクの今のバイト、遅れのバッファー、累積の末尾、上限の状態、水位の状態（受け付けの空白を含む）、読んだオフセット。
 - 差分の鎖は、ブロックを確定するたびに、閉じた時間の分を外して数を減らす。1 時間ごとに差分を持たない全体のファイルを置く。
 - 量の目安：生の点の圧縮の後の量（S1 で約 7.5 MB/秒）に、開いているチャンクの重複を足した程度。ADR-0004 の「5 分ごと」を、差分にして S3 の書き込みの量を抑えたもの。
 - 大阪へ CRR で写す（[ADR-0009](../decisions/0009-retention-tiers-on-s3.md)）。リージョンの障害の RPO 30 分は、チェックポイントの 5 分と CRR の 15 分の和の中。

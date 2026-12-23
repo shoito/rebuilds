@@ -106,6 +106,7 @@ erDiagram
         text holder
         bigint epoch
         timestamptz expires_at
+        timestamptz evaluated_through
     }
     notification_requests {
         uuid tenant_id PK
@@ -128,6 +129,7 @@ erDiagram
         smallint attempts
         timestamptz next_attempt_at
         uuid coalesced_into
+        bigint oncall_seq
     }
     notification_attempts {
         uuid tenant_id PK
@@ -315,8 +317,9 @@ erDiagram
 | `cell_id` | `text` | NOT NULL | — | |
 | `shard` | `integer` | NOT NULL | — | 0〜4095 |
 | `holder` | `text` | NULL | — | タスクの ID |
-| `epoch` | `bigint` | NOT NULL | `0` | |
-| `expires_at` | `timestamptz` | NULL | — | 30 秒、10 秒ごとに延ばす |
+| `epoch` | `bigint` | NOT NULL | `0` | 持ち主が変わるたびに 1 上げる。遷移・通知の依頼・`last_snapshot_key` を書くトランザクションで、`FOR SHARE` で読んで確かめる |
+| `expires_at` | `timestamptz` | NULL | — | 30 秒、10 秒ごとに延ばす。延ばすのは評価のループ自身（[monitors-and-alerting.md](../monitors-and-alerting.md) の 5.1 節） |
+| `evaluated_through` | `timestamptz` | NULL | — | 予定の時刻がこれ以前の評価は、すべて完了か抜けの記録になった。延ばすときに一緒に書く。組織の上限で遅らせている評価は数えない |
 | `last_snapshot_key` | `text` | NULL | — | 最後のスナップショット（持ち主の交代で読む） |
 
 - キー：PK `(cell_id, shard)`。CHECK：`shard BETWEEN 0 AND 4095`。
@@ -353,19 +356,20 @@ erDiagram
 | `request_created_at` | `timestamptz` | NOT NULL | — | 依頼の `created_at`。分割の鍵（D-14） |
 | `request_id` | `uuid` | NOT NULL | — | |
 | `target_id` | `uuid` | NOT NULL | — | |
-| `unit` | `text` | NOT NULL | — | まとめの単位：`group:<group_hash の 16 進>`・`summary:<event_kind>`・`rate_summary:<窓>` |
-| `state` | `text` | NOT NULL | `'pending'` | `pending`・`sending`・`delivered`・`retry_wait`・`failed`・`suppressed`・`held`・`delayed`・`coalesced`・`cancelled` |
+| `unit` | `text` | NOT NULL | — | まとめの単位：`group:<group_hash の 16 進>`・`summary:<event_kind>`・`rate_summary:<窓>`。オンコールで今の状態を送り直す行は `confirm:<group_hash の 16 進>:<oncall_seq>` |
+| `state` | `text` | NOT NULL | `'pending'` | `pending`・`sending`・`delivered`・`retry_wait`・`failed`・`suppressed`・`held`・`delayed`・`coalesced`・`cancelled`・`superseded`（オンコールだけ） |
 | `attempts` | `smallint` | NOT NULL | `0` | 8 まで |
 | `next_attempt_at` | `timestamptz` | NULL | — | |
 | `lease_owner`・`lease_expires_at` | — | NULL | — | 60 秒のリース |
 | `coalesced_into` | `uuid` | NULL | — | まとめの 1 通の `delivery_id` |
 | `oncall_dedup_key` | `text` | NULL | — | `<tenant_id>:<monitor_id>:<group のハッシュ>`・`<tenant_id>:incident:<番号>` |
+| `oncall_seq` | `bigint` | NULL | — | オンコールの行だけ。グループの遷移の番号。大きい行があれば、小さい行は送らない（[notifications-and-integrations.md](../notifications-and-integrations.md) の 7.6 節） |
 | `last_error_code` | `text` | NULL | — | 応答の本文は保存しない |
 | `created_at`・`delivered_at` | `timestamptz` | — | — | |
 
 - キー：PK `(tenant_id, delivery_id, request_created_at)`。UK `(tenant_id, request_id, target_id, unit, request_created_at)`（`INSERT … ON CONFLICT DO NOTHING`）。
-- 索引：`(tenant_id, state, next_attempt_at) WHERE state IN ('pending','retry_wait','delayed','held')` — 回復の掃除（X2 で組織ごとに 30 秒。ふだんの再試行は SQS の遅延のメッセージで行う。D-14）。`(tenant_id, target_id, created_at)` — 宛先の履歴、50 回続けての失敗。
-- CHECK：`state IN (…)`、`attempts BETWEEN 0 AND 8`、`state <> 'coalesced' OR coalesced_into IS NOT NULL`。
+- 索引：`(tenant_id, state, next_attempt_at) WHERE state IN ('pending','retry_wait','delayed','held')` — 回復の掃除（X2 で組織ごとに 30 秒。ふだんの再試行は SQS の遅延のメッセージで行う。D-14）。`(tenant_id, target_id, created_at)` — 宛先の履歴、50 回続けての失敗。`(tenant_id, target_id, oncall_dedup_key, oncall_seq) WHERE oncall_dedup_key IS NOT NULL` — オンコールの順番。
+- CHECK：`state IN (…)`、`attempts BETWEEN 0 AND 8`、`state <> 'coalesced' OR coalesced_into IS NOT NULL`、`state <> 'superseded' OR oncall_seq IS NOT NULL`。
 - 分割：`request_created_at` の月。保持：30 日（[ADR-0045](../../decisions/0045-notification-delivery-model.md)。古い分割を `DROP` し、月の途中の分は日次で消す）。
 - RLS：テナントの表。S1 の量：1 日 約 500 万行（初期見積もり）。
 

@@ -404,7 +404,7 @@ point body := flags u8            // bit0 has_negative, bit1 has_zero_threshold,
 | 累積の末尾 | 前の時間のブロックの末尾の `(ts, start, v)` |
 | 転置の表 | `key:value` → 系列の番号の Roaring |
 | 上限の状態 | 有効な系列の数（組織・指標ごと）、作成のトークン、`LimitUpdate` の `epoch`、要求の ID（15 分）、溢れの HyperLogLog |
-| 水位の状態 | ゲートウェイ → 最後の `t_in`、`F_p`（[ADR-0011](../../decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md)） |
+| 水位の状態 | ゲートウェイ → 最後の `t_in` と最後の受け付け、`F_p`、終わりから 60 分以内の受け付けの空白（[ADR-0011](../../decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md)） |
 
 - 点を足す規則・読み出しの規則（`merge_head_points`）は [tsdb-storage-engine.md](../tsdb-storage-engine.md) の 4.2 節。同じ系列・同じ時刻は MSK のオフセットの後が勝つ。
 

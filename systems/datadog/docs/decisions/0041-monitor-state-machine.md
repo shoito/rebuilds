@@ -25,14 +25,16 @@ date: 2026-10-09
 1 を採用する。詳細は [monitors-and-alerting.md](../architecture/monitors-and-alerting.md) の 7 節。
 
 - `step(定義のバージョン, 前のグループの状態, (値または値なし, 完全か), t) → (次の状態, 出来事)`。壁の時計・乱数を使わない。
-- 状態：`OK`・`WARN`・`ALERT`・`NO_DATA`、`since`、`seq`、`pending` と `pending_count`、`last_value_t`、`first_seen_t`、フラッピングと通知の判断の項目。
+- 状態：`OK`・`WARN`・`ALERT`・`NO_DATA`、`since`、`seq`、`pending` と `pending_count`、`last_value_t`、`absent_for`、`first_seen_t`、フラッピングと通知の判断の項目。
 - 行き先 `target(prev, v)`：ALERT からは `v ≤ critical_recovery` で出る。WARN からは `v ≤ warning_recovery` で出る（`>` 系。`<` 系は逆）。
 - 悪くなる向きは `trigger_after`、良くなる向きは `recover_after` の回数だけ続いたら遷移する。行き先が変わったら数え直す。
-- 不完全の評価では、悪くなる向きだけを当て、良くなる向き・データなしを当てない。`NO_DATA` からの戻りは、悪くなる向きなら不完全でも当て、OK への戻りは完全な評価でだけ。
-- データなしは、完全な評価で値のない時間が `max(2w, 10 分)`（既定）以上で、方針に従う。グループの保持（既定 24 時間）で消す（通知しない）。新しいグループは 60 秒待つ。
+- 不完全の評価では、残りのデータが届いても変わらない、悪くなる向きだけを当てる。良くなる向き・データなしは当てない。`NO_DATA` からの戻りも同じ（OK への戻りは完全な評価でだけ）。
+- データなしは、値がないことを完全な評価で見た時間の合計（`absent_for`）が `max(2w, 10 分)`（既定）以上で、方針に従う。グループの保持（既定 24 時間）で消す（通知しない）。新しいグループは 60 秒待つ。
 - 定義のクエリ・グループのタグが変わったら状態を捨てる。閾値などだけなら保つ。
 - 遷移ごとに `seq` を 1 増やす。通知の重ねない鍵に使う。
 - 種類（メトリクス・ログ・APM・複合・バーンレート）は、値を作るところだけが違い、同じ `step()` を通る。
+
+> 2026-12-24 の注記：不完全の評価の当て方と、データなしの数え方を直した。前は、悪くなる向きなら必ず当て、値のない時間を `t − last_value_t` で数えていた。前者では、データの一部が欠けただけで「少なすぎる」のモニターが鳴る。後者では、受け付けの空白の間も「値がない」と数え、戻った直後にデータなしになる（[ADR-0008](0008-monitor-evaluation-model.md) の注記、[monitors-and-alerting.md](../architecture/monitors-and-alerting.md) の 7 節）。
 
 ### 他の案を選ばなかった理由
 
@@ -51,6 +53,6 @@ date: 2026-10-09
 ## Confirmation
 
 - 表駆動テスト：決定表の全行と閾値の境界。
-- 性質ベーステスト：PROP-MON-001（本システムの遅れで誤らない）、PROP-MON-002（決定性）。
+- 性質ベーステスト：PROP-MON-001（本システムの遅れで誤らない）、PROP-MON-002（決定性）、PROP-MON-008（不完全で決めつけない）、PROP-MON-009（空白の後）。
 - シミュレーター：PR 1 万・夜間 100 万の場面（[quality.md](../quality.md) の 2.2.1 節 D）。
 - lint：`crates/monitor-eval` で壁の時計・乱数・ハッシュの表の順序を禁止する（[ADR-0008](0008-monitor-evaluation-model.md)）。

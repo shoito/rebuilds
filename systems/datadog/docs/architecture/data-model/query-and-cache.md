@@ -110,6 +110,7 @@ LogQueryIR { indexes, filter, window, aggregations, group_by, limit, sort }
 | 段 | 値 | 決め方 |
 | --- | --- | --- |
 | パーティション `F_p` | 消費者（インジェスター、インデクサー、組み立て、`derived-metrics-aggregator`）ごと | 生きているゲートウェイ（最大の `t_in` から 30 秒以内にレコードがある）の最後の `t_in` の最小。`draining` の `Tick` で外す |
+| 受け付けの空白 | 消費者（インジェスター、インデクサー、組み立て）ごと。パーティションの水位と一緒に出す | 全ゲートウェイの最後の受け付け（レコードの `t_in`、`Tick` の `last_accept_ms`）が、水位より 20 秒を超えて古くなったら始まり、次の受け付けから 3 分で終わる。終わりから 60 分は、窓が触れる結果を「不完全」にする |
 | 組織・信号 `F` | `query-frontend` が 1 秒ごと | 組織のパーティションの組の `F_p` の最小。`derived-metrics` は書き手の処理の水位の最小 |
 | 置き場所 | Valkey `wm:{tenant_id}:{signal}` | 失えば `query-frontend` が作り直す。評価器は 1 秒ごとに読む |
 

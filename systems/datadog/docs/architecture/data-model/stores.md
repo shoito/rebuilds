@@ -68,7 +68,7 @@ MetricRecord {
 
 | レコード | 形 | 書き手 | 効き方 |
 | --- | --- | --- | --- |
-| `Tick` | `{writer_id: u32, t_in_ms: i64, draining: bool}`（頭は `format_version` と `kind` だけ） | 各ゲートウェイ（直前 1 秒に書いていないパーティションへ）、集め直しの段 | 水位 `F_p`（[query-and-cache.md](query-and-cache.md) の 5 節） |
+| `Tick` | `{writer_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64}`（頭は `format_version` と `kind` だけ。`last_accept_ms` は、そのゲートウェイがその信号で最後に 202 を返した時刻。集め直しの段は 0） | 各ゲートウェイ（直前 1 秒に書いていないパーティションへ）、集め直しの段 | 水位 `F_p` と、受け付けの空白（[query-and-cache.md](query-and-cache.md) の 5 節） |
 | `LimitUpdate` | `{tenant_id, metric?: string, active_share: u64, rate_share: u32, epoch: u64}` | `limits-coordinator` | 組織のパーティションのすべてに書き、そのオフセットから使う。古い `epoch` は無視 |
 | `TagSelectionUpdate` | `{tenant_id, metric, keep_keys: [string], effective_hour_ms: i64}` | `limits-coordinator`（`outbox` の `tag-selection-updated` から） | `effective_hour` の時間から効く |
 
@@ -242,9 +242,9 @@ UsageReport {
 
 | 置き場所 | 中身 |
 | --- | --- |
-| AMP（大阪） | `svc_*` の指標。`svc_tenant_freshness_seconds{tenant_id, signal}`、`svc_formats_readable{format, version}`、`svc_ingester_head_digest_mismatch_total`、`svc_up` |
+| AMP（大阪） | `svc_*` の指標。`svc_tenant_freshness_seconds{tenant_id, signal}`、`svc_formats_readable{format, version}`、`svc_ingester_head_digest_mismatch_total`、`svc_eval_shard_behind_seconds`、`svc_relay_oldest_request_seconds`、`svc_notifier_overdue_seconds{kind}`、`svc_up` |
 | CloudWatch（大阪） | `CanaryHeartbeat`（セル・信号）、本システムのログ（30 日） |
-| `canary` | 見張りの組織 `canary-<cell>`（`tenants.is_canary`）。時刻から計算できる値（`canary.sine`・`canary.counter`・`canary.dist`・`canary.flip`）を公開の入口から送る |
+| `canary` | 見張りの組織 `canary-<cell>`（`tenants.is_canary`）。時刻から計算できる値（`canary.sine`・`canary.counter`・`canary.dist`・`canary.flip.0`〜`canary.flip.9`）を公開の入口から送る |
 
 ## 7. インスタンスの NVMe（失ってよい）
 
