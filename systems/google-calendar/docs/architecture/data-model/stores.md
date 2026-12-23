@@ -25,8 +25,7 @@
 | `revoked` | pub/sub | — | `{session_id}` か `{account_id}`（`realtime` は 5 秒以内に切る） | `auth` → `realtime` | 同上 |
 | `cdf:ap:<app_password_id>`、`cdf:ipacct:<ip_or_/64>:<account_id>`、`cdf:ip:<ip_or_/64>` | 数 | 10 分（超えたら 15 分の止め） | CalDAV の認証の失敗の数 | `caldav` | [sync-and-caldav.md](../sync-and-caldav.md) の 6.7 節（名前はこの文書） |
 | `imipq:user:<user_id>`、`imipq:tenant:<tenant_id>`、`imipq:pair:<event_object_id>:<recipient_hash>` | 時刻の窓つきの数 | 24 時間・1 時間 | iMIP の送信の上限の数え | `itip-delivery` | [invitations-and-itip.md](../invitations-and-itip.md) の 11.2 節（名前はこの文書） |
-| `nmerge:<user_id>:<event_object_id>` | 文字列（JSON） | 2 分 | 通知のまとめの待ち（変わった項目の群） | notifier | [reminders-and-notifications.md](../reminders-and-notifications.md) の 8 節（名前はこの文書） |
-| `pol:<tenant_id>:<calendar_id>:<account_id>` | 文字列 | 60 秒 | 実際のロールと `view_hash` の写し（Webhook の送る前の確かめ） | `push-sender`・`api` | [api-and-push.md](../api-and-push.md) の 7.5 節（名前はこの文書） |
+| `pol:<tenant_id>:<calendar_id>:<account_id>` | 文字列 | 60 秒 | 実際のロールと `view_hash` の写し（Webhook の送る前の確かめ） | `worker-push`・`api` | [api-and-push.md](../api-and-push.md) の 7.5 節（名前はこの文書） |
 
 - 秘密・トークンは、平文を鍵にも値にも入れない。
 - `fb:*` は、書き込みの側で消さない。読む時に `seq` と `tzv` を今の値と比べる（[ADR-0017](../../decisions/0017-freebusy-source-and-cache.md)）。
@@ -61,7 +60,7 @@ Relay が `outbox` の行を読み、`topic` ごとに送る。メッセージ�
 | `imip.send` | SQS `imip-outbound` | `{msg_id, event_object_id, recipients[], method}` | `worker-itip-delivery`（iMIP の送信） | `imip_outbound_log` |
 | `reminder.replan` | SQS `reminder-replan` | `{tenant_id, user_id?, booking_id?, calendar_id, event_object_id, version}` | `reminder-planner` | `reminder_plan_heads.version` |
 | `search.upsert`・`search.delete` | SQS `search-index` | `{tenant_id, event_object_id, version}` | `indexer` | `event_search_docs.object_version` |
-| `push.fanout` | SQS `push-fanout`（全部の変更。経路があるかは振り分けが DB で見る） | `{tenant_id, calendar_id, seq, kind}` | `push-sender` | 経路ごとのまとめ |
+| `push.fanout` | SQS `push-fanout`（全部の変更。経路があるかは振り分けが DB で見る） | `{tenant_id, calendar_id, seq, kind}` | `worker-push` | 経路ごとのまとめ |
 | `notify.event` | SQS `notify-events` | `{kind, recipient_tenant_id, user_id, event_object_id, recurrence_id?, change_codes[]}` | notifier | `notifications.merge_key` |
 | `booking.mail` | SQS `booking-mail` | `{tenant_id, booking_id, kind: code\|confirmed\|changed\|cancelled}` | notifier | 予約の状態 |
 | `ics.export`・`ics.import` | SQS `ics-jobs` | `{tenant_id, job_id}` | `worker-ics-apply` | ジョブの状態 |
@@ -76,6 +75,8 @@ Relay を通らないキュー：
 | `itip-apply` | `worker-imip-inbound` | `{s3_key, received_at, dest_kind, token_hash, verdict, reason_code, normalized_ical_s3_key}` | `worker-itip-apply` |
 | `imip-events` | SES の構成セット（SNS） | SES の事象（Send・Delivery・Bounce・Complaint、タグ `msg_id`） | `worker-imip-events` |
 | `ics-fetch`・`ics-apply` | 取得の予定のジョブ、`ics-fetcher` | `{tenant_id, subscription_id}`、`{tenant_id, subscription_id, body_s3_key, content_hash}` | `ics-fetcher`、`worker-ics-apply` |
+| `push-send`・`push-result` | `worker-push`、`push-sender` | `{tenant_id, channel_id, message_number, address, headers, signed_at}`（秘密を持たない）、`{tenant_id, channel_id, message_number, http_status, latency_ms}` | `push-sender`、`worker-push` |
+| `notify-send` | notifier（2 分遅らせて受ける） | `{tenant_id, user_id, notification_id}` | notifier（予定の事象の通知を締めて送る） |
 
 - どのキューも DLQ を持ち、最大の受信の回数は 5（`notify` は 3）。DLQ の深さを監視する。
 - `imip.send` と `booking.mail` は本文を持たない。Worker が今の行から本文を作り、その予定オブジェクトの `version` が大阪の reader で読めてから送る（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。まだ読めなければ、同じメッセージを遅らせて入れ直してから、元のメッセージを消す。受信の回数が増えないので、複製が長く止まっても DLQ に落ちない。

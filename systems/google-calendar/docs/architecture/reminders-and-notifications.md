@@ -318,7 +318,12 @@ notifier は、送信の記録 1 件ごとに、テナントのコンテキス�
 | `booking_created`・`booking_cancelled` | 予約ページの持ち主 | [booking-pages.md](booking-pages.md) | 出す | 有効 |
 
 - 自分の操作の通知は自分に送らない。
-- **まとめ**：（受け手, 予定オブジェクト）ごとに 2 分待ち、その間の事象を 1 つの通知にする（「時刻と場所が変わりました」）。取り消しは待たずに前の待ちを置き換える。
+- **まとめ**：（受け手, 予定オブジェクト）ごとに 2 分待ち、その間の事象を 1 つの通知にする（「時刻と場所が変わりました」）。待ちは `notifications` の行で持つ。
+  1. 最初の事象で行を書く。画面の一覧には、すぐ出る。確定してから、2 分遅れて届く依頼（SQS `notify-send`）を出し、最後に元の事象を消す。
+  2. まだ締めていない行があれば、次の事象はその行に足す。
+  3. 依頼が届いたら、行を締めて（`closed_at`）、受け手の写しを読み、Web Push とメールを送る。送り終えたら `sent_at` を書く。締めた後の事象は、新しい行にする。途中で止まったら、SQS が同じ依頼をもう一度渡す。
+- **取り消しは待たない。** 締めていない行を取り消しの通知に替え、すぐ送る。締めた行の分は、送る直前に写しを読み、取り消されていたら送らない。取り消しの後に「時刻が変わりました」が届くのを防ぐためである。
+- 前は、待ちを Valkey に置いていた。失うと、時刻の変更が知らされなかった（2026-12-24 に改めた）。写しを読んでから送り終えるまでの間に取り消されると、順番が入れ替わって届くことは残る。通知を開けば、今の状態が出る。
 - `sendUpdates=none`（[api-and-push.md](api-and-push.md) の 4.7 節）の変更は、メールを送らず、画面の通知だけにする。
 - 中身は、受け手の写し（[invitations-and-itip.md](invitations-and-itip.md) の `can_see_other_guests` を当てたもの）から作る。
 
@@ -390,6 +395,7 @@ notifier は、送信の記録 1 件ごとに、テナントのコンテキス�
 - **PROP-REM-004（時刻の計算）**：任意の時刻の種類・TZID・分・tzdb のバージョンで、`fire_at` が 5.4 節の式に等しい。終日の予定の `fire_at` を持ち主のタイムゾーンの壁時計に戻すと、その日の 00:00 から `minutes` を引いた壁時計の時刻（存在しない時刻を除く）になる。
 - **PROP-REM-005（中身）**：任意の ACL・公開範囲で、通知の本文（画面、Web Push の取得、メール）に `redact()` が隠す項目が現れない。Web Push の本文は通知の ID だけ。
 - **PROP-REM-006（端の漏れ）**：予定の変更・tzdb の再計算と、毎時の `advance` の遅れ・途中の停止・飛びを任意の順に混ぜても、送る時刻が来た（回, 方法, 分）には、その前に計画の行がある。`advance` の後に動いた予定が、端の 1 時間に入る場面を、固定の例にも入れる。
+- **PROP-REM-007（変更の通知の漏れ）**：任意の予定の変更・取り消しと、notifier の停止、Valkey の喪失、事象の順番の入れ替わりで、どの変更も、受け手へのどれかの通知に入る。通知を送る前に取り消しが当たっていれば、最後に届くのは取り消しである。
 
 結合テスト：VAPID と RFC 8291 の暗号（既知の答えの組）、`404`・`410` での登録の削除、`List-Unsubscribe` と RFC 8058、SES の Bounce・Complaint から経路の停止。
 
@@ -406,7 +412,7 @@ notifier は、送信の記録 1 件ごとに、テナントのコンテキス�
 | E9 | `reminder-delivery-ledger` | 6.3〜6.5 節、7.1 節（PROP-REM-001〜003） |
 | E9 | `in-app-notifications` | 7.2 節 |
 | E9 | `web-push` | 7.3 節（ADR-0031。PROP-REM-005）。法務：L1・L4 |
-| E9 | `email-notifications` | 7.4 節、8 節（DT-NOTIF-001）。法務：L1・L3 |
+| E9 | `email-notifications` | 7.4 節、8 節（DT-NOTIF-001、PROP-REM-007）。法務：L1・L3 |
 | E9 | `daily-agenda-email` | 9 節 |
 | E9 | `reminder-reconciliation` | 10 節 |
 | E9 | `reminder-fault-tests` | 14 節の障害の注入 |
@@ -440,7 +446,7 @@ notifier は、送信の記録 1 件ごとに、テナントのコンテキス�
 
 ### quality.md
 
-- DT-REM-001〜003、DT-NOTIF-001 と PROP-REM-001〜006 を E9 のリリースの基準にする。
+- DT-REM-001〜003、DT-NOTIF-001 と PROP-REM-001〜007 を E9 のリリースの基準にする。
 - 漏れの経路の表の「通知（メール、Web Push、画面）、毎朝の一覧」の行に PROP-REM-005 を結ぶ。「Web Push の本文が通知の ID だけ」を結合テストに足す。
 - 本番：時刻どおりの送信の割合と p99、`missed` の数（理由ごと）、重複の数、`skipped_late` の数、`dropped` の数（理由ごと）、付け替えの遅れの p99、Web Push の `410` の率。
 
@@ -462,7 +468,7 @@ notifier は、送信の記録 1 件ごとに、テナントのコンテキス�
 | `event_objects`・`event_overrides` の列 | `reminders`（`use_default`、上書き 5 件） | 4.1 |
 | `calendar_list_entries` に足す列 | `default_reminders`、`default_all_day_reminders` | 4.1 |
 | `calendar_list_reminder_subscribers` | 共有のカレンダーに既定のリマインダーを持つ利用者 | 5.3 |
-| `notifications` | 受け手のテナント。`(tenant_id, user_id, id)`、種類、対象、まとめの鍵、既読、30 日 | 7.2、8 |
+| `notifications` | 受け手のテナント。`(tenant_id, user_id, id)`、種類、対象、まとめの鍵、締めた時刻、送った時刻、既読、30 日 | 7.2、8 |
 | `push_subscriptions` | `(tenant_id, user_id, id)`、端点の暗号文、`p256dh`、`auth` の暗号文（`auth_ciphertext`。[data-model.md](data-model.md) の D-20）、作った時刻、最後の成功 | 7.3 |
 | `notification_settings` | 経路ごとの有効・無効、種類ごとのメール、毎朝の一覧 | 4.1、8、9 |
 | `email_suppressions` | 利用者のメールアドレスのハッシュ、理由、期限 | 7.4 |

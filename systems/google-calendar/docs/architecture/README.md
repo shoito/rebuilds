@@ -38,7 +38,7 @@ flowchart TB
     aurora[("Aurora PostgreSQL<br/>予定オブジェクト、展開の索引、会議室の予約の排他の制約、<br/>calendar_changes、outbox、RLS")]
     relay["Relay"]
     valkey[("Valkey<br/>変更の合図の pub/sub、空き時間のキャッシュ、<br/>レート制限、書き込みの枠")]
-    worker["SNS・SQS → Worker<br/>itip-delivery、imip-inbound・itip-apply、expander、<br/>reminder-scheduler → notifier、push-sender、<br/>ics-fetcher → ics-apply、indexer・auditor・lifecycle・slo-aggregator ほか"]
+    worker["SNS・SQS → Worker<br/>itip-delivery、imip-inbound・itip-apply、expander、<br/>reminder-scheduler → notifier、push → push-sender、<br/>ics-fetcher → ics-apply、indexer・auditor・lifecycle・slo-aggregator ほか"]
     s3[("S3<br/>iMIP の受信の生のメール、ICS の書き出し、<br/>監査ログの写し")]
 
     web -->|"HTTPS（REST、差分の同期）、WebSocket（合図だけ）"| cf
@@ -279,7 +279,7 @@ flowchart TB
 - **リマインダーの集中**：毎時 50 分 00 秒の 1 秒に約 12 万件が来る（[capacity.md](capacity.md) の 3 節）。時刻で先に広げ（[ADR-0047](../decisions/0047-time-shaped-capacity-and-calendar-write-admission.md)）、送信の記録の一意の鍵で重複を消す（[ADR-0029](../decisions/0029-reminder-clock-buckets-and-timer-wheel.md)、[ADR-0030](../decisions/0030-reminder-planning-horizon-and-replan.md)）。
 - **差分の同期の欠け**：ログに載らない書き込みがあると、クライアントは変化に気づかない。すべての書き込みを `packages/writer` に通し、DB のロールで直接の `UPDATE` を拒む（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)）。番号の欠けを監視する（[runbooks/README.md](../runbooks/README.md) の 4 節）。
 - **権限の漏れ**：経路（CalDAV の `calendar-data`・`text-match`、ICS の公開、検索、通知、Webhook、Web の手元の DB）ごとに漏れうる。`redact()` を 4 段の 1 つの決定表にし（[ADR-0021](../decisions/0021-effective-role-and-redact-table.md)）、漏れの経路の表と応答の監査で確かめる。
-- **テナントをまたぐ経路の増加**：領域の工程で経路が増えた。[ADR-0004](../decisions/0004-tenancy-and-rls.md) の許可リスト（X1〜X11）と RLS の外の表の一覧に限り、CI で照らす。
+- **テナントをまたぐ経路の増加**：領域の工程で経路が増えた。[ADR-0004](../decisions/0004-tenancy-and-rls.md) の許可リスト（X1〜X12）と RLS の外の表の一覧に限り、CI で照らす。
 - **外からの入力**：iMIP の偽の返事、迷惑な招待、巨大な ICS、展開の爆発、SSRF。上限の表と隔離の解析（[ADR-0040](../decisions/0040-untrusted-calendar-input-gate.md)）、送信元の確かめ（[ADR-0015](../decisions/0015-imip-addressing-and-trust.md)）、egress の専用の経路（[ADR-0043](../decisions/0043-accounts-network-ingress-and-service-placement.md)）で抑える。
 - **CalDAV のクライアントの差**：OS ごとに、繰り返しの例外の送り方、VTIMEZONE の有無、`If-Match` の扱いが違う。再生・試験場・手動の 3 段で確かめる（[ADR-0048](../decisions/0048-ci-gates-and-caldav-client-compatibility.md)）。
 - **法令**：法務の確認待ちの事項がある（[intent.md](../intent.md) の「法務の確認待ち」の L1〜L10）。結論が出るまで、そこに挙げた Epic の spec を承認しない。

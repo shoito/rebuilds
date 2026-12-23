@@ -269,11 +269,12 @@ erDiagram
 | `change_codes` | `text[]` | NOT NULL | `'{}'` | 変わった項目の群（`time`・`location` など。中身ではない） |
 | `merge_key` | `text` | NULL | — | `<受け手>:<予定オブジェクト>`（2 分まとめる） |
 | `count` | `integer` | NOT NULL | `1` | まとめた事象の数・保留の招待の数 |
+| `closed_at`・`sent_at` | `timestamptz` | NULL | — | まとめを締めた時刻と、Web Push・メールを送り終えた時刻。まとめない種類は、書く時に締める |
 | `read_at` | `timestamptz` | NULL | — | 既読 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, user_id, created_on, id)`。
-- 索引：`(tenant_id, user_id, created_at DESC)` — 通知の一覧。`(tenant_id, user_id, merge_key) WHERE read_at IS NULL` — まとめ。
+- 索引：`(tenant_id, user_id, created_at DESC)` — 通知の一覧。`(tenant_id, user_id, merge_key) WHERE closed_at IS NULL` — まとめ。
 - CHECK：`kind IN (...)`。
 - 分割：`RANGE (created_on)`、1 日、30 日。
 - RLS：テナント。S1 の量：1 日 約 500 万行。

@@ -447,6 +447,7 @@ erDiagram
 | `auth` | `auth` | `auth` スキーマ、`ops.tenants` の作成、`principal_directory` の読み出し。個人のテナントを作るときだけ、そのテナントのコンテキストで `users`・`calendars`・`calendar_list_entries` の `INSERT` | X6 の一部 |
 | `relay` | `relay` | `outbox` の読み出しと送った行の削除だけ（全テナント。専用の RLS のポリシー） | X10 |
 | `ics_scheduler` | `worker-ics-apply` の予定のジョブ（`ics-fetcher` は DB に触れない） | `ops.ics_fetch_schedule` の読み書き | X11 |
+| `push_dispatch` | `worker-push`（`push-sender` は DB に触れない） | `push_channels`・`push_deliveries` の、ID・番号・状態・時刻の列の読み書き（全テナント。専用の RLS のポリシー） | X12 |
 | `itip_delivery` | `worker-itip-delivery` | 受け手のテナントのコンテキストで `packages/writer` の関数 | X1 |
 | `freebusy` | `api`、`booking` | 関数 `freebusy_for` の実行だけ | X2 |
 | `shared_calendar_access` | `api`、`caldav` | カレンダーのテナントのコンテキストでの読み出し、X4 は `packages/writer` | X3・X4 |
@@ -478,7 +479,7 @@ erDiagram
 | I-11 | **写しの新旧**：参加者の写しの `(organizer_sequence, organizer_version)` は単調に増える。古い・同じメッセージは効かない。`msg_id` は受け手のテナントで 1 回だけ効く | `itip_dedupe` の主キー、`itip-delivery` の比べ（DT-ITIP-001） | [ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md) |
 | I-12 | 出欠を戻した後の古い返事は効かない：`reply_sequence < reset_sequence` の返事は捨てる。取り消した回は、返事でよみがえらない | `event_attendees` の列の比べ、DT-ITIP-001 の行 9・14。PROP-ITIP-007 | [ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md) |
 | I-13 | `SEQUENCE` は UID ごとに減らない。DR の余白は `epoch` ごとに 1 回 | `seq_margin_epoch` | [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md) |
-| I-14 | **テナントの分離**：5.1 節にない表は `tenant_id` と FORCE RLS を持つ。RLS の外の表は予定の中身を持たない。テナントをまたぐのは X1〜X11 のロールと関数だけ | マイグレーションの CI、性質ベーステスト（2 テナントで他方が読めない） | [ADR-0004](../decisions/0004-tenancy-and-rls.md) |
+| I-14 | **テナントの分離**：5.1 節にない表は `tenant_id` と FORCE RLS を持つ。RLS の外の表は予定の中身を持たない。テナントをまたぐのは X1〜X12 のロールと関数だけ | マイグレーションの CI、性質ベーステスト（2 テナントで他方が読めない） | [ADR-0004](../decisions/0004-tenancy-and-rls.md) |
 | I-15 | **権限は 1 つの関数**：返す予定は必ず `redact()` を通る。検索の表の `doc` は `FULL` の段の文字列だけ | `packages/policy` の外の権限の条件の lint、応答の監査の不一致 0 | [ADR-0021](../decisions/0021-effective-role-and-redact-table.md)、[ADR-0034](../decisions/0034-search-pg-bigm-acl-aware.md) |
 | I-16 | 公開範囲はマスターだけが持つ。上書きは持たない | `event_overrides` に `visibility` の列を作らない | [ADR-0021](../decisions/0021-effective-role-and-redact-table.md) |
 | I-17 | 会議室の予約の行と予約の区間は、展開の索引の範囲（今から 548 日）の中だけ。`indexed_through` より先の会議室の予約を受けない | `packages/writer` の確かめ、`expander.advance` が端を進める | [ADR-0019](../decisions/0019-room-booking-rows-and-recurring-acceptance.md) |

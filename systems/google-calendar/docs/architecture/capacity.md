@@ -209,6 +209,7 @@ sequenceDiagram
 | `worker-expander` | 1 vCPU / 2 GB | 2 | — | 20（tzdb の再計算のとき） | 5,000 件/秒 |
 | `worker-reminder-scheduler` | 1 vCPU / 2 GB | 4 | 毎時 55 分・25 分に 8 | 8 | 256 のシャードを借りる（[ADR-0029](../decisions/0029-reminder-clock-buckets-and-timer-wheel.md)） |
 | `worker-notifier` | 1 vCPU / 2 GB | 5 | 16 | 30 | 3.3 節 |
+| `worker-push` | 1 vCPU / 2 GB | 2 | — | 8 | 振り分け 1 秒 750 回（10 件ずつ）、送り 500 件/秒 |
 | `push-sender`（egress） | 0.5 vCPU / 1 GB | 2 | — | 8 | |
 | `ics-fetcher`（egress） | 0.5 vCPU / 1 GB | 2 | — | 4 | |
 | その他の `worker-*` | 0.5 vCPU / 1 GB | 計 8 | — | 計 20 | |

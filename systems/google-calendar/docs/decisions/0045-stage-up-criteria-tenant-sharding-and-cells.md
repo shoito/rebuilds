@@ -9,7 +9,7 @@ date: 2026-10-04
 
 [architecture/README.md](../architecture/README.md) の 2 節は、S2 で「テナントを単位に、複数の Aurora のクラスタへ分ける」、S3 で「セル構成。テナントをセルに固定し、海外のリージョンを足す」とした。段階を上げる基準は、この領域に残した。
 
-この題材のテナントをまたぐ経路は、[ADR-0004](0004-tenancy-and-rls.md) の許可リスト（X1〜X11）に限られる。S2 の分割に関わる主なものは次のとおり。
+この題材のテナントをまたぐ経路は、[ADR-0004](0004-tenancy-and-rls.md) の許可リスト（X1〜X12）に限られる。S2 の分割に関わる主なものは次のとおり。
 
 - 内部の iTIP の配送：メッセージを SQS で運ぶので、受け手のテナントが別のクラスタでも同じ形で動く（[ADR-0006](0006-organizer-and-attendee-copies.md)）。
 - 空き時間の照会：相手のテナントの関数 `freebusy_for` を呼ぶ。S2 で関数を内部の RPC に置き換える（[free-busy-and-scheduling.md](../architecture/free-busy-and-scheduling.md) の 4.5 節）。

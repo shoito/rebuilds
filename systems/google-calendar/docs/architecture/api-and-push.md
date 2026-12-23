@@ -351,17 +351,20 @@ User-Agent: <Brand>-Push/1
 flowchart LR
   W["packages/writer<br/>calendar_changes と outbox"] --> R["Relay"]
   R -->|"全部の変更（10 件ずつ）"| Q["SQS push-fanout<br/>（calendar_id, seq）"]
-  Q --> F["push-sender（振り分け）"]
+  Q --> F["worker-push（振り分け）"]
   F -->|"DB の索引で経路を探す"| P["経路の行の pending_seq を 1 上げる<br/>1 秒に 1 回にまとめる"]
-  P --> S["push-sender（送り係、egress）"]
+  P --> W2["worker-push（準備）<br/>権限を確かめ、番号を振り、署名する"]
+  W2 -->|"SQS push-send"| S["push-sender（送り係、egress）"]
   S --> H["受け手の URL"]
-  S -->|失敗| B["後退の後に再試行"]
+  S -->|"SQS push-result"| W3["worker-push（記録）"]
+  W3 -->|失敗| B["後退の後に再試行"]
 ```
 
 - **Relay は全部の変更を流し、経路があるかは、振り分けが DB の索引で見る。** 多くのカレンダーには経路がないが、ピークの 1 秒 7,500 件でも、10 件ずつまとめれば SQS への要求は 1 秒 750 で済む。前は、経路のあるカレンダーの集合を Valkey に写し、Relay がそこで絞っていた。Valkey が空になったときや、主が替わって最後の書き込みだけが消えたときに、「経路がない」と読まれ、通知が黙って止まった（2026-12-24 に改めた）。
-- **送りの待ちは、経路の行の 2 つの番号で表す。** 変更があるたびに `pending_seq` を 1 上げる。送り終えたら、送る前に読んだ `pending_seq` を `sent_seq` に書く。`pending_seq` のほうが大きい経路が「待ち」である。送っている間に来た変更は番号が進むので、もう一度送る。待ちを Valkey に置くと、失った時に、変更の少ないカレンダーでは次の変更まで受け手が気づかなかった。
+- **送りの待ちは、経路の行の 2 つの番号で表す。** 変更があるたびに `pending_seq` を 1 上げる。送る準備の時に読んだ `pending_seq` を送りの行（`up_to_seq`）に控え、送り終えたら、その値を `sent_seq` に書く。`pending_seq` のほうが大きい経路が「待ち」である。送っている間に来た変更は番号が進むので、もう一度送る。待ちを Valkey に置くと、失った時に、変更の少ないカレンダーでは次の変更まで受け手が気づかなかった。
 - 1 つの経路には、送りが高々 1 つだけ待つ。待ちの間に来た変更は、同じ送りにまとまる（本文がないので、まとめても情報を失わない）。
-- 送る直前に経路の行を読み、`last_message_number` を 1 上げて番号を決める（同じトランザクションで送りの記録を書く）。
+- **DB を読み書きするのは `worker-push` だけである。** 送り係（`push-sender`）は、利用者の決めた宛先へ出る egress にいて、DB に触れない（[ADR-0043](../decisions/0043-accounts-network-ingress-and-service-placement.md)）。`worker-push` は、経路の行を読み、権限を確かめ（7.5 節）、`last_message_number` を 1 上げ、同じトランザクションで送りの行を書く。確定してから、宛先とヘッダー（署名を含む）を `push-send` に入れる。秘密は渡さない。送り係は、署名から 60 秒を過ぎた依頼を送らずに返す。
+- **答えの来ない依頼は、もう一度出す。** 送りの行には、書く時に 1 分後の `next_retry_at` を入れておく。`worker-push` が依頼を出す前に止まっても、依頼や結果が DLQ に落ちても、その時刻に同じ番号で出し直す。受け手には 2 回届くことがある（番号で捨てられる）。
 - 時間の予算（NFR-012 の p95 30 秒）：Relay 1 秒、振り分け 2 秒、まとめ 1 秒、送り係の待ち 5 秒、相手 10 秒（接続 3 秒・全体 10 秒で切る）、余裕 11 秒。
 
 ### 7.4 再試行と停止
@@ -398,7 +401,7 @@ stateDiagram-v2
 
 ### 7.5 権限の確かめ
 
-- 送る直前に、経路の主体（利用者とアプリ）について次を確かめる。1 つでも外れたら `not_exists` を 1 回送り、`stopped_revoked` にする。
+- 送る準備の時（7.3 節の `worker-push`）に、経路の主体（利用者とアプリ）について次を確かめる。1 つでも外れたら `not_exists` を 1 回送り、`stopped_revoked` にする。
   - `can(user, "read", 対象)` が真（カレンダーを消された、共有を外された、利用者が停止された）。
   - アプリの認可が生きていて、範囲が対象の読み出しを許す。
   - 組織の `oauth_apps_policy` がアプリを許す（6.3 節）。
@@ -414,7 +417,7 @@ stateDiagram-v2
 | 受け手が遅い・落ちている | 送りが溜まる | 経路ごとに待ちは 1 つ。送り係の同時の数を、受け手のホストごとに 20、テナントごとに 100 に絞る |
 | 振り分けが遅れる | 最初の送りが遅れる | SQS に残る。最初の送りの遅れの p95 を監視 |
 | tzdb の再計算・方針の変更で大量の変更 | 多くの経路が同時に動く | 経路ごとに 1 秒 1 回なので、送りの数は経路の数で抑えられる |
-| DR の切り替え | `epoch` が上がり、全部のトークンが 410。`etag` は、前に出した値と重ならない（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)） | 全部の経路へ `exists` を 1 回送り、受け手に差分の同期をさせる（410 で取り直す） |
+| DR の切り替え | `epoch` が上がり、全部のトークンが 410。`etag` は、前に出した値と重ならない（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)） | 全部の経路の `pending_seq` を 1 上げて `exists` を 1 回送り、受け手に差分の同期をさせる（410 で取り直す） |
 
 ## 9. セキュリティ
 
@@ -439,7 +442,7 @@ stateDiagram-v2
 - **PROP-API-001（経路の一致）**：任意の予定と書き込みの列で、API の `singleEvents=true` の回の `(id, start, end)` の集合が、同じ範囲の CalDAV の `expand` と、画面の手元の展開と一致する（NFR-009）。
 - **PROP-API-002（冪等）**：同じ `Idempotency-Key` の要求を何回送っても、効くのは 1 回で、応答は同じ。
 - **PROP-API-003（見え方）**：任意の ACL・公開範囲で、API の応答（取得・一覧・範囲・差分・回）に、`redact()` が隠す項目が現れない（[quality.md](../quality.md) の 2.2.1 節 D の「公開 API」の行）。
-- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列（送っている間の変更を含む）と、送りの失敗・遅延、送り係の停止、Valkey の喪失で、受け手が最後に受けた通知の後に差分の同期をすれば、全件の取り直しと一致する（24 時間失敗し続けて止まった経路を除く）。
+- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列（送っている間の変更を含む）と、送りの失敗・遅延、`worker-push` と送り係の停止、依頼と結果の喪失、Valkey の喪失で、受け手が最後に受けた通知の後に差分の同期をすれば、全件の取り直しと一致する（24 時間失敗し続けて止まった経路を除く）。
 - **PROP-HOOK-002（署名）**：任意のヘッダーの値・秘密・時刻で、受け手の検査の関数が、送り手の署名だけを受け入れる。
 - **PROP-HOOK-003（番号）**：1 つの経路の `<Brand>-Message-Number` は、送りごとに 1 ずつ増え、再試行では変わらない。
 
@@ -512,7 +515,7 @@ stateDiagram-v2
 | `oauth_grants`・`oauth_tokens` | 認可（利用者、アプリ、範囲、一式の ID）、トークンのハッシュ、種類、期限、入れ替えの親、取り消し | 6.1 |
 | `org_settings` に足す列 | `oauth_apps_policy`、`oauth_apps_allowlist` | 6.3 |
 | `push_channels` | `(tenant_id, id)`、`app_id`、`user_id`、`client_channel_id`、`resource_type`、`resource_ref`、`address`、`token`、`secret_ciphertext`、`expires_at`、`state`、`last_message_number`、`pending_seq`、`sent_seq`、`failing_since`、`created_at`。一意 `(tenant_id, app_id, user_id, client_channel_id)` | 7.1 |
-| `push_deliveries` | `(tenant_id, channel_id, message_number)` を主キーに、`resource_state`、`attempt`、`http_status`、`latency_ms`、`created_on`。日の分割で 7 日 | 7.3 |
+| `push_deliveries` | `(tenant_id, channel_id, message_number)` を主キーに、`resource_state`、`up_to_seq`、`attempt`、`http_status`、`latency_ms`、`next_retry_at`、`created_on`。日の分割で 7 日 | 7.3 |
 | Valkey の `rl:*` | レート制限のバケット | 5 |
 
 ## 出典

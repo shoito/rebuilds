@@ -66,11 +66,14 @@ date: 2026-10-04
 | X9 | SLI の集計。業務の記録（ID・時刻・結果だけ）を全テナントで数える | `slo_aggregator` | 保守用の表を読む | [ADR-0046](0046-sli-from-ledgers-and-delivery-tracing.md) |
 | X10 | Relay の `outbox` の読み出し。確定した変更のメッセージを全テナントにまたがって `id` の順に読み、送った行を消す。他の表は読まない | `relay`（`outbox` だけの専用の RLS のポリシー。`SELECT`・`DELETE` だけ） | `outbox` を読む・消す | [ADR-0005](0005-change-log-and-sync-tokens.md) |
 | X11 | ICS の購読の取得の予定。全テナントの `ics_fetch_schedule`（購読の ID・テナント・次の取得の時刻だけ）を読み、取得の依頼を出す。取得の結果はテナントのコンテキストで書く | `ics_scheduler`（`worker-ics-apply` の予定のジョブ） | 保守用の表を読み書き | [ADR-0025](0025-ics-subscriptions-both-directions.md) |
+| X12 | Webhook の振り分けと、送りの予定。変更のあったカレンダーの経路（ほかのテナントの利用者が作ったものを含む）、送りの待ち、送り直す時刻を、全テナントから探して番号を上げる。宛先と署名の秘密は、経路のテナントのコンテキストで読む | `push_dispatch`（`push_channels`・`push_deliveries` の、ID・番号・状態・時刻の列だけ。専用の RLS のポリシー） | 2 つの表の決めた列を読み書き | [ADR-0028](0028-push-channels-signed-webhooks.md) |
 
 - 全テナントを順に回す保守のジョブ（範囲の端の維持、照合、削除の期限など）は、許可リストに入れない。`tenants` からテナントの ID を読み、テナントごとに `SET LOCAL` して処理する。
 - 運用者の JIT のアクセスと break-glass は、プラットフォームの監査に残す別の経路で、アプリの DB のロールを使わない（security の領域）。
 
 > 2026-10-04 の注記：データモデルの工程で、許可リストにないテナントをまたぐ処理が 4 つ見つかった（[architecture/design-log.md](../architecture/design-log.md) の「2026-10-04：データモデルの工程で見つけたテナントをまたぐ経路」）。推奨の案で決め、この ADR を直した。(1) Relay の `outbox` の読み出しを X10 にした。`outbox` は iTIP の本文（予定の中身）を持つので RLS の外の表にせず、`relay` のロールにだけ `outbox` の `SELECT`・`DELETE` を全テナントで許すポリシーを付ける。(2) X6 の入口に OAuth のトークン（API・CalDAV の Bearer）と予約の管理のリンク（`/m/<token>`）を足し、解決の表 `oauth_token_directory`・`booking_manage_directory` を足した。(3) ICS の購読の取得の予定を探す表 `ics_fetch_schedule` を足し、X11 にした（X5 と同じ形。ID と時刻だけ）。(4) テナントをまたぐ共有のカレンダーの既定のリマインダーの購読者は X4 の経路で書き、X4 が無効の間は計画しない（経路は足さない）。あわせて、S2 のディレクトリのクラスタの表（`tenant_directory`、`account_directory`）を一覧に載せた。
+
+> 2026-12-24 の注記：X12 を足した。Webhook を送る係は DB に触れない場所（egress）にあるのに、設計は、その係が経路の行を読み書きするとしていて、この許可リストにも経路がなかった（[architecture/design-log.md](../architecture/design-log.md) の「2026-12-24：Webhook の経路と待ちの見直し」）。
 
 ### RLS の外の表の許可リスト
 
@@ -85,7 +88,7 @@ date: 2026-10-04
 | 保守用（`ops`） | SLI の記録：`itip_deliveries`、`itip_fanout_progress`、`imip_outbound_log`、`imip_inbound_log`、`sync_token_uses`、`reconciliation_findings` | ID・時刻・結果・理由のコードだけ |
 | ディレクトリのクラスタ（S2 から） | `tenant_directory`、`account_directory`（S2 で `imip_address_directory` もここへ移す） | テナント → クラスタ、メールアドレスのハッシュ → アカウント・テナント。S1 では作らない（[ADR-0045](0045-stage-up-criteria-tenant-sharding-and-cells.md)） |
 
-- **CI の規則**：マイグレーションの検査は、`tenant_id` と FORCE RLS のない表を、上の一覧の表だけに許す。一覧の表に、予定の中身の列（タイトル、場所、説明、参加者の名前、コメント）を足すマイグレーションを失敗させる（メールアドレスを持てるのは `auth` と `principal_directory` だけ）。`BYPASSRLS` のロール、`SECURITY DEFINER` の関数、テナントをまたぐロールへの `GRANT` は、経路の一覧（X1〜X11）の名前と照らし、一覧にないものを失敗させる。一覧の正本はこの ADR で、開発リポジトリの許可リストのファイルと CI が比べる。
+- **CI の規則**：マイグレーションの検査は、`tenant_id` と FORCE RLS のない表を、上の一覧の表だけに許す。一覧の表に、予定の中身の列（タイトル、場所、説明、参加者の名前、コメント）を足すマイグレーションを失敗させる（メールアドレスを持てるのは `auth` と `principal_directory` だけ）。`BYPASSRLS` のロール、`SECURITY DEFINER` の関数、テナントをまたぐロールへの `GRANT` は、経路の一覧（X1〜X12）の名前と照らし、一覧にないものを失敗させる。一覧の正本はこの ADR で、開発リポジトリの許可リストのファイルと CI が比べる。
 - 2 は、S3 で 1,500 万の個人のテナントに対して、スキーマの数とマイグレーションが重い。3 は、S1 でも運用が重い。大きな組織は、S2 でテナントを単位に専用のクラスタへ移す（infrastructure の領域）。
 
 ### 権限の判定

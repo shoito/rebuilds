@@ -39,7 +39,7 @@ Web Push の本文：
 - **画面**：`notifications` の行と Realtime の合図。30 日で消す。
 - **Web Push**：RFC 8030・8291・8292。本文は `{"v":1,"nid":"…"}`。Service Worker が `GET /v1/notifications/{nid}` で中身を取って表示し、取れなければ固定の文。焦点のある画面があれば OS の通知を出さない。リマインダーは `TTL: 900`・`Urgency: high`。`404`・`410` で登録を消す。
 - **メール**：SES（東京）、`List-Unsubscribe` と RFC 8058。説明は入れない。1 利用者 1 時間 60 通まで。
-- **予定の事象の通知**：`invited`・`updated`・`cancelled`・`replied`・`pending_invitations`・`room_needs_review`・`booking_created`・`booking_cancelled`。（受け手, 予定オブジェクト）ごとに 2 分まとめ、取り消しは待たない。自分の操作は自分に送らない。`sendUpdates=none` ならメールを送らない。外部の人へは送らない（iMIP が届く）。
+- **予定の事象の通知**：`invited`・`updated`・`cancelled`・`replied`・`pending_invitations`・`room_needs_review`・`booking_created`・`booking_cancelled`。（受け手, 予定オブジェクト）ごとに 2 分まとめ、取り消しは待たない。待ちは `notifications` の行で持つ（2026-12-24 に、Valkey から移した）。自分の操作は自分に送らない。`sendUpdates=none` ならメールを送らない。外部の人へは送らない（iMIP が届く）。
 - **毎朝の一覧**：利用者が有効にしたときだけ。利用者のタイムゾーンの 06:00 に、`reminder_plans` の `kind = agenda` の行として計画する。その日の回が 0 件なら送らない。中身は送る時に読む。
 
 ### 他の案を選ばなかった理由

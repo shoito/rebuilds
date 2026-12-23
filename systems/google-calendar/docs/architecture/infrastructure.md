@@ -94,7 +94,8 @@ ADR-0043。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | `worker-expander` | 展開の範囲の端の維持、tzdb の再計算 | `app`（`maintenance` の枠） | ジョブの残り |
 | `worker-reminder-scheduler` | 分の桶とタイマーホイール | `reminder_clock`（計画の行と送信の記録。[ADR-0004](../decisions/0004-tenancy-and-rls.md) の X5） | 時刻（集中の前に 4 → 8。[ADR-0029](../decisions/0029-reminder-clock-buckets-and-timer-wheel.md)） |
 | `worker-notifier` | Web Push・メール・画面の通知 | `reminder_clock`（送信の記録）、`app`（中身をテナントのコンテキストで読む） | 業務の時間の下限、キューの年齢 |
-| `push-sender`（egress） | Webhook の送信 | なし | 同時の送信の数 |
+| `worker-push` | Webhook の振り分け、権限の確かめ、署名、結果の記録 | `push_dispatch`（経路の番号と時刻だけ。[ADR-0004](../decisions/0004-tenancy-and-rls.md) の X12）、`app`（宛先と秘密を経路のテナントのコンテキストで読む）、`shared_calendar_access`（共有されたカレンダーの権限） | キューの最古の年齢 |
+| `push-sender`（egress） | 頼まれた Webhook を送り、結果を返す | なし（結果を SQS で `worker-push` へ） | 同時の送信の数 |
 | `ics-fetcher`（egress） | ICS の購読の取得と解析 | なし（結果を SQS で `worker-ics-apply` へ） | キューの年齢 |
 | `worker-ics-apply` | 取得した ICS の差分を購読のカレンダーへ書く。取得の予定を探して `ics-fetcher` へ送る | `app`（テナントのコンテキストで書く）、`ics_scheduler`（`ops.ics_fetch_schedule` の読み出し。[ADR-0004](../decisions/0004-tenancy-and-rls.md) の X11） | キューの年齢 |
 | `worker-*`（その他） | `ics-apply`、`indexer`、`auditor`、`lifecycle`、`imip-events`、`slo-aggregator`、`copy-reconciliation` | 用途ごと | キューの年齢 |
