@@ -329,6 +329,60 @@
 | crowdstrike | [ADR-0011](../systems/crowdstrike/docs/decisions/0011-device-identity-and-tenant-isolation.md) | 端末ごとの鍵で身元を決め、テナントを型で運ぶ | 2026-12-23 |
 | crowdstrike | [ADR-0012](../systems/crowdstrike/docs/decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md) | OS のウイルス対策と並べて使い、評判の供給は境界の後ろに置く | 2026-12-23 |
 | crowdstrike | [ADR-0013](../systems/crowdstrike/docs/decisions/0013-agent-boundaries-and-defensive-only.md) | AI に任せる範囲と、公開の文書に書かないことを決める | 2026-12-23 |
+| crowdstrike | [ADR-0014](../systems/crowdstrike/docs/decisions/0014-windows-event-sources.md) | Windows の出来事を WESP から受け、足りない種類は OS の公開の記録で補う | 2026-12-23 |
+| crowdstrike | [ADR-0015](../systems/crowdstrike/docs/decisions/0015-windows-blocking-without-waiting.md) | Windows では OS を待たせず、前もって渡すルールと後からの停止で止める | 2026-12-23 |
+| crowdstrike | [ADR-0016](../systems/crowdstrike/docs/decisions/0016-windows-isolation-filters.md) | Windows の通信の隔離を、WFP の永続のフィルターで行う | 2026-12-23 |
+| crowdstrike | [ADR-0017](../systems/crowdstrike/docs/decisions/0017-windows-protected-service-and-membership.md) | Windows の会員と署名を先に確かめ、ELAM なしで守られたサービスにする | 2026-12-23 |
+| crowdstrike | [ADR-0018](../systems/crowdstrike/docs/decisions/0018-macos-auth-events-and-deadline.md) | macOS で待たせる出来事をプロセスの起動だけにし、100ms で返事をする | 2026-12-23 |
+| crowdstrike | [ADR-0019](../systems/crowdstrike/docs/decisions/0019-macos-network-extension.md) | macOS の通信の記録と隔離を、別の System Extension に分ける | 2026-12-23 |
+| crowdstrike | [ADR-0020](../systems/crowdstrike/docs/decisions/0020-macos-mdm-and-extension-lifecycle.md) | macOS は MDM で許可を配れる端末だけを受け、起動を待たせない | 2026-12-23 |
+| crowdstrike | [ADR-0021](../systems/crowdstrike/docs/decisions/0021-guard-starts-sensor-with-plan.md) | 小さな `sensor-guard` が起動の計画を渡し、2 つのプロセスが見張り合う | 2026-12-23 |
+| crowdstrike | [ADR-0022](../systems/crowdstrike/docs/decisions/0022-recovery-state-record.md) | 復旧の記録を 2 つの面に交互に書き、正常な電源切りを失敗に数えない | 2026-12-23 |
+| crowdstrike | [ADR-0023](../systems/crowdstrike/docs/decisions/0023-resource-limits-spool-and-failure-rows.md) | 資源とあふれの扱いを段で決め、障害の決定表に 4 行を足す | 2026-12-23 |
+| crowdstrike | [ADR-0024](../systems/crowdstrike/docs/decisions/0024-self-protection-and-silence-signals.md) | センサーの守りは OS の仕組みに任せ、破られる前提でクラウドに気づかせる | 2026-12-23 |
+| crowdstrike | [ADR-0026](../systems/crowdstrike/docs/decisions/0026-event-contract-versions-and-per-contract-bundles.md) | 契約は足すだけで育て、規則のバンドルを契約のバージョンごとに作る | 2026-12-23 |
+| crowdstrike | [ADR-0027](../systems/crowdstrike/docs/decisions/0027-three-valued-rule-evaluation.md) | 規則を「真・偽・不明」の 3 つの値で評価し、式を数えられる形に限る | 2026-12-23 |
+| crowdstrike | [ADR-0028](../systems/crowdstrike/docs/decisions/0028-publish-gates-with-shipped-sensor-binaries.md) | 規則の公開と段上げを、出荷したセンサーでの試験と件数の条件で通す | 2026-12-23 |
+| crowdstrike | [ADR-0029](../systems/crowdstrike/docs/decisions/0029-scoped-and-expiring-exclusions.md) | 除外に幅の上限と期限を付け、記録は止めない | 2026-12-23 |
+| crowdstrike | [ADR-0031](../systems/crowdstrike/docs/decisions/0031-ring-seats-and-stratified-selection.md) | 輪を「席」の数で管理し、前の公開が健康な端末から層に分けて選ぶ | 2026-12-23 |
+| crowdstrike | [ADR-0032](../systems/crowdstrike/docs/decisions/0032-silence-statistics-and-control-group.md) | 沈黙を「当てない組」と比べて判定し、R5 では最後の 2,000 台を残す | 2026-12-23 |
+| crowdstrike | [ADR-0033](../systems/crowdstrike/docs/decisions/0033-overlapping-releases-and-presigned-reverts.md) | 重なる公開を鎖として扱い、戻しを公開の時に一緒に署名する | 2026-12-23 |
+| crowdstrike | [ADR-0034](../systems/crowdstrike/docs/decisions/0034-sensor-rings-and-customer-timing-choices.md) | センサーの輪を 15 営業日で進め、顧客の遅らせは輪を抜けた後に置く | 2026-12-23 |
+| crowdstrike | [ADR-0036](../systems/crowdstrike/docs/decisions/0036-intake-lanes-and-partitions.md) | 記録の受け口を 3 つの道に分け、テナントごとに分割の組を割り当てる | 2026-12-23 |
+| crowdstrike | [ADR-0037](../systems/crowdstrike/docs/decisions/0037-record-numbering-dedup-and-reconciliation.md) | 記録に端末ごとの連番を付け、重複を除き、欠けを毎日照らす | 2026-12-23 |
+| crowdstrike | [ADR-0038](../systems/crowdstrike/docs/decisions/0038-event-time-and-late-arrival.md) | 起きた時刻を基準にし、72 時間までの遅れを判定に入れる | 2026-12-23 |
+| crowdstrike | [ADR-0039](../systems/crowdstrike/docs/decisions/0039-event-storage-search-and-evidence.md) | 記録を列の形で 30 日置き、検知に関わる分だけを証拠として残す | 2026-12-23 |
+| crowdstrike | [ADR-0041](../systems/crowdstrike/docs/decisions/0041-incident-grouping-by-links.md) | 検知どうしのつながりを決定表で決め、つながったまとまりを 1 件にする | 2026-12-23 |
+| crowdstrike | [ADR-0042](../systems/crowdstrike/docs/decisions/0042-late-events-rejudge-cloud-detections.md) | 遅れて届いた記録で、クラウドの検知とインシデントを判定し直す | 2026-12-23 |
+| crowdstrike | [ADR-0043](../systems/crowdstrike/docs/decisions/0043-incident-severity-and-notification.md) | インシデントの重さを 4 段にし、知らせを 1 件 1 回にまとめる | 2026-12-23 |
+| crowdstrike | [ADR-0044](../systems/crowdstrike/docs/decisions/0044-verdict-feedback-into-rules.md) | 誤りの判定を規則の成績に使い、自動では守りを弱めない | 2026-12-23 |
+| crowdstrike | [ADR-0045](../systems/crowdstrike/docs/decisions/0045-response-decision-table-and-approval-counting.md) | 対応の決定表を 1 つの crate に置き、承認の数え方をそろえる | 2026-12-23 |
+| crowdstrike | [ADR-0046](../systems/crowdstrike/docs/decisions/0046-blast-limit-ledger-in-command-signer.md) | 隔離の台数を、署名の境界の台帳で、署名の前に数える | 2026-12-23 |
+| crowdstrike | [ADR-0047](../systems/crowdstrike/docs/decisions/0047-isolation-as-desired-state-with-generation.md) | 隔離を「望む状態」と世代で持ち、つながった時に署名し直す | 2026-12-23 |
+| crowdstrike | [ADR-0048](../systems/crowdstrike/docs/decisions/0048-offline-one-time-release-code.md) | 解除コードを、端末に出した確認の文字への応答にする | 2026-12-23 |
+| crowdstrike | [ADR-0049](../systems/crowdstrike/docs/decisions/0049-file-quarantine-and-single-file-collection.md) | ファイルの隔離を戻せる移動にし、取得は記録にある 1 つに限る | 2026-12-23 |
+| crowdstrike | [ADR-0050](../systems/crowdstrike/docs/decisions/0050-incident-centred-investigation-with-bounded-views.md) | 調査の画面をインシデントから始め、木と検索に上限を置く | 2026-12-23 |
+| crowdstrike | [ADR-0051](../systems/crowdstrike/docs/decisions/0051-approval-request-shows-what-is-signed.md) | 承認の画面に出す中身と、鍵で署名する中身を同じにする | 2026-12-23 |
+| crowdstrike | [ADR-0052](../systems/crowdstrike/docs/decisions/0052-ai-summary-boundary.md) | AI の要約を、道具を持たない別の部品にし、引用を機械で確かめる | 2026-12-23 |
+| crowdstrike | [ADR-0053](../systems/crowdstrike/docs/decisions/0053-employee-notices-with-fixed-wording.md) | 社員への知らせを、端末の中の決まった文で出す | 2026-12-23 |
+| crowdstrike | [ADR-0054](../systems/crowdstrike/docs/decisions/0054-fixed-roles-and-signer-bound-passkeys.md) | 役割を 7 つに固定し、承認の鍵を署名の境界に登録する | 2026-12-23 |
+| crowdstrike | [ADR-0055](../systems/crowdstrike/docs/decisions/0055-device-enrollment-with-two-hardware-keys.md) | 端末の登録を、期限つきのトークンと 2 つのハードウェアの鍵で行う | 2026-12-23 |
+| crowdstrike | [ADR-0056](../systems/crowdstrike/docs/decisions/0056-reenrollment-clones-and-retirement.md) | 登録のやり直しは必ず新しい端末の ID にし、同じ機械なら隔離を引き継ぐ | 2026-12-23 |
+| crowdstrike | [ADR-0057](../systems/crowdstrike/docs/decisions/0057-tenant-context-in-typescript-and-rls.md) | TypeScript の TenantContext を 3 つの入口だけで作り、DB とも結ぶ | 2026-12-23 |
+| crowdstrike | [ADR-0058](../systems/crowdstrike/docs/decisions/0058-two-trust-roots-and-signed-key-list.md) | センサーに 2 つの信頼の根を持たせ、署名の鍵の一覧で鍵を入れ替える | 2026-12-23 |
+| crowdstrike | [ADR-0059](../systems/crowdstrike/docs/decisions/0059-release-signing-requires-build-evidence.md) | センサーの配布の署名に、2 つのビルドの一致と来歴を求める | 2026-12-23 |
+| crowdstrike | [ADR-0060](../systems/crowdstrike/docs/decisions/0060-operators-have-no-device-command-path.md) | 運用者に端末への命令の経路を持たせず、記録は許可と期限で見る | 2026-12-23 |
+| crowdstrike | [ADR-0061](../systems/crowdstrike/docs/decisions/0061-quarantined-files-stay-on-device.md) | 隔離したファイルは端末に残し、取得したものは別のアカウントに閉じる | 2026-12-23 |
+| crowdstrike | [ADR-0063](../systems/crowdstrike/docs/decisions/0063-legal-config-catalog-with-minimal-collection.md) | 法令の未決の値を一覧で持ち、決まるまで集めない・送らない側に倒す | 2026-12-23 |
+| crowdstrike | [ADR-0064](../systems/crowdstrike/docs/decisions/0064-legal-request-case-and-scoped-hold.md) | 捜査機関等の照会を案件で扱い、範囲と期限を決めて保全する | 2026-12-23 |
+| crowdstrike | [ADR-0066](../systems/crowdstrike/docs/decisions/0066-silence-classified-from-heartbeats.md) | 端末の沈黙を、別の道の心拍と断りの有無で分けて扱う | 2026-12-23 |
+| crowdstrike | [ADR-0067](../systems/crowdstrike/docs/decisions/0067-watch-account-and-mutual-heartbeats.md) | 見張りを別のアカウントに置き、見張りの停止も異常として呼び出す | 2026-12-23 |
+| crowdstrike | [ADR-0068](../systems/crowdstrike/docs/decisions/0068-fixed-peak-capacity-and-admission.md) | 最大の量に合わせて常に用意し、送り直しは空きの分だけ入れる | 2026-12-23 |
+| crowdstrike | [ADR-0069](../systems/crowdstrike/docs/decisions/0069-aws-accounts-by-blast-radius.md) | AWS のアカウントを、乗っ取られた時の被害の広さで分ける | 2026-12-23 |
+| crowdstrike | [ADR-0070](../systems/crowdstrike/docs/decisions/0070-osaka-standby-with-signing-generation.md) | 大阪は小さな待機にし、切り替えのたびに署名の世代を上げる | 2026-12-23 |
+| crowdstrike | [ADR-0071](../systems/crowdstrike/docs/decisions/0071-physical-device-lab.md) | 60 台の実機の部屋を自前で持ち、R0 と夜の試験を起動の領域で分ける | 2026-12-23 |
+| crowdstrike | [ADR-0072](../systems/crowdstrike/docs/decisions/0072-dual-build-and-os-vendor-signing-chain.md) | センサーを 2 か所でビルドして比べ、OS の提供者の署名の後に目録を署名する | 2026-12-23 |
+| crowdstrike | [ADR-0073](../systems/crowdstrike/docs/decisions/0073-receiver-first-order-and-contract-window.md) | 受け手を先に出し、180 日前までのセンサーの契約をクラウドが受ける | 2026-12-23 |
 | kindle | [ADR-0001](../systems/kindle/docs/decisions/0001-platform-and-stack.md) | 組版の核は Rust で 1 つだけ作り、サーバーは共通の基盤に置く | 2026-12-23 |
 | kindle | [ADR-0002](../systems/kindle/docs/decisions/0002-position-model.md) | 本の中の位置を、画面ではなく本文の文字で指す | 2026-12-23 |
 | kindle | [ADR-0003](../systems/kindle/docs/decisions/0003-typesetting-engine.md) | 組版エンジンを自作し、同じ入力から同じ行を作る | 2026-12-23 |
