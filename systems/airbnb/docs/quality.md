@@ -74,7 +74,12 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - `confirmed`・`in_stay` の予約には、有効な `reservation` の行がちょうど 1 つある。
   - 同じ冪等キー・同じ見積もりから予約は 1 つ。
   - 日程の変更の受諾の後、古い行は外れ、新しい行だけが有効。断り・期限切れの後は古い行だけが有効。
+  - 成功した支払いは、確定した予約か受諾された変更の 1 つに結び付くか、全額が返る。
   - 参照の実装（`avail-ref`：泊ごとの配列に直列に書く）で同じ操作の列を流したとき、成功する書き込みの集合が一致する（並行の順序を直列の 1 つの順序に写した上で）。
+- **必ず混ぜる順番**（2026-12-23 に、文書のままでは壊れると分かったもの）：
+  - 仮押さえの期限 → 行が外れる → 他のゲストの予約 → 前のゲストの支払いの成功が届く。
+  - 期限の処理が照会する（まだ払っていない）→ ゲストが払う → 成功を記録する → 期限の処理が取り消す → 成功が届く。
+  - 日程の変更の支払いが期限で失敗 → もう一度の変更 → 1 回目と 2 回目の成功が続けて届く。
 - **実行**：PR では Testcontainers の PostgreSQL 18 に対して実際のトランザクションと並行度で回す（模型ではなく本物の DB と排他の制約）。夜間は並行度 500 で回す。失敗したシードは縮めて `avail-ref/regressions/` に残し、以後の PR で必ず回す。
 
 **B. 180 日の上限**
@@ -138,7 +143,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **模型**：`ical-sim` が、他の掲載先の iCal を、追加・削除・日付の変更・`UID` の付け替え・重複した `UID`・終日と時刻つき・`TZID` つき・未知の `TZID`・`RRULE`・巨大な件数・壊れた形・`ETag` の有無・304・5xx・時間切れ・リダイレクト・私的なアドレスへのリダイレクトで生成する。
 - **性質**：
   - 取り込みの結果は、最後に取った内容から計算した `ical_block` の集合と一致する（前回からの差分の積み重ねで食い違わない）。
-  - 本システムの予約と重なる予定は、`stay_claims` に入らず、`calendar_conflicts` に 1 件記録され、5 分以内に知らせが出る。
+  - 本システムの予約と重なる予定は、`stay_claims` に入らず、`calendar_conflicts` に 1 件記録され、5 分以内に知らせが出る。相手の予約が外れてから埋め直すまでの間も、その夜は売れない。
   - 上限（大きさ、件数、期間 2 年）を超える入力は、取り込みを止めて記録し、既存の `ical_block` を消さない（壊れた取得で全部の日が空くことを防ぐ）。
   - 私的なアドレスへの接続は 1 件もない。
 - **書き出し**：本システムの `stay_claims` の変化から 1 分以内に書き出しが作り直され、他の実装（RFC 5545 の検証の道具）で読める。正確な住所・ゲストの氏名を含まない。
@@ -209,8 +214,8 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [search-and-ranking.md](architecture/search-and-ranking.md) | PROP-SRCH-001〜009 | — |
 | [pricing-and-fees.md](architecture/pricing-and-fees.md) | PROP-PRC-001〜007 | — |
 | [taxes.md](architecture/taxes.md) | PROP-TAX-001〜007 | — |
-| [booking-and-holds.md](architecture/booking-and-holds.md) | PROP-BKG-001〜008 | DT-BKG-001（35 行） |
-| [cancellations-and-changes.md](architecture/cancellations-and-changes.md) | PROP-CXL-001〜006、PROP-ALT-001〜002 | DT-CXL-001（12 行）、DT-ALT-001（17 行） |
+| [booking-and-holds.md](architecture/booking-and-holds.md) | PROP-BKG-001〜009 | DT-BKG-001（35 行） |
+| [cancellations-and-changes.md](architecture/cancellations-and-changes.md) | PROP-CXL-001〜006、PROP-ALT-001〜002 | DT-CXL-001（12 行）、DT-ALT-001（18 行） |
 | [payments-and-fx.md](architecture/payments-and-fx.md) | PROP-PAY-001〜003、PROP-FX-001〜003 | — |
 | [ledger-and-payouts.md](architecture/ledger-and-payouts.md) | PROP-LED-001〜006、PROP-PO-001 | — |
 | [deposits-and-claims.md](architecture/deposits-and-claims.md) | PROP-CLM-001〜003 | DT-CLM-001（19 行） |
@@ -228,7 +233,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [observability.md](architecture/observability.md) | PROP-OBS-001〜002 | — |
 | [delivery.md](architecture/delivery.md) | PROP-DEL-001 | — |
 
-- 2.2.1 節の重点と ID の対応：A は PROP-AVL-001・PROP-BKG-001・PROP-ALT-001・PROP-HST-003、B は PROP-REG-001〜006、C は PROP-CXL-*・PROP-LED-*・PROP-PRC-*・PROP-FX-*・PROP-TAX-*、D は PROP-AVL-005・006・PROP-BKG-004・PROP-REV-006、E は PROP-SRCH-*・PROP-GEO-003、F は PROP-REV-001〜005、G は PROP-ICS-*・PROP-INF-001、H は PROP-LST-003・PROP-GEO-004・PROP-BKG-008・PROP-MSG-004・005・PROP-KYC-003・PROP-REG-007・PROP-HST-001・PROP-TS-007・PROP-OBS-001、I は PROP-TS-004・005。
+- 2.2.1 節の重点と ID の対応：A は PROP-AVL-001・PROP-BKG-001・PROP-ALT-001・PROP-HST-003・PROP-BKG-009、B は PROP-REG-001〜006、C は PROP-CXL-*・PROP-LED-*・PROP-PRC-*・PROP-FX-*・PROP-TAX-*、D は PROP-AVL-005・006・PROP-BKG-004・PROP-REV-006、E は PROP-SRCH-*・PROP-GEO-003、F は PROP-REV-001〜005、G は PROP-ICS-*・PROP-INF-001、H は PROP-LST-003・PROP-GEO-004・PROP-BKG-008・PROP-MSG-004・005・PROP-KYC-003・PROP-REG-007・PROP-HST-001・PROP-TS-007・PROP-OBS-001、I は PROP-TS-004・005。
 - 2026-10-10 の統合で足した決定表の行（DT-BKG-001 の 13a・21a・21b・21c、DT-LST-VIS-001 の 3a）は、表駆動テストの到達の対象に含める。
 
 ### 2.3 エージェントの確認ループ

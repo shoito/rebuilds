@@ -11,6 +11,7 @@
 ```mermaid
 erDiagram
     reservations ||--o{ payment_attempts : "authorize, capture, void, alter"
+    reservation_alterations ||--o{ payment_attempts : "difference of (nullable)"
     damage_claims ||--o{ payment_attempts : "claim charge"
     payment_methods ||--o{ payment_attempts : "charged with"
     users ||--o{ payment_methods : "saved refs"
@@ -29,6 +30,9 @@ erDiagram
     damage_claims {
         uuid id PK
     }
+    reservation_alterations {
+        uuid id PK
+    }
     users {
         uuid id PK
     }
@@ -41,6 +45,7 @@ erDiagram
     payment_attempts {
         uuid id PK
         uuid reservation_id FK
+        uuid alteration_id FK
         uuid claim_id FK
         text operation
         text idempotency_key UK "with provider"
@@ -89,14 +94,14 @@ erDiagram
     }
 ```
 
-- `reservations ||--o{ payment_attempts`：即時予約は `capture` が 1 つ。リクエストは `authorize` と `capture`（断り・期限は `void`）。変更の増額は `<reservation_id>:alter:<seq>:capture`。
-- `reservations ||--o{ refunds`：決着の番号ごとに返金は 1 つ（`(reservation_id, settlement_seq)` の部分一意）。取り消しの後の成功の戻し（`orphan`）は別の種類。
+- `reservations ||--o{ payment_attempts`：即時予約は `capture` が 1 つ。リクエストは `authorize` と `capture`（断り・期限は `void`）。変更の増額は、変更ごとに `<alteration_id>:capture`。
+- `reservations ||--o{ refunds`：決着の番号ごとに返金は 1 つ（`(reservation_id, settlement_seq)` の部分一意）。終わった予約・変更に届いた成功の戻し（`orphan`）は別の種類で、試行ごとに 1 つ。
 
 ## 2. 制約の実装
 
 | 制約 | 実装 |
 | --- | --- |
-| 提供者への依頼は 1 回 | `payment_attempts (provider, idempotency_key)` の一意。冪等キー `<reservation_id>:capture`・`:authorize`・`:void`・`:alter:<seq>:capture`・`<claim_id>:charge` |
+| 提供者への依頼は 1 回 | `payment_attempts (provider, idempotency_key)` の一意。冪等キー `<reservation_id>:capture`・`:authorize`・`:void`、`<alteration_id>:capture`、`<claim_id>:charge` |
 | 結果は前にだけ進む | `succeeded`・`failed` の行の `status` の書き換えを拒むトリガー。矛盾は `payment_anomalies` |
 | 結果の事象は 1 回 | `outcome_emitted_at` を条件つきの更新で書き、書けたときだけ outbox に `payment.succeeded`・`failed` |
 | Webhook の重複を捨てる | `payment_inbox (provider, event_id)` の主キー |
@@ -113,11 +118,12 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `reservation_id` | `uuid` | NULL | — | |
+| `alteration_id` | `uuid` | NULL | — | 変更の差額のとき。成功をどの変更に当てるかは、この列で決める |
 | `claim_id` | `uuid` | NULL | — | 損害の請求（[claims.md](claims.md)） |
 | `guest_id` | `uuid` | NOT NULL | — | RLS のための写し（読み出しはゲストだけ） |
 | `operation` | `text` | NOT NULL | — | `authorize_capture`・`authorize`・`capture`・`void`・`merchant_initiated` |
 | `purpose` | `text` | NOT NULL | — | `booking`・`alteration`・`claim`・`ops_charge` |
-| `settlement_seq` | `integer` | NULL | — | 変更の差額の番号 |
+| `settlement_seq` | `integer` | NULL | — | 変更の差額の番号（冪等キーには使わない） |
 | `idempotency_key` | `text` | NOT NULL | — | 提供者に渡す鍵 |
 | `provider` | `text` | NOT NULL | — | アダプターの名前 |
 | `payment_method_id` | `uuid` | NULL | — | |
@@ -137,9 +143,9 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(id)`。UK `(provider, idempotency_key)`。FK `reservation_id → reservations`、`claim_id → damage_claims`、`payment_method_id → payment_methods`。
+- キー：PK `(id)`。UK `(provider, idempotency_key)`。FK `reservation_id → reservations`、`alteration_id → reservation_alterations`、`claim_id → damage_claims`、`payment_method_id → payment_methods`。
 - 索引：`(status, updated_at) WHERE status IN ('pending','unknown','requires_action')` — 照会と照合 P1。`(reservation_id)`、`(claim_id) WHERE claim_id IS NOT NULL`。`(provider, provider_ref)` — 提供者の取引の一覧との照合（P4）。
-- CHECK：`operation IN (...)`、`status IN (...)`、`amount > 0`、`(reservation_id IS NOT NULL) <> (claim_id IS NOT NULL)`（どちらか 1 つ）、`status <> 'succeeded' OR operation IN ('authorize','void') OR capture_ref IS NOT NULL`、`status <> 'succeeded' OR operation <> 'authorize' OR authorization_ref IS NOT NULL`。
+- CHECK：`operation IN (...)`、`status IN (...)`、`amount > 0`、`(reservation_id IS NOT NULL) <> (claim_id IS NOT NULL)`（どちらか 1 つ）、`(purpose = 'alteration') = (alteration_id IS NOT NULL)`、`status <> 'succeeded' OR operation IN ('authorize','void') OR capture_ref IS NOT NULL`、`status <> 'succeeded' OR operation <> 'authorize' OR authorization_ref IS NOT NULL`。
 - RLS：予約の 2 者のゲストだけ（読み出し。ホストには出さない）。サービス：`payments`、`booking`・`ledger`・`reconcilers`（読み出し）。区分：F。
 - 保持：10 年。S1 の量：1 日 1.2 万行。
 
@@ -192,13 +198,13 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `kind` | `text` | NOT NULL | — | `settlement`（決着の返金）・`orphan`（取り消しの後の成功の戻し）・`claim` |
+| `kind` | `text` | NOT NULL | — | `settlement`（決着の返金）・`orphan`（終わった予約・変更に届いた成功の戻し）・`claim` |
 | `reservation_id` | `uuid` | NULL | — | |
 | `claim_id` | `uuid` | NULL | — | |
 | `settlement_seq` | `integer` | NULL | — | `settlement` のとき |
 | `guest_id` | `uuid` | NOT NULL | — | RLS のための写し |
 | `host_account_id` | `uuid` | NULL | — | 同 |
-| `idempotency_key` | `text` | NOT NULL | — | `<reservation_id>:refund:<seq>`・`:refund:orphan`・`<claim_id>:refund` |
+| `idempotency_key` | `text` | NOT NULL | — | `<reservation_id>:refund:<seq>`・`<payment_attempt_id>:refund:orphan`・`<claim_id>:refund` |
 | `provider` | `text` | NOT NULL | — | |
 | `amount` | `bigint` | NOT NULL | — | 請求の通貨 |
 | `currency` | `char(3)` | NOT NULL | — | |

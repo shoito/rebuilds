@@ -48,7 +48,7 @@ date: 2026-10-10
 - 決済は外部の提供者に任せ、本システムはカード番号に触れない。提供者のアダプターの契約（試行の行、冪等キー、Webhook の inbox、照会）は Shopify の題材の [ADR-0006](../../../shopify/docs/decisions/0006-payments-via-providers.md) と同じ形にする。Stripe の題材は提供者の 1 つとして使い、設計し直さない。
 - **即時予約**：`reserveStay` の後、冪等キー `<reservation_id>:capture` でオーソリと売上の確定を同時に依頼する。3-D セキュアが要れば画面に戻す。結果は応答・Webhook・照会のどれから来ても、同じ関数で予約を `confirmed` か `cancelled` にする。
 - **リクエスト**：冪等キー `<reservation_id>:authorize` でオーソリだけを取る。ホストの承認で `<reservation_id>:capture` の確定を依頼する。24 時間はオーソリの期限の中にある。断り・期限切れ・取り下げでオーソリを取り消す。
-- **日程の変更の差額**：増える分は `<reservation_id>:alter:<seq>:capture` で追加の請求、減る分は返金。
+- **日程の変更の差額**：増える分は `<alteration_id>:capture` で追加の請求、減る分は返金（2026-12-23 に、番号ごとのキーから変更ごとのキーに直した。理由は [ADR-0042](0042-payment-adapter-contract-and-capture-timing.md) の注記）。
 - **支払いの通貨**：見積もりの通貨（[ADR-0008](0008-multi-currency-and-fx.md)）で請求する。
 
 ### 勘定科目（草案）

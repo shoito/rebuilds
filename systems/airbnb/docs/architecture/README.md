@@ -141,13 +141,13 @@ flowchart TB
    6. `stay_claims` に `kind = 'hold'`、`status = 'active'`、`claim_group = reservation_id`、`hold_expires_at = now() + 10 分` の行を挿入する。排他の制約に当たれば 409 `dates_unavailable`。
    7. 届出住宅なら、`regulated_nights` に泊の日を挿入し、年度の数を増やす。上限の CHECK に当たれば 409 `regulatory_cap_reached`。自治体の規則で禁じた日なら 409 `regulatory_day_blocked`。
    8. 予約（`state = 'pending_payment'`）と outbox を書く。
-3. `payments` が提供者に、冪等キー `<reservation_id>:capture` でオーソリと売上の確定を依頼する（3-D セキュアが要れば画面に戻す）。成功で予約を `confirmed` にし、行を `kind = 'reservation'` に変えて仮押さえの期限を消す。失敗・期限切れなら `cancelled`（`payment_failed`）にし、`stay_claims` と `regulated_nights` を同じトランザクションで戻す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)）。
+3. `payments` が提供者に、冪等キー `<reservation_id>:capture` でオーソリと売上の確定を依頼する（3-D セキュアが要れば画面に戻す）。成功が届いたら、仮押さえの行がまだあることを確かめ（期限の後に外れていれば取り直し）、予約を `confirmed`、行を `kind = 'reservation'` にする。取り直せなければ取り消して返金する。失敗・期限切れなら `cancelled`（`payment_failed`）にし、`stay_claims` と `regulated_nights` を同じトランザクションで戻す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)）。
 4. `ledger` は `reservation.confirmed` を受け、「借方 提供者への未収／貸方 ゲストの預かり（`guest_funds_held:<reservation_id>`）」を書く。
 
 **D. 予約のリクエスト**
 
 1. 即時予約でないリスティングと、予約の時の T&S の判定が `hold` の予約（`route = 'request_by_ts'`。T&S が 4 時間以内に判定する。[ADR-0057](../decisions/0057-ts-decision-points-and-outcomes.md)）では、`reserveStay` が `stay_claims` を `kind = 'request'`、期限 `min(24 時間, チェックインの 2 時間前)` で挿入し、届出住宅の泊も数える。予約は `requested`（[ADR-0038](../decisions/0038-booking-requests-and-arrival-info-release.md)）。
-2. `payments` はオーソリだけを取る（売上を確定しない）。ホストが 24 時間の間に承認すれば、`booking` が予約を `confirmed`、`stay_claims` を `reservation` にし、`payments` が売上を確定する。断り・期限切れなら、`stay_claims` と泊の数を戻し、オーソリを取り消す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)、[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)）。
+2. `payments` はオーソリだけを取る（売上を確定しない）。ホストが 24 時間の間に承認すれば、`payments` が売上を確定し、その成功で `booking` が予約を `confirmed`、`stay_claims` を `reservation` にする（[ADR-0035](../decisions/0035-booking-decision-table-and-deadlines.md)）。断り・期限切れなら、`stay_claims` と泊の数を戻し、オーソリを取り消す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)、[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)）。
 3. リクエストの間、その日付は他のゲストに空いて見えない。本家の振る舞いは**未検証**で、本システムはホストの承認の後の食い違いをなくすほうを選んだ。
 
 **E. 外部のカレンダーの取り込みと食い違い**

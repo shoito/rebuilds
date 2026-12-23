@@ -81,7 +81,9 @@ stateDiagram-v2
 
 - 状態の遷移は `packages/booking` の 1 つの関数 `transition(reservation_id, event, actor, expected_version)` だけが書く。行を `FOR UPDATE` で取り、決定表で遷移を決め、`reservation_events` に行（理由のコード、主体）を足し、outbox を書く。
 - `cancelled`・`declined`・`expired` への遷移は、同じトランザクションで `stay_claims` の行を `released` にし、まだ来ていない泊の `regulated_nights` を外す（[ADR-0006](0006-regulatory-night-cap-enforcement.md)）。
-- `confirmed` への遷移で、`stay_claims` の行を `kind = 'reservation'`、`hold_expires_at = NULL` に変える。`payout_release_at`、チェックインとチェックアウトの瞬間（物件のタイムゾーンで UTC に直した値）を書く。
+- `confirmed` への遷移で、`stay_claims` の有効な行を `kind = 'reservation'`、`hold_expires_at = NULL` に変える。行が期限の後に外れていれば同じ泊を取り直し、取れなければ `cancelled`（`dates_lost`）にして全額を返す。`payout_release_at`、チェックインとチェックアウトの瞬間（物件のタイムゾーンで UTC に直した値）を書く。
+> 2026-12-23 の注記：「行がなければ取り直す」を足した。以前は行が残っている前提で書いていて、期限の直後に届いた支払いの成功で、行のない `confirmed` ができた（[booking-and-holds.md](../architecture/booking-and-holds.md) の 7.2 節）。
+
 - `in_stay`・`completed` は時刻で進む。`completed` でレビューの組を作る（reviews の領域）。
 - お金は状態の遷移の outbox から `ledger` が動かす（[ADR-0005](0005-payments-hold-capture-and-ledger.md)）。
 

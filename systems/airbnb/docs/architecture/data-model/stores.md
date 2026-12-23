@@ -215,6 +215,8 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | キュー | 種類 | 作る側（話題 × 種類） | 消費者 | 備考 |
 | --- | --- | --- | --- | --- |
 | `ledger-events.fifo` | FIFO（グループ = 予約の ID か送金・請求の ID） | `reservation.confirmed`・`cancelled`・`altered`・`payout_release_due`、`payment.succeeded`・`refund.succeeded`、`chargeback.*`、`claim.*` | `ledger` | 予約ごとの順序。遅れた 2 つ目の決着は主キーで拒む |
+| `booking-events` | 標準 | `payment.succeeded`・`payment.failed`・`payment.action_required` | `booking` | 予約・変更・損害の請求の遷移の関数に渡す。重なっても、順番が入れ替わっても、決定表が同じ結果にする |
+| `payments-events` | 標準 | `ledger.refund_due`、`reservation.payment_unapplied` | `payments` | 返金の依頼。冪等キーは決着の番号ごと・試行ごと |
 | `search-index` | 標準 | `listing.*`、`listing.calendar_changed`、料金、順位の材料 | `search-indexer` | 500ms まとめて書く |
 | `search-index-priority` | 標準 | `listing.state_changed`、措置、届出の失効 | `search-indexer` | `hidden` を p99 60 秒で消す |
 | `availability-cache` | 標準 | `listing.calendar_changed`、料金 | `availability-cache-writer` | |

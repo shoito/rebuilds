@@ -23,7 +23,9 @@ date: 2026-10-10
 1 を採用する。詳細は [payments-and-fx.md](../architecture/payments-and-fx.md) の 4・5 節。
 
 - 提供者を呼ぶ前に `payment_attempts` に `pending` の行を書いてコミットする。
-- 冪等キー：`<reservation_id>:capture`・`:authorize`・`:void`・`:refund:<seq>`・`:alter:<seq>:capture`、`<claim_id>:charge`。
+- 冪等キー：`<reservation_id>:capture`・`:authorize`・`:void`・`:refund:<seq>`、`<alteration_id>:capture`、`<claim_id>:charge`、`<payment_attempt_id>:refund:orphan`。
+> 2026-12-23 の注記：差額のキーを `<reservation_id>:alter:<seq>:capture` から変更ごとに変えた。失敗した変更では番号が進まず、次の変更が同じキーになって、提供者が前の変更の結果を返した。
+
 - `settleAttempt` だけが試行を `succeeded`・`failed` に進め、同じトランザクションで outbox に結果を書く。矛盾は照会で確かめ、`payment_anomalies` に記録する。
 - Webhook は署名を確かめて inbox に入れ、照会を促す合図として扱う。
 - 能力の表（`charge_currencies`、`authorization_validity`、`wallets`、`merchant_initiated`、`settlement_currency`、`partial_refund`、`fx_rates`）を選定の後に埋める。オーソリの期間が 48 時間より短い支払いの方法ではリクエストを受けない。

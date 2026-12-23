@@ -239,7 +239,7 @@ transition(reservation_id, event, actor, expected_version?) -> {state, version, 
 2. 予約の行を `FOR UPDATE`。
 3. DT-BKG-001 を上から評価し、最初に一致した行を使う。
 4. 状態・期限の列・`version + 1` を更新し、`reservation_events` に 1 行（事象、主体、理由のコード、前と後の状態、決定表の行の番号）を足し、行の効果を同じトランザクションで書く。
-5. outbox の事象：`reservation.created`・`confirmed`・`declined`・`expired`・`cancelled`・`checked_in`・`completed`・`altered`・`payout_release_due`・`on_hold`・`hold_released`。お金の事象（`confirmed`・`cancelled`・`altered`・`payout_release_due`）は `ledger` が消費する（[ledger-and-payouts.md](ledger-and-payouts.md)）。
+5. outbox の事象：`reservation.created`・`confirmed`・`declined`・`expired`・`cancelled`・`checked_in`・`completed`・`altered`・`payout_release_due`・`payment_unapplied`・`on_hold`・`hold_released`。お金の事象（`confirmed`・`cancelled`・`altered`・`payout_release_due`）は `ledger` が、`payment_unapplied`（終わった予約・変更に届いた成功）は `payments` が消費する（[ledger-and-payouts.md](ledger-and-payouts.md)、[payments-and-fx.md](payments-and-fx.md) の 6.4 節）。
 
 - 画面の操作は `Idempotency-Key` を持ち、`reservation_events (reservation_id, idempotency_key)` の一意の制約で 2 回目は前の結果を返す。`payments` の事象は inbox の ID を冪等キーにする。
 
@@ -249,25 +249,25 @@ transition(reservation_id, event, actor, expected_version?) -> {state, version, 
 
 | # | 今の状態 | 事象 | 条件 | → 次の状態 | 効果 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `cancelled`・`declined`・`expired` | どれでも | — | そのまま | 200 で今の状態。遅れた支払いの成功は `payments` が返金する（[payments-and-fx.md](payments-and-fx.md) の 6.4 節） |
+| 1 | `cancelled`・`declined`・`expired` | どれでも | — | そのまま | 200 で今の状態。`payment_succeeded` なら、その試行を返す依頼（outbox `reservation.payment_unapplied`）を同じトランザクションで書く（[payments-and-fx.md](payments-and-fx.md) の 6.4 節） |
 | 2 | どれでも | どれでも | `expected_version` があり、違う | そのまま | 409 `version_conflict` |
 | 3 | 終わっていない | `ops_hold` | `on_hold = false` | そのまま | `on_hold = true`。`payout_release_at` を `next_deadline_at` から外す |
 | 4 | 終わっていない | `ops_release` | `on_hold = true` | そのまま | `on_hold = false`。`next_deadline_at` を計算し直す（過ぎた送金の期限はすぐ拾う） |
 | 5 | どれでも | `deadline` | その期限の列が `now()` より後か NULL | そのまま | 何もしない（古い起動） |
-| 6 | `pending_payment` | `payment_succeeded`（`capture`） | — | `confirmed` | `confirmClaim`。`check_in_at`・`check_out_at`・`payout_release_at` を書く。印を消す |
+| 6 | `pending_payment` | `payment_succeeded`（`capture`） | `confirmClaim` が行を持てた | `confirmed` | `check_in_at`・`check_out_at`・`payout_release_at` を書く。印を消す |
 | 7 | `pending_payment` | `payment_action_required` | — | そのまま | 3-D セキュアの案内を返す。期限は延ばさない |
 | 8 | `pending_payment` | `payment_failed` | — | `cancelled`（`payment_failed`） | 戻す。印を消す |
-| 9 | `pending_payment` | `deadline`（`hold_expires_at`） | 照会で成功、`claimStay` のやり直しが入る | `confirmed` | 行 6 と同じ |
-| 10 | `pending_payment` | `deadline`（`hold_expires_at`） | 照会で成功、`claimStay` のやり直しが重なる | `cancelled`（`dates_lost`） | 全額の返金を依頼。ゲストとホストに知らせる |
+| 9 | `pending_payment` | `deadline`（`hold_expires_at`） | 照会で成功、`confirmClaim` が行を持てた | `confirmed` | 行 6 と同じ |
+| 10 | `pending_payment`・`requested`（`accepted_at` がある） | `payment_succeeded`（`capture`）・`deadline`（`hold_expires_at`、照会で成功） | `confirmClaim` が `dates_lost` | `cancelled`（`dates_lost`） | その試行を返す依頼（行 1 と同じ）。泊の数を戻す。印を消す。ゲストとホストに知らせる |
 | 11 | `pending_payment` | `deadline`（`hold_expires_at`） | 照会で失敗・未開始、または取り消しに成功 | `cancelled`（`payment_expired`） | 提供者に取り消しを依頼。戻す。印を消す |
 | 12 | `pending_payment`・`requested` | `deadline`（`hold_expires_at`） | 照会の結果が不明、`inquiry_extensions < 3` | そのまま | `hold_expires_at` と `stay_claims.hold_expires_at` を 2 分延ばす、`inquiry_extensions + 1` |
-| 13 | `pending_payment`・`requested` | `deadline`（`hold_expires_at`） | 照会の結果が不明、`inquiry_extensions = 3` | `cancelled`（`payment_unresolved`） | 戻す。後で成功が分かれば `payments` が返金する。チケット |
+| 13 | `pending_payment`・`requested` | `deadline`（`hold_expires_at`） | 照会の結果が不明、`inquiry_extensions = 3` | `cancelled`（`payment_unresolved`） | 戻す。後で成功が分かれば行 1 で返す。チケット |
 | 13a | `requested` | `host_accept` | `route = 'request_by_ts'` かつ `ts_cleared_at IS NULL` | そのまま | 409 `ts_review_pending`（ホストの画面は「確認中」と出し、承認の操作を出さない） |
 | 14 | `requested` | `host_accept` | `accepted_at IS NULL`、`request_expires_at > now()`、オーソリが有効 | そのまま | `accepted_at = now()`、`hold_expires_at = now() + 10 分`（`stay_claims` も）、`request_expires_at = NULL`。売上の確定を依頼 |
 | 15 | `requested` | `host_accept` | オーソリが無効（期限・取り消し） | そのまま | 422 `authorization_invalid`。ゲストに支払いの方法の更新を求める |
-| 16 | `requested` | `payment_succeeded`（`capture`） | `accepted_at IS NOT NULL` | `confirmed` | 行 6 と同じ |
+| 16 | `requested` | `payment_succeeded`（`capture`） | `accepted_at IS NOT NULL`、`confirmClaim` が行を持てた | `confirmed` | 行 6 と同じ |
 | 17 | `requested` | `payment_failed`（`capture`） | `accepted_at IS NOT NULL` | `cancelled`（`payment_failed`） | 戻す。両者に知らせる |
-| 18 | `requested` | `deadline`（`hold_expires_at`） | `accepted_at IS NOT NULL`、照会で成功 | `confirmed` | 行 6 と同じ |
+| 18 | `requested` | `deadline`（`hold_expires_at`） | `accepted_at IS NOT NULL`、照会で成功、`confirmClaim` が行を持てた | `confirmed` | 行 6 と同じ |
 | 19 | `requested` | `deadline`（`hold_expires_at`） | `accepted_at IS NOT NULL`、照会で失敗 | `cancelled`（`payment_failed`） | 戻す |
 | 20 | `requested` | `payment_failed`（`authorize`） | `accepted_at IS NULL` | `cancelled`（`payment_failed`） | 戻す |
 | 21 | `requested` | `host_decline` | `accepted_at IS NULL`、理由のコードがある | `declined` | オーソリの取り消し。戻す。理由を記録（9 節） |
@@ -286,7 +286,10 @@ transition(reservation_id, event, actor, expected_version?) -> {state, version, 
 | 31 | どれでも | 上のどれにも当たらない | — | そのまま | 422（理由のコード） |
 
 - [ADR-0004](../decisions/0004-booking-state-machine-and-holds.md) の草案の 16 行との対応：草案の行 1〜16 は、それぞれ上の行 1、2、6、8、9、11、14 と 16、17、21、22、23、24、25、26、27、31 に当たる。意味を変えた行はない。足したのは、保留、古い起動、3-D セキュア、照会の不明、仮押さえが外れた後の成功、承認の後の確定の待ち、オーソリの無効、送金の振り替え、日程の変更、チャージバックの行と、統合の工程（2026-10-10）で足した T&S の `hold` の行 13a・21a・21b・21c（[ADR-0057](../decisions/0057-ts-decision-points-and-outcomes.md)）である。全部で 35 行。
-- 行 9・10：仮押さえの期限の後に支払いの成功が分かったとき、行はすでに外れていることがある（[availability-and-calendars.md](availability-and-calendars.md) の 4.6 節）。`claimStay` をやり直し、入れば確定し、他の予約が入っていれば取り消して全額を返す。照会の延長（行 12）があるので、10 分 + 最大 6 分の間はふつう行が残る。
+- **行 6・9・10・16・18：確定するのは、夜の行を持てたときだけ。** 仮押さえの期限の後に支払いの成功が分かったとき、行はすでに外れていることがある（[availability-and-calendars.md](availability-and-calendars.md) の 4.6 節）。成功の知らせが `payment_succeeded` で来ても、期限の照会で分かっても、`confirmClaim` が行を確かめ、なければ取り直す。取れれば確定し、他の予約が入っていれば取り消して全額を返す。
+- **行 1・10：返すかどうかは、この表だけが決める。** 試行の記録（`payments`）と予約の終わり（`booking`）は別のトランザクションなので、記録した時に予約がまだ続いていても、知らせが届くまでに終わることがある。予約の行のロックを持つこの関数が、届いた時の状態で決める。
+> 2026-12-23 の注記：行 6・16・18 には、行がまだあるかの条件がなかった。期限の直後に `deadline-runner` か他のゲストの予約が行を外すと、行のないまま確定し、同じ夜がもう一度売れた。行 1 は「`payments` が返金する」とだけ書き、`payments` は記録の時の予約の状態で決めていたので、記録の後に期限で取り消すと、だれも返金しなかった（[design-log.md](design-log.md) の「2026-12-23」）。
+
 
 ### 7.3 期限の列
 
@@ -345,7 +348,7 @@ SELECT id FROM reservations
 | 12/31 15:00:30 | `deadline`（`payout_release_at`。行 28） | 同じ | release（[ledger-and-payouts.md](ledger-and-payouts.md) の 6 節） |
 | 1/2 10:00:15 | `deadline`（`check_out_at`。行 27） | `completed` | — |
 
-- 仮押さえの境：20:13:09 の `payment_succeeded` は行 6。20:13:10 以降に `deadline-runner` が拾えば、照会（行 9〜13）。
+- 仮押さえの境：期限（20:13:10）の後に `deadline-runner` が拾えば、照会（行 9〜13）。その前に `payment_succeeded` が届けば、期限の後でも行 6 か行 10 で、行を持てるかどうかだけで決まる。
 
 ## 8. 熱い日付
 
@@ -491,7 +494,7 @@ SELECT id FROM reservations
 
 ## 16. テスト
 
-- **PROP-BKG-001（二重の予約なし）**：任意の並行の操作（即時予約、リクエスト、承認、断り、取り下げ、期限、決済の成功・失敗・不明、キャンセル、日程の変更、ブロック、取り込み）で、異なる組の有効な `block_span` は重ならない。Valkey の有無を切り替える（[quality.md](../quality.md) の 2.2.1 節 A）。
+- **PROP-BKG-001（二重の予約なし）**：任意の並行の操作（即時予約、リクエスト、承認、断り、取り下げ、期限、決済の成功・失敗・不明、キャンセル、日程の変更、ブロック、取り込み）で、異なる組の有効な `block_span` は重ならない。Valkey の有無を切り替える（[quality.md](../quality.md) の 2.2.1 節 A）。期限の切れた行を外す処理を、期限の後のどの時点にも入れる。
 - **PROP-BKG-002（1 回の予約）**：同じ冪等キー・同じ見積もりから予約は 1 つ。
 - **PROP-BKG-003（見せた額）**：請求の額と通貨 = 見積もりの総額と通貨。
 - **PROP-BKG-004（期限は前に働かない）**：任意の事象と時刻の列で、期限の遷移は期限の時刻より前に起きない。保留の間に送金の振り替えは起きない。
@@ -499,6 +502,7 @@ SELECT id FROM reservations
 - **PROP-BKG-006（チェックインの前の release なし）**：行 28 は `check_in_at + 24 時間` より前に起きない。
 - **PROP-BKG-007（参照との一致）**：`booking-ref`（1 つのロックで直列）に同じ操作の列を流したとき、成功する予約の数と最後の状態が一致する。
 - **PROP-BKG-008（住所の秘匿）**：任意の主体と予約の状態で、`exactLocationVisible`・`arrivalInfoVisible` は 10 節の表の通り（同 H）。
+- **PROP-BKG-009（払った人は、泊まれるか、返してもらえる）**：決済の成功の記録、期限の照会と取り消し、成功の知らせを任意の順に並べたとき、成功した試行は、確定した予約か受諾された変更の 1 つに結び付くか、全額が返る。
 - **表駆動**：DT-BKG-001 の全 35 行、5.1 節の確かめ、7.3 節の期限の表、8.3 節の上限、9 節の理由のコード。
 - **仮想の時計**（`clock-sim`、同 D）：7.5 節の例、仮押さえの境、照会の延長、リクエストの期限（24 時間とチェックインの 2 時間前の早いほう）、送金の期限、`deadline-runner` の 2 時間の停止。
 - **負荷**：8.2 節の場面（50 件/秒の 1 リスティング・日付、Valkey あり・なし、決済の失敗 5%）で、二重の予約 0、負けの応答 p99 300ms（なしは 1 秒）、DB の接続 70% 以下（同 J）。

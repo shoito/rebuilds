@@ -69,7 +69,7 @@
 | `psp_chargeback_held` | 提供者 | 借方 | ≥ 0 | チャージバックで提供者が引き落とした額 | 新規 |
 | `guest_funds_held` | 予約 | 貸方 | ≥ 0、決着で 0 | 予約ごとの預かり | ADR-0005 |
 | `guest_refund_payable` | 予約 | 貸方 | ≥ 0 | 返金の依頼の前・途中 | ADR-0005 |
-| `unapplied_payments` | 提供者 | 貸方 | ≥ 0 | 取り消しの後に成功した支払い（返す） | 新規 |
+| `unapplied_payments` | 提供者 | 貸方 | ≥ 0 | 予約か変更が終わった後に成功が届いた支払い（返す） | 新規 |
 | `host_payable` | ホストのアカウント | 貸方 | ≥ 0 | ホストへの支払い（送金の前） | ADR-0005 |
 | `host_payable_hold` | ホストのアカウント | 貸方 | ≥ 0 | 保留のホストへの支払い | ADR-0005 |
 | `host_receivable` | ホストのアカウント | 借方 | ≥ 0 | ホストからの未収（罰、チャージバック、release の後の返金の不足） | 新規 |
@@ -109,7 +109,7 @@
 | 10 | `host_cancellation_fee` | `(reservation, id, k, host_fee)` | `host_payable`、足りなければ `host_receivable` | `cancellation_fee_revenue` | ホストのキャンセルの罰 |
 | 11 | `payout_request` | `(payout, id, 0, request)` | `host_payable` バッチの額 | `payout_in_transit` | 送金の依頼 |
 | 12 | `payout_settled` | `(payout, id, 0, settled)` | `payout_in_transit` | `bank` | 銀行の確かめ |
-| 13 | `unapplied_receipt` | `(payment_attempt, id, 0, unapplied)` | `psp_receivable` | `unapplied_payments` | 取り消しの後の成功（[payments-and-fx.md](payments-and-fx.md) の 6.4 節） |
+| 13 | `unapplied_receipt` | `(payment_attempt, id, 0, unapplied)` | `psp_receivable` | `unapplied_payments` | 予約か変更が終わった後の成功（[payments-and-fx.md](payments-and-fx.md) の 6.4 節） |
 | 14 | `unapplied_refund` | `(payment_attempt, id, 0, orphan_refund)` | `unapplied_payments` | `psp_receivable` | その返金 |
 | 15 | `payout_failed` | `(payout, id, 0, failed)` | `payout_in_transit` | `host_payable` | 依頼の時点の不能 |
 | 16 | `payout_returned` | `(payout, id, 0, returned)` | `bank` | `host_payable_hold` | 完了の後の組戻し（口座を直すまで保留） |
