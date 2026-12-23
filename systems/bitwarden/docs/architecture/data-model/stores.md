@@ -111,7 +111,7 @@ flowchart TB
 ```
 
 - 回復の管理者を 2 人以上置く（[ADR-0036](../../decisions/0036-organization-recovery-flow-and-key.md)）と、この道の入口も 2 つ以上になる。だから管理者には、方針で長いマスターパスワードかパスキーを求める意味が大きい。
-- 鍵を替えても、盗まれた写しには効かない。サイトのパスワードを変えることだけが効く。
+- 鍵を替えても、盗まれた写しには効かない。サイトのパスワードを変えることだけが効く。変えるのは、`account_rekey` の後にする（[vault-store-breach.md](../../runbooks/vault-store-breach.md) の対処 5）。
 
 ## 5. 端末を盗まれた時
 
