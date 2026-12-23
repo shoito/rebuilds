@@ -24,7 +24,10 @@ Fargate では、同じタスクのコンテナはネットワークの名前空
 
 1 を採用する。詳細は [previews-and-thumbnails.md](../architecture/previews-and-thumbnails.md) の 6・7 節。
 
-- 区画：NAT もインターネットのゲートウェイもない。外向きは S3 のゲートウェイのエンドポイント、ECR・CloudWatch Logs のインターフェイスのエンドポイント、SQS のインターフェイスのエンドポイントだけ。S3 のエンドポイントの方針で、本システムの `blocks`・`blocklists` の読み出しと `previews` の書き込みだけを許す。
+- 区画：NAT もインターネットのゲートウェイもない。外向きは S3 のゲートウェイのエンドポイント、ECR・CloudWatch Logs のインターフェイスのエンドポイント、SQS のインターフェイスのエンドポイントだけ。S3 のエンドポイントの方針で、本システムの `blocks` の読み出しと `previews` の書き込みだけを許す。
+
+> 2026-12-24 の注記：バケット `blocklists` をやめたので、除いた。一覧は `blocks` に置く（[ADR-0002](0002-chunking-and-block-addressing.md)）。
+
 - 資格情報：タスクのロールは、イメージの取得、ログの出力、自分のジョブの待ち行列（`preview-renderer` は `preview-jobs-interactive`・`preview-jobs`、`text-extractor` は `text-extract-jobs`、`content-scanner` は `scan-jobs`）の受信・削除・見えない時間の変更、結果の待ち行列 `sandbox-results` への送信だけ。S3・DB・KMS の権限を持たない。結果の本文はジョブの ID・状態・理由のコード・出力の大きさと SHA-256 だけで、名前と中身を入れない。SQS のエンドポイントの方針も同じ範囲に絞る。ジョブに、そのジョブのブロックの GET と出力の PUT の署名つき URL（10 分）を入れる。
 - 監督（自前、Rust）がジョブを取り、ブロックを取り、SHA-256 を確かめて入力のファイルを tmpfs に作る。変換のプロセスは、ジョブごとに新しく起こし、別の利用者 ID、空の環境の変数、読み取り専用のルート、資源の上限（CPU の時間、メモリー、ファイルの大きさ、子のプロセスの数）で動かす。
 - 出力の検査は sandbox の中で行う。監督は変換の出力をメモリー安全な復号器で読み直し、WebP（テキストは検査した UTF-8）に作り直してから PUT する。sandbox の外のオーケストレーター（`worker-preview-orchestrator`）は中身を解釈せず、置かれたオブジェクトの大きさ・種類・SHA-256 が結果の本文と合うことを HeadObject で確かめてから `ready` にする。信頼しないバイトを private のサブネットで開かないため。

@@ -32,11 +32,12 @@ date: 2026-10-09
 | バケット（東京） | キー | 中身 | 設定 |
 | --- | --- | --- | --- |
 | `<brand>-incoming-apne1` | `u/<upload_id>/<n>`（`upload_id` は 128 ビットの乱数） | 送られたばかりのブロック | 2 日で消す。クライアントの書き込みは、ここだけ |
-| `<brand>-blocks-apne1` | `b/<sc>/<h[0:4]>/<tenant_id>/<hash>` | 確かめたブロック。`sc` は `s`（128 KiB 未満）か `l` | バージョニング、Intelligent-Tiering（`l`）、大阪へ CRR |
-| `<brand>-blocklists-apne1` | `bl/<h[0:4]>/<tenant_id>/<blocklist_hash>` | 大きなファイルのブロックの一覧 | 同上（Standard） |
+| `<brand>-blocks-apne1` | `b/<sc>/<h[0:4]>/<tenant_id>/<hash>` | 確かめたブロックと、大きなファイルのブロックの一覧（[ADR-0002](0002-chunking-and-block-addressing.md)）。`sc` は `s`（128 KiB 未満）か `l` | バージョニング、Intelligent-Tiering（`l`）、大阪へ CRR |
 | `<brand>-previews-apne1` | `p/<tenant_id>/<rev_id>/<kind>` | プレビュー・サムネイルのキャッシュ | 作り直せる。90 日で消す |
 | `<brand>-audit-apne1` | 日ごと | 監査ログの写し | Object Lock（期間は法務の L3・L6 の後） |
 | `<brand>-exports-apne1` | `x/<tenant_id>/<export_id>` | サーバーが組み立てたダウンロード（フォルダーの ZIP、1 つの URL のファイル）。[ADR-0054](0054-server-assembled-downloads.md) | 1 日で消す。写さない |
+
+> 2026-12-24 の注記：専用のバケット `<brand>-blocklists-apne1` をやめ、一覧も `blocks` に置く。一覧の消し方を決めていなかった（[ADR-0002](0002-chunking-and-block-addressing.md)）。
 
 - キーの先頭に近い位置にハッシュの 4 文字を置き、S3 の接頭辞ごとの要求の上限に偏りを作らない。`incoming` のキーは `upload_id` を 128 ビットの乱数（UUIDv7 にしない）にして、同じ時刻のアップロードが同じ接頭辞に集まらないようにする。
 
@@ -89,7 +90,7 @@ date: 2026-10-09
 
 ### DR
 
-- `blocks` と `blocklists` を、大阪へ CRR（Replication Time Control を有効にし、15 分を目標）で写す。RTC は多くのオブジェクトを数秒で、99.9% を 15 分以内に写す。転送が既定の 1 Gbps の割り当てを超える間と、要求の上限を超える間は、RTC の SLA が当たらない（[Meeting compliance requirements with S3 Replication Time Control](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html)、2026-10-09 に確認）。S1 の新しいデータは平均 450 MB/秒（約 3.6 Gbps）なので、割り当ての引き上げを E1 の `s3-buckets-baseline` で申請する。削除のマーカーも写し、大阪でも古いバージョンを 30 日で消す。大阪の写しは、`sc=l` を Glacier Instant Retrieval、`sc=s` を Standard に置く。
+- `blocks` を、大阪へ CRR（Replication Time Control を有効にし、15 分を目標）で写す。RTC は多くのオブジェクトを数秒で、99.9% を 15 分以内に写す。転送が既定の 1 Gbps の割り当てを超える間と、要求の上限を超える間は、RTC の SLA が当たらない（[Meeting compliance requirements with S3 Replication Time Control](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html)、2026-10-09 に確認）。S1 の新しいデータは平均 450 MB/秒（約 3.6 Gbps）なので、割り当ての引き上げを E1 の `s3-buckets-baseline` で申請する。削除のマーカーも写し、大阪でも古いバージョンを 30 日で消す。大阪の写しは、`sc=l` を Glacier Instant Retrieval、`sc=s` を Standard に置く。
 - メタデータは Aurora Global Database で写す（RPO 1 分）。大阪へ切り替えたとき、大阪にまだ届いていないブロックを参照するリビジョンは「中身の待ち」にし、そのファイルを手元に持つ端末へ送り直しを求める（NFR-005 の中身の RPO 15 分。infrastructure の領域）。
 
 ### 他の案を選ばなかった理由
@@ -112,7 +113,7 @@ date: 2026-10-09
 
 ## Confirmation
 
-- IAM の方針の検査（CI）：クライアントへの署名の役割が、`incoming` の PUT だけを持ち、`blocks`・`blocklists` に書けない。
+- IAM の方針の検査（CI）：クライアントへの署名の役割が、`incoming` の PUT だけを持ち、`blocks` に書けない。
 - 結合テスト（LocalStack と実の S3 の検証の環境）：チェックサムの合わないブロックが索引に入らない。`deleting` のブロックを参照する commit が「送れ」に戻る。GC と commit を並行に流して、参照のあるブロックが消えない。
 - 性質ベーステスト：任意の commit・保持の期限切れ・GC の列で、確定して保持の期間の中のリビジョンのすべてのブロックが `live` である。
 - 本番：照合の結果（チェックサムの不一致、オブジェクトのない索引の行）を SLI にする（[runbooks/README.md](../runbooks/README.md)）。CRR の遅れを監視する。

@@ -30,7 +30,7 @@
 1. 東京の入口を止め、`ops.writes_enabled = false`、`ops.uploads_enabled = false`（大阪の AppConfig にも当てる）。
 2. Aurora を大阪で昇格する（計画外のフェイルオーバー）。古い一次の書き込みの停止は最善努力なので、東京の `api` のタスクを止めたことを確かめる。
 3. `platform_state` の `epoch` を上げ、`dr_failover_at` と `lost_since` を記録する。`lost_since` は `dr_failover_at` の 60 分前で、Aurora の遅れがそれより長ければ、その分だけ前にする。前の切り替えの `lost_since` は消さない（まだ戻っていない端末が使う）。プラットフォームの事象に残す。
-4. `dr-content-check` を始める：`dr_failover_at` の前 60 分に確定したリビジョンのブロックを大阪の `blocks` で確かめ、欠けたものを `content_pending_blocks` に入れ、リビジョンを `content_state = pending` にする。
+4. `dr-content-check` を始める：`dr_failover_at` の前 60 分に置いたブロック（確定したリビジョン、まだ確定していないアップロード、テナントをまたぐバッチの写し）を大阪の `blocks` で確かめる。欠けた一覧のブロックは、アップロードのセッションの行から作り直す。ほかの欠けたものは `content_pending_blocks` に入れ、リビジョンを `content_state = pending` にする（[infrastructure.md](../architecture/infrastructure.md) の 6.4 節）。
 5. 大阪のサービスを広げる（`api`・`auth`・`notify`・`link`・`relay`）。Aurora の reader を 3 台に広げ、木の一覧を専用のエンドポイントで読む。
 6. 4 の確かめが終わったら（見込みは 2 分以内）、CloudFront のオリジンを大阪へ。先に開くと、早く木を読み直した端末に `pending` の印が届かない。`content` の `/b/*` は大阪の写しから読む。
 7. `ops.writes_enabled = true`、`ops.uploads_enabled = true`。合成監視の結果を IC に返す。
@@ -38,7 +38,7 @@
 ### 切り替えの後
 
 - 古い `epoch` のカーソルは 409 `reset`。`reset` の応答の `retry_after` で、端末の読み直しを 2 時間の窓に散らす（[capacity.md](../architecture/capacity.md) の 3.3 節）。全端末の読み直しの完了の目標は 4 時間。
-- `pending` のリビジョンのダウンロードは 503 `content_pending`。手元のファイルのハッシュが合う端末が、アップロードのセッションで欠けたブロックを送り、そろえば `ready` に戻る。`dr-content-check` の残りの数を見る。
+- `pending` のリビジョンのダウンロードは 503 `content_pending`。手元のファイルのハッシュが合う端末が、アップロードのセッションで欠けたブロックを送り、そろえば `ready` に戻る。バッチが写したものは、`batch-runner` が元のテナントから写し直す。`dr-content-check` の残りの数を見る。
 - outbox は大阪の `relay` が未送信の行から流し直す。Worker と Webhook は重複を受けても同じ結果になる。
 
 ### 失った範囲

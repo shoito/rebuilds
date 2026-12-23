@@ -175,7 +175,7 @@ erDiagram
 | `mtime_ns`・`ctime_ns` | `INTEGER` | — | ○ | ○（`mtime_ns`） | 変わったかもしれないの手がかり |
 | `exec_bit` | `INTEGER` | ○ | ○ | ○ | |
 | `hydration` | `TEXT` | — | ○ | — | `online_only`・`hydrating`・`local`・`pinned`（[ADR-0016](../../decisions/0016-placeholders-and-hydration-policy.md)） |
-| `unsyncable` | `TEXT` | — | ○ | — | 理由のコード：`invalid_char`・`reserved_name`・`trailing_space_dot`・`path_too_long`・`name_too_long`・`name_collision`・`invalid_encoding`・`symlink`・`ignored`・`special_file`（[file-system-integration.md](../file-system-integration.md) の 8.2 節） |
+| `unsyncable` | `TEXT` | — | ○ | — | 理由のコード：`invalid_char`・`reserved_name`・`trailing_space_dot`・`path_too_long`・`name_too_long`・`name_collision`・`invalid_encoding`・`symlink`・`ignored`・`special_file`・`leftover`（[file-system-integration.md](../file-system-integration.md) の 8.2 節） |
 | `scan_gen` | `INTEGER` | — | ○ | — | 走査の世代。古いままの行は、消えた候補にする |
 | `settle_until` | `INTEGER` | — | ○ | — | 大きさと更新の時刻が落ち着くまでの単調な時刻（2 秒） |
 | `vanish_at` | `INTEGER` | — | ○ | — | 消えた候補の印（移動の結び付けの猶予） |

@@ -56,7 +56,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `terraform-root-modules` | ルートモジュールとポリシーの検査 |
 | `aurora-rls-baseline` | テナントと名前空間の RLS、`SET LOCAL app.ns_ids`、RLS の検査、RLS の外の表とテナントをまたぐ経路の許可リスト（ADR-0004） |
 | `committer-and-journal-skeleton` | `packages/committer`、名前空間の `ns_seq`、`ns_journal`、outbox、ジャーナルを通らない書き込みの DB の権限での禁止（ADR-0005） |
-| `s3-buckets-baseline` | `incoming`・`blocks`・`blocklists`・`previews`・`audit` のバケット、SSE-KMS、バージョニング、ライフサイクル、大阪への CRR、署名の役割の IAM（ADR-0007） |
+| `s3-buckets-baseline` | `incoming`・`blocks`・`previews`・`audit` のバケット、SSE-KMS、バージョニング、ライフサイクル、大阪への CRR、署名の役割の IAM（ADR-0007） |
 | `ci-pipeline-baseline` | PR の関門、Rust と TypeScript、macOS と Windows の実機の機械、シミュレーターの枠、試験のベクトルの比べ、テストの緩和の検出、本番の依存の禁止の一覧（ADR-0001） |
 | `flags-appconfig` | `release.*`・`ops.*` のフラグ |
 | `otel-baseline` | ADOT、AMP、X-Ray、ログの形、名前・パスをログに出さない規則と走査 |

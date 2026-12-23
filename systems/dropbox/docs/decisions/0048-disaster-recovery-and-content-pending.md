@@ -29,7 +29,11 @@ date: 2026-10-09
 
 > 2026-12-23 の注記：最初の起票は「端末は木を読み直して Synced と比べる」だけだった。これでは、失った commit の中身を持つ端末が、読み直しで自分の中身を消した。残るはずの最後の写しが、復旧の手順で消えていた。使い捨てのモデルで確かめた（[design-log.md](../architecture/design-log.md)）。
 
-- `dr-content-check` は、`dr_failover_at` の前 60 分（RTC の目標の 4 倍）に確定したリビジョンのブロックを、大阪の `blocks` で確かめる。欠けたものを `content_pending_blocks` に入れ、リビジョンを `content_state = pending` にする。
+- `dr-content-check` は、`dr_failover_at` の前 60 分（RTC の目標の 4 倍）に置いたブロックを、大阪の `blocks` で確かめる。確定したリビジョンのもの、まだ確定していないアップロードのもの、テナントをまたぐバッチが写したものを含む。欠けたものを `content_pending_blocks` に入れ、リビジョンを `content_state = pending` にする。
+- 大きなファイルの一覧が欠けていれば、アップロードのセッションの行から作り直す。バッチが写したブロックは、元のテナントから写し直す（[infrastructure.md](../architecture/infrastructure.md) の 6.4 節）。
+
+> 2026-12-24 の注記：最初の起票は、確定したリビジョンのブロックだけを確かめていた。検証の直後に切り替わると、許可（`block_grants`）が残るので、切り替えの後の commit が通り、中身のないファイルができた。一覧とバッチの写しも、欠けたことに気づけなかった。
+
 - `pending` のリビジョンのダウンロードは 503 `content_pending`。読み直しの応答で印を付け、手元のファイルのハッシュが合う端末が、欠けたブロックをアップロードのセッションで送る。待ちのブロックには、commit もセッションも `have` でなく `need` と答える。そろえば `ready` に戻す。
 
 > 2026-12-23 の注記：最初の起票は「通常のアップロードで送る」とだけ書いていた。索引では `live` のままなので `have` と答えられ、送れなかった（[infrastructure.md](../architecture/infrastructure.md) の 6.4 節）。

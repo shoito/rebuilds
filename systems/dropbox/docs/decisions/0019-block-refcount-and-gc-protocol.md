@@ -41,6 +41,10 @@ GC の削除の手順：
 > 2026-12-23 の注記：最初の起票は、行のあるブロックにピンを付ける時を決めていなかった。オブジェクトを確かめた後に付けると、その間に GC が消し、確定したファイルのブロックが S3 にない状態になった（[block-storage.md](../architecture/block-storage.md) の 4.2 節）。
 
 - GC の対象は `state='orphaned' AND orphaned_at < now()-7 日 AND (pin_until IS NULL OR pin_until < now())`。トランザクションで `ns_ref_count = 0` とピンを確かめ直して `deleting` にして確定し、S3 の DeleteObjects で消し（削除のマーカー。古いバージョンは 30 日残る）、`block_gc_log` にバージョンを書いて行を消す。
+- 大きなファイルのブロックの一覧も、ブロックとして置き、この手順で数えて消す（[ADR-0002](0002-chunking-and-block-addressing.md)）。
+
+> 2026-12-24 の注記：最初の起票は、別のバケットに置いた一覧の消し方を決めていなかった。
+
 - `deleting` のブロックは、commit の答えで `need`。`verify` は写さず 60 秒の遅れで待つ。`deleting` のまま 1 時間の行は GC がやり直す。
 - 毎週、`ns_ref_count` を `ns_block_refs` から数え直して比べる。食い違いは SEV の候補で、GC を止める。
 

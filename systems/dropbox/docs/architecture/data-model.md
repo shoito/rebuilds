@@ -34,7 +34,7 @@
 | 置き場所 | 中身 | 詳細 |
 | --- | --- | --- |
 | Aurora PostgreSQL 18（S1 は `main` の 1 クラスタ） | メタデータの唯一の正本。スキーマは `public`・`auth`・`maint`（3.1 節） | 3.12 節、[infrastructure.md](infrastructure.md) の 4 節 |
-| S3 `incoming`・`blocks`・`blocklists` | ブロックの中身の正本、大きなファイルのブロックの一覧、S2 のパック | [data-model/stores.md](data-model/stores.md) の 1 節 |
+| S3 `incoming`・`blocks` | ブロックの中身の正本、大きなファイルのブロックの一覧、S2 のパック | [data-model/stores.md](data-model/stores.md) の 1 節 |
 | S3 `previews`・`exports`・`audit` | プレビューと抽出したテキスト（作り直せる）、組み立てたダウンロード（1 日）、監査の写しと活動の事象 | 同 1 節 |
 | ElastiCache（Valkey） | 合図の pub/sub、ジャーナルの末尾、パスの解決、レート制限、取り消しの一覧、キャッシュ。失ってよい | 同 2 節 |
 | SNS・SQS | outbox から流す仕事、S3 のイベント、sandbox のジョブと結果 | 同 3 節 |
@@ -183,7 +183,7 @@ CREATE POLICY ns_scope ON <t>
 | --- | --- | --- | --- | --- |
 | `hash`（ブロック） | 平文のブロックの SHA-256 | クライアントが計算し、S3 のチェックサムと `block-verifier` が確かめる | 信用できる | `blocks`、`ns_block_refs`、`block_grants`、`revisions.blocklist`、S3 のキー |
 | `content_sha256` | ファイル全体の SHA-256 | クライアントの申告。サーバーは commit で確かめない（抜き取りだけ） | **信用しない**（表示・同一性の比べ・重複の防止にだけ使う） | `revisions`、`nodes`（写し）、`ns_journal`、`camera_upload_index`、API |
-| `blocklist_hash` | `SHA-256("<brand>-blocklist-v1" ‖ chunker_version ‖ 各ブロックの（大きさ u32 BE ‖ SHA-256）)` | クライアントが計算し、サーバーが一覧から計算し直して確かめる | 信用できる | `revisions`、S3 `blocklists` のキー、端末のアップロードの再開 |
+| `blocklist_hash` | `SHA-256("<brand>-blocklist-v1" ‖ chunker_version ‖ 各ブロックの（大きさ u32 BE ‖ SHA-256）)` | クライアントが計算し、サーバーが一覧から計算し直して確かめる | 信用できる | `revisions`、端末のアップロードの再開 |
 | `verified_sha256` | ファイル全体の SHA-256 | `content-scanner` が sandbox の中で検証済みのブロックをつないで計算する | 信用できる | `revisions`。違法なコンテンツのハッシュの照合はこれだけを使う |
 
 - `chunker_version`：`0`（4 MiB の固定。公開 API）・`1`（CDC）。`smallint`。サーバーは境界の正しさを確かめず、大きさの上限と `blocklist_hash` だけを確かめる（[ADR-0018](../decisions/0018-upload-sessions-and-block-grants.md)）。
@@ -260,7 +260,7 @@ CREATE POLICY ns_scope ON <t>
 | 鍵 | 使う場所 |
 | --- | --- |
 | `kms-aurora` | Aurora のクラスタとスナップショット（大阪は大阪の鍵） |
-| `kms-blocks` | S3 `incoming`・`blocks`・`blocklists`・`exports` |
+| `kms-blocks` | S3 `incoming`・`blocks`・`exports` |
 | `kms-previews` | S3 `previews` |
 | `kms-audit` | S3 `audit`、活動の事象 |
 | `kms-search`・`kms-cache` | OpenSearch、Valkey |
@@ -484,9 +484,10 @@ flowchart TB
   N -.->|"older revisions (superseded_at)"| R0["revisions rows kept for plan retention"]
   R --> L{"blocks in list?"}
   L -->|"up to 1024"| BL["revisions.blocklist<br/>(size u32 + sha256) x n"]
-  L -->|"more than 1024"| S3L["S3 blocklists<br/>bl/h4/tenant/blocklist_hash"]
+  L -->|"more than 1024"| LB["list blocks, up to 8<br/>(the same pairs, cut into blocks)"]
   BL --> H["block hash h"]
-  S3L --> H
+  LB --> H
+  LB -.->|"stored and counted<br/>like any block"| B
   H --> B["blocks row (tenant_id, h)<br/>state, ns_ref_count"]
   B --> O["S3 blocks<br/>b/sc/h4/tenant/h"]
   R --> RF["ns_block_refs (tenant_id, ns_id, h)<br/>ref_count = revisions in ns using h"]
@@ -539,7 +540,7 @@ erDiagram
         uuid ns_id PK
         uuid rev_id PK
         smallint chunker_version
-        bytea blocklist "packed, up to 1024"
+        bytea blocklist "content blocks, or list blocks"
         boolean blocklist_external
         bytea blocklist_hash
         bytea content_sha256 "declared"
@@ -585,13 +586,13 @@ erDiagram
     }
 ```
 
-- `revision_block_entries` は表ではない。`revisions.blocklist` の 36 バイトの組（大きさ u32 ＋ SHA-256）か、S3 の `blocklists` のオブジェクトの中の 1 項目を表す（D-7）。
+- `revision_block_entries` は表ではない。`revisions.blocklist` の 36 バイトの組（大きさ u32 ＋ SHA-256）か、一覧のブロック（[block-storage.md](block-storage.md) の 4.4 節）の中の 1 項目を表す（D-7）。
 
 ## 6. 横断の不変条件
 
 | 不変条件 | 守り方（DB・ジョブ・試験） | 根拠 |
 | --- | --- | --- |
-| **参照のあるブロックを消さない**：保持の期間の中のリビジョン（今のものを含む）の一覧のすべてのブロックは `live` で、S3 にある | `ns_block_refs` を `packages/committer` が同じトランザクションで増減。`blocks.ns_ref_count` は 0↔1 のときだけ。GC は `orphaned` から 7 日・ピンなし・行のロックの下で 0 を確かめ直してから `deleting` を確定し、S3 の削除の後に行を消す。`verifier` は、S3 を確かめる前に `pin_until` を延ばす。毎日の参照の監査、毎週の数え直し。S3 のバージョニング 30 日 | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)、PROP-BLK-001・002 |
+| **参照のあるブロックを消さない**：保持の期間の中のリビジョン（今のものを含む）の一覧のすべてのブロックと、大きな一覧そのもののブロックは `live` で、S3 にある | `ns_block_refs` を `packages/committer` が同じトランザクションで増減。`blocks.ns_ref_count` は 0↔1 のときだけ。GC は `orphaned` から 7 日・ピンなし・行のロックの下で 0 を確かめ直してから `deleting` を確定し、S3 の削除の後に行を消す。`verifier` は、S3 を確かめる前に `pin_until` を延ばす。毎日の参照の監査、毎週の数え直し。S3 のバージョニング 30 日 | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)、PROP-BLK-001・002 |
 | **commit は `have`・`copy`・`granted` のブロックだけを受ける**：索引にあるだけでは受けない。`deleting` と、中身の待ち（`pending`・`lost`）のブロックは `need` | `classify()` は `ns_block_refs` の `(tenant_id, hash, ns_id)` の索引（`app.ns_ids` の中）と `block_grants` だけを引く。commit の同じトランザクションで `blocks.state <> 'deleting'` を確かめる | [ADR-0018](../decisions/0018-upload-sessions-and-block-grants.md)、PROP-BLK-003 |
 | **重複排除で他人の有無を漏らさない**：`need` の判定に書き込み先のテナントの索引の有無を使わない。URL・エラー・時間の形を揃える。容量は論理の大きさ | 上の索引の使い方。`incoming` への PUT をいつも求める。`logical_bytes`・`tenant_usage` は論理の大きさだけ。テナントをまたいで保存を重ねない（`blocks` の主キーに `tenant_id`、S3 のキーにテナント） | [ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md)、PROP-BLK-004、NFR-007 |
 | **ブロックは検証してから索引に入れる** | `live` の行は `verifier` のロールだけが作る。S3 の SHA-256 と大きさを `upload_blocks` と比べてから。`scrubber` は、行のないオブジェクトに `orphaned` の行を作るだけ | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) |
@@ -625,7 +626,7 @@ erDiagram
 | D-4 | `names_version` の影の列 `name_key_next` の埋めは、ジャーナルに載せない。`committer_maint` のロールがこの列だけを書ける。新しい鍵でぶつかる名前の解き方（名前の変更）は普通の commit でジャーナルに載せる | 見え方が変わらない埋めを 25 億行のジャーナルに載せると、保持の 92 日の容量を超える |
 | D-5 | `node_versions` は月ではなく `ns_id` のハッシュで 64 に分ける | 今のバージョンの行は期限で消えず、月の分割を落とせない。時点の木の問い合わせは名前空間ごと |
 | D-6 | 分割した表の主キーは分割の鍵を含める（`ns_journal` は `(tenant_id, ns_id, seq, committed_at)`）。`(ns_id, seq)` の一意は行のロックと連続の監視で守る | PostgreSQL の分割の制約 |
-| D-7 | `revisions.blocklist` は 1 項目 36 バイト（大きさ u32 BE ＋ SHA-256）を並べた `bytea`。1,024 を超えたら `blocklist_external = true` にし、S3 のキーは `tenant_id` と `blocklist_hash` から作る | 列を 1 つにし、S3 の番地を別の列に持たない |
+| D-7 | `revisions.blocklist` は 1 項目 36 バイト（大きさ u32 BE ＋ SHA-256）を並べた `bytea`。1,024 を超えたら `blocklist_external = true` にし、一覧のブロックを同じ形で並べる（2026-12-24 に改めた。前は、専用のバケットのキーを `blocklist_hash` から作った） | 列を 1 つにし、S3 の番地を別の列に持たない。一覧の数え方と消し方を、ブロックと同じにする |
 | D-8 | `rev_id` は名前空間をまたぐ移動で引き継ぎ、`revisions` の一意は `(ns_id, rev_id)` で守る | バージョン履歴がファイルに付いていく（ADR-0022）。端末の Synced の `rev_id` を変えない |
 | D-9 | `ns_journal` に `on_behalf_of` を足す | 管理者のアクセスの書き込みを、ジャーナルと監査ログに載せる（ADR-0043） |
 | D-10 | `outbox` の表を決める。書き込みはテナントの文脈（`WITH CHECK (tenant_id = app.tenant_id)`）、読み出しは Relay の X4 | ADR-0005 の outbox の形が決まっていなかった |
@@ -644,7 +645,7 @@ erDiagram
 | D-23 | S2 のディレクトリのクラスタに、`oauth_*`・`webhook_deliveries`・`abuse_reports`・`plan_features`・`retention_policies`・`tenants` も置く | どれもアカウントかアプリで引き、テナントのクラスタに属さない |
 | D-24 | 封筒の暗号化の列は `*_ciphertext`。`shared_links.token_ciphertext` の鍵は `kms-secrets` | ADR-0044 の Webhook の秘密と同じ扱い |
 | D-25 | `blocks.block_id` は UUIDv7 で一意 | ログと照合でハッシュを出さない（observability の 2.1 節） |
-| D-26 | `ns_block_refs.ref_count` は、そのハッシュを一覧に持つリビジョンの数（1 つのリビジョンに同じハッシュが 2 回あっても 1） | 増減をリビジョンの作成と消去に 1 対 1 で結ぶ |
+| D-26 | `ns_block_refs.ref_count` は、そのハッシュを、中身か一覧のブロックとして使うリビジョンの数（1 つのリビジョンに同じハッシュが 2 回あっても 1。一覧のブロックは 2026-12-24 に足した） | 増減をリビジョンの作成と消去に 1 対 1 で結ぶ |
 | D-27 | `preview_entries`・`extracted_texts` の行は、S3 の 90 日のライフサイクルより前（89 日）に消す | 行があるのにオブジェクトがない状態を作らない |
 
 領域の文書の直し（この工程）：

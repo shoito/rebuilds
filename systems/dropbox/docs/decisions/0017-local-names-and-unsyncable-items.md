@@ -27,7 +27,10 @@ date: 2026-10-09
 1 を採用する。詳細は [file-system-integration.md](../architecture/file-system-integration.md) の 8 節。
 
 - 手元の名前を `local_name` にバイト列のまま持つ。比べるのは `name_key` だけ。
-- 同期しない項目の理由のコード：`invalid_char`・`reserved_name`・`trailing_space_dot`・`path_too_long`・`name_too_long`・`name_collision`・`invalid_encoding`・`symlink`・`ignored`・`special_file`。状態の表示に件数と項目を出す。サーバーの名前を変えない。
+- 同期しない項目の理由のコード：`invalid_char`・`reserved_name`・`trailing_space_dot`・`path_too_long`・`name_too_long`・`name_collision`・`invalid_encoding`・`symlink`・`ignored`・`special_file`・`leftover`。状態の表示に件数と項目を出す。サーバーの名前を変えない。
+
+> 2026-12-24 の注記：`leftover` を足した。サーバーで消えた・この端末から外したフォルダーに、同期しない項目だけが残ったときに使う（[ADR-0011](0011-selective-sync-and-access-loss.md)）。
+
 - 固定の無視の一覧：`.DS_Store`、`.localized`、`Thumbs.db`、`desktop.ini`、`ehthumbs.db`、`~$*`、`.~lock.*#`、`Icon\r`、同期のルート直下の `.<brand>.cache`。利用者が足す規則は MVP では持たない。
 - 実行の属性（POSIX の `x`）だけを同期する。拡張属性・Finder のタグ・ACL・所有者は同期しない。
 - シンボリックリンク・ジャンクションはたどらず、上げない。ハードリンクは独立のファイルとして同期する。

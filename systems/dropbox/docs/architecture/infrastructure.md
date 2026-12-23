@@ -40,7 +40,7 @@ ADR-0047。
 | public | `alb-app`、`alb-notify`、NAT ゲートウェイ | Internet Gateway |
 | private | `api`、`link`、`auth`、`notify`、`relay`、`worker-*`（下の 2 つを除く） | NAT → Network Firewall（宛先の許可リスト） |
 | egress | `webhook-sender` | 専用の NAT（Elastic IP を公開する）。VPC エンドポイントと isolated への経路を持たない |
-| sandbox | `preview-renderer`、`text-extractor`、`content-scanner` | **なし。** S3 のゲートウェイのエンドポイント（方針で `blocks`・`blocklists` の GET と `previews` の PUT だけ）と、インターフェースのエンドポイント（ECR、CloudWatch Logs、ジョブの SQS）だけ |
+| sandbox | `preview-renderer`、`text-extractor`、`content-scanner` | **なし。** S3 のゲートウェイのエンドポイント（方針で `blocks` の GET と `previews` の PUT だけ）と、インターフェースのエンドポイント（ECR、CloudWatch Logs、ジョブの SQS）だけ |
 | isolated | Aurora、ElastiCache（Valkey）、OpenSearch | なし |
 
 - VPC エンドポイント（private）：S3、SQS、SNS、KMS、Secrets Manager、AppConfig、CloudWatch Logs、X-Ray、ECR、STS、SES（API）、Firehose。
@@ -100,7 +100,7 @@ ADR-0047。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | `worker-restore-runner` | 復元と巻き戻しのバッチ | `app` | ジョブの残り |
 | `worker-mass-change-detector` | 一斉の変更の検知 | `app` | キューの年齢 |
 | `webhook-sender`（egress） | Webhook の送信 | なし | 同時の送信の数 |
-| `worker-export-builder` | フォルダーの ZIP と 1 つの URL のダウンロードの組み立て（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）。`blocks`・`blocklists` の読み出しと `exports` の書き込みだけ | なし | キューの年齢 |
+| `worker-export-builder` | フォルダーの ZIP と 1 つの URL のダウンロードの組み立て（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）。`blocks` の読み出しと `exports` の書き込みだけ | なし | キューの年齢 |
 | `worker-*`（その他） | `mailer`、`mobile-push`、`quota`、`activity-exporter`、`lifecycle`、`tenant-purge`、`slo-aggregator`、`dr-content-check` | 用途ごと | キューの年齢 |
 
 - `packages/committer` はサービスではなくライブラリで、`api` と `worker-restore-runner`・`lifecycle`・`tenant-purge` の中で動く（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
@@ -116,7 +116,7 @@ ADR-0047。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | 置き場所 | 中身 | 冗長 |
 | --- | --- | --- |
 | Aurora PostgreSQL 18 | ノード、リビジョン、`ns_journal`、ブロックの索引と参照、名前空間と共有、共有リンク、アカウントとチーム、outbox、監査（管理と安全） | 3 AZ、Global Database で大阪へ |
-| S3 `blocks`・`blocklists` | ブロックの中身、大きな一覧 | バージョニング、大阪へ CRR（Replication Time Control） |
+| S3 `blocks` | ブロックの中身、大きなファイルのブロックの一覧 | バージョニング、大阪へ CRR（Replication Time Control） |
 | S3 `incoming` | 送られたばかりのブロック | 東京・大阪のそれぞれに置く。写さない（2 日で消える） |
 | S3 `previews` | プレビューのキャッシュ | 写さない（作り直せる） |
 | S3 `exports` | 組み立てたダウンロード（1 日） | 写さない |
@@ -150,7 +150,7 @@ ADR-0048。
 | 対象 | 方法 | 保持 |
 | --- | --- | --- |
 | Aurora | 自動バックアップ（PITR）＋ AWS Backup の連続バックアップ。Vault Lock | 35 日 |
-| S3 `blocks`・`blocklists` | バージョニング（古いバージョンを 30 日）、大阪への CRR。別のバックアップは取らない（S3 の耐久性に任せ、論理の守りは GC の猶予と照合。[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)） | 30 日 |
+| S3 `blocks` | バージョニング（古いバージョンを 30 日）、大阪への CRR。別のバックアップは取らない（S3 の耐久性に任せ、論理の守りは GC の猶予と照合。[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)） | 30 日 |
 | S3 `audit` | Object Lock、大阪への CRR | 法務の L3・L6 |
 | `previews`、`incoming`、Valkey、SQS、OpenSearch | バックアップしない | 作り直せる・失ってよい |
 
@@ -178,7 +178,7 @@ sequenceDiagram
   WF->>TK: 入口を止める、ops.writes_enabled = false、ops.uploads_enabled = false
   WF->>OS: Aurora の計画外のフェイルオーバー（大阪を昇格）
   WF->>OS: epoch を上げる、dr_failover_at・lost_since を記録
-  WF->>OS: dr-content-check を始める（切り替えの前 60 分のリビジョン）
+  WF->>OS: dr-content-check を始める（切り替えの前 60 分のブロック）
   WF->>OS: サービスを広げる（api・auth・notify・link・relay）
   OS-->>WF: dr-content-check が終わった
   WF->>WF: CloudFront のオリジンを大阪へ、AppConfig の確認
@@ -200,16 +200,22 @@ sequenceDiagram
 
 メタデータ（RPO 1 分）と中身（CRR、目標 15 分）の遅れの差で、大阪のメタデータが、大阪にまだないブロックを指すことがある（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) の DR）。
 
-1. `dr-content-check` が、`dr_failover_at` の前 60 分に確定したリビジョン（RTC の目標 15 分の 4 倍）のブロックを、大阪の `blocks` で HeadObject して確かめる。60 分より前のブロックは届いているとみなし、照合（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) の毎週の突き合わせ）で後から確かめる。
-2. 欠けたブロックを `content_pending_blocks(tenant_id, hash, since)` に入れ、それを指すリビジョンを `content_state = pending` にする。
+1. `dr-content-check` が、`dr_failover_at` の前 60 分（RTC の目標 15 分の 4 倍）に置いたブロックを、大阪の `blocks` で HeadObject して確かめる。60 分より前のブロックは届いているとみなし、照合（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) の毎週の突き合わせ）で後から確かめる。確かめるのは、次の 3 つ。
+   - その間に確定したリビジョンのブロック。
+   - その間に `block-verifier` が確かめたブロック。`block_grants` の期限（確かめてから 7 日）で引く。確定する前に切り替わったアップロードの分も入る。
+   - テナントをまたぐ移動とコピーのバッチ（[ADR-0022](../decisions/0022-cross-namespace-batch-move-and-copy.md)）が写したブロック。途中のバッチと、その間に終わったバッチが対象。
+2. 欠けたブロックを `content_pending_blocks(tenant_id, hash, since)` に入れ、それを指すリビジョンを `content_state = pending` にする。大きなファイルの一覧のブロック（[block-storage.md](block-storage.md) の 4.4 節）が欠けていれば、その前に `upload_session_entries` から作り直す（どのアップロードかは、`block_grants` の `upload_id` で分かる。行は確定から 7 日残る）。一覧は最後に置くので、中身がすべて届いていても、一覧だけが欠けることがある。
 3. `pending` のリビジョンのダウンロードは 503 `content_pending`（`Retry-After`）を返す。Web と API は「復旧中」を示す。
 4. 端末は `epoch` の取り直しで木を読み直す。サーバーは `pending` のノードに印を付けて返す。手元のファイルの `content_sha256` がリビジョンと同じ端末は、アップロードのセッション（[block-storage.md](block-storage.md) の 4.4 節）にブロックの一覧を渡し、`need` と答えられたものを送る（`finish` は呼ばない）。待ちのブロックには `have` と答えない（同 4.1 節）。`block-verifier` が確かめて `live` にし、全部そろったリビジョンを `ready` に戻す。
-5. 東京が戻ったら、東京の `blocks` から残りを写す（CRR が終わるのを待つか、写しのジョブ）。
-6. 東京を失い、どの端末も持たない中身は失われる。そのリビジョンは `lost` にし、前のリビジョンを残したまま持ち主に知らせる。数を SEV1 の報告に入れる（NFR-005 の中身の RPO 15 分を超えたものを数える）。
+5. バッチが写したブロックは、`batch-runner` が元のテナントからもう一度写す（元のブロックは、移動の後も 7 日は残る）。途中のバッチは、待ちのブロックがなくなるまで、移動先に出さない。
+6. 東京が戻ったら、東京の `blocks` から残りを写す（CRR が終わるのを待つか、写しのジョブ）。
+7. 東京を失い、どの端末も持たない中身は失われる。そのリビジョンは `lost` にし、前のリビジョンを残したまま持ち主に知らせる。数を SEV1 の報告に入れる（NFR-005 の中身の RPO 15 分を超えたものを数える）。
 
 - 大阪の入口は、`dr-content-check` が終わってから開く。端末は木を一度だけ読み直すので、先に読んだ端末には印が届かない。
 
 > 2026-12-23 の注記：これまでは「アップロードの流れで送る」とだけ書いていた。待ちのブロックも索引では `live` なので、commit は `have` と答え、送る URL を返さなかった。持っている端末が送れず、同じ中身の新しい commit は、中身のないまま通った。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
+
+> 2026-12-24 の注記：これまで 1 で確かめていたのは、確定したリビジョンのブロックだけだった。次のファイルは、読めないのに `ready` のままだった。検証の直後に切り替わり、その後に確定したもの。一覧だけが届いていない、大きなもの。テナントをまたいで移したもの。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
 
 - 確かめの量：S1 の 1 時間の新しいデータは、送信の平均 450 MB/秒（[capacity.md](capacity.md) の 1 節）で約 1.6 TB、ブロックの平均を 4 MiB〜1 MiB として約 40 万〜160 万個。HeadObject を 1,000 並行（1 回 50ms と見て 1 秒 2 万）で、数十秒〜2 分（本システムの見込み。E13 の `dr-failover-drill` で測る）。
 
@@ -301,8 +307,8 @@ main へのマージ ─▶ ビルド ─▶ shared の ECR ─▶ dev ─▶ st
   - sandbox の S3 のゲートウェイのエンドポイントの方針が、決めたバケットと操作より広い
   - egress のサブネットから VPC エンドポイント・isolated への経路
   - クライアントへの署名の役割が `incoming` の PUT より広い（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）
-  - `worker-export-builder` のロールが `blocks`・`blocklists` の `GetObject` と `exports` の `PutObject` より広い、`exports` のライフサイクルが 1 日より長い（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）
-  - `blocks`・`blocklists` のバージョニングの停止、古いバージョンのライフサイクルが 30 日未満
+  - `worker-export-builder` のロールが `blocks` の `GetObject` と `exports` の `PutObject` より広い、`exports` のライフサイクルが 1 日より長い（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）
+  - `blocks` のバージョニングの停止、古いバージョンのライフサイクルが 30 日未満
   - 人のロールに `blocks` の `GetObject`・`kms-blocks` の復号（[security.md](security.md) の 9 節）
   - Aurora のパラメーターに `rds.global_db_rpo` を置く（他の題材と同じ）
 

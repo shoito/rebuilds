@@ -207,7 +207,7 @@ stateDiagram-v2
 
 1. **受け付け**：API が `can()` で、元の名前空間の書き込みと、移動先の名前空間の書き込みを確かめる。移動先の親と名前を確かめる（ここでは予約しない）。`ns_batches` に行を作り、元の名前空間の `locked_subtrees` に根の `node_id` を入れる（元の名前空間の commit で書く）。以後、元の部分木への commit は `subtree_locked` になる。
 2. **写す**：元の部分木を `node_id` の順に 2,000 ノードずつ読み、移動先の名前空間の隠した入れ物（`hidden_batch_id` を持つフォルダーの行。木に出ない）の下に、同じ `node_id` で行を書く。保持の期間の中のリビジョンも写し、移動先の `ns_block_refs` を足す。1 回のトランザクションで移動先の名前空間の行のロックを取り、`batch_id` つきのジャーナルの行を書く（ジャーナルを通らない書き込みを作らない。利用者には返さない）。
-3. **ブロック**：元と移動先のテナントが違えば、ブロックを移動先のテナントへ写す（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の X1、[block-storage.md](block-storage.md)）。すべてが `live` になるまで待つ。
+3. **ブロック**：元と移動先のテナントが違えば、ブロックを移動先のテナントへ写す（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の X1、[block-storage.md](block-storage.md)）。大きなファイルの一覧のブロック（同 4.4 節）も写す。すべてが `live` になるまで待つ。大阪への切り替えの後は、「中身の待ち」のブロックを写し直し、待ちがなくなるまで出さない（[infrastructure.md](infrastructure.md) の 6.4 節）。
 4. **出す**（1 トランザクション。2 つの名前空間の行を `ns_id` の順にロックする）：
    - 移動先：根を隠した入れ物から行き先の親へ移す。名前がふさがっていれば ` 2`・` 3` を足す。ジャーナルに `upsert`（`subtree_listing`、`moved_from_ns`）を 1 行。
    - 元：根を `delete`（`deleted_reason = moved`、`moved_to_ns`、`moved_to_seq`）。ジャーナルに 1 行。`locked_subtrees` から外す。
@@ -372,7 +372,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `namespaces` | `tenant_id`、`ns_id`、`kind`、`root_node_id`、`ns_seq`、`floor_seq`（`epoch` は名前空間に持たず、全体の 1 つの値を `platform_state` に持つ。[infrastructure.md](infrastructure.md) の 13 節） | 主キー `(tenant_id, ns_id)` | 4、8 |
 | `nodes` | [ADR-0008](../decisions/0008-node-identity-and-names.md) の列に、`kind`（`file`・`folder`・`mount`）、`mount_ns_id`（`kind='mount'` のとき載せる名前空間。[ADR-0024](../decisions/0024-shared-folder-mounts-and-grants.md)）、`deleted_reason`、`hidden_batch_id`、`exec_bit`、`size`・`content_sha256`（今のリビジョンの写し）、`created_at`。`is_folder` は `kind` から求める | 主キー `(tenant_id, ns_id, node_id)`。一意 `(ns_id, parent_id, name_key) WHERE deleted_at IS NULL`。索引 `(ns_id, node_id) WHERE deleted_at IS NULL AND hidden_batch_id IS NULL` | 4.3、7 |
-| `revisions` | `rev_id`（UUIDv7）、`node_id`、`size`、`content_sha256`、`blocklist_hash`、`chunker_version`、`blocklist`（1,024 ブロックまで）か S3 の番地、`exec_bit`、`client_modified_at`、`actor_id`、`device_id`、`created_seq`、`created_at`、`superseded_at`、`restored_from_rev_id` | 主キー `(tenant_id, ns_id, rev_id)`。索引 `(ns_id, node_id, created_seq)` | 4 |
+| `revisions` | `rev_id`（UUIDv7）、`node_id`、`size`、`content_sha256`、`blocklist_hash`、`chunker_version`、`blocklist`（1,024 ブロックを超えたら、一覧のブロックの番地）、`exec_bit`、`client_modified_at`、`actor_id`、`device_id`、`created_seq`、`created_at`、`superseded_at`、`restored_from_rev_id` | 主キー `(tenant_id, ns_id, rev_id)`。索引 `(ns_id, node_id, created_seq)` | 4 |
 | `ns_journal` | [ADR-0005](../decisions/0005-namespace-journal-and-cursors.md) の列に、5.1 節の列。`op` に `purge` | 主キー `(tenant_id, ns_id, seq)`。日の分割 | 5 |
 | `ns_batches` | `batch_id`、`kind`（`cross_ns_move`・`cross_ns_copy`）、`src_ns`、`dst_ns`、`root_node_id`、`dst_parent_id`、`name`、`snapshot_seq`、`state`、`progress_node_id`、`hidden_root_id`、`created_by`、`deadline_at` | 主キー `(tenant_id, batch_id)`。RLS は両方の名前空間 | 6 |
 | `locked_subtrees` | `ns_id`、`root_node_id`、`batch_id` | 主キー `(tenant_id, ns_id, root_node_id)` | 6.2 |

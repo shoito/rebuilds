@@ -15,9 +15,8 @@ ER 図は持たない（表ではないため）。表との結び付きは各�
 | バケット（東京） | キー | 中身 | 鍵 | 保持・複製 | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
 | `<brand>-incoming-apne1` | `u/<upload_id>/<n>` | 送られたばかりのブロック（`upload_id` は 128 ビットの乱数）。クライアントが書けるのはここだけ | `kms-blocks` | 2 日で消す。写さない（大阪は大阪の `incoming`） | [ADR-0007](../../decisions/0007-block-storage-layout-on-s3.md) |
-| `<brand>-blocks-apne1` | `b/<sc>/<h4>/<tenant_id>/<hash>` | 確かめたブロック（`hash` は 64 文字の 16 進） | `kms-blocks` | バージョニング（古いバージョンは 30 日）。`l` は Intelligent-Tiering。大阪へ CRR（RTC） | 同上 |
+| `<brand>-blocks-apne1` | `b/<sc>/<h4>/<tenant_id>/<hash>` | 確かめたブロック（`hash` は 64 文字の 16 進）。1,024 ブロックを超えるファイルの一覧も、ブロックにして入れる（[block-storage.md](../block-storage.md) の 4.4 節） | `kms-blocks` | バージョニング（古いバージョンは 30 日）。`l` は Intelligent-Tiering。大阪へ CRR（RTC） | 同上 |
 | `<brand>-blocks-apne1` | `pk/<h4>/<tenant_id>/<pack_id>` | S2：小さなブロックのパック（64 MiB まで、不変） | `kms-blocks` | 同上 | [ADR-0020](../../decisions/0020-small-block-packing-for-s2.md) |
-| `<brand>-blocklists-apne1` | `bl/<h4>/<tenant_id>/<blocklist_hash>` | 1,024 を超えるブロックの一覧（36 バイトの組の並び。`revisions.blocklist` と同じ形） | `kms-blocks` | `blocks` と同じ（Standard） | [ADR-0002](../../decisions/0002-chunking-and-block-addressing.md)、[ADR-0007](../../decisions/0007-block-storage-layout-on-s3.md) |
 | `<brand>-previews-apne1` | `p/<tenant_id>/<rev_id>/<kind>.r<renderer_version>.webp` | プレビュー・サムネイル（WebP） | `kms-previews` | 90 日。写さない（作り直せる） | [ADR-0033](../../decisions/0033-preview-cache-and-delivery.md) |
 | 同上 | `p/<tenant_id>/<rev_id>/text.e<extractor_version>.txt` | 抽出したテキスト（UTF-8、先頭 1 MiB の文字まで） | `kms-previews` | 90 日 | [previews-and-thumbnails.md](../previews-and-thumbnails.md) の 12 節 |
 | `<brand>-exports-apne1` | `x/<tenant_id>/<export_id>/manifest` | 組み立ての目録（リビジョン、ブロックの番地、ZIP の中の相対の名前）。JSON | `kms-blocks` | 1 日。写さない | [ADR-0054](../../decisions/0054-server-assembled-downloads.md) |

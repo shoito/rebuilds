@@ -25,7 +25,10 @@ date: 2026-10-09
 1 を採用する。
 
 - **転送中**：エッジは TLS 1.2 以上（1.3 を優先）。S3 への直接の送受信は `aws:SecureTransport` を必須にする。Aurora・Valkey・OpenSearch・サービスの間も TLS。
-- **保存時の鍵**：`kms-blocks`（`incoming`・`blocks`・`blocklists`）、`kms-previews`、`kms-audit`、`kms-aurora`、`kms-search`、`kms-cache`、`kms-secrets`、`kms-logs` を、東京と大阪でそれぞれ作る。マルチリージョンの鍵は使わない。写しは写し先のリージョンの鍵で暗号化する。
+- **保存時の鍵**：`kms-blocks`（`incoming`・`blocks`）、`kms-previews`、`kms-audit`、`kms-aurora`、`kms-search`、`kms-cache`、`kms-secrets`、`kms-logs` を、東京と大阪でそれぞれ作る。マルチリージョンの鍵は使わない。写しは写し先のリージョンの鍵で暗号化する。
+
+> 2026-12-24 の注記：バケット `blocklists` をやめたので、除いた。一覧は `blocks` に置く（[ADR-0002](0002-chunking-and-block-addressing.md)）。
+
 - **鍵の方針**：`kms:Decrypt` を決めたサービスのロールだけに許す。人のロールは break-glass を除いて復号できない。鍵の削除の予約・無効化は SCP で break-glass に限る。1 年で自動で回す。
 - **テナントごとの鍵を持たない。** 解約・削除の消去は、行とオブジェクトを消すことで行う（[ADR-0045](0045-audit-log-and-data-lifecycle.md)）。
 - **アプリの秘密**：Secrets Manager（大阪へレプリカ）に置く。カーソルの HMAC の鍵は鍵の ID をカーソルに入れ、1 年ごとに新しい鍵で署名し、古い鍵での確かめを 100 日残す。CloudFront の署名つき URL の鍵は 90 日ごとに、2 つを並べて回す。Webhook の秘密は Aurora に封筒の暗号化（`kms-secrets`）で置く。トークン類は DB に SHA-256 だけを持つ。

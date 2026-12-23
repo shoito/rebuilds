@@ -99,7 +99,7 @@ flowchart LR
 
 プレビュー・サムネイル・本文の抽出・中身の検査は、第三者の汎用の部品（画像の変換、PDF の描画、Office の文書の変換、動画の最初の画面）で利用者のファイルを開く。部品の脆弱性を突かれる前提で、次の要件を置く。部品と上限の値は [previews-and-thumbnails.md](previews-and-thumbnails.md) で決める。
 
-- **ネットワークを持たない**：sandbox のサブネットは、インターネットと他のサブネットへの経路を持たない。置くのは、S3 のゲートウェイのエンドポイント（方針で `blocks`・`blocklists` の GET と `previews` の PUT に限る）と、ECR・CloudWatch Logs・ジョブの SQS のインターフェースのエンドポイントだけ（[infrastructure.md](infrastructure.md) の 2.1 節）。
+- **ネットワークを持たない**：sandbox のサブネットは、インターネットと他のサブネットへの経路を持たない。置くのは、S3 のゲートウェイのエンドポイント（方針で `blocks` の GET と `previews` の PUT に限る）と、ECR・CloudWatch Logs・ジョブの SQS のインターフェースのエンドポイントだけ（[infrastructure.md](infrastructure.md) の 2.1 節）。
 - **権限を持たない**：タスクのロールは、イメージの取得、ログの出力、自分のジョブのキューの受信・削除・見えない時間の変更と、結果のキュー `sandbox-results` への送信だけ。S3・DB・KMS の権限を持たない。入力と出力は、オーケストレーター（private の Worker `worker-preview-orchestrator`）がジョブごとに作る、期限 10 分の署名つき URL だけで行う（[ADR-0032](../decisions/0032-sandboxed-preview-pipeline.md)）。
 - **上限**：1 つの変換を新しいプロセスで行い、CPU の時間、メモリー、出力の大きさ、展開の比率に上限を付ける。プロセスは root でなく、ルートのファイルシステムを読み取り専用にし、一時の領域は変換ごとに消す。タスクは 50 回の変換か 10 分で入れ替える（新しいタスクが受け始めてから古いタスクを止め、サムネイルの速さを保つ）。
 - **出力を信用しない**：出力は WebP の画像と検査した UTF-8 のテキストだけにする。sandbox の中の監督が、変換の出力をメモリー安全な復号器で読み直して作り直してから置く。オーケストレーターは中身を開かず、大きさ・種類・SHA-256 が結果と合うことだけを確かめてからキャッシュの行を `ready` にする（信頼しないバイトを private のサブネットで開かない）。
@@ -167,7 +167,7 @@ ADR-0044。
 
 | 対象 | 鍵 | 注記 |
 | --- | --- | --- |
-| S3 `incoming`・`blocks`・`blocklists`・`exports` | `kms-blocks`（リージョンごと） | SSE-KMS とバケットキー（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0054](../decisions/0054-server-assembled-downloads.md)） |
+| S3 `incoming`・`blocks`・`exports` | `kms-blocks`（リージョンごと） | SSE-KMS とバケットキー（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0054](../decisions/0054-server-assembled-downloads.md)） |
 | S3 `previews` | `kms-previews` | 作り直せる |
 | S3 `audit`、活動の事象 | `kms-audit` | Object Lock |
 | Aurora | `kms-aurora` | 大阪の二次は大阪の鍵 |
@@ -281,7 +281,7 @@ flowchart LR
 ## 9. 社内の運用者のアクセス
 
 - 本番のデータへの常時のアクセスを持たない。IAM Identity Center の JIT（1 時間、承認つき）で、調査のロールを使う。
-- **人のロールは利用者の中身を読めない。** `blocks`・`blocklists`・`previews` のバケットの方針で、人のロールの `GetObject` を拒む。`kms-blocks` の鍵の方針で、人のロールの復号を拒む。Aurora の調査のロールは、名前の列（`nodes.name`）を読めないビューだけを使う。
+- **人のロールは利用者の中身を読めない。** `blocks`・`previews` のバケットの方針で、人のロールの `GetObject` を拒む。`kms-blocks` の鍵の方針で、人のロールの復号を拒む。Aurora の調査のロールは、名前の列（`nodes.name`）を読めないビューだけを使う。
 - break-glass（障害の復旧で中身に触れる必要があるとき）は、2 人の承認、時間の上限、プラットフォームの事象への記録で行う。
 - サポートは、利用者の中身を見ない。見る必要があるときは、利用者が自分で共有リンクをサポートに渡す。
 

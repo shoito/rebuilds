@@ -28,7 +28,10 @@ date: 2026-10-09
 - **入口**：`files/export`（API）と、共有リンクのフォルダーのダウンロード（Link）。どちらも `can()` で読めるノードだけを対象にし、共有リンクはダウンロードの禁止・`scan_state`・帯域の上限（[ADR-0028](0028-shared-link-abuse-controls.md)）を確かめる。1 ブロックのファイルは組み立てず、ブロックの URL をそのまま返す。
 - **目録**：API・Link が、確かめた後の対象（リビジョン、ブロックの番地、ZIP の中の相対の名前）を目録にして `exports` の `x/<tenant_id>/<export_id>/manifest` に置き、SQS の `export-jobs` には `export_id` だけを入れる。名前をキューとログに出さない。
 - **組み立て**：`export-builder`（private のサブネットの Worker）が、ブロックを S3 から読み、ZIP（無圧縮の格納、ZIP64）か 1 つのファイルとして、S3 のマルチパートのアップロード（64 MiB の部品）で `x/<tenant_id>/<export_id>/data` に書く。中身を解釈しない（変換・展開をしない）。各ブロックの SHA-256 を確かめ、合わなければ失敗にする。
-- **権限**：`export-builder` のロールは `blocks`・`blocklists` の `GetObject`、`exports` の `PutObject`、`kms-blocks` の復号と暗号化だけ。DB には書かず、結果は `export-results` のキューで API へ返す。
+- **権限**：`export-builder` のロールは `blocks` の `GetObject`、`exports` の `PutObject`、`kms-blocks` の復号と暗号化だけ。DB には書かず、結果は `export-results` のキューで API へ返す。
+
+> 2026-12-24 の注記：バケット `blocklists` をやめたので、除いた。一覧は `blocks` に置く（[ADR-0002](0002-chunking-and-block-addressing.md)）。
+
 - **配信**：できたら、API・Link が `content.<brand>usercontent.<domain>/x/...` の CloudFront の署名つき URL（1 時間、共有リンクは 15 分、`Content-Disposition: attachment`）を返す。要求ごとに作り、他の要求と使い回さない。`exports` は 1 日で消し、大阪へ写さない。
 - **上限**：1 回 10,000 ファイル・合計 20 GiB（本システムの値）。超えたら 400 `export_too_large` で、デスクトップのクライアントか SDK を案内する。1 アカウントの同時の組み立ては 3 つ。
 - **監査**：ダウンロードとして活動の事象に残す（[ADR-0045](0045-audit-log-and-data-lifecycle.md)）。
