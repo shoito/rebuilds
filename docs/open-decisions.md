@@ -107,6 +107,66 @@
 | bitwarden | [ADR-0011](../systems/bitwarden/docs/decisions/0011-breached-password-check.md) | 漏えいの照合は、端末からハッシュの先頭だけを直接に問い合わせる | 2026-12-23 |
 | bitwarden | [ADR-0012](../systems/bitwarden/docs/decisions/0012-organization-admin-and-audit.md) | 組織の監査は中身を持たず、サーバーが見た事実と端末の申告を分ける | 2026-12-23 |
 | bitwarden | [ADR-0013](../systems/bitwarden/docs/decisions/0013-agent-boundaries.md) | 作るエージェントは暗号・回復・署名を決めず、使うエージェントには鍵を渡さない | 2026-12-23 |
+| bitwarden | [ADR-0014](../systems/bitwarden/docs/decisions/0014-derivation-labels-and-context-encoding.md) | 導出のラベルと文脈の符号化 | 2026-12-23 |
+| bitwarden | [ADR-0015](../systems/bitwarden/docs/decisions/0015-single-seal-function-with-key-mark.md) | 共通鍵の封の形と、鍵の印の導き方 | 2026-12-23 |
+| bitwarden | [ADR-0016](../systems/bitwarden/docs/decisions/0016-hpke-envelope-and-sender-authentication.md) | 公開鍵の包みの形と、送り手の確かめ方 | 2026-12-23 |
+| bitwarden | [ADR-0017](../systems/bitwarden/docs/decisions/0017-account-rekey-replaces-identity.md) | アカウントの鍵の入れ替えの範囲 | 2026-12-23 |
+| bitwarden | [ADR-0019](../systems/bitwarden/docs/decisions/0019-opaque-identifiers-and-keyservice-limits.md) | OPAQUE の識別子と、login-keyservice の中の試行の上限 | 2026-12-23 |
+| bitwarden | [ADR-0020](../systems/bitwarden/docs/decisions/0020-passkey-unlock-with-prf.md) | パスキーの PRF を使う解錠 | 2026-12-23 |
+| bitwarden | [ADR-0021](../systems/bitwarden/docs/decisions/0021-device-approval-with-qr-and-psk.md) | 新しい端末の承認での鍵の渡し方 | 2026-12-23 |
+| bitwarden | [ADR-0022](../systems/bitwarden/docs/decisions/0022-device-sessions-and-step-up.md) | 端末のセッションと、認証のやり直し | 2026-12-23 |
+| bitwarden | [ADR-0024](../systems/bitwarden/docs/decisions/0024-manifest-header-chain-and-buckets.md) | 目録を見出し・組の表・組の 3 段に分け、見出しの鎖を 180 日残す | 2026-12-23 |
+| bitwarden | [ADR-0025](../systems/bitwarden/docs/decisions/0025-local-store-and-locked-sync.md) | 未送信の変更は暗号化して先に手元へ保存し、施錠中は確かめずに取り置く | 2026-12-23 |
+| bitwarden | [ADR-0026](../systems/bitwarden/docs/decisions/0026-resend-after-restore-epoch.md) | 復旧の後は、手元の見出しの鎖をそのまま継ぎ足して戻す | 2026-12-23 |
+| bitwarden | [ADR-0027](../systems/bitwarden/docs/decisions/0027-history-trash-and-long-offline.md) | 履歴・ゴミ箱は中身の中に持ち、競合の負けた値は利用者が見るまで残す | 2026-12-23 |
+| bitwarden | [ADR-0029](../systems/bitwarden/docs/decisions/0029-signed-roster-chain.md) | 名簿は全体を毎回書き、変更できる役割が署名した鎖にする | 2026-12-23 |
+| bitwarden | [ADR-0030](../systems/bitwarden/docs/decisions/0030-collection-access-list-and-groups.md) | コレクションの権限の表に署名し、グループは端末が人へ展開する | 2026-12-23 |
+| bitwarden | [ADR-0031](../systems/bitwarden/docs/decisions/0031-invitation-and-fingerprint-entry.md) | 指紋は「一致した」を押させず、聞いた数字を入れさせる | 2026-12-23 |
+| bitwarden | [ADR-0032](../systems/bitwarden/docs/decisions/0032-member-removal-and-staged-rekey.md) | 脱退は名簿で締め、鍵の世代は下書きを作って 1 回で切り替える | 2026-12-23 |
+| bitwarden | [ADR-0034](../systems/bitwarden/docs/decisions/0034-recovery-code-encoding-and-derivation.md) | 回復コードの形と導出 | 2026-12-23 |
+| bitwarden | [ADR-0035](../systems/bitwarden/docs/decisions/0035-recovery-waits-and-sealed-vault.md) | 回復の待ちと、作り直しの前の保管庫の扱い | 2026-12-23 |
+| bitwarden | [ADR-0036](../systems/bitwarden/docs/decisions/0036-organization-recovery-flow-and-key.md) | 組織の回復の流れと、回復の鍵の入れ替え | 2026-12-23 |
+| bitwarden | [ADR-0038](../systems/bitwarden/docs/decisions/0038-fill-channel-bound-to-document.md) | 入力の値は、文書に結んだ通り道で渡す | 2026-12-23 |
+| bitwarden | [ADR-0039](../systems/bitwarden/docs/decisions/0039-field-detection-rules.md) | 入力欄は、端末の中の一般の規則と、組み込みの補助の辞書で見つける | 2026-12-23 |
+| bitwarden | [ADR-0040](../systems/bitwarden/docs/decisions/0040-save-prompt-and-draft-first.md) | 保存の提案は拡張の画面で行い、生成した値は入力の前に下書きにする | 2026-12-23 |
+| bitwarden | [ADR-0041](../systems/bitwarden/docs/decisions/0041-equivalent-domains-by-owner.md) | 同等のドメインは、利用者か組織の管理者が登録した組だけを使う | 2026-12-23 |
+| bitwarden | [ADR-0042](../systems/bitwarden/docs/decisions/0042-extension-passkey-interception.md) | 拡張のパスキーは、ページの呼び出しを中継して受け、範囲の外はブラウザに返す | 2026-12-23 |
+| bitwarden | [ADR-0043](../systems/bitwarden/docs/decisions/0043-rp-id-and-client-data-responsibility.md) | RP ID を確かめる者と clientData を作る者を、口ごとに決める | 2026-12-23 |
+| bitwarden | [ADR-0044](../systems/bitwarden/docs/decisions/0044-passkey-registration-durability.md) | パスキーは保存してから返し、バックアップの印はサーバーが受けた時に立てる | 2026-12-23 |
+| bitwarden | [ADR-0046](../systems/bitwarden/docs/decisions/0046-extension-key-holding-context.md) | 拡張の鍵は、Chrome では offscreen の文書、ほかでは背後のページが持つ | 2026-12-23 |
+| bitwarden | [ADR-0047](../systems/bitwarden/docs/decisions/0047-extension-permissions-and-isolation.md) | 拡張は https のページに小さな部品だけを常駐させ、ページ側の部品を信用しない | 2026-12-23 |
+| bitwarden | [ADR-0048](../systems/bitwarden/docs/decisions/0048-web-client-containment.md) | Web のクライアントは未送信の変更だけを手元に置き、専用の Worker と CSP で囲む | 2026-12-23 |
+| bitwarden | [ADR-0049](../systems/bitwarden/docs/decisions/0049-generator-and-totp.md) | 生成は vault-core の一様な乱数で行い、TOTP の種は項目の中に置く | 2026-12-23 |
+| bitwarden | [ADR-0051](../systems/bitwarden/docs/decisions/0051-mobile-local-store-and-fill-index.md) | スマートフォンの手元の DB は暗号文のまま持ち、入力用の索引を暗号化して添える | 2026-12-23 |
+| bitwarden | [ADR-0052](../systems/bitwarden/docs/decisions/0052-autofill-extension-unlock-by-os-key.md) | 自動入力の拡張は OS の鍵の保管で解錠し、拡張の中で Argon2id を動かさない | 2026-12-23 |
+| bitwarden | [ADR-0053](../systems/bitwarden/docs/decisions/0053-android-fill-entry-points.md) | Android は自動入力サービスと Credential Manager を使い、ユーザー補助を使わない | 2026-12-23 |
+| bitwarden | [ADR-0055](../systems/bitwarden/docs/decisions/0055-dual-build-comparison-and-signing-gate.md) | 2 か所のビルドを署名の前で比べ、一致したものだけを署名する | 2026-12-23 |
+| bitwarden | [ADR-0056](../systems/bitwarden/docs/decisions/0056-public-release-log.md) | リリースの公開の記録を自分で持ち、第三者の追記の記録に固定する | 2026-12-23 |
+| bitwarden | [ADR-0057](../systems/bitwarden/docs/decisions/0057-rollout-stages-per-store.md) | 段階の公開をストアごとの仕組みに写し、Web は同時に 2 つまでにする | 2026-12-23 |
+| bitwarden | [ADR-0058](../systems/bitwarden/docs/decisions/0058-minimum-and-blocked-client-versions.md) | 古いクライアントは読み出しだけにし、悪いバージョンは全部拒む | 2026-12-23 |
+| bitwarden | [ADR-0059](../systems/bitwarden/docs/decisions/0059-import-by-preview-and-rerun.md) | 取り込みは端末で解き、確認の後に入れ、やり直しで増えない | 2026-12-23 |
+| bitwarden | [ADR-0060](../systems/bitwarden/docs/decisions/0060-portable-encrypted-export.md) | 暗号化した書き出しは、本サービスがなくても開ける形にする | 2026-12-23 |
+| bitwarden | [ADR-0061](../systems/bitwarden/docs/decisions/0061-health-results-in-system-items.md) | 健康の検査の結果は、まとめた項目に置き、元の項目を書き換えない | 2026-12-23 |
+| bitwarden | [ADR-0063](../systems/bitwarden/docs/decisions/0063-signed-policies-that-only-tighten.md) | 組織の方針は所有者が署名し、守りを強める向きにだけ効かせる | 2026-12-23 |
+| bitwarden | [ADR-0064](../systems/bitwarden/docs/decisions/0064-audit-event-shape-and-delivery-ranges.md) | 監査は種類の欄を必ず持ち、「渡した」は範囲で 1 行にまとめる | 2026-12-23 |
+| bitwarden | [ADR-0065](../systems/bitwarden/docs/decisions/0065-support-console-without-takeover-actions.md) | サポートの画面から、乗っ取りに使える操作を外す | 2026-12-23 |
+| bitwarden | [ADR-0067](../systems/bitwarden/docs/decisions/0067-plans-entitlements-and-seats.md) | プランは組織の機能だけを分け、席は参加した人の期間の最大で数える | 2026-12-23 |
+| bitwarden | [ADR-0068](../systems/bitwarden/docs/decisions/0068-payment-provider-and-sales-channels.md) | 請求は決済の代行に任せ、S1 は組織の契約を Web だけで売る | 2026-12-23 |
+| bitwarden | [ADR-0069](../systems/bitwarden/docs/decisions/0069-behaviour-after-payment-stops.md) | 支払いが止まっても、閲覧・更新・書き出し・守りの操作は続けられる | 2026-12-23 |
+| bitwarden | [ADR-0070](../systems/bitwarden/docs/decisions/0070-legal-config-catalog.md) | 法務の結論は `legal.*` のカタログで持ち、未設定なら送らない・売らない側にする | 2026-12-23 |
+| bitwarden | [ADR-0071](../systems/bitwarden/docs/decisions/0071-authority-requests-and-preservation.md) | 開示の求めは案件で受け、持っているものの範囲だけを 2 人で取り出す | 2026-12-23 |
+| bitwarden | [ADR-0072](../systems/bitwarden/docs/decisions/0072-external-destination-register.md) | 外部へ送る情報を 1 つの台帳で持ち、画面と通信の検査に同じものを使う | 2026-12-23 |
+| bitwarden | [ADR-0074](../systems/bitwarden/docs/decisions/0074-key-inventory-and-rotation.md) | 運用の鍵を 1 つの台帳で持ち、鍵ごとに失った時と漏れた時を決める | 2026-12-23 |
+| bitwarden | [ADR-0075](../systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md) | 運用者は常設の権限を持たず、DB と種に同じ人が届かないようにする | 2026-12-23 |
+| bitwarden | [ADR-0076](../systems/bitwarden/docs/decisions/0076-vulnerability-intake-and-disclosure.md) | 脆弱性の報告を公開の窓口で受け、直した後に守れなかったことも公表する | 2026-12-23 |
+| bitwarden | [ADR-0078](../systems/bitwarden/docs/decisions/0078-accounts-network-and-separation-of-duties.md) | AWS のアカウント、ドメイン、API の入口の分け方 | 2026-12-23 |
+| bitwarden | [ADR-0079](../systems/bitwarden/docs/decisions/0079-osaka-warm-standby-and-reopen-order.md) | 大阪への切り替えの形と、書き込みを開けるまでの順序 | 2026-12-23 |
+| bitwarden | [ADR-0080](../systems/bitwarden/docs/decisions/0080-short-backup-retention.md) | DB のバックアップの保持の長さと、置き場所 | 2026-12-23 |
+| bitwarden | [ADR-0082](../systems/bitwarden/docs/decisions/0082-content-free-server-telemetry.md) | サーバーの記録に載せる項目と、利用者の印 | 2026-12-23 |
+| bitwarden | [ADR-0083](../systems/bitwarden/docs/decisions/0083-client-telemetry-counts-to-watch.md) | 端末の計測の中身と、受け取る場所 | 2026-12-23 |
+| bitwarden | [ADR-0084](../systems/bitwarden/docs/decisions/0084-watch-canaries-and-lying-proxy.md) | 外からの見張りの作りと、守りが動いていることの確かめ方 | 2026-12-23 |
+| bitwarden | [ADR-0085](../systems/bitwarden/docs/decisions/0085-resync-spreading-and-admission.md) | 取り直しの殺到の散らし方と、受け入れの枠 | 2026-12-23 |
+| bitwarden | [ADR-0086](../systems/bitwarden/docs/decisions/0086-shedding-order-and-login-lanes.md) | 過負荷の時に断る順と、ログインの枠 | 2026-12-23 |
 | browser-run | [ADR-0001](../systems/browser-run/docs/decisions/0001-platform-and-stack.md) | 制御の面は共通の AWS 基盤、ブラウザは東京のベアメタルに置く | 2026-12-23 |
 | browser-run | [ADR-0002](../systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md) | 1 セッションに 1 つの microVM を当て、ブラウザは破られる前提で守る | 2026-12-23 |
 | browser-run | [ADR-0003](../systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md) | VM は 1 回で捨て、温めた未使用の VM の数で待ち時間を抑える | 2026-12-23 |
