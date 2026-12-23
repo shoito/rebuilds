@@ -37,7 +37,7 @@
 | Valkey `rt` | 常時の接続の Stream・`seq`・登録表・Pub/Sub | 正本ではない（API の読み直しが正本） | stores の 4.1 節 |
 | Valkey `cache` | レート制限、需給の集計、見積もりのキャッシュ、受け入れの上限の数、特徴量（S2） | 正本ではない | stores の 4.2 節 |
 | SNS・SQS | outbox の事象の配信、プッシュの要求、安全の通報の受信 | 正本ではない（outbox から作り直せる） | stores の 5 節 |
-| AppConfig | フラグ（release・ops・legal）、配車の設定、`client_policy`、`nav_handoff_targets`、`region_gen`、`ops.region.writable`、容量、`ops_policies` | 設定の正本 | stores の 8 節 |
+| AppConfig | フラグ（release・ops・legal）、配車の設定、`client_policy`、`nav_handoff_targets`、`region_gen`、`ops.region.writable`、`restore_until`、容量、`ops_policies` | 設定の正本 | stores の 8 節 |
 | 開発リポジトリ | `proto/`（契約）、`vectors/trip-app/`・`vectors/eligibility/`、`features/`（S2） | 定義の正本 | stores の 9 節 |
 | 端末（SQLite、Keychain・Keystore） | journal、送り直しの位置、最新の乗車の要約、トークン、最後に得た住所 | 正本ではない（復元の材料） | stores の 9 節 |
 
@@ -341,6 +341,7 @@ erDiagram
         uuid id PK
         text state
         bigint version
+        bigint region_gen
         rider_pin pickup_pin
         uuid operator_id FK
     }

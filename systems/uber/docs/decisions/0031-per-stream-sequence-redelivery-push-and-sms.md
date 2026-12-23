@@ -40,7 +40,8 @@ SMS：
 1、a、i を採用する。
 
 - 受け手（`rider:{id}`・`driver:{id}`）ごとに `seq` を振り、Valkey の Stream に 500 件・30 分残す。Valkey を失ったら `stream_epoch` を替え、アプリは API で全体を読み直す。
-- アプリは保存の後に累積の `Ack(seq)` を返す。`rt-gateway` は 2 秒で確認がなければ 1 回送り直す。アプリは重複を `seq` で捨て、飛びを API で取り直す。乗車の状態は `trip_version` の大きいものだけを採る。
+- アプリは保存の後に累積の `Ack(seq)` を返す。`rt-gateway` は 2 秒で確認がなければ 1 回送り直す。アプリは重複を `seq` で捨て、飛びを API で取り直す。乗車の状態は `(region_gen, trip_version)` の大きいものだけを採る。
+  > 2026-12-24 の注記：当初は `trip_version` だけを比べていた。その理由と直し方は [ADR-0022](0022-trip-outbox-and-offline-continuation.md) の注記に書いた。
 - 優先度（HIGH・NORMAL・LOW）と TTL、置き換えの鍵（`dedupe_key`）を事象の型ごとの表で決める。オファーの TTL はオファーの期限。
 - オファーの `OfferDelivered` は、表示の後に送る。作成から記録まで p95 1.5 秒・p99 4 秒を目標にする。
 - 接続がないか、1.5 秒で確認がない HIGH の事象は、APNs（`alert`、優先度 10、`time-sensitive`、期限と `collapse-id` つき）と FCM（高い優先度、`ttl`）で、必ず利用者に見える通知として送る。

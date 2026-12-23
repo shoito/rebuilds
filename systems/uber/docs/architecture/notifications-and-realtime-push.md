@@ -160,7 +160,7 @@ message Envelope {
 - アプリは、`Envelope` を reducer に渡して保存した後、`Ack(seq)` を返す。確認は累積（`seq` 以下をすべて受け取った）。
 - `rt-gateway` は、接続ごとに未確認の窓（最大 64 件）を持ち、2 秒で確認がなければ同じ接続で 1 回送り直す。再接続では、`resume_after_seq` の次から Stream を読み直して送る。
 - アプリは、`seq` が今までの最大以下なら捨てる（重複）。`seq` が飛んだら（`最大 + 1` でない）、`Ready` の後に `GET /v1/me/stream?after_seq=N` で取り直す。Stream に残っていなければ、API で全体を読み直す。
-- **事象のバージョン**：`TripStateChanged` は `trip_version` を持つ。`seq` の順と `trip_version` の順が入れ替わることがある（outbox の配信は順序を保証しない）。アプリは `trip_version` の大きいものだけを採る（[rider-and-driver-apps.md](rider-and-driver-apps.md) の 5.1 節）。
+- **事象のバージョン**：`TripStateChanged` は、乗車の世代 `region_gen` と `trip_version` を持つ。`seq` の順とバージョンの順が入れ替わることがある（outbox の配信は順序を保証しない）。アプリは `(region_gen, trip_version)` の大きいものだけを採る（[rider-and-driver-apps.md](rider-and-driver-apps.md) の 5.1 節）。
 
 ### 4.3 優先度と TTL
 

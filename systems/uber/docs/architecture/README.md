@@ -249,7 +249,7 @@ flowchart TB
 2. API が都市の受け入れの上限を確かめる（[ADR-0041](../decisions/0041-load-model-admission-control-and-prescaling.md)）。Trips が乗車を作る。アプリの決済なら `payment_pending` で与信を待ち、通れば `requested` にして配車のキューに入れる。
 3. 配車が、区域の 2 秒のバッチの締めで、索引から候補を取り、ETA の行列を求め、候補の条件（E1〜E9）を当て、組を最適化する。
 4. 配車が、組ごとに Trips へ割り当てを提案する。Trips は、ドライバーの `(region_gen, assignment_epoch)` と供給・営業区域・運行枠を確かめ直し、1 つのトランザクションでオファーを作る（`offered`。落ちたら `NOT_ELIGIBLE` などで返す）。
-5. ドライバーのアプリにオファーが届き、表示の後に `OfferDelivered` を返す（5 秒で届かなければ取り下げ）。受諾は offer ID と epoch つきで送られ、Trips が確定する（`accepted`。サーバーの期限は 16.5 秒）。時間切れと辞退は、そのドライバーを除いて次のバッチに戻す。3 分か 10 回で `no_driver_found`。
+5. ドライバーのアプリにオファーが届き、表示の後に `OfferDelivered` を返す（5 秒で届かなければ取り下げ）。受諾は offer ID と epoch つきで送られ、Trips が確定する（`accepted`。サーバーの期限は 16.5 秒）。時間切れと辞退は、そのドライバーを除いて次のバッチに戻す。探し始めてから 3 分か 10 回で `no_driver_found`。受諾の後にドライバーが取り消したら、そのドライバーを除いて探し直し、3 分と 10 回を数え直す。
 
 次の図は、1〜5 の流れを示す。
 
@@ -287,7 +287,7 @@ sequenceDiagram
     Dr->>T: 受諾（offer ID と epoch つき）
     Note over T: accepted に確定（サーバーの期限は 16.5 秒）
   end
-  Note over D: 時間切れと辞退は、そのドライバーを除いて次のバッチに戻す。3 分か 10 回で no_driver_found
+  Note over D: 時間切れと辞退は、そのドライバーを除いて次のバッチに戻す。探し始めてから 3 分か 10 回で no_driver_found
 ```
 
 ### 6.2 乗車から精算まで

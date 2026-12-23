@@ -60,7 +60,7 @@
 | 乗車地の確認 | 乗降の地点の提案 | 乗客が確かめたピンを `rider_confirmed_pin` として送る |
 | 見積もり | `fare_quotes`（[pricing-and-fares.md](pricing-and-fares.md) の 5.6 節） | 事前確定運賃は「確定の額」、メーターは「目安の範囲」と文言を分ける。目安の ETA（「約 N 分」）と受諾の時点の ETA も文言を分ける（[eta-and-routing.md](eta-and-routing.md) の 4.4 節）。文言は法務の確認待ち（L8） |
 | 依頼 | `POST /v1/trips`（`client_request_id`） | 送り直しは同じ `client_request_id`。二重の依頼を作らない |
-| 迎車中・乗車中 | 常時の接続の `TripStateChanged`・車の位置 | 状態は `trip_version` の大きいものだけ採る（5 節） |
+| 迎車中・乗車中 | 常時の接続の `TripStateChanged`・車の位置 | 状態は `(region_gen, trip_version)` の大きいものだけ採る（5 節） |
 | 評価 | `POST /v1/trips/{id}/rating` | [safety-and-trust.md](safety-and-trust.md) の 7 節 |
 
 - **緊急の入口**は、ログインの後のどの画面にも同じ場所（右上の盾）に置き、1 回の操作で開く（[intent.md](../intent.md) の「守るべき振る舞い」）。通信とサーバーに依らずに 110・119 の発信の案内を出す（[safety-and-trust.md](safety-and-trust.md) の 4 節）。
@@ -191,13 +191,13 @@ Effect = SendCommand(TripCommand) | Persist(journal, snapshot) | Render(screen) 
 ```
 
 - 時計・乱数・通信は `Input` と `Effect` で外から入れる。reducer は同じ入力の列から必ず同じ出力を出す。
-- アプリは、サーバーの状態（最後に受けた `TripSnapshot`、`trip_version`）と、端末の journal（まだ確定していない操作）を分けて持ち、画面は「サーバーの状態に journal を重ねた見込みの状態」で描く。見込みの状態には「送信待ち」の印を出す。
-- `trip_version` が今より小さい事象は捨てる。同じバージョンは冪等に扱う。バージョンの飛びは、`GET /v1/trips/{id}` で読み直す。
+- アプリは、サーバーの状態（最後に受けた `TripSnapshot`、乗車の世代 `region_gen` と `trip_version`）と、端末の journal（まだ確定していない操作）を分けて持ち、画面は「サーバーの状態に journal を重ねた見込みの状態」で描く。見込みの状態には「送信待ち」の印を出す。
+- `(region_gen, trip_version)` が辞書順で今より小さい事象は捨てる。読み直した応答も同じ規則で比べる。同じ組は冪等に扱う。バージョンの飛びと世代の変わり目は、`GET /v1/trips/{id}` で読み直す。
 - 乗車の状態は ADR-0003・0021 の名前をそのまま使い、アプリで独自の状態を作らない。画面の状態（どの画面か）は、乗車の状態からの純粋な関数で決める。
 
 ### 5.2 テストのベクター
 
-- Trips の遷移の表（DT-TRIP-001）と、遅れて届いた操作の表（DT-TRIP-004）、オファーの事象の表（ADR-0015）から、Trips のリポジトリで JSON のベクターを生成する。置き場所は Protocol Buffers のスキーマと同じリポジトリの `vectors/trip-app/`。
+- Trips の遷移の表（DT-TRIP-001）、遅れて届いた操作の表（DT-TRIP-004）、切り替えの後の復元の表（DT-TRIP-005）、オファーの事象の表（ADR-0015）から、Trips のリポジトリで JSON のベクターを生成する。置き場所は Protocol Buffers のスキーマと同じリポジトリの `vectors/trip-app/`。
 
 ```jsonc
 {
@@ -272,10 +272,12 @@ journal の中身と、サーバーでの受け取りは [trips-lifecycle.md](tr
 | ドライバーの取り消し | journal に残せるが、「つながるまで確定しません」と出す |
 | 出庫・入庫 | 出庫はできない。入庫は journal に残し、つながったら送る |
 
+- 乗客の取り消しを知ったら、アプリは `CANCEL_SEEN` を journal の最後に自動で書く。それより後に、この乗車の操作は書かない。サーバーは、これが届くまでキャンセル料を請求しない（trips-lifecycle の 7.1 節）。
+
 - journal は SQLite（iOS は GRDB、Android は Room）に置き、1 件ごとに fsync する。アプリの終了でも失わない。
 - つながったら、`journal_seq` の順に 1 件ずつ送り、応答を受けてから次を送る。サーバーが拒否した操作（DT-TRIP-004 の行 3・4・6・7）は、画面に「運用が確認します」と出し、ドライバーに操作を求めない。
 - 事前確定の乗車は、額を端末が知っているので、降車の画面で額を示せる。メーターの乗車は、降車でメーターの額を入れる（連携のメーターの額は、中継の機器が別の経路で送る）。
-- 乗車の要約（`TripSnapshot`）は、受けたたびに最新だけを残す。リージョンの切り替えの後の復元に使う（[trips-lifecycle.md](trips-lifecycle.md) の 8.5 節）。
+- 乗車の要約（`TripSnapshot`）は、受けたたびに最新だけを残す。リージョンの切り替えの後の復元に使う（[trips-lifecycle.md](trips-lifecycle.md) の 8.5 節）。「この乗車は終わった」と返ったら（DT-TRIP-005 の行 4）、乗客を乗せる前なら迎車をやめて空車に戻る。乗せた後なら、そのまま運び、「運用が確認します」と出す。
 
 ### 7.2 乗客のアプリ
 
@@ -353,7 +355,7 @@ journal の中身と、サーバーでの受け取りは [trips-lifecycle.md](tr
 
 - 5.2 節のベクターを両方のアプリで通す（ADR-0001 の Confirmation）。
 - **PROP-APP-001（reducer の決定性）**：同じ入力の列から同じ状態と副作用が出る（Swift は swift-testing と独自の生成器、Kotlin は Kotest の property）。
-- **PROP-APP-002（バージョンの単調性）**：任意の順序・重複で届く `TripStateChanged` の列で、画面の元になるサーバーの状態の `trip_version` は減らない。
+- **PROP-APP-002（バージョンの単調性）**：任意の順序・重複で届く `TripStateChanged` の列で、画面の元になるサーバーの状態の `(region_gen, trip_version)` は辞書順で減らない。リージョンの切り替えで `trip_version` が戻る列でも、最後に画面に残るのはサーバーの今の状態である。
 - **PROP-APP-003（journal）**：通信の断と再接続を任意に挟んでも、journal の操作は `journal_seq` の順に 1 回ずつ送られ、確定したものだけが消える。
 
 ### 11.2 位置と電池

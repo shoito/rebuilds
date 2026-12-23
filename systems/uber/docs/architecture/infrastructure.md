@@ -115,7 +115,7 @@ AWS Organizations で用途ごとに分ける。Slack・Stripe・Figma と同じ
 | ElastiCache（Valkey）`cache` | レート制限、需給の集計（`supply:<city>:<district_cell>`）、見積もりのキャッシュ、受け入れの上限の数 | 同上 |
 | SNS・SQS | `trips-events` と購読する側ごとのキュー、`rt-fanout`、`push-requests`、`safety-incidents` | 標準、DLQ |
 | S3 | 位置（`loc-raw/`・`trip-trails/`・`speed-samples/`・`supply-heat/`）、`dispatch-decisions/`、`valhalla/tiles/`、`osm/`、`eta/`、書類、精算の明細 | バージョニング、SSE-KMS（種類ごとの鍵）、ライフサイクル（東京・大阪の両方）。大阪へ複製するのは、タイル・OSM・書類・精算の明細・`trip-trails/`（乗車の記録として）。`loc-raw/` と `dispatch-decisions/` は複製しない（失ってよい、保持が短い） |
-| AppConfig | フラグ、配車の設定、`client_policy`、`region_gen`、`ops.region.writable` | 検証の関数（[delivery.md](delivery.md) の 6 節） |
+| AppConfig | フラグ、配車の設定、`client_policy`、`region_gen`、`ops.region.writable`、`restore_until` | 検証の関数（[delivery.md](delivery.md) の 6 節） |
 
 - Aurora の Global Database の計画外の切り替えは、複製されなかった書き込みを失いうる。古い主への書き込みの止め方はベストエフォートで、分断が起こりうる。計画した切り替えは RPO 0（[Using switchover or failover](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)、2026-09-27 に確認）。アプリは Global Database の writer のエンドポイントを使い、DNS のキャッシュを 5 秒にする（同じ資料の勧め）。
 - Kinesis のプロビジョンドのシャードは、書き込み 1 MB/秒か 1,000 件/秒、読み取り 2 MB/秒。登録できる拡張ファンアウトの読み手は、ストリームごとに 20（[Quotas and limits](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html)、2026-09-27 に確認）。
@@ -144,16 +144,15 @@ AWS Organizations で用途ごとに分ける。Slack・Stripe・Figma と同じ
 
 | 乗車の状態（障害のとき） | 起きること | 戻し方 |
 | --- | --- | --- |
-| `requested`（組が未定） | DB に複製されていれば、大阪で配車が続く。複製されていなければ失われる | 乗客のアプリが状態を読み直し、見つからなければ依頼し直しを勧める。与信は照会で見つけて取り消す |
-| `offered` | オファーは期限（16.5 秒）で切れる | 大阪の配車が次のバッチで配り直す |
-| `accepted`〜`on_trip` | ドライバーのアプリは、通信がなくても到着・乗車の開始・降車を journal で進める（[ADR-0022](../decisions/0022-trip-outbox-and-offline-continuation.md)）。乗客は目の前の車に乗って運ばれる | つながった先（大阪）に `TripSnapshot` と journal を送り、`restored` の印で戻す。割り当ては新しい `region_gen` の epoch で結び直す |
+| `requested`・`offered` | 複製されていれば残る。ただし、この後の受諾が複製されず、もうドライバーが向かっていることがある。複製されていなければ失われる | ドライバーの端末がつながり直すのを 3 分待つ。受諾したドライバーが戻れば、下の行と同じに戻す。戻らなければ、配車を最初からやり直す（[trips-lifecycle.md](trips-lifecycle.md) の 8.5 節）。乗客のアプリは状態を読み直し、見つからなければ依頼し直しを勧める。与信は照会で見つけて取り消す |
+| `accepted`〜`on_trip` | ドライバーのアプリは、通信がなくても到着・乗車の開始・降車を journal で進める（[ADR-0022](../decisions/0022-trip-outbox-and-offline-continuation.md)）。乗客は目の前の車に乗って運ばれる | つながった先（大阪）に `TripSnapshot` と journal を送り、`restored` の印で戻す。割り当ては新しい `region_gen` の epoch で結び直す。その間に乗車が終わったか、別の車に渡っていれば、ドライバーに伝えて迎車を止める |
 | `awaiting_fare`・`completed`（確定の前） | メーターの額と売上の確定が遅れる | 大阪の Payments が照会で結び直し、確定を再開する |
-| 支払いの操作が結果不明 | — | 冪等キーで照会（[payments-and-payouts.md](payments-and-payouts.md) の 7・9 節） |
+| 支払いの操作が結果不明、確定も取り消しもしていない与信 | 東京のキューにあった事象は、大阪に届かない | 冪等キーで照会し、乗車の状態と 1 件ずつ比べる（[payments-and-payouts.md](payments-and-payouts.md) の 7・9 節） |
 
 - **位置と索引**：Kinesis は複製しない。アプリが DNS の切り替えで大阪の `loc-<city>` に送り始め、35 秒で索引が温まる。
 - **リースと割り当ての世代**：大阪の空の `geo_shard_leases` から取り直す。AppConfig の `region_gen` を 1 上げ、`assignment_epoch` の比較を `(region_gen, assignment_epoch)` にする。
 - **緊急の通報**：端末は 110・119 の画面をサーバーなしに開ける。`SafetyIncident` は端末に残って送り直され、大阪の safety-intake が受ける（[safety-and-trust.md](safety-and-trust.md) の 4.3 節）。
-- **RTO の内訳（目安）**：判断 10 分、書き込みの停止と Aurora の切り替え 5 分、ECS を広げる 10 分（Valhalla の起動を含む。**未検証**。E12 の `dr-drill`）、DNS の切り替え 1〜2 分、索引の温まり 1 分。合計 約 30 分。E12 の DR の訓練で計る。
+- **RTO の内訳（目安）**：判断 10 分、書き込みの停止と Aurora の切り替え 5 分、ECS を広げる 10 分（Valhalla の起動を含む。**未検証**。E12 の `dr-drill`）、DNS の切り替え 1〜2 分、ドライバーの端末を待つ 3 分（索引の温まり 1 分と重なる）。合計 約 30 分。E12 の DR の訓練で計る。
 - **戻す**：Aurora の switchover（RPO 0）で東京へ戻す。平日の夜に、事前に告知して行う。
 
 ### 7.3 バックアップ
@@ -304,6 +303,6 @@ infra/
 | 置き場所 | 中身 |
 | --- | --- |
 | DynamoDB `geo_shard_leases`（リージョンごと） | [geospatial-index.md](geospatial-index.md) の 5.2 節 |
-| AppConfig `ops.region.writable`、`region_gen` | 書き込みを受けるリージョンと、割り当ての世代 |
+| AppConfig `ops.region.writable`、`region_gen`、`restore_until` | 書き込みを受けるリージョン、割り当てと乗車の世代、切り替えの後に端末を待つ終わりの時刻 |
 | Kinesis `loc-<city>`（東京・大阪、複製しない） | 6 節 |
 | S3 の複製の有無 | 6 節の表 |

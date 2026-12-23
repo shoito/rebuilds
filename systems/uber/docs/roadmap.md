@@ -153,15 +153,15 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | Story | 内容 |
 | --- | --- |
 | `dispatch-propose-contract` | `ProposeOffer` の形と拒否の理由（`NOT_ELIGIBLE` を含む）、`region_gen` |
-| `dispatch-batch-loop` | バッチの流れ、区域の周期、1 件のときの即時の解き方 |
+| `dispatch-batch-loop` | バッチの流れ、区域の周期 |
 | `dispatch-zone-lease` | 配車のリース、待機、Trips からの読み直し |
 | `dispatch-eligibility` | E1〜E9 の純粋な関数、DT-DISP-001 と `vectors/eligibility/`（PROP-DISP-002）。Trips の `propose-eligibility-recheck` と一緒に |
 | `solver-benchmark-500` | n = 500 での最適化の計算の時間 |
-| `dispatch-solver` | コストと最短増加路法（PROP-DISP-001・003・004） |
+| `dispatch-solver` | コストと最短増加路法（PROP-DISP-001・003・004・008） |
 | `dispatch-greedy-fallback` | 300 ms での貪欲法への切り替え |
 | `dispatch-propose-offers` | 提案と拒否の扱い |
 | `intake-admission-control` | 受け入れの上限と、断った依頼の需要の記録 |
-| `batch-size-cap` | バッチの依頼の上限と待ちの長い順 |
+| `batch-size-cap` | バッチの依頼の上限と、列の順番（PROP-DISP-008） |
 | `dispatch-decision-log` | `DispatchBatchRecord` と Firehose（`spot`） |
 | `dispatch-replay-cli` | 再生と結果の出力 |
 | `dispatch-replay-ci` | 再生と縮小のシミュレーションを配車の PR で回す CI |
@@ -180,13 +180,13 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `assignment-fencing` | 割り当ての表と部分一意索引、epoch、提案の検査、ロックの順序（PROP-TRIP-001・002） |
 | `region-gen-assignment-compare` | `(region_gen, assignment_epoch)` の比較（Trips・索引・アプリのベクター。PROP-INFRA-001） |
 | `propose-eligibility-recheck` | 提案の時の供給・営業区域・運行枠の確かめ直しと `NOT_ELIGIBLE`（DT-DISP-001 の共通のベクター） |
-| `trip-timers` | タイマーの表と処理、遅れの監視 |
+| `trip-timers` | タイマーの表と処理、取り消し、遅れの監視（PROP-TRIP-008） |
 | `trip-outbox-relay` | outbox、SNS・SQS、バージョンによる捨て方（PROP-TRIP-005） |
 | `offer-lifecycle` | オファーの事象（表示 15 秒、期限 16.5 秒、5 秒の取り下げ）（オファーの降車地の表示は法務：L1） |
 | `offer-auto-pause` | 時間切れ 2 回の自動の休憩 |
 | `rider-cancellation-and-no-show` | 取り消しと無断キャンセル（DT-TRIP-002・003）。料金の請求は E8（法務：L2・L8） |
-| `driver-journal-and-replay` | journal の受け取りと遅れた操作（DT-TRIP-004、PROP-TRIP-006）。E9 と一緒に |
-| `trip-snapshot-and-restore` | 要約の署名と復元、世代での結び直し。E12 の DR の訓練で確かめる |
+| `driver-journal-and-replay` | journal の受け取りと遅れた操作、キャンセル料の確定（DT-TRIP-004、PROP-TRIP-006・010）。E9 と一緒に |
+| `trip-snapshot-and-restore` | 要約の署名と復元、世代での結び直し、端末を待つ時間（DT-TRIP-005、PROP-TRIP-009）。E12 の DR の訓練で確かめる |
 | `single-assignment-monitor` | 1 分ごとの一意性の検査と SEV1 |
 | `invariant-checkers` | 二重の請求・台数の超過・ログの緯度経度の検査（observability） |
 | `trip-route-deviation` | 選んだルートからの逸脱の記録 |
@@ -231,7 +231,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | --- | --- |
 | `psp-selection-poc` | PSP の選定（JPY の与信の期間、JCB、手動の確定、MIT、精算のファイル、収納代行の形）と、選定の ADR（法務：L6 の割賦販売法の加盟店の義務） |
 | `psp-adapter` | PSP の包み、`psp_operations`、結果不明の照会、Webhook の inbox（PROP-PAY-006） |
-| `authorize-at-request` | 与信の額（DT-PAY-001）と `payment_pending` との結合（E6 と一緒に）（法務：L1） |
+| `authorize-at-request` | 与信の額（DT-PAY-001）と `payment_pending` との結合（E6 と一緒に）、残らない与信（PROP-PAY-007）（法務：L1） |
 | `capture-at-trip-end` | 売上の確定（DT-PAY-002）、部分一意索引（PROP-PAY-001・002） |
 | `additional-charges-and-receivables` | 追加の請求、未払い、次の依頼の前の支払い（法務：L8 の表示） |
 | `cancellation-fee-charging` | キャンセル料の請求（法務：L2・L8） |

@@ -139,7 +139,7 @@ Kinesis の位置の流れ、S3 の配置、DynamoDB のリース、Valkey の�
 | `payments-events` | SNS 標準 | `money` の outbox の事象（7 節）。名前はこの統合で決めた | `trips-payments`、`fare-levels`、`ops-sse` |
 | `geo-index-<city>` | SQS | `driver.assignment_changed`・`supply.session_changed` | geo-index（主・待機はそれぞれ別のキュー） |
 | `dispatch` | SQS | `trip.state_changed`（`requested`・取り消し） | dispatch |
-| `payments` | SQS | `payment.authorize_requested`・`trip.state_changed`（終わり）・`trip.fare_finalized` | Payments |
+| `payments` | SQS | `payment.authorize_requested`・`trip.state_changed`（終わり）・`trip.fare_finalized`・`trip.cancellation_fee_finalized` | Payments |
 | `trips-payments` | SQS | `payment.authorization_succeeded`・`payment.authorization_failed` | Trips（`command_id` ＝ `event_id`） |
 | `rt-fanout` | SQS | `trip.state_changed`・`offer.created`・`offer.revoked`・`driver.assignment_changed` | rt-router、trip-location-fanout（割り当ての表） |
 | `supply` | SQS | `driver.pause_requested` | supply |
@@ -180,11 +180,12 @@ Kinesis の位置の流れ、S3 の配置、DynamoDB のリース、Valkey の�
 
 | `event_type` | 本文 | バージョン（古い事象を捨てる鍵） | 出す時 |
 | --- | --- | --- | --- |
-| `trip.state_changed` | `TripStateChanged`：`trip_id`、`trip_version`、`region_gen`、`state`、`prev_state`、`TripSnapshot`（署名つき）、`operator_id`、`terminal_reason`、`cancellation_fee_yen` | `(trip_id, trip_version)` | すべての遷移 |
+| `trip.state_changed` | `TripStateChanged`：`trip_id`、`trip_version`、`region_gen`（乗車の世代）、`state`、`prev_state`、`TripSnapshot`（署名つき）、`operator_id`、`terminal_reason`、`cancellation_fee_yen`（乗客の取り消しでは、0 円でなければ、まだ決まっていない額） | `(trip_id, region_gen, trip_version)` の辞書順 | すべての遷移 |
 | `driver.assignment_changed` | `DriverAssignmentChanged`：`driver_id`、`assignment_id`、`trip_id`、`rider_id`、`operator_id`、`region_gen`、`assignment_epoch`、`trip_version`、`TripAssignState`（`NONE`〜`ON_TRIP`） | `(driver_id, region_gen, assignment_epoch, trip_version)` の辞書順 | 割り当ての作成・進み・解放 |
 | `offer.created` | `OfferCreated`：`offer_id`、`trip_id`、`driver_id`、`region_gen`、`assignment_epoch`、乗車地の `lat_e7`・`lng_e7`（正確）、`pickup_eta_s`、`fare_type`、乗客の評価の要約、`offer_expires_at` | `offer_id` | 割り当ての作成 |
 | `offer.revoked` | `OfferRevoked`：`offer_id`、`driver_id`、理由 | `offer_id` | オファー中の取り消し |
 | `trip.fare_finalized` | `TripFareFinalized`：`trip_id`、`trip_version`、`operator_id`、`rider_id`、`payment_id`、`fare_type`、内訳の行（整数の円）、`total_yen`、`meter_reading_id`、区間の数 | `trip_id`（1 回だけ出す） | 行 16・18 の確定 |
+| `trip.cancellation_fee_finalized` | `TripCancellationFeeFinalized`：`trip_id`、`operator_id`、`fee_yen`（0 円もある） | `trip_id`（1 回だけ出す） | 乗客の取り消しで、確認中だった料金が決まった時（trips の 7.1 節） |
 | `payment.authorize_requested` | `AuthorizeRequested`：`trip_id`、`rider_id`、`rider_payment_method_id`、`amount_yen`（DT-PAY-001）、`fare_quote_id` | `trip_id` | 作成（`payment_pending`） |
 | `driver.pause_requested` | `DriverPauseRequested`：`driver_id`、`driver_session_id`、理由（`offer_timeouts`） | `(driver_session_id, 事象の時刻)` | 時間切れの 2 回目 |
 | `supply.session_changed` | `SupplySessionChanged`：`driver_id`、`session_id`、`eligibility_ver`、`online`、`service_kind`、`vehicle_class`、`seats`、`operator_id`、`office_id`、`location_untrusted`、`eligible` | `(driver_id, eligibility_ver)` | 出庫・入庫・判定の変化 |
@@ -211,7 +212,7 @@ Kinesis の位置の流れ、S3 の配置、DynamoDB のリース、Valkey の�
 | `dispatch/<zone>`・`dispatch/synthetic` | 配車の周期・重み・上限・待機場の除外、合成の区域 | 変更の記録と再生の結果つき | dispatch の 15 節、observability の 12 節 |
 | `client_policy` | アプリ × OS の `recommended_min`・`required_min` | `release_manager`（変更の要求） | rider-and-driver-apps の 10.3 節 |
 | `nav_handoff_targets` | 引き継ぎ先、OS、最低のバージョン、`upfront_allowed` | 同上 | rider-and-driver-apps の 6.2 節 |
-| `ops.region.writable`・`region_gen` | 書き込みを受けるリージョンと割り当ての世代 | DR の手順（人の判断） | infrastructure の 14 節、[ADR-0039](../../decisions/0039-city-cells-and-osaka-warm-standby.md) |
+| `ops.region.writable`・`region_gen`・`restore_until` | 書き込みを受けるリージョン、割り当てと乗車の世代、切り替えの後にドライバーの端末を待つ終わりの時刻（平常は過去の時刻。空の間は待ち続ける。trips の 8.5 節） | DR の手順（人の判断） | infrastructure の 14 節、[ADR-0039](../../decisions/0039-city-cells-and-osaka-warm-standby.md) |
 | `capacity/<city>`・`prescale_events` | 受け入れの上限の係数、バッチの上限、予定の拡大 | Ops | capacity の 11 節 |
 | `ops_policies` | ロール × 操作 × 金額の上限 | 変更の要求（`ops_policy`） | support の 2.1 節 |
 | `eta_model`（S2） | 区域ごとのモデルのバージョンと割合 | ML の展開 | ml-platform の 13 節 |

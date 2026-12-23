@@ -218,6 +218,7 @@ erDiagram
 | `additional_charged_yen` | `bigint` | NOT NULL | `0` | 追加の請求の成功の合計 |
 | `overcapture_max_yen` | `bigint` | NULL | — | PSP が示したときだけ |
 | `auth_expires_at` | `timestamptz` | NULL | — | |
+| `release_requested_at` | `timestamptz` | NULL | — | 与信の結果が分かる前に、取り消しを頼まれた時刻。与信が取れていたと分かったら、同じトランザクションで `cancel` の操作を書く（payments の 5.4 節） |
 | `version` | `bigint` | NOT NULL | `1` | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
