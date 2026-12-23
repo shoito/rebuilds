@@ -186,7 +186,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 
 | # | 条件 | 結果 | イベント |
 | --- | --- | --- | --- |
-| 1 | テナントが決まっていない接続 | 止める（明示のプロキシでテナントが決まり、利用者だけが分からない接続は、この行に当たらず認証へ回す。[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） | `tenant_unknown` |
+| 1 | テナントが決まっていない接続 | 止める（明示のプロキシでテナントが決まり、利用者だけが分からない接続は、この行に当たらず、先に [DT-ID-003](identity-and-provisioning.md) で認証へ回すか止める。[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） | `tenant_unknown` |
 | 2 | 送り先のポートが 80・443 でない | 止める | `egress_denied`（`port`） |
 | 3 | 解決した IP が禁止の範囲（ADR-0069 の表）に入る | 止める | `egress_denied`（`range`） |
 | 4 | 名前を解決できない | 送り先へつながない（解決の部品の障害なら DT-FAIL-1 の F21） | `dns_failure` |

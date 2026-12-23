@@ -116,7 +116,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [login-and-sessions.md](architecture/login-and-sessions.md) | DT-LOGIN-1・2、DT-KDF-1、DT-DEVICE-1 | PROP-LOGIN-1〜3 |
 | [sync-and-offline.md](architecture/sync-and-offline.md) | DT-SYNC-1〜4 | PROP-SYNC-1〜5 |
 | [organizations-and-sharing.md](architecture/organizations-and-sharing.md) | DT-SHARE-1〜4 | PROP-SHARE-1〜4 |
-| [recovery.md](architecture/recovery.md) | DT-REC-1〜3 | PROP-REC-1〜4 |
+| [recovery.md](architecture/recovery.md) | DT-REC-1〜4 | PROP-REC-1〜4 |
 | [autofill.md](architecture/autofill.md) | DT-FILL、DT-FILL-APP、DT-FILL-FIELD、DT-FILL-PII、DT-FILL-SAVE | PROP-FILL-1〜5 |
 | [passkeys.md](architecture/passkeys.md) | DT-PK-1・2 | PROP-PK-1〜3 |
 | [web-client-and-extension.md](architecture/web-client-and-extension.md) | DT-LOCK-1、DT-MSG-1 | PROP-EXT-1〜3 |
@@ -216,7 +216,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | E6 スマートフォン | 実機の施錠・生体・オフライン | 基準の端末で NFR-001 |
 | E7 自動入力とパスキー | DT-FILL、`site-sim`、試験のサイト 200 | 誤入力 0、NFR-010 |
 | E8 共有 | DT-SHARE、PROP-SHARE、`evil-server` の公開鍵と名簿 | 外部のレビュー（CR-34〜36） |
-| E9 回復 | DT-REC-1〜3（DT-REC-3 は、依頼で待たせる所まで。承認と渡す所は CR-37 と P1 の後）、知らせ、待ちの取り消し、紙からの回復の人による試験 | 外部のレビュー（CR-21〜24、CR-37） |
+| E9 回復 | DT-REC-1〜4（DT-REC-3 は、依頼で待たせる所まで。承認と渡す所と、DT-REC-4 の行 2・3 は CR-37 の後）、知らせ、待ちの取り消し、紙からの回復の人による試験 | 外部のレビュー（CR-21〜24、CR-37） |
 | E10 取り込みと検査 | 取り込みのファイルのファジング、通信の検査 | 主な 5 製品とブラウザの CSV |
 | E11 配布 | 再現できるビルド、1 人の承認の拒否、照合 | 侵害の訓練が通る |
 | E12 管理と監査 | 種類の分け方、鎖の検証、課金の境界 | 申告を止めても「渡した項目」が出る。`restricted` の組織でも、退職者を外し、鍵を替えられる |

@@ -264,7 +264,7 @@ flowchart LR
 | `identity-delta-distribution` | ID の差分、境界での自動の署名、`pop-agent` の当て方、全体の写し（ADR-0053） |
 | `mass-deprovision-hold` | 多数の無効化の保留と管理者の確かめ（DT-ID-001） |
 | `device-enrollment-certs` | 発行の中間 CA、登録、更新、失効、`tunnel-gw` の信頼の一覧（ADR-0054） |
-| `explicit-proxy-auth` | PAC の `HTTPS` の型の確かめ、転送と Cookie、IP の結び付け（ADR-0055。PM の判断待ち P7） |
+| `explicit-proxy-auth` | PAC の `HTTPS` の型の確かめ、転送と Cookie、IP の結び付け、利用者が決まらない通信の止め（DT-ID-003）（ADR-0055。PM の判断待ち P7） |
 | `admin-break-glass` | テナントの break-glass |
 
 ### E12 イベントのログ、アラート、SIEM

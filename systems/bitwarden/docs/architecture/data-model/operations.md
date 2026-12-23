@@ -105,13 +105,14 @@ erDiagram
 | `job_id` | 主キー |
 | `target_type`、`target_id` | `account`・`sealed_vault`・`org_content` |
 | `trigger` | `requested`・`expired`・`unpaid` |
-| `not_before` | 取り消せる待ちの終わり |
+| `not_before` | 取り消せる待ちの終わり。アカウントの本人の求めは 72 時間後 |
+| `cancelled_at` | 待ちの間に取り消した時刻。段 1 より先へ進んだ仕事には入れられない |
 | `stage` | 0〜5。増やすだけ。段 2 が終わるまで 3 にできない |
 | `held_by_hold_id` | 保全の印で止まっている時だけ |
 | `counts` | 表ごとに消した行の数 |
 | `finished_at` | 3 年残す（仮） |
 
-- 1 つの対象に、終わっていない仕事は 1 つ。部分的な一意。
+- 1 つの対象に、終わっておらず、取り消してもいない仕事は 1 つ。部分的な一意。
 
 **`preservation_holds`**：`hold_id`、`case_id`、`target_type`、`target_id`、`placed_at`、`placed_by`、`released_at`、`released_by`。解けるのは法務の役割だけ。
 

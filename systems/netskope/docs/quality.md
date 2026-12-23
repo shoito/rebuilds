@@ -138,7 +138,7 @@ ID は各領域の文書の「テストと性質」の節で付けた。テス�
 | URL の分類と脅威（E8） | DT-URL-001〜003、PROP-URL-001〜003、DT-SCAN-001・002、PROP-SCAN-001・002 | [url-categories-and-threat-protection.md](architecture/url-categories-and-threat-protection.md) |
 | アプリの識別（E9） | DT-APP-001〜005、PROP-APP-001〜003 | [saas-app-catalog-and-inline-casb.md](architecture/saas-app-catalog-and-inline-casb.md) |
 | DLP（E10） | DT-DLP-001〜003、PROP-DLP-001〜005 | [dlp.md](architecture/dlp.md) |
-| ID（E11） | DT-ID-001・002、PROP-ID-001〜003 | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
+| ID（E11） | DT-ID-001〜003、PROP-ID-001〜003 | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
 | ログ（E12） | DT-LOG-001〜003、PROP-LOG-001〜003 | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
 | 通り道（E3） | DT-STEER-1〜4、PROP-STEER-1〜4 | [steering-and-client.md](architecture/steering-and-client.md) |
 | PoP とネットワーク（E2） | DT-POP-1・2、PROP-POP-1〜3 | [pop-and-network.md](architecture/pop-and-network.md) |

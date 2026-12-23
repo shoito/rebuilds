@@ -59,7 +59,7 @@ erDiagram
 | `locale` | `text` | 読める | メールの言語。既定は `ja` |
 | `status` | `text` | 読める | `active`・`suspended`・`deleting` |
 | `suspended_at`、`suspend_action_id` | `timestamptz`、`uuid` | 読める | 止めた時刻と、`support_actions` の番号。2 人の承認が要る |
-| `deletion_requested_at` | `timestamptz` | 読める | `deleting` の時だけ。段は [ADR-0073](../../decisions/0073-deletion-order-and-precedence.md) |
+| `deletion_requested_at` | `timestamptz` | 読める | `deleting` の時だけ。72 時間の待ちの間も `deleting` にし、取り消したら `active` に戻す。待ちの終わりは `deletion_jobs.not_before`。段は [ADR-0073](../../decisions/0073-deletion-order-and-precedence.md) |
 | `ak_epoch` | `integer` | 読める | AK の世代。1 から始め、増やすだけ。`account_rekey` と作り直しで 1 上がる |
 | `suite_write` | `smallint` | 読める | このアカウントが最後に書いた方式の番号。移行の残りを数えるためだけに使う。**端末は、この値で方式を選ばない**（[ADR-0004](../../decisions/0004-ciphertext-format-and-crypto-agility.md)） |
 | `master_password_changed_at` | `timestamptz` | 読める | 設定の画面に出す |

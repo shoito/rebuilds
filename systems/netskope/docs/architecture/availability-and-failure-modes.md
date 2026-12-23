@@ -89,7 +89,7 @@ Decision { outcome: FailureOutcome, skip_reason: Option<SkipReason> }
 | F06 | 同上 | その他のダウンロード | `pass_scan_later` | `pass_scan_later` | `block` | `block`、`pass_scan_later` | 同上 |
 | F07 | DLP の内側の検査（時間切れ・誤り・索引のバンドルがまだない） | 承認していない送り先へのアップロード | `block` | `pass_scan_later` | `block` | `block`、`pass_scan_later` | `dlp_inline.timeout`・`error`・`circuit_open`・`index_pending` |
 | F08 | 同上 | 承認した会社のインスタンスへのアップロード | `pass_scan_later` | `pass_scan_later` | `block` | `block`、`pass_scan_later` | 同上 |
-| F09 | 利用者が分からない（ID の対応がない・古い） | すべて | `unknown_user_rule` | 同じ | 同じ（既定の規則は止める） | 上書きできない（不明の利用者の規則はテナントのポリシー） | — |
+| F09 | 利用者が分からない（ID の対応がない・古い）。明示のプロキシは、先に [DT-ID-003](identity-and-provisioning.md) で見る | すべて | `unknown_user_rule` | 同じ | 同じ（既定の規則は止める） | 上書きできない（不明の利用者の規則はテナントのポリシー） | — |
 | F10 | ポリシーのバンドルが壊れている（署名の検査の失敗） | すべて | `last_good_bundle` | 同じ | 同じ | 上書きできない | — |
 | F11 | ログの送り出し（制御の面・MSK） | すべて | `spool_locally` | 同じ | 同じ | 上書きできない | — |
 | F12 | 制御の面に届かない（バンドルの知らせ、ID の差分、目録のバンドル） | すべて | `last_good_bundle`（古さは 4.6 節で知らせる） | 同じ | 同じ | 上書きできない | — |

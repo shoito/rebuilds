@@ -508,7 +508,7 @@
       <tr><td>13〜17 歳</td><td>承認。無料の分は保護者が外せる</td><td>保護者の確認の後</td></tr>
       <tr><td>18 歳以上</td><td>そのまま</td><td>出す</td></tr>
     </table>
-    <p>この仕組みは、年齢の区分が正しいときに効きます。年齢は自己申告が入口なので、偽れます。どこまで確かめるか、未成年の契約の取り消しをどう返金するかは<strong>法務の確認待ち</strong>（L7）で、13 と 18 の境目も PM の判断待ちです（P10）。</p>
+    <p>この仕組みは、年齢の区分が正しいときに効きます。年齢は自己申告が入口なので、偽れます。どこまで確かめるか、未成年の契約の取り消しをどう返金するかは<strong>法務の確認待ち</strong>（L7）です。13 と 18 の境目は、この値で始めます（P10）。</p>
     <p>守る相手は、子どもだけではありません。開発者に渡すのは、開発者ごとに違う利用者の番号だけです。買った人の名前もメールも渡しません。</p>
     <p class="doc-only"><small>設計で効くところ：誰が何を見られるかの表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0012-privacy-and-minors.md">ADR-0012</a>、承認の結び方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0076-guardian-approval-bound-to-purchase.md">ADR-0076</a>、15 歳の定期購入の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/family-and-minors.md">family-and-minors.md</a> の 4.9 節。</small></p>
   </section>
@@ -545,7 +545,7 @@
     <p>ほかのストアから入れたアプリでも、危険なら端末で止められます。ただし<strong>安全の理由だけ</strong>です。「うちの方針に合わない」では止められません。</p>
     <p>支払いの道も 3 つに分けて記録します。ストアの課金、アプリの中の別の決済、外のサイトです。ストアの課金以外へ進む前に出す画面は、誰に払うか、返金の窓口はどこか、付かなくなる機能は何か、という事実だけを書きます。怖がらせる言葉は使いません。</p>
     <div class="callout warn"><span class="label">法律については、結論を書きません</span><p>どの法律がこのストアに当たるか、手数料の率、資金の守り方、税の納め方など、15 の問い（L1〜L15）が<strong>法務の確認待ち</strong>です。設計は、結論を入れる値の置き場所（<code>legal.*</code>）だけを用意します。値が空なら、その機能は閉じたままです。この資料も、解釈は書きません。</p></div>
-    <p class="doc-only"><small>設計で効くところ：道ごとの扱い（DT-OPN-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0010-open-distribution-and-payment-routes.md">ADR-0010</a>、知らせの画面は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/openness.md">openness.md</a> の 5.4 節、問いの一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の Open questions、値の目録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0091-legal-config-catalog.md">ADR-0091</a>。最初の公開でほかのストアを受け入れるかは、PM の判断待ちです（P6）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：道ごとの扱い（DT-OPN-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0010-open-distribution-and-payment-routes.md">ADR-0010</a>、知らせの画面は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/openness.md">openness.md</a> の 5.4 節、問いの一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の Open questions、値の目録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0091-legal-config-catalog.md">ADR-0091</a>。最初の公開では審査の用意までを作り、ほかのストアの受け入れは法務の結論（L1）の後に開きます（P6）。</small></p>
   </section>
 
   <section class="s" id="data-model">
@@ -644,8 +644,8 @@
       <tr><td>段階のリリース</td><td>7 日、合計 30 日まで止められる</td><td>同じ値。30 日を超えたら打ち切る</td></tr>
       <tr><td>ランキング</td><td>直近 約 24 時間のダウンロード（欧州向けの報告）</td><td>直近 7 日を、新しいものほど重く</td></tr>
       <tr><td>支払いの期日</td><td>会計月の終わりから 45 日以内</td><td>翌月の末日まで</td></tr>
-      <tr><td>値上げの同意</td><td>50% と約 5 ドルを超えるときなど</td><td>すべての値上げで求める（P8 の判断待ち）</td></tr>
-      <tr><td>13 歳未満の別の決済</td><td>保護者の確認の後なら使える</td><td>出さない（P10 の判断待ち）</td></tr>
+      <tr><td>値上げの同意</td><td>50% と約 5 ドルを超えるときなど</td><td>すべての値上げで求める（P8）</td></tr>
+      <tr><td>13 歳未満の別の決済</td><td>保護者の確認の後なら使える</td><td>出さない（P10）</td></tr>
     </table>
     <p>本家が端末でアプリを止める仕組みの細部、鍵の置き方、更新の差分の作り方、順位の重みは、公開の資料で確かめられず<strong>未検証</strong>です。</p>
     <p>規模の例も本家とは違います。本家の 2025 年の報告は、公開中のアプリを約 217 万、審査した提出を約 910 万件、承認の後に中身をすり替えて外されたアプリを約 5.9 万と書いています。</p>

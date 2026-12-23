@@ -397,8 +397,7 @@ sequenceDiagram
 - 温める VM の作り方：普通の起動か、スナップショットか（`snapshot-uniqueness-poc`）。
 - 自分でビルドした Chromium（[ADR-0031](../decisions/0031-chromium-source-build.md)）が、公開から 10 時間以内に検査まで終わるか（`browser-supply-poc`、法務の L10）。
 - ライブビューの送り方：画像か、WebRTC か（`live-view-latency-poc`）。
-- 構造化の抽出に使うモデルの提供者と、その置き場所（PM の P14、法務の L4）。
-- 大阪に、ブラウザのホストを持つか（PM の P13）。
+- 構造化の抽出に使うモデルの提供者と、その置き場所（既定は日本の地域で動くモデル。P14。2026-12-23 に PM が決定。提供者は未定で、法務の L4 も待つ）。
 - 補充が 2 秒で済むか。3 秒なら、温める数を増やさないと NFR-002 を守れない（[ADR-0020](../decisions/0020-pool-target-and-waiting.md)、`warm-start-poc`）。
 - 契約した同時の数の課金、請求の手段、抽出の費用（PM の P21〜P23）。
 

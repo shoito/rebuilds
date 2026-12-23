@@ -2,7 +2,7 @@
 
 ほかのストアと、ほかの支払いの道を、後からほどかずに開けるようにする設計。全体像は [README.md](README.md) にある。原則は [ADR-0010](../decisions/0010-open-distribution-and-payment-routes.md)。この文書は、基準の審査だけの道と登録簿（[ADR-0087](../decisions/0087-baseline-only-path-and-store-registry.md)）、道に入る印と知らせ（[ADR-0088](../decisions/0088-payment-route-tokens-and-notices.md)）、報告と請求と監査（[ADR-0089](../decisions/0089-route-reports-invoices-and-audits.md)）を決める。
 
-どの道をいつ開くかは、法務の L1 と PM の P6・P7 で決める。ここで決めるのは、開くときの形だけである。
+開く順は P6・P7（2026-12-23 に PM が決定）のとおりで、契約と基準の審査までを MVP で作り、受け入れは法務の L1 の結論の後に開く。ここで決めるのは、開くときの形だけである。
 
 ## 1. 範囲
 

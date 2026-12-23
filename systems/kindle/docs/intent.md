@@ -151,19 +151,6 @@ S1 の判定（E16）で、次をすべて満たす。
 
 | # | 問い | 推奨 | 置き場所 |
 | --- | --- | --- | --- |
-| P2 | 改訂の届け方の既定 | 訂正は自動、変更は読者が選ぶ。買った時の内容も選べる | [ADR-0007](decisions/0007-revision-and-withdrawal.md) |
-| P5 | 権利の保護の既定 | 「保護あり」を既定にし、作者が本ごとに「なし」を選べる | [ADR-0006](decisions/0006-licence-and-rights-protection.md) |
-| P6 | 作者が、アプリの「聞く」を止められるようにするか | 止められる。OS の読み上げソフトは常に使える | [ADR-0011](decisions/0011-speech-and-accessibility.md) |
-| P7 | S1 で成人向けの本を扱うか | 扱わない（L13 の結論の後に見直す） | publisher-portal-and-catalog の領域 |
-| P8 | サービスが終わるときに、読者へ何を約束するか | 終わりの知らせから 12 か月の再ダウンロードと、期限のないライセンス | [ADR-0006](decisions/0006-licence-and-rights-protection.md) |
-| P9 | 権利の理由で利用を止めたときの返金 | 購入からの期間によらず全額。決済の側へ頼むのは、誤りを戻せるように、止めてから 72 時間の後 | [ADR-0007](decisions/0007-revision-and-withdrawal.md) |
-| P12 | 試し読みの量 | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | publisher-portal-and-catalog の領域 |
-| P17 | 「保護なし」の本を、買った人がファイル（EPUB 3）で受け取れる機能を S1 に入れるか | 入れる。S1 では、EPUB 3 で入稿したリフローの本だけ。入れないと、「保護なし」を選ぶ意味がサービスの終わりのときだけになる | [licensing-and-protection.md](architecture/licensing-and-protection.md) の 5.6 節 |
-| P19 | AI で作った中身の申告を、読者に見せるか | S1 は集めるだけにし、見せない。申告の正しさを確かめられないため | publisher-portal-and-catalog.md の 4.2 節 |
-| P20 | S1 で、国語辞典のデータを契約して入れるか | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出し、後からパックを足す | [ADR-0064](decisions/0064-dictionary-packs-and-licences.md) |
-| P21 | 電子ペーパーのめくりの目標（K1、NFR-001）を、描き直しの種類で分けるか | 分ける。`page` は p95 450 ms、`full` は p95 900 ms。混ぜると p95 は `full` の時間（見込み 約 740 ms）で決まり、450 ms を満たさない。QA の確認も要る | [ADR-0037](decisions/0037-refresh-plan-and-ghost-budget.md) |
-| P22 | メールだけで回復した読者に、前のメモと続きの場所を見せることと、新しい購入を、72 時間止めてよいか | 止める。買った本はすぐ読める。リカバリーコードのある人と、前からの端末がある人は待たない | [reader-accounts.md](architecture/reader-accounts.md) |
-| P23 | サインアウトで、その端末の本と記録を消してよいか | 消す。買った本は取り直せる。未送信のメモは先に送り、送れなければ読者が選ぶ | [ADR-0083](decisions/0083-one-reader-per-device-and-temporary-slot.md) |
 
 ### PM の確認済みの決定
 
@@ -172,15 +159,28 @@ S1 の判定（E16）で、次をすべて満たす。
 | # | 問い | 決定 | 置き場所 |
 | --- | --- | --- | --- |
 | P1 | 1 アカウントに登録できる端末の数 | 10 台。外す操作は 30 日に 5 台まで。本ごとの上限は設けない | [ADR-0006](decisions/0006-licence-and-rights-protection.md) |
+| P2 | 改訂の届け方の既定 | 訂正は自動、変更は読者が選ぶ。買った時の内容も選べる | [ADR-0007](decisions/0007-revision-and-withdrawal.md) |
 | P3 | 読み放題の分け方（会員ごとか、全体の基金か）と分配率。読まなかった会員の分の配り方 | 会員ごと。分配率は 50% を仮に置き、`payout-sim-poc` の後に決める。読まなかった会員の分は、読んだ会員に同じ額ずつ足し、会費を超えさせない。量で分けると、機械でめくる 1 会員が会費の 8 倍を動かせる。L8 の結論で見直す | [ADR-0008](decisions/0008-subscription-reading-and-payout.md)、[ADR-0059](decisions/0059-common-share-and-unfunded-reading.md) |
 | P4 | 漫画と文字の本の、量の係数。前付けと後付け（目次、奥付、広告）を量に入れるか | 固定レイアウト 0.5 を仮に置き、分野ごとの取り分を見て決める。前付けと後付けは数えない（[ADR-0017](decisions/0017-standard-page-boundaries-and-carry-over.md)）。係数は `payout-sim-poc` の後に見直す | 同上 |
+| P5 | 権利の保護の既定 | 「保護あり」を既定にし、作者が本ごとに「なし」を選べる | [ADR-0006](decisions/0006-licence-and-rights-protection.md) |
+| P6 | 作者が、アプリの「聞く」を止められるようにするか | 止められる。OS の読み上げソフトは常に使える。L4 の結論で見直す | [ADR-0011](decisions/0011-speech-and-accessibility.md) |
+| P7 | S1 で成人向けの本を扱うか | 扱わない（L13 の結論の後に見直す） | publisher-portal-and-catalog の領域 |
+| P8 | サービスが終わるときに、読者へ何を約束するか | 終わりの知らせから 12 か月の再ダウンロードと、期限のないライセンス。L11 の結論で見直す | [ADR-0006](decisions/0006-licence-and-rights-protection.md) |
+| P9 | 権利の理由で利用を止めたときの返金 | 購入からの期間によらず全額。決済の側へ頼むのは、誤りを戻せるように、止めてから 72 時間の後。L11・L14 の結論で見直す | [ADR-0007](decisions/0007-revision-and-withdrawal.md) |
 | P10 | ブラウザで読む機能を S1 に入れるか | 入れない。ブラウザは購入と投稿だけ | [ADR-0032](decisions/0032-no-browser-reading-in-s1.md) |
 | P11 | S1 で受ける電子ペーパーの端末 | Android の系統で、鍵の保管と描き直しの種類を確かめられた 2 機種 | [ADR-0010](decisions/0010-epaper-rendering.md) |
+| P12 | 試し読みの量 | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | publisher-portal-and-catalog の領域 |
 | P13 | 原価の目標 0.06 USD が妥当か（見込みは約 0.047 USD。漫画を読む量が 1.5 倍なら約 0.057 USD） | `delivery-cost-poc` の後に見直す | [architecture/README.md](architecture/README.md) の 2.1 節 |
 | P14 | 読み放題に入れる本に、ほかの店で売らないことを求めるか | 求めない。L6 の結論で見直す | subscription-and-payouts の領域、L6 |
 | P15 | 売れた本の、作者の取り分の率（P3 は読み放題だけを扱う） | 税抜きの 70% の 1 つだけにし、配信の費用を引かない。出版社とは契約で別の率を持てる。L7・L8 の結論で見直す | [publisher-portal-and-catalog.md](architecture/publisher-portal-and-catalog.md) の 4.5 節 |
 | P16 | 無料の体験で読まれた分と、返金された会費の分を、本システムが負担するか | 負担する。作者の取り分は減らさない。体験は 1 人 1 か月 445 円まで、返金は会費の 1% を目安に見張る | [ADR-0059](decisions/0059-common-share-and-unfunded-reading.md)、[ADR-0060](decisions/0060-holds-close-and-adjustments.md) |
+| P17 | 「保護なし」の本を、買った人がファイル（EPUB 3）で受け取れる機能を S1 に入れるか | 入れる。S1 では、EPUB 3 で入稿したリフローの本だけ。入れないと、「保護なし」を選ぶ意味がサービスの終わりのときだけになる | [licensing-and-protection.md](architecture/licensing-and-protection.md) の 5.6 節 |
 | P18 | 売り場の検索と並びを、S1 でどこまで作るか | 題・著者・ISBN の検索と新しい順だけ。売れた順とおすすめは作らない | [publisher-portal-and-catalog.md](architecture/publisher-portal-and-catalog.md) の 4.11 節 |
+| P19 | AI で作った中身の申告を、読者に見せるか | S1 は集めるだけにし、見せない。申告の正しさを確かめられないため | publisher-portal-and-catalog.md の 4.2 節 |
+| P20 | S1 で、国語辞典のデータを契約して入れるか | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出し、後からパックを足す | [ADR-0064](decisions/0064-dictionary-packs-and-licences.md) |
+| P21 | 電子ペーパーのめくりの目標（K1、NFR-001）を、描き直しの種類で分けるか | 分ける。`page` は p95 450 ms、`full` は p95 900 ms。混ぜると p95 は `full` の時間（見込み 約 740 ms）で決まり、450 ms を満たさない。QA の確認も要る | [ADR-0037](decisions/0037-refresh-plan-and-ghost-budget.md) |
+| P22 | メールだけで回復した読者に、前のメモと続きの場所を見せることと、新しい購入を、72 時間止めてよいか | 止める。買った本はすぐ読める。リカバリーコードのある人と、前からの端末がある人は待たない | [reader-accounts.md](architecture/reader-accounts.md) |
+| P23 | サインアウトで、その端末の本と記録を消してよいか | 消す。買った本は取り直せる。未送信のメモは先に送り、送れなければ読者が選ぶ | [ADR-0083](decisions/0083-one-reader-per-device-and-temporary-slot.md) |
 
 ### 選定・計測で決めるもの（法務以外）
 

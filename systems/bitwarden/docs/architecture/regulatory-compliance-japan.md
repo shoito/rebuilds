@@ -110,7 +110,7 @@ flowchart LR
 | `legal.org_client_events_enabled` | L1 | admin-and-audit | `false`。端末の申告（`client`）を集めない。`server` と `signed` は残す | 要る |
 | `legal.org_contract_terms_version` | L1 | billing-and-plans | 組織の契約を受けない（委託か、取り扱わない形かで条項が変わる） | 要る |
 | `legal.distribution_countries` | L3 | client-release | 日本のストアだけ | 要る |
-| `legal.source_publication_allowed` | L3・L8 | client-release | `false`。ソースを公開しない（P16 と一緒に決める） | — |
+| `legal.source_publication_allowed` | L3・L8 | client-release | `false`。ソースを公開しない（公開する方針は P16 で決まった。結論までは公開しない） | — |
 | `legal.request_notice_policy` | L4 | この領域 | 案件ごとに法務の記録を求める | 要る |
 | `legal.deceased_request_policy` | L5 | recovery | 案件ごとに法務へ回す。アカウントを消さず、止めもしない | 要る |
 | `legal.minimum_age_rule` | L6 | login-and-sessions | 登録の画面で年齢を集めない。有料の契約は組織だけ | 要る |

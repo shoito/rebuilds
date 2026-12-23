@@ -290,7 +290,7 @@
       </div>
       <div class="why">違う文に線を付けると、読者が選んでいない文に印が付きます。消すと、読者のものを黙って失わせます。設計は「行き先のないメモ」に元の文と残し、作者が文を戻せば線も戻ります。</div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：4 つの段の決定表と、作者が 4 か所を直す長い例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> の 4.4 節と 4.6 節。小さな訂正は自動で届き、大きな変更は読者が選びます（自動の範囲は P2 の判断待ち、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0049-revision-kind-from-measured-diff.md">ADR-0049</a>）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：4 つの段の決定表と、作者が 4 か所を直す長い例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> の 4.4 節と 4.6 節。小さな訂正は自動で届き、大きな変更は読者が選びます（P2、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0049-revision-kind-from-measured-diff.md">ADR-0049</a>）。</small></p>
   </section>
 
   <section class="s" id="two-devices">
@@ -416,7 +416,7 @@
     <p>毎回きれいに描くと、めくるたびにちらついて待たされます。まったくしないと、跡で読みにくくなります。設計は、<strong>跡のたまり具合を数え、ふつうのめくり 10 回分で 1 回だけきれいに描きます。</strong>見込みは、ふつうが約 0.44 秒、きれいが約 0.74 秒です。</p>
     <p>この端末では、滑らかに動く画面や、くるくる回る印は使いません。動かすたびに跡と電気の無駄が増えるからです。スマートフォンで良い見せ方が、ここでは悪い見せ方になります。</p>
     <p>それでも、続きの位置は同じ「岸」です。<strong>画面の性質が違っても、覚えるものを文字にしておけば、仕組みは 1 つで済みます。</strong></p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0010-epaper-rendering.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0037-refresh-plan-and-ghost-budget.md">ADR-0037</a>、時間の内訳は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/epaper.md">epaper.md</a>。めくりの時間の目標は P21 の判断待ちで、実機では測っていません。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0010-epaper-rendering.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0037-refresh-plan-and-ghost-budget.md">ADR-0037</a>、時間の内訳は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/epaper.md">epaper.md</a>。めくりの時間の目標は、部分と全体の描き直しで分けます（P21）。実機では測っていません。</small></p>
   </section>
 
   <section class="s" id="licence">
@@ -438,7 +438,7 @@
     </figure>
     <p><strong>買った本の許可には、期限を付けません。</strong>読み放題で借りた本だけは、最後に確かめてから 30 日です。会員をやめたことを、いつかは知る必要があるからです。</p>
     <div class="callout warn"><span class="label">限り</span><p>期限がないということは、<strong>なくした端末がつながらない間、買った本はそこで読めたまま</strong>だということです。画面を写す行為も防げません。守る目標は「ふつうの使い方で、買っていない人に渡らないこと」までです。作者は、保護なしで売ることも選べます。</p></div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0006-licence-and-rights-protection.md">ADR-0006</a>、発売の瞬間は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/licensing-and-protection.md">licensing-and-protection.md</a>。端末は 10 台までです（P1）。保護なしを既定にするか（P5）は判断待ち、保護の法的な扱いは法務の確認待ち（L2）です。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0006-licence-and-rights-protection.md">ADR-0006</a>、発売の瞬間は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/licensing-and-protection.md">licensing-and-protection.md</a>。端末は 10 台までです（P1）。既定は保護ありです（P5）。保護の法的な扱いは法務の確認待ち（L2）です。</small></p>
   </section>
 
   <section class="s" id="withdrawal">
@@ -453,7 +453,7 @@
       <tr><td>文の抜けなど、重い欠陥</td><td>止める</td><td>読める。直したものを届ける</td><td>直したものだけ</td></tr>
       <tr><td>返金した</td><td>—</td><td>その人だけ止める</td><td>止める</td></tr>
     </table>
-    <p>「止める」は<strong>開けない状態にすること</strong>で、ファイルを黙って消すことではありません。本棚には、本の名前、理由、日付、返金の案内が残ります。メモは読者のものなので、いつでも書き出せます。買った人の利用を止めたら全額を返す案ですが、PM の判断待ち（P9）です。</p>
+    <p>「止める」は<strong>開けない状態にすること</strong>で、ファイルを黙って消すことではありません。本棚には、本の名前、理由、日付、返金の案内が残ります。メモは読者のものなので、いつでも書き出せます。買った人の利用を止めたら、全額を返します（P9）。法務の結論で見直します。</p>
     <p>人は番号を打ち間違えます。買った人 45 人の本を止めるつもりで、3,200 人の本を選んだ例では、4 人が承認してしまいました。それでも、裁判所の命令でなければ<strong>効くまで 24 時間待つ</strong>ので、その間に見つかり、影響は 0 で取り消せます。</p>
     <div class="quiz" data-answer="2">
       <p class="q">ある本に「私の作品の盗用だ」という申し立てが届き、形も対象も確かめられました。結論はまだです。設計はどうしますか。</p>

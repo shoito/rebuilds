@@ -353,8 +353,8 @@
       <li><strong>火曜 8:10</strong>：鈴木さんが続きを行い、新しいマスターパスワードを決めます。保管庫はそのままです。</li>
     </ol></div>
     <p>待ちは、暗号の守りではありません。<strong>本人が気づくための時間</strong>です。紙とメールの両方を盗まれ、本人が知らせに気づかなければ、中身は読まれます。待つ時間は、残っている手段によって 0・24・72 時間に分けます（仮の値）。</p>
-    <p>紙もなければ、個人の中身は戻りません。空の保管庫で始め直します。前の保管庫はすぐに消さず、閉じたまま 90 日残します。後で紙が見つかるかもしれないからです（P19 の判断待ち）。</p>
-    <p>会社では、忘れた社員のために、組織の回復の鍵を置けます。<strong>戻せるのは組織の項目だけ</strong>で、社員個人の保管庫は対象にしません（P1 の判断待ち）。2 人の管理者の承認も要りますが、これはサーバーが守る手順です。回復の管理者 1 人と、悪意のあるサーバーが組めば破れます。</p>
+    <p>紙もなければ、個人の中身は戻りません。空の保管庫で始め直します。前の保管庫はすぐに消さず、閉じたまま 90 日残します。後で紙が見つかるかもしれないからです（P19）。</p>
+    <p>会社では、忘れた社員のために、組織の回復の鍵を置けます。<strong>戻せるのは組織の項目だけ</strong>で、社員個人の保管庫は対象にしません（P1）。2 人の管理者の承認も要りますが、これはサーバーが守る手順です。回復の管理者 1 人と、悪意のあるサーバーが組めば破れます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">「大口の顧客だけ、サポートが保管庫を開け直せるようにしたい」と頼まれました。起きることは、どれか。</p>
       <div class="opts">
@@ -409,7 +409,7 @@
       <div class="card"><h3>ほかのサイトのために預かるもの</h3><p>秘密の鍵を、項目の暗号文の中に入れて同期します。どの端末でも使えます。使うたびに、本人の確かめを求めます。</p></div>
     </div>
     <p>預かるパスキーには、代償があります。ふつうのパスキーは、1 台の端末の奥や OS の保管に置かれます。預ければ便利になりますが、<strong>保管庫が開くと、パスワードと一緒に読まれます。</strong>盗難の節の「全部読まれる」には、これも入ります。</p>
-    <p>2 段階のログインの種を、パスワードと同じ項目に置く時も同じです。2 つの鍵を、1 つの箱に入れることになります。画面では、大事なアカウントには別の端末か物理の鍵を勧めます（置けるようにするかは P12 の判断待ち）。</p>
+    <p>2 段階のログインの種を、パスワードと同じ項目に置く時も同じです。2 つの鍵を、1 つの箱に入れることになります。画面では、大事なアカウントには別の端末か物理の鍵を勧めます（同じ項目に置くこともできます。P12）。</p>
     <p class="doc-only"><small>設計で効くところ：預かるものと検査の表（DT-PK-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/passkeys.md">passkeys.md</a> の 4 節、開くためのパスキーは <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0020-passkey-unlock-with-prf.md">ADR-0020</a>、サイトの中でのパスキーの仕組みは <a href="../../../auth0/docs/primer/index.html#passkeys">Auth0 の資料</a>。</small></p>
   </section>
 
@@ -468,7 +468,7 @@
       <li><a href="../../../app-store/docs/primer/index.html#signing">App Store</a>：配る側から見た、開発者とストアの 2 段の署名。この設計は、そのストアを使って配られる側にいる</li>
       <li><a href="../../../vscode/docs/primer/index.html#supply-chain">VS Code</a>：他人の拡張の乗っ取りから被害までに、検査と待ち時間を置く</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0009-client-integrity-and-distribution.md">ADR-0009</a>、署名のゲートと段は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/client-release.md">client-release.md</a> の 4 節、公開の記録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0056-public-release-log.md">ADR-0056</a>、疑いが出た時は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/client-release-compromise.md">runbooks/client-release-compromise.md</a>。ソースを公開するか（P16）は PM の判断待ちです。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0009-client-integrity-and-distribution.md">ADR-0009</a>、署名のゲートと段は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/client-release.md">client-release.md</a> の 4 節、公開の記録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0056-public-release-log.md">ADR-0056</a>、疑いが出た時は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/client-release-compromise.md">runbooks/client-release-compromise.md</a>。ソースは公開する方針で（P16）、時期は法務の結論の後です（L3・L8）。</small></p>
   </section>
 
   <section class="s" id="data-model">
@@ -572,7 +572,7 @@
       <tr><th>項目</th><th>本家（2026-12-23 に確認）</th><th>この設計</th></tr>
       <tr><td>ログイン</td><td>導いたハッシュを送り、サーバーで比べる</td><td>推測の材料を送らない（OPAQUE）</td></tr>
       <tr><td>組織の鍵</td><td>組織に 1 つ。替えられない</td><td>コレクションごと・世代ごと</td></tr>
-      <tr><td>組織の回復</td><td>利用者の鍵を戻せる</td><td>組織の項目だけ（P1 の判断待ち）</td></tr>
+      <tr><td>組織の回復</td><td>利用者の鍵を戻せる</td><td>組織の項目だけ（P1）</td></tr>
       <tr><td>指紋の照合</td><td>5 つの英単語を見比べる</td><td>30 桁を聞いて、打ち込む</td></tr>
       <tr><td>自動入力の画面</td><td>ページの中のメニューも選べる</td><td>ページの外だけ</td></tr>
       <tr><td>施錠</td><td>「しない」も選べる</td><td>上限がある</td></tr>

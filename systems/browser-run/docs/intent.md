@@ -129,11 +129,6 @@ S1 の判定（E13）で、次をすべて満たす。
 
 | # | 問い | 推奨 | 置き場所 |
 | --- | --- | --- | --- |
-| P6 | 保持：操作の記録 90 日（上限 1 年）、画面の記録 30 日、クロールの結果 14 日 | この値で始める（L5・L9 の後に確定） | [ADR-0009](decisions/0009-recording-format-masking-retention.md) |
-| P7 | robots.txt を、セッションと 1 回だけの操作に当てるか | 当てない。ただし、1 つの送り先への速さの上限は当てる（L3 の後に確定） | [ADR-0011](decisions/0011-crawler-identity-and-politeness.md) |
-| P12 | 使ってはいけない用途の一覧（大量のアカウントの作成、買い占め、投票、個人の追跡など） | 一覧を作り、規約に入れる | [abuse-and-legal.md](architecture/abuse-and-legal.md) |
-| P14 | 構造化の抽出のモデル：本システムが選ぶか、テナントが選ぶか | 既定は日本の地域で動くモデル。テナントが自分の鍵で替えられる | [quick-actions.md](architecture/quick-actions.md) |
-| P19 | MCP の接続で、秘密の差し込みに毎回の承認を求めるのを既定にするか（セキュリティと決める） | 既定は求めない（`auto`）。ホストと欄の種類の条件で送り先は縛れ、毎回の承認は押し疲れを生む。登録の画面で `approve` を選べる | [mcp-and-agent-safety.md](architecture/mcp-and-agent-safety.md) |
 | P24 | 請求の通貨を、円と米ドルのどちらにするか（P1 は額だけを決めた） | 推奨なし。請求の製品（P22）を選ぶ時に決める。円にすると、AWS の費用との差の為替を本システムが持つ | [metering-and-billing.md](architecture/metering-and-billing.md) |
 
 ### PM の確認済みの決定
@@ -147,15 +142,20 @@ S1 の判定（E13）で、次をすべて満たす。
 | P3 | 無料の枠を作るか | 作らない。支払いの手段を確かめた 14 日の試用にする（悪用を減らす） | [abuse-and-legal.md](architecture/abuse-and-legal.md) |
 | P4 | サインインなしのライブビューのリンク | 既定で無効。管理者が有効にできる | [ADR-0008](decisions/0008-live-view-and-control-lock.md) |
 | P5 | 引き渡しの既定を「見えない」にするか | する | 同上 |
+| P6 | 保持：操作の記録 90 日（上限 1 年）、画面の記録 30 日、クロールの結果 14 日 | この値で始める。L5・L9 の結論で見直す | [ADR-0009](decisions/0009-recording-format-masking-retention.md) |
+| P7 | robots.txt を、セッションと 1 回だけの操作に当てるか | 当てない。ただし、1 つの送り先への速さの上限は当てる。L3 の結論で見直す | [ADR-0011](decisions/0011-crawler-identity-and-politeness.md) |
 | P8 | クロールの間隔 1 秒と、1 つのホストの 1 日 1 万ページ（全テナントの合計） | この値で始める | 同上 |
 | P9 | 普通のセッションにも、名乗りの署名を付け、外せなくするか | 付ける。外せなくする | 同上 |
 | P10 | 許可の一覧の既定：MCP と秘密では必須、ほかは「公開のサイトは全部よい」 | この線で始める | [ADR-0006](decisions/0006-egress-proxy-and-ssrf.md) |
 | P11 | ダウンロードの既定 | 無効。セッションごとに有効にする | 同上 |
+| P12 | 使ってはいけない用途の一覧（大量のアカウントの作成、買い占め、投票、個人の追跡など） | 一覧を作り、規約に入れる | [abuse-and-legal.md](architecture/abuse-and-legal.md) |
 | P13 | 大阪に、ブラウザのホストを持つか（東京の停止のとき） | S1 は持たない。台帳の写しだけを置き、貸し出しの再開は 24 時間を目安にする | [architecture/README.md](architecture/README.md) の 3 節 |
+| P14 | 構造化の抽出のモデル：本システムが選ぶか、テナントが選ぶか | 既定は日本の地域で動くモデル。テナントが自分の鍵で替えられる | [quick-actions.md](architecture/quick-actions.md) |
 | P15 | 1 回だけの操作の結果の写し（本家は既定 5 秒） | 既定は写さない。有効にしてもテナントの中だけ | 同上 |
 | P16 | テナントの同時の数の既定 | 50。申請で上げる | [ADR-0012](decisions/0012-metering-quotas-and-fairness.md) |
 | P17 | S1 の本番の前に、外部のペンテストの合格を条件にするか | する（VM の root からの攻めを含める） | [roadmap.md](roadmap.md) の E13 |
 | P18 | 人の返事を待つ間のブラウザ時間に課金するか | する。待つ期限と、かかる額を画面に出す | [ADR-0008](decisions/0008-live-view-and-control-lock.md) |
+| P19 | MCP の接続で、秘密の差し込みに毎回の承認を求めるのを既定にするか（セキュリティと決める） | 既定は求めない（`auto`）。ホストと欄の種類の条件で送り先は縛れ、毎回の承認は押し疲れを生む。登録の画面で `approve` を選べる。セキュリティの確認も要る | [mcp-and-agent-safety.md](architecture/mcp-and-agent-safety.md) |
 | P20 | テナントの IdP でのサインイン（SSO）を必須にする機能を、S1 に入れるか | 入れる。利用者の自動の出し入れ（SCIM）は S2 | [tenancy-and-access.md](architecture/tenancy-and-access.md) |
 | P21 | 契約した同時の数に値を付けるか（P1 と一緒に決める） | 既定の 50 は含め、増やす分だけ月額にする | [metering-and-billing.md](architecture/metering-and-billing.md) |
 | P22 | MVP の請求書と支払いを、何で行うか。Stripe の題材は、請求書とサブスクリプションを MVP の外に置いている | 外の請求の製品を、アダプターの後ろで使う。本システムは請求の行までを作る | 同上 |

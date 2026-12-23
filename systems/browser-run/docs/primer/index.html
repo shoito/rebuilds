@@ -377,7 +377,7 @@ login.idp.example</code></pre>
       <tr><td>値を直接に送れる先</td><td>許可の一覧のホストだけ</td><td>偽れない</td></tr>
     </table>
     <p>会社に 300 の秘密があり、このセッションが <code>crm-login</code> 1 つだけを宣言していたとします。奪われた時に危ないのは、300 のうちの 1 つです。残りの 299 は、同じ会社のものでも出ません。<strong>宣言を少なくするほど、最悪の日が軽くなります。</strong></p>
-    <p>承認を毎回求めれば、もっと固くなります。けれども人は、たくさん聞かれると読まずに押します。AI の接続で、秘密の承認を毎回にするのを既定にするかは、PM とセキュリティの判断待ちです（P19。推奨は「既定では求めない」）。</p>
+    <p>承認を毎回求めれば、もっと固くなります。けれども人は、たくさん聞かれると読まずに押します。だから AI の接続でも、秘密の承認を毎回は求めないのを既定にします（P19。セキュリティの確認はこれから）。登録の画面で、毎回の承認も選べます。</p>
     <div class="callout warn"><span class="label">入れた後のこと</span><p>欄に入ったパスワードと、ログインした後の Cookie は VM の中にあります。段 2 では守れません。だから、許可の一覧と、VM をすぐ捨てることが最後の支えになります。</p></div>
     <p class="doc-only"><small>設計で効くところ：偽れる条件と偽れない条件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/secrets.md">secrets.md</a> の 4.3 節、残る危険の書き方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/data-model/stores.md">stores.md</a> の 7.2 節。300 は、この資料が置いた例です。</small></p>
   </section>
@@ -472,7 +472,7 @@ login.idp.example</code></pre>
       <tr><td>命令の結果、かかった時間、ページが移った先の知らせ</td><td><strong>偽れる。</strong>返事を作るのはブラウザだから</td></tr>
     </table>
     <p>記録そのものが、秘密の漏れ口になってもいけません。操作の記録には、打った文字でなく長さだけを書きます。保管庫から入れた秘密は、長さも書きません。画面の記録では、入力の欄を全部伏せます。それでも、画面の別の場所に写った文字や、画像の中の文字は残ることがあります。</p>
-    <p>置いておく期間は、操作の記録が 90 日、画面の記録が 30 日の案です。PM と法務の確認の後に決まります（P6、L5・L9）。操作の記録が書けない障害では、5 分か 4 MiB までため、その後は AI の側の、画面を変える操作と、Cookie などの秘密を読む操作を断ります。仕事が止まっても、記録のない操作は通しません。</p>
+    <p>置いておく期間は、操作の記録が 90 日、画面の記録が 30 日で始めます（P6）。法務の結論で見直します（L5・L9）。操作の記録が書けない障害では、5 分か 4 MiB までため、その後は AI の側の、画面を変える操作と、Cookie などの秘密を読む操作を断ります。仕事が止まっても、記録のない操作は通しません。</p>
     <div class="quiz" data-answer="2">
       <p class="q">事故の調べで、画面の記録には送信の様子がなく、ゲートの行には、許可した共有のサイトへの接続が 40 回ありました。まず、どちらを手がかりにするか。</p>
       <div class="opts">
@@ -544,7 +544,7 @@ login.idp.example</code></pre>
       </div>
       <p class="why">数える単位は、頼んだ会社ではなく、相手のホストです。会社ごとに守っても、相手の負荷は会社の数だけ増えます（ADR-0011）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md">ADR-0011</a>、2 社が交代で読む例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/crawler.md">crawler.md</a> の 6.3 節、署名の範囲は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0076-bot-signature-scope-and-key-directories.md">ADR-0076</a>。普通のセッションにも署名を付け、外せません（P9）。robots.txt を当てるか（P7）は PM の判断待ち、相手の規約や著作権との関係は法務の確認待ちです（L1・L3）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md">ADR-0011</a>、2 社が交代で読む例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/crawler.md">crawler.md</a> の 6.3 節、署名の範囲は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0076-bot-signature-scope-and-key-directories.md">ADR-0076</a>。普通のセッションにも署名を付け、外せません（P9）。robots.txt は、人の指示で開くセッションには当てず、速さの上限を当てます（P7）。相手の規約や著作権との関係は法務の確認待ちです（L1・L3）。</small></p>
   </section>
 
   <section class="s" id="leftovers">

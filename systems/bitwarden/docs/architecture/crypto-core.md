@@ -353,7 +353,7 @@ sequenceDiagram
 | CR-34 | 名簿の起点の固定と、両方向の照合（[ADR-0029](../decisions/0029-signed-roster-chain.md)、[ADR-0031](../decisions/0031-invitation-and-fingerprint-entry.md)） | 起点の置き換え、別の組織への取り違え、片方だけの照合の扱い | 共有の全項目 | E8 |
 | CR-35 | 役割の変更の署名（ADR-0029） | 前の名簿の役割で判断する形に、権限を上げる道がないか | 同上 | E8 |
 | CR-36 | 締めと、下書きの切り替え（[ADR-0032](../decisions/0032-member-removal-and-staged-rekey.md)） | 抜けた人の署名を締めの後に通せないか。2 つの世代が混ざらないか。切り替えまでの窓の説明が正しいか | 抜けた人への漏れ | E8 |
-| CR-37 | 抜けた人の仕事用の引き継ぎ（[recovery.md](recovery.md) の 4.6 節） | 回復の鍵で開き、新しい世代で渡す順に、すり替えの余地がないか。`manage` の人が残らない時だけ、回復の管理者の署名を受け入れる例外の案を認めてよいか。**確かめるまで実行を出さない**（DOC-075） | 仕事用の項目 | E9 |
+| CR-37 | 組織の回復の包み直しと、抜けた人の仕事用の引き継ぎ（[recovery.md](recovery.md) の 4.4 節の DT-REC-4、4.6 節） | 回復の鍵で開き、新しい世代で渡す順に、すり替えの余地がないか。`manage` の人が残らない時だけ、回復の管理者の署名を受け入れる例外の案を認めてよいか。忘れた本人に、回復の管理者が古い鍵を渡すだけの形（行 2）で、本人の端末が偽の鍵や古い名簿を受け入れないか。**確かめるまで実行を出さない**（DOC-075、DOC-093） | 仕事用の項目と、`manage` の人がいない共有の項目 | E9 |
 | CR-38 | 書き出しのファイルの分けた部分の結び方（[ADR-0060](../decisions/0060-portable-encrypted-export.md)） | 部分の抜き取り・並べ替え・別のファイルとの混ぜを見つけられるか。ファイルのパスワードの強さ | 書き出した全項目 | E10 |
 | CR-39 | OS の鍵の保管での包みと、入力用の索引（[ADR-0051](../decisions/0051-mobile-local-store-and-fill-index.md)、[ADR-0052](../decisions/0052-autofill-extension-unlock-by-os-key.md)） | `device_unlock_key` の条件と、索引の鍵の分け方 | 端末の中の全項目 | E6 |
 | CR-40 | `storage.session` に AK を置く例外（[ADR-0046](../decisions/0046-extension-key-holding-context.md)） | 置いてよいか。`vault-core` に鍵のバイト列を返す口を足すことになる影響。**承認されるまで使わず、鍵を持つ所が止まったら施錠する**（DOC-076） | 解錠中の全項目 | E5 |
