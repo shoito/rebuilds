@@ -90,7 +90,7 @@ erDiagram
 
 ### 3.1 `Superblock`
 
-ディスクのブロック 1 に 1 つ。4096 バイト。上げるときに最初に読み、DT-FS-001 の 1〜3・8・9 行（[filesystem.md](../filesystem.md) の 7.4 節）はこの項目だけで決まる。永続。定義元：[filesystem.md](../filesystem.md) の 5.2 節、ADR-0070、ADR-0072。
+ディスクのブロック 1 に 1 つ。4096 バイト。どの取引の記録にも写しが入る。上げるときは、先にジャーナルを調べ、有効な取引があれば記録の中の写しを、なければブロック 1 を読む。DT-FS-001 の 1〜3・8・9 行（[filesystem.md](../filesystem.md) の 7.4 節）は、その写しの項目だけで決まる。永続。定義元：[filesystem.md](../filesystem.md) の 5.2 節、ADR-0070、ADR-0072。
 
 | 位置 | 項目 | 型 | 意味 |
 | --- | --- | --- | --- |
@@ -102,7 +102,7 @@ erDiagram
 | 0x014 | `block_size` | `u32` | 4096 固定。ほかの値なら上げない（DT-FS-001 の 3 行目として扱う） |
 | 0x018 | `block_count` | `u32` | ディスクのブロックの数（256 MiB で 65536） |
 | 0x01C | `inode_count` | `u32` | inode の表の枠の数（256 MiB で 16384。使える番号は 1〜16383） |
-| 0x020 | `journal_start`、`journal_len` | `u32`×2 | ジャーナルの区画（2、1024）。`journal_len` が 256 より小さければ上げない（DT-FS-001 の 3 行目） |
+| 0x020 | `journal_start`、`journal_len` | `u32`×2 | ジャーナルの区画（2、1024）。`journal_start` は、形のバージョン 1 ではいつも 2。違うか、`journal_len` が 256 より小さければ上げない（DT-FS-001 の 3 行目） |
 | 0x028 | `inode_bitmap_start`、`inode_bitmap_len` | `u32`×2 | inode の空きの表（1026、1） |
 | 0x030 | `data_bitmap_start`、`data_bitmap_len` | `u32`×2 | データの空きの表（1027、2） |
 | 0x038 | `inode_table_start`、`inode_table_len` | `u32`×2 | inode の表（1029、1024） |
@@ -112,7 +112,7 @@ erDiagram
 | 0x050 | `state` | `u16` | 1 = `clean`、2 = `mounted`、3 = `error`（値は**案**） |
 | 0x052 | （予約） | `u16` | 0 |
 | 0x054 | `orphan_head` | `u32` | 孤児の一覧の頭の inode の番号。0 は空 |
-| 0x058 | `last_txn` | `u64` | 最後に確定した取引の番号。次の取引は +1 から |
+| 0x058 | `last_txn` | `u64` | 最後に確定した取引の番号。どの取引も、自分の番号を書いて記録に入れる。次の取引は +1 から |
 | 0x060 | `fs_id` | `[u8; 16]` | ファイルシステムの ID。再現できるイメージでは一覧と中身の SHA-256 の先頭 16 バイト（[ADR-0132](../../decisions/0132-disk-image-manifest-and-reproducible-build.md)） |
 | 0x070 | （予約） | — | 0 で埋める。項目を足すときは互換の機能の印と組で使う |
 | 0xFFC | `checksum` | `u32` | CRC32C。0x000〜0xFFB の全部 |
@@ -122,7 +122,7 @@ erDiagram
 - 区画は重ならず、並びの順で、`data_start + data_len = block_count`。違えば DT-FS-001 の 3 行目（`fs: bad geometry`）。
 - `inode_bitmap_len` = ⌈`inode_count` / 32768⌉、`data_bitmap_len` = ⌈`block_count` / 32768⌉、`inode_table_len` = `inode_count` / 16（`inode_count` は 16 の倍数）。
 - `free_blocks` ≤ `data_len`、`free_inodes` ≤ `inode_count` − 1。
-- `state` は取引の中で書く（読み書きで上げたら `mounted`、きれいに外すと `clean`、動いている間の破損で `error`。ADR-0073）。
+- `state` は取引の中で書く（読み書きで上げたら `mounted`、きれいに外すと `clean`、動いている間の破損で `error`。ADR-0073）。例外はホストの `fsck --repair` で、全体の検査が通った後に `error` を `clean` に戻す。
 - 大きさの上限：`block_count` は 2^32 − 1 まで（16 TiB 弱。[filesystem.md](../filesystem.md) の 10 節）。
 
 ### 3.2 inode の空きの表・データの空きの表
@@ -143,7 +143,7 @@ inode の表の中の 256 バイトの枠。inode の番号 n の枠は、inode 
 
 | 位置 | 項目 | 型 | 意味 |
 | --- | --- | --- | --- |
-| 0x00 | `kind` | `u16` | 0 = 空き、1 = 通常のファイル、2 = ディレクトリ、3 = シンボリックリンク（予約）、4 = FIFO（予約）、5 = 装置（予約）。値は**案** |
+| 0x00 | `kind` | `u16` | 0 = 空き、1 = 通常のファイル、2 = ディレクトリ、3 = シンボリックリンク、4 = FIFO（予約）、5 = 装置（予約）。値は**案** |
 | 0x02 | `mode` | `u16` | 権限のビット 12 個（set-user-ID・set-group-ID・sticky と rwx×3）。`stat` の `st_mode` の下位 12 ビットと同じ並び |
 | 0x04 | `links` | `u32` | リンクの数。ディレクトリは親の項目、自分の `.`、子の `..` を含む。上限 65000 |
 | 0x08 | `uid` | `u32` | 持ち主 |
@@ -165,7 +165,8 @@ inode の表の中の 256 バイトの枠。inode の番号 n の枠は、inode 
 制約：
 
 - `kind` = 0 ⇔ inode の空きの表のビットが 0（軽い検査の 2）。
-- `kind` が予約の値（3〜5）の inode は、S1 のカーネルは作らない。読んだら `EIO` にせず、種類として `stat` で返す（S1 の範囲の問いが決まるまで。[filesystem.md](../filesystem.md) の 14 節）。
+- シンボリックリンク（3）の行き先は、中身のブロック `direct[0]` に置き、`size` をその長さにする。NUL は書かない。`PATH_MAX` − 1（4095）バイトまでなので、1 ブロックに収まる。`size` が 1〜4095 でなければ、下の番号の範囲の外と同じに扱う。このブロックは `MetaBuf` として取引の記録に入れる（2026-12-23 に決めた。DOC-224）。
+- `kind` が予約の値（4・5）の inode は、S1 のカーネルは作らない。読んだら `EIO` にせず、種類として `stat` で返す（[filesystem.md](../filesystem.md) の 14 節）。
 - `size` ≤ (12 + 1024 + 1024 × 1024) × 4096。超える書き込みは `EFBIG`。
 - 「大きさまでの全部のブロックを持つ」：⌈`size` / 4096⌉ 個の論理のブロックが、全部 0 でない番号を持つ（ADR-0072。どの取引の後でも成り立つ）。
 - `flags` のビット 0 が立つ ⇔ 孤児の一覧の鎖にいる。
@@ -207,12 +208,12 @@ inode の表の中の 256 バイトの枠。inode の番号 n の枠は、inode 
 
 | 場面 | 書く項目 |
 | --- | --- |
-| `unlink`・`rename` の上書きでリンクの数が 0、まだ開かれている | inode：`flags` のビット 0、`orphan_next` = 前の頭。スーパーブロック：`orphan_head` = この inode |
-| 切り詰めを始める（最後の `close`、大きな `ftruncate`） | inode：`flags` のビット 1、`truncate_target`。大きな `ftruncate` でも一覧に足す |
+| `unlink`・`rename` の上書きでリンクの数が 0（開かれているかに関わらない） | inode：`flags` のビット 0、`orphan_next` = 前の頭。スーパーブロック：`orphan_head` = この inode |
+| 切り詰めを始める（リンクの数が 0 で、だれも開いていない。大きな `ftruncate`） | inode：`flags` のビット 1、`truncate_target`。大きな `ftruncate` は、この取引で一覧にも足す |
 | 1 つの取引で最大 256 ブロックを後ろから解放 | inode：`size`、`direct`・間接、空きの表 |
 | 終わり | inode：`flags` を戻し、リンクの数 0 なら `kind` = 0。一覧から外す（前の項目の `orphan_next` か `orphan_head` を書き換える） |
 
-制約：一覧は `inode_count` より短い手数で終わる（軽い検査の 4。輪なら読み出し専用）。
+制約：一覧は `inode_count` より短い手数で終わる（軽い検査の 4。輪なら読み出し専用）。リンクの数が 0 で `kind` が 0 でない inode は、どの取引の後でも一覧にいる（2026-12-23 に改めた。以前は、開いていないファイルを一覧に足さず、名前を消した取引の直後の電源断で、だれも返せない領域が残った）。
 
 ### 3.7 読み込みのときの検査の上限
 
@@ -224,6 +225,6 @@ inode の表の中の 256 バイトの枠。inode の番号 n の枠は、inode 
 | inode の `checksum`、`kind` の値、番号の範囲 | その操作は `EIO`、`state` = `error`、読み出し専用 |
 | ディレクトリの項目の `rec_len`（4 の倍数、ブロックの中、8 + `name_len` 以上）、`name_len` 1〜255 | 同上 |
 | 間接の深さ（二重まで）、番号の範囲 | 同上 |
-| ジャーナルの確定のブロックの検査の値 | 再生しない（[journal.md](journal.md)） |
+| ジャーナルの確定のブロックの検査の値、`n`、`targets` の番号 | 再生しない。自分の検査の値だけが合うときと、`n` か番号がおかしいときは、読み出し専用（[journal.md](journal.md) の 3.1・3.2 節） |
 
 [security.md](../security.md) の 4.3 節は項目の長さを「8 の倍数」と書いている。ADR-0070 と [filesystem.md](../filesystem.md) の 5.4 節の「4 の倍数」に合わせた（[data-model.md](../data-model.md) の 8 節）。

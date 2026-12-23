@@ -115,15 +115,16 @@ ID は領域の文書で採番した。意味と確かめ方の正本は、各�
 | PROP-SIG-003 | 性質 | 停止のシグナルと `SIGCONT` が同時に保留にない | [signals](architecture/signals.md) |
 | PROP-SIG-004 | 性質 | 任意の `setpgid`・`setsid`・終了・付け替えの列の後、各グループの `outside_parents` が数え直した値と一致する | [signals](architecture/signals.md) |
 | PROP-FS-001 | 性質 | 書き込みの記録の任意の接頭辞から再生した後、整合の検査が通る | [filesystem](architecture/filesystem.md) |
-| PROP-FS-002 | 性質 | `fsync` が返ったファイルの内容と大きさは、任意の接頭辞からの再生の後も、`fsync` の時点以降のもの | [filesystem](architecture/filesystem.md) |
+| PROP-FS-002 | 性質 | `fsync` が 0 を返したファイルの内容と大きさは、任意の接頭辞からの再生の後も、`fsync` の時点以降のもの（確定の途中と、確定に失敗した後の `fsync` を含む） | [filesystem](architecture/filesystem.md) |
 | PROP-FS-003 | 性質 | 確定していない取引の変更は、再生の後に 1 つも残らない | [filesystem](architecture/filesystem.md) |
-| PROP-FS-004 | 性質 | 再生は冪等で、途中で切れた確定のブロックは再生しない | [filesystem](architecture/filesystem.md) |
+| PROP-FS-004 | 性質 | 再生は冪等で、途中で切れた確定のブロックは再生しない。途中で切れた本来の場所のブロック（スーパーブロックを含む）は、再生で元に戻る | [filesystem](architecture/filesystem.md) |
 | PROP-FS-005 | 性質 | `rename` の後の電源断で、古い名前と新しい名前のどちらか一方だけが、同じ inode を指して残る | [filesystem](architecture/filesystem.md) |
-| PROP-FS-006 | 性質 | 孤児の一覧の処理の後、どの inode からも指されないブロックと、リンクの数 0 で一覧にいない inode が 0 | [filesystem](architecture/filesystem.md) |
+| PROP-FS-006 | 性質 | 孤児の一覧の処理の後、どの inode からも指されないブロック、リンクの数 0 で一覧にいない inode、どの名前からも指されない inode が 0 | [filesystem](architecture/filesystem.md) |
 | PROP-FS-007 | 性質 | バッファの状態は DT-FS-002 にない遷移をしない | [filesystem](architecture/filesystem.md) |
 | PROP-FS-008 | 性質 | どんなディスクの像を上げても、形の crate はパニックせず、エラーか読み出し専用を返す | [filesystem](architecture/filesystem.md) |
 | PROP-FS-009 | 性質 | 確定していない取引で解放したブロックは、その取引の確定まで割り当てない | [filesystem](architecture/filesystem.md) |
-| PROP-FS-011 | 性質 | ジャーナルの書き込みは区画の外に出ない。1 つの取引の記録の数は `cap`（min(1016, 区画の長さ − 2)）を超えず、予約の待ちで止まらない | [filesystem](architecture/filesystem.md) |
+| PROP-FS-011 | 性質 | ジャーナルの書き込みは区画の外に出ない。1 つの取引の記録の数は `cap`（min(1016, 区画の長さ − 2)）を超えず、予約の待ちとロックの待ちで止まらない | [filesystem](architecture/filesystem.md) |
+| PROP-FS-012 | 性質 | 大きさを増やした部分は、書いた所のほかは 0 に読める。縮める取引の確定の前に電源が切れたら、元の中身は変わらない | [filesystem](architecture/filesystem.md) |
 | PROP-FS-010 | 性質 | 欠番。PROP-PROC-006 と同じ性質なので、そちらにまとめた | [filesystem](architecture/filesystem.md) |
 | DT-FS-001 | 決定表 | 上げ方の 12 行（壊したイメージを行ごとに作って上げる） | [filesystem](architecture/filesystem.md) |
 | DT-FS-002 | 決定表 | バッファの状態の 11 行 | [filesystem](architecture/filesystem.md) |

@@ -28,9 +28,9 @@
    | `fs: bad superblock`、`fs: bad geometry` | 上げない | イメージを写して残し、ホストの `fsck` で検査する |
    | `fs: unsupported feature` | 上げない | ディスクの形のバージョンとカーネルのバージョンが合っているかを確かめる（[deploy-and-rollback.md](deploy-and-rollback.md)） |
    | `fs: inconsistent after replay`、`fs: inconsistent` | 読み出し専用 | 下の「対処」の 2 に進む |
-   | `fs: previously marked error, run fsck` | 読み出し専用 | 前の起動で食い違いを見つけている。ホストの `fsck` で検査する |
+   | `fs: previously marked error, run fsck` | 読み出し専用（有効な取引があれば、再生してから） | 前の起動で食い違いを見つけている。ホストの `fsck` で検査する |
    | `fs: ro-compat feature` | 読み出し専用 | ディスクの形のバージョンを確かめる |
-   | `fs: bad journal descriptor` | 再生せず読み出し専用 | ジャーナルの記述のブロックの壊れとして、1 の手順で再現を試みる |
+   | `fs: bad journal` | 再生せず読み出し専用 | 確定したはずの取引が壊れている。電源断だけではこうならない。`fsync` が返った変更を失っていることがある。イメージを写して残し、1 の手順で再現を試みる |
    | `fs: device has no flush, durability not guaranteed` | 読み出し専用 | ディスクの壊れではない。起動器のディスクの設定と、装置がフラッシュの印を出すかを確かめる（[ADR-0083](../decisions/0083-virtio-blk-flush-and-request-ordering.md)） |
 
 5. ブロックの要求の時間の上限か `IOERR` なら：起動器のディスクの同期の方式（`targets/vz.toml` は `full`）と、ホストのディスクの空きを確かめる（[devices-and-drivers](../architecture/devices-and-drivers.md) の 14 節）。
@@ -38,7 +38,7 @@
 ## 対処
 
 1. 被害を止める：試験での不整合なら、原因が直るまで、ファイルシステムの crate への変更のマージを止める。利用者の報告なら、そのディスクのイメージへの書き込みを止めるよう知らせる（読み出し専用で上がっていれば、そのまま使える）。
-2. 回復：`fsck --repair` を動かす前に、ディスクのイメージを写して残す。直すのは写しのほうで、元のイメージは残す。直せないファイルは `lost+found` に移す。ディスクの状態の `error` をどの操作で消すかは、filesystem の領域でまだ決めていない（[filesystem](../architecture/filesystem.md) の 7.4 節は、`error` の状態なら読み出し専用で上げ、`fsck` を動かすよう記録する、までを決めている）。
+2. 回復：`fsck --repair` を動かす前に、ディスクのイメージを写して残す。直すのは写しのほうで、元のイメージは残す。直せないファイルは `lost+found` に移す。ディスクの状態の `error` は、`fsck --repair` が、直した後の全体の検査が全部通ったときに `clean` に戻す。手で書き換えない（[filesystem](../architecture/filesystem.md) の 7.4 節）。
 3. 原因の除去：再現した種から、どの性質（PROP-FS-001〜003）が破れたかを特定し、ジャーナルの確定の順序・フラッシュの出し方・取引の分け方のどこが誤りかを直す。ジャーナルの確定の順序の変更は、人がレビューする（[roadmap.md](../roadmap.md) の「エージェントに任せないこと」）。
 4. 再現の種を、電源断の注入の試験の固定の種に足す。
 
