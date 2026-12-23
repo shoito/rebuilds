@@ -7,6 +7,12 @@
   <updated>2026-12-24T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
   <entry>
+    <title>動かせるページを公開：Dropbox「2 台で同時に直したファイルは、どちらが残るのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/dropbox/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-40</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
     <title>動かせるページを公開：UNIX 系 OS「電源が突然切れても、ファイルはなぜ壊れないのか」</title>
     <link href="https://shoito.github.io/rebuilds/systems/unix-like/lab/"/>
     <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-39</id>
