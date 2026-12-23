@@ -254,6 +254,8 @@ gantt
 
 ## 14. quality.md・runbooks・data-model への項目
 
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
+
 **quality.md**：2.2.2 節の E10 の行に DT-IMG と PROP-PREFETCH を足す。5 節の E10 の合否基準に「10 Mbps、1 秒に 1 ページで白い画面 0 回」を足す。
 
 **runbooks**：同梱の復号器の弱点の知らせを受けたときの手順（`deploy-and-rollback.md` に 1 節）。

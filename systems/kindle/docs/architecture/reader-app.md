@@ -302,10 +302,14 @@ sequenceDiagram
 
 ## 10. 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（P10）。値と状態は、そちらが正本である。
+
 - P10（ブラウザで読む機能）は [ADR-0032](../decisions/0032-no-browser-reading-in-s1.md) に選択肢と推奨を書いた。intent の P10 の「置き場所」を、この ADR にする。
 - 新しく PM に聞くことはない。対応する OS の範囲は、`typeset-poc` の後に、端末の割合を見て決める。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**
 

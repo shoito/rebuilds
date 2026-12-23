@@ -226,10 +226,11 @@ sequenceDiagram
 ### 5.6 「保護なし」の本
 
 - 作者が「保護なし」を選んだ本も、配る形は同じ暗号化したパッケージにする。端末の作りを 2 つに分けないためである。
-- 違いは、買った人が「ファイルで受け取る」を使えることである。渡す形は、変換の結果から作る EPUB 3 にする。作り方は [book-package-and-conversion.md](book-package-and-conversion.md) に頼む。S1 に入れるかは PM の判断待ち（12 節）。
+- 違いは、買った人が「ファイルで受け取る」を使えることである。渡す形は、変換の結果から作る EPUB 3 にする。作り方は [book-package-and-conversion.md](book-package-and-conversion.md) の 7.1 節。S1 に入れるかは PM の判断待ち（P17）。
 - 権利の行に、買った時の設定（`protection_at_purchase`）を残す。後で「保護あり」に変えても、「なし」の時に買った人は受け取り続けられる。逆に「なし」へ変えたら、前に買った人も受け取れる。買ったものに新しい条件を足さない。
 - 読み放題と試し読みでは、ファイルを渡さない。
 - 既定をどちらにするかは P5。
+- 「聞く」の許しも、買った時の値（`listen_allowed_at_purchase`）を同じ行に残す。後の変更を前の購入に及ぼすかは**法務の確認待ち（L4）**。
 
 ## 6. 端末
 
@@ -475,9 +476,13 @@ sequenceDiagram
 
 ### 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（P17）。値と状態は、そちらが正本である。
+
 - **PM**：「保護なし」の本を、買った人がファイル（EPUB 3）で受け取れる機能を S1 に入れるか。推奨は「入れる」。ただし、S1 では EPUB 3 で入稿したリフローの本だけにする。入れない場合、「保護なし」を選ぶ意味が、サービスの終わりのときだけになる。
 
 ## 13. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**
 
@@ -496,7 +501,7 @@ sequenceDiagram
 
 | 表 | 主な列 |
 | --- | --- |
-| `entitlements` | `reader_id`、`edition_id`、`kind`（`purchase`・`loan`・`grant`）、`source`、`order_line_id`、`purchased_content_rev`、`protection_at_purchase`、`granted_at`、`revoked_at`、`revoke_reason`、`refunded_at`。`(source, order_line_id)` で一意 |
+| `entitlements` | `reader_id`、`edition_id`、`kind`（`purchase`・`loan`・`grant`）、`source`、`order_line_id`、`purchased_content_rev`、`protection_at_purchase`、`listen_allowed_at_purchase`、`granted_at`、`revoked_at`、`revoke_reason`、`refunded_at`。`(source, order_line_id)` で一意 |
 | `devices` | `device_id`、`reader_id`、`name`、`model`、`wrap_public_key`、`auth_public_key`、`key_level`、`reinstall_mark_hash`、`state`、`registered_at`、`last_seen_at` |
 | `device_events` | `device_id`、`event`、`counts_as_removal`、`at` |
 | `licence_entries` | `device_id`、`edition_id`、`entry_seq`、`type`（`purchase`・`loan`・`stop`）、`content_revs`、`valid_until`、`reason_code`、`ref_id`、`issued_at`。購入で `valid_until` があれば CHECK で拒む |

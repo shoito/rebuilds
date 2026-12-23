@@ -2,7 +2,7 @@
 
 Kindle の再構築に関する決定。リポジトリ共通の決定は [docs/decisions/](../../../../docs/decisions/README.md) にある（本家の名前・接頭辞を使わない規則は、その ADR-0006。本家の実装を核に使わない規則は、その ADR-0007）。領域ごとの設計と、領域ごとの ADR の番号の範囲は [architecture/](../architecture/README.md) の 7 節を見る。
 
-0001〜0013 は最初の設計の起票で、どれも `proposed`（人の承認を待つ）。
+0001〜0013 は最初の設計、0014 以降は領域の設計の起票で、どれも `proposed`（人の承認を待つ）。
 
 <!-- adr-index:start -->
 | ADR | 決定 | 状態 |

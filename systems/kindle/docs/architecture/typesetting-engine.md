@@ -77,11 +77,11 @@ flowchart LR
 
 **長さの単位。** 1/64 ピクセルの整数。文字の大きさは 8/64 ピクセルの倍数だけを許す。これで二分・四分・八分の空きが、どれも割り切れる。空ける量の余りは、行の頭に近い字間から 1/64 ずつ配る。
 
-**組版の鍵。** ADR-0003 の `layout_key` に、次の 3 つを足す必要がある。どれも行の切れ目を変えるが、ADR-0003 の一覧にない。
+**組版の鍵。** 項目の正本は ADR-0003 の `layout_key`。ここでは、次の 3 つの値の範囲を決める。どれも行の切れ目を変える。
 
-| 足す項目 | 値 | 理由 |
+| 項目 | 値 | 理由 |
 | --- | --- | --- |
-| `kinsoku_level` | `standard`、`loose` | ADR-0003 の本文に 2 つの強さがある |
+| `kinsoku_level` | `standard`、`loose` | 標準（JLReq のレベル 4）と、ゆるい（レベル 3） |
 | `letter_gap` | 0〜文字の大きさの 1/4 | [ADR-0011](../decisions/0011-speech-and-accessibility.md) が字間の調整を求める |
 | `columns` | 1、2 | タブレットの横向きの 2 段 |
 
@@ -311,6 +311,8 @@ sequenceDiagram
 人の判断が要る新しい問いはない。1 行 8 字未満での左そろえ、中付きのルビは、QA と `typeset-poc` で見て決める。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**
 

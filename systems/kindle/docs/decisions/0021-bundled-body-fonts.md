@@ -14,7 +14,7 @@ date: 2026-12-23
 | 候補 | ライセンス | 大きさ（標準・太字） |
 | --- | --- | --- |
 | Noto Serif JP（[noto-cjk](https://github.com/notofonts/noto-cjk) の SubsetOTF） | SIL Open Font License 1.1 | 6.21 MB・6.48 MB |
-| Noto Sans JP（同じ場所） | **未検証**（Serif のライセンスの文だけを見た） | 4.53 MB・4.66 MB |
+| Noto Sans JP（同じ場所の `Sans/LICENSE`） | SIL Open Font License 1.1。ソフトウェアへの同梱を認める（2026-12-23 に確認） | 4.53 MB・4.66 MB |
 | BIZ UDGothic（[公開の場所](https://github.com/googlefonts/morisawa-biz-ud-gothic)） | SIL Open Font License 1.1 | 4.67 MB・4.64 MB |
 | [Source Han Serif](https://github.com/adobe-fonts/source-han-serif) の JP の組 | SIL Open Font License 1.1。「Source」は予約された名前 | 6.21 MB・6.48 MB |
 
@@ -26,7 +26,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。合計は約 31 MB で、ADR-0001 の見込み（数十 MB）に入る。未検証の 1 つは、同梱の前にライセンスの文を人が確かめる。
+1 を採用する。合計は約 31 MB で、ADR-0001 の見込み（数十 MB）に入る。同梱の前に、配るファイルに付いたライセンスの文を人がもう一度確かめる。
 
 - 配られたファイルのまま使い、字の削りや改名をしない。ライセンスの文をアプリの中で読めるようにする。
 - 6 つの組に `font_set_version` を付ける。1 つのアプリは 1 つの組だけを持つ。

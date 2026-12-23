@@ -25,7 +25,7 @@ date: 2026-12-23
 | クラスタ | 中身 | 東京（S1） | 大阪 |
 | --- | --- | --- | --- |
 | `rights` | 作品、内容のバージョン、購入の権利、会員、端末、ライセンス、取り下げ、作者のアカウント | `db.r8g.2xlarge` × 2 | `db.r8g.xlarge` × 1 |
-| `reading` | 位置、ハイライト、メモ、本棚の並び、変更の記録 | `db.r8g.xlarge` × 2 | `db.r8g.large` × 1 |
+| `reading` | 位置、ハイライト、メモ、本棚の並び | `db.r8g.xlarge` × 2 | `db.r8g.large` × 1 |
 | `metering` | 読んだ範囲、生涯に 1 回の印、月の集計、支払いの根拠 | `db.r8g.large` × 2（締めの間は `xlarge`） | `db.r8g.large` × 1 |
 
 - **`metering` に、ほかのクラスタの読者の ID を置かない。** 月ごとの仮の ID と会員との対応は、`metering` の外に置く（ADR-0012）。「生涯に 1 回の印」は会員を知る必要があるので、支払いの保管の中だけで通じる会員の番号を使う。番号の作り方と、対応を `rights` の別のスキーマに置くことは [ADR-0068](0068-reading-stores-and-monthly-pseudonyms.md) が決めた。

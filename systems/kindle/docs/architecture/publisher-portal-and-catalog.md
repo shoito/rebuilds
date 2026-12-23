@@ -23,13 +23,13 @@
 | --- | --- |
 | 入稿の検査、変換、警告の理由のコード | [book-package-and-conversion.md](book-package-and-conversion.md) |
 | 改訂の種類と届け方、取り下げの札、申し立ての受け付け | [revisions-and-withdrawals.md](revisions-and-withdrawals.md) |
-| 予約の本を開く時刻、鍵、試し読みのライセンス | [licensing-and-protection.md](licensing-and-protection.md) |
+| 予約の本を開く時刻、鍵、試し読みの開き方（ライセンスは要らない） | [licensing-and-protection.md](licensing-and-protection.md) |
 | 振り込みと明細 | [subscription-and-payouts.md](subscription-and-payouts.md) |
 | 売り場に出す法令の表示の事項、年齢の確かめ | [privacy-and-regulatory-japan.md](privacy-and-regulatory-japan.md) |
 | 乗っ取りへの待ち（DT-ATO） | [ADR-0073](../decisions/0073-author-account-takeover.md) |
 | カート、決済、消費税の計算、返金 | [Shopify](../../../shopify/docs/architecture/README.md)、[Stripe](../../../stripe/docs/architecture/README.md) の題材 |
 
-売っている作品の検索は、[search-and-dictionary.md](search-and-dictionary.md) がこの領域に任せている。[README.md](README.md) の 7 節の行には書かれていない。S1 の最小の形を 4.11 節に置き、範囲を 10 節で PM に聞く。
+売っている作品の検索は、[search-and-dictionary.md](search-and-dictionary.md) がこの領域に任せている。S1 の最小の形を 4.11 節に置く。範囲は PM の判断待ち（P18）。
 
 ## 2. 要件
 
@@ -212,7 +212,7 @@ gantt
 
 **売れた本の取り分。** 率は `royalty_schedules`（契約の種類 × 期間）で引く。形は [app-store の ADR-0066](../../../app-store/docs/decisions/0066-commission-schedule-lookup.md) を引き継ぐ。当たる行がなければ売らない。率の値は、どの文書にもまだない。10 節の問いで PM に聞く。
 
-例：税込み 1,100 円の本。消費税 10% として税抜き 1,000 円。率を仮に 70% とすると、作者へ 700 円、本システムに 300 円。漫画 80 MB の配信の費用は、0.09 USD/GB（**未検証**）で 1 回 約 0.007 USD で、取り分から引かなくても率に収まる。
+例：税込み 1,100 円の本。消費税 10% として税抜き 1,000 円。率を仮に 70% とすると、作者へ 700 円、本システムに 300 円。漫画 80 MB の配信の費用は、0.09 USD/GB（CloudFront の料金の頁の段階の値を平均したもの）で 1 回 約 0.007 USD で、取り分から引かなくても率に収まる。
 
 ### 4.6 発売日と予約
 
@@ -374,6 +374,8 @@ sequenceDiagram
 
 ## 10. 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（取り分の率は P15、売り場の検索は P18、AI の申告は P19、契約の期間は L1）。値と状態は、そちらが正本である。
+
 | 問い | 推奨 | 影響 |
 | --- | --- | --- |
 | 売れた本の、作者の取り分の率（PM）。intent の P3 は読み放題だけを扱う | 税抜きの 70% の 1 つだけにし、配信の費用を引かない。出版社との契約では別の率を持てる | 4.5 節の `royalty_schedules`。E9 と E12 の前に要る |
@@ -382,6 +384,8 @@ sequenceDiagram
 | L1 への追加：期間の定めのない契約を受けるか。第 83 条の 3 年を、どの日から数えるか | —（法務） | DT-RIGHTS の 6 |
 
 ## 11. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**
 

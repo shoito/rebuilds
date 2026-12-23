@@ -30,8 +30,11 @@ date: 2026-12-23
 ```
 layout_key = (content_rev, build_id, engine_version, font_set_version,
               page_width, page_height, font_size, line_gap, margins,
-              writing_mode, font_family, ruby_mode)
+              writing_mode, font_family, ruby_mode,
+              kinsoku_level, letter_gap, columns)
 ```
+
+> 2026-12-23 の注記：禁則の強さ（`kinsoku_level`）、字間（`letter_gap`）、段の数（`columns`）を足した。どれも行の切れ目を変えるのに、最初の一覧になかった。値の範囲は [typesetting-engine.md](../architecture/typesetting-engine.md) の 4.1 節にある。
 
 - 長さは 1/64 ピクセルの整数で計算する。浮動小数点を使わない。CPU と OS で結果が変わる原因をなくす。
 - 書体は同梱したものだけを使う。無い文字は、同梱の中で決めた順に探す。OS の書体へ逃げない。
@@ -48,7 +51,7 @@ layout_key = (content_rev, build_id, engine_version, font_set_version,
 
 | 規則 | 決定 | 根拠 |
 | --- | --- | --- |
-| 行頭・行末の禁則 | JLReq の分類の表を正本にする。強さは「標準」と「ゆるい」（小書きの仮名と長音を許す）の 2 つ | JLReq 3.1.7・3.1.8・附属書 A |
+| 行頭・行末の禁則 | JLReq の分類の表を正本にする。強さは「標準」と「ゆるい」（小書きの仮名・長音・「々」を行頭に許す）の 2 つ。標準は JLReq のレベル 4、ゆるいはレベル 3 に当たる | JLReq 3.1.7・3.1.8・附属書 A |
 | 行の調整 | 句読点と括弧の空きを先に詰め、次に空ける。文字の間を広げるのは最後 | JLReq 3.8 |
 | ルビ | 1 文字ごと、語のまとまり、熟語の 3 種。親の文字の途中で改行できるのは 1 文字ごとと熟語だけ | JLReq 3.3 |
 | 縦中横 | 半角の数字 2 桁までを自動で横に並べる。3 桁以上は本の指定があるときだけ | JLReq 3.2.5。自動の桁の数は本システムの値 |

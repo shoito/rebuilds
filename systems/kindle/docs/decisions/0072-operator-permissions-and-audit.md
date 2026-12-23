@@ -29,7 +29,7 @@ date: 2026-12-23
 
 - 承認は、画面のボタンではなく、対象・理由・人数を含む中身へのパスキーの署名にする。承認の後に対象が変わったら、署名が合わず実行されない。
 - 読者や作者になりすまして入る機能を作らない。
-- 監査の保持の期間は `legal.retention` の監査の行に置く（[ADR-0070](0070-legal-catalogue-and-notices.md)）。仮の値は 7 年（[app-store の ADR-0099](../../../app-store/docs/decisions/0099-data-classes-and-retention.md) と同じ）で、L9 と合わせて法務が確かめる。
+- 監査の保持の期間は `legal.retention` の `retention.audit` の行に置く（[ADR-0070](0070-legal-catalogue-and-notices.md)）。仮の値は 7 年（[app-store の ADR-0099](../../../app-store/docs/decisions/0099-data-classes-and-retention.md) と同じ）で、L9 と合わせて法務が確かめる。
 
 ### 他の案を選ばなかった理由
 

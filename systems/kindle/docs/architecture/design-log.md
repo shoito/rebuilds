@@ -1,0 +1,115 @@
+# Design log: Kindle
+
+設計の工程ごとに決めたことの記録。今の結論は [README.md](README.md) と各領域の文書と ADR にあり、ここはその経緯を残す。新しい記録は末尾に足す。
+
+## 2026-12-23：統合
+
+17 の領域の文書を 5 つに分けて並行で書き、突き合わせた。解いたものと、判断に回したものを残す。ADR はどれも `proposed` のままで、決定の意味が変わる土台の ADR には `2026-12-23 の注記` を足した。
+
+### 解いたもの
+
+| 食い違い | 結論 | 直した文書 |
+| --- | --- | --- |
+| 改行を変える設定のうち、禁則の強さ・字間・段の数が `layout_key` にない | 3 つを足した。同じ `layout_key` なら同じ行になる | [ADR-0003](../decisions/0003-typesetting-engine.md)、[typesetting-engine.md](typesetting-engine.md) |
+| 部品の表に、ADR が使う部品（SQLite、UniFFI、COSE、HPKE、書体、辞書など）がない | 表に行を足した。表にない部品は使わない規則は変えない | [ADR-0001](../decisions/0001-platform-and-stack.md) |
+| 全体の図で、変換の部品が暗号化もする | 変換は `book-convert`、暗号化は `package-sealer`。鍵を持つ側と、信用しない入稿を開く側を分ける | [README.md](README.md) の 1.2 節、[ADR-0005](../decisions/0005-book-package-and-conversion.md) |
+| 改訂で変わった部分だけを取る（ADR-0005）ことと、`content_rev` ごとの鍵で部分を直に暗号化する（ADR-0006）ことが両立しない | 部分ごとの鍵で暗号化し、その鍵を本の鍵で包む。ライセンスが渡すのは本の鍵 1 つのまま | [ADR-0005](../decisions/0005-book-package-and-conversion.md)、[ADR-0006](../decisions/0006-licence-and-rights-protection.md)、[ADR-0026](../decisions/0026-package-parts-manifest-and-part-keys.md) |
+| AVIF を読めない端末に JPEG を出すか。相手のいないページに空白を足すか | 復号の部品をアプリに同梱し、JPEG は作らない。空白のページは足さず、数えない空きの枠にする | [ADR-0009](../decisions/0009-fixed-layout-and-manga.md) |
+| 試し読みに鍵やライセンスがあるか（3 通りの記述） | どちらもない。暗号化しない部分と、署名した目録とハッシュで届ける | [ADR-0006](../decisions/0006-licence-and-rights-protection.md)、[ADR-0055](../decisions/0055-sample-package-boundary.md)、[book-package-and-conversion.md](book-package-and-conversion.md)、[publisher-portal-and-catalog.md](publisher-portal-and-catalog.md) |
+| 同期を切る設定が、位置だけか、メモも含むか | 位置・ハイライト・メモ・しおりをまとめて 1 つ | [ADR-0012](../decisions/0012-reading-history-privacy.md)、[library-and-sync.md](library-and-sync.md) |
+| NFR-006 の時間は守れても、読者が何を見るかが書かれていない | 別の端末で開いた時の見え方を、場面ごとの表にした | [library-and-sync.md](library-and-sync.md)、[README.md](README.md) |
+| 100 人を超える取り下げの承認の人数が、DT-WDGUARD と運用者の表で違う | 人数の正本は DT-WDGUARD。運用者の表の O1 は、それに従う | [security.md](security.md)、[ADR-0051](../decisions/0051-withdrawal-approval-wait-and-limits.md) |
+| W3 の「すぐに」が、申し立てが届いた時か、形を確かめた時か | 権利の担当が形を確かめた時。販売の停止は 1 人で効き、100 人を超えるときは、再ダウンロードの停止だけ 1 人の承認を足す。待ち時間はない。順の当否は L14 | [ADR-0007](../decisions/0007-revision-and-withdrawal.md)、[revisions-and-withdrawals.md](revisions-and-withdrawals.md) |
+| 共通の分を「全会員の量で分ける」と、「1 会員が動かす額は分配分まで」が両立しない（例では 1 会員が約 7,417 円を動かせる） | 読んだ会員に同じ額ずつ足し、枠は会費を超えない。NFR-011 も枠で書いた。採用は PM の P3 | [ADR-0008](../decisions/0008-subscription-reading-and-payout.md)、[ADR-0059](../decisions/0059-common-share-and-unfunded-reading.md)、[README.md](README.md)、[AGENTS.md](../../AGENTS.md) |
+| 読書の記録を消した後も、生涯で 1 回だけ数える印が残る | ADR-0012 の「消える」の例外と書き、読者に見せる文に、残る項目と期間を入れた。許されるかは L9 | [ADR-0012](../decisions/0012-reading-history-privacy.md)、[ADR-0068](../decisions/0068-reading-stores-and-monthly-pseudonyms.md)、[privacy-and-regulatory-japan.md](privacy-and-regulatory-japan.md) |
+| 電子ペーパーの p95 450 ms に、全体の描き直しを含むと満たせない | `page` と `full` を分けた形で書き、PM の P21 にした | [ADR-0010](../decisions/0010-epaper-rendering.md)、[ADR-0037](../decisions/0037-refresh-plan-and-ghost-budget.md)、[epaper.md](epaper.md)、[quality.md](../quality.md) |
+| Aurora のクラスタが 1 つ（全体の図）か 3 つか。費用も違う | 3 つ（`rights`・`reading`・`metering`）。月 約 2.35 万 USD、1 人 約 0.047 USD | [README.md](README.md) の 1.2・2.1 節 |
+| 変換の費用 1 件 約 0.005 USD は、漫画（0.45 vCPU 時間）には低い | 平均 約 0.01 USD、月 約 150 USD。単価は**未検証** | [infrastructure-and-capacity.md](infrastructure-and-capacity.md)、[README.md](README.md) |
+| アプリの配布の 1% → 10% → 50% → 100% は、iOS の店で選べない | iOS は店の決まった 7 日の割合のまま進め、1%・10%・50% の日に止めて判定する。条件は DT-STAGE | [runbooks/README.md](../runbooks/README.md)、[ADR-0081](../decisions/0081-staged-rollout-per-artifact-and-store.md) |
+| 23 時〜1 時の凍結と、23:30 の台数の変更 | 予定に載った台数の変更だけを、凍結の例外とした | [runbooks/README.md](../runbooks/README.md)、[ADR-0075](../decisions/0075-release-surge-prescale-and-admission.md) |
+| 鍵の世代を上げる承認が、Security 2 人（runbook）か Security と Ops（DT-OPS） | Security 1 人と Ops 1 人。DT-OPS を正とした | [book-key-leak.md](../runbooks/book-key-leak.md) |
+| 監査の期間の鍵が `legal.audit_retention` と `legal.retention` の 2 つ | `legal.retention` の `retention.audit` だけにした。計測の型ごとの期間の行も足した | [privacy-and-regulatory-japan.md](privacy-and-regulatory-japan.md)、[ADR-0072](../decisions/0072-operator-permissions-and-audit.md) |
+| 「止める・直してほしい・知らせ」の表の名前が DT-INTAKE と DT-CHECK | DT-CHECK。DT-INTAKE は、受ける形の表 | [publisher-portal-and-catalog.md](publisher-portal-and-catalog.md) |
+| 後から書かれた App Store の題材への参照がない | App Store の題材の、審査・段階のリリース・権利の所へリンクした | [README.md](README.md)、[intent.md](../intent.md) |
+
+領域の文書の末尾にあった項目は、次のとおり取り込んだ。
+
+- [quality.md](../quality.md)：性質と決定表の一覧、端末の計測の分け方、エージェントの評価の題材、Epic ごとの合否。
+- [runbooks/README.md](../runbooks/README.md)：SLI、`ops.*`、計画の手順、定期作業。既存の手順も直した（鍵の漏れ、誤った取り下げ、災害の復旧、配布と戻し）。
+- [roadmap.md](../roadmap.md)：Story を Epic の表に入れ、L と P による待ちを書いた。
+- 領域どうしの求め：電子ペーパーの機種の表の読み上げの列、`listen_allowed_at_purchase`、「保護なし」の本のファイル、改訂の差の測定値、`payout_hold_until` と見張りの会員の扱い、消した時の `sync_epoch`、辞書の `legal.*` を、受ける側に足した。
+
+### 判断に回したもの
+
+- PM：P3・P4・P9・P10・P13 の中身を広げ、P15（売れた本の取り分）、P16（体験と返金の負担）、P17（保護なしの本のファイル）、P18（売り場の検索）、P19（AI の申告の表示）、P20（国語辞典の契約）、P21（電子ペーパーの目標）を足した（[intent.md](../intent.md)）。
+- 法務：L1・L3・L4・L5・L8・L9・L10・L11・L13・L14 に、領域で見つけた問いを足し、L15（辞書のデータの利用の許諾）を足した（同上）。
+- Dev（テックリード）：読者のサインインとアカウントの回復を設計する領域がない。[README.md](README.md) の 6 節に書いた。
+
+### 事実の確認（2026-12-23）
+
+| 項目 | 結果 | 直した文書 |
+| --- | --- | --- |
+| 読み放題で、初めて読んだページだけを数える | 確かめた。書いてあるのは上限の頁ではなく、支払いの頁（G201541130） | [README.md](README.md) の 1.4 節 |
+| 作者が取り下げた後も、買った人は再ダウンロードできる | 確かめた（KDP の規約 5.1.4・5.5）。未検証を外した | [README.md](README.md) の 1.4 節、[revisions-and-withdrawals.md](revisions-and-withdrawals.md) |
+| 作者が後から保護の設定を変えたとき | 確かめた。前に買った人のファイルの受け取りにも及ぶ。本システムは前の購入に及ぼさない | [README.md](README.md) の 1.4 節 |
+| 1 作品 3,000 ページの上限、15 日ごろの確定、約 60 日の後の支払い、試し読み 10%、読み放題の 20 冊、日本の価格の幅 | 確かめた。値の変更なし | — |
+| 予約の期間 | 規約は 365 日、案内の頁は 18 か月（こちらは公式の頁の検索の要約）。両方を書いた | [README.md](README.md) の 1.4 節 |
+| 本は売らず、使う許しを与える（ストアの規約） | 確かめた。登録できる端末の数は書かれていない | [README.md](README.md) の 1.4 節 |
+| iOS の段階のリリース、読むアプリの規則、日本での別の決済と手数料、Google Play の日本の外部の決済の終わりの予定 | 確かめた | [README.md](README.md) の 5 節 |
+| KMS の署名の上限、CloudFront の単価と上限 | 確かめた。ほかの AWS の単価は**未検証** | [infrastructure-and-capacity.md](infrastructure-and-capacity.md) |
+| Noto Sans JP の利用の許諾 | SIL OFL 1.1。同梱できる | [ADR-0021](../decisions/0021-bundled-body-fonts.md) |
+
+次は、公式の頁で確かめられず、**未検証**のまま残した。
+
+- 本家：1 冊を同時に入れられる端末の数、位置の「いちばん先」と「最後」の同期、ハイライトの書き出しの上限、電子ペーパーの描き直しの設定、読み上げを止める設定、内部の構成。
+- 標準と API：JIS X 4051（有償）、`UIAccessibilityReadingContent`、日本語 WordNet の条件。
+- 日本の文書：電子商取引の準則の本文（目次と要約だけ）、消費者庁の指針の本文、文科省の報告、都道府県の条例が及ぶ範囲。
+
+### 持ち越し
+
+| 項目 | いつ・どう決めるか |
+| --- | --- |
+| 法務の確認待ち（L1〜L15）、PM の判断待ち（P1〜P21） | [intent.md](../intent.md)。結論まで、そこに挙げた spec を承認しない |
+| 読者のサインインとアカウントの回復 | テックリードが、領域を足すかを決める |
+| 想定の値（1 タスクの処理の数、漫画の割合、分ける率など） | [intent.md](../intent.md) の PoC の表 |
+| S2 のライセンスの署名の方式 | S2 の準備の始めに ADR を起票する（[licensing-and-protection.md](licensing-and-protection.md)） |
+| データモデルの正本 | 次の工程 |
+| 前提知識の資料 | その次の工程 |
+
+### データモデルの工程への項目
+
+領域の文書の「data-model への項目」をここに集める。列の案は各領域の文書の末尾の節にある。
+
+| 領域 | 表・置き場所 |
+| --- | --- |
+| [position-model.md](position-model.md) | `rights`：`content_revs`、`revision_maps`、`editions`（足す列：次の `block_id` の番号、`weight_version`）。パッケージ：`pos-table` の部分 |
+| [typesetting-engine.md](typesetting-engine.md) | 端末：`page_breaks`（`engine_version`、`font_set_version`、`layout_key`） |
+| [book-package-and-conversion.md](book-package-and-conversion.md) | `rights`：`submissions`、`conversion_jobs`、`conversion_findings`、`text_ledger`、`builds`（`font_set_version` を含む）、`package_parts`、`build_parts`、`rebuild_campaigns` |
+| [reader-app.md](reader-app.md) | 端末 `user.sqlite`：`library_items`、`licences`、`positions`、`annotations`、`outbox`、`reading_ranges`、`settings`、`store_meta`。端末 `cache.sqlite`：`page_breaks`、`downloads`、`covers`。`parts/<hash>` |
+| [fixed-layout-and-manga.md](fixed-layout-and-manga.md) | `rights`：`fixed_pages`、`spread_groups`、画像の `variant` |
+| [epaper.md](epaper.md) | `rights`：`display_caps`、`device_admissions`。端末：描き直しの回数 |
+| [library-and-sync.md](library-and-sync.md) | `reading`：`reader_sync`、`reading_positions`、`reading_state`、`annotations`、`annotation_ops`、`library_items`。端末：`sync_cursor`、`outbox`、`recently_removed`、`device_hidden` |
+| [licensing-and-protection.md](licensing-and-protection.md) | `rights`：`entitlements`（`listen_allowed_at_purchase` を含む）、`devices`、`device_events`、`licence_entries`、`book_keys`、`licence_signing_keys`。端末：`licences`、`trusted_time`、`device_identity` |
+| [revisions-and-withdrawals.md](revisions-and-withdrawals.md) | `rights`：`content_revisions`、`availability_holds`、`withdrawal_operations`、`withdrawal_approvals`、`withdrawal_notices`、`rights_claims`。`reading`：`revision_choices` |
+| [publisher-portal-and-catalog.md](publisher-portal-and-catalog.md) | `rights`：`works`、`editions`、`listing_releases`、`metadata_revisions`、`rights_grants`、`price_schedules`、`royalty_schedules`、`review_decisions`、`intake_batches`・`intake_rows`、`text_fingerprints`、`author_accounts`・`author_members`、`recovery_requests` |
+| [subscription-and-payouts.md](subscription-and-payouts.md) | `rights`：`membership_periods`、`loans`、`month_closes`。`metering`（`store_meter`）：`meter_records`、`month_allotments`、`payout_lines`、`payout_totals`、`payout_holds`、`payout_adjustments`。`metering`（`store_marks`）：`read_marks`。端末：`meter_queue` |
+| [search-and-dictionary.md](search-and-dictionary.md) | `rights`：`dict_sources`、`dict_packs`。パッケージ：`search`・`words` の部分 |
+| [speech-and-accessibility.md](speech-and-accessibility.md) | `rights`：`edition_accessibility`、`listen_permissions`、`reading_corrections`、`accessible_text_requests`。パッケージ：`speech`・`transcript` の部分 |
+| [privacy-and-regulatory-japan.md](privacy-and-regulatory-japan.md) | `rights`（`store_link`）：`payout_member_numbers`、`meter_pseudonyms`（支払いから除く印を含む）。`reading`（`store_sync`）：`reading_month_copies`。`rights`：`erase_requests`、`author_stat_buckets`、`legal_values`、`disclosure_texts`、`order_disclosures`、`authority_requests` |
+| [security.md](security.md) | `rights`：`operator_case`、`operator_grant`、`approval`、`audit_entry`、`author_sensitive_change`、`payout_hold_until`（列） |
+| [infrastructure-and-capacity.md](infrastructure-and-capacity.md) | 3 つのクラスタへの割り当て、`reader_shard`（0〜255）、`content_revision.osaka_ready_at`、`release_schedule.confirmed_after_failover` |
+| [observability-and-delivery.md](observability-and-delivery.md) | 計測の 6 つの型（`telemetry_*`）、`reconciliation_run`、`rollout` |
+
+次の工程で名前と正本を揃えるもの：
+
+- `meter_queue` と `reading_ranges`：端末の同じ表。どちらかの名前にする。
+- `positions`（端末）と `reading_positions`（サーバー）：同じ記録の 2 つの置き場所。名前を揃えるか決める。
+- `content_revs`・`content_revisions`・`content_revision`：1 つの表にし、位置・取り下げ・大阪の写しの列を集める。
+- `loans` と `entitlements`（`kind = loan`）：借りた本の期限の正本をどちらに置くか。
+- `editions`：位置と作品の情報の 2 つの領域が列を足す。`release_schedule` と `editions.release_at` のどちらを発売の時刻の正本にするか。
+- `withdrawal_approvals` と `approval`：承認の署名を 1 つの表にするか。
+- 包んだ部分の鍵を、`package_parts` と目録のどちらに置くか。
+- `store_link`：`rights` のクラスタに置き、緊急の読み取りの役割から除く（[ADR-0072](../decisions/0072-operator-permissions-and-audit.md)）。読める役割を表に書く。
+- `month_closes` は `rights`、金額の表は `metering`：締めの状態と金額が、クラスタをまたぐときの順を決める。
+- `reader_shard`：どの表に持たせるか（[ADR-0077](../decisions/0077-stage-up-criteria-and-reader-shards.md)）。
+- 表の名前の単数と複数（`operator_case` と `entitlements`）。複数に揃える。

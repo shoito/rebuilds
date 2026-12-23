@@ -22,4 +22,4 @@
 | --- | --- |
 | [docs/](docs/README.md) | 設計ドキュメントの入口 |
 | [docs/intent.md](docs/intent.md) | 何を、なぜ作るか。法務の確認待ちと PM の判断待ち |
-| [docs/architecture/](docs/architecture/README.md) | 全体像と、17 の領域の計画（7 節） |
+| [docs/architecture/](docs/architecture/README.md) | 全体像と、17 の領域の文書（一覧は [docs/README.md](docs/README.md)）。工程の記録は [design-log.md](docs/architecture/design-log.md) |

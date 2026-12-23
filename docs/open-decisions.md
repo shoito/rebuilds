@@ -656,7 +656,7 @@
 | github | 表の形でない（intent を見る） | [intent.md](../systems/github/docs/intent.md) |
 | gmail | 10 | [intent.md](../systems/gmail/docs/intent.md) |
 | google-calendar | 10 | [intent.md](../systems/google-calendar/docs/intent.md) |
-| kindle | 14 | [intent.md](../systems/kindle/docs/intent.md) |
+| kindle | 15 | [intent.md](../systems/kindle/docs/intent.md) |
 | linear | 8 | [intent.md](../systems/linear/docs/intent.md) |
 | mercari | 13 | [intent.md](../systems/mercari/docs/intent.md) |
 | netskope | 9 | [intent.md](../systems/netskope/docs/intent.md) |
@@ -807,17 +807,17 @@
 | PM-124 | Bitwarden | クライアントのソースを公開するか（P16） | 公開を推す。再現できるビルドを外から確かめるのに要る。公開しないと、公開の記録に書いたコミットも外から確かめられない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-125 | Kindle | 1 アカウントに登録できる端末の数（P1） | 10 台。外す操作は 30 日に 5 台まで。本ごとの上限は設けない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-126 | Kindle | 改訂の届け方の既定（P2） | 訂正は自動、変更は読者が選ぶ。買った時の内容も選べる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-127 | Kindle | 読み放題の分け方（会員ごとか、全体の基金か）と分配率（P3） | 会員ごと。分配率は 50% を仮に置き、`payout-sim-poc` の後に決める | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-128 | Kindle | 漫画と文字の本の、量の係数（P4） | 固定レイアウト 0.5 を仮に置き、分野ごとの取り分を見て決める | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-127 | Kindle | 読み放題の分け方（会員ごとか、全体の基金か）と分配率。読まなかった会員の分の配り方（P3） | 会員ごと。分配率は 50% を仮に置き、`payout-sim-poc` の後に決める。読まなかった会員の分は、読んだ会員に同じ額ずつ足し、会費を超えさせない。量で分けると、機械でめくる 1 会員が会費の 8 倍を動かせる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-128 | Kindle | 漫画と文字の本の、量の係数。前付けと後付け（目次、奥付、広告）を量に入れるか（P4） | 固定レイアウト 0.5 を仮に置き、分野ごとの取り分を見て決める。前付けと後付けは数えない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-129 | Kindle | 権利の保護の既定（P5） | 「保護あり」を既定にし、作者が本ごとに「なし」を選べる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-130 | Kindle | 作者が、アプリの「聞く」を止められるようにするか（P6） | 止められる。OS の読み上げソフトは常に使える | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-131 | Kindle | S1 で成人向けの本を扱うか（P7） | 扱わない（L13 の結論の後に見直す） | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-132 | Kindle | サービスが終わるときに、読者へ何を約束するか（P8） | 終わりの知らせから 12 か月の再ダウンロードと、期限のないライセンス | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-133 | Kindle | 権利の理由で利用を止めたときの返金（P9） | 購入からの期間によらず全額 | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-133 | Kindle | 権利の理由で利用を止めたときの返金（P9） | 購入からの期間によらず全額。決済の側へ頼むのは、誤りを戻せるように、止めてから 72 時間の後 | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-134 | Kindle | ブラウザで読む機能を S1 に入れるか（P10） | 入れない。ブラウザは購入と投稿だけ | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-135 | Kindle | S1 で受ける電子ペーパーの端末（P11） | Android の系統で、鍵の保管と描き直しの種類を確かめられた 2 機種 | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-136 | Kindle | 試し読みの量（P12） | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-137 | Kindle | 原価の目標 0.06 USD が妥当か（見込みは約 0.05 USD）（P13） | `delivery-cost-poc` の後に見直す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-137 | Kindle | 原価の目標 0.06 USD が妥当か（見込みは約 0.047 USD。漫画を読む量が 1.5 倍なら約 0.057 USD）（P13） | `delivery-cost-poc` の後に見直す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-138 | Kindle | 読み放題に入れる本に、ほかの店で売らないことを求めるか（P14） | 求めない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-139 | VS Code | 拡張の頁に、利用者の評価と感想を載せるか（P11） | S1 では載せない。導入の数と通報だけにする | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-140 | VS Code | S1 で支える CPU（P12） | macOS は arm64、Windows は x64 だけ。Intel の Mac を外すことを明記する | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
@@ -841,6 +841,13 @@
 | PM-158 | Bitwarden | 払わない組織の共有の項目を、いつ消すか（P25） | 180 日と 3 回の知らせの後 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-159 | Bitwarden | 運用に最低 7 人を置けるか（P26） | 置く。足りなければ公開を遅らせる。兼ねると、1 人の乗っ取りで DB と種の両方が漏れる | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-160 | Bitwarden | アカウントの削除に、取り消せる待ちを置くか。置かないと、2 つ目の要素まで奪った者がすぐに消せる | 置かない（求めにすぐ応じる）。置くなら、封じた保管庫を早く消す時と同じ 72 時間 | [ADR-0073](../systems/bitwarden/docs/decisions/0073-deletion-order-and-precedence.md) | 待ち |
+| PM-161 | Kindle | 売れた本の、作者の取り分の率（P15） | 税抜きの 70% の 1 つだけにし、配信の費用を引かない。出版社とは契約で別の率を持てる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-162 | Kindle | 無料の体験で読まれた分と、返金された会費の分を、本システムが負担するか（P16） | 負担する。体験は 1 人 1 か月 445 円まで、返金は会費の 1% を目安に見張る | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-163 | Kindle | 「保護なし」の本を、買った人がファイル（EPUB 3）で受け取れる機能を S1 に入れるか（P17） | 入れる。S1 では、EPUB 3 で入稿したリフローの本だけ | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-164 | Kindle | 売り場の検索と並びを、S1 でどこまで作るか（P18） | 題・著者・ISBN の検索と新しい順だけ。売れた順とおすすめは作らない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-165 | Kindle | AI で作った中身の申告を、読者に見せるか（P19） | S1 は集めるだけにし、見せない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-166 | Kindle | S1 で、国語辞典のデータを契約して入れるか（P20） | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-167 | Kindle | 電子ペーパーのめくりの目標（K1、NFR-001）を、描き直しの種類で分けるか（P21） | 分ける。`page` は p95 450 ms、`full` は p95 900 ms。QA の確認も要る | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -930,6 +937,7 @@
 | DOC-080 | Bitwarden | [observability.md](../systems/bitwarden/docs/architecture/observability.md) 14 節、[security.md](../systems/bitwarden/docs/architecture/security.md) 6 節 | 記録の印（`account_ref`）の鍵の置き場所が、「`prod` の秘密の保管」と「`prod` の KMS」で違う。漏れた時の扱いが変わる | Ops、暗号の担当 | 待ち |
 | DOC-081 | Bitwarden | [regulatory-compliance-japan.md](../systems/bitwarden/docs/architecture/regulatory-compliance-japan.md) 12 節、[security.md](../systems/bitwarden/docs/architecture/security.md) 14 節 | `authority_requests`・`privileged_access_grants`・`vulnerability_reports` を「別の DB・別の台帳」とだけ書き、どのアカウントに置くかがない。`prod` に置かないことだけ決めた | Ops、法務 | 待ち |
 | DOC-082 | Bitwarden | [ADR-0064](../systems/bitwarden/docs/decisions/0064-audit-event-shape-and-delivery-ranges.md)、[data-model.md](../systems/bitwarden/docs/architecture/data-model.md) 8・9 節 | 監査のセグメントを組織ごとに 1 分で切ると、1 つに平均 2〜3 件しか入らず、最大で 1 日約 60 万個になる。間隔を延ばすかを決める | Dev、Ops | 待ち |
+| DOC-083 | Kindle | [README.md](../systems/kindle/docs/architecture/README.md) の 6・7 節、[security.md](../systems/kindle/docs/architecture/security.md) の 10 節 | 読者のサインインとアカウントの回復（回復した人に、どの端末・買った本・メモを渡すか）を設計する領域がない。推奨は、[Auth0 の題材](../systems/auth0/docs/architecture/README.md)を土台にし、違いだけを書く短い領域の文書を足すこと。App Store の同じ問い（DOC-067）と一緒に決める | Dev（テックリード） | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

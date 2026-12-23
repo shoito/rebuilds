@@ -248,9 +248,13 @@ stateDiagram-v2
 
 ## 10. 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（L9）。値と状態は、そちらが正本である。
+
 - 計測の型ごとの期間（30 日、90 日、13 か月）と、`diag` を既定で送ることの説明。L9 の「保持の期間」の問いに、この表を添えて確かめる。新しい番号は要らない。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 - **quality.md**：DT-TEL、DT-WATCH、DT-CI、DT-STAGE、DT-REL、PROP-TEL-1〜4 を足す。漏れの経路の表に、CDN のログ、エッジの防御のログ、トレース、CI の失敗の記録を足す。
 - **runbooks**：3 節のアプリの段を、DT-STAGE の iOS の割合に合わせて書き直す。計画のものに `rollout-halted.md`（配布の自動の停止）と `watch-unverified.md`（確かめられていない）を足す。

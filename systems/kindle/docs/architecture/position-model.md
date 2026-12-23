@@ -341,10 +341,14 @@ Anchor { content_rev: r1, block_id: b305, offset: 27, affinity: after,
 
 ## 10. 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（前付けと後付けの扱いは P4）。値と状態は、そちらが正本である。
+
 - **PM の判断（P3・P4 に足す）**：前付けと後付け（目次、奥付、広告、次の巻の抜粋）を、読んだ量に数えない案（ADR-0017）。推奨は「数えない」。巻末の解説の多い本の作者の収入に響く。
 - Dev の中で決めるもの：0.6・16 文字・50% のしきい値（`conversion-poc` と `std-page-poc`）。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**
 

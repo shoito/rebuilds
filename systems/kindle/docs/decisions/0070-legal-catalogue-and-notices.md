@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context
 
-- 法務の確認待ちが L1〜L14 ある（[intent.md](../intent.md)）。値を使う所は、販売、読み放題、読み上げ、保持の期間に散る。
+- 法務の確認待ちが L1〜L15 ある（[intent.md](../intent.md)）。値を使う所は、販売、読み放題、読み上げ、保持の期間に散る。
 - 特定商取引法 第 11 条は広告に、第 12 条の 6 は申し込みの画面に、出す事項を定める。この本の販売と読み放題への当てはめは**法務の確認待ち（L10）**。
 - 目録と表示の事項の形は [app-store の ADR-0091](../../../app-store/docs/decisions/0091-legal-config-catalog.md) で、未成年者の年齢の区分と保護者の承認は [同 ADR-0077](../../../app-store/docs/decisions/0077-age-band-source-and-transitions.md)・[同 ADR-0076](../../../app-store/docs/decisions/0076-guardian-approval-bound-to-purchase.md) で設計している。
 

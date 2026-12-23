@@ -57,10 +57,10 @@
 
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
-| 改訂の届け方 | 読者が本を閉じた後に届く。位置・ハイライト・しおり・メモは残る。自動の更新は読者が切れる | [Understanding Update Notifications](https://kdp.amazon.com/en_US/help/topic/G200966010)（2026-12-23） |
+| 改訂の届け方 | 読者が本を閉じた後に届く。位置・ハイライト・しおり・メモは残ると書く。同じ頁の別の所には、更新で消えることがあるとも書く。自動の更新は読者が切れる | [Understanding Update Notifications](https://kdp.amazon.com/en_US/help/topic/G200966010)（2026-12-23） |
 | 購入者へ知らせる改訂 | 作者が求められるのは、重い品質の問題だけ。文や章を足す・消す直し、リンクや宣伝の変更は対象外 | 同上 |
 | 新しい版 | ページの 10% を超えて変わるなら、新しい版として出す | [Unpublish or Delete a Book](https://kdp.amazon.com/en_US/help/topic/G4QJH4ENN4FZRFMP)（2026-12-23） |
-| 販売をやめる | 止まるまで最大 72 時間は買われうる。買った人の扱いは、この頁に書かれていない | 同上 |
+| 販売をやめる | 止まるまで最大 72 時間は買われうる。買った人の扱いは、この頁にはなく、規約の 5.1.4・5.5 に、前に買った人には響かず、再ダウンロードも続くと書いてある | 同上、[KDP の規約](https://kdp.amazon.com/terms-and-conditions)（2026-12-23） |
 | 規約に合わない本 | 売らない・外す。作者か出版社に知らせ、不服を申し立てられる。買った人への影響は書かれていない | [Content Guidelines](https://kdp.amazon.com/en_US/help/topic/G200672390)（2026-12-23） |
 | 遠隔での削除 | 2009 年に、権利のない本を端末から消し、和解で一方的な削除をしないと約束した（二次の資料） | [phys.org](https://phys.org/news/2009-10-amazon-deleted-orwell.html)。詳しくは [README.md](README.md) の 1.4 節 |
 | 段階の配布、取り下げの承認 | 公式の資料を見つけていない | **未検証** |
@@ -451,7 +451,7 @@ stateDiagram-v2
 | E8 | `rights-claims` | DT-CLAIM（法務：L14） |
 | E8 | `withdrawal-drill`（新） | 訓練の場面と、戻しの時間の計測 |
 
-どれも release フラグ（`release.revision-delivery`、`release.rights-claims`）の裏に置く。W4 の利用の停止は、L14 の結論まで本番で有効にしない。W7 と、札を外す道は、最初から動かす。
+どれも release フラグ（`release.revision-delivery`、`release.rights-claims`）の裏に置く。W4 の利用の停止は、L14 の結論（`legal.withdrawal_use_stop`）まで本番で有効にしない。W7 と、札を外す道は、最初から動かす。
 
 ## 13. 未解決の問い
 
@@ -460,9 +460,13 @@ stateDiagram-v2
 
 ### 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（L14）。値と状態は、そちらが正本である。
+
 - **法務（L14 に足す）**：(a) 申し立ての形の確認（Q5）を先に行い、それから販売を止める順でよいか。(b) 確認・作者の答え・結論の期限をいくつにするか。(c) 申し立てた人の情報を、作者へどこまで渡すか。(d) W3 の間、買った人の再ダウンロードを止めることと、W2 との重なりの扱い。
 
 ## 14. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**
 

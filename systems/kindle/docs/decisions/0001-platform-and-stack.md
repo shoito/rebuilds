@@ -38,14 +38,19 @@ date: 2026-12-23
 | 本のパッケージの形と読み書き | **核（自作）** | `book-package` | 同上（[ADR-0005](0005-book-package-and-conversion.md)） |
 | 読んだ量の数え方 | **核（自作）** | `read-meter` | 支払いの根拠（[ADR-0008](0008-subscription-reading-and-payout.md)） |
 | 使える・使えないの判定 | **核（自作）** | `licence-policy` | 権利の論点（[ADR-0006](0006-licence-and-rights-protection.md)） |
+| 読む画面の状態 | **核（自作）** | `reader-session` | 位置を更新する条件を、OS ごとに書かない（ADR-0030） |
 | 文字の形の選択（シェーピング） | 汎用 | HarfBuzz の系統の Rust の実装 | OpenType の仕様に従う部品で、長く使われている |
 | 文字の輪郭の塗り | 汎用 | Rust のフォントの描画の crate（`swash` を第 1 の候補） | 改行の位置に影響しない |
 | 文字の性質の表 | 公開の標準のデータ | Unicode（[UAX #14](https://www.unicode.org/reports/tr14/)、[UAX #50](https://www.unicode.org/reports/tr50/)） | 表だけを使い、日本語の規則は自作の表で上書きする |
-| 画像の復号 | 汎用 | JPEG・PNG・AVIF の復号のライブラリ | 核ではない |
-| 本文の書体 | 第三者のデータ | 再配布できるライセンスの明朝とゴシックを、バージョンを固定して同梱する | OS の書体は端末ごとに違い、改行が変わる |
-| 暗号 | 汎用と OS | OS の鍵の保管（Secure Enclave、Android Keystore）と、監査を受けたライブラリ | 暗号は自作しない |
-| EPUB の検査 | 汎用 | EPUBCheck | 標準への適合の検査。変換は自作する |
-| 形態素解析、辞書のデータ | 第三者 | search-and-dictionary の領域で選ぶ | 検索と辞書に使う |
+| 画像の復号と符号化 | 汎用 | JPEG・PNG・AVIF のライブラリ。復号の部品はアプリに同梱する | OS の対応に頼らず、JPEG の控えを作らない（[ADR-0034](0034-image-variants-and-codecs.md)） |
+| 本文の書体 | 第三者のデータ | Noto Serif JP、Noto Sans JP、BIZ UDGothic。バージョンを固定して同梱する（[ADR-0021](0021-bundled-body-fonts.md)） | OS の書体は端末ごとに違い、改行が変わる |
+| 暗号 | 汎用と OS | OS の鍵の保管（Secure Enclave、Android Keystore）と、監査を受けたライブラリ。AES-256-GCM、HPKE（RFC 9180）、COSE（RFC 9052）、ハッシュ | 暗号は自作しない（[ADR-0026](0026-package-parts-manifest-and-part-keys.md)、[ADR-0045](0045-licence-document-and-signed-stop-notices.md)） |
+| EPUB の検査 | 汎用 | EPUBCheck（Java の実行環境が要る。砂場の中だけに置く） | 標準への適合の検査。変換は自作する |
+| ZIP と XML の読み取り | 汎用 | Rust の crate。上限（大きさ、深さ、数）は自分の側で掛ける | 入稿の元を開く（[ADR-0025](0025-conversion-sandbox-and-sealer.md)） |
+| 圧縮と、目録の並べ方 | 汎用 | Zstandard、CBOR（RFC 8949） | パッケージの部分と目録（ADR-0026） |
+| 端末の保管 | 汎用 | SQLite | `user.sqlite` と `cache.sqlite`（[ADR-0029](0029-device-storage-by-recoverability.md)） |
+| Rust と Swift・Kotlin の境目 | 汎用 | UniFFI | 境目のコードを手で書かない（[ADR-0030](0030-reader-session-in-core.md)） |
+| 形態素解析、辞書のデータ | 第三者 | 解析は sudachi.rs と SudachiDict。辞書は JMdict と ejdict-hand。国語辞典は契約で決める（P20） | 語の区切りと辞書に使う（[ADR-0063](0063-word-boundaries-computed-at-conversion.md)、[ADR-0064](0064-dictionary-packs-and-licences.md)） |
 | 読み上げの声 | OS と第三者 | OS の声。アダプターの後ろに置く | [ADR-0011](0011-speech-and-accessibility.md) |
 
 ### サーバー
@@ -53,6 +58,8 @@ date: 2026-12-23
 - TypeScript（Hono＋Zod）、Aurora PostgreSQL 18、S3、CloudFront、SQS、AWS 東京。大阪に写しを置く。ほかの題材と同じ形である。
 - 変換の Worker は Rust（`book-convert`）。信用しないファイルを開くので、網のない砂場で動かす（[Dropbox の ADR-0032](../../../dropbox/docs/decisions/0032-sandboxed-preview-pipeline.md) の形）。
 - 購入は、決済の側の「購入が成立した」という知らせを受けて、本の権利（entitlement）を作るところから始める。決済の状態は [Stripe の ADR-0010](../../../stripe/docs/decisions/0010-payment-intent-state-machine.md)、預かりと台帳は [Stripe の ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md) を引き継ぐ。
+
+> 2026-12-23 の注記：領域の設計で決まった部品（ZIP・XML、Zstandard、CBOR、COSE、SQLite、UniFFI、同梱の復号の部品、書体、解析と辞書、`reader-session`）を表に足した。
 
 ## Consequences
 

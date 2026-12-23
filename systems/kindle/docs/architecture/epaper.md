@@ -29,7 +29,7 @@
 
 | 要件 | この領域でやること |
 | --- | --- |
-| NFR-001（C） | めくり p95 450 ms。`page` の描き直しで測る（5.3 節。確認が要る） |
+| NFR-001（C） | めくり p95 450 ms。`page` の描き直しで測る（5.3 節。P21 の判断待ち） |
 | NFR-002・003（C） | 手元の本を開く 1.5 秒、大きさの変更 700 ms。仮の 1 枚と控えで守る |
 | NFR-015 | 1 回のめくりで CPU が起きている時間 500 ms 以下（6 節） |
 | NFR-004 | 組版の結果はほかの端末と同じ。違うのは塗りと描き直しだけ |
@@ -66,6 +66,7 @@
 | `ghost_budget` | 点 | 10 | [ADR-0037](../decisions/0037-refresh-plan-and-ghost-budget.md) |
 | `typeset_class` | A・B・C | C | 仮の 1 枚を使うか |
 | `min_line_px` | 画素 | 2 | 細い線を太らせる |
+| `speech_output` | 声あり・なし、音の出口あり・なし | 機種ごと | 「読み上げに使えるか」の表示（[speech-and-accessibility.md](speech-and-accessibility.md)） |
 | `adapter` | 名前 | 機種ごと | 描き直しの命令の呼び方 |
 
 `adapter` だけが端末の会社の SDK を知る。それ以外のコードは、機種の名前を知らない（ADR-0036）。
@@ -139,7 +140,7 @@ flowchart LR
 | 画面の描き直し | 400 ms | 700 ms |
 | 合計 | 440 ms | 740 ms |
 
-文字の本では 10 回に 1 回が `full` なので、全部のめくりを混ぜた p95 は `full` の側の約 740 ms になる。NFR-001 と K1 の 450 ms を満たさない。`full` をなくせば跡が残る。そこで、`page` と `full` を分けて測る（[ADR-0037](../decisions/0037-refresh-plan-and-ghost-budget.md)）。目標の読み方が変わるので、PM と QA の確認を求める（13 節）。
+文字の本では 10 回に 1 回が `full` なので、全部のめくりを混ぜた p95 は `full` の側の約 740 ms になる。NFR-001 と K1 の 450 ms を満たさない。`full` をなくせば跡が残る。そこで、`page` と `full` を分けて測る（[ADR-0037](../decisions/0037-refresh-plan-and-ghost-budget.md)）。目標の読み方が変わるので、PM の判断待ち（P21）で、QA の確認も要る。
 
 ### 5.4 例：小説を 12 回めくり、途中で 1 語を引く
 
@@ -289,7 +290,7 @@ stateDiagram-v2
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E11 | `epaper-poc` | 描き直しの時間、跡、起きている時間、候補の機種（既存） |
-| E11 | `refresh-plan` | DT-REFRESH と点の計算（`display-caps-and-refresh-plan` の一部） |
+| E11 | `refresh-plan` | DT-REFRESH と点の計算（`display-caps-and-refresh-plan` を 2 つに分けた 1 つ） |
 | E11 | `display-caps-distribution` | 表の署名、段階の配布、`generic` の行 |
 | E11 | `epaper-tones` | 16 階調、模様、漫画の階調 |
 | E11 | `epaper-power` | 起きる理由の制限、先の組み |
@@ -305,6 +306,8 @@ stateDiagram-v2
 
 ### 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（P21）。値と状態は、そちらが正本である。
+
 | 問い | 選択肢 | 推奨 |
 | --- | --- | --- |
 | K1 と NFR-001 の「電子ペーパー p95 450 ms」に、全体をきれいに描き直すめくり（`full`）を含めるか | ア：含めない。`page` は p95 450 ms、`full` は別に p95 900 ms。イ：含めて、目標を約 750 ms にゆるめる。ウ：含めて 450 ms のまま、`full` を 20 回に 1 回より少なくする（跡が残る） | ア。読者が感じる速さと、画面のきれいさを両方守れる。`epaper-poc` の値で最後に決める |
@@ -312,6 +315,8 @@ stateDiagram-v2
 機種の選定は P11 にある。
 
 ## 14. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**：2.2.2 節に E11 の行（DT-REFRESH、DT-DEVICE、PROP-REFRESH）を足す。2.2.1 節 I の端末 C の計測を、`page` と `full` に分ける（上の問いの結論の後）。
 

@@ -273,11 +273,14 @@ p95 の 1 件の内訳。値は想定で、`conversion-poc` と `manga-image-poc
 | `search` | 章ごと | [ADR-0062](../decisions/0062-in-book-search-by-scanning.md) | その章は「まだ探せません」 |
 | `words` | 章ごと | [ADR-0063](../decisions/0063-word-boundaries-computed-at-conversion.md) | 見出しとの一致だけで引く |
 | `speech` | 1（`speech_rev` ごと） | 作者の読みの一覧（[ADR-0065](../decisions/0065-speech-spans-over-canonical-text.md)）。変換ではなく、作者の直しで変わる | ルビと `words` の読みを使う |
+| `transcript` | 1（`transcript_rev` ごと） | 作者が付けた漫画の書き起こし（[speech-and-accessibility.md](speech-and-accessibility.md) の 4.6 節） | 読み上げは、ページの番号だけを読む |
 | `revmap` | 元の改訂ごと | 元の `content_rev` からの対応表 | 位置を移さず、取れるまで前の内容で読む |
 
 - 対応表は、直前の改訂からだけでなく、読者の位置か購入が残る過去の改訂それぞれから、最新へ直に作る（[position-model.md](position-model.md)）。目録に全部の名前を載せ、端末は自分に要る 1 つだけを取る。
 - 画像の一覧は、組ごとに分けて目録に並べる。端末は自分の組だけを見る。
-- 試し読みは、範囲を切った別のパッケージである（[ADR-0006](../decisions/0006-licence-and-rights-protection.md)）。形は同じで、鍵が違う。
+- 「保護なし」の本のファイル（P17）は、パッケージの部分ではない。EPUB 3 で入稿したリフローの本について、Book IR から EPUB 3 を作り、買った人が求めたときだけ、期限のあるリンクで渡す。`content_rev` ごとに 1 回作る。
+- 変換は、差の測定値（変わった割合、最長の続き、構成の変更、差し替えた画像の割合。DT-REVKIND の入力）と、本文の重なりの印（[publisher-portal-and-catalog.md](publisher-portal-and-catalog.md) の `text_fingerprints`）も出す。
+- 試し読みは、範囲を切った別のパッケージである（[ADR-0006](../decisions/0006-licence-and-rights-protection.md)）。形は同じだが、部分を暗号化せず、鍵もライセンスも持たない。署名と部分のハッシュで確かめて開く（[ADR-0055](../decisions/0055-sample-package-boundary.md)）。
 
 ### 7.2 開くまでに取るもの
 
@@ -425,13 +428,15 @@ gantt
 | EPUBCheck の誤りのうち、変換が直してよいもの | `conversion-poc`。QA が承認 |
 | 文字を重ねた固定レイアウトの本の割合（IN-03 で止まる本） | `conversion-poc`。5% を超えたら受け方を考え直す |
 | 時間と CPU の内訳 | `conversion-poc`、`manga-image-poc` |
-| [ADR-0001](../decisions/0001-platform-and-stack.md) の表に足す汎用の部品：ZIP と XML の読み取り、Zstandard、CBOR、AVIF と JPEG の符号化 | 統合の工程で足す |
+| [ADR-0001](../decisions/0001-platform-and-stack.md) の表に足す汎用の部品：ZIP と XML の読み取り、Zstandard、CBOR、AVIF と JPEG の符号化 | 足した（2026-12-23） |
 
 ### 未決の問い（intent へ）
 
 なし。受ける形の範囲は [ADR-0005](../decisions/0005-book-package-and-conversion.md) の中で決めた。
 
 ## 15. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**：DT-INTAKE、DT-CHECK、DT-BUILD、PROP-PKG を 2.2.2 節の E2 の行に足す。理由のコードと `source-text` の変更を、QA の承認が要るもの（2.3 節）に足す。
 

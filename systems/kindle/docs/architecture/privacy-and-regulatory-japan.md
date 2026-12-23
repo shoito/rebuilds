@@ -31,7 +31,7 @@
 | NFR-013 | 見張りの語が、ログ・作者の画面・通知に出た件数 0 |
 | NFR-016 | 読書の記録を日本のリージョンに置く |
 | NFR-010 | どの `legal.*` の値も、買った本を読むことに効かない |
-| intent | L1〜L14 の結論まで、関係する Story の spec を承認しない |
+| intent | L1〜L15 の結論まで、関係する Story の spec を承認しない |
 
 ## 3. 条文に書いてあること（確かめたこと）
 
@@ -96,7 +96,8 @@ flowchart LR
 | `retention.payout_totals` | 作者ごとの支払いの合計 | 税と会計の期間 | `keep` |
 | `retention.diag` | 組版の不具合の記録 | 30 日 | `strict`（30 日で消す） |
 | `retention.rights_evidence` | 権利の書類 | 契約の終わりから、の年数 | `keep` |
-| `retention.audit` | 監査 | 7 年（ADR-0072 の `legal.audit_retention`） | `keep` |
+| `retention.audit` | 監査（ADR-0072） | 7 年 | `keep` |
+| `retention.telemetry` | 計測の 6 つの型（[ADR-0078](../decisions/0078-telemetry-types-without-reading.md) の表の型ごとの期間） | 型ごと。人と本を同じ行に持たない | `strict`（ADR-0078 の期間で消す） |
 
 - `keep` の間は、期間で消す仕事を動かさない。値が空のままの GA は止める。
 - 消す仕事は、消す前に件数を数え、前の日の 3 倍を超えたら止まって人を呼ぶ。
@@ -131,9 +132,10 @@ flowchart LR
 | 8 | 買った記録、注文 | 残す | 残す | 決済の側の決まり |
 | 9 | 端末の中の、位置とためた記録 | 消す | 消す。ほかの端末は次につながった時 | 同左 |
 
-- 7 を残すのは、同じページへ二重に払わないためである。画面には「読み放題で数えたページの印は残ります。作者への支払いを 1 回にするためで、読んだ日は含みません」と出す。残してよいかは**法務の確認待ち（L9）**。
+- 7 を残すのは、同じページへ二重に払わないためである。画面には「読み放題で数えたページの印は残ります。作者への支払いを 1 回にするためで、残るのは作品・ページの範囲・数えた月です。会員をやめてから 24 か月で消えます」と出す。残してよいかは**法務の確認待ち（L9）**。
 - `store_sync` からは 24 時間以内に消え、バックアップからは 35 日以内に消える。バックアップから戻したときは、消した人の一覧（会員の ID と時刻だけ）で、もう一度消す。
-- ADR-0012 の Confirmation は「各保管から消え」と書く。7 の行は、その例外である。
+- 「全部の記録」では、`sync_epoch` を理由 `erased` で上げる。ほかの端末は、この理由のときだけ手元の記録も消す（[ADR-0040](../decisions/0040-state-based-sync-with-per-reader-sequence.md)）。
+- 7 の行は、[ADR-0012](../decisions/0012-reading-history-privacy.md) の「消える」の例外で、同じ ADR にも書いた。画面には、残る期間（会員をやめてから 24 か月。仮）も出す。
 
 ### 4.3 作者に見せる数（DT-ANON）
 
@@ -255,7 +257,6 @@ flowchart TD
 | `legal.payout_terms` | L8 | 支払いの日、持ち越し | `close` | 最初の締めの振り込み |
 | `legal.reading_history_purposes` | L9 | N7 の目的の文 | `close` | 同期と読み放題の GA |
 | `legal.retention` | L9 | 4.1 節の期間 | 行ごと | GA |
-| `legal.audit_retention` | L9 | 監査の期間（security） | `keep` | — |
 | `legal.author_stats_min_readers` | L9 | DT-ANON | `strict`：20 | — |
 | `legal.disclosure_items` | L10 | N1〜N6 | `close` | 有料の販売、入会 |
 | `legal.reference_price_rule` | L10 | N8 | `strict`：元の値段を出さない | 元の値段の表示 |
@@ -264,6 +265,7 @@ flowchart TD
 | `legal.adult_works` | L13（P7） | `adult` の本 | `close` | 受け付け |
 | `legal.advisory_min_age` | L13 | `advisory` の本 | `strict`：18 歳未満に売らない | — |
 | `legal.withdrawal_use_stop` | L14 | W4 での、買った人の利用の停止（revisions-and-withdrawals） | `close` | W4 の利用の停止 |
+| `legal.dictionary_share_alike` | L15 | JMdict から作った束の配り方と、更新の間隔（search-and-dictionary） | `close` | E13 の `dict-pack` の和英の束 |
 | `legal.claim.*` | L14 | 申し立ての期限（同上） | `strict`：担当が案件ごとに期限を入れる | — |
 
 - **買った本を開く、メモを見る、本人が消す、の 3 つは、どの行の「閉じるもの」にも入れない。**
@@ -326,6 +328,8 @@ flowchart TD
 
 ## 10. 未決の問い（intent へ）
 
+2026-12-23 に [intent.md](../intent.md) へ入れた（L9・L10・L13）。値と状態は、そちらが正本である。
+
 新しい PM の問いはない。今ある法務の問いへの追加は次のとおり。
 
 - **L9**：本人が「全部を消す」を選んだ後も、`store_marks` を残してよいか。残すとき、何を知らせるか。
@@ -334,6 +338,8 @@ flowchart TD
 - **L13**：`advisory` に当たる本を、未成年者に売ってよいか。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**
 
@@ -351,7 +357,7 @@ flowchart TD
 | 表 | 保管 | 主な列 |
 | --- | --- | --- |
 | `payout_member_numbers` | `store_link` | 会員、支払いの会員の番号 |
-| `meter_pseudonyms` | `store_link` | 番号、月、仮の ID |
+| `meter_pseudonyms` | `store_link` | 番号、月、仮の ID、支払いから除く印（見張りの会員） |
 | `reading_month_copies` | `store_sync` | 会員、月、版、数えたページ |
 | `erase_requests` | `rights` | 会員、範囲、求めた時刻、取り消しの期限、終わった時刻 |
 | `author_stat_buckets` | `rights` | 版、月、日の組、ページ、20 人以上かの印。人数は持たない |

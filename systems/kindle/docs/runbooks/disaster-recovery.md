@@ -4,7 +4,7 @@
 - 対応するアラート: 東京のリージョンの障害、Aurora の大阪への写しの遅れ、S3 の写しの遅れ
 - 最終確認日: 2026-12-23
 
-目標は RTO 4 時間・RPO 5 分（NFR-017）。構成の詳細は infrastructure-and-capacity の領域（工程 2 で書く）。
+目標は RTO 4 時間・RPO 5 分（NFR-017）。構成は [infrastructure-and-capacity.md](../architecture/infrastructure-and-capacity.md) の 4.5 節と [ADR-0076](../decisions/0076-osaka-standby-and-publish-after-copy.md)。
 
 ## 症状
 
@@ -19,7 +19,7 @@
 ## 確認
 
 1. AWS の Health Dashboard と、東京の各サービスの状態。
-2. 大阪の Aurora の最後の写しの時刻、S3 の写しの遅れ。
+2. 大阪の Aurora の 3 つのクラスタ（`rights`・`reading`・`metering`）それぞれの最後の写しの時刻、S3 の写しの遅れ。
 3. 次の発売の時刻。0 時をまたぐなら、PM が出版社に連絡する。
 4. KMS の大阪の写しの鍵が使えるか。
 
@@ -27,12 +27,13 @@
 
 1. 障害が 1 時間を超える見込みなら、IC と Ops の責任者が切り替えを判断する。
 2. 変換・締め・取り下げを止める（`ops.*`）。
-3. 大阪の Aurora を書き込みに昇格する。昇格の前に、東京への書き込みが止まっていることを確かめる。
-4. `licence-service` → `reader-api` → `catalog-service` の順に大阪で上げる。DNS を大阪に向ける。
-5. 端末に、最後に受け取った番号から後の位置・メモ・読んだ量を送り直させる。同じ記録が 2 回届いても結果は変わらない（[ADR-0004](../decisions/0004-reading-state-sync.md)、[ADR-0008](../decisions/0008-subscription-reading-and-payout.md)）。
-6. 失われた最大 5 分の購入を、決済の側の記録と照らして作り直す。
-7. 発売の瞬間の本は、ライセンスの試し（見張りの本）が通ってから開ける。
-8. 東京が戻ったら、平日の昼に同じ手順で戻す。
+3. 東京への書き込みが止まっていることを確かめてから、`rights` を昇格し、`licence-service` を増やす。
+4. **発売の日時と取り下げを確かめる。** 切り替えの時刻から 24 時間以内に発売する本は、`log-archive` の大阪の写しと出版社の記録で日時を確かめるまで、ライセンスを出さない。取り下げの記録も `log-archive` と数え、足りない分を権利の担当がやり直す。誤った取り下げの戻し（W7）を先にする。
+5. `reading` を昇格し、`reader-api`、`catalog-service` の順に上げる。`sync_epoch` を理由 `failover` で上げる。**理由に `erased` を使わない。** 端末が手元のメモを消すためである。`metering` は最後に昇格する。DNS を大阪に向ける。
+6. 端末に、最後に受け取った番号から後の位置・メモ・読んだ量を送り直させる。同じ記録が 2 回届いても結果は変わらない（[ADR-0004](../decisions/0004-reading-state-sync.md)、[ADR-0008](../decisions/0008-subscription-reading-and-payout.md)）。
+7. 失われた最大 5 分の購入と返金を、決済の側の最後の 10 分の記録と照らして作り直す。
+8. 発売の瞬間の本は、ライセンスの試し（見張りの本）が通ってから開ける。
+9. 東京が戻ったら、東京を大阪の写しとして作り直し、平日の昼に同じ手順で戻す。
 
 ## エスカレーション
 

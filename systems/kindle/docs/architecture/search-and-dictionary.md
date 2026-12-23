@@ -260,9 +260,11 @@ sequenceDiagram
 | 選ばれる語が、読者の期待と合う割合 | E13 の最初の試し。自作の文 1,000 文 |
 | 辞書の束の本当の大きさ | `dict-pack` の Story |
 | 「行う」と「行なう」を当てるか（Sudachi の正規化した形を使える） | S1 の問い合わせを見てから |
-| [ADR-0001](../decisions/0001-platform-and-stack.md) の表に足す部品：sudachi.rs、SudachiDict、JMdict、ejdict-hand | 統合の工程で足す |
+| [ADR-0001](../decisions/0001-platform-and-stack.md) の表に足す部品：sudachi.rs、SudachiDict、JMdict、ejdict-hand | 足した（2026-12-23） |
 
 ### 未決の問い（intent へ）
+
+2026-12-23 に [intent.md](../intent.md) へ入れた（P20 と L15）。値と状態は、そちらが正本である。
 
 **PM の判断待ち**
 
@@ -279,6 +281,8 @@ sequenceDiagram
 関係する spec：E13 の `dict-pack`。
 
 ## 14. quality.md・runbooks・data-model への項目
+
+2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
 **quality.md**：2.2.2 節に E13 の行（DT-NORM、DT-DICT、PROP-SEARCH、PROP-WORDS）を足す。漏れの経路の表に、探した語と引いた語の行を足す。5 節の E13 の合否基準に、PROP-SEARCH が緑であることを足す。
 
