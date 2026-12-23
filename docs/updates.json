@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Workday「1 円もずれない給与をどう計算するのか」",
+    "url": "systems/workday/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：VS Code「他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか」",
     "url": "systems/vscode/lab/index.html"
   },

@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">1 円もずれない給与をどう計算するのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：SQL とトランザクションの基本。給与明細の支給と控除の意味</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">人事・給与のシステムは「社員の表と給与の計算」に見えますが、日付の 2 つの軸、承認の流れ、日本の税と社会保険の決まり、マイナンバーの法令のそれぞれに、分野に固有の前提があります。設計の文書が説明なしに使っている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -906,7 +907,7 @@
       <div class="card" data-frag><h3><a class="t" href="#g-rule-table">規則表</a>のバージョン</h3><p>税額表・料率・等級表を、公的な資料から取り込み、2 人で照合して公開する。</p></div>
       <div class="card" data-frag><h3>お金は整数の円</h3><p><code>bigint</code> と固定小数点。丸めは「社会保険料の本人負担の丸め」のような、法令ごとに名前の付いた関数だけで行う。</p></div>
     </div>
-    <p>同じ入力・同じ規則表のバージョン・同じエンジンのバージョンで計算し直すと、1 円も違わない結果になります。確定した結果は書き換えず、後から分かった変更は次の給与の<a class="t" href="#g-retro">遡及</a>の差額の行で払います。正しさは<a class="t" href="#g-golden">ゴールデンデータセット</a>と、現行のシステムとの<a class="t" href="#g-parallel-run">並行稼働</a>で確かめます。</p>
+    <p>同じ入力・同じ規則表のバージョン・同じエンジンのバージョンで計算し直すと、1 円も違わない結果になります。確定した結果は書き換えず、後から分かった変更は次の給与の<a class="t" href="#g-retro">遡及</a>の差額の行で払います。入力を固定してから確定するまでの間に入った変更も、差額の候補として残します。確定の直前には、臨時の給与計算などが同じ差額をもう払っていないかを確かめます（<a href="../../lab/index.html">順番を選んで試せます</a>）。正しさは<a class="t" href="#g-golden">ゴールデンデータセット</a>と、現行のシステムとの<a class="t" href="#g-parallel-run">並行稼働</a>で確かめます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">エンジンを更新した後、確定済みの 4 月分を元の入力のまま計算し直したら、結果が 3 円違いました。遡及の処理はどうしますか？</p>
       <div class="opts">
@@ -1037,7 +1038,7 @@
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
         <li>支給日の前の 5 営業日だけ給与の経路に 99.95% の SLO を置き、デプロイを凍結する運用（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>支給日の前にリージョンが落ちても、大阪で振込ファイルを作り直して当日中に出す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+        <li>支給日の前にリージョンが落ちても、銀行にもう渡したかを先に尋ねてから、大阪で振込ファイルを作り直して当日中に出す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
         <li>規則表をコードと別の署名したバンドルで出し、取り込みと照合を別の人が行って改正の暦で公開する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
@@ -1112,7 +1113,7 @@
       <dt id="g-facet">facet</dt><dd>一緒に変わる項目のまとまり（住所、職務、給与など）。有効日付の単位で、差分・バージョン・現在の 3 つの表を持つ。</dd>
       <dt id="g-delta">差分</dt><dd>「どの項目を、いつから、どの案件で変えたか」の記録。追記だけで、畳み込んで期間を作る。</dd>
       <dt id="g-rescind">取消（rescind）</dt><dd>完了した変更を「無かった」ことにする操作。記録は消さず、取消の印を付ける。</dd>
-      <dt id="g-retro">遡及</dt><dd>過去の日付の変更が、確定済みの給与に影響すること。差額を次の給与で精算する。</dd>
+      <dt id="g-retro">遡及</dt><dd>過去の日付の変更が、もう計算した給与に影響すること。差額を次の給与で精算する。</dd>
       <dt id="g-bp">業務プロセス</dt><dd>起票・承認・作業・システムの処理・完了のステップを持つ、変更の手続き。案件ごとに状態を持つ。</dd>
       <dt id="g-routing">ルーティング</dt><dd>ステップの担当を、組織とロールから決めること。</dd>
       <dt id="g-delegation">委任</dt><dd>期間を決めて、自分のタスクを代理人に任せること。代理人は再委任できない。</dd>

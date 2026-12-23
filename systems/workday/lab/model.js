@@ -26,6 +26,9 @@ export const designs = [
 // How far `npm run lab` goes: also June, three corrections, and two extra runs.
 export const deeper = { months: 3, turns: 3, extras: 2 };
 
+// What was paid for a month so far, by all runs together.
+export const paidFor = (s, m) => s.runs.reduce((sum, r) => sum + (r.paid ? r.read.amounts[m] : 0), 0);
+
 export function model(design, { months = 2, turns = 1, extras = 1 } = {}) {
   const names = [...['April', 'May', 'June'].slice(0, months), ...['extra', 'second extra'].slice(0, design.extra ? extras : 0)];
   const all = [...Array(months).keys()];
@@ -35,7 +38,6 @@ export function model(design, { months = 2, turns = 1, extras = 1 } = {}) {
   // runs: `read` has an amount for every month that the run looks at, the newest correction that it knows, and how many runs had paid by then.
   const start = { pay: 3, turns: 0, notes: all.map(() => 0), runs: names.map(() => ({ read: null, paid: false })) };
 
-  const paidFor = (s, m) => s.runs.reduce((sum, r) => sum + (r.paid ? r.read.amounts[m] : 0), 0);
   // What a run adds for a month that was paid before. Without a comparison, it is the new value minus the old one.
   const difference = (s, m) => (design.later && s.notes[m] ? s.pay - (design.compares ? paidFor(s, m) : 3) : 0);
 
@@ -67,7 +69,7 @@ export function model(design, { months = 2, turns = 1, extras = 1 } = {}) {
         // The notes that it had read are done with. One that came later stays.
         // Without a comparison nobody wrote down what the run of a month had seen, so only a later run ends a note.
         const ends = (n, m) => n <= r.read.no && (design.compares ? r.read.amounts[m] !== null : i > 0);
-        can(`${run} pays`, { runs: set({ paid: true }), notes: s.notes.map((n, m) => (ends(n, m) ? 0 : n)) });
+        can(`${run} ${r.read.amounts.some(Boolean) ? 'pays' : 'has nothing to pay'}`, { runs: set({ paid: true }), notes: s.notes.map((n, m) => (ends(n, m) ? 0 : n)) });
       }
     });
     return list;
@@ -80,5 +82,5 @@ export function model(design, { months = 2, turns = 1, extras = 1 } = {}) {
     return off.some((n) => n > 0) ? 'a difference is paid twice' : null;
   }
 
-  return { start, moves, wrong };
+  return { start, moves, wrong, difference };
 }
