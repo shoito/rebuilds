@@ -23,9 +23,4 @@
 | 測ることと試すこと | [performance-and-capacity](architecture/performance-and-capacity.md)、[testing-and-simulation](architecture/testing-and-simulation.md) |
 | データモデル | [data-model](architecture/data-model.md)（手元の置き場、Aurora、署名の境界、計測。領域ごとの 11 本は `data-model/`） |
 | 決めた経緯 | [design-log](architecture/design-log.md) |
-
-これから作る文書（まだない）：
-
-| 文書 | 内容 | 持ち主 |
-| --- | --- | --- |
-| `primer/index.html` | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） | Dev |
+| 前提知識の資料 | [primer/index.html](primer/index.html)（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） |

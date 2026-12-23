@@ -35,7 +35,4 @@
 | [observability-and-release.md](architecture/observability-and-release.md) | 計測、見張り、段の合否、緩める変更 |
 | [data-model.md](architecture/data-model.md)・[data-model/](architecture/data-model/) | データモデル：置き場所、規約、目録、表の列、ER 図、道筋、不変条件、破られた VM が動かせる置き場 |
 | [design-log.md](architecture/design-log.md) | 統合の記録：解いた食い違い、判断に回したもの、事実の確認、データモデルに渡す項目 |
-
-## これから作る文書
-
-- 前提知識の資料（`primer/`）
+| [primer/index.html](primer/index.html) | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） |

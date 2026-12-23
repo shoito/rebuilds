@@ -28,5 +28,4 @@
 | [quality.md](quality.md) | リスク、外部の暗号のレビューの関門、`evil-server`、テスト計画 | QA |
 | [roadmap.md](roadmap.md) | 進め方の原則、Epic と Story、依存の図、エージェントに任せないこと | PM |
 | [runbooks/](runbooks/README.md) | SLO、上限、リリース、障害と侵害への手順 | Ops |
-
-これから作る文書：前提知識の資料。
+| [primer/index.html](primer/index.html) | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） | Dev |

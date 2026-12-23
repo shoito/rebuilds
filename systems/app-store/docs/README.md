@@ -22,9 +22,4 @@
 | 見つけ方と運用 | [search-and-ranking](architecture/search-and-ranking.md)、[ratings-and-reviews](architecture/ratings-and-reviews.md)、[security-and-operations](architecture/security-and-operations.md) |
 | データモデル | [data-model](architecture/data-model.md)（規約、目録、全体の ER 図、道筋、不変条件）と、領域ごとの [data-model/](architecture/data-model/) |
 | 経緯 | [design-log](architecture/design-log.md) |
-
-これから作る文書（まだない）：
-
-| 文書 | 内容 | 持ち主 |
-| --- | --- | --- |
-| `primer/index.html` | 前提知識の資料。工程 5 | Dev |
+| 前提知識の資料 | [primer/index.html](primer/index.html)（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） |
