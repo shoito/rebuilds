@@ -114,7 +114,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `content_rules` | `rule_id`, `revision` | `CHECK (cardinality(event_kinds) <= 4)` | 運用 | — | 消さない | 最大 2 万 × 直した回数 |
 | `content_releases` | `release_id` | `(kind, seq_gen, seq_no)` は一意。`CHECK (cardinality(approved_by) >= 2)`、作成者を含まない。`seq_no` は 10 ずつ | 運用 | — | 消さない | 月 約 40（[content-and-sensor-rollout.md](content-and-sensor-rollout.md) の 4.4 節） |
-| `content_bundles` | `bundle_id` | `(release_id, min_contract, revert_steps)` は一意。`size_bytes` は 32 MiB まで | 運用 | — | 行は消さない | 1 つの公開に、契約（最大 3）× 戻し（4）で最大 12 |
+| `content_bundles` | `bundle_id` | `(release_id, min_contract, revert_steps)` は一意。`size_bytes` は 32 MiB まで | 運用 | — | 行は消さない | 1 つの公開に、契約（最大 3）×（公開 1 ＋ 戻し 4）で最大 15 |
 | `content_gate_results` | `release_id`, `gate`, `sensor_version`, `bundle_sha256` | `gate` は 1〜4 | 運用 | — | 3 年（案） | 未見積もり |
 | `rule_stage_changes` | `change_id` | 上げる変更は `cardinality(approved_by) >= 2`、下げる変更は 1 人 | 運用 | — | 消さない | 未見積もり |
 | `rule_daily_stats` | `rule_id`, `revision`, `day` | — | 運用 | 月 | 1 年（案） | 1 日 最大 2 万 |
@@ -188,7 +188,7 @@
 | `release_code_issues` | `tenant_id`, `code_id` | 1 回に 1 台 | 境界 | — | 3 年（案） | 未見積もり |
 | `signing_keys` | `key_id` | 用途ごとに、`active` と `standby` は 1 つずつ（部分一意索引） | 境界 | — | 消さない | 用途 3 つ × 使う・予備 ＋ 過去の分 |
 | `trust_lists` | `root_rank`, `list_version` | 追記だけ | 境界 | — | 消さない | 年 1〜数件 |
-| `signing_records` | `signing_id` | 追記だけ。`(scope_kind, scope_id, key_order, seq_gen, seq_no)` は一意 | 境界 | — | 3 年（案）。写しは `log-archive` | 命令と公開の数 |
+| `signing_records` | `signing_id` | 追記だけ。`(scope_kind, scope_id, key_order, seq_gen, seq_no, min_contract)` は一意 | 境界 | — | 3 年（案）。写しは `log-archive` | 命令と公開の数 |
 | `release_evidence` | `release_id` | `build_hash_a = build_hash_b` でなければ、目録の署名に進めない | 境界 | — | 消さない | 月 2 |
 | `signing_generations` | `seq_gen` | 東京は奇数、大阪は偶数（`CHECK`）。2 人の承認 | 境界 | — | 消さない | 切り替えのたびに 1 |
 | `signing_sequences` | `scope_kind`, `scope_id`, `seq_gen` | `last_seq_no` は増えるだけ。確定してから署名する | 境界 | — | 状態 | 端末の数 ＋ テナントの数 ＋ 数件 |
@@ -345,12 +345,13 @@ flowchart LR
 | 順 | 置き場所 | 書くもの | 書く者 |
 | --- | --- | --- | --- |
 | 1 | Aurora | `content_releases`、`content_gate_results`（関門 1〜4） | `content-builder` |
-| 2 | 境界 | `signing_sequences` を進め、`signing_records`。公開と戻し 3 つを一緒に署名する | `content-signer` |
+| 2 | 境界 | `signing_sequences` を進め、`signing_records`。公開と戻し 4 つを一緒に署名する | `content-signer` |
 | 3 | S3、Aurora | バンドル、`content_bundles`、`rollouts`（`signed`） | `content-builder`、`rollout-service` |
 | 4 | Aurora | `rollout_rings` の R0。席の数だけ `rollout_seats` を作れる | `rollout-service` |
-| 5 | 端末 | 復旧の記録（`trial`、`attempts=1`）を書いてから読み込む | `sensor-guard` |
-| 6 | Aurora | `rollout_seats` の `intent_at`・`healthy_at`・`outcome`、`rollout_probes` | `rollout-service` |
-| 7 | Aurora | `rollout_judgements`（1 分ごと）。進めば次の `rollout_rings`、止まれば `rollouts.state = halted` | 同上 |
+| 5 | Aurora | `rollout_seats` の `intent_at`。公開が止まっていないことを、同じトランザクションで確かめる。確定してから「よい」と答える | `rollout-service` |
+| 6 | 端末 | 「よい」をもらい、復旧の記録（`trial`、`attempts=1`）を書いてから読み込む | `sensor-guard` |
+| 7 | Aurora | `rollout_seats` の `healthy_at`・`outcome`、`rollout_probes` | `rollout-service` |
+| 8 | Aurora | `rollout_judgements`（1 分ごと）。進めば次の `rollout_rings`、止まれば `rollouts.state = halted` | 同上 |
 
 ```mermaid
 sequenceDiagram
@@ -368,8 +369,11 @@ sequenceDiagram
     R->>A: rollouts、rollout_rings（R0）
     D->>R: 席を求める
     R->>A: granted_count を 1 増やし、rollout_seats
-    D->>R: apply_intent、10 分後に apply_healthy
-    R->>A: rollout_seats の時刻と結果
+    D->>R: apply_intent（今から読んでよいか）
+    R->>A: 止まっていないことを確かめ、intent_at を書く
+    R-->>D: よい
+    D->>R: 読み込んで 10 分後に apply_healthy
+    R->>A: rollout_seats の結果
     R->>A: rollout_judgements
     alt 13 行目
         R->>A: 次の輪の rollout_rings
@@ -459,11 +463,11 @@ flowchart LR
 | I3 | 入れ直しで、隔離が黙って消えない | 登録の時に `signer_isolation_desired` を引き継ぐ | PROP-TEN-003 |
 | I4 | 同じ記録は 1 回だけ保管される | 番号の範囲とファイルの一覧を、同じトランザクションで確定。`owner_epoch` | PROP-TEL-001 |
 | I5 | 端末が消した番号は、大阪から読める | `stored_through` は `replicated_at` がそろった所まで | PROP-TEL-003 |
-| I6 | 当てた端末は、席の数を超えない | `CHECK (granted_count <= seats)`。席の行を消さない | PROP-ROL-001 |
-| I7 | 止めた公開の中身を、後の公開が広げない | `base_rollout_id` の鎖をたどって止める | PROP-ROL-002・003 |
+| I6 | R5 を終えるまで、当てた端末は、席の数を超えない | `CHECK (granted_count <= seats)`。席の行を消さない。席の外の行（`late`）は、R5 を終えた公開にだけ作れる | PROP-ROL-001 |
+| I7 | 止めた公開の中身が、後の公開でも、席をもらった端末でも広がらない | `base_rollout_id` の鎖をたどって止める。読み込みの前に、止まっていないことを確かめる | PROP-ROL-002・003・007 |
 | I8 | 上限を超える自動の隔離がない | 台帳に書いて確定してから署名する。テナントの錠 | PROP-RESP-001 |
 | I9 | 端末の最後の状態が、最も新しい世代に合う | `isolation_gen` の比べ合わせ | PROP-RESP-003 |
-| I10 | 同じ番号の、違う中身がない | `signing_records` の一意。東京は奇数、大阪は偶数の世代 | PROP-DR-001 |
+| I10 | 同じ番号と同じ契約の、違う中身がない | `signing_records` の一意。東京は奇数、大阪は偶数の世代 | PROP-DR-001 |
 | I11 | 根拠のない命令がない | `commands.basis` の `CHECK`。`signing_records` と毎日照らす | PROP-ADM-001 |
 | I12 | 届いた順で、まとまりが変わらない | 中身から決まる `detection_id`。`incident_links` は検知の組だけで決まる | PROP-COR-001 |
 | I13 | AI の要約が、ほかの行のもとにならない | `incident_summaries` を指す外部キーを作らない。要約の部品に、ほかの表の権限がない | スキーマの検査 |

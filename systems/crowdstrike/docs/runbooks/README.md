@@ -31,7 +31,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 | 対象 | 値 | 正本 | 運用で変えるもの |
 | --- | --- | --- | --- |
-| 輪の台数と待ち | ADR の表 | [ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md) | `ops.content_rollout_enabled`、`ops.sensor_rollout_enabled`（止めるだけ） |
+| 輪の台数と待ち | ADR の表 | [ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md) | `ops.content_rollout_enabled`、`ops.sensor_rollout_enabled`（止めるだけ。当てた端末は戻らない） |
 | 自動の隔離 | 60 分に 1% か 5 台、24 時間に 3% か 10 台（多いほう） | [ADR-0008](../decisions/0008-response-automation-and-blast-limits.md)、[ADR-0046](../decisions/0046-blast-limit-ledger-in-command-signer.md) | `ops.auto_isolation_enabled`（止めるだけ） |
 | 命令 | 種類ごとの上限 | [ADR-0009](../decisions/0009-typed-signed-remote-commands.md) | `ops.remote_commands_enabled`（止めるだけ。解除の命令は止めない） |
 | 評判の取り込み | 平常の 10 倍で停止 | [ADR-0012](../decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md) | `ops.intel_ingest_enabled`（止めるだけ） |
@@ -48,7 +48,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - **センサー**：月 1 回。6 つの輪を 3 週間かけて通す。待ちは R0 から順に 2・2・3・4・4 営業日で、合計 15 営業日。重い弱点を直す時だけ、2 人の承認で各輪 1 営業日（合計で最短 5 営業日）まで縮められる（[ADR-0034](../decisions/0034-sensor-rings-and-customer-timing-choices.md)）。顧客は最新か 1 つ前を選ぶ。
 - **検知の規則**：平日に毎日。普段の道は約 3 営業日。緊急の道は、R5 が開くまで 2 時間、最後の 2,000 台はその約 30 分後。検証の部屋の切り替えが要る時は、さらに最大 10 分（合わせて約 2 時間 30 分から 2 時間 40 分）。
 - **クラウド**：検証 → 5% → 25% → 100%。
-- **戻し**：規則とセンサーの戻しは、公開の時に 2 人が承認し、新しい連番で署名しておく。止まったら自動で配る（[ADR-0033](../decisions/0033-overlapping-releases-and-presigned-reverts.md)）。止まった輪の再開には、2 人の承認が要る。壊れた端末は自分で戻る（[ADR-0005](../decisions/0005-last-known-good-self-recovery.md)）。
+- **戻し**：規則とセンサーの戻しは、公開の時に 2 人が承認し、新しい連番で署名しておく。止まったら自動で配る。自動で止まらなければ、Ops の 1 人が「止めて戻す」を選ぶ（[ADR-0033](../decisions/0033-overlapping-releases-and-presigned-reverts.md)）。止まった輪の再開には、2 人の承認が要る。壊れた端末は自分で戻る（[ADR-0005](../decisions/0005-last-known-good-self-recovery.md)）。
 - **凍結**：金曜の 15 時以降、祝日の前日、年末年始は、センサーと止める規則を新しく出さない。緊急の道は使える。
 - 本番へのデプロイは、作成者と別の人が承認する。
 

@@ -134,7 +134,7 @@ erDiagram
     }
     rollout_judgements {
         uuid rollout_id PK
-        uuid at PK
+        timestamptz at PK
         text ring
         smallint row_no
     }
@@ -201,7 +201,7 @@ erDiagram
 | `release_id` | `uuid` | — | → `content_releases` |
 | `min_contract`・`max_contract` | `integer` | — | 読める契約の範囲 |
 | `sha256`・`size_bytes`・`object_key` | `bytea`・`integer`・`text` | — | 全体のハッシュ、大きさ、置き場所 |
-| `revert_steps` | `smallint` | — | 0 は公開そのもの、1〜3 は戻し。番号は `seq_no` に足した値 |
+| `revert_steps` | `smallint` | — | 0 は公開そのもの、1〜4 は戻し。番号は `seq_no` に足した値 |
 
 ### 2.4 `content_gate_results`
 
@@ -323,10 +323,10 @@ OS の提供者の署名を求めた記録。毎日、承認の記録と照ら�
 | `release_id` | `uuid` | 可 | 規則かセンサーの公開の ID。表が 2 つに分かれるので、外部キーでなく書く時に確かめる |
 | `trust_list_ref` | `text` | 可 | `trust_list` の時の、根の順位と一覧の番号。`release_id` と、どちらか 1 つだけ |
 | `kind`・`path` | `text` | — | `hash`・`behavior`・`exclusion`・`sensor`・`trust_list` と、`normal`・`urgent` |
-| `state` | `text` | — | `signed`・`ring_open`・`observing`・`paused`・`halted`・`reverting`・`reverted`・`complete` |
+| `state` | `text` | — | `signed`・`ring_open`・`observing`・`paused`・`halted`・`reverting`・`reverted`・`complete`。`complete` も、次の公開が R5 を終えるまでは `halted` にできる |
 | `ring` | `text` | 可 | `R0`〜`R5` |
-| `base_rollout_id` | `uuid` | 可 | 鎖の 1 つ前。止まれば、後も止める |
-| `halt_reason`・`resumed_by` | `text`・`text[]` | 可 | 当たった行と、再開を承認した 2 人 |
+| `base_rollout_id` | `uuid` | 可 | 鎖の 1 つ前。作る時に止まっている公開は飛ばす。後で止まれば、この公開も止める |
+| `halt_reason`・`resumed_by` | `text`・`text[]` | 可 | 当たった行（人が「止めて戻す」を選んだ時は、その 1 人も）と、再開を承認した 2 人 |
 
 ### 2.13 `rollout_rings`
 
@@ -343,7 +343,7 @@ OS の提供者の署名を求めた記録。毎日、承認の記録と照ら�
 
 ### 2.14 `rollout_seats`
 
-席をもらった端末と、その結果。**沈黙しても席を戻さない**ので、行を消さない。
+席をもらった端末と、その結果。**沈黙しても席を戻さない**ので、行を消さない。R5 を終えた公開を席の外で当てた端末も、`ring` を `late` として書く。`late` は `granted_count` にも判定にも入れない。
 
 主キーは `(rollout_id, device_id)`。
 
@@ -351,8 +351,8 @@ OS の提供者の署名を求めた記録。毎日、承認の記録と照ら�
 | --- | --- | --- | --- |
 | `rollout_id` | `uuid` | — | 主キー |
 | `tenant_id`・`device_id` | `uuid` | — | → `devices` |
-| `ring`・`stratum` | `text` | — | 輪と層 |
-| `granted_at`・`intent_at`・`healthy_at` | `timestamptz` | 後の 2 つは可 | 席、`apply_intent`、`apply_healthy` |
+| `ring`・`stratum` | `text` | — | 輪（`R0`〜`R5` か `late`）と層 |
+| `granted_at`・`intent_at`・`healthy_at` | `timestamptz` | 後の 2 つは可 | 席、`apply_intent`、`apply_healthy`。`intent_at` は、最初に「よい」と答える前に確定し、聞き直しでは書き換えない |
 | `restart_healthy_at` | `timestamptz` | 可 | センサーの公開だけ：再起動の後の元気 |
 | `outcome`・`reverted_at` | `text`・`timestamptz` | 可 | `healthy`・`silent`・`trial_failed`・`load_refused` と、戻った時刻 |
 
@@ -378,7 +378,7 @@ OS の提供者の署名を求めた記録。毎日、承認の記録と照ら�
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `rollout_id` | `uuid` | — | 主キー |
-| `at` | `uuid` | — | 主キー |
+| `at` | `timestamptz` | — | 判定した時刻。主キー |
 | `ring`・`row_no` | `text`・`smallint` | — | 輪と、当たった行 |
 | `applied`・`silent`・`control`・`control_silent` | `integer` | — | 当てた数、沈黙、比べの組、その沈黙 |
 | `diff_points`・`z_value` | `numeric` | 可 | 差と、偶然の幅の何倍か |

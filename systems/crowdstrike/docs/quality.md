@@ -74,9 +74,9 @@ ID は、各領域の文書の「テスト」の節で付けた。番号は 3 �
 | --- | --- | --- | --- |
 | Windows のセンサー（E2） | DT-WIN-001 | なし（NFR を直に使う） | [sensor-windows.md](architecture/sensor-windows.md) |
 | macOS のセンサー（E3） | DT-MAC-001 | なし（NFR を直に使う） | [sensor-macos.md](architecture/sensor-macos.md) |
-| センサーの核（E4） | DT-FAIL-001〜003、PROP-REC-001〜005 | なし（NFR を直に使う） | [sensor-core-and-resilience.md](architecture/sensor-core-and-resilience.md) |
-| 検知の規則（E5・E7） | DT-CNT-001〜005、PROP-CNT-001〜005 | REQ-CNT-001〜005 | [detection-content.md](architecture/detection-content.md) |
-| 配布（E5） | DT-ROL-001、PROP-ROL-001〜005 | REQ-ROL-001〜005 | [content-and-sensor-rollout.md](architecture/content-and-sensor-rollout.md) |
+| センサーの核（E4） | DT-FAIL-001〜003、PROP-REC-001〜008 | なし（NFR を直に使う） | [sensor-core-and-resilience.md](architecture/sensor-core-and-resilience.md) |
+| 検知の規則（E5・E7） | DT-CNT-001〜005、PROP-CNT-001〜006 | REQ-CNT-001〜005 | [detection-content.md](architecture/detection-content.md) |
+| 配布（E5） | DT-ROL-001、PROP-ROL-001〜008 | REQ-ROL-001〜005 | [content-and-sensor-rollout.md](architecture/content-and-sensor-rollout.md) |
 | 記録（E6） | DT-TEL-001〜003、PROP-TEL-001〜004、PROP-TEN-010 | REQ-TEL-001〜005 | [telemetry-pipeline-and-search.md](architecture/telemetry-pipeline-and-search.md) |
 | クラウドの検知（E7） | DT-COR-001〜003、PROP-COR-001〜005、PROP-TEN-011 | REQ-COR-001〜005 | [cloud-detection-and-incidents.md](architecture/cloud-detection-and-incidents.md) |
 | 対応と命令（E8） | DT-RESP-001〜005、DT-CMD-001〜003、PROP-RESP-001〜003 | REQ-RESP-001・002 | [response-and-isolation.md](architecture/response-and-isolation.md) |
@@ -88,6 +88,21 @@ ID は、各領域の文書の「テスト」の節で付けた。番号は 3 �
 | 容量（E14） | PROP-CAP-001、LT-001〜006 | なし（NFR を直に使う） | [capacity.md](architecture/capacity.md) |
 | DR と基盤（E13） | DT-DR-001、PROP-DR-001 | REQ-DR-001・002 | [infrastructure.md](architecture/infrastructure.md) |
 | デリバリー（E1・E5） | DT-DEL-001・002、PROP-DEL-001 | REQ-DEL-001〜004 | [delivery.md](architecture/delivery.md) |
+
+### 2.2.3 壊れた順番の再現
+
+2026-12-24 の見直し（[design-log.md](architecture/design-log.md)）で壊れた順番は、乱数に任せず、決まった順番の試験として必ず流す。端末の側は `power-cut-sim`、クラウドの側は `rollout-sim` で流す。
+
+- **止めた後に起きる端末**（PROP-REC-006、PROP-ROL-003）：席をもらった後、印を書いた直後、「よい」の返事の後のそれぞれで電源を切るか眠らせ、公開を止めてから起こす。
+- **まだ分からない端末**（PROP-ROL-006）：席の 80% がそろう直前に、別の 1 台が、読み込んですぐ固まる。
+- **通信を切る更新**（PROP-REC-007）：10 分元気に動くが、クラウドにつながらない組を当てる。受け口が 15 分より長く止まり、両方の組の報告が遅れて届く。
+- **落ち続ける端末**（PROP-REC-008）：起動から数分で OS ごと落ちるのを繰り返す。その前に、正常な終わりを 1 回はさむ。
+- **R5 を終えた公開**（PROP-ROL-007）：後の公開が 3 つ進んでいる時に止める。`ops.*` で止めている間に止める。
+- **センサーと規則の組み合わせ**（PROP-CNT-006）：規則が新しい項目を使い始めた後に、センサーを上げ、1 つ前へ戻す。数か月眠っていた端末も起こす。
+- **試している途中の戻し**（PROP-ROL-007）：N+1 を試している端末に、N と N+1 の戻しを案内する。その直後に電源を切る。
+- **公開を逃した端末**（PROP-ROL-008）：1 つの公開の間ずっと電源を切っておき、次の公開の途中でつなぐ。R5 を終えた公開を止めて全部の端末を戻した後に、直した公開を R0 から出す。
+- **隔離中の端末**：隔離した端末を悪い更新で `safe_mode` に落とし、残す道だけで戻す。
+- **切り替えで失う停止**（DT-DR-001 の 5 行目）：東京が公開を止めた直後、大阪に写る前に切り替える。半年ごとの訓練でも流す。
 
 ### 2.3 エージェントの確認ループ
 
@@ -156,8 +171,8 @@ pnpm test:leaks                                     # 漏れの経路の表
 | E1 基盤 | RLS、署名の境界、模型の枠 | アプリの権限で署名できない |
 | E2 Windows | 出来事の対応、期限、並べる製品 | 会員と署名の 3 つの問いの答えの記録、`win-platform-poc` の記録。成果物にドライバー 0。NFR-001 |
 | E3 macOS | 期限、許可、MDM | `mac-platform-poc` の記録。起動を待たせる印がない。許可の欠けが 5 分以内に出る。NFR-001 |
-| E4 センサーの核 | 復旧（C）、重さ（H）、DT-FAIL | 電源断 10 万回で不正な状態 0。NFR-002、NFR-005。法務：L1・L7 |
-| E5 規則と配布 | A・B | 夜間の性質が 7 日続けて緑。全端末で壊れる規則が R2 までに止まる。率ごとの止まる割合が、[content-and-sensor-rollout.md](architecture/content-and-sensor-rollout.md) の表と合う |
+| E4 センサーの核 | 復旧（C）、重さ（H）、DT-FAIL | 電源断 10 万回で不正な状態 0。2.2.3 節の端末の側の順番。NFR-002、NFR-005。法務：L1・L7 |
+| E5 規則と配布 | A・B | 夜間の性質が 7 日続けて緑。2.2.3 節の全部の順番。全端末で壊れる規則が R2 までに止まる。率ごとの止まる割合が、[content-and-sensor-rollout.md](architecture/content-and-sensor-rollout.md) の表と合う |
 | E6 記録 | F・G | NFR-010、NFR-012。法務：L2・L7（証拠の写しは L2・L8） |
 | E7 クラウドの検知 | E | K6、NFR-006。法務：L3 |
 | E8 対応 | D | DT-RESP・DT-CMD の全行。NFR-008、NFR-009、NFR-013。法務：L4・L5 |

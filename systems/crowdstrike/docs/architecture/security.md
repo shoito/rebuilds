@@ -105,8 +105,8 @@ T1 と T2 が、この設計の要である。`prod` の全権があっても、
 | 行 | 疑うもの | すぐ止めるもの | 直し方 | 根を使うか |
 | --- | --- | --- | --- | --- |
 | 1 | テナントの管理者の資格 | そのテナントの承認の役とセッション | テナントの資格を作り直す | 使わない |
-| 2 | 署名の鍵 1 つ（境界のほかの部分は正しい） | その鍵 | 予備の鍵へ切り替える。後で `trust-list` から古い鍵を外す | `root-primary`（後から） |
-| 3 | `signing-prod` の全体 | すべての署名の鍵 | 新しいアカウントに境界を作り直し、新しい鍵の一覧を配る | `root-primary` |
+| 2 | 署名の鍵 1 つ（境界のほかの部分は正しい） | その鍵 | 予備の鍵へ切り替え、前もって署名した戻しを署名し直す。その後で `trust-list` から古い鍵を外す | `root-primary`（後から） |
+| 3 | `signing-prod` の全体 | すべての署名の鍵 | 新しいアカウントに境界を作り直し、新しい鍵の一覧を配る。前もって署名した戻しも署名し直す | `root-primary` |
 | 4 | `root-primary` | すべての署名の鍵 | `root-recovery` で、`root-primary` を外した一覧を配る。その後、新しい根を持つセンサーを出す | `root-recovery` |
 | 5 | `root-recovery` | ほかの新しい公開 | 新しい根を持つセンサーを出す | 使わない |
 | 6 | 両方の根 | すべての署名の鍵と、受け口からの配布 | テナントの MDM でセンサーを入れ直す | 使えない |
@@ -140,7 +140,7 @@ stateDiagram-v2
 | 1 | 鍵が `trust-list` にない、または `revoked` | 拒んで知らせる |
 | 2 | 鍵の `key_purpose` が、署名したものの種類と違う | 拒んで知らせる |
 | 3 | 署名が合わない | 拒んで知らせる |
-| 4 | （`key_order`、`seq_gen`、`seq_no`）が、最後に受けたもの以下 | 拒んで知らせる |
+| 4 | （`key_order`、`seq_gen`、`seq_no`）が、最後に受けたもの以下。規則とセンサーは、今の組のものと比べる（例外は [detection-content.md](detection-content.md) の DT-CNT-002 の 3 行目） | 拒んで知らせる |
 | 5 | 上のどれでもない | 種類ごとの確かめへ進む（規則は [ADR-0003](../decisions/0003-detection-content-as-typed-data.md)、命令は ADR-0009） |
 
 番号の世代（`seq_gen`）は、大阪への切り替えのためにある（[ADR-0070](../decisions/0070-osaka-standby-with-signing-generation.md)）。
@@ -250,7 +250,7 @@ flowchart LR
 | --- | --- | --- |
 | 本番の計測を見る | Ops の役割 | 普段から |
 | `prod` の部品を直す | 案件の番号、理由、別の 1 人の承認 | 4 時間 |
-| 配布・命令・自動の隔離を止める | Ops の 1 人 | — |
+| 配布・命令・自動の隔離を止める。配布では「止めて戻す」も選べる | Ops の 1 人 | — |
 | 止めたものを戻す | 2 人の承認 | — |
 | テナントの記録を検索する | テナントの許可と、別の 1 人の承認 | 許可は最長 72 時間、権限は 4 時間 |
 | `signing-prod` に入る | セキュリティの 2 人 | 4 時間 |
@@ -323,7 +323,7 @@ L4 と L5 は**法務の確認待ち**である。値は [regulatory-and-privacy
 | --- | --- | --- |
 | `signing_keys` | `key_id`、`key_purpose`、`key_order`、`state` | `signing-prod` |
 | `trust_lists` | `list_version`、`root_rank`、`content_hash`、`signed_at` | `signing-prod` |
-| `signing_records` | `signing_id`、`key_id`、`seq_gen`、`seq_no`、`kind`、`tenant_id`、`content_hash`、`approval_refs` | `signing-prod`、`log-archive` |
+| `signing_records` | `signing_id`、`key_id`、`seq_gen`、`seq_no`、`min_contract`（バンドル以外は 0）、`kind`、`tenant_id`、`content_hash`、`approval_refs` | `signing-prod`、`log-archive` |
 | `release_evidence` | `release_id`、`source_commit`、`build_hash_a`、`build_hash_b`、`sbom_hash` | `signing-prod` |
 | `operator_access_grants` | `case_id`、`operator_ref`、`tenant_id`、`scope`、`expires_at`、`approved_by` | `prod`、写しは `log-archive` |
 | `collected_files` | `file_id`、`tenant_id`、`device_id`、`sha256`、`size_bytes`、`command_id`、`delete_after` | `prod`（中身は `samples-prod`） |

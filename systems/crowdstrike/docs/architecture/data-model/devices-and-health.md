@@ -242,7 +242,7 @@ OS のログオンの ID と `user_ref` の結び付け。どの ID を取れる
 | `resource_level` | `text` | — | `normal`・`reduced`・`minimal`（DT-FAIL-003） |
 | `sensor_version`・`config_version`・`trust_list_version` | `text`・`bigint`・`bigint` | — | 今の番号 |
 | `bundle_ids` | `jsonb` | — | 種類（`hash`・`behavior`・`exclusion`）ごとの `bundle_id` |
-| `lkg_set_id`・`trial_set_id`・`trial_attempts` | `text`・`text`・`smallint` | 後の 2 つは可 | 組の ID と試しの回数 |
+| `lkg_set_id`・`trial_set_id`・`trial_attempts` | `text`・`text`・`smallint` | 後の 2 つは可 | 組の ID と試しの回数。前の組で動きながら聞き直しを待つ間も、値が残る |
 | `os_build`・`last_restart_reason` | `text` | — | OS のビルドと、最後の再起動の理由 |
 | `isolation_reported` | `text` | — | 端末が申告した隔離の状態。`device_isolation` との食い違いを見る |
 | `sensor_protected`・`audit_policy_gap` | `boolean` | 可 | Windows だけ：守られたサービスで動くか、監査の設定が足りないか |
@@ -271,7 +271,7 @@ OS のログオンの ID と `user_ref` の結び付け。どの ID を取れる
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `device_id` | `uuid` | — | 主キー |
-| `kind` | `text` | — | `trial_failed`・`reverted`・`safe_mode_entered`・`safe_mode_left` |
+| `kind` | `text` | — | `trial_failed`・`trial_unanswered`・`reverted`・`safe_mode_entered`・`safe_mode_left` |
 | `artifact_id`・`cause` | `text` | 可 | 試したものと、理由の種類 |
 | `occurred_at` | `timestamptz` | — | 起きた時刻 |
 

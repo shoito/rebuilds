@@ -4,7 +4,7 @@
 
 この領域は、題材の問い「**守りの道具が、自分では業務を止めないようにできるか**」に、端末の側から答える。約束は 3 つ。
 
-1. 新しいものを読む前に、必ず「これから試す」とディスクに書く。
+1. 新しいものを読む前に、必ず「今から読んでよいか」とクラウドに聞き、「これから試す」とディスクに書く。
 2. センサーが困った時は、決定表に従い、端末の操作を通す。
 3. どんな順番で落ちても、有限の回数で、決まった状態のどれかに着く。
 
@@ -82,63 +82,76 @@ flowchart LR
 
 ### 5.1 組と、復旧の記録
 
-**組**は「センサー本体 1 つ ＋ バンドル 3 つ（`hash`・`behavior`・`exclusion`）」である。一度に変えるのは、そのうち 1 つだけ（[ADR-0022](../decisions/0022-recovery-state-record.md)）。
+**組**は「センサー本体 1 つ ＋ バンドル 3 つ（`hash`・`behavior`・`exclusion`）」である。一度に変えるのは、そのうち 1 つだけ（[ADR-0022](../decisions/0022-recovery-state-record.md)）。センサーを替えると今のバンドルを読めなくなる時だけは、そのセンサーが読めるバンドルも一緒に替え、センサー 1 つの変更として数える（選び方は [content-and-sensor-rollout.md](content-and-sensor-rollout.md) の 4.1 節）。
 
 ```
 RecoveryRecord {
   generation: u64,                    // +1 on every write
   mode: trial | last_known_good | safe_mode,
   lkg: SetId,
-  trial: Option<{ set: SetId, changed: ArtifactId, attempts: 1 | 2 }>,
+  trial: Option<{ set: SetId, changed: ArtifactId, attempts: 1 | 2 }>,  // kept while waiting to ask again
   refused: [ArtifactId],              // never loaded again
-  crash_times: [Timestamp; 3],
-  clean_stop: bool,
+  short_runs: 0 | 1 | 2 | 3,          // runs of lkg in a row that ended before 10 minutes
+  clean_stop: bool,                   // cleared at every start, before anything is loaded
   checksum,
 }
 ```
 
 - 面は `A` と `B` の 2 つ。古いほうに書き、ディスクまで流してから次に進む。書いている途中で切れても、もう片方が残る。
 - `refused` は 200 件まで持つ。あふれたら、配布の終わった古い ID から消す。
+- `clean_stop` は、起動するたびに、読んだらすぐ消す。消した記録を流し終えるまで、何も読み込まない。残しておくと、その後の落ち方が、全部「正常な終わり」に見える。
+- `short_runs` は、`last_known_good` の組が 10 分動く前に落ちた回数を、続いた分だけ数える。10 分動いたら 0 に戻す。正常な終わりは数えない。
 
 ### 5.2 状態の遷移（DT-FAIL-002）
 
-表が正本で、図は要約である。「失敗」は、確かめの 10 分が終わる前の、センサーの異常終了、30 秒の固まり、資源の上限での起動し直し、OS の停止、電源断のどれか。正常な電源切りと、計画した再起動は失敗ではない。
+表が正本で、図は要約である。
+
+- 「失敗」は、確かめが終わる前の、センサーの異常終了、30 秒の固まり、資源の上限での起動し直し、OS の停止、電源断のどれか。**15 分動いても `apply_healthy` に返事がない時**も、失敗である。正常な電源切りと、計画した再起動は失敗ではない。
+- 「前の組」は、`last_known_good` の組である。それがまだない時と、`safe_mode` から試した時（`short_runs` が 3 のまま）は、`safe_mode` を指し、次の状態も `safe_mode` になる。
+- 「落ちた」は、OS の停止と電源断を含む。
+- インストールの包みに入れた最初の組だけは、`apply_intent` で聞かず、`apply_healthy` の返事も待たない。端末の登録がまだで、戻る組もないからである。
 
 | 行 | 今の状態 | 出来事 | すること（書いてから動く） | 次の状態 |
 | --- | --- | --- | --- | --- |
-| S01 | `last_known_good` | 新しい組が届き、確かめに通り、`refused` にない | `attempts=1` を書く → 流す → 読み込む | `trial` |
+| S01 | `last_known_good` | 新しい組が確かめに通り、`refused` になく、`apply_intent` に「よい」と返事が来た | `attempts=1`（同じ組の聞き直しなら、残した回数）を書く → 流す → 返事から 1 分以内に読み込む。過ぎたら聞き直す | `trial` |
 | S02 | どれでも | 新しい組が確かめに通らない、または `refused` にある | 読まずに捨て、理由を送る | 変わらない |
-| S03 | `trial` | 10 分動き、不調がない | `lkg` を今の組にし、`trial` を消す。`apply_healthy` を送る | `last_known_good` |
-| S04 | `trial`（`attempts=1`） | 失敗の後の起動 | `attempts=2` を書く → 流す → 同じ組を読み込む | `trial` |
-| S05 | `trial`（`attempts=2`） | 失敗の後の起動 | `refused` に足し、`trial` を消す → 流す → 前の組を読む。`trial_failed` を送る | `last_known_good` |
-| S06 | `trial` | 正常な終わりの後の起動 | 回数は変えず、10 分を最初から | `trial` |
-| S07 | `trial` | 署名した戻しの指示 | S05 と同じ。送るのは `reverted` | `last_known_good` |
-| S08 | `trial` | もう 1 つの新しい組が届いた | 待たせる。最も新しい 1 つだけを覚える | `trial` |
-| S09 | `last_known_good` | 落ちた。10 分の間に 1 回目か 2 回目 | 5 秒、10 秒と間を空けて起動し直す | `last_known_good` |
-| S10 | `last_known_good` | 落ちた。10 分の間に 3 回目 | `safe_mode` を書く → 流す → 規則なしで起動。至急の知らせ | `safe_mode` |
-| S11 | `safe_mode` | `refused` でない新しい組が届いた | S01 と同じ | `trial` |
-| S12 | `safe_mode` | 6 時間たった | 落ちた回数を 2 として、前の組を 1 回試す | `last_known_good` |
+| S03 | `trial` | 10 分動き、不調がなく、`apply_healthy` に返事が来た | `lkg` を今の組にし、`trial` を消し、`short_runs` を 0 に戻す。戻しなら `reverted` を送る | `last_known_good` |
+| S04 | `trial`（`attempts=1`） | 失敗 | `attempts=2` を書く → 流す → 前の組を読む。まだ送っていない `apply_healthy` は捨てる。つながったら、理由を付けて聞き直す | `last_known_good`（`trial` は残す） |
+| S05 | `trial`（`attempts=2`） | 失敗 | `refused` に足し、`trial` を消す → 流す → 前の組を読む。`apply_healthy` は捨て、`trial_failed` を送る（最後の失敗が「返事がない」なら `trial_unanswered`） | `last_known_good` |
+| S06 | `trial` | 正常な終わりの後の起動 | 回数は変えず、前の組を読む。聞き直し、10 分は最初から | `last_known_good`（`trial` は残す） |
+| S07 | `trial` | 署名した戻しの指示 | `trial` を消す（`refused` には足さない）→ 流す → 前の組を読む。その後、戻しを S01 で当てる。`reverted` は、戻しが S03 を通るまで送らない | `last_known_good` |
+| S08 | `trial` | もう 1 つの新しい組が届いた。戻しを試している間の、別の戻しも同じ | 待たせる。最も新しい 1 つだけを覚える | `trial` |
+| S09 | `last_known_good` | 落ちた。10 分動く前に落ちたのは、続けて 2 回目まで | `short_runs` を書く → 流す → 5 秒、10 秒と間を空けて起動し直す | `last_known_good` |
+| S10 | `last_known_good` | 10 分動く前に落ちたのが、続けて 3 回目 | `safe_mode` を書く → 流す → 規則なしで起動。至急の知らせ | `safe_mode` |
+| S11 | `safe_mode` | `refused` でない新しい組が届き、「よい」と返事が来た | S01 と同じ | `trial` |
+| S12 | `safe_mode` | 6 時間たった | `short_runs` を 2 にし、`last_known_good` の組を 1 回試す | `last_known_good` |
 | S13 | まだ一度も正しく動いていない（最初のインストール） | `trial` が 2 回失敗 | `refused` に足す | `safe_mode` |
 | S14 | どれでも | 記録の 2 つの面がどちらも読めない | 新しい記録を作る | `safe_mode` |
+| S15 | `last_known_good`・`safe_mode` | `apply_intent` の返事が「止まっている」 | 届いた組を捨て、残した `trial` も消す。`refused` には足さない | 変わらない |
 
 ```mermaid
 stateDiagram-v2
     state "trial（1 回目）" as t1
+    state "前の組で動き、聞き直す" as ask
     state "trial（2 回目）" as t2
     [*] --> t1 : 最初の組
-    last_known_good --> t1 : 新しい組。印を書いてから
-    t1 --> last_known_good : 10 分動いた
-    t2 --> last_known_good : 10 分動いた
-    t1 --> t2 : 失敗
+    last_known_good --> t1 : よい、の返事。印を書いてから
+    t1 --> last_known_good : 10 分動き、返事が来た
+    t1 --> ask : 失敗
+    ask --> t2 : よい、の返事。印を書いてから
+    ask --> last_known_good : 止まっている、の返事。捨てる
+    t2 --> last_known_good : 10 分動き、返事が来た
     t2 --> last_known_good : 失敗。refused にして戻す
     t2 --> safe_mode : 戻る組がない
-    last_known_good --> safe_mode : 10 分に 3 回落ちた
+    last_known_good --> safe_mode : 10 分動く前に、続けて 3 回落ちた
     safe_mode --> t1 : 新しい組
     safe_mode --> last_known_good : 6 時間後に 1 回だけ
 ```
 
-- **必ず着く理由**：1 つの組は 2 回までしか失敗できず、その後は `refused` で二度と読まれない。`last_known_good` は 10 分に 3 回で `safe_mode` になる。だから、新しい組が 1 つ届いた後の、立て続けの失敗は、多くて 5 回で終わる。
-- `last_known_good` が何時間か後に落ち始めた時（時刻や特別な入力で起きる誤り）は、S09・S10 で受ける。端末は、さらに前の組を持たない。配布の側の戻しに頼る。
+- **どの読み込みの前にも聞く。** 席をもらったことや、ディスクに残った印だけでは読み込まない。電源を切っていた間に公開が止まると、起きた端末が、止めた中身を読んでしまうからである。返事は端末のメモリにだけ置き、1 分で切れる。眠っていた時間も数え、起動し直したら聞き直す。返事がないか「後で」なら、今の組で動き続け、つながるたびに聞く。返事の決まりは [content-and-sensor-rollout.md](content-and-sensor-rollout.md) の 4.2 節にある。
+- **返事が来るまで、前の組を手放さない。** 更新で通信を切られた端末は、自分では元気に見える。そのまま「正しい組」にすると、直す手段が届かない。クラウドの側の障害でも、同じように前の組に戻り、直ってから聞き直す。
+- **必ず着く理由**：1 つの組は 2 回までしか失敗できず、その後は `refused` で二度と読まれない。`last_known_good` は、10 分動く前に続けて 3 回落ちれば `safe_mode` になる。だから、新しい組が 1 つ届いた後の、立て続けの失敗は、多くて 5 回で終わる。
+- `last_known_good` が何時間か後に落ち始めた時（時刻や特別な入力で起きる誤り）は、S09・S10 で受ける。端末は、さらに前の組を持たない。配布の側の戻しに頼る。10 分より長く動いてから落ちるのを繰り返す時も、同じである。
 - **同時に試せるのは 1 つなので、公開が重なると、端末の側で待ちが出る。** 1 つにつき 10 分である。
 
 ### 5.3 `safe_mode` で動くもの
@@ -166,33 +179,38 @@ sequenceDiagram
     R-->>S: C-1181 の案内と席
     S->>G: 受け取った C-1181 を渡す
     G->>G: 署名とハッシュを確かめる
-    S->>R: 09:12:00 apply_intent
+    S->>R: 09:12:00 apply_intent（今から読んでよいか）
+    R-->>S: よい
     G->>K: 09:12:01 世代 118（trial、attempts=1）。流し終える
     G->>S: 09:12:02 C-1181 を読む計画
     Note over S: 09:12:03 32 MiB のうち 20 MiB を読んだ所で電源断
     Note over R: 09:27:00 apply_healthy が来ない。沈黙に数える
     Note over G: 10:05:00 電源が入り、OS が起動する
     G->>K: 10:05:40 読む。世代 118、trial、正常な終わりの印なし
-    G->>K: 世代 119（attempts=2）。流し終える
-    G->>S: C-1181 を読む計画（2 回目）
-    S->>G: 10:05:43 から合図が続く
-    G->>K: 10:15:43 世代 120（last_known_good は C-1181）
-    S->>R: apply_healthy
+    G->>K: 世代 119（attempts=2、動かすのは last_known_good）。流し終える
+    G->>S: C-1180 を読む計画
+    S->>R: 10:05:50 apply_intent（2 回目。前の回は途中で切れた）
+    R-->>S: よい
+    G->>K: 世代 120（trial、attempts=2）。流し終える
+    G->>S: 10:05:52 C-1181 を読む計画（2 回目）
+    S->>R: 10:15:53 apply_healthy
+    R-->>S: 受け取った
+    G->>K: 世代 121（last_known_good は C-1181）
 ```
 
-バンドルは悪くなかったので、2 回目で通る。同じ端末で、切れる時点と原因を変えると、次のようになる。
+バンドルは悪くなかったので、2 回目で通る。もし 9:30 に公開が止まっていれば、10:05:50 の返事は「止まっている」になり、`C-1181` は読まれない（S15）。同じ端末で、切れる時点と原因を変えると、次のようになる。
 
 | 切れた時点、または原因 | 次の起動で読める記録 | 結果 |
 | --- | --- | --- |
 | 世代 118 を書く前 | 世代 117（`last_known_good`、`C-1180`） | `C-1180` で動き、`C-1181` の案内を受け直す |
 | 世代 118 を書いている途中 | 書きかけの面はチェックサムが合わない。もう片方の世代 117 を使う | 同上 |
-| 世代 118 の後、読み込みの前か途中 | 世代 118 | 2 回目を試す（上の図） |
-| 確かめの 7 分目に、社員が普通に電源を切る | 世代 119（`clean_stop`、`attempts` は 1 のまま） | 回数を増やさず、10 分を最初から |
-| `C-1181` が悪く、読むたびに落ちる | 1 回目の失敗 → `attempts=2` → 2 回目の失敗 | 2 回目の失敗から 1 分以内に `C-1180` で動く。`C-1181` は `refused` |
-| 世代 120 を書いている途中 | 世代 119（`attempts=2`） | **正しい `C-1181` も `refused` になり、`C-1180` に戻る** |
+| 世代 118 の後、読み込みの前か途中 | 世代 118 | `C-1180` で動きながら聞き直し、2 回目を試す（上の図） |
+| 確かめの 7 分目に、社員が普通に電源を切る | 世代 119（`clean_stop`、`attempts` は 1 のまま） | 回数を増やさず、`C-1180` で動きながら聞き直し、10 分を最初から |
+| `C-1181` が悪く、読むたびに落ちる | 1 回目の失敗 → `attempts=2` → 聞き直し → 2 回目の失敗 | 2 回目の失敗から 1 分以内に `C-1180` で動く。`C-1181` は `refused` |
+| 世代 121 を書いている途中 | 世代 120（`trial`、`attempts=2`） | **正しい `C-1181` も `refused` になり、`C-1180` に戻る** |
 
 - 最後の行は、引き受けた誤りである（ADR-0022）。守りは続き、次の公開で新しくなる。
-- 悪いバンドルの行の時間：1 回目の失敗 → 5 秒待つ → 2 回目の失敗 → 10 秒待つ → `C-1180`。OS ごと止まる誤りなら、これに起動 2 回分の時間が足される。NFR-005 の 5 分は、最後の起動から数える。
+- 悪いバンドルの行の時間：1 回目の失敗 → 5 秒待つ → `C-1180` で動き、聞き直す → 2 回目の失敗 → 10 秒待つ → `C-1180`。OS ごと止まる誤りなら、これに起動 2 回分の時間が足される。NFR-005 の 5 分は、最後の起動から数える。
 - 09:27 の沈黙は、比べの組にも同じ率で出るので、配布の判定では差し引かれる（[ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md)）。
 
 ## 6. 障害の決定表（DT-FAIL-001）
@@ -285,6 +303,7 @@ Outcome = AllowAndRecheck(Skip) | Allow(Skip) | JudgeWith(LastGoodRules | LocalR
 | --- | --- | --- | --- |
 | 新しい組で落ちる・固まる | `sensor-guard` | S04、S05 | 自動。`trial_failed` が 2 台で配布が止まる |
 | 新しい組で、OS が止まる | 起動の後の記録 | 同上 | 自動。OS が起動できることが前提 |
+| 新しい組で、クラウドに届かなくなる。または、クラウドの側が答えない | `apply_healthy` に 15 分返事がない | 同上。前の組に戻り、つながったら聞き直す | 自動 |
 | OS の起動そのものができない | クラウドの沈黙 | 端末の側では何もできない | OS の復旧の仕組みと、人の手順（[bad-update-on-endpoints.md](../runbooks/bad-update-on-endpoints.md)） |
 | `sensor-guard` が落ちる | OS のサービスの管理 | `sensor` は動き続ける | OS が起動し直す |
 | ディスクに書けない | 書き込みの失敗 | 新しい組を試さない。今の組で判定を続ける。記録はメモリに 10 MB まで | 書けるようになれば自動 |
@@ -320,9 +339,10 @@ Outcome = AllowAndRecheck(Skip) | Allow(Skip) | JudgeWith(LastGoodRules | LocalR
 
 | 項目 | 値 | 根拠 |
 | --- | --- | --- |
-| 確かめの時間 | 10 分 | ADR-0005 |
+| 確かめの時間 | 10 分。返事を待つのは 15 分まで | ADR-0005 |
+| `apply_intent` の返事が効く時間 | 1 分（眠っていた時間も数える） | 同上 |
 | 1 つの組の試し | 2 回 | 同上 |
-| `safe_mode` に入る回数 | 10 分に 3 回 | 同上 |
+| `safe_mode` に入る回数 | 10 分動く前に落ちたのが、続けて 3 回 | 同上 |
 | `safe_mode` からの試し | 6 時間に 1 回 | ADR-0022 |
 | 合図と固まりの判定 | 5 秒、30 秒 | ADR-0021 |
 | 組の置き場 | 約 300 MB | ADR-0005 |
@@ -345,10 +365,13 @@ Outcome = AllowAndRecheck(Skip) | Allow(Skip) | JudgeWith(LastGoodRules | LocalR
 | PROP-REC-003 | 読み込みを始めた時、その組の `trial` の記録がディスクにある |
 | PROP-REC-004 | 正常な終わりだけの列では、`attempts` が増えない |
 | PROP-REC-005 | 記録の書き込みをどこで切っても、直前か直後の世代のどちらかが読める |
+| PROP-REC-006 | 公開が止まった時かその後に、電源が切れていたか眠っていた端末は、止めた公開を読み込まない |
+| PROP-REC-007 | `apply_healthy` に返事をもらっていない組を、`last_known_good` にしない（インストールの包みに入れた組を除く） |
+| PROP-REC-008 | 10 分動く前に落ちるのが続けば、間隔と、途中の正常な終わりによらず、3 回で `safe_mode` になる |
 
-- **表駆動**：DT-FAIL-001（12 行 × 操作 × 端末の組）、DT-FAIL-002（14 行）、DT-FAIL-003。
+- **表駆動**：DT-FAIL-001（12 行 × 操作 × 端末の組）、DT-FAIL-002（15 行）、DT-FAIL-003。
 - **`power-cut-sim`**：5.4 節の表のすべての時点と、書き込みの 1 バイトごと。10 万回で不正な状態 0。
-- **実機**：わざと落ちる害のない組を当て、99.9% が 5 分以内に戻る。電源の切り替え器で本当に電源を切る。
+- **実機**：わざと落ちる害のない組を当て、99.9% が 5 分以内に戻る。クラウドにつながらない害のない組を当て、前の組に戻ってつながる。電源の切り替え器で本当に電源を切る。
 - **注入**：評価を遅らせる、`sensor` を落とす、固める、ディスクを満杯にする、時計をずらす。
 - **lint**：`sensor-failure` の外で許可・拒否を決める分岐、流す前の読み込みを落とす。
 
@@ -378,10 +401,10 @@ PM の問いは、2026-12-23 にいったん推奨どおりに決めた（[inten
 
 ## 16. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-FAIL-002・DT-FAIL-003、PROP-REC-001〜005。E4 の合否は今のまま（電源断 10 万回）。
+- **quality.md**：DT-FAIL-002・DT-FAIL-003、PROP-REC-001〜008。E4 の合否は今のまま（電源断 10 万回）。
 - **runbooks**：`safe_mode` の端末の調べ方。`refused` のまま古い端末の一覧。
 - **data-model**：
   - `device_health`（[observability.md](observability.md) の表）に足す列：`lkg_set_id`、`trial_set_id`、`trial_attempts`、`resource_level`、`protection_level`。`sensor_mode` は復旧の記録の `mode` と同じ `last_known_good`（普段）・`trial`・`safe_mode` の値を取る。`passive` は `protection_level` の値にする
-  - `sensor_recovery_events`：`device_id`、`kind`（`trial_failed`・`reverted`・`safe_mode_entered`・`safe_mode_left`）、`artifact_id`、`cause`、`occurred_at`
+  - `sensor_recovery_events`：`device_id`、`kind`（`trial_failed`・`trial_unanswered`・`reverted`・`safe_mode_entered`・`safe_mode_left`）、`artifact_id`、`cause`、`occurred_at`
   - `enforcement_skips`：`device_id`、`reason`、`operation`、`count`、`started_at`、`ended_at`
   - `device_refused_artifacts`：`device_id`、`artifact_id`、`refused_at`

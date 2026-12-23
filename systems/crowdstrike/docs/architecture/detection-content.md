@@ -128,13 +128,15 @@ flowchart LR
 | --- | --- | --- | --- |
 | 1 | 32 MiB を超える | 拒む | `too_large` |
 | 2 | 署名が正しくない、鍵の用途が違う | 拒む | `bad_signature` |
-| 3 | 番号が今以下 | 拒む | `not_newer` |
+| 3 | 番号が今以下。ただし、センサーを替えるために一緒に渡された、同じ公開の別の契約のバンドルは、同じ番号でよい | 拒む | `not_newer` |
 | 4 | `refused` に入っている（[ADR-0005](../decisions/0005-last-known-good-self-recovery.md)） | 拒む | `refused_before` |
 | 5 | 自分の契約が、範囲の外 | 拒む | `contract_mismatch` |
 | 6 | 見出しの項目の数と型が、自分の契約と違う | 拒む | `shape_mismatch` |
 | 7 | 中の規則が、ない項目の番号か、違う型を指す | 拒む | `bad_reference` |
 | 8 | 規則の数、段の見積もり、入れ子が上限を超える | 拒む | `over_limit` |
 | 9 | どれにも当たらない | 試す印を書いてから読み込む | — |
+
+「今」は動いている組、「自分の契約」は試す組のセンサーの契約を指す。同じ番号を拒むと、センサーを上げることも戻すこともできなくなる。契約が変わると、今のバンドルを読めないからである（[content-and-sensor-rollout.md](content-and-sensor-rollout.md) の 4.1 節）。
 
 7 行目までで、2024 年の障害の形（数が 1 つ足りない入力）は拒まれる。それでも漏れた時は、評価の時に「不明」になる。止まらない作りを、読み込みと評価の 2 か所に置く。
 
@@ -282,6 +284,7 @@ sequenceDiagram
 | PROP-CNT-003 | 性質 | 項目を消しても、真と偽が入れ替わらない |
 | PROP-CNT-004 | 性質 | 使った段の数 ≦ 見積もり |
 | PROP-CNT-005 | 性質 | 除外は、記録の数を変えない |
+| PROP-CNT-006 | 性質 | 配っているどのセンサーへ上げても、1 つ前へ戻しても、その組には読めるバンドルが入っている |
 | — | 一致 | 同じ列を、端末とクラウドの核に流して同じ結果になる |
 | — | 欠陥の注入 | コンパイラーに欠陥を入れ、関門 2 で止まる（毎月） |
 
@@ -316,7 +319,7 @@ sequenceDiagram
 | --- | --- |
 | `content_rules` | `rule_id`、`revision`、`stage`、`event_kinds`、`min_contract`、`author_ref` |
 | `content_releases` | `release_id`、`kind`、`seq_gen`、`seq_no`、`base_release_id`、`approved_by`（2 人）、`published_at` |
-| `content_bundles` | `bundle_id`、`release_id`、`min_contract`、`max_contract`、`sha256`、`size_bytes`、`revert_steps`（0〜3） |
+| `content_bundles` | `bundle_id`、`release_id`、`min_contract`、`max_contract`、`sha256`、`size_bytes`、`revert_steps`（0〜4） |
 | `content_gate_results` | `release_id`、`gate`、`sensor_version`、`bundle_sha256`、`result`、`reason_code` |
 | `rule_stage_changes` | `rule_id`、`from_stage`、`to_stage`、`device_days`、`false_count`、`unjudged_count`、`approved_by` |
 | `rule_daily_stats` | `rule_id`、`revision`、`day`、`device_days`、`hits`、`unknowns`、`budget_exceeded` |

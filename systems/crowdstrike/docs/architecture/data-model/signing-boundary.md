@@ -224,6 +224,7 @@ erDiagram
 | `key_id`・`kind` | `text` | — | 鍵と、署名したものの種類 |
 | `scope_kind`・`scope_id` | `text` | — | 番号の数え方（`signing_sequences` と同じ） |
 | `key_order`・`seq_gen`・`seq_no` | `integer`・`integer`・`bigint` | — | 順番の組 |
+| `min_contract` | `integer` | — | バンドルの契約の下限。1 つの公開に、同じ番号のバンドルが契約の数だけあるので、一意の制約に入れる。バンドル以外は 0 |
 | `tenant_id` | `uuid` | 可 | 命令とテナントの設定だけ |
 | `content_hash`・`approval_refs` | `bytea`・`jsonb` | — | 中身のハッシュと、確かめた承認の応答 |
 | `archived_at` | `timestamptz` | 可 | 写せた時刻。1 時間を超えたら署名を止める |
