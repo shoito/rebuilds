@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "動かせるページを公開：Stripe「なぜタイムアウトした決済を失敗と言わないのか」",
+    "url": "systems/stripe/lab/index.html"
+  },
+  {
+    "date": "2026-12-23",
     "title": "動かせるページを公開：Slack「なぜ電車で切れてもメッセージが抜けないのか」",
     "url": "systems/slack/lab/index.html"
   },
