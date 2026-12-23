@@ -11,7 +11,7 @@ date: 2026-12-23
 
 署名は 1 種類では済まない（2026-12-23 に確認）。
 
-- Windows の守られたサービスの実行ファイルは、Microsoft の Artifact Signing で署名する決まりである。使う証明書の期間は 3 日で、証明書が変わるたびに ELAM のドライバーを直さずに済むように、上位の証明書と自社の識別子をドライバーに書く（[Artifact Signing FAQ](https://learn.microsoft.com/en-us/azure/artifact-signing/faq)）。鍵は渡されない。つまり、AWS の `signing-prod` の外で署名する。
+- Windows の守られたサービスの実行ファイルは、Microsoft の Artifact Signing で署名する決まりである。使う証明書の期間は 3 日で、ELAM のドライバーを使う場合は、証明書が変わるたびに直さずに済むように、上位の証明書と自社の識別子をドライバーに書く。本システムはこのドライバーを作らない（[ADR-0017](0017-windows-protected-service-and-membership.md)）（[Artifact Signing FAQ](https://learn.microsoft.com/en-us/azure/artifact-signing/faq)）。鍵は渡されない。つまり、AWS の `signing-prod` の外で署名する。
 - macOS の Developer ID の署名と公証の要件は、Apple のページの本文を取得できず、**未検証**である。
 
 ## Options

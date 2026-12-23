@@ -133,7 +133,7 @@ sequenceDiagram
 | 8 | MDM とつないだテナントで、MDM の一覧にない | 登録する。`unconfirmed` |
 | 9 | そのほか | 登録する。`active` |
 
-3 行目の値の一覧は `regulatory-and-privacy-japan.md` が正本で、人が使わない R0 の検証の端末には当てない。会社の持ち物であることと使う国は、トークンを作る `device_admin` が申告する。7 行目の端末も、8 行目の条件を見て `unconfirmed` か `active` を決める。
+3 行目の値の一覧は `regulatory-and-privacy-japan.md` が正本で、人が使わない R0 の検証の端末には当てない。会社の持ち物であることと使う国は、トークンを作る `device_admin` が申告する。Mac は、MDM で許可を配れるテナントでだけ受ける（[ADR-0020](../decisions/0020-macos-mdm-and-extension-lifecycle.md)）。7 行目の端末も、8 行目の条件を見て `unconfirmed` か `active` を決める。
 
 ### 5.2 端末の状態
 
@@ -143,13 +143,13 @@ stateDiagram-v2
     [*] --> active: 登録
     unconfirmed --> active: 管理者か MDM が確かめた
     unconfirmed --> revoked: 覚えのない端末
-    active --> silent: 7 日つながらない
-    silent --> active: つながった
-    silent --> expired: 証明書が切れた
+    active --> long_absent: 7 日つながらない
+    long_absent --> active: つながった
+    long_absent --> expired: 証明書が切れた
     active --> revoked: 紛失、鍵の漏れの疑い
-    silent --> revoked: 紛失
+    long_absent --> revoked: 紛失
     active --> replaced: 同じ機械の登録のやり直し
-    silent --> replaced: 同上
+    long_absent --> replaced: 同上
     expired --> replaced: 同上
     active --> retired: センサーを外した
     expired --> retired: 退役
@@ -158,7 +158,7 @@ stateDiagram-v2
     retired --> [*]
 ```
 
-- `silent` は「静か」であり「正常」ではない。一覧の上に出し、テナントに知らせる。
+- `long_absent` は「長く来ていない」であり「正常」ではない。一覧の上に出し、テナントに知らせる。15 分の途切れを表す `silent` は、[observability.md](observability.md) の 5.2 節の別の状態である。
 - `revoked` と `expired` の端末も、センサーは手元の規則で守り続ける。クラウドと話せないだけである。
 
 ### 5.3 証明書の更新と失効
@@ -181,10 +181,10 @@ stateDiagram-v2
 
 | 行 | ハードウェアの身元 | 前の端末 | 結果 |
 | --- | --- | --- | --- |
-| C01 | 同じ | `active`、`silent`、`expired` | 前を `replaced` にする。履歴をつなぎ、隔離の望む状態を引き継ぐ |
+| C01 | 同じ | `active`、`long_absent`、`expired` | 前を `replaced` にする。履歴をつなぎ、隔離の望む状態を引き継ぐ |
 | C02 | 同じ | `revoked` | `unconfirmed` で登録し、担当者に知らせる。隔離の望む状態を引き継ぐ |
 | C03 | 同じ | `retired` | 新しい端末として登録する。履歴は参照だけ |
-| C04 | 違う | センサーが前の `device_id` を申告し、前が `active` か `silent` | 複製とみなす。別の端末として登録し、`clone_suspected` を知らせる。前の端末は変えない |
+| C04 | 違う | センサーが前の `device_id` を申告し、前が `active` か `long_absent` | 複製とみなす。別の端末として登録し、`clone_suspected` を知らせる。前の端末は変えない |
 | C05 | 違う | 申告なし | 新しい端末 |
 | C06 | 分からない（`hardware_unverified`） | 端末の名前が、隔離中の端末と同じ | 新しい端末として登録し、`isolated_name_reused` を至急で知らせる |
 | C07 | 分からない | そのほか | 新しい端末 |
@@ -288,7 +288,7 @@ stateDiagram-v2
 | 問い | 推奨 |
 | --- | --- |
 | 担当者が 1 人の会社を受けるか | 受けるが、承認の鍵を持つ人を 2 人求める |
-| MDM のない会社を受けるか | 受ける。新しい端末の一覧を毎日確かめてもらう |
+| MDM のない会社を受けるか | Windows の端末だけを受け、新しい端末の一覧を毎日確かめてもらう。Mac は受けない（ADR-0020） |
 | 私物の端末を登録できるか | L1 の結論まで受けない（`legal.byod_allowed`） |
 | Mac で、機械の身元と鍵の証明を得られるか | `mac-platform-poc` に足す |
 

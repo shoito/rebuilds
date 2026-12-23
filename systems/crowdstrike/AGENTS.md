@@ -4,9 +4,9 @@ CrowdStrike（端末の検知と対応、EDR）の再構築の設計。日本の
 
 ## 最初に読むもの
 
-- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L）と PM の判断待ち（P）
-- [docs/architecture/](docs/architecture/README.md) — 全体像、規模の段階、非機能要件、領域の計画
-- [docs/decisions/](docs/decisions/README.md) — ADR。特に 0003（検知の規則の形）、0004（段階の配布）、0005（端末の自力の復旧）、0006（障害の時の開け閉め）、0008（自動の対応の上限）、0009（遠隔の操作）、0013（エージェントの境界と、書かないこと）
+- [docs/intent.md](docs/intent.md) — 何を、なぜ作るか。法務の確認待ち（L1〜L9）と PM の判断待ち（P1〜P44）
+- [docs/architecture/](docs/architecture/README.md) — 全体像、規模の段階、非機能要件、領域の文書（16 本）。工程ごとの経緯は [design-log.md](docs/architecture/design-log.md)
+- [docs/decisions/](docs/decisions/README.md) — ADR。特に 0003（検知の規則の形）、0004（段階の配布）、0005（端末の自力の復旧）、0006（障害の時の開け閉め）、0008（自動の対応の上限）、0009（遠隔の操作）、0013（エージェントの境界と、書かないこと）、0017（Windows の会員と署名の関門）、0060（運用者は端末への命令を出せない）
 - [docs/quality.md](docs/quality.md)・[docs/roadmap.md](docs/roadmap.md)・[docs/runbooks/](docs/runbooks/README.md)
 
 ## この題材に固有の規則（開発リポジトリで守る）

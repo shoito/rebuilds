@@ -40,27 +40,54 @@ QA は `spec.md` について次を確かめる。満たさなければ承認し
 
 | レベル | 対象 | 道具 | 実行タイミング |
 | --- | --- | --- | --- |
-| 単体・表駆動 | 決定表（DT-FAIL、DT-RESP、DT-CMD）、伏せ方、まとめ方 | cargo test、Vitest | 保存のたび、PR |
+| 単体・表駆動 | 決定表の全行（DT の全部。2.2.2 節）、伏せ方、まとめ方 | cargo test、Vitest | 保存のたび、PR |
 | 性質ベース | 解釈器、復旧、上限、輪、テナント | proptest、fast-check | PR 2,000 試行、夜間 20 万試行 |
 | ファジング | バンドルの読み込み、解釈器、命令、受け口 | cargo-fuzz | 常時 |
 | 模型 | `rollout-sim`、`power-cut-sim`、`behavior-sim`、`intel-sim` | 自前 | PR |
+| 契約の窓 | 180 日以内に出したセンサーの全バージョン × 今のクラウド、配布中のセンサー × 新しいバンドル（[ADR-0073](decisions/0073-receiver-first-order-and-contract-window.md)） | 出荷したバイナリ | PR、公開の前 |
 | 結合 | センサー → 受け口 → 相関 → 命令 → センサー | 仮想マシン、Testcontainers、LocalStack | PR |
 | 実機 | 60 台の部屋（機種 × OS × 並べる製品） | 自前の操作の仕組み | 夜間、R0 |
 | 重さ | 標準の業務（ビルド、表計算、会議、大きなフォルダーのコピー） | 実機 | 夜間、リリースの前 |
-| 負荷 | 朝の起動、停止の後の送り直し、大量の検知 | 自前の生成器 | 夜間（縮めた規模）、E14 |
+| 負荷 | 朝の起動、停止の後の送り直し、大量の検知（LT-001〜LT-006） | 自前の生成器 | 夜間（縮めた規模）、E14 |
 | アクセシビリティ | 管理画面は WCAG 2.2 AA。端末の知らせは OS の読み上げで読める。色だけで重さを示さない | axe、手動 | PR、リリースの前 |
 | 外部のレビュー | センサー、署名の境界、画面の乗っ取りの想定 | 外部の会社 | E14、年 1 回 |
 
 ### 2.2.1 領域ごとの重点
 
-- **A. 解釈器と契約（PROP-CNT）**：任意のバイト列で落ちない。項目の数が 1 つ足りない・多い・型が違うバンドルを、読み込みの時に拒む。配布中の全バージョンとの組み合わせを読み込む。
-- **B. 輪（PROP-ROL）**：`rollout-sim` で、全停止・一部の機種の停止・夜の電源切り・報告の遅れ・うその報告を流す。止まる輪と台数が、期待どおりになる。
+- **A. 解釈器と契約（PROP-CNT）**：任意のバイト列で落ちない。項目の数が 1 つ足りない・多い・型が違うバンドルを、読み込みの時に拒む。配布中の全バージョンとの組み合わせを読み込む。項目を消しても、真と偽が入れ替わらない。コンパイラーにわざと欠陥を入れ、読み込みの関門が落とすことを確かめる。
+- **B. 輪（PROP-ROL）**：`rollout-sim` で、全停止・一部の機種の停止・夜の電源切り・報告の遅れ・うその報告を流す。止まる輪と台数が、期待どおりになる。公開の重なり、受け口の停止、[content-and-sensor-rollout.md](architecture/content-and-sensor-rollout.md) の 4.3 節と 4.4 節の表の再現も含む。
 - **C. 復旧（PROP-REC）**：印を書く前後、読み込みの途中、確かめの途中のすべての点で電源を切る。
-- **D. 対応と命令（DT-RESP、DT-CMD、PROP-RESP）**：決定表の全行。画面と相関が乗っ取られた想定で任意の命令を求めさせ、上限を超えない。
-- **E. 検知（PROP-COR、場面の組）**：`behavior-sim` の合成の出来事で、攻撃らしい場面と、よくある業務の場面（管理者の作業、開発の道具、バックアップ）の両方を流す。後の組で止めない。
+- **D. 対応と命令（DT-RESP、DT-CMD、PROP-RESP）**：決定表の全行。画面と相関が乗っ取られた想定で任意の命令を求めさせ、上限を超えない。隔離と解除の行き違い（DT-RESP-004）で、古い依頼が勝たない。
+- **E. 検知（DT-COR、PROP-COR、場面の組）**：`behavior-sim` の合成の出来事で、攻撃らしい場面と、よくある業務の場面（管理者の作業、開発の道具、バックアップ）の両方を流す。後の組で止めない。
 - **F. テナント（PROP-TEN）**：2 つ以上のテナントを混ぜた列。複製した端末、登録のやり直し。
-- **G. 記録**：漏れの経路の表と、件数の照らし合わせ。
+- **G. 記録（DT-TEL、PROP-TEL）**：漏れの経路の表（検索、CSV、SIEM、要約の入力、計測を含む）と、件数の照らし合わせ。
 - **H. 重さ**：NFR-001・NFR-002 を、センサーなしの同じ端末と比べる。
+- **I. 画面と承認（PROP-ADM、DT-AI、DT-NOTICE）**：承認の中身の 1 項目でも変えたら、境界が拒む。端末から来た文字列で、画面の構造が変わらない。知らせの文は、専門でない社員 5 人に見せ、次にすることを言えるかを確かめる。
+- **J. 署名と切り替え（DT-SEC、PROP-SEC、DT-DR、PROP-DR）**：取り消した鍵のものを受けない。切り替えと戻しをどう並べても、同じ番号で違う中身が出ない。
+- **K. 法令の既定（DT-LEGAL）**：`legal.*` の 18 の鍵を空にして読み、集めない・送らない側に倒れることと、守りの判定が変わらないことを確かめる。
+
+### 2.2.2 性質と決定表の一覧
+
+ID は、各領域の文書の「テスト」の節で付けた。番号は 3 桁。テストの名前に、その ID を入れる（ルートの AGENTS.md）。統合（2026-12-23）の時点の一覧。
+
+| 領域（Epic） | 決定表・性質・負荷 | 要件 | 正本 |
+| --- | --- | --- | --- |
+| Windows のセンサー（E2） | DT-WIN-001 | なし（NFR を直に使う） | [sensor-windows.md](architecture/sensor-windows.md) |
+| macOS のセンサー（E3） | DT-MAC-001 | なし（NFR を直に使う） | [sensor-macos.md](architecture/sensor-macos.md) |
+| センサーの核（E4） | DT-FAIL-001〜003、PROP-REC-001〜005 | なし（NFR を直に使う） | [sensor-core-and-resilience.md](architecture/sensor-core-and-resilience.md) |
+| 検知の規則（E5・E7） | DT-CNT-001〜005、PROP-CNT-001〜005 | REQ-CNT-001〜005 | [detection-content.md](architecture/detection-content.md) |
+| 配布（E5） | DT-ROL-001、PROP-ROL-001〜005 | REQ-ROL-001〜005 | [content-and-sensor-rollout.md](architecture/content-and-sensor-rollout.md) |
+| 記録（E6） | DT-TEL-001〜003、PROP-TEL-001〜004、PROP-TEN-010 | REQ-TEL-001〜005 | [telemetry-pipeline-and-search.md](architecture/telemetry-pipeline-and-search.md) |
+| クラウドの検知（E7） | DT-COR-001〜003、PROP-COR-001〜005、PROP-TEN-011 | REQ-COR-001〜005 | [cloud-detection-and-incidents.md](architecture/cloud-detection-and-incidents.md) |
+| 対応と命令（E8） | DT-RESP-001〜005、DT-CMD-001〜003、PROP-RESP-001〜003 | REQ-RESP-001・002 | [response-and-isolation.md](architecture/response-and-isolation.md) |
+| 画面と要約（E9・E10） | DT-AI-001、DT-NOTICE-001、PROP-ADM-001・002 | REQ-ADM-001〜003 | [admin-console-and-investigation.md](architecture/admin-console-and-investigation.md) |
+| ID と登録（E11） | DT-ID-001〜003、DT-TEN-001、PROP-TEN-001〜003 | REQ-ID-001〜003 | [identity-and-device-enrollment.md](architecture/identity-and-device-enrollment.md) |
+| 安全（E1・E14） | DT-SEC-001〜003、PROP-SEC-001 | REQ-SEC-001〜004 | [security.md](architecture/security.md) |
+| 日本の法令（E12） | DT-LEGAL-001・002 | REQ-LEGAL-001〜004 | [regulatory-and-privacy-japan.md](architecture/regulatory-and-privacy-japan.md) |
+| 可観測性（E1・E14） | DT-OBS-001 | REQ-OBS-001〜003 | [observability.md](architecture/observability.md) |
+| 容量（E14） | PROP-CAP-001、LT-001〜006 | なし（NFR を直に使う） | [capacity.md](architecture/capacity.md) |
+| DR と基盤（E13） | DT-DR-001、PROP-DR-001 | REQ-DR-001・002 | [infrastructure.md](architecture/infrastructure.md) |
+| デリバリー（E1・E5） | DT-DEL-001・002、PROP-DEL-001 | REQ-DEL-001〜004 | [delivery.md](architecture/delivery.md) |
 
 ### 2.3 エージェントの確認ループ
 
@@ -69,7 +96,7 @@ pnpm lint && pnpm typecheck
 cargo fmt --check && cargo clippy -- -D warnings
 cargo test --workspace
 cargo test -p content-interp --features prop-pr     # 解釈器の性質
-cargo test -p sensor-failure -p command-verify      # 決定表の全行
+cargo test -p sensor-failure -p response-table -p command-verify  # 決定表の全行
 pnpm test:rollout-sim && cargo test -p power-cut-sim
 pnpm test:integration --changed
 pnpm test:leaks                                     # 漏れの経路の表
@@ -104,18 +131,18 @@ pnpm test:leaks                                     # 漏れの経路の表
 | 指標（runbooks の SLI） | 判定基準 | 外れたとき |
 | --- | --- | --- |
 | センサーが関わる OS の停止 | 0 | 1 台で調べる。2 台で配布が止まる |
-| 沈黙の率（当てた組と比べの組の差） | 1 ポイント未満 | 自動で停止と戻し |
+| 沈黙の率（当てた組と比べの組の差） | R2 から後は 1 ポイント未満。R3 から後は偶然の幅の 4 倍未満も。R0 は 0 台、R1 は 5 台未満 | 自動で停止と戻し |
 | `safe_mode` の端末 | 1 万台あたり 1 台未満 | SEV2。原因の組を調べる |
 | 自動の対応の誤り | 1,000 台あたり月 1 件以下 | 規則を `detect` に下げる |
-| 上限を超えた自動の隔離、確かめに失敗した命令の実行、テナントの取り違え | 0 | SEV1 の候補 |
-| 記録の欠け | 0.1% 以下（日ごと） | SEV3 |
+| 上限を超えた自動の隔離、確かめに失敗した命令の実行、テナントの取り違え、承認の記録のない署名 | 0 | SEV1 の候補 |
+| 記録の欠け（端末が自分で捨てた数を除く） | 0.1% 以下（日ごと） | SEV3 |
 | 見張りの端末の検知 | 決めた合成の場面をすべて検知 | SEV2 |
 
 ### 4.2 本番での検証
 
-- **見張りの端末**：東京と大阪の Windows と macOS の端末で、15 分ごとに合成の場面を流し、検知・インシデント・知らせまでを確かめる。1 時間に 1 回、隔離と解除を行う。
+- **見張りの端末**：東京と大阪の Windows と macOS の実機 8 台で、15 分ごとに合成の場面を流し、検知・インシデント・知らせまでを確かめる。1 時間に 1 回、隔離と解除を行い、別のテナントの命令を拒むことも確かめる。
 - **見張りのテナント**：2 つのテナントで、互いの記録と命令が見えないことを 5 分ごとに確かめる。
-- **訓練**：四半期ごとに、元気の報告を返さない無害なバンドルを流す。輪が止まることと、人が呼ばれることを確かめる。
+- **訓練**：四半期ごとに、元気の報告を返さない無害なバンドルを流す。R2 で止まることと、人が呼ばれることを確かめる。全端末で報告が来なくなる中身なので、必ず止まることを期待できる。まれな不具合を見つける力は、この訓練では測れない（`rollout-sim` で確かめる）。
 - **静かな端末**：つながるはずなのに 7 日来ない端末、記録が急に減った端末の一覧を、テナントに出す。
 
 ### 4.3 異常から intent へ
@@ -127,18 +154,18 @@ pnpm test:leaks                                     # 漏れの経路の表
 | Epic | 重点 | リリースの合否基準 |
 | --- | --- | --- |
 | E1 基盤 | RLS、署名の境界、模型の枠 | アプリの権限で署名できない |
-| E2 Windows | 出来事の対応、期限、並べる製品 | `win-platform-poc` の記録。NFR-001 |
-| E3 macOS | 期限、許可、MDM | `mac-platform-poc` の記録。NFR-001 |
+| E2 Windows | 出来事の対応、期限、並べる製品 | 会員と署名の 3 つの問いの答えの記録、`win-platform-poc` の記録。成果物にドライバー 0。NFR-001 |
+| E3 macOS | 期限、許可、MDM | `mac-platform-poc` の記録。起動を待たせる印がない。許可の欠けが 5 分以内に出る。NFR-001 |
 | E4 センサーの核 | 復旧（C）、重さ（H）、DT-FAIL | 電源断 10 万回で不正な状態 0。NFR-002、NFR-005。法務：L1・L7 |
-| E5 規則と配布 | A・B | 夜間の性質が 7 日続けて緑。壊した規則が R2 で止まる |
-| E6 記録 | F・G | NFR-010、NFR-012。法務：L2 |
+| E5 規則と配布 | A・B | 夜間の性質が 7 日続けて緑。全端末で壊れる規則が R2 までに止まる。率ごとの止まる割合が、[content-and-sensor-rollout.md](architecture/content-and-sensor-rollout.md) の表と合う |
+| E6 記録 | F・G | NFR-010、NFR-012。法務：L2・L7（証拠の写しは L2・L8） |
 | E7 クラウドの検知 | E | K6、NFR-006。法務：L3 |
 | E8 対応 | D | DT-RESP・DT-CMD の全行。NFR-008、NFR-009、NFR-013。法務：L4・L5 |
 | E9 管理画面 | 承認、アクセシビリティ | axe と手動の確認。法務：L1（知らせ） |
 | E10 AI の要約 | 要約の eval | 3 節の基準。法務：L3 |
 | E11 ID と登録 | F、複製、退役 | PROP-TEN が 7 日続けて緑 |
-| E12 日本の法令 | `legal.*` の既定 | L1〜L9 の結論の反映 |
-| E13 DR | 大阪への切り替え、送り直し | NFR-016。切り替え中も端末の検知が変わらない |
+| E12 日本の法令 | `legal.*` の既定（K） | 関門の値が欠けた時に、人の使う端末を登録できない。L1〜L9 の結論の反映 |
+| E13 DR | 大阪への切り替え、送り直し | NFR-016。切り替え中も端末の検知が変わらない。大阪から隔離の解除が通る |
 | E14 GA | 90 日の試し、外部のレビュー、負荷 | K1〜K10。法務：L9 |
 
 ## 6. 責任分担

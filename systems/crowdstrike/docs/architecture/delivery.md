@@ -41,7 +41,7 @@ CI、センサーのビルドと署名、クラウドのデプロイ、フラグ
 
 | 項目 | 中身 | 出典 |
 | --- | --- | --- |
-| Windows の守られたサービス | 実行ファイルと、読み込む DLL に同じ証明書の署名が要る。証明書の情報を ELAM のドライバーに入れる | [Protecting anti-malware services](https://learn.microsoft.com/en-us/windows/win32/services/protecting-anti-malware-services-) |
+| Windows の守られたサービス | 実行ファイルと、読み込む DLL に同じ証明書の署名が要る。従来の道では、証明書の情報を ELAM のドライバーに入れる。WESP には、このドライバーなしの道がある（手順は**未検証**。[sensor-windows.md](sensor-windows.md)） | [Protecting anti-malware services](https://learn.microsoft.com/en-us/windows/win32/services/protecting-anti-malware-services-) |
 | 署名のしかた | 利用者の空間のウイルス対策のサービスの実行ファイルは、Microsoft の Artifact Signing で署名する。証明書の期間は 3 日。鍵は渡されない | [Artifact Signing FAQ](https://learn.microsoft.com/en-us/azure/artifact-signing/faq) |
 | ドライバーの署名 | 核の側の署名は Partner Center で行い、Artifact Signing とは別 | 同上 |
 | macOS の Developer ID の署名、公証、System Extension の配布 | Apple のページの本文を取得できなかった | **未検証**（`mac-platform-poc` で確かめる） |
@@ -114,7 +114,7 @@ sequenceDiagram
 | --- | --- | --- |
 | 1 | `main` の承認されたコミットでない | 拒む |
 | 2 | A と B のハッシュが違う | 拒む |
-| 3 | 許可のない依存、ドライバー、本家の部品がある | 拒む |
+| 3 | 来歴か依存の一覧が欠ける。許可のない依存、ドライバー、本家の部品がある | 拒む |
 | 4 | 署名を外しても、承認したハッシュに戻らない | 拒む |
 | 5 | 実機の部屋の 1 台でも、導入・更新・戻しに失敗した | 拒む |
 | 6 | 受け手が、このセンサーの契約をまだ受けられない（4.5 節） | 拒む |
@@ -122,8 +122,8 @@ sequenceDiagram
 | 8 | 凍結の期間（重い安全の修正を除く） | 待つ |
 | 9 | どれにも当たらない | 署名する。戻しの目録も一緒に |
 
-- **ELAM のドライバー**は、証明書の情報を持つだけの部品である。めったに変えないので、センサーとは別の公開にし、変える時は ADR-0002 の承認と 6 つの輪を通す。
-- 証明書が 3 日で変わるため、ドライバーには上位の証明書と自社の識別子を書く。これが合っているかを、毎回 5 行目の試験で確かめる。
+- この表が、公開の手順の全体の正本である。署名の境界の `content-signer` は、このうち 1・2・3・7 行目を自分で確かめ直し、4・5・6 行目は結果の記録がそろっているかを見る（[security.md](security.md) の DT-SEC-003）。
+- **ELAM のドライバーは作らない**（[ADR-0017](../decisions/0017-windows-protected-service-and-membership.md)）。守られたサービスとして起動できることは、毎回 5 行目の試験で確かめる。ドライバーなしの道が `win-platform-poc` で使えない時だけ、ADR-0002 を見直し、ドライバーをセンサーとは別の公開にして 6 つの輪を通す。
 - 署名を外して戻す確かめが、2 つの OS でできるかは `repro-build-poc` で確かめる。できない部分があれば、差の一覧を期限つきで持つ。
 
 ### 4.4 規則の公開の 1 日

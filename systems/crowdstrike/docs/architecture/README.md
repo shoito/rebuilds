@@ -78,12 +78,16 @@ flowchart TB
 | `sensor` | OS の出来事を受け、伏せ、規則で判定し、止め、記録を送る。命令を確かめて実行する（[ADR-0002](../decisions/0002-sensor-in-user-space-with-rust.md)、[ADR-0003](../decisions/0003-detection-content-as-typed-data.md)） |
 | `sensor-guard` | 小さな別のプロセス。`trial` の印、戻し、`safe_mode`、センサーの再起動だけを持つ。規則を読まない（[ADR-0005](../decisions/0005-last-known-good-self-recovery.md)） |
 | `device-gateway` | 端末の証明書を確かめ、`TenantContext` を作る。記録を受け、バンドルの案内と命令を渡す（[ADR-0011](../decisions/0011-device-identity-and-tenant-isolation.md)） |
+| `sensor-net` | macOS の通信の記録と隔離だけを行う、別の System Extension。図では `sensor` に含めた（[ADR-0019](../decisions/0019-macos-network-extension.md)） |
+| `enrollment-service` | 登録のトークンと鍵の証明を確かめ、端末の証明書を出す（[ADR-0055](../decisions/0055-device-enrollment-with-two-hardware-keys.md)）。図では省いた |
 | `event-processor` | 契約の確かめ、重複の除き、保管、件数の照らし合わせ |
 | `correlator` | 端末をまたぐ検知とインシデント。`content-interp` を使う（[ADR-0007](../decisions/0007-split-detection-between-sensor-and-cloud.md)） |
 | `admin-api`・管理画面 | 調査、対応、承認、除外、配布の選択、監査、要約、SIEM への書き出し |
 | `content-builder` | 規則の翻訳、契約の確かめ、試験、評判の一覧の組み立て |
 | `rollout-service` | 輪の割り当て、元気の報告の集計、自動の停止と戻し（[ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md)） |
 | `content-signer`・`command-signer` | 承認と上限を確かめてから署名する（[ADR-0008](../decisions/0008-response-automation-and-blast-limits.md)、[ADR-0009](../decisions/0009-typed-signed-remote-commands.md)） |
+| `silence-monitor` | 心拍の途切れを広がりで見て、受け口の障害・更新・テナントの事情に分ける（[ADR-0066](../decisions/0066-silence-classified-from-heartbeats.md)）。図では省いた |
+| `summary-worker` | AI の要約だけを作る。ほかの部品への経路を持たない（[ADR-0052](../decisions/0052-ai-summary-boundary.md)）。図では省いた |
 | `intel-adapter` | 評判の提供者の境界（[ADR-0012](../decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md)）。図では省いた |
 
 原則は 6 つ。
@@ -99,34 +103,38 @@ flowchart TB
 
 **A. 悪い規則が 1% の輪で止まる**
 
-業務で広く使うソフトの一部の機種で、センサーが落ちる規則を出してしまった場面。
+業務で広く使うソフトの、ある組み合わせの端末で、センサーが落ちる規則を出してしまった場面。R2 の 600 台のうち 40 台（6.7%）が、その組み合わせである。1 分に 10 台が当てる。
 
 ```mermaid
 sequenceDiagram
     participant B as content-builder
     participant S as content-signer
     participant R as rollout-service
-    participant D as 端末（R2 の 600 台）
+    participant D as 端末（R2 の 600 席）
     participant G as sensor-guard
     participant O as Ops
 
-    B->>S: バンドルと試験の記録、2 人の承認
-    S-->>R: 署名したバンドル
+    B->>S: バンドルと戻し、試験の記録、2 人の承認
+    S-->>R: 署名したバンドルと、署名した戻し
     R->>R: R0 と R1 で元気の報告がそろう
-    R->>D: R2 に案内する
+    R->>D: 12:00 R2 を開ける
     D->>R: apply_intent
     D->>D: 印を書いてから読み込む
-    Note over D: 40 台で、センサーが落ちる
-    G->>G: 2 回目の起動で前の正しい組に戻す
-    Note over R: 15 分、40 台から apply_healthy が来ない
-    R->>R: 沈黙 6.7%、比べの組 0.4%。止める
-    R->>D: R2 の全台に戻しを案内する
+    Note over D: 12:02 1 台目のセンサーが落ちる
+    G->>G: もう一度試し、また落ちたので前の正しい組に戻す
+    G->>R: 12:05 trial_failed（1 台目）
+    G->>R: 12:07 trial_failed（2 台目）
+    R->>R: 2 台で止める。残りの席を渡さない
+    R->>D: 当てた約 70 台に、署名済みの戻しを案内する
     R->>O: 呼び出し
 ```
 
-1. R3 より先の 5 万 9 千台あまりには届かない。
-2. 40 台は、クラウドの案内を待たずに自分で戻る。戻しの案内は、残りの 560 台のためにある。
-3. 2 台で OS が止まれば、15 分を待たずに止まる（ADR-0004）。
+1. 当てたのは約 70 台、落ちたのは約 5 台で止まる。残りの約 530 台と、R3 より先の 5 万 9 千台あまりには届かない。
+2. 落ちた端末は、クラウドの案内を待たずに自分で戻る。戻しの案内は、落ちなかった端末を前の中身に戻すためにある。
+3. 端末が固まって何も報告できない時は、沈黙で止める。同じ例では、約 25 分、当てた端末 約 250 台で止まる。沈黙は約 7% で、比べの組の 0.4% より大きく高い。
+4. いつも R2 で止まるわけではない。1% 以上の端末で起き、失敗の報告を残せる不具合なら、約 98% の見込みで R2 までに止まる。0.1% の不具合が R2 で止まるのは 12% である。
+
+計算と時刻の根拠は、[content-and-sensor-rollout.md](content-and-sensor-rollout.md) の 4.3 節と 4.10 節にある。
 
 **B. 端末で止め、クラウドでつなげ、隔離する**
 
@@ -163,7 +171,8 @@ sequenceDiagram
     S->>S: 手元の規則で判定と停止を続ける
     S->>L: 記録をためる（72 時間か 500 MB）
     S->>G: つながる。検知を先に送る
-    S->>G: 記録を少しずつ送る（毎秒 200 件まで）
+    G-->>S: 送ってよい速さを返す
+    S->>G: 記録を、許された速さで古い順に送る
     G->>C: 起きた時刻で並べ直す
     C->>C: 過去のインシデントを判定し直す
 ```
@@ -183,7 +192,11 @@ sequenceDiagram
 | 示された対策 | 試験の追加、検証の追加、解釈器の誤りの扱い、段階の配布、顧客が時期を選べること、外部のレビュー | Preliminary PIR。実施の状況は**未検証** |
 | 対応する OS | Windows、macOS、Linux | [価格のページ](https://www.crowdstrike.com/en-us/pricing/) |
 | 価格 | 端末 1 台 年 59.99〜184.99 ドルの 3 つの段 | 同上 |
-| 隔離、遠隔の操作、つながらない時の守りの詳しい仕様 | 公開のページで確かめられなかった | **未検証** |
+| 端末の隔離 | 本家のクラウドと、設定した IP アドレスのほかの通信を切る。状態は `normal`、`containment_pending`、`contained`、`lift_containment_pending` の 4 つ | [Hosts の API](https://developer.crowdstrike.com/api-reference/collections/hosts/) |
+| 隔離の時に残す宛先 | IP アドレスの範囲、DNS、FQDN を一覧で許せる | [Terraform の資料（許可の一覧）](https://developer.crowdstrike.com/cac/terraform/provider/host-setup-and-management/resources/network-containment-allowlist-rule/) |
+| 遠隔の操作（Real Time Response） | 読む、対応する、管理者の 3 つの段。管理者の段はスクリプトを動かせる | [RTR の資料](https://developer.crowdstrike.com/foundry/logic-capabilities/rtr-scripts/) |
+| 検知の設定の更新を顧客が選ぶ方法 | `ga`・`ea`（早く受ける）・`pause`（止める）を選べる。遅らせる幅は 0〜72 時間。特定のものに固定できる。`system_critical` は止められない | [Terraform の資料（更新のポリシー）](https://developer.crowdstrike.com/cac/terraform/provider/content-update-policy/resources/content-update-policy/) |
+| 一度に隔離できる台数、つながらない時の解除、端末の自力の復旧、手元の保管 | 公開のページで確かめられなかった | **未検証** |
 
 **本家との意図した違い**：
 
@@ -191,10 +204,11 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 対象の OS | Windows、macOS、Linux | S1 は Windows 11 と macOS | MVP の範囲 |
 | ウイルス対策 | 自社の防御を持つ | OS のものと並べて使う | 小さく始める（[ADR-0012](../decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md)） |
-| Windows のカーネル | カーネルの部分を持つ（2024 年の障害の説明による。今の構成は**未検証**） | 出来事を処理するドライバーを作らない | 誤りで OS を止めない（[ADR-0002](../decisions/0002-sensor-in-user-space-with-rust.md)） |
+| Windows のカーネル | カーネルの部分を持つ（2024 年の障害の説明による。今の構成は**未検証**） | ドライバーを作らない | 誤りで OS を止めない（[ADR-0002](../decisions/0002-sensor-in-user-space-with-rust.md)） |
 | 規則の配布 | 当時は一度に配った。段階の配布は対策として示された | 緊急でも 6 つの輪を通し、元気の報告で進む | [ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md) |
 | センサーの選択 | N、N-1、N-2 | 最新か 1 つ前 | 古いものとの契約の組み合わせを減らす（ADR-0003、ADR-0004） |
-| 遠隔の操作 | 仕様は**未検証** | 型の決まった命令だけ。自由なシェルなし | [ADR-0009](../decisions/0009-typed-signed-remote-commands.md) |
+| 顧客が選ぶ更新の時期 | 遅らせは最大 72 時間。止める・固定するも選べる | 遅らせは最大 48 時間。全部の輪を通った後から数える。止める・固定するはない | 古い規則のまま残る端末を作らない（[ADR-0034](../decisions/0034-sensor-rings-and-customer-timing-choices.md)、P6） |
+| 遠隔の操作 | スクリプトを動かせる段がある | 型の決まった命令だけ。自由なシェルなし | [ADR-0009](../decisions/0009-typed-signed-remote-commands.md) |
 
 ## 2. 規模の段階
 
@@ -231,6 +245,7 @@ sequenceDiagram
 | 合計 | 約 40,000（1 台 約 0.67 USD） | ±50%。単価は**未検証**。K10 の目標は 0.8 USD |
 
 - 生成 AI の要約と、人の時間は含まない。
+- 次も含まない。**額は分かっていない**：Microsoft Virus Initiative の会員と第三者の試験の費用（毎年）、見張りの実機 8 台、検証の部屋の予備 6 台、大阪に常に置く小さな MSK。どれも K10 の余り（月 約 8,000 USD）を減らす。
 - 最も大きいのは、評判の供給と、出来事の処理である。どちらも台数に比例する。
 
 ## 3. 非機能要件
@@ -240,13 +255,13 @@ sequenceDiagram
 | NFR-001 | 操作の遅れ | プロセスの起動に足す遅れ p99 10ms、ファイルを開く操作 p99 1ms | `win-platform-poc`、`mac-platform-poc` で確かめる |
 | NFR-002 | 端末の重さ | CPU の平均 1% 以下、1 分の平均の p99 5% 以下。メモリ 200 MB 以下。送信 1 日 5 MB 以下 | 4 コアの標準の端末 |
 | NFR-003 | 端末の安定 | センサーが原因の OS の停止 0。センサーの異常終了 1 万台・日あたり 1 件以下 | [ADR-0002](../decisions/0002-sensor-in-user-space-with-rust.md) |
-| NFR-004 | 悪い更新の広がり | R2（1%、600 台）で止まる。最後の端末が当ててから停止まで 30 分以内 | [ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md) |
-| NFR-005 | 自力の復旧 | 悪い更新を受けた端末の 99.9% が、起動から 5 分以内に人の手なしで戻る | [ADR-0005](../decisions/0005-last-known-good-self-recovery.md) |
+| NFR-004 | 悪い更新の広がり | 1% 以上の端末で起き、失敗の報告を残せる不具合は、R2（1%、600 台）までに止まる（見込み 約 98%）。最後の端末が当ててから停止まで 30 分以内 | まれな不具合の見込みは [content-and-sensor-rollout.md](content-and-sensor-rollout.md) の 4.3 節。残りは NFR-005 で抑える |
+| NFR-005 | 自力の復旧 | 悪い更新を受けた端末の 99.9% が、起動から 5 分以内に人の手なしで戻る | [ADR-0005](../decisions/0005-last-known-good-self-recovery.md)。macOS の本体の戻しの測り方は P14 |
 | NFR-006 | 検知の速さ | 端末の中 p99 1 秒。クラウド p95 60 秒（つながっている端末） | [ADR-0007](../decisions/0007-split-detection-between-sensor-and-cloud.md) |
 | NFR-007 | 誤り | 自動の対応の誤り 1,000 台あたり月 1 件以下。警告の誤り 1,000 台あたり週 5 件以下 | 管理者の判定による |
 | NFR-008 | 隔離 | つながっている端末の隔離と解除 p95 30 秒 | [ADR-0008](../decisions/0008-response-automation-and-blast-limits.md) |
 | NFR-009 | 対応の上限 | 上限を超えた自動の隔離 0 | 同上 |
-| NFR-010 | 記録 | 端末が送った数と保管した数の差 0.1% 以下（日ごと）。検索できるまで p95 2 分 | [ADR-0010](../decisions/0010-telemetry-minimization-and-retention.md) |
+| NFR-010 | 記録 | 端末が送った数と保管した数の差 0.1% 以下（日ごと）。検索できるまで p95 2 分 | 送った数に、端末が自分で捨てた数を含めない。捨てた数は別に見せる（[ADR-0037](../decisions/0037-record-numbering-dedup-and-reconciliation.md)） |
 | NFR-011 | 可用性 | 受け口 月間 99.95%、管理画面と命令 99.9%、検索 99.5% | 止まっても端末の守りは続く |
 | NFR-012 | テナントの隔離 | 別のテナントの記録・命令が見えた・届いた件数 0 | [ADR-0011](../decisions/0011-device-identity-and-tenant-isolation.md) |
 | NFR-013 | 命令の正しさ | 署名・テナント・端末・期限を確かめられない命令の実行 0 | [ADR-0009](../decisions/0009-typed-signed-remote-commands.md) |
@@ -266,18 +281,18 @@ sequenceDiagram
 | クラウドの言語 | TypeScript（Hono＋Zod）。相関の核は Rust | 他の題材と同じ | 同じ道具で検証できる |
 | 記録の流れ | MSK → S3 の列の形と索引 | [Datadog の題材](../../../datadog/docs/architecture/README.md)の形 | 試験の型を使い回せる |
 | DB | Aurora PostgreSQL 18、FORCE RLS | 他の題材と同じ | テナントの取り違えを DB が落とす |
-| 署名 | AWS KMS、別のアカウント | 権限の境界（ADR-0001） | エージェントの資格では呼べない |
+| 署名 | 規則・命令・配布の目録は AWS KMS（別のアカウント）。センサーの実行ファイルは、加えて OS の提供者の署名の仕組み（KMS の外） | 権限の境界（ADR-0001）。OS の決まり（[ADR-0072](../decisions/0072-dual-build-and-os-vendor-signing-chain.md)） | エージェントの資格では呼べない |
 | 試験 | proptest、cargo-fuzz、`rollout-sim`・`power-cut-sim`・`behavior-sim`・`intel-sim`、実機の部屋、Playwright | [quality.md](../quality.md) | 本物の攻撃の道具なしで確かめられる |
 | IaC・監視・フラグ | Terraform、OpenTelemetry、AppConfig | 他の題材と同じ | 同上 |
 
 ## 5. 主な決定
 
-どれも `proposed`。領域ごとの ADR は 7 節の範囲で起票し、一覧は [decisions/README.md](../decisions/README.md) にある。
+どれも `proposed`。領域ごとの ADR は 7 節の範囲で起票し、一覧は [decisions/README.md](../decisions/README.md) にある。0001〜0073 のうち 0025・0030・0035・0040・0062・0065 は使っていない（7 節の範囲の空き。0074 も空き）。
 
 | ADR | 決定 |
 | --- | --- |
 | [0001](../decisions/0001-platform-and-stack.md) | クラウドは共通の基盤、センサーと検知の核は Rust、署名は別のアカウント |
-| [0002](../decisions/0002-sensor-in-user-space-with-rust.md) | 利用者の空間で動かし、出来事を処理するドライバーを作らない |
+| [0002](../decisions/0002-sensor-in-user-space-with-rust.md) | 利用者の空間で動かし、ドライバーを作らない |
 | [0003](../decisions/0003-detection-content-as-typed-data.md) | 規則は型と上限のあるデータ。止まらない解釈器で読む |
 | [0004](../decisions/0004-ring-rollout-with-positive-health.md) | 6 つの輪で広げ、元気の報告で進む。緊急でも飛ばさない |
 | [0005](../decisions/0005-last-known-good-self-recovery.md) | 試す前に印を書き、失敗したら前の正しい組に戻る |
@@ -303,8 +318,13 @@ sequenceDiagram
 
 ## 6. リスクと未解決事項
 
-- **OS の仕組みで足りない**：Windows の新しい仕組みで、要る出来事や停止ができないかもしれない。`win-platform-poc` で最初に確かめる。足りなければ、対象か機能を減らすか、ADR-0002 を見直す。
-- **珍しい組み合わせでの停止**：0.1% の端末でだけ起きる不具合は、R2 では半分以上の見込みで見えない。R3 で止まるが、その時は最大 6,000 台に届いている。
+- **Windows の仕組みを使えないかもしれない（最も大きいリスク）**：Windows endpoint security platform（WESP）に登録できるのは、最初のリリースでは Microsoft Virus Initiative（MVI）の会員だけである。条件に、市販の製品が実時間の防御を持つことと、12 か月以内の第三者の試験の認定がある。まだ製品のない会社が、OS のウイルス対策と並べて使う製品（[ADR-0012](../decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md)）で満たせるかは分かっていない。**並べて使う方針と、会員の条件は、ぶつかるおそれがある。** 6 万台のうち 5 万台が、この条件にかかっている。
+  - `mvi-and-signing-readiness` で、E2 のどの作業よりも先に答えを得る。答えがそろうまで E2 の spec を承認しない（[ADR-0017](../decisions/0017-windows-protected-service-and-membership.md)）。
+  - 入れない、または遅れる時は、macOS を先に出す案を推奨する（PM の判断待ち。P9）。**近道としてカーネルのドライバーを作らない。**
+  - 出典（2026-12-23）：[WESP の入口](https://learn.microsoft.com/en-us/windows/win32/wesp/windows-endpoint-security-platform-portal)、[MVI の条件](https://learn.microsoft.com/en-us/defender-xdr/virus-initiative-criteria)。
+- **OS の仕組みで足りない**：会員になれても、要る出来事や停止ができないかもしれない。[API の概要](https://learn.microsoft.com/en-us/windows/win32/wesp/wesp-api-overview)には、センサーの返事を OS が待つ動作が出てこない（このページはプレビューと書かれている）。`win-platform-poc` で確かめる。足りなければ、対象か機能を減らすか、ADR-0002 を見直す。
+- **珍しい組み合わせでの停止**：0.1% の端末でだけ起きる不具合が R2 で止まるのは 12% で、多くは R3 で止まる（98%）。その時は最大 6,000 台に届いている。壊れるのは約 6 台で、自力の復旧で戻す。
+- **普段の沈黙の率が分からない**：何も配らない時の率が 1% を大きく超えると、普段の道が R2 の入口で止まり続ける。E5 の前に `rollout-baseline-poc` で測る。
 - **配布の遅れと守りの速さの引き合い**：安全に配るほど、新しい攻撃への守りが遅れる。緊急の道と、クラウドの相関で補う。
 - **誤って止める**：業務のソフトを止めれば、攻撃と同じ被害になる。`observe` の段、上限、除外で抑える。
 - **除外が穴になる**：顧客が広い除外を置くと、そこが見えなくなる。幅の上限と期限を付ける（detection-content の領域）。
@@ -316,34 +336,36 @@ sequenceDiagram
 
 | 項目 | いつ・どう決めるか |
 | --- | --- |
-| 法務の確認待ち（L1〜L9）、PM の判断待ち（P1〜） | [intent.md](../intent.md) |
-| Windows の仕組みの出来事・期限・会員の条件 | E2 の前の `win-platform-poc` |
+| 法務の確認待ち（L1〜L9）、PM の判断待ち（P1〜P44） | [intent.md](../intent.md) |
+| Windows の会員と署名の条件 | E2 の最初の `mvi-and-signing-readiness` |
+| Windows の仕組みの出来事・停止・守られたサービス | その後の `win-platform-poc` |
 | macOS の権利と、通信の隔離 | E3 の前の `mac-platform-poc` |
 | 1 台の重さと記録の量 | E4 の前の `sensor-cost-poc` |
+| 普段の沈黙の率 | E5 の前の `rollout-baseline-poc` |
 | 評判の提供者 | E7 の前の `intel-provider-poc` |
 
 ## 7. 領域の文書
 
-工程 2 で、1 行ごとに 1 つの文書を書く。ADR は、表の番号の範囲の中で採番する。どれも Dev が書き、「レビュー」のロールが確認する。
+16 本ある。ADR は、表の番号の範囲の中で採番する。どれも Dev が書き、「レビュー」のロールが確認する。工程ごとの経緯は [design-log.md](design-log.md) にある。
 
 | ファイル | 範囲 | ADR | レビュー | 関わる Epic |
 | --- | --- | --- | --- | --- |
-| `sensor-windows.md` | Windows で使う仕組み、出来事の対応の表、停止の期限、通信の遮断、守られたサービス、署名と会員、インストール | 0014–0017 | QA、セキュリティ | E2 |
-| `sensor-macos.md` | Endpoint Security と Network Extension、権利、許可と MDM、期限の扱い、インストール | 0018–0020 | QA、セキュリティ | E3 |
-| `sensor-core-and-resilience.md` | プロセスの構成、`sensor-guard`、`trial` と `last_known_good`、`safe_mode`、資源の上限、手元の保管、改ざんへの備え、障害の決定表（法務の L6） | 0021–0025 | QA、Ops | E4 |
-| `detection-content.md` | 規則の形、`event-contract`、コンパイラー、`content-interp`、バンドル、除外、規則の段、評判の一覧と提供者（法務の L3） | 0026–0030 | 検知の担当、QA | E5、E7 |
-| `content-and-sensor-rollout.md` | 輪の割り当て、元気の報告、統計の判定、停止と戻し、緊急の道、顧客の選択、更新の配り方 | 0031–0035 | QA、Ops、PM | E5 |
-| `telemetry-pipeline-and-search.md` | 受け口、契約の確かめ、重複、保管と索引、検索、保持、件数の照らし合わせ、伏せ方（法務の L2・L7） | 0036–0040 | QA、Ops、法務 | E6 |
-| `cloud-detection-and-incidents.md` | 相関、インシデントのまとめ方、遅れて届く記録、確からしさと重さ、誤りの判定の取り込み、知らせ | 0041–0044 | 検知の担当、QA | E7 |
-| `response-and-isolation.md` | 対応の決定表、上限、命令の形と署名、隔離と解除コード、ファイルの隔離と取得（法務の L4・L5・L9） | 0045–0049 | QA、セキュリティ、法務 | E8 |
-| `admin-console-and-investigation.md` | 画面、プロセスの木、時系列、承認、SIEM への書き出し、AI の要約、社員への知らせ（法務の L1・L3） | 0050–0053 | PM、QA | E9、E10 |
-| `identity-and-device-enrollment.md` | IdP と SCIM、役割、再認証、端末の登録と証明書、複製、退役、`TenantContext` | 0054–0057 | セキュリティ、QA | E11 |
-| `security.md` | 脅威モデル、画面と署名の境界の乗っ取り、鍵の一覧と入れ替え、サプライチェーン、運用者の権限、検体の置き場所 | 0058–0062 | セキュリティ | E1、E14 |
-| `regulatory-and-privacy-japan.md` | 労務のモニタリング、個人情報、越境、検体、照会、障害の責任の枠組み（L1〜L9）、`legal.*` の一覧 | 0063–0065 | 法務 | E12 |
-| `observability.md` | センサーとクラウドの計測、SLI、見張りの端末とテナント、自分のサービスの見張り | 0066–0067 | Ops | E1、E14 |
-| `capacity.md` | 負荷のモデル（朝の起動、長い停止の後の送り直し、規則の配布）、部品ごとの必要量、費用、負荷の試験 | 0068 | Ops | E14 |
-| `infrastructure.md` | AWS のアカウントとネットワーク、署名の境界、大阪の DR、段階を上げる基準、検証の端末の部屋 | 0069–0071 | Ops、セキュリティ | E1、E13 |
-| `delivery.md` | CI/CD、再現できるビルド、OS の提供者の署名、クラウドのデプロイ、フラグ、規則の公開の手順 | 0072–0074 | QA、Ops | E1、E5 |
+| [sensor-windows.md](sensor-windows.md) | Windows で使う仕組み、出来事の対応の表、停止の期限、通信の遮断、守られたサービス、署名と会員、インストール | 0014–0017 | QA、セキュリティ | E2 |
+| [sensor-macos.md](sensor-macos.md) | Endpoint Security と Network Extension、権利、許可と MDM、期限の扱い、インストール | 0018–0020 | QA、セキュリティ | E3 |
+| [sensor-core-and-resilience.md](sensor-core-and-resilience.md) | プロセスの構成、`sensor-guard`、`trial` と `last_known_good`、`safe_mode`、資源の上限、手元の保管、改ざんへの備え、障害の決定表（法務の L6） | 0021–0025 | QA、Ops | E4 |
+| [detection-content.md](detection-content.md) | 規則の形、`event-contract`、コンパイラー、`content-interp`、バンドル、除外、規則の段、評判の一覧と提供者（法務の L3） | 0026–0030 | 検知の担当、QA | E5、E7 |
+| [content-and-sensor-rollout.md](content-and-sensor-rollout.md) | 輪の割り当て、元気の報告、統計の判定、停止と戻し、緊急の道、顧客の選択、更新の配り方 | 0031–0035 | QA、Ops、PM | E5 |
+| [telemetry-pipeline-and-search.md](telemetry-pipeline-and-search.md) | 受け口、契約の確かめ、重複、保管と索引、検索、保持、件数の照らし合わせ、伏せ方（法務の L2・L7） | 0036–0040 | QA、Ops、法務 | E6 |
+| [cloud-detection-and-incidents.md](cloud-detection-and-incidents.md) | 相関、インシデントのまとめ方、遅れて届く記録、確からしさと重さ、誤りの判定の取り込み、知らせ | 0041–0044 | 検知の担当、QA | E7 |
+| [response-and-isolation.md](response-and-isolation.md) | 対応の決定表、上限、命令の形と署名、隔離と解除コード、ファイルの隔離と取得（法務の L4・L5・L9） | 0045–0049 | QA、セキュリティ、法務 | E8 |
+| [admin-console-and-investigation.md](admin-console-and-investigation.md) | 画面、プロセスの木、時系列、承認、SIEM への書き出し、AI の要約、社員への知らせ（法務の L1・L3） | 0050–0053 | PM、QA | E9、E10 |
+| [identity-and-device-enrollment.md](identity-and-device-enrollment.md) | IdP と SCIM、役割、再認証、端末の登録と証明書、複製、退役、`TenantContext` | 0054–0057 | セキュリティ、QA | E11 |
+| [security.md](security.md) | 脅威モデル、画面と署名の境界の乗っ取り、鍵の一覧と入れ替え、サプライチェーン、運用者の権限、検体の置き場所 | 0058–0062 | セキュリティ | E1、E14 |
+| [regulatory-and-privacy-japan.md](regulatory-and-privacy-japan.md) | 労務のモニタリング、個人情報、越境、検体、照会、障害の責任の枠組み（L1〜L9）、`legal.*` の一覧 | 0063–0065 | 法務 | E12 |
+| [observability.md](observability.md) | センサーとクラウドの計測、SLI、見張りの端末とテナント、自分のサービスの見張り | 0066–0067 | Ops | E1、E14 |
+| [capacity.md](capacity.md) | 負荷のモデル（朝の起動、長い停止の後の送り直し、規則の配布）、部品ごとの必要量、費用、負荷の試験 | 0068 | Ops | E14 |
+| [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、署名の境界、大阪の DR、段階を上げる基準、検証の端末の部屋 | 0069–0071 | Ops、セキュリティ | E1、E13 |
+| [delivery.md](delivery.md) | CI/CD、再現できるビルド、OS の提供者の署名、クラウドのデプロイ、フラグ、規則の公開の手順 | 0072–0074 | QA、Ops | E1、E5 |
 
 ## 8. Epic
 

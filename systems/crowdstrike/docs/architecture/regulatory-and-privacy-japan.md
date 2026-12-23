@@ -75,6 +75,7 @@
 | 15 | `legal.law_enforcement_notice_policy` | L8 | この領域 | `notify`（テナントに知らせる） | G |
 | 16 | `legal.incident_liability_terms` | L9 | この領域 | GA を通さない | G |
 | 17 | `legal.collected_file_retention_days` | L4・L5 | response-and-isolation、security | 行 8 を有効にできない。案は 30 日 | — |
+| 18 | `legal.evidence_copy_enabled` | L2・L8 | telemetry-pipeline-and-search | 検知の前後の記録の 1 年の写しを作らない（[ADR-0039](../decisions/0039-event-storage-search-and-evidence.md)）。記録は 30 日で消える | — |
 
 - 行 10 は、輪の健康の報告（[ADR-0004](../decisions/0004-ring-rollout-with-positive-health.md)）と、規則の誤りの率（[ADR-0007](../decisions/0007-split-detection-between-sensor-and-cloud.md)）にも関わる。どちらもテナントをまたいで数える。L2 の問いに含めて確かめる。
 - 行 11 が「許さない」の間、[ADR-0006](../decisions/0006-sensor-failure-decision-table.md) の行 7（評判の一覧に載っていない）が増える。既定は通すので、業務は止まらない。
@@ -206,7 +207,7 @@ stateDiagram-v2
 
 ## 10. テスト
 
-- DT-LEGAL-001：17 の鍵をすべて空にして読み、表と同じになる。1 つずつ値を入れた組も流す。
+- DT-LEGAL-001：18 の鍵をすべて空にして読み、表と同じになる。1 つずつ値を入れた組も流す。
 - DT-LEGAL-002：全行。期限の当日と、消去の処理が途中で止まった場合を含む。
 - 関門：「登」の鍵を 1 つずつ欠き、社員の端末の登録を拒むこと。R0 の端末は登録できること。
 - 漏れの経路：行 1 と行 3 が未設定の端末から、記録と宛先が 1 件も出ない。

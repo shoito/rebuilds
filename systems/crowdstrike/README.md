@@ -14,9 +14,12 @@
 4. 対応をどこまで自動にするか：止める、隔離する、戻す。大量の端末を一度に止めない上限
 5. 強い権限の守り：全端末を操作できる画面が乗っ取られた時の被害を抑える
 
+最も大きいリスクは、Windows の新しい仕組みを使うのに Microsoft の会員の条件があることである。6 万台のうち 5 万台がこれにかかる（[docs/architecture/README.md](docs/architecture/README.md) の 6 節）。
+
 この題材は守る側からだけ書く。攻撃の手順、検知の避け方、センサーの止め方は載せない（[ADR-0013](docs/decisions/0013-agent-boundaries-and-defensive-only.md)）。
 
 | 文書 | 内容 |
 | --- | --- |
 | [docs/](docs/README.md) | 設計ドキュメントの入口 |
-| [docs/architecture/](docs/architecture/README.md) | 全体像と、領域の文書の一覧（7 節） |
+| [docs/architecture/](docs/architecture/README.md) | 全体像と、16 本の領域の文書の一覧（7 節） |
+| [docs/architecture/design-log.md](docs/architecture/design-log.md) | 工程ごとの「決定」の記録 |
