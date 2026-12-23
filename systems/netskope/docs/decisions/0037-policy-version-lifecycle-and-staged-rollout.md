@@ -39,7 +39,7 @@ stateDiagram-v2
     draft --> compiled: "翻訳と検査に通る"
     compiled --> draft: "編集し直す"
     compiled --> shadowing: "影の評価を始める"
-    shadowing --> compiled: "影の評価を終える（7 日で自動）"
+    shadowing --> compiled: "影の評価を終える（期限の 7 日で自動）"
     compiled --> staged: "組に段階で公開"
     shadowing --> staged: "組に段階で公開"
     compiled --> active: "全員に公開"
@@ -59,8 +59,9 @@ stateDiagram-v2
 | 4 | `draft` | 翻訳と翻訳の検査に通る | `compiled`（内容のハッシュが固まる） | 変えない | 編集 |
 | 5 | `draft` | 翻訳か検査に失敗 | `draft`。理由を返す | 変えない | 編集 |
 | 6 | `compiled` | 編集 | `draft`（同じバージョンの番号、`revision` + 1） | 変えない | 編集 |
-| 7 | `compiled` | 影の評価を始める | `shadowing` | 影の表を足して署名 | 編集（再認証） |
-| 8 | `shadowing` | 影の評価を終える、7 日たつ | `compiled` | 影の表を外して署名 | 編集（再認証）、自動 |
+| 7 | `compiled` | 影の評価を始める | `shadowing` | 影の表と、その期限（最長 7 日）を足して署名 | 編集（再認証） |
+| 8a | `shadowing` | 管理者が影の評価を終える | `compiled` | 影の表を外して署名 | 編集（再認証） |
+| 8b | `shadowing` | 影の表の期限が過ぎる | `compiled` | 変えない。PoP が期限で影の表を使わなくなる | 自動 |
 | 9 | `compiled`・`shadowing` | 組を選んで公開（`base_version` = 今の `active`） | `staged` | 段階の表と組の集合を足して署名 | 公開（再認証） |
 | 10 | `compiled`・`shadowing` | 全員に公開（同上） | `active`。前の `active` は `superseded` | 新しいバージョンだけで署名 | 公開（再認証） |
 | 11 | `staged` | 全員に広げる | `active`。前の `active` は `superseded` | 同上 | 公開（再認証） |
@@ -69,10 +70,11 @@ stateDiagram-v2
 | 14 | `compiled`・`shadowing` | 公開（`base_version` ≠ 今の `active`） | 変えない。`base_outdated` を返す | 変えない | — |
 | 15 | どれでも | 戻す（対象は `superseded` のバージョン X） | 進行中のバージョンは `discarded`。X の中身の新しいバージョン Y が `active`。前の `active` は `superseded` | Y だけで署名 | 公開（再認証） |
 
-- 公開の操作（7〜12、15）は、テナントの IdP の再認証の応答に、バージョンの内容のハッシュを結ぶ（ADR-0034）。2 人の承認を選んだテナントでは、9〜11 と 15 に 2 人目の再認証が要る（ADR-0039）。
+- 公開の操作（7、8a、9〜12、15）は、テナントの IdP の再認証の応答に、バージョンの内容のハッシュを結ぶ（ADR-0034）。2 人の承認を選んだテナントでは、9〜11 と 15 に 2 人目の再認証が要る（ADR-0039）。
 - 15 の戻しは、影の評価と段階の適用を飛ばす。戻す先は、前に署名した内容なので、翻訳の検査だけを行う。
+- 8b は署名をしない（2026-12-23 に決めた。DOC-095）。期限は 7 の署名に含まれ、PoP は期限を過ぎた影の表を読まない。影の表は判定を変えないので、機械の時計が少しずれても、集計の量が変わるだけである。表そのものは、次に署名するバンドルで消える。
 - 14 は、戻しで `active` が変わったときに起きる。管理者は、今の `active` と下書きの差分を見て、下書きを作り直す。
-- 9・10・15 は、そのバージョンが指す DLP の索引のバンドル（[ADR-0036](0036-policy-version-content-snapshots-referenced-objects.md)、[ADR-0049](0049-edm-and-fingerprint-index.md)）を全 PoP が当てたと報告してから行える。届いていなければ状態を変えず、「索引の適用待ち」を返す。15 で戻す先の索引が PoP になければ、配り直してから戻す。
+- 9・10・15 は、そのバージョンが指す DLP の索引のバンドル（[ADR-0036](0036-policy-version-content-snapshots-referenced-objects.md)、[ADR-0049](0049-edm-and-fingerprint-index.md)）を全 PoP が当てたと報告してから行える。届いていなければ状態を変えず、「索引の適用待ち」を返す。15 で戻す先の索引が PoP になければ、配り直してから戻す。S3 にもなければ、索引の作り直しが要ることを、戻す前の画面に出す（[ADR-0049](0049-edm-and-fingerprint-index.md)）。
 
 > 2026-12-23 の注記：上の索引の条件を足した（DOC-048）。
 

@@ -507,7 +507,7 @@ sequenceDiagram
 | I6 | `entitlements` は `entitlement_events` の畳み込みと同じ | `applyEntitlementEvent()` | 毎日、1% を畳み込み直す |
 | I7 | 人の決定には署名がある。却下と新しいアプリの承認は人の決定だけ | `review_decisions` の CHECK とトリガー | 署名のない行を入れて拒まれる |
 | I8 | 公開中の組には、無効にされていない `baseline` と `listing` の承認があり、ハッシュが一致する | `publishRelease()` | 毎時、全部の `releases` を調べる |
-| I9 | `manifests` と `stoplist_publications` の `signing_seq` は、`signing_ledger` の `signed` の行を指す | `signing-service` | 5 分ごとの件数、毎日の全件（`reconciliation_runs`） |
+| I9 | `manifests` と `stoplist_publications` の `signing_seq` は、`signing_ledger` の `signed` の行を指す。切り替えで失った行は、`original_signing_seq` が同じ `recovered` の行で見る | `signing-service` | 5 分ごとの件数、毎日の全件（`reconciliation_runs`） |
 | I10 | 停止の一覧の `(epoch, seq)` は進むだけ。効いている行の全部のハッシュ ＝ `snapshot_hash` | `publishStoplist()`、`stoplist-ref` | 公開のたびに 2 つの実装で比べる |
 | I11 | A4〜A6 の行には、決まった人数の、期限の内の承認の署名がある | `enforcement-service` と `signing-service` の両方 | 承認のない依頼を毎月入れて拒まれる |
 | I12 | アプリの持ち主は、どの時刻にも 1 人 | 排他の制約、期間の関数 | 毎日、すき間と重なりを調べる |

@@ -103,13 +103,15 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `signing_seq` | `bigint` | 不可 | 主キー。連番。欠けは照合で見つける |
-| `purpose` | `text` | 不可 | `manifest`・`stoplist`・`developer_cert`・`store_registry`・`trust_bundle` |
+| `signing_seq` | `bigint` | 不可 | 主キー。連番。欠けは照合で見つける。`failover` の行に書いた範囲の欠けだけは、切り替えによるもの（[ADR-0098](../../decisions/0098-osaka-recovery-with-stop-path-first.md)） |
+| `purpose` | `text` | 不可 | `manifest`・`stoplist`・`developer_cert`・`store_registry`・`trust_bundle`・`failover` |
 | `subject_ref` | `text` | 不可 | 提出、`(epoch, seq)`、証明書の ID など |
 | `evidence_hash` | `bytea` | 不可 | 承認の署名と記録を正規化したハッシュ |
 | `evidence_refs` | `jsonb` | 不可 | 決定の ID、`action_id`、署名者の一覧 |
 | `statement_hash` | `bytea` | 不可 | 署名した文のハッシュ |
-| `result` | `text` | 不可 | `signed`・`refused` |
+| `result` | `text` | 不可 | `signed`・`refused`・`recovered`（切り替えで失った行の復元）・`noted`（`failover` の行） |
+| `original_signing_seq` | `bigint` | 可 | `recovered` の行だけ。失った行の元の番号 |
+| `skipped_from`・`skipped_to` | `bigint` | 可 | `failover` の行だけ。飛ばした番号の範囲 |
 | `refusal_code` | `text` | 可 | DT-KEY-3 のどの証拠が欠けたか |
 | `signature_object_key` | `text` | 可 | 署名した結果。同じ依頼には同じ結果を返す |
 | `prev_hash`・`row_hash` | `bytea` | 不可 | 鎖 |

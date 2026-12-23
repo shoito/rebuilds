@@ -141,7 +141,7 @@ CREATE POLICY tenant_isolation ON <t>
 | --- | --- | --- | --- |
 | `policy` | テナントごと（`bundle_seq`） | `policy_versions`（`content` の規則・設定・部品の写し） | 管理者の再認証（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）、サポートの戻しは本システムの 2 人 |
 | `identity` | テナントごと（`id_seq`） | `users`・`groups`・`group_members`・`devices`（失効）・`device_posture_overrides` | outbox の出どころ（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)） |
-| `dlp_index` | テナントごと | `dlp_edm_sources`・`dlp_fingerprint_sets` から作った索引 | ポリシーのバンドルと同じ（[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） |
+| `dlp_index` | テナントごと | `dlp_edm_sources`・`dlp_fingerprint_sets` から作った索引 | 上げた管理者の再認証。索引のハッシュを結ぶ（仮。DOC-096。[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） |
 | `catalog` | 全体 | `apps`・`app_signatures`・`catalog_versions` | 本システムの 2 人（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | `category_full`・`category_delta` | 全体 | `url_categories`・`provider_category_mappings` と供給 | 同上 |
 | `threat_full`・`threat_delta` | 全体 | 脅威の情報の供給 | 2 人。`threat_delta` の追加と延長だけは `threat-fastpath` の鍵（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)） |

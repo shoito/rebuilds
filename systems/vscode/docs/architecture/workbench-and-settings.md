@@ -110,7 +110,7 @@ stateDiagram-v2
 | プロセス | 心拍の期限 | 待ち | `Stopped` の時の画面 | その間に使えるもの |
 | --- | --- | --- | --- | --- |
 | `renderer` | 2 秒の無応答で印、10 秒で作り直す | なし | 窓を閉じて開き直すかをたずねる | 本文は `main` にある |
-| `syntax-host` | 5 秒 | 0・1・4 秒 | 状態の欄に「色が止まっています」 | 色のほかの全部 |
+| `syntax-host` | 5 秒 | 0・1・4 秒、その後も 4 秒。10 分に 5 回目に落ちたら `Stopped` | 状態の欄に「色が止まっています」 | 色のほかの全部 |
 | `workspace-host` | 15 秒（[ADR-0030](../decisions/0030-exec-protocol-multiplexing-and-resume.md)） | 0.5・1・2・4 秒。5 回目に落ちたら `Stopped` | 消えない帯。保存は「待ち」 | 編集と復元の記録 |
 | `extension-host`・`pty-host`・`agent-host`・言語サーバー | 親の `workspace-host` が見張る。値はそれぞれの領域 | 同左 | それぞれの領域 | 編集、保存 |
 | `updater`・`crash-reporter` | 見張らない | 次の起動 | 出さない | 全部 |

@@ -125,7 +125,7 @@ ID は領域の文書で採番した。意味と確かめ方の正本は、各�
 | PROP-FS-009 | 性質 | 確定していない取引で解放したブロックは、その取引の確定まで割り当てない | [filesystem](architecture/filesystem.md) |
 | PROP-FS-011 | 性質 | ジャーナルの書き込みは区画の外に出ない。1 つの取引の記録の数は `cap`（min(1016, 区画の長さ − 2)）を超えず、予約の待ちで止まらない | [filesystem](architecture/filesystem.md) |
 | PROP-FS-010 | 性質 | 欠番。PROP-PROC-006 と同じ性質なので、そちらにまとめた | [filesystem](architecture/filesystem.md) |
-| DT-FS-001 | 決定表 | 上げ方の 11 行（壊したイメージを行ごとに作って上げる） | [filesystem](architecture/filesystem.md) |
+| DT-FS-001 | 決定表 | 上げ方の 12 行（壊したイメージを行ごとに作って上げる） | [filesystem](architecture/filesystem.md) |
 | DT-FS-002 | 決定表 | バッファの状態の 11 行 | [filesystem](architecture/filesystem.md) |
 | DT-FS-003 | 決定表 | `rename` の場合分け | [filesystem](architecture/filesystem.md) |
 | DT-DEV-001 | 決定表 | 使用済みの項目の照合 | [devices-and-drivers](architecture/devices-and-drivers.md) |
@@ -267,7 +267,7 @@ S1 で適合を確かめるインターフェースのまとまり。どの試�
 | E2 | PROP-MEM-001〜003、fork の独立、ページの不在の試験 | 性質の違反 0 |
 | E3 | 状態の決定表、fork・exec・wait の負荷 | ゾンビ・PID の漏れ 0 |
 | E4 | 全行の試験、境界のファジング、構造体の正解の表との照合 | `syscall_table` の全行に試験、パニック 0、構造体の正解の表との照合が通る |
-| E5 | PROP-FS-001〜003（10 万回）、`mkfs`・`fsck` の往復、DT-FS-001 の 11 行の壊したイメージを上げる試験、PROP-FS-011 の境の試験（`cap` ちょうどと `cap` + 1） | 不整合 0、消失 0、DT-FS-001 の全行が決めた上げ方になる |
+| E5 | PROP-FS-001〜003（10 万回）、`mkfs`・`fsck` の往復、DT-FS-001 の 12 行の壊したイメージを上げる試験、PROP-FS-011 の境の試験（`cap` ちょうどと `cap` + 1） | 不整合 0、消失 0、DT-FS-001 の全行が決めた上げ方になる |
 | E6 | 仮想キューの検査、装置の異常の応答、装置なし・コンソールなし・`FLUSH` なしのディスクでの起動、真似の装置のファジング | パニック 0、決めた振る舞いになる |
 | E7 | 行の規律の試験、シェルの台本の差分の試験、init の TestRun の試験、PROP-USER-002・003 | 対象の表の端末のまとまりの合格、TestRun の終了の符号 0・1・124、イメージのハッシュの一致、コマンドの終了の状態が XCU に従う |
 | E8 | シグナルの試験、`EINTR` の試験、`rt_sigreturn` のフレームのファジング | 適合の試験のシグナルのまとまりの合格、DT-SIG-003 の全行が VM で通る、`rt_sigreturn` のファジングでパニック 0 |
