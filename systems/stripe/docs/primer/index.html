@@ -234,14 +234,14 @@
   [*] --> requires_payment_method
   requires_payment_method --> requires_confirmation : 決済手段を付ける
   requires_confirmation --> requires_action : 3DS・支払い待ち
-  requires_confirmation --> processing : 結果待ち
-  requires_confirmation --> requires_capture : 手動キャプチャ
-  requires_confirmation --> succeeded : 自動キャプチャ
-  requires_action --> succeeded : 認証・入金
-  processing --> succeeded : 照会で承認
+  requires_confirmation --> processing : オーソリを送る
+  requires_action --> processing : 3DS の後に送る
+  requires_action --> succeeded : コンビニ・振込の入金
+  processing --> succeeded : 承認（自動キャプチャ）
+  processing --> requires_capture : 承認（手動キャプチャ）
   requires_capture --> succeeded : capture
   requires_action --> requires_payment_method : 失敗
-  processing --> requires_payment_method : 取り消しが確定
+  processing --> requires_payment_method : 拒否・取り消しが確定
   requires_capture --> canceled : cancel・期限切れ
   succeeded --> [*]
   canceled --> [*]</pre>
@@ -346,7 +346,7 @@
     <h2>結果不明を確定させるまで</h2>
     <p>結果が分からない取引は、回復のジョブが照会と取り消しで確定させます。どこで止まっても、取引は 1 つのままです。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決済の処理は、送る前に試行と参照番号 R1 を DB に記録してコミットする。コネクタにオーソリを送るがタイムアウトし、PaymentIntent は processing になる。回復のジョブが同じ R1 で照会を繰り返し、見つかれば結果を反映する。見つからなければ同じ R1 で取り消しを送る。最後の守りとして、精算ファイルに記録の無い売上があれば取り消す">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決済の処理は、送る前に、試行と参照番号 R1 を DB に記録し、PaymentIntent を processing にしてコミットする。コネクタにオーソリを送るがタイムアウトし、試行は unknown になる。回復のジョブが同じ R1 で照会を繰り返し、見つかれば結果を反映する。見つからなければ同じ R1 で取り消しを送る。最後の守りとして、精算ファイルに記録の無い売上があれば人が調べる">
         <g data-step="1">
           <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
           <text x="95" y="64" class="v-mid">決済の処理</text>
@@ -367,6 +367,8 @@
         <g data-step="2">
           <path d="M95,96 V216" class="v-line" marker-end="url(#v-arrow)"/>
           <text x="105" y="170" class="v-label">送る前に記録・コミット</text>
+          <rect x="190" y="116" width="130" height="36" rx="6" class="v-box v-warn"/>
+          <text x="255" y="139" class="v-mid v-mono">processing</text>
         </g>
         <g data-step="3">
           <path d="M170,60 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
@@ -376,8 +378,6 @@
           <path d="M616,84 H200" class="v-line v-ng v-dash"/>
           <path d="M180,78 L192,90 M192,78 L180,90" class="v-cross"/>
           <text x="420" y="104" class="v-mid v-label v-ng">タイムアウト・5xx → unknown</text>
-          <rect x="190" y="116" width="130" height="36" rx="6" class="v-box v-warn"/>
-          <text x="255" y="139" class="v-mid v-mono">processing</text>
         </g>
         <g data-step="5">
           <path d="M400,220 V150 H650 V100" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
@@ -394,12 +394,12 @@
       </svg>
       <ol class="viz-cap">
         <li>決済の処理、コネクタ、DB、回復のジョブ、精算ファイル。</li>
-        <li>送る前に、試行（Charge）と<a class="t" href="#g-ref">参照番号</a> R1 を DB に記録してコミットする。</li>
+        <li>送る前に、試行（Charge）と<a class="t" href="#g-ref">参照番号</a> R1 を DB に記録し、PaymentIntent を <code>processing</code> にしてコミットする。送っている間は、取り消しを受け付けない。</li>
         <li>参照番号 R1 を付けて、コネクタにオーソリを送る。</li>
-        <li>送信後のタイムアウト・5xx は <code>unknown</code>。PaymentIntent を <code>processing</code> にする。顧客にも加盟店にも失敗と言わない。</li>
+        <li>送信後のタイムアウト・5xx で、試行は <code>unknown</code> になる。応答を待つプロセスが止まったときも、60 秒後に見つけて同じにする。PaymentIntent は <code>processing</code> のまま。顧客にも加盟店にも失敗と言わない。</li>
         <li>回復のジョブが、同じ R1 でコネクタに<strong>照会</strong>する（5 秒・30 秒・2 分…）。見つかれば、その結果（承認・拒否）を反映する。</li>
         <li>見つからなければ、整合性の時間を待ってから同じ R1 で<strong>取り消し</strong>を送り、受理されてから失敗として返す。</li>
-        <li>最後の守り：精算ファイルとの照合で、記録にない売上を見つけたら取り消す。</li>
+        <li>最後の守り：精算ファイルとの照合で、記録にない売上を見つけたら、人が調べる。取り込み損ねただけの正しい売上かもしれないので、自動では返金しない。</li>
       </ol>
       <figcaption>再送・照会・取り消しは、すべて同じ参照番号で行う。だからどれを何回やっても取引は 1 つ</figcaption>
     </figure>

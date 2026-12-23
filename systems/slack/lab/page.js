@@ -240,4 +240,4 @@ const words = (n) => {
   return `${oku ? `${oku.toLocaleString('ja')} 億 ` : ''}${man.toLocaleString('ja')} 万`;
 };
 $('#count').textContent = `いま、あなたの端末で計算しました（${seconds.toFixed(2)} 秒）。全部まぜた場合、工夫 2 では ${words(found[2][3].orders)}通りのうち ${words(found[2][3].wrongOrders)}通りで、抜けか重複が残ります。工夫 4 では、${words(found[4][3].orders)}通りのすべてで、画面が記録と同じになりました。`;
-if (!cheaper.wrongEndings) $('#cheaper').textContent = `直し方を選ぶ時にも使えます。工夫 3 をやめて、ときどき写しと比べるだけにしても、${words(cheaper.orders)}通りのすべてで直りました。正本に聞く回数を増やさずに済みます。ただし、直るまでの時間は、比べる間隔しだいです。`;
+if (!cheaper.wrongEndings) $('#cheaper').textContent = `直し方を選ぶ時にも使えます。工夫 3 をやめて、ときどき写しと比べるだけにしても、${words(cheaper.orders)}通りのすべてで直りました。正本に聞く回数を増やさずに済みます。設計の文書は、この形に直しました。ただし、直るまでの時間は、比べる間隔しだいです。文書では 60 秒ごとにしています。`;

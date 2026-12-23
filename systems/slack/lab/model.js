@@ -8,10 +8,10 @@
 export const designs = [
   { id: 'plain', holds: false },
   { id: 'numbered', holds: false, numbers: true },
-  { id: 'written', holds: false, numbers: true, asksOnReturn: 'copy' },   // as realtime.md 3.1 has it
+  { id: 'written', holds: false, numbers: true, asksOnReturn: 'copy' },   // what the documents said until 2026-12-23
   { id: 'record', holds: false, numbers: true, asksOnReturn: 'record' },
   { id: 'compare', holds: true, numbers: true, asksOnReturn: 'record', compares: 'record' },
-  { id: 'compare-copy', holds: true, numbers: true, asksOnReturn: 'copy', compares: 'copy' }, // one change to 'written'
+  { id: 'compare-copy', holds: true, numbers: true, asksOnReturn: 'copy', compares: 'copy' }, // what they say now (realtime.md 6): one change to 'written'
 ];
 
 // How far `npm run lab` goes: one step deeper than the page, which has to answer at once on a phone.

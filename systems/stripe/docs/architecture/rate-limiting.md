@@ -66,7 +66,7 @@
 - PaymentIntent・Refund・Payout など、状態を持つオブジェクトの変更は、行ロック（`SELECT ... FOR UPDATE`）で直列にする。ロック待ちの上限は `SET LOCAL lock_timeout = '2s'`（初期値。負荷試験で決め直す）。
 - 時間切れは 429、`type: invalid_request_error`、`code: lock_timeout`、`<Brand>-Should-Retry: true`。`<Brand>-Rate-Limited-Reason` は付けない（本家と同じ）。
 - 本家はロック待ちの 429 に要求の ID を付けないが、本システムは追跡のために `Request-Id` を付ける。処理はしていないので、冪等の記録は残さない（[api.md](api.md) の 7.3 節の 1 段目で止まる）。
-- ロックはコネクタの呼び出しの間は持たない。コネクタを呼ぶ前に状態を「処理中」にしてコミットし、結果を反映するときに取り直す（[payments.md](payments.md)）。長い処理で他の要求を 2 秒以上待たせないため。
+- ロックはコネクタの呼び出しの間は持たない。コネクタを呼ぶ前に PaymentIntent を `processing` にしてコミットし、結果を反映するときに取り直す（[payments.md](payments.md) の 3.1 節・4 節）。長い処理で他の要求を 2 秒以上待たせないため。
 
 ### 3.4 応答
 

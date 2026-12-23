@@ -29,7 +29,9 @@
 - 時間の制限は設けない（MVP）。ワークスペース設定での制限は後回しにする。
 - 本文の検証は投稿と同じ（長さ、AST のスキーマ、メンションの権限）。
 - `messages.body` を上書きし、`edited_at` を設定する。
-- メンションは作り直す（`mentions` を削除して再挿入）。**編集で増えたメンションには通知を送らない。** 通知を後から大量に送る手段にさせないため。メンション一覧には反映される。
+- メンションは差分だけを直す。編集で消えた人の `mentions` の行を消し、増えた人の行を足す。残った人の行は変えない。増えた行の `seq` には、編集のイベントの `seq` を入れる（元の投稿が既読の位置より前でも、バッジに出すため。[read-state-and-notifications.md](read-state-and-notifications.md) の 3 節）。
+- **編集で増えたメンションには通知を送らない。** 通知を後から大量に送る手段にさせないため。メンション一覧には反映される。
+- @here / @channel / @everyone（`broadcast_mention`）は投稿の時にだけ決め、編集では変えない。編集で足しても本文に出るだけで、バッジも通知も増えない。
 - リンクが変わったら、プレビューを取り直す（「リンクのプレビュー」）。
 - 競合は後勝ちとする。編集できるのは投稿者 1 人なので、実害は小さい。
 
@@ -59,7 +61,7 @@
   - `seq` と `client_msg_id` の一意性を保つ。再送が新しい投稿にならない。
   - 返信のあるスレッドの親を、「このメッセージは削除されました」として表示し続ける。
 - 履歴 API は、返信のない削除済みメッセージを返さない。返信のある親は tombstone として返す。
-- スレッドの親を削除しても、返信は残る。返信の削除は、親の `reply_count` を減らす。
+- スレッドの親を削除しても、返信は残る。返信の削除は、親の `reply_count` を減らす。最後の返信だったら、`last_reply_seq` と `last_reply_at` を、残りの最大の返信の値に戻す（返信がなくなれば NULL）。
 
 ## スレッド
 
@@ -90,7 +92,7 @@
 | 列 | 更新のタイミング |
 | --- | --- |
 | `reply_count` | 返信の投稿で +1、返信の削除で -1 |
-| `last_reply_at` | 返信の投稿 |
+| `last_reply_at`、`last_reply_seq` | 返信の投稿。最後の返信が削除されたら、残りの最大の返信の値に戻す（`(workspace_id, thread_root_id, seq)` の索引で引く） |
 | `reply_member_ids`（先頭 5 人） | 返信の投稿。一覧のアイコン表示用 |
 
 返信の `message.created` と `message.deleted` のイベントに、親の新しい値を載せる。親の更新のために、別のイベントは作らない。
@@ -289,8 +291,8 @@ outbox に積むイベントの一覧。Relay が Valkey の Pub/Sub（リアル
 | イベント | `seq` | 主な中身 | リアルタイム | 検索 | 通知 | unfurl | ファイル |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `message.created` | 消費する | メッセージ全体（AST、`thread_root_id`、`also_send_to_channel`、`broadcast_mention`、添付）。返信なら親の `reply_count` など | ○ | ○ | ○ | ○ | ○（添付の確定） |
-| `message.edited` | 消費する | `message_id`、`body`、`edited_at`、`content_seq` | ○ | ○ | | ○ | |
-| `message.deleted` | 消費する | `message_id`、`thread_root_id`、親の新しい `reply_count`、`content_seq` | ○ | ○ | ○（未送信の通知の取り消し） | | ○（添付の削除） |
+| `message.edited` | 消費する | `message_id`、`body`、`edited_at`、`content_seq`、`mentions`、`mentions_added` | ○ | ○ | | ○ | |
+| `message.deleted` | 消費する | `message_id`、`thread_root_id`、親の新しい `reply_count`・`last_reply_seq`・`last_reply_at`、`content_seq` | ○ | ○ | ○（未送信の通知の取り消し） | | ○（添付の削除） |
 | `message.unfurls_updated` | 消費する | `message_id`、プレビューの一覧 | ○ | | | | |
 | `reaction.added` / `reaction.removed` | 消費する | `message_id`、`emoji`、`member_id` | ○ | | | | |
 | `pin.added` / `pin.removed` | 消費する | `message_id`、`member_id` | ○ | | | | |
@@ -298,7 +300,7 @@ outbox に積むイベントの一覧。Relay が Valkey の Pub/Sub（リアル
 | `channel.created` | 消費する | `channel_id`、名前、種類、作成者 | ○ | | | | |
 | `channel.renamed` | 消費する | `channel_id`、新しい名前 | ○ | | | | |
 | `channel.archived` | 消費する | `channel_id`、`archived_by` | ○ | | | | |
-| `channel.updated` | 消費する | `channel_id`、変わった属性（トピック、説明など） | ○ | | | | |
+| `channel.updated` | 消費する | `channel_id`、変わった属性（トピック、説明、公開・非公開など） | ○ | | | | |
 | `channel.member_joined` / `channel.member_left` | 消費する | `channel_id`、`member_id` | ○ | | ○（`member_left` だけ。未送信の通知の取り消し） | | |
 | `thread_subscription.updated` | 消費しない | `root_message_id`、`subscribed`、`last_read_seq` | ○（本人の端末だけ） | | | | |
 

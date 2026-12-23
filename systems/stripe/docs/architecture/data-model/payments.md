@@ -38,6 +38,7 @@ erDiagram
         uuid account_id PK, FK
         uuid id PK "ch_"
         uuid payment_intent_id FK
+        smallint attempt_no
         text internal_status
         text connector
         text connector_reference UK
@@ -45,6 +46,9 @@ erDiagram
         bigint amount_captured
         bigint amount_refunded
         timestamptz capture_before
+        timestamptz capture_requested_at
+        bigint amount_to_capture
+        timestamptz void_requested_at
         timestamptz captured_at
     }
     refunds {
@@ -111,7 +115,7 @@ erDiagram
 | 処理 | 方法 |
 | --- | --- |
 | 通知から Charge・Refund を特定する（受信箱の反映） | `SECURITY DEFINER` の関数 `resolve_by_connector_ref(connector, connector_reference)`・`resolve_by_acquirer_txn(connector, acquirer_txn_id)` が `(account_id, 種類, id)` だけを返す。その後 `SET LOCAL app.account_id` して読む |
-| 期限の掃除（オーソリの失効、3DS の放棄、コンビニの期限切れ、結果不明の照会、残高の不足で保留した返金） | `sweeper` ロール（`BYPASSRLS`、対象の表の `account_id`・`id`・状態・期限の列の `SELECT` だけ）が候補を探し、`(account_id, id)` を SQS に積む。処理は `app` ロールで加盟店ごとに行う |
+| 期限の掃除（オーソリの失効、3DS の放棄、コンビニの期限切れ、結果不明の照会、残高の不足で保留した返金）と、途中で止まった試行・キャプチャ・取り消し・返金の拾い直し（[payments.md](../payments.md) の 7.6 節） | `sweeper` ロール（`BYPASSRLS`、対象の表の `account_id`・`id`・状態・期限の列の `SELECT` だけ）が候補を探し、`(account_id, id)` を SQS に積む。処理は `app` ロールで加盟店ごとに行う |
 
 ## 3. テーブル
 
@@ -168,19 +172,23 @@ erDiagram
 | `account_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | `ch_` |
 | `payment_intent_id` | `uuid` | NOT NULL | — | |
+| `attempt_no` | `smallint` | NOT NULL | — | PaymentIntent の中の試行の番号（1 から）。参照番号に入れる |
 | `payment_method_id` | `uuid` | NOT NULL | — | |
 | `amount` | `bigint` | NOT NULL | — | オーソリを求めた額 |
 | `currency` | `text` | NOT NULL | — | |
 | `internal_status` | `text` | NOT NULL | `'pending_send'` | `pending_send`・`sent`・`unknown`・`failed_before_send`・`authorized`・`declined`・`reversed`・`captured`・`partially_refunded`・`refunded`（[payments.md](../payments.md) の 7.2 節） |
 | `status` | `text` | NOT NULL | `'pending'` | API の値：`pending`・`succeeded`・`failed` |
 | `connector` | `text` | NOT NULL | — | 送ったコネクタ |
-| `connector_reference` | `text` | NOT NULL | — | 参照番号。Charge の ID から決める |
+| `connector_reference` | `text` | NOT NULL | — | 参照番号。PaymentIntent の ID と `attempt_no` を入れる（決め方の正本は [ADR-0030](../../decisions/0030-payments-disaster-recovery.md)） |
 | `acquirer_txn_id` | `text` | NULL | — | アクワイアラの取引 ID |
 | `authorization_code` | `text` | NULL | — | 承認番号 |
 | `is_off_session` | `boolean` | NOT NULL | `false` | MIT か |
 | `amount_captured` | `bigint` | NOT NULL | `0` | |
 | `amount_refunded` | `bigint` | NOT NULL | `0` | `failed`・`canceled` を除く返金の合計 |
 | `capture_before` | `timestamptz` | NULL | — | オーソリの有効期限 |
+| `capture_requested_at` | `timestamptz` | NULL | — | キャプチャを始めた時刻。`automatic`・`automatic_async` は承認の反映と同じトランザクション、`manual` は capture の要求で書く |
+| `amount_to_capture` | `bigint` | NULL | — | キャプチャを求めた額。`capture_requested_at` と同じトランザクションで書く。送り直しと結果の反映は、この額で行う（[payments.md](../payments.md) の 5.3 節） |
+| `void_requested_at` | `timestamptz` | NULL | — | オーソリの取り消し（void）を始めた時刻。`requires_capture` の cancel、期限切れ、不正検知の段 3 の拒否で書く |
 | `captured_at` | `timestamptz` | NULL | — | 1 回だけ設定する |
 | `balance_transaction_id` | `uuid` | NULL | — | キャプチャの BT |
 | `three_d_secure` | `jsonb` | NULL | — | 結果、流れ（frictionless / challenge）、ECI、バージョン |
@@ -194,12 +202,12 @@ erDiagram
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 | `redacted_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(account_id, id)`。UK `(connector, connector_reference)` — コネクタの層の冪等と通知の特定。FK `(account_id, payment_intent_id)` → `payment_intents`、`(account_id, payment_method_id)` → `payment_methods`。
+- キー：PK `(account_id, id)`。UK `(connector, connector_reference)` — コネクタの層の冪等と通知の特定。UK `(account_id, payment_intent_id, attempt_no)`。FK `(account_id, payment_intent_id)` → `payment_intents`、`(account_id, payment_method_id)` → `payment_methods`。
 - 部分一意索引（二重オーソリの防止。[data-model.md](../data-model.md) の 5 節）：
   - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('authorized','captured','partially_refunded','refunded')`
   - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('pending_send','sent','unknown')`
-- 索引：`(account_id, payment_intent_id, id DESC)` — PaymentIntent の試行の一覧。`(connector, acquirer_txn_id)` — 通知の特定（`resolve_by_acquirer_txn`）。`(capture_before) WHERE internal_status = 'authorized'` — オーソリの失効（`sweeper`）。`(updated_at) WHERE internal_status = 'unknown'` — 回復のジョブ。
-- CHECK：`amount > 0`、`amount_captured <= amount`、`amount_refunded <= amount_captured`、`internal_status IN (...)`。`captured_at` は `NULL` 以外への上書きをトリガーで拒否する。
+- 索引：`(account_id, payment_intent_id, id DESC)` — PaymentIntent の試行の一覧。`(connector, acquirer_txn_id)` — 通知の特定（`resolve_by_acquirer_txn`）。`(capture_before) WHERE internal_status = 'authorized'` — オーソリの失効（`sweeper`）。`(updated_at) WHERE internal_status = 'unknown'` — 回復のジョブ。`(updated_at) WHERE internal_status IN ('pending_send','sent')` — 途中で止まった試行。`(updated_at) WHERE internal_status = 'authorized' AND (capture_requested_at IS NOT NULL OR void_requested_at IS NOT NULL)` — 終わらないキャプチャと取り消し（どちらも `sweeper`）。
+- CHECK：`amount > 0`、`amount_captured <= amount`、`amount_refunded <= amount_captured`、`amount_to_capture BETWEEN 1 AND amount`、`(capture_requested_at IS NULL) = (amount_to_capture IS NULL)`、`internal_status IN (...)`。`captured_at` は `NULL` 以外への上書きをトリガーで拒否する。
 - 保持：7 年。その後は `billing_details`・`client_ip` を除く。
 - S1 の量：1 日 約 1,000 万行（確定＋再試行）。
 
@@ -221,7 +229,7 @@ erDiagram
 | `reason` | `text` | NULL | — | `duplicate`・`fraudulent`・`requested_by_customer`・`expired_uncaptured_charge` |
 | `failure_reason` | `text` | NULL | — | `declined`・`expired_or_canceled_card`・`insufficient_funds`・`lost_or_stolen_card`・`merchant_request`・`charge_for_pending_refund_disputed`・`unknown` |
 | `connector` | `text` | NULL | — | 送った先（カードはオーソリのコネクタ、口座は返金用の銀行） |
-| `connector_reference` | `text` | NULL | — | 返金の参照番号 |
+| `connector_reference` | `text` | NULL | — | 返金の参照番号。返金の ID から決め、行を作るときに書く。コネクタへ送らない返金（`customer_cash_balance`）は `NULL` |
 | `balance_transaction_id` | `uuid` | NULL | — | 作成の BT（仕訳を書いた後） |
 | `failure_balance_transaction_id` | `uuid` | NULL | — | 失敗の BT |
 | `balance_hold_until` | `timestamptz` | NULL | — | 残高の不足で保留する期限（既定 30 日） |
@@ -232,7 +240,7 @@ erDiagram
 | `redacted_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(account_id, id)`。UK `(connector, connector_reference)`（両方が NOT NULL のとき）。FK `(account_id, charge_id)` → `charges`、`(account_id, payment_intent_id)` → `payment_intents`。
-- 索引：`(account_id, id DESC)` — 一覧。`(account_id, charge_id)` — 返金の合計。`(account_id, created_at) WHERE internal_status = 'awaiting_balance'` — 残高が増えた後に古い順に確かめ直す。`(updated_at) WHERE status = 'requires_action'` — 45 日の失効（`sweeper`）。
+- 索引：`(account_id, id DESC)` — 一覧。`(account_id, charge_id)` — 返金の合計。`(account_id, created_at) WHERE internal_status = 'awaiting_balance'` — 残高が増えた後に古い順に確かめ直す。`(updated_at) WHERE status = 'requires_action'` — 45 日の失効（`sweeper`）。`(updated_at) WHERE internal_status IN ('queued','sent','unknown')` — 途中で止まった返金と、結果不明の照会（`sweeper`）。
 - CHECK：`amount > 0`、`status IN (...)`、`destination_type IN (...)`。
 - 返金の合計がキャプチャ済みの額を超えないことは、`charges` の行を `FOR UPDATE` で取ってから `charges.amount_refunded` を加算して守る。
 - 保持：7 年。S1 の量：1 日 約 45 万行。

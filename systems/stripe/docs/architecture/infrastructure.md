@@ -50,7 +50,7 @@ Slack と同じく、3 AZ にまたがる VPC を 1 つ持つ。
 | サブネット | 置くもの | インターネットへの経路 |
 | --- | --- | --- |
 | public | ALB、NAT ゲートウェイ | Internet Gateway |
-| private | api、dashboard、checkout、relay、workers、webhook-router・webhook-sender・webhook-scheduler、connectors（カード以外） | NAT 経由、Network Firewall の許可リストだけ |
+| private | api、dashboard、checkout、relay、sweeper、workers、webhook-router・webhook-sender・webhook-scheduler、connectors（カード以外） | NAT 経由、Network Firewall の許可リストだけ |
 | isolated | Aurora（live・test） | なし |
 
 - 入口は CloudFront → ALB だけ（ALB は CloudFront のマネージドプレフィックスリストだけを許可）。CloudFront に AWS WAF を付ける。
@@ -114,12 +114,13 @@ Slack と同じく、3 AZ にまたがる VPC を 1 つ持つ。
 | dashboard | ダッシュボードのバックエンド | CPU 50% | 3 |
 | checkout | Checkout のページとバックエンド | CPU 50% | 3 |
 | relay | outbox → SQS | outbox の最古の行の経過時間 | 2（アクティブ 1、待機 1） |
+| sweeper | 期限を過ぎた行と、途中で止まった行を 1 分ごとに探し、SQS に積む（[payments.md](payments.md) の 7.6 節。DB のロールは [data-model.md](data-model.md) の 3.2 節） | 増やさない | 2（アクティブ 1、待機 1） |
 | workers | Event の生成、コネクタの結果・通知の反映、結果不明の照会、精算・照合、Payout のバッチ | SQS の最古のメッセージの経過時間。キューごとにサービスを分ける | キューごとに 1〜4 |
 | webhook-router・webhook-sender・webhook-scheduler | Webhook の振り分け、署名、再送の予定（[events-and-webhooks.md](events-and-webhooks.md)） | SQS の最古のメッセージの経過時間、同時送信数 | 各 2〜3 |
 | webhook-egress（Lambda、egress VPC） | 署名済みの要求を加盟店の URL へ送る | 予約済みの同時実行数（初期値 500） | — |
 | connectors | カードを扱わないコネクタ（コンビニ、銀行振込） | CPU 50% | 2 |
 
-- **api の中で、コネクタの応答を待つ間に DB のトランザクションを開いたままにしない。** 試行を記録してコミット → コネクタを呼ぶ → 結果を別のトランザクションで反映、の 3 段にする（[payments.md](payments.md)、[ADR-0011](../decisions/0011-connector-abstraction-and-unknown-outcome.md)）。こうしないと、コネクタの遅延がそのまま DB の接続の枯渇になる（[capacity.md](capacity.md) の 2.3 節）。
+- **api の中で、コネクタの応答を待つ間に DB のトランザクションを開いたままにしない。** 試行を記録してコミット → `processing` にしてコミット → コネクタを呼ぶ → 結果を別のトランザクションで反映、と分ける（[payments.md](payments.md)、[ADR-0011](../decisions/0011-connector-abstraction-and-unknown-outcome.md)）。こうしないと、コネクタの遅延がそのまま DB の接続の枯渇になる（[capacity.md](capacity.md) の 2.3 節）。
 - api は Node.js の非同期 I/O でコネクタを待つ。スケールの指標に「同時リクエスト数」を使うのは、コネクタが遅くなると CPU が低いまま同時接続だけが増えるため。
 
 ### 3.2 CDE（cde-live・cde-test）
@@ -144,7 +145,7 @@ S1（決済の確定 500 件/秒、加盟店 1 万）の本番。根拠は [capa
 
 | リソース | 構成 | 根拠 |
 | --- | --- | --- |
-| Aurora（live） | writer `db.r8g.4xlarge` × 1、reader 同型 × 1（別の AZ）。I/O-Optimized。Global Database の二次（大阪）に reader 同型 × 1 | 確定 1 件あたり約 15 行の書き込みで、全体のピーク約 1.4 万行/秒。writer の CPU 50% 以下を目標 |
+| Aurora（live） | writer `db.r8g.4xlarge` × 1、reader 同型 × 1（別の AZ）。I/O-Optimized。Global Database の二次（大阪）に reader 同型 × 1 | 確定 1 件あたり約 17 行の書き込みで、全体のピーク約 1.5 万行/秒。writer の CPU 50% 以下を目標 |
 | Aurora（test） | writer `db.r8g.large` × 1、reader 同型 × 1。大阪は headless | テスト環境は SLO が低い（5.3 節） |
 | Aurora（Vault、cde-live） | writer `db.r8g.xlarge` × 1、reader 同型 × 1。大阪に reader 同型 × 1 | トークン化は確定と同程度の件数だが、1 件の行が少ない |
 | Aurora（Vault、cde-test） | writer `db.r8g.large` × 1、reader × 1。大阪は headless | |
@@ -152,7 +153,7 @@ S1（決済の確定 500 件/秒、加盟店 1 万）の本番。根拠は [capa
 | RDS Proxy | 使わない | `SET LOCAL` によるテナントのコンテキストで接続が固定される（Slack の capacity.md の 2.2 節と同じ） |
 | api | 2 vCPU / 4 GB × 12 タスク（平常）、最大 40 | [capacity.md](capacity.md) の 2.1 節 |
 | dashboard、checkout | 1 vCPU / 2 GB × 各 3 | |
-| relay | 0.5 vCPU / 1 GB × 2 | |
+| relay、sweeper | 0.5 vCPU / 1 GB × 各 2 | |
 | workers | 0.5〜1 vCPU × 計 12（最大 30） | キューごとの台数は [capacity.md](capacity.md) の 2.6 節 |
 | webhook-router・sender・scheduler | 1 vCPU / 2 GB × 各 2〜3（sender は最大 12） | |
 | webhook-egress（Lambda） | 予約済みの同時実行数 500 | [events-and-webhooks.md](events-and-webhooks.md) |
@@ -217,7 +218,7 @@ S1 から、大阪に**ウォームスタンバイ**を持つ（[ADR-0030](../de
 
 NFR-003（成功を返した決済を失わない）を守るため、次の仕組みを組み合わせる（[ADR-0030](../decisions/0030-payments-disaster-recovery.md)）。
 
-1. **コネクタの参照番号から、元の ID を復元できるようにする。** アクワイアラへ送る参照番号に、PaymentIntent の ID と試行の番号を入れる（[ADR-0004](../decisions/0004-idempotency.md) のコネクタの冪等キー）。ID は乱数を含む形式にし、連番にしない。回復のときに同じ ID で作り直せ、別の決済と衝突しない。
+1. **コネクタの参照番号から、元の ID を復元できるようにする。** アクワイアラへ送る参照番号に、PaymentIntent の ID と試行の番号を入れる（[ADR-0004](../decisions/0004-idempotency.md) のコネクタの冪等キー）。返金では、返金の ID を入れる。ID は乱数を含む形式にし、連番にしない。回復のときに同じ ID で作り直せ、別の決済と衝突しない。
 2. **加盟店の冪等キーを、コネクタの参照番号にも効かせる。** `Idempotency-Key` 付きの作成と確定では、参照番号の一部をキーから決める（アカウント × 環境 × キーのハッシュ）。大阪が冪等キーの記録を失って同じ要求を新しい決済として処理しても、アクワイアラが重複として拒否するか、元の結果を返す。重複の扱いが接続先で違うので、接続先ごとに確かめる（**未検証**。最初の接続先が決まったら、E3 で確かめる）。
 3. **失った範囲を照会で埋める。** 切り替えの直後に、失った範囲（複製の遅延の記録から求め、前後に 5 分の余裕を足す）について、次の順で照会する。
    - アクワイアラの取引の照会 API（参照番号、または時間の範囲）
@@ -226,7 +227,7 @@ NFR-003（成功を返した決済を失わない）を守るため、次の仕�
    - 翌日の精算ファイル（最後の砦。T+1）
 4. **照会の結果で、状態と仕訳を作り直す。** アクワイアラで成功していて大阪にない決済は、元の ID で PaymentIntent を作り直し、仕訳を追記し、Event を発行する（同じ ID の Event は、加盟店の側で重複として捨てられるよう、Event の ID も元の値を使う）。オーソリだけで加盟店が知らない（作成の応答が返っていない）ものは、取り消す（void）。
 5. **照合が終わるまで、入金（Payout）を止める。** 失った範囲に入る加盟店の Payout の計算を保留し、照合の結果が 0 件の不一致になってから再開する（[payouts-and-reconciliation.md](payouts-and-reconciliation.md)）。
-6. 大阪で処理中の、結果不明の試行は、通常の結果不明の処理（[payments.md](payments.md)）と同じ照会のキューに入れる。
+6. 大阪で処理中の、結果不明の試行は、通常の結果不明の処理（[payments.md](payments.md)）と同じ照会のキューに入れる。カードの `pending_send` の試行も、`sent` のコミットを失っただけかもしれないので、`unknown` にして同じキューに入れる（コンビニ・銀行振込の試行は変えない）。それまで `sweeper` を動かさない（同じ文書の 7.6 節）。大阪では、平常は `sweeper` を止めておき、切り替えのたびに動かす。
 
 S1 の NFR-008 の RPO（1 分）は、この照会で「失った範囲を回復できる」ことを含めた目標である。回復にかかる時間は RTO に含めない（切り替えの後、照会は並行して進める）が、Payout の保留は照合の完了まで続く。
 

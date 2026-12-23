@@ -45,6 +45,8 @@
 - `status` は `open` / `complete` / `expired`、`payment_status` は `paid` / `unpaid` / `no_payment_required`（本家と同じ）。
 - コンビニ払い・銀行振込は、顧客が手順を受け取った時点で `status: complete`、`payment_status: unpaid` になり、入金で `checkout.session.async_payment_succeeded`、期限切れで `checkout.session.async_payment_failed` を出す。
 - Session の PaymentIntent は、加盟店が直接確定・取り消しできない。取り消すときは Session を期限切れにする（本家と同じ）。
+- **Session を期限切れにするのは、その PaymentIntent（`setup` では SetupIntent）を取り消せたときだけにする。** 2 つは同じトランザクションで変える。`processing` の間は取り消せない（[payments.md](payments.md) の 3.1 節）ので、API は 400 で断り、期限のジョブは次の回に見直す。先に Session だけを期限切れにすると、その後に承認が届き、加盟店には期限切れ、顧客には請求、と食い違う。結果が承認なら Session は `complete` になり、拒否なら次の回で期限切れになる。
+- 期限を過ぎた Session は、まだ `open` でも、新しい確定を受け付けない。
 - 決済手段は、ダッシュボードの設定で有効にしたもの（カード、コンビニ払い、銀行振込）から、通貨・金額・顧客の有無で絞って出す。銀行振込は Session に `customer` が要る（本家と同じ。[銀行振込](https://docs.stripe.com/payments/bank-transfers)）。
 
 ### 3.2 全体の流れ（ホスト型、カード）
@@ -230,7 +232,7 @@ success_url へ戻す ／ 加盟店のサーバーには checkout.session.comple
 
 | テーブル | 主な列 | 備考 |
 | --- | --- | --- |
-| `checkout_sessions` | `account_id`、`id`、`mode`、`ui_mode`、`status`、`payment_status`、`payment_intent_id`、`setup_intent_id`、`customer_id`、`line_items`、`amount_total`、`currency`、`locale`、`success_url`、`cancel_url`、`return_url`、`expires_at`、`client_secret_hash` | RLS。期限切れはジョブで `expired` にし、`checkout.session.expired` を出す |
+| `checkout_sessions` | `account_id`、`id`、`mode`、`ui_mode`、`status`、`payment_status`、`payment_intent_id`、`setup_intent_id`、`customer_id`、`line_items`、`amount_total`、`currency`、`locale`、`success_url`、`cancel_url`、`return_url`、`expires_at`、`client_secret_hash` | RLS。期限切れはジョブで `expired` にし（PaymentIntent を取り消せたときだけ。3.1 節）、`checkout.session.expired` を出す |
 | `checkout_branding` | `account_id`、`logo_file_id`、`icon_file_id`、`brand_color`、`accent_color`、`font`、`shape` | 環境ごと |
 | `konbini_vouchers` | `account_id`、`payment_intent_id`、`voucher_token_hash`、`confirmation_number`、`store_codes`、`expires_at`、`status` | 払込票のページの ID と、店舗ごとの支払い番号（この表に置く） |
 

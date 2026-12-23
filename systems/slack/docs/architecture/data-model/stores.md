@@ -87,8 +87,8 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 | `type` | `payload` |
 | --- | --- |
 | `message.created` | `message`（`id`、`member_id`、`body`、`body_format`、`ui_blocks`、`thread_root_id`、`also_send_to_channel`、`broadcast_mention`、`mentions`（`member_id` の配列）、`files`、`created_at`、`content_seq`）。返信なら `thread`（`root_id`、`reply_count`、`reply_member_ids`、`last_reply_at`、`last_reply_seq`）。16 KB を超えたら `truncated: true` で本文を省く |
-| `message.edited` | `message_id`、`body`、`edited_at`、`content_seq`、`mentions` |
-| `message.deleted` | `message_id`、`thread_root_id`、`thread`（親の新しい値）、`content_seq` |
+| `message.edited` | `message_id`、`body`、`edited_at`、`content_seq`、`mentions`、`mentions_added`（この編集で増えた人） |
+| `message.deleted` | `message_id`、`thread_root_id`、`thread`（親の新しい `reply_count`、`last_reply_at`、`last_reply_seq`）、`content_seq` |
 | `message.unfurls_updated` | `message_id`、`unfurls`（`url`、`title`、`description`、`site_name`、画像の有無、`hidden`） |
 | `reaction.added` / `reaction.removed` | `message_id`、`emoji`、`member_id` |
 | `pin.added` / `pin.removed` | `message_id`、`member_id` |
@@ -96,7 +96,7 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 | `channel.created` | `channel_id`、`name`、`kind`、`is_private`、`created_by_member_id` |
 | `channel.renamed` | `channel_id`、`name` |
 | `channel.archived` | `channel_id`、`archived_by_member_id` |
-| `channel.updated` | `channel_id`、変わった属性（`topic`、`description`、ブックマーク） |
+| `channel.updated` | `channel_id`、変わった属性（`topic`、`description`、`is_private`、ブックマーク） |
 | `channel.member_joined` / `channel.member_left` | `channel_id`、`member_id` |
 
 ### 4.3 メンバーのストリーム（`seq` を消費しない）
@@ -123,7 +123,7 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 | `typing` | `channel_id`、`thread_root_id`、`member_id` | Gateway → `ws:<w>:ch:<c>` |
 | `presence.changed` | `[{member_id, state}]` | Gateway → `ws:<w>:pr` |
 | `channel.head` | `channel_id`、`seq`、`has_mention_for_you` | 大規模チャンネル（S2） |
-| `reaction.summary` | `message_id`、絵文字ごとの件数 | 大規模チャンネル（S2） |
+| `reaction.summary` | `channel_id`、`from_seq`、`seq`、`messages`（`message_id` と、絵文字ごとの増えた数・減った数） | 大規模チャンネル（S2） |
 
 ### 4.5 アプリへのイベント
 
@@ -196,10 +196,10 @@ Relay から Worker へのメッセージは「きっかけ」で、Worker は�
 
 | ストア | キー | 中身 | 追い出し |
 | --- | --- | --- | --- |
-| `messages` | `[workspace_id, channel_id, seq]` | 最近開いたチャンネルの最新側のメッセージ | LRU（全体 50 MB） |
+| `messages` | `[workspace_id, channel_id, seq]` | 最近開いたチャンネルの最新側のメッセージ（行ごとの `as_of_seq` を含む） | LRU（全体 50 MB） |
 | `channel_state` | `[workspace_id, channel_id]` | `applied_seq`、窓の範囲、最後に開いた時刻 | LRU |
 | `outbox` | `client_msg_id` | 未送信のメッセージ | しない |
 | `drafts` | `[workspace_id, channel_id, thread_root_id]` | 下書き | しない |
-| `meta` | 固定 | スキーマのバージョン、キャッシュの総量 | — |
+| `meta` | 固定 | スキーマのバージョン、キャッシュの総量、ワークスペースごとの `seq_epoch` | — |
 
-- データベースはアカウントごとに分ける（`slack:<account_id>`）。ログアウトで消す。ワークスペースから外されたら、そのワークスペースの行を消す。
+- データベースはアカウントごとに分ける（`slack:<account_id>`）。ログアウトで消す。ワークスペースから外されたら、そのワークスペースの行を消す。`seq_epoch` が変わったら、`messages` と `channel_state` のそのワークスペースの行を消す。

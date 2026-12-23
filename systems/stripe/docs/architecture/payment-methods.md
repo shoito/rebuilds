@@ -79,7 +79,7 @@ Payments（本体）
 | `capture` | 参照番号、取引 ID、金額 | 結果 |
 | `void` | 参照番号、取引 ID、金額（一部の取り消し） | 結果 |
 | `refund` | 返金の参照番号、取引 ID、金額 | 結果（受理・拒否・結果不明） |
-| `inquire` | 参照番号 | 見つかった（その状態）・見つからない・照会できない |
+| `inquire` | 参照番号 | 見つかった（承認・拒否・取り消し済みなどの状態）・見つからない・照会できない |
 | `verify` | 参照番号、PaymentMethod | 口座確認の結果（SetupIntent 用） |
 | `authenticate_start` / `authenticate_result` | 参照番号、PaymentMethod、ブラウザーの情報 | frictionless / チャレンジの情報 / 失敗、ECI、認証の値 |
 | `parse_notification` | 通知の生データ | 正規化した通知（オーソリ・返金・Dispute・入金・EFW） |
@@ -215,7 +215,9 @@ Payments（本体）
 3. 収納代行に支払い番号の発行を要求する（`issue_voucher`）。要求には `product_description`（22 文字以内、Shift_JIS）と、`confirmation_number`（10〜11 桁、0 だけは不可。指定がなければ生成する）を付ける。
 4. PaymentIntent を `requires_action` にし、`next_action.konbini_display_details` に、店舗ごとの `payment_code`・`confirmation_number`、`expires_at`、`hosted_voucher_url`（支払い方法の案内ページ）を入れる。
 5. 顧客が店頭で払うと、収納代行から入金の通知（速報）が届く。受信箱（[ADR-0014](../decisions/0014-connector-inbox.md)）を経て、PaymentIntent を `succeeded` にし、非同期の入金の仕訳を書く（[payments.md](payments.md) の 9 節）。
-6. 期限を過ぎても入金がなければ、猶予（`konbini.expiry_grace`、既定 1 時間）の後に `requires_payment_method` に戻し、`payment_intent.payment_failed` を出す。期限前に発行された払込票はレジで期限後も払えることがあるため、猶予を置く（本家も同じ理由で猶予を置き、失効の通知を期限の約 1 時間後に出す）。
+6. 期限を過ぎても入金がなければ、猶予（`konbini.expiry_grace`）の後に `requires_payment_method` に戻し、`payment_intent.payment_failed` を出す。猶予には理由が 2 つある。期限前に発行された払込票は、レジで期限後も払えることがある。期限の間際に払った入金の速報も、遅れて届く。
+   - 長さは収納代行ごとに決める。その代行の速報の最大の遅れに、期限後のレジでの支払いの分として 1 時間を足す。値は、収納代行を選ぶときに仕様で確かめて決める（[intent.md](../intent.md) の「接続先の選定」）。短いと、払った顧客の注文が失敗になり、入金は返金に回る。
+   - 本家は、期限後の支払いを理由に猶予を置き、失効の通知を期限の約 1 時間後に出す。それより長くなりうることを、加盟店向けの文書に書く。
 
 - 速報と確報：収納代行は一般に「速報」と、後日の「確報」を送る。速報の時期は代行ごとに違い、支払いの直後とは限らない（例：入金の 90〜150 分後、または収納日の翌営業日。確報は翌営業日から 3〜10 営業日。[地銀ネットワークサービス](https://www.chigin-cns.co.jp/services/conveni_web/summary.php)、[電算システム](https://www.dsk-ec.jp/products/convenience/)、2026-09-27 に確認）。速報で `succeeded` にし、確報と精算ファイルで照合する。
 - 店頭での取り消しは、確報が来ないことではなく「速報取消データ」という別のデータで届く（同上）。受け取ったら受信箱（ADR-0014）で扱い、`succeeded` の後なので自動では戻さず、照合の不一致として手作業で扱う（加盟店への通知を含む）。最初の収納代行の仕様書で、データの形と時期を確かめる。

@@ -107,6 +107,7 @@ staging は同じ構成を最小の台数（Aurora は writer のみ、各サー
 
 - **S1 でも Aurora Global Database を使う。** バックアップの復元だけでは、コピーの頻度（1 時間ごとが下限）のため RPO 15 分を守れない。Aurora PostgreSQL は、Global Database 以外にリージョンをまたぐリードレプリカを持てない。
 - Global Database のリージョン間の複製の遅延は、通常 1 秒未満である。計画外のフェイルオーバーでは、その時点の遅延ぶんだけデータを失う。計画的な切り替え（switchover）なら RPO 0。
+- 計画外のフェイルオーバーでは、失った分だけチャンネルの `seq` も戻る。先の番号まで持つ端末は、同じ番号で新しく作られた投稿を「適用済み」とみなしてしまうので、書き込みを開ける前に DB の世代（`seq_epochs`）を足し、端末に手元の写しを捨てさせる（[realtime.md](realtime.md) の 6 節）。
 - headless の二次クラスタは、インスタンスの料金がかからず、ストレージの料金だけになる。作成は CLI・API から行う（コンソールでは作れない）。切り替えの前に、二次クラスタへインスタンスを足す必要がある（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-attach.console.headless.html)）。
 - 大阪（ap-northeast-3）と東京は、Aurora PostgreSQL 18.3 以降の Global Database に対応している（2026-09 に確認。[対応リージョンとバージョン](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.Aurora_Fea_Regions_DB-eng.Feature.GlobalDatabase.html)）。headless 構成にリージョンの制限は書かれていない。
 - 大阪に常に置くもの：Aurora の二次クラスタ、ECR のイメージ（レプリケーション）、S3 のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、VPC とサブネット（空のまま）。ECS・ALB・Valkey・SQS は、切り替え時に Terraform で作る（状態ファイルは大阪のバケットにある。ADR-0020）。
@@ -235,12 +236,12 @@ S3（同時接続 100 万）では、スタック一式を「セル」として�
 
 ### 10.4 ワークスペースをセル間で移す
 
-すべてのテナントデータが `workspace_id` を持つので（[ADR-0009](../decisions/0009-pooled-tenancy-with-rls.md)）、ワークスペース単位で切り出せる。`seq` と ID はそのまま移すので、クライアントの状態は移動後も使える。
+すべてのテナントデータが `workspace_id` を持つので（[ADR-0009](../decisions/0009-pooled-tenancy-with-rls.md)）、ワークスペース単位で切り出せる。`seq` と ID はそのまま移す。DB の世代（`seq_epoch`）は移動先のものになるので、クライアントは手元の写しを捨てて取り直す（[realtime.md](realtime.md) の 6 節）。
 
 1. 移動先のセルに、そのワークスペースの行をまとめてコピーする（`workspace_id` で絞ったスナップショット）。
 2. 変更を追いかけて反映する（PostgreSQL の論理レプリケーションの行フィルタを使う想定）。行フィルタは PostgreSQL 15 から使え、初期コピーにも効く。ただし UPDATE と DELETE を流すなら、フィルタの列（`workspace_id`）がレプリカ識別子に含まれている必要がある（[PostgreSQL の文書](https://www.postgresql.org/docs/18/logical-replication-row-filter.html)）。テナントのテーブルは主キーに `workspace_id` を含む複合キーなので（[ADR-0009](../decisions/0009-pooled-tenancy-with-rls.md)）、主キーをレプリカ識別子にすれば満たせる。セル間の実際の手順は **未検証**（公式の手順はない）。S3 に入る前に staging で試す。
 3. 書き込みを短時間止める（ワークスペースを読み取り専用にする。目標は 1 分以内）。outbox を移動元で出し切り、両方のセルで件数と各チャンネルの `last_seq` を突合する。
-4. 対応表を切り替える。移動元の Gateway はそのワークスペースの接続を切り、クライアントは新しいセルへ再接続して差分取得で追いつく。
+4. 対応表を切り替える。移動元の Gateway はそのワークスペースの接続を切り、クライアントは新しいセルへ再接続し、最新ページを取り直す。
 5. 検索インデックスは移動先で作り直す。ファイルは S3 のキーが `ws/{workspace_id}/` で始まるので、プレフィックス単位でコピーする。
 6. 一定期間後に、移動元のデータを消す。
 

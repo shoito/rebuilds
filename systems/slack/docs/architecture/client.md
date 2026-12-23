@@ -74,7 +74,7 @@ packages/ui/          # デザインシステム（7 節）
 ┌────────── Tab (React) ──────────┐      ┌────── SharedWorker (1 per browser) ──────┐
 │ TanStack Query                  │      │ Sync engine                              │
 │  - channels, members, settings  │      │  - WebSocket (1 per open workspace)      │
-│ Timeline store (per channel)    │◀────▶│  - per-channel seq, gap detection        │
+│ Timeline store (per channel)    │◀────▶│  - per-channel seq, gaps, 60 s compare   │
 │  - messages keyed by seq        │ Port │  - catch-up via api-client               │
 │ Composer / drafts               │      │  - send queue (IndexedDB outbox)         │
 └──────────────┬──────────────────┘      │  - writes read cache to IndexedDB        │
@@ -111,25 +111,33 @@ packages/ui/          # デザインシステム（7 節）
 | `messages` | `seq` → メッセージ。メモリに持つのは連続した 1 つの窓（最大 1,000 件） |
 | `window` | 窓の最小・最大の `seq`、前後にまだあるか |
 | `applied_seq` | イベントを適用し終えた最大の `seq` |
+| `as_of_seq` | メッセージごとと、開いているスレッドの一覧ごと。その行や一覧が、どの `seq` の時点のものか。API で読んだものは応答の `last_seq`、イベントで足した行はそのイベントの `seq` |
 | `pending` | 送信中・送信失敗のメッセージ（`client_msg_id` → 本文） |
 | `sync` | 同期の状態（3.5 節） |
 
 - イベントは `seq` 順に 1 件ずつ適用する。`seq` が `applied_seq` 以下のイベントは捨てる（重複の除去）。
 - 編集・削除・リアクションもチャンネルの `seq` を消費する（[data-model.md](data-model.md)）。対象のメッセージが窓の外なら、`applied_seq` だけを進める。
+- **API で読んだ行は、番号を見てから窓に足す。** 古いページを読み込んでいる間に、そのページの投稿が編集・削除されることがある。届いた順に足すと、消された本文が画面に戻る。次の 4 つを守る。
+  1. 要求に `min_seq=applied_seq` を付ける。適用し終えたイベントより古い行を受け取らないためである。
+  2. 要求してから応答が来るまでに適用したイベントを覚えておく。
+  3. 応答の行と一覧に、`as_of_seq` として応答の `last_seq` を付ける。覚えておいたイベントのうち、`last_seq` より大きいものを、足した行に当てる。その一覧に入る新しい投稿・返信なら、行として足す。スレッドを開いている途中に届いた返信が、抜けないようにするためである。
+  4. その後も、`as_of_seq` 以下のイベントは、その行に当てない。行に既に入っているので、リアクションを二重に数えてしまう。一覧の `as_of_seq` 以下の返信も足さない。もう消された返信が、一瞬戻ってしまう。
+- 履歴、`around_seq`、スレッドの返信のどれで読んだ行も同じに扱う。最新ページを取り直したときは、`applied_seq` を応答の `last_seq` にする。
+- **最新ページを取り直したら、開いているスレッドも取り直す**（`min_seq=applied_seq`）。最新ページに、スレッドの返信は入らない。取り直さないと、飛ばした範囲で増えた返信も、消された返信も、ペインに反映されない。
 - メモリに持つチャンネルは最大 10 件（LRU）。追い出したチャンネルは、次に開いたときに IndexedDB から戻す。
 
 ### 3.4 複数タブ：SharedWorker に接続を 1 本だけ持たせる
 
 同じブラウザで複数のタブを開いても、WebSocket はワークスペースごとに 1 本にする。同期エンジンを SharedWorker で動かし、タブは `MessagePort` でつながる（ADR-0024）。
 
-- SharedWorker は、WebSocket・チャンネルごとの `applied_seq`・欠損の検知・差分取得・送信キュー・IndexedDB への書き込みを持つ。
+- SharedWorker は、WebSocket・チャンネルごとの `applied_seq`・欠損の検知・60 秒ごとの照合・差分取得・送信キュー・IndexedDB への書き込みを持つ。
 - タブへは、`seq` の連続が保証されたイベントだけを渡す。タブは欠損を気にせず、順に適用すればよい。
-- あるタブがチャンネルを開いたときは、先に IndexedDB または API から窓を読み、SharedWorker の現在の `applied_seq` までの差を受け取って追いつく。読み込み中に届いたイベントはタブ側でためておき、読み込み後に `seq` で重複を除いて適用する。
+- あるタブがチャンネルを開いたときは、先に IndexedDB または API から窓を読み、SharedWorker の現在の `applied_seq` までの差を受け取って追いつく。読み込み中に届いたイベントはタブ側でためておき、読み込み後に 3.3 節の規則で合わせる。
 - 既読の更新（[read-state-and-notifications.md](read-state-and-notifications.md)）・下書きの変更・ログアウトも SharedWorker を経由して全タブに伝える。
 
 SharedWorker が使えないとき（古い Chrome for Android、Android の WebView など）は、同じ同期エンジンをタブの中で動かす（タブ単体モード）。
 
-- 各タブがそれぞれ WebSocket を持つ。接続数は増えるが、正しさは変わらない。
+- 各タブがそれぞれ WebSocket を持ち、照合も各タブが行う。接続数と要求は増えるが、正しさは変わらない。
 - 送信キューは、Web Locks（`navigator.locks`）でロックを取ったタブだけが処理する。
 - タブ間の通知は `BroadcastChannel` で行う。
 
@@ -157,15 +165,17 @@ SharedWorker が使えないとき（古い Chrome for Android、Android の Web
 
 | 現在 | きっかけ | 動作 | 次 |
 | --- | --- | --- | --- |
-| `stale` | WebSocket が接続済みで、チャンネルを開いた | `GET .../events?after_seq=applied_seq` | `catching_up` |
-| `catching_up` | 差分を最後まで取得した | ためたイベントのうち `applied_seq` より大きいものを適用 | `live` |
-| `catching_up` | 差分が 1,000 件を超える | 窓を捨て、最新ページ（`GET .../messages`）を取り直し、`applied_seq` を最新にする | `live` |
+| `stale` | WebSocket が接続済みで、チャンネルを開いた | `GET .../events?after_seq=applied_seq&min_seq=<知っている last_seq>` | `catching_up` |
+| `catching_up` | 差分を最後まで取得した | ためたイベントのうち `applied_seq` より大きいものを、`seq` の順に、途切れるところまで適用する。途切れたら、そこからもう一度差分を取る | `live`（途切れたら `catching_up`） |
+| `catching_up` | 差分の応答が `reset`（1,000 件超、番号が続かない、番号が戻った） | 窓と、そのチャンネルのキャッシュを捨て、最新ページ（`GET .../messages`）を取り直し、`applied_seq` を応答の `last_seq` にする。開いているスレッドも取り直す（3.3 節）。ためたイベントは、上の行と同じに扱う | `live`（途切れたら `catching_up`） |
 | `catching_up` | 取得に失敗した | 指数バックオフ（1 秒から最大 30 秒、ゆらぎ付き）で再試行 | `catching_up` |
 | `live` | `seq` が `applied_seq + 1` より大きいイベント | そのイベントをためる | `catching_up` |
 | `live` | `seq` が `applied_seq` 以下のイベント | 捨てる | `live` |
+| `live` | 照合で、サーバーの `last_seq` が `applied_seq` より大きく、5 秒待っても届かない | `GET .../events?after_seq=applied_seq&min_seq=<要約の last_seq>` | `catching_up` |
 | `live` / `catching_up` | WebSocket が切れた | 再接続を始める | `stale` |
 | `stale` | 再接続した | 開いているチャンネルは差分取得。開いていないチャンネルは `last_seq` だけを更新し、次に開いたときに差分取得 | `catching_up` / `stale` |
-| いずれか | チャンネルから外された（イベントまたは 404） | メモリと IndexedDB からチャンネルを消し、「見つかりません」を出す | — |
+| いずれか | `ready` か要約の `seq_epoch` が手元と違う | そのワークスペースの窓と、IndexedDB の `messages`・`channel_state` をすべて捨てる。`outbox` と `drafts` は残す | `stale`（開いているチャンネルの最新ページと、開いているスレッドを取り直す） |
+| いずれか | チャンネルから外された（イベント、再検証の知らせ、または 404） | メモリと IndexedDB からチャンネルを消し、「見つかりません」を出す | — |
 
 次の図は、上の遷移の表を要約したものである。動作の詳細は表を正とする。
 
@@ -178,19 +188,20 @@ stateDiagram-v2
     [*] --> stale
     stale --> cu : 接続済みでチャンネルを開いた<br/>再接続した（開いているチャンネル）
     stale --> stale : 再接続した（開いていないチャンネル）
-    cu --> live : 差分を最後まで取得した<br/>差分が 1,000 件を超え、最新ページを取り直した
-    cu --> cu : 取得に失敗した（指数バックオフで再試行）
-    live --> cu : seq が applied_seq＋1 より大きいイベント
+    cu --> live : 差分を最後まで取得した<br/>reset が返り、最新ページを取り直した
+    cu --> cu : 取得に失敗した（指数バックオフで再試行）<br/>ためたイベントの途中に、もう 1 つ飛びがあった
+    live --> cu : seq が applied_seq＋1 より大きいイベント<br/>照合で足りないと分かった
     live --> live : seq が applied_seq 以下のイベント（捨てる）
-    live --> stale : WebSocket が切れた
-    cu --> stale : WebSocket が切れた
+    live --> stale : WebSocket が切れた<br/>seq_epoch が変わった
+    cu --> stale : WebSocket が切れた<br/>seq_epoch が変わった
     stale --> [*] : チャンネルから外された
     cu --> [*] : チャンネルから外された
     live --> [*] : チャンネルから外された
 ```
 
 - 再接続のときに全チャンネルを一斉に差分取得しない。差分取得は開いているチャンネル（全タブの合計）に限り、ほかは未読の印に必要な `last_seq` だけを受け取る。これで再接続の集中（thundering herd）を抑える。
-- 差分の件数の上限 1,000 は [realtime.md](realtime.md) の値に合わせる。上限の判定方法（件数か、API が返す印か）は realtime.md に従う。
+- 差分を諦めるかは、API が返す `reset` だけで決める。クライアントは件数を数えない（条件は [realtime.md](realtime.md) の 6 節）。
+- **つながっているだけでは、最新である保証にならない。** 最後の 1 件が配信の途中で落ちると、番号の飛びが現れない。60 秒ごとの照合（realtime.md の 6 節）で気づく。
 
 ### 3.6 送信キューと楽観表示
 
@@ -240,15 +251,15 @@ IndexedDB に、次の単位で保存する。データベースはアカウン�
 
 | ストア | キー | 中身 |
 | --- | --- | --- |
-| `messages` | `[workspace_id, channel_id, seq]` | 最近開いたチャンネルの最新側のメッセージ |
+| `messages` | `[workspace_id, channel_id, seq]` | 最近開いたチャンネルの最新側のメッセージ。行ごとの `as_of_seq` を含む |
 | `channel_state` | `[workspace_id, channel_id]` | `applied_seq`、窓の範囲、最後に開いた時刻 |
 | `outbox` | `client_msg_id` | 未送信のメッセージ |
 | `drafts` | `[workspace_id, channel_id, thread_root_id]` | 下書き |
-| `meta` | 固定 | スキーマのバージョン、キャッシュの総量 |
+| `meta` | 固定 | スキーマのバージョン、キャッシュの総量、ワークスペースごとの `seq_epoch` |
 
 - 保存するのは、ワークスペースごとに最近開いた 20 チャンネル、各チャンネルの最新側 200 件まで。
 - 総量の上限は 50MB を目安とし、超えたら最後に開いた時刻が古いチャンネルから消す（LRU）。`outbox` と `drafts` は追い出しの対象にしない。
-- 起動時はキャッシュを `stale` で即座に表示し、接続後に差分取得で追いつく。
+- 起動時はキャッシュを `stale` で即座に表示し、接続後に差分取得で追いつく。`seq_epoch` が違えば、追いつかずに捨てる（3.5 節）。
 - `navigator.storage.persist()` を、PWA としてインストールされたときに要求する。拒否されても動く。
 - スキーマを変えるときは IndexedDB のバージョンを上げる。移行が難しければ `messages` を捨てて取り直してよい（`outbox` と `drafts` は必ず移す）。
 - ログアウト時は、そのアカウントのデータベースを消す（8 節）。ワークスペースから外されたら、そのワークスペースのデータを消す。
@@ -276,7 +287,7 @@ Safari の保存の扱い：
 ### 4.3 未読の線
 
 - チャンネルを開いた時点の `last_read_seq` を覚え、その直後に「ここから未読」の線を出す。開いている間は線を動かさない。
-- 既読の更新は、最下部の行が見えていて、タブが表示中（`document.visibilityState === 'visible'`）でフォーカスがあるときに、1 秒の間隔を空けて `POST .../read {seq}` を送る。
+- 既読の更新は、最下部の行が見えていて、タブが表示中（`document.visibilityState === 'visible'`）でフォーカスがあるときに、1 秒の間隔を空けて `POST .../read {seq, seq_epoch}` を送る。
 - `Esc` でチャンネルを既読にし、線を消す。
 - 未読が窓より前にある（未読が 1,000 件を超える）ときは、最新ページを出し、上部に「最初の未読へ移動」のボタンを出す。
 
@@ -388,7 +399,7 @@ RUM の指標の送り先と集計は [observability.md](observability.md) に�
 | レベル | 対象 | 道具 |
 | --- | --- | --- |
 | 単体 | AST ↔ エディター文書の変換、Timeline ストアの適用、送信キューの状態遷移 | Vitest |
-| 性質ベース | 同期エンジン：任意のイベント列（欠け・重複・順の入れ替わり・切断）と差分取得の応答に対し、最終的な窓が、サーバーの `seq` 順の列と一致する。AST の描画に実行可能な要素が出ない（ADR-0006） | fast-check |
+| 性質ベース | 同期エンジン：任意のイベント列（欠け・重複・順の入れ替わり・切断。最後の 1 件だけの欠けを含む）と、差分取得・履歴・照合の応答（遅れた reader の値、`reset`、読み込み中の編集と削除を含む）に対し、最終的な窓が、サーバーの `seq` 順の列と一致する。AST の描画に実行可能な要素が出ない（ADR-0006） | fast-check |
 | 部品 | 入力欄（IME、補完）、一覧（スクロール位置、未読の線）など、実ブラウザでないと確かめられないもの | Vitest の browser mode（Playwright で Chromium / Firefox / WebKit） |
 | E2E | 下の表 | Playwright（Chromium / Firefox / WebKit） |
 | 見た目の回帰 | `packages/ui` のストーリーと主要画面。ライト・ダーク、ja・en | Playwright の `toHaveScreenshot`。フォントと環境を固定したコンテナで撮る |
@@ -401,7 +412,8 @@ E2E の主なシナリオ：
 | --- | --- |
 | 2 人の会話 | 別のブラウザコンテキストの 2 人が交互に投稿し、両者が同じ順で見る |
 | 同じ人の複数タブ | 3 タブを開いても WebSocket は 1 本。1 タブで送った投稿と既読が他のタブにも出る |
-| 切断と再接続 | `context.setOffline` で切り、その間に他者が投稿し、戻したら欠けなく出る。1,000 件を超える差があれば最新ページに切り替わる |
+| 切断と再接続 | `context.setOffline` で切り、その間に他者が投稿し、戻したら欠けなく出る。1,000 件を超える差と、保持の期限を過ぎた位置からの再接続では、最新ページに切り替わる |
+| 最後の 1 件が落ちる | つながったまま、最後の投稿の配信だけを落とす。次の投稿がなくても、照合の後に出る |
 | 送信中の再読み込み | 送信中に再読み込みしても、1 件だけ投稿される（REQ-MSG-002） |
 | オフラインでの送信 | オフラインで送った投稿が、復帰後に送った順で投稿される |
 | 指定したメッセージへの移動 | 窓の外の `seq` に移動し、行が強調される |

@@ -15,13 +15,13 @@
 | この文書 | 規約、全体の ER 図、テーブルの索引、横断的な不変条件、テナントのコンテキスト | — |
 | [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、OAuth、ワークスペース、メンバー、認証ポリシー、招待、API トークン | 24 |
 | [data-model/conversations.md](data-model/conversations.md) | チャンネル、メッセージ、スレッド、リアクション、メンション、ピン、リンクのプレビュー、会話の周辺 | 15 |
-| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、通知の設定・記録・予定、リマインダー | 9 |
+| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、DB の世代、通知の設定・記録・予定、リマインダー | 10 |
 | [data-model/files-and-search.md](data-model/files-and-search.md) | ファイル、添付、容量、検索用のテーブル | 4 |
 | [data-model/app-platform.md](data-model/app-platform.md) | アプリの定義（テナントの外）、インストール、配送、ビュー、公開 API の冪等性 | 18 |
 | [data-model/governance.md](data-model/governance.md) | プランと entitlement、監査ログ、保持ポリシー、リーガルホールド、エクスポート、セル（S3） | 13 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、検索のマッピング、outbox・イベント・ジョブのペイロード、クライアントの IndexedDB | — |
 
-合計 83 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
+合計 84 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
 
 ## 2. 規約
 
@@ -69,7 +69,7 @@ CREATE POLICY tenant_isolation ON <t>
 - 索引の先頭も `workspace_id` にする（RLS の条件がクエリに加わるため）。
 - `current_setting` は `missing_ok` なしで呼ぶ。コンテキストの設定を忘れたらエラーになる（安全側）。
 - `workspaces` は、テナントの根として `id = current_setting('app.workspace_id')::uuid` のポリシーを持つ（[data-model/identity.md](data-model/identity.md)）。
-- **テナントの外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
+- **テナントの外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events`、`seq_epochs` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
 - **RLS の例外**は `search` スキーマだけ（ADR-0027）。
 
 DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したものを加えた一覧）：
@@ -303,6 +303,7 @@ erDiagram
 | `outbox` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内（`relay` は全行） | [realtime.md](realtime.md) の 11 節 |
 | `outbox_dead` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内（`relay` は全行） | 同 11.4 節 |
 | `channel_events` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | 同 4 節 |
+| `seq_epochs` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 外 | 同 6 節 |
 | `member_notification_prefs` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | [read-state-and-notifications.md](read-state-and-notifications.md) の 6 節 |
 | `push_subscriptions` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | 同 7.1 節 |
 | `notification_log` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | 同 8 節 |
@@ -360,7 +361,7 @@ erDiagram
 | I-7 | テナントの中のデータは `account_id` を参照しない（`members.account_id` だけが例外） | マイグレーションの lint | ADR-0010 |
 | I-8 | 1 つのファイルは 1 つのメッセージにだけ付く | `message_files` の `UNIQUE (workspace_id, file_id)` | ADR-0015、[files.md](files.md) |
 | I-9 | スキャンが済んでいないファイルは配らない | `files.status = 'ready'` のときだけ URL を発行する。S3 のタグによる制御と二重 | ADR-0015 |
-| I-10 | 既読の位置は後退しない | `GREATEST(last_read_seq, :seq)` | [read-state-and-notifications.md](read-state-and-notifications.md) の 1 節 |
+| I-10 | 既読の位置は後退せず、チャンネルの `last_seq` を超えない。古い世代の要求では動かない | `GREATEST(last_read_seq, LEAST(:seq, last_seq))`。要求の `seq_epoch` をいまの世代と比べる | [read-state-and-notifications.md](read-state-and-notifications.md) の 1 節 |
 | I-11 | 1 つのメッセージで、1 人への通知は最大 1 回 | `notification_log` の主キーと `INSERT ... ON CONFLICT DO NOTHING` | ADR-0014 |
 | I-12 | 検索の文書は、古いバージョンで新しいバージョンを上書きしない | `content_seq` の比較 | [search.md](search.md) の 2.3 節 |
 | I-13 | 監査ログは追記だけ | `app` に `UPDATE`・`DELETE` を与えない。トリガーでも拒否する | ADR-0018 |

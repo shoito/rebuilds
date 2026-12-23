@@ -154,6 +154,7 @@ status: approved
   - （決定）REQ-MSG-006 の「文字」は、`toPlainText` の結果のコードポイント数で数える（PM、2026-09-26。[messaging.md](../../architecture/messaging.md)）。
   - スレッドの返信もチャンネルの `seq` を消費する（messaging.md）。REQ-MSG-004 の履歴からスレッドの返信を除く変更は、E3 で MODIFIED として書く。
   - 指定した `seq` の周辺を取る `around_seq` は、E3 の `jump-to-message` で追加する（[client.md](../../architecture/client.md)）。
+  - 履歴の応答に、行を読んだ時点の `last_seq` を足し、要求で `min_seq` を受ける変更は、E4 の `channel-events-catch-up` で MODIFIED として書く（[realtime.md](../../architecture/realtime.md) の 6 節）。
 
 - パブリックチャンネルを非メンバーが閲覧できるようにするか（本家は可能）。E2 で決める。この変更では、すべてのチャンネルをメンバー限定として扱う。
 

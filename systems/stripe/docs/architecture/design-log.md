@@ -61,3 +61,31 @@ PM の方針（判断が要るところは推奨案でよい）により、法�
 - **プラットフォームの行はテナントテーブルに入れない。** 不正検知のルール・リストは `platform_fraud_rules`・`platform_fraud_list_items`、入金・照合の加盟店をまたぐ表は RLS の例外にする。RLS の例外の一覧の正本は [data-model.md](data-model.md) の 3.3 節。[fraud.md](fraud.md)・[payouts-and-reconciliation.md](payouts-and-reconciliation.md)・[security.md](security.md) を揃えた。
 - **テナントをまたぐ探索**は、`SECURITY DEFINER` の解決の関数と、読み取りだけの `sweeper` ロールで行う（[data-model.md](data-model.md) の 3.2・3.3 節）。
 - **足りなかった表を最小で定義した**：`connector_routes`、`refund_bank_details`、`vault_publishable_keys`、`vault_bin_ranges`、`vault_test_cards`、`platform_fraud_list_items`。口座番号の列の暗号化に KMS の `bank-accounts` を足した（[security.md](security.md) の 5 節）。
+
+## 2026-12-23：お金の記録がずれる穴を直す
+
+「どの順番で壊れるか」だけを探して文書を読み直し、10 件の穴を見つけた（[未決の一覧](../../../../docs/open-decisions.md)の DOC-114〜123）。うち DOC-114・115 は、オーソリの芯を小さなモデル（[lab/model.js](../../lab/model.js)）で全部の順番に当てて確かめた。次のとおり直した。結果が分かるまで次の試行をしない、という決定（ADR-0011）は変えない。
+
+- **送る前に `processing` にする。** 送っている間も `requires_confirmation` のままだと、取り消しを受け付けた後に承認が届き、加盟店には取り消し済み、顧客のカードには枠が残る。障害がなくても起きた（[payments.md](payments.md) の 3.1 節・4 節）。取り消しの側で送信中の試行を調べる案もあるが、状態を見るだけで判断できるほうを採った。
+- **途中で止まった処理を拾う場所を 1 つにまとめた。** 試行、キャプチャ、取り消し、返金のどれも、`sweeper` が DB の状態から拾う（同 7.6 節）。キューと DLQ は、失ってもよいものとして扱う（CDE から結果と通知を運ぶ `connector-results` を除く）。
+- **まだ送っていない試行も拾う。** `sent` は送る前に必ずコミットするので、`pending_send` のままの試行は送っていないと言い切れる（使い捨てのモデルで、全部の順番に当てて確かめた。リポジトリには置いていない）。ただし、計画外のリージョンの切り替えでは、そのコミットが失われていることがある。切り替えの手順では、カードの試行をすべて結果不明として扱う（[disaster-recovery.md](../runbooks/disaster-recovery.md)）。
+- **送った返金は、Dispute が来ても失敗にしない。** 照会で確定させ、受理されていたら証拠に添える（[disputes.md](disputes.md) の 5.3 節）。
+- **3DS を求められたら、新しい試行で送り直す。** 参照番号は ADR-0030 の決め方（PaymentIntent の ID と試行の番号）に揃え、`charges.attempt_no` を足した（[payments.md](payments.md) の 6.1 節・7.2 節）。
+- **記録のない売上は、人が調べる。** 自動の返金はやめた（同 7.4 節）。
+- **取り消しに「該当する取引がない」と返ったら、受理と同じに扱う**（同 7.4 節）。接続先の仕様で確かめる。
+- **コンビニの期限切れの猶予は、収納代行の速報の最大の遅れから決める**（[payment-methods.md](payment-methods.md) の 5.2 節）。本家の約 1 時間より長くなりうる。
+- **途中で止まった要求の再送は、前に作ったオブジェクトの続きから進める**（[api.md](api.md) の 7.3 節）。
+- **カードの送り始めの `processing` では、Event を出さない**（[payments.md](payments.md) の 13 節）。出すと、ふつうのカードの決済のたびに Event が 1 つ増え、加盟店がすることのない通知が届く。
+
+直した後に、別の AI エージェントが独立して読み直し（人のレビューではない）、直し方が生んだ穴と、残っていた穴を 8 件見つけた。次のとおり直した。1〜3 と 7・8 は、使い捨てのモデルで、直す前に壊れ、直した後に壊れないことを確かめた。
+
+1. **一部のキャプチャの額を、送る前に残す**（`charges.amount_to_capture`）。残さないと、積み直しが全額を請求する（[payments.md](payments.md) の 5.3 節）。
+2. **Checkout の Session は、PaymentIntent を取り消せたときだけ期限切れにする**（[checkout.md](checkout.md) の 3.1 節）。DOC-114 と同じ形の穴が、Session の側に残っていた。
+3. **届いていないと分かった返金は、Dispute があれば送り直さない**（[payments.md](payments.md) の 7.5 節）。
+4. **切り替えの後に結果不明とみなすのは、カードの試行だけにする**（同 7.6 節）。支払い待ちのコンビニ・銀行振込まで変えると、顧客が払っても反映できない。返金の参照番号は、返金の ID から決める。
+5. **`sweeper` の停止と、`connector-results` の DLQ を、アラートにする**（[observability.md](observability.md) の 5.2 節）。回復を 1 つの仕組みに集めたので、それが止まったときに気づく必要がある。
+6. **台帳にない売上は、見つけた時点で SEV2 にする**（[payouts-and-reconciliation.md](payouts-and-reconciliation.md) の 5.3 節）。
+7. **次の試行を送る前に終わったときの遷移を、表に足した**（[payments.md](payments.md) の 3.1 節）。ないと、`processing` のまま残る。
+8. **取り消しが受理され、応答だけを失ったときの終わらせ方を足した**（同 7.4 節・7.5 節）。
+
+モデルが試すのは順番だけである。接続先の仕様、かかる時間、負荷は確かめていない。接続先の仕様は E3 の選定で、負荷は E10 の試験で確かめる。

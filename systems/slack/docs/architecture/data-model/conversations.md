@@ -237,12 +237,12 @@ erDiagram
 | `ui_blocks` | `jsonb` | YES | | アプリの UI ブロック（[apps.md](../apps.md) の 10 節）。削除で NULL |
 | `installation_id` | `uuid` | YES | | アプリから送ったとき、そのインストール |
 | `client_msg_id` | `uuid` | NO | | 冪等キー（I-5） |
-| `broadcast_mention` | `text` | NO | `'none'` | `none` / `here` / `channel` / `everyone` |
+| `broadcast_mention` | `text` | NO | `'none'` | `none` / `here` / `channel` / `everyone`。投稿の時にだけ決め、編集では変えない |
 | `content_seq` | `bigint` | NO | | 本文を最後に変えたイベントの `seq`。作成時は `seq` と同じ（検索のバージョン。I-12） |
 | `reply_count` | `integer` | NO | `0` | 親に非正規化 |
 | `reply_member_ids` | `uuid[]` | NO | `'{}'` | 返信した人の先頭 5 人 |
-| `last_reply_at` | `timestamptz` | YES | | |
-| `last_reply_seq` | `bigint` | YES | | 最後の返信の `seq`。スレッドの未読の判定に使う（[read-state-and-notifications.md](../read-state-and-notifications.md) の 2 節） |
+| `last_reply_at` | `timestamptz` | YES | | 残っている最後の返信の時刻 |
+| `last_reply_seq` | `bigint` | YES | | 残っている最後の返信の `seq`。その返信が削除されたら、残りの最大の値に戻す（なければ NULL）。スレッドの未読の判定に使う（[read-state-and-notifications.md](../read-state-and-notifications.md) の 2 節） |
 | `edited_at` | `timestamptz` | YES | | |
 | `deleted_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | 表示用。並べ替えには使わない |
@@ -288,13 +288,13 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`message_id`、`member_id` | `uuid` | NO | | `member_id` はメンションされた人 |
 | `channel_id` | `uuid` | NO | | 非正規化 |
-| `seq` | `bigint` | NO | | メッセージの `seq`。バッジの数え方に使う |
+| `seq` | `bigint` | NO | | メンションが付いたイベントの `seq`。投稿の時に付けば投稿の `seq`、編集で増えれば編集の `seq`。バッジの数え方に使う |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, message_id, member_id)`。
 - 外部キー：`(workspace_id, message_id)` → `messages`、`(workspace_id, member_id)` → `members`。
 - 索引：`(workspace_id, member_id, channel_id, seq)`（未読のメンションの数。`seq > last_read_seq`）、`(workspace_id, member_id, message_id DESC)`（メンションの一覧。ID は時刻順）。
-- 編集で作り直す。メッセージの削除で消す。
+- 編集では差分だけを直す（消えた人の行を消し、増えた人の行を足す。残った人の行は変えない）。メッセージの削除で消す。
 - S1 の規模：1 日約 150 万行、1 年で約 5.5 億行。
 
 ### thread_subscriptions

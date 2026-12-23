@@ -113,7 +113,10 @@ stateDiagram-v2
 
 - チャージバックの進行中（`needs_response`・`under_review`）は、その支払いを返金できない。返金すると顧客が二重に受け取るため（本家も Dispute の手続きの外での返金を認めない）。`is_charge_refundable = false` にする。
 - 照会（`warning_*`）の段階は返金できる。全額返金で照会は閉じる（本家は、照会には証拠の提出か全額返金で手数料なしに解決できるとしている）。一部返金ではチャージバックに進みうる。
-- 返金が `pending` のまま Dispute が来たら、その返金を `failed`（`charge_for_pending_refund_disputed`）にし、加盟店の残高に戻してから、Dispute の引き落としを書く。二重の払い戻しを防ぐ。
+- 返金が `pending` のまま Dispute が来たら、コネクタへ送ったかどうかで分ける。
+  - **まだ送っていない**（内部の状態が `awaiting_balance`・`queued`）：返金を `failed`（`charge_for_pending_refund_disputed`）にし、仕訳を書いていれば加盟店の残高に戻してから、Dispute の引き落としを書く。二重の払い戻しを防ぐ。
+  - **送った後**（`sent`・`unknown`）：`failed` にしない。受理されていれば、顧客は返金を受け取っているのに、記録では返していないことになるためである。照会で確定させ（[payments.md](payments.md) の 7.5 節）、受理されていたら、返金したことを証拠に添える（6.3 節）。届いていないと分かったら、送り直さずに、上と同じく `failed` にして残高に戻す。
+- 返金を送る直前にも、進行中の Dispute がないことを確かめる（[payments.md](payments.md) の 10.3 節）。
 
 ## 6. 証拠の提出と期限
 
@@ -136,6 +139,7 @@ stateDiagram-v2
 
 - 3D セキュアの結果（認証の結果、ECI、認証の流れ）。不正利用の Dispute で、ライアビリティシフトの判断に使われる（[payments.md](payments.md) の 6 節）。ただし勝ちを保証しない。
 - 支払いの情報（金額、日時、`billing_details`、配送先、AVS・CVC の検査の結果、顧客の IP）。
+- 受理された返金（金額、日時、返金の参照番号）。Dispute と行き違いに返金した分を、二重に払わないためである（5.3 節）。
 - Visa Compelling Evidence 3.0 の自動判定（同じカードの過去の取引による反証）は S2 で検討する。
 
 ### 6.4 受け入れ

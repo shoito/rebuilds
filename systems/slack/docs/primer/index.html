@@ -425,13 +425,14 @@
         <li>次の 43 が届く。直前 + 1 ではないので、42 が欠けたと分かる。</li>
         <li>41 より後の差分を取り、42 を取り戻して seq の順に当てる。</li>
       </ol>
-      <figcaption>欠けは受信者が自分で気づき、DB から取り戻す。配信の経路に再送の仕組みは要らない</figcaption>
+      <figcaption>途中の欠けは、受信者が番号の飛びで自分で気づき、DB から取り戻す。配信の経路に再送の仕組みは要らない</figcaption>
     </figure>
+    <p>ただし、落ちた 1 件が<strong>チャンネルの最後</strong>だと、次の番号が来ないので、飛びが現れません。そこで、つながっている間も 60 秒ごとに手元の番号とサーバーの番号を比べ、足りなければ同じように差分を取ります。これがないと何が起きるかは、<a href="../../lab/index.html">動かせるページ</a>で確かめられます。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：権限で絞ると番号が飛ぶので、番号の連続の代わりに「この範囲の変更はこれで全部」という範囲の証明で欠けを判定する</li>
       <li><a href="../../../notion/docs/primer/index.html#transactions">Notion</a>：ページごとに seq を振り、端末の再送は端末ごとの連番 tx_counter で適用済みかを判定して二重に当てない</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 6 節（差分取得）。</div>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 6 節（差分取得と照合）。</div>
   </section>
 
   <section class="s" id="realtime">
@@ -498,7 +499,7 @@
         <li>Relay が outbox を 25ms ごとに読む。</li>
         <li>Valkey の Pub/Sub へ publish する。購読は Gateway のノードごとに 1 回にまとめる。</li>
         <li>Gateway が WebSocket で受信者へ push する。</li>
-        <li>配信のどこかが落ちても、受信者は seq の飛びに気づき、DB から差分を取って追いつく。</li>
+        <li>配信のどこかが落ちても、受信者は seq の飛びか、60 秒ごとの照合で気づき、DB から差分を取って追いつく。</li>
       </ol>
       <figcaption>投稿の確定は上の経路だけで決まる。下の経路は速さのためにあり、落ちても正しさは崩れない</figcaption>
     </figure>
@@ -565,7 +566,7 @@
         <li>Gateway に接続し、<code>hello</code> でチケットを渡す。</li>
         <li>Gateway は読めるチャンネルを<strong>購読してから</strong>、各チャンネルの <code>last_seq</code> を読む（理由は次の節）。</li>
         <li><code>ready</code> でチャンネルごとの最新の <code>seq</code>（heads）を受け取り、手元の値と比べる。41 と 45 なので 42〜45 が足りない。</li>
-        <li><code>GET …/events?after_seq=41</code> で差分を取り、<code>seq</code> の順に当てる。重複は <code>seq</code> で捨てる。接続中も、受け取った <code>seq</code> が「直前 + 1」でなければ同じように取りに行く。</li>
+        <li><code>GET …/events?after_seq=41</code> で差分を取り、<code>seq</code> の順に当てる。重複は <code>seq</code> で捨てる。接続中も、受け取った <code>seq</code> が「直前 + 1」でないか、60 秒ごとに比べて足りなければ、同じように取りに行く。</li>
         <li>差分が 1,000 件を超えたら、差分をあきらめて最新のページを取り直す。</li>
       </ol>
       <figcaption>再接続は「チケット → hello → ready の heads と比べる → 足りない分だけ取る」の順に進む</figcaption>
@@ -992,7 +993,7 @@
 
   <section class="s" id="datamodel">
     <h2>データモデルの読み方</h2>
-    <p>全部で 83 表ありますが、核は次の数個です。テナントの中の表は、主キーの先頭に <code>workspace_id</code> を持ちます。</p>
+    <p>全部で 84 表ありますが、核は次の数個です。テナントの中の表は、主キーの先頭に <code>workspace_id</code> を持ちます。</p>
     <p>まず <code>channels</code> と <code>messages</code> の 2 つの表から見てください。</p>
     <pre class="mermaid">erDiagram
   accounts ||--o{ members : "has membership"

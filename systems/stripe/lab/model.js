@@ -2,15 +2,15 @@
 //
 // One payment, and a bank that always approves (a refusal leaves nothing to get wrong).
 // There is no clock and no network here, only what can happen next.
-// Taken from payments.md 3.1 (what may change into what), 6.2 (3-D Secure) and 7.2 to 7.4 (unknown outcomes).
+// Taken from payments.md 3.1 (what may change into what), 6.2 (3-D Secure) and 7.2 to 7.6 (unknown outcomes).
 
 // `holds` is our claim. `npm run lab` tries every order and fails if a claim is wrong, either way.
 export const designs = [
   { id: 'plain', holds: false, timeoutFails: true },
-  { id: 'written', holds: false },                 // as payments.md 3.1 and 7.4 have it
-  { id: 'marked', holds: false, marks: true },     // "processing" is saved before sending, as rate-limiting.md 3.3 says
-  { id: 'swept', holds: false, sweeps: true },     // a job asks about a request that nobody waits for any more
-  { id: 'both', holds: true, marks: true, sweeps: true },
+  { id: 'written', holds: false },                 // as payments.md had it until 2026-12-23
+  { id: 'marked', holds: false, marks: true },     // "processing" is saved before sending (3.1)
+  { id: 'swept', holds: false, sweeps: true },     // a job asks about a request that nobody waits for any more (7.6)
+  { id: 'both', holds: true, marks: true, sweeps: true }, // as payments.md has it now
 ];
 
 // How far `npm run lab` goes.
@@ -36,7 +36,7 @@ export function model(design, { pays = 2, failures = 2 } = {}) {
       can('pay', add(sending, design.marks ? 'processing' : s.status), { outside: true });
       can('pay, with a check', add({ state: 'checking' }, 'requires_action'), { outside: true });
     }
-    // The shop may cancel in every requires_* status. Nothing says "unless a request is on its way".
+    // The shop may cancel in every requires_* status. Unless the design marks, that includes "a request is on its way".
     if (s.status.startsWith('requires_')) can('cancel', { ...s, status: 'canceled', tries: s.tries.map((t) => (t.state === 'checking' ? { ...t, state: 'failed' } : t)) }, { outside: true });
 
     s.tries.forEach((t, i) => {

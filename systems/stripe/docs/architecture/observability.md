@@ -5,7 +5,7 @@
 ## 1. 全体の流れ
 
 ```
- 本体（prod）：api / dashboard / checkout / relay / workers / webhook-* / connectors
+ 本体（prod）：api / dashboard / checkout / relay / sweeper / workers / webhook-* / connectors
  Webhook の egress VPC：webhook-egress（Lambda）
  CDE（cde-live・cde-test）：vault-ingest / vault-core / connector-gateway
         │ OTLP（各タスクの ADOT Collector のサイドカー）
@@ -69,7 +69,7 @@
 | オーソリの承認率（コネクタ別・ブランド別） | 確定した結果のうち、承認の割合 | 同上 | 目標ではなく、平常との差で見る（3.4 節） |
 | 処理時間（コネクタの待ちを除く、NFR-002） | API の処理時間から、`connector.call` のスパンの時間を引いたもの | api が要求ごとに `api_internal_duration_seconds` のヒストグラムに記録する | p99 300ms 以内 |
 | コネクタの応答時間 | `connector.call` の時間（コネクタ別） | connector-gateway のヒストグラム | SLO にしない。平常との差で見る |
-| 結果不明の残り | 結果不明のままの試行の件数と、最古の経過時間 | workers の照会のキュー | 最古が 15 分以内 |
+| 結果不明の残り | 結果不明のままの試行の件数と、最古の経過時間 | `sweeper` が 1 分ごとに、DB の `unknown` と、60 秒を過ぎた `sent` の行を数える。キューの長さでは、まだ積まれていない行が見えない | 最古が 15 分以内 |
 | コネクタの通知の反映 | 受信箱（`connector_inbox`）に記録してから、遷移関数で反映するまでの時間。未反映・保留の行の最古の経過時間 | workers の `connector_inbox_apply_latency_seconds` | p95 5 秒以内。保留が 24 時間を超えたら 1 件でもアラート（[ADR-0014](../decisions/0014-connector-inbox.md)） |
 | Webhook の配信の遅れ（NFR-006） | Event をコミットしてから、最初の配信の試行を egress が送り始めるまでの時間（加盟店の応答時間を含めない。[events-and-webhooks.md](events-and-webhooks.md) の 2 節） | webhook-sender の `webhook_first_attempt_latency_seconds` | p95 10 秒以内 |
 | 照合の不一致（NFR-005） | 精算ファイル・銀行の明細と、台帳の突き合わせで合わない明細の件数（経過営業日ごと） | 照合のジョブのメトリクス `recon_breaks{source, age_bucket}` | T+2 営業日で 0 件 |
@@ -187,7 +187,11 @@ Slack と同じマルチウィンドウのバーンレートを使う。NFR-001 
 | コネクタの技術的な成功率の低下 | コネクタ別に 5 分間で 98% 未満 | 呼び出し | `connector-outage.md`（E3） |
 | 承認率の低下 | 3.4 節 | 呼び出し（全体）・チケット（1 加盟店） | `connector-outage.md`（E3）。1 加盟店なら `fraud-spike.md`（E9） |
 | 結果不明の滞留 | 最古が 15 分を超える、または件数が平常の 5 倍。24 時間を超えたものが 1 件でもあれば SEV2 | 呼び出し | `unknown-outcome-backlog.md`（E3） |
+| キャプチャ・取り消し・返金の滞留 | 始めてから 1 時間たっても終わらないものが 1 件以上（[payments.md](payments.md) の 7.6 節。`sweeper` が DB の行を数える）。キャプチャで、オーソリの期限まで 24 時間を切ったものが 1 件でもあれば SEV2 | 呼び出し | `connector-outage.md`（E3） |
+| `sweeper` の停止 | 最後に一巡してから 5 分を超える、または値が届かない | 呼び出し | `unknown-outcome-backlog.md`（E3） |
+| `connector-results` の DLQ | 1 件以上（[payments.md](payments.md) の 7.6 節） | 呼び出し | `connector-outage.md`（E3） |
 | 照合の不一致 | T+1 営業日で残る不一致が 1 件以上（チケット）、T+2 営業日で 1 件以上（呼び出し） | チケット → 呼び出し | `reconciliation-break.md`（E4） |
+| 台帳にない売上 | 精算ファイルに、こちらに成功の記録がない売上が 1 件以上（[payouts-and-reconciliation.md](payouts-and-reconciliation.md) の 5.3 節） | 呼び出し（SEV2） | `reconciliation-break.md`（E4） |
 | 仮勘定の残高 | `suspense:*` の残高が 0 でない状態が 5 営業日続く | チケット | `suspense-balance.md`（E4） |
 | 台帳の整合の検査の失敗 | 差が 1 口座以上（[ledger.md](ledger.md) の 4.2 節） | 呼び出し（SEV2） | `balance-drift.md`（E4） |
 | 入金の失敗・返却 | `payout.failed` が平常の 3 倍、または `paid` の後の組戻し | チケット | `payout-failure.md`（E4） |

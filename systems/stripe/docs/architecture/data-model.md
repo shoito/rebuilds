@@ -102,7 +102,7 @@ DB ロール：
 | `migrator` | 所有者。DDL | マイグレーション |
 | `app` | テナントテーブルの読み書き（RLS の対象。`BYPASSRLS` なし）。台帳・監査の表は `INSERT`・`SELECT` だけ | api、dashboard、checkout、workers |
 | `relay` | `BYPASSRLS`。ただし権限は `outbox` の `SELECT`・`DELETE` だけ | outbox の中継 |
-| `sweeper` | `BYPASSRLS`。期限の掃除の対象の表の `account_id`・`id`・状態・期限の列の `SELECT` だけ。見つけた `(account_id, id)` を SQS に積み、処理は `app` で行う | オーソリの失効、3DS の放棄、コンビニ・Session の期限、結果不明の照会、保留した返金、リザーブの解放、Webhook の再試行の予定 |
+| `sweeper` | `BYPASSRLS`。期限の掃除の対象の表の `account_id`・`id`・状態・時刻（期限、更新、処理を始めた時刻）の列の `SELECT` だけ。見つけた `(account_id, id)` を SQS に積み、処理は `app` で行う | オーソリの失効、3DS の放棄、コンビニ・Session の期限、結果不明の照会、途中で止まった試行・キャプチャ・返金、保留した返金、リザーブの解放、Webhook の再試行の予定 |
 | `payout` | `app` と同じ RLS の対象。加えて `payout_batches` の読み書き | 入金の締めと依頼 |
 | `recon` | `BYPASSRLS`。照合・会計の表と台帳の読み取り、照合の仕訳の追記。操作は `platform_audit_events` に残す | 照合、会計への出力、日次の検査 |
 | `auth` | `auth` スキーマの読み書き。`SECURITY DEFINER` の `auth_resolve_api_key()` の実行 | 認証のミドルウェア |
@@ -381,7 +381,7 @@ erDiagram
 | **キャプチャは 1 回だけ**：1 つの Charge にキャプチャの仕訳はちょうど 1 つ | 仕訳の冪等キー `capture:{charge_id}`（`ledger_entry_keys` の主キー）。`charges.captured_at` は 1 回だけ設定（トリガーで `NULL` 以外への上書きを拒否） | ADR-0010、[payments.md](payments.md) の 3.2 節 |
 | **返金の合計 ≦ キャプチャ済みの額** | Charge の行を `FOR UPDATE` で取ってから比べる。`charges.amount_refunded <= amount_captured` の CHECK | [payments.md](payments.md) の 10.1 節 |
 | **入金は同じ残高を 2 回使わない** | 入金の作成と同じトランザクションで `merchant_available` から引く。自動入金の BT は `payout_id` を 1 回だけ設定 | [ADR-0018](../decisions/0018-payout-execution-via-banking-partner.md) |
-| **Event は遷移 1 つにちょうど 1 つ** | 同じトランザクションで書く。`events` の `(account_id, idempotency_source, created_on)` の一意（同じ日の中）と、遷移関数の冪等 | [ADR-0026](../decisions/0026-snapshot-event-model.md) |
+| **Event は遷移 1 つにちょうど 1 つ**（出さないと決めた遷移を除く。[events-and-webhooks.md](events-and-webhooks.md) の 3.2 節） | 同じトランザクションで書く。`events` の `(account_id, idempotency_source, created_on)` の一意（同じ日の中）と、遷移関数の冪等 | [ADR-0026](../decisions/0026-snapshot-event-model.md) |
 | **テナントの分離** | 3.2 節の RLS と複合の外部キー | ADR-0002 |
 | **CDE の境界**：本体に PAN・CVC・`card_ref` の列を作らない。境界を越える識別子は `pm_` だけ（例外は `card_input`） | 本体のスキーマの lint（列名と型の許可リスト）、PAN の形の走査 | [ADR-0005](../decisions/0005-pci-scope-segmentation.md)、[ADR-0029](../decisions/0029-multi-account-and-cde-layout.md) |
 | **監査は追記のみ** | `audit_events`・`platform_audit_events` に `app` は `INSERT`・`SELECT` だけ | [ADR-0023](../decisions/0023-audit-log.md) |
