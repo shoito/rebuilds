@@ -324,7 +324,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) のとおり（E1 基盤�
 
 ### runbooks
 
-- `session-compromise.md`：アカウントの乗っ取りの疑いで、全セッションを取り消し、接続が切れたことを確かめ、監査ログで操作を調べる手順。
+- `session-compromise.md`：アカウントの乗っ取りの疑いで、ログインを止めて全セッションを取り消し、接続が切れたことを確かめ、監査ログで操作を調べ、足されたもの（ログインの手段、個人のアクセストークン、許可したアプリ、共有の相手とリンク）を本人と見直して消し、最後にログインを開ける手順（2026-12-24 に、見直しと再開の順を足した。セッションの取り消しだけでは、足されたパスキーでまた入られる。使い捨てのモデルで確かめた）。
 - `ticket-signing-key-rotation.md`：能力のチケットの署名の鍵の定期の入れ替えと、漏洩のときの即時の入れ替え（Gateway と Document Server への公開鍵の配布）。
 - `tenant-isolation-breach.md`：組織をまたぐ漏洩の疑い。影響の範囲の調べ方（判定のログの規則の ID、監査ログ）、報告の判断（L5）。[runbooks/incident-response.md](../runbooks/incident-response.md) の「テナントの分離の破れ」から呼ぶ。
 - `abuse-takedown.md`：フィッシング・権利の侵害の取り下げ（L2・L3 の後）。

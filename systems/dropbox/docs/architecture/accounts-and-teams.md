@@ -428,7 +428,7 @@ stateDiagram-v2
 ### runbooks
 
 - `idp-outage.md`：IdP の障害のときの break-glass のパスキー、チームへの知らせ。
-- `account-takeover.md`：乗っ取りの疑いのときの全セッションの取り消し、端末の切り離し、巻き戻しの案内（[security.md](security.md) の 3.3 節と共同）。
+- `account-takeover.md`：乗っ取りの疑いのときの、ログインの停止、全セッションの取り消しと端末の切り離し、足されたものの見直し、再開、巻き戻しの案内。この順で行う（[security.md](security.md) の 3.3 節と共同）。
 
 ### data-model への項目
 
