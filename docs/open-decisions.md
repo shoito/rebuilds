@@ -15,6 +15,19 @@
 
 | 題材 | ADR | 決定 | 起票日 |
 | --- | --- | --- | --- |
+| app-store | [ADR-0001](../systems/app-store/docs/decisions/0001-platform-and-stack.md) | 基盤と技術の選び方 | 2026-12-23 |
+| app-store | [ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md) | 公開の後にアプリを止める段と、端末への届け方 | 2026-12-23 |
+| app-store | [ADR-0003](../systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md) | 開発者から端末までの署名の鎖と、鍵の置き方 | 2026-12-23 |
+| app-store | [ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md) | 審査のステートマシンと、自動と人の分担 | 2026-12-23 |
+| app-store | [ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md) | アプリ・ビルド・バージョン・掲載情報の分け方 | 2026-12-23 |
+| app-store | [ADR-0006](../systems/app-store/docs/decisions/0006-variant-delta-and-staged-distribution.md) | バリアント・差分・段階のリリースと、大きな配信 | 2026-12-23 |
+| app-store | [ADR-0007](../systems/app-store/docs/decisions/0007-purchase-and-entitlement-model.md) | 購入と権利のモデル、領収の署名、オフラインの確認 | 2026-12-23 |
+| app-store | [ADR-0008](../systems/app-store/docs/decisions/0008-subscription-lifecycle.md) | 時間で動く定期購入のライフサイクル | 2026-12-23 |
+| app-store | [ADR-0009](../systems/app-store/docs/decisions/0009-money-ledger-tax-and-payouts.md) | 台帳・手数料・税・返金・開発者への支払い | 2026-12-23 |
+| app-store | [ADR-0010](../systems/app-store/docs/decisions/0010-open-distribution-and-payment-routes.md) | ほかのストアと、ほかの支払いの道への開き方 | 2026-12-23 |
+| app-store | [ADR-0011](../systems/app-store/docs/decisions/0011-search-ranking-and-review-integrity.md) | 検索・順位・レビューの正しさの守り方 | 2026-12-23 |
+| app-store | [ADR-0012](../systems/app-store/docs/decisions/0012-privacy-and-minors.md) | 購入の履歴の扱い、開発者に見せる範囲、未成年の保護 | 2026-12-23 |
+| app-store | [ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md) | AI エージェントに任せる範囲 | 2026-12-23 |
 | coinbase | [ADR-0001](../systems/coinbase/docs/decisions/0001-platform-and-stack.md) | 共通の基盤を引き継ぎ、マッチングだけを Rust で EC2 に置く | 2026-11-15 |
 | coinbase | [ADR-0002](../systems/coinbase/docs/decisions/0002-sequencer-and-event-journal.md) | 板ごとの sequencer が順序を決め、MSK の記録を板の正本にする | 2026-11-15 |
 | coinbase | [ADR-0003](../systems/coinbase/docs/decisions/0003-matching-rules-and-self-trade-prevention.md) | 価格・時間の優先と自己約定の防止を engine-core にだけ書く | 2026-11-15 |
@@ -266,6 +279,7 @@
 | 題材 | 法務の確認待ち（L 番号の数） | 置き場所 |
 | --- | --- | --- |
 | airbnb | 14 | [intent.md](../systems/airbnb/docs/intent.md) |
+| app-store | 15 | [intent.md](../systems/app-store/docs/intent.md) |
 | auth0 | 8 | [intent.md](../systems/auth0/docs/intent.md) |
 | coinbase | 19 | [intent.md](../systems/coinbase/docs/intent.md) |
 | datadog | 10 | [intent.md](../systems/datadog/docs/intent.md) |
@@ -376,6 +390,18 @@
 | PM-076 | VS Code | レジストリを通さない拡張の導入を許すか（P8） | 開発者の設定でだけ許し、印を出し続ける | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-077 | VS Code | 誰から、何の代金を取るか（無料、組織の管理の機能、拡張の販売）（P9） | 決めていない。S1 は無料で、拡張の販売は扱わない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 | PM-078 | VS Code | 支える OS の古さ（P10） | macOS は最新から 3 つ、Windows は 11 だけ。CEF が支える範囲を超えない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-079 | App Store | 製品の名前とドメイン（P1） | 設計では `<brand>` のまま進める | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-080 | App Store | 危険の低い更新を、人を通さず自動で承認するか（P2） | 承認する。ただし影の評価を 3 か月通してから。しないと審査員が 約 52 人増える（想定） | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-081 | App Store | 審査の時間の目標を、開発者への約束にするか（P3） | 目標として公開し、約束（補償）にはしない | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-082 | App Store | 手数料の率と、小規模の開発者の低い率（P4） | 決めない。設計の計算では仮に 20% を使う。率は表で変えられる | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-083 | App Store | 手数料を税込みと税抜きのどちらにかけるか（P5） | 税抜き | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-084 | App Store | MVP で、ほかのストアのアプリを受け入れるか（P6） | 契約と基準の審査までを MVP で作り、受け入れは L1 の結論の後に開く | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-085 | App Store | 別の決済を使う開発者に、ストアの課金の併置を必須にするか（P7） | 必須にする（本家と同じ）。返金と家族の共有を選べるようにするため。ただし L1 の結論を優先する | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-086 | App Store | 同意が要る値上げの線（P8） | 値上げはすべて同意を求める。同意がなければ期間の終わりで終える | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-087 | App Store | 規則だけで認める返金の額（P9） | 1 回 2,000 円、180 日で 3 回まで | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-088 | App Store | 年齢の境目（13・18 歳）と、無料の入手にも承認を求めるか（P10） | ADR-0012 の表のとおり | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-089 | App Store | A4〜A6 を承認する責任者の当番（夜間・休日）の人数と費用（P11） | T&S とセキュリティの 2 系統、各 4 人の輪番 | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
+| PM-090 | App Store | 開発者の登録の料金（P12） | 取る。使い捨ての登録を減らす。学生と非営利は免除 | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 

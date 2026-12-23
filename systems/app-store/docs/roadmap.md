@@ -1,0 +1,116 @@
+# Roadmap: App Store
+
+## 進め方の原則
+
+- **止める力を先に、広げる力を後に。** E9（公開の後の措置）が訓練を通るまで、外の開発者のアプリを公開しない。
+- **細い 1 本を最初に通す（walking skeleton）。** 合成のアプリを、提出 → 人の承認 → 署名 → 1 台の端末 → A4 で停止 → 戻し、まで通す。購入はその後に足す。
+- **PoC を先にする。** 転送の量、端末の検証の速さ、停止の届き方は、想定のまま本体を作らない。
+- **契約を先に固定する。** 端末との契約（DC-1〜DC-9）、目録、停止の一覧の形は、一度端末に載ると直しにくい。E8 の前に形を固める。
+- **規則は 1 つのコードに置く。** 遷移、権利、署名の検証、料率は、それぞれ 1 か所だけが決める。
+- **法務待ちの Story は承認しない。** 作っておけるのは、`legal.*` が空なら閉じる形までである。
+
+## Epic
+
+PM が持つ。変更の一覧は、各変更の `spec.md` の frontmatter（`epic`）から集計する。
+
+| Epic | 目的 | 状態 |
+| --- | --- | --- |
+| E1 | 基盤 | 未着手 |
+| E2 | 開発者の登録 | 未着手 |
+| E3 | アプリと提出 | 未着手 |
+| E4 | 自動の解析 | 未着手 |
+| E5 | 審査 | 未着手 |
+| E6 | 署名と鍵 | 未着手 |
+| E7 | 配信 | 未着手 |
+| E8 | 端末の契約とクライアント | 未着手 |
+| E9 | 公開の後の措置 | 未着手 |
+| E10 | 購入と権利 | 未着手 |
+| E11 | 価格・税・台帳 | 未着手 |
+| E12 | 定期購入 | 未着手 |
+| E13 | 返金と通知 | 未着手 |
+| E14 | 家族と未成年 | 未着手 |
+| E15 | 開発者への支払い | 未着手 |
+| E16 | 検索・順位・レビュー | 未着手 |
+| E17 | 開いた道 | 未着手 |
+| E18 | 法令の対応と GA の判定 | 未着手 |
+
+E19 以降（MVP の後）：検索の広告、編集の特集、企業の中だけの配布、試験の配布、ゲームの機能、別のストアの運営。
+
+### Epic の依存
+
+アプリの流れの依存を示す。E1 はすべての前提、E18 はすべての後なので省いた。
+
+```mermaid
+flowchart LR
+    e2["E2 開発者"] --> e3["E3 提出"]
+    e3 --> e4["E4 自動の解析"]
+    e4 --> e5["E5 審査"]
+    e5 --> e6["E6 署名"]
+    e6 --> e7["E7 配信"]
+    e6 --> e8["E8 端末"]
+    e7 --> e9["E9 措置"]
+    e8 --> e9
+    e9 --> e16["E16 検索・レビュー"]
+```
+
+お金の流れの依存を示す。E11 は、E10 の最初の注文より前に、仕訳の型だけを決めておく。
+
+```mermaid
+flowchart LR
+    e8["E8 端末"] --> e10["E10 購入と権利"]
+    e11["E11 価格・税・台帳"] --> e10
+    e10 --> e12["E12 定期購入"]
+    e10 --> e13["E13 返金と通知"]
+    e10 --> e14["E14 家族と未成年"]
+    e11 --> e15["E15 支払い"]
+    e13 --> e15
+    e14 --> e17["E17 開いた道"]
+    e15 --> e17
+```
+
+### Story
+
+最初の切り分けである。領域の文書を書くときに見直す。
+
+| Epic | Story |
+| --- | --- |
+| E1 | `aws-accounts-and-network`、`aurora-three-clusters-and-rls`、`outbox-and-inbox`、`operator-access-and-audit-log`、`flags-and-legal-config`、`agent-identity-deny-tests` |
+| E2 | `developer-enrolment-and-identity`、`organisation-roles`、`agreement-versions`、`app-transfer` |
+| E3 | `app-build-version-model`、`submission-upload`、`listing-revisions`、`re-review-class-table`、`server-side-content-declaration` |
+| E4 | `package-processor-sandbox`、`static-checks`、`dynamic-analysis-farm`、`similar-app-detection`、`post-release-recheck` |
+| E5 | `review-triage-poc`、`submission-state-machine`、`reviewer-console`、`guideline-versions-and-precedents`、`double-review-sampling`、`expedite-and-appeal` |
+| E6 | `store-verify-device-poc`、`root-key-ceremony`、`signing-service`、`developer-certificates`、`key-rotation-drill` |
+| E7 | `delta-ratio-poc`、`cdn-price-poc`、`variant-builder`、`chunk-store-and-manifest`、`two-cdn-routing`、`phased-release`、`preload-and-update-pacing` |
+| E8 | `device-contract-suite`、`client-install-and-update`、`client-stoplist-check`、`client-accessibility` |
+| E9 | `stop-propagation-poc`、`enforcement-actions-and-approval`、`stoplist-publisher`、`stop-reversal`、`monthly-stop-drill`、`user-and-developer-notices` |
+| E10 | `order-and-payment-attempt`、`entitlement-events`、`signed-transactions`、`offline-entitlement`、`restore-purchases` |
+| E11 | `ledger-journals`、`price-tiers-and-fx`、`commission-schedule`、`tax-rule-table`、`reconciliation` |
+| E12 | `renewal-peak-poc`、`subscription-state-machine`、`grace-and-billing-retry`、`plan-change`、`price-increase-consent` |
+| E13 | `refund-rules-and-queue`、`chargebacks`、`server-notifications`、`notification-history-api` |
+| E14 | `family-group-and-sharing`、`ask-guardian`、`age-band`、`minor-cancellation-case` |
+| E15 | `monthly-close`、`payout-batch-and-approval`、`payout-holds`、`developer-statements`、`withholding` |
+| E16 | `search-index-and-ranking`、`charts`、`ratings-and-reviews`、`integrity-scoring-and-recount` |
+| E17 | `baseline-review-scope`、`payment-routes`、`route-notices`、`reported-transactions`、`alternative-store-registry` |
+| E18 | `legal-catalog`、`transparency-report`、`public-authority-requests`、`load-and-dr-drill`、`external-pentest`、`ga-decision` |
+
+## エージェントに任せないこと
+
+| 任せないこと | 理由 | 誤りを止める仕組み |
+| --- | --- | --- |
+| 却下、新しいアプリの承認、異議の決定 | 開発者の事業を止める・利用者を危険にさらす | 人の決定の行がない遷移を DB の制約で拒む |
+| 端末での停止と、その戻し | 何千万台に一度に及ぶ | `signing-service` が、人のパスキーの承認を自分で確かめる |
+| 署名の鍵と根の式 | 漏れれば全端末に及ぶ | 別のアカウント。エージェントの身分に経路がない |
+| 手数料の率、税の規則、`legal.*` | 契約と法令 | 表の変更に PM・経理・法務の承認 |
+| 支払いの一括の承認、手での仕訳 | お金が外に出る | 作る人と承認する人を分ける |
+| 決定表と性質の承認 | 実装の都合で緩む | QA の承認。CODEOWNERS |
+
+## 後回しにしたもの
+
+| もの | 理由 | 見直す時 |
+| --- | --- | --- |
+| ほかのストアの受け入れを開くこと | L1 と P6 の結論が要る。基準の審査は MVP で作る | L1 の後 |
+| 2 つのバージョンの間のパッチ | チャンクで足りるかを先に測る | `delta-ratio-poc` の後 |
+| 学習した順位のモデル | 説明できる式を先に出す | S2 |
+| 海外の市場 | 税と法令の表が増える。形は国ごとに持てる | S2 の計画 |
+| 12 か月の約束がある月払い | 解約と未成年の取り消しが絡む | E12 の後 |
+| 検索の広告 | 自然の順位の信用を先に作る | E19 |
