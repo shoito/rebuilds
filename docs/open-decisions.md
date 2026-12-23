@@ -226,6 +226,19 @@
 | unix-like | [ADR-0164](../systems/unix-like/docs/decisions/0164-syscall-fuzzing-harness-and-oracles.md) | システムコールのファジングの道具と判定 | 2026-12-19 |
 | unix-like | [ADR-0170](../systems/unix-like/docs/decisions/0170-measurement-method-and-result-format.md) | 性能の計測の方法と、結果の形 | 2026-12-19 |
 | unix-like | [ADR-0171](../systems/unix-like/docs/decisions/0171-s1-resource-limits-defaults.md) | S1 の資源の上限の既定値を 1 つの表にまとめる | 2026-12-19 |
+| vscode | [ADR-0001](../systems/vscode/docs/decisions/0001-stack-process-model-and-original-parts.md) | Rust の核と Web の技術の画面を CEF に載せ、危ないものを別のプロセスに置く | 2026-12-23 |
+| vscode | [ADR-0002](../systems/vscode/docs/decisions/0002-text-buffer-and-versioning.md) | 本文を不変の B+ 木の rope で持ち、バージョンつきの写しを配る | 2026-12-23 |
+| vscode | [ADR-0003](../systems/vscode/docs/decisions/0003-keystroke-path-and-latency-budget.md) | 打鍵から画面までの経路では、拡張・LSP・ディスク・網を待たない | 2026-12-23 |
+| vscode | [ADR-0004](../systems/vscode/docs/decisions/0004-rendering-ime-and-accessibility.md) | 見える行だけを DOM で描き、入力は EditContext で受け、読み上げに同じ本文を渡す | 2026-12-23 |
+| vscode | [ADR-0005](../systems/vscode/docs/decisions/0005-workspace-trust.md) | 開いたフォルダーは信頼するまで、中のものを実行しない | 2026-12-23 |
+| vscode | [ADR-0006](../systems/vscode/docs/decisions/0006-extension-isolation-permissions-and-api.md) | 拡張は WASM の部品として隔離し、宣言した権限とバージョンつきの API だけを渡す | 2026-12-23 |
+| vscode | [ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md) | 拡張はレジストリが署名した目録からだけ入れ、検査・待ち・取り下げを通す | 2026-12-23 |
+| vscode | [ADR-0008](../systems/vscode/docs/decisions/0008-durability-save-and-crash-recovery.md) | 未保存の編集を手元の記録に残し、保存は置き換えで行い、外の変更を上書きしない | 2026-12-23 |
+| vscode | [ADR-0009](../systems/vscode/docs/decisions/0009-lsp-versioned-requests-and-stale-results.md) | LSP の要求を本文のバージョンに結び、古い結果は種類ごとの表で捨てるか直す | 2026-12-23 |
+| vscode | [ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md) | AI エージェントを、署名・公開・取り下げ・安全の表・予算の値から外す | 2026-12-23 |
+| vscode | [ADR-0011](../systems/vscode/docs/decisions/0011-app-update-and-rollback.md) | アプリは段階で自動更新し、起動できなければ前のバージョンに戻す | 2026-12-23 |
+| vscode | [ADR-0012](../systems/vscode/docs/decisions/0012-ai-agent-edits-and-commands.md) | AI の編集は戻せる形で当てて後から見せ、コマンドは実行の前に人が許す | 2026-12-23 |
+| vscode | [ADR-0013](../systems/vscode/docs/decisions/0013-telemetry-and-privacy.md) | 計測は同意した人からだけ集め、ソースコード・パス・打った文字を型で送れなくする | 2026-12-23 |
 | リポジトリ共通 | [ADR-0010](decisions/0010-primer-reader-levels.md) | 前提知識の資料に読み手の 3 段を設け、要点と設計の判断の地図をデータから SVG で作る | 2026-11-29 |
 | リポジトリ共通 | [ADR-0011](decisions/0011-reader-hooks-and-reading-events.md) | 題材を読み始め・読み続ける仕掛けを資料に足し、読了と次の題材への移動を測る | 2026-12-20 |
 
@@ -272,6 +285,7 @@
 | stripe | 9 | [intent.md](../systems/stripe/docs/intent.md) |
 | uber | 9 | [intent.md](../systems/uber/docs/intent.md) |
 | unix-like | 3 | [intent.md](../systems/unix-like/docs/intent.md) |
+| vscode | 8 | [intent.md](../systems/vscode/docs/intent.md) |
 | workday | 58 | [intent.md](../systems/workday/docs/intent.md) |
 | x | 12 | [intent.md](../systems/x/docs/intent.md) |
 | youtube | 10 | [intent.md](../systems/youtube/docs/intent.md) |
@@ -352,6 +366,16 @@
 | PM-066 | Netskope | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013）（P30） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-067 | Netskope | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか（P31） | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-068 | Netskope | SCIM で取り込まない管理者（委託先など）を持つか。持つなら管理者の連絡先を `users` の外に置くことになり、[security.md](../systems/netskope/docs/architecture/security.md) の 10 節（個人のデータは `users` だけ）と合わない | 持たない（管理者はテナントの IdP の社員で SCIM で取り込む。データモデルは `tenant_admins.user_ref` を NOT NULL にした） | [data-model.md](../systems/netskope/docs/architecture/data-model.md) の 9 節、[tenants-and-admins.md](../systems/netskope/docs/architecture/data-model/tenants-and-admins.md) の 2.3 節 | 待ち |
+| PM-069 | VS Code | Linux のデスクトップ版を S1 に入れるか（P1） | 入れない。実行の側だけ CI で動かし、S2 の始めに決める | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-070 | VS Code | Vim のような操作の体系を核の機能として作るか（拡張では作れない）（P2） | S1 では作らず、できないことを明記する。試しの利用者の声で S2 に入れる | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-071 | VS Code | 計測を、同意した人だけにするか、既定で送るか（P3） | 同意した人だけ | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-072 | VS Code | AI の提供者を、利用者の契約だけにするか、本システムが中継して売るか（P4） | 利用者の契約だけ | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-073 | VS Code | AI のコマンドを、砂場の中なら毎回たずねずに動かしてよいか（P5） | S1 は毎回たずねる。`agent-sandbox-poc` と確認の疲れの計測の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-074 | VS Code | 拡張が HTML で描く画面を S1 に入れるか（P6） | 入れない。宣言の部品だけで始める | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-075 | VS Code | 公式に支える拡張の言語（P7） | Rust と TypeScript。TypeScript は `ext-runtime-poc` の結果で確定する | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-076 | VS Code | レジストリを通さない拡張の導入を許すか（P8） | 開発者の設定でだけ許し、印を出し続ける | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-077 | VS Code | 誰から、何の代金を取るか（無料、組織の管理の機能、拡張の販売）（P9） | 決めていない。S1 は無料で、拡張の販売は扱わない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-078 | VS Code | 支える OS の古さ（P10） | macOS は最新から 3 つ、Windows は 11 だけ。CEF が支える範囲を超えない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
