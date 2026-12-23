@@ -121,6 +121,19 @@
 | coinbase | [ADR-0073](../systems/coinbase/docs/decisions/0073-osaka-dr-and-market-restart.md) | 大阪で入力の記録を追い続け、再生の終わりを正として板を再開する | 2026-11-15 |
 | coinbase | [ADR-0074](../systems/coinbase/docs/decisions/0074-engine-swap-in-planned-halt-window.md) | エンジンを写しで先に確かめ、予定した板の停止の時間に入れ替える | 2026-11-15 |
 | coinbase | [ADR-0075](../systems/coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定の束として出す | 2026-11-15 |
+| kindle | [ADR-0001](../systems/kindle/docs/decisions/0001-platform-and-stack.md) | 組版の核は Rust で 1 つだけ作り、サーバーは共通の基盤に置く | 2026-12-23 |
+| kindle | [ADR-0002](../systems/kindle/docs/decisions/0002-position-model.md) | 本の中の位置を、画面ではなく本文の文字で指す | 2026-12-23 |
+| kindle | [ADR-0003](../systems/kindle/docs/decisions/0003-typesetting-engine.md) | 組版エンジンを自作し、同じ入力から同じ行を作る | 2026-12-23 |
+| kindle | [ADR-0004](../systems/kindle/docs/decisions/0004-reading-state-sync.md) | 「最後に読んだ所」と「いちばん先」を分けて同期する | 2026-12-23 |
+| kindle | [ADR-0005](../systems/kindle/docs/decisions/0005-book-package-and-conversion.md) | 入稿を 1 つの中間の形に直し、部分ごとに開けるパッケージで配る | 2026-12-23 |
+| kindle | [ADR-0006](../systems/kindle/docs/decisions/0006-licence-and-rights-protection.md) | 端末ごとのライセンスで本を開き、買った本に期限を付けない | 2026-12-23 |
+| kindle | [ADR-0007](../systems/kindle/docs/decisions/0007-revision-and-withdrawal.md) | 売ることを止めても、買った人の本は消さない | 2026-12-23 |
+| kindle | [ADR-0008](../systems/kindle/docs/decisions/0008-subscription-reading-and-payout.md) | 読み放題は「読んだ標準ページ」で数え、会員ごとの会費を分ける | 2026-12-23 |
+| kindle | [ADR-0009](../systems/kindle/docs/decisions/0009-fixed-layout-and-manga.md) | 漫画は画像の列として持ち、見開きの組は本の側で決める | 2026-12-23 |
+| kindle | [ADR-0010](../systems/kindle/docs/decisions/0010-epaper-rendering.md) | 電子ペーパーは画面の能力の表で扱い、描き直しの回数を抑える | 2026-12-23 |
+| kindle | [ADR-0011](../systems/kindle/docs/decisions/0011-speech-and-accessibility.md) | 作者の読み上げの設定は、読み上げソフトを止めない | 2026-12-23 |
+| kindle | [ADR-0012](../systems/kindle/docs/decisions/0012-reading-history-privacy.md) | 読書の記録は目的ごとに分け、作者には合計だけを見せる | 2026-12-23 |
+| kindle | [ADR-0013](../systems/kindle/docs/decisions/0013-agent-boundaries.md) | 取り下げ・支払いの式・鍵・組版の正解を AI エージェントに任せない | 2026-12-23 |
 | netskope | [ADR-0001](../systems/netskope/docs/decisions/0001-platform-and-stack.md) | 制御の面は共通の基盤、データプレーンは自前の PoP に置く | 2026-12-21 |
 | netskope | [ADR-0002](../systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md) | データプレーンのプロキシを Rust で自作し、汎用の crate を使う | 2026-12-21 |
 | netskope | [ADR-0003](../systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md) | 通信を HTTP/3 の上の流れで PoP に運び、GSLB と遅れで PoP を選ぶ | 2026-12-21 |
@@ -316,6 +329,7 @@
 | github | 表の形でない（intent を見る） | [intent.md](../systems/github/docs/intent.md) |
 | gmail | 10 | [intent.md](../systems/gmail/docs/intent.md) |
 | google-calendar | 10 | [intent.md](../systems/google-calendar/docs/intent.md) |
+| kindle | 14 | [intent.md](../systems/kindle/docs/intent.md) |
 | linear | 8 | [intent.md](../systems/linear/docs/intent.md) |
 | mercari | 13 | [intent.md](../systems/mercari/docs/intent.md) |
 | netskope | 9 | [intent.md](../systems/netskope/docs/intent.md) |
@@ -464,6 +478,20 @@
 | PM-122 | Bitwarden | マスターパスワードに加える第 2 の秘密を持たせるか（P14） | S1 は持たせず、強さの条件とパスキーで補う。S2 で選べる形を検討 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-123 | Bitwarden | 対応する OS とブラウザの下限（P15） | iOS 17、Android 14（自動入力だけなら下げる余地あり）、主なブラウザの直近 2 つ | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-124 | Bitwarden | クライアントのソースを公開するか（P16） | 公開を推す。再現できるビルドを外から確かめるのに要る | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-125 | Kindle | 1 アカウントに登録できる端末の数（P1） | 10 台。外す操作は 30 日に 5 台まで。本ごとの上限は設けない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-126 | Kindle | 改訂の届け方の既定（P2） | 訂正は自動、変更は読者が選ぶ。買った時の内容も選べる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-127 | Kindle | 読み放題の分け方（会員ごとか、全体の基金か）と分配率（P3） | 会員ごと。分配率は 50% を仮に置き、`payout-sim-poc` の後に決める | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-128 | Kindle | 漫画と文字の本の、量の係数（P4） | 固定レイアウト 0.5 を仮に置き、分野ごとの取り分を見て決める | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-129 | Kindle | 権利の保護の既定（P5） | 「保護あり」を既定にし、作者が本ごとに「なし」を選べる | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-130 | Kindle | 作者が、アプリの「聞く」を止められるようにするか（P6） | 止められる。OS の読み上げソフトは常に使える | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-131 | Kindle | S1 で成人向けの本を扱うか（P7） | 扱わない（L13 の結論の後に見直す） | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-132 | Kindle | サービスが終わるときに、読者へ何を約束するか（P8） | 終わりの知らせから 12 か月の再ダウンロードと、期限のないライセンス | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-133 | Kindle | 権利の理由で利用を止めたときの返金（P9） | 購入からの期間によらず全額 | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-134 | Kindle | ブラウザで読む機能を S1 に入れるか（P10） | 入れない。ブラウザは購入と投稿だけ | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-135 | Kindle | S1 で受ける電子ペーパーの端末（P11） | Android の系統で、鍵の保管と描き直しの種類を確かめられた 2 機種 | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-136 | Kindle | 試し読みの量（P12） | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-137 | Kindle | 原価の目標 0.06 USD が妥当か（見込みは約 0.05 USD）（P13） | `delivery-cost-poc` の後に見直す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-138 | Kindle | 読み放題に入れる本に、ほかの店で売らないことを求めるか（P14） | 求めない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
