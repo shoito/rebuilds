@@ -75,14 +75,14 @@ Document Server
 
 | メッセージ | 中身 |
 | --- | --- |
-| `Welcome` | `session_id`、`level`、`resumed: bool`、`judged_client_seq`（判定した最後の番号。4.4 節）、`seq`（ジャーナルに書けた最後の `seq`）、`region_gen`（今の世代。[ADR-0048](../decisions/0048-osaka-dr-with-journal-generations.md)）、`load: LoadPlan`（[file-storage-and-history.md](file-storage-and-history.md) の 6 節）、`participants`、`features`（文書のフラグ。ADR-0055）、`batch_interval_ms`（まとめの間隔。ADR-0052） |
+| `Welcome` | `session_id`、`level`、`stopped: bool`（ファイルの編集を止めている間。11 節）、`resumed: bool`、`judged_client_seq`（判定した最後の番号。4.4 節）、`seq`（ジャーナルに書けた最後の `seq`）、`region_gen`（今の世代。[ADR-0048](../decisions/0048-osaka-dr-with-journal-generations.md)）、`load: LoadPlan`（[file-storage-and-history.md](file-storage-and-history.md) の 6 節）、`participants`、`features`（文書のフラグ。ADR-0055）、`batch_interval_ms`（まとめの間隔。ADR-0052） |
 | `Ack` | `client_seq`、`seq`、`server_ops: Vec<Op>`（サーバーが書き換えた値、足した操作） |
 | `Reject` | `client_seq`、`code`（6 節の表）、`detail`（ノードの ID だけ。中身を含めない） |
 | `Committed` | `seq`、`session_id`、`client_seq`、`ops`、`server_ops`（他の人の確定した変更。再接続で受け損ねた範囲を送るときは、自分の変更も入る。9 節） |
 | `PageData` | `page_id`、`chunk_refs`、`at_seq`（`LoadPage` への応答。`at_seq` までの `Committed` を送り終えてから返す。6.3 節） |
 | `PresenceBatch` | `entries: [{session_id, page_id, cursor, selection, viewport, state}]`（変わったものだけ） |
 | `Participants` | 参加と退出（`session_id`、`user_id`、`level`、`color`） |
-| `RoleChanged` | `level`（`view`・`edit`・`owner`）、`batch_interval_ms`（書き込みの予算の段が変わったときの指示。ADR-0052） |
+| `RoleChanged` | `level`（`view`・`edit`・`owner`）、`stopped: bool`（同上）、`batch_interval_ms`（書き込みの予算の段が変わったときの指示。ADR-0052） |
 | `ResumeToken` | `token`、`expires_at`（Gateway が `Welcome` の直後と 30 秒ごとに出す。60 秒・1 回だけ。permissions-and-sharing.md の 5.5 節） |
 | `Kick` | `reason`（`owner_changed`・`forbidden`・`file_deleted`・`version_mismatch`・`overloaded`・`server_shutdown`・`resync_required`・`ticket_required`）、`retry_after_ms` |
 | `Pong` | 時刻（`Ping` への応答。Gateway は、20 秒のあいだ何も送っていない接続にも送る。[infrastructure.md](infrastructure.md) の 4 節） |
@@ -312,6 +312,7 @@ stateDiagram-v2
 
 - `Welcome.judged_client_seq` より後の `pending` は、`client_seq` の順に送り直す。送り直しは、ジャーナルに記録した `(session_id, client_seq)` で重複を除く（4.5 節）。
 - `judged_client_seq` 以下の `pending` は、`Welcome` を受けた時にはまだ外さない。送られてくる `Committed` を順に当て、自分の変更が届いたら外す。`Welcome.seq` まで当てた後にも残っていれば、拒否されていたものなので、外して `Reject` と同じ知らせを出す。
+- `last_seq` より後に文書のフラグの切り替えがあれば、範囲の内でも読み込み直しを指示する（[ADR-0055](../decisions/0055-staged-rollout-and-schema-changes.md)）。
 - 読み込み直しでは、`judged_client_seq` 以下の `pending` を、読み込みが終わった時に外す。確定したか拒否されたかは見分けられないので、件数だけを知らせ、Undo の履歴からも外す（10 節）。
 
 > 2026-12-23 の注記：前は、`Welcome` が返す番号（確定した最後の番号）以下の `pending` を、`Welcome` を受けた時に外し、受け損ねた自分の変更には `ops` のない `Ack` が届いていた。変更の値がどこにも残らず、本人の画面だけが古い値に戻って直らない。
@@ -344,6 +345,7 @@ ADR-0012。
 - Gateway と Document Server は判定関数を持たない。接続時は、API が判定関数を通して発行した能力のチケットの `level` を使う（[ADR-0030](../decisions/0030-single-policy-engine-and-signed-capabilities.md)）。権限の変更は `acl.changed { org_id, acl_version, file_ids? }` として Gateway に届き、Gateway は該当する接続を API の一括の判定で判定し直す（[ADR-0031](../decisions/0031-org-acl-version-and-connection-revalidation.md)）。セッションの取り消し（`session.revoked`）も同じ経路で切る（[ADR-0043](../decisions/0043-authentication-sessions-and-org-sso.md)）。
   - 読めなくなった：`Kick(forbidden)`。クライアントは画面を閉じ、`pending` を捨てる。
   - 編集できなくなった：Document Server のセッションの水準を変え、クライアントに `RoleChanged(view)`。以後の `Changes` は `Reject(forbidden)`。まだ送っていない `pending` は捨て、件数を画面に出す。送ったものは、確定していることがあるので、`Ack` か `Reject` が来るまで持つ（2026-12-23 に直した。前はすべて捨てていて、確定した自分の変更が本人の画面にだけ出なかった）。
+  - ファイルの編集を止めた（`files.state = maintenance`）：`RoleChanged(view, stopped)` を送る。**権限を失ったのとは違うので、`pending` を捨てない。** Document Server は、送っている途中の `Changes` を拒否せずに、読むのをやめる。画面には未確定の件数を出す。解いたら `RoleChanged(edit)` を送り、クライアントは、判定していない `pending` を送り直す。止めている間につないだ人にも、`Welcome` の `stopped` で同じに扱う。止めている間に編集の権限も失った人は、上の行に従う（2026-12-24 に足した。前は権限を失ったときと同じに扱い、送っている途中の編集と、オフラインでためた編集を捨てていた）。
 - 取りこぼしに備えて、Gateway は 5 分ごとに接続中のすべてのセッションを判定し直す。目標は、権限を外してから接続が切れるまで p99 10 秒（[permissions-and-sharing.md](permissions-and-sharing.md) の 9 節）。
 - ファイルをゴミ箱に入れたら、`Kick(file_deleted)`（[file-storage-and-history.md](file-storage-and-history.md) の 11 節）。
 
@@ -387,9 +389,12 @@ ADR-0011。
 | 割り当てられたタスクが、ファイルを持っていない | 開けない | `not_held` を返し、Router が割り当て直す（[infrastructure.md](infrastructure.md) の 5.2 節） |
 | 二重の持ち主 | 片方のジャーナルの書き込みが失敗する | 失敗した方は `Kick(owner_changed)` を送り、状態を捨てる（[file-storage-and-history.md](file-storage-and-history.md) の 4.4 節） |
 | ジャーナルが遅い・スロットリング | 確定が遅れる。`pending` が伸びる | 再試行。10 秒書けなければ、ファイルを手放す（同上） |
+| 運用で全体の編集を止めた（`ops.multiplayer_read_only`） | 編集が確定しない。画面に「オフライン」と未確定の件数が出る | Document Server は、新しい `Changes` を拒否せずに、読むのをやめる。受け取った分を確定し、チェックポイントを書いて手放し（`released`）、`Kick(server_shutdown, retry_after_ms)` を送る。Gateway は、解くまで新しい接続にも同じ `Kick` を返す（再開の前に確かめるため、合成のボットの組織は除く）。編集は `pending` に残り、解いた後に送り直されて確定する |
 | 1 つの接続が遅い（送信の待ちが伸びる） | Gateway のメモリが伸びる | 8 MiB か 5 秒で `Kick(resync_required)` |
 | クライアントのバグで不正な変更を送り続ける | 拒否が続く | 1 分に 100 回の拒否で `Kick`。拒否の理由をエラーの報告に送る（中身を含めない） |
 | WASM とサーバーの `doc-model` のバージョンが違う | 結果が食い違う | ADR-0053 の 3 つのバージョンの照合で、互換の外だけ `Kick(version_mismatch)`。結果を変える規則は文書のフラグ（`Welcome.features`）で全員そろえる |
+
+> 2026-12-24 の注記：前は、全体の編集を止めている間の `Changes` を `Reject` していた。中身に誤りのない編集が、送っている途中だったというだけで、本人の画面から消える。
 
 ## 14. セキュリティ
 
@@ -416,7 +421,7 @@ ADR-0011。
 - **PROP-MP-008（まとめての挿入）**：2 人が同じ隙間へ同時に n 個ずつ貼り付けても、それぞれのまとまりが連続する（乱数の接頭辞が異なる限り）。
 - **PROP-MP-009（黙って消えない）**：任意の切断・拒否・持ち主の交代・権限の変化の列で、自分の変更はどれも、確定して履歴に入るか、本人に知らせが出る。
 
-次の順番は、生成器に任せず、名前の付いたテストとしても入れる（2026-12-23。使い捨てのモデルで、直す前の規則か、直し方の案が壊れた順番）。
+次の順番は、生成器に任せず、名前の付いたテストとしても入れる（2026-12-23・24。使い捨てのモデルで、直す前の規則か、直し方の案が壊れた順番）。
 
 | # | 順番 | 正しい結果 |
 | --- | --- | --- |
@@ -437,6 +442,9 @@ ADR-0011。
 | 15 | A が、読み込んでいないページを消す → A が Undo する | 中身ごと戻る |
 | 16 | `PageData` に入った変更がジャーナルに書かれる前に、Document Server が落ちる | A の画面に、ファイルにない変更が残らない |
 | 17 | 閲覧だけの A の Document Server が、知らせなしに消える → B が別の持ち主で変える | A の画面にも、B の変更が出る |
+| 18 | A が変更を送る → 届く前に、全体の編集を止める → 解く → A が再接続する | A の変更が確定する |
+| 19 | 文書のフラグの割合を上げる → 持ち主が変わる → A が再接続する | 作り直した状態も A の画面も、確定した時と同じ |
+| 20 | A がオフラインで変える → そのファイルの編集を止める（`maintenance`）→ A が再接続する → 解く | A の変更が確定する |
 
 ### 15.2 決定表
 

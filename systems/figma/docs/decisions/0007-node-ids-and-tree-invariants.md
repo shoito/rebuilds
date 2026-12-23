@@ -33,7 +33,7 @@ ID：
 1 と a を採用する。詳細は [document-model.md](../architecture/document-model.md) の 5・6 節。
 
 - `NodeId = (session_id: u32, local_id: u32)`。8 バイトで、LEB128 にすると多くの ID は 3〜5 バイトになる。
-- `session_id` は、ファイルの状態の `next_session_id` から振る。振ったことを `session_open` の記録としてジャーナルに書き、書けてからクライアントに渡す（[ADR-0003](0003-journal-and-checkpoints.md)）。新しい持ち主は、チェックポイントとジャーナルから `next_session_id` を戻すので、同じ番号を二度振らない。
+- `session_id` は、ファイルの状態の `next_session_id` から振る。振ったことを `session_open` の記録としてジャーナルに書き、書けてからクライアントに渡す（[ADR-0003](0003-journal-and-checkpoints.md)）。新しい持ち主は、チェックポイントとジャーナルから `next_session_id` を戻すので、同じ番号を二度振らない。大阪への切り替えの後は、失った範囲で振った番号を飛ばす（[ADR-0048](0048-osaka-dr-with-journal-generations.md)。2026-12-24 に追記）。
 - `local_id` はクライアントが 1 から数える。`0:0` は `DOCUMENT`、`0:1` は最初のページ、`session_id = 0` はサーバーが作る操作に予約する。
 - ID はファイルの中だけで一意。複製では変えず、別のファイルへの貼り付けでは振り直す。
 - 消したノードの ID は、Undo で作り直すときに再び使える。生きている ID と同じ `create` は拒否する。

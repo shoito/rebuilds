@@ -297,6 +297,7 @@ JournalBatch {                       // zstd で圧縮して journal.body か jo
     server_ops: [Op],                // サーバーが書き換えた値・足した操作
   } ],
   session_opens: [ { session_id: u32, user_id: uuid, seq: u64 } ],
+  feature_changes: [ { seq: u64, features: [FlagId] } ],   // 文書のフラグの切り替え（ADR-0055）
 }
 ```
 

@@ -246,6 +246,7 @@ FileCapabilityTicket（Ed25519 で署名。有効 60 秒。1 回だけ使える�
 ```
 
 - クライアントは、ファイルを開く前に API から取る（[architecture/README.md](README.md) の 2.2 節の 1）。
+- ファイルが `maintenance` のために `level` を `view` に下げたときは、そのことを示す `stopped` を付ける。編集の権限を失ったときと、クライアントの振る舞いが違うからである（[multiplayer.md](multiplayer.md) の 11 節）。
 - Gateway は、署名と期限を確かめ、`jti` を Valkey に記録して使い回しを拒む。Gateway は接続に `level` と `acl_version` を覚え、Document Server へ「書き込みの接続か」を伝える。
 - Document Server は、読み取りの接続から来た変更を拒否する（[ADR-0002](../decisions/0002-central-authoritative-multiplayer.md) の結合テスト）。
 - 署名の鍵は API だけが持ち、Gateway は公開鍵だけを持つ。鍵の入れ替えは `kid` で行う（security.md）。

@@ -121,10 +121,9 @@ PM の方針（「判断が要るところは推奨案でよい」）により�
   - 手元にない形が移ってきたときだけ、ページを読み直す。見ていたフレームが別のページへ行き、中に別の形が入って戻ってくると、その形だけが見えない。
   - 手放す時に、割り当てへ `handoff` と書く。フェンスを上げた返事を失ったときは、書く機会がなく、同じ穴が残る。
   - 無音の見張りを、Gateway かクライアントの片方だけに置く。もう片方の回線が黙って消えると、画面が止まったままになる。
+- **2026-12-24 に、続けて直した穴**：文書のフラグは、持ち主が変わっても評価し直さず、切り替えをジャーナルに書く（[ADR-0055](../decisions/0055-staged-rollout-and-schema-changes.md)）。大阪では、接続の番号を大きく飛ばして振り、本体が届いていない大きな変更は飛びとみなす（[ADR-0048](../decisions/0048-osaka-dr-with-journal-generations.md)）。全体の編集を止めるときは、送っている途中の編集を拒否せず、手元に残して後で確定する（[multiplayer.md](multiplayer.md) の 13 節）。1 つのファイルだけを止めるときも、同じにした（同 11 節。DOC-251）。
 - **直していない穴**（判断が要る）：
-  - 持ち主が変わった時に、文書のフラグが前の持ち主と違う値になりうる（[delivery.md](delivery.md) の 6.1 節）。
-  - `ops.multiplayer_read_only` が、送っている途中の編集を拒否して捨てる。閲覧が続くかどうかも、手順書どうしで違う（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 2、[incident-response.md](../runbooks/incident-response.md)）。
-  - 大阪への切り替えで、東京で最後に振った `session_id` をもう一度振りうる。本体を S3 に置いた大きな変更が大阪にないときの扱いも決まっていない（[ADR-0048](../decisions/0048-osaka-dr-with-journal-generations.md)）。
+  - 全体の編集を止めている間（`ops.multiplayer_read_only`）、閲覧だけを続けられるようにするか（[incident-response.md](../runbooks/incident-response.md)）。
   - ページの間の移動ができるかどうかが、文書によって違う（[editor-and-tools.md](editor-and-tools.md) の 5.1 節、[comments-and-notifications.md](comments-and-notifications.md) の 3.2 節）。
 
 2 人が同じ形を同時に変えるときのモデルは [lab/model.js](../../lab/model.js) に残し、`npm run check` で動かし続ける。ほかは使い捨てのモデルで確かめた。モデルに入れていないのは、時間の長さと時計のずれ、大きさと費用、レイアウトなど導出の値、サーバーが振り直した並びの鍵、2 人が同じ値を書いたときの Undo、3 人以上の編集、4 MiB を超える変更である。

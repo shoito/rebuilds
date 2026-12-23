@@ -334,6 +334,7 @@ Zoom の題材（[clients.md](../../../zoom/docs/architecture/clients.md) の 6 
 | エンジンの panic（WASM の trap） | panic の hook で、ノードの ID と場所だけを記録する。殻は「エラーが起きました。再読み込みします」を出す。送った変更は、サーバーが確定したものは残る。送る前の最大 1 フレーム分の編集は失われうる |
 | 自分の変更の拒否（`Reject`） | 画面を戻し（[multiplayer.md](multiplayer.md) の 7 節）、理由を短く出す（例：「この移動は、親子の関係が循環するためできません」） |
 | 編集の権限を失った（`RoleChanged(view)`） | ツールを移動に戻し、編集の UI を無効にする。編集中のテキストは確定せず閉じる |
+| ファイルの編集が止まった（`RoleChanged(view, stopped)`） | 同じ。ただし、編集中のテキストは手元の変更にしてから閉じる。未確定の変更は残り、解いた後に送る（[multiplayer.md](multiplayer.md) の 11 節） |
 | IME の組み立て中に、他の人がそのテキストのノードを消した | 組み立てを取り消し（`textarea` の blur）、「テキストが削除されました」を出す |
 | React の部品の例外 | その部品のエラーの境界で、パネルだけを出し直す。エンジンとキャンバスは続ける |
 | 描画の簡略化（[rendering-engine.md](rendering-engine.md) の 13 節） | `status` の話題で、殻が帯を出す |

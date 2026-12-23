@@ -81,6 +81,7 @@ JournalBatch {
     server_ops: Vec<Op>,
   } ],
   session_opens: [ { session_id, user_id, seq } ],   // ADR-0007
+  feature_changes: [ { seq, features } ],            // 文書のフラグの切り替え（ADR-0055）
 }
 ```
 
@@ -127,8 +128,8 @@ TransactWriteItems(
 1. `UpdateItem journal[file_id, 0] SET epoch = :E, owner = :me  IF attribute_not_exists(epoch) OR epoch < :E`。失敗したら手を引く（より新しい持ち主がいるか、前の試行が成功していて返事だけを失った）。同じ `epoch` では持ち直さない。手放す前の書き込みが後から届いても、フェンスで止められないためである。次に開く要求で、Router が `epoch` を上げて割り当て直す。
 2. Aurora の `files.checkpoint_seq`・`checkpoint_key`・`checkpoint_gen` を読み、マニフェストとチャンクを読む（5 節）。`checkpoint_gen` が今の世代でなければ使わず、ADR-0048 の手順でマニフェストを選ぶ。
 3. `Query journal  file_id = :f AND seq > :checkpoint_seq`（強い整合性の読み取り、1 MB ごとに続きを読む）。
-4. 項目の範囲が続いているか（`次の seq = 前の end_seq + 1`）を確かめる。飛びがあれば読み込みを止め、ファイルを `maintenance`（理由 `journal_gap`。`files.state`、[data-model/organization.md](data-model/organization.md) の `files`）にしてアラームを出す（12 節）。
-5. `seq` の順に当てる。`session_opens` と各変更の `(session_id, client_seq)` から、セッションの表を戻す。
+4. 項目の範囲が続いているか（`次の seq = 前の end_seq + 1`）を確かめる。`blob_key` の本体がない項目も、飛びとみなす。飛びがあれば読み込みを止め、ファイルを `maintenance`（理由 `journal_gap`。`files.state`、[data-model/organization.md](data-model/organization.md) の `files`）にしてアラームを出す（12 節）。
+5. `seq` の順に、その時点の文書のフラグの規則で当てる（マニフェストの `features` から始め、`feature_changes` の所で変える。ADR-0055）。`session_opens` と各変更の `(session_id, client_seq)` から、セッションの表を戻す。
 6. 受け付けを始める。
 
 - 1 のフェンスの後は、古い持ち主の書き込みはすべてフェンスの `ConditionCheck` で失敗する。3 の読み取りより後に古い持ち主が書き足すことはない。
@@ -417,6 +418,8 @@ stateDiagram-v2
 - チャンクの中身を壊し、1 つ前のチェックポイントからの作り直しを確かめる。
 - ジャーナルの項目を 1 つ消し、飛びの検知とアラームを確かめる。
 - Aurora の行と東京のマニフェストが、大阪のジャーナルより先に進んだ状態で大阪へ切り替える。大阪で確定した変更が、持ち主の交代の後も、大阪のジャーナルを TTL で消した後も残る。東京の最後の変更を見ていた接続は、読み込み直して全員と同じ状態になる。
+- 大きな変更の本体だけが大阪に届いていない状態で切り替える。ファイルが開き、東京が戻った後に、その変更がバージョンとして戻る。
+- 東京で `session_id` を受け取り、それが大阪に届かなかった接続が、大阪で未確定の変更を送り直す。その間に大阪で作られたノードと、ID が重ならない。
 - 大阪への複製の遅れ（グローバルテーブルの複製の一時停止。AWS FIS の操作がある。[What is Amazon DynamoDB?](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html)）の中でリージョンを切り替え、損失が 1 分以内に収まる（E12 の DR 訓練）。
 
 ### 14.3 本番での検証（本家に倣う）

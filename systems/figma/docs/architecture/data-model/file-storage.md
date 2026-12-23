@@ -252,9 +252,9 @@ TransactWriteItems(
 | 用途 | 操作 |
 | --- | --- |
 | 回復・Render Worker・file-read | `checkpoint_gen` が今の世代のとき、`Query pk = :pk AND seq > :checkpoint_seq`（強い整合性。1 MB ごとに続きを読む） |
-| 世代をまたぐ回復・読み取り（`checkpoint_gen` が今の世代でないとき） | 今の世代の `seq = 0` を読む。`base_*` があれば、元の世代の `pk` を `base_end_seq` まで、続けて今の世代を `Query`。なければ、元の世代の `pk` を飛びの手前まで `Query`（ADR-0048） |
+| 世代をまたぐ回復・読み取り（`checkpoint_gen` が今の世代でないとき） | 今の世代の `seq = 0` を読む。`base_*` があれば、元の世代の `pk` を `base_end_seq` まで、続けて今の世代を `Query`。なければ、元の世代の `pk` を飛びの手前まで `Query`（`blob_key` の本体が S3 にない項目も飛びとみなす。ADR-0048） |
 | 完全な削除 | 全世代の `pk` を `Query` し、`BatchWriteItem` の削除（25 件ずつ） |
-| `dr-salvage` | 元の世代の `pk` で `seq > base_end_seq` を `Query` |
+| `dr-salvage` | 元の世代の `pk` で `seq > base_end_seq` を `Query`（項目と S3 の本体がそろってから） |
 
 - 索引（GSI）は持たない。1 ファイルの書き込みは末尾の 1 パーティションに集まる（[capacity.md](../capacity.md) の 4.2 節。1 ファイルの予算は毎秒 400 単位）。
 - S1 の規模：1 日約 5,000 万件の変更（まとまりで平均毎秒 580 項目）、30 日で約 2.3 TB（東京と大阪で各 1 つ）。
@@ -310,7 +310,7 @@ Document Server のタスクの生存と負荷。リージョンの中の事実�
 | S-1 | 変更は、ジャーナルに書けてから `Ack`・`Committed` を出す | ADR-0003 |
 | S-2 | ジャーナルの書き込みは、フェンスの `epoch` の一致と `seq` の未使用の 2 つを条件にした 1 つの `TransactWriteItems` | ADR-0024、本題材の AGENTS.md |
 | S-3 | チェックポイントのマニフェストは、`durable_seq ≥ S` になってから書く。Aurora の `checkpoint_seq` はマニフェストの後に進める | [file-storage-and-history.md](../file-storage-and-history.md) の 5.2 節 |
-| S-4 | 回復は、フェンスを上げてから、ジャーナルを強い整合性で読む。`seq` の飛びがあれば止め、`files.state = maintenance`（`journal_gap`） | 同 4.4 節 |
+| S-4 | 回復は、フェンスを上げてから、ジャーナルを強い整合性で読む。`seq` の飛び（`blob_key` の本体がない項目を含む）があれば止め、`files.state = maintenance`（`journal_gap`） | 同 4.4 節 |
 | S-5 | 掃除は `files.checkpoint_key` の指すマニフェストと、バージョンの印のあるマニフェストのチャンクを消さない。集合にないチャンクも 7 日は残す | 同 5.4 節 |
 | S-6 | 完全な削除は、割り当てを `deleted` にしてから、ジャーナル・S3（東京と大阪）・メタデータの順に消す | 同 11.2 節、ADR-0045 |
 

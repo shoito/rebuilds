@@ -469,7 +469,7 @@ DynamoDB：
 | J-3 | フェンスの `epoch` は増えるだけで、`file_leases.epoch` と同じ値。新しい持ち主はフェンスを上げてからジャーナルを読む | `epoch < :E` の条件、PROP-FS-007 | ADR-0024、ADR-0047 |
 | J-4 | 1 つの世代の中で、項目の `seq` の範囲は隙間なく続く。飛びがあれば読み込みを止め、`maintenance`（`journal_gap`） | 回復での検査、障害注入 | [file-storage-and-history.md](file-storage-and-history.md) の 4.4 節 |
 | J-5 | 再試行は同じ `ClientRequestToken` と同じ中身で行い、二重に書かれない | `hash(file_id, epoch, start_seq)` | ADR-0024 |
-| J-6 | `session_id` は二度振らない。振ったことをジャーナルに書いてから渡す | `next_session_id` をチェックポイントとジャーナルから戻す | ADR-0007 |
+| J-6 | `session_id` は二度振らない。振ったことをジャーナルに書いてから渡す | `next_session_id` をチェックポイントとジャーナルから戻す。元の世代の状態から回復するときは 2^20 を足す | ADR-0007、ADR-0048 |
 | J-7 | チェックポイント A と `(A, B]` のジャーナルから作った状態は、チェックポイント B と同じバイト列 | 正準形、PROP-FS-002、影の検証 | ADR-0008 |
 
 ### 6.3 木と並び
