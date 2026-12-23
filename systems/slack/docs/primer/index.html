@@ -515,7 +515,7 @@
     <h2>接続・切断・差分取得</h2>
     <p>ノート PC を閉じる、電車でトンネルに入る、サーバーをデプロイする。WebSocket は頻繁に切れます。切れても欠けないようにするのが、この設計の要です。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="再接続の流れ。クライアントは手元に seq 41 まで持っている。API から 1 回限りのチケットを受け取り、Gateway に hello で渡す。Gateway は購読してから DB の reader で heads を読み、ready で heads 45 を返す。クライアントは after_seq=41 で差分を取り、42〜45 を当てる。差分が 1,000 件を超えたら最新のページを取り直す">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="再接続の流れ。クライアントは手元に seq 41 まで持っている。API から 1 回限りのチケットを受け取り、Gateway に hello で渡す。Gateway は購読してから、API を通して heads を読み、ready で heads 45 を返す。クライアントは after_seq=41 で差分を取り、42〜45 を当てる。差分が 1,000 件を超えたら最新のページを取り直す">
         <g data-step="1">
           <rect x="20" y="30" width="160" height="286" rx="8" class="v-box v-accent"/>
           <text x="100" y="56" text-anchor="middle" class="v-title">クライアント</text>
@@ -526,7 +526,7 @@
           <rect x="600" y="160" width="180" height="60" rx="6" class="v-box"/>
           <text x="690" y="195" text-anchor="middle">Gateway</text>
           <rect x="600" y="260" width="180" height="56" rx="6" class="v-box v-muted"/>
-          <text x="690" y="284" text-anchor="middle">DB（reader）</text>
+          <text x="690" y="284" text-anchor="middle">API → DB（reader）</text>
           <text x="690" y="304" text-anchor="middle" class="v-small">heads を読む</text>
         </g>
         <g data-step="2">
@@ -564,7 +564,7 @@
         <li>接続が切れた。手元には seq 41 まである。</li>
         <li>API が短命で 1 回限りの<strong>チケット</strong>を発行する。ブラウザの WebSocket はヘッダーを付けられないため、Cookie や Bearer の代わりにこれで認証する。</li>
         <li>Gateway に接続し、<code>hello</code> でチケットを渡す。</li>
-        <li>Gateway は読めるチャンネルを<strong>購読してから</strong>、各チャンネルの <code>last_seq</code> を読む（理由は次の節）。</li>
+        <li>Gateway は読めるチャンネルを<strong>購読してから</strong>、各チャンネルの <code>last_seq</code> を API に聞く（理由は次の節）。</li>
         <li><code>ready</code> でチャンネルごとの最新の <code>seq</code>（heads）を受け取り、手元の値と比べる。41 と 45 なので 42〜45 が足りない。</li>
         <li><code>GET …/events?after_seq=41</code> で差分を取り、<code>seq</code> の順に当てる。重複は <code>seq</code> で捨てる。接続中も、受け取った <code>seq</code> が「直前 + 1」でないか、60 秒ごとに比べて足りなければ、同じように取りに行く。</li>
         <li>差分が 1,000 件を超えたら、差分をあきらめて最新のページを取り直す。</li>
@@ -586,7 +586,7 @@
 
   <section class="s" id="subscribe-first">
     <h2>購読してから読む：隙間を作らない</h2>
-    <p>再接続の 4 段目で、Gateway は「購読を始める」と「<code>last_seq</code> を読む」の 2 つをします。この順を逆にすると、間に起きたイベントがどちらにも入らず、誰も気づかないまま抜けます。</p>
+    <p>再接続の 4 段目で、Gateway は「購読を始める」と「<code>last_seq</code> を読む（API に聞く）」の 2 つをします。この順を逆にすると、間に起きたイベントがどちらにも入らず、誰も気づかないまま抜けます。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="上は逆の順：last_seq を先に読み、その後に seq 51 が起き、それから購読を始めるので 51 を取りこぼす。下は正しい順：先に購読を始め、seq 51 は Gateway が溜めておき、last_seq を読んだ後に届くので取りこぼさない">
         <text x="790" y="22" text-anchor="end" class="v-small">時間 →</text>

@@ -197,7 +197,7 @@ Relay から Worker へのメッセージは「きっかけ」で、Worker は�
 | ストア | キー | 中身 | 追い出し |
 | --- | --- | --- | --- |
 | `messages` | `[workspace_id, channel_id, seq]` | 最近開いたチャンネルの最新側のメッセージ（行ごとの `as_of_seq` を含む） | LRU（全体 50 MB） |
-| `channel_state` | `[workspace_id, channel_id]` | `applied_seq`、窓の範囲、最後に開いた時刻 | LRU |
+| `channel_state` | `[workspace_id, channel_id]` | `applied_seq`、窓の範囲、最後に開いた時刻、保持期間 | LRU |
 | `outbox` | `client_msg_id` | 未送信のメッセージ | しない |
 | `drafts` | `[workspace_id, channel_id, thread_root_id]` | 下書き | しない |
 | `meta` | 固定 | スキーマのバージョン、キャッシュの総量、ワークスペースごとの `seq_epoch` | — |

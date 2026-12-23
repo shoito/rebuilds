@@ -67,9 +67,9 @@ Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、
 | --- | --- | --- | --- |
 | `event.created` | `{ event_id, type, created_on }` | `webhook-fanout`、`fraud-velocity` | webhook-router、速度の Worker |
 | `capture.requested` | `{ charge_id }` | `captures` | `automatic_async` のキャプチャと、終わらないキャプチャの積み直し（冪等キー `capture:{charge_id}`、額は `charges.amount_to_capture`） |
-| `void.requested` | `{ charge_id }` | `captures` | オーソリの取り消し（void）と、その積み直し |
+| `void.requested` | `{ charge_id }` か `{ setup_attempt_id }` | `captures` | オーソリの取り消し（void）と、その積み直し |
 | `refund.send` | `{ refund_id }` | `refunds` | 返金の送信 |
-| `unknown_outcome.inquire` | `{ target_type, target_id, attempt }`（`target_type` は `charge`・`refund`） | `recovery`（遅延つき） | 回復のジョブ |
+| `unknown_outcome.inquire` | `{ target_type, target_id, attempt }`（`target_type` は `charge`・`refund`・`setup_attempt`。キャプチャの照会は `capture_no` も） | `unknown-outcome`（遅延つき） | 回復のジョブ |
 | `vault.card_attached` | `{ payment_method_id, attached }` | `vault-sync` | vault-core への同期 |
 | `vault.publishable_key_synced` | `{ api_key_id, status, expires_at }` | `vault-sync` | 同上 |
 | `search.index` | `{ object_type, object_id }` | `search-index`（E11） | 索引の更新 |

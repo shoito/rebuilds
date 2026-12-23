@@ -70,7 +70,7 @@ flowchart LR
 | コンポーネント | 責務 |
 | --- | --- |
 | API server | 認証・認可、書き込みのすべて、履歴取得。**状態を持たない** |
-| Gateway | WebSocket 接続の保持、購読管理、イベントのファンアウト。書き込みはしない |
+| Gateway | WebSocket 接続の保持、購読管理、イベントのファンアウト。DB に触れない |
 | Relay | outbox テーブルを順に読み、Valkey と各 Worker 向けキューに流す |
 | Workers | 検索インデックス更新、通知（メール / Web Push）、サムネイル生成 |
 | PostgreSQL | 唯一の正本（source of truth） |

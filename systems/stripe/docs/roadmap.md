@@ -96,9 +96,9 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `unknown-outcome-recovery` | 送る前の `processing`、結果不明の照会・取り消しのジョブ、途中で止まった試行の拾い直し（payments.md の 7 節） |
 | `connector-routing-breaker` | 振り分けとサーキットブレーカー |
 | `refunds` | Refund、並行の返金の検査、残高の確認と保留、結果不明の返金の照会、Dispute と行き違いの返金（payments.md の 7・10 節、disputes.md の 5.3 節） |
-| `setup-intents` | SetupIntent と MIT のための保存 |
+| `setup-intents` | SetupIntent と MIT のための保存、途中で止まった確認の照会（payments.md の 11 節） |
 | `fraud-block-basic` | 段 2 のブロック、プラットフォームのブロックリスト、`fraud_evaluations`（[fraud.md](architecture/fraud.md)） |
-| `dr-idempotent-connector-refs` | 参照番号を PaymentIntent の ID と冪等キーから決める（ADR-0030） |
+| `dr-idempotent-connector-refs` | 参照番号を PaymentIntent の ID と試行の番号から作る。作成と確定を 1 回で送る要求では、その ID を冪等キーから決める（ADR-0030） |
 
 ### E4 お金
 

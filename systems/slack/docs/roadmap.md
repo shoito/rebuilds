@@ -98,8 +98,8 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | --- | --- |
 | `relay-partitioned-outbox` | outbox のパーティションと、Relay のリース（`trace_context` を含む） |
 | `channel-events-catch-up` | `channel_events` と差分取得、`min_seq`、取り直しの印（`reset`）。履歴の応答に、時点の `last_seq` を足す（REQ-MSG-004 の MODIFIED） |
-| `realtime-ticket-auth` | WebSocket のチケットと `Origin` の検査。15 分ごとの再検証（セッション、メンバー、購読の表） |
-| `gateway-hello-ready` | 接続の確立と再開 |
+| `realtime-ticket-auth` | WebSocket のチケットと `Origin` の検査。15 分ごとの再検証（セッション、メンバー、購読の表）と、表に足す前の確認 |
+| `gateway-hello-ready` | 接続の確立と再開。チャンネルの一覧と番号は API に聞く（realtime.md の 3.1 節） |
 | `gateway-subscription-aggregation` | ノード単位の購読の集約 |
 | `gateway-backpressure` | 遅い受信者の扱い |
 | `gateway-graceful-drain` | デプロイ時の接続の移し替え |
@@ -170,7 +170,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `sso-enforcement-policy` | SSO の強制 |
 | `audit-log-archive` | アーカイブへの送出と改ざんの検知 |
 | `audit-log-admin-view` | 管理者向けの閲覧 |
-| `retention-policies` | 保持ポリシー |
+| `retention-policies` | 保持ポリシー。端末の画面とキャッシュからも消す（client.md の 3.7 節） |
 | `legal-hold` | リーガルホールド |
 | `workspace-export` | ワークスペースのエクスポート。全データ（プライベート・DM を含む）は Business+ 以上で、申請と運用者の承認を経て有効にする（[security.md](architecture/security.md) の 15 節） |
 | `workspace-deletion` | ワークスペースの削除と消去 |

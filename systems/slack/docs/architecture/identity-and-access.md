@@ -239,7 +239,7 @@ Bot     ─▶│   1. 主体の解決（セッション or API トークン） 
 | 8 | 存在する | - | 有効 | なし | 通す。`SET LOCAL app.workspace_id` と `app.member_id` を設定する |
 
 - 8 行目のあと、ハンドラーは `members` を RLS の下で読み直さない。ミドルウェアが解決した `member` をコンテキストとして渡す。
-- 解決の結果は、Cookie キャッシュと同じ 60 秒まで API のプロセス内にキャッシュしてよい。無効化とロールの変更は、この遅れの範囲で反映する。
+- 解決の結果は、Cookie キャッシュと同じ 60 秒まで API のプロセス内にキャッシュしてよい。無効化とロールの変更は、この遅れの範囲で反映する。ただし、WebSocket のチケットの発行と、Gateway が使う検査用エンドポイント（[realtime.md](realtime.md) の 3.1・5.1 節）では、キャッシュを使わず writer から読む。
 - ワークスペースの操作ではない経路（`/api/me/*`、`/api/auth/*`）は、1〜2 段を通らない。
 
 ### 6.3 ワークスペースの操作（3 段）
@@ -315,8 +315,8 @@ Gateway は DB に触れない（[realtime.md](realtime.md)）。そこで、API
 1. クライアントが `POST /api/workspaces/{ws}/realtime/tickets` を呼ぶ。6 節の 0〜2 段を通る（ボットは `realtime:connect` が必要）。
 2. API は 32 バイトのランダムな値をチケットとして返す。Valkey に `ticket:{sha256(ticket)}` をキーとし、`{account_id, session_id, workspace_id, member_id, 発行時刻}` を値として、TTL 30 秒で置く。
 3. クライアントは `wss://app.example.com/ws` に接続し、最初のメッセージでチケットを送る。URL のクエリにチケットを載せない（アクセスログに残さないため）。
-4. Gateway は Valkey から `GETDEL` で取り出す（1 回限り）。取り出せなければ、接続を閉じる（close code 4401）。最初のメッセージが 5 秒以内に来なければ、閉じる。
-5. Gateway は接続に `workspace_id`・`member_id`・`session_id` を結び付ける。チャンネルの購読は、この `member_id` で 6.4 の判定を通したものに限る（判定の方法は realtime.md で決める）。
+4. Gateway は Valkey から `GETDEL` で取り出す（1 回限り）。取り出せなければ、接続を閉じる（close code 4401。クライアントは、チケットを取り直す。[realtime.md](realtime.md) の 3.4 節）。最初のメッセージが 5 秒以内に来なければ、閉じる。
+5. Gateway は接続に `workspace_id`・`member_id`・`session_id` を結び付ける。チャンネルの購読は、この `member_id` で 6.4 の判定を通したものに限る（判定は API が行い、Gateway は答えを受け取る。[realtime.md](realtime.md) の 3.1 節）。
 
 - **接続は 1 ワークスペースにつき 1 本** にする。S3 でワークスペースごとにセルが分かれても、接続の張り先が決まる。
 - Gateway の `Origin` ヘッダーを、許可したオリジンと比べる（Cross-Site WebSocket Hijacking を防ぐ）。

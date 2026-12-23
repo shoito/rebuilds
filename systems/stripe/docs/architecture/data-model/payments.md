@@ -115,7 +115,7 @@ erDiagram
 | 処理 | 方法 |
 | --- | --- |
 | 通知から Charge・Refund を特定する（受信箱の反映） | `SECURITY DEFINER` の関数 `resolve_by_connector_ref(connector, connector_reference)`・`resolve_by_acquirer_txn(connector, acquirer_txn_id)` が `(account_id, 種類, id)` だけを返す。その後 `SET LOCAL app.account_id` して読む |
-| 期限の掃除（オーソリの失効、3DS の放棄、コンビニの期限切れ、結果不明の照会、残高の不足で保留した返金）と、途中で止まった試行・キャプチャ・取り消し・返金の拾い直し（[payments.md](../payments.md) の 7.6 節） | `sweeper` ロール（`BYPASSRLS`、対象の表の `account_id`・`id`・状態・期限の列の `SELECT` だけ）が候補を探し、`(account_id, id)` を SQS に積む。処理は `app` ロールで加盟店ごとに行う |
+| 期限の掃除（オーソリの失効、3DS の放棄、コンビニの期限切れ、結果不明の照会、残高の不足で保留した返金）と、途中で止まった試行・キャプチャ・取り消し・返金・カードの有効性の確認の拾い直し（[payments.md](../payments.md) の 7.6 節） | `sweeper` ロール（`BYPASSRLS`、対象の表の `account_id`・`id`・状態・期限の列の `SELECT` だけ）が候補を探し、`(account_id, id)` を SQS に積む。処理は `app` ロールで加盟店ごとに行う |
 
 ## 3. テーブル
 
@@ -126,7 +126,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `account_id` | `uuid` | NOT NULL | — | |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | `pi_` |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | `pi_`。作成と確定を 1 回で送り、`Idempotency-Key` があるときは、キーから決めた値を渡す（[data-model.md](../data-model.md) の 3.1 節） |
 | `amount` | `bigint` | NOT NULL | — | 最小単位 |
 | `currency` | `text` | NOT NULL | — | MVP は `jpy` |
 | `status` | `text` | NOT NULL | — | `requires_payment_method`・`requires_confirmation`・`requires_action`・`processing`・`requires_capture`・`succeeded`・`canceled` |
@@ -138,7 +138,7 @@ erDiagram
 | `payment_method_options` | `jsonb` | NOT NULL | `'{}'` | `card.request_three_d_secure`、`konbini.expires_after_days`・`expires_at`・`product_description`・`confirmation_number`、`customer_balance.bank_transfer` |
 | `setup_future_usage` | `text` | NULL | — | `on_session`・`off_session` |
 | `latest_charge_id` | `uuid` | NULL | — | → `charges`（最新の試行） |
-| `amount_capturable` | `bigint` | NOT NULL | `0` | |
+| `amount_capturable` | `bigint` | NOT NULL | `0` | オーソリの承認（`manual`）で入れ、キャプチャの受理・取り消しで 0 にする。キャプチャを送っている間は変えない |
 | `amount_received` | `bigint` | NOT NULL | `0` | |
 | `amount_funded` | `bigint` | NOT NULL | `0` | 銀行振込で現金残高から充てた額。`amount_remaining = amount - amount_funded` |
 | `client_secret_hash` | `bytea` | NOT NULL | — | `client_secret` の秘密の部分の SHA-256 |
@@ -157,7 +157,7 @@ erDiagram
 | `redacted_at` | `timestamptz` | NULL | — | 個人情報を除いた時刻 |
 
 - キー：PK `(account_id, id)`。FK `(account_id, customer_id)` → `customers`、`(account_id, payment_method_id)` → `payment_methods`、`(account_id, latest_charge_id)` → `charges`（`DEFERRABLE`）。
-- 索引：`(account_id, id DESC)` — 一覧。`(account_id, customer_id, id DESC)` — `customer=` の絞り込み。`(processing_since) WHERE status = 'processing'` — 結果不明の監視（`sweeper`）。`(account_id, updated_at) WHERE status = 'requires_action'` — 3DS の放棄とコンビニの期限（`sweeper`）。
+- 索引：`(account_id, created_at DESC, id DESC)` — 一覧。ID の順が作成の順とは限らないので、時刻で並べる（[api.md](../api.md) の 5.1 節）。`(account_id, customer_id, created_at DESC, id DESC)` — `customer=` の絞り込み。`(processing_since) WHERE status = 'processing'` — 結果不明の監視（`sweeper`）。`(account_id, updated_at) WHERE status = 'requires_action'` — 3DS の放棄とコンビニの期限（`sweeper`）。
 - CHECK：`amount > 0`、`amount_received <= amount`、`amount_capturable <= amount`、`amount_funded <= amount`、`status IN (...)`、`capture_method IN (...)`、`status <> 'canceled' OR canceled_at IS NOT NULL`。
 - 更新：`status` は遷移関数だけが変える（lint）。`fillfactor = 80`（[capacity.md](../capacity.md) の 3.1 節）。
 - 保持：年度の終わりから 7 年。その後は `receipt_email`・`shipping`・`metadata` を除く。
@@ -188,7 +188,8 @@ erDiagram
 | `capture_before` | `timestamptz` | NULL | — | オーソリの有効期限 |
 | `capture_requested_at` | `timestamptz` | NULL | — | キャプチャを始めた時刻。`automatic`・`automatic_async` は承認の反映と同じトランザクション、`manual` は capture の要求で書く |
 | `amount_to_capture` | `bigint` | NULL | — | キャプチャを求めた額。`capture_requested_at` と同じトランザクションで書く。送り直しと結果の反映は、この額で行う（[payments.md](../payments.md) の 5.3 節） |
-| `void_requested_at` | `timestamptz` | NULL | — | オーソリの取り消し（void）を始めた時刻。`requires_capture` の cancel、期限切れ、不正検知の段 3 の拒否で書く |
+| `capture_no` | `smallint` | NOT NULL | `0` | 断られてからキャプチャをやり直した回数。0 でなければ、キャプチャの参照番号の後ろに付ける（[payments.md](../payments.md) の 7.2 節）。送り直しでは増やさない |
+| `void_requested_at` | `timestamptz` | NULL | — | オーソリの取り消し（void）を始めた時刻。`requires_capture` の cancel、期限切れ、不正検知の段 3 の拒否、`automatic` のキャプチャを断られたときに書く |
 | `captured_at` | `timestamptz` | NULL | — | 1 回だけ設定する |
 | `balance_transaction_id` | `uuid` | NULL | — | キャプチャの BT |
 | `three_d_secure` | `jsonb` | NULL | — | 結果、流れ（frictionless / challenge）、ECI、バージョン |
@@ -204,10 +205,10 @@ erDiagram
 
 - キー：PK `(account_id, id)`。UK `(connector, connector_reference)` — コネクタの層の冪等と通知の特定。UK `(account_id, payment_intent_id, attempt_no)`。FK `(account_id, payment_intent_id)` → `payment_intents`、`(account_id, payment_method_id)` → `payment_methods`。
 - 部分一意索引（二重オーソリの防止。[data-model.md](../data-model.md) の 5 節）：
-  - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('authorized','captured','partially_refunded','refunded')`
+  - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('authorized','captured','partially_refunded','refunded') AND void_requested_at IS NULL` — 取り消しを始めた試行は数えない。数えると、その受理を待つ間に承認された別のカードの結果を書けない（[payments.md](../payments.md) の 3.2 節）
   - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('pending_send','sent','unknown')`
 - 索引：`(account_id, payment_intent_id, id DESC)` — PaymentIntent の試行の一覧。`(connector, acquirer_txn_id)` — 通知の特定（`resolve_by_acquirer_txn`）。`(capture_before) WHERE internal_status = 'authorized'` — オーソリの失効（`sweeper`）。`(updated_at) WHERE internal_status = 'unknown'` — 回復のジョブ。`(updated_at) WHERE internal_status IN ('pending_send','sent')` — 途中で止まった試行。`(updated_at) WHERE internal_status = 'authorized' AND (capture_requested_at IS NOT NULL OR void_requested_at IS NOT NULL)` — 終わらないキャプチャと取り消し（どちらも `sweeper`）。
-- CHECK：`amount > 0`、`amount_captured <= amount`、`amount_refunded <= amount_captured`、`amount_to_capture BETWEEN 1 AND amount`、`(capture_requested_at IS NULL) = (amount_to_capture IS NULL)`、`internal_status IN (...)`。`captured_at` は `NULL` 以外への上書きをトリガーで拒否する。
+- CHECK：`amount > 0`、`amount_captured <= amount`、`amount_refunded <= amount_captured`、`amount_to_capture BETWEEN 1 AND amount`、`(capture_requested_at IS NULL) = (amount_to_capture IS NULL)`、`capture_requested_at IS NULL OR void_requested_at IS NULL`、`internal_status IN (...)`。`captured_at` は `NULL` 以外への上書きをトリガーで拒否する。
 - 保持：7 年。その後は `billing_details`・`client_ip` を除く。
 - S1 の量：1 日 約 1,000 万行（確定＋再試行）。
 
@@ -286,10 +287,11 @@ SetupIntent の確定 1 回ごとの試行。
 | `connector_reference` | `text` | NOT NULL | — | 口座確認の参照番号 |
 | `three_d_secure` | `jsonb` | NULL | — | |
 | `setup_error` | `jsonb` | NULL | — | |
+| `void_requested_at`・`voided_at` | `timestamptz` | NULL | — | 少額のオーソリの取り消しを始めた時刻と、受理された時刻。0 円オーソリの接続先では `NULL` のまま |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, id)`。UK `(connector, connector_reference)`。FK `(account_id, setup_intent_id)` → `setup_intents`。
-- 索引：`(account_id, setup_intent_id, id DESC)`。
+- 索引：`(account_id, setup_intent_id, id DESC)`。`(updated_at) WHERE status = 'processing'` — 途中で止まった確認（`sweeper`。[payments.md](../payments.md) の 7.6 節）。`(updated_at) WHERE void_requested_at IS NOT NULL AND voided_at IS NULL` — 受理を待つ取り消し（同上）。
 - 部分一意：`UNIQUE (account_id, setup_intent_id) WHERE status IN ('processing','requires_action')`（同時に進む試行は 1 つ）。
 - 保持：7 年。S1 の量：1 日 約 10 万行。
 - MIT のためのネットワークの取引 ID は本体に持たない。CDE の `vault_cards.network_txn_id` に置く（[card-vault.md](card-vault.md)）。

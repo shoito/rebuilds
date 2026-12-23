@@ -38,7 +38,7 @@ stateDiagram-v2
     state "試行中（Charge を作った。まだ送っていない）" as attempt
     state "requires_action<br/>（3DS・支払い待ち）" as ra
     state "processing<br/>（送信中・結果待ち）" as proc
-    state "requires_capture" as rcap
+    state "requires_capture<br/>（capture で processing へ）" as rcap
     state "succeeded" as succ
     state "canceled" as canc
 
@@ -54,11 +54,11 @@ stateDiagram-v2
     ra --> succ : コンビニの入金の速報<br/>銀行振込の充当で残りが 0
     attempt --> rpm : 3DS 失敗、不正検知の段 2 が拒否<br/>送れるコネクタがない
     attempt --> proc : オーソリを送り始める
-    proc --> rcap : 承認（manual）
-    proc --> succ : 承認（automatic・automatic_async）
-    proc --> rpm : 拒否、段 3 が拒否<br/>未処理と判明し、取り消しが確定<br/>次の試行を送らずに終えた
+    proc --> rcap : 承認（manual）<br/>キャプチャを断られた（manual）
+    proc --> succ : 承認（automatic・automatic_async）<br/>キャプチャの受理
+    proc --> rpm : 拒否、段 3 が拒否<br/>未処理と判明し、取り消しが確定<br/>次の試行を送らずに終えた<br/>キャプチャを断られた（automatic）
     proc --> ra : 発行会社が 3DS を求めた
-    rcap --> succ : capture
+    rcap --> proc
     rcap --> canc : オーソリの期限切れ
     rpm --> canc : cancel
     rc --> canc : cancel
@@ -90,7 +90,7 @@ stateDiagram-v2
 | `processing` | オーソリ承認 | `capture_method = manual` | `requires_capture` | なし |
 | `processing` | オーソリ承認 | `capture_method = automatic` | キャプチャを続けて行い `succeeded` | キャプチャ |
 | `processing` | オーソリ承認 | `capture_method = automatic_async` | `succeeded`（キャプチャは非同期。5.1 節） | キャプチャの完了時に書く |
-| `processing` | オーソリ承認の後、不正検知の段 3 が拒否 | オーソリを取り消す（void） | `requires_payment_method`（段 2 の拒否と同じ） | なし |
+| `processing` | オーソリ承認の後、不正検知の段 3 が拒否 | オーソリを取り消す（void）。`void_requested_at` を書き、受理を待たずに戻す | `requires_payment_method`（段 2 の拒否と同じ） | なし |
 | `processing` | オーソリ拒否 | | `requires_payment_method`（`last_payment_error` に拒否コード） | なし |
 | `processing` | オーソリ拒否が `authentication_required` | 顧客がその場にいる取引（6.1 節） | 新しい試行を作り、3DS を始める。チャレンジが要れば `requires_action`、要らなければ `processing` のまま送る | なし |
 | `processing` | コネクタの結果不明 | タイムアウト、送信後の 5xx、応答を待つプロセスの停止（7.6 節） | `processing` のまま（試行を `unknown` にする） | なし |
@@ -101,13 +101,19 @@ stateDiagram-v2
 | `requires_action`（コンビニ） | 期限切れ（期限＋猶予） | | `requires_payment_method` | なし |
 | `requires_action`（銀行振込） | 入金を充当し、残りが 0 | | `succeeded` | 現金残高の充当 |
 | `requires_action`（銀行振込） | 入金を充当し、残りが正 | | `requires_action` のまま（`amount_remaining` を減らす） | 現金残高の充当（一部） |
-| `requires_capture` | capture | `amount_to_capture` ≦ `amount_capturable`、期限内 | `succeeded`（残りは解放） | キャプチャ |
+| `requires_capture` | capture | `amount_to_capture` ≦ `amount_capturable`、期限内 | `processing`（`capture_requested_at`・`amount_to_capture` を書くのと同じトランザクション。コミットしてから送る） | なし |
+| `processing`（キャプチャを送った） | アクワイアラが受理 | | `succeeded`（残りは解放） | キャプチャ |
+| `processing`（キャプチャを送った） | 断られたと確かめた（7.5 節） | `capture_method = manual` | `requires_capture`（加盟店はやり直せる） | なし |
+| `processing`（キャプチャを送った） | 断られたと確かめた（7.5 節） | `capture_method = automatic`。オーソリを取り消す（void） | `requires_payment_method`（`processing_error`） | なし |
+| `processing`（キャプチャを送った） | 結果不明 | 同じ参照番号・同じ額で送り直す（7.5 節） | `processing` のまま | なし |
 | `requires_capture` | オーソリの期限切れ | `capture_before` を過ぎた | `canceled`（残りを解放） | なし |
 | `requires_payment_method`・`requires_confirmation`・`requires_action`・`requires_capture` | cancel | コンビニで支払い中でない | `canceled` | なし（`requires_capture` はコネクタに取り消しを送る） |
 | `succeeded`・`canceled` | 何でも | | 変わらない（終端） | — |
 
 - 「`processing`（次の試行を送る前）」は、前の試行が終わり、次の試行がまだ `pending_send` の間を指す。発行会社に求められた 3DS（6.1 節）と、別のコネクタへの振り分け（8.2 節）で通る。
+- 「`processing`（キャプチャを送った）」は、試行が `authorized` で、`capture_requested_at` がある間を指す。
 - **`processing` のカードの PaymentIntent は取り消せない。** 送っている間に取り消しを受け付けると、後から承認が届いたとき、加盟店には取り消し済みと伝えたのに、顧客のカードの枠は押さえたままになる。待つのは、ふつうはコネクタの応答までの数秒である。本家も、`processing` の取り消しは一部の口座振替に限る（[Cancel a PaymentIntent](https://docs.stripe.com/api/payment_intents/cancel)）。
+- **キャプチャを送っている間も、取り消しと期限切れを受け付けない。** 受け付けると、キャプチャが先に通ったとき、顧客は請求されるのに、加盟店には取り消し済みと伝わる。だから、手動のキャプチャも、送る前に `processing` にする。
 - **送る前なら、取り消しも更新（3.3 節）も受け付ける。** まだ送っていない試行（`pending_send`）は `failed_before_send` にする。送る側は、送る直前に PaymentIntent の行を取り直し、試行が `pending_send` のままかを確かめる（4 節の手順 7）。だから、取り消した支払いや、変える前の金額を送らない。
 - 取り消しの理由は本家と同じ値を持つ。加盟店が指定できるのは `duplicate`・`fraudulent`・`requested_by_customer`・`abandoned`、システムが付けるのは `automatic`・`expired` など（[PaymentIntent object](https://docs.stripe.com/api/payment_intents/object)）。本家がシステムで付ける値は `failed_invoice`・`void_invoice`・`automatic`・`expired` と列挙されているが、どの事象でどの値になるかは文書にない（2026-09-27 に確認）。オーソリの期限切れで付く値が `automatic` であることは**未検証**。本家のテスト環境でオーソリを失効させて確かめる。
 - `confirmation_method = manual`（`next_action` の後にサーバーで再び確定させる方式）は、S2 で足す。MVP は `automatic` だけ。
@@ -116,7 +122,8 @@ stateDiagram-v2
 
 `quality.md` の性質に載せる候補。
 
-- 1 つの PaymentIntent で、`status` が `authorized`・`captured` の Charge は高々 1 つ。
+- 1 つの PaymentIntent で、`authorized`・`captured`（返金した後も含む）の Charge は高々 1 つ。取り消しを始めたもの（`void_requested_at` がある）は数えない。不正検知の段 3 で断った試行の取り消しを待つ間に、顧客が別のカードで払えるようにするためである。
+- 1 つの Charge で、キャプチャと取り消しを同時に進めない（`capture_requested_at` と `void_requested_at` は、どちらか一方だけ）。
 - 1 つの PaymentIntent で、送信中（`pending_send`・`sent`・`unknown`）の Charge は高々 1 つ。
 - カードの試行が `sent`・`unknown` のあいだ、PaymentIntent は `processing` にある。
 - `processing` のカードの PaymentIntent には、終わっていない試行（送信中か、キャプチャの途中の `authorized`）がちょうど 1 つある。どの試行も終わったのに `processing` のまま、という行を残さない。
@@ -212,7 +219,7 @@ sequenceDiagram
 | 日本の加盟店の JPY 取引（Visa・Mastercard・JCB・Diners Club・Discover） | 最長 30 日 | 最長 30 日 |
 
 - 日本の 30 日は本家の文書と一致する（[支払い方法を保留する](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method)、2026-09-27 に確認）。ただし、接続するアクワイアラがそれを許すかに依存する（未検証。最初のコネクタとの契約で確かめる）。許さなければ、コネクタの能力の値を使う。
-- `capture_before` を過ぎた `requires_capture` は、定期ジョブが `canceled` にし、コネクタに取り消しを送る。本家もオーソリの失効で `canceled` にする。
+- `capture_before` を過ぎた `requires_capture` は、定期ジョブが `canceled` にし、コネクタに取り消しを送る。本家もオーソリの失効で `canceled` にする。キャプチャを送っている間（`processing`）は取り消さない。断られて `requires_capture` に戻ったら、次の回で `canceled` にする。
 - 本家の `automatic_delayed`（期限前の自動キャプチャ、プレビュー）は作らない。
 
 ### 5.3 一部のキャプチャ
@@ -220,7 +227,11 @@ sequenceDiagram
 - `amount_to_capture` で、オーソリ額より少なくキャプチャできる。残りは解放する（コネクタに一部取り消しを送るか、キャプチャの額で自然に解放されるかは、コネクタの能力による）。
 - キャプチャは 1 回だけ。一部をキャプチャした後、残りを再びキャプチャすることはできない（本家と同じ）。複数回のキャプチャ（multicapture）とオーソリ額を超えるキャプチャ（overcapture）は作らない。
 - capture の要求も冪等にする。`requires_capture` 以外の PaymentIntent への capture は 400。
-- 求められた額は、送る前に `charges.amount_to_capture` に書く（`capture_requested_at` と同じトランザクション）。送り直しと結果の反映は、この額で行う。残しておかないと、途中で止まった一部のキャプチャを、全額で送り直してしまう。`capture_requested_at` があるあいだに来た別の capture は 400。アクワイアラが明確に断ったら、2 つの列を空に戻し、加盟店がやり直せるようにする。
+- **送る前に、求められた額を `charges.amount_to_capture` に書き、PaymentIntent を `processing` にする**（`capture_requested_at` と同じトランザクション。コミットしてから送る）。送り直しと結果の反映は、この額で行う。残しておかないと、途中で止まった一部のキャプチャを、全額で送り直してしまう。送っている間に来た別の capture と cancel は、`requires_capture` ではないので 400 になる。本家も、キャプチャの後は、決済手段によって `processing` か `succeeded` になるとしている（[ライフサイクル](https://docs.stripe.com/payments/paymentintents/lifecycle)、2026-12-23 に確認）。
+- 断られたと確かめたら（7.5 節）、方式で分ける。やり直すキャプチャは、参照番号を変える（7.2 節）。
+  - `manual`：2 つの列を空に戻し、`requires_capture` に戻す。加盟店は、新しい冪等キーでやり直せる。
+  - `automatic`：2 つの列を空に戻してオーソリを取り消し、`requires_payment_method`（`processing_error`）に戻す。
+  - `automatic_async`：もう `succeeded` を返している。2 つの列を残し、送り直しを続ける（5.1 節）。
 
 ## 6. 3D セキュア
 
@@ -348,7 +359,7 @@ stateDiagram-v2
   - `sent` から：DNS・TCP・TLS の接続の確立前に失敗したとき（要求のバイトがコネクタに届いていない）。接続の確立後の失敗は `unknown` にする（7.3 節）。
 - 返金の合計は、返金を作るたびと、返金が `failed`・`canceled` で終わるたびに、10.1 節の検査と同じ数え方（`failed`・`canceled` を除く）で数え直す。返金が失敗・取り消しで終わって合計が減ったら、状態を戻す（`refunded` → `partially_refunded`、合計が 0 なら `captured`）（2026-10-25 に決めた）。キャプチャ額より少なければ `partially_refunded`、等しければ `refunded` にする。合計はキャプチャ額を超えない（10.1 節）。
 - `sent`・`unknown` のあいだ、PaymentIntent は `processing` にある。照会も取り消しもできないときは `unknown` のまま待つ（7.4 節）。
-- 参照番号は試行ごとに 1 つで、コネクタごとに一意。PaymentIntent の ID と試行の番号（`charges.attempt_no`）を入れる。決め方の正本は [ADR-0030](../decisions/0030-payments-disaster-recovery.md)。再送・照会・取り消しは、すべて同じ参照番号で行う（[ADR-0004](../decisions/0004-idempotency.md) のコネクタの層）。オーソリをもう一度求めるときは、新しい試行を作り、番号も変える。返金の参照番号は、返金の ID から決め、返金の行を作るときに書く。送り直しても変わらない。
+- 参照番号は試行ごとに 1 つで、コネクタごとに一意。PaymentIntent の ID と試行の番号（`charges.attempt_no`）を入れる。決め方の正本は [ADR-0030](../decisions/0030-payments-disaster-recovery.md)。再送・照会・取り消しは、すべて同じ参照番号で行う（[ADR-0004](../decisions/0004-idempotency.md) のコネクタの層）。オーソリをもう一度求めるときは、新しい試行を作り、番号も変える。キャプチャも同じ番号で送る。断られてからやり直すときだけ、後ろにやり直しの回数（`charges.capture_no`）を付ける。同じ番号のままだと、前の拒否か「重複」が返り、やり直せない。通知と精算の明細は、コネクタがこの回数を除いて渡す。返金の参照番号は、返金の ID から決め、返金の行を作るときに書く。送り直しても変わらない。
 - `connector_requests` に、要求の種類・参照番号・送信の時刻・応答（生のコードを含む）を追記する。カード番号は含めない（CDE の中で組み立て、本体には結果だけを返す）。
 
 ### 7.3 判定の規則
@@ -359,6 +370,7 @@ stateDiagram-v2
 | DNS・TCP・TLS の接続の確立前に失敗（`sent` から） | `failed_before_send` | 別のコネクタへ振り分けてよい（8 節） |
 | 応答があり、承認 | `authorized` | 3.1 節の遷移 |
 | 応答があり、拒否（カード発行会社・アクワイアラの明確な拒否） | `declined` | `requires_payment_method`（`authentication_required` は 6.1 節） |
+| 応答があり、「重複」（同じ参照番号の要求をもう受け取っている） | `unknown` | 拒否とはみなさず、照会する。リージョンの切り替えの後の再送で起こる（[infrastructure.md](infrastructure.md) の 5.4 節） |
 | 送信後のタイムアウト、切断、5xx、応答の解釈に失敗 | `unknown` | PaymentIntent は `processing` のまま、回復のジョブに渡す |
 | 応答を待つプロセスが止まった（`sent` のまま動かない） | `unknown` | 同上（7.6 節が見つける） |
 | 送る前にプロセスが止まった（`pending_send` のまま動かない） | `failed_before_send` | 7.6 節 |
@@ -396,7 +408,7 @@ sequenceDiagram
     end
 ```
 
-- `processing` の PaymentIntent への confirm・cancel は 400 で拒否する。加盟店は Webhook（`payment_intent.succeeded` / `payment_intent.payment_failed`）を待つ。
+- `processing` の PaymentIntent への confirm・cancel は 400 で拒否する。加盟店は Webhook（`payment_intent.succeeded` / `payment_intent.payment_failed`。手動のキャプチャを送った後は `payment_intent.amount_capturable_updated` も）を待つ。
 - ブラウザーの Checkout・Elements は、`processing` のあいだ「処理中」を表示し、ポーリングする。
 - 回復のジョブは、照会の結果の反映も冪等にする（同じ結果が 2 回来ても 1 回だけ遷移する）。
 
@@ -406,11 +418,11 @@ sequenceDiagram
 
 | 要求 | 結果不明のときの扱い |
 | --- | --- |
-| キャプチャ | 同じ参照番号・同じ額（5.3 節）で再送する（アクワイアラ側で重複を拒否させる）。照会で確定するまで仕訳を書かない。`automatic` の同期の応答では `processing` を返す |
-| オーソリの取り消し | 再送してよい（取り消しは何度送っても結果が同じ）。「取り消し済み」「該当する取引がない」と返ったら、受理と同じに扱い、試行を `reversed` にする |
+| キャプチャ | 同じ参照番号・同じ額（5.3 節）で送り直す。**断る応答（「重複」を含む）だけでは、断られたと決めない。** 前に送ったものが通っていて、後のものだけが断られることがある。参照番号で照会し（送り直した後は、整合性の時間を過ぎてから）、キャプチャ済みなら受理と同じに扱い、されていなければ断られたとする。受理と決まるまで仕訳を書かない。`automatic` と `manual` では、その間 PaymentIntent は `processing` のままで、同期の応答でも `processing` を返す |
+| オーソリの取り消し | 再送してよい（取り消しは何度送っても結果が同じ）。「取り消し済み」「該当する取引がない」と返ったら、受理と同じに扱い、試行を `reversed` にする。PaymentIntent の状態は変えない。段 3 で断った後に、次の試行が進んでいることがあるからである |
 | 返金 | 返金は `pending` のまま照会で確定させる。二重返金を防ぐため、確定前に別の参照番号で送り直さない。届いたかが分からないあいだは、Dispute が来ても `failed` にしない。照会の整合性の時間を過ぎても見つからなければ、届いていない。進行中の Dispute があれば、送り直さずに `failed`（`charge_for_pending_refund_disputed`）にし、仕訳を戻す。なければ、同じ参照番号で送り直す（[disputes.md](disputes.md) の 5.3 節） |
 
-照会のメッセージは、オーソリと返金で同じ形にし、対象の種類と ID を持たせる（`unknown_outcome.inquire`。[data-model/stores.md](data-model/stores.md) の 3.1 節）。
+照会のメッセージは、オーソリと返金で同じ形にし、対象の種類と ID を持たせる（`unknown_outcome.inquire`。[data-model/stores.md](data-model/stores.md) の 3.1 節）。キャプチャの照会には `capture_no` も入れ、今の値と違えば捨てる。前のキャプチャへの答えで、やり直したキャプチャを断られたことにしないためである。
 
 ### 7.6 途中で止まった処理を拾う
 
@@ -424,6 +436,8 @@ sequenceDiagram
 | キャプチャか取り消しを始めた試行が `authorized` | 10 分 | 同じ冪等キー・同じ参照番号で積み直す。キャプチャの額は `amount_to_capture`（5.3 節） |
 | 返金が `queued` | 10 分 | 同じ参照番号で積み直す |
 | 返金が `sent` | 60 秒 | `unknown` にし、照会に回す |
+| カードの有効性の確認の試行（`setup_attempts`）が `processing` | 60 秒 | 照会を積む（11 節）。結果が決まるまで、1 分ごとに積み直す |
+| 少額のオーソリの取り消しが受理されていない（`setup_attempts` に `void_requested_at` があり、`voided_at` がない） | 10 分 | 同じ参照番号で取り消しを積み直す（11 節） |
 
 - キャプチャ・取り消し・返金が 1 時間たっても終わらなければ、担当者を呼び出す。キャプチャは、オーソリの期限の 24 時間前になったら SEV2 とする（[observability.md](observability.md) の 5.2 節）。
 - DLQ に移ったメッセージは、原因を調べるために残す。戻さない。積み直しは、いつも DB の状態から行う。例外は、CDE から結果と通知を運ぶ `connector-results` である。Dispute などの通知は、受信箱（`connector_inbox`）に書くまで、DB のどこにもない。1 件でも DLQ に入ったら担当者を呼び出し、原因を直してからキューへ戻す。同じ通知を 2 回受けても、反映は 1 回になる（[ADR-0014](../decisions/0014-connector-inbox.md)）。
@@ -436,7 +450,7 @@ sequenceDiagram
 
 ### 8.1 二重オーソリを防ぐ規則
 
-1. 1 つの PaymentIntent で、送信中・結果不明の試行があるあいだは、新しい試行を作らない（3.2 節の不変条件）。
+1. 1 つの PaymentIntent で、送信中・結果不明の試行があるあいだは、新しい試行を作らない（3.2 節の不変条件）。取り消し（void）の受理を待つ試行は、これに当たらない。承認されたことは分かっていて、取り消しは何度でも送り直せるからである（7.5 節）。
 2. 別のコネクタへ振り分けてよいのは、前の試行がコネクタの都合（サーキットブレーカー、接続の確立前の失敗）で `failed_before_send` になったとき、または回復のジョブで `reversed` になったときだけ。
 3. キャプチャ・取り消し・返金は、オーソリしたコネクタにだけ送る。そのコネクタが止まっていれば、回復を待ち、`sweeper` が積み直す（7.6 節）。
 4. カード発行会社の拒否（`declined`）を、自動で送り直さない。加盟店・顧客が新しく confirm する。例外は `authentication_required` だけで、3DS の後に、同じコネクタへ新しい試行を送る（6.1 節）。
@@ -564,15 +578,23 @@ stateDiagram-v2
 | 今の状態 | きっかけ | 次の状態 |
 | --- | --- | --- |
 | （なし） | 作成 | `requires_payment_method` か `requires_confirmation` |
-| `requires_payment_method`・`requires_confirmation` | confirm | カードの有効性の確認へ |
+| `requires_payment_method`・`requires_confirmation` | confirm | 試行（SetupAttempt）を作る（確認中） |
 | 確認中 | 3DS のチャレンジが必要 | `requires_action` |
-| 確認中・`requires_action` | 確認と 3DS に成功 | `succeeded`（PaymentMethod を Customer に付ける） |
-| 確認中・`requires_action` | 失敗 | `requires_payment_method`（`last_setup_error`） |
+| 確認中・`requires_action` | 3DS に失敗 | `requires_payment_method`（`last_setup_error`） |
+| 確認中・`requires_action` | カードの有効性の確認を送り始める | `processing`（試行も `processing`。コミットしてから送る） |
+| `processing` | 有効と分かった | `succeeded`（PaymentMethod を Customer に付ける） |
+| `processing` | 断られた | `requires_payment_method`（`last_setup_error`） |
+| `processing` | 結果不明（応答を待つプロセスの停止を含む） | `processing` のまま。照会に回す（7.6 節） |
+| `processing` | 照会で見つからず、整合性の時間を過ぎた | `requires_payment_method`（`last_setup_error` は `processing_error`） |
 | `succeeded` と `processing` 以外 | cancel | `canceled`（理由は `abandoned`・`requested_by_customer`・`duplicate`） |
 
 - カードの有効性の確認は、コネクタの口座確認（0 円オーソリ、なければ少額のオーソリと即時の取り消し）で行う。どちらを使うかはコネクタの能力による。
 - `usage` は `off_session`（既定）か `on_session`。`off_session` の成功時に、以後の MIT で使うネットワークの取引 ID をトークンと一緒に CDE に保存する。
 - SetupIntent は仕訳を書かない（少額のオーソリは取り消すので、お金は動かない）。
+- **途中で止まっても、必ず先へ進める。** `processing` のままの試行があると、一意制約で次の試行を作れず、顧客はカードを保存できない。Checkout で保存していたなら、Session も期限切れにできない。`sweeper` が 60 秒で見つけ、参照番号で照会する（7.6 節）。
+  - 見つかったら、その結果を反映する。`off_session` で、照会の答えにネットワークの取引 ID がなければ、`succeeded` にせず、見つからなかったときと同じに終える。そのまま保存すると、後の MIT が断られやすくなる。
+  - 見つからないまま整合性の時間（7.4 節）を過ぎたら、試行を `failed` にし、SetupIntent を戻す。顧客は、もう一度やり直せる。
+- **少額のオーソリの取り消しは、受理されるまで送る。** 有効と分かったときも、見つからずに終えるときも、結果と同じトランザクションで `setup_attempts.void_requested_at` を書き、同じ参照番号で取り消しを送る。カードの保存は、受理を待たずに終える。受理されたら `voided_at` を書く。書いておかないと、応答を失った取り消しを誰も送り直さず、顧客のカードの枠が数日残る。
 - 日本の非同期の決済手段（コンビニ・銀行振込）は SetupIntent に対応しない（本家と同じ）。
 
 ## 12. 金額と通貨
@@ -599,7 +621,9 @@ stateDiagram-v2
 - Refund：`refund.created`、`.updated`、`.failed`
 - SetupIntent：`setup_intent.created`、`.requires_action`、`.succeeded`、`.setup_failed`、`.canceled`
 
-**カードのオーソリを送り始めて `processing` になったときは、Event を出さない。** ふつうは数秒で次の状態に移り、加盟店がすることがないためである。`payment_intent.processing` は、結果が分からなくなったとき（試行が `unknown` になった、`automatic` のキャプチャの結果が不明になった）に 1 回だけ出す。本家は、この Event を結果が遅れて分かる決済手段のものと説明し、カードで出るかは書いていない（[支払いステータスの更新](https://docs.stripe.com/payments/payment-intents/verifying-status)、2026-12-23 に確認）。
+**カードのオーソリやキャプチャを送り始めて `processing` になったときは、Event を出さない。** ふつうは数秒で次の状態に移り、加盟店がすることがないためである。`payment_intent.processing` は、結果が分からなくなったとき（試行が `unknown` になった、`automatic` か `manual` のキャプチャの結果が不明になった）に 1 回だけ出す。本家は、この Event を結果が遅れて分かる決済手段のものと説明し、カードで出るかは書いていない（[支払いステータスの更新](https://docs.stripe.com/payments/payment-intents/verifying-status)、2026-12-23 に確認）。
+
+**手動のキャプチャを断られて `requires_capture` に戻したら、`.amount_capturable_updated` を出す。** 加盟店には、もう `processing` と返していることがある。知らせないと、やり直せることに気づかないまま、オーソリの期限が切れる。
 
 ## 14. S2・S3 で変わること
 
@@ -617,4 +641,7 @@ stateDiagram-v2
 | コネクタの照会 API の整合性の時間 | E3 の接続先の選定と、テスト環境での計測 |
 | 整合性の時間の後に、照会でも取り消しでも「該当する取引がない」と返った要求が、後から処理されることがないか | E3 の接続先の選定（仕様書）と、テスト環境での確認 |
 | 本家で、カードのオーソリを送っている間の PaymentIntent がどの状態に見えるか。その間の取り消しを受け付けるか | E3 の `unknown-outcome-recovery` の Story で、本家のテスト環境を観察する。違っても、送っている間は取り消しを受け付けない |
+| 照会の答えに、キャプチャ済みかどうかと、その額が含まれるか（7.5 節。含まれなければ、断られたキャプチャの結果は、翌日の精算ファイルまで決まらない） | E3 の接続先の選定（仕様書）と、テスト環境での確認 |
+| 本家が、手動のキャプチャを断られたときに出す Event | E3 の `unknown-outcome-recovery` の Story で、本家のテスト環境を観察する。違っても `payment_intent.amount_capturable_updated` を出す |
+| 照会の答えに、ネットワークの取引 ID が含まれるか（11 節。含まれなければ、応答を失った SetupIntent は必ずやり直しになる） | E3 の接続先の選定（仕様書）と、テスト環境での確認 |
 | 返金の保留の期限（`refund.balance_hold_max`、既定 30 日）が本家と大きく違わないか | E3 の `refunds` の Story で、本家のテスト環境の振る舞いを観察する。違っても本システムの値を使う |

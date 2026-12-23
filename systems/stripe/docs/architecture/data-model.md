@@ -49,8 +49,11 @@
 ### 3.1 ID と接頭辞
 
 - DB の ID は `uuid` 型の **UUIDv7**。PostgreSQL 18 の組み込みの `uuidv7()` で作る。文字列の ID を列に持たない（[api.md](api.md) の 3.3 節）。
+- **例外は、作成と確定を 1 回で送る PaymentIntent。** `Idempotency-Key` があれば、アカウント・環境・キーの SHA-256 から ID を決める（UUIDv8。[RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) の 5.8 節）。計画外のリージョンの切り替えで記録を失っても、再送が同じ ID と同じ参照番号になり、二重の請求を防げる（[ADR-0030](../decisions/0030-payments-disaster-recovery.md)）。その ID の行がもうあるときは、次のようにする。
+  - 作成から 24 時間以内なら、同じ要求の再送とみなし、続きから進める（[api.md](api.md) の 7.3 節）。
+  - それより古ければ、保存の切れたキーの使い回しなので、ふつうの UUIDv7 を使う。
 - API の ID は `<接頭辞>_<UUID の base62、22 文字>`。接頭辞はテーブルから決まる。接頭辞が違う ID は、DB を引かずに 404 を返す。
-- **`created_at` は ID の時刻と同じ値にする。** 挿入のトリガー `set_created_at_from_id()` が `uuid_extract_timestamp(id)` を入れる。ID だけから日ごと・月ごとのパーティションを絞れる。例外は `ledger_postings`（仕訳と同じ `created_at`。[data-model/ledger.md](data-model/ledger.md)）と `settlement_lines`（ファイルの取り込みの時刻。[data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md)）。
+- **`created_at` は ID の時刻と同じ値にする。** 挿入のトリガー `set_created_at_from_id()` が `uuid_extract_timestamp(id)` を入れる。時刻を持たない ID（上の例外）では、渡された時刻か、なければ挿入の時刻を入れる。ID だけから日ごと・月ごとのパーティションを絞れる。例外は `ledger_postings`（仕訳と同じ `created_at`。[data-model/ledger.md](data-model/ledger.md)）と `settlement_lines`（ファイルの取り込みの時刻。[data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md)）。
 - オブジェクトの接頭辞は本家に合わせる（秘密ではないため。[design-log.md](design-log.md) の決定）。キー・秘密の接頭辞だけを `<brand>_` 付きにする（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
 
 | 接頭辞 | 種類 | テーブル | 接頭辞 | 種類 | テーブル |
@@ -81,7 +84,7 @@
 
 - **テナントは加盟店のアカウント。** テナントテーブルは先頭の列に `account_id uuid NOT NULL` を持ち、主キーを `(account_id, id)` にする（[ADR-0002](../decisions/0002-account-tenancy.md)）。
 - **外部キーは `account_id` を含む複合キーにする。** 別の加盟店の行を指す行を DB が拒否する。
-- **索引は `account_id` を先頭に置く。** `(account_id, id DESC)` がそのまま一覧のカーソルになる（[api.md](api.md) の 5.1 節）。
+- **索引は `account_id` を先頭に置く。** `(account_id, id DESC)` がそのまま一覧のカーソルになる（[api.md](api.md) の 5.1 節。PaymentIntent だけは `created_at` も入れる）。
 - 全テナントテーブルに次の方針を張る。`current_setting` の `missing_ok` を使わないので、コンテキストがなければ問い合わせ自体が失敗する（安全側）。
 
 ```sql
@@ -102,7 +105,7 @@ DB ロール：
 | `migrator` | 所有者。DDL | マイグレーション |
 | `app` | テナントテーブルの読み書き（RLS の対象。`BYPASSRLS` なし）。台帳・監査の表は `INSERT`・`SELECT` だけ | api、dashboard、checkout、workers |
 | `relay` | `BYPASSRLS`。ただし権限は `outbox` の `SELECT`・`DELETE` だけ | outbox の中継 |
-| `sweeper` | `BYPASSRLS`。期限の掃除の対象の表の `account_id`・`id`・状態・時刻（期限、更新、処理を始めた時刻）の列の `SELECT` だけ。見つけた `(account_id, id)` を SQS に積み、処理は `app` で行う | オーソリの失効、3DS の放棄、コンビニ・Session の期限、結果不明の照会、途中で止まった試行・キャプチャ・返金、保留した返金、リザーブの解放、Webhook の再試行の予定 |
+| `sweeper` | `BYPASSRLS`。期限の掃除の対象の表の `account_id`・`id`・状態・時刻（期限、更新、処理を始めた時刻）の列の `SELECT` だけ。見つけた `(account_id, id)` を SQS に積み、処理は `app` で行う | オーソリの失効、3DS の放棄、コンビニ・Session の期限、結果不明の照会、途中で止まった試行・キャプチャ・返金・カードの有効性の確認、保留した返金、リザーブの解放、Webhook の再試行の予定 |
 | `payout` | `app` と同じ RLS の対象。加えて `payout_batches` の読み書き | 入金の締めと依頼 |
 | `recon` | `BYPASSRLS`。照合・会計の表と台帳の読み取り、照合の仕訳の追記。操作は `platform_audit_events` に残す | 照合、会計への出力、日次の検査 |
 | `auth` | `auth` スキーマの読み書き。`SECURITY DEFINER` の `auth_resolve_api_key()` の実行 | 認証のミドルウェア |
@@ -377,7 +380,7 @@ erDiagram
 | **残高は仕訳から求める**：集計（スロット・スナップショット・日次の集計）は仕訳と同じトランザクションか日次のジョブで作り、日次で再計算と突き合わせる | 日次の検査（[ledger.md](ledger.md) の 4.2 節） | ADR-0003、ADR-0016 |
 | **BalanceTransaction は仕訳の射影**：`status`・`availability_entry_id`・`payout_id` 以外を変えない。加盟店・通貨ごとの `net` の合計 ＝ `merchant_*` の残高（符号反転） | 列ごとの `UPDATE` の権限。日次の検査 | ADR-0015 |
 | **3 層の冪等**：同じ要求・操作・参照番号で、お金は 1 回しか動かない | 3.7 節の一意制約と advisory lock | [ADR-0004](../decisions/0004-idempotency.md) |
-| **成功するオーソリは 1 つの PaymentIntent に高々 1 回** | `charges` の部分一意索引 2 つ：`internal_status IN ('authorized','captured','partially_refunded','refunded')` と `internal_status IN ('pending_send','sent','unknown')` をそれぞれ `(account_id, payment_intent_id)` で一意 | ADR-0010、[ADR-0011](../decisions/0011-connector-abstraction-and-unknown-outcome.md) |
+| **成功するオーソリは 1 つの PaymentIntent に高々 1 回** | `charges` の部分一意索引 2 つ：`internal_status IN ('authorized','captured','partially_refunded','refunded')`（取り消しを始めたものを除く）と `internal_status IN ('pending_send','sent','unknown')` をそれぞれ `(account_id, payment_intent_id)` で一意 | ADR-0010、[ADR-0011](../decisions/0011-connector-abstraction-and-unknown-outcome.md) |
 | **キャプチャは 1 回だけ**：1 つの Charge にキャプチャの仕訳はちょうど 1 つ | 仕訳の冪等キー `capture:{charge_id}`（`ledger_entry_keys` の主キー）。`charges.captured_at` は 1 回だけ設定（トリガーで `NULL` 以外への上書きを拒否） | ADR-0010、[payments.md](payments.md) の 3.2 節 |
 | **返金の合計 ≦ キャプチャ済みの額** | Charge の行を `FOR UPDATE` で取ってから比べる。`charges.amount_refunded <= amount_captured` の CHECK | [payments.md](payments.md) の 10.1 節 |
 | **入金は同じ残高を 2 回使わない** | 入金の作成と同じトランザクションで `merchant_available` から引く。自動入金の BT は `payout_id` を 1 回だけ設定 | [ADR-0018](../decisions/0018-payout-execution-via-banking-partner.md) |

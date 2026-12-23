@@ -38,6 +38,7 @@ B. Slack の公開 API の形（RFC 9457、不透明なカーソル、`PATCH`）
   - `metadata` のキーの削除は、JSON に合わせて `null` にする（本家 v2 と同じ）。
   - クエリの配列は本家と同じ角括弧の記法（`expand[]=`）にする。
 - **ID は `<接頭辞>_<UUIDv7 の base62>`。** 接頭辞は本家に合わせ、DB には `uuid` で持つ。ID の順が作成の順なので、ID をそのままカーソルにできる。
+  > 2026-12-23 の注記：作成と確定を 1 回で送る PaymentIntent だけは、ID を冪等キーから決める（[ADR-0030](0030-payments-disaster-recovery.md)）。作成の順に並ばないので、PaymentIntent の一覧は作成の時刻と ID の順に並べる（[api.md](../architecture/api.md) の 5.1 節）。カーソルが ID である点は変わらない。
 - **見出しの意味と値は本家に合わせ、`Stripe-` の接頭辞だけを製品名にする**（`<Brand>-Version`、`<Brand>-Should-Retry`、`<Brand>-Rate-Limited-Reason`）。本家の名前を名乗らないため。製品名を含まない `Request-Id`、`Idempotency-Key`、`Idempotent-Replayed` は本家と同じ名前にする。キーの接頭辞も同じ考え方で `<brand>_{pk|sk|rk}_{live|test}_` にする（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)、[ADR-0008](0008-api-keys-and-dashboard-access.md)）。
 - **本家の SDK との互換は約束しない。** 本文が JSON なので、本家の SDK の接続先を変えただけでは動かない。公式の SDK は TypeScript の 1 つを OpenAPI から生成する。
 

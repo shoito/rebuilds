@@ -271,6 +271,7 @@ erDiagram
 
 - 主キー：`(workspace_id, id)`。一意：`UNIQUE NULLS NOT DISTINCT (workspace_id, channel_id)`。
 - CHECK：`duration_days IS NULL OR duration_days >= 1`。
+- 効いている日数（チャンネルの上書き、なければワークスペースの既定）は、チャンネルの一覧の応答で端末にも渡す。端末が、手元の写しを消すのに使う（[client.md](../client.md) の 3.7 節）。
 - 変更は監査ログに残す。
 - S1 の規模：数万行。
 

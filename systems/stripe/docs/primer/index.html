@@ -230,7 +230,7 @@
 
   <section class="s" id="payment-intent">
     <h2>PaymentIntent：1 回の支払いの意図</h2>
-    <p>本家の API では、1 回の支払いを <code>PaymentIntent</code>（<code>pi_</code>）で表し、確定（confirm）1 回ごとの試行を <code>Charge</code>（<code>ch_</code>）で表します。状態の名前は本家と同じ 7 つです。</p>
+    <p>本家の API では、1 回の支払いを <code>PaymentIntent</code>（<code>pi_</code>）で表し、確定（confirm）1 回ごとの試行を <code>Charge</code>（<code>ch_</code>）で表します。状態の名前は本家と同じ 7 つです。図の「自動」は承認に続けてキャプチャする方式、「手動」は加盟店が後でキャプチャする方式です。</p>
     <pre class="mermaid">stateDiagram-v2
   [*] --> requires_payment_method
   requires_payment_method --> requires_confirmation : 決済手段を付ける
@@ -238,9 +238,9 @@
   requires_confirmation --> processing : オーソリを送る
   requires_action --> processing : 3DS の後に送る
   requires_action --> succeeded : コンビニ・振込の入金
-  processing --> succeeded : 承認（自動キャプチャ）
-  processing --> requires_capture : 承認（手動キャプチャ）
-  requires_capture --> succeeded : capture
+  processing --> succeeded : 承認（自動）、<br>capture の受理
+  processing --> requires_capture : 承認（手動）
+  requires_capture --> processing : capture
   requires_action --> requires_payment_method : 失敗
   processing --> requires_payment_method : 拒否・取り消しが確定
   requires_capture --> canceled : cancel・期限切れ
