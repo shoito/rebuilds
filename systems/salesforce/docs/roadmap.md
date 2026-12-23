@@ -132,7 +132,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | Story | 内容 |
 | --- | --- |
 | `permission-sets-and-fls` | 権限セット・グループ・割り当て（期限）、権限の依存の検査、権限の形のコンパイル、FLS をかける場所（読めない項目を存在しない項目と同じに）（[ADR-0013](decisions/0013-permission-sets-and-field-level-security.md)） |
-| `system-permissions-and-delegation` | システムの権限の 25 と依存、`DT-AUTH-002`（部分集合の規則、最後の管理者）（[ADR-0045](decisions/0045-system-permissions-and-delegation.md)） |
+| `system-permissions-and-delegation` | システムの権限の 26 と依存、`DT-AUTH-002`（部分集合の規則、最後の管理者）（[ADR-0045](decisions/0045-system-permissions-and-delegation.md)） |
 | `owd-roles-groups-closure` | OWD と `grant_via_hierarchy`、ロールの木、グループの種類、閉包の表と同期の更新（[ADR-0014](decisions/0014-owd-roles-groups-and-closure.md)） |
 | `sharing-predicate-compiler` | 問い合わせの時の条件（6.2 節）の生成と `DT-SHR-001`・`002` の表駆動テスト |
 | `owner-rules` | 所有者の条件の共有ルール（メタデータだけ） |

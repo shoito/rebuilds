@@ -61,13 +61,13 @@
 | --- | --- | --- |
 | オブジェクト | `read`、`create`、`edit`、`delete`、`view_all`、`modify_all` | `create`・`edit` → `read`。`delete` → `edit`。`view_all` → `read`。`modify_all` → `delete`・`view_all` |
 | 項目 | `read`、`edit` | `edit` → `read` |
-| システム | 25（下の一覧。各権限の意味は [orgs-users-and-auth.md](orgs-users-and-auth.md) の 7.1 節） | 下の依存の表 |
+| システム | 26（下の一覧。各権限の意味は [orgs-users-and-auth.md](orgs-users-and-auth.md) の 7.1 節） | 下の依存の表 |
 
-**システムの権限（25）**（2026-09-28。orgs-users-and-auth の領域の依頼で、[ADR-0045](../decisions/0045-system-permissions-and-delegation.md) の一覧に合わせた。正本は orgs-users-and-auth.md の 7.1 節）
+**システムの権限（26）**（2026-09-28。orgs-users-and-auth の領域の依頼で、[ADR-0045](../decisions/0045-system-permissions-and-delegation.md) の一覧に合わせた。2026-12-24 に、[ADR-0065](../decisions/0065-migration-path-from-original.md) が足した 1 つも入れた。正本は orgs-users-and-auth.md の 7.1 節）
 
 | 分類 | 権限 |
 | --- | --- |
-| データ | `view_all_data`、`modify_all_data`、`view_all_users`、`transfer_records`、`bulk_hard_delete`、`import_records` |
+| データ | `view_all_data`、`modify_all_data`、`view_all_users`、`transfer_records`、`bulk_hard_delete`、`import_records`、`set_audit_fields_on_import`（既定では、どの権限セットにもない） |
 | 営業 | `convert_leads`、`edit_converted_leads` |
 | レポート | `export_reports`、`manage_report_folders`、`schedule_reports_for_others`、`view_my_team_dashboards` |
 | 画面 | `manage_public_list_views` |

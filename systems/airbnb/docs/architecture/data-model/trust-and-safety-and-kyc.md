@@ -255,16 +255,16 @@ erDiagram
 | `subject_type`・`subject_id` | `text`・`uuid` | NOT NULL | — | 予約、リスティング、アカウント、ホストのアカウント、レビュー |
 | `kind` | `text` | NOT NULL | — | `require_verification`・`route_to_request`・`payout_hold`・`listing_suspend`・`reservation_cancel_ops`・`review_remove`・`account_restrict`・`account_suspend`・`revert` |
 | `basis` | `jsonb` | NOT NULL | — | 規則のバージョン、点、審査の判定、基準のコード |
-| `automated` | `boolean` | NOT NULL | — | 規則だけで効かせた（`require_verification`・`route_to_request`・`payout_hold`、決定的な一致の `block`） |
+| `automated` | `boolean` | NOT NULL | — | 規則だけで効かせた（`require_verification`・`route_to_request`・`payout_hold`、決定的な一致の `block`）。期限の来た措置を終わらせる `revert` も |
 | `case_id` | `uuid` | NULL | — | |
 | `reviewer_id` | `uuid` | NULL | — | |
 | `reverts_action_id` | `uuid` | NULL | — | `revert` のとき元の措置 |
-| `expires_at` | `timestamptz` | NULL | — | |
+| `expires_at` | `timestamptz` | NULL | — | 期限のある措置だけ。過ぎたら `deadline-runner` が `revert` を書く |
 | `applied_at` | `timestamptz` | NULL | — | 持ち主のサービスが適用した時刻（冪等） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(id)`。FK `case_id → ts_cases`、`reverts_action_id → moderation_actions`。索引：`(subject_type, subject_id)`、`(applied_at) WHERE applied_at IS NULL` — 適用の照合。
-- CHECK：`kind IN (...)`、`automated OR reviewer_id IS NOT NULL`、`NOT automated OR kind IN ('require_verification','route_to_request','payout_hold','listing_suspend')`、`kind <> 'listing_suspend' OR NOT automated OR (basis->>'exact_match')::boolean`、`(kind = 'revert') = (reverts_action_id IS NOT NULL)`。
+- キー：PK `(id)`。FK `case_id → ts_cases`、`reverts_action_id → moderation_actions`。索引：`(subject_type, subject_id)`、`(applied_at) WHERE applied_at IS NULL` — 適用の照合。`(expires_at) WHERE expires_at IS NOT NULL` — 期限の拾い。UK `(reverts_action_id) WHERE reverts_action_id IS NOT NULL` — 取り消しは 1 つの措置に 1 件（異議と期限が同時に来ても、後のほうは何もしない）。
+- CHECK：`kind IN (...)`、`automated OR reviewer_id IS NOT NULL`、`NOT automated OR kind IN ('require_verification','route_to_request','payout_hold','listing_suspend','revert')`、`kind <> 'revert' OR NOT automated OR (basis->>'expired')::boolean`、`kind <> 'listing_suspend' OR NOT automated OR (basis->>'exact_match')::boolean`、`(kind = 'revert') = (reverts_action_id IS NOT NULL)`。
 - RLS：本人は自分が対象の措置の種類と理由の種類を読める（関数）。他は T&S の役割。区分：A。保持：7 年。
 
 ### 2.7 `appeals`

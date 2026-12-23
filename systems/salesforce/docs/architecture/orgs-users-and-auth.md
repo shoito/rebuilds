@@ -4,7 +4,7 @@
 
 - 組織は `kind`（`production`・`sandbox`・`trial`・`developer`）と状態を持ち、削除は 30 日の猶予の後に消す。エディションは 5 つで、上限（トランザクション）は変えず、割り当て・機能・Sandbox の数だけを変える。ライセンスは `full`・`platform`・`integration` の 3 つで、ライセンスが権限の上限になる。利用者は消さずに無効にする（[ADR-0043](../decisions/0043-orgs-editions-licenses-and-users.md)）。
 - ログインは、他の題材と同じく自前でホストする Better Auth にする。組織ごとに SAML・OIDC の SSO（利用者の IdP）を持てる。rebuilds の Auth0 の題材を本システムの IdP にはしない（組織の IdP の 1 つとしてなら、普通の OIDC でつなげる）。SSO 以外のログインは MFA を必須にする。API は OAuth 2.0（認可コード＋PKCE、クライアントクレデンシャル）で、画面の API はセッションの Cookie だけで通る（[ADR-0044](../decisions/0044-authentication-better-auth-sso-and-mfa.md)）。
-- システムの権限の一覧をこの文書の 7 節に置く（25）。他の領域から依頼のあった `convert_leads`・`edit_converted_leads`・`manage_public_list_views`・`view_my_team_dashboards`・`schedule_reports_for_others`・`manage_report_folders` を含む。権限を渡す人は、自分の持たない権限を渡せず、自分より強い利用者を操作できない（部分集合の規則）。最後の管理者を無くせない（[ADR-0045](../decisions/0045-system-permissions-and-delegation.md)）。
+- システムの権限の一覧をこの文書の 7 節に置く（26）。他の領域から依頼のあった `convert_leads`・`edit_converted_leads`・`manage_public_list_views`・`view_my_team_dashboards`・`schedule_reports_for_others`・`manage_report_folders` を含む。権限を渡す人は、自分の持たない権限を渡せず、自分より強い利用者を操作できない（部分集合の規則）。最後の管理者を無くせない（[ADR-0045](../decisions/0045-system-permissions-and-delegation.md)）。
 
 本家の振る舞いは、2026-09-28 に次の資料で確かめた。確かめられなかったものは「未検証」と書く。
 
@@ -354,7 +354,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | --- | --- |
 | [0043](../decisions/0043-orgs-editions-licenses-and-users.md) | 組織は種類と状態を持ち、削除は 30 日の猶予の後に消す。エディションはトランザクションの上限を変えず、割り当て・機能・Sandbox の数を変える。ライセンスが権限の上限になる。利用者は消さずに無効にし、匿名化できる |
 | [0044](../decisions/0044-authentication-better-auth-sso-and-mfa.md) | ログインは自前でホストする Better Auth。組織ごとの SAML・OIDC の SSO。Auth0 の題材を IdP にしない。SSO を含めて MFA を確かめ（SSO は IdP の主張、なければ 2 つ目の要素）、特権を持つ利用者はパスキーだけ。API は OAuth、画面の API はセッションの Cookie だけ |
-| [0045](../decisions/0045-system-permissions-and-delegation.md) | システムの権限を 25 にし、依存を決める。権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できない。最後の管理者を無くせない |
+| [0045](../decisions/0045-system-permissions-and-delegation.md) | システムの権限の一覧と依存を決める。権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できない。最後の管理者を無くせない |
 | [0064](../decisions/0064-web-lead-form-public-intake.md) | （sales-objects の領域の ADR）Web からのリードのフォームは、フォームごとに結んだ「フォームの利用者」（ログインできず、ライセンスを消費しない）の権限で書く |
 | [0065](../decisions/0065-migration-path-from-original.md) | （bulk-and-import の領域の ADR）監査の項目は、`set_audit_fields_on_import`（既定でどの権限セットにもない）を持つ人の一括のジョブだけが書ける |
 

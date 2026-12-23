@@ -90,7 +90,7 @@ flowchart TB
 | `search-indexer` | リスティングと空きの区間（`free_ranges`）を OpenSearch に入れる（リスティングのバージョンを外部のバージョンにする） |
 | `availability-cache-writer` | リスティングごとの空室の写し（2 年分の泊のビット列と規則の要約）を Valkey に書く（バージョンで古い書き込みを捨てる） |
 | `ical-sync` | 取り込む iCal の定期の取得と差分、書き出しの生成、食い違いの検出（calendar-sync の領域） |
-| `deadline-runner` | 仮押さえ・リクエスト・見積もりの期限、送金の振り替えの時刻、レビューの期限を 1 分ごとに拾う |
+| `deadline-runner` | 仮押さえ・リクエスト・見積もりの期限、送金の振り替えの時刻、レビューの期限、T&S の措置の期限を 1 分ごとに拾う |
 | `reconcilers` | stay_claims の内部の照合、予約と台帳、台帳と提供者・銀行（3 者）、180 日の数えの照合 |
 | `ml-inference` | 不正の点、パーティーの危険の点、偽のリスティングの点、料金の提案。点と理由のコードだけを返す（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md)） |
 | Aurora core | アカウント、ホストのアカウント、リスティング、`stay_claims`、カレンダーの設定、見積もり、予約、届出住宅と `regulated_nights`、outbox。FORCE RLS（[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)） |

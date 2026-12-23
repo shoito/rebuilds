@@ -267,7 +267,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `scim_external_id` | `text` | NULL | — | SCIM の `externalId` |
 | `successor_member_id` | `uuid` | NULL | — | 退出の引き継ぎ先 |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | |
-| `removed_at` | `timestamptz` | NULL | — | |
+| `removed_at` | `timestamptz` | NULL | — | 退出させた時刻。これより前に送った招待では戻れない |
 
 - キー：PK `(tenant_id, member_id)`。UK `(account_id)`、`(tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL`（SCIM の冪等）。FK `(tenant_id, root_ns_id)` → `namespaces`、`(tenant_id, successor_member_id)` → `members`。
 - 索引：`(tenant_id, status)` — 席の数え、メンバーの一覧。`(tenant_id, removed_at) WHERE status = 'removed' AND successor_member_id IS NULL` — 30 日の引き継ぎの待ち。

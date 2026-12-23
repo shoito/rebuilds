@@ -543,7 +543,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | `idp_subject` | `text` | NULL | — | SSO の主体の ID（`NameID`・`sub`）。メールアドレスが変わっても見分ける |
 | `scim_external_id` | `text` | NULL | — | |
 | `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP の印。SCIM の応答の `active` に使う |
-| `removed_at` | `timestamptz` | NOT NULL | `now()` | |
+| `removed_at` | `timestamptz` | NOT NULL | — | 管理者が削除した時刻。`users.deleted_at` を写す。行を消した時刻にすると、削除の後に送った招待まで断ってしまう |
 
 - キー：PK `(tenant_id, user_id)`。UK `(tenant_id, email_hmac)`。
 - 索引：`(tenant_id, idp_subject)`・`(tenant_id, scim_external_id)` — ログインと同期の引き当て。
