@@ -100,3 +100,40 @@
 - 保全をかける側（仮の印を含む）も、消去の仕事と同じく `recordings`・`files` の行に鍵をかけてから書く。
 - 消去の仕事は、`legal_holds`（仮の印を含む）を先に読む。対象は、記録、ファイル、クロールの結果、監査ログ、使用量である。
 - テナントの列を持たない表（`hosts`、`crawl_host_lanes`、`robots_cache`、`global_denylist`、`site_requests` など）を、RLS の例外の一覧に載せる。
+
+## 2026-12-23：データモデル
+
+[data-model.md](data-model.md) と [data-model/](data-model/) の 14 のファイルを作った。物理の表は 84（`prod` の Aurora に 76、`vault-prod` に 7、`watch` に 1）。表でない置き場は [data-model/stores.md](data-model/stores.md) に集め、破られた VM とホストが動かせるもの、動かせないものと理由を書いた。どれも Dev（テックリード）とセキュリティの確認を待つ。
+
+### 「データモデルで揃えること」への答え
+
+| 項目 | 答え |
+| --- | --- |
+| `hosts` の列の重なり | 1 つの表に合わせた。報告の時刻は `last_report_at` だけにした |
+| `sessions` の `connect_epoch`・`created_by_kind`・`created_by_id` | 台帳の列にした |
+| 承認の「使った」印と `secret_releases.approval_id` | 両方を持つ。正は `vault-prod` の一意の制約で、`approvals.used_at` は写し |
+| 保全をかける側の鍵 | `recordings`・`files`・`crawl_results` の行に鍵をかけてから書く |
+| 消去の仕事が先に読むもの | `legal_holds` の 1 つの表。仮の印も同じ表に置いた |
+| RLS の例外の一覧 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節に足した。セキュリティの承認が要る |
+
+### 名前を揃えたもの
+
+- `hosts.reported_at` → `last_report_at`。`revoked_host_certs` → `host_certs`（出した証明書の全部を持つ形に広げた）。`hosts.cert_serial` は、更新の間に 2 枚あるので `host_certs` に移した。
+- `revoked_generations` → `guest_generations.status = 'revoked'`（ADR-0033）。
+- `daily_closed`・`month_closed` → `usage_periods` の `period_kind` と `status = 'closed'`（ADR-0085）。
+- 台帳の `destroyed` → `closed`（ADR-0003）。
+- `region_authority.epoch` → `region_epoch`。`epoch` とだけ書く名前をやめ、`region_epoch`・`connect_epoch`・`control_epoch`・`lease_epoch` に分けた。
+- `id` だけの主キー → `<もの>_id`。`state` → `status`。`at` → `occurred_at`。`from`・`to` → `from_status`・`to_status`。
+- `files.wrapped_key_id` → `wrapped_key` と `key_version`。
+
+どれも名前と形の変更で、決定は変えていない。領域の文書の「data-model」の項目のうち、短い名前のまま残したものは、提案の記録として読む。
+
+### 新しく決めたこと
+
+- [ADR-0028](../decisions/0028-session-keyed-partitions-and-durable-idempotency.md)：台帳を `session_id` の範囲で日ごとに分け、冪等の鍵を枠と同じトランザクションで書く。
+- [ADR-0083](../decisions/0083-row-retention-where-undecided.md)：期間の決まっていなかった行の保持。証は 1 年、使い終わった印は 90 日。L5・L8・L9 の後に確定する。
+- `tenant_slots` の `used <= cap` の制約を外した。契約を減らした時に、走っている数が上限を超えるためである。
+
+### 持ち越し
+
+[data-model.md](data-model.md) の 9 節にある。

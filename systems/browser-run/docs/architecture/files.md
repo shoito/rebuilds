@@ -291,7 +291,7 @@ E7-S4（ダウンロードとアップロード、検査）は大きいので、
   - 「検査の待ちが伸びた」：通すように切り替える手段はない。台数を増やす。
   - 「悪いファイルが見つかった」：テナントへの知らせ、同じ SHA-256 の取り出しの確かめ、[abuse-and-legal.md](abuse-and-legal.md) への引き継ぎ。
 - **data-model（Aurora）**：
-  - `files`（`tenant_id`、`file_id`、`direction`、`source_session_id`、`display_name`、`declared_type`、`detected_type`、`size`、`sha256`、`state`、`scan_reason`、`scanner_version`、`s3_key`、`wrapped_key_id`、`created_at`、`expires_at`、`deleted_at`）。`display_name` は、消すときに空にする
+  - `files`（`tenant_id`、`file_id`、`direction`、`source_session_id`、`display_name`、`declared_type`、`detected_type`、`size`、`sha256`、`status`、`scan_reason`、`scanner_version`、`s3_key`、`wrapped_key`、`key_version`、`created_at`、`expires_at`、`deleted_at`）。`display_name` は、消すときに空にする
   - `session_files`（`session_id`、`file_id`、`attached_by`、`attached_at`、`used_at`、`target_host`）
   - `file_deliveries`（`file_id`、`principal`、`approval_id`、`issued_at`、`expires_at`）。監査の行
 - **手元の状態**：VM の中の `/downloads/<guid>` と `/uploads/<番号>/`。VM と一緒に消える。

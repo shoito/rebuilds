@@ -406,11 +406,13 @@ sequenceDiagram
 
 下の表の 1 行ごとに 1 つの文書がある。ADR の列は、使った番号と、かっこの中に領域の番号の範囲を書いた。新しい ADR は範囲の中で採番し、外に出るときはこの表を先に更新する。設計の経緯は [design-log.md](design-log.md) にある。
 
+データモデルの正本は [data-model.md](data-model.md)（規約、目録、全体の ER 図、道筋、不変条件）と [data-model/](data-model/) である。破られた VM が動かせる置き場と、動かせない理由は [data-model/stores.md](data-model/stores.md) の 7 節にある。ADR の番号の範囲は持たない。
+
 | ファイル | 範囲 | ADR | レビュー | Epic |
 | --- | --- | --- | --- | --- |
 | [isolation.md](isolation.md) | VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、段ごとの試験、ホストの守り | 0014–0017（0014–0019） | セキュリティ | E1 |
 | [pool-and-capacity.md](pool-and-capacity.md) | 温める VM、ホストの選択、補充、台数の計算、AZ の偏り、スナップショット | 0020–0023（0020–0024） | Ops | E1、E2 |
-| [session-lifecycle.md](session-lifecycle.md) | ステートマシンの全部の遷移、つなぎ直し、待つ時間、寿命、理由のコード、`fleet-api` | 0025–0027（0025–0029） | QA | E2 |
+| [session-lifecycle.md](session-lifecycle.md) | ステートマシンの全部の遷移、つなぎ直し、待つ時間、寿命、理由のコード、`fleet-api` | 0025–0028（0025–0029） | QA | E2 |
 | [browser-supply-and-patching.md](browser-supply-and-patching.md) | Chromium の取り込み、イメージ、フォント、カナリア、緊急の直し、古さの指標（法務の L10） | 0030–0033（0030–0034） | Ops、セキュリティ | E5 |
 | [cdp-gateway.md](cdp-gateway.md) | 命令の表、引数の書き換え、流量、クライアントの互換、見るだけの接続 | 0035–0038（0035–0040） | QA、セキュリティ | E3 |
 | [mcp-and-agent-safety.md](mcp-and-agent-safety.md) | MCP の道具、`snapshot` の形、信頼しない内容の印、強制の承認と頼む承認 | 0041–0043（0041–0045） | PM、セキュリティ | E10 |
@@ -421,7 +423,7 @@ sequenceDiagram
 | [live-view-and-handoff.md](live-view-and-handoff.md) | 画面の送り方、入力、操作権、見えない引き渡し、リンクと権限、アクセシビリティ | 0064–0067（0064–0068） | QA、PM | E8 |
 | [recording.md](recording.md) | 2 つの記録の形、伏せ方、保管、再生、消去と保全（法務の L5・L9） | 0069–0072（0069–0073） | QA、法務 | E9 |
 | [crawler.md](crawler.md) | ジョブと順番待ち、robots.txt、速さ、名乗りと署名、重複の扱い、結果の保管（法務の L1・L3・L4） | 0074–0077（0074–0079） | PM、法務 | E11 |
-| [tenancy-and-access.md](tenancy-and-access.md) | テナント、サインイン、API キー、役割、RLS、監査ログ、管理の画面 | 0080–0082（0080–0083） | セキュリティ | E1、E13 |
+| [tenancy-and-access.md](tenancy-and-access.md) | テナント、サインイン、API キー、役割、RLS、監査ログ、管理の画面 | 0080–0083（0080–0083） | セキュリティ | E1、E13 |
 | [metering-and-billing.md](metering-and-billing.md) | 心拍と使用量、締めと訂正、価格の形、上限、429 と 503、公平さ、費用の上限 | 0084–0087（0084–0088） | PM、QA | E12 |
 | [abuse-and-legal.md](abuse-and-legal.md) | 使ってはいけない用途、テナントの審査と停止、サイトの窓口、照会、`legal.*` の一覧（法務の L1〜L11） | 0089–0091（0089–0092） | 法務、PM | E11、E13 |
 | [infrastructure.md](infrastructure.md) | アカウント、網、ベアメタルの入れ替え、DR、Terraform | 0093–0095（0093–0098） | Ops | E1 |

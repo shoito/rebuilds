@@ -361,8 +361,8 @@ sequenceDiagram
 
 | 表 | 主な列 | 備考 |
 | --- | --- | --- |
-| `hosts` | `id`、`instance_id`、`az`、`image_id`、`contract_version`、`state`、`slots`、`joined_at`、`drain_deadline`、`last_report_at` | テナントの列を持たない。`ready_net` などの空きの列は [pool-and-capacity.md](pool-and-capacity.md) |
-| `host_images` | `id`、`ami_tokyo`、`ami_osaka`、`guest_generation`、`state`、`approved_by` | 承認の一覧 |
-| `host_events` | `host_id`、`from_state`、`to_state`、`reason`、`actor`、`at` | 追記だけ |
-| `region_authority` | `epoch`、`primary_region`、`changed_by`、`changed_at` | 1 行 |
+| `hosts` | `host_id`、`instance_id`、`az`、`image_id`、`contract_version`、`status`、`slots`、`joined_at`、`drain_deadline`、`last_report_at` | テナントの列を持たない。`ready_net` などの空きの列は [pool-and-capacity.md](pool-and-capacity.md) |
+| `host_images` | `image_id`、`ami_tokyo`、`ami_osaka`、`guest_generation`、`status`、`approved_by` | 承認の一覧 |
+| `host_events` | `host_id`、`event_seq`、`from_status`、`to_status`、`reason`、`actor`、`occurred_at` | 追記だけ |
+| `region_authority` | `region_epoch`、`primary_region`、`changed_by`、`changed_at` | 1 行 |
 | ホストの手元 | 見た最大の番号、証明書、VM の一覧、送っていない報告 | 再起動で消えてよい |

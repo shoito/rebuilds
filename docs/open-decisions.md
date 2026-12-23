@@ -190,6 +190,7 @@
 | browser-run | [ADR-0025](../systems/browser-run/docs/decisions/0025-one-session-ledger-for-all-kinds.md) | 3 種類の貸し出しを 1 つの台帳で扱い、遷移を 1 つの関数に閉じる | 2026-12-23 |
 | browser-run | [ADR-0026](../systems/browser-run/docs/decisions/0026-timers-run-on-host.md) | 待つ時間と寿命はホストの単調時計で数え、制御の面が止まっても閉じる | 2026-12-23 |
 | browser-run | [ADR-0027](../systems/browser-run/docs/decisions/0027-fleet-api-direction-and-host-loss.md) | 割り当ては制御の面からホストへ直接に頼み、失われた判断は 3 つの証拠でする | 2026-12-23 |
+| browser-run | [ADR-0028](../systems/browser-run/docs/decisions/0028-session-keyed-partitions-and-durable-idempotency.md) | 台帳はセッションの ID の範囲で日ごとに分け、冪等の鍵は枠と同じ DB に置く | 2026-12-23 |
 | browser-run | [ADR-0030](../systems/browser-run/docs/decisions/0030-guest-image-as-separate-artifact.md) | ゲストのイメージを独立の成果物として作り、1 台のホストには 1 世代だけを載せる | 2026-12-23 |
 | browser-run | [ADR-0032](../systems/browser-run/docs/decisions/0032-browser-launch-configuration.md) | ブラウザの起動の設定を 1 つに固定し、守りを外す設定を CI で禁じる | 2026-12-23 |
 | browser-run | [ADR-0033](../systems/browser-run/docs/decisions/0033-patch-clock-and-rollback-rules.md) | 直しの時計は公開の時刻から始め、欠陥のある世代へは戻さない | 2026-12-23 |
@@ -228,6 +229,7 @@
 | browser-run | [ADR-0080](../systems/browser-run/docs/decisions/0080-restricted-keys-with-ceilings.md) | API キーは範囲と上限つきの 1 種類にし、キーの上限を超える貸し出しをさせない | 2026-12-23 |
 | browser-run | [ADR-0081](../systems/browser-run/docs/decisions/0081-session-connect-token.md) | つなぐ資格は 1 つのセッションだけの署名つきの札にし、DB なしで確かめる | 2026-12-23 |
 | browser-run | [ADR-0082](../systems/browser-run/docs/decisions/0082-audit-before-granting.md) | 監査は許す部品が許す前に書き、止める操作では後から書く | 2026-12-23 |
+| browser-run | [ADR-0083](../systems/browser-run/docs/decisions/0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証は 1 年、使い終わった印は 90 日で消す | 2026-12-23 |
 | browser-run | [ADR-0084](../systems/browser-run/docs/decisions/0084-usage-records-from-cumulative-heartbeats.md) | 使用量の行を累計の心拍から組み立て、終わった日に入れる | 2026-12-23 |
 | browser-run | [ADR-0085](../systems/browser-run/docs/decisions/0085-usage-close-reconciliation-and-corrections.md) | 使用量は 2 つの物差しで照らしてから締め、後の訂正は減らす向きだけにする | 2026-12-23 |
 | browser-run | [ADR-0086](../systems/browser-run/docs/decisions/0086-price-structure-hours-and-contracted-concurrency.md) | 価格の形は、ブラウザ時間の従量と、契約した同時の数にする | 2026-12-23 |
@@ -842,6 +844,9 @@
 | DOC-069 | Browser Run | [ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md)、[crawler.md](../systems/browser-run/docs/architecture/crawler.md) | 「IP で毎秒 10」に数える対象がなかった。クロールの新しい接続の、全テナントの合計と読んで揃えた。数える単位もオリジンからホストに変えた。この読みの承認が要る | Dev（テックリード） | 待ち |
 | DOC-070 | Browser Run | [live-view-and-handoff.md](../systems/browser-run/docs/architecture/live-view-and-handoff.md) の 4.7 節 | 引き渡しの延長は 5 分を 10 回だが、期限を始めから 10 分より長くすると、上限の 60 分で 10 回に届かない。WCAG 2.2 の 2.2.1 を満たすか、例外に当たるか | QA | 待ち |
 | DOC-071 | Browser Run | [cdp-gateway.md](../systems/browser-run/docs/architecture/cdp-gateway.md) の DT-CDP-1、[ADR-0035](../systems/browser-run/docs/decisions/0035-cdp-command-table-and-effects.md) | CDP の命令 682 個の分類は、設計の案である。許す側の行に誤りがないかの見直しが要る | セキュリティと Dev（テックリード） | 待ち |
+| DOC-072 | Browser Run | [tenancy-and-access.md](../systems/browser-run/docs/architecture/tenancy-and-access.md) の 6 節、[data-model.md](../systems/browser-run/docs/architecture/data-model.md) の 10 節（G2・G3） | RLS の外に置く表の一覧に、ホスト、`users`、リリース、`outbox` などがなかった。`tenant_destination_hourly` は「テナントの ID を持たない」とあったが、持つ設計だった。一覧を直した。増やすにはセキュリティの承認が要る | セキュリティ | 待ち |
+| DOC-073 | Browser Run | [ADR-0083](../systems/browser-run/docs/decisions/0083-row-retention-where-undecided.md) | 承認、印、処置、申し出の連絡先などの保持が、どこにも書かれていなかった。1 年・90 日・7 日の案を置いた。L5・L8・L9 の後に確定する | 法務と PM | 待ち |
+| DOC-074 | Browser Run | [data-model.md](../systems/browser-run/docs/architecture/data-model.md) の 9 節 | 保全した写しを大阪にも置くかが、決まっていない | Ops と法務 | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

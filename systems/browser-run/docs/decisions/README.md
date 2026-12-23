@@ -29,6 +29,7 @@ Browser Run の再構築に関する決定。リポジトリ共通の決定は [
 | [0025](0025-one-session-ledger-for-all-kinds.md) | 3 種類の貸し出しを 1 つの台帳で扱い、遷移を 1 つの関数に閉じる | proposed |
 | [0026](0026-timers-run-on-host.md) | 待つ時間と寿命はホストの単調時計で数え、制御の面が止まっても閉じる | proposed |
 | [0027](0027-fleet-api-direction-and-host-loss.md) | 割り当ては制御の面からホストへ直接に頼み、失われた判断は 3 つの証拠でする | proposed |
+| [0028](0028-session-keyed-partitions-and-durable-idempotency.md) | 台帳はセッションの ID の範囲で日ごとに分け、冪等の鍵は枠と同じ DB に置く | proposed |
 | [0030](0030-guest-image-as-separate-artifact.md) | ゲストのイメージを独立の成果物として作り、1 台のホストには 1 世代だけを載せる | proposed |
 | [0031](0031-chromium-source-build.md) | Chromium は公開の stable のタグから、改造せずに自分でビルドする | proposed |
 | [0032](0032-browser-launch-configuration.md) | ブラウザの起動の設定を 1 つに固定し、守りを外す設定を CI で禁じる | proposed |
@@ -68,6 +69,7 @@ Browser Run の再構築に関する決定。リポジトリ共通の決定は [
 | [0080](0080-restricted-keys-with-ceilings.md) | API キーは範囲と上限つきの 1 種類にし、キーの上限を超える貸し出しをさせない | proposed |
 | [0081](0081-session-connect-token.md) | つなぐ資格は 1 つのセッションだけの署名つきの札にし、DB なしで確かめる | proposed |
 | [0082](0082-audit-before-granting.md) | 監査は許す部品が許す前に書き、止める操作では後から書く | proposed |
+| [0083](0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証は 1 年、使い終わった印は 90 日で消す | proposed |
 | [0084](0084-usage-records-from-cumulative-heartbeats.md) | 使用量の行を累計の心拍から組み立て、終わった日に入れる | proposed |
 | [0085](0085-usage-close-reconciliation-and-corrections.md) | 使用量は 2 つの物差しで照らしてから締め、後の訂正は減らす向きだけにする | proposed |
 | [0086](0086-price-structure-hours-and-contracted-concurrency.md) | 価格の形は、ブラウザ時間の従量と、契約した同時の数にする | proposed |

@@ -33,9 +33,9 @@
 | [abuse-and-legal.md](architecture/abuse-and-legal.md) | 悪用の信号と処置、申し出、照会、`legal.*` の一覧 |
 | [infrastructure.md](architecture/infrastructure.md) | アカウント、網の道、ホストの入れ替え、大阪 |
 | [observability-and-release.md](architecture/observability-and-release.md) | 計測、見張り、段の合否、緩める変更 |
+| [data-model.md](architecture/data-model.md)・[data-model/](architecture/data-model/) | データモデル：置き場所、規約、目録、表の列、ER 図、道筋、不変条件、破られた VM が動かせる置き場 |
 | [design-log.md](architecture/design-log.md) | 統合の記録：解いた食い違い、判断に回したもの、事実の確認、データモデルに渡す項目 |
 
 ## これから作る文書
 
-- データモデル（`architecture/data-model.md`）
 - 前提知識の資料（`primer/`）

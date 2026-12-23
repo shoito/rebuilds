@@ -229,5 +229,5 @@ S1：（1,300 ＋ 150 ＋ 72 − 100）÷ 150 ＝ 9.5 → 10 台が 2 つの AZ 
 - **quality.md**：DT-POOL-1、PROP-POOL-2〜4、模型との比べ。
 - **runbooks**：`capacity-shortage.md`（計画。metering-and-billing と一緒に書く）に、プールの枯れの見分け方（補充が遅い、台数が足りない、1 つの世代の失敗）を入れる。SLI に「待ちの p95」と「壊す時間の平均」を足す。
 - **data-model**：
-  - `hosts`（持ち主は [infrastructure.md](infrastructure.md)）に足す列：`pool_target`、`ready_net`、`used`、`cpu_pressure`、`reported_at`
+  - `hosts`（持ち主は [infrastructure.md](infrastructure.md)）に足す列：`pool_target`、`ready_net`、`used`、`cpu_pressure`。報告の時刻は `last_report_at` を使う
   - 数の履歴は指標に置き、表に持たない

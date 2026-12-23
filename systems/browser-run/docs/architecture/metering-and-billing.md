@@ -346,11 +346,11 @@ X に走っている 190 は切らない。X が閉じた分から、ほかの�
 | 表 | 主な列 | 備考 |
 | --- | --- | --- |
 | `usage_meters` | `session_id`、`tenant_id`、`kind`、`host_id`、`last_seq`、`elapsed_ms`、`handoff_ms`、`last_beat_at` | 途中の値。閉じて 7 日で消す |
-| `usage_records` | `id`、`tenant_id`、`session_id`（一意。打ち消しと調整は別の列で指す）、`kind`、`reason`、`billable`、`billed_ms`、`capped`、`usage_date`、`reverses_id` | 追記だけ。月で分ける。13 か月 |
-| `usage_periods` | `tenant_id`、`period_kind`、`period`、`state`、`ledger_ms`、`host_ms`、`unexplained_ms`、`closed_at` | 5.1 節 |
+| `usage_records` | `usage_record_id`、`tenant_id`、`entry_kind`、`session_id`（`entry_kind = 'usage'` の行の中で一意）、`kind`、`close_reason`、`billable`、`billed_ms`、`capped`、`usage_date`、`reverses_id` | 追記だけ。月で分ける。13 か月 |
+| `usage_periods` | `tenant_id`、`period_kind`、`period_start`、`status`、`ledger_ms`、`host_ms`、`unexplained_ms`、`closed_at` | 5.1 節 |
 | `invoice_lines` | `tenant_id`、`month`、`item`、`quantity`、`unit_price`、`amount`、`export_key` | 締めの後は変えない |
 | `price_book` | `item`、`unit_price`、`currency`、`effective_from`、`approved_by` | 2 人の承認 |
-| `tenant_slots` | `(tenant_id, kind)`、`used`、`cap` | 正本。`used <= cap` の制約 |
+| `tenant_slots` | `(tenant_id, kind)`、`used`、`cap` | 正本。取るときの `used < cap` の条件で守る。契約を減らすと、走っている数が `cap` を超えうるので、制約にはしない |
 | `tenant_limits` | `(tenant_id, item)`、`value`、`reason`、`expires_at` | 引き上げ |
 | `spend_limits` | `tenant_id`、`amount`、`notified_level` | 6.4 節 |
 | ホストの手元 | `session_id`、始まりの時計の値、最後の `seq`、未送信の終わり | 再起動で消えてよい |

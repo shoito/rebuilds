@@ -292,6 +292,6 @@ PM・法務に新しく聞くことはない。計測で決めるものは次の
 - **quality.md**：PROP-ISO-1〜3、DT-ISO-1、I1〜I6 と段の表の対応の検査。
 - **runbooks**：[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md) の対処 1 を、隔離の 1 つの操作にした（反映した）。新しい手順の候補は「`stuck` の VM が続くホスト」。上限の表に、隔離 5 秒、証明書 24 時間を足す。
 - **data-model**：
-  - `hosts`（持ち主は [infrastructure.md](infrastructure.md)。状態の値もそこに従う）に足す列：`boot_id`、`cert_serial`、`guest_generation`、`quarantined_at`、`quarantine_reason`
-  - `revoked_host_certs`：`cert_serial`、`host_id`、`revoked_at`
+  - `hosts`（持ち主は [infrastructure.md](infrastructure.md)。状態の値もそこに従う）に足す列：`boot_id`、`guest_generation`、`quarantined_at`、`quarantine_reason`
+  - `host_certs`：`cert_serial`、`host_id`、`issued_at`、`not_after`、`revoked_at`。出した証明書の全部。更新の間は 1 台に 2 枚ある
   - ホストの手元：`vm_table`（VM の ID、uid、名前空間、状態、セッションの ID、始まりの単調時計）

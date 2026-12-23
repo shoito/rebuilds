@@ -369,7 +369,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) に合わせた。
 
 | 表 | 主な列 | 備考 |
 | --- | --- | --- |
-| `rollouts` | `id`、`artifact`、`from_digest`、`to_digest`、`state`、`stage`、`emergency`、`started_by` | 6.4 節 |
+| `rollouts` | `rollout_id`、`artifact`、`from_digest`、`to_digest`、`status`、`stage`、`emergency`、`started_by` | 6.4 節 |
 | `rollout_decisions` | `rollout_id`、`stage`、`row`（R01〜R10）、`counts`、`decided_by`、`at` | 追記だけ。1 年 |
 | `rule_changes` | `id`、`data_kind`、`verdict`、`loosened`（一覧）、`from_digest`、`to_digest`、`approved_by`、`applied_at` | 追記だけ |
 | `ops_flag_events` | `flag`、`value`、`reason`、`actor`、`approver`、`at` | 追記だけ |
