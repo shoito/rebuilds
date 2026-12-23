@@ -130,11 +130,12 @@ erDiagram
 | `state` | `text` | NOT NULL | `'active'` | `active`・`suspended_pending_review`（乗っ取りの見直し）・`revoked` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_used_at` | `timestamptz` | NULL | — | |
+| `revoked_at` | `timestamptz` | NULL | — | 外した時刻。錠の前の 7 日に外されたかの判定（[accounts-and-security.md](../accounts-and-security.md) の 7.1 節） |
 
 - キー：PK `(tenant_id, credential_id)`。UK `(webauthn_credential_id) WHERE webauthn_credential_id IS NOT NULL`。UK `(tenant_id, account_id) WHERE kind = 'password' AND state = 'active'`。
 - 索引：`(tenant_id, account_id, kind)`。
-- CHECK：`kind IN (…)`、`state IN (…)`、`kind <> 'password' OR password_hash IS NOT NULL`、`kind <> 'totp' OR totp_secret_enc IS NOT NULL`。
-- S1 の量：約 300 万行。
+- CHECK：`kind IN (…)`、`state IN (…)`、`kind <> 'password' OR password_hash IS NOT NULL`、`kind <> 'totp' OR totp_secret_enc IS NOT NULL`、`(state = 'revoked') = (revoked_at IS NOT NULL)`。
+- 保持：外した行は 7 日残してから消す。アカウントに錠がかかっている間は消さない。S1 の量：約 300 万行。
 
 ### 2.2 `sessions`
 
@@ -228,6 +229,7 @@ Web のセッション（`__Host-<brand>_sid`）。RLS の外。
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`verified`・`suspended_pending_review`・`removed` |
 | `verified_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | 「7 日より前からある」の判定 |
+| `removed_at` | `timestamptz` | NULL | — | 外した時刻。残し方は `credentials` の `revoked_at` と同じ |
 
 - キー：PK `(tenant_id, method_id)`。索引：`(tenant_id, account_id)`。S1 の量：約 80 万行。
 

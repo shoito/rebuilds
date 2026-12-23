@@ -112,6 +112,7 @@ outbox の行（[ops.md](ops.md) の 2.1 節）を `relay` が次の JSON にし
 | `ntf-security`・`ntf-transactional`・`ntf-engagement`・`ntf-announcement` | 通知の種類の一覧（[notifications.md](../notifications.md) の 4.2 節） | `notifier-decide` | 級ごとに消費者のプールを分ける |
 | `kyc-inbox` | eKYC の Webhook の受け口 | `identity` | 9 節 |
 | `session-cache` | `session.revoked`、`account.status_changed` | `identity` | 取り消したトークンの鍵（`sess:`）を、もう一度消す |
+| `payouts-in` | `account.status_changed`（`locked` だけ） | `payouts` | まだまとめていない振込の申請を取り消す（[payouts-and-points.md](../payouts-and-points.md) の 4.2 節） |
 | `payment-inbox`・`carrier-inbox` | 各受け口 | `payments`・`shipping` | inbox の表の行の ID だけを運ぶ |
 | 各 `*-dlq` | — | 運用 | 4 日（SQS の保持の最大は 14 日。DLQ は 14 日） |
 

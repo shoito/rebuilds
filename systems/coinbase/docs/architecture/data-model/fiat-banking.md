@@ -144,7 +144,7 @@ erDiagram
 | `fee` | `numeric(38,0)` | NOT NULL | 表の固定の額 |
 | `fee_schedule_version` | `integer` | NOT NULL | `fee_schedules`（`kind = fiat_withdrawal`） |
 | `status` | `text` | NOT NULL | `requested`・`held`・`submitted`・`unknown`・`accepted`・`completed`・`failed`・`returned`・`rejected` |
-| `reason_code` | `text` | NULL | `insufficient_funds`・`account_restricted`・`deposit_maturity`（待ち）・銀行の拒否の理由 |
+| `reason_code` | `text` | NULL | `insufficient_funds`・`account_restricted`・`account_frozen`（依頼の後に口座が止まった）・`deposit_maturity`（待ち）・銀行の拒否の理由 |
 | `hold_id` | `uuid` | NULL | ledger の `holds`（`fiat_withdrawal`） |
 | `batch_id` | `uuid` | NULL | `fiat_payout_batches` |
 | `bank_request_ref` | `text` | NULL | 依頼の番号。採番して保存してから送る |

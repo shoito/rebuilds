@@ -102,8 +102,10 @@ erDiagram
 | `set_at` | `timestamptz` | NOT NULL | |
 | `released_at` | `timestamptz` | NULL | |
 | `released_by` | `uuid[]` | NULL | 外す依頼の作成者と 2 人目 |
+| `kept_items` | `text[]` | NULL | `takeover_lock` だけ。本人が残すと言ったもの（パスキー、端末、TOTP、連絡先、API キー、宛先、出金の口座）の ID |
 
-- キー：PK `(restriction_id)`。外部キー `(reason_code) → restriction_reasons`。CHECK：`(released_at IS NULL) = (released_by IS NULL)`。`kind` は理由の表の `kind` と同じ（トリガー）。
+- キー：PK `(restriction_id)`。外部キー `(reason_code) → restriction_reasons`。CHECK：`(released_at IS NULL) = (released_by IS NULL)`、`reason_code <> 'takeover_lock' OR released_at IS NULL OR kept_items IS NOT NULL`。`kind` は理由の表の `kind` と同じ（トリガー）。`takeover_lock` を外す関数は、`kept_items` にないものが 1 つでも生きていれば拒む（[kyc-and-accounts.md](../kyc-and-accounts.md) の 5.4 節）。
+- `frozen` を立てる時は、口座の行（`accounts`）をロックする。出金を送る側も同じ行をロックして見るので、止めた後に送る出金はない（[withdrawals.md](../withdrawals.md) の 4.1 節）。
 - 書くと同じトランザクションで outbox に `account.capabilities_changed` を書く。`frozen` は写しを消す依頼を直接にも送り、`order-gateway` は板ごとに `AccountBlock` を送る。全部の行が解けたら `AccountUnblock`。
 - 索引：`(account_id) WHERE released_at IS NULL`。
 - RLS：本人は自分の行の `kind`・`reason_code`・`set_at` だけ（列の GRANT）。画面に理由を出すかは法務の確認の後の文言の型。区分：A。保持：取引の記録と同じ（外した行も残す）。S1 の量：解けていない行は数百〜数千。
@@ -137,7 +139,7 @@ erDiagram
 | `trading_suspended` | `restricted` | compliance | 止める | **止める** | **取り消す** | 止める | 本人の名義だけ | 通す | 作成者と別の人の承認 | ADR-0019 |
 | `surveillance_hold` | `restricted` | surveillance | 止める | 通す | 残す | 止める | 本人の名義だけ | 通す | 監視の責任者（提案者と別） | — |
 | `staff_blackout` | `restricted` | surveillance（重要な情報の台帳） | 止める | 通す（どこまで止めるかは法務の L7） | 残す | 止める | 本人の名義だけ | 通す | 自動（公表の 1 営業日後） | — |
-| `takeover_lock` | `frozen` | user、cs、security、identity | 止める | 止める | 取り消す | 止める | 止める | 止める | CS の社員と 2 人目 | `takeover_suspected`（ADR-0019） |
+| `takeover_lock` | `frozen` | user、cs、security、identity | 止める | 止める | 取り消す | 止める | 止める | 止める | CS の社員と 2 人目。本人の見直しの後 | `takeover_suspected`（ADR-0019） |
 | `sanctions_match` | `frozen` | compliance | 止める | 止める | 取り消す | 止める | 止める | 止める | コンプライアンスの責任者と 2 人目 | ADR-0019 の `frozen` |
 | `legal_order` | `frozen` | compliance | 止める | 止める | 取り消す | 止める | 止める | 止める | コンプライアンスの責任者と法務 | ADR-0019 の `frozen` |
 | `deceased` | `frozen` | compliance | 止める | 止める | 取り消す | 止める | 止める | 止める | 同上 | — |

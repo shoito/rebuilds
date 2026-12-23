@@ -144,6 +144,9 @@ erDiagram
 | `request_id` | `uuid` | 可 | — |
 | `starts_at`、`ends_at` | `timestamptz` | `ends_at` は可 | 空なのは `takeover_lock` だけ（CHECK） |
 | `released_at`、`released_by` | `timestamptz`、`text` | 可 | 前からのパスキーで認めた時と、錠を外した時 |
+| `kept_items` | `text[]` | 可 | `takeover_lock` だけ。本人が残すと選んだ物（パスキー、コードの組、アドレス、支払いの手段、セッション、端末）の ID。空のままでは外せない（CHECK） |
+
+- `takeover_lock` を外す関数は、`kept_items` にない物が 1 つでも生きていれば拒む。端末だけは、「なくした」にするかを本人が選んだことを見る（[reader-accounts.md](../reader-accounts.md) の 6.3 節）。効いている `takeover_lock` は、1 人に 1 行（部分一意）。`starts_at` は、付け直しで変えない。
 
 ### 2.7 `reader_challenges`
 

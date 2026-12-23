@@ -86,7 +86,7 @@ erDiagram
 | `destination_id` | `uuid` | NOT NULL | |
 | `passkey_assertion_ref` | `text` | NOT NULL | 出金の内容への利用者のパスキーの署名（境界が確かめる） |
 | `state` | `text` | NOT NULL | `requested`・`held`・`screening`・`compliance_review`・`policy`・`approving`・`waiting_funds`・`signing`・`broadcast`・`replacing`・`confirming`・`completed`・`rejected` |
-| `reason_code` | `text` | NULL | `insufficient_funds`・`compliance_rejected`・`policy_denied`・`approver_rejected`・`approval_expired`・`user_cancelled` と、待ちの理由（`deposit_maturity`・`provider_outage`） |
+| `reason_code` | `text` | NULL | `insufficient_funds`・`compliance_rejected`・`policy_denied`・`approver_rejected`・`approval_expired`・`user_cancelled`・`account_frozen` と、待ちの理由（`deposit_maturity`・`provider_outage`・`account_restricted`） |
 | `hold_id` | `uuid` | NULL | |
 | `screening_result_id` | `uuid` | NULL | |
 | `travel_rule_message_id` | `uuid` | NULL | |
@@ -114,7 +114,7 @@ erDiagram
 | `withdrawal_id` | `uuid` | NOT NULL | |
 | `seq` | `integer` | NOT NULL | |
 | `from_state`・`to_state` | `text` | — | |
-| `rule_id` | `text` | NOT NULL | DT-WD の行（W01〜W27） |
+| `rule_id` | `text` | NOT NULL | DT-WD の行（W01〜W28） |
 | `reason_code` | `text` | NULL | |
 | `actor` | `text` | NOT NULL | 部品の名前か人の ID |
 | `at` | `timestamptz` | NOT NULL | |

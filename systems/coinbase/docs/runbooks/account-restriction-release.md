@@ -2,7 +2,7 @@
 
 - Owner: 制限を立てた者の種類の担当（CS、コンプライアンス、監視の責任者）、Ops
 - 対応するアラート: 定期作業（解除の依頼）。制限の反映の遅れ（p99 5 秒を超えた。チケット）、期限を過ぎて残る制限の行（毎週の確認）
-- 最終確認日: 2026-11-15
+- 最終確認日: 2026-12-24
 
 前提の設計は [ADR-0052](../decisions/0052-account-lifecycle-levels-and-restrictions.md)（制限は行で持ち、行ごとに立てた者の種類の承認で外す）と [ADR-0019](../decisions/0019-account-trading-restrictions.md)（取引に固有の理由も同じ `account_restrictions` に行を足す）。使える機能の決定表は [kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 4.4 節、反映の速さは 4.5 節。
 
@@ -27,7 +27,7 @@
 | 理由のコード | 種類 | 外す者（作成者と別の 2 人目の承認） | 条件 |
 | --- | --- | --- | --- |
 | `reverify_due` | `restricted` | 自動（再確認の完了） | 再確認の結果が `verified` |
-| `takeover_lock` | `frozen` | CS の社員と 2 人目 | 本人の確かめ（回復の eKYC か CS の確かめ）。外した後も 72 時間の待ちを数え直す（[account-takeover.md](account-takeover.md)） |
+| `takeover_lock` | `frozen` | CS の社員と 2 人目 | 本人の確かめ（回復の eKYC か CS の確かめ）と、本人が残すと言わなかったものの取り消しが、どちらも済んだ。残っていれば、外す関数が拒む（[account-takeover.md](account-takeover.md) の対処 5）。外した後も 72 時間の待ちを数え直す |
 | `compliance_hold` | `restricted` | コンプライアンスの担当と 2 人目 | 案件の判断の記録 |
 | `sanctions_match` | `frozen` | コンプライアンスの責任者と 2 人目 | 一致の誤りの確定（`dismissed`）。資産の扱いは法務の L6 |
 | `surveillance_hold`・`surveillance_suspension` | `restricted`・`frozen` | 監視の責任者（提案者と別） | 案件の判断。案件を閉じても行は残り、外すのは別の承認（[market-surveillance.md](../architecture/market-surveillance.md) の 5 節） |

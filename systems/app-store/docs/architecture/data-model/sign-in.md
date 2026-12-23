@@ -100,7 +100,7 @@ erDiagram
 | `request_id` | `uuid` | 可 | 外部キー。`origin='recovery'` なら必須（CHECK） |
 | `provisional_until` | `timestamptz` | 可 | 弱い復旧で作ったもの。この時刻まで「仮」 |
 | `created_at` | `timestamptz` | 不可 | DT-ACC-004 の 72 時間の判定に使う |
-| `revoked_at` | `timestamptz` | 可 |  |
+| `revoked_at` | `timestamptz` | 可 | 外したものは、錠を外す証拠に数えない |
 
 - `revoked_at` が空の行は、1 人 20 まで（トリガー）。
 
@@ -127,7 +127,7 @@ erDiagram
 | `account_id` | `uuid` | 不可 | 主キー。外部キー |
 | `set_no`・`code_no` | `integer` | 不可 | 主キー。組の番号と 1〜10 |
 | `code_hash` | `bytea` | 不可 | Argon2id |
-| `used_at`・`replaced_at` | `timestamptz` | 可 |  |
+| `used_at`・`replaced_at` | `timestamptz` | 可 | 作り直される前の組は、錠を外す証拠に数えない |
 
 ### 2.4 `account_recovery_requests`
 
@@ -158,11 +158,13 @@ erDiagram
 | `account_id` | `uuid` | 不可 | 外部キー |
 | `kind` | `text` | 不可 | `recovery_strong`・`recovery_weak`・`credential_change`・`takeover_lock` |
 | `request_id` | `uuid` | 可 | 外部キー |
-| `starts_at` | `timestamptz` | 不可 |  |
+| `starts_at` | `timestamptz` | 不可 | `takeover_lock` では、72 時間を数え始める時刻。付け直しで変えない |
 | `ends_at` | `timestamptz` | 可 | `takeover_lock` だけ空（CHECK） |
 | `released_at`・`released_by` | `timestamptz`・`text` | 可 | `takeover_lock` だけに書ける |
+| `kept_items` | `text[]` | 可 | `takeover_lock` だけ。本人が残すと選んだ物（パスキー、コードの組、アドレス、支払いの手段、家族、セッション）の ID。空のままでは外せない（CHECK） |
 
 - 注文・支払いの手段・家族・退会の処理は、同じトランザクションで、効いている行を読む。
+- `takeover_lock` を外す関数は、`kept_items` にない物が 1 つでも生きていれば拒む（[accounts-and-sign-in.md](../accounts-and-sign-in.md) の 6.4 節）。効いている `takeover_lock` は、1 人に 1 行（部分一意）。
 
 ### 2.6 `signin_challenges`
 

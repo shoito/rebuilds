@@ -190,7 +190,7 @@ erDiagram
 | `approvers` | `approver_id`、`role`（運用・財務・コンプライアンス・セキュリティ）、`credential_public_keys`、`valid_from`、`valid_to`、`bundle_id` | `approval-verifier` | [ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md) |
 | `signing_records` | `request_id`、`subject_id`（出金か移し替えの ID。置き換えと作り直しは、同じ `subject_id` に別の `request_id` を持つ）、`request_kind`（`user_withdrawal`・`replacement`・`recreation`・`internal_transfer`・`deposit_sweep`・`house_transfer`）、`account_id`（出金だけ）、`destination`、`bundle_id`、`rule_no`、`approver_ids`、`tx_digest`（受け付けた取引の要約）、`accepted_at`、`signed_tx`、`txid`、`asset`、`amount`、`fee`、`amount_jpy`（境界の中の参照の価格で計算し直した額）、`inputs_or_nonce`、`signed_at` | 署名の記録の部品 | 同 6.1・14 節 |
 | `boundary_destinations` | `account_id`、`asset`、`address`、`destination_kind`、登録の時の利用者のパスキーの署名、`recorded_at`（境界が受けた時刻）、`revoked_at` | `policy-verifier` | [ADR-0045](../../decisions/0045-allowlist-registration-recorded-in-boundary.md)、[withdrawals.md](../withdrawals.md) の 15 節 |
-| `boundary_credentials` | `account_id`、`credential_id`、`public_key`、`recorded_at`、認証の情報の変更の事象（TOTP の再設定、メール・電話番号の変更、回復）とその時刻 | 同上 | 同上 |
+| `boundary_credentials` | `account_id`、`credential_id`、`public_key`、`recorded_at`、`revoked_at`、認証の情報の変更の事象（TOTP の再設定、メール・電話番号の変更、回復）とその時刻 | 同上 | 同上 |
 | `tripwire_events`（写し） | [ops-and-observability.md](ops-and-observability.md) の 2.6 節と同じ項目。境界の中の見張りが自分で止めたもの | 境界の中の見張り | [ADR-0066](../../decisions/0066-automatic-withdrawal-tripwires.md) |
 
 - 境界は有効なバンドルを常に 1 つだけ持つ（[ADR-0035](../../decisions/0035-signing-policy-bundle-and-decision-table.md) の 2026-11-15 の注記）。`state = active` の行は `kind` ごとに 1 つ。

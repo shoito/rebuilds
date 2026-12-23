@@ -356,7 +356,7 @@ erDiagram
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`submitted`・`paid`・`failed`・`returned`（前にだけ進む） |
 | `bank_request_ref` | `text` | NULL | — | 依頼の前に保存する参照（全銀の EDI 情報にも使う） |
 | `bank_ref` | `text` | NULL | — | 銀行の受付の参照 |
-| `failure_code` | `text` | NULL | — | |
+| `failure_code` | `text` | NULL | — | 銀行の不能の理由。銀行に頼む前に止めたときは `account_locked`・`payout_account_replaced` |
 | `submitted_at`・`paid_at`・`returned_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 

@@ -262,7 +262,7 @@ flowchart LR
 
 1. `expires_at < now()` かつ `remaining > 0` のロットを利用者ごとにまとめる。
 2. 利用者の「期限の後の扱いの回数」（`expiry_action_count`）で、`legal.proceeds_expiry_actions` の次の扱いを選ぶ。
-3. `auto_payout`：登録した口座があり、額が振込の手数料（200 円）を超えるなら、振込の申請（型 21、理由 `expiry_auto_payout`）を作る。口座がない・額が 200 円以下なら、次の扱いへ進む。
+3. `auto_payout`：登録した口座があり、額が振込の手数料（200 円）を超えるなら、振込の申請（型 21、理由 `expiry_auto_payout`）を作る。口座がない・額が 200 円以下なら、次の扱いへ進む。アカウントが `locked` の間は、作らずに次の日に回す（[payouts-and-points.md](payouts-and-points.md) の 9 節）。
 4. `forfeit`：`legal.proceeds_forfeit_enabled` なら型 20 で失効させる。無効なら、ロットを `expiry_exhausted` にし、CS の待ち行列へ出す（何もしない）。
 5. 期限の 30・7・1 日前に通知する（通知の文言と時刻は法務の確認待ち L1。[quality.md](../quality.md) の 2.2.1 節 J）。
 

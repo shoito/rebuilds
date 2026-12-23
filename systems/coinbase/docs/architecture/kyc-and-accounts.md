@@ -140,6 +140,7 @@ stateDiagram-v2
 
 - 仮の扱い（2026-12-23）：`trading_suspended`（コンプライアンスの調べの間の取引の停止）は、売りの新しい注文も止め、板の注文を取り消し、本人の取り消しは通す。売りを通すと、調べの間に売り抜けられ、約定は戻せないためである。売りを止めなくてよい場合は `compliance_hold` を使う。確認：法務（L7）・コンプライアンス（DOC-027）。
 - `frozen` に入るとき、`identity` は未約定の注文の取り消しを `order-gateway` に依頼する（[ADR-0004](../decisions/0004-order-entry-holds-and-idempotency.md) の取り消しの入力）。取り消しで戻る拘束は `available` に戻るが、出金も注文もできない。
+- `frozen` に入ると、まだ署名を頼んでいない暗号資産の出金と、まだ銀行に送っていない日本円の出金も取り消す（[withdrawals.md](withdrawals.md) の W28、[fiat-and-banking.md](fiat-and-banking.md) の 6.3 節）。
 - `frozen` の間に届いた日本円の着金は、記帳してから拘束の口座に移す（返却は組戻しの手順。fiat-and-banking の領域）。暗号資産の入金の記帳を止める理由は、制裁の対象の疑いの間に残高に入れないためである（法務の L6）。
 - `restricted` の理由のコードの例：`reverify_due`（再確認の期限切れ）、`suitability_limit`（適合性の上限。4.6 節）、`surveillance_hold`（market-surveillance の措置）、`compliance_hold`、`trading_suspended`（売りも止める）。
 - `frozen` の理由のコードの例：`takeover_lock`（本人の「これは私ではない」）、`sanctions_match`、`legal_order`（差押え・凍結の要請。法務の L6・L14）、`deceased`（法務の L14）、`surveillance_suspension`（market-surveillance の取引の停止。[market-surveillance.md](market-surveillance.md) の 5.2 節）。
@@ -150,7 +151,7 @@ stateDiagram-v2
 
 - `identity` は制限と水準の変化を、同じトランザクションで outbox（`account.capabilities_changed`）に書く。`order-gateway`・`wallet-orchestrator`・`funding`・`brokerage` は、口座ごとの使える機能の写しを持ち、事象で更新する。
 - 写しは 5 秒で期限が切れ、切れたら `identity` に問い合わせる。`frozen` への変化は、写しを消す依頼を直接にも送る（事象の遅れを待たない）。
-- 出金と日本円の出金は、写しではなく、拘束を書く前に `identity` の関数で確かめ直す（遅れの余裕がある経路では、正本を見る）。
+- 出金と日本円の出金は、写しではなく、拘束を書く前に `identity` の関数で確かめ直す（遅れの余裕がある経路では、正本を見る）。署名を頼む直前と、銀行に送る直前にも、もう一度見る。依頼から送るまでに、承認の待ちなどで数日かかることがあり、その間に口座が止まるからである。
 
 ### 4.6 申告と適合性
 
@@ -201,7 +202,7 @@ stateDiagram-v2
 
 - 待ちの間は、暗号資産と日本円の出金の依頼を受けない。売買と入金は止めない（資産は口座の中にとどまる）。
 - 待ちの終わりの時刻は `cooldowns` の行（口座、理由、終わり）で持ち、出金の依頼のたびに `identity.withdrawalAllowedAt(account_id)` で確かめる。
-- 知らせから「これは私ではない」を押すと、`frozen`（`takeover_lock`）を立て、全セッションを消す。外すのは CS の担当の確かめと 2 人目の承認（[runbooks/README.md](../runbooks/README.md) の計画の `account-takeover.md`）。
+- 知らせから「これは私ではない」を押すと、`frozen`（`takeover_lock`）を立て、全セッションを消す。口座を本人に返す手順は 5.4 節。
 - 形は Mercari の題材の [ADR-0067](../../../mercari/docs/decisions/0067-account-takeover-step-up-and-payout-holds.md) を引き継ぎ、待ちの値と契機をこの題材の値にする。
 
 ### 5.3 取引の API キー
@@ -211,6 +212,21 @@ stateDiagram-v2
 - 要求の署名：`<Brand>-Key`（キーの ID）、`<Brand>-Timestamp`（UNIX 秒）、`<Brand>-Signature`（`timestamp ＋ method ＋ path ＋ 本文の SHA-256` への署名の Base64）。時刻の差 30 秒を超える要求は拒む。注文の重複は `client_order_id` で止める（[ADR-0004](../decisions/0004-order-entry-holds-and-idempotency.md)）。
 - 任意で IP の許可の一覧（最大 10 件）を付けられる。キーの期限は既定 365 日、口座ごとに 10 本まで。
 - 速さの上限の段は order-entry-and-risk の領域で決める。キーの段の属性（個人、マーケットメイカー）はこの領域が持つ。
+
+### 5.4 乗っ取られた口座を、本人に返す
+
+`takeover_lock` は、次の順に進めて、最後に外す。進めるのは CS の担当で、外す時に 2 人目が承認する（[runbooks/account-takeover.md](../runbooks/account-takeover.md)）。
+
+1. **本人を確かめる。** 5.1 節の回復と同じ eKYC をやり直し、`person_key` が口座のものと一致することを見る。できない人は、CS の手順で人が確かめる。口座のパスキーやメールを使えることは、本人の証拠にしない。乗っ取った者が足したものかもしれない。
+2. **本人の端末で、パスキーに署名してもらう。** 前からのパスキーが手元になければ、その場で新しく登録する。
+3. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、端末、TOTP、メールアドレス、電話番号、API キー、出金の宛先、日本円の出金の口座である。足した時刻を並べるが、最近のものだけに絞らない。前から入られていることがある。パスキーと TOTP は、その場で使えたものだけを残す。メールと電話番号は、その場で番号を受け取れたものだけを残す。
+4. **残さなかったものを取り消す。** パスキーと宛先の取り消しは、署名の境界にも送る（[ADR-0045](../decisions/0045-allowlist-registration-recorded-in-boundary.md)）。
+5. **`takeover_lock` を外す。** 外す関数は、残すと決めたものの一覧（`account_restrictions.kept_items`）にないものが 1 つでも生きていれば、拒む。外した時から、72 時間の待ちを数え直す（`takeover_lock_released`）。
+
+- 先に外してから見直すと、見直しが終わるまでの間に、残っている鍵で入られる。
+- 止める前に頼まれた出金は、外した後も送らない（[withdrawals.md](withdrawals.md) の W28）。
+
+> 2026-12-24 の注記：前は、外す条件が「本人の確かめ」だけだった。足されたパスキーと、365 日使える API キーが残り、返した口座にもう一度入れた（使い捨てのモデルで確かめた）。
 
 ## 6. `kyc-vault`（ADR-0054）
 
@@ -277,7 +293,7 @@ stateDiagram-v2
 | 2027-05-13 09:05 | 取引所で 0.005 BTC を売る | 売買は止めない |
 | 2027-05-15 21:00 以降 | 出金の依頼 | 受ける（宛先の待ちは withdrawals の領域） |
 
-- 05-12 の追加を本人がしていなければ、知らせの「これは私ではない」で `frozen`（`takeover_lock`）が立ち、未約定の注文を取り消し、全セッションを消す。
+- 05-12 の追加を本人がしていなければ、知らせの「これは私ではない」で `frozen`（`takeover_lock`）が立ち、未約定の注文と、署名の前の出金を取り消し、全セッションを消す。足されたパスキーは、口座を返す前に外す（5.4 節）。
 
 ## 9. 障害のときの振る舞い
 
@@ -324,6 +340,7 @@ stateDiagram-v2
 | PROP-KYC-004 | 性質 | `kyc-vault` の読み出しは全件、同じトランザクションの監査の行を持つ |
 | PROP-KYC-005 | 性質 | 退会は残高・拘束・手続き中の入出金が 0 のときだけ受ける |
 | PROP-KYC-006 | 性質 | API キーの署名の要求で、出金・宛先・キーの管理の経路に届くもの 0 |
+| PROP-KYC-007 | 性質 | 本人と、入り込んだ者の任意の操作の列で、`takeover_lock` を外した後に、本人が残すと言っていないパスキー・TOTP・連絡先・API キー・宛先・出金の口座を使えるもの 0 |
 
 - 障害の注入：`kyc-sim` の時間切れ・重複の Webhook・照会との食い違い、`relay` の停止（写しの期限で止まる）。
 - E2E：口座の開設（`kyc-sim`）→ パスキーの追加 → 出金が 72 時間拒まれる → 時刻を進めて受ける。
@@ -339,7 +356,7 @@ stateDiagram-v2
 | `reverification` | 新規。再確認の契機と期限 |
 | `kyc-vault` | 既存。目的の関数、監査の鎖 |
 | `sign-in-and-devices` | 既存。パスキー、メールと TOTP、回復、端末の一覧 |
-| `step-up-and-cooldowns` | 新規。重要な操作、72 時間の待ち、「これは私ではない」 |
+| `step-up-and-cooldowns` | 新規。重要な操作、72 時間の待ち、「これは私ではない」と、口座を返す手順（5.4 節、PROP-KYC-007） |
 | `api-keys` | 既存。Ed25519 の公開鍵、署名の検査、権限 |
 | `corporate-accounts` | 既存（P1） |
 | `account-closure` | 既存。退会の条件、保持、鍵の破棄 |
@@ -356,7 +373,7 @@ stateDiagram-v2
 
 **quality.md**
 
-- 2.2.2 節の `PROP-KYC`・`DT-KYC` の行に、DT-KYC-001〜003、PROP-KYC-001〜006 を当てる。
+- 2.2.2 節の `PROP-KYC`・`DT-KYC` の行に、DT-KYC-001〜003、PROP-KYC-001〜007 を当てる。
 - 5 節の E2 の合否に、DT-KYC-003 と PROP-KYC-002（待ちの間の出金 0）を足す。
 - 2.2.1 節 I の漏れの経路の表に、提供者の部品の画面、Webhook の本文、照会の応答、CS の画面の氏名の出し方を足す。
 
@@ -371,7 +388,7 @@ stateDiagram-v2
 | 表 | 置き場所 | 主な列 |
 | --- | --- | --- |
 | `accounts` | core | `account_id`、`account_type`（individual・corporate）、`lifecycle`、`kyc_level`、`suitability_tier`、`person_key`、`organization_id`、`self_trade_group_id`、`created_at` |
-| `account_restrictions` | core | `restriction_id`、`account_id`、`kind`（restricted・frozen）、`reason_code`、`set_by_kind`、`set_by`、`case_id`、`set_at`、`released_at`、`released_by` |
+| `account_restrictions` | core | `restriction_id`、`account_id`、`kind`（restricted・frozen）、`reason_code`、`set_by_kind`、`set_by`、`case_id`、`set_at`、`released_at`、`released_by`、`kept_items` |
 | `kyc_checks` | kyc-vault | `check_id`、`account_id`、`method`、`provider`、`provider_ref`、`result`、`document_kind`、`checked_at`、`legal_config_version` |
 | `persons` | kyc-vault | `person_id`、`account_id`、`name`、`name_kana`、`birth_date`、`address`、`nationality`、`key_id`（人ごとの鍵）、`valid_from`、`valid_to` |
 | `person_declarations` | kyc-vault | `account_id`、`occupation`、`purpose`、`experience`、`asset_band`、`income_band`、`declared_at` |

@@ -32,6 +32,7 @@ date: 2026-11-15
 > 2026-11-15 の注記（統合）：円換算を引く式をやめ、[ADR-0039](0039-deposit-state-machine-and-withdrawal-lock.md) に合わせる。`withdrawal_restrictions` に `scope = account`・理由 `deposit_maturity` の解けていない行がある口座は、日本円の出金も `held` の前で待つ（[ADR-0029](0029-hold-kinds-and-withdrawal-restrictions.md) の注記）。参照の価格への依存（「引き受けるコスト」の 2 つ目）と、暗号資産の出金に資産をまたいだ式を入れるかの問い（3 つ目）はなくなる。PROP-FIAT-003 は「止めのある口座の日本円の出金の `held` 0」と読む。
 - 出金の口座は本人の名義の 1 つだけ。登録と変更は、パスキーの確認と知らせを要し、変更の後 72 時間は出金を受けない（[ADR-0008](0008-withdrawal-pipeline-and-approvals.md) と同じ値）。
 - 銀行の API が 1 営業日を超えて使えなければ、全銀の形式のファイルを予備の手段にする（財務と Ops の 2 人の承認）。
+- 銀行に送る直前に、口座の制限をもう一度見る。依頼の後に `frozen` の行が立っていれば、もう外れていても `rejected`（`account_frozen`）にして拘束を戻す（2026-12-24 に足した。理由は [ADR-0042](0042-withdrawal-transition-table.md) の注記にある）。
 
 ### 他の案を選ばなかった理由
 

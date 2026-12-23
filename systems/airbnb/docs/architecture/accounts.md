@@ -204,6 +204,7 @@ sequenceDiagram
 - **送金の口座の変更**の 72 時間は、口座を持つ `payouts` が ledger の `payout_holds`（理由 `payout_account_changed`）で持つ（[ledger-and-payouts.md](ledger-and-payouts.md) の 7.1・7.3 節、[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)）。
 - **それ以外の変更**（メールアドレス・電話番号の変更、回復、最後のパスキーの削除）の 72 時間は、`identity` が core の `payout_waits` に、変更と同じトランザクションで書く。`payouts` の `payout-batcher` はバッチを作る前に `identity.payoutWaitUntil(host_account)` を読み、待ちのホストを外す。重なったら、最も遅い終わりを使う。
 - どちらも、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による措置の保留（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md) の人の審査を要るもの）ではない。`payout_waits` は仕訳を動かさない（release は `host_payable` に溜まり、待ちの後のバッチで送る）。
+- ホストのアカウントが `locked` の間は、`payoutWaitUntil(host_account)` は終わりのない待ちを返す。`payouts` は、バッチを作る時と、銀行に頼む直前の両方で読む（[ledger-and-payouts.md](ledger-and-payouts.md) の 7.2 節）。
 - 待ちの間も、release（`guest_funds_held` → `host_payable`）は時刻どおりに行う（NFR-008 は release の時刻の目標で、送金の実行はバッチの規則）。
 - 新しい口座への最初の送金は、口座の名義とホストの本人確認の名前の照合（銀行の API で確かめられるか**未検証**。[ledger-and-payouts.md](ledger-and-payouts.md)）を通す。
 - 本家の待ちの値は確かめられなかった（**未検証**）。72 時間は [ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md) の値。
@@ -211,8 +212,13 @@ sequenceDiagram
 ### 7.4 回復と「これは私ではない」
 
 - **回復**（パスキーの端末を失った）：メールと SMS の 2 つのコードで `recovery` のセッションを得て、新しいパスキーを登録できる。72 時間は、送金の口座・メール・電話番号の変更ができず、送金を待つ。他の端末のセッションに「回復が始まりました」を出し、72 時間の間に「これは私ではない」で取り消せる。メールか電話番号を失った利用者は、CS の窓口と本人確認（[identity-verification.md](identity-verification.md)）を通す。
-- **「これは私ではない」**（`security` の通知とセッションの一覧から押せる）：アカウントを `locked` にし、全セッションを取り消し、ホストのアカウントの送金を止め、送金の口座を待ちの前の口座に戻す（待ちの間に限る。待ちの後の変更は CS の案件）。進行中と未来の予約は続ける（ゲストを守るため。メッセージとチェックインの案内は共同ホストか CS が代わりに進める）。
-- `locked` を解くのは、パスキーと CS の確認か、本人確認（eKYC）と CS の確認。
+- **「これは私ではない」**（`security` の通知とセッションの一覧から押せる）：アカウントを `locked` にし、全セッションを取り消し、送金の口座を待ちの前の口座に戻す（待ちの間に限る。待ちが終わった変更は、錠を解く前に CS の担当が戻す）。`owner` なら、ホストのアカウントも同じトランザクションで `locked` にし、送金を止める。進行中と未来の予約は続ける（ゲストを守るため。メッセージとチェックインの案内は CS が代わりに進める。錠の間は、共同ホストも操作できない。[host-tools-and-api.md](host-tools-and-api.md) の DT-HST-001 の 1）。
+- `locked` は、CS の担当が次の順に進めて、最後に解く。
+  1. **本人を確かめる。** 本人が「自分ではない」と言った最初の変更より前からあるパスキーか、本人確認（eKYC）を使う。パスキーは乗っ取った者も足せる（7.2 節の 5）ので、持っているだけでは本人の証拠にしない。本人だと言う人が 2 人いるときと、前から入られていた疑いがあるときは、eKYC で決める。
+  2. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、外部の ID の結び付け、メールアドレス、電話番号、送金の口座、共同ホストと役割、PMS の許可、届出住宅と住所である。最近足されたものだけに絞らない。パスキーと外部の ID はその場で使えたもの、メールアドレスと電話番号はその場でコードを受け取れたものだけを残す。残さなかったものは外し、送金の口座は前の口座に戻す。
+  3. **`locked` を解く。** 先に解くと、見直しが終わるまでの間に、残っている手段で入られる。次の朝のバッチが、乗っ取った者の口座へ送ることもある。
+
+> 2026-12-24 の注記：前は、どのパスキーでも錠を解け、足されたパスキー・外部の ID・共同ホスト・PMS の許可が残った。送金のバッチは 72 時間の待ちだけを見ていて、錠では止まらなかった。待ちが終わった後に本人が気づくと、錠の間も、解いた後も、乗っ取った者の口座へ送られた（使い捨てのモデルで確かめた）。錠の間に共同ホストが案内を続けるという文も、DT-HST-001 の 1（全員を拒む）と食い違っていたので、表に合わせた。
 
 ### 7.5 危険の兆し
 
@@ -358,6 +364,7 @@ stateDiagram-v2
 | PROP-ACC-004 | 任意の操作の列と時刻で、`payout_waits` と口座の変更の `payout_holds` の終わりの前に、そのホストのアカウントの送金が実行されない。release は時刻どおり | 性質ベース（`payouts` と結合、仮想の時計） |
 | PROP-ACC-005 | 10.1 節の条件のどれかを満たすアカウントは `deleting` にならない。`deleted` のアカウントのメール・電話番号の平文と金庫の鍵が残らない。名簿の行は残る | 性質ベースと消去の後の走査 |
 | PROP-ACC-006 | パスキーのあるアカウントの `otp`・`federated` のセッションは、7.2 節の 2〜4・6・8 の操作を強い確認なしに行えない | 性質ベース |
+| PROP-ACC-007 | 本人と、入り込んだ者の任意の操作の列で、`locked` を解いた後に、本人が残すと言っていないパスキー・外部の ID・連絡先・共同ホスト・PMS の許可で入れない。「これは私ではない」の後に、本人が戻した口座のほかへ送金が出ない | 性質ベース（`payouts` と結合） |
 | — | 端末の鍵の署名のない更新の要求、別の端末の鍵の署名は 401 | 結合 |
 | — | SMS の国の許可と国ごとの上限 | 表駆動 |
 | — | 漏れの経路：予約の前のホストの画面と API に、ゲストの名前・顔の写真・連絡先が出ない（既定 `none`）（[quality.md](../quality.md) の 2.2.1 節 H） | E2E |
@@ -371,7 +378,7 @@ stateDiagram-v2
 | E2 | `devices-and-preferences` | 6・8.3 節 |
 | E2 | `guest-and-host-profiles` | 8.1・8.2 節。`legal.prebooking_guest_identity_display` は法務：L11 |
 | E2 | `host-accounts-and-cohosts`（[host-tools-and-api.md](host-tools-and-api.md) と共同） | 9 節 |
-| E2 | `account-takeover-signals` | 7 節（ADR-0072）。DT-ACC-001、`payout_waits` |
+| E2 | `account-takeover-signals` | 7 節（ADR-0072）。DT-ACC-001、`payout_waits`、錠を解く順番（PROP-ACC-007） |
 | E2 | `account-deletion` | 10 節（ADR-0072）。法務：L3・L8 |
 | E12 | `release-after-check-in`・`payout-accounts-and-execution`（[ledger-and-payouts.md](ledger-and-payouts.md) と共同） | `payoutWaitUntil()` の読み出し |
 

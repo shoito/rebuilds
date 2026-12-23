@@ -37,7 +37,7 @@ date: 2026-10-10
 
 - API が 30 分続けて使えないとき、Ops の承認で全銀の形式の総合振込のファイルに切り替える（1 日 2 回の締め）。API で依頼した可能性のあるまとめは、照会で確かめてからファイルに入れる。
 - 依頼の時点の不能（`failed`）は、手数料も含めて申請の額を元のロットへ戻す。完了の後の組戻し・資金返却（`returned`）は、振り込んだ額だけを戻す。口座の不能の理由で口座を `unusable` にする。
-- 口座の変更などの後 72 時間の待ち（[ADR-0067](0067-account-takeover-step-up-and-payout-holds.md) の `payoutHoldUntil(user)`）と、T&S・運用の `payout_blocks` は、申請を受け付けたまま、まとめに入れない。
+- 口座の変更などの後 72 時間の待ち（[ADR-0067](0067-account-takeover-step-up-and-payout-holds.md) の `payoutHoldUntil(user)`）と、T&S・運用の `payout_blocks` は、申請を受け付けたまま、まとめに入れない。アカウントが `locked` の間も同じで、解いた後は、解く前に頼まれた申請を送らずに取り消す（2026-12-24 に足した。ADR-0067 の注記）。
 
 ### 他の案を選ばなかった理由
 

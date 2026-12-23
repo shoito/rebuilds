@@ -120,6 +120,7 @@ stateDiagram-v2
 | W25 | `confirming` | 取引のブロックが外れた | `broadcast` | 同じ取引を流し直す |
 | W26 | `confirming` | BTC 6 承認、ETH の確定 | `completed` | 出金の記帳（拘束、ウォレット、手数料の収益、チェーンの手数料。仕訳の型は ledger-and-balances の領域） |
 | W27 | `signing` | 境界が「承認の期限切れで、受け付けていない」と断った（[ADR-0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md)） | `approving` | 承認を集め直す。自動の停止の兆しに数えない |
+| W28 | `requested`〜`waiting_funds`（`compliance_review` を除く） | 依頼の後に、口座に `frozen` の行が立った（もう外れていても同じ） | `rejected`（`account_frozen`） | 拘束を戻す |
 
 - 表にない遷移は `transitionWithdrawal()` が拒む。`signing` から後は `rejected` に行かない（ADR-0008）。
 - 口座に `scope = account` の解けていない出金の制限（理由 `deposit_maturity`）がある間は、W01 を行わず `requested` に留める。止めが解けたら W01・W02 を判定する（[ADR-0039](../decisions/0039-deposit-state-machine-and-withdrawal-lock.md)。2026-11-15 の統合）。
@@ -127,6 +128,10 @@ stateDiagram-v2
 - W19 で境界が拒むのは、オンラインの判定と境界の判定が食い違ったときで、方針の外の署名の SLI に数える。
 - W20 は、最後の取引だけでなく、この出金の取引を全部見る。置き換えの承認を待つ間に、元の取引が入ることがある。
 - W27 で `approving` に戻してよいのは、境界が「受け付けていない」と答えたときだけである。応答がない、または受け付けた後なら `signing` に留め、同じ依頼を流し直す。先の依頼が signer の手元に残っていると、集め直した承認で 2 つ目の取引に署名してしまうためである。
+- W28 は、`account.capabilities_changed` の事象を受けた時に行う。事象は遅れることがあるので、W09・W13 でも、署名を頼む直前に、同じトランザクションで確かめる。口座の行をロックして `account_restrictions` を見て、依頼より後に `frozen` の行が立っていれば W28 に進む。`frozen` を立てる更新も同じ行をロックするので、止めた後に `signing` に入る出金はない。
+- もう外れた `frozen` も見るのは、口座を止める前に頼まれた出金を、口座を本人に返した後に送らないためである。頼んだのは、乗っ取った者かもしれない。本人の出金だったら、出し直してもらう。
+- 暗号資産の出金を止める `restricted` の行が生きている間は、W09・W13 を行わず、状態を変えずに待つ（`account_restricted`）。行が外れたら判定し直す。
+- `compliance_review` の出金は W28 で取り消さず、担当の判断を待つ。担当が通しても（W07）、署名の前に同じ条件に当たる。
 - 大阪に切り替えた後は、境界の記録を大阪の DB に写し終えるまで、この表のどの遷移も動かさない（ADR-0076、[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。大阪の DB には、送ったはずの出金が `policy` や `approving` で残りうる。そこで取り消しを受けると、送った出金の残高を戻してしまう。
 
 ## 5. 宛先の許可の一覧
@@ -267,8 +272,8 @@ sequenceDiagram
 
 | 種類 | 中身 |
 | --- | --- |
-| 決定表 | DT-WD の全行（W01〜W27）と、表にない遷移の拒否 |
-| 性質（PROP-WD、`chain-sim`） | 1 つの出金から確定する取引は 0 か 1。`signing` の後の `rejected` 0。`rejected`・`completed` の拘束の残り 0。境界の時刻で待ち時間の中の宛先への署名 0。期限の切れた承認での受け付け 0。作り直しの条件を満たさない作り直し 0。宛先・額の違う置き換え 0。どの時点で東京を止めても、確定する取引は 0 か 1 で、確定した出金の `rejected` 0（ADR-0076）。承認の期限切れで `signing` に残り続ける出金 0。元の取引が入った後に `replacing` に残り続ける出金 0 |
+| 決定表 | DT-WD の全行（W01〜W28）と、表にない遷移の拒否 |
+| 性質（PROP-WD、`chain-sim`） | 1 つの出金から確定する取引は 0 か 1。`signing` の後の `rejected` 0。`rejected`・`completed` の拘束の残り 0。境界の時刻で待ち時間の中の宛先への署名 0。期限の切れた承認での受け付け 0。作り直しの条件を満たさない作り直し 0。宛先・額の違う置き換え 0。どの時点で東京を止めても、確定する取引は 0 か 1 で、確定した出金の `rejected` 0（ADR-0076）。承認の期限切れで `signing` に残り続ける出金 0。元の取引が入った後に `replacing` に残り続ける出金 0。口座に `frozen` が立った後に `signing` に入る出金 0（依頼の後に立って、もう外れた場合を含む） |
 | 結合 | regtest と ETH の開発用のチェーンで、依頼 → 承認 → 署名 → 放送 → 詰まり → 置き換え → 確定 → 巻き戻り → 流し直し |
 | 障害の注入 | 提供者の時間切れ、ノードの時間切れ、境界の拒否、`wallet-orchestrator` の再起動 |
 | E2E | 宛先の登録 → 待ち時間 → 出金（Playwright、Maestro）。アクセシビリティは [quality.md](../quality.md) の 2 節 |
@@ -306,7 +311,7 @@ sequenceDiagram
 **quality.md**
 
 - 2.2.1 節 E に足す：境界の時刻での待ち時間、利用者のパスキーの署名、承認の期限、作り直しの条件、待ちの置き場から消えた取引の流し直し、ETH のレーンの nonce の連続。
-- 決定表の名前：DT-WD（W01〜W27）。
+- 決定表の名前：DT-WD（W01〜W28）。
 - E7 の合否基準に足す：置き換えの 5 回の上限と、手数料の上限で承認に回ること。
 
 **runbooks**

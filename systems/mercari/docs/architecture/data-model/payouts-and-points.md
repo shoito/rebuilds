@@ -181,7 +181,7 @@ erDiagram
 | `status` | `text` | NOT NULL | `'requested'` | `requested`・`cancelled`・`batched`・`submitted`・`unknown`・`accepted`・`settled`・`failed`・`returned` |
 | `payout_ref` | `char(20)` | NOT NULL | — | `PO` ＋ 日付 6 桁 ＋ 連番 12 桁（EDI 情報） |
 | `batch_id` | `uuid` | NULL | — | |
-| `failure_code` | `text` | NULL | — | 銀行の不能の理由のコード |
+| `failure_code` | `text` | NULL | — | 銀行の不能の理由のコード。錠のために取り消したときは `account_locked` |
 | `returned_amount` | `bigint` | NULL | — | 組戻し・資金返却の額 |
 | `request_journal_id` | `uuid` | NOT NULL | — | `payout_request` |
 | `final_journal_id` | `uuid` | NULL | — | `payout_settled`・`payout_failed`・`payout_returned` |

@@ -646,7 +646,7 @@ erDiagram
 | C4 | core（`deadline-runner`） | `reservations`（`in_stay`、行 25）。`check_in_at + 24h` で行 28：`payout_released_at`、`outbox`（`reservation.payout_release_due`） | チェックインの前の release 0（NFR-008） |
 | L2 | ledger の 1 つ | `journals`（型 3 `release` と型 7 `fx_conversion`）・`journal_lines`・`escrow_settlements`（`(R, seq)`）・`account_balances`・必要なら型 23 の相殺・`outbox`（`ledger.released`） | 決着は 1 回、決着の後の `guest_funds_held` は 0 |
 | L3 | ledger（日次） | `journals`（型 25 `fx_realize`）、`fx_positions.realized_journal_id` | `fx_clearing` は通貨ごとに 0 に戻る |
-| L4・L5 | ledger（銀行の営業日 09:00・09:30） | `payout_holds` と core の `payout_waits` を読む → `payout_batches`（`bank_request_ref` を先に保存）→ `payouts`（`pending`）・型 11 → 依頼 → `payouts`（`paid`）・型 12 | 1 ホストのアカウントに 1 日 1 つ、待ちと保留の間は送らない |
+| L4・L5 | ledger（銀行の営業日 09:00・09:30） | `payout_holds` と、core の `payout_waits`・ホストのアカウントの錠を読む（09:30 にもう一度） → `payout_batches`（`bank_request_ref` を先に保存）→ `payouts`（`pending`）・型 11 → 依頼 → `payouts`（`paid`）・型 12 | 1 ホストのアカウントに 1 日 1 つ、待ち・保留・錠の間は送らない |
 | C5・N1 | core と content | `reservations`（`completed`、行 27）→ `outbox` → `review_pairs`（`deadline_at` = 現地の日付で 14 日） | 組は予約に 1 つ |
 | N2 | content の 1 つ | `reviews`（`submitted_at`）→ 2 人目なら `reveal_pair`（`revealed_at`）→ `outbox`（`review.revealed`）→ core の `listing_review_stats`（`review_stat_applications` で冪等） | 同時の公開、片方だけの公開 0（NFR-009） |
 

@@ -72,6 +72,8 @@
 
 - 口座の登録・変更と振込の申請は「大事な操作」で、直近 10 分の強い確認を求める。新しい端末での SMS のログイン、回復、電話番号・メール・口座の変更から 72 時間は、振込の申請を受け付けても実行しない（accounts-and-devices の領域の [ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)）。
 - `identity` が `account_holds` を書き、`payouts` はまとめの前に `payoutHoldUntil(user)` を読む。待ちの終わりの前の申請は `requested` のまま次のまとめに回す。
+- **錠を解く前に頼まれた申請は、送らない。** アカウントが `locked` の間は、待ちに終わりがない。錠を解いた後のまとめでは、最後に解いた時刻（`payoutHoldUntil(user)` が一緒に返す）より前の `requested_at` の申請を `cancelled` にし、額を元のロットへ戻す。錠がかかった事象（`account.status_changed`）を受けた時にも、`requested` の申請を同じように取り消す。お金を早く戻すためで、事象が遅れても、まとめの前の確かめが止める。
+- まとめの前に確かめた直後に錠がかかると、その回の振込は出る。30 分に 1 回、確かめてから銀行に頼むまでの数十秒である。
 - この待ちは本人の操作に結び付く決まった待ちで、T&S・運用の判断で止める `payout_blocks`（10 節）とは別に持つ。
 
 ### 4.3 使えない状態
@@ -89,7 +91,7 @@
 | 1 人の同時の申請 | 1 件（前の申請が `settled`・`failed` になるまで次を受けない） | 本システムの値 |
 | 申請の取り消し | まとめの前（`requested`）だけ | — |
 | 振り込める額 | `seller_proceeds` ＋ `user_balance` の残高。保留中（`seller_proceeds_held`）と引き当て中は除く | ADR-0003 |
-| 止める条件（申請は受け付けて実行を待つ） | `payoutHoldUntil(user)` の待ち、`chargeback_receivable` の残りがある、`payout_blocks` がある、`ops.payouts_enabled` が偽 | 4.2 節、10 節、ADR-0032、ADR-0067 |
+| 止める条件（申請は受け付けて実行を待つ） | `payoutHoldUntil(user)` の待ち（`locked` の間を含む）、`chargeback_receivable` の残りがある、`payout_blocks` がある、`ops.payouts_enabled` が偽 | 4.2 節、10 節、ADR-0032、ADR-0067 |
 | 申請を受け付けない条件 | 口座がない・`unusable`、残高が足りない、強い確認がない | 4 節 |
 | 1 回・1 か月の上限（本人確認の水準ごと） | `legal.payout_limit_yen.{level}`、`legal.payout_monthly_limit_yen.{level}`（[identity-verification.md](identity-verification.md) の 5 節） | **法務の確認待ち（L2）** |
 
@@ -101,7 +103,7 @@
 ```mermaid
 stateDiagram-v2
     [*] --> requested: 申請（payout_request の仕訳）
-    requested --> cancelled: 利用者の取り消し（まとめの前）
+    requested --> cancelled: 利用者の取り消し（まとめの前）か、錠を解く前の申請
     requested --> batched: まとめ
     batched --> submitted: 銀行へ依頼
     submitted --> unknown: 時間切れ・5xx
@@ -257,6 +259,7 @@ sequenceDiagram
 
 - [ledger-and-proceeds.md](ledger-and-proceeds.md) の 6.3 節の `auto_payout` は、5.1 節の申請と同じ関数で、理由 `expiry_auto_payout` の申請を作る。1 人の同時の申請の規則（1 件）は守り、進行中の申請があれば次の日に回す。
 - 4.2 節の待ちと、`payout_blocks` は自動の振込にも効く。止められた自動の振込は、扱いの回数を数えない。
+- アカウントが `locked` の間は、自動の振込の申請を作らず、次の日に回す。乗っ取った者が登録した口座を、申請が覚えてしまうためである。
 
 ## 10. 振込の止め方
 
@@ -265,6 +268,7 @@ sequenceDiagram
 | `ops.payouts_enabled` | Ops | 全体のまとめを止める（申請は受け付ける） |
 | `payout_blocks`（利用者ごと、理由、期限） | T&S の規則・運用者 | その利用者の申請とまとめを止める |
 | 口座・電話番号・メールの変更、新しい端末の SMS のログイン、回復の後の待ち | `identity`（`payoutHoldUntil`。ADR-0067） | 72 時間 |
+| アカウントの `locked` | 本人（「これは私ではない」）、T&S の審査員 | 解くまで。解く前の申請は、解いた後も送らない（4.2 節） |
 | `chargeback_receivable` の残り | 自動 | 残りが 0 になるまで |
 | 台帳の不変条件の違反 | 自動（第 2 段の照合） | 全体（[runbooks/](../runbooks/README.md) の `ledger-invariant-breach.md`） |
 
@@ -318,7 +322,7 @@ sequenceDiagram
 
 - **PROP-PAYOUT-001（二重の振込なし）**：任意の銀行の応答（時間切れ、5xx、重複の結果、遅れ）と、どの段での処理の停止でも、1 つの申請の銀行への依頼の成功は 1 回で、依頼しないまま残るまとめがない。不明のときに再依頼しない（銀行の模型）。
 - **PROP-PAYOUT-002（仕訳と状態の一致）**：振込の状態ごとの仕訳の和が、申請の額・振り込んだ額・手数料と一致する。`failed` は手数料ごと戻し、`returned` は振り込んだ額だけ戻す。
-- **PROP-PAYOUT-003（止める条件）**：保留中、`chargeback_receivable` の残り、`payout_blocks`、`payoutHoldUntil(user)` の待ちの間に、振込の依頼が出ない。
+- **PROP-PAYOUT-003（止める条件）**：保留中、`chargeback_receivable` の残り、`payout_blocks`、`payoutHoldUntil(user)` の待ちの間に、振込の依頼が出ない。錠の前と錠の間に作られた申請（期限の後の自動の振込を含む）は、錠を解いた後も依頼に出ない。
 - **PROP-PAYOUT-004（使用の順）**：任意の残高の組み合わせで、購入の引き当ては 7.1 節の順で、ロットの期限の近い順に消す。
 - **PROP-PAYOUT-005（ポイント）**：ポイントは振り込めない。戻しは元のロットへ戻り、期限は短くならない。無効の間に `points_expire` が書かれない。
 - **PROP-PAYOUT-006（引き当てと預かり）**：残高だけの購入と、残高とカード・コンビニ払いの購入で、同じ `Idempotency-Key` の再送、購入の失敗、T5、買い手の取り消し、措置、支払いの期限を任意の順に起こし、`ledger` の答えを失わせる。`paid` の取引には使った額の預かりがあり、支払いの前に終わった取引の分は元の口座に戻っている。

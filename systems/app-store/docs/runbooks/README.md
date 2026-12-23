@@ -120,7 +120,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | `ledger-mismatch.md` | `ledger_rejects` の見方、影の計算の差、締めを止める手順 |
 | `psp-outage.md` | `unknown` の数の見方、72 時間の人の確かめ、購入の受け付けの停止と再開 |
 | `payout-failure.md` | 提供者の停止、途中で落ちた一括、口座の乗っ取り、期日の遅れの知らせ |
-| `buyer-account-takeover.md` | `ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方（DT-ACC-004）、買った物を止めないことの確かめ、返金へのつなぎ、東京から大阪へ切り替えた時の待ちの置き直し |
+| `buyer-account-takeover.md` | `ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方と、外す前の見直しの手伝い方（DT-ACC-004）、買った物を止めないことの確かめ、返金へのつなぎ、東京から大阪へ切り替えた時の待ちの置き直し |
 | `developer-account-takeover.md` | `submission_hold`、証明書の取り消し、口座の保留、出たバージョンの確かめ、復旧の手順（DT-ACC-006）と急ぎの直しでの本人の確かめ方 |
 | `cdn-outage.md` | DT-DLV-003、1 社を外す・10% ずつ戻す |
 | `review-backlog.md` | 急ぎの受け付けの止め方、待ち時間の公開、人の足し方。自動の承認の条件を緩めない |

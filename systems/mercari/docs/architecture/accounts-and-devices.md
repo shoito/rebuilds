@@ -181,15 +181,21 @@ flowchart LR
 | 11 | それ以外の操作 | — | セッションだけ | なし |
 
 - 「強い確認」は、パスキーがあればパスキー、なければ SMS のコード（2 の行はメールのコードも）。
-- 72 時間の待ちは、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による売上金の保留（[ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) の人の審査を要る措置）ではない。`identity` は `account_holds`（理由、終わりの時刻）を書き、`payouts` は振込の実行の前に `payoutHoldUntil(user)` を読む（[payouts-and-points.md](payouts-and-points.md)）。
+- 72 時間の待ちは、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による売上金の保留（[ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) の人の審査を要る措置）ではない。`identity` は `account_holds`（理由、終わりの時刻）を書き、`payouts` は振込の実行の前に `payoutHoldUntil(user)` を読む（[payouts-and-points.md](payouts-and-points.md)）。アカウントが `locked` の間は、終わりのない待ちを返す。最後に錠を解いた時刻も一緒に返す（7.3 節）。
 - 待ちの始まりで、`security` の通知を全経路に送る（「振込の口座が変わりました。心当たりがなければ…」）。
 
 ### 7.3 回復と「これは私ではない」
 
 - 回復（パスキーの端末を失った）：SMS のコード＋確認済みのメールのコードで `recovery` のセッションを得る。新しいパスキーを登録できる。72 時間は、振込・口座・電話番号・メールの変更ができない。他の端末のセッションには「回復が始まりました」を出し、72 時間の間に「これは私ではない」で回復を取り消せる。
 - メールがない利用者の回復は、CS の窓口と本人確認（[identity-verification.md](identity-verification.md)）を通す。
-- 「これは私ではない」（`security` の通知と、セッションの一覧から押せる）：アカウントを `locked` にし、全セッションを取り消し、振込を止め、口座と電話番号の変更を元に戻す依頼を CS の案件にする。進行中の取引は続ける（相手の買い手・売り手を守るため。発送の画面と受取評価は CS が代わりに進められる）。
-- `locked` を解くのは、パスキー＋CS の確認、または本人確認（eKYC）＋CS の確認。
+- 「これは私ではない」（`security` の通知と、セッションの一覧から押せる）：アカウントを `locked` にし、全セッションを取り消し、振込を止め、まだまとめていない振込の申請を取り消し、CS の案件を作る。進行中の取引は続ける（相手の買い手・売り手を守るため。発送の画面と受取評価は CS が代わりに進められる）。
+- `locked` は、CS の担当が次の順に進めて、最後に解く。
+  1. **本人を確かめる。** 本人が「自分ではない」と言った最初の変更より前からあるパスキーか、本人確認（eKYC）を使う。パスキーは乗っ取った者も足せる（7.2 節の 8）ので、持っているだけでは本人の証拠にしない。本人だと言う人が 2 人いるときと、前から入られていた疑いがあるときは、eKYC で決める。
+  2. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、電話番号、メールアドレス、振込の口座、配送先の住所である。最近足されたものだけに絞らない。パスキーはその場で使えたもの、電話番号とメールアドレスはその場でコードを受け取れたものだけを残す。残さなかったものは消し、電話番号・メールアドレス・口座は前の値に戻す。
+  3. **`locked` を解き、解いた時刻（`accounts.lock_released_at`）を書く。** 先に解くと、見直しが終わるまでの間に、残っているパスキーで入られる。
+- 解く前に頼まれた振込の申請は、解いた後も送らない。頼んだのは、乗っ取った者かもしれない（[payouts-and-points.md](payouts-and-points.md) の 4.2 節）。
+
+> 2026-12-24 の注記：前は、どのパスキーでも錠を解けた。元に戻すものは口座と電話番号だけで、足されたパスキーと、変えられたメールアドレスが残った。振込は 72 時間の待ちだけを見ていて、錠では止まらなかった（使い捨てのモデルで確かめた）。
 
 ### 7.4 危険の兆し
 
@@ -316,7 +322,7 @@ stateDiagram-v2
 
 | 置き場所 | 中身 | 鍵・索引 | 節 |
 | --- | --- | --- | --- |
-| core：`accounts` | `id`、`status`（`active`・`restricted`・`locked`・`suspended`・`phone_unbound`・`deleting`・`deleted`）、`phone_hmac`、`phone_ct`、`email_hmac`、`email_ct`、`email_verified_at`、`birth_date_ct`、`minor_consent_at`・`minor_consent_version`、`created_at`、`deleting_until`。本人の FORCE RLS | `phone_hmac` の部分一意（有効な状態）、`email_hmac` | 4、9、10 |
+| core：`accounts` | `id`、`status`（`active`・`restricted`・`locked`・`suspended`・`phone_unbound`・`deleting`・`deleted`）、`phone_hmac`、`phone_ct`、`email_hmac`、`email_ct`、`email_verified_at`、`birth_date_ct`、`minor_consent_at`・`minor_consent_version`、`created_at`、`deleting_until`、`lock_released_at`。本人の FORCE RLS | `phone_hmac` の部分一意（有効な状態）、`email_hmac` | 4、9、10 |
 | core：`passkeys` | 資格情報の ID、公開鍵、署名の数、AAGUID、作成・最後の利用。本人の FORCE RLS | `(user_id)`、資格情報の ID の一意 | 5.1 |
 | core：`sessions`、`refresh_tokens` | 系列の ID、今のアクセスのトークンのハッシュ（`access_token_hash`）、`device_id`、強さ（`strong`・`sms`・`recovery`）、ログインの時刻、最後の利用、取り消しの時刻と理由。更新のトークンの履歴は `refresh_tokens`（再使用の検出。[data-model.md](data-model.md) の D-8） | `access_token_hash` の一意、`(user_id)`、`refresh_tokens.token_hash` | 5 |
 | core：`devices` | 6 節の欄 | `(user_id, last_seen_at)` | 6 |
@@ -340,6 +346,7 @@ stateDiagram-v2
 | PROP-ACC-003 | 更新のトークンの系列で、古いトークンの再使用（2 秒の外）の後、系列のどのトークンも使えない | 性質ベース |
 | PROP-ACC-004 | 任意の操作の列で、`account_holds` の終わりの前に、待ちの対象の振込が実行されない | 性質ベース（`payouts` と結合、仮想の時計） |
 | PROP-ACC-005 | 9.1 節の条件のどれかを満たすアカウントは `deleting` にならない。`deleted` のアカウントの電話番号・メール・住所の平文と金庫の鍵が残らない | 性質ベースと消去の後の走査 |
+| PROP-ACC-006 | 本人と、入り込んだ者の任意の操作の列で、`locked` を解いた後に、本人が残すと言っていないパスキー・電話番号・メールアドレス・口座で、入ることも振り込ませることもできない。解く前に頼まれた振込は実行されない | 性質ベース（`payouts` と結合） |
 | — | 端末の鍵の署名のない更新の要求、別の端末の鍵の署名は 401 | 結合 |
 | — | 年齢の制限：`ageOf()` の誕生日の境（前日・当日・うるう日） | 単体（仮想の時計） |
 | — | 漏れの経路：公開のプロフィールとエラーの応答に、電話番号・メール・生年月日が出ない | [quality.md](../quality.md) の 2.2.1 節 G |
@@ -352,7 +359,7 @@ stateDiagram-v2
 | E2 | `phone-verification-and-signup` | 4 節（ADR-0066） |
 | E2 | `passkeys-and-sessions` | 5 節（ADR-0066） |
 | E2 | `devices` | 6 節 |
-| E2 | `account-takeover-signals` | 7 節（ADR-0067）。DT-ACC-001、`account_holds` |
+| E2 | `account-takeover-signals` | 7 節（ADR-0067）。DT-ACC-001、`account_holds`、錠を解く順番（PROP-ACC-006） |
 | E2 | `profiles-and-blocks` | 8 節 |
 | E2 | `account-deletion` | 9 節（ADR-0068）。保持の期間は法務：L5 |
 | E2 | `age-and-minor-consent` | 10 節（ADR-0068）。同意と上限は法務の確認待ち |

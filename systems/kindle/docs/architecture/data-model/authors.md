@@ -56,9 +56,10 @@ erDiagram
 | `payout_block_reason` | `text` | 可 | `takeover_suspected`・`tax_missing` |
 | `submission_hold` | `boolean` | 不可 | — |
 | `account_suspended` | `boolean` | 不可 | — |
-| `sensitive_actions_locked_at` | `timestamptz` | 可 | 「これは私ではない」の後 |
+| `sensitive_actions_locked_at` | `timestamptz` | 可 | 「これは私ではない」の後。空に戻すのは O15 だけ |
+| `kept_items` | `text[]` | 可 | O15 で、作者が残すと言った物（パスキー、符号の組、連絡先、担当者、口座、予定）の ID。ここにない物が 1 つでも生きていれば、`sensitive_actions_locked_at` を空に戻せない |
 
-- 振り込みの指図は、`payout_hold_until` を過ぎ、`payout_block_reason` が空の時だけ作る（PROP-SEC-004）。
+- 振り込みの指図は、`payout_hold_until` を過ぎ、`payout_block_reason` が空の時だけ作る（PROP-SEC-004）。事業者へ送る直前に、同じ 2 つと、口座が登録のままかをもう一度見る。違えば送らず、額を次の月へ戻す（PROP-SEC-005）。
 
 ### 2.2 `author_members`
 

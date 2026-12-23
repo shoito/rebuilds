@@ -141,6 +141,7 @@ erDiagram
 | `state` | `text` | NOT NULL | `'provisional'` | `provisional`（2 つ目の要素の登録の前）・`active`・`suspended`・`archived`（退職者）・`deleted` |
 | `risk_state` | `text` | NOT NULL | `'normal'` | `normal`・`at_risk`・`locked`・`recovering`（[ADR-0057](../../decisions/0057-account-takeover-response.md)） |
 | `risk_state_since` | `timestamptz` | NOT NULL | `now()` | |
+| `locked_at` | `timestamptz` | NULL | — | `normal`・`at_risk` から `locked` に入った時刻。`recovering` から `locked` に戻っても変えない。`normal` に戻ると NULL（[accounts-and-security.md](../accounts-and-security.md) の 7.1 節） |
 | `quota_bytes` | `bigint` | NOT NULL | `16106127360` | 容量（15 GiB。NFR-011） |
 | `quota_state` | `text` | NOT NULL | `'ok'` | `ok`・`over`（[ADR-0031](../../decisions/0031-blob-references-gc-and-quota.md)。シャードの `account_usage` から outbox で写す） |
 | `inbound_rate_multiplier` | `smallint` | NOT NULL | `1` | 宛先ごとの受信の速さの倍率（1〜10） |

@@ -108,7 +108,8 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - すべてのアラートは、対応する手順の URL を注釈に持つ。
 - 計画の手順に入れること：
   - `midnight-release-surge.md`：DT-ADM の順、台数が増えないときの余力の下げ方、時計の誤差で外れた機械の見方。
-  - `reader-account-takeover.md`：`ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方（DT-OPS の O14）、手元の本が開くことの確かめ、メモを見られたかの調べ方（報告の要否は法務：L9）、大阪へ切り替えた時の待ちの置き直し。
+  - `reader-account-takeover.md`：`ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方（DT-OPS の O14）と、外す前の見直しの手伝い方、手元の本が開くことの確かめ、メモを見られたかの調べ方（報告の要否は法務：L9）、大阪へ切り替えた時の待ちの置き直し。
+  - `author-account-takeover.md`：作者の止めた操作を開ける順（DT-OPS の O15。本人の確かめ、残す物の見直し、開ける）、公開された改訂の戻し方、振り込みの止め方。
   - `sync-divergence.md`：件数の違いとハッシュの違いを分ける。運用者は中身を見られないので、本人の端末の記録を渡してもらう。
   - `payout-close-mismatch.md`・`reading-fraud-wave.md`：合計が合わない場合と、1 日の印の数が前の 28 日の平均の 5 倍を超えた場合。
   - `reading-history-leak.md`：どの保管が漏れると何が分かるかの表（[privacy-and-regulatory-japan.md](../architecture/privacy-and-regulatory-japan.md) の 4.5 節）と、報告の日数。

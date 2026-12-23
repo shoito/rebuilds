@@ -115,7 +115,8 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - **署名の直後に東京が止まる**（[ADR-0076](decisions/0076-signature-on-record-in-both-regions-before-release.md)）：任意の時点で東京を止め（動いたまま切り離す場合を含む）、大阪の DB の写しの遅れを変えて切り替える。1 つの出金から確定する取引は 0 か 1。確定した出金の `rejected` 0。確定した分が使える残高に戻る件数 0。
   - **承認の期限切れと signer の遅れ**：任意の時点で期限を切り、signer の応答を遅らせる。両方が確定しうる 2 つの取引に署名する件数 0。`signing` に残り続ける出金 0。置き換えの承認を待つ間に元の取引が入っても、`replacing` に残り続ける出金 0。
   - BTC の出金の取引は、お釣りから自動の上限まで手数料を上げられる（[ADR-0043](decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)）。
-- **出金の遷移の決定表**：DT-WD（W01〜W27）の全行と、表にない遷移の拒否（[ADR-0042](decisions/0042-withdrawal-transition-table.md)）。
+  - **口座を止めた後の出金**：出金の依頼、口座の止め、事象の遅れ、口座を本人に返す操作を、任意の順に起こす。止めた後に署名を頼む出金と、銀行に送る出金は 0（依頼の後に止まって、もう外れた場合を含む）。パスキーを外す操作を重ねても、`signing` に残り続ける出金 0（[withdrawals.md](architecture/withdrawals.md) の W28、[ADR-0045](decisions/0045-allowlist-registration-recorded-in-boundary.md)）。
+- **出金の遷移の決定表**：DT-WD（W01〜W28）の全行と、表にない遷移の拒否（[ADR-0042](decisions/0042-withdrawal-transition-table.md)）。
 
 **F. 入金と巻き戻り（`chain-sim`、regtest）**
 
@@ -129,7 +130,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **場面**：`bank-sim` の着金の遅れ・名義の違い・組戻し、出金の結果の不明、`chain-sim` の手数料の差、移し替えの途中、本システムのウォレットへの手数料の移し。
 - **性質**：照合の等式（[ADR-0005](decisions/0005-ledger-balances-and-trade-settlement.md)）が、移し替えと入出金の途中を含めて成り立つか、差が仮勘定に置かれる。説明のつく差が仮勘定に残らない。
 - **ウォレットの割合**：任意の入出金と価格の列で、`rebalancer` の依頼の後に割合が `legal.hot_ratio_max` 以下に戻る。コールドへの移し替えの宛先は許可の一覧だけ。表にない経路の移し替えの署名 0。最小の移し替えの額（目標の 10%）で間引く（[ADR-0037](decisions/0037-transfer-routes-and-warm-target.md)）。
-- **足す性質と場面**（[segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md)、[fiat-and-banking.md](architecture/fiat-and-banking.md)）：PROP-REC-001〜004 と DT-REC-001（途中の項目）。場面に「販売所の受け渡しの精算の待ち」を足す（[ADR-0032](decisions/0032-house-share-settlement.md)、法務の L16）。名義の正規化の決定表 DT-FIAT-001（期待する値は QA の正解のファイル）、出金の遷移 DT-FIAT-002、PROP-FIAT-001〜003（出金の結果の不明からの依頼のし直し 0 を含む）。
+- **足す性質と場面**（[segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md)、[fiat-and-banking.md](architecture/fiat-and-banking.md)）：PROP-REC-001〜004 と DT-REC-001（途中の項目）。場面に「販売所の受け渡しの精算の待ち」を足す（[ADR-0032](decisions/0032-house-share-settlement.md)、法務の L16）。名義の正規化の決定表 DT-FIAT-001（期待する値は QA の正解のファイル）、出金の遷移 DT-FIAT-002、PROP-FIAT-001〜004（出金の結果の不明からの依頼のし直し 0 を含む）。
 
 **H. 相場の急変の負荷**
 
@@ -170,13 +171,13 @@ ID は工程 2 で、各領域の文書の「テスト」の節で付けた。�
 | 販売所（E11） | PROP-BRK-001〜005 | DT-BRK-001〜003 | [brokerage-quotes.md](architecture/brokerage-quotes.md) |
 | 台帳と残高（E4） | PROP-LED-001〜004 | DT-LED-001・002 | [ledger-and-balances.md](architecture/ledger-and-balances.md) |
 | 分別管理と照合（E13） | PROP-REC-001〜004 | DT-REC-001 | [segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md) |
-| 日本円の入出金（E3） | PROP-FIAT-001〜003 | DT-FIAT-001・002 | [fiat-and-banking.md](architecture/fiat-and-banking.md) |
+| 日本円の入出金（E3） | PROP-FIAT-001〜004 | DT-FIAT-001・002 | [fiat-and-banking.md](architecture/fiat-and-banking.md) |
 | 保管と署名（E6） | PROP-CUS | DT-POL（P01〜P14） | [custody-and-keys.md](architecture/custody-and-keys.md) |
-| 出金（E7） | PROP-WD | DT-WD（W01〜W27） | [withdrawals.md](architecture/withdrawals.md) |
+| 出金（E7） | PROP-WD | DT-WD（W01〜W28） | [withdrawals.md](architecture/withdrawals.md) |
 | 入金（E5） | PROP-DEP-001〜007 | DT-DEP | [deposits.md](architecture/deposits.md) |
 | チェーンのノード（E5） | PROP-CHN-001〜004 | DT-CHN-NODE | [chain-nodes-and-confirmations.md](architecture/chain-nodes-and-confirmations.md) |
 | AML とトラベルルール（E12） | PROP-AML-001〜005 | DT-AML-SCR、DT-AML-TR | [aml-and-travel-rule.md](architecture/aml-and-travel-rule.md) |
-| 本人確認とアカウント（E2） | PROP-KYC-001〜006 | DT-KYC-001〜003 | [kyc-and-accounts.md](architecture/kyc-and-accounts.md) |
+| 本人確認とアカウント（E2） | PROP-KYC-001〜007 | DT-KYC-001〜003 | [kyc-and-accounts.md](architecture/kyc-and-accounts.md) |
 | 不公正取引の監視（E14） | PROP-SUR-001〜005 | DT-SUR-001〜003 | [market-surveillance.md](architecture/market-surveillance.md) |
 | 法令の対応と報告（E15） | PROP-REG-001〜003 | DT-REG-001・002 | [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) |
 | セキュリティ（E1・E2・E16） | PROP-SEC | — | [security.md](architecture/security.md) |
@@ -278,7 +279,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | Epic | 重点 | リリースの合否基準 |
 | --- | --- | --- |
 | E1 基盤 | RLS の検査、outbox、CI の参照の実装と再生の枠、依存の禁止の一覧、外への経路（DT-INF-001）、アラートの注釈（DT-OBS-001）、設定のバンドルの署名（PROP-DEL-002） | RLS の性質が緑。`engine-core` の lint（`disallowed-types`）が効く。PROP-OBS・PROP-DEL・DT-INF-001 が緑 |
-| E2 アカウントと本人確認 | 確認の水準の決定表、`kyc-vault` の漏れ（I） | 決定表（DT-KYC-001〜003）と漏れの経路の表が緑。PROP-KYC-002（待ちの間の出金 0）が緑。法務：L4・L11・L18 の確認済み |
+| E2 アカウントと本人確認 | 確認の水準の決定表、`kyc-vault` の漏れ（I） | 決定表（DT-KYC-001〜003）と漏れの経路の表が緑。PROP-KYC-002（待ちの間の出金 0）と PROP-KYC-007（返した口座に、前の鍵で入れない）が緑。法務：L4・L11・L18 の確認済み |
 | E3 日本円の入出金と信託 | `bank-sim` の場面（G）、名義の照合 | PROP-FIAT・DT-FIAT と照合の試験が緑。法務：L3・L17 の確認済み |
 | E4 台帳と残高 | 台帳の不変条件と一回性（B） | 夜間 100 万の場面が 7 日続けて緑 |
 | E5 チェーンのノードと入金 | 巻き戻り（F）、2 台の比べ | `chain-sim` の全場面と regtest が緑。`node-ops-poc`・`eth-deposit-sweep-poc` の結果が記録済み |

@@ -205,7 +205,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 本人確認（E15） | PROP-KYC-001〜005、DT-KYC-001 | [identity-verification.md](architecture/identity-verification.md) の 13 節 |
 | 紛争と CS（E16） | PROP-DSP-001〜005、DT-DSP-001 | [disputes-and-customer-support.md](architecture/disputes-and-customer-support.md) の 15 節 |
 | 通知（E17） | PROP-NTF-001〜004、DT-NTF-001 | [notifications.md](architecture/notifications.md) の 11 節 |
-| アカウントと端末（E2） | PROP-ACC-001〜005、DT-ACC-001 | [accounts-and-devices.md](architecture/accounts-and-devices.md) の 15 節 |
+| アカウントと端末（E2） | PROP-ACC-001〜006、DT-ACC-001 | [accounts-and-devices.md](architecture/accounts-and-devices.md) の 15 節 |
 | セキュリティ（E1、E18） | PROP-SEC-001〜003 | [security.md](architecture/security.md) の 12 節 |
 | 観測（E1、E18） | PROP-OBS-001 | [observability.md](architecture/observability.md) の 13 節 |
 

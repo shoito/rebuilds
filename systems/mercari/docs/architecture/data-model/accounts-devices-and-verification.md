@@ -148,6 +148,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deleting_until` | `timestamptz` | NULL | — | 退会の取り消しの期限（申請 ＋ 30 日） |
+| `lock_released_at` | `timestamptz` | NULL | — | 最後に `locked` を解いた時刻。これより前に頼まれた振込は送らない（[payouts-and-points.md](../payouts-and-points.md) の 4.2 節） |
 | `deleted_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。部分 UK `(phone_hmac) WHERE status IN ('active','restricted','locked')` — 1 番号に有効なアカウントは 1 つ（PROP-ACC-001）。
@@ -304,7 +305,7 @@ SMS の 6 桁のコード。定義元：[accounts-and-devices.md](../accounts-an
 | `session_id` | `uuid` | NULL | — | きっかけのセッション |
 | `cancelled_at` | `timestamptz` | NULL | — | 「これは私ではない」の後の CS の判断だけ |
 
-- キー：PK `(id)`。索引：`(user_id, ends_at)` — `payoutHoldUntil` は `max(ends_at) WHERE cancelled_at IS NULL`。
+- キー：PK `(id)`。索引：`(user_id, ends_at)` — `payoutHoldUntil` は `max(ends_at) WHERE cancelled_at IS NULL`。`accounts.status` が `locked` の間は、終わりのない待ちを返す。どちらのときも `accounts.lock_released_at` を一緒に返す。
 - CHECK：`ends_at > starts_at`。`reason IN (...)`。
 - RLS：本人は読みだけ。区分：O。保持：`ends_at` から 1 年。S1 の量：1 日 2 万行。
 

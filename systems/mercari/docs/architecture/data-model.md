@@ -186,7 +186,7 @@ CREATE POLICY party_read ON <t> FOR SELECT
 | core の `listing_events`・`transaction_events` の `moderation_action_id`・`case_id`、`ratings.excluded_by_action_id`、`kyc_records.revoked_by_action_id` | content の `moderation_actions`・`cases` | 措置の適用の消費者（冪等）と照合（PROP-TS-001・008） |
 | ledger の `journals.transaction_id`・`source_id`、`escrow:<transaction_id>` | core の `transactions`・`payment_attempts`・`chargebacks` | 第 1 段の照合（T1〜T5） |
 | core の `refund_attempts.source_journal_id` | ledger の `journals` | 第 3 段の照合（E1） |
-| ledger の `payouts` の振込の待ち | core の `account_holds` | `identity` の `payoutHoldUntil(user)`（API） |
+| ledger の `payouts` の振込の待ち | core の `account_holds`、`accounts` の `status`・`lock_released_at` | `identity` の `payoutHoldUntil(user)`（API） |
 
 ### 3.5 金額と台帳
 
@@ -612,7 +612,7 @@ erDiagram
 | **決済の結果は 1 回、照会で確かめてから** | `payment_inbox` の主キー、`payment_attempts` の条件つきの更新と `transaction_event_emitted_at`、終わった状態から動かさないトリガー。PROP-PAY-001・003 | [ADR-0030](../decisions/0030-payment-attempt-states-and-outcome-normalization.md) |
 | **カード番号をどこにも持たない** | カード番号の列を作らない。inbox の本文はカード番号を含まない形だけを S3 に置く。ログの検査 | [ADR-0005](../decisions/0005-payments-via-providers-and-capture-at-purchase.md) |
 | **二重の振込なし** | `payouts` の部分一意（1 人 1 件）、`payout_ref`・`bank_request_ref` の一意、不明のときは照会だけ。PROP-PAYOUT-001・002 | [ADR-0038](../decisions/0038-payout-batching-execution-and-failure-handling.md) |
-| **止める条件の間は振り込まない** | まとめの前に `payout_blocks`・`account_holds`（API）・`chargeback_receivable`・`seller_proceeds_held` を確かめる。PROP-PAYOUT-003、PROP-ACC-004、PROP-DSP-005 | ADR-0038、[ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)、[ADR-0060](../decisions/0060-ops-money-interventions-and-proceeds-hold.md) |
+| **止める条件の間は振り込まない** | まとめの前に `payout_blocks`・`account_holds` とアカウントの錠（API）・`chargeback_receivable`・`seller_proceeds_held` を確かめる。PROP-PAYOUT-003、PROP-ACC-004、PROP-DSP-005 | ADR-0038、[ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)、[ADR-0060](../decisions/0060-ops-money-interventions-and-proceeds-hold.md) |
 | **配送は前にだけ進み、偽の発送で `shipped` にならない** | `carrier_inbox` の主キー、`shipments.max_rank` を下げる更新を拒むトリガー、順位 1 以上か例外の事象だけが `carrier_accepted` を出す。PROP-SHP-001・002・005 | [ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md) |
 | **住所は `openAddress` だけが開ける** | `kms-vault-address` の `Decrypt` は `shipping` の役割だけ、`shipment_addresses` は `shipping` の役割だけに GRANT、目的のコードと監査の事象、追加の認証データで行を写しても開けない。PROP-SEC-001・002 | [ADR-0044](../decisions/0044-address-vault-snapshots-and-access.md)、[ADR-0069](../decisions/0069-key-layout-and-vault-envelope-encryption.md) |
 | **住所・氏名を相手に見せない** | 2 者の表と通知と事象に住所の列がない（スキーマの検査と応答の型）。運送会社の本文は住所の欄を落としてから保存 | ADR-0006、[ADR-0007](../decisions/0007-single-tenant-and-party-visibility.md) |

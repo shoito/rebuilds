@@ -135,7 +135,7 @@ erDiagram
 | 同じ人は同じホストのアカウントに 1 回 | `host_members (host_account_id, user_id) WHERE removed_at IS NULL` の部分一意 |
 | 更新のトークンの再使用の検出 | `refresh_tokens.used_at` が入った行の 2 秒の外の再使用で、`sessions.revoked_at` を書く（系列の取り消し） |
 | 大事な操作の強い確認 | `step_ups` の直近 10 分の行を `requireStepUp(session, action)` が読む（DT-ACC-001） |
-| 送金の待ち | `payout_waits` を変更と同じトランザクションで書く。`payout-batcher` は `identity.payoutWaitUntil(host_account)` を読む（[ledger-and-payouts.md](ledger-and-payouts.md) の `payout_holds` と両方） |
+| 送金の待ち | `payout_waits` を変更と同じトランザクションで書く。`payout-batcher` は `identity.payoutWaitUntil(host_account)` を読む。`host_accounts.status` が `locked` の間は、終わりのない待ちを返す（[ledger-and-payouts.md](ledger-and-payouts.md) の `payout_holds` と両方） |
 
 ## 3. 表
 
@@ -409,7 +409,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `owner_user_id` | `uuid` | NOT NULL | — | 今の `owner`（`host_members` の写し。移し替えは MVP に持たない） |
 | `kind` | `text` | NOT NULL | `'individual'` | `individual`・`business` |
 | `currency` | `char(3)` | NOT NULL | `'JPY'` | 料金と送金の通貨（MVP は円だけ） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`locked`・`closed` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`locked`・`closed`。`owner` が「これは私ではない」を押すと、`users.status` と同じトランザクションで `locked` にする |
 | `business_verified_at` | `timestamptz` | NULL | — | 事業者の印（年 1 回の確かめ） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |

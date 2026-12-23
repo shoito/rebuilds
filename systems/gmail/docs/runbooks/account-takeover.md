@@ -2,7 +2,7 @@
 
 - Owner: Ops（乱用の対策の当番）、セキュリティ
 - 対応するアラート: 乗っ取りの大規模な発生（サインインの失敗の急増、転送の規則の大量の作成。page）、乗っ取りの疑いの送信の急増の一部
-- 最終確認日: 2026-10-10
+- 最終確認日: 2026-12-24
 
 ステートマシンと `locked` の動作は [accounts-and-security.md](../architecture/accounts-and-security.md) の 9 節（[ADR-0057](../decisions/0057-account-takeover-response.md)）、送信の点は [ADR-0021](../decisions/0021-sending-limits-and-compromised-account-detection.md)、回復は [ADR-0056](../decisions/0056-sign-in-risk-and-account-recovery.md)。
 
@@ -26,11 +26,11 @@
 
 ## 対処
 
-1. **個別のアカウント**：運用の手順で `account_risk` を出し、`locked` にする。`locked` の段（セッションとトークンの失効と IMAP の切断、送信と予約の送信の保留、直近 7 日の設定の変更を `suspended_pending_review`、古い回復の手段と組織の `security_admin` への知らせ）は自動で、冪等に回る。受信は止めない。
+1. **個別のアカウント**：運用の手順で `account_risk` を出し、`locked` にする。`locked` の段（セッションとトークンの失効と IMAP の切断、送信と予約の送信の保留、直近 7 日の設定の変更と、直近 7 日に足されたサインインの手段・アプリの許しを `suspended_pending_review`、古い回復の手段と組織の `security_admin` への知らせ）は自動で、冪等に回る。受信は止めない。
 2. **大規模**：`risk_version` の緊急の出し方で、危険度の閾値を一時に下げる（中の帯を広げる）、範囲ごとのサインインを一時に止める、影響のアカウントを `at_risk` へ一括で移す。影 1 時間、Dev と Ops の 2 人の承認、7 日で失効。`ops.*` のフラグでは行わない。
 3. **送信の評判**：疑いの間は共有のプールから送らない（`suspect` のプール）。掲載が出たら [ip-blocklisted.md](ip-blocklisted.md)。
 4. **第三者のアプリ**：悪用のアプリなら、そのクライアントのトークンを失効させ、確かめの級を下げる（[ADR-0058](../decisions/0058-oauth-scopes-and-app-verification.md)）。
-5. 本人の回復は、パスキー → 回復のコード → 回復のメール（72 時間の待ち）→ 組織の管理者の順。SMS・電話は使わない。
+5. 本人の回復は、パスキー → 回復のコード → 回復のメール（72 時間の待ち）→ 組織の管理者の順。SMS・電話は使わない。使えるのは、錠の 7 日より前からある手段だけ（[accounts-and-security.md](../architecture/accounts-and-security.md) の 7.1 節）。回復の後、本人が、生きている手段・アプリの許し・転送・保留と予約の送信を全部見直してから、`normal` に戻る。運用が先に `normal` へ戻さない。
 
 ## エスカレーション
 
