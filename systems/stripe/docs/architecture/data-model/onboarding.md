@@ -90,7 +90,7 @@ erDiagram
 | `disabled_reason` | `text` | NULL | — | |
 
 - キー：PK `(account_id, capability)`。
-- 更新：`evaluateAccountCapabilities` だけが変え、同じトランザクションで `accounts.charges_enabled` と `account.updated` の Event を書く。S1 の量：約 3 万行。
+- 更新：`evaluateAccountCapabilities` だけが変える。`accounts` の行を `FOR UPDATE` で取ってから理由を読み、同じトランザクションで `accounts.charges_enabled` と `account.updated` の Event を書く。S1 の量：約 3 万行。
 
 ### 2.2 `account_persons`
 

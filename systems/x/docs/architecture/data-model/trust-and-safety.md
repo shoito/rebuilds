@@ -163,7 +163,7 @@ erDiagram
   - `basis_kind = 'policy' OR basis_ref IS NOT NULL`、`decided_by_kind = 'human' OR kind IN (...規則に許す種類...)`（最終の判定は `ts_rules.allowed_actions`。PROP-TS-007）
   - `approved_by IS NULL OR approved_by <> decided_by`
 - トリガー：`state`・`state_changed_at`・`approved_by` 以外の `UPDATE` を拒む。`state` の変更は、同じトランザクションで `moderation_action_events` に行があるときだけ許す。`DELETE` を拒む（保持のジョブを除く）。
-- 要約：同じトランザクションで、対象の `posts.mod_flags`・`posts.mod_geo` か `users.account_mod`・`account_mod_detail`（[data-model.md](../data-model.md) の 3.5 節）と `state_version` を、効いている行の畳み込みで計算し直して書く。outbox に `moderation.action_applied`（流れ `moderation`、鍵は対象の ID）。
+- 要約：同じトランザクションで、対象の `posts.mod_flags`・`posts.mod_geo` か `users.account_mod`・`account_mod_detail`（[data-model.md](../data-model.md) の 3.5 節）と `state_version` を、効いている行の畳み込みで計算し直して書く。対象の行を `FOR UPDATE` で取ってから、措置の行を読む。outbox に `moderation.action_applied`（流れ `moderation`、鍵は対象の ID）。
 - 保持：**法務の L1・L8 の確認待ち**。S1 の量：1 日 数万行。
 
 ### 3.2 `moderation_action_events`

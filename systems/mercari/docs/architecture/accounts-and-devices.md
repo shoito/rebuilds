@@ -245,7 +245,7 @@ stateDiagram-v2
 ```
 
 - `deleting`：全セッションを取り消し、プロフィールと出品を非公開にし、通知を止める。30 日の間はログインで取り消せる。錠がある間は、30 日が過ぎても消さない。退会を頼んだのが、乗っ取った者かもしれない。
-- **`accounts.status` は、覚えておく値ではなく、残っている理由から求める値である。** 理由は別々に持つ：退会（`deleting_until`・`deleted_at`）、T&S の措置（`applied_measures` に 1 件 1 行。[trust-and-safety.md](trust-and-safety.md) の 9.2 節）、錠（`locked_at`）、番号の切り離し（`phone_unbound_at`）。`status` は、`deleted`・`deleting`・`suspended`・`locked`・`phone_unbound`・`restricted` の順に、当てはまる最初のものにする。1 つが終わったら、残りから求め直す。`active` を直接書かない。
+- **`accounts.status` は、覚えておく値ではなく、残っている理由から求める値である。** 理由は別々に持つ：退会（`deleting_until`・`deleted_at`）、T&S の措置（`applied_measures` に 1 件 1 行。[trust-and-safety.md](trust-and-safety.md) の 9.2 節）、錠（`locked_at`）、番号の切り離し（`phone_unbound_at`）。`status` は、`deleted`・`deleting`・`suspended`・`locked`・`phone_unbound`・`restricted` の順に、当てはまる最初のものにする。1 つが終わったら、残りから求め直す。`active` を直接書かない。求め直すトランザクションは、`accounts` の行を `FOR UPDATE` で取ってから、理由を読む。先に読むと、同時に付いた別の理由を見落とす。
 - **止めるかどうかは、`status` ではなく、その理由を見て決める。** 理由ごとに禁じることが違う。措置の後ろに錠が隠れていても、振込は止まったままにする。
 - 理由を足すか終わらせるトランザクションは、`status` が変われば `status_version` を 1 上げ、outbox に `account.status_changed`（`status` と、錠の有無 `locked`）を書く。検索は、この事象で売り手の全出品を書き直す（[search-and-discovery.md](search-and-discovery.md) の 4.4 節）。
 - `deleted` への処理（`account-eraser` のジョブ。冪等で、段ごとに記録する）：
@@ -351,7 +351,7 @@ stateDiagram-v2
 | PROP-ACC-004 | 任意の操作の列で、`account_holds` の終わりの前に、待ちの対象の振込が実行されない | 性質ベース（`payouts` と結合、仮想の時計） |
 | PROP-ACC-005 | 9.1 節の条件のどれかを満たすアカウントは `deleting` にならない。`deleted` のアカウントの電話番号・メール・住所の平文と金庫の鍵が残らない | 性質ベースと消去の後の走査 |
 | PROP-ACC-006 | 本人と、入り込んだ者の任意の操作の列で、`locked` を解いた後に、本人が残すと言っていないパスキー・電話番号・メールアドレス・口座で、入ることも振り込ませることもできない。解く前に頼まれた振込は実行されない | 性質ベース（`payouts` と結合） |
-| PROP-ACC-007 | 任意の「これは私ではない」・措置（2 件まで）・番号の切り離し・退会の申請と、それぞれの終わりの列で、`status` は残っている理由のうち一番重いものと一致する。錠がある間は、振込も消去も進まない | 性質ベース（仮想の時計） |
+| PROP-ACC-007 | 任意の「これは私ではない」・措置（2 件まで）・番号の切り離し・退会の申請と、それぞれの終わりの列（2 つが同時に走る場合を含む）で、`status` は残っている理由のうち一番重いものと一致する。錠がある間は、振込も消去も進まない | 性質ベース（仮想の時計） |
 | — | 端末の鍵の署名のない更新の要求、別の端末の鍵の署名は 401 | 結合 |
 | — | 年齢の制限：`ageOf()` の誕生日の境（前日・当日・うるう日） | 単体（仮想の時計） |
 | — | 漏れの経路：公開のプロフィールとエラーの応答に、電話番号・メール・生年月日が出ない | [quality.md](../quality.md) の 2.2.1 節 G |

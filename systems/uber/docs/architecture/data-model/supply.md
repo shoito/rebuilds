@@ -470,7 +470,7 @@ erDiagram
 
 - キー：PK `(id)`。FK `operator_id` → `operators`。索引：`(subject_type, subject_id) WHERE lifted_at IS NULL` — 出庫の可否の判定。
 - CHECK：`subject_type IN (...)`、`source IN (...)`、`kind IN (...)`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。
-- 更新：`source = 'platform_safety'` の行は、`operator_api` のロールで足すことも解くこともできない（行の方針）。解く操作は、行の `id` を指定する。足す・解くトランザクションで、`eligibility_ver` を上げる。
+- 更新：`source = 'platform_safety'` の行は、`operator_api` のロールで足すことも解くこともできない（行の方針）。解く操作は、行の `id` を指定する。足す・解くトランザクションは、対象の行を `FOR UPDATE` で取ってから、オンラインのセッションの判定をやり直し、`eligibility_ver` を上げる（supply の 4.3 節）。
 - 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（止めた回数）。
 
 ## 3. テーブル（出庫と運行枠）

@@ -161,7 +161,7 @@ RLS の前に他人の行を引く必要がある処理は、`SECURITY DEFINER` 
 | 3 | 8 | `SUSPENDED` | `suspend`（生成列の `users.state` に、そのまま効く） |
 | 4 | 16 | `FEATURE_LIMIT` | `feature_limit`（種類と値は `account_mod_detail.feature_limits`） |
 
-- 要約は、対象に効いている `moderation_actions` の行を全部畳み込んで計算し直す（一番新しい行だけを見ない）。措置のサービスの外で書かない（lint）。
+- 要約は、対象の行をロックしてから、効いている `moderation_actions` の行を全部畳み込んで計算し直す（一番新しい行だけを見ない）。措置のサービスの外で書かない（lint）。
 
 ### 3.6 状態のバージョンと写し
 
