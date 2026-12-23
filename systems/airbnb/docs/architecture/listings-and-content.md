@@ -85,7 +85,9 @@ stateDiagram-v2
     snoozed --> listed: ホストの再開
     listed --> suspended: 措置（moderation_actions）
     snoozed --> suspended: 措置
-    suspended --> listed: 措置の解除（異議の認容）
+    suspended --> listed: 最後の措置の終わり（止まる前が listed）
+    suspended --> snoozed: 同じ（止まる前が snoozed）
+    suspended --> in_review: 同じ（止まる前が in_review）
     listed --> archived: ホストの取り下げ
     snoozed --> archived: ホストの取り下げ
     draft --> archived: ホストの削除
@@ -111,6 +113,9 @@ stateDiagram-v2
   5. 写真が 5 枚以上 `ready`。
   6. 料金の規則とカレンダーの設定がある（[pricing-and-fees.md](pricing-and-fees.md)）。
   7. T&S の公開の判定が `allow`（[trust-and-safety.md](trust-and-safety.md) の 5 節）。
+- **`suspended` からは、止まる前の状態に戻す。** 止まる時に、前の状態（`in_review`・`listed`・`snoozed`）を `resume_to` に書く。生きている措置が 1 件でもある間は（`applied_measures`。[trust-and-safety.md](trust-and-safety.md) の 5.5 節）、`suspended` のままにする。最後の 1 件が終わった時に `resume_to` へ戻す。ホストが休ませていたものは、休んだまま戻る。審査の途中で止まったものは、審査に戻る。
+
+> 2026-12-24 の注記：前は、措置が終わると必ず `listed` に戻した。ホストが休ませていたリスティングが、断りなく予約できるようになった。措置が 2 件あると、1 件が終わっただけで戻った（使い捨てのモデルで確かめた）。
 
 ### 4.3 改訂（`listing_revisions`）
 

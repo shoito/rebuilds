@@ -33,8 +33,8 @@ erDiagram
     users {
         uuid id PK
         text status
-        bytea email_hmac UK "partial: active restricted locked"
-        bytea phone_hmac UK "partial: active restricted locked"
+        bytea email_hmac UK "partial: not deleted"
+        bytea phone_hmac UK "partial: not deleted"
         bytea email_ct
         text kyc_level "copy of identity_verifications"
     }
@@ -130,12 +130,12 @@ erDiagram
 
 | 制約 | 実装 |
 | --- | --- |
-| 1 つの宛先に有効なアカウントは 1 つ | `users (email_hmac)`・`users (phone_hmac)` の部分一意（`status IN ('active','restricted','locked')`）。守る物（[delivery.md](../delivery.md) の 5.2 節） |
+| 1 つの宛先に有効なアカウントは 1 つ | `users (email_hmac)`・`users (phone_hmac)` の部分一意（`status <> 'deleted'`）。停止の間と、退会の猶予の間も押さえる。守る物（[delivery.md](../delivery.md) の 5.2 節） |
 | ホストのアカウントの `owner` は 1 人 | `host_members (host_account_id) WHERE role = 'owner' AND removed_at IS NULL` の部分一意 |
 | 同じ人は同じホストのアカウントに 1 回 | `host_members (host_account_id, user_id) WHERE removed_at IS NULL` の部分一意 |
 | 更新のトークンの再使用の検出 | `refresh_tokens.used_at` が入った行の 2 秒の外の再使用で、`sessions.revoked_at` を書く（系列の取り消し） |
 | 大事な操作の強い確認 | `step_ups` の直近 10 分の行を `requireStepUp(session, action)` が読む（DT-ACC-001） |
-| 送金の待ち | `payout_waits` を変更と同じトランザクションで書く。`payout-batcher` は `identity.payoutWaitUntil(host_account)` を読む。`host_accounts.status` が `locked` の間は、終わりのない待ちを返す（[ledger-and-payouts.md](ledger-and-payouts.md) の `payout_holds` と両方） |
+| 送金の待ち | `payout_waits` を変更と同じトランザクションで書く。`payout-batcher` は `identity.payoutWaitUntil(host_account)` を読む。`host_accounts.locked_at` がある間は、終わりのない待ちを返す（[ledger-and-payouts.md](ledger-and-payouts.md) の `payout_holds` と両方） |
 
 ## 3. 表
 
@@ -146,7 +146,8 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | 利用者の ID |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`restricted`・`locked`・`suspended`・`deleting`・`deleted` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`restricted`・`locked`・`suspended`・`deleting`・`deleted`。残っている理由から求める値で、`active` を直接書かない（[accounts.md](../accounts.md) の 10.2 節） |
+| `locked_at` | `timestamptz` | NULL | — | 錠がかかった時刻。解くと NULL |
 | `email_hmac` | `bytea` | NULL | — | 正規化したメールアドレスの HMAC（`identity` の鍵） |
 | `email_ct` | `bytea` | NULL | — | メールアドレスの暗号文（列の暗号。主体の鍵 `contact`） |
 | `email_verified_at` | `timestamptz` | NULL | — | |
@@ -162,16 +163,17 @@ erDiagram
 | `policy_consented_at` | `timestamptz` | NOT NULL | — | |
 | `kyc_level` | `text` | NOT NULL | `'none'` | `none`・`contact_verified`・`id_verified`（写し） |
 | `kyc_level_changed_at` | `timestamptz` | NULL | — | |
-| `deleting_until` | `timestamptz` | NULL | — | `deleting` の終わり（申請 + 30 日） |
+| `deleting_until` | `timestamptz` | NULL | — | `deleting` の終わり（申請 + 30 日）。取り消すと NULL |
+| `deleted_at` | `timestamptz` | NULL | — | 消去が全段終わった時刻 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(id)`。部分 UK `(email_hmac) WHERE status IN ('active','restricted','locked')`、`(phone_hmac)` も同じ。
-- 索引：`(status, deleting_until) WHERE status = 'deleting'` — `account-eraser` の拾い。
-- CHECK：`status IN (...)`。`kyc_level IN (...)`。`(status = 'deleting') = (deleting_until IS NOT NULL)`。`email_hmac IS NOT NULL OR phone_hmac IS NOT NULL OR status = 'deleted'`。
+- キー：PK `(id)`。部分 UK `(email_hmac) WHERE status <> 'deleted'`、`(phone_hmac)` も同じ。
+- 索引：`(deleting_until) WHERE deleting_until IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — `account-eraser` の拾い。錠がある間は拾わない。
+- CHECK：`status IN (...)`。`kyc_level IN (...)`。`status <> 'deleting' OR deleting_until IS NOT NULL`。`(status = 'deleted') = (deleted_at IS NOT NULL)`。`status NOT IN ('active','restricted') OR (deleting_until IS NULL AND deleted_at IS NULL AND locked_at IS NULL)`（`active` を直接書くと失敗する）。`email_hmac IS NOT NULL OR phone_hmac IS NOT NULL OR status = 'deleted'`。
 - RLS：本人（`id = app.actor_id`）。サービス：`identity`、`notifier`（`*_ct` の読み出し）、`trust-safety`（`status`・`kyc_level` の読み出し）。
 - 区分：O（`*_ct`・`*_hmac` は C）。
-- 保持：退会の後、平文の列と主体の鍵を消す。HMAC は 1 年（`suspended` は T&S の期間）。行は ID と `status = 'deleted'` で残す（予約・仕訳の参照のため）。
+- 保持：退会の後、平文の列と主体の鍵を消す。HMAC は 1 年（停止の措置が残ったまま退会した時は T&S の期間）。行は ID と `status = 'deleted'` で残す（予約・仕訳の参照のため）。
 - S1 の量：300 万行（初期見積もり。予約 6,000 件/日の 1 年のゲストと、ホスト）。1 行 400 バイトで 1.2 GB。
 
 ### 3.2 `guest_profiles`
@@ -382,6 +384,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `completed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(user_id)`。索引：`(erase_after) WHERE stage = 'waiting'`。
+- 消し始める前に `users` の行をロックし、`locked_at` がないことと、`deleting_until` が過ぎたことを見る。
 - RLS：サービス（`identity`、`account-eraser`）。区分：M。保持：完了から 10 年（退会の証跡。L8）。
 
 ### 3.13 `user_blocks`
@@ -409,13 +412,15 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `owner_user_id` | `uuid` | NOT NULL | — | 今の `owner`（`host_members` の写し。移し替えは MVP に持たない） |
 | `kind` | `text` | NOT NULL | `'individual'` | `individual`・`business` |
 | `currency` | `char(3)` | NOT NULL | `'JPY'` | 料金と送金の通貨（MVP は円だけ） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`locked`・`closed`。`owner` が「これは私ではない」を押すと、`users.status` と同じトランザクションで `locked` にする |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`locked`・`closed`。残っている理由から求める値（[accounts.md](../accounts.md) の 10.2 節） |
+| `locked_at` | `timestamptz` | NULL | — | `owner` が「これは私ではない」を押すと、`users.locked_at` と同じトランザクションで書く。解く時も一緒に NULL にする |
+| `closed_at` | `timestamptz` | NULL | — | 閉じた時刻（保持の起点） |
 | `business_verified_at` | `timestamptz` | NULL | — | 事業者の印（年 1 回の確かめ） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(owner_user_id)`（MVP の 1 人 1 つ。運用の判断で外す）。
-- CHECK：`kind IN (...)`、`status IN (...)`、`currency = 'JPY'`（MVP。国際送金の後に外す）。
+- CHECK：`kind IN (...)`、`status IN (...)`、`currency = 'JPY'`（MVP。国際送金の後に外す）、`status <> 'active' OR (locked_at IS NULL AND closed_at IS NULL)`。
 - RLS：ホストのアカウント（成員は読み出し、`owner` は書き込み）。サービス：`identity`、`payouts`、`trust-safety`。区分：O。
 - 保持：閉じてから 10 年（お金の記録の相手）。S1 の量：4 万行。
 

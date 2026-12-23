@@ -4,7 +4,7 @@
 
 - `review_pairs`・`reviews`・`review_responses`・ビュー `reviews_public` は content にあり、`reviews` のサービスが書く。集計（`listing_review_stats`・`host_review_stats`・`review_stat_applications`）は core にあり、`reviews` の事象の消費者が書く。
 - 公開は `reveal_pair(pair, cause)` の 1 つの関数だけが書く。提出の経路と期限の経路の両方がこれを呼ぶ。片方だけを公開する経路はない。
-- 削除は `removeReview(review_id, action_id)` だけ。`moderation_actions` に根拠を書いた後に行い、行は残す。
+- 削除は `removeReview(review_id, action_id)` だけ。`moderation_actions` に根拠を書いた後に行い、行は残す。戻すのは、生きている `review_remove` が 1 件もなくなった時だけ。
 
 ## 1. ER 図
 
@@ -118,7 +118,7 @@ erDiagram
 | `submitted_at` | `timestamptz` | NULL | — | |
 | `edit_count` | `smallint` | NOT NULL | `0` | |
 | `removed_at` | `timestamptz` | NULL | — | |
-| `removal_action_id` | `uuid` | NULL | — | `moderation_actions` |
+| `removal_action_id` | `uuid` | NULL | — | 今効いている措置（`moderation_actions`）。それが取り消された時に、ほかに生きているものがあれば付け替える |
 | `removal_basis_code` | `text` | NULL | — | 削除の基準のコード（[reviews.md](../reviews.md) の 7 節） |
 
 - キー：PK `(id)`。UK `(pair_id, author_role)`。FK `pair_id → review_pairs`、`removal_action_id → moderation_actions`。

@@ -26,16 +26,16 @@
 | [data-model/payments-and-fx.md](data-model/payments-and-fx.md) | 決済の試行、支払いの方法、Webhook の inbox、返金、チャージバック、矛盾の記録、相場の写し、為替の上乗せ | 8 |
 | [data-model/ledger-and-payouts.md](data-model/ledger-and-payouts.md) | 口座（22 の種類）、仕訳（31 の型）と行、残高、決着、為替の持ち高、送金とバッチと保留、営業日、明細、外部の明細、運用の返金、税の納付、送金の口座（vault）。米ドルの予約の仕訳の行の例 | 16 |
 | [data-model/claims.md](data-model/claims.md) | 損害の請求、事象、証拠 | 3 |
-| [data-model/regulatory-japan.md](data-model/regulatory-japan.md) | 届出住宅、書類、年度の数（CHECK）、泊の日、外部の泊、例外、自治体の規則、祝日、宿泊者名簿（vault） | 9 |
+| [data-model/regulatory-japan.md](data-model/regulatory-japan.md) | 届出住宅、止める理由、書類、年度の数（CHECK）、泊の日、外部の泊、例外、自治体の規則、祝日、宿泊者名簿（vault） | 10 |
 | [data-model/messaging-and-notifications.md](data-model/messaging-and-notifications.md) | スレッド、参加者、メッセージ、絞り込みの記録、訳文、雛形、予約の時刻に送る文、通報の証拠、通知と配信と設定 | 12 |
 | [data-model/reviews.md](data-model/reviews.md) | レビューの組、レビュー、返答、公開のビュー、集計と冪等の記録 | 6（とビュー 1） |
-| [data-model/trust-and-safety-and-kyc.md](data-model/trust-and-safety-and-kyc.md) | 規則とバンドルと承認、評価の記録、案件、措置、異議、安全の事故、代わりの宿、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果・同じ人の鍵・旅券の読み取りの結果（vault） | 18 |
+| [data-model/trust-and-safety-and-kyc.md](data-model/trust-and-safety-and-kyc.md) | 規則とバンドルと承認、評価の記録、案件、措置、core に当てた措置、異議、安全の事故、代わりの宿、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果・同じ人の鍵・旅券の読み取りの結果（vault） | 19 |
 | [data-model/pms-api-and-webhooks.md](data-model/pms-api-and-webhooks.md) | 開発者、PMS のアプリ、同意、トークン、`client_sequence`、冪等キー、一括のジョブ、API のバージョン、Webhook の購読・事象・配信・番号 | 13 |
 | [data-model/security-audit-and-lifecycle.md](data-model/security-audit-and-lifecycle.md) | 主体の鍵、vault の読み出しの記録、監査の事象と鎖、保全の印、運用者の JIT の権限と見せた記録、照会と書き出し、保持と消し方の一覧 | 9（クラスタごとの写しを数えて 19） |
 | [data-model/ops.md](data-model/ops.md) | outbox、スキーマの移行、デプロイ、アプリのバージョン、`legal.*` の変更、設定の表のバージョン、DR、キャパシティ、繁忙期、熱い日付、照合の実行と外れ、egress の拒否、見張りの利用者 | 14（同 22） |
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：Valkey の鍵、`avail:`・`prc:` の二進の形、S3、OpenSearch の対応表と `stay_ranges`、SNS・SQS と封筒、iCal の形、通知の中身、Webhook の本文、AppConfig と `legal.*` の全部、データレイク | — |
 
-合計：Aurora の 188 表（名前の違う表は 170。`outbox`・`schema_migrations`・`audit_events`・`audit_chain_heads`・`legal_holds` は 4 つのクラスタに、`subject_keys` は vault と core に、`recon_runs`・`reconciliation_findings` は core と ledger にある）。core 111、ledger 22、content 39、vault 16。ER 図は 21 個（領域ごとに 19 個、4 節の全体図 1 個、5 節の滞在の道筋 1 個）。
+合計：Aurora の 190 表（名前の違う表は 172。`outbox`・`schema_migrations`・`audit_events`・`audit_chain_heads`・`legal_holds` は 4 つのクラスタに、`subject_keys` は vault と core に、`recon_runs`・`reconciliation_findings` は core と ledger にある）。core 113、ledger 22、content 39、vault 16。ER 図は 21 個（領域ごとに 19 個、4 節の全体図 1 個、5 節の滞在の道筋 1 個）。
 
 ## 2. 置き場所
 
@@ -58,7 +58,7 @@
 
 DB の中のスキーマは `public` の 1 つ。表は持ち主のパッケージだけが書く（lint。[ADR-0001](../decisions/0001-platform-and-stack.md)）。見える範囲の記号は 3.3 節（**本** 本人、**ホ** ホストのアカウント、**2** 予約の 2 者、**公** 公開・公開の設定、**サ** サービス、**安** 安全・T&S の役割）、区分は 3.8 節。
 
-**core（111）**
+**core（113）**
 
 | 領域 | 表 | 見える範囲 | 区分 | ファイル |
 | --- | --- | --- | --- | --- |
@@ -87,10 +87,12 @@ DB の中のスキーマは `public` の 1 つ。表は持ち主のパッケー�
 | 同 | `fx_rate_snapshots`、`fx_markup_versions` | 公 | F | 同 |
 | 損害の請求 | `damage_claims`、`damage_claim_events`、`damage_claim_evidence` | 2 | P | [claims.md](data-model/claims.md) |
 | 日本の法令 | `regulated_properties`、`regulatory_documents`、`regulated_years`、`regulated_nights`、`regulated_external_nights`、`regulatory_exceptions` | ホ（数の書き込みはサ） | O・U | [regulatory-japan.md](data-model/regulatory-japan.md) |
+| 同 | `property_suspensions` | サ（ホストは理由の種類を関数で） | O | 同 |
 | 同 | `municipal_rule_sets`、`jp_holidays` | 公 | U | 同 |
 | レビューの集計 | `listing_review_stats`、`host_review_stats` | 公 | U | [reviews.md](data-model/reviews.md) |
 | 同 | `review_stat_applications` | サ | M | 同 |
 | 本人確認の表 | `kyc_gate_versions`、`kyc_gates` | 公 | U | [trust-and-safety-and-kyc.md](data-model/trust-and-safety-and-kyc.md) |
+| T&S の措置 | `applied_measures` | サ | O | 同 |
 | PMS | `partner_developers`、`pms_apps`、`pms_grants`、`pms_grant_listings`、`bulk_jobs` | ホ・開発者 | O・S | [pms-api-and-webhooks.md](data-model/pms-api-and-webhooks.md) |
 | 同 | `pms_tokens`、`pms_write_sequences`、`pms_idempotency_keys` | サ | S・M | 同 |
 | 同 | `partner_api_versions` | 公 | U | 同 |
@@ -386,7 +388,7 @@ erDiagram
     users {
         uuid id PK
         text status
-        bytea email_hmac UK "partial live"
+        bytea email_hmac UK "partial: not deleted"
     }
     host_accounts {
         uuid id PK
@@ -683,7 +685,7 @@ erDiagram
 | **本人・ホスト・2 者のデータはその相手だけ** | 全表の FORCE RLS と `SET LOCAL`、CI の RLS の一覧の検査、RLS の性質ベーステスト | ADR-0007 |
 | **措置は記録してから効く、ML は決定でない** | `moderation_actions` を書いた後に持ち主の関数を呼ぶ。`listing_events`・`reservation_events` の T&S の事象は `moderation_action_id` を持つ（CHECK）。`automated` の措置の CHECK | [ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md)、[ADR-0057](../decisions/0057-ts-decision-points-and-outcomes.md) |
 | **予約の前にゲストの名前と顔を見せない** | `guest_profiles` は本人の RLS、ホストへは `guestProfileFor` の関数（`legal.prebooking_guest_identity_display`） | [ADR-0061](../decisions/0061-non-discrimination-enforcement.md)、[ADR-0071](../decisions/0071-sign-in-sessions-devices-and-profiles.md) |
-| **1 つの宛先に有効なアカウントは 1 つ** | `users (email_hmac)`・`(phone_hmac)` の部分一意。守る物 | ADR-0071 |
+| **1 つの宛先に有効なアカウントは 1 つ** | `users (email_hmac)`・`(phone_hmac)` の部分一意（`status <> 'deleted'`）。守る物 | ADR-0071 |
 | **監査は欠けず、書き換えられない** | 操作と同じトランザクションの `audit_events`・`vault_access_log`（INSERT だけ）、`audit_chain_heads` の鎖、Object Lock、日次の照合 | [ADR-0074](../decisions/0074-operator-access-reveal-and-audit-chain.md) |
 | **`legal.*` は承認した PR でだけ変わり、使った値が残る** | `config/legal/<env>.json`、CODEOWNERS（法務と財務）、`approval_ref`、`legal_config_changes`、予約・見積もり・仕訳・`regulated_nights` の `legal_config_version` | ADR-0082 |
 | **設定の表は変えずに足す** | 設定の表の `UPDATE`・`DELETE` を権限で禁止、`config_versions`、`effective_from` は 24 時間より後 | ADR-0082 |
@@ -717,7 +719,7 @@ erDiagram
 | D-20 | ADR-0007 の表の例の名前を読み替えた（`payment_method_refs` → `payment_methods`、`check_in_instructions` → `arrival_instructions`）。`guest_registry_entries` は ADR-0067 のホストのアカウントの名簿の権限にした。`saved_searches` を D-17 で足した | ADR-0007 は最初の設計で、後の領域の文書と ADR-0067 が名前と見える範囲を決めた。ADR-0007 に日付付きの注記を足した |
 | D-21 | 子の表は親の UUIDv7 の範囲で分ける（`reservation_events`、`messages`、`journal_lines`）。`messages` は `message_threads.retain_until` で区切りを落とす | 冪等の一意が分割の鍵を含み全期間に効く。チェックアウトから 3 年の保持を区切りで当てる |
 | D-22 | `refresh_tokens` は発行の日で分け、30 日で落とす | 1 日 300 万行。古いトークンの再使用は「知らないトークン」として拒む |
-| D-23 | `regulated_properties.verification_status` の値は ADR-0064 の `pending_review`・`verified`・`rejected`・`suspended` | ADR-0006 の SQL の注釈（`pending`）より後の決定 |
+| D-23 | `regulated_properties.verification_status` の値は ADR-0064 の `pending_review`・`verified`・`rejected`・`suspended`。2026-12-24 から、確かめの結果（`review_status`）と、止める理由（`property_suspensions`）から求める | ADR-0006 の SQL の注釈（`pending`）より後の決定 |
 | D-24 | クラスタをまたぐ参照に外部キーを張らず、論理の参照と照合で守る（3.4 節） | 別の DB で、S3 で分け先も変わる |
 | D-25 | outbox の共通の形（`aggregate_*`、`schema_version`、`group_key`、`sentinel`、`trace_parent`、日の区切り）と、SNS の話題をクラスタごとに 1 つにし属性で絞る形 | 事象の封筒の形がなかった |
 | D-26 | 提供者の能力の表（`provider_capabilities`）は AppConfig の `payments.provider_capabilities.<provider>` に置く | 「設定」とだけ書かれ、置き場所がなかった。選定の後に値を入れる |

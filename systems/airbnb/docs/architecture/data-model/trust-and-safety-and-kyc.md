@@ -1,9 +1,9 @@
 # Data model: T&S と本人確認
 
-規則とバンドルと承認、規則の評価の記録、審査の案件、措置、異議、安全の事故、代わりの宿の手配、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果（vault）、同じ人の鍵（vault）、旅券の読み取りの結果（vault）。振る舞いは [trust-and-safety.md](../trust-and-safety.md)・[identity-verification.md](../identity-verification.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)・[ADR-0057](../../decisions/0057-ts-decision-points-and-outcomes.md)〜[ADR-0063](../../decisions/0063-passport-capture-for-guest-registry.md)。規約は [data-model.md](../data-model.md) の 3 節。
+規則とバンドルと承認、規則の評価の記録、審査の案件、措置、core に当てた措置、異議、安全の事故、代わりの宿の手配、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果（vault）、同じ人の鍵（vault）、旅券の読み取りの結果（vault）。振る舞いは [trust-and-safety.md](../trust-and-safety.md)・[identity-verification.md](../identity-verification.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)・[ADR-0057](../../decisions/0057-ts-decision-points-and-outcomes.md)〜[ADR-0063](../../decisions/0063-passport-capture-for-guest-registry.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
-- T&S の表と `kyc_sessions`・`kyc_inbox` は content、`kyc_gate_versions`・`kyc_gates` は core、`identity_verifications`・`person_keys`・`passport_capture_results` は vault にある。
-- T&S の表は `trust-safety`、本人確認の表は `identity` だけが書く。
+- T&S の表と `kyc_sessions`・`kyc_inbox` は content、`applied_measures` と `kyc_gate_versions`・`kyc_gates` は core、`identity_verifications`・`person_keys`・`passport_capture_results` は vault にある。
+- T&S の表は `trust-safety`、本人確認の表は `identity` だけが書く。`applied_measures` だけは、措置を当てる `listings` と `identity` が書く。
 - 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions` を書いた後に、対象の持ち主のサービスの関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ（記録してから効く）。
 - 信号と評価の記録は ID・点・数・区分・コードだけで、本文・住所・氏名・画像を持たない。ML の点は決定ではない。
 - 本人確認の書類と顔の画像は提供者に置き、本システムは持たない。旅券の番号と画像は名簿（[regulatory-japan.md](regulatory-japan.md)）に置き、`identity` の表に残さない。
@@ -19,6 +19,7 @@ erDiagram
     ts_cases ||--o{ moderation_actions : "decided into"
     moderation_actions ||--o| appeals : "appealed (once)"
     moderation_actions ||--o| moderation_actions : "reverted by (nullable)"
+    moderation_actions ||--o| applied_measures : "applied in core"
     safety_incidents ||--o{ rebooking_records : "rebooked"
     safety_incidents ||--o{ moderation_actions : "protective actions (nullable)"
     ts_blocklist_entries }o--o{ rule_evaluations : "exact match facts"
@@ -66,6 +67,12 @@ erDiagram
         text kind
         jsonb basis
         uuid case_id FK
+    }
+    applied_measures {
+        uuid action_id PK
+        text subject_type
+        uuid subject_id
+        timestamptz ended_at
     }
     appeals {
         uuid id PK
@@ -354,6 +361,24 @@ erDiagram
 
 - キー：PK `(id)`。部分 UK `(list_kind, value_hash) WHERE removed_at IS NULL`。CHECK：`added_by <> approved_by`。
 - RLS：サービス（`trust-safety`、写しを読む `booking`・`listings`）。区分：A。保持：外してから 7 年。
+
+### 2.12 `applied_measures`（core）
+
+core に当てた措置。1 件 1 行。リスティングとアカウントの状態は、生きている行から求める。定義元：[trust-and-safety.md](../trust-and-safety.md) の 5.5 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `action_id` | `uuid` | NOT NULL | — | content の `moderation_actions`（元の措置。論理の参照） |
+| `subject_type`・`subject_id` | `text`・`uuid` | NOT NULL | — | `listing`・`user`・`host_account` |
+| `kind` | `text` | NOT NULL | — | `listing_suspend`・`account_restrict`・`account_suspend` |
+| `applied_at` | `timestamptz` | NULL | — | 当てた時刻。取り消しが先に届いた行は NULL |
+| `ended_by_action_id` | `uuid` | NULL | — | 取り消した措置（`kind = 'revert'`） |
+| `ended_at` | `timestamptz` | NULL | — | |
+
+- キー：PK `(action_id)`。索引：`(subject_type, subject_id) WHERE applied_at IS NOT NULL AND ended_at IS NULL` — 生きている措置（状態を求める時）。
+- CHECK：`subject_type IN (...)`、`kind IN (...)`、`(ended_at IS NULL) = (ended_by_action_id IS NULL)`、`applied_at IS NOT NULL OR ended_at IS NOT NULL`。
+- 書く時は、対象の行を `FOR UPDATE` でロックし、この表と対象の状態を同じトランザクションで書く。`ended_at` のある行に、後から措置が届いても、生き返らせない。
+- RLS：サービス（`listings`、`identity`）。区分：O。保持：7 年（`moderation_actions` と同じ）。S1 の量：1 日数百行（見込み）。
 
 ## 3. 表（本人確認）
 

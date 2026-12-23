@@ -91,7 +91,7 @@ flowchart TD
     O -->|合う| V["verified"]
     O -->|合わない| X["rejected（理由のコード）"]
     V --> S["suspended（行政の要請・取り消し・期限）"]
-    S --> V
+    S -->|止める理由がなくなる| V
 ```
 
 | 確かめ | 中身 |
@@ -104,6 +104,7 @@ flowchart TD
 | 行政のデータとの照合 | 自治体・観光庁のデータとの照合ができるかは **法務の確認待ち（L1）**。できるなら、照合の結果を `verification_source = 'government_data'` で持つ |
 
 - 確かめの判断は運用（T&S の審査の待ち行列）が行う。エージェントは判断しない。
+- **止める理由は、1 件ずつ別の行で持つ（`property_suspensions`）。** 行政の要請、届出や許可の取り消し、期限、廃止の届出は、別々に付き、別々に終わる。終わらせる操作は、自分の行だけを終わらせる。状態（`verification_status`）は、残っている行があれば `suspended`、なければ確かめの結果（`review_status`）にする。番号を直して確かめ直しても、止める理由は消えない。
 - `verified` の行の番号・型・住所を変えるには、新しい確かめを要する（`pending_review` に戻る。戻っている間、結んだリスティングは公開のままにし、新しい予約は受ける。72 時間で確かめが終わらなければ運用へ）。
 
 ### 4.3 表示
@@ -120,6 +121,8 @@ flowchart TD
 | `annual_cap` の値の変更（規則の集まりの変更） | — | 新しい値で判定 | 取り消さない。超える年度を `regulatory_exceptions` に記録 |
 
 - `verified` になる・外れる変化は、同じトランザクションで、結び付いた全リスティングの `search_version` を 1 上げ、`listing.state_changed` を出す（ロックの順は、届出住宅 → リスティング）。検索は番号で新旧を決めるので、上げないと、失効の前に読んだ文書で検索に戻る（[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。
+
+> 2026-12-24 の注記：止める理由を別の行にした。前は、状態と理由が 1 つずつだった。行政の要請で止めた物件の期限が切れ、ホストが期限を直すと、要請が残っているのに公開へ戻った（使い捨てのモデルで確かめた）。
 
 ## 5. 180 日の数え
 
@@ -327,7 +330,7 @@ sequenceDiagram
 
 | 要請 | 手順の枠 |
 | --- | --- |
-| 違法な物件・番号の不正な物件の削除の要請 | 運用が要請の書類を記録し、届出住宅を `suspended`、リスティングを非公開にする。既存の予約は 4.4 節。期限と報告は L1 |
+| 違法な物件・番号の不正な物件の削除の要請 | 運用が要請の書類を記録し、`property_suspensions` に行を足す。届出住宅は `suspended`、リスティングは非公開になる。既存の予約は 4.4 節。期限と報告は L1 |
 | 物件の情報の照会 | 法務と Ops が照会の書類を確かめ、届出住宅・予約の泊の数を出す。名簿は 8.3 節の手順 |
 | 警察からの名簿の照会 | 同上（L3） |
 | 掲載している届出物件の報告（仲介業者として、6 か月ごと。3 節） | 届出住宅の一覧（届出番号、所在地の自治体、掲載の状態）の書き出しを作る。報告の形と本システムへの当てはめは L1 |
@@ -371,7 +374,8 @@ sequenceDiagram
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `regulated_properties`（core、ホストのアカウントの RLS） | [ADR-0006](../decisions/0006-regulatory-night-cap-enforcement.md) の列 ＋ `registration_number_norm`、`verification_source`、`review_flags`、`suspended_reason` | `id`、`(regime, registration_number_norm)`、`(host_account_id)` | 4 |
+| `regulated_properties`（core、ホストのアカウントの RLS） | [ADR-0006](../decisions/0006-regulatory-night-cap-enforcement.md) の列 ＋ `registration_number_norm`、`verification_source`、`review_flags`、`review_status` | `id`、`(regime, registration_number_norm)`、`(host_account_id)` | 4 |
+| `property_suspensions`（core） | 止める理由。1 件 1 行。理由のコード、根拠、止めた人と時刻、終えた人と時刻 | `id`、`(property_id) WHERE lifted_at IS NULL` | 4.2、4.4、10 |
 | `regulatory_documents`（core、同） | 書類の S3 の鍵、種類 | `id`、`(property_id)` | 4.2 |
 | `regulated_years`（core） | ＋ `external_overflow`、`cap_source` | `(property_id, fiscal_year)` | 5.2 |
 | `regulated_nights`（core） | ＋ `claim_count` | `(property_id, night_date)` | 5.2 |
@@ -393,6 +397,7 @@ sequenceDiagram
 - **PROP-REG-005（参照との一致）**：`cap-ref`（日の集合を素直に数える）と一致する。
 - **PROP-REG-006（数え直し）**：`legal.minpaku_count_external_nights` を任意に変えて数え直した結果は、最初からその値で数えた結果と一致する。
 - **PROP-REG-007（名簿の秘匿）**：任意の主体で、名簿の行と画像は 8.3 節の主体の外から読めない（同 H）。
+- **PROP-REG-008（止める理由）**：行政の要請・期限・廃止の届出が任意の順で付いて終わり、間に番号の確かめ直しが挟まる。止める理由が 1 件でも残る間、その届出住宅のリスティングは公開されず、新しい予約も入らない。
 - **表駆動**：4.2 節の番号の形（全角、空白、「第」「号」）、7.3 節の例、規則の判定（曜日、祝日、期間、区域、施行の日）。
 - **時刻の試験**：年度の境（3 月 31 日のチェックイン、4 月 1 日）、閏日、施行の日をまたぐ滞在。
 - **負荷**：部屋 5 の届出住宅の上限の残り 3 日に 20 件の同時の予約で、上限の超え 0、成功 3 日分（同 J）。
@@ -401,7 +406,7 @@ sequenceDiagram
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E18 | `regulated-properties` | 4.1・4.2・4.4 節（ADR-0064）。法務：L1・L2 |
+| E18 | `regulated-properties` | 4.1・4.2・4.4 節（ADR-0064。PROP-REG-008）。法務：L1・L2 |
 | E18 | `registration-display` | 4.3 節。法務：L1・L2 |
 | E18 | `night-cap-counting` | 5 節（ADR-0065。PROP-REG-001〜005、`cap-ref`）。数え方の値は法務：L1 |
 | E18 | `external-nights-counting` | 6 節（ADR-0065。PROP-REG-006）。法務：L1 |

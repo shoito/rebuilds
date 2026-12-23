@@ -164,8 +164,12 @@ flowchart TD
 | `account_suspend` | アカウント | 人の審査の後 | 異議 |
 
 - 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions`（対象、種類、根拠：規則のバージョン・点・審査の判定・基準のコード、審査員、期限）を書いた後に、対象の持ち主のサービスの関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ。`account_suspend` とその取り消しでホストのアカウントの状態を変えるトランザクションは、そのホストの全リスティングの `search_version` も上げる（[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。
+- **措置は、対象ごとではなく、1 件ずつ別の行で持つ。** 措置の記録は content、リスティングとアカウントの状態は core にあり、1 つのトランザクションで書けない。`listings` と `identity` は、core の `applied_measures` に措置の ID ごとの行を持ち、付いた時刻と終わった時刻を書く。取り消しが先に届いたら、その行に終わりだけを書く。後から届いた措置は効かない。
+- **取り消し（`revert`）は、自分が取り消す措置の行だけを終わらせる。** 状態は、残っている行から求める。リスティングは [listings-and-content.md](listings-and-content.md) の 4.2 節、アカウントは [accounts.md](accounts.md) の 10.2 節、レビューは [reviews.md](reviews.md) の 7 節。
 - 本人に措置と理由の種類を知らせ（[messaging.md](messaging.md) の 9.1 節の `ts.action_notice`）、異議の操作を出す。
-- 異議は、元の判定と別の審査員が 72 時間以内に判定する。認容なら措置を取り消す措置（`revert`）を書いて戻す。
+- 異議は、元の判定と別の審査員が 72 時間以内に判定する。認容なら措置を取り消す措置（`revert`）を書く。ほかに生きている措置がなければ、対象が戻る。
+
+> 2026-12-24 の注記：前は、措置を対象の状態だけで表していた。同じリスティングに措置が 2 件付くと、1 件の異議が通った時に、もう 1 件が効いているのに公開へ戻った（使い捨てのモデルで確かめた）。
 
 ### 5.6 同期の検査の辞書と一覧
 
@@ -372,6 +376,7 @@ stateDiagram-v2
 | Aurora content `rule_evaluations`（`id`、`decision_point`、`subject`、`rules_version`、`matched`、`outcome`、`facts_snapshot`（ID・点・数だけ）、`at`） | 評価の記録 | 5 |
 | Aurora content `ts_cases`（`id`、`queue`、`subject_type`、`subject_id`、`priority`、`due_at`、`assignee`、`state`、`evidence_refs`） | 案件 | 5.4 |
 | Aurora content `moderation_actions`（`id`、`subject`、`kind`、`basis`（規則のバージョン、点、判定、基準のコード）、`reviewer`、`applied_at`、`reverted_by`） | 措置 | 5.5 |
+| Aurora core `applied_measures`（`action_id`、対象、種類、`applied_at`、`ended_at`） | core に当てた措置。1 件 1 行 | 5.5 |
 | Aurora content `appeals`（`action_id` 一意、`body`、`reviewer`、`decision`、`decided_at`） | 異議 | 5.5 |
 | Aurora content `safety_incidents`（`id`、`severity`、`state`、`reservation_id`、`reporter`、`channel`、`acknowledged_at`、`mitigation_started_at`、`resolved_at`、`notes`）、`rebooking_records`。安全の担当の役割だけの RLS | 安全の事故 | 10 |
 | Aurora content `policy_acknowledgements`（`user_id`、`policy`、`policy_version`、`at`） | 方針への同意 | 11 |
@@ -392,6 +397,7 @@ stateDiagram-v2
 | PROP-TS-006 | `hold` の予約は即時予約で確定しない（`requested` を経る）。T&S の断りは `moderation_actions` の後にだけ起きる |
 | PROP-TS-007 | 確定の前の予約の画面・API・通知・審査の画面（差別と安全の案件の外）に、ゲストの顔の写真が出ない（[quality.md](../quality.md) の 2.2.1 節 H） |
 | PROP-TS-008 | 安全の事故の S1 の案件は、期限の超過で必ず上げられる（仮想の時計） |
+| PROP-TS-009 | 2 件以上の措置とその取り消しを、任意の順で当てる（取り消しが先に届く場合を含む）。生きている措置が 1 件でもある間、リスティングは `suspended`、アカウントは停止のまま。1 件もなくなったら、リスティングは止まる前の状態に戻る |
 | 表駆動 | 5.2 節の結果の意味、5.3 節の規則のバンドル（当たる例と当たらない例）、11 節の断りの率の見張りの条件 |
 | 試験のベクトル | 7.1 節の例（1.00 と 0.05） |
 | 評価の集まり | 3 節の基準、公平さの比（[quality.md](../quality.md) の 2.2.1 節 I） |

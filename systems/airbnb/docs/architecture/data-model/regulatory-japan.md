@@ -13,6 +13,7 @@ erDiagram
     host_accounts ||--o{ regulated_properties : "registers"
     regulated_properties ||--o{ listings : "rooms share one cap"
     regulated_properties ||--o{ regulatory_documents : "proof"
+    regulated_properties ||--o{ property_suspensions : "stopped by (one row per reason)"
     regulated_properties ||--o{ regulated_years : "per fiscal year"
     regulated_properties ||--o{ regulated_nights : "per counted day"
     regulated_years ||--o{ regulated_nights : "groups by fiscal_year"
@@ -70,6 +71,12 @@ erDiagram
         uuid property_id FK
         text kind
     }
+    property_suspensions {
+        uuid id PK
+        uuid property_id FK
+        text reason_code
+        timestamptz lifted_at
+    }
     municipal_rule_sets {
         uuid id PK
         int version PK
@@ -102,6 +109,7 @@ erDiagram
 | 過ぎた日は戻さない | `uncountNights` は `night_date` の正午（物件の現地の時刻）が今より後の日だけを減らす |
 | 外部の泊で CHECK を破らない | `external_used` を上限まで増やし、残りを `external_overflow`（CHECK の外）に数えて `regulatory_exceptions` に記録する |
 | `verified` でない届出住宅で予約しない | `countNights` の最初の確かめ（409 `registration_not_verified`）。`listingVisible()` の行 8 |
+| 止める理由が 1 件でも残れば止めたまま | `property_suspensions` の行を足す・終わらせるトランザクションが、届出住宅の行をロックし、`verification_status` を求め直す |
 | 名簿は vault だけ | 名簿の項目と旅券の番号の列を core に作らない。旅券の画像は S3 の `registry`（主体の鍵で封筒の暗号化） |
 
 ## 3. 表
@@ -121,11 +129,12 @@ erDiagram
 | `prefecture_code` | `char(2)` | NOT NULL | — | |
 | `rule_set_id` | `uuid` | NULL | — | 合う自治体の規則の集まり（`municipal_rule_sets.id`。泊の日ごとに効くバージョンで判定） |
 | `annual_cap` | `smallint` | NULL | — | `minpaku` は 180 か規則の値。他は NULL |
-| `verification_status` | `text` | NOT NULL | `'pending_review'` | `pending_review`・`verified`・`rejected`・`suspended`（[ADR-0064](../../decisions/0064-registration-types-and-number-verification.md)。D-23） |
+| `review_status` | `text` | NOT NULL | `'pending_review'` | 確かめの結果。`pending_review`・`verified`・`rejected` |
+| `verification_status` | `text` | NOT NULL | `'pending_review'` | `pending_review`・`verified`・`rejected`・`suspended`。覚えておく値ではなく、`property_suspensions` に終わっていない行があれば `suspended`、なければ `review_status` と同じにする（[ADR-0064](../../decisions/0064-registration-types-and-number-verification.md)。D-23） |
 | `verification_source` | `text` | NULL | — | `documents`・`government_data`（L1） |
 | `review_flags` | `text[]` | NOT NULL | `'{}'` | `form_mismatch`・`prefecture_mismatch`・`duplicate_number` |
 | `facility_address_hmac` | `bytea` | NULL | — | 届出の住所の HMAC（リスティングの正確な住所との照合。`exact_locations.address_hmac` と同じ鍵） |
-| `suspended_reason`・`rejected_reason` | `text` | NULL | — | 理由のコード |
+| `rejected_reason` | `text` | NULL | — | 理由のコード（止める理由は `property_suspensions`） |
 | `verified_at` | `timestamptz` | NULL | — | |
 | `verified_by` | `uuid` | NULL | — | 運用者 |
 | `version` | `bigint` | NOT NULL | `1` | |
@@ -134,7 +143,7 @@ erDiagram
 
 - キー：PK `(id)`。FK `host_account_id → host_accounts`。同じ番号の重複は一意にしない（共同の事業者がありうる。人が確かめる）。
 - 索引：`(regime, registration_number_norm)` — 重複の確かめと行政の要請。`(host_account_id)`。`(municipality_code)` — 規則の変更の影響の一覧。`(verification_status) WHERE verification_status = 'pending_review'` — 運用の待ち行列。
-- CHECK：`regime IN ('minpaku','ryokan','tokku')`、`verification_status IN (...)`、`(regime = 'minpaku') = (annual_cap IS NOT NULL)`、`annual_cap IS NULL OR annual_cap BETWEEN 0 AND 180`、`verification_status <> 'verified' OR verified_at IS NOT NULL`。
+- CHECK：`regime IN ('minpaku','ryokan','tokku')`、`verification_status IN (...)`、`(regime = 'minpaku') = (annual_cap IS NOT NULL)`、`annual_cap IS NULL OR annual_cap BETWEEN 0 AND 180`、`verification_status <> 'verified' OR (verified_at IS NOT NULL AND review_status = 'verified')`。
 - RLS：ホストのアカウント（登録と番号の変更は `owner`）。番号と型は公開（リスティングの画面）。サービス：`compliance-jp`、`booking`（ロックと読み出し）、`trust-safety`。区分：U（番号）・O。
 - 保持：廃止から 5 年（定期報告と照会）。S1 の量：2 万行（届出住宅の想定。初期見積もり）。
 
@@ -301,3 +310,23 @@ erDiagram
 - RLS：ホストのアカウントの `owner`・`full`・`registry_access` のある成員（[ADR-0067](../../decisions/0067-guest-registry-in-vault.md)。[ADR-0007](../../decisions/0007-tenancy-host-accounts-and-rls.md) の表の「本人」をこれに読み替える。D-20）。入力するゲストは、チェックインまで自分の予約の行を関数で読み書きできる。運用者は法令の照会の手順（JIT、2 人の承認）だけ。どの読み出しも `vault_access_log` に書く。サービス：`compliance-jp`（`kms-vault-registry`）。区分：V。
 - 保持：作成から `legal.guest_registry_retention_days`（既定 1,095 日。下限）。自動の破棄は `legal.registry_auto_delete_enabled` の後。消し方は年度の主体の鍵の破棄（行と画像をまとめて読めなくする）。
 - S1 の量：届出住宅の予約 1 日 2,000 件 × 2.5 人で 1 日 5,000 行、3 年で 550 万行。
+
+### 3.10 `property_suspensions`
+
+届出住宅を止める理由。1 件 1 行。定義元：[regulatory-compliance-japan.md](../regulatory-compliance-japan.md) の 4.2・4.4・10 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `property_id` | `uuid` | NOT NULL | — | |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `reason_code` | `text` | NOT NULL | — | `authority_request`（行政の要請）・`registration_revoked`（取り消し）・`expired`（期限）・`discontinued`（廃止の届出） |
+| `basis_ref` | `text` | NOT NULL | — | 根拠の記録（要請の書類の番号、期限の日付） |
+| `suspended_by` | `text` | NOT NULL | — | 運用者の ID か、仕組みの名前 |
+| `suspended_at` | `timestamptz` | NOT NULL | `now()` | |
+| `lifted_by` | `text` | NULL | — | |
+| `lifted_at` | `timestamptz` | NULL | — | |
+
+- キー：PK `(id)`。FK `property_id → regulated_properties`。索引：`(property_id) WHERE lifted_at IS NULL` — 状態を求める時。
+- CHECK：`reason_code IN (...)`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。終わらせる操作は、行の `id` を指定する。
+- RLS：ホストのアカウントは、理由の種類と時刻だけを関数で読む。サービス：`compliance-jp`、`ops-api`。区分：O。保持：届出住宅と同じ。S1 の量：年に数百行（見込み）。

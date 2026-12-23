@@ -221,13 +221,13 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [deposits-and-claims.md](architecture/deposits-and-claims.md) | PROP-CLM-001〜003 | DT-CLM-001（19 行） |
 | [messaging.md](architecture/messaging.md) | PROP-MSG-001〜008 | — |
 | [reviews.md](architecture/reviews.md) | PROP-REV-001〜008 | — |
-| [trust-and-safety.md](architecture/trust-and-safety.md) | PROP-TS-001〜008 | — |
+| [trust-and-safety.md](architecture/trust-and-safety.md) | PROP-TS-001〜009 | — |
 | [identity-verification.md](architecture/identity-verification.md) | PROP-KYC-001〜005 | — |
-| [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) | PROP-REG-001〜007 | — |
+| [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) | PROP-REG-001〜008 | — |
 | [listings-and-content.md](architecture/listings-and-content.md) | PROP-LST-001〜007 | DT-LST-VIS-001（12 行。行 3a を含む） |
 | [location-and-geo.md](architecture/location-and-geo.md) | PROP-GEO-001〜006 | — |
 | [host-tools-and-api.md](architecture/host-tools-and-api.md) | PROP-HST-001〜004 | DT-HST-001（15 行） |
-| [accounts.md](architecture/accounts.md) | PROP-ACC-001〜007 | DT-ACC-001（11 行） |
+| [accounts.md](architecture/accounts.md) | PROP-ACC-001〜008 | DT-ACC-001（11 行） |
 | [security.md](architecture/security.md) | PROP-SEC-001〜004 | — |
 | [infrastructure.md](architecture/infrastructure.md) | PROP-INF-001 | — |
 | [observability.md](architecture/observability.md) | PROP-OBS-001〜002 | — |

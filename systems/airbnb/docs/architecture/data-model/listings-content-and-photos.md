@@ -3,7 +3,7 @@
 リスティング、改訂、状態の履歴、言語ごとの原文、機械翻訳、写真。振る舞いは [listings-and-content.md](../listings-and-content.md)、方針は [ADR-0010](../../decisions/0010-listing-states-and-revisions.md)・[ADR-0011](../../decisions/0011-photo-pipeline-and-hashes.md)・[ADR-0012](../../decisions/0012-multilingual-content-and-machine-translation.md)。位置から求めた列（`approx_point` など）の意味は [location-and-places.md](location-and-places.md)、順位の材料の列は [search-and-snapshots.md](search-and-snapshots.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - どの表も core にあり、`listings` のサービスだけが書く。ただし `listings.calendar_version` は `availability`、`listings.rank_*` は `search-indexer` の日次のジョブ、`listings.search_version` は変化を起こしたサービスが同じトランザクションで上げる。
-- 状態の遷移は `transitionListing(listing_id, event, actor, expected_version)` だけが書く。`suspended` への遷移と解除は T&S の措置の関数だけが起こす（[ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)）。
+- 状態の遷移は `transitionListing(listing_id, event, actor, expected_version)` だけが書く。`suspended` への遷移と解除は T&S の措置の関数だけが起こし、最後の措置が終わった時に `resume_to` へ戻す（[ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)）。
 - 公開の読み出しは `listingVisible()`（DT-LST-VIS-001）を通した関数とビュー `listings_public` だけ。`listings` を直接 `SELECT *` で公開しない。
 
 ## 1. ER 図
@@ -100,6 +100,7 @@ erDiagram
 | `regulated_property_id` | `uuid` | NULL | — | 日本の物件の届出住宅（領域の文書の `jp_registration_ref`。D-8）。日本の物件は公開に要る |
 | `country` | `char(2)` | NOT NULL | `'JP'` | 物件の国 |
 | `state` | `text` | NOT NULL | `'draft'` | `draft`・`in_review`・`listed`・`snoozed`・`suspended`・`archived` |
+| `resume_to` | `text` | NULL | — | `suspended` の間だけ。止まる前の状態（`in_review`・`listed`・`snoozed`） |
 | `published_revision_id` | `uuid` | NULL | — | 公開している改訂 |
 | `draft_revision_id` | `uuid` | NULL | — | 編集中の改訂 |
 | `listing_version` | `bigint` | NOT NULL | `1` | 見積もりの古さの確かめ（4.4 節） |
@@ -139,6 +140,7 @@ erDiagram
   - `(state, updated_at) WHERE state = 'in_review'` — 審査の待ち。
 - CHECK：
   - `state IN (...)`、`check_in_method IN (...)`、`density_class IN (...)`、`location_status IN (...)`、`cancellation_policy_code IN ('flexible','moderate','strict')`（表に行を足すときに広げる）。
+  - `(state = 'suspended') = (resume_to IS NOT NULL)`、`resume_to IN ('in_review','listed','snoozed')`。
   - `max_guests BETWEEN 1 AND 16`。`location_group_moves BETWEEN 0 AND 3`。
   - `state NOT IN ('listed','snoozed') OR (published_revision_id IS NOT NULL AND location_status = 'confirmed' AND approx_point IS NOT NULL)`。
   - `country <> 'JP' OR state NOT IN ('listed','snoozed') OR regulated_property_id IS NOT NULL`。

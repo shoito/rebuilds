@@ -86,7 +86,7 @@ sequenceDiagram
 | 送り直し | 60 秒の後。1 宛先 1 日 5 通、1 IP 1 時間 10 通、1 端末 1 日 10 通 |
 | SMS の国 | 国ごとの許可の一覧（`ops.sms_allowed_countries`。S1 は日本と、主な海外のゲストの国の 20 前後）。一覧の外の番号は SMS を送らず、メールのコードで確かめる |
 | SMS の国ごとの上限 | 1 国 1 時間の送信の上限（`ops.sms_country_hourly_cap`）。SMS の料金の詐取（同じ国の番号への大量の送信）を絞る |
-| 1 つのメール・電話番号のアカウント | 有効なアカウント（`active`・`restricted`・`locked`）は 1 つ。`email_hmac`・`phone_hmac` に部分一意の索引 |
+| 1 つのメール・電話番号のアカウント | `deleted` でないアカウントは 1 つ。`email_hmac`・`phone_hmac` に部分一意の索引。停止の間と、退会の猶予の 30 日の間も押さえる（2026-12-24 に足した） |
 | 平文の持ち方 | `identity` の封筒の暗号化の列（`kms-contact-pii`。[security.md](security.md) の 5 節）。引くのは HMAC |
 | 予約の前に求めるもの | 確認済みのメールアドレスと電話番号の両方（予約・安全の SMS と、確定の後のホストとの連絡の経路のため） |
 | ホストになる前に求めるもの | 上に加えて、パスキーの登録（強く勧め、送金の口座の登録の前は必須）と、本人確認（[identity-verification.md](identity-verification.md)） |
@@ -168,7 +168,7 @@ flowchart LR
 
 | # | 操作 | 条件 | 求めること | 待ち |
 | --- | --- | --- | --- | --- |
-| 1 | どれでも | アカウントが `locked`・`suspended`・`deleting` | 拒む（403） | — |
+| 1 | どれでも | 錠（`locked_at`）がある、またはアカウントが `suspended`・`deleting` | 拒む（403） | — |
 | 2 | 送金の口座の登録・変更 | `owner` | 強い確認。パスキーのない `owner` はここでパスキーの登録を求める | 72 時間の送金の待ち |
 | 3 | メールアドレスの変更 | — | 強い確認＋新しいアドレスのコード。古いアドレスへ知らせる | 72 時間の送金の待ち（ホストのアカウントの `owner` のとき） |
 | 4 | 電話番号の変更 | — | 強い確認＋新しい番号のコード | 同上 |
@@ -204,7 +204,7 @@ sequenceDiagram
 - **送金の口座の変更**の 72 時間は、口座を持つ `payouts` が ledger の `payout_holds`（理由 `payout_account_changed`）で持つ（[ledger-and-payouts.md](ledger-and-payouts.md) の 7.1・7.3 節、[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)）。
 - **それ以外の変更**（メールアドレス・電話番号の変更、回復、最後のパスキーの削除）の 72 時間は、`identity` が core の `payout_waits` に、変更と同じトランザクションで書く。`payouts` の `payout-batcher` はバッチを作る前に `identity.payoutWaitUntil(host_account)` を読み、待ちのホストを外す。重なったら、最も遅い終わりを使う。
 - どちらも、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による措置の保留（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md) の人の審査を要るもの）ではない。`payout_waits` は仕訳を動かさない（release は `host_payable` に溜まり、待ちの後のバッチで送る）。
-- ホストのアカウントが `locked` の間は、`payoutWaitUntil(host_account)` は終わりのない待ちを返す。`payouts` は、バッチを作る時と、銀行に頼む直前の両方で読む（[ledger-and-payouts.md](ledger-and-payouts.md) の 7.2 節）。
+- ホストのアカウントに錠（`locked_at`）がある間は、`payoutWaitUntil(host_account)` は終わりのない待ちを返す。状態ではなく、錠を見る。措置が重なると、状態は `suspended` に見えるからである。`payouts` は、バッチを作る時と、銀行に頼む直前の両方で読む（[ledger-and-payouts.md](ledger-and-payouts.md) の 7.2 節）。
 - 待ちの間も、release（`guest_funds_held` → `host_payable`）は時刻どおりに行う（NFR-008 は release の時刻の目標で、送金の実行はバッチの規則）。
 - 新しい口座への最初の送金は、口座の名義とホストの本人確認の名前の照合（銀行の API で確かめられるか**未検証**。[ledger-and-payouts.md](ledger-and-payouts.md)）を通す。
 - 本家の待ちの値は確かめられなかった（**未検証**）。72 時間は [ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md) の値。
@@ -215,8 +215,8 @@ sequenceDiagram
 - **「これは私ではない」**（`security` の通知とセッションの一覧から押せる）：アカウントを `locked` にし、全セッションを取り消し、送金の口座を待ちの前の口座に戻す（待ちの間に限る。待ちが終わった変更は、錠を解く前に CS の担当が戻す）。`owner` なら、ホストのアカウントも同じトランザクションで `locked` にし、送金を止める。進行中と未来の予約は続ける（ゲストを守るため。メッセージとチェックインの案内は CS が代わりに進める。錠の間は、共同ホストも操作できない。[host-tools-and-api.md](host-tools-and-api.md) の DT-HST-001 の 1）。
 - `locked` は、CS の担当が次の順に進めて、最後に解く。
   1. **本人を確かめる。** 本人が「自分ではない」と言った最初の変更より前からあるパスキーか、本人確認（eKYC）を使う。パスキーは乗っ取った者も足せる（7.2 節の 5）ので、持っているだけでは本人の証拠にしない。本人だと言う人が 2 人いるときと、前から入られていた疑いがあるときは、eKYC で決める。
-  2. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、外部の ID の結び付け、メールアドレス、電話番号、送金の口座、共同ホストと役割、PMS の許可、届出住宅と住所である。最近足されたものだけに絞らない。パスキーと外部の ID はその場で使えたもの、メールアドレスと電話番号はその場でコードを受け取れたものだけを残す。残さなかったものは外し、送金の口座は前の口座に戻す。
-  3. **`locked` を解く。** 先に解くと、見直しが終わるまでの間に、残っている手段で入られる。次の朝のバッチが、乗っ取った者の口座へ送ることもある。
+  2. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、外部の ID の結び付け、メールアドレス、電話番号、送金の口座、共同ホストと役割、PMS の許可、届出住宅と住所である。退会の申請が出ていれば、それも見せる。頼んだのが乗っ取った者なら、ここで取り消す。最近足されたものだけに絞らない。パスキーと外部の ID はその場で使えたもの、メールアドレスと電話番号はその場でコードを受け取れたものだけを残す。残さなかったものは外し、送金の口座は前の口座に戻す。
+  3. **錠（`locked_at`）を消す。** ほかに止める理由が残っていれば、アカウントは止まったままになる（10.2 節）。先に解くと、見直しが終わるまでの間に、残っている手段で入られる。次の朝のバッチが、乗っ取った者の口座へ送ることもある。
 
 > 2026-12-24 の注記：前は、どのパスキーでも錠を解け、足されたパスキー・外部の ID・共同ホスト・PMS の許可が残った。送金のバッチは 72 時間の待ちだけを見ていて、錠では止まらなかった。待ちが終わった後に本人が気づくと、錠の間も、解いた後も、乗っ取った者の口座へ送られた（使い捨てのモデルで確かめた）。錠の間に共同ホストが案内を続けるという文も、DT-HST-001 の 1（全員を拒む）と食い違っていたので、表に合わせた。
 
@@ -289,12 +289,15 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> active
     active --> deleting: 退会の申請（強い確認、10.1 の条件を満たす）
-    deleting --> active: 30 日の中のログインで取り消し
+    deleting --> active: 30 日の中のログインで取り消し（ほかに止める理由がない）
     deleting --> deleted: 30 日の後の消去の処理
     deleted --> [*]
 ```
 
-- `deleting`：全セッションを取り消し、プロフィールとリスティングを非公開にし、通知を止め、PMS の同意を取り消す。30 日の間はログインで取り消せる。
+- `deleting`：全セッションを取り消し、プロフィールとリスティングを非公開にし、通知を止め、PMS の同意を取り消す。30 日の間はログインで取り消せる。錠がある間は、30 日が過ぎても消さない。退会を頼んだのが、乗っ取った者かもしれない。
+- **`users.status` は、覚えておく値ではなく、残っている理由から求める値である。** 理由は別々に持つ：退会（`deleting_until`・`deleted_at`）、T&S の措置（`applied_measures` に 1 件 1 行。[trust-and-safety.md](trust-and-safety.md) の 5.5 節）、錠（`locked_at`）。`status` は、`deleted`・`deleting`・`suspended`・`locked`・`restricted` の順に、当てはまる最初のものにする。1 つが終わったら、残りから求め直す。`active` を直接書かない。
+- ホストのアカウントの状態も同じで、`closed`・`suspended`・`locked` の順に見る。`suspended` は、ホストのアカウントか `owner` に、停止の措置が残っている時である。
+- **止めるかどうかは、状態ではなく、その理由を見て決める。** 理由ごとに禁じることが違う。措置の後ろに錠が隠れていても、送金と消去は止まったままにする。
 - `deleted` への処理（`account-eraser`。冪等で、段ごとに記録する）：
   1. 公開のプロフィールを消し、名前を「退会した利用者」にする。
   2. リスティングを検索から外し、写真は保持の規則で消す（[listings-and-content.md](listings-and-content.md)）。正確な住所と位置の金庫の鍵を破棄する（[security.md](security.md) の 5.3 節）。
@@ -303,7 +306,9 @@ stateDiagram-v2
   5. **残すもの**：台帳の仕訳、予約の記録、措置の記録、監査ログ（会計と法令の保持。期間は法務の確認待ち：L8）。宿泊者名簿は、名簿を作る義務者（ホスト）の記録として、ゲストが退会しても法令の期間まで残す（住宅宿泊事業者は作成日から 3 年保存。観光庁の [住宅宿泊事業者の義務](https://www.mlit.go.jp/kankocho/minpaku/business/host/index.html)、2026-10-10 に [intent.md](../intent.md) で確認。本システムが代わりに持つことの整理は**法務の確認待ち：L3**）。
   6. 予約の相手から見たメッセージとレビューは、相手のデータとして保持の期間まで残し、名前を「退会した利用者」にする。
 - 本人確認の書類と結果は [identity-verification.md](identity-verification.md) の保持の規則（法務の確認待ち：L3・L8）。
-- 再登録：退会が終わったメールアドレスと番号は再び登録できる。T&S の措置で `suspended` のまま退会したアカウントのものは、HMAC で登録を拒む（期間は法務の確認待ち：L8）。
+- 再登録：退会が終わったメールアドレスと番号は再び登録できる。停止の措置が残ったまま退会したアカウントのものは、HMAC で登録を拒む（期間は法務の確認待ち：L8）。
+
+> 2026-12-24 の注記：前は、状態が 1 つの値で、後から付いた理由が前の理由を上書きした。錠の間に措置が付いて終わると、本人を確かめる前に錠が解けた。措置が錠を隠すと、送金のバッチが錠に気づかなかった。乗っ取った者が退会を頼むと、本人を確かめている間に 30 日が過ぎ、消去が始まった（使い捨てのモデルで確かめた）。
 
 ## 11. 失敗と回復
 
@@ -337,7 +342,7 @@ stateDiagram-v2
 
 | 置き場所 | 中身 | 鍵・索引 | 節 |
 | --- | --- | --- | --- |
-| core：`users` | `id`、`status`（`active`・`restricted`・`locked`・`suspended`・`deleting`・`deleted`）、`email_hmac`、`email_ct`、`email_verified_at`、`phone_hmac`、`phone_ct`、`phone_verified_at`、`display_first_name`、`locale`、`display_currency`、`policy_consent_version`・`policy_consented_at`、`deleting_until`。本人の FORCE RLS | `email_hmac`・`phone_hmac` の部分一意（有効な状態） | 4、10 |
+| core：`users` | `id`、`status`（`active`・`restricted`・`locked`・`suspended`・`deleting`・`deleted`。残っている理由から求める）、`locked_at`、`deleted_at`、`email_hmac`、`email_ct`、`email_verified_at`、`phone_hmac`、`phone_ct`、`phone_verified_at`、`display_first_name`、`locale`、`display_currency`、`policy_consent_version`・`policy_consented_at`、`deleting_until`。本人の FORCE RLS | `email_hmac`・`phone_hmac` の部分一意（`deleted` でない間） | 4、10 |
 | core：`guest_profiles` | 写真の鍵、自己紹介、話す言語。本人の FORCE RLS。ホストへの公開は関数を通す | `user_id` | 8.1 |
 | core：`host_profiles` | 公開のプロフィール（RLS の外の公開の列はビューで出す） | `host_account_id` | 8.2 |
 | core：`passkeys` | 資格情報の ID、公開鍵、署名の数、AAGUID、作成・最後の利用 | `(user_id)`、資格情報の ID の一意 | 5.1 |
@@ -358,13 +363,14 @@ stateDiagram-v2
 | ID（草案） | 内容 | テスト |
 | --- | --- | --- |
 | DT-ACC-001 | 7.2 節の表の全行 | 表駆動 |
-| PROP-ACC-001 | 任意の登録・変更・退会・再利用の列で、1 つの `email_hmac`・`phone_hmac` に有効なアカウントは 0 か 1 | 性質ベース（並行） |
+| PROP-ACC-001 | 任意の登録・変更・退会・再利用の列で、1 つの `email_hmac`・`phone_hmac` に、`deleted` でないアカウントは 0 か 1。退会の取り消しと停止の終わりが、宛先の重なりで失敗しない | 性質ベース（並行） |
 | PROP-ACC-002 | 取り消したセッション・端末・外した成員のトークンは、取り消しの 5 秒後から、どの API でも 401 か、ホストの権限なし | 性質ベース（取り消しと要求の並行。写しを作る途中の要求、鍵を消す前の停止、Valkey の主の交代を含む） |
 | PROP-ACC-003 | 更新のトークンの系列で、古いトークンの再使用（2 秒の外）の後、系列のどのトークンも使えない | 性質ベース |
 | PROP-ACC-004 | 任意の操作の列と時刻で、`payout_waits` と口座の変更の `payout_holds` の終わりの前に、そのホストのアカウントの送金が実行されない。release は時刻どおり | 性質ベース（`payouts` と結合、仮想の時計） |
 | PROP-ACC-005 | 10.1 節の条件のどれかを満たすアカウントは `deleting` にならない。`deleted` のアカウントのメール・電話番号の平文と金庫の鍵が残らない。名簿の行は残る | 性質ベースと消去の後の走査 |
 | PROP-ACC-006 | パスキーのあるアカウントの `otp`・`federated` のセッションは、7.2 節の 2〜4・6・8 の操作を強い確認なしに行えない | 性質ベース |
 | PROP-ACC-007 | 本人と、入り込んだ者の任意の操作の列で、`locked` を解いた後に、本人が残すと言っていないパスキー・外部の ID・連絡先・共同ホスト・PMS の許可で入れない。「これは私ではない」の後に、本人が戻した口座のほかへ送金が出ない | 性質ベース（`payouts` と結合） |
+| PROP-ACC-008 | 錠・措置・退会の申請が、任意の順で付いて終わる。理由が 1 つでも残る間、`users.status` は `active` にならない。錠がある間は、状態がどう見えても、送金と消去が進まない。消えるのは、本人が退会を望んだ時だけ | 性質ベース（`payouts`・`account-eraser` と結合、仮想の時計） |
 | — | 端末の鍵の署名のない更新の要求、別の端末の鍵の署名は 401 | 結合 |
 | — | SMS の国の許可と国ごとの上限 | 表駆動 |
 | — | 漏れの経路：予約の前のホストの画面と API に、ゲストの名前・顔の写真・連絡先が出ない（既定 `none`）（[quality.md](../quality.md) の 2.2.1 節 H） | E2E |
@@ -378,7 +384,7 @@ stateDiagram-v2
 | E2 | `devices-and-preferences` | 6・8.3 節 |
 | E2 | `guest-and-host-profiles` | 8.1・8.2 節。`legal.prebooking_guest_identity_display` は法務：L11 |
 | E2 | `host-accounts-and-cohosts`（[host-tools-and-api.md](host-tools-and-api.md) と共同） | 9 節 |
-| E2 | `account-takeover-signals` | 7 節（ADR-0072）。DT-ACC-001、`payout_waits`、錠を解く順番（PROP-ACC-007） |
+| E2 | `account-takeover-signals` | 7 節（ADR-0072）。DT-ACC-001、`payout_waits`、錠を解く順番（PROP-ACC-007）、止める理由の重なり（PROP-ACC-008） |
 | E2 | `account-deletion` | 10 節（ADR-0072）。法務：L3・L8 |
 | E12 | `release-after-check-in`・`payout-accounts-and-execution`（[ledger-and-payouts.md](ledger-and-payouts.md) と共同） | `payoutWaitUntil()` の読み出し |
 
