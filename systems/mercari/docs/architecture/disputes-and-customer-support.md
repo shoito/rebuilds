@@ -97,7 +97,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `first_response_due_at` | `open` | 24 時間（優先度 高 は 4 時間） | 待ち行列の先頭へ、CS の責任者に通知 |
 | `party_response_due_at` | `awaiting_party` | 48 時間 | `under_review` に戻し、「応答なし」の印を付ける |
-| `return_ship_due_at` | `awaiting_return` | 7 日（返送の QR の発行から） | `under_review` に戻し、「返送なし」の印 |
+| `return_ship_due_at` | `awaiting_return` | 7 日（返送の QR の発行から） | 返送の受け付けを運送会社で閉じ、閉じられたら `under_review` に戻して「返送なし」の印（6.3 節） |
 | `return_confirm_due_at` | 返送の配達 | 48 時間（売り手の受け取りの確かめ） | `under_review` に戻し、「確かめなし」の印 |
 | `resolution_target_at` | `open` | 7 日 | 責任者に通知。超えた案件の数を SLI にする |
 | `chargeback_evidence_due_at` | チャージバックの開始 | 提供者の期限の 2 営業日前 | 責任者と財務に通知 |
@@ -196,7 +196,7 @@ sequenceDiagram
 ```
 
 - 返送の間、取引は `disputed` のまま。返送の送料は、MVP では本システムが `compensation_expense` で持つ（運送会社への支払いは `shipping_payable`）。売り手から返送の送料を回収する仕組み（回収の口座、release からの差し引き）は MVP の後に検討し、それまでは売り手の責めの事実を T&S の信号にする。
-- 返送が 7 日の内に出されなければ、案件を `under_review` に戻し、既定は `treat_received`。
+- 返送が 7 日の内に出されなければ、返送の受け付けを `cancelShipment` で閉じてから、案件を `under_review` に戻す。既定は `treat_received`。運送会社が「もう引き受けた」と答えたら、返送は始まっているので `awaiting_return` のまま配達を待つ。答えがなければ 5 分ごとに聞き直す（1 時間を超えたらチケット）。買い手が返送を渡したのに、引き受けの通知の遅れで「返送なし」になり、品も代金も戻らないことを防ぐ。
 
 ## 7. 運用のお金の介入（[ADR-0060](../decisions/0060-ops-money-interventions-and-proceeds-hold.md)）
 

@@ -93,7 +93,7 @@ erDiagram
 | `konbini_ref` | `text` | NULL | — | 支払いの番号・払込票の参照（買い手に見せる値） |
 | `provider_expires_at` | `timestamptz` | NULL | — | 提供者の期限（`payment_due_at` 以前） |
 | `decline_code` | `text` | NULL | — | `insufficient_funds`・`card_declined`・`authentication_failed`・`expired_card`・`fraud_suspected`・`other` |
-| `orphan` | `boolean` | NOT NULL | `false` | 番号の取り消しの後の入金（全額を返す） |
+| `orphan` | `boolean` | NOT NULL | `false` | 終わった取引への入金（全額を返す。[payments-and-escrow.md](../payments-and-escrow.md) の 8.3 節） |
 | `next_inquiry_at` | `timestamptz` | NULL | — | 照会の予定（5 秒、30 秒、2 分、5 分、30 分ごとに 24 時間） |
 | `inquiry_count` | `smallint` | NOT NULL | `0` | |
 | `submitted_at` | `timestamptz` | NULL | — | |
@@ -105,7 +105,7 @@ erDiagram
 - キー：PK `(id)`。UK `(transaction_id)` — 提供者の冪等キー `<transaction_id>:capture` と同じく、1 取引 1 試行（D-17）。部分 UK `(provider, provider_payment_id) WHERE provider_payment_id IS NOT NULL`。
 - 索引：`(next_inquiry_at) WHERE next_inquiry_at IS NOT NULL` — 照会の予定。`(state, updated_at) WHERE state = 'unknown'` — 24 時間の呼び出し。`(buyer_id, created_at)` — 買い手の履歴と、未払いのコンビニ払いの数え（取引の側でも数える）。
 - CHECK：`method IN ('card','konbini')`。`state IN (...)`。`amount > 0`。`method <> 'konbini' OR payment_method_id IS NULL`。`(state IN ('succeeded','failed','voided','expired')) = (finished_at IS NOT NULL)`。
-- 状態の更新：`UPDATE … WHERE id = $1 AND state = $from`（条件つき）。終わった状態から動かさない（トリガーで拒む）。
+- 状態の更新：`UPDATE … WHERE id = $1 AND state = $from`（条件つき）。終わった状態から動かさない（トリガーで拒む）。`orphan` の印は、終わった後でも付けられる。
 - RLS：買い手だけ（`buyer_id = app.actor_id`）。売り手には見せない。サービスの役割：`payments`、照合。
 - 区分：P（金額は F）。保持：10 年（お金の記録）。S1 の量：1 日 9 万行（残高だけの取引を除く見込み）。
 
@@ -171,7 +171,7 @@ erDiagram
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`submitted`・`unknown`・`succeeded`・`failed` |
 | `provider_refund_id` | `text` | NULL | — | |
 | `failure_code` | `text` | NULL | — | |
-| `next_inquiry_at` | `timestamptz` | NULL | — | |
+| `next_inquiry_at` | `timestamptz` | NULL | — | 行を作る時に入れ、`succeeded`・`failed` で消す。`requested`・`submitted` のまま止まった依頼も拾う |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `finished_at` | `timestamptz` | NULL | — | |
 

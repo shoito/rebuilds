@@ -158,6 +158,7 @@ sequenceDiagram
 ```
 
 - 依頼の番号（`bank_request_ref`、20 文字）は、まとめの行に先に保存してから依頼する。再送は同じ番号を使う。
+- まとめの行を書いた後、依頼の前に止まったもの（`created` のまま）も、30 分ごとの照会で拾う。銀行が「受け付けていない」と答えたら、同じ依頼の番号で出す。拾わないと、中の申請は `batched` のまま残り、売り手は次の申請もできない（1 人 1 件）。
 - 申請ごとの参照の番号（`payout_ref`、20 文字：`PO` ＋ 日付 6 桁 ＋ 連番 12 桁）を、総合振込のデータの EDI 情報に載せる。銀行の明細の取り込みで、出金と組戻しをこの番号で突き合わせる（[ledger-and-proceeds.md](ledger-and-proceeds.md) の 9.1 節の E3）。
 - **結果が不明なときは再依頼しない**。照会で受付を確かめる。照会でも分からなければ、Ops の確認に回す（二重の振込を防ぐことを優先する）。
 - 振込の依頼人の名前は `<Brand>`（全銀の使用文字に変換）。
@@ -205,16 +206,24 @@ sequenceDiagram
 
 - `purchaseListing` で先着の印を取った試行だけが、DB の前に `reserve`（冪等キー `(purchase_attempt, <id>, reserve)`）を `ledger` に同期で依頼する（[transactions-and-state-machine.md](transactions-and-state-machine.md) の 5.1 節）。足りなければ 402。
 - 購入が失敗（0 行、409）したら、`reserve_release` で戻す。応答を失った場合は、取引に結び付かない引き当てを照合（T5）が 15 分で戻す。
-- 取引の作成（コミット）の後、`ledger` が `transaction.created` を受け、`hold_balance`（`balance_reserved` → `escrow`、冪等キー `(transaction, <id>, hold_balance)`）を書く。
+- 取引を `created` で書いた（コミットした）後、`transactions` が `ledger` に `hold_balance`（`balance_reserved` → `escrow`、冪等キー `(transaction, <id>, hold_balance)`）を同期で依頼する。取引は、答えを得るまで先に進まない。
+
+| `hold_balance` の答え | 取引 |
+| --- | --- |
+| 移した（前に移していた場合を含む） | 全額が残高なら `payment_succeeded`（手段 `balance`）で `paid`。残りがあれば、ここで初めてカード・コンビニ払いを依頼し、その確定で `paid` |
+| 引き当てがない（もう戻した） | `payment_failed` で `cancelled`。出品は販売中に戻り、買い手は買い直す |
+| 答えがない | `created` のまま。支払いの期限（作成から 30 分。コンビニ払いは 3 日目の終わり）の処理が、同じ冪等キーで聞き直す |
+
+- `ledger` は、`balance_reservations` が `reserved` のときだけ預かりへ移す。`released` からは移さない。`reserve` の冪等の答えが「前に引き当てた」でも、その引き当ては購入の失敗や T5 がもう戻しているかもしれない。取引を先に `paid` にすると、預かりが空のまま売り手が発送し、払うお金がない。
+- 支払いの前に取引が終わったら（`transaction.cancelled`・`payment_expired`）、`ledger` は残高の分を買い手に戻す。預かりへ移していれば refund、`reserved` のままなら `reserve_release` を書く。どちらも引き当ての行をロックして書くので、後から `hold_balance` が来ても移らない。
 - 新しい端末の最初の 24 時間の、売上金・残高・ポイントでの 1 万円以上の購入は、強い確認を求める（[ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)）。確認は `purchaseListing` の前に app-api が求め、購入の経路は増やさない。
-- 全額が残高で賄えるとき、`purchaseListing` は取引を `created` で挿入し、同じトランザクションで `payment_succeeded`（手段 `balance`）の事象を通して `paid` にする。カードの分があるときは、カードの確定（`hold_psp`）を待って `paid`。
 
 ### 7.3 例：価格 5,000 円、ポイント 800、売上金 3,000、残りをカード
 
 | 段 | 仕訳 | 額 |
 | --- | --- | --- |
 | 引き当て | `reserve`：ポイントのロット L1（期限 11/30）500、L2（期限なし）300、売上金のロット A 3,000 / `balance_reserved` 3,800 | 3,800 |
-| 取引の作成 | `hold_balance`：`balance_reserved` 3,800 / `escrow:T2` 3,800 | 3,800 |
+| 取引の作成の後 | `hold_balance`：`balance_reserved` 3,800 / `escrow:T2` 3,800。移せてからカードを依頼する | 3,800 |
 | カードの確定 | `hold_psp`：`psp_receivable` 1,200 / `escrow:T2` 1,200 | 1,200 |
 | （取り消しの場合）refund | `escrow:T2` 5,000 / `psp_receivable` 1,200、`balance_reserved` 3,800。続けて `reserve_release`：`balance_reserved` 3,800 / L1 500、L2 300、A 3,000 | 5,000 |
 
@@ -270,7 +279,7 @@ sequenceDiagram
 | 払出口座の残高の不足 | 依頼できない | まとめずに page。人が資金を移す |
 | 結果の照会の遅れ | `accepted` が長い | 30 分ごとに照会。2 営業日を超えたらチケット |
 | 銀行の明細の取り込みの遅れ | 照合の遅れ | 第 3 段の照合が 2 営業日の猶予の後にチケット |
-| ledger の停止 | 申請・仕訳が書けない | 申請の API は 503（残高を確かめられないので受けない） |
+| ledger の停止 | 申請・仕訳が書けない | 申請の API は 503（残高を確かめられないので受けない）。残高を使う購入も 503。取引を書いた後で止まったものは `created` のままで、期限の処理が聞き直す |
 
 ## 12. 上限
 
@@ -307,11 +316,12 @@ sequenceDiagram
 
 ## 14. テスト
 
-- **PROP-PAYOUT-001（二重の振込なし）**：任意の銀行の応答（時間切れ、5xx、重複の結果、遅れ）で、1 つの申請の銀行への依頼の成功は 1 回。不明のときに再依頼しない（銀行の模型）。
+- **PROP-PAYOUT-001（二重の振込なし）**：任意の銀行の応答（時間切れ、5xx、重複の結果、遅れ）と、どの段での処理の停止でも、1 つの申請の銀行への依頼の成功は 1 回で、依頼しないまま残るまとめがない。不明のときに再依頼しない（銀行の模型）。
 - **PROP-PAYOUT-002（仕訳と状態の一致）**：振込の状態ごとの仕訳の和が、申請の額・振り込んだ額・手数料と一致する。`failed` は手数料ごと戻し、`returned` は振り込んだ額だけ戻す。
 - **PROP-PAYOUT-003（止める条件）**：保留中、`chargeback_receivable` の残り、`payout_blocks`、`payoutHoldUntil(user)` の待ちの間に、振込の依頼が出ない。
 - **PROP-PAYOUT-004（使用の順）**：任意の残高の組み合わせで、購入の引き当ては 7.1 節の順で、ロットの期限の近い順に消す。
 - **PROP-PAYOUT-005（ポイント）**：ポイントは振り込めない。戻しは元のロットへ戻り、期限は短くならない。無効の間に `points_expire` が書かれない。
+- **PROP-PAYOUT-006（引き当てと預かり）**：残高だけの購入と、残高とカード・コンビニ払いの購入で、同じ `Idempotency-Key` の再送、購入の失敗、T5、買い手の取り消し、措置、支払いの期限を任意の順に起こし、`ledger` の答えを失わせる。`paid` の取引には使った額の預かりがあり、支払いの前に終わった取引の分は元の口座に戻っている。
 - **表駆動**：5.1 節の規則、4.3 節の不能の理由、まとめの時刻と銀行の営業日。
 - **試験のベクトル**：全銀の形式のファイルのレコード（文字の変換、桁、合計）。
 - **結合**：6.4 節の 1 日を銀行の模型で回し、第 3 段の照合（E3）まで一致する。
@@ -324,7 +334,7 @@ sequenceDiagram
 | E10 | `bank-accounts` | 4 節 |
 | E10 | `payouts` | 5・6 節（ADR-0038。PROP-PAYOUT-001〜003）。上限は法務：L2 |
 | E10 | `points` | 8 節（ADR-0039。PROP-PAYOUT-005）。法務：L1・L4 |
-| E10 | `pay-with-balance` | 7 節（ADR-0040。PROP-PAYOUT-004）。売上金の使用は法務：L1 |
+| E10 | `pay-with-balance` | 7 節（ADR-0040。PROP-PAYOUT-004・006）。売上金の使用は法務：L1 |
 | E10 | `zengin-file-fallback`（新しい Story の提案） | 6.3 節 |
 
 ## 16. 未解決の問い
@@ -339,6 +349,7 @@ sequenceDiagram
 - **口座の変更などの後の待ち**：72 時間（accounts-and-devices の領域の ADR-0067 に従う）。
 - **ポイント**：ロットの口座、本システムの付与だけ、返金の後の最短 30 日（ADR-0039）。
 - **使用の順**：ポイント → 売上金・残高 → カード・コンビニ払い（ADR-0040）。
+- **預かりに移してから進む**（2026-12-23）：残高を使う取引は、`hold_balance` の答えを得てから `paid` か残りの支払いへ進む（7.2 節）。
 
 ### 持ち越し
 

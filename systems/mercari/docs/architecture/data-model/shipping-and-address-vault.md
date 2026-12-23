@@ -106,10 +106,11 @@ erDiagram
 | 制約 | 実装 |
 | --- | --- |
 | 前にだけ進む | 処理は配送の行を `FOR UPDATE` で取り、事象の順位が `max_rank` より高いときだけ状態と `max_rank` を進める。`max_rank` を下げる更新をトリガーで拒む |
-| 偽の発送なし | 匿名の配送の取引への `carrier_accepted` は、順位 1 以上の事象の処理だけが出す（補った `accepted` を含む）。売り手の操作は `shipments` を `accepted` にできない |
+| 偽の発送なし | 匿名の配送の取引への `carrier_accepted` は、順位 1 以上か例外の事象の処理だけが出す（補った `accepted` を含む）。売り手の操作は `shipments` を `accepted` にできない |
 | 重複を除く | `carrier_inbox` の PK `(carrier, dedup_key)` に `INSERT … ON CONFLICT DO NOTHING` |
 | 受け付けの冪等 | 運送会社への冪等キー `<transaction_id>:ship:<attempt>`。`(transaction_id, direction, attempt)` の一意 |
 | 生きた受け付けは 1 つ | 部分 UK `(transaction_id, direction) WHERE state <> 'cancelled'` |
+| 取り消した取引に QR を残さない | 往路の `shipments`・`shipment_labels` は、`transactions` の行を `FOR UPDATE` で取り、`cancelled` でないときだけ挿入する。取り消しの側も同じ行をロックするので、どちらか一方だけが通る（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.4 節）。`FOR UPDATE` には `UPDATE` の権限が要るが、`shipping` の役割には `transactions` の `updated_at` の列だけに与え、状態と期限の列には与えない |
 | QR は差し出す人だけ | QR と受け付けの番号を `shipment_labels` に分け、RLS を `shipper_id` にした（D-19） |
 
 ## 3. 表
@@ -168,7 +169,7 @@ erDiagram
 | `exception_kind` | `text` | NULL | — | `returned_to_sender`・`lost`・`damaged`・`refused`・`shipped_after_cancel` |
 | `accepted_at` | `timestamptz` | NULL | — | 引き受けの時刻（補ったときは元の事象の時刻） |
 | `delivered_at` | `timestamptz` | NULL | — | |
-| `next_poll_at` | `timestamptz` | NULL | — | 照会の予定（6 時間ごと、Webhook のある運送会社は 12 時間まで） |
+| `next_poll_at` | `timestamptz` | NULL | — | 照会の予定（6 時間ごと、Webhook のある運送会社は 12 時間まで。`label_issued` は `qr_expires_at` の後に 1 回で終わる） |
 | `poll_until` | `timestamptz` | NULL | — | 引き受けから 30 日 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -227,15 +228,15 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `carrier` | `text` | NOT NULL | — | |
 | `dedup_key` | `text` | NOT NULL | — | 運送会社の事象の ID、なければ `(追跡の番号, 正規の事象, 運送会社の時刻)` |
-| `inbox_id` | `uuid` | NOT NULL | `uuidv7()` | 取引の遷移の冪等キー |
+| `inbox_id` | `uuid` | NOT NULL | `uuidv7()` | 取引の遷移の冪等キーのもと（`<inbox_id>:<取引への事象>`） |
 | `shipment_id` | `uuid` | NULL | — | 引き当てた配送 |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
-| `status` | `text` | NOT NULL | `'pending'` | `pending`・`processed`・`unmatched` |
+| `status` | `text` | NOT NULL | `'pending'` | `pending`・`processed`・`unmatched`。`processed` にするのは、取引の答えを得た後 |
 | `processed_at` | `timestamptz` | NULL | — | |
 | `s3_key` | `text` | NOT NULL | — | 住所の欄を落とした本文（`records` の `shipping/inbox/…`） |
 
 - キー：PK `(carrier, dedup_key)`。UK `(inbox_id)`。
-- 索引：`(status, received_at) WHERE status = 'pending'`。
+- 索引：`(status, received_at) WHERE status = 'pending'` — 途中で止まった行を 1 分ごとに拾い直すジョブ。
 - RLS：なし（`shipping` の役割）。区分：P。保持：90 日（本文の S3 は 13 か月）。S1 の量：1 日 50 万行。
 
 ### 3.6 `shipping_claims`

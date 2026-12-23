@@ -567,7 +567,7 @@
       <tr data-frag><td>10/14 11:30</td><td><code>delivered</code></td><td>4 に進め、取引を <code>delivered</code> にする</td></tr>
       <tr data-frag><td>10/14 11:31</td><td><code>delivered</code>（同じ）</td><td>inbox で重複として捨てる</td></tr>
     </table>
-    <p>Webhook が来ないときに備え、引き受けの後 6 時間ごとと、自動の完了の 24 時間前に照会します。</p>
+    <p>Webhook が来ないときに備え、受け付けと引き受けの後は 6 時間ごとに照会します。QR の期間が終わった後と、自動の完了の 24 時間前にも 1 回ずつ照会します。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/shipping-integrations.md">shipping-integrations.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0006-shipping-orchestration-via-carriers.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0042-carrier-event-ranking-and-implied-acceptance.md">ADR-0042</a>。</small></p>
   </section>
 

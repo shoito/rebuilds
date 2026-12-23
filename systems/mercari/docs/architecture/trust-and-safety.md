@@ -295,7 +295,7 @@ age        = 1 + 待った時間（時間）/ 24
 | --- | --- | --- | --- |
 | `listing_hold` | 出品 | `under_review` | 規則・審査員 |
 | `listing_remove` | 出品 | `removed`、写真の配信の停止 | 審査員。規則は完全な一致の `block` だけ |
-| `listing_restore` | 出品 | `resume_to`・`paused` に戻す | 審査員 |
+| `listing_restore` | 出品 | `resume_to`・`paused` に戻す。取引があれば取引に合わせる（DT-LST-001 の行 17） | 審査員 |
 | `comment_remove`・`message_remove` | コメント・メッセージ | `removed`（本文を見せない） | 審査員 |
 | `rating_exclude` | 評価の一覧 | 集計と一覧から外す | 審査員 |
 | `account_listing_limit` | アカウント | 公開中の出品の上限（例 10） | 審査員 |

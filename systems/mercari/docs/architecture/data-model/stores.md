@@ -78,12 +78,12 @@ outbox の行（[ops.md](ops.md) の 2.1 節）を `relay` が次の JSON にし
   "aggregate": { "type": "transaction", "id": "0192…", "version": 7 },
   "occurred_at": "2026-10-24T08:00:00.123Z",
   "trace_parent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
-  "payload": { "listing_id": "0192…", "seller_id": "0192…", "buyer_id": "0192…", "price": 3000, "fee_table_version": 7, "shipping_rate_table_version": 3 }
+  "payload": { "listing_id": "0192…", "seller_id": "0192…", "buyer_id": "0192…", "price": 3000, "psp_amount": 3000, "fee_table_version": 7, "shipping_rate_table_version": 3 }
 }
 ```
 
 - SNS の話題はクラスタごとに 1 つ（`core-events`・`ledger-events`・`content-events`）。メッセージの属性 `topic` で、消費者のキューの購読が絞る（フィルターの政策）。
-- 標準の SNS・SQS（少なくとも 1 回、順序の保証なし）。消費者は `id` で冪等にし、`aggregate.version` で古い事象を捨てる。
+- 標準の SNS・SQS（少なくとも 1 回、順序の保証なし）。消費者は `id` で冪等にし、`aggregate.version` で古い事象を捨てる。お金の事象を読む `ledger-in` だけは古い事象を捨てず、仕訳の冪等キーで 1 回に保つ（[ledger-and-proceeds.md](../ledger-and-proceeds.md) の 5.4 節）。
 - 互換：欄を足すのは互換。欄の削除・意味の変更は新しい `schema_version` を両方出す（[delivery.md](../delivery.md) の 5.3 節）。
 
 ### 4.2 話題
@@ -106,9 +106,9 @@ outbox の行（[ops.md](ops.md) の 2.1 節）を `relay` が次の JSON にし
 | `saved-search-match` | `listing.published`、`listing.price_dropped` | `saved-search-matcher` | — |
 | `ts-screen` | `listing.published`・`listing.updated`、`photo.ready`、`comment.created`、`rating.published`、`abuse_filter.signal`、`chargeback.opened` | `trust-safety`（非同期の段） | — |
 | `ts-actions` | `moderation.action_applied`・`reversed` | `listings`・`identity`・`messaging`・`ratings`・`ledger`（保留の依頼）・`transactions`（取り消しの依頼）の適用の消費者 | 消費者ごとに別のキュー（`ts-actions-<service>`） |
-| `ledger-in` | `transaction.created`・`paid`・`completed`・`cancelled`・`dispute_resolved`、`chargeback.*`、`payment.orphan_received` | `ledger` | 仕訳の冪等キーで 1 回 |
+| `ledger-in` | `transaction.paid`・`completed`・`cancelled`・`payment_expired`・`dispute_resolved`、`chargeback.*`、`payment.orphan_received` | `ledger` | 仕訳の冪等キーで 1 回。払ったお金がそろうまで、取引を終える事象は処理済みにしない。残高の `hold_balance` は、事象でなく同期の呼び出しで書く |
 | `payments-in` | `ledger.refund_due` | `payments` | — |
-| `shipping-in` | `transaction.created`・`cancelled`・`dispute_resolved`、`legal_hold.*` | `shipping` | 住所の写し、受け付けの取り消し |
+| `shipping-in` | `transaction.created`・`cancelled`・`dispute_resolved`、`legal_hold.*` | `shipping` | 住所の写し。取り消した取引に受け付けが残っていれば閉じる（ふつうは、取り消す前に閉じてある。[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.4 節） |
 | `ntf-security`・`ntf-transactional`・`ntf-engagement`・`ntf-announcement` | 通知の種類の一覧（[notifications.md](../notifications.md) の 4.2 節） | `notifier-decide` | 級ごとに消費者のプールを分ける |
 | `kyc-inbox` | eKYC の Webhook の受け口 | `identity` | 9 節 |
 | `payment-inbox`・`carrier-inbox` | 各受け口 | `payments`・`shipping` | inbox の表の行の ID だけを運ぶ |

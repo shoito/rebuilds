@@ -570,12 +570,13 @@ erDiagram
 | 前 | Valkey | `listing:{id}:snap` を読み、`purchase:{id}` を `SET NX`（失ってよい） | DB に届く購入を 1 出品 1 件に絞る（[ADR-0026](../decisions/0026-hot-listing-purchase-admission.md)） |
 | L0 | ledger の 1 つ（印を取った試行だけ） | `balance_reservations`、`reserve` の仕訳（ポイントのロットの口座、売上金のロットの消費）、`account_balances` | 冪等キー `(purchase_attempt, <id>, reserve)`。足りなければ 402 |
 | C1 | core の 1 つ（`lock_timeout` 200ms） | `listings` の条件つきの更新（`on_sale`・`version`・`price`）→ `listing_events` → `transactions`（`created`、期限の列）→ `transaction_events`（`purchase`、`listing_price`）→ `outbox`（`transaction.created`） | 部分一意の索引、`(buyer_id, purchase_attempt_id)` の一意。0 行なら 409 と L0 の戻し |
+| L1（残高の分） | ledger の 1 つ（残高を使う取引だけ。C1 の直後に同期で） | `journals`（`hold_balance`）、`journal_lines`、`account_balances`、`balance_reservations.state = held` | 冪等キー `(transaction, <id>, hold_balance)`。`reserved` のときだけ移す。移せたと確かめるまで、C2 にも `paid` にも進まない |
 | C2 | core の 1 つ | `payment_attempts`（`created`）をコミットしてから提供者へ | 試行の ID = 参照の番号。冪等キー `<transaction_id>:capture` |
 | X1・C3 | core | `payment_inbox`（一意）→ 照会 → `payment_attempts` の条件つきの更新 → `transition(payment_succeeded)` → `transactions`（`paid`、`ship_due_at`）・`transaction_events`・`outbox`（`transaction.paid`） | 結果は 1 回（`transaction_event_emitted_at`）。照会で確かめない結果で進めない |
-| L1 | ledger の 1 つ | `ledger_accounts`（`escrow:<id>` を作る）、`journals`（`hold_psp`・`hold_balance`）、`journal_lines`、`account_balances`、`balance_reservations.state = held` | 冪等キー `(transaction, <id>, hold)`・`(…, hold_balance)`。和 0 |
+| L1（提供者の分） | ledger の 1 つ | `ledger_accounts`（`escrow:<id>` がなければ作る）、`journals`（`hold_psp`）、`journal_lines`、`account_balances` | 冪等キー `(transaction, <id>, hold)`。和 0 |
 | C4 | core（`shipping` の消費者） | `shipment_addresses` の 2 行（売り手の差出人、買い手の配送先。それぞれの鍵で暗号化） | 復号は `openAddress` だけ。監査の事象 |
-| C5 | core | `shipments`（`label_issued`）・`shipment_labels`（QR、差し出す人だけ） | 冪等キー `<transaction_id>:ship:<attempt>` |
-| X2・C6 | core | `carrier_inbox`（一意）→ `shipments`（`max_rank` を進める）・`shipment_events` → `transition(carrier_accepted・carrier_delivered)` | 前にだけ進む。順位 1 以上の事象のない匿名の配送は `shipped` にならない |
+| C5 | core | `shipments`（`label_issued`）・`shipment_labels`（QR、差し出す人だけ） | 冪等キー `<transaction_id>:ship:<attempt>`。取引の行をロックし、`cancelled` でないときだけ書く |
+| X2・C6 | core | `carrier_inbox`（一意）→ `shipments`（`max_rank` を進める）・`shipment_events` → `transition(carrier_accepted・carrier_delivered)` → `carrier_inbox`（`processed`） | 前にだけ進む。順位 1 以上か例外の事象のない匿名の配送は `shipped` にならない。取引の答えを得るまで `processed` にしない |
 | C7 | core の 1 つ（受取評価） | `transactions`（`received`、`seller_rating_due_at`）・`ratings`（買い手、`sealed`）・`transaction_events` | 評価は遷移と同じトランザクション。配達済みは受取評価の代わりにしない |
 | C8 | core の 1 つ（売り手の評価・期限） | `listings`（`sold`）→ `transactions`（`completed`）・`ratings`（売り手、`sealed`）→ その取引の評価を全部 `published` → `outbox`（`transaction.completed`） | ロックの順は出品 → 取引 |
 | L3 | ledger の 1 つ | `journals`（`release`）・`journal_lines`・`escrow_settlements`・`proceeds_lots`・`account_balances`（`escrow` 0）・必要なら `receivable_offset`・`outbox`（`ledger.proceeds_available`） | 決着は 1 回。完了から p99 1 分で売上金に出る（NFR-006） |
@@ -583,7 +584,7 @@ erDiagram
 | L5 | ledger（まとめと銀行） | `payout_batches`（`bank_request_ref` を先に保存）→ 依頼 → `payouts`（`settled`）・`journals`（`payout_settled`） | 結果が不明なら再依頼しない |
 | 日次 | ledger | `external_statement_files`・`external_statement_lines`、`recon_runs`・`recon_breaks`、必要なら `suspense_open` | 説明のつかない差を 3 営業日で 0 円 |
 
-- 取り消し（支払いの後）は C1 の逆：`transactions`（`cancelled`）と `listings`（`on_sale`、発送の後なら `paused`）を 1 つのトランザクションで書き、Valkey の印を比べて消す。ledger は `refund`（`escrow_settlements` の 1 行）と、残高の分の `reserve_release` を同じトランザクションで書き、`ledger.refund_due` で `refund_attempts` を作る。
+- 取り消し（支払いの後）は、発送の前なら、先に往路の受け付けを運送会社で閉じる（[transactions-and-state-machine.md](transactions-and-state-machine.md) の 6.4 節）。その後は C1 の逆：`transactions`（`cancelled`）と `listings`（`on_sale`、発送の後なら `paused`）を 1 つのトランザクションで書き、Valkey の印を比べて消す。ledger は `refund`（`escrow_settlements` の 1 行）と、残高の分の `reserve_release` を同じトランザクションで書き、`ledger.refund_due` で `refund_attempts` を作る。
 - 金額の例（3,000 円、送料 210 円、手数料 300 円、振込の手数料 200 円）の行は [ledger-and-proceeds.md](data-model/ledger-and-proceeds.md) の 4 節。
 
 ## 6. 横断の不変条件
@@ -594,11 +595,13 @@ erDiagram
 | **表示した価格で売る** | 条件つきの更新の `version = $seen AND price = $seen`。`transaction_events.listing_price` と照合 R5。PROP-TXN-002 | ADR-0002 |
 | **取引の状態は遷移の関数と決定表だけ** | `transaction_events.dt_row`（1〜38）、`(transaction_id, idempotency_key)` の一意、状態の列の更新の権限。PROP-TXN-004・005 | [ADR-0025](../decisions/0025-transaction-decision-table-and-deadline-pause.md) |
 | **期限は前に働かず、紛争・保留・DR の間は止まる** | `next_deadline_at` の部分索引、`paused_at` と `next_deadline_at` の CHECK、`dr_events`。PROP-TXN-006・009、PROP-DSP-001 | ADR-0025 |
+| **相手先で閉じてから取引を終える**：払ったお金、渡した品を、終わった取引に残さない | 発送の前の取り消しは、取引の行のロックの中で、`cancelled` でない往路の `shipments` がないことを確かめる。QR の保存も同じ行をロックする。支払いの期限は `cancelPayment` の答えで決める。終わった取引への入金は `payment_attempts.orphan` で全額を返す。PROP-TXN-010、PROP-PAY-004、PROP-SHP-007 | [ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)、[ADR-0031](../decisions/0031-konbini-pending-payments-and-late-payments.md) |
 | **受取評価を経て完了する**（配達済みで代えない） | 決定表の行 31・32・36。PROP-TXN-007、PROP-SHP-004、PROP-RAT-001 | ADR-0002、[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md) |
 | **仕訳ごとの和 0、全口座の和 0** | `journal_lines` の遅延の制約のトリガー、`amount <> 0`。照合 I1（夜間）。PROP-LED-001・007 | [ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md) |
 | **仕訳は追記だけ** | `ledger_owner` の表、`UPDATE`・`DELETE` を拒む権限とトリガー、`ledger_migrator` も持たない | ADR-0003、[ADR-0078](../decisions/0078-pipeline-schema-ordering-ledger-migrations-and-flag-governance.md) |
 | **1 つの事象に 1 つの仕訳** | `journals` の `UNIQUE (source_type, source_id, event)`。衝突は前の仕訳を返す | ADR-0003 |
-| **release か refund（settle）を取引ごとに 1 回だけ** | `escrow_settlements (transaction_id)` の主キー、決着の後の `escrow` 0 の検査。照合 T2・T3・I3。PROP-LED-002、PROP-DSP-002 | ADR-0003 |
+| **release か refund（settle）を取引ごとに 1 回だけ** | `escrow_settlements (transaction_id)` の主キー、決着の後の `escrow` 0 の検査。払ったお金（`psp_amount`）がそろうまで決着させない。照合 T2・T3・I3。PROP-LED-002・008、PROP-DSP-002 | ADR-0003 |
+| **残高を使う取引は、預かりへ移してから進む** | `balance_reservations.state`（`reserved` → `held`、`released` からは動かない）の行のロック、`hold_balance` の同期の答え。照合 T1・T5。PROP-PAYOUT-006 | [ADR-0040](../decisions/0040-balance-spend-order-and-reservation.md) |
 | **売上金・保留・残高・引き当て・ポイント・振込中・預かりは負にならない** | `account_balances` の CHECK（種類の写しの列）。PROP-LED-004 | [ADR-0034](../decisions/0034-chart-of-accounts-journal-types-and-fee-rounding.md) |
 | **売上金の額は表のバージョンで再現できる** | `transactions` と `journals` の `fee_table_version`・`shipping_rate_table_version`、`packages/fees` の 1 か所。照合 T4。PROP-LED-003 | ADR-0034 |
 | **送料と一部の返金で売上金が負にならない** | 出品と発送の時の段の確かめ、`settle` の額の確かめ（422）。PROP-SHP-006、PROP-DSP-003 | ADR-0034、[ADR-0043](../decisions/0043-shipping-rate-tables-and-size-tiers.md) |
@@ -609,7 +612,7 @@ erDiagram
 | **カード番号をどこにも持たない** | カード番号の列を作らない。inbox の本文はカード番号を含まない形だけを S3 に置く。ログの検査 | [ADR-0005](../decisions/0005-payments-via-providers-and-capture-at-purchase.md) |
 | **二重の振込なし** | `payouts` の部分一意（1 人 1 件）、`payout_ref`・`bank_request_ref` の一意、不明のときは照会だけ。PROP-PAYOUT-001・002 | [ADR-0038](../decisions/0038-payout-batching-execution-and-failure-handling.md) |
 | **止める条件の間は振り込まない** | まとめの前に `payout_blocks`・`account_holds`（API）・`chargeback_receivable`・`seller_proceeds_held` を確かめる。PROP-PAYOUT-003、PROP-ACC-004、PROP-DSP-005 | ADR-0038、[ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)、[ADR-0060](../decisions/0060-ops-money-interventions-and-proceeds-hold.md) |
-| **配送は前にだけ進み、偽の発送で `shipped` にならない** | `carrier_inbox` の主キー、`shipments.max_rank` を下げる更新を拒むトリガー、順位 1 以上の事象だけが `carrier_accepted` を出す。PROP-SHP-001・002・005 | [ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md) |
+| **配送は前にだけ進み、偽の発送で `shipped` にならない** | `carrier_inbox` の主キー、`shipments.max_rank` を下げる更新を拒むトリガー、順位 1 以上か例外の事象だけが `carrier_accepted` を出す。PROP-SHP-001・002・005 | [ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md) |
 | **住所は `openAddress` だけが開ける** | `kms-vault-address` の `Decrypt` は `shipping` の役割だけ、`shipment_addresses` は `shipping` の役割だけに GRANT、目的のコードと監査の事象、追加の認証データで行を写しても開けない。PROP-SEC-001・002 | [ADR-0044](../decisions/0044-address-vault-snapshots-and-access.md)、[ADR-0069](../decisions/0069-key-layout-and-vault-envelope-encryption.md) |
 | **住所・氏名を相手に見せない** | 2 者の表と通知と事象に住所の列がない（スキーマの検査と応答の型）。運送会社の本文は住所の欄を落としてから保存 | ADR-0006、[ADR-0007](../decisions/0007-single-tenant-and-party-visibility.md) |
 | **本人・2 者のデータは本人・2 者だけ** | FORCE RLS と `SET LOCAL app.actor_id`、CI の RLS の一覧の検査。PROP-MSG-001、PROP-KYC-002 | ADR-0007 |

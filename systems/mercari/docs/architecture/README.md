@@ -120,22 +120,22 @@ flowchart TB
 2. `transactions` は Valkey の出品の写し（`listing:{id}:snap`）を読み、販売中でなければすぐに「売り切れ」を返す。販売中なら `SET purchase:{listing_id} <attempt_id> NX PX 15000` を試し、取れなければ「手続き中」を返す（p99 200ms）。Valkey が使えなければ、この段を飛ばし、出品ごと・タスクごとの同時実行 4（タスク 12 で DB に届くのは 1 出品 48 件まで）と `lock_timeout` 200ms で DB へ進む（正しさは DB が守る。[ADR-0026](../decisions/0026-hot-listing-purchase-admission.md)）。
 3. 印を取った要求は、core の 1 つのトランザクションで、`UPDATE listings SET status = 'trading', version = version + 1 WHERE listing_id = $1 AND status = 'on_sale' AND version = $2 AND price = $3` を行う。1 行を更新できたら、取引の行（`state = 'created'`）を挿入する。取引の表の部分一意の索引（`listing_id` に、終わっていない状態の行は 1 つ）が、最後の守りになる。outbox に `transaction.created` を書く。
 4. 更新が 0 行なら、価格・バージョンの違い（409、新しい価格を返す）か、売り切れを返す。
-5. 支払いは C へ。支払いが失敗・期限切れなら、取引を `cancelled`・`payment_expired` にし、出品を `on_sale` に戻す（同じトランザクション。出品のバージョンを上げ、先着の印を比べて消す）。発送の後の取り消しでは、出品を `paused` に戻す（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)、DT-LST-001 の行 7a）。
+5. 支払いは C へ。支払いの期限が来たら、先に提供者で支払いを閉じる（閉じないと、別の人に売れた品の代金を後から払える。[ADR-0031](../decisions/0031-konbini-pending-payments-and-late-payments.md)）。支払いが失敗・期限切れなら、取引を `cancelled`・`payment_expired` にし、出品を `on_sale` に戻す（同じトランザクション。出品のバージョンを上げ、先着の印を比べて消す）。発送の後の取り消しでは、出品を `paused` に戻す（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)、DT-LST-001 の行 7a）。
 
 **C. 支払いの預かりから売上金まで（台帳）**
 
 1. カードは、取引の作成の後に `payments` が提供者に、冪等キー `<transaction_id>:capture` で売上の確定（オーソリと同時の確定）を依頼する。結果は応答・Webhook（inbox）・照会のどれから来ても、同じ関数で取引を `paid` にする（[ADR-0005](../decisions/0005-payments-via-providers-and-capture-at-purchase.md)）。
-2. `ledger` は `transaction.paid` を受け、仕訳「借方 提供者への未収（`psp_receivable`）／貸方 取引の預かり（`escrow:<transaction_id>`）」を、冪等キー `(transaction, <id>, hold)` で 1 回だけ書く（型 `hold_psp`）。売上金・ポイントで払うときは、購入の前に買い手の残高を引き当て、取引の作成で預かりへ振り替える。この振り替えの冪等キーは `(transaction, <id>, hold_balance)` で、カードの hold と分ける（[ADR-0040](../decisions/0040-balance-spend-order-and-reservation.md)）。
+2. `ledger` は `transaction.paid` を受け、仕訳「借方 提供者への未収（`psp_receivable`）／貸方 取引の預かり（`escrow:<transaction_id>`）」を、冪等キー `(transaction, <id>, hold)` で 1 回だけ書く（型 `hold_psp`）。売上金・ポイントで払うときは、購入の前に買い手の残高を引き当て、取引の作成の後に預かりへ振り替え、振り替えを確かめてから `paid` か残りの支払いへ進む。この振り替えの冪等キーは `(transaction, <id>, hold_balance)` で、カードの hold と分ける（[ADR-0040](../decisions/0040-balance-spend-order-and-reservation.md)）。
 3. 取引が `completed` になると、`ledger` は 1 つの仕訳で「借方 預かり／貸方 売り手の売上金（代金 − 手数料 − 送料）・手数料の収益・運送会社への未払い」を書く。冪等キーは `(transaction, <id>, release)`。売上金は完了から 1 分以内に残高に出る（NFR-006）。
-4. 取引が `cancelled` になると、預かりを買い手へ戻す仕訳（`refund`）を書き、`payments` が提供者に返金を依頼する。release と refund は、台帳の一意の制約で、同じ取引に両方は書けない（[ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md)）。
+4. 発送の前の取引を取り消すときは、先に運送会社で受け付けを閉じる（もう引き受けていたら取り消さない。[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)）。取引が `cancelled` になると、預かりを買い手へ戻す仕訳（`refund`）を書き、`payments` が提供者に返金を依頼する。release と refund は、台帳の一意の制約で、同じ取引に両方は書けない（[ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md)）。
 5. `reconcilers` が 5 分ごとに、取引の状態と台帳の仕訳を照らす（`completed` なのに release がない、`cancelled` なのに refund がない、など）。日次で、台帳と提供者の精算・銀行の明細を 3 者で照らす（Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md) の考え方）。
 
 **D. 匿名の配送と配送の状態**
 
 1. 売り手が `<Brand>便` のサイズを選び、発送の手続きをする。`shipping` は住所の金庫から配送先と差出人を取り出し、運送会社の API に匿名の配送の受け付けを依頼する（冪等キー `<transaction_id>:ship:<attempt>`）。運送会社が返す受け付けの番号と QR を、売り手に出す。売り手には配送先が見えない。
-2. 売り手が営業所・コンビニ・宅配ボックスで QR を読ませる。運送会社の順位 1 以上の事象（引き受け。引き受けが欠けて輸送中・配達済みが先に届いたら引き受けを補う）で、取引を `shipped` にし、受取評価の自動の完了の期限（発送の 9 日後の 13 時）を書く（[ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md)）。
+2. 売り手が営業所・コンビニ・宅配ボックスで QR を読ませる。運送会社の順位 1 以上の事象（引き受け。引き受けが欠けて輸送中・配達済みや例外が先に届いたら引き受けを補う）で、取引を `shipped` にし、受取評価の自動の完了の期限（発送の 9 日後の 13 時）を書く（[ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md)）。
 3. 「輸送中」「配達済み」の Webhook は、inbox で重複を除き、事象の順位で古いものを無視する。配達済みで取引を `delivered` にし、買い手に受取評価を促す。`delivered` の後の例外（`lost` など）は取引に渡さず、運用の待ち行列にだけ入れる。
-4. Webhook が来ないときは、照会のジョブ（引き受けの後 6 時間ごと）で追跡の状態を取る（[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md)）。
+4. Webhook が来ないときは、照会のジョブ（受け付けの後と引き受けの後 6 時間ごと、QR の期間の終わりの後に 1 回）で追跡の状態を取る（[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md)）。
 
 **E. 保存した検索の新着の通知**
 

@@ -107,8 +107,8 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | 事象の ID。消費者の冪等キー。分割の鍵 |
 | `topic` | `text` | NOT NULL | — | `transaction.paid` など（[stores.md](stores.md) の 4.2 節） |
 | `aggregate_type` | `text` | NOT NULL | — | `transaction`・`listing`・`journal` など |
-| `aggregate_id` | `uuid` | NOT NULL | — | 順序の鍵（SNS FIFO のグループ、または消費者の並べ） |
-| `aggregate_version` | `bigint` | NULL | — | 出品・取引の `version`（古い事象を捨てる） |
+| `aggregate_id` | `uuid` | NOT NULL | — | 対象の ID。届く順序は保証しない（[stores.md](stores.md) の 4.1 節） |
+| `aggregate_version` | `bigint` | NULL | — | 出品・取引の `version`（古い事象を捨てる。`ledger-in` は捨てない） |
 | `schema_version` | `smallint` | NOT NULL | — | `packages/events` の型のバージョン |
 | `payload` | `jsonb` | NOT NULL | — | ID・状態・数・理由のコード・金額。V の値と P の本文を入れない |
 | `trace_parent` | `text` | NULL | — | W3C の Trace Context（[observability.md](../observability.md) の 2.3 節） |

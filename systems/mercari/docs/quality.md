@@ -71,18 +71,24 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - 取引の価格は、取引の作成の時の出品の価格と一致し、買い手の要求の `price` と一致する。
   - 出品が `on_sale` のとき、進行中の取引はない。`trading` のとき、ちょうど 1 つある。
   - 同じ購入の試行の ID からの取引は 1 つ。
+  - 終わった取引に、返していないお金が残らない。支払いの期限・買い手の取り消し・措置と、カードの確定・コンビニの入金を競合させ、提供者の答えと Webhook を遅らせ、失わせる（PROP-PAY-004）。例：期限の処理が照会した直後に買い手が払い、出品は別の人に売れる。
+  - 措置で消した出品の取引も、最後まで進む。異議で戻した後に、売れた品がもう一度買えない（PROP-LST-003）。
   - 参照の実装（1 つのロックで直列に処理）で同じ操作の列を流したとき、成功する購入の数が一致する。
 - **実行**：PR では Testcontainers の PostgreSQL 18 に対して実際のトランザクションと並行度で回す（模型ではなく本物の DB）。夜間は並行度 500 で回す。失敗したシードは縮めて `txn-ref/regressions/` に残し、以後の PR で必ず回す。
 
 **B. 台帳の釣り合いと振り替えの一回性**
 
-- **生成器**：取引の事象（支払いの確定、完了、取り消し、部分の返金、チャージバック、補償）、残高での購入（引き当て、確定、戻し）、振込（依頼、成功、失敗の戻し）、売上金の期限（`legal.*` の組み合わせごと）を、重複（0〜5 回）、遅れ、順序の入れ替えで生成する。ledger の消費者の停止と再開を混ぜる。
+- **生成器**：取引の事象（支払いの確定、完了、取り消し、部分の返金、チャージバック、補償）、残高での購入（引き当て、確定、戻し）、振込（依頼、成功、失敗の戻し）、売上金の期限（`legal.*` の組み合わせごと）を、重複（0〜5 回）、遅れ、順序の入れ替えで生成する。ledger の消費者の停止と再開を混ぜる。残高での購入では、`hold_balance` の答えの欠け、同じ `Idempotency-Key` の再送、T5 の戻しを混ぜる。返金と振込の依頼では、行を書いた後・依頼の後・相手が受けた後のそれぞれで処理を止める。
 - **性質**：
   - すべての仕訳の行の和は 0。全口座の残高の和は 0。
   - 残高の行は、仕訳の行の和と一致する。
   - `seller_proceeds`・`balance_reserved` の残高は負にならない。
   - 1 つの取引で、release と refund（と部分の返金の `settle`）は合わせて 1 回。重複の事象で増えない。
   - 決着した `escrow` の残高は 0。
+  - `paid` の取引には、買い手が払った額と同じ預かりがある（残高だけの購入を含む）。例：引き当てを戻した後の再送で、預かりが空のまま `paid` にならない（PROP-PAYOUT-006）。
+  - 終わった取引の預かりと引き当ては 0 で、買い手に戻った額は払った額と一致する。`cancelled` を `paid` より先に読む順、ポイントとコンビニ払いの取引が期限で終わる場合を含む（PROP-LED-008）。
+  - 提供者の返金と銀行への依頼は、どこで止めても、再開の後に 1 回だけ着く（PROP-PAY-006、PROP-PAYOUT-001）。
+  - 大阪への切り替え：core と ledger を別々の時刻まで戻し、[disaster-recovery.md](runbooks/disaster-recovery.md) の 7 と 10 の片付けをした後に、取引のない支払いと預かりが残らず、同じ申請が 2 回振り込まれない。
   - `completed` の取引の売り手の売上金の増分は、代金 − 手数料（表のバージョン）− 送料（表のバージョン）と 1 円も違わない。
   - 無効の `legal.*` の仕訳の型（失効、交換）は一度も書かれない。
   - 参照の実装（`ledger-ref`：事象を素直に足し引き）の残高と一致する。
@@ -96,6 +102,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - 自動の完了：発送の時刻ごとに、期限が 9 日後の 13:00 になること。12:59:59 で働かず、13:00 から 1 分以内に働くこと。
   - 紛争の停止：期限の 1 時間前に `disputed`、3 日後に解消したら、期限が 3 日延びること。紛争の間に期限の処理を何度回しても遷移しないこと。
   - 期限の処理の停止：`deadline-runner` を 2 時間止め、再開で溜まった取引をすべて処理し、二重に遷移しないこと。
+  - 期限のやり直し：相手先の答えが不明で 5 分後に回した期限が、2 回目に「前に処理した」とされず、もう一度決まること。
   - 期限と利用者の操作の競合：期限の処理と受取評価・キャンセルの同意が同じ取引に同時に来たとき、どちらか一方だけが遷移し、決定表の順で結果が決まること。
 - **性質**：任意の取引の事象と時刻の列で、`completed` に着いた取引は必ず受取評価（買い手か期限）を経ている。期限の遷移は期限の時刻より前に起きない。
 
@@ -104,12 +111,14 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **運送会社の模型**：`carrier-sim` が、受け付け・引き受け・輸送中・配達中・配達済み・例外の事象を、重複（0〜5 回）、遅れ（0〜48 時間）、順序の入れ替え、欠け（Webhook が来ない）、署名の誤り、未知の状態で生成する。照会の API の時間切れも混ぜる。
 - **性質**：
   - 配送の行の順位と取引の状態は単調に増える。古い事象で戻らない。
-  - 匿名の配送で、順位 1 以上の運送会社の事象（引き受け。欠けたら輸送中・配達済みから補う）がない取引は `shipped` にならない。売り手の操作だけでは `shipped` にならない（[ADR-0042](decisions/0042-carrier-event-ranking-and-implied-acceptance.md)）。
+  - 匿名の配送で、順位 1 以上か例外の運送会社の事象（引き受け。欠けたら輸送中・配達済み・例外から補う）がない取引は `shipped` にならない。売り手の操作だけでは `shipped` にならない（[ADR-0042](decisions/0042-carrier-event-ranking-and-implied-acceptance.md)）。
   - `delivered` の後の例外（`lost` など）は取引の状態を変えず、運用の待ち行列にだけ入る。
   - Webhook がすべて欠けても、照会で最後の状態に収束する（仮想の時計で 24 時間以内）。
   - 配達済みの事象だけで `received` にならない。
   - 署名の誤りの通知は inbox に入らない。
-- **競合の場面**：配達済みの Webhook と買い手の受取評価が同時、引き受けの Webhook と売り手のキャンセルの同意が同時、自動の完了の期限と例外（`lost`）の事象が同時。
+  - 運送会社が引き受けた往路の取引は、処理をどこで止めても、再開の後に `shipped` 以降になる。紛争の間の引き受け、QR の期間の最後に渡して Webhook が欠けた場合、例外が引き受けより先に届いた場合を含む（PROP-SHP-007）。
+  - 運送会社が引き受けた往路の取引は、発送の後の運用の判断でしか取り消されない（PROP-TXN-010）。例：引き受けの事象の処理の途中で、48 時間の期限が来る。
+- **競合の場面**：配達済みの Webhook と買い手の受取評価が同時、引き受けと、キャンセルの同意・申し出の 48 時間の期限・措置・運用の返金の判断のそれぞれが同時、取り消しと新しい QR の発行が同時、返送の引き受けと返送の期限が同時、自動の完了の期限と例外（`lost`）の事象が同時。運送会社の `cancelShipment` の答えは、取り消せた・もう引き受けた・答えなしの 3 つを混ぜる。
 
 **E. 検索と保存した検索**
 
@@ -184,11 +193,11 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | カテゴリ・ブランド・価格の提案（E4） | PROP-CAT-001〜006 | [categories-brands-and-pricing-suggestions.md](architecture/categories-brands-and-pricing-suggestions.md) の 10 節 |
 | 検索と発見（E5） | PROP-SRCH-001〜007 | [search-and-discovery.md](architecture/search-and-discovery.md) の 11 節 |
 | 保存した検索（E6） | PROP-SS-001〜007 | [saved-searches-and-alerts.md](architecture/saved-searches-and-alerts.md) の 11 節 |
-| 取引（E7） | PROP-TXN-001〜009、DT-TXN-001 | [transactions-and-state-machine.md](architecture/transactions-and-state-machine.md) の 15 節 |
-| 決済と預かり（E8） | PROP-PAY-001〜005、DT-PAY-001、DT-CB-001 | [payments-and-escrow.md](architecture/payments-and-escrow.md) の 16 節 |
-| 台帳と売上金（E9） | PROP-LED-001〜007 | [ledger-and-proceeds.md](architecture/ledger-and-proceeds.md) の 14 節 |
-| 振込とポイント（E10） | PROP-PAYOUT-001〜005 | [payouts-and-points.md](architecture/payouts-and-points.md) の 14 節 |
-| 配送の連携（E11） | PROP-SHP-001〜006 | [shipping-integrations.md](architecture/shipping-integrations.md) の 14 節 |
+| 取引（E7） | PROP-TXN-001〜010、DT-TXN-001 | [transactions-and-state-machine.md](architecture/transactions-and-state-machine.md) の 15 節 |
+| 決済と預かり（E8） | PROP-PAY-001〜006、DT-PAY-001、DT-CB-001 | [payments-and-escrow.md](architecture/payments-and-escrow.md) の 16 節 |
+| 台帳と売上金（E9） | PROP-LED-001〜008 | [ledger-and-proceeds.md](architecture/ledger-and-proceeds.md) の 14 節 |
+| 振込とポイント（E10） | PROP-PAYOUT-001〜006 | [payouts-and-points.md](architecture/payouts-and-points.md) の 14 節 |
+| 配送の連携（E11） | PROP-SHP-001〜007 | [shipping-integrations.md](architecture/shipping-integrations.md) の 14 節 |
 | メッセージとコメント（E12） | PROP-MSG-001〜006 | [messaging-and-comments.md](architecture/messaging-and-comments.md) の 10 節 |
 | 評価と信用（E13） | PROP-RAT-001〜005、DT-RAT-001 | [ratings-and-reputation.md](architecture/ratings-and-reputation.md) の 10 節 |
 | T&S（E14） | PROP-TS-001〜008 | [trust-and-safety.md](architecture/trust-and-safety.md) の 18 節 |
@@ -199,7 +208,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | セキュリティ（E1、E18） | PROP-SEC-001〜003 | [security.md](architecture/security.md) の 12 節 |
 | 観測（E1、E18） | PROP-OBS-001 | [observability.md](architecture/observability.md) の 13 節 |
 
-- 横断の性質：二重の販売なし（2.2.1 節 A）は PROP-TXN-001・003・008 と PROP-LST-001、お金（同 B）は PROP-LED-001〜007・PROP-PAY-001〜005・PROP-PAYOUT-001〜005・PROP-DSP-002〜005、期限（同 C）は PROP-TXN-006・007・009・PROP-RAT-001・PROP-DSP-001、配送（同 D）は PROP-SHP-001〜006、検索と保存した検索（同 E）は PROP-SRCH-001〜007・PROP-SS-001〜007、漏れ（同 G）は PROP-MSG-001〜004・PROP-NTF-002〜003・PROP-KYC-002〜003・PROP-SEC-001〜002・PROP-OBS-001・PROP-SRCH-003・007。
+- 横断の性質：二重の販売なし（2.2.1 節 A）は PROP-TXN-001・003・008 と PROP-LST-001、渡した品と払ったお金（同 A・D）は PROP-TXN-010・PROP-PAY-004・PROP-SHP-007、お金（同 B）は PROP-LED-001〜008・PROP-PAY-001〜006・PROP-PAYOUT-001〜006・PROP-DSP-002〜005、期限（同 C）は PROP-TXN-006・007・009・PROP-RAT-001・PROP-DSP-001、配送（同 D）は PROP-SHP-001〜007、検索と保存した検索（同 E）は PROP-SRCH-001〜007・PROP-SS-001〜007、漏れ（同 G）は PROP-MSG-001〜004・PROP-NTF-002〜003・PROP-KYC-002〜003・PROP-SEC-001〜002・PROP-OBS-001・PROP-SRCH-003・007。
 - 統合の工程で足したもの：PROP-SRCH-007（見張りの出品と、売れた品の検索のログイン）、PROP-TXN-009（大阪への切り替えの全体の停止での期限のずらし）。
 - 決定表の行の確定は、各 Story の spec で行う（DT-TXN-001 は 38 行で確定済み。[ADR-0025](decisions/0025-transaction-decision-table-and-deadline-pause.md)）。容量・デリバリーの試験は性質の ID を持たず、[capacity.md](architecture/capacity.md) の 7 節と [delivery.md](architecture/delivery.md) の 11 節の表で確かめる。
 

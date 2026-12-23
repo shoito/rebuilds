@@ -220,7 +220,7 @@ erDiagram
 | `submitted_at` | `timestamptz` | NULL | — | |
 | `last_inquiry_at` | `timestamptz` | NULL | — | 30 分ごとの結果の照会 |
 
-- キー：PK `(id)`。UK `(bank_request_ref)`。索引：`(status, created_at) WHERE status IN ('submitted','unknown','accepted')` — 結果の照会。
+- キー：PK `(id)`。UK `(bank_request_ref)`。索引：`(status, created_at) WHERE status IN ('created','submitted','unknown','accepted')` — 30 分ごとの照会。依頼の前に止まった `created` も拾う。
 - CHECK：`item_count BETWEEN 1 AND 1000`。`method <> 'zengin_file' OR approved_by IS NOT NULL`。`(method = 'zengin_file') = (file_s3_key IS NOT NULL)`（ファイルを書いた後）。
 - RLS：なし（`payouts` の役割、財務）。区分：F。保持：10 年。S1 の量：1 日 30 行。
 
@@ -327,7 +327,8 @@ T&S・運用の判断による振込の止め（ADR-0067 の決まった待ち�
 
 - キー：PK `(purchase_attempt_id)`。部分 UK `(transaction_id) WHERE transaction_id IS NOT NULL`。
 - 索引：`(created_at) WHERE state = 'reserved'` — 照合 T5（15 分の孤立を `reserve_release` で戻す）。
-- CHECK：`amount = points_amount + proceeds_amount + balance_amount`。`amount > 0`。`(state = 'held') = (hold_journal_id IS NOT NULL)`。`(state = 'released') = (release_journal_id IS NOT NULL)`。
+- CHECK：`amount = points_amount + proceeds_amount + balance_amount`。`amount > 0`。`state <> 'reserved' OR hold_journal_id IS NULL`。`state <> 'held' OR hold_journal_id IS NOT NULL`。`(state = 'released') = (release_journal_id IS NOT NULL)`。
+- 状態：`reserved` → `held`（預かりへ移した）、`reserved` → `released`（購入の失敗、T5、預かりへ移す前に終わった取引）、`held` → `released`（refund）だけ。`released` からは動かない。この行を `FOR UPDATE` で取ってから仕訳を書くので、移すことと戻すことの両方は起きない。
 - 引き当ての中身（どのロット・口座から幾ら）は `reserve` の仕訳の行と `proceeds_lot_consumptions` が正本。
 - RLS：なし（`ledger` の役割）。区分：F。保持：10 年。S1 の量：1 日 2 万行（見込み）。
 

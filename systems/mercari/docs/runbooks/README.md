@@ -50,7 +50,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 振込の待ち | 口座・電話番号・メールの変更、新しい端末の SMS のログイン、回復の後 72 時間 | [ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md) | — |
 | 運用のお金の介入の 1 人の上限 | 返金・一部の返金 3 万円、補償 3,000 円（1 日 3 万円） | [ADR-0060](../decisions/0060-ops-money-interventions-and-proceeds-hold.md) | — （財務の承認） |
 | 提供者の照会の予定 | 5 秒、30 秒、2 分、5 分、30 分ごとに 24 時間 | [ADR-0005](../decisions/0005-payments-via-providers-and-capture-at-purchase.md) | — |
-| 運送会社の照会 | 受け付け・引き受けの後 6 時間ごと、自動の完了の 24 時間前に 1 回 | [ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md) | 運送会社ごとの間隔（運送会社の上限の中で） |
+| 運送会社の照会 | 受け付け・引き受けの後 6 時間ごと、QR の期間の終わりの後に 1 回、自動の完了の 24 時間前に 1 回 | [ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md) | 運送会社ごとの間隔（運送会社の上限の中で） |
 | 非同期の分類器 | p95 60 秒 | [ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) | 公開の前に待つ規則の対象（T&S の責任者と合意） |
 | 保存した検索 | 1 人 30 件、まとめの窓 3 分、プッシュ 1 人 1 日 20 通、同じ利用者と出品は 7 日に 1 回 | [ADR-0023](../decisions/0023-saved-search-alert-windows-and-caps.md) | `ops.saved_search_digest_minutes`（伸ばすだけ） |
 | 値下げの通知 | 100 円以上かつ 5% 以上、1 出品 24 時間に 1 回 | [ADR-0064](../decisions/0064-fanout-batching-quiet-hours-and-caps.md) | — |

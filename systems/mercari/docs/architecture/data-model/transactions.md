@@ -92,7 +92,8 @@ erDiagram
 | --- | --- |
 | 二重の販売なし | `CREATE UNIQUE INDEX transactions_one_active_per_listing ON transactions (listing_id) WHERE state NOT IN ('cancelled','payment_expired')`。購入は出品の条件つきの更新の後に挿入する（[listings-photos-and-catalog.md](listings-photos-and-catalog.md) の 2 節）。この索引は守る物（ADR-0078） |
 | 購入の冪等 | `UNIQUE (buyer_id, purchase_attempt_id)`。同じ試行の再送は既存の取引を返す |
-| 操作の冪等 | `transaction_events` の `UNIQUE (transaction_id, idempotency_key)`。2 回目は前の結果を返す |
+| 操作の冪等 | `transaction_events` の `UNIQUE (transaction_id, idempotency_key)`。2 回目は前の結果を返す。断った遷移（409・422）は行を書かず、同じキーでやり直せる |
+| 受け付けを残して取り消さない | 発送の前の取り消しは、取引の行のロックの中で、`cancelled` でない往路の `shipments` がないことを確かめる（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.4 節） |
 | 状態は遷移の関数だけ | `transactions` の `state`・期限の列の `UPDATE` 権限を `transactions` の役割だけに与え、関数の外の更新は lint で拒む |
 | 期限の拾い | `CREATE INDEX transactions_due ON transactions (next_deadline_at) WHERE next_deadline_at IS NOT NULL` |
 | ロックの順 | 出品 → 取引（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 5.2 節） |
@@ -121,7 +122,7 @@ erDiagram
 | `payment_method` | `text` | NOT NULL | — | `card`・`konbini`・`balance` |
 | `balance_amount` | `bigint` | NOT NULL | `0` | ポイント・売上金・残高で払う額（`hold_balance`） |
 | `state` | `text` | NOT NULL | `'created'` | `created`・`paid`・`cancel_requested`・`shipped`・`delivered`・`received`・`completed`・`disputed`・`cancelled`・`payment_expired` |
-| `resume_state` | `text` | NULL | — | `disputed` に入る前の状態 |
+| `resume_state` | `text` | NULL | — | `disputed` に入る前の状態。紛争の間に引き受けが来たら `shipped`（行 25） |
 | `version` | `bigint` | NOT NULL | `1` | 遷移ごとに 1 上げる |
 | `payment_due_at` | `timestamptz` | NULL | — | 期限の列（5 つ） |
 | `ship_due_at` | `timestamptz` | NULL | — | |
@@ -178,7 +179,7 @@ erDiagram
 | `from_state` | `text` | NULL | — | 作成は NULL |
 | `to_state` | `text` | NOT NULL | — | |
 | `dt_row` | `smallint` | NOT NULL | — | DT-TXN-001 の行（1〜38） |
-| `idempotency_key` | `text` | NULL | — | 画面の `Idempotency-Key`、`payment_inbox`・`carrier_inbox` の ID、期限は `deadline:<列>:<値>` |
+| `idempotency_key` | `text` | NULL | — | 画面の `Idempotency-Key`、`payment_inbox` の ID、`<carrier_inbox の ID>:<事象>`、期限は `deadline:<列>:<next_deadline_at>` |
 | `case_id` | `uuid` | NULL | — | `cases`（content。論理の参照） |
 | `moderation_action_id` | `uuid` | NULL | — | `moderation_cancel` のとき |
 | `rating_id` | `uuid` | NULL | — | `buyer_receipt`・`seller_rating` のとき |

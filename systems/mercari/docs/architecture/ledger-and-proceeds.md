@@ -117,12 +117,12 @@ CREATE TABLE journal_lines (
 | # | 型 | 冪等キー `(source_type, source_id, event)` | 借方 | 貸方 | 使う所 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `hold_psp` | `(transaction, id, hold)` | `psp_receivable` 支払った額 | `escrow` 同額 | カード・コンビニ払いの確定 |
-| 2 | `hold_balance` | `(transaction, id, hold_balance)` | `balance_reserved` 引き当て額 | `escrow` 同額 | 売上金・ポイントでの購入 |
+| 2 | `hold_balance` | `(transaction, id, hold_balance)` | `balance_reserved` 引き当て額 | `escrow` 同額 | 売上金・ポイントでの購入（取引の作成の後、`paid` の前） |
 | 3 | `release` | `(transaction, id, release)` | `escrow` 全額 | `seller_proceeds` 純額、`fee_revenue:sales` 販売の手数料、`fee_revenue:payment` 支払いの手数料、`shipping_payable` 送料 | 完了 |
-| 4 | `refund` | `(transaction, id, refund)` | `escrow` 全額 | 払った手段へ（`psp_receivable`、`balance_reserved` の元の口座、チャージバックなら `psp_chargeback_held`） | 支払いの後の取り消し |
+| 4 | `refund` | `(transaction, id, refund)` | `escrow` 全額 | 払った手段へ（`psp_receivable`、`balance_reserved` の元の口座、チャージバックなら `psp_chargeback_held`） | お金を預かった後に終わった取引（`cancelled`、残高の分がある `payment_expired`） |
 | 5 | `settle` | `(transaction, id, settle)` | `escrow` 全額 | 買い手へ `refund_amount`、残りの代金（価格 − 返金の額）に 5.1 節の式を当てて売り手・手数料・送料へ | 一部の返金の完了 |
 | 6 | `reserve` | `(purchase_attempt, id, reserve)` | 元の口座（`points` のロット、`seller_proceeds`、`user_balance`） | `balance_reserved` | 購入の前の引き当て |
-| 7 | `reserve_release` | `(purchase_attempt, id, reserve_release)` | `balance_reserved` | 元の口座 | 購入の失敗、15 分の孤立 |
+| 7 | `reserve_release` | `(purchase_attempt, id, reserve_release)` | `balance_reserved` | 元の口座 | 購入の失敗、15 分の孤立、預かりへ移す前に終わった取引 |
 | 8 | `chargeback_open` | `(chargeback, id, open)` | `psp_chargeback_held` | `psp_receivable` | チャージバック |
 | 9 | `chargeback_won` | `(chargeback, id, won)` | `psp_receivable` | `psp_chargeback_held` | 同 |
 | 10 | `chargeback_lost_seller` | `(chargeback, id, lost)` | `chargeback_receivable:<seller>` | `psp_chargeback_held` | 同（完了の後） |
@@ -226,6 +226,8 @@ flowchart LR
 
 - release（3）・refund（4）・settle（5）は、`escrow_settlements (transaction_id PRIMARY KEY, kind, journal_id)` に 1 行を同じトランザクションで挿入する。2 つ目は一意の違反になり、種類が同じなら成功、違うなら page（[ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md)）。
 - 決着の後に `escrow` の残高が 0 でなければ、トランザクションの終わりの検査で失敗させる。
+- **払ったお金がそろってから決着させる**：取引の事象は順序が入れ替わって届くので、`paid` より先に `cancelled` を読むことがある。取引を終える事象（`completed`・`cancelled`・`payment_expired`）は、提供者で確定した額 `psp_amount`（支払いが済んでいなければ 0）を持つ。`hold_psp` で預かった額がこれに足りなければ、`ledger` は何も書かず、事象を処理済みにもせず、後で読み直す。足りないまま決着させると、組み合わせの支払いではポイントだけが戻り、後から預かりに入ったカードの代金が残る。
+- `ledger` は、`aggregate.version` の古い事象を捨てない。先に新しい事象（紛争の解消など）を読んでいると、`paid` が古いとして捨てられ、預かりがいつまでも空になる。2 回目の事象は、仕訳の冪等キーで止まる。
 - 期限の後の入金（型 27）は取引の預かりに入れない。`unapplied_payments` に置き、返金で消す。取引の決着とは別の冪等キーである。
 
 ## 6. 売上金のロットと期限（[ADR-0035](../decisions/0035-proceeds-lots-expiry-and-kyc-conversion.md)）
@@ -307,11 +309,11 @@ flowchart LR
 
 | # | 規則 |
 | --- | --- |
-| T1 | `paid` 以降の取引（支払いの手段が提供者か残高）に hold がある |
+| T1 | `paid` 以降の取引（支払いの手段が提供者か残高）に hold がある。残高の分の欠けは、大阪への切り替えの後だけに起こる。事象では直らないので、`reserve` と `hold_balance` を同じ冪等キーで呼び直す |
 | T2 | `completed` の取引に release か settle が 1 つある |
-| T3 | 支払いの後の `cancelled` の取引に refund が 1 つある |
+| T3 | お金を預かった後に終わった取引（`cancelled`・`payment_expired`）に refund が 1 つある |
 | T4 | release の額の内訳 = 取引の価格・手数料・送料（取引の行の表のバージョンで計算し直す） |
-| T5 | 取引に結び付かない `reserve` が 15 分を超えて残っていない（あれば `reserve_release`） |
+| T5 | 取引に結び付かない `reserve` と、終わった取引の `reserve` が、15 分を超えて残っていない（あれば `reserve_release`） |
 
 **第 2 段（台帳の内部）**
 
@@ -348,7 +350,7 @@ flowchart LR
 | 段 | 起きること |
 | --- | --- |
 | 10/14 12:00 | カードの購入の試行 Y。提供者が時間切れを返し、照会は 10 分を超えても「見つからない」→ DT-PAY-001 の行 10 で `failed`。取引は `cancelled`、出品は販売中に戻り、別の買い手が買った |
-| 10/15 06:00 | 提供者の 10/14 の精算のファイルに、試行 Y の確定 3,000 円の行がある（提供者の側で遅れて確定していた） |
+| 10/15 06:00 | 提供者の 10/14 の精算のファイルに、試行 Y の確定 3,000 円の行がある（提供者の側で遅れて確定し、Webhook も欠けた。Webhook が来れば、その時に返す。[payments-and-escrow.md](payments-and-escrow.md) の 8.3 節） |
 | 10/15 06:10 | 第 3 段の E1 が外れを見つける。参照の番号が試行 Y と一致し、相手がわかる。`unapplied_receipt`：`psp_receivable` 3,000 / `unapplied_payments` 3,000。外れの種類 `late_capture` |
 | 10/15 06:11 | `payments` が全額の返金を依頼（冪等キー `<attempt_Y>:orphan_refund`）。返金の確定で `unapplied_refund`：`unapplied_payments` 3,000 / `psp_receivable` 3,000 |
 | 10/16 06:10 | 提供者の精算に返金の行 −3,000 円。E1 が一致を確かめ、外れを `resolved` にする |
@@ -410,6 +412,7 @@ flowchart LR
 
 - **PROP-LED-001（釣り合い）**：任意の事象の列（支払い、完了、取り消し、一部の返金、チャージバック、補償、振込、ポイント、期限）を重複（0〜5 回）・遅れ・順序の入れ替えで流し、各仕訳の和 0、全口座の和 0（[quality.md](../quality.md) の 2.2.1 節 B）。
 - **PROP-LED-002（一回性）**：1 取引で release・refund・settle は合わせて 1 回。決着した `escrow` は 0。
+- **PROP-LED-008（そろってから決着）**：カードだけ、残高だけ、組み合わせの取引で、`paid`・`dispute_resolved`・`completed`・`cancelled`・`payment_expired` を任意の順と重複で流すと、最後に預かりと引き当ては 0 で、買い手に戻った額か売り手側に渡った額が、払った額と一致する。
 - **PROP-LED-003（売上金の額）**：`completed` の取引の売上金の増分 = 価格 − 手数料 − 送料（表のバージョン）と 1 円も違わない。
 - **PROP-LED-004（負の残高なし）**：4.1 節の制約の口座は負にならない。
 - **PROP-LED-005（ロット）**：任意の入と出の列で I4（ロットの和 = 売上金）。出の戻しはロットの期限を変えない。

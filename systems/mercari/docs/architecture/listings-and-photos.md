@@ -97,7 +97,9 @@ stateDiagram-v2
     on_sale --> removed: 措置
     paused --> removed: 措置
     trading --> removed: 措置（取引の取り消しは紛争の側）
-    removed --> paused: 異議が認められた
+    removed --> paused: 異議が認められた（取引なし）
+    removed --> trading: 異議が認められた（取引が進行中）
+    removed --> sold: 異議が認められた（取引が完了）
     draft --> deleted: 売り手の削除
     on_sale --> deleted: 売り手の削除
     paused --> deleted: 売り手の削除
@@ -122,7 +124,8 @@ stateDiagram-v2
 - `trading` の出品は、措置（`removed`）以外の事象を拒む。売り手は取引中に価格・写真・題名を変えられない。
 - `cancelled`（発送の前）・`payment_expired` の取引で `on_sale` に戻すとき、出品が `removed` なら戻さない（ADR-0002）。発送の後の取り消しは `paused` に戻す（`transactions-and-state-machine.md` の 6.3 節、ADR-0027）。戻すときは `version` を上げ、古い画面からの購入を 409 にする。
 - `under_review` は、入る前の状態を `resume_to`（`on_sale`・`paused`）に持つ。審査で問題がなければそこへ戻す。
-- `removed` から戻るのは異議が認められたときだけで、`paused` に戻す（売り手が中身を見直して再開する）。措置の記録は [trust-and-safety.md](trust-and-safety.md) の 9 節。
+- 取引中に `removed` になっても、取引は最後まで進む。完了・取り消し・期限切れの時、出品は `removed` のままにし、取引の遷移は断らない（行 8a）。断ると、同じトランザクションの取引の遷移も戻り、受け取った品の代金が売り手に渡らず、取り消しの返金もできない。
+- `removed` から戻るのは異議が認められたときだけ。戻り先は取引で決める：進行中の取引があれば `trading`、完了した取引があれば `sold`、どちらもなければ `paused`（売り手が中身を見直して再開する）。取引を見ずに `paused` に戻すと、売れた品を売り手がもう一度販売中にできる。措置の記録は [trust-and-safety.md](trust-and-safety.md) の 9 節。
 
 **決定表 DT-LST-001（草案）**：上から順に評価し、最初に一致した行を使う。
 
@@ -137,6 +140,7 @@ stateDiagram-v2
 | 7 | `trading` | 取引の取り消し（発送の前）・支払いの期限切れ | - | `on_sale` |
 | 7a | `trading` | 取引の取り消し（発送の後） | - | `paused`（品が売り手の手元にあるとは限らない。[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 | 8 | `trading` | 取引の完了 | - | `sold` |
+| 8a | `removed` | 取引の取り消し・支払いの期限切れ・完了 | - | そのまま（取引の遷移は進める） |
 | 9 | `draft` | 送信 | 写真がすべて `ready`、同期の検査が `allow`・`review` | `on_sale` |
 | 10 | `draft` | 送信 | 写真の処理の待ち、または規則が `wait_for_async` | `screening` |
 | 11 | `draft`・`screening` | 同期の検査が `block` | 完全な一致 | `removed` |
@@ -145,7 +149,7 @@ stateDiagram-v2
 | 14 | `on_sale` | 停止 | 主体は売り手 | `paused` |
 | 15 | `paused` | 再開 | 同期の検査が `allow`・`review` | `on_sale` |
 | 16 | `under_review` | 審査で問題なし | - | `resume_to` |
-| 17 | `removed` | 異議が認められた | `moderation_actions` の取り消しの行がある | `paused` |
+| 17 | `removed` | 異議が認められた | `moderation_actions` の取り消しの行がある | 進行中の取引があれば `trading`、完了した取引があれば `sold`、なければ `paused` |
 | 18 | `draft`・`on_sale`・`paused` | 削除 | 主体は売り手 | `deleted` |
 | 19 | どれでも | 上のどれにも当たらない | - | そのまま（422 `invalid_transition`） |
 
@@ -383,7 +387,7 @@ flowchart TD
 | --- | --- |
 | PROP-LST-001 | 任意の出品の事象（送信、停止、再開、価格の変更、購入、取引の取り消し・完了、措置、異議、削除）の並行の列で、出品の状態は DT-LST-001 の遷移だけを通る。`trading` の出品にはちょうど 1 つの進行中の取引があり、`on_sale` の出品には 0（[quality.md](../quality.md) の 2.2.1 節 A と同じ生成器） |
 | PROP-LST-002 | 任意の編集の列で、`version` は買い手に見える変更のたびに 1 だけ増え、減らない |
-| PROP-LST-003 | `removed` の出品は、取引の取り消しの後も `on_sale` に戻らない |
+| PROP-LST-003 | `removed` の出品は、取引の取り消しの後も `on_sale` に戻らない。取引中に `removed` になっても取引は最後まで進み、異議で戻した出品の状態は取引と食い違わない（完了した取引の出品は `sold`） |
 | PROP-LST-004 | 任意の合成の写真（EXIF・XMP・IPTC の GPS、Orientation 1〜8、ICC を含む）で、6 つの出力のすべてにメタデータの塊と `GPS` の印がない。向きは Orientation に従って正しい（E3 の合否） |
 | PROP-LST-005 | 任意の 64 ビットのハッシュの組で、距離 3 以下なら `photo_hashes` の引き方が必ず見つける（帯の分け方の参照の実装との比べ） |
 | PROP-LST-006 | `screening` の出品は、同期の検査の結果がない限り `on_sale` にならない（`trust-safety` の停止を注入しても） |
