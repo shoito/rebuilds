@@ -73,7 +73,7 @@ spec の承認の前に、次を確かめる。
 | [syntax-highlighting](architecture/syntax-highlighting.md) | PROP-SYN-001〜003：一部の解析と全体の一致、層の順、1 秒以内の更新 | DT-SYN-001・002：層の重なり、色を切る線 |
 | [workspace-and-files](architecture/workspace-and-files.md) | PROP-WS-001〜005：1 度だけ効く操作、知らせの喪失、名前、検索、置き換えの途中の停止 | DT-WS-001・002：監視の知らせ、操作と名前 |
 | [durability-and-recovery](architecture/durability-and-recovery.md) | PROP-DUR-001〜007：任意の接頭辞からの復元、失う上限、3 者の比べ、保存の途中の停止、打ちながらの保存、繰り返す停止、ほかのプログラムの書き込み | DT-DUR-001〜004：競合、書き方、結果の不明、閉じ方 |
-| [workbench-and-settings](architecture/workbench-and-settings.md) | PROP-WB-001〜004：設定の順、画面の状態の壊れ、組織の値で広がらない、注釈の保存 | DT-WB-001〜003：設定の印、組織の値、プロセスの見張り |
+| [workbench-and-settings](architecture/workbench-and-settings.md) | PROP-WB-001〜005：設定の順、画面の状態の壊れ、組織の値で広がらない、注釈の保存、最初の `Tab` の幅 | DT-WB-001〜003：設定の印、組織の値、プロセスの見張り |
 | [extension-host-and-api](architecture/extension-host-and-api.md) | PROP-EXT-001〜005：呼び出しの重なり、古い提案、ハンドルの取り違え、同じ打鍵で同じ本文、消した拡張が動かない | DT-EXT-002・003：列と期限、状態 |
 | [language-features](architecture/language-features.md) | PROP-LSP-001〜006：古い書き換え、追加の編集、合わせた結果、途中の失敗、同期、見えていた候補の確定 | DT-LSP-001〜004：結果の古さ、補完の確定、整形と名前の変更、書き換えの当て方 |
 | [terminal](architecture/terminal.md) | PROP-TERM-001〜003：最後の画面、任意のバイト列、貼り付け | DT-TERM-001・002：制御の列、リンク |
@@ -91,7 +91,8 @@ spec の承認の前に、次を確かめる。
 
 2026-12-24 の見直し（[design-log.md](architecture/design-log.md)）で壊れた順番は、乱数に任せず、決まった順番の試験として必ず流す。
 
-- **有効化をまたぐ同じ打鍵**（PROP-EXT-004）：「(」の扱いを変える拡張を入れて窓を開き、有効化の前と後に同じキーを押す。新しいバージョンを置いて `Idle` にした前と後でも比べる。
+- **有効化をまたぐ同じ打鍵**（PROP-EXT-004）：「(」の扱いを変える拡張を入れて窓を開き、有効化の前と後に同じキーを押す。新しいバージョンを置いて `Idle` にした前と後でも比べる。「(」に違う決まりを持つ拡張を 2 つ入れ、表を読み終える順を入れ替えて、窓を開き直す。
+- **開いてすぐの `Tab`**（PROP-WB-005）：字下げを 2 とした `.editorconfig` のあるフォルダーを開き、設定の届くのを遅らせて、すぐに `Tab` を押す。閉じている間に設定を書き換えた時も試す。
 - **並べ直しの直後の `Enter`**（PROP-LSP-006）：一覧を見せたまま 1 文字打ち、並べ直した一覧が画面に出る前に `Enter` を押す。
 - **取り消しの後に届く `import`**（PROP-LSP-002）：候補を確定してすぐ取り消し、その後に追加の編集を届ける。
 - **条件の合わない 1 打目**（PROP-REN-003）：2 打の列の 1 打目を、条件の合わない場所で押し、1,000ms の中で文字を打つ。
