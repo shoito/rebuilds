@@ -316,6 +316,19 @@
 | coinbase | [ADR-0073](../systems/coinbase/docs/decisions/0073-osaka-dr-and-market-restart.md) | 大阪で入力の記録を追い続け、再生の終わりを正として板を再開する | 2026-11-15 |
 | coinbase | [ADR-0074](../systems/coinbase/docs/decisions/0074-engine-swap-in-planned-halt-window.md) | エンジンを写しで先に確かめ、予定した板の停止の時間に入れ替える | 2026-11-15 |
 | coinbase | [ADR-0075](../systems/coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定のバンドルとして出す | 2026-11-15 |
+| crowdstrike | [ADR-0001](../systems/crowdstrike/docs/decisions/0001-platform-and-stack.md) | クラウドは共通の基盤を引き継ぎ、端末のセンサーだけを Rust で作る | 2026-12-23 |
+| crowdstrike | [ADR-0002](../systems/crowdstrike/docs/decisions/0002-sensor-in-user-space-with-rust.md) | センサーを利用者の空間で動かし、カーネルのドライバーを作らない | 2026-12-23 |
+| crowdstrike | [ADR-0003](../systems/crowdstrike/docs/decisions/0003-detection-content-as-typed-data.md) | 検知の規則を型のあるデータにし、止まらない解釈器で読む | 2026-12-23 |
+| crowdstrike | [ADR-0004](../systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md) | 更新を輪で広げ、元気だという報告が来た時だけ進む | 2026-12-23 |
+| crowdstrike | [ADR-0005](../systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md) | 更新で壊れた端末が、前の正しい状態に自分で戻る | 2026-12-23 |
+| crowdstrike | [ADR-0006](../systems/crowdstrike/docs/decisions/0006-sensor-failure-decision-table.md) | センサーが間に合わない時に通すか止めるかを、決定表で決める | 2026-12-23 |
+| crowdstrike | [ADR-0007](../systems/crowdstrike/docs/decisions/0007-split-detection-between-sensor-and-cloud.md) | すぐ止める検知は端末で、つなげて見つける検知はクラウドで行う | 2026-12-23 |
+| crowdstrike | [ADR-0008](../systems/crowdstrike/docs/decisions/0008-response-automation-and-blast-limits.md) | 自動の対応を決定表で決め、一度に隔離できる台数に上限を置く | 2026-12-23 |
+| crowdstrike | [ADR-0009](../systems/crowdstrike/docs/decisions/0009-typed-signed-remote-commands.md) | 遠隔の操作を、署名した型の決まった命令だけにする | 2026-12-23 |
+| crowdstrike | [ADR-0010](../systems/crowdstrike/docs/decisions/0010-telemetry-minimization-and-retention.md) | 集める記録を種類ごとに決め、端末の中で伏せてから送る | 2026-12-23 |
+| crowdstrike | [ADR-0011](../systems/crowdstrike/docs/decisions/0011-device-identity-and-tenant-isolation.md) | 端末ごとの鍵で身元を決め、テナントを型で運ぶ | 2026-12-23 |
+| crowdstrike | [ADR-0012](../systems/crowdstrike/docs/decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md) | OS のウイルス対策と並べて使い、評判の供給は境界の後ろに置く | 2026-12-23 |
+| crowdstrike | [ADR-0013](../systems/crowdstrike/docs/decisions/0013-agent-boundaries-and-defensive-only.md) | AI に任せる範囲と、公開の文書に書かないことを決める | 2026-12-23 |
 | kindle | [ADR-0001](../systems/kindle/docs/decisions/0001-platform-and-stack.md) | 組版の核は Rust で 1 つだけ作り、サーバーは共通の基盤に置く | 2026-12-23 |
 | kindle | [ADR-0002](../systems/kindle/docs/decisions/0002-position-model.md) | 本の中の位置を、画面ではなく本文の文字で指す | 2026-12-23 |
 | kindle | [ADR-0003](../systems/kindle/docs/decisions/0003-typesetting-engine.md) | 組版エンジンを自作し、同じ入力から同じ行を作る | 2026-12-23 |
@@ -656,6 +669,7 @@
 | bitwarden | 11 | [intent.md](../systems/bitwarden/docs/intent.md) |
 | browser-run | 11 | [intent.md](../systems/browser-run/docs/intent.md) |
 | coinbase | 19 | [intent.md](../systems/coinbase/docs/intent.md) |
+| crowdstrike | 9 | [intent.md](../systems/crowdstrike/docs/intent.md) |
 | datadog | 10 | [intent.md](../systems/datadog/docs/intent.md) |
 | dropbox | 10 | [intent.md](../systems/dropbox/docs/intent.md) |
 | figma | 6 | [intent.md](../systems/figma/docs/intent.md) |
@@ -860,6 +874,14 @@
 | PM-171 | App Store | メールだけで復旧した買い手に、登録済みの支払いの手段での購入を 72 時間止めてよいか（P15） | 止める。買った物、更新、続いている定期購入は使える。リカバリーコードのある人は止めない | [intent.md](../systems/app-store/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-172 | Kindle | メールだけで回復した読者に、前のメモと続きの場所を見せることと、新しい購入を、72 時間止めてよいか（P22） | 止める。買った本はすぐ読める。リカバリーコードのある人と、前からの端末がある人は待たない | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-173 | Kindle | サインアウトで、その端末の本と記録を消してよいか（P23） | 消す。買った本は取り直せる。未送信のメモは先に送り、送れなければ読者が選ぶ | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-174 | CrowdStrike | S1 で、OS に元からあるウイルス対策を置き換えるか、並べて使うか（P1） | 並べて使う。ファイルの検査は OS に任せ、動きの検知と調査に集中する | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-175 | CrowdStrike | Windows 10 と、新しい仕組みのない Windows 11 を受けるか（P2） | 受けない。カーネルのドライバーを作らずに済む端末だけを対象にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-176 | CrowdStrike | 新しいテナントを、止める設定で始めるか、見つけるだけで始めるか（P3） | 14 日は見つけるだけにし、誤りを直してから止める設定にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-177 | CrowdStrike | 端末の自動の隔離を既定で有効にするか（P4） | 既定は切り。テナントが端末の組ごとに有効にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-178 | CrowdStrike | 自由に命令を打てる遠隔のシェルを S1 で出すか（P5） | 出さない。型の決まった操作だけにする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-179 | CrowdStrike | 顧客が検知の規則の更新を遅らせられる幅（P6） | 最大 48 時間。止めたままにはできない | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-180 | CrowdStrike | 検索できる期間（P7） | 30 日。警告とインシデントは 1 年 | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
+| PM-181 | CrowdStrike | AI の要約の既定（P8） | 切り。L3 の結論の後に、テナントが有効にする | [intent.md](../systems/crowdstrike/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
