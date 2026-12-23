@@ -28,12 +28,13 @@ payout_settings (account_id, currency,
                  monthly_anchor,           -- 1..31（月次）
                  settlement_delay_days,    -- 既定 4 営業日（初回は 7 暦日）
                  default_bank_account_id,
-                 payouts_paused_reason,    -- 口座の不備、マイナス残高、リスクの停止
+                 payouts_paused_reasons,   -- 入金を止めている理由の集合。口座の不備、マイナス残高、リスクの停止、口座の変更
                  updated_at,
                  PRIMARY KEY (account_id, currency))
 ```
 
 - 既定は本家の日本に揃えて `manual`。週次・月次を選べる。日次は提供しない（本家の日本と同じ）。
+- **入金を止める理由は、1 つずつ別に持つ。** 付けた処理だけが、自分の理由を外す。1 つでも残っている間は、入金を作らず、銀行にも依頼しない（3 節、4.2 節の 2）。
 - 支払日が休業日なら、翌営業日にずらす。営業日は [ledger.md](ledger.md) の `business_calendars` を使う。
 - **最低入金額** は 1 円（本家の日本。[Payouts](https://docs.stripe.com/payouts)、2026-09-27 に確認）。ただし振込の実費（銀行の振込手数料）を誰が負うかで、実質の下限は変わる。**未検証**：本家の日本の入金手数料の有無と金額（2026-09-27 に確認した範囲では、文書にも [料金](https://stripe.com/jp/pricing) にも記載がない）。決まるまで、入金手数料は 0 円とし、自社の費用に計上する。
 - 入金先の口座は、金融機関コード・支店コード・預金種目（普通・当座）・口座番号・口座名義（カナ）で持つ。名義は全銀の使用文字（半角カナ・英数・一部の記号）に正規化して保存する。
@@ -42,7 +43,7 @@ payout_settings (account_id, currency,
 
 ### 3.1 自動入金
 
-1. 毎営業日 JST 6:00 に、その日が支払日の加盟店を選ぶ。
+1. 毎営業日 JST 6:00 に、その日が支払日で、入金を止める理由のない加盟店を選ぶ。
 2. 加盟店・通貨ごとに、1 つのトランザクションで次を行う（冪等キー `payout:auto:{account_id}:{currency}:{date}`）。
    - `merchant_available` の全スロットを `FOR UPDATE` で読み、残高を確定する（[ledger.md](ledger.md) の 8 節）。
    - 残高が最低入金額未満、またはマイナスなら作らない。
@@ -56,13 +57,14 @@ payout_settings (account_id, currency,
 ### 3.2 手動入金
 
 - `POST /v1/payouts { amount, currency, description?, statement_descriptor? }`。`Idempotency-Key` を受け付ける（[ADR-0004](../decisions/0004-idempotency.md)）。
-- `amount` が `merchant_available` の残高を超えれば 400（`balance_insufficient`）を返す。
+- `amount` が `merchant_available` の残高を超えれば 400（`balance_insufficient`）を返す。入金を止める理由がある間も受けない。
 - BT への `payout_id` の付与はしない。`reconciliation_status` は `not_applicable`（本家と同じ）。
 - 支払いの依頼は、次の振込の締め（4 節）に乗る。
 
 ### 3.3 取り消し
 
 - `pending`（銀行に依頼する前）の入金だけを取り消せる（`POST /v1/payouts/{id}/cancel`）。`payouts_in_transit` → `merchant_available` の仕訳と `payout_cancel` の BT を作り、自動入金なら含めた BT の `payout_id` を外す。
+- 銀行に依頼する直前の見直し（4.2 節の 2）で外した入金も、同じ仕訳で `canceled` にする。
 
 ## 4. 銀行への振込の実行
 
@@ -91,7 +93,7 @@ stateDiagram-v2
     state "canceled" as canceled
 
     [*] --> pending : 入金の作成（3 節）
-    pending --> canceled : 締めの前の取り消し
+    pending --> canceled : 締めの前の取り消し、依頼の直前の見直し
     pending --> transit : 締めて payout_batches で依頼し、銀行が受付
     pending --> failed : 依頼の時点で拒否
     transit --> paid : 結果照会で完了
@@ -100,13 +102,16 @@ stateDiagram-v2
 ```
 
 1. **締め**：1 日に数回（例：9:00、13:00）、`pending` の入金を銀行ごと・払出口座ごとにまとめ、`payout_batches` を作る。まとめる件数は銀行の上限に合わせる。
-2. **依頼**：銀行アダプタが総合振込を依頼する。依頼の前に `payout_batches.bank_request_ref` を採番して保存し、再送では同じ番号を使う（[ADR-0004](../decisions/0004-idempotency.md) のコネクタの層と同じ考え方）。
+2. **依頼**：最初の依頼の直前に、まとめた入金を 1 件ずつ見直す。加盟店に入金を止める理由があるか、行の口座がもう入金先でなければ、その入金をまとめから外し、`canceled` にする（3.3 節）。残った件数と合計で依頼する。再送では中身を変えない。銀行アダプタが総合振込を依頼する。依頼の前に `payout_batches.bank_request_ref` を採番して保存し、再送では同じ番号を使う（[ADR-0004](../decisions/0004-idempotency.md) のコネクタの層と同じ考え方）。
 3. **結果が不明なとき**：タイムアウトなどで受付の成否が分からなければ、再依頼せず、結果照会の API で `bank_request_ref` の状態を確かめてから次の手を決める。照会しても分からなければ、Ops の確認に回す（二重の振込を防ぐことを優先する）。
 4. **受付**：各入金を `in_transit` にし、`arrival_date` を着金の見込み日（当日扱いの締めに間に合えば当日、でなければ翌営業日）にする。`payout.updated` を出す。
 5. **完了**：結果照会で振込の完了を確かめたら `paid` にし、`payout.paid` を出す。出金は銀行の明細で確かめ、`payouts_in_transit` → `bank_cash:payout` の仕訳を書く（5 節の照合）。
 
+- 依頼した後に止める理由が付いた入金は、Ops が銀行に組戻しを頼む。戻るとは約束できない。
 - 振込の依頼人名には、加盟店が設定した `statement_descriptor` を載せる（本家の Payout の `statement_descriptor`）。全銀の使用文字に変換し、桁数を超える部分は切る。
 - 払出口座の残高が足りないと振込は失敗する。締めの前に、払出口座の残高とその回の合計を比べ、足りなければ依頼せず Ops に通知する（資金の移動は人が行う）。
+
+> 2026-12-24 の注記：依頼の直前の見直しを足し、止める理由を 1 つの欄から集合に変えた。前は、止める理由を入金を作る時にだけ見ていた。6:00 に作った後で止めても、9:00 の締めで送られた。理由の欄が 1 つなので、リスクの停止と口座の変更が重なると、片方が終わった時に、もう片方の停止も消えた（使い捨てのモデルで確かめた）。
 
 ### 4.3 失敗と返却
 
@@ -115,6 +120,7 @@ stateDiagram-v2
 | 依頼の時点で拒否（口座なし、名義の不一致など） | `pending` / `in_transit` → `failed` | `payouts_in_transit` → `merchant_available`、`payout_failure` の BT | `failure_code` を銀行の理由から対応表で決める |
 | 完了の後の組戻し・資金返却 | `paid` → `failed` | 返却の着金を明細で確かめてから、`bank_cash:payout` → `merchant_available`、`payout_failure` の BT | 同上 |
 | 締めの前の取り消し | `pending` → `canceled` | `payouts_in_transit` → `merchant_available`、`payout_cancel` の BT | 3.3 節 |
+| 依頼の直前の見直しで外した（止める理由がある、口座がもう入金先でない） | `pending` → `canceled` | 同上 | 自動入金の分は、理由がなくなった後の支払日に含め直す。手動の分は、加盟店が頼み直す |
 
 - 失敗した入金には `failure_balance_transaction` を設定し、`payout.failed` を出す（本家と同じ）。
 - 自動入金が失敗したら、含めた BT は次の自動入金に含め直す。本家のレポートの `retried_payout_id` に当たる関係を `payouts.retried_by_payout_id` に持つ。

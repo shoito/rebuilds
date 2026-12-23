@@ -280,6 +280,10 @@ Stripe の題材の勘定体系（[ledger.md](../../../stripe/docs/architecture/
 - 締めの翌営業日に明細を確定し、締めから 5 営業日目に振り込む。
 - 振込の額 = 締めの時点の `operator_payable` の残高（貸方）。借方（事業者が払う側）なら振り込まず、次の締めに繰り越す。2 回続けて借方なら請求書を出す。
 - 振込は銀行の API か全銀の形式のファイルで行い、出金の確認と組戻しの扱いは Stripe の題材の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) と同じにする。
+- **銀行に送る直前に、行の口座がまだ `active` かを見る。** 違えば `canceled` にして仕訳を戻し、`active` の口座が決まってから作り直す。
+- 組戻しや取り消しの後に、同じ締めの振込を作り直すときは、冪等キーの回数を進める（`payout:{settlement_period_id}:{attempt}`）。同じ締めを 2 回払わないことは、部分一意の索引が守る。
+
+> 2026-12-24 の注記：直前の見直しと、冪等キーの回数を足した。前は、振込の行を作った後に口座を戻しても、行に書いた口座へ送られた。冪等キーが締めごとに 1 つだったので、組戻しになった振込は、作り直せなかった（使い捨てのモデルで確かめた）。
 
 ```sql
 settlement_periods (id, operator_id, period_start, period_end, status,  -- 'open' | 'closed' | 'statement_final' | 'paid' | 'carried_over'
@@ -325,6 +329,7 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 
 - カードの情報は PSP の SDK だけが扱う。この基盤は PCI DSS の対象を最小にする（PSP のトークンだけを持つ）。範囲の判定は `security.md` で確かめる。
 - 事業者の振込先の口座は KMS で暗号化して持つ。変更は事業者の管理者の操作と、この基盤の運用の 2 人の承認を要し、変更の後の最初の振込の前に、事業者の登録済みの連絡先へ知らせる（振込先の乗っ取りへの対策）。
+- **「自分たちの変更ではない」と返ってきたら、`finance_ops` の 1 人が、その口座をすぐ `disputed` にする。** 止めるだけなので、2 人を待たない。`active` の口座がないので、その間は振り込まない。前の口座に戻すのは、2 人の承認で行う（2026-12-24 に足した。前は、返事が来た後の動きがなく、前の口座に戻すまでの間に振り込まれた）。
 - 返金・訂正・償却・仮勘定の解消は、権限・上限・承認・監査ログを必須にする（`support-and-operations-tools.md`）。
 - PSP の Webhook は署名を確かめ、再送の攻撃を時刻と ID で弾く。
 - 支払いのログに、カードの表示用の情報より多くを書かない。乗客の名前と正確な位置を書かない。
@@ -344,6 +349,7 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 - **PROP-PAY-005（照合の冪等）**：同じ精算のファイルと明細を何度取り込んでも、照合の仕訳の数と額は 1 回目と同じ。
 - **PROP-PAY-006（結果不明）**：任意の PSP の応答（成功・失敗・タイムアウト・遅れた Webhook）の列で、`unknown` の操作がある間、同じ支払いに次の操作が送られない。
 - **PROP-PAY-007（残らない与信）**：任意の PSP の応答と、Trips と Payments の間の事象の任意の順序・重複の列（切り替えで、キューの事象と支払いの行を失う列を含む）の後で、終わって料金も決まった乗車に、確定も取り消しもされない与信が残らない。
+- **PROP-PAY-008（振込先）**：任意の口座の変更・異議・締め・組戻しの列で、異議の後に、変えられた口座へ振り込まれない。締めごとの振込は高々 1 回で、口座が決まれば必ず払われる。
 
 ### 15.3 結合・障害注入
 
@@ -362,7 +368,7 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 | E8 | `cancellation-fee-charging` | 5.4 節 |
 | E8 | `ledger-core` | 8 節の口座と仕訳、釣り合いのトリガー（PROP-PAY-003） |
 | E8 | `operator-settlement-and-statements` | 11 節、締め、明細、手数料の請求書（PROP-PAY-004） |
-| E8 | `operator-payouts` | 振込の作成・出金の確認・組戻し |
+| E8 | `operator-payouts` | 振込の作成・送る直前の見直し・出金の確認・組戻し（PROP-PAY-008） |
 | E8 | `three-way-reconciliation` | 12 節（PROP-PAY-005） |
 | E8 | `collection-model-switch` | 10 節の A・B の切り替えと legal のフラグ（L6） |
 | E11 | `fare-adjustment-ui` | 6 節の訂正と返金の画面、承認と上限（support の Story と同じ 1 つ） |
@@ -410,7 +416,7 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 - `capture-before-auth-expiry.md`：与信の期限が近い未確定の支払いの対応。
 - `settlement-close.md`：締めの手順、明細の確定、振込の送信、組戻しの対応。
 - `reconciliation-breaks.md`：ブレイクと仮勘定の調べ方（Stripe の題材の手順を引き継ぐ）。
-- `payout-account-change-review.md`：振込先の変更の確認の手順。
+- `payout-account-change-review.md`：振込先の変更の確認の手順と、異議が来たときの止め方・戻し方。
 
 ### data-model（索引への追加の提案）
 

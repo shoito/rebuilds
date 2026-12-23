@@ -30,7 +30,7 @@ erDiagram
         text currency PK
         text schedule_interval "manual weekly monthly"
         uuid default_bank_account_id FK
-        text payouts_paused_reason
+        text payouts_paused_reasons
     }
     bank_accounts {
         uuid account_id PK, FK
@@ -138,12 +138,13 @@ erDiagram
 | `first_payout_completed_at` | `timestamptz` | NULL | — | |
 | `default_bank_account_id` | `uuid` | NULL | — | |
 | `minimum_amount` | `bigint` | NOT NULL | `1` | 最低入金額（本家の日本は 1 円） |
-| `payouts_paused_reason` | `text` | NULL | — | `bank_account_invalid`・`negative_balance`・`risk_hold`・`bank_account_changed` |
+| `payouts_paused_reasons` | `text[]` | NOT NULL | `'{}'` | 入金を止めている理由の集合：`bank_account_invalid`・`negative_balance`・`risk_hold`・`bank_account_changed`。付けた処理だけが、自分の理由を外す |
 | `updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, currency)`。FK `(account_id, default_bank_account_id)` → `bank_accounts`。
-- CHECK：`schedule_interval <> 'weekly' OR weekly_anchor IS NOT NULL`、`schedule_interval <> 'monthly' OR monthly_anchor BETWEEN 1 AND 31`。
-- 索引：`(schedule_interval, weekly_anchor, monthly_anchor) WHERE payouts_paused_reason IS NULL` — その日が支払日の加盟店を選ぶ（`sweeper`）。
+- CHECK：`schedule_interval <> 'weekly' OR weekly_anchor IS NOT NULL`、`schedule_interval <> 'monthly' OR monthly_anchor BETWEEN 1 AND 31`、`payouts_paused_reasons <@ ARRAY['bank_account_invalid','negative_balance','risk_hold','bank_account_changed']`。
+- 索引：`(schedule_interval, weekly_anchor, monthly_anchor) WHERE payouts_paused_reasons = '{}'` — その日が支払日の加盟店を選ぶ（`sweeper`）。
+- 理由が空かは、入金を作るトランザクションと、銀行への依頼の直前（[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 4.2 節の 2）に、この行をロックして見る。
 - 変更は重要な操作（再認証、監査。[auth-and-keys.md](../auth-and-keys.md) の 3.4 節）。S1 の量：1 万行。
 
 ### 2.2 `bank_accounts`
