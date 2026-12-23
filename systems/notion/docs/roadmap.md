@@ -100,7 +100,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `opfs-poc` | 各ブラウザ（プライベートブラウズを含む）での OPFS と容量の確認（[ADR-0008](decisions/0008-sqlite-wasm-opfs-local-store.md)、[ADR-0013](decisions/0013-offline-availability-policy.md)） |
 | `relay-shard-leases` | 物理クラスタごとの Relay の群れと、論理シャードごとのリース（[collaboration.md](architecture/collaboration.md) の 7.3 節） |
 | `sync-gateway-subscriptions` | ページ単位の購読、`can()` での判定、`page.revoked`、閲覧者が多いページの `page.head`（同じ文書の 7.2 節） |
-| `page-ops-catch-up` | `seq` の飛びの検知と `GET /pages/{id}/ops`、スナップショットの取り直し（同じ文書の 8 節） |
+| `page-ops-catch-up` | `seq` の飛びの検知と `GET /pages/{id}/ops`、スナップショットの取り直し、番号の世代（`seq_epoch`）（同じ文書の 8 節） |
 | `text-crdt-package` | `packages/text-crdt` の Fugue＋Peritext、`block_text_states`、展開（[ADR-0010](decisions/0010-text-crdt-with-server-ordered-structure.md)） |
 | `text-split-join-slices` | text slice と `text_slices` の索引（[collaboration.md](architecture/collaboration.md) の 5.3 節） |
 | `structural-conflict-rules` | 構造とプロパティの規則、兄弟のアンカー、`sync_conflicts`（[ADR-0011](decisions/0011-structural-and-property-conflict-rules.md)、[ADR-0012](decisions/0012-child-order-by-sibling-anchors.md)） |

@@ -27,7 +27,6 @@ erDiagram
     int logical_shard PK "cluster_local スキーマ"
     text holder "Relay のタスク"
     timestamptz expires_at "10 秒"
-    bigint last_sent_id "送り終えた id"
   }
   deletion_jobs {
     uuid workspace_id PK "テナント"
@@ -93,9 +92,9 @@ erDiagram
 
 - 目的：配信とジョブのイベント。変更と同じトランザクションで書き、Relay が Valkey と SQS へ送る（Slack の ADR-0002 と同じ考え方）。
 - 正：[collaboration.md](../collaboration.md) の 7・7.3 節、[capacity.md](../capacity.md) の 3.1 節
-- 読み手：論理シャードごとのリースを持つ 1 つの Relay のタスクが、`id` の順に読む。DB ロール `relay` は `outbox` の読み取りだけを持つ（RLS のポリシーは `relay` に全行を許す）。
-- パーティション：`created_at` の日ごと。送り終えて 2 日たったパーティションを `DROP` する。
-- 規模（S1）：1 日 約 1 億行（1,000 tx/秒のピークの見積もり）、3 日で約 3 億行
+- 読み手：論理シャードごとのリースを持つ 1 つの Relay のタスクが、`id` の順に読む。送り終えた行は消す（[collaboration.md](../collaboration.md) の 7.3 節）。DB ロール `relay` は `outbox` の読み取りと削除だけを持つ（RLS のポリシーは `relay` に全行を許す）。
+- パーティション：`created_at` の日ごと。空になって 2 日たったパーティションを `DROP` する。
+- 規模（S1）：1 日 約 1 億行（1,000 tx/秒のピークの見積もり）。残るのは、まだ送っていない行だけ
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -107,15 +106,15 @@ erDiagram
 | `payload` | jsonb | NO | | 下の表。`page.committed` だけが操作の本体（`ops`）を持つ |
 | `trace_context` | jsonb | YES | | W3C Trace Context（[observability.md](../observability.md)） |
 
-- PK `(id, created_at)`。索引は PK だけ（Relay は `id > last_sent_id` を読む）。
+- PK `(id, created_at)`。索引は PK だけ（Relay は、残っている行を `id` の順に読む）。
 - `workspace_id` を先頭にしない（1 節の例外。Relay がワークスペースをまたいで読む）。
 
 イベントと送り先：
 
 | `event_type` | `payload` | 送り先 |
 | --- | --- | --- |
-| `page.committed` | `{ page_id, seq, tx_id, actor_id, device_id, tx_counter, via, records: [{ type, id, version }], ops }`（`ops` は `page_ops.ops` と同じ） | Valkey `ws:{w}:pg:{page_id}`（行のページなら、データソースの `page_id` のチャンネルにも）、SQS `search-index`・`notify-events`・`db-recompute` |
-| `acl.changed` | `{ acl_version, root_page_id? }` | Valkey `ws:{w}:acl`、SQS `search-acl` |
+| `page.committed` | `{ page_id, seq, acl_version, tx_id, actor_id, device_id, tx_counter, via, records: [{ type, id, version }], ops }`（`ops` は `page_ops.ops` と同じ。`acl_version` は、上げたなら、上げた後の値） | Valkey `ws:{w}:pg:{page_id}`（行のページなら、データソースの `page_id` のチャンネルにも）、SQS `search-index`・`notify-events`・`db-recompute` |
+| `acl.changed` | `{ acl_version, root_page_id? }`（変更ごとに 1 行。`root_page_id` はページか `database` の ID） | Valkey `ws:{w}:acl`、SQS `search-acl` |
 | `member.changed` | `{ member_id, account_id?, role, deactivated }` | Valkey `ws:{w}:m:{member_id}`、SQS `directory-sync`（`global.account_workspaces` の更新） |
 | `inbox.created` | `{ member_id, inbox_item_id }` | Valkey `ws:{w}:m:{member_id}`（バッジの更新） |
 | `job.requested` | `{ job_kind: import / export / reindex, job_id }` | SQS `import-export` |
@@ -127,7 +126,7 @@ erDiagram
 
 ## relay_leases（`cluster_local` スキーマ）
 
-- 目的：論理シャードごとの Relay のリースと、送り終えた位置。物理クラスタの中に持ち、`global` に置かない（[collaboration.md](../collaboration.md) の 7.3 節）。
+- 目的：論理シャードごとの Relay のリース。物理クラスタの中に持ち、`global` に置かない（[collaboration.md](../collaboration.md) の 7.3 節）。
 - 置き場所：各物理クラスタのスキーマ `cluster_local`（2026-09-28 に名前を決めた）。論理レプリケーションの対象にしない。
 - 規模：物理クラスタが持つ論理シャードの数（S1 は 480 行）
 
@@ -136,11 +135,10 @@ erDiagram
 | `logical_shard` | int | NO | | 0〜479 |
 | `holder` | text | YES | | リースを持つ Relay のタスク |
 | `expires_at` | timestamptz | YES | | 期限 10 秒。5 秒ごとに延ばす |
-| `last_sent_id` | bigint | NO | `0` | 送り終えた `outbox.id` |
 | `updated_at` | timestamptz | NO | `now()` | |
 
 - PK `(logical_shard)`。
-- 再シャーディングでは、移動元の Relay が残りを送り終えてからリースを手放す。移動先の行は、移動元の `last_sent_id` から始める。
+- 再シャーディングでは、移動元の Relay が残りを送り終えてからリースを手放す。
 
 ## deletion_jobs
 
@@ -155,7 +153,7 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7 |
 | `kind` | text | NO | | `page_purge` / `workspace_delete` / `history_expire` |
-| `target_id` | uuid | NO | | ページ、またはワークスペース |
+| `target_id` | uuid | NO | | ゴミ箱の根のブロック、またはワークスペース |
 | `state` | text | NO | `'scheduled'` | `scheduled` / `running` / `done` / `failed` |
 | `scheduled_at` | timestamptz | NO | | `purged_at` の 30 日後など |
 | `attempts` | int | NO | `0` | |
@@ -164,6 +162,7 @@ erDiagram
 | `completed_at` | timestamptz | YES | | |
 
 - PK `(workspace_id, id)`。CHECK `kind IN (...)`、`state IN (...)`。UK `(workspace_id, kind, target_id) WHERE state <> 'done'`（同じ対象を二重に予約しない）。
+- 完全に削除したページを運用者が戻すときは、同じトランザクションで `page_purge` の行を消す（[block-model.md](../block-model.md) の 9 節）。
 - 索引 `(workspace_id, state, scheduled_at)`：ワークスペースの削除の進み具合。`(scheduled_at) WHERE state IN ('scheduled','failed')`：`sweeper` の取り出し（例外）。
 
 ## audit_events

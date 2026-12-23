@@ -107,7 +107,7 @@ DB ロール：
 | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。`schema_migrations` を読み書きする |
 | `app` | API・Worker・MCP・公開の描画 | RLS の対象。`BYPASSRLS` を持たない。既定の `search_path` は空。`audit_events`・`platform_audit_events` には `INSERT` だけ |
-| `relay` | Relay | `outbox` の読み取りと `cluster_local.relay_leases` の読み書きだけ。`outbox` のポリシーは `relay` に全行を許す |
+| `relay` | Relay | `outbox` の読み取りと削除、`cluster_local.relay_leases` の読み書きだけ。`outbox` のポリシーは `relay` に全行を許す |
 | `sweeper` | 期限で拾う Worker と運用の道具（2026-09-28 に追加） | 次の表と索引だけを、ワークスペースをまたいで読み、`state` を更新する：`reminders`、`notification_pending_emails`、`webhook_deliveries`、`deletion_jobs`、`abuse_reports`、期限切れの掃除（`page_acl_entries`・`idempotency_keys`・`sync_conflicts` など）。中身の処理は、拾った `workspace_id` でルーターを通し、`app` で行う |
 | `replicator` | 再シャーディング、CDC | 論理レプリケーション |
 
@@ -126,15 +126,15 @@ DB ロール：
 
 | 表 | 論理削除の形 | 物理削除 |
 | --- | --- | --- |
-| `blocks`（ページ） | ゴミ箱の根に `trashed_at`（30 日）→ `purged_at`（30 日、運用者だけが戻せる） | `deletion_jobs` の `page_purge` が部分木と関連の行（スナップショット、操作のログ、ファイル、コメント、通知、索引）を消す。バックアップに最長 35 日（[ADR-0022](../decisions/0022-trash-history-and-deletion-retention.md)） |
-| `blocks`（ページ以外） | `alive = false` | 履歴の日数の後に日次の Worker が消す |
+| `blocks`（ページ、`database`、それらを中に含むブロック） | ゴミ箱の根に `trashed_at`（30 日）→ `purged_at`（30 日、運用者だけが戻せる） | `deletion_jobs` の `page_purge` が部分木と関連の行（スナップショット、操作のログ、ファイル、コメント、通知、索引）を消す。バックアップに最長 35 日（[ADR-0022](../decisions/0022-trash-history-and-deletion-retention.md)） |
+| `blocks`（上に当たらないもの） | `alive = false` | 履歴の日数の後に日次の Worker が消す |
 | `data_sources`・`views` | `alive = false` | 親のブロックの物理削除と一緒 |
 | `comments` | `deleted_at`（本文を消す） | ページの物理削除と一緒 |
 | トークン・同意・招待 | `revoked_at`、`expires_at` | 30 日後に消す |
 | `members` | `deactivated_at`（無効化）、`anonymized_at`（アカウントの削除） | ワークスペースの削除と一緒。作成者などの参照を壊さないため、行は残す |
 | `workspaces`（global） | `status = pending_deletion`（30 日の猶予） | `deletion_jobs` の `workspace_delete` がシャードの行を `workspace_id` で消し、S3 のプレフィックスと検索の文書を消す |
 
-- ゴミ箱の根の子孫は行を書き換えない。祖先の鎖に `trashed_at` のあるページがあれば、ゴミ箱の中とみなす。
+- ゴミ箱の根の子孫は行を書き換えない。祖先の鎖（自身と、間のブロックを含む）に `trashed_at` のあるブロックがあれば、ゴミ箱の中とみなす。
 - 外部キーの `ON DELETE CASCADE` は、ページの物理削除で子の表（`page_snapshots`、`discussions` など）を消すためだけに使う。論理削除では何も消さない。
 
 ### 1.7 主キー・外部キー・パーティション
@@ -146,7 +146,7 @@ DB ロール：
 | 表 | 鍵 | 粒度 | 捨て方 |
 | --- | --- | --- | --- |
 | `page_ops` | `committed_at` | 週 | 30 日を過ぎたら `DROP`（スナップショットに含まれることを確かめてから） |
-| `outbox` | `created_at` | 日 | 送り終えて 2 日たったら `DROP` |
+| `outbox` | `created_at` | 日 | 行は送り終えたら消す。空になって 2 日たったら `DROP` |
 | `sync_conflicts` | `created_at` | 週 | 30 日で `DROP` |
 | `webhook_deliveries` | `created_at` | 週 | 30 日で `DROP` |
 | `inbox_items` | `created_at` | 月 | 180 日で `DROP` |
@@ -310,6 +310,7 @@ erDiagram
   workspace_acl_versions {
     uuid workspace_id PK "shard"
     bigint acl_version "権限のバージョン"
+    uuid seq_epoch "番号の世代"
   }
   discussions {
     uuid workspace_id PK "shard"
@@ -395,7 +396,7 @@ erDiagram
 | `guest_requests` | S | ゲストの追加の申請 | 数千 | 同上 | [permissions-and-sharing.md](permissions-and-sharing.md) の 2.3 節 |
 | `page_acls`、`page_acl_entries` | S | ACL | 500 万、1,500 万 | 同上 | 同上の 4.3 節 |
 | `page_general_access` | S | 一般アクセス | 300 万 | 同上 | 同上の 4.3・7 節 |
-| `workspace_acl_versions` | S | 権限のバージョン | 2 万 | 同上 | 同上の 5 節 |
+| `workspace_acl_versions` | S | 権限のバージョン、番号の世代 | 2 万 | 同上 | 同上の 5 節 |
 | `workspace_settings` | S | ワークスペースの設定 | 2 万 | 同上 | この文書（2026-09-28） |
 | `workspace_security_policies` | S | セキュリティの方針 | 2 万以下 | 同上 | [permissions-and-sharing.md](permissions-and-sharing.md) の 10 節 |
 | `published_sites` | S | 公開サイト | 数十万 | 同上 | 同上の 8 節 |
@@ -412,7 +413,7 @@ erDiagram
 | `idempotency_keys` | S | 冪等性のキー | 数百万 | 同上 | 同上の 4.2 節 |
 | `mcp_grants` | S | MCP の同意と許可 | 数万 | 同上 | 同上の 8・12 節 |
 | `import_jobs`、`export_jobs` | S | ジョブ | 数十万 | 同上 | 同上の 7・12 節 |
-| `outbox` | S | 配信とジョブのイベント | 3 億（3 日） | [operations.md](data-model/operations.md) | [collaboration.md](collaboration.md) の 7.3 節 |
+| `outbox` | S | 配信とジョブのイベント | 未送信の分だけ | [operations.md](data-model/operations.md) | [collaboration.md](collaboration.md) の 7.3 節 |
 | `deletion_jobs` | S | 削除の進み具合 | 数百万 | 同上 | [security.md](security.md) の 7 節 |
 | `audit_events` | S | 監査ログ | 7,300 万（365 日） | 同上 | 同上の 6 節 |
 | `abuse_reports` | S | 通報 | 数万 | 同上 | 同上の 8 節 |
@@ -441,7 +442,7 @@ erDiagram
 | --- | --- | --- | --- |
 | T1 | 親は 1 つ。`parent_type = block` のブロックは、親の `content` にちょうど 1 回だけ現れる。行（`parent_type = data_source`）はどの `content` にも現れない | `blocks.parent_id`・`content` | トランザクションの検証 |
 | T2 | `content` に同じ ID が 2 回現れない。`content` の各 ID の `parent_id` はそのブロック | `blocks.content` | 同上 |
-| T3 | 循環がない。`parent_id` をたどると（行は `data_source` → `database` ブロックを経て）`teamspace` か `member` に着く | `blocks.parent_type`・`parent_id`、`data_sources.database_block_id` | 新しい親の祖先の鎖に動かすブロックがないこと |
+| T3 | 循環がない。`parent_id` をたどると（行は `data_source` → `database` ブロックを経て）`teamspace` か `member` に着く | `blocks.parent_type`・`parent_id`、`data_sources.database_block_id` | 新しい親の祖先の鎖に動かすブロックがないこと。鎖はロックの後に読む |
 | T4 | 親と子は同じワークスペース | 全表の `workspace_id` | 複合キーと RLS。1 トランザクション 1 ワークスペース |
 | T5 | 子を持てない種類の `content` は空 | `blocks.type`・`content` | トランザクションの検証 |
 | T6 | `page_id` は自分を含む最も近い `page` | `blocks.page_id` | ページをまたぐ移動で部分木を書き換える |
@@ -457,11 +458,11 @@ erDiagram
 ### 4.2 順序と冪等
 
 - **ページの `seq`**：1 ページの変更は、`page_seqs` の行ロックで直列になり、`seq` は 1 ずつ隙間なく増える。`page_ops (page_id, seq)` はページの中で一意（[ADR-0005](../decisions/0005-transactions-as-unit-of-change.md)、[collaboration.md](collaboration.md) の 7 節）。
-- **複数のページ**：トランザクションが触れた各ページで `seq` を 1 つ進め、ロックは `page_id` の順に取る。
+- **複数のページ**：トランザクションが触れた各ページで `seq` を 1 つ進め、ロックは `page_id` の順に取る。権限に影響する変更では、その前に `workspace_acl_versions` の行をロックする。ブロックのページ・親・祖先の鎖は、ロックの後に読む（[collaboration.md](collaboration.md) の 7 節）。
 - **データソース・ビュー・コメント**：`database` ブロックを置いたページ（`page_id` の列）、コメントの付いたページの `seq` を消費する。
-- **冪等**：`(workspace_id, device_id)` の `max_tx_counter` 以下のトランザクションは、適用済みとして成功を返す（`device_cursors`）。
+- **冪等**：`(workspace_id, device_id)` の `max_tx_counter` 以下のトランザクションは、適用済みとして成功を返す（`device_cursors`）。最大値だけで決められるのは、端末が要求を 1 つずつ送り、サーバーが番号の順に当てるからである（[collaboration.md](collaboration.md) の 4 節）。
 - **LWW はサーバーの到着順**：`prop.set` の勝ち負けは `seq` の順で決まる。負けた値は `sync_conflicts` に残す（[ADR-0011](../decisions/0011-structural-and-property-conflict-rules.md)）。
-- **outbox**：変更と同じトランザクションで積み、論理シャードごとに 1 つの Relay が `id` の順に送る。ページの中の順序は保たれる。
+- **outbox**：変更と同じトランザクションで積み、論理シャードごとに 1 つの Relay が `id` の順に送り、送り終えた行を消す。ページの中の順序は保たれる。
 - **検索のバージョン**：文書の `index_version` はページの `seq`。古いバージョンで新しいバージョンを上書きしない。
 
 ### 4.3 データベース
@@ -474,7 +475,7 @@ erDiagram
 ### 4.4 権限
 
 - **判定は 1 つの関数**：中身を返す経路は `can(actor, action, block)` を通す。表の上では、`blocks.page_id` → 最も近い `page_acls` を持つ祖先（自身を含む）→ なければ最上位（`teamspaces` か `members`）の暗黙の ACL（[ADR-0004](../decisions/0004-inherited-page-permissions.md)、[ADR-0018](../decisions/0018-permission-levels-and-inheritance.md)）。
-- **ACL のバージョン**：[permissions-and-sharing.md](permissions-and-sharing.md) の 5.2 節の変更は、同じトランザクションで `workspace_acl_versions.acl_version` を 1 上げ、outbox に `acl.changed` を積む。キャッシュのキーは必ず `acl_version` を含む（[ADR-0019](../decisions/0019-workspace-acl-version-cache.md)）。
+- **ACL のバージョン**：[permissions-and-sharing.md](permissions-and-sharing.md) の 5.2 節の変更は、同じトランザクションで、変更ごとに `workspace_acl_versions.acl_version` を 1 上げ、outbox に `acl.changed` を 1 つ積む。キャッシュのキーは必ず `acl_version` を含む（[ADR-0019](../decisions/0019-workspace-acl-version-cache.md)）。
 - **一般アクセスは ACL の一部**：`page_general_access` の行は、同じページの `page_acls` の行があるときだけ置ける（外部キー）。
 - **主体のキーの形**：`page_acl_entries.principal`、検索の `access_keys`、判定の `keys(actor)` は同じ文字列の形（`user:`・`group:`・`team:`・`ws:`・`bot:`・`public`）。ゲストは `user:` だけを持つ。
 - **テナントの中は `member_id`**：`account_id` を持つのは `members` だけ。
@@ -493,7 +494,7 @@ Request ─▶ 認証（global のセッションから account を得る）
         ─▶ shard-router：logical_shard → shard_map → 物理クラスタ → 接続
             BEGIN; SET LOCAL search_path = shardNNN;
                    SET LOCAL app.workspace_id = …; SET LOCAL app.member_id = …
-        ─▶ members から member を解決する（なければ 404）。同じ読み取りで acl_version を得る
+        ─▶ members から member を解決する（なければ 404）。同じ読み取りで、writer から acl_version を得る
         ─▶ ハンドラー（以降のクエリはすべて RLS の下）
         ─▶ COMMIT
 ```
@@ -516,7 +517,7 @@ Request ─▶ 認証（global のセッションから account を得る）
 - `relation_edges` に `from_data_source_id` を足した。
 - ビューの手動の並びは、アンカーの操作からサーバーが振る鍵（`dbx_view_orders.order_key`）で持つ。
 - パーティションの粒度と、主キーにパーティションの鍵を含める規則を決めた（1.7 節）。
-- Relay のリースを `cluster_local` スキーマに置き、送り終えた位置（`last_sent_id`）を持たせた。
+- Relay のリースを `cluster_local` スキーマに置き、送り終えた位置（`last_sent_id`）を持たせた（2026-12-23 に、この位置をやめた。[collaboration.md](collaboration.md) の 7.3 節）。
 - 公開の連携の主体のキーは `bot:{installation_id}` にした（内部の連携は `bot:{integration_id}`）。
 - クエリの結果のキャッシュ（`query_id`）を Valkey に置き、行の変更をデータソースのページのチャンネルにも送る。
 - SQS に `db-recompute` と `directory-sync` を足した。

@@ -61,7 +61,10 @@ S2 と S3 は、S1 の前提の比率を保ったまま、規模だけを伸ば�
 
 - ブロックの読み取り（約 3 万行/秒）、データベースのビューの問い合わせ、権限の判定の祖先の読み取りを、reader 2 台に分ける。
 - ページの読み込みの大部分は、クライアントのローカルの写しと差分の取得で減らす（[collaboration.md](collaboration.md)）。権限の判定の結果はキャッシュする（[permissions-and-sharing.md](permissions-and-sharing.md)）。
-- 書いた直後に読む処理（トランザクションの応答）だけ writer を使う。
+- 読み取りで writer を使うのは、次の 3 つだけ。
+  - 書いた直後に読む処理（トランザクションの応答）
+  - 要求の始めの、メンバーの解決と `acl_version`。主キーで引く 2 行を、API の全要求（ピークで約 2,700 件/秒。2.5 節）で読む。reader の遅れで取り消しが効かなくなるのを防ぐためである（[permissions-and-sharing.md](permissions-and-sharing.md) の 5.1 節）
+  - reader が遅れているときの、権限の読み直し（同じ節）
 
 ### 2.3 DB の接続数
 
@@ -131,7 +134,7 @@ Slack の [capacity.md](../../../slack/docs/architecture/capacity.md) の 3 節�
 | --- | --- | --- |
 | `page_seqs`（ページの `seq` を持つ行） | `fillfactor = 70`、`autovacuum_vacuum_scale_factor = 0.01` | トランザクションごとに更新する。HOT 更新にする |
 | ブロック | `fillfactor = 80` | 本家の更新の比率は upsert の 90%（[data lake](https://www.notion.com/blog/building-and-scaling-notions-data-lake)） |
-| 操作のログ、outbox | 時間でパーティションを切り、古いものを `DROP` する | 大量の挿入と削除を VACUUM に任せない |
+| 操作のログ、outbox | 時間でパーティションを切り、古いものを `DROP` する。outbox は空になったものだけ | 大量の挿入と削除を VACUUM に任せない |
 
 - **トランザクション ID の周回（wraparound）を監視する。** 本家は、単一の DB で VACUUM が追いつかず、周回の危険がシャーディングの引き金になった（[Herding elephants](https://www.notion.com/blog/sharding-postgres-at-notion)）。`age(datfrozenxid)` を監視し、閾値でアラームを出す（[observability.md](observability.md)）。
 

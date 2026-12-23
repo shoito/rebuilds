@@ -121,6 +121,7 @@ SQLite の型は `TEXT`・`INTEGER`・`BLOB`。UUID は文字列、時刻は UNI
 | `state` | TEXT | NO | `pending` / `sending` / `rejected`（`failed_changes` へ移す前） |
 
 - PK `(transaction_id)`。UK `(tx_counter)`。索引 `(workspace_id, tx_counter)`：送る順。
+- 1 つのワークスペースで `sending` にするのは、1 つの要求に入れた分だけ。答えを受けてから次を送る（[collaboration.md](../collaboration.md) の 4 節）。
 
 ## offline_pages、offline_actions
 
@@ -185,6 +186,7 @@ SQLite の型は `TEXT`・`INTEGER`・`BLOB`。UUID は文字列、時刻は UNI
 | `device_id` | この保存の `device_id`（UUIDv7。サーバーの `device_cursors` の鍵） |
 | `next_tx_counter` | 次に振る `tx_counter` |
 | `total_bytes` | 総量 |
+| `seq_epoch:{workspace_id}` | 最後に受け取った番号の世代。サーバーの値と違えば、そのワークスペースの `records` と `text_states` を消して取り直す（[collaboration.md](../collaboration.md) の 8 節） |
 | `account_id` | 持ち主のアカウント（別のアカウントの待ち行列を送らない検査） |
 
 - PK `(key)`。

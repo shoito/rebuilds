@@ -88,6 +88,7 @@ erDiagram
   workspace_acl_versions {
     uuid workspace_id PK "テナント"
     bigint acl_version "権限のバージョン"
+    uuid seq_epoch "番号の世代"
   }
   workspace_settings {
     uuid workspace_id PK "テナント"
@@ -366,7 +367,7 @@ erDiagram
 
 ## workspace_acl_versions
 
-- 目的：ワークスペースの権限のバージョン。権限の変更の直列化と、判定のキャッシュ・検索の文書の鍵（[ADR-0019](../../decisions/0019-workspace-acl-version-cache.md)）。
+- 目的：ワークスペースの権限のバージョン。権限の変更の直列化と、判定のキャッシュ・検索の文書の鍵（[ADR-0019](../../decisions/0019-workspace-acl-version-cache.md)）。番号の世代も置く。どちらも、要求のたびに writer から読む値である。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 5 節
 - 規模：ワークスペースごとに 1 行
 
@@ -374,10 +375,12 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
 | `acl_version` | bigint | NO | `1` | 単調に増える |
+| `seq_epoch` | uuid | NO | `uuidv7()` | 番号の世代。データを失う切り替えのたびに新しい ID にする（[collaboration.md](../collaboration.md) の 8 節）。連番にしないのは、戻した DB で同じ番号になりうるため |
 | `updated_at` | timestamptz | NO | `now()` | |
 
 - PK `(workspace_id)`。
-- 上げるのは共通の関数 `bumpAclVersion(tx)` だけ（lint とレビューで守る）。要求の始めに、メンバーの解決と同じ読み取りで得る。
+- 上げるのは共通の関数 `bumpAclVersion(tx)` だけ（lint とレビューで守る）。要求の始めに、メンバーの解決と同じ読み取りで、writer から得る。
+- `seq_epoch` を変えるのは、[disaster-recovery.md](../../runbooks/disaster-recovery.md) の手順だけ。
 
 ## workspace_settings
 

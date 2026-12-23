@@ -177,8 +177,8 @@ none < can_view < can_comment < can_edit_content < can_edit < full_access
 | データベースの行を作る・プロパティの値と行のページを編集する | — | — | ○ | ○ | ○ |
 | ページの本文を編集する、データベースの構造・ビューを変える | — | — | — | ○ | ○ |
 | ページの履歴を見る・バージョンを戻す | — | — | — | ○ | ○ |
-| ページを移す（実効の権限が変わらない移動） | — | — | — | ○（移動先の親にも `can_edit`） | ○ |
-| ページを移す（実効の権限が変わる移動） | — | — | — | — | ○（移動先の親に `can_edit`） |
+| ページを移す（実効の権限が変わらない移動。中に含むブロックごと移すときも同じ） | — | — | — | ○（移動先の親にも `can_edit`） | ○ |
+| ページを移す（実効の権限が変わる移動。同上） | — | — | — | — | ○（移動先の親に `can_edit`） |
 | ゴミ箱へ入れる・ゴミ箱から戻す | — | — | — | ○ | ○ |
 | 完全に削除する | — | — | — | — | ○ |
 | 共有の設定・一般アクセス・公開・連携の追加 | — | — | — | — | ○ |
@@ -186,6 +186,7 @@ none < can_view < can_comment < can_edit_content < can_edit < full_access
 
 - 履歴の閲覧と復元に `can_edit` 以上が要るのは本家と同じ（[Duplicate, delete, and restore content](https://www.notion.com/help/duplicate-delete-and-restore-content)）。完全な削除を `full_access` に限るのは [block-model.md](block-model.md) の決定と同じ。
 - 「実効の権限が変わる移動」は、移動するページが ACL を持たず、移動の前後で「最も近い ACL を持つ祖先」か最上位が変わる移動である。移動は共有の設定を変えるのと同じ効果を持つので、`full_access` を要る（ADR-0018）。
+- `database` や、中にページ・`database` を含むブロック（トグルなど）を別のページへ移すと、中のページの権限も変わる。中の最上位のページを 1 つずつ移すのと同じ水準を、そのすべてで要る。`database` は、置いてあるページの水準で決める。
 - ゴミ箱へ入れる操作を `can_edit` に許すことは、本家の振る舞いとしては未検証。
 
 ### 4.3 ACL の保存
@@ -197,7 +198,7 @@ ACL は、設定をしたページにだけ持つ（ADR-0004、[block-model.md](
 | `page_acls` | `workspace_id`、`page_id`、`version`、作成・更新の人と日時。行があれば、そのページは ACL を持つ（中身が空でもよい） |
 | `page_acl_entries` | `workspace_id`、`page_id`、`principal`、`level`、`expires_at`、`granted_by` |
 | `page_general_access` | `page_id`、`scope`（`workspace` / `public`）、`level`、`hide_from_search`、`expires_at` |
-| `workspace_acl_versions` | `workspace_id`、`acl_version`。権限に影響する変更のたびに増える番号（5 節）。[search.md](search.md) の「ワークスペースの権限のバージョン」と同じもの。権限の変更と同じトランザクションで上げるので、`global` ではなくシャードに置く（[data-model.md](data-model.md)） |
+| `workspace_acl_versions` | `workspace_id`、`acl_version`。権限に影響する変更のたびに増える番号（5 節）。[search.md](search.md) の「ワークスペースの権限のバージョン」と同じもの。権限の変更と同じトランザクションで上げるので、`global` ではなくシャードに置く（[data-model.md](data-model.md)）。番号の世代 `seq_epoch`（[collaboration.md](collaboration.md) の 8 節）も同じ行に持つ |
 
 `principal` は、[search.md](search.md) の主体のキーと同じ形にする。
 
@@ -307,12 +308,12 @@ level(actor, page):
 
 [ADR-0019](../decisions/0019-workspace-acl-version-cache.md) による。
 
-- ワークスペースに `acl_version`（単調に増える整数）を持つ。権限に影響する変更は、同じトランザクションで `acl_version` を 1 上げる。
-- 要求の始めに、メンバーの解決と同じ読み取りで `acl_version` を得る。キャッシュのキーは、すべて `acl_version` を含む。
+- ワークスペースに `acl_version`（単調に増える整数）を持つ。権限に影響する変更は、同じトランザクションで `acl_version` を 1 上げ、`acl.changed` を 1 つ積む。1 つのトランザクションに変更が 2 つあれば、2 上げて 2 つ積む。受け手が、番号の飛びで抜けに気づけるようにするためである。
+- 要求の始めに、メンバーの解決と同じ読み取りで、**writer から** `acl_version` を得る。キャッシュのキーは、すべて `acl_version` を含む。
   - 主体のキー：`(member_id, acl_version) → keys`
   - ページの `src` と項目：`(page_id, acl_version) → (src, [(principal, level)])`
   - 判定の結果：`(member_id, page_id, acl_version) → level`
-- キャッシュは API のプロセスの中（LRU）に置く（S1）。ミスのときは、再帰の CTE で祖先の鎖（[block-model.md](block-model.md) と共有する）と `page_acls` を 1 回で読む。
+- キャッシュは API のプロセスの中（LRU）に置く（S1）。ミスのときは、再帰の CTE で祖先の鎖（[block-model.md](block-model.md) と共有する）と `page_acls` を 1 回で読む。**同じ問い合わせで `acl_version` も読み、要求の番号より小さければ、writer から読み直す。** reader が遅れていると、取り消す前の権限を新しい番号で覚え、次に権限が変わるまで読ませ続けるためである。
 - 要求は、読んだ `acl_version` の時点で線形化される。変更の確定の後に始まった要求が、古い権限で判定されることはない。
 
 ### 5.2 `acl_version` を上げる変更
@@ -321,14 +322,15 @@ level(actor, page):
 | --- | --- |
 | `page_acls`・`page_acl_entries`・`page_general_access` の変更 | ○ |
 | ページの親の変更（ページの移動）、ゴミ箱へ入れる・戻す、完全に削除する | ○ |
+| `database` と、中にページ・`database` を含むブロックを、別のページへ移す、ゴミ箱へ入れる・戻す | ○（中の最上位のページと `database` ごとに 1） |
 | グループのメンバーの変更、グループの削除 | ○ |
 | チームスペースの参加・退出・ロール・種類・既定の水準の変更 | ○ |
 | メンバーのロールの変更・無効化 | ○ |
 | 連携の能力の変更、トークンの取り消し | ○ |
 | ワークスペースの方針（公開・ゲスト・エクスポートの禁止） | ○ |
-| ブロックの作成・編集・ページ内外の移動、ページのタイトル・本文の変更 | —（ブロックの `page_id` は判定のたびに行から読む） |
+| 上に当たらないブロックの作成・編集・ページ内外の移動、ページのタイトル・本文の変更 | —（ブロックの `page_id` は判定のたびに行から読む） |
 
-- `acl_version` の行は、権限の変更をワークスペースの中で直列にする。S1 の見込み（大きなワークスペースで毎分数十件）では問題にならない。S2 で競合が問題になれば、分け方を新しい ADR で決める（ADR-0019）。
+- `acl_version` の行は、権限の変更をワークスペースの中で直列にする。上げる直前ではなく、検証の前にロックする（[collaboration.md](collaboration.md) の 7 節）。S1 の見込み（大きなワークスペースで毎分数十件）では問題にならない。S2 で競合が問題になれば、分け方を新しい ADR で決める（ADR-0019）。
 
 ### 5.3 移動と共有の反映
 
@@ -338,7 +340,7 @@ level(actor, page):
 flowchart TB
   TX["権限の変更（1 つのトランザクション）<br/>page_acls・親の変更・メンバー・グループ・チームスペースの変更<br/>acl_version += 1<br/>監査ログ（security.md の 6 節）"]
   EV["outbox：acl.changed<br/>workspace_id, acl_version, root_page_id"]
-  GW["Sync Gateway<br/>祖先の鎖に root_page_id を含む購読を判定し直し、<br/>読めなくなった接続に page.revoked を送る<br/>（collaboration.md の 7.2 節）"]
+  GW["Sync Gateway<br/>祖先の鎖に root_page_id を含む購読と、<br/>番号が飛んだ購読を判定し直し、<br/>読めなくなった接続に page.revoked を送る<br/>（collaboration.md の 7.2 節）"]
   SR["検索<br/>search-acl のキューで access_keys を更新する<br/>（search.md の 5.3 節）"]
   NT["通知・Webhook<br/>送る直前に判定し直すので、ここでは何もしない"]
   TX --> EV
@@ -348,11 +350,11 @@ flowchart TB
 ```
 
 - メンバー・グループ・チームスペースの変更のように、特定のページに結び付かない変更は、`root_page_id` を持たない `acl.changed` として流し、Gateway はそのワークスペースの全購読を判定し直す。
-- Gateway は DB に触れない。取りこぼしに備え、Gateway が送る直前にも確かめる経路と、定期の再検証を持つ（[collaboration.md](collaboration.md)）。
+- Gateway は DB に触れない。取りこぼしに備え、送る直前に `acl_version` を比べ、15 分ごとにすべての購読を判定し直す（[collaboration.md](collaboration.md) の 7.2 節）。
 
 ### 5.4 クライアントのローカルの保存
 
-- `page.revoked` を受けたクライアントは、そのページと子孫のブロックを、ローカルの保存（[ADR-0013](../decisions/0013-offline-availability-policy.md)）から消す。
+- `page.revoked` を受けたクライアントは、そのページと子孫のブロックを、ローカルの保存（[ADR-0013](../decisions/0013-offline-availability-policy.md)）から消す。読み込みの途中だった分は、後から届いても保存しない。保存すると、消したはずのページが端末に戻る。
 - 再接続時の照合（[collaboration.md](collaboration.md) の 11 節）で、読めなくなったページはサーバーが「revoked」として返し、クライアントは消す。
 - オフラインの間に、権限を失ったページへ行った編集は、サーバーが拒否する（403）。クライアントは、本人が入力した未送信の変更だけを「送れなかった変更」として本人に示す。
 - オフラインのまま戻らない端末に残ったデータは消せない。引き受ける危険として [security.md](security.md) に書く。

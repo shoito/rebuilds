@@ -31,7 +31,7 @@ Aurora（RLS、論理シャード）
 ```
 
 - `api.<domain>` で独立したサービスにする。Cookie を受け付けず、CORS を許さない（Slack の public-api.md と同じ）。外部の呼び出しの急増が、エディタの反映（NFR-001）に響かないようにする。障害時は ops フラグで公開 API だけを止める。
-- 読み取りは Aurora の reader。書いた直後の読み取りは writer。
+- 読み取りは Aurora の reader。書いた直後の読み取りと、`acl_version` は writer（[permissions-and-sharing.md](permissions-and-sharing.md) の 5.1 節）。
 - パスにワークスペースを含めない（本家と同じ）。トークンが 1 つのワークスペースに結び付き、セルへの振り分け（S3）はトークンの `workspace_id` から行う。
 
 ## 3. 連携とトークン
