@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。トランザクションと行のロックの意味</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">商品とバリエーション、在庫の引き当てと売り越し、フラッシュセールと待合室、チェックアウトと注文の一回性、割引の組み合わせと端数、消費税とインボイス、日本の決済手段、配送と返品、ポッドとショップの移し替え、テーマの言語とエッジのキャッシュ、アプリの基盤と WebAssembly のサンドボックスを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -180,7 +181,7 @@
       <ol>
         <li><strong>引き当て</strong>（支払いの開始）：<code>available −1</code>、<code>reserved +1</code>。期限つき（通常 15 分、セールは 10 分）。カートに入れた時点では押さえない。</li>
         <li><strong>確定</strong>（注文の作成）：<code>reserved −1</code>、<code>committed +1</code>。</li>
-        <li><strong>戻し</strong>（期限切れ・放棄・決済の失敗）：<code>reserved −1</code>、<code>available +1</code>。1 分ごとの掃除が行う。</li>
+        <li><strong>戻し</strong>（期限切れ・買い手の取り消し・決済の失敗）：<code>reserved −1</code>、<code>available +1</code>。取り消しと失敗はその場で、期限切れは 1 分ごとの掃除が戻す。</li>
         <li><strong>配送</strong>：<code>committed −1</code>、<code>on_hand −1</code>。</li>
       </ol>
     </div>
@@ -214,7 +215,7 @@
         </g>
         <g data-step="4">
           <path d="M315,176 V214 H95 V180" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
-          <text x="205" y="234" class="v-mid v-label">戻し：期限切れ・放棄・失敗（1 分ごとの掃除）</text>
+          <text x="205" y="234" class="v-mid v-label">戻し：取り消し・失敗はすぐ、期限切れは 1 分ごと</text>
         </g>
         <g data-step="5">
           <path d="M620,148 H656" class="v-line" marker-end="url(#v-arrow)"/>
@@ -229,7 +230,7 @@
         <li>在庫の数は 1 つではなく、状態ごとの箱に分けて持つ。カートに入れただけでは動かない。</li>
         <li>支払いを始めると、期限つきで 1 つ押さえる（<code>available −1</code>、<code>reserved +1</code>）。</li>
         <li>注文を作ると、同じトランザクションで確定する（<code>reserved −1</code>、<code>committed +1</code>）。</li>
-        <li>期限切れ・放棄・決済の失敗なら、掃除の処理だけが戻す。確定した数は戻さない。</li>
+        <li>買い手の取り消しと決済の失敗はその場で、期限切れは 1 分ごとの掃除が戻す。どちらも、注文に入った数は動かさない。</li>
         <li>発送すると、committed と on_hand が 1 つずつ減る。</li>
         <li>どの経路で書いても、DB の CHECK 制約が available を負にさせない。</li>
       </ol>
@@ -245,6 +246,7 @@
       </div>
       <p class="why">読み出しと更新の間に別のトランザクションが割り込むので、設計は <code>WHERE available &gt;= n</code> の条件つきの更新で 0 行なら取れないとし、<code>available &gt;= 0</code> の CHECK 制約で最後に守ります（inventory-and-reservations.md の 5.2 節）。トランザクションの中でも、既定の READ COMMITTED では直列にならず、割り込みは防げません。</p>
     </div>
+    <p>在庫が負にならなくても、押さえた 1 個を戻す順番を間違えると、払ったのに買えない人や、だれも買えない 1 個が残ります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：在庫 1 個の出品に数千人が来るので、Valkey の先着の印で流量を絞り、条件つきの更新と部分一意の索引で二人に売らない</li>
       <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：数でなく日付の範囲を売るので、同じリスティングで範囲が重なる 2 行を排他の制約で DB が拒む</li>
@@ -403,6 +405,7 @@
       </ol>
       <figcaption>入口が 3 つでも、注文を作る場所は 1 つ。だから注文は 0 か 1 になる</figcaption>
     </figure>
+    <p>買い手が支払いをやめて、もう一度進むと、前の支払いの知らせが後から届くことがあります。支払いごとに番号を付け、前の番号の知らせでは、今の支払いを変えません。</p>
     <div class="quiz" data-answer="2">
       <p class="q">決済の提供者で支払いが成功したら、注文は必ずありますか？</p>
       <div class="opts">

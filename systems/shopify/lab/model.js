@@ -1,6 +1,6 @@
 // Shopify: 200,000 people want the last units. Why does the shop never sell more than it has?
 //
-// Two buyers and the last unit: the smallest crowd that can go wrong.
+// Two buyers and the last unit: the smallest crowd that can go wrong. B pays without a pause. A may leave, or go back and try again.
 // There is no clock and no network here, only what can happen next.
 // Taken from inventory-and-reservations.md 5 (hold, order, release), cart-and-checkout.md 5.3, 7.2 (DT-CHK-001)
 // and 8 (the job that asks again), and payments-integration.md 6 (a notice only says "ask the provider").
@@ -11,15 +11,15 @@ export const designs = [
   { id: 'look', holds: false },                            // the page shows the count, and every payment becomes an order
   { id: 'check', holds: false, checks: true },             // the unit is taken when the order is made, if there is still one
   { id: 'hold', holds: false, checks: true, takes: true }, // the unit is taken when the payment starts
-  // The hold ends after a while, and a payment that comes too late is given back if the unit is gone.
-  { id: 'written', holds: false, checks: true, takes: true, ends: true, mixes: true }, // as the documents had it until 2026-12-23
-  { id: 'now', holds: true, checks: true, takes: true, ends: true },                   // as they have it now
+  // It comes back after a while, or when the buyer goes back. Who pays too late gets the money back if it is gone.
+  { id: 'free', holds: false, checks: true, takes: true, ends: true, mixes: true }, // as the documents had it until 2026-12-23
+  { id: 'number', holds: true, checks: true, takes: true, ends: true },             // and a notice about an earlier try changes nothing. As they have it now
 ];
 
-// How far `npm run lab` goes.
-export const deeper = { tries: 3, failures: 2 };
+// How far `npm run lab` goes: B hesitates like A, both try three times, and twice an answer does not arrive.
+export const deeper = { both: true, tries: 3, failures: 2 };
 
-export function model(design, { tries = 2, failures = 1 } = {}) {
+export function model(design, { both = false, tries = 2, failures = 0 } = {}) {
   // at: where the shop thinks the buyer is: "shop", "bank" (paying), "order" or "refund".
   const start = { stock: 1, failures: 0, buyers: ['A', 'B'].map((name) => ({ name, at: 'shop', left: false, tries: [] })) };
 
@@ -43,41 +43,41 @@ export function model(design, { tries = 2, failures = 1 } = {}) {
 
   function moves(s) {
     const list = [];
+    const can = (name, next, kind) => list.push({ name, next, ...kind });
     s.buyers.forEach(({ name, at, left, tries: all }, b) => {
-      const can = (what, next, kind) => list.push({ name: what, next, ...kind });
       const last = all.length - 1;
       const page = all[last]?.page;
+      const most = both || name === 'A' ? tries : 1;
 
-      if (!left && at === 'shop' && s.stock > 0 && all.length < tries) {
+      if (!left && at === 'shop' && s.stock > 0 && all.length < most) {
         const next = buyer(s, b, { at: 'bank', tries: [...all, { page: 'open', hold: design.takes ? 'held' : 'none', news: false }] });
-        can(`${name} starts to pay`, { ...next, stock: s.stock - (design.takes ? 1 : 0) }, { outside: true });
+        can(`${name} starts to pay${all.length ? ' again' : ''}`, { ...next, stock: s.stock - (design.takes ? 1 : 0) }, { outside: name === 'B' || all.length > 0 });
       }
       if (!left && page === 'open') {
-        can(`${name} pays`, change(s, b, last, { page: 'paid', news: true }), { outside: true });
-        can(`${name} leaves`, buyer(s, b, { left: true }), { outside: true });
-        // The shop closes the payment page and lets go of the unit. The provider sends a notice about that too.
-        if (at === 'bank') can(`${name} goes back`, buyer(change(release(s, b, last), b, last, { page: 'closed', news: true }), b, { at: 'shop' }), { outside: true });
+        // Who has paid comes back to the shop, and the shop asks at once.
+        can(`${name} pays`, learn(change(s, b, last, { page: 'paid' }), b, last));
+        if (s.failures < failures) can(`${name} pays and is cut off`, { ...change(s, b, last, { page: 'paid', news: true }), failures: s.failures + 1 }, { failure: true });
+        if (most > 1 && design.takes) can(`${name} leaves`, buyer(s, b, { left: true }));
+        // The shop closes the payment page and lets go of the unit. The provider sends a notice about that too. On the last try this is like leaving.
+        if (all.length < most && design.ends && at === 'bank') can(`${name} goes back`, buyer(change(release(s, b, last), b, last, { page: 'closed', news: true }), b, { at: 'shop' }), { outside: true });
       }
       all.forEach((t, i) => {
         const read = change(s, b, i, { news: false });
-        const notice = `the ${i < last ? 'old ' : ''}notice about ${name}`;
-        if (t.news) can(`${notice} arrives`, learn(read, b, i));
-        if (t.news && s.failures < failures) can(`${notice} is lost`, { ...read, failures: s.failures + 1 }, { failure: true });
+        if (t.news) can(`the notice about try ${i + 1} of ${name} arrives`, learn(read, b, i));
+        if (t.news && s.failures < failures) can(`the notice about try ${i + 1} of ${name} is lost`, { ...read, failures: s.failures + 1 }, { failure: true });
         if (t.hold === 'held' && design.ends) can(`the hold of ${name} ends`, release(s, b, i));
       });
       // A job asks again about everybody the shop still waits for.
       if (at === 'bank' && page !== 'open' && learn(s, b, last) !== s) can(`the shop asks about ${name}`, learn(s, b, last));
     });
-    // Failures come last, so the shortest failing order has none if it can do without.
-    return [...list.filter((m) => !m.failure), ...list.filter((m) => m.failure)];
+    return list;
   }
 
+  // When nothing is left to happen: what went wrong?
   function wrong(s) {
     if (s.buyers.filter((x) => x.at === 'order').length > 1) return 'sold twice';
-    for (const { at, left, tries: all } of s.buyers) {
-      if (all.some((t) => t.page === 'paid' && !(at === 'order' && t.hold === 'sold'))) return 'paid, no order';
-      if (left && all.some((t) => t.hold === 'held')) return 'kept for nobody';
-    }
+    if (s.buyers.some((x) => x.tries.some((t) => t.page === 'paid' && t.hold !== 'sold'))) return 'paid, no order';
+    if (s.buyers.some((x) => x.tries.some((t) => t.hold === 'held'))) return 'kept for nobody';
     return null;
   }
 
