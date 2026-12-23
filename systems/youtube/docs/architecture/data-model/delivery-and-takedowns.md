@@ -12,6 +12,7 @@
 | Valkey `blocked:{video_id}`、SNS `origin-deny` | — | `svc_blocker`（[stores.md](stores.md) の 1・4 節） |
 
 - **記録してから効かせる**。措置の行（`moderation_actions` など）と outbox の `delivery_block` を同じトランザクションで書き、`delivery-blocker` がこの表に段ごとの時刻を残す。outbox の行がない措置は配信を止めない（ADR-0027）。
+- **止めるか外すかは、この表の行でなく、元の表（`moderation_actions`、`claim_effects`、`copyright_cases`、`account_standing`）で決める**。`delivery-blocker` は、出来事ごとに writer から元を全部読み、行をそれに合わせる（[cdn-and-delivery.md](../cdn-and-delivery.md) の 10.1 節）。
 - 決定から新しい配信の 403 まで p99 30 秒、上限 60 秒（NFR-014）。この表の `decided_at` と各段の時刻の差が SLI の元（[ADR-0067](../../decisions/0067-sli-sources-and-computation.md)）。
 
 ## 1. ER 図
@@ -88,14 +89,14 @@ erDiagram
 | `source_kind` | `text` | NOT NULL | — | `moderation_action`・`copyright_case`・`claim_effect`・`account_standing` |
 | `source_id` | `uuid` | NOT NULL | — | 元の記録か outbox の出来事の ID |
 | `decided_at` | `timestamptz` | NOT NULL | — | 元の記録の時刻（outbox の `created_at`） |
-| `kvs_put_at` | `timestamptz` | NULL | — | KeyValueStore の `b:` を置いた時刻（地域だけの止めは置かない） |
+| `kvs_put_at` | `timestamptz` | NULL | — | KeyValueStore の `b:` を置いた時刻（地域だけの止めは、値に地域を入れて置く） |
 | `kvs_ttl_s` | `integer` | NULL | — | `b:` の寿命（604,800。置き場の 80% で 86,400） |
 | `replica_at` | `timestamptz` | NULL | — | `playable()` の写し（`blocked:`・`pv:`）を書いた時刻 |
-| `origin_at` | `timestamptz` | NULL | — | SNS `origin-deny` を送った時刻 |
+| `origin_at` | `timestamptz` | NULL | — | SNS `origin-deny` を送った時刻（地域だけの止めでは送らない） |
 | `invalidation_id` | `text` | NULL | — | CloudFront の無効化（`#v:{video_id}`） |
 | `invalidated_at` | `timestamptz` | NULL | — | 無効化の完了 |
 | `kvs_removed_at` | `timestamptz` | NULL | — | `b:` を外した時刻（7 日の後か取り消し） |
-| `lifted_at` | `timestamptz` | NULL | — | 取り消しで止めを外した時刻 |
+| `lifted_at` | `timestamptz` | NULL | — | この行の元が、止めを求めなくなったと分かった時刻。ほかの行の元が残っていれば、動画は止まったまま |
 | `lift_source_id` | `uuid` | NULL | — | 取り消しの元（措置の取り消しの行など） |
 | `canary` | `boolean` | NOT NULL | `false` | 見張りの措置（毎日、SLO の計測） |
 | `retry_count` | `smallint` | NOT NULL | `0` | KeyValueStore の更新のやり直し（10 秒ごと 5 回） |
@@ -104,7 +105,7 @@ erDiagram
 - 索引：
   - `(video_id, decided_at DESC)` — 動画の止めの履歴、取り消しの対象。
   - `(kvs_put_at) WHERE kvs_removed_at IS NULL AND kvs_put_at IS NOT NULL` — 7 日の外しの作業と、置き場の使用の割合。
-  - `(decided_at) WHERE replica_at IS NULL OR (kvs_put_at IS NULL AND regions = '{}')` — 60 秒を超えた止めの見張り（Ops を呼ぶ）。
+  - `(decided_at) WHERE replica_at IS NULL OR kvs_put_at IS NULL` — 60 秒を超えた止めの見張り（Ops を呼ぶ）。
 - CHECK：`kind <> 'region' OR regions <> '{}'`、`kvs_removed_at IS NULL OR kvs_put_at IS NOT NULL`、`retry_count BETWEEN 0 AND 5`。
 - 終了したチャンネル（`channel_terminated`）の動画が 5,000 本を超えるときは、直近 30 日に再生のあった動画にだけ `b:` を置き、他は `kvs_put_at` を NULL のまま写しと `origin-cache` の拒否で止める（[accounts-and-safety.md](../accounts-and-safety.md) の 9.3 節）。
 - RLS：なし（運用の表）。保持：1 年（措置の証跡は `moderation_actions` と監査の記録）。

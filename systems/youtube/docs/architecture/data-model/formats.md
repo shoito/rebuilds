@@ -204,7 +204,7 @@ v1.{kid}.{payload}.{sig}
 | `iat`・`exp` | 整数 | UNIX 秒。`exp = iat + 36,000`（10 時間） |
 | `cn` | 整数 | 見張りの印（1 は `canary`。B08） |
 
-- 確かめる側：`event-collector`（`v` と `sid` を出来事と照らす）、`license-proxy`、`api`。大きさは約 330 バイト。
+- 確かめる側：`event-collector`（`v` と `sid` を出来事と照らす。送り直しを受けるため、`exp` でなく `sid` の作成から 30 時間で締め切る）、`license-proxy`、`api`。大きさは約 330 バイト。
 - 鍵は 2 つを並べ 30 日で回す（Secrets Manager `playback-token/{kid}`）。
 
 ### 5.2 エッジのトークン（パスの頭）

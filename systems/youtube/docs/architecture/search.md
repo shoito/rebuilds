@@ -82,7 +82,7 @@ flowchart LR
 | `title`・`description`・`chapters`・`tags`・`channel_name` | kuromoji（`search` の分け方、`kuromoji_baseform`、品詞の除外、`ja_stop`） | 関連度 |
 | `title.word`・`description.word` | `standard` と小文字 | 英字の語の一致 |
 | `tags.kw` | `keyword` | タグの完全一致 |
-| 絞り込みの印 | `state`、`visibility`、`age_restricted`、`made_for_kids`、`mod_flags`、`blocked_regions`、`members_only`、`search_version` | 前の絞り込み（正の判定は `playable()`） |
+| 絞り込みの印 | `state`、`visibility`、`age_restricted`、`made_for_kids`、`mod_flags`、`blocked_regions`、`members_only`、`deleted`、`search_version` | 前の絞り込み（正の判定は `playable()`）。`age_restricted` は、創作者の申告か措置のどちらかがあれば `true`。`deleted` は消えた印（9.2 節） |
 | 数と時刻 | `published_at`、`duration_s`、`engaged_30d`（確定）、`has_captions`、`is_live` | 順位と条件 |
 
 - 説明は先頭 5,000 文字だけを索引に入れる。
@@ -131,7 +131,7 @@ flowchart LR
 
 1. 語ごとに、英字と数字だけなら `*.word`、日本語を含むなら `*.gram` の `match_phrase` を、題・説明・チャプター・チャンネルの名前・タグの `should`（最低 1 つ）にする。全部の語を `must` で結ぶ。
 2. 関連度：kuromoji のフィールドの `multi_match`（`best_fields`）を `should` に置く。重み：題 3.0、チャンネルの名前 2.0、タグ 1.5、チャプター 1.2、説明 1.0。
-3. 絞り込み（`filter`）：`state = published`、`visibility = public`、`mod_flags` に `removed`・`limited_search` がない、`blocked_regions` に閲覧者の地域がない。年齢を確かめていない閲覧者は `age_restricted = false`。
+3. 絞り込み（`filter`）：`deleted` でない、`state = published`、`visibility = public`、`mod_flags` に `removed`・`limited_search` がない、`blocked_regions` に閲覧者の地域がない。年齢を確かめていない閲覧者は `age_restricted = false`。
 4. `captions` へ同じ語で問い合わせ、`video_id` で畳む（区切りの一致の最もよいもの 1 つ）。字幕の重みは手動 0.5、自動 0.3。
 5. 2 つを並べて引き、それぞれ上位 200 を取る。字幕だけで当たった動画は `videos` から文書を束ねて読む。
 
@@ -182,21 +182,29 @@ score  = rel_n · pop · fresh · exact · sub
 
 | outbox の出来事 | 索引の作業 |
 | --- | --- |
-| `video_state_changed`、`video_metadata_updated`、`moderation_action_applied`、`claim_policy_changed` | `videos` の文書を今の状態で書く。公開でなくなったら消す。字幕の区切りの印も書き直す |
-| `captions_ready`、`captions_updated` | `captions` の区切りを作り直す（動画の区切りを全部消してから書く） |
-| `channel_updated` | `channels` と、そのチャンネルの動画の `channel_name` |
-| 毎日の確定の後 | `engaged_30d` を束ねて更新する |
+| `video_state_changed`、`video_metadata_updated`、`moderation_action_applied`、`claim_created`・`claim_policy_changed`・`claim_resolved`、`live_state_changed` | `videos` の文書を今の状態で書く。公開でなくなったら、消えた印に置き換える（9.2 節）。字幕の区切りの印も書き直す |
+| `captions_ready`、`captions_updated` | `captions` の区切りを作り直す。30 秒ごとの位置の全部に書き、文のなくなった位置は消えた印にする |
+| `channel_updated` | `channels` の文書。チャンネルの名前が変わったら、作業がその動画の `search_version` を 1,000 本ずつ上げて `video_metadata_updated` を出す |
+| 毎日の確定の後 | 作業が、`engaged_30d` の変わった動画の `search_version` を 1,000 本ずつ上げて `video_metadata_updated` を出す |
 
-- 書き込みは `search_version`（動画ごとに単調に増えるバージョンの番号）を外部のバージョンにする。古いバージョンで上書きしない。
+- 書き込みは `search_version`（動画ごとに単調に増えるバージョンの番号）を外部のバージョン（`external`）にする。古いバージョンで上書きしない。`channels` の文書は `channels.search_version` を使う。
+- **文書に入る値を変えるトランザクションは、どの表の変更でも、`search_version` を 1 上げ、その番号を outbox に書く。** 照合のブロックの地域、字幕、ライブの始まりと終わりも含む。番号が動かない変更は、索引が古いものとして捨てる。
+- **`search-indexer` は、番号と文書に入る値を 1 つのスナップショットで読み、文書を丸ごと書く。** 読んだ番号が出来事の番号より小さければ、writer から読み直す。遅れた reader の中身で書くと、次にその動画が変わるまで直らない。
+- 文書の一部だけの更新はしない。OpenSearch が文書の番号を 1 つ進めるので（[Update by query](https://docs.opensearch.org/latest/api-reference/document-apis/update-by-query/)、2026-12-24 に確認）、次の更新が古いものとして捨てられる。
 - 公開から索引まで：outbox → relay → SQS → `search-indexer` → `refresh_interval` 5 秒。目標 10 分に対して p95 1 分を見込む。字幕は ASR の後に `captions_ready` が出る（1 時間の目標の大部分は ASR の時間）。
 
 ### 9.2 消す
 
-- 公開でなくなった動画（非公開・削除・措置の `removed`）は、`videos` と `captions` から消す。消すまでの間は `playable()` が落とす。
+- 公開でなくなった動画（非公開・削除・措置の `removed`）は、`videos` と `captions` の文書を、**消えた印**（`deleted = true`、文は空）に置き換え、7 日の後に消す。番号の規則は 9.1 節と同じ。検索は `deleted` の文書を必ず除く。印に置き換わるまでの間は `playable()` が落とす。
+- すぐに消さないのは、OpenSearch が、消した文書の番号を 60 秒しか覚えていないため（`index.gc_deletes`。[Delete document](https://docs.opensearch.org/latest/api-reference/document-apis/delete-document/)、2026-12-24 に確認）。その後に遅れて届いた古い書き込みが、消した動画の文書を戻す。
 
 ### 9.3 作り直し
 
 - 解析や `norm_version` を変えたら、新しい索引（`videos-v{n+1}`）を作り、Aurora と S3 から全部を書き、評価の集まり（12 節）で比べてから別名を切り替える。古い索引は 7 日残す。
+- 新しい索引を作ってから切り替えるまで、出来事は両方の索引に書く。片方だけに書くと、その間の変更が新しい索引にない。
+- リージョンを切り替えた後と、東京へ戻した後も、空の索引から同じ手順で作り直す。残っていた索引は使わない。失った 1 分の変更の文書が、DB より大きい番号で残っている。
+
+> 2026-12-24 の注記：前は、`search_version` を `videos` の列の変化だけで上げていた。`engaged_30d` は文書の一部だけを書き換え、公開でなくなった文書はすぐに消していた。読んだ番号が古い時の扱いと、作り直しの間の出来事の行き先は、書いていなかった。照合のブロックが外れた動画が検索に出ない、止めた動画の文書が索引に戻る、題が古いまま残る、という順番があった（使い捨てのモデルで確かめた）。
 
 ## 10. 失敗と回復
 
@@ -238,8 +246,9 @@ score  = rel_n · pop · fresh · exact · sub
 | --- | --- |
 | PROP-SRCH-001 | 任意の索引の状態（遅れ、古い文書）と任意の `playable()` の状態で、結果に `deny` の動画がない |
 | PROP-SRCH-002 | 任意の題の文字列と、その部分の文字列（2 文字以上、正規化の後）を語にした問い合わせで、その動画が候補 200 件に入る（取りこぼさない） |
-| PROP-SRCH-003 | 任意の出来事の順序・重複で、索引の文書は Aurora の最新の `search_version` の中身になる |
+| PROP-SRCH-003 | 任意の出来事の順序・重複、重なって動く 2 つの `search-indexer`、reader の遅れで、索引の文書は、入る値の全部（照合の地域、チャンネルの名前、`engaged_30d` を含む）が Aurora の最新の中身になる。公開でない動画の文書は、60 秒を過ぎて届いた古い書き込みでも戻らない |
 | PROP-SRCH-004 | 字幕の区切りの境をまたぐ 3 秒以内の語句が、どちらかの区切りで一致する |
+| PROP-SRCH-005 | 任意の時点で索引を作り直しても、DB の最後の 1 分を失って切り替えても、切り替えた後の索引の文書は DB の中身と一致する |
 | DT-SRCH-001 | 絞り込みの決定表：状態 × 公開の範囲 × 年齢 × 地域 × 措置 × メンバー限定 |
 | 評価の集まり | 生成した日本語の動画の題・説明・字幕の 5 万本と、判定つきの問い合わせ 500 個。nDCG@10 と、部分一致の取りこぼし 0 件（[quality.md](../quality.md) の E10） |
 | 負荷 | 検索 1,000 件/秒で p95 300 ms |
@@ -249,7 +258,7 @@ score  = rel_n · pop · fresh · exact · sub
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E10 | `search-poc` | N-gram と kuromoji の索引の大きさ、字幕の区切りの長さ、応答の時間 |
-| E10 | `search-index` | 4・5・9 節（ADR-0041、PROP-SRCH-003・004） |
+| E10 | `search-index` | 4・5・9 節（ADR-0041、PROP-SRCH-003・004・005） |
 | E10 | `japanese-analysis` | 5.1 節（X の題材の `normalizeForSearch` を共有） |
 | E10 | `search-ranking-and-filter` | 6・7 節（ADR-0042、PROP-SRCH-001・002、DT-SRCH-001） |
 | E10 | `search-suggest` | 8 節（**法務の確認待ち：L5**） |

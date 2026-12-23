@@ -213,8 +213,8 @@ ADR-0065。
 | 項目 | S1 | 根拠 |
 | --- | --- | --- |
 | ブローカー | `express.m7g.large` × 3（3 AZ）0.527 USD/時間 | 書き込み：視聴の出来事のピーク 5,000 件/秒 × 300 バイト ≈ 1.5 MB/秒、チャットのピーク 2,000 件/秒 × 400 バイト × 2 トピック ≈ 1.6 MB/秒。複製 3 で計約 9.3 MB/秒。1 ブローカーの持続の書き込みの目安 15.6 MB/秒（[Amazon MSK quota](https://docs.aws.amazon.com/msk/latest/developerguide/limits.html)、2026-10-10 に確認） |
-| パーティション（写しを含む） | 約 600（`watch-events` 96、`watch-events-rejected` 6、`chat-in` 48、`chat-log` 48 の 3 倍） | `express.m7g.large` の勧めは 1 ブローカー 1,000（同じ出典） |
-| 保持 | `watch-events` 7 日、`chat-in` 1 日、`chat-log` 3 日（S3 の Parquet が正本） | [view-counting-and-analytics.md](view-counting-and-analytics.md) の 9 節、[live-chat.md](live-chat.md) の 11 節 |
+| パーティション（写しを含む） | 約 460（`watch-events` 64、`watch-events-rejected` 6、`chat-in` 32、`chat-log` 32、`rec-events` 12、`search-events` 6 の 3 倍） | 数の正本は [stores.md](data-model/stores.md) の 4.2 節。`express.m7g.large` の勧めは 1 ブローカー 1,000（同じ出典） |
+| 保持 | `watch-events` 3 日、`chat-in` 1 日、`chat-log` 3 日（S3 の Parquet が正本） | [stores.md](data-model/stores.md) の 4.2 節 |
 | 認証 | IAM。書き込みは `event-collector`、`live-chat-gateway`、`chat-sequencer` だけ | [security.md](security.md) |
 | 大阪 | `express.m7g.large` × 3（空、トピックの定義だけ） | 7 節 |
 
@@ -312,9 +312,23 @@ sequenceDiagram
 ```
 
 - **読み出しだけの再生**：Aurora を昇格する前でも、大阪の再生の API は二次から `playable()` を判定できる（読み出しだけ）。措置の新しい決定は東京が止まっている間は出せないので、拒否の一覧（KeyValueStore）は CloudFront の側にあり、東京の障害と独立に効き続ける。
-- **失った範囲**：東京の最後の Aurora の写しと RTC の届いた位置から、切り替えまでの書き込み。`dr_events` に記録する。完了を返したアップロードで元のファイルが大阪に届いていないものは、東京の回復の後に写しを確かめる（K1）。
+- **失った範囲**：東京の最後の Aurora の写しと RTC の届いた位置から、切り替えまでの書き込み。`dr_events` に記録する。
+- **昇格した DB は、最大 1 分ぶん古い。** CloudFront、S3、支払いの事業者は、その 1 分を覚えている。次の突き合わせが終わるまで、外す・消す・送る・確定する作業を動かさない。
+
+| 突き合わせるもの | 食い違いの扱い | 終わるまで止める作業 |
+| --- | --- | --- |
+| KeyValueStore の `b:` の全部と、DB の止める元 | 元のない鍵は消さない。「確かめ待ち」の止めを `moderation_actions` に書き（`rule_id = dr-lost-range`。鍵に地域があれば、その地域だけ）、審査の待ち行列に入れる。元があって鍵のない動画は、止める | `delivery-blocker` が `b:` を外すこと |
+| S3 の `orig/` の直近 8 日の分（`video_id` は時刻の順）と、カタログ。東京の S3 と大阪の写しの両方で行う | 行が `uploading`・`completing` なら、先へ進める。行がなければ、メタデータの ID から非公開で題のない行を作り、創作者に知らせる。S3 に届かない間は「ない」とみなさない | アップロードの期限の掃除、`original-deleter` |
+| 事業者の送金の記録と、`payouts` | 事業者にある送金は `submitted` にする。冪等の鍵は 1 日ほどで忘れられるので、鍵だけに頼らない（Stripe の API は 24 時間の後に消す。[Idempotent requests](https://docs.stripe.com/api/idempotent_requests)、2026-12-24 に確認） | 支払いの作業 |
+| 東京の SNS・SQS に渡した出来事と、outbox | キューの中身は大阪にない。大阪の `relay` は、`relayed_at` のある行も、切り替えの前の 1 日分を送り直す（`delivery_block` から）。受け手は `inbox_events` で重複を除く | なし |
+| 東京の `watch-events` と `watch_events`（大阪に写しはない） | 東京の分が読めるまで、切り替えの日を確定しない。戻らないと決まったら、人が失った範囲を記録してから確定する | 1 日の確定と、その後の計上 |
+
+- **Valkey と OpenSearch は空から作る。** 東京の写しは使わない。東京へ戻す時も、東京に残っていた中身を捨ててから始める。
+- **残る限界**：拒否の鍵を置く前だった措置と、失った取り消しは、どこにも残らない。その時刻に決めた担当と権利者に、決め直しを頼む。大阪へ届く前の元のファイルは、東京の S3 が戻らなければ失う（RPO 15 分、K1）。
 - 東京へ戻すのは計画作業。Aurora の切り替え（switchover）で戻し、大阪で作ったレンディションを東京へ写す。
 - 訓練は半年ごと（[runbooks](../runbooks/README.md) の 6 節）。
+
+> 2026-12-24 の注記：前は、切り替えの後にそのまま作業を始めていた。完了を返した動画が 7 日後に期限切れになって消える、失った 1 分に止めた動画が 7 日後にまた再生できる、同じ支払いが 2 回出る、という順番があった（使い捨てのモデルで確かめた）。
 
 ### 7.4 大阪の待機の確認
 

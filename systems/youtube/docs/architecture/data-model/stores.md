@@ -13,17 +13,17 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 
 | 鍵 | 種類 | TTL | 中身 | 書く → 読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
-| `pv:{video_id}` | HASH | なし（正本から作り直す） | `playable()` の入力：`state`、`visibility`、`channel_id`、`publish_at`、`age_restricted`、`made_for_kids`、`mod_flags`、`blocked_regions`、`claim_block`（地域の一覧）、`claim_monetize`、`drm_required`、`deleting`、`channel_state`、`state_version` | `playable-replica` の消費者（outbox）→ `api`・`license-proxy`・`manifest-service`・`recommender`・`search` | この文書（D-16。[ADR-0009](../../decisions/0009-single-tenant-and-playable.md) の「写し」） |
+| `pv:{video_id}` | HASH | なし（正本から作り直す） | `playable()` の入力：`state`、`visibility`、`channel_id`、`publish_at`、`age_restricted`、`made_for_kids`、`mod_flags`、`blocked_regions`、`claim_block`（地域の一覧）、`claim_monetize`、`drm_required`、`deleting`、`channel_state`（`account_standing.state` と `channels.state` の両方から作り、どちらかが止めていれば `stopped`）、`state_version` | `playable-replica` の消費者（outbox）→ `api`・`license-proxy`・`manifest-service`・`recommender`・`search` | この文書（D-16。[ADR-0009](../../decisions/0009-single-tenant-and-playable.md) の「写し」） |
 | `blocked:{video_id}` | 文字列（`{kind}:{regions}`） | 7 日 | 配信の止めの印（`pv:` より先に効く） | `delivery-blocker` → `api`・`manifest-service`・`license-proxy` | [cdn-and-delivery.md](../cdn-and-delivery.md) の 16 節 |
 | `rend:{video_id}` | 文字列（JSON：`active_gen`、`drm_required`、段の一覧） | なし | マニフェストの段の写し | outbox → `manifest-service`・`api` | [packaging-and-drm.md](../packaging-and-drm.md) の 11 節 |
 | `mem:{user_id}:{channel_id}` | 文字列（`valid_until` の UNIX 秒） | `valid_until` まで | 会員の写し | outbox（`membership_changed`、60 秒以内）→ `playable()`・`license-proxy` | [ADR-0056](../../decisions/0056-channel-memberships-via-payment-provider.md) |
-| `sess:{session_id}` | HASH（`account_id`、`at_hash`、`exp`、`step_up_at`、`client_kind`） | 15 分 | アクセストークンの写し | `identity` → `api` | [accounts-and-safety.md](../accounts-and-safety.md) の 13 節 |
+| `sess:{session_id}` | HASH（`account_id`、`at_hash`、`exp`、`step_up_at`、`client_kind`） | 15 分 | アクセストークンの写し。終わったセッションの鍵は、コミットの後と、`sessions_revoked` を受けた時の 2 回消す | `identity`・`api` → `api` | [accounts-and-safety.md](../accounts-and-safety.md) の 5.3・13 節 |
 | `chm:{account_id}` | 文字列（`channel_id` の一覧） | 60 秒 | 役割を持つチャンネル（`app.channel_ids` の元） | `api` | 同上 |
 | `vc:p:{video_id}:{yyyymmddhh}` | 文字列（INCR） | 48 時間 | 仮の視聴の数（時間ごと） | `view-validator` → `api` | [view-counting-and-analytics.md](../view-counting-and-analytics.md) の 5.2 節 |
 | `vc:pub:{video_id}` | 文字列（整数） | 1 時間 | 表示の公開の数（30 秒ごとに作り直す） | `api` → 動画のページ | 同 5.3 節 |
-| `vd:{video_id}:{viewer_key}` | HASH（24 時間の窓の回数、前の `first_frame` の時刻） | 24 時間 | S04・S05 の状態 | `view-validator` | 同 4.3 節 |
+| `vd:{video_id}:{viewer_key}` | HASH（24 時間の窓の回数、前の視聴の `sid` の作成の時刻） | 24 時間 | S04・S05 の状態 | `view-validator` | 同 4.3 節 |
 | `vh:{video_id}` | 文字列 | 1 時間 | 熱い動画の印（分割の鍵を `video_id#bucket` にする） | `view-validator` → `event-collector` | 同 4.3 節 |
-| `uh:{user_id}` | LIST（`video_id`） | 30 日 | 直近 200 本の視聴 | `history-writer` → `recommender` | [recommendations.md](../recommendations.md) の 11.1 節 |
+| `uh:{user_id}` | LIST（`video_id`） | 1 日 | 直近 200 本の視聴 | `history-writer` → `recommender` | [recommendations.md](../recommendations.md) の 11.1 節 |
 | `ua:{user_id}` | HASH（`channel_id` → 関係の特徴） | 7 日 | チャンネルとの関係 | 毎日の作業 → `recommender` | 同 6.2 節 |
 | `hs:{user_id}` | 文字列（`paused`・`search_paused`） | 1 日 | 履歴の設定の写し | outbox（`history_paused`）→ `history-writer`・`recommender` | この文書 |
 | `rf:{user_id}` | SET（`kind:target_id`） | 7 日 | 「興味なし」の写し | `api` → `recommender` | この文書 |
@@ -37,10 +37,10 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | `cs:{simhash}` | SET（`channel_id`） | 1 時間 | 同じ本文の広がり | `api` | 同 6.3 節 |
 | `cset:{channel_id}` | HASH | 10 分 | コメントの設定と一覧の数の写し | `api` | この文書 |
 | `subc:{channel_id}` | 文字列（INCRBY） | なし | 登録者の数の増減（1 分ごとに書き戻す） | `api` | [ADR-0053](../../decisions/0053-handles-and-subscription-tables.md) |
-| `ch_last:{channel_id}` | 文字列（UNIX ミリ秒） | なし | 最後の公開の時刻 | outbox（`video_state_changed`） | [channels-subscriptions-and-notifications.md](../channels-subscriptions-and-notifications.md) の 5 節 |
-| `ch_recent:{channel_id}` | ZSET（`video_id` → 公開の時刻） | なし（30 本に切る） | 直近 30 本 | 同上 | 同上 |
-| `ch_notif:{channel_id}` | LIST（出来事の ID と動画） | 30 日（50 件に切る） | 大きなチャンネルのお知らせ | `notify-planner` | 同 6.6 節 |
-| `ulc:{user_id}` | SET（`channel_id`） | なし | 登録している大きなチャンネル（10 万超） | outbox（`subscription_changed`） | 同 6.6 節 |
+| `ch_last:{channel_id}` | 文字列（UNIX ミリ秒） | 1 日 | 最後の公開の時刻 | outbox（`video_state_changed`） | [channels-subscriptions-and-notifications.md](../channels-subscriptions-and-notifications.md) の 5 節 |
+| `ch_recent:{channel_id}` | ZSET（`video_id` → 公開の時刻） | 1 日（30 本に切る） | 直近 30 本 | 同上 | 同上 |
+| `ch_notif:{channel_id}` | LIST（出来事の ID と動画） | 1 日（30 日以内の 50 件に切る） | 大きなチャンネルのお知らせ | `notify-planner` | 同 6.6 節 |
+| `ulc:{user_id}` | SET（`channel_id`） | 1 日 | 登録している大きなチャンネル（10 万超） | outbox（`subscription_changed`） | 同 6.6 節 |
 | `naff:{channel_id}` | SET（`user_id`） | 2 日 | 親しさの集合 | 毎日の作業 → `notify-worker` | [ADR-0054](../../decisions/0054-notification-fanout-pacing-and-coalescing.md) |
 | `npw:{user_id}` | 文字列 | 10 分 | プッシュの窓の印 | `notify-worker` | 同 6.4 節 |
 | `npq:{user_id}` | LIST（`video_id`） | 10 分 | 窓の中で貯めたプッシュ | `notify-worker` | 同 6.4 節 |
@@ -53,8 +53,13 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | `chat:slow:{stream_id}:{user_id}` | 文字列 | 低速モードの秒 | 低速モード | Gateway | 同上（`slow:` を `chat:slow:` に） |
 | `chat:dup:{stream_id}:{user_id}:{hash}` | 文字列 | 30 秒 | 同じ文の重複 | Gateway | 同上（`dup:` を `chat:dup:` に） |
 
-- Valkey の喪失（[view-counting-and-analytics.md](../view-counting-and-analytics.md) の 9 節ほか）：`pv:`・`rend:`・`mem:`・`blocked:` は Aurora から作り直す。作り直しの間、`playable()` は Aurora の読み出しの写しを読む（遅くなるが閉じない）。`blocked:` がない間も KeyValueStore の `b:` と `origin-cache` の拒否が配信を止める。
+- Valkey の喪失（[view-counting-and-analytics.md](../view-counting-and-analytics.md) の 9 節ほか）：`pv:`・`rend:`・`mem:`・`blocked:` は Aurora から作り直す。作り直しの間、`playable()` は Aurora の読み出しの写しを読んで答える（遅くなるが閉じない）。**写しに書く値は、writer から読む。** 読み出しの写しの値は、その 1 回の答えにだけ使う。`blocked:` がない間も KeyValueStore の `b:` と `origin-cache` の拒否が配信を止める。
+- **鍵がないことを、答えにしない。** `mem:`・`hs:`・`rf:`・`cset:` がない時は Aurora を引く。「会員でない」「止めていない」とみなさない。
+- **並びと集合**（`ch_last:`・`ch_recent:`・`ch_notif:`・`ulc:`・`uh:`）：出来事が書き足すのは、鍵がある時だけ。鍵がなければ、読む側が writer から全部を作る。作ってから 1 日で消える。消えた後に 1 件だけ足すと、その 1 件が全部に見え、だれも作り直さない。
+- **リージョンを切り替えた後と、東京へ戻した後は、空から始める**（[infrastructure.md](../infrastructure.md) の 7.3 節）。東京に残っていた `pv:` は、失った変更の大きい番号を持ち、後の正しい値を拒む。
 - `chat:` の鍵をチャットのクラスタに分けるため、チャットの速さの鍵を `chat:rl:` などに改めた（D-24。[live-chat.md](../live-chat.md) の 11 節を直した）。
+
+> 2026-12-24 の注記：前は、写しがどこから読んだ値で作られるか、終わったセッションの写しをだれが消すか、消えた並びに書き足した時にどうなるかを、書いていなかった。`pv:` に入るチャンネルの状態は、番号を上げずに書いていた。終わったチャンネルの動画が、`blocked:` の切れる 7 日後にまた見える順番があった（使い捨てのモデルで確かめた）。
 
 ## 2. CloudFront KeyValueStore `edge-kv`
 
@@ -63,7 +68,7 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | 鍵 | 値 | 寿命 | 書く | 決めた場所 |
 | --- | --- | --- | --- | --- |
 | `k:{kid}` | エッジのトークンの HMAC の鍵（base64url、32 バイト）と `not_after`（`{"k":"…","na":<epoch>}`） | 今と次の 2 つ。30 日で回す | 鍵の回しの作業 | [ADR-0025](../../decisions/0025-edge-token-signing-and-cache-keys.md) |
-| `b:{video_id}` | `{"a":"<kind>","t":<epoch>}`（`kind` は `delivery_blocks.kind`） | 7 日（置き場の 80% で 24 時間） | `delivery-blocker` | [ADR-0027](../../decisions/0027-takedown-deny-list-within-60s.md) |
+| `b:{video_id}` | `{"a":"<kind>","t":<epoch>,"r":["JP"]}`（`kind` は `delivery_blocks.kind`。`r` は止める地域で、なければ全部の地域） | 7 日（置き場の 80% で 24 時間） | `delivery-blocker`（ETag を取ってから、止める元を読んで書く） | [ADR-0027](../../decisions/0027-takedown-deny-list-within-60s.md) |
 | `t:{sig16}` | `{"exp":<epoch>}` | トークンの期限まで（同時に 2,000 件まで） | トークンの悪用の検出 | [ADR-0062](../../decisions/0062-threat-mitigations-and-key-layout.md) |
 
 - `b:` の鍵は `b:` ＋ 32 文字で 34 バイト、1 件 約 100 バイト、5 MB で約 5 万件（[cdn-and-delivery.md](../cdn-and-delivery.md) の 10.2 節）。
@@ -87,6 +92,7 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | 同上 | `l/{h2}/{stream_id}/{rendition}/{chunk}.cmfv` | DVR（10 秒＝5 セグメントのまとめ） | 同上 | Standard。アーカイブなしは窓を出て 24 時間、作り直したアーカイブは世代 2 の 24 時間の後 | [ADR-0031](../../decisions/0031-dvr-storage-and-live-to-vod.md) |
 | 同上 | `l/{h2}/{stream_id}/{rendition}.six` | DVR の索引（ライブの印、60 秒ごとに書き直す。終わりに閉じる） | 同上 | 同上 | この文書 |
 | 同上 | `live-src/{h2}/{stream_id}/{n:06}.ts` | ライブの元の流れ（10 秒ごと） | 同上 | 最後の 12 時間。作り直さないアーカイブは 30 日で `original-deleter` が消す | [ADR-0028](../../decisions/0028-live-ingest-keys-backup-and-source-recording.md) |
+| `<media-bucket>` | `deny/origin.bin` | 全部の地域を止める元の残る動画の `video_id`（16 バイトずつ）。`delivery-blocker` が 1 分ごとに writer から作り直し、`origin-cache` が 1 分ごとに読む | 同上 | Standard、1 つだけ | [ADR-0027](../../decisions/0027-takedown-deny-list-within-60s.md) |
 | `<quarantine-bucket>`（media-quarantine のアカウント） | `orig/{video_id}/source` | 既知の違法なメディアに一致した元のファイル | `kms-quarantine` | Standard、保全の期限まで | [ADR-0063](../../decisions/0063-operator-access-audit-retention-and-legal-hold.md) |
 | `<fp-bucket>` | `fp/video/{video_id}/v{fp_version}.fpa`・`.fpv` | アップロードの指紋 | `kms-fp` | Intelligent-Tiering、動画と同じ | [copyright-matching.md](../copyright-matching.md) の 7.3 節 |
 | 同上 | `fp/ref/{reference_id}/v{fp_version}.fpa`・`.fpv`、`refsrc/{reference_id}/source` | 参照の指紋と参照のファイル | 同上 | Standard、参照と同じ。大阪へ CRR | 同上（`refsrc/` はこの文書） |
@@ -116,21 +122,21 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | 話題 | 書く領域（同じトランザクションの変更） | 主な受け手 | `payload` の欄 |
 | --- | --- | --- | --- |
 | `video_upload_completed` | upload（セッションの `completed`） | `pipeline-orchestrator` | `video_id`、`upload_id`、`size_bytes`、`crc64nvme` |
-| `video_state_changed` | upload・pipeline（状態の遷移） | `playable-replica`、`search-indexer`、`notify-planner`、`ch_last:` | `video_id`、`channel_id`、`from`、`to`、`visibility`、`state_version` |
-| `video_metadata_updated` | upload（題・説明・タグ） | `search-indexer` | `video_id`、`search_version` |
+| `video_state_changed` | upload・pipeline（状態の遷移） | `playable-replica`、`search-indexer`、`notify-planner`、`ch_last:` | `video_id`、`channel_id`、`from`、`to`、`visibility`、`state_version`、`search_version` |
+| `video_metadata_updated` | upload（題・説明・タグ）、作業（チャンネルの名前、`engaged_30d`） | `search-indexer` | `video_id`、`search_version` |
 | `renditions_changed` | packaging（世代の切り替え・段の追加） | `rend:`、CDN の cache tag の無効化 | `video_id`、`active_gen`、`state_version` |
-| `captions_ready`・`captions_updated` | transcoding | `search-indexer` | `video_id`、`lang`、`kind`、`rev` |
-| `live_state_changed`（`live_started` を含む） | live | `notify-planner`、Gateway、`playable-replica` | `stream_id`、`video_id`、`from`、`to` |
-| `delivery_block`・`delivery_unblock` | moderation・claims・accounts（措置・ブロック・終了） | `delivery-blocker` | `video_id`、`kind`、`regions`、`source_kind`、`source_id` |
-| `moderation_action_applied` | moderation | `playable-replica`、`search-indexer`、`recommender`、通知 | `action_id`、`target_kind`、`target_id`、`kind`、`state_version` |
+| `captions_ready`・`captions_updated` | transcoding | `search-indexer` | `video_id`、`lang`、`kind`、`rev`、`search_version` |
+| `live_state_changed`（`live_started` を含む） | live | `notify-planner`、Gateway、`playable-replica`、`search-indexer` | `stream_id`、`video_id`、`from`、`to`、`search_version` |
+| `delivery_block`・`delivery_unblock` | moderation・claims・accounts（措置・ブロック・終了） | `delivery-blocker`（合図として使い、止める元を writer から読み直す） | `video_id`、`kind`、`regions`、`source_kind`、`source_id` |
+| `moderation_action_applied` | moderation | `playable-replica`、`search-indexer`、`recommender`、通知 | `action_id`、`target_kind`、`target_id`、`kind`、`state_version`、`search_version` |
 | `guideline_violation` | moderation | `strikes`（accounts） | `channel_id`、`policy`、`action_id` |
 | `copyright_strike_requested`・`copyright_strike_retracted` | claims | `strikes`（accounts） | `video_id`、`channel_id`、`case_id`、`scheduled_removal` |
-| `channel_standing_changed`・`channel_terminated` | accounts | `playable-replica`、`delivery-blocker`、`can()` の写し | `channel_id`、`state`、`version` |
-| `account_locked`・`stream_keys_revoked`・`role_changed` | accounts | `live-ingest`、`chm:`、通知 | `account_id`、`channel_id` |
-| `channel_updated` | accounts・channels | `search-indexer` | `channel_id` |
+| `channel_standing_changed`・`channel_terminated` | accounts | 動画の `state_version` を上げて `video_state_changed` を出す作業、`delivery-blocker`、`can()` の写し | `channel_id`、`state`、`version` |
+| `account_locked`・`sessions_revoked`・`stream_keys_revoked`・`role_changed` | accounts | `live-ingest`、`chm:`・`sess:` を消す処理、通知 | `account_id`、`channel_id`、`session_ids` |
+| `channel_updated` | accounts・channels | `search-indexer` | `channel_id`、`search_version` |
 | `reference_activated`・`reference_deactivated` | matching | `match-engine` の分片（差分の索引）、遡りの作業 | `reference_id`、`ref_seq`、`fp_version`、`live_match` |
 | `match_completed` | matching | `pipeline-orchestrator`、`claims` | `video_id`、`match_run_id`、`state` |
-| `claim_created`・`claim_policy_changed`・`claim_resolved` | claims | `playable-replica`、`delivery-blocker`（ブロック）、通知、`search-indexer` | `video_id`、`claim_id`、`claims_version` |
+| `claim_created`・`claim_policy_changed`・`claim_resolved` | claims | `playable-replica`、`delivery-blocker`（ブロック）、通知、`search-indexer` | `video_id`、`claim_id`、`claims_version`、`state_version`、`search_version` |
 | `comment_created`・`comment_state_changed` | comments | 通知、後からの判定 | `video_id`、`comment_id`、`state` |
 | `blocked_terms_changed` | comments | `api`、Gateway | `channel_id` |
 | `subscription_changed` | channels | `subc:`、`ulc:`、分析 | `user_id`、`channel_id`、`level`、`op` |
@@ -165,17 +171,19 @@ Express の `express.m7g.large` × 3（ADR-0065）。メッセージは Protobuf
 | 名前 | 種類 | 中身 | 決めた場所 |
 | --- | --- | --- | --- |
 | `domain-events` | SNS | outbox の全部の話題（属性 `topic`） | この文書 |
-| `origin-deny` | SNS | `origin-cache` の拒否の集まりの更新（`video_id`、`op`） | [cdn-and-delivery.md](../cdn-and-delivery.md) の 16 節 |
+| `origin-deny` | SNS | `origin-cache` の拒否の集まりの更新（`video_id`、`op`）。早めるためだけのもので、正は S3 の `deny/origin.bin` | [cdn-and-delivery.md](../cdn-and-delivery.md) の 16 節 |
 | `pipe-urgent`・`pipe-normal`・`pipe-back` | SQS | 作業の合図（`task_id`） | [ADR-0014](../../decisions/0014-pipeline-task-leases-and-idempotent-outputs.md) |
 | `notify-small`・`notify-large`・`push-send`（と DLQ） | SQS | 通知のページの作業、送信 | [ADR-0054](../../decisions/0054-notification-fanout-pacing-and-coalescing.md) |
 | `search-index` | SQS | 索引の作業 | [search.md](../search.md) の 9.1 節 |
-| `delivery-block` | SQS（FIFO、`video_id` でグループ） | `delivery_block`・`delivery_unblock` | この文書 |
-| `playable-replica` | SQS（FIFO、`video_id` でグループ） | `pv:` の更新の元の話題 | この文書 |
+| `delivery-block` | SQS | `delivery_block`・`delivery_unblock` | この文書 |
+| `playable-replica` | SQS | `pv:` の更新の元の話題 | この文書 |
 | `strikes-in` | SQS | `guideline_violation`・`copyright_strike_*` | この文書 |
 | `match-index` | SQS | `reference_activated`・`reference_deactivated` | この文書 |
 | `ledger-in` | SQS | 事業者の webhook の受け取りの後の処理、`month_closed` | この文書 |
 
-- 名前のなかった待ち行列（`delivery-block` から下）はこの文書で決めた（D-26）。措置の `delivery-block` と `playable-replica` は FIFO にし、同じ動画の止めと取り消しの順を守る。
+- 名前のなかった待ち行列（`delivery-block` から下）はこの文書で決めた（D-26）。措置の `delivery-block` と `playable-replica` も、標準のキューにする。受け手は、届く順にも重複にも頼らない。出来事の中身で決めず、今の値を読む（`pv:` は `state_version` の大きい値だけを当てる）。
+
+> 2026-12-24 の注記：前は、この 2 つを FIFO にし、同じ動画の止めと取り消しの順を守るとしていた。DLQ から戻した出来事は後から届くので、FIFO でも順は守れなかった。今の形は、2 つの作業者が同じ動画の出来事を逆の順で扱っても壊れない（使い捨てのモデルで確かめた）。
 
 ### 4.4 Kinesis
 
@@ -189,8 +197,8 @@ Express の `express.m7g.large` × 3（ADR-0065）。メッセージは Protobuf
 
 | 表 | 分割 | 主な列 | 書く | 保持 |
 | --- | --- | --- | --- | --- |
-| `watch.watch_events` | `event_date`（JST）、`hour` | 封筒の欄（[formats.md](formats.md) の 7 節）、`viewer_key`、`ip_prefix`、`asn`、`pref`、`ua_class`、`device_model`、`device_class`、`player_version`、`cdn`、`recv_at`、`late`、`canary` | MSK から 5 分ごと | 13 か月（L5） |
-| `watch.watch_sessions` | `event_date` | `sid`、`video_id`、`channel_id`、`viewer_key`、`valid`、`engaged`、`watched_ms`、`intervals`（和集合）、`reasons`（規則の ID の配列）、`ruleset_version`、`src`、`device_class`、`pref`、`has_captions`、`subscribed`、`canary` | `view-verifier`（1 日の確定） | 13 か月（L5） |
+| `watch.watch_events` | `recv_at` の `event_date`（JST）、`hour` | 封筒の欄（[formats.md](formats.md) の 7 節）、`viewer_key`、`ip_prefix`、`asn`、`pref`、`ua_class`、`device_model`、`device_class`、`player_version`、`cdn`、`recv_at`、`late`、`canary` | MSK から 5 分ごと | 13 か月（L5） |
+| `watch.watch_sessions`（1 行は `sid` と日） | `event_date` | `sid`、`video_id`、`channel_id`、`viewer_key`、`valid`（最初の日に決めた判定）、`views`・`engaged`・`watched_ms`（その日に足した分。`views` と `engaged` は、全部の日を通して 1 回だけ 1）、`intervals`（この日までの和集合）、`reasons`（規則の ID の配列）、`ruleset_version`、`src`、`device_class`、`pref`、`has_captions`、`subscribed`、`canary` | `view-verifier`（1 日の確定） | 13 か月（L5） |
 | `watch.qoe_minute` | `event_date`、`hour` | `minute`、`device_class`、`player_version`、`cdn`、`asn_bucket`（上位 30 と `other`）、`pref`、`mode`、`codec`、`intents`、`first_frames`、`start_ms_hist`（決まった桶の数の配列）、`failures`、`play_ms`、`stall_ms`、`stalls`、`vmaf_weighted` | `qoe-aggregator` | 13 か月 |
 | `ops.cdn_rt_sample` | `event_date` | `ts`、`distribution`、`edge_location`、`status`、`bytes`、`time_taken_ms`、`cache_status`、`uri_stem_redacted`、`sig16`、`kid` | Kinesis から | 30 日 |
 | `chat.chat_log` | `event_date`、`stream_id` のバケット 32 | `stream_id`、`video_id`、`seq`、`kind`（`message`・`delete`・`timeout`・`ban`・`hold`・`release`）、`user_id`、`author_channel_id`、`text`、`video_offset_ms`、`held`、`client_msg_id` | `chat-log` から | 90 日（アーカイブのある配信はリプレイの間。L10・L6） |
@@ -253,6 +261,7 @@ Express の `express.m7g.large` × 3（ADR-0065）。メッセージは Protobuf
       "mod_flags":      { "type": "keyword" },
       "blocked_regions":{ "type": "keyword" },
       "members_only":   { "type": "boolean" },
+      "deleted":        { "type": "boolean" },
       "published_at":   { "type": "date" },
       "duration_s":     { "type": "integer" },
       "engaged_30d":    { "type": "long" },
@@ -266,11 +275,12 @@ Express の `express.m7g.large` × 3（ADR-0065）。メッセージは Protobuf
 }
 ```
 
-- `blocked_regions` は `mod_blocked_regions` と照合のブロックの地域の和。説明は先頭 5,000 文字だけ。
+- `blocked_regions` は `mod_blocked_regions` と照合のブロックの地域の和。`age_restricted` は、申告か措置のどちらか。説明は先頭 5,000 文字だけ。
+- `deleted` は消えた印。公開でなくなった動画の文書を、文を空にして 7 日残す（[search.md](../search.md) の 9.2 節）。
 
 **`captions-v{n}`**（1 区切り 1 文書。文書の ID は `{video_id}:{lang}:{kind}:{start_ms}`、ルーティングは `video_id`）：`video_id`・`lang`・`kind`（keyword）、`start_ms`・`end_ms`（integer）、`text`（`ja`、`fields.gram` は 2 文字の N-gram）、`weight`（`manual` 0.5・`auto` 0.3）、絞り込みの印（`videos` と同じ）、`search_version`。
 
-**`channels-v{n}`**：`channel_id`、`handle`（keyword と `edge_ngram`）、`name`（`ja` と `gram`）、`description`（`ja`）、`subscriber_count_rounded`（long）、`mod_restrictions`（keyword）。
+**`channels-v{n}`**：`channel_id`、`handle`（keyword と `edge_ngram`）、`name`（`ja` と `gram`）、`description`（`ja`）、`subscriber_count_rounded`（long）、`mod_restrictions`（keyword）、`deleted`、`search_version`（`channels.search_version`）。
 
 **`suggest-v{n}`**：`term_norm`（keyword）、`term`（`edge_ngram` 1〜20）、`reading`（カタカナの読みの `edge_ngram`）、`viewers_7d`（integer）、`updated_at`（date）。20 人以上の語だけ（[ADR-0042](../../decisions/0042-search-query-builder-ranking-and-suggest.md)）。
 

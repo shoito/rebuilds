@@ -98,7 +98,7 @@ sequenceDiagram
     A-->>C: 20 件とカーソル
 ```
 
-- `ch_last:{channel_id}`：最後の公開の時刻。`ch_recent:{channel_id}`：直近 30 本の公開の動画（`video_id`、公開の時刻、種類）。どちらも `video_state_changed` で更新し、Aurora から作り直せる。
+- `ch_last:{channel_id}`：最後の公開の時刻。`ch_recent:{channel_id}`：直近 30 本の公開の動画（`video_id`、公開の時刻、種類）。どちらも `video_state_changed` で更新する。書き足すのは鍵がある時だけで、鍵がなければ Aurora から全部を作る。作ってから 1 日で消える（[stores.md](data-model/stores.md) の 1 節）。
 - 続きのページは、カーソル（時刻と `video_id`）より古いものを同じ方法で読む。50 チャンネルで 20 件に足りなければ次の 50 を読む。
 - メンバー限定の動画は、その利用者が会員のチャンネルのものだけを出す（`playable()`）。
 - `ch_recent:` はおすすめの `subs_new` の源も使う（[recommendations.md](recommendations.md) の 5 節）。
@@ -184,7 +184,7 @@ sequenceDiagram
 ### 6.6 お知らせの一覧と送り口
 
 - 登録者 10 万以下のチャンネル：`notifications`（本人の表、月ごとの分割、90 日）に行を書く（プッシュ）。
-- 10 万を超えるチャンネル：`ch_notif:{channel_id}`（直近 50 件、30 日）に 1 件書くだけ。利用者の一覧を読むとき、`ulc:{user_id}`（その利用者が登録している大きなチャンネルの集合）の `ch_notif:` を合わせる（プル）。登録より前の出来事と、`none` のチャンネルは除く。
+- 10 万を超えるチャンネル：`ch_notif:{channel_id}`（30 日以内の直近 50 件）に 1 件書くだけ。利用者の一覧を読むとき、`ulc:{user_id}`（その利用者が登録している大きなチャンネルの集合）の `ch_notif:` を合わせる（プル）。登録より前の出来事と、`none` のチャンネルは除く。
 - 他の領域の通知（申し立て、措置、収益）は同じ `notifications` と `push-sender` を使う（1 人に送るので扇形の配りを通らない）。
 - メール：既定は日ごと・週ごとのまとめ。動画ごとのメールは利用者が選んだときだけ。解除の 1 回の操作のリンクを付ける。
 

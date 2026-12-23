@@ -101,7 +101,7 @@ erDiagram
 | `channel_id` | `uuid` | NOT NULL | — | | upload |
 | `kind` | `text` | NOT NULL | `'upload'` | `upload`・`live`（ライブの配信とそのアーカイブ） | upload・live |
 | `premiere` | `boolean` | NOT NULL | `false` | プレミア公開（[live-streaming.md](../live-streaming.md) の 9 節） | upload |
-| `state` | `text` | NOT NULL | `'draft'` | `draft`・`uploaded`・`processing`・`failed`・`quarantined`・`ready`・`blocked`・`scheduled`・`published`・`removed`・`abandoned`（[upload-and-ingest.md](../upload-and-ingest.md) の 6.1 節） | upload・pipeline |
+| `state` | `text` | NOT NULL | `'draft'` | `draft`・`uploaded`・`processing`・`failed`・`quarantined`・`ready`・`blocked`・`scheduled`・`published`・`removed`・`abandoned`（[upload-and-ingest.md](../upload-and-ingest.md) の 6.1 節）。措置・公開の後の照合のブロック・削除の依頼・チャンネルの終了では変えない | upload・pipeline |
 | `fail_reason` | `text` | NULL | — | `corrupt_media`・`duration_exceeded`・`resolution_exceeded`・`probe_timeout`・`probe_oom`・`unsupported_format` | pipeline |
 | `visibility` | `text` | NOT NULL | `'private'` | `public`・`unlisted`・`private`・`members_only` | upload |
 | `publish_at` | `timestamptz` | NULL | — | 予約の公開 | upload |
@@ -119,15 +119,15 @@ erDiagram
 | `active_gen` | `integer` | NULL | — | マニフェストに出す世代（[packaging-and-drm.md](../packaging-and-drm.md) の 4.5 節） | packaging |
 | `drm_required` | `boolean` | NOT NULL | `false` | メンバー限定の間 `true`。`origin-cache` がクリアのパスに 403 | packaging |
 | `ads_enabled` | `boolean` | NOT NULL | `true` | 創作者の動画の広告の設定 | monetization |
-| `age_restricted` | `boolean` | NOT NULL | `false` | 創作者の申告か措置 `age_restrict` | moderation |
+| `age_restricted` | `boolean` | NOT NULL | `false` | 創作者の申告だけ。措置 `age_restrict` は `mod_flags` に持ち、どちらかがあれば年齢の制限が効く | moderation |
 | `made_for_kids` | `boolean` | NULL | — | 子ども向けの印。アップロードで必ず答える（`draft` の間だけ NULL） | moderation |
 | `mfk_source` | `text` | NULL | — | `creator`・`channel_default`・`staff` | moderation |
 | `paid_promotion` | `boolean` | NOT NULL | `false` | タイアップの申告（L4） | moderation |
 | `comments_enabled` | `boolean` | NOT NULL | `true` | 動画の既定（`video_comment_settings` が上書き） | moderation |
 | `mod_flags` | `text[]` | NOT NULL | `'{}'` | 措置の要約：`interstitial`・`age_restricted`・`limited`・`limited_search`・`removed` | moderation |
 | `mod_blocked_regions` | `text[]` | NOT NULL | `'{}'` | 措置の地域での非表示（ISO 3166-1 alpha-2） | moderation |
-| `state_version` | `bigint` | NOT NULL | `0` | 状態・公開の範囲・措置・照合の結果が変わるたびに 1 上げる。`playable()` の写し（`pv:`）は大きい値だけを当てる | 書く全領域（トリガー） |
-| `search_version` | `bigint` | NOT NULL | `0` | 検索の文書の外部のバージョン。索引に効く列が変わるたびに 1 上げる（トリガー） | search |
+| `state_version` | `bigint` | NOT NULL | `0` | `pv:` に入る値が、どの表で変わっても 1 上げる（状態・公開の範囲・措置・照合の結果のほか、年齢、子ども向けの印、DRM、削除の依頼、チャンネルの停止・終了・削除を含む）。`playable()` の写し（`pv:`）は大きい値だけを当てる | 書く全領域（トリガー） |
+| `search_version` | `bigint` | NOT NULL | `0` | 検索の文書の外部のバージョン。文書に入る値が、どの表で変わっても 1 上げる（照合のブロックの地域、字幕、ライブの始まりと終わり、チャンネルの名前、`engaged_30d` を含む。[search.md](../search.md) の 9.1 節） | 書く全領域（トリガー） |
 | `delete_requested_at` | `timestamptz` | NULL | — | 創作者の削除の依頼（30 日の猶予。戻せる）。NULL でなければ `playable()` は `deny`（D-22） | upload |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | | — |
 
@@ -150,7 +150,7 @@ erDiagram
   - `video_owner`（ALL）：`channel_id = ANY(app.channel_ids)`。
   - システムのロール（`svc_pipeline`・`svc_packager`・`svc_relay`・`svc_search`・`svc_views`・`svc_match`・`svc_claims`・`svc_retention`・`svc_blocker`）には全行のポリシー（3.3 節の表）。
 - 状態の遷移は条件つきの `UPDATE ... WHERE state = $prev` と outbox の `video_state_changed` を同じトランザクションで書く。
-- 削除：創作者の削除は `delete_requested_at` から 30 日の後に、レンディション・指紋・字幕・大阪の写しを消し（[security.md](../security.md) の 6.1 節）、行を `removed` のまま題・説明・タグを空にして残す（措置と台帳の参照のため）。`failed`・`abandoned` は 30 日の後に同じ。
+- 削除：創作者の削除は `delete_requested_at` から 30 日の後に、レンディション・指紋・字幕・大阪の写しを消し（[security.md](../security.md) の 6.1 節）、行を `removed` にし、題・説明・タグを空にして残す（措置と台帳の参照のため）。`failed`・`abandoned` は 30 日の後に同じ。
 - S1 の量：1 日 約 7,200 本、1 年 約 260 万行（ライブのアーカイブを含めて約 270 万）。
 
 **`videos` を読む領域**（列の写し）：

@@ -97,8 +97,15 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - 再生のトークンの使い回し・偽造
   - 正しいが偏った視聴（学校の授業、イベントの会場の同じ回線、急な人気）— 除いてはいけない場面
 - **合否**：確定の数から不正の 99% 以上を除き、正しい視聴を除く割合 0.5% 以下（NFR-006）。偏った正しい視聴の場面で、除く割合 1% 以下。
-- **一致の性質**：流れの規則の部分の判定が、流れとバッチで一致する。出来事の順序・重複・遅れを変えても、確定の数が同じ。
+- **一致の性質**：流れの規則の部分の判定が、流れとバッチで一致する。出来事の順序・重複・遅れを変えても、全部の日の確定の数の和が同じ。
+- **壊れやすい順番**（どれも必ず含める）：
+  - 0 時の直前に始まった視聴の答えが失われ、0 時の後に同じ出来事がもう一度届く。2 日に数えない（PROP-VIEW-002）
+  - 0 時をまたいで続く再生を、2 日目の確定がもう一度判定する。前の日の判定を変えない
+  - 前の日の確定が遅れ、次の日の確定が先に始まろうとする。書き出しが止まったまま 6:00 になる。どちらも待つ
+  - 1 日の確定が途中で止まり、規則の一覧が変わった後にやり直される（PROP-VIEW-008）
+  - 規則の作り直し（`recompute`）と、広告の計上・月の締めが、任意の順で重なる。数を減らしたら計上も同じだけ減り、作り直しを戻したら元に戻る（PROP-REV-006）
 - **エンゲージ ビュー**：境界（29 秒・30 秒、短い動画の 90%）を決定表で確かめる。
+- **お金の順番**：照合の案件の結末の後に、その期間の広告が計上される。支払いが失敗するか組戻しになり、同じ月と次の月の両方で送ろうとする。支払いの直前に、止める理由が増える。どの順でも、預かりは 1 回だけ出ていき、同じ額は 2 回送られない（PROP-CLM-005、PROP-REV-005）。
 
 **D. 指紋の適合率と再現率（歪めた参照）**
 
@@ -120,8 +127,8 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **完了の前に成功を返さない**：部分の欠け・重複・ハッシュの不一致・S3 の完了の失敗を注入し、完了が 200 を返さないことを確かめる。
 - **段のやり直し**：作業者を任意の位置で止め、出力が 1 回だけ行った場合と同じになる。Spot の中断を 1 時間に 10% の作業者に注入しても、出力が同じ。
 - **元のファイル**：元のファイルの消去が 3 つの経路の外で起きないことを、消去の経路の検査（S3 の削除の API を呼ぶコードの許可リスト）と、毎週の S3 Inventory とカタログの突き合わせで確かめる。
-- **出来事**：MSK のブローカーの停止、消費者の再起動で、確定の数が変わらない。
-- **DR の訓練**：大阪へ切り替え、熱い集まりの再生が 2 時間以内に戻る（RTO 2 時間、NFR-009。熱い集まりで満たす解釈は PM・QA の判断待ち）。熱い集まりの外の動画の「処理中」と作り直しの時間、オリジングループの自動の切り替えを記録する（[infrastructure.md](architecture/infrastructure.md) の 7.3 節）。
+- **出来事**：MSK のブローカーの停止、消費者の再起動で、確定の数が変わらない。`event-collector` を、答えを返す前と後のどこで止めても、202 を返した出来事は失われない（PROP-VIEW-007）。
+- **DR の訓練**：切り替えの直前の 1 分に、完了を返したアップロード、置いた拒否の鍵、事業者へ依頼した支払いを入れておく。突き合わせの後、動画は残り（PROP-UPL-006）、止めた動画は再生できず、支払いは 1 回だけになる。大阪へ切り替え、熱い集まりの再生が 2 時間以内に戻る（RTO 2 時間、NFR-009。熱い集まりで満たす解釈は PM・QA の判断待ち）。熱い集まりの外の動画の「処理中」と作り直しの時間、オリジングループの自動の切り替えを記録する（[infrastructure.md](architecture/infrastructure.md) の 7.3 節）。
 - **符号化の決定性**：黄金の動画 20 本を群れの全部のインスタンスの型で夜間に符号化し、出力のバイトが同じ（[ADR-0065](decisions/0065-media-fleets-msk-and-storage-tiers.md)、[delivery.md](architecture/delivery.md) の 2.2 節）。`enc_build` を上げるときは、全集まりで平均の VMAF ±0.5・平均のビットレート ±2% に入る（[ADR-0071](decisions/0071-encoder-pinning-reencode-and-manifest-format-versions.md)）。
 - **ライブのアーカイブ**：作り直さないアーカイブの 30 日の後の間引きで、残す段（720p・360p・音声）が再生でき、元の流れの消去が `original_deletions` に記録される（[ADR-0031](decisions/0031-dvr-storage-and-live-to-vod.md) の注記）。
 
@@ -131,9 +138,11 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 | 経路 | 確かめ方 |
 | --- | --- |
-| 再生の API、マニフェスト、セグメントの URL | 決定表の全行。措置の後 60 秒で配信が止まる |
+| 再生の API、マニフェスト、セグメントの URL | 決定表の全行。措置の後 60 秒で配信が止まる。2 つの理由で止めた動画は、片方を外しても止まったままで、両方を外すと全部のノードで再生できる。地域だけの止めは、渡したトークンの再生も 60 秒以内に、その国でだけ止める。止めと外しの出来事が逆の順で届いても同じ（PROP-CDN-003・006） |
+| 写し（Valkey の `pv:`）を失った時、古い写しが残っていた時 | 写しの喪失、reader の遅れ、大阪への切り替え、東京への戻しのどれを挟んでも、止めた動画は 7 日の後も再生できず、許した動画は再生できる |
+| 終わったセッション、止めたアカウント | 終わったセッションの写しが残らない。止める理由が 2 つある時、片方を閉じても `locked` のまま（PROP-ACC-006〜008） |
 | DRM のライセンス | メンバーでない、トークンの期限の後にライセンスが出ない |
-| 検索の結果と候補の補完 | 索引の写しの遅れの間も、返す前の `playable()` で除く |
+| 検索の結果と候補の補完 | 索引の写しの遅れの間も、返す前の `playable()` で除く。照合のブロックが外れた動画は、検索に戻る（PROP-SRCH-003） |
 | おすすめ（ホーム、次の動画）、通知 | 同上。子ども向けでの個人化 0 件 |
 | チャンネルのページ、再生リスト、埋め込み | 同上 |
 | コメント・ライブチャットの表示 | 措置した動画のコメントが出ない |
@@ -165,22 +174,22 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 | 領域 | 性質・決定表 | 2.2.1 節の重点 |
 | --- | --- | --- |
-| [upload-and-ingest.md](architecture/upload-and-ingest.md) | PROP-UPL-001〜005、DT-UPL-001・002 | F |
+| [upload-and-ingest.md](architecture/upload-and-ingest.md) | PROP-UPL-001〜006、DT-UPL-001・002 | F |
 | [transcoding-pipeline.md](architecture/transcoding-pipeline.md) | PROP-PIPE-001〜004、PROP-LADDER-001・002、PROP-AV1-001、DT-PIPE-001、DT-AV1-001 | A、F |
 | [packaging-and-drm.md](architecture/packaging-and-drm.md) | PROP-PKG-001〜004、PROP-DRM-001、DT-PKG-001、DT-DRM-001 | A、G |
 | [playback-and-abr.md](architecture/playback-and-abr.md) | PROP-ABR-001〜004、PROP-QOE-001、DT-QOE-001 | B |
-| [cdn-and-delivery.md](architecture/cdn-and-delivery.md) | PROP-CDN-001〜005 | G、H、I |
+| [cdn-and-delivery.md](architecture/cdn-and-delivery.md) | PROP-CDN-001〜006 | G、H、I |
 | [live-streaming.md](architecture/live-streaming.md) | PROP-LIVE-001〜004、DT-LIVE-001 | E |
 | [live-chat.md](architecture/live-chat.md) | PROP-CHAT-001〜005、DT-CHAT-001 | H |
-| [view-counting-and-analytics.md](architecture/view-counting-and-analytics.md) | PROP-VIEW-001〜006、DT-VIEW-001・002 | C |
+| [view-counting-and-analytics.md](architecture/view-counting-and-analytics.md) | PROP-VIEW-001〜008、DT-VIEW-001・002 | C |
 | [recommendations.md](architecture/recommendations.md) | PROP-REC-001〜005、DT-REC-001 | G |
-| [search.md](architecture/search.md) | PROP-SRCH-001〜004、DT-SRCH-001 | G |
+| [search.md](architecture/search.md) | PROP-SRCH-001〜005、DT-SRCH-001 | G |
 | [copyright-matching.md](architecture/copyright-matching.md) | PROP-FP-001〜006、DT-FP-001 | D |
 | [copyright-claims-and-disputes.md](architecture/copyright-claims-and-disputes.md) | PROP-CLM-001〜006、DT-CLM-001〜003 | D |
 | [comments-and-moderation.md](architecture/comments-and-moderation.md) | PROP-CMT-001〜005、PROP-MOD-001、DT-CMT-001〜003 | G |
 | [channels-subscriptions-and-notifications.md](architecture/channels-subscriptions-and-notifications.md) | PROP-SUB-001〜005、DT-SUB-001 | G |
-| [monetization-and-payouts.md](architecture/monetization-and-payouts.md) | PROP-REV-001〜006、PROP-MEM-001、DT-REV-001、DT-ADS-001 | — （参照の実装との比べ） |
-| [accounts-and-safety.md](architecture/accounts-and-safety.md) | PROP-ACC-001〜005、DT-ACC-001〜003 | G |
+| [monetization-and-payouts.md](architecture/monetization-and-payouts.md) | PROP-REV-001〜007、PROP-MEM-001、DT-REV-001、DT-ADS-001 | — （参照の実装との比べ） |
+| [accounts-and-safety.md](architecture/accounts-and-safety.md) | PROP-ACC-001〜008、DT-ACC-001〜003 | G |
 | [security.md](architecture/security.md) | PROP-SEC-001〜003、DT-SEC-001 | F、G |
 | [observability.md](architecture/observability.md) | PROP-OBS-001・002、DT-OBS-001 | I |
 | [delivery.md](architecture/delivery.md) | PROP-DLV-001〜003、DT-DLV-001 | A |

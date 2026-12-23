@@ -14,7 +14,7 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [data-model/accounts-and-channels.md](data-model/accounts-and-channels.md) | アカウント、認証とセッション、年齢と見守り、チャンネルと役割、創作者の段、strike とアカウントの状態、ハンドルの取り置き、安全の保留、権利者の組織と役割と審査 | 21 |
+| [data-model/accounts-and-channels.md](data-model/accounts-and-channels.md) | アカウントと止める理由、認証とセッション、年齢と見守り、チャンネルと役割、創作者の段、strike とアカウントの状態、ハンドルの取り置き、安全の保留、権利者の組織と役割と審査 | 22 |
 | [data-model/videos-and-uploads.md](data-model/videos-and-uploads.md) | 動画（多くの領域が列を持つ）、カテゴリ、アップロードのセッションと部分、検査の結果、元のファイルの消去 | 6 |
 | [data-model/transcoding-and-renditions.md](data-model/transcoding-and-renditions.md) | パイプラインの run・作業・依存、ラダー、レンディション、AV1 への上げ、ラウドネス、字幕、サムネイル、シークの縮小の画像、チャプター、`enc_build`、作り直し | 14 |
 | [data-model/packaging-drm-and-playback.md](data-model/packaging-drm-and-playback.md) | DRM の内容の鍵、ライセンスの集計、機種の上書き、クライアントのバージョン、再生の API が読む写し | 4 |
@@ -31,7 +31,7 @@
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：Valkey、KeyValueStore、S3、outbox の話題・MSK・SNS と SQS・Kinesis、Iceberg、秘密の置き場所、OpenSearch の写像、AppConfig | — |
 | [data-model/formats.md](data-model/formats.md) | `SIX1`、指紋（`FPA1`・`FPV1`）、索引の世代（`FIX1`）、トークン、マニフェストのひな形、視聴の出来事と QoE、チャットのメッセージ | — |
 
-合計：Aurora の 141 表（12 のスキーマ。3.1 節）。ER 図は 16 個（領域ごとに 14 個、4 節の全体図 1 個、5 節の道筋 1 個）。バイナリの形式とファイルの構造の図は [formats.md](data-model/formats.md) に 3 個（`SIX1`、`FPA1`、`FIX1`。`FPV1` は表だけ）。
+合計：Aurora の 142 表（12 のスキーマ。3.1 節）。ER 図は 16 個（領域ごとに 14 個、4 節の全体図 1 個、5 節の道筋 1 個）。バイナリの形式とファイルの構造の図は [formats.md](data-model/formats.md) に 3 個（`SIX1`、`FPA1`、`FIX1`。`FPV1` は表だけ）。
 
 ## 2. 置き場所
 
@@ -61,7 +61,7 @@ Aurora のクラスタは 1 つ（東京の writer、reader 2、大阪の二次�
 
 | スキーマ | 表の数 | 中身 | 主に書くロール |
 | --- | --- | --- | --- |
-| `identity` | 21 | アカウント、認証、チャンネル、役割、段、strike、権利者の組織 | `svc_identity`、`svc_api` |
+| `identity` | 22 | アカウント、認証、チャンネル、役割、段、strike、権利者の組織 | `svc_identity`、`svc_api` |
 | `media` | 24 | 動画、アップロード、パイプライン、ラダー、レンディション、字幕と画像、DRM の鍵、`enc_build`、作り直し、機種とクライアント | `svc_upload`、`svc_pipeline`、`svc_packager` |
 | `delivery` | 5 | 配信の止め、CDN の重みと上限、DR | `svc_blocker`、運用 |
 | `live` | 7 | 配信、ストリームキー、割り当て、ライブの照合の窓、チャットの設定 | `svc_live`、`svc_api` |
@@ -88,7 +88,7 @@ Aurora のクラスタは 1 つ（東京の writer、reader 2、大阪の二次�
 | `svc_match`・`svc_claims` | `fingerprinter`・`match-engine`、`claim-deadline-worker`・分け方の作業 | `rights` |
 | `svc_notify`・`fanout_reader` | `notify-planner`・`notify-worker` | `fanout_reader` だけが `channel_subscribers` を読む |
 | `svc_ads`・`svc_ledger` | `ad-decision`、台帳・締め・支払い | `money` |
-| `svc_blocker`・`svc_relay` | `delivery-blocker`、`relay` | `delivery_blocks`、`outbox` の送り |
+| `svc_blocker`・`svc_relay` | `delivery-blocker`、`relay` | `delivery_blocks`（止める元の表 `moderation_actions`・`claim_effects`・`copyright_cases`・`account_standing` は読むだけ）、`outbox` の送り |
 | `svc_retention`・`original_deleter` | `retention-sweeper`、`original-deleter` | 消去の作業（`legal_holds` を先に読む） |
 | `legal_response` | 法務の書き出し（2 人の承認の JIT） | `login_records`・`post_records`・`legal_requests` を読む唯一のロール |
 
@@ -148,12 +148,12 @@ CREATE POLICY sys_pipeline ON <t> FOR ALL TO svc_pipeline USING (true) WITH CHEC
 | 動画の状態と公開の範囲、予約、削除の依頼 | `videos.state`・`visibility`・`publish_at`・`delete_requested_at` | `pv:{video_id}` |
 | 年齢・子ども向け・措置 | `videos.age_restricted`・`made_for_kids`・`mod_flags`・`mod_blocked_regions` | 同上 |
 | 照合の地域ごとの結果 | `claim_effects.result` | 同上（`claim_block`・`claim_monetize`） |
-| チャンネルの状態 | `account_standing.state`、`channels.state` | 同上（`channel_state`） |
+| チャンネルの状態 | `account_standing.state`、`channels.state` | 同上（`channel_state`。2 つの列の両方から作り、どちらかが止めていれば止める） |
 | 配信の止め | `delivery_blocks` | `blocked:{video_id}` |
 | 会員 | `memberships` | `mem:{user_id}:{channel_id}` |
 | 閲覧者の年齢・見守り・役割 | `accounts.age_band`・`age_assurance`、`supervision_links`、`channel_members` | セッション（`sess:`・`chm:`） |
 
-- 写しは outbox から 60 秒以内（`videos.state_version` の大きい値だけを当てる）。配信の止めは写しを待たず `b:`・`origin-cache` の拒否でも止める（ADR-0027）。
+- 写しは outbox から 60 秒以内（`videos.state_version` の大きい値だけを当てる）。写しに入る値は、どの表で変わっても番号を上げる。チャンネルの状態が変わった時は、作業がその動画の番号を 1,000 本ずつ上げる。写しを作り直す時は、writer から読む。配信の止めは写しを待たず `b:`・`origin-cache` の拒否でも止める（ADR-0027）。
 
 ### 3.4 Aurora の外のデータと守り方
 
@@ -192,14 +192,14 @@ CREATE POLICY sys_pipeline ON <t> FOR ALL TO svc_pipeline USING (true) WITH CHEC
 | `enc_build` | `enc_builds`、`renditions`、`pipeline_tasks`、`cfg_hash` | QA の承認で上げる。既存は作り直さない | 符号化器の組み立て（[ADR-0071](../decisions/0071-encoder-pinning-reencode-and-manifest-format-versions.md)） |
 | `probe_version` | `probe_results`、`inp_hash` | 検査の規則を変えたら上げる | 検査 |
 | `fp_version` | `fingerprints`、`matches`、`content_references`、`FPA1`・`FPV1`・`FIX1` の頭 | 新しい番号を並べて作り、索引を作り直してから切り替える | 指紋（[ADR-0043](../decisions/0043-fingerprint-v1-hash-formats.md)） |
-| `ruleset_version` | `view_counts_*`、`view_adjustments`、`watch_sessions` | 過去 30 日を影の表で作り直して入れ替える | `view-rules`（[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md)） |
+| `ruleset_version` | `view_counts_*`、`view_adjustments`、`watch_sessions` | 過去 30 日を影の表で作り直し、差を `view_adjustments` に足す | `view-rules`（[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md)） |
 | `classifier_version` | `comments`、`comment_moderation_log` | — | コメントの判定 |
 | `mf` | マニフェストの URL | 今と 2 つ前まで作れる | マニフェストの出力のバイト（ADR-0071） |
 | `SIX1` の `version` | 索引の頭 | 読む側を先に | [formats.md](data-model/formats.md) の 1 節 |
 | `gen` | `renditions`、`videos.active_gen`、URL | 作り直しで上げる。古い世代は 24 時間の後に消す | URL の中身を変えない（ADR-0019） |
 | `generation` | `index_generations`、`FIX1` | 6 時間ごと | 参照の索引 |
-| `state_version` | `videos`、`live_streams` | 状態・措置・照合の結果の変化で 1 上げる（下げない） | `pv:` の写しの順 |
-| `search_version` | `videos` | 索引に効く列の変化で 1 上げる | OpenSearch の外部のバージョン |
+| `state_version` | `videos`、`live_streams` | `pv:` に入る値の変化で、どの表でも 1 上げる（下げない） | `pv:` の写しの順 |
+| `search_version` | `videos`、`channels` | 文書に入る値の変化で、どの表でも 1 上げる（下げない） | OpenSearch の外部のバージョン |
 | `norm_version` | OpenSearch の文書 | 正規化を変えたら作り直す | 検索 |
 | `claims_version`・`claims.version` | `claim_effects`、`revenue_split_daily`、`claims`、`claim_notices` | 作り直しで上げる | 地域ごとの結果と写しの順 |
 | `version`（行） | `account_standing`、`memberships` | 遷移で上げる | 写しの順 |
@@ -212,7 +212,8 @@ CREATE POLICY sys_pipeline ON <t> FOR ALL TO svc_pipeline USING (true) WITH CHEC
 | --- | --- | --- | --- |
 | `view_counts_hourly` | `hour` の月 | 90 日 | `DROP` |
 | `view_counts_daily` | `day` の月 | 25 か月 | `video_view_totals` に足し込み `DROP` |
-| `view_adjustments`、`video_stats_daily` | `period`・`day` の月 | 13 か月 | `DROP` |
+| `view_adjustments` | `period` の月 | 25 か月（`view_counts_daily` と同じ） | `DROP` |
+| `video_stats_daily` | `day` の月 | 13 か月 | `DROP` |
 | `video_stats_hourly` | `hour` の日 | 3 日 | `DROP` |
 | `channel_stats_daily_dim` | `day` の月 | 90 日 | S3 の Parquet へ（13 か月） |
 | `eligibility_daily` | `day` の月 | 13 か月 | `DROP` |
@@ -572,6 +573,7 @@ erDiagram
     }
     watch_session {
         bytes sid PK "Iceberg watch_sessions"
+        date event_date PK
         boolean engaged
     }
     view_counts_daily {
@@ -620,7 +622,7 @@ erDiagram
 | P5 公開の門とパッケージ | `publish_gate` の 1 つのトランザクション、パッケージの確定 | `pipeline_runs.gate_result`、`videos.state`（`ready`・`blocked`・`scheduled`・`published`）、`outbox`（`video_state_changed`）。`renditions`（`ready`）と `videos.active_gen` | 照合が終わるまで公開しない（ADR-0008）。ファイルの後に索引（ADR-0019） |
 | P6 再生と配信 | `api`（要求ごと）、`delivery-blocker` | 写し（`pv:`・`rend:`）の読み出し、トークンの発行。措置は `moderation_actions` と `outbox`（`delivery_block`）→ `delivery_blocks` と `b:` | `playable()` の 1 か所（ADR-0009）、60 秒以内の停止（ADR-0027） |
 | P7 出来事 | `event-collector` | MSK `watch-events`（Iceberg `watch_events` へ 5 分ごと） | 署名とトークンの `v`・`sid` の一致、IP を粗くする（ADR-0034） |
-| P8 確定 | `view-verifier`（1 時間・1 日） | `view_counts_hourly`・`view_counts_daily`・`view_adjustments`・`video_view_totals`・`video_stats_*`、Iceberg `watch_sessions` | 同じ `view-rules`、収益は 1 日の確定だけ（ADR-0007、ADR-0035） |
+| P8 確定 | `view-verifier`（1 時間・1 日） | `view_counts_hourly`・`view_counts_daily`・`view_adjustments`・`video_view_totals`・`video_stats_*`、Iceberg `watch_sessions` | 同じ `view-rules`、収益は 1 日の確定だけ（ADR-0007、ADR-0035）。1 つの `sid` は全部の日を通して 1 回だけ数え、書いた行は変えない |
 | P9 広告 | `ad-decision`、`view-verifier`、報告の取り込み | `ad_impressions`（`valid`、`billed_micro_jpy`、`reconciled`）、`ad_server_reports` | 有効かつ請求ありだけを収益に（ADR-0055） |
 | P10 積み上げ | `svc_ledger` の動画・日ごとの 1 つのトランザクション | `ledger_entries`（`accrual:{video_id}:{day}:{kind}`）・`ledger_lines`。重みは `revenue_split_daily` | 借方 ＝ 貸方、最大剰余、冪等の鍵（ADR-0057） |
 | P11 月の締め | 翌月の 4 営業日 | `month_close` の仕訳（`payable:{party}` へ円で）、`closed_months` | 円への丸めは相手ごとに月 1 回、締めた月に書かない |
@@ -636,12 +638,12 @@ erDiagram
 | **1 つのキーに 1 つの出力、確定は 1 回** | 出力のキーは `(video_id, stage, cfg_hash, inp_hash, chunk)` から決まり `If-None-Match: *` で書く。412 は置かれたものを採る。確定は `WHERE lease_token = $mine`。`pipeline_tasks` の UK `(run_id, stage, chunk, cfg_hash)`。PROP-PIPE-001 | [ADR-0014](../decisions/0014-pipeline-task-leases-and-idempotent-outputs.md) |
 | **URL の中身は変わらない** | `renditions` の PK `(video_id, gen, name)` と `ready` の行の不変（トリガー）。作り直しは `gen` を上げる。`.cmfv` の後に `.six`。マニフェストの出力のバイトを変える変更は `mf` を上げる | [ADR-0019](../decisions/0019-cmaf-files-segment-index-and-url-layout.md)、[ADR-0071](../decisions/0071-encoder-pinning-reencode-and-manifest-format-versions.md) |
 | **形式・ラダー・規則はコードのバージョン** | `ladder_version`・`enc_build`・`fp_version`・`ruleset_version`・`mf`・`SIX1` を行とファイルの頭に持つ。AppConfig に置かない（3.7 節）。古い番号を読めるまま残す | [ADR-0003](../decisions/0003-codecs-and-per-title-ladder.md)、[ADR-0071](../decisions/0071-encoder-pinning-reencode-and-manifest-format-versions.md) |
-| **措置は記録してから効かせ、配信は 60 秒以内に止まる** | `moderation_actions`（追記だけ）・要約の列・`state_version`・outbox の `delivery_block` を同じトランザクション。outbox のない措置は止めない。`delivery_blocks` の段の時刻で p99 30 秒・上限 60 秒を測る。`b:` は 7 日、エッジの 403 はキャッシュしない。見張りの措置（毎日） | [ADR-0027](../decisions/0027-takedown-deny-list-within-60s.md)、[ADR-0052](../decisions/0052-moderation-actions-age-kids-and-promotion.md) |
+| **措置は記録してから効かせ、配信は 60 秒以内に止まる** | `moderation_actions`（追記だけ）・要約の列・`state_version`・outbox の `delivery_block` を同じトランザクション。outbox のない措置は止めない。止めるか外すかは、その動画を止める今の元を全部読んで決める（PROP-CDN-003）。`delivery_blocks` の段の時刻で p99 30 秒・上限 60 秒を測る。`b:` は 7 日、エッジの 403 はキャッシュしない。見張りの措置（毎日） | [ADR-0027](../decisions/0027-takedown-deny-list-within-60s.md)、[ADR-0052](../decisions/0052-moderation-actions-age-kids-and-promotion.md) |
 | **見える範囲は `playable()` の 1 か所** | 再生の API・マニフェスト・ライセンス・検索・おすすめ・通知・再生リスト・コメントの表示が同じ関数を呼ぶ（lint）。写しは `state_version` の大きい値だけを当てる。漏れの経路の表の全行の試験 | [ADR-0009](../decisions/0009-single-tenant-and-playable.md) |
 | **持ち主の範囲を DB で守る** | FORCE RLS（本人・チャンネル・権利者）、システムのロールは表ごとの明示のポリシー、`BYPASSRLS` なし、創作者は `claim_notices` だけ、性質ベーステストで他の持ち主の行が読めない | [ADR-0009](../decisions/0009-single-tenant-and-playable.md)（D-4） |
 | **ML は順位だけ** | おすすめと検索は前後で `playable()` を通す。子ども向けの視聴・履歴を止めた利用者の視聴を `watch_history`・共起・学習のデータに入れない（`history-writer` の条件と `hs:`） | [ADR-0010](../decisions/0010-recommendation-boundary.md)、[ADR-0039](../decisions/0039-diversity-mixer-history-controls-and-non-personalized-feed.md) |
-| **確定の視聴だけが収益に入る** | 台帳の積み上げは `view_counts_daily`（1 日の確定）と `ad_impressions.valid` だけを読む（`svc_ledger` に `view_counts_hourly` と Valkey の権限を与えない）。確定の行は `ruleset_version` を持つ | [ADR-0007](../decisions/0007-two-phase-view-counting.md)、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) |
-| **公開の数の 3 つの層は時間で重ならない** | `video_view_totals.through_day` と 1 時間の確定と仮の数を時間で分けて足す。層の差は `view_adjustments` に規則の ID で書く | [ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) |
+| **確定の視聴だけが収益に入る** | 台帳の積み上げは 1 日の確定（`view_counts_daily_now`）と `ad_impressions.valid` だけを読む（`svc_ledger` に `view_counts_hourly` と Valkey の権限を与えない）。確定の行は `ruleset_version` を持つ。作り直しで数が変わったら、計上した額との差だけを仕訳にする。PROP-REV-006 | [ADR-0007](../decisions/0007-two-phase-view-counting.md)、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) |
+| **公開の数の 3 つの層は時間で重ならない** | 出来事を受けた時刻（`recv_at`）で分け、`video_view_totals.through_day` と 1 時間の確定と仮の数を足す。前の日に数えた `sid` は、後の日に引いて数える。層の差は `view_adjustments` に規則の ID で書く。PROP-VIEW-003 | [ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) |
 | **台帳はマイクロ円で、和が合い、端数は最大剰余** | `ledger_lines` の片側だけ正の CHECK、仕訳ごとの借方 ＝ 貸方（遅延の制約のトリガー）、冪等の鍵の一意、`revenue_split_daily` の重みの和 ＝ 秒 × 27,720、参照の実装との差 0 円（NFR-015）。締めた月に書かない（トリガー） | [ADR-0057](../decisions/0057-revenue-ledger-share-calculation-and-rounding.md)、[ADR-0047](../decisions/0047-claim-policies-territory-overlap-and-per-second-split.md) |
 | **支払いは相手と月で 1 回** | `payouts` の UK `(party, yyyymm)` と `idempotency_key`。応答が欠けたら同じ鍵で問い合わせ直す。台帳・事業者の送金・入金の 3 つの照合 | [ADR-0058](../decisions/0058-payouts-via-provider-and-tax-profile.md) |
 | **strike は accounts-and-safety の領域だけが持つ** | `strikes`・`account_standing` の書き込みは `svc_identity` だけ。他の領域は outbox（`guideline_violation`・`copyright_strike_*`）で頼み、`strikes.source_event_id` と `inbox_events` で重複を除く。照合の申し立てから著作権の strike を出さない（CHECK） | [ADR-0061](../decisions/0061-creator-tiers-strikes-and-account-standing.md)、[ADR-0049](../decisions/0049-takedown-cases-counter-notice-and-strikes.md) |

@@ -245,7 +245,7 @@ score  = p_play · watch · (1 + rel) · q · fresh
 | 置き場 | 中身 | 寿命 |
 | --- | --- | --- |
 | Aurora `watch_history`（本人の表、FORCE RLS） | `user_id`、`video_id`、`last_watched_at`、`progress_ms`、`source` | 利用者が消すか、自動の消去の期間まで |
-| Valkey `uh:{user_id}` | 直近 200 本（種と `continue` の源） | 30 日。正本から作り直せる |
+| Valkey `uh:{user_id}` | 直近 200 本（種と `continue` の源） | 1 日。なければ正本から全部を作る |
 | Valkey `ua:{user_id}` | チャンネルとの関係の特徴 | 7 日 |
 | S3（S2 の学習のデータ） | 10 節の記録と、確定の `watch_sessions` の結合 | 13 か月（**法務の確認待ち：L5・L8**） |
 

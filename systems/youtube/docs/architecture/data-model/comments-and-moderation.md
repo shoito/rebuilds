@@ -9,7 +9,7 @@
 | `system_blocked_terms` | `social` | T&S の担当 |
 | `reports`、`report_cases`、`moderation_actions`、`moderation_appeals` | `trust` | `svc_api`（通報）、審査の画面（担当）、自動の規則 |
 
-- **措置は追記だけの `moderation_actions` に書いてから効かせる**。同じトランザクションで対象の要約（`videos.mod_flags`・`mod_blocked_regions`・`state_version`、`comments.state`、`channels.mod_restrictions`）と outbox（`moderation_action_applied`、動画の `remove`・`region_block` は `delivery_block`）を書く（ADR-0052、ADR-0027）。
+- **措置は追記だけの `moderation_actions` に書いてから効かせる**。同じトランザクションで対象の要約（`videos.mod_flags`・`mod_blocked_regions`・`state_version`、`comments.state`、`channels.mod_restrictions`）と outbox（`moderation_action_applied`、動画の `remove`・`region_block` は `delivery_block`）を書く（ADR-0052、ADR-0027）。要約は、対象の行を `FOR UPDATE` で固定してから、有効な行を全部読んで作り直す。
 - 規約の違反を根拠にした措置は、同じトランザクションで outbox に `guideline_violation` を書く。strike にするのは [accounts-and-channels.md](accounts-and-channels.md) の領域（D-14）。
 - **ブロックの語は 1 つの表**：チャンネルの一覧 `channel_blocked_terms` をコメントとライブチャットの両方が使い、本システムの一覧は `system_blocked_terms`（D-8）。
 - コメントの本文は Aurora にだけ置き、ログ・MSK の鍵・Valkey の鍵に入れない（Valkey `cc:` は数だけ）。
@@ -160,7 +160,7 @@ erDiagram
   - `(video_id, parent_id, comment_id)` — 返信（古い順）。
   - `(author_id, comment_id DESC)` — 自分のコメント、措置、アカウントの削除。
   - `(state_changed_at) WHERE state IN ('held','likely_spam')` — 60 日の自動の削除。
-  - `(state_changed_at) WHERE state IN ('deleted','removed_by_channel','removed') AND body IS NOT NULL` — 30 日の本文の消去。
+  - `(state_changed_at) WHERE state IN ('deleted','removed_by_channel','removed') AND body IS NOT NULL` — 30 日の本文の消去（異議が開いている間は消さない）。
 - CHECK：`body IS NULL OR char_length(body) BETWEEN 1 AND 2000`、`parent_id IS NULL OR NOT pinned`、`reply_to_user_id IS NULL OR parent_id IS NOT NULL`、`state IN (…)`。最上位の下の返信 500 の上限はトリガー（`reply_count`）。
 - 分割：`video_id` のハッシュで 16（ADR-0050）。分割の中で月ごとに分けない（保持は行の状態で消す）。
 - RLS：なし（公開のコメント。許可リスト）。保留・スパムの疑い・作者だけのコメントの見せ方（作者には普通に見せる）は `api` の表示の判定（5.4 節）で決め、`playable()` を通した動画のコメントだけを返す。
@@ -260,9 +260,9 @@ erDiagram
 | `target_kind` | `text` | NOT NULL | — | `video`・`comment`・`channel` |
 | `target_id` | `uuid` | NOT NULL | — | |
 | `video_id` | `uuid` | NULL | — | コメントの措置の動画（分割の鍵の引き） |
-| `kind` | `text` | NOT NULL | — | 動画：`interstitial`・`age_restrict`・`limited`・`limited_search`・`region_block`・`remove`。コメント：`remove`。チャンネル：`comment_restrict`・`upload_restrict`・`live_restrict`・`suspend_request`。共通：`revoke`（取り消し） |
+| `kind` | `text` | NOT NULL | — | 動画：`interstitial`・`age_restrict`・`limited`・`limited_search`・`region_block`・`remove`。コメント：`remove`。チャンネル：`comment_restrict`・`upload_restrict`・`live_restrict`・`monetize_suspend`・`suspend_request`。共通：`revoke`（取り消し） |
 | `regions` | `text[]` | NOT NULL | `'{}'` | `region_block` の地域 |
-| `basis_kind` | `text` | NOT NULL | — | `policy`（規約の条項）・`legal_case`（法令の案件）・`copyright_case` |
+| `basis_kind` | `text` | NOT NULL | — | `policy`（規約の条項）・`legal_case`（法令の案件）・`copyright_case`・`dr_event`（リージョンの切り替えで元の記録を失った止め。確かめ待ち） |
 | `basis_ref` | `text` | NOT NULL | — | 条項のコードか案件の ID |
 | `actor_kind` | `text` | NOT NULL | — | `staff`・`rule` |
 | `actor_id` | `uuid` | NULL | — | 担当（`staff`） |
