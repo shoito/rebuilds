@@ -7,6 +7,12 @@
   <updated>2026-12-23T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
   <entry>
+    <title>題材を追加：Browser Run</title>
+    <link href="https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-browser-run</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
     <title>題材を追加：App Store</title>
     <link href="https://shoito.github.io/rebuilds/systems/app-store/docs/primer/"/>
     <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-app-store</id>

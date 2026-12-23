@@ -18,7 +18,7 @@
 | 大量のイベント | X → Datadog → YouTube | ファンアウト、数の集計、時系列の保存、取り込みの割り当て、配信 |
 | 業務のプラットフォーム | Salesforce → ServiceNow → Workday | メタデータ駆動、ワークフローと SLA、有効日付、給与の計算 |
 | リアルタイムと位置 | Slack → Zoom → Uber | 常時の接続、メディアの中継、位置の索引とマッチング |
-| 信頼と安全 | Auth0 → Netskope → App Store → Gmail → X → メルカリ | 認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し |
+| 信頼と安全 | Auth0 → Netskope → Browser Run → App Store → Gmail → X → メルカリ | 認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し、乗っ取られる前提のブラウザの隔離と、だまされた AI を外から絞る関門 |
 | 落ちても壊れない | Dropbox → VS Code → Datadog → UNIX 系 OS | 壊れずに届くファイルの同期、保存していない編集の復元と安全な保存、追記だけの記録と再生、電源断に耐えるジャーナルとフラッシュの順序 |
 
 ## ロールから探す
@@ -80,6 +80,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Netskope | 部品が止まったときに通すか止めるか（止まった部品 × 通信の種類 × テナントの型の決定表） | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#fail-table)・[ADR-0004](../systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md)・[ADR-0063](../systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md) |
 | VS Code | 拡張の公開の状態（公開・保留・却下・取り下げ・停止）と、証拠だけで進む遷移 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md) |
 | App Store | 審査の決定を、ビルドのハッシュと掲載情報の組に結ぶ | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#exact-build)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md)・[ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md) |
+| Browser Run | ブラウザの操作権を 1 人だけが持ち、番号で古い命令を断る。時間切れでは誰も持たない | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#handoff)・[ADR-0008](../systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md) |
 
 ### 一回性と熱い行（売り越し・二重予約の防止）
 
@@ -92,6 +93,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Airbnb | 日付の範囲の排他の制約 | [資料](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#exclusion)・[ADR-0002](../systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md)・[ADR-0036](../systems/airbnb/docs/decisions/0036-hot-date-admission-and-hold-limits.md) |
 | Stripe | 熱い口座 | [ADR-0016](../systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md) |
 | App Store | 定期購入の同じ期間の請求は 1 回。結果が不明なら、もう一度請求せず照会で決める | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#subscriptions)・[ADR-0051](../systems/app-store/docs/decisions/0051-orders-attempts-and-unknown-results.md)・[ADR-0008](../systems/app-store/docs/decisions/0008-subscription-lifecycle.md) |
+| Browser Run | 1 回だけ使える承認と、10 分・ホスト 1 つの許し | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#injection)・[ADR-0043](../systems/browser-run/docs/decisions/0043-forced-approval-flow-and-grants.md) |
 
 ### ファンアウト
 
@@ -128,6 +130,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Airbnb | 物件の現地の日付、tz の更新 | [ADR-0019](../systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md) |
 | ServiceNow | 業務時間での SLA の計時 | [資料](https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/index.html#sla) |
 | App Store | 定期購入の更新日を、起点から契約の地域の暦で数える（月末の扱い） | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#subscriptions)・[ADR-0057](../systems/app-store/docs/decisions/0057-billing-anchor-and-contract-time-zone.md) |
+| Browser Run | 使った時間を、借りた側でなく、ホストの単調時計で測る | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#metering)・[ADR-0012](../systems/browser-run/docs/decisions/0012-metering-quotas-and-fairness.md) |
 
 ### シャーディングとセル
 
@@ -152,6 +155,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Datadog | 取り込みの割り当て、騒がしい隣人 | [ADR-0012](../systems/datadog/docs/decisions/0012-intake-quota-coordination.md) |
 | Netskope | 共有のプロキシでの、テナントごとの保証と借りの上限 | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#tenants)・[ADR-0061](../systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md) |
 | VS Code | 1 つの拡張が時間を使いすぎたときの、譲らせ方と打ち切り | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#wasm)・[ADR-0006](../systems/vscode/docs/decisions/0006-extension-isolation-permissions-and-api.md)・[ADR-0040](../systems/vscode/docs/decisions/0040-extension-call-model-and-backpressure.md) |
+| Browser Run | クロールの速さを、相手のホストごとに、全テナントの合計で数える | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#crawler)・[ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) |
 
 ### 数を数える
 
@@ -192,6 +196,8 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Netskope | テナントごとの発行の CA を HSM に置き、葉の証明書を前もって作る | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#tls)・[ADR-0005](../systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md)・[ADR-0028](../systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) |
 | VS Code | 拡張の目録の署名を、役割ごとの鍵に分ける（TUF） | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0065](../systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md) |
 | App Store | 開発者とストアの 2 段の署名、用途ごとの鍵、証拠を自分で読んでから署名する部品 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#signing)・[ADR-0003](../systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md)・[ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md) |
+| Browser Run | AI には秘密の名前だけを渡し、保管庫が条件を確かめ直してから差し込む | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#secrets)・[ADR-0007](../systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md)・[ADR-0060](../systems/browser-run/docs/decisions/0060-secret-vault-double-check-and-value-path.md) |
+| Browser Run | 信頼できる欄とできない欄を分けた操作の記録 | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#records)・[ADR-0009](../systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md)・[ADR-0069](../systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md) |
 
 ### Webhook の署名と配信
 
@@ -217,6 +223,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | Dropbox・GitHub | 共有のリンクの乱用、信用しない内容の隔離 | [Dropbox ADR-0028](../systems/dropbox/docs/decisions/0028-shared-link-abuse-controls.md)・[GitHub ADR-0013](../systems/github/docs/decisions/0013-untrusted-content-domain-isolation.md) |
 | VS Code | 他人の拡張の公開前の検査、待ち時間、公開の後の停止 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md)・[ADR-0064](../systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md) |
 | App Store | 公開した後の停止の段と戻し、必ず人が決める却下 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#stop-levels)・[ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md) |
+| Browser Run | 外す設定のないクローラーの名乗りと robots.txt、サイトの持ち主からの申し出の窓口 | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#crawler)・[ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) |
 
 ## 題材に固有の論点
 
@@ -241,6 +248,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | 社員の通信の途中に入るプロキシ、TLS の復号と復号しない規則、端末からの通り道と PoP、インラインの CASB と DLP | [Netskope](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html) |
 | 打鍵の経路で何も待たない予算、開いたフォルダーの信頼、保存していない編集の復元、2 つ並べて自分で戻る更新、AI の編集の控えとコマンドの許し | [VS Code](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html) |
 | 公開した後に端末で止める段と同じ速さの戻し、届かない端末と前に戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査 | [App Store](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html) |
+| 破られた段ごとに残るものの表、1 回で捨てる VM と温める数、外へ出る 1 本の道、だまされた AI に止まるものと止まらないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表 | [Browser Run](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html) |
 | カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験 | [UNIX 系 OS](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html) |
 
 ## この索引を直すとき

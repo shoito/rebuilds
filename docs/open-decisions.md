@@ -774,8 +774,8 @@
 | PM-094 | Browser Run | サインインなしのライブビューのリンク（P4） | 既定で無効。管理者が有効にできる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-095 | Browser Run | 引き渡しの既定を「見えない」にするか（P5） | する | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-096 | Browser Run | 保持：操作の記録 90 日（上限 1 年）、画面の記録 30 日、クロールの結果 14 日（P6） | この値で始める（L5・L9 の後に確定） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-097 | Browser Run | robots.txt を、セッションと 1 回だけの操作に当てるか（P7） | 当てない。ただし、1 つのオリジンへの速さの上限は当てる（L3 の後に確定） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
-| PM-098 | Browser Run | クロールの間隔 1 秒と、1 つのオリジンの 1 日 1 万ページ（全テナントの合計）（P8） | この値で始める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-097 | Browser Run | robots.txt を、セッションと 1 回だけの操作に当てるか（P7） | 当てない。ただし、1 つの送り先への速さの上限は当てる（L3 の後に確定） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-098 | Browser Run | クロールの間隔 1 秒と、1 つのホストの 1 日 1 万ページ（全テナントの合計）（P8） | この値で始める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-099 | Browser Run | 普通のセッションにも、名乗りの署名を付け、外せなくするか（P9） | 付ける。外せなくする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-100 | Browser Run | 許可の一覧の既定：MCP と秘密では必須、ほかは「公開のサイトは全部よい」（P10） | この線で始める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-101 | Browser Run | ダウンロードの既定（P11） | 無効。セッションごとに有効にする | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |

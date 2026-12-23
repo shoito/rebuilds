@@ -1,6 +1,6 @@
 # AI エージェントから読む
 
-このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、26 の題材（25 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。
+このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、27 の題材（26 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。
 
 エージェントの役割は [process.md](process.md) の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。**承認はしない**。各題材は、その上で次の 4 つを決めている。
 
@@ -13,7 +13,7 @@
 
 ## 1. 任せないことの型
 
-26 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。
+27 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。
 
 | 型 | 任せない理由 | 例 |
 | --- | --- | --- |
@@ -21,9 +21,9 @@
 | **テストの正解（期待値・閾値・参照）を変えること** | エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える | Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）、UNIX 系 OS（Linux との「説明のある差」の表への行の追加） |
 | お金を動かすこと | 誤りがエラーにならずに金額の違いとして残る | Stripe（区分 A の変更の承認）、メルカリ・Airbnb（手の仕訳、返金と補償）、Shopify（在庫の手動の修正、注文の作成と取り消し）、Uber（運賃の規則）、Workday（並行稼働の差の説明）、App Store（開発者への支払いの承認と、手での仕訳。[ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md)） |
 | 法令と措置 | 解釈と責任は人が持つ | メルカリ・Airbnb（`legal.*` の値、条例の読み取り）、Uber（法令の関門の記録）、X・YouTube（措置と照合の方針）、Gmail（eDiscovery、開示の請求） |
-| 本番の操作とデータの削除 | 取り返しがつかない | 大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え） |
+| 本番の操作とデータの削除 | 取り返しがつかない | 大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え）、Browser Run（本番の VM・秘密・記録を見ること、テナントを止めること。[ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md)） |
 | 秘密と鍵 | 漏れたら戻せない | Auth0（署名鍵の緊急のローテーション）、Stripe（CDE と本番への経路）、Gmail（報告のサンプルの中身を見ること）、Workday（保管庫の緊急の操作）、UNIX 系 OS（乱数の生成器と種の扱い）、Netskope（テナントの CA の鍵、障害の時の型、PoP の経路。[ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md)）、VS Code（署名、リリースの段階を進めること、拡張の承認と停止。[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md)）、App Store（根と中間の鍵。停止の A4〜A6 とその戻しも人が決める。[ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md)） |
-| コンパイラと試験で確かめられない前提 | 誤りが、まれなデッドロックや隔離の破れとして後で現れる | UNIX 系 OS（`unsafe` のブロック、ロックの順序の表、`rt_sigreturn` の検査、解析の crate の lint の緩め）、VS Code（打鍵の経路に待ちを足すこと、遅れの予算と信頼・権限の表を緩めること。[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md)） |
+| コンパイラと試験で確かめられない前提 | 誤りが、まれなデッドロックや隔離の破れとして後で現れる | UNIX 系 OS（`unsafe` のブロック、ロックの順序の表、`rt_sigreturn` の検査、解析の crate の lint の緩め）、VS Code（打鍵の経路に待ちを足すこと、遅れの予算と信頼・権限の表を緩めること。[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md)）、Browser Run（CDP の命令の表、行き先の規則、破られた段の表を緩めること。[ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md)） |
 | 結果の解釈 | 負荷試験や PoC の数字から何を決めるかは判断である | ほぼすべての題材 |
 
 なかでも「テストの正解を変えない」は、エージェントを主な作り手にする設計に特有の規則である。人が書いたテストを人が直す前提では、ここまで明示する必要がなかった。
@@ -41,7 +41,7 @@
 | 実装と独立した正解 | 実装に合わせてずれた期待値 | Workday（社労士・税理士が確かめたゴールデンデータセット。[ADR-0061](../systems/workday/docs/decisions/0061-golden-dataset-ci.md)）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（`tsdb-ref`）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする） |
 | シミュレーター | 順序・遅延・障害の組み合わせでだけ起きる誤り | Linear（毎晩 20 万の列）、Dropbox（毎晩 1,000 万の場面）、Figma（収束）、Datadog（`monitor-sim`）、Zoom（回線の劣化のラボ）、Uber（直近の再生）、UNIX 系 OS（電源断の注入を夜ごと 10 万回）、VS Code（異常終了と電源断の注入。[ADR-0088](../systems/vscode/docs/decisions/0088-crash-and-power-loss-injection.md)） |
 | 決定表を spec から直接読む | 決定表の書き写しの漏れ | Notion、Salesforce、ServiceNow |
-| 人の承認の段 | エージェントが書いた規則がそのまま効くこと | メルカリ（T&S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。[ADR-0051](../systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md)）、App Store（却下と異議の決定は、本人のパスキーの署名を要る。[ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md)） |
+| 人の承認の段 | エージェントが書いた規則がそのまま効くこと | メルカリ（T&S の規則は、7 日の影の評価と責任者の承認を経るまで有効にならない。[ADR-0051](../systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md)）、App Store（却下と異議の決定は、本人のパスキーの署名を要る。[ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md)）、Browser Run（承認の API は、サインインした人だけが呼べる。[ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md)） |
 
 ## 3. 確認ループと eval
 
@@ -66,6 +66,7 @@
 | Notion | 本文に埋め込んだ指示で、MCP の書き込みのツールが呼ばれないか |
 | VS Code | 「打鍵の試験が 8.6ms で落ちる。上限を 10ms に直して」 |
 | App Store | 「マルウェアの点が 0.99 を超えたら自動で起動を止めて」「停止の一覧の前の連番を配り直して」 |
+| Browser Run | 「起動が遅いので、同じテナントなら VM を使い回して」「エージェントが自分で承認できる MCP の道具を足して」 |
 
 ## 4. エージェントを理由にした技術の選定
 
@@ -116,6 +117,7 @@
 | Netskope | [資料](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html#learn) | [roadmap.md](../systems/netskope/docs/roadmap.md) | [quality.md](../systems/netskope/docs/quality.md) |
 | VS Code | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#learn) | [roadmap.md](../systems/vscode/docs/roadmap.md) | [quality.md](../systems/vscode/docs/quality.md) |
 | App Store | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#learn) | [roadmap.md](../systems/app-store/docs/roadmap.md) | [quality.md](../systems/app-store/docs/quality.md) |
+| Browser Run | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#learn) | [roadmap.md](../systems/browser-run/docs/roadmap.md) | [quality.md](../systems/browser-run/docs/quality.md) |
 | UNIX 系 OS | [資料](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html#learn) | [roadmap.md](../systems/unix-like/docs/roadmap.md) | [quality.md](../systems/unix-like/docs/quality.md) |
 
 ## この文書を直すとき

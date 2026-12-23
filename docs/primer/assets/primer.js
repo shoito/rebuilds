@@ -424,6 +424,7 @@
     netskope: 'Netskope',
     'vscode': 'VS Code',
     'app-store': 'App Store',
+    'browser-run': 'Browser Run',
     'unix-like': 'UNIX 系 OS',
   };
   const PATHS = [
@@ -433,7 +434,7 @@
     ['大量のイベント', ['x', 'datadog', 'youtube']],
     ['業務のプラットフォーム', ['salesforce', 'servicenow', 'workday']],
     ['リアルタイムと位置', ['slack', 'zoom', 'uber']],
-    ['信頼と安全', ['auth0', 'netskope', 'app-store', 'gmail', 'x', 'mercari']],
+    ['信頼と安全', ['auth0', 'netskope', 'browser-run', 'app-store', 'gmail', 'x', 'mercari']],
     ['落ちても壊れない', ['dropbox', 'vscode', 'datadog', 'unix-like']],
   ];
   const base = homeHref ? homeHref.replace(/index\.html$/, '') : null;

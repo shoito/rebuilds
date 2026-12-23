@@ -24,8 +24,8 @@ const MD_PAGES = [
   {
     src: 'docs/agents.md',
     out: 'docs/agents/index.html',
-    description: '26 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
-    lead: 'AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。26 の題材の答えを、型ごとに並べました。',
+    description: '27 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
+    lead: 'AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。27 の題材の答えを、型ごとに並べました。',
   },
 ];
 const GLOSSARY_OUT = 'docs/glossary/index.html';
@@ -77,7 +77,7 @@ function shell({ out, title, description, body, script = '' }) {
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="${esc(description)}">
 <link rel="icon" href="${up}docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="${up}docs/primer/assets/primer.css?v=20261223b">
+<link rel="stylesheet" href="${up}docs/primer/assets/primer.css?v=20261223c">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }

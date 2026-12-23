@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="同じ設計の問題が、どの題材のどの文書に出てくるかをテーマごとにまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223b">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223c">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -96,8 +96,8 @@
 </tr>
 <tr>
 <td>信頼と安全</td>
-<td>Auth0 → Netskope → App Store → Gmail → X → メルカリ</td>
-<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し</td>
+<td>Auth0 → Netskope → Browser Run → App Store → Gmail → X → メルカリ</td>
+<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し、乗っ取られる前提のブラウザの隔離と、だまされた AI を外から絞る関門</td>
 </tr>
 <tr>
 <td>落ちても壊れない</td>
@@ -314,6 +314,11 @@
 <td>審査の決定を、ビルドのハッシュと掲載情報の組に結ぶ</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#exact-build">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md" class="gh">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md" class="gh">ADR-0005</a></td>
 </tr>
+<tr>
+<td>Browser Run</td>
+<td>ブラウザの操作権を 1 人だけが持ち、番号で古い命令を断る。時間切れでは誰も持たない</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html#handoff">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md" class="gh">ADR-0008</a></td>
+</tr>
 </tbody></table>
 <h3>一回性と熱い行（売り越し・二重予約の防止）</h3>
 <p>同じものを二度売らないことを、DB の制約で保証し、集中する行の待ちを減らす。</p>
@@ -349,6 +354,11 @@
 <td>App Store</td>
 <td>定期購入の同じ期間の請求は 1 回。結果が不明なら、もう一度請求せず照会で決める</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#subscriptions">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0051-orders-attempts-and-unknown-results.md" class="gh">ADR-0051</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0008-subscription-lifecycle.md" class="gh">ADR-0008</a></td>
+</tr>
+<tr>
+<td>Browser Run</td>
+<td>1 回だけ使える承認と、10 分・ホスト 1 つの許し</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html#injection">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0043-forced-approval-flow-and-grants.md" class="gh">ADR-0043</a></td>
 </tr>
 </tbody></table>
 <h3>ファンアウト</h3>
@@ -458,6 +468,11 @@
 <td>定期購入の更新日を、起点から契約の地域の暦で数える（月末の扱い）</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#subscriptions">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0057-billing-anchor-and-contract-time-zone.md" class="gh">ADR-0057</a></td>
 </tr>
+<tr>
+<td>Browser Run</td>
+<td>使った時間を、借りた側でなく、ホストの単調時計で測る</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html#metering">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0012-metering-quotas-and-fairness.md" class="gh">ADR-0012</a></td>
+</tr>
 </tbody></table>
 <h3>シャーディングとセル</h3>
 <p>テナントや文書を DB・スタックに割り当て、動かす。</p>
@@ -529,6 +544,11 @@
 <td>VS Code</td>
 <td>1 つの拡張が時間を使いすぎたときの、譲らせ方と打ち切り</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#wasm">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0006-extension-isolation-permissions-and-api.md" class="gh">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0040-extension-call-model-and-backpressure.md" class="gh">ADR-0040</a></td>
+</tr>
+<tr>
+<td>Browser Run</td>
+<td>クロールの速さを、相手のホストごとに、全テナントの合計で数える</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html#crawler">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md" class="gh">ADR-0011</a></td>
 </tr>
 </tbody></table>
 <h3>数を数える</h3>
@@ -658,6 +678,16 @@
 <td>開発者とストアの 2 段の署名、用途ごとの鍵、証拠を自分で読んでから署名する部品</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#signing">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md" class="gh">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md" class="gh">ADR-0033</a></td>
 </tr>
+<tr>
+<td>Browser Run</td>
+<td>AI には秘密の名前だけを渡し、保管庫が条件を確かめ直してから差し込む</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html#secrets">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md" class="gh">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0060-secret-vault-double-check-and-value-path.md" class="gh">ADR-0060</a></td>
+</tr>
+<tr>
+<td>Browser Run</td>
+<td>信頼できる欄とできない欄を分けた操作の記録</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html#records">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md" class="gh">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md" class="gh">ADR-0069</a></td>
+</tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
 <p>外へ送るイベントを、署名し、再送し、相手の遅さや悪意から本体を守る。</p>
@@ -734,6 +764,11 @@
 <td>App Store</td>
 <td>公開した後の停止の段と戻し、必ず人が決める却下</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#stop-levels">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md" class="gh">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md" class="gh">ADR-0004</a></td>
+</tr>
+<tr>
+<td>Browser Run</td>
+<td>外す設定のないクローラーの名乗りと robots.txt、サイトの持ち主からの申し出の窓口</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html#crawler">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md" class="gh">ADR-0011</a></td>
 </tr>
 </tbody></table>
 <h2 id="s4">題材に固有の論点</h2>
@@ -812,6 +847,10 @@
 <tr>
 <td>公開した後に端末で止める段と同じ速さの戻し、届かない端末と前に戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査</td>
 <td><a href="../../systems/app-store/docs/primer/index.html">App Store</a></td>
+</tr>
+<tr>
+<td>破られた段ごとに残るものの表、1 回で捨てる VM と温める数、外へ出る 1 本の道、だまされた AI に止まるものと止まらないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表</td>
+<td><a href="../../systems/browser-run/docs/primer/index.html">Browser Run</a></td>
 </tr>
 <tr>
 <td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験</td>
