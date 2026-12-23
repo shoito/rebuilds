@@ -4,7 +4,7 @@
 
 > 非公式の思考実験です。各サービスの名前は題材を示すためにだけ使っており、各サービスの運営会社とは関係ありません。公開されている情報をもとに「作り直すなら」を考えたもので、本家の実際の作りとは異なります。
 
-**はじめての方へ**：[公開サイト](https://shoito.github.io/rebuilds/)の題材の資料から読むと入りやすい。迷ったら [Slack の資料](https://shoito.github.io/rebuilds/systems/slack/docs/primer/index.html)から。
+**はじめての方へ**：[Slack のページ](https://shoito.github.io/rebuilds/systems/slack/lab/)で、設計を自分の手で壊してみると入りやすい（5 分）。ほかの題材は、[公開サイト](https://shoito.github.io/rebuilds/)の問いの一覧から、図解の資料を読める。
 
 実際の開発は、題材ごとの開発リポジトリで行う（[ADR-0005](docs/decisions/0005-design-record-repository.md)）。
 

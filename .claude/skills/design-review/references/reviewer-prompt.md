@@ -34,7 +34,7 @@ Report from the perspective of a first-time reader who lands on the site or repo
 2. Patterns repeated across subjects that the common primer does not cover yet (grep systems/*/docs/decisions titles; give counts).
 3. Template drift: compare docs/templates/* with what the newest subjects actually contain. What should the templates now require?
 4. Repo-level gaps: lessons learned, how the AI-agent-first premise is shown concretely, glossary, checks that could be automated in scripts/check.mjs.
-5. index.html: all subjects present, order matches README, links valid.
+5. index.html: each question sits in the group that fits it (docs/questions.json), links valid.
 
 Be concrete with file paths and line numbers. Keep output under ~900 words, concise bullets, Japanese. End with a ranked top-5 list.
 ```

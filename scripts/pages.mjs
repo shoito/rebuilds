@@ -3,7 +3,7 @@
 //   docs/agents/index.html    from docs/agents.md
 //   docs/glossary/index.html  from every primer's <dl class="glossary">
 //   the generated blocks of a primer from its summary.json (scripts/summaries.mjs)
-//   index.html                the card questions (summary.json) and the recent updates (docs/updates.json)
+//   index.html                the questions (docs/questions.json, summary.json) and the recent updates (docs/updates.json)
 //   feed.xml                  an Atom feed of docs/updates.json (ADR-0011)
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -284,28 +284,57 @@ ${entries}
 `;
 }
 
-// The top page: the question on each subject card, and the latest updates.
-function indexPage() {
-  let html = read('index.html');
-  html = html.replace(/(<p class="hook" data-subject="([^"]+)">)[\s\S]*?(<\/p>)(\n\s*<p class="card-meta">[\s\S]*?<\/p>)?/g, (m, open, id, close) => {
-    const file = `systems/${id}/docs/primer/summary.json`;
-    if (!existsSync(path.join(root, file))) throw new Error(`index.html: no ${file} for the card question`);
-    const s = JSON.parse(read(file));
-    if (!s.question) throw new Error(`${file}: question is missing (shown on the top page card)`);
-    const minutes = readingMinutes(read(`systems/${id}/docs/primer/index.html`));
-    const level = s.level ? `<span class="level">${esc(s.level)}</span>` : '';
-    return `${open}${esc(s.question)}${close}\n      <p class="card-meta">${level}約 ${minutes} 分</p>`;
-  });
-  const items = updates().slice(0, 4).map((u) =>
-    `<li data-date="${u.date}"${u.subject ? ` data-subject="${u.subject}"` : ''}><time>${u.date}</time> <a href="${esc(updateHref(u))}">${esc(u.title)}</a></li>`).join('\n      ');
-  const block = `
-    <ul class="updates-list">
-      ${items}
-    </ul>
+// The top page: every question, grouped by what goes wrong (docs/questions.json), and the latest updates.
+const QUESTIONS = 'docs/questions.json';
+function questionsHtml() {
+  const groups = JSON.parse(read(QUESTIONS));
+  const subjects = groups.flatMap((g) => g.subjects);
+  const ids = subjects.map((s) => s.id).sort().join(' ');
+  const primers = listFiles(['systems/*/docs/primer/summary.json']).map((f) => f.split('/')[1]).sort().join(' ');
+  if (ids !== primers) throw new Error(`${QUESTIONS}: list every subject that has a primer, once`);
+
+  const text = (s) => esc(s).replace(/(\d) /g, '$1&nbsp;'); // no line break between a number and its unit
+  const lab = (id) => `systems/${id}/lab/index.html`;
+  const hasLab = (s) => existsSync(path.join(root, lab(s.id)));
+  const row = (s) => {
+    const primer = `systems/${s.id}/docs/primer/index.html`;
+    const { question } = JSON.parse(read(`systems/${s.id}/docs/primer/summary.json`));
+    const minutes = `約 ${readingMinutes(read(primer))} 分`;
+    const end = hasLab(s) ? `<b>動かせる</b><a class="min" href="${primer}">資料 ${minutes}</a>` : `<span class="min">${minutes}</span>`;
+    return `<li data-subject="${s.id}"><a class="t" href="${hasLab(s) ? lab(s.id) : primer}">${text(question)}</a><p><strong>${esc(s.name)}</strong><span>${esc(s.genre)}</span>${end}</p></li>`;
+  };
+  const labs = subjects.filter(hasLab).map((s) => s.name);
+  return `
+    <h2>${subjects.length} の問い</h2>
+    <p class="small">${text(`動かせるのは、まだ ${labs.join('・')} の ${labs.length} 問だけです。ほかの ${subjects.length - labs.length} 問は、図解の資料を読めます。`)}</p>
+    <div class="cols">
+${groups.map((g) => `      <div>
+        <h3>${esc(g.title)}</h3>
+        <ul class="q">
+          ${g.subjects.map(row).join('\n          ')}
+        </ul>
+      </div>`).join('\n')}
+    </div>
     `;
-  const re = /(<!-- generated:updates -->)[\s\S]*?(<!-- \/generated:updates -->)/;
-  if (!re.test(html)) throw new Error('index.html: missing <!-- generated:updates --> block');
-  return html.replace(re, `$1${block}$2`);
+}
+
+function indexPage() {
+  const items = updates().slice(0, 4).map((u) => `<li><time>${u.date}</time> <a href="${esc(updateHref(u))}">${esc(u.title)}</a></li>`);
+  const blocks = {
+    questions: questionsHtml(),
+    updates: `
+      <ul class="updates">
+        ${items.join('\n        ')}
+      </ul>
+      `,
+  };
+  let html = read('index.html');
+  for (const [name, block] of Object.entries(blocks)) {
+    const re = new RegExp(`(<!-- generated:${name} -->)[\\s\\S]*?(<!-- /generated:${name} -->)`);
+    if (!re.test(html)) throw new Error(`index.html: missing <!-- generated:${name} --> block`);
+    html = html.replace(re, (_, open, close) => open + block + close);
+  }
+  return html;
 }
 
 export function pages() {

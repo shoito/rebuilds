@@ -1,5 +1,5 @@
 // Share images for the subject primers (ADR-0011): systems/<id>/docs/primer/og.png, 1200x630.
-// Each image shows the genre and name (from the card on index.html) and the question (summary.json).
+// Each image shows the genre and name (docs/questions.json) and the question (summary.json).
 // The inputs' hash is stored in a PNG tEXt chunk, so `npm run check` can tell a stale image without Chrome.
 // Usage: node scripts/og.mjs [subject-id ...]   (all subjects when none is given; needs Chrome)
 import { createHash } from 'node:crypto';
@@ -16,14 +16,13 @@ export function ogSubjects() {
   return listFiles(['systems/*/docs/primer/summary.json']).map((f) => f.split('/')[1]);
 }
 
-// Genre and name from the subject card on the top page, question from summary.json.
+// Genre and name from docs/questions.json, question from summary.json.
 export function ogInputs(id) {
-  const index = read('index.html');
-  const card = index.match(new RegExp(`<div class="genre">([^<]+)</div>\\s*<h3><a href="systems/${id}/docs/primer/index\\.html">([^<]+)</a>`));
-  if (!card) throw new Error(`index.html: no subject card for ${id}`);
+  const subject = JSON.parse(read('docs/questions.json')).flatMap((g) => g.subjects).find((s) => s.id === id);
+  if (!subject) throw new Error(`docs/questions.json: ${id} is not listed`);
   const question = JSON.parse(read(`systems/${id}/docs/primer/summary.json`)).question;
   if (!question) throw new Error(`systems/${id}/docs/primer/summary.json: question is missing (used by the share image)`);
-  return { genre: card[1], name: card[2], question };
+  return { genre: subject.genre, name: subject.name, question };
 }
 
 const TEMPLATE_VERSION = 2;

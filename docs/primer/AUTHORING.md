@@ -16,18 +16,18 @@
 - 1 つの HTML ファイルに書く。CSS と JS は共通のもの（`docs/primer/assets/`）を相対パスで読む。
 - `<head>` の直後に、既存のページと同じ Google アナリティクスのタグ（`G-LRH3HT8NDH`）を入れる（ルートの AGENTS.md）。
 - サイト名は `rebuilds`。`<title>` は「〈題材〉の前提知識 | rebuilds」の形にし、`<meta property="og:site_name" content="rebuilds">` を入れる。`description` にはサイト名を入れない。
-- 共有の表示のため、`og:title`（`<title>` と同じ）・`og:description`（`description` と同じ）・`og:url`（公開の URL）・`og:image`（題材ごとの `systems/<name>/docs/primer/og.png` の公開の URL）と `twitter:card` を入れる（`npm run check` が確かめる）。共有の画像は、トップページのカードのジャンル・名前と `summary.json` の `question` から `node scripts/og.mjs <題材>` で作る（Chrome が要る）。問いやカードを変えたら作り直す（`npm run check` が古さを確かめる）。
+- 共有の表示のため、`og:title`（`<title>` と同じ）・`og:description`（`description` と同じ）・`og:url`（公開の URL）・`og:image`（題材ごとの `systems/<name>/docs/primer/og.png` の公開の URL）と `twitter:card` を入れる（`npm run check` が確かめる）。共有の画像は、`docs/questions.json` のジャンル・名前と `summary.json` の `question` から `node scripts/og.mjs <題材>` で作る（Chrome が要る）。どれかを変えたら作り直す（`npm run check` が古さを確かめる）。
 - ページを足したら `npm run sitemap` で `sitemap.xml` を作り直す（`npm run check` が古さを確かめる）。
 - 読み手の 3 段（5 分で読む要点・20〜30 分の本文・エキスパート向けの設計の判断の地図）は、資料と同じディレクトリの `summary.json` から `npm run pages` で作る。資料には `<!-- generated:intro -->`（h1 の直後）・`<!-- generated:cover -->`（スライドの表紙の h2 の直後）・`<!-- generated:audience -->`（hero の末尾）・`<!-- generated:summary -->`・`<!-- generated:decisions -->` の 5 つの区切り（閉じは `<!-- /generated:… -->`）を置き、その間は手で編集しない。形と生成は `scripts/summaries.mjs`、決定は [ADR-0010](../decisions/0010-primer-reader-levels.md) にある。1 つの題材だけを作り直すときは `node scripts/summaries.mjs <題材>` を使う。
 - 読み手を引き込む仕掛け（[ADR-0011](../decisions/0011-reader-hooks-and-reading-events.md)）も `summary.json` から作る。
-  - `question`：題材の問いを 1 行で（全角 8〜32 字、「？」で終えない。名詞の列にしない）。トップページのカード、資料の冒頭、共有の画像に出る。
+  - `question`：題材の問いを 1 行で（全角 8〜32 字、「？」で終えない。名詞の列にしない）。トップページの問いの一覧、資料の冒頭、共有の画像に出る。
   - `scene`：「素朴に作ると、何が壊れるか」の節（`naive`・`breaks`・`answer`・`href`）。`href` は答えを説明している節の `id`。設計の中の話として書き、出典の要る本家の事実は書かない。
   - `goals`：読み終えると、できることを 3 つ（各 10〜60 字、「できる」「られる」で終える）。hero と「振り返り」の節に出る。用語の暗記でなく、説明・判断・当てはめを求める。
-  - `level`（入門・標準・発展）と `prerequisites`（6〜70 字）：hero とトップページのカードに出る。読む時間は、手で書いた本文の字数から 1 分 600 字で生成する。
+  - `level`（入門・標準・発展）と `prerequisites`（6〜70 字）：hero に出る。読む時間は、手で書いた本文の字数から 1 分 600 字で生成する。
   - `uses`：先に読むと楽な、共通の前提知識の節の `id`（1〜4 個）。hero の「読む前に」に出る。「読む前に」には、ADR・S1・REQ・Epic などの記号の説明も生成される。
   - `decisions[].choice`：「あなたなら、どれを選ぶか」の選択肢。`context`（前提、70 字まで）、`chosen`（選んだ案の短い言い方）、`rejected`（2 つ以上の `{ short, when }`。`when` はその案が向く条件）。選択肢は 4〜30 字で、長さと形をそろえる（最長 ÷ 最短 ≤ 1.6）。理由は選択肢に入れず、`when` と既存の `chosen` に書く。「一番大きな決定」と同じ ADR の行は出題から外れるので、ほかに 3 行以上の `choice` が要る。
   - 資料の終わりの「振り返り」の節（最初の問いに自分の言葉で答え、`scene.answer` と `goals` と比べる）も生成される。
-- 題材を足したら、`docs/updates.json` に行を足す。`npm run pages` がトップページの「最近の更新」とフィード（`feed.xml`）を作り直す。
+- 題材を足したら、`docs/questions.json` の合う組に題材を、`docs/updates.json` に行を足す。`npm run pages` が、トップページの問いの一覧と「最近の更新」、フィード（`feed.xml`）を作り直す。
 - 用語集（`dl.glossary`）を変えたら `npm run pages` で用語の索引（`docs/glossary/`）を作り直す。`docs/patterns.md`・`docs/agents.md` を変えたときも同じ（`npm run check` が古さを確かめる）。
 - 共通の CSS・JS は `?v=<日付>` を付けて読む。`primer.css`・`primer.js` を変えたら、全資料と `scripts/pages.mjs` の日付を揃えて上げる（古いキャッシュで図が崩れないように）。
 - favicon は共通の `docs/primer/assets/favicon.svg` を相対パスで読む。

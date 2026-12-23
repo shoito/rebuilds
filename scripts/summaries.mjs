@@ -1,5 +1,5 @@
 // Renders the reader-level blocks of a primer from systems/<id>/docs/primer/summary.json (ADR-0009):
-//   <!-- generated:intro -->      the question, level, reading time and prerequisites, under the h1
+//   <!-- generated:intro -->      the question, level, reading time, prerequisites and the lab page if there is one, under the h1
 //   <!-- generated:cover -->      the question on the slide cover
 //   <!-- generated:audience -->   goals, the three ways to read and the symbol guide, at the end of the hero
 //   <!-- generated:summary -->    「5 分で読む要点」: the big-picture SVG, three points, the biggest decision
@@ -306,9 +306,11 @@ function blocks(id, s, html) {
   const minutes = readingMinutes(html);
   const meta = [s.level ? `<span class="level">${esc(s.level)}</span>` : '', `約 ${minutes} 分`, s.prerequisites ? `前提：${esc(s.prerequisites)}` : '']
     .filter(Boolean).join('<span class="sep"> · </span>');
+  const lab = existsSync(path.join(root, `systems/${id}/lab/index.html`))
+    ? '\n    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>' : '';
   const intro = `
     ${s.question ? `<p class="hook-q">${esc(s.question)}</p>` : ''}
-    <p class="meta">${meta}</p>
+    <p class="meta">${meta}</p>${lab}
     `;
   const cover = s.question ? `
     <p class="hook-q">${esc(s.question)}</p>
