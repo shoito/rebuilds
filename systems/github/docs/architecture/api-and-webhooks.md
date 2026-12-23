@@ -152,7 +152,7 @@ client ─▶ CloudFront ─▶ ALB ─▶ public-api（Hono）
 | 概念 | 内容 |
 | --- | --- |
 | App | 持ち主（ユーザーか Organization）が登録する。名前、slug、権限（リポジトリ・Organization・アカウントの各権限と水準）、購読する事象、Webhook の URL と秘密、コールバックの URL、公開か非公開（非公開は持ち主のアカウントにだけ入れられる） |
-| インストール | App × アカウント（ユーザーか Organization）。リポジトリの選択（すべて / 選んだもの）、承認済みの権限、停止の状態 |
+| インストール | App × アカウント（ユーザーか Organization）。リポジトリの選択（すべて / 選んだもの）、承認済みの権限、停止。App の持ち主と、入れたアカウントが、別々に止める。止めた側だけが解ける（本家と同じ。[Suspending a GitHub App installation](https://docs.github.com/en/apps/maintaining-github-apps/suspending-a-github-app-installation)、2026-12-24 に確認）。両方が止めたら、両方が解くまで動かない |
 | bot | App ごとに 1 つ（`<slug>[bot]`）。インストールのトークンの主体 |
 | 秘密鍵 | App の持ち主がコンソールで作る。本システムは **公開鍵だけを保存** し、秘密鍵は作成時に 1 回だけ渡す。1 つの App に複数（入れ替え用） |
 | クライアントの秘密 | ユーザーのトークンの取得（OAuth のフロー）に使う |

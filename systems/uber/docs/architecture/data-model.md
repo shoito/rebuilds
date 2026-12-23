@@ -12,17 +12,17 @@
 
 | ファイル | 領域 | テーブルの数 | ER 図 |
 | --- | --- | --- | --- |
-| [data-model/supply.md](data-model/supply.md) | 事業者・営業所・車両・ドライバー・書類・保険・事業者の利用者、出庫のセッション・点呼・端末の完全性、日本版ライドシェアの運行枠 | 18 | 2 |
+| [data-model/supply.md](data-model/supply.md) | 事業者・営業所・車両・ドライバー・書類・保険・事業者の利用者・停止、出庫のセッション・点呼・端末の完全性、日本版ライドシェアの運行枠 | 19 | 2 |
 | [data-model/trips.md](data-model/trips.md) | 乗車、割り当て（オファー）、区間、遷移の記録、冪等、タイマー、outbox、食い違い、乗降の提供者の内容、ETA、軌跡の索引、ナビ、断った需要、商品と車両 | 15 | 1 |
 | [data-model/pricing.md](data-model/pricing.md) | 運賃ブロック、バージョンつきの運賃の規則、事業者の割り当てと価格の群、料金の規則、見積もり、推計走行距離、変動運賃の水準、メーターの額 | 15 | 1 |
 | [data-model/payments.md](data-model/payments.md) | 決済の方法、支払いと PSP の操作、Webhook、訂正と返金、未払い、台帳、振込先・締め・振込、照合（Aurora `money`） | 16 | 2 |
 | [data-model/maps-and-areas.md](data-model/maps-and-areas.md) | 区域の多角形と格子の写し、乗降の地点、地図の上書きと誤りの候補、保存した場所 | 6 | 1 |
 | [data-model/safety-and-communications.md](data-model/safety-and-communications.md) | 共有、緊急の通報と位置、報告、書き出し、顔の照合、評価、拒否の組、PIN、番号の中継、メッセージ、不正 | 15 | 1 |
 | [data-model/operations-and-governance.md](data-model/operations-and-governance.md) | 社内の担当とロール、一時の権限（位置・位置以外）、変更の要求、自動の返金の規則、問い合わせ、監査ログ、リーガルホールド、法務の結論の記録 | 11 | 1 |
-| [data-model/identity-and-notifications.md](data-model/identity-and-notifications.md) | 乗客のアカウント、セッション、パスキー、招待、プッシュの端末、ワンタイムコード、SMS の記録 | 9 | 1 |
+| [data-model/identity-and-notifications.md](data-model/identity-and-notifications.md) | 乗客のアカウント、制限、セッション、パスキー、招待、プッシュの端末、ワンタイムコード、SMS の記録 | 10 | 1 |
 | [data-model/stores.md](data-model/stores.md) | DB 以外：Kinesis の記録、S3 の配置、DynamoDB のリース、Valkey のキー、SNS・SQS、常時の接続の封筒、outbox の事象の本文、AppConfig、端末 | — | — |
 
-合計 105 テーブル（`outbox_events` は `core` と `money` に同じ形で置き、1 つに数えた）。ER 図は領域ごとに 10 個と、下の 4 節の全体図 1 個。
+合計 107 テーブル（`outbox_events` は `core` と `money` に同じ形で置き、1 つに数えた）。ER 図は領域ごとに 10 個と、下の 4 節の全体図 1 個。
 
 ## 2. 置き場所
 
@@ -109,7 +109,7 @@ RLS を掛けない表と理由（この表が一覧の正本。足すときは�
 | --- | --- | --- |
 | 乗車の子の表（`trip_segments`・`trip_events`・`trip_commands`・`trip_timers`・`trip_conflicts`・`trip_place_refs`・`trip_eta_snapshots`・`trip_trails`・`trip_nav_events`）、`driver_dispatch_state`、`outbox_events` | `operator_api` に権限を与えない。事業者は `operator_trip_rows` のビューだけで乗車を読む | `trips_svc`、`relay`（outbox）、`ops_api`（読み取り） |
 | 区域・地図・運賃の共通の表（`service_areas`・`service_area_cells`・`pickup_points`・`map_overrides`・`map_error_candidates`・`fare_blocks`・`fare_block_members`・`pricing_groups`・`platform_fee_rules`・`upfront_suspensions`・`product_vehicle_map`） | 全事業者に共通のマスタ | 各サービス（読み取り）、書き込みは変更の要求の適用だけ |
-| 乗客の表（`rider_accounts`・`rider_sessions`・`rider_saved_places`・`fare_quotes`・`fare_distance_quotes`・`fare_shadow_diffs`・`rider_payment_methods`・`rider_receivables`） | 乗客は事業者のテナントではない。乗客の API は `rider_id` の一致で読む | 乗客の API、各サービス |
+| 乗客の表（`rider_accounts`・`rider_restrictions`・`rider_sessions`・`rider_saved_places`・`fare_quotes`・`fare_distance_quotes`・`fare_shadow_diffs`・`rider_payment_methods`・`rider_receivables`） | 乗客は事業者のテナントではない。乗客の API は `rider_id` の一致で読む | 乗客の API、各サービス |
 | 認証と通知（`passkeys`・`device_push_tokens`・`otp_challenges`・`sms_messages`・`trip_messages`） | `operator_api` に権限を与えない | `auth_svc`、通知のサービス |
 | 安全の表（`share_links`・`safety_incident_locations`・`safety_reports`・`ratings`・`rating_aggregates`・`safety_pair_blocks`・`trip_pins`・`call_sessions`・`call_logs`・`fraud_scores`・`fraud_actions`） | 事業者に直接の権限を与えない（評価の要約と書き出しは API が作る） | `safety_svc`、`ops_api`（一時の権限と監査） |
 | 運用と法務（`staff_users`・`staff_role_grants`・`jit_grants`・`location_access_grants`・`change_requests`・`auto_refund_rules`・`support_tickets`・`support_ticket_messages`・`legal_holds`・`legal_gate_records`） | この基盤の中の表 | `ops_api` |

@@ -378,7 +378,7 @@ core に当てた措置。1 件 1 行。リスティングとアカウントの�
 - キー：PK `(action_id)`。索引：`(subject_type, subject_id) WHERE applied_at IS NOT NULL AND ended_at IS NULL` — 生きている措置（状態を求める時）。
 - CHECK：`subject_type IN (...)`、`kind IN (...)`、`(ended_at IS NULL) = (ended_by_action_id IS NULL)`、`applied_at IS NOT NULL OR ended_at IS NOT NULL`。
 - 書く時は、対象の行を `FOR UPDATE` でロックし、この表と対象の状態を同じトランザクションで書く。`ended_at` のある行に、後から措置が届いても、生き返らせない。
-- RLS：サービス（`listings`、`identity`）。区分：O。保持：7 年（`moderation_actions` と同じ）。S1 の量：1 日数百行（見込み）。
+- RLS：サービス（`listings`、`identity`）。区分：O。保持：7 年（`moderation_actions` と同じ）。S1 の量：少ない（措置の件数）。
 
 ## 3. 表（本人確認）
 

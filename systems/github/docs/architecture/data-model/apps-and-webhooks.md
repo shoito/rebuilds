@@ -58,7 +58,8 @@ erDiagram
         bigint target_owner_id FK
         text repository_selection "all selected"
         jsonb permissions
-        timestamptz suspended_at
+        timestamptz app_suspended_at
+        timestamptz account_suspended_at
     }
     app_installation_repositories {
         bigint installation_id PK
@@ -231,8 +232,8 @@ App × アカウントのインストール。出典：同 7.1 節。
 | `repository_selection` | text | NO | | `all`・`selected` |
 | `permissions` | jsonb | NO | | 承認済みの権限。増やす要求は `app_permission_requests` |
 | `events` | text[] | NO | `'{}'` | 承認済みの事象 |
-| `suspended_at` | timestamptz | YES | | |
-| `suspended_by_id` | bigint | YES | | |
+| `app_suspended_at`・`app_suspended_by_id` | timestamptz・bigint | YES | | App の持ち主が止めた時刻と人。App の持ち主だけが消せる |
+| `account_suspended_at`・`account_suspended_by_id` | timestamptz・bigint | YES | | 入れたアカウントが止めた時刻と人。そのアカウントだけが消せる。どちらかが入っている間は、トークンも配信も止める（2026-12-24 に 2 つに分けた） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 

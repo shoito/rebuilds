@@ -1,6 +1,6 @@
 # Data model: 利用者・認証・通知の端末
 
-乗客のアカウント、乗客・ドライバー・事業者の利用者のセッション、パスキー、ドライバーの招待、プッシュの端末のトークン、ワンタイムコード、SMS の記録。振る舞いの正本は [security.md](../security.md) の 4 節・[notifications-and-realtime-push.md](../notifications-and-realtime-push.md) の 7・8 節、決定は [ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)・[ADR-0031](../../decisions/0031-per-stream-sequence-redelivery-push-and-sms.md)。認証の部品は Better Auth を土台にし、電話番号のワンタイムコードとドライバーの出庫のセッションを自前で足す（security の 4 節）。下の表は、この基盤が持つ形で書く（Better Auth の表の名前との対応は E1 の `auth-rider-otp` で決める）。規約は [data-model.md](../data-model.md) の 3 節。
+乗客のアカウントと制限、乗客・ドライバー・事業者の利用者のセッション、パスキー、ドライバーの招待、プッシュの端末のトークン、ワンタイムコード、SMS の記録。振る舞いの正本は [security.md](../security.md) の 4 節・[notifications-and-realtime-push.md](../notifications-and-realtime-push.md) の 7・8 節、決定は [ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)・[ADR-0031](../../decisions/0031-per-stream-sequence-redelivery-push-and-sms.md)。認証の部品は Better Auth を土台にし、電話番号のワンタイムコードとドライバーの出庫のセッションを自前で足す（security の 4 節）。下の表は、この基盤が持つ形で書く（Better Auth の表の名前との対応は E1 の `auth-rider-otp` で決める）。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 置き場所はすべて Aurora `core`。
 - 利用者の種類（乗客・ドライバー・事業者・運用）ごとに、発行者・鍵・セッションの表を分ける。運用の担当は IAM Identity Center で、この表に持たない（`staff_users` だけ）。
@@ -12,6 +12,7 @@
 erDiagram
     rider_accounts ||--o{ rider_sessions : "logs in"
     rider_accounts ||--o{ passkeys : "registers"
+    rider_accounts ||--o{ rider_restrictions : "restricted by (one row each)"
     operator_users ||--o{ passkeys : "registers"
     operator_users ||--o{ operator_user_sessions : "logs in"
     drivers ||--o{ driver_invitations : "invited by operator"
@@ -34,6 +35,12 @@ erDiagram
         bytea refresh_token_sha256 UK
         bytea device_id_hash
         timestamptz expires_at
+    }
+    rider_restrictions {
+        uuid id PK
+        uuid rider_id FK
+        text kind "use or login"
+        timestamptz lifted_at
     }
     passkeys {
         uuid id PK
@@ -104,15 +111,14 @@ erDiagram
 | `phone_e164_enc` | `bytea` | NULL | — | 電話番号。列の暗号化（`pii`）。削除の後は NULL |
 | `phone_hash` | `bytea` | NULL | — | 電話番号の HMAC（ログイン・乗車の調べの検索）。削除の後は NULL |
 | `display_name` | `text` | NULL | — | 乗客が決めた表示名（ドライバーと共有のページに出す） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`restricted`（運用の利用の制限）・`deletion_pending`・`deleted` |
-| `restriction_reason` | `text` | NULL | — | |
+| `status` | `text` | NOT NULL | `'active'` | 削除の進み：`active`・`deletion_pending`・`deleted`。制限は `rider_restrictions` に別に持つので、削除の依頼を取り消しても残る |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deletion_requested_at` | `timestamptz` | NULL | — | 30 日の猶予の始まり |
 | `deleted_at` | `timestamptz` | NULL | — | 個人の情報を消した時刻（行は残し、乗車・支払いの記録が指す） |
 
 - キー：PK `(id)`。部分一意：`UNIQUE (phone_hash) WHERE status <> 'deleted'`。
 - CHECK：`status <> 'deleted' OR (phone_e164_enc IS NULL AND phone_hash IS NULL AND display_name IS NULL AND deleted_at IS NOT NULL)`、`status = 'deleted' OR phone_hash IS NOT NULL`。
-- 削除：猶予の後、ログインの情報・電話番号・保存した場所・端末のトークンを消す（security の 7.2 節）。東京と大阪の両方で行う。
+- 削除：猶予の後、ログインの情報・電話番号・保存した場所・端末のトークンを消す（security の 7.2 節）。消す前に行をロックし、`rider_restrictions` に解いていない `login` の行がないことを見る。東京と大阪の両方で行う。
 - 保持：個人の情報は削除まで。行（ID）は乗車の記録の期間（7 年）まで残し、その後の乗車の行の ID の切り離しと合わせて消す。S1 の量：約 200 万行。
 
 ### 2.2 `rider_sessions`
@@ -264,3 +270,22 @@ SMS の送信の記録（**本文を持たない**）。定義元：notification
 
 - キー：PK `(id)`。部分一意：`UNIQUE (trip_id) WHERE purpose = 'arrival_fallback'`（1 乗車 1 回）。索引：`(created_at)`、`(provider, created_at)` — 5 分の失敗の率（切り替えの判定）。
 - 保持：90 日。S1 の量：1 日 数万行。
+
+### 2.10 `rider_restrictions`
+
+乗客の利用の制限。1 件 1 行。定義元：security の 7.2・9 節、[ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `rider_id` | `uuid` | NOT NULL | — | |
+| `kind` | `text` | NOT NULL | — | `use`（利用の制限）・`login`（ログインを止める。乗っ取りの疑い） |
+| `reason_code` | `text` | NOT NULL | — | |
+| `case_ref` | `text` | NULL | — | 元の評価・報告・不正の処置の ID |
+| `placed_by`・`approved_by` | `text` | NOT NULL | — | 2 人の確認 |
+| `placed_at` | `timestamptz` | NOT NULL | `now()` | |
+| `lifted_by`・`lifted_at` | `text`・`timestamptz` | NULL | — | |
+
+- キー：PK `(id)`。FK `rider_id` → `rider_accounts`。索引：`(rider_id) WHERE lifted_at IS NULL` — 依頼とログインの時の判定。
+- CHECK：`kind IN (...)`、`placed_by <> approved_by`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。解く操作は、行の `id` を指定する。
+- 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（制限した回数）。

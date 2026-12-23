@@ -17,6 +17,8 @@ erDiagram
     repositories ||--o{ deletion_records : "purged as"
     owners ||--o{ legal_holds : "held"
     repositories ||--o{ legal_holds : "held"
+    owners ||--o{ enforcement_actions : "stopped by (one row per case)"
+    repositories ||--o{ enforcement_actions : "stopped by (one row per case)"
 
     outbox {
         bigint id PK
@@ -67,6 +69,14 @@ erDiagram
         bigint subject_id
         text case_id
         timestamptz released_at
+    }
+    enforcement_actions {
+        bigint id PK
+        text subject_type
+        bigint subject_id
+        text kind
+        text case_id
+        timestamptz ended_at
     }
 ```
 
@@ -206,3 +216,25 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 | `released_at` | timestamptz | YES | | |
 
 - PK：`id`。索引：`(subject_type, subject_id) WHERE released_at IS NULL` — 消去の前の確認。
+
+### `enforcement_actions`
+
+運用者の措置。ケースごとに 1 件 1 行。リポジトリの無効、アカウントの非表示と停止、Actions の一時停止は、終わっていない行から求める。出典：[security.md](../security.md) の 6 節。
+
+- 区分：P／分割：なし／保持：終わってから 1 年（`legal_holds` と同じ）。終わっていない行は消さない／S1：少ない（措置の件数）
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | bigint | NO | IDENTITY | |
+| `subject_type` | text | NO | | `repository`・`owner` |
+| `subject_id` | bigint | NO | | |
+| `kind` | text | NO | | リポジトリ：`repo_abuse`・`repo_legal`・`repo_dmca`。持ち主：`account_hide`・`account_suspend`・`actions_pause` |
+| `case_id` | text | NO | | 通知・検知・判断ごとに別の番号 |
+| `placed_by` | text | NO | | 運用者か、仕組みの名前 |
+| `placed_at` | timestamptz | NO | now() | |
+| `ended_by` | text | YES | | |
+| `ended_at` | timestamptz | YES | | |
+
+- PK：`id`。UK：`(subject_type, subject_id, kind, case_id)`。索引：`(subject_type, subject_id) WHERE ended_at IS NULL` — 状態を求める時。
+- CHECK：`subject_type IN (...)`、`kind IN (...)`、`(subject_type = 'repository') = (kind IN ('repo_abuse','repo_legal','repo_dmca'))`、`(ended_at IS NULL) = (ended_by IS NULL)`。
+- 書くトランザクションは、対象の行（`repositories`・`users`・`organizations`・`owner_actions_limits`）を `FOR UPDATE` でロックし、残っている行から状態を求めて、一緒に書く。`platform_audit_events` にも同じトランザクションで残す。

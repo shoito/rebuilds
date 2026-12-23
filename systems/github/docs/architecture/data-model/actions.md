@@ -344,8 +344,7 @@ erDiagram
 | `plan` | text | NO | `'free'` | `free`・`pro`・`team`・`enterprise` |
 | `max_concurrent_jobs` | integer | NO | 20 | 20・40・60・500 |
 | `weight` | integer | NO | 1 | Deficit Round Robin の重み |
-| `suspended_at` | timestamptz | YES | | 濫用で止めた |
-| `suspended_reason` | text | YES | | |
+| `suspended_at` | timestamptz | YES | | 濫用で止めた。`enforcement_actions` に `actions_pause` の行が残っている間だけ入る |
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`owner_id`。FK：`owner_id` → `owners.id`。

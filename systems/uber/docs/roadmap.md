@@ -79,7 +79,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `no-independent-driver-path` | PROP-SUP-005。ドライバーのアプリのトークンで登録の API を呼べないこと（白タクの経路を作らない） |
 | `document-review` | 書類の提出・確認・差し戻し・期限（DT-SUP-001、PROP-SUP-002） |
 | `driver-invitation-activation` | 招待のコードとドライバーのアプリの有効化（法務：L5） |
-| `driver-sessions-and-eligibility` | 出庫の可否（DT-SUP-002）、セッション、`supply.session_changed` の配信（PROP-SUP-004）。E3 の索引と一緒に |
+| `driver-sessions-and-eligibility` | 出庫の可否（DT-SUP-002）、停止の重なり（PROP-SUP-006）、セッション、`supply.session_changed` の配信（PROP-SUP-004）。E3 の索引と一緒に |
 | `roll-call-records` | 点呼の記録の入力と API |
 | `operator-console-core` | 事業者の管理画面の役割、登録の画面、監査ログ |
 | `operator-console-mfa-sso` | 多要素の認証と大手の SAML |

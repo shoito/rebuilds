@@ -241,8 +241,7 @@ Better Auth の `user`。人間、App の bot、ghost（削除した利用者の
 | `two_factor_required_at` | timestamptz | YES | | 2FA が必須になった時刻。45 日＋7 日の起点 |
 | `credential_generation` | integer | NO | 0 | パスワードの再設定で増やす。メールの返信のトークンを無効にする（[notifications.md](../notifications.md) の 7.3 節） |
 | `app_id` | bigint | YES | | bot の元の App |
-| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted` |
-| `state_reason` | text | YES | | 措置の理由とケースの ID |
+| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted`。`deleted` は終わり。ほかは、`enforcement_actions` に残っている行から求める（理由とケースの ID もその行が持つ） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 
@@ -381,7 +380,7 @@ Organization の設定と方針。出典：同 2.2・4.3 節、[api-and-webhooks
 | `oauth_app_restricted` | boolean | NO | true | 承認した OAuth アプリだけ |
 | `default_repo_labels` | jsonb | YES | | 新しいリポジトリの既定のラベル。NULL なら本家と同じ 10 個 |
 | `enterprise_id` | bigint | YES | | E10 |
-| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted` |
+| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted`。`users.state` と同じ求め方 |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 

@@ -143,8 +143,8 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `squash_message_default` | text | NO | `'pr_title_body'` | `pr_title_body`・`pr_title_commits`・`commit_messages` |
 | `next_issue_number` | bigint | NO | 1 | Issue と PR で共有する採番（ADR-0017） |
 | `archived_at` | timestamptz | YES | | |
-| `disabled_reason` | text | YES | | `abuse`・`legal`（HTTP 451）・`dmca` |
-| `disabled_at` | timestamptz | YES | | |
+| `disabled_reason` | text | YES | | `abuse`・`legal`（HTTP 451）・`dmca`。`enforcement_actions` に残っている行から求める。措置の関数だけが書く |
+| `disabled_at` | timestamptz | YES | | 残っている行のうち、最も古い時刻 |
 | `search_version` | bigint | NO | 1 | 検索の文書とシャードに入る値（名前、公開の種類、持ち主、主な言語、トピック、アーカイブなど）を変えるたびに 1 上げる。文書のバージョンに足す（[search.md](../search.md) の 4.3・5.3 節） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |

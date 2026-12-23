@@ -329,4 +329,4 @@ erDiagram
 
 - キー：PK `(id)`。FK `property_id → regulated_properties`。索引：`(property_id) WHERE lifted_at IS NULL` — 状態を求める時。
 - CHECK：`reason_code IN (...)`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。終わらせる操作は、行の `id` を指定する。
-- RLS：ホストのアカウントは、理由の種類と時刻だけを関数で読む。サービス：`compliance-jp`、`ops-api`。区分：O。保持：届出住宅と同じ。S1 の量：年に数百行（見込み）。
+- RLS：ホストのアカウントは、理由の種類と時刻だけを関数で読む。サービス：`compliance-jp`、`ops-api`。区分：O。保持：届出住宅と同じ。S1 の量：少ない（止めた回数）。

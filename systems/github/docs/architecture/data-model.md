@@ -22,10 +22,10 @@
 | 通知 | [data-model/notifications.md](data-model/notifications.md) | 9 |
 | App・OAuth・Webhook | [data-model/apps-and-webhooks.md](data-model/apps-and-webhooks.md) | 15 |
 | 検索 | [data-model/search.md](data-model/search.md) | 5 |
-| 連携・監査・削除 | [data-model/platform.md](data-model/platform.md) | 6 |
+| 連携・監査・削除・措置 | [data-model/platform.md](data-model/platform.md) | 7 |
 | Aurora の外（Git・Valkey・S3・索引・Event） | [data-model/non-relational.md](data-model/non-relational.md) | — |
 
-合計 140 テーブル。ER 図は領域ごとの 15 と全体の 1 の、計 16。Packages は MVP の外（[intent.md](../intent.md) の Non-goals）なので持たない。
+合計 141 テーブル。ER 図は領域ごとの 15 と全体の 1 の、計 16。Packages は MVP の外（[intent.md](../intent.md) の Non-goals）なので持たない。
 
 ## 1. 置き場所
 
