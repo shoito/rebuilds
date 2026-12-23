@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Gmail「迷惑メールを、なぜその場で突き返さないのか」",
+    "url": "systems/gmail/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Auth0「盗まれたトークンに、どうやって気づくのか」",
     "url": "systems/auth0/lab/index.html"
   },

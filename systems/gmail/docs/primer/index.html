@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">迷惑メールを、なぜその場で突き返さないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：メールの送受信の基本（差出人・宛先・件名）と、DNS の役割</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">メールが MTA から MTA へ渡る仕組み、封筒とヘッダーの違い、不達の通知と再試行、経路の暗号化、送信者の認証（SPF・DKIM・DMARC・ARC）、送信の評判、迷惑メールの選別と通信の秘密、メッセージの形と日本の文字コード、保存、ラベルとスレッド、同期のプロトコル、日本語の検索、保持と保留を、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -496,6 +497,7 @@
       </div>
       <p class="why">迷惑メールの箱か隔離に入れれば、誤判定のメールを利用者が取り戻せます。DSN で知らせると、偽の <code>MAIL FROM</code> の先の無関係の第三者に届きます（<a class="t" href="#g-backscatter">後方散乱</a>、ADR-0002）。</p>
     </div>
+    <p>送り返す、捨てる、箱に入れるのそれぞれで何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#trust-safety">メルカリ</a>：分類器の点は信号にとどめ、規則のエンジンと人の審査が措置を記録してから効かせる。写真の使い回しは知覚ハッシュで見つける</li>
       <li><a href="../../../auth0/docs/primer/index.html#attack">Auth0</a>：ログインへの総当たりとリスト型の攻撃を、WAF や IP ごとのトークンのバケツなど安い順のゲートで落とし、重い Argon2id の計算を攻撃に使わせない</li>
