@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。タイムゾーンと UTC の違い</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">カレンダーは「予定を保存して表に並べる」だけに見えますが、繰り返し・タイムゾーン・招待・同期のそれぞれに、標準（RFC）と分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -310,6 +311,7 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
       </svg>
       <figcaption>主催者が決めたのは「現地の 09:00」。変わらないほうを正本にし、変わりうる UTC の瞬間は作り直せる派生にする</figcaption>
     </figure>
+    <p>系列の終わり（<code>UNTIL</code>）も、壁時計の時刻で持ちます。UTC で持つと、規則が変わったときに、最後の回だけが終わりの外に出て消えます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>設計は、時刻を 4 つの形（<code>time_kind</code>）に分けて持ちます。</p>
     <div class="tabs">
       <div data-tab="zoned（TZID つき）"><p>TZID つきの時刻。「東京の 10:00」。正本は壁時計の時刻と <a class="t" href="#g-tzid">TZID</a>。UTC は <code>tzdata_version</code> つきの派生の値で、tzdb が変われば作り直す。</p></div>

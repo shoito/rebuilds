@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Google カレンダー「国が夏時間をやめても、なぜ会議は 9 時のままなのか」",
+    "url": "systems/google-calendar/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Datadog「監視のサービス自身が止まったら、誰が気づくのか」",
     "url": "systems/datadog/lab/index.html"
   },
