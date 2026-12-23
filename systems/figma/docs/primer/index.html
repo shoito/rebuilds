@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。図形を扱うデザインツールを使った経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">デザインツールは「図形を保存して見せる」だけに見えますが、ノードの木・オートレイアウト・コンポーネント・同時編集の競合・ブラウザの中の描画のそれぞれに、分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -343,7 +344,7 @@
 
   <section class="s" id="lww">
     <h2>プロパティ単位の LWW と「競合の単位」</h2>
-    <p>文書は「ノードの ID → プロパティ → 値」の 2 段の対応です。2 人が同じノードの<strong>別の</strong>プロパティを変えれば、両方が残ります。<strong>同じ</strong>プロパティなら、サーバーに後に届いた値が勝ちます（LWW）。だから「何を 1 つのプロパティにするか」が、そのまま<a class="t" href="#g-conflictunit">競合の単位</a>になります。</p>
+    <p>文書は「ノードの ID → プロパティ → 値」の 2 段の対応です。2 人が同じノードの<strong>別の</strong>プロパティを変えれば、両方が残ります。<strong>同じ</strong>プロパティなら、サーバーに後に届いた値が勝ちます（LWW）。だから「何を 1 つのプロパティにするか」が、そのまま<a class="t" href="#g-conflictunit">競合の単位</a>になります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左は、A さんが矩形の fills を赤に、B さんが size を 200×80 に変えた場合。別のプロパティなので両方が残る。右は、A さんが fills を赤に、B さんが fills を青に変えた場合。同じプロパティなので、サーバーに後に届いた B の青が勝つ">
         <rect x="20" y="20" width="370" height="250" rx="8" class="v-box v-ok"/>
@@ -572,7 +573,7 @@
       </ol>
       <figcaption>画面にはすぐ出すが、確定はジャーナルに書けてから。書く前に落ちた変更は、誰にも見えていない</figcaption>
     </figure>
-    <p>切断の後は、確定していない自分の変更を送り直します。サーバーは <code>(session_id, client_seq)</code> で重複を除きます（<a href="../../../../docs/primer/index.html#idempotency">冪等</a>）。</p>
+    <p>切断の後は、確定していない自分の変更を送り直します。サーバーは <code>(session_id, client_seq)</code> で重複を除きます（<a href="../../../../docs/primer/index.html#idempotency">冪等</a>）。つなぎ直した人には、離れていた間に確定した変更を、本人の分も中身を付けて送ります。「確定した」という番号だけを返すと、その変更が、本人の画面からだけ消えます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">Document Server が変更を検証してメモリに当てた直後、ジャーナルに書く前に落ちました。この変更は？</p>
       <div class="opts">

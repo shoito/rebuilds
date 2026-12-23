@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Figma「2 人が同時に同じ図形を触ると、どちらが勝つのか」",
+    "url": "systems/figma/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：GitHub「なぜ成功と返した push は消えないのか」",
     "url": "systems/github/lab/index.html"
   },
