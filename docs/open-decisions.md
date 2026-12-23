@@ -1292,6 +1292,7 @@
 | DOC-310 | Dropbox | [search.md](../systems/dropbox/docs/architecture/search.md) の 6 節 | フォルダーを消すと、ジャーナルにはフォルダーの 1 行しか残らず、中のファイルの文書が索引に残る。照会は候補を 400 件までしか引かないので、消したファイルで埋まり、似た名前の生きているファイルが出ない（使い捨てのモデルで確かめた）。 | Dev | 解決（2026-12-24、フォルダーの削除と復元でも、子孫を一覧して書き直す。見えないファイルには削除の印を書く） |
 | DOC-311 | Dropbox | [search.md](../systems/dropbox/docs/architecture/search.md) の 4.1・6 節、[data-model/stores.md](../systems/dropbox/docs/architecture/data-model/stores.md) の 7 節 | 文書の ID が `node_id` だけなので、番号の大きい名前空間から、作ったばかりの共有フォルダーへ移したファイルの書き込みが「古い」として捨てられ、どの検索にも出ない（使い捨てのモデルで確かめた）。 | Dev | 解決（2026-12-24、文書の ID を `{ns_id}:{node_id}` にする） |
 | DOC-312 | Dropbox | [search.md](../systems/dropbox/docs/architecture/search.md) の 6 節 | OpenSearch が消した文書の番号を覚えているのは 60 秒だけなので、遅れて終わった抽出の書き込みで、消したファイルの本文が索引に戻る。抽出に失敗したときは、前のリビジョンの文字で当たり続ける（使い捨てのモデルで確かめた）。 | Dev | 解決（2026-12-24、文書を消さずに削除の印を書き、7 日後に消す。抽出に失敗したときも印を書く） |
+| DOC-313 | Gmail | [ADR-0002](../systems/gmail/docs/decisions/0002-accept-then-filter.md) の「受け付けた後の選別と配送」、[inbound-smtp.md](../systems/gmail/docs/architecture/inbound-smtp.md) の冒頭、[message-parsing-and-storage.md](../systems/gmail/docs/architecture/message-parsing-and-storage.md) の 4 節 | 配送の鍵の書き方が、文書で違う。これらは `(spool_id, recipient)`、[ADR-0051](../systems/gmail/docs/decisions/0051-address-groups-expansion-and-loop-prevention.md) とデータモデルは `(spool_id, account_id)` と書く。`recipient` を宛先のアドレスと読むと、直接とグループの両方で宛てられた人に、同じメールが 2 通入る。 | Dev | 解決（2026-12-24、`(spool_id, account_id)` に揃えた） |
 
 ## 5. ADR が承認されたら直す文書
 

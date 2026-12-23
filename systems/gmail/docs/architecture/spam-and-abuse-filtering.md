@@ -319,7 +319,7 @@ flowchart TB
   3. directory の `quarantine_items` の行。
 - 途中で止まったら、読み直しは 1 の記録を見て、判定をやり直さずに 2 から続ける。1 を最後に書くと、読み直しの判定が変わったときに、隔離と受信箱の両方に入る。
 - 管理者の画面（organizations-domains-and-routing.md）は、行の一覧（受け手、送り手のドメイン、理由のコード、時刻）と、選んだ 1 件のヘッダーの要約（From、件名、日付、添付の名前）を見せる。要約はスプールの写しから都度読み、`<brand>usercontent.<domain>` から描く。DB に件名を持たない。本文を見る操作は別の権限（組織の「隔離の確かめ」の役割）にし、監査に残す。本システムの運用者は見ない（[ADR-0008](../decisions/0008-spam-pipeline-boundary-and-secrecy.md)、法務の L7）。
-- **解放**：管理者が解放すると、行を `held` から `releasing` に変え、新しい配送の依頼を載せる。配送の鍵は `quarantine_id`、本文は隔離の写しから読み、判定の上書き（`released_by_admin`、箱は `inbox`。`attachment_blocked` の印は残す）を付ける。元の鍵 `(spool_id, recipient)` には `quarantined` の記録があり、同じ鍵で載せ直しても何も配られないため、鍵を分ける。スプールは 7 日で消えるが、写しがあるので 30 日まで解放できる。鍵が同じなので、2 回押しても 1 通。送り手の再送の判定（[inbound-smtp.md](inbound-smtp.md) の 11.4 節）は当てない。
+- **解放**：管理者が解放すると、行を `held` から `releasing` に変え、新しい配送の依頼を載せる。配送の鍵は `quarantine_id`、本文は隔離の写しから読み、判定の上書き（`released_by_admin`、箱は `inbox`。`attachment_blocked` の印は残す）を付ける。元の鍵 `(spool_id, account_id)` には `quarantined` の記録があり、同じ鍵で載せ直しても何も配られないため、鍵を分ける。スプールは 7 日で消えるが、写しがあるので 30 日まで解放できる。鍵が同じなので、2 回押しても 1 通。送り手の再送の判定（[inbound-smtp.md](inbound-smtp.md) の 11.4 節）は当てない。
 - **解放の見届け**：10 分ごとの作業が、`releasing` になって 10 分を過ぎた行を見る。受け手のシャードに `quarantine_id` の配送の記録があれば `released` にして写しを消し、なければ依頼を載せ直す。依頼を載せる前に管理の API が止まっても、解放は終わる。
 - **削除と期限**：管理者の削除で `deleted`、30 日で `expired` にし、写しを消す。どちらも `held` の行だけに当て、`releasing` の行の写しは `released` になるまで消さない。送り手に知らせない（後方散乱を作らない。[ADR-0002](../decisions/0002-accept-then-filter.md)）。
 - 受け手への知らせ：組織の方針で、隔離の一覧の要約（件数と送り手のドメイン）を 1 日 1 回、受け手に送れる（既定は送らない）。

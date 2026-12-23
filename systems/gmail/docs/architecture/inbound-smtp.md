@@ -6,7 +6,7 @@
 
 - SMTP の時点では安く確かなものだけを拒み、250 はスプールと待ち行列に確定してから返す。受け付けた後に送り返さない（[ADR-0002](../decisions/0002-accept-then-filter.md)）
 - `mx-edge` は Rust で、BYOIP の IP を持つ EC2 の上で NLB の後ろに置く（[ADR-0001](../decisions/0001-platform-and-stack.md)）
-- 受け付けたメッセージは、受け手ごとに `(spool_id, recipient)` で冪等に配る。宛先の解決は RLS の外の `domains`・`address_index` を引く（[ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)、[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X1・X2）
+- 受け付けたメッセージは、受け手ごとに `(spool_id, account_id)` で冪等に配る。宛先の解決は RLS の外の `domains`・`address_index` を引く（[ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)、[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X1・X2）
 - 接続の情報は C1 で、ログには ID・ドメイン・数・理由のコードだけを書く（[ADR-0008](../decisions/0008-spam-pipeline-boundary-and-secrecy.md)）
 
 この文書で決めたことは次の ADR にある。

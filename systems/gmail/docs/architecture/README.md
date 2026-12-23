@@ -70,7 +70,7 @@ flowchart TB
 | --- | --- |
 | `mx-edge` | 受信の SMTP（25）。接続の評判と速さの上限、EHLO・STARTTLS、MAIL FROM の SPF の評価の開始、RCPT TO の宛先と容量の確認、DATA の終わりの同期の検査（DKIM・DMARC・ARC、既知のマルウェアのハッシュ、確信の高い規則）、スプールへの確定の後の 250（[ADR-0002](../decisions/0002-accept-then-filter.md)） |
 | S3 spool・SQS | 受け付けた生のメッセージ（S3）と、配送の依頼（SQS。接続の層で `inbound-delivery` と `inbound-delivery-low` に分ける）。250 の前に両方を確定する。掃除の役が、依頼の欠けたスプールを拾い直す（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)） |
-| `inbound-pipeline` | MIME の解析、選別の判定（`spam-scorer`・`content-scanner`）、受け手ごとの組織の規則・利用者のフィルター・転送・不在の返信、`mailstore` への配送。`(spool_id, recipient)` で冪等 |
+| `inbound-pipeline` | MIME の解析、選別の判定（`spam-scorer`・`content-scanner`）、受け手ごとの組織の規則・利用者のフィルター・転送・不在の返信、`mailstore` への配送。`(spool_id, account_id)` で冪等 |
 | `spam-scorer` | 規則、送信元の評判（IP、ドメイン、認証済みの識別子）、内容の分類器の推論。受信と送信の両方で使う（[ADR-0008](../decisions/0008-spam-pipeline-boundary-and-secrecy.md)） |
 | `content-scanner` | 添付の静的な検査（署名とハッシュ、入れ子の書庫、マクロ、実行形式）と URL の取り出しと評判。ネットワークを持たない隔離したタスク |
 | `mailstore` | メールボックスの状態の唯一の書き手。配送、ラベル、既読、スレッド、削除、容量。`modseq` を進め、change log と outbox を同じトランザクションで書く。blob の書き込みと読み出し（[ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)、[ADR-0006](../decisions/0006-sync-protocol-jmap-imap-and-modseq.md)） |
@@ -106,7 +106,7 @@ flowchart TB
 4. DATA を受ける（SIZE は 50 MiB）。終わりに同期の検査（予算 10 秒）：DKIM の署名の検証、DMARC の評価（`p=reject` で揃いがなければ 550 5.7.26 の候補）、ARC の検査、既知のマルウェアのハッシュ、確信の高い規則。ここで拒むものは、送り手に 5xx を返し、後方散乱を作らない。
 5. 生のメッセージと、封筒（MAIL FROM、宛先）、接続の情報、認証の結果を S3 のスプールに置き、SQS に配送の依頼を載せる（評判の分からない・疑わしい層の接続は `inbound-delivery-low` へ）。両方が確定したら `250 2.0.0 OK <spool_id>`。どちらかが失敗したら 451 4.3.0（[ADR-0002](../decisions/0002-accept-then-filter.md)）。
 6. `inbound-pipeline` が依頼を受け、MIME を解析し、`spam-scorer`・`content-scanner` に判定を求める。判定は「受信箱」「迷惑メール」「隔離（組織）」「マルウェアとして添付を止める」のどれか。
-7. 受け手ごとに、組織の配送の規則、利用者のフィルター、転送、不在の返信を当て、`mailstore.deliver(spool_id, recipient, verdict, labels)` を呼ぶ。`mailstore` は blob を書き（同じ配送の受け手の間で 1 つ）、メタデータ・ラベル・スレッド・`modseq`・change log・outbox を受け手のシャードの 1 つのトランザクションで書く。`(spool_id, recipient)` が既にあれば何もしない。
+7. 受け手ごとに、組織の配送の規則、利用者のフィルター、転送、不在の返信を当て、`mailstore.deliver(spool_id, account_id, verdict, labels)` を呼ぶ。`mailstore` は blob を書き（同じ配送の受け手の間で 1 つ）、メタデータ・ラベル・スレッド・`modseq`・change log・outbox を受け手のシャードの 1 つのトランザクションで書く。`(spool_id, account_id)` が既にあれば何もしない。
 8. relay が outbox を読み、`push-gateway`（接続中のクライアントと IMAP の IDLE）、`push-notifier`（モバイル）、`search-indexer` へ流す。
 
 **B. 利用者が送る**
