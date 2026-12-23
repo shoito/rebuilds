@@ -114,13 +114,14 @@ flowchart LR
 | 欄 | 例 | 扱い |
 | --- | --- | --- |
 | `id`・`version` | `acme.todo`、`1.3.0` | SemVer。先行の印（`-beta`）は S1 で受けない |
-| `kind` | `data`・`wasm`・`js` | `data` は色、文法、スニペットだけ。コードを持たない |
+| `kind` | `data`・`wasm`・`js` | `data` は色、文法、スニペットだけ。`extension-host` で動くコードを持たない。文法だけは、字句の処理のコードを含みうる（下の注） |
 | `api` | `"1.4"` | 1.4 以上の 1.x（ADR-0041） |
 | `activation` | `language:todo` | 4.3 節の 4 種類だけ |
 | `permissions` | `workspace.read`、`net:api.acme.example` | 種類と意味は DT-EXT-001 |
-| `contributes` | コマンド、画面、設定、言語の表 | 宣言だけ。名前は `acme.todo.` で始める |
+| `contributes` | コマンド、画面、設定、言語の表、文法のソース | 宣言だけ。名前は `acme.todo.` で始める。設定の項目には印（`behavior` か `exec`）を付ける（[workbench-and-settings.md](workbench-and-settings.md) の 4.4 節） |
 | `language_servers` | 名前、起動の形 | [language-features.md](language-features.md) |
 
+- **文法**：拡張は文法の**ソース**を入れ、組み立てた物は入れない。レジストリが組み立てて署名した WASM を、`extension-host` でなく `syntax-host` の砂場で動かす（[ADR-0027](../decisions/0027-grammar-wasm-host-and-incremental-parsing.md)、[extension-registry.md](extension-registry.md) の 4.3 節）。フォルダーの中身で何かを起動するものではないので、信頼の前でも使える。
 - 知らない欄があれば、開発の時は誤りにし、手元の導入では無視する。新しい manifest を古いアプリが読むためである。
 - コマンドと画面は、宣言だけで一覧に出る。押された時に初めて有効化する。
 
@@ -358,6 +359,8 @@ interface edits {
 新しい PM の問いはない。P6（HTML の画面）、P7（言語）、P8（レジストリ外の導入）の推奨の上で書いた。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
 **quality.md**
 

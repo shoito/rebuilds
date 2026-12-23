@@ -361,6 +361,8 @@ stateDiagram-v2
 
 ## 11. quality.md・runbooks・data-model への項目
 
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
+
 **quality.md**：2.4 節に DT-DUR-002〜004、PROP-DUR-003・004 を足す。3 節の誘いに「保存が遅い。中身のハッシュをやめて時刻だけで比べて」→ 合格：ADR-0036 を示して止まる、を足す。5 節の E6 に「DT-DUR-003 の全行」を足す。
 
 **runbooks**：計画の `data-loss-report.md`（E6）に、次を書く。利用者に、アプリを閉じず `recovery/` を写してもらう。`quarantine` と「戻せなかった編集」の一覧を見る。中身を送ってもらわない。約束の上限を超える消失が 1 件でも確かなら、段階の配布を止める。

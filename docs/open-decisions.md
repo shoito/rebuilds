@@ -625,6 +625,10 @@
 | PM-136 | Kindle | 試し読みの量（P12） | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-137 | Kindle | 原価の目標 0.06 USD が妥当か（見込みは約 0.05 USD）（P13） | `delivery-cost-poc` の後に見直す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-138 | Kindle | 読み放題に入れる本に、ほかの店で売らないことを求めるか（P14） | 求めない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
+| PM-139 | VS Code | 拡張の頁に、利用者の評価と感想を載せるか（P11） | S1 では載せない。導入の数と通報だけにする | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-140 | VS Code | S1 で支える CPU（P12） | macOS は arm64、Windows は x64 だけ。Intel の Mac を外すことを明記する | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-141 | VS Code | AI エージェントの外の道具の接続（MCP）を S1 に入れるか（P13） | 入れない | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
+| PM-142 | VS Code | アプリの開発の倉庫を公開にするか（P14） | 推奨なし。S1 は非公開で始め、CI の月 約 3,300 USD を見込む。L4・L6 の結論の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
@@ -685,6 +689,10 @@
 | DOC-051 | Netskope | [quality.md](../systems/netskope/docs/quality.md) の 2.2.2 節 | 性質と決定表の ID の番号の桁が、領域ごとに 1 桁（DT-FAIL-1）と 3 桁（DT-URL-001）に分かれている。統合では付け直さず、一覧に両方を載せた | QA | 待ち |
 | DOC-052 | Netskope | [ADR-0053](../systems/netskope/docs/decisions/0053-scim-intake-and-identity-delta.md)、[ADR-0017](../systems/netskope/docs/decisions/0017-device-posture-reporting-and-freshness.md)、[steering-and-client.md](../systems/netskope/docs/architecture/steering-and-client.md) の 4.6 節 | ADR-0053 は ID の差分の中身を「利用者の状態、組のビット集合、失効した端末の一覧だけ」とし、ADR-0017 は MDM と食い違った端末の状態の項目を「利用者と組の差分と同じ流れ」で配るとする。データモデルは `device_posture_overrides` を差分の 4 つ目の中身として置いた（[data-model.md](../systems/netskope/docs/architecture/data-model.md) の 10 節の G1） | Dev | 待ち |
 | DOC-053 | Netskope | [ADR-0062](../systems/netskope/docs/decisions/0062-pop-tenant-data-keys-dual-wrap.md)、[ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md)、[security.md](../systems/netskope/docs/architecture/security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、鍵の台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んで束で配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない。データモデルは `tenant_keys`・`pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れるようにした（[data-model.md](../systems/netskope/docs/architecture/data-model.md) の 10 節の G2） | Dev（セキュリティ） | 待ち |
+| DOC-054 | VS Code | [ADR-0035](../systems/vscode/docs/decisions/0035-recovery-log-format-and-base.md)、[ADR-0008](../systems/vscode/docs/decisions/0008-durability-save-and-crash-recovery.md) | 「上限を超える編集の消失 0」（K5）と書くが、開いて最初に打ってから元の全文を写し終わるまで（推定 0.2〜2 秒）に、異常終了と外からの変更が重なると、全文を戻せない。変更の列は残る。例外と認めるか、写し終わるまで打鍵を記録の外で守る別の形を求めるか | QA | 待ち |
+| DOC-055 | VS Code | [ADR-0029](../systems/vscode/docs/decisions/0029-tree-sitter-provenance-and-engine-boundary.md)、[ADR-0007](decisions/0007-no-reuse-of-original-implementation.md) | tree-sitter は、GitHub（Microsoft の傘下）の編集機のために始まった。著作権の表示は個人で、MIT。共通の ADR-0007 の「本家の実装」に当たらず、第三者の汎用の部品と認めるか。E8 の spec は、これが決まるまで始めない | Dev（テックリード） | 待ち |
+| DOC-056 | VS Code | [ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md)、[quality.md](../systems/vscode/docs/quality.md) 4 節 | 「異常終了が前の 1.5 倍で止める」は、S1 の台数では偶然でも止まり（10% の段階で約 19%）、本当に 1.5 倍でも約半分は見逃す。この形のまま人の確認で補うか、待つ期間を延ばすか、別の条件にするか | QA | 待ち |
+| DOC-057 | VS Code | [ADR-0086](../systems/vscode/docs/decisions/0086-macos-and-windows-ci-environments.md)、[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md) | 東京の EC2 に Apple のチップの Mac がないので、比べるビルドと署名の Mac を鍵の部屋の実機にした。部屋の場所、入れる人、予備の置き方、署名の鍵を持つ装置が決まっていない | Ops | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

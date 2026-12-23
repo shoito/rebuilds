@@ -26,7 +26,7 @@
 
 ## 対処
 
-1. **配り続けている疑いがあれば、先に止める。** `ops.app_rollout_enabled`、`ops.ext_rollout_enabled`、`ops.publish_enabled` のうち当てはまるものを切る。
+1. **配り続けている疑いがあれば、先に止める。** `ops.app_rollout_enabled`、`ops.ext_rollout_enabled`、`ops.publish_enabled` のうち当てはまるものを切る。`ops.ext_rollout_enabled` は全体の `hold` の署名を伴い、1 人のパスキーが要る（[README.md](README.md) の 2 節）。
 2. 記録を始める（時刻、分かったこと、した操作）。
 3. 個別の手順に移る。なければ、直前の変更を戻す。
 4. 利用者から受け取ったファイルと記録は、開く前に信用しないものとして扱う。ソースコードを送ってもらわない。

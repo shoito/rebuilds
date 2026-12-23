@@ -32,7 +32,7 @@ Wasmtime に、実体の外に出られる欠陥があったとする。権限�
 
 - 良くなること：WASM の砂場が破られても、権限のない拡張はプログラムを起動できない。
 - 引き受けるコスト：メモリがプロセス 1 つ分増える（`ext-runtime-poc` で測る）。`process` を持つ拡張どうしは分けていない。
-- [ADR-0006](0006-extension-isolation-permissions-and-api.md) の「1 つの `extension-host` で動く」と、ADR-0001 の表の「ワークスペースごと 1」を、「最大 2」と読み替える。
+- [ADR-0006](0006-extension-isolation-permissions-and-api.md) と [ADR-0001](0001-stack-process-model-and-original-parts.md) の `extension-host` の数は、この決定に合わせて「最大 2」に直した（2026-12-23）。
 
 ## Confirmation
 

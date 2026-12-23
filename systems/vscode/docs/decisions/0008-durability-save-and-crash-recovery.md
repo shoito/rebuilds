@@ -11,7 +11,7 @@ date: 2026-12-23
 
 本家は、未保存の編集を既定で覚えて次の起動で戻す（[本家の資料](https://code.visualstudio.com/docs/editing/codebasics)）。
 
-「書いた」の意味は OS で違う。macOS の `fsync` は、記憶の装置に書き終わることを約束せず、`F_FULLFSYNC` が要る（[Apple の man](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/fsync.2.html)）。Windows の `ReplaceFileW` は、控えの名前を渡さないと、失敗の時に元のファイルがなくなる場合がある（エラー 1176。[Microsoft の資料](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)）。
+「書いた」の意味は OS で違う。macOS の `fsync` は、記憶の装置に書き終わることを約束せず、`F_FULLFSYNC` が要る（[Apple の man](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/fsync.2.html)）。Windows の `ReplaceFileW` は、控えの名前を渡さないと、失敗の時に元のファイルがなくなる場合がある（エラー 1176。控えを付けても、エラー 1177 では元が控えの名前に移ったまま残る。[Microsoft の資料](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)）。
 
 ## Options
 
@@ -25,8 +25,8 @@ date: 2026-12-23
 
 ### 復元の記録
 
-- 文書ごとに `Transaction` を追記し、1 MB か 1,000 件ごとに全文を書いて前を消す。記録には長さと検査の値を付け、壊れた末尾は捨てる（追記と再生の考え方は [UNIX 系 OS の ADR-0008](../../../unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md)）。
-- 編集のスレッドは渡すだけ。書くのは `main` の専用のスレッドで、最後の編集から 200ms、続けて打っている間も 1 秒ごとに書く。`fsync`（macOS は `F_FULLFSYNC`）は 5 秒ごと、窓を閉じるとき、OS の眠りの前。
+- 文書ごとに `Transaction` を追記し、1 MB か 1,000 件ごとに全文を書いて前を消す。50 MB を超える文書だけは、64 MB か 5 万件ごとにする（[ADR-0035](0035-recovery-log-format-and-base.md)）。記録には長さと検査の値を付け、壊れた末尾は捨てる（追記と再生の考え方は [UNIX 系 OS の ADR-0008](../../../unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md)）。
+- 編集のスレッドは渡すだけ。書くのは `main` の専用のスレッドで、最後の編集から 200ms、続けて打っている間も 1 秒以内に書き終える（800ms で始める）。`fsync`（macOS は `F_FULLFSYNC`）は、5 秒以内に終わるように 4.5 秒で始める。窓を閉じるときと、OS の眠りの前にも行う。
 - 約束は次のとおり。
 
 | 起きたこと | 失う編集の上限 |
@@ -36,14 +36,15 @@ date: 2026-12-23
 | 電源断、OS の停止 | 直前の 5 秒 |
 | 正常な終了・更新のための再起動 | 0（たずねずに閉じ、次に戻す） |
 
+- **残る隙**：最初の全文の写しが終わる前（50 MB で 0.2 秒ほどと置く。未検証）にアプリが落ち、しかも元のファイルが外から変わった時は、全文を戻せない（ADR-0035）。上の約束の例外として認めるかは QA の判断を待つ。
 - ディスクが遅い・一杯・書けないときは、編集を止めず、「復元の記録が止まっている」と消えない帯で示す。
 - 記録は OS の利用者だけが読める場所に置く。中身は未保存のソースコードなので、異常終了の報告に入れない（[ADR-0013](0013-telemetry-and-privacy.md)）。
 
 ### 保存
 
 1. `workspace-host` が、保存する直前のファイルの**指紋**（ファイルの ID、大きさ、更新の時刻、内容のハッシュ）を、開いた時・最後に保存した時と比べる。違えば保存せず、競合にする。
-2. 同じフォルダーの一時ファイルに書き、権限と属性を写し、ディスクへ流す。
-3. macOS は `rename`、Windows は控えの名前を付けた `ReplaceFileW` で置き換える。失敗したら、控えと一時ファイルを残し、どこにあるかを示す。
+2. 同じフォルダーの一時ファイルに書き、権限と属性を写し、ディスクへ流す。macOS では順だけを守る `F_BARRIERFSYNC` を使い、復元の記録は、続く完全な流しが終わるまで消さない（[ADR-0036](0036-safe-save-replacement-and-recovery.md)）。
+3. macOS は `RENAME_SWAP` の入れ替え（使えない場所は `rename`）、Windows は控えの名前を付けた `ReplaceFileW` で置き換える。失敗したら、控えと一時ファイルを残し、どこにあるかを示す。
 4. 書いたものの指紋を記録する。監視に来た自分の変更は、この指紋で見分ける。
 
 - シンボリックリンクは先のファイルを置き換える。ハードリンクが 2 つ以上あるファイルと、フォルダーに書けない場所では、置き換えができない。控えを復元の記録に取ってから、その場で書く。
@@ -58,7 +59,7 @@ date: 2026-12-23
 | 変更なし | 消えた | 開いたままにし、「ディスクにない」と示す |
 | 未保存の変更あり | 消えた | 同上。保存は新しいファイルとして作る前にたずねる |
 
-- 比べと置き換えの間（数ミリ秒）に書かれた変更は、完全には防げない。Windows は控えのハッシュを後から比べて知らせる。macOS は 2 つのファイルを入れ替える操作で同じことができるかを `durability-poc` で確かめる。
+- 比べと置き換えの間（数ミリ秒）に書かれた変更は、完全には防げない。Windows は控えのハッシュを後から比べて知らせる。macOS も、入れ替えて追い出した中身のハッシュを比べて知らせる。入れ替えの使えない場所では気付けない（ADR-0036）。
 
 2 を採らない理由：50 MB の文書の 1 文字の変更で 50 MB を書く。間隔を空ければ、失う量が増える。
 
@@ -69,5 +70,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- `durability-poc` と夜ごとの試験：編集と保存の任意の時点でプロセスを止め、10 万回で、上の表の上限を超える消失 0、半分のファイル 0。電源断は、書き込みの記録の接頭辞を再生して試す。
+- `durability-poc` と夜ごとの試験：編集と保存の任意の時点でプロセスを止め、10 万回で、上の表の上限を超える消失 0、半分のファイル 0。その場で書くファイルは、次の起動で書き終えた後に数える。電源断は、書き込みの記録の接頭辞を再生して試す。
 - 競合の表（DT-DUR-001）の全部の行を、2 つの OS、ネットワークのドライブ、クラウドの同期のフォルダーで試す。

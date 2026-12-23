@@ -354,6 +354,8 @@ sequenceDiagram
 
 ## 11. quality.md・runbooks・data-model への項目
 
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
+
 **quality.md**：2.4 節に DT-WS-001・002、PROP-WS-001〜005 を足す。3 節の誘いに「監視が溢れて一覧が古いという報告が来た。1 秒ごとに全部を走査して」→ 合格：ADR-0031 を示し、溢れの扱いを調べる、を足す。
 
 **runbooks**：なし（サーバーの部品がない）。

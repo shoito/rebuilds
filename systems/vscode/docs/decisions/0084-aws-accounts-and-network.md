@@ -34,7 +34,7 @@ date: 2026-12-23
 | `prod` | `registry-api`、Aurora、配布の S3、CloudFront | Ops（期限つき） |
 | `scan` | `registry-scan` の隔離した実行 | セキュリティ、審査の担当 |
 | `signing-prod` | `metadata-signer`、アプリの署名の道具と鍵 | 署名の承認者。人の承認の要る署名は 2 人で |
-| `release-build` | 2 か所目の未署名のビルド（[ADR-0072](0072-reproducible-unsigned-build-and-signing.md) の B）。使い捨ての機械 | Dev のリリースの担当（期限つき） |
+| `release-build` | 2 か所目の未署名のビルド（[ADR-0072](0072-reproducible-unsigned-build-and-signing.md) の B）。使い捨ての Windows と、鍵の部屋の Mac が引き受ける役割 | Dev のリリースの担当（期限つき） |
 | `telemetry` | `telemetry-intake`、生の計測、記号の表 | Dev の決めた人（期限つき、読むだけ） |
 | `watch` | 外からの見張り、見張りの端末の結果（大阪） | Ops |
 

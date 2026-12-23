@@ -61,7 +61,7 @@
 
 [intent.md](../intent.md) は LSP 3.17 を「前半だけを読んだ」としていた。今回は、この領域で使う節（同期、診断、補完、整形、名前の変更、コードの直し、`applyEdit`）を読んだ。
 
-本家との違い（README の 1.4 節に足す候補）：確定の文字は既定で使わない（ADR-0046）。補完は、答えた組で止めずに全部を合わせる（ADR-0047）。名前の変更の失敗を、次のサーバーに回さない（ADR-0047）。
+本家との違い（[README.md](README.md) の 1.4 節にも載せた）：確定の文字は既定で使わない（ADR-0046）。補完は、答えた組で止めずに全部を合わせる（ADR-0047）。名前の変更の失敗を、次のサーバーに回さない（ADR-0047）。
 
 ## 4. 設計
 
@@ -285,7 +285,7 @@ sequenceDiagram
 | `diagnostics` | E11 | 一覧、波線、診断の移動 |
 | `navigation` | E11 | 定義、参照、説明、記号 |
 | `formatting-and-rename` | E11 | DT-LSP-003、整形、名前の変更 |
-| `bulk-edit` | E11 | DT-LSP-004、控え、戻し |
+| `bulk-edit` | E7 | DT-LSP-004、控え、戻し。フォルダー全体の置き換えが先に使う |
 | `first-five-languages` | E11 | 5 つの言語の拡張（WASM のコードなし） |
 
 ## 10. 未決の問い（intent へ）
@@ -296,6 +296,8 @@ PM に求める新しい問いはない。設計で残る物は次の 2 つ。
 - 最初の 5 つの言語の拡張の公開者を、本システム自身にするか。レジストリの公式の検査の扱い（[extension-registry.md](extension-registry.md)）と合わせて E14 で決める。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
 **quality.md**
 

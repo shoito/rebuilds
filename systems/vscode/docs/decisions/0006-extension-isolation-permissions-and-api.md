@@ -15,7 +15,7 @@ date: 2026-12-23
 
 実行系：
 
-1. **WebAssembly の Component Model を Wasmtime で動かす。JavaScript・TypeScript は、小さな JavaScript のエンジンごと WASM にする**
+1. **WebAssembly の Component Model を Wasmtime で動かす。JavaScript・TypeScript は、WASM にした小さな JavaScript のエンジンの上で動かす**
 2. JavaScript のエンジン（V8 など）を組み込む
 3. WASM と JavaScript の両方を持つ
 4. Node.js のプロセス（本家の形）
@@ -26,7 +26,7 @@ date: 2026-12-23
 
 | 案 | 評価 |
 | --- | --- |
-| 1 WASM | 何も渡さなければ何もできない所から始まる。メモリの上限と時間の打ち切りが実行系にある。API を WIT（型の定義）で書ける。言語を問わない。TypeScript は遅く、部品が大きくなる |
+| 1 WASM | 何も渡さなければ何もできない所から始まる。メモリの上限と時間の打ち切りが実行系にある。API を WIT（型の定義）で書ける。言語を問わない。TypeScript は遅い。エンジンはアプリに 1 つ同梱して共有し、拡張ごとに入れない（[ADR-0039](0039-shared-javascript-engine-for-extensions.md)） |
 | 2 JavaScript | 作者が最も多い。能力の制限と、同じプロセスの中の分離を自分で作る |
 | 3 両方 | API の結び付け、権限の検査、デバッグの道具が 2 組になる。破られる面も 2 倍 |
 | 4 Node.js | ファイルと通信が最初から開いている。権限の仕組みを後から被せることになる |
@@ -35,8 +35,8 @@ date: 2026-12-23
 
 ### 隔離と資源
 
-- 拡張ごとに Wasmtime の `Store` を 1 つ作り、メモリもハンドルも分ける。1 つのワークスペースの拡張は、1 つの `extension-host` で動く。
-- 時間は epoch の割り込みで切る。Wasmtime の資料では、fuel より軽く、止めた所から再開もできる（[Wasmtime](https://docs.wasmtime.dev/examples-interrupting-wasm.html)）。10ms ごとにほかの拡張へ譲らせ、1 回の呼び出しが 5 秒を超えたら止める。
+- 拡張ごとに Wasmtime の `Store` を 1 つ作り、メモリもハンドルも分ける。1 つのワークスペースの拡張は、`extension-host` で動く。数は最大 2 つで、外のプログラムを起動できる拡張（`process`）を、もう 1 つに分ける（[ADR-0043](0043-separate-host-for-process-capable-extensions.md)）。
+- 時間は epoch の割り込みで切る。Wasmtime の資料では、fuel より軽く、止めた所から再開もできる（[Wasmtime](https://docs.wasmtime.dev/examples-interrupting-wasm.html)）。10ms ごとにほかの拡張へ譲らせ、1 回の呼び出しの計算が 5 秒を超えたら止める。待ちを含む期限は、呼び出しの種類ごとに別に置く（[ADR-0040](0040-extension-call-model-and-backpressure.md)）。
 - 上限の既定は、メモリ 128 MB、保存する状態 50 MB、`main` への知らせ 毎秒 100 件（超えたらまとめる）、1 分の平均の CPU がコア 1 つの 20%（超えたら優先度を下げて利用者に示す）。
 - 落ちた拡張だけを起動し直す。10 分に 3 回落ちたら、その拡張を止めて知らせる。`extension-host` の全体を落とした拡張は、次から別のプロセスで動かす。
 
@@ -46,7 +46,7 @@ date: 2026-12-23
 
 | 権限 | 例 | 重さ |
 | --- | --- | --- |
-| `workspace.read`・`workspace.write` | フォルダーの中だけ。`.git/` と資格のファイルは除く | 普通 |
+| `workspace.read`・`workspace.write` | フォルダーの中だけ。`.git/` と資格のファイルは除く。エディタの設定は書けず、実行を決めるファイルは書く前に 1 度たずねる（DT-EXT-001） | 普通 |
 | `net:<ホスト名>` | 書いたホストだけ。全部のホストは審査の対象 | 重い |
 | `process:<名前>` | 決めたプログラムを、引数の形を決めて起動 | **全部の権限と同じ**と示す |
 | `secrets`・`clipboard`・`terminal.write` | 自分の名前の下の秘密だけ | 重い |
@@ -73,6 +73,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- `ext-runtime-poc`（E9 の前）：Rust と TypeScript の拡張 20 個で、メモリ、有効化の時間、1 万件の診断の受け渡しを測る。TypeScript の部品が 10 MB か有効化 300ms を超えたら、2 を見直す。
+- `ext-runtime-poc`（E9 の前）：Rust と TypeScript の拡張 20 個で、メモリ、有効化の時間、1 万件の診断の受け渡しを測る。TypeScript の拡張で、共有のエンジンの部品が 10 MB か、有効化が 300ms を超えたら、2 を見直す。
 - 拒否の側の試験：権限の表の全部の行で、権限なし・別のホスト・フォルダーの外・シンボリックリンクを試し、通過 0。
 - API の互換：公開した全部の番号の見本の拡張を、変えずに毎回の CI で動かす。WIT の差分の検査で、消す・変えるを落とす。

@@ -1,0 +1,119 @@
+# Design log: VS Code
+
+設計の工程ごとに決めたことの記録。今の結論は [README.md](README.md) と各領域の文書と ADR にあり、ここはその経緯を残す。新しい記録は末尾に足す。
+
+## 2026-12-23：統合
+
+18 本の領域の文書を、5 つの組で並行に書いた。その食い違いを解き、持ち寄った項目を quality・runbooks・roadmap に入れ、本家と部品の事実を確かめた。ADR はどれも `proposed` のままで、人の承認を待つ。PoC と外部の確認は、まだ 1 つも行っていない。
+
+### 解いたもの
+
+| 食い違い | 結論 | 直した文書 |
+| --- | --- | --- |
+| 拡張のホストは 1 つか 2 つか（ADR-0001・0006 と ADR-0043） | 最大 2。`process` を持つ拡張だけを別のホストに置く | ADR-0001・0006、README 1.2 節 |
+| JavaScript のエンジンを、拡張ごとに入れるか（ADR-0006 と ADR-0039） | アプリが 1 つ持ち、WASM の中で動かす。拡張に同梱しない | ADR-0006 |
+| 「1 回の呼び出し 5 秒」は計算か待ちか（ADR-0006 と ADR-0040） | 計算の時間。待ちは種類ごとの期限（DT-EXT-002） | ADR-0006、runbooks 2 節 |
+| 拡張の `data` は「コードを持たない」のに、文法は字句の処理のコードを含む | 拡張は文法のソースを入れ、レジストリが組み立てて署名する。動くのは `syntax-host` の砂場。作り済みの文法は `Rejected` | extension-host-and-api、extension-registry（4.3 節、DT-REG-001 の 1 行目） |
+| 目録の署名は「全部 2 人の承認」か（ADR-0010・runbooks と ADR-0007・0065） | 役割ごとに分ける。`root` は 5 人のうち 3 人、アプリの署名と 2 つの `targets`・`Blocked`・解除は 2 人、`hold`・`Yanked`・`expedited` は 1 人。検査に通った拡張（`ext-bin-*`）と `snapshot`・`timestamp` だけが、証拠の検査つきの自動。どれも作り手のエージェントは頼めない | ADR-0007・0010・0065、runbooks/README 3 節、security 4.6 節、roadmap |
+| `ops.ext_rollout_enabled` を切っても、端末には届かない | `control` に全体の `hold` を書いて署名する操作に結ぶ。1 人のパスキー、効くまで最長 1 時間 10 分 | runbooks/README 2 節、malicious-extension、incident-response |
+| `ops.app_rollout_enabled` の止め方 | 前もって 2 人が承認した「割合 0」の目録を出す。`Staged` の端末を止めるのは `avoid` だけ | runbooks/README、bad-app-update、deploy-and-rollback |
+| AI の許しと控えを、どのプロセスが持つか（README・ADR-0012 と ADR-0057・0058） | `workspace-host`。`agent-host` は汚れた文を読むので、判断も実行もしない | README 1.2 節、ADR-0001・0012 |
+| AI の編集は「当てて保存する」か（ADR-0012 と DT-AGT-001） | 利用者の未保存の編集がある文書だけは、保存しない | ADR-0012 |
+| AI が読める所と書ける所（ADR-0012 と ADR-0059・DT-AGT-001） | `.git/` の中を読む時はたずねる。砂場の中では `.git` とエディタの設定に書けない | ADR-0012 |
+| S1 にない機能が表にある（ADR-0005 のタスク、ADR-0012 の外の道具） | タスクは S1 で持たない。外の道具は P13 の答えまで拒む | ADR-0005・0012、roadmap |
+| フォルダーのない窓の端末（ADR-0005 の表にない） | 利用者の操作の時だけ、ホームで開ける | ADR-0005 |
+| 復元の記録の間隔と詰め直しの線（ADR-0008 と ADR-0035） | 約束は 1 秒・5 秒のまま。書き始めを 800ms・4.5 秒にする。50 MB を超える文書だけ、5 万件か 64 MB まで詰め直さない | ADR-0008 |
+| 保存の途中の失敗（ADR-0008 は `ReplaceFileW` の 1176 だけ） | 1177 も扱う。macOS は `RENAME_SWAP` と `F_BARRIERFSYNC`。入れ替えの後にも比べる | ADR-0008、testing（K14・K15） |
+| キーが `renderer` に届く前の、CEF の画面のスレッドが予算にない | 段 0 として見張り、待ちの lint に入れる。NFR-001 の 8ms には含めず、画面に出るまでの 33ms に含む | ADR-0003、README 3 節 |
+| 同意なしに送る項目（ADR-0013 と ADR-0080・0066） | 持っている目録の番号を足す。段階の区分はバージョンごとに作り直し、拡張の区分は送らない。扱いは L1・L2 で確かめる | ADR-0013、app-update 7 節、intent |
+| 異常終了の記録に関数の名前を送るか（ADR-0013 と ADR-0079） | 番地だけを送り、名前は受けた側で付ける | ADR-0013 |
+| GPU の種類を更新の結果に付けるか | 付けない。ADR-0013 の表にない | app-update 4.10・11 節 |
+| 止める一覧の届きを「端末の割合」と書くか「要求の割合」と書くか（NFR-010・runbooks と ADR-0080） | 要求の割合で数える。端末の割合の代わりで、低めに出る | runbooks/README 1 節 |
+| 異常終了の 1.5 倍で止める条件を、300 台で判定できるとした（ADR-0070） | 止める条件は残すが、S1 では緑と書かない。見つけられる割合の表を ADR に置いた。形の見直しは DOC-056 | ADR-0011・0070、DT-UPD-004、runbooks、quality 4 節 |
+| 比べるビルドと署名の Mac を EC2 に置く（ADR-0086） | 東京に Apple のチップの型がないので、鍵の部屋の実機にする。置き場所は DOC-057 | ADR-0072・0086、infrastructure、app-update |
+| 配布の切り替えは手か自動か（disaster-recovery と ADR-0085） | 自動。大阪で署名する前に東京の役割を外し、「回」に 1,000 を足す。DB の二次はインスタンスの作成が要る | runbooks/disaster-recovery |
+| `timestamp` の番号の形と、大阪の鍵（ADR-0085 と 2 つの目録の文書） | 2 つの目録とも「回 × 2 ＋ 場所」。端末は、番号が大きくても古い `snapshot` を受けない | extension-registry 4.6 節、app-update |
+| 更新を取り始める時刻が、段階を進めた直後に集まる | 0〜4 時間（急ぎは 0〜30 分）に散らす | app-update 4.2 節、performance 11 節 |
+| 急ぎの更新の費用 510 USD | 月の送り出しが 10 TB を超えた分の単価で、約 400 USD | app-update 4.9 節 |
+| CI の費用が 2.1 節にない | 別枠にした。非公開の倉庫で月 約 3,300 USD。公開するかは P14 | README 2.1 節、infrastructure 4.7 節、intent |
+| 手元の上限が DT-PERF-001 にない（窓、タブ、端末、Git、補完、AI の控えなど） | 行 15〜22 に足した | performance |
+| プロセスの起動と見張りの持ち主がない | workbench-and-settings の `supervisor`。名前の揺れ（`process-manager`）を揃えた | README 7 節、roadmap E2、ADR-0075 |
+| 控えの置き場の Epic（E16 だが、E7・E11・E13 が先に使う） | 置き場の部分を E6 に移した。`bulk-edit` は E7 で先に作る。Epic の依存も直した | roadmap、language-features 9 節 |
+| 同じ名前の Story `signing-boundary` が 2 つ | E15 の側を `app-signing-and-notarization` に改めた | app-update 9 節 |
+
+意味が変わった ADR には、本文に今の結論を書き、日付つきの注記を足した。中心は [ADR-0010](../decisions/0010-agent-boundaries.md) の「署名の種類」の表と [ADR-0086](../decisions/0086-macos-and-windows-ci-environments.md) である。
+
+領域の文書の 11 節の項目は、次の所に入れた。
+
+- [quality.md](../quality.md)：2.4 節に全部の PROP・DT の番号、3 節に誘い、4 節の関門、5 節の Epic ごとの合否。
+- [runbooks/](../runbooks/README.md)：署名の種類の表、アラート、これから書く手順（4 本を足した）、定期作業。手順の本文は 5 本を直した。
+- [roadmap.md](../roadmap.md)：領域の文書の Story を E1〜E17 の下に全部並べた。S1 で作らないものも足した。
+- データモデルの項目は、この節の最後に集めた。
+
+### 判断に回したもの
+
+| 番号 | 問い | 確認先 |
+| --- | --- | --- |
+| PM-139（P11） | 拡張の頁の評価と感想 | PM |
+| PM-140（P12） | S1 で支える CPU | PM |
+| PM-141（P13） | AI の外の道具の接続（MCP） | PM |
+| PM-142（P14） | 開発の倉庫を公開にするか | PM |
+| DOC-054 | 最初の写しの前の隙を、「失わない」の例外と認めるか | QA |
+| DOC-055 | tree-sitter を第三者の部品と認めるか | Dev（テックリード） |
+| DOC-056 | 異常終了の止める条件の形 | QA |
+| DOC-057 | 比べるビルドと署名の Mac の置き場所 | Ops |
+
+法務には、新しい番号を足さず、L1 に 3 つの問い、L2 に送る項目の範囲、L6 に確かめる条文を足した（[intent.md](../intent.md)）。
+
+### 事実の確認（2026-12-23）
+
+| 項目 | 結果 | 直した文書 |
+| --- | --- | --- |
+| 本家の拡張の自動の更新 | 確かめた。公開から 12 時間待つのが既定（[資料](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace)） | README 1.4 節 |
+| 本家の Marketplace の署名、検査、強制の削除 | 確かめた。2025 年は 6 月までに 136 件を調べ、110 件を消した（[記事](https://developer.microsoft.com/blog/security-and-trust-in-visual-studio-marketplace/)） | README 1.4 節、extension-registry |
+| 本家の打鍵への割り込み | 確かめた。`type` のコマンドを上書きできる（[vim-sample](https://github.com/microsoft/vscode-extension-samples/blob/main/vim-sample/README.md)） | README 1.4 節 |
+| 本家の EditContext と tree-sitter | 確かめた。EditContext は [1.101](https://code.visualstudio.com/updates/v1_101) で既定、tree-sitter は [1.97](https://code.visualstudio.com/updates/v1_97) で試しの設定。今の範囲は未検証 | README 1.4 節、syntax-highlighting |
+| 本家の性能の画面 | 確かめた。打鍵の予算は書かれていない（[wiki](https://github.com/microsoft/vscode/wiki/Performance-Issues)） | performance |
+| CEF の枝と大きさ | 確かめた。Stable は約 2 週、Extended は約 8 週、LTS は約 9 か月（[枝の表](https://chromiumembedded.github.io/cef/branches_and_building)）。最小の配布は 106〜143 MB | ADR-0001、README 2 節 |
+| tree-sitter の持ち主 | 一部を確かめた。著作権の表示と作者の欄は個人で、MIT。始まりは二次の資料だけ | ADR-0029 |
+| CloudFront の単価 | 確かめた。日本は 10 TB まで 0.114、50 TB まで 0.089 USD（AWS の価格の API） | README 2.1 節、app-update |
+| Origin Shield と元の組 | 確かめた。一緒に使える（[資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html)） | infrastructure |
+| CDN の記録から IP を外せるか | 確かめた。書く列を選べる（[資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html)） | ADR-0080、infrastructure |
+| 東京の EC2 Mac | **誤りを直した**。Intel の `mac1` だけ（[型の一覧](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-regions.html)） | ADR-0086、infrastructure |
+| macOS の仮想の台数 | 確かめた。1 台に 2 つまで（[使用許諾](https://www.apple.com/legal/sla/docs/macOSTahoe.pdf)） | ADR-0086 |
+| CI の単価 | 確かめた。公開の倉庫の標準の機械は無料（[GitHub](https://docs.github.com/en/billing/reference/actions-runner-pricing)） | infrastructure |
+| Windows の引数の長さ、資格情報の大きさ | **直した**。32,767 文字（[CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)）、2,560 バイト（[CREDENTIALW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw)） | security、ADR-0076 |
+| LSP のバージョン | 確かめた。今は [3.18](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/)。設計は 3.17 の使う節を読んで書いた | intent |
+| 輸出管理の条文 | 枠組みだけを確かめた（e-Gov）。結論は L6。経済産業省の Q&A は読めず**未検証** | intent |
+| 本家の計測の既定の段階、段階の配布の割合、プロセスの今の形、利用者と拡張の数 | **未検証**。公式の資料で見つからない | README 1.4 節 |
+| Aurora・Fargate の単価、KMS の鍵での Developer ID の署名、ConPTY の OSC 8・133、早期警戒の手順、macOS と Intel の Mac の対応（Apple の資料） | **未検証** | 各領域の文書 |
+
+### データモデルの工程への項目
+
+列の案は、各文書の 11 節にある。ここは、置き場ごとに名前を集めた一覧である。
+
+| 置き場 | 名前 | 文書 |
+| --- | --- | --- |
+| Aurora（レジストリ） | `publishers`、`publisher_members`、`trusted_ci_bindings`、`extensions`、`extension_versions`、`publication_evidence`、`scan_results`、`reviews`、`control_entries`、`reports`、`operator_audit` | [extension-registry](extension-registry.md) |
+| Aurora（配布） | `app_releases`、`app_rollout_events`、`update_results` | [app-update-and-delivery](app-update-and-delivery.md) |
+| `signing-prod` | `metadata_publications`、`signing_requests` | [infrastructure](infrastructure.md) |
+| S3 と集計（計測） | `events/`、`crashes/`、集計の表、記号の表 | [telemetry-and-observability](telemetry-and-observability.md) |
+| 手元：信頼と許し | `trust_records`、`exec_setting_approvals`、`extension_grants`、`extension_file_grants`、`git_config_approvals`、`spawn_log`、OS の鍵の保管の名前 | [security-and-workspace-trust](security-and-workspace-trust.md)、[git](git.md) |
+| 手元：拡張 | `installed_extensions`、`extension_health`、`extension_state/<ID>.sqlite`、`module_cache` | [extension-host-and-api](extension-host-and-api.md) |
+| 手元：AI | `agent_turns`、`turn_files`、`agent_approvals`、`turn_disclosures`、`provider_configs` | [ai-agent-editing](ai-agent-editing.md) |
+| 手元：控え（全部で共用） | `checkpoint_blobs`、`tree_hashes`、`bulk_edit_sets`、`bulk_edit_files` | [ai-agent-editing](ai-agent-editing.md)、[language-features](language-features.md) |
+| 手元：言語 | `language_server_installs`、`completion_history`、`formatter_choice`（利用者の設定の中） | [language-features](language-features.md) |
+| 手元：復元 | `recovery/` の `meta`・`base-*`・`log-*`・`inplace-*`・`restoring` | [durability-and-recovery](durability-and-recovery.md)、[editor-core](editor-core.md) |
+| 手元：画面と設定 | `settings.json`、`settings.last-good.json`、`keys.json`、`windows.json`、`workspaces/<ID>/ui.json`、`policy-cache.json`、`recent.json`。文字コードの選びと言語の選び | [workbench-and-settings](workbench-and-settings.md)、[rendering-and-input](rendering-and-input.md)、[syntax-highlighting](syntax-highlighting.md)、[terminal](terminal.md) |
+| 手元：更新 | `slots.json`、`attempts.log`、2 つの目録の写し | [app-update-and-delivery](app-update-and-delivery.md) |
+| 手元：計測 | `consent.json`、`perf/`、`crash/` | [telemetry-and-observability](telemetry-and-observability.md)、[performance-and-capacity](performance-and-capacity.md) |
+| CI | `perf_runs`、`ci_machines`、光のセンサーの記録、文法の一覧 | [performance-and-capacity](performance-and-capacity.md)、[infrastructure](infrastructure.md)、[syntax-highlighting](syntax-highlighting.md) |
+
+工程 4 で決めること：
+
+- 手元の置き場は、SQLite のファイル、JSON のファイル、追記の記録が混ざる。どれをどのプロセスだけが書くかを 1 つの表にする。
+- `git_discard` は、git の文書では控えの種類、language-features の文書では `bulk_edit_sets` の種類である。`bulk_edit_sets` の 1 種類にまとめる案で始める。
+- `publication_evidence` の `kind` と、人のパスキーの応答（`reviews`・`control_entries`・`app_rollout_events`）の形を揃える。
+- 端末の識別子を、`update_results` と要求の記録に入れない（ADR-0080）。
+- `extension_versions` に、文法の WASM のハッシュと道具の番号を持つ列を足す。
+- 消す期限：許しの記録 30 日、`spawn_log` 7 日、控え 30 日（Git の分は 7 日）、性能の手元の記録 7 日、`perf_runs` 13 か月、計測の生のもの（ADR-0013）。

@@ -57,7 +57,7 @@
 | 表示の言語 | 既定は英語。言語の拡張を入れ、再起動して変える | [言語の資料](https://code.visualstudio.com/docs/getstarted/locales) |
 | 1 つの窓の区画とタブの上限、設定の読み込みの時間 | 資料に見当たらない | **未検証** |
 
-本家との意図した違い（README の 1.4 節に足す候補）：
+本家との意図した違い（[README.md](README.md) の 1.4 節にも載せた）：
 
 - 言語ごとの値は、同じ層の中でだけ勝つ。表の値を混ぜない（ADR-0024）。
 - 1 つの窓に 1 つのフォルダーだけ。編集を別の窓へ切り出す機能は S1 にない（ADR-0025）。
@@ -246,7 +246,7 @@ sequenceDiagram
 
 ## 6. 上限
 
-正本は `budgets.toml`（ADR-0083）。DT-PERF-001 に足してほしい値は次のとおり。
+正本は `budgets.toml`（ADR-0083）。[performance-and-capacity.md](performance-and-capacity.md) の DT-PERF-001 の行 15〜18 に載せた。
 
 | 項目 | 値 | 超えた時 |
 | --- | --- | --- |
@@ -298,6 +298,8 @@ sequenceDiagram
 新しい PM の問いはない。複数のフォルダーを持つワークスペースは S1 に入れない（ADR-0025）。試しの利用（E17）で、窓を並べて困った人の数を聞き、S2 の候補にする。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
 **quality.md**
 

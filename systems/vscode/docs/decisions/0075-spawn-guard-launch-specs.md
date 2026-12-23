@@ -32,7 +32,7 @@ date: 2026-12-23
 - **寿命**：1 回の起動を 1 つのまとまりにする。Windows は Job Object に入れ、最後のハンドルを閉じたら全部が止まる設定にする（[Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)）。macOS はプロセスのグループで止め、1 秒の後に強制する。自分でグループを抜けたプロセスは、開始の時刻と親で追って止めるが、追い切れないことがある。
 - **記録**：種類、解決したパス、許した根拠（表の行）、終わり方を手元に残す。引数は、秘密を含みうるので、画面にだけ出し、送信もファイルへの記録もしない（[ADR-0013](0013-telemetry-and-privacy.md)）。
 
-自分のプロセス（`workspace-host` など）の起動は、`main` の `process-manager` が、アプリの中の決まった実行ファイルだけを起動する。`SpawnSpec` を通さない唯一の例外である。
+自分のプロセス（`workspace-host` など）の起動は、`main` の `supervisor`（[workbench-and-settings.md](../architecture/workbench-and-settings.md) の 4.2 節）が、アプリの中の決まった実行ファイルだけを起動する。`SpawnSpec` を通さない唯一の例外である。
 
 2 を採らない理由：言語サーバーとビルドは、フォルダーの外の道具とキャッシュを読み書きし、通信もする。広い穴の空いた砂場になる。3 は、量の多い AI の実装で、1 か所の漏れを見逃す。
 
@@ -43,7 +43,7 @@ date: 2026-12-23
 
 ## Confirmation
 
-- lint：`std::process::Command` と OS の起動の API を、`spawn-guard` と `process-manager` の外で禁じる。
+- lint：`std::process::Command` と OS の起動の API を、`spawn-guard` と `supervisor` の外で禁じる。
 - DT-SEC-003 の全行を表駆動の試験にし、悪意のフォルダーの見本（`git.exe` を置いた倉庫、記号入りの名前、`PATH` に `.` を足した環境）で、フォルダーの中のプログラムの起動 0。
 - 性質（PROP-SEC-002）：任意の引数の列で、子が受け取る引数の配列が、渡した配列と一致するか、起動の前に拒まれる。2 つの OS で行う。
 - 停止の試験：孫を 100 個作る子を止め、2 秒の後に残り 0（Windows）。macOS は、グループを抜ける子の見本で、追えた割合を記録する。

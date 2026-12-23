@@ -36,7 +36,7 @@ date: 2026-12-23
 
 | 案 | 良い点 | 採らない理由・引き受けること |
 | --- | --- | --- |
-| 1 CEF | 2 つの OS で同じエンジンと同じバージョン。IME・読み上げ・文字の組み立てが揃っている。描画の遅れを 1 つの対象で直せる | 配布が大きい（約 150 MB と置く。未検証）。Chromium の脆弱性の修正を、自分で急いで配る義務を負う（[ADR-0011](0011-app-update-and-rollback.md)） |
+| 1 CEF | 2 つの OS で同じエンジンと同じバージョン。IME・読み上げ・文字の組み立てが揃っている。描画の遅れを 1 つの対象で直せる | 配布が大きい（約 150 MB と置く。CEF の最小の配布だけで、圧縮して 106〜143 MB ある（[CEF の配布の一覧](https://cef-builds.spotifycdn.com/index.html)、安定の 156。2026-12-23 に確認）。Windows では余裕が少なく、`cef-update-poc` で測る）。Chromium の脆弱性の修正を、自分で急いで配る義務を負う（[ADR-0011](0011-app-update-and-rollback.md)） |
 | 2 OS の WebView | 配布が小さい。エンジンは OS が更新する | エンジンが OS ごとに違い、macOS では OS のバージョンでも変わる。遅れ・IME・読み上げの確認が倍以上になる。Windows では Microsoft のエンジンが描画の核に入る |
 | 3 Electron | 実績が多い | GitHub が 2013 年に作った（[Electron の発表](https://www.electronjs.org/blog/electron-joins-openjsf)）。今は OpenJS Foundation のものだが、本家の土台そのもので、プロセスの形まで引き写しになる |
 | 4 自作の GPU の画面 | 遅れを最も短くできる見込み | IME、読み上げ、フォント、画面の部品を 2 つの OS で自作する。MVP の主な論点が画面の工具箱に移る |
@@ -50,10 +50,10 @@ date: 2026-12-23
 | `main`（Rust、CEF の browser process） | 1 | ウィンドウ、編集の核（テキスト、取り消し、カーソル）、コマンドの振り分け、復元の記録 | 編集のスレッドは、ディスク・ネットワーク・他のプロセスの応答を待たない | 全体が落ちる。復元の記録から起動し直す（[ADR-0008](0008-durability-save-and-crash-recovery.md)） |
 | `renderer`（CEF の砂場の中、TypeScript） | ウィンドウごと 1 | 描画と入力だけ。ファイルもネットワークも触れない | 同上 | 本文は `main` にある。描き直すだけ |
 | `syntax-host` | 1 | 構文の木と色（WASM の文法） | — | 色が古いまま編集は続く。作り直す |
-| `workspace-host` | ワークスペースごと 1 | ファイルの読み書き、監視、検索、Git、言語サーバーの管理。実行の側の親 | — | 編集は続き、保存・検索が「待ち」になる。起動し直す |
-| `extension-host` | ワークスペースごと 1（隔離した拡張は別） | 拡張の WASM（[ADR-0006](0006-extension-isolation-permissions-and-api.md)） | — | 拡張の表示が消える。3 秒以内に起動し直す |
+| `workspace-host` | ワークスペースごと 1 | ファイルの読み書き、監視、検索、Git、言語サーバーの管理。信頼・権限・AI の許可の判断と、AI の控え。実行の側の親 | — | 編集は続き、保存・検索が「待ち」になる。起動し直す |
+| `extension-host` | ワークスペースごと最大 2（`process` の権限を持つ拡張を分ける。[ADR-0043](0043-separate-host-for-process-capable-extensions.md)）。落とした疑いのある拡張は別 | 拡張の WASM（[ADR-0006](0006-extension-isolation-permissions-and-api.md)） | — | 拡張の表示が消える。3 秒以内に起動し直す |
 | `pty-host` | ワークスペースごと 1 | 端末の子のプロセス | — | その端末の中のプロセスは失われる。画面に示す |
-| `agent-host` | ワークスペースごと 1 | AI の提供者との通信、道具の呼び出し（[ADR-0012](0012-ai-agent-edits-and-commands.md)） | — | 途中の番を「中断」にする。適用済みの編集は残る |
+| `agent-host` | ワークスペースごと 1 | AI の提供者との通信、番の進行、文脈の組み立て。操作は `workspace-host` に頼む（[ADR-0012](0012-ai-agent-edits-and-commands.md)、[ADR-0057](0057-agent-turn-and-approval-ticket.md)） | — | 途中の番を「中断」にする。適用済みの編集は残る |
 | `updater`・`crash-reporter` | 各 1 | 更新、異常終了の記録 | — | 次の起動で続ける |
 
 - 言語サーバーと Git のコマンドは、`workspace-host` の子のプロセスである。
@@ -80,7 +80,8 @@ date: 2026-12-23
 | MSVC のリンカー、署名の道具、Playwright、GitHub Actions | 核の外の開発・試験・CI の道具。使う | 製品に入らない。置き換えられる |
 | Microsoft が作った言語サーバー（TypeScript、Python の一部など） | 利用者が選ぶ外のプログラム。同梱しない | 第三者の拡張が起動の仕方を書く。使用の条件は公開者の責任で示す |
 
-- tree-sitter（`syntax-host`）、Wasmtime（`extension-host`）、CEF は、第三者の汎用の部品として使う。tree-sitter の始まりと GitHub の関係は未検証で、選定の確定の前に確かめる。
+- Wasmtime（`extension-host`）と CEF は、第三者の汎用の部品として使う。
+- tree-sitter（`syntax-host`）は、第三者の部品と分類することを**提案**し、Dev のテックリードの判断を待つ。始まりに GitHub が関わったという二次の資料があるが、著作権の表示は個人で、今の保守の組織が Microsoft のものだと示す資料は見つからない。確かめたことと、退けられた時の代わりは [ADR-0029](0029-tree-sitter-provenance-and-engine-boundary.md) にある。Microsoft が配る `@vscode/tree-sitter-wasm` は使わない。
 
 ## Consequences
 

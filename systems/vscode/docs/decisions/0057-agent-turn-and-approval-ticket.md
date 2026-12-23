@@ -28,7 +28,7 @@ date: 2026-12-23
 - **この会話の間の券**は、コマンドだけに出せる。使える条件は DT-AGT-002 で決める。信頼の取り消し、会話の終わり、アプリの終わりで消し、保存しない。
 - **番**は、ワークスペースごとに同時に 1 つ。状態の表は [ai-agent-editing.md](../architecture/ai-agent-editing.md) の 4.1 節を正とする。途中で落ちた番は「中断」にし、自動で続けない。続けるのは利用者が押した時だけで、その時も前の許しは使わない。
 
-[architecture/README.md](../architecture/README.md) の 1.2 節は、許可の表を `agent-host` の責務に書いている。表を持つ crate（`agent-policy`）はそのままに、呼ぶ場所を `workspace-host` に移す。
+表を持つ crate（`agent-policy`）を呼ぶのは `workspace-host` だけにする。[architecture/README.md](../architecture/README.md) の 1.2 節の責務の表も、この形にした。
 
 2 は、上の Context のとおり。3 は、まだ決まっていない操作を先に許すことになる。
 

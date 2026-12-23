@@ -64,7 +64,7 @@
 | 同じパスの別のフォルダーの扱い | 資料に書かれていない | **未検証** |
 | 起動の共通の関数、CSP の中身、秘密の置き場所 | 確かめていない | **未検証** |
 
-本家との違い（README の 1.4 節に足す候補）：
+本家との違い（[README.md](README.md) の 1.4 節にも載せた）：
 
 - 子のフォルダーだけを制限にできる。同じパスでも、別のフォルダーならたずね直す（ADR-0074）。
 - 信頼の前に、設定で端末を許す道を持たない。
@@ -242,8 +242,13 @@ sequenceDiagram
 
 | 鍵・資格 | 置き場所 | 使う者 | 漏れた時 | 正本 |
 | --- | --- | --- | --- | --- |
-| TUF の root | オフライン。複数の人 | 鍵の儀式 | root の入れ替え | extension-registry |
-| TUF の targets・snapshot・timestamp | KMS（別の AWS アカウント） | `metadata-signer` | 役割の鍵の入れ替え | extension-registry、infrastructure |
+| `app-repo`・`ext-repo` の `root`（別の組） | オフライン。5 人のうち 3 人 | 鍵の儀式 | root の入れ替え | extension-registry |
+| `app-repo` の `targets` | `signing-prod` の KMS | 2 人のパスキー。割合を 0 にする変更は承認ずみのもの | 鍵の入れ替え。段階を止める | app-update-and-delivery、infrastructure |
+| `ext-repo` の `targets` | 同上 | 2 人のパスキー | 鍵の入れ替え | extension-registry |
+| `ext-bin-*` | 同上 | `metadata-signer`。証拠の検査が全部通った時だけ自動 | 全体に `hold`、鍵の入れ替え、載せた行の照らし合わせ | 同上 |
+| `control` | 同上。大阪に別の鍵 | `metadata-signer`。人のパスキーの応答を確かめた時だけ | 漏れた側の鍵だけを外す | 同上 |
+| `snapshot`・`timestamp`（2 つの目録） | 同上。大阪に別の鍵 | `metadata-signer`。自動 | 同上 | 同上 |
+| `registry-scan` の結果の鍵 | `scan` のアカウント | `registry-scan` | 鍵を外し、その間の結果を全部やり直す | 同上 |
 | アプリの OS の署名（macOS・Windows） | 署名の境界 | リリースの手順（2 人の承認） | 失効、出し直し | app-update-and-delivery |
 | 公開者のパスキー、OIDC の短い資格 | 公開者の側 | 公開の要求 | 公開者を止める | extension-registry |
 | AI の提供者の鍵 | 利用者の OS の保管 | `agent-host` | 利用者が提供者の側で取り消す | この文書 |
@@ -314,7 +319,7 @@ sequenceDiagram
 | --- | --- | --- |
 | 信頼の記録 | 5,000 件。超えたら、1 年使っていない物から消す | 本システムの値 |
 | 同時の子のプロセスのまとまり（端末を除く） | ワークスペースごとに 64 | 言語サーバー 4、Git、AI のコマンドの和に余裕 |
-| 1 回の起動の引数 | 合計 32 KB（Windows）、256 KB（macOS） | OS の上限より内側に置く。Windows の上限の値は**未検証** |
+| 1 回の起動の引数 | 合計 3 万文字（Windows。引用の後の 1 行の長さで数える）、256 KB（macOS） | OS の上限より内側に置く。Windows は終わりの文字を含めて 32,767 文字（[CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)、2026-12-23） |
 | `RichText` | 256 KB、入れ子 16 段、節 1 万 | ADR-0077 |
 | 秘密 | 値 16 KB、拡張ごと 50 個 | ADR-0076 |
 
@@ -364,6 +369,8 @@ sequenceDiagram
 - 脆弱性の報告の目安（4.8 節）を約束として公開するかは、Ops とセキュリティが最初の公開の前に決める。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
 **quality.md**
 

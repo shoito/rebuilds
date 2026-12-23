@@ -93,7 +93,7 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 - **本家の実装**：核に使わない。Microsoft の部品の分類は ADR-0001。
 - **言語**：画面は日本語と英語。
 - **機械**：性能の約束は、基準の機械（16 GB のメモリ、SSD）で行う。
-- **予算**：S1 のサービスの費用は月 約 2,500 USD の見込み（[architecture/README.md](architecture/README.md) の 2.1 節）。収入の形は未定（P9）。
+- **予算**：S1 のサービスの費用は月 約 2,500 USD の見込み（[architecture/README.md](architecture/README.md) の 2.1 節）。CI の費用は別で、非公開の倉庫なら月 約 3,300 USD（P14）。収入の形は未定（P9）。
 
 ## Non-goals
 
@@ -112,12 +112,12 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 
 | # | 問い | 関係する設計 | 承認を止める spec |
 | --- | --- | --- | --- |
-| L1 | 個人情報保護法：計測の識別子・IP アドレス・異常終了の記録が、個人情報か個人関連情報に当たるか。同意の画面と利用目的の書き方。公開者の本人の確認の情報。国外の委託先があるときの第 28 条 | ADR-0013、ADR-0007 | 計測、異常終了の記録、公開者の登録 |
-| L2 | 電気通信事業法の外部送信の規律（第 27 条の 12）：デスクトップのアプリと、レジストリの Web が対象の役務に当たるか。知らせる項目と場所 | ADR-0013 | 計測、レジストリの Web |
+| L1 | 個人情報保護法：計測の識別子・IP アドレス・異常終了の記録が、個人情報か個人関連情報に当たるか。同意の画面と利用目的の書き方。公開者の本人の確認の情報。国外の委託先があるときの第 28 条。次の 3 つも確かめる。(1) 同意のない端末から受ける「持っている目録の番号」と段階の区分が、通知か公表の対象になるか（L2 と合わせて）。(2) 同意を止めた後、送った分を 90 日の期限で消すことで足りるか。(3) 90 日ごとに作り直す識別子と機械の等級の組が、個人関連情報に当たるか | ADR-0013、ADR-0007 | 計測、異常終了の記録、公開者の登録 |
+| L2 | 電気通信事業法の外部送信の規律（第 27 条の 12）：デスクトップのアプリと、レジストリの Web が対象の役務に当たるか。知らせる項目と場所。同意によらず送る項目（L1 の (1)）を含めるか | ADR-0013 | 計測、レジストリの Web |
 | L3 | 情報流通プラットフォーム対処法（旧プロバイダ責任制限法）：第三者の拡張と説明文について、レジストリの運営の責任、削除の申し出の受け方、発信者の情報の開示 | ADR-0007 | レジストリの公開、通報と取り下げ |
 | L4 | OSS の条件：同梱する CEF・Chromium・フォント・文法・crate の表示とソースの提供。本家の公開のソース（MIT）を、参考に読んでよい範囲。読んだ人とエージェントが書くことの扱い | ADR-0001、ADR-0010 | 同梱物の一覧、最初の配布 |
 | L5 | 名乗り：製品の名前、「〜の代わり」という説明、公開者が他社の名前を使った拡張の扱い | [リポジトリ共通の ADR-0006](../../../docs/decisions/0006-brand-neutral-identifiers.md)、ADR-0007 | 製品の名前、レジストリの名前の規則 |
-| L6 | 輸出管理（外為法）：TLS・署名の検証・鍵の保管を含むアプリを、国外へ配ることの該非の判定。ソースを公開するかで変わるか | ADR-0011 | 国外への配布 |
+| L6 | 輸出管理（外為法）：TLS・署名の検証・鍵の保管を含むアプリを、国外へ配ることの該非の判定。ソースを公開するかで変わるか。確かめる条文：貨物等省令の第 8 条第 9 号（暗号の装置と、店頭などで売る物の除外の条件）と第 21 条（プログラム）、貿易外省令の第 9 条第 2 項第 9 号（公知の技術。ソースコードが公開されているプログラムを含む）。経済産業省の Q&A は 2026 年 4 月に作り直され、頁を読めていない | ADR-0011 | 国外への配布 |
 | L7 | AI の提供者への送信：利用者が契約する形で、本システムの説明の責任。会社の秘密、個人情報、第三者のコードを含む本文を国外へ送ることの注意の示し方。出力の著作権の説明 | ADR-0012 | AI エージェントの最初の公開 |
 | L8 | 悪意の拡張：審査のための検体の保管が、刑法の不正指令電磁的記録に関する罪（第 168 条の 2・3）の「正当な理由」に当たるための条件。利用者の機械の拡張を遠くから止めることの、規約での根拠 | ADR-0007 | 検体の保管、止める一覧 |
 
@@ -135,6 +135,14 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 | P8 | レジストリを通さない拡張の導入を許すか | 開発者の設定でだけ許し、印を出し続ける | [ADR-0007](decisions/0007-extension-registry-supply-chain.md) |
 | P9 | 誰から、何の代金を取るか（無料、組織の管理の機能、拡張の販売） | 決めていない。S1 は無料で、拡張の販売は扱わない | [architecture/README.md](architecture/README.md) の 2.1 節 |
 | P10 | 支える OS の古さ | macOS は最新から 3 つ、Windows は 11 だけ。CEF が支える範囲を超えない | [architecture/README.md](architecture/README.md) の 3 節 |
+| P11 | 拡張の頁に、利用者の評価と感想を載せるか | S1 では載せない。導入の数と通報だけにする。偽の評価への対応と、第三者の投稿の責任（L3）が増えるため | [extension-registry.md](architecture/extension-registry.md) の 10 節 |
+| P12 | S1 で支える CPU | macOS は arm64、Windows は x64 だけ。最新から 3 つの macOS のうち 2 つは Intel の Mac でも動くので、Intel の Mac を外すことを明記する | [app-update-and-delivery.md](architecture/app-update-and-delivery.md) の 10 節 |
+| P13 | AI エージェントの外の道具の接続（MCP）を S1 に入れるか | 入れない。S2 で、道具ごとの許しと送り先の表示を設計してから入れる | [ai-agent-editing.md](architecture/ai-agent-editing.md) の 10 節 |
+| P14 | アプリの開発の倉庫を公開にするか | 決めていない。S1 は非公開で始め、CI の月 約 3,300 USD を見込む。公開にすれば標準の CI の機械は無料になるが、L4・L6 の答えと、脆弱性の扱いが変わる | [infrastructure.md](architecture/infrastructure.md) の 4.7 節 |
+
+### テックリード・QA・Ops の判断待ち
+
+[docs/open-decisions.md](../../../docs/open-decisions.md) の 4 節（DOC-054〜057）に載せた。tree-sitter を第三者の部品と認めるか、最初の写しの前の隙を「失わない」の例外と認めるか、異常終了の止める条件の形、ビルド B と署名の Mac の置き場所の 4 つである。
 
 ### 選定・計測で決めるもの（法務以外）
 
@@ -158,6 +166,7 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 - [Text Buffer Reimplementation](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation)（2018-03-23）：行の配列から piece tree への置き換え、C++ を見送った理由。
 - [Migrating VS Code to Process Sandboxing](https://code.visualstudio.com/blogs/2022/11/28/vscode-sandbox)（2022-11-28）：main、renderer、shared、extension host、utility の各プロセス。その後の変更は未検証。
 - [Extension Host](https://code.visualstudio.com/api/advanced-topics/extension-host)、[Activation Events](https://code.visualstudio.com/api/references/activation-events)、[Using Proposed API](https://code.visualstudio.com/api/advanced-topics/using-proposed-api)：拡張の置き場所、有効化、API の互換の姿勢。
+- [Security and Trust in Visual Studio Marketplace](https://developer.microsoft.com/blog/security-and-trust-in-visual-studio-marketplace/)（2025-06-11）：署名、検査、取り下げの数。[Extension Marketplace](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace)：自動の更新の待ち 12 時間。
 - [Extension runtime security](https://code.visualstudio.com/docs/configure/extensions/extension-runtime-security)、[Publishing Extensions](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)：拡張の権限、検査、署名、止める一覧、公開者の確認。
 - [Workspace Trust](https://code.visualstudio.com/docs/editing/workspaces/workspace-trust)：制限モードで止まるもの。
 - [Basic editing](https://code.visualstudio.com/docs/editing/codebasics)：Hot Exit、自動の保存、検索（ripgrep）。
@@ -167,11 +176,13 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 
 技術：
 
-- [LSP](https://microsoft.github.io/language-server-protocol/)（最新は 3.18）と [3.17 の仕様](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)（前半だけを読んだ）。
-- [CEF](https://github.com/chromiumembedded/cef)、[WebView2 の配布](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)、[Electron の OpenJS への参加](https://www.electronjs.org/blog/electron-joins-openjsf)、[EditContext（MDN）](https://developer.mozilla.org/en-US/docs/Web/API/EditContext_API)。
+- [LSP](https://microsoft.github.io/language-server-protocol/)（最新は 3.18）と [3.17 の仕様](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/)。使う節（始め方、位置、同期、診断、補完、書き換え、監視）は読んだ。3.18 で足された項目を使うかは E11 で決める。
+- [CEF](https://github.com/chromiumembedded/cef)、[CEF の枝の表](https://chromiumembedded.github.io/cef/branches_and_building)と[配布の一覧](https://cef-builds.spotifycdn.com/index.html)（支えの期間、大きさ）、[Chrome の 2 週ごとのリリース](https://developer.chrome.com/blog/chrome-two-week-start)、[WebView2 の配布](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)、[Electron の OpenJS への参加](https://www.electronjs.org/blog/electron-joins-openjsf)、[EditContext（MDN）](https://developer.mozilla.org/en-US/docs/Web/API/EditContext_API)。
 - [Wasmtime の割り込み](https://docs.wasmtime.dev/examples-interrupting-wasm.html)、[Zed の拡張](https://zed.dev/docs/extensions/developing-extensions)、[TUF の仕様 1.0.37](https://theupdateframework.github.io/specification/latest/)、[git-config](https://git-scm.com/docs/git-config)。
 - Apple の [fsync(2)](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/fsync.2.html)（保管庫の古い資料）、Microsoft の [ReplaceFileW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew) と [ConPTY](https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session)。
-- [CloudFront の料金](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)：日本への送り出しは、最初の 1 TB が無料、次の 9 TB が 1 GB 0.114 USD。
+- [CloudFront の料金](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)：日本への送り出しは、最初の 1 TB が無料、次の 9 TB が 1 GB 0.114 USD。10 TB を超える分は AWS の価格の API で見た（50 TB まで 0.089 USD）。[GitHub Actions の単価](https://docs.github.com/en/billing/reference/actions-runner-pricing)。
+- [tree-sitter の倉庫](https://github.com/tree-sitter/tree-sitter)：著作権の表示、作者、組織の人（[ADR-0029](decisions/0029-tree-sitter-provenance-and-engine-boundary.md)）。
+- AWS の [EC2 のリージョンごとの型](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-regions.html)、Apple の [macOS Tahoe の使用許諾](https://www.apple.com/legal/sla/docs/macOSTahoe.pdf)、Microsoft の [CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) と [CREDENTIALW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw)：機械の選び方と上限の根拠。
 
 法令（条文は e-Gov の法令 API で読んだ）：
 
@@ -179,4 +190,5 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準の機�
 - [電気通信事業法](https://laws.e-gov.go.jp/law/359AC0000000086) 第 27 条の 12、総務省の [外部送信規律 FAQ](https://www.soumu.go.jp/main_sosiki/joho_tsusin/d_syohi/gaibusoushin_kiritsu_00002.html)。
 - [特定電気通信による情報の流通によって発生する権利侵害等への対処に関する法律](https://laws.e-gov.go.jp/law/413AC0000000137) 第 3 条、総務省の [令和 7 年版の白書](https://www.soumu.go.jp/johotsusintokei/whitepaper/ja/r07/html/nd123210.html)（2025-04-01 に施行）。
 - [刑法](https://laws.e-gov.go.jp/law/140AC0000000045) 第 168 条の 2・第 168 条の 3。
+- 輸出管理の [貨物等省令](https://laws.e-gov.go.jp/law/403M50000400049) 第 8 条・第 21 条、[貿易外省令](https://laws.e-gov.go.jp/law/410M50000400008) 第 9 条。
 - 経済産業省の [安全保障貿易管理の Q&A（コンピュータ、通信関連）](https://www.meti.go.jp/policy/anpo/qanda08.html)：暗号の扱い。検索の結果の要約だけを見て、頁の本文は読めなかった（**未検証**）。

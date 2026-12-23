@@ -15,8 +15,11 @@ date: 2026-12-23
 | --- | --- | --- |
 | 著作権の表示と条件 | Max Brunsfeld、2018 年。MIT | [LICENSE](https://raw.githubusercontent.com/tree-sitter/tree-sitter/master/LICENSE) |
 | 始まり | GitHub が、自社のエディタ Atom のために作り始めた | [Wikipedia](https://en.wikipedia.org/wiki/Tree-sitter_(parser_generator))（二次の資料） |
-| 本家での使用 | 本家のリリースノートに、tree-sitter による色の修正が 1 件ある。範囲は分からない | [1.101](https://code.visualstudio.com/updates/v1_101) |
-| 今の管理者と Microsoft の関わり | 確かめていない | **未検証** |
+| 倉庫の始まり | 2013 年 11 月に作られ、初期のコミットは Max Brunsfeld が個人の住所で行っている | [倉庫](https://github.com/tree-sitter/tree-sitter) |
+| 今の持ち主 | GitHub の組織 `tree-sitter`。Microsoft や GitHub の組織の下にはない。製品の作者の欄は Max Brunsfeld と Amaan Qureshi | [組織](https://github.com/tree-sitter)、[Cargo.toml](https://github.com/tree-sitter/tree-sitter/blob/master/Cargo.toml) |
+| 今の保守の人 | 公開の組織の人は 6 人。主な貢献者を含め、公開の自己紹介に Microsoft の所属はない。GitHub の所属を書く人が、組織に 1 人と、貢献の少ない側に 1 人いる | [組織の人](https://github.com/orgs/tree-sitter/people)、[貢献者](https://github.com/tree-sitter/tree-sitter/graphs/contributors) |
+| Microsoft の関わり | 所有・保守を示す資料は見つからない。「ない」ことの証明ではない。Microsoft は、WASM に組み立てた `@vscode/tree-sitter-wasm` を別に配る | 同上 |
+| 本家での使用 | 1.97（2025 年 1 月）で、TypeScript だけの試しの設定として入れた。1.101 に色の修正がある。今の既定と範囲は**未検証** | [1.97](https://code.visualstudio.com/updates/v1_97)、[1.101](https://code.visualstudio.com/updates/v1_101) |
 
 ## Options
 
@@ -28,8 +31,9 @@ date: 2026-12-23
 
 1 を提案する。確定は人のレビューで行う。
 
-- [リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md) が禁じるのは、本家か運営の組織が作った「製品の本体・エンジン・ランタイム」を核に使うことである。tree-sitter は、本家と別の製品のために始まり、個人の著作権の表示を持ち、多くのエディタが使う。ただし、始まりが GitHub であるため、**境界の例である**。黙って通さず、ここに書いて承認を求める。
+- [リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md) が禁じるのは、本家か運営の組織が作った「製品の本体・エンジン・ランタイム」を核に使うことである。tree-sitter は、本家と別の製品のために始まり、個人の著作権の表示を持ち、多くのエディタが使う。ただし、始まりに GitHub が関わったとされ、本家も試しに使っているため、**境界の例である**。黙って通さず、ここに書いて承認を求める。
 - この題材が自分で設計するのは、打鍵から切り離した解析の進め方、写し、期限、層の重ね方、色の番号である。解析の表の計算だけを部品に任せる。
+- Microsoft の配る `@vscode/tree-sitter-wasm` は使わず、上流のソースから自分で組み立てる。
 - `syntax-host` の中に `SyntaxEngine` の境界を置く。入力はスナップショットと変更、出力は変わった範囲と名前の付いた範囲だけ。tree-sitter の型を、`syntax-host` の外と、拡張の API に出さない。
 - 退けられたら 2 に替える。その場合、最初の 15 の言語を 5 つに減らす。
 
@@ -42,5 +46,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 人（Dev のテックリード）が、上の表の未検証の行を一次の資料で確かめてから `accepted` にする。
+- 人（Dev のテックリード）が、上の表を見て、第三者の部品と言えるかを判断する。それまで `proposed` のままにし、E8 の spec を承認しない。
 - 依存の検査：tree-sitter の crate を使えるのは `syntax-host` だけ。拡張の API の型に名前が出ない。

@@ -21,7 +21,7 @@ Git の資格は、Git の credential helper が持つ。エディタは保存�
 
 1 を採用する。
 
-- **置き場所**：macOS は Keychain。Windows は、利用者に結んだ DPAPI で暗号化したファイル。資格情報マネージャーは値の大きさに上限があり（数 KB。**未検証**）、拡張の秘密に足りないおそれがあるので使わない。
+- **置き場所**：macOS は Keychain。Windows は、利用者に結んだ DPAPI で暗号化したファイル。資格情報マネージャーは値の上限が 2,560 バイト（[CREDENTIALW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw)。2026-12-23 に確認）で、下の 16 KB に足りないので使わない。
 - **名前**：`provider/<提供者の設定の ID>`、`extension/<公開者>.<拡張>/<名前>`。拡張の部分は、`extension-host` が渡した ID から `secret-broker` が組み立て、拡張は自分の名前の外を指せない。
 - **渡し方**：使う時に渡し、受け手はメモリにだけ持つ。提供者の鍵は `agent-host` にだけ渡す。環境変数、コマンドの引数、ログ、復元の記録に入れない。型 `Secret<T>` は表示と直列化ができず、明示の関数でだけ中身を取り出す。
 - **画面**：入力の欄は、入れた後に値を見せない。「入れてある」「消す」だけを出す。

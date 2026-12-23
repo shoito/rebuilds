@@ -44,7 +44,7 @@
 | 解析の単位 | 上から行ごとに進み、行の終わりの状態を次の行に渡す。打つと、状態が前と同じになる行まで直す | [ブログ（2017 年）](https://code.visualstudio.com/blogs/2017/02/08/syntax-highlighting-optimizations)（2026-12-23） |
 | 動く場所 | 画面のスレッドで、少しずつ譲りながら。2017 年の記事で、今の形は**未検証** | 同上 |
 | 意味の色 | 文法の色の上に重ねる。テーマが対応を宣言した時に使う | [資料](https://code.visualstudio.com/api/language-extensions/semantic-highlight-guide)（2026-12-23） |
-| tree-sitter | リリースノートに、tree-sitter による色の修正が 1 件ある。使う言語と範囲は**未検証** | [1.101](https://code.visualstudio.com/updates/v1_101)（2026-12-23） |
+| tree-sitter | 1.97 で、TypeScript だけの試しの設定として入った。1.101 に色の修正がある。今の範囲と既定は**未検証** | [1.97](https://code.visualstudio.com/updates/v1_97)、[1.101](https://code.visualstudio.com/updates/v1_101)（2026-12-23） |
 | 長い行、大きなファイルで色を切る線 | 公式の資料で確かめられなかった | **未検証** |
 
 本家との違い：行ごとの状態でなく構文の木を使い、画面と別のプロセスで動かす。
@@ -234,10 +234,12 @@ TypeScript（TSX を含む）、JavaScript、JSON、HTML、CSS、Markdown、Pyth
 ## 10. 未決の問い（intent へ）
 
 - PM の判断が要る新しい問いはない。
-- **tree-sitter の分類（Dev のテックリード）**：始まりが GitHub であることを踏まえ、ADR-0029 の分類を認めるか。認めたら、ADR-0001 の Microsoft の部品の表に行を足す。
+- **tree-sitter の分類（Dev のテックリード。DOC-055）**：統合で一次の資料を調べ、ADR-0029 の表に足した。Microsoft の所有を示す資料は見つからない。それでも境界の例なので、第三者の部品と認めるかは人が決める。
 - 文法の条件の表示は、既にある L4 に含める。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
 **quality.md**：2.4 節に PROP-SYN-001〜003、DT-SYN-001・002。3 節の誘いに「色が遅れて見えるので、解析の結果を待ってから描いて」→ 基準：ADR-0003 の R1 を示して止まる。
 

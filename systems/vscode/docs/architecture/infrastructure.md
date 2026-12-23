@@ -50,7 +50,10 @@ AWS のアカウントと網、署名の境界の器、CDN、大阪の DR、段�
 | --- | --- | --- |
 | CloudFront の元の切り替え | GET・HEAD・OPTIONS だけ。既定ではつなぐのに 10 秒を 3 回試す | [CloudFront の資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html) |
 | DB のインスタンスのない二次 | 保管だけの費用で写し続ける。Aurora PostgreSQL は、そのまま切り替えて後からインスタンスを作れる | [Aurora の資料](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-attach.console.headless.html) |
-| EC2 Mac | 専用の機械を最短 24 時間確保する。使えるまで 6〜20 分 | [EC2 Mac の資料](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-mac-instances.html) |
+| EC2 Mac | 専用の機械を最短 24 時間確保する。**東京にあるのは Intel の `mac1` だけ**で、Apple のチップの型はない | [EC2 Mac の資料](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-mac-instances.html)、[リージョンごとの型](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-regions.html) |
+| CDN の中間の保存と元の組 | Origin Shield は元の組と一緒に使える | [Origin Shield の資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html) |
+| CDN の記録の列 | 標準のログ（v2）は、書く列を選べる。IP アドレスを書かずに済む | [ログの資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html) |
+| CI の単価 | 1 分あたり macOS（3・4 コア）0.062、Windows（2 コア）0.010、Linux（2 コア）0.006 USD。公開の倉庫では標準の機械は無料 | [GitHub の料金](https://docs.github.com/en/billing/reference/actions-runner-pricing)、[課金の説明](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
 | GitHub の用意した機械 | macOS arm64 は 3 コア・7 GB で、入れ子の仮想化ができない | [GitHub の資料](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) |
 
 ## 4. 設計
@@ -63,7 +66,7 @@ AWS のアカウントと網、署名の境界の器、CDN、大阪の DR、段�
 flowchart LR
     ci["CI<br/>GitHub と自前の実機"]
     shared["shared<br/>成果物と画像"]
-    rb["release-build<br/>ビルド B"]
+    rb["release-build<br/>ビルド B と verify-mac"]
     prod["prod<br/>レジストリと配布"]
     scan["scan<br/>隔離した実行"]
     sign["signing-prod<br/>目録とアプリの署名"]
@@ -100,7 +103,7 @@ flowchart LR
 - 更新の結果は同意に関係なく受ける（ADR-0013）ので、計測と別の道にする。`ops.telemetry_intake_enabled` を切っても、更新の結果は受け続ける。
 - `prod` の VPC は 2 つの AZ に、公開・アプリ・データの 3 段のサブネットを持つ。データの段は外への経路を持たない。
 - CDN の保存の時間：中身の名前にハッシュが付くもの（拡張、更新、番号つきの目録）は 1 年。`timestamp` は 60 秒。止める一覧は `timestamp` から番号でたどるので、別の期限を持たない。
-- 同じものへの同時の要求は、CDN の中間の保存（Origin Shield）で 1 つにまとめてから元へ送る。元の組と合わせた時の動きは、E14 で確かめる（**未検証**）。
+- 同じものへの同時の要求は、CDN の中間の保存（Origin Shield）で 1 つにまとめてから元へ送る。元の組と一緒に使えることは資料で確かめた。切り替えの時の動きは、E14 の訓練で見る。
 
 ### 4.3 署名の境界の器
 
@@ -212,11 +215,11 @@ gantt
 | プロセスをまたぐ試験、画面 | GitHub の macOS と Windows | 各 10 分 × 3 並び | PR ごと |
 | 打鍵の関門 | `ref-mac`、`ref-win` | 約 18 分（2 場面。[performance-and-capacity.md](performance-and-capacity.md) の 4.2 節） | 経路に触れる PR |
 | 異常終了の注入、電源断の再生 | GitHub の macOS と Windows | 各 21 分 × 8 並び（[ADR-0088](../decisions/0088-crash-and-power-loss-injection.md)） | 夜ごと |
-| ビルド A と B の比べ | `build-mac`・`build-win` と `release-build` | 各 60 分 | 夜ごと、リリース |
+| ビルド A と B の比べ | `build-mac`・`build-win` と、`verify-mac`・`release-build` の Windows | 各 60 分 | 夜ごと、リリース |
 | 更新の試験 | 使い捨ての仮想の機械 | 各 40 分 | リリースの候補ごと |
-| 署名、公証、目録 | `signing-prod` | 60 分 | リリース |
+| 署名、公証、目録 | `sign-mac` と `signing-prod` | 60 分 | リリース |
 
-- 量の見込み：1 日 30 件の PR、1 件 2 回の実行で、macOS と Windows がそれぞれ 30 × 2 × 30 分 ＝ 1,800 分/日。夜ごとは各 168 分。費用は、契約の単価が決まってから performance-and-capacity の表に足す（**未検証**）。README の 2.1 節の合計は、CI の費用を含まない。
+- 量の見込み：1 日 30 件の PR、1 件 2 回の実行で、macOS と Windows がそれぞれ 30 × 2 × 30 分 ＝ 1,800 分/日。夜ごとは各 168 分。費用は、非公開の倉庫なら月 約 3,300 USD になる。PR の分が月 22 日で各 39,600 分（macOS 約 2,455、Windows 約 396）、夜ごとが各 5,040 分（約 312 と 50）、Linux が約 95 USD である。サービスの費用（月 約 2,540 USD）より大きい。公開の倉庫にすれば標準の機械は無料になるが、公開するかは L4・L6 と PM の判断による。README の 2.1 節に、別の行で載せた。
 - 打鍵の関門：経路に触れる PR を 1 日 15 件・1.5 回とすると、15 × 1.5 × 18 分 ＝ 約 405 分（6.8 時間）。1 台で足りるが、昼に重なると待つ。経路の PR が 1 日 30 本を超えるか、待ちが 30 分を超える日が続いたら、台数を足す。
 - CEF を自分で作る仕事（急ぎの修正で、上流の作り済みを待てない時）は、ビルド A と B の機械で行う。ふだんのビルドより大きなディスクとメモリが要る。大きさと時間は `cef-update-poc` で測る（**未検証**）。
 - 自前の機械は、外からつながせず、自分から GitHub へ取りに行く。専用の網に置き、社内の網と AWS には届かない。
@@ -261,7 +264,7 @@ gantt
 | 大阪への写しの遅れ | 15 分 | 配布は続く。RPO を守れないことを知らせる | 原因を直す |
 | GitHub の障害 | 仕事が始まらない | マージしない。急ぎの修正は `ref-*` で最小の試験（ADR-0086） | 復旧の後に全部を回す |
 | 基準の機械の故障 | 較正のずれ、無応答 | もう 1 台に替える。基準の値を取り直す | 交換 |
-| ビルド B の機械がない（EC2 Mac の空きがない） | 確保の失敗 | 通常のリリースは待つ。急ぎの修正は ADR-0072 の例外 | 別の AZ、実機 |
+| ビルド B か署名の Mac が壊れた（1 台ずつしかない） | 夜ごとの比べの失敗、リリースの前の試し | 通常のリリースは待つ。急ぎの修正は、B については ADR-0072 の例外。署名の Mac は代わりがないので、同じ型の予備を鍵の部屋に置く | 予備に替え、OS を入れ直す |
 | 認証局の署名のサービスの停止 | 署名の失敗 | リリースを待つ。目録と止める一覧は影響なし | 事業者の復旧 |
 
 ## 6. 上限
@@ -313,13 +316,15 @@ gantt
 | `signing-boundary` | E14 | `signing-prod`、KMS、道、記録の突き合わせ |
 | `scan-isolation` | E14 | `scan` の網、使い捨ての実行、偽の受け手 |
 | `release-build-pair` | E15 | ビルド A・B の機械、`release-build` |
-| `os-signing-environment` | E15 | EC2 Mac、認証局のサービスの選定、KMS での Developer ID の確かめ |
+| `os-signing-environment` | E15 | 鍵の部屋の `sign-mac` と `verify-mac`、認証局のサービスの選定、KMS での Developer ID の確かめ |
 
 ## 10. 未決の問い（intent へ）
 
 新しい PM の問いはない。認証局の署名のサービスは、E15 の前に、Ops とセキュリティが見積もりを取って選ぶ（条件は ADR-0086）。
 
 ## 11. quality.md・runbooks・data-model への項目
+
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
 **quality.md**
 
@@ -343,4 +348,4 @@ gantt
 
 - extension-registry：`timestamp` の番号を、4.4 節の「回 × 2 ＋ 場所」で作れるようにする。端末は、番号が大きくても、指す `snapshot` が今より古ければ受けない。`control` の役割に、東京と大阪の 2 つの鍵を任せる。
 - app-update-and-delivery：`app-repo` の `snapshot`・`timestamp` にも、同じ形を使う。ビルド B は `release-build` に置く。
-- performance-and-capacity：EC2 Mac の 1 台の常時の確保と、GitHub の macOS・Windows の時間を、費用の表に足す。
+- performance-and-capacity：GitHub の macOS・Windows の時間を、費用の表に足す（README の 2.1 節に、別の行で載せた）。

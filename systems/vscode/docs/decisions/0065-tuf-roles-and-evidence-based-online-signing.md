@@ -9,7 +9,7 @@ date: 2026-12-23
 
 [ADR-0007](0007-extension-registry-supply-chain.md) は TUF の形の目録を、[ADR-0011](0011-app-update-and-rollback.md) は同じ形をアプリに使うと決めた。役割の分け方と、だれの承認で署名するかが残る。
 
-食い違う求めがある。検査に通った拡張は、人を待たずに `Published` になる（ADR-0007 の状態の図）。一方、[ADR-0010](0010-agent-boundaries.md) はアプリと目録の署名を 2 人の承認だけで動かし、[runbooks/README.md](../runbooks/README.md) の 3 節は timestamp の外の署名を人の承認とする。月 400 回、多い日は 20 回の公開を毎回 2 人で署名すれば、読まずに押す。
+初めの決定には、食い違う求めがあった。検査に通った拡張は、人を待たずに `Published` になる（ADR-0007 の状態の図）。一方、[ADR-0010](0010-agent-boundaries.md) と [runbooks/README.md](../runbooks/README.md) は、目録の署名を人の承認だけで動かすとしていた。月 400 回、多い日は 20 回の公開を毎回 2 人で署名すれば、読まずに押す。
 
 TUF の仕様は、手元が信じて入れるファイルの役割に、つながった鍵を使わないことを求める（[仕様](https://theupdateframework.github.io/specification/latest/)）。PyPI の PEP 458 は、速い公開のために、つながった鍵の役割に任せ、その代わりに残る危険を書いている（[PEP 458](https://peps.python.org/pep-0458/)。どちらも 2026-12-23 に確認）。
 
@@ -46,7 +46,7 @@ TUF の仕様は、手元が信じて入れるファイルの役割に、つな�
 
 - 良くなること：`registry-api` か `registry-scan` の片方が破られても、偽の拡張は載らない。人の承認は、重い判断にだけ残る。
 - 引き受けるコスト：`metadata-signer` 自体が破られれば、偽の拡張を載せられる。24 時間の待ちと、外の見張り（目録と DB の照らし合わせ）で見つけ、`targets` を作り直して鍵を替える。
-- ADR-0010 の 1 行目と runbooks の 3 節の「人の承認」は、アプリの目録と、`targets`・`root` に当てる、と読む。文の直しは統合で行う。
+- 人の承認が要る署名と、証拠で自動の署名の一覧は、ADR-0010 の「署名の種類」の表に置いた。runbooks の 3 節もその表を指す（2026-12-23）。
 
 ## Confirmation
 

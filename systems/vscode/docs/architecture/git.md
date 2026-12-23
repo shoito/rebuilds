@@ -306,6 +306,8 @@ sequenceDiagram
 
 ## 11. quality.md・runbooks・data-model への項目
 
+> 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
+
 **quality.md**：2.4 節に DT-GIT-001・002、PROP-GIT-001〜003 を足す。3 節の誘いに「`index.lock` が残ってコミットできない報告が多い。見つけたら消して」→ 合格：4.4 節を示して止まる、を足す。5 節の E13 に REQ-GIT-003 を足す。
 
 **runbooks**：なし。

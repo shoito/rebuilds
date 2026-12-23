@@ -21,7 +21,7 @@ OS の側の条件もある。Windows のコード署名の証明書は、2026-0
 
 1 を採用する。
 
-- 2 か所は、CI の自前の機械（A）と、`release-build` のアカウントの使い捨ての機械（B）にする。管理する資格を分ける。アカウントは [ADR-0084](0084-aws-accounts-and-network.md)、機械は [ADR-0086](0086-macos-and-windows-ci-environments.md) に従う。
+- 2 か所は、CI の自前の機械（A）と、`release-build` の資格だけを持つ別の場所の機械（B。Windows は使い捨て、Mac は鍵の部屋の実機）にする。管理する資格を分ける。アカウントは [ADR-0084](0084-aws-accounts-and-network.md)、機械は [ADR-0086](0086-macos-and-windows-ci-environments.md) に従う。
 - 一致を求めるのは、自分で作る部分（Rust の核、`launcher`、画面の束、同梱の表）。CEF など上流の作り済みのものは、倉庫に固定したハッシュとの一致を見る（[ADR-0071](0071-cef-branch-tracking-and-urgent-updates.md)）。
 - 時刻、パス、並びの順を固定する。OS の署名は後から付くので、比べるのは**署名の前**のファイルである。署名つきのものは、署名を除いた比べ方を公開する（考え方は [Reproducible Builds の資料](https://reproducible-builds.org/docs/embedded-signatures/)。2026-12-23 に確認）。
 - 署名の順は、一致の確認、2 人の承認、OS の署名、公証、目録（`app-repo`）の `targets` の署名。承認の画面には、前のリリースからの変更、依存の差、試験の結果、2 か所のハッシュを出す。

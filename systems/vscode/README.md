@@ -19,4 +19,5 @@
 | 文書 | 内容 |
 | --- | --- |
 | [docs/](docs/README.md) | 設計ドキュメントの入口 |
-| [docs/architecture/](docs/architecture/README.md) | 全体像と、領域の文書の計画（7 節） |
+| [docs/architecture/](docs/architecture/README.md) | 全体像と、領域の文書の一覧（7 節）。領域の文書は 18 本 |
+| [docs/architecture/design-log.md](docs/architecture/design-log.md) | 決めた経緯と、残っている判断 |
