@@ -45,10 +45,10 @@ date: 2026-12-23
 - 端末は、根を 2 つ持って出荷される。片方が使えなくなっても、もう片方で新しい中間の鍵を配れる。
 - **バリアントの目録**は、アプリの ID、ビルドの番号、バリアントの条件、全チャンクのハッシュの根、開発者の証明書の ID、求める権限、**配る先**（このストアと、ほかのストアの ID）、審査の決定の ID を持つ。欄の全部は [ADR-0037](0037-manifest-chunks-and-pack-files.md) にある。
 - 署名は 2 方式（楕円曲線と ML-DSA）を組にする。領収と開発者の鍵だけは楕円曲線の 1 方式にする（[ADR-0031](0031-hybrid-signature-envelope.md)）。受け入れる中間の鍵と方式は、根が署名する信頼のバンドルで配る（[ADR-0032](0032-expiry-revocation-and-trust-bundle.md)）。
-- `signing-service` は、審査の承認（[ADR-0004](0004-review-pipeline-and-human-decisions.md)）と、`package-processor` の出力のハッシュの一致を、自分で確かめてから署名する。呼んだ側の言い分だけでも、DB の行だけでも署名しない。人の決定は、`signing-prod` が持つ名簿の鍵の署名で確かめる（[ADR-0033](0033-signing-evidence-and-daily-ledger.md) の DT-KEY-3）。
+- `signing-service` は、審査の承認（[ADR-0004](0004-review-pipeline-and-human-decisions.md)）と、`package-processor` の出力のハッシュの一致を、自分で確かめてから署名する。呼んだ側の言い分だけでも、DB の行だけでも署名しない。人の決定は、`signing-prod` が持つ名簿の鍵の署名で確かめる（[ADR-0033](0033-signing-evidence-and-daily-ledger.md) の DT-KEY-003）。
 - 端末の検証は `crates/store-verify` の 1 つで行う。更新では、アプリの ID が同じで、ビルドの番号が今より大きいことも確かめる。
 
-### 鍵の事故（DT-KEY-1）
+### 鍵の事故（DT-KEY-001）
 
 | 事故 | 効くもの | すること |
 | --- | --- | --- |
@@ -83,6 +83,6 @@ date: 2026-12-23
 ## Confirmation
 
 - 拒否の側のテスト：偽の署名、用途の違う鍵、期限切れ、失効、別のアプリの目録、小さいビルドの番号、1 バイトの書き換えを、すべて落とす。
-- 性質：審査の承認の記録がないビルドに、署名ができない（PROP-KEY-1）。
-- DT-KEY-1 の全行を、半年ごとに検証の環境で訓練する。
+- 性質：審査の承認の記録がないビルドに、署名ができない（PROP-KEY-001）。
+- DT-KEY-001 の全行を、半年ごとに検証の環境で訓練する。
 - PoC：`store-verify-device-poc`（E6 の前）。低い性能の端末で、200 MB のアプリの検証が 2 秒以内に終わるかを測る。

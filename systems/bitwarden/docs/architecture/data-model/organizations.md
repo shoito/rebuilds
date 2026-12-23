@@ -83,7 +83,7 @@ erDiagram
 | 列 | 型 | 区分 | 意味と制約 |
 | --- | --- | --- | --- |
 | `org_id`、`account_id` | `uuid` | 読める | 主キー |
-| `status` | `text` | 読める | DT-SHARE-3：`invited` は招待の表にあるので、ここは `accepted`・`blocked`・`active`・`suspended`・`removed` |
+| `status` | `text` | 読める | DT-SHARE-003：`invited` は招待の表にあるので、ここは `accepted`・`blocked`・`active`・`suspended`・`removed` |
 | `role`、`is_recovery_admin` | `text`、`boolean` | 読める | `owner`・`admin`・`member`。`is_recovery_admin` は所有者か管理者だけ。CHECK |
 | `verified` | `boolean` | 読める | 名簿の写し |
 | `fingerprint` | `bytea`（32） | 読める | 名簿の写し |
@@ -93,7 +93,7 @@ erDiagram
 | `joined_at`、`removed_at` | `timestamptz` | 読める | |
 
 - 名簿を受けたトランザクションの中で書き直す。`status` を強める（`active` にする）には、受けた名簿が要る。弱める（止める）のは、名簿がなくてもできる。
-- 席を数えるのは `accepted` と `active`（DT-BILL-3）。
+- 席を数えるのは `accepted` と `active`（DT-BILL-003）。
 - 索引：`(account_id) WHERE status = 'active'`。S1 で 50,000 行。
 
 ## 5. `org_invitations`
@@ -108,7 +108,7 @@ erDiagram
 | 列 | 型 | 区分 | 意味と制約 |
 | --- | --- | --- | --- |
 | `org_id`、`document_hash` | | 読める | 主キー。ハッシュは名簿の中にもある |
-| `document` | `bytea` | **読める・作れない** | DT-POLICY-1 の行 1〜6。守りの正しさは、名簿の署名とハッシュで決まる |
+| `document` | `bytea` | **読める・作れない** | DT-POLICY-001 の行 1〜6。守りの正しさは、名簿の署名とハッシュで決まる |
 | `effective_at`、`created_at` | `timestamptz` | 読める | 強める変更は 7 日後 |
 
 - 行 7（同等のドメインの組）は、サイトの名前を示すので、ここに置かない。`settings` のコレクションの項目にする（[ADR-0063](../../decisions/0063-signed-policies-that-only-tighten.md)）。

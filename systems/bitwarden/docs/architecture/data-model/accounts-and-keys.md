@@ -85,7 +85,7 @@ erDiagram
 
 - 部分的な一意：`(account_id) WHERE method = 'password' AND sealed_id IS NULL`。
 - `sealed_id` が空の行の `ak_epoch` は、`accounts.ak_epoch` と同じでなければならない。遅延の制約のトリガーで見る。
-- 渡すのは、DT-LOGIN-1 の「渡す」になった要求にだけ。`sealed_id` のある行は、「前の保管庫を開く」口からだけ渡す。
+- 渡すのは、DT-LOGIN-001 の「渡す」になった要求にだけ。`sealed_id` のある行は、「前の保管庫を開く」口からだけ渡す。
 - **盗まれると**：封そのものからは推測できないが、包みは「当たったか」を確かめる材料になる。パスワードの包みは、種（[login-keyservice.md](login-keyservice.md)）がなければ推測の計算を始められない。パスキーと回復コードの包みは、もとが 256 ビットの値なので推測の対象にならない。
 
 ## 4. `identities`

@@ -84,7 +84,7 @@ erDiagram
 | `refund_case_id` | `uuid` | 不可 | 主キー |
 | `order_id` | `uuid` | 不可 | 外部キー |
 | `state` | `text` | 不可 | `open`・`info_wait`・`review`・`approved`・`declined`・`executing`・`completed`・`failed`・`reversed` |
-| `rule_row` | `integer` | 可 | 当たった DT-RFN-1 の行 |
+| `rule_row` | `integer` | 可 | 当たった DT-RFN-001 の行 |
 | `requested_by` | `text` | 不可 | `buyer`・`guardian`・`system`・`staff` |
 | `reason_code` | `text` | 不可 | 開発者へ渡すのはこのコードだけ |
 | `buyer_note_enc` | `bytea` | 可 | 利用者の文。開発者に渡さない |

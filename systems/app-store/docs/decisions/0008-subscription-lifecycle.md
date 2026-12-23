@@ -50,7 +50,7 @@ stateDiagram-v2
 | `expired`・`revoked` | 使えない | なし |
 
 - 猶予と 60 日の値は、本家に合わせる。数え始めは期間の終わりとする。期間の途中の請求の失敗では、`active` のままにする。
-- 停止の措置だけでは `revoked` にしない。止まった日数が 30 日を超えて返金したときに `revoked` にする。請求を止めることは、状態ではなく `billing_holds` の行で表す。遷移の全行は [subscriptions.md](../architecture/subscriptions.md) の DT-SUB-1 と [ADR-0056](0056-subscription-transition-table-and-billing-holds.md) が正である。
+- 停止の措置だけでは `revoked` にしない。止まった日数が 30 日を超えて返金したときに `revoked` にする。請求を止めることは、状態ではなく `billing_holds` の行で表す。遷移の全行は [subscriptions.md](../architecture/subscriptions.md) の DT-SUB-001 と [ADR-0056](0056-subscription-transition-table-and-billing-holds.md) が正である。
 - 行は `next_action_at` を持ち、1 分ごとの処理が取り出す（[メルカリの ADR-0002](../../../mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md) の期限の扱いと同じ）。プロセスの中のタイマーを使わない。
 - 更新は `(subscription_id, period_index)` を冪等の鍵にする。同じ期間の請求は 1 回だけ。成功すると次の期間の行を作る。
 - 時刻は UTC で持つ。計算は、契約に写した地域の暦（日本は `Asia/Tokyo`）で行う（[ADR-0057](0057-billing-anchor-and-contract-time-zone.md)）。期間の計算は、契約の最初の日（起点）から毎回数え直す。起点が 31 日なら、2 月は末日、3 月は 31 日に戻る。
@@ -86,6 +86,6 @@ stateDiagram-v2
 
 ## Confirmation
 
-- 性質：任意の時刻の列・処理の重複・提供者の結果で、同じ期間の請求は 1 回まで（PROP-SUB-1）。有効な契約はまとまりごとに 1 つまで（PROP-SUB-2）。
+- 性質：任意の時刻の列・処理の重複・提供者の結果で、同じ期間の請求は 1 回まで（PROP-SUB-001）。有効な契約はまとまりごとに 1 つまで（PROP-SUB-002）。
 - 参照の実装（`subscription-ref`）：素直な日ごとの計算と、5 年分の動きが一致する。うるう年と、起点の 29・30・31 日を必ず含む。
 - PoC：`renewal-peak-poc`（E12 の前）。月初の 50 万件を、提供者の上限の中で 6 時間以内に終えられるか。

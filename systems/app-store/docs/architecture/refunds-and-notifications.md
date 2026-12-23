@@ -76,8 +76,8 @@ stateDiagram-v2
 
 | 今 | きっかけ | 次 | 一緒に書くもの |
 | --- | --- | --- | --- |
-| `open` | DT-RFN-1 の結果 | `approved`・`info_wait`・`review` | 当たった行の番号 |
-| `info_wait` | 答え、または 12 時間 | もう一度 DT-RFN-1 を当てる（聞くのは 1 回） | 答えの写し |
+| `open` | DT-RFN-001 の結果 | `approved`・`info_wait`・`review` | 当たった行の番号 |
+| `info_wait` | 答え、または 12 時間 | もう一度 DT-RFN-001 を当てる（聞くのは 1 回） | 答えの写し |
 | `review` | 人の決定 | `approved`・`declined` | 決めた人、理由のコード |
 | `declined` | 30 日以内の見直しの求め | `review` | 前と別の担当 |
 | `approved` | 実行の処理 | `executing` | 返金の行（呼ぶ前に書く） |
@@ -90,14 +90,14 @@ stateDiagram-v2
 
 ### 4.2 認める線
 
-DT-RFN-1。上から順に当て、最初の行で決める。額と回数は設定の値で、P9 の決定を初期値にする。
+DT-RFN-001。上から順に当て、最初の行で決める。額と回数は設定の値で、P9 の決定を初期値にする。
 
 | # | 場面 | 額 | 決める者 |
 | --- | --- | --- | --- |
 | 1 | 二重の請求、閉じた注文の遅れた成功 | 全額 | 自動 |
 | 2 | 変更の按分、始まっていない期間、使えなかった日数の返し（[subscriptions.md](subscriptions.md)） | 計算した額 | 自動 |
 | 3 | A5・A6 で使えなくなった買い切り | `legal.stop_compensation` の表の額。**値がなければ人**（L14） | 自動（値があるとき） |
-| 4 | チャージバックが開いている | — | 返金しない。DT-RFN-2 で扱う |
+| 4 | チャージバックが開いている | — | 返金しない。DT-RFN-002 で扱う |
 | 5 | すでに全額を返した | — | 「返金済み」と示して閉じる。断りに数えない |
 | 6 | 未成年の承認や取り消しに関わる申し出 | — | [family-and-minors.md](family-and-minors.md) の案件へ |
 | 7 | 消費する物か、理由が「届かない・動かない」で、開発者にまだ聞いていない | — | `info_wait` |
@@ -113,7 +113,7 @@ DT-RFN-1。上から順に当て、最初の行で決める。額と回数は設
 
 ### 4.3 チャージバック
 
-DT-RFN-2。状態の細部、期限、順序の入れ替わりは [Stripe の disputes.md](../../../stripe/docs/architecture/disputes.md) の 3・4 節の形を引き継ぐ。
+DT-RFN-002。状態の細部、期限、順序の入れ替わりは [Stripe の disputes.md](../../../stripe/docs/architecture/disputes.md) の 3・4 節の形を引き継ぐ。
 
 | # | 知らせ | 条件 | 権利 | 請求と案件 | お金 |
 | --- | --- | --- | --- | --- | --- |
@@ -132,19 +132,19 @@ DT-RFN-2。状態の細部、期限、順序の入れ替わりは [Stripe の di
 
 ### 4.4 開発者への通知
 
-種類（DT-NTF-1）。「共有」の列は、共有の権利を持つ家族の番号の分も送るかを示す。
+種類（DT-NTF-001）。「共有」の列は、共有の権利を持つ家族の番号の分も送るかを示す。
 
 | 種類 | 送るとき | 共有 |
 | --- | --- | --- |
 | `purchase.completed` | 買い切り・消費する物の `paid` | 送る（共有を始めた時） |
 | `subscription.started`・`.renewed` | 申し込み、更新の成功 | 送る |
-| `subscription.renewal_failed`・`.grace_started`・`.grace_ended` | DT-SUB-1 の 4・11・15 | 送らない（猶予の終わりだけ送る） |
+| `subscription.renewal_failed`・`.grace_started`・`.grace_ended` | DT-SUB-001 の 4・11・15 | 送らない（猶予の終わりだけ送る） |
 | `subscription.plan_changed`・`.auto_renew_changed` | 変更、予約、解約とその取り消し | 送らない |
 | `subscription.price_consent_changed` | 知らせた・同意した | 送らない |
 | `subscription.extended`・`.expired` | 停止の日数や開発者の延長、終わり | 送る |
-| `refund.info_requested` | DT-RFN-1 の 7 | 送らない |
+| `refund.info_requested` | DT-RFN-001 の 7 | 送らない |
 | `refund.completed`・`.declined`・`.reversed` | 案件の状態 | 完了と取り消しだけ、下の 2 行の形で送る |
-| `chargeback.opened`・`.closed` | DT-RFN-2 | 送らない |
+| `chargeback.opened`・`.closed` | DT-RFN-002 | 送らない |
 | `share.revoked`・`.restored` | 家族を抜けた、共有をやめた、元の権利が返金された | 送る（共有された側の番号だけ） |
 | `guardian_consent.withdrawn` | 保護者がそのアプリの許可を取り消した | 子どもの番号だけ |
 | `test` | 開発者が画面で押した | — |
@@ -198,7 +198,7 @@ sequenceDiagram
 
 - 戻す仕訳は元の逆：利用者へ 1,100、消費税 −100、手数料 −200、開発者の取り分 −800。
 - 消費する物なので、権利の行はない。開発者が自分のサーバーで残高を直す。
-- 開発者が 12 時間答えなければ、22:00 に同じ 8 行目で認める。1 日 15:01 の後にチャージバックが届いたら、DT-RFN-2 の 1 で、返金の記録を証拠に出す。
+- 開発者が 12 時間答えなければ、22:00 に同じ 8 行目で認める。1 日 15:01 の後にチャージバックが届いたら、DT-RFN-002 の 1 で、返金の記録を証拠に出す。
 
 ## 5. 障害のときの振る舞い
 
@@ -225,7 +225,7 @@ sequenceDiagram
 
 ## 7. セキュリティ
 
-- 返金の画面の CS は、利用者の全部の買い物ではなく、その注文と、数えた回数だけを見る。広げるには理由と JIT の権限がいる（DT-PRV-1）。
+- 返金の画面の CS は、利用者の全部の買い物ではなく、その注文と、数えた回数だけを見る。広げるには理由と JIT の権限がいる（DT-PRV-001）。
 - 人が認めた返金は、1 日の額の上限を担当者ごとに持つ。超えたら責任者が承認する。
 - 利用者の書いた理由と、開発者の答えは、データとして扱う。エージェントの要約に、認める・断るの勧めを出させない（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 - 不正の印は、同じ支払いの方法・端末での返金の数から付ける。印だけで断らない。
@@ -235,11 +235,11 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-RFN-1・2 | 決定表 | 認める線、チャージバックの全行。2,000 円と 90 日と 3 回の境目を含む |
-| DT-NTF-1 | 決定表 | 種類 × 共有の有無 × 送る項目 |
-| PROP-RFN-1 | 性質 | 返した額の和 ≦ 払った額 |
-| PROP-RFN-2 | 性質 | 返金の `revoked` の前に、受け付けられた返金か負けがある |
-| PROP-NTF-1 | 性質 | 履歴で取り直した受け手は、ストアの状態と一致する |
+| DT-RFN-001・002 | 決定表 | 認める線、チャージバックの全行。2,000 円と 90 日と 3 回の境目を含む |
+| DT-NTF-001 | 決定表 | 種類 × 共有の有無 × 送る項目 |
+| PROP-RFN-001 | 性質 | 返した額の和 ≦ 払った額 |
+| PROP-RFN-002 | 性質 | 返金の `revoked` の前に、受け付けられた返金か負けがある |
+| PROP-NTF-001 | 性質 | 履歴で取り直した受け手は、ストアの状態と一致する |
 | — | 見える範囲 | 通知・履歴・照会の全項目に、名前・連絡先・家族の ID がない |
 | — | 障害の注入 | 返金の応答の前後の停止、返金とチャージバックの同時、7 日の受け口の停止 |
 
@@ -250,8 +250,8 @@ sequenceDiagram
 | E13 | `refund-rules-and-queue` | 4.1・4.2 節、CS の画面 |
 | E13 | `refund-execution-and-inquiry` | 実行、照会、返せないとき |
 | E13 | `developer-usage-report` | `info_wait` と回答の API |
-| E13 | `chargebacks` | DT-RFN-2 |
-| E13 | `server-notifications` | DT-NTF-1、番号、送信 |
+| E13 | `chargebacks` | DT-RFN-002 |
+| E13 | `server-notifications` | DT-NTF-001、番号、送信 |
 | E13 | `notification-history-api` | 履歴と照会 |
 
 ## 10. 未解決の問い

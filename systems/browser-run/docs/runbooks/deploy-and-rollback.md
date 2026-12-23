@@ -4,7 +4,7 @@
 - 対応するアラート: カナリアの悪化、異常終了の率の増加、始まりの時間の悪化
 - 最終確認日: 2026-12-23
 
-出し方の表と凍結は [README.md](README.md) の 3 節。段の合否と、自動で戻るかは [observability-and-release.md](../architecture/observability-and-release.md) の DT-REL-1、ホストのイメージを戻してよいかは [browser-supply-and-patching.md](../architecture/browser-supply-and-patching.md) の DT-PATCH-2 が正本である。
+出し方の表と凍結は [README.md](README.md) の 3 節。段の合否と、自動で戻るかは [observability-and-release.md](../architecture/observability-and-release.md) の DT-REL-001、ホストのイメージを戻してよいかは [browser-supply-and-patching.md](../architecture/browser-supply-and-patching.md) の DT-PATCH-002 が正本である。
 
 ## 症状
 
@@ -39,7 +39,7 @@
 **CDP の表・送り先の規則**
 
 1. 狭める変更は、すぐに出せる。
-2. 広げる変更で直すときは、DT-REL-2 の承認を通す。24 時間以内に、直前に承認されていた規則へ戻すときだけ、自動で戻る。急ぎを理由に省かない。
+2. 広げる変更で直すときは、DT-REL-002 の承認を通す。24 時間以内に、直前に承認されていた規則へ戻すときだけ、自動で戻る。急ぎを理由に省かない。
 
 ## エスカレーション
 

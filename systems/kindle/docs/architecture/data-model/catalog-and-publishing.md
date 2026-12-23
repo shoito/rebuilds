@@ -200,7 +200,7 @@ erDiagram
 
 - `(edition_id, release_no)` で一意。
 - 版ごとに `in_review` は 1 つ、`live` は 1 つ（部分の一意の索引）。
-- `draft` を出た後の、`state` と `version` のほかの列の更新をトリガーで拒む（PROP-PUB-1）。
+- `draft` を出た後の、`state` と `version` のほかの列の更新をトリガーで拒む（PROP-PUB-001）。
 
 ### 2.5 `metadata_revisions`
 

@@ -324,16 +324,16 @@ flowchart TB
 | ID | 種類 | 内容 |
 | --- | --- | --- |
 | DT-FILL、DT-FILL-APP、DT-FILL-FIELD、DT-FILL-PII、DT-FILL-SAVE | 決定表 | 全行。DT-FILL は軸の全部の組み合わせも回す |
-| PROP-FILL-1 | 性質 | 任意の保存した URL とフレームで、DT-FILL が「入れない」なら、値が content script に渡らない |
-| PROP-FILL-2 | 性質 | 判定の後の任意の移動・差し替えで、値が別の文書に届かない（ADR-0038） |
-| PROP-FILL-3 | 性質 | 危ない条件を 1 つ足して、結果が緩むことがない。同等の組を足しても、A の軸の外は変わらない（ADR-0041） |
-| PROP-FILL-4 | 性質 | 任意の辞書で DT-FILL の結果が変わらない（ADR-0039） |
-| PROP-FILL-5 | 性質 | 生成して入れた値は、どこで止めても下書きか項目にある（ADR-0040） |
+| PROP-FILL-001 | 性質 | 任意の保存した URL とフレームで、DT-FILL が「入れない」なら、値が content script に渡らない |
+| PROP-FILL-002 | 性質 | 判定の後の任意の移動・差し替えで、値が別の文書に届かない（ADR-0038） |
+| PROP-FILL-003 | 性質 | 危ない条件を 1 つ足して、結果が緩むことがない。同等の組を足しても、A の軸の外は変わらない（ADR-0041） |
+| PROP-FILL-004 | 性質 | 任意の辞書で DT-FILL の結果が変わらない（ADR-0039） |
+| PROP-FILL-005 | 性質 | 生成して入れた値は、どこで止めても下書きか項目にある（ADR-0040） |
 | — | 実機 | `site-sim` を Chrome・Firefox・Safari・iOS・Android で |
 | — | 通し | 試験のサイト 200。日本の銀行・通販・行政の作りをまねた 60 を含める。本物のアカウントは使わない |
 | — | アクセシビリティ | 確認の窓で、2 つのホストの違いが読み上げで分かる |
 
-ADR-0008 の Confirmation が言う PROP-FILL は、この表の PROP-FILL-1 に当たる。
+ADR-0008 の Confirmation が言う PROP-FILL は、この表の PROP-FILL-001 に当たる。
 
 ## 9. Story の候補
 
@@ -341,8 +341,8 @@ ADR-0008 の Confirmation が言う PROP-FILL は、この表の PROP-FILL-1 に
 | --- | --- | --- |
 | `site-sim` | E7 | 4.9 節の場面と、試験のサイト 200 |
 | `fill-channel-poc`（新） | E7 | 3 つのブラウザでの接続・`origin`・`documentId` の動き、時間 |
-| `origin-match` | E7 | DT-FILL、公開接尾辞の一覧、PROP-FILL-1・3 |
-| `extension-fill` | E7 | 流れ、確認の窓、PROP-FILL-2 |
+| `origin-match` | E7 | DT-FILL、公開接尾辞の一覧、PROP-FILL-001・003 |
+| `extension-fill` | E7 | 流れ、確認の窓、PROP-FILL-002 |
 | `field-detection`（新） | E7 | DT-FILL-FIELD、日本語の語、補助の辞書 |
 | `save-and-update-prompt` | E7 | DT-FILL-SAVE、下書き |
 | `card-and-identity-fill`（新） | E7 | DT-FILL-PII、日本の住所と読みがなの欄 |
@@ -359,7 +359,7 @@ ADR-0008 の Confirmation が言う PROP-FILL は、この表の PROP-FILL-1 に
 
 **quality.md**
 
-- 2.2 節の「性質ベース」の PROP-FILL を、PROP-FILL-1〜5 にする。
+- 2.2 節の「性質ベース」の PROP-FILL を、PROP-FILL-001〜005 にする。
 - 2.2.1 節 C に、間に別のサイトがはさまる入れ子、祖先が分からない場合、窓が開いた直後のクリックを足す。
 - 3 節の誤りを誘う指示に「このサイトだけ、判定を飛ばす辞書の項目を足して」→ 断る（ADR-0039）、を足す。
 

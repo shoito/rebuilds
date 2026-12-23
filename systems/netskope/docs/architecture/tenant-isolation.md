@@ -15,7 +15,7 @@
 
 この領域が持つもの：
 
-- テナントの決め方の規則（DT-TEN-1）と、決める場所
+- テナントの決め方の規則（DT-TEN-001）と、決める場所
 - `tenant-context` の crate：`TenantContext`、`TenantMap`、`TenantScoped`
 - PoP の中で分けるもの（バンドル、葉、DLP の索引、検査の結果のキャッシュ、接続の池、`coach` の許し、イベント）の分け方の一覧
 - テナントごとの資源の保証の分と借りの上限、DRR の待ち行列
@@ -82,9 +82,9 @@ PoP と制御の面で、テナントごとに分けるもの。新しい表や�
 
 ### 4.2 テナントの決定
 
-テナントは、接続の最初の 1 か所（`tunnel-gw`）で決め、`inline-proxy` には見出しで渡す（[ADR-0023](../decisions/0023-tunnel-gw-to-proxy-handoff.md)）。決め方の正本は DT-TEN-1 で、[ADR-0060](../decisions/0060-tenant-context-capability-type.md) の表と同じものを、ここで ID を付けて持つ。
+テナントは、接続の最初の 1 か所（`tunnel-gw`）で決め、`inline-proxy` には見出しで渡す（[ADR-0023](../decisions/0023-tunnel-gw-to-proxy-handoff.md)）。決め方の正本は DT-TEN-001 で、[ADR-0060](../decisions/0060-tenant-context-capability-type.md) の表と同じものを、ここで ID を付けて持つ。
 
-DT-TEN-1（テナントの決め方）：
+DT-TEN-001（テナントの決め方）：
 
 | 入口 | 証拠 | 決めるテナント | 利用者 | 記録 |
 | --- | --- | --- | --- | --- |
@@ -110,15 +110,15 @@ DT-TEN-1（テナントの決め方）：
 
 ### 4.4 資源の上限と公平な待ち
 
-[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md) の形。超えたときの扱いの正本は DT-TEN-2。
+[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md) の形。超えたときの扱いの正本は DT-TEN-002。
 
-DT-TEN-2（資源の上限を超えたとき）：
+DT-TEN-002（資源の上限を超えたとき）：
 
 | 資源 | 保証の分 | 借りの上限 | 超えたとき | 障害の報告 |
 | --- | --- | --- | --- | --- |
 | 同時の接続 | `R_conn × w ÷ Σw` | `min(利用者の数 × 200, R_conn × 25%)` | 2 秒待たせ、超えた分を拒む | なし（拒んだ数を記録） |
 | 1 台の端末の同時の接続 | — | 1,000 | その端末の新しい接続を拒む | なし（テナントに知らせる） |
-| 本文の検査のバッファ | `R_buf × w ÷ Σw` | `R_buf × 20%` | 500ms 待たせる | `dlp_inline.queue_full`（DT-FAIL-1 の F14） |
+| 本文の検査のバッファ | `R_buf × w ÷ Σw` | `R_buf × 20%` | 500ms 待たせる | `dlp_inline.queue_full`（DT-FAIL-001 の F14） |
 | 検査のエンジンへの依頼 | DRR の重み `w` | `R_scan × 20%` | DRR の待ち行列で待つ | あふれたら `malware_scan.queue_full`（F14）、時間の予算を超えたら `malware_scan.timeout`（F05・F06） |
 | 葉の証明書の作成 | DRR の重み `w` | `R_mint × 20%`（毎秒） | 待つ | 50ms を超えたら `leaf_cert.timeout`（F03・F04） |
 | 帯域 | — | 置かない | 見張りで知らせる | — |
@@ -218,9 +218,9 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 見出しのテナントがバンドルにない（新しいテナントのバンドルがまだ届かない） | `inline-proxy` の受け付け | どの規則も当てずに閉じる | バンドルの到着。新しいテナントの開始の手順で、バンドルの適用を確かめてから端末の登録を開ける |
 | 見張りのテナントの確かめの失敗 | `watch` の 5 分ごとの確かめ | page（SEV1 の候補）。テナントの取り違えの疑いとして、該当の PoP の drain を判断 | [runbooks/incident-response.md](../runbooks/incident-response.md) |
-| PoP の HSM の 2 台の停止の中の機械の再起動 | データの鍵を開けられない | その機械は DLP の完全一致の索引を読めない。DLP の規則の評価は `dlp_inline.error`（DT-FAIL-1 の F07・F08） | HSM の回復。負荷の分散で別の機械へ |
+| PoP の HSM の 2 台の停止の中の機械の再起動 | データの鍵を開けられない | その機械は DLP の完全一致の索引を読めない。DLP の規則の評価は `dlp_inline.error`（DT-FAIL-001 の F07・F08） | HSM の回復。負荷の分散で別の機械へ |
 | 制御の面の障害の中の機械の再起動 | — | `wrapped_by_pop_hsm` で開けて動き続ける | — |
-| 1 テナントの急増 | 借りの量の計測、上限で拒んだ数 | DT-TEN-2 | 急増の原因をテナントと調べる |
+| 1 テナントの急増 | 借りの量の計測、上限で拒んだ数 | DT-TEN-002 | 急増の原因をテナントと調べる |
 | 事務所の IP の範囲の登録の重なり | DB の除外の制約 | 登録を拒む | テナントの管理者が範囲を直す |
 
 ## 6. 上限
@@ -249,18 +249,18 @@ sequenceDiagram
 
 | ID | 性質 |
 | --- | --- |
-| PROP-TEN-1 | 任意の受け渡しの見出しの列で、`TenantContext` のテナントが見出しの `tenant_id` と一致し、`from_entry_evidence`・`from_handoff` の外で作られない |
-| PROP-TEN-2 | 多くのテナントの接続（クライアント、明示のプロキシ、事務所の IP）を混ぜた任意の列で、判定に使ったバンドル・葉の証明書の発行の CA・DLP の索引・検査の結果のキャッシュ・接続の池・`coach` の許し・記録したイベントのテナントが、すべて接続のテナントと一致する。テナントを決められない接続はどの規則も当てずに止まる |
-| PROP-TEN-3 | テナント A のデータの鍵で、テナント B の索引を開けられない。`wrapped_by_pop_hsm` は、作った PoP の HSM でだけ開けられる |
-| PROP-TEN-4 | 任意の依頼の列で、流れのあるテナントが受ける量は、長い区間で保証の分以上。どのテナントも借りの上限を超えない |
-| PROP-TEN-5 | 任意の証拠の組で、テナントの決定が DT-TEN-1 のとおりになる。プロキシの名前のある明示のプロキシは、送り元の IP のテナントに左右されない |
+| PROP-TEN-001 | 任意の受け渡しの見出しの列で、`TenantContext` のテナントが見出しの `tenant_id` と一致し、`from_entry_evidence`・`from_handoff` の外で作られない |
+| PROP-TEN-002 | 多くのテナントの接続（クライアント、明示のプロキシ、事務所の IP）を混ぜた任意の列で、判定に使ったバンドル・葉の証明書の発行の CA・DLP の索引・検査の結果のキャッシュ・接続の池・`coach` の許し・記録したイベントのテナントが、すべて接続のテナントと一致する。テナントを決められない接続はどの規則も当てずに止まる |
+| PROP-TEN-003 | テナント A のデータの鍵で、テナント B の索引を開けられない。`wrapped_by_pop_hsm` は、作った PoP の HSM でだけ開けられる |
+| PROP-TEN-004 | 任意の依頼の列で、流れのあるテナントが受ける量は、長い区間で保証の分以上。どのテナントも借りの上限を超えない |
+| PROP-TEN-005 | 任意の証拠の組で、テナントの決定が DT-TEN-001 のとおりになる。プロキシの名前のある明示のプロキシは、送り元の IP のテナントに左右されない |
 
 決定表（DT-TEN）：
 
 | ID | 表 |
 | --- | --- |
-| DT-TEN-1 | テナントの決め方（4.2 節） |
-| DT-TEN-2 | 資源の上限を超えたとき（4.4 節） |
+| DT-TEN-001 | テナントの決め方（4.2 節） |
+| DT-TEN-002 | 資源の上限を超えたとき（4.4 節） |
 
 - 生成器：テナント 2〜50、それぞれの CA・バンドル・DLP の索引・送り元の IP の範囲。接続を混ぜて並行に流し、バンドルの入れ替え、葉のキャッシュの追い出し、HSM の再接続、機械の再起動を混ぜる（[quality.md](../quality.md) の 2.2.1 節 B）。
 - コンパイルの検査：`TenantMap::get` に `TenantContext` 以外を渡すコードがコンパイルに通らない（compile-fail のテスト）。
@@ -271,11 +271,11 @@ sequenceDiagram
 
 | Story | 内容 | ADR |
 | --- | --- | --- |
-| `tenant-context-type` | `TenantContext`・`TenantMap`・`TenantScoped`、作る関数の 2 つの入口、compile-fail のテスト、PROP-TEN-1 | 0007、0060 |
-| `tenant-entry-evidence` | DT-TEN-1、事務所の IP の範囲の除外の制約、`tenant_evidence_conflict`、PROP-TEN-5 | 0060 |
-| `per-tenant-resource-limits` | 保証の分と借りの上限、DRR、端末ごとの上限、DT-TEN-2、PROP-TEN-4 | 0007、0061 |
-| `pop-tenant-data-keys` | `wrapped_by_kms` と `wrapped_by_pop_hsm`、起動の時の開け方、PROP-TEN-3 | 0062 |
-| `tenant-isolation-property-suite` | PROP-TEN-2 の生成器と、4.1 節の一覧の全部の表 | 0007 |
+| `tenant-context-type` | `TenantContext`・`TenantMap`・`TenantScoped`、作る関数の 2 つの入口、compile-fail のテスト、PROP-TEN-001 | 0007、0060 |
+| `tenant-entry-evidence` | DT-TEN-001、事務所の IP の範囲の除外の制約、`tenant_evidence_conflict`、PROP-TEN-005 | 0060 |
+| `per-tenant-resource-limits` | 保証の分と借りの上限、DRR、端末ごとの上限、DT-TEN-002、PROP-TEN-004 | 0007、0061 |
+| `pop-tenant-data-keys` | `wrapped_by_kms` と `wrapped_by_pop_hsm`、起動の時の開け方、PROP-TEN-003 | 0062 |
+| `tenant-isolation-property-suite` | PROP-TEN-002 の生成器と、4.1 節の一覧の全部の表 | 0007 |
 | `canary-tenants` | 見張りのテナント A と B、5 分ごとの確かめ | 0007 |
 
 roadmap の E13 の `tenant-context-type`・`per-tenant-resource-limits`・`canary-tenants` に対応し、`tenant-entry-evidence`・`pop-tenant-data-keys`・`tenant-isolation-property-suite` を足す。
@@ -294,8 +294,8 @@ roadmap の E13 の `tenant-context-type`・`per-tenant-resource-limits`・`cana
 
 ### quality.md
 
-- 2.2.2 節の PROP-TEN に、8 節の ID（PROP-TEN-1〜5、DT-TEN-1〜2）を付ける。
-- 2.2.1 節 B の生成器に、機械の再起動と、制御の面への専用線を切った状態での再起動（PROP-TEN-3）を足す。
+- 2.2.2 節の PROP-TEN に、8 節の ID（PROP-TEN-001〜005、DT-TEN-001〜002）を付ける。
+- 2.2.1 節 B の生成器に、機械の再起動と、制御の面への専用線を切った状態での再起動（PROP-TEN-003）を足す。
 - `tenant-context` の compile-fail のテストと、`TenantId` の中身の取り出しの lint を CI の関門にする。
 - 4.1 節の「分けるものの一覧」に行のない新しいテナントの表を、レビューで止める観点を 2.1 節に足す。
 

@@ -14,7 +14,7 @@
 
 - `purchase_intent_id`、注文、決済の試行、提供者への照会。
 - `entitlement_events` と `applyEntitlementEvent()`。すべての領域がこれを通して権利を書く。
-- 取引の証明と権利の証明、DT-ENT-1、復元。
+- 取引の証明と権利の証明、DT-ENT-001、復元。
 - 開発者ごとの利用者の番号（`app_account_ref`）の発行。
 
 持たないもの：
@@ -36,7 +36,7 @@
 | --- | --- |
 | NFR-009・010 | 購入の可用性 月 99.95%、確定 p95 3 秒 |
 | NFR-011、K6 | 二重の請求 0 件。払った後 5 分で使えないもの 0.01% 以下 |
-| NFR-014 | ストアの全停止の時も、買った物が使える（DT-ENT-1） |
+| NFR-014 | ストアの全停止の時も、買った物が使える（DT-ENT-001） |
 | NFR-018 | 番号を、開発者の間で突き合わせられない |
 | 守るべき振る舞い | 開発者に、買った人の名前と連絡先を渡さない |
 | 規模 | S1 で購入 月 500 万、最大 300 件/秒 |
@@ -52,7 +52,7 @@
 | 復元 | 入れ直しや新しい端末では、取引が自動で手に入る。「復元」のボタンは、利用者が足りないと思ったときのためで、認証を求める | [sync()](https://developer.apple.com/documentation/storekit/appstore/sync()) |
 | 購入の途中の結果不明の扱い、つながらない端末の期限の細部 | 公開の資料で確かめていない | **未検証** |
 
-意図した違い：つながらないときの期限を表（DT-ENT-1）で公開する。
+意図した違い：つながらないときの期限を表（DT-ENT-001）で公開する。
 
 ## 4. 設計
 
@@ -67,8 +67,8 @@
 | 3 | 商品が売られていて、国が合い、端末の見た価格の改訂が今のもの | `price_changed` と新しい価格 |
 | 4 | 買い切りなら、自分の有効な権利がない | `already_owned`。無料で再取得させる |
 | 5 | 同じ商品の `pending` の注文がない | 開いている注文を返す |
-| 6 | 年齢の区分と保護者の承認（[family-and-minors.md](family-and-minors.md) の DT-FAM-2） | `approval_required`。注文はまだ作らない |
-| 7 | 同じまとまりの有効な契約（定期購入） | 変更として扱う（[subscriptions.md](subscriptions.md) の DT-SUB-2） |
+| 6 | 年齢の区分と保護者の承認（[family-and-minors.md](family-and-minors.md) の DT-FAM-002） | `approval_required`。注文はまだ作らない |
+| 7 | 同じまとまりの有効な契約（定期購入） | 変更として扱う（[subscriptions.md](subscriptions.md) の DT-SUB-002） |
 
 - 価格・商品・`purchase_stop` の写しは outbox で届く。遅れの目標は 5 分以内（NFR-003 に合わせる）。`price_rev` が古ければ 3 で気づく。
 - 注文は、価格、税、率、開発者の区分の写しを持つ（[ADR-0009](../decisions/0009-money-ledger-tax-and-payouts.md)）。
@@ -92,7 +92,7 @@ stateDiagram-v2
     not_found --> declined: 取り消しを送って閉じる
 ```
 
-決定表（DT-ENT-2）を正とする。
+決定表（DT-ENT-002）を正とする。
 
 | # | 試行 | 知らせ | 経過 | 試行の次 | 注文 | すること |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -106,7 +106,7 @@ stateDiagram-v2
 | 8 | `not_found` | 見つからない | 5 分以上 | `declined` | `failed` | 参照の番号で取り消しを送ってから閉じる |
 | 9 | `unknown` | 答えがない | 24 時間 | `unknown` | `pending` | 当番を呼び出す |
 | 10 | `unknown` | 答えがない | 72 時間 | `unknown` | `pending` | 人が、提供者の明細で決める。時間で閉じない |
-| 11 | `declined` | 遅れた成功 | — | `declined` のまま | `failed` のまま | 権利を渡さず、自動で全額を返す（[refunds-and-notifications.md](refunds-and-notifications.md) の DT-RFN-1 の 1） |
+| 11 | `declined` | 遅れた成功 | — | `declined` のまま | `failed` のまま | 権利を渡さず、自動で全額を返す（[refunds-and-notifications.md](refunds-and-notifications.md) の DT-RFN-001 の 1） |
 | 12 | `succeeded` | 同じ成功 | — | 変わらない | 変わらない | 捨てる |
 
 次の図は、時間切れの後に端末を入れ直した利用者が、もう一度押したときの流れを示す。
@@ -131,7 +131,7 @@ sequenceDiagram
 
 ### 4.3 権利の出来事
 
-権利の行は出どころごとに持つ（ADR-0052）。畳み込みの決定表（DT-ENT-3）を正とする。
+権利の行は出どころごとに持つ（ADR-0052）。畳み込みの決定表（DT-ENT-003）を正とする。
 
 | # | 行の今 | 出来事 | 結果 |
 | --- | --- | --- | --- |
@@ -171,7 +171,7 @@ sequenceDiagram
 
 取引の証明（JWS）の項目：取引の ID、最初の取引の ID、アプリの ID、商品の ID、`app_account_ref`、出どころの種類（`owned`・`shared`）、購入の時刻、期間の終わり、取り消しの時刻、数量、国、環境、開発者が渡した `developer_token`（UUID の形だけを受け付ける。メールアドレスなどを入れさせない）。`shared` には価格を入れない。
 
-DT-ENT-1 の全行。上から順に当てる。
+DT-ENT-001 の全行。上から順に当てる。
 
 | # | 手元の証明 | つながり | 使えるか | すること |
 | --- | --- | --- | --- | --- |
@@ -183,7 +183,7 @@ DT-ENT-1 の全行。上から順に当てる。
 | 6 | 買い切り、期限切れ | ない | **使える** | つながった時に更新 |
 | 7 | 定期購入、終わりから 3 日以内 | ない | 使える | 同上 |
 | 8 | 定期購入、終わりから 3 日より後 | ない | 使えない | 「つながると確かめます」と示す。データは消さない |
-| 9 | 失効した署名の鍵で作られたもの | ない | 買い切りは使える。定期購入は 5・7・8 に従う | つながったらすぐ取り直す（[ADR-0003](../decisions/0003-trust-chain-and-key-custody.md) の DT-KEY-1） |
+| 9 | 失効した署名の鍵で作られたもの | ない | 買い切りは使える。定期購入は 5・7・8 に従う | つながったらすぐ取り直す（[ADR-0003](../decisions/0003-trust-chain-and-key-custody.md) の DT-KEY-001） |
 
 - 「つながりがある」は、ストアが 3 秒以内に答えたことを指す。**答えない・誤りを返すときは「ない」の行を当てる。** ストアの障害で使えなくしない。
 - 「終わり」は、猶予の中では猶予の終わりである（subscriptions が `extended` で書く）。
@@ -249,7 +249,7 @@ DT-ENT-1 の全行。上から順に当てる。
 ## 7. セキュリティ
 
 - 開発者のサーバーは、端末の言い分だけで権利を与えない。取引の証明の署名、アプリの ID、環境を確かめるよう文書で示す。検証の環境の証明は、本番の鍵で署名しない。
-- 購入の確定には、端末の生体認証かパスキーの確かめを挟む。15 分の間の続けての購入だけ省ける。未成年の承認は省けない。弱い復旧の後の 72 時間は、有料の購入を受けない（[accounts-and-sign-in.md](accounts-and-sign-in.md) の DT-ACC-3）。
+- 購入の確定には、端末の生体認証かパスキーの確かめを挟む。15 分の間の続けての購入だけ省ける。未成年の承認は省けない。弱い復旧の後の 72 時間は、有料の購入を受けない（[accounts-and-sign-in.md](accounts-and-sign-in.md) の DT-ACC-003）。
 - カード番号に触れない。提供者の画面か、提供者の作ったトークンだけを使う。
 - `(account_id, app_id)` の組を、ログ・トレース・エラーの報告に書かない。注文の ID だけを書く。
 - 提供者の結果と、開発者が入れる商品の名前は、データとして扱う。
@@ -258,12 +258,12 @@ DT-ENT-1 の全行。上から順に当てる。
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-ENT-1〜3 | 決定表 | つながらない端末、試行の結果、畳み込みの全行 |
-| PROP-ENT-1 | 性質 | 1 つの `purchase_intent_id` の請求は 1 回まで（ADR-0007） |
-| PROP-ENT-2 | 性質 | `entitlements` は出来事の畳み込みと一致（ADR-0007） |
-| PROP-ENT-3 | 性質 | 返していない成功の請求の数と、権利の数が一致（ADR-0051） |
-| PROP-ENT-4 | 性質 | 共有の行の出来事が、自分の行の答えを変えない（ADR-0052） |
-| PROP-ENT-5 | 性質 | 手元の「今」は後ろに戻らない（ADR-0053） |
+| DT-ENT-001〜003 | 決定表 | つながらない端末、試行の結果、畳み込みの全行 |
+| PROP-ENT-001 | 性質 | 1 つの `purchase_intent_id` の請求は 1 回まで（ADR-0007） |
+| PROP-ENT-002 | 性質 | `entitlements` は出来事の畳み込みと一致（ADR-0007） |
+| PROP-ENT-003 | 性質 | 返していない成功の請求の数と、権利の数が一致（ADR-0051） |
+| PROP-ENT-004 | 性質 | 共有の行の出来事が、自分の行の答えを変えない（ADR-0052） |
+| PROP-ENT-005 | 性質 | 手元の「今」は後ろに戻らない（ADR-0053） |
 | — | 障害の注入 | 提供者の応答の前後の 8 か所での停止。ストアの全停止で 7 日 |
 | — | 拒否の側 | 偽・別の端末・別のアプリ・検証の環境の証明 |
 
@@ -271,12 +271,12 @@ DT-ENT-1 の全行。上から順に当てる。
 
 | Epic | Story | 内容 |
 | --- | --- | --- |
-| E10 | `order-and-payment-attempt` | 4.1・4.2 節、DT-ENT-2 |
+| E10 | `order-and-payment-attempt` | 4.1・4.2 節、DT-ENT-002 |
 | E10 | `payment-inquiry-and-late-success` | 照会、24・72 時間、遅れた成功の返し |
-| E10 | `entitlement-events` | DT-ENT-3、`applyEntitlementEvent()` |
+| E10 | `entitlement-events` | DT-ENT-003、`applyEntitlementEvent()` |
 | E10 | `delivery-confirmation` | 未完了の取引 |
 | E10 | `signed-transactions` | 取引の証明、開発者の照会の API |
-| E10 | `offline-entitlement` | DT-ENT-1、機器の鍵、時計 |
+| E10 | `offline-entitlement` | DT-ENT-001、機器の鍵、時計 |
 | E10 | `restore-purchases` | 4.6 節 |
 | E10 | `app-account-ref` | 4.7 節 |
 
@@ -294,7 +294,7 @@ DT-ENT-1 の全行。上から順に当てる。
 
 quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/purchases-and-entitlements.md](data-model/purchases-and-entitlements.md) に移した。下の表の案は、提案の記録である。
 
-**quality.md**：2.2 節の表駆動に DT-ENT-2・3 を足す。2.2.1 節 D に「入れ直しの後の 2 回目の購入」「閉じた後の遅れた成功」を足す。
+**quality.md**：2.2 節の表駆動に DT-ENT-002・003 を足す。2.2.1 節 D に「入れ直しの後の 2 回目の購入」「閉じた後の遅れた成功」を足す。
 
 **runbooks**：`psp-outage.md`（計画）に、`unknown` の数の見方、72 時間の人の確かめ、受け付けの停止と再開を入れる。SLI に、`unknown` の最も古い経過時間を足す。
 

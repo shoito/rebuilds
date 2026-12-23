@@ -362,11 +362,11 @@ flowchart LR
 | I11 | 同じ会員の同じページに、2 回払わない | `read_marks`、`already_counted_pages` | ADR-0058 の試験 |
 | I12 | 会員の枠が、会費（税抜き）を超えない | `month_allotments` の CHECK | PROP-PAY |
 | I13 | 封をした月の行が変わらない | `payout_runs.sealed_at` のトリガー | 障害注入（ADR-0061） |
-| I14 | 監査に、読者と本の組がない | `audit_entries` の CHECK | PROP-SEC-3 |
+| I14 | 監査に、読者と本の組がない | `audit_entries` の CHECK | PROP-SEC-003 |
 | I15 | 大阪にそろう前の内容を公開しない | `builds.osaka_ready_at` の CHECK | 切り替えの訓練 |
 | I16 | 部分の鍵が、目録のほかにない | `package_parts` に列がない。漏れの走査 | 毎日の走査 |
-| I17 | 弱い回復で登録した端末に、`history_after` の前は、位置・メモ・隠した本を返さない | `reader-api` が端末の行を見る。読めなければ返さない | PROP-RECOVER-2 |
-| I18 | 回復・取り消し・錠で、`entitlements` と `annotations` の行が減らない | `account-service` に、その 2 表を書く権限がない | PROP-RECOVER-3 |
+| I17 | 弱い回復で登録した端末に、`history_after` の前は、位置・メモ・隠した本を返さない | `reader-api` が端末の行を見る。読めなければ返さない | PROP-RECOVER-002 |
+| I18 | 回復・取り消し・錠で、`entitlements` と `annotations` の行が減らない | `account-service` に、その 2 表を書く権限がない | PROP-RECOVER-003 |
 
 ## 7. この工程で決めたこと
 

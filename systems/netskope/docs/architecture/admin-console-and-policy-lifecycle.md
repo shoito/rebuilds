@@ -81,7 +81,7 @@
 
 ### 4.2 バージョンの状態と操作
 
-[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md) で決める。テナントごとにバージョンの列は 1 本で、`active` のほかに進行中のバージョン（`draft`・`compiled`・`shadowing`・`staged`）を 1 つだけ持つ。遷移の決定表（DT-ADM-1）とステートマシンの図は ADR-0037 にある。
+[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md) で決める。テナントごとにバージョンの列は 1 本で、`active` のほかに進行中のバージョン（`draft`・`compiled`・`shadowing`・`staged`）を 1 つだけ持つ。遷移の決定表（DT-ADM-001）とステートマシンの図は ADR-0037 にある。
 
 - **楽観ロック**：下書きは `revision` を持ち、保存の要求は読んだ時の `revision` を送る。違えば `revision_conflict` で、画面は相手の変更を見せて作り直させる。
 - **基のずれ**：公開の時に、下書きの `base_version` が今の `active` と違えば `base_outdated`（戻しが割り込んだとき）。画面は 3 つのバージョン（基、今の `active`、下書き）の差分を見せる。
@@ -124,7 +124,7 @@ sequenceDiagram
 
 ### 4.5 管理者の役割と公開の承認
 
-[ADR-0039](../decisions/0039-admin-roles-publish-approval-and-audit-chain.md) で決める。役割の表と承認の決定表（DT-ADM-2）の要約は次のとおり。表を正とし、細部は ADR-0039 にある。
+[ADR-0039](../decisions/0039-admin-roles-publish-approval-and-audit-chain.md) で決める。役割の表と承認の決定表（DT-ADM-002）の要約は次のとおり。表を正とし、細部は ADR-0039 にある。
 
 | 操作 | 要る役割 | `single` のテナント | `two_person` のテナント |
 | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ gantt
 | 管理の画面・`admin-api` の停止 | 外からの見張り、バーンレート | 編集と公開ができない。執行は今のバンドルのまま（NFR-006） | 制御の面の復旧（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)） |
 | テナントの IdP の停止 | 再認証の失敗 | 公開と戻しができない。break-glass の管理者のパスキーで公開・戻しができる（ADR-0034） | IdP の復旧 |
 | 署名の境界の停止 | 署名の要求の時間切れ | 公開が待つ。画面は「署名待ち」を出し、二重の公開を受けない | 境界の復旧の後に公開し直す |
-| 影の評価の集計の遅れ・欠け | 集計の件数の照らし合わせ（PROP-ADM-3） | 画面は集計の欠けの時間帯を出す。判定には影響しない | ログの流れの復旧 |
+| 影の評価の集計の遅れ・欠け | 集計の件数の照らし合わせ（PROP-ADM-003） | 画面は集計の欠けの時間帯を出す。判定には影響しない | ログの流れの復旧 |
 | 監査ログの鎖の食い違い | 1 時間ごとの写しとの比べ | SEV2 の候補としてセキュリティを呼ぶ。管理の操作は続ける | 食い違いの調べ（security の領域） |
 | `ops.policy_publish_enabled` で公開を全体で止めた | — | すべてのテナントの公開と戻しを止める。画面は理由を出す | 2 人の承認で開ける（[runbooks/README.md](../runbooks/README.md) の 2 節） |
 
@@ -215,12 +215,12 @@ gantt
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-ADM-1 | 決定表 | バージョンの状態 × 操作 × 役割 × 2 人の承認の全行（ADR-0037） |
-| DT-ADM-2 | 決定表 | 役割 × 操作 × `publish_approval`、検査を飛ばす範囲を広げる設定の判定（ADR-0039） |
-| PROP-ADM-1 | 性質 | 任意の操作の列で、`active` はちょうど 1 つ、進行中のバージョンは 1 つ以下、`active` のハッシュが PoP のバンドルの `active` の表と一致する |
-| PROP-ADM-2 | 性質 | 影のバージョンの有無にかかわらず、今のバージョンの判定・記録・障害の時の結果が同じ |
-| PROP-ADM-3 | 性質 | 影の評価の違いの集計の和が、評価した取引の数と一致する |
-| PROP-ADM-4 | 性質 | 監査ログの鎖が途切れず、見張りのアカウントの写しと一致する |
+| DT-ADM-001 | 決定表 | バージョンの状態 × 操作 × 役割 × 2 人の承認の全行（ADR-0037） |
+| DT-ADM-002 | 決定表 | 役割 × 操作 × `publish_approval`、検査を飛ばす範囲を広げる設定の判定（ADR-0039） |
+| PROP-ADM-001 | 性質 | 任意の操作の列で、`active` はちょうど 1 つ、進行中のバージョンは 1 つ以下、`active` のハッシュが PoP のバンドルの `active` の表と一致する |
+| PROP-ADM-002 | 性質 | 影のバージョンの有無にかかわらず、今のバージョンの判定・記録・障害の時の結果が同じ |
+| PROP-ADM-003 | 性質 | 影の評価の違いの集計の和が、評価した取引の数と一致する |
+| PROP-ADM-004 | 性質 | 監査ログの鎖が途切れず、見張りのアカウントの写しと一致する |
 | — | 結合 | 下書き → 影の評価 → 段階の適用 → 全員 → 戻しを、手元の PoP と合成の IdP で端から端まで |
 | — | 拒否の側 | 役割のない操作、`revision` の衝突、`base_outdated`、古い再認証の応答、期限切れのサポートの権限 |
 | — | アクセシビリティ | ポリシーの編集、バージョンの差分、影の評価の画面を axe と手動（ナレーター、VoiceOver、NVDA）で確かめる |
@@ -231,11 +231,11 @@ gantt
 | Story | Epic | 内容 |
 | --- | --- | --- |
 | `policy-editor` | E7 | 規則の一覧の編集、6 つの軸、不明の値、不明の利用者の一覧 |
-| `draft-publish-rollback` | E7 | バージョンの状態（DT-ADM-1）、楽観ロック、公開の確かめの画面、戻し |
+| `draft-publish-rollback` | E7 | バージョンの状態（DT-ADM-001）、楽観ロック、公開の確かめの画面、戻し |
 | `test-evaluation` | E7 | 署名しないバンドルと WebAssembly の `policy-eval`、軸ごとの説明 |
 | `shadow-evaluation` | E7 | PoP の影の評価、集計と見本、`shadow-aggregator`、画面 |
 | `staged-rollout` | E7 | 組への段階の公開、組の利用者の集計 |
-| `admin-roles` | E7 | 役割、公開の 2 人の承認、DT-ADM-2、役割の写しを署名の境界へ |
+| `admin-roles` | E7 | 役割、公開の 2 人の承認、DT-ADM-002、役割の写しを署名の境界へ |
 | `admin-audit-chain`（新） | E7 | 監査ログのハッシュの鎖と見張りのアカウントへの写し（Workday の ADR-0048） |
 | `settings-versioning`（新） | E7 | 設定の部分をバージョンに入れる、検査を飛ばす範囲を広げる変更の判定 |
 | `employee-notice` | E7 | 記録する項目の一覧の自動の作成、知らせのページ、クライアントの知らせの枠（法務：L5） |

@@ -51,7 +51,7 @@ date: 2026-12-23
 
 - **復旧の流れ**：災害の復旧で、サーバーが数分の書き込みを失うことがある（RPO 5 分）。攻撃の戻しと見分けがつかないので、`restore_epoch` を上げて公に告知し、端末は手元の新しい暗号文を送り直す（考え方は [Linear の ADR-0050](../../../linear/docs/decisions/0050-disaster-recovery-and-sync-epoch-bump.md)）。`restore_epoch` が上がっても、手元の新しい項目を消さない。
 
-### 競合（DT-SYNC-1）
+### 競合（DT-SYNC-001）
 
 統合は端末が行う。手元に、最後に同期した中身を暗号化して残し、3 者で比べる。
 
@@ -78,5 +78,5 @@ date: 2026-12-23
 ## Confirmation
 
 - 決定的なシミュレーター（[Linear の ADR-0010](../../../linear/docs/decisions/0010-deterministic-sync-simulator.md) の形）：2〜5 台、切断、並べ替え、途中の停止、復旧、悪意のある応答を混ぜ、全端末が同じ状態に収束し、入力した全部のパスワードが今の値か履歴にある（PROP-SYNC）。
-- 表駆動：DT-SYNC-1 と、目録の判断の表。
+- 表駆動：DT-SYNC-001 と、目録の判断の表。
 - `manifest-poc`（E4）：5,000 項目のコレクションで、書き込みの大きさ、409 の率、スマートフォンの検証の時間。

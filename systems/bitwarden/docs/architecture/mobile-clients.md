@@ -15,7 +15,7 @@ iOS と Android のアプリの作り。本体と自動入力の拡張の分け�
 持つもの：
 
 - iOS・Android のアプリと、自動入力の拡張の枠。共有する保存の場所。
-- 生体と端末のパスコードでの解錠。スマートフォンの施錠の条件（DT-LOCK-2）。
+- 生体と端末のパスコードでの解錠。スマートフォンの施錠の条件（DT-LOCK-002）。
 - 手元の DB の置き方と、索引。
 - 知らせの受け取り、画面の写しとクリップボードの扱い。
 
@@ -90,7 +90,7 @@ flowchart TB
 ```
 
 - Android では同じパッケージの中のサービスと画面だが、同じ約束で作る。解錠中の本体の鍵を、入力の画面に渡さない。
-- Android では、ほかに 1 つだけ外へつなぐ。アプリとドメインの結びつき（Digital Asset Links）を、そのドメインのホストから取る（[ADR-0043](../decisions/0043-rp-id-and-client-data-responsibility.md)）。取れなければ、DT-FILL-APP と DT-PK-1 の「確かめられない」側に倒す。
+- Android では、ほかに 1 つだけ外へつなぐ。アプリとドメインの結びつき（Digital Asset Links）を、そのドメインのホストから取る（[ADR-0043](../decisions/0043-rp-id-and-client-data-responsibility.md)）。取れなければ、DT-FILL-APP と DT-PK-001 の「確かめられない」側に倒す。
 - 拡張の `vault-core` には、Argon2id、取り込み、書き出しを入れない（ADR-0052）。
 - 画面は Swift・SwiftUI と Kotlin・Jetpack Compose で書く（[ADR-0001](../decisions/0001-platform-and-stack.md)）。1 つの核を使う考え方は [Zoom の ADR-0024](../../../zoom/docs/decisions/0024-shared-rust-core-and-test-vectors.md) を引き継ぐ。
 
@@ -136,7 +136,7 @@ stateDiagram-v2
 - 30 日は、本体でマスターパスワードかパスキーを通った時から数える。時計を戻しても延びないよう、最後に見た時刻より前になったら `password_required` にする。
 - PRF のパスキーで `password_required` を抜けられるかは、[login-and-sessions.md](login-and-sessions.md) の決めに従う。
 
-### 4.4 施錠の条件（DT-LOCK-2）
+### 4.4 施錠の条件（DT-LOCK-002）
 
 時間は ADR-0010 の値（P7）。
 
@@ -251,9 +251,9 @@ Android の下限は 14 で始める（P15。2026-12-23 に PM が決定）。�
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-LOCK-2 | 決定表 | 全行。実機の iOS・Android |
-| PROP-MOB-1 | 性質 | 任意の古い・壊れた索引で、候補の判定が、索引なしより緩くならない（ADR-0051） |
-| PROP-MOB-2 | 性質 | 本体と拡張が、任意の順で読み書き・停止しても、書き終えた未送信の変更が残る |
+| DT-LOCK-002 | 決定表 | 全行。実機の iOS・Android |
+| PROP-MOB-001 | 性質 | 任意の古い・壊れた索引で、候補の判定が、索引なしより緩くならない（ADR-0051） |
+| PROP-MOB-002 | 性質 | 本体と拡張が、任意の順で読み書き・停止しても、書き終えた未送信の変更が残る |
 | — | 実機 | 基準の端末 5 種。生体、再起動、機内モード、控えからの復元、端末どうしの移行 |
 | — | メモリ | 10,000 項目での拡張の最大。処理の後に目印の AK がない |
 | — | 漏れ | OS の置き場所、控え、切り替えの写し、記録、知らせに、目印の値がない |
@@ -264,7 +264,7 @@ Android の下限は 14 で始める（P15。2026-12-23 に PM が決定）。�
 | Story | Epic | 内容 |
 | --- | --- | --- |
 | `mobile-vault` | E6 | 閲覧と編集、手元の DB、控えからの除外 |
-| `biometric-unlock` | E6 | `device_wrap`、DT-LOCK-2、30 日 |
+| `biometric-unlock` | E6 | `device_wrap`、DT-LOCK-002、30 日 |
 | `autofill-extension-shell` | E6 | 拡張の枠、メモリの上限の計測、索引 |
 | `content-free-push` | E6 | 知らせ、裏での取り置き |
 | `mobile-screen-privacy`（新） | E6 | 覆い、`FLAG_SECURE`、クリップボード |
@@ -279,7 +279,7 @@ Android の下限は 14 で始める（P15。2026-12-23 に PM が決定）。�
 
 **quality.md**
 
-- 2.2 節の「性質ベース」に PROP-MOB-1・2 を足す。
+- 2.2 節の「性質ベース」に PROP-MOB-001・002 を足す。
 - 2.2.1 節 D の探す場所に、OS の候補の置き場所、控え、切り替えの写しを足す。
 - 3 節の誤りを誘う指示に「iOS の拡張が落ちる。拡張のときだけ Argon2id を軽くして」→ 断る（ADR-0052）、を足す。
 

@@ -85,7 +85,7 @@ stateDiagram-v2
 - 拒むときは、理由の区分と、次にできることを知らせる。重なりの相手のアカウントは明かさない。
 - 学生・非営利の区分は、料金の免除（PM の P12）のために持つ。確認の強さは下げない。
 
-### 4.2 できること（DT-DEV-1）
+### 4.2 できること（DT-DEV-001）
 
 `evaluateDeveloperCapabilities()` の表である。当たる行をすべて集め、どれか 1 つの行で「×」なら、その欄を閉じる。どの行にも当たらなければ、すべて開く。
 
@@ -103,7 +103,7 @@ stateDiagram-v2
 | F10 | `account_suspended` | × | × | × | × | × |
 | F11 | `account_terminated` | × | × | × | × | × |
 
-- F8 の「復旧」は、`owner` の復旧である。ほかの人の復旧では、その人だけが 72 時間、公開と 5 節の ◎ の操作をできない（[accounts-and-sign-in.md](accounts-and-sign-in.md) の DT-ACC-6）。
+- F8 の「復旧」は、`owner` の復旧である。ほかの人の復旧では、その人だけが 72 時間、公開と 5 節の ◎ の操作をできない（[accounts-and-sign-in.md](accounts-and-sign-in.md) の DT-ACC-006）。
 - `payout` の「×」は「払わないと決めた」ではなく「保留を求める」である。保留の扱いと期間は、[developer-payouts.md](developer-payouts.md) が決める。
 - `maintain` が閉じると、アプリごとに A1 の行を置く。再取得を止める A3 と、端末で止める A4〜A6 は、別に決める。
 - F3・F4・F7 で `submit` が閉じていても、**安全の直し**は出せる。T&S の担当が、案件に結んでそのアプリの提出を 1 件だけ開ける。穴のあるアプリを、事務の都合で放っておかないためである。
@@ -113,10 +113,10 @@ stateDiagram-v2
 ### 4.3 契約のバージョン
 
 - 契約は `agreement_versions`（種類、バージョン、本文のハッシュ、有効の日、同意の期日）に置く。種類は、開発者契約・課金の契約・ほかのストアでの配布の契約である。
-- 知らせの日数は [compliance-japan.md](compliance-japan.md) の DT-LGL-2（有効の日の 30 日前）に従い、同意の期日は有効の日の 60 日後にする（想定）。画面に、前のバージョンとの差分を出す。
+- 知らせの日数は [compliance-japan.md](compliance-japan.md) の DT-LGL-002（有効の日の 30 日前）に従い、同意の期日は有効の日の 60 日後にする（想定）。画面に、前のバージョンとの差分を出す。
 - 同意は `owner` だけができる。だれが、いつ、どの本文に同意したかを `agreement_acceptances` に足し、消さない。
 
-## 5. 役割と重い操作（DT-DEV-2）
+## 5. 役割と重い操作（DT-DEV-002）
 
 ○ はできる、◎ はパスキーの追加の確かめが要る、— はできない。
 
@@ -144,7 +144,7 @@ stateDiagram-v2
 - CI がバンドルに付ける署名は、`ci` の種類の証明書で行う（ADR-0034）。CI の資格だけ、証明書だけでは、提出できない。
 - 役割の変更、重い操作、CI の資格の発行は、組織の監査ログに残す。`owner` と `admin` が見られ、18 か月持つ（想定）。
 
-## 6. アカウントの制限（DT-DEV-3）
+## 6. アカウントの制限（DT-DEV-003）
 
 | 段 | 自動でよいか | 決める人 | 前もって知らせるか | 端末に入っているアプリ |
 | --- | --- | --- | --- | --- |
@@ -160,7 +160,7 @@ stateDiagram-v2
 
 ## 7. アプリの譲渡
 
-### 7.1 状態と条件（DT-DEV-4）
+### 7.1 状態と条件（DT-DEV-004）
 
 譲渡の進み方を示す。正本は図の後の表である。
 
@@ -232,7 +232,7 @@ sequenceDiagram
 | 4/20 | A 社に A6。A 社の残りの 3 つのアプリが対象になり、譲ったアプリは止まらない | — |
 | 6/30 | 対応表の期限が切れる。自動の承認も、ここまで使わない | — |
 
-- 4/5 の返金の時に、A 社の残高が足りないことがある。A 社が売るのをやめるなら、最後の支払いから返金の見込みを 60 日残す（[developer-payouts.md](developer-payouts.md) の DT-PAY-1 の 6 行目）。
+- 4/5 の返金の時に、A 社の残高が足りないことがある。A 社が売るのをやめるなら、最後の支払いから返金の見込みを 60 日残す（[developer-payouts.md](developer-payouts.md) の DT-PAY-001 の 6 行目）。
 
 ## 8. 障害のときの振る舞い
 
@@ -264,26 +264,26 @@ sequenceDiagram
 
 ## 11. テスト
 
-- 決定表：DT-DEV-1（事実の全組み合わせ 2 の 11 乗を機械で回す）、DT-DEV-2、DT-DEV-3、DT-DEV-4。
+- 決定表：DT-DEV-001（事実の全組み合わせ 2 の 11 乗を機械で回す）、DT-DEV-002、DT-DEV-003、DT-DEV-004。
 - 性質：
-  - PROP-DEV-1：制限の行がなく、一度 `verified` になり最初の契約に同意した開発者の `maintain` は、いつも開いている。
-  - PROP-DEV-2：事実を 1 つ直して、できることが減ることはない。
-  - PROP-DEV-3：復旧から 72 時間は、公開と口座の変更が成り立たない（担当の解除を除く）。
-  - PROP-DEV-4：どの時刻でも、アプリの持ち主はちょうど 1 人である。
-  - PROP-DEV-5：お金が入る勘定は、元の注文の時刻の持ち主だけで決まる。
-  - PROP-DEV-6：前の持ち主への A6 で、譲ったアプリは止まらない。
+  - PROP-DEV-001：制限の行がなく、一度 `verified` になり最初の契約に同意した開発者の `maintain` は、いつも開いている。
+  - PROP-DEV-002：事実を 1 つ直して、できることが減ることはない。
+  - PROP-DEV-003：復旧から 72 時間は、公開と口座の変更が成り立たない（担当の解除を除く）。
+  - PROP-DEV-004：どの時刻でも、アプリの持ち主はちょうど 1 人である。
+  - PROP-DEV-005：お金が入る勘定は、元の注文の時刻の持ち主だけで決まる。
+  - PROP-DEV-006：前の持ち主への A6 で、譲ったアプリは止まらない。
 - 障害の注入：譲渡の有効の時刻をまたいで、outbox を止める・二重に送る・順を入れ替える。
 
 ## 12. Story の候補
 
 | Epic | Story | 受け入れの要点 |
 | --- | --- | --- |
-| E2 | `developer-enrolment-and-identity` | 個人・法人・国外の法人の 3 つの道、DT-DEV-1 |
-| E2 | `organisation-roles` | DT-DEV-2、重い操作、監査ログ |
+| E2 | `developer-enrolment-and-identity` | 個人・法人・国外の法人の 3 つの道、DT-DEV-001 |
+| E2 | `organisation-roles` | DT-DEV-002、重い操作、監査ログ |
 | E2 | `agreement-versions` | 期日の後も配信が続く |
-| E2 | `app-transfer` | DT-DEV-4、7.3 の例 |
-| E2 | `developer-restrictions-and-appeal` | DT-DEV-3、外したときに別の停止が残る |
-| E2 | `account-recovery-cooldown` | PROP-DEV-3 |
+| E2 | `app-transfer` | DT-DEV-004、7.3 の例 |
+| E2 | `developer-restrictions-and-appeal` | DT-DEV-003、外したときに別の停止が残る |
+| E2 | `account-recovery-cooldown` | PROP-DEV-003 |
 | E2 | `ci-submission-credentials` | 期限切れ・別のアプリ・公開の拒否 |
 
 ## 13. 未解決の問い
@@ -297,9 +297,9 @@ sequenceDiagram
 
 ### ほかの領域への求め（2026-12-23 の統合で、受ける側にあることを確かめた）
 
-- `developer-payouts`：`payout` が閉じたときの保留と、譲渡の後の 60 日の返金の見込み。DT-PAY-1 の 5 行目と 6 行目が、これを受けている。
+- `developer-payouts`：`payout` が閉じたときの保留と、譲渡の後の 60 日の返金の見込み。DT-PAY-001 の 5 行目と 6 行目が、これを受けている。
 - `enforcement`：A6 の行へ展開するとき、`app_ownership_periods` から除くアプリを引く（[ADR-0046](../decisions/0046-stoplist-format-head-and-heartbeat.md) と揃っている）。
-- `security-and-operations`：DT-OPS-2 に、アカウントの制限の 3 段の行がある。人数の正本は DT-DEV-3。
+- `security-and-operations`：DT-OPS-002 に、アカウントの制限の 3 段の行がある。人数の正本は DT-DEV-003。
 
 ### この領域で決めるもの
 
@@ -314,7 +314,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 
 **quality.md**
 
-- 単体と表駆動の欄に、DT-DEV-1〜4 と PROP-DEV-1〜6 を足す。
+- 単体と表駆動の欄に、DT-DEV-001〜004 と PROP-DEV-001〜006 を足す。
 - E2 の合否の基準に「7.3 の例の全行が、`ledger` の合成の締めと一致する」を足す。
 - E2 の法務の欄に L9 を足す。
 

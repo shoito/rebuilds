@@ -42,6 +42,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-ENT-3 の全行。
-- 性質：PROP-ENT-2（畳み込みとの一致）に、共有の行の終わりが自分の行に影響しないこと（PROP-ENT-4）を足す。
+- 表駆動：DT-ENT-003 の全行。
+- 性質：PROP-ENT-002（畳み込みとの一致）に、共有の行の終わりが自分の行に影響しないこと（PROP-ENT-004）を足す。
 - lint：`entitlements` への書き込みが `applyEntitlementEvent()` の外にない。

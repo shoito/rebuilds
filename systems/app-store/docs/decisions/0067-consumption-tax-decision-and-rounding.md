@@ -25,7 +25,7 @@ date: 2026-12-23
 
 1 を採用する。
 
-- 入力は、`payment_route`、開発者の区分（`domestic`・`foreign`・`unknown`）、`legal.platform_taxation` の値と有効の日、商品の種類。結果は DT-TAX-2 の行である。
+- 入力は、`payment_route`、開発者の区分（`domestic`・`foreign`・`unknown`）、`legal.platform_taxation` の値と有効の日、商品の種類。結果は DT-TAX-002 の行である。
 - 区分は `developer_tax_profiles` に日付つきで持つ。根拠の書類の種類は `legal.tax_residency_evidence` が決める。`unknown` の開発者は、有料の物を売れない。
 - 値のない鍵に当たる行では**売らない**。税を 0 として進めない。
 - 指定の有無は、日付のある値で切り替える。年の国外の分の合計を毎日数え、40 億円で経理と法務に知らせる。
@@ -49,5 +49,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-TAX-2 の全行、DT-TAX-1 の手計算の例。経理が承認する。
-- 性質：1 件ごとの行の和は、払った額と一致する（PROP-LED-1）。月の調整の後、手数料の消費税の残高は、月の合計からの計算と一致する（PROP-LED-3）。
+- 表駆動：DT-TAX-002 の全行、DT-TAX-001 の手計算の例。経理が承認する。
+- 性質：1 件ごとの行の和は、払った額と一致する（PROP-LED-001）。月の調整の後、手数料の消費税の残高は、月の合計からの計算と一致する（PROP-LED-003）。

@@ -2,7 +2,7 @@
 
 公開の後の措置（A0〜A6）の案件、承認、停止の一覧の作り方と届け方、届いた割合の測り方、戻し、利用者と開発者への知らせの設計。全体像は [README.md](README.md) にある。
 
-段・人数・つながらない端末・戻し方は [ADR-0002](../decisions/0002-stopping-apps-after-release.md) の DT-ENF-1・DT-ENF-2 を正とする。この文書は、一覧の形（[ADR-0046](../decisions/0046-stoplist-format-head-and-heartbeat.md)）、承認の中身（[ADR-0047](../decisions/0047-enforcement-approval-payload.md)）、届いた割合（[ADR-0048](../decisions/0048-stop-reach-measurement.md)）を足し、案件から戻しまでをつなぐ。
+段・人数・つながらない端末・戻し方は [ADR-0002](../decisions/0002-stopping-apps-after-release.md) の DT-ENF-001・DT-ENF-002 を正とする。この文書は、一覧の形（[ADR-0046](../decisions/0046-stoplist-format-head-and-heartbeat.md)）、承認の中身（[ADR-0047](../decisions/0047-enforcement-approval-payload.md)）、届いた割合（[ADR-0048](../decisions/0048-stop-reach-measurement.md)）を足し、案件から戻しまでをつなぐ。
 
 ## 1. 範囲
 
@@ -27,14 +27,14 @@ NFR-001〜004、NFR-016（一覧の公開 RTO 30 分）、K1・K2 が効く。
 
 | ID | 要件 |
 | --- | --- |
-| REQ-ENF-1 | A4〜A6 は、DT-ENF-1 の人数の承認の署名なしに、一覧に載らない |
-| REQ-ENF-2 | 決定から 5 分以内に A1〜A3 が効く |
-| REQ-ENF-3 | 承認から 15 分で、オンラインの端末の 95% に一覧が届く。戻しも同じ |
-| REQ-ENF-4 | 承認の画面は、当たるアプリの全部と、止まる端末の数を示す |
-| REQ-ENF-5 | A4 以上は、72 時間以内に別の担当が見直す。時間では戻さない |
-| REQ-ENF-6 | 届いた割合を、だれがどのアプリを入れているかを集めずに測る |
-| REQ-ENF-7 | すべての措置に、根拠・段・承認者・理由のコード・知らせの記録がある |
-| REQ-ENF-8 | 開発者は、自分のアプリの措置に 1 回の異議を出せる |
+| REQ-ENF-001 | A4〜A6 は、DT-ENF-001 の人数の承認の署名なしに、一覧に載らない |
+| REQ-ENF-002 | 決定から 5 分以内に A1〜A3 が効く |
+| REQ-ENF-003 | 承認から 15 分で、オンラインの端末の 95% に一覧が届く。戻しも同じ |
+| REQ-ENF-004 | 承認の画面は、当たるアプリの全部と、止まる端末の数を示す |
+| REQ-ENF-005 | A4 以上は、72 時間以内に別の担当が見直す。時間では戻さない |
+| REQ-ENF-006 | 届いた割合を、だれがどのアプリを入れているかを集めずに測る |
+| REQ-ENF-007 | すべての措置に、根拠・段・承認者・理由のコード・知らせの記録がある |
+| REQ-ENF-008 | 開発者は、自分のアプリの措置に 1 回の異議を出せる |
 
 ## 3. 本家の形（確かめたこと）
 
@@ -53,9 +53,9 @@ A1（新しい入手だけを止め、前の人は更新できる）は、本家
 
 ## 4. 案件と措置
 
-### 4.1 段の選び方（DT-ENF-3）
+### 4.1 段の選び方（DT-ENF-003）
 
-案件を作る人は、上から見て、害を止められる最初の行を選ぶ。段と人数は DT-ENF-1 が正である。
+案件を作る人は、上から見て、害を止められる最初の行を選ぶ。段と人数は DT-ENF-001 が正である。
 
 | 害 | 続いているか | 対象 | 選ぶ段 |
 | --- | --- | --- | --- |
@@ -71,7 +71,7 @@ A1（新しい入手だけを止め、前の人は更新できる）は、本家
 
 - 「続いているか」は、今日も被害の報告か通信が見えるかで決める。分からなければ「続いている」とみなして案件を作り、判断は承認者がする。
 
-### 4.2 措置の状態（DT-ENF-4）
+### 4.2 措置の状態（DT-ENF-004）
 
 | 今 | 出来事 | 次 | 条件 |
 | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ A1（新しい入手だけを止め、前の人は更新できる）は、本家
 | — | 既知のマルウェアとの完全な一致 | `provisional` | A1〜A3 に限る（A1 だけには限らない）。一致しない前のビルドがあれば A1 と A2、なければ A3（仮。ADR-0002。DOC-091）。起動は止めない。A4 以上は不可。24 時間で外れる |
 | `provisional` | 人が確かめた | `active` | T&S の担当 1 人 |
 | `provisional` | 24 時間、または誤りと判断 | `reversed` | 期限の 4 時間前に責任者を呼ぶ |
-| `draft` | A0〜A3 を命じる | `active` | DT-ENF-1 の 1 人。すぐ効く |
+| `draft` | A0〜A3 を命じる | `active` | DT-ENF-001 の 1 人。すぐ効く |
 | `draft` | A4〜A6 の承認を求める | `awaiting_approval` | 軽い段で足りない理由がある |
 | `awaiting_approval` | 人数がそろう | `canary` | 署名が 30 分以内 |
 | `awaiting_approval` | 断る | `declined` | 承認者の 1 人で足りる |
@@ -175,7 +175,7 @@ gantt
 | 21:10 | 通報が 1 時間に 14 件。規則が案件を作り、担当を呼ぶ |
 | 21:25 | 担当が、212 から見つかった画面と通信先を確かめる。211 にはない |
 | 21:28 | 担当 1 人で A3 と `purchase_stop`。A3 の行が効き、21:32 にはどの地域からも目録が取れない |
-| 21:30 | DT-ENF-3 で A4 を選ぶ。4 万台は全体（1,000 万台）の 0.4% なので 2 人 |
+| 21:30 | DT-ENF-003 で A4 を選ぶ。4 万台は全体（1,000 万台）の 0.4% なので 2 人 |
 | 21:47 | T&S とセキュリティの責任者が署名。連番 1902 |
 | 21:53 | 見張りが合格。全体に公開 |
 | 22:02 | 承認から 15 分。オンラインの端末の 95.8% が 1902 以上を報告 |
@@ -200,12 +200,12 @@ gantt
 | 段 | 効かせる場所 | 一覧の行 |
 | --- | --- | --- |
 | A0 | `rollouts` を `paused` または `halted` | なし |
-| A1〜A3 | `enforcement_actions` の行。`storefront-api` が DT-DLV-2 で読む | なし |
+| A1〜A3 | `enforcement_actions` の行。`storefront-api` が DT-DLV-002 で読む | なし |
 | A4 | 一覧と、A2 を必ず合わせる | `build` か `manifest` |
 | A5 | 一覧と、A3・`purchase_stop` を必ず合わせる | `app` |
 | A6 | 一覧と、全アプリの A3・`purchase_stop`、開発者の証明書の失効、支払いの保留の求め | `app` と `cert` |
 
-- ほかのストアから入ったアプリには、A0〜A3 が効かない。A4 以上は安全の理由だけで、`listing` の審査の違反を根拠にできない（DT-OPN-1、[ADR-0010](../decisions/0010-open-distribution-and-payment-routes.md)）。理由のコードに `safety` の印がなければ、`signing-service` が拒む。
+- ほかのストアから入ったアプリには、A0〜A3 が効かない。A4 以上は安全の理由だけで、`listing` の審査の違反を根拠にできない（DT-OPN-001、[ADR-0010](../decisions/0010-open-distribution-and-payment-routes.md)）。理由のコードに `safety` の印がなければ、`signing-service` が拒む。
 - 購入の側へは `enforcement.applied`・`enforcement.reversed` を outbox で送る。使えなかった日数は、受けた側が数える。A4 の後 7 日たっても直したビルドが公開されていなければ、`enforcement.unresolved` を 1 回送る。
 - 措置が付いた・外れたときは、同じ outbox の優先の経路で、検索と店の画面の写し（`storefrontVisible`）を先に替える（[search-and-ranking.md](search-and-ranking.md)）。
 - 大阪への切り替えの後は、連番が 1,000 以上飛ぶことがある（[ADR-0098](../decisions/0098-osaka-recovery-with-stop-path-first.md)）。端末は差分がなければ全体の写しを取る。飛びを誤りとして扱わない。
@@ -225,7 +225,7 @@ gantt
 - 2 つの措置が同じアプリに効いているとき、片方を戻しても、もう片方の行が残れば起動しない。戻しの画面は、残る行を示す。
 - 戻した後の 72 時間は、同じ対象を同じ根拠で止め直せない。新しい根拠が要る。
 
-## 8. 知らせ（DT-ENF-5）
+## 8. 知らせ（DT-ENF-005）
 
 | 段 | 利用者 | 開発者 | いつ |
 | --- | --- | --- | --- |
@@ -287,8 +287,8 @@ gantt
 
 ## 13. テスト
 
-- 表駆動：DT-ENF-1〜5 の全行。A4 以上の全組み合わせで、人数の不足・期限切れ・同じ人・戻しの新しい人なしを拒む。
-- 性質：PROP-ENF-1（差分をどう配っても写しと一致）、PROP-ENF-2（対象の外は止まらない）、PROP-ENF-3（出し直しで中身が変わらない）、PROP-ENF-4（届いた割合の記録に、アプリとアカウントが並ばない）。PROP-ENF-5：効いている A4〜A6 の措置の集まりと、一覧の行は、いつも 1 対 1 で説明できる。
+- 表駆動：DT-ENF-001〜005 の全行。A4 以上の全組み合わせで、人数の不足・期限切れ・同じ人・戻しの新しい人なしを拒む。
+- 性質：PROP-ENF-001（差分をどう配っても写しと一致）、PROP-ENF-002（対象の外は止まらない）、PROP-ENF-003（出し直しで中身が変わらない）、PROP-ENF-004（届いた割合の記録に、アプリとアカウントが並ばない）。PROP-ENF-005：効いている A4〜A6 の措置の集まりと、一覧の行は、いつも 1 対 1 で説明できる。
 - 参照：`stoplist-ref` と毎晩比べる。
 - 障害の注入：公開の各段で `enforcement-service` を落とし、二重の連番と抜けがないこと。
 - 訓練：毎月、見張りのアプリを A4 で止めて戻す。四半期に 1 回は夜間に、わざと対象を誤らせた案件を混ぜる。
@@ -315,8 +315,8 @@ gantt
 
 quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/enforcement.md](data-model/enforcement.md) に移した。下の表の案は、提案の記録である。
 
-- quality.md：DT-ENF-3〜5、PROP-ENF-3〜5 を足す。判定基準に「頭の古さ 2 時間以内」を足す。
-- runbooks：`malicious-app-stop.md` に DT-ENF-3 への参照を足す。`stoplist-head-stale.md`（頭の出し直しの停止）を新しく作る。README の 1 節に、頭の古さの SLI を足す。
+- quality.md：DT-ENF-003〜005、PROP-ENF-003〜005 を足す。判定基準に「頭の古さ 2 時間以内」を足す。
+- runbooks：`malicious-app-stop.md` に DT-ENF-003 への参照を足す。`stoplist-head-stale.md`（頭の出し直しの停止）を新しく作る。README の 1 節に、頭の古さの SLI を足す。
 - data-model（`catalog`）：
   - `enforcement_cases`（`case_id`, `source`, `subject`, `evidence_refs`, `opened_by`）
   - `enforcement_actions`（`action_id`, `case_id`, `level`, `target`, `reason_code`, `safety`, `state`, `rows_hash`, `impact`, `review_due_at`）、`enforcement_events`（追記だけ。`origin` は `operator` か `recovered`。後者は、切り替えの後に配った一覧から書き戻した行）

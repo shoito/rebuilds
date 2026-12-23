@@ -168,7 +168,7 @@ erDiagram
 | `grant_id` | `uuid` | 不可 | 主キー |
 | `operator_id` | `text` | 不可 | 外部キー |
 | `case_id` | `text` | 不可 |  |
-| `operation` | `text` | 不可 | DT-OPS-2 の操作 |
+| `operation` | `text` | 不可 | DT-OPS-002 の操作 |
 | `approved_by` | `text[]` | 不可 |  |
 | `approval_signature` | `bytea` | 可 |  |
 | `expires_at` | `timestamptz` | 不可 | 2 時間。break-glass は 4 時間 |

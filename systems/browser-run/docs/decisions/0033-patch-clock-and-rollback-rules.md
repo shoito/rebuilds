@@ -23,7 +23,7 @@ FAQ は、直しの内容が Chromium の公開のソースに載ると、欠陥
 
 ## Decision
 
-1 を採用する。期限の決定表（DT-PATCH-1）と、戻し方の決定表（DT-PATCH-2）の正本は [browser-supply-and-patching.md](../architecture/browser-supply-and-patching.md) に置く。
+1 を採用する。期限の決定表（DT-PATCH-001）と、戻し方の決定表（DT-PATCH-002）の正本は [browser-supply-and-patching.md](../architecture/browser-supply-and-patching.md) に置く。
 
 - 期限は、Chrome の公開の告知の文面と、公開の「悪用が確かめられた欠陥の一覧」（CISA の KEV）だけで決める。読み取れなければ、厳しいほうにする。見張りの道具が 1 時間ごとに読み、案を出す。人は、期限を短くすることだけができる。
 - 時計は、告知の公開の時刻から始める。途中で次のバージョンが出ても、前の時計は止めない。新しい世代が前の直しを含むなら、新しい世代が行き渡った時に、両方の時計が止まる。
@@ -43,6 +43,6 @@ FAQ は、直しの内容が Chromium の公開のソースに載ると、欠陥
 
 ## Confirmation
 
-- DT-PATCH-1・DT-PATCH-2 の全行を、過去の告知の文面を真似た合成の入力で確かめる。
-- 性質（PROP-SUP-2）：任意の順でバージョンが出ても、時計の始まりが後ろにずれない。
+- DT-PATCH-001・DT-PATCH-002 の全行を、過去の告知の文面を真似た合成の入力で確かめる。
+- 性質（PROP-SUP-002）：任意の順でバージョンが出ても、時計の始まりが後ろにずれない。
 - 四半期の訓練で、24 時間の内訳を測る。

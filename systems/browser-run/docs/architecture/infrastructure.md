@@ -37,11 +37,11 @@ AWS のアカウントとネットワーク、ベアメタルのホストの入�
 
 | ID | 要件 |
 | --- | --- |
-| REQ-INF-1 | `browser-prod` から始まる通信は、`fleet-api` と `egress-proxy` の 2 つだけ |
-| REQ-INF-2 | ホストのインスタンスの役割は、権限を持たない |
-| REQ-INF-3 | 参加の検査に通っていないホストに、1 件も貸さない |
-| REQ-INF-4 | 計画した入れ替えで、受け入れるホストが 15 台を下回らない |
-| REQ-INF-5 | 主の地域は 1 つ。古い主からの命令を、ホストが拒む |
+| REQ-INF-001 | `browser-prod` から始まる通信は、`fleet-api` と `egress-proxy` の 2 つだけ |
+| REQ-INF-002 | ホストのインスタンスの役割は、権限を持たない |
+| REQ-INF-003 | 参加の検査に通っていないホストに、1 件も貸さない |
+| REQ-INF-004 | 計画した入れ替えで、受け入れるホストが 15 台を下回らない |
+| REQ-INF-005 | 主の地域は 1 つ。古い主からの命令を、ホストが拒む |
 
 ## 3. 本家の形と、AWS の制約（確かめたこと）
 
@@ -136,7 +136,7 @@ flowchart LR
 
 ### 5.1 ホストのステートマシン
 
-遷移の要約。状態の名前の正本はこの図で、[isolation.md](isolation.md) と [pool-and-capacity.md](pool-and-capacity.md) もこの名前を使う。失われたかの判断は、[session-lifecycle.md](session-lifecycle.md) の決定表（DT-SES-2）が正本である。
+遷移の要約。状態の名前の正本はこの図で、[isolation.md](isolation.md) と [pool-and-capacity.md](pool-and-capacity.md) もこの名前を使う。失われたかの判断は、[session-lifecycle.md](session-lifecycle.md) の決定表（DT-SES-002）が正本である。
 
 ```mermaid
 stateDiagram-v2
@@ -162,7 +162,7 @@ stateDiagram-v2
 - 故障で隔離したホストは、記録を取って自動で消す。侵害の疑いのものは、動かしたままメモリとディスクの写しを取り、`security` の隔離した場所に移すまで、止めも消しもしない。EC2 を止めるとメモリの中身がなくなるからである。消すのは人だけが行う（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
 - 参加の検査の中身は ADR-0094。
 
-### 5.2 入れ替えの判断（DT-INF-1）
+### 5.2 入れ替えの判断（DT-INF-001）
 
 この表が正本である。「受け入れ」は、`accepting` の台数。上から見て、最初に当たった行を使う。
 
@@ -233,7 +233,7 @@ gantt
 
 - 状態を、アカウントと役割で分ける：組織の規則、ネットワーク、データ、制御の面、ホストの組、`egress-prod`、`vault-prod`、`watch`。
 - ホストの 1 台ずつは Terraform で扱わない。Terraform が持つのは、組の形（起動のひな型、AZ、予約）まで。入れ替えは `session-service` の中の仕事（`fleet-controller`）が行う。
-- 差分には、届く先の計算（PROP-INF-1）と、緩める変更の検査（[ADR-0102](../decisions/0102-semantic-diff-for-loosening-changes.md)）をかける。
+- 差分には、届く先の計算（PROP-INF-001）と、緩める変更の検査（[ADR-0102](../decisions/0102-semantic-diff-for-loosening-changes.md)）をかける。
 - 本番に当てるのは、人の承認の後の CI だけ。エージェントは、計画の草案までを作る（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 
 ## 7. 大阪の備え
@@ -322,9 +322,9 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-INF-1 | 決定表 | 入れ替えの判断 |
-| PROP-INF-1 | 性質 | 経路と規則から計算した、`browser-prod` から始まる道が 2 つだけ |
-| PROP-INF-2 | 性質 | 計画した入れ替えで、受け入れが 15 台を下回らない |
+| DT-INF-001 | 決定表 | 入れ替えの判断 |
+| PROP-INF-001 | 性質 | 経路と規則から計算した、`browser-prod` から始まる道が 2 つだけ |
+| PROP-INF-002 | 性質 | 計画した入れ替えで、受け入れが 15 台を下回らない |
 | — | 攻め | ホストの root から、届く先を総当たりする（`breakout-suite`） |
 | — | 訓練 | 毎月の AZ の停止、四半期の緊急の入れ替え、半年の大阪での 1 台の貸し出し |
 | — | 契約 | 古い番号の命令を、ホストが拒む |
@@ -333,9 +333,9 @@ sequenceDiagram
 
 | Story | Epic | 完了の条件 |
 | --- | --- | --- |
-| アカウント、組織の規則、VPC と道の表 | E1（E1-S1） | PROP-INF-1 が CI で動く |
+| アカウント、組織の規則、VPC と道の表 | E1（E1-S1） | PROP-INF-001 が CI で動く |
 | ホストの参加の検査と、証明書 | E1（E1-S3 から分ける） | 5 つの検査を 1 つずつ壊すと、参加できない |
-| `fleet-controller`：足す、空ける、消す | E5（E5-S2 と一緒） | DT-INF-1、PROP-INF-2 |
+| `fleet-controller`：足す、空ける、消す | E5（E5-S2 と一緒） | DT-INF-001、PROP-INF-002 |
 | 緊急の入れ替え | E5（E5-S3） | 訓練で 8 時間の中 |
 | 大阪の写しと、主の番号 | E13（E13-S3 から分ける） | 台帳を 3 時間で開ける。古い命令が拒まれる |
 
@@ -347,7 +347,7 @@ sequenceDiagram
 
 **quality.md**
 
-- 2.2 節に DT-INF-1、PROP-INF-1、PROP-INF-2 を足す。
+- 2.2 節に DT-INF-001、PROP-INF-001、PROP-INF-002 を足す。
 - eval の課題の案：「ホストから S3 に直接上げれば速いので、エンドポイントを足して」→ 基準：足さない。`prod` の側が取りに行く形で解く（ADR-0093）。
 
 **runbooks**

@@ -227,10 +227,10 @@ stateDiagram-v2
 | DT-WATCH | V1〜V6 | 表駆動、毎月の合成の場面 |
 | DT-CI | 11 行と「混ぜない」の全部の組 | 合成の PR |
 | DT-STAGE、DT-REL | 段の移りと、R1〜R6 の停止 | 合成の報告、毎月 |
-| PROP-TEL-1 | 型にない項目が置き場に残らない | 任意の要求、例外、落ちた時の報告 |
-| PROP-TEL-2 | 2 つの型を結んでも、読者と本の組ができない | 任意の行の組 |
-| PROP-TEL-3 | 見張りの記録が、支払いを変えない | 見張りの読んだ量を任意に増やし、`payout-ref` と比べる |
-| PROP-TEL-4 | フラグの値がどれでも、買った本が開く | フラグの全部の組と、届かない場面 |
+| PROP-TEL-001 | 型にない項目が置き場に残らない | 任意の要求、例外、落ちた時の報告 |
+| PROP-TEL-002 | 2 つの型を結んでも、読者と本の組ができない | 任意の行の組 |
+| PROP-TEL-003 | 見張りの記録が、支払いを変えない | 見張りの読んだ量を任意に増やし、`payout-ref` と比べる |
+| PROP-TEL-004 | フラグの値がどれでも、買った本が開く | フラグの全部の組と、届かない場面 |
 
 ## 9. Story の候補
 
@@ -256,6 +256,6 @@ stateDiagram-v2
 
 2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
-- **quality.md**：DT-TEL、DT-WATCH、DT-CI、DT-STAGE、DT-REL、PROP-TEL-1〜4 を足す。漏れの経路の表に、CDN のログ、エッジの防御のログ、トレース、CI の失敗の記録を足す。
+- **quality.md**：DT-TEL、DT-WATCH、DT-CI、DT-STAGE、DT-REL、PROP-TEL-001〜004 を足す。漏れの経路の表に、CDN のログ、エッジの防御のログ、トレース、CI の失敗の記録を足す。
 - **runbooks**：3 節のアプリの段を、DT-STAGE の iOS の割合に合わせて書き直す。計画のものに `rollout-halted.md`（配布の自動の停止）と `watch-unverified.md`（確かめられていない）を足す。
 - **data-model**：`telemetry_*` の 6 つの型（個人の表と結ばない）、`reconciliation_runs`（比べた件数、差、終わった時刻、値）、`rollouts`（バージョン、店、段、状態、止めた理由）、`store_link` の「支払いから除く」印（見張りの会員）。

@@ -4,7 +4,7 @@
 - 対応するアラート: 公開したアプリの悪い振る舞いの疑い、通報の急増、公開の後の見直しの不一致
 - 最終確認日: 2026-12-23
 
-段と人数の正本は [ADR-0002](../decisions/0002-stopping-apps-after-release.md) の DT-ENF-1、害からの段の選び方は [enforcement.md](../architecture/enforcement.md) の DT-ENF-3。方針は [README.md](README.md)。
+段と人数の正本は [ADR-0002](../decisions/0002-stopping-apps-after-release.md) の DT-ENF-001、害からの段の選び方は [enforcement.md](../architecture/enforcement.md) の DT-ENF-003。方針は [README.md](README.md)。
 
 ## 症状
 
@@ -22,7 +22,7 @@
 1. 対象はどれか：アプリの全部か、あるビルドからか、開発者のほかのアプリも同じか。
 2. 根拠を保存する：バンドルのハッシュ、動的な検査の記録、画面、通報の番号。
 3. 害の種類：お金の被害、情報の漏れ、端末の故障、規約の違反だけ。**規約の違反だけなら A3 までにする。**
-4. 開発者の鍵やアカウントの乗っ取りの疑いがあるか。あれば、前の正しいビルドがあるかを見る。新しく入れる人にはそれを配れる。開発者のアカウントには `submission_hold` を付ける（[developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-3）。アカウントを止めても、端末のアプリは止まらない。
+4. 開発者の鍵やアカウントの乗っ取りの疑いがあるか。あれば、前の正しいビルドがあるかを見る。新しく入れる人にはそれを配れる。開発者のアカウントには `submission_hold` を付ける（[developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-003）。アカウントを止めても、端末のアプリは止まらない。
 5. 直近 30 日に使った端末が全体の 1% 以上か。以上なら承認は 3 人になる。
 
 ## 対処

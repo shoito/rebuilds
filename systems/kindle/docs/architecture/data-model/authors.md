@@ -58,7 +58,7 @@ erDiagram
 | `account_suspended` | `boolean` | 不可 | — |
 | `sensitive_actions_locked_at` | `timestamptz` | 可 | 「これは私ではない」の後 |
 
-- 振り込みの指図は、`payout_hold_until` を過ぎ、`payout_block_reason` が空の時だけ作る（PROP-SEC-4）。
+- 振り込みの指図は、`payout_hold_until` を過ぎ、`payout_block_reason` が空の時だけ作る（PROP-SEC-004）。
 
 ### 2.2 `author_members`
 

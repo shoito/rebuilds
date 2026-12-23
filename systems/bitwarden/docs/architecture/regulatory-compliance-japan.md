@@ -98,7 +98,7 @@ flowchart LR
 
 ## 4. 設計
 
-### 4.1 `legal.*` の一覧（DT-LEGAL-1）
+### 4.1 `legal.*` の一覧（DT-LEGAL-001）
 
 この表が正本である。ほかの領域が鍵を足すときは、この表に行を足す。
 
@@ -266,8 +266,8 @@ S1 の一覧。国と相手の名称は、選定と契約の後に確かめて�
 
 ## 9. テスト
 
-- 表駆動：DT-LEGAL-1 の全部の鍵の未設定。
-- PROP-LEGAL-1：サーバーの `legal.*` の任意の値で、端末の送信が「組み込みの上限と利用者の選択」を超えない。
+- 表駆動：DT-LEGAL-001 の全部の鍵の未設定。
+- PROP-LEGAL-001：サーバーの `legal.*` の任意の値で、端末の送信が「組み込みの上限と利用者の選択」を超えない。
 - 通信の検査：全操作で、台帳にない宛先と項目が 0 件。
 - 権限の検査：取り出しの道具が、許可の一覧の外に届かない。
 - 訓練：模擬の求め（年 1 回）、漏えいの材料の引き渡し（侵害の訓練と一緒に）。
@@ -276,7 +276,7 @@ S1 の一覧。国と相手の名称は、選定と契約の後に確かめて�
 
 | Story | Epic |
 | --- | --- |
-| `legal-config-catalog`：DT-LEGAL-1、lint、適用の手順 | E1（枠）、E13（値） |
+| `legal-config-catalog`：DT-LEGAL-001、lint、適用の手順 | E1（枠）、E13（値） |
 | `destination-register`：台帳、CSP の生成、説明の画面 | E1（枠）、E10 |
 | `authority-request-tool`：台帳、保全の印、取り出し | E13（L4 の後） |
 | `breach-evidence-pack`：4.3 節の材料を作る問い合わせ | E13 |
@@ -298,7 +298,7 @@ S1 の一覧。国と相手の名称は、選定と契約の後に確かめて�
 
 ## 12. quality.md・runbooks・data-model への項目
 
-- quality.md：DT-LEGAL-1、PROP-LEGAL-1。2.1 節の法務の関門に「台帳の行の変更」を足す。
+- quality.md：DT-LEGAL-001、PROP-LEGAL-001。2.1 節の法務の関門に「台帳の行の変更」を足す。
 - runbooks：`legal-request.md`（計画、E13）に 4.4 節の流れ。`vault-store-breach.md` のエスカレーションに 4.3 節の時間の表。
 - data-model：
   - `legal_config_values`：鍵、値、有効の期間、承認の記録の番号

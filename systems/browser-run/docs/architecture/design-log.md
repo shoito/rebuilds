@@ -20,13 +20,13 @@
 | 許可の一覧は「途中で広げられない」（ADR-0006）のに、新しいホストを承認できる（ADR-0010） | 一覧は途中で広がらない。人の承認で、別に 10 分の許しを足す。許しは一覧を変えない | [ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md)、[ADR-0010](../decisions/0010-prompt-injection-and-approval-gates.md)、[ADR-0043](../decisions/0043-forced-approval-flow-and-grants.md)、[ADR-0052](../decisions/0052-allowlist-patterns-and-exceptions.md) |
 | 見えない引き渡しで「記録も止まる」と、「操作の記録はいつも書く」 | 止まるのは画面の記録と、人の入力の中身。操作の記録は書き続ける | [ADR-0008](../decisions/0008-live-view-and-control-lock.md)、[ADR-0009](../decisions/0009-recording-format-masking-retention.md)、[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md) |
 | 画面の記録の秘密の検査が、全部の秘密を見つけるように読めた | 指紋で見つけるのは、本システムが差し込んだ秘密だけ。人が打った値、変形された値、画像の中の文字は見つからないと書いた | [ADR-0009](../decisions/0009-recording-format-masking-retention.md) |
-| 送り先の判定の順が、ADR-0006 と DT-EGR-1 で違った | DT-EGR-1 を正本にし、速さの判定はつなぐ前に置いた | [ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md) |
+| 送り先の判定の順が、ADR-0006 と DT-EGR-001 で違った | DT-EGR-001 を正本にし、速さの判定はつなぐ前に置いた | [ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md) |
 | CDP の表に、クライアントが必ず送る命令の扱いがなかった。未分類の命令があるとブラウザを更新できないと読めた | `Browser.setDownloadBehavior` などは直して受ける（ADR-0038）。新しい命令は `unreviewed` の行として止めたまま、更新は進める（ADR-0035） | [ADR-0005](../decisions/0005-cdp-gateway-and-command-allowlist.md)、[README.md](README.md) の 6 節 |
 | `file-service`・`file-scanner`・`extract-worker`・`robots-fetcher` が README とネットワークの設計になかった | 部品の表と図に足した。検査と変換は、権限のないプロセスを 1 件ごとに作って捨てる | [README.md](README.md) の 1.2 節、[infrastructure.md](infrastructure.md) の 4.2 節 |
-| ADR-0004 の図に、`allocating` からの終わりと、`idle` からの drain がなかった。PROP-SES-1 は、壊せないホストがあると満たせない | 図に足し、正本は DT-SES-1 とした。PROP-SES-1 は、隔離したホストのものを除く | [ADR-0004](../decisions/0004-session-lifecycle-drain-and-patching.md)、[session-lifecycle.md](session-lifecycle.md) |
+| ADR-0004 の図に、`allocating` からの終わりと、`idle` からの drain がなかった。PROP-SES-001 は、壊せないホストがあると満たせない | 図に足し、正本は DT-SES-001 とした。PROP-SES-001 は、隔離したホストのものを除く | [ADR-0004](../decisions/0004-session-lifecycle-drain-and-patching.md)、[session-lifecycle.md](session-lifecycle.md) |
 | 秘密の承認を `cdp-gateway` の申告で通す形に読めた | 台帳で承認を確かめた `api` が許しに署名し、`secret-vault` が自分で確かめて使い切る | [secrets.md](secrets.md) の S10、[mcp-and-agent-safety.md](mcp-and-agent-safety.md) の 7 節 |
 | `secret-vault` への登録と終わりの知らせを、どの領域も持っていなかった | `session-service` が、割り当ての前に登録し、終わりを outbox で知らせる。登録できなければ、秘密を宣言したセッションを作らない | [session-lifecycle.md](session-lifecycle.md) の 4.3 節 |
-| 承認の知らせに秘密の名前を入れてよいか（K10 と K11） | 画面には出す。Webhook・メールには出さない | [secrets.md](secrets.md) の DT-LEAK-1 |
+| 承認の知らせに秘密の名前を入れてよいか（K10 と K11） | 画面には出す。Webhook・メールには出さない | [secrets.md](secrets.md) の DT-LEAK-001 |
 | 拒むホストの証明書の一覧を、`cdp-gateway` が受けていなかった | `egress-proxy` と同じ署名した一覧を受け、5 秒で新旧の接続を切る | [cdp-gateway.md](cdp-gateway.md) の 7 節 |
 | 速さを数える単位が、オリジンとホストに分かれていた。「IP で毎秒 10」の意味がなかった | ホストごとに数える（`http` と `https` を合わせる）。IP の上限は、クロールの新しい接続の、全テナントの合計 | [ADR-0011](../decisions/0011-crawler-identity-and-politeness.md) ほか |
 | 1 回だけの操作も署名が要るのに、`bot-signer` が E11 にあった | E6-S4 に移した。`legal.*` の一覧を作る Story も E1-S9 に足した | [roadmap.md](../roadmap.md) |
@@ -45,7 +45,7 @@
 | Dev・Ops | 操作の記録が 5 分か 4 MiB 書けないとき、自動の書き込みを止めてよいか（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)）。止めれば仕事が止まり、続ければ記録に穴があく。**結果（2026-12-23）**：止めると決めた。対象は自動の `write` と `secret_read`（DOC-068） |
 | Dev | 「IP ごとに毎秒 10」を、クロールの新しい接続の全テナントの合計と読んだこと（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)）。**結果（2026-12-23）**：この読みで決めた（DOC-069） |
 | QA | 引き渡しの期限を始めから 10 分より長くしたとき、WCAG 2.2.1 の「10 回以上延ばせる」を満たせるか（[live-view-and-handoff.md](live-view-and-handoff.md) の 4.7 節）。**仮の扱い（2026-12-23）**：始めの期限を 1〜10 分に絞る。QA の確認待ち（DOC-070） |
-| セキュリティ | CDP の命令 682 個の分類（[cdp-gateway.md](cdp-gateway.md) の DT-CDP-1）。**仮の扱い（2026-12-23）**：危険が大きい 5 つを狭い側に倒し、見直しの順番を 4.3.1 節に書いた。セキュリティと Dev の確認待ち（DOC-071） |
+| セキュリティ | CDP の命令 682 個の分類（[cdp-gateway.md](cdp-gateway.md) の DT-CDP-001）。**仮の扱い（2026-12-23）**：危険が大きい 5 つを狭い側に倒し、見直しの順番を 4.3.1 節に書いた。セキュリティと Dev の確認待ち（DOC-071） |
 | セキュリティ | RLS の外に置く表の一覧（[tenancy-and-access.md](tenancy-and-access.md) の 6 節）。**仮の扱い（2026-12-23）**：抜けていた `price_book` を足し、承認まで表を増やさない（DOC-072） |
 | 法務・PM | 期間の決まっていなかった行の保持（[ADR-0083](../decisions/0083-row-retention-where-undecided.md)）。**仮の扱い（2026-12-23）**：案の値のまま持ち、本番では有効にしない（DOC-073） |
 | Dev・法務 | 保全の写しを大阪にも置くか。**結果（2026-12-23）**：置くと決めた（[ADR-0095](../decisions/0095-osaka-standby-without-browser-hosts.md)）。保全の範囲と期間は L9 の確認待ち（DOC-074） |

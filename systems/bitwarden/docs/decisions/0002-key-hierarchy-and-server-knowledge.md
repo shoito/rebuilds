@@ -105,5 +105,5 @@ date: 2026-12-23
 ## Confirmation
 
 - スキーマの検査：サーバーの API と DB に、「知らないこと」に当たる項目の平文の列・フィールドがない。許可の一覧の外の列を足す変更は CI で落とす。
-- 性質のテスト（PROP-KEY-1〜3。[crypto-core.md](../architecture/crypto-core.md) の 8 節）：任意の保管庫で、サーバーへ送った全部のバイト列に、目印の平文・AK・マスターパスワード・`export_key` が現れない。
+- 性質のテスト（PROP-KEY-001〜003。[crypto-core.md](../architecture/crypto-core.md) の 8 節）：任意の保管庫で、サーバーへ送った全部のバイト列に、目印の平文・AK・マスターパスワード・`export_key` が現れない。
 - 独立した暗号のレビューで、導出のラベルの分け方と、この攻撃者の表を確かめる（ADR-0001）。

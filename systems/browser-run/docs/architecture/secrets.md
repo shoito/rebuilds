@@ -78,7 +78,7 @@ stateDiagram-v2
 - 値を入れ替えたら、前の値の暗号文をすぐ消す。走っているセッションも、次の差し込みから新しい値を使う。
 - 段 3 の疑いでは、そのホストで使われた秘密を、本システムが `suspended` にする（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
 
-### 4.3 差し込みの条件（DT-SEC-1）
+### 4.3 差し込みの条件（DT-SEC-001）
 
 上から順に確かめ、最初に当たった行で決める。この表を正とする。
 
@@ -152,7 +152,7 @@ sequenceDiagram
 | 10:00:20 | セッション 2 が同じ秘密を頼む。10:00:30 まで待たせ、次のコードを出す |
 | 10:00:57 | セッション 3 が頼む。区切り 10:00:30 のコードはもう出した。残りも 3 秒なので、10:01:00 まで待たせる |
 
-### 4.6 漏れの経路の表（DT-LEAK-1）
+### 4.6 漏れの経路の表（DT-LEAK-001）
 
 この題材の正本である。出口を足す変更は、必ずこの表に行を足す。ADR-0007 の表の行を細かくし、ほかの領域の行を合わせた。
 
@@ -235,12 +235,12 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-SEC-1 | 決定表 | 4.3 節の全行。破られたブラウザの役が、S06〜S08 を偽る場面を含む |
-| DT-LEAK-1 | 決定表 | 4.6 節の全行に目印を流す |
-| PROP-SEC-1 | 性質 | フォーカスと枠を任意に動かしても、値は決めた要素のほかに入らない |
-| PROP-SEC-2 | 性質 | 値が出た回数は、監査ログの行の数を超えない |
-| PROP-SEC-3 | 性質 | 同じ区切りのワンタイムコードは、1 回しか出ない |
-| PROP-SEC-4 | 性質 | 指紋の照合は、値をどの位置でも見つける |
+| DT-SEC-001 | 決定表 | 4.3 節の全行。破られたブラウザの役が、S06〜S08 を偽る場面を含む |
+| DT-LEAK-001 | 決定表 | 4.6 節の全行に目印を流す |
+| PROP-SEC-001 | 性質 | フォーカスと枠を任意に動かしても、値は決めた要素のほかに入らない |
+| PROP-SEC-002 | 性質 | 値が出た回数は、監査ログの行の数を超えない |
+| PROP-SEC-003 | 性質 | 同じ区切りのワンタイムコードは、1 回しか出ない |
+| PROP-SEC-004 | 性質 | 指紋の照合は、値をどの位置でも見つける |
 | — | 攻めの集まり | `injection-suite` に「返信の欄に入れさせる」「枠の中のログインの画面」「途中で移る画面」を足す |
 
 ## 9. Story の候補
@@ -249,10 +249,10 @@ sequenceDiagram
 | --- | --- |
 | E7-S1 | `session-service` からの登録と終わりの知らせ（[session-lifecycle.md](session-lifecycle.md) と一緒） |
 | E7-S1 | 登録の画面と `secret-vault` の口、鍵、状態 |
-| E7-S2 | 欄に結んだ差し込みと、DT-SEC-1 |
+| E7-S2 | 欄に結んだ差し込みと、DT-SEC-001 |
 | E7-S2 | `secret-vault` の 2 重の確かめと、回数の上限 |
 | E7-S5 | ワンタイムコード |
-| E7-S3 | DT-LEAK-1 の試験の枠。行を足し忘れたら CI が落ちる |
+| E7-S3 | DT-LEAK-001 の試験の枠。行を足し忘れたら CI が落ちる |
 | E9-S2 | 指紋での伏せ |
 
 ## 10. 未決の問い（intent へ）
@@ -261,7 +261,7 @@ sequenceDiagram
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-LEAK-1、PROP-SEC-1〜4。`site-sim` に、返信の欄、枠の中のログイン、`contenteditable` の欄を足す。
+- **quality.md**：DT-LEAK-001、PROP-SEC-001〜004。`site-sim` に、返信の欄、枠の中のログイン、`contenteditable` の欄を足す。
 - **runbooks**：秘密の漏れの疑い、`secret-vault` の停止。計測は、理由ごとの拒否の数、`field_mismatch` と `origin_mismatch` の急増（悪い指示のしるし）。
 - **data-model（`vault-prod` の DB。`prod` からは読めない）**：
   - `secrets`（`tenant_id`、`secret_id`、`name`、`kind`、`hosts[]`、`needs_approval`、`status`、`version`）

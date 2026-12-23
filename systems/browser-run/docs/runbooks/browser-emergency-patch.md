@@ -34,9 +34,9 @@
 1. 始めに、温めてある古い VM を捨て、できた順に新しいイメージで作り直す。
 2. サンドボックスの脱出を含むなら、`ops.secret_injection_enabled` を閉じるかを IC が決める。閉じると、ログインの要る仕事が止まる。
 3. 引き渡しの途中の人には、画面に残りの時間を出す。
-4. 互換の試験が落ちても、隔離の試験が通れば進めてよい。壊れるクライアントを知らせる（[observability-and-release.md](../architecture/observability-and-release.md) の DT-REL-1 の R06）。
-5. 足す台を確保できなければ、IC が次のどちらかを選ぶ（[infrastructure.md](../architecture/infrastructure.md) の DT-INF-1 の I08）：AZ ごとに 1 台を先に空ける（受け入れは 12 台。その間に AZ を失うと足りない）、または新しい貸し出しを絞る。
-6. 新しい世代に不具合が見つかったら、古い世代に戻す前に、[browser-supply-and-patching.md](../architecture/browser-supply-and-patching.md) の DT-PATCH-2 を引く。欠陥のある世代には戻さない。
+4. 互換の試験が落ちても、隔離の試験が通れば進めてよい。壊れるクライアントを知らせる（[observability-and-release.md](../architecture/observability-and-release.md) の DT-REL-001 の R06）。
+5. 足す台を確保できなければ、IC が次のどちらかを選ぶ（[infrastructure.md](../architecture/infrastructure.md) の DT-INF-001 の I08）：AZ ごとに 1 台を先に空ける（受け入れは 12 台。その間に AZ を失うと足りない）、または新しい貸し出しを絞る。
+6. 新しい世代に不具合が見つかったら、古い世代に戻す前に、[browser-supply-and-patching.md](../architecture/browser-supply-and-patching.md) の DT-PATCH-002 を引く。欠陥のある世代には戻さない。
 7. **してはいけないこと**：試験の skip。未分類の命令を通すこと。
 
 ## エスカレーション

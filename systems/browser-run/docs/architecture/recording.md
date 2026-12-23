@@ -17,9 +17,9 @@
 
 | もの | 任せる領域 |
 | --- | --- |
-| 秘密の指紋と、漏れの経路の表 | [secrets.md](secrets.md)（DT-LEAK-1 の K06〜K08） |
+| 秘密の指紋と、漏れの経路の表 | [secrets.md](secrets.md)（DT-LEAK-001 の K06〜K08） |
 | 送り先の判定と、接続の行の中身 | [egress-control.md](egress-control.md) の 4.6 節 |
-| 引き渡しの状態 | [live-view-and-handoff.md](live-view-and-handoff.md)（DT-CTL-2） |
+| 引き渡しの状態 | [live-view-and-handoff.md](live-view-and-handoff.md)（DT-CTL-002） |
 | 監査ログ（誰が何を許したか） | [tenancy-and-access.md](tenancy-and-access.md) |
 | 保全の案件と、開示の手順 | [abuse-and-legal.md](abuse-and-legal.md) の 7 節 |
 | 記録を見る役割 | [tenancy-and-access.md](tenancy-and-access.md) の 4.2 節 |
@@ -82,7 +82,7 @@ flowchart LR
 - 2 つの記録は、別の置き場所に別の名前で置く。1 つのファイルに混ぜない。
 - `host-agent` は、記録を書かない。渡した命令の数だけを持ち、欠けを数えるのに使う。
 
-### 4.2 操作の記録に書くもの（DT-REC-1）
+### 4.2 操作の記録に書くもの（DT-REC-001）
 
 | 行の種類 | 書く | 書かない |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ stateDiagram-v2
   erased --> [*]
 ```
 
-### 4.5 消去の表（DT-REC-2）
+### 4.5 消去の表（DT-REC-002）
 
 | 行 | 期限 | テナントの消去 | 保全・仮の印 | すること |
 | --- | --- | --- | --- | --- |
@@ -230,11 +230,11 @@ stateDiagram-v2
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-REC-1 | 決定表 | 4.2 節の全行に目印を流し、「書かない」が 0 件 |
-| DT-REC-2 | 決定表 | 4.5 節の全行 |
-| PROP-REC-1 | 性質 | 渡った命令の数 ＝ 行の数 ＋ 欠けの合計 |
-| PROP-REC-2 | 性質 | 欄の値も長さも、画面の記録に残らない |
-| PROP-REC-3 | 性質 | 保全に成功した記録は、消えない |
+| DT-REC-001 | 決定表 | 4.2 節の全行に目印を流し、「書かない」が 0 件 |
+| DT-REC-002 | 決定表 | 4.5 節の全行 |
+| PROP-REC-001 | 性質 | 渡った命令の数 ＝ 行の数 ＋ 欠けの合計 |
+| PROP-REC-002 | 性質 | 欄の値も長さも、画面の記録に残らない |
+| PROP-REC-003 | 性質 | 保全に成功した記録は、消えない |
 | — | 攻めの集まり | 偽のイベント、動くスクリプトを含む記録、巨大なイベント、時計の偽り |
 | — | 障害の注入 | S3 の停止、中継の停止、大阪の消去の失敗 |
 
@@ -257,7 +257,7 @@ stateDiagram-v2
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-REC-1・2、PROP-REC-1〜3。毎日の照らし合わせに、大阪の写しを含める。
+- **quality.md**：DT-REC-001・002、PROP-REC-001〜003。毎日の照らし合わせに、大阪の写しを含める。
 - **runbooks**：記録が書けない（自動の操作が止まる前に気づく）、消し残し、記録に秘密が見つかった（対象の記録を見えなくし、秘密を替えてもらう）。計測は、受け取りの遅れ、欠けの数、捨てたイベントの数、期限を過ぎた物の数。
 - **data-model（Aurora）**：
   - `recordings`（`recording_id`、`tenant_id`、`session_id`、`kind`、`status`、`started_at`、`ended_at`、`expires_at`、`erase_requested_at`、`wrapped_key`、`bytes`、`gap_count`、`stop_reason`、`mask_config_version`、`erased_at`）

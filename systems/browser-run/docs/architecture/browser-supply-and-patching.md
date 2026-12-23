@@ -9,7 +9,7 @@ Chromium の取り込み、ゲストのイメージ、フォント、起動の�
 - Chromium の新しいバージョンの見張りと、取り込み、ビルド
 - ゲストのイメージの中身と署名、フォント
 - ブラウザの起動の設定
-- 直しの期限の当て方（DT-PATCH-1）、戻し方（DT-PATCH-2）、古さの指標
+- 直しの期限の当て方（DT-PATCH-001）、戻し方（DT-PATCH-002）、古さの指標
 
 持たないもの：
 
@@ -59,7 +59,7 @@ Chromium について確かめたこと。
 ```mermaid
 flowchart LR
   watch["見張り<br/>（1 時間ごと）"]
-  due["期限の案<br/>（DT-PATCH-1）"]
+  due["期限の案<br/>（DT-PATCH-001）"]
   build["Chromium の<br/>ビルド"]
   diff["CDP の定義の差分<br/>（増えた命令は止める）"]
   image["ゲストのイメージ<br/>（署名、SBOM）"]
@@ -85,7 +85,7 @@ flowchart LR
 | 互換（`cdp-compat`） | IC の判断で進めてよい。壊れるクライアントを知らせる |
 | 描画（参照の画像との比べ、日本語のフォント） | IC の判断で進めてよい |
 
-### 4.2 期限の当て方（DT-PATCH-1）
+### 4.2 期限の当て方（DT-PATCH-001）
 
 この表が正本である。上から見て、最初に当たった行を使う。
 
@@ -100,7 +100,7 @@ flowchart LR
 - 見張りの道具が案を出し、当番が確かめる。30 分で確かめられなければ、案のまま進める。
 - 欠陥のある機能を本システムが使っていない、という理由では延ばさない。
 
-### 4.3 戻し方（DT-PATCH-2）
+### 4.3 戻し方（DT-PATCH-002）
 
 新しい世代に不具合が見つかったとき。この表が正本である。
 
@@ -187,8 +187,8 @@ gantt
 | 告知を読めない | 見張りが 3 時間成功しない | 当番が手で読む。分かるまで C3 | 道具を直す |
 | ビルドの失敗 | CI | もう 1 台で同時に走らせている組を使う（C1 のとき） | 原因を調べる |
 | 署名や要約が合わない | `host-agent` の起動の前の確かめ | VM を起動しない。参加の検査で落ちる | AMI を作り直す |
-| カナリアの悪化 | [ADR-0101](../decisions/0101-staged-rollout-with-automatic-rollback.md) の条件 | 段を止める。DT-PATCH-2 | — |
-| 足すホストを確保できない | 起動の失敗 | infrastructure の DT-INF-1 | IC の判断 |
+| カナリアの悪化 | [ADR-0101](../decisions/0101-staged-rollout-with-automatic-rollback.md) の条件 | 段を止める。DT-PATCH-002 | — |
+| 足すホストを確保できない | 起動の失敗 | infrastructure の DT-INF-001 | IC の判断 |
 
 ## 6. 上限
 
@@ -209,10 +209,10 @@ gantt
 
 ## 8. テスト
 
-- **表駆動**：DT-PATCH-1、DT-PATCH-2。告知の文面は、形を真似た合成のもの。
+- **表駆動**：DT-PATCH-001、DT-PATCH-002。告知の文面は、形を真似た合成のもの。
 - **性質**：
-  - PROP-SUP-1：世代を「使わない」にした後、その世代の VM が貸し出されない。
-  - PROP-SUP-2：任意の順でバージョンが出ても、時計の始まりが後ろにずれない。
+  - PROP-SUP-001：世代を「使わない」にした後、その世代の VM が貸し出されない。
+  - PROP-SUP-002：任意の順でバージョンが出ても、時計の始まりが後ろにずれない。
 - **設定の試験**：動いている Chromium の旗とポリシーを読み、4.4 節の表と比べる。
 - **描画**：合成の 100 ページと参照の画像。日本語の改行、縦書き、絵文字を含める。
 - **訓練**：四半期ごとに、合成の告知から始め、4.7 節の内訳を測る。
@@ -222,11 +222,11 @@ gantt
 | Epic | Story | 完了の条件 |
 | --- | --- | --- |
 | E5 | `browser-supply-poc` | ビルドの時間、互換、ソースの遅れが出ている |
-| E5 | 見張りと期限の案 | DT-PATCH-1、PROP-SUP-2 |
+| E5 | 見張りと期限の案 | DT-PATCH-001、PROP-SUP-002 |
 | E5 | イメージ、SBOM、署名 | 要約の違うイメージで起動しない |
 | E1 | 起動の設定と、禁じる旗の検査 | 4.4 節の表と一致。VM の中に待つ口がない |
 | E5 | 検査の 5 つと、AMI への受け渡し | 公開から 10 時間以内 |
-| E5 | 古さの指標と、使わない世代 | PROP-SUP-1 |
+| E5 | 古さの指標と、使わない世代 | PROP-SUP-001 |
 | E5 | 緊急の訓練 | 24 時間の内訳を満たす |
 
 ## 10. 未決の問い（intent へ）
@@ -236,8 +236,8 @@ gantt
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-PATCH-1・2、PROP-SUP-1・2、検査の 5 つと外せるかの表、描画の試験。
-- **runbooks**：[browser-emergency-patch.md](../runbooks/browser-emergency-patch.md) に、DT-PATCH-2 と、「12〜20 時間」の実際の見込み 6 時間を書く。2 週間ごとの作業に、直しだけのリリースの分を足す。
+- **quality.md**：DT-PATCH-001・002、PROP-SUP-001・002、検査の 5 つと外せるかの表、描画の試験。
+- **runbooks**：[browser-emergency-patch.md](../runbooks/browser-emergency-patch.md) に、DT-PATCH-002 と、「12〜20 時間」の実際の見込み 6 時間を書く。2 週間ごとの作業に、直しだけのリリースの分を足す。
 - **data-model**：
   - `guest_generations`：`generation`、`chromium_version`、`image_digest`、`sbom_digest`、`status`（`testing`・`canary`・`current`・`previous`・`revoked`）、`revoked_at`
   - `patch_clocks`：`release`、`published_at`、`class`（C1〜C4）、`deadline`、`stopped_at`、`decided_by`

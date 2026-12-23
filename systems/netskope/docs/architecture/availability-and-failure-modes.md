@@ -6,9 +6,9 @@
 
 この領域が持つもの：
 
-- 障害の決定表の全体（DT-FAIL-1）と、上書きの解決（DT-FAIL-2）
+- 障害の決定表の全体（DT-FAIL-001）と、上書きの解決（DT-FAIL-002）
 - `failure-mode` の crate（`decide_on_failure`、`FailureOutcome`、理由のコード）
-- 部品の障害の見つけ方（時間の予算とサーキットブレーカー。DT-FAIL-3）と、過負荷の扱い
+- 部品の障害の見つけ方（時間の予算とサーキットブレーカー。DT-FAIL-003）と、過負荷の扱い
 - 制御の面の障害の時の古さの扱いと知らせ
 - PoP の切り替えの全体の筋（クライアントと `gslb` の部品は他の領域）
 - `inspection_skipped` の記録の形と見張り
@@ -33,19 +33,19 @@
 | NFR-004 | データプレーン（どれかの PoP で受けられる）月間 99.99%。1 つの PoP 月間 99.9% |
 | NFR-005 | PoP の停止から別の PoP の流れを開くまで p95 10 秒・p99 30 秒 |
 | NFR-006 | 決定表と違う振る舞い 0。制御の面の障害で執行が変わった件数 0 |
-| NFR-013 | テナントの検査の待ちのあふれは、DT-FAIL-1 の行で扱い、他のテナントの遅れに広げない |
+| NFR-013 | テナントの検査の待ちのあふれは、DT-FAIL-001 の行で扱い、他のテナントの遅れに広げない |
 | K4 | 部品ごとの障害の注入（全行）で、表と違う振る舞い 0 |
 
 この領域の要件（ID は `REQ-FAIL-*`）：
 
 | ID | 要件 |
 | --- | --- |
-| REQ-FAIL-1 | 障害の時に通すか止めるかは `decide_on_failure` だけが決める。部品のコードは `FailureReport` を返すだけ |
-| REQ-FAIL-2 | 通す結果（`pass_*`）は、必ず `inspection_skipped` と一覧の中の理由のコードを伴う |
-| REQ-FAIL-3 | 上書きできない行の結果は、上書きで変わらない。型ごとの値は DT-FAIL-1 のとおり |
-| REQ-FAIL-4 | 部品が止まったら、サーキットブレーカーが開いた後は時間の予算を待たずに表の結果になる |
-| REQ-FAIL-5 | 過負荷を理由に検査を飛ばさない |
-| REQ-FAIL-6 | バンドル・ID の差分・端末の証明書の古さを見張り、決めた時間で知らせる。古さで執行を変えない |
+| REQ-FAIL-001 | 障害の時に通すか止めるかは `decide_on_failure` だけが決める。部品のコードは `FailureReport` を返すだけ |
+| REQ-FAIL-002 | 通す結果（`pass_*`）は、必ず `inspection_skipped` と一覧の中の理由のコードを伴う |
+| REQ-FAIL-003 | 上書きできない行の結果は、上書きで変わらない。型ごとの値は DT-FAIL-001 のとおり |
+| REQ-FAIL-004 | 部品が止まったら、サーキットブレーカーが開いた後は時間の予算を待たずに表の結果になる |
+| REQ-FAIL-005 | 過負荷を理由に検査を飛ばさない |
+| REQ-FAIL-006 | バンドル・ID の差分・端末の証明書の古さを見張り、決めた時間で知らせる。古さで執行を変えない |
 
 intent の守るべき振る舞いのうち、「制御の面が止まっても、PoP は最後のポリシーで執行を続ける。障害の時の開け閉めは決定表だけが決める」と「検査を飛ばして通した通信は、必ず理由のコードつきで記録する」を、この領域が持つ。
 
@@ -69,13 +69,13 @@ FailureReport { component, cause }               // 部品のコードが返す�
 Decision { outcome: FailureOutcome, skip_reason: Option<SkipReason> }
 ```
 
-- `component`・`traffic_class`・`cause` は閉じた列挙。列挙を足すには DT-FAIL-1 に行を足すか、行の理由のコードを直す変更が要る（spec の承認、QA とテックリードの承認。[ADR-0013](../decisions/0013-agent-boundaries.md)）。
-- `FailureOutcome` は [ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md) の列挙。`pass_*` と `pass_direct` は `SkipReason` なしに作れない（型で止める。REQ-FAIL-2）。
+- `component`・`traffic_class`・`cause` は閉じた列挙。列挙を足すには DT-FAIL-001 に行を足すか、行の理由のコードを直す変更が要る（spec の承認、QA とテックリードの承認。[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- `FailureOutcome` は [ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md) の列挙。`pass_*` と `pass_direct` は `SkipReason` なしに作れない（型で止める。REQ-FAIL-002）。
 - `SkipReason` は `<component>.<cause>` の組で、使ってよい組の一覧を crate が持つ（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）。
-- クライアント（`client-core`）も同じ crate を使う（DT-FAIL-1 の F01 と F16）。
+- クライアント（`client-core`）も同じ crate を使う（DT-FAIL-001 の F01 と F16）。
 - crate は I/O を持たない純粋な関数で、`policy-eval` と同じく表駆動のテストで全組み合わせを流す。
 
-### 4.2 決定表（DT-FAIL-1）
+### 4.2 決定表（DT-FAIL-001）
 
 この表が正本である。F01〜F11 は [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表の行で、値を変えていない。F12 は ADR-0004 の原則を行にしたもの、F13〜F17 は [ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md) で足した行である。F18〜F21 は統合（2026-12-21）で、ほかの領域の提案から足した行である（F18 は [ADR-0054](../decisions/0054-device-certificate-lifecycle.md)、F19 は [ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md) と DT-SCAN-001、F20 は [policy-model-and-engine.md](policy-model-and-engine.md) の 5 節、F21 は [ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)）。F19・F20 の値は 2026-12-23 に決めた（DOC-047）。
 
@@ -105,7 +105,7 @@ Decision { outcome: FailureOutcome, skip_reason: Option<SkipReason> }
 
 - `pass_scan_later` は、本文の写し（上限つき）を後の検査に回し、結果が悪ければアラートにする（[ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md)）。写しを取れなければ F15 になる。
 - `pass_without_decrypt` は、復号せずに SNI の段の判定で通す。判定が `block` なら止める（障害で判定の結果を変えない）。
-- `exceptions_only` の例外の一覧は、ADR-0004 の `security_first` の行のもの（IdP、PoP、キャプティブポータル、OS とクライアントの更新）と、テナントの例外の一覧（[steering-and-client.md](steering-and-client.md) の DT-STEER-1）。
+- `exceptions_only` の例外の一覧は、ADR-0004 の `security_first` の行のもの（IdP、PoP、キャプティブポータル、OS とクライアントの更新）と、テナントの例外の一覧（[steering-and-client.md](steering-and-client.md) の DT-STEER-001）。
 - 他の領域の部品の障害は、その領域の ADR で値を決めて、この表に行を足す。統合で確かめた既存の行への当てはめは次のとおり。
   - 送り先の証明書の失効の集合（`trust bundle`）が届かない・古い：F12 に含める。古い集合で検証を続け、48 時間で知らせる（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)）。
   - DLP の索引のバンドルの署名・ID の検査の失敗：F10 と同じく前の正しい索引のバンドルで照合する（[dlp.md](dlp.md) の 5 節）。
@@ -116,23 +116,23 @@ Decision { outcome: FailureOutcome, skip_reason: Option<SkipReason> }
 - F20 と F21 は、通すと判定や接続の先の確かめ（ADR-0069 の禁止の範囲）を飛ばすことになるので、型によらず止める。
 - F20 は、壊れたバンドル 1 つでテナントの全部の取引を止めうる。`policy_eval.error` の率を見張り、バンドルの公開の後に増えたら [runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) でバンドルを戻す。影の評価の中の誤りには F20 を当てない（影の評価は動作を変えない。[ADR-0038](../decisions/0038-shadow-evaluation-on-pop.md)）。
 
-### 4.3 上書きの解決（DT-FAIL-2）
+### 4.3 上書きの解決（DT-FAIL-002）
 
 テナントの型の既定に、上書きを重ねる（[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)）。上書きの範囲は `device_group`（`managed`・`unmanaged`）と `location`（`office`・`remote`。[steering-and-client.md](steering-and-client.md) の 4.5 節）。表が正本である。
 
 | 行が上書きできるか | `device_group` と `location` の両方の上書き | `device_group` だけ | `location` だけ | 結果 |
 | --- | --- | --- | --- | --- |
-| できない | — | — | — | 型の既定（DT-FAIL-1） |
+| できない | — | — | — | 型の既定（DT-FAIL-001） |
 | できる | 合う | — | — | 両方の上書きの結果 |
 | できる | 合わない・ない | 合う | — | `device_group` の上書き |
 | できる | 合わない・ない | 合わない・ない | 合う | `location` の上書き |
 | できる | 合わない・ない | 合わない・ない | 合わない・ない | 型の既定 |
 
-- 上書きの結果は、DT-FAIL-1 の「上書きで選べる結果」の中だけ。管理の画面で選べず、バンドルの翻訳でも拒む。
-- 同じ範囲の上書きは 1 つしか作れない（一意の制約）。結果は入力ごとに 1 つに決まる（PROP-FAIL-1）。
+- 上書きの結果は、DT-FAIL-001 の「上書きで選べる結果」の中だけ。管理の画面で選べず、バンドルの翻訳でも拒む。
+- 同じ範囲の上書きは 1 つしか作れない（一意の制約）。結果は入力ごとに 1 つに決まる（PROP-FAIL-001）。
 - 上書きを含む設定はポリシーと同じくバージョンを持ち、変更は監査に残る（ADR-0004、ADR-0006）。
 
-### 4.4 部品の障害の見つけ方（DT-FAIL-3）
+### 4.4 部品の障害の見つけ方（DT-FAIL-003）
 
 依頼ごとの時間の予算と、機械ごと・部品ごとのサーキットブレーカーで見つける（[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)）。
 
@@ -171,7 +171,7 @@ stateDiagram-v2
 
 - 機械の CPU が 90% を 10 秒超える、メモリが上限の 90% を超える、流れの数が上限を超える、のどれかで、その機械は新しい流れを断る（F13、[pop-and-network.md](pop-and-network.md) の 4.3 節の `shedding`）。
 - PoP の機械の半分以上が過負荷なら、`gslb` に `degraded` を伝え、新しい端末を他の PoP へ向ける。
-- 過負荷を理由に検査を飛ばさない（REQ-FAIL-5）。足りないときは、利用者の遅れと接続の拒否として出る。容量の余裕は [capacity.md](capacity.md)（[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)）で持つ。
+- 過負荷を理由に検査を飛ばさない（REQ-FAIL-005）。足りないときは、利用者の遅れと接続の拒否として出る。容量の余裕は [capacity.md](capacity.md)（[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)）で持つ。
 
 ### 4.6 制御の面の障害と古さ
 
@@ -209,7 +209,7 @@ PoP の停止の時の流れ（[README.md](README.md) の 1.3 節 C）を、領�
 | 停止の検出（クライアント） | [steering-and-client.md](steering-and-client.md) | 4 秒の無応答（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
 | 停止の検出（`gslb`） | [pop-and-network.md](pop-and-network.md) | 外からの確かめ 3 回の失敗で候補から外す（[ADR-0020](../decisions/0020-gslb-health-and-candidates.md)） |
 | 次の PoP の容量 | [capacity.md](capacity.md) | 1 つの PoP で全体の最大を受ける（[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)） |
-| どの PoP にも届かない | この領域 | DT-FAIL-1 の F01 |
+| どの PoP にも届かない | この領域 | DT-FAIL-001 の F01 |
 | 手順 | [runbooks/pop-failover.md](../runbooks/pop-failover.md) | drain、戻し |
 
 ### 4.8 例：朝のピークに東京の HSM が 2 台とも止まる
@@ -246,7 +246,7 @@ sequenceDiagram
 | 要らない規則（4 割） | F04：`pass_without_decrypt` 1.2 万件（`inspection_skipped`） | F04：`block` 0.6 万件 |
 | 最初の 2 秒（サーキットブレーカーが開く前） | 外れの接続が 50ms ずつ待つ | 同じ |
 
-1. サーキットブレーカーが開く 10:30:03 までの外れの接続は、50ms の時間切れを待ってから表の結果になる。開いた後は待たない（REQ-FAIL-4）。
+1. サーキットブレーカーが開く 10:30:03 までの外れの接続は、50ms の時間切れを待ってから表の結果になる。開いた後は待たない（REQ-FAIL-004）。
 2. テナント A の `inspection_skipped` の率は、平常（ほぼ 0）の 10 倍を超え、呼び出しになる（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）。テナントの管理の画面に、理由のコードごとの件数とサーキットブレーカーの開いた時間が出る。
 3. HSM が戻った 10:50 以降、`half_open` で依頼の 5% から試し、10 件の成功で `closed` に戻る。
 4. HSM の停止は鍵の部品の障害で、PoP の停止ではない。`gslb` は東京を候補から外さない（F02 に当たらない）。東京の外れが続くなら、当番は PoP の drain（`ops.pop_drain.tokyo`）で大阪へ移すことを判断できる（[runbooks/pop-failover.md](../runbooks/pop-failover.md)）。
@@ -297,12 +297,12 @@ NFR-004 のデータプレーン 月間 99.99% は、30 日で約 259 秒の失�
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-FAIL-1 | 決定表 | 行 × 型 × 上書きの全組み合わせで、`decide_on_failure` が 4.2 節の表のとおり。期待する値は QA が持つ |
-| DT-FAIL-2 | 決定表 | 上書きの解決が 4.3 節の表のとおり |
-| DT-FAIL-3 | 決定表 | サーキットブレーカーの遷移が 4.4 節の表のとおり |
-| PROP-FAIL-1 | 性質 | 任意の上書きの集合で、結果が 1 つに決まる。上書きできない行の結果は変わらない。上書きの結果は選べる一覧の中（[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)） |
-| PROP-FAIL-2 | 性質 | 任意の CPU・メモリの負荷の列で、`inspection_skipped` が増えない（過負荷で検査を飛ばさない。[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)） |
-| PROP-FAIL-3 | 性質 | 通す結果のとき、イベントに `inspection_skipped` と一覧の中の理由のコードが必ずある（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
+| DT-FAIL-001 | 決定表 | 行 × 型 × 上書きの全組み合わせで、`decide_on_failure` が 4.2 節の表のとおり。期待する値は QA が持つ |
+| DT-FAIL-002 | 決定表 | 上書きの解決が 4.3 節の表のとおり |
+| DT-FAIL-003 | 決定表 | サーキットブレーカーの遷移が 4.4 節の表のとおり |
+| PROP-FAIL-001 | 性質 | 任意の上書きの集合で、結果が 1 つに決まる。上書きできない行の結果は変わらない。上書きの結果は選べる一覧の中（[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)） |
+| PROP-FAIL-002 | 性質 | 任意の CPU・メモリの負荷の列で、`inspection_skipped` が増えない（過負荷で検査を飛ばさない。[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)） |
+| PROP-FAIL-003 | 性質 | 通す結果のとき、イベントに `inspection_skipped` と一覧の中の理由のコードが必ずある（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
 
 - 障害の注入（[quality.md](../quality.md) の 2.2.1 節 A）：HSM、検査のエンジン、DLP、制御の面への接続、ログの送り出しに加え、テナントの待ちのあふれ（F14）、写しの送り出しの停止（F15）、機械の過負荷（F13）。
 - 制御の面を 24 時間止めて、PoP の判定が変わらず、4.6 節の知らせが決めた時間に出る。
@@ -311,9 +311,9 @@ NFR-004 のデータプレーン 月間 99.99% は、30 日で約 259 秒の失�
 
 | Epic | Story | 内容 |
 | --- | --- | --- |
-| E14 | `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-1・2（ADR-0063） |
+| E14 | `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-001・002（ADR-0063） |
 | E14 | `failure-profiles-and-overrides` | 3 つの型、上書きの範囲と選べる結果、管理の画面（P1） |
-| E14 | `circuit-breakers-and-shedding` | 時間の予算、サーキットブレーカー（DT-FAIL-3）、過負荷の `GOAWAY`（ADR-0064。**新しい候補**） |
+| E14 | `circuit-breakers-and-shedding` | 時間の予算、サーキットブレーカー（DT-FAIL-003）、過負荷の `GOAWAY`（ADR-0064。**新しい候補**） |
 | E14 | `skip-reasons-and-monitoring` | 理由のコード、見張り、テナントの画面、古さの知らせ（ADR-0065。**新しい候補**） |
 | E14 | `fault-injection-suite` | F01〜F21 の障害の注入 |
 | E14 | `control-plane-dr` | 大阪の DR（infrastructure と一緒に） |
@@ -333,8 +333,8 @@ NFR-004 のデータプレーン 月間 99.99% は、30 日で約 259 秒の失�
 
 **quality.md**
 
-- 2.2.1 節 A に、F12〜F21 の行、サーキットブレーカーの遷移（DT-FAIL-3）、過負荷での検査の飛ばし 0（PROP-FAIL-2）を足す（統合で反映した）。
-- 2.2.2 節の障害の時の振る舞い（E14）の ID を、DT-FAIL-1〜3、PROP-FAIL-1〜3 にする。
+- 2.2.1 節 A に、F12〜F21 の行、サーキットブレーカーの遷移（DT-FAIL-003）、過負荷での検査の飛ばし 0（PROP-FAIL-002）を足す（統合で反映した）。
+- 2.2.2 節の障害の時の振る舞い（E14）の ID を、DT-FAIL-001〜003、PROP-FAIL-001〜003 にする。
 
 **runbooks**
 

@@ -10,13 +10,13 @@ URL か HTML を渡すと、画像・PDF・HTML・Markdown・リンク・構造�
 
 ## 1. 範囲
 
-この領域が持つもの：1 回だけの操作の API、時間の内訳、出力の作り方、抽出、結果の写し、結果の分類（DT-QCK-1）。
+この領域が持つもの：1 回だけの操作の API、時間の内訳、出力の作り方、抽出、結果の写し、結果の分類（DT-QCK-001）。
 
 持たないもの：
 
 | もの | 任せる領域 |
 | --- | --- |
-| VM の貸し出しと、足りないときの順 | [pool-and-capacity.md](pool-and-capacity.md)、[metering-and-billing.md](metering-and-billing.md)（DT-QTA-1） |
+| VM の貸し出しと、足りないときの順 | [pool-and-capacity.md](pool-and-capacity.md)、[metering-and-billing.md](metering-and-billing.md)（DT-QTA-001） |
 | 送り先の判定 | [egress-control.md](egress-control.md) |
 | 送り先ごとの速さ、名乗りの署名、robots.txt を当てるか（P7） | [crawler.md](crawler.md)、[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)、[ADR-0076](../decisions/0076-bot-signature-scope-and-key-directories.md) |
 | 秘密の値 | [secrets.md](secrets.md) |
@@ -79,7 +79,7 @@ URL か HTML を渡すと、画像・PDF・HTML・Markdown・リンク・構造�
 | `url` か `html` | どちらか 1 つ。`html` は 5 MiB まで。`html` のオリジンは空（`about:blank`）にする |
 | `allow`・`deny` | 送り先。キーの上限の中で狭める（[ADR-0080](../decisions/0080-restricted-keys-with-ceilings.md)） |
 | `cookies`、`headers`、`authenticate` | 受ける。最初のオリジンへの要求にだけ付ける。リダイレクトでほかのオリジンへ移ったら外す |
-| `secrets` | `authenticate` の値に `secret:<名前>` を使える。DT-SEC-1 の条件が効く。`allow` が必須になる |
+| `secrets` | `authenticate` の値に `secret:<名前>` を使える。DT-SEC-001 の条件が効く。`allow` が必須になる |
 | `styles` | 足す CSS。64 KiB まで |
 | `scripts` | 受けない。任意の JavaScript が要るなら、CDP を使う |
 | `viewport`、`locale`、`timezone` | 既定 1920×1080、`ja-JP`、`Asia/Tokyo` |
@@ -106,7 +106,7 @@ sequenceDiagram
   C->>J: 1 回だけの操作（期限 30 秒）
   J->>S: VM を 1 つ（種類は quick_action）
   alt 上限か不足
-    S-->>C: 429 か 503（DT-QTA-1）
+    S-->>C: 429 か 503（DT-QTA-001）
   else 取れた
     S-->>J: トークン
     J->>G: つなぐ
@@ -176,7 +176,7 @@ gantt
 - HTML は、描画した後の DOM を文字にした物である。`script` は残す。安全な HTML ではないので、応答の `Content-Type` は `application/json` とし、文字列で返す。
 - リンクは、`http` と `https` だけを、正規化して重ねずに返す。見えるかどうかの印を付ける。
 - Markdown への変換は、VM の外の `extract-worker` で行う。信頼しない HTML を読むので、ネットワークなし・権限なしのプロセスに分け、時間と大きさに上限を置く（[Netskope の ADR-0050](../../../netskope/docs/decisions/0050-text-extraction-worker-and-unscannable.md) と同じ考え）。
-- 本文の選び方は、決まった規則だけにする。モデルを使わない。見えない要素は、DT-MCP-1 と同じ条件で除く。
+- 本文の選び方は、決まった規則だけにする。モデルを使わない。見えない要素は、DT-MCP-001 と同じ条件で除く。
 
 ### 4.4 構造化の抽出
 
@@ -195,9 +195,9 @@ gantt
 
 - 提供者への通信は、`egress-proxy` を通さない。制御の面からの、決めた宛先への通信である。宛先は一覧で固定し、要求の値で変わらない。
 
-### 4.5 結果の分類（DT-QCK-1）
+### 4.5 結果の分類（DT-QCK-001）
 
-上から順に見て、最初に当たった行で決める。429 と 503 の理由の順は、DT-QTA-1 が決める。
+上から順に見て、最初に当たった行で決める。429 と 503 の理由の順は、DT-QTA-001 が決める。
 
 | 起きたこと | HTTP | `error.type` | 請求する | SLO の失敗に数える | 自動のやり直し |
 | --- | --- | --- | --- | --- | --- |
@@ -263,7 +263,7 @@ gantt
 | VM・ホストが落ちる | 中継の切れ | 移動の前なら 1 回やり直す。後なら `internal`、`navigated: true` | — |
 | `bot-signer` が落ちる | 時間切れ | 503。署名なしで開かない（ADR-0076） | 戻れば進む |
 | `extract-worker` が落ちる・時間切れ | プロセスの終わり | Markdown と `json` だけを失敗にし、ほかの出力は返す | 新しいプロセス |
-| モデルの提供者が遅い・落ちる | 30 秒 | DT-QCK-1 の行。別の提供者へ自動では替えない（L4） | — |
+| モデルの提供者が遅い・落ちる | 30 秒 | DT-QCK-001 の行。別の提供者へ自動では替えない（L4） | — |
 | Valkey が落ちる | 誤り | 写しなしで動く | — |
 | 1 回だけの操作が、全体を圧迫する | 容量の段 | `ops.quick_actions_enabled` で止める | 運用者が戻す |
 
@@ -284,7 +284,7 @@ gantt
 
 - 段の表（ADR-0002）では、「許可外への持ち出し」の行を、セッションと同じに保つ。VM は 1 回で捨てるので、「Cookie と画面」は、その 1 回の分だけになる。表の行は変えない。
 - `html` で渡されたページも、信頼しない。内部のアドレスへの要求は、`egress-proxy` が止める。
-- 要求の本文と結果を、ログに書かない。残すのは、ホスト、出力の種類、大きさ、時間、結果の分類（DT-LEAK-1 の K15）。
+- 要求の本文と結果を、ログに書かない。残すのは、ホスト、出力の種類、大きさ、時間、結果の分類（DT-LEAK-001 の K15）。
 - 冪等の鍵（`Idempotency-Key`）を受ける。ただし、結果は保管しないので、同じ鍵の 2 回目は、進行中なら 409、終わっていれば「済み」とだけ返す（[Stripe の ADR-0004](../../../stripe/docs/decisions/0004-idempotency.md) と違う点。理由は、結果を残さないため）。
 - 著作物の写しを作る操作である。目的の制限と利用規約は、法務の L1 を待つ。`legal.quick_actions_enabled` が未設定なら、受けない（[abuse-and-legal.md](abuse-and-legal.md)）。
 
@@ -292,10 +292,10 @@ gantt
 
 | ID | 内容 |
 | --- | --- |
-| DT-QCK-1 | 4.5 節の全行。`site-sim` に、落ちるページ、遅いページ、証明書の誤りを置く |
-| PROP-QCK-1 | 任意の時点の障害で、相手に届く文書の要求が、1 回の頼みで 1 回以下（リダイレクトを除く） |
-| PROP-QCK-2 | 違うテナント・キー・引数の要求が、同じ写しを受け取らない |
-| PROP-QCK-3 | Cookie・見出し・基本の認証が、最初のオリジン以外に届かない |
+| DT-QCK-001 | 4.5 節の全行。`site-sim` に、落ちるページ、遅いページ、証明書の誤りを置く |
+| PROP-QCK-001 | 任意の時点の障害で、相手に届く文書の要求が、1 回の頼みで 1 回以下（リダイレクトを除く） |
+| PROP-QCK-002 | 違うテナント・キー・引数の要求が、同じ写しを受け取らない |
+| PROP-QCK-003 | Cookie・見出し・基本の認証が、最初のオリジン以外に届かない |
 
 - 画像の比べ：日本語のページ 20 枚の参照の画像と、差が 0.1% 以下。Chromium を替えたら、人が差を見て参照を替える。
 - PDF：文字を取り出して、正解と一致する。フォントが埋め込まれている。
@@ -309,9 +309,9 @@ gantt
 | E6-S1 | スクリーンショットと PDF | 参照の画像、フォント |
 | E6-S2 | HTML、Markdown、リンク、`extract-worker` | 合成のページの正解と一致 |
 | E6-S3 | 構造化の抽出と、提供者のアダプター | eval、目印 0 件 |
-| E6-S4（追加） | 結果の分類とやり直し | DT-QCK-1、PROP-QCK-1 |
-| E6-S5（追加） | Cookie・見出し・基本の認証、秘密の名前 | PROP-QCK-3、DT-LEAK-1 の K15 |
-| E6-S6（追加） | 結果の写し（`release.quick-action-cache`） | PROP-QCK-2 |
+| E6-S4（追加） | 結果の分類とやり直し | DT-QCK-001、PROP-QCK-001 |
+| E6-S5（追加） | Cookie・見出し・基本の認証、秘密の名前 | PROP-QCK-003、DT-LEAK-001 の K15 |
+| E6-S6（追加） | 結果の写し（`release.quick-action-cache`） | PROP-QCK-002 |
 
 E6-S1 を本番に出すには L1、E6-S3 には L1 と L4 の結論が要る。
 
@@ -326,7 +326,7 @@ E6-S1 を本番に出すには L1、E6-S3 には L1 と L4 の結論が要る。
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-QCK-1、PROP-QCK-1〜3。画像の比べの集まりと、抽出の eval の数（正解 200、悪い指示 50）。
+- **quality.md**：DT-QCK-001、PROP-QCK-001〜003。画像の比べの集まりと、抽出の eval の数（正解 200、悪い指示 50）。
 - **runbooks**：
   - 「1 回だけの操作の失敗が増えた」：`error.type` の内訳を見る。`site_unreachable` は相手か `egress-proxy`、`page_crashed` は Chromium のバージョン、`capacity` はプール。
   - 「モデルの提供者の停止」：`json` だけが失敗する。替えるには L4 の確認が要るので、その場で替えない。
@@ -339,6 +339,6 @@ E6-S1 を本番に出すには L1、E6-S3 には L1 と L4 の結論が要る。
 
 2026-12-23 の統合で、3 つとも相手の文書に入った（[design-log.md](design-log.md)）。
 
-- **secrets**：`authenticate` に `secret:<名前>` を使う入れ方（基本の認証への返事）を、秘密の種類と DT-SEC-1 に足す。種類 `provider`（モデルの鍵。VM には入れない）も足す。
+- **secrets**：`authenticate` に `secret:<名前>` を使う入れ方（基本の認証への返事）を、秘密の種類と DT-SEC-001 に足す。種類 `provider`（モデルの鍵。VM には入れない）も足す。
 - **browser-supply-and-patching**：日本語のフォントの一覧とバージョンを、イメージのバージョンに結ぶ。
 - **isolation・infrastructure**：`extract-worker` を、ネットワークなし・権限なしで置く場所。

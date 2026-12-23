@@ -270,7 +270,7 @@ erDiagram
 | `next_action_at` | `timestamptz` | 可 | 掃除の処理が見る時刻 |
 | `queue_class` | `text` | 可 | 技能と急ぎの区分 |
 | `guideline_set_version` | `integer` | 可 | 当てる指針 |
-| `decision_table_version` | `integer` | 可 | 自動の承認の表（DT-REV-3） |
+| `decision_table_version` | `integer` | 可 | 自動の承認の表（DT-REV-003） |
 | `leased_by` | `text` | 可 | 借りている審査員 |
 | `lease_expires_at` | `timestamptz` | 可 | 借りてから 45 分 |
 

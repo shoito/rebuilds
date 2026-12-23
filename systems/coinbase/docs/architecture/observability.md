@@ -339,9 +339,9 @@ gantt
 
 | ID | 種類 | 中身 |
 | --- | --- | --- |
-| PROP-OBS-1 | 性質 | 合成の利用者・口座の番号・API キー・アドレスを含む任意の要求と誤りの列で、`app` の行にアドレス・取引の ID・個人のデータ・秘密が出ない。`chain` の行に `account_id` が出ない |
-| PROP-OBS-2 | 性質 | 任意の心拍の欠けの列で、5 分を超える途絶は必ず呼び出しになり、途絶の間の SLI は「不明」で、緑にならない |
-| DT-OBS-1 | 決定表 | runbooks の 1 節の SLI の行ごとに、数える場所・指標・数えないもの・送り先（Alertmanager、`watch`）・手順の URL。CI が runbooks の表とこの表を突き合わせる |
+| PROP-OBS-001 | 性質 | 合成の利用者・口座の番号・API キー・アドレスを含む任意の要求と誤りの列で、`app` の行にアドレス・取引の ID・個人のデータ・秘密が出ない。`chain` の行に `account_id` が出ない |
+| PROP-OBS-002 | 性質 | 任意の心拍の欠けの列で、5 分を超える途絶は必ず呼び出しになり、途絶の間の SLI は「不明」で、緑にならない |
+| DT-OBS-001 | 決定表 | runbooks の 1 節の SLI の行ごとに、数える場所・指標・数えないもの・送り先（Alertmanager、`watch`）・手順の URL。CI が runbooks の表とこの表を突き合わせる |
 | — | lint | ロガーの項目の許可の一覧、`engine-core` が `telemetry` に依存しない、記録の定義にトレースの項目がない（ADR-0069） |
 | — | 障害の注入 | AMP を止めて `watch` が呼び出す。比べのジョブを止めて SLI が「不明」になる（夜間、staging） |
 
@@ -353,7 +353,7 @@ gantt
 | --- | --- | --- |
 | E1 | `telemetry-baseline` | `packages/telemetry`・`crates/telemetry`、項目の許可の一覧、型と lint、ADOT、AMP・X-Ray・Logs、Grafana（ADR-0069） |
 | E1 | `log-streams-and-archive` | `app`・`chain`・`audit` の流れ、`log-archive` の Object Lock、走査の Lambda |
-| E1 | `alert-annotation-check` | アラートの注釈の CI の検査、DT-OBS-1 の突き合わせ |
+| E1 | `alert-annotation-check` | アラートの注釈の CI の検査、DT-OBS-001 の突き合わせ |
 | E1 | `watch-account-and-heartbeats` | `watch` のアカウント、取り込みの口、デッドマンスイッチ、呼び出しの経路（ADR-0068） |
 | E9 | `engine-telemetry` | `engine-host` と sequencer の計測、`(pair, seq)` のリンク、比べた最後の `seq` |
 | E13 | `recon-heartbeats` | 照合と割合の結果の指標と心拍 |

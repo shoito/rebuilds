@@ -45,7 +45,7 @@ flowchart TB
 `passkeys[]` の 1 件：`credential_id`、`rp_id`、`rp_name`、`user_handle`、`user_name`、`display_name`、`private_key`、`discoverable`、`created_at`、`last_used_at`、`site_says_unused`。
 
 - `private_key` は、`vault-core` から外へ返す口がない。
-- 競合の時は、項目の中の値ごとに統合する（DT-SYNC-1）。`passkeys[]` は、違う鍵なら両方を残す。
+- 競合の時は、項目の中の値ごとに統合する（DT-SYNC-001）。`passkeys[]` は、違う鍵なら両方を残す。
 - 1 項目 64 KiB まで。収まらない時は `replaced` の古いものから消し、それでも収まらなければ `conflict` を「競合の控え」の項目へ移す。
 
 ## 3. 本システムが使う項目

@@ -9,7 +9,7 @@ date: 2026-12-23
 
 VM を使う仕事は 3 種類ある。借り手がつなぐセッション、1 回だけの操作、クロールである。どれも、VM を取り、使い、壊し、使用量を残す。
 
-[ADR-0004](0004-session-lifecycle-drain-and-patching.md) の性質（PROP-SES-1）は、「生きている VM には、必ず 1 つの閉じていないセッションか、プールの記録がある」である。1 回だけの操作の VM にも記録が要る。
+[ADR-0004](0004-session-lifecycle-drain-and-patching.md) の性質（PROP-SES-001）は、「生きている VM には、必ず 1 つの閉じていないセッションか、プールの記録がある」である。1 回だけの操作の VM にも記録が要る。
 
 遷移を起こす者は多い。借り手の API、`host-agent` の報告、当番の drain、悪用の停止、照らし合わせの仕事である。書く場所が分かれると、二重に閉じたり、理由が後から変わったりする。
 
@@ -25,7 +25,7 @@ VM を使う仕事は 3 種類ある。借り手がつなぐセッション、1 
 
 - `sessions.kind` は `session`・`quick_action`・`crawl`（[ADR-0087](0087-admission-order-kind-slots-and-shortage-tiers.md) の種類と同じ）。状態、理由のコード、VM の壊し方は同じである。
 - 種類で変えるのは、待つ時間・寿命・つなぎ直しの可否の 3 つだけにする。値は [session-lifecycle.md](../architecture/session-lifecycle.md) の表に置く。
-- 遷移は `transition(session, event)` の 1 つの関数だけが行う。純粋な関数にし、決定表（DT-SES-1）と同じ形にする。DB には、`version` の列を比べて書く。負けた側は読み直す。
+- 遷移は `transition(session, event)` の 1 つの関数だけが行う。純粋な関数にし、決定表（DT-SES-001）と同じ形にする。DB には、`version` の列を比べて書く。負けた側は読み直す。
 - 終わりの理由は、`closing` に入るときに 1 回だけ書く。後から来た理由は、出来事の記録（`session_events`）に残すだけで、上書きしない。
 - 遷移の行と、知らせ・使用量に渡す行（outbox）は、同じトランザクションで書く。
 - 閉じた行は、日ごとの区画に分け、90 日で消す。使用量の行は別に持つ（metering-and-billing の領域）。
@@ -47,5 +47,5 @@ VM を使う仕事は 3 種類ある。借り手がつなぐセッション、1 
 ## Confirmation
 
 - lint：`sessions.status` を書く SQL が、`transition` のほかにない。
-- DT-SES-1 の全部の「状態 × 出来事」を、表駆動のテストで確かめる。表にない組は、テストが落ちる。
-- 性質（PROP-SES-2）：`closing` に入った後、任意の出来事の並びで、理由が変わらない。
+- DT-SES-001 の全部の「状態 × 出来事」を、表駆動のテストで確かめる。表にない組は、テストが落ちる。
+- 性質（PROP-SES-002）：`closing` に入った後、任意の出来事の並びで、理由が変わらない。

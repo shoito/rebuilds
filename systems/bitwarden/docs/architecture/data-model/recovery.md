@@ -131,12 +131,12 @@ erDiagram
 | --- | --- | --- |
 | `request_id`、`org_id`、`target_account_id` | 読める | 対象ごとに、進んでいるものは 1 つ |
 | `requested_by_account_id`、`reason_code`、`case_ref` | 読める | 自由な文は置かない |
-| `state` | 読める | DT-REC-2 |
+| `state` | 読める | DT-REC-002 |
 | `approved_by_1`、`approved_at_1`、`approved_by_2`、`approved_at_2` | 読める | 2 人は別の人で、対象と違う。CHECK |
 | `single_admin_wait_until` | 読める | 1 人で進める 24 時間 |
 | `expires_at`、`completed_at`、`cancelled_at` | 読める | |
 
-**`work_handover_requests`**：`request_id`、`org_id`、`collection_id`（`work` だけ）、`left_account_id`、`recipient_account_id`、`state`（DT-REC-3）、承認の 4 列（上と同じ形）、`reason_code`、`item_count`、`expires_at`。全部「読める」。仮の扱い（2026-12-23）では、`state` は `requested` で止め、`expires_at` は空にする（DOC-075）。
+**`work_handover_requests`**：`request_id`、`org_id`、`collection_id`（`work` だけ）、`left_account_id`、`recipient_account_id`、`state`（DT-REC-003）、承認の 4 列（上と同じ形）、`reason_code`、`item_count`、`expires_at`。全部「読める」。仮の扱い（2026-12-23）では、`state` は `requested` で止め、`expires_at` は空にする（DOC-075）。
 
 - 領域の文書の `reason` は、自由な文を置かない決まりに合わせて `reason_code` にした。
 - 承認の数は、サーバーが守る手順で、暗号の守りではない。DB を書き換えられる者は、承認を作れる。それでも、回復の管理者の端末がなければ開かない。

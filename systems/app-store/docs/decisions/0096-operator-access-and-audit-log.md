@@ -27,7 +27,7 @@ date: 2026-12-23
 ### 権限
 
 - 形は、[メルカリの ADR-0070](../../../mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md)（案件に結んだ 2 時間の JIT、見せる操作の 2 人目、1 件ずつ）と [Coinbase の ADR-0065](../../../coinbase/docs/decisions/0065-operator-access-and-cs-view-scope.md)（委託先を含む CS の見える範囲、1 日の上限）を引き継ぐ。
-- 役割と操作の組は DT-OPS-2（[security-and-operations.md](../architecture/security-and-operations.md) の 4.3 節）で決める。表にない組は拒む。
+- 役割と操作の組は DT-OPS-002（[security-and-operations.md](../architecture/security-and-operations.md) の 4.3 節）で決める。表にない組は拒む。
 - 1 人が持てる役割の組にも、禁止を置く。審査員と T&S の責任者、支払いの一括を作る人と承認する人、Dev と承認する役割は、同じ人が同時に持てない。
 - 承認は、画面のボタンではなく、承認する中身へのパスキーの署名とする（[Coinbase の ADR-0036](../../../coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md)）。
 - 開発者・利用者になりすまして入る機能を作らない。
@@ -58,7 +58,7 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-OPS-2 の全行と、役割の組の禁止。
-- 性質：任意の操作の列で、監査の行のない変更がない（PROP-OPS-2）。
+- 表駆動：DT-OPS-002 の全行と、役割の組の禁止。
+- 性質：任意の操作の列で、監査の行のない変更がない（PROP-OPS-002）。
 - 注入：毎月、検証の環境で、承認のない署名を 1 件作り、20 分以内に呼び出しが来ることを確かめる。
 - ログの走査：`log-archive` の行に、アカウントとアプリの ID の組がないことを毎日調べる。

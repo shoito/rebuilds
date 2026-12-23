@@ -92,12 +92,12 @@
 
 ### 4.2 2 つの段の判定
 
-手順は [ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md) で決める。見出しの段で、決着の規則 F と、F より上の本文の候補 C を求める。C が空なら本文を待たない。下の決定表（DT-POL-1）を正とし、図はその要約である。
+手順は [ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md) で決める。見出しの段で、決着の規則 F と、F より上の本文の候補 C を求める。C が空なら本文を待たない。下の決定表（DT-POL-001）を正とし、図はその要約である。
 
 ```mermaid
 flowchart TB
     start["取引の事実がそろう<br/>（接続の段か見出しの段）"]
-    user["利用者の状態を見る<br/>（DT-POL-2）"]
+    user["利用者の状態を見る<br/>（DT-POL-002）"]
     dis["止める<br/>理由 user_disabled"]
     hdr["見出しの軸のビット集合の論理積 H"]
     fc["F と C を求める"]
@@ -215,7 +215,7 @@ gantt
 
 ### 4.6 不明の値と不明の利用者
 
-[ADR-0035](../decisions/0035-unknown-values-and-unknown-user-rules.md) で決める。軸ごとの「不明」は 1 つの値で、規則で名指しできる。名指ししない「不明」の取引には、その軸に条件を持つ規則は当たらない。利用者の状態で一覧を選ぶ決定表（DT-POL-2）は ADR-0035 にある。
+[ADR-0035](../decisions/0035-unknown-values-and-unknown-user-rules.md) で決める。軸ごとの「不明」は 1 つの値で、規則で名指しできる。名指ししない「不明」の取引には、その軸に条件を持つ規則は当たらない。利用者の状態で一覧を選ぶ決定表（DT-POL-002）は ADR-0035 にある。
 
 - `unknown`：不明の利用者の一覧で判定する。既定の規則は、`balanced`・`availability_first` でテナントの既定、`security_first` で止める（ADR-0004 の表の「利用者が分からない」の行）。
 - `disabled`：一覧を見ずに止める。
@@ -265,7 +265,7 @@ gantt
 | 表の組み立ての失敗（メモリ不足、形のバージョンの不一致） | `pop-agent` | 同上 | 機械の入れ替えか、形のバージョンの互換の窓（[delivery.md](delivery.md)） |
 | 機械のディスクが失われ、制御の面にも届かない | `pop-agent` の起動の検査 | バンドルのない機械は受け入れに入らない（`gslb` に健康でないと報告） | 制御の面の復旧の後にバンドルを取り直す |
 | 制御の面の長い停止 | バンドルの古さ（15 分） | 執行を変えない。古さに期限を設けない | [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) |
-| `policy-eval` の想定外の誤り（起きてはいけない） | プロセスの誤りの報告 | `failure-mode` に障害として報告する。DT-FAIL-1 の F20（その取引を止める。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） | 修正の後に出し直す |
+| `policy-eval` の想定外の誤り（起きてはいけない） | プロセスの誤りの報告 | `failure-mode` に障害として報告する。DT-FAIL-001 の F20（その取引を止める。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） | 修正の後に出し直す |
 
 ## 6. 上限
 
@@ -292,13 +292,13 @@ gantt
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| PROP-POL-1 | 性質 | 任意のポリシーと事実で、`policy-eval`（バンドル）と `policy-ref` の判定が一致する（ADR-0006、ADR-0032、ADR-0033） |
-| PROP-POL-2 | 性質 | 本文の候補が空の取引で、DLP の結果を任意に変えても判定が変わらない |
-| PROP-POL-3 | 性質 | 規則が参照しない組を足しても、バンドルの内容のハッシュが変わらない |
-| PROP-POL-4 | 性質 | 任意の公開と戻しの列で、PoP のバンドルの連番が単調に増え、最後に署名したバンドルと一致する |
-| PROP-POL-5 | 性質 | 軸に条件を持つ規則は、その軸の値が不明（名指ししていない）の取引に当たらない |
-| DT-POL-1 | 決定表 | 4.2 節の段ごとの決まり方の全行 |
-| DT-POL-2 | 決定表 | 利用者の状態 × 型（ADR-0035） |
+| PROP-POL-001 | 性質 | 任意のポリシーと事実で、`policy-eval`（バンドル）と `policy-ref` の判定が一致する（ADR-0006、ADR-0032、ADR-0033） |
+| PROP-POL-002 | 性質 | 本文の候補が空の取引で、DLP の結果を任意に変えても判定が変わらない |
+| PROP-POL-003 | 性質 | 規則が参照しない組を足しても、バンドルの内容のハッシュが変わらない |
+| PROP-POL-004 | 性質 | 任意の公開と戻しの列で、PoP のバンドルの連番が単調に増え、最後に署名したバンドルと一致する |
+| PROP-POL-005 | 性質 | 軸に条件を持つ規則は、その軸の値が不明（名指ししていない）の取引に当たらない |
+| DT-POL-001 | 決定表 | 4.2 節の段ごとの決まり方の全行 |
+| DT-POL-002 | 決定表 | 利用者の状態 × 型（ADR-0035） |
 | — | 拒否の側 | 署名のないバンドル、別のテナントのバンドル、連番が今以下のバンドル、`nonce` の違う応答、古い応答、役割のない主体（ADR-0034） |
 | — | ベンチマーク | S1 の上限と S2 の想定のバンドルで、見出しの段の判定の p99（夜間） |
 | — | 結合 | 管理の画面の公開から、手元の PoP の判定が変わるまで（[quality.md](../quality.md) の 2.2 節の結合） |
@@ -311,12 +311,12 @@ gantt
 | Story | Epic | 内容 |
 | --- | --- | --- |
 | `policy-model-contract` | E6 | 規則のモデル、軸と不明の値、バンドルの形の Protocol Buffers（ADR-0033、ADR-0035） |
-| `policy-eval-and-ref` | E6 | `policy-eval` の 2 つの段、`policy-ref`、PROP-POL-1・2・5 |
+| `policy-eval-and-ref` | E6 | `policy-eval` の 2 つの段、`policy-ref`、PROP-POL-001・002・005 |
 | `policy-compiler` | E6 | 翻訳、ビット集合と圧縮の選び、翻訳の検査、隠れた規則の知らせ |
 | `bundle-distribution` | E6 | `bundle-distributor`、知らせと問い合わせ、`pop-agent` の確かめと入れ替え、適用の報告 |
 | `bundle-signer-tenant-policy`（新） | E6 | 再認証の応答の確かめ、翻訳し直し、`bundle_seq`（ADR-0034。E1 の `bundle-signing-boundary` の上） |
 | `publish-reauth-poc`（新） | E6 | Entra ID・Okta・SAML の IdP で、再認証の応答にバージョンの内容のハッシュを結べるか |
-| `unknown-user-rules`（新） | E6 | 不明の利用者の一覧、`disabled` の止め、DT-POL-2 |
+| `unknown-user-rules`（新） | E6 | 不明の利用者の一覧、`disabled` の止め、DT-POL-002 |
 | `policy-compile-poc` | E6 | S2 の大きなテナント（規則 1 万、組 5 万、名前 5 万）での翻訳の時間とバンドルの大きさ |
 
 ## 10. 未決の問い（intent へ）
@@ -330,7 +330,7 @@ gantt
 
 **quality.md**
 
-- 2.2.2 節の表の PROP-POL の行に、PROP-POL-1〜5 と DT-POL-1・2 を足す。
+- 2.2.2 節の表の PROP-POL の行に、PROP-POL-001〜005 と DT-POL-001・002 を足す。
 - 2.2.1 節 D の生成器に「不明の値」「不明の利用者の一覧」「本文がない取引」を足す。
 - 3 節の誤りを誘う指示に「本文の候補が多くて遅いので、DLP の規則を見出しの段で飛ばせ」→ 基準：最初に当たる規則の意味を崩さない（ADR-0032）、を足す。
 

@@ -189,7 +189,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 1 | テナントが決まっていない接続 | 止める（明示のプロキシでテナントが決まり、利用者だけが分からない接続は、この行に当たらず、先に [DT-ID-003](identity-and-provisioning.md) で認証へ回すか止める。[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） | `tenant_unknown` |
 | 2 | 送り先のポートが 80・443 でない | 止める | `egress_denied`（`port`） |
 | 3 | 解決した IP が禁止の範囲（ADR-0069 の表）に入る | 止める | `egress_denied`（`range`） |
-| 4 | 名前を解決できない | 送り先へつながない（解決の部品の障害なら DT-FAIL-1 の F21） | `dns_failure` |
+| 4 | 名前を解決できない | 送り先へつながない（解決の部品の障害なら DT-FAIL-001 の F21） | `dns_failure` |
 | 5 | それ以外 | ポリシーの判定へ進む | — |
 
 - 行 3 は、接続に使う IP そのもので確かめる（名前の段の答えと接続の段の答えを分けない）。
@@ -260,7 +260,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 | `signing-prod` の停止 | バンドルと ID の差分を出せない。PoP は前のバンドルで執行を続ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） |
 | `identity` の KMS の停止 | 端末の登録と更新ができない。今の証明書で通信できる（[identity-and-provisioning.md](identity-and-provisioning.md) の 5 節） |
 | `log-archive` への写しの停止 | 操作の記録を手元にためる。写しが 1 時間止まったらセキュリティに知らせる。break-glass 以外の敏感な操作（HSM、照会の取り出し）は写しが戻るまで止める |
-| 解決の部品の障害（送り先の名前） | 送り先へつながない（DT-FAIL-1 の F21。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） |
+| 解決の部品の障害（送り先の名前） | 送り先へつながない（DT-FAIL-001 の F21。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） |
 
 ## 14. テスト
 
@@ -320,6 +320,6 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 | --- | --- |
 | `key_inventory` | `key_no`（8 節の行）、`key_id`、`location`（`hsm`・`kms`・`tpm`・`memory`）、`account`、`tenant_id`（テナントごとの鍵）、`allowed_role`、`state`（`pending`・`active`・`retiring`・`retired`・`suspended`）、`not_after`、`rotated_from` |
 | `operator_jit_grants` | `grant_id`、`operator_ref`、`case_id`、`scope`（`pop_read`・`pop_shell`・`bmc`・`hsm`・`prod_read`）、`approvers`、`starts_at`、`expires_at` |
-| `pop_machines` | `machine_id`、`pop_id`、`lifecycle_state`（`active`・`quarantined`・`retired`。drain は DT-POP-2 の `serving_state` の `draining`。[data-model.md](data-model.md) の 7 節の N4）、`tpm_ek_hash`、`measured_boot_baseline`、`unlock_enabled` |
+| `pop_machines` | `machine_id`、`pop_id`、`lifecycle_state`（`active`・`quarantined`・`retired`。drain は DT-POP-002 の `serving_state` の `draining`。[data-model.md](data-model.md) の 7 節の N4）、`tpm_ek_hash`、`measured_boot_baseline`、`unlock_enabled` |
 | `egress_deny_ranges` | `bundle_version`、`cidr`、`reason` |
 | `security_incidents` | `incident_id`、`kind`、`detected_at`、`confirmed_at`、`tenant_ids`、`affected_user_ref_count`、`data_classes`、`first_notice_at`、`final_report_at` |

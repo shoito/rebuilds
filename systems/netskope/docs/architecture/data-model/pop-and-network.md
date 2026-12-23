@@ -85,7 +85,7 @@ PoP の機械（`pop-node` と `key-node`）。区分 M。S1 24 行。
 | `machine_id` | `text` | NOT NULL | 主キー。`<pop>-n<2 桁>`・`<pop>-k<2 桁>` |
 | `pop_id` | `text` | NOT NULL | |
 | `role` | `text` | NOT NULL | `pop_node`・`key_node` |
-| `serving_state` | `text` | NOT NULL | DT-POP-2：`serving`・`draining`・`shedding`・`withdrawn`・`down`（`pop-agent` の報告） |
+| `serving_state` | `text` | NOT NULL | DT-POP-002：`serving`・`draining`・`shedding`・`withdrawn`・`down`（`pop-agent` の報告） |
 | `lifecycle_state` | `text` | NOT NULL | `active`・`quarantined`・`retired`（ADR-0068。security の `state` の `draining` は `serving_state` の値） |
 | `egress_port_slot` | `integer` | NULL | `pop_node` だけ。送り出しのポートの範囲の番号 *i*（1024〜65535 を台数で分ける。台数が変われば drain の後に配り直す） |
 | `tpm_ek_hash` | `bytea` | NOT NULL | |
@@ -148,6 +148,6 @@ BGP の変更。区分 A。追記だけ。
 
 | もの | 置き場所 | 中身 |
 | --- | --- | --- |
-| 機械の状態 | `pop-agent` のメモリ | DT-POP-2 の状態、健康の確かめ、BGP の広告 |
+| 機械の状態 | `pop-agent` のメモリ | DT-POP-002 の状態、健康の確かめ、BGP の広告 |
 | ECMP の振り先 | 経路の機器 | 5 つの組のハッシュ（resilient hashing）、IP とポートの範囲の振り分け |
 | `gslb` の健康 | 両方の PoP の `gslb` のメモリ | PoP の候補と重み |

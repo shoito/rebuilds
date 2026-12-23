@@ -43,6 +43,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-ENT-2 の全行（[purchases-and-entitlements.md](../architecture/purchases-and-entitlements.md) の 4.2 節）。
-- 性質：任意の数の `purchase_intent_id`・時間切れ・遅れた成功で、同じ商品の成功した請求のうち、返していないものと権利の数が一致する（PROP-ENT-3）。
+- 表駆動：DT-ENT-002 の全行（[purchases-and-entitlements.md](../architecture/purchases-and-entitlements.md) の 4.2 節）。
+- 性質：任意の数の `purchase_intent_id`・時間切れ・遅れた成功で、同じ商品の成功した請求のうち、返していないものと権利の数が一致する（PROP-ENT-003）。
 - 障害の注入：提供者の応答の前後の 8 か所で落とす（[quality.md](../quality.md) の 2.2.1 節 D）。

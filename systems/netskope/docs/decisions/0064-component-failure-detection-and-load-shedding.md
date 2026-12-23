@@ -42,7 +42,7 @@ date: 2026-12-21
 
 ### サーキットブレーカー
 
-- 機械ごと・部品ごとに 1 つ持つ（テナントごとではない。部品の障害はテナントによらないため）。状態は `closed`（通常）・`open`（止まったとみなす）・`half_open`（試す）。遷移の正本は DT-FAIL-3（[availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md)）。
+- 機械ごと・部品ごとに 1 つ持つ（テナントごとではない。部品の障害はテナントによらないため）。状態は `closed`（通常）・`open`（止まったとみなす）・`half_open`（試す）。遷移の正本は DT-FAIL-003（[availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md)）。
 - `closed` → `open`：直近 10 秒の依頼が 20 件以上あり、その 50% 以上が時間切れか誤り。または、続けて 5 件が誤り（接続の拒否、プロセスの消失）。
 - `open` の間は、依頼を出さずに表の結果にする（理由のコードは `circuit_open`）。10 秒たったら `half_open`。
 - `half_open`：依頼の 5% だけを部品に出し、10 件が続けて成功したら `closed`、1 件でも失敗したら `open` に戻る（次の `open` は 20 秒、最長 60 秒まで倍にする）。
@@ -71,5 +71,5 @@ date: 2026-12-21
 
 ## Confirmation
 
-- 表駆動のテスト（DT-FAIL-3）：サーキットブレーカーの遷移が表のとおり。
-- 障害の注入（[quality.md](../quality.md) の 2.2.1 節 A）：各部品を止めて、サーキットブレーカーが開くまでの時間と、その後の取引が待たずに表の結果になることを確かめる。CPU の過負荷で、`inspection_skipped` が増えない（PROP-FAIL-2）。
+- 表駆動のテスト（DT-FAIL-003）：サーキットブレーカーの遷移が表のとおり。
+- 障害の注入（[quality.md](../quality.md) の 2.2.1 節 A）：各部品を止めて、サーキットブレーカーが開くまでの時間と、その後の取引が待たずに表の結果になることを確かめる。CPU の過負荷で、`inspection_skipped` が増えない（PROP-FAIL-002）。

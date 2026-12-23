@@ -19,7 +19,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。扱いの正本は [refunds-and-notifications.md](../architecture/refunds-and-notifications.md) の DT-RFN-2。
+1 を採用する。扱いの正本は [refunds-and-notifications.md](../architecture/refunds-and-notifications.md) の DT-RFN-002。
 
 - 開いた時：その支払いの方法への新しい請求を止める。その方法の契約に `chargeback_open` の印を付ける（[ADR-0056](0056-subscription-transition-table-and-billing-holds.md)）。別の支払いの方法では買える。
 - 争うかは、額と証拠で決める。3,000 円未満は争わない。1 件の作業の費用が額を超えるからである（想定）。3,000 円以上で、渡したことの記録があるものだけ、証拠の草案を作り、人が出す。
@@ -41,6 +41,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-RFN-2 の全行。
+- 表駆動：DT-RFN-002 の全行。
 - 障害の注入：返金の実行中に、同じ注文のチャージバックが届く。返す額が 2 倍にならない。
 - 計測：勝ちの率と、1 件の作業の時間。3,000 円の線を半年ごとに見直す。

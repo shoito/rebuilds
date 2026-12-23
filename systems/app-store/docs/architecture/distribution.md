@@ -6,7 +6,7 @@
 
 ## 1. 範囲
 
-持つもの：バリアントの作成の規則、チャンクと詰め合わせ、目録の中身、何を渡すかの決定（DT-DLV-2）、段階のリリース（`rollouts`）、CDN の振り分け、更新の量の調整、詰め合わせの掃除。
+持つもの：バリアントの作成の規則、チャンクと詰め合わせ、目録の中身、何を渡すかの決定（DT-DLV-002）、段階のリリース（`rollouts`）、CDN の振り分け、更新の量の調整、詰め合わせの掃除。
 
 持たないもの：
 
@@ -25,13 +25,13 @@ NFR-003（配信の停止 5 分）、NFR-007（成功率 99.5%）、NFR-014 と�
 
 | ID | 要件 |
 | --- | --- |
-| REQ-DLV-1 | どの道で組み立てても、最後の全体が目録と一致しなければ入れない |
-| REQ-DLV-2 | 同じバンドルと同じ規則のバージョンから、同じバリアントができる |
-| REQ-DLV-3 | 措置の決定から 5 分以内に、対象の目録がどの地域からも取れない |
-| REQ-DLV-4 | 段階の割合を上げると、前の対象を必ず含む |
-| REQ-DLV-5 | CDN が 1 社止まっても、取得と更新が続く |
-| REQ-DLV-6 | 自動の更新を遅らせても、安全の直しと、人の押した取得は遅れない |
-| REQ-DLV-7 | 配っている目録の指す詰め合わせは、必ず取れる |
+| REQ-DLV-001 | どの道で組み立てても、最後の全体が目録と一致しなければ入れない |
+| REQ-DLV-002 | 同じバンドルと同じ規則のバージョンから、同じバリアントができる |
+| REQ-DLV-003 | 措置の決定から 5 分以内に、対象の目録がどの地域からも取れない |
+| REQ-DLV-004 | 段階の割合を上げると、前の対象を必ず含む |
+| REQ-DLV-005 | CDN が 1 社止まっても、取得と更新が続く |
+| REQ-DLV-006 | 自動の更新を遅らせても、安全の直しと、人の押した取得は遅れない |
+| REQ-DLV-007 | 配っている目録の指す詰め合わせは、必ず取れる |
 
 ## 3. 本家の形（確かめたこと）
 
@@ -109,7 +109,7 @@ sequenceDiagram
     T->>T: 全体を照らして入れ替え
 ```
 
-指す先を決める順（DT-DLV-2）。上から見て、最初に当たる行を使う。
+指す先を決める順（DT-DLV-002）。上から見て、最初に当たる行を使う。
 
 | 行 | 条件 | 新しく入れる人・手で更新する人 | 自動の更新 |
 | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ sequenceDiagram
 
 ## 6. 段階のリリース
 
-遷移の表（DT-DLV-1）を正とする。状態は公開 1 回ごとの行 `rollouts` に持ち、書くのは `transitionRollout()` だけである。公開してよいかの条件は [app-catalog-and-submission.md](app-catalog-and-submission.md) の DT-APP-2 で決まる。
+遷移の表（DT-DLV-001）を正とする。状態は公開 1 回ごとの行 `rollouts` に持ち、書くのは `transitionRollout()` だけである。公開してよいかの条件は [app-catalog-and-submission.md](app-catalog-and-submission.md) の DT-APP-002 で決まる。
 
 | 今 | 出来事 | 次 | すること |
 | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ sequenceDiagram
 | `paused` | 再開（止めた人か、より強い役割） | `phasing` | 続きの段から |
 | `paused` | 停止の合計が 30 日 | `halted` | 指す先を前へ |
 | `phasing`・`paused` | 新しいリリースの公開 | `superseded` | 新しいほうの段 1 から始める |
-| `phasing`・`paused`・`completed` | A2・A3・A4・A5・A6 | `halted` | 指す先は DT-DLV-2 |
+| `phasing`・`paused`・`completed` | A2・A3・A4・A5・A6 | `halted` | 指す先は DT-DLV-002 |
 
 ```mermaid
 stateDiagram-v2
@@ -201,7 +201,7 @@ gantt
     普段の量に戻す              :c2, after c1, 5h
 ```
 
-量を減らす順（DT-DLV-3）：
+量を減らす順（DT-DLV-003）：
 
 | 混み具合（計画の最大に対して） | 自動の更新 | 人が押した取得 | 安全の直し |
 | --- | --- | --- | --- |
@@ -219,7 +219,7 @@ gantt
 - 端末ごとに、`hash(device_ref)` で 1 社目を決める。割合は重みで変えられる。最初は 50 と 50。
 - 端末は、10 秒で最初のバイトが来ない、または 2 回失敗したら、もう 1 社へ移る。1 時間はそのまま使う。
 - `ops.cdn_drain_<n>` は、1 社を新しい割り当てから外す。
-- 1 社が止まると、残りに 2 倍が来る。1 社で最大の 60% までしか契約できないとき、足りない 40% は DT-DLV-3 で自動の更新を止めて収める。契約の量は `cdn-price-poc` で確かめる。
+- 1 社が止まると、残りに 2 倍が来る。1 社で最大の 60% までしか契約できないとき、足りない 40% は DT-DLV-003 で自動の更新を止めて収める。契約の量は `cdn-price-poc` で確かめる。
 - 中身の正しさは端末が確かめるので、CDN に鍵や秘密を渡さない。目録の URL の署名の鍵だけは CDN と共有する。漏れても、期限の切れた URL を作れるだけで、偽の目録は作れない。
 
 ## 9. 障害のときの振る舞い
@@ -255,8 +255,8 @@ gantt
 
 ## 12. テスト
 
-- 表駆動：DT-DLV-1・2・3 の全行。
-- 性質：PROP-DLV-1（組み立ては一致か失敗）、PROP-DLV-2（対象の単調さ）、PROP-DLV-3（分け方の決定性、当たるのは 0 か 1）、PROP-DLV-4（停止の合計）、PROP-DLV-5（配っている目録の詰め合わせがある）。
+- 表駆動：DT-DLV-001・002・003 の全行。
+- 性質：PROP-DLV-001（組み立ては一致か失敗）、PROP-DLV-002（対象の単調さ）、PROP-DLV-003（分け方の決定性、当たるのは 0 か 1）、PROP-DLV-004（停止の合計）、PROP-DLV-005（配っている目録の詰め合わせがある）。
 - ファジング：目録の解析、範囲の応答。
 - 障害の注入：CDN 1 社の停止、途中で切れる応答、別の範囲を返す CDN、古い中身を返す CDN。
 - 負荷：7 節の公開の日。`device-sim` で要求の形を作る。
@@ -273,7 +273,7 @@ gantt
 
 ほかの領域への求め（2026-12-23 の統合で、受ける側の文書か ADR にあることを確かめた）：
 
-- `app-catalog-and-submission`：段階の状態は DT-DLV-1 を使う。提出の画面に、更新の大きさの見積もりを出す。
+- `app-catalog-and-submission`：段階の状態は DT-DLV-001 を使う。提出の画面に、更新の大きさの見積もりを出す。
 - `automated-analysis`：チャンクと詰め合わせの作成を、バンドルを開く同じ環境の中で行う。
 - `review-pipeline`：「急ぎの安全の直し」の印を、審査の決定に持たせる。
 
@@ -281,8 +281,8 @@ gantt
 
 quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/distribution-and-device.md](data-model/distribution-and-device.md) に移した。下の表の案は、提案の記録である。
 
-- quality.md：DT-DLV-1〜3 を表駆動の一覧に、PROP-DLV-3〜5 を性質に足す。E7 の合否に「A3 の後 5 分で目録が取れない」を足す。
-- runbooks：`cdn-outage.md` に DT-DLV-3 と、1 社を外す・戻す手順。掃除の誤りからの戻し（`pack-restore.md`）。README の 2 節に `ops.pack_sweep_enabled`（止めるだけ）を足す。
+- quality.md：DT-DLV-001〜003 を表駆動の一覧に、PROP-DLV-003〜005 を性質に足す。E7 の合否に「A3 の後 5 分で目録が取れない」を足す。
+- runbooks：`cdn-outage.md` に DT-DLV-003 と、1 社を外す・戻す手順。掃除の誤りからの戻し（`pack-restore.md`）。README の 2 節に `ops.pack_sweep_enabled`（止めるだけ）を足す。
 - data-model（`catalog`）：
   - `variants`（`build_id`, `variant_id`, `conditions`, `manifest_hash`, `size`, `splitter_version`）
   - `packs`（`pack_hash`, `app_id`, `size`, `unreferenced_since`）、`manifest_packs`（`manifest_hash`, `pack_hash`）

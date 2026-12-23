@@ -102,7 +102,7 @@ erDiagram
 | `taken_at` | `timestamptz` | NULL | |
 | `outcome` | `text` | NULL | `completed`・`failed`・`timed_out`・`cancelled`・`session_ended` |
 | `ended_at` | `timestamptz` | NULL | |
-| `cleaning_result` | `text` | NULL | DT-CTL-3 の行と、続けた時の選択 |
+| `cleaning_result` | `text` | NULL | DT-CTL-003 の行と、続けた時の選択 |
 | `control_epoch_from`・`control_epoch_to` | `integer` | NULL | 操作の記録と突き合わせる |
 
 - 一意：`(tenant_id, session_id) WHERE ended_at IS NULL`（同時に 1 つ）。1 時間に 20 まで。

@@ -61,6 +61,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- DT-REL-1 の全行。
+- DT-REL-001 の全行。
 - staging で、異常終了の率を上げたイメージ、遅いイメージ、判定の違う `egress-proxy` を出し、それぞれ止まる。
 - 1 つ前の契約の `host-agent` と、今の `session-service` の組の試験を、PR ごとに通す。

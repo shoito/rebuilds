@@ -348,7 +348,7 @@ flowchart LR
 
 ### 5.4 テナントの CA のライフサイクル
 
-| 状態（DT-TLS-4） | 書くもの | 書く者 |
+| 状態（DT-TLS-004） | 書くもの | 書く者 |
 | --- | --- | --- |
 | `requested` | `tenant_cas`（世代 1、`method`）、`admin_audit_log` | `admin-api`（`settings_editor`、再認証） |
 | `key_ready` | HSM の鍵（ラベル `tenant_id` と世代、4 台に写す）、`tenant_cas.hsm_key_label`、`key_inventory` | HSM の 2 人の役割、`tls-ca-service` |
@@ -385,15 +385,15 @@ sequenceDiagram
 | # | 不変条件 | 守る場所 | 確かめ方 |
 | --- | --- | --- | --- |
 | I1 | テナントの表の行は、`app.tenant_id` のテナントの行しか読めず書けない | FORCE RLS、複合の外部キー | PROP-TEN、RLS の拒否の側のテスト（NFR-007） |
-| I2 | テナントごと・バンドルの種類ごとに、PoP が持つ `bundle_seq` は単調に増え、最後に署名したバンドルと一致する | 境界の `bundle_seq_counters`、`pop-agent` の確かめ | PROP-POL-4 |
+| I2 | テナントごと・バンドルの種類ごとに、PoP が持つ `bundle_seq` は単調に増え、最後に署名したバンドルと一致する | 境界の `bundle_seq_counters`、`pop-agent` の確かめ | PROP-POL-004 |
 | I3 | `policy_bundles` の各行は `bundle_signing_records` の行と 1 対 1（`bundle_id`、`bundle_seq`、テナント、根拠の種類） | 境界の書き込み | 毎週の照らし合わせ（[runbooks/README.md](../runbooks/README.md) の 5 節） |
-| I4 | テナントごとに `active` のバージョンは高々 1 つ、進行中（`draft`・`compiled`・`shadowing`・`staged`）も高々 1 つ、`shadowing` も高々 1 つ | 部分の一意の索引 | DT-ADM-1 |
+| I4 | テナントごとに `active` のバージョンは高々 1 つ、進行中（`draft`・`compiled`・`shadowing`・`staged`）も高々 1 つ、`shadowing` も高々 1 つ | 部分の一意の索引 | DT-ADM-001 |
 | I5 | `compiled` 以降のバージョンの `content_hash` は `content` の SHA-256 と一致し、変わらない | `CHECK`（`state <> 'draft'` なら NOT NULL）、トリガーで `compiled` の後の `content` の更新を拒む | [ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md) の性質 |
 | I6 | ID の差分の `id_seq` はテナントごとに抜けがない。PoP は続きだけを当てる | 境界、`pop-agent` | [ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md) の拒否の側のテスト |
 | I7 | `groups.bundle_group_index` はテナントの中で一意で、組を消しても再利用しない | 一意の制約、番号の採番は `max + 1` | バンドルと差分の組の番号の一致（ADR-0053） |
-| I8 | 事務所の送り元の IP の範囲は、全テナントで重ならない。`tenants.slug` は全体で一意 | 除外の制約、一意の制約 | DT-TEN-1 |
-| I9 | 専用の送り出しの IP は 1 つのテナントだけに使う | `egress_ip_pools.ip` の主キーと `kind = dedicated` の `tenant_id` NOT NULL | PROP-POP-3 |
-| I10 | テナントの CA の鍵のラベルの `tenant_id` は、その行の `tenant_id` と一致する。HSM の外に平文がない | `tenant_cas.hsm_key_label` の `CHECK`（接頭辞）、HSM の属性 | PROP-TLS-1、`hsm_reconciliations`（NFR-008） |
+| I8 | 事務所の送り元の IP の範囲は、全テナントで重ならない。`tenants.slug` は全体で一意 | 除外の制約、一意の制約 | DT-TEN-001 |
+| I9 | 専用の送り出しの IP は 1 つのテナントだけに使う | `egress_ip_pools.ip` の主キーと `kind = dedicated` の `tenant_id` NOT NULL | PROP-POP-003 |
+| I10 | テナントの CA の鍵のラベルの `tenant_id` は、その行の `tenant_id` と一致する。HSM の外に平文がない | `tenant_cas.hsm_key_label` の `CHECK`（接頭辞）、HSM の属性 | PROP-TLS-001、`hsm_reconciliations`（NFR-008） |
 | I11 | 保管した数 ＋ 捨てた数 ＝ 書いた数（`(pop, tenant, type, 時間の窓)` ごと、差 0.01% 以下） | `spool_manifest`、`log_reconciliation` | PROP-LOG-002、NFR-010 |
 | I12 | イベント・書き出し・アラートに P と T の値がない | `log-redact`、`siem-export` の項目の選び | PROP-LOG-001、NFR-011 |
 | I13 | 保全の範囲のイベントは、保持の期間を過ぎても消さない | 消去の Worker が `legal_holds` を先に引く（DT-LOG-002 の行 1） | DT-LOG-002 |
@@ -409,7 +409,7 @@ sequenceDiagram
 - **N1 `policy_versions` を 1 つの表にした**（policy-model-and-engine と admin-console-and-policy-lifecycle の列を合わせた）。段階の組の集合は `staged_group_ids`、戻しの元は `source_version_no`。
 - **N2 `devices` を 1 つの表にした**（identity-and-provisioning の表に、steering-and-client の `client_version`・`last_seen_at`・`last_pop_id`・`posture_reported_at`・`posture_mdm_checked_at` を足した）。
 - **N3 サポートの権限を `support_grants` の 1 つの表にした。** 範囲は `scopes`（`settings_read`・`event_search`・`rollback`）の集合。`event_search` のときだけ `event_types`・`range_from`・`range_to` を持つ。event-logs-alerts-and-siem の `support_access_grants` は `support_grants` と読む。参照の記録は `support_access_log`（`hash_prev` は `prev_hash`）。
-- **N4 PoP の機械を `pop_machines` の 1 つの表にした。** pop-and-network の `pop_nodes`（DT-POP-2 の状態、送り出しのポートの範囲）、security の `pop_machines`（守りの状態、TPM、計測の値）、delivery の `machine_images`（A と B の区画）を合わせた。状態は 2 つの列に分けた：`serving_state`（DT-POP-2 の `serving`・`draining`・`shedding`・`withdrawn`・`down`）と `lifecycle_state`（`active`・`quarantined`・`retired`）。security の `draining` は `serving_state` の値である。ID は `machine_id`（イベントの封筒と `spool_manifest`・`breaker_events` の `node_id`、delivery と policy の `pop` の列も `machine_id`・`pop_id` に揃えた）。
+- **N4 PoP の機械を `pop_machines` の 1 つの表にした。** pop-and-network の `pop_nodes`（DT-POP-002 の状態、送り出しのポートの範囲）、security の `pop_machines`（守りの状態、TPM、計測の値）、delivery の `machine_images`（A と B の区画）を合わせた。状態は 2 つの列に分けた：`serving_state`（DT-POP-002 の `serving`・`draining`・`shedding`・`withdrawn`・`down`）と `lifecycle_state`（`active`・`quarantined`・`retired`）。security の `draining` は `serving_state` の値である。ID は `machine_id`（イベントの封筒と `spool_manifest`・`breaker_events` の `node_id`、delivery と policy の `pop` の列も `machine_id`・`pop_id` に揃えた）。
 - **N5 バンドルの連番の正本は署名の境界の `bundle_seq_counters`**（`bundle_kind`、`tenant_id`）。ポリシー・ID の差分・DLP の索引はテナントごと、共通のバンドルは種類ごと。Aurora の `policy_bundles`・`shared_bundles`・`identity_deltas` の連番は写し。infrastructure の「`log-archive` の署名の記録」は境界の `bundle_signing_records` を写したもの。
 - **N6 バンドルの組の番号は `groups.bundle_group_index`**。policy-model-and-engine の `tenant_group_numbers` は持たない（ADR-0053 の「同じ組の表」）。
 - **N7 共通のバンドルを `shared_bundles` の 1 つの表にした。** url-categories-and-threat-protection の `category_bundles`・`threat_bundles` と、目録・信頼の一覧・端末の CA の一覧・送り先の禁止のバンドルを、`bundle_kind` の行にした。

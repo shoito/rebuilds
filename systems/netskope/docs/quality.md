@@ -56,7 +56,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | ファジング | HTTP の解析、TLS の ClientHello、アプリの署名の評価、文字の取り出し（Office、PDF、圧縮） | cargo-fuzz | 夜間、OSS-Fuzz の形の常時 |
 | 拒否の側 | 送り先の証明書（期限切れ、名前の違い、自己署名、失効）、端末の証明書（失効、別のテナント）、署名のないバンドル、HTTP の不正な要求（要求の密輸を含む） | 自前の試験の集まり（RFC から作る。[Auth0 の ADR-0053](../../auth0/docs/decisions/0053-rfc9700-checklist-and-negative-tests.md) の形） | PR |
 | 模型 | クライアント（`client-sim`：UDP の遮断、キャプティブポータル、PoP の停止）、検査（`scan-sim`）、SaaS（`saas-sim`：合成のアプリの API） | 自前 | PR |
-| 契約の互換 | 受け手が契約の N と N−1 の両方を読める（バンドル、イベント、流れの形。DT-DEL-2） | 作り手の検査（[ADR-0078](decisions/0078-contract-compat-window-and-shared-bundle-rings.md)） | PR |
+| 契約の互換 | 受け手が契約の N と N−1 の両方を読める（バンドル、イベント、流れの形。DT-DEL-002） | 作り手の検査（[ADR-0078](decisions/0078-contract-compat-window-and-shared-bundle-rings.md)） | PR |
 | 結合 | 端末 → PoP → 送り先の端から端、バンドルの公開から適用、SCIM から失効、ログから SIEM | 手元の PoP（コンテナの組）、Testcontainers（PostgreSQL 18、Kafka）、LocalStack | PR |
 | 障害の注入 | HSM、検査のエンジン、DLP、制御の面への接続、ログの送り出し、PoP の停止 | 自前の枠（Toxiproxy とプロセスの停止） | 夜間 |
 | 検証の PoP | 機械の drain、電源断、回線の切断、洗浄のサービスへの迂回、専用線の 1 本・2 本・予備の VPN を含む全経路の停止 | 検証の PoP の実機 | リリースの前、毎月 |
@@ -70,13 +70,13 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **A. 障害の時の決定表（DT-FAIL）**
 
 - **表駆動**：部品 × トラフィックの種類 × 型 × 上書き（事務所の中と外、端末の組）の全組み合わせを `decide_on_failure` に流し、期待する結果と一致する。期待する値は QA が持つ。
-- **行**：DT-FAIL-1 の F01〜F21（F12〜F21 は工程 2 と統合で足した）、サーキットブレーカーの遷移（DT-FAIL-3）、過負荷での検査の飛ばし 0（PROP-FAIL-2）。
+- **行**：DT-FAIL-001 の F01〜F21（F12〜F21 は工程 2 と統合で足した）、サーキットブレーカーの遷移（DT-FAIL-003）、過負荷での検査の飛ばし 0（PROP-FAIL-002）。
 - **障害の注入**：手元の PoP で、HSM（1 台と 2 台の停止を分ける）・`pop-keyservice` の 1 つ・検査のエンジン・DLP・制御の面への接続・ログの送り出しを 1 つずつ止め、実際の通信（復号が要る規則、要らない規則、各種類のダウンロードとアップロード）が表のとおりに通る・止まることを確かめる。通したものに `inspection_skipped` が記録される。
 - **制御の面の障害**：制御の面を 24 時間止めても、PoP の判定が変わらない（バンドルの ID が変わらず、判定の結果が止める前と一致する）。
 
 **B. テナントの分離（PROP-TEN）**
 
-- **生成器**：テナント 2〜50、それぞれの CA・バンドル・DLP の索引・送り元の IP の範囲。接続（クライアント、明示のプロキシ、事務所の IP）を混ぜて並行に流す。バンドルの入れ替え、葉のキャッシュの追い出し、HSM の再接続、機械の再起動、制御の面への専用線を切った状態での再起動（PROP-TEN-3）を混ぜる。
+- **生成器**：テナント 2〜50、それぞれの CA・バンドル・DLP の索引・送り元の IP の範囲。接続（クライアント、明示のプロキシ、事務所の IP）を混ぜて並行に流す。バンドルの入れ替え、葉のキャッシュの追い出し、HSM の再接続、機械の再起動、制御の面への専用線を切った状態での再起動（PROP-TEN-003）を混ぜる。
 - **性質**：判定に使ったバンドル、葉の証明書の発行の CA、DLP の索引、記録したイベントのテナントが、すべて接続のテナントと一致する。テナントを決められない接続はどの規則も当てずに止まる。
 - **うるさい隣**：1 テナントに平常の 10 倍の接続と検査を流し、他のテナントの p99 の悪化 10% 以内（NFR-013）。
 
@@ -84,7 +84,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 - 証明書を固定したアプリ、復号しない分類、テナントの指定、相互 TLS を求める送り先のそれぞれで、復号せずに SNI の段の判定になる。規則は ClientHello の段で当たり、葉の証明書を作らない。
 - 送り先の証明書の拒否の側のテスト（期限切れ、名前の違い、自己署名、失効、弱い鍵）で、既定でつながない。
-- 名前の食い違い（DT-TLS-2）、ECH の外側の名前、相互 TLS の記録、CSR の応答の拒否の側のテスト。
+- 名前の食い違い（DT-TLS-002）、ECH の外側の名前、相互 TLS の記録、CSR の応答の拒否の側のテスト。
 
 **D. ポリシーの判定（PROP-POL）**
 
@@ -121,31 +121,31 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 **J. ID**
 
-- SCIM の無効化、組の変更、端末の削除が、5 分以内に PoP の判定と端末の証明書に反映される。失効した証明書でトンネルを張れない。失効した端末のクライアントは `revoked` に入る（DT-FAIL-1 の F18）。多数の無効化は保留になる（DT-ID-001）。
+- SCIM の無効化、組の変更、端末の削除が、5 分以内に PoP の判定と端末の証明書に反映される。失効した証明書でトンネルを張れない。失効した端末のクライアントは `revoked` に入る（DT-FAIL-001 の F18）。多数の無効化は保留になる（DT-ID-001）。
 
 ### 2.2.2 性質と決定表の一覧
 
-ID は各領域の文書の「テストと性質」の節で付けた。テストの名前に、その ID を入れる（ルートの AGENTS.md）。統合（2026-12-21）の時点の一覧は次のとおり。番号の桁（`-1` と `-001`）は領域ごとに違う。3 桁に揃える方針で、付け替えは題材をまたいで 1 回で行う（2026-12-23。DOC-051。[design-log.md](architecture/design-log.md)）。
+ID は各領域の文書の「テストと性質」の節で付けた。テストの名前に、その ID を入れる（ルートの AGENTS.md）。統合（2026-12-21）の時点の一覧は次のとおり。番号は 3 桁に揃えている（2026-12-23 に付け替えた。DOC-051。[design-log.md](architecture/design-log.md)）。
 
 | 領域（Epic） | ID | 正本 |
 | --- | --- | --- |
-| 障害の時の振る舞い（E14） | DT-FAIL-1〜3、PROP-FAIL-1〜3 | [availability-and-failure-modes.md](architecture/availability-and-failure-modes.md) |
-| テナントの隔離（E13） | DT-TEN-1・2、PROP-TEN-1〜5 | [tenant-isolation.md](architecture/tenant-isolation.md) |
-| TLS の復号（E5） | DT-TLS-1〜4、PROP-TLS-1〜4 | [tls-interception.md](architecture/tls-interception.md) |
-| インラインのプロキシ（E4） | DT-PRX-1〜3、PROP-PRX-1〜5 | [inline-proxy.md](architecture/inline-proxy.md) |
-| ポリシーエンジン（E6） | DT-POL-1・2、PROP-POL-1〜5 | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
-| 管理の画面とライフサイクル（E7） | DT-ADM-1・2、PROP-ADM-1〜4 | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md) |
+| 障害の時の振る舞い（E14） | DT-FAIL-001〜003、PROP-FAIL-001〜003 | [availability-and-failure-modes.md](architecture/availability-and-failure-modes.md) |
+| テナントの隔離（E13） | DT-TEN-001・002、PROP-TEN-001〜005 | [tenant-isolation.md](architecture/tenant-isolation.md) |
+| TLS の復号（E5） | DT-TLS-001〜004、PROP-TLS-001〜004 | [tls-interception.md](architecture/tls-interception.md) |
+| インラインのプロキシ（E4） | DT-PRX-001〜003、PROP-PRX-001〜005 | [inline-proxy.md](architecture/inline-proxy.md) |
+| ポリシーエンジン（E6） | DT-POL-001・002、PROP-POL-001〜005 | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
+| 管理の画面とライフサイクル（E7） | DT-ADM-001・002、PROP-ADM-001〜004 | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md) |
 | URL の分類と脅威（E8） | DT-URL-001〜003、PROP-URL-001〜003、DT-SCAN-001・002、PROP-SCAN-001・002 | [url-categories-and-threat-protection.md](architecture/url-categories-and-threat-protection.md) |
 | アプリの識別（E9） | DT-APP-001〜005、PROP-APP-001〜003 | [saas-app-catalog-and-inline-casb.md](architecture/saas-app-catalog-and-inline-casb.md) |
 | DLP（E10） | DT-DLP-001〜003、PROP-DLP-001〜005 | [dlp.md](architecture/dlp.md) |
 | ID（E11） | DT-ID-001〜004、PROP-ID-001〜003 | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
 | ログ（E12） | DT-LOG-001〜003、PROP-LOG-001〜003 | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
-| 通り道（E3） | DT-STEER-1〜4、PROP-STEER-1〜4 | [steering-and-client.md](architecture/steering-and-client.md) |
-| PoP とネットワーク（E2） | DT-POP-1・2、PROP-POP-1〜3 | [pop-and-network.md](architecture/pop-and-network.md) |
+| 通り道（E3） | DT-STEER-001〜004、PROP-STEER-001〜004 | [steering-and-client.md](architecture/steering-and-client.md) |
+| PoP とネットワーク（E2） | DT-POP-001・002、PROP-POP-001〜003 | [pop-and-network.md](architecture/pop-and-network.md) |
 | 日本の法令（E15） | DT-LEGAL-001・002 | [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) |
 | 安全（E1・E16） | DT-SEC-001・002 | [security.md](architecture/security.md) |
-| 可観測性（E1・E16） | DT-OBS-1、PROP-OBS-1・2 | [observability.md](architecture/observability.md) |
-| デリバリー（E1・E16） | DT-DEL-1・2、PROP-DEL-1・2 | [delivery.md](architecture/delivery.md) |
+| 可観測性（E1・E16） | DT-OBS-001、PROP-OBS-001・002 | [observability.md](architecture/observability.md) |
+| デリバリー（E1・E16） | DT-DEL-001・002、PROP-DEL-001・002 | [delivery.md](architecture/delivery.md) |
 
 **CI の関門**（工程 2 の領域の文書が足したもの）：`inline-proxy` の system call の許可の一覧（seccomp）と本文をファイルに書く呼び出しがないこと、`tenant-context` の compile-fail のテストと `TenantId` の中身の取り出しの lint、IAM（エージェントと `prod` の役割に `signing-prod` の権限がない）と SCP の検査、計測の許可の一覧の検査（[ADR-0071](decisions/0071-pop-telemetry-path-and-schema.md)）、鍵の台帳の検査（[ADR-0070](decisions/0070-key-inventory-and-rotation.md)）。
 

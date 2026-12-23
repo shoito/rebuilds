@@ -208,7 +208,7 @@
         <button data-why="復号した時点で、通信の中身を見たことになります。記録を消しても、復号しない約束は守れていません。">復号して URL を確かめ、銀行と分かってから記録を消す</button>
         <button>応答の本文を見て、口座の画面と分かった時点で止める</button>
       </div>
-      <p class="why">復号しない規則は ClientHello の段で、名前の分類から決めます（DT-TLS-1 の 5）。復号して URL で確かめる方が正確に見えますが、それでは中身を見た後で、法務の L2 にかかわる「復号しない」の約束を破っています。</p>
+      <p class="why">復号しない規則は ClientHello の段で、名前の分類から決めます（DT-TLS-001 の 5）。復号して URL で確かめる方が正確に見えますが、それでは中身を見た後で、法務の L2 にかかわる「復号しない」の約束を破っています。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0031-name-resolution-and-do-not-decrypt-order.md">ADR-0031</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.6〜4.8 節。復号しない分類の既定は、法務の結論（L2）まで本番で有効にしない値として持ちます。</small></p>
   </section>
@@ -241,7 +241,7 @@
       <li data-frag>ホテルや空港のログインの画面（<a class="t" href="#g-captive">キャプティブポータル</a>）を通すため、検出したら短い窓（既定 5 分）だけ直接に出します。</li>
       <li data-frag>送り出しは自前の IP のブロックからです。テナントは<a class="t" href="#g-egress">専用の送り出しの IP</a> を PoP ごとに 2 つずつ持て、SaaS の側の IP の許可の一覧に入れられます。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0015-network-location-and-captive-portal.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> の DT-STEER-1 と 4.9 節（ホテルの Wi-Fi の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/pop-and-network.md">pop-and-network.md</a>。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0015-network-location-and-captive-portal.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> の DT-STEER-001 と 4.9 節（ホテルの Wi-Fi の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/pop-and-network.md">pop-and-network.md</a>。</small></p>
   </section>
 
   <section class="s" id="planes">
@@ -269,7 +269,7 @@
         <button>PoP が最後に受け取ったバンドルで判定を続け、普段どおり使える</button>
         <button>PoP がポリシーなしで全部を通し、再開の後にまとめて調べる</button>
       </div>
-      <p class="why">制御の面の障害は開け閉めの判断の対象にせず、PoP は最後のバンドルで執行を続けます（DT-FAIL-1 の F12）。止まる・全部通すはどちらも素朴な作りで起きることで、効かなくなるのは新しい公開と退職者の取り消しの反映だけです。</p>
+      <p class="why">制御の面の障害は開け閉めの判断の対象にせず、PoP は最後のバンドルで執行を続けます（DT-FAIL-001 の F12）。止まる・全部通すはどちらも素朴な作りで起きることで、効かなくなるのは新しい公開と退職者の取り消しの反映だけです。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.6 節（古さの扱いと時間の軸）。</small></p>
   </section>
@@ -372,7 +372,7 @@
 
   <section class="s" id="fail-table">
     <h2>決定表の読み方：HSM が止まった朝の例</h2>
-    <p>通すか止めるかは、<code>failure-mode</code> の crate の 1 つの関数 <code>decide_on_failure</code> だけが決めます。部品のコードは「止まった」と報告するだけで、自分で通す・止めるの分岐を書きません。表は DT-FAIL-1 で、全 21 行のうち主な行は次のとおりです。</p>
+    <p>通すか止めるかは、<code>failure-mode</code> の crate の 1 つの関数 <code>decide_on_failure</code> だけが決めます。部品のコードは「止まった」と報告するだけで、自分で通す・止めるの分岐を書きません。表は DT-FAIL-001 で、全 21 行のうち主な行は次のとおりです。</p>
     <table>
       <tr><th style="white-space:nowrap">行</th><th>止まった部品 × 種類</th><th><code>balanced</code></th><th><code>availability_first</code></th><th><code>security_first</code></th></tr>
       <tr><td style="white-space:nowrap">F01</td><td>どの PoP にも届かない（クライアント）</td><td>直接に通す</td><td>直接に通す</td><td>例外の一覧だけ通す</td></tr>
@@ -444,7 +444,7 @@
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../datadog/docs/primer/index.html#selfmon">Datadog</a>：自分の障害を自分のモニターで監視すると黙るので、別のアカウントの仕組みで監視する。この設計も、監視用の端末と監視用のテナントを本体と別の <code>watch</code> のアカウントに置く（ADR-0072）</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md">ADR-0063</a>（行と上書きの順）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md">ADR-0064</a>（サーキットブレーカー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0065-inspection-skipped-reasons-and-monitoring.md">ADR-0065</a>（理由のコード）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.2 節（DT-FAIL-1 の全 21 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md">ADR-0063</a>（行と上書きの順）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md">ADR-0064</a>（サーキットブレーカー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0065-inspection-skipped-reasons-and-monitoring.md">ADR-0065</a>（理由のコード）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.2 節（DT-FAIL-001 の全 21 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節。</small></p>
   </section>
 
   <section class="s" id="bundles">
@@ -456,7 +456,7 @@
       <li data-frag>各 PoP の <code>pop-agent</code> がバンドルを取りに行き、署名・テナント・連番の巻き戻しを確かめてから入れ替えます。公開から全 PoP での適用まで p99 60 秒です。</li>
     </ol>
     <ul>
-      <li data-frag>署名が合わない・連番が今以下のバンドルは読み込まず、前の正しいバンドルで執行を続けます（DT-FAIL-1 の F10）。</li>
+      <li data-frag>署名が合わない・連番が今以下のバンドルは読み込まず、前の正しいバンドルで執行を続けます（DT-FAIL-001 の F10）。</li>
       <li data-frag>誤った規則は 60 秒で全社員に効くので、<a class="t" href="#g-staged">段階の適用</a>（まず情報システム部の組だけ）と、1 回の操作での戻しを持ちます。戻しは前の中身を新しい連番で署名し直します。</li>
       <li data-frag>全テナントで共通のバンドル（アプリの目録、URL の分類）は、本システムの 2 人の承認で署名します。テナントのバンドルは、本システムの人もエージェントも作れません。</li>
     </ul>
@@ -496,7 +496,7 @@
       <li data-frag><strong>退職</strong>：SCIM の無効化から、端末の証明書の失効と PoP の判定への反映まで p95 5 分です（NFR-012）。ID の層で無効の利用者は止めます。</li>
       <li data-frag><strong>クライアントのない場合</strong>：PAC と明示のプロキシでは、テナントの認証のドメインで IdP にログインさせ、プロキシの認証の Cookie で結びます。</li>
     </ul>
-    <p>利用者が分からない通信は、テナントの「不明の利用者」の規則で判定します（DT-FAIL-1 の F09）。ただし、クライアントのない端末が事務所の外からつないだときは、利用者が決まるまで止めます（仮の扱い）。プロキシの名前を知っただけの他人に、出口を使わせないためです。</p>
+    <p>利用者が分からない通信は、テナントの「不明の利用者」の規則で判定します（DT-FAIL-001 の F09）。ただし、クライアントのない端末が事務所の外からつないだときは、利用者が決まるまで止めます（仮の扱い）。プロキシの名前を知っただけの他人に、出口を使わせないためです。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0012-identity-federation-and-user-binding.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0054-device-certificate-lifecycle.md">ADR-0054</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md">ADR-0055</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/identity-and-provisioning.md">identity-and-provisioning.md</a>。SAML・OIDC の企業の接続の設計は Auth0 の題材を引き継ぎます。</small></p>
   </section>
 
@@ -592,7 +592,7 @@
         <li>判定を I/O のない純粋な crate にし、PoP と管理の画面の試しの判定で同じものを使います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md">ADR-0006</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
-        <li>DT-FAIL-1 の全行（部品 × 種類 × 型 × 上書き）を表駆動のテストと、PoP の中の障害の注入で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>）</li>
+        <li>DT-FAIL-001 の全行（部品 × 種類 × 型 × 上書き）を表駆動のテストと、PoP の中の障害の注入で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>）</li>
         <li>参照の実装（<code>policy-ref</code>・<code>dlp-ref</code>）と合成の SaaS（<code>saas-sim</code>）で、判定と識別の正解を実装と別に持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>）</li>
         <li>監視用のテナント A・B で、A の規則と CA が B に出ないことを本番で 5 分ごとに確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0072-canaries-in-watch-account-and-heartbeats.md">ADR-0072</a>）</li>
       </ul></div>
@@ -715,7 +715,7 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/pop-and-network.md">pop-and-network.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/inline-proxy.md">inline-proxy.md</a> <span>— 通り道、PoP、プロキシ</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tenant-isolation.md">tenant-isolation.md</a> <span>— 復号、CA と HSM、テナントの隔離</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/policy-model-and-engine.md">policy-model-and-engine.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/saas-app-catalog-and-inline-casb.md">saas-app-catalog-and-inline-casb.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/dlp.md">dlp.md</a> <span>— 判定、識別、DLP</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> <span>— DT-FAIL-1 の全 21 行、上書き、サーキットブレーカー、古さの扱い</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> <span>— DT-FAIL-001 の全 21 行、上書き、サーキットブレーカー、古さの扱い</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/netskope/docs/decisions">decisions/</a> <span>— 特に 0004（障害の時）、0005（復号と CA）、0006（ポリシーのバンドル）、0007（テナントの隔離）、0011（ログ）、0013（エージェントの境界）</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model.md">data-model.md</a> <span>— 表・置き場所・データプレーンへの写しの正本</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯と、統合の工程で解いた食い違い</span></li>

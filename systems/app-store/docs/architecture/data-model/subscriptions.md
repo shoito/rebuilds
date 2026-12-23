@@ -159,7 +159,7 @@ erDiagram
 | `subscription_id` | `uuid` | 不可 | 主キー。外部キー |
 | `event_no` | `integer` | 不可 | 主キー |
 | `from_state`・`to_state` | `text` | 不可 |  |
-| `rule_row` | `integer` | 不可 | DT-SUB-1 の行の番号 |
+| `rule_row` | `integer` | 不可 | DT-SUB-001 の行の番号 |
 | `cause_id` | `text` | 不可 | `(subscription_id, cause_id)` で一意 |
 | `occurred_at` | `timestamptz` | 不可 |  |
 

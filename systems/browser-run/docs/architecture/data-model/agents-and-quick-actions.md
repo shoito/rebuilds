@@ -112,7 +112,7 @@ erDiagram
 | `api_key_id` | `uuid` | NULL | |
 | `outputs` | `text[]` | NOT NULL | `screenshot`・`pdf`・`html`・`markdown`・`links`・`json` |
 | `target_host` | `text` | NULL | ホストだけ。URL の道を書かない |
-| `result_type` | `text` | NOT NULL | DT-QCK-1 の `error.type` か `ok` |
+| `result_type` | `text` | NOT NULL | DT-QCK-001 の `error.type` か `ok` |
 | `navigated` | `boolean` | NOT NULL | 真なら自動でやり直さない |
 | `browser_ms` | `integer` | NULL | 表示用。請求は `usage_records` が正 |
 | `bytes_out` | `bigint` | NULL | |

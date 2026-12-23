@@ -38,5 +38,5 @@ HTML の標準は、`autocomplete` に `username`・`current-password`・`new-pa
 ## Confirmation
 
 - 型の検査：辞書の形に、送り元と判定の項目がない。
-- 性質（PROP-FILL-4）：任意の辞書で、DT-FILL の結果が変わらない。
+- 性質（PROP-FILL-004）：任意の辞書で、DT-FILL の結果が変わらない。
 - 通しのテスト：試験のサイト 200 と、`site-sim` の動的な欄・偽の欄。

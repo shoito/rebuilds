@@ -51,7 +51,7 @@ PoP の `inline-proxy` は、多くのテナントの社員の通信を同じプ
 
 > 2026-12-21 の注記：統合で、領域の ADR が足した次の決定をここに書き入れた（どれも上の決定を狭めるか補うもので、置き換えではない）。
 >
-> - テナントの決定：明示のプロキシの証拠は、認証の Cookie ではなくプロキシの名前（TLS の SNI）である。Cookie はテナントが決まった後に利用者を決める（[ADR-0055](0055-explicit-proxy-authentication.md)、[ADR-0060](0060-tenant-context-capability-type.md) の DT-TEN-1）。
+> - テナントの決定：明示のプロキシの証拠は、認証の Cookie ではなくプロキシの名前（TLS の SNI）である。Cookie はテナントが決まった後に利用者を決める（[ADR-0055](0055-explicit-proxy-authentication.md)、[ADR-0060](0060-tenant-context-capability-type.md) の DT-TEN-001）。
 > - 同時の接続：「利用者の数 × 200」に、PoP の全体の `R_conn × 25%` の上限と、端末ごとの 1,000 本の上限を足した（[ADR-0061](0061-weighted-fair-limits-per-tenant.md)）。大きなテナントで PoP の全体を超えうるため。
 > - データの鍵：制御の面の KMS の包みに加え、PoP の HSM でも包む（[ADR-0062](0062-pop-tenant-data-keys-dual-wrap.md)）。KMS だけでは、制御の面の障害の間の機械の再起動で DLP の索引を開けず、NFR-006 に反するため。
 - 攻撃の通信（あるテナントへの大量の接続）は、テナントの上限で止まり、PoP の全体の上限には届かないようにする。

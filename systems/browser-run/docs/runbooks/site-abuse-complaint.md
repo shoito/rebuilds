@@ -25,7 +25,7 @@
 
 ## 対処
 
-申し出の種類ごとにすることは、[abuse-and-legal.md](../architecture/abuse-and-legal.md) の DT-ABU-2 が正本である。段（R1〜R4）と決める人は [ADR-0089](../decisions/0089-metadata-signals-and-human-stop.md)。
+申し出の種類ごとにすることは、[abuse-and-legal.md](../architecture/abuse-and-legal.md) の DT-ABU-002 が正本である。段（R1〜R4）と決める人は [ADR-0089](../decisions/0089-metadata-signals-and-human-stop.md)。
 
 1. **急ぎなら先に止め、後で調べる。** 負荷の申し出では、そのホストを全体の禁止の一覧に入れる。当番 1 人でできる。10 分以内に効く。所有を確かめていない禁止は 72 時間で切れ、延ばすのは 1 回だけ。外すのは 2 人。
 2. クロールなら、そのホストの列（`crawl_host_lanes`）を止め、結果に「サイトの求めで止めた」と書く。

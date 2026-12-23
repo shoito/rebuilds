@@ -144,7 +144,7 @@ runbooks の 1 節の SLI ごとに、数える場所と指標を決める。
 
 ### 4.5 外からの見張り（`canary`）
 
-[ADR-0072](../decisions/0072-canaries-in-watch-account-and-heartbeats.md) で決める。見張りは `watch` のアカウントにあり、本体の公開の入口（`gslb.<brand>.<domain>`、`gateway-<pop>.<brand>.<domain>`、見張りのテナントの `proxy-<tenant>.<brand>.<domain>`）だけを通る。見張りは事務所の IP の外にあるので、名前のない `proxy.<brand>.<domain>` では止まる（DT-TEN-1）。
+[ADR-0072](../decisions/0072-canaries-in-watch-account-and-heartbeats.md) で決める。見張りは `watch` のアカウントにあり、本体の公開の入口（`gslb.<brand>.<domain>`、`gateway-<pop>.<brand>.<domain>`、見張りのテナントの `proxy-<tenant>.<brand>.<domain>`）だけを通る。見張りは事務所の IP の外にあるので、名前のない `proxy.<brand>.<domain>` では止まる（DT-TEN-001）。
 
 ```mermaid
 sequenceDiagram
@@ -249,9 +249,9 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| PROP-OBS-1 | 性質 | 任意の取引の事実（伏せる値を含む）で、計装が出すログの項目・ラベル・属性が許可の一覧の中にあり、伏せる値を含まない |
-| PROP-OBS-2 | 性質 | 任意の障害の事象の列で、`failure-audit` の数え直しと `decide_on_failure` の結果が一致する（違う事象を混ぜたときだけ数が増える） |
-| DT-OBS-1 | 決定表 | SLI ごとの「数えないもの」の分け（ポリシーで止めた、送り先の障害、予定の drain）が `outcome` のラベルどおりになる |
+| PROP-OBS-001 | 性質 | 任意の取引の事実（伏せる値を含む）で、計装が出すログの項目・ラベル・属性が許可の一覧の中にあり、伏せる値を含まない |
+| PROP-OBS-002 | 性質 | 任意の障害の事象の列で、`failure-audit` の数え直しと `decide_on_failure` の結果が一致する（違う事象を混ぜたときだけ数が増える） |
+| DT-OBS-001 | 決定表 | SLI ごとの「数えないもの」の分け（ポリシーで止めた、送り先の障害、予定の drain）が `outcome` のラベルどおりになる |
 | — | lint | 一覧にない項目、伏せる値の型を渡すコード（ADR-0071） |
 | — | 障害の注入 | 専用線を 6 時間切る、心拍を止める、見張りのテナントの誤りを検証の PoP に入れる（ADR-0072） |
 | — | CI | アラートの注釈の URL の検査 |
@@ -266,7 +266,7 @@ sequenceDiagram
 | `watch-account-and-heartbeats`（新） | E1 | `watch` のアカウント、心拍の受け口、デッドマンスイッチ、直接の呼び出し（ADR-0072） |
 | `client-sim-and-canary-devices` | E3 | 見張りの端末の置き場所と試しの組 |
 | `canary-tenants` | E13 | 見張りのテナント A・B と `watch` からの確かめ |
-| `failure-audit`（新） | E14 | 障害の事象の数え直し（PROP-OBS-2） |
+| `failure-audit`（新） | E14 | 障害の事象の数え直し（PROP-OBS-002） |
 | `alerts-and-dashboards`（新） | E16 | アラートの規則、注釈の検査、ダッシュボード |
 
 ## 10. 未決の問い（intent へ）

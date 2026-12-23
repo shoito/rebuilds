@@ -73,7 +73,7 @@ erDiagram
 
 ### 2.1 `policy_versions`
 
-テナントのポリシーのバージョン（DT-ADM-1）。policy-model-and-engine と admin-console-and-policy-lifecycle の列を合わせた（N1）。区分 C。1 テナント 1 年 数百行。`content` は S1 の上限のバンドルで数 MiB（TOAST）。
+テナントのポリシーのバージョン（DT-ADM-001）。policy-model-and-engine と admin-console-and-policy-lifecycle の列を合わせた（N1）。区分 C。1 テナント 1 年 数百行。`content` は S1 の上限のバンドルで数 MiB（TOAST）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -103,9 +103,9 @@ erDiagram
 | `default_rule` | 当たらないときの既定（既定は「許して記録」） | `policy_editor` | ADR-0006 |
 | `settings.failure` | 障害の時の型 `profile`（`balanced`・`availability_first`・`security_first`）と上書きの一覧 `overrides`（`row_id` F01〜F21、`device_group`・`location`（NULL 可）、`outcome`）。`(row_id, device_group, location)` で一意 | `settings_editor` | [availability-and-failure-modes.md](../availability-and-failure-modes.md)、[ADR-0063](../../decisions/0063-failure-table-rows-and-override-precedence.md)（旧 `failure_profiles`・`failure_overrides`） |
 | `settings.tls_bypass` | 復号しないテナントの指定（種類 `name`・`destination`・`category`、値、足した管理者） | `settings_editor` | [tls-interception.md](../tls-interception.md)（旧 `tenant_tls_bypass`） |
-| `settings.client_exceptions` | クライアントの例外の一覧（名前、IP の範囲） | `settings_editor` | [steering-and-client.md](../steering-and-client.md) の DT-STEER-1 |
+| `settings.client_exceptions` | クライアントの例外の一覧（名前、IP の範囲） | `settings_editor` | [steering-and-client.md](../steering-and-client.md) の DT-STEER-001 |
 | `settings.redaction` | 伏せ方の規則（項目ごとに `drop`・`hmac`・`truncate_ip`・`keep`） | `settings_editor` | [event-logs-alerts-and-siem.md](../event-logs-alerts-and-siem.md) の DT-LOG-001（旧 `redaction_rules`） |
-| `settings.ca_rollout` | テナントの CA の `distributing` の間、復号する組の集合 | `settings_editor` | [tls-interception.md](../tls-interception.md) の DT-TLS-4 |
+| `settings.ca_rollout` | テナントの CA の `distributing` の間、復号する組の集合 | `settings_editor` | [tls-interception.md](../tls-interception.md) の DT-TLS-004 |
 | `settings.notification` | 止めた画面と注意の画面の言葉、問い合わせ先、`coach` の許しの期限（規則ごと） | `settings_editor` | [inline-proxy.md](../inline-proxy.md) |
 | `objects` | 規則が参照するテナントの部品の写し（`compiled` で入れる）：DLP のプロファイル・辞書・例外、独自の分類、脅威の例外、ハッシュの許可の一覧、インスタンス、テナントの制限の見出し。DLP の索引はバンドルの ID だけ | 写すのは `policy-service` | [ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md) |
 

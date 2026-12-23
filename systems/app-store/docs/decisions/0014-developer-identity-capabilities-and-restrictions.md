@@ -25,7 +25,7 @@ date: 2026-12-23
 
 1 を採用する。
 
-- `evaluateDeveloperCapabilities(facts, now)` が、`submit`（提出）、`publish`（新しい公開）、`maintain`（公開中のアプリを配り続ける）、`sell`（売る）、`payout`（支払いを受ける）の 5 つを返す。表は [developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-1 が正本である。
+- `evaluateDeveloperCapabilities(facts, now)` が、`submit`（提出）、`publish`（新しい公開）、`maintain`（公開中のアプリを配り続ける）、`sell`（売る）、`payout`（支払いを受ける）の 5 つを返す。表は [developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-001 が正本である。
 - **書類や契約の遅れで、`maintain` を閉じない。** `maintain` を閉じるのは、人の決めた制限だけにする。
 - 無料のアプリでも、本人か組織の確認を済ませるまで提出できない。売るには、課金の契約・税の情報・口座も要る。
 - 確認は、外の提供者のアダプターと、法人番号の公表の照合で行う。書類の画像は提供者に置き、ストアは結果・提供者の番号・日時だけを持つ。
@@ -40,7 +40,7 @@ date: 2026-12-23
 | `account_terminated` | 契約の終わり。戻すには新しい案件が要る | 上の 2 人と、事業の責任者の 3 人 |
 
 - **制限は、端末での停止を含まない。** 入っているアプリの起動を止めるには、別に A4〜A6 の承認を取る。
-- 人数は、[ADR-0002](0002-stopping-apps-after-release.md) の DT-ENF-1 の A4・A5（2 人）と A6（3 人）に合わせた。全部のアプリの売上が止まるので、アプリ 1 つの A1 より重くする。
+- 人数は、[ADR-0002](0002-stopping-apps-after-release.md) の DT-ENF-001 の A4・A5（2 人）と A6（3 人）に合わせた。全部のアプリの売上が止まるので、アプリ 1 つの A1 より重くする。
 - 利用者に害が及んでいないときは、前もって理由を知らせてから効かせる（`account_suspended` は 14 日前、`account_terminated` は 30 日前）。異議は 1 回、30 日以内。決めた人と別の人が見る。
 
 ### 他の案を選ばなかった理由
@@ -55,6 +55,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-DEV-1・DT-DEV-3 の全行。
-- 性質：一度確認を済ませ、最初の契約に同意した開発者の `maintain` は、制限の行がない限り、その後の確認・契約・証明書がどんな状態でも開いている（PROP-DEV-1）。事実を 1 つ直しても、できることは減らない（PROP-DEV-2）。
+- 表駆動：DT-DEV-001・DT-DEV-003 の全行。
+- 性質：一度確認を済ませ、最初の契約に同意した開発者の `maintain` は、制限の行がない限り、その後の確認・契約・証明書がどんな状態でも開いている（PROP-DEV-001）。事実を 1 つ直しても、できることは減らない（PROP-DEV-002）。
 - 監査：制限の行のうち、決めた人数に足りないものが 0 件であることを毎日調べる。

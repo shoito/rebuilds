@@ -63,7 +63,7 @@ sequenceDiagram
     CI->>G: 成果物 A のハッシュの一覧
     B->>B: 同じコミットから、別の資格で作る
     B->>G: 成果物 B のハッシュの一覧
-    G->>G: DT-REL-1 を判定する
+    G->>G: DT-REL-001 を判定する
     G->>P: 変更、依存の差、試験の結果、ハッシュ
     P-->>G: ハッシュに結んだパスキーの応答（2 人）
     G->>G: KMS の鍵で署名する
@@ -80,7 +80,7 @@ sequenceDiagram
 - B の資格を CI は持たない。A が破られても、B と一致しない。
 - `release` の組の人は、本番の DB と `login-keys` に届かない（[ADR-0075](../decisions/0075-operator-access-and-split-of-secrets.md)）。
 
-### 4.2 署名の関門（DT-REL-1）
+### 4.2 署名の関門（DT-REL-001）
 
 表が正本である。上から見て、最初に当たった行で決める。
 
@@ -148,10 +148,10 @@ gantt
 ```mermaid
 stateDiagram-v2
     [*] --> candidate
-    candidate --> recorded : DT-REL-1 の 9 行目
+    candidate --> recorded : DT-REL-001 の 9 行目
     recorded --> rolling : 最初の段へ
     rolling --> rolling : 2 人が次の段へ進める
-    rolling --> halted : DT-REL-3 で自動に止まる
+    rolling --> halted : DT-REL-003 で自動に止まる
     halted --> rolling : 原因が別と 2 人が認める
     halted --> superseded : 前のコードを新しい番号で出す
     rolling --> complete : 100%
@@ -167,7 +167,7 @@ stateDiagram-v2
 - 直前のバージョンが公開の記録にあり、いま保存されている形式を読める。読む側を先に配る決まり（ADR-0058）があるので、普通は満たす。
 - ストアが番号を替えるので、照合は「マニフェストのバージョン以外が、記録と同じ」で見る。Chrome の自分の RSA の鍵の署名が、この戻しでどう扱われるかは**未検証**。E11 で試す。
 
-### 4.5 止める条件（DT-REL-3）とバージョンの判定（DT-REL-2）
+### 4.5 止める条件（DT-REL-003）とバージョンの判定（DT-REL-002）
 
 止める条件。1 行でも当たれば自動で止める。
 
@@ -234,15 +234,15 @@ stateDiagram-v2
 
 - 残る穴を、[ADR-0009](../decisions/0009-client-integrity-and-distribution.md) の表のとおりに書く。特に、Web の狙い撃ちは防げない。
 - 公開の記録は、中の人を守る道具でもある。覚えのない署名は、自分たちにも見える。
-- 悪いクライアントは番号を偽れる。DT-REL-2 を、侵害を止める道具として説明しない。
+- 悪いクライアントは番号を偽れる。DT-REL-002 を、侵害を止める道具として説明しない。
 - 更新の案内から外部の URL を開かない（ADR-0058）。
 
 ## 8. テスト
 
-- 表駆動：DT-REL-1、DT-REL-2、DT-REL-3 の全行。
-- PROP-REL-1：配信に載る全ファイルが、公開の記録のどれか 1 件に含まれる。
-- PROP-REL-2：任意の段の操作の列で、`recorded` を通らずに `rolling` になる道がない。
-- PROP-REL-3：任意の 426 の応答の列で、手元の保管庫と、送っていない変更が残る。
+- 表駆動：DT-REL-001、DT-REL-002、DT-REL-003 の全行。
+- PROP-REL-001：配信に載る全ファイルが、公開の記録のどれか 1 件に含まれる。
+- PROP-REL-002：任意の段の操作の列で、`recorded` を通らずに `rolling` になる道がない。
+- PROP-REL-003：任意の 426 の応答の列で、手元の保管庫と、送っていない変更が残る。
 - 障害の注入：Rekor の停止、B のビルドの改ざん、KMS の拒否、審査の遅れ。
 - 訓練：侵害の訓練（半年に 1 回）。
 
@@ -251,13 +251,13 @@ stateDiagram-v2
 | Story | Epic |
 | --- | --- |
 | `repro-build-poc`：一致する範囲と、例外の一覧 | E2 の前 |
-| `dual-build-and-sign`：2 か所のビルドと DT-REL-1 | E11 |
+| `dual-build-and-sign`：2 か所のビルドと DT-REL-001 | E11 |
 | `release-transparency-log`：公開の記録と Rekor | E11 |
 | `android-code-transparency`：鍵と、確かめ方の説明 | E11 |
 | `store-publishing`：段、止める条件、状態 | E11 |
 | `web-two-version-delivery`：乱数だけの配り分け | E11 |
 | `served-asset-watch`：5 分ごとの照合 | E11 |
-| `minimum-client-version`：DT-REL-2 と、読み出しだけの画面 | E11（読み出しだけの画面は E4） |
+| `minimum-client-version`：DT-REL-002 と、読み出しだけの画面 | E11（読み出しだけの画面は E4） |
 
 ## 10. 未解決の問い
 
@@ -271,7 +271,7 @@ stateDiagram-v2
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- quality.md：DT-REL-1〜3、PROP-REL-1〜3。PR のたびのビルドの比べ。4.1 節の「検証の失敗」を、書いたバージョンごとに見る。
+- quality.md：DT-REL-001〜003、PROP-REL-001〜003。PR のたびのビルドの比べ。4.1 節の「検証の失敗」を、書いたバージョンごとに見る。
 - runbooks：`store-rejection.md` に、止める枠（30 日）の残りの扱い。README の 2 節に `client.min_version` と `client.blocked_versions`。
 - data-model：
   - `client_releases`：対象、バージョン、状態、段、始めた時刻、公開の記録の連番

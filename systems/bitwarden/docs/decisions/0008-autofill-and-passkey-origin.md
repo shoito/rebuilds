@@ -86,6 +86,6 @@ date: 2026-12-23
 ## Confirmation
 
 - 表駆動：DT-FILL の全行を、偽サイトの試験の一式（`site-sim`：入れ子の iframe、似たドメイン、http、透明の重ね、途中の遷移）で、実際の Chrome・Firefox・Safari・iOS・Android に対して回す。
-- 性質のテスト（PROP-FILL-1）：任意の保存した URL とフレームの組で、フレームの送り元が一致しないとき、値が content script に渡らない。
+- 性質のテスト（PROP-FILL-001）：任意の保存した URL とフレームの組で、フレームの送り元が一致しないとき、値が content script に渡らない。
 - 通しのテスト：使われるサイト 200 の入力の成功の率（NFR-010）。本物のアカウントは使わない。
 - WebAuthn の適合の試験：`site-sim` の RP で、登録と認証、UV、RP ID の拒否。

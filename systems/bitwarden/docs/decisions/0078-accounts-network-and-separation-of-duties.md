@@ -49,7 +49,7 @@ API の入口：
 
 ### 人の組との対応
 
-人の分け方の正本は [ADR-0075](0075-operator-access-and-split-of-secrets.md) と DT-SEC-1（[security.md](../architecture/security.md)）である。ここでは、アカウントがどの組に属するかだけを決める。
+人の分け方の正本は [ADR-0075](0075-operator-access-and-split-of-secrets.md) と DT-SEC-001（[security.md](../architecture/security.md)）である。ここでは、アカウントがどの組に属するかだけを決める。
 
 | 組（ADR-0075） | 触れるアカウント |
 | --- | --- |
@@ -84,6 +84,6 @@ API の入口：
 
 ## Confirmation
 
-- 経路の表（DT-INF-1、[infrastructure.md](../architecture/infrastructure.md) の 4 節）を Terraform の計画から作り直し、一致を CI で確かめる。人の割り当ては DT-SEC-1 で確かめる。
+- 経路の表（DT-INF-001、[infrastructure.md](../architecture/infrastructure.md) の 4 節）を Terraform の計画から作り直し、一致を CI で確かめる。人の割り当ては DT-SEC-001 で確かめる。
 - 役割の検査：`prod` の役割に、`login-keys`・`client-release`・`backup` の役割を引き受ける権限がない。`data` のサブネットから外への経路がない。
 - `watch`：親のゾーンの記録と、新しく発行された証明書を 5 分ごとに見て、Terraform の状態と違えば呼び出す。

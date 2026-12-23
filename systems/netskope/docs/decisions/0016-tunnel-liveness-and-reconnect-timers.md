@@ -55,5 +55,5 @@ PoP の停止から別の PoP の流れを開くまで、p95 10 秒・p99 30 秒
 
 ## Confirmation
 
-- `client-sim` の性質（PROP-STEER-1）：任意の障害の列（PoP の停止、パケットの落とし、UDP の遮断）で、切り替えの時間が予算を超えない。揺れ（4 秒未満の無応答）では移らない。
+- `client-sim` の性質（PROP-STEER-001）：任意の障害の列（PoP の停止、パケットの落とし、UDP の遮断）で、切り替えの時間が予算を超えない。揺れ（4 秒未満の無応答）では移らない。
 - DR の訓練と見張りの端末：PoP の停止での切り替えの時間を測り、NFR-005 を満たす（[runbooks/pop-failover.md](../runbooks/pop-failover.md)）。

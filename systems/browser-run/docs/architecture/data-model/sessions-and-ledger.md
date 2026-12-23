@@ -52,7 +52,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `session_id` | `uuid` | NOT NULL | 主キー。UUIDv7。分割の鍵。外には `ses_…` で見せる。資格ではない |
 | `kind` | `text` | NOT NULL | `session`・`quick_action`・`crawl` |
-| `status` | `text` | NOT NULL | `allocating`・`active`・`idle`・`draining`・`closing`・`closed`（DT-SES-1） |
+| `status` | `text` | NOT NULL | `allocating`・`active`・`idle`・`draining`・`closing`・`closed`（DT-SES-001） |
 | `version` | `integer` | NOT NULL | 比べて書くための番号 |
 | `host_id` | `uuid` | NULL | → `hosts`。割り当ての前は NULL |
 | `connect_epoch` | `integer` | NOT NULL | 接続トークンの今の番号（[ADR-0081](../../decisions/0081-session-connect-token.md)） |
@@ -67,7 +67,7 @@ erDiagram
 | `close_reason` | `text` | NULL | 8 つの理由のコード。`closing` に入る時に 1 回だけ書く |
 | `close_detail` | `text` | NULL | `no_capacity`・`assign_timeout`・`never_connected`・`tenant_restricted` など |
 | `allocated_at`・`active_at`・`closing_at`・`closed_at` | `timestamptz` | NULL | 使用量は `closing_at` で止まる |
-| `idle_timeout_ms` | `integer` | NOT NULL | 10 秒〜20 分。種類ごとの既定は DT-SES-1 の前の表 |
+| `idle_timeout_ms` | `integer` | NOT NULL | 10 秒〜20 分。種類ごとの既定は DT-SES-001 の前の表 |
 | `max_lifetime_ms` | `integer` | NOT NULL | `session` 6 時間、`quick_action` 3 分、`crawl` 10 分まで |
 | `expected_deadline` | `timestamptz` | NULL | 表示と照らし合わせだけに使う。期限を数えるのはホスト |
 | `created_at` | `timestamptz` | NOT NULL | |
@@ -91,7 +91,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `session_id` | `uuid` | NOT NULL | 主キー。分割の鍵 |
 | `event_seq` | `integer` | NOT NULL | 主キー。セッションの中の連番 |
-| `event` | `text` | NOT NULL | DT-SES-1 の出来事 |
+| `event` | `text` | NOT NULL | DT-SES-001 の出来事 |
 | `from_status` | `text` | NULL | |
 | `to_status` | `text` | NULL | |
 | `ignored` | `boolean` | NOT NULL | 表にない組なら真 |

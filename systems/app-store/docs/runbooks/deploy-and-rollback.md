@@ -4,7 +4,7 @@
 - 対応するアラート: デプロイ中の自動のロールバック、デプロイの後の SLO の悪化
 - 最終確認日: 2026-12-23
 
-方針は [README.md](README.md) の 3 節。ストア自身のデプロイだけを扱う。開発者のアプリを前のバージョンへ戻すことは、この手順の対象の外で、効く範囲の限りを [app-catalog-and-submission.md](../architecture/app-catalog-and-submission.md) の DT-APP-3 で見る。
+方針は [README.md](README.md) の 3 節。ストア自身のデプロイだけを扱う。開発者のアプリを前のバージョンへ戻すことは、この手順の対象の外で、効く範囲の限りを [app-catalog-and-submission.md](../architecture/app-catalog-and-submission.md) の DT-APP-003 で見る。
 
 ## 症状
 

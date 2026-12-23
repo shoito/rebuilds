@@ -28,7 +28,7 @@
 
 | 食い違い | 結論 | 直した文書 |
 | --- | --- | --- |
-| 抜けた人の仕事用（`work`）を引き継ぐ手順が、どの文書にもない | DT-REC-3 を作った：2 人の承認、名指しの 1 人、新しい世代で渡す | [recovery.md](recovery.md) の 4.6 節、[ADR-0006](../decisions/0006-recovery-without-operator-access.md)、[ADR-0036](../decisions/0036-organization-recovery-flow-and-key.md) |
+| 抜けた人の仕事用（`work`）を引き継ぐ手順が、どの文書にもない | DT-REC-003 を作った：2 人の承認、名指しの 1 人、新しい世代で渡す | [recovery.md](recovery.md) の 4.6 節、[ADR-0006](../decisions/0006-recovery-without-operator-access.md)、[ADR-0036](../decisions/0036-organization-recovery-flow-and-key.md) |
 | 鍵の世代を上げる人が「管理者」 | そのコレクションの `manage` の人（ADR-0032） | [ADR-0005](../decisions/0005-organization-sharing-and-key-verification.md)、NFR-008 |
 | 漏えいの検査の結果を、項目の中に置く | まとめた別の項目に置く（ADR-0061） | [ADR-0011](../decisions/0011-breached-password-check.md) |
 | 同等のドメインの組の置き場所（署名つきの方針か、`settings` か） | `settings` のコレクションの項目。サイトの名前をサーバーに見せない | [ADR-0041](../decisions/0041-equivalent-domains-by-owner.md)、[autofill.md](autofill.md) |
@@ -37,8 +37,8 @@
 | 組織の回復を売り物の区別にするか | 守りと回復は分けて売らない。`feature.org_recovery` をなくした | [billing-and-plans.md](billing-and-plans.md) の 4.1 節、[ADR-0067](../decisions/0067-plans-entitlements-and-seats.md) |
 | 1 項目「約 1 KiB」と、送る・置く 1,317 バイト | 1,317 バイトで計算し直した。項目だけで約 50 GB、DB の全体で約 125 GB、10,000 項目で約 14 MB | [README.md](README.md) の 2 節、[capacity.md](capacity.md) の 7.1 節、[mobile-clients.md](mobile-clients.md) |
 | 定期の確かめが 10 分か 30 分か。AZ の停止で 500 件/s | 30 分。つなぎ直しは「変わったか」の 1 ビットで省く | [capacity.md](capacity.md)、[sync-and-offline.md](sync-and-offline.md) の 4.6 節 |
-| 理由のコード `manifest_conflict`、`pad_length_invalid` が、どの表にもない | サーバーの 409 は `base_rev_stale`、詰めの誤りは `E_PAD`。表 ERR と DT-SYNC-2 の対応を 1 か所に書いた | [observability.md](observability.md)、[client-release.md](client-release.md)、[crypto-core.md](crypto-core.md) の 4.8 節 |
-| 喪失の性質「今の値か履歴にある」が、履歴 10 件と合わない | PROP-SYNC-1 の文にした | [quality.md](../quality.md) の 2.2.1 節 B |
+| 理由のコード `manifest_conflict`、`pad_length_invalid` が、どの表にもない | サーバーの 409 は `base_rev_stale`、詰めの誤りは `E_PAD`。表 ERR と DT-SYNC-002 の対応を 1 か所に書いた | [observability.md](observability.md)、[client-release.md](client-release.md)、[crypto-core.md](crypto-core.md) の 4.8 節 |
+| 喪失の性質「今の値か履歴にある」が、履歴 10 件と合わない | PROP-SYNC-001 の文にした | [quality.md](../quality.md) の 2.2.1 節 B |
 | 項目の ID を、異常の報告に入れてよいか | 自動の計測には入れない。本人が送る診断だけ、本人が選べば入る | [quality.md](../quality.md) の 3 節、[observability.md](observability.md) |
 | 切り替えの手順が、失った操作を「監査から」拾う。マスターパスワードの変更を失う場合がない | `narrowing_journal` から拾う。古い登録を止めてから開ける。バックアップからの全体の復元も同じ手順に入れた | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
 | `ops.org_recovery_enabled` が、依頼を受けるかどうか | 依頼は受けて待たせ、実行を止める | [recovery.md](recovery.md)、[runbooks/README.md](../runbooks/README.md) |
@@ -60,7 +60,7 @@
 
 | 項目 | 扱い |
 | --- | --- |
-| 仕事用の引き継ぎと、組織の回復の包み直し（CR-37） | 仮の扱い（2026-12-23）：実行を出さず、依頼を待たせ、保管庫は `held` のまま残す。署名の案を 3 つの場合に分けて [recovery.md](recovery.md) の DT-REC-4 に書いた。暗号の担当・外部のレビューの確認待ち（DOC-075、DOC-093） |
+| 仕事用の引き継ぎと、組織の回復の包み直し（CR-37） | 仮の扱い（2026-12-23）：実行を出さず、依頼を待たせ、保管庫は `held` のまま残す。署名の案を 3 つの場合に分けて [recovery.md](recovery.md) の DT-REC-004 に書いた。暗号の担当・外部のレビューの確認待ち（DOC-075、DOC-093） |
 | `storage.session` の例外（CR-40） | 仮の扱い（2026-12-23）：使わない。鍵を持つ所が止まったら施錠する。暗号の担当の確認待ち（DOC-076） |
 | ADR-0002・0004・0005 の注記 | 仮の扱い（2026-12-23）：狭いほうの説明を正とする。暗号の担当の確認待ち（DOC-077） |
 | ADR-0008・0011・0041・0072 の注記（パスキーの BS、検査の結果の置き場、同等のドメインの置き場、Digital Asset Links） | 決定：今の注記の読みで確定した。外部への送信の扱いは、法務の確認待ち（L2）（DOC-078） |

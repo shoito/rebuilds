@@ -41,12 +41,12 @@ PoP（東京と大阪）の機器の構成、PoP の中の負荷の分散、`gsl
 
 | ID | 要件 |
 | --- | --- |
-| REQ-POP-1 | どの処理の機械も同じ構成で、1 つの流れの処理を 1 つの機械の中で終える |
-| REQ-POP-2 | 機械の drain で、10 分の中で終わる流れを切らない。機械 1 台の故障で、他の機械の流れを切らない |
-| REQ-POP-3 | `gslb` は、候補が空になる答えを返さない |
-| REQ-POP-4 | 同じ利用者の通信は、同じ PoP にいる間、同じ送り出しの IP から出る |
-| REQ-POP-5 | 各 PoP は自分の入口の IP の範囲だけを広告し、経路の広告は RPKI の ROA と一致する |
-| REQ-POP-6 | トンネルの入口は、端末の証明書の相互 TLS が通るまで、流れと判定の処理をしない |
+| REQ-POP-001 | どの処理の機械も同じ構成で、1 つの流れの処理を 1 つの機械の中で終える |
+| REQ-POP-002 | 機械の drain で、10 分の中で終わる流れを切らない。機械 1 台の故障で、他の機械の流れを切らない |
+| REQ-POP-003 | `gslb` は、候補が空になる答えを返さない |
+| REQ-POP-004 | 同じ利用者の通信は、同じ PoP にいる間、同じ送り出しの IP から出る |
+| REQ-POP-005 | 各 PoP は自分の入口の IP の範囲だけを広告し、経路の広告は RPKI の ROA と一致する |
+| REQ-POP-006 | トンネルの入口は、端末の証明書の相互 TLS が通るまで、流れと判定の処理をしない |
 
 ## 3. 本家の形（確かめたこと）
 
@@ -95,7 +95,7 @@ flowchart TB
 
 | 機器 | 役割 | 決定 |
 | --- | --- | --- |
-| `pop-node` | データプレーンの部品を全部同じ機械で動かす。1 つの流れは 1 つの機械で終わる（REQ-POP-1） | [ADR-0019](../decisions/0019-pop-node-layout-and-ecmp-drain.md) |
+| `pop-node` | データプレーンの部品を全部同じ機械で動かす。1 つの流れは 1 つの機械で終わる（REQ-POP-001） | [ADR-0019](../decisions/0019-pop-node-layout-and-ecmp-drain.md) |
 | `key-node` | `pop-keyservice`（葉の作成と 2 段目のキャッシュ）を動かす小さな機械 2 台。管理ネットワークと HSM のネットワークにだけつなぐ | ADR-0019、[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
 | HSM | テナントの CA の鍵。PoP ごとに 2 台で、HSM の機能で写す | [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) |
 | 経路の機器 | 回線と IX の終端、BGP、ECMP（resilient hashing）、入口の ACL、送り出しのポートの範囲での振り分け | ADR-0019、[ADR-0021](../decisions/0021-egress-ip-pools-and-stickiness.md)、[ADR-0022](../decisions/0022-transit-peering-and-ddos-defense.md) |
@@ -114,7 +114,7 @@ flowchart TB
 | 大阪の /24 | 256 | 同上 | 大阪だけから |
 | 予備の /24 ×2 | 512 | PoP の追加（S2）、洗浄のサービスへの迂回の練習 | 広告しない |
 
-- 各 PoP は、自分の /24 だけを、2 つの回線の事業者と IX へ広告する（REQ-POP-5）。他の PoP の範囲は広告しない。PoP の停止で、通信が経路の都合で別の PoP へ流れ込まない。切り替えはクライアントが行う（ADR-0003）。
+- 各 PoP は、自分の /24 だけを、2 つの回線の事業者と IX へ広告する（REQ-POP-005）。他の PoP の範囲は広告しない。PoP の停止で、通信が経路の都合で別の PoP へ流れ込まない。切り替えはクライアントが行う（ADR-0003）。
 - 入口の名前：`gateway-tokyo.<brand>.<domain>`、`gateway-osaka.<brand>.<domain>`、`proxy.<brand>.<domain>` とテナントごとの `proxy-<tenant>.<brand>.<domain>`・`pac-<tenant>.<brand>.<domain>`（どれも DNS で両方の PoP の明示のプロキシの入口の IP を返す。[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)）、`gslb.<brand>.<domain>`（同じ）。
 - 専用の送り出しの /26 は、PoP あたり 32 テナント分（2 つずつ）。S1 の 30 テナントが全部選んでも足りる。
 - 経路の広告は RPKI の ROA で署名し、広告の差分は ROA と合うことを機械で確かめてから Ops の 2 人が承認する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
@@ -123,7 +123,7 @@ flowchart TB
 
 各 `pop-node` は、入口の IP を、健康の確かめが通る間だけ経路の機器へ BGP で広告する。経路の機器は ECMP で、接続の 5 つの組のハッシュで機械に振る。機械の数が変わっても他の機械の接続の振り先が変わらないよう、resilient hashing を使う（[ADR-0019](../decisions/0019-pop-node-layout-and-ecmp-drain.md)）。
 
-機械の状態と遷移（DT-POP-2 が正本、図は要約）：
+機械の状態と遷移（DT-POP-002 が正本、図は要約）：
 
 | 今の状態 | 出来事 | 次の状態 | 動作 |
 | --- | --- | --- | --- |
@@ -150,7 +150,7 @@ stateDiagram-v2
 - `GOAWAY` を受けたクライアントは、同じ入口の IP へ新しい接続を張り、ECMP で他の機械に届く（[steering-and-client.md](steering-and-client.md) の 4.3 節）。
 - PoP の drain（`ops.pop_drain.<pop>`）は、全機械を `draining` にし、`gslb` が候補から外す。戻すのは 2 人の承認で、`gslb` の重みで段階に戻す（[runbooks/pop-failover.md](../runbooks/pop-failover.md)）。
 
-### 4.4 gslb（DT-POP-1）
+### 4.4 gslb（DT-POP-001）
 
 `gslb` は両方の PoP で動き、制御の面に依らない（[ADR-0020](../decisions/0020-gslb-health-and-candidates.md)）。各 PoP の `gslb` は、2 秒ごとに両方の PoP の入口へ合成の流れ（見張りのテナントの端末の証明書）を開いて確かめ、各 PoP の `pop-agent` からの自己申告（状態と容量の余裕）と合わせて決める。表が正本である。
 
@@ -161,7 +161,7 @@ stateDiagram-v2
 | 成功 | `degraded`、または余裕が 20 未満 | なし | 候補の後ろに回す |
 | `down` の後、5 回続けて成功 | `ok` | なし | 戻す。先頭にする割合を 1 分ごとに 10%・50%・100% |
 | 成功 | `ok`、余裕 20 以上 | なし | 位置の近い順（差 5ms 以内の判断はクライアント） |
-| すべての PoP が上のどれかで外れる | — | — | 外さずに、最後に健康だった一覧を返す（REQ-POP-3） |
+| すべての PoP が上のどれかで外れる | — | — | 外さずに、最後に健康だった一覧を返す（REQ-POP-003） |
 
 - 答えの有効期間は 5 分。クライアントは前回の一覧を持つ（ADR-0003）。
 - 2 つの `gslb` の判定が食い違う（PoP の間のネットワークの分断）ときは、クライアントは届いた `gslb` の答えを使う。
@@ -192,7 +192,7 @@ stateDiagram-v2
 | 帯域を埋める攻撃 | 契約の帯域の 80% を超え、攻撃の形と判定したら、その /24 を外の洗浄のサービスへ BGP で迂回 | 外の洗浄のサービス（選定は**未検証**） |
 | 入口のポート以外 | 入口の IP への UDP/443・TCP/443・TCP/8080 以外を落とす | 経路の機器の ACL |
 | 接続の洪水 | 送り元の IP ごとの新しい接続の速さの上限（QUIC の Retry、TCP の SYN cookie） | `tunnel-gw` |
-| 証明書のない流れ | 相互 TLS が通るまで、流れと判定をしない（REQ-POP-6） | `tunnel-gw` |
+| 証明書のない流れ | 相互 TLS が通るまで、流れと判定をしない（REQ-POP-006） | `tunnel-gw` |
 | 明示のプロキシ | 認証の前は IdP への転送だけを返す。送り元の IP ごとの速さの上限 | `tunnel-gw` |
 | あるテナントへの集中 | テナントの資源の上限 | `inline-proxy`（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)） |
 
@@ -225,10 +225,10 @@ sequenceDiagram
 ```
 
 1. 20:00 の `GOAWAY` の後、600 台のクライアントは新しい流れを他の 9 台へ張る。9 台の流れは 1 台あたり約 600 → 約 667 に増える（各機械の上限の中。[capacity.md](capacity.md) の 5.1 節）。
-2. 今の流れのうち、20:10 まで残った長い流れ（WebSocket の 8 本など）は、広告の取り下げで切れ、アプリが張り直す。REQ-POP-2 は「10 分の中で終わる流れ」を切らないことなので、この 8 本は数えない。
-3. resilient hashing により、他の 9 台の既存の流れの振り先は変わらない（PROP-POP-1）。
+2. 今の流れのうち、20:10 まで残った長い流れ（WebSocket の 8 本など）は、広告の取り下げで切れ、アプリが張り直す。REQ-POP-002 は「10 分の中で終わる流れ」を切らないことなので、この 8 本は数えない。
+3. resilient hashing により、他の 9 台の既存の流れの振り先は変わらない（PROP-POP-001）。
 4. 20:15 に `node-03` は広告を始めるが、ECMP は新しい接続だけを振るので、流れは徐々に戻る。次の機械の drain は、`node-03` の見張りが 30 分緑になってから行う（[runbooks/README.md](../runbooks/README.md) の 3 節）。
-5. 共用の送り出しの IP は、利用者ごとに同じ IP のまま（ポートの範囲が機械ごとに違うだけ。PROP-POP-3）なので、SaaS の再ログインは起きない。
+5. 共用の送り出しの IP は、利用者ごとに同じ IP のまま（ポートの範囲が機械ごとに違うだけ。PROP-POP-003）なので、SaaS の再ログインは起きない。
 
 ## 5. 障害のときの振る舞い
 
@@ -240,7 +240,7 @@ sequenceDiagram
 | 回線の事業者 1 つの停止 | BGP のセッションの切断 | もう 1 つの事業者と IX で受ける | 事業者の復旧 |
 | 両方の事業者の停止、PoP の外のネットワークの分断 | `gslb` の外からの確かめ | PoP を `down`、クライアントは次の PoP へ | [runbooks/pop-failover.md](../runbooks/pop-failover.md) |
 | HSM 1 台の停止 | `pop-keyservice` の健康 | もう 1 台で作る | HSM の復旧（tls-interception） |
-| HSM 2 台の停止 | 同上 | 葉のキャッシュで続け、キャッシュにない名前は DT-FAIL-1 の行 | 同上 |
+| HSM 2 台の停止 | 同上 | 葉のキャッシュで続け、キャッシュにない名前は DT-FAIL-001 の行 | 同上 |
 | 帯域を埋める攻撃 | 契約の帯域の 80% と攻撃の形 | /24 を洗浄のサービスへ迂回 | 当番が戻す |
 | 経路の広告の誤り | ROA との照合、見張りの端末 | 広告の変更を戻す（2 人の承認） | `network-incident.md`（計画） |
 | `gslb` の 1 つの停止 | 他の `gslb` | クライアントは届く `gslb` か前回の候補を使う | 復旧 |
@@ -270,11 +270,11 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-POP-1 | 決定表 | 外からの確かめの列 × 自己申告 × drain で、候補の扱いが 4.4 節の表のとおり |
-| DT-POP-2 | 決定表 | 機械の状態の遷移が 4.3 節の表のとおり |
-| PROP-POP-1 | 性質 | 機械の追加・取り下げの任意の列で、取り下げていない機械の既存の接続の振り先が変わらない（resilient hashing の模型） |
-| PROP-POP-2 | 性質 | 任意の健康の列で、`gslb` の答えの候補が空にならない |
-| PROP-POP-3 | 性質 | 同じ `(tenant_id, user_ref)` は、同じ PoP の中でどの機械からでも同じ送り出しの IP。専用の IP は別のテナントに使わない |
+| DT-POP-001 | 決定表 | 外からの確かめの列 × 自己申告 × drain で、候補の扱いが 4.4 節の表のとおり |
+| DT-POP-002 | 決定表 | 機械の状態の遷移が 4.3 節の表のとおり |
+| PROP-POP-001 | 性質 | 機械の追加・取り下げの任意の列で、取り下げていない機械の既存の接続の振り先が変わらない（resilient hashing の模型） |
+| PROP-POP-002 | 性質 | 任意の健康の列で、`gslb` の答えの候補が空にならない |
+| PROP-POP-003 | 性質 | 同じ `(tenant_id, user_ref)` は、同じ PoP の中でどの機械からでも同じ送り出しの IP。専用の IP は別のテナントに使わない |
 
 - 検証の PoP での試験：機械の drain（切れる流れ 0）、機械の電源断、回線 1 つの切断、HSM 1 台の停止、洗浄のサービスへの迂回と戻し（四半期ごと）。
 - 負荷の試験は [capacity.md](capacity.md) の 9 節（LT-4 の接続の洪水）。
@@ -286,11 +286,11 @@ sequenceDiagram
 | E2 | `pop-cost-poc` | 機器、回線、洗浄のサービス、HSM の見積もり |
 | E2 | `asn-and-ip-block` | AS 番号、IPv4 の /22、IPv6、ROA（4.2 節） |
 | E2 | `pop-hardware-baseline` | `pop-node` の構成、経路の機器の ECMP（resilient hashing）とポートの範囲での振り分けの確かめ（ADR-0019、ADR-0021） |
-| E2 | `pop-node-drain` | 機械の状態（DT-POP-2）、`GOAWAY`、広告の取り下げ（**新しい候補**） |
+| E2 | `pop-node-drain` | 機械の状態（DT-POP-002）、`GOAWAY`、広告の取り下げ（**新しい候補**） |
 | E2 | `pop-transit-and-peering` | 回線 2 つ、IX、peering |
 | E2 | `ddos-defense` | ACL、接続の速さの上限、洗浄のサービスの契約と迂回の訓練（ADR-0022。**新しい候補**） |
 | E2 | `direct-connect` | 専用線（infrastructure と一緒に） |
-| E2 | `gslb-service` | DT-POP-1、外からの確かめ、自己申告（ADR-0020） |
+| E2 | `gslb-service` | DT-POP-001、外からの確かめ、自己申告（ADR-0020） |
 | E2 | `egress-ip-pools` | 共用と専用、ハッシュ、ポートの範囲、一意の制約（ADR-0021） |
 
 ## 10. 未解決の問い
@@ -313,7 +313,7 @@ sequenceDiagram
 
 **quality.md**
 
-- 2.2.2 節に、PoP とネットワーク（E2）の ID として DT-POP-1・2、PROP-POP-1〜3 を足す。
+- 2.2.2 節に、PoP とネットワーク（E2）の ID として DT-POP-001・002、PROP-POP-001〜003 を足す。
 - 検証の PoP での試験（機械の drain、電源断、回線の切断、迂回）を 2.2 節の表に足す。
 
 **runbooks**
@@ -328,7 +328,7 @@ sequenceDiagram
 | 表 | 主な列 |
 | --- | --- |
 | `pops` | `pop_id`（`tokyo`・`osaka`）、`ingress_prefix`、`state`（`ok`・`degraded`・`draining`・`down`）、`updated_at` |
-| `pop_machines`（security の `pop_machines`、delivery の `machine_images` と 1 つの表にした。[data-model.md](data-model.md) の 7 節の N4） | `pop_id`、`machine_id`、`serving_state`（DT-POP-2）、`egress_port_slot`、A と B の区画のイメージ、`updated_at` |
+| `pop_machines`（security の `pop_machines`、delivery の `machine_images` と 1 つの表にした。[data-model.md](data-model.md) の 7 節の N4） | `pop_id`、`machine_id`、`serving_state`（DT-POP-002）、`egress_port_slot`、A と B の区画のイメージ、`updated_at` |
 | `egress_ip_pools` | `pop_id`、`ip`、`kind`（`shared`・`dedicated`）、`tenant_id`（専用のときだけ。`ip` で一意） |
 | `egress_ip_notices` | `tenant_id`、`change`、`effective_at`（30 日前の知らせ） |
 | `bgp_changes` | `change_id`、`diff`、`roa_checked`、`approved_by`（2 人）、`applied_at` |

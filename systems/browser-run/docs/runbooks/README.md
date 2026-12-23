@@ -109,8 +109,8 @@ SLO、上限、リリース、アラートと手順の正本。品質の判定�
 | 手順 | 鳴るとき | 始めの切り分けと、してはいけないこと | Epic |
 | --- | --- | --- | --- |
 | `capacity-shortage.md` | 段 1・段 2 が 10 分続く | 補充が遅い、台数が足りない、1 つの世代の失敗、のどれか。VM を使い回さない | E2 |
-| `hosts-not-reporting.md` | 60 秒以上報告のないホストがあり、DT-SES-2 の L3 か L5 に当たる | ホストの故障か、`fleet-api` の側か（[session-lifecycle.md](../architecture/session-lifecycle.md) の DT-SES-2）。制御の面の停止でセッションを閉じない | E2 |
-| `host-fleet-replacement.md` | 足せない、参加の検査に落ちる、7 日を過ぎた台、`stuck` の VM が続く | DT-INF-1 を引く。検査を外して参加させない | E5 |
+| `hosts-not-reporting.md` | 60 秒以上報告のないホストがあり、DT-SES-002 の L3 か L5 に当たる | ホストの故障か、`fleet-api` の側か（[session-lifecycle.md](../architecture/session-lifecycle.md) の DT-SES-002）。制御の面の停止でセッションを閉じない | E2 |
+| `host-fleet-replacement.md` | 足せない、参加の検査に落ちる、7 日を過ぎた台、`stuck` の VM が続く | DT-INF-001 を引く。検査を外して参加させない | E5 |
 | `egress-proxy-stop.md` | 6 台とも失敗、禁止の一覧の古さが 10 分、記録の詰まり | 直接の経路を作らない | E4 |
 | `cdp-command-review.md` | 新しい Chromium の命令の分類、1 つのクライアントが急に動かない | 断った命令の名前だけを見る。急ぎを理由に通さない | E3 |
 | `quick-action-failures.md` | 1 回だけの操作の失敗、抽出のモデルの提供者の停止 | `error.type` の内訳。提供者をその場で替えない（L4） | E6 |

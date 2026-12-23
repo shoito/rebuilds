@@ -38,13 +38,13 @@ AWS のアカウント、信用の境界、運用者の権限、監査ログ、�
 
 | ID | 要件 |
 | --- | --- |
-| REQ-OPS-1 | アカウントをまたぐ経路は、DT-OPS-1 の行だけにする |
-| REQ-OPS-2 | 運用者の操作は、DT-OPS-2 の組だけができ、案件と理由がある |
-| REQ-OPS-3 | 監査の行のない変更がない。監査の行は、書いた後に変えられない |
-| REQ-OPS-4 | 承認のない署名に、20 分以内に気づく |
-| REQ-OPS-5 | エージェントの身分から、本番・署名・承認・支払いに経路がない |
-| REQ-OPS-6 | 人とアプリの組を、決めた 4 つの場所の外に置かない |
-| REQ-OPS-7 | 停止の経路は、購入・審査・検索の負荷と障害から独立に動く |
+| REQ-OPS-001 | アカウントをまたぐ経路は、DT-OPS-001 の行だけにする |
+| REQ-OPS-002 | 運用者の操作は、DT-OPS-002 の組だけができ、案件と理由がある |
+| REQ-OPS-003 | 監査の行のない変更がない。監査の行は、書いた後に変えられない |
+| REQ-OPS-004 | 承認のない署名に、20 分以内に気づく |
+| REQ-OPS-005 | エージェントの身分から、本番・署名・承認・支払いに経路がない |
+| REQ-OPS-006 | 人とアプリの組を、決めた 4 つの場所の外に置かない |
+| REQ-OPS-007 | 停止の経路は、購入・審査・検索の負荷と障害から独立に動く |
 
 ## 3. 本家の形（確かめたこと）
 
@@ -60,7 +60,7 @@ AWS のアカウント、信用の境界、運用者の権限、監査ログ、�
 
 ### 4.1 アカウントと信用の境界（ADR-0095）
 
-経路の表（DT-OPS-1）は ADR-0095 が正本である。図は要約で、矢印は書き込みか呼び出しの向きを示す。
+経路の表（DT-OPS-001）は ADR-0095 が正本である。図は要約で、矢印は書き込みか呼び出しの向きを示す。
 
 ```mermaid
 flowchart LR
@@ -78,7 +78,7 @@ flowchart LR
     cdn --> device["端末"]
 ```
 
-- **停止の経路の独立（REQ-OPS-7）**：`enforcement-service` は、`review-service` と別のタスク、別の DB の接続の枠（`catalog` の接続の 10%）、別の待ち行列を持つ。審査の画面の負荷で、停止の承認が待たされない。
+- **停止の経路の独立（REQ-OPS-007）**：`enforcement-service` は、`review-service` と別のタスク、別の DB の接続の枠（`catalog` の接続の 10%）、別の待ち行列を持つ。審査の画面の負荷で、停止の承認が待たされない。
 - 停止の経路が使う部品は、`enforcement-service`、`catalog`、`signing-service`（署名の記録の Aurora を含む）、S3、CDN の 5 つだけにする。Valkey、OpenSearch、`commerce`、AppConfig が止まっても動く。
 
 ### 4.2 脅威
@@ -95,7 +95,7 @@ flowchart LR
 
 `review-service` が侵害されると、危険の低い更新と偽る道が残る。`signing-service` は、人が承認した前のビルドがあること、決定表のバージョンが同じこと、1 日の量が平日の平均の 3 倍を超えないことを自分で確かめる（[ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md)）。10% の後からの見直しは、`review-service` の外で抜き取る対象を選ぶ。
 
-### 4.3 運用者の権限（DT-OPS-2）
+### 4.3 運用者の権限（DT-OPS-002）
 
 「常設」は、ログインすれば使えるもの。「JIT」は、案件に結び、2 時間で切れるもの。空欄はできない。人数が他の ADR で決まっているものは、その ADR が正本である。
 
@@ -104,11 +104,11 @@ flowchart LR
 | 提出の審査と決定 | 審査員 | 常設（割り当てられた提出だけ） | 1（[ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md)） | 購入と利用者の情報は見えない |
 | A0〜A3、I1、I2 | T&S の担当 | 常設 | 1 | 案件が要る |
 | A4〜A6 と戻し | T&S・セキュリティ・事業の責任者 | 常設の承認の役割 | 2〜3（ADR-0002） | パスキーの署名 |
-| 開発者のアカウントの制限：`submission_hold` | T&S の担当 | 常設 | 1（DT-DEV-3 が正本。下の 2 行も同じ） | 案件が要る。端末のアプリは止まらない |
+| 開発者のアカウントの制限：`submission_hold` | T&S の担当 | 常設 | 1（DT-DEV-003 が正本。下の 2 行も同じ） | 案件が要る。端末のアプリは止まらない |
 | 同：`account_suspended` | T&S とセキュリティの責任者 | 常設の承認の役割 | 2 | パスキーの署名 |
 | 同：`account_terminated` | T&S・セキュリティ・事業の責任者 | 常設の承認の役割 | 3 | パスキーの署名 |
 | 公開の凍結の間に、安全の直しを 1 件だけ出す | IC と T&S の責任者 | JIT | 2 | その提出の ID だけに効く |
-| 買い手の復旧の争い（`takeover_lock`）を決める | T&S の担当 | JIT | 1 | 書類の確かめの結果が要る。待ちは短くできない（DT-ACC-4） |
+| 買い手の復旧の争い（`takeover_lock`）を決める | T&S の担当 | JIT | 1 | 書類の確かめの結果が要る。待ちは短くできない（DT-ACC-004） |
 | 1 人の購入の記録を見る | CS、T&S の担当 | JIT | 1 | 本人の問い合わせか案件。1 人 1 日 80 件まで |
 | 名前・連絡先を見る | CS の責任者、法務 | JIT | 2 | 1 件ずつ。委託先はできない |
 | `actor_ref` を元に戻す | T&S の責任者 | JIT | 2 | 不正の案件だけ |
@@ -217,7 +217,7 @@ SLO の値は [runbooks/README.md](../runbooks/README.md) の 1 節が正本で�
 | 厳しい | `signing-service`、`store-verify`、端末のクライアント、停止の一覧を作るコード | 2 人（1 人はセキュリティ） | 2 つの別の系でビルドし、ハッシュが同じ。`signing-service` は新旧を 24 時間並べる |
 | 隔離 | `package-processor`、動的な検査の道具 | 1 人 | `prod` と別の配備の役割。古いものと同じバンドルから同じハッシュ |
 | 表 | 決定表、料率、税、規則、重み | 表ごとの持ち主（人） | バージョンと日付を足すだけ。過去の行を変えない |
-| 基盤 | Terraform | Ops と、境界に触れるときはセキュリティ | DT-OPS-1 の外の経路を作る計画を拒む |
+| 基盤 | Terraform | Ops と、境界に触れるときはセキュリティ | DT-OPS-001 の外の経路を作る計画を拒む |
 
 - CI から AWS へは、短い期限の OIDC の役割で入る。CI は `signing-prod` の配備の役割を持たない。`signing-prod` は、署名の付いた成果物を自分で取りに行き、2 人の承認を確かめて入れる。
 - 依存は固定し、7 日より新しい公開のものを自動で取り込まない（安全の直しは人が認めて早める）。本家の SDK を禁止の一覧で落とす（ADR-0001）。
@@ -316,26 +316,26 @@ gantt
 
 ## 8. テスト
 
-- 決定表：DT-OPS-1（ADR-0095）、DT-OPS-2 の全行と、表にない組の拒否。
+- 決定表：DT-OPS-001（ADR-0095）、DT-OPS-002 の全行と、表にない組の拒否。
 - 性質：
 
 | ID | 性質 |
 | --- | --- |
-| PROP-OPS-1 | DT-OPS-1 にないアカウントの組の通信は、どの役割からも通らない |
-| PROP-OPS-2 | 任意の操作の列で、監査の行のない変更がなく、鎖が切れない |
-| PROP-OPS-3 | 任意の時点と写しの遅れで東京を切っても、公開した一覧の連番は重ならず、行が消えない |
-| PROP-OPS-4 | 人とアプリの組が、決めた 4 つの場所の外に出ない |
+| PROP-OPS-001 | DT-OPS-001 にないアカウントの組の通信は、どの役割からも通らない |
+| PROP-OPS-002 | 任意の操作の列で、監査の行のない変更がなく、鎖が切れない |
+| PROP-OPS-003 | 任意の時点と写しの遅れで東京を切っても、公開した一覧の連番は重ならず、行が消えない |
+| PROP-OPS-004 | 人とアプリの組が、決めた 4 つの場所の外に出ない |
 
 - 障害の注入（検証の環境）：東京の切り離し、AZ の停止、`log-archive` の拒否、心拍の停止、承認のない署名 1 件。
-- エージェントの身分で、DT-OPS-2 の全操作を毎日試し、すべて拒まれる。
+- エージェントの身分で、DT-OPS-002 の全操作を毎日試し、すべて拒まれる。
 - 負荷：購入 300 件/秒と停止の公開を同時に行い、停止の経路の速さが変わらないこと。
 
 ## 9. Story の候補
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E1 | `aws-accounts-and-network` | ADR-0095、DT-OPS-1 の IAM の検査 |
-| E1 | `operator-access-and-audit-log` | DT-OPS-2、JIT、監査の鎖 |
+| E1 | `aws-accounts-and-network` | ADR-0095、DT-OPS-001 の IAM の検査 |
+| E1 | `operator-access-and-audit-log` | DT-OPS-002、JIT、監査の鎖 |
 | E1 | `agent-identity-deny-tests` | 毎日の拒否の試験 |
 | E1 | `data-class-registry-and-log-allowlist` | 区分の CI、組の走査 |
 | E1 | `watch-account-and-heartbeats` | 見張りの土台。実機は E8・E9 で足す |
@@ -356,7 +356,7 @@ gantt
 
 quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/security-and-operations.md](data-model/security-and-operations.md) に移した。下の表の案は、提案の記録である。
 
-- **quality.md**：性質に PROP-OPS、表駆動に DT-OPS を足す。E1 の合否に「DT-OPS-1 の外の経路が 0」、E18 に「停止の案件を開いたままの切り替えで 30 分」を足す。
+- **quality.md**：性質に PROP-OPS、表駆動に DT-OPS を足す。E1 の合否に「DT-OPS-001 の外の経路が 0」、E18 に「停止の案件を開いたままの切り替えで 30 分」を足す。
 - **runbooks**：
   - [disaster-recovery.md](../runbooks/disaster-recovery.md) の順は、ADR-0098 に合わせて `catalog` → `ledger` → `commerce` にした。連番を決める手順と、欠けた行の書き戻しも入れた。
   - 新しい手順：`watch-heartbeat-lost.md`、`audit-chain-broken.md`、`linkage-found-in-logs.md`。

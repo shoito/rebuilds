@@ -70,5 +70,5 @@ date: 2026-12-21
 ## Confirmation
 
 - 負荷の試験（NFR-013）：1 テナントに平常の 10 倍の接続と検査を流し、他のテナントの p99 の悪化が 10% 以内。
-- 性質のテスト（PROP-TEN-4。[tenant-isolation.md](../architecture/tenant-isolation.md)）：任意の依頼の列で、流れのあるテナントが受ける量は、長い区間で保証の分以上になる。どのテナントも借りの上限を超えない。
+- 性質のテスト（PROP-TEN-004。[tenant-isolation.md](../architecture/tenant-isolation.md)）：任意の依頼の列で、流れのあるテナントが受ける量は、長い区間で保証の分以上になる。どのテナントも借りの上限を超えない。
 - 計測：テナントごとの借りの量と、上限で拒んだ数を見張る。

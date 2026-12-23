@@ -132,7 +132,7 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `manifest-poc` | 目録の大きさと 409 の率 |
 | `item-sync` | 項目の読み書き、連番、知らせ |
 | `vault-manifest` | 目録の認証、戻しと欠けの検出 |
-| `offline-queue-and-merge` | 待たせる列、DT-SYNC-1 |
+| `offline-queue-and-merge` | 待たせる列、DT-SYNC-001 |
 | `sync-simulator` | 決定的なシミュレーターと、悪意のある応答 |
 | `restore-epoch` | 復旧の後の送り直し |
 | `item-history-and-trash` | 履歴 10 件、ゴミ箱、削除の印 |
@@ -140,7 +140,7 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `narrowing-journal` | 狭める操作の写し、やり直し、印の lint（ADR-0079） |
 | `lying-proxy` | 本番の嘘つきの中継（ADR-0084）。E8 で公開鍵の場面を足す |
 | `resync-spreading`・`load-shedding`・`account-limits` | 散らし、断る順、上限 |
-| `rls-and-object-binding` | 認可と PROP-SEC-1。E8 で組織の分を足す |
+| `rls-and-object-binding` | 認可と PROP-SEC-001。E8 で組織の分を足す |
 | 読み出しだけの画面 | 古いクライアントの表示（`minimum-client-version` の一部） |
 
 ### E5 Web とブラウザの拡張
@@ -194,7 +194,7 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `evil-server-sharing` | 公開鍵と名簿の嘘 |
 | `collection-access-list` | 権限の表と署名（ADR-0030） |
 | `groups-in-admin-vault` | 管理用のコレクションと、グループの展開 |
-| `item-move` | 個人と組織の間の移動（DT-SHARE-4） |
+| `item-move` | 個人と組織の間の移動（DT-SHARE-004） |
 
 ### E9 回復
 
@@ -202,13 +202,13 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | --- | --- |
 | `recovery-code` | 作成、印刷、使用、作り直し。**最初の外部の利用者より前に要る**ので、E9 の残りを待たない |
 | `org-recovery-key` | 回復の鍵、仕事用のコレクション |
-| `org-recovery-flow` | 依頼、2 人の承認、知らせ、作り直しと包み直し。`manage` の人が残る時だけ最後まで進める（DT-REC-4 の行 1） |
+| `org-recovery-flow` | 依頼、2 人の承認、知らせ、作り直しと包み直し。`manage` の人が残る時だけ最後まで進める（DT-REC-004 の行 1） |
 | `external-review-2` | E8・E9 の外部のレビュー |
 | `recovery-waits` | 24・72 時間の待ち、取り消し、知らせ（ADR-0035） |
 | `account-reset-and-sealed-vault` | 作り直しと、封じた保管庫の 90 日 |
-| `work-handover` | 抜けた人の仕事用を `held` で残し、引き継ぎの依頼を受けて待たせる（DT-REC-3 の `requested` まで） |
+| `work-handover` | 抜けた人の仕事用を `held` で残し、引き継ぎの依頼を受けて待たせる（DT-REC-003 の `requested` まで） |
 | `recovery-yearly-check` | 30 日後と 1 年ごとの、回復コードの確かめ |
-| `work-handover-execute` | **まだ出せない。** 承認して、開いて渡す（DT-REC-3 の残りと、DT-REC-4 の行 2・3）。CR-37 のレビューの後に始める。ほかの Story は、これを待たない（DOC-075、DOC-093） |
+| `work-handover-execute` | **まだ出せない。** 承認して、開いて渡す（DT-REC-003 の残りと、DT-REC-004 の行 2・3）。CR-37 のレビューの後に始める。ほかの Story は、これを待たない（DOC-075、DOC-093） |
 
 ### E10 取り込み・書き出しと健康の検査
 

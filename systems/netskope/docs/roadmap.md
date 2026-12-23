@@ -105,7 +105,7 @@ flowchart LR
 | `aurora-and-rls` | Aurora、FORCE RLS、`SET LOCAL app.tenant_id` |
 | `ci-pipeline-baseline` | TypeScript と Rust、参照の実装と模型の枠、依存の禁止の一覧、`unsafe` の禁止、テストの緩和の検出、CI の段（delivery.md の 4.2 節） |
 | `artifact-signing` | 成果物の署名（コードの署名の鍵を署名の境界に）、SBOM（ADR-0077） |
-| `contract-compat` | 契約のメジャー、N と N−1 の受け手、作り手の検査、DT-DEL-2（ADR-0078） |
+| `contract-compat` | 契約のメジャー、N と N−1 の受け手、作り手の検査、DT-DEL-002（ADR-0078） |
 | `control-plane-deploy` | Fargate の重みの段、自動のロールバック、広げる段と縮める段のマイグレーション |
 | `flags-and-legal-config` | AppConfig のフラグ、`legal.*` のカタログの形と本番の無効の既定、`pop-agent` の手元の写し（ADR-0066） |
 | `bundle-signing-boundary` | `signing-prod` の器：PrivateLink の経路、バンドルの種類ごとの KMS の署名の鍵と大阪の写し、署名の記録の `log-archive` への送り出し（ADR-0074。確かめの中身は E6 の `bundle-signer-tenant-policy`） |
@@ -122,12 +122,12 @@ flowchart LR
 | `asn-and-ip-block` | AS 番号、IPv4 の /22、IPv6、ROA、経路の広告の方針 |
 | `pop-hardware-baseline` | `pop-node` の構成、経路の機器の ECMP（resilient hashing）とポートの範囲での振り分けの確かめ（ADR-0019、ADR-0021） |
 | `pop-image-build` | PoP のイメージの再現できる作り方、A/B の区画（ADR-0077） |
-| `pop-node-drain` | 機械の状態（DT-POP-2）、`GOAWAY`、広告の取り下げ |
+| `pop-node-drain` | 機械の状態（DT-POP-002）、`GOAWAY`、広告の取り下げ |
 | `pop-transit-and-peering` | 回線 2 つ、IX、主な SaaS との peering |
 | `ddos-defense` | ACL、接続の速さの上限、洗浄のサービスの契約と迂回の訓練（ADR-0022） |
 | `direct-connect` | 各 PoP の専用線 2 本、Direct Connect Gateway、東京と大阪の Transit Gateway（ADR-0074） |
 | `backup-vpn` | 各 PoP の予備の VPN、BGP の経路の重み、間引きの設定（ADR-0074） |
-| `gslb-service` | DT-POP-1、外からの確かめ、自己申告、drain の知らせ（ADR-0020） |
+| `gslb-service` | DT-POP-001、外からの確かめ、自己申告、drain の知らせ（ADR-0020） |
 | `egress-ip-pools` | 共用と専用、ハッシュ、ポートの範囲、一意の制約、公開の一覧（ADR-0021。P10） |
 | `pop-mgmt-access` | 踏み台、SSH の CA、JIT、操作の記録（ADR-0068） |
 | `pop-secure-boot-and-disk` | 起動の検証、TPM とネットワーク越しの解錠、隔離の手順（ADR-0068） |
@@ -137,16 +137,16 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `client-core-crate` | 共通の Rust の部分、流れ、ステートマシン（DT-STEER-4）、生死の見張り（ADR-0003、ADR-0016） |
+| `client-core-crate` | 共通の Rust の部分、流れ、ステートマシン（DT-STEER-004）、生死の見張り（ADR-0003、ADR-0016） |
 | `client-windows` | WFP の振り向け、カーネルの部品の署名（ADR-0014） |
 | `client-macos` | `NETransparentProxyProvider`、MDM の構成の雛形（ADR-0014） |
 | `pop-selection-and-failover` | 候補、遅れの測定、切り替えの時間、前回の一覧（ADR-0003、ADR-0016） |
-| `client-exceptions` | DT-STEER-1、名前の対応、UDP/443 の遮断、RFC 1918 |
-| `network-location-and-captive-portal` | DT-STEER-2、場所の目印、キャプティブポータルの窓（ADR-0015。P9） |
-| `device-posture` | DT-STEER-3、MDM のアダプター（ADR-0017） |
+| `client-exceptions` | DT-STEER-001、名前の対応、UDP/443 の遮断、RFC 1918 |
+| `network-location-and-captive-portal` | DT-STEER-002、場所の目印、キャプティブポータルの窓（ADR-0015。P9） |
+| `device-posture` | DT-STEER-003、MDM のアダプター（ADR-0017） |
 | `client-skip-records` | クライアントの手元の `inspection_skipped` の記録と送り（ADR-0065。法務：L5） |
 | `client-update-channel` | 系列、段階、署名、自動で止める条件（ADR-0018。海外の事務所への配布は法務：L6） |
-| `revoked-client-state` | クライアントの `revoked` の状態と `device_revoked` の応答の検証（ADR-0054、DT-FAIL-1 の F18） |
+| `revoked-client-state` | クライアントの `revoked` の状態と `device_revoked` の応答の検証（ADR-0054、DT-FAIL-001 の F18） |
 | `pac-and-explicit-proxy` | テナントごとの PAC の生成と明示のプロキシの入口（steering-and-client.md の 4.8 節、ADR-0055） |
 | `client-sim-and-canary-devices` | `client-sim`、見張りの端末の置き場所と試しの組（ADR-0072） |
 | `traffic-profile-poc` | 最初の顧客の通信の形（規模の段階の数値を直す） |
@@ -156,13 +156,13 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `proxy-throughput-poc` | 1 台あたりの Gbps、新しい TLS の接続/秒、p99。`tunnel-gw` と同じ機械に置いたときの CPU の分け方（ADR-0002、ADR-0023） |
-| `proxy-handoff` | PROXY protocol v2 の見出しと `HandoffContext`、相手のプロセスの確かめ、PROP-PRX-1（ADR-0023） |
-| `proxy-http-core` | HTTP/1.1・HTTP/2 の両側、取引の組み立て、DT-PRX-1 |
-| `proxy-body-streaming` | 本文の写しと最後の部分の待たせ方、PROP-PRX-2（ADR-0024） |
-| `upstream-pool-and-resolver` | 名前の解決、送り先の池、内側への接続の拒否、PROP-PRX-3（ADR-0025） |
-| `egress-deny-list` | 送り先の禁止の範囲、ポート、解決の部品、DT-SEC-001（ADR-0069、DT-FAIL-1 の F21） |
-| `block-and-coach-pages` | 止めた画面と注意の画面、出し分け、`coach` の許し、DT-PRX-2、アクセシビリティ（ADR-0026） |
-| `proxy-negative-and-fuzz` | 厳しい解析、密輸の型、HTTP/2 の攻撃の型、DT-PRX-3、PROP-PRX-4、ファジング（ADR-0027） |
+| `proxy-handoff` | PROXY protocol v2 の見出しと `HandoffContext`、相手のプロセスの確かめ、PROP-PRX-001（ADR-0023） |
+| `proxy-http-core` | HTTP/1.1・HTTP/2 の両側、取引の組み立て、DT-PRX-001 |
+| `proxy-body-streaming` | 本文の写しと最後の部分の待たせ方、PROP-PRX-002（ADR-0024） |
+| `upstream-pool-and-resolver` | 名前の解決、送り先の池、内側への接続の拒否、PROP-PRX-003（ADR-0025） |
+| `egress-deny-list` | 送り先の禁止の範囲、ポート、解決の部品、DT-SEC-001（ADR-0069、DT-FAIL-001 の F21） |
+| `block-and-coach-pages` | 止めた画面と注意の画面、出し分け、`coach` の許し、DT-PRX-002、アクセシビリティ（ADR-0026） |
+| `proxy-negative-and-fuzz` | 厳しい解析、密輸の型、HTTP/2 の攻撃の型、DT-PRX-003、PROP-PRX-004、ファジング（ADR-0027） |
 | `browser-compat-suite` | 実際のブラウザでの互換の試験、互換の一覧への追加の手順（ADR-0027） |
 | `sli-instrumentation` | 足す遅れ、握手、本文の検査、判定の遅れのヒストグラム（E6・E10 の指標を含む。ADR-0071） |
 
@@ -172,10 +172,10 @@ flowchart LR
 | --- | --- |
 | `tls-mint-poc` | HSM の機種、1 台の署名の性能（合格の線は ECDSA P-256 で続けて 833 件/秒以上）とそのときの遅れ、区画と鍵の数の上限（ADR-0005、ADR-0028、ADR-0073） |
 | `hsm-pair-and-replication` | PoP ごとの 2 台、4 台への写し、HSM の操作の役割、毎日の記録の照らし合わせ（ADR-0028） |
-| `tenant-ca-provisioning` | 根と CSR の流れ、DT-TLS-4、CA の制約の確かめ、主体の名前（ADR-0005、ADR-0028） |
-| `leaf-cert-cache` | 葉の中身、2 段のキャッシュ、前もっての作成、PROP-TLS-1・2（ADR-0029） |
-| `upstream-cert-validation` | DT-TLS-3、`trust bundle`、失効の集合、テナントの私的な CA、PROP-TLS-3（ADR-0030） |
-| `do-not-decrypt-rules` | DT-TLS-1・2、相互 TLS の記録、ECH の外側の名前、PROP-TLS-4（ADR-0031。法務：L2） |
+| `tenant-ca-provisioning` | 根と CSR の流れ、DT-TLS-004、CA の制約の確かめ、主体の名前（ADR-0005、ADR-0028） |
+| `leaf-cert-cache` | 葉の中身、2 段のキャッシュ、前もっての作成、PROP-TLS-001・002（ADR-0029） |
+| `upstream-cert-validation` | DT-TLS-003、`trust bundle`、失効の集合、テナントの私的な CA、PROP-TLS-003（ADR-0030） |
+| `do-not-decrypt-rules` | DT-TLS-001・002、相互 TLS の記録、ECH の外側の名前、PROP-TLS-004（ADR-0031。法務：L2） |
 | `quic-block` | UDP/443 の遮断と TCP への戻り（クライアントの側は E3 の `client-exceptions`） |
 | `tenant-ca-rotation-drill` | 世代の交換と `suspended` の訓練（[runbooks/tenant-ca-compromise.md](runbooks/tenant-ca-compromise.md)。ADR-0028） |
 
@@ -184,12 +184,12 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `policy-model-contract` | 規則のモデル、軸と不明の値、調べきれない本文の扱いの 3 つの項目、バンドルの形の Protocol Buffers（ADR-0006、ADR-0033、ADR-0035） |
-| `policy-eval-and-ref` | `policy-eval` の 2 つの段、`policy-ref`、PROP-POL-1・2・5（ADR-0032） |
+| `policy-eval-and-ref` | `policy-eval` の 2 つの段、`policy-ref`、PROP-POL-001・002・005（ADR-0032） |
 | `policy-compiler` | 翻訳、ビット集合と圧縮の選び、翻訳の検査、隠れた規則の知らせ |
 | `bundle-distribution` | `bundle-distributor`、知らせと問い合わせ、`pop-agent` の確かめと入れ替え、適用の報告（ADR-0034） |
 | `bundle-signer-tenant-policy` | 再認証の応答の確かめ、翻訳し直し、`bundle_seq`（ADR-0034。E1 の `bundle-signing-boundary` の上） |
 | `publish-reauth-poc` | Entra ID・Okta・SAML の IdP で、再認証の応答にバージョンの内容のハッシュを結べるか（ADR-0034） |
-| `unknown-user-rules` | 不明の利用者の一覧、`disabled` の止め、DT-POL-2（ADR-0035。`disabled` の止めは P14。QA の確認も要る） |
+| `unknown-user-rules` | 不明の利用者の一覧、`disabled` の止め、DT-POL-002（ADR-0035。`disabled` の止めは P14。QA の確認も要る） |
 | `policy-compile-poc` | S2 の大きなテナント（規則 1 万、組 5 万、名前 5 万）での翻訳の時間とバンドルの大きさ |
 
 ### E7 管理の画面とポリシーのライフサイクル
@@ -197,11 +197,11 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `policy-editor` | 規則の一覧の編集、6 つの軸、不明の値、不明の利用者の一覧 |
-| `draft-publish-rollback` | バージョンの状態（DT-ADM-1）、楽観ロック、公開の確かめの画面、戻し（ADR-0037） |
+| `draft-publish-rollback` | バージョンの状態（DT-ADM-001）、楽観ロック、公開の確かめの画面、戻し（ADR-0037） |
 | `test-evaluation` | 署名しないバンドルと WebAssembly の `policy-eval`、軸ごとの説明 |
 | `shadow-evaluation` | PoP の影の評価、集計と見本、`shadow-aggregator`、画面（ADR-0038） |
 | `staged-rollout` | 組への段階の公開、組の利用者の集計（P13） |
-| `admin-roles` | 役割、公開の 2 人の承認、DT-ADM-2、役割の写しを署名の境界へ（ADR-0039。P11） |
+| `admin-roles` | 役割、公開の 2 人の承認、DT-ADM-002、役割の写しを署名の境界へ（ADR-0039。P11） |
 | `admin-audit-chain` | 監査ログのハッシュの鎖と見張りのアカウントへの写し（ADR-0039） |
 | `settings-versioning` | 設定の部分をバージョンに入れる、検査を飛ばす範囲を広げる変更の判定 |
 | `employee-notice` | 記録する項目の一覧の自動の作成、知らせのページ、クライアントの知らせの枠（法務：L5） |
@@ -219,7 +219,7 @@ flowchart LR
 | `threat-fastpath-publication` | 速い経路、ガードレール、専用の鍵、`ops.threat_fastpath_enabled`（ADR-0041。P16） |
 | `scan-broker` | 検査の契約、アダプター、別のプロセス、`scan-sim`（ADR-0009） |
 | `scan-true-type-and-buffering` | 真の形式、`high_risk` の全部の待たせ、`malware.on_oversize`（ADR-0042） |
-| `scan-verdict-merge-and-cache` | DT-SCAN-001、テナントごとのキャッシュ、片方のエンジンの失敗（DT-FAIL-1 の F19） |
+| `scan-verdict-merge-and-cache` | DT-SCAN-001、テナントごとのキャッシュ、片方のエンジンの失敗（DT-FAIL-001 の F19） |
 | `provider-query-minimization` | 出口、問い合わせの項目、受け口の場所の `legal.*`（ADR-0043。法務：L4） |
 
 ### E9 SaaS のアプリの識別とインラインの CASB
@@ -235,7 +235,7 @@ flowchart LR
 | `tenant-restriction-headers` | 見出しの定義、挿入と上書き、復号しない名前の知らせ（ADR-0046） |
 | `top50-activity-signatures` | 上位 50 アプリの操作の署名 |
 | `catalog-release-pipeline` | バージョンの遷移、影の評価、2 人の承認、SEV での公開（ADR-0047） |
-| `shared-bundle-rings` | 共通のバンドルの `t_canary`・`t_all`、戻しのバンドル、PROP-DEL-2（ADR-0078） |
+| `shared-bundle-rings` | 共通のバンドルの `t_canary`・`t_all`、戻しのバンドル、PROP-DEL-002（ADR-0078） |
 | `catalog-miss-rate-monitor` | 当たらない率、合成のアカウント（法務：L3） |
 
 ### E10 DLP
@@ -284,23 +284,23 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `tenant-context-type` | `TenantContext`・`TenantMap`・`TenantScoped`、作る関数の 2 つの入口、compile-fail のテスト、PROP-TEN-1（ADR-0007、ADR-0060） |
-| `tenant-entry-evidence` | DT-TEN-1、事務所の IP の範囲の除外の制約、`tenant_evidence_conflict`、PROP-TEN-5（ADR-0060） |
-| `per-tenant-resource-limits` | 保証の分と借りの上限、DRR、端末ごとの上限、DT-TEN-2、PROP-TEN-4（ADR-0007、ADR-0061） |
-| `pop-tenant-data-keys` | `wrapped_by_kms` と `wrapped_by_pop_hsm`、起動の時の開け方、PROP-TEN-3（ADR-0062） |
-| `tenant-isolation-property-suite` | PROP-TEN-2 の生成器と、分けるものの一覧の全部の表 |
+| `tenant-context-type` | `TenantContext`・`TenantMap`・`TenantScoped`、作る関数の 2 つの入口、compile-fail のテスト、PROP-TEN-001（ADR-0007、ADR-0060） |
+| `tenant-entry-evidence` | DT-TEN-001、事務所の IP の範囲の除外の制約、`tenant_evidence_conflict`、PROP-TEN-005（ADR-0060） |
+| `per-tenant-resource-limits` | 保証の分と借りの上限、DRR、端末ごとの上限、DT-TEN-002、PROP-TEN-004（ADR-0007、ADR-0061） |
+| `pop-tenant-data-keys` | `wrapped_by_kms` と `wrapped_by_pop_hsm`、起動の時の開け方、PROP-TEN-003（ADR-0062） |
+| `tenant-isolation-property-suite` | PROP-TEN-002 の生成器と、分けるものの一覧の全部の表 |
 | `canary-tenants` | 見張りのテナント A と B、5 分ごとの確かめ（ADR-0072） |
 
 ### E14 障害の時の振る舞いと DR
 
 | Story | 内容 |
 | --- | --- |
-| `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-1・2（ADR-0004、ADR-0063） |
+| `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-001・002（ADR-0004、ADR-0063） |
 | `failure-profiles-and-overrides` | 3 つの型、上書きの範囲と選べる結果、管理の画面（P1） |
-| `circuit-breakers-and-shedding` | 時間の予算、サーキットブレーカー（DT-FAIL-3）、過負荷の `GOAWAY`（ADR-0064） |
+| `circuit-breakers-and-shedding` | 時間の予算、サーキットブレーカー（DT-FAIL-003）、過負荷の `GOAWAY`（ADR-0064） |
 | `skip-reasons-and-monitoring` | 理由のコード、見張り、テナントの画面、古さの知らせ（ADR-0065。画面は理由のコードごと。P27） |
-| `fault-injection-suite` | DT-FAIL-1 の F01〜F21 の障害の注入 |
-| `failure-audit` | 障害の事象の数え直し（PROP-OBS-2） |
+| `fault-injection-suite` | DT-FAIL-001 の F01〜F21 の障害の注入 |
+| `failure-audit` | 障害の事象の数え直し（PROP-OBS-002） |
 | `control-plane-dr` | 大阪の小さな待機、Aurora Global Database、KMS と ECR と S3 の写し、0 台の Fargate（ADR-0075） |
 | `log-spool-resend` | `log-spool` の送った位置と保管の確かめの位置、Aurora の位置の記録、送り直しの帯域の上限（ADR-0075） |
 
@@ -323,7 +323,7 @@ flowchart LR
 | `load-test-pop-failover-storm` | PoP の停止の時の張り直し（LT-3） |
 | `load-test-ddos-and-noisy-tenant` | 接続の洪水とうるさい隣（LT-4・LT-5） |
 | `load-test-update-day` | 大きな更新の配布（LT-6。5 日に分けた形で NFR を守る。P30） |
-| `pop-deploy-orchestrator` | 段の進め方（DT-DEL-1）、機械の drain、比べの判定、自動のロールバック（ADR-0077） |
+| `pop-deploy-orchestrator` | 段の進め方（DT-DEL-001）、機械の drain、比べの判定、自動のロールバック（ADR-0077） |
 | `alerts-and-dashboards` | アラートの規則、注釈の検査、ダッシュボード（ADR-0071） |
 | `egress-abuse-monitoring` | 送り出しの IP の見張りと苦情の受け付け（ADR-0069） |
 | `dr-drill` | PoP の停止と制御の面の DR の訓練、RTO・RPO の計測（ADR-0075） |

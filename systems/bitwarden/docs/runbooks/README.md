@@ -98,7 +98,7 @@ Pwned Passwords の停止には、手順を作らない。端末の画面に「�
 計画の手順に必ず入れること：
 
 - `credential-stuffing.md`：知らない端末の枠の埋まり方、成功の率、メールの確認の失敗から攻撃を見分ける。新しい端末の締め出しへの答え。
-- `decrypt-failure-spike.md`：最初に、`watch` の嘘つきの中継の結果と、クライアントのバージョンを見る。理由のコード（[crypto-core.md](../architecture/crypto-core.md) の表 ERR と DT-SYNC-2）ごとに疑うものと、公開を止める基準。
+- `decrypt-failure-spike.md`：最初に、`watch` の嘘つきの中継の結果と、クライアントのバージョンを見る。理由のコード（[crypto-core.md](../architecture/crypto-core.md) の表 ERR と DT-SYNC-002）ごとに疑うものと、公開を止める基準。
 - `resync-storm.md`：段と、きっかけ（切り替え、デプロイ、バージョン）を見る。書き込みを戻した後は 0〜10 分、復旧の後は 30〜90 分で散らす。台数を増やすのは、DB の余りを見てから。
 - `misfill-report.md`：受けるのは、DT-FILL の行の番号、入力の口、バージョンまで。ホストは、本人が送ると決めた時だけ。
 - `revocation-lag.md`：配布の停止の遅れ、接続の残り、鍵の入れ替え待ち。

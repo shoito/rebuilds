@@ -42,5 +42,5 @@ date: 2026-12-23
 ## Confirmation
 
 - 表駆動：DT-SHARED と、DT-REGDEV の R12〜R14。
-- 性質：PROP-SHARED-1・2。PROP-DEVICE（仮の枠を除いて 10 台を超えない）。
+- 性質：PROP-SHARED-001・002。PROP-DEVICE（仮の枠を除いて 10 台を超えない）。
 - 障害の注入：サインアウトの途中で電源を切っても、前の読者の画面が出ない。

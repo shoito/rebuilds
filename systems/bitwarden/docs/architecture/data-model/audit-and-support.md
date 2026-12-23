@@ -58,7 +58,7 @@ erDiagram
 | `event_id`、`recorded_on` | `uuid`、`date` | 読める | 主キー。`recorded_on` は `recorded_at` の日付（UTC）で、区画の鍵 |
 | `org_id` | `uuid` | 読める | |
 | `class` | `text` | 読める | `server`・`client`・`signed`。NOT NULL。既定値を置かない |
-| `type` | `text` | 読める | DT-AUDIT-1 の一覧だけ。`class` との組を CHECK で固定する |
+| `type` | `text` | 読める | DT-AUDIT-001 の一覧だけ。`class` との組を CHECK で固定する |
 | `recorded_at` | `timestamptz` | 読める | サーバーが受けた時刻 |
 | `occurred_at` | `timestamptz` | 読める（端末の申告） | `client` の時だけ。CHECK |
 | `actor_account_id`、`device_id` | `uuid` | 読める | 運用者の時は空にし、`details` に案件の番号を入れる |

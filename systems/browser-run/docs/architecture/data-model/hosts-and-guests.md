@@ -118,7 +118,7 @@ erDiagram
 | `from_status` | `text` | NULL | |
 | `to_status` | `text` | NOT NULL | |
 | `reason` | `text` | NOT NULL | |
-| `evidence` | `jsonb` | NULL | 報告、中継からの届き方、クラウドの状態の 3 つ（DT-SES-2） |
+| `evidence` | `jsonb` | NULL | 報告、中継からの届き方、クラウドの状態の 3 つ（DT-SES-002） |
 | `actor` | `text` | NOT NULL | `system`・`operator:<参照>` |
 | `occurred_at` | `timestamptz` | NOT NULL | |
 
@@ -169,7 +169,7 @@ erDiagram
 | `clock_id` | `uuid` | NOT NULL | 主キー |
 | `release` | `text` | NOT NULL | Chrome の公開のバージョン |
 | `published_at` | `timestamptz` | NOT NULL | 時計の始まり |
-| `class` | `text` | NOT NULL | `C1`〜`C4`（DT-PATCH-1） |
+| `class` | `text` | NOT NULL | `C1`〜`C4`（DT-PATCH-001） |
 | `deadline` | `timestamptz` | NOT NULL | 短くすることだけができる。トリガーで守る |
 | `fixed_generation` | `text` | NULL | → `guest_generations`。直しを含む最初の世代 |
 | `decided_by` | `text` | NULL | NULL は案のまま進めている |

@@ -286,7 +286,7 @@ erDiagram
 | `developer_id` | `uuid` | 不可 | 別のクラスタの ID（外部キーなし） |
 | `invoice_id` | `uuid` | 可 | 外部キー。報告の遅れでは NULL |
 | `kind` | `text` | 不可 | `unreported`・`unpaid` |
-| `stage` | `integer` | 不可 | DT-OPN-4 の行 |
+| `stage` | `integer` | 不可 | DT-OPN-004 の行 |
 | `decided_by` | `text[]` | 可 | 道を閉じるのは 2 人 |
 | `resolved_at` | `timestamptz` | 可 |  |
 

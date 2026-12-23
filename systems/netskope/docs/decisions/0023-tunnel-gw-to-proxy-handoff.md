@@ -60,5 +60,5 @@ date: 2026-12-21
 ## Confirmation
 
 - 拒否の側のテスト：別の利用者 ID のプロセスからの接続、壊れた見出し、`tenant_id` のない見出し、バンドルにないテナントの見出しで、`inline-proxy` が規則を当てずに切る。
-- 性質のテスト（PROP-TEN-1。[tenant-isolation.md](../architecture/tenant-isolation.md)）：任意の見出しの列で、`TenantContext` のテナントが見出しの `tenant_id` と一致し、それ以外の経路で作られない。
+- 性質のテスト（PROP-TEN-001。[tenant-isolation.md](../architecture/tenant-isolation.md)）：任意の見出しの列で、`TenantContext` のテナントが見出しの `tenant_id` と一致し、それ以外の経路で作られない。
 - 計測：受け渡しの遅れ（見出しを書いてから `inline-proxy` が読み終えるまで）を p99 で測り、0.5ms を超えたら知らせる。

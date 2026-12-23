@@ -41,7 +41,7 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-遷移の全部の行の正本は、[session-lifecycle.md](../architecture/session-lifecycle.md) の決定表（DT-SES-1）である。
+遷移の全部の行の正本は、[session-lifecycle.md](../architecture/session-lifecycle.md) の決定表（DT-SES-001）である。
 
 > 2026-12-23 の注記：図に、割り当ての途中の期限切れと取り消し、予告の後につないだ `idle`、ホストの隔離での終わりを足した。落ちたホストでは、VM を壊したことを確かめられないからである。
 
@@ -78,6 +78,6 @@ stateDiagram-v2
 
 ## Confirmation
 
-- 遷移の決定表（DT-SES-1）の全行を、表駆動のテストで確かめる。
-- 性質：任意の並びで、`closed` のセッションに生きている VM がない。生きている VM には、必ず 1 つの `closed` でないセッションか、プールの記録がある（PROP-SES-1）。ただし、隔離したホスト（[ADR-0017](0017-host-identity-and-quarantine.md)）の VM は除く。外との道を断ったので、生きていても誰も使えない。
+- 遷移の決定表（DT-SES-001）の全行を、表駆動のテストで確かめる。
+- 性質：任意の並びで、`closed` のセッションに生きている VM がない。生きている VM には、必ず 1 つの `closed` でないセッションか、プールの記録がある（PROP-SES-001）。ただし、隔離したホスト（[ADR-0017](0017-host-identity-and-quarantine.md)）の VM は除く。外との道を断ったので、生きていても誰も使えない。
 - 四半期ごとに、緊急の直しの訓練を行い、24 時間の内訳を測る（[browser-emergency-patch.md](../runbooks/browser-emergency-patch.md)）。

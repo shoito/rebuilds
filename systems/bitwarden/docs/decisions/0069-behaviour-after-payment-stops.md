@@ -19,7 +19,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。状態の遷移は DT-BILL-1、できることは DT-BILL-2（[billing-and-plans.md](../architecture/billing-and-plans.md)）を正とする。
+1 を採用する。状態の遷移は DT-BILL-001、できることは DT-BILL-002（[billing-and-plans.md](../architecture/billing-and-plans.md)）を正とする。
 
 - 支払いの失敗から 14 日は、何も止めない（`past_due`）。再試行し、所有者へ知らせる。
 - その後は `restricted`：新しい項目、コレクション、招待、取り込みを止める。**今ある項目の更新、削除、書き出し、メンバーを外すこと、鍵の世代の更新、組織の回復は止めない。**
@@ -39,6 +39,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-BILL-2 の全部の組。
-- 性質のテスト（PROP-BILL-2）：任意の契約の状態の列で、`ended` の前に受けた項目が読め、今ある項目の更新が通る。
+- 表駆動：DT-BILL-002 の全部の組。
+- 性質のテスト（PROP-BILL-002）：任意の契約の状態の列で、`ended` の前に受けた項目が読め、今ある項目の更新が通る。
 - 結合テスト：`restricted` の間に退職者を外し、鍵の世代を上げられる。

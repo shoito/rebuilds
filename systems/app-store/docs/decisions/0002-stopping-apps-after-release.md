@@ -29,7 +29,7 @@ date: 2026-12-23
 
 3 を採用する。
 
-### 措置の段（DT-ENF-1）
+### 措置の段（DT-ENF-001）
 
 | 段 | 名前 | 効くもの | 端末のアプリ | 命じてよい者 |
 | --- | --- | --- | --- | --- |
@@ -57,8 +57,8 @@ date: 2026-12-23
 - 公的機関の求めは、法務が受けてから、同じ段と人数で決める。求めだけで段を上げない（法務の L14）。
 - 購入と定期購入の更新は、`purchase_stop` を別に付ける。A5・A6 では必ず付く。
 - 端末からアプリとデータを消す段は持たない。
-- 開発者のアカウントだけを止める手段は、この表に入れない。`submission_hold`（1 人）・`account_suspended`（2 人）・`account_terminated`（3 人）の 3 段で、端末のアプリは変わらない（[ADR-0014](0014-developer-identity-capabilities-and-restrictions.md)、[developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-3）。
-- A1 のアプリは、検索とランキングにも出さない。前に入手した人は、購入の履歴から取り直せる（[search-and-ranking.md](../architecture/search-and-ranking.md) の DT-RNK-2）。
+- 開発者のアカウントだけを止める手段は、この表に入れない。`submission_hold`（1 人）・`account_suspended`（2 人）・`account_terminated`（3 人）の 3 段で、端末のアプリは変わらない（[ADR-0014](0014-developer-identity-capabilities-and-restrictions.md)、[developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-003）。
+- A1 のアプリは、検索とランキングにも出さない。前に入手した人は、購入の履歴から取り直せる（[search-and-ranking.md](../architecture/search-and-ranking.md) の DT-RNK-002）。
 
 > 2026-12-23 の注記：A2 を「前の正しいビルドへ戻す」と書いていたが、すでに更新した端末は戻らない。DC-4 と合うように書き直した。A2・A3 の「A1 と同じ」は、自動の仮の措置を含むかが読み取れなかったので、行ごとに書いた。命じてよい者は変えていない。
 >
@@ -73,7 +73,7 @@ date: 2026-12-23
 - 端末は、署名と連番を確かめ、手元の一覧を進める。対象のアプリが動いていれば終わらせ、次からの起動を止めて、理由と、利用者にできることを画面に出す。
 - 一覧に、ストアのクライアント自身と、OS の契約が「止めない」と定めたものを載せられない。載っていれば、端末はその行を捨てて報告する。
 
-### つながらない端末（DT-ENF-2）
+### つながらない端末（DT-ENF-002）
 
 | 端末の状態 | 起動 | 新しく入れる・更新する |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動のテスト：DT-ENF-1 と DT-ENF-2 の全行。
-- 性質：任意の順序・重複・欠けで一覧の差分を配っても、端末の最後の状態は、連番の最大の全体の写しと一致する（PROP-ENF-1）。対象でないアプリは止まらない（PROP-ENF-2）。
+- 表駆動のテスト：DT-ENF-001 と DT-ENF-002 の全行。
+- 性質：任意の順序・重複・欠けで一覧の差分を配っても、端末の最後の状態は、連番の最大の全体の写しと一致する（PROP-ENF-001）。対象でないアプリは止まらない（PROP-ENF-002）。
 - 訓練：毎月、見張りのアプリを A4 で止めて戻し、届いた割合と時間を測る。
 - PoC：`stop-propagation-poc`（E9 の前）。プッシュの合図と 4 時間ごとの取得で、15 分と 60 分の目標に届くかを、実機の群で測る。

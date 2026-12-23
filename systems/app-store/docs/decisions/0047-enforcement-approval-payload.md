@@ -32,7 +32,7 @@ date: 2026-12-23
 | `role` | T&S、セキュリティ、事業 |
 | `expires_at` | 署名から 30 分 |
 
-- 要る人数は [ADR-0002](0002-stopping-apps-after-release.md) の DT-ENF-1 で決まる。`signing-service` は、`impact` が 1% 以上なのに事業の責任者がいなければ拒む。数は自分で数え直す（`catalog` の集計を読む）。
+- 要る人数は [ADR-0002](0002-stopping-apps-after-release.md) の DT-ENF-001 で決まる。`signing-service` は、`impact` が 1% 以上なのに事業の責任者がいなければ拒む。数は自分で数え直す（`catalog` の集計を読む）。
 - 行が 1 つでも変われば、承認を取り直す。
 - 案件を作った人も承認者になれる。ただし、要る人数を同じ人で 2 回満たせない。戻しでは、止めたときに承認していない人が 1 人以上要る。
 

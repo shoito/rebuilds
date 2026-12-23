@@ -3,7 +3,7 @@
 開発者の登録と確認、組織の利用者と役割、契約への同意、制限、アプリの持ち主の期間と譲渡。振る舞いは [developer-accounts.md](../developer-accounts.md)、証明書は [signing.md](signing.md)、異議は [review.md](review.md) の `appeals` にある。
 
 - 正本はすべて `catalog` にある。`commerce` と `ledger` は、持ち主の期間の写しだけを持つ（[data-model.md](../data-model.md) の 3.4 節）。
-- 能力（`submit`・`publish`・`maintain`・`sell`・`payout`）は、下の表から計算する（DT-DEV-1）。列に持たない。`sell` と `payout` に要る税の区分は `ledger` にあるので、`ledger-service` の API で引く。引けなければ閉じる。
+- 能力（`submit`・`publish`・`maintain`・`sell`・`payout`）は、下の表から計算する（DT-DEV-001）。列に持たない。`sell` と `payout` に要る税の区分は `ledger` にあるので、`ledger-service` の API で引く。引けなければ閉じる。
 
 ## 1. ER 図
 

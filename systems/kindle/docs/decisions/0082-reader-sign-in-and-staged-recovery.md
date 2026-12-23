@@ -58,5 +58,5 @@ date: 2026-12-23
 ## Confirmation
 
 - 表駆動：DT-RECOVER と DT-RETURN の全行。
-- 性質：PROP-RECOVER-1〜3。
+- 性質：PROP-RECOVER-001〜003。
 - 本番：弱い回復の割合、取り消しまでの時間の p95。72 時間に近ければ、値を見直す。

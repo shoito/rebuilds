@@ -65,6 +65,6 @@ date: 2026-12-21
 
 ## Confirmation
 
-- 性質のテスト（PROP-TLS-2。[tls-interception.md](../architecture/tls-interception.md)）：任意の作成の列で、葉の `notAfter` は送り先の証明書の `notAfter` と「作った時刻 ＋ 7 日」の早いほうを超えない。葉の SAN は検証に通った送り先の証明書の SAN と同じ。検証に失敗した送り先の葉（tls-interception.md の 4.5 節）は、この性質の外で、別に確かめる。
-- 性質のテスト（PROP-TLS-1）：1 段目と 2 段目のどちらから返した葉も、接続のテナントの CA の発行である。
+- 性質のテスト（PROP-TLS-002。[tls-interception.md](../architecture/tls-interception.md)）：任意の作成の列で、葉の `notAfter` は送り先の証明書の `notAfter` と「作った時刻 ＋ 7 日」の早いほうを超えない。葉の SAN は検証に通った送り先の証明書の SAN と同じ。検証に失敗した送り先の葉（tls-interception.md の 4.5 節）は、この性質の外で、別に確かめる。
+- 性質のテスト（PROP-TLS-001）：1 段目と 2 段目のどちらから返した葉も、接続のテナントの CA の発行である。
 - 負荷の試験：朝のピーク（新しい TLS の接続 2 万件/秒）で、HSM の署名が 500 件/秒以下、TLS の握手の追加 p99 30ms（NFR-001）。

@@ -372,7 +372,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | I1 | 1 つの仕訳の行の和は、資産ごとに 0 | ledger の遅延の制約のトリガー、`packages/ledger` | PROP-LED-001、締めの検査（[ledger-and-balances.md](ledger-and-balances.md) の 9 節） |
 | I2 | 資産ごとに、全口座の残高の和は 0 | 締めの `balance_snapshots` | 締めの検査（破れたら書き込みを止める） |
-| I3 | `balances.available >= 0`、`balances.hold >= 0` | `CHECK` と条件つきの更新（`available >= $a`） | PROP-ORD-1、NFR-004 |
+| I3 | `balances.available >= 0`、`balances.hold >= 0` | `CHECK` と条件つきの更新（`available >= $a`） | PROP-ORD-001、NFR-004 |
 | I4 | `balances.hold` ＝ その口座・資産の `active` の `holds.remaining` の和 | 同じトランザクションで両方を書く | 締めの検査 |
 | I5 | 拘束の和は `source_type` ごとに必要額と一致する（`order` は未約定の注文、`withdrawal`・`fiat_withdrawal` は手続き中の出金、`reorg`・`legal` は案件の記録） | REC-HOLD、`reconcilers` | NFR-004、[ADR-0029](../decisions/0029-hold-kinds-and-withdrawal-restrictions.md) |
 | I6 | 約定ごとに `trade` の仕訳は 1 つ（`trade:<pair>:<trade_seq>` の一意）。欠けが 1 分を超えない | 一意の制約、REC-TRADE | PROP-LED-002、NFR-005 |

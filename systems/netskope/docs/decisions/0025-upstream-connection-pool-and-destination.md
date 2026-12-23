@@ -61,5 +61,5 @@ date: 2026-12-21
 ## Confirmation
 
 - 拒否の側のテスト：SNI と IP の食い違い、SNI と `Host` の食い違い、HTTP/2 の 1 本の接続の中の別の `:authority`、送り先が PoP の内側の範囲に引ける名前で、判定と接続が名前に従い、内側へはつながない。
-- 性質のテスト（PROP-PRX-3。[inline-proxy.md](../architecture/inline-proxy.md)）：任意のテナントと要求の列で、送り先の接続の池のテナントと送り出しの IP が、要求の `TenantContext` と一致する。
+- 性質のテスト（PROP-PRX-003。[inline-proxy.md](../architecture/inline-proxy.md)）：任意のテナントと要求の列で、送り先の接続の池のテナントと送り出しの IP が、要求の `TenantContext` と一致する。
 - 互換の試験：NTLM・Negotiate を使う送り先で、認証の後の要求が同じ利用者の接続にだけ乗る。

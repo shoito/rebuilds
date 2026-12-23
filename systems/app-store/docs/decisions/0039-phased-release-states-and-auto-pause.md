@@ -24,7 +24,7 @@ date: 2026-12-23
 
 1 と a を採用する。
 
-- 状態は `scheduled`・`phasing`・`paused`・`completed`・`halted`・`superseded`。遷移は [distribution.md](../architecture/distribution.md) の DT-DLV-1 を正とする。
+- 状態は `scheduled`・`phasing`・`paused`・`completed`・`halted`・`superseded`。遷移は [distribution.md](../architecture/distribution.md) の DT-DLV-001 を正とする。
 - 状態は、公開 1 回ごとの行 `rollouts` に持つ。`rollout_id` はこの行の ID である。
 - 停止の合計が 30 日を超えたら `halted` にし、指す先を前のバージョンに戻す。続けたければ、開発者が新しいリリースを作る。
 - 対象は**端末が自分で計算する**。端末は、外に出さない乱数 `device_ref` と `rollout_id` から 0〜9,999 の番号を出し、割合と比べる。サーバーは割合だけを配る。
@@ -51,6 +51,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動のテスト：DT-DLV-1 の全行。
-- 性質：PROP-DLV-2（割合を上げると対象が広がる）。停止と再開を任意に並べても、停止の合計が 30 日を超えた `phasing` はない（PROP-DLV-4）。
+- 表駆動のテスト：DT-DLV-001 の全行。
+- 性質：PROP-DLV-002（割合を上げると対象が広がる）。停止と再開を任意に並べても、停止の合計が 30 日を超えた `phasing` はない（PROP-DLV-004）。
 - 合成の記録で、差のない 2 つのバージョンが 7 日の間に誤って止まる率を測り、1% 以下にする。超えたら、判定の回数を減らす。

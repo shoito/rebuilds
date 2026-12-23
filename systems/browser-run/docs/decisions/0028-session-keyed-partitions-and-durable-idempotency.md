@@ -11,7 +11,7 @@ date: 2026-12-23
 - 1 日に約 149 万行、90 日で約 1.3 億行になる。1 行ずつ消すと、書き込みと同じだけの負荷がかかる。
 - PostgreSQL では、分けた表の主キーと一意の制約に、分割の鍵を含めなければならない。`closed_at` や `created_at` で分けると、主キーは `(tenant_id, session_id)` だけにできない。ID だけで引く処理は、全部の区画を探す。
 - 台帳に付く行（遷移の記録、方針）も、同じ時に消したい。
-- 作る API の再試行で、枠を二重に取ってはならない（[metering-and-billing.md](../architecture/metering-and-billing.md) の DT-QTA-1）。枠は Aurora にある。
+- 作る API の再試行で、枠を二重に取ってはならない（[metering-and-billing.md](../architecture/metering-and-billing.md) の DT-QTA-001）。枠は Aurora にある。
 
 ## Options
 

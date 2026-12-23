@@ -3,7 +3,7 @@
 ジョブと URL、結果、全テナントで共有するホストの列、robots.txt の写し、所有の確かめ。振る舞いは [crawler.md](../crawler.md)、方針は [ADR-0011](../../decisions/0011-crawler-identity-and-politeness.md)・[ADR-0074](../../decisions/0074-crawl-host-lane-and-fair-turns.md)・[ADR-0075](../../decisions/0075-robots-interpretation-and-usage-preferences.md)・[ADR-0077](../../decisions/0077-site-ownership-and-owner-lane.md)。
 
 - **表は 2 つの組に分かれる。** テナントの組（ジョブ、URL、結果）と、相手のサイトの組（ホストの列、robots.txt）である。相手のサイトの組には、どのテナントが読んでいるかを書かない。
-- リンクと中身は VM の申告である。DT-CRL-3 を通ったものだけが `crawl_urls` に入る。
+- リンクと中身は VM の申告である。DT-CRL-003 を通ったものだけが `crawl_urls` に入る。
 
 ## 1. ER 図
 
@@ -83,7 +83,7 @@ erDiagram
 | `purposes` | `text[]` | NOT NULL | `search`・`ai_use`・`ai_train` から 1 つ以上。既定なし |
 | `page_limit` | `integer` | NOT NULL | 既定 100、最大 30,000 |
 | `max_age_seconds` | `integer` | NOT NULL | 前の結果を使う幅。既定 86,400、0〜604,800 |
-| `status` | `text` | NOT NULL | `queued`・`running`・`held`・`completed`・`canceled`・`stopped`・`expired`・`rejected`（DT-CRL-4） |
+| `status` | `text` | NOT NULL | `queued`・`running`・`held`・`completed`・`canceled`・`stopped`・`expired`・`rejected`（DT-CRL-004） |
 | `reason` | `text` | NULL | |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `finished_at` | `timestamptz` | NULL | |
@@ -93,7 +93,7 @@ erDiagram
 
 ### 2.2 `crawl_job_hosts`
 
-ジョブとホストの組。続けて断られた数で、そのジョブでのそのホストを終える（DT-CRL-2）。
+ジョブとホストの組。続けて断られた数で、そのジョブでのそのホストを終える（DT-CRL-002）。
 
 - 書く者：`job-service`。見える範囲：テナント。区分 M。
 - 保持：`crawl_urls` と同じ区画で消す。S1 の量：1 日 約 3 万行（仮定）。
@@ -123,7 +123,7 @@ erDiagram
 | `host` | `text` | NOT NULL | |
 | `depth` | `smallint` | NOT NULL | |
 | `status` | `text` | NOT NULL | `queued`・`fetching`・`done`・`skipped`・`disallowed`・`blocked`・`errored` |
-| `outcome` | `text` | NULL | DT-CRL-2・DT-CRL-3 の理由 |
+| `outcome` | `text` | NULL | DT-CRL-002・DT-CRL-003 の理由 |
 | `attempts` | `smallint` | NOT NULL | 3 まで |
 | `lease_epoch` | `bigint` | NULL | 開いた時のリースの番号。違う番号の結果は捨てる |
 | `content_hash` | `bytea` | NULL | |
@@ -219,7 +219,7 @@ robots.txt の写し。オリジンごと（[ADR-0075](../../decisions/0075-robo
 | `fetched_at` | `timestamptz` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | 1〜24 時間。24 時間を過ぎた写しは使わない |
 | `result` | `text` | NOT NULL | `rules`・`no_rules`・`disallow_all` |
-| `reason` | `text` | NULL | DT-CRL-1 の行 |
+| `reason` | `text` | NULL | DT-CRL-001 の行 |
 | `rules` | `jsonb` | NULL | 1 万行まで。元の文は持たない |
 | `parser_version` | `integer` | NOT NULL | 変わったら取り直す |
 | `retry_after` | `timestamptz` | NULL | |

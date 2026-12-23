@@ -62,11 +62,11 @@ sequenceDiagram
     A->>B: 提示の依頼
     B->>V: 最良の気配と新しさ
     B->>R: 参照の価格（2 つの提供者）
-    B->>B: 中の価格、スプレッド、止める条件（DT-BRK-1）
+    B->>B: 中の価格、スプレッド、止める条件（DT-BRK-001）
     B-->>U: 提示（quote_id、価格、数量、期限 10 秒）
     U->>A: 受け入れ
     A->>B: 受け入れ（quote_id）
-    B->>B: 期限、今の中の価格との差（DT-BRK-2）
+    B->>B: 期限、今の中の価格との差（DT-BRK-002）
     B->>L: 1 つのトランザクション（利用者と在庫の条件つきの更新、仕訳）
     L-->>B: 記帳した（冪等キー quote と quote_id）
     B-->>U: 約定（数量、払った額）
@@ -82,7 +82,7 @@ sequenceDiagram
 - 取引所の中値 `mid_ex` ＝ `floor((最良の買い ＋ 最良の売り) ÷ 2)`。Valkey の板の写し（[market-data.md](market-data.md) の 4.1 節）から読む。
 - 参照の価格 `mid_ref` ＝ 新しい（10 秒の中に更新された）提供者の値の平均（切り捨て）。2 つとも新しいのに 1% 以上離れたら、提示を止める。
 - 中の価格 `mid` ＝ `floor(mid_ex × w ＋ mid_ref × (1 − w))`。`w` は既定 0.5（重みは 1/100 の整数で持つ。既定 50）。
-- 次のときは提示を止める（DT-BRK-1）。`mid_ex` と `mid_ref` が 2% 以上離れた（ADR-0010）、板の写しが古い（`heartbeat` を含め 10 秒の更新なし）、参照の価格が 2 つとも古い（ADR-0011）、板が `trading` でない、板の最良の気配の幅が中値の 2% を超える（板が薄い）。
+- 次のときは提示を止める（DT-BRK-001）。`mid_ex` と `mid_ref` が 2% 以上離れた（ADR-0010）、板の写しが古い（`heartbeat` を含め 10 秒の更新なし）、参照の価格が 2 つとも古い（ADR-0011）、板が `trading` でない、板の最良の気配の幅が中値の 2% を超える（板が薄い）。
 
 ### 4.3 スプレッド
 
@@ -137,9 +137,9 @@ stateDiagram-v2
 
 | # | 今の状態 | 事象・条件 | 次の状態 | 理由のコード |
 | --- | --- | --- | --- | --- |
-| 1 | `offered` | 受け入れ、期限の中、DT-BRK-2 を全部通る、記帳できた | `filled` | — |
+| 1 | `offered` | 受け入れ、期限の中、DT-BRK-002 を全部通る、記帳できた | `filled` | — |
 | 2 | `offered` | 受け入れ、期限を過ぎた | `expired` | `expired` |
-| 3 | `offered` | 受け入れ、今の `mid` を作れない（DT-BRK-1 の止める条件） | `rejected` | `price_unavailable` |
+| 3 | `offered` | 受け入れ、今の `mid` を作れない（DT-BRK-001 の止める条件） | `rejected` | `price_unavailable` |
 | 4 | `offered` | 受け入れ、`mid` の差が 1% を超える | `rejected` | `price_moved` |
 | 5 | `offered` | 受け入れ、利用者の残高の不足 | `rejected` | `insufficient_funds` |
 | 6 | `offered` | 受け入れ、在庫の不足か、在庫の上限を超える | `rejected` | `inventory_limit` |
@@ -243,19 +243,19 @@ gantt
 
 | ID | 性質 |
 | --- | --- |
-| PROP-BRK-1 | 任意の提示・受け入れ・期限切れ・価格の列で、1 つの `quote_id` の記帳は 0 か 1 |
-| PROP-BRK-2 | 期限を過ぎた受け入れの記帳 0。`mid` の差が 1% を超える受け入れの記帳 0 |
-| PROP-BRK-3 | 在庫は 0 以上、上限以下。利用者の残高は負にならない |
-| PROP-BRK-4 | 払う額は提示の額以下、受け取る額は `floor(売りの価格 × 数量)`。買いの価格 ≥ `mid` ≥ 売りの価格 |
-| PROP-BRK-5 | 偏りを増やす向きのスプレッドは、`|d|` について減らない（単調） |
+| PROP-BRK-001 | 任意の提示・受け入れ・期限切れ・価格の列で、1 つの `quote_id` の記帳は 0 か 1 |
+| PROP-BRK-002 | 期限を過ぎた受け入れの記帳 0。`mid` の差が 1% を超える受け入れの記帳 0 |
+| PROP-BRK-003 | 在庫は 0 以上、上限以下。利用者の残高は負にならない |
+| PROP-BRK-004 | 払う額は提示の額以下、受け取る額は `floor(売りの価格 × 数量)`。買いの価格 ≥ `mid` ≥ 売りの価格 |
+| PROP-BRK-005 | 偏りを増やす向きのスプレッドは、`|d|` について減らない（単調） |
 
 決定表（DT-BRK）：
 
 | ID | 表 |
 | --- | --- |
-| DT-BRK-1 | 提示を止める条件と理由のコード（4.2 節、4.5 節） |
-| DT-BRK-2 | 受け入れの遷移（4.4 節の表） |
-| DT-BRK-3 | スプレッドの式の入力と期待する価格（4.7 節の例を含む） |
+| DT-BRK-001 | 提示を止める条件と理由のコード（4.2 節、4.5 節） |
+| DT-BRK-002 | 受け入れの遷移（4.4 節の表） |
+| DT-BRK-003 | スプレッドの式の入力と期待する価格（4.7 節の例を含む） |
 
 - 結合：`price-sim` で、提供者の片方・両方の障害、2 つの差、急変（10 秒で 3%）を流す。
 - 負荷：[quality.md](../quality.md) の 2.2.1 節 H の販売所の 10 倍の提示と受け入れで、在庫が上限の中。
@@ -266,7 +266,7 @@ gantt
 | --- | --- | --- |
 | `reference-price-adapter` | 参照の価格の提供者 2 つと `price-sim` | 0011 |
 | `brokerage-quotes` | 中の価格、スプレッドの式、止める条件、提示の期限（法務：L8） | 0010、0024 |
-| `brokerage-accept-and-settle` | 受け入れ、DT-BRK-2、ledger の記帳、`quote_id` の冪等、`filled` の揃え | 0010 |
+| `brokerage-accept-and-settle` | 受け入れ、DT-BRK-002、ledger の記帳、`quote_id` の冪等、`filled` の揃え | 0010 |
 | `brokerage-inventory-limits` | 在庫の目標と上限、偏りのスプレッド、評価の損失の止め（法務：L7） | 0010、0025 |
 | `brokerage-inventory-ops` | 在庫の補充と処分の運用の画面、2 人の承認、日次のウォレットの間の移しの依頼 | 0025 |
 | `brokerage-display` | 画面の示し方、`legal.brokerage_display`（法務：L8・L12） | 0026 |
@@ -289,7 +289,7 @@ roadmap の E11 の 4 つに、`brokerage-inventory-ops`・`brokerage-display` �
 ### quality.md
 
 - 2.2.2 節の PROP-BRK・DT-BRK の ID を、8 節の表のとおりに付ける。
-- 2.2.1 節に「K. 販売所の提示」を足す：`price-sim` の場面（提供者の障害、2 つの差、急変）と PROP-BRK-1〜5。
+- 2.2.1 節に「K. 販売所の提示」を足す：`price-sim` の場面（提供者の障害、2 つの差、急変）と PROP-BRK-001〜005。
 - 本番の見張り：提示の価格と取引所の最良の気配の差の分布、止めた時間（理由のコードごと）、`price_moved` の率、在庫の `d` の推移（ADR-0010 の Confirmation）。
 
 ### runbooks

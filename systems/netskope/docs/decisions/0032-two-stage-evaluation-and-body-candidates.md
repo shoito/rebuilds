@@ -65,6 +65,6 @@ date: 2026-12-21
 
 ## Confirmation
 
-- 性質（PROP-POL-1）：任意の規則の一覧と事実で、2 つの段の手順の判定と `policy-ref` の判定が一致する。
-- 性質（PROP-POL-2）：本文の候補が空の取引で、DLP の結果を任意に変えても判定が変わらない。
-- 決定表（DT-POL-1）：段ごとの決まり方の行を表駆動のテストにする（[policy-model-and-engine.md](../architecture/policy-model-and-engine.md) の 4.2 節）。
+- 性質（PROP-POL-001）：任意の規則の一覧と事実で、2 つの段の手順の判定と `policy-ref` の判定が一致する。
+- 性質（PROP-POL-002）：本文の候補が空の取引で、DLP の結果を任意に変えても判定が変わらない。
+- 決定表（DT-POL-001）：段ごとの決まり方の行を表駆動のテストにする（[policy-model-and-engine.md](../architecture/policy-model-and-engine.md) の 4.2 節）。

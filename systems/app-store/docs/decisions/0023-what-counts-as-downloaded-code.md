@@ -21,7 +21,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。表は [automated-analysis.md](../architecture/automated-analysis.md) の DT-ANL-2 が正本である。原則は 3 つ。
+1 を採用する。表は [automated-analysis.md](../architecture/automated-analysis.md) の DT-ANL-002 が正本である。原則は 3 つ。
 
 1. **機械語とバイトコードをバンドルの外から読み込んで動かすことは、いつも認めない。** 端末の契約（DC-2）でも、署名のないコードは動かない。
 2. **解釈で動くプログラムは、次の全部を満たすときだけ認める。**
@@ -47,5 +47,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-ANL-2 の各行に、`app-factory` の合成のアプリを 1 つ以上置く。
+- 表駆動：DT-ANL-002 の各行に、`app-factory` の合成のアプリを 1 つ以上置く。
 - 二重の審査で、この条の食い違いを測る。10% を超えたら、例を足して書き直す。

@@ -24,12 +24,12 @@ date: 2026-12-23
 
 1 を採用する。
 
-- 遷移は `UPDATE ... WHERE id = ? AND state = ? AND row_version = ?` で書く。同じトランザクションで `review_events` と outbox に足す。0 行なら、読み直して画面に示す。遷移の全行は [review-pipeline.md](../architecture/review-pipeline.md) の DT-REV-1 が正本である。
+- 遷移は `UPDATE ... WHERE id = ? AND state = ? AND row_version = ?` で書く。同じトランザクションで `review_events` と outbox に足す。0 行なら、読み直して画面に示す。遷移の全行は [review-pipeline.md](../architecture/review-pipeline.md) の DT-REV-001 が正本である。
 - **担当は借りる形にする。** 借りは 45 分で、画面を操作している間は延びる。切れたら待ち行列の元の場所に戻し、書きかけの所見は残す。
 - 期限は `next_action_at` に書き、Worker が進める。形は[メルカリの ADR-0002](../../../mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md) と同じ。`needs_info` は 14 日で、`withdrawn`（返事なし）に移す。却下とは数えない。
 - **DB の制約**：`rejected` の決定の行は、決めた人の ID、条、根拠がないと入らない。新しいアプリの `approved` は、決めた人の ID がないと入らない。
 - **人の決定の署名**：審査員が決めるとき、提出の ID、ビルドのハッシュ、`listing_snapshot` のハッシュ、`scope`、結果、指針と決定表のバージョンを正規の形にし、そのハッシュにパスキーで署名する。`signing-service` は、審査員の公開鍵の一覧を自分で持ち、承認の署名を確かめる。形は [Coinbase の ADR-0036](../../../coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md) に揃える。
-- 自動の承認には、人の署名がない。`signing-service` が代わりに求める証拠は、[ADR-0033](0033-signing-evidence-and-daily-ledger.md) の DT-KEY-3 が正本である（所見への解析の環境の署名、人が承認した前のビルド、同じ決定表のバージョンなど）。新しいアプリに自動の承認が付いていれば、署名を拒む。
+- 自動の承認には、人の署名がない。`signing-service` が代わりに求める証拠は、[ADR-0033](0033-signing-evidence-and-daily-ledger.md) の DT-KEY-003 が正本である（所見への解析の環境の署名、人が承認した前のビルド、同じ決定表のバージョンなど）。新しいアプリに自動の承認が付いていれば、署名を拒む。
 
 ### 他の案を選ばなかった理由
 
@@ -45,6 +45,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-REV-1 の全行と、表にない組み合わせがすべて拒まれること。
-- 性質：PROP-REV-1・PROP-REV-2（ADR-0004）。同じ提出に、決定は高々 1 つ（PROP-REV-3）。決定した提出のハッシュは、審査員が署名したハッシュと一致する（PROP-REV-4）。
+- 表駆動：DT-REV-001 の全行と、表にない組み合わせがすべて拒まれること。
+- 性質：PROP-REV-001・PROP-REV-002（ADR-0004）。同じ提出に、決定は高々 1 つ（PROP-REV-003）。決定した提出のハッシュは、審査員が署名したハッシュと一致する（PROP-REV-004）。
 - 拒否の側：別の提出の署名、外れた審査員の鍵、書き換えたハッシュ、新しいアプリの自動の承認を、`signing-service` に送って落とす。

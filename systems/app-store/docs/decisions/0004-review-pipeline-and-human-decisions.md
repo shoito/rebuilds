@@ -24,7 +24,7 @@ date: 2026-12-23
 
 1 を採用する。
 
-### 状態（DT-REV-1 の要約）
+### 状態（DT-REV-001 の要約）
 
 ```mermaid
 stateDiagram-v2
@@ -45,11 +45,11 @@ stateDiagram-v2
     returned --> [*]
 ```
 
-- 遷移は `transitionSubmission()` の 1 か所だけが書き、`review_events` に行を足す。遷移の全行は [review-pipeline.md](../architecture/review-pipeline.md) の DT-REV-1 が正で、上の図は要約である。差し戻しからの取り下げ、期限切れ、異議の後の道などは図にない。
+- 遷移は `transitionSubmission()` の 1 か所だけが書き、`review_events` に行を足す。遷移の全行は [review-pipeline.md](../architecture/review-pipeline.md) の DT-REV-001 が正で、上の図は要約である。差し戻しからの取り下げ、期限切れ、異議の後の道などは図にない。
 - 開発者は、決定の前ならいつでも取り下げられる（`withdrawn`）。図では省いた。
 - 却下・差し戻しの後の再提出は、**新しい提出**として前の提出につなぐ。前の決定を書き換えない。
 
-### だれが何を決めるか（DT-REV-2）
+### だれが何を決めるか（DT-REV-002）
 
 | 決定 | 自動だけでよいか | 条件 |
 | --- | --- | --- |
@@ -58,8 +58,8 @@ stateDiagram-v2
 | 危険の低い**更新**の承認 | よい | 新しい権限・新しい種類の購入・年齢の区分の変更・大きなコードの変化がなく、開発者の履歴がよいもの。10% を後から人が見る。影の評価を 3 か月通してから使う（P2。2026-12-23 に PM が決定） |
 | 新しいアプリの承認 | よくない | 必ず人 1 人 |
 | 却下 | よくない | 必ず人。指針の条の番号と、画面や手順の根拠を添える |
-| 開発者のアカウントの停止 | よくない（鍵の漏れと乗っ取りの疑いでの 72 時間の `submission_hold` だけは自動） | [developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-3 |
-| 公開の後の措置 | よくない（A0 と、24 時間の仮の A1〜A3 だけは自動） | [ADR-0002](0002-stopping-apps-after-release.md) の DT-ENF-1 |
+| 開発者のアカウントの停止 | よくない（鍵の漏れと乗っ取りの疑いでの 72 時間の `submission_hold` だけは自動） | [developer-accounts.md](../architecture/developer-accounts.md) の DT-DEV-003 |
+| 公開の後の措置 | よくない（A0 と、24 時間の仮の A1〜A3 だけは自動） | [ADR-0002](0002-stopping-apps-after-release.md) の DT-ENF-001 |
 | 異議の決定 | よくない | 最初の審査に関わっていない審査員 |
 
 - ML の点は、待ち行列の順と、審査員に見せる印にだけ使う。点だけで通さない・落とさない（[メルカリの ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md) と同じ考え方）。
@@ -92,6 +92,6 @@ stateDiagram-v2
 
 ## Confirmation
 
-- 性質：任意の事象の列で、`rejected` には必ず人の決定の行がある（PROP-REV-1）。新しいアプリの `approved` にも必ずある（PROP-REV-2）。
+- 性質：任意の事象の列で、`rejected` には必ず人の決定の行がある（PROP-REV-001）。新しいアプリの `approved` にも必ずある（PROP-REV-002）。
 - 評価の集まり：過去の決定（合成のアプリ）で、自動の承認の条件が、悪い更新を通す率を測る。新しい条件は、影の評価を通してから出す。
 - PoC：`review-triage-poc`（E5 の前）。合成の提出 1,000 件で、人が見る割合と 1 件の時間の想定を確かめる。

@@ -116,7 +116,7 @@ erDiagram
 | `session_id` | `uuid` | NOT NULL | 台帳より長く残るので、外部キーを張らない |
 | `kind` | `text` | NOT NULL | |
 | `close_reason` | `text` | NOT NULL | 台帳の写し |
-| `billable` | `boolean` | NOT NULL | DT-MTR-1 |
+| `billable` | `boolean` | NOT NULL | DT-MTR-001 |
 | `billed_ms` | `bigint` | NOT NULL | 課金しないなら 0。`reversal` は負 |
 | `handoff_ms` | `bigint` | NOT NULL | |
 | `capped` | `boolean` | NOT NULL | 台帳の時間 ＋ 500 ms で切った。ホストを調べる |

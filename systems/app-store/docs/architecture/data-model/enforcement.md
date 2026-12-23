@@ -1,6 +1,6 @@
 # Data model: 措置と停止の一覧
 
-案件、措置、承認、停止の一覧の行と公開、知らせ、届いた割合。振る舞いは [enforcement.md](../enforcement.md)。段・人数は [ADR-0002](../../decisions/0002-stopping-apps-after-release.md) の DT-ENF-1 が正である。
+案件、措置、承認、停止の一覧の行と公開、知らせ、届いた割合。振る舞いは [enforcement.md](../enforcement.md)。段・人数は [ADR-0002](../../decisions/0002-stopping-apps-after-release.md) の DT-ENF-001 が正である。
 
 - 状態は `transitionEnforcement()`、一覧は `publishStoplist()` だけが書く。どちらも `enforcement-service` にある。
 - 一覧は、効いている `stoplist_rows` から毎回作り直す。差分を手で書かない。
@@ -272,7 +272,7 @@ erDiagram
 | `first_seen_at` | `timestamptz` | 不可 | この連番を初めて見せた時刻 |
 | `last_seen_at` | `timestamptz` | 不可 | 分母（直近 60 分・30 日）に使う |
 
-- **アカウント、アプリ、措置の ID、IP の列を置かない**（PROP-ENF-4）。
+- **アカウント、アプリ、措置の ID、IP の列を置かない**（PROP-ENF-004）。
 - `catalog` と別の置き場所に置く。検索用と分けた専用の Valkey にする（2026-12-23 に決めた。DOC-066）。鍵が `reach_token`、値がほかの列で、期限は 35 日。1,000 万 × 約 150 バイト（見積もり）＝ 約 1.5 GB。
 - 最大 約 3.3 万件/秒の上書きを受ける。受けられるかは `stop-propagation-poc` で測る（**未検証**）。失えば、端末の次の知らせから数え直す。その間、届いた割合は分からない。
 

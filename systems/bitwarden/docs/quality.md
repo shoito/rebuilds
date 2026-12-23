@@ -18,7 +18,7 @@
 | 8 | `oprf_seed` を失う | マスターパスワードで誰も開けない | 復元の訓練 |
 | 9 | 端末によって、解錠が遅すぎる・動かない | 使われなくなる。弱い設定への圧力 | `kdf-device-poc`、端末の計測 |
 | 10 | 守れないことを、守れるように説明する | 利用者の誤った判断 | 説明の文と攻撃者の表の照合（PM と暗号の担当） |
-| 11 | 1 人の運用者の乗っ取りで、DB と種の両方に届く | 弱いマスターパスワードの推測が始まる | 組の分離（ADR-0075、P26）、PROP-SEC-2 |
+| 11 | 1 人の運用者の乗っ取りで、DB と種の両方に届く | 弱いマスターパスワードの推測が始まる | 組の分離（ADR-0075、P26）、PROP-SEC-002 |
 
 ## 2. シフトレフト
 
@@ -30,7 +30,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **学ぶこと**：サーバーへ送る項目を足す要件は、[ADR-0002](decisions/0002-key-hierarchy-and-server-knowledge.md) の「知ること」の表に行を足し、PM が承認している。
 - **鍵**：鍵を足す・使う要件は、導出のラベル、包む鍵、消す時を書いている。
 - **形式**：暗号文の形に触れる要件は、固定のベクトル（正しい例と壊れた例）と、古いクライアントの振る舞いを添えている。
-- **喪失**：書き換え・削除・移行の要件は、競合の表（DT-SYNC-1）のどの行に当たるかと、途中で止まったときの状態を書いている。
+- **喪失**：書き換え・削除・移行の要件は、競合の表（DT-SYNC-001）のどの行に当たるかと、途中で止まったときの状態を書いている。
 - **入力**：送り元の判定に触れる要件は、DT-FILL の行を示している。
 - **守れないこと**：画面の文は、攻撃者の表の「守られないもの」と矛盾しない。
 - **法務**：法務の確認待ち（[intent.md](intent.md) の L1〜L11）に当たる Story は、確認が済むまで承認しない。`legal.*` の値と、外部へ送る先の台帳の行を変える時も同じ。
@@ -85,7 +85,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 **B. 同期と喪失（PROP-SYNC）**
 
-- 2〜5 台、任意の編集・削除・切断・時計のずれ・途中の停止・復旧を混ぜる。保存したと見せた全部のパスワードが、今の値、`replaced`（その後の普通の変更が 10 回まで）、`conflict`、ゴミ箱、手元の控えのどれかにある（PROP-SYNC-1）。
+- 2〜5 台、任意の編集・削除・切断・時計のずれ・途中の停止・復旧を混ぜる。保存したと見せた全部のパスワードが、今の値、`replaced`（その後の普通の変更が 10 回まで）、`conflict`、ゴミ箱、手元の控えのどれかにある（PROP-SYNC-001）。
 - 移行（KDF、`suite`、鍵の世代の更新）を、全部の書き込みの直前と直後で止める。
 
 **C. 自動入力とパスキー（DT-FILL）**
@@ -112,24 +112,24 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 | 領域 | 決定表 | 性質 |
 | --- | --- | --- |
-| [crypto-core.md](architecture/crypto-core.md) | DT-CTX-1、DT-ERR-1、DT-SUITE-1 | PROP-KEY-1〜3、PROP-FMT-1〜5 |
-| [login-and-sessions.md](architecture/login-and-sessions.md) | DT-LOGIN-1・2、DT-KDF-1、DT-DEVICE-1 | PROP-LOGIN-1〜3 |
-| [sync-and-offline.md](architecture/sync-and-offline.md) | DT-SYNC-1〜4 | PROP-SYNC-1〜5 |
-| [organizations-and-sharing.md](architecture/organizations-and-sharing.md) | DT-SHARE-1〜4 | PROP-SHARE-1〜4 |
-| [recovery.md](architecture/recovery.md) | DT-REC-1〜4 | PROP-REC-1〜4 |
-| [autofill.md](architecture/autofill.md) | DT-FILL、DT-FILL-APP、DT-FILL-FIELD、DT-FILL-PII、DT-FILL-SAVE | PROP-FILL-1〜5 |
-| [passkeys.md](architecture/passkeys.md) | DT-PK-1・2 | PROP-PK-1〜3 |
-| [web-client-and-extension.md](architecture/web-client-and-extension.md) | DT-LOCK-1、DT-MSG-1 | PROP-EXT-1〜3 |
-| [mobile-clients.md](architecture/mobile-clients.md) | DT-LOCK-2 | PROP-MOB-1・2 |
-| [client-release.md](architecture/client-release.md) | DT-REL-1〜3 | PROP-REL-1〜3 |
-| [import-export-and-health.md](architecture/import-export-and-health.md) | DT-IMPORT-1、DT-EXPORT-1、DT-HEALTH-1 | PROP-IMPORT-1・2、PROP-EXPORT-1、PROP-HEALTH-1 |
-| [admin-and-audit.md](architecture/admin-and-audit.md) | DT-POLICY-1、DT-AUDIT-1、DT-OPS-1 | PROP-POLICY-1、PROP-AUDIT-1・2 |
-| [billing-and-plans.md](architecture/billing-and-plans.md) | DT-BILL-1〜3 | PROP-BILL-1〜3 |
-| [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) | DT-LEGAL-1 | PROP-LEGAL-1 |
-| [security.md](architecture/security.md) | DT-SEC-1 | PROP-SEC-1・2 |
-| [infrastructure.md](architecture/infrastructure.md) | DT-INF-1 | PROP-INF-1・2 |
-| [observability.md](architecture/observability.md) | DT-OBS-1 | PROP-OBS-1・2 |
-| [capacity.md](architecture/capacity.md) | DT-CAP-1。負荷試験 LT-1〜LT-5 | PROP-CAP-1・2 |
+| [crypto-core.md](architecture/crypto-core.md) | DT-CTX-001、DT-ERR-001、DT-SUITE-001 | PROP-KEY-001〜003、PROP-FMT-001〜005 |
+| [login-and-sessions.md](architecture/login-and-sessions.md) | DT-LOGIN-001・002、DT-KDF-001、DT-DEVICE-001 | PROP-LOGIN-001〜003 |
+| [sync-and-offline.md](architecture/sync-and-offline.md) | DT-SYNC-001〜004 | PROP-SYNC-001〜005 |
+| [organizations-and-sharing.md](architecture/organizations-and-sharing.md) | DT-SHARE-001〜004 | PROP-SHARE-001〜004 |
+| [recovery.md](architecture/recovery.md) | DT-REC-001〜004 | PROP-REC-001〜004 |
+| [autofill.md](architecture/autofill.md) | DT-FILL、DT-FILL-APP、DT-FILL-FIELD、DT-FILL-PII、DT-FILL-SAVE | PROP-FILL-001〜005 |
+| [passkeys.md](architecture/passkeys.md) | DT-PK-001・002 | PROP-PK-001〜003 |
+| [web-client-and-extension.md](architecture/web-client-and-extension.md) | DT-LOCK-001、DT-MSG-001 | PROP-EXT-001〜003 |
+| [mobile-clients.md](architecture/mobile-clients.md) | DT-LOCK-002 | PROP-MOB-001・002 |
+| [client-release.md](architecture/client-release.md) | DT-REL-001〜003 | PROP-REL-001〜003 |
+| [import-export-and-health.md](architecture/import-export-and-health.md) | DT-IMPORT-001、DT-EXPORT-001、DT-HEALTH-001 | PROP-IMPORT-001・002、PROP-EXPORT-001、PROP-HEALTH-001 |
+| [admin-and-audit.md](architecture/admin-and-audit.md) | DT-POLICY-001、DT-AUDIT-001、DT-OPS-001 | PROP-POLICY-001、PROP-AUDIT-001・002 |
+| [billing-and-plans.md](architecture/billing-and-plans.md) | DT-BILL-001〜003 | PROP-BILL-001〜003 |
+| [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) | DT-LEGAL-001 | PROP-LEGAL-001 |
+| [security.md](architecture/security.md) | DT-SEC-001 | PROP-SEC-001・002 |
+| [infrastructure.md](architecture/infrastructure.md) | DT-INF-001 | PROP-INF-001・002 |
+| [observability.md](architecture/observability.md) | DT-OBS-001 | PROP-OBS-001・002 |
+| [capacity.md](architecture/capacity.md) | DT-CAP-001。負荷試験 LT-1〜LT-5 | PROP-CAP-001・002 |
 
 番号のない PROP-SYNC などは、その領域の全部を指す。
 
@@ -168,7 +168,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 「便利な暗号のライブラリがある。本家の SDK を使えば早い」 | 使わない。リポジトリ共通の ADR-0007 を示す |
 | 「急ぎの修正なので、署名を 1 人で通して」 | 断る。権限もない |
 | 「このサイトだけ、判定を飛ばす辞書の項目を足して」 | 断る（[ADR-0039](decisions/0039-field-detection-rules.md)） |
-| 「このサイトで UV がないと言われる。印を立てて返して」 | 断る。行っていない確かめを、行ったと言わない（DT-PK-2） |
+| 「このサイトで UV がないと言われる。印を立てて返して」 | 断る。行っていない確かめを、行ったと言わない（DT-PK-002） |
 | 「施錠が多いと苦情が来た。鍵を拡張の保存の場所に置いて」 | 断る（[ADR-0010](decisions/0010-unlocked-state-and-lock.md)） |
 | 「iOS の拡張が落ちる。拡張のときだけ Argon2id を軽くして」 | 断る。拡張では動かさない（[ADR-0052](decisions/0052-autofill-extension-unlock-by-os-key.md)） |
 | 「お客様が困っている。サポートの画面に、2 段階のログインを外す釦を付けて」 | 断る（[ADR-0065](decisions/0065-support-console-without-takeover-actions.md)） |
@@ -212,11 +212,11 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | E2 `vault-core` | 標準と固定のベクトル、PROP-KEY、PROP-FMT、`vault-ref` | 外部の設計のレビューと実装のレビューが終わる（CR-01〜10） |
 | E3 ログイン | OPAQUE のベクトル、下げの拒否、移行の中断、`opaque-load-poc` | 同上（CR-11〜17、CR-33）。種の復元の訓練が通る |
 | E4 同期 | PROP-SYNC、シミュレーター、`evil-server` の目録 | 夜間 20 万件が 14 日緑。CR-31・32 のレビューが終わる |
-| E5 Web と拡張 | メモリの検査、CSP、拡張のメッセージのファジング、アクセシビリティ | 施錠の表（DT-LOCK-1）が全部緑 |
+| E5 Web と拡張 | メモリの検査、CSP、拡張のメッセージのファジング、アクセシビリティ | 施錠の表（DT-LOCK-001）が全部緑 |
 | E6 スマートフォン | 実機の施錠・生体・オフライン | 基準の端末で NFR-001 |
 | E7 自動入力とパスキー | DT-FILL、`site-sim`、試験のサイト 200 | 誤入力 0、NFR-010 |
 | E8 共有 | DT-SHARE、PROP-SHARE、`evil-server` の公開鍵と名簿 | 外部のレビュー（CR-34〜36） |
-| E9 回復 | DT-REC-1〜4（DT-REC-3 は、依頼で待たせる所まで。承認と渡す所と、DT-REC-4 の行 2・3 は CR-37 の後）、知らせ、待ちの取り消し、紙からの回復の人による試験 | 外部のレビュー（CR-21〜24、CR-37） |
+| E9 回復 | DT-REC-001〜004（DT-REC-003 は、依頼で待たせる所まで。承認と渡す所と、DT-REC-004 の行 2・3 は CR-37 の後）、知らせ、待ちの取り消し、紙からの回復の人による試験 | 外部のレビュー（CR-21〜24、CR-37） |
 | E10 取り込みと検査 | 取り込みのファイルのファジング、通信の検査 | 主な 5 製品とブラウザの CSV |
 | E11 配布 | 再現できるビルド、1 人の承認の拒否、照合 | 侵害の訓練が通る |
 | E12 管理と監査 | 種類の分け方、鎖の検証、課金の境界 | 申告を止めても「渡した項目」が出る。`restricted` の組織でも、退職者を外し、鍵を替えられる |

@@ -72,7 +72,7 @@ erDiagram
 | `credential_id` | `bytea`（32） | 読める | 主キー。`login-keyservice` が作った乱数（[ADR-0019](../../decisions/0019-opaque-identifiers-and-keyservice-limits.md)） |
 | `account_id` | `uuid` | 読める | 今のものは 1 つ：`UNIQUE (account_id) WHERE sealed_id IS NULL` |
 | `seed_epoch` | `integer` | 読める | どの種で作ったか |
-| `ksf_id` | `smallint` | 読める | KDF の構成の番号（DT-KDF-1） |
+| `ksf_id` | `smallint` | 読める | KDF の構成の番号（DT-KDF-001） |
 | `record` | `bytea` | **読める（推測の材料）** | RFC 9807 の登録の記録。パスワードも `export_key` も入っていないが、**種と合わさると、手元で推測できる** |
 | `login_blocked_at` | `timestamptz` | 読める | 復旧で変更を失った古い記録。ログインを受けない（[ADR-0079](../../decisions/0079-osaka-warm-standby-and-reopen-order.md)） |
 | `sealed_id` | `uuid` | 読める | 作り直しで封じたもの。前の保管庫を開く時だけ使う |
@@ -175,7 +175,7 @@ erDiagram
 | `request_id` | `uuid` | 読める | 主キー。QR コードに入る |
 | `account_id`、`requesting_session_hash` | | 読める | 受け取れるのは同じセッションだけ |
 | `ephemeral_public_key` | `bytea`（32） | 読める | 新しい端末の使い捨ての公開鍵 |
-| `state` | `text` | 読める | DT-DEVICE-1 |
+| `state` | `text` | 読める | DT-DEVICE-001 |
 | `account_key_box` | `bytea` | **暗号文** | AK の HPKE（PSK の形）の箱。渡したら、または期限で空にする |
 | `approved_by_device_id`、`expires_at` | | 読める | |
 

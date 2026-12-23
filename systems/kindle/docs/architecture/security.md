@@ -237,10 +237,10 @@ stateDiagram-v2
 | DT-OPS | 14 行 × 全部の役割 × 承認の人数（0〜4） | 表駆動 |
 | DT-ATO | 6 行 ×（ふだんの端末、新しい端末、連絡先の変更の後） | 表駆動 |
 | DT-KEYUSE | K1〜K5 の合成の記録で、決めた扱いになる | 毎月 |
-| PROP-SEC-1 | DT-ACC にない組の通信は、どの役割からも通らない | ポリシーから生成 |
-| PROP-SEC-2 | 監査の行のない変更がなく、鎖が切れない | 任意の操作の列と、途中の失敗 |
-| PROP-SEC-3 | 監査の行に、読者の ID と本の ID の組がない | 任意の操作の列、`log-archive` の毎日の走査 |
-| PROP-SEC-4 | 口座の変更から 7 日の間、振り込みが出ない | 任意の操作と時刻の列 |
+| PROP-SEC-001 | DT-ACC にない組の通信は、どの役割からも通らない | ポリシーから生成 |
+| PROP-SEC-002 | 監査の行のない変更がなく、鎖が切れない | 任意の操作の列と、途中の失敗 |
+| PROP-SEC-003 | 監査の行に、読者の ID と本の ID の組がない | 任意の操作の列、`log-archive` の毎日の走査 |
+| PROP-SEC-004 | 口座の変更から 7 日の間、振り込みが出ない | 任意の操作と時刻の列 |
 
 外部のペンテスト（E16）の範囲：サンドボックスからの脱出、`package-sealer` と `licence-service` の権限、投稿の画面の待ちの飛ばし、運用の API。端末の中の保護の試験の範囲は licensing-and-protection が決める。
 
@@ -266,6 +266,6 @@ stateDiagram-v2
 
 2026-12-23 に、quality.md・runbooks・roadmap へ取り込んだ。data-model の項目は [design-log.md](design-log.md) の末尾に集めた。
 
-- **quality.md**：DT-ACC、DT-OPS、DT-ATO、DT-KEYUSE、PROP-SEC-1〜4 を 2.2 節の一覧に足す。
+- **quality.md**：DT-ACC、DT-OPS、DT-ATO、DT-KEYUSE、PROP-SEC-001〜004 を 2.2 節の一覧に足す。
 - **runbooks**：新しい手順 `author-account-takeover.md`（作者の乗っ取り。E9）、`operator-credential-leak.md`（運用者の資格の漏れ。E1）。`book-key-leak.md` のきっかけに K1〜K3 を足す。
 - **data-model**：`operator_cases`、`operator_grants`、`approvals`（中身のハッシュと署名）、`audit_entries`（`prev_hash`、`case_id`）、`author_sensitive_changes`（状態、`effective_at`、`cancelled_by`）、`payout_hold_until`。

@@ -180,7 +180,7 @@
       <li><a href="../../../coinbase/docs/primer/index.html#signing">Coinbase</a>：出金の鍵を別の AWS アカウントに閉じ、境界の中で承認を確かめ直す。ストアの署名の部品も、同じく頼んだ側の言い分を信じない</li>
       <li><a href="../../../netskope/docs/primer/index.html#bundles">Netskope</a>：規則のバンドルに署名と連番を付け、受け手が巻き戻しを拒む。後で出てくる停止の一覧は、この考え方を引き継いでいる</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：鍵の表と、漏れたときにすること（DT-KEY-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md">ADR-0003</a>、CI の鍵が漏れた例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/signing-and-keys.md">signing-and-keys.md</a> の 6.1 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：鍵の表と、漏れたときにすること（DT-KEY-001）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md">ADR-0003</a>、CI の鍵が漏れた例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/signing-and-keys.md">signing-and-keys.md</a> の 6.1 節。</small></p>
   </section>
 
   <section class="s" id="review">
@@ -222,7 +222,7 @@
       <li><a href="../../../vscode/docs/primer/index.html#supply-chain">VS Code</a>：無料の拡張だけの小さな置き場なので、機械の検査と 24 時間の待ちを中心に置き、疑わしいものを人が見る。お金と未成年を扱うストアは、新しいアプリを必ず人が見る</li>
       <li><a href="../../../youtube/docs/primer/index.html#claims">YouTube</a>：権利者の申し立てへの異議を、期限つきの状態で進める。措置への異議の期限の持ち方は、この設計も引き継ぐ</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：分担の表（DT-REV-2）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md">ADR-0004</a>、自動で承認する条件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0027-auto-approval-conditions.md">ADR-0027</a>、誤った却下が戻るまでの例と人数の試算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/review-pipeline.md">review-pipeline.md</a> の 5.2 節と 8.2 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：分担の表（DT-REV-002）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md">ADR-0004</a>、自動で承認する条件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0027-auto-approval-conditions.md">ADR-0027</a>、誤った却下が戻るまでの例と人数の試算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/review-pipeline.md">review-pipeline.md</a> の 5.2 節と 8.2 節。</small></p>
   </section>
 
   <section class="s" id="exact-build">
@@ -275,7 +275,7 @@
     </ul>
     <p>どの段でも、利用者のデータは消しません。アプリを端末から消す段も、初めから持ちません。</p>
     <p>ほかの作り方も考えました。起動のたびに端末がストアへ尋ねれば、いつでも止められます。しかしストアが落ちた日に、すべてのアプリが起動しなくなります。誰がいつ何を開いたかも、ストアに集まってしまいます。だから採りませんでした。</p>
-    <p class="doc-only"><small>設計で効くところ：段の全部の行（DT-ENF-1）と採らなかった案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、害から段を選ぶ表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 4.1 節。機械が自分で止めてよいのは、既知のマルウェアと完全に一致した時の配信だけで、最長 24 時間です。起動は止めません。</small></p>
+    <p class="doc-only"><small>設計で効くところ：段の全部の行（DT-ENF-001）と採らなかった案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、害から段を選ぶ表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 4.1 節。機械が自分で止めてよいのは、既知のマルウェアと完全に一致した時の配信だけで、最長 24 時間です。起動は止めません。</small></p>
   </section>
 
   <section class="s" id="stop-example">
@@ -348,7 +348,7 @@
       </div>
       <p class="why">端末は小さい番号のビルドを入れないので、213 が出るか A4 が効くまで 212 が動きます。起動を止めるのは A4 からで、A2 は配信を変えるだけです（ADR-0002、ADR-0042）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：つながらない端末の表（DT-ENF-2）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、山の上の端末の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/device-contract.md">device-contract.md</a> の 7.2 節、番号を戻さない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md">ADR-0042</a>。緊急でも、この規則に例外は作りません。例外の印が漏れると、穴のある古いビルドへ戻す道具になるからです。OS を改造した端末も止められません。</small></p>
+    <p class="doc-only"><small>設計で効くところ：つながらない端末の表（DT-ENF-002）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、山の上の端末の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/device-contract.md">device-contract.md</a> の 7.2 節、番号を戻さない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md">ADR-0042</a>。緊急でも、この規則に例外は作りません。例外の印が漏れると、穴のある古いビルドへ戻す道具になるからです。OS を改造した端末も止められません。</small></p>
   </section>
 
   <section class="s" id="undo">
@@ -422,7 +422,7 @@
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../stripe/docs/primer/index.html#unknown">Stripe</a>：カードの承認の結果が分からないとき、成功とも失敗とも決めつけず、照会と取り消しで決める。同じ考えを、ストアは決済の提供者を呼ぶ側で使う</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0007-purchase-and-entitlement-model.md">ADR-0007</a>、結果が分からない注文の閉じ方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0051-orders-attempts-and-unknown-results.md">ADR-0051</a>、つながらない端末の全部の行（DT-ENT-1）と 1,100 円の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/purchases-and-entitlements.md">purchases-and-entitlements.md</a> の 4.5 節と 4.8 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0007-purchase-and-entitlement-model.md">ADR-0007</a>、結果が分からない注文の閉じ方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0051-orders-attempts-and-unknown-results.md">ADR-0051</a>、つながらない端末の全部の行（DT-ENT-001）と 1,100 円の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/purchases-and-entitlements.md">purchases-and-entitlements.md</a> の 4.5 節と 4.8 節。</small></p>
   </section>
 
   <section class="s" id="subscriptions">
@@ -545,7 +545,7 @@
     <p>ほかのストアから入れたアプリでも、危険なら端末で止められます。ただし<strong>安全の理由だけ</strong>です。「うちの方針に合わない」では止められません。</p>
     <p>支払いの道も 3 つに分けて記録します。ストアの課金、アプリの中の別の決済、外のサイトです。ストアの課金以外へ進む前に出す画面は、誰に払うか、返金の窓口はどこか、付かなくなる機能は何か、という事実だけを書きます。怖がらせる言葉は使いません。</p>
     <div class="callout warn"><span class="label">法律については、結論を書きません</span><p>どの法律がこのストアに当たるか、手数料の率、資金の守り方、税の納め方など、15 の問い（L1〜L15）が<strong>法務の確認待ち</strong>です。設計は、結論を入れる値の置き場所（<code>legal.*</code>）だけを用意します。値が空なら、その機能は閉じたままです。この資料も、解釈は書きません。</p></div>
-    <p class="doc-only"><small>設計で効くところ：道ごとの扱い（DT-OPN-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0010-open-distribution-and-payment-routes.md">ADR-0010</a>、知らせの画面は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/openness.md">openness.md</a> の 5.4 節、問いの一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の Open questions、値の目録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0091-legal-config-catalog.md">ADR-0091</a>。最初の公開では審査の用意までを作り、ほかのストアの受け入れは法務の結論（L1）の後に開きます（P6）。</small></p>
+    <p class="doc-only"><small>設計で効くところ：道ごとの扱い（DT-OPN-001）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0010-open-distribution-and-payment-routes.md">ADR-0010</a>、知らせの画面は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/openness.md">openness.md</a> の 5.4 節、問いの一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の Open questions、値の目録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0091-legal-config-catalog.md">ADR-0091</a>。最初の公開では審査の用意までを作り、ほかのストアの受け入れは法務の結論（L1）の後に開きます（P6）。</small></p>
   </section>
 
   <section class="s" id="data-model">

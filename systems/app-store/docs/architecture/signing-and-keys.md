@@ -10,9 +10,9 @@
 
 - 鍵の階層、期間、交換の予定、根の式
 - 署名の封筒と方式、信頼のバンドル
-- `signing-service` の判定（DT-KEY-3）、記録、照合
+- `signing-service` の判定（DT-KEY-003）、記録、照合
 - 開発者の証明書の発行・更新・失効
-- 鍵の事故の対応（DT-KEY-1 の実行の順）
+- 鍵の事故の対応（DT-KEY-001 の実行の順）
 
 持たないもの：
 
@@ -31,13 +31,13 @@ NFR-005（承認のないビルドへの署名 0 件）、NFR-014（全停止の
 
 | ID | 要件 |
 | --- | --- |
-| REQ-KEY-1 | 端末は、2 つの方式の署名が両方正しいときだけ、封筒を受け入れる |
-| REQ-KEY-2 | ある用途の鍵の署名を、別の用途で受け入れない |
-| REQ-KEY-3 | 鍵の期限と失効は、入っているアプリの起動を止めない |
-| REQ-KEY-4 | `signing-service` は、DT-KEY-3 の証拠がそろわない依頼に署名しない |
-| REQ-KEY-5 | すべての署名が記録に残り、毎日 3 者で照らされる。領収と権利の証明は、件数を 1 時間ごとに比べる（仮の扱い。5.1 節） |
-| REQ-KEY-6 | 中間の鍵が漏れたとき、根の式を待たずに次の鍵へ移れる |
-| REQ-KEY-7 | 開発者は、自分の証明書を自分で失効でき、すぐに提出に効く |
+| REQ-KEY-001 | 端末は、2 つの方式の署名が両方正しいときだけ、封筒を受け入れる |
+| REQ-KEY-002 | ある用途の鍵の署名を、別の用途で受け入れない |
+| REQ-KEY-003 | 鍵の期限と失効は、入っているアプリの起動を止めない |
+| REQ-KEY-004 | `signing-service` は、DT-KEY-003 の証拠がそろわない依頼に署名しない |
+| REQ-KEY-005 | すべての署名が記録に残り、毎日 3 者で照らされる。領収と権利の証明は、件数を 1 時間ごとに比べる（仮の扱い。5.1 節） |
+| REQ-KEY-006 | 中間の鍵が漏れたとき、根の式を待たずに次の鍵へ移れる |
+| REQ-KEY-007 | 開発者は、自分の証明書を自分で失効でき、すぐに提出に効く |
 
 ## 3. 本家の形（確かめたこと）
 
@@ -150,7 +150,7 @@ sequenceDiagram
     participant C as 目録の置き場
     R->>S: 提出の ID、バリアントの番号
     S->>D: 承認、審査員の署名、出力のハッシュ
-    S->>S: 名簿で署名を確かめ、DT-KEY-3 を引く
+    S->>S: 名簿で署名を確かめ、DT-KEY-003 を引く
     alt 証拠がそろう
         S->>L: 証拠のハッシュと署名する文を追記
         S->>K: 2 つの方式で署名
@@ -163,7 +163,7 @@ sequenceDiagram
     end
 ```
 
-- 判定は [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md) の DT-KEY-3 を正とする。
+- 判定は [ADR-0033](../decisions/0033-signing-evidence-and-daily-ledger.md) の DT-KEY-003 を正とする。
 - `signing-service` は外からの入力を小さく保つ。受け取るのは ID だけで、バンドルもチャンクも開かない。目録は `package-processor` の出力を読むだけにする。
 - 同じ依頼（同じ中身のハッシュ）が 2 回来たら、前の署名を返す。ML-DSA と ECDSA は同じ入力でも違う署名を作りうるので、記録したものを返す。
 - `catalog` の承認は `review-service` が書くので、それだけを信じない。人の決定には審査員の鍵の署名が、自動の承認には `package-processor` の環境の署名が要る。
@@ -218,7 +218,7 @@ stateDiagram-v2
 
 ## 7. 鍵の事故の時間の目標
 
-表の中身は DT-KEY-1（ADR-0003）を正とし、ここには時間と、使う道だけを書く。
+表の中身は DT-KEY-001（ADR-0003）を正とし、ここには時間と、使う道だけを書く。
 
 | 事故 | 最初の動き | 目標 | 使う道 |
 | --- | --- | --- | --- |
@@ -257,24 +257,24 @@ stateDiagram-v2
 
 ## 10. セキュリティ
 
-- `signing-service` に、普段から人が入れる口を置かない。`signing-prod` に入るのは、2 人の承認の JIT だけ（[security-and-operations.md](security-and-operations.md) の DT-OPS-2）。配備は 2 人の承認（[runbooks/README.md](../runbooks/README.md) の 3 節）。
+- `signing-service` に、普段から人が入れる口を置かない。`signing-prod` に入るのは、2 人の承認の JIT だけ（[security-and-operations.md](security-and-operations.md) の DT-OPS-002）。配備は 2 人の承認（[runbooks/README.md](../runbooks/README.md) の 3 節）。
 - 名簿の変更、KMS の鍵の方針の変更は、署名と同じ記録に残し、照合の対象にする。
 - 鍵の利用の権限は、`signing-service` の役割だけに付ける。鍵の管理の権限（削除・無効化）は別の役割で、2 人の承認が要る。鍵の削除の待ちは 30 日にする。
 - 残る危険：`review-service` と `package-processor` の両方への侵入で、危険の低い更新と偽られること（ADR-0033）、`commerce-service` への侵入で偽の領収と権利の証明に署名させられること（同。セキュリティの確認待ち）、`signing-service` 自身への侵入。
 
 ## 11. テスト
 
-- 表駆動：DT-KEY-1・DT-KEY-2・DT-KEY-3 の全行。
-- 性質：PROP-KEY-1（承認のない署名がない）、PROP-KEY-2（片方の方式だけでは通らない）、PROP-KEY-3（古い世代の鍵で状態が動かない）。
+- 表駆動：DT-KEY-001・DT-KEY-002・DT-KEY-003 の全行。
+- 性質：PROP-KEY-001（承認のない署名がない）、PROP-KEY-002（片方の方式だけでは通らない）、PROP-KEY-003（古い世代の鍵で状態が動かない）。
 - 拒否の側のベクトル：用途の取り違え、期限切れ、失効、4 KB を超える文、符号化の違い、署名の順の入れ替え。
 - ファジング：封筒、証明書、信頼のバンドルの解析。
-- 訓練：DT-KEY-1 の全行を半年ごと。交換は毎年、検証の環境で先に通す。
+- 訓練：DT-KEY-001 の全行を半年ごと。交換は毎年、検証の環境で先に通す。
 
 ## 12. Story の候補
 
 | Epic | Story |
 | --- | --- |
-| E6 | `store-verify-device-poc`（2 方式の検証の時間も測る）、`root-hsm-pq-survey`、`signing-throughput-poc`、`signature-envelope`、`trust-bundle`、`root-key-ceremony`、`signing-service`（DT-KEY-3）、`signing-ledger-reconciliation`、`developer-certificates`、`key-rotation-drill` |
+| E6 | `store-verify-device-poc`（2 方式の検証の時間も測る）、`root-hsm-pq-survey`、`signing-throughput-poc`、`signature-envelope`、`trust-bundle`、`root-key-ceremony`、`signing-service`（DT-KEY-003）、`signing-ledger-reconciliation`、`developer-certificates`、`key-rotation-drill` |
 | E6 | `reviewer-decision-signatures`（審査の決定に、審査員の鍵の署名を付ける。[review-pipeline.md](review-pipeline.md) と共同） |
 
 ## 13. 未決の問い（intent へ）
@@ -292,7 +292,7 @@ stateDiagram-v2
 
 quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/signing.md](data-model/signing.md) に移した。下の表の案は、提案の記録である。
 
-- quality.md：PROP-KEY-2・3、DT-KEY-2・3 を足す。2.2.1 の B に「2 方式の片方だけ」のベクトルを足す。
+- quality.md：PROP-KEY-002・003、DT-KEY-002・003 を足す。2.2.1 の B に「2 方式の片方だけ」のベクトルを足す。
 - runbooks：`signing-key-compromise.md` に、世代 `epoch` を上げる手順と、7 節の時間の目標を足す。年 1 回の交換の手順（`intermediate-key-rotation.md`）と、根の式の手順（`root-ceremony.md`）を新しく作る。
 - data-model：
   - `catalog`：`developer_certificates`（`certificate_id`, `developer_id`, `kind`, `public_key`, `status`, `not_after`, `revoked_at`, `compromised_since`）。決定の署名は、`review_decisions` の列（`signer_id`, `payload_hash`, `signature`）に置く

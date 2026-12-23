@@ -154,7 +154,7 @@ erDiagram
 | `outcome` | `text` | 不可 | — |
 | `prev_hash` | `bytea` | 不可 | — |
 
-- `CHECK (subject_reader_id IS NULL OR subject_edition_id IS NULL)`（PROP-SEC-3）。
+- `CHECK (subject_reader_id IS NULL OR subject_edition_id IS NULL)`（PROP-SEC-003）。
 - UPDATE と DELETE の権限をどの役割にも与えない。
 
 ### 2.6 `reconciliation_runs`

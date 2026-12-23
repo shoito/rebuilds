@@ -24,7 +24,7 @@ date: 2026-12-23
 1 を採用する。
 
 - 正本は `catalog` の 2 つの表である。`releases` の指す先（[app-catalog-and-submission](../architecture/app-catalog-and-submission.md)）と、効いている A1〜A3 の `enforcement_actions` の行。措置は指す先を書き換えず、上から重ねる。戻すときは行を外すだけで、元の指す先に戻る。
-- 2 つを合わせて何を渡すかは、[distribution.md](../architecture/distribution.md) の DT-DLV-2 で決める。
+- 2 つを合わせて何を渡すかは、[distribution.md](../architecture/distribution.md) の DT-DLV-002 で決める。
 - `storefront-api` は、その結果を最大 30 秒ためる。確定の時に outbox でもためた値を捨てさせる。捨てる知らせが届かなくても、30 秒で切れる。URL の 4 分と足しても、5 分（NFR-003）に収まる。
 - 端末の問い合わせには、目録のハッシュ、大きさ、CDN の URL（4 分で切れる署名つき）、停止の一覧の最新の番号を返す。端末は、受け取った目録のハッシュが、API の答えと同じことも確かめる。
 - 詰め合わせの URL は公開で、期限を付けない（ADR-0006）。目録がなければ、中身のつながりは分からない。

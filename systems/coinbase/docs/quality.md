@@ -52,7 +52,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 単体 | 注文の検査、拘束の額、仕訳の組み立て、手数料、方針の判定、遷移の関数、スプレッドの式 | Vitest、cargo test | 保存のたび、PR |
 | 性質ベース | 拘束の不変条件、台帳の不変条件、約定の規則、決定性、出金の一回性、入金の記帳の規則、販売所の提示の一回性 | fast-check、proptest | PR（各 2,000 試行）、夜間（各 20 万試行） |
 | 参照の実装との比べ | 板（素直な配列の板 `engine-ref`）、台帳（素直な足し引き `ledger-ref`） | 自前 | PR、夜間（大きな生成） |
-| 再生 | 記録した入力の列からの再生と、出力の要約の比べ。エンジンのビルドは、入力の `engine_build_change` の `seq` で切り替える（PROP-DEL-1） | 自前の `engine-replay` | PR（固定の列）、夜間（前日の本番の形の生成の列） |
+| 再生 | 記録した入力の列からの再生と、出力の要約の比べ。エンジンのビルドは、入力の `engine_build_change` の `seq` で切り替える（PROP-DEL-001） | 自前の `engine-replay` | PR（固定の列）、夜間（前日の本番の形の生成の列） |
 | 表駆動 | 板の状態、署名の方針、出金と入金の遷移、本人確認の水準、スクリーニングの規則、販売所の提示の止め方 | Vitest（spec の表を読み込む） | PR |
 | シミュレーター | チェーン（ブロック、巻き戻り、詰まり、置き換え、ノードの分かれ）、銀行（着金、組戻し、出金の結果の不明）、提供者（点、時間切れ） | 自前の `chain-sim`、`bank-sim`、`screening-sim`、`kyc-sim`、`travel-rule-sim`、`price-sim` | PR（場面 1 万）、夜間（場面 100 万） |
 | 結合 | 注文 → 約定 → 記帳、入金 → 記帳、出金 → 署名 → 放送 → 確定 の端から端、RLS、outbox | Testcontainers（PostgreSQL 18、Valkey、Kafka）、bitcoind の regtest、Ethereum の開発用のチェーン、LocalStack | PR |
@@ -66,7 +66,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 **A. 残高の二重の使用なし（並行の性質ベーステスト）**
 
-- **生成器**：利用者（1〜200）、資産の残高、操作（2 つの板への指値・成行、取り消し、約定、出金の依頼と取り消し、販売所の受け入れ、入金の記帳）を、並行の実行者 2〜200 に振る。sequencer への送りの失敗、`order-gateway` の再送、同じ `client_order_id` の重複を混ぜる。注文より先に届く取り消し、口座の制限の付け外し、core と ledger の片方だけの書き込みの停止を混ぜる（[order-entry-and-risk.md](architecture/order-entry-and-risk.md) の PROP-ORD-3〜5）。
+- **生成器**：利用者（1〜200）、資産の残高、操作（2 つの板への指値・成行、取り消し、約定、出金の依頼と取り消し、販売所の受け入れ、入金の記帳）を、並行の実行者 2〜200 に振る。sequencer への送りの失敗、`order-gateway` の再送、同じ `client_order_id` の重複を混ぜる。注文より先に届く取り消し、口座の制限の付け外し、core と ledger の片方だけの書き込みの停止を混ぜる（[order-entry-and-risk.md](architecture/order-entry-and-risk.md) の PROP-ORD-003〜005）。
 - **性質**：
   - どの時点でも、`available >= 0`。
   - 拘束の和は、拘束の種類（`source_type`）ごとに元の記録と一致する。`order` ＝ 未約定の注文の必要額、`withdrawal`・`fiat_withdrawal` ＝ 手続き中の出金の額（資産ごと、口座ごと）。`reorg`・`legal` は案件の記録と一致する（[ADR-0029](decisions/0029-hold-kinds-and-withdrawal-restrictions.md)）。販売所の受け入れは 1 つのトランザクションで記帳し、拘束を残さない（[ADR-0010](decisions/0010-brokerage-quotes-and-inventory.md)）。
@@ -88,13 +88,13 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **環境の違い**：同じ列を、違う CPU の型、違うビルド（最適化の段）、違うスレッドの数の `engine-host` で流し、要約が一致する。
 - **写しの比べ**：結合の試験で、本番と写しのエンジンに同じ入力を流し、入力の番号ごとの要約が一致する。わざと非決定の書き方（反復の順序に依る）を入れた変異のビルドで、比べが食い違いを見つけることも確かめる。
 - **番号**：任意の sequencer の切り替え・二重の起動・MSK の再送で、エンジンが処理する `seq` は 1 から抜けなく 1 回ずつ。古い `epoch` の入力は処理されない。
-- **切り替えと壊れ**：写しへの切り替えを任意の点で起こしても、出力の要約の列が切り替えなしの列と同じ（PROP-ME-10）。壊れたスナップショット（要約の食い違い、途中で切れたファイル）からは再開せず、前のスナップショットと記録から作り直す。
+- **切り替えと壊れ**：写しへの切り替えを任意の点で起こしても、出力の要約の列が切り替えなしの列と同じ（PROP-ME-010）。壊れたスナップショット（要約の食い違い、途中で切れたファイル）からは再開せず、前のスナップショットと記録から作り直す。
 
 **D. マッチングの規則（参照の実装）**
 
 - **生成器**：指値・成行・`ioc`・`post_only`・取り消し・自己約定の指定・同じ組の口座・価格の帯の内外・板の状態の変更を混ぜた列。
 - **性質**：`engine-core` と `engine-ref` の約定・取り消し・板の状態が一致する。同じ自己約定の組の約定 0。約定の価格は板にあった注文の価格。同じ価格の段の約定は `seq` の順。`post_only` はテイカーにならない。帯の外の約定 0。約定の代金は `floor(価格 × 数量)` で、買い手の払いと売り手の受け取りが同じ。
-- **試験のベクトル**：QA が期待する値を持つ固定の列（同じ価格の段の時間の優先、自己約定の 4 つの指定、成行の帯の端、桁の誤りの注文、金額を指定した成行の端数、注文より先に届いた取り消し（PROP-ME-9））。
+- **試験のベクトル**：QA が期待する値を持つ固定の列（同じ価格の段の時間の優先、自己約定の 4 つの指定、成行の帯の端、桁の誤りの注文、金額を指定した成行の端数、注文より先に届いた取り消し（PROP-ME-009））。
 - **型の関門**：`engine-core` の CI で、`clippy` の `disallowed-types`（`HashMap`・`HashSet`・`f32`・`f64`）を拒む（[matching-engine.md](architecture/matching-engine.md)）。
 
 **E. 出金と署名の方針（`chain-sim`）**
@@ -137,8 +137,8 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **I. 漏れの経路**
 
 - 本人確認の書類、氏名・住所・生年月日、口座の番号、API キー、承認の証跡の中身が、ログ、トレース、CS の画面、分析の基盤、通知の本文、エラーの応答に出ないことを、経路の表の行ごとに確かめる。表の行は、新しい経路の spec が足す。
-- チェーンのアドレス・取引の ID と、利用者の ID が、同じログの行に出ないこと（PROP-OBS-1）。
-- 足す行：公開の板の配信の型に `account_id`・`order_id` がなく、`user` の経路に他の口座の行がない（PROP-MD-3）。本人確認の提供者の部品の画面、Webhook の本文、照会の応答、CS の画面の氏名の出し方（[kyc-and-accounts.md](architecture/kyc-and-accounts.md)）。金庫の外の記録に氏名・住所・生年月日が出ない（PROP-AML-004）。
+- チェーンのアドレス・取引の ID と、利用者の ID が、同じログの行に出ないこと（PROP-OBS-001）。
+- 足す行：公開の板の配信の型に `account_id`・`order_id` がなく、`user` の経路に他の口座の行がない（PROP-MD-003）。本人確認の提供者の部品の画面、Webhook の本文、照会の応答、CS の画面の氏名の出し方（[kyc-and-accounts.md](architecture/kyc-and-accounts.md)）。金庫の外の記録に氏名・住所・生年月日が出ない（PROP-AML-004）。
 
 **J. 提供者の障害**
 
@@ -148,7 +148,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 **K. 販売所の提示**
 
 - **場面**：`price-sim` で、参照の価格の提供者の障害、2 つの価格の差、相場の急変を生成し、提示・受け入れ・期限切れを並行に流す（[brokerage-quotes.md](architecture/brokerage-quotes.md)）。
-- **性質**：PROP-BRK-1〜5（1 つの `quote_id` の記帳は 0 か 1、期限の後と、提示の時の `mid` と受け入れの時の `mid` の差が 1% を超える受け入れの記帳 0、在庫は上限の中、払う額は提示の額以下、在庫の偏りを増やす向きのスプレッドは単調）。決定表は DT-BRK-1〜3（止める条件、受け入れの遷移、スプレッドの式）。
+- **性質**：PROP-BRK-001〜005（1 つの `quote_id` の記帳は 0 か 1、期限の後と、提示の時の `mid` と受け入れの時の `mid` の差が 1% を超える受け入れの記帳 0、在庫は上限の中、払う額は提示の額以下、在庫の偏りを増やす向きのスプレッドは単調）。決定表は DT-BRK-001〜003（止める条件、受け入れの遷移、スプレッドの式）。
 
 **L. 運用者と委託先**
 
@@ -161,10 +161,10 @@ ID は工程 2 で、各領域の文書の「テスト」の節で付けた。�
 
 | 領域（Epic） | 性質 | 決定表 | 正 |
 | --- | --- | --- | --- |
-| マッチングエンジン（E9） | PROP-ME-1〜10 | DT-ME-1〜4 | [matching-engine.md](architecture/matching-engine.md) |
-| 注文の受付とリスク（E8） | PROP-ORD-1〜6 | DT-ORD-1〜4 | [order-entry-and-risk.md](architecture/order-entry-and-risk.md) |
-| 板の配信と API（E10） | PROP-MD-1〜5 | — | [market-data.md](architecture/market-data.md) |
-| 販売所（E11） | PROP-BRK-1〜5 | DT-BRK-1〜3 | [brokerage-quotes.md](architecture/brokerage-quotes.md) |
+| マッチングエンジン（E9） | PROP-ME-001〜010 | DT-ME-001〜004 | [matching-engine.md](architecture/matching-engine.md) |
+| 注文の受付とリスク（E8） | PROP-ORD-001〜006 | DT-ORD-001〜004 | [order-entry-and-risk.md](architecture/order-entry-and-risk.md) |
+| 板の配信と API（E10） | PROP-MD-001〜005 | — | [market-data.md](architecture/market-data.md) |
+| 販売所（E11） | PROP-BRK-001〜005 | DT-BRK-001〜003 | [brokerage-quotes.md](architecture/brokerage-quotes.md) |
 | 台帳と残高（E4） | PROP-LED-001〜004 | DT-LED-001・002 | [ledger-and-balances.md](architecture/ledger-and-balances.md) |
 | 分別管理と照合（E13） | PROP-REC-001〜004 | DT-REC-001 | [segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md) |
 | 日本円の入出金（E3） | PROP-FIAT-001〜003 | DT-FIAT-001・002 | [fiat-and-banking.md](architecture/fiat-and-banking.md) |
@@ -177,9 +177,9 @@ ID は工程 2 で、各領域の文書の「テスト」の節で付けた。�
 | 不公正取引の監視（E14） | PROP-SUR-001〜005 | DT-SUR-001〜003 | [market-surveillance.md](architecture/market-surveillance.md) |
 | 法令の対応と報告（E15） | PROP-REG-001〜003 | DT-REG-001・002 | [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) |
 | セキュリティ（E1・E2・E16） | PROP-SEC | — | [security.md](architecture/security.md) |
-| 可観測性（E1） | PROP-OBS-1・2 | DT-OBS-1 | [observability.md](architecture/observability.md) |
-| 実行基盤（E1・E16） | PROP-INF-1・2 | DT-INF-1 | [infrastructure.md](architecture/infrastructure.md) |
-| 配備（E1） | PROP-DEL-1・2 | DT-DEL-1 | [delivery.md](architecture/delivery.md) |
+| 可観測性（E1） | PROP-OBS-001・002 | DT-OBS-001 | [observability.md](architecture/observability.md) |
+| 実行基盤（E1・E16） | PROP-INF-001・002 | DT-INF-001 | [infrastructure.md](architecture/infrastructure.md) |
+| 配備（E1） | PROP-DEL-001・002 | DT-DEL-001 | [delivery.md](architecture/delivery.md) |
 
 ### 2.3 エージェントの確認ループ
 
@@ -274,7 +274,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 
 | Epic | 重点 | リリースの合否基準 |
 | --- | --- | --- |
-| E1 基盤 | RLS の検査、outbox、CI の参照の実装と再生の枠、依存の禁止の一覧、外への経路（DT-INF-1）、アラートの注釈（DT-OBS-1）、設定のバンドルの署名（PROP-DEL-2） | RLS の性質が緑。`engine-core` の lint（`disallowed-types`）が効く。PROP-OBS・PROP-DEL・DT-INF-1 が緑 |
+| E1 基盤 | RLS の検査、outbox、CI の参照の実装と再生の枠、依存の禁止の一覧、外への経路（DT-INF-001）、アラートの注釈（DT-OBS-001）、設定のバンドルの署名（PROP-DEL-002） | RLS の性質が緑。`engine-core` の lint（`disallowed-types`）が効く。PROP-OBS・PROP-DEL・DT-INF-001 が緑 |
 | E2 アカウントと本人確認 | 確認の水準の決定表、`kyc-vault` の漏れ（I） | 決定表（DT-KYC-001〜003）と漏れの経路の表が緑。PROP-KYC-002（待ちの間の出金 0）が緑。法務：L4・L11・L18 の確認済み |
 | E3 日本円の入出金と信託 | `bank-sim` の場面（G）、名義の照合 | PROP-FIAT・DT-FIAT と照合の試験が緑。法務：L3・L17 の確認済み |
 | E4 台帳と残高 | 台帳の不変条件と一回性（B） | 夜間 100 万の場面が 7 日続けて緑 |
@@ -289,7 +289,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | E13 分別管理と照合 | 照合の等式（G） | PROP-REC・DT-REC-001 と照合の試験が緑。法務：L2・L3・L16 の確認済み |
 | E14 不公正取引の監視 | 兆しの検出の試験のベクトル | 検出の試験のベクトルが緑。PROP-SUR-001（同じ記録からの再生で同じ兆し）が緑。法務：L7 の確認済み |
 | E15 法令の対応と報告 | `legal.*` の組み合わせ、報告の形 | 設定の検査が緑。PROP-REG-002（報告の再現）と PROP-REG-003（GA に要る鍵が空なら GA の判定が落ちる）が緑。法務：L1・L9・L10 の確認済み |
-| E16 本番の準備 | 相場の急変の負荷（H）、DR の訓練（板の再開）、鍵の儀式の監査、外部のペンテスト | H の全場面（LT-1〜LT-5）が緑。DR の訓練で RTO を満たし、台帳の約定の記帳と再生の結果の突き合わせが一致する（PROP-INF-1）。委託先の権限の一括の停止の訓練が済む。ペンテストの High 以上が 0。法務：L19 の確認済み |
+| E16 本番の準備 | 相場の急変の負荷（H）、DR の訓練（板の再開）、鍵の儀式の監査、外部のペンテスト | H の全場面（LT-1〜LT-5）が緑。DR の訓練で RTO を満たし、台帳の約定の記帳と再生の結果の突き合わせが一致する（PROP-INF-001）。委託先の権限の一括の停止の訓練が済む。ペンテストの High 以上が 0。法務：L19 の確認済み |
 
 ## 6. 責任分担
 

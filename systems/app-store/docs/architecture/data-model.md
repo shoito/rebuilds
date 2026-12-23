@@ -297,7 +297,7 @@
 | 開発者（購入の分） | 直接に読める表はない | `commerce` の関数だけ。自分の `developer_id` の取引・契約・通知を、`app_account_ref` で返す。5 人に満たない集計は隠す |
 | 開発者（お金） | `ledger` の自分の口座、支払い、明細、請求 | FORCE RLS（`developer_id`） |
 | 買い手 | `commerce` の自分の行、`catalog` の自分の評価と検索の履歴 | `SET LOCAL app.account_id` と FORCE RLS。家族の管理者は、子どもの分を関数で読む |
-| 審査員・T&S・CS・経理・法務 | 役割ごと | 役割のビューと JIT の権限（DT-OPS-2） |
+| 審査員・T&S・CS・経理・法務 | 役割ごと | 役割のビューと JIT の権限（DT-OPS-002） |
 | 署名 | `catalog` の専用のビュー | 読むだけ。`review_decisions`、`finding_attestations`、`variants`、`developer_certificates`、`enforcement_*`、`app_impact_stats`、`app_transfers` |
 | 関数だけ | `vault.account_vault`、`identity_links`、スキーマ `signin` の 6 表、`portal_recovery_codes`・`portal_challenges` | `SELECT` をどの役割にも与えない |
 
@@ -514,11 +514,11 @@ sequenceDiagram
 | I13 | `orders.developer_id` ＝ 注文を作った時刻の持ち主 | 写しの検算 | `ledger` の受け取りで比べ、違えば `ledger_rejects` |
 | I14 | 未成年の注文には、保護者の承認がある。承認は 1 回だけ使える | `orders` の CHECK と一意 | 毎日の照合（K10） |
 | I15 | `account_id` と `app_id` を並べて持つのは、3.5 節の 4 つの種類の表だけ。`ledger` に買い手の番号はない | CI（`data_class_registry`） | 列の名前の検査、ログの走査 |
-| I16 | 開発者に返すものに、`account_id`・名前・連絡先がない | 応答の型、RLS | 合成の人の値を流して探す（DT-PRV-1） |
+| I16 | 開発者に返すものに、`account_id`・名前・連絡先がない | 応答の型、RLS | 合成の人の値を流して探す（DT-PRV-001） |
 | I17 | 開いている支払いは、開発者と通貨に 1 つ。作った人は承認しない | 部分一意、トリガー | 並行テスト |
 | I18 | 保全の印の付いた行は消えない | `retention-sweeper` | 印を付けて、期限の後も残ることを見る |
 | I19 | 監査ログの鎖が切れていない | `audit_heads`、`log-archive` | 1 分ごとの写しの先頭を `watch` が見る |
-| I20 | 復旧の待ちの間に、止めた操作（DT-ACC-3・5）が成り立たない。復旧で `entitlements` の行は変わらない | `account_holds` を同じトランザクションで読む | PROP-ACC-1・2 |
+| I20 | 復旧の待ちの間に、止めた操作（DT-ACC-003・005）が成り立たない。復旧で `entitlements` の行は変わらない | `account_holds` を同じトランザクションで読む | PROP-ACC-001・002 |
 
 ## 7. この工程で決めたこと
 

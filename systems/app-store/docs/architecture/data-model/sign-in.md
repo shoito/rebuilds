@@ -99,7 +99,7 @@ erDiagram
 | `origin` | `text` | 不可 | `signup`・`added`・`recovery` |
 | `request_id` | `uuid` | 可 | 外部キー。`origin='recovery'` なら必須（CHECK） |
 | `provisional_until` | `timestamptz` | 可 | 弱い復旧で作ったもの。この時刻まで「仮」 |
-| `created_at` | `timestamptz` | 不可 | DT-ACC-4 の 72 時間の判定に使う |
+| `created_at` | `timestamptz` | 不可 | DT-ACC-004 の 72 時間の判定に使う |
 | `revoked_at` | `timestamptz` | 可 |  |
 
 - `revoked_at` が空の行は、1 人 20 まで（トリガー）。
@@ -189,7 +189,7 @@ erDiagram
 | `portal_recovery_requests` | 2.4 | vault | 約 3,000 行/年（想定） | 18 か月 | `method` は `peer_approval`・`code_and_identity`・`identity_recheck`。`strength` と `guardian_account_id` を持たず、`approved_by`（`portal_users`）と `developer_ids`（F8 を効かせる組織）を持つ |
 | `portal_challenges` | 2.6 | secret | 約 3 万行/日（想定） | 24 時間 | — |
 
-- 開発者には `account_holds` を作らない。組織の待ちは、`portal_recovery_requests` の `completes_at` から DT-DEV-1 の F8 を計算する。人の待ちも同じ行から計算する。
+- 開発者には `account_holds` を作らない。組織の待ちは、`portal_recovery_requests` の `completes_at` から DT-DEV-001 の F8 を計算する。人の待ちも同じ行から計算する。
 - `portal_recovery_requests` に `email_only` の値はない（CHECK）。
 
 ## 4. 決めたこと

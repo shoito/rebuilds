@@ -43,7 +43,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 自動の承認 | 条件は決定表 | [ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md) | `ops.auto_approval_enabled`（止めるだけ。人の待ち行列に回る） |
 | 支払いの一括 | 月 1 回 | [ADR-0009](../decisions/0009-money-ledger-tax-and-payouts.md) | `ops.payouts_enabled`（止めるだけ） |
 | メールだけの復旧 | 1 アカウントに 1 日 3 回 | [ADR-0103](../decisions/0103-recovery-strength-and-staged-return.md) | `ops.weak_recovery_enabled`（止めるだけ。リカバリーコードの復旧は続く） |
-| 自動の返金 | 条件は DT-RFN-1 | [ADR-0061](../decisions/0061-refund-cases-and-automatic-lines.md) | `ops.auto_refund_enabled`（止めるだけ。人の待ち行列に回る） |
+| 自動の返金 | 条件は DT-RFN-001 | [ADR-0061](../decisions/0061-refund-cases-and-automatic-lines.md) | `ops.auto_refund_enabled`（止めるだけ。人の待ち行列に回る） |
 | 別の決済・外へのリンクの印 | — | [ADR-0088](../decisions/0088-payment-route-tokens-and-notices.md) | `ops.route_tokens_enabled`（新しい印を止めるだけ） |
 | 詰め合わせの掃除 | 1 回に全体の 5% まで | [ADR-0040](../decisions/0040-pack-retention-and-sweep.md) | `ops.pack_sweep_enabled`（止めるだけ） |
 | ランキングの公開 | 1 時間ごと | [ADR-0081](../decisions/0081-charts-window-and-contribution-caps.md) | `ops.chart_publish_enabled`（止めるだけ。最後の正しい回を出す） |
@@ -120,9 +120,9 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | `ledger-mismatch.md` | `ledger_rejects` の見方、影の計算の差、締めを止める手順 |
 | `psp-outage.md` | `unknown` の数の見方、72 時間の人の確かめ、購入の受け付けの停止と再開 |
 | `payout-failure.md` | 提供者の停止、途中で落ちた一括、口座の乗っ取り、期日の遅れの知らせ |
-| `buyer-account-takeover.md` | `ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方（DT-ACC-4）、買った物を止めないことの確かめ、返金へのつなぎ、東京から大阪へ切り替えた時の待ちの置き直し |
-| `developer-account-takeover.md` | `submission_hold`、証明書の取り消し、口座の保留、出たバージョンの確かめ、復旧の手順（DT-ACC-6）と急ぎの直しでの本人の確かめ方 |
-| `cdn-outage.md` | DT-DLV-3、1 社を外す・10% ずつ戻す |
+| `buyer-account-takeover.md` | `ops.weak_recovery_enabled` の止め方、`takeover_lock` の争いの決め方（DT-ACC-004）、買った物を止めないことの確かめ、返金へのつなぎ、東京から大阪へ切り替えた時の待ちの置き直し |
+| `developer-account-takeover.md` | `submission_hold`、証明書の取り消し、口座の保留、出たバージョンの確かめ、復旧の手順（DT-ACC-006）と急ぎの直しでの本人の確かめ方 |
+| `cdn-outage.md` | DT-DLV-003、1 社を外す・10% ずつ戻す |
 | `review-backlog.md` | 急ぎの受け付けの止め方、待ち時間の公開、人の足し方。自動の承認の条件を緩めない |
 | `sandbox-escape.md` | ハッシュの作り直し、署名の止め方 |
 | `ranking-manipulation.md` | 急な増えが正しい反応かの見方（公開したビルド、障害、報道）、前の回との比べで止まったときの確かめ |
@@ -156,7 +156,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 翌年の営業日の表 | 毎年 10 月 | 経理 |
 | 停止と戻しの訓練（見張りのアプリ） | 毎月 | Ops |
 | 当番の呼び出しの訓練（夜間、30 分以内に 2 人） | 四半期ごと | Ops |
-| 鍵の事故の訓練（DT-KEY-1）、大阪への切り替え | 半年ごと | セキュリティ、Ops |
+| 鍵の事故の訓練（DT-KEY-001）、大阪への切り替え | 半年ごと | セキュリティ、Ops |
 | 根の鍵の保管の確認 | 1 年ごと | セキュリティ |
 | 中間の鍵の交換 | 1 年ごと | セキュリティ |
 | 費用の見直し（転送、審査員） | 毎月 | Ops、PM |

@@ -134,7 +134,7 @@ erDiagram
 | `signer_key_id` | `text` | 不可 | `findings-attestor` の鍵 |
 | `signature` | `bytea` | 不可 |  |
 
-- `signing-service` は、この行の署名を自分で確かめてから、自動で承認した更新の目録に署名する（DT-KEY-3）。
+- `signing-service` は、この行の署名を自分で確かめてから、自動で承認した更新の目録に署名する（DT-KEY-003）。
 
 ### 2.4 `variant_digests`
 

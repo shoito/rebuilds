@@ -23,7 +23,7 @@ date: 2026-12-23
 
 - `read` の接続には、`conn` と `read` だけを通す。`secret_read` は通さない。見せたいのは画面であり、ログインの状態ではない。
 - 普通の引き渡しの間、自動の側には `conn`・`read`・`secret_read` を通す。見えない引き渡しの間は、何も通さない。
-- 自動の側が止めうるもの（`Fetch` で止まった要求、待たせた新しいタブ、デバッガーの停止）は、中継が代わりに、変更なしで進める。一覧は [cdp-gateway.md](../architecture/cdp-gateway.md) の DT-CDP-3 に置く。
+- 自動の側が止めうるもの（`Fetch` で止まった要求、待たせた新しいタブ、デバッガーの停止）は、中継が代わりに、変更なしで進める。一覧は [cdp-gateway.md](../architecture/cdp-gateway.md) の DT-CDP-003 に置く。
 - `read` の接続は、`Network` の領域を使えない。要求の見出しに Cookie が入るからである。
 
 > 仮の扱い（2026-12-23）：`read` の接続では、DOM とページの中身を返す命令も使えない（`secret_read` にした）。隠した欄の値が入るからである。確認：セキュリティと Dev（DOC-071。[cdp-gateway.md](../architecture/cdp-gateway.md) の 4.3.1 節）。
@@ -42,5 +42,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- DT-CDP-2 と DT-CDP-3 の全行。
+- DT-CDP-002 と DT-CDP-003 の全行。
 - 結合：`Fetch` を有効にしたスクリプトがつながったまま、人が 3 ページを移動でき、要求が 1 つも止まったままにならない。

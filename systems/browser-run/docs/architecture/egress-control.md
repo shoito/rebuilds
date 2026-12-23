@@ -93,7 +93,7 @@ flowchart LR
 - `egress-proxy` は、AZ ごとに 2 台、3 AZ で 6 台とする。
 - VM のほかの呼び出し元は、`robots-fetcher`（[crawler.md](crawler.md)）だけである。`host-agent` とは別の役割の証明書で受け、方針は「クロールの組・ホスト 1 つだけ」に限る。
 
-### 4.2 判定の表（DT-EGR-1）
+### 4.2 判定の表（DT-EGR-001）
 
 上から順に確かめ、最初に当たった行で決める。ADR-0006 の判定の順（1〜8）を、行に分けたものである。この表を正とする。
 
@@ -260,12 +260,12 @@ login.idp.example
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-EGR-1 | 決定表 | 4.2 節の全行。隣り合う行の両方に当たる入力で、順も確かめる |
-| DT-EGR-2 | 決定表 | [ADR-0052](../decisions/0052-allowlist-patterns-and-exceptions.md) の書き方。公開の接尾辞、大文字、末尾の点、Punycode、IP の表記を含む |
-| PROP-EGR-1 | 性質 | 公開でないアドレスが 1 つでも混じれば、必ず止まる（ADR-0006） |
-| PROP-EGR-2 | 性質 | 方針がどの順で届いても、使われる番号は下がらない |
-| PROP-EGR-3 | 性質 | 許可の外の名前は、`resolver` に届かない |
-| PROP-EGR-4 | 性質 | 一覧に合うのは、同じ名前か、点で区切った下位だけ |
+| DT-EGR-001 | 決定表 | 4.2 節の全行。隣り合う行の両方に当たる入力で、順も確かめる |
+| DT-EGR-002 | 決定表 | [ADR-0052](../decisions/0052-allowlist-patterns-and-exceptions.md) の書き方。公開の接尾辞、大文字、末尾の点、Punycode、IP の表記を含む |
+| PROP-EGR-001 | 性質 | 公開でないアドレスが 1 つでも混じれば、必ず止まる（ADR-0006） |
+| PROP-EGR-002 | 性質 | 方針がどの順で届いても、使われる番号は下がらない |
+| PROP-EGR-003 | 性質 | 許可の外の名前は、`resolver` に届かない |
+| PROP-EGR-004 | 性質 | 一覧に合うのは、同じ名前か、点で区切った下位だけ |
 | — | 攻めの集まり | `egress-bypass`：DNS の答えの差し替え、リダイレクト、UDP、IPv6、10 進数と 8 進数の IP、`localhost`、`ws://`、SNI の食い違い、HTTP/2 の接続の相乗り、VM の root からの直接の通信 |
 | — | 障害の注入 | 1 台の停止、全部の停止、記録の詰まり、数の交換の停止 |
 
@@ -293,7 +293,7 @@ login.idp.example
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **quality.md**：DT-EGR-2、PROP-EGR-2〜4。`egress-bypass` に、`ws://`・相乗り・`localhost` を足す。
+- **quality.md**：DT-EGR-002、PROP-EGR-002〜004。`egress-bypass` に、`ws://`・相乗り・`localhost` を足す。
 - **runbooks**：`egress-proxy` の停止、禁止の一覧の古さ、記録の詰まり。上限の表に 6 節の値。`resolver` の写しに当たらない率、理由ごとの止めた数の計測。
 - **data-model（Aurora）**：
   - `host_lists`（`tenant_id`、`name`、`version`、`allow[]`、`deny[]`、`updated_by`）

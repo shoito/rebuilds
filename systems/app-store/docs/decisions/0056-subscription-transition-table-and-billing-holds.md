@@ -24,7 +24,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。遷移の正本は [subscriptions.md](../architecture/subscriptions.md) の DT-SUB-1、止める印の扱いは DT-SUB-4 とする。
+1 を採用する。遷移の正本は [subscriptions.md](../architecture/subscriptions.md) の DT-SUB-001、止める印の扱いは DT-SUB-004 とする。
 
 - 遷移を書くのは `transitionSubscription()` だけ。表の外の組は拒む。
 - **失敗が効くのは、期間の終わりである。** 終わりの前の失敗では `active` のままにし、次の試みを続ける。`grace` と `billing_retry` の日数、60 日の数え始めも、期間の終わりにする。
@@ -46,5 +46,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-SUB-1・DT-SUB-4 の全行と、表にない組の拒否。
-- 性質：止める印が 1 つでもある間に請求が作られない（PROP-SUB-3）。払った期間の終わりより前に、返金なしで使えなくならない（PROP-SUB-4）。
+- 表駆動：DT-SUB-001・DT-SUB-004 の全行と、表にない組の拒否。
+- 性質：止める印が 1 つでもある間に請求が作られない（PROP-SUB-003）。払った期間の終わりより前に、返金なしで使えなくならない（PROP-SUB-004）。

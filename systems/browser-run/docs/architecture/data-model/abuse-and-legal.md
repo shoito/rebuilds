@@ -152,7 +152,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `request_id` | `uuid` | NOT NULL | 主キー |
 | `host` | `text` | NOT NULL | |
-| `kind` | `text` | NOT NULL | DT-ABU-2 の種類 |
+| `kind` | `text` | NOT NULL | DT-ABU-002 の種類 |
 | `contact_ciphertext` | `bytea` | NULL | 申し出た人の連絡先。列の暗号 |
 | `body` | `text` | NULL | 信頼しない。リンクにしない |
 | `ours` | `text` | NULL | `yes`・`likely`・`no`・`unknown`。根拠は署名、IP、User-Agent の順 |

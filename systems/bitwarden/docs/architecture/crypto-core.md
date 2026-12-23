@@ -293,7 +293,7 @@ sequenceDiagram
 | `E_HPKE` | 公開鍵の包みが開かない | 使わない。前の世代で読み続ける | ○ |
 | `E_EPOCH_OLD` | 見た最大より古い `ak_epoch`・世代 | 拒む。警告を出す | ○ |
 
-- **ほかの表との関係**：この表は、封・署名・包みの 1 つを開いた結果である。取り込むかの判断は、[sync-and-offline.md](sync-and-offline.md) の DT-SYNC-2 と、[organizations-and-sharing.md](organizations-and-sharing.md) の DT-SHARE-1 が行い、別の理由のコードを付ける。端末は両方を記録する。`E_MAC`・`E_SIG` は `manifest_auth`（名簿なら `roster_signer`、包みなら `wrap_signer`）に、`E_AEAD`・`E_PAD`・`E_KEY_MARK` は `item_decrypt` に、`E_EPOCH_OLD` は `wrap_epoch` に当たる。サーバーが返す `base_rev_stale`・`ak_epoch_stale` は、検証の失敗に数えない。
+- **ほかの表との関係**：この表は、封・署名・包みの 1 つを開いた結果である。取り込むかの判断は、[sync-and-offline.md](sync-and-offline.md) の DT-SYNC-002 と、[organizations-and-sharing.md](organizations-and-sharing.md) の DT-SHARE-001 が行い、別の理由のコードを付ける。端末は両方を記録する。`E_MAC`・`E_SIG` は `manifest_auth`（名簿なら `roster_signer`、包みなら `wrap_signer`）に、`E_AEAD`・`E_PAD`・`E_KEY_MARK` は `item_decrypt` に、`E_EPOCH_OLD` は `wrap_epoch` に当たる。サーバーが返す `base_rev_stale`・`ak_epoch_stale` は、検証の失敗に数えない。
 - 利用者には、コードではなく「この項目は、改ざんか破損の疑いがあるため開けません」と、前の値の有無を見せる。
 - 失敗した後に、別の鍵・別の形・付帯情報なしで試し直す分岐を作らない（AGENTS.md）。
 
@@ -353,7 +353,7 @@ sequenceDiagram
 | CR-34 | 名簿の起点の固定と、両方向の照合（[ADR-0029](../decisions/0029-signed-roster-chain.md)、[ADR-0031](../decisions/0031-invitation-and-fingerprint-entry.md)） | 起点の置き換え、別の組織への取り違え、片方だけの照合の扱い | 共有の全項目 | E8 |
 | CR-35 | 役割の変更の署名（ADR-0029） | 前の名簿の役割で判断する形に、権限を上げる道がないか | 同上 | E8 |
 | CR-36 | 締めと、下書きの切り替え（[ADR-0032](../decisions/0032-member-removal-and-staged-rekey.md)） | 抜けた人の署名を締めの後に通せないか。2 つの世代が混ざらないか。切り替えまでの窓の説明が正しいか | 抜けた人への漏れ | E8 |
-| CR-37 | 組織の回復の包み直しと、抜けた人の仕事用の引き継ぎ（[recovery.md](recovery.md) の 4.4 節の DT-REC-4、4.6 節） | 回復の鍵で開き、新しい世代で渡す順に、すり替えの余地がないか。`manage` の人が残らない時だけ、回復の管理者の署名を受け入れる例外の案を認めてよいか。忘れた本人に、回復の管理者が古い鍵を渡すだけの形（行 2）で、本人の端末が偽の鍵や古い名簿を受け入れないか。**確かめるまで実行を出さない**（DOC-075、DOC-093） | 仕事用の項目と、`manage` の人がいない共有の項目 | E9 |
+| CR-37 | 組織の回復の包み直しと、抜けた人の仕事用の引き継ぎ（[recovery.md](recovery.md) の 4.4 節の DT-REC-004、4.6 節） | 回復の鍵で開き、新しい世代で渡す順に、すり替えの余地がないか。`manage` の人が残らない時だけ、回復の管理者の署名を受け入れる例外の案を認めてよいか。忘れた本人に、回復の管理者が古い鍵を渡すだけの形（行 2）で、本人の端末が偽の鍵や古い名簿を受け入れないか。**確かめるまで実行を出さない**（DOC-075、DOC-093） | 仕事用の項目と、`manage` の人がいない共有の項目 | E9 |
 | CR-38 | 書き出しのファイルの分けた部分の結び方（[ADR-0060](../decisions/0060-portable-encrypted-export.md)） | 部分の抜き取り・並べ替え・別のファイルとの混ぜを見つけられるか。ファイルのパスワードの強さ | 書き出した全項目 | E10 |
 | CR-39 | OS の鍵の保管での包みと、入力用の索引（[ADR-0051](../decisions/0051-mobile-local-store-and-fill-index.md)、[ADR-0052](../decisions/0052-autofill-extension-unlock-by-os-key.md)） | `device_unlock_key` の条件と、索引の鍵の分け方 | 端末の中の全項目 | E6 |
 | CR-40 | `storage.session` に AK を置く例外（[ADR-0046](../decisions/0046-extension-key-holding-context.md)） | 置いてよいか。`vault-core` に鍵のバイト列を返す口を足すことになる影響。**承認されるまで使わず、鍵を持つ所が止まったら施錠する**（DOC-076） | 解錠中の全項目 | E5 |
@@ -364,17 +364,17 @@ E4・E5・E6・E9（CR-37）・E10 では、この表で対象にした行のレ
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| PROP-KEY-1 | 性質 | 任意の操作の列で、サーバーへ送ったバイト列に、AK・KEK・`item_key`・平文の目印が現れない |
-| PROP-KEY-2 | 性質 | 異なる（ラベル、文脈）の `info` が、必ず異なる |
-| PROP-KEY-3 | 性質 | `account_rekey` の後の書き込みは、古い AK から導ける鍵の集まりでは開かない |
-| PROP-FMT-1 | 性質 | 封の任意の 1 ビットの変更で、必ず失敗する |
-| PROP-FMT-2 | 性質 | 表 CTX の任意の 1 つの値の変更で、必ず失敗する |
-| PROP-FMT-3 | 性質 | 任意の 2 つの異なる鍵で、同じ塩でも印が一致しない（試す数の中で） |
-| PROP-FMT-4 | 性質 | 公開鍵の包みの、渡す人・受け取る人・世代・組織の任意の変更で、必ず失敗する |
-| PROP-FMT-5 | 性質 | 符号化して解析すると元に戻る。決定的でない符号化は全部拒む |
-| DT-CTX-1 | 決定表 | 表 CTX の全部の行で、組み立てたバイト列が固定のベクトルと一致する |
-| DT-ERR-1 | 決定表 | 表 ERR の全部の行で、決まったコードと振る舞いになる |
-| DT-SUITE-1 | 決定表 | 4.6 節の状態 × 読む・書く |
+| PROP-KEY-001 | 性質 | 任意の操作の列で、サーバーへ送ったバイト列に、AK・KEK・`item_key`・平文の目印が現れない |
+| PROP-KEY-002 | 性質 | 異なる（ラベル、文脈）の `info` が、必ず異なる |
+| PROP-KEY-003 | 性質 | `account_rekey` の後の書き込みは、古い AK から導ける鍵の集まりでは開かない |
+| PROP-FMT-001 | 性質 | 封の任意の 1 ビットの変更で、必ず失敗する |
+| PROP-FMT-002 | 性質 | 表 CTX の任意の 1 つの値の変更で、必ず失敗する |
+| PROP-FMT-003 | 性質 | 任意の 2 つの異なる鍵で、同じ塩でも印が一致しない（試す数の中で） |
+| PROP-FMT-004 | 性質 | 公開鍵の包みの、渡す人・受け取る人・世代・組織の任意の変更で、必ず失敗する |
+| PROP-FMT-005 | 性質 | 符号化して解析すると元に戻る。決定的でない符号化は全部拒む |
+| DT-CTX-001 | 決定表 | 表 CTX の全部の行で、組み立てたバイト列が固定のベクトルと一致する |
+| DT-ERR-001 | 決定表 | 表 ERR の全部の行で、決まったコードと振る舞いになる |
+| DT-SUITE-001 | 決定表 | 4.6 節の状態 × 読む・書く |
 
 - **固定のベクトル**：ラベルごと、purpose ごと、理由のコードごとに 1 つ以上。正しい例と壊れた例を同じファイルに置く。4 つの端末の成果物で流す。
 - **`vault-ref`**：別の言語と別の暗号のライブラリで、この文書だけを読んで書く。`vault-crypto` のコードを見ない。見ると、同じ誤りを写す。
@@ -408,7 +408,7 @@ E4・E5・E6・E9（CR-37）・E10 では、この表で対象にした行のレ
 
 **quality.md**
 
-- 2.2 節の PROP-KEY・PROP-FMT を、この文書の番号つきの ID に分ける。`DT-CTX-1`・`DT-ERR-1`・`DT-SUITE-1` を足す。
+- 2.2 節の PROP-KEY・PROP-FMT を、この文書の番号つきの ID に分ける。`DT-CTX-001`・`DT-ERR-001`・`DT-SUITE-001` を足す。
 - 2.1 節の関門の「対象」に、表 CR（CR-01〜CR-10、CR-11〜、CR-21〜）を入れる。
 
 **runbooks**

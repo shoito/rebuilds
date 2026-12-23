@@ -145,7 +145,7 @@ intent の守るべき振る舞いのうち、次の 3 つをこの領域が持�
 
 ### 4.6 板の状態
 
-状態と受ける入力は ADR-0003 の表のとおり。遷移は下の決定表（DT-ME-1）を正とし、図はその要約である。
+状態と受ける入力は ADR-0003 の表のとおり。遷移は下の決定表（DT-ME-001）を正とし、図はその要約である。
 
 ```mermaid
 stateDiagram-v2
@@ -306,28 +306,28 @@ sequenceDiagram
 
 | ID | 性質 |
 | --- | --- |
-| PROP-ME-1 | 任意の入力の列で、`engine-core` と `engine-ref` の約定・取り消し・拒否・板の状態が一致する |
-| PROP-ME-2 | 任意の列の任意の点のスナップショットから再生した要約が、通しで流した要約と一致する |
-| PROP-ME-3 | 同じ `stp_group_id` の注文どうしの約定 0 |
-| PROP-ME-4 | 約定の価格はメイカーの注文の価格。同じ価格の段の約定は `seq` の順 |
-| PROP-ME-5 | `post_only` の注文はテイカーにならない。帯の外の約定 0 |
-| PROP-ME-6 | 約定の代金は `floor(価格 × 数量 ÷ 単位)`。注文の約定の数量の合計は注文の数量以下 |
-| PROP-ME-7 | 任意の sequencer の切り替え・二重の起動・MSK の再送で、処理する `seq` は 1 から抜けなく 1 回ずつ。古い `epoch` の入力の処理 0 |
-| PROP-ME-8 | `book_seq` と `trade_seq` は抜けなく 1 ずつ増える。`BookDelta` を順に足した板が、エンジンの板の段の合計と一致する |
-| PROP-ME-9 | 先に届いた取り消しの後の同じ `order_id` の注文は、板に入らず約定しない |
-| PROP-ME-10 | 写しの切り替えを任意の点で起こしても、出力のトピックの `InputDigest` の列は、切り替えなしの列と同じ |
+| PROP-ME-001 | 任意の入力の列で、`engine-core` と `engine-ref` の約定・取り消し・拒否・板の状態が一致する |
+| PROP-ME-002 | 任意の列の任意の点のスナップショットから再生した要約が、通しで流した要約と一致する |
+| PROP-ME-003 | 同じ `stp_group_id` の注文どうしの約定 0 |
+| PROP-ME-004 | 約定の価格はメイカーの注文の価格。同じ価格の段の約定は `seq` の順 |
+| PROP-ME-005 | `post_only` の注文はテイカーにならない。帯の外の約定 0 |
+| PROP-ME-006 | 約定の代金は `floor(価格 × 数量 ÷ 単位)`。注文の約定の数量の合計は注文の数量以下 |
+| PROP-ME-007 | 任意の sequencer の切り替え・二重の起動・MSK の再送で、処理する `seq` は 1 から抜けなく 1 回ずつ。古い `epoch` の入力の処理 0 |
+| PROP-ME-008 | `book_seq` と `trade_seq` は抜けなく 1 ずつ増える。`BookDelta` を順に足した板が、エンジンの板の段の合計と一致する |
+| PROP-ME-009 | 先に届いた取り消しの後の同じ `order_id` の注文は、板に入らず約定しない |
+| PROP-ME-010 | 写しの切り替えを任意の点で起こしても、出力のトピックの `InputDigest` の列は、切り替えなしの列と同じ |
 
 決定表（DT-ME）：
 
 | ID | 表 |
 | --- | --- |
-| DT-ME-1 | 板の状態の遷移（4.6 節） |
-| DT-ME-2 | エンジンの中の検査の順と理由のコード（4.4 節） |
-| DT-ME-3 | 自己約定の 4 つの指定と、成行・指値・数量の大小の組み合わせ |
-| DT-ME-4 | 銘柄の設定の変更を受けるか拒むか（4.7 節の「変えてよい状態」） |
+| DT-ME-001 | 板の状態の遷移（4.6 節） |
+| DT-ME-002 | エンジンの中の検査の順と理由のコード（4.4 節） |
+| DT-ME-003 | 自己約定の 4 つの指定と、成行・指値・数量の大小の組み合わせ |
+| DT-ME-004 | 銘柄の設定の変更を受けるか拒むか（4.7 節の「変えてよい状態」） |
 
 - 試験のベクトル：4.10 節の例、同じ価格の段の時間の優先、成行の帯の端、桁の誤りの注文（参照の価格の 10 倍）、金額の指定の成行の端数。期待する値は QA が持つ。
-- 変異の試験：`engine-core` に反復の順序に依る書き方を入れたビルドで、写しの比べと PROP-ME-2 が食い違いを見つける。
+- 変異の試験：`engine-core` に反復の順序に依る書き方を入れたビルドで、写しの比べと PROP-ME-002 が食い違いを見つける。
 - 障害の注入：書き手の停止、写しの停止、MSK のブローカーの停止、スナップショットの壊れ（夜間）。
 
 ## 9. Story の候補
@@ -335,11 +335,11 @@ sequenceDiagram
 | Story | 内容 | ADR |
 | --- | --- | --- |
 | `engine-proto-encoding` | 入力と出力の型、固定の符号化、記録の形のバージョン | 0012 |
-| `engine-core-and-ref` | 板、突き合わせ、自己約定、帯、状態、`engine-ref`、PROP-ME-1〜6 | 0003 |
+| `engine-core-and-ref` | 板、突き合わせ、自己約定、帯、状態、`engine-ref`、PROP-ME-001〜006 | 0003 |
 | `sequencer-ticks` | sequencer の 1 秒ごとの `Tick` と、時間で進む遷移 | 0012 |
-| `instrument-config` | 銘柄の設定のバージョンと `SetConfig`、DT-ME-4 | 0013 |
+| `instrument-config` | 銘柄の設定のバージョンと `SetConfig`、DT-ME-004 | 0013 |
 | `snapshots-and-replay` | 要約の連鎖、`SnapshotMarker`、S3 への書き込み、`engine-replay`、日次の再生 | 0014 |
-| `shadow-engine-and-failover` | 写しの比べ、`engine_leases`、出力の fencing、PROP-ME-10 | 0015 |
+| `shadow-engine-and-failover` | 写しの比べ、`engine_leases`、出力の fencing、PROP-ME-010 | 0015 |
 
 roadmap の E9 の `engine-core-and-ref`・`snapshots-and-replay`・`shadow-engine-and-failover` に対応し、`engine-proto-encoding`・`sequencer-ticks`・`instrument-config` を足す。
 
@@ -357,8 +357,8 @@ roadmap の E9 の `engine-core-and-ref`・`snapshots-and-replay`・`shadow-engi
 ### quality.md
 
 - 2.2.2 節の PROP-ME・DT-ME の ID を、8 節の表のとおりに付ける。
-- 2.2.1 節 C に、写しの切り替えを任意の点で起こす場面（PROP-ME-10）と、スナップショットの壊れの場面を足す。
-- 2.2.1 節 D に、金額の指定の成行の端数と、先に届いた取り消し（PROP-ME-9）を足す。
+- 2.2.1 節 C に、写しの切り替えを任意の点で起こす場面（PROP-ME-010）と、スナップショットの壊れの場面を足す。
+- 2.2.1 節 D に、金額の指定の成行の端数と、先に届いた取り消し（PROP-ME-009）を足す。
 - `clippy` の `disallowed-types`（`HashMap`・`HashSet`・`f32`・`f64`）を `engine-core` の CI の関門にする。
 
 ### runbooks

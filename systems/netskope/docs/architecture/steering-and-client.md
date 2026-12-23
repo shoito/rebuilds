@@ -20,7 +20,7 @@
 | --- | --- |
 | `gslb` の健康の判定と候補の順、PoP の中の分散と drain | [pop-and-network.md](pop-and-network.md) |
 | 端末の登録、端末の証明書の発行と失効、明示のプロキシの認証の型 | identity-and-provisioning |
-| どの PoP にも届かないときの結果（決定表の行） | [availability-and-failure-modes.md](availability-and-failure-modes.md) の DT-FAIL-1 |
+| どの PoP にも届かないときの結果（決定表の行） | [availability-and-failure-modes.md](availability-and-failure-modes.md) の DT-FAIL-001 |
 | 流れを受けた後の TLS の復号、復号しない規則 | tls-interception |
 | クライアントの更新の包みの CI と配布の宛先の構成 | delivery |
 | 暗号の機能を持つクライアントの海外への配布の該非（法務の L6） | regulatory-compliance-japan |
@@ -31,20 +31,20 @@
 | --- | --- |
 | NFR-001 | クライアントは足す遅れの予算を使わない（捕まえと流れの組み立ては端末の中で 1ms 未満を目標にする。**未検証**、`client-sim` の計測） |
 | NFR-005 | PoP の停止から別の PoP の流れを開くまで p95 10 秒・p99 30 秒（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md) の時間の予算） |
-| NFR-006 | どの PoP にも届かないときの振る舞いが DT-FAIL-1 と違う件数 0 |
+| NFR-006 | どの PoP にも届かないときの振る舞いが DT-FAIL-001 と違う件数 0 |
 | NFR-012 | 端末の証明書が失効したら、トンネルを張れない（identity-and-provisioning と一緒に） |
 
 この領域の要件（ID は `REQ-STEER-*`）：
 
 | ID | 要件 |
 | --- | --- |
-| REQ-STEER-1 | TCP の 80・443 の接続のうち、例外の一覧に当たらないものは、すべて PoP への流れで運ぶ。捕まえ損ねて直接に出る接続 0 |
-| REQ-STEER-2 | PoP を通さずに通した接続（どの PoP にも届かない、キャプティブポータルの窓）は、`inspection_skipped` と理由のコードを手元に記録し、PoP に届いたら送る（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
-| REQ-STEER-3 | 例外の一覧、障害の時の型と上書き（クライアントの行）は、署名を確かめたバンドルからだけ読み込む（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
-| REQ-STEER-4 | 流れの最初に、元の送り先（IP、ポート、名前）、場所（`office`・`remote`）、署名した端末の状態を PoP に渡す |
-| REQ-STEER-5 | 署名の合わない更新の包み、前より古い番号の包みを入れない |
+| REQ-STEER-001 | TCP の 80・443 の接続のうち、例外の一覧に当たらないものは、すべて PoP への流れで運ぶ。捕まえ損ねて直接に出る接続 0 |
+| REQ-STEER-002 | PoP を通さずに通した接続（どの PoP にも届かない、キャプティブポータルの窓）は、`inspection_skipped` と理由のコードを手元に記録し、PoP に届いたら送る（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
+| REQ-STEER-003 | 例外の一覧、障害の時の型と上書き（クライアントの行）は、署名を確かめたバンドルからだけ読み込む（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
+| REQ-STEER-004 | 流れの最初に、元の送り先（IP、ポート、名前）、場所（`office`・`remote`）、署名した端末の状態を PoP に渡す |
+| REQ-STEER-005 | 署名の合わない更新の包み、前より古い番号の包みを入れない |
 
-intent の守るべき振る舞いのうち、「検査を飛ばして通した通信は、必ず理由のコードつきで記録する」のクライアントの側を、この領域が持つ（REQ-STEER-2）。
+intent の守るべき振る舞いのうち、「検査を飛ばして通した通信は、必ず理由のコードつきで記録する」のクライアントの側を、この領域が持つ（REQ-STEER-002）。
 
 ## 3. 本家の形（確かめたこと）
 
@@ -94,12 +94,12 @@ flowchart LR
 | 部品 | 責務 |
 | --- | --- |
 | OS の部分 | TCP の 80・443 の接続を捕まえて `client-core` に渡す。UDP/443 の送信を止める。DNS の応答を観る。ネットワークの変化を知らせる |
-| `client-core` | 例外の照合（DT-STEER-1）、`IP → 名前` の対応、流れの組み立て、ステートマシン（DT-STEER-4）、場所の判定とポータル（DT-STEER-2）、端末の状態の報告（DT-STEER-3）、手元の記録 |
+| `client-core` | 例外の照合（DT-STEER-001）、`IP → 名前` の対応、流れの組み立て、ステートマシン（DT-STEER-004）、場所の判定とポータル（DT-STEER-002）、端末の状態の報告（DT-STEER-003）、手元の記録 |
 | 手元の状態 | 最後に受け取ったバンドルのクライアントの部分（例外の一覧、障害の時の型と上書き、場所の目印）、`gslb` の前回の候補、`inspection_skipped` の記録（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
 
-バンドルのクライアントの部分は、流れの上で PoP の `tunnel-gw` から受け取り、署名を確かめてから入れ替える（REQ-STEER-3）。PoP に届かない間は、最後のバンドルを使い続ける。
+バンドルのクライアントの部分は、流れの上で PoP の `tunnel-gw` から受け取り、署名を確かめてから入れ替える（REQ-STEER-003）。PoP に届かない間は、最後のバンドルを使い続ける。
 
-### 4.2 捕まえと例外の照合（DT-STEER-1）
+### 4.2 捕まえと例外の照合（DT-STEER-001）
 
 捕まえた接続ごとに、上から順に照らし、最初に当たった行の扱いにする。表が正本である。
 
@@ -110,15 +110,15 @@ flowchart LR
 | 3 | RFC 1918 の宛先（ADR-0003） | 直接 | 件数 |
 | 4 | テナントが指定した宛先（会議の音声と映像など） | 直接 | 件数 |
 | 5 | クライアントの更新の配布の宛先（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)） | 直接 | 件数 |
-| 6 | キャプティブポータルの窓の間（DT-STEER-2）の、ポータルのネットワークの宛先 | 直接 | `inspection_skipped`（`client_steering.captive_portal`） |
-| 7 | ステートマシンが `no_pop` のとき | DT-FAIL-1 の「どの PoP にも届かない」の行（型と上書き）に従う | 通したものは `inspection_skipped`（`client_steering.no_pop`） |
+| 6 | キャプティブポータルの窓の間（DT-STEER-002）の、ポータルのネットワークの宛先 | 直接 | `inspection_skipped`（`client_steering.captive_portal`） |
+| 7 | ステートマシンが `no_pop` のとき | DT-FAIL-001 の「どの PoP にも届かない」の行（型と上書き）に従う | 通したものは `inspection_skipped`（`client_steering.no_pop`） |
 | 8 | 上のどれでもない TCP の 80・443 | PoP への流れ | PoP で記録 |
 | 9 | 例外に当たらない UDP/443 | 送信を止める（ブラウザは TCP に戻る。[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） | なし |
 
 - 例外に当たった直接の通信（2〜5）は、検査の対象外として決めたものなので `inspection_skipped` にしない。件数だけを数える（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)）。
 - 名前の対応：DNS の応答を観て `IP → 名前` を持つ。同じ IP に複数の名前があるときは、直近の応答の名前を付ける。名前で照らす例外（4）は、名前がなければ当たらない（PoP へ運ぶ側に倒す）。
 
-### 4.3 クライアントのステートマシン（DT-STEER-4）
+### 4.3 クライアントのステートマシン（DT-STEER-004）
 
 クライアントの状態と遷移。表が正本で、図は要約である。
 
@@ -130,7 +130,7 @@ flowchart LR
 | `connecting` | HTTP/3 で張れた | `connected` | |
 | `connecting` | HTTP/3 が 3 秒で張れない | `connecting`（HTTP/2） | そのネットワークでは 1 時間 HTTP/2（ADR-0003） |
 | `connecting` | HTTP/2 も張れない | `connecting`（次の候補） | |
-| `connecting` | 全候補を 1 巡して張れない | `no_pop` | DT-FAIL-1 の行を当てる |
+| `connecting` | 全候補を 1 巡して張れない | `no_pop` | DT-FAIL-001 の行を当てる |
 | `connected` | 4 秒の無応答、流れの切断 | `connecting`（次の候補） | 測り直さず、最後の遅れの順（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
 | `connected` | `GOAWAY`（drain） | `connecting`（次の候補） | 今の流れは終わるまで残す |
 | `connected` | 1 時間たった | `measuring` | 今の PoP は動かさず、次の新しい接続から選び直す |
@@ -180,7 +180,7 @@ gantt
 - 合計 約 8 秒で、p95 10 秒の中に入る。p99 30 秒は、スリープから戻った端末（ネットワークの変化として測り直す）と、回線の悪い端末を含めた値である。
 - 予備の接続を前もって張らない（同時の流れと相互 TLS の握手を 2 倍にしないため）。
 
-### 4.5 場所の判定とキャプティブポータル（DT-STEER-2）
+### 4.5 場所の判定とキャプティブポータル（DT-STEER-002）
 
 [ADR-0015](../decisions/0015-network-location-and-captive-portal.md) のとおり、場所は事務所の目印で、ポータルは検出の宛先で決める。表が正本である。
 
@@ -192,10 +192,10 @@ gantt
 | いいえ | 204 以外 | はい | `remote` | 開かない（`no_pop` へ） |
 | はい | 204 以外 | — | `office` | 開く（社内のネットワークの認証の画面。1 時間に 1 回まで） |
 
-- 場所は流れの最初に PoP へ渡し、DT-FAIL-2 の上書きとポリシーの条件に使う。
+- 場所は流れの最初に PoP へ渡し、DT-FAIL-002 の上書きとポリシーの条件に使う。
 - クライアントのない通信（PAC と明示のプロキシ）の場所は、PoP がテナントの登録した事務所の IP の範囲で決める（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。
 
-### 4.6 端末の状態（DT-STEER-3）
+### 4.6 端末の状態（DT-STEER-003）
 
 [ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md) のとおり、クライアントの署名つきの報告を流れの最初に使い、MDM の API で後から照らす。各項目（`managed`、`os_patch_level`、`disk_encrypted`、`mdm_enrolled`、`client_version`）の値は次の表で決める。表が正本である。
 
@@ -215,11 +215,11 @@ gantt
 
 クライアントのない場合（管理されていない端末、クライアントを入れられない場所）の入口。
 
-- PAC ファイルは、テナントごとに `pac-<tenant>.<brand>.<domain>` から配る。中身は、例外の一覧（DT-STEER-1 の 2〜4 に当たる宛先）を `DIRECT`、他を `HTTPS proxy-<tenant>.<brand>.<domain>:443` にする。ブラウザは TLS でプロキシにつなぎ、SNI の名前でテナントが決まる（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)、[tenant-isolation.md](tenant-isolation.md) の DT-TEN-1）。PAC はバンドルと同じ例外の一覧から作る（別に書かない）。
+- PAC ファイルは、テナントごとに `pac-<tenant>.<brand>.<domain>` から配る。中身は、例外の一覧（DT-STEER-001 の 2〜4 に当たる宛先）を `DIRECT`、他を `HTTPS proxy-<tenant>.<brand>.<domain>:443` にする。ブラウザは TLS でプロキシにつなぎ、SNI の名前でテナントが決まる（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)、[tenant-isolation.md](tenant-isolation.md) の DT-TEN-001）。PAC はバンドルと同じ例外の一覧から作る（別に書かない）。
 - PAC の `HTTPS` の型を使えないブラウザ（主なブラウザで使えるかは**未検証**。E11 の `explicit-proxy-auth` で確かめる）には `PROXY proxy.<brand>.<domain>:8080` を返す。この場合、テナントは事務所の送り元の IP でだけ決まり、事務所の外からはテナントが決まらず止まる。
 - 事務所の外では、利用者が決まらない通信を止める（仮の扱い。[identity-and-provisioning.md](identity-and-provisioning.md) の DT-ID-003、DOC-097）。復号しない送り先を個人の端末で使わせるなら、テナントが PAC の `DIRECT` に入れる。その通信は記録できない。
 - 明示のプロキシは TCP の CONNECT だけを受ける（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。認証は identity-and-provisioning の領域（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)）。
-- PAC では、どの PoP にも届かないときの振る舞いをブラウザが決める（PAC の `PROXY` の後ろに `DIRECT` を書くかどうか）。既定は、型が `security_first` のテナントでは `DIRECT` を書かず、他の型では書く。これは DT-FAIL-1 の「どの PoP にも届かない」の行と同じ結果になるように PAC を作るということで、別の規則ではない。PAC の `DIRECT` で出た通信は、本システムには見えず記録できない（7 節）。
+- PAC では、どの PoP にも届かないときの振る舞いをブラウザが決める（PAC の `PROXY` の後ろに `DIRECT` を書くかどうか）。既定は、型が `security_first` のテナントでは `DIRECT` を書かず、他の型では書く。これは DT-FAIL-001 の「どの PoP にも届かない」の行と同じ結果になるように PAC を作るということで、別の規則ではない。PAC の `DIRECT` で出た通信は、本システムには見えず記録できない（7 節）。
 
 ### 4.9 例：ホテルの Wi-Fi で、UDP の止められたネットワークから PoP へつなぐ
 
@@ -260,8 +260,8 @@ sequenceDiagram
 | PoP の drain | `GOAWAY` | 新しい流れから次の候補へ | 同上 |
 | `gslb` に届かない | 問い合わせの失敗 | 前回の候補、次に固定の名前（ADR-0003） | 次の問い合わせ |
 | UDP/443 が止められている | HTTP/3 が 3 秒で張れない | HTTP/2（そのネットワークで 1 時間） | 1 時間後に HTTP/3 を試す |
-| どの PoP にも届かない | 全候補の失敗 | DT-FAIL-1 の行（型と上書き）。通したものを記録 | 30 秒ごとに試す |
-| キャプティブポータル | 検出が 204 以外 | 窓の間だけ直接（DT-STEER-2） | ログインで 204 |
+| どの PoP にも届かない | 全候補の失敗 | DT-FAIL-001 の行（型と上書き）。通したものを記録 | 30 秒ごとに試す |
+| キャプティブポータル | 検出が 204 以外 | 窓の間だけ直接（DT-STEER-002） | ログインで 204 |
 | 端末の証明書が切れた（制御の面の長い停止） | 相互 TLS の失敗 | `no_pop` と同じ | 証明書の更新（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md) の古さの知らせ） |
 | クライアントの更新の不具合 | 段の自動で止める条件 | 次の段へ配らない。端末は前のバージョンに戻る | 修正の包みを新しい番号で出す |
 | OS の更新で捕まえが壊れる | 捕まえ損ねの見張り | 見張りで知らせる（クライアントは自分では気づけない場合がある） | 急ぎの修正を `early` と `stable` へ |
@@ -280,10 +280,10 @@ sequenceDiagram
 
 ## 7. セキュリティ
 
-- クライアントの改ざん：端末の管理者の権限があれば、クライアントを止められる。本システムは端末を守らない（intent の Non-goals）。止めたこと（流れが来ない）は、テナントの管理の画面で端末ごとの最後の接続の時刻として見せる。端末の状態の報告は、MDM の照合で `unknown` に落ちる（DT-STEER-3）。
+- クライアントの改ざん：端末の管理者の権限があれば、クライアントを止められる。本システムは端末を守らない（intent の Non-goals）。止めたこと（流れが来ない）は、テナントの管理の画面で端末ごとの最後の接続の時刻として見せる。端末の状態の報告は、MDM の照合で `unknown` に落ちる（DT-STEER-003）。
 - 例外の一覧の悪用：例外はバンドルからだけ読み込み、署名を確かめる。例外を足す変更は spec の承認と決定表の行を要する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 - ポータルの窓の悪用：窓は同じネットワークで 1 時間に 1 回まで。窓の間の直接の通信は記録する。
-- 更新の包み：本システムの署名と番号の確かめ（REQ-STEER-5）。
+- 更新の包み：本システムの署名と番号の確かめ（REQ-STEER-005）。
 - 名前の対応：DNS の応答を観るだけで、DNS の問い合わせを PoP に送らない。
 - PAC の `DIRECT`：PAC で出た直接の通信は本システムに見えない。PAC を使うテナントには、管理の画面でそう表示する。
 
@@ -291,14 +291,14 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-STEER-1 | 決定表 | 捕まえた接続 × 送り先の種類 × 状態で、扱いと記録が 4.2 節の表のとおり |
-| DT-STEER-2 | 決定表 | 目印 × ポータルの検出 × 窓の履歴で、場所と窓が 4.5 節の表のとおり |
-| DT-STEER-3 | 決定表 | 報告の署名・古さ・MDM の照合で、項目の値が 4.6 節の表のとおり |
-| DT-STEER-4 | 決定表 | ステートマシンの遷移が 4.3 節の表のとおり（`client-sim`） |
-| PROP-STEER-1 | 性質 | 任意の障害の列で、切り替えの時間が予算（8 秒）を超えない。4 秒未満の無応答では移らない（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
-| PROP-STEER-2 | 性質 | 署名の合わない端末の状態の報告は、すべての項目が `unknown`（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)） |
-| PROP-STEER-3 | 性質 | 署名の合わない包み・古い番号の包みを入れない（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)） |
-| PROP-STEER-4 | 性質 | 任意の接続の列で、例外に当たらない TCP の 80・443 の接続は、PoP への流れか、`inspection_skipped` の記録のどちらかになる（REQ-STEER-1・2） |
+| DT-STEER-001 | 決定表 | 捕まえた接続 × 送り先の種類 × 状態で、扱いと記録が 4.2 節の表のとおり |
+| DT-STEER-002 | 決定表 | 目印 × ポータルの検出 × 窓の履歴で、場所と窓が 4.5 節の表のとおり |
+| DT-STEER-003 | 決定表 | 報告の署名・古さ・MDM の照合で、項目の値が 4.6 節の表のとおり |
+| DT-STEER-004 | 決定表 | ステートマシンの遷移が 4.3 節の表のとおり（`client-sim`） |
+| PROP-STEER-001 | 性質 | 任意の障害の列で、切り替えの時間が予算（8 秒）を超えない。4 秒未満の無応答では移らない（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
+| PROP-STEER-002 | 性質 | 署名の合わない端末の状態の報告は、すべての項目が `unknown`（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)） |
+| PROP-STEER-003 | 性質 | 署名の合わない包み・古い番号の包みを入れない（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)） |
+| PROP-STEER-004 | 性質 | 任意の接続の列で、例外に当たらない TCP の 80・443 の接続は、PoP への流れか、`inspection_skipped` の記録のどちらかになる（REQ-STEER-001・002） |
 
 - 障害の注入（[quality.md](../quality.md) の 2.2.1 節 I）：PoP の停止、`gslb` の停止、UDP の遮断、キャプティブポータル、両方の PoP の停止（型ごと）を `client-sim` と実機で。
 - 実機の互換：対象の OS のバージョンごとに、捕まえ損ね 0（見張りの端末）。
@@ -307,13 +307,13 @@ sequenceDiagram
 
 | Epic | Story | 内容 |
 | --- | --- | --- |
-| E3 | `client-core-crate` | 流れ、ステートマシン（DT-STEER-4）、生死の見張り（ADR-0016） |
+| E3 | `client-core-crate` | 流れ、ステートマシン（DT-STEER-004）、生死の見張り（ADR-0016） |
 | E3 | `client-windows` | WFP の振り向け、カーネルの部品の署名（ADR-0014） |
 | E3 | `client-macos` | `NETransparentProxyProvider`、MDM の構成の雛形（ADR-0014） |
 | E3 | `pop-selection-and-failover` | 候補、遅れ、切り替えの時間（ADR-0016） |
-| E3 | `client-exceptions` | DT-STEER-1、名前の対応、UDP/443 の遮断 |
-| E3 | `network-location-and-captive-portal` | DT-STEER-2（ADR-0015。**新しい候補**。`client-exceptions` から分けた） |
-| E3 | `device-posture` | DT-STEER-3、MDM のアダプター（ADR-0017） |
+| E3 | `client-exceptions` | DT-STEER-001、名前の対応、UDP/443 の遮断 |
+| E3 | `network-location-and-captive-portal` | DT-STEER-002（ADR-0015。**新しい候補**。`client-exceptions` から分けた） |
+| E3 | `device-posture` | DT-STEER-003、MDM のアダプター（ADR-0017） |
 | E3 | `client-skip-records` | クライアントの手元の `inspection_skipped` の記録と送り（ADR-0065。**新しい候補**） |
 | E3 | `client-update-channel` | 系列、段階、署名、自動で止める条件（ADR-0018。**新しい候補**） |
 | E3 | `pac-and-explicit-proxy` | PAC の生成（4.8 節） |
@@ -337,7 +337,7 @@ sequenceDiagram
 
 **quality.md**
 
-- 2.2.2 節の通り道（E3）の ID に、DT-STEER-1〜4、PROP-STEER-1〜4 を足す。
+- 2.2.2 節の通り道（E3）の ID に、DT-STEER-001〜004、PROP-STEER-001〜004 を足す。
 - 2.2.1 節 I に、キャプティブポータルの窓の 1 時間に 1 回の制限と、スリープからの復帰の場面を足す。
 - 2.2.1 節 G（漏れの経路の表）に、クライアントの手元の `inspection_skipped` の記録の行を足す。
 

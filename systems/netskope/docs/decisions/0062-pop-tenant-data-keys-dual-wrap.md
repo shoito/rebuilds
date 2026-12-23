@@ -56,5 +56,5 @@ date: 2026-12-21
 ## Confirmation
 
 - 障害の注入：制御の面への専用線を切った状態で、PoP の機械を再起動し、DLP の完全一致の規則と前もって作った葉が働く。
-- 性質のテスト：テナント A のデータの鍵で、テナント B の索引を開けられない（PROP-TEN-3。[tenant-isolation.md](../architecture/tenant-isolation.md)）。
+- 性質のテスト：テナント A のデータの鍵で、テナント B の索引を開けられない（PROP-TEN-003。[tenant-isolation.md](../architecture/tenant-isolation.md)）。
 - 検査：PoP のディスクの上に、データの鍵の平文がないことを、機械の作り直しの手順の確かめで見る。

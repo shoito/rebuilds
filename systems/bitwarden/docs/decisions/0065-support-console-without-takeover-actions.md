@@ -22,7 +22,7 @@ date: 2026-12-23
 1 を採用する。
 
 - **持たない操作**：メールアドレスの変更、2 段階のログインの解除、端末の承認、回復の開始・承認・待ちの短縮、名簿・役割・方針の変更、利用者へのなりすまし、暗号文の取り出し。画面だけでなく、API にも作らない。
-- **できる操作**は DT-OPS-1（[admin-and-audit.md](../architecture/admin-and-audit.md)）に限る。
+- **できる操作**は DT-OPS-001（[admin-and-audit.md](../architecture/admin-and-audit.md)）に限る。
 - 見るには、案件の番号が要る。探すのは、メールアドレスの完全な一致か、組織の ID だけ。一覧と書き出しはない。1 人が 1 日に開けるのは 80 件（[Coinbase の ADR-0065](../../../coinbase/docs/decisions/0065-operator-access-and-cs-view-scope.md) と同じ値。仮）。
 - **見たことを相手に見せる**：組織の画面を開いたら、その組織の監査に `server` の行（`support_viewed`）を入れる。個人なら、設定の画面に日時と案件の番号を出す。
 - 困りごとの調べには、利用者が自分で送る端末の診断（[ADR-0083](0083-client-telemetry-counts-to-watch.md)）を使う。

@@ -47,5 +47,5 @@ vsock は、VM とホストの間の 2 本の道の 1 本である。破られ�
 ## Confirmation
 
 - 枠の解析を `cargo-fuzz` で常時試す。`host-agent` の全部の crate で `unsafe` を禁じる。
-- 性質（PROP-ISO-2）：任意のバイトの列を VM から送っても、`host-agent` は落ちず、ほかのセッションの状態が変わらない。
+- 性質（PROP-ISO-002）：任意のバイトの列を VM から送っても、`host-agent` は落ちず、ほかのセッションの状態が変わらない。
 - VM の root から、口 1〜3 の外と、ホストへの接続を試し、全部が拒まれる。

@@ -62,13 +62,13 @@ date: 2026-12-21
 | `suspended` | 漏れの疑いなどで使えなくした | しない（[ADR-0004](0004-fail-open-and-fail-closed.md) の「葉を作れない」の行） |
 | `retired` | 新しい世代に移り、古い世代を止めた。調べの後に廃棄する | — |
 
-- 遷移の正本は [tls-interception.md](../architecture/tls-interception.md) の DT-TLS-4。`suspended` への遷移は、セキュリティの 1 人の操作で即時に行える（止める操作）。`suspended` から戻す操作は 2 人の承認を要する（AGENTS.md の `ops.*` と同じ考え方）。
+- 遷移の正本は [tls-interception.md](../architecture/tls-interception.md) の DT-TLS-004。`suspended` への遷移は、セキュリティの 1 人の操作で即時に行える（止める操作）。`suspended` から戻す操作は 2 人の承認を要する（AGENTS.md の `ops.*` と同じ考え方）。
 - 世代の交換は、本システムの根の方式で 2 年、発行の CA の証明書の期限の 90 日前に始める。CSR の方式の期限はテナントの PKI に従い、期限の 90 日前に管理の画面で知らせる。
 
 ### 他の案を選ばなかった理由
 
 - **1（1 台）**：費用は半分だが、HSM の 1 台の故障で、その PoP の新しい葉を作れなくなる。前もって作った葉とキャッシュで持つ間に、もう一方の PoP へ移すことになり、PoP の切り替えが HSM の故障で起きる。
-- **a（テナントごとの区画）**：HSM の仕組みで分けられる。しかし、区画の数の上限は機種による（**未検証**）。S3 の 2,000 テナントで足りない見込みがあり、区画ごとの設定と監査の手間がテナントの数だけ増える。分けの確かさは、ラベルの照合と性質のテスト（PROP-TLS-1）と毎日の記録の照らし合わせで補う。
+- **a（テナントごとの区画）**：HSM の仕組みで分けられる。しかし、区画の数の上限は機種による（**未検証**）。S3 の 2,000 テナントで足りない見込みがあり、区画ごとの設定と監査の手間がテナントの数だけ増える。分けの確かさは、ラベルの照合と性質のテスト（PROP-TLS-001）と毎日の記録の照らし合わせで補う。
 
 ## Consequences
 
@@ -82,7 +82,7 @@ date: 2026-12-21
 
 ## Confirmation
 
-- 性質のテスト（PROP-TLS-1。[tls-interception.md](../architecture/tls-interception.md)）：任意の接続の列で、署名に使った鍵のラベルの `tenant_id` が、接続の `TenantContext` と一致する。
-- 表駆動のテスト（DT-TLS-4）：CA の状態の遷移の全行。
+- 性質のテスト（PROP-TLS-001。[tls-interception.md](../architecture/tls-interception.md)）：任意の接続の列で、署名に使った鍵のラベルの `tenant_id` が、接続の `TenantContext` と一致する。
+- 表駆動のテスト（DT-TLS-004）：CA の状態の遷移の全行。
 - 鍵の監査：HSM の記録（作成、写し、署名の数、取り出しの試み）を毎日 `pop-keyservice` の記録と照らし、食い違い 0、取り出しの操作 0（NFR-008、[runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md)）。
 - 障害の注入：HSM の 1 台を止めて、その PoP の葉の作成が続く。

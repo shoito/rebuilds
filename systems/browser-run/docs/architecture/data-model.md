@@ -343,7 +343,7 @@ sequenceDiagram
 | 順 | 置き場所 | 書くもの | 書く者 |
 | --- | --- | --- | --- |
 | 1 | `approvals` | 承認が要るなら `pending`、人が決めて `approved` | `session-service`、`api` |
-| 2 | `cdp-gateway` のメモリー | 欄のオリジンと種類を確かめる（DT-SEC-1） | `cdp-gateway` |
+| 2 | `cdp-gateway` のメモリー | 欄のオリジンと種類を確かめる（DT-SEC-001） | `cdp-gateway` |
 | 3 | `vault-prod` の `secret_releases` | 値を出す前の監査。`approval_id` の一意の制約で 1 回だけにする | `secret-vault` |
 | 4 | `cdp-gateway` のメモリー | 値は差し込んだら消す。指紋だけ残す | `cdp-gateway` |
 | 5 | 操作の記録 | 「秘密 `名前` を入れた」。値も長さもない | `cdp-gateway` → `recording-writer` |
@@ -360,7 +360,7 @@ sequenceDiagram
 | 2 | `crawl_host_lanes` | 1 つの `UPDATE` でリースを取る。間隔、日の上限、止めている時刻を同時に確かめる | 同上 |
 | 3 | `crawl_urls` | `fetching` と `lease_epoch` | 同上 |
 | 4 | S3、`crawl_results` | 返ってきた中身（VM の申告） | 同上 |
-| 5 | `crawl_urls` | 見つかったリンクを、DT-CRL-3 を通して入れる | 同上 |
+| 5 | `crawl_urls` | 見つかったリンクを、DT-CRL-003 を通して入れる | 同上 |
 | 6 | `crawl_host_lanes` | リースを返し、次に行ってよい時刻を書く | 同上 |
 
 - 書くたびに `lease_epoch` を比べる。期限の切れたリースの結果は捨てる。
@@ -371,20 +371,20 @@ sequenceDiagram
 | # | 不変条件 | 守る場所 | 確かめ方 |
 | --- | --- | --- | --- |
 | I1 | VM・`guest-agent`・中継は、Aurora、S3、SQS、保管庫に書けない | ネットワークの規則、役割に権限がないこと | 攻めの試験（`breakout-suite`）、役割の検査 |
-| I2 | `sessions.status` を変えるのは `transition()` だけ | DB の役割の列の権限、lint | DT-SES-1 の全部の組 |
+| I2 | `sessions.status` を変えるのは `transition()` だけ | DB の役割の列の権限、lint | DT-SES-001 の全部の組 |
 | I3 | `close_reason` と `closing_at` は 1 回だけ書く | トリガー | 性質：順を混ぜた出来事 |
 | I4 | 1 つの VM は 1 つのセッションにだけ割り当てる | `host-agent` の `vm_table`、`Assign` の冪等の鍵 | 5 分ごとの照らし合わせ |
 | I5 | `tenant_slots.used` は、閉じていない `sessions` の数と同じ | 同じトランザクション | 5 分ごとの照らし合わせ |
 | I6 | 方針は、後の番号ほど狭い | `session-service`、`egress-proxy`（見た最大の番号） | 性質：任意の差分 |
-| I7 | 10 分を超える例外の許しはない。拒否と全体の禁止は越えない | `egress_grants` の `CHECK`、`egress-proxy` | 性質、DT-EGR-1 |
+| I7 | 10 分を超える例外の許しはない。拒否と全体の禁止は越えない | `egress_grants` の `CHECK`、`egress-proxy` | 性質、DT-EGR-001 |
 | I8 | 1 つの承認で、秘密・ファイルを 2 回渡さない | `secret_releases.approval_id` と `file_deliveries.approval_id` の一意 | 競わせる試験 |
 | I9 | 承認を決めたのは、サインインした人である | `approvals` の `CHECK`、`console_session_id` | API キーと MCP での拒否の試験 |
 | I10 | 秘密の値は、`vault-prod` と差し込みの間のほかに現れない | 型、伏せの 2 段、列がないこと | 目印の値を流し、全部の置き場を探す |
-| I11 | 渡した秘密の数は、監査の行の数以下 | 先に書く順（[ADR-0082](../decisions/0082-audit-before-granting.md)） | PROP-TEN-3 |
+| I11 | 渡した秘密の数は、監査の行の数以下 | 先に書く順（[ADR-0082](../decisions/0082-audit-before-granting.md)） | PROP-TEN-003 |
 | I12 | `usage_records` は、元の行がセッションに 1 つ。直しは打ち消しで行う | 部分の一意の索引、追記だけ | 性質：重複と欠けの心拍 |
 | I13 | 請求する時間は、台帳の時間 ＋ 500 ms を超えない | `usage-service` | 性質：嘘の心拍 |
 | I14 | `trust = 'page'` の記録を、監査の根拠として出さない | 生成列、取り出しの画面 | 表示の試験 |
-| I15 | テナントの行は、テナントの外から見えない | RLS、複合の外部キー | PROP-TEN-4 |
+| I15 | テナントの行は、テナントの外から見えない | RLS、複合の外部キー | PROP-TEN-004 |
 | I16 | 相手のサイトの組の表に、テナントの ID も URL も書かない（所有者の列を除く） | 列がないこと、`CHECK` | スキーマの検査 |
 | I17 | 保全の対象は、期限・テナントの消去・区画を外す仕事・鍵の破棄で消えない | 消す仕事が先に `legal_holds` を読む | 競わせる試験 |
 | I18 | `closed` のテナントに残る行は、[ADR-0083](../decisions/0083-row-retention-where-undecided.md) の一覧だけ | 消去の仕事 | 表ごとに数える |

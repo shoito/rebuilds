@@ -109,7 +109,7 @@ flowchart LR
 | `audit-account-and-hash-chain` | 監査のアカウント、Object Lock、監査の事象のハッシュの鎖（Workday の ADR-0048 の形。[security.md](architecture/security.md)） |
 | `telemetry-baseline` | 計測の部品、項目の許可の一覧と lint、ADOT、AMP・X-Ray・Logs、Grafana（ADR-0069。[observability.md](architecture/observability.md)） |
 | `log-streams-and-archive` | `app`・`chain`・`audit` のログの流れ、`log-archive` の Object Lock、走査の Lambda（[observability.md](architecture/observability.md)） |
-| `alert-annotation-check` | アラートの注釈の CI の検査、DT-OBS-1 との突き合わせ（[observability.md](architecture/observability.md)） |
+| `alert-annotation-check` | アラートの注釈の CI の検査、DT-OBS-001 との突き合わせ（[observability.md](architecture/observability.md)） |
 | `watch-account-and-heartbeats` | `watch` のアカウント、取り込みの口、デッドマンスイッチ、呼び出しの経路（ADR-0068。[observability.md](architecture/observability.md)） |
 | `custody-account-skeleton` | `custody-prod`・`custody-nonprod`、PrivateLink、相互 TLS（ADR-0071。[infrastructure.md](architecture/infrastructure.md)） |
 | `osaka-skeleton` | 大阪の VPC、Aurora の二次、MSK と Replicator、ECR とフラグの写し（ADR-0073。[infrastructure.md](architecture/infrastructure.md)） |
@@ -231,14 +231,14 @@ flowchart LR
 | --- | --- |
 | `engine-latency-poc` | MSK の `acks=all`、エンジン、写しのエンジンの速さの PoC（ADR-0001、ADR-0002） |
 | `engine-proto-encoding` | エンジンの入力と出力の型、固定の符号化、記録の形のバージョン（ADR-0012。[matching-engine.md](architecture/matching-engine.md)） |
-| `engine-core-and-ref` | `engine-core` の板と約定の規則、自己約定、帯、状態、`engine-ref`、性質ベーステスト（PROP-ME-1〜6）（ADR-0003） |
+| `engine-core-and-ref` | `engine-core` の板と約定の規則、自己約定、帯、状態、`engine-ref`、性質ベーステスト（PROP-ME-001〜006）（ADR-0003） |
 | `sequencer-and-journal` | sequencer、epoch と持ち主の記録、MSK の入力と出力の記録（ADR-0002） |
 | `sequencer-ticks` | sequencer の 1 秒ごとの `Tick` と、時間で進む遷移（ADR-0012。[matching-engine.md](architecture/matching-engine.md)） |
-| `instrument-config` | 銘柄の設定のバージョンと `SetConfig`、DT-ME-4（ADR-0013。[matching-engine.md](architecture/matching-engine.md)） |
+| `instrument-config` | 銘柄の設定のバージョンと `SetConfig`、DT-ME-004（ADR-0013。[matching-engine.md](architecture/matching-engine.md)） |
 | `match-placement` | `match-1`〜`match-3`、CPU の固定、MSK の主の置き方、時計の見張り（ADR-0072。[infrastructure.md](architecture/infrastructure.md)） |
 | `engine-telemetry` | `engine-host` と sequencer の計測、`(pair, seq)` のリンク、比べた最後の `seq`（[observability.md](architecture/observability.md)） |
 | `snapshots-and-replay` | 要約の連鎖、`SnapshotMarker`、S3 へのスナップショット、`engine-replay`、日次の全部の再生（ADR-0002、ADR-0014） |
-| `shadow-engine-and-failover` | 写しのエンジン、要約の比べ、`engine_leases`、出力の fencing、切り替え（PROP-ME-10）（ADR-0002、ADR-0015） |
+| `shadow-engine-and-failover` | 写しのエンジン、要約の比べ、`engine_leases`、出力の fencing、切り替え（PROP-ME-010）（ADR-0002、ADR-0015） |
 | `osaka-follow-engine` | `match-osaka-1`、写しの遅れの SLI、大阪での要約の比べ（ADR-0073。[infrastructure.md](architecture/infrastructure.md)） |
 | `engine-swap-procedure` | `engine_build_change`、`shadow_testing` から `live` までの操作、ビルドを切り替える再生（ADR-0074。[delivery.md](architecture/delivery.md)） |
 | `market-states` | 板の状態（取引中・取り消しだけ・停止）、価格の帯、急変の自動の取り消しだけ（ADR-0003） |

@@ -98,7 +98,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `name` | `text` | NULL | 表示の名前。`closed` で NULL |
 | `environment` | `text` | NOT NULL | `development`・`production` |
-| `status` | `text` | NOT NULL | `pending`・`trial`・`active`・`closing`・`closed`（DT-TEN-3） |
+| `status` | `text` | NOT NULL | `pending`・`trial`・`active`・`closing`・`closed`（DT-TEN-003） |
 | `trial_ends_at` | `timestamptz` | NULL | `trial` の始まりから 14 日 |
 | `closing_at` | `timestamptz` | NULL | ここから 30 日は取り消せる |
 | `closed_at` | `timestamptz` | NULL | |
@@ -157,7 +157,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `user_id` | `uuid` | NOT NULL | 主キー。→ `users` |
-| `role` | `text` | NOT NULL | `owner`・`admin`・`developer`・`operator`・`auditor`（DT-TEN-1） |
+| `role` | `text` | NOT NULL | `owner`・`admin`・`developer`・`operator`・`auditor`（DT-TEN-001） |
 | `status` | `text` | NOT NULL | `active`・`removed` |
 | `invited_by` | `uuid` | NULL | |
 | `joined_at` | `timestamptz` | NOT NULL | |
@@ -185,7 +185,7 @@ erDiagram
 
 ### 2.6 `console_sessions`
 
-管理の画面のサインイン。承認の「人のサインインである」を、この行で確かめる（DT-APR-2）。貸すブラウザの `sessions` とは別のもの。
+管理の画面のサインイン。承認の「人のサインインである」を、この行で確かめる（DT-APR-002）。貸すブラウザの `sessions` とは別のもの。
 
 - 書く者：`api`。見える範囲：運用。区分 S。
 - 保持：終わりから 30 日。S1 の量：約 1 万行。

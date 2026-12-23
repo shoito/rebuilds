@@ -347,7 +347,7 @@ sequenceDiagram
 | ID | 内容 |
 | --- | --- |
 | DT-PUB、DT-RIGHTS、DT-PRICE、DT-REVIEW | 表の全行 |
-| PROP-PUB-1〜3 | 写しと承認、購入への影響なし、有効な権利（ADR-0052、ADR-0053） |
+| PROP-PUB-001〜003 | 写しと承認、購入への影響なし、有効な権利（ADR-0052、ADR-0053） |
 | PROP-PRICE | どの時刻の値段も 1 つ（ADR-0054） |
 | PROP-SAMPLE | 試し読みの範囲（ADR-0055） |
 | PROP-INTAKE | まとめての入稿で、行の順の入れ替え・再送・途中の失敗があっても、成功した行の結果が同じ |

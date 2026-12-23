@@ -1,6 +1,6 @@
 # Review pipeline: App Store
 
-審査の遷移、自動の承認の条件、待ち行列、指針のバージョン、審査員の画面、揃った判断、急ぎ、異議を決める。全体像は [README.md](README.md) にある。土台は [ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md) で、だれが何を決めるか（DT-REV-2）はそこにある。
+審査の遷移、自動の承認の条件、待ち行列、指針のバージョン、審査員の画面、揃った判断、急ぎ、異議を決める。全体像は [README.md](README.md) にある。土台は [ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md) で、だれが何を決めるか（DT-REV-002）はそこにある。
 
 | 対象 | 決定 |
 | --- | --- |
@@ -51,9 +51,9 @@
 | 人の審査（欧州向けの報告） | すべてのアプリと更新が、人の審査を受ける。審査の担当は 500 人を超える | [DSA の危険の評価の報告（2025-11）](https://www.apple.com/legal/dsa/20251119_app-store_risk-assessment-report_non-confidential.pdf)、[同（2024-12）](https://www.apple.com/legal/dsa/20241212_app-store_risk-assessment-report_non-confidential.pdf)。日本でも同じかは**未検証** |
 | 1 件の時間、日本での自動と人の割合、二重の審査の有無、異議の答えの期限 | — | **未検証** |
 
-危険の低い更新を人を通さずに承認すること（P2）は、欧州向けの報告にある本家の形と違う。違いを引き受ける条件が、6 節の DT-REV-3 である。
+危険の低い更新を人を通さずに承認すること（P2）は、欧州向けの報告にある本家の形と違う。違いを引き受ける条件が、6 節の DT-REV-003 である。
 
-## 4. 遷移（DT-REV-1）
+## 4. 遷移（DT-REV-001）
 
 この表が正本である。遷移はすべて `transitionSubmission()` が書き、`review_events` に 1 行足す。表にない組み合わせは拒む。
 
@@ -63,7 +63,7 @@
 | T02 | `submitted` | 検査を始める | Worker | ビルドの事実がそろった | `auto_checking` |
 | T03 | `auto_checking` | 形式の不備 | 自動 | C1・C2 の `finding` | `returned` |
 | T04 | `auto_checking` | 既知のマルウェアと完全に一致 | 自動 | C3 の `finding` | `held` |
-| T05 | `auto_checking` | 検査が終わる | 自動 | DT-REV-3 をすべて満たす。`ops.auto_approval_enabled` が開いている | `approved` |
+| T05 | `auto_checking` | 検査が終わる | 自動 | DT-REV-003 をすべて満たす。`ops.auto_approval_enabled` が開いている | `approved` |
 | T06 | `auto_checking` | 検査が終わる、2 時間たつ | 自動 | T03〜T05 に当たらない | `queued` |
 | T07 | `queued` | 次の 1 件を求める | 審査員 | 技能が合い、利害の関わりがない | `in_review` |
 | T08 | `in_review` | 借りが切れる、手放す | Worker、審査員 | 手放すときは理由を書く | `queued`（元の `due_at`） |
@@ -74,7 +74,7 @@
 | T13 | `in_review` | 承認 | 審査員 | 人の決定の行と、パスキーの署名 | `approved` |
 | T14 | `in_review` | 却下 | 審査員 | 同上。条の番号と根拠が 1 つ以上 | `rejected` |
 | T15 | `queued`・`in_review`・`needs_info` | 新しい型で、既知のマルウェアと一致 | 自動 | C3 の `finding` | `held` |
-| T16 | `held` | 引き受ける | セキュリティの技能の審査員 | 4 時間以内（DT-REV-4） | `in_review` |
+| T16 | `held` | 引き受ける | セキュリティの技能の審査員 | 4 時間以内（DT-REV-004） | `in_review` |
 | T17 | 終わりでない状態のすべて | 取り下げ | 開発者 | `held` からの取り下げでも、所見と案件は残る | `withdrawn` |
 | T18 | 終わりでない状態のすべて | 開発者の契約の終わり | Worker | `account_terminated` | `withdrawn`（制限） |
 
@@ -103,9 +103,9 @@ stateDiagram-v2
 - 終わりの状態は `approved`・`rejected`・`returned`・`withdrawn` の 4 つ。終わった提出は動かない。直しは新しい提出で、`previous_submission_id` でつなぐ。
 - `submission_hold` と `account_suspended` の間は、`queued` に置いたまま渡さない。時計は止めず、開発者に理由を示す。
 - 譲渡の審査（[ADR-0016](../decisions/0016-app-transfer-and-ownership-periods.md)）も、同じ表を通る提出の 1 種類にする。必ず人が見る。
-- 承認を後から無効にすることは、遷移ではない。`decision_annotations` に「無効」の行を足す。公開中のものへの扱いは DT-APP-2 が決める。
+- 承認を後から無効にすることは、遷移ではない。`decision_annotations` に「無効」の行を足す。公開中のものへの扱いは DT-APP-002 が決める。
 
-### 4.1 `scope` の組み合わせ（DT-REV-5）
+### 4.1 `scope` の組み合わせ（DT-REV-005）
 
 審査員は、`baseline` と `listing` を別々に決める（[ADR-0010](../decisions/0010-open-distribution-and-payment-routes.md)）。提出の状態は次のとおりにする。
 
@@ -119,7 +119,7 @@ stateDiagram-v2
 
 - `baseline` の却下に使える条は、`scope` が `baseline` の条だけである。掲載の条を理由に、基準で落とせない。画面が選ばせず、DB の制約でも拒む。
 
-## 5. 待ち行列（DT-REV-4）
+## 5. 待ち行列（DT-REV-004）
 
 期限の早い順に、システムが 1 件ずつ渡す（[ADR-0028](../decisions/0028-review-queue-order-and-assignment.md)）。
 
@@ -170,7 +170,7 @@ stateDiagram-v2
 - このためし方は、技能の分かれ、病欠、1 件の時間の散らばりを含まない。実際はもう少し要る。`review-triage-poc` の実測で置き直す。
 - P2 で自動の承認を使わないと決まれば、同じ余裕（約 13%）を見て 約 163 人になる。
 
-## 6. 自動の承認の条件（DT-REV-3）
+## 6. 自動の承認の条件（DT-REV-003）
 
 **全部を満たすときだけ**、T05 に進む。1 つでも欠けるか、分からなければ人へ回す。値は想定で、`review-triage-poc` で決める。使うのは、影の評価を 3 か月通してからである（P2。2026-12-23 に PM が決定）。
 
@@ -180,7 +180,7 @@ stateDiagram-v2
 | M1 | 公開中のアプリの更新である。新しいアプリ、譲渡、基準だけの道の最初の提出ではない |
 | M2 | 新しい権限、新しい種類の購入、新しい支払いの道、申告の行の追加・変更がない |
 | M3 | 年齢の区分、名前、アイコン、分類、データの扱いの表示が変わっていない |
-| M4 | 検査に、人へ回す `finding` と `inconclusive` がない（DT-ANL-1） |
+| M4 | 検査に、人へ回す `finding` と `inconclusive` がない（DT-ANL-001） |
 | M5 | 最後に人が見たビルドと比べて、変わった関数が 10% 以下。新しい通信の先と、新しいネイティブの部品がない |
 | M6 | 最後に人が見てから、90 日以内で、自動の承認が続けて 10 回まで |
 | M7 | 開発者の登録から 180 日以上。直近 5 回の決定に却下がなく、1 年の間に安全の条での却下と措置がない |
@@ -294,17 +294,17 @@ stateDiagram-v2
 
 ## 11. テスト
 
-- 決定表：DT-REV-1（状態 × 出来事の全組み合わせ）、DT-REV-2（ADR-0004）、DT-REV-3（条件を 1 つずつ欠けさせる・不明にする）、DT-REV-4、DT-REV-5。
+- 決定表：DT-REV-001（状態 × 出来事の全組み合わせ）、DT-REV-002（ADR-0004）、DT-REV-003（条件を 1 つずつ欠けさせる・不明にする）、DT-REV-004、DT-REV-005。
 - 性質：
-  - PROP-REV-1・2（ADR-0004）：却下と、新しいアプリの承認には、必ず人の決定がある。
-  - PROP-REV-3：1 つの提出に、決定は高々 1 つ（`scope` ごと）。
-  - PROP-REV-4：決定した提出のハッシュは、署名したハッシュと一致する。
-  - PROP-REV-5：条件の入力を 1 つでも不明にすると、人へ回る。
-  - PROP-REV-6：人の審査なしに続けて通る更新は、10 回を超えない。
-  - PROP-REV-7：同じ技能の中では、渡す順が `due_at` の順と一致する。安全の直しは先頭になる。
-  - PROP-REV-8：異議を決めた人は、元の決定にも二重の審査にもいない。
-  - PROP-REV-9：1 つの却下に、異議は高々 1 つ。
-  - PROP-REV-10：取り消しの後も、元の却下の行は変わらない。
+  - PROP-REV-001・002（ADR-0004）：却下と、新しいアプリの承認には、必ず人の決定がある。
+  - PROP-REV-003：1 つの提出に、決定は高々 1 つ（`scope` ごと）。
+  - PROP-REV-004：決定した提出のハッシュは、署名したハッシュと一致する。
+  - PROP-REV-005：条件の入力を 1 つでも不明にすると、人へ回る。
+  - PROP-REV-006：人の審査なしに続けて通る更新は、10 回を超えない。
+  - PROP-REV-007：同じ技能の中では、渡す順が `due_at` の順と一致する。安全の直しは先頭になる。
+  - PROP-REV-008：異議を決めた人は、元の決定にも二重の審査にもいない。
+  - PROP-REV-009：1 つの却下に、異議は高々 1 つ。
+  - PROP-REV-010：取り消しの後も、元の却下の行は変わらない。
 - 並行：承認と取り下げ、借りの切れと決定、2 人の同時の決定を重ねる。
 - 評価の集まり：信用を貯めてから悪さをする列、譲渡の後、小さな変化の積み重ね。
 
@@ -313,13 +313,13 @@ stateDiagram-v2
 | Epic | Story | 受け入れの要点 |
 | --- | --- | --- |
 | E5 | `review-triage-poc` | 1 件の時間の分布、自動の割合、5.2 節のためし直し |
-| E5 | `submission-state-machine` | DT-REV-1、DB の制約、PROP-REV-1〜4 |
+| E5 | `submission-state-machine` | DT-REV-001、DB の制約、PROP-REV-001〜004 |
 | E5 | `reviewer-console` | 7.2 節の順、キーの操作、遠くからの端末 |
 | E5 | `guideline-versions-and-precedents` | 送った時のバージョン、`immediate` |
 | E5 | `double-review-sampling` | 2 人目に何も見せない、条ごとの判定 |
-| E5 | `expedite-and-appeal` | DT-REV-4 の上限、8.2 の例 |
+| E5 | `expedite-and-appeal` | DT-REV-004 の上限、8.2 の例 |
 | E5 | `review-queue-and-clocks` | 2 つの時計、自動と人を分けた計測 |
-| E5 | `auto-approval-shadow` | DT-REV-3、3 か月の影の評価。P2 の後に開く |
+| E5 | `auto-approval-shadow` | DT-REV-003、3 か月の影の評価。P2 の後に開く |
 | E6 | `reviewer-decision-signatures` | `signing-service` での確かめ、審査員の鍵の一覧 |
 
 ### 未決の問い（intent へ）
@@ -333,7 +333,7 @@ stateDiagram-v2
 
 | 項目 | 決め方 | 期限 |
 | --- | --- | --- |
-| DT-REV-3 の値（10%、90 日、10 回、180 日） | `review-triage-poc` と 3 か月の影の評価 | E5 の承認の前と、影の評価の後 |
+| DT-REV-003 の値（10%、90 日、10 回、180 日） | `review-triage-poc` と 3 か月の影の評価 | E5 の承認の前と、影の評価の後 |
 | 夜間と休日の審査の人数 | 提出の時間の分布の実測 | E5 の承認の前 |
 
 ## 13. quality.md・runbooks・data-model への項目
@@ -342,7 +342,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 
 **quality.md**
 
-- C 審査の重点に、DT-REV-3〜5 と PROP-REV-3〜10 を足す。
+- C 審査の重点に、DT-REV-003〜005 と PROP-REV-003〜010 を足す。
 - 本番の判定の基準に「人が見た提出の 48 時間以内の割合（90%）」を足す。
 - 「自動で承認したものの後からの見直しで、安全の条の違反が 1 件でも出たら自動の承認を閉じる」を足す。
 

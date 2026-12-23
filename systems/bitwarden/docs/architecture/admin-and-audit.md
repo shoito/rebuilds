@@ -6,10 +6,10 @@
 
 この領域が持つもの：
 
-- 組織の方針の一覧、守る者、重なったときの決め方（DT-POLICY-1）
-- 監査のイベントの種類、形、鎖、保持、書き出し（DT-AUDIT-1）
+- 組織の方針の一覧、守る者、重なったときの決め方（DT-POLICY-001）
+- 監査のイベントの種類、形、鎖、保持、書き出し（DT-AUDIT-001）
 - 組織の管理の画面
-- サポートの画面と、できる操作（DT-OPS-1）
+- サポートの画面と、できる操作（DT-OPS-001）
 
 持たないもの：
 
@@ -35,13 +35,13 @@
 
 | ID | 要件 |
 | --- | --- |
-| REQ-ADMIN-1 | 画面と書き出しのどの行にも、`server`・`client`・`signed` の種類を出す |
-| REQ-ADMIN-2 | 暗号文を返す応答は、「渡した」の記録を書いてからにする |
-| REQ-ADMIN-3 | 端末は、所有者の署名のない方針を使わない |
-| REQ-ADMIN-4 | 方針で、守りを製品の既定より弱くできない |
-| REQ-ADMIN-5 | 個人の保管庫の操作を、組織の監査に入れない |
-| REQ-ADMIN-6 | サポートの画面と API に、乗っ取りに使える操作を作らない |
-| REQ-ADMIN-7 | サポートが組織の情報を見たことを、その組織に見せる |
+| REQ-ADMIN-001 | 画面と書き出しのどの行にも、`server`・`client`・`signed` の種類を出す |
+| REQ-ADMIN-002 | 暗号文を返す応答は、「渡した」の記録を書いてからにする |
+| REQ-ADMIN-003 | 端末は、所有者の署名のない方針を使わない |
+| REQ-ADMIN-004 | 方針で、守りを製品の既定より弱くできない |
+| REQ-ADMIN-005 | 個人の保管庫の操作を、組織の監査に入れない |
+| REQ-ADMIN-006 | サポートの画面と API に、乗っ取りに使える操作を作らない |
+| REQ-ADMIN-007 | サポートが組織の情報を見たことを、その組織に見せる |
 
 ## 3. 本家の形（確かめたこと）
 
@@ -59,7 +59,7 @@
 
 ## 4. 設計
 
-### 4.1 方針（DT-POLICY-1）
+### 4.1 方針（DT-POLICY-001）
 
 「守る者」が端末の行は、正しいクライアントだけが守る。管理の画面でも、この列をそのまま出す。
 
@@ -99,7 +99,7 @@ sequenceDiagram
     S-->>M: 満たさなければ、組織の分を渡さず、理由を返す
 ```
 
-### 4.2 監査の 3 種類と一覧（DT-AUDIT-1）
+### 4.2 監査の 3 種類と一覧（DT-AUDIT-001）
 
 | `type` | 種類 | 言えること |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ sequenceDiagram
 | `invitation_sent`、`invitation_accepted`、`member_suspended`、`delivery_stopped` | `server` | 起きた |
 | `vault_delivered` | `server` | この人のこの端末に、この範囲の暗号文を渡した。読んだかは分からない |
 | `commit_accepted`、`commit_rejected` | `server` | 書き込みを受けた・断った。どの項目かと、理由のコード |
-| `recovery_requested`、`recovery_approved`、`recovery_executed`。抜けた人の仕事用の引き継ぎ（[DT-REC-3](recovery.md)）の `work_handover_requested`、`work_handover_approved`、`work_handover_executed` も同じ形 | `server` | 依頼、承認、実行。承認の数はサーバーの手順で、署名では示せない（[ADR-0036](../decisions/0036-organization-recovery-flow-and-key.md)） |
+| `recovery_requested`、`recovery_approved`、`recovery_executed`。抜けた人の仕事用の引き継ぎ（[DT-REC-003](recovery.md)）の `work_handover_requested`、`work_handover_approved`、`work_handover_executed` も同じ形 | `server` | 依頼、承認、実行。承認の数はサーバーの手順で、署名では示せない（[ADR-0036](../decisions/0036-organization-recovery-flow-and-key.md)） |
 | `policy_blocked` | `server` | 方針を満たさず、渡さなかった |
 | `support_viewed`、`operator_action` | `server` | 本システムの運用者が見た・止めた。案件の番号つき |
 | `item_viewed`、`item_revealed`、`item_copied`、`item_filled` | `client` | 端末がそう言った。**ないことは、使っていない証拠にならない** |
@@ -161,7 +161,7 @@ flowchart LR
 - **書き出し**：CSV と JSON Lines。ID だけのものはサーバーが作り、名前つきのものは管理者の端末が作る。CSV は人が表計算で見るものなので、`=`・`+`・`-`・`@` などで始まる欄の前にタブを足す（[OWASP の CSV Injection](https://community.owasp.org/attacks/CSV_Injection)、2026-12-23 に確認）。JSON Lines は値を変えない。
 - 名前つきの書き出しは、外に出ると「どの取引先のシステムを使っているか」の一覧になる。書き出す前にそう書く。
 
-### 4.5 サポートの画面（DT-OPS-1）
+### 4.5 サポートの画面（DT-OPS-001）
 
 | したいこと | できるか | 条件 | 相手に見えるか |
 | --- | --- | --- | --- |
@@ -228,12 +228,12 @@ flowchart LR
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-POLICY-1 | 決定表 | 7 行 × 値 × 2 つの組織の重なり |
-| DT-AUDIT-1 | 決定表 | 操作ごとに、出る行の種類と項目 |
-| DT-OPS-1 | 決定表 | 役割と操作。できない行は、API に口がないことを確かめる |
-| PROP-POLICY-1 | 性質 | どの方針の組でも、守りの値が製品の既定より緩くならない |
-| PROP-AUDIT-1 | 性質 | 返した暗号文の連番が、必ずどれかの「渡した」の範囲に入る |
-| PROP-AUDIT-2 | 性質 | 行の削除・入れ替え・書き換えの任意の組を、鎖の検証が見つける |
+| DT-POLICY-001 | 決定表 | 7 行 × 値 × 2 つの組織の重なり |
+| DT-AUDIT-001 | 決定表 | 操作ごとに、出る行の種類と項目 |
+| DT-OPS-001 | 決定表 | 役割と操作。できない行は、API に口がないことを確かめる |
+| PROP-POLICY-001 | 性質 | どの方針の組でも、守りの値が製品の既定より緩くならない |
+| PROP-AUDIT-001 | 性質 | 返した暗号文の連番が、必ずどれかの「渡した」の範囲に入る |
+| PROP-AUDIT-002 | 性質 | 行の削除・入れ替え・書き換えの任意の組を、鎖の検証が見つける |
 
 - 目印の検査：項目の名前と URL に目印を入れて全部の操作を行い、監査の行と、サーバーが作る書き出しに出ない。
 - 障害注入：監査の書き込みを失敗させ、暗号文が返らない。
@@ -242,10 +242,10 @@ flowchart LR
 
 | Epic | Story | 内容 |
 | --- | --- | --- |
-| E12 | `org-policies` | DT-POLICY-1、署名、参加の前の表示 |
+| E12 | `org-policies` | DT-POLICY-001、署名、参加の前の表示 |
 | E12 | `audit-events` | 行の形、3 種類、`vault_delivered`、保管と鎖 |
 | E12 | `audit-console-and-export`（**新しい候補**） | 名前を当てる画面、2 つの書き出し、鎖の控え |
-| E12 | `operator-console` | DT-OPS-1、`support_viewed` |
+| E12 | `operator-console` | DT-OPS-001、`support_viewed` |
 | E8 | `member-removal`（既存） | `vault_delivered` からの一覧。E12 より先に、この行だけを作る |
 
 E8 は E12 より前に終わる計画なので、`vault_delivered` の記録は E8 で始める。後から足すと、それより前に渡した分が分からない。

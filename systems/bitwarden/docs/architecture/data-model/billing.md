@@ -71,7 +71,7 @@ erDiagram
 | --- | --- |
 | `org_id` | 主キー |
 | `plan` | `team`。`personal` は行を作らない |
-| `state` | `trialing`・`active`・`past_due`・`restricted`・`ended`（DT-BILL-1） |
+| `state` | `trialing`・`active`・`past_due`・`restricted`・`ended`（DT-BILL-001） |
 | `billing_source` | `provider`・`app_store`・`play`。S1 は `provider` だけ |
 | `provider_customer_ref`、`provider_subscription_ref` | 代行の番号 |
 | `period_start`、`period_end`、`interval` | 月か年。日付は日本時間で数える |

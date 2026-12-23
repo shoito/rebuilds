@@ -81,7 +81,7 @@ CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、�
 | 単体と表駆動 | Vitest、cargo test、DT-FAIL・DT-TLS・DT-DLP・DT-APP・DT-POL・DT-ADM | PR |
 | 性質と参照の比べ | proptest・fast-check、`policy-ref`・`dlp-ref`（各 2,000 試行） | PR。夜間は各 20 万試行 |
 | 拒否の側と漏れ | TLS・HTTP・証明書・バンドルの拒否、漏れの経路の表 | PR |
-| 契約の互換 | 受け手の N と N−1 に作り手の見本を流す（DT-DEL-2、ADR-0078） | `proto/` に触れた PR |
+| 契約の互換 | 受け手の N と N−1 に作り手の見本を流す（DT-DEL-002、ADR-0078） | `proto/` に触れた PR |
 | テストの緩和の検出 | テストの削除・skip・期待する値の緩和を見つける | PR |
 | 結合 | 手元の PoP（コンテナの組）、`client-sim`・`scan-sim`・`saas-sim`、Testcontainers | PR（変わった範囲）、夜間（全部） |
 | 障害の注入、互換、負荷（縮めた規模）、ファジング | [quality.md](../quality.md) の 2.2 節 | 夜間 |
@@ -129,7 +129,7 @@ flowchart LR
 
 ### 4.5 PoP のイメージの入れ替え
 
-[ADR-0077](../decisions/0077-pop-release-image-rings-and-auto-rollback.md) で決める。リリースの単位は署名した 1 つの不変のイメージで、機械を drain してから A/B の区画で切り替える。各段の進め方を下の決定表（DT-DEL-1）で決める。表を正とする。
+[ADR-0077](../decisions/0077-pop-release-image-rings-and-auto-rollback.md) で決める。リリースの単位は署名した 1 つの不変のイメージで、機械を drain してから A/B の区画で切り替える。各段の進め方を下の決定表（DT-DEL-001）で決める。表を正とする。
 
 | # | 段 | 条件 | 次 |
 | --- | --- | --- | --- |
@@ -263,10 +263,10 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-DEL-1 | 決定表 | 4.5 節の段の進め方の全行。検証の PoP で、各条件を注入して前の区画に戻ることを確かめる |
-| DT-DEL-2 | 契約の試験 | 受け手の N と N−1 に作り手の見本を流し、同じ判定と記録になる（ADR-0078） |
-| PROP-DEL-1 | 性質 | 任意の段の進め方で、同時に外す機械が 25% を超えず、2 つの PoP が同じ日に入れ替わらない |
-| PROP-DEL-2 | 性質 | 共通のバンドルの段：見張りのテナントは `t_canary`、他は `t_all` から新しいバンドル。戻しのバンドルで前の中身に戻る |
+| DT-DEL-001 | 決定表 | 4.5 節の段の進め方の全行。検証の PoP で、各条件を注入して前の区画に戻ることを確かめる |
+| DT-DEL-002 | 契約の試験 | 受け手の N と N−1 に作り手の見本を流し、同じ判定と記録になる（ADR-0078） |
+| PROP-DEL-001 | 性質 | 任意の段の進め方で、同時に外す機械が 25% を超えず、2 つの PoP が同じ日に入れ替わらない |
+| PROP-DEL-002 | 性質 | 共通のバンドルの段：見張りのテナントは `t_canary`、他は `t_all` から新しいバンドル。戻しのバンドルで前の中身に戻る |
 | — | 訓練 | 毎月の PoP の drain と切り替えの訓練に、イメージの戻しを含める（runbooks の 5 節） |
 | — | CI | 作り手が、動いている最も古い受け手より新しいメジャーで作ろうとしたら拒む |
 
@@ -277,9 +277,9 @@ sequenceDiagram
 | `ci-pipeline-baseline` | E1 | 4.2 節の CI の段、テストの緩和の検出、CODEOWNERS |
 | `artifact-signing`（新） | E1 | 成果物の署名（コードの署名の鍵を署名の境界に）、SBOM |
 | `pop-image-build`（新） | E2 | PoP のイメージの再現できる作り方、A/B の区画 |
-| `pop-deploy-orchestrator`（新） | E16 | 段の進め方（DT-DEL-1）、機械の drain、比べの判定、自動のロールバック |
-| `contract-compat`（新） | E1 | 契約のメジャー、N と N−1 の受け手、作り手の検査（DT-DEL-2） |
-| `shared-bundle-rings`（新） | E9 | 共通のバンドルの `t_canary`・`t_all`、戻しのバンドル（PROP-DEL-2） |
+| `pop-deploy-orchestrator`（新） | E16 | 段の進め方（DT-DEL-001）、機械の drain、比べの判定、自動のロールバック |
+| `contract-compat`（新） | E1 | 契約のメジャー、N と N−1 の受け手、作り手の検査（DT-DEL-002） |
+| `shared-bundle-rings`（新） | E9 | 共通のバンドルの `t_canary`・`t_all`、戻しのバンドル（PROP-DEL-002） |
 | `control-plane-deploy`（新） | E1 | Fargate の重みの段、自動のロールバック、広げる段と縮める段のマイグレーション |
 | `flags-and-legal-config` | E1 | AppConfig のフラグ、`pop-agent` の手元の写し |
 

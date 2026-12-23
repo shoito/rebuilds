@@ -49,6 +49,6 @@ date: 2026-12-21
 
 ## Confirmation
 
-- 性質のテスト（PROP-PRX-2。[inline-proxy.md](../architecture/inline-proxy.md)）：任意の本文の分け方（塊の大きさ、chunked、HTTP/2 の DATA の枠）で、判定の前に本文の終わりの印と最後の 64 KiB が送り先に出ない。
+- 性質のテスト（PROP-PRX-002。[inline-proxy.md](../architecture/inline-proxy.md)）：任意の本文の分け方（塊の大きさ、chunked、HTTP/2 の DATA の枠）で、判定の前に本文の終わりの印と最後の 64 KiB が送り先に出ない。
 - 障害の注入：テナントの池を使い切った状態で、取引が 500ms で障害として報告され、決定表の行の結果になる。
 - 検査：`inline-proxy` のプロセスに、本文をファイルに書く系の呼び出しがないことを、依存と system call の許可の一覧（seccomp）で確かめる。

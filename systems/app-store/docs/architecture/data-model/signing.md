@@ -2,7 +2,7 @@
 
 開発者の証明書、署名の記録、署名者の名簿。振る舞いは [signing-and-keys.md](../signing-and-keys.md)。鍵そのものは表に置かない（HSM の中だけ）。
 
-- `signing-prod` の 2 つの表は、`prod` のどの役割からも書けない。`signing-service` は `catalog` を専用のビューで読むだけである（DT-OPS-1 の経路 5）。
+- `signing-prod` の 2 つの表は、`prod` のどの役割からも書けない。`signing-service` は `catalog` を専用のビューで読むだけである（DT-OPS-001 の経路 5）。
 - 2 つの表は、`signing-prod` の中の専用の小さな Aurora PostgreSQL に置く。`prod` と共有しない。大阪に Global Database の二次を置き、1 分ごとに両方の地域の消せない S3 に写す（2026-12-23 に決めた。DOC-066）。S3 だけでは連番と一意を守れず、DynamoDB では制約をアプリの側で持つことになる。
 - 二次も S3 も遅れて写る。大阪に切り替えた時に失った行は、KMS の使用の記録と、配った一覧・目録から補う。
 
@@ -112,7 +112,7 @@ erDiagram
 | `result` | `text` | 不可 | `signed`・`refused`・`recovered`（切り替えで失った行の復元）・`noted`（`failover` の行） |
 | `original_signing_seq` | `bigint` | 可 | `recovered` の行だけ。失った行の元の番号 |
 | `skipped_from`・`skipped_to` | `bigint` | 可 | `failover` の行だけ。飛ばした番号の範囲 |
-| `refusal_code` | `text` | 可 | DT-KEY-3 のどの証拠が欠けたか |
+| `refusal_code` | `text` | 可 | DT-KEY-003 のどの証拠が欠けたか |
 | `signature_object_key` | `text` | 可 | 署名した結果。同じ依頼には同じ結果を返す |
 | `prev_hash`・`row_hash` | `bytea` | 不可 | 鎖 |
 

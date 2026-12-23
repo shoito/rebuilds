@@ -36,7 +36,7 @@ date: 2026-12-23
 - 使用量の心拍と、絞ったログも、`Report` と同じ道に載る（形は [ADR-0084](0084-usage-records-from-cumulative-heartbeats.md)・ADR-0099）。
 - `Assign` は、同じセッションの ID なら、同じ VM を返す。時間切れの後の再試行で、VM が 2 つ使われない。
 
-### 失われたという判断（DT-SES-2）
+### 失われたという判断（DT-SES-002）
 
 - 報告が 30 秒ないホストは、`suspect` にし、貸し出しから外す。セッションは触らない。
 - 60 秒で、3 つの証拠を集める：報告、`cdp-gateway` から届くか、クラウドの機械の状態。決め方は [session-lifecycle.md](../architecture/session-lifecycle.md) の決定表が正本である。
@@ -56,5 +56,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- DT-SES-2 の全行を、障害の注入で確かめる。
-- 性質（PROP-SES-4）：`Assign` の再試行・時間切れ・順の入れ替わりを混ぜても、1 つのセッションに VM は 1 つ以下。
+- DT-SES-002 の全行を、障害の注入で確かめる。
+- 性質（PROP-SES-004）：`Assign` の再試行・時間切れ・順の入れ替わりを混ぜても、1 つのセッションに VM は 1 つ以下。

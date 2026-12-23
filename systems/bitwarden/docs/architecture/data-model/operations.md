@@ -128,7 +128,7 @@ erDiagram
 
 ## 6. `legal.*`
 
-**`legal_config_values`**：主キー `config_key`。`value`、`valid_from`、`valid_until`、`approval_ref`。鍵は DT-LEGAL-1 の一覧だけ。**`approval_ref` のない値は入らない。** NOT NULL。
+**`legal_config_values`**：主キー `config_key`。`value`、`valid_from`、`valid_until`、`approval_ref`。鍵は DT-LEGAL-001 の一覧だけ。**`approval_ref` のない値は入らない。** NOT NULL。
 
 **`legal_config_changes`**：`change_id`、`config_key`、`old_value`、`new_value`、`applied_by`、`applied_at`、`approval_ref`。追記だけ。
 

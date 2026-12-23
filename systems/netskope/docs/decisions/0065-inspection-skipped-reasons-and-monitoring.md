@@ -28,7 +28,7 @@ date: 2026-12-21
 - 形：`<component>.<cause>`。
   - `component`：`leaf_cert`、`malware_scan`、`dlp_inline`、`async_copy`、`client_steering`
   - `cause`：`timeout`、`error`、`circuit_open`、`queue_full`、`index_pending`、`oversize`、`disabled`、`unreachable`、`no_pop`、`captive_portal`
-- 組の一覧（使ってよい組）は `failure-mode` の crate が持ち、DT-FAIL-1 の各行が返す組と一致させる。一覧の外の組は型で作れない（[ADR-0063](0063-failure-table-rows-and-override-precedence.md)）。
+- 組の一覧（使ってよい組）は `failure-mode` の crate が持ち、DT-FAIL-001 の各行が返す組と一致させる。一覧の外の組は型で作れない（[ADR-0063](0063-failure-table-rows-and-override-precedence.md)）。
 - イベントの項目は [ADR-0011](0011-event-logs-privacy-and-retention.md) の取引の項目に、`inspection_skipped`（真偽）と `skip_reason`（上の組）と `failure_profile`（型）を足す。伏せ方は ADR-0011 と同じ。
 
 ### クライアントの記録
@@ -67,6 +67,6 @@ date: 2026-12-21
 
 ## Confirmation
 
-- 性質（PROP-FAIL-3）：`decide_on_failure` が通す結果を返したとき、イベントに `inspection_skipped` と一覧の中の理由のコードが必ずある。
+- 性質（PROP-FAIL-003）：`decide_on_failure` が通す結果を返したとき、イベントに `inspection_skipped` と一覧の中の理由のコードが必ずある。
 - 障害の注入：PoP を両方止めて `balanced` の端末で通信し、PoP が戻った後に、クライアントの記録がイベントとして保管に届く。
 - 漏れの経路の表（[quality.md](../quality.md) の 2.2.1 節 G）に、クライアントの手元の記録の行を足す。

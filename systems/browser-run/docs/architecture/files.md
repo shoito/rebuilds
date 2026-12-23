@@ -17,7 +17,7 @@
 | --- | --- |
 | VM の中の置き場所（1 GiB）と、vsock の口 3 | [isolation.md](isolation.md)、[ADR-0014](../decisions/0014-vm-devices-and-scratch-disk.md)、[ADR-0016](../decisions/0016-vsock-host-initiated-only.md) |
 | CDP の命令の引数の書き換え | [cdp-gateway.md](cdp-gateway.md) の 4.4 節。規則の中身はこの文書 |
-| 取り出しとアップロードの承認 | [mcp-and-agent-safety.md](mcp-and-agent-safety.md)（DT-APR-1） |
+| 取り出しとアップロードの承認 | [mcp-and-agent-safety.md](mcp-and-agent-safety.md)（DT-APR-001） |
 | 画面の記録、クロールの結果の保管 | [recording.md](recording.md)、[crawler.md](crawler.md) |
 | 通信の中身を読む検査（DLP） | 作らない（intent の Non-goals） |
 
@@ -112,7 +112,7 @@ sequenceDiagram
     K-->>F: 理由
     F-->>C: downloadBlocked（理由）
   end
-  C->>F: 取り出したい（承認が要れば DT-APR-1）
+  C->>F: 取り出したい（承認が要れば DT-APR-001）
   F-->>C: 別のドメインの URL（5 分）
 ```
 
@@ -144,12 +144,12 @@ stateDiagram-v2
 - 状態を動かすのは `file-service` だけである。
 - `lost` は、セッションの終わりの直前に終わったダウンロードで起きる。避けたい借り手は、`downloadReady` を待ってから閉じる。`session_close` の応答に、取り切れなかった数を入れる。
 
-### 4.4 検査の結果と、できること（DT-FILE-1）
+### 4.4 検査の結果と、できること（DT-FILE-001）
 
 | 検査の結果 | 設定 | 取り出し | アップロードで VM に入れる |
 | --- | --- | --- | --- |
 | 検査の前・途中 | — | 409 | 409 |
-| `clean` | — | できる（DT-APR-1 を通れば） | できる（DT-APR-1 を通れば） |
+| `clean` | — | できる（DT-APR-001 を通れば） | できる（DT-APR-001 を通れば） |
 | `malicious` | — | できない（403） | できない（403） |
 | `unscannable`（暗号化した圧縮、上限を超える展開、壊れている） | `block`（既定） | できない（403） | できない（403） |
 | `unscannable` | `allow_with_warning` | できる。応答に理由を付ける | できる。同じ |
@@ -163,7 +163,7 @@ stateDiagram-v2
 1. 借り手が `POST /v1/files` で送る。`file-service` が大きさと SHA-256 を計算し、検査する。
 2. セッションを作るとき、または途中で、ファイルをセッションに付ける（`sessions/{id}/files`）。付けられるのは、同じテナントの、`available` のファイルだけ。
 3. スクリプトか MCP が、`file:<番号>` で欄に入れる。
-4. 中継は、付いているか、承認が要るか（DT-APR-1）を確かめ、`file-service` に VM へ入れさせる。終わったら、VM の中の道に直した命令を通す。
+4. 中継は、付いているか、承認が要るか（DT-APR-001）を確かめ、`file-service` に VM へ入れさせる。終わったら、VM の中の道に直した命令を通す。
 
 VM の中の道は `/uploads/<番号>/<無害にした名前>` である。サイトには、最後の名前だけが見える。
 
@@ -250,10 +250,10 @@ VM の中の道は `/uploads/<番号>/<無害にした名前>` である。サ�
 
 | ID | 内容 |
 | --- | --- |
-| DT-FILE-1 | 4.4 節の全行 |
-| PROP-FILE-1 | 任意の検査の結果・停止・同時の要求で、`available` でない中身が返らない |
-| PROP-FILE-2 | 3 つの命令に任意の文字列を渡し、VM に渡る道が、そのセッションに付けたファイルだけになる |
-| PROP-FILE-3 | 任意の名前で、無害にした結果が 4.6 節を満たし、2 回かけても変わらない |
+| DT-FILE-001 | 4.4 節の全行 |
+| PROP-FILE-001 | 任意の検査の結果・停止・同時の要求で、`available` でない中身が返らない |
+| PROP-FILE-002 | 3 つの命令に任意の文字列を渡し、VM に渡る道が、そのセッションに付けたファイルだけになる |
+| PROP-FILE-003 | 任意の名前で、無害にした結果が 4.6 節を満たし、2 回かけても変わらない |
 
 - 攻め（`breakout-suite`）：破られたブラウザの役が、`../`、嘘の大きさ、終わらない中身、ほかのセッションの guid を返す。
 - 検査の見本は、害のない試験用の印（EICAR）を使う。本物の悪いファイルをリポジトリに置かない。
@@ -267,10 +267,10 @@ E7-S4（ダウンロードとアップロード、検査）は大きいので、
 | Epic | Story | 確かめ方 |
 | --- | --- | --- |
 | E7-S4a | ダウンロードの取り出しと隔離 | 攻めの行、破棄 10 秒 |
-| E7-S4b | `file-scanner` と状態 | DT-FILE-1、PROP-FILE-1 |
-| E7-S4c | アップロードの登録と、番号での指定 | PROP-FILE-2・3 |
+| E7-S4b | `file-scanner` と状態 | DT-FILE-001、PROP-FILE-001 |
+| E7-S4c | アップロードの登録と、番号での指定 | PROP-FILE-002・003 |
 | E7-S4d | 別のドメインでの受け渡しと、消去 | ヘッダーの試験、照合 |
-| E10（追加） | 取り出しとアップロードの承認 | DT-APR-1 のファイルの行 |
+| E10（追加） | 取り出しとアップロードの承認 | DT-APR-001 のファイルの行 |
 
 フラグ：`release.file-downloads`、`release.file-uploads`。止めるときは `ops.file_delivery_enabled`（渡すことだけを止める）。
 
@@ -286,7 +286,7 @@ E7-S4（ダウンロードとアップロード、検査）は大きいので、
 ## 11. quality.md・runbooks・data-model への項目
 
 - **README への項目**：部品の表に `file-service`（TypeScript、信頼する。中身は信頼しない）と `file-scanner`（ネットワークなし、信頼しない中身を開く）を足す。
-- **quality.md**：DT-FILE-1、PROP-FILE-1〜3。
+- **quality.md**：DT-FILE-001、PROP-FILE-001〜003。
 - **runbooks**：
   - 「検査の待ちが伸びた」：通すように切り替える手段はない。台数を増やす。
   - 「悪いファイルが見つかった」：テナントへの知らせ、同じ SHA-256 の取り出しの確かめ、[abuse-and-legal.md](abuse-and-legal.md) への引き継ぎ。

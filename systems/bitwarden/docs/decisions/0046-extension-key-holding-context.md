@@ -47,5 +47,5 @@ date: 2026-12-23
 ## Confirmation
 
 - `extension-memory-poc`（E5 の前）：3 つのブラウザで、15 分の間に鍵を持つ所が止まる回数、スリープからの復帰、更新の後を測る。
-- 表駆動：DT-LOCK-1（[web-client-and-extension.md](../architecture/web-client-and-extension.md) の 4.4 節）。
+- 表駆動：DT-LOCK-001（[web-client-and-extension.md](../architecture/web-client-and-extension.md) の 4.4 節）。
 - 検査：`storage.local`・`storage.sync`・ディスクの上の拡張の保存の場所に、目印の AK がない。

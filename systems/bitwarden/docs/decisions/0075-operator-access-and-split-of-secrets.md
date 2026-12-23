@@ -21,7 +21,7 @@ date: 2026-12-23
 
 1 を採用する。
 
-- **3 つの組**：`data`（本番の DB と API）、`login-keys`（種）、`release`（クライアントの署名と配布）。1 人は 1 つの組だけに入る。組の割り当ては、別の人（セキュリティの担当）が管理し、変更は 2 人の承認にする。判定は DT-SEC-1（[security.md](../architecture/security.md) の 5.1 節）。
+- **3 つの組**：`data`（本番の DB と API）、`login-keys`（種）、`release`（クライアントの署名と配布）。1 人は 1 つの組だけに入る。組の割り当ては、別の人（セキュリティの担当）が管理し、変更は 2 人の承認にする。判定は DT-SEC-001（[security.md](../architecture/security.md) の 5.1 節）。
 - 常設で見えるのは、中身を含まない計測と、アラートだけ。
 - `data` の期限つきの権限は最長 1 時間、案件の番号つき、別の人の承認。**表を丸ごと書き出す権限は、どの役割にもない。** 1 回の問い合わせの行の数に上限を置く。スナップショットの共有と書き出しは、組織の方針（SCP）で止める。
 - `login-keys` には、シェルも、種を読む API もない。人ができるのは、2 人の立ち会いでの復元だけ（[runbooks/login-key-loss-or-compromise.md](../runbooks/login-key-loss-or-compromise.md)）。

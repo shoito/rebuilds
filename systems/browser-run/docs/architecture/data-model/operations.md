@@ -89,7 +89,7 @@ erDiagram
 | `rollout_id` | `uuid` | NOT NULL | 主キー。→ `rollouts` |
 | `decision_seq` | `integer` | NOT NULL | 主キー |
 | `stage` | `text` | NOT NULL | |
-| `rule_id` | `text` | NOT NULL | `R01`〜`R10`（DT-REL-1） |
+| `rule_id` | `text` | NOT NULL | `R01`〜`R10`（DT-REL-001） |
 | `counts` | `jsonb` | NOT NULL | 新旧の件数と率 |
 | `decided_by` | `text` | NOT NULL | `system` か人 |
 | `occurred_at` | `timestamptz` | NOT NULL | |
@@ -104,11 +104,11 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `rule_change_id` | `uuid` | NOT NULL | 主キー |
-| `data_kind` | `text` | NOT NULL | DT-REL-2 の `L01`〜`L09` |
+| `data_kind` | `text` | NOT NULL | DT-REL-002 の `L01`〜`L09` |
 | `verdict` | `text` | NOT NULL | `tighten`・`loosen`・`unknown` |
 | `loosened` | `jsonb` | NOT NULL | 緩まったものの一覧 |
 | `from_digest`・`to_digest` | `bytea` | NOT NULL | |
-| `approved_by` | `text[]` | NOT NULL | 数は DT-REL-2。エージェントは数えない |
+| `approved_by` | `text[]` | NOT NULL | 数は DT-REL-002。エージェントは数えない |
 | `applied_at` | `timestamptz` | NULL | |
 
 ### 2.4 `ops_flag_events`
@@ -145,7 +145,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | |
 | `sent_at` | `timestamptz` | NULL | |
 
-- ページの文字、URL、秘密の名前を入れない（DT-LEAK-1 の K11）。
+- ページの文字、URL、秘密の名前を入れない（DT-LEAK-001 の K11）。
 
 ### 2.6 `webhook_endpoints`
 

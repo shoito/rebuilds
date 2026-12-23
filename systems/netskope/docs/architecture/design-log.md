@@ -17,8 +17,8 @@
 | 明示のプロキシのテナントの決め方が、事務所の IP（ADR-0007・ADR-0060）とテナントごとの名前（ADR-0055）に分かれていた | `proxy-<tenant>.<brand>.<domain>` の SNI を正にし、名前のない入口（TCP 8080）は事務所の IP で決め、どちらもなければ止める。利用者だけが不明なら認証へ | [ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)、[ADR-0060](../decisions/0060-tenant-context-capability-type.md)、[ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md)、[tenant-isolation.md](tenant-isolation.md)、[steering-and-client.md](steering-and-client.md)、[pop-and-network.md](pop-and-network.md)、[security.md](security.md) |
 | 葉の証明書の有効期間が「7 日」（ADR-0005）と「7 日と送り先の期限の早い方」（ADR-0029） | ADR-0029 に揃えた | [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[runbooks/README.md](../runbooks/README.md) の 2 節 |
 | NFR-002 の計り方が決まっていなかった | PoP が本文の最後のバイトを受けてから本文の段の判定まで | [README.md](README.md) の 3 節、[runbooks/README.md](../runbooks/README.md) の 1 節 |
-| 領域の文書にだけあった障害の行（失効、エンジンの片方の失敗、`policy-eval` の誤り、名前の解決の部品） | DT-FAIL-1 に F18〜F21 として足した。どれも上書きできない（F19 の `security_first` の値は 2026-12-23 に直した。DOC-047）。`FailureOutcome` に `remaining_engine_result` を足した | [availability-and-failure-modes.md](availability-and-failure-modes.md)、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)、[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)、[ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md)、[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)、[ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)、[policy-model-and-engine.md](policy-model-and-engine.md)、[security.md](security.md) |
-| ADR-0004 の表が F01〜F11 だけで、ログのあふれは「古いものから捨てる」だけ | 注記で DT-FAIL-1 を正にし、ログは種類の段ごとに捨てる（ADR-0056）と書いた | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) |
+| 領域の文書にだけあった障害の行（失効、エンジンの片方の失敗、`policy-eval` の誤り、名前の解決の部品） | DT-FAIL-001 に F18〜F21 として足した。どれも上書きできない（F19 の `security_first` の値は 2026-12-23 に直した。DOC-047）。`FailureOutcome` に `remaining_engine_result` を足した | [availability-and-failure-modes.md](availability-and-failure-modes.md)、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)、[ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md)、[ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md)、[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)、[ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)、[policy-model-and-engine.md](policy-model-and-engine.md)、[security.md](security.md) |
+| ADR-0004 の表が F01〜F11 だけで、ログのあふれは「古いものから捨てる」だけ | 注記で DT-FAIL-001 を正にし、ログは種類の段ごとに捨てる（ADR-0056）と書いた | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) |
 | `on_oversize`・`on_unscannable` が規則のモデルになかった | `dlp.on_oversize`・`dlp.on_unscannable`・`malware.on_oversize` を規則の項目として足した | [policy-model-and-engine.md](policy-model-and-engine.md) の 4.1 節、[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0033](../decisions/0033-policy-bundle-layout-and-rule-bitsets.md)、[ADR-0050](../decisions/0050-text-extraction-worker-and-unscannable.md)、[dlp.md](dlp.md)、[url-categories-and-threat-protection.md](url-categories-and-threat-protection.md) |
 | ADR-0007 に、後の ADR の上限（R_conn × 25%、端末 1,000）と PoP の HSM での鍵の包みがなかった | 注記で ADR-0055・ADR-0061・ADR-0062 を足した | [ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)、[runbooks/README.md](../runbooks/README.md) の 2 節 |
 | ADR-0009 の結果のキャッシュにテナントの分けがなかった | 注記で `(tenant_id, sha256)` の鍵（ADR-0042）を書いた | [ADR-0009](../decisions/0009-inspection-engines-boundary.md) |
@@ -27,7 +27,7 @@
 | runbooks の PoP の段階が「各段で 30 分」だった | ADR-0077 の R0〜R4（R3 は 25% ずつ 1 組 10 分の比べ、最後に 30 分）、drain の 10 分、自動のロールバックの閾値に揃えた。戻しは A/B の区画 | [runbooks/README.md](../runbooks/README.md) の 3 節、[runbooks/deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
 | バンドルの戻しを「前のバンドルの ID を公開し直す」と書いていた | 前の中身を新しい連番で署名し直す（連番は前に進む。ADR-0034、ADR-0078） | [runbooks/README.md](../runbooks/README.md)、[runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) |
 | 費用：README は PoP 1 つ 約 3 万・合計 14 万（2.8 USD）、capacity は 3.3 万・14.6 万（2.9 USD） | capacity.md の 8 節の内訳を正にし、README の 2.1 節を揃えた | [README.md](README.md) の 2.1 節、[capacity.md](capacity.md) |
-| README は「最大は平均の 2.3 倍」に大きな更新の配布を含めたが、capacity は 6 万台の配布で約 33 Gbps になり 25 Gbps を超えるとした | README から更新の配布を外し、capacity の値を書いた。扱いは、テナントの MDM で 5 日以上に分けることに決まった（P30。2026-12-23 に PM が決定）。本システムのクライアントの更新は例外の一覧で PoP を通らない（DT-STEER-1 の 5）ので、食い違いはない | [README.md](README.md) の 2 節、[capacity.md](capacity.md) |
+| README は「最大は平均の 2.3 倍」に大きな更新の配布を含めたが、capacity は 6 万台の配布で約 33 Gbps になり 25 Gbps を超えるとした | README から更新の配布を外し、capacity の値を書いた。扱いは、テナントの MDM で 5 日以上に分けることに決まった（P30。2026-12-23 に PM が決定）。本システムのクライアントの更新は例外の一覧で PoP を通らない（DT-STEER-001 の 5）ので、食い違いはない | [README.md](README.md) の 2 節、[capacity.md](capacity.md) |
 | 端末の証明書が切れ始めるまでを 3.5 日（有効期間の半分で更新）と置いていた | ADR-0054 の「残り 2 日で更新」から約 2 日に直した | [availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.6 節 |
 | 本家との意図した違いが領域の文書に「足す候補」として残っていた | README の 1.4 節に 18 行を足した（遅れの測り直し、GSLB に届かないとき、CA の取り込み、既定の CA、顧客の HSM、DLP の勝ち方、当たらないときの既定、公開の形、URL の分類、サンドボックス、大きなファイル、点数の式、操作の見分け、完全一致の索引、暗号化したファイル、明示のプロキシの利用者、検索の期間、書き出しの方式） | [README.md](README.md) の 1.4 節と各領域の 3 節 |
 | ADR の番号の範囲に 0036 と 0052 の空き | README の 5 節と 7 節に書いた | [README.md](README.md) |
@@ -47,11 +47,11 @@
 ADR と食い違うもの、統合で揃えたが承認が要るものは、[docs/open-decisions.md](../../../../docs/open-decisions.md) の 4 節（DOC-044〜051）に載せた。
 
 - DOC-044〜046：ADR-0013 の署名の根拠、明示のプロキシのテナントの決め方、葉の有効期間。統合で揃えた読みを、テックリードが承認する。→ 2026-12-23：揃えた読みに決めた。ADR-0012 の `Proxy-Authorization` も ADR-0055 に揃えた。
-- DOC-047：DT-FAIL-1 の F19・F20 の値（QA とテックリード）。→ 2026-12-23：F20 は `block`。F19 は残りのエンジンの判定で決め、`security_first` の危ない形式だけ `block`。
-- DOC-048：`dlp_index_pending` を DT-FAIL-1 の行にするか（QA とテックリード）。→ 2026-12-23：行にしない。索引が全 PoP に届くまで公開できず、それでもなければ `dlp_inline.index_pending` として F07・F08 に当てる。
+- DOC-047：DT-FAIL-001 の F19・F20 の値（QA とテックリード）。→ 2026-12-23：F20 は `block`。F19 は残りのエンジンの判定で決め、`security_first` の危ない形式だけ `block`。
+- DOC-048：`dlp_index_pending` を DT-FAIL-001 の行にするか（QA とテックリード）。→ 2026-12-23：行にしない。索引が全 PoP に届くまで公開できず、それでもなければ `dlp_inline.index_pending` として F07・F08 に当てる。
 - DOC-049：`pop-keyservice` への振り分けを名前のハッシュにするか（HSM の必要量が最大で約 2 倍変わる）。→ 2026-12-23：ADR-0029 のハッシュの振り分けで確定した。
 - DOC-050：HSM 1 台の要件（500 件/秒を受ける か、使用率 60% 以下で受けるか）。→ 2026-12-23：使用率 60% 以下（1 台 約 833 件/秒以上）。
-- DOC-051：性質と決定表の ID の桁の違い（付け直すか）。→ 2026-12-23：3 桁に揃える方針。付け替えは題材をまたいで 1 回で行う。
+- DOC-051：性質と決定表の ID の桁の違い（付け直すか）。→ 2026-12-23：3 桁に揃える方針。同じ日に、App Store・Bitwarden・Browser Run・Coinbase・Kindle と合わせて付け替えた。
 
 範囲の判断は [intent.md](../intent.md) の「PM の判断待ち」の P8〜P31 と P1 への追記に、法務の問いは L1・L3・L4・L5・L6・L8・L9 の「工程 2 で足した問い」に足した。PM の判断は open-decisions の 3 節の PM-044〜067 に載せた。
 

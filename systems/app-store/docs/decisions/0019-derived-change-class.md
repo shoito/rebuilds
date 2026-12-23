@@ -24,7 +24,7 @@ date: 2026-12-23
 
 1 を採用する。
 
-- `classifyChange(last_reviewed, candidate)` が、変わった項目の一覧と、項目ごとの級を返す。全体の級は、いちばん重いものにする。表は [app-catalog-and-submission.md](../architecture/app-catalog-and-submission.md) の DT-APP-1 が正本である。
+- `classifyChange(last_reviewed, candidate)` が、変わった項目の一覧と、項目ごとの級を返す。全体の級は、いちばん重いものにする。表は [app-catalog-and-submission.md](../architecture/app-catalog-and-submission.md) の DT-APP-001 が正本である。
 - **比べる相手は、直前の状態ではなく、最後に人か自動の承認を通った組**にする。R0 の変更を重ねても、比べる元は動かない。
 - 権限・部品・購入の種類は、開発者の申告ではなく、`package-processor` がバンドルから読んだ値を使う。申告と違えば、形式の不備として差し戻す。
 - 表にない項目が変わっていたら R2 にし、担当に知らせる。項目を足す変更は、表の行を同じ PR に含める。
@@ -43,6 +43,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-APP-1 の全項目と、2 つの項目の組み合わせ。
-- 性質：R0 の変更を何回重ねても、最後に審査した組との差分は R0 の項目だけである（PROP-APP-3）。項目を足しても、級は軽くならない（PROP-APP-4）。
+- 表駆動：DT-APP-001 の全項目と、2 つの項目の組み合わせ。
+- 性質：R0 の変更を何回重ねても、最後に審査した組との差分は R0 の項目だけである（PROP-APP-003）。項目を足しても、級は軽くならない（PROP-APP-004）。
 - CI：スキーマにある項目が、すべて表に載っている。

@@ -43,5 +43,5 @@ Firecracker は、ネットワークの通信の選別をしない。ホスト�
 
 ## Confirmation
 
-- 道の決定表（DT-ISO-1）の全行を、VM の root から確かめる（`breakout-suite`、`egress-bypass`）。
+- 道の決定表（DT-ISO-001）の全行を、VM の root から確かめる（`breakout-suite`、`egress-bypass`）。
 - ホストの起動のときと 5 分ごとに、`ip_forward` と、名前空間の中の装置の数を確かめる。違えば、そのホストを貸し出しから外し、知らせる。

@@ -173,7 +173,7 @@
       <li><a href="../../../unix-like/docs/primer/index.html#kernel">UNIX 系 OS</a>：互いに信じないプログラムを、CPU の権限で分ける。この設計は、その OS ごと 1 つずつ渡し、共有しない</li>
       <li><a href="../../../vscode/docs/primer/index.html#wasm">VS Code</a>：他人の拡張を、何の力もない部屋で動かし、要る関数だけを渡す。この設計はブラウザを改造せずに使うので、壁を VM の単位で立てる</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：段の表の全部の行と、退けた案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md">ADR-0002</a>、VM の形と道の表（DT-ISO-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/isolation.md">isolation.md</a> の 4 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：段の表の全部の行と、退けた案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md">ADR-0002</a>、VM の形と道の表（DT-ISO-001）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/isolation.md">isolation.md</a> の 4 節。</small></p>
   </section>
 
   <section class="s" id="takeover-example">
@@ -295,7 +295,7 @@
       <li><a href="../../../netskope/docs/primer/index.html#tls">Netskope</a>：会社の CA を端末に入れ、社員の通信を復号して中身まで調べる。守る相手が自社の社員か、知らないブラウザかで、選ぶ形が変わる</li>
       <li><a href="../../../netskope/docs/primer/index.html#fail">Netskope</a>：止まった時に通すか止めるかを、部品と通信の種類ごとに決める。この設計のゲートは、いつも止める側に倒す</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0006-egress-proxy-and-ssrf.md">ADR-0006</a>、判定の全部の行（DT-EGR-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/egress-control.md">egress-control.md</a> の 4.2 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0006-egress-proxy-and-ssrf.md">ADR-0006</a>、判定の全部の行（DT-EGR-001）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/egress-control.md">egress-control.md</a> の 4.2 節。</small></p>
   </section>
 
   <section class="s" id="allowlist">
@@ -355,13 +355,13 @@ login.idp.example</code></pre>
         <button>ホストが違うので、入らない</button>
         <button data-why="人にたずねるのは、ほかの条件が全部合った後だけです。">人にたずね、承認すれば入る</button>
       </div>
-      <p class="why">欄のあるホストが登録と違うので、値は保管庫から出ません。人の承認は、登録した条件を越える力を持ちません。押し間違い 1 回で、外へ漏れないようにするためです（DT-SEC-1）。</p>
+      <p class="why">欄のあるホストが登録と違うので、値は保管庫から出ません。人の承認は、登録した条件を越える力を持ちません。押し間違い 1 回で、外へ漏れないようにするためです（DT-SEC-001）。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../coinbase/docs/primer/index.html#signing">Coinbase</a>：署名の鍵を別のアカウントに閉じ、頼んだ側を信じず承認を確かめ直す。違いは、鍵は外へ出ないが、パスワードは最後に相手の欄へ入れる必要があること</li>
       <li><a href="../../../auth0/docs/primer/index.html#keys">Auth0</a>：署名の秘密鍵に触れるのは 1 つの部品だけ。外の要求を受ける部品は持たない</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md">ADR-0007</a>、2 重の確かめは <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0060-secret-vault-double-check-and-value-path.md">ADR-0060</a>、差し込みの条件（DT-SEC-1）と CRM のログインの例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/secrets.md">secrets.md</a> の 4.3 節と 4.7 節。他人のクレデンシャルでのログインの扱いは法務の確認待ちで（L2）、結論が出るまで登録も差し込みも閉じておきます。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md">ADR-0007</a>、2 重の確かめは <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0060-secret-vault-double-check-and-value-path.md">ADR-0060</a>、差し込みの条件（DT-SEC-001）と CRM のログインの例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/secrets.md">secrets.md</a> の 4.3 節と 4.7 節。他人のクレデンシャルでのログインの扱いは法務の確認待ちで（L2）、結論が出るまで登録も差し込みも閉じておきます。</small></p>
   </section>
 
   <section class="s" id="secrets-limit">
@@ -434,7 +434,7 @@ login.idp.example</code></pre>
       </div>
       <p class="why">黙って AI に戻すと、人が半分だけ操作した画面を、AI が確かめずに進めてしまいます。続けるかどうかは、知らせを受けた借り手が決めます（ADR-0008）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md">ADR-0008</a>、操作権の全部の行（DT-CTL-1）と田中さんの例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/live-view-and-handoff.md">live-view-and-handoff.md</a> の 4.3 節と 4.11 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md">ADR-0008</a>、操作権の全部の行（DT-CTL-001）と田中さんの例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/live-view-and-handoff.md">live-view-and-handoff.md</a> の 4.3 節と 4.11 節。</small></p>
   </section>
 
   <section class="s" id="commands">
@@ -452,7 +452,7 @@ login.idp.example</code></pre>
     <p>「危ないものだけ止める」ではいけないのでしょうか。ブラウザは 2 週間ごとに新しくなり、命令も増えます。危ない命令が増えた日に、黙って通ってしまいます。</p>
     <p>ただし、この表は<strong>壁ではありません</strong>。ページの中で好きな JavaScript を動かす命令は、通すからです。それを止めると、多くの自動化が動きません。ほかの会社を守っているのは、あくまで VM の壁です。表の役目は、行き先や記録や名乗りの約束を、命令 1 つで外されないようにすることです。</p>
     <div class="callout warn"><span class="label">まだ案です</span><p>682 の命令の分類は、設計の提案です。通す側に誤りがないかを、セキュリティと開発の担当が見直すのを待っています（DOC-071）。それまでは、ページの隠した値を読める命令などを、仮に厳しい側へ寄せています。</p></div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0005-cdp-gateway-and-command-allowlist.md">ADR-0005</a>、分類と新しい命令の扱いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0035-cdp-command-table-and-effects.md">ADR-0035</a>、命令ごとの表（DT-CDP-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/cdp-gateway.md">cdp-gateway.md</a> の 4.3 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0005-cdp-gateway-and-command-allowlist.md">ADR-0005</a>、分類と新しい命令の扱いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0035-cdp-command-table-and-effects.md">ADR-0035</a>、命令ごとの表（DT-CDP-001）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/cdp-gateway.md">cdp-gateway.md</a> の 4.3 節。</small></p>
   </section>
 
   <section class="s" id="records">

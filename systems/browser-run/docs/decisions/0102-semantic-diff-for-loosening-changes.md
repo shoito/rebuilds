@@ -37,7 +37,7 @@ date: 2026-12-23
 
 - 判定は 3 つに分ける：`tighten`（狭めるだけ）、`loosen`（1 つでも緩める）、`unknown`（計算できない）。**`unknown` は `loosen` と同じに扱う。**
 - `loosen` には、PR に印と、緩まったものの一覧（例：「`169.254.0.0/16` が通るようになる」）を付ける。承認する人は、差分の行ではなく、この一覧を見る。
-- 誰の承認が要るかは [observability-and-release.md](../architecture/observability-and-release.md) の DT-REL-2。
+- 誰の承認が要るかは [observability-and-release.md](../architecture/observability-and-release.md) の DT-REL-002。
 - 比べる道具と、守る向きの定義も、CODEOWNERS でセキュリティに割り当てる。道具を変えて印を消すことを防ぐ。
 - 本番に当てる時にも、同じ計算を、いま動いている規則との間でもう 1 度行う。承認された一覧と違えば、当てない。
 
@@ -55,6 +55,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- PROP-REL-1：任意の 2 つの規則で、道具が `tighten` と答えたら、前に止まって後で通る入力が見つからない。
+- PROP-REL-001：任意の 2 つの規則で、道具が `tighten` と答えたら、前に止まって後で通る入力が見つからない。
 - 過去の緩める変更の例と、分けて緩める例の集まりで、`loosen` が 100% 付く。
 - 印の付かない緩めが、毎月の見直しで 0 件（ADR-0013 の Confirmation）。

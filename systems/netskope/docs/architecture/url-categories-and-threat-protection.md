@@ -218,7 +218,7 @@ sequenceDiagram
 | — | — | `malicious` | `malicious` | — |
 | どちらかが `suspicious`（`malicious` なし） | | `malicious` 以外 | `suspicious` | — |
 | `clean` | `clean` | `malicious` 以外 | `clean` | — |
-| `clean` | 失敗（時間切れ・誤り） | `malicious` 以外 | `clean`（`degraded`） | DT-FAIL-1 の F19（`remaining_engine_result`。`security_first` の危ない形式は `block`。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） |
+| `clean` | 失敗（時間切れ・誤り） | `malicious` 以外 | `clean`（`degraded`） | DT-FAIL-001 の F19（`remaining_engine_result`。`security_first` の危ない形式は `block`。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） |
 | 失敗 | 失敗 | `malicious` 以外 | `error` | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の「マルウェアの検査のエンジン」の行 |
 
 - ハッシュの評判の時間切れ・誤りは、評判なしで静的の結果だけで決める（ADR-0009）。`legal.scan_hash_lookup_offshore_allowed` が `false` で受け口が日本の外なら、評判を引かない（ADR-0043）。

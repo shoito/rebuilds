@@ -4,7 +4,7 @@
 - 対応するアラート: 承認のない署名、HSM の記録との食い違い、鍵の漏れの知らせ
 - 最終確認日: 2026-12-23
 
-事故ごとの対処の正本は [ADR-0003](../decisions/0003-trust-chain-and-key-custody.md) の DT-KEY-1、時間の目標は [signing-and-keys.md](../architecture/signing-and-keys.md) の 7 節。
+事故ごとの対処の正本は [ADR-0003](../decisions/0003-trust-chain-and-key-custody.md) の DT-KEY-001、時間の目標は [signing-and-keys.md](../architecture/signing-and-keys.md) の 7 節。
 
 ## 症状
 

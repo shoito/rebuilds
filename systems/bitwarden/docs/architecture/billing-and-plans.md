@@ -70,7 +70,7 @@
 - 判定はサーバーだけが行う。守りの操作は、使える機能の判定を通さない。
 - **原則は 1 つ：守りだけを別に売らない。** 共有を使える組織は、その共有を守り、戻す操作を必ず使える（[ADR-0067](../decisions/0067-plans-entitlements-and-seats.md)）。有料なのは、組織で共有し管理することの全体である。監査と方針の扱いは P11 の判断に含める。
 
-### 4.2 契約の状態（DT-BILL-1）
+### 4.2 契約の状態（DT-BILL-001）
 
 表が正本で、図は要約である。状態を書くのは `transitionContract()` だけにする。
 
@@ -108,7 +108,7 @@ stateDiagram-v2
 - 日数は仮の値で、`billing.*` の設定に置く。
 - チャージバックは「請求の失敗」と同じに扱う。
 
-### 4.3 状態ごとにできること（DT-BILL-2）
+### 4.3 状態ごとにできること（DT-BILL-002）
 
 | 操作 | `trialing`・`active`・`past_due` | `restricted` | `ended` |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ stateDiagram-v2
 - 競合の解決で「負けた値を残すための新しい項目」（[ADR-0007](../decisions/0007-encrypted-sync-and-conflicts.md) のパスキーの分割）が要るときは、`restricted` でも受ける。端末は、元の項目の ID を付けて送る。
 - `ops.billing_enforcement_enabled` を切ると、どの契約も `restricted` と `ended` へ進まない。請求の側の障害で、大勢を止めないためである。
 
-### 4.4 席の数え方（DT-BILL-3）
+### 4.4 席の数え方（DT-BILL-003）
 
 | 人の状態（名簿） | 席 |
 | --- | --- |
@@ -169,7 +169,7 @@ sequenceDiagram
     A->>A: 受け口に 1 回だけ入れる
     K->>P: 申し込みの番号で照会する
     P-->>K: 結果
-    K->>A: DT-BILL-1 で状態を変える
+    K->>A: DT-BILL-001 で状態を変える
     A-->>O: 使えるようになったことを知らせる
 ```
 
@@ -240,10 +240,10 @@ gantt
 
 ## 8. テスト
 
-- 表駆動：DT-BILL-1 の全部の組（表にない組は拒む）、DT-BILL-2、DT-BILL-3。
-- PROP-BILL-1：任意の参加と脱退の列で、請求の席が素直な計算と一致する。
-- PROP-BILL-2：任意の状態の列で、`ended` の前の項目が読め、更新が通る。
-- PROP-BILL-3：3 回の知らせの記録なしに `ended` にならない。
+- 表駆動：DT-BILL-001 の全部の組（表にない組は拒む）、DT-BILL-002、DT-BILL-003。
+- PROP-BILL-001：任意の参加と脱退の列で、請求の席が素直な計算と一致する。
+- PROP-BILL-002：任意の状態の列で、`ended` の前の項目が読め、更新が通る。
+- PROP-BILL-003：3 回の知らせの記録なしに `ended` にならない。
 - 障害の注入：知らせの重複・逆順・欠け、照会の時間切れ。
 - 通信の検査：代行へ送る項目が、許可の一覧と一致する。
 
@@ -252,8 +252,8 @@ gantt
 | Story | Epic |
 | --- | --- |
 | `plans-and-billing`：プラン、契約の状態、代行 | E12 |
-| `seat-counting`：DT-BILL-3 と日割り | E12 |
-| `restricted-mode`：DT-BILL-2 と、クライアントの表示 | E12（E8 の書き込みの判定に足す） |
+| `seat-counting`：DT-BILL-003 と日割り | E12 |
+| `restricted-mode`：DT-BILL-002 と、クライアントの表示 | E12（E8 の書き込みの判定に足す） |
 | `billing-reconciliation`：毎日の照らし合わせ | E12 |
 | `final-confirmation-screen`：申し込みの最終の画面（L7 の後） | E12 |
 | `store-billing-inquiry`：Apple への問い合わせ | E6 |
@@ -272,7 +272,7 @@ gantt
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- quality.md：DT-BILL-1〜3、PROP-BILL-1〜3。E12 の終わりの条件に「`restricted` で退職者を外し、鍵を替えられる」。
+- quality.md：DT-BILL-001〜003、PROP-BILL-001〜003。E12 の終わりの条件に「`restricted` で退職者を外し、鍵を替えられる」。
 - runbooks：`billing-provider-outage.md`（計画、E12）。README の 2 節に `ops.billing_enforcement_enabled`。
 - data-model：
   - `org_contracts`：組織、プラン、状態、期間の始めと終わり、`billing_source`、代行の番号、解約の予約、`restricted_at`

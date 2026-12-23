@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | A2（配信の取り下げ）と公開の戻しで「前の正しいビルドへ戻る」と読めたが、端末は小さい番号のビルドを入れない（DC-4） | 戻しが効くのは、まだ更新していない端末だけ。更新した端末は、大きい番号の直したビルドか A4 で直す。DC-4 に例外は作らない | [ADR-0002](../decisions/0002-stopping-apps-after-release.md)、[ADR-0005](../decisions/0005-app-build-version-metadata-model.md)、[README.md](README.md) の 1.5 節、[intent.md](../intent.md)、[app-catalog-and-submission.md](app-catalog-and-submission.md) の 7 節、[malicious-app-stop.md](../runbooks/malicious-app-stop.md)、[mistaken-stop.md](../runbooks/mistaken-stop.md)、[deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
 | A2・A3 に「自動の仮の措置」が含まれるか、読みが割れた | A1〜A3 は、既知のマルウェアとの完全な一致のときだけ、24 時間の仮の措置を自動で置ける。起動は止めない。A4〜A6 は自動にしない | [ADR-0002](../decisions/0002-stopping-apps-after-release.md) |
-| 開発者のアカウントだけを止める段が DT-ENF-1 にない | アカウントの制限は DT-DEV-3 が正本。DT-ENF-1 は端末と配信の措置だけを持つ | [ADR-0002](../decisions/0002-stopping-apps-after-release.md)、[ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md)、[security-and-operations.md](security-and-operations.md) の DT-OPS-2 |
+| 開発者のアカウントだけを止める段が DT-ENF-001 にない | アカウントの制限は DT-DEV-003 が正本。DT-ENF-001 は端末と配信の措置だけを持つ | [ADR-0002](../decisions/0002-stopping-apps-after-release.md)、[ADR-0004](../decisions/0004-review-pipeline-and-human-decisions.md)、[security-and-operations.md](security-and-operations.md) の DT-OPS-002 |
 | 停止の一覧の鍵が漏れたときの手が「連番を飛ばす」だった | 世代（`epoch`）を上げた全体の写しを、先に配ってある次の鍵で出す | [ADR-0003](../decisions/0003-trust-chain-and-key-custody.md)、[signing-key-compromise.md](../runbooks/signing-key-compromise.md)、[AGENTS.md](../../AGENTS.md) |
 | 中間の鍵の「2 年」が、使う期間か証明書の期限か | 使う期間が 2 年、証明書は 3 年（先に配る 1 年を足す） | [ADR-0003](../decisions/0003-trust-chain-and-key-custody.md) |
 | ほかのストアの認可の一覧に署名する鍵が、鍵の表になかった | `store-registry-signing` を足した。目録には配る先（`distribution_targets`）を載せ、端末は V6a で確かめる | [ADR-0003](../decisions/0003-trust-chain-and-key-custody.md)、[openness.md](openness.md) の 12 節、[signing-key-compromise.md](../runbooks/signing-key-compromise.md) |
@@ -25,10 +25,10 @@
 | 「有効な権利が 1 つだけ」と、家族を抜けた後の 7 日に自分で買えることが両立しない | 1 つだけの制約は、自分で手に入れた行だけに当てる | [ADR-0007](../decisions/0007-purchase-and-entitlement-model.md) |
 | 契約の期間の計算が UTC か、契約の地域の暦か。60 日を失敗の日から数えるか | 保存は UTC、計算は地域の暦。60 日は期間の終わりから数える。措置だけで `revoked` にしない | [ADR-0008](../decisions/0008-subscription-lifecycle.md) |
 | 自動で認める返金が「二重の請求と措置だけ」 | 計算で決まる返しと、閉じた注文の遅れた成功を足した | [ADR-0009](../decisions/0009-money-ledger-tax-and-payouts.md) |
-| チャージバックで、開いた時に開発者の口座から引く（DT-RFN-2）か、負けた時か（台帳の 8.1 節） | 負けた時だけ。開いている間は `suspense:chargeback` に置く | [refunds-and-notifications.md](refunds-and-notifications.md) の DT-RFN-2、[ADR-0062](../decisions/0062-chargebacks-and-entitlements.md) |
+| チャージバックで、開いた時に開発者の口座から引く（DT-RFN-002）か、負けた時か（台帳の 8.1 節） | 負けた時だけ。開いている間は `suspense:chargeback` に置く | [refunds-and-notifications.md](refunds-and-notifications.md) の DT-RFN-002、[ADR-0062](../decisions/0062-chargebacks-and-entitlements.md) |
 | 「名前の完全な一致はいつも先頭」では、一般の語を名前に取った者が検索を占める | 一般の語だけの名前は、式で並べる | [ADR-0011](../decisions/0011-search-ranking-and-review-integrity.md) |
 | 起動の合図を 1 件ごとに数えると、「端末のアプリは集計だけ」と両立しない | アカウントと結ばないチケットで、28 日後に 1 ビットだけ | [ADR-0011](../decisions/0011-search-ranking-and-review-integrity.md)、[device-contract.md](device-contract.md) の 10 節 |
-| 譲渡の対応表が PROP-PRV-1（開発者をまたいで同じ人と分からない）に反する | 譲渡したそのアプリの分だけを例外とした | [ADR-0012](../decisions/0012-privacy-and-minors.md) |
+| 譲渡の対応表が PROP-PRV-001（開発者をまたいで同じ人と分からない）に反する | 譲渡したそのアプリの分だけを例外とした | [ADR-0012](../decisions/0012-privacy-and-minors.md) |
 | 段階のリリースの自動の停止、チャンクの大きさ、URL の期限が、ADR-0006 と領域で違う | 領域の値（下限での判定、詰め合わせ 8 MiB、4 分）に揃えた | [ADR-0006](../decisions/0006-variant-delta-and-staged-distribution.md) |
 | A4 の後、直したビルドが出ないことを、定期購入の側が知る出来事がない | 7 日で `enforcement.unresolved` を送る | [enforcement.md](enforcement.md) の 6.1 節、[subscriptions.md](subscriptions.md) の 4 節 |
 | 審査の決定の署名の Story の名前が 2 つ | `reviewer-decision-signatures` にまとめ、E6 に置いた | [signing-and-keys.md](signing-and-keys.md)、[roadmap.md](../roadmap.md) |
@@ -42,7 +42,7 @@
 - [quality.md](../quality.md)：性質と決定表の一覧、2.2.1 節の重点（H を足した）、4 節の判定の基準、5 節の Epic ごとの合否。
 - [runbooks/README.md](../runbooks/README.md)：SLI、上限と `ops.*`、計画の手順と中身、定期作業。新しい手順の文書は作らず、計画に入れた。既存の 5 本を直した。
 - [roadmap.md](../roadmap.md)：Story をすべて Epic の表に入れ、Epic をまたぐ前後を書いた。
-- 領域どうしの求めは、受ける側にあるかを確かめ、なかったものを足した（更新の大きさの見積もり、再発行の前の本人の確認、見直しの対象の選択、`reach_token` と CloudTrail の置き場所、DT-OPS-2 の 4 行）。
+- 領域どうしの求めは、受ける側にあるかを確かめ、なかったものを足した（更新の大きさの見積もり、再発行の前の本人の確認、見直しの対象の選択、`reach_token` と CloudTrail の置き場所、DT-OPS-002 の 4 行）。
 
 ### 判断に回したもの
 
@@ -177,7 +177,7 @@
 
 ほかの領域と合わせたこと：
 
-- DT-DEV-1 の F8 の「復旧」は、だれの復旧かを書いていなかった。組織の全体を止めるのは `owner` の復旧だけとし、ほかの人の復旧は、その人の操作だけを止める。`admin` 1 人の電話の故障で、500 人の組織の公開が止まらないようにするためである。
+- DT-DEV-001 の F8 の「復旧」は、だれの復旧かを書いていなかった。組織の全体を止めるのは `owner` の復旧だけとし、ほかの人の復旧は、その人の操作だけを止める。`admin` 1 人の電話の故障で、500 人の組織の公開が止まらないようにするためである。
 - 家族の管理の操作には 24 時間の取り消しの間がある。復旧の 72 時間とは重ねず、72 時間が過ぎてから申し込めることにした。
 
 残したもの：子どもの復旧と保護者の確かめ（L7）、書類での確かめと保持の期間（L9）、弱い復旧の後の購入の停止（P15）。

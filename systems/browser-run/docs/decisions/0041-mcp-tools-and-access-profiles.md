@@ -48,5 +48,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- `injection-suite`：最悪の引数で `session_open` を呼び続け、登録した設定の外のホストに 1 つも届かない（PROP-MCP-1）。
+- `injection-suite`：最悪の引数で `session_open` を呼び続け、登録した設定の外のホストに 1 つも届かない（PROP-MCP-001）。
 - 他人のセッションの番号で全部の道具を呼び、断られる。

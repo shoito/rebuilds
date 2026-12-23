@@ -67,5 +67,5 @@ PoP の中の機器の構成と、PoP の中での負荷の分散を決める。
 
 ## Confirmation
 
-- 試験（検証の PoP）：機械 1 台の drain で、切れた流れ 0（10 分の中で終わる流れ）。機械 1 台の電源断で、他の機械の流れが切れない（resilient hashing の確かめ。PROP-POP-1）。
+- 試験（検証の PoP）：機械 1 台の drain で、切れた流れ 0（10 分の中で終わる流れ）。機械 1 台の電源断で、他の機械の流れが切れない（resilient hashing の確かめ。PROP-POP-001）。
 - 見張り：機械ごとの CPU・帯域・流れの数の偏り（observability の領域）。

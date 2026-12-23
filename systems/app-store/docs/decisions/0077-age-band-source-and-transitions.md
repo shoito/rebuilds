@@ -19,7 +19,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。扱いの正本は [family-and-minors.md](../architecture/family-and-minors.md) の DT-FAM-3。
+1 を採用する。扱いの正本は [family-and-minors.md](../architecture/family-and-minors.md) の DT-FAM-003。
 
 - 生年月日は、アカウントの金庫にだけ置く。ほかのサービスと端末には区分だけを渡し、区分が変わる日は渡さない。
 - 出どころ（`age_source`）は、`self_declared`・`guardian_set`・`verified` の 3 つ。後のものほど強い。強い出どころの値を、弱い出どころで上書きできない。
@@ -41,6 +41,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-FAM-3 の全行。うるう日の生まれ（2 月 29 日）を含む。うるう年でない年は 3 月 1 日に切り替える。
+- 表駆動：DT-FAM-003 の全行。うるう日の生まれ（2 月 29 日）を含む。うるう年でない年は 3 月 1 日に切り替える。
 - ログの走査：生年月日が、金庫の外の表・ログ・通知にない。
-- 性質：弱い出どころの操作で、区分が上がらない（PROP-FAM-3）。
+- 性質：弱い出どころの操作で、区分が上がらない（PROP-FAM-003）。

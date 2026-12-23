@@ -87,7 +87,7 @@ flowchart LR
 | T2 | T1 に加え、種の持ち出し | `login-keys` の侵害 | 弱いマスターパスワードの利用者の中身 | S1、S2、組の分け方、KMS の照らし合わせ |
 | T3 | 悪いクライアントの配布 | 署名、ストア、CDN、依存 | 動かした全員の中身 | [client-release.md](client-release.md) |
 | T4 | API の応答の書き換え | `prod` の侵害 | 確かめていない公開鍵、新しい端末への古い状態 | 端末の側の検証（[ADR-0004](../decisions/0004-ciphertext-format-and-crypto-agility.md)、[ADR-0005](../decisions/0005-organization-sharing-and-key-verification.md)、[ADR-0007](../decisions/0007-encrypted-sync-and-conflicts.md)） |
-| T5 | 他人の暗号文を取る | 認可の誤り | 暗号文と時刻 | RLS、鍵の境界、PROP-SEC-1 |
+| T5 | 他人の暗号文を取る | 認可の誤り | 暗号文と時刻 | RLS、鍵の境界、PROP-SEC-001 |
 | T6 | 偽の回復・端末の追加 | メールの乗っ取り、サポートへのなりすまし | 組織の項目 | 止められない知らせ、待ち、サポートに権限がない |
 | T7 | 運用者の乗っ取り | 端末のマルウェア、フィッシング | 届く組の範囲 | ADR-0075、FIDO2 の鍵、1 時間の権限 |
 | T8 | 記録・問い合わせからの漏れ | 異常の報告、チケットの添付 | 平文の一部 | 送る項目の許可の一覧、受け取った平文を消す手順 |
@@ -113,7 +113,7 @@ flowchart LR
 
 ## 5. 運用者の権限
 
-### 5.1 組と権限（DT-SEC-1）
+### 5.1 組と権限（DT-SEC-001）
 
 1 人は、1 つの組だけに入る（ADR-0075）。表が正本で、「×」は頼んでも出ない権限である。
 
@@ -279,9 +279,9 @@ sequenceDiagram
 
 ## 11. テスト
 
-- 表駆動：DT-SEC-1 の「×」を、全部の役割で呼び、拒まれることを毎日確かめる。
-- PROP-SEC-1：任意の 2 人の利用者と 2 つの組織で、任意の API の列を流し、権限のない暗号文・名簿・監査が返らない。
-- PROP-SEC-2：任意の割り当ての変更の列で、`data` と `login-keys` の両方に届く人が出ない。
+- 表駆動：DT-SEC-001 の「×」を、全部の役割で呼び、拒まれることを毎日確かめる。
+- PROP-SEC-001：任意の 2 人の利用者と 2 つの組織で、任意の API の列を流し、権限のない暗号文・名簿・監査が返らない。
+- PROP-SEC-002：任意の割り当ての変更の列で、`data` と `login-keys` の両方に届く人が出ない。
 - 目印の値の検査（NFR-013）。
 - 外部の診断：K1（DB の写しを渡す）に、7.2 節の想定を足す。
 - 訓練：起動と関係のない KMS の復号、覚えのない署名、運用者の乗っ取り。
@@ -294,7 +294,7 @@ sequenceDiagram
 | `jit-access`：期限つきの権限、行の上限、自動の停止 | E1（枠）、E13 |
 | `key-ledger-check`：台帳と実物の突き合わせ | E1 |
 | `kms-usage-reconciliation`：復号と起動の照らし合わせ | E3 |
-| `rls-and-object-binding`：認可と PROP-SEC-1 | E4、E8 |
+| `rls-and-object-binding`：認可と PROP-SEC-001 | E4、E8 |
 | `vulnerability-intake`：`security.txt`、窓口、方針の文 | E13 の前。試しの公開より先 |
 | `external-pentest`：K1 と 7.2 節 | E13 |
 
@@ -310,7 +310,7 @@ sequenceDiagram
 
 ## 14. quality.md・runbooks・data-model への項目
 
-- quality.md：DT-SEC-1、PROP-SEC-1・2。リスクの表に「運用者の 1 人の乗っ取りで、DB と種の両方に届く」。
+- quality.md：DT-SEC-001、PROP-SEC-001・002。リスクの表に「運用者の 1 人の乗っ取りで、DB と種の両方に届く」。
 - runbooks：`operator-compromise.md`（計画、E13）、`vulnerability-report.md`（計画、E13）。5 節に、台帳の突き合わせ（四半期）と、組の割り当ての見直し（四半期）。
 - data-model：
   - `privileged_access_grants`：人、組、権限、案件、承認した人、始めと終わり、読んだ行の数、見直した人（`security` のアカウントに置き、`log-archive` にも書く）

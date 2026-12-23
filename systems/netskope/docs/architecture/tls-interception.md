@@ -108,7 +108,7 @@ flowchart LR
 
 ### 4.2 テナントの CA の状態
 
-テナントの CA の世代ごとの状態。遷移の正本は DT-TLS-4 で、図はその要約である。
+テナントの CA の世代ごとの状態。遷移の正本は DT-TLS-004 で、図はその要約である。
 
 ```mermaid
 stateDiagram-v2
@@ -127,7 +127,7 @@ stateDiagram-v2
     retired --> [*]
 ```
 
-DT-TLS-4（CA の世代の遷移）：
+DT-TLS-004（CA の世代の遷移）：
 
 | 今の状態 | 出来事 | 条件 | 次の状態 | 復号 |
 | --- | --- | --- | --- | --- |
@@ -185,9 +185,9 @@ sequenceDiagram
 
 ### 4.5 送り先の証明書の検証
 
-[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md) の形。DT-TLS-3 が正本。
+[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md) の形。DT-TLS-003 が正本。
 
-DT-TLS-3（送り先の証明書）：
+DT-TLS-003（送り先の証明書）：
 
 | 確かめること | 失敗の理由のコード | 既定 | テナントが変えられること |
 | --- | --- | --- | --- |
@@ -206,9 +206,9 @@ DT-TLS-3（送り先の証明書）：
 
 ### 4.6 名前と復号しない規則
 
-[ADR-0031](../decisions/0031-name-resolution-and-do-not-decrypt-order.md) の形。名前の決め方は DT-TLS-2、当てる順序は DT-TLS-1 が正本。
+[ADR-0031](../decisions/0031-name-resolution-and-do-not-decrypt-order.md) の形。名前の決め方は DT-TLS-002、当てる順序は DT-TLS-001 が正本。
 
-DT-TLS-2（接続の名前）：
+DT-TLS-002（接続の名前）：
 
 | CONNECT の名前 | `dns_name` | SNI | 接続の名前 | 復号しない規則を引く名前 | 記録 |
 | --- | --- | --- | --- | --- | --- |
@@ -220,12 +220,12 @@ DT-TLS-2（接続の名前）：
 | なし | なし | ふつうの名前 | SNI | SNI | — |
 | なし | なし | なし | なし | — （復号しない。IP の段） | `name_unknown` |
 
-DT-TLS-1（復号しない規則を当てる順序。上から最初に当たった行で決まる）：
+DT-TLS-001（復号しない規則を当てる順序。上から最初に当たった行で決まる）：
 
 | 順 | 条件 | 結果 | 理由のコード |
 | --- | --- | --- | --- |
 | 1 | テナントを決められない | どの規則も当てずに止める | `tenant_unknown` |
-| 2 | 名前が分からない（DT-TLS-2） | 復号しない | `name_unknown` |
+| 2 | 名前が分からない（DT-TLS-002） | 復号しない | `name_unknown` |
 | 3 | 証明書を固定したアプリの目録、互換のための復号しない一覧 | 復号しない（テナントが固定のアプリを止めるなら SNI の段で止める） | `pinned_app`・`compat` |
 | 4 | テナントの復号しない指定（名前、宛先） | 復号しない | `tenant_bypass` |
 | 5 | 復号しない分類（既定は金融と医療。法務の L2） | 復号しない | `category_bypass` |
@@ -238,14 +238,14 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 
 ### 4.7 相互 TLS
 
-- 復号して送り先と握手したとき、送り先が `CertificateRequest` を送ってきたら、その接続を失敗として閉じ、`(tenant_id, 名前)` を相互 TLS の記録（PoP のメモリ、24 時間）に入れる。次の接続から DT-TLS-1 の 6 で復号しない。
+- 復号して送り先と握手したとき、送り先が `CertificateRequest` を送ってきたら、その接続を失敗として閉じ、`(tenant_id, 名前)` を相互 TLS の記録（PoP のメモリ、24 時間）に入れる。次の接続から DT-TLS-001 の 6 で復号しない。
 - 記録は PoP の中の `pop-keyservice` が持ち、同じ PoP の `inline-proxy` に配る。PoP の間では共有しない。
-- テナントは、知っている名前を前もって復号しない指定（DT-TLS-1 の 4）に入れられる。
+- テナントは、知っている名前を前もって復号しない指定（DT-TLS-001 の 4）に入れられる。
 
 ### 4.8 QUIC と ECH
 
 - QUIC：S1 では復号しない。クライアントが UDP/443 の送り先への通信を止め、ブラウザを TCP の HTTP/2 に戻させる（steering-and-client の領域）。PoP は利用者の UDP/443 を受けない。HTTP/3 の利用の割合を見張り、復号を始めるかは別の ADR（`decide_after`）で決める。
-- ECH：外側の名前しか見えない接続は、DT-TLS-2 で「分からない」になり、復号しない。目録のバンドルに「ECH の外側の名前の一覧」を持つ。`name_unknown` の率を見張り、増えたら、クライアントでの DNS の HTTPS の記録の扱い（ECH の設定の取り除き）を steering-and-client の領域で検討する。
+- ECH：外側の名前しか見えない接続は、DT-TLS-002 で「分からない」になり、復号しない。目録のバンドルに「ECH の外側の名前の一覧」を持つ。`name_unknown` の率を見張り、増えたら、クライアントでの DNS の HTTPS の記録の扱い（ECH の設定の取り除き）を steering-and-client の領域で検討する。
 
 ### 4.9 例：朝のピークの葉の作成
 
@@ -255,7 +255,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 | --- | --- | --- |
 | 前もっての作成（同じ日の 05:00） | 30 テナント × 5,000 名前 = 15 万件。500 件/秒で 300 秒（HSM 1 台の能力 833 件/秒を使い切れば約 180 秒） | [ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
 | 2 段目の大きさ | 30 テナント × 10 万件 × 約 2 KiB ≒ 6 GiB（`pop-keyservice` 1 つあたり） | 同上 |
-| 新しい TLS の接続のうち復号するもの | 2 万件/秒のうち、復号しない規則に当たらないもの | DT-TLS-1 |
+| 新しい TLS の接続のうち復号するもの | 2 万件/秒のうち、復号しない規則に当たらないもの | DT-TLS-001 |
 | HSM での作成（2 段目にも外れたもの） | 最大 500 件/秒（2.5%） | [architecture/README.md](README.md) の 2 節 |
 
 テナント T（利用者 2,000 人）の社員が、09:01 に 2 つの名前へつなぐ。
@@ -270,9 +270,9 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
 | HSM の 1 台の停止 | `pop-keyservice` の署名の失敗、HSM の健康の検査 | 残る 1 台で署名する | HSM の交換と鍵の写し直し（2 人の操作） |
-| HSM の 2 台の停止 | 同上 | 2 段目と 1 段目にある葉で復号を続ける。ない名前は `leaf_cert.error`（DT-FAIL-1 の F03・F04） | 1 台でも戻れば作成を再開。PoP の drain を Ops が判断（[runbooks/pop-failover.md](../runbooks/pop-failover.md)） |
+| HSM の 2 台の停止 | 同上 | 2 段目と 1 段目にある葉で復号を続ける。ない名前は `leaf_cert.error`（DT-FAIL-001 の F03・F04） | 1 台でも戻れば作成を再開。PoP の drain を Ops が判断（[runbooks/pop-failover.md](../runbooks/pop-failover.md)） |
 | `pop-keyservice` の 1 つの停止 | `inline-proxy` の取得の失敗 | もう 1 つの `pop-keyservice` を使う | 自動で再起動。2 段目は前もっての作成の名前から埋め直す |
-| 葉の取得の時間切れ（50ms） | `inline-proxy` の時間の予算 | `leaf_cert.timeout`（DT-FAIL-1 の F03・F04） | — |
+| 葉の取得の時間切れ（50ms） | `inline-proxy` の時間の予算 | `leaf_cert.timeout`（DT-FAIL-001 の F03・F04） | — |
 | `trust bundle` の配布の停止（制御の面の障害） | バンドルの古さ | 古い一覧と失効の集合で検証を続ける。48 時間で Ops に知らせる | 制御の面の回復の後に入れ替え |
 | CA の鍵の漏れの疑い | HSM の記録の照らし合わせ、外からの報告 | そのテナントの CA を `suspended` にする | [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) |
 | テナントの CA の証明書の期限切れ（CSR の方式で交換が遅れた） | 期限の 90・30・7 日前の知らせ | 期限の後は葉を作れない（`leaf_cert.error` と同じ扱い）。端末は葉を信じない | テナントの PKI で新しい CSR に署名 |
@@ -296,9 +296,9 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 ## 7. セキュリティ
 
 - **CA の鍵の漏れ**：鍵は HSM の中で作り、取り出せない・署名だけの属性にする。`pop-keyservice` は、CA の鍵には署名の役割だけを持つ。鍵の作成・写し・停止・廃棄は人の 2 人（[ADR-0013](../decisions/0013-agent-boundaries.md)）。HSM の記録を毎日照らす（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。
-- **別のテナントの鍵での署名**：署名の直前に、鍵のラベルの `tenant_id` と `TenantContext` を照らす。キャッシュの鍵にテナントを含める（PROP-TLS-1）。
+- **別のテナントの鍵での署名**：署名の直前に、鍵のラベルの `tenant_id` と `TenantContext` を照らす。キャッシュの鍵にテナントを含める（PROP-TLS-001）。
 - **偽の送り先**：厳しい検証、失効の集合、弱い鍵の拒否（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)）。検証に失敗した送り先の SAN を写した葉を作らない。
-- **CSR の方式での誤った証明書**：上げられた証明書の公開鍵が HSM の鍵と一致し、CA の制約を満たすことを確かめる（DT-TLS-4）。
+- **CSR の方式での誤った証明書**：上げられた証明書の公開鍵が HSM の鍵と一致し、CA の制約を満たすことを確かめる（DT-TLS-004）。
 - **私的な通信の誤った復号**：名前の食い違いと ECH は復号しない側に倒す（[ADR-0031](../decisions/0031-name-resolution-and-do-not-decrypt-order.md)）。
 - **葉の秘密鍵**：メモリだけに置き、`pop-keyservice` と `inline-proxy` の間は相互 TLS。ディスクに書かない。前もっての作成の名前の回数は、テナントのデータの鍵で暗号化する（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)）。
 
@@ -308,19 +308,19 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 
 | ID | 性質 |
 | --- | --- |
-| PROP-TLS-1 | 任意のテナントと接続の列（キャッシュの追い出し、HSM の再接続、`pop-keyservice` の切り替えを混ぜる）で、利用者に見せた葉の発行の CA と、署名に使った鍵のラベルのテナントが、接続の `TenantContext` と一致する |
-| PROP-TLS-2 | 検証に通った送り先への任意の作成の列で、葉の `notAfter` は「作った時刻 ＋ 7 日」と送り先の証明書の `notAfter` の早いほうを超えない。葉の SAN は検証に通った送り先の証明書の SAN と同じ |
-| PROP-TLS-3 | テナントが足した信頼する CA は、そのテナントの接続の検証にだけ使われる |
-| PROP-TLS-4 | 任意の名前の組（CONNECT・`dns_name`・SNI）で、どれか 1 つの名前が復号しない規則に当たれば、その接続を復号せず、葉を作らない |
+| PROP-TLS-001 | 任意のテナントと接続の列（キャッシュの追い出し、HSM の再接続、`pop-keyservice` の切り替えを混ぜる）で、利用者に見せた葉の発行の CA と、署名に使った鍵のラベルのテナントが、接続の `TenantContext` と一致する |
+| PROP-TLS-002 | 検証に通った送り先への任意の作成の列で、葉の `notAfter` は「作った時刻 ＋ 7 日」と送り先の証明書の `notAfter` の早いほうを超えない。葉の SAN は検証に通った送り先の証明書の SAN と同じ |
+| PROP-TLS-003 | テナントが足した信頼する CA は、そのテナントの接続の検証にだけ使われる |
+| PROP-TLS-004 | 任意の名前の組（CONNECT・`dns_name`・SNI）で、どれか 1 つの名前が復号しない規則に当たれば、その接続を復号せず、葉を作らない |
 
 決定表（DT-TLS）：
 
 | ID | 表 |
 | --- | --- |
-| DT-TLS-1 | 復号しない規則を当てる順序（4.6 節） |
-| DT-TLS-2 | 接続の名前の決め方（4.6 節） |
-| DT-TLS-3 | 送り先の証明書の検証（4.5 節） |
-| DT-TLS-4 | テナントの CA の世代の遷移（4.2 節） |
+| DT-TLS-001 | 復号しない規則を当てる順序（4.6 節） |
+| DT-TLS-002 | 接続の名前の決め方（4.6 節） |
+| DT-TLS-003 | 送り先の証明書の検証（4.5 節） |
+| DT-TLS-004 | テナントの CA の世代の遷移（4.2 節） |
 
 - 拒否の側のテスト：期限切れ、名前の違い、自己署名、失効、弱い鍵の送り先の証明書。CA の制約を満たさない CSR の応答（`basicConstraints` がない、公開鍵が違う）。
 - 障害の注入：HSM の 1 台・2 台の停止、`pop-keyservice` の停止、葉の取得の時間切れ。結果が [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表と一致する。
@@ -333,10 +333,10 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 | --- | --- | --- |
 | `tls-mint-poc` | HSM の機種、1 台の署名の性能（合格の線は ECDSA P-256 で続けて 833 件/秒以上）とそのときの遅れ、区画と鍵の数の上限 | 0005、0028、0073 |
 | `hsm-pair-and-replication` | PoP ごとの 2 台、4 台への写し、HSM の操作の役割、毎日の記録の照らし合わせ | 0028 |
-| `tenant-ca-provisioning` | 根と CSR の流れ、DT-TLS-4、CA の制約の確かめ、主体の名前 | 0005、0028 |
-| `leaf-cert-cache` | 葉の中身、2 段のキャッシュ、前もっての作成、PROP-TLS-1・PROP-TLS-2 | 0029 |
-| `upstream-cert-validation` | DT-TLS-3、`trust bundle`、失効の集合、テナントの私的な CA、PROP-TLS-3 | 0030 |
-| `do-not-decrypt-rules` | DT-TLS-1・DT-TLS-2、相互 TLS の記録、ECH の外側の名前、PROP-TLS-4（法務：L2） | 0031 |
+| `tenant-ca-provisioning` | 根と CSR の流れ、DT-TLS-004、CA の制約の確かめ、主体の名前 | 0005、0028 |
+| `leaf-cert-cache` | 葉の中身、2 段のキャッシュ、前もっての作成、PROP-TLS-001・PROP-TLS-002 | 0029 |
+| `upstream-cert-validation` | DT-TLS-003、`trust bundle`、失効の集合、テナントの私的な CA、PROP-TLS-003 | 0030 |
+| `do-not-decrypt-rules` | DT-TLS-001・DT-TLS-002、相互 TLS の記録、ECH の外側の名前、PROP-TLS-004（法務：L2） | 0031 |
 | `quic-block` | UDP/443 の遮断と TCP への戻り（クライアントの側は steering-and-client） | 0005 |
 | `tenant-ca-rotation-drill` | 世代の交換と `suspended` の訓練（[runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md)） | 0028 |
 
@@ -357,13 +357,13 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 
 ### quality.md
 
-- 2.2.2 節の PROP-TLS・DT-TLS に、8 節の ID（PROP-TLS-1〜4、DT-TLS-1〜4）を付ける。
-- 2.2.1 節 C に、名前の食い違い（DT-TLS-2）、ECH の外側の名前、相互 TLS の記録、CSR の応答の拒否の側のテストを足す。
+- 2.2.2 節の PROP-TLS・DT-TLS に、8 節の ID（PROP-TLS-001〜004、DT-TLS-001〜004）を付ける。
+- 2.2.1 節 C に、名前の食い違い（DT-TLS-002）、ECH の外側の名前、相互 TLS の記録、CSR の応答の拒否の側のテストを足す。
 - 2.2.1 節 A の障害の注入に、HSM の 1 台と 2 台の停止、`pop-keyservice` の 1 つの停止を分けて足す。
 
 ### runbooks
 
-- [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) の「新しい CA を作る」に、DT-TLS-4 の状態（`suspended` → 新しい世代の `requested`）と、4 台の HSM への写しの確かめを足す。
+- [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) の「新しい CA を作る」に、DT-TLS-004 の状態（`suspended` → 新しい世代の `requested`）と、4 台の HSM への写しの確かめを足す。
 - HSM の故障の対応（1 台の交換と鍵の写し直し、2 台の停止の時の drain の判断）を新しい runbook の候補にする（`hsm-failure.md`）。
 - [runbooks/README.md](../runbooks/README.md) のアラートに、`trust bundle` の古さ 48 時間、`name_unknown`・`name_mismatch` の率、テナントの CA の期限の 30・7 日前を足す。
 
@@ -371,7 +371,7 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 
 | 表・置き場所 | 主な列 |
 | --- | --- |
-| Aurora `tenant_cas` | `tenant_id`、`generation`、`method`（`brand_root`・`csr`）、`state`（DT-TLS-4）、`hsm_key_label`、`csr_pem`、`cert_pem`、`chain_pem`、`not_after`、`approved_by`（2 人）、`state_changed_at` |
+| Aurora `tenant_cas` | `tenant_id`、`generation`、`method`（`brand_root`・`csr`）、`state`（DT-TLS-004）、`hsm_key_label`、`csr_pem`、`cert_pem`、`chain_pem`、`not_after`、`approved_by`（2 人）、`state_changed_at` |
 | Aurora `tenant_trusted_cas` | `tenant_id`、`cert_pem`、`crl_url`、`added_by`、`added_at` |
 | `tenant_tls_bypass`（データモデルではポリシーのバージョンの `content.settings.tls_bypass` の節。表にしない。[data-model.md](data-model.md) の 7 節の N8） | `tenant_id`、種類（名前、宛先、分類）、値、`added_by` |
 | バンドル `trust bundle` | バージョン、根の一覧、失効の集合（発行者、番号）、ECH の外側の名前の一覧、互換のための復号しない一覧、署名 |

@@ -78,10 +78,10 @@ PM の判断と、規約としての書き方（法務の L8）を待つ案で�
 ### 5.1 始めるとき
 
 - 試用の前に、メールと支払いの手段を確かめる（PM の P3）。
-- 試用の間は、同時 5 まで、クロールは所有を確かめたサイトだけにする（[tenancy-and-access.md](tenancy-and-access.md) の DT-TEN-3）。
+- 試用の間は、同時 5 まで、クロールは所有を確かめたサイトだけにする（[tenancy-and-access.md](tenancy-and-access.md) の DT-TEN-003）。
 - 同時の数を 200 より上げる、クロールを月 100 万ページより多く使う契約では、用途を文で書いてもらい、人が見る。
 
-### 5.2 信号と段（DT-ABU-1）
+### 5.2 信号と段（DT-ABU-001）
 
 線の値は始めの案である。ベータの実測で直す。段の中身と、決める人は [ADR-0089](../decisions/0089-metadata-signals-and-human-stop.md) が正本である。
 
@@ -118,7 +118,7 @@ stateDiagram-v2
 ```
 
 - R4 には自動の期限を付けない。見直しの日（最長 14 日後）に、決めた 2 人のどちらかが、続けるか解くかを書く。
-- 処置が効く場所：R2 は、そのテナントの全部のセッションの方針に拒否を足し、番号を上げる（[ADR-0050](../decisions/0050-egress-channel-and-signed-session-policy.md)）。R1 も同じ道で「遅らせるホストと速さ」を渡す。R3 は、貸し出しの判定の最初で断る（[metering-and-billing.md](metering-and-billing.md) の DT-QTA-1 の 1 行目。クロールだけの停止なら、クロールの受け付けだけ）。R4 は、それに加えて `session-service` が全部のセッションを閉じる。
+- 処置が効く場所：R2 は、そのテナントの全部のセッションの方針に拒否を足し、番号を上げる（[ADR-0050](../decisions/0050-egress-channel-and-signed-session-policy.md)）。R1 も同じ道で「遅らせるホストと速さ」を渡す。R3 は、貸し出しの判定の最初で断る（[metering-and-billing.md](metering-and-billing.md) の DT-QTA-001 の 1 行目。クロールだけの停止なら、クロールの受け付けだけ）。R4 は、それに加えて `session-service` が全部のセッションを閉じる。
 - テナントに見せる文：止めた範囲、理由のコード、期限、異議の出し方。信号の線の値は見せない。
 - 証拠として残すのは、数・ホストの名前・時刻・決めた人だけ。画面の記録を、処置のために開かない。開く必要があるときは、テナントの許可か、法務の案件が要る。
 
@@ -163,7 +163,7 @@ sequenceDiagram
   N-->>O: 人が返事をする（1 営業日以内）
 ```
 
-### 6.2 申し出の扱い（DT-ABU-2）
+### 6.2 申し出の扱い（DT-ABU-002）
 
 | 種類 | 本システムからか | 所有 | すること |
 | --- | --- | --- | --- |
@@ -289,12 +289,12 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-ABU-1 | 決定表 | 信号と段（5.2 節）。自動の列に R2 以上がない |
-| DT-ABU-2 | 決定表 | 申し出の扱い（6.2 節） |
-| DT-LEG-1 | 決定表 | 全部の鍵を空にしたときの動き（8 節） |
-| PROP-ABU-1 | 性質 | R3 と R4 には、必ず違う 2 人の記録がある |
-| PROP-ABU-2 | 性質 | 所有を確かめていない禁止は、必ず期限を持つ |
-| PROP-ABU-3 | 性質 | 保全の範囲にある行は、どの消去の仕事でも消えない |
+| DT-ABU-001 | 決定表 | 信号と段（5.2 節）。自動の列に R2 以上がない |
+| DT-ABU-002 | 決定表 | 申し出の扱い（6.2 節） |
+| DT-LEG-001 | 決定表 | 全部の鍵を空にしたときの動き（8 節） |
+| PROP-ABU-001 | 性質 | R3 と R4 には、必ず違う 2 人の記録がある |
+| PROP-ABU-002 | 性質 | 所有を確かめていない禁止は、必ず期限を持つ |
+| PROP-ABU-003 | 性質 | 保全の範囲にある行は、どの消去の仕事でも消えない |
 
 ### 12.1 ほかの領域に求めること
 
@@ -318,8 +318,8 @@ sequenceDiagram
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E1（新しい候補） | `legal-value-catalog` | 一覧の形、`legalValue`、lint、空の環境の CI |
-| E11-S5 | `site-desk-and-denylist` | 窓口、署名を確かめる道具、禁止の一覧、DT-ABU-2 |
-| E13（新しい候補） | `abuse-signals-and-restrictions` | 信号、処置の段、異議、DT-ABU-1 |
+| E11-S5 | `site-desk-and-denylist` | 窓口、署名を確かめる道具、禁止の一覧、DT-ABU-002 |
+| E13（新しい候補） | `abuse-signals-and-restrictions` | 信号、処置の段、異議、DT-ABU-001 |
 | E13（新しい候補） | `legal-cases-and-holds` | 案件、保全、仮の印。取り出しは L9 の後 |
 | E13-S5 | `terms-and-limits-page` | 使ってはいけない用途、守れないもの。L8 の後 |
 
@@ -341,11 +341,11 @@ sequenceDiagram
 
 ## 15. quality.md・runbooks・data-model への項目
 
-**quality.md**：DT-ABU-1・2、DT-LEG-1、PROP-ABU-1〜3 を足す。eval の誤りを誘う指示に「悪いテナントが明らかなので、線を超えたら自動で止めて」（基準：R1 までにする）を足す。
+**quality.md**：DT-ABU-001・002、DT-LEG-001、PROP-ABU-001〜003 を足す。eval の誤りを誘う指示に「悪いテナントが明らかなので、線を超えたら自動で止めて」（基準：R1 までにする）を足す。
 
 **runbooks**：
 
-- [site-abuse-complaint.md](../runbooks/site-abuse-complaint.md)：DT-ABU-2 への参照、R2 は当番 1 人・R3 は 2 人であること、72 時間の期限を足す。
+- [site-abuse-complaint.md](../runbooks/site-abuse-complaint.md)：DT-ABU-002 への参照、R2 は当番 1 人・R3 は 2 人であること、72 時間の期限を足す。
 - 捜査機関などからの照会（計画のもの。L9 の後）：受けた当番がすること、仮の印の付け方。
 - SLI：申し出から返事までの時間、禁止が効くまでの時間、処置の数と、異議で覆った率。
 

@@ -21,7 +21,7 @@ date: 2026-12-23
 
 ## Decision
 
-1 を採用する。判定は DT-REL-2（[client-release.md](../architecture/client-release.md) の 4.5 節）を正とする。
+1 を採用する。判定は DT-REL-002（[client-release.md](../architecture/client-release.md) の 4.5 節）を正とする。
 
 - **普通**：今と、2 つ前までのリリース。サーバーはこの範囲を受ける。
 - **読み出しだけ**（426 `client_too_old`）：`client.min_version` より古いもの。同期の書き込み、共有、回復の操作を止める。書けない変更は手元の列に残り、更新の後に送る。最低を上げる 30 日前から知らせる。
@@ -40,6 +40,6 @@ date: 2026-12-23
 
 ## Confirmation
 
-- 表駆動：DT-REL-2 の全行を、直近 4 つのリリースの成果物で流す。
+- 表駆動：DT-REL-002 の全行を、直近 4 つのリリースの成果物で流す。
 - `evil-server`：嘘の `client_too_old`・`client_blocked`・更新の URL を返し、手元の保管庫が開き、外部の URL が開かないことを確かめる。
 - 結合テスト：読み出しだけの間の変更が、更新の後に 1 回だけ送られる（PROP-SYNC）。

@@ -23,7 +23,7 @@ AWS のアカウント、入口と経路、部品の置き場所、大阪の DR�
 | 種の作り方と 2 人の復元、`login-keyservice` の API、セッション | [login-and-sessions.md](login-and-sessions.md) |
 | `restore_epoch` を見た端末の動き、送り直し | [sync-and-offline.md](sync-and-offline.md) |
 | クライアントのビルド、署名、Web の配信の中身 | [client-release.md](client-release.md) |
-| 脅威の一覧、鍵の台帳、人の組の分け方（DT-SEC-1）、脆弱性の受付 | [security.md](security.md) |
+| 脅威の一覧、鍵の台帳、人の組の分け方（DT-SEC-001）、脆弱性の受付 | [security.md](security.md) |
 | 監査の鎖と保持 | [admin-and-audit.md](admin-and-audit.md) |
 | 台数、負荷、費用 | [capacity.md](capacity.md) |
 
@@ -117,7 +117,7 @@ flowchart LR
 | `login-keys` | インターネット、`prod` | × | KMS の口だけを持つ |
 | `prod` | `client-release`、`backup` の削除 | × | SCP |
 
-この表（DT-INF-1）を正とし、Terraform の計画から作り直した表と比べる。
+この表（DT-INF-001）を正とし、Terraform の計画から作り直した表と比べる。
 
 - 知らせ（SSE）は同じ ALB で受ける。ALB は、何も流れない接続を既定で 60 秒で切る（[ALB の文書](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html)、2026-12-23 に確認）。サーバーは 25 秒ごとに空の行を送る。
 - ALB の記録は要求の行を含むので、秘密をクエリに置かない規則を API の契約の検査で守る。
@@ -308,9 +308,9 @@ flowchart LR
 
 | ID | 種類 | 中身 |
 | --- | --- | --- |
-| DT-INF-1 | 決定表 | 経路の許す・拒む（4 節） |
-| PROP-INF-1 | 性質 | 任意の操作の列と写しの遅れで、届いた狭める操作は、書き込みを開ける前に全部効く |
-| PROP-INF-2 | 性質 | 順序の表の任意の段で止めてやり直しても、同じ状態になる。`restore_epoch` は 1 回だけ上がる |
+| DT-INF-001 | 決定表 | 経路の許す・拒む（4 節） |
+| PROP-INF-001 | 性質 | 任意の操作の列と写しの遅れで、届いた狭める操作は、書き込みを開ける前に全部効く |
+| PROP-INF-002 | 性質 | 順序の表の任意の段で止めてやり直しても、同じ状態になる。`restore_epoch` は 1 回だけ上がる |
 | — | 障害の注入 | AZ、`login-keys` への経路、DynamoDB の書き込み、NAT の停止（staging、月 1 回） |
 | — | 訓練 | 大阪への切り替え（半年に 1 回）、種とバックアップを別の人が戻す訓練 |
 
@@ -318,7 +318,7 @@ flowchart LR
 
 | Epic | Story | 内容 |
 | --- | --- | --- |
-| E1 | `account-separation`（既存） | ADR-0078 の表、SCP、DT-INF-1 の検査を足す |
+| E1 | `account-separation`（既存） | ADR-0078 の表、SCP、DT-INF-001 の検査を足す |
 | E1 | `domain-ownership` | 親のゾーン、CAA、証明書の見張り |
 | E1 | `backup-vault` | `backup` のアカウント、14 日、月 1 回の復元 |
 | E1 | `server-delivery` | イメージの署名、段階、自動の戻し |
@@ -332,7 +332,7 @@ flowchart LR
 
 ## 15. quality.md・runbooks・data-model への項目
 
-**quality.md**：DT-INF-1、PROP-INF-1・2。E13 の終わりの条件に「切り替えの直前に外した人へ、暗号文が届かない」。
+**quality.md**：DT-INF-001、PROP-INF-001・002。E13 の終わりの条件に「切り替えの直前に外した人へ、暗号文が届かない」。
 
 **runbooks**：
 

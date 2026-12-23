@@ -33,7 +33,7 @@ date: 2026-12-21
 - テナントごとの表は `TenantMap<T>` にする。`get(&TenantContext) -> Option<&T>` だけを持ち、テナントをまたいで回す関数（`iter`）は、数を数える関数（件数、メモリの量）にだけ使える別の型にする。
 - `TenantId` の中身（UUID）を取り出す関数は、イベントを書く `log-spool` の符号化と、バンドルの署名の照合の 2 か所だけに許す（`pub(crate)` と、clippy の `disallowed-methods`）。
 
-### テナントの決め方（DT-TEN-1 が正本）
+### テナントの決め方（DT-TEN-001 が正本）
 
 | 入口 | 証拠 | 決めるテナント | 利用者 |
 | --- | --- | --- | --- |
@@ -69,5 +69,5 @@ date: 2026-12-21
 
 - コンパイルの検査：`TenantMap::get` に `TenantContext` 以外を渡すコード、`TenantContext` を組み立てるコードがコンパイルに通らないことを、通らないはずのコードの例（compile-fail のテスト）で確かめる。
 - lint：`TenantId` の中身を取り出す関数の呼び出しを、許した 2 か所の外で禁止する（clippy の `disallowed-methods`）。
-- 表駆動のテスト（DT-TEN-1）：表の全行と、証拠の組み合わせ（証明書と事務所の IP、認証と別のテナントの事務所の IP）。
-- 性質のテスト（PROP-TEN-1・PROP-TEN-2。[tenant-isolation.md](../architecture/tenant-isolation.md)）。
+- 表駆動のテスト（DT-TEN-001）：表の全行と、証拠の組み合わせ（証明書と事務所の IP、認証と別のテナントの事務所の IP）。
+- 性質のテスト（PROP-TEN-001・PROP-TEN-002。[tenant-isolation.md](../architecture/tenant-isolation.md)）。

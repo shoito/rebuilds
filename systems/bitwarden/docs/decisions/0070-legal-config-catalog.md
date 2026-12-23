@@ -21,7 +21,7 @@ date: 2026-12-23
 
 1 を採用する。
 
-- カタログの一覧は [regulatory-compliance-japan.md](../architecture/regulatory-compliance-japan.md) の 4.1 節（DT-LEGAL-1）を正とする。項目の形、`legalValue(key, at)`、承認の記録、lint は Coinbase の ADR-0062 と同じにする。
+- カタログの一覧は [regulatory-compliance-japan.md](../architecture/regulatory-compliance-japan.md) の 4.1 節（DT-LEGAL-001）を正とする。項目の形、`legalValue(key, at)`、承認の記録、lint は Coinbase の ADR-0062 と同じにする。
 - **未設定なら、外へ送らない、集めない、売らない、配らない側に倒す。** 倒す側を鍵ごとに表に書く。
 - **守りを弱める向きに使わない。** 暗号、回復、知らせ、手元の閲覧と書き出しは、`legal.*` で変えられない。法務の結論がこれらを変えることを求めるなら、設定でなく ADR と新しいクライアントで扱う。
 - 端末で効く値は、クライアントに「出してよい上限」を組み込み、サーバーの値は上限の中で止めることだけができる。例：漏えいの照合は、サーバーの値が許していても、利用者の同意がなければ動かない。
@@ -37,5 +37,5 @@ date: 2026-12-23
 ## Confirmation
 
 - lint：カタログにない `legal.` の参照を拒む。`vault-core` から `legal.` を参照しない。
-- 表駆動：DT-LEGAL-1 の全部の鍵を未設定にし、倒す側になる。
+- 表駆動：DT-LEGAL-001 の全部の鍵を未設定にし、倒す側になる。
 - `evil-server`：全部の鍵を「許す」にして返し、同意のない送信が 0 件であることを通信で確かめる。

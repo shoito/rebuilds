@@ -45,4 +45,4 @@ ADR-0005 の表の「本システムが使う」の行のうち、`Browser.setDo
 ## Confirmation
 
 - `cdp-compat`：素の `chromium.connectOverCDP()` と `newContext()` が通る。
-- 任意の引数で、ブラウザに渡る置き場所が本システムの値だけになる（PROP-CDP-1）。
+- 任意の引数で、ブラウザに渡る置き場所が本システムの値だけになる（PROP-CDP-001）。

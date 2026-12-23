@@ -41,7 +41,7 @@ date: 2026-12-23
 
 ## Confirmation
 
-- PROP-KEY-2：一覧の任意の 2 つの異なる（ラベル、文脈）で、`info` のバイト列が異なる。
+- PROP-KEY-002：一覧の任意の 2 つの異なる（ラベル、文脈）で、`info` のバイト列が異なる。
 - 固定のベクトル：全部のラベルと purpose を 1 つずつ。
 - CI：`vault-crypto` の外から HKDF を呼ぶ変更、ラベルを文字列で渡す変更を落とす。
 - 暗号のレビュー：CR-01（[crypto-core.md](../architecture/crypto-core.md) の 7.1 節）。

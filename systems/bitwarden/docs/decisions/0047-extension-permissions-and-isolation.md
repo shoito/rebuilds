@@ -26,7 +26,7 @@ date: 2026-12-23
 - 権限は、`https://*/*`、`activeTab`、`scripting`、`storage`、`offscreen`、`webNavigation`、`contextMenus`、`idle`、`alarms`、`clipboardWrite`、`clipboardRead` だけにする。`tabs`、`cookies`、`webRequest`、`history`、`nativeMessaging`、`webAuthenticationProxy` を求めない。足すときは、この ADR を変える。
 - `clipboardRead` は、30 秒後に「自分が入れた値か」を見るためだけに使う（[ADR-0010](0010-unlocked-state-and-lock.md)）。
 - 常駐する部品は、欄の有無を見る、送信を知らせる、パスキーを中継する、の 3 つだけ。画面、辞書、`vault-core`、外部のライブラリを入れない。大きさは圧縮して 30 KB までにする（仮の値）。
-- **content script からのメッセージは、敵のものとして扱う。** 受ける種類を一覧（DT-MSG-1）で持ち、形を検査し、保管庫の一覧・検索・値の表示に当たる種類は、content script からは受けない。
+- **content script からのメッセージは、敵のものとして扱う。** 受ける種類を一覧（DT-MSG-001）で持ち、形を検査し、保管庫の一覧・検索・値の表示に当たる種類は、content script からは受けない。
 - ページから読める拡張のファイルを 1 つも置かない。`externally_connectable` を書かず、Web のクライアントや別の拡張からの接続を受けない。
 - 2 は守りとしては最も狭いが、保存の提案とパスキーという主な機能が、許可を求める画面の後ろに隠れる。3 は、ページから触れる面が広がる。
 
@@ -38,5 +38,5 @@ date: 2026-12-23
 ## Confirmation
 
 - マニフェストの検査：権限、ページから読めるファイル、`externally_connectable` を、CI で一覧と比べる。
-- ファジング：content script からの任意のメッセージで、値・一覧・件数が返らない（PROP-EXT-1）。
+- ファジング：content script からの任意のメッセージで、値・一覧・件数が返らない（PROP-EXT-001）。
 - 大きさの検査：常駐する部品が 30 KB を超えたら CI で落とす。

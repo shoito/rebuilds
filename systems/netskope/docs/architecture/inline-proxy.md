@@ -87,7 +87,7 @@ intent の守るべき振る舞いのうち、この領域が執行に関わる�
 
 ### 4.2 接続のステートマシン
 
-利用者の TCP の接続 1 本の状態。遷移の正本は下の決定表 DT-PRX-1 で、図はその要約である。
+利用者の TCP の接続 1 本の状態。遷移の正本は下の決定表 DT-PRX-001 で、図はその要約である。
 
 ```mermaid
 stateDiagram-v2
@@ -108,7 +108,7 @@ stateDiagram-v2
     rejected --> [*]
 ```
 
-DT-PRX-1（接続の遷移）：
+DT-PRX-001（接続の遷移）：
 
 | 今の状態 | 出来事 | 条件 | 次の状態 | すること |
 | --- | --- | --- | --- | --- |
@@ -167,7 +167,7 @@ sequenceDiagram
 - 写しは 64 KiB の塊で、テナントの検査のバッファの池から取る。上限は 1 つの本文 20 MiB（`dlp.inline_max_bytes`）。
 - 送り先へは受けた順に流し、最後の 64 KiB と本文の終わりの印だけを判定まで待たせる。
 - `block` なら、HTTP/1.1 は送り先への接続を閉じ、HTTP/2 は `RST_STREAM`（`CANCEL`）を送る。
-- 池が空なら 500ms 待ち、取れなければ `dlp_inline.queue_full` を報告する（DT-FAIL-1 の F14）。
+- 池が空なら 500ms 待ち、取れなければ `dlp_inline.queue_full` を報告する（DT-FAIL-001 の F14）。
 - 写しも待たせる部分もディスクに書かない。
 
 ### 4.5 送り先への接続
@@ -187,9 +187,9 @@ sequenceDiagram
 
 ### 4.6 止めた画面と注意の画面
 
-要求の種類で出し分ける。正本は DT-PRX-2 で、[ADR-0026](../decisions/0026-block-and-coach-response-delivery.md) の表と同じものを、ここで ID を付けて持つ。
+要求の種類で出し分ける。正本は DT-PRX-002 で、[ADR-0026](../decisions/0026-block-and-coach-response-delivery.md) の表と同じものを、ここで ID を付けて持つ。
 
-DT-PRX-2（利用者への応答）：
+DT-PRX-002（利用者への応答）：
 
 | 要求の種類 | 判定の段 | 動作 | 応答 | `coach` の許し |
 | --- | --- | --- | --- | --- |
@@ -259,7 +259,7 @@ sequenceDiagram
 | 最後のバイトから判定まで | 308ms | NFR-002 の 10 MiB 以下 p95 500ms の中（この文書の測り方の解釈は 10 節） |
 | 写しのメモリ | 8 MiB（64 KiB の塊 128 個）をテナント T の池から | [ADR-0024](../decisions/0024-body-buffering-in-memory-with-hold.md) |
 | 送り先に届いた本文 | 8 MiB − 64 KiB。終わりの印は届かない | 送り先は不完全なアップロードとして捨てる見込み（上位の SaaS の振る舞いを互換の試験で確かめる） |
-| 利用者に見えるもの | XHR への 403。ブラウザの画面には出ず、クライアントの通知に規則の名前が出る | DT-PRX-2 の 5 行目 |
+| 利用者に見えるもの | XHR への 403。ブラウザの画面には出ず、クライアントの通知に規則の名前が出る | DT-PRX-002 の 5 行目 |
 
 - 同じ操作が会社のインスタンス（テナントが登録したチームの ID）なら、見出しの段で DLP の規則が候補に残らず、本文の段に回らない。写しは取らない。
 - 同じ 8 MiB を照合している間にテナント T の池が空だったら、500ms 待ち、取れなければ `dlp_inline.queue_full` を報告する。`balanced` の型では、承認していない送り先へのアップロードなので止める（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表）。
@@ -311,19 +311,19 @@ sequenceDiagram
 
 | ID | 性質 |
 | --- | --- |
-| PROP-PRX-1 | 任意の接続の列で、接続の状態は DT-PRX-1 の遷移だけを通る。`rejected` で閉じた接続には、どの規則も当たらず、送り先への接続を作らない |
-| PROP-PRX-2 | 任意の本文の分け方（塊の大きさ、chunked、HTTP/2 の DATA の枠）で、本文の段の判定の前に、本文の終わりの印と最後の 64 KiB が送り先に出ない |
-| PROP-PRX-3 | 任意のテナントと要求の列で、送り先の接続の池のテナントと送り出しの IP が、要求の `TenantContext` と一致する |
-| PROP-PRX-4 | 任意の HTTP/1.1・HTTP/2 の入力で、`inline-proxy` と送り先の模型の要求の区切りの解釈が一致するか、`inline-proxy` が拒む（密輸の型の集まりを含む） |
-| PROP-PRX-5 | 見出しの段で決まった取引の判定は、本文の内容で変わらない。本文の段に回った取引だけ写しを持つ |
+| PROP-PRX-001 | 任意の接続の列で、接続の状態は DT-PRX-001 の遷移だけを通る。`rejected` で閉じた接続には、どの規則も当たらず、送り先への接続を作らない |
+| PROP-PRX-002 | 任意の本文の分け方（塊の大きさ、chunked、HTTP/2 の DATA の枠）で、本文の段の判定の前に、本文の終わりの印と最後の 64 KiB が送り先に出ない |
+| PROP-PRX-003 | 任意のテナントと要求の列で、送り先の接続の池のテナントと送り出しの IP が、要求の `TenantContext` と一致する |
+| PROP-PRX-004 | 任意の HTTP/1.1・HTTP/2 の入力で、`inline-proxy` と送り先の模型の要求の区切りの解釈が一致するか、`inline-proxy` が拒む（密輸の型の集まりを含む） |
+| PROP-PRX-005 | 見出しの段で決まった取引の判定は、本文の内容で変わらない。本文の段に回った取引だけ写しを持つ |
 
 決定表（DT-PRX）：
 
 | ID | 表 |
 | --- | --- |
-| DT-PRX-1 | 接続の遷移（4.2 節） |
-| DT-PRX-2 | 利用者への応答と `coach` の許し（4.6 節） |
-| DT-PRX-3 | 拒む HTTP の入力と上限（[ADR-0027](../decisions/0027-strict-http-parsing-and-compat-exceptions.md) の表） |
+| DT-PRX-001 | 接続の遷移（4.2 節） |
+| DT-PRX-002 | 利用者への応答と `coach` の許し（4.6 節） |
+| DT-PRX-003 | 拒む HTTP の入力と上限（[ADR-0027](../decisions/0027-strict-http-parsing-and-compat-exceptions.md) の表） |
 
 - 試験のベクトル：4.9 節の例、HTTP/1.1 の `Content-Length` と chunked の本文、HTTP/2 の DATA の枠の分け方、NTLM の送り先、SNI と `Host` の食い違い。期待する値は QA が持つ。
 - 障害の注入：`pop-keyservice`・`scan-broker`・`log-spool` の停止、テナントの池の使い切り、送り先の時間切れ。結果が [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表の行と一致する（DT-FAIL）。
@@ -335,12 +335,12 @@ sequenceDiagram
 | Story | 内容 | ADR |
 | --- | --- | --- |
 | `proxy-throughput-poc` | 1 台あたりの Gbps、新しい TLS の接続/秒、p99。`tunnel-gw` と同じ機械に置いたときの CPU の分け方 | 0002、0023 |
-| `proxy-handoff` | PROXY protocol v2 の見出しと `HandoffContext`、相手のプロセスの確かめ、PROP-PRX-1 | 0023 |
-| `proxy-http-core` | HTTP/1.1・HTTP/2 の両側、取引の組み立て、DT-PRX-1 | 0002 |
-| `proxy-body-streaming` | 本文の写しと最後の部分の待たせ方、PROP-PRX-2 | 0024 |
-| `upstream-pool-and-resolver` | 名前の解決、送り先の池、内側への接続の拒否、PROP-PRX-3 | 0025 |
-| `block-and-coach-pages` | 止めた画面と注意の画面、出し分け、`coach` の許し、DT-PRX-2、アクセシビリティ | 0026 |
-| `proxy-negative-and-fuzz` | 厳しい解析、密輸の型、HTTP/2 の攻撃の型、DT-PRX-3、PROP-PRX-4、ファジング | 0027 |
+| `proxy-handoff` | PROXY protocol v2 の見出しと `HandoffContext`、相手のプロセスの確かめ、PROP-PRX-001 | 0023 |
+| `proxy-http-core` | HTTP/1.1・HTTP/2 の両側、取引の組み立て、DT-PRX-001 | 0002 |
+| `proxy-body-streaming` | 本文の写しと最後の部分の待たせ方、PROP-PRX-002 | 0024 |
+| `upstream-pool-and-resolver` | 名前の解決、送り先の池、内側への接続の拒否、PROP-PRX-003 | 0025 |
+| `block-and-coach-pages` | 止めた画面と注意の画面、出し分け、`coach` の許し、DT-PRX-002、アクセシビリティ | 0026 |
+| `proxy-negative-and-fuzz` | 厳しい解析、密輸の型、HTTP/2 の攻撃の型、DT-PRX-003、PROP-PRX-004、ファジング | 0027 |
 | `browser-compat-suite` | 実際のブラウザでの互換の試験、互換の一覧への追加の手順 | 0027 |
 
 roadmap の E4 の `proxy-throughput-poc`・`proxy-http-core`・`proxy-body-streaming`・`block-and-coach-pages`・`proxy-negative-and-fuzz`・`browser-compat-suite` に対応し、`proxy-handoff`・`upstream-pool-and-resolver` を足す。
