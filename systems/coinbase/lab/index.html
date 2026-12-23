@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>取り消せない送金を、どう一度だけ送るのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、同じ 0.5 BTC を 2 回送ってください。暗号資産の出金の設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="取り消せない送金を、どう一度だけ送るのか">
+<meta property="og:description" content="起こる順番を選んで、同じ 0.5 BTC を 2 回送ってください。暗号資産の出金の設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/coinbase/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Coinbase</span></header>
+<main>
+  <h1>取り消せない送金を、どう一度だけ送るのか</h1>
+  <p class="lead">0.5 BTC の送金を頼まれました。送ると、もう取り消せません。<strong>次に起こることを選んで、同じ送金を 2 回送ってください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#withdrawals">Coinbase の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 2 までは、この題材の設計の文書に書いてあった手順です。</strong>送り直しも、手数料の上げ方も、細かく決めてありました。東京が止まったときに大阪が引き継ぐ手順もありました。抜けていたのは、「何に署名したか」を大阪にいつ伝えるかです。</p>
+      <p>引き継ぐ前には、残高とブロックチェーンを照らし合わせる決まりでした。それでも気づけません。送ったけれど、まだブロックに入っていない取引は、照らし合わせても見えないからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0076-signature-on-record-in-both-regions-before-release.md">両方の記録に書けてから渡す決定</a>）。承認の期限切れや、手数料の上げ方にも穴がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>暗号資産に限りません。銀行への振り込み、荷物の発送、メールの送信も、送ったら取り消せません。</p>
+    <ul class="plain">
+      <li><strong>「返事がない」を、「失敗した」と読んでいないか。</strong>送り直すなら、同じものだと相手に分かる形で送ります。</li>
+      <li><strong>やり直しが、前の 1 回と両立しないか。</strong>「どちらか一方しか通らない」形にしておけば、結果が分からなくても安全です。</li>
+      <li><strong>引き継いだ側は、何を送ったかを知っているか。</strong>外へ出す前に、引き継ぐ側の記録にも書きます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>東京が止まるのは、めったにありません。ここでは、いちばん悪い瞬間に止められます。</li>
+      <li><strong>待ち時間と費用。</strong>送るたびに大阪の返事を待つと、どのくらい遅くなるかは、実物で測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>一度入ったブロックが外れること、鍵が盗まれること、利用者の取り消し、承認の期限、ETH の番号の付け方は入れていません。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe）。こちらは、後から相手に聞けるときの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../airbnb/lab/index.html">同じ夜の部屋が、なぜ二重に予約されないのか</a>（Airbnb）</li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Coinbase の設計の資料</a>（約 30 分）。取引所の板、残高の台帳、鍵の守り方まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0008-withdrawal-pipeline-and-approvals.md">出金の状態と承認</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0044-stuck-transaction-replacement.md">詰まった取引の置き換え</a></li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Coinbase の運営会社とは関係がなく、実際の Coinbase の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "動かせるページを公開：Coinbase「取り消せない送金を、どう一度だけ送るのか」",
+    "url": "systems/coinbase/lab/index.html"
+  },
+  {
+    "date": "2026-12-23",
     "title": "動かせるページを公開：Airbnb「同じ夜の部屋が、なぜ二重に予約されないのか」",
     "url": "systems/airbnb/lab/index.html"
   },
