@@ -117,3 +117,36 @@
 - 端末の識別子を、`update_results` と要求の記録に入れない（ADR-0080）。
 - `extension_versions` に、文法の WASM のハッシュと道具の番号を持つ列を足す。
 - 消す期限：許しの記録 30 日、`spawn_log` 7 日、控え 30 日（Git の分は 7 日）、性能の手元の記録 7 日、`perf_runs` 13 か月、計測の生のもの（ADR-0013）。
+
+## 2026-12-23：データモデル
+
+[data-model.md](data-model.md) と [data-model/](data-model/) の 11 本を書いた。手元の状態の多い題材なので、手元の置き場にも、サーバーの表と同じく、書く者・壊れにくさ・形の番号・上限・消す時を決めた。量と時間は見積もりで、測っていない。
+
+### 決めたこと
+
+| 項目 | 結論 | 置き場所 |
+| --- | --- | --- |
+| 手元の置き場を、だれが書くか | 1 つのファイルに 1 つのプロセス。機械で 1 つのものは `main`、ワークスペースのものはその `workspace-host` | [ADR-0034](../decisions/0034-local-stores-one-writer-per-file.md)、data-model 3.2 節 |
+| `slots.json` を `updater` と `launcher` の両方が書く形だった | `launcher` だけが書く。`updater` は `staged.json`、本体は `good/` に置く | [ADR-0073](../decisions/0073-single-writer-for-slot-switching.md) |
+| 署名の側は、証拠を確かめる公開鍵をどこから得るか | 自分で写しを持つ。足す・替えるには、前の資格の応答か 72 時間の待ち | [ADR-0067](../decisions/0067-signer-held-credentials-for-evidence.md) |
+| `git_discard` | `bulk_edit_sets` の種類の 1 つ。控えの種類ではない | data-model/agent-and-checkpoints |
+| パスキーの応答の形 | `passkey_assertions` の 1 つ。公開・審査・止める・段階の全部が `assertion_id` で指す | data-model/publishers |
+| 更新の結果 | 端末の ID を持たない。置き場は Aurora でなく `telemetry` の S3 | data-model/telemetry-and-ci |
+| 文法の WASM のハッシュ | 子の表 `extension_version_grammars`。道具の番号も持つ | data-model/extensions-and-publication |
+| 消す期限 | 許しの記録 30 日、`spawn_log` 7 日、控え 30 日（Git の分は 7 日）、会話 30 日、性能の手元の記録 7 日、`perf_runs` 13 か月、計測の生のもの 90 日 | data-model 3.3 節、各ファイル |
+
+### 揃えた名前
+
+| 前 | 今 |
+| --- | --- |
+| `sha256`（バージョンの束） | `bundle_sha256` |
+| `size` | `size_bytes` |
+| `jti` | `oidc_jti`（`publication_evidence`） |
+| `from`・`until`（止める一覧） | `effective_from`・`effective_until` |
+| `reviewer_id`、「承認した人」、「承認した 2 人」 | `approvals` の行 |
+| `exec_setting_approvals` の値 | 値のハッシュ |
+| `checkpoint_blobs` の参照の数 | 列をやめた |
+
+### 残っているもの
+
+人の判断が要る食い違いは、data-model 10 節の 3 つ。`signing-prod` の DB の種類などの持ち越しは、9 節にある。

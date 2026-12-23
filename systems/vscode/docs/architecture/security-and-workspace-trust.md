@@ -388,7 +388,7 @@ sequenceDiagram
 | 置き場所 | 項目 |
 | --- | --- |
 | `trust_records` | `host_id`、`real_path`、`volume_id`、`folder_id`、`include_children`、`decision`（`trusted`・`restricted`）、`decided_at`、`last_used_at` |
-| `exec_setting_approvals` | フォルダーの記録の ID、設定の名前、値、`approved_at` |
+| `exec_setting_approvals` | フォルダーの記録の ID、設定の名前、値のハッシュ（値は秘密を含みうるので写さない）、`approved_at` |
 | `extension_grants` | 拡張の ID、バージョン、同意した権限の一覧、`granted_at` |
 | `extension_file_grants` | 拡張の ID、ファイル、`granted_at`（DT-EXT-001 の 9 行目） |
 | OS の鍵の保管 | `provider/<ID>`、`extension/<公開者>.<拡張>/<名前>`（値は DB とファイルの一覧に書かない） |

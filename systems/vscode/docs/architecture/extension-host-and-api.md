@@ -238,8 +238,8 @@ interface edits {
 
 | 種類 | 置き場所 | 上限 | 消える時 |
 | --- | --- | --- | --- |
-| ワークスペースごとの値 | `workspace-host` の側の SQLite（拡張ごとに 1 つのファイル） | 全体の値と合わせて 50 MB（ADR-0006） | 拡張を消してから 30 日 |
-| 全体の値 | 同上 | 同上 | 同上 |
+| ワークスペースごとの値 | `workspaces/<WID>/extension_state/<ID>.sqlite`。書くのはその `workspace-host`（[ADR-0034](../decisions/0034-local-stores-one-writer-per-file.md)） | 全体の値と合わせて 50 MB（ADR-0006） | 拡張を消してから 30 日 |
+| 全体の値 | `extension_state/<ID>.sqlite`。窓が複数あっても 1 つなので、書くのは `main` | 同上 | 同上 |
 | 秘密 | `secret-broker` を通して OS の鍵の保管 | ADR-0076 | 拡張を消した時、すぐ |
 
 - 書けるのは自分の名前の下だけ。1 回の書き込みは 1 つの取引にする。上限を超えた書き込みは誤りを返し、前の値を残す。
@@ -379,7 +379,7 @@ interface edits {
 | --- | --- |
 | `installed_extensions` | 拡張の ID、バージョン、`kind`、束のハッシュ、入れた元（`registry`・`file`・`dev`）、`installed_at`、使うか、置いてある次のバージョン |
 | `extension_health` | 拡張の ID、バージョン、状態、落ちた時刻（最新 3 つ）、理由の符号、`suspected_until` |
-| `extension_state/<ID>.sqlite` | 範囲（全体かワークスペースの ID）、キー、値、更新の時刻 |
+| `extension_state/<ID>.sqlite`（全体の値）と `workspaces/<WID>/extension_state/<ID>.sqlite` | キー、値、更新の時刻 |
 | `module_cache` | 部品のハッシュ、Wasmtime の番号、CPU、機械語のハッシュ、最後に使った時刻 |
 | 同意した権限 | `extension_grants`（正本は security の 11 節） |
 

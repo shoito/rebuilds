@@ -246,7 +246,7 @@ sequenceDiagram
 - 取り消しの列とは別である。利用者の古い打鍵の取り消しが AI の変更に重なったら、[ADR-0015](../decisions/0015-undo-units-and-history-with-agent-edits.md) に従って止まり、「AI の変更を先に戻す」を出す。
 - 「残す」は印を外すだけで、控えは 30 日残る。Git にステージしても、印は外さない。
 
-控えの置き場は、Git で捨てた変更（種類 `git_discard`。7 日。[ADR-0055](../decisions/0055-partial-staging-and-guarded-discard.md)）と、フォルダー全体の置き換え・名前の変更の前の中身も受ける。番の一覧とは混ぜず、持ち主の種類と期限を行ごとに持つ。
+控えの置き場は、Git で捨てた変更（`bulk_edit_sets` の `git_discard`。7 日。[ADR-0055](../decisions/0055-partial-staging-and-guarded-discard.md)）と、フォルダー全体の置き換え・名前の変更の前の中身も受ける。番の一覧（`turn_files`）とは混ぜず、`bulk_edit_sets` に種類と期限を持つ。中身の表 `checkpoint_blobs` は種類を持たない（[data-model/agent-and-checkpoints.md](data-model/agent-and-checkpoints.md)）。
 
 ### 4.6 コマンド
 
@@ -397,9 +397,10 @@ K9 の 200 例は、次の組み合わせで作る。入口 8 × ねらい 5 × 
 
 | 置き場所 | 項目 |
 | --- | --- |
+| `agent_conversations`・`agent_messages` | 会話の見出しと文（30 日） |
 | `agent_turns` | `turn_id`、会話の ID、状態、始まりと終わり、提供者の設定の ID、使った量、終わりの理由 |
 | `turn_files` | `turn_id`、パス、変更の種類、前のハッシュ、後のハッシュ、取り方（`copy`・`git_object`・`none`）、改行・文字コード・実行の印、出どころ（`tool`・`command`）、状態（`Applied`・`Kept`・`Reverted`・`Conflicted`） |
-| `checkpoint_blobs` | SHA-256、大きさ、圧縮の種類、参照の数、作った時刻 |
+| `checkpoint_blobs` | SHA-256、大きさ、圧縮の種類、作った時刻（参照の数は持たず、掃除の時に一覧から数える） |
 | `tree_hashes` | パス、大きさ、時刻、ファイルの ID、SHA-256、Git のオブジェクトの番号 |
 | `agent_approvals` | `turn_id`、操作の種類、操作のハッシュ、表の行、答え、範囲、段、見せた時刻と答えた時刻（30 日） |
 | `turn_disclosures` | `turn_id`、送り先のホスト、ファイル、大きさ、時刻 |

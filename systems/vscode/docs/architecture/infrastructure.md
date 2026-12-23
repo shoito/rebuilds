@@ -342,6 +342,7 @@ gantt
 | --- | --- |
 | `metadata_publications`（`signing-prod`） | 回の番号、場所、役割、目録の番号、ハッシュ、鍵の ID、署名の時刻、東京と大阪に書いた時刻 |
 | `signing_requests`（同上） | 依頼の ID、種類、証拠のハッシュ、承認者、結果 |
+| `trusted_credentials`・`trusted_ci_bindings_replica`・`signed_bundle_index`・`preapproved_changes`（`signing-prod`） | 証拠を確かめる公開鍵と CI の組、前に署名した束、「割合を 0 にするだけ」の変更（[ADR-0067](../decisions/0067-signer-held-credentials-for-evidence.md)） |
 | `ci_machines`（IaC の定義） | 名前、型番、OS の番号、役割、入れ直した日 |
 
 **ほかの領域への求め**

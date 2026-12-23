@@ -318,10 +318,10 @@ sequenceDiagram
 | --- | --- |
 | メモリ（`workspace-host`） | 倉庫ごと：3 つの場所、状態、最後の時間、次までの間。1 回限りの札 |
 | `git_config_approvals` | フォルダーの信頼の記録の ID、設定の名前、値のハッシュ、`approved_at`（DT-GIT-001 の 6 行目） |
-| 控えの置き場 | 種類 `git_discard`：時刻、ファイル、前の中身、捨てた直後のハッシュ |
+| `bulk_edit_sets`・`bulk_edit_files` | `kind` が `git_discard` のまとまり（7 日）：時刻、ファイル、捨てる前と直後のハッシュ、未保存の本文のハッシュ。中身は `checkpoint_blobs` |
 
 **ほかの領域への求め**：
 
-- ai-agent-editing：控えの置き場に、種類 `git_discard` と 7 日の期限を受けること。
+- ai-agent-editing：控えの置き場に、`bulk_edit_sets` の `git_discard` と 7 日の期限を受けること。
 - security-and-workspace-trust：4.1 節の 3 つの場所を、1 回の問い合わせで DT-SEC-002 に掛けられること。
 - [README.md](README.md) の 6 節の「Git の倉庫を自作で読む範囲、大きな倉庫での速さ」は、ADR-0053 と ADR-0054 で答えた。

@@ -374,6 +374,7 @@
 | vscode | [ADR-0031](../systems/vscode/docs/decisions/0031-watch-events-as-hints-and-rescan.md) | 監視の知らせは手がかりとし、実物を読んで決め、溢れたら走査し直す | 2026-12-23 |
 | vscode | [ADR-0032](../systems/vscode/docs/decisions/0032-file-identity-names-and-case.md) | ファイルは名前のまま持ち、同じかどうかは OS の ID とフォルダーの性質で決める | 2026-12-23 |
 | vscode | [ADR-0033](../systems/vscode/docs/decisions/0033-folder-search-by-streaming-scan-and-journaled-replace.md) | フォルダーの検索は索引なしの走査で流し、置き換えは記録つきで 1 ファイルずつ行う | 2026-12-23 |
+| vscode | [ADR-0034](../systems/vscode/docs/decisions/0034-local-stores-one-writer-per-file.md) | 手元の置き場は、1 つのファイルを 1 つのプロセスだけが書く | 2026-12-23 |
 | vscode | [ADR-0035](../systems/vscode/docs/decisions/0035-recovery-log-format-and-base.md) | 復元の記録は、文書ごとの「元の全文 + 変更の列」にし、元は後から写す | 2026-12-23 |
 | vscode | [ADR-0036](../systems/vscode/docs/decisions/0036-safe-save-replacement-and-recovery.md) | 保存は入れ替えの後にも比べ、置き換えられない時は記録つきでその場に書く | 2026-12-23 |
 | vscode | [ADR-0037](../systems/vscode/docs/decisions/0037-three-way-merge-as-proposal.md) | 外の変更との競合は、最後に合っていた本文を元に 3 者で比べ、取り込みは人が決める | 2026-12-23 |
@@ -403,10 +404,12 @@
 | vscode | [ADR-0064](../systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md) | 公開の可否は検査の結果の表で決め、疑いは人が見る | 2026-12-23 |
 | vscode | [ADR-0065](../systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md) | 拡張とアプリの目録を分け、拡張の目録は証拠を確かめて自動で署名する | 2026-12-23 |
 | vscode | [ADR-0066](../systems/vscode/docs/decisions/0066-client-evaluated-extension-rollout.md) | 拡張の待ちと段階は、署名した時刻から手元で計算する | 2026-12-23 |
+| vscode | [ADR-0067](../systems/vscode/docs/decisions/0067-signer-held-credentials-for-evidence.md) | 証拠を確かめる公開鍵と CI の組を、署名の側が自分で持つ | 2026-12-23 |
 | vscode | [ADR-0069](../systems/vscode/docs/decisions/0069-version-slots-and-fixed-launcher.md) | 変えない小さな launcher が、2 つの置き場のどちらを起動するか決める | 2026-12-23 |
 | vscode | [ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md) | 段階の配布は、1 件でも止め、台数が足りない項目は「判定できない」とする | 2026-12-23 |
 | vscode | [ADR-0071](../systems/vscode/docs/decisions/0071-cef-branch-tracking-and-urgent-updates.md) | CEF は Extended の枝を追い、急ぐ修正を深刻さと届き方で選ぶ | 2026-12-23 |
 | vscode | [ADR-0072](../systems/vscode/docs/decisions/0072-reproducible-unsigned-build-and-signing.md) | 2 か所で作って一致した成果物だけを、署名の境界で署名する | 2026-12-23 |
+| vscode | [ADR-0073](../systems/vscode/docs/decisions/0073-single-writer-for-slot-switching.md) | 置き場の切り替えは launcher だけが書き、ほかは頼むだけにする | 2026-12-23 |
 | vscode | [ADR-0074](../systems/vscode/docs/decisions/0074-trust-record-identity-and-revocation.md) | 信頼の記録を、フォルダーの実体と結び、取り消しで実行の側を止める | 2026-12-23 |
 | vscode | [ADR-0075](../systems/vscode/docs/decisions/0075-spawn-guard-launch-specs.md) | 子のプロセスは、種類ごとの型を持つ起動の仕様からだけ起動する | 2026-12-23 |
 | vscode | [ADR-0076](../systems/vscode/docs/decisions/0076-secret-broker-and-os-key-store.md) | 秘密は `secret-broker` だけが OS の鍵の保管から読み、使うプロセスにだけ渡す | 2026-12-23 |
@@ -698,6 +701,9 @@
 | DOC-058 | App Store | [ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md)、[ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md)、[ADR-0042](../systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md) | A2 と公開の戻しは、すでに更新した端末を直さない（端末は小さい番号のビルドを入れない）。直すのは大きい番号のビルドか A4 だけ、という限りをこのまま受け入れるか、ストアが署名した狭い例外（番号を下げる許し）を端末との契約に足すか。統合では、例外を作らない形に揃えた | Dev（セキュリティ） | 待ち |
 | DOC-059 | App Store | [ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md) の DT-ENF-1、[automated-analysis.md](../systems/app-store/docs/architecture/automated-analysis.md) | A2・A3 の「A1 と同じ」に、自動の仮の措置が含まれるかが読み取れなかった。統合では、既知のマルウェアとの完全な一致のときだけ A1〜A3 を 24 時間まで自動で置けると書いた（起動は止めない）。この範囲でよいか | Dev（テックリード） | 待ち |
 | DOC-060 | App Store | [README.md](../systems/app-store/docs/architecture/README.md) の NFR-016、[ADR-0098](../systems/app-store/docs/decisions/0098-osaka-recovery-with-stop-path-first.md) | 購入の RPO 1 分を、`commerce` の設定では守らない（守ると、大阪との網の障害で購入が止まる）。目標とし、失った注文を提供者の一覧と端末の証明から戻す。この扱いを受け入れるか、購入が止まってもよいとして強制するか | Ops | 待ち |
+| DOC-061 | VS Code | [ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md)、[ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md)、[ADR-0084](../systems/vscode/docs/decisions/0084-aws-accounts-and-network.md) | 段階の配布の沈黙の計算と自動の停止には、`prod` の取得の数、`telemetry` の更新の結果、`signing-prod` の「割合を 0 にする」変更の 3 つが要る。しかし `telemetry` は `prod` と経路を持たない。どこで合わせ、だれが停止を頼むかが決まっていない | Dev | 待ち |
+| DOC-062 | VS Code | [extension-registry.md](../systems/vscode/docs/architecture/extension-registry.md) 4.9 節、[ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md) | 導入の数は「同じ網からの繰り返しを 1 に数える」と書くが、CDN の記録に IP アドレスを書かないので、繰り返しを除けない。データモデルは ADR に合わせ、除かずに数えた。公開者による水増しをどう防ぐかが残る | Dev | 待ち |
+| DOC-063 | VS Code | [workspace-and-files.md](../systems/vscode/docs/architecture/workspace-and-files.md) 4.2 節、[workbench-and-settings.md](../systems/vscode/docs/architecture/workbench-and-settings.md) の DT-WB-003 | `workspace-host` の起動し直しの待ちが、前者は「DT-WB-003 の 0・1・4 秒」、DT-WB-003 は 0.5・1・2・4 秒で、正本は前者だと書く。互いを指していて値が違う | Dev | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

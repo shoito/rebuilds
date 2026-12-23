@@ -391,13 +391,16 @@ flowchart TB
 | --- | --- |
 | `publishers` | `id`、`name`（一意。消しても残す）、`status`、`verified_domain`、`auto_update_hold_until`、`created_at` |
 | `publisher_members` | `publisher_id`、`account_id`、`role`（`owner`・`publisher`） |
+| `accounts`・`account_passkeys`・`publish_credentials` | 人、パスキー、15 分・1 回の資格（工程 4 で足した） |
+| `passkey_assertions`・`approvals` | パスキーの応答の 1 つの形と、承認した人（工程 4 で足した） |
 | `trusted_ci_bindings` | `publisher_id`、`issuer`、`repository`、`workflow`、`environment`、`active_from`（72 時間の待ち） |
 | `extensions` | `id`、`publisher_id`、`name`、`normalized_name`（一意）、`deleted_at` |
-| `extension_versions` | `extension_id`、`version`、`sha256`、`size`、`state`、`permissions`、`api`、`published_at`、`auto_update_not_before`、`expedited`。`(extension_id, version)` で一意。`sha256` は変えられない |
-| `publication_evidence` | `version_id`、`kind`（`oidc`・`passkey`）、`jti`（一意）、応答の写し |
+| `extension_versions` | `extension_id`、`version`、`bundle_sha256`、`size_bytes`、`state`、`permissions`、`api`、`published_at`、`auto_update_not_before`、`expedited`。`(extension_id, version)` で一意。`bundle_sha256` は変えられない |
+| `extension_version_grammars` | `version_id`、`language_id`、`wasm_sha256`、`toolchain_version` |
+| `publication_evidence` | `version_id`、`kind`（`oidc`・`passkey`）、`oidc_jti`（一意）、`assertion_id` |
 | `scan_results` | `version_id`、`check`、`result`、`ruleset_version`、`signature`、`finished_at` |
-| `reviews` | `version_id`、`reviewer_id`、`decision`、`reason`、パスキーの応答、`at` |
-| `control_entries` | `extension_id`、範囲（バージョン）、`kind`（`block`・`hold`）、理由の符号、承認した人、`from`、`until` |
+| `reviews` | `version_id`、`decision`、`reason_code`、要る人数（承認は `approvals`） |
+| `control_entries` | `extension_id`、範囲（バージョン）、`kind`（`block`・`hold`）、理由の符号、`effective_from`、`effective_until`（承認は `approvals`） |
 | `reports` | `extension_id`、`category`、本文、連絡先（任意）、`status`、`at` |
 | `operator_audit` | 操作、対象、人、証拠のハッシュ、前の行のハッシュ |
 

@@ -402,7 +402,7 @@ sequenceDiagram
 
 ## 7. 領域の文書
 
-下の表の 1 行ごとに 1 つの文書がある（データモデルは工程 4 で書く）。ADR は、下の表の番号の範囲の中で採番する（範囲の外に出るときは、この表を先に更新する）。0018・0023・0034・0044・0062・0067・0068・0073 は空きで、その領域の追加に使う。
+下の表の 1 行ごとに 1 つの文書がある。ADR は、下の表の番号の範囲の中で採番する（範囲の外に出るときは、この表を先に更新する）。0018・0023・0044・0062・0068 は空きで、その領域の追加に使う。
 
 | ファイル | 範囲 | ADR | レビュー | 関わる Epic |
 | --- | --- | --- | --- | --- |
@@ -424,7 +424,7 @@ sequenceDiagram
 | [performance-and-capacity.md](performance-and-capacity.md) | 基準の機械と実物の計測、標準の負荷、CI の関門、メモリの内訳、手元の上限の表、サービスの容量と費用 | 0081–0083 | QA、Ops | E1、E17 |
 | [infrastructure.md](infrastructure.md) | AWS のアカウントと網、署名の境界、CDN、DR（大阪）、段階を上げる基準、macOS と Windows の CI の実行環境 | 0084–0086 | Ops、セキュリティ | E1、E14 |
 | [testing-and-simulation.md](testing-and-simulation.md) | `lsp-sim`・`fs-sim`・`ext-sim`、異常終了の注入、IME の再生、画面の試験、手の試験の表、エージェントの確認ループの道具 | 0087–0089 | QA | E1 |
-| `data-model.md`・`data-model/` | データモデルの正本（工程 4）：レジストリの Aurora、手元の状態、復元の記録、控え | なし | QA | 全 Epic |
+| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本：手元の置き場と書く者、復元の記録、控え、レジストリの Aurora、署名の境界、計測 | なし（決めたことは 0034・0067・0073） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録。工程 4 に渡すデータモデルの項目の一覧 | なし | なし | なし |
 
 - 範囲を決めたときに、`decisions/` に 0014 以降の番号がないことを確かめた（2026-12-23）。

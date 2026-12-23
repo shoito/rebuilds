@@ -36,6 +36,7 @@ VS Code の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0031](0031-watch-events-as-hints-and-rescan.md) | 監視の知らせは手がかりとし、実物を読んで決め、溢れたら走査し直す | proposed |
 | [0032](0032-file-identity-names-and-case.md) | ファイルは名前のまま持ち、同じかどうかは OS の ID とフォルダーの性質で決める | proposed |
 | [0033](0033-folder-search-by-streaming-scan-and-journaled-replace.md) | フォルダーの検索は索引なしの走査で流し、置き換えは記録つきで 1 ファイルずつ行う | proposed |
+| [0034](0034-local-stores-one-writer-per-file.md) | 手元の置き場は、1 つのファイルを 1 つのプロセスだけが書く | proposed |
 | [0035](0035-recovery-log-format-and-base.md) | 復元の記録は、文書ごとの「元の全文 + 変更の列」にし、元は後から写す | proposed |
 | [0036](0036-safe-save-replacement-and-recovery.md) | 保存は入れ替えの後にも比べ、置き換えられない時は記録つきでその場に書く | proposed |
 | [0037](0037-three-way-merge-as-proposal.md) | 外の変更との競合は、最後に合っていた本文を元に 3 者で比べ、取り込みは人が決める | proposed |
@@ -66,10 +67,12 @@ VS Code の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0064](0064-publication-scan-and-human-review.md) | 公開の可否は検査の結果の表で決め、疑いは人が見る | proposed |
 | [0065](0065-tuf-roles-and-evidence-based-online-signing.md) | 拡張とアプリの目録を分け、拡張の目録は証拠を確かめて自動で署名する | proposed |
 | [0066](0066-client-evaluated-extension-rollout.md) | 拡張の待ちと段階は、署名した時刻から手元で計算する | proposed |
+| [0067](0067-signer-held-credentials-for-evidence.md) | 証拠を確かめる公開鍵と CI の組を、署名の側が自分で持つ | proposed |
 | [0069](0069-version-slots-and-fixed-launcher.md) | 変えない小さな launcher が、2 つの置き場のどちらを起動するか決める | proposed |
 | [0070](0070-rollout-judgement-with-small-samples.md) | 段階の配布は、1 件でも止め、台数が足りない項目は「判定できない」とする | proposed |
 | [0071](0071-cef-branch-tracking-and-urgent-updates.md) | CEF は Extended の枝を追い、急ぐ修正を深刻さと届き方で選ぶ | proposed |
 | [0072](0072-reproducible-unsigned-build-and-signing.md) | 2 か所で作って一致した成果物だけを、署名の境界で署名する | proposed |
+| [0073](0073-single-writer-for-slot-switching.md) | 置き場の切り替えは launcher だけが書き、ほかは頼むだけにする | proposed |
 | [0074](0074-trust-record-identity-and-revocation.md) | 信頼の記録を、フォルダーの実体と結び、取り消しで実行の側を止める | proposed |
 | [0075](0075-spawn-guard-launch-specs.md) | 子のプロセスは、種類ごとの型を持つ起動の仕様からだけ起動する | proposed |
 | [0076](0076-secret-broker-and-os-key-store.md) | 秘密は `secret-broker` だけが OS の鍵の保管から読み、使うプロセスにだけ渡す | proposed |

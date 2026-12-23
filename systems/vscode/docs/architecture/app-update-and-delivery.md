@@ -73,14 +73,17 @@
 ```
 <利用者ごとの場所>/<brand>/
   launcher               めったに変わらない
-  slots.json             current と previous の番号（置き換えで書く）
-  attempts.log           起動の試みと終わり方（追記）
+  slots.json             current と previous と避ける番号（launcher だけが、置き換えで書く）
+  staged.json            置き終えた次の番号（updater だけが書く）
+  good/<番号>            「良い」の印（本体だけが、1 回だけ作る）
+  attempts.log           起動の試みと終わり方（launcher だけが追記）
   versions/1.12.0/       本体。置いた後は書き換えない
   versions/1.11.0/       1 つ前
   incoming/              取っている途中
 ```
 
 - 設定、復元の記録、拡張は、この外の利用者のデータの場所にある。バージョンを消しても消えない。
+- 書く者をファイルごとに 1 つにするのは [ADR-0073](../decisions/0073-single-writer-for-slot-switching.md)。
 - `versions/` は 2 つまで。3 つ目を置くのは、今のものが「良い」になり、2 つ前を消した後にする。
 - 空きが 2 GB 未満なら、取る前に知らせて待つ。
 
@@ -400,11 +403,12 @@ S2 では、1 つ前のバージョンとの差分を作り、目録に「差分
 | 置き場所 | 項目 |
 | --- | --- |
 | 手元 `slots.json` | 形の番号、`current`、`previous`、`avoided`（番号の一覧） |
-| 手元 `attempts.log` | 番号、始まり、OS の起動の ID、拡張なしか、終わり方、「良い」の時刻。最新 100 件 |
+| 手元 `staged.json`・`good/<番号>` | 次の番号と束のハッシュ。「良い」の時刻（ADR-0073） |
+| 手元 `attempts.log` | 番号、始まり、OS の起動の ID、拡張なしか、終わり方。最新 100 件 |
 | 手元 目録の写し | `app-repo` の信じている `root` と、最後の番号 |
 | Aurora `app_releases` | 番号、OS、CPU、コミット、未署名のハッシュ（A・B）、署名後のハッシュ、`urgent`、作った時刻 |
-| Aurora `app_rollout_events` | 番号、前の割合、後の割合、理由、承認した 2 人、その時の表示の写し、時刻 |
-| Aurora `update_results` | 日、番号、前の番号、OS、CPU、結果、理由の符号、数（端末の ID を持たない集計） |
+| Aurora `app_rollout_events` | 番号、前の割合、後の割合、理由（承認した 2 人は `approvals`）、その時の表示の写し、時刻 |
+| `telemetry` の S3 `update_results`（Aurora から移した。`telemetry` は `prod` と経路を持たない。ADR-0084） | 日、番号、前の番号、OS、CPU、結果、理由の符号、数（端末の ID を持たない集計） |
 
 **ほかの領域への求め**
 
