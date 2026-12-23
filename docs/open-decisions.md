@@ -28,6 +28,19 @@
 | app-store | [ADR-0011](../systems/app-store/docs/decisions/0011-search-ranking-and-review-integrity.md) | 検索・順位・レビューの正しさの守り方 | 2026-12-23 |
 | app-store | [ADR-0012](../systems/app-store/docs/decisions/0012-privacy-and-minors.md) | 購入の履歴の扱い、開発者に見せる範囲、未成年の保護 | 2026-12-23 |
 | app-store | [ADR-0013](../systems/app-store/docs/decisions/0013-agent-boundaries.md) | AI エージェントに任せる範囲 | 2026-12-23 |
+| bitwarden | [ADR-0001](../systems/bitwarden/docs/decisions/0001-platform-and-stack.md) | 共通の基盤に載せ、暗号の処理は端末の Rust の 1 つの核に閉じる | 2026-12-23 |
+| bitwarden | [ADR-0002](../systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md) | アカウントの鍵を端末で作り、サーバーには包んだ鍵だけを預ける | 2026-12-23 |
+| bitwarden | [ADR-0003](../systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md) | ログインは OPAQUE で行い、引き伸ばしは端末の Argon2id で行う | 2026-12-23 |
+| bitwarden | [ADR-0004](../systems/bitwarden/docs/decisions/0004-ciphertext-format-and-crypto-agility.md) | 暗号文は COSE の形で文脈に結び、方式は番号の組で替える | 2026-12-23 |
+| bitwarden | [ADR-0005](../systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md) | 共有はコレクションごとの鍵を人ごとに包み、相手の公開鍵を確かめる | 2026-12-23 |
+| bitwarden | [ADR-0006](../systems/bitwarden/docs/decisions/0006-recovery-without-operator-access.md) | 回復は利用者の回復コードと組織の回復の鍵で行い、運用者は回復できない | 2026-12-23 |
+| bitwarden | [ADR-0007](../systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md) | 項目ごとに暗号文を同期し、認証した目録で戻しと欠けを見つける | 2026-12-23 |
+| bitwarden | [ADR-0008](../systems/bitwarden/docs/decisions/0008-autofill-and-passkey-origin.md) | 自動入力とパスキーは、送り元を確かめ、利用者の操作でだけ動かす | 2026-12-23 |
+| bitwarden | [ADR-0009](../systems/bitwarden/docs/decisions/0009-client-integrity-and-distribution.md) | クライアントは再現できるビルドと 2 人の署名で配り、Web の残る穴を明記する | 2026-12-23 |
+| bitwarden | [ADR-0010](../systems/bitwarden/docs/decisions/0010-unlocked-state-and-lock.md) | 解錠の鍵はメモリにだけ置き、自動で施錠し、生体は OS の鍵の保管を使う | 2026-12-23 |
+| bitwarden | [ADR-0011](../systems/bitwarden/docs/decisions/0011-breached-password-check.md) | 漏えいの照合は、端末からハッシュの先頭だけを直接に問い合わせる | 2026-12-23 |
+| bitwarden | [ADR-0012](../systems/bitwarden/docs/decisions/0012-organization-admin-and-audit.md) | 組織の監査は中身を持たず、サーバーが見た事実と端末の申告を分ける | 2026-12-23 |
+| bitwarden | [ADR-0013](../systems/bitwarden/docs/decisions/0013-agent-boundaries.md) | 作るエージェントは暗号・回復・署名を決めず、使うエージェントには鍵を渡さない | 2026-12-23 |
 | browser-run | [ADR-0001](../systems/browser-run/docs/decisions/0001-platform-and-stack.md) | 制御の面は共通の AWS 基盤、ブラウザは東京のベアメタルに置く | 2026-12-23 |
 | browser-run | [ADR-0002](../systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md) | 1 セッションに 1 つの microVM を当て、ブラウザは破られる前提で守る | 2026-12-23 |
 | browser-run | [ADR-0003](../systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md) | VM は 1 回で捨て、温めた未使用の VM の数で待ち時間を抑える | 2026-12-23 |
@@ -294,6 +307,7 @@
 | airbnb | 14 | [intent.md](../systems/airbnb/docs/intent.md) |
 | app-store | 15 | [intent.md](../systems/app-store/docs/intent.md) |
 | auth0 | 8 | [intent.md](../systems/auth0/docs/intent.md) |
+| bitwarden | 9 | [intent.md](../systems/bitwarden/docs/intent.md) |
 | browser-run | 10 | [intent.md](../systems/browser-run/docs/intent.md) |
 | coinbase | 19 | [intent.md](../systems/coinbase/docs/intent.md) |
 | datadog | 10 | [intent.md](../systems/datadog/docs/intent.md) |
@@ -434,6 +448,22 @@
 | PM-106 | Browser Run | テナントの同時の数の既定（P16） | 50。申請で上げる | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-107 | Browser Run | S1 の本番の前に、外部のペンテストの合格を条件にするか（P17） | する（VM の root からの攻めを含める） | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-108 | Browser Run | 人の返事を待つ間のブラウザ時間に課金するか（P18） | する。待つ期限と、かかる額を画面に出す | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
+| PM-109 | Bitwarden | 組織の回復で、個人の保管庫を対象から外すか（本家は利用者の鍵を戻せる）（P1） | 外す。仕事用のコレクションを分ける | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-110 | Bitwarden | 一般のメンバーの指紋の照合を必須にするか（P2） | 管理者と回復の鍵は必須、一般は勧めて「未確認」を表示 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-111 | Bitwarden | ページの中に候補を出す画面を S1 で入れないか（P3） | 入れない | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-112 | Bitwarden | Web のクライアントでの解錠を、既定で許すか（P4） | 個人は許して説明する。組織は管理者が止められる | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-113 | Bitwarden | 回復コードの作成を飛ばせるか（P5） | 飛ばせるが、戻せないことへの同意を求める | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-114 | Bitwarden | 組織の SSO と SCIM を MVP に入れるか（依頼の MVP の一覧にない）（P6） | 入れない。鍵の形だけ用意する | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-115 | Bitwarden | 自動の施錠の既定と上限（P7） | 拡張 15 分・上限 4 時間、スマートフォン 1 分・上限 15 分 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-116 | Bitwarden | マスターパスワードの最小の長さ（P8） | 15 文字。組み合わせの規則なし | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-117 | Bitwarden | 漏えいの照合を既定で入れるか（P9） | 切り。初めて使う時に説明して選ぶ | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-118 | Bitwarden | 監査の保持の期間（P10） | 既定 1 年、最長 7 年 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-119 | Bitwarden | プランと価格、無料の範囲（P11） | 個人の無料は端末の数を絞らない。共有と監査を有料に | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-120 | Bitwarden | サイトの TOTP の種を、パスワードと同じ保管庫に入れてよいか（P12） | 許す。2 つの要素が 1 か所になることを説明する | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-121 | Bitwarden | ファイルの添付を S1 に入れるか（P13） | 入れない。1 項目 64 KiB まで | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-122 | Bitwarden | マスターパスワードに加える第 2 の秘密を持たせるか（P14） | S1 は持たせず、強さの条件とパスキーで補う。S2 で選べる形を検討 | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-123 | Bitwarden | 対応する OS とブラウザの下限（P15） | iOS 17、Android 14（自動入力だけなら下げる余地あり）、主なブラウザの直近 2 つ | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
+| PM-124 | Bitwarden | クライアントのソースを公開するか（P16） | 公開を推す。再現できるビルドを外から確かめるのに要る | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 
 ## 4. 文書の食い違い
 
