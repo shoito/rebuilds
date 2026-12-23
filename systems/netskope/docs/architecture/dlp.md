@@ -114,6 +114,10 @@ NFR-002 の「検査の時間」は、PoP が本文の最後のバイトを受�
 | `corrupt` | 形式の作りが壊れている | 同上 | `block` | `allow_and_scan_later` |
 | 時間切れ、`extract-worker` の誤り | 2 秒の予算を超える、プロセスの停止 | [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表の「DLP の内側の検査」の行 | 型による（`balanced` は `block`） | 型による（`balanced` は通して後で調べる） |
 
+- **`encrypted` の初めの 14 日**（P18。2026-12-23 に PM が決定）：テナントが DLP の規則を初めて公開した時から 14 日は、承認していない送り先でも `alert` で通し、`inspection_skipped`（理由 `encrypted`）を記録する。
+  - 14 日が過ぎたら `block` になる。3 日前に、止まるはずだった件数と送り先を添えて、テナントの管理者に知らせる（日数は案）。
+  - 期限は公開の時刻と一緒にバンドルに入れ、PoP が時刻で切り替える。この期間は 1 テナントに 1 回だけで、延ばせない。続けて通したいテナントは、`dlp.on_unscannable` を自分で変える。
+  - ほかの理由のコードには、この期間を当てない。
 - 「承認していない送り先」「承認した会社のインスタンス」は、インスタンスの判定（`other`・`unknown` と `corporate`。[saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md) の 4.4 節）による。目録にない送り先は承認していない送り先として扱う。
 - `allow` と `allow_and_scan_later` で通したときは、どれも `inspection_skipped` と理由のコードを記録する。`allow_and_scan_later` で写しを取れなかったとき（200 MiB を超える、`ops.async_scan_enabled` が止まっている）も同じ。
 
@@ -177,7 +181,7 @@ sequenceDiagram
 ### 4.8 一致の記録と伏せ方
 
 - DLP のインシデントのイベントには、規則、プロファイル、一致の種類ごとの数、ファイル名、大きさ、SHA-256、インスタンスの種類、動作を書く（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。一致した部分の文字は書かない。
-- テナントが有効にしたときだけ、一致の前後の文脈を伏せた形で持つ（PM の判断待ち P2、法務の L9）。伏せ方は `log-redact` の規則で PoP の中で行う。
+- テナントが有効にしたときだけ、一致の前後の文脈を伏せた形で持つ（P2、法務の L9）。伏せ方は `log-redact` の規則で PoP の中で行う。
 
 | 型 | 伏せた形の例 |
 | --- | --- |
@@ -300,7 +304,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 | `dlp-indexer-tool` | テナントの手元の道具、鍵の受け渡し、配布（ADR-0049） |
 | `edm-and-fingerprint-match` | 索引のバンドル、照合、`dlp-index-poc` |
 | `async-scan-worker` | 写し、Worker、ML の提供者のアダプター（法務：L4） |
-| `dlp-incident-and-redaction` | インシデントの記録、伏せた文脈、`legal.dlp_match_snippet_allowed`（PM の判断待ち P2、法務：L9） |
+| `dlp-incident-and-redaction` | インシデントの記録、伏せた文脈、`legal.dlp_match_snippet_allowed`（P2、法務：L9） |
 | `dlp-false-positive` | 例外、社員の報告、進んだ率の表示（ADR-0051） |
 
 ## 10. 未解決の問い
@@ -314,7 +318,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 - **法務（L9 に足す）**：テナントの手元で作った、マイナンバーの列の鍵つきハッシュの索引を本システムが持つことが、特定個人情報の保管に当たるか。値の除外（鍵つきハッシュ）も同じ。
 - **法務（L9 に足す）**：マイナンバーのプロファイルの一致の「数」だけを記録すること（番号の文字を含まない）が、特定個人情報の収集に当たるか。
 - **法務（L4 に足す）**：後での検査の写しの本文を ML の提供者に送ってよいか（日本の受け口に限る場合を含む）。
-- **PM**：暗号化したファイルを、承認していない送り先へ既定で止めること（DT-DLP-002 の `encrypted`）でよいか。業務でパスワードつきの zip を社外に送る慣習のある顧客では、業務が止まる。
+- **決定（P18。2026-12-23 に PM が決定）**：暗号化したファイルは、承認していない送り先へ既定で止める（DT-DLP-002 の `encrypted`）。導入から 14 日は記録と知らせだけにする（4.5 節）。業務でパスワードつきの zip を社外に送る慣習のある顧客の業務を、初日に止めないためである。
 
 ## 11. quality.md・runbooks・data-model への項目
 

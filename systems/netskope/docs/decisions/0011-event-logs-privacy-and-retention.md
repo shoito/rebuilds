@@ -55,7 +55,7 @@ date: 2026-12-21
 
 - PoP の `log-spool` → 専用線 → MSK（東京）→ `log-processor` → 列の形の保管（S3）と検索の索引 → 管理の画面の検索（`log-query`）と `siem-export`。
 - `siem-export` は、テナントの SIEM へ、HTTPS の送り込み（署名つき）、syslog（TLS）、テナントの S3 のバケットへの書き込みのどれかで出す。イベントには一意の ID を付け、少なくとも 1 回届ける（重複は ID で除いてもらう）。書き出しの遅れ p95 5 分（NFR-010）。
-- 本システムの運用者がテナントのログを見るのは、テナントが許した期限つきのサポートの権限と理由のあるときだけにする（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md) の形。PM の判断待ち P5）。
+- 本システムの運用者がテナントのログを見るのは、テナントが許した期限つきのサポートの権限と理由のあるときだけにする（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md) の形。P5）。
 
 ## Consequences
 

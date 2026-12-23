@@ -96,7 +96,7 @@ erDiagram
 | `display_name` | `text` | NOT NULL | |
 | `state` | `text` | NOT NULL | `provisioning`・`active`・`suspended`・`closed` |
 | `publish_approval` | `text` | NOT NULL | `single`（既定）・`two_person`（ADR-0039） |
-| `support_access_mode` | `text` | NOT NULL | `grant`（既定）・`notify`（ADR-0059。PM の判断待ち P5） |
+| `support_access_mode` | `text` | NOT NULL | `grant`（既定）・`notify`（ADR-0059。P5） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | |
 
 - テナントの列挙は `tenant_directory()` だけ（RLS の外で `tenant_id`・`slug`・`state` を返す）。

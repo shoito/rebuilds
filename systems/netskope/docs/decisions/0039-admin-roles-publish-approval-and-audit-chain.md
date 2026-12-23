@@ -12,7 +12,7 @@ date: 2026-12-21
 - 規則の公開は、60 秒でテナントの全社員に効く（[ADR-0006](0006-policy-model-and-compilation.md)）。
 - 障害の時の型と復号しない指定は、検査を飛ばす範囲を変える（[ADR-0004](0004-fail-open-and-fail-closed.md)、[ADR-0005](0005-tls-interception-and-tenant-ca.md)）。
 - 氏名への解決は、権限のある管理者にだけ許す（[ADR-0011](0011-event-logs-privacy-and-retention.md)）。
-- 本システムの運用者は、テナントが許した期限つきのサポートの権限でだけテナントのものに触れる（[ADR-0013](0013-agent-boundaries.md)、PM の判断待ち P5）。
+- 本システムの運用者は、テナントが許した期限つきのサポートの権限でだけテナントのものに触れる（[ADR-0013](0013-agent-boundaries.md)、P5）。
 
 管理の操作の監査ログは、テナントの社内の監査と、本システムの側の悪用の調べに使う。監査ログは 1 年検索でき、5 年保管する（ADR-0011）。本家は、既定と独自の役割を持ち、管理者と役割を管理できるのは既定の Tenant Admin の役割だけとする。監査ログは変更した管理者と前後の値を持ち、本家の社員の操作で絞れる（[admin-console-and-policy-lifecycle.md](../architecture/admin-console-and-policy-lifecycle.md) の 3 節）。
 
@@ -46,7 +46,7 @@ date: 2026-12-21
 
 - テナントの設定 `publish_approval` は `single`（既定）か `two_person`。`two_person` では、段階の公開、全員への公開、戻しに、作成者と別の `policy_publisher` の再認証の応答が要る（[ADR-0037](0037-policy-version-lifecycle-and-staged-rollout.md)）。
 - 設定の部分（障害の時の型を弱める変更、復号しない指定の追加、例外の一覧の追加）を含む公開は、`single` のテナントでも、作成者と別の人の承認を要する。検査を飛ばす範囲を広げる変更を、1 人で効かせない。
-- 既定を `single` にするかは PM の判断待ち（[admin-console-and-policy-lifecycle.md](../architecture/admin-console-and-policy-lifecycle.md) の 10 節）。
+- 既定は `single` にする（P11。2026-12-23 に PM が決定。[admin-console-and-policy-lifecycle.md](../architecture/admin-console-and-policy-lifecycle.md) の 10 節）。
 
 ### サポートの権限
 

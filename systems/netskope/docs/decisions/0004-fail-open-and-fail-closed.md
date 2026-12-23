@@ -52,7 +52,7 @@ date: 2026-12-21
 
 - 「通して後で調べる」は、本文の写し（上限つき）を後の検査に回し、結果が悪ければアラートにする（[ADR-0008](0008-dlp-inline-and-async-boundary.md)）。写しを持てないとき（大きさの上限の外）は、イベントに `inspection_skipped` を書く。
 - テナントは 3 つの型から 1 つを選び、行ごとに上書きできる。上書きは、事務所の中と外、端末の組（会社の端末・個人の端末）で分けられる。上書きを含む設定はポリシーと同じくバージョンを持ち、変更は監査に残る（[ADR-0006](0006-policy-model-and-compilation.md)）。
-- 型の既定は `balanced` にする（PM の判断待ち P1）。
+- 型の既定は `balanced` にする（P1）。
 - 表の値は本システムの既定である。本家の部品ごとの振る舞いは、クライアントの Fail Close 以外は**未検証**。
 
 > 2026-12-21 の注記：統合で次を改めた。上の表の行の値は変えていない。表の全体の正本は [availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の DT-FAIL-1 で、上の 11 行は F01〜F11 に当たる。

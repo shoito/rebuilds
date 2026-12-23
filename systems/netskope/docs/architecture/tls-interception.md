@@ -375,4 +375,4 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 
 ## 未決の問い（intent へ）
 
-- **PM の判断待ちの候補**：顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか。本家にはある（3 節）。受けると、葉の作成ごとに顧客のネットワークへ問い合わせることになり、データプレーンの独立（[ADR-0001](../decisions/0001-platform-and-stack.md)）と遅れ（NFR-001）に反する。推奨は「受けない。CSR の方式で顧客の PKI を使う」。
+- **決定（P19。2026-12-23 に PM が決定）**：顧客の手元の HSM（KMIP）で署名する形は、後の Epic でも受けない。CSR の方式で顧客の PKI につなぐ。本家にはある（3 節）。受けると、葉の作成ごとに顧客のネットワークへ問い合わせることになり、データプレーンの独立（[ADR-0001](../decisions/0001-platform-and-stack.md)）と遅れ（NFR-001）に反する。推奨は「受けない。CSR の方式で顧客の PKI を使う」。

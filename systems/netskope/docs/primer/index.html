@@ -333,7 +333,7 @@
       <tr><td>ML の分類器・画像の中の文字</td><td>後での検査だけ（アラートにし、止めない）</td></tr>
     </table>
     <ul>
-      <li data-frag>一致したときは、規則・プロファイル・一致の種類と数を記録し、一致した文字は既定で記録しません（PM の判断待ち P2、法務の L9）。</li>
+      <li data-frag>一致したときは、規則・プロファイル・一致の種類と数を記録し、一致した文字は既定で記録しません（P2。法務の L9 で見直します）。</li>
       <li data-frag>完全一致の索引は、テナントの手元で鍵つきのハッシュ（HMAC-SHA256 の先頭 64 ビット）にしてから上げます。元の顧客の一覧を本システムは持ちません。</li>
     </ul>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0008-dlp-inline-and-async-boundary.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0024-body-buffering-in-memory-with-hold.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/dlp.md">dlp.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 1.3 節 A（個人の Dropbox へのアップロードを止める流れ）。</small></p>
@@ -364,7 +364,7 @@
     <p>正しい向きは、止まった部品と、通信の種類と、顧客の業種で違います。マルウェアの検査が止まったとき、実行形式のダウンロードは止めたいが、ニュースの画像まで止める必要はありません。顧客は 3 つの型から選びます。</p>
     <div class="cards">
       <div class="card"><h3><code>availability_first</code></h3><p>業務を止めないことを優先します。検査できないものは、通して後で調べます。</p></div>
-      <div class="card"><h3><code>balanced</code>（既定）</h3><p>本文の検査が要る危ない通信だけ止め、他は通します（PM の判断待ち P1）。</p></div>
+      <div class="card"><h3><code>balanced</code>（既定）</h3><p>本文の検査が要る危ない通信だけ止め、他は通します（P1）。</p></div>
       <div class="card"><h3><code>security_first</code></h3><p>検査できないものは止めます。本システムの障害で業務が止まることを受け入れる顧客向けです。</p></div>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a> の Context と Options。決定表の書き方は<a href="../../../../docs/primer/index.html#states">共通の資料</a>へ。</small></p>

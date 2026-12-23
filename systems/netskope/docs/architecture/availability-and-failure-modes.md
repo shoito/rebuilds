@@ -312,7 +312,7 @@ NFR-004 のデータプレーン 月間 99.99% は、30 日で約 259 秒の失�
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E14 | `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-1・2（ADR-0063） |
-| E14 | `failure-profiles-and-overrides` | 3 つの型、上書きの範囲と選べる結果、管理の画面（PM の判断待ち P1） |
+| E14 | `failure-profiles-and-overrides` | 3 つの型、上書きの範囲と選べる結果、管理の画面（P1） |
 | E14 | `circuit-breakers-and-shedding` | 時間の予算、サーキットブレーカー（DT-FAIL-3）、過負荷の `GOAWAY`（ADR-0064。**新しい候補**） |
 | E14 | `skip-reasons-and-monitoring` | 理由のコード、見張り、テナントの画面、古さの知らせ（ADR-0065。**新しい候補**） |
 | E14 | `fault-injection-suite` | F01〜F21 の障害の注入 |
@@ -326,8 +326,8 @@ NFR-004 のデータプレーン 月間 99.99% は、30 日で約 259 秒の失�
 
 ### 未決の問い（intent へ）
 
-- **PM（P1 に足す）**：型の既定（`balanced`）に加え、F15（写しを取れないときは写しなしで通す）を、`balanced` の説明に含めて顧客に示すか。写しなしで通す取引は、後で調べられない。
-- **PM**：テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとに見せると、社員のモニタリング（法務の L5）にかかわる。
+- **決定（P1。2026-12-23 に PM が決定）**：型の既定は `balanced` にし、F15（写しを取れないときは写しなしで通す）を、`balanced` の説明に含めて顧客に示す。写しなしで通す取引は、後で調べられない。
+- **決定（P27。2026-12-23 に PM が決定）**：テナントに見せる `inspection_skipped` の画面は、理由のコードごとの件数だけにする。利用者ごとの表示は、法務の L5 の結論の後に決める。利用者ごとに見せると、社員のモニタリング（法務の L5）にかかわる。
 
 ## 11. quality.md・runbooks・data-model への項目
 

@@ -81,7 +81,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - **PoP への段階の出し方**（[ADR-0077](../decisions/0077-pop-release-image-rings-and-auto-rollback.md)）：R0 検証の PoP → R1 本番の 1 台（drain してから入れ替え、見張りの端末だけを通す。30 分）→ R2 同じ 1 台に通常の通信（30 分）→ R3 その PoP の残りの機械を 25% ずつ（1 組ごとに 10 分比べ、最後の組の後に PoP の全体で 30 分）→ R4 もう 1 つの PoP（翌営業日以降）。機械の drain は今の流れを最長 10 分待つ。2 つの PoP を同じ日に入れ替えない。
 - **自動のロールバックの条件**（閾値は ADR-0077）：足す遅れの p99 が古い機械の 1.2 倍か 20ms を超える、`inspection_skipped` の率が古い機械の 2 倍、ログの欠けが 0.01% を超える、プロセスの再起動 1 回、見張りのテナント・復号しない規則の見張りの失敗 1 件、障害の時の表との違い 1 件。
 - **バンドルの公開**（目録・分類のバンドル）：毎日の決まった時間に、2 人の承認で署名し、検証の PoP → 本番の PoP の順に出す。本番では、見張りのテナントに `t_canary`、全テナントに `t_all`（既定は 30 分後）から当て、`t_all` の前に誤りを見つけたら戻しのバンドルを出す（[ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。SEV のときは決まった時間の外でも公開してよい（[ADR-0047](../decisions/0047-catalog-release-shadow-and-miss-rate.md)）。
-- **脅威の情報の速い経路**：悪いドメインの追加だけは、ガードレールの中で自動の署名で出す例外がある（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。採るかは PM の判断待ち P16）。
+- **脅威の情報の速い経路**：悪いドメインの追加だけは、ガードレールの中で自動の署名で出す例外がある（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。P16）。
 - **ポリシーのバンドル**：テナントの管理者が公開し、`bundle-signer` は管理者の IdP の再認証の応答を確かめてから署名する（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。本システムの側は出し方を変えない。ID の差分は境界が自動で署名する（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)）。
 - **クライアント**：社内の端末 → 見張りの端末 → テナントの選んだ早期の組 → 全員。テナントは配布の速さを選べる。
 - **制御の面**（Fargate）：検証 → 5% → 25% → 100%。

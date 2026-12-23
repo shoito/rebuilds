@@ -222,7 +222,7 @@ sequenceDiagram
 | GSLB に届かないとき | DNS over HTTPS、次に端末の DNS | 前回の候補の一覧、次に PoP の固定の名前を DNS で引く | [ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md) |
 | CA の秘密鍵の取り込み | 顧客の CA の秘密鍵を取り込める | 受けない。本システムの根か CSR だけ | 顧客の社内の根の鍵の漏れの範囲を広げない（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[tls-interception.md](tls-interception.md) の 3 節） |
 | 既定の CA | 本家の共通の根と中間の CA | テナントごとの根か、テナントの PKI の CSR | 1 つの鍵の漏れを 1 つのテナントに閉じる（ADR-0005） |
-| 顧客の手元の HSM | KMIP で顧客の HSM が署名する形がある | 持たない（後の Epic で受けるかは PM の判断待ち P19） | データプレーンは外に問い合わせない（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| 顧客の手元の HSM | KMIP で顧客の HSM が署名する形がある | 持たない（後の Epic でも受けない。P19。2026-12-23 に PM が決定） | データプレーンは外に問い合わせない（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | DLP の規則の勝ち方 | DLP の「Alert and Continue」がある | 1 つの一覧で最初に当たった規則が勝つ | 結果を予想できる形に揃える（[ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md)） |
 | 当たらないときの既定 | 既定で許す | テナントが選ぶ（既定は許して記録） | [ADR-0006](../decisions/0006-policy-model-and-compilation.md) |
 | 公開の形 | **未検証** | 影の評価と段階の適用をバージョンの状態として持ち、公開に管理者の再認証を求める | [ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)、[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) |
@@ -234,7 +234,7 @@ sequenceDiagram
 | 完全一致の索引 | 各項目を SHA-256 にして上げる | テナントの鍵の HMAC-SHA256（先頭 64 ビット）をテナントの手元で作る | 値の数の少ない列の総当たりを防ぐ（[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） |
 | 暗号化したファイル | **未検証** | 規則の `dlp.on_unscannable` で扱う（既定は承認していない送り先へ止める） | 黙って通さない（[ADR-0050](../decisions/0050-text-extraction-worker-and-unscannable.md)） |
 | 明示のプロキシの利用者 | 送り元の IP の結び付けが既定で有効 | 既定で無効。Cookie だけで結ぶ | 事務所の NAT での取り違えを避ける（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） |
-| 取引（page）の検索の期間 | 30 日（Transaction）・90 日（Page などの多く） | 30 日（PM の判断待ち P22） | 1 日 10 億件の費用と、記録を短く持つ方針（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)、[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) の 3 節） |
+| 取引（page）の検索の期間 | 30 日（Transaction）・90 日（Page などの多く） | 30 日（P22） | 1 日 10 億件の費用と、記録を短く持つ方針（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)、[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) の 3 節） |
 | 書き出しの方式 | 顧客のバケットへの流し出し | それに加え、HTTPS の送り込みと syslog を直接に持つ | SIEM のない中小の顧客と、日本で多い syslog の受け口のため（[ADR-0057](../decisions/0057-siem-export-delivery.md)） |
 
 ## 2. 規模の段階
@@ -245,7 +245,7 @@ sequenceDiagram
 | S2 | 300 | 50 万 | 10 PB/月 | 250 Gbps | 最大 70 万件/秒 | 100 億件/日 | 国内 4、シンガポール、米国の西海岸 | 海外の PoP（法務の L4・L6）。大きなテナントの専用の組。ZTNA と API の CASB を足す |
 | S3 | 2,000 | 300 万 | 60 PB/月 | 1.5 Tbps | 最大 400 万件/秒 | 600 億件/日 | 15 | エニーキャストの入口。ログの保管をセルに分ける（[Datadog の ADR-0003](../../../datadog/docs/decisions/0003-tenancy-cells-and-isolation.md) の形） |
 
-- 数値は本システムの想定である。社員 1 人の通る量は月 20 GB と置いた（会議の音声と映像は例外の一覧で直接に出し、数えない）。業務時間（平日 9 時間 × 22 日）の平均は 1 人 約 0.22 Mbps、5 万人で約 11 Gbps。最大は平均の 2.3 倍（朝と昼の後のピーク）で 25 Gbps と置いた。`traffic-profile-poc` で、最初の顧客の通信の形から直す。OS と Office の大きな更新を 6 万台が同じ日に受けると、4 時間で平均 約 33 Gbps になり、この最大を超える（[capacity.md](capacity.md) の 4 節）。テナントの MDM の段階の配布に頼るか、配布の宛先を例外にできるようにするか、PoP の容量を増やすかは PM の判断待ち（[intent.md](../intent.md) の P30）。本システムのクライアントの更新は、例外の一覧で PoP を通らない（[steering-and-client.md](steering-and-client.md) の DT-STEER-1 の 5）。
+- 数値は本システムの想定である。社員 1 人の通る量は月 20 GB と置いた（会議の音声と映像は例外の一覧で直接に出し、数えない）。業務時間（平日 9 時間 × 22 日）の平均は 1 人 約 0.22 Mbps、5 万人で約 11 Gbps。最大は平均の 2.3 倍（朝と昼の後のピーク）で 25 Gbps と置いた。`traffic-profile-poc` で、最初の顧客の通信の形から直す。OS と Office の大きな更新を 6 万台が同じ日に受けると、4 時間で平均 約 33 Gbps になり、この最大を超える（[capacity.md](capacity.md) の 4 節）。テナントの MDM で 5 日以上に分けてもらい、例外と容量の追加はしない（[intent.md](../intent.md) の P30。2026-12-23 に PM が決定）。本システムのクライアントの更新は、例外の一覧で PoP を通らない（[steering-and-client.md](steering-and-client.md) の DT-STEER-1 の 5）。
 - HTTP の取引は、1 件の平均の応答を 50 KB と置き、11 Gbps ÷ 400 kbit ≒ 2.7 万件/秒。最大は 7 万件/秒。新しい TLS の接続は取引の約 3 割で、最大 2 万件/秒。葉の証明書の作成（キャッシュの外れ）は最大 500 件/秒と見込む。
 - イベントは取引ごとに 1 件として、業務時間の平均 2.7 万件/秒 × 9 時間 ≒ 8.7 億件に、時間外を足して 1 日 10 億件。1 件 約 1 KB で 1 日 約 1 TB、圧縮で約 150 GB。
 - 同時の流れ（トンネルの接続）は、端末 6 万のうち業務時間に約 4 万。

@@ -28,7 +28,7 @@ date: 2026-12-21
 
 - 書き出し用のバッチは `(tenant_id, event_type, 分)` ごとに 1 つ以上（1 つ 16 MiB まで）。バッチの保持は 7 日。バッチの名前と件数を書き出しの目録（`export_batches`）に書く。
 - `siem-export` は、宛先ごとのカーソル（目録の位置とバッチの中の行）を持つ。送れたらカーソルを進める。順序はバッチの順だが、契約としては保証せず、受け手には `event_id` で重複を除いてもらう（Auth0 の ADR-0044 と同じ）。
-- 宛先ごとに、種類と項目の選び方を持つ。書き出す項目は、テナントの伏せ方の規則（[ADR-0056](0056-event-envelope-spool-and-count-reconciliation.md)）の後の値だけである。`user_ref` を利用者の名前（`userName`）に解いて書き出すのは、テナントの管理者が宛先ごとに有効にしたときだけ（既定は `user_ref` だけ。[ADR-0011](0011-event-logs-privacy-and-retention.md) の「権限のある管理者にだけ解決」の書き出しの形）。
+- 宛先ごとに、種類と項目の選び方を持つ。書き出す項目は、テナントの伏せ方の規則（[ADR-0056](0056-event-envelope-spool-and-count-reconciliation.md)）の後の値だけである。`user_ref` を利用者の名前（`userName`）に解いて書き出すのは、テナントの管理者が宛先ごとに有効にしたときだけ（既定は `user_ref` だけ。法務の L5 の結論まで、本番では有効にできない。P23。2026-12-23 に PM が決定。[ADR-0011](0011-event-logs-privacy-and-retention.md) の「権限のある管理者にだけ解決」の書き出しの形）。
 
 | 方式 | 形 | 認証 |
 | --- | --- | --- |

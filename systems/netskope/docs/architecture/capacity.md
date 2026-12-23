@@ -50,7 +50,7 @@
 | 攻撃の通信 | 入口への接続の洪水（送り元を偽った SYN・QUIC の Initial） | 送り元の IP ごとの上限と SYN cookie・Retry で、相互 TLS の前に落とす（[ADR-0022](../decisions/0022-transit-peering-and-ddos-defense.md)） |
 | うるさい隣 | 1 テナントが平常の 10 倍 | テナントの上限で止まる（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)） |
 
-- 大きな更新の配布は、初めは README の 2 節の「最大は平均の 2.3 倍」に含めていたが、6 万台が同じ日に一斉に受けると最大を超える（統合で README から外し、PM の判断待ち P30 にした）。テナントの MDM の配布の速さ（段階の配布）に頼るか、OS の更新の配布の宛先をテナントが例外にするかは、PM の判断（10 節）。例外にする場合は、例外の追加の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)）を通す。
+- 大きな更新の配布は、初めは README の 2 節の「最大は平均の 2.3 倍」に含めていたが、6 万台が同じ日に一斉に受けると最大を超える（統合で README から外した）。テナントの MDM で 5 日以上に分け、朝と昼の後のピークを外してもらう（P30。2026-12-23 に PM が決定）。1 日 1.2 万台が 1 GB ずつを 4 時間で受けると、平均 約 6.7 Gbps で、業務時間の平均の 11 Gbps と合わせて約 18 Gbps になり、1 つの PoP でも 25 Gbps に収まる。守られず最大を超えたときは、過負荷の扱い（[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)）になり、検査は飛ばさない。
 - 張り直しのピークは、クライアントでは制御できない（アプリが張り直す）。[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md) の 60% の余裕と、過負荷の `GOAWAY`（[ADR-0064](../decisions/0064-component-failure-detection-and-load-shedding.md)）で吸収する。
 
 ## 5. 部品ごとの必要量（S1、1 つの PoP が全体の最大を受けるとき）
@@ -154,7 +154,7 @@ PoP の 1 つあたりの内訳。単価はすべて**未検証**で、`pop-cost
 | LT-3 PoP の停止の時の張り直し | 2 つの検証の PoP に LT-1 を半分ずつ流し、片方を止める。止めなかった PoP に約 2 万の流れと約 60 万の接続が 30 秒で来る | NFR-005。張り直しの 30 秒の後、60 秒の中に NFR-001 に戻る。`inspection_skipped` が増えない（PROP-FAIL-2） |
 | LT-4 接続の洪水 | LT-1 の半分の正しい通信に、入口への新しい接続 100 万件/秒（送り元を偽る）を 10 分 | 正しい端末の流れの成功 99.9% 以上、NFR-001 |
 | LT-5 うるさい隣 | 1 テナントに平常の 10 倍の接続と検査 | NFR-013 |
-| LT-6 大きな更新の配布 | LT-1 の取引の量のまま、ダウンロードの通る量を 4 時間で 33 Gbps に上げる | 回線と機械の使用率、足す遅れの悪化を記録する（合格の線は 10 節の PM の判断の後に決める） |
+| LT-6 大きな更新の配布 | (ア) 5 日に分けた形：1 つの PoP に、業務時間の平均の 11 Gbps と更新の 6.7 Gbps を 4 時間。(イ) 同じ日に集まった形：更新だけで 33 Gbps | (ア) NFR-001・NFR-002 を守る。(イ) 検査を飛ばさず（PROP-FAIL-2）、足す遅れの悪化と止めた数を記録する |
 
 - 負荷は自前の負荷の生成器（HTTP と TLS の接続。[quality.md](../quality.md) の 2.2 節）と `client-sim` で作る。通信の先は `saas-sim` で、本物の SaaS と顧客の通信を使わない。
 - 夜間の試験は縮めた規模（検証の PoP の 2 台）で、E16 と段階を上げる前は本番と同じ台数の検証の PoP で行う。結果で 4〜8 節の値を置き換える。
@@ -169,7 +169,7 @@ PoP の 1 つあたりの内訳。単価はすべて**未検証**で、`pop-cost
 
 ### 未決の問い（intent へ）
 
-- **PM**：大きな更新の配布（6 万台が同じ日に受けると 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、OS の更新の配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足すことになる（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- **決定（P30。2026-12-23 に PM が決定）**：大きな更新の配布は、テナントの MDM で 5 日以上に分けてもらう。例外は検査を飛ばす経路を足すので作らず、容量も増やさない。`traffic-profile-poc` の後に見直す（4 節）。
 - **PM**：S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。`proxy-throughput-poc` と `pop-cost-poc` の結果しだいで超える。K10 の目標と、S1 の顧客の数の見込みを見直すか。
 
 ## 11. テスト
@@ -183,7 +183,7 @@ PoP の 1 つあたりの内訳。単価はすべて**未検証**で、`pop-cost
 | E16 | `load-test-morning-peak` | LT-1・LT-2 |
 | E16 | `load-test-pop-failover-storm` | LT-3（**新しい候補**） |
 | E16 | `load-test-ddos-and-noisy-tenant` | LT-4・LT-5（**新しい候補**） |
-| E16 | `load-test-update-day` | LT-6（**新しい候補**。PM の判断の後） |
+| E16 | `load-test-update-day` | LT-6（**新しい候補**） |
 | E16 | `cost-baseline` | 8 節の単価と和の確かめ |
 | E4 | `proxy-throughput-poc` | 5.1 節の 1 台の能力 |
 | E5 | `tls-mint-poc` | 5.2 節の HSM の能力 |

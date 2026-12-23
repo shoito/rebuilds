@@ -723,38 +723,38 @@
 | PM-034 | UNIX 系 OS | 起動器のバイナリを配るか、配るイメージに署名するか（P7） | 起動器はソースからビルドしてもらう。イメージの署名は S1 では付けない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
 | PM-035 | UNIX 系 OS | CI を公開のリポジトリで回すか（P8） | 公開（費用 0） | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
 | PM-036 | UNIX 系 OS | `#!` のスクリプトとリアルタイムシグナルの待ち行列を S1 に入れるか（P9） | どちらも S1 では扱わない | [intent.md](../systems/unix-like/docs/intent.md) | 待ち |
-| PM-037 | Netskope | 障害の時の型の既定（P1） | `balanced`（本文の検査が要る通信だけ止め、他は通す） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-038 | Netskope | DLP の一致した部分の文字を既定で記録するか（P2） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-039 | Netskope | URL の問い合わせの文字列を既定で記録するか（P3） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-040 | Netskope | PoP を S1 からコロケーションに置くか、クラウドで始めるか（P4） | S1 からコロケーション | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-041 | Netskope | 本システムの運用者がテナントのログを見るのに、テナントの許可を要るか（P5） | 要る（期限つきのサポートの権限） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-042 | Netskope | 海外の事務所の社員を S1 で受けるか（P6） | 受ける。日本の PoP を通す | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-043 | Netskope | 管理されていない端末を S1 で受けるか（P7） | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-044 | Netskope | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか（P8） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-045 | Netskope | キャプティブポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値（P9） | 5 分・1 時間に 1 回 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-046 | Netskope | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか（P10） | 有料の設定として売る（ADR-0003） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-047 | Netskope | テナントの公開の承認の既定を 1 人にするか 2 人にするか（P11） | 1 人を既定にし、テナントが 2 人を選べる。検査を飛ばす範囲を広げる設定だけは常に 2 人 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-048 | Netskope | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops）（P12） | 許す | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-049 | Netskope | 段階の適用の 14 日の期限で、知らせるだけにするか自動で戻すか（P13） | 知らせるだけ | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-050 | Netskope | `disabled` の利用者を、不明の利用者の一覧を見ずに止めてよいか。共用の端末の扱い（PM と QA）（P14） | 止める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-051 | Netskope | テナントを作るときの雛形に入れる、不明の値の推奨の規則と動作（P15） | 決めていない（PM が案を選ぶ） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-052 | Netskope | 脅威の情報の速い経路を採るか。採らない場合、新しい悪いドメインが止まるまで最長 1 日以上かかる（P16） | 採る（ADR-0041 の案） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-053 | Netskope | リスクの点数に、日本向けの属性（保管の国、ISMAP）の重みを置くか（P17） | 置く | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-054 | Netskope | 暗号化したファイルを、承認していない送り先へ既定で止めるか。パスワードつきの zip を社外に送る慣習のある顧客では業務が止まる（P18） | 止める（テナントが変えられる） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-055 | Netskope | 顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか（P19） | 受けない。CSR の方式で顧客の PKI につなぐ | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-056 | Netskope | K9・NFR-012 の「SCIM の無効化から 5 分」を、本システムの受け口の受け取りから数えるか、IdP での無効化から数えるか（P20） | 受け口の受け取りから数える（IdP の同期の間隔は縮められない） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-057 | Netskope | SCIM を使わない顧客（CSV の取り込み）を S1 で受けるか。受けると K9 を満たせない（P21） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-058 | Netskope | 取引（page）の検索できる期間を、本家の 90 日に対し 30 日にしてよいか（P22） | 30 日（ADR-0011 の既定） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-059 | Netskope | 書き出しで `user_ref` を利用者の名前に解く設定を、テナントに許してよいか（PM と法務の L5）（P23） | 決めていない（法務の L5 の後） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-060 | Netskope | SIEM の書き出しの古い形の保守の期間は 6 か月で足りるか（P24） | 6 か月 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-061 | Netskope | 顧客向けの状況のページを PoP の単位で出すか、全体だけにするか（PM と Ops）（P25） | PoP の単位（東京・大阪） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-062 | Netskope | 法務の結論の前の本番（試しの顧客）で、復号なし（SNI の段だけ）で始めることを、顧客への提供として受け入れるか（P26） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-063 | Netskope | テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとは法務の L5 にかかわる（P27） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-064 | Netskope | 本システムの側の break-glass（`prod` の読み取り）を、テナントの許可なしに使ってよい場面の範囲（P5 と合わせて）（P28） | テナントをまたぐ事故とセキュリティの事象に限る | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-065 | Netskope | 海外の事務所の想定の見張りの端末の置き場所と回線（P6 の結論に合わせる）。自宅の回線の見張りの端末の置き方は Ops（P29） | P6 の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-066 | Netskope | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013）（P30） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-037 | Netskope | 障害の時の型の既定（P1） | `balanced`（本文の検査が要る通信だけ止め、他は通す） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-038 | Netskope | DLP の一致した部分の文字を既定で記録するか（P2） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。法務の結論で見直す（L9）） |
+| PM-039 | Netskope | URL の問い合わせの文字列を既定で記録するか（P3） | 記録しない。テナントが伏せた形で有効にできる | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-040 | Netskope | PoP を S1 からコロケーションに置くか、クラウドで始めるか（P4） | S1 からコロケーション | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-041 | Netskope | 本システムの運用者がテナントのログを見るのに、テナントの許可を要るか（P5） | 要る（期限つきのサポートの権限） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-042 | Netskope | 海外の事務所の社員を S1 で受けるか（P6） | 受ける。日本の PoP を通す | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。開くのは法務の結論（L4・L6）の後） |
+| PM-043 | Netskope | 管理されていない端末を S1 で受けるか（P7） | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。法務の結論で見直す（L5）） |
+| PM-044 | Netskope | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか（P8） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：受け入れる。契約の前に、`DIRECT` の通信は記録できないと説明する。すべての記録が要る顧客には、クライアントを使ってもらう） |
+| PM-045 | Netskope | キャプティブポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値（P9） | 5 分・1 時間に 1 回 | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-046 | Netskope | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか（P10） | 有料の設定として売る（ADR-0003） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。法務の結論で見直す（L1）） |
+| PM-047 | Netskope | テナントの公開の承認の既定を 1 人にするか 2 人にするか（P11） | 1 人を既定にし、テナントが 2 人を選べる。検査を飛ばす範囲を広げる設定だけは常に 2 人 | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-048 | Netskope | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops）（P12） | 許す | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。Ops の確認も要る） |
+| PM-049 | Netskope | 段階の適用の 14 日の期限で、知らせるだけにするか自動で戻すか（P13） | 知らせるだけ | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-050 | Netskope | `disabled` の利用者を、不明の利用者の一覧を見ずに止めてよいか。共用の端末の扱い（PM と QA）（P14） | 止める | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。QA の確認も要る） |
+| PM-051 | Netskope | テナントを作るときの雛形に入れる、不明の値の推奨の規則と動作（P15） | 決めていない（PM が案を選ぶ） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：基本は許して記録する。未承認の保管のアプリでの `unknown_activity` は `coach`、不明の利用者と `uncategorized` は `alert`。復号しない通信には画面を出せないので、`coach` を `alert` に読み替える） |
+| PM-052 | Netskope | 脅威の情報の速い経路を採るか。採らない場合、新しい悪いドメインが止まるまで最長 1 日以上かかる（P16） | 採る（ADR-0041 の案） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-053 | Netskope | リスクの点数に、日本向けの属性（保管の国、ISMAP）の重みを置くか（P17） | 置く | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-054 | Netskope | 暗号化したファイルを、承認していない送り先へ既定で止めるか。パスワードつきの zip を社外に送る慣習のある顧客では業務が止まる（P18） | 止める（テナントが変えられる） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨を変えて決めた：止める（テナントが変えられる）。ただし、導入から 14 日は記録と知らせだけにする） |
+| PM-055 | Netskope | 顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか（P19） | 受けない。CSR の方式で顧客の PKI につなぐ | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-056 | Netskope | K9・NFR-012 の「SCIM の無効化から 5 分」を、本システムの受け口の受け取りから数えるか、IdP での無効化から数えるか（P20） | 受け口の受け取りから数える（IdP の同期の間隔は縮められない） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-057 | Netskope | SCIM を使わない顧客（CSV の取り込み）を S1 で受けるか。受けると K9 を満たせない（P21） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：S1 では受けない。SCIM を必須にし、CSV の取り込みは作らない） |
+| PM-058 | Netskope | 取引（page）の検索できる期間を、本家の 90 日に対し 30 日にしてよいか（P22） | 30 日（ADR-0011 の既定） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-059 | Netskope | 書き出しで `user_ref` を利用者の名前に解く設定を、テナントに許してよいか（PM と法務の L5）（P23） | 決めていない（法務の L5 の後） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：機能は作るが、L5 の結論まで本番で有効にできない。その後も既定は切り） |
+| PM-060 | Netskope | SIEM の書き出しの古い形の保守の期間は 6 か月で足りるか（P24） | 6 か月 | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-061 | Netskope | 顧客向けの状況のページを PoP の単位で出すか、全体だけにするか（PM と Ops）（P25） | PoP の単位（東京・大阪） | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた。Ops の確認も要る） |
+| PM-062 | Netskope | 法務の結論の前の本番（試しの顧客）で、復号なし（SNI の段だけ）で始めることを、顧客への提供として受け入れるか（P26） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：受け入れない。顧客の通信は、試しの顧客でも、L1・L2・L3・L5 の結論まで受けない。それまでは社内の試験だけにする） |
+| PM-063 | Netskope | テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとは法務の L5 にかかわる（P27） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：理由のコードごとの件数だけを見せる。利用者ごとの表示は L5 の結論の後に決める） |
+| PM-064 | Netskope | 本システムの側の break-glass（`prod` の読み取り）を、テナントの許可なしに使ってよい場面の範囲（P5 と合わせて）（P28） | テナントをまたぐ事故とセキュリティの事象に限る | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-065 | Netskope | 海外の事務所の想定の見張りの端末の置き場所と回線（P6 の結論に合わせる）。自宅の回線の見張りの端末の置き方は Ops（P29） | P6 の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：海外の事務所を開くまで置かない（P6）。自宅の回線の見張りの端末の置き方は Ops） |
+| PM-066 | Netskope | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013）（P30） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 解決（2026-12-23、新しい案で決めた：テナントの MDM で 5 日以上に分け、朝と昼の後のピークを外してもらう。例外と容量の追加はしない。`traffic-profile-poc` の後に見直す） |
 | PM-067 | Netskope | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか（P31） | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-068 | Netskope | SCIM で取り込まない管理者（委託先など）を持つか。持つなら管理者の連絡先を `users` の外に置くことになり、[security.md](../systems/netskope/docs/architecture/security.md) の 10 節（個人のデータは `users` だけ）と合わない | 持たない（管理者はテナントの IdP の社員で SCIM で取り込む。データモデルは `tenant_admins.user_ref` を NOT NULL にした） | [data-model.md](../systems/netskope/docs/architecture/data-model.md) の 9 節、[tenants-and-admins.md](../systems/netskope/docs/architecture/data-model/tenants-and-admins.md) の 2.3 節 | 待ち |
+| PM-068 | Netskope | SCIM で取り込まない管理者（委託先など）を持つか。持つなら管理者の連絡先を `users` の外に置くことになり、[security.md](../systems/netskope/docs/architecture/security.md) の 10 節（個人のデータは `users` だけ）と合わない | 持たない（管理者はテナントの IdP の社員で SCIM で取り込む。データモデルは `tenant_admins.user_ref` を NOT NULL にした） | [data-model.md](../systems/netskope/docs/architecture/data-model.md) の 9 節、[tenants-and-admins.md](../systems/netskope/docs/architecture/data-model/tenants-and-admins.md) の 2.3 節 | 解決（2026-12-23、推奨で決めた） |
 | PM-069 | VS Code | Linux のデスクトップ版を S1 に入れるか（P1） | 入れない。実行の側だけ CI で動かし、S2 の始めに決める | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-070 | VS Code | Vim のような操作の体系を核の機能として作るか（拡張では作れない）（P2） | S1 では作らず、できないことを明記する。試しの利用者の声で S2 に入れる | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-071 | VS Code | 計測を、同意した人だけにするか、既定で送るか（P3） | 同意した人だけ | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |

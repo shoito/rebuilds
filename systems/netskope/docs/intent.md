@@ -127,37 +127,44 @@ S1 の判定（E16）で、次をすべて満たす。
 
 | # | 問い | 推奨 | 置き場所 |
 | --- | --- | --- | --- |
-| P1 | 障害の時の型の既定。あわせて、F15（後での検査の写しを取れないときは写しなしで通す）を `balanced` の説明に含めて顧客に示すか | `balanced`（本文の検査が要る通信だけ止め、他は通す） | [ADR-0004](decisions/0004-fail-open-and-fail-closed.md)、[availability-and-failure-modes.md](architecture/availability-and-failure-modes.md) |
-| P2 | DLP の一致した部分の文字を既定で記録するか | 記録しない。テナントが伏せた形で有効にできる | [ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md) |
+| P31 | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [capacity.md](architecture/capacity.md) の 8 節 |
+
+### PM の確認済みの決定
+
+2026-12-23 に決めた。番号は判断待ちのときのまま使う。
+
+| # | 問い | 決定 | 置き場所 |
+| --- | --- | --- | --- |
+| P1 | 障害の時の型の既定。あわせて、F15（後での検査の写しを取れないときは写しなしで通す）を `balanced` の説明に含めて顧客に示すか | `balanced`（本文の検査が要る通信だけ止め、他は通す）。F15 も `balanced` の説明に含めて示す | [ADR-0004](decisions/0004-fail-open-and-fail-closed.md)、[availability-and-failure-modes.md](architecture/availability-and-failure-modes.md) |
+| P2 | DLP の一致した部分の文字を既定で記録するか | 記録しない。テナントが伏せた形で有効にできる。L9 の結論で見直す | [ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md) |
 | P3 | URL の問い合わせの文字列を既定で記録するか | 記録しない。テナントが伏せた形で有効にできる | [ADR-0011](decisions/0011-event-logs-privacy-and-retention.md) |
 | P4 | PoP を S1 からコロケーションに置くか、クラウドで始めるか | S1 からコロケーション | [ADR-0001](decisions/0001-platform-and-stack.md) |
 | P5 | 本システムの運用者がテナントのログを見るのに、テナントの許可を要るか | 要る（期限つきのサポートの権限） | [ADR-0011](decisions/0011-event-logs-privacy-and-retention.md) |
-| P6 | 海外の事務所の社員を S1 で受けるか | 受ける。日本の PoP を通す（遅れは増える） | [ADR-0003](decisions/0003-steering-tunnel-and-pop-selection.md) |
-| P7 | 管理されていない端末（個人の端末）を S1 で受けるか | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [ADR-0012](decisions/0012-identity-federation-and-user-binding.md) |
-| P8 | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか | 決めていない | [steering-and-client.md](architecture/steering-and-client.md) の 4.8 節 |
+| P6 | 海外の事務所の社員を S1 で受けるか | 日本の PoP を通す形で設計する（遅れは増える）。海外の事務所へ開くのは、L4・L6 の結論の後 | [ADR-0003](decisions/0003-steering-tunnel-and-pop-selection.md) |
+| P7 | 管理されていない端末（個人の端末）を S1 で受けるか | PAC と明示のプロキシで、ブラウザの通信だけ受ける。L5 の結論で見直す | [ADR-0012](decisions/0012-identity-federation-and-user-binding.md) |
+| P8 | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか | 受け入れる。契約の前に、`DIRECT` の通信は記録できないと説明する。すべての記録が要る顧客には、クライアントを使ってもらう | [steering-and-client.md](architecture/steering-and-client.md) の 4.8 節 |
 | P9 | キャプティブポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値 | 5 分・1 時間に 1 回 | [ADR-0015](decisions/0015-network-location-and-captive-portal.md) |
-| P10 | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか | 有料の設定として売る（ADR-0003） | [ADR-0021](decisions/0021-egress-ip-pools-and-stickiness.md) |
+| P10 | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか | 有料の設定として売る（ADR-0003）。S1 の想定の 30 テナントに足りる。L1 の結論で見直す | [ADR-0021](decisions/0021-egress-ip-pools-and-stickiness.md) |
 | P11 | テナントの公開の承認の既定を 1 人にするか 2 人にするか | 1 人を既定にし、テナントが 2 人を選べる。検査を飛ばす範囲を広げる設定だけは常に 2 人 | [ADR-0039](decisions/0039-admin-roles-publish-approval-and-audit-chain.md) |
-| P12 | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops） | 許す | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md)、[runbooks/bad-bundle-rollout.md](runbooks/bad-bundle-rollout.md) |
+| P12 | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops） | 許す。Ops の確認も要る | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md)、[runbooks/bad-bundle-rollout.md](runbooks/bad-bundle-rollout.md) |
 | P13 | 段階の適用の 14 日の期限で、知らせるだけにするか自動で戻すか | 知らせるだけ | [ADR-0037](decisions/0037-policy-version-lifecycle-and-staged-rollout.md) |
-| P14 | `disabled` の利用者を、不明の利用者の一覧を見ずに止めてよいか。共用の端末の扱い（PM と QA） | 止める | [ADR-0035](decisions/0035-unknown-values-and-unknown-user-rules.md) |
-| P15 | テナントを作るときの雛形に入れる、不明の値の推奨の規則と動作 | 決めていない（PM が案を選ぶ） | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
+| P14 | `disabled` の利用者を、不明の利用者の一覧を見ずに止めてよいか。共用の端末の扱い（PM と QA） | 止める。QA の確認も要る | [ADR-0035](decisions/0035-unknown-values-and-unknown-user-rules.md) |
+| P15 | テナントを作るときの雛形に入れる、不明の値の推奨の規則と動作 | 基本は許して記録する。未承認の保管のアプリでの `unknown_activity` は `coach`、不明の利用者と `uncategorized` は `alert`。復号しない通信には画面を出せないので、`coach` を `alert` に読み替える | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
 | P16 | 脅威の情報の速い経路を採るか。採らない場合、新しい悪いドメインが止まるまで最長 1 日以上かかる | 採る（ADR-0041 の案） | [ADR-0041](decisions/0041-threat-intel-fast-path-publication.md) |
 | P17 | リスクの点数に、日本向けの属性（保管の国、ISMAP）の重みを置くか | 置く | [ADR-0044](decisions/0044-app-risk-score-formula.md) |
-| P18 | 暗号化したファイルを、承認していない送り先へ既定で止めるか。パスワードつきの zip を社外に送る慣習のある顧客では業務が止まる | 止める（テナントが変えられる） | [ADR-0050](decisions/0050-text-extraction-worker-and-unscannable.md)、[dlp.md](architecture/dlp.md) |
+| P18 | 暗号化したファイルを、承認していない送り先へ既定で止めるか。パスワードつきの zip を社外に送る慣習のある顧客では業務が止まる | 止める（テナントが変えられる）。ただし、導入から 14 日は記録と知らせだけにする | [ADR-0050](decisions/0050-text-extraction-worker-and-unscannable.md)、[dlp.md](architecture/dlp.md) |
 | P19 | 顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか | 受けない。CSR の方式で顧客の PKI につなぐ | [tls-interception.md](architecture/tls-interception.md) の 10 節 |
 | P20 | K9・NFR-012 の「SCIM の無効化から 5 分」を、本システムの受け口の受け取りから数えるか、IdP での無効化から数えるか | 受け口の受け取りから数える（IdP の同期の間隔は縮められない） | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
-| P21 | SCIM を使わない顧客（CSV の取り込み）を S1 で受けるか。受けると K9 を満たせない | 決めていない | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
+| P21 | SCIM を使わない顧客（CSV の取り込み）を S1 で受けるか。受けると K9 を満たせない | S1 では受けない。SCIM を必須にし、CSV の取り込みは作らない | [identity-and-provisioning.md](architecture/identity-and-provisioning.md) |
 | P22 | 取引（page）の検索できる期間を、本家の 90 日に対し 30 日にしてよいか | 30 日（ADR-0011 の既定） | [event-logs-alerts-and-siem.md](architecture/event-logs-alerts-and-siem.md) |
-| P23 | 書き出しで `user_ref` を利用者の名前に解く設定を、テナントに許してよいか（PM と法務の L5） | 決めていない（法務の L5 の後） | [ADR-0057](decisions/0057-siem-export-delivery.md) |
+| P23 | 書き出しで `user_ref` を利用者の名前に解く設定を、テナントに許してよいか（PM と法務の L5） | 機能は作るが、L5 の結論まで本番で有効にできない。その後も既定は切り | [ADR-0057](decisions/0057-siem-export-delivery.md) |
 | P24 | SIEM の書き出しの古い形の保守の期間は 6 か月で足りるか | 6 か月 | [ADR-0078](decisions/0078-contract-compat-window-and-shared-bundle-rings.md)、[delivery.md](architecture/delivery.md) |
-| P25 | 顧客向けの状況のページを PoP の単位で出すか、全体だけにするか（PM と Ops） | PoP の単位（東京・大阪） | [observability.md](architecture/observability.md) |
-| P26 | 法務の結論の前の本番（試しの顧客）で、復号なし（SNI の段だけ）で始めることを、顧客への提供として受け入れるか | 決めていない | [ADR-0066](decisions/0066-legal-config-catalog-and-privacy-side-defaults.md) |
-| P27 | テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとは法務の L5 にかかわる | 決めていない | [ADR-0065](decisions/0065-inspection-skipped-reasons-and-monitoring.md) |
+| P25 | 顧客向けの状況のページを PoP の単位で出すか、全体だけにするか（PM と Ops） | PoP の単位（東京・大阪）。Ops の確認も要る | [observability.md](architecture/observability.md) |
+| P26 | 法務の結論の前の本番（試しの顧客）で、復号なし（SNI の段だけ）で始めることを、顧客への提供として受け入れるか | 受け入れない。顧客の通信は、試しの顧客でも、L1・L2・L3・L5 の結論まで受けない。それまでは社内の試験だけにする | [ADR-0066](decisions/0066-legal-config-catalog-and-privacy-side-defaults.md) |
+| P27 | テナントに見せる `inspection_skipped` の画面の粒度（理由のコードごと、利用者ごと）。利用者ごとは法務の L5 にかかわる | 理由のコードごとの件数だけを見せる。利用者ごとの表示は L5 の結論の後に決める | [ADR-0065](decisions/0065-inspection-skipped-reasons-and-monitoring.md) |
 | P28 | 本システムの側の break-glass（`prod` の読み取り）を、テナントの許可なしに使ってよい場面の範囲（P5 と合わせて） | テナントをまたぐ事故とセキュリティの事象に限る | [security.md](architecture/security.md)、[ADR-0059](decisions/0059-support-access-to-tenant-logs.md) |
-| P29 | 海外の事務所の想定の見張りの端末の置き場所と回線（P6 の結論に合わせる）。自宅の回線の見張りの端末の置き方は Ops | P6 の後に決める | [ADR-0072](decisions/0072-canaries-in-watch-account-and-heartbeats.md) |
-| P30 | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013） | 決めていない | [capacity.md](architecture/capacity.md) の 4 節・10 節 |
-| P31 | S1 の利用者あたりの原価の見込み（約 2.9 USD）が K10 の 3 USD に近い。K10 の目標と、S1 の顧客の数の見込みを見直すか | `proxy-throughput-poc` と `pop-cost-poc` の結果の後に決める | [capacity.md](architecture/capacity.md) の 8 節 |
+| P29 | 海外の事務所の想定の見張りの端末の置き場所と回線（P6 の結論に合わせる）。自宅の回線の見張りの端末の置き方は Ops | 海外の事務所を開くまで置かない（P6）。自宅の回線の見張りの端末の置き方は Ops | [ADR-0072](decisions/0072-canaries-in-watch-account-and-heartbeats.md) |
+| P30 | 大きな更新の配布（6 万台が同じ日に受けると 4 時間で約 33 Gbps になり、S1 の最大 25 Gbps を超える）を、テナントの MDM の段階の配布に頼るか、配布の宛先をテナントが例外にできるようにするか、PoP の容量を増やすか。例外は検査を飛ばす経路を足す（ADR-0013） | テナントの MDM で 5 日以上に分け、朝と昼の後のピークを外してもらう。例外と容量の追加はしない。`traffic-profile-poc` の後に見直す | [capacity.md](architecture/capacity.md) の 4 節・10 節 |
 
 ### 選定・計測で決めるもの（法務以外）
 

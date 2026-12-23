@@ -219,7 +219,15 @@ gantt
 
 - `unknown`：不明の利用者の一覧で判定する。既定の規則は、`balanced`・`availability_first` でテナントの既定、`security_first` で止める（ADR-0004 の表の「利用者が分からない」の行）。
 - `disabled`：一覧を見ずに止める。
-- テナントを作るときの雛形に、推奨の規則（例：`unknown_activity` の保管のアプリへの `coach`、不明の利用者の `alert`）を入れる。値は PM と QA が持つ。
+- **テナントを作るときの雛形**（P15。2026-12-23 に PM が決定）。どれもテナントが変えられる。
+
+| 分からないもの | 初めの動作 |
+| --- | --- |
+| 承認していない保管のアプリでの `unknown_activity` | `coach`。復号しない通信には画面を出せないので `alert` |
+| 不明の利用者 | `alert`（事務所の外の明示のプロキシは、先に [DT-ID-003](identity-and-provisioning.md) で止める） |
+| `uncategorized` | `alert` |
+| `unknown_app`、`unknown_instance`、`posture_unknown`、`unknown_country`、ほかの `unknown_activity` | 許して記録する |
+
 
 ### 4.7 例：個人の Dropbox への 8 MiB のアップロード
 
@@ -314,9 +322,9 @@ gantt
 ## 10. 未決の問い（intent へ）
 
 - **ADR-0013 の表の読み替え（Dev のテックリード）**：ADR-0013 の表は「本番のポリシーのバンドル」を本システムの 2 人の承認で署名するとし（[0013](../decisions/0013-agent-boundaries.md) の 34 行目、[roadmap.md](../roadmap.md) の 280 行目）、runbooks の 3 節（62 行目）と ADR-0006 はテナントの管理者が公開するとする。この文書は、テナントのポリシーのバンドルは管理者の再認証で署名し、2 人の承認は目録と分類のバンドルに当てると読んだ（ADR-0034）。表の文言を直すかを決める。→ 統合で表の文言をこの読みに直した（2026-12-21。[design-log.md](design-log.md)）。2026-12-23 に、この読みに決めた（DOC-044）。
-- **公開の 2 人の承認の既定（PM）**：テナントの公開を 1 人で行えるのを既定にするか、2 人の承認を既定にするか（[ADR-0039](../decisions/0039-admin-roles-publish-approval-and-audit-chain.md)）。推奨は 1 人を既定にし、テナントが 2 人を選べる。
-- **無効化した利用者を止めること（PM・QA）**：`disabled` の利用者を一覧を見ずに止める（ADR-0035）。共用の端末の扱いと合わせて確かめる。
-- **不明の値の推奨の規則（PM）**：テナントを作るときの雛形に入れる規則と動作。
+- **公開の 2 人の承認の既定（P11。2026-12-23 に PM が決定）**：テナントの公開は 1 人を既定にし、テナントが 2 人を選べる（[ADR-0039](../decisions/0039-admin-roles-publish-approval-and-audit-chain.md)）。検査を飛ばす範囲を広げる設定だけは、常に 2 人にする。
+- **無効化した利用者を止めること（P14。2026-12-23 に PM が決定）**：`disabled` の利用者を一覧を見ずに止める（ADR-0035）。共用の端末の扱いは QA が確かめる。
+- **不明の値の推奨の規則（P15。2026-12-23 に PM が決定）**：4.6 節の雛形の表のとおり。
 
 ## 11. quality.md・runbooks・data-model への項目
 

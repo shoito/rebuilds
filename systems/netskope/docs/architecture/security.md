@@ -172,7 +172,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 12 | SCIM の符号 | ハッシュだけを持つ | — | 1 年の期限 | テナントが決める | テナントが失効させ、作り直す |
 | 13 | PoP の機械の証明書（制御の面への相互 TLS） | 機械の TPM | `pop-agent` | 30 日 | 7 日 | 機械を隔離する（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | 14 | 運用者の SSH の証明書 | 発行は `pop-mgmt` の SSH の CA | 運用者 | 1 時間 | — | SSH の CA の交換（全 PoP の信頼の一覧の更新） |
-| 15 | 脅威の情報の速い経路の署名の鍵（`threat-fastpath`。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。採るかは PM の判断待ち P16） | `signing-prod` の KMS（4・5 と別の鍵。`threat delta` の型だけ） | 境界の確かめのサービス | 1 年（案） | 30 日（案） | 全 PoP の信頼の一覧から外し、`ops.threat_fastpath_enabled` を切る。足した項目は 2 人の承認のバンドルで見直す（案） |
+| 15 | 脅威の情報の速い経路の署名の鍵（`threat-fastpath`。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。P16） | `signing-prod` の KMS（4・5 と別の鍵。`threat delta` の型だけ） | 境界の確かめのサービス | 1 年（案） | 30 日（案） | 全 PoP の信頼の一覧から外し、`ops.threat_fastpath_enabled` を切る。足した項目は 2 人の承認のバンドルで見直す（案） |
 | 16 | 完全一致の鍵（テナントごと。[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（仮。下の注） | `dlp-indexer`（管理者の認証）、PoP の照合 | 既定は交換しない（案） | — | 交換し、テナントが元の表から索引を作り直す（案） |
 | 17 | PoP の包みの鍵（PoP ごと。[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | PoP の HSM（中で作り、取り出せない） | `pop-keyservice`（包みを開けるだけ。仮。下の注） | 未定（下の注） | 未定（下の注） | 交換し、制御の面が `wrapped_by_kms` から包み直して配る |
 
@@ -297,7 +297,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 ## 未決の問い（intent へ）
 
 - **法務（L3）**：漏えい等の報告の主体（テナントか本システムか）と分担。この文書は、どちらでも本システムがテナントへ 24 時間以内に第一報を出す形にした。
-- **PM**：本システムの側の break-glass（`prod` の読み取り）を、テナントの許可なしに使ってよい場面の範囲（[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md) の「許可のない参照」と同じく、テナントをまたぐ事故とセキュリティの事象に限るか）。P5 と合わせて決める。
+- **決定（P28。2026-12-23 に PM が決定）**：本システムの側の break-glass（`prod` の読み取り）を、テナントの許可なしに使ってよいのは、テナントをまたぐ事故とセキュリティの事象に限る（[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md) の「許可のない参照」と同じ）。
 
 ## 17. quality.md・runbooks・data-model への項目
 

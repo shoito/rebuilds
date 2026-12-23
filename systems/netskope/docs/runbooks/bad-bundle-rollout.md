@@ -29,7 +29,7 @@
 1. **目録・分類のバンドル**：`ops.catalog_publish_enabled` を切って次の公開を止める。全テナントに当たる時刻 `t_all` の前なら、前のバンドルの中身を新しい連番で署名し直した戻しのバンドルを出す（2 人の承認。[ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。`t_all` の後も同じく戻しのバンドルを出す。連番は前に進むので、前のバンドルの ID をそのまま出し直さない（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。全 PoP の適用を確かめる。脅威の情報の速い経路（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)）の誤りなら、`ops.threat_fastpath_enabled` を切り、外す差分を 2 人の承認で出す。
 2. **テナントのポリシー**：テナントの管理者に連絡し、管理の画面のバージョンの履歴からの 1 回の戻しを案内する（管理者の再認証を経て、60 秒以内に全 PoP で効く）。テナントの許可（サポートの権限）があれば、本システムの担当が戻しを代わりに行う。代わりの戻しは、そのテナントで前に署名した内容への戻しだけで、テナントの許可の記録と本システムの 2 人の承認で署名する（ADR-0034）。許可なしに変えない。
 3. 原因のバンドルを検証の PoP で再現し、署名の回帰の例か `policy-ref` との比べに足す。
-4. 全テナントのバンドルの公開そのものに問題があるときは、`ops.policy_publish_enabled` を切る（今のバンドルのまま執行は続く）。止めている間もテナントの戻しを許すかは PM と Ops の判断待ち（[intent.md](../intent.md) の P12）。
+4. 全テナントのバンドルの公開そのものに問題があるときは、`ops.policy_publish_enabled` を切る（今のバンドルのまま執行は続く）。止めている間も、テナントの戻しは許す（[intent.md](../intent.md) の P12。2026-12-23 に PM が決定。Ops の確認も要る）。
 5. `bundle-signer` が止まった・署名を拒み続けるときは、公開の全部が止まる（執行は今のバンドルのまま）。署名の境界の復旧は [infrastructure.md](../architecture/infrastructure.md) の 5 節に従う。
 
 ## エスカレーション

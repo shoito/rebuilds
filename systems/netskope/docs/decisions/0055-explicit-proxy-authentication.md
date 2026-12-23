@@ -12,7 +12,7 @@ date: 2026-12-21
 - テナントは接続の最初の 1 か所で決める（[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)）。CONNECT の時点で端末の証明書はない。TLS を復号する葉の証明書はテナントの CA で作るので、復号の前にテナントが要る。
 - ブラウザがプロキシに対して話せる認証は、Basic・Digest・NTLM・Negotiate などに限られる。Basic はパスワードを毎回送らせることになり、本システムは社員のパスワードを持たない（[ADR-0012](0012-identity-federation-and-user-binding.md)）。
 - 本家は、SAML のフォワードプロキシの認証で、ブラウザとの間に Cookie（cookie surrogate）を置くか、送り元の IP（IP surrogate、既定で有効）で利用者を結ぶ。cookie surrogate はブラウザごとに IdP の認証が要り、端末の情報を持たない（[identity-and-provisioning.md](../architecture/identity-and-provisioning.md) の 3 節）。
-- 個人の端末を S1 で受けるかは PM の判断待ち（P7。推奨は PAC と明示のプロキシでブラウザの通信だけ受ける）。
+- 個人の端末は、S1 では PAC と明示のプロキシで、ブラウザの通信だけ受ける（P7。2026-12-23 に PM が決定。L5 の結論で見直す）。
 
 ## Options
 

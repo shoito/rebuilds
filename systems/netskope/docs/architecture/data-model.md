@@ -432,7 +432,7 @@ sequenceDiagram
 | --- | --- |
 | 署名の境界の記録の器（DB の種類）と、大阪への写し方 | infrastructure の領域（ADR の範囲 0074〜0076 は埋まっているので、範囲を広げてから起票する）。E1 の `signing-boundary` |
 | `watch` のアカウントの記録の器 | observability の領域。E16 の前 |
-| SCIM で取り込まない管理者（委託先など）を持つか。持つなら連絡先を `users` の外に置くことになり、security.md の 10 節（個人のデータは `users` だけ）と合わない | PM（[docs/open-decisions.md](../../../../docs/open-decisions.md) の PM-068） |
+| SCIM で取り込まない管理者（委託先など）を持つか。持つなら連絡先を `users` の外に置くことになり、security.md の 10 節（個人のデータは `users` だけ）と合わない | 持たない（2026-12-23 に PM が決定。[docs/open-decisions.md](../../../../docs/open-decisions.md) の PM-068） |
 | テナントの解約の後のデータの消し方（Aurora、ログ、HSM の鍵、PoP のバンドル） | PM と法務（L3）。E13 の前 |
 | `alerts` の量（S1） | `traffic-profile-poc` の後 |
 | `app_miss_rate_hourly` をテナントごとに持つか（法務の L3 の結論で、テナントをまたぐ集計が使えないとき） | saas-app-catalog-and-inline-casb の領域（[ADR-0047](../decisions/0047-catalog-release-shadow-and-miss-rate.md)） |

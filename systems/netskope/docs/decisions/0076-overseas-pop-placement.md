@@ -8,7 +8,7 @@ date: 2026-12-21
 
 ## Context
 
-S2 では、シンガポールと米国の西海岸に PoP を足す（[architecture/README.md](../architecture/README.md) の 2 節、intent の「MVP の後の Epic で扱う」）。海外の事務所の社員と出張中の社員の遅れを減らすためである。S1 では海外の事務所の社員も日本の PoP を通す（PM の判断待ち P6）。
+S2 では、シンガポールと米国の西海岸に PoP を足す（[architecture/README.md](../architecture/README.md) の 2 節、intent の「MVP の後の Epic で扱う」）。海外の事務所の社員と出張中の社員の遅れを減らすためである。S1 では海外の事務所の社員も日本の PoP を通す（P6）。
 
 海外の PoP には、日本の PoP にない論点がある。
 

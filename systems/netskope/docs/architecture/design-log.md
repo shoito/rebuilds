@@ -27,7 +27,7 @@
 | runbooks の PoP の段階が「各段で 30 分」だった | ADR-0077 の R0〜R4（R3 は 25% ずつ 1 組 10 分の比べ、最後に 30 分）、drain の 10 分、自動のロールバックの閾値に揃えた。戻しは A/B の区画 | [runbooks/README.md](../runbooks/README.md) の 3 節、[runbooks/deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
 | バンドルの戻しを「前のバンドルの ID を公開し直す」と書いていた | 前の中身を新しい連番で署名し直す（連番は前に進む。ADR-0034、ADR-0078） | [runbooks/README.md](../runbooks/README.md)、[runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) |
 | 費用：README は PoP 1 つ 約 3 万・合計 14 万（2.8 USD）、capacity は 3.3 万・14.6 万（2.9 USD） | capacity.md の 8 節の内訳を正にし、README の 2.1 節を揃えた | [README.md](README.md) の 2.1 節、[capacity.md](capacity.md) |
-| README は「最大は平均の 2.3 倍」に大きな更新の配布を含めたが、capacity は 6 万台の配布で約 33 Gbps になり 25 Gbps を超えるとした | README から更新の配布を外し、capacity の値を書いた。扱い（MDM の段階、例外、容量）は PM の判断待ち P30 にした。本システムのクライアントの更新は例外の一覧で PoP を通らない（DT-STEER-1 の 5）ので、食い違いはない | [README.md](README.md) の 2 節、[capacity.md](capacity.md) |
+| README は「最大は平均の 2.3 倍」に大きな更新の配布を含めたが、capacity は 6 万台の配布で約 33 Gbps になり 25 Gbps を超えるとした | README から更新の配布を外し、capacity の値を書いた。扱いは、テナントの MDM で 5 日以上に分けることに決まった（P30。2026-12-23 に PM が決定）。本システムのクライアントの更新は例外の一覧で PoP を通らない（DT-STEER-1 の 5）ので、食い違いはない | [README.md](README.md) の 2 節、[capacity.md](capacity.md) |
 | 端末の証明書が切れ始めるまでを 3.5 日（有効期間の半分で更新）と置いていた | ADR-0054 の「残り 2 日で更新」から約 2 日に直した | [availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.6 節 |
 | 本家との意図した違いが領域の文書に「足す候補」として残っていた | README の 1.4 節に 18 行を足した（遅れの測り直し、GSLB に届かないとき、CA の取り込み、既定の CA、顧客の HSM、DLP の勝ち方、当たらないときの既定、公開の形、URL の分類、サンドボックス、大きなファイル、点数の式、操作の見分け、完全一致の索引、暗号化したファイル、明示のプロキシの利用者、検索の期間、書き出しの方式） | [README.md](README.md) の 1.4 節と各領域の 3 節 |
 | ADR の番号の範囲に 0036 と 0052 の空き | README の 5 節と 7 節に書いた | [README.md](README.md) |
@@ -148,5 +148,5 @@ ADR と食い違うもの、統合で揃えたが承認が要るものは、[doc
 
 - DOC-052：ID の差分の中身（ADR-0053）に端末の状態の上書き（ADR-0017）を入れるか。→ 2026-12-23：4 つ目の中身として入れる（`unknown` だけ）。
 - DOC-053：PoP が使うテナントの鍵（完全一致、Cookie、ログの HMAC）を ADR-0062 の形で配るか。完全一致の鍵が鍵の台帳にない。→ 仮の扱い（2026-12-23）：4 種類すべてを ADR-0062 の形で配り、確認まで本番の鍵を作らない。確認：セキュリティ、Dev（テックリード）。
-- PM-068：SCIM で取り込まない管理者を持つか。
+- PM-068：SCIM で取り込まない管理者を持つか。→ 2026-12-23：持たない。
 - 持ち越し（data-model.md の 9 節）：署名の境界と `watch` の記録の器、テナントの解約の後の消し方、`alerts` の量、当たらない率をテナントごとに持つか。

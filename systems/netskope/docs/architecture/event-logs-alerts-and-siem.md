@@ -109,7 +109,7 @@ flowchart LR
 
 | # | 項目 | 種類 | 既定 | 選べる動作 | 根拠 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | URL の問い合わせの文字列 | 取引、アプリの操作 | `drop` | `hmac`（引数の名前は残し、値ごとに HMAC） | PM の判断待ち P3、法務の L2 |
+| 1 | URL の問い合わせの文字列 | 取引、アプリの操作 | `drop` | `hmac`（引数の名前は残し、値ごとに HMAC） | P3、法務の L2 |
 | 2 | 送り元の IP | すべて | `drop` | `truncate_ip`、`hmac` | ADR-0011 |
 | 3 | URL の道 | 取引、アプリの操作 | `keep` | `drop` | ADR-0011 |
 | 4 | ファイル名 | アプリの操作、DLP、マルウェア | `keep` | `hmac`、`drop` | ADR-0011 |
@@ -302,14 +302,14 @@ sequenceDiagram
 
 | Story | Epic | 内容 |
 | --- | --- | --- |
-| `event-schema-and-redaction` | E12 | 封筒、`log-redact`、DT-LOG-001、漏れの経路の表（[ADR-0056](../decisions/0056-event-envelope-spool-and-count-reconciliation.md)。PM の判断待ち P3） |
+| `event-schema-and-redaction` | E12 | 封筒、`log-redact`、DT-LOG-001、漏れの経路の表（[ADR-0056](../decisions/0056-event-envelope-spool-and-count-reconciliation.md)。P3） |
 | `log-spool` | E12 | 手元の保管、あふれの段、欠けの記録、件数の記録 |
 | `log-reconciliation`（新） | E12 | 照らし合わせの Worker と結果の画面（NFR-010） |
 | `log-ingest-and-search` | E12 | MSK、`log-processor`、保管、索引、`log-query`（Datadog の形） |
 | `retention-tiers` | E12 | DT-LOG-002、消去の記録（法務：L3・L8） |
 | `siem-export` | E12 | 書き出し用のバッチ、3 つの方式、カーソル、再試行（[ADR-0057](../decisions/0057-siem-export-delivery.md)） |
 | `alerts` | E12 | `alert-engine`、束ね、状態、知らせ（[ADR-0058](../decisions/0058-alert-grouping-and-notification.md)） |
-| `support-access` | E12 | 許可、JIT、`support_access_log`（[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md)。PM の判断待ち P5） |
+| `support-access` | E12 | 許可、JIT、`support_access_log`（[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md)。P5） |
 
 ## 10. 未解決の問い
 
@@ -322,8 +322,8 @@ sequenceDiagram
 ## 未決の問い（intent へ）
 
 - **法務（L4）**：テナントが自分の SIEM・S3 のバケットを日本の外に置くとき、本システムからの書き出しは、テナント自身の移転か、本システムによる外国にある第三者への提供か。この文書は、`legal.export_outside_japan` が許すまで日本の外の S3 の地域に書かない形にした。
-- **法務（L5）・PM**：書き出しで `user_ref` を利用者の名前（メールアドレス）に解く設定を、テナントに許してよいか。SIEM での突き合わせには名前が要るが、社員の利用の記録が SIEM に氏名つきで残る。
-- **PM**：取引（page）の検索できる期間を、本家の 90 日に対し 30 日にしてよいか（ADR-0011 の既定。費用は [README.md](README.md) の 2.1 節）。
+- **法務（L5）**：書き出しで `user_ref` を利用者の名前（メールアドレス）に解く設定を、テナントに許してよいか。機能は作るが、結論まで本番で有効にできない（P23。2026-12-23 に PM が決定）。SIEM での突き合わせには名前が要るが、社員の利用の記録が SIEM に氏名つきで残る。
+- **決定（P22。2026-12-23 に PM が決定）**：取引（page）の検索できる期間は、本家の 90 日に対し 30 日にする（ADR-0011 の既定。費用は [README.md](README.md) の 2.1 節）。
 
 ## 11. quality.md・runbooks・data-model への項目
 

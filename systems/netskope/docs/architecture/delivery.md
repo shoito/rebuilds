@@ -287,7 +287,7 @@ sequenceDiagram
 
 - **PoP の機械の台数と入れ替えの組の大きさ（Ops・capacity）**：25% ずつの入れ替えで、時間帯の中に PoP の全台を終えられるかは、機械の台数で決まる。capacity の領域の結果で見直す。
 - **共通のバンドルの段の時間（Dev・QA）**：脅威の情報（悪いドメイン）のバンドルにも 30 分の段を当てるか。url-categories-and-threat-protection の領域で決める。
-- **SIEM の書き出しの古い形の保守の期間（PM）**：6 か月で足りるか。顧客の SIEM の変更の周期で確かめる。
+- **SIEM の書き出しの古い形の保守の期間（P24。2026-12-23 に PM が決定）**：6 か月で始める。顧客の SIEM の変更の周期で確かめる。
 
 ## 11. quality.md・runbooks・data-model への項目
 

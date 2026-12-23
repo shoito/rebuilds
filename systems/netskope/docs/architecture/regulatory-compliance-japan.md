@@ -113,11 +113,11 @@ flowchart LR
 
 | # | key | l_ref | owner_area | dev_default | when_unset（本番） | ga_required |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `legal.telecom_business_status` | L1 | regulatory-compliance-japan | `undetermined` | GA を通さない | ○ |
+| 1 | `legal.telecom_business_status` | L1 | regulatory-compliance-japan | `undetermined` | GA を通さない。顧客のテナントの通信も受けない（下の「顧客の通信を受ける条件」） | ○ |
 | 2 | `legal.decryption_enabled` | L2 | tls-interception | 有効 | 本番のテナントで復号を有効にできない（SNI の段の判定だけ） | ○ |
 | 3 | `legal.decryption_consent_model` | L2・L5 | admin-console-and-policy-lifecycle | `tenant_attestation`（テナントの管理者が規程と社員への周知を済ませたと表明する） | 2 と同じ | ○ |
 | 4 | `legal.do_not_decrypt_categories_min` | L2 | tls-interception | 金融、医療 | 金融、医療。テナントは足せるが外せない | ○ |
-| 5 | `legal.event_default_fields` | L2・L3・L5 | [event-logs-alerts-and-siem](event-logs-alerts-and-siem.md) | ADR-0011 の表 | ADR-0011 の既定から増やせない（DT-LOG-001 の `drop` の行は `drop` のまま） | ○ |
+| 5 | `legal.event_default_fields` | L2・L3・L5 | [event-logs-alerts-and-siem](event-logs-alerts-and-siem.md) | ADR-0011 の表 | ADR-0011 の既定から増やせない（DT-LOG-001 の `drop` の行は `drop` のまま。書き出しで利用者の名前に解く設定も有効にできない） | ○ |
 | 6 | `legal.retention_max_days` | L3・L8 | [event-logs-alerts-and-siem](event-logs-alerts-and-siem.md) | ADR-0011 の表 | ADR-0011 の既定を上限にする。保全は消去より先 | ○ |
 | 7 | `legal.employee_notice_*` | L5 | admin-console-and-policy-lifecycle | 有効 | 知らせの画面を本番で出さない（文言が法務の結論による）。行 2・3 で復号も始まらないので、知らせの前に復号が始まることはない | ○ |
 | 8 | `legal.cross_tenant_data_use` | L3 | saas-app-catalog-and-inline-casb、url-categories-and-threat-protection | 合成のデータだけ | テナントの通信から作る統計・目録の改善・脅威の情報に、テナントをまたいで使わない | - |
@@ -130,7 +130,8 @@ flowchart LR
 | 15 | `legal.dlp_match_snippet_allowed` | L9 | dlp | `false` | `false`（一致の種類と数だけ。一致した部分の文字を持たない） | E10 の合否 |
 | 16 | `legal.deleted_user_pii_days` | L3 | [identity-and-provisioning](identity-and-provisioning.md) | 30 | 30（削除から 30 日で氏名とメールアドレスを消す） | - |
 
-- 行 12 は、PM の判断待ち P6（海外の事務所の社員を S1 で受ける。推奨は受ける）と関わる。P6 を「受ける」にしても、L6 の結論まで海外の事務所へクライアントを配れない（未決の問い）。
+- 行 12 は、P6（2026-12-23 に PM が決定）と関わる。海外の事務所の社員は日本の PoP で受ける設計にするが、L4・L6 の結論まで開かず、クライアントも配らない。
+- **顧客の通信を受ける条件**（P26。2026-12-23 に PM が決定）：試しの顧客でも、行 1・5・6 と行 3 の本番の値がそろうまで、顧客のテナントの通信を受けない。復号しなくても、通信の中継と記録は行うためである。それまでの本番の環境では、本システムの会社が持つテナントだけを動かす。GA の判定とは別に、テナントの状態を `active` にする時に確かめる。
 - `ga_required` が `E10 の合否` の鍵は、GA の判定ではなく E10 のリリースの合否基準（[quality.md](../quality.md) の 5 節）で求める。
 
 ### 4.3 未設定の時の判定
@@ -304,9 +305,9 @@ sequenceDiagram
 
 - **法務（L1）**：事故の記録として前もって持つべき項目（5 節）。該当する場合に要る報告の様式と期限。
 - **法務（L4）**：テナントの SIEM・S3 が日本の外にあるときの書き出しの扱い（[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) の未決の問いと同じ）。ML の分類器の提供者へ DLP の写しを送ることの扱い。
-- **法務（L6）と PM（P6）**：P6 で海外の事務所の社員を S1 で受けるとしても、L6 の結論まで海外の事務所へクライアントを配れない（行 12）。P6 の推奨は、L6 の結論の時期に左右される。
+- **法務（L4・L6）**：海外の事務所を開く時期は、この結論で決まる（行 12、P6）。結論まで、海外の事務所へクライアントを配らない。
 - **法務（L8）**：保全の既定の期限（90 日）と、テナントへの知らせの既定（知らせる）の妥当性。
-- **PM**：法務の結論の前の本番（試しの顧客）で、復号なし（SNI の段だけ）で始めることを、顧客への提供として受け入れるか（[ADR-0066](../decisions/0066-legal-config-catalog-and-privacy-side-defaults.md) の帰結）。
+- **決定（P26。2026-12-23 に PM が決定）**：法務の結論の前に、復号なしで試しの顧客に提供することはしない（4.2 節の「顧客の通信を受ける条件」）。
 
 ## 14. quality.md・runbooks・data-model への項目
 
