@@ -23,7 +23,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 止まった実行（INV-FLOW-001） | **0 件** | 1 件でチケット（SEV3）、1 時間に 10 件で呼び出し | ○ |
 | 索引の遅れ（コミットから検索できるまで） | **p95 5 秒、p99 30 秒** | p99 30 秒超が 15 分でチケット、5 分超で呼び出し | |
 | メールの取り込みの遅れ（SES の受信から `processed` まで） | **p99 2 分**（K7） | p99 10 分、または DLQ 1 件で呼び出し | ○ |
-| 通知の送信の遅れ（事象のコミットから SES の受け付け） | **p99 2 分** | 1 時間続いたらチケット | |
+| 通知の送信の遅れ（事象のコミットから SES の受け付け） | **p99 2 分** | 1 時間続いたらチケット。最も古い未送信が 5 分、または DLQ 1 件で呼び出し | |
 | Webhook の配達の遅れ（受け手の失敗を除く） | **p99 1 分** | 最古の配達が 30 分でチケット | |
 | CMDB の取り込みの速さ | **1 セル 1,000 CI/秒を保てる**（NFR-005） | 夜間の取り込みが 1 時間で終わらなければチケット | |
 | DR の複製の遅延（`AuroraGlobalDBRPOLag`） | **10 秒以内**（NFR-008） | 10 秒超が 5 分で呼び出し | |
@@ -109,6 +109,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 429 の急増 | チケット | `api-rate-limit-storm.md` | E11 で作成 | E11 `tenant-rate-limits` |
 | 取り込みの変換の停止・失敗 | チケット | `import-run-stuck-or-failed.md` | E11 で作成 | E11 `import-runs-and-transform-maps` |
 | outbox の遅れ（最古の行が 30 秒） | 呼び出し | `outbox-lag.md`（それまでは [incident-response.md](incident-response.md) の共通の進め方） | E1 で作成 | E1 `outbox-and-relay` |
+| 通知と `async` のルールの滞留（最も古い事象が 5 分）・DLQ（1 件） | 呼び出し | `event-queue-backlog.md`（それまでは [incident-response.md](incident-response.md) の共通の進め方） | E1 で作成 | E1 `outbox-and-relay` |
 | 当番の呼び出しの未達（`page_attempt` の失敗が経路で 10%） | 呼び出し | `paging-not-delivered.md` | E5 で作成 | E5 `pager-channel-interface` |
 | 呼び出しの洪水、当番の空き、未割り当ての滞留 | チケット | `paging-storm.md`、`on-call-gap.md`、`unassigned-queue-growth.md` | E5 で作成 | E5 `escalation-policies-and-paging`、`on-call-schedules`、`assignment-rules` |
 | 祝日の取り込みの失敗、収録の残り 10 か月 | チケット | `holiday-import.md` | E5 で作成 | E5 `jp-holiday-import` |

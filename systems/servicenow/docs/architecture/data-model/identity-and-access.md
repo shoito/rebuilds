@@ -421,7 +421,7 @@ SAML のアサーションの ID の再利用の検出（Valkey と二重に持�
 
 ### 6.7 `user_session`
 
-ログインのセッション。**正本は Aurora に置き、Valkey は写しのキャッシュにする**（2026-09-28 の統合で決めた。当番の端末のセッションは 14 日続くので、失われてもよい Valkey に正本を置かない）。定義元：[access-control.md](../access-control.md) の 3.5・9.1 節、[portal-and-ui.md](../portal-and-ui.md) の 6.4 節。
+ログインのセッション。**Aurora だけに置き、要求の始めに毎回、`tenant_meta` と同じ往復で writer から読む**（当番の端末のセッションは 14 日続くので、失われてもよい Valkey に正本を置かない）。定義元：[access-control.md](../access-control.md) の 3.5・9.1 節、[portal-and-ui.md](../portal-and-ui.md) の 6.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -442,3 +442,5 @@ SAML のアサーションの ID の再利用の検出（Valkey と二重に持�
 - キー：PK `(tenant_id, id)`。UK `(token_hash)`（テナントの解決の後に、そのテナントのコンテキストで引く）。FK `(tenant_id, user_id)` → `user`。
 - 索引：`(tenant_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化・ロックでの一括の取り消し。`(expires_at)` — 期限切れの掃除。
 - 保持：期限切れ・取り消しの後 30 日で消す。S1 の量：同時に約 10 万行。
+
+> 2026-12-24 の注記：前は、Valkey に写しを持っていた。取り消したときに写しを消す決まりがなく、消しても、消す前に DB を読んだ要求が古い写しを書き戻す。なくした端末のセッションが、取り消した後も使えた。要求はどれも始めに DB を読むので、写しをやめても往復は増えない。

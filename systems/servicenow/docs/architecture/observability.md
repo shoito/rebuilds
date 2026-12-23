@@ -181,6 +181,7 @@ CloudWatch Synthetics のカナリアを、大阪から東京の各セルへ実�
 | CI の保留の急増 | 平常の 5 倍 | チケット | `cmdb-hold-surge.md`（E10） |
 | 索引の遅れ | p99 30 秒を 15 分超える、または 5 分を超える | チケット（5 分超は呼び出し） | `search-index-lag.md`（E9） |
 | 検索のドメインの赤の状態 | クラスタの状態が赤 | 呼び出し | `opensearch-domain-degraded.md`（E9） |
+| **通知と `async` のルールの滞留・DLQ**（2026-12-24 に追加） | `notifier`・`engine-async` のキューの最も古い事象が 5 分を超える、または DLQ が 1 件以上。送れたものの遅れ（3.1 節）には、送れていないものが現れないため | 呼び出し | `event-queue-backlog.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
 | Webhook の配達の滞留 | 最古の配達が 30 分を超える（受け手の失敗を除く） | チケット | `webhook-delivery-backlog.md`（E11） |
 | outbox の遅れ | 最古の行が 30 秒を超える | 呼び出し | `outbox-lag.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
 | レポートの reader の飽和 | reader B の CPU 90% が 15 分 | チケット | `report-reader-saturation.md`（E11） |

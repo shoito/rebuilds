@@ -182,18 +182,20 @@ DT-RPT-001（レポートを開いたときの振る舞い）：
 
 ### 8.2 `breach_disputed`
 
-- `breach_disputed` は、カレンダー・祝日の計算し直しで期限が後ろに動き、すでに違反した行の新しい期限がまだ来ていなかったときに、`sla_clock_event` に残る事象である（[sla-and-calendars.md](sla-and-calendars.md) の 8 節）。違反の事実（`breached = true`）は取り消されない。
+- `breach_disputed` は、カレンダー・祝日の計算し直しで期限が後ろに動き、すでに違反した行に残り時間ができたときに、`sla_clock_event` に残る事象である（[sla-and-calendars.md](sla-and-calendars.md) の 8 節）。違反の事実（`breached = true`）は取り消されない。
 - 停止の後、その行は次のどれかになる。
 
 DT-RPT-002（停止した行の分類）：
 
-| # | `breached` | `breach_disputed` の事象がある | `stop_at` ≤ 今の `planned_end`（計算し直しの後の期限） | 分類 |
+| # | `breached` | `breach_disputed` の事象がある | `stop_at` ＜ 今の `planned_end`（計算し直しの後の期限） | 分類 |
 | --- | --- | --- | --- | --- |
 | 1 | false | - | - | 達成 |
 | 2 | true | ない | - | 違反 |
 | 3 | true | ある | はい | 争いのある違反（新しい期限では達成） |
 | 4 | true | ある | いいえ | 違反（新しい期限でも違反。争いは解けた） |
 | 5 | - | - | - | 網羅の確かめ（ここに来ない） |
+
+> 2026-12-24 の注記：前は「≤」だった。違反は `planned_end` の時刻に立つので、ちょうどの時刻に止めた行は違反で、境を「＜」にそろえた。解決してから完了した行にも `planned_end` が入るようにした（[sla-and-calendars.md](sla-and-calendars.md) の 6.6 節）。前は空で、争いのある違反がすべて 4 行になった。
 
 - 3 行の「争いのある違反」を、次の 2 つの値で出す。
 

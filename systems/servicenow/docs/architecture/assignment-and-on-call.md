@@ -176,23 +176,27 @@ DT-PAGE-001：
 | --- | --- | --- | --- | --- |
 | 1 | - | 呼び出しの開始 | `notifying`（level 0、round 0） | 段の受け手を解き（5.2 節の関数、時刻は DB の時刻）、`page_attempt` と outbox の通知、`ack_timeout` のタイマー |
 | 2 | `notifying` | 段の受け手が 0 人（当番の空き） | `notifying`（次の段） | 空きを記録し、すぐ次の段の 1 と同じ処理 |
-| 3 | `notifying` | `ack_timeout` のタイマー（バージョンが同じ）、次の段がある | `notifying`（level + 1） | 1 と同じ処理 |
+| 3 | `notifying` | `ack_timeout` のタイマー（バージョンが同じ。11 に当たらない）、次の段がある | `notifying`（level + 1） | 1 と同じ処理 |
 | 4 | `notifying` | 同上、最後の段、`round < repeat` | `notifying`（level 0、round + 1） | 1 と同じ処理 |
 | 5 | `notifying` | 同上、最後の段、`round = repeat` | `exhausted` | `catch_all` へ通知。タスクに作業メモ「当番の応答なし」 |
-| 6 | `notifying` | 受け付け（受け手の本人、6.4 節） | `acknowledged` | タイマーを消す。タスクの `assigned_to_id` が空ならその人に割り当てる（グループのメンバーのとき）。他の受け手に「受け付け済み」を知らせる |
+| 6 | `notifying`・`exhausted` | 受け付け（受け手の本人、6.4 節） | `acknowledged` | タイマーを消す。タスクの `assigned_to_id` が空ならその人に割り当てる（グループのメンバーのとき）。他の受け手に「受け付け済み」を知らせる |
 | 7 | `notifying` | タスクが解決・完了・取り消し | `resolved` | タイマーを消す |
 | 8 | `notifying` | 担当者の取り消し | `cancelled` | タイマーを消す |
-| 9 | `acknowledged`・`resolved`・`exhausted`・`cancelled` | どの事象も | 変わらない | 何もしない（2 回目の受け付けは 200 で「すでに受け付け済み（誰が）」を返す） |
+| 9 | `acknowledged`・`resolved`・`exhausted`・`cancelled` | どの事象も（`exhausted` の受け付けは 6） | 変わらない | 何もしない（2 回目の受け付けは 200 で「すでに受け付け済み（誰が）」を返す） |
 | 10 | - | タイマーの `target_version` と `page.version` が違う | 変わらない | タイマーを消すだけ |
+| 11 | `notifying` | `ack_timeout` のタイマー（バージョンが同じ）、段の通知がまだ 1 通も出ていない（`page_attempt` に `pending` があり、`sent`・`delivered` がない） | `notifying`（同じ段） | タイマーを 1 分後に登録し直す |
+
+> 2026-12-24 の注記：11 行と、6 行の `exhausted` を足した。前は、Notifier が止まっている間も段が進み、誰も呼ばれないまま「当番の応答なし」になった。`exhausted` で知らせる `catch_all` は、止まっていなくても受け付けられず、まだ誰も受けていないのに「すでに受け付け済み」と返した。
 
 次の図は DT-PAGE-001 の要約（表が正。括弧の数字は表の #）。`notifying` の中で、`level` と `round` が進む。
 
 ```mermaid
 stateDiagram-v2
   [*] --> notifying: 呼び出しの開始（1、level 0・round 0）
-  notifying --> notifying: 受け手が 0 人で次の段へ（2）<br/>ack_timeout で level + 1（3）<br/>最後の段で round が repeat 未満なら level 0・round + 1（4）
+  notifying --> notifying: 受け手が 0 人で次の段へ（2）<br/>ack_timeout で level + 1（3）<br/>最後の段で round が repeat 未満なら level 0・round + 1（4）<br/>通知がまだ出ていなければ同じ段（11）
   notifying --> exhausted: 最後の段で round が repeat に等しい（5）
   notifying --> acknowledged: 受け手の本人が受け付け（6）
+  exhausted --> acknowledged: 受け手の本人が受け付け（6）
   notifying --> resolved: タスクが解決・完了・取り消し（7）
   notifying --> cancelled: 担当者の取り消し（8）
   acknowledged --> [*]
@@ -222,6 +226,7 @@ sequenceDiagram
 ```
 
 - タイマーは `timer` の表（[workflow-engine.md](workflow-engine.md) の 5.1 節）に、新しい種類 `page_escalation` で登録する。優先度は 0（SLA と同じ）にする。夜中の呼び出しの遅れは、SLA の違反の通知の遅れと同じく重いためである（統合で [workflow-engine.md](workflow-engine.md) の 5.1・8.2 節の表に足した）。
+- **段の時間は、その段の最初の通知を送った時から数える。** Notifier は、`delivery_status` を `sent` にするトランザクションで、段の最初の 1 通なら、タイマーを `now + ack_timeout` に付け替える。抑止のリストなどで送らない通知は `failed` にする（`pending` のまま残さない）。
 - 受け手の解決は、段に入った時刻に行う（当番の引き継ぎをまたいで呼び出しが続くとき、新しい段は新しい当番を呼ぶ）。
 - `exhausted` の後も、タスクの担当者は手で呼び直せる（新しい呼び出し）。
 
@@ -254,7 +259,7 @@ PagerChannel {
 | 当番の空き | 次の段へ進み、空きを記録する。公開の時の警告と、日次の検査（次の 7 日の空き）で知らせる |
 | プッシュ・メールの配信の失敗 | `page_attempt.delivery_status` に残す。受け手が 1 人も届かない段は、`ack_timeout` を待たずに次の段へ進む（配信の失敗の知らせを受けた時点で、タイマーを今に付け替える） |
 | タイマーの遅れ | 優先度 0 で取る。遅れの p99 が 60 秒を超えたら SEV2（[workflow-engine.md](workflow-engine.md) と同じ監視） |
-| Notifier の停止 | 通知が遅れる。呼び出しの状態は進むので、復旧の後に段の通知がまとめて出る。送る直前に呼び出しの状態を確かめ、`notifying` でなければ送らない |
+| Notifier の停止 | 通知が遅れる。段は、最初の通知が出るまで進まない（DT-PAGE-001 の 11 行）ので、滞留のアラート（[observability.md](observability.md) の 7.2 節）で運用者を呼ぶ。送る直前に呼び出しの状態を確かめ、`acknowledged`・`resolved`・`cancelled` なら送らない。`exhausted` では送る（`catch_all` への通知は、この状態で出る） |
 
 ## 8. セキュリティ
 
@@ -279,11 +284,12 @@ PagerChannel {
 - **PROP-ONC-002（差し替えの優先）**：任意のバージョンと差し替えで、差し替えの区間の中の時刻の当番は、差し替えの人。区間の外は差し替えがないときと同じ。
 - **PROP-ONC-003（引き継ぎの現地の時刻）**：任意の IANA のタイムゾーン（夏時間を含む）と日付で、日ごとのローテーションの引き継ぎは、毎日同じ現地の時刻（空白の日は直後）に起きる。
 - **PROP-PAGE-001（受け付けで止まる）**：任意のタイマーの発火・受け付け・タスクの解決の列（重複・並行を含む）で、`acknowledged` の後に新しい `page_attempt` は作られず、受け付けの反映はちょうど 1 回。
-- **PROP-PAGE-002（停止）**：任意の方針で、`notifying` の呼び出しは、段の数 ×（repeat + 1）回のタイマーの後に必ず終わりの状態になる。
+- **PROP-PAGE-002（停止）**：任意の方針で、`notifying` の呼び出しは、段の数 ×（repeat + 1）回のタイマー（11 行のやり直しを除く）の後に必ず終わりの状態になる。
 
 ### 9.3 障害注入
 
 - `ack_timeout` のタイマーの発火のコミットの前後、受け付けの反映の前後でプロセスを落とし、段の通知が重ならず（同じ段・同じ回の `page_attempt` が 2 つない）、受け付けが 1 回だけ。
+- Notifier を止めて呼び出しを始め、`ack_timeout` を何回か過ぎさせてから動かす：段 0 から順に通知が出る。`exhausted` の後に `catch_all` へ通知が出て、その人が受け付けられる。
 
 ## 10. Story の候補
 

@@ -19,7 +19,6 @@
 | `items:{t:<tenant>}:<user_id>:<acl_version>:<meta_version>` | set | 1 時間 | 見える品目とカテゴリの ID | App | [service-catalog-and-requests.md](../service-catalog-and-requests.md) の 6.1 節 |
 | `aud:{t:<tenant>}:<user_id>:<acl_version>:<meta_version>` | set | 1 時間 | 合う `audience_id`（ナレッジの検索の `terms`） | App | [search.md](../search.md) の 6.5 節 |
 | `rpt:{t:<tenant>}:<sha256(当てはめた SQL と引数)>:<meta_version>:<5 分の枠>` | string | 10 分 | レポートの結果（1 件 1 MB、テナント 200 MB まで） | App・Notifier | [reports.md](../reports.md) の 7.3 節 |
-| `sess:{t:<tenant>}:<token_hash>` | hash | 無操作の期限 | `user_session` の写し（正本は DB） | App | [identity-and-access.md](identity-and-access.md) の 6.7 節 |
 | `saml:{t:<tenant>}:<idp_id>:<assertion_id>` | string | `NotOnOrAfter` ＋ 3 分 | アサーションの再利用の検出（DB と二重） | App | [access-control.md](../access-control.md) の 9.1 節 |
 | `rl:{t:<tenant>}:tenant`・`rl:{t:<tenant>}:client:<client_id>`・`rl:{t:<tenant>}:user:<user_id>` | hash（トークンバケット） | 満ちるまで | API のレート制限（Lua で 1 回の往復） | App | [api-and-integrations.md](../api-and-integrations.md) の 7.2 節 |
 | `conc:{t:<tenant>}:<export\|import\|capped_count>` | sorted set（要求 ID → 期限） | 要素ごと | 重い要求の同時の実行 | App・Engine | 同上の 7.1 節 |
@@ -30,10 +29,10 @@
 | `ses:{t:<tenant>}` | hash（トークンバケット） | 1 日 | テナントの送信の流量（毎秒 10、毎日 5 万） | Notifier | 同上の 3.3 節 |
 | `kbview:{t:<tenant>}:<article_id>:<user_id>:<時の枠>` | string（`SET NX`） | 1 時間 | 閲覧の数の重複の抑え（1 利用者・1 記事で 1 時間に 1 回） | App | [knowledge.md](../knowledge.md) の 7.2 節 |
 | `once:{t:<tenant>}:<種類>:<キー>:<窓>` | string（`SET NX`） | 窓 | 知らせの重複の抑え（割り当てられる人がいない：グループごと 1 時間） | Engine | [assignment-and-on-call.md](../assignment-and-on-call.md) の 4.2 節 |
-| `engine:shard:<0..63>` | string（リースの持ち主） | 30 秒（更新） | タイマーのワーカーの担当の shard（重なっても `SKIP LOCKED` で二重にならない） | Engine | [workflow-engine.md](../workflow-engine.md) の 8.3 節 |
+| `engine:shard:<0..63>` | string（リースの持ち主） | 30 秒（更新） | タイマーのワーカーの担当の shard（重なっても `SKIP LOCKED` で二重にならない。Valkey に届かないワーカーは、すべての shard を担当する） | Engine | [workflow-engine.md](../workflow-engine.md) の 8.3 節 |
 | チャンネル `meta.changed` | pub/sub | — | `{tenant_id, meta_version, acl_version}`。キャッシュの入れ替えを先に知らせる（落としても要求の始めの読み取りで追いつく） | Record Service → App・Engine | [data-dictionary-and-tables.md](../data-dictionary-and-tables.md) の 9.2 節 |
 
-- Valkey が落ちたときの振る舞い：キャッシュは DB から作り直す。レート制限は App のメモリーの近似のバケット。メールの流量は `inbound_email` の件数で数える。セッションは DB を読む。
+- Valkey が落ちたときの振る舞い：キャッシュは DB から作り直す。レート制限は App のメモリーの近似のバケット。メールの流量は `inbound_email` の件数で数える。セッションは Valkey に置かない（[identity-and-access.md](identity-and-access.md) の 6.7 節）。
 - テナントの削除では `{t:<tenant>}` のキーを `SCAN` で消す（[security.md](../security.md) の 9.1 節）。
 
 ## 2. S3
@@ -69,7 +68,7 @@
 
 ## 3. OpenSearch（セルごとの 1 つのドメイン）
 
-索引は `task_v{n}`・`ci_v{n}`・`kb_v{n}`・`catalog_v{n}`・`record_v{n}`（別名 `task` など）。すべての文書で `_routing = tenant_id`、外部のバージョン（`version_type = external`）は行の `version`（ナレッジはバージョンの `version_no` ではなく記事の `version`）。定義元：[search.md](../search.md) の 3・4・5・7 節。
+索引は `task_v{n}`・`ci_v{n}`・`kb_v{n}`・`catalog_v{n}`・`record_v{n}`（別名 `task` など）。すべての文書で `_routing = tenant_id`、外部のバージョン（`version_type = external`）は行の `version`（ナレッジはバージョンの `version_no` ではなく記事の `version`）。削除は、`tenant_id` と `deleted = true` だけの文書を、最後の `version` + 1 で入れ、7 日後に消す。定義元：[search.md](../search.md) の 3・4・5・7 節。
 
 ### 3.1 解析器（全索引で共通の設定）
 

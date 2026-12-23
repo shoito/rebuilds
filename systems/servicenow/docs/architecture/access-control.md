@@ -281,7 +281,7 @@ visible(f) = CASE WHEN field_read_predicate(f, principal) THEN f END
   - ロールの付け外し、ロールの含む関係の変更
   - グループの所属の変更、グループのロールの変更、グループの無効化
   - 利用者の無効化・ロック、主体の属性（会社・部署・場所・上長）の変更
-- 要求の始めに、`meta_version` と同じ往復で `acl_version` を読む。キャッシュのキー：
+- 要求の始めに、`meta_version` と同じ往復で `acl_version` を読む（writer から、番号を先に。[data-dictionary-and-tables.md](data-dictionary-and-tables.md) の 9.2 節）。キャッシュのキー：
   - 主体：`(tenant_id, user_id, acl_version) → principal`
   - コンパイル済みの規則と述語：`(tenant_id, meta_version, table_id, op) → 規則の集合・述語の雛形`
 - 変更のコミットの後に始まった要求は、古い権限で判定されない。

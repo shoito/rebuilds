@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | セルの Aurora PostgreSQL 18（東京が主、大阪は Global Database の二次） | セルの唯一の正本。テナントのレコード（`task`・`ci`・`custom_record`・専用の表）、辞書とメタデータ、ACL、フローの実行とタイマー、SLA の計時、監査の履歴、outbox、メール・Webhook・取り込みの記録、セッション | セルごとに 1 つのクラスタ、1 つのデータベース、1 つのスキーマ。writer 1 ＋ reader 2（reader A：画面・API・検索の確かめ直し、reader B：レポート） |
 | 制御の面の Aurora（control のアカウント） | テナントの台帳（ホスト名・受信のアドレス → テナント → セル）、顧客、セル、テナントの移動と削除、レート制限の段、選べる変更の日、利用量（[data-model/security-and-operations.md](data-model/security-and-operations.md) の 3 節）。セルの DB にテナントの台帳を置かない | 全セルで 1 つ |
-| セルの Valkey | キャッシュと数（コンパイル済みの辞書・ACL・画面のモデル、主体、見える品目、レポートの結果、レート制限、メールの流量の窓、セッションの写し）。失われてもよい | キーの `{t:<tenant_id>}` |
+| セルの Valkey | キャッシュと数（コンパイル済みの辞書・ACL・画面のモデル、主体、見える品目、レポートの結果、レート制限、メールの流量の窓）。失われてもよい | キーの `{t:<tenant_id>}` |
 | セルの OpenSearch | 検索の索引（`task`・`ci`・`kb`・`catalog`・`record`）。DB の写しで、作り直せる | `_routing = tenant_id` と必須の絞り込み |
 | セルの S3（大阪へレプリケーション） | 添付、受信のメールの原本、エクスポート、取り込みの原本、CMDB のペイロード、祝日の CSV の原本 | `t/<tenant_id>/` の接頭辞 |
 | mail-ingress の S3（1 日） | 受信のメールの一時の置き場所。読めるのは `mail-router` だけ（[infrastructure.md](infrastructure.md) の 2.3 節） | — |
@@ -108,7 +108,7 @@ RLS を外す・テナントをまたいで読むのは次だけ。**この表�
 
 | 対象 | 何をまたぐか | 守り方 |
 | --- | --- | --- |
-| `timer` | 期限の来た候補の取得 | `engine_scheduler` の `SECURITY DEFINER` の関数 `claim_due_timers(shards, limit)` が `(timer_id, tenant_id)` だけを返す。本文はテナントのコンテキストで取り直す（[workflow-engine.md](workflow-engine.md) の 8.3 節） |
+| `timer` | 期限の来た候補の取得 | `engine_scheduler` の `SECURITY DEFINER` の関数 `claim_due_timers(shards, limit, skip)` が `(timer_id, tenant_id)` だけを返す。本文はテナントのコンテキストで取り直す（[workflow-engine.md](workflow-engine.md) の 8.3 節） |
 | `outbox` | 未送信の行の読み取りと送信済みの印 | `relay` のロールに `SELECT` と `published_at` の `UPDATE` だけの方針を張る（本文は SQS へそのまま） |
 | 索引の突き合わせの抜き取り | `(tenant_id, id, version)` | `indexer_scan` のロールの関数だけ |
 | 課金の集計（`tenant_usage_daily`） | テナントごとの件数 | `platform` のロール（期限付き）の日次のジョブが件数だけを集める |
@@ -153,7 +153,7 @@ RLS を外す・テナントをまたいで読むのは次だけ。**この表�
 - 時刻は `timestamptz`、UTC で保存する。API は ISO 8601（`Z`）で返す。表示は見る人のタイムゾーン（`user.time_zone` → `tenant_setting.time_zone`）。
 - 日付は `date` 型。どのタイムゾーンの日かを列の説明に書く（`task_daily_fact.day`・`deflection_daily.day` はテナントのタイムゾーン、`audit_digest.day`・`portal_event.day` は UTC、`holiday.date` はタイムゾーンなしの暦の日）。
 - 業務時間の長さは秒の `bigint`（`duration`）。SLA の計時は秒に切り捨てる（[ADR-0019](../decisions/0019-business-calendar-and-pure-time-functions.md)）。区間は `tstzrange` の半開区間 `[s, e)`。
-- **時刻は DB の時計（`now()`）を使う。** ワーカーのプロセスの時計を使わない（[workflow-engine.md](workflow-engine.md) の 5.3 節）。
+- **時刻は DB の時計（`now()`）を使う。** ワーカーのプロセスの時計を使わない（[workflow-engine.md](workflow-engine.md) の 5.3 節）。`now()` はトランザクションの始まりの時刻なので、SLA の計時の行を変える処理だけは、行をロックした後の `clock_timestamp()` を使う（[sla-and-calendars.md](sla-and-calendars.md) の 6.4 節）。
 
 ### 3.8 命名と型
 
@@ -544,7 +544,7 @@ erDiagram
 | **1 つのタスク・SLA の定義に動いている計時の行は高々 1 つ。違反の事実は取り消さない** | 部分一意索引、`breached` を偽に戻す更新を拒むトリガー | [ADR-0021](../decisions/0021-sla-definitions-and-timers.md)、[ADR-0047](../decisions/0047-sla-attainment-and-breach-disputed.md) |
 | **CI の重複を作らない**：同じ識別の値は 1 つの CI だけが持つ。CI は入口だけが書く | `ci_identifier` の主キー、一意の違反で巻き戻して識別からやり直す | [ADR-0005](../decisions/0005-cmdb-identification-and-reconciliation.md)、[ADR-0037](../decisions/0037-ci-ingest-entry-point-and-ambiguity-hold.md) |
 | **調整は到着の順序によらない** | `ci_source_state`・`ci_relation_source_state` の max の結合、`choose` の純粋な関数 | [ADR-0038](../decisions/0038-attribute-reconciliation-per-source-state.md) |
-| **通知・配達・受信は 1 回だけ作る** | `notification_message` の UK `(event_id, rule_key, recipient_key, channel)`、`webhook_delivery` の UK `(event_id, subscription_id)`、`inbound_email` の UK `(ses_message_id)`（いずれもパーティションのキーを含む） | [ADR-0033](../decisions/0033-notification-rules-and-outbound-email.md)、[ADR-0034](../decisions/0034-inbound-email-threading-and-sender-trust.md)、[ADR-0050](../decisions/0050-signed-webhooks-and-tenant-rate-limits.md) |
+| **通知・配達・受信は 1 回だけ作る** | `notification_message` の UK `(event_id, rule_key, recipient_key, channel)`、`webhook_delivery` の UK `(event_id, subscription_id)`、`inbound_email` の UK `(ses_message_id)`（いずれもパーティションのキーを含む）。`async` のルールの効果は `idempotency_key`（ルール、事象） | [ADR-0033](../decisions/0033-notification-rules-and-outbound-email.md)、[ADR-0034](../decisions/0034-inbound-email-threading-and-sender-trust.md)、[ADR-0050](../decisions/0050-signed-webhooks-and-tenant-rate-limits.md) |
 | **事象と Webhook の本文に値を入れない**（ID とバージョンだけ） | outbox の topic ごとの Zod スキーマ、Webhook の本文のスキーマ | [ADR-0012](../decisions/0012-acl-enforcement-at-every-exit.md)、[ADR-0050](../decisions/0050-signed-webhooks-and-tenant-rate-limits.md) |
 | **1 つの記事に公開中のバージョン・編集中のバージョンはそれぞれ高々 1 つ** | 部分一意索引 2 つ | [ADR-0031](../decisions/0031-knowledge-articles-versions-and-publishing.md) |
 | **開いている呼び出しは (タスク, グループ) に 1 つ** | 部分一意索引 | [ADR-0027](../decisions/0027-on-call-rotations-and-escalation.md) |
@@ -569,7 +569,7 @@ erDiagram
 | 11 | バージョン付きのメタデータの表の形（`sla_def`・`escalation_policy`・`transform_map` の「バージョン付き」の意味） | `flow_def`・`flow_version` と同じ「定義の表 ＋ 不変のバージョンの表」にし、`sla_def_version`・`escalation_policy_version`・`transform_map_version` を足した（`sla_clock.sla_def_version_id`・`page.policy_version_id` の参照先） | sla-and-calendars の 6.1・14 節、assignment-and-on-call の 12 節、api-and-integrations の 5.2・13 節 |
 | 12 | メタデータの共通の列の論理削除（`deleted` と `deleted_at` の食い違い） | `deleted_at timestamptz` にそろえた | data-dictionary-and-tables の 9.1 節 |
 | 13 | 参照の列の名前（`duplicate_of`・`reopened_from` と `_id` の混在） | 列は `<name>_id`、辞書のフィールドの名前は `_id` を除いた名前（3.8 節） | itsm-processes の 15 節 |
-| 14 | セッションの正本（Valkey と書いた箇所がある） | Aurora の `user_session` を正本にし、Valkey は写しのキャッシュにする（当番の端末のセッションが 14 日続き、SEC-092 の「Valkey を判定の正本にしない」に合わせる）。パスワード・MFA の表（`user_credential`・`user_mfa_factor`）も定義した | architecture/README の 1.2 節 |
+| 14 | セッションの正本（Valkey と書いた箇所がある） | Aurora の `user_session` を正本にする（当番の端末のセッションが 14 日続き、SEC-092 の「Valkey を判定の正本にしない」に合わせる）。Valkey の写しは 2026-12-24 にやめた（取り消しの後も残るため）。パスワード・MFA の表（`user_credential`・`user_mfa_factor`）も定義した | architecture/README の 1.2 節 |
 | 15 | `tenant_deletion_run` の置き場所 | 制御の面の DB に置く（セルのテナントの行を消した後も記録を残すため） | security の 17 節 |
 | 16 | 監査と同じ保持の表のうち、部分一意索引・行のロックを使う表（`approval_set`・`approval`・`meta_change`・`page` など） | パーティションを持たず、保守のジョブが古い行を消す（3.6 節） | security の 9 節 |
 | 17 | 各文書が列を決めていなかった参照の先・置き場所 | 最小の形で定義した：`tenant_setting`、`company`・`department`・`location`、`saml_assertion_seen`、`config_package_source`、`catalog_item_category`、`risk_questionnaire_response`、`ci_invalid_value`・`ci_class_policy`、`tenant_mail_domain`、制御の面の `customer`・`tenant_flag_choice`・`tenant_usage_daily` | この文書と `data-model/` だけ（振る舞いは各文書のとおり） |

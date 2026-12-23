@@ -33,9 +33,11 @@ date: 2026-09-28
 
 - 期間はテナントのタイムゾーンの暦の半開区間。定義は `stable_key` で数え、バージョンごとの内訳を出す。
 - 母数は `completed` かつ `stop_at ∈ P` の行。達成率 = 達成 ÷（達成＋違反）。取り消しと進行中は母数に入れず、件数を別に出す。
-- 停止した行を DT-RPT-002 で分類する：`breached = false` は達成、`breach_disputed` がなく `breached` なら違反、`breach_disputed` があり `stop_at ≤ 今の planned_end` なら争いのある違反、そうでなければ違反。
+- 停止した行を DT-RPT-002 で分類する：`breached = false` は達成、`breach_disputed` がなく `breached` なら違反、`breach_disputed` があり `stop_at < 今の planned_end` なら争いのある違反、そうでなければ違反。
 - 厳格の達成率は争いのある違反を違反に、調整の達成率は達成に数える。既定の表示は厳格で、調整と争いのある件数を並べる。テナントは既定の表示を選べ、選んだことを監査に残す。
 - ACL は見る人が読めるタスクの計時の行だけ（[ADR-0046](0046-acl-aware-aggregation-and-per-recipient-delivery.md)）。
+
+> 2026-12-24 の注記：前は「≤」だった。違反は `planned_end` の時刻に立つので、境をそろえた（[reports.md](../architecture/reports.md) の 8.2 節）。
 
 2 を採らない理由：長い SLA（数週間の解決）の達成率が、期間の後まで確定しない。月次の報告が、後から変わる。
 

@@ -203,8 +203,8 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `client_id` | `uuid` | NOT NULL | — | 画面の要求は利用者の ID を入れる |
-| `key` | `text` | NOT NULL | — | 255 文字まで |
+| `client_id` | `uuid` | NOT NULL | — | 画面の要求は利用者の ID、`async` のルールはルールの ID を入れる |
+| `key` | `text` | NOT NULL | — | 255 文字まで。`async` のルールは事象の ID（[workflow-engine.md](../workflow-engine.md) の 6.1 節） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（日） |
 | `request_hash` | `bytea` | NOT NULL | — | 本文のハッシュ（違えば 422 `idempotency_key_reused`） |
 | `state` | `text` | NOT NULL | `'in_progress'` | `in_progress`（409 `idempotency_in_progress`）・`completed` |

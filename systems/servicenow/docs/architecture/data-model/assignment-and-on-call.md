@@ -264,7 +264,7 @@ erDiagram
 | `channel` | `text` | NOT NULL | — | `email`・`push`（`sms`・`voice` は後） |
 | `ack_token_hash` | `bytea` | NULL | — | メールのリンクの一度だけのトークン（60 分）。トークンだけでは受け付けない |
 | `provider_message_id` | `text` | NULL | — | |
-| `delivery_status` | `text` | NOT NULL | `'pending'` | `pending`・`sent`・`delivered`・`failed` |
+| `delivery_status` | `text` | NOT NULL | `'pending'` | `pending`・`sent`・`delivered`・`failed`（抑止などで送らないものも `failed`）。段の最初の `sent` で、段のタイマーを付け替える |
 
 - キー：PK `(tenant_id, id, sent_at)`。
 - 索引：`(tenant_id, page_id, sent_at)` — 呼び出しの画面の時系列。`(tenant_id, ack_token_hash) WHERE ack_token_hash IS NOT NULL` — メールのリンクからの受け付けの画面。
