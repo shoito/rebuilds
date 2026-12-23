@@ -345,7 +345,7 @@ DT-AUTH-003。ログインしたアカウントが、ワークスペースに入
 ## 9. 後の SAML・SCIM
 
 - SAML：`@better-auth/sso` の SAML（samlify）で、ワークスペースごとの IdP の設定を持つ。ワークスペースの許可したドメイン（確認済み）と結び、そのドメインのメールアドレスのログインを IdP へ送る。`amr = saml`。IdP の属性でロールを決める機能は使わず、ロールはワークスペースの側で管理する（Writer を通すため）。
-- SCIM：`@better-auth/scim` の SCIM 2.0 の受け口で受け、Users の作成・停止・削除を、Writer のシステムのトランザクション（参加、`status = suspended`）に変える。Groups はチームのメンバーシップに写すかを、そのときに決める。
+- SCIM：`@better-auth/scim` の SCIM 2.0 の受け口で受け、Users の作成・停止・削除を、Writer のシステムのトランザクション（参加、`status = suspended`）に変える。管理者の停止と IdP の停止は、別の列で持つ。それぞれが自分の印だけを消し、どちらかが残る間は `suspended` のままにする（2026-12-24 に足した。[Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 5.4 節と同じ）。Groups はチームのメンバーシップに写すかを、そのときに決める。
 - どちらも Enterprise の Epic（E13 以降）で、ADR を書いて足す。
 
 ## 10. 障害のときの振る舞い

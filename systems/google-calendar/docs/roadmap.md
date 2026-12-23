@@ -129,7 +129,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `cross-tenant-shared-writes` | 共有のカレンダーへのテナントをまたぐ書き込み（ADR-0004 の X4。`release.cross-tenant-shared-writes`。有効にするのはテックリードの確認の後） |
 | `leak-path-tests` | 漏れの経路の表の結合テスト（[quality.md](quality.md) の 2.2.1 節 D） |
 | `redact-response-audit` | 応答の監査（[observability.md](architecture/observability.md) の 4 節） |
-| `scim-provisioning` | **E4 の最後。** SCIM の利用者とグループの同期（SSO の後。`release.scim` の裏で出し、GA の前に消す。ADR-0036） |
+| `scim-provisioning` | **E4 の最後。** SCIM の利用者とグループの同期、停止の重なり（PROP-ACCT-005。SSO の後。`release.scim` の裏で出し、GA の前に消す。ADR-0036） |
 
 ### E5 招待と出欠
 

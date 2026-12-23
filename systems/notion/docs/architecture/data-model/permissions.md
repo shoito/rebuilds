@@ -149,7 +149,7 @@ erDiagram
 | `private_page_ids` | uuid[] | NO | `'{}'` | プライベートの領域の最上位のページの並び（`blocks.parent_type = member` のページ） |
 | `created_at` | timestamptz | NO | `now()` | |
 | `updated_at` | timestamptz | NO | `now()` | |
-| `deactivated_at` | timestamptz | YES | | 無効化の日時。移し替え（ADR-0033）の 30 日の起点 |
+| `deactivated_at` | timestamptz | YES | | 無効化の日時。移し替え（ADR-0033）の 30 日の起点。E10 で、画面と IdP の無効化の印を別の列で足し、この列は、続けて無効になっている間の始まりにする |
 | `deactivated_by` | uuid | YES | | |
 | `anonymized_at` | timestamptz | YES | | アカウントの削除による匿名化 |
 

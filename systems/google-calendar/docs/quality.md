@@ -170,7 +170,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | --- | --- | --- | --- |
 | E2 | DT-REC-001〜003、DT-SEC-001 | PROP-REC-001〜009、PROP-SEC-001・002 | [events-and-recurrence.md](architecture/events-and-recurrence.md)、[ADR-0040](decisions/0040-untrusted-calendar-input-gate.md) |
 | E3 | DT-TZ-001・002 | PROP-TZ-001〜007、PROP-ROOM-004・005 | [time-zones-and-holidays.md](architecture/time-zones-and-holidays.md) |
-| E4 | DT-ACL-001〜003、DT-ACCT-001・004 | PROP-ACL-001〜005、PROP-ACCT-001・002 | [sharing-and-acl.md](architecture/sharing-and-acl.md)、[accounts-and-orgs.md](architecture/accounts-and-orgs.md) |
+| E4 | DT-ACL-001〜003、DT-ACCT-001・004 | PROP-ACL-001〜005、PROP-ACCT-001・002・005 | [sharing-and-acl.md](architecture/sharing-and-acl.md)、[accounts-and-orgs.md](architecture/accounts-and-orgs.md) |
 | E5 | DT-ITIP-001〜004 | PROP-ITIP-001〜007 | [invitations-and-itip.md](architecture/invitations-and-itip.md) |
 | E6 | DT-FB-001・002、DT-ROOM-001〜003 | PROP-FB-001〜005、PROP-ROOM-001〜003 | [free-busy-and-scheduling.md](architecture/free-busy-and-scheduling.md)、[rooms-and-resources.md](architecture/rooms-and-resources.md) |
 | E7 | DT-CLI-001 | PROP-CLI-001〜004 | [clients.md](architecture/clients.md) |
@@ -274,7 +274,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | E1 基盤 | RLS の検査、`packages/writer` の骨格、変更のログを通らない書き込みの禁止、テストの実行環境の 3 つの `TZ` | RLS の性質ベーステスト、CI の検査が動く |
 | E2 予定と繰り返しの核 | 参照との性質ベーステスト（A）、索引との一致、「これ以降」、iCalendar の往復 | 夜間 200,000 試行が 7 日続けて緑。許可リストの全件に QA の承認 |
 | E3 タイムゾーンと祝日 | tzdb のバージョンの差分の試験（B）、存在しない時刻・2 回ある時刻、終日・浮動、祝日の生成と内閣府の CSV の照合 | 過去の改正の集まりと合成の改正がすべて通る。祝日の生成が CSV の全年と一致する（法務の L7 の後に公開） |
-| E4 アカウント・組織・共有 | `redact()`・`can()` の決定表、漏れの経路の表（D）、方針の変更、個人から組織への移り、SCIM（E4 の最後） | 決定表の全行、経路の表の全行が緑。PROP-ACCT-002 が夜間 7 日続けて緑 |
+| E4 アカウント・組織・共有 | `redact()`・`can()` の決定表、漏れの経路の表（D）、方針の変更、個人から組織への移り、SCIM（E4 の最後） | 決定表の全行、経路の表の全行が緑。PROP-ACCT-002 が夜間 7 日続けて緑。PROP-ACCT-005（停止の重なり）が緑 |
 | E5 招待と出欠 | 配送のシミュレーター（C）、iMIP の相互運用（H）、偽の返事（I） | 夜間のシミュレーターが 7 日続けて緑。外部の 3 つのカレンダーとの往復の場面が 100% |
 | E6 空き時間と会議室 | 並行の予約（E）、空き時間の探索の速さ、空き時間だけの共有の漏れ | 重なり 0、NFR-004 を負荷試験で満たす |
 | E7 Web の画面 | 3 つの `TZ` での表示、ドラッグ、IME、オフラインの閲覧 | 主な流れの E2E が緑、IME の手動の確認の表が全部通る |

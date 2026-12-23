@@ -76,7 +76,7 @@ flowchart LR
 | --- | --- | --- |
 | `auth.user`（アカウント） | `auth` スキーマ（RLS の外） | ログインの主体（Better Auth の `user` の表。[data-model.md](data-model.md) の D-8）。主のメールアドレス、名前、ロケール、状態、Better Auth の表（セッション、パスキー、外部のアカウント、検証の値） |
 | `tenants` | 保守用のスキーマ | `kind`（`personal`・`org`・`system`。`system` は日本の祝日のカレンダーを持つ 1 つ。[data-model.md](data-model.md) の D-10）、名前、地域、状態、作成の時刻 |
-| `users` | テナントの表（RLS） | `(tenant_id, id)`、`account_id`、表示の名前、名前の読み（カナ）、メールアドレスと別名、タイムゾーン、ロケール、状態（`active`・`suspended`・`deleted`）、SCIM の外部の ID |
+| `users` | テナントの表（RLS） | `(tenant_id, id)`、`account_id`、表示の名前、名前の読み（カナ）、メールアドレスと別名、タイムゾーン、ロケール、状態（`active`・`suspended`・`deleted`）、管理者が止めた時刻と IdP が止めた時刻、SCIM の外部の ID |
 | `groups`・`group_members` | テナントの表 | グループ、グループのメールアドレス、メンバー（利用者・入れ子のグループ） |
 | `org_domains` | テナントの表 | ドメイン、確認のトークン、状態、最後に確かめた時刻 |
 | `principal_directory` | 保守用のスキーマ | 正規化したメールアドレス → `(tenant_id, kind, id)`。`kind` は `user`・`group`・`room` |
@@ -250,8 +250,9 @@ ADR-0036。SCIM は MVP に含める（[intent.md](../intent.md)）。SSO の後
 | 認証 | `Authorization: Bearer <brand>_scim_…`（9 節） |
 | 部品 | `@better-auth/scim` を評価して使う。受けた操作は、本システムのディレクトリの書き込み（`packages/directory`）に写し、監査ログに残す。1.5.0〜1.7.0-beta.3 に、別の利用者の SCIM の提供者を乗っ取れる告知があり 1.7.0 で直っている（[GHSA-j8v8-g9cx-5qf4](https://github.com/better-auth/better-auth/security/advisories/GHSA-j8v8-g9cx-5qf4)、2026-10-04 に確認）。1.7.0 より前を使わない |
 | Users の作成 | 利用者を作る（確認したドメインのメールアドレスだけ）。同じメールアドレスの個人のアカウントがあれば、7 節の案内を出し、移るまで `pending` |
-| `active=false` | 利用者の停止（15 節） |
-| 削除 | 停止にする。削除（15 節の引き継ぎ）は管理者が画面で行う |
+| `active=false` | IdP の停止の印を付ける（15 節）。`active=true` は、IdP の印だけを消す。応答の `active` は、IdP の印だけから返す |
+| 削除 | IdP の停止の印を付ける。同じ人がまた作られたら、IdP の印だけを消す。削除（15 節の引き継ぎ）は管理者が画面で行う |
+| SCIM をやめた時 | IdP の印は残す。管理者が確かめてから外せる（監査ログに残す） |
 | Groups | グループとメンバー。`group_membership_changes` に書く |
 | 上限 | 1 組織 1 分 600 要求。1 つの `PATCH` の操作は 1,000 まで |
 
@@ -312,8 +313,13 @@ sequenceDiagram
 | 操作 | 起きること |
 | --- | --- |
 | 停止 | 全部のセッション・アプリ用のパスワード・OAuth のトークンを 60 秒以内に効かなくする。Webhook の経路を止める（[api-and-push.md](api-and-push.md) の 7.5 節）。リマインダーと通知を止める（[reminders-and-notifications.md](reminders-and-notifications.md) の DT-REM-001 の行 1）。予定と写しは残り、空き時間にも出る。新しい招待の写しは作り、配送は止めない |
-| 停止の解除 | ログインを戻す。資格は作り直す |
+| 停止の解除 | 自分の側の印だけを消す。管理者と IdP のどちらの印も残っていなければ、ログインを戻す。資格は作り直す |
 | 削除 | 管理者が引き継ぎを選んでから、30 日の猶予の後に消す（保持は法務の L5 の後に確定） |
+
+- **管理者の停止と IdP（SCIM）の停止は、別の時刻で持つ。** それぞれが自分の印だけを付けて消し、どちらかが残る間は `suspended` のままにする。すでに停止中でも、後の停止の取り消し（セッション、資格、Webhook の経路）は行う。管理の画面には、どちらが止めているかを出す。
+- `pending` の利用者も止められる。移りが済んだ時も、2 つの印から状態を求める。
+
+> 2026-12-24 の注記：上の 2 つを足した。前は、後から書いたほうが勝った。管理者が止める → IdP が、いつもの照合で `active=true` を送る、の順で、止めたはずの人が入れた。`pending` の間に止めた人も、移りが済むと `active` になった（使い捨てのモデルで確かめた）。
 
 削除の前の引き継ぎ（`calendar_admin`）：
 
@@ -366,6 +372,7 @@ sequenceDiagram
 - **PROP-ACCT-002（移りの保存）**：任意の個人のテナント（カレンダー、予定、参加者の写しが他のテナントにある招待）を組織へ移した後、移した人の予定オブジェクトの集合と中身は移す前と同じで、他のテナントの参加者の写しは静かになった後に新しい主催者の写しと一致する（[invitations-and-itip.md](invitations-and-itip.md) の PROP-ITIP-001 の枠で）。
 - **PROP-ACCT-003（委任の範囲）**：任意の委任の範囲とグループの入れ子で、範囲の外の利用者への管理の操作が拒否される。
 - **PROP-ACCT-004（閲覧の記録）**：フラグを有効にした試験の環境で、閲覧の許可を通した予定の読み出しは、すべて監査ログに記録がある。許可のない管理者は、`private` でない予定の中身も読めない。
+- **PROP-ACCT-005（停止の重なり）**：管理者の停止と解除、IdP の `active`、`pending` からの移り、SCIM をやめることの任意の列で、どちらかの印が残る間、その利用者のすべての要求が拒否される。どちらも残らなければ、ログインできる。
 
 結合テスト：SAML の IdP 起点の拒否、署名のない主張の拒否、`InResponseTo` の再利用の拒否、OIDC の `email_verified` が偽の拒否、ドメインの TXT の確かめ、SCIM の `active=false` から停止。
 
@@ -378,7 +385,7 @@ sequenceDiagram
 | E4 | `sso-saml-oidc` | 8 節（DT-ACCT-001） |
 | E4 | `org-auth-policy` | 10 節 |
 | E4 | `directory-users-groups` | 11 節 |
-| E4 | `scim-provisioning` | 12 節（MVP。E4 の最後、SSO の後。`release.scim` の裏で出し、GA の前に消す） |
+| E4 | `scim-provisioning` | 12 節と、15 節の停止の印（PROP-ACCT-005。MVP。E4 の最後、SSO の後。`release.scim` の裏で出し、GA の前に消す） |
 | E8 | `caldav-app-passwords` | 9 節（sync-and-caldav と共同） |
 | E11 | `admin-console` | 13 節の役割と委任（ADR-0037。DT-ACCT-002、PROP-ACCT-003） |
 | E11 | `admin-event-access` | 14 節の枠（PROP-ACCT-004）。法務：L8 |

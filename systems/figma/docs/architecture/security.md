@@ -141,7 +141,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | 2 段階の認証 | TOTP、パスキー。組織の方針で必須にできる（MVP の後） |
 | セッション | `global.sessions`。アイドル 14 日、最長 30 日。端末の一覧と、個別の取り消し |
 | 組織の SSO（E12。MVP の範囲の外で、GA の判定に含めない。[roadmap.md](../roadmap.md)） | SAML 2.0・OIDC。確認済みのドメインのメンバーにだけかける。ゲストは対象の外（本家と同じ）。「どの方法でもよい」「SSO だけ」 |
-| SCIM | S2 の前（roadmap.md の延期の一覧）。`active=false` はメンバーの無効化（アカウントは消さない） |
+| SCIM | S2 の前（roadmap.md の延期の一覧）。`active=false` はメンバーの無効化（アカウントは消さない）。管理者の無効化とは別の印で持ち、`active=true` は IdP の印だけを消す（2026-12-24 に足した。[Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 5.4 節と同じ） |
 | WebSocket | 能力のチケット（60 秒・1 回）。同じ持ち主への再接続は Gateway の再開のトークン（60 秒・1 回。permissions-and-sharing.md の 5.5 節）。セッションの取り消しで `session.revoked` を配り、接続を切る。取りこぼしは 5 分ごとの再検証で拾う |
 | 運用者 | IAM Identity Center の SSO＋MFA。本番のデータを読む役割は、期限つきの承認（最長 4 時間）で得る |
 

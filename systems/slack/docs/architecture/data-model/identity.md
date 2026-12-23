@@ -516,7 +516,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `time_zone` | `text` | NO | `'Asia/Tokyo'` | IANA。DND・リマインダー・検索の日付の解釈に使う |
 | `locale` | `text` | NO | `'ja-JP'` | |
 | `installation_id` | `uuid` | YES | | ボットなら、そのインストール（[apps.md](../apps.md) の 5.2 節） |
-| `deactivated_at` | `timestamptz` | YES | | 無効化・退出・アンインストール |
+| `deactivated_at` | `timestamptz` | YES | | 無効化・退出・アンインストール。S2 で `deactivated_by_admin_at` と `deactivated_by_idp_at` を足し、この列は 2 つから求める（[identity-and-access.md](../identity-and-access.md) の 5.4 節） |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。

@@ -40,7 +40,7 @@ date: 2026-10-04
 - **SSO**：`@better-auth/sso`（SAML は samlify）。ドメインごとに IdP を 1 つ。SAML は SP 起点だけ、応答か主張の署名を必須、`InResponseTo`・`Audience`・`NotOnOrAfter`（ずれ 3 分）・`Destination`。OIDC は PKCE と `nonce`、`email_verified`。確認したドメインのメールアドレスだけ。IdP の属性で管理の役割を決めない。Single Logout は持たない。
 - **ログインの規則**（DT-ACCT-001）：SSO を必須にしたら他の手段を拒むが、`super_admin` はパスキーで入れる（監査ログに残す）。JIT は既定で有効。
 - **個人から組織へ**：組織がドメインを確認したら、同じドメインの個人のアカウントに「移るか、メールアドレスを変えるか」を案内する。同意したら `tenant-move` のジョブが、カレンダーごとのトランザクションで `tenant_id` を変え（ID は変えない）、そのカレンダーのトークンを 410 にする。他のテナントの参加者の写しへ新しい `organizer_ref` の `REQUEST`（`SEQUENCE` は上げない）を送り、古い参照への `REPLY` を 90 日回す。共有の ACL に組織の方針を当て直す。
-- **SCIM**：MVP に含め、E4 の最後の Story として SSO の後に、`release.scim` のフラグの裏で足す（GA の前に 100% にしてフラグを消す）。`/scim/v2/<org_id>/` の Users・Groups、`<brand>_scim_` の Bearer。`active=false` は利用者の停止、削除も停止にする（引き継ぎは管理者が画面で）。1 回の要求で組織の 10% を超える停止は管理者の確認まで保留にする。
+- **SCIM**：MVP に含め、E4 の最後の Story として SSO の後に、`release.scim` のフラグの裏で足す（GA の前に 100% にしてフラグを消す）。`/scim/v2/<org_id>/` の Users・Groups、`<brand>_scim_` の Bearer。`active=false` は利用者の停止、削除も停止にする（引き継ぎは管理者が画面で）。IdP の停止は、管理者の停止とは別の印で持ち、IdP は自分の印だけを消す（2026-12-24 に足した。[accounts-and-orgs.md](../architecture/accounts-and-orgs.md) の 15 節）。1 回の要求で組織の 10% を超える停止は管理者の確認まで保留にする。
 
 ### 他の案を選ばなかった理由
 
@@ -64,5 +64,5 @@ date: 2026-10-04
 ## Confirmation
 
 - 表駆動テスト：DT-ACCT-001（ログインの規則）、DT-ACCT-004（ドメインの状態）。
-- 性質ベーステスト：PROP-ACCT-002（移りの前後で予定の集合と中身が同じ。他のテナントの写しが新しい主催者の写しに追いつく）。
+- 性質ベーステスト：PROP-ACCT-002（移りの前後で予定の集合と中身が同じ。他のテナントの写しが新しい主催者の写しに追いつく）、PROP-ACCT-005（停止の重なり）。
 - 結合テスト：SAML の IdP 起点・署名なし・`InResponseTo` の再利用の拒否、OIDC の `email_verified` が偽の拒否、TXT の確かめ、SCIM の `active=false` から停止、10% を超える停止の保留。

@@ -120,7 +120,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `user-notification-preferences` | 利用者の通知の設定 |
 | `support-access-grant` | 運用者のサポートの参照の許可と運用の画面（[ADR-0052](decisions/0052-keys-encryption-and-operator-access.md)） |
 | `break-glass-and-operator-jit` | 運用者の期限付きの権限と、四半期のアクセスのレビュー |
-| `hr-import-principals` | 人事のシステムからの利用者・部署・上長・グループの取り込み（法務：L1） |
+| `hr-import-principals` | 人事のシステムからの利用者・部署・上長・グループの取り込み、無効の重なり（PROP-ACL-007。法務：L1） |
 
 ### E4 ワークフローと承認
 

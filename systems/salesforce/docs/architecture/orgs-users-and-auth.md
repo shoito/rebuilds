@@ -184,7 +184,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 ### 6.4 SSO
 
 - 組織ごとに、SAML 2.0 と OIDC の接続を持てる（Better Auth の `@better-auth/sso`）。接続の登録・変更は、本システムの管理の API で `manage_auth_settings` を確かめてから、サーバー側で呼ぶ（Better Auth の権限の判定に頼らない。slack の ADR-0012 の規則）。
-- 利用者の対応：IdP の `NameID`・`sub` を `users.federation_id` と合わせる。合わない時は拒否する（既定）。組織の設定で「初めての時に作る」（JIT）を有効にでき、その時はプロファイル・権限セットの既定と、IdP の属性からの対応を設定で持つ（渡せる権限は、設定した管理者の権限の部分集合。7.2 節）。
+- 利用者の対応：IdP の `NameID`・`sub` を `users.federation_id` と合わせる。合わない時は拒否する（既定）。組織の設定で「初めての時に作る」（JIT）を有効にでき、その時はプロファイル・権限セットの既定と、IdP の属性からの対応を設定で持つ（渡せる権限は、設定した管理者の権限の部分集合。7.2 節）。ただし、同じ `username` かメールアドレスの利用者が、凍結・無効の人も含めて組織にいれば、作らずに拒否し、管理者に結ばせる（2026-12-24 に足した）。
 - SAML は IdP 起点のログインを既定で断り、`InResponseTo` を検査する。署名と暗号の鍵は組織ごと。
 - **SSO の MFA の確かめ**：SSO の接続ごとに、受け入れの一覧を 2 つ持つ（MFA とみなす値、フィッシングに強いとみなす値）。既定値は、OIDC の `amr` では MFA が `mfa`・`otp`・`hwk`・`swk`・`fpt`・`face`、フィッシングに強いのが `hwk`。SAML の `AuthnContextClassRef` では、MFA が `urn:oasis:names:tc:SAML:2.0:ac:classes:MobileTwoFactorContract` などの複数の要素のクラス。フィッシングに強い値は既定で空にし、組織が IdP の値（パスキーを示す独自のクラスなど）を足す。一覧の変更は `manage_auth_settings`。
 - 確かめは既定で有効。組織の管理者（`manage_auth_settings`）は、理由（必須の文）を書いた時だけ接続ごとに無効にできる。無効化と理由は監査（`auth`）に残り、組織の管理者全員に知らせる。無効でも、特権を持つ利用者には確かめを当てる（DT-AUTH-001 の行 8）。

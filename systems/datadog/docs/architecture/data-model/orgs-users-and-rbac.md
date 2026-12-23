@@ -275,15 +275,17 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `user_id` | `uuid` | NOT NULL | — | |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`deactivated` |
+| `state` | `text` | NOT NULL | `'active'` | `active`・`deactivated`。下の 2 つの時刻からトリガーが求める |
 | `source` | `text` | NOT NULL | — | `invite`・`jit`・`scim` |
 | `idp_subject` | `text` | NULL | — | IdP の不変の ID（SAML の永続の `NameID`、OIDC の `sub`）。メールアドレスで結ばない |
-| `joined_at`・`deactivated_at` | `timestamptz` | — | — | |
+| `joined_at` | `timestamptz` | — | — | |
+| `deactivated_by_admin_at` | `timestamptz` | NULL | — | 管理者が外した時刻。管理者だけが付けて消す |
+| `deactivated_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
 
 - キー：PK `(tenant_id, user_id)`。FK `user_id` → `users`。UK `(tenant_id, idp_subject) WHERE idp_subject IS NOT NULL`。
 - 索引：`(user_id)` は RLS の外の `auth` の関数（組織の一覧）が使う。
 - CHECK：`state IN (…)`、`source IN (…)`。
-- RLS：テナントの表。保持：`deactivated` は 1 年で消す（監査ログに残る）。S1 の量：約 12 万行。
+- RLS：テナントの表。保持：`deactivated` は 1 年で消す（監査ログに残る）。ただし、管理者が外した行は、その組織が SSO か SCIM を使う間は残す（消すと、次の同期かログインで新しい所属ができる）。S1 の量：約 12 万行。
 
 ### 2.6 `teams`・`team_members`
 

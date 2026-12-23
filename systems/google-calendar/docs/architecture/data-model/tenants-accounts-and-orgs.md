@@ -290,10 +290,12 @@ CalDAV のアプリ用のパスワード（[accounts-and-orgs.md](../accounts-an
 | `department` | `text` | NULL | — | 部署の表示 |
 | `timezone` | `text` | NOT NULL | `'Asia/Tokyo'` | 利用者のタイムゾーン（毎朝の一覧、勤務の時間の既定） |
 | `locale` | `text` | NOT NULL | `'ja'` | |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`pending`（SCIM で作り、個人のアカウントの移りを待つ）・`suspended`・`deleted` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`pending`（SCIM で作り、個人のアカウントの移りを待つ）・`suspended`・`deleted`。`active` と `suspended` は、下の 2 つの時刻からトリガーが求める |
 | `scim_external_id` | `text` | NULL | — | |
 | `calendar_list_seq` | `bigint` | NOT NULL | `0` | カレンダーの一覧の項目の変更の番号（D-12） |
-| `suspended_at`・`deleted_at` | `timestamptz` | NULL | — | 削除は 30 日の猶予の後に `lifecycle` が消す |
+| `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが付けて消す |
+| `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
+| `deleted_at` | `timestamptz` | NULL | — | 削除は 30 日の猶予の後に `lifecycle` が消す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `account_id`（テナントをまたいで一意。I-22）。UK `(tenant_id, primary_email)`。UK `(tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL`。

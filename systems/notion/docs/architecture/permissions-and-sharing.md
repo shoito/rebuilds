@@ -371,7 +371,7 @@ intent.md の Non-goals（Enterprise の管理）に従い、MVP では作らな
 | 機能 | 本家 | 本システム |
 | --- | --- | --- |
 | SAML SSO | Business・Enterprise。確認済みのドメインが 1 つ以上必要。ログインの方法は「どれでも」か「SAML だけ」。JIT で自動的にメンバーにできる。Business は 1 つ、Enterprise は最大 25 の設定（[SAML SSO configuration](https://www.notion.com/help/saml-sso-configuration)） | Slack の identity-and-access.md の 5 節（DNS TXT での確認、強制、同じメールの紐付けの表）を先例にする |
-| SCIM | Enterprise。ユーザーとグループの作成・管理（[Pricing](https://www.notion.com/pricing)） | `active=false` と `DELETE` はメンバーの無効化にし、アカウントは消さない。Groups は 2.4 のグループに対応させる。自前で実装する（Slack の identity-and-access.md の 5.4 節と同じ理由） |
+| SCIM | Enterprise。ユーザーとグループの作成・管理（[Pricing](https://www.notion.com/pricing)） | `active=false` と `DELETE` はメンバーの無効化にし、アカウントは消さない。画面での無効化とは別の印で持ち、`active=true` は IdP の印だけを消す。どちらかが残る間は無効のままにする（2026-12-24 に足した。[Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 5.4 節と同じ）。Groups は 2.4 のグループに対応させる。自前で実装する（Slack の identity-and-access.md の 5.4 節と同じ理由） |
 | 監査ログの閲覧 | Enterprise。365 日保持、CSV の出力、SIEM への Webhook（[Audit log](https://www.notion.com/help/audit-log)） | 記録は MVP から行う（[security.md](security.md) の 6 節）。閲覧の画面と出力は後の Epic |
 | メンバーの管理者 | Enterprise | 後の Epic |
 

@@ -156,7 +156,9 @@ erDiagram
 | `email` | `text` | NULL | — | PII。小文字で保存する（メールの差出人の照合は完全一致） |
 | `name` | `text` | NOT NULL | — | PII |
 | `kind` | `text` | NOT NULL | `'human'` | `human`・`integration`（連携のクライアント、`email_intake`） |
-| `active` | `boolean` | NOT NULL | `true` | 偽ならすべての判定で拒否 |
+| `active` | `boolean` | NOT NULL | `true` | 偽ならすべての判定で拒否。下の 2 つの時刻がどちらも NULL の時だけ真（トリガーが求める） |
+| `disabled_by_admin_at` | `timestamptz` | NULL | — | 管理者が無効にした時刻。管理者だけが付けて消す |
+| `disabled_by_feed_at` | `timestamptz` | NULL | — | 人事の取り込みが無効にした時刻。取り込みが付けて消す。取り込みをやめた後は、管理者が外せる |
 | `locked_out` | `boolean` | NOT NULL | `false` | |
 | `company_id`・`department_id`・`location_id` | `uuid` | NULL | — | → `company`・`department`・`location` |
 | `manager_id` | `uuid` | NULL | — | → `user` |
@@ -171,7 +173,7 @@ erDiagram
 | レコードの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, lower(user_name))`。FK `(tenant_id, company_id)` → `company`、`department_id` → `department`、`location_id` → `location`、`manager_id` → `user`、`default_group_id` → `group`。
-- 索引：`(tenant_id, lower(email)) WHERE active` — メールの差出人の照合（同じアドレスが 2 人なら照合しない）、SSO の対応付け。`(tenant_id, manager_id)` — 上長の 3 段のたどり（他人のための申請）、`escalate` の承認。`(tenant_id, department_id)`・`(tenant_id, company_id)` — `audience` とレポート。
+- 索引：`(tenant_id, lower(email))` — メールの差出人の照合（有効な人だけ。同じアドレスが 2 人なら照合しない）、SSO の対応付け（無効の人も探す）。`(tenant_id, manager_id)` — 上長の 3 段のたどり（他人のための申請）、`escalate` の承認。`(tenant_id, department_id)`・`(tenant_id, company_id)` — `audience` とレポート。
 - CHECK：`kind IN ('human','integration')`、`NOT break_glass OR kind = 'human'`、`language IN ('ja','en')`。`break_glass` の人数（2 人まで）は保存の時にアプリで数える。
 - 保持：テナント。削除の請求では行を消さず仮名化する（参照を残す）。S1 の量：約 100 万行（1 行 1 KB）。
 

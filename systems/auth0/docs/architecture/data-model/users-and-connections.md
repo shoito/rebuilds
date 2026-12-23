@@ -171,10 +171,9 @@ erDiagram
 | `locale` | `text` | YES | | |
 | `user_metadata` | `jsonb` | NO | `'{}'` | 直列化して 16 KiB 以下 |
 | `app_metadata` | `jsonb` | NO | `'{}'` | 直列化して 16 KiB 以下 |
-| `status` | `text` | NO | `'active'` | `active`・`blocked`・`deleted`（墓石） |
+| `status` | `text` | NO | `'active'` | `active`・`blocked`・`deleted`（墓石）。`blocked` は、`blocked_by_admin_at` か、どれかの ID の `scim_inactive_at` が残る間（ユーザーの行をロックしてから求める） |
 | `auth_epoch` | `bigint` | NO | `0` | 利用者の全部を終える操作（パスワードの変更・再設定、ブロック、削除、すべての端末からのログアウト）と、MFA の再設定のたびに 1 を足す。途中のログイン、端末の承認、MFA を省く Cookie が、その前のものかを見分ける（[sessions-and-sso.md](../sessions-and-sso.md) の 5.1 節） |
-| `blocked_at` | `timestamptz` | YES | | |
-| `blocked_by` | `text` | YES | | `admin`・`brute_force`・`scim`・`breached_password` |
+| `blocked_by_admin_at` | `timestamptz` | YES | | 管理者がブロックした時刻。Management API だけが付けて消す |
 | `deleted_at` | `timestamptz` | YES | | 墓石にした時刻 |
 | `webauthn_user_handle` | `bytea` | NO | | 64 バイトの乱数（個人を特定しない） |
 | `last_login_at` | `timestamptz` | YES | | outbox から Worker が遅れて書く |
@@ -231,6 +230,7 @@ erDiagram
 | `email_normalized` | `text` | YES | | |
 | `email_verified` | `boolean` | NO | `false` | |
 | `linked_at` | `timestamptz` | YES | | 作成時の ID は NULL |
+| `scim_inactive_at` | `timestamptz` | YES | | この接続の IdP が SCIM で止めた時刻。この接続の SCIM だけが付けて消す。SCIM をやめた後は、管理者が外せる |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。

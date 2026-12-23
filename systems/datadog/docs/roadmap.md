@@ -189,7 +189,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `orgs-users-teams` | 組織、利用者、チーム、招待 |
 | `roles-and-permissions` | 役割（管理者・標準・読み取り）と独自の役割 |
 | `sso-saml-oidc` | SAML・OIDC の SSO |
-| `scim-provisioning` | SCIM の利用者とチームの同期 |
+| `scim-provisioning` | SCIM の利用者とチームの同期、停止の重なり（`PROP-RBAC-005`） |
 | `data-access-restrictions` | タグによるデータのアクセスの制限と、IR への付加 |
 | `application-keys-and-service-accounts` | アプリケーションキー（`<brand>_ak_`、スコープ）、サービスのアカウント |
 | `audit-trail` | 監査ログの画面と書き出し。保持は法務：L6 |

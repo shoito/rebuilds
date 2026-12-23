@@ -168,6 +168,7 @@ GET /api/v1/tables/incident?q=active = true and priority <= 2
 | `import_row` | `run_id`、`row_no`、`raw`（JSONB。原本の 1 行）、`lane`（一致のキーのハッシュの区画）、状態、`target_id`、`error_code`、`error_detail` |
 
 - 実行は、開始したときの変換の対応のバージョンに固定する（フローのバージョンと同じ考え。[ADR-0014](../decisions/0014-flow-dsl-and-versioning.md)）。
+- `user` の `active` は、変換の対応の対象にできない（公開の時に拒否する）。人事の「在籍」の値は、取り込みの側の印（`disabled_by_feed_at`）に写す（[access-control.md](access-control.md) の 3.1 節）。
 - `import_row` は 30 日で消す（原本の写しに個人の情報が入りうる。[security.md](security.md) の 7 節）。
 
 ### 5.3 一致のキー（coalesce）

@@ -314,7 +314,7 @@ MVP の後。S1 の段階では、`can()` の段 4 と資格情報の表に置�
 
 - **Organization の SAML SSO**：有効にすると、メンバーは Web で IdP の認証を済ませたセッション（既定 24 時間、IdP が長さを決める）がないと Organization の資源に入れない。**PAT と SSH の鍵は、Organization ごとに SSO の承認が要る**（[About authentication with SSO](https://docs.github.com/en/enterprise-cloud@latest/authentication/authenticating-with-single-sign-on/about-authentication-with-single-sign-on)、2026-09-26 に確認）。承認は `credential_sso_authorizations`（資格情報 × Organization）に置く。
 - **Enterprise の SAML SSO**：配下の全 Organization に一括でかける。
-- **SCIM**：本家では、Enterprise Managed Users か、Organization の SAML SSO と組み合わせて使う（[About SAML for enterprise IAM](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/about-saml-for-enterprise-iam)、2026-09-26 に確認）。本システムは Organization の SCIM から始め、`active=false` と `DELETE` はメンバーシップの解除にする（アカウントは消さない。Slack の identity-and-access.md の 5.4 節と同じ理由で、Better Auth の SCIM プラグインは使わず自前で実装する）。
+- **SCIM**：本家では、Enterprise Managed Users か、Organization の SAML SSO と組み合わせて使う（[About SAML for enterprise IAM](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/about-saml-for-enterprise-iam)、2026-09-26 に確認）。本システムは Organization の SCIM から始め、`active=false` と `DELETE` はメンバーシップの解除にする（アカウントは消さない。Slack の identity-and-access.md の 5.4 節と同じ理由で、Better Auth の SCIM プラグインは使わず自前で実装する）。所有者が外した人を、IdP の次の同期の `active=true` では戻さない。外した側を分けて持ち、その側だけが戻せるようにする（2026-12-24 に足した。持ち方は E10 の spec で決める）。
 - Enterprise Managed Users（IdP が持つ閉じたアカウント）は、E10 の後の候補とする。
 - IdP のグループとチームの同期は、SCIM の Groups で行う（E10 の後半）。
 

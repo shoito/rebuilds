@@ -262,7 +262,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `display_name` | `text` | NOT NULL | — | 管理者が決めた表示の名前（本人のフォルダーのマウントの名前に使う） |
 | `status` | `text` | NOT NULL | `'active'` | `invited`・`active`・`suspended`・`removed`。`active` と `suspended` は、下の 2 つの時刻からトリガーが求める |
 | `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが書く |
-| `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口だけが書く |
+| `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
 | `root_ns_id` | `uuid` | NOT NULL | — | 本人の `user_root` の名前空間 |
 | `scim_external_id` | `text` | NULL | — | SCIM の `externalId` |
 | `successor_member_id` | `uuid` | NULL | — | 退出の引き継ぎ先 |
