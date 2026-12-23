@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">金曜の夕方に来た障害の期限を、どう数えるのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：SQL とトランザクションの基本。チケットで仕事を回す流れ</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">IT 部門の「依頼と障害の受け付け台帳」に見えますが、中身は ITIL という業界の型に沿った業務の流れと、その下の「どんな業務の表でも作れる記録の基盤」です。インシデント・問題・変更・要求の違い、SLA の計時、CMDB の識別、継承するテーブル、ACL といった、設計の文書が説明なしに使う知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、セル など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -250,7 +251,7 @@
       <ol class="viz-cap">
         <li>状態は 新規・対応中・保留・解決・完了（ほかに、重複や誤りの起票のための取り消し）。ポータル・メール・API・担当者の入力で受け付け、割り当ての規則が担当のグループを決める。</li>
         <li>担当者が着手して対応中になる。担当者が決まっていることが条件。</li>
-        <li>依頼者の回答待ち・ベンダー待ちなど、<strong>理由を付けて</strong>保留にする。理由で SLA を止めるかが変わる。依頼者の返信が付けば自動で再開する。</li>
+        <li>依頼者の回答待ち・ベンダー待ちなど、<strong>理由を付けて</strong>保留にする。理由で SLA を止めるかが変わる。依頼者の回答待ちは、質問より後に届いた返信が付けば、自動で再開する。</li>
         <li>担当者が直したら解決にする。依頼者の確認を待ち、自動の完了のタイマーを登録する。</li>
         <li>一定の期間（既定は暦の 7 日。テナントで 0〜30 日に変えられる）がたつと自動で完了する。</li>
         <li>解決から 14 日以内なら、依頼者や担当者が再オープンして対応中に戻せる。タイマーは消える。</li>
@@ -462,7 +463,7 @@
   paused --> completed : 停止の条件
   in_progress --> cancelled : 取り消し・リセット
   paused --> cancelled : 取り消し・リセット</pre>
-    <p>期限を過ぎると「違反」の印が立ちますが、計時は停止まで続きます。期限の 50%・75% で警告を出すのが既定です。</p>
+    <p>期限を過ぎると「違反」の印が立ちますが、計時は停止まで続きます。期限の 50%・75% で警告を出すのが既定です。印を付けるタイマーは、期限より少し遅れて鳴ります。その間に解決や質問を保存しても違反が消えないように、保存の時は、先に期限を過ぎたかを見て、過ぎていれば違反を記録します（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <div class="quiz" data-answer="2">
       <p class="q">担当者がインシデントを「保留（ベンダー待ち）」にしました。組み込みの既定で、依頼者向けの解決の SLA と、担当のグループの OLA はどうなりますか？</p>
       <div class="opts">
@@ -1113,7 +1114,7 @@
   }</pre>
     <ul>
       <li><strong>バージョンを固定する</strong>：計時の行は、開始の時の SLA の定義のバージョンとカレンダーのバージョンを指す。フローの実行もフローのバージョンに固定する。後から定義を変えても、動いているものは変わらない。</li>
-      <li><code>version</code> は保存ごとに増え、同時の更新の衝突（409）と、タイマーの古さの判定に使う。</li>
+      <li>レコードの <code>version</code> は保存ごとに増え、同時の更新の衝突（409）の判定に使う。タイマーが古いかは、タイマーが指す行（承認、計時の行など）のバージョンで決める。</li>
       <li><code>tenant_id</code> が NULL の行は、全テナント共通の組み込みのデータ（辞書・ロール・国民の祝日など）。</li>
     </ul>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/data-model.md">data-model.md</a> の 3〜6 節と <a href="https://github.com/shoito/rebuilds/tree/main/systems/servicenow/docs/architecture/data-model">data-model/</a> の各ファイル。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
