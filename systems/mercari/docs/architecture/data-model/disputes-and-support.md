@@ -82,7 +82,7 @@ erDiagram
 | `buyer_id` | `uuid` | NULL | — | 取引の 2 者の写し（RLS） |
 | `seller_id` | `uuid` | NULL | — | 同 |
 | `reporter_id` | `uuid` | NULL | — | system の案件（チャージバック、例外、措置）は NULL |
-| `dispute_type` | `text` | NULL | — | `not_received`・`not_as_described`・`wrong_item`・`damaged`・`counterfeit_suspected`・`seller_unresponsive`・`buyer_unresponsive`・`other`・`chargeback`・`carrier_exception`・`moderation` |
+| `dispute_type` | `text` | NULL | — | `not_received`・`not_as_described`・`wrong_item`・`damaged`・`counterfeit_suspected`・`seller_unresponsive`・`buyer_unresponsive`・`other`・`chargeback`・`carrier_exception`・`moderation`・`cancel_no_response` |
 | `inquiry_topic` | `text` | NULL | — | 問い合わせの種類（アカウント、出品、取引、支払い、売上金・振込、配送、通報の続き、その他） |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`under_review`・`awaiting_party`・`awaiting_return`・`resolved`・`closed` |
 | `priority` | `text` | NOT NULL | — | `high`・`medium`・`low` |

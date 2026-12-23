@@ -103,7 +103,7 @@ stateDiagram-v2
 | `payment_due_at` | `created`（コンビニ払い） | 購入日を含む 3 日目の 23:59:59（本家に寄せる） | `payment_expired`。提供者の支払いの番号を取り消す |
 | `payment_due_at` | `created`（カード、残高だけ） | 30 分（本システムの値） | 提供者に照会し、未確定なら提供者で支払いを閉じてから `payment_expired` |
 | `ship_due_at` | `paid` | 売り手の選んだ発送までの日数の最終日の翌日の 23:59:59（本システムの値） | 買い手にキャンセルの申し出を許す。自動ではキャンセルしない |
-| `cancel_response_due_at` | `cancel_requested` | 申し出から 2 日（本システムの値） | 発送の期限切れによる申し出なら、運送会社で受け付けを閉じてから `cancelled`。それ以外は運用の待ち行列へ |
+| `cancel_response_due_at` | `cancel_requested` | 申し出から 2 日（本システムの値） | 発送の期限切れによる申し出なら、運送会社で受け付けを閉じてから `cancelled`。それ以外は紛争にし、運用が決める（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md)） |
 | `auto_receive_at` | `shipped` | 発送の 9 日後の 13:00（本家に寄せる） | `received`（主体は `system`） |
 | `seller_rating_due_at` | `received` | 受取評価から 3 日（本システムの値） | `completed`（売り手の評価なし） |
 

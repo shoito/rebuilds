@@ -88,7 +88,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - `paid` の取引には、買い手が払った額と同じ預かりがある（残高だけの購入を含む）。例：引き当てを戻した後の再送で、預かりが空のまま `paid` にならない（PROP-PAYOUT-006）。
   - 終わった取引の預かりと引き当ては 0 で、買い手に戻った額は払った額と一致する。`cancelled` を `paid` より先に読む順、ポイントとコンビニ払いの取引が期限で終わる場合を含む（PROP-LED-008）。
   - 提供者の返金と銀行への依頼は、どこで止めても、再開の後に 1 回だけ着く（PROP-PAY-006、PROP-PAYOUT-001）。
-  - 大阪への切り替え：core と ledger を別々の時刻まで戻し、[disaster-recovery.md](runbooks/disaster-recovery.md) の 7 と 10 の片付けをした後に、取引のない支払いと預かりが残らず、同じ申請が 2 回振り込まれない。
+  - 大阪への切り替え：core と ledger を別々の時刻まで戻し、[disaster-recovery.md](runbooks/disaster-recovery.md) の 7 と 10 の片付けをした後に、取引のない支払いと預かりが残らず、同じ申請が 2 回振り込まれない。受け付けの行を失った取引の荷物を売り手が渡しても、返金されない。
   - `completed` の取引の売り手の売上金の増分は、代金 − 手数料（表のバージョン）− 送料（表のバージョン）と 1 円も違わない。
   - 無効の `legal.*` の仕訳の型（失効、交換）は一度も書かれない。
   - 参照の実装（`ledger-ref`：事象を素直に足し引き）の残高と一致する。
@@ -117,6 +117,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - 配達済みの事象だけで `received` にならない。
   - 署名の誤りの通知は inbox に入らない。
   - 運送会社が引き受けた往路の取引は、処理をどこで止めても、再開の後に `shipped` 以降になる。紛争の間の引き受け、QR の期間の最後に渡して Webhook が欠けた場合、例外が引き受けより先に届いた場合を含む（PROP-SHP-007）。
+  - 売り手が発送しない取引が、`paid`・`cancel_requested` で止まったままにならない（PROP-TXN-011）。例：申し出に相手が答えない。3 回の申し出を使い切った後に、発送の期限が過ぎる。
   - 運送会社が引き受けた往路の取引は、発送の後の運用の判断でしか取り消されない（PROP-TXN-010）。例：引き受けの事象の処理の途中で、48 時間の期限が来る。
 - **競合の場面**：配達済みの Webhook と買い手の受取評価が同時、引き受けと、キャンセルの同意・申し出の 48 時間の期限・措置・運用の返金の判断のそれぞれが同時、取り消しと新しい QR の発行が同時、返送の引き受けと返送の期限が同時、自動の完了の期限と例外（`lost`）の事象が同時。運送会社の `cancelShipment` の答えは、取り消せた・もう引き受けた・答えなしの 3 つを混ぜる。
 
@@ -193,7 +194,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | カテゴリ・ブランド・価格の提案（E4） | PROP-CAT-001〜006 | [categories-brands-and-pricing-suggestions.md](architecture/categories-brands-and-pricing-suggestions.md) の 10 節 |
 | 検索と発見（E5） | PROP-SRCH-001〜007 | [search-and-discovery.md](architecture/search-and-discovery.md) の 11 節 |
 | 保存した検索（E6） | PROP-SS-001〜007 | [saved-searches-and-alerts.md](architecture/saved-searches-and-alerts.md) の 11 節 |
-| 取引（E7） | PROP-TXN-001〜010、DT-TXN-001 | [transactions-and-state-machine.md](architecture/transactions-and-state-machine.md) の 15 節 |
+| 取引（E7） | PROP-TXN-001〜011、DT-TXN-001 | [transactions-and-state-machine.md](architecture/transactions-and-state-machine.md) の 15 節 |
 | 決済と預かり（E8） | PROP-PAY-001〜006、DT-PAY-001、DT-CB-001 | [payments-and-escrow.md](architecture/payments-and-escrow.md) の 16 節 |
 | 台帳と売上金（E9） | PROP-LED-001〜008 | [ledger-and-proceeds.md](architecture/ledger-and-proceeds.md) の 14 節 |
 | 振込とポイント（E10） | PROP-PAYOUT-001〜006 | [payouts-and-points.md](architecture/payouts-and-points.md) の 14 節 |

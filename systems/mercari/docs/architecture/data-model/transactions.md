@@ -201,7 +201,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `transaction_id` | `uuid` | NOT NULL | — | |
-| `request_no` | `smallint` | NOT NULL | — | 1〜3 |
+| `request_no` | `smallint` | NOT NULL | — | 取引ごとの連番 |
 | `buyer_id` | `uuid` | NOT NULL | — | RLS の写し |
 | `seller_id` | `uuid` | NOT NULL | — | 同 |
 | `requested_by` | `text` | NOT NULL | — | `buyer`・`seller` |
@@ -212,7 +212,8 @@ erDiagram
 | `closed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(transaction_id, request_no)`。部分 UK `(transaction_id) WHERE state = 'open'` — 開いた申し出は 1 つ。
-- CHECK：`request_no BETWEEN 1 AND 3`。`reason_code <> 'ship_overdue' OR requested_by = 'buyer'`。`(state = 'open') = (closed_at IS NULL)`。
+- 上限：`ship_overdue` を除いて 1 取引 3 件まで。遷移の関数が、取引の行のロックの中で数える（行をまたぐので CHECK にできない）。
+- CHECK：`request_no >= 1`。`reason_code <> 'ship_overdue' OR requested_by = 'buyer'`。`(state = 'open') = (closed_at IS NULL)`。
 - RLS：2 者。区分：P。保持：取引と同じ。S1 の量：1 日 3,000 行（見込み）。
 
 ### 3.4 `reconciliation_runs`

@@ -66,9 +66,10 @@
 | `chargeback` | system | `paid`〜`received`、完了の後 | 高 |
 | `carrier_exception` | system | `shipped`・`delivered` | 中 |
 | `moderation` | system（T&S の措置） | `shipped`・`delivered` | 高 |
+| `cancel_no_response`（キャンセルの申し出に、相手が 48 時間答えない） | system | `cancel_requested` | 低 |
 
 - 報告は取引の画面から、種類・本文・写真（10 枚まで、写真の処理は listings-and-photos の領域と同じ形で位置情報を消す）で出す。本文と写真は案件にだけ置き、取引のメッセージには出さない。
-- 報告で DT-TXN-001 の行 20（system の種類は行 21・29・30）を通し、取引を `disputed` にする。1 つの取引に開いている紛争の案件は 1 つ。2 つ目の報告は同じ案件に足す。
+- 報告で DT-TXN-001 の行 20（system の種類は行 21・27・29・30）を通し、取引を `disputed` にする。1 つの取引に開いている紛争の案件は 1 つ。2 つ目の報告は同じ案件に足す。
 - `received` 以降は報告を受けない。受取評価の後の問題は問い合わせ（9 節）にする。完了の後のチャージバックは、取引の状態を変えずに案件だけを開く。
 
 ## 5. 紛争の案件（[ADR-0059](../decisions/0059-dispute-cases-and-sla-timers.md)）
