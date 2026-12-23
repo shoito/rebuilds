@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本、Git の基本の操作、プロセスとスレッドの違い</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">毎日使うエディタの中を、1 回のキーから追いかけます。打った文字が画面に出るまでの短い道に、他人の拡張、言語サーバー、保存、更新、AI をどう近づけないか。設計の文書を読むのに要る考え方を、場面から順に説明します。共通の前提知識（ADR、規模の段階、ステートマシン、ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -204,7 +205,7 @@
       </svg>
       <figcaption>待つ作りでは拡張の数だけ道が延びる。待たない作りでは、拡張の数が道の長さに出てこない</figcaption>
     </figure>
-    <p>「全部で 5ms だけ待つ」に縮めても、うまくいきません。どの拡張が間に合うかが、その日の機械の忙しさで変わります。同じキーを押しても、昨日と今日で結果が違ってしまいます。</p>
+    <p>「全部で 5ms だけ待つ」に縮めても、うまくいきません。どの拡張が間に合うかが、その日の機械の忙しさで変わります。同じキーを押しても、昨日と今日で結果が違ってしまいます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>そこで設計は、打鍵の道で待ってよいものを<strong>ゼロ</strong>にしました。拡張、<a class="t" href="#g-ls">言語サーバー</a>、ディスク、ネットワークのどれも待ちません。構文の色さえ待たず、前の色のまま描きます。</p>
     <ul>
       <li data-frag><strong>キーを横取りする API を作りません。</strong>拡張が「このキーは私が処理する」と言える口を 1 つ開けると、全部の拡張がそこを通り始めます。</li>
@@ -607,6 +608,7 @@
   turn_files {
     text turn_id PK
     text path PK
+    integer seq PK
     blob before_sha256
     blob after_sha256
     text review_state

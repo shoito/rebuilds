@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか | rebuilds</title>
+<meta name="description" content="次に起こることを選んで、打った文字が出ない順番か、いつもと違う文字になる順番を見つけてください。他人の拡張を動かしながら、打つ手を止めないエディタの設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか">
+<meta property="og:description" content="次に起こることを選んで、打った文字が出ない順番か、いつもと違う文字になる順番を見つけてください。他人の拡張を動かしながら、打つ手を止めないエディタの設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/vscode/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/vscode/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+<style>
+  /* Keys, and lines of text with their cursor. Only this page has them. */
+  code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1em; }
+  kbd { padding: 1px 8px 2px; font-weight: 700; border: 1px solid #9fb0c6; border-bottom-width: 2px; border-radius: 4px; }
+  #cards code { font-size: 18px; white-space: pre; }
+  #cards code i { display: inline-block; width: 2px; height: 1.1em; margin: 0 1px; vertical-align: -.2em; background: currentColor; }
+</style>
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>VS Code</span></header>
+<main>
+  <h1>他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか</h1>
+  <p class="lead">エディタで <code>a</code>、<code>(</code>、<code>b</code> と打つと、いつもは拡張が閉じ括弧を足して <code>a(b)</code> になります。<strong>次に起こることを選んで、打った文字が出ない順番か、いつもと違う文字になる順番を見つけてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#never-wait">VS Code の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。失敗に数えたのは、打った文字が出ないこと、消えること、同じキーなのに違う文字になることの 3 つです。拡張が入れる空白は、見やすくするだけなので、あってもなくても数えていません。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に、2026 年 12 月 23 日まで書いてあった手順です。</strong>打つ間は何も待たないことも、古い答えを捨てることも、括弧の決まりを表で持つことも、決めてありました。見落としていたのは、その表をいつ読むかです。1 つの文書は、拡張を動かす時に表を読むとし、別の文書は、拡張を動かすのは最初の文字を描いた後だとしていました。1 つずつ読めば、どちらも正しく見えます。合わせると、開いてすぐに打った「(」だけが閉じません。</p>
+      <p>文書は 12 月 24 日に、工夫 4 へ直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0003-keystroke-path-and-latency-budget.md">キーから画面までの決定</a>の R3）。同じ日に、ほかの穴も直しました。たとえば、保存している間も打ち続けると、「保存した」と出た時に、まだファイルに書いていない分の控えまで消す手順でした。そこでアプリが落ちると、その分は、ファイルにも控えにも残りません。今は、画面の中身が、保存した中身のままの時にだけ、控えを消します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>エディタに限りません。人を待たせたくない画面で、ほかの人が作った部品やサービスの答えを使う所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>「少しだけ待つ」を、どこかに入れていないか。</strong>待つ時間を短くしても、間に合うかどうかは相手の忙しさで決まり、同じ操作の結果が時々変わります。その場で要る決まりは、前もって手元に置いておきます。</li>
+      <li><strong>遅れて届いた答えは、どの時点のものか。</strong>頼んだ後で中身が変わっていれば、その答えをそのまま使うと、間の変更が消えます。何を見て出した答えなのかを、答えに付けておきます。</li>
+      <li><strong>準備が済む前の、最初の 1 回はどうなるか。</strong>起動した直後だけ、結果が違うことがあります。準備が済むまで受け付けないか、済む前でも同じ結果になるようにします。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>本当に、間に合う速さか。</strong>このプログラムには、時計がありません。分かるのは、最後の設計に、待つ所がないことだけです。文書の目標は、キーを受けてから画面に渡すまでの処理を、100 回のうち 95 回は 8 ミリ秒以内に終えることです。また、表を先に読む分だけ、エディタを開いてから打てるようになるまでが延びます。どちらも、本物の機械では、まだ測っていません。</li>
+      <li><strong>遅いだけの拡張と、欲張りな拡張。</strong>工夫なしでは、拡張が遅い分だけ、文字も遅れます。ここでは、いつか出れば、失敗に数えていません。また、拡張が機械の計算する力を使い切ると、待つ所がなくても、文字は遅れます。文書では、使いすぎた拡張を後回しにし、固まった拡張を止めますが、それで足りるかは、まだ測っていません。</li>
+      <li><strong>拡張が何十個もある時。</strong>ここには、1 つしかありません。待つ作りなら、1 つずつ聞けば待ちが足し算になり、同時に聞いても、いちばん遅い 1 つを待ちます。最後の設計は、拡張を 2 つにした別の小さなモデルでも、壊れる順番がありませんでした。同じ括弧に違う決まりを書いた拡張が 2 つあれば、文書では、決まった順で 1 つだけを選びます。</li>
+      <li><strong>表が間違っている時と、替わる時。</strong>表が間違っていれば、いつも同じように間違えます。拡張が新しくなって、表も変わることがあります。文書では、エディタを開き直すか、「今すぐ替える」を押すまで、前の表を使います。その後は、同じキーでも、前と違う文字になることがあります。</li>
+      <li><strong>ここに書いていない動き。</strong>候補の一覧から選ぶこと、2 つのキーを続けて押す操作、保存と復元、AI の編集、拡張を消すことは、入れていません。どれも、別の小さなモデルで順番を試しました。見つけた穴は、本物の機械での試しを待つ 1 つを除いて、文書で直しました。日本語の変換の途中で届く答えは、どのモデルにも入れていません。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../linear/lab/index.html">応答を待たずに描いても、なぜ全員の画面がそろうのか</a>（Linear）。こちらも、答えを待たずに描き、後から届いたものをどう合わせるかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../google-calendar/lab/index.html">国が夏時間をやめても、なぜ会議は 9 時のままなのか</a>（Google カレンダー）</li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">VS Code の設計の資料</a>（約 25 分）。1 回のキーが画面に出るまで、拡張に許す力、書きかけを失わない仕組み、AI の編集の戻し方、壊れた更新からの戻り方まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0003-keystroke-path-and-latency-budget.md">キーから画面まで、何も待たないという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0009-lsp-versioned-requests-and-stale-results.md">遅れて届いた答えを、使うか捨てるかの決定</a>。文書では、キーを打つことを打鍵、拡張を動かし始めることを有効化、中身が変わるたびに増える番号を <code>version</code> と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、VS Code の開発元とは関係がなく、実際の VS Code の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

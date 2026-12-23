@@ -4,8 +4,8 @@
 // and the line is put in order, so that "a(" becomes "a (". There is no clock and no network here, only what can happen next.
 // Taken from docs/decisions/0003 (nothing waits between the key and the screen; R3: what a key does comes from tables, not from code;
 // R5: everything else is a later change of its own), docs/architecture/language-features.md DT-LSP-001 row 7 (an answer for an older
-// text is not used, and is asked for once more) and docs/architecture/extension-host-and-api.md 4.3 (no extension starts before
-// the first letter is on the screen).
+// text is not used, and is asked for once more; here only another key can make the second one old, too) and
+// docs/architecture/extension-host-and-api.md 4.3 (no extension starts before the first letter is on the screen).
 // Left out: more than one extension (the slowest one decides, so one is enough), an extension that is stopped and started again,
 // and a new version of an extension that brings another table (it counts from the next window on, 4.9).
 
@@ -28,49 +28,52 @@ export const designs = [
 export const deeper = { keys: 'a(b(cd' };
 
 export function model(design, { keys = 'a(b' } = {}) {
-  // pressed, drawn: how many keys. left, right: the line before and behind the cursor. version: how often the line has changed.
-  // closes: the editor itself knows that "(" closes. job: the line that the extension is working on, and its version.
-  const start = { pressed: 0, drawn: 0, left: '', right: '', version: 0, extension: design.table ? 'asleep' : 'awake', closes: design.table === 'before the first key', job: null, tries: 0 };
+  // typed: the keys so far. drawn: how many of them are in the line. left, right: the line before and behind the cursor.
+  // version: how often the line has changed. closes: the editor itself knows that "(" closes.
+  // job: the line that the extension is working on, and its version.
+  const start = { typed: '', drawn: 0, left: '', right: '', version: 0, extension: design.table ? 'asleep' : 'awake', closes: design.table === 'before the first key', job: null };
 
   const type = (s, key) => ({ left: s.left + key, right: (key === '(' && s.closes ? ')' : '') + s.right });
   // What the extension makes of a line. Without a table it has to close the bracket itself.
   const answer = ({ left, right, key }) => ({ left: left.replace(/([^ ])\(/g, '$1 ('), right: (key === '(' && !design.table ? ')' : '') + right });
+  const draw = (s, line) => ({ ...s, ...line, drawn: s.drawn + 1, version: s.version + 1 });
 
   // Ask the extension, if it has started and has nothing else to do.
   function ask(s) {
     if (s.job || s.extension === 'asleep') return s;
-    if (!design.waits) return { ...s, job: { left: s.left, right: s.right, key: keys[s.drawn - 1], version: s.version } };
-    return s.drawn < s.pressed ? { ...s, job: { ...type(s, keys[s.drawn]), key: keys[s.drawn], version: s.version } } : s;
+    if (!design.waits) return { ...s, job: { left: s.left, right: s.right, key: s.typed.at(-1), version: s.version } };
+    const key = s.typed[s.drawn];
+    return key ? { ...s, job: { ...type(s, key), key, version: s.version } } : s;
   }
 
   function moves(s) {
     const list = [];
     const can = (name, next, kind) => list.push({ name, next, ...kind });
-    const draw = (line) => ({ ...s, ...line, version: s.version + 1, drawn: s.drawn + 1, job: null });
 
-    if (s.pressed < keys.length) {
-      const key = keys[s.pressed];
-      can(`press ${key}`, ask({ ...(design.waits ? s : { ...draw(type(s, key)), job: s.job }), pressed: s.pressed + 1, tries: 0 }), { outside: true });
+    const key = keys[s.typed.length];
+    if (key) {
+      const more = { ...s, typed: s.typed + key };
+      can(`press ${key}`, ask(design.waits ? more : draw(more, type(s, key))), { outside: true });
     }
     if (s.extension === 'asleep' && s.drawn > 0) can('the extension starts', ask({ ...s, extension: 'awake', closes: true }));
     if (!s.job) return list;
 
+    const done = { ...s, job: null };
     if (s.extension === 'awake') {
-      const old = design.checks && s.job.version !== s.version;
-      if (old) can('the answer is too old', s.tries < 1 ? ask({ ...s, job: null, tries: s.tries + 1 }) : { ...s, job: null });
-      else if (design.waits) can('the extension answers', ask(draw(answer(s.job))));
-      else can('the extension answers', { ...s, ...answer(s.job), version: s.version + 1, job: null });
+      if (design.checks && s.job.version !== s.version) can('the answer is too old', ask(done));
+      else if (design.waits) can('the extension answers', ask(draw(done, answer(s.job))));
+      else can('the extension answers', { ...done, ...answer(s.job), version: s.version + 1 });
       can('the extension hangs', { ...s, extension: 'hangs' }, { failure: true });
     }
     // Draw what the key gives without the extension. Its answer comes too late and is thrown away.
-    if (design.limit) can('the wait is over', ask(draw({ left: s.job.left, right: s.job.right })));
+    if (design.limit) can('the wait is over', ask(draw(done, { left: s.job.left, right: s.job.right })));
     return list;
   }
 
-  function wrong(s) {
-    if (s.drawn < s.pressed) return 'a letter is not on the screen';
-    const typed = keys.slice(0, s.pressed);
-    const line = (s.left + s.right).replaceAll(' ', '');
+  function wrong({ typed, drawn, left, right }) {
+    if (drawn < typed.length) return 'a letter is not on the screen';
+    // The space only makes the line easier to read. It may come later, or not at all.
+    const line = (left + right).replaceAll(' ', '');
     if (line.replaceAll(')', '') !== typed) return 'a typed letter is gone';
     return line === typed + ')'.repeat(typed.split('(').length - 1) ? null : 'the same keys, another text';
   }
