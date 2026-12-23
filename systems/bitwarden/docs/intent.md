@@ -124,13 +124,12 @@ K5 は、端末の匿名の集計と、サーバーから見える数だけで�
 | --- | --- | --- | --- |
 | P1 | 組織の回復で、個人の保管庫を対象から外すか（本家は利用者の鍵を戻せる） | 外す。仕事用のコレクションを分ける。抜けた人の仕事用は、2 人の承認と本人への知らせで、名指しの 1 人に渡せるようにする。渡すまで、期限で勝手に消さない | [ADR-0006](decisions/0006-recovery-without-operator-access.md)、[recovery.md](architecture/recovery.md) の 4.6 節 |
 | P10 | 監査の保持の期間 | 既定 1 年、最長 7 年。量の見込みは 90 日で約 41 GB、1 年で約 164 GB（1 人 1 日 30 件の仮定）。90 日より古いものは S3 に置く | [ADR-0012](decisions/0012-organization-admin-and-audit.md)、[capacity.md](architecture/capacity.md) の 7.1 節 |
-| P11 | プランと価格、無料の範囲 | 個人の無料は端末の数を絞らない。共有と監査を有料に。個人・家族の有料のプランは S1 で売らない。守りと組織の回復は分けて売らない（有料のプランに含める） | [billing-and-plans.md](architecture/billing-and-plans.md) の 4.1 節 |
 | P12 | サイトの TOTP の種を、パスワードと同じ保管庫に入れてよいか | 許す。2 つの要素が 1 か所になることを説明する | [web-client-and-extension.md](architecture/web-client-and-extension.md) |
 | P16 | クライアントのソースを公開するか | 公開を推す。再現できるビルドを外から確かめるのに要る。公開しないと、公開の記録に書いたコミットも外から確かめられない | [ADR-0009](decisions/0009-client-integrity-and-distribution.md) |
 | P19 | 作り直しの後に、前の保管庫を封じて 90 日残すことを、規約と画面に書くか | 書く。早く消せることも書く | [recovery.md](architecture/recovery.md) の 10 節 |
 | P22 | 平文の書き出しを S1 で出すか | 警告つきで出す。出さないと、ほかの製品へ移れない | [import-export-and-health.md](architecture/import-export-and-health.md) の 10 節 |
 | P25 | 払わない組織の共有の項目を、いつ消すか | 180 日と 3 回の知らせの後 | [ADR-0069](decisions/0069-behaviour-after-payment-stops.md) |
-| P26 | 運用に最低 7 人を置けるか | 置く。足りなければ公開を遅らせる。兼ねると、1 人の乗っ取りで DB と種の両方が漏れる | [ADR-0075](decisions/0075-operator-access-and-split-of-secrets.md) |
+| P27 | 有料のプランの価格の額（P11 は売る範囲だけを決めた） | 推奨なし。費用の見込みと試しの組織の声を見て、売り始める前に決める | [billing-and-plans.md](architecture/billing-and-plans.md) |
 
 ### PM の確認済みの決定
 
@@ -146,6 +145,7 @@ K5 は、端末の匿名の集計と、サーバーから見える数だけで�
 | P7 | 自動の施錠の既定と上限 | 拡張 15 分・上限 4 時間、スマートフォン 1 分・上限 15 分 | [ADR-0010](decisions/0010-unlocked-state-and-lock.md) |
 | P8 | マスターパスワードの最小の長さ | 15 文字。組み合わせの規則なし | [ADR-0003](decisions/0003-login-with-opaque-and-kdf.md) |
 | P9 | 漏えいの照合を既定で入れるか | 切り。初めて使う時に説明して選ぶ | [ADR-0011](decisions/0011-breached-password-check.md) |
+| P11 | プランと価格、無料の範囲 | 個人の無料は端末の数を絞らない。共有と監査を有料に。個人・家族の有料のプランは S1 で売らない。守りと組織の回復は分けて売らない（有料のプランに含める）。価格の額は P27 | [billing-and-plans.md](architecture/billing-and-plans.md) の 4.1 節 |
 | P13 | ファイルの添付を S1 に入れるか | 入れない。1 項目 64 KiB まで | [ADR-0004](decisions/0004-ciphertext-format-and-crypto-agility.md) |
 | P14 | マスターパスワードに加える第 2 の秘密を持たせるか | S1 は持たせず、強さの条件とパスキーで補う。S2 で選べる形を検討 | [ADR-0002](decisions/0002-key-hierarchy-and-server-knowledge.md) |
 | P15 | 対応する OS とブラウザの下限 | iOS 17、Android 14（自動入力だけなら下げる余地あり）、主なブラウザの直近 2 つ | [ADR-0008](decisions/0008-autofill-and-passkey-origin.md) |
@@ -155,6 +155,7 @@ K5 は、端末の匿名の集計と、サーバーから見える数だけで�
 | P21 | 監査を外のシステム（SIEM）が取りに来る API を S1 に入れるか | 入れない。ファイルの書き出しで始める | [admin-and-audit.md](architecture/admin-and-audit.md) の 10 節 |
 | P23 | PC で、預かったパスキーを使うたびに本人の確かめを求め続けるか | S1 は求め続け、使うのをやめた割合を見る。確かめたと偽る案は採らない | [passkeys.md](architecture/passkeys.md) の 10 節 |
 | P24 | iOS のキーボードの上に、利用者名の候補を出すか | S1 では出さない。サイトと利用者名の一覧が、保管庫の外に残る | [mobile-clients.md](architecture/mobile-clients.md) の 10 節 |
+| P26 | 運用に最低 7 人を置けるか | 置く。足りなければ公開を遅らせる。兼ねると、1 人の乗っ取りで DB と種の両方が漏れる | [ADR-0075](decisions/0075-operator-access-and-split-of-secrets.md) |
 
 ### 選定・計測で決めるもの（法務以外）
 

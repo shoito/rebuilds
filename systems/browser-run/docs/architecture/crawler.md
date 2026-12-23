@@ -449,7 +449,7 @@ sequenceDiagram
 
 ### 未決の問い（intent の L1）
 
-新しい PM の問いはない。既にある P7・P8・P9 と、法務の L1・L3・L4 を待つ。L1 に、次の材料を足した：使い道の申告（特に `ai_train`）を受けるか、`Content-Signal` と `Content-Usage` の断りをどう扱うか、何も書かれていない場合の意味。
+新しい PM の問いはない。既にある P7 と、法務の L1・L3・L4 を待つ（P8・P9 は 2026-12-23 に決まった）。L1 に、次の材料を足した：使い道の申告（特に `ai_train`）を受けるか、`Content-Signal` と `Content-Usage` の断りをどう扱うか、何も書かれていない場合の意味。
 
 ## 15. quality.md・runbooks・data-model への項目
 

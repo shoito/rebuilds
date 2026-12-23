@@ -30,7 +30,7 @@ date: 2026-12-23
 - `host-agent` が、ホストの単調時計で測り、10 秒ごとの心拍と終わりを出す。1 件ごとに `(session_id, seq)` を付ける。受ける側は、この組で重複を捨てる。
 - 終わりが来ないときは、**最後の心拍まで**で締める。足りない側に倒す。
 - 端数は、日ごとに秒で合計する。`usage_records` は追記だけで、直すときは打ち消しの行を足す。
-- 請求の計算には、締めた合計を請求の行として渡す。[Stripe の題材](../../../stripe/docs/intent.md)は、継続の課金（Billing）を MVP の外に置いている。請求書と入金の手段は PM の P22 を待つ。数え方の一般の設計（1 回だけの集計、締めと訂正）は [Datadog の ADR-0055](../../../datadog/docs/decisions/0055-exactly-once-usage-aggregation-and-overage.md)、二重の計上を防ぐ台帳は [Stripe の ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md) にある。
+- 請求の計算には、締めた合計を請求の行として渡す。[Stripe の題材](../../../stripe/docs/intent.md)は、継続の課金（Billing）を MVP の外に置いている。請求書と入金には、外の請求の製品を使う（P22。2026-12-23 に PM が決定）。数え方の一般の設計（1 回だけの集計、締めと訂正）は [Datadog の ADR-0055](../../../datadog/docs/decisions/0055-exactly-once-usage-aggregation-and-overage.md)、二重の計上を防ぐ台帳は [Stripe の ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md) にある。
 
 | 終わりの理由 | 課金 |
 | --- | --- |

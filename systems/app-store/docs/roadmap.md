@@ -100,7 +100,7 @@ Epic をまたぐ前後のうち、見落としやすいもの：
 - `billing-holds-and-extension` は、E9 の A5・A6 を有料のアプリに使う前に要る。
 - `guardian-gate`（E14）は、E17 の `payment-routes` より前に要る。
 - `usage-ticket` は L9、`tax-documents` は L5、`withholding` は L13、`similar-app-detection` は L15 の結論の後に開く。
-- `auto-approval-shadow` は、影の評価の 3 か月を含む。P2 が決まるまで、結果は記録だけにする。
+- `auto-approval-shadow` は、影の評価の 3 か月を含む。評価が通るまで、結果は記録だけにする（P2）。
 - L3・L13 の結論が遅れたときに、国内の開発者だけの有料の販売と、国外の開発者の無料のアプリで先に公開するかは、P13 で決める。
 
 ## エージェントに任せないこと

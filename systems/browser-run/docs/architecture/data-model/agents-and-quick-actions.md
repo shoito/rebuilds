@@ -138,4 +138,4 @@ erDiagram
 | `unsupported_count` | `integer` | NOT NULL | 根拠の見つからない項目の数 |
 
 - 指示、JSON Schema、ページの文字、答えは持たない。
-- 使った量で請求する（P23）と決まったら、請求の元になる行は保持を `usage_records` に合わせて別に作る。
+- 使った量で請求する（P23。2026-12-23 に PM が決定）ので、請求の元になる行は保持を `usage_records` に合わせて別に作る。

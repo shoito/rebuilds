@@ -203,7 +203,7 @@ erDiagram
 | `item` | `text` | NOT NULL | 主キー |
 | `effective_from` | `date` | NOT NULL | 主キー |
 | `unit_price` | `numeric(18,6)` | NOT NULL | |
-| `currency` | `text` | NOT NULL | 通貨は P1 と一緒に決める |
+| `currency` | `text` | NOT NULL | 通貨は P24 で決める |
 | `approved_by` | `text[]` | NOT NULL | `CHECK (cardinality(approved_by) >= 2)` |
 
 ### 2.7 `tenant_contracts`
