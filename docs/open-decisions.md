@@ -119,6 +119,68 @@
 | browser-run | [ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) | クローラーは署名で名乗り、全テナントの合計でオリジンごとに速さを守る | 2026-12-23 |
 | browser-run | [ADR-0012](../systems/browser-run/docs/decisions/0012-metering-quotas-and-fairness.md) | 使用量はホストの単調時計で測り、同時の数は台帳のトランザクションで数える | 2026-12-23 |
 | browser-run | [ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md) | 作り手のエージェントを、本番の VM・秘密・記録・関門の値から外す | 2026-12-23 |
+| browser-run | [ADR-0014](../systems/browser-run/docs/decisions/0014-vm-devices-and-scratch-disk.md) | VM の装置を最小の形に固定し、書き込みの層は VM ごとの鍵で暗号化する | 2026-12-23 |
+| browser-run | [ADR-0015](../systems/browser-run/docs/decisions/0015-vm-network-without-routing.md) | VM の網には経路を作らず、ホストの中継の口 1 つだけを見せる | 2026-12-23 |
+| browser-run | [ADR-0016](../systems/browser-run/docs/decisions/0016-vsock-host-initiated-only.md) | vsock はホストの側からだけつなぎ、host-agent は CDP の中身を読まない | 2026-12-23 |
+| browser-run | [ADR-0017](../systems/browser-run/docs/decisions/0017-host-identity-and-quarantine.md) | ホストには短い証明書だけを渡し、外すときは 3 つの相手が拒む「隔離」にする | 2026-12-23 |
+| browser-run | [ADR-0020](../systems/browser-run/docs/decisions/0020-pool-target-and-waiting.md) | 温める数は「使える分と起動中の分の合計」で保ち、待ちは台帳の予約の順にする | 2026-12-23 |
+| browser-run | [ADR-0021](../systems/browser-run/docs/decisions/0021-host-selection-and-az-balance.md) | ホストは、条件で絞ってから、AZ の偏りと空きで選ぶ | 2026-12-23 |
+| browser-run | [ADR-0022](../systems/browser-run/docs/decisions/0022-count-destroying-vms-in-capacity.md) | 容量には壊している途中の VM も数え、AZ を失ったらクロールの分で受ける | 2026-12-23 |
+| browser-run | [ADR-0025](../systems/browser-run/docs/decisions/0025-one-session-ledger-for-all-kinds.md) | 3 種類の貸し出しを 1 つの台帳で扱い、遷移を 1 つの関数に閉じる | 2026-12-23 |
+| browser-run | [ADR-0026](../systems/browser-run/docs/decisions/0026-timers-run-on-host.md) | 待つ時間と寿命はホストの単調時計で数え、制御の面が止まっても閉じる | 2026-12-23 |
+| browser-run | [ADR-0027](../systems/browser-run/docs/decisions/0027-fleet-api-direction-and-host-loss.md) | 割り当ては制御の面からホストへ直接に頼み、失われた判断は 3 つの証拠でする | 2026-12-23 |
+| browser-run | [ADR-0030](../systems/browser-run/docs/decisions/0030-guest-image-as-separate-artifact.md) | ゲストのイメージを独立の成果物として作り、1 台のホストには 1 世代だけを載せる | 2026-12-23 |
+| browser-run | [ADR-0032](../systems/browser-run/docs/decisions/0032-browser-launch-configuration.md) | ブラウザの起動の設定を 1 つに固定し、守りを外す設定を CI で禁じる | 2026-12-23 |
+| browser-run | [ADR-0033](../systems/browser-run/docs/decisions/0033-patch-clock-and-rollback-rules.md) | 直しの時計は公開の時刻から始め、欠陥のある世代へは戻さない | 2026-12-23 |
+| browser-run | [ADR-0035](../systems/browser-run/docs/decisions/0035-cdp-command-table-and-effects.md) | CDP の命令を 4 つの分類と 4 つの効果で表に書く | 2026-12-23 |
+| browser-run | [ADR-0036](../systems/browser-run/docs/decisions/0036-single-owner-gateway-and-virtual-cdp-sessions.md) | 1 つのセッションを 1 つの中継が持ち、CDP のセッションの番号を仮のものにする | 2026-12-23 |
+| browser-run | [ADR-0037](../systems/browser-run/docs/decisions/0037-read-connections-and-commands-during-handoff.md) | 見るだけの接続と引き渡しの間の命令を、効果で絞る | 2026-12-23 |
+| browser-run | [ADR-0038](../systems/browser-run/docs/decisions/0038-commands-that-clients-always-send.md) | クライアントが必ず送る命令は、直して受け、効かないことを知らせる | 2026-12-23 |
+| browser-run | [ADR-0041](../systems/browser-run/docs/decisions/0041-mcp-tools-and-access-profiles.md) | MCP の道具は少ない操作だけにし、許可の範囲は人が登録した設定から選ばせる | 2026-12-23 |
+| browser-run | [ADR-0042](../systems/browser-run/docs/decisions/0042-snapshot-form-and-stable-refs.md) | snapshot は見える要素だけの木にし、参照を使う前に確かめ直す | 2026-12-23 |
+| browser-run | [ADR-0043](../systems/browser-run/docs/decisions/0043-forced-approval-flow-and-grants.md) | 強制の承認は、すぐ断って待たせず、1 つの対象だけの許しを出す | 2026-12-23 |
+| browser-run | [ADR-0046](../systems/browser-run/docs/decisions/0046-synchronous-quick-actions-and-one-retry.md) | 1 回だけの操作は同期で返し、ページを開く前の失敗だけやり直す | 2026-12-23 |
+| browser-run | [ADR-0047](../systems/browser-run/docs/decisions/0047-extraction-without-tools-and-with-evidence.md) | 構造化の抽出は、道具を持たないモデルに文字だけを渡し、根拠を確かめる | 2026-12-23 |
+| browser-run | [ADR-0048](../systems/browser-run/docs/decisions/0048-result-cache-off-by-default.md) | 1 回だけの操作の結果は既定で写さず、写すときもテナントと資格で分ける | 2026-12-23 |
+| browser-run | [ADR-0050](../systems/browser-run/docs/decisions/0050-egress-channel-and-signed-session-policy.md) | VM の通信は host-agent が包み、署名した方針を添えて送る | 2026-12-23 |
+| browser-run | [ADR-0051](../systems/browser-run/docs/decisions/0051-egress-proxy-process-split-and-resolver.md) | egress-proxy をつなぐ部分と管理の部分に分け、名前は自前で引く | 2026-12-23 |
+| browser-run | [ADR-0052](../systems/browser-run/docs/decisions/0052-allowlist-patterns-and-exceptions.md) | 許可の一覧は名前と下位の 2 つの形だけで書き、例外は承認で足す | 2026-12-23 |
+| browser-run | [ADR-0053](../systems/browser-run/docs/decisions/0053-egress-ip-pools-and-affinity.md) | 送り出しの IP を用途で分け、セッションの間は替えない | 2026-12-23 |
+| browser-run | [ADR-0056](../systems/browser-run/docs/decisions/0056-file-service-and-quarantine-before-delivery.md) | ファイルは VM の外の file-service が取りに行き、検査が済むまで渡さない | 2026-12-23 |
+| browser-run | [ADR-0057](../systems/browser-run/docs/decisions/0057-file-ids-retention-and-delivery-domain.md) | ファイルは番号で扱い、24 時間で消し、別のドメインから渡す | 2026-12-23 |
+| browser-run | [ADR-0059](../systems/browser-run/docs/decisions/0059-node-bound-secret-injection.md) | 秘密は入力欄に結んで差し込み、欄の種類も確かめる | 2026-12-23 |
+| browser-run | [ADR-0060](../systems/browser-run/docs/decisions/0060-secret-vault-double-check-and-value-path.md) | secret-vault も条件を確かめ、値は使う時にだけ出す | 2026-12-23 |
+| browser-run | [ADR-0061](../systems/browser-run/docs/decisions/0061-totp-in-vault-and-human-only-factors.md) | 時刻のワンタイムコードは保管庫で作り、ほかの本人確認は人に渡す | 2026-12-23 |
+| browser-run | [ADR-0062](../systems/browser-run/docs/decisions/0062-secret-fingerprints-for-scrubbing.md) | 伏せる側には値でなく、セッションごとの指紋を渡す | 2026-12-23 |
+| browser-run | [ADR-0064](../systems/browser-run/docs/decisions/0064-live-view-ticket-redemption.md) | ライブビューのリンクは、人が押した時に 1 回だけ引き換える | 2026-12-23 |
+| browser-run | [ADR-0065](../systems/browser-run/docs/decisions/0065-control-transfer-barrier.md) | 操作権は 1 つの処理で移し、途中の命令を片付けてから人に渡す | 2026-12-23 |
+| browser-run | [ADR-0066](../systems/browser-run/docs/decisions/0066-invisible-handoff-cleaning-and-return.md) | 見えない引き渡しは、借り手の接続を外して掃除し、返す前に欄を消す | 2026-12-23 |
+| browser-run | [ADR-0067](../systems/browser-run/docs/decisions/0067-live-view-stream-and-text-input.md) | 画面は最新の 1 枚だけを送り、文字は人の側で変換して確定した分を送る | 2026-12-23 |
+| browser-run | [ADR-0069](../systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md) | 操作の記録は番号を付けて束で書き、欠けは欠けとして見せる | 2026-12-23 |
+| browser-run | [ADR-0070](../systems/browser-run/docs/decisions/0070-screen-recording-capture-and-masking.md) | 画面の記録は隔離した世界で採り、入力の値を長さごと伏せる | 2026-12-23 |
+| browser-run | [ADR-0071](../systems/browser-run/docs/decisions/0071-recording-keys-erasure-and-hold.md) | 記録は 1 つずつの鍵で暗号化し、保全を確かめる仕事だけが消す | 2026-12-23 |
+| browser-run | [ADR-0072](../systems/browser-run/docs/decisions/0072-replay-isolation-and-labels.md) | 再生は別のドメインで動かし、画面の記録には信頼できない印を付ける | 2026-12-23 |
+| browser-run | [ADR-0074](../systems/browser-run/docs/decisions/0074-crawl-host-lane-and-fair-turns.md) | クロールの順番をホストごとの台帳で数え、テナントの間で交代に回す | 2026-12-23 |
+| browser-run | [ADR-0075](../systems/browser-run/docs/decisions/0075-robots-interpretation-and-usage-preferences.md) | robots.txt は RFC 9309 より厳しい側で読み、使い道の申告を必須にする | 2026-12-23 |
+| browser-run | [ADR-0076](../systems/browser-run/docs/decisions/0076-bot-signature-scope-and-key-directories.md) | 署名は要求ごとに作って道まで覆い、クロールとほかで鍵を分ける | 2026-12-23 |
+| browser-run | [ADR-0077](../systems/browser-run/docs/decisions/0077-site-ownership-and-owner-lane.md) | 所有を確かめたホストには別の列を用意し、普通の列の規則を変えない | 2026-12-23 |
+| browser-run | [ADR-0080](../systems/browser-run/docs/decisions/0080-restricted-keys-with-ceilings.md) | API キーは範囲と上限つきの 1 種類にし、キーの上限を超える貸し出しをさせない | 2026-12-23 |
+| browser-run | [ADR-0081](../systems/browser-run/docs/decisions/0081-session-connect-token.md) | つなぐ資格は 1 つのセッションだけの署名つきの札にし、DB なしで確かめる | 2026-12-23 |
+| browser-run | [ADR-0082](../systems/browser-run/docs/decisions/0082-audit-before-granting.md) | 監査は許す部品が許す前に書き、止める操作では後から書く | 2026-12-23 |
+| browser-run | [ADR-0084](../systems/browser-run/docs/decisions/0084-usage-records-from-cumulative-heartbeats.md) | 使用量の行を累計の心拍から組み立て、終わった日に入れる | 2026-12-23 |
+| browser-run | [ADR-0085](../systems/browser-run/docs/decisions/0085-usage-close-reconciliation-and-corrections.md) | 使用量は 2 つの物差しで照らしてから締め、後の訂正は減らす向きだけにする | 2026-12-23 |
+| browser-run | [ADR-0086](../systems/browser-run/docs/decisions/0086-price-structure-hours-and-contracted-concurrency.md) | 価格の形は、ブラウザ時間の従量と、契約した同時の数にする | 2026-12-23 |
+| browser-run | [ADR-0087](../systems/browser-run/docs/decisions/0087-admission-order-kind-slots-and-shortage-tiers.md) | 種類ごとに同時の数を持ち、不足のときは 3 段で保証の分を守る | 2026-12-23 |
+| browser-run | [ADR-0089](../systems/browser-run/docs/decisions/0089-metadata-signals-and-human-stop.md) | 悪用は外から見える数だけで見つけ、自動は遅らせるまで、止めるのは人にする | 2026-12-23 |
+| browser-run | [ADR-0090](../systems/browser-run/docs/decisions/0090-site-desk-and-global-denylist.md) | サイトの窓口は確かめる前に短く止め、確かめた後に長く止める | 2026-12-23 |
+| browser-run | [ADR-0091](../systems/browser-run/docs/decisions/0091-legal-value-catalog-and-unset-side.md) | legal.* の値は一覧で持ち、未設定なら機能を開けない側に倒す | 2026-12-23 |
+| browser-run | [ADR-0093](../systems/browser-run/docs/decisions/0093-accounts-and-one-way-network.md) | ホストを別のアカウントに置き、信頼する側からだけつなぐ | 2026-12-23 |
+| browser-run | [ADR-0094](../systems/browser-run/docs/decisions/0094-host-replacement-with-surge-and-join-checks.md) | ホストは先に足してから空け、参加の検査に通ったものだけに貸す | 2026-12-23 |
+| browser-run | [ADR-0095](../systems/browser-run/docs/decisions/0095-osaka-standby-without-browser-hosts.md) | 大阪には台帳と鍵とイメージを写し、東京が戻っても勝手に戻さない | 2026-12-23 |
+| browser-run | [ADR-0099](../systems/browser-run/docs/decisions/0099-telemetry-allowlist-and-pull-from-hosts.md) | 計測に出す項目を許可の一覧で縛り、ホストの計測は取りに行く | 2026-12-23 |
+| browser-run | [ADR-0100](../systems/browser-run/docs/decisions/0100-independent-watch-and-session-canaries.md) | 見張りを別のアカウントに置き、普通の借り手と同じ道で攻める | 2026-12-23 |
+| browser-run | [ADR-0101](../systems/browser-run/docs/decisions/0101-staged-rollout-with-automatic-rollback.md) | 段ごとに今のバージョンと並べて比べ、外れたら自動で戻す | 2026-12-23 |
+| browser-run | [ADR-0102](../systems/browser-run/docs/decisions/0102-semantic-diff-for-loosening-changes.md) | 守りを緩める差分は、規則の意味を計算して見つける | 2026-12-23 |
 | coinbase | [ADR-0001](../systems/coinbase/docs/decisions/0001-platform-and-stack.md) | 共通の基盤を引き継ぎ、マッチングだけを Rust で EC2 に置く | 2026-11-15 |
 | coinbase | [ADR-0002](../systems/coinbase/docs/decisions/0002-sequencer-and-event-journal.md) | 板ごとの sequencer が順序を決め、MSK の記録を板の正本にする | 2026-11-15 |
 | coinbase | [ADR-0003](../systems/coinbase/docs/decisions/0003-matching-rules-and-self-trade-prevention.md) | 価格・時間の優先と自己約定の防止を engine-core にだけ書く | 2026-11-15 |
@@ -433,6 +495,8 @@
 
 | 題材 | ADR | 決定 | 判断する時点 |
 | --- | --- | --- | --- |
+| browser-run | [ADR-0023](../systems/browser-run/docs/decisions/0023-conditions-for-snapshot-start.md) | スナップショットからの起動は、5 つの条件を満たすまで使わない | snapshot-uniqueness-poc と warm-start-poc が終わったとき |
+| browser-run | [ADR-0031](../systems/browser-run/docs/decisions/0031-chromium-source-build.md) | Chromium は公開の stable のタグから、改造せずに自分でビルドする | browser-supply-poc が終わり、法務の L10 の結論が出たとき |
 | coinbase | [ADR-0007](../systems/coinbase/docs/decisions/0007-signing-service-and-key-custody.md) | 署名の方針を自前で持ち、鍵を別のアカウントの署名の境界に閉じる | E6 の前の custody-signing-poc の結果が出たとき（鍵の保管の方式と提供者の選定） |
 | coinbase | [ADR-0041](../systems/coinbase/docs/decisions/0041-eth-deposit-detection-and-sweep.md) | ETH の入金を内部の送金まで見つけ、条件で集め直す | eth-deposit-sweep-poc の結果（E5 の前） |
 | coinbase | [ADR-0048](../systems/coinbase/docs/decisions/0048-node-client-diversity-and-upgrades.md) | ETH の 2 組は違う種類のクライアントにし、1 台ずつ更新する | node-ops-poc の結果（E5 の前） |
