@@ -42,7 +42,7 @@ RPO 1 分以内・RTO 1 時間以内（NFR-007）。切り替えると、全ク�
 | 外部へのメール | 切り替えの前に `ops.mail_waits_for_osaka` を false にしていなければ、失った変更は外へ出ていない。false にしていたら、その時刻から後に送った iMIP（`imip_outbound_log` の写しと SES の事象）を、IC に伝える |
 | 外部への iMIP の `SEQUENCE` | `dr_epoch_started_at` の後、外部の参加者のいる予定の最初の送信で、`SEQUENCE` が 1 つ余分に上がっている（`seq_margin_epoch`）。2 回目は上がらない |
 | リマインダーの重複 | 大阪の `reminder-scheduler` が `dr_epoch_started_at − 2 分` より前の項目を送らずに数えている。重複は `dr_window` の印で、NFR-003 の重複の率から分けて報告する |
-| Webhook・Web Push・メールの通知 | 取り消さない。全部の Webhook の経路へ `exists` を 1 回送り、受け手に差分の同期をさせる |
+| Webhook・Web Push・メールの通知 | 取り消さない。全部の Webhook の経路の `pending_seq` を 1 上げて `exists` を 1 回送り、受け手に差分の同期をさせる |
 | 外部からの iMIP の受信 | 障害の間は MX 20 の大阪が受ける。東京の回復の後、`imip-inbound` が東京の S3 の一覧から未処理のメールを拾い直す（同じ `Message-ID` は捨てる） |
 | 送信の上限の数（Valkey） | 大阪は空から数え直す。迷惑な送信の上限が一時的に緩むので、Complaint の率を見る |
 
