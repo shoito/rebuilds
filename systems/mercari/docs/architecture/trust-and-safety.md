@@ -295,7 +295,7 @@ age        = 1 + 待った時間（時間）/ 24
 | --- | --- | --- | --- |
 | `listing_hold` | 出品 | `under_review` | 規則・審査員 |
 | `listing_remove` | 出品 | `removed`、写真の配信の停止 | 審査員。規則は完全な一致の `block` だけ |
-| `listing_restore` | 出品 | `resume_to`・`paused` に戻す。取引があれば取引に合わせる（DT-LST-001 の行 17） | 審査員 |
+| `listing_restore` | 出品 | `resume_to`・`paused` に戻す。取引があれば取引に合わせる（DT-LST-001 の行 17）。ほかに生きている措置があれば戻さない（行 17a） | 審査員 |
 | `comment_remove`・`message_remove` | コメント・メッセージ | `removed`（本文を見せない） | 審査員 |
 | `rating_exclude` | 評価の一覧 | 集計と一覧から外す | 審査員 |
 | `account_listing_limit` | アカウント | 公開中の出品の上限（例 10） | 審査員 |
@@ -325,9 +325,13 @@ sequenceDiagram
 ```
 
 - 措置の記録は content、出品の状態は core にあり、別のクラスタなので 1 つのトランザクションにできない。ADR-0009 のとおり、措置の記録と outbox を 1 つのトランザクションで書き、その後に各サービスの適用の消費者が、自分のクラスタの 1 つのトランザクションで状態の変更・記録・outbox を書く。適用は `moderation_action_id` で冪等。
+- **措置は、対象ごとではなく、1 件ずつ別の行で持つ。** 適用の消費者は、core の `applied_measures` に措置ごとの行を持ち、最後に当てた `moderation_action_events.seq` を書く。それより新しい知らせだけを当てる。SQS は順番を守らないので、取り消しが措置より先に届くことがある。
+- 取り消しは、自分の行だけを終わらせる。出品とアカウントの状態は、残っている行から求める（出品は DT-LST-001、アカウントは [accounts-and-devices.md](accounts-and-devices.md) の 9.2 節）。
 - アカウントの措置（`account_suspend` とその解除）は `identity` が適用し、`accounts.status` と `status_version` を同じトランザクションで変えて `account.status_changed` を出す。売り手の出品は、この事象で検索から外れ、また戻る（[search-and-discovery.md](search-and-discovery.md) の 4.4 節）。
 - 状態の変更の行には必ず `moderation_action_id` があり、T&S の理由の状態の変更で行のないものは起きない（PROP-TS-001）。
-- 適用の消費者が 30 秒で適用しなければ警告し、照合（5 分ごと：効いているはずの措置と、出品・アカウントの状態の比べ）で直す。
+- 適用の消費者が 30 秒で適用しなければ警告し、照合（5 分ごと：効いているはずの措置と、`applied_measures` の行、出品・アカウントの状態の比べ）で直す。
+
+> 2026-12-24 の注記：前は、出品とアカウントの状態だけで措置を表していた。同じ出品に 2 つの措置が付くと、片方の異議が通った時に、もう片方が効いているのに販売中へ戻せた。もう一度当てようとしても、「その措置は当てた」として捨てられた（使い捨てのモデルで確かめた）。
 
 **反映の時間の予算（p99）**
 
@@ -450,6 +454,7 @@ sequenceDiagram
 | --- | --- | --- |
 | Aurora content `moderation_actions`（`action_id`（UUIDv7）、`target_kind`（`listing`・`comment`・`message`・`rating`・`account`・`photo_hash`）、`target_id`、`kind`、`params`（JSON）、`policy_code`、`basis_kind`（`rule`・`review`・`legal_case`・`appeal`）、`basis_ref`、`decided_by_kind`（`rule`・`human`）、`decided_by`、`approved_by`、`rules_version`、`evaluation_id`、`case_id`、`state`、`created_at`）。追記だけ | 措置の正本 | 9 |
 | Aurora content `moderation_action_events`（`action_id`、`seq`、`event`（`applied`・`approved`・`reversed`）、`actor`、`reason_code`、`created_at`） | 措置の状態 | 9、10 |
+| Aurora core `applied_measures`（`action_id`、`target_kind`、`target_id`、`kind`、`last_seq`、`active`、`applied_at`、`ended_at`） | core に届いた措置。1 件 1 行 | 9.2 |
 | Aurora content `rule_evaluations`（`evaluation_id`、`target_kind`、`target_id`、`applies_to`、`rules_version`、`matched`（JSON：規則の ID・バージョン・結果、影かどうか）、`facts`（JSON：ID・点・数）、`outcome`、`created_at`）。90 日 | 規則の評価 | 7.2 |
 | Aurora content `ts_signals`（`target_kind`、`target_id`、`signal`、`value`、`reason_codes`、`model_version`、`created_at`） | 信号 | 6 |
 | Aurora content `ts_rule_bundles`（`rules_version`、`git_sha`、`state`、`created_at`）、`ts_rule_approvals`（`rule_id`、`version`、`approved_by`、`shadow_from`、`shadow_to`、`sample_agreement`、`queue_delta`、`approved_at`） | 規則のバージョンと承認 | 7.4 |
@@ -474,7 +479,8 @@ sequenceDiagram
 | PROP-TS-005 | 措置の後、仮想の時計で 60 秒以内に、検索・おすすめ・通知の候補から消え、購入が拒まれる（NFR-016、[quality.md](../quality.md) の 2.2.1 節 E・G） |
 | PROP-TS-006 | 異議の担当は、元の判断者と同じでない。2 人の承認の措置は、承認者が判断者と別 |
 | PROP-TS-007 | 禁止のハッシュの一覧で、距離 6 以下の項目は帯の索引で必ず引ける（全件の比べとの一致） |
-| PROP-TS-008 | 措置の適用は冪等。同じ `moderation_action_id` の事象を何度受けても、出品の状態の変更は 1 回 |
+| PROP-TS-008 | 措置の適用は冪等。同じ `moderation_action_id` の事象を何度受けても、出品の状態の変更は 1 回。知らせの順番が入れ替わっても、最後の状態は同じ |
+| PROP-TS-009 | 任意の措置（同じ対象に 2 件まで）・取り消し・購入・取引の取り消し・再開の列で、生きている措置がある出品は `on_sale` にならず、1 件もない出品は `under_review`・`removed` のままにならない |
 | 評価の集まり | 12 節の門（NFR-009）。モデル・規則の変更の PR と週次 |
 | 表駆動 | 7.3 節の全規則の当たる例・当たらない例。8.2 節の優先度の例 |
 | 影の評価 | 7.4 節の手順の結合の試験（記録だけで措置が出ないこと） |

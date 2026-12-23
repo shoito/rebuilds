@@ -23,14 +23,14 @@
 | [data-model/payouts-and-points.md](data-model/payouts-and-points.md) | 振込先の口座、金融機関、営業日、振込、まとめ、振込の止め、ポイントのロット、キャンペーンと付与、残高の引き当て | 10 |
 | [data-model/shipping-and-address-vault.md](data-model/shipping-and-address-vault.md) | 送料の表、配送、受け付けの番号と QR、運送会社の事象と inbox、事故の請求、住所録、配送ごとの住所の写し | 9 |
 | [data-model/messaging-comments-and-ratings.md](data-model/messaging-comments-and-ratings.md) | 商品のコメント、取引のメッセージ、未読、保持の写し、絞り込みの記録と辞書、評価、評価の集計 | 8 |
-| [data-model/trust-and-safety.md](data-model/trust-and-safety.md) | 措置と事象、規則の評価、信号、規則のバンドルと承認、禁止の語・写真のハッシュ・品の種類、ブランドの危険の段、審査の案件、異議、通報と証拠、権利者、法令の案件 | 17 |
+| [data-model/trust-and-safety.md](data-model/trust-and-safety.md) | 措置と事象、規則の評価、信号、規則のバンドルと承認、禁止の語・写真のハッシュ・品の種類、ブランドの危険の段、審査の案件、異議、通報と証拠、権利者、法令の案件、core に届いた措置 | 18 |
 | [data-model/disputes-and-support.md](data-model/disputes-and-support.md) | 案件（紛争、問い合わせ、受取評価の後、法令の照会）、事象、添付、承認 | 4 |
 | [data-model/notifications.md](data-model/notifications.md) | お知らせの一覧、送信の記録、配信の設定、通知の設定、fan-out の仕事、止めたメールアドレス | 6 |
 | [data-model/security-audit-and-lifecycle.md](data-model/security-audit-and-lifecycle.md) | 金庫の鍵、データの鍵、監査の事象と鎖の頭、保全の印、運用者の JIT の権限と見せた記録、保持と削除の規則 | 7（クラスタごとの写しを数えて 16） |
 | [data-model/ops.md](data-model/ops.md) | outbox、スキーマの移行、DR の記録、キャパシティのレビュー、企画の日の拡大、デプロイ、アプリのバージョン、`legal.*` の変更の記録、熱い出品の枠 | 9（同 13） |
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：Valkey の鍵、写真の URL、S3 のバケットとキー、事象の封筒と話題とキュー、データレイク、プッシュとメールの中身、OpenSearch の対応表、逆索引の形、運送会社の事象と全銀の形式、提供者のコールバック、AppConfig と `legal.*` の値 | — |
 
-合計：Aurora の 145 表（名前の違う表は 132。`outbox`・`schema_migrations`・`audit_events`・`audit_chain_heads`・`legal_holds`・`data_keys` は 3 つのクラスタに、`vault_keys` は core と ledger にある）。core 66、ledger 32、content 47。ER 図は 16 個（領域ごとに 14 個、4 節の全体図 1 個、5 節の道筋 1 個）。
+合計：Aurora の 146 表（名前の違う表は 133。`outbox`・`schema_migrations`・`audit_events`・`audit_chain_heads`・`legal_holds`・`data_keys` は 3 つのクラスタに、`vault_keys` は core と ledger にある）。core 67、ledger 32、content 47。ER 図は 16 個（領域ごとに 14 個、4 節の全体図 1 個、5 節の道筋 1 個）。
 
 ## 2. 置き場所
 
@@ -623,7 +623,7 @@ erDiagram
 | **措置は記録してから効く** | T&S の理由の `listing_events` は `moderation_action_id` を持つ（CHECK）、適用は `moderation_action_id` で冪等、照合（5 分）。PROP-TS-001・008 | [ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) |
 | **規則だけで効かせる措置は出品の `hold` と完全な一致の `block` まで** | `moderation_actions` の CHECK、バンドルの検査。PROP-TS-002 | ADR-0009、[ADR-0051](../decisions/0051-rules-engine-declarative-tables.md) |
 | **2 人の承認** | `moderation_actions`・`ops_grants`・`case_approvals`・`journals.approved_by`・`proceeds_holds`・`catalog_versions` の CHECK（承認者 ≠ 申請者）。PROP-DSP-004、PROP-TS-006 | ADR-0060、[ADR-0070](../decisions/0070-operator-access-vault-reveal-and-audit.md) |
-| **1 つの番号に有効なアカウントは 1 つ** | `accounts (phone_hmac) WHERE status IN (...)` の部分一意。PROP-ACC-001 | [ADR-0066](../decisions/0066-sign-in-sessions-and-devices.md) |
+| **1 つの番号に有効なアカウントは 1 つ** | `accounts (phone_hmac) WHERE status NOT IN ('deleted','phone_unbound')` の部分一意。PROP-ACC-001 | [ADR-0066](../decisions/0066-sign-in-sessions-and-devices.md) |
 | **保存した検索の取りこぼしなし** | どの鍵でも取りこぼさない鍵の作り方、正本の `saved_search_keys`、Valkey の喪失は照合を止めて作り直す、夜間の `saved-search-ref` の比べ。PROP-SS-001 | [ADR-0022](../decisions/0022-saved-search-match-keys-and-inverted-index.md) |
 | **監査は欠けず、書き換えられない** | 操作と同じトランザクションの `audit_events`（INSERT だけ）、`audit_chain_heads` の鎖、Object Lock、日次の照合。PROP-SEC-003 | ADR-0070 |
 | **見えない出品を出さない** | 索引の `vis`・`status` と返す前の `listingVisible()`、`vis:{listing_id}` を優先の待ち行列で先に書く。PROP-SRCH-002・003・007、PROP-NTF-003 | ADR-0007 |

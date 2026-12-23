@@ -321,10 +321,11 @@ stateDiagram-v2
     trial --> active: プランを選び支払いの手段を登録
     trial --> closed: 試用の終わりから 30 日、またはやめる
     active --> frozen: 未払い 14 日・規約の違反・法令の要請
-    frozen --> active: 解除（支払い・是正）
+    frozen --> active: 凍結の理由が 1 つも残っていない（支払い・是正）
     active --> closed: 事業者が閉じる
     frozen --> closed: 凍結 60 日・事業者が閉じる
     closed --> active: 90 日以内の再開
+    closed --> frozen: 90 日以内の再開（凍結の理由が残っている）
     closed --> deleting: 閉店から 90 日
     deleting --> deleted: 削除の作業の完了
     deleted --> [*]
@@ -340,9 +341,12 @@ stateDiagram-v2
 | `deleted` | なし | なし | なし | 保持の対象（10 節）だけ |
 
 - 状態の遷移は `shop-directory` の 1 つの関数だけが書き、`shop_lifecycle_events` に理由のコードと主体を残す。ポッドへは outbox（`shop/lifecycle`）で知らせる。
+- **凍結の理由は、1 件ずつ別の行で持つ**（`shop_freeze_causes`。未払いの請求書、規約の違反の案件、法令の要請）。支払いは未払いの行だけを、是正は自分の案件の行だけを終わらせる。終わっていない行がある間は `active` にしない。閉店したショップを再開する時も、行が残っていれば `frozen` に戻す。`frozen_at`（60 日の起点）は、残っている行のうち、いちばん古い始まりにする。
 - `frozen` の理由のうち「規約の違反・法令の要請」の判断と手順は法務の確認待ち（L8・L10）。仕組みは理由のコードと、解除の主体（Ops・法務）を持つ。
 - 進行中のチェックアウトは、`frozen`・`closed` への遷移で新しい送信を拒み、`payment_pending` のものは `completeCheckout` を通す（決済済みの買い手を置き去りにしない。[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）。
 - 支払い待ちの注文（コンビニ払い）が残るショップは、期限（既定 3 日）が過ぎるまで `deleting` に進めない。
+
+> 2026-12-24 の注記：前は、凍結の理由を 1 つの欄（`freeze_reason_code`）で持っていた。規約の違反と未払いが重なると、支払っただけで開いた。凍結されたショップを閉めて、90 日の中で再開しても開いた（使い捨てのモデルで確かめた）。
 
 ### 9.1 削除の作業
 
@@ -427,6 +431,7 @@ stateDiagram-v2
 | `hotset_stats`（全体） | ホストごとの 5 分・14 日の要求の数 | `host` | 5.1 |
 | `shop_moves`（全体） | `move_id`、ショップ、元・先、`phase`、スロットの名前、LSN、停止の開始・終わり、照合の結果、承認者 | `move_id`、`(shop_id, started_at)` | 8 |
 | `shop_lifecycle_events`（全体） | 遷移、理由のコード、主体 | `(shop_id, at)` | 9 |
+| `shop_freeze_causes`（全体） | 凍結の理由。1 件 1 行 | `(shop_id, cause_id)` | 9 |
 | `shop_deletion_jobs`（全体） | 段ごとの進み具合 | `(shop_id, step)` | 9.1 |
 | `shop_freeze`（ポッド、RLS の外） | `shop_id`、`move_id`、`reason`、`at` | `shop_id` | 8.3 |
 | `shop_relocations`（ポッド、RLS の外） | 移し出したショップ、先のポッド、中継の窓の終わり | `shop_id` | 8.5 |
@@ -446,6 +451,7 @@ stateDiagram-v2
 - **PROP-MOVE-002（停止の安全）**：停止の印の後、元のポッドのそのショップへの書き込みがコミットされない。印の前に始まった書き込みは、すべて停止の LSN までに入る（共有のロックの性質）。
 - **PROP-MOVE-003（再開の冪等）**：任意の段で `shop-mover` を止めて再開しても、二重の当てと取りこぼしがない。
 - **PROP-MOVE-004（中継の一回）**：中継の窓の間、元のポッドに届いた要求は先のポッドで 1 回だけ処理され、中継は 1 段だけ。
+- **PROP-SHOP-001（凍結の理由）**：任意の凍結の理由の追加と終わり、閉店、再開の列で、終わっていない理由があるショップは `active` にならず、1 つもないショップは `frozen` のままにならない。
 - **DT-SHOP-001（ライフサイクル）**：9 節の状態 × 操作（ストアフロント、管理画面、Admin API、チェックアウトの送信、`completeCheckout`、Webhook の配信）の表を、表駆動テストで確かめる。
 - 結合：他のショップのホスト・他のポッドの ID のヘッダーで、421・401 になる（[ADR-0002](../decisions/0002-pods-and-shop-placement.md)）。P5 の写しの表が `shop_id` の列を持たず、ショップのデータの列を持たない（スキーマの検査）。
 - 障害の注入（夜間）：移し替えの各段での `shop-mover` の停止、元のポッドのフェイルオーバー、KeyValueStore の更新の失敗。

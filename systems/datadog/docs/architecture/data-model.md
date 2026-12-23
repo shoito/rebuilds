@@ -12,7 +12,7 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [data-model/orgs-users-and-rbac.md](data-model/orgs-users-and-rbac.md) | 組織、利用者、セッション、所属、チーム、役割と権限、サービスのアカウント、データのアクセスの制限、SSO・SCIM、組織の設定、セルへの置き方と移し替え | 20 |
+| [data-model/orgs-users-and-rbac.md](data-model/orgs-users-and-rbac.md) | 組織、利用者、セッション、所属、チーム、役割と権限、サービスのアカウント、データのアクセスの制限、SSO・SCIM、組織の設定、セルへの置き方と移し替え、組織を止めている理由 | 21 |
 | [data-model/keys-and-intake.md](data-model/keys-and-intake.md) | 取り込みのキーとその索引、アプリケーションキー、OTLP の資源の属性、取り込みの割り当て、パーティションの組、エージェントの待ち行列 | 6 |
 | [data-model/metrics-catalog-and-cardinality.md](data-model/metrics-catalog-and-cardinality.md) | 指標の情報、カーディナリティの上限と溢れ、クエリに残すタグの選択、系列の数の見積もり | 5 |
 | [data-model/tsdb-formats.md](data-model/tsdb-formats.md) | 系列の鍵、ブロックのカタログ、確定の位置・貸し出し・写しの比べ、`TSB1`、`codec_id` 1・16、ロールアップ、ヘッド、`TSC1`、ヘッドの要約、照合 | 4 |
@@ -27,7 +27,7 @@
 | [data-model/ops-and-cells.md](data-model/ops-and-cells.md) | セル、DR の記録、入れ替え、形式の書く側の番号、キャパシティのレビュー（`maint`） | 5 |
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：MSK のトピックとメッセージ（制御のレコードと `Tick` を含む）、S3 のバケット・キー・タグ、Valkey、SNS・SQS、AppConfig、自己監視、NVMe | — |
 
-合計：Aurora の 99 表（テナントの表 79、RLS の外の表 20：`public` 5・`maint` 15）。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。構造の図は 3 個（[`TSB1`](data-model/tsdb-formats.md)、[`LSEG`](data-model/log-segment-format.md)、5 節のデータの点の道筋）。バイトの並びを決めたファイルの形式は 9 個（`TSB1`、`codec_id` 1、`codec_id` 16、`TSC1`、`LSEG`、墓標 `LTMB`、`tidx`、`THBF`、`EVR1`）。
+合計：Aurora の 100 表（テナントの表 80、RLS の外の表 20：`public` 5・`maint` 15）。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。構造の図は 3 個（[`TSB1`](data-model/tsdb-formats.md)、[`LSEG`](data-model/log-segment-format.md)、5 節のデータの点の道筋）。バイトの並びを決めたファイルの形式は 9 個（`TSB1`、`codec_id` 1、`codec_id` 16、`TSC1`、`LSEG`、墓標 `LTMB`、`tidx`、`THBF`、`EVR1`）。
 
 ## 2. 置き場所
 
@@ -50,7 +50,7 @@
 
 | スキーマ | 中身 | RLS |
 | --- | --- | --- |
-| `public` | テナントの表（79）と、RLS の外の登録簿 `users`・`user_mfa_factors`・`sessions`・`tenant_cells`・`intake_keys_index` | テナントの表は FORCE RLS（3.3 節）。登録簿はロールで絞る |
+| `public` | テナントの表（80）と、RLS の外の登録簿 `users`・`user_mfa_factors`・`sessions`・`tenant_cells`・`intake_keys_index` | テナントの表は FORCE RLS（3.3 節）。登録簿はロールで絞る |
 | `maint` | 組織を持たない運用の表（貸し出し、オフセット、照合、セル、入れ替え、形式、キャパシティ、保持の方針、DR、運用者のアクセス、解約の消去） | なし。保守と X2・X3・X4 のロールだけ |
 
 - `maint` の表はテレメトリーの値・タグの値・ログの本文を持たず、組織の ID・オフセット・数・状態だけを持つ（[ADR-0003](../decisions/0003-tenancy-cells-and-isolation.md) の 2026-10-09 の注記）。
@@ -258,7 +258,7 @@ CREATE POLICY tenant_scope ON <t>
 | ブロック・セグメント（保持の期限、合わせの後） | カタログを `deleting` → 東京と大阪のオブジェクトを消す → `deleted` → 14 日で行を消す | [ADR-0009](../decisions/0009-retention-tiers-on-s3.md)、[ADR-0022](../decisions/0022-compaction-and-rollup-tiers.md) |
 | ログ・スパンの個人のデータ | 墓標（`.tomb-<gen>`、カタログの `tombstone_gen`）で隠し、`compactor` の書き直しで消す。法的な保全の間は書き直しを止める | [ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md)（期限は **L5**） |
 | メトリクスのタグの個人のデータ | 系列ごとブロックを書き直して点を落とす。系列の表の墓標の欄は予約（L5 の結論まで 0） | [ADR-0021](../decisions/0021-block-format-v1.md)、[ADR-0057](../decisions/0057-data-lifecycle-and-deletion-framework.md) |
-| 組織の解約 | `tenants.lifecycle_state`：`active → suspended → purging → purged`。`maint.tenant_purge_runs` で置き場所ごとに消して確かめる | [security.md](security.md) の 5.3 節（猶予は **L5・L7**） |
+| 組織の解約 | `tenants.lifecycle_state`：`active → suspended → purging → purged`。止める理由は `tenant_suspensions` に 1 件 1 行。`maint.tenant_purge_runs` で置き場所ごとに消して確かめる | [security.md](security.md) の 5.3 節（猶予は **L5・L7**） |
 | 結果のキャッシュ | `tenants.query_cache_generation` を上げる | [ADR-0026](../decisions/0026-query-cache-and-admission.md) |
 | 辺の表 | `role_assignments`・`dataset_grants`・`team_members` は取り消しで行を消す（履歴は監査ログ） | [ADR-0052](../decisions/0052-identity-sso-scim-keys-and-audit-trail.md) |
 | 追記だけの表 | 更新しない。保持のジョブが分割を落とす | 3.4 節 |

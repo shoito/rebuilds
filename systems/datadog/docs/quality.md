@@ -268,7 +268,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | E10 SLO とインシデント | エラーバジェットの計算の参照との一致、バーンレートのアラートの決定表 | 決定表の全行が緑 |
 | E11 組織・権限・監査 | データのアクセスの制限（G）、SSO・SCIM、監査ログの欠け | 漏れの経路の表の全行が緑。`PROP-RBAC-001`〜`004`、`PROP-AUDIT-001` が緑。監査ログの欠け 0 |
 | E12 利用量の計測 | 参照の数え方との比べ（J） | 差 0.1% 以内。`DT-USAGE-001`〜`003` の全行と `PROP-USAGE-002` が緑 |
-| E13 本番の準備 | 負荷試験（S1 のピークの 2 倍）、うるさい隣人（E）、DR の訓練、自己監視の訓練（K）、外部のペンテスト | runbooks の SLO を負荷試験で満たす。[capacity.md](architecture/capacity.md) の 8 節の使用率の上限の中（[ADR-0064](decisions/0064-capacity-headroom-and-load-test-gates.md)）。DR の訓練で RPO・RTO を満たす。解約の消去の `PROP-SEC-002` が緑。ペンテストの High 以上が 0 |
+| E13 本番の準備 | 負荷試験（S1 のピークの 2 倍）、うるさい隣人（E）、DR の訓練、自己監視の訓練（K）、外部のペンテスト | runbooks の SLO を負荷試験で満たす。[capacity.md](architecture/capacity.md) の 8 節の使用率の上限の中（[ADR-0064](decisions/0064-capacity-headroom-and-load-test-gates.md)）。DR の訓練で RPO・RTO を満たす。解約の消去の `PROP-SEC-002`・`PROP-SEC-004` が緑。ペンテストの High 以上が 0 |
 
 ## 6. 責任分担
 

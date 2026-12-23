@@ -397,6 +397,6 @@ erDiagram
 | 操作 | 1 つのトランザクションで書く表 |
 | --- | --- |
 | 投稿の措置 | `moderation_actions`、`moderation_action_events`（`applied`）、`posts`（`mod_flags`・`mod_geo`・`state_version`）、`moderation_cases`（`decided`）、`outbox`（`moderation.action_applied`）、`audit_events` |
-| アカウントの措置 | 同上で `users`（`account_mod`・`account_mod_detail`・`state_version`）。`suspend` は続けて Accounts の内部の API で `users.state` を変える（[accounts-and-auth.md](../accounts-and-auth.md) の 8.1 節） |
+| アカウントの措置 | 同上で `users`（`account_mod`・`account_mod_detail`・`state_version`）。`SUSPENDED` のビットは、生成列の `users.state` にそのまま効く。続けて Accounts の内部の API で、セッションを取り消す（[accounts-and-auth.md](../accounts-and-auth.md) の 8.1 節） |
 | 取り消し・期限・置き換え | `moderation_action_events`、`moderation_actions.state`、要約の計算し直し、`outbox`（`moderation.action_reversed` など） |
 | 通報 | `moderation_cases`（なければ作る）、`reports`、`report_evidence` |

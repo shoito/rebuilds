@@ -2,7 +2,7 @@
 
 措置と措置の事象、規則の評価、信号、規則のバンドルと承認、辞書と一覧（禁止の語、禁止の写真のハッシュ、禁止の品の種類、ブランドの危険の段）、審査の案件、異議、通報と証拠、権利者、法令の案件。振る舞いは [trust-and-safety.md](../trust-and-safety.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-pipeline-boundary.md)・[ADR-0051](../../decisions/0051-rules-engine-declarative-tables.md)・[ADR-0052](../../decisions/0052-review-cases-queues-and-appeals.md)・[ADR-0053](../../decisions/0053-counterfeit-detection-signals-and-brand-profiles.md)・[ADR-0054](../../decisions/0054-photo-hash-block-list.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
-- どの表も content のクラスタにあり、`trust-safety` のサービスだけが書く。S2 で `content-ts` に移る（[ADR-0074](../../decisions/0074-stage-up-criteria-and-split-plan.md)）。
+- `applied_measures`（2.16 節。core）を除き、どの表も content のクラスタにあり、`trust-safety` のサービスだけが書く。S2 で `content-ts` に移る（[ADR-0074](../../decisions/0074-stage-up-criteria-and-split-plan.md)）。
 - 措置の記録と outbox を 1 つのトランザクションで書き、各サービスの適用の消費者が自分のクラスタで状態を変える（`moderation_action_id` で冪等。[trust-and-safety.md](../trust-and-safety.md) の 9.2 節）。
 - 証拠・権利者の連絡先・申出者は T&S の鍵（`data_keys` の `purpose = 'ts'`）で暗号化し、T&S と法務の役割だけが読む。読み出しは監査ログに案件の ID とともに残す。
 
@@ -16,6 +16,7 @@ erDiagram
     ts_rule_bundles ||--o{ rule_evaluations : "rules_version"
     ts_rule_bundles ||--o{ ts_rule_approvals : "approved rules"
     moderation_actions ||--|{ moderation_action_events : "applied approved reversed"
+    moderation_actions ||--o| applied_measures : "copied to core"
     moderation_actions ||--o| appeals : "appealed once"
     moderation_actions ||--o{ ts_photo_blocklist : "photo_blocklist_add"
     reports ||--o{ report_evidence : "evidence"
@@ -45,6 +46,13 @@ erDiagram
         smallint seq PK
         text event
         uuid actor
+    }
+    applied_measures {
+        uuid action_id PK
+        text target_kind
+        uuid target_id
+        smallint last_seq
+        boolean active
     }
     rule_evaluations {
         uuid evaluation_id PK "partition key"
@@ -459,6 +467,24 @@ erDiagram
 - キー：PK `(case_id)`。索引：`(state, due_at)` — 48 時間前・24 時間前の警告。
 - CHECK：`state <> 'decided' OR cardinality(decided_by) >= 2`。
 - RLS：なし（T&S・法務）。区分：V（申出者）・A。保持：法務の結論まで消さない（L6・L7・L9）。
+
+### 2.16 `applied_measures`（core）
+
+core に届いた措置。1 件 1 行。出品とアカウントの状態は、`active` の行から求める。定義元：[trust-and-safety.md](../trust-and-safety.md) の 9.2 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `action_id` | `uuid` | NOT NULL | — | content の `moderation_actions`（論理の参照） |
+| `target_kind` | `text` | NOT NULL | — | `listing`・`account` |
+| `target_id` | `uuid` | NOT NULL | — | |
+| `kind` | `text` | NOT NULL | — | `listing_hold`・`listing_remove`・`account_suspend`・`account_listing_limit`・`account_no_listing`・`account_no_purchase` |
+| `last_seq` | `smallint` | NOT NULL | — | 最後に当てた `moderation_action_events.seq`。これより新しい知らせだけを当てる |
+| `active` | `boolean` | NOT NULL | — | 効いているか |
+| `applied_at`・`ended_at` | `timestamptz` | NULL | — | 取り消しが先に届いた行は `applied_at` が NULL |
+
+- キー：PK `(action_id)`。索引：`(target_kind, target_id) WHERE active` — 状態を求める時。
+- 書くのは `listings` と `identity` の適用の消費者。対象の行を `FOR UPDATE` でロックし、この表と対象の状態を同じトランザクションで書く。
+- RLS：なし（サービスの役割だけ）。区分：O。保持：7 年（`moderation_actions` と同じ）。S1 の量：1 日 1 万行（見込み）。
 
 ## 3. 外の置き場所
 

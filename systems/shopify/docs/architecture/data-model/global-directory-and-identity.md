@@ -4,7 +4,7 @@
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_deletion_jobs`、`hotset_stats` | 全体 `directory` | `shop-directory`（P1 の正本） |
+| `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_freeze_causes`、`shop_deletion_jobs`、`hotset_stats` | 全体 `directory` | `shop-directory`（P1 の正本） |
 | `accounts`、`account_credentials`、`admin_sessions`、`account_shops`、`identity_audit_events` | 全体 `identity` | `identity`。`account_shops` は P4 の写し |
 | `organizations`、`organization_domains`、`organization_shops`、`sso_connections` | 全体 `identity` | `identity` |
 | `partner_orgs`、`partner_members` | 全体 `identity` | `identity` |
@@ -21,6 +21,7 @@
 erDiagram
     shops ||--|{ shop_hosts : "served at"
     shops ||--o{ shop_lifecycle_events : "transitions"
+    shops ||--o{ shop_freeze_causes : "frozen by"
     shops ||--o{ shop_deletion_jobs : "deleted by steps"
     shop_hosts ||--o| hotset_stats : "counted"
     accounts ||--o{ shops : "owns"
@@ -62,6 +63,12 @@ erDiagram
         text from_state
         text to_state
         text reason_code
+    }
+    shop_freeze_causes {
+        uuid shop_id PK
+        uuid cause_id PK
+        text reason_code
+        timestamptz ended_at
     }
     shop_deletion_jobs {
         uuid shop_id PK
@@ -165,10 +172,9 @@ erDiagram
 | `provisioning_state` | `text` | NOT NULL | `'provisioning'` | `provisioning`・`ready`・`failed`（7.1 節の `provisioning_failed`） |
 | `plan` | `text` | NOT NULL | `'basic'` | `basic`・`advanced`・`plus`（正本は `billing.merchant_subscriptions`。写し） |
 | `owner_account_id` | `uuid` | NOT NULL | — | 所有者（`accounts`） |
-| `freeze_reason_code` | `text` | NULL | — | `unpaid`・`terms_violation`・`legal_request`（後の 2 つの判断は L8・L10） |
 | `is_canary` | `boolean` | NOT NULL | `false` | 見張りのショップ。課金・SLO から除く |
 | `trial_ends_at` | `timestamptz` | NULL | — | 開設から 14 日 |
-| `frozen_at`・`closed_at`・`deleted_at` | `timestamptz` | NULL | — | 状態に入った時刻。削除の期限の起点 |
+| `frozen_at`・`closed_at`・`deleted_at` | `timestamptz` | NULL | — | 状態に入った時刻。削除の期限の起点。`frozen_at` は、残っている凍結の理由（2.3 節）のうち、いちばん古い始まり |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `shop_id`。UK `handle`（墓標の行を含む。削除の後 1 年は再利用しない）。FK `pod_id` → `pods`、`owner_account_id` → `accounts`。
@@ -224,6 +230,22 @@ erDiagram
 
 - キー：PK `(shop_id, at)`。FK `shop_id` → `shops`。UPDATE・DELETE をロールに与えない。
 - 保持：ショップの墓標と同じ（L3 の確認待ち）。S1 の量：約 30 万行/年。
+
+**`shop_freeze_causes`（全体 `directory`）**：凍結の理由。1 件 1 行で、終わっても行は残す。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `shop_id` | `uuid` | NOT NULL | — | |
+| `cause_id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `reason_code` | `text` | NOT NULL | — | `unpaid`・`terms_violation`・`legal_request`（後の 2 つの判断は L8・L10） |
+| `source_ref` | `text` | NOT NULL | — | もとになった請求書か案件の ID |
+| `started_at` | `timestamptz` | NOT NULL | `now()` | |
+| `ended_at` | `timestamptz` | NULL | — | 付けた処理・担当だけが入れる |
+| `ended_by_type`・`ended_by_id` | `text` | NULL | — | `system`・`operator`・`legal` と、運用者の ID |
+
+- キー：PK `(shop_id, cause_id)`。FK `shop_id` → `shops`。部分 UK `(shop_id, reason_code, source_ref) WHERE ended_at IS NULL`。
+- 書くのは `directory.transition_shop()` だけ。`shops` の行をロックし、この表を書き、残っている行から `lifecycle_state` と `frozen_at` を求める。閉店の間に理由が終わったり増えたりしたときは、行だけを書き、`closed` のままにする。
+- 保持：上と同じ。S1 の量：上の表より少ない（凍結の回数）。
 
 ### 2.4 `shop_deletion_jobs`（全体 `directory`）
 

@@ -201,11 +201,11 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 配送の連携（E11） | PROP-SHP-001〜007 | [shipping-integrations.md](architecture/shipping-integrations.md) の 14 節 |
 | メッセージとコメント（E12） | PROP-MSG-001〜006 | [messaging-and-comments.md](architecture/messaging-and-comments.md) の 10 節 |
 | 評価と信用（E13） | PROP-RAT-001〜005、DT-RAT-001 | [ratings-and-reputation.md](architecture/ratings-and-reputation.md) の 10 節 |
-| T&S（E14） | PROP-TS-001〜008 | [trust-and-safety.md](architecture/trust-and-safety.md) の 18 節 |
+| T&S（E14） | PROP-TS-001〜009 | [trust-and-safety.md](architecture/trust-and-safety.md) の 18 節 |
 | 本人確認（E15） | PROP-KYC-001〜005、DT-KYC-001 | [identity-verification.md](architecture/identity-verification.md) の 13 節 |
 | 紛争と CS（E16） | PROP-DSP-001〜005、DT-DSP-001 | [disputes-and-customer-support.md](architecture/disputes-and-customer-support.md) の 15 節 |
 | 通知（E17） | PROP-NTF-001〜004、DT-NTF-001 | [notifications.md](architecture/notifications.md) の 11 節 |
-| アカウントと端末（E2） | PROP-ACC-001〜006、DT-ACC-001 | [accounts-and-devices.md](architecture/accounts-and-devices.md) の 15 節 |
+| アカウントと端末（E2） | PROP-ACC-001〜007、DT-ACC-001 | [accounts-and-devices.md](architecture/accounts-and-devices.md) の 15 節 |
 | セキュリティ（E1、E18） | PROP-SEC-001〜003 | [security.md](architecture/security.md) の 12 節 |
 | 観測（E1、E18） | PROP-OBS-001 | [observability.md](architecture/observability.md) の 13 節 |
 

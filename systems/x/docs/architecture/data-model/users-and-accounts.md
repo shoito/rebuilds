@@ -51,7 +51,9 @@ erDiagram
         bigint id PK "tid"
         text handle
         text handle_lower UK
-        text state "5 states"
+        text state "generated, 5 states"
+        timestamptz locked_at
+        timestamptz deactivated_at
         boolean protected
         text age_band
         smallint account_mod "bits"
@@ -217,7 +219,9 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `id` | `bigint` | NOT NULL | — | `tid` | `accounts` |
 | `handle` | `text` | NOT NULL | — | 表示の大文字・小文字を保つ。4〜15 文字。仮のハンドルは `u` ＋ `tid` の下 10 桁 | `accounts` |
 | `handle_lower` | `text` | NOT NULL | 生成列 `lower(handle)` | 一意の判定 | — |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`locked`・`suspended`・`deactivated`・`deleted` | `accounts` |
+| `state` | `text` | NOT NULL | 生成列（`STORED`） | `deleted_at` があれば `deleted`、`deactivated_at` があれば `deactivated`、`account_mod` に `SUSPENDED` があれば `suspended`、`locked_at` があれば `locked`、どれもなければ `active` | — |
+| `locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑い・本人の申告で入れ、本人の確かめで消す | `accounts` |
+| `deactivated_at` | `timestamptz` | NULL | — | 本人の停止。30 日の猶予の起点。戻すと消す | `accounts` |
 | `protected` | `boolean` | NOT NULL | `false` | 鍵アカウント | `accounts` |
 | `login_policy` | `text` | NOT NULL | `'standard'` | `standard`・`strong` | `accounts` |
 | `age_band` | `text` | NOT NULL | — | `minor`・`adult`（`under_min` は登録を拒むので行がない）。境の値は L5 の後 | `accounts` |
@@ -232,18 +236,17 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `pinned_post_id` | `bigint` | NULL | — | 固定の投稿（論理の参照 → `posts`） | `accounts` |
 | `flags` | `text[]` | NOT NULL | `'{}'` | `synthetic`（合成監視のアカウント。[observability.md](../observability.md) の 4.2 節） | `accounts` |
 | `created_at` | `timestamptz` | NOT NULL | `tid` の時刻 | 登録の時刻 | トリガー |
-| `state_changed_at` | `timestamptz` | NOT NULL | `now()` | | `accounts` |
+| `state_changed_at` | `timestamptz` | NOT NULL | `now()` | `state` が変わった時刻。猶予はここから数えない | トリガー |
 | `deleted_at` | `timestamptz` | NULL | — | `deleted` に入った時刻（墓石） | `accounts` |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | | 全部 |
 
 - キー：PK `id`。UK `handle_lower`。
 - 索引：
-  - `(state_changed_at) WHERE state = 'deactivated'` — 30 日の猶予の満了のジョブ。
+  - `(deactivated_at) WHERE deactivated_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — 30 日の猶予の満了のジョブ（ロックがある間は進めない）。
   - `(id) WHERE fanout_mode = 'pull'` — `fanout:pull_any` の作り直し（[timeline-fanout.md](../timeline-fanout.md) の 4 節）。
   - `(id) WHERE 'synthetic' = ANY(flags)` — 合成監視のアカウントを指標から除く。
 - CHECK：
   - `handle ~ '^[A-Za-z0-9_]{4,15}$'`
-  - `state IN ('active','locked','suspended','deactivated','deleted')`、`(state = 'deleted') = (deleted_at IS NOT NULL)`
   - `login_policy IN ('standard','strong')`、`age_band IN ('minor','adult')`、`fanout_mode IN ('push','pull')`
   - `flags <@ ARRAY['synthetic']`
 - トリガー：`state`・`protected`・`account_mod` の変更で `state_version` が上がらない更新を拒む（[ADR-0009](../../decisions/0009-post-state-tombstones-and-state-cache.md) の lint と同じ考え方）。`graph_version` は減らす更新を拒む。
@@ -413,6 +416,6 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | --- | --- |
 | 登録 | `auth.user`、`users`、`profiles`、`user_contacts`、`user_birthdates`、`outbox`（`accounts.registered`） |
 | 鍵の切り替え | `users`（`protected`・`state_version`）、`outbox`（`accounts.protected_changed`）。保留の申請の承認は [graph.md](graph.md) |
-| 状態の変更 | `users`（`state`・`state_version`）、`account_state_history`、`outbox`（`accounts.state_changed`）、`audit_events` |
+| 状態の変更 | `users`（`locked_at`・`deactivated_at`・`deleted_at` のどれかと `state_version`）、`account_state_history`、`outbox`（`accounts.state_changed`）、`audit_events` |
 | セッションの取り消し | `auth.session`、`outbox`（`accounts.sessions_revoked`） |
 | 連絡先の変更 | `user_contacts`（`pending`）、`audit_events`。保留の満了で `current` に入れ替える |

@@ -16,7 +16,7 @@
 | [data-model/payment-methods.md](data-model/payment-methods.md) | Customer、PaymentMethod、銀行振込の口座と現金残高、返金先の口座 | 5 |
 | [data-model/disputes.md](data-model/disputes.md) | Dispute、証拠、早期の不正警告、File | 4 |
 | [data-model/ledger.md](data-model/ledger.md) | 台帳、残高、BalanceTransaction、手数料、リザーブ | 13 |
-| [data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md) | 入金、入金先、銀行への依頼、精算・明細、照合、会計への出力 | 11 |
+| [data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md) | 入金、入金を止めている理由、入金先、銀行への依頼、精算・明細、照合、会計への出力 | 12 |
 | [data-model/card-vault.md](data-model/card-vault.md) | CDE の Vault DB | 4 |
 | [data-model/events-and-webhooks.md](data-model/events-and-webhooks.md) | outbox、Event、Webhook | 7 |
 | [data-model/checkout.md](data-model/checkout.md) | Checkout Session、ブランディング、コンビニの払込票 | 3 |
@@ -25,7 +25,7 @@
 | [data-model/audit-and-operations.md](data-model/audit-and-operations.md) | 公開 API の冪等キー、監査、要求のログ、レート制限の上書き、影の実行、レポート、ダッシュボードの設定 | 8 |
 | [data-model/stores.md](data-model/stores.md) | DB 以外の置き場所：Valkey のキー、S3 の配置、outbox・Event・Webhook・SQS の本文、仕訳の種類と冪等キー | — |
 
-合計 89 テーブル。ER 図は領域ごとに 12 個と、下の 4 節の全体図 1 個。
+合計 90 テーブル。ER 図は領域ごとに 12 個と、下の 4 節の全体図 1 個。
 
 ## 2. 置き場所
 

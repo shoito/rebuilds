@@ -311,8 +311,8 @@ transition(transaction_id, event, actor, expected_version?) -> {state, version, 
 | 遷移 | 出品 |
 | --- | --- |
 | `purchaseListing` | `on_sale` → `trading` |
-| `cancelled`・`payment_expired`（発送の前） | `trading` → `on_sale`（version + 1）。出品が措置で `removed`・`under_review` なら変えない |
-| `cancelled`（発送の後。行 37） | `trading` → `paused`（version + 1）。品が売り手の手元にあるとは限らないので、売り手が確かめてから再開する（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)）。紛争の間に引き受けが来た取引（行 25）も「発送の後」に当たる |
+| `cancelled`・`payment_expired`（発送の前） | `trading` → `on_sale`（version + 1）。取引中に付いた審査のための保留（`hold`）が生きていれば、`on_sale` でなく `under_review`（同じ表の行 6a。2026-12-24 に足した）。出品が措置で `removed` なら変えない |
+| `cancelled`（発送の後。行 37） | `trading` → `paused`（version + 1）。`hold` が生きていれば `under_review`（同じ行 6a）。品が売り手の手元にあるとは限らないので、売り手が確かめてから再開する（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)）。紛争の間に引き受けが来た取引（行 25）も「発送の後」に当たる |
 | `completed` | `trading` → `sold`。出品が措置で `removed` なら変えない（取引は完了する） |
 
 - 発送の後の取り消しで `trading` → `paused` にする行は、DT-LST-001（[listings-and-photos.md](listings-and-photos.md) の 4.2 節）の行 7a にある（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)）。

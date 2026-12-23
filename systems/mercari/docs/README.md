@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L13）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、本家の形と意図した違い、規模の段階（S1〜S3）、費用のモデル、非機能要件、技術スタック、主な決定、リスク、統合の決定と残る未解決事項、領域の文書（21 本）、Epic | Dev |
-| [architecture/data-model.md](architecture/data-model.md)・[architecture/data-model/](architecture/data-model/) | データモデルの正本：規約、145 表の目録（列・制約・索引・RLS・分割・保持・量）と ER 図、購入から振込までの道筋、横断の不変条件、Aurora の外の置き場所と外部の形式、`legal.*` の一覧 | Dev |
+| [architecture/data-model.md](architecture/data-model.md)・[architecture/data-model/](architecture/data-model/) | データモデルの正本：規約、146 表の目録（列・制約・索引・RLS・分割・保持・量）と ER 図、購入から振込までの道筋、横断の不変条件、Aurora の外の置き場所と外部の形式、`legal.*` の一覧 | Dev |
 | [decisions/](decisions/README.md) | ADR の一覧（0001〜0079。番号の空きは architecture の 5 節） | Dev |
 | [quality.md](quality.md) | 品質戦略、リスク、二重の販売なし・台帳の釣り合い・振り替えの一回性の性質ベーステスト、ステートマシンの期限の試験、配送の Webhook の競合の試験、偽ブランドの分類器の評価の集まり、人気の商品の負荷試験、性質と決定表の一覧、テスト計画 | QA |
 | [roadmap.md](roadmap.md) | Epic と Story、エージェントに任せないこと、延期の一覧 | PM |

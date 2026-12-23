@@ -367,7 +367,7 @@ MAU あたりの原価 = 検索（OpenSearch のデータノード、索引の�
 | [notifications.md](notifications.md) | プッシュ・メール・お知らせ、配信の設定、まとめ、値下げ・いいねの fan-out、速さの上限、端末のトークンの管理、文言（法務の L4） | 0063–0065（使用：0063、0064、0065） | QA、Ops | E17 |
 | [accounts-and-devices.md](accounts-and-devices.md) | 電話番号の確認、ログイン（パスキー、SMS）、セッション、端末、乗っ取りの兆しと再確認、ブロック、退会とデータの削除（法務の L5）、アプリの形 | 0066–0068（使用：0066、0067、0068） | セキュリティ | E2 |
 | [security.md](security.md) | 脅威モデル、暗号化と鍵（住所の金庫、口座）、運用者の JIT の権限と監査、個人のデータの扱い、漏えいの対応、不正の兆しの基盤 | 0069–0071（使用：0069、0070、0071） | セキュリティ | E1、E18 |
-| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本（規約、core・ledger・content の 145 表の目録と ER 図、購入から振込までの道筋、横断の不変条件、Valkey・S3・SNS と SQS・OpenSearch・外部の形式・AppConfig と `legal.*`） | なし（各領域の ADR を参照する） | QA | 全 Epic |
+| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本（規約、core・ledger・content の 146 表の目録と ER 図、購入から振込までの道筋、横断の不変条件、Valkey・S3・SNS と SQS・OpenSearch・外部の形式・AppConfig と `legal.*`） | なし（各領域の ADR を参照する） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録（2026-10-10 の既定案、統合、データモデル） | なし | なし | なし |
 | [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、3 つの Aurora、OpenSearch、egress（提供者・銀行・運送会社）、DR（大阪）、段階を上げる基準と分け方 | 0072–0074（使用：0072、0073、0074） | Ops | E1、E18 |
 | [observability.md](observability.md) | ログ・メトリクス・トレース、SLI の計測、合成監視、照合の指標、外部送信規律（法務の L11） | 0075–0076（使用：0075、0076） | Ops | E1、E18 |

@@ -230,7 +230,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `previous_api_version` | `text` | NULL | — | 戻すときのバージョン |
 | `charges_enabled` | `boolean` | NOT NULL | `false` | 本番の決済ができるか。テストのクラスタでは常に `true` |
 | `payouts_enabled` | `boolean` | NOT NULL | `false` | |
-| `disabled_reason` | `text` | NULL | — | `requirements.past_due`・`rejected.fraud` など本家の値（[merchant-onboarding.md](../merchant-onboarding.md) の 8 節） |
+| `disabled_reason` | `text` | NULL | — | `requirements.past_due`・`rejected.fraud` など本家の値。残っている理由から毎回求める（[merchant-onboarding.md](../merchant-onboarding.md) の 8 節） |
 | `requirements` | `jsonb` | NOT NULL | `'{}'` | `currently_due`・`eventually_due`・`past_due`・`pending_verification`・`errors` |
 | `current_deadline` | `timestamptz` | NULL | — | `currently_due` の期限 |
 | `business_profile` | `jsonb` | NOT NULL | `'{}'` | 商号・屋号、URL、MCC、問い合わせ先。PII（個人事業主の氏名を含みうる） |

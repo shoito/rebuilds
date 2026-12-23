@@ -2,7 +2,7 @@
 
 入金のスケジュール、入金先の口座、Payout、銀行への依頼のバッチ、決済代行の精算ファイル、銀行の明細、照合の結果とブレイク、会計への出力。振る舞いは [payouts-and-reconciliation.md](../payouts-and-reconciliation.md)、入金の実行は [ADR-0018](../../decisions/0018-payout-execution-via-banking-partner.md)、照合は [ADR-0017](../../decisions/0017-three-way-reconciliation-with-suspense.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
 
-- **テナントテーブル**：`payout_settings`、`bank_accounts`、`payouts`。
+- **テナントテーブル**：`payout_settings`、`payout_pauses`、`bank_accounts`、`payouts`。
 - **プラットフォームのテーブル（RLS の例外）**：`payout_batches`、`settlement_files`、`settlement_lines`、`bank_statements`、`bank_statement_lines`、`recon_matches`、`recon_breaks`、`gl_exports`。複数の加盟店にまたがるので `account_id` を持たないか、NULL を許す。読み書きは `recon`（`payout_batches` は `payout` も）だけ（[data-model.md](../data-model.md) の 3.3 節）。
 
 > 法務の確認待ち（[intent.md](../../intent.md) の L1）：口座の名義・用途、預かり金の分別管理は、確認の結果で列が増えうる。
@@ -12,6 +12,7 @@
 ```mermaid
 erDiagram
     accounts ||--o{ payout_settings : "configures"
+    payout_settings ||--o{ payout_pauses : "paused by"
     accounts ||--o{ bank_accounts : "registers"
     bank_accounts ||--o{ payout_settings : "default for"
     bank_accounts ||--o{ payouts : "paid to"
@@ -30,7 +31,13 @@ erDiagram
         text currency PK
         text schedule_interval "manual weekly monthly"
         uuid default_bank_account_id FK
-        text payouts_paused_reasons
+    }
+    payout_pauses {
+        uuid account_id PK, FK
+        uuid id PK
+        text kind
+        uuid source_id
+        timestamptz ended_at
     }
     bank_accounts {
         uuid account_id PK, FK
@@ -138,13 +145,12 @@ erDiagram
 | `first_payout_completed_at` | `timestamptz` | NULL | — | |
 | `default_bank_account_id` | `uuid` | NULL | — | |
 | `minimum_amount` | `bigint` | NOT NULL | `1` | 最低入金額（本家の日本は 1 円） |
-| `payouts_paused_reasons` | `text[]` | NOT NULL | `'{}'` | 入金を止めている理由の集合：`bank_account_invalid`・`negative_balance`・`risk_hold`・`bank_account_changed`。付けた処理だけが、自分の理由を外す |
 | `updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, currency)`。FK `(account_id, default_bank_account_id)` → `bank_accounts`。
-- CHECK：`schedule_interval <> 'weekly' OR weekly_anchor IS NOT NULL`、`schedule_interval <> 'monthly' OR monthly_anchor BETWEEN 1 AND 31`、`payouts_paused_reasons <@ ARRAY['bank_account_invalid','negative_balance','risk_hold','bank_account_changed']`。
-- 索引：`(schedule_interval, weekly_anchor, monthly_anchor) WHERE payouts_paused_reasons = '{}'` — その日が支払日の加盟店を選ぶ（`sweeper`）。
-- 理由が空かは、入金を作るトランザクションと、銀行への依頼の直前（[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 4.2 節の 2）に、この行をロックして見る。
+- CHECK：`schedule_interval <> 'weekly' OR weekly_anchor IS NOT NULL`、`schedule_interval <> 'monthly' OR monthly_anchor BETWEEN 1 AND 31`。
+- 索引：`(schedule_interval, weekly_anchor, monthly_anchor)` — その日が支払日の加盟店を選ぶ（`sweeper`）。終わっていない `payout_pauses`（2.12 節）がある加盟店は外す。
+- 止める理由が残っていないかは、入金を作るトランザクションと、銀行への依頼の直前（[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 4.2 節の 2）に、この行をロックしてから `payout_pauses` を見る。
 - 変更は重要な操作（再認証、監査。[auth-and-keys.md](../auth-and-keys.md) の 3.4 節）。S1 の量：1 万行。
 
 ### 2.2 `bank_accounts`
@@ -396,3 +402,23 @@ erDiagram
 
 - キー：PK `(export_date)`。作り直すときは古い行を `superseded` にして S3 のキーを変える（締めた月は作り直さない）。
 - 保持：10 年。S1 の量：1 日 1 行。
+
+### 2.12 `payout_pauses`
+
+入金を止めている理由。1 件 1 行で、終わっても行は残す。定義元：[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 2 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `account_id` | `uuid` | NOT NULL | — | |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `currency` | `text` | NOT NULL | `'jpy'` | |
+| `kind` | `text` | NOT NULL | — | `bank_account_invalid`・`negative_balance`・`risk_hold`・`bank_account_changed` |
+| `source_id` | `uuid` | NULL | — | もとになった審査（`risk_reviews`）か口座（`bank_accounts`）。マイナス残高は NULL |
+| `started_at` | `timestamptz` | NOT NULL | — | |
+| `ended_at` | `timestamptz` | NULL | — | 付けた処理だけが入れる |
+
+- キー：PK `(account_id, id)`。FK `(account_id, currency)` → `payout_settings`。部分 UK `(account_id, currency, kind, source_id) NULLS NOT DISTINCT WHERE ended_at IS NULL` — 同じ理由を 2 行にしない。
+- CHECK：`kind IN (...)`、`(kind = 'negative_balance') = (source_id IS NULL)`。
+- 書くトランザクションは、先に `payout_settings` の行をロックする。
+- 終わらせるのは、`risk_hold` はその審査の結論、`bank_account_changed` はその口座の `payouts_blocked_until` が過ぎた時、`bank_account_invalid` は口座の照合の成功か入金先の変更、`negative_balance` は残高が 0 以上に戻った時。
+- 保持：取引の終了から 7 年。S1 の量：少ない（入金を止めた回数）。

@@ -92,7 +92,7 @@ CREATE POLICY owner_only ON <t>
 | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。DDL |
 | `auth` | `auth` | `auth` スキーマの読み書き。`users`・`profiles`・`user_contacts`・`user_birthdates` の登録の書き込み（Accounts の内部の関数を通す） |
-| `accounts` | `accounts` | `users`（`handle`・`state`・`protected`・`login_policy`・`age_band`・`pinned_post_id`・`flags`・`state_version`）、`profiles`、`handle_holds`、`account_state_history`、本人だけのアカウントの表 |
+| `accounts` | `accounts` | `users`（`handle`・`locked_at`・`deactivated_at`・`deleted_at`・`protected`・`login_policy`・`age_band`・`pinned_post_id`・`flags`・`state_version`）、`profiles`、`handle_holds`、`account_state_history`、本人だけのアカウントの表 |
 | `post` | `post` | `posts`（`state`・`deleted_at`・`state_version`・`has_media`）と抜き出しの表、`post_requests`、`short_links`、`drafts`、`post_origin_logs`（`INSERT` だけ）、`tid_generator_leases`、`media`（`attached` への遷移） |
 | `graph` | `graph` | 関係の表、`users.graph_version` |
 | `engagement` | `engagement` | `likes`・`user_likes`・`reposts`・`bookmarks`、リポストの `posts` の行 |
@@ -158,7 +158,7 @@ RLS の前に他人の行を引く必要がある処理は、`SECURITY DEFINER` 
 | 0 | 1 | `LABEL_ACCOUNT` | `label_account` |
 | 1 | 2 | `REDUCE_ACCOUNT` | `reduce_account` |
 | 2 | 4 | `READ_ONLY` | `read_only`（期限と解除の条件は `account_mod_detail`） |
-| 3 | 8 | `SUSPENDED` | `suspend`（`users.state = suspended` と一緒に立つ） |
+| 3 | 8 | `SUSPENDED` | `suspend`（生成列の `users.state` に、そのまま効く） |
 | 4 | 16 | `FEATURE_LIMIT` | `feature_limit`（種類と値は `account_mod_detail.feature_limits`） |
 
 - 要約は、対象に効いている `moderation_actions` の行を全部畳み込んで計算し直す（一番新しい行だけを見ない）。措置のサービスの外で書かない（lint）。

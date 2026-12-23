@@ -14,7 +14,7 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [data-model/global-directory-and-identity.md](data-model/global-directory-and-identity.md) | ショップ → ポッドの正本、ホストと世代、ライフサイクル、削除の作業、熱い集まり、スタッフのアカウント、セッション、組織と SSO、パートナー、署名の鍵、ポッドの `domains` | 19 |
+| [data-model/global-directory-and-identity.md](data-model/global-directory-and-identity.md) | ショップ → ポッドの正本、ホストと世代、ライフサイクル、凍結の理由、削除の作業、熱い集まり、スタッフのアカウント、セッション、組織と SSO、パートナー、署名の鍵、ポッドの `domains` | 21 |
 | [data-model/shops-and-staff.md](data-model/shops-and-staff.md) | ポッドのショップの設定、スタッフの所属・役割・招待、協力者の依頼、顧客・住所・セッション | 9 |
 | [data-model/catalog-and-media.md](data-model/catalog-and-media.md) | 商品、オプション、バリエーション、価格の履歴、メディア、公開、コレクション、売れた数、メタフィールド、商品の区分 | 14 |
 | [data-model/pricing-taxes-and-invoices.md](data-model/pricing-taxes-and-invoices.md) | マーケット、為替・通貨・言語、税率、ショップの税の設定、注文と返金の税率ごとの値、文書と番号、登録番号 | 17 |
@@ -23,7 +23,7 @@
 | [data-model/carts-and-checkouts.md](data-model/carts-and-checkouts.md) | チェックアウト、行、遷移、価格の写し、送信の冪等、最終確認画面の枠、保存したカート、郵便番号 | 9 |
 | [data-model/discounts.md](data-model/discounts.md) | 割引、バージョン、コード、対象、使用の回数の枠・買い手ごと・引き当て・合計 | 8 |
 | [data-model/payments.md](data-model/payments.md) | 決済の試行と結果、Webhook の inbox、照会の予定、提供者の設定、日次の突き合わせ | 6 |
-| [data-model/orders-and-fulfillment.md](data-model/orders-and-fulfillment.md) | 注文、行、遷移、番号、配送の指示、配送、送料の表、配送の日時、運送会社の型・書き出し・取り込み・連携、通知のひな形 | 21 |
+| [data-model/orders-and-fulfillment.md](data-model/orders-and-fulfillment.md) | 注文、行、遷移、番号、配送の指示と保留、配送、送料の表、配送の日時、運送会社の型・書き出し・取り込み・連携、通知のひな形 | 22 |
 | [data-model/returns-and-refunds.md](data-model/returns-and-refunds.md) | 返品、返品の行と規則、返金、返す単位、返金の遷移 | 6 |
 | [data-model/themes-and-storefront.md](data-model/themes-and-storefront.md) | テーマとバージョン、特定商取引法の表示、スクリプトの許可、ページ、メニュー、Storefront API のトークン、永続化したクエリ、リダイレクト | 9 |
 | [data-model/search.md](data-model/search.md) | 同義語、検索の数え上げ、候補、おすすめ、索引の作り直し | 5 |
@@ -35,13 +35,13 @@
 | [data-model/ops-and-pods.md](data-model/ops-and-pods.md) | ポッドと組、ショップの重さ、移し替え（停止の印、中継の窓、当てた LSN、行の数）、outbox と読み出しの位置、照合の不一致、移行、デプロイ、API のバージョン、DR、段の予定、レビュー、見張りの一覧 | 20 |
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：Valkey（ポッド・全体）、KeyValueStore、S3、SNS・SQS と事象の封筒、Webhook の本文と依頼、価格の写しの JSON、OpenSearch、関数の入出力、Loom の IR、エッジのキャッシュの鍵、トークンの形、AppConfig とログ | — |
 
-合計：Aurora の 205 表。ポッドの DB は 146（`public` のテナントの表 126、`sys` の RLS の外の表 20）、全体の DB は 59。同じ名前で全体とポッドの両方にある参照のデータの表（`tax_rates`・`postal_codes`・`carrier_profiles`・`product_categories`）と `data_keys`・`schema_migrations` は、両方を数えた。ER 図は 22 個（領域ごとに 20 個、4 節の全体図 1 個、5 節の道筋 1 個）。
+合計：Aurora の 208 表。ポッドの DB は 148（`public` のテナントの表 127、`sys` の RLS の外の表 21）、全体の DB は 60。同じ名前で全体とポッドの両方にある参照のデータの表（`tax_rates`・`postal_codes`・`carrier_profiles`・`product_categories`）と `data_keys`・`schema_migrations` は、両方を数えた。ER 図は 22 個（領域ごとに 20 個、4 節の全体図 1 個、5 節の道筋 1 個）。
 
 ## 2. 置き場所
 
 | 置き場所 | 中身 | テナントの分離 | 詳細 |
 | --- | --- | --- | --- |
-| ポッドの Aurora PostgreSQL 18（ポッドごと。大阪に Global Database） | ショップのデータの正本（商品、在庫、チェックアウト、注文、決済、テーマ、顧客、監査）、outbox、全体の写し | FORCE RLS と `SET LOCAL app.shop_id`。RLS の外は `sys` の 20 表だけ（3.3 節） | 3 節、各 `data-model/` |
+| ポッドの Aurora PostgreSQL 18（ポッドごと。大阪に Global Database） | ショップのデータの正本（商品、在庫、チェックアウト、注文、決済、テーマ、顧客、監査）、outbox、全体の写し | FORCE RLS と `SET LOCAL app.shop_id`。RLS の外は `sys` の 21 表だけ（3.3 節） | 3 節、各 `data-model/` |
 | 全体の Aurora PostgreSQL 18（1 つ。大阪に Global Database） | ショップ → ポッド、ホストと世代、スタッフのアカウント、アプリの登録、プランと請求、参照のデータ、待合室の設定、運用 | ショップのデータを持たない（ID・ハンドル・額・数だけ）。サービスごとのスキーマとロール（3.1 節） | 各 `data-model/` |
 | ポッドの Valkey | カート、トークンの写し、費用のバケット、セマフォ、表示の在庫、サーキットブレーカー | 鍵の先頭 `{<shop_id>}:`。失ってよい | [stores.md](data-model/stores.md) の 1.1 節 |
 | 全体の Valkey | 待合室（`wr:{<sale_id>}:`）、identity（`id:`） | ショップのデータの値を持たない | 同 1.3 節 |
@@ -57,9 +57,9 @@
 
 | DB | スキーマ | 中身 | RLS |
 | --- | --- | --- | --- |
-| ポッド | `public` | ショップのデータの表（126） | 全部 FORCE RLS（3.3 節） |
+| ポッド | `public` | ショップのデータの表（127） | 全部 FORCE RLS（3.3 節） |
 | ポッド | `sys` | RLS の外の 21 表（下の一覧）。ショップのデータの列を持たない | なし。ロールで絞る |
-| 全体 | `directory` | `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_deletion_jobs`、`hotset_stats`、`pods`、`pod_groups`、`shop_load`、`shop_moves` | なし。`shop-directory`・`shop-mover`・`placement-planner` のロール |
+| 全体 | `directory` | `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_freeze_causes`、`shop_deletion_jobs`、`hotset_stats`、`pods`、`pod_groups`、`shop_load`、`shop_moves` | なし。`shop-directory`・`shop-mover`・`placement-planner` のロール |
 | 全体 | `identity` | アカウント、セッション、組織、SSO、パートナー、監査、署名の鍵 | なし。`identity` のロール |
 | 全体 | `registry` | 開発者、アプリ、バージョン、埋め込み、審査、関数、機械語 | 開発者の画面の経路だけ RLS（`developer_org_id`。D-2） |
 | 全体 | `billing` | プランの上限、購読、利用量、請求、取り分 | なし。`billing` のロール |
@@ -649,7 +649,7 @@ erDiagram
 
 | # | 決めたこと | 理由 |
 | --- | --- | --- |
-| D-1 | ポッドの DB は `public`（テナントの表）と `sys`（RLS の外の 20 表）。全体の DB はサービスごとのスキーマ（`directory`・`identity`・`registry`・`billing`・`waiting_room`・`ref`・`security`・`ops`） | ADR-0003 の一覧を表の名前で具体にし、CI で照らせるようにする |
+| D-1 | ポッドの DB は `public`（テナントの表）と `sys`（RLS の外の表。初めは 20、2026-12-24 から 21）。全体の DB はサービスごとのスキーマ（`directory`・`identity`・`registry`・`billing`・`waiting_room`・`ref`・`security`・`ops`） | ADR-0003 の一覧を表の名前で具体にし、CI で照らせるようにする |
 | D-2 | 全体の DB の RLS は、`registry` の開発者の画面の経路だけ（`developer_org_id`）。ほかはサービスのロールとスキーマの権限で分ける | ADR-0003 の「所有者の条件で RLS」を、人の画面が直接読む経路だけに絞る |
 | D-3 | ポッドの側のショップの 1 行 `shop_settings` を置き、`published_theme_version_id`、ライフサイクルとプランの写し、基本の通貨、時間帯、注文の番号の飾り、自動の待合室の設定を集めた | 領域の文書の `shops.published_theme_version_id` は全体の表を指していた。data-model の 5 節の持ち越しを閉じた |
 | D-4 | 在庫の方針（`deny`・`continue`・`untracked`）と重さの正本はバリエーション（ADR-0014）。枠の行に写しの `policy_deny` を持ち、CHECK `NOT policy_deny OR available >= 0` にした。`inventory_items` は方針と重さを持たない | 2 つの領域の文書が同じ値を 2 か所に持っていた。CHECK は他の表を見られないので、枠の行に印が要る |

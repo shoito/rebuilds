@@ -85,7 +85,7 @@ QA は Design 段の承認者として、各変更の `spec.md` を次の観点�
 | 埋め込み・リンクのカード | App API | ログインしていない人として判定する |
 | メディアの配信 | Media、CDN | 削除・措置から 60 秒で配信を止める。鍵アカウントのメディアの URL の期限 |
 | DM の中の投稿の共有 | DM | 受け手として判定する |
-| データの書き出し | Accounts（書き出しのジョブ。[security.md](architecture/security.md) の 7.5 節） | 本人のデータだけ。A の書き出しに A 以外の本人だけの表の行と、A から見えない公開の行が入らない（PROP-SEC-003）。`locked` の間は作らない |
+| データの書き出し | Accounts（書き出しのジョブ。[security.md](architecture/security.md) の 7.5 節） | 本人のデータだけ。A の書き出しに A 以外の本人だけの表の行と、A から見えない公開の行が入らない（PROP-SEC-003）。ロック（`locked_at`）がある間は、`suspended`・`deactivated` でも作らない |
 | 削除の直後 | Post、全経路 | 削除の直後に `ps:` の書き込みが失敗し、Relay も止まっても、60 秒以内に全経路で見えない（`ps:` の寿命 45 秒。[posts-and-ids.md](architecture/posts-and-ids.md) の 6 節） |
 | アカウントの停止・凍結の直後 | Accounts、全経路 | 停止・凍結の後、全経路でその人の投稿とプロフィールを返さない（鍵の切り替えと同じ扱い。[accounts-and-auth.md](architecture/accounts-and-auth.md) の 8.1 節） |
 | クライアントの手元の写し | クライアント（[clients.md](architecture/clients.md) の 4.4 節の消す規則） | ブロック・削除の後、オンラインの端末で 60 秒以内に画面から消える |
@@ -209,7 +209,7 @@ SLI・SLO・アラート・リリースとロールバックは、Ops の [runbo
 | Epic | 重点 | リリースの合否基準 |
 | --- | --- | --- |
 | E1 基盤 | RLS、outbox、`tid`、計装 | 本人だけの表の RLS の検査が必須の検査に入っている（一覧は [data-model.md](architecture/data-model.md) の 3.2 節）。`tid` の性質ベーステスト（PROP-TID-001・002）が通る。outbox の途中の失敗の結合テスト。ログに中身を書くコードを lint が拒否し、カナリアの文字列の走査が通る。PROP-SEC-002（監査ログが消えない）。PROP-INFRA-001（シャードの分割の後の順） |
-| E2 アカウントとプロフィール | 登録、ログイン、鍵の切り替え | DT-AUTH-001・002 の全行、PROP-AUTH-001・002。鍵の切り替えと停止・凍結の後、承認のない人に投稿が見えない（漏れの経路の表の該当の行）。アプリの止める条件（[delivery.md](architecture/delivery.md) の 4.3 節）と滑らかさの基準（[clients.md](architecture/clients.md) の 5.2 節）。PROP-CLI-001・002。登録の年齢の扱いは法務の L5 の後 |
+| E2 アカウントとプロフィール | 登録、ログイン、鍵の切り替え | DT-AUTH-001・002 の全行、PROP-AUTH-001〜003。鍵の切り替えと停止・凍結の後、承認のない人に投稿が見えない（漏れの経路の表の該当の行）。アプリの止める条件（[delivery.md](architecture/delivery.md) の 4.3 節）と滑らかさの基準（[clients.md](architecture/clients.md) の 5.2 節）。PROP-CLI-001・002。登録の年齢の扱いは法務の L5 の後 |
 | E3 投稿 | 文字数、`visible()` の骨格 | 文字数の例の集まりでクライアントとサーバーが一致。PROP-POST-001〜005、DT-POST-001・002 の全行。投稿の p99 300ms。削除から 60 秒で全経路から消える（その時点の経路。`ps:` の書き込みの失敗と Relay の停止を重ねたシナリオを含む） |
 | E4 フォローの関係 | 2 つの表、ブロック | PROP-GRAPH-001〜006。DT-GRAPH-001・002 の全行。閲覧者の集合の更新を失敗させても、修復の後に全経路で相手の投稿が出ない。2.2.3 節の「閲覧者の集合」 |
 | E5 ホームのタイムライン | fan-out、作り直し | **`fanout-poc` の結果が記録されている**。PROP-TL-001〜007 が夜間の完全版で通る（PROP-TL-003：作り直しの最中の投稿を含む）。PROP-CLI-003。2.2.3 節の、検索とリージョン以外の全部。瞬間のピークの `burst` の出入りのシナリオ。瞬間のピークで NFR-002 の p99 30 秒。作り直し p99 2 秒 |

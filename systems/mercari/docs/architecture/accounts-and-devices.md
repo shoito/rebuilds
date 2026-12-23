@@ -85,7 +85,7 @@ sequenceDiagram
 | 受け付ける番号 | 日本の携帯の番号（`+81` の 70・80・90 で始まるもの）。050 の IP 電話と国外の番号は MVP で受けない（本システムの値。SMS の悪用の料金の対策を兼ねる） |
 | コード | 6 桁、10 分で失効、照合 5 回で失効 |
 | 送り直し | 60 秒の後。1 番号 1 日 5 通、1 IP 1 時間 10 通、1 端末 1 日 10 通 |
-| 1 番号のアカウント | 有効なアカウント（`active`・`restricted`・`locked`）は 1 つ。`accounts.phone_hmac` に部分一意の索引 |
+| 1 番号のアカウント | `deleted`・`phone_unbound` でないアカウントは 1 つ。`accounts.phone_hmac` に部分一意の索引。停止の間と、退会の猶予の 30 日の間も、番号を押さえる（2026-12-24 に足した） |
 | 番号の持ち方 | 平文は `identity` の封筒の暗号化の列（[security.md](security.md) の 5 節）。引くのは HMAC（`phone_hmac`） |
 | ニックネーム | 1〜20 文字。禁止の語の辞書（[trust-and-safety.md](trust-and-safety.md)）と、電話番号・メールアドレスの形を拒む |
 
@@ -168,7 +168,7 @@ flowchart LR
 
 | # | 操作 | 条件 | 求めること | 待ち |
 | --- | --- | --- | --- | --- |
-| 1 | どれでも | アカウントが `locked`・`suspended` | 拒む（403） | — |
+| 1 | どれでも | 錠（`locked_at`）がある、またはアカウントが `suspended`・`deleting` | 拒む（403） | — |
 | 2 | 振込の口座の登録・変更 | — | 直近 10 分の `strong`（パスキーがなければ SMS とメールの 2 つのコード） | 新しい口座への振込は 72 時間待つ |
 | 3 | 振込の申請 | 直近 72 時間に、新しい端末の `sms` のログイン、`recovery`、電話番号・メール・口座の変更がある | 直近 10 分の強い確認 | 申請は受け付け、実行は 72 時間の終わりまで待つ |
 | 4 | 振込の申請 | それ以外 | 直近 10 分の強い確認 | なし |
@@ -181,7 +181,7 @@ flowchart LR
 | 11 | それ以外の操作 | — | セッションだけ | なし |
 
 - 「強い確認」は、パスキーがあればパスキー、なければ SMS のコード（2 の行はメールのコードも）。
-- 72 時間の待ちは、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による売上金の保留（[ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) の人の審査を要る措置）ではない。`identity` は `account_holds`（理由、終わりの時刻）を書き、`payouts` は振込の実行の前に `payoutHoldUntil(user)` を読む（[payouts-and-points.md](payouts-and-points.md)）。アカウントが `locked` の間は、終わりのない待ちを返す。最後に錠を解いた時刻も一緒に返す（7.3 節）。
+- 72 時間の待ちは、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による売上金の保留（[ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) の人の審査を要る措置）ではない。`identity` は `account_holds`（理由、終わりの時刻）を書き、`payouts` は振込の実行の前に `payoutHoldUntil(user)` を読む（[payouts-and-points.md](payouts-and-points.md)）。錠（`accounts.locked_at`）がある間は、`status` が何であっても、終わりのない待ちを返す。最後に錠を解いた時刻も一緒に返す（7.3 節）。
 - 待ちの始まりで、`security` の通知を全経路に送る（「振込の口座が変わりました。心当たりがなければ…」）。
 
 ### 7.3 回復と「これは私ではない」
@@ -191,8 +191,8 @@ flowchart LR
 - 「これは私ではない」（`security` の通知と、セッションの一覧から押せる）：アカウントを `locked` にし、全セッションを取り消し、振込を止め、まだまとめていない振込の申請を取り消し、CS の案件を作る。進行中の取引は続ける（相手の買い手・売り手を守るため。発送の画面と受取評価は CS が代わりに進められる）。
 - `locked` は、CS の担当が次の順に進めて、最後に解く。
   1. **本人を確かめる。** 本人が「自分ではない」と言った最初の変更より前からあるパスキーか、本人確認（eKYC）を使う。パスキーは乗っ取った者も足せる（7.2 節の 8）ので、持っているだけでは本人の証拠にしない。本人だと言う人が 2 人いるときと、前から入られていた疑いがあるときは、eKYC で決める。
-  2. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、電話番号、メールアドレス、振込の口座、配送先の住所である。最近足されたものだけに絞らない。パスキーはその場で使えたもの、電話番号とメールアドレスはその場でコードを受け取れたものだけを残す。残さなかったものは消し、電話番号・メールアドレス・口座は前の値に戻す。
-  3. **`locked` を解き、解いた時刻（`accounts.lock_released_at`）を書く。** 先に解くと、見直しが終わるまでの間に、残っているパスキーで入られる。
+  2. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、電話番号、メールアドレス、振込の口座、配送先の住所である。最近足されたものだけに絞らない。パスキーはその場で使えたもの、電話番号とメールアドレスはその場でコードを受け取れたものだけを残す。残さなかったものは消し、電話番号・メールアドレス・口座は前の値に戻す。退会の申請も見せ、本人が頼んだものでなければ取り消す。
+  3. **錠（`locked_at`）を消し、解いた時刻（`accounts.lock_released_at`）を書く。** 先に解くと、見直しが終わるまでの間に、残っているパスキーで入られる。
 - 解く前に頼まれた振込の申請は、解いた後も送らない。頼んだのは、乗っ取った者かもしれない（[payouts-and-points.md](payouts-and-points.md) の 4.2 節）。
 
 > 2026-12-24 の注記：前は、どのパスキーでも錠を解けた。元に戻すものは口座と電話番号だけで、足されたパスキーと、変えられたメールアドレスが残った。振込は 72 時間の待ちだけを見ていて、錠では止まらなかった（使い捨てのモデルで確かめた）。
@@ -239,13 +239,15 @@ flowchart LR
 stateDiagram-v2
     [*] --> active
     active --> deleting: 退会の申請（強い確認、9.1 の条件を満たす）
-    deleting --> active: 30 日の中のログインで取り消し
+    deleting --> active: 30 日の中のログインで取り消し（ほかに止める理由がない）
     deleting --> deleted: 30 日の後の消去の処理
     deleted --> [*]
 ```
 
-- `deleting`：全セッションを取り消し、プロフィールと出品を非公開にし、通知を止める。30 日の間はログインで取り消せる。
-- `accounts.status` を変えるトランザクションは（退会に限らず、停止・解除・`locked` も）、`status_version` を 1 上げ、outbox に `account.status_changed` を書く。検索は、この事象で売り手の全出品を書き直す（[search-and-discovery.md](search-and-discovery.md) の 4.4 節）。
+- `deleting`：全セッションを取り消し、プロフィールと出品を非公開にし、通知を止める。30 日の間はログインで取り消せる。錠がある間は、30 日が過ぎても消さない。退会を頼んだのが、乗っ取った者かもしれない。
+- **`accounts.status` は、覚えておく値ではなく、残っている理由から求める値である。** 理由は別々に持つ：退会（`deleting_until`・`deleted_at`）、T&S の措置（`applied_measures` に 1 件 1 行。[trust-and-safety.md](trust-and-safety.md) の 9.2 節）、錠（`locked_at`）、番号の切り離し（`phone_unbound_at`）。`status` は、`deleted`・`deleting`・`suspended`・`locked`・`phone_unbound`・`restricted` の順に、当てはまる最初のものにする。1 つが終わったら、残りから求め直す。`active` を直接書かない。
+- **止めるかどうかは、`status` ではなく、その理由を見て決める。** 理由ごとに禁じることが違う。措置の後ろに錠が隠れていても、振込は止まったままにする。
+- 理由を足すか終わらせるトランザクションは、`status` が変われば `status_version` を 1 上げ、outbox に `account.status_changed`（`status` と、錠の有無 `locked`）を書く。検索は、この事象で売り手の全出品を書き直す（[search-and-discovery.md](search-and-discovery.md) の 4.4 節）。
 - `deleted` への処理（`account-eraser` のジョブ。冪等で、段ごとに記録する）：
   1. 公開のプロフィールを消し、ニックネームを「退会したユーザー」にする。
   2. 出品を検索から外す（売れた品の検索からも外す）。写真は [listings-and-photos.md](listings-and-photos.md) の保持の規則で消す。
@@ -255,7 +257,9 @@ stateDiagram-v2
   6. 台帳の仕訳、取引の記録、措置の記録、監査ログは残す（会計と法令の保持。期間は法務の確認待ち：L5・L8。利用者の ID のまま、個人のデータを含まない）。
   7. 取引の相手から見た取引の画面とメッセージは、相手のデータとして保持の期間まで残し、名前は「退会したユーザー」にする。
 - 本人確認の書類と結果は、[identity-verification.md](identity-verification.md) の保持の規則（法務の確認待ち：L2・L5）に従う。
-- 再登録：退会が終わった番号は再び登録できる。ただし、T&S の措置で `suspended` のまま退会したアカウントの番号は、`phone_hmac` で登録を拒む（期間は法務の確認待ち：L5）。
+- 再登録：退会が終わった番号は再び登録できる。ただし、停止の措置が残ったまま退会したアカウントの番号は、`phone_hmac` で登録を拒む（期間は法務の確認待ち：L5）。
+
+> 2026-12-24 の注記：前は、`status` が 1 つの値で、後から付いた理由が前の理由を上書きした。錠の間に措置が付いて終わると、本人を確かめる前に錠が解けた。措置の間に新しい電話番号を足すと、停止が解けた。退会の申請の後に錠がかかると、錠を解いた後、本人の退会の申請が消えた（使い捨てのモデルで確かめた）。
 
 ## 10. 未成年（ADR-0068）
 
@@ -322,7 +326,7 @@ stateDiagram-v2
 
 | 置き場所 | 中身 | 鍵・索引 | 節 |
 | --- | --- | --- | --- |
-| core：`accounts` | `id`、`status`（`active`・`restricted`・`locked`・`suspended`・`phone_unbound`・`deleting`・`deleted`）、`phone_hmac`、`phone_ct`、`email_hmac`、`email_ct`、`email_verified_at`、`birth_date_ct`、`minor_consent_at`・`minor_consent_version`、`created_at`、`deleting_until`、`lock_released_at`。本人の FORCE RLS | `phone_hmac` の部分一意（有効な状態）、`email_hmac` | 4、9、10 |
+| core：`accounts` | `id`、`status`（`active`・`restricted`・`locked`・`suspended`・`phone_unbound`・`deleting`・`deleted`）、`phone_hmac`、`phone_ct`、`email_hmac`、`email_ct`、`email_verified_at`、`birth_date_ct`、`minor_consent_at`・`minor_consent_version`、`created_at`、`deleting_until`、`locked_at`、`lock_released_at`、`phone_unbound_at`。本人の FORCE RLS | `phone_hmac` の部分一意（有効な状態）、`email_hmac` | 4、9、10 |
 | core：`passkeys` | 資格情報の ID、公開鍵、署名の数、AAGUID、作成・最後の利用。本人の FORCE RLS | `(user_id)`、資格情報の ID の一意 | 5.1 |
 | core：`sessions`、`refresh_tokens` | 系列の ID、今のアクセスのトークンのハッシュ（`access_token_hash`）、`device_id`、強さ（`strong`・`sms`・`recovery`）、ログインの時刻、最後の利用、取り消しの時刻と理由。更新のトークンの履歴は `refresh_tokens`（再使用の検出。[data-model.md](data-model.md) の D-8） | `access_token_hash` の一意、`(user_id)`、`refresh_tokens.token_hash` | 5 |
 | core：`devices` | 6 節の欄 | `(user_id, last_seen_at)` | 6 |
@@ -341,12 +345,13 @@ stateDiagram-v2
 | ID（草案） | 内容 | テスト |
 | --- | --- | --- |
 | DT-ACC-001 | 7.2 節の表の全行 | 表駆動 |
-| PROP-ACC-001 | 任意の登録・番号の変更・退会・再利用の列で、1 つの `phone_hmac` に有効なアカウントは 0 か 1 | 性質ベース（Testcontainers の PostgreSQL、並行） |
+| PROP-ACC-001 | 任意の登録・番号の変更・退会・再利用の列で、1 つの `phone_hmac` に、`deleted`・`phone_unbound` でないアカウントは 0 か 1。退会の取り消しと停止の終わりが、番号の重なりで失敗しない | 性質ベース（Testcontainers の PostgreSQL、並行） |
 | PROP-ACC-002 | 取り消したセッション・端末のトークンは、取り消しの 5 秒後から、どの API でも 401 | 性質ベース（取り消しと要求の並行。写しを作る途中の要求、鍵を消す前の停止、Valkey の主の交代を含む） |
 | PROP-ACC-003 | 更新のトークンの系列で、古いトークンの再使用（2 秒の外）の後、系列のどのトークンも使えない | 性質ベース |
 | PROP-ACC-004 | 任意の操作の列で、`account_holds` の終わりの前に、待ちの対象の振込が実行されない | 性質ベース（`payouts` と結合、仮想の時計） |
 | PROP-ACC-005 | 9.1 節の条件のどれかを満たすアカウントは `deleting` にならない。`deleted` のアカウントの電話番号・メール・住所の平文と金庫の鍵が残らない | 性質ベースと消去の後の走査 |
 | PROP-ACC-006 | 本人と、入り込んだ者の任意の操作の列で、`locked` を解いた後に、本人が残すと言っていないパスキー・電話番号・メールアドレス・口座で、入ることも振り込ませることもできない。解く前に頼まれた振込は実行されない | 性質ベース（`payouts` と結合） |
+| PROP-ACC-007 | 任意の「これは私ではない」・措置（2 件まで）・番号の切り離し・退会の申請と、それぞれの終わりの列で、`status` は残っている理由のうち一番重いものと一致する。錠がある間は、振込も消去も進まない | 性質ベース（仮想の時計） |
 | — | 端末の鍵の署名のない更新の要求、別の端末の鍵の署名は 401 | 結合 |
 | — | 年齢の制限：`ageOf()` の誕生日の境（前日・当日・うるう日） | 単体（仮想の時計） |
 | — | 漏れの経路：公開のプロフィールとエラーの応答に、電話番号・メール・生年月日が出ない | [quality.md](../quality.md) の 2.2.1 節 G |

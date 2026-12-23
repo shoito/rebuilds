@@ -22,7 +22,7 @@ date: 2026-10-10
 1 を採用する。詳細は [orders-and-fulfillment.md](../architecture/orders-and-fulfillment.md) の 5 節。
 
 - 配送の指示の状態：`open` → `in_progress`（最初の配送か、送り状の書き出し）→ `closed`（全数の配送か取り消し）。`on_hold`（事業者の保留、支払い待ちの注文の既定）、`cancelled`。
-- 支払い待ち（`financial_status = pending`）の注文の配送の指示は `on_hold` で作り、支払いの確認で `open` にする。
+- 支払い待ち（`financial_status = pending`）の注文の配送の指示は `on_hold` で作り、支払いの確認で支払い待ちの保留を終わらせる。保留は 1 件ずつ別の行（`fulfillment_holds`）で持ち、1 件も残っていない時だけ `open` にする（2026-12-24 に改めた。理由を 1 つの欄で持つと、事業者が止めた注文が、入金で発送に進んだ）。
 - 配送：配送の指示の行と数、運送会社、追跡の番号を持つ。作成のトランザクションで、行の `fulfilled_qty` を増やし、在庫の `committed` と `on_hand` を減らし（[ADR-0020](0020-inventory-slot-counters-and-reservation-sweep.md)。`committed` を持つ枠を枠の番号の順に減らす）、移動の行を書く（[ADR-0023](0023-inventory-movements-ledger-and-reconciliation.md)）。
 - ピッキングで見つかった破損：`committed` を減らし `unavailable` を増やす調整（理由 `damaged_at_pick`）と、行の取り消し（[ADR-0039](0039-order-status-axes-and-edits.md)）か、別の拠点への移しを、事業者が選ぶ。
 - 拠点の移し：未着手の行の数だけ、新しい拠点で引き当てて確定し（同じトランザクションで元の拠点の `committed` を `available` へ戻す）、新しい配送の指示を作る。

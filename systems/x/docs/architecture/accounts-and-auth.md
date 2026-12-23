@@ -244,9 +244,12 @@ stateDiagram-v2
     locked --> active: 本人の確かめ（パスキー・連絡先の 2 つ）
     active --> suspended: T&S の措置
     locked --> suspended: T&S の措置
-    suspended --> active: 異議で取り消し・期限の満了
+    suspended --> active: 措置がなくなり、ロックもない
+    suspended --> locked: 措置がなくなり、本人の確かめがまだ
     active --> deactivated: 本人の停止
+    suspended --> deactivated: 本人の停止（措置は残る）
     deactivated --> active: 30 日の中でログイン
+    deactivated --> suspended: 30 日の中でログイン（措置が残っている）
     deactivated --> deleted: 30 日の満了
     suspended --> deleted: T&S の永久の措置の後、保持の期間の満了
     deleted --> [*]
@@ -261,16 +264,20 @@ stateDiagram-v2
 | `deleted` | なし | 隠す。行は墓石（tombstone）で残し、中身は消す | なし |
 
 - **鍵アカウント** は状態ではなく、`users.protected` の印である。切り替えは Accounts が outbox（`accounts.protected_changed`）に書き、確定の直後に作者の状態の写し（`as:`）を書く。フォロワーの集合の写し（`vp:`）には触れない。承認済みのフォロワーには、隠す前の確かめで見える（[follow-graph.md](follow-graph.md) の 6 節）。切り替えの直後から、承認のない人には `visible()` が `hide` を返す（[follow-graph.md](follow-graph.md)、[quality.md](../quality.md) の 2.2.1 節）。
-- 状態の遷移は Accounts のサービスだけが書く。`users.state` の更新と outbox（`accounts.state_changed`）を同じトランザクションで書き、検索・通知・カウンターは出来事で後始末する。ホームの写しからは除かない（戻した時に埋め直す人がいない。[timeline-fanout.md](timeline-fanout.md) の 8 節）。`visible()` は `PostState` の作者の状態を見るので、後始末の前でも隠れる（NFR-009）。
-- T&S の措置（`suspended`）は、`moderation_actions` に根拠を書いてから、Accounts の内部の API を呼んで状態を変える（[trust-and-safety.md](trust-and-safety.md)）。
+- **状態は、覚えておく値ではなく、求める値である。** ロック（`locked_at`）、本人の停止（`deactivated_at`）、削除（`deleted_at`）、凍結の措置（`account_mod` の `SUSPENDED`）を別々に持つ。`users.state` は DB の生成列で、削除・停止・凍結・ロックの順に、当てはまる最初のものになる。1 つが終わっても、ほかは消えない。
+- **禁じることは、残っている理由の全部を合わせる。** `state` が示すのは、一番重い理由だけである。書き出し（[security.md](security.md) の 7.5 節）と、30 日の後の削除（8.2 節）は、`state` ではなく `locked_at` を見て止める。
+- 3 つの時刻は Accounts のサービスだけが書く。時刻の更新と outbox（`accounts.state_changed`）を同じトランザクションで書き、検索・通知・カウンターは出来事で後始末する。ホームの写しからは除かない（戻した時に埋め直す人がいない。[timeline-fanout.md](timeline-fanout.md) の 8 節）。`visible()` は `PostState` の作者の状態を見るので、後始末の前でも隠れる（NFR-009）。
+- T&S の措置（`suspended`）は、`moderation_actions` に根拠を書き、同じトランザクションで `account_mod` を計算し直した時に効く。セッションの取り消しは、`moderation.action_applied` を受けた消費者（`ts-stream`）が Accounts の内部の API を呼んで行う（[trust-and-safety.md](trust-and-safety.md)）。
+
+> 2026-12-24 の注記：前は、`users.state` を遷移の矢印どおりに書き換えていた。乗っ取りのロックの間に措置が付いて終わると、本人の確かめなしで開いた。凍結の間に本人が停止してログインし直しても開いた（使い捨てのモデルで確かめた）。
 
 ### 8.2 停止と削除
 
 - 停止（`deactivated`）：本人が重い操作の確かめ（5.4 節）の後に行う。アプリの中に入口を置く（App Store 5.1.1(v)）。
-- 猶予：**30 日**（`policy.deactivation_grace_days`）。中にログインし、戻すを選ぶと `active` に戻る。戻した時、検索の索引は出来事で戻す。ホームの写しは残っているので、そのまま出る。
-- 30 日の満了で、Accounts のジョブが `deleted` に変え、削除の流れ（[security.md](security.md) の 7.2 節）を始める。
+- 猶予：**30 日**（`policy.deactivation_grace_days`）。`deactivated_at` から数える。中にログインし、戻すを選ぶと `deactivated_at` を消す。凍結の措置が残っていれば、`active` ではなく `suspended` に戻る。戻した時、検索の索引は出来事で戻す。ホームの写しは残っているので、そのまま出る。
+- 30 日の満了で、Accounts のジョブが `deleted` に変え、削除の流れ（[security.md](security.md) の 7.2 節）を始める。ロックがある間は変えない。停止したのが、乗っ取った者かもしれないからである。ロックを解く前に、停止の申し出も本人に見せる（[security.md](security.md) の 8.2 節）。
 - 法的な保全（開示・捜査の保全の要請）がかかっているアカウントは、猶予の満了でも中身を消さない（`legal_holds`。[security.md](security.md) の 7.3 節）。本人の画面上は削除済みとして扱う。
-- 凍結の最中に本人が停止しても、凍結の記録は保つ（措置の回避に使わせない）。
+- 凍結の最中に本人が停止しても、凍結の措置は残る（措置の回避に使わせない）。
 
 ## 9. 年齢の扱い（法務の確認待ち：L5）
 
@@ -307,7 +314,7 @@ ADR-0044。**最低の年齢、確かめの方法、未成年への制限の中�
 | 表・置き場所 | 中身 | 種類 |
 | --- | --- | --- |
 | `auth.user`・`auth.session`・`auth.account`・`auth.verification`・`auth.passkey` | Better Auth の表。`auth` スキーマ、`auth` のロールだけ。`user.email`・`user.phone_number` には平文でなく HMAC の値を入れ、`session` に IP を残さない（統合の後の決定） | RLS の外 |
-| `users` | `id`（`tid`）、`handle`、`state`、`protected`、`login_policy`、`age_band`、`account_mod`・`account_mod_detail`（アカウントの措置の要約。[trust-and-safety.md](trust-and-safety.md) の 4.2 節）、`state_version`（作者の状態の写し `as:` のバージョン）、`graph_version`（閲覧者の集合のバージョン。[follow-graph.md](follow-graph.md) の 6 節）、`fanout_mode`・`fanout_mode_changed_at`（[ADR-0003](../decisions/0003-timeline-fanout-hybrid.md)）、`pinned_post_id`（[timeline-fanout.md](timeline-fanout.md) の 9.1 節）、`flags`（`synthetic` など。[observability.md](observability.md) の 4.2 節）、`created_at`、`state_changed_at`、`deleted_at` | 公開の表。他の領域が求めた列も、この表の持ち主の Accounts が足す。`account_mod` は T&S、`graph_version` は Graph、`fanout_mode` は Graph の数の消費者が書く |
+| `users` | `id`（`tid`）、`handle`、`state`（生成列）、`locked_at`、`deactivated_at`、`protected`、`login_policy`、`age_band`、`account_mod`・`account_mod_detail`（アカウントの措置の要約。[trust-and-safety.md](trust-and-safety.md) の 4.2 節）、`state_version`（作者の状態の写し `as:` のバージョン）、`graph_version`（閲覧者の集合のバージョン。[follow-graph.md](follow-graph.md) の 6 節）、`fanout_mode`・`fanout_mode_changed_at`（[ADR-0003](../decisions/0003-timeline-fanout-hybrid.md)）、`pinned_post_id`（[timeline-fanout.md](timeline-fanout.md) の 9.1 節）、`flags`（`synthetic` など。[observability.md](observability.md) の 4.2 節）、`created_at`、`state_changed_at`、`deleted_at` | 公開の表。他の領域が求めた列も、この表の持ち主の Accounts が足す。`account_mod` は T&S、`graph_version` は Graph、`fanout_mode` は Graph の数の消費者が書く |
 | `profiles` | 表示名、自己紹介、アイコン・ヘッダーのメディアの ID、場所、URL | 公開の表 |
 | `user_contacts` | `(owner_id, kind, slot, value_ct, contact_hmac, hmac_kid, verified_at, pending_until)`。`slot` は `current`・`pending`（保留の間の新しい連絡先） | 本人だけの表（RLS） |
 | `user_birthdates` | `(owner_id, birthdate_ct)` | 本人だけの表（RLS）。Accounts だけが読む |
@@ -326,7 +333,7 @@ ADR-0044。**最低の年齢、確かめの方法、未成年への制限の中�
 | 種類 | 対象 |
 | --- | --- |
 | 表駆動 | DT-AUTH-001（結び付け）、DT-AUTH-002（状態 × 操作 × 入口の可否。8.1 節の表を spec の決定表にする）、年齢の区分の境（L5 の値を入れた後） |
-| 性質 | PROP-AUTH-001：任意の取り消し・状態の変更・pub/sub の取りこぼし・写しを作る途中の要求・鍵を消す前の停止の列の後、取り消したセッションは、HTTP の入口で 5 秒、どの入口でも 10 分（写しの TTL）を超えて使えない。PROP-AUTH-002：任意の連絡先の変更と取り消しの列で、保留の間は古い連絡先からの取り消しが必ず勝つ |
+| 性質 | PROP-AUTH-001：任意の取り消し・状態の変更・pub/sub の取りこぼし・写しを作る途中の要求・鍵を消す前の停止の列の後、取り消したセッションは、HTTP の入口で 5 秒、どの入口でも 10 分（写しの TTL）を超えて使えない。PROP-AUTH-002：任意の連絡先の変更と取り消しの列で、保留の間は古い連絡先からの取り消しが必ず勝つ。PROP-AUTH-003：任意のロック・確かめ・措置・措置の終わり・停止・戻しの列で、状態が、残っている理由のうち一番重いものと一致する |
 | 結合 | 登録で `auth.user`・`users`・outbox が 1 つのトランザクションで書かれる（途中の失敗で何も残らない）。鍵の切り替えの後、承認のない人の全経路の読み出しで投稿が出ない（[quality.md](../quality.md) の 2.2.1 節の行） |
 | E2E | 電話・メールの登録、パスキーの登録とログイン、Apple（iOS）、停止と 30 日の中での戻し（仮想の時計）、アプリの中のアカウントの削除の入口 |
 | 負荷 | OTP の送信の上限が攻撃の形（多数の IP、多数の番号）で効く。セッションの確かめが Valkey の喪失で `auth` に回っても NFR-003 を保つ |
@@ -373,7 +380,7 @@ ADR-0044。**最低の年齢、確かめの方法、未成年への制限の中�
 
 ### quality.md
 
-- E2 の合否基準に、DT-AUTH-001・002 の全行と PROP-AUTH-001・002 を足す。
+- E2 の合否基準に、DT-AUTH-001・002 の全行と PROP-AUTH-001〜003 を足す。
 - 漏れの経路の表に「アカウントの状態の変更（停止・凍結）の直後」の主体を足すことを提案する（鍵の切り替えと同じ扱い）。
 
 ### runbooks

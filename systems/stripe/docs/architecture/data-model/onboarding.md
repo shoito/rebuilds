@@ -164,6 +164,7 @@ eKYC、法人番号、反社・制裁・PEP、口座の名義、URL の照合の
 | `account_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `trigger` | `text` | NOT NULL | — | `onboarding`・`dispute_rate`・`refund_rate`・`volume_spike`・`sanctions_match`・`business_change`・`appeal` |
+| `appeal_of` | `uuid` | NULL | — | 異議のとき、もとの審査。異議が `approved` で終わると、もとの拒否がなくなる |
 | `decision` | `text` | NULL | — | `approved`・`rejected`・`reserve`・`request_info`・`no_action` |
 | `reason` | `text` | NULL | — | |
 | `reviewer_operator_id` | `text` | NULL | — | 社内の担当者（SSO の主体） |
@@ -173,6 +174,7 @@ eKYC、法人番号、反社・制裁・PEP、口座の名義、URL の照合の
 | `decided_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(account_id, id)`。索引：`(status, created_at) WHERE status = 'open'` — 社内の審査のキュー（社内の管理画面、`BYPASSRLS` の審査のロール）。
+- FK `(account_id, appeal_of)` → `risk_reviews`。CHECK：`(trigger = 'appeal') = (appeal_of IS NOT NULL)`。
 - 判断は `platform_audit_events` にも残す。保持：7 年。S1 の量：数万行。
 
 ### 2.6 `account_reserves`

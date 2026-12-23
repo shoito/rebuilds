@@ -217,7 +217,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 | 領域 | 性質・決定表 | 2.2.1 節の重点 |
 | --- | --- | --- |
-| [shops-and-pods.md](architecture/shops-and-pods.md) | PROP-POD-001・002、PROP-MOVE-001〜004、DT-SHOP-001 | G、I |
+| [shops-and-pods.md](architecture/shops-and-pods.md) | PROP-POD-001・002、PROP-MOVE-001〜004、PROP-SHOP-001、DT-SHOP-001 | G、I |
 | [catalog-and-pricing.md](architecture/catalog-and-pricing.md) | PROP-CAT-001〜004、DT-CAT-001 | C（通貨の丸め）、G |
 | [taxes-and-invoices.md](architecture/taxes-and-invoices.md) | PROP-TAX-001〜005、DT-TAX-001 | D |
 | [inventory-and-reservations.md](architecture/inventory-and-reservations.md) | PROP-INV-001〜008 | A |
@@ -225,7 +225,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [cart-and-checkout.md](architecture/cart-and-checkout.md) | PROP-CHK-001〜005、DT-CHK-001 | B |
 | [discounts-engine.md](architecture/discounts-engine.md) | PROP-DSC-001〜006、DT-DSC-001 | C |
 | [payments-integration.md](architecture/payments-integration.md) | PROP-PAY-001〜004、DT-PAY-001（提供者ごと） | B |
-| [orders-and-fulfillment.md](architecture/orders-and-fulfillment.md) | PROP-ORD-001〜004、DT-ORD-001 | A、C |
+| [orders-and-fulfillment.md](architecture/orders-and-fulfillment.md) | PROP-ORD-001〜005、DT-ORD-001 | A、C |
 | [returns-and-refunds.md](architecture/returns-and-refunds.md) | PROP-RET-001〜005、DT-RET-001 | A、D |
 | [storefront-themes.md](architecture/storefront-themes.md) | PROP-LOOM-001〜006、DT-LOOM-001 | E |
 | [storefront-api-and-caching.md](architecture/storefront-api-and-caching.md) | PROP-EDGE-001〜004、PROP-SFAPI-001 | G、J、K |
@@ -339,7 +339,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | Epic | 重点 | リリースの合否基準 |
 | --- | --- | --- |
 | E1 基盤 | RLS の検査、RLS の外の表の一覧、ポッドのモジュール、CI の参照の実装の枠、波のデプロイと移行（P）、列の暗号（PROP-SEC-002・003） | RLS の性質ベーステストが緑。波の試験で波 0 で止まる |
-| E2 ショップとポッド | 振り分け（熱い集まりと `edge-router` の一致、PROP-POD-001・002）、移し替え（I）、ライフサイクル（DT-SHOP-001） | 負荷の下の移し替えで不一致 0、停止 10 秒以内 |
+| E2 ショップとポッド | 振り分け（熱い集まりと `edge-router` の一致、PROP-POD-001・002）、移し替え（I）、ライフサイクル（DT-SHOP-001、PROP-SHOP-001） | 負荷の下の移し替えで不一致 0、停止 10 秒以内 |
 | E3 カタログと価格 | 通貨の丸め、比較の価格、CSV の取り込みのファジング | 性質ベーステストが緑 |
 | E4 税とインボイス | 税の端数（D）、レシートの記載 | 参照との比べが夜間 7 日続けて緑。法務の L4 の確認済み |
 | E5 在庫と引き当て | 売り越しなし（A） | 夜間（並行度 200）が 7 日続けて緑。`inventory-hot-row-poc` の結果が記録済み |

@@ -13,6 +13,7 @@
 | `tenant_settings` | テナントの表 | `api` |
 | `tenant_cells` | `public`、RLS の外 | X4（`cell_assigner`）だけ |
 | `cell_moves` | テナントの表 | X4（`cell-move` のワークフロー） |
+| `tenant_suspensions` | テナントの表 | `api`（解約の申し出と取り消し）、契約の作業（未払いと支払い） |
 
 ## 1. ER 図
 
@@ -21,6 +22,7 @@ erDiagram
     tenants ||--o{ tenants : "parent of (one level)"
     tenants ||--|{ tenant_cells : "placed in (by from_ts)"
     tenants ||--o{ cell_moves : "moved by"
+    tenants ||--o{ tenant_suspensions : "suspended by"
     tenants ||--o| tenant_settings : "configured by"
     users ||--o{ memberships : "joins"
     tenants ||--o{ memberships : "has"
@@ -67,6 +69,13 @@ erDiagram
         text to_cell_id
         timestamptz boundary_h
         text state
+    }
+    tenant_suspensions {
+        uuid tenant_id PK
+        uuid suspension_id PK
+        text reason "cancel_requested unpaid"
+        timestamptz grace_until
+        timestamptz ended_at
     }
     tenant_settings {
         uuid tenant_id PK
@@ -183,7 +192,7 @@ erDiagram
 | `parent_tenant_id` | `uuid` | NULL | — | 親の組織。1 段だけ |
 | `name` | `text` | NOT NULL | — | 表示の名前。200 文字まで |
 | `lifecycle_state` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`purging`・`purged` |
-| `suspended_at` | `timestamptz` | NULL | — | 猶予（仮 30 日）の起点 |
+| `purge_after` | `timestamptz` | NULL | — | 消し始めてよい時刻。残っている `tenant_suspensions`（2.17 節）から、理由の種類ごとにいちばん早い `grace_until` をとり、その中でいちばん遅いもの |
 | `legal_hold` | `boolean` | NOT NULL | `false` | 保持の削除・解約の消去・削除の請求の物理の消去を止める |
 | `legal_hold_changed_at` | `timestamptz` | NULL | — | 付け外しは 2 人（本システムの監査に残す） |
 | `authz_version` | `bigint` | NOT NULL | `1` | 役割・所属・データセット・チームの変更で 1 上げる |
@@ -193,7 +202,7 @@ erDiagram
 
 - キー：PK `tenant_id`。FK `parent_tenant_id` → `tenants`。
 - 索引：`(parent_tenant_id) WHERE parent_tenant_id IS NOT NULL` — 親の画面の子の一覧、子の数の上限（100）。
-- CHECK：`lifecycle_state IN (…)`、`parent_tenant_id <> tenant_id`、`lifecycle_state <> 'suspended' OR suspended_at IS NOT NULL`。
+- CHECK：`lifecycle_state IN (…)`、`parent_tenant_id <> tenant_id`、`lifecycle_state <> 'suspended' OR purge_after IS NOT NULL`。
 - トリガー：親が親を持つ組織を拒む（1 段）。`authz_version`・`query_cache_generation` を下げる更新を拒む。`lifecycle_state` は `active ↔ suspended → purging → purged` だけを許す。
 - RLS：テナントの表（`tenant_id = app.tenant_id`）。作成は X4 の `create_tenant(parent?)`（`tenant_cells` の最初の行と同じトランザクション。D-21）。`purging` の後の行の削除は `purge`（X2）が最後に行う。
 - 保持：`purged` の確かめの後に消す（[security.md](../security.md) の 5.3 節。猶予は **L5・L7 の確認待ち**）。
@@ -500,3 +509,21 @@ SCIM 2.0 のトークン（ハッシュだけ）。SCIM の端点の URL は `/s
 - キー：PK `(tenant_id, move_id)`。UK `(tenant_id) WHERE state NOT IN ('done','halted')`（同時に 1 つ）。
 - CHECK：`from_cell_id <> to_cell_id`、`date_trunc('hour', boundary_h) = boundary_h`。
 - RLS：テナントの表。書くのは X4 のワークフロー。保持：1 年。S1 の量：数十行。
+
+### 2.17 `tenant_suspensions`
+
+組織を止めている理由。1 件 1 行で、終わっても行は残す。定義元：[security.md](../security.md) の 5.3 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | `uuid` | NOT NULL | — | |
+| `suspension_id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `reason` | `text` | NOT NULL | — | `cancel_requested`（解約の申し出）・`unpaid`（未払い） |
+| `source_ref` | `text` | NULL | — | 未払いの請求の ID |
+| `started_at` | `timestamptz` | NOT NULL | `now()` | |
+| `grace_until` | `timestamptz` | NOT NULL | — | この理由の猶予の終わり（始まり＋30 日、仮） |
+| `ended_at` | `timestamptz` | NULL | — | 取り消し・支払いで入れる |
+
+- キー：PK `(tenant_id, suspension_id)`。FK → `tenants`。部分 UK `(tenant_id, reason, source_ref) NULLS NOT DISTINCT WHERE ended_at IS NULL`。
+- 書くトランザクションは、先に `tenants` の行をロックし、残っている行から `lifecycle_state` と `purge_after` を求める。
+- RLS：テナントの表。保持：`tenants` の行と同じ。S1 の量：少ない。

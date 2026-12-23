@@ -28,13 +28,17 @@ payout_settings (account_id, currency,
                  monthly_anchor,           -- 1..31（月次）
                  settlement_delay_days,    -- 既定 4 営業日（初回は 7 暦日）
                  default_bank_account_id,
-                 payouts_paused_reasons,   -- 入金を止めている理由の集合。口座の不備、マイナス残高、リスクの停止、口座の変更
                  updated_at,
                  PRIMARY KEY (account_id, currency))
+
+payout_pauses   (account_id, id, currency,
+                 kind,                     -- 入金を止めている理由。口座の不備、マイナス残高、リスクの停止、口座の変更
+                 source_id,                -- もとになった審査か口座
+                 started_at, ended_at)     -- 1 件 1 行。終わったら ended_at を入れる
 ```
 
 - 既定は本家の日本に揃えて `manual`。週次・月次を選べる。日次は提供しない（本家の日本と同じ）。
-- **入金を止める理由は、1 つずつ別に持つ。** 付けた処理だけが、自分の理由を外す。1 つでも残っている間は、入金を作らず、銀行にも依頼しない（3 節、4.2 節の 2）。
+- **入金を止める理由は、1 件ずつ別の行で持つ**（`payout_pauses`）。審査が 2 つあれば、2 行になる。付けた処理が、自分の行だけを終わらせる。終わっていない行が 1 つでもある間は、入金を作らず、銀行にも依頼しない（3 節、4.2 節の 2）。
 - 支払日が休業日なら、翌営業日にずらす。営業日は [ledger.md](ledger.md) の `business_calendars` を使う。
 - **最低入金額** は 1 円（本家の日本。[Payouts](https://docs.stripe.com/payouts)、2026-09-27 に確認）。ただし振込の実費（銀行の振込手数料）を誰が負うかで、実質の下限は変わる。**未検証**：本家の日本の入金手数料の有無と金額（2026-09-27 に確認した範囲では、文書にも [料金](https://stripe.com/jp/pricing) にも記載がない）。決まるまで、入金手数料は 0 円とし、自社の費用に計上する。
 - 入金先の口座は、金融機関コード・支店コード・預金種目（普通・当座）・口座番号・口座名義（カナ）で持つ。名義は全銀の使用文字（半角カナ・英数・一部の記号）に正規化して保存する。
@@ -111,7 +115,7 @@ stateDiagram-v2
 - 振込の依頼人名には、加盟店が設定した `statement_descriptor` を載せる（本家の Payout の `statement_descriptor`）。全銀の使用文字に変換し、桁数を超える部分は切る。
 - 払出口座の残高が足りないと振込は失敗する。締めの前に、払出口座の残高とその回の合計を比べ、足りなければ依頼せず Ops に通知する（資金の移動は人が行う）。
 
-> 2026-12-24 の注記：依頼の直前の見直しを足し、止める理由を 1 つの欄から集合に変えた。前は、止める理由を入金を作る時にだけ見ていた。6:00 に作った後で止めても、9:00 の締めで送られた。理由の欄が 1 つなので、リスクの停止と口座の変更が重なると、片方が終わった時に、もう片方の停止も消えた（使い捨てのモデルで確かめた）。
+> 2026-12-24 の注記：依頼の直前の見直しを足し、止める理由を 1 つの欄から、1 件 1 行の表に変えた。前は、止める理由を入金を作る時にだけ見ていた。6:00 に作った後で止めても、9:00 の締めで送られた。理由の欄が 1 つなので、リスクの停止と口座の変更が重なると、片方が終わった時に、もう片方の停止も消えた。種類ごとに 1 つの印を持つだけでも足りない。審査が 2 つ重なると、片方の結論で、もう片方の停止も消えた（使い捨てのモデルで確かめた）。
 
 ### 4.3 失敗と返却
 
@@ -258,6 +262,7 @@ stateDiagram-v2
 | テーブル | 内容 |
 | --- | --- |
 | `payout_settings` | 入金のスケジュールと入金先 |
+| `payout_pauses` | 入金を止めている理由。1 件 1 行 |
 | `bank_accounts` | 加盟店の入金先の口座（口座番号は暗号化して保存。[security.md](security.md)） |
 | `payouts` | 入金。`status`、`automatic`、`amount`、`arrival_date`、`failure_code`、`failure_balance_transaction_id`、`reconciliation_status`、`retried_by_payout_id`、`batch_id` |
 | `payout_batches` | 銀行への依頼の単位。`bank`、`bank_request_ref`、`status`、`submitted_at` |
@@ -266,7 +271,7 @@ stateDiagram-v2
 | `recon_matches`、`recon_breaks` | 照合の結果と、ブレイク |
 | `gl_exports` | 会計への出力の履歴（日、ファイルのハッシュ、仕訳の ID の範囲） |
 
-`payout_settings`・`bank_accounts`・`payouts` はテナントテーブル（`account_id` と RLS）。`payout_batches`・`settlement_*`・`bank_statement*`・`recon_*`・`gl_exports` は複数の加盟店にまたがるプラットフォームのテーブルで、RLS の例外にする（[data-model.md](data-model.md) の 3.3 節）。列の正本は [data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md)。照合と会計の処理は、RLS を迂回できる専用のロールで動かし、その操作は監査ログに残す（[security.md](security.md)）。
+`payout_settings`・`payout_pauses`・`bank_accounts`・`payouts` はテナントテーブル（`account_id` と RLS）。`payout_batches`・`settlement_*`・`bank_statement*`・`recon_*`・`gl_exports` は複数の加盟店にまたがるプラットフォームのテーブルで、RLS の例外にする（[data-model.md](data-model.md) の 3.3 節）。列の正本は [data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md)。照合と会計の処理は、RLS を迂回できる専用のロールで動かし、その操作は監査ログに残す（[security.md](security.md)）。
 
 ## 9. Event
 

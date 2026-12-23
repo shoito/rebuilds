@@ -145,7 +145,7 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> open: 注文の作成（支払いが pending 以外）
     [*] --> on_hold: 注文の作成（支払いが pending）
-    on_hold --> open: 入金・事業者の保留の解除
+    on_hold --> open: 保留が 1 件も残っていない（入金・事業者の解除）
     open --> on_hold: 事業者の保留
     open --> in_progress: 最初の配送か、送り状の書き出し
     in_progress --> closed: 全数が配送か取り消し
@@ -157,6 +157,9 @@ stateDiagram-v2
 ```
 
 - 配送の指示の行は、注文の行と拠点の組で、数を持つ。行の `fulfilled_qty + cancelled_qty ≤ quantity`。
+- **保留は、1 件ずつ別の行で持つ**（`fulfillment_holds`）。入金は支払い待ちの保留だけを、事業者とアプリの解除は自分の保留だけを終わらせる。支払いを待つ間に事業者が保留した注文は、入金があっても発送に進まない。
+
+> 2026-12-24 の注記：前は、保留の理由を 1 つの欄（`hold_reason`）で持っていた。支払い待ちの注文を事業者が止めようとしても置き場所がなく、入金で `open` になり、発送された（使い捨てのモデルで確かめた）。
 
 ### 5.2 配送の作成
 
@@ -310,6 +313,7 @@ for each プロファイル p（カートの行の集まり）:
 | `order_events` | 軸の遷移、理由のコード、主体 | `(shop_id, order_id, seq)` | 3.3 |
 | `order_number_counters` | 次の番号 | `(shop_id)` | 3.2 |
 | `fulfillment_orders` | 拠点、状態、配送先の写し、配送の日時 | `(shop_id, fulfillment_order_id)`、`(shop_id, order_id)`、`(shop_id, location_id, status)` | 5 |
+| `fulfillment_holds` | 配送の指示の保留。1 件 1 行 | `(shop_id, hold_id)` | 5 |
 | `fulfillment_order_lines` | 注文の行、数、配送・取り消しの数 | `(shop_id, fulfillment_order_id, line_id)` | 5 |
 | `shipments` | 配送の指示、運送会社、追跡の番号、`delivered_at` | `(shop_id, shipment_id)`、`(shop_id, carrier, tracking_number)` 一意 | 5.2、8 |
 | `shipment_lines` | 行と数 | `(shop_id, shipment_id, line_id)` | 5.2 |
@@ -326,6 +330,7 @@ for each プロファイル p（カートの行の集まり）:
 - **PROP-ORD-002（在庫との整合）**：配送で減らした `committed` の和が配送の数の和と一致し、在庫の不変条件（[inventory-and-reservations.md](inventory-and-reservations.md) の 4.2 節）が保たれる。照合の R2 が成り立つ。棚の模型（ある、壊れた、ない、もう出た）と合わせて、取り消しの後の `available` が棚にある数を超えない。
 - **PROP-ORD-003（送料の単調）**：行の重さ・数を増やしても、同じ方法の送料が減らない（無料の閾値を除く）。
 - **PROP-ORD-004（取り消しの額）**：DT-ORD-001 の取り消しの額が、単位の `paid_amount` の和と一致し、返金の和が確定の額を超えない。確定の答えを待つ間の取り消しを含む。
+- **PROP-ORD-005（保留）**：任意の入金・保留・解除の列で、終わっていない保留がある配送の指示は発送に進まず、1 件もない指示は `on_hold` のままにならない。
 - **表駆動**：DT-ORD-001 の全行、5.1 節の遷移、6 節の帯の境目（上限ちょうど、1 g 超え）・閾値の境目・追加の料金の前方一致。
 - **試験のベクトル**：運送会社の型ごとの書き出しの期待の CSV（生成したデータ）、5.3 節の例。
 - **E2E**：注文 → 送り状の書き出し → 追跡の番号の取り込み → 発送の通知。
@@ -335,7 +340,7 @@ for each プロファイル p（カートの行の集まり）:
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E9 | `order-lifecycle` | 3・4 節（ADR-0039。DT-ORD-001、PROP-ORD-001・004） |
-| E9 | `fulfillment-orders` | 5 節（ADR-0040。PROP-ORD-002） |
+| E9 | `fulfillment-orders` | 5 節（ADR-0040。PROP-ORD-002・005） |
 | E9 | `shipping-rate-tables` | 6 節（ADR-0041。PROP-ORD-003） |
 | E9 | `delivery-date-time` | 8.2 節 |
 | E9 | `carrier-csv` | 7 節（ADR-0042） |

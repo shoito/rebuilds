@@ -122,8 +122,9 @@ stateDiagram-v2
 - 遷移は `packages/listings` の `transitionListing(listing_id, event, actor, expected_version)` だけが書く。行を `SELECT ... FOR UPDATE` で取り、決定表（DT-LST-001、下）で次の状態を決め、`listing_events` に行を足し、outbox を書く。
 - `purchaseListing` と取引の遷移の関数は、core の同じトランザクションの中でこの関数を呼ぶ。`on_sale → trading` は、ADR-0002 の条件つきの更新（`status`・`version`・`price` の一致）としてこの関数が書く。
 - `trading` の出品は、措置（`removed`）以外の事象を拒む。売り手は取引中に価格・写真・題名を変えられない。
-- `cancelled`（発送の前）・`payment_expired` の取引で `on_sale` に戻すとき、出品が `removed` なら戻さない（ADR-0002）。発送の後の取り消しは `paused` に戻す（`transactions-and-state-machine.md` の 6.3 節、ADR-0027）。戻すときは `version` を上げ、古い画面からの購入を 409 にする。
+- `cancelled`（発送の前）・`payment_expired` の取引で `on_sale` に戻すとき、出品が `removed` なら戻さない（ADR-0002）。取引中に付いた `hold` が生きていれば、`under_review` にする（行 6a）。発送の後の取り消しは `paused` に戻す（`transactions-and-state-machine.md` の 6.3 節、ADR-0027）。戻すときは `version` を上げ、古い画面からの購入を 409 にする。
 - `under_review` は、入る前の状態を `resume_to`（`on_sale`・`paused`）に持つ。審査で問題がなければそこへ戻す。
+- 措置は 1 件ずつ `applied_measures` の行で持つ（[trust-and-safety.md](trust-and-safety.md) の 9.2 節）。同じ出品に措置が 2 件あれば、1 件が終わっても戻さない（行 17a）。取引中に付いた `hold` も行に残し、取引が取り消された時に効かせる（行 6a）。
 - 取引中に `removed` になっても、取引は最後まで進む。完了・取り消し・期限切れの時、出品は `removed` のままにし、取引の遷移は断らない（行 8a）。断ると、同じトランザクションの取引の遷移も戻り、受け取った品の代金が売り手に渡らず、取り消しの返金もできない。
 - `removed` から戻るのは異議が認められたときだけ。戻り先は取引で決める：進行中の取引があれば `trading`、完了した取引があれば `sold`、どちらもなければ `paused`（売り手が中身を見直して再開する）。取引を見ずに `paused` に戻すと、売れた品を売り手がもう一度販売中にできる。措置の記録は [trust-and-safety.md](trust-and-safety.md) の 9 節。
 
@@ -135,8 +136,10 @@ stateDiagram-v2
 | 2 | どれでも | どれでも | `expected_version` が違う | そのまま（409 `version_mismatch`） |
 | 3 | どれでも（`sold`・`deleted` を除く） | 措置 `remove` | `moderation_actions` の行がある | `removed` |
 | 4 | `on_sale`・`paused`・`screening` | 措置 `hold` | `moderation_actions` の行がある | `under_review` |
-| 5 | `trading` | 措置 `hold` | - | そのまま（審査の案件だけ作る。取引の扱いは紛争の側） |
+| 4a | `under_review`・`removed` | 措置 `hold` | - | そのまま（措置の行だけを足す） |
+| 5 | `trading` | 措置 `hold` | - | そのまま（措置の行を足し、審査の案件を作る。取引の扱いは紛争の側） |
 | 6 | `on_sale` | 購入 | 価格・バージョンが一致 | `trading` |
+| 6a | `trading` | 取引の取り消し・支払いの期限切れ | 生きている `hold` がある | `under_review`（`resume_to` は、行 7・7a の戻り先） |
 | 7 | `trading` | 取引の取り消し（発送の前）・支払いの期限切れ | - | `on_sale` |
 | 7a | `trading` | 取引の取り消し（発送の後） | - | `paused`（品が売り手の手元にあるとは限らない。[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 | 8 | `trading` | 取引の完了 | - | `sold` |
@@ -148,8 +151,9 @@ stateDiagram-v2
 | 13 | `screening` | 規則の判定 | `hold` | `under_review` |
 | 14 | `on_sale` | 停止 | 主体は売り手 | `paused` |
 | 15 | `paused` | 再開 | 同期の検査が `allow`・`review` | `on_sale` |
-| 16 | `under_review` | 審査で問題なし | - | `resume_to` |
-| 17 | `removed` | 異議が認められた | `moderation_actions` の取り消しの行がある | 進行中の取引があれば `trading`、完了した取引があれば `sold`、なければ `paused` |
+| 16 | `under_review` | 審査で問題なし | ほかに生きている措置がない | `resume_to` |
+| 17 | `removed` | 異議が認められた | `moderation_actions` の取り消しの行があり、ほかに生きている措置がない | 進行中の取引があれば `trading`、完了した取引があれば `sold`、なければ `paused` |
+| 17a | `under_review`・`removed` | 審査で問題なし・異議が認められた | ほかに生きている措置がある | 残りに `remove` があれば `removed`、`hold` だけなら `under_review`（`removed` からなら `resume_to` は `paused`。取引があれば行 17 と同じ） |
 | 18 | `draft`・`on_sale`・`paused` | 削除 | 主体は売り手 | `deleted` |
 | 19 | どれでも | 上のどれにも当たらない | - | そのまま（422 `invalid_transition`） |
 

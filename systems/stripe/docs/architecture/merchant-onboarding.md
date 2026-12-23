@@ -122,7 +122,7 @@ account_persons          (account_id, id, relationship, name_kanji, name_kana, d
 verification_checks      (account_id, id, subject_type, subject_id, kind, provider, provider_ref,
                           result, reason_code, checked_at)                     -- eKYC・照合の結果
 verification_documents   (account_id, id, person_id NULL, kind, s3_key, sha256, uploaded_at, purge_after)
-risk_reviews             (account_id, id, trigger, decision, reason, reviewer_operator_id, decided_at)
+risk_reviews             (account_id, id, trigger, appeal_of NULL, decision, reason, reviewer_operator_id, decided_at)
 account_reserves         (account_id, id, kind, percent, window_days, fixed_amount, release_at,
                           status, reason)
 ```
@@ -182,6 +182,9 @@ account_reserves         (account_id, id, kind, percent, window_days, fixed_amou
 - 割賦販売法の上で、契約の解除の情報を加盟店情報交換制度へ登録する義務があるかは法務の確認事項。
 - **加盟店からの解約**：新しい決済を止め、残高の留保と入金は拒否と同じ流れ。データの保持は ADR-0024 に従う。
 - 異議の申し立て（本家の `rejection_appeal`）を受け付け、別の審査担当が見直す。
+- **`disabled_reason` は、覚えておく値ではなく、毎回求める値である。** `evaluateAccountCapabilities` が、残っている理由（期限を過ぎた要件、開いている審査、拒否で終わった審査）を全部見て、いちばん重いものを 1 つ出す。重い順に、`rejected.*`、`listed`、`under_review`、`requirements.past_due`、`requirements.pending_verification`。別の審査が「問題なし」で終わっても、拒否はなくならない。拒否をなくせるのは、その審査への異議だけである（`risk_reviews.appeal_of`）。
+
+> 2026-12-24 の注記：最後の項目を足した。前は、どの理由がいつ消えるかを書いていなかった。値は 1 つしか持てないので、拒否の後に別の審査が「問題なし」で終わると、拒否も一緒に消えうる（使い捨てのモデルで確かめた）。
 
 ## 9. Epic との対応
 

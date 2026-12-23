@@ -286,7 +286,7 @@ flowchart TD
 
 - **形**：ZIP に `manifest.json`（形と目録のバージョン）、`data/<種類>.jsonl`（ID は文字列）、メディアの原本、オフラインで開ける `index.html`。2 GB ごとに分ける。形の変更は足すだけにする（[ADR-0063](../decisions/0063-contract-change-ordering.md)）。
 - **作り方**：Worker のジョブが本人の権限（`app.actor_id`）で読み、公開の表も `visible()` を通す（[ADR-0004](../decisions/0004-single-tenant-and-visibility.md)）。準備ができたらアプリの通知とメールで知らせ、ダウンロードは重い操作の確かめの後に 15 分の署名付きの URL で渡す。要求とダウンロードを監査ログ（6.1 節）に書く。間隔は `policy.export.min_interval_days`（既定 7）。
-- **状態ごとの可否**：`locked` では受け付けず、作りかけも取り消す（乗っ取った人の持ち出しを防ぐ）。`suspended` と `deactivated` の猶予の間は受け付ける。`suspended` の扱いは L12 で変えうる。
+- **状態ごとの可否**：ロック（`users.locked_at`）がある間は、`state` が `suspended` や `deactivated` でも受け付けず、作りかけも取り消す（乗っ取った人の持ち出しを防ぐ）。ロックがなければ、`suspended` と `deactivated` の猶予の間も受け付ける。`suspended` の扱いは L12 で変えうる。
 - **法令の開示の求め**：書き出しで足りない求め（第三者提供の記録、開示の方法の指定、訂正・利用停止など）は、T&S の法令の案件（[ADR-0041](../decisions/0041-legal-requests-and-transparency.md)）の種類として受け、本人の求めとして期限を持つ。本人確認の方法・期限・手数料・対象の範囲は**法務の確認待ち（L12）**。
 
 ## 8. 乗っ取りへの対応
@@ -312,14 +312,15 @@ sequenceDiagram
     participant U as 本人（古い連絡先）
     participant T as T&S
     S->>A: 乗っ取りの疑い（点の高さ）
-    A->>A: users.state = locked、outbox
+    A->>A: users.locked_at を入れる、outbox
     A->>G: 全セッション・アプリのトークンを取り消す（5 秒）
     A->>U: 古い連絡先と全パスキーの持ち主へ知らせ
     A->>T: 案件を作る（直近 24 時間の投稿・変更の一覧）
     U->>A: 本人の確かめ（パスキー、または確認済みの連絡先 2 つ）
     A->>A: 連絡先・パスキーを確かめた時点の状態に戻す
+    A->>U: 停止の申し出があれば見せ、本人のものでなければ取り消す
     T->>T: 乗っ取りの間の投稿を本人と確かめ、削除の候補を示す
-    A->>A: users.state = active
+    A->>A: users.locked_at を消す（措置が残っていれば suspended のまま）
 ```
 
 - `locked` の間、本人はログインできるが、読み出しだけ（[accounts-and-auth.md](accounts-and-auth.md) の 8.1 節）。投稿・DM・フォローはできない。
