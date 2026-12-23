@@ -303,10 +303,10 @@ function questionsHtml() {
     const end = hasLab(s) ? `<b>動かせる</b><a class="min" href="${primer}">資料 ${minutes}</a>` : `<span class="min">${minutes}</span>`;
     return `<li data-subject="${s.id}"><a class="t" href="${hasLab(s) ? lab(s.id) : primer}">${text(question)}</a><p><strong>${esc(s.name)}</strong><span>${esc(s.genre)}</span>${end}</p></li>`;
   };
-  const labs = subjects.filter(hasLab).map((s) => s.name);
+  const labs = subjects.filter(hasLab).length;
   return `
     <h2>${subjects.length} の問い</h2>
-    <p class="small">${text(`動かせるのは、まだ ${labs.join('・')} の ${labs.length} 問だけです。ほかの ${subjects.length - labs.length} 問は、図解の資料を読めます。`)}</p>
+    <p class="small">${text(`「動かせる」と書いた ${labs} 問は、自分で壊して確かめられます。ほかの ${subjects.length - labs} 問は、図解の資料を読めます。`)}</p>
     <div class="cols">
 ${groups.map((g) => `      <div>
         <h3>${esc(g.title)}</h3>

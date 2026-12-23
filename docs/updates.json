@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "動かせるページを公開：Airbnb「同じ夜の部屋が、なぜ二重に予約されないのか」",
+    "url": "systems/airbnb/lab/index.html"
+  },
+  {
+    "date": "2026-12-23",
     "title": "動かせるページを公開：Stripe「なぜタイムアウトした決済を失敗と言わないのか」",
     "url": "systems/stripe/lab/index.html"
   },

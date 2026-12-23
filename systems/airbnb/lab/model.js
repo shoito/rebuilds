@@ -9,7 +9,7 @@
 export const designs = [
   { id: 'look', holds: false },                                          // look first, write later
   { id: 'row', holds: false, row: true },                                // one row per night, held for 10 minutes. As the documents had it until 2026-12-23
-  { id: 'again', holds: false, row: true, again: true },                 // before confirming, look for the row again
+  { id: 'again', holds: false, row: true, again: true },                 // when the news arrives, look for the row before confirming
   { id: 'back', holds: true, row: true, again: true, back: true },       // whoever ends or finds an ended booking returns the money. As the documents have it now
 ];
 
@@ -45,29 +45,29 @@ export function model(design, { silent = 0 } = {}) {
     if (s.news) {
       if (over(s)) can('the news arrives', { news: false, card: design.back && s.card === 'paid' ? 'returned' : s.card });
       else if (s.a === 'booked') can('the news arrives', { news: false });
-      else can('the news arrives', { news: false, ...confirm(s) });
+      else can('the news arrives', { news: false, ...confirm(s, design.again) });
     }
 
     // Ten minutes. After that the watcher asks the card company, and then decides on what it heard.
     if (design.row && s.a === 'pending' && !s.late) can('10 minutes pass', { late: true });
     if (s.late && s.a === 'pending') {
       const cancel = { a: 'cancelled', rowA: false };
-      if (s.heard) can('the watcher decides', { heard: null, ...(s.heard === 'paid' ? confirm(s) : cancel) });
+      if (s.heard) can('the watcher decides', { heard: null, ...(s.heard === 'paid' ? confirm(s, true) : cancel) });
       else can('the watcher asks', { heard: s.card });
       if (!s.heard && s.silent < silent) can('no answer', { silent: s.silent + 1, ...(s.silent === 2 && cancel) }, { failure: true });
     }
     return list;
   }
 
-  // The money is there. Is the night?
-  function confirm(s) {
-    if (!design.again || s.rowA) return { a: 'booked' };
+  // The money is there. Is the night? The watcher always looked. The news did not.
+  function confirm(s, look) {
+    if (!look || s.rowA) return { a: 'booked' };
     if (!s.rowB) return { a: 'booked', rowA: true };
     return { a: 'cancelled', card: 'returned' };
   }
 
   function wrong(s) {
-    if (s.a === 'booked' && s.b === 'booked') return 'two guests, one night';
+    if ((s.rowA || s.a === 'booked') && s.rowB) return 'two guests, one night';
     if (s.a === 'cancelled' && s.card === 'paid') return 'paid, but no room';
     return null;
   }
