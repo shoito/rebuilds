@@ -7,6 +7,12 @@
   <updated>2026-12-23T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
   <entry>
+    <title>題材を追加：Kindle</title>
+    <link href="https://shoito.github.io/rebuilds/systems/kindle/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-kindle</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
     <title>題材を追加：Bitwarden</title>
     <link href="https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/"/>
     <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-bitwarden</id>

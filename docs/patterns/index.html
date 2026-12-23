@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="同じ設計の問題が、どの題材のどの文書に出てくるかをテーマごとにまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223d">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223e">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -76,8 +76,8 @@
 </tr>
 <tr>
 <td>共同編集と同期</td>
-<td>Figma → Notion → Linear → Dropbox → Google カレンダー</td>
-<td>権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン</td>
+<td>Figma → Notion → Linear → Dropbox → Kindle → Google カレンダー</td>
+<td>権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン、中身が変わっても文字で指す位置</td>
 </tr>
 <tr>
 <td>大量のイベント</td>
@@ -442,6 +442,11 @@
 <td>中身を読めないサーバーの上で、端末が値ごとに競合を合わせ、目録で巻き戻しに気づく</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html#conflicts">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md" class="gh">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0027-history-trash-and-long-offline.md" class="gh">ADR-0027</a></td>
 </tr>
+<tr>
+<td>Kindle</td>
+<td>「最後に読んだ所」と「いちばん先」を分け、読んだ時刻で決める。メモの衝突は両方残す</td>
+<td><a href="../../systems/kindle/docs/primer/index.html#two-devices">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md" class="gh">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0041-annotation-merge-by-base-revision.md" class="gh">ADR-0041</a></td>
+</tr>
 </tbody></table>
 <h3>時間</h3>
 <p>有効日付、繰り返し、タイムゾーン、夏時間、tz データベースの更新。</p>
@@ -601,6 +606,11 @@
 <td>7 日の段階のリリースと、異常な終了の率の下限による自動の一時の停止</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#delivery">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0039-phased-release-states-and-auto-pause.md" class="gh">ADR-0039</a></td>
 </tr>
+<tr>
+<td>Kindle</td>
+<td>文字の量で区切った標準ページを、1 会員・1 作品で生涯 1 回だけ数える</td>
+<td><a href="../../systems/kindle/docs/primer/index.html#payout">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0008-subscription-reading-and-payout.md" class="gh">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0058-lifetime-count-at-close.md" class="gh">ADR-0058</a></td>
+</tr>
 </tbody></table>
 <h3>検索と権限</h3>
 <p>索引は遅れて食い違う写し。見えてはいけないものを結果に出さない。</p>
@@ -713,6 +723,11 @@
 <td>パスワードの推測に要る秘密を、別のアカウントに離す</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html#theft-one">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md" class="gh">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md" class="gh">ADR-0075</a></td>
 </tr>
+<tr>
+<td>Kindle</td>
+<td>本の鍵を端末の鍵で包み、買った本の許可に期限を付けない</td>
+<td><a href="../../systems/kindle/docs/primer/index.html#licence">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0006-licence-and-rights-protection.md" class="gh">ADR-0006</a></td>
+</tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
 <p>外へ送るイベントを、署名し、再送し、相手の遅さや悪意から本体を守る。</p>
@@ -794,6 +809,11 @@
 <td>Browser Run</td>
 <td>外す設定のないクローラーの名乗りと robots.txt、サイトの持ち主からの申し出の窓口</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html#crawler">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md" class="gh">ADR-0011</a></td>
+</tr>
+<tr>
+<td>Kindle</td>
+<td>1 会員が動かせる額を、不正の検出ではなく、計算の形で枠に止める</td>
+<td><a href="../../systems/kindle/docs/primer/index.html#payout">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0059-common-share-and-unfunded-reading.md" class="gh">ADR-0059</a></td>
 </tr>
 </tbody></table>
 <h2 id="s4">題材に固有の論点</h2>
@@ -880,6 +900,10 @@
 <tr>
 <td>サーバーが知ることの表、置き場ごとに盗まれて渡るもの、公開鍵の指紋の照合、退職の時の鍵の世代と変えるべきパスワード、運用者が戻せない回復、送り元の決定表、狙い撃ちの Web を防げないこと</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html">Bitwarden</a></td>
+</tr>
+<tr>
+<td>文字で指す位置と改訂の対応表、どの端末でも同じ行になる整数の組版、文字の帳簿で抜けを止める変換、見開きの印、電子ペーパーの跡の予算、販売と利用を分けた取り下げの表、消した後に残るもの</td>
+<td><a href="../../systems/kindle/docs/primer/index.html">Kindle</a></td>
 </tr>
 <tr>
 <td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験</td>

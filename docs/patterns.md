@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | はじめの一歩 | Slack → Stripe → GitHub | outbox と配信、冪等と台帳、権限とイベントの配信。どの題材にも出る土台 |
 | お金 | Stripe → メルカリ → Airbnb → Shopify → Coinbase | 複式簿記の台帳、預かりと決着、結果の分からない決済、売り越しの防止、顧客の資産の分別管理と鍵 |
-| 共同編集と同期 | Figma → Notion → Linear → Dropbox → Google カレンダー | 権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン |
+| 共同編集と同期 | Figma → Notion → Linear → Dropbox → Kindle → Google カレンダー | 権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン、中身が変わっても文字で指す位置 |
 | 大量のイベント | X → Datadog → YouTube | ファンアウト、数の集計、時系列の保存、取り込みの割り当て、配信 |
 | 業務のプラットフォーム | Salesforce → ServiceNow → Workday | メタデータ駆動、ワークフローと SLA、有効日付、給与の計算 |
 | リアルタイムと位置 | Slack → Zoom → Uber | 常時の接続、メディアの中継、位置の索引とマッチング |
@@ -120,6 +120,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Google カレンダー・Gmail | 変更の記録と同期のトークン、JMAP と IMAP | [Google カレンダー ADR-0005](../systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md)・[Gmail ADR-0006](../systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md) |
 | VS Code | 書き手は 1 つ、ほかはバージョンつきの提案。遅れて届いた答えを、種類ごとに使う・ずらす・捨てる | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#stale)・[ADR-0002](../systems/vscode/docs/decisions/0002-text-buffer-and-versioning.md)・[ADR-0009](../systems/vscode/docs/decisions/0009-lsp-versioned-requests-and-stale-results.md) |
 | Bitwarden | 中身を読めないサーバーの上で、端末が値ごとに競合を合わせ、目録で巻き戻しに気づく | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#conflicts)・[ADR-0007](../systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md)・[ADR-0027](../systems/bitwarden/docs/decisions/0027-history-trash-and-long-offline.md) |
+| Kindle | 「最後に読んだ所」と「いちばん先」を分け、読んだ時刻で決める。メモの衝突は両方残す | [資料](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html#two-devices)・[ADR-0004](../systems/kindle/docs/decisions/0004-reading-state-sync.md)・[ADR-0041](../systems/kindle/docs/decisions/0041-annotation-merge-by-base-revision.md) |
 
 ### 時間
 
@@ -171,6 +172,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Datadog | 課金のためのホストの数え方 | [ADR-0054](../systems/datadog/docs/decisions/0054-metering-units-and-host-counting.md) |
 | VS Code | 少ない台数での段階の配布の判定と、「判定できない」という結果 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#small-sample)・[ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md) |
 | App Store | 7 日の段階のリリースと、異常な終了の率の下限による自動の一時の停止 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#delivery)・[ADR-0039](../systems/app-store/docs/decisions/0039-phased-release-states-and-auto-pause.md) |
+| Kindle | 文字の量で区切った標準ページを、1 会員・1 作品で生涯 1 回だけ数える | [資料](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html#payout)・[ADR-0008](../systems/kindle/docs/decisions/0008-subscription-reading-and-payout.md)・[ADR-0058](../systems/kindle/docs/decisions/0058-lifetime-count-at-close.md) |
 
 ### 検索と権限
 
@@ -203,6 +205,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Browser Run | 信頼できる欄とできない欄を分けた操作の記録 | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#records)・[ADR-0009](../systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md)・[ADR-0069](../systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md) |
 | Bitwarden | 端末で作った鍵を開く手段ごとに包み、サーバーには包みだけを預ける | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#wrap-once)・[ADR-0002](../systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md) |
 | Bitwarden | パスワードの推測に要る秘密を、別のアカウントに離す | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#theft-one)・[ADR-0003](../systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md)・[ADR-0075](../systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md) |
+| Kindle | 本の鍵を端末の鍵で包み、買った本の許可に期限を付けない | [資料](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html#licence)・[ADR-0006](../systems/kindle/docs/decisions/0006-licence-and-rights-protection.md) |
 
 ### Webhook の署名と配信
 
@@ -229,6 +232,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | VS Code | 他人の拡張の公開前の検査、待ち時間、公開の後の停止 | [資料](https://shoito.github.io/rebuilds/systems/vscode/docs/primer/index.html#supply-chain)・[ADR-0007](../systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md)・[ADR-0064](../systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md) |
 | App Store | 公開した後の停止の段と戻し、必ず人が決める却下 | [資料](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html#stop-levels)・[ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md)・[ADR-0004](../systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md) |
 | Browser Run | 外す設定のないクローラーの名乗りと robots.txt、サイトの持ち主からの申し出の窓口 | [資料](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html#crawler)・[ADR-0011](../systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md) |
+| Kindle | 1 会員が動かせる額を、不正の検出ではなく、計算の形で枠に止める | [資料](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html#payout)・[ADR-0059](../systems/kindle/docs/decisions/0059-common-share-and-unfunded-reading.md) |
 
 ## 題材に固有の論点
 
@@ -255,6 +259,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | 公開した後に端末で止める段と同じ速さの戻し、届かない端末と前に戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査 | [App Store](https://shoito.github.io/rebuilds/systems/app-store/docs/primer/index.html) |
 | 破られた段ごとに残るものの表、1 回で捨てる VM と温める数、外へ出る 1 本の道、だまされた AI に止まるものと止まらないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表 | [Browser Run](https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/index.html) |
 | サーバーが知ることの表、置き場ごとに盗まれて渡るもの、公開鍵の指紋の照合、退職の時の鍵の世代と変えるべきパスワード、運用者が戻せない回復、送り元の決定表、狙い撃ちの Web を防げないこと | [Bitwarden](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html) |
+| 文字で指す位置と改訂の対応表、どの端末でも同じ行になる整数の組版、文字の帳簿で抜けを止める変換、見開きの印、電子ペーパーの跡の予算、販売と利用を分けた取り下げの表、消した後に残るもの | [Kindle](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html) |
 | カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験 | [UNIX 系 OS](https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/index.html) |
 
 ## この索引を直すとき

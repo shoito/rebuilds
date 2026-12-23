@@ -426,12 +426,13 @@
     'app-store': 'App Store',
     'browser-run': 'Browser Run',
     'bitwarden': 'Bitwarden',
+    'kindle': 'Kindle',
     'unix-like': 'UNIX 系 OS',
   };
   const PATHS = [
     ['はじめの一歩', ['slack', 'stripe', 'github']],
     ['お金', ['stripe', 'mercari', 'airbnb', 'shopify', 'coinbase']],
-    ['共同編集と同期', ['figma', 'notion', 'linear', 'dropbox', 'google-calendar']],
+    ['共同編集と同期', ['figma', 'notion', 'linear', 'dropbox', 'kindle', 'google-calendar']],
     ['大量のイベント', ['x', 'datadog', 'youtube']],
     ['業務のプラットフォーム', ['salesforce', 'servicenow', 'workday']],
     ['リアルタイムと位置', ['slack', 'zoom', 'uber']],

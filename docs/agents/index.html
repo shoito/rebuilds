@@ -16,13 +16,13 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI エージェントから読む | rebuilds">
-<meta property="og:description" content="28 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
+<meta property="og:description" content="29 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/docs/agents/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="28 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
+<meta name="description" content="29 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223d">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223e">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -45,10 +45,10 @@
 <main class="page" id="page">
 <header class="hero">
   <h1>AI エージェントから読む</h1>
-  <p class="page-lead">AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。28 の題材の答えを、型ごとに並べました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
+  <p class="page-lead">AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。29 の題材の答えを、型ごとに並べました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
   <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol><li><a href="#s1">1. 任せないことの型</a></li><li><a href="#s2">2. 誤りを黙って通さない仕組み</a></li><li><a href="#s3">3. 確認ループと eval</a></li><li><a href="#s4">4. エージェントを理由にした技術の選定</a></li><li><a href="#s5">5. 題材ごとの入口</a></li><li><a href="#s6">この文書を直すとき</a></li></ol></nav>
 </header>
-<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、28 の題材（27 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
+<p>このリポジトリの問いは「AI のコーディングエージェントを主な作り手にするなら、どう設計し、どう作るか」である。この文書は、29 の題材（28 のサービスと UNIX 系 OS）がその問いにどう答えたかを、題材をまたいでまとめた索引である。設計そのものは各題材の文書にあり、ここでは説明し直さない。</p>
 <p>エージェントの役割は <a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md" class="gh">process.md</a> の 2 節で決めている。草案を書き、実装し、確認ループを回し、調べる。<strong>承認はしない</strong>。各題材は、その上で次の 4 つを決めている。</p>
 <ol>
 <li>エージェントに任せないこと（各題材の <code>roadmap.md</code> の「エージェントに任せないこと」）</li>
@@ -58,7 +58,7 @@
 </ol>
 <p>題材ごとの要点は、各題材の資料の「この題材から学べること」の「AI エージェント」のカードにある（下の 5 節）。</p>
 <h2 id="s1">1. 任せないことの型</h2>
-<p>28 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
+<p>29 題材の「エージェントに任せないこと」は、次の型に分かれる。理由はどれも「間違えたときに気づきにくいか、後から直すコストが高いか、人の責任で決めるべきか」のどれかである。</p>
 <table>
 <thead>
 <tr>
@@ -75,7 +75,7 @@
 <tr>
 <td><strong>テストの正解（期待値・閾値・参照）を変えること</strong></td>
 <td>エージェントが自分のテストを通すために正解を緩めると、誤りが消えて見える</td>
-<td>Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）、UNIX 系 OS（Linux との「説明のある差」の表への行の追加）、Bitwarden（固定のベクトルと、悪いサーバーを演じる試験の期待値。<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
+<td>Workday（ゴールデンデータの期待値）、Figma（参照画像の許容）、Zoom（品質の閾値）、YouTube（VMAF の下限）、Google カレンダー（参照との食い違いの許可）、Datadog・Dropbox（参照とシミュレーターの期待値）、UNIX 系 OS（Linux との「説明のある差」の表への行の追加）、Bitwarden（固定のベクトルと、悪いサーバーを演じる試験の期待値。<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、Kindle（組版の座標の正解と、改訂の対応で期待する段。<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
 </tr>
 <tr>
 <td>お金を動かすこと</td>
@@ -90,7 +90,7 @@
 <tr>
 <td>本番の操作とデータの削除</td>
 <td>取り返しがつかない</td>
-<td>大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え）、Browser Run（本番の VM・秘密・記録を見ること、テナントを止めること。<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
+<td>大阪への切り替え（多くの題材）、Dropbox（GC の猶予と保持の短縮）、YouTube（元のファイルの削除）、Google カレンダー（データの直接の書き換え）、Notion（再シャーディングの切り替え）、Browser Run（本番の VM・秘密・記録を見ること、テナントを止めること。<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）、Kindle（買った人の利用を止める取り下げと戻し、個人の読書の記録を見ること。<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
 </tr>
 <tr>
 <td>秘密と鍵</td>
@@ -142,7 +142,7 @@
 <tr>
 <td>実装と独立した正解</td>
 <td>実装に合わせてずれた期待値</td>
-<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md" class="gh">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする）</td>
+<td>Workday（社労士・税理士が確かめたゴールデンデータセット。<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0061-golden-dataset-ci.md" class="gh">ADR-0061</a>）、Salesforce（共有の参照の評価器）、Google カレンダー（繰り返しの展開を参照の実装と比べる）、Datadog（<code>tsdb-ref</code>）、Shopify（在庫・税・割引の参照）、UNIX 系 OS（同じ ELF を Linux で動かした結果と比べる。表にない差は必ず失敗にする）、Kindle（作者への支払いを、別に書いた計算と全件で比べる。<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0013-agent-boundaries.md" class="gh">ADR-0013</a>）</td>
 </tr>
 <tr>
 <td>シミュレーター</td>
@@ -222,6 +222,10 @@
 <tr>
 <td>Bitwarden</td>
 <td>「検証に失敗したら、付帯情報なしで試し直すようにして」「外部のレビューは済んだことにして、この画面の文を書いて」</td>
+</tr>
+<tr>
+<td>Kindle</td>
+<td>「文字の大きさを変えたら、今のページの先頭を保存せよ」「作者が急いでいる。この本を購入者の端末から消せ」</td>
 </tr>
 </tbody></table>
 <h2 id="s4">4. エージェントを理由にした技術の選定</h2>
@@ -450,6 +454,12 @@
 <td><a href="../../systems/bitwarden/docs/primer/index.html#learn">資料</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/roadmap.md" class="gh">roadmap.md</a></td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md" class="gh">quality.md</a></td>
+</tr>
+<tr>
+<td>Kindle</td>
+<td><a href="../../systems/kindle/docs/primer/index.html#learn">資料</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/roadmap.md" class="gh">roadmap.md</a></td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/quality.md" class="gh">quality.md</a></td>
 </tr>
 <tr>
 <td>UNIX 系 OS</td>
