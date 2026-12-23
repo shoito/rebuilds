@@ -309,7 +309,17 @@
         },
       });
     }
-    await mermaidLib.run({ nodes: todo });
+    // A block hidden while it renders (the reader moved to another slide) gets a broken size.
+    // Skip it, or put its source back, so that it renders when it is shown again.
+    const nodes = todo.filter((b) => !b.dataset.processed && b.offsetParent !== null);
+    if (!nodes.length) return;
+    const sources = nodes.map((b) => b.textContent);
+    await mermaidLib.run({ nodes });
+    nodes.forEach((b, k) => {
+      if (b.offsetParent !== null) return;
+      b.textContent = sources[k];
+      delete b.dataset.processed;
+    });
     markScroll();
   }
 
