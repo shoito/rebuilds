@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>なぜ電車で切れてもメッセージが抜けないのか | rebuilds</title>
+<meta name="description" content="トンネルを動かして、待ち合わせを失敗させてください。チャットの設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="なぜ電車で切れてもメッセージが抜けないのか">
+<meta property="og:description" content="トンネルを動かして、待ち合わせを失敗させてください。チャットの設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/slack/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/slack/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  --ink: #1b2430; --muted: #566170; --line: #d9dfe7; --grid: #eaeef3; --paper: #fff;
+  --navy: #1f4e8c; --red: #b3261e; --red-soft: #fdeceb; --green: #23694a; --green-soft: #eaf5ef; --tunnel: #2b3340;
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.8 var(--font); overflow-wrap: anywhere; }
+a { color: var(--navy); }
+.top { display: flex; gap: 10px; align-items: center; padding: 10px 16px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.top a { font-weight: 700; text-decoration: none; }
+main { max-width: 760px; margin: 0 auto; padding: 0 16px 64px; }
+h1 { font-size: clamp(25px, 6.6vw, 38px); line-height: 1.35; margin: 22px 0 8px; word-break: auto-phrase; text-wrap: balance; }
+.lead { margin: 0 0 16px; }
+h2 { font-size: 20px; line-height: 1.5; margin: 0; }
+section + section { margin-top: 56px; }
+section > h2 { margin-bottom: 8px; }
+
+#name { font-size: 18px; margin-top: 10px; }
+.tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tabs button { height: 36px; padding: 0; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.tabs button[aria-current="step"] { color: #fff; background: var(--ink); border-color: var(--ink); }
+#text { margin: 2px 0 6px; font-size: 15px; line-height: 1.7; }
+
+.dia { position: relative; height: 226px; margin: 0 -4px; }
+.dia svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dia input { position: absolute; z-index: 2; top: 128px; height: 64px; margin: 0; padding: 0; appearance: none; background: none; cursor: grab; touch-action: pan-y; outline: none; }
+.dia input:active { cursor: grabbing; }
+.dia input::-webkit-slider-runnable-track { height: 64px; background: none; }
+.dia input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: 64px; background: none; border: 0; }
+.dia input::-moz-range-track { height: 64px; background: none; }
+.dia input::-moz-range-thumb { width: var(--thumb); height: 64px; background: none; border: 0; border-radius: 0; }
+.dia input:focus-visible + svg .tunnel { stroke: #f0a500; stroke-width: 3; }
+.dia text { font-family: var(--font); }
+
+.drops { margin: 0 0 12px; padding: 0; border: 0; font-size: 15px; }
+.drops legend { padding: 0; font-weight: 700; }
+.drops div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.drops label { position: relative; }
+.drops input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.drops span { display: block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 4px; }
+.drops input:checked + span { color: #fff; background: var(--ink); border-color: var(--ink); }
+.drops input:focus-visible + span { outline: 3px solid #f0a500; }
+
+.phones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.phones h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 700; }
+.phones ol { display: grid; align-content: start; gap: 5px; margin: 0; padding: 0; list-style: none; min-height: 130px; }
+.phones li { display: flex; gap: 6px; padding: 4px 9px; font-size: 13.5px; line-height: 1.5; background: #f1f4f8; border-radius: 10px; }
+.phones li b { flex: none; color: var(--navy); font-variant-numeric: tabular-nums; }
+.phones li.old { background: none; color: var(--muted); }
+.phones li.lost { color: var(--red); background: var(--red-soft); }
+.plan { margin: 6px 0 0; font-size: 14px; font-weight: 700; line-height: 1.6; }
+.plan span { margin-right: 6px; font-size: 12px; color: var(--muted); }
+.plan em { font-style: normal; color: var(--red); }
+
+.verdict { margin: 0 0 12px; padding: 9px 12px; font-weight: 700; line-height: 1.6; border-radius: 4px; color: var(--green); background: var(--green-soft); }
+.verdict.ng { color: var(--red); background: var(--red-soft); }
+.why { margin: 10px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.actions button { flex: 1 1 200px; min-height: 48px; padding: 8px 14px; font: inherit; font-weight: 700; line-height: 1.4; color: var(--ink); background: #fff; border: 1px solid var(--ink); border-radius: 4px; cursor: pointer; }
+.actions .go { color: #fff; background: var(--navy); border-color: var(--navy); }
+.actions button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+
+.rows { margin: 16px 0 0; padding: 0; list-style: none; }
+.rows li { padding: 10px 0; border-top: 1px solid var(--line); }
+.rows .name { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 1.5; }
+.rows .name span { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rows svg { display: block; width: 100%; height: 16px; margin-top: 6px; }
+.found { margin: 16px 0 0; padding: 12px 14px; background: #f4f6f9; border-radius: 4px; }
+
+.grid { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.grid th, .grid td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: center; }
+.grid thead th { border-top: 0; font-size: 13px; color: var(--muted); }
+.grid tbody th { text-align: left; font-weight: 400; }
+.grid .o { color: var(--green); font-weight: 700; }
+.grid .x { color: var(--red); font-weight: 700; }
+.small { font-size: 14px; color: var(--muted); }
+ul.plain { padding-left: 1.3em; }
+@media (min-width: 700px) {
+  .phones li { font-size: 15px; }
+  .grid { font-size: 15px; }
+}
+</style>
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Slack</span></header>
+<main>
+  <h1>なぜ電車で切れてもメッセージが抜けないのか</h1>
+  <p class="lead">電車の中の人へ、待ち合わせの変更が 3 通届きます。<strong>トンネルを左右に動かして、待ち合わせを失敗させてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <div class="tabs" role="group" aria-label="工夫を選ぶ"></div>
+    <h2 id="name"></h2>
+    <p id="text"></p>
+    <div class="dia">
+      <input id="enter" type="range" min="0" step="0.5" aria-label="トンネルの位置">
+      <svg aria-hidden="true"></svg>
+    </div>
+    <fieldset class="drops" hidden>
+      <legend>配る係が、1 通だけ配り損ねたら</legend>
+      <div></div>
+    </fieldset>
+    <p class="verdict" id="verdict" role="status"></p>
+    <div class="phones">
+      <div><h3>サーバーの記録</h3><ol id="record"></ol><p class="plan"><span>約束</span>19 時・南口・傘</p></div>
+      <div><h3>電車の中の画面</h3><ol id="screen"></ol><p class="plan" id="plan"></p></div>
+    </div>
+    <p class="why" id="why" hidden></p>
+    <div class="actions">
+      <button id="sweep">全部の位置を試す</button>
+      <button id="next"></button>
+    </div>
+    <noscript><p>図と計算を動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#gap">Slack の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>工夫を足すと、失敗する場所が減る</h2>
+    <p>帯は、上の図のトンネルの位置です。赤い所に来ると、待ち合わせは失敗します。</p>
+    <ol class="rows" id="rows"></ol>
+    <p class="found"><strong>工夫 2 は、この題材の設計の文書に書いてある手順です</strong>（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md の 3.1 節</a>）。文書を見直しても、細い赤い帯が残っていることに気づけませんでした。設計の芯を約 90 行のプログラムに書き直すと、すぐに見つかりました。工夫 3 と 4 は直し方の案です。穴は<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>に記録し、設計の文書はまだ直していません。</p>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上の図では、時刻を決めています。実際には、どこで何が遅れるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。投稿は 3 件、障害は 2 回までです。</p>
+    <table class="grid">
+      <thead><tr><th></th><th>回線が<br>切れる</th><th>配り<br>損ねる</th><th>2 回<br>届く</th><th>全部<br>まぜる</th></tr></thead>
+      <tbody id="grid"></tbody>
+    </table>
+    <p class="small">○ は、どの順番でも最後には画面が記録と同じになったこと、× は、抜けか重複が残る順番があったことを表します。</p>
+    <p id="count"></p>
+    <p id="cheaper"></p>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <ul class="plain">
+      <li><strong>届かなかったことに、だれが、いつ気づくか。</strong>「送った」という記録は、届いた証拠になりません。</li>
+      <li><strong>最後の 1 件が抜けたら、どうなるか。</strong>次が来れば気づく仕組みは、最後だけを見落とします。</li>
+      <li><strong>その確認は、遅れる写しを見ていないか。</strong>書いた直後に読むなら、正本に聞くか、写しが追いついたかを確かめます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>図では、写しの遅れを見えるように引き伸ばしています。</li>
+      <li><strong>速さと費用。</strong>ときどき番号を比べる処理が、何万人もの接続で重すぎないかは、実物で測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>画面を開き直した時の取り直し、投稿の編集と削除、複数のチャンネル、見てよい人が変わった時は入れていません。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>次の問い：<a href="../../stripe/docs/primer/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe の資料。まだ動かせません）</li>
+      <li><a href="../docs/primer/index.html">Slack の設計の資料</a>（約 20 分）。検索と権限、通知、未読の数え方まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">番号の振り方</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">正本と配信</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">つなぎ直しの手順</a></li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Slack の運営会社とは関係がなく、実際の Slack の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>

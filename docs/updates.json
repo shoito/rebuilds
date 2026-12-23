@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "動かせるページを公開：Slack「なぜ電車で切れてもメッセージが抜けないのか」",
+    "url": "systems/slack/lab/index.html"
+  },
+  {
+    "date": "2026-12-23",
     "title": "題材を追加：CrowdStrike",
     "subject": "crowdstrike"
   },

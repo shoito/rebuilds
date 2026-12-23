@@ -4,7 +4,7 @@
 
 | 場所 | 内容 |
 | --- | --- |
-| （方針） | このリポジトリは設計の記録に限る。実装は題材ごとの開発リポジトリで行う（[ADR-0005](decisions/0005-design-record-repository.md)） |
+| （方針） | このリポジトリは設計の記録に限る。実装は題材ごとの開発リポジトリで行う（[ADR-0005](decisions/0005-design-record-repository.md)）。設計の約束を確かめる小さなモデルは、例外としてここに置く（[ADR-0012](decisions/0012-runnable-models-of-core-claims.md)） |
 | [open-decisions.md](open-decisions.md) | 保留中の判断と食い違い：承認待ちの ADR と法務の確認待ち（自動）、PM の判断待ち、文書の食い違い、ADR の承認の後に直す文書 |
 | [agents.md](agents.md) | AI エージェントの観点の、題材をまたいだまとめ：任せないこと、誤りを止める仕組み、確認ループと eval、技術の選定 |
 | [patterns.md](patterns.md) | 題材をまたぐパターンの索引：テーマごとに、どの題材のどの ADR から読むか。読む順の道筋 |

@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { adrIndexProblems } from './adr-index.mjs';
 import { openDecisionsProblems } from './open-decisions.mjs';
+import { labProblems } from './lab.mjs';
 import { ogProblems, ogUrl } from './og.mjs';
 import { pagesProblems } from './pages.mjs';
 import { sitemapProblems } from './sitemap.mjs';
@@ -129,6 +130,9 @@ if (!only || html.length) problems.push(...sitemapProblems());
 
 // 4c. Generated pages follow their sources (scripts/pages.mjs).
 if (!only || md.length || html.length) problems.push(...pagesProblems());
+
+// 4d. The models behind the lab pages still say what their pages claim (scripts/lab.mjs, ADR-0012).
+if (!only || html.some((f) => f.includes('/lab/'))) problems.push(...(await labProblems()));
 
 // 5. Wording rules that can be checked mechanically (AGENTS.md「言語」).
 const WORDING = {

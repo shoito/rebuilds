@@ -83,7 +83,7 @@ flowchart LR
 
 | リポジトリ | 置くもの |
 | --- | --- |
-| rebuilds の `systems/<name>/` | `AGENTS.md`（設計の規則）、`docs/` の `intent.md`・`architecture/`・`quality.md`・`roadmap.md`・`runbooks/`・`decisions/` |
+| rebuilds の `systems/<name>/` | `AGENTS.md`（設計の規則）、`docs/` の `intent.md`・`architecture/`・`quality.md`・`roadmap.md`・`runbooks/`・`decisions/`、`lab/`（芯の問いを確かめるモデルとページ。[ADR-0012](decisions/0012-runnable-models-of-core-claims.md)） |
 | 題材の開発リポジトリ | 実装のコード、`specs/`、`changes/`、CI、IaC、`AGENTS.md`（実装の規則） |
 
 下の図は、両方を合わせた論理的な構成である。`specs/` と `changes/` と実装のコードは、開発リポジトリの側にある。

@@ -64,7 +64,7 @@
 .
 ├── AGENTS.md                  # エージェント向けの共通ルール（CLAUDE.md は symlink）
 ├── .claude/                   # Skill（new-subject・adr・design-review）とフックの設定
-├── scripts/                   # 文書の検査（npm run check）と ADR の一覧の生成（ADR-0009）
+├── scripts/                   # 文書の検査（npm run check）と ADR の一覧の生成（ADR-0009）、モデルの検査（ADR-0012）
 ├── index.html                 # GitHub Pages の入口
 ├── .github/                   # CODEOWNERS、PR テンプレート
 ├── docs/
@@ -75,9 +75,11 @@
 │   ├── project-management.md  # GitHub での回し方
 │   ├── templates/             # 各成果物のテンプレート
 │   ├── primer/                # 共通の前提知識の資料と、資料の CSS・JS
+│   ├── lab/                   # どの題材のモデルでも使う部品（起こりうる順番を全部試す）
 │   └── decisions/             # リポジトリ共通の ADR
 └── systems/<name>/            # 題材ごとの設計
     ├── AGENTS.md              # 題材固有のルール
+    ├── lab/                   # 芯の問いを確かめる小さなモデルと、読む人が壊せるページ（ADR-0012。あるのは一部の題材）
     └── docs/
         ├── intent.md          # なぜ・何を作るか（PM）
         ├── architecture/      # 全体像と領域ごとの設計（Dev）
@@ -90,7 +92,7 @@
         └── changes/           # 開発リポジトリへ移す予定（ADR-0005）
 ```
 
-実装のコード、`specs/`（正本）、`changes/`（変更ごとの spec・plan）、CI、IaC は、題材ごとの開発リポジトリに置く。
+実装のコード、`specs/`（正本）、`changes/`（変更ごとの spec・plan）、CI、IaC は、題材ごとの開発リポジトリに置く。`lab/` のモデルは、設計の約束を確かめるためのもので、製品の実装ではない。
 
 ## 新しい題材の始め方
 

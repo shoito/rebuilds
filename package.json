@@ -11,6 +11,7 @@
     "check:fast": "node scripts/check.mjs --no-mermaid",
     "adr-index": "node scripts/adr-index.mjs",
     "open-decisions": "node scripts/open-decisions.mjs",
+    "lab": "node scripts/lab.mjs",
     "sitemap": "node scripts/sitemap.mjs",
     "pages": "node scripts/pages.mjs"
   },
