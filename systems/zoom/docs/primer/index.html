@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。ネットワークではパケットが失われうること</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">ビデオ会議は「映像を送って見せる」だけに見えますが、遅れ・回線の損失・NAT の越え方・帯域の推定・暗号化のそれぞれに、標準と業界の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -148,7 +149,7 @@
       </svg>
       <figcaption>「すぐに集まれる」の 3 秒は、区間ごとの予算の和。最も重いのは ICE と DTLS で、1.1 秒を余裕に残す</figcaption>
     </figure>
-    <p>規模の感覚は、<a href="../../../../docs/primer/index.html#stages">規模の段階</a>の S1 で同時に 5,000 会議・3 万人、1 会議 100 人までです（S2 で 300 人、S3 で 1,000 人）。1 人あたりの帯域は、下り 2.5 Mbps（容量の前提）・上り 0.8 Mbps で見積もります。チャットの題材と違い、<strong>データの大半は DB を通らず、メディアサーバーを流れて消えていきます</strong>。</p>
+    <p>規模の感覚は、<a href="../../../../docs/primer/index.html#stages">規模の段階</a>の S1 で同時に 5,000 会議・3 万人、1 会議 100 人までです（S2 で 300 人、S3 で 1,000 人）。1 人あたりの帯域は、下り 2.5 Mbps（容量の前提）・上り 1.1 Mbps で見積もります。チャットの題材と違い、<strong>データの大半は DB を通らず、メディアサーバーを流れて消えていきます</strong>。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a> の「Proposed outcome」と成功の基準（K1〜K8）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
   </section>
 
@@ -338,6 +339,7 @@
       <div data-tab="MCU（合成）"><p><a class="t" href="#g-mcu">MCU</a>：サーバーが全員の映像を復号し、1 枚に合成して符号化し直す。受け手は 1 本だけ受ければよいが、サーバーの CPU の費用が大きく、復号と再符号化で遅れが増える。この設計は配信には使わず、<strong>録画の合成だけ</strong>サーバーで行う。</p></div>
       <div data-tab="SFU（選んで転送）"><p><a class="t" href="#g-sfu">SFU</a>：各自は 1 本（または層を重ねた数本）だけを上げ、サーバーは<strong>復号せずに</strong>受け手ごとに選んで転送する。受け手ごとに解像度を変えられ、遅れも小さい。この設計の中心。</p></div>
     </div>
+    <p>SFU が選べるのは、送り手がいま送っている映像だけです。誰も受けていない小さい映像も、誰かの回線が細くなった時のために、止めずに送ります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>SFU の費用の大半は、サーバーからインターネットへの<strong>送出（egress）</strong>です。受け手 1 人に 25 本の映像を送ることもあるので、「誰に、どの品質を、何本送るか」の判断が、品質と費用の両方を決めます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">SFU が帯域の細い受け手に、720p ではなく 180p の映像を送りました。SFU は何をしましたか？</p>
@@ -464,7 +466,7 @@
     <h2>Media Node が落ちたら：5 秒で付け替える</h2>
     <p>Media Node の障害は避けられません。設計は、会議ごとに予備の Node を決めておき、落ちたら全員を予備へ付け替えます。目標は、音声が 5 秒以内に戻ることです（NFR-004）。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="参加者は Node X とメディアをやり取りしている。t=0 に Node X が落ちる。約 1.5 秒で参加者の media.stall や心拍の欠落から Meeting Actor が障害と判定する。Actor は予備の Node Y に router を用意し、参加者に media.reattach を送る。参加者は Node Y に新しい transport を作り、約 2.8 秒で音声が戻る">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="参加者は Node X とメディアをやり取りしている。t=0 に Node X が落ちる。約 1.5 秒で、その Node で受けている人の半分を超える人が media.stall を送り、障害と判定する。Actor は予備の Node Y に router を用意し、参加者に media.reattach を送る。参加者は Node Y に新しい transport を作り、約 2.8 秒で音声が戻る">
         <g data-step="1">
           <rect x="20" y="120" width="150" height="56" rx="6" class="v-box"/>
           <text x="95" y="144" class="v-mid">参加者</text>
@@ -504,7 +506,7 @@
       <ol class="viz-cap">
         <li>参加者は Node X と音声・映像をやり取りしている。Actor は会議ごとに予備の Node Y を決めてある。</li>
         <li>t=0、Node X が落ちる。メディアが止まる。</li>
-        <li>t≈1.5 秒、参加者が「1.5 秒何も届かない」と <code>media.stall</code> を送る（または Node の心拍が 3 回欠ける）。Actor が障害と判定する。</li>
+        <li>t≈1.5 秒、参加者が「1.5 秒何も届かない」と <code>media.stall</code> を送る。その Node で受けている人の半分を超えたら、障害と判定する。届かなければその人たちの回線の問題とみなし、他の人は移さない。</li>
         <li>t≈1.6 秒、Actor が Node Y に router を用意させる（<code>router.ensure</code>、epoch 付き。<code>media_generation</code> を 1 上げる）。</li>
         <li>Actor が全員に <code>media.reattach</code> を送る。参加者は古い transport を閉じる。</li>
         <li>参加者は Node Y に新しい transport を作り、ICE・DTLS をやり直して音声から戻す（t≈2.8 秒）。映像は t≈3.5 秒、話者と共有を先に戻す。</li>
@@ -653,7 +655,7 @@
     </figure>
     <div class="compare">
       <div data-frag><h3><a class="t" href="#g-simulcast">simulcast</a>（既定）</h3><p>送り手が同じ映像を 3 本（180p・360p・720p）別々に符号化して送る。SFU は受け手ごとに 1 本を選ぶ。本を替えるときはキーフレームが要る。VP8 で使う。</p></div>
-      <div data-frag><h3><a class="t" href="#g-svc">SVC</a></h3><p>1 本の流れの中に層を重ねる。<code>L3T3_KEY</code> は空間の層 3・時間の層 3。SFU は層を剥がすだけ。上りが少なく済む。全員が Chromium の会議だけ VP9 で使う。</p></div>
+      <div data-frag><h3><a class="t" href="#g-svc">SVC</a></h3><p>1 本の流れの中に層を重ねる。<code>L3T3_KEY</code> は空間の層 3・時間の層 3。SFU は層を剥がすだけで、上りも少なく済む。空間の層を替えるときは、こちらもキーフレームが要る。全員が Chromium の会議だけ VP9 で使う。</p></div>
     </div>
     <ul>
       <li data-frag><strong>空間の層</strong>は解像度、<strong>時間の層</strong>はフレームの数（7.5・15・30 fps）。時間の層を落とすのにキーフレームは要らないので、まず時間の層から下げます。</li>
@@ -673,7 +675,7 @@
     <p>何を誰に送るか（購読と上限の層）は Meeting Actor が決め、帯域の中でどの層を送るかは Media Node が決めます。優先度は画面共有 255、ピン留め・話者 200、ギャラリー 100・50 です。</p>
     <p>受け手の下りが細ると、何がどの順で削られるかを、例で見ます（幅は目安で、帯域に比例しません）。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 366" role="img" aria-label="受け手の下りの割り当ての例。下り 3 Mbps では音声 3 本、話者の 720p 30 fps、ギャラリーの 360p と 180p。下りが半分になると、話者は 15 fps に時間の層を下げ、ギャラリーは 180p になり、最も低い優先度の映像は止まる。150 kbps では音声 2 本と最も低い映像 1 本だけが残る。回線が戻ると、1 つ上の層の 1.2 倍が 3 秒続くたびに 1 段ずつ上げる">
+      <svg class="viz" viewBox="0 0 800 366" role="img" aria-label="受け手の下りの割り当ての例。下り 3 Mbps では音声 3 本、話者の 720p 30 fps、ギャラリーの 360p と 180p。下りが半分になると、話者は 15 fps に時間の層を下げ、ギャラリーは 180p になり、最も低い優先度の映像は止まる。150 kbps では音声 2 本と最も低い映像 1 本だけが残る。回線が戻ると、上の層の 1.2 倍の推定が 3 秒続いたところで、収まる層まで上げる">
         <g data-step="1">
           <text x="150" y="32" class="v-small">左ほど先に割り当てる（音声は別枠で先に引く）</text>
           <text x="20" y="74" class="v-strong">3 Mbps</text>
@@ -724,7 +726,7 @@
           <text x="20" y="314" class="v-strong">戻る</text>
           <text x="20" y="334" class="v-small">ゆっくり上げる</text>
           <rect x="150" y="290" width="630" height="56" rx="6" class="v-box v-ok"/>
-          <text x="465" y="314" class="v-mid">1 つ上の層の 1.2 倍の推定が 3 秒続いたら、1 段だけ上げる</text>
+          <text x="465" y="314" class="v-mid">上の層の 1.2 倍の推定が 3 秒続いたら、収まる層まで上げる</text>
           <text x="465" y="334" class="v-small v-mid">上げた後 10 秒は、同じ映像をもう一度上げない</text>
         </g>
       </svg>
@@ -732,7 +734,7 @@
         <li>下り 3 Mbps。音声を別枠で先に引き、残りを優先度の高い順に、上限の層まで配る。</li>
         <li>受け手の下りが半分に落ちる。割り当ての合計が推定を超えたので、すぐに下げる。まず時間の層、次に空間の層。優先度の低いギャラリーの映像から下がり、載らない映像は止める。</li>
         <li>下り 150 kbps。音声は映像より先に守る。RED を剥がした音声 2 本と、最も低い映像 1 本だけを残す（NFR-009）。</li>
-        <li>回線が戻ったら、1 つ上の層の 1.2 倍の推定が 3 秒続いたときに 1 段ずつ上げる。行き来を防ぐため、下げは速く、上げは遅く。</li>
+        <li>回線が戻ったら、上の層の 1.2 倍の推定が 3 秒続いたときに、収まるいちばん上の層まで上げる。行き来を防ぐため、下げは速く、上げは遅く。</li>
       </ol>
       <figcaption>低い優先度の映像から「時間の層 → 空間の層 → 止める」の順に削る。音声は最後まで残す</figcaption>
     </figure>
@@ -817,7 +819,7 @@
         <li>Actor Host A が epoch 6 でリースを持ち、更新し続けている。</li>
         <li>t=0、A が Valkey と分断される。A は更新できないと 4.5 秒で自分で止まる。参加者の画面には「一部の操作が遅れています」と出る。</li>
         <li>t≈6 秒でリースの TTL が切れ、Host B が epoch 7 で取る。スナップショットと Aurora の記録を読み、全員から状態を集めて突き合わせる。</li>
-        <li>B が epoch 7 で Media Node に指示を出す。主催者の操作は t≈8 秒で効くようになる（目標 10 秒以内）。</li>
+        <li>B が epoch 7 で Media Node に指示を出し直し、会議の状態に合わせる。主催者の操作は t≈8 秒で効くようになる（目標 10 秒以内）。</li>
         <li>時計のずれなどで古い A が epoch 6 の指示を送っても、Media Node は見た最大の epoch（7）より小さいので拒む。Gateway と Aurora も同じ。</li>
         <li>制御が入れ替わる間も、Media Node は最後の指示のまま転送を続ける。</li>
       </ol>
@@ -841,7 +843,7 @@
 
   <section class="s" id="safety">
     <h2>会議の荒らしと、待合室・パスコード</h2>
-    <p>2020 年、会議の URL や番号が漏れて知らない人が入り込み、会議を荒らす事件が相次ぎました（「Zoombombing」）。本家は 2020-09-27 から、<a class="t" href="#g-waitingroom">待合室</a>かパスコードのどちらかを必ず有効にしています。設計も同じ規則を DB の CHECK で守ります。</p>
+    <p>2020 年、会議の URL や番号が漏れて知らない人が入り込み、会議を荒らす事件が相次ぎました（「Zoombombing」）。本家は 2020-09-27 から、<a class="t" href="#g-waitingroom">待合室</a>かパスコードのどちらかを必ず有効にしています。設計も同じ規則を、会議を保存する時は DB の CHECK で、人が入る時は最後の検査で守ります。</p>
     <pre class="mermaid">flowchart LR
   J["URL か番号で入る"] --> K{"URL に参加の鍵がある"}
   K -- "いいえ" --> P["パスコードを入れる<br>誤りの回数を制限"]
@@ -941,7 +943,7 @@
     </div>
     <ul>
       <li data-frag>SFU は中身を読めなくても、RTP のヘッダーと拡張（<code>rid</code>、音量、<a class="t" href="#g-dd">Dependency Descriptor</a>）で層を選び、話者を見分けます。<strong>誰がいつ話したかは、サーバーに見えます</strong>。</li>
-      <li data-frag>参加者が抜けたら、2 秒以内に MLS の鍵を替え、抜けた人は以後のメディアを復号できません（NFR-008）。</li>
+      <li data-frag>参加者が抜けたら、MLS の鍵を替えます（目標は 2 秒以内）。抜けた人は、替えた後のメディアを復号できません（NFR-008）。</li>
       <li data-frag>全員の画面の「セキュリティのコード」が一致すれば、サーバーによるすり替えが無いと確かめられます。</li>
     </ul>
     <div class="quiz" data-answer="3">
@@ -1017,7 +1019,7 @@
         <li>録画に関わる部品。Recorder と Composer は参加者の一覧に出ない。</li>
         <li>主催者が録画を始める。Actor が開始の判定（E2EE なら拒否、組織の設定、役割、容量）をする。</li>
         <li>全員に「録画中」を表示する。同意していない人は、同意するまでマイク・カメラ・共有を始められない。</li>
-        <li>Recorder は SFU から見ると受け手の 1 人。producer ごとの生の RTP を受ける。</li>
+        <li>Recorder は SFU から見ると受け手の 1 人。表示を出したと知らせてきた人の分だけ、producer ごとの生の RTP を受ける。</li>
         <li>Recorder が 10 秒の区切りで S3 に書く。会議の間は合成しない。</li>
         <li>会議の後に Composer が S3 から読み、復号・合成する。<a class="t" href="#g-mcu">MCU</a> の処理を、遅れの許される後処理に回した形。</li>
         <li>1 本の動画（mp4）ができる。</li>
@@ -1072,9 +1074,9 @@
 
   <section class="s" id="state">
     <h2>会議の状態はどこにあるか</h2>
-    <p><strong>会議の中の状態（誰がミュートか、誰が話者か）は DB にありません。</strong>正本は Meeting Actor のメモリで、DB には失ってはならない変更（退出させた、ロック、役割、待合室の設定など）だけを先に書きます。</p>
+    <p><strong>会議の中の状態（誰がミュートか、誰が話者か）は DB にありません。</strong>正本は Meeting Actor のメモリで、DB には失ってはならない変更（退出させた、会議の終わり、ロック、役割、待合室の設定など）だけを先に書きます。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="会議の中の状態の置き場所。正本は Meeting Actor のメモリにあり、ミュート、話者、挙手、待合室を持つ。Valkey には変化があれば 500ms ごとにスナップショットを書く。Aurora には、退出させた、ロック、役割、待合室の設定など失ってはならない変更だけを先に書く。Media Node と Recorder は Aurora に直接つながらない">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="会議の中の状態の置き場所。正本は Meeting Actor のメモリにあり、ミュート、話者、挙手、待合室を持つ。Valkey には変化があれば 500ms ごとにスナップショットを書く。Aurora には、退出させた、会議の終わり、ロック、役割、待合室の設定など失ってはならない変更だけを先に書く。Media Node と Recorder は Aurora に直接つながらない">
         <rect x="20" y="40" width="240" height="150" rx="8" class="v-box v-accent v-strong"/>
         <text x="140" y="68" class="v-title v-mid">Meeting Actor のメモリ</text>
         <text x="140" y="104" class="v-mid">ミュート・映像の有無</text>
@@ -1087,7 +1089,7 @@
         <text x="400" y="166" class="v-small v-mid">変化があるときだけ書く</text>
         <rect x="540" y="40" width="240" height="150" rx="8" class="v-box v-ok"/>
         <text x="660" y="68" class="v-title v-mid">Aurora（DB）</text>
-        <text x="660" y="104" class="v-mid">退出させた・ロック</text>
+        <text x="660" y="104" class="v-mid">退出させた・終わり・ロック</text>
         <text x="660" y="130" class="v-mid">役割・待合室の設定</text>
         <text x="660" y="166" class="v-small v-mid">失ってはならない変更だけ</text>
         <path d="M260,115 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
@@ -1103,7 +1105,7 @@
 
   <section class="s" id="datamodel">
     <h2>データモデルの読み方</h2>
-    <p>全部で 68 表ありますが、核は次の数個です。組織に属する表は主キーの先頭に <code>org_id</code> を持ち、FORCE RLS で分けます（<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>）。</p>
+    <p>全部で 69 表ありますが、核は次の数個です。組織に属する表は主キーの先頭に <code>org_id</code> を持ち、FORCE RLS で分けます（<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>）。</p>
     <p>まず meetings と meeting_instances の 2 つの表から見てください。会議と、実際に集まった 1 回の開催です。</p>
     <pre class="mermaid">erDiagram
   organizations ||--o{ users : "has"

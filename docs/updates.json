@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-24",
+    "title": "動かせるページを公開：Zoom「一人の回線が悪くても、なぜ全員の映像は乱れないのか」",
+    "url": "systems/zoom/lab/index.html"
+  },
+  {
+    "date": "2026-12-24",
     "title": "動かせるページを公開：Browser Run「AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか」",
     "url": "systems/browser-run/lab/index.html"
   },
