@@ -192,8 +192,8 @@ erDiagram
   - `origin <> 'checkout' OR checkout_id IS NOT NULL`
   - `amount >= 0`、`amount = units_amount + shipping_refund_amount - return_fee_amount OR manual_amount_reason IS NOT NULL`
   - `state IN (…)`、`operation IN (…)`、`state <> 'succeeded' OR succeeded_at IS NOT NULL`
-- 上限：`Σ(succeeded・requested・sent・unknown の amount) ≤ 確定の額 − 取り消しで解放した分`。注文の行を `FOR UPDATE` で取ってから、作成の関数が確かめる（行をまたぐので CHECK にできない）。1 注文 50 まで。
-- 作成のトランザクションで outbox に `refund.requested` を書く。成功で注文の `refunded_amount` と `financial_status` を同じトランザクションで直す。
+- 上限：`Σ(succeeded・requested・sent・unknown の amount) ≤ 確定の額 − 取り消しで解放した分`。確定を頼んだ後、結果が分かるまでは、頼んだ額を確定の額とする。注文の行を `FOR UPDATE` で取ってから、作成の関数が確かめる（行をまたぐので CHECK にできない）。1 注文 50 まで。
+- 作成のトランザクションで outbox に `refund.requested` を書く。成功で注文の `refunded_amount` と `financial_status` を同じトランザクションで直す（DT-RET-001 の行 2・6 を除く）。
 - 保持：注文と同じ。S1 の量：約 5 万行/月。
 
 ### 2.5 `refund_lines`

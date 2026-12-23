@@ -25,6 +25,10 @@ date: 2026-10-10
 - 送信のトランザクションで `payment_attempts`（`state = 'created'`、`merchant_ref = attempt_id`、冪等キー `<checkout_id>:<attempt>:session`）を書いてコミットし、その後に `createSession` を呼ぶ。
 - アダプターの契約に `findByReference(merchantRef)` を足す。提供者の照会の API が加盟店の参照の番号で引けることを、提供者の選定の必須の条件にする。
 - 正規の結果（`PaymentOutcome`）：`authorized`、`captured`、`awaiting_payment`、`processing`、`failed`、`canceled`、`expired`（支払いなしでセッションの期限切れ）、`not_found`（参照の番号で見つからない）。提供者ごとの写しの表（DT-PAY-001）をアダプターに置く。
+- `failed`・`canceled`・`expired` は、そのセッションではもう支払えないときだけ返す。カードが断られても、同じ画面で支払い直せる間は `processing` にする。
+
+> 2026-12-23 の注記：上の行を足した。以前は、カードが 1 回断られただけで `failed` に写した。提供者の画面は開いたままなので、買い手が同じ画面で別のカードを使うと、閉じた試行に成功が届き、注文も返金もなかった（[payments-integration.md](../architecture/payments-integration.md) の 5.1 節）。
+
 - `not_found` は、提供者の「作成したセッションが照会で見える」までの時間（能力の値 `lookup_consistency_window`、既定 5 分）の内は `processing` と同じに扱い、過ぎたら `expired` と同じに扱う。
 - 試行の状態は、正規の結果から 1 つの遷移の関数で決める（[payments-integration.md](../architecture/payments-integration.md) の 5 節の表）。
 

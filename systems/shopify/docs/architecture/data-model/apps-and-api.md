@@ -296,7 +296,7 @@ erDiagram
 
 ### 2.10 `api_idempotency`（ポッド）
 
-Admin API のミューテーションの `Idempotency-Key`（24 時間）。
+Admin API のミューテーションの `Idempotency-Key`（24 時間）。行は、ミューテーションの変更と同じトランザクションで書く。一括の書き込みの行（鍵 `<bulk_operation_id>:<行の番号>`）と、在庫の CSV のまとまり（鍵 `<import_id>:<まとまりの番号>`）も、ここに持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -307,7 +307,7 @@ Admin API のミューテーションの `Idempotency-Key`（24 時間）。
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '24 hours'` | |
 
-- キー：PK `(shop_id, installation_id, idem_key)`。索引：`(expires_at)` — 掃除。保持：24 時間。S1 の量：約 1,000 万行（24 時間分）。
+- キー：PK `(shop_id, installation_id, idem_key)`。索引：`(expires_at)` — 掃除。保持：24 時間。S1 の量：約 1,000 万行（24 時間分。一括の書き込みの行を除く）。
 
 ### 2.11 `bulk_operations`（ポッド）
 
@@ -322,7 +322,7 @@ Admin API のミューテーションの `Idempotency-Key`（24 時間）。
 | `query` | `text` | NOT NULL | — | |
 | `input_s3_key` | `text` | NULL | — | 書き込みの JSONL |
 | `s3_key` | `text` | NULL | — | 結果 `shops/<shop_id>/bulk/<id>.jsonl` |
-| `cursor` | `jsonb` | NULL | — | 再開の位置 |
+| `cursor` | `jsonb` | NULL | — | 再開の位置。書き込みでは、結果を書き終えた行の番号 |
 | `row_count` | `bigint` | NOT NULL | `0` | |
 | `error_code` | `text` | NULL | — | `TIMEOUT` など |
 | `created_at`・`started_at`・`completed_at` | `timestamptz` | — | — | |

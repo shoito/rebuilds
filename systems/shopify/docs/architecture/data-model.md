@@ -607,12 +607,12 @@ erDiagram
 | T1 送信 | 1 つ（`createSession` はコミットの後） | ロックの順：`checkouts`（`FOR UPDATE`）→ `purchase_limit_reservations`・カウンター → `checkout_discount_reservations`・枠 → `reservations`・`inventory_slots`（`(location_id, inventory_item_id, slot_no)` の順）→ `payment_attempts`（`created`）→ `checkouts.state = payment_pending`・`checkout_events` | 売り越さない（`available >= 0`）、割引・1 人の上限を超えない、`snapshot_hash` の一致 |
 | 提供者 | トランザクションの外 | `createSession` の後に `payment_attempts.provider_ref`・`session_open`。Webhook は `payment_webhook_inbox` に一意で入れ、照会（`getResult`・`findByReference`）で結果を確かめる | 冪等キー `<checkout_id>:<attempt>:session`、PAN に触れない |
 | T2 `completeCheckout` | 1 つ（照会はトランザクションの外） | `checkouts`（`FOR UPDATE`）→ DT-CHK-001 → `orders`（`checkout_id` 一意）・`order_lines`・`order_tax_lines` → `reservations` を `committed`・枠の `reserved → committed`・`inventory_movements`（`order_committed`）→ 割引・1 人の上限を `used`（取り直せなければ `over_limit_reasons`）→ `fulfillment_orders` → `outbox`（`orders/create`、`payment.capture_requested`）→ `checkouts.state = completed` | 1 回の注文、確定と戻しはどちらか一方、決済だけ済んだ状態を作らない |
-| T3 売上の確定 | `capture-worker` のトランザクション | `payment_attempts`（`captured`）・`payment_attempt_events`・`orders.financial_status = paid`・`captured_amount` | 冪等キー `…:capture`、確定は 1 回 |
+| T3 売上の確定 | `capture-worker` の 2 つのトランザクション（送る前と、答えの後） | 送る前：`orders`（`FOR UPDATE`）→ `payment_attempts` の `capture_planned_amount`・`capture_requested_at`。答えの後：`payment_attempts`（`captured`）・`payment_attempt_events`・`orders.financial_status = paid`・`captured_amount` | 冪等キー `…:capture`、確定は 1 回 |
 | T4 配送 | 1 つ | `fulfillment_orders`（`FOR UPDATE`）→ `shipments`・`shipment_lines` → `order_lines.fulfilled_qty` → 拠点の行の `on_hand`・枠の `committed` → `inventory_movements`（`fulfilled`）→ 軸 → `outbox` | (I1) を保つ、同じ追跡の番号は 1 つ |
 | 非同期 | outbox から | `tax_documents`（`(shop_id, order_id, kind)` で一意）、Webhook、通知、検索 | 文書は写しから作り、税額を計算し直さない |
 
 - 掃除（`reservation-sweeper`）は T1 の引き当てを `reserved → released` にし、割引・1 人の上限の引き当ても同じトランザクションで戻す。T2 と掃除は `WHERE state = 'reserved'` の条件つきの更新で、どちらか一方だけが勝つ。
-- `checkout-reconciler` は 5 分を超えた `payment_pending` で T2 を呼ぶ。提供者で成功して 15 分を超えて注文も返金もないものは呼び出し（`payment-order-mismatch`）。
+- `checkout-reconciler` は 5 分を超えた `payment_pending` で T2 を呼ぶ。提供者で成功した試行ごとに見て、15 分を超えて注文も返金もないものは呼び出し（`payment-order-mismatch`）。
 
 ## 6. 横断の不変条件
 
@@ -622,7 +622,7 @@ erDiagram
 | **確定した数を掃除で戻さない** | `reservations` の遷移は `WHERE state = 'reserved'` の条件つきの更新だけ。`committed`・`released` からの更新をトリガーで拒む | [ADR-0004](../decisions/0004-inventory-reservation-model.md) |
 | **枠の操作は合計を変えない** | 直し・寄せ集め・まとめは 1 つのトランザクションの組の更新（枠の番号の順にロック） | [ADR-0021](../decisions/0021-inventory-slot-probing-and-rebalance.md) |
 | **1 つのチェックアウトに 1 つの注文** | `orders` の UK `(shop_id, checkout_id)`。違反は既存の注文を返す成功。注文は `completeCheckout` だけが作る（lint）。`payment_attempt_id` も一意 | [ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md) |
-| **決済だけ済んで注文がない状態を残さない** | `checkout-reconciler`（1 分、5 分超の `payment_pending`）、`payment_webhook_inbox`（一意、2 分超の未処理）、`payment_inquiries`（24 時間で呼び出し）、日次の突き合わせ P1〜P4。`refund_required` は返金の処理へ。見張り P（15 分）は `reconcile_findings` へ | [ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)、[ADR-0029](../decisions/0029-checkout-completion-decision-table.md)、[ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
+| **決済だけ済んで注文がない状態を残さない** | `checkout-reconciler`（1 分、5 分超の `payment_pending`）、`payment_webhook_inbox`（一意、2 分超の未処理）、`payment_inquiries`（24 時間で呼び出し）、日次の突き合わせ P1〜P4。`refund_required` と、前の試行の成功（DT-CHK-001 の行 0）は返金の処理へ。見張り P（15 分）は `reconcile_findings` へ | [ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)、[ADR-0029](../decisions/0029-checkout-completion-decision-table.md)、[ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
 | **金額の一致**：最終確認画面・決済・注文の金額が同じ | 写しの `snapshot_hash`（送信で一致を求める）、`payment_attempts.amount = 写しの合計`、`orders.total_amount` の CHECK（部分の和）、DT-CHK-001 の行 5（不一致は注文を作らない）、見張り M | [ADR-0030](../decisions/0030-price-snapshot-and-final-confirmation.md) |
 | **提供者への要求は冪等** | 冪等キー `<checkout_id>:<attempt>:<op>`・`<refund_id>:refund`・`<invoice_id>:charge:<attempt>`（列から決まる）。`unknown` の間は同じキーで照会だけ | [ADR-0006](../decisions/0006-payments-via-providers.md)、[ADR-0044](../decisions/0044-returns-state-and-restock.md) |
 | **割引の使用の回数の上限** | `discount_usage_slots` の CHECK `remaining >= 0`、`discount_customer_usage` の CHECK `reserved + used <= limit_qty`。決済済みで取り直せない分は `overage` と `over_limit_reasons`（上限の外の数として残す） | [ADR-0034](../decisions/0034-discount-usage-counters.md) |

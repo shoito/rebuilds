@@ -107,18 +107,25 @@ stateDiagram-v2
 
 ### 4.1 決定表 DT-ORD-001
 
-上から順に評価する。「対象」は取り消す単位。単位は行の中の番号の大きい方から選ぶ（[ADR-0043](../decisions/0043-refund-calculation-from-unit-allocations.md)）。
+上から順に評価し、行 1〜7 でお金と在庫を決める。その後に行 8〜10 を上から見て、当てはまれば在庫の動きだけを置き換える。「対象」は取り消す単位。単位は行の中の番号の大きい方から選ぶ（[ADR-0043](../decisions/0043-refund-calculation-from-unit-allocations.md)）。「確定を頼んだ後」は、試行に `capture_requested_at` があること（[payments-integration.md](payments-integration.md) の 8 節）。
 
 | # | 支払い | 対象の単位 | 操作 | → お金 | → 在庫 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 任意 | 配送済み | 取り消し | 拒む（返品の流れへ） | — |
 | 2 | `pending` | 未配送、全行 | 注文の取り消し | 支払いの番号の取り消し（`void`） | `committed → available` |
 | 3 | `pending` | 未配送、一部 | 行の取り消し | 拒む（非同期の手段は額を変えられない。全体の取り消しか、入金の後に返金） | — |
-| 4 | `authorized` | 未配送、全行 | 注文の取り消し | `void` | `committed → available` |
-| 5 | `authorized` | 未配送、一部 | 行の取り消し | 確定の予定の額を減らす（確定の時に残りを解放） | `committed → available` |
-| 6 | `paid`・`partially_refunded` | 未配送 | 注文・行の取り消し | 単位の `paid_amount` の和を返金（送料の返金は事業者が選ぶ） | `committed → available` |
+| 4 | `authorized`（確定を頼む前） | 未配送、全行 | 注文の取り消し | `void` | `committed → available` |
+| 5 | `authorized`（確定を頼む前） | 未配送、一部 | 行の取り消し | 確定の予定の額を減らす（確定の時に残りを解放） | `committed → available` |
+| 6 | `paid`・`partially_refunded`、`authorized`（確定を頼んだ後） | 未配送 | 注文・行の取り消し | 単位の `paid_amount` の和を返金（送料の返金は事業者が選ぶ） | `committed → available` |
 | 7 | `expired`・`capture_failed`・`voided` | 未配送 | 注文・行の取り消し | なし | `committed → available` |
 | 8 | 任意 | 未配送、ピッキングの破損 | 行の取り消し（破損） | 6 と同じか 5 と同じ | `committed → unavailable_damaged` |
+| 9 | 任意 | 未配送、棚に見つからない | 注文・行の取り消し（欠品） | 行 2〜7 のとおり | `committed −n`、`on_hand −n` |
+| 10 | 任意 | 未配送、配送の指示が `in_progress`（送り状の書き出しか、最初の配送の後） | 注文・行の取り消し | 行 2〜7 のとおり | `committed → unavailable_qc` |
+
+- 行 9：棚になかった単位は、売れる数に戻さない。後から見つかったら、調整で足す。
+- 行 10：作業を始めた後は、品物がもう棚を出ているかもしれない。棚を確かめるまで、検品中（`unavailable_qc`）に置いて売らない。管理画面の一覧に出し、棚にあれば `available` へ、なければ `on_hand` を減らす（[inventory-and-reservations.md](inventory-and-reservations.md) の 4.3 節）。
+
+> 2026-12-23 の注記：行 9・10 を足し、行 4〜6 を「確定を頼む前・後」に分けた。以前は、行 8 のほかの取り消しがどれも `available` へ戻っていた。見つからなかった品物や、もう発送した品物が売れる数に戻り、次の買い手に渡せなかった（[design-log.md](design-log.md) の「2026-12-23」）。
 
 - 取り消しの理由のコード：`customer`、`inventory`（欠品）、`fraud`、`payment_expired`、`declined`、`other`。
 - 返金・取り消しの依頼は、返金の処理（[returns-and-refunds.md](returns-and-refunds.md) の 7 節）を通す。
@@ -176,7 +183,7 @@ stateDiagram-v2
 
 ### 5.4 拠点の変更
 
-- 未着手（`open`・`on_hold`）の配送の指示の行だけ。新しい拠点で引き当てて確定し、同じトランザクションで元の拠点の `committed` を `available` へ戻す。新しい拠点の在庫が足りなければ失敗を返す。
+- 未着手（`open`・`on_hold`）の配送の指示の行だけ。新しい拠点で引き当てて確定し、同じトランザクションで元の拠点の `committed` を `available` へ戻す。新しい拠点の在庫が足りなければ失敗を返す。元の拠点で壊れていた・見つからなかったための変更なら、元の拠点の数は 4.1 節の行 8・9 のとおりに動かす。
 - 一部の行を移すと、新しい拠点の配送の指示を作る（既存の `open` の指示があればそこへ足す）。
 
 ## 6. 送料（[ADR-0041](../decisions/0041-shipping-rate-tables.md)）
@@ -278,6 +285,7 @@ for each プロファイル p（カートの行の集まり）:
 | 追跡の番号の CSV の誤り | 配送を作れない行 | 行ごとの結果を示す。成功した行だけ作る |
 | 確定の失敗 | 売上が立たない | `capture_failed`。配送は止めない（事業者が判断） |
 | 配送の作成と取り消しの競合 | 同じ単位の配送と取り消し | 配送の指示の行のロックで直列。後の側が残りの数で失敗 |
+| 取り消した分の追跡の番号が届く | 品物はもう出ている | 配送を作れない行として示す。検品中の数は「棚になかった」として閉じる（4.1 節の行 10） |
 | 注文の番号の塊の取り忘れ（タスクの終了） | 欠番 | 許す（3.2 節） |
 
 ### 10.2 上限
@@ -315,9 +323,9 @@ for each プロファイル p（カートの行の集まり）:
 ## 12. テスト
 
 - **PROP-ORD-001（行の数）**：任意の配送・取り消し・返品の列で、`fulfilled_qty + cancelled_qty ≤ quantity`、`returned_qty ≤ fulfilled_qty`。配送の軸が 3.3 節の規則と一致。
-- **PROP-ORD-002（在庫との整合）**：配送で減らした `committed` の和が配送の数の和と一致し、在庫の不変条件（[inventory-and-reservations.md](inventory-and-reservations.md) の 4.2 節）が保たれる。照合の R2 が成り立つ。
+- **PROP-ORD-002（在庫との整合）**：配送で減らした `committed` の和が配送の数の和と一致し、在庫の不変条件（[inventory-and-reservations.md](inventory-and-reservations.md) の 4.2 節）が保たれる。照合の R2 が成り立つ。棚の模型（ある、壊れた、ない、もう出た）と合わせて、取り消しの後の `available` が棚にある数を超えない。
 - **PROP-ORD-003（送料の単調）**：行の重さ・数を増やしても、同じ方法の送料が減らない（無料の閾値を除く）。
-- **PROP-ORD-004（取り消しの額）**：DT-ORD-001 の取り消しの額が、単位の `paid_amount` の和と一致し、返金の和が確定の額を超えない。
+- **PROP-ORD-004（取り消しの額）**：DT-ORD-001 の取り消しの額が、単位の `paid_amount` の和と一致し、返金の和が確定の額を超えない。確定の答えを待つ間の取り消しを含む。
 - **表駆動**：DT-ORD-001 の全行、5.1 節の遷移、6 節の帯の境目（上限ちょうど、1 g 超え）・閾値の境目・追加の料金の前方一致。
 - **試験のベクトル**：運送会社の型ごとの書き出しの期待の CSV（生成したデータ）、5.3 節の例。
 - **E2E**：注文 → 送り状の書き出し → 追跡の番号の取り込み → 発送の通知。

@@ -27,6 +27,8 @@ date: 2026-10-10
 - ピッキングで見つかった破損：`committed` を減らし `unavailable` を増やす調整（理由 `damaged_at_pick`）と、行の取り消し（[ADR-0039](0039-order-status-axes-and-edits.md)）か、別の拠点への移しを、事業者が選ぶ。
 - 拠点の移し：未着手の行の数だけ、新しい拠点で引き当てて確定し（同じトランザクションで元の拠点の `committed` を `available` へ戻す）、新しい配送の指示を作る。
 
+> 2026-12-23 の注記：元の拠点で品物が見つからなかったための移しなら、`available` へ戻さず、`committed` と `on_hand` を減らす。戻すと、ない品物をもう一度売る（[orders-and-fulfillment.md](../architecture/orders-and-fulfillment.md) の 5.4 節）。
+
 ### 他の案を選ばなかった理由
 
 - **2**：分割の配送と欠品を表せない。

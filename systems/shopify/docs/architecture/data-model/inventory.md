@@ -262,7 +262,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
 | `movement_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `location_id`・`inventory_item_id` | `uuid` | NOT NULL | — | |
-| `reason` | `text` | NOT NULL | — | `order_committed`・`fulfilled`・`order_cancelled`・`damaged_at_pick`・`received`・`adjusted`・`state_changed`・`return_restock`・`return_damaged`・`transfer_out`・`transfer_in`・`reconciliation_fix` |
+| `reason` | `text` | NOT NULL | — | `order_committed`・`fulfilled`・`order_cancelled`・`damaged_at_pick`・`missing`・`received`・`adjusted`・`state_changed`・`return_restock`・`return_damaged`・`transfer_out`・`transfer_in`・`reconciliation_fix` |
 | `d_on_hand`・`d_available`・`d_committed`・`d_unavailable` | `integer` | NOT NULL | `0` | 差分 |
 | `ref_type` | `text` | NULL | — | `order`・`shipment`・`return`・`adjustment`・`transfer`・`reconciliation_run` |
 | `ref_id` | `uuid` | NULL | — | |

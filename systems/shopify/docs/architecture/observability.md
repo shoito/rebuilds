@@ -124,7 +124,7 @@ ADR-0073。どれも照合の作業が「不一致の数」を出し、0 が目�
 | 見張り | 中身 | 頻度 | 出す数 |
 | --- | --- | --- | --- |
 | R：在庫の照合 | 拠点 × 品目の不変条件、`committed` と未配送の注文の行の和、`deny` の `available >= 0`（[inventory-and-reservations.md](inventory-and-reservations.md)） | 毎時。フラッシュセールのショップは 5 分 | `inventory_reconcile_mismatches` |
-| P：決済と注文 | 提供者で成功、本システムで `completed`・`refunded` でない 15 分超。重複の注文の試み（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)） | 1 分（照合の処理）、日次（提供者の取引の一覧） | `paid_without_order_15m`、`duplicate_order_attempts` |
+| P：決済と注文 | 提供者で成功した試行のうち、その試行の注文も、取り消し・返金の完了もない 15 分超。重複の注文の試み（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)） | 1 分（照合の処理）、日次（提供者の取引の一覧） | `paid_without_order_15m`、`duplicate_order_attempts` |
 | M：金額 | 価格の写しの合計・注文の合計・決済の金額の一致。税の再計算の抜き取り（1%、`tax-ref`） | 注文ごと（作成の時）、日次 | `amount_mismatches`、`tax_recalc_mismatches` |
 | I：分離 | `canary` が 2 つの見張りのショップのホストで同じパスを引き、他方の印（ショップごとの隠した値）が出ないこと。エッジと元の応答の抜き取り（ショップの ID と鍵の材料の比べ。値は記録しない） | 5 分、1 時間 | `tenant_audit_mismatches` |
 | S：チェックアウトのスクリプト | `canary` がチェックアウトのページのスクリプトの URL とハッシュを、リリースの目録と比べる（[ADR-0067](../decisions/0067-checkout-script-integrity-and-card-testing.md)） | 5 分 | `checkout_script_mismatches` |

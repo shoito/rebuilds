@@ -88,17 +88,23 @@ deny の品目：すべての枠で available ≥ 0                             
 | 戻し（期限・放棄・失敗） | `reserved −n`、`available +n` | — | 書かない |
 | 配送 | `committed −n` | `on_hand −n` | `fulfilled` |
 | 注文の取り消し（未配送） | `committed −n`、`available +n` | — | `order_cancelled` |
+| 注文の取り消し（配送の指示が `in_progress`） | `committed −n` | `unavailable_qc +n` | `order_cancelled` |
+| 欠品（注文に入ったが、棚に見つからない） | `committed −n` | `on_hand −n` | `missing` |
 | ピッキングの破損 | `committed −n` | `unavailable_damaged +n` | `damaged_at_pick` |
 | 入荷 | `available +n`（枠 0） | `on_hand +n` | `received` |
 | 調整（増やす・減らす） | `available ±n`（枠の順） | `on_hand ±n` | `adjusted` |
 | 状態の変更（売れる → 破損） | `available −n` | `unavailable_damaged +n` | `state_changed` |
+| 検品中の確かめ（棚にあった） | `available +n`（枠 0） | `unavailable_qc −n` | `state_changed` |
+| 検品中の確かめ（棚になかった） | — | `on_hand −n`、`unavailable_qc −n` | `missing` |
 | 返品の戻し | `available +n`（枠 0） | `on_hand +n` | `return_restock` |
 | 返品の破損 | — | `on_hand +n`、`unavailable_damaged +n` | `return_damaged` |
 | 拠点の間の移動（出す） | `available −n` | `on_hand −n` | `transfer_out` |
 | 拠点の間の移動（受ける） | `available +n`（枠 0） | `on_hand +n` | `transfer_in` |
 | 枠の直し・寄せ集め・まとめ | 枠の間で合計を変えない移し | — | 書かない |
 
-- 減らす操作で `deny` の品目の `available` が足りなければ、CHECK 制約で失敗し、事業者に「引き当て中・注文済みの数を減らせない」と示す。手元の数を実際に減らすときは、先に注文を取り消すか、`continue` に変える。
+- 減らす操作で `deny` の品目の `available` が足りなければ、CHECK 制約で失敗し、事業者に「引き当て中・注文済みの数を減らせない」と示す。手元の数を実際に減らすときは、足りない分の注文を欠品で取り消すか（`on_hand` も同じトランザクションで減る）、`continue` に変える。
+
+> 2026-12-23 の注記：欠品と検品中の 4 行を足した。以前は、数を減らすときは「先に注文を取り消す」としていた。取り消しで `available` に戻った数が、減らす前に次の買い手に売れ、渡す品物がなかった（[orders-and-fulfillment.md](orders-and-fulfillment.md) の 4.1 節）。
 
 ## 5. 引き当て・確定・戻し
 
@@ -169,6 +175,7 @@ UPDATE inventory_slots SET reserved = reserved - $sum, available = available + $
 
 - 戻した数を枠ごとに足してから枠を更新する。500 行でも、枠の更新は多くて枠の数（64）回で済む。
 - 割引の使用の回数と 1 人あたりの上限の引き当ても、同じトランザクションで戻す（[discounts-engine.md](discounts-engine.md) の 9 節、[flash-sales-and-queueing.md](flash-sales-and-queueing.md) の 8 節）。
+- 許可証で作ったチェックアウトなら、同じトランザクションで `checkout.released` を outbox に書く。待合室は、これで空きを数える（[flash-sales-and-queueing.md](flash-sales-and-queueing.md) の 5.4 節）。
 - チェックアウトが `payment_pending` で、提供者の結果が不明の間も、期限で戻す。決済が後で済めば、完了の決定表の行 8・9 で取り直す。
 - 放棄（買い手の取り消し）と決済の失敗は、チェックアウトの遷移の関数が同じ戻しの関数を即時に呼ぶ（`release_reason = 'abandoned' | 'payment_failed'`）。
 - 掃除の遅れの指標：`reserved` で期限を 5 分過ぎた行の最古の年齢。5 分を超えたら ticket。
@@ -272,6 +279,9 @@ flowchart TD
 - `inventory_movements` は追記だけ。4.3 節の表の「移動の行」の理由のコードで書く。
 - 事業者の画面と Admin API は、移動の行を時刻の順に見せる。引き当てと戻しは引き当ての行から見せる。
 - 一括の調整（CSV の取り込み、Admin API の一括の操作）も、同じ関数を 1 行ずつ通す。1 回の一括は 1,000 行ずつのトランザクションに分ける。
+- どこまで済んだかは、数の変更と同じトランザクションで `api_idempotency` に書く（CSV は 1,000 行ごと、Admin API は 1 行ごと。[app-platform-and-apis.md](app-platform-and-apis.md) の 5.5 節）。途中で止まって始め直しても、済んだ行をもう一度足さない。2 回足しても移動の行も 2 回書かれるので、10 節の照合では見つからない。
+
+> 2026-12-23 の注記：上の行を足した。以前は、CSV でどこまで済んだかの記録を決めておらず、Admin API の一括の操作は、変更とは別に書く結果の行で見ていた。その間に止まると、始め直しで同じ +n をもう一度足し、店にない数まで売れた。
 
 ## 10. 照合
 
@@ -317,6 +327,7 @@ flowchart TD
 | 掃除の猶予 | 期限の 30 秒後から |
 | `lock_timeout`（引き当て） | 100ms |
 | 一括の調整のトランザクション | 1,000 行ずつ |
+| 一括の調整の長さ | 始めてから 24 時間で止める（9 節の鍵の保持と同じ） |
 | 移動の行の保持 | 13 か月（法務の L3 の後に見直す） |
 
 ## 14. data-model への項目
@@ -344,6 +355,7 @@ flowchart TD
 - **PROP-INV-005（照合）**：任意の操作の列の後に R1〜R4 が成り立つ。
 - **PROP-INV-006（参照との一致）**：注文に入った数の合計が、参照の実装 `inventory-ref`（1 つのロックで直列）に同じ列を流したときに受け付けられる数を超えない。
 - **PROP-INV-007（拠点の選び方）**：任意のカートと拠点の在庫で、選ぶ拠点が参照の規則と一致し、並行度 200 でデッドロックが 0。
+- **PROP-INV-008（±n は 1 回）**：一括の途中の停止と始め直し、答えを失った呼び出しの繰り返しを任意に混ぜても、`on_hand` の変化が、入力の ±n の和と一致する。
 - **表駆動**：4.3 節の操作の表の全行（数の動き）、8 節の方針の表。
 - **負荷**：6.3 節の場面（在庫 3,000、枠 32、100 件/秒）で売り越し 0、引き当ての p99 50ms（E5 の `load-generator`、E13）。
 - **障害の注入**：送信・確定の途中の Aurora の交代、掃除の停止、Valkey の停止。
@@ -359,7 +371,7 @@ flowchart TD
 | E5 | `inventory-slots` | 6 節（ADR-0021。PROP-INV-004） |
 | E5 | `inventory-location-selection`（新しい Story の提案） | 7 節（ADR-0022。PROP-INV-007） |
 | E5 | `inventory-movements`（新しい Story の提案） | 9 節（ADR-0023） |
-| E5 | `inventory-reference-and-props` | 15 節（PROP-INV-001〜007、`inventory-ref`） |
+| E5 | `inventory-reference-and-props` | 15 節（PROP-INV-001〜008、`inventory-ref`） |
 | E5 | `inventory-reconciliation` | 10 節（PROP-INV-005） |
 | E5 | `load-generator` | 6.3 節の場面 |
 

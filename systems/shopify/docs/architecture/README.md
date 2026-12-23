@@ -126,7 +126,7 @@ flowchart TB
 
 1. `checkout` は提供者の決済のセッションを、冪等キー `<checkout_id>:<attempt>:<op>`（ここでは `op` は `session`）で作り、買い手をリダイレクトする（またはホストした入力部品で確定する）。
 2. 結果は 2 つの経路で届く：買い手のリダイレクトの戻りと、提供者の Webhook。Webhook は inbox の表に提供者のイベント ID で一度だけ入る。
-3. どちらの経路も `completeCheckout(checkout_id)` を呼ぶ。チェックアウトの行を `SELECT ... FOR UPDATE` で取り、状態が `completed` ならその注文を返す。そうでなければ、提供者に結果を照会して確かめ、注文を挿入し（`checkout_id` は一意）、引き当てを確定に変え、outbox（`orders/create`）を書き、状態を `completed` にする。全部が 1 つのトランザクション（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）。
+3. どちらの経路も `completeCheckout(checkout_id, attempt)` を呼ぶ。チェックアウトの行を `SELECT ... FOR UPDATE` で取る。前の試行の結果なら、チェックアウトは変えず、成功した決済だけを取り消すか返金する。今の試行で、状態が `completed` ならその注文を返す。そうでなければ、提供者に結果を照会して確かめ、注文を挿入し（`checkout_id` は一意）、引き当てを確定に変え、outbox（`orders/create`）を書き、状態を `completed` にする。全部が 1 つのトランザクション（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）。
 4. 引き当ての期限が切れていて在庫を取り直せないときは、注文を作らず、オーソリを取り消すか返金する（決定表は cart-and-checkout の領域）。
 5. 照合の処理 `checkout-reconciler` が 1 分ごとに、送信から 5 分を超えて `payment_pending` のままのチェックアウトを探し、3 と同じ関数を呼ぶ。60 分を超えて提供者に支払いがなければ `expired` にする（[cart-and-checkout.md](cart-and-checkout.md) の 8 節、[ADR-0029](../decisions/0029-checkout-completion-decision-table.md)）。
 

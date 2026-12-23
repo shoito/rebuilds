@@ -35,6 +35,9 @@ date: 2026-10-10
 - **速さ**：`rate = min(rate_cap, budget_rate, aimd_rate)`。
   - `rate_cap`：`ops.waiting_room_admit_rate`（S1 の既定は 1 ショップ 100 人/秒）。
   - `budget_rate`：予算 `B = ceil(U × k / q) − F`（`U` は `available` の和、`q` は 1 人あたりの平均の数、`k` は離脱を見込む倍率 1.5、`F` は有効な許可証のうち未使用と使用中の数）。`budget_rate = max(0, B) / 10 秒`。
+
+  > 2026-12-23 の注記：正しい式は `B = ceil((U + R) × k / q) − F`（`R` は引き当て中の数）。ここでは `R` が抜けていた。`F` の数え方も直し、チェックアウトを作っただけで離れた人を 15 分で外す（[flash-sales-and-queueing.md](../architecture/flash-sales-and-queueing.md) の 5.4 節）。
+
   - `aimd_rate`：10 秒ごとに、チェックアウトの p99 が 1 秒以下なら +10 人/秒、1 秒を超えたら ×0.7。
 - **売り切れ**：`U = 0` かつ `Σreserved = 0` で売り切れを示す。`U = 0` でも `reserved > 0` なら、戻りを待つと示す。
 

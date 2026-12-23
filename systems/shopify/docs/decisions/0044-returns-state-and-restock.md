@@ -27,6 +27,8 @@ date: 2026-10-10
 - 返金の作成のトランザクションで、返金の額の上限を確かめ（[ADR-0043](0043-refund-calculation-from-unit-allocations.md)）、outbox に `refund.requested` を書く。提供者への依頼は `refund-worker` が行う。
 - 確定の前の注文の返金は、取り消し（`void`。全額）か、確定の額を減らす（[ADR-0038](0038-capture-timing-and-authorization-expiry.md)）。確定の後は返金。
 
+> 2026-12-23 の注記：確定を提供者に頼んだ後は、結果が分かる前でも「確定の後」とし、返金は結果を待ってから送る（[ADR-0038](0038-capture-timing-and-authorization-expiry.md) の注記）。
+
 ### 他の案を選ばなかった理由
 
 - **2**：返品のない返金（取り消し、`refund_required`）を表せない。
