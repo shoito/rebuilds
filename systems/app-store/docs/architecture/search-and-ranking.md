@@ -291,7 +291,7 @@ gantt
 
 ## 11. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/search-and-ratings.md](data-model/search-and-ratings.md) に移した。下の表の案は、提案の記録である。
 
 - **quality.md**：表駆動の一覧に DT-RNK を足す。領域の重点 G に、名前の乗っ取りと検索の語の詰め込みを足す。
 - **runbooks**：`ops.chart_publish_enabled`（止めるだけ。最後の正しい回を出し続ける）。`ranking-manipulation.md` に、前の回との比べで止まったときの確かめ方を書く。SLI に、検索の可用性と、措置から消えるまでの時間を足す。

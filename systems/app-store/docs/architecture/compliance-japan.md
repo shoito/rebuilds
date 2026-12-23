@@ -316,7 +316,7 @@ PROP-LGL-1 の環境では、自社の見張りのアプリだけを使う。L14
 
 ## 14. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/openness-and-compliance.md](data-model/openness-and-compliance.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**：2.2 節の表駆動と性質に DT-LGL・PROP-LGL を足す。5 節の E18 の合否に「`close` の鍵が空の行 0 件」「報告の抜き取り 100 件の一致」を足す。
 

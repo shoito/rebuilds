@@ -333,7 +333,7 @@ sequenceDiagram
 
 ## 16. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/pricing-and-ledger.md](data-model/pricing-and-ledger.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**：2.2 節の表駆動に DT-PRC・DT-COM を足す。性質に PROP-PRC を足す。2.2.1 節 E に「160 円を 3 回に分けて返す」「率の変わり目をまたぐ支払い」「160 円 × 1,000 件の月の調整」を足す。
 
@@ -350,7 +350,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | `ledger` | `developer_commission_classes` | `developer_id`、`class`、`valid`、根拠 |
 | `ledger` | `tax_rule_versions` | 道・区分・種類、税率、丸めの方法、`valid`、`approval_ref` |
 | `ledger` | `developer_tax_profiles` | `developer_id`、`residency`、登録番号と期間、通知を受けた日、根拠の参照、`valid` |
-| `ledger` | `journals`・`journal_lines` | `(source_type, source_id, event)` で一意。追記だけ |
+| `ledger` | `journals`・`journal_lines` | `(source_type, source_id, event)` で一意（`journal_keys` で守る）。追記だけ |
 | `ledger` | `account_balances` | 開発者の口座だけ |
 | `ledger` | `ledger_rejects`、`recon_breaks`、`tax_documents` | 追記だけ。状態は別の行 |
 | `commerce` | `orders` の写し | 額 5 つ、`commission_row_id`、`tax_rule_version`、`price_rev`、区分 |

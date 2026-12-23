@@ -117,3 +117,42 @@
 - 異議：審査の `appeals`、措置の異議、アカウントの制限の異議を、1 つの表にするか分けるか。
 - `app_ownership_periods`：`catalog` を正本とし、`commerce` と `ledger` に写す。写しの遅れの扱いを決める。
 - `audit_events` と `legal_holds`：3 つのクラスタに同じ形で置く。
+
+## 2026-12-23：データモデル
+
+工程 4 で [data-model.md](data-model.md) と [data-model/](data-model/) の 16 のファイルを作った。Aurora の物理の表 178（`catalog` 98、`commerce` 45、`ledger` 35）と、`signing-prod` の 2 表、`security` の 2 表、停止の届いた数の置き場、端末の手元の 16 種類の状態、S3・検索・設定の置き場所を書いた。どれも Dev（テックリード）の承認を待つ草案である。
+
+### 8 つの項目への答え
+
+上の「次の工程で名前と正本を揃えるもの」に答えた。
+
+| 項目 | 答え | 直した文書 |
+| --- | --- | --- |
+| `releases` | `catalog` の 1 つの表。アプリに 1 行で、`current_rollout_id`・`previous_revision_id` を持つ | app-catalog-and-submission |
+| `submissions` | 写しと状態の列を 1 つの表に。書ける列を役割で分ける | review-pipeline |
+| 決定の署名 | `review_decisions` の列。`review_decision_signatures` は作らない。人の決定に署名がない行を CHECK で拒むため | signing-and-keys |
+| `orders` | `commerce` の 1 つの表に、定期購入・家族・価格と税・法令・持ち主の写しの列を集めた | — |
+| `org_id` | `developer_id` と同じもの。`developer_id` に揃えた | signing-and-keys |
+| 異議 | 開発者の異議は `appeals` の 1 つの表（対象は 4 種類）。買い手が出すレビューの文の異議は、開発者の読む表に混ぜず `review_removal_appeals` に分けた | review-pipeline |
+| `app_ownership_periods` | 正本は `catalog`。`commerce`・`ledger` の写しは `app_ownership_copies`。`effective_at` の前に受け取りを確かめ、なければ 24 時間延ばす。期間の行がなければ、`commerce` は売らず、`ledger` は `ledger_rejects` に置く | — |
+| `audit_events`・`legal_holds` | 3 つのクラスタに同じ形。`outbox` も同じ | — |
+
+### 名前を揃えたもの
+
+- `release_id` → `rollout_id`（ADR-0006・0039）。`rollouts`・`enforcement_cases`・`enforcement_actions`・`developer_certificates` の `id` → `rollout_id`・`case_id`・`action_id`・`certificate_id`。
+- `integrity_actions.action_id` → `integrity_action_id`。`signing_ledger.seq` → `signing_seq`。支払いの表の `period` → `yyyymm`。スキーマの `partner-data` → `partner_data`（openness、ADR-0089）。
+- `reconciliation_runs` の `left_count`・`right_count` → `approvals_count`・`ledger_count`・`kms_count`。
+
+どれも名前だけの変更で、決定は変えていない。
+
+### 新しく決めたこと
+
+- 買い手のアカウントの行と、連絡先・生年月日の金庫の置き場所を [ADR-0100](../decisions/0100-account-rows-and-vault-schema.md)（`proposed`）にした。
+- 承認から端末までを 1 行ずつたどれるように、`manifests`・`stoplist_rows`・`finding_attestations` を足した。
+- 仕訳の冪等の鍵を `journal_keys` に分けた。月で分けた表に、月をまたぐ一意の制約は張れない。
+- 領域の文書に名前のなかった表の全部は、[data-model.md](data-model.md) の 7 節にある。
+
+### 持ち越し
+
+- `signing-prod` の記録と `stop_reach` の器、サインインの領域、運用者の画面のコンテナの名前（[data-model.md](data-model.md) の 9 節）。
+- 領収と権利の証明を `signing_ledger` に書くか、データの区分を足すか（同じく 10 節の G1・G3）。

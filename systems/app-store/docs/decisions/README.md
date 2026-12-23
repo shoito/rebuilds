@@ -83,4 +83,5 @@ App Store の再構築に関する決定。リポジトリ共通の決定は [do
 | [0097](0097-independent-watch-account.md) | 本番の外に置く見張りと、「確かめられていない」の扱い | proposed |
 | [0098](0098-osaka-recovery-with-stop-path-first.md) | 大阪への切り替えと、停止の経路を先に戻す順序 | proposed |
 | [0099](0099-data-classes-and-retention.md) | データの区分、ログの中身、保持の期間 | proposed |
+| [0100](0100-account-rows-and-vault-schema.md) | 買い手のアカウントの行と、連絡先・生年月日の金庫の置き場所 | proposed |
 <!-- adr-index:end -->

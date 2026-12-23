@@ -285,7 +285,7 @@ gantt
 
 ## 11. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/subscriptions.md](data-model/subscriptions.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**：2.2 節の表駆動に DT-SUB を足す（今の一覧にない）。2.2.1 節 D に「請求の後・期間の前の解約」「止める印の重なり」を足す。
 

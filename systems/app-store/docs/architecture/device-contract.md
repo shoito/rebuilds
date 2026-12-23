@@ -284,7 +284,7 @@ DT-DVC-3：起動してよいか。DT-ENF-2（[ADR-0002](../decisions/0002-stopp
 
 ## 15. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/distribution-and-device.md](data-model/distribution-and-device.md) に移した。下の表の案は、提案の記録である。
 
 - quality.md：DT-DVC-1〜4、PROP-DVC-1〜4 を足す。E8 の合否に「DC-5 の起動の道の全部で止まる」を足す。
 - runbooks：`verify-regression.md`（正しいものを拒む不具合。V2〜V4 の報告の急増で呼び出す）。

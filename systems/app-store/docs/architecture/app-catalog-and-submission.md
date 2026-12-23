@@ -283,7 +283,7 @@ flowchart LR
 
 ## 14. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/apps-and-submissions.md](data-model/apps-and-submissions.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**
 
@@ -305,5 +305,5 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | `listing_revisions`・`listing_snapshots` | 言語、改訂、項目、画像のハッシュ／改訂の一覧、ハッシュ |
 | `submissions` | 種類（`version`・`listing_only`・`transfer`）、写しの各 ID、`change_class`、表のバージョン、状態（review-pipeline）、`row_version`。開いているものに `(app_id, 種類)` の一意の制約 |
 | `remote_behaviors` | `submission_id`、種類、項目、審査への渡し方 |
-| `releases` | `app_id`、`live_revision_id`、国の一覧、日時、`row_version`。`current_rollout_id`・`previous_revision_id` と段階は `distribution` の領域 |
+| `releases` | `app_id`、`live_revision_id`、国の一覧、日時、`row_version`。`current_rollout_id`・`previous_revision_id`。段階は `rollouts`（`distribution` の領域） |
 | `product_revisions` | `product_id`、改訂、種類、名前、価格の段、承認の決定の ID |

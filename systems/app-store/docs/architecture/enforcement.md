@@ -312,13 +312,13 @@ gantt
 
 ## 16. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/enforcement.md](data-model/enforcement.md) に移した。下の表の案は、提案の記録である。
 
 - quality.md：DT-ENF-3〜5、PROP-ENF-3〜5 を足す。判定基準に「頭の古さ 2 時間以内」を足す。
 - runbooks：`malicious-app-stop.md` に DT-ENF-3 への参照を足す。`stoplist-head-stale.md`（頭の出し直しの停止）を新しく作る。README の 1 節に、頭の古さの SLI を足す。
 - data-model（`catalog`）：
-  - `enforcement_cases`（`id`, `source`, `subject`, `evidence_refs`, `opened_by`）
-  - `enforcement_actions`（`id`, `case_id`, `level`, `target`, `reason_code`, `safety`, `state`, `rows_hash`, `impact`, `review_due_at`）、`enforcement_events`（追記だけ。`origin` は `operator` か `recovered`。後者は、切り替えの後に配った一覧から書き戻した行）
+  - `enforcement_cases`（`case_id`, `source`, `subject`, `evidence_refs`, `opened_by`）
+  - `enforcement_actions`（`action_id`, `case_id`, `level`, `target`, `reason_code`, `safety`, `state`, `rows_hash`, `impact`, `review_due_at`）、`enforcement_events`（追記だけ。`origin` は `operator` か `recovered`。後者は、切り替えの後に配った一覧から書き戻した行）
   - `enforcement_approvals`（`action_id`, `direction`, `approver_id`, `role`, `payload_hash`, `signature`, `expires_at`）
   - `stoplist_publications`（`epoch`, `seq`, `snapshot_hash`, `rows_added`, `rows_removed`, `published_at`）
   - `enforcement_notices`（`action_id`, `audience`, `sent_at`, `withheld_reason`）

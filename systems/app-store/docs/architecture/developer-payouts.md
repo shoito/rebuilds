@@ -317,7 +317,7 @@ L13 には「組戻しの時に、納付した源泉の額をどう扱うか」�
 
 ## 16. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/payouts.md](data-model/payouts.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**：2.2 節の性質と表駆動に PROP-PAY・DT-PAY を足す。5 節の E15 に「影の締めの 2 回が 0 円の差」を足す。
 
@@ -328,9 +328,9 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | 表 | 主な列と制約 |
 | --- | --- |
 | `close_periods` | `(yyyymm)` で一意、状態、照合の結果、締めた人 |
-| `payout_batches` | `batch_id`、`period`、`run`（最初・再実行）、`content_hash`、状態、作った人 |
+| `payout_batches` | `batch_id`、`yyyymm`、`run_kind`（最初・再実行）、`content_hash`、状態、作った人 |
 | `payout_approvals` | `batch_id`、承認者、署名、`content_hash`。作った人は書けない |
-| `payouts` | `(developer_id, currency, period, attempt)` で一意、開いている行は `(developer_id, currency)` で一意、額、源泉、規則の行、`request_ref`、状態、為替の写し |
+| `payouts` | `(developer_id, currency, yyyymm, attempt)` で一意、開いている行は `(developer_id, currency)` で一意、額、源泉、規則の行、`request_ref`、状態、為替の写し |
 | `payout_events` | 追記だけ |
 | `payout_holds` | `payout_id`、理由のコード、付けた規則か人、`review_at`、外した 2 人 |
 | `payout_accounts` | `developer_id`、提供者の参照、末尾 4 桁、名義の一致、`changed_at` |

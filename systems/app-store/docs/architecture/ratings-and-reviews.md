@@ -323,7 +323,7 @@ flowchart LR
 
 ## 11. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/search-and-ratings.md](data-model/search-and-ratings.md) に移した。下の表の案は、提案の記録である。
 
 - **quality.md**：性質の一覧に PROP-RAT、表駆動の一覧に DT-RAT を足す。領域の重点 G の場面に「悪い更新への正しい怒り」を足す。E16 の「1% 以下」の測り方は、`excluded` の月 1,000 件の抜き取りとする。
 - **runbooks**：`ops.integrity_rule_disabled`（止めるだけ）。`ranking-manipulation.md` に、急な増えが正しい反応かを見る手順（公開したビルド、障害、報道）を入れる。定期作業に、星ごとの消した率の見直し（毎月）と、抜き取り（毎月）を足す。
@@ -339,6 +339,6 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | `integrity_events` | `event_id`、`kind`、`app_id`、`actor_ref`、`device_ref_i`、`instrument_ref`、`ref_key_version`、`occurred_at`。日ごとのパーティション、35 日 |
 | `integrity_decisions` | `event_id`、`decision_seq`、`state`、`rule_id`、`rules_version`、`decided_by`、`decided_at` |
 | `count_runs` | `run_id`、`rules_version`、`scope`、`diff_summary`、`approved_by`、`status` |
-| `integrity_actions` | `action_id`、`app_id`、`level`、`reason`、`actor`、`expires_at`、`reversed_at` |
+| `integrity_actions` | `integrity_action_id`、`app_id`、`level`、`reason`、`actor`、`expires_at`、`reversed_at` |
 
 - **端末の手元の状態**：評価を頼んだ日時（365 日の分）。サーバーには送らない。

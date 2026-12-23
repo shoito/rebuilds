@@ -279,7 +279,7 @@ gantt
 
 ## 15. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/distribution-and-device.md](data-model/distribution-and-device.md) に移した。下の表の案は、提案の記録である。
 
 - quality.md：DT-DLV-1〜3 を表駆動の一覧に、PROP-DLV-3〜5 を性質に足す。E7 の合否に「A3 の後 5 分で目録が取れない」を足す。
 - runbooks：`cdn-outage.md` に DT-DLV-3 と、1 社を外す・戻す手順。掃除の誤りからの戻し（`pack-restore.md`）。README の 2 節に `ops.pack_sweep_enabled`（止めるだけ）を足す。
@@ -287,5 +287,5 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
   - `variants`（`build_id`, `variant_id`, `conditions`, `manifest_hash`, `size`, `splitter_version`）
   - `packs`（`pack_hash`, `app_id`, `size`, `unreferenced_since`）、`manifest_packs`（`manifest_hash`, `pack_hash`）
   - `releases`（正本は app-catalog-and-submission）に足す列：`current_rollout_id`, `previous_revision_id`
-  - `rollouts`（`id`, `app_id`, `build_id`, `state`, `phase`, `phase_started_at`, `paused_total`, `can_expand_all`）、`rollout_events`（追記だけ）
+  - `rollouts`（`rollout_id`, `app_id`, `build_id`, `state`, `phase`, `phase_started_at`, `paused_total`, `can_expand_all`）、`rollout_events`（追記だけ）
   - 端末：`device_ref`、取得の途中の状態、手元のチャンクの索引

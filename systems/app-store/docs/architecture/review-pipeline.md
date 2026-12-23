@@ -338,7 +338,7 @@ stateDiagram-v2
 
 ## 13. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/review.md](data-model/review.md)と [data-model/apps-and-submissions.md](data-model/apps-and-submissions.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**
 
@@ -365,6 +365,6 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | `guideline_clauses` | 条、バージョン、`scope`、本文、有効の日、`immediate` |
 | `precedents` | 条、バージョン、論点、結論、元の決定、状態（有効・確かめ待ち） |
 | `second_reviews` | 決定の ID、2 人目、結果、条、責任者の選んだ結論 |
-| `appeals` | 決定の ID（一意）、状態、担当、最初の答えの期限、結果 |
+| `appeals` | 対象の種類と ID（一意。審査の決定、措置、アカウントの制限、順位の措置）、状態、担当、最初の答えの期限、結果 |
 | `reviewer_profiles` | 技能、利害の届け出、公開鍵（正本は `signing-prod`） |
 | `deferred_issues` | `app_id`、条、先送りした提出、直した提出 |

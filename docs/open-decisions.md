@@ -93,6 +93,7 @@
 | app-store | [ADR-0097](../systems/app-store/docs/decisions/0097-independent-watch-account.md) | 本番の外に置く見張りと、「確かめられていない」の扱い | 2026-12-23 |
 | app-store | [ADR-0098](../systems/app-store/docs/decisions/0098-osaka-recovery-with-stop-path-first.md) | 大阪への切り替えと、停止の経路を先に戻す順序 | 2026-12-23 |
 | app-store | [ADR-0099](../systems/app-store/docs/decisions/0099-data-classes-and-retention.md) | データの区分、ログの中身、保持の期間 | 2026-12-23 |
+| app-store | [ADR-0100](../systems/app-store/docs/decisions/0100-account-rows-and-vault-schema.md) | 買い手のアカウントの行と、連絡先・生年月日の金庫の置き場所 | 2026-12-23 |
 | bitwarden | [ADR-0001](../systems/bitwarden/docs/decisions/0001-platform-and-stack.md) | 共通の基盤に載せ、暗号の処理は端末の Rust の 1 つの核に閉じる | 2026-12-23 |
 | bitwarden | [ADR-0002](../systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md) | アカウントの鍵を端末で作り、サーバーには包んだ鍵だけを預ける | 2026-12-23 |
 | bitwarden | [ADR-0003](../systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md) | ログインは OPAQUE で行い、引き伸ばしは端末の Argon2id で行う | 2026-12-23 |
@@ -768,6 +769,10 @@
 | DOC-061 | VS Code | [ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md)、[ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md)、[ADR-0084](../systems/vscode/docs/decisions/0084-aws-accounts-and-network.md) | 段階の配布の沈黙の計算と自動の停止には、`prod` の取得の数、`telemetry` の更新の結果、`signing-prod` の「割合を 0 にする」変更の 3 つが要る。しかし `telemetry` は `prod` と経路を持たない。どこで合わせ、だれが停止を頼むかが決まっていない | Dev | 待ち |
 | DOC-062 | VS Code | [extension-registry.md](../systems/vscode/docs/architecture/extension-registry.md) 4.9 節、[ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md) | 導入の数は「同じ網からの繰り返しを 1 に数える」と書くが、CDN の記録に IP アドレスを書かないので、繰り返しを除けない。データモデルは ADR に合わせ、除かずに数えた。公開者による水増しをどう防ぐかが残る | Dev | 待ち |
 | DOC-063 | VS Code | [workspace-and-files.md](../systems/vscode/docs/architecture/workspace-and-files.md) 4.2 節、[workbench-and-settings.md](../systems/vscode/docs/architecture/workbench-and-settings.md) の DT-WB-003 | `workspace-host` の起動し直しの待ちが、前者は「DT-WB-003 の 0・1・4 秒」、DT-WB-003 は 0.5・1・2・4 秒で、正本は前者だと書く。互いを指していて値が違う | Dev | 待ち |
+| DOC-064 | App Store | [ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md)、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 10 節 | 署名の前に必ず `signing_ledger` へ書くとするが、署名してよい条件の表（DT-KEY-3）に、領収と権利の証明の行がない。最大 約 350 件/秒で、ほかの署名の 1,000 倍を超える。1 件ずつ書くか、まとめて書くか、記録の対象から外すか | Dev（セキュリティ） | 待ち |
+| DOC-065 | App Store | [ADR-0099](../systems/app-store/docs/decisions/0099-data-classes-and-retention.md)、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 10 節 | すべての表に区分を求めるが、9 つの区分に、開発者の業務の設定（段階のリリース、提出の付随の表）や outbox に当たるものがない。区分を 1 つ足すか、近い区分を当てるか。データモデルでは近い区分を当てた | Dev（セキュリティ） | 待ち |
+| DOC-066 | App Store | [ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md)、[ADR-0048](../systems/app-store/docs/decisions/0048-stop-reach-measurement.md)、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 9 節 | `signing-prod` の記録と名簿、停止の届いた数（`stop_reach`）を置く器（DB の種類）と、大阪での持ち方が決まっていない | Dev | 待ち |
+| DOC-067 | App Store | [README.md](../systems/app-store/docs/architecture/README.md) の 1.2・7 節、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 9 節 | 買い手と開発者のサインイン（パスキー、セッション、復旧）を設計する領域がなく、運用者の画面の API もコンテナの表にない。領域の文書を足すか、既存の領域に入れるか | Dev（テックリード） | 待ち |
 
 ## 5. ADR が承認されたら直す文書
 

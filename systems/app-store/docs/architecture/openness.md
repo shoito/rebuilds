@@ -253,7 +253,7 @@ gantt
 | データ | 置き場所 | 使ってよいこと | 使えないこと |
 | --- | --- | --- | --- |
 | 他社のアプリの売上・使われ方 | `ledger`・集計 | 支払い、不正の検出、公開する集計 | 自社のアプリの企画・価格・順位 |
-| 報告の取引 | `partner-data` | 請求、監査 | 同上。開発者への営業 |
+| 報告の取引 | `partner_data` | 請求、監査 | 同上。開発者への営業 |
 | ほかのストアの提出の数と中身 | `catalog`（役割を分ける） | 審査、停止 | ほかのストアの事業の見積もり |
 
 - スマホ新法 第 5 条は、アプリストアの指定を受けた事業者が、他の個別アプリ事業者の売上げに係るデータなどを、競争関係にある商品・役務の提供のために自ら使用すること、子会社等に使用させることを禁じる（確認日 2026-12-23）。指定を受ける前から、この壁を置く。当たるかの判断は L1。
@@ -298,7 +298,7 @@ gantt
 | PROP-OPN-3 | どの順の報告・訂正・再送でも、請求の合計は、並べ直した合計と一致する |
 | 拒否の側 | 配る先にないストアからの目録、認可のないストア、期限切れの認可の一覧、名前の欄のある報告 |
 | 画面 | 文言のバージョン、2 つのボタンの大きさと色、WCAG 2.2 AA。18 歳になる日の境 |
-| 壁 | 自社のアプリの役割で、`partner-data` と他社の売上を読み、すべて拒まれる |
+| 壁 | 自社のアプリの役割で、`partner_data` と他社の売上を読み、すべて拒まれる |
 
 ## 11. Story の候補
 
@@ -329,7 +329,7 @@ gantt
 
 ## 13. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/openness-and-compliance.md](data-model/openness-and-compliance.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**：性質に PROP-OPN を足す。5 節の E17 の合否に「印の行から人をたどれない」「自社の役割で他社の売上が読めない」を足す。
 
@@ -343,7 +343,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | `catalog` | `alternative_stores`・`alternative_store_events` | 状態、理由、決めた 2 人、`revoked_at`。出来事は追記だけ |
 | `catalog` | `store_registry_lists` | 連番、署名の参照。連番は進むだけ |
 | `commerce` | `route_tokens` | `token_id`、`app_id`、`route`、`country`、`issued_at`、`attribution_hours`、門の結果、`provisional`。**アカウントと端末の列を置かない** |
-| `ledger`（`partner-data` のスキーマ） | `reported_transactions` | `(developer_id, external_ref, kind, seq)` で一意、`token_id`、額、税、国、`occurred_at`、`corrects`。追記だけ |
+| `ledger`（`partner_data` のスキーマ） | `reported_transactions` | `(developer_id, external_ref, kind, seq)` で一意、`token_id`、額、税、国、`occurred_at`、`corrects`。追記だけ |
 | 同上 | `route_invoices`・`route_invoice_lines` | `(developer_id, yyyymm)` で一意、`commission_row_id`、期限、状態 |
 | 同上 | `route_arrears`、`route_audits` | 状態、決めた人、期限、消す日 |
 

@@ -350,7 +350,7 @@ gantt
 
 ## 11. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/security-and-operations.md](data-model/security-and-operations.md) に移した。下の表の案は、提案の記録である。
 
 - **quality.md**：性質に PROP-OPS、表駆動に DT-OPS を足す。E1 の合否に「DT-OPS-1 の外の経路が 0」、E18 に「停止の案件を開いたままの切り替えで 30 分」を足す。
 - **runbooks**：
@@ -364,7 +364,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 | `audit_events` | 3 つすべて | `seq`、`occurred_at`、`operator_id`、`case_id`、`operation`、`approver_ids`、`reason_code`、`prev_hash`、`hash` |
 | `jit_grants` | `catalog` | `grant_id`、`operator_id`、`case_id`、`operation`、`approved_by`、`expires_at` |
 | `operator_roles` | `catalog` | `operator_id`、`role`、`granted_by`。同時に持てない組を制約で拒む |
-| `reconciliation_runs` | `security` のアカウント | `kind`、`window`、`left_count`、`right_count`、`result` |
+| `reconciliation_runs` | `security` のアカウント | `kind`、`window`、`approvals_count`、`ledger_count`、`kms_count`、`result` |
 | `data_class_registry` | リポジトリの表（CI が読む） | 表・欄・ログの種類ごとの区分と期間 |
 
 - **端末の手元の状態**：取得と更新の記録、7 日分。

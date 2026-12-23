@@ -288,11 +288,11 @@ stateDiagram-v2
 
 ## 14. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/signing.md](data-model/signing.md) に移した。下の表の案は、提案の記録である。
 
 - quality.md：PROP-KEY-2・3、DT-KEY-2・3 を足す。2.2.1 の B に「2 方式の片方だけ」のベクトルを足す。
 - runbooks：`signing-key-compromise.md` に、世代 `epoch` を上げる手順と、7 節の時間の目標を足す。年 1 回の交換の手順（`intermediate-key-rotation.md`）と、根の式の手順（`root-ceremony.md`）を新しく作る。
 - data-model：
-  - `catalog`：`developer_certificates`（`id`, `org_id`, `kind`, `public_key`, `status`, `not_after`, `revoked_at`, `compromised_since`）、`review_decision_signatures`（`decision_id`, `signer_id`, `payload_hash`, `signature`）
-  - `signing-prod`：`signing_ledger`（追記だけ。`seq`, `purpose`, `statement_hash`, `evidence_hash`, `result`, `prev_hash`）、`signer_registry`（`signer_id`, `role`, `public_key`, `valid_from`, `removed_at`）
+  - `catalog`：`developer_certificates`（`certificate_id`, `developer_id`, `kind`, `public_key`, `status`, `not_after`, `revoked_at`, `compromised_since`）。決定の署名は、`review_decisions` の列（`signer_id`, `payload_hash`, `signature`）に置く
+  - `signing-prod`：`signing_ledger`（追記だけ。`signing_seq`, `purpose`, `statement_hash`, `evidence_hash`, `result`, `prev_hash`）、`signer_registry`（`signer_id`, `role`, `public_key`, `valid_from`, `removed_at`）
   - 端末：信頼の束（番号、中間の鍵、方式の組）

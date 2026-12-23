@@ -407,11 +407,11 @@ VS Code の題材にある拡張の置き場は、小さく無料のものであ
 | [ratings-and-reviews.md](ratings-and-reviews.md) | 評価、レビュー、返信、不正の検出、数え直し | 0083–0085 | 0086 | T&S | E16 |
 | [openness.md](openness.md) | 基準の審査だけの道、ほかのストア、別の決済、外へのリンク、報告と監査 | 0087–0089 | 0090 | 法務、PM | E17 |
 | [compliance-japan.md](compliance-japan.md) | L1〜L15、`legal.*`、表示、透明性の報告、公的機関の求め | 0091–0093 | 0094 | 法務 | E18 |
-| [security-and-operations.md](security-and-operations.md) | AWS のアカウント、運用者の権限、監査ログ、観測、容量、CI/CD、DR、データの保持 | 0095–0099 | 0100、0101 | Ops、セキュリティ | E1、E18 |
+| [security-and-operations.md](security-and-operations.md) | AWS のアカウント、運用者の権限、監査ログ、観測、容量、CI/CD、DR、データの保持 | 0095–0100 | 0101 | Ops、セキュリティ | E1、E18 |
 
 - 基礎の ADR は 0001–0013。領域の ADR を足すときは、その領域の空き番号を使い、足りなければ 0102 から採番する。
 - 統合の記録と、データモデルの工程へ渡す表の一覧は [design-log.md](design-log.md) にある。
-- データモデルの正本（`data-model.md`）は工程 4 で作り、ADR の範囲を持たない。
+- データモデルの正本は [data-model.md](data-model.md) と [data-model/](data-model/) で、ADR の範囲を持たない。買い手のアカウントの置き場所だけは、[ADR-0100](../decisions/0100-account-rows-and-vault-schema.md) で決めた。
 
 ## 8. Epic
 

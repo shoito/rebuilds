@@ -322,7 +322,7 @@ stateDiagram-v2
 
 ## 11. quality.md・runbooks・data-model への項目
 
-quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の案は、データモデルの工程で使う。
+quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（[design-log.md](design-log.md)）。表の正本は [data-model/accounts-and-family.md](data-model/accounts-and-family.md) に移した。下の表の案は、提案の記録である。
 
 **quality.md**：2.2 節の性質に PROP-FAM、表駆動に DT-FAM を足す。2.2.1 節 F に、誕生日の前後と、共有の 7 日を足す。
 
