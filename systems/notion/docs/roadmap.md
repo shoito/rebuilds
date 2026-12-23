@@ -100,7 +100,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `opfs-poc` | 各ブラウザ（プライベートブラウズを含む）での OPFS と容量の確認（[ADR-0008](decisions/0008-sqlite-wasm-opfs-local-store.md)、[ADR-0013](decisions/0013-offline-availability-policy.md)） |
 | `relay-shard-leases` | 物理クラスタごとの Relay の群れと、論理シャードごとのリース（[collaboration.md](architecture/collaboration.md) の 7.3 節） |
 | `sync-gateway-subscriptions` | ページ単位の購読、`can()` での判定、`page.revoked`、閲覧者が多いページの `page.head`（同じ文書の 7.2 節） |
-| `page-ops-catch-up` | `seq` の飛びの検知と `GET /pages/{id}/ops`、スナップショットの取り直し、番号の世代（`seq_epoch`）（同じ文書の 8 節） |
+| `page-ops-catch-up` | `seq` の飛びの検知と `GET /pages/{id}/ops`、スナップショットの取り直し、番号の世代（`seq_epoch`）、画面に出しているページの 60 秒ごとの照合（同じ文書の 8・11.3 節） |
 | `text-crdt-package` | `packages/text-crdt` の Fugue＋Peritext、`block_text_states`、展開（[ADR-0010](decisions/0010-text-crdt-with-server-ordered-structure.md)） |
 | `text-split-join-slices` | text slice と `text_slices` の索引（[collaboration.md](architecture/collaboration.md) の 5.3 節） |
 | `structural-conflict-rules` | 構造とプロパティの規則、兄弟のアンカー、`sync_conflicts`（[ADR-0011](decisions/0011-structural-and-property-conflict-rules.md)、[ADR-0012](decisions/0012-child-order-by-sibling-anchors.md)） |
@@ -136,8 +136,8 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | Story | 内容 |
 | --- | --- |
 | `search-opensearch-domain` | OpenSearch のドメイン、Sudachi、別名 `pages`（[search.md](architecture/search.md) の 4・9 節） |
-| `search-indexer` | `search-index` のキュー、5 秒の窓、外部バージョン、runbook の `search-indexing.md`（同じ文書の 8 節） |
-| `search-access-keys` | `accessKeysFor`、`search-acl` のキュー、1 時間ごとの突き合わせ（同じ文書の 5 節、[ADR-0023](decisions/0023-search-engine-and-permission-filtering.md)） |
+| `search-indexer` | `search-index` のキュー、5 秒の窓、外部バージョン（`seq` と `acl_version` の和）、runbook の `search-indexing.md`（同じ文書の 8 節） |
+| `search-access-keys` | `accessKeysFor`、`search-acl` のキュー、夜間の突き合わせ（同じ文書の 5 節、[ADR-0023](decisions/0023-search-engine-and-permission-filtering.md)） |
 | `search-query-and-hydration` | `buildSearchRequest`、読み直し、抜粋、絞り込みと並べ替え（[search.md](architecture/search.md) の 5.4・6 節） |
 | `quick-search` | クイック検索とオフラインのタイトルの検索（同じ文書の 7 節） |
 | `search-relevance-eval` | 評価のクエリの集合と重みの決定（[quality.md](quality.md) の 3 節） |
@@ -175,7 +175,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `load-test-k6` | 負荷のモデルの 1 倍・2 倍、再接続の殺到、巨大なページ・データベース（[capacity.md](architecture/capacity.md)）。結果で capacity.md と infrastructure.md を更新する。OpenSearch の単価もここで確かめ、コストの概算を直す（[infrastructure.md](architecture/infrastructure.md) の 13 節） |
 | `slo-dashboards-and-alerts` | SLO、バーンレート、偏りの検出（[runbooks/README.md](runbooks/README.md)、[observability.md](architecture/observability.md)） |
 | `synthetic-monitoring` | 大阪からの合成監視（[observability.md](architecture/observability.md) の 6 節） |
-| `dr-global-database` | 大阪の Global Database の二次、パイロットライト、訓練（[ADR-0029](decisions/0029-disaster-recovery.md)） |
+| `dr-global-database` | 大阪の Global Database の二次、パイロットライト、検索の索引の作り直し（[search.md](architecture/search.md) の 9.4 節）、訓練（[ADR-0029](decisions/0029-disaster-recovery.md)） |
 | `backups-and-restore-drill` | AWS Backup、Vault Lock、1 つのワークスペースだけを戻す手順（[infrastructure.md](architecture/infrastructure.md) の 8 節） |
 | `db-maintenance` | VACUUM と周回の監視、`pg_stat_statements`、runbook の `db-maintenance.md`（[capacity.md](architecture/capacity.md) の 3.1 節） |
 | `data-deletion-worker` | 削除の 3 段と物理削除、運用者による復元、runbook の `data-deletion.md`（[ADR-0022](decisions/0022-trash-history-and-deletion-retention.md)） |

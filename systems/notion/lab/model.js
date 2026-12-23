@@ -15,7 +15,8 @@ export const designs = [
   { id: 'letters', holds: false, letters: true },
   // Backspace moves the letters themselves. As collaboration.md had it until 2026-12-23.
   { id: 'moved', holds: false, letters: true, moved: true },
-  // But only if the line above is still the one that person saw.
+  // But only if the line above is still the one that person saw. Beside the next idea, this is needed
+  // when somebody deletes that line, which is not in this model.
   { id: 'above', holds: false, letters: true, moved: true, above: true },
   // And every line starts with a letter nobody sees, so an empty line can be found by a letter too. As the documents have it now.
   { id: 'first', holds: true, letters: true, moved: true, above: true, first: true },
@@ -47,18 +48,19 @@ function take(page, { line, saw, word, up }, design) {
   const from = at(line);
   const to = design.first ? holds(`^${up}`) : at(up);
   if (design.moved && from < 0) return page;                      // somebody has joined it already
-  if (design.above && (to < 0 || to !== from - 1)) return page;   // not applied, and that person is told
+  if (design.above && (to < 0 || to !== from - 1)) return null;   // not applied, and that person is told
   const text = design.moved ? page[from].text : saw;
   return (to < 0 ? page : put(to, [...page[to].text, ...text])).filter((l) => l.id !== line);
 }
 
 // What a person sees: the page, with the own changes that have not arrived yet on top.
-export const seen = (s, who, design) => s.sent[who].reduce((page, change) => take(page, change, design), s.page);
+export const seen = (s, who, design) => s.sent[who].reduce((page, change) => take(page, change, design) ?? page, s.page);
 
 export function model(design, { acts = 1 } = {}) {
   const line = (id, ...text) => ({ id, text: design.first ? [`^${id}`, ...text] : text });
   // page: as the server has it. sent: on the way to the server. did: how often each of them did something.
-  const start = { page: [line(1, 'x'), line(2), line(3, 'y')], sent: { A: [], B: [] }, did: { A: 0, B: 0 }, wrote: [] };
+  // told: whose Backspace was not applied.
+  const start = { page: [line(1, 'x'), line(2), line(3, 'y')], sent: { A: [], B: [] }, did: { A: 0, B: 0 }, wrote: [], told: { A: false, B: false } };
 
   function moves(s) {
     const list = [];
@@ -75,14 +77,18 @@ export function model(design, { acts = 1 } = {}) {
         if (page[1]) does('writes in line 2', 1, { word: `${who}${s.did[who] + 1}` });
       }
       const [first, ...rest] = s.sent[who];
-      if (first) list.push({ name: `the change of ${who} arrives`, next: { ...s, page: take(s.page, first, design), sent: { ...s.sent, [who]: rest } } });
+      if (first) {
+        const page = take(s.page, first, design);
+        list.push({ name: `the change of ${who} arrives`, next: { ...s, page: page ?? s.page, sent: { ...s.sent, [who]: rest }, told: page ? s.told : { ...s.told, [who]: true } } });
+      }
     }
     return list;
   }
 
   function wrong(s) {
     const there = s.page.flatMap(words);
-    if (s.wrote.some((w) => !there.includes(w))) return 'what was written is gone';
+    const lost = s.wrote.find((w) => !there.includes(w));
+    if (lost) return `what ${lost[0]} wrote is gone`;
     if (['x', 'y'].some((w) => !there.includes(w))) return 'a line is gone';
     if (new Set(there).size < there.length) return 'words are there twice';
     return null;

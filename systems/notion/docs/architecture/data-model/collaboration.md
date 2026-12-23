@@ -199,7 +199,7 @@ erDiagram
 | `tx_id` | uuid | NO | | 負けた操作のトランザクション |
 | `op_index` | int | NO | | トランザクションの中の位置 |
 | `kind` | text | NO | | `overwritten`（LWW で上書き）/ `not_applied`（当てなかった） |
-| `reason` | text | NO | | `lww` / `cycle` / `deleted_parent` / `schema_mismatch` / `anchor_missing` / `not_adjacent`（結合の先がすぐ上にない）など |
+| `reason` | text | NO | | `lww` / `cycle` / `deleted_parent` / `in_trash`（ゴミ箱の中への、テキストの編集と挿入以外の操作） / `schema_mismatch` / `anchor_missing` / `not_adjacent`（結合の先がすぐ上にない）など |
 | `record_type` | text | NO | | `block` / `data_source` / `view` / `discussion` / `comment` |
 | `record_id` | uuid | NO | | |
 | `path` | text[] | YES | | `prop.set` の `path` |

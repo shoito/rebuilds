@@ -111,9 +111,10 @@ Aurora（RLS、論理シャード）
 | `POST /v1/file_uploads`、`POST .../{id}/send` | ファイルのアップロード | 挿入 |
 
 - ビューの API（本家は 2026-03 に追加）は、E5 のビューの形が固まってから加える。
-- 検索は本家と同じく**タイトルだけ**を対象にする（[Search](https://developers.notion.com/reference/post-search)）。連携の検索は、`bot:{integration_id}` を主体のキーにして同じ索引を使う（[search.md](search.md)）。全文検索は MCP の `search` で提供する（8 節）。
+- 検索は本家と同じく**タイトルだけ**を対象にする（[Search](https://developers.notion.com/reference/post-search)）。連携の検索は、`bot:{integration_id}` を主体のキーにして同じ索引を使う（[search.md](search.md)）。全文検索は MCP の `search` で提供する（8 節）。索引を空から作り直している間は、どちらも 503（`search_rebuilding`）と `Retry-After` を返す（[search.md](search.md) の 9.4 節）。
 - 本家と同じ JSON の約束に合わせる：`object` の属性、`snake_case`、ISO 8601、空文字列を使わず `null`。ID は UUIDv7（ADR-0002）。本家の ID は UUIDv4 で、形は同じ。
 - 書き込みは、1 リクエストを 1 トランザクション（ADR-0005）にする。1 つのリクエストの中の変更は、全部が反映されるか、何も反映されないか。
+- ゴミ箱のページと、その中のブロックには、読むことと戻すこと（`in_trash` を偽にする）だけができる。ほかの書き込みは、テキストの更新も子の追加も 409（`page_in_trash`）で、`can_edit` に届かない連携には 404 を返す（[permissions-and-sharing.md](permissions-and-sharing.md) の 4.5 節）。先に戻してから書く。エディタだけがテキストを受けるのは、オフラインで書いた分が後から届くためで、API と MCP（8 節）にはその事情がない。
 - 冪等性：`POST` は `Idempotency-Key` ヘッダーを受け付け、24 時間同じ応答を返す。本家には冪等性のキーがなく、書き込みの 503 は `additional_data.retry_guidance` を見て再試行を判断させる（[Request limits](https://developers.notion.com/reference/request-limits)、2026-09-27 に確認）。`Idempotency-Key` は本システムの独自の拡張である。
 
 ### 4.3 ページングと上限

@@ -463,7 +463,7 @@ erDiagram
 - **冪等**：`(workspace_id, device_id)` の `max_tx_counter` 以下のトランザクションは、適用済みとして成功を返す（`device_cursors`）。最大値だけで決められるのは、端末が要求を 1 つずつ送り、サーバーが番号の順に当てるからである（[collaboration.md](collaboration.md) の 4 節）。
 - **LWW はサーバーの到着順**：`prop.set` の勝ち負けは `seq` の順で決まる。負けた値は `sync_conflicts` に残す（[ADR-0011](../decisions/0011-structural-and-property-conflict-rules.md)）。
 - **outbox**：変更と同じトランザクションで積み、論理シャードごとに 1 つの Relay が `id` の順に送り、送り終えた行を消す。ページの中の順序は保たれる。
-- **検索のバージョン**：文書の `index_version` はページの `seq`。古いバージョンで新しいバージョンを上書きしない。
+- **検索のバージョン**：文書の `index_version` は、ページの `seq` と `acl_version` の和（[search.md](search.md) の 8 節）。古いバージョンで新しいバージョンを上書きしない。
 
 ### 4.3 データベース
 
