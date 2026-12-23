@@ -259,11 +259,12 @@ sequenceDiagram
     E--)L: txn（待たない）
     L->>D: log に追記（1 秒の中）
     L->>D: 装置まで流す（5 秒の中）
+    E--)L: saving（これから書く中身のハッシュ）
     E->>W: 保存（op_id、バージョン、指紋）
     W->>F: 指紋を確かめて置き換える
     W-->>E: 新しい指紋
     E--)L: saved
-    L->>D: saved を追記し、記録を消す
+    L->>D: saved を追記。後の編集がなければ、記録を消す
 ```
 
 `renderer`、`workspace-host`、`main` のどれがどこで止まっても、`log` か新しいファイルのどちらかに本文がある。

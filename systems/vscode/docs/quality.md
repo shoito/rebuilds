@@ -68,14 +68,14 @@ spec の承認の前に、次を確かめる。
 
 | 領域 | 性質 | 決定表 |
 | --- | --- | --- |
-| [editor-core](architecture/editor-core.md) | PROP-BUF-001〜010：単純な実装との一致、取り消しの往復、スナップショットの不変、位置の往復、AI の編集と取り消し、印、写し、バイト単位の保存、カーソルの列 | DT-BUF-001〜003：取り消しの単位、印の動き、文字コードと改行 |
+| [editor-core](architecture/editor-core.md) | PROP-BUF-001〜011：単純な実装との一致、取り消しの往復、スナップショットの不変、位置の往復、AI の編集と取り消し、印、写し、バイト単位の保存、カーソルの列、未保存の印 | DT-BUF-001〜003：取り消しの単位、印の動き、文字コードと改行 |
 | [rendering-and-input](architecture/rendering-and-input.md) | PROP-REN-001〜005：フレームの積み重ね、折り返し、打った文字の欠けと二重 0、差分、読める DOM | DT-REN-001：IME の事象の順。DT-REN-002：キーの扱い |
 | [syntax-highlighting](architecture/syntax-highlighting.md) | PROP-SYN-001〜003：一部の解析と全体の一致、層の順、1 秒以内の更新 | DT-SYN-001・002：層の重なり、色を切る線 |
 | [workspace-and-files](architecture/workspace-and-files.md) | PROP-WS-001〜005：1 度だけ効く操作、知らせの喪失、名前、検索、置き換えの途中の停止 | DT-WS-001・002：監視の知らせ、操作と名前 |
-| [durability-and-recovery](architecture/durability-and-recovery.md) | PROP-DUR-001〜004：任意の接頭辞からの復元、失う上限、3 者の比べ、保存の途中の停止 | DT-DUR-001〜004：競合、書き方、結果の不明、閉じ方 |
+| [durability-and-recovery](architecture/durability-and-recovery.md) | PROP-DUR-001〜007：任意の接頭辞からの復元、失う上限、3 者の比べ、保存の途中の停止、打ちながらの保存、繰り返す停止、ほかのプログラムの書き込み | DT-DUR-001〜004：競合、書き方、結果の不明、閉じ方 |
 | [workbench-and-settings](architecture/workbench-and-settings.md) | PROP-WB-001〜004：設定の順、画面の状態の壊れ、組織の値で広がらない、注釈の保存 | DT-WB-001〜003：設定の印、組織の値、プロセスの見張り |
-| [extension-host-and-api](architecture/extension-host-and-api.md) | PROP-EXT-001〜003：呼び出しの重なり、古い提案、ハンドルの取り違え | DT-EXT-002・003：列と期限、状態 |
-| [language-features](architecture/language-features.md) | PROP-LSP-001〜005：古い書き換え、追加の編集、合わせた結果、途中の失敗、同期 | DT-LSP-001〜004：結果の古さ、補完の確定、整形と名前の変更、書き換えの当て方 |
+| [extension-host-and-api](architecture/extension-host-and-api.md) | PROP-EXT-001〜005：呼び出しの重なり、古い提案、ハンドルの取り違え、同じ打鍵で同じ本文、消した拡張が動かない | DT-EXT-002・003：列と期限、状態 |
+| [language-features](architecture/language-features.md) | PROP-LSP-001〜006：古い書き換え、追加の編集、合わせた結果、途中の失敗、同期、見えていた候補の確定 | DT-LSP-001〜004：結果の古さ、補完の確定、整形と名前の変更、書き換えの当て方 |
 | [terminal](architecture/terminal.md) | PROP-TERM-001〜003：最後の画面、任意のバイト列、貼り付け | DT-TERM-001・002：制御の列、リンク |
 | [git](architecture/git.md) | PROP-GIT-001〜003：更新の重なり、部分のステージ、捨てて戻す | DT-GIT-001・002：危ない設定、操作と未保存 |
 | [ai-agent-editing](architecture/ai-agent-editing.md) | PROP-AGT-001〜005：戻しの一致、人の文字の保存、見せた記録、応答の区切り、モデルの文で許可が変わらない | DT-AGT-001〜003：許可、会話の間の券、戻し |
@@ -86,6 +86,23 @@ spec の承認の前に、次を確かめる。
 | [performance-and-capacity](architecture/performance-and-capacity.md) | PROP-PERF-001・002：印の数え漏れ、段の和 | DT-PERF-001・002：手元の上限、メモリの手放し |
 | [infrastructure](architecture/infrastructure.md) | PROP-INF-001・002：大阪の写しの順、切り替えの後の番号 | DT-INF-001：リージョンの障害 |
 | [testing-and-simulation](architecture/testing-and-simulation.md) | PROP-TST-001・002：同じ種で同じ結果、縮めた列 | DT-TST-001〜003：模型と本物、止める点、結果の書き方 |
+
+### 2.5 壊れた順番の再現
+
+2026-12-24 の見直し（[design-log.md](architecture/design-log.md)）で壊れた順番は、乱数に任せず、決まった順番の試験として必ず流す。
+
+- **有効化をまたぐ同じ打鍵**（PROP-EXT-004）：「(」の扱いを変える拡張を入れて窓を開き、有効化の前と後に同じキーを押す。新しいバージョンを置いて `Idle` にした前と後でも比べる。
+- **並べ直しの直後の `Enter`**（PROP-LSP-006）：一覧を見せたまま 1 文字打ち、並べ直した一覧が画面に出る前に `Enter` を押す。
+- **取り消しの後に届く `import`**（PROP-LSP-002）：候補を確定してすぐ取り消し、その後に追加の編集を届ける。
+- **条件の合わない 1 打目**（PROP-REN-003）：2 打の列の 1 打目を、条件の合わない場所で押し、1,000ms の中で文字を打つ。
+- **打ちながらの保存**（PROP-DUR-005）：保存を頼んでから打ち、「保存した」の直後、記録を消す直前、結果が届く前のそれぞれでアプリを落とす。
+- **AI の編集を挟んだ取り消し**（PROP-BUF-011）：打つ、AI がほかの場所を変える、打った分を取り消す、の後の「未保存」の印を見る。
+- **2 回続く異常終了**（PROP-DUR-006）：記録の 1 件の途中で落とし、戻して打ち、もう 1 度落とす。全文を写している間に打ってから落とすのも同じ。
+- **全文を写した後の競合**（PROP-DUR-003）：1,000 件を超えて打ち、保存せずに閉じる。外からファイルを変えて開き、「取り込む」を押す。
+- **ほかのプログラムの書き込み**（PROP-DUR-007）：比べと入れ替えの間に書いて、入れ替えの直後に `workspace-host` を落とす。競合を見せた後にもう 1 度書いて、「自分を残す」を押して保存する。共有のフォルダーで、期限を超えた保存が終わる前に、次の保存を頼む。
+- **番の間の人の保存**（PROP-AGT-002）：AI のコマンドが動く間、AI の 2 つの編集の間、`workspace-host` が落ちる直前のそれぞれで、同じファイルに打って保存し、番を戻す。
+- **消した拡張の言語サーバー**（PROP-EXT-005）：窓を 2 つ開き、サーバーが動いている時と、起動し直す待ちの間に、拡張を消す。
+- **置いた後に止まったバージョン**（PROP-REG-002）：次のバージョンを置いてから、それを止める一覧に載せ、`Idle` にする。止めた拡張を入れたまま、1 年より長く閉じていた端末も開く。
 
 ## 3. エージェントの品質（eval）
 

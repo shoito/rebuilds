@@ -63,7 +63,7 @@ S1 は 50 行まで（消した拡張の行を除く）。
 | `enabled`・`auto_update` | `INTEGER` | NOT NULL | 0・1 |
 | `block_state` | `TEXT` | NULL | `control`（止める一覧）・`policy`（組織）。理由の符号は `block_reason` |
 | `block_reason` | `TEXT` | NULL | |
-| `next_version`・`next_bundle_sha256` | | NULL | 置いてある次のバージョン。`Idle` の時に替える |
+| `next_version`・`next_bundle_sha256` | | NULL | 置いてある次のバージョン。`Idle` の時に、今の目録でもう一度確かめてから替える |
 | `removed_at` | `INTEGER` | NULL | 消した時刻。30 日の後に、状態のファイルとこの行を消す |
 
 - バンドルは `extensions/<ID>/<version>/` に開いて置く。レジストリが組み立てた文法の WASM は、その下の `grammars/<言語>.wasm` に置く。

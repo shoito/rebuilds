@@ -267,6 +267,7 @@ let b = 2;
 | PROP-BUF-008 | 写しは、どの遅れとまとめ方でも、追い付いた時に元と一致する |
 | PROP-BUF-009 | 編集できる状態で開いたファイルは、変えずに保存するとバイト単位で一致する |
 | PROP-BUF-010 | カーソルの列は、操作の後にいつも位置の順で、重ならない |
+| PROP-BUF-011 | 「未保存」の印がない時、本文は保存した中身と一致する。AI の編集を挟んだ取り消しとやり直しを含める（ADR-0015） |
 | DT-BUF-001〜003 | 4.3・4.5・4.7 節の全行 |
 
 - 並行：loom で、編集のスレッド、記録のスレッド、送り手の受け渡しを確かめる。
@@ -280,7 +281,7 @@ let b = 2;
 | `text-buffer-poc` | E1 | 葉と節の大きさ、1 万カーソル、50 MB の開く時間とメモリ |
 | `rope-and-positions` | E3 | rope、位置の型、スナップショット、片付けのスレッド（PROP-BUF-001・003・004） |
 | `transaction-and-origins` | E3 | 検査、出どころ、提案の待ち行列、裏で作った木への入れ替え |
-| `undo-history` | E3 | DT-BUF-001、列の外の変更、`content_id`（PROP-BUF-002・005・006） |
+| `undo-history` | E3 | DT-BUF-001、列の外の変更、`content_id`（PROP-BUF-002・005・006・011） |
 | `multi-cursor` | E3 | 正規化、貼り付け、同じ語の選択、上限（PROP-BUF-010） |
 | `mark-set` | E3 | 相対の長さの木、DT-BUF-002（PROP-BUF-007） |
 | `replica-delivery` | E3 | 購読、まとめ、照合（PROP-BUF-008） |

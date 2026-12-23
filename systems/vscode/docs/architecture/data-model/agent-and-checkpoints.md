@@ -42,6 +42,7 @@ erDiagram
     turn_files {
         text turn_id PK
         text path PK
+        integer seq PK
         text capture
         text review_state
     }
@@ -98,7 +99,7 @@ erDiagram
 
 ### 2.3 `turn_files`
 
-`(turn_id, path)` が主キー。1 つの番で同じファイルを何度変えても 1 行で、「前」は最初の前、「後」は最後の後とする。
+`(turn_id, path, seq)` が主キー。`seq` は、番の中で 1 から増える。AI が同じファイルを続けて変える間は 1 行で、「前」は最初の前、「後」は最後の後とする。変える直前のファイルが「後」と違えば、間に人が変えているので、新しい行を作る。戻す時は `seq` の大きい行から当てる（[ai-agent-editing.md](../ai-agent-editing.md) の DT-AGT-003）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -111,7 +112,7 @@ erDiagram
 | `after_sha256` | `BLOB` | NULL | 書く前に、書く予定の値を入れる。削除は NULL |
 | `written_at` | `INTEGER` | NULL | 書き終えた時刻。NULL なら途中 |
 | `encoding`・`eol`・`has_bom`・`is_executable` | | NOT NULL | 戻す時に使う属性 |
-| `review_state` | `TEXT` | NOT NULL | `Applied`・`Kept`・`Reverted`・`Conflicted` |
+| `review_state` | `TEXT` | NOT NULL | `Applied`・`Kept`・`Reverted`・`Conflicted`。コマンドの間に利用者も保存したファイルは、初めから `Conflicted` |
 | `pre_revert_sha256` | `BLOB` | NULL | 戻す直前の中身。戻しを戻すため |
 
 - `CHECK`：`capture = copy` なら、作成のほかは `before_sha256` が NOT NULL。`git_object` なら `before_git_oid` と `before_sha256` の両方が NOT NULL（取り出した後に比べるため）。
@@ -156,7 +157,7 @@ erDiagram
 | 止まった所 | 次の起動で |
 | --- | --- |
 | 1 の途中・後 | 行のない中身を消す。ファイルは変わっていない |
-| 2 の後 | ファイルのハッシュが「前」なら、変えていない。「後」なら `written_at` を埋める |
+| 2 の後 | ファイルのハッシュが「前」なら、変えていない。「後」なら `written_at` を埋める。どちらでもなければ、人が後から変えている。行を変えず、戻す時に DT-AGT-003 で見る |
 | 3 の途中 | `safe-save` の表 DT-DUR-003 で解く |
 | 3 の後 | 「後」と同じなので `written_at` を埋める |
 

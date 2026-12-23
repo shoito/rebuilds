@@ -171,7 +171,7 @@ stateDiagram-v2
 | 種類 | 頼めるもの | 信頼の前 | シェル | プログラムの決め方 | 環境 | サンドボックス | 寿命 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `git` | Git の部品 | 起動しない | なし | 利用者の設定か `PATH` | 利用者の環境。Git の対話の抑えは git の領域 | なし | 要求ごと。期限は git の領域 |
-| `language-server` | `lsp-client` | 起動しない | なし | manifest の宣言（[ADR-0045](../decisions/0045-language-server-declaration-and-lifecycle.md)） | 秘密の形の名前を除く | なし | ワークスペースと同じ |
+| `language-server` | `lsp-client` | 起動しない | なし | manifest の宣言（[ADR-0045](../decisions/0045-language-server-declaration-and-lifecycle.md)） | 秘密の形の名前を除く | なし | ワークスペースと同じ。宣言した拡張が消える・切られる・止められるなら、その時まで |
 | `extension-process` | `capability-check` を通った拡張 | 起動しない | なし | manifest の `process:<名前>` と引数の形 | 秘密の形の名前を除く | なし | 拡張と同じ |
 | `terminal` | 利用者の操作 | 信頼をたずねる（フォルダーのない窓は 4.2 節） | あり | 利用者の設定のシェル | 利用者の環境の全部 | なし | 端末の欄と同じ |
 | `task` | S1 では誰も頼めない | 起動しない | — | — | — | — | — |
