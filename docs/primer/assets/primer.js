@@ -412,6 +412,7 @@
     workday: 'Workday', x: 'X', 'google-calendar': 'Google カレンダー', dropbox: 'Dropbox', datadog: 'Datadog',
     shopify: 'Shopify', youtube: 'YouTube', gmail: 'Gmail', mercari: 'メルカリ', airbnb: 'Airbnb', coinbase: 'Coinbase',
     netskope: 'Netskope',
+    'vscode': 'VS Code',
     'unix-like': 'UNIX 系 OS',
   };
   const PATHS = [
@@ -422,7 +423,7 @@
     ['業務のプラットフォーム', ['salesforce', 'servicenow', 'workday']],
     ['リアルタイムと位置', ['slack', 'zoom', 'uber']],
     ['信頼と安全', ['auth0', 'netskope', 'gmail', 'x', 'mercari']],
-    ['落ちても壊れない', ['dropbox', 'datadog', 'unix-like']],
+    ['落ちても壊れない', ['dropbox', 'vscode', 'datadog', 'unix-like']],
   ];
   const base = homeHref ? homeHref.replace(/index\.html$/, '') : null;
   const primerHref = (id) => `${base}systems/${id}/docs/primer/index.html`;

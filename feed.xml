@@ -4,8 +4,14 @@
   <link href="https://shoito.github.io/rebuilds/"/>
   <link rel="self" href="https://shoito.github.io/rebuilds/feed.xml"/>
   <id>https://shoito.github.io/rebuilds/</id>
-  <updated>2026-12-21T00:00:00+09:00</updated>
+  <updated>2026-12-23T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
+  <entry>
+    <title>題材を追加：VS Code</title>
+    <link href="https://shoito.github.io/rebuilds/systems/vscode/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-vscode</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
   <entry>
     <title>題材を追加：Netskope</title>
     <link href="https://shoito.github.io/rebuilds/systems/netskope/docs/primer/"/>

@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="同じ設計の問題が、どの題材のどの文書に出てくるかをテーマごとにまとめた索引。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261220b">
+<link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223a">
 <style>
   main.page { margin: 0 auto; padding: 24px 16px 64px; max-width: 980px; }
   .page .hero { margin-bottom: 24px; }
@@ -101,8 +101,8 @@
 </tr>
 <tr>
 <td>落ちても壊れない</td>
-<td>Dropbox → Datadog → UNIX 系 OS</td>
-<td>追記だけの記録と再生、壊れずに届くファイルの同期、電源断に耐えるジャーナルとフラッシュの順序</td>
+<td>Dropbox → VS Code → Datadog → UNIX 系 OS</td>
+<td>壊れずに届くファイルの同期、保存していない編集の復元と安全な保存、追記だけの記録と再生、電源断に耐えるジャーナルとフラッシュの順序</td>
 </tr>
 </tbody></table>
 <h2 id="s2">ロールから探す</h2>
@@ -299,6 +299,11 @@
 <td>部品が止まったときに通すか止めるか（止まった部品 × 通信の種類 × テナントの型の決定表）</td>
 <td><a href="../../systems/netskope/docs/primer/index.html#fail-table">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md" class="gh">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md" class="gh">ADR-0063</a></td>
 </tr>
+<tr>
+<td>VS Code</td>
+<td>拡張の公開の状態（公開・保留・却下・取り下げ・停止）と、証拠だけで進む遷移</td>
+<td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md" class="gh">ADR-0007</a></td>
+</tr>
 </tbody></table>
 <h3>一回性と熱い行（売り越し・二重予約の防止）</h3>
 <p>同じものを二度売らないことを、DB の制約で保証し、集中する行の待ちを減らす。</p>
@@ -396,6 +401,11 @@
 <td>Google カレンダー・Gmail</td>
 <td>変更の記録と同期のトークン、JMAP と IMAP</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md" class="gh">Google カレンダー ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md" class="gh">Gmail ADR-0006</a></td>
+</tr>
+<tr>
+<td>VS Code</td>
+<td>書き手は 1 つ、ほかはバージョンつきの提案。遅れて届いた答えを、種類ごとに使う・ずらす・捨てる</td>
+<td><a href="../../systems/vscode/docs/primer/index.html#stale">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0002-text-buffer-and-versioning.md" class="gh">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0009-lsp-versioned-requests-and-stale-results.md" class="gh">ADR-0009</a></td>
 </tr>
 </tbody></table>
 <h3>時間</h3>
@@ -495,6 +505,11 @@
 <td>共有のプロキシでの、テナントごとの保証と借りの上限</td>
 <td><a href="../../systems/netskope/docs/primer/index.html#tenants">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md" class="gh">ADR-0061</a></td>
 </tr>
+<tr>
+<td>VS Code</td>
+<td>1 つの拡張が時間を使いすぎたときの、譲らせ方と打ち切り</td>
+<td><a href="../../systems/vscode/docs/primer/index.html#wasm">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0006-extension-isolation-permissions-and-api.md" class="gh">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0040-extension-call-model-and-backpressure.md" class="gh">ADR-0040</a></td>
+</tr>
 </tbody></table>
 <h3>数を数える</h3>
 <p>視聴回数・いいね・参照の数を、速く、ほぼ正しく、後で確定させる。</p>
@@ -525,6 +540,11 @@
 <td>Datadog</td>
 <td>課金のためのホストの数え方</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0054-metering-units-and-host-counting.md" class="gh">ADR-0054</a></td>
+</tr>
+<tr>
+<td>VS Code</td>
+<td>少ない台数での段階の配布の判定と、「判定できない」という結果</td>
+<td><a href="../../systems/vscode/docs/primer/index.html#small-sample">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md" class="gh">ADR-0070</a></td>
 </tr>
 </tbody></table>
 <h3>検索と権限</h3>
@@ -603,6 +623,11 @@
 <td>テナントごとの発行の CA を HSM に置き、葉の証明書を前もって作る</td>
 <td><a href="../../systems/netskope/docs/primer/index.html#tls">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md" class="gh">ADR-0028</a></td>
 </tr>
+<tr>
+<td>VS Code</td>
+<td>拡張の目録の署名を、役割ごとの鍵に分ける（TUF）</td>
+<td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md" class="gh">ADR-0065</a></td>
+</tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
 <p>外へ送るイベントを、署名し、再送し、相手の遅さや悪意から本体を守る。</p>
@@ -669,6 +694,11 @@
 <td>Dropbox・GitHub</td>
 <td>共有のリンクの乱用、信用しない内容の隔離</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0028-shared-link-abuse-controls.md" class="gh">Dropbox ADR-0028</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0013-untrusted-content-domain-isolation.md" class="gh">GitHub ADR-0013</a></td>
+</tr>
+<tr>
+<td>VS Code</td>
+<td>他人の拡張の公開前の検査、待ち時間、公開の後の停止</td>
+<td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md" class="gh">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md" class="gh">ADR-0064</a></td>
 </tr>
 </tbody></table>
 <h2 id="s4">題材に固有の論点</h2>
@@ -739,6 +769,10 @@
 <tr>
 <td>社員の通信の途中に入るプロキシ、TLS の復号と復号しない規則、端末からの通り道と PoP、インラインの CASB と DLP</td>
 <td><a href="../../systems/netskope/docs/primer/index.html">Netskope</a></td>
+</tr>
+<tr>
+<td>打鍵の経路で何も待たない予算、開いたフォルダーの信頼、保存していない編集の復元、2 つ並べて自分で戻る更新、AI の編集の控えとコマンドの許し</td>
+<td><a href="../../systems/vscode/docs/primer/index.html">VS Code</a></td>
 </tr>
 <tr>
 <td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験</td>
