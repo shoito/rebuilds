@@ -134,7 +134,7 @@ erDiagram
     pay_items ||--o{ payroll_result_lines : "computed as"
     payroll_results ||--o{ payroll_result_lines : "retro of"
     employments ||--o{ retro_candidates : "retro for"
-    payroll_results ||--o{ retro_candidates : "affects"
+    payroll_runs ||--o{ retro_candidates : "consumes"
     payroll_runs ||--o{ parallel_diffs : "compared"
     legacy_payroll_results ||--o{ parallel_diffs : "compared with"
     legacy_item_map ||--o{ legacy_payroll_results : "maps"
@@ -335,6 +335,7 @@ erDiagram
 | `run_type` | `text` | NOT NULL | — | `regular`・`bonus`・`off_cycle`・`parallel`（確定しない比較。影の比較にも使う） |
 | `pay_date` | `date` | NOT NULL | — | 賞与・臨時は期間の支給日と違いうる |
 | `population` | `jsonb` | NOT NULL | `'{}'` | 対象者の条件（`off_cycle` は雇用の一覧） |
+| `pays_period` | `boolean` | NOT NULL | — | 期間の全額を払う実行か（DT-PAY-006）。`off_cycle` は作るときに決める |
 | `state` | `text` | NOT NULL | `'draft'` | `draft`・`frozen`・`computing`・`computed`・`in_review`・`finalized`・`released`・`cancelled` |
 | `known_at` | `timestamptz` | NULL | — | 入力の固定の時刻 − 10 秒 |
 | `engine_digest` | `text` | NULL | — | Payroll Compute のイメージのダイジェスト（固定のときに記録。[ADR-0063](../../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)） |
@@ -351,8 +352,8 @@ erDiagram
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, pay_group_id)` → `pay_groups`、`(tenant_id, pay_period_id)` → `pay_periods`、`(tenant_id, config_snapshot_id)` → `payroll_config_snapshots`。
 - 一意：`(tenant_id, pay_group_id, pay_period_id) WHERE run_type = 'regular' AND state <> 'cancelled'`（[data-model.md](../data-model.md) の 5 節）。
 - 索引：`(tenant_id, pay_group_id, pay_date DESC)`。`(state, pay_date) WHERE state NOT IN ('released','cancelled')` — 里程標の監視（`scheduler`）。
-- CHECK：`run_type IN (...)`、`state IN (...)`、`run_type <> 'parallel' OR state NOT IN ('finalized','released')`、`state NOT IN ('frozen','computing','computed','in_review','finalized','released') OR (known_at IS NOT NULL AND engine_digest IS NOT NULL AND config_snapshot_id IS NOT NULL)`。
-- 更新：状態は遷移関数だけ（楽観ロック）。`known_at`・`engine_digest`・`rule_versions`・`config_snapshot_id` は固定の後に変えない（トリガー。固定のやり直しは `draft` に戻して全部を書き直す）。
+- CHECK：`run_type IN (...)`、`state IN (...)`、`run_type NOT IN ('regular','parallel') OR pays_period`、`run_type <> 'bonus' OR NOT pays_period`、`run_type <> 'parallel' OR state NOT IN ('finalized','released')`、`state NOT IN ('frozen','computing','computed','in_review','finalized','released') OR (known_at IS NOT NULL AND engine_digest IS NOT NULL AND config_snapshot_id IS NOT NULL)`。
+- 更新：状態は遷移関数だけ（楽観ロック）。`finalized` と、そこからの `cancelled` への遷移は、会社の行（`organizations`）をロックして 1 つずつ行い、先に `payroll_inputs.read_result_ids` を確かめる（[payroll-engine.md](../payroll-engine.md) の 4.1 節）。`known_at`・`engine_digest`・`rule_versions`・`config_snapshot_id` は固定の後に変えない（トリガー。固定のやり直しは `draft` に戻して全部を書き直す）。
 - 運用：RLS。保存は給与の入力・結果。
 - S1 の量：テナント × グループ × 月 ＋ 賞与。年 1 万行ほど。
 
@@ -402,11 +403,14 @@ erDiagram
 | `known_at` | `timestamptz` | NOT NULL | — | 1 人の再計算は新しい `known_at` |
 | `s3_key` | `text` | NOT NULL | — | `payroll-inputs/{tenant}/{sha256}.json` |
 | `time_summary_id` | `uuid` | NULL | — | 使った勤怠の集計のバージョン |
+| `candidate_ids` | `uuid[]` | NOT NULL | `'{}'` | 使った遡及の候補。確定のときに、確定する結果の `input_hash` の行のものだけを閉じる |
+| `read_result_ids` | `uuid[]` | NOT NULL | `'{}'` | 固定した時に有効だった、その人の結果（[payroll-engine.md](../payroll-engine.md) の 5.2 節）。確定の前に引き直して比べる。取消の前に、ほかの実行の一覧にないかを見る |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `superseded_at` | `timestamptz` | NULL | — | 1 人の再計算で置き換えた |
 
 - キー：PK `(tenant_id, run_id, employment_id, created_at)`。
 - 一意：`(tenant_id, run_id, employment_id) WHERE superseded_at IS NULL`。
+- 索引：`(tenant_id, employment_id)` — 取消の前に、同じ人のほかの実行の `read_result_ids` を見る。
 - 更新：固定のやり直しは `run_id` ごとに行を消す（`draft` に戻したときだけ。S3 の文書は残す）。
 - 運用：RLS。保存は給与の入力・結果。S1 の量：月 100 万行＋再計算。
 
@@ -482,7 +486,7 @@ erDiagram
 
 ### 4.3 `payroll_adjustments`
 
-個別の調整（手の支給・控除）と賞与の支給額の入力。次の実行の入力の固定で読む。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。定義元：[payroll-engine.md](../payroll-engine.md) の 5.1・7.1・8 節。
+個別の調整（手の支給・控除）と賞与の支給額の入力。次の実行の入力の固定で読む。`for_period_start` があるものは、その期間の実行と、その期間の計算し直しだけが読む。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。定義元：[payroll-engine.md](../payroll-engine.md) の 5.1・7.1・8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -495,16 +499,16 @@ erDiagram
 | `target_pay_group_id` | `uuid` | NOT NULL | — | |
 | `target_run_type` | `text` | NOT NULL | — | `regular`・`bonus`・`off_cycle` |
 | `target_pay_date` | `date` | NULL | — | 賞与の支給日など |
-| `for_period_start` | `date` | NULL | — | 過去の期間への入力（`payroll.adjustment_retro` を出す） |
+| `for_period_start` | `date` | NULL | — | 過去の期間への入力（`payroll.adjustment_retro` を出す）。当月の調整としては読まない |
 | `bonus_period_months` | `smallint` | NULL | — | 賞与の計算の期間の月数（源泉の 6・12 の判定） |
 | `case_id` | `uuid` | NOT NULL | — | `bonus_entry`・個別の調整の案件・`bulk_import` の子 |
-| `consumed_by_run_id` | `uuid` | NULL | — | 固定した実行 |
+| `consumed_by_run_id` | `uuid` | NULL | — | 読んだ実行。その実行の期間を計算し直すときも、この行を読む |
 | `cancelled_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, consumed_by_run_id)` → `payroll_runs`。
 - 索引：`(tenant_id, target_pay_group_id, target_run_type) WHERE consumed_by_run_id IS NULL AND cancelled_at IS NULL` — 入力の固定での読み取り。
 - CHECK：`kind IN (...)`、`kind <> 'bonus_amount' OR (target_run_type = 'bonus' AND amount >= 0)`。
-- 更新：`consumed_by_run_id` の埋め込み（実行の取消で空に戻す）と `cancelled_at` だけ。
+- 更新：`consumed_by_run_id` の埋め込み（実行の取消と、その人の除外で空に戻す）と `cancelled_at` だけ。`consumed_by_run_id` か `for_period_start` がある行を取り消すときも、`payroll.adjustment_retro` を出す。
 - 職務分掌：入力（`payroll.input` の `modify`）と `payroll_finalize` の承認は別の人（S4）。
 - 運用：RLS。保存は給与の入力・結果。
 
@@ -527,6 +531,7 @@ erDiagram
 | `rule_versions_hash` | `bytea` | NOT NULL | — | |
 | `engine_digest` | `text` | NOT NULL | — | |
 | `config_snapshot_id` | `uuid` | NOT NULL | — | |
+| `pays_period` | `boolean` | NOT NULL | — | 期間の全額を持つ結果か（DT-PAY-006）。遡及の元の結果になる |
 | `gross` | `bigint` | NOT NULL | — | 支給の合計。P2 |
 | `total_deductions` | `bigint` | NOT NULL | — | 控除の合計。P2 |
 | `net` | `bigint` | NOT NULL | — | 差引の支給額。P2 |
@@ -560,36 +565,38 @@ erDiagram
 | `basis` | `jsonb` | NULL | — | 計算の根拠（表の行、等級、基礎の額）。P2 |
 | `retro_period` | `date` | NULL | — | 遡及の差の行の元の期間（期間の始まり） |
 | `retro_of_result_id` | `uuid` | NULL | — | 元の結果 |
+| `excluded` | `boolean` | NOT NULL | `false` | 払わない遡及の差（理由つきの除外）。合計、仕訳、明細に入れない。前の差額の合計には数える |
 
 - キー：PK `(tenant_id, result_id, seq, pay_date)`。FK `(tenant_id, result_id, pay_date)` → `payroll_results`。
-- 索引：`(tenant_id, item_code, pay_date)` — 項目ごとの集計（賃金台帳、レポートの `payroll_result_lines`）。`(tenant_id, retro_of_result_id) WHERE retro_of_result_id IS NOT NULL` — 期間 P の前の差額の合計。
+- 索引：`(tenant_id, item_code, pay_date)` — 項目ごとの集計（賃金台帳、レポートの `payroll_result_lines`）。`(tenant_id, retro_of_result_id) WHERE retro_of_result_id IS NOT NULL` — 期間 P の前の差額の合計（`finalized`・`released` の実行の行だけを数える）。
 - 更新：結果と同じ。
 - 運用：RLS。`pay_date` の月ごとのパーティション。保存は既定 7 年。
 - S1 の量：月 1〜2 億行（1 人 平均 125 行）。取り込みは `COPY`。
 
 ### 5.3 `retro_candidates`
 
-遡及の候補。定義元：[payroll-engine.md](../payroll-engine.md) の 7.1 節。
+遡及の候補。定義元：[payroll-engine.md](../payroll-engine.md) の 7.1 節（DT-PAY-005）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `employment_id` | `uuid` | NOT NULL | — | |
-| `period_start` | `date` | NOT NULL | — | 影響を受ける確定した期間 |
-| `affected_result_id` | `uuid` | NOT NULL | — | 元の結果 |
-| `source` | `text` | NOT NULL | — | `temporal`・`time_summary`・`absence`・`rule_table`・`adjustment` |
+| `period_start` | `date` | NOT NULL | — | 影響を受ける期間（もう始まったもの。確定したかは問わない） |
+| `source` | `text` | NOT NULL | — | `temporal`・`time_summary`・`absence`・`rule_table`・`adjustment`・`no_result`（全額の結果がない期間を払わないと決めた記録。`excluded` で作る。DT-PAY-004 の 12） |
 | `source_ref` | `jsonb` | NOT NULL | — | 事象の ID、facet、案件 |
 | `detected_at` | `timestamptz` | NOT NULL | `now()` | |
 | `state` | `text` | NOT NULL | `'open'` | `open`・`excluded`・`consumed`・`outside_window`・`pre_go_live` |
-| `exclusion_reason` | `text` | NULL | — | 除外の理由（監査の報告に出る） |
-| `consumed_by_run_id` | `uuid` | NULL | — | |
+| `exclusion_reason` | `text` | NULL | — | 除外の理由（監査の報告に出る）。確定までは、`open` のまま理由だけを書く |
+| `consumed_by_run_id` | `uuid` | NULL | — | 閉じた実行。`payroll_cancel` で空に戻し、`open` に戻す |
 
-- キー：PK `(tenant_id, id)`。
+- キー：PK `(tenant_id, id)`。FK `(tenant_id, consumed_by_run_id)` → `payroll_runs`。
 - 一意：`(tenant_id, employment_id, period_start, source, (source_ref->>'event_id'))` — 同じ事象の重複の候補を作らない。
 - 索引：`(tenant_id, employment_id) WHERE state = 'open'` — 入力の固定での読み取り。
 - CHECK：`state <> 'excluded' OR exclusion_reason IS NOT NULL`。
 - 運用：RLS。保存は給与の入力・結果。
+
+> 2026-12-24 の注記：`affected_result_id`（元の結果、NOT NULL）を消した。元の結果の実行を取り消して作り直すと、候補が、消えた結果を指したままになった。結果がない期間には、候補を作れなかった。元の結果は、固定のたびに引く。
 
 ## 6. 並行稼働と移行
 

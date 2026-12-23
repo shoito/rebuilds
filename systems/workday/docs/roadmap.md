@@ -136,7 +136,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | Story | 内容 |
 | --- | --- |
 | `ui-shell-and-design-system` | `packages/ui`、`packages/i18n`、ルーティング、権限による画面の出し分け、axe の CI。`ui-asset-release-rollback.md` |
-| `auth-better-auth-and-sessions` | ログイン、パスキー、メールの OTP、セッション、再認証 |
+| `auth-better-auth-and-sessions` | ログイン、パスキー、メールの OTP、セッションとその写し（PROP-INT-005）、再認証 |
 | `sso-saml-oidc` | SSO の接続の登録、属性の結び（DT-INT-004）。`idp-outage.md` |
 | `account-lifecycle-timers` | 入社・退職の発効でのアカウントの有効化・無効化 |
 | `ui-as-of-and-history` | 時点の見せ方、将来の変更と保留中の案件（PROP-UI-002） |
@@ -163,7 +163,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `work-hour-calc-flex` | フレックス（清算期間 1 か月） |
 | `overtime-agreements` | 協定の設定と保存の検査（`overtime_agreement_change`） |
 | `overtime-alerts` | 判定と警告（DT-TIME-003、PROP-TIME-006）、K5 の計測（確認：L6・L17）。`overtime-alert-job-delay.md` |
-| `monthly-close` | 本人の確認、`timesheet_approval`、`hr_locked`、`time_period_reopen`（DT-TIME-005）。`time-period-reopen.md` |
+| `monthly-close` | 本人の確認、`timesheet_approval`、`hr_locked`、`time_period_reopen`、締めの後に届いた打刻（DT-TIME-005・006、PROP-TIME-008）。`time-period-reopen.md` |
 | `time-to-payroll-handoff` | 集計のバージョンとハッシュ |
 | `ui-timesheet-and-overtime` | 勤怠、乖離の理由、36 協定の段の画面 |
 | `clock-sli-and-scheduled-scaling` | 打刻の SLI、始業の打刻の予定の作成、36 協定の判定の遅れの監視 |
@@ -194,7 +194,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | Story | 内容 |
 | --- | --- |
 | `pay-groups-and-periods` | 給与のグループ、期間、支給日、営業日の暦（`business_calendars`） |
-| `payroll-run-state-machine` | 実行の段（DT-PAY-001）、`payroll_finalize`・`payroll_cancel` の業務プロセス。`payroll-cancel-and-rerun.md` |
+| `payroll-run-state-machine` | 実行の段（DT-PAY-001）、`payroll_finalize`・`payroll_cancel` の業務プロセスと、その前の確かめ。`payroll-cancel-and-rerun.md` |
 | `payroll-input-freeze` | 入力の固定、正規の形とハッシュ（PROP-PAY-003） |
 | `pay-item-graph` | 項目と段と依存のグラフ（PROP-PAY-006）、`pay_items` のシステムの行（data-model の 3.1 節）、`pay_item_change` |
 | `tenant-formula-language` | テナントの式の型の検査（DT-PAY-002、PROP-PAY-005） |
@@ -226,9 +226,9 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 
 | Story | 内容 |
 | --- | --- |
-| `retro-detection-and-delta` | 遡及の候補と差額（DT-PAY-003、PROP-PAY-004。確認：L28・L29） |
+| `retro-detection-and-delta` | 遡及の候補と差額（DT-PAY-003・005、PROP-PAY-004・008。確認：L28・L29） |
 | `bonus-runs` | 賞与の実行と `bonus_entry` |
-| `off-cycle-runs` | 臨時の実行 |
+| `off-cycle-runs` | 臨時の実行（DT-PAY-006） |
 | `wht-bonus` | 賞与の源泉（確認：L30） |
 | `si-bonus-premiums` | 賞与の社会保険料 |
 | `interim-revision-detection` | 随時改定の候補と月額変更届の帳票（DT-JP-005、PROP-JP-008、`si_grade_change`。確認：L34） |
@@ -248,8 +248,8 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `payment-election-change-notice` | 振込先の変更の本人への通知と再認証（THR-020。確認：L58） |
 | `payment-instructions` | 支払の指示（DT-PMT-002） |
 | `zengin-file-generation` | 全銀協の形式のファイル、カナの変換、支払元の口座の設定（DT-PMT-001、PROP-PMT-002・003） |
-| `payment-release-approval` | ハッシュに結ぶ承認、取り出しの手順。`bank-file-release.md` |
-| `payment-returns-and-reissue` | 振込の不能と再支払い、振込以外の支払い。`payment-return-handling.md` |
+| `payment-release-approval` | ハッシュに結ぶ承認、取り出しの手順と、その前の問い（DT-PMT-006）。`bank-file-release.md` |
+| `payment-returns-and-reissue` | 振込の不能と再支払い、振込以外の支払い（DT-PMT-005、PROP-PMT-007）。`payment-return-handling.md` |
 | `bank-file-osaka-rebuild-check` | 大阪での振込ファイルの作り直しとハッシュの一致の確認（[ADR-0055](decisions/0055-disaster-recovery-and-payday-continuity.md)） |
 | `payslip-documents` | 明細の文書、公開、通知。`payslip-publish-delay.md` |
 | `payslip-pdf` | PDF（PROP-PMT-004）とライブラリの PoC |

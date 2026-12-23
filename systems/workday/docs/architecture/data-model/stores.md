@@ -11,8 +11,8 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 
 | キー | 値 | TTL | 書く・読む | 失ったとき |
 | --- | --- | --- | --- | --- |
-| `authz:{tenant}:{worker}:{policy_version}:{membership_version}` | 利用者の権限の表（`security_effective_grants` の行の直列化） | 1 時間 | api・worker が読む。無ければ DB から作って置く | DB から作り直す（判定が遅くなるだけ） |
-| `sess:{token_sha256}` | セッションの要約（アカウント、テナント、期限、`step_up_at`） | アイドルの期限 | `packages/auth` | DB（`auth_sessions`）から引く |
+| `authz:{tenant}:{worker}:{policy_version}:{membership_version}` | 利用者の権限の表（`security_effective_grants` の行の直列化） | 1 時間 | api・worker が読む。無ければ writer から作って置く | DB から作り直す（判定が遅くなるだけ） |
+| `sess:{token_sha256}` | セッションの要約（アカウント、テナント、期限、`step_up_at`） | アイドルの期限 | `packages/auth`。作り方と消し方は [integrations-and-bulk.md](../integrations-and-bulk.md) の 7.3 節 | DB（`auth_sessions`）から引く |
 | `at:{token_sha256}` | API のアクセストークン（`<brand>_at_`）の中身（テナント、API の利用者、連携用の利用者） | 15 分 | 認可の端点が書く。api が読む | 連携が取り直す |
 | `rl:{tenant}:{bucket}:{epoch_window}` | レート制限の計数（テナント、API の利用者、打刻の 1 テナント 200 件/秒） | 窓の長さ | api | 一時的に制限が緩む |
 | `dl:{token_sha256}` | 1 回限りの取り出しの URL（テナント、S3 のキー、操作者、目的） | 15 分。`GETDEL` で 1 回だけ | 振込ファイル・レポート・明細の取り出し | 取り出しを出し直す |
@@ -70,7 +70,7 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 
 ## 3. SQS
 
-どれも標準キューと DLQ（5 回の失敗で DLQ）。メッセージの本文は下の共通の形。本文に個人情報を入れない。
+どれも標準キューと DLQ（5 回の失敗で DLQ。入ったら知らせる。[observability.md](../observability.md) の 5.2 節）。メッセージの本文は下の共通の形。本文に個人情報を入れない。
 
 ```jsonc
 { "event_id": "…", "tenant_id": "…", "event_type": "temporal.changed",
@@ -81,7 +81,7 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 | --- | --- | --- | --- |
 | `bp-steps` | Relay（`bp.step_execute`・`bp.case_completed`） | bp-worker | サービスのステップ、通知のステップ、タイマーの発火 |
 | `bp-bulk` | Relay（`bp.bulk_chunk`） | bp-worker | 一括の子の案件のバッチ（200 件） |
-| `temporal-effects` | Relay（`temporal.*`、`time.summary_superseded`、`absence.retro_changed`、`rule_table.corrected`、`payroll.adjustment_retro`） | worker（遡及の候補、付与の再判定、36 協定、権限の表） | 購読する領域ごとに SNS なしで Relay が複数のキューへ写す（`temporal-effects-payroll` など） |
+| `temporal-effects` | Relay（`temporal.*`、`time.summary_superseded`、`absence.retro_changed`、`rule_table.corrected`、`payroll.adjustment_retro`、`auth.session_revoked`） | worker（遡及の候補、付与の再判定、36 協定、権限の表、セッションの写し） | 購読する領域ごとに SNS なしで Relay が複数のキューへ写す（`temporal-effects-payroll` など） |
 | `time-recalc` | Relay（`time.clock_recorded`・`time.inputs_changed`） | worker | 日と週・期間の再計算 |
 | `payroll-chunks` | worker（入力の固定） | Payroll Compute | バッチの ID（`run_id`、`chunk_no`、入力の S3 のキーの一覧の `manifest_hash`） |
 | `payroll-load` | Payroll Compute | loader | バッチの結果の S3 のキーと SHA-256 |
@@ -108,9 +108,10 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 | `time.clock_recorded`、`time.inputs_changed` | 勤怠 | 勤怠の再計算 | `{employment_id, work_date}` |
 | `time.summary_superseded` | 勤怠 | 給与（遡及の候補） | `{period_id, employment_id, version}` |
 | `absence.retro_changed` | 休暇 | 給与（遡及の候補）、勤怠 | `{employment_id, leave_date, ledger_entry_id}` |
-| `payroll.adjustment_retro` | 給与（個別の調整） | 給与（遡及の候補） | `{adjustment_id, employment_id, for_period_start}` |
+| `payroll.adjustment_retro` | 給与（個別の調整） | 給与（遡及の候補） | `{adjustment_id, employment_id, period_start}`（`for_period_start` か、その調整を読んだ実行の期間） |
 | `rule_table.corrected` | 規則表 | 給与（遡及の候補） | `{rule_table_id, kind, supersedes_id, valid}` |
 | `payroll.run_state_changed` | 給与 | 支払、明細、仕訳、Webhook、里程標 | `{run_id, from, to}` |
+| `auth.session_revoked` | ログイン | セッションの写しを消す Worker | `{session_id}` |
 | `mn.handler_designated` | 業務プロセス（`mn_handler_designation`） | 保管庫（署名つき） | `{designation_id, worker_id, purposes, valid, case_id, approved_by}` |
 | `bulk_import.completed` | 連携 | Webhook、通知 | `{batch_id, state}` |
 

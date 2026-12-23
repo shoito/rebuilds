@@ -34,7 +34,10 @@ date: 2026-09-28
 
 - `rule_tables`：種類、バージョン、適用の鍵の型（`pay_date_year`・`premium_month`・`wage_cutoff_date`・`fiscal_year` など）、有効期間、状態（`draft`・`verified`・`published`・`superseded`）、出典の URL、取得日、元のファイルの SHA-256、読み取った行の SHA-256、取り込んだ人、確かめた人。同じ種類の `published` の有効期間は重ならない。
 - 手順：取得（元のファイルを S3 の Object Lock に置く）→ 読み取り（Excel を優先）→ 自動の検査（区間の連続、単調、範囲、前のバージョンとの差）→ 独立の照合（`verified_by ≠ imported_by`）→ 公開（規則表のリリース。コードのリリースと別）。公開の前に、ゴールデンデータセットの期待値の更新を同じ変更で行う。
-- 訂正は新しいバージョンで行い、`rule_table.corrected` を出す。給与の領域が確定した期間と突き合わせて遡及の候補にする。
+- 訂正は新しいバージョンで行い、`rule_table.corrected` を出す。給与の領域が、もう始まった期間と突き合わせて遡及の候補にする。
+
+  > 2026-12-24 の注記：前は「確定した期間」だけだった。理由は [ADR-0028](0028-retro-deltas-and-bonus-runs.md) の注記にある。
+
 - 適用の鍵の日に `published` のバージョンがない実行は、入力の固定を拒む。
 - 権限は `rules.import`・`rules.verify`・`rules.publish` で、運用者のもの。取り込みと確認を同じ人に持たせない。
 - 2 を採らない理由：目で見る承認は、数千行の表の 1 行の誤りを見逃す。承認が形だけになる。

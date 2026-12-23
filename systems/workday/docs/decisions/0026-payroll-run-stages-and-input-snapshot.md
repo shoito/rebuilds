@@ -34,6 +34,10 @@ date: 2026-09-28
 1 と a を採用する。
 
 - 実行は `payroll_runs`（給与のグループ × 期間 × 種類）で、`draft → frozen → computing → computed → in_review → finalized → released`、取り消しは `cancelled`（DT-PAY-001）。`finalized` は `payroll_finalize`、`released` は `payroll_payment_release`、確定の後の取り消しは `payroll_cancel` の業務プロセスで行う。同じグループ・期間の `regular` は `cancelled` 以外に 1 つ。
+- 確定と取消は、会社ごとに 1 つずつ行う。確定の前に、1 人ずつ、その人の確定済みの結果が、固定の時の一覧（入力の文書の `read_results`）から変わっていないことを確かめ、変わった人は計算し直す。取消は、ほかの実行がその結果を読んでいれば拒む（[payroll-engine.md](../architecture/payroll-engine.md) の 4.1 節）。
+
+  > 2026-12-24 の注記：この項を足した。`regular` と `off_cycle` が同時に開き、どちらも同じ訂正を読んでから確定すると、差額を 2 回払った（使い捨てのモデルで確かめた）。
+
 - `in_review` の中で、1 人の入力を新しい `known_at` で固定し直して計算し直せる。人ごとの `known_at` を記録する。
 - 入力の固定は、`known_at` ＝ 開始 − 10 秒で、1 人ずつ期間の各日の事実を区間の列にし、勤怠の集計のバージョン、休暇、個別の調整、住民税の月割額、前の結果から要る値、規則表のバージョン、設定のバージョンを入れる。RFC 8785 で正規にし、SHA-256 を取る。S3 の `payroll-inputs/{tenant}/{sha256}.json`（テナントの KMS の鍵）に置き、`payroll_inputs` に記録する。
 - 結果は、入力のハッシュ・規則表のバージョンの一覧のハッシュ・エンジンのイメージのダイジェスト・設定のバージョンを持つ。確定の後はアプリのロールから書き換えられない。

@@ -198,7 +198,7 @@ prod に公開（rules.publish。Ops の承認。コードのデプロイとは�
 | --- | --- | --- |
 | release | 新しい画面、新しい業務プロセスの種類 | PM（テナントのカナリア） |
 | payroll | 新しい計算の方式、端数の新しい選択肢、給与の結果を変えうる振る舞い | PM と QA。テナントごとに、給与の期間の境目で |
-| ops | 縮退（レポートの非同期の停止、一括の取り込みの停止、読み取りだけの状態 `ops.read_only_mode`、給与の確定の保留 `ops.payroll_finalize_hold`、給与・人事の担当の経路だけを受ける `ops.payroll_first`） | Ops（給与の確定の保留は IC） |
+| ops | 縮退（レポートの非同期の停止、一括の取り込みの停止、読み取りだけの状態 `ops.read_only_mode`、給与の確定の保留 `ops.payroll_finalize_hold`、給与・人事の担当の経路だけを受ける `ops.payroll_first`、リージョンの切り替えの時刻を持ち、振込ファイルの問いを出す `ops.bank_file_confirm`） | Ops（給与の確定の保留は IC） |
 | permission | テナントごとの機能の有効化（契約） | 支援の担当 |
 
 - **給与に効くフラグは、実行の入力の固定のときに値を記録し、その実行の最後まで固定する。** フラグの値は、実行の「設定のバージョン」（[ADR-0026](../decisions/0026-payroll-run-stages-and-input-snapshot.md)）に含め、結果の再現に使う。実行の途中でフラグを切り替えても、進行中の実行の結果は変わらない。

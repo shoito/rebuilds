@@ -579,6 +579,8 @@ erDiagram
 | **仕訳は実行の段ごとに釣り合う**：行の合計が 0、2 行以上、0 の行はない | 遅延制約のトリガー。`CHECK (amount <> 0)`。追記のみ。冪等のキー | [ADR-0037](../decisions/0037-payroll-journal-export.md) |
 | **振込ファイルの承認はファイルのバイト列に結ぶ** | `bank_files.file_sha256` と承認の案件。取り出しのときにハッシュを確かめる | [ADR-0035](../decisions/0035-bank-transfer-files.md) |
 | **1 つの実行（`regular`）は給与のグループ・期間ごとに 1 つ** | `payroll_runs` の部分一意 `(tenant_id, pay_group_id, pay_period_id) WHERE run_type = 'regular' AND state <> 'cancelled'` | ADR-0026 |
+| **同じ差額を 2 回払わない**：実行を確定するのは、固定の時に見た確定の結果が、まだ同じ時だけ | 確定と取消は会社の行をロックして 1 つずつ。`payroll_inputs.read_result_ids` を引き直して比べる。遡及の候補を閉じるのは確定の時だけ | [ADR-0026](../decisions/0026-payroll-run-stages-and-input-snapshot.md)、[ADR-0028](../decisions/0028-retro-deltas-and-bonus-runs.md)、PROP-PAY-008 |
+| **1 つの支払の指示を払い直すのは 1 回だけ** | `payment_instructions.state` の条件つきの更新。`manual_payments` の部分一意 | [ADR-0035](../decisions/0035-bank-transfer-files.md)、PROP-PMT-007 |
 | **規則表の公開したバージョンの有効期間は、種類ごとに重ならない**。取り込んだ人と照合した人は違う | `rule_tables` の排他制約（`status = 'published'`）。`CHECK (verified_by IS NULL OR verified_by <> imported_by)` | [ADR-0030](../decisions/0030-rule-table-ingestion-and-verification.md)、[ADR-0062](../decisions/0062-rule-table-release-calendar.md) |
 | **打刻は消えない**。同じ打刻は 1 回だけ | `time_clock_events` は追記のみ。`client_event_id` の一意 | [ADR-0021](../decisions/0021-clock-events-corrections-and-objective-records.md) |
 | **年休の付与ごとの残りは負にならない** | 台帳の行の追記の後に動く遅延制約のトリガーで、付与ごとの合計を確かめる。`leave_balances` は台帳の増分 | [ADR-0024](../decisions/0024-annual-leave-grant-ledger.md) |

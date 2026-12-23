@@ -60,7 +60,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 流れの正本は [delivery.md](../architecture/delivery.md)、手順は [deploy-and-rollback.md](deploy-and-rollback.md)。
 
 - **デプロイとリリースを分ける。** デプロイは Ops が承認し、リリース（フラグを広げる）は PM が判断する。すべての新しい振る舞いは release フラグの裏に置く。
-- **フラグは 4 種類**（[ADR-0063](../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)）：release（PM）、payroll（PM と QA。影の比較の後、テナントの給与の期間の境目で）、ops（縮退。`ops.read_only_mode`・`ops.payroll_finalize_hold`・`ops.payroll_first`。給与の確定の保留は IC）、permission（契約の機能の有効化）。**給与に効くフラグとエンジンのイメージは、入力の固定のときに実行に固定する。**
+- **フラグは 4 種類**（[ADR-0063](../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)）：release（PM）、payroll（PM と QA。影の比較の後、テナントの給与の期間の境目で）、ops（縮退。`ops.read_only_mode`・`ops.payroll_finalize_hold`・`ops.payroll_first`・`ops.bank_file_confirm`。給与の確定の保留は IC）、permission（契約の機能の有効化）。**給与に効くフラグとエンジンのイメージは、入力の固定のときに実行に固定する。**
 - **デプロイの順**：マイグレーション（expand）→ relay・worker・loader・egress-worker・audit-archiver → bp-worker → api（blue/green のカナリア 10% → 100%）→ Payroll Compute のイメージの登録（次に入力を固定する実行から）。直後に合成の給与の実行。
 - **ロールバック**：まずフラグで戻す（給与に効くフラグは次の実行から）。次に 1 つ前のイメージ。Payroll Compute は「現在のエンジンのダイジェスト」を前に戻す。**マイグレーションは戻さない。確定した給与の結果と公開した規則表は戻さない**（訂正のバージョンと遡及で直す）。
 - **保管庫**は別のパイプライン・別の承認者（セキュリティの担当と Ops の責任者）で、人事の側と別の日に出す（[ADR-0057](../decisions/0057-vault-delivery-separation.md)）。
@@ -113,6 +113,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 給与の経路の SLO（支給日の前。5 分の失敗の率 0.5% 超。page） | [incident-response.md](incident-response.md) | 作成済み | `edge-sli-and-alert-annotations` |
 | 合成監視の連続失敗（2 回。page） | [incident-response.md](incident-response.md) | 作成済み | `synthetic-canaries` |
 | outbox の遅れ（最古の行が 60 秒。page） | [incident-response.md](incident-response.md) の「依存先の障害」 | 作成済み | `ecs-services-baseline` |
+| DLQ に入ったメッセージ（1 件。`temporal-effects-payroll`・`payroll-docs` は page、ほかはチケット） | [incident-response.md](incident-response.md) の「依存先の障害」 | 作成済み | `ecs-services-baseline` |
 | 合成の給与の実行の不一致（1 件。SEV2） | [incident-response.md](incident-response.md) の「給与の計算の誤り」 | 作成済み | `payroll-milestones-and-synthetic-run` |
 | 個人番号の形の検出（SEV2）、保管庫の鍵・主張の署名の鍵の想定外の使用（SEV2 から） | [incident-response.md](incident-response.md) の「マイナンバーの漏えいの疑い」 | 作成済み | `pii-and-mn-scanners`、`kms-keys-and-policies`、`vault-telemetry` |
 | 個人情報の形の検出（SEV3 から）、走査の停止（合成の番号が検出されない。page） | [incident-response.md](incident-response.md) の「個人情報の出力」 | 作成済み | `pii-and-mn-scanners` |

@@ -191,7 +191,7 @@ erDiagram
 | `queue` | `text` | NOT NULL | — | 送り先のキュー |
 | `payload` | `jsonb` | NOT NULL | — | ID とコードだけ（個人情報の値を入れない） |
 | `trace_context` | `text` | NULL | — | W3C の `traceparent`（[observability.md](../observability.md) の 2 節） |
-| `relayed_at` | `timestamptz` | NULL | — | |
+| `relayed_at` | `timestamptz` | NULL | — | SQS に渡した時刻。受け手の処理が済んだ印ではない。リージョンの切り替えの後は、渡した行も送り直す（[infrastructure.md](../infrastructure.md) の 6.3 節） |
 
 - キー：PK `(id, created_at)`。
 - 索引：`(created_at) WHERE relayed_at IS NULL` — Relay の取り出し（最古の行の経過時間を監視。60 秒で呼び出し）。

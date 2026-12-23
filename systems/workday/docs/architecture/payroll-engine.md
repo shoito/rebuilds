@@ -76,17 +76,23 @@ stateDiagram-v2
 | 段 | すること | 業務プロセス | 取り消し |
 | --- | --- | --- | --- |
 | `draft` | 対象の給与のグループ、期間、種類（`regular`・`bonus`・`off_cycle`）、対象者の条件を決める | — | できる |
-| `frozen` | 入力を固定する（5 節）。勤怠の期間が `hr_locked` でない人がいれば、一覧を出して止める（人事が理由つきで除外できる） | — | できる（捨てて作り直す） |
+| `frozen` | 入力を固定する（5 節）。勤怠の期間が `hr_locked`・`handed_off` のどちらでもない人がいれば、一覧を出して止める（人事が理由つきで除外できる。除外した人の個別の調整は、次の実行が読めるように戻す） | — | できる（捨てて作り直す） |
 | `computing` | バッチごとに計算する（9 節） | — | できる |
 | `computed` → `in_review` | 確認の検査（11 節）、前回との差、並行稼働の差 | — | できる |
 | 1 人の再計算 | 1 人の入力を新しい `known_at` で固定し直して計算する（NFR-003 の 5 秒） | — | — |
-| `finalized` | 結果を固定する。仕訳を作る。明細を作る（公開は `released` の後） | `payroll_finalize`（委任は既定で不可） | 支払の前なら `payroll_cancel` |
+| `finalized` | 計算に使った確定の結果が変わっていないことを確かめ（下の「確定と取消」）、結果を固定する。使った遡及の候補を閉じる（7.1 節）。仕訳を作る。明細を作る（公開は `released` の後） | `payroll_finalize`（委任は既定で不可） | 支払の前なら `payroll_cancel` |
 | `released` | 振込ファイルの承認、明細の公開 | `payroll_payment_release` | できない。誤りは次の実行の差額で直す |
-| `cancelled` | 結果を無効にする。仕訳は逆仕訳。明細は公開の前に破棄 | `payroll_cancel` | — |
+| `cancelled` | 結果を無効にする。閉じた遡及の候補を開き直し、読んだ個別の調整を、次の実行が読めるように戻す。仕訳は逆仕訳。明細は公開の前に破棄 | `payroll_cancel` | — |
 
 - 同じ給与のグループ・期間・種類で、`cancelled` 以外の実行は 1 つだけ（`regular`）。`bonus` と `off_cycle` は同じ月に複数を許すが、順に確定する（8 節）。
 - 状態の遷移は `payroll_runs` の楽観ロックと、`bp_events` の記録で行う。遷移の表は DT-PAY-001。
 - 職務分掌：`payroll.input` の個別の調整と `payroll_finalize` の承認、`compensation_change` と `payroll_finalize`、口座の変更の承認と `payroll_payment_release` は同じ人が持てない（[security-model.md](security-model.md) の 5 節の S1・S2・S4）。
+- **確定と取消**：同じ会社の確定（`payroll_finalize`）と取消（`payroll_cancel`）は、会社の行をロックして 1 つずつ行う。どちらも、同じトランザクションで先に次を確かめる。
+  - 確定：1 人ずつ、その人の有効な結果が、入力を固定した時の一覧（入力の文書の `read_results`。5.2 節）と同じかを見る。固定の後に、ほかの実行が確定したか取り消された人がいれば、確定せず、その人を計算し直す。
+  - 取消：ほかの実行の有効な結果の `read_results` に、この実行の結果があれば拒む。後の実行を先に取り消す。後の実行が `released` なら取り消せないので、次の実行の差額で直す。
+  - **有効な結果**とは、`finalized` か `released` の実行の結果のうち、`status` が `ok` で、`superseded_by` が空のもの。
+
+> 2026-12-24 の注記：前は、確定も取消も、ほかの実行を見なかった。2 つの実行が同じ訂正を読み、どちらも確定すると、同じ差額を 2 回払った（使い捨てのモデルで確かめた）。
 
 ### 4.2 期限
 
@@ -128,7 +134,7 @@ gantt
 1. `known_at` ＝ 固定の開始の時刻 − 10 秒。読み始める前に 10 秒待つ（[ADR-0008](../decisions/0008-point-in-time-queries-and-activation-timers.md)）。
 2. 対象の雇用を、期間のどこかで給与のグループに属し、`employee` の雇用であるもの（`contingent` は除く。[ADR-0010](../decisions/0010-person-employment-job-assignment-model.md)）として選ぶ。
 3. 1 人ずつ、期間の各日の有効日付のデータを `known_at` の知識で読み、値の変わる区切りごとの区間の列にする。
-4. 勤怠の集計のバージョン（[time-and-attendance.md](time-and-attendance.md) の 7.3 節）、休暇の取得、個別の調整の入力、住民税の月割額、前の実行の結果から要る値（賞与の税率の表を引く前月の給与、健康保険の標準賞与額の年度の累計など）を加える。
+4. 勤怠の集計のバージョン（[time-and-attendance.md](time-and-attendance.md) の 7.3 節）、休暇の取得、個別の調整の入力（`for_period_start` が空か、この期間のもの）、住民税の月割額、前の実行の有効な結果（4.1 節）から要る値（賞与の税率の表を引く前月の給与、健康保険の標準賞与額の年度の累計など）を加える。遡及の候補があれば、その期間の入力も加える（7.2 節）。
 5. 規則表のバージョンの ID の一覧と、テナントの計算の設定のバージョンを加える。
 6. 正規の形にしてハッシュを取り、保存する。
 
@@ -138,7 +144,7 @@ gantt
 {
   "schema": "payroll-input/1",
   "tenant_id": "…", "run_id": "…", "employment_id": "…",
-  "run_type": "regular",
+  "run_type": "regular", "pays_period": true,   // DT-PAY-006
   "period": { "start": "2026-09-21", "end": "2026-10-20", "pay_date": "2026-10-23", "premium_month": "2026-09" },
   "known_at": "2026-10-21T01:00:00.000Z",
   "facts": {
@@ -153,6 +159,8 @@ gantt
   "absence": [ { "date": "2026-10-02", "type": "annual", "unit": "day" } ],
   "adjustments": [ { "item": "adhoc_allowance", "amount": 5000, "case_id": "…" } ],
   "history": { "prev_month_regular_after_si": 262500, "health_std_bonus_fy_total": 0 },
+  "retro": [ { "period_start": "2026-07-21", "candidate_ids": ["…"], "excluded": false, "input_hash": "…" } ],   // 7.2
+  "read_results": [ "…" ],                       // valid results of this person at known_at, compared again at finalize (4.1)
   "rule_versions": { "wht_monthly": "…", "si_rates": "…", "si_grades": "…", "ei_rates": "…" },
   "config_version": "…"
 }
@@ -160,6 +168,7 @@ gantt
 
 - 金額は整数の円（JSON の数。`Number.MAX_SAFE_INTEGER` 以内）、率は 10 進の文字列、日付は `YYYY-MM-DD`、時刻は UTC の ISO 8601（ミリ秒まで）。
 - 正規の形は RFC 8785（JSON Canonicalization Scheme）。ハッシュは SHA-256。
+- `read_results`：`regular`・`off_cycle` の実行は、その人の `regular`・`off_cycle` の有効な結果（4.1 節）のうち、窓（7.2 節）の中のものを全部書く。計算に使わなかった結果も書く。ほかの実行が、同じ訂正を読んで「差は 0」と決めたことも、ここで分かるようにするためである。`bonus` の実行は、前月の給与と累計に使った結果を書く。
 - **入れないもの**：マイナンバー（保管庫の外に出さない。[ADR-0005](../decisions/0005-security-and-my-number.md)）、口座番号（振込は [payments-and-accounting.md](payments-and-accounting.md) が別に読む）、住所、氏名。明細と賃金台帳は結果と人事のデータを結んで作る。
 - 保存：S3 の `payroll-inputs/{tenant}/{sha256}.json`（SSE-KMS、テナントの鍵）と、`payroll_inputs (run_id, employment_id, input_hash, known_at, s3_key)`。同じハッシュは 1 回だけ置く。
 
@@ -244,12 +253,14 @@ pay_item_sets (tenant_id, pay_group_id, version, item_refs jsonb, activated_at, 
 ```sql
 payroll_results (tenant_id, id, pay_date date /* partition key */, run_id, employment_id, status text,  -- ok | error | excluded
                  input_hash bytea, rule_versions_hash bytea, engine_digest text, config_version_id,
+                 pays_period boolean,  -- holds the full pay of its period (DT-PAY-006)
                  gross bigint, total_deductions bigint, net bigint, computed_at,
                  superseded_by uuid,  -- only within a run before finalize (recompute_one)
                  UNIQUE (tenant_id, run_id, employment_id, pay_date) WHERE superseded_by IS NULL)
 payroll_result_lines (tenant_id, result_id, pay_date, seq, item_code, item_version, amount bigint,
                       quantity numeric, rate text, basis jsonb,
-                      retro_period date, retro_of_result_id uuid)
+                      retro_period date, retro_of_result_id uuid,
+                      excluded boolean)     -- a difference that is not paid (7.1)
 ```
 
 - `finalized` の後、結果と行はアプリのロールから書き換えられない（トリガーで拒む）。
@@ -265,19 +276,41 @@ payroll_result_lines (tenant_id, result_id, pay_date, seq, item_code, item_versi
 | 勤怠の締めた後の訂正 | `time.summary_superseded` |
 | 休暇の過去の取得・取消 | `absence.retro_changed` |
 | 規則表の訂正（同じ適用の期間の新しいバージョン） | `rule_table.corrected`（[payroll-jp-rules.md](payroll-jp-rules.md) の 2 節） |
-| 個別の調整の過去の期間への入力 | `payroll.adjustment_retro` |
+| 個別の調整の、過去の期間への入力と、実行がもう読んだ調整の取消 | `payroll.adjustment_retro` |
 
-- 候補（`retro_candidates`：雇用、期間、元、検知の時刻）を、確定した期間（`finalized` か `released`）と突き合わせて作る。まだ確定していない期間は、その期間の実行がふつうに拾う。
-- 給与の担当は、候補を理由つきで除外できる（例：手で精算済み）。除外は監査の報告に出す。
+- 候補（`retro_candidates`：雇用、期間、元、検知の時刻）を、変更がかかる期間のうち、もう始まったもの全部に作る。その期間の実行の状態は見ない。実行がもう読んでいた変更なら、差が 0 になるだけである。
+- 候補がどの時に開き、どの時に閉じるかは DT-PAY-005 で決める。
+- 給与の担当は、期間ごとに、差額を理由つきで除外できる（例：手で精算する）。除外した差額も計算し、払わない行として結果に残す（7.2 節）。手で渡すのは、その実行を確定した後にする。除外は、額と一緒に監査の報告に出す。
+- 候補は事象から作るので、事象を失うと差額も失う。リージョンの切り替えの後の送り直しは [infrastructure.md](infrastructure.md) の 6.3 節、DLQ に入った時の呼び出しは [observability.md](observability.md) の 5.2 節。
+
+> 2026-12-24 の注記：前は、確定した期間にだけ候補を作り、「まだ確定していない期間は、その期間の実行がふつうに拾う」としていた。実行が `known_at` を決める → 変更が記録される（未確定なので、候補を作らない）→ 古い入力のまま確定する、の順で、差額をだれも払わなかった。除外した差額はどこにも残らず、同じ期間がもう一度直ると、手で精算した分をまた払った（どちらも使い捨てのモデルで確かめた）。
+
+DT-PAY-005（遡及の候補を作る時と、閉じる時。事象ごとに上から評価）：
+
+| # | 起きたこと | 条件 | 候補 |
+| --- | --- | --- | --- |
+| 1 | 変更の事象が届いた | 期間がまだ始まっていない | 作らない（その期間の実行が読む） |
+| 2 | 同上 | 期間が `go_live_on` より前 | 差額の候補にしない。「現行の期間の遡及」として示す（`pre_go_live`。[integrations-and-bulk.md](integrations-and-bulk.md) の 4.2 節） |
+| 3 | 同上 | 期間が窓（7.2 節）の外 | `outside_window` |
+| 4 | 同上 | 上のほか | `open`。実行の状態は見ない |
+| 5 | 入力の固定、1 人の再計算 | `open` で、`detected_at` がその入力の `known_at` 以前 | 入力の文書に ID を書く。状態は変えない |
+| 6 | 同上 | `detected_at` が `known_at` より後 | 使わない。次の実行に残す |
+| 7 | 確定 | 確定する結果の入力の文書（`input_hash`）に ID がある | `consumed`。除外した期間のものは `excluded` |
+| 8 | 同上 | ID がない | `open` のまま |
+| 9 | `payroll_cancel` | その実行が閉じた | `open` に戻す |
 
 ### 7.2 計算
 
-次の実行の入力の固定のとき、候補の各期間 P について：
+入力の固定のとき、使う候補（DT-PAY-005 の 5）の各期間 P について次を行う。P の元の結果は、P を期間とする `regular`・`off_cycle` の有効な結果（全額のものと、同じ期間に払った調整など）で、候補には書かず、固定のたびに引く。全額の結果（DT-PAY-006）がなければ差は出せないので、候補を `open` のまま残し、確認の検査に出す（DT-PAY-004 の 12）。この実行が P の全額を払うなら、その計算がもう変更を読んでいるので、差は出さない。
 
 1. **再現の確認**：P の元の入力の文書と元の規則表のバージョンを、いまのエンジンで計算し、元の結果と比べる。違えば `ENGINE_DRIFT` で実行を止める（エンジンの変更による差を、データの遡及として払わない）。
-2. **計算し直し**：P の入力を、今回の `known_at` で作り直し、P の期間に有効な最新の規則表のバージョンで計算する。
-3. **差**：項目ごとに、新しい値 −（元の結果 ＋ P に対する前の差額の合計）。
-4. **当期の行**：差が 0 でない項目を、当期の結果に `retro_period = P` の行として足す。税・保険の扱いは項目の種類ごとの決定表（DT-PAY-003）で決める。
+2. **計算し直し**：P の入力を、今回の `known_at` で作り直し、P の期間に有効な最新の規則表のバージョンで計算する。個別の調整は P のもの（元の結果が読んだものと、`for_period_start` が P のもの。取り消したものを除く）を読む。テナントの設定（`config_version`）は、P の全額の結果のものを使う。
+3. **差**：項目ごとに、新しい値 −（元の結果 ＋ P に対する前の差額の合計）。前の差額も、有効な結果の行だけを数える。払わない行も数える。
+4. **当期の行**：差が 0 でない項目を、当期の結果に `retro_period = P` の行として足す。税・保険の扱いは項目の種類ごとの決定表（DT-PAY-003）で決める。除外した期間の差は、払わない行（合計、仕訳、明細に入れない）にする。
+
+テナントの設定の誤りを過去の期間について直すときは、`for_period_start` を付けた個別の調整で入れる。設定を変えても、遡及の候補は作らない。
+
+> 2026-12-24 の注記：2 と 3 に、どの個別の調整と設定を使い、どの結果を数えるかを書いていなかった。P の個別の調整はもう読まれた後なので、ほかの訂正で P を計算し直すと、払った額を取り戻した。5 月から加えた手当は、4 月分も払った。元の結果の ID は候補に書いていたので、P の実行を取り消して作り直すと、消えた結果と比べた（どれも使い捨てのモデルで確かめた）。
 
 次の図は、候補の 1 つの期間 P についての 1〜4 の流れを示す。手順は上の番号の一覧を正とする。
 
@@ -285,8 +318,8 @@ payroll_result_lines (tenant_id, result_id, pay_date, seq, item_code, item_versi
 flowchart TD
   A["1 再現の確認：P の元の入力の文書と元の規則表のバージョンを、<br/>いまのエンジンで計算する"] --> B{"元の結果と同じ？"}
   B -->|"違う"| X["ENGINE_DRIFT で実行を止める"]
-  B -->|"同じ"| C["2 計算し直し：今回の known_at で P の入力を作り直し、<br/>P の期間に有効な最新の規則表のバージョンで計算する"]
-  C --> D["3 差：項目ごとに、新しい値 −（元の結果 ＋ P に対する前の差額の合計）"]
+  B -->|"同じ"| C["2 計算し直し：今回の known_at で P の入力を作り直し、<br/>P の期間に有効な最新の規則表のバージョンと、<br/>元の結果の設定で計算する"]
+  C --> D["3 差：項目ごとに、新しい値 −（元の結果 ＋ P に対する前の差額の合計）。<br/>有効な結果だけを数える"]
   D --> E{"差が 0 でない？"}
   E -->|"はい"| F["4 当期の結果に retro_period = P の行として足す<br/>（扱いは DT-PAY-003）"]
   E -->|"いいえ"| G["行を足さない"]
@@ -303,15 +336,27 @@ DT-PAY-003（遡及の差の扱い。上から評価。法令の扱いは [payro
 | 5 | 住民税 | 差を出さない（通知の月割額による） |
 | 6 | テナントの控除 | 項目の `retro_eligible` があれば差を出す。なければ出さない |
 
-- 窓：確定した期間のうち、当期の期間の始まりから 24 か月前まで。超える候補は、`payroll.retro_override` の権限で 36 か月（賃金の請求権の時効。労基法 115 条と 143 条の当分の間 3 年）まで広げられる。それより前は手の調整にする。
-- 差で差引の支給額が負になれば、振込は 0 円にし、不足を「回収の候補」として給与の担当に示す。次の給与から差し引くには、テナントに 24 条の労使協定の記録と、本人への通知が要る（L28）。システムは自動で差し引かない。
+- 窓：当期の期間の始まりから 24 か月前まで。超える候補は、`payroll.retro_override` の権限で 36 か月（賃金の請求権の時効。労基法 115 条と 143 条の当分の間 3 年）まで広げられる。それより前は手の調整にする。
+- 差で差引の支給額が負になれば、振込は 0 円にし、不足を「回収の候補」として給与の担当に示す（DT-PAY-004 の 13）。次の給与から差し引くには、テナントに 24 条の労使協定の記録と、本人への通知が要る（L28）。システムは自動で差し引かない。
 
 ## 8. 賞与と臨時の実行（[ADR-0028](../decisions/0028-retro-deltas-and-bonus-runs.md)）
 
-- `bonus` の実行は、支給額の入力（一括の取り込みか `bonus_entry` の業務プロセス）と、社会保険・税の計算だけを持つ。勤怠は読まない。
+- `bonus` の実行は、支給額の入力（一括の取り込みか `bonus_entry` の業務プロセス）と、社会保険・税の計算だけを持つ。勤怠と遡及の候補は読まない。
 - 賞与の源泉所得税は前月の普通給与（社会保険料等の控除後）で率を引く（[payroll-jp-rules.md](payroll-jp-rules.md) の 3.4 節）。そのため、賞与の支給日の前月の `regular` の実行が `finalized` でなければ、賞与の入力の固定を拒む。前月に普通給与の支払いがない人は、支払いがないことを事実として入力に入れる。
 - 健康保険の標準賞与額の年度（4 月〜翌 3 月）の累計と、厚生年金の同じ月の賞与の合算は、同じ年度・同じ月の確定した賞与の実行の結果から作る。同じ月に 2 回目の賞与の実行を固定するときは、1 回目が `finalized` であることを要する。
-- `off_cycle` の実行は、退職の精算、振込の不能の後の再支払い、手の訂正に使う。対象者を指定し、入力の固定と計算は `regular` と同じ。社会保険料の月の控除の重複を防ぐため、同じ月の `regular` で控除した保険料の月を入力に入れる。
+- `off_cycle` の実行は、退職の精算、手の訂正、次の実行に入らない人への支払い（DT-PAY-004 の 11・12）に使う。作るときに、対象者と、期間の全額を払うかどうかを決める。入力の固定と計算は `regular` と同じ。社会保険料の月の控除の重複を防ぐため、同じ月の `regular` で控除した保険料の月を入力に入れる。
+- もう結果になった額を払い直すために、`off_cycle` を使わない。支給も税も 2 回になる。振込の不能の後と、振込から外した人には、再支払いの指示を作る（[payments-and-accounting.md](payments-and-accounting.md) の 3.6 節）。
+
+> 2026-12-24 の注記：前は、`off_cycle` を「振込の不能の後の再支払い」にも使うとし、同じ月の結果がもうある人に何を計算するかを書いていなかった。`regular` と同じに計算すると、その月をもう一度払った（使い捨てのモデルで確かめた）。
+
+DT-PAY-006（1 人の結果に入れるもの。上から評価）：
+
+| # | 実行 | 人 | 入れるもの |
+| --- | --- | --- | --- |
+| 1 | `parallel` | — | 期間の全額と個別の調整。比べるだけなので、個別の調整と候補の状態を変えない |
+| 2 | `bonus` | — | 賞与だけ |
+| 3 | `regular`、期間の全額を払う `off_cycle` | 期間の中に給与のグループに属する日があり、同じグループと期間の全額を払った有効な結果がない | 期間の全額、個別の調整、遡及の差額 |
+| 4 | 上のほか | — | 個別の調整と、遡及の差額。どちらもなくても、0 円の結果を作る |
 
 ## 9. 計算の分割（[ADR-0029](../decisions/0029-parallel-run-and-compute-partitioning.md)）
 
@@ -346,20 +391,25 @@ flowchart LR
 
 ## 11. 確認の検査
 
-DT-PAY-004（`in_review` で全員に行う。当たる行をすべて出す）：
+DT-PAY-004（`in_review` で全員に行う。11 と 12 は、実行に入っていない人も見る。当たる行をすべて出す）：
 
 | # | 条件 | 重さ |
 | --- | --- | --- |
 | 1 | 結果が `error` | 止める（確定できない。除外は理由つき） |
-| 2 | 差引の支給額が負 | 止める |
+| 2 | 差引の支給額が負（13 を除く） | 止める |
 | 3 | 差引の支給額が 0 で、在籍の日がある | 警告 |
 | 4 | 前回の同じ種類の実行から、差引の支給額が ±30% 以上変わった（テナントの設定） | 警告 |
 | 5 | 社会保険の被保険者なのに保険料が 0（免除の印がない） | 警告 |
-| 6 | 勤怠の集計が未確定（`hr_locked` でない）のまま除外されていない | 止める |
+| 6 | 勤怠の集計が未確定（`hr_locked`・`handed_off` のどちらでもない）のまま除外されていない | 止める |
 | 7 | 遡及の候補が窓の外 | 警告 |
 | 8 | 随時改定の候補がある | 情報（[payroll-jp-rules.md](payroll-jp-rules.md) の 4.6 節） |
 | 9 | 並行稼働の差がある（並行稼働の期間） | 情報 |
-| 10 | 振込先の口座（`worker_payment_election`）を変える案件が、支給日の 10 営業日前より後に完了した（[security.md](security.md) の THR-020） | 警告。確認の画面に、変更の日、承認者、本人への変更の通知の送信の結果を出す。給与の担当は本人に確かめたうえで進めるか、その人を振込から外して `off_cycle` で払う |
+| 10 | 振込先の口座（`worker_payment_election`）を変える案件が、支給日の 10 営業日前より後に完了した（[security.md](security.md) の THR-020） | 警告。確認の画面に、変更の日、承認者、本人への変更の通知の送信の結果を出す。給与の担当は本人に確かめたうえで進めるか、その人を振込から外し（`excluded`）、確かめた後に再支払いの指示で払う（[payments-and-accounting.md](payments-and-accounting.md) の 3.6 節） |
+| 11 | `open` の遡及の候補があるのに、この実行に入っていない人がいる（退職した人など） | 警告。`off_cycle` で払うか、`off_cycle` の中で理由つきで除外する |
+| 12 | 今の知識ではその期間に属するのに、全額の結果がない人がいる（この期間と、窓の中の前の期間。除外した人、固定の後に入社を記録した人など。この実行で全額を払う人を除く） | 警告。その期間の `off_cycle` で払うか、払わない理由を記録する |
+| 13 | 差引の支給額が負で、遡及の差を除けば 0 以上 | 警告。振込は 0 円にし、不足を回収の候補に出す（7.2 節） |
+
+> 2026-12-24 の注記：11 と 12 を足した。前は、この実行の人だけを見ていた。退職した人の 4 月分が後から直っても、4 月の実行から外した人がいても、次の実行には入らないので、だれも払わず、だれにも知らせがなかった（使い捨てのモデルで確かめた）。2 は 7.2 節の「振込は 0 円」と食い違っていたので、13 を分けた。
 
 ## 12. 規模
 
@@ -376,7 +426,7 @@ DT-PAY-004（`in_review` で全員に行う。当たる行をすべて出す）�
 | Loader の途中で失敗 | バッチのトランザクションが戻る。再実行で同じバッチを入れ直す |
 | 再現の不一致（夜間の抜き取り、遡及の `ENGINE_DRIFT`） | SEV1。新しい確定を止め、原因（エンジンの非決定性、規則表のバージョンの誤り）を調べる。runbooks の手順 |
 | 支給日の前にリージョンが落ちる | 大阪の DR で、確定済みの実行の振込ファイルを作れる（NFR-006）。入力の文書と結果は S3 のリージョン間の複製で持つ |
-| 確定の後に誤りが見つかる（支払の前） | `payroll_cancel` で取り消し、作り直す。支払の後なら次の実行の差額か `off_cycle` |
+| 確定の後に誤りが見つかる（支払の前） | `payroll_cancel` で取り消し、作り直す（ほかの実行がこの結果を使っていれば、後の実行から。4.1 節）。支払の後なら次の実行の差額か `off_cycle` |
 
 ## 14. セキュリティとプライバシー
 
@@ -403,6 +453,8 @@ DT-PAY-004（`in_review` で全員に行う。当たる行をすべて出す）�
 | DT-PAY-002 | 式の型の検査（6.3 節の型の規則。受ける・拒む） |
 | DT-PAY-003 | 遡及の差の扱い（7.2 節） |
 | DT-PAY-004 | 確認の検査（11 節） |
+| DT-PAY-005 | 遡及の候補を作る時と、閉じる時（7.1 節） |
+| DT-PAY-006 | 1 人の結果に入れるもの（8 節） |
 
 ### 15.3 性質ベーステスト
 
@@ -415,6 +467,7 @@ DT-PAY-004（`in_review` で全員に行う。当たる行をすべて出す）�
 | PROP-PAY-005 | 型の検査を通った任意の式の木は、任意の入力で停止し、`Yen` の項目は整数の円を返すか評価の例外を返す（黙って 0 にならない） |
 | PROP-PAY-006 | 任意の項目の定義の集合で、保存を受けたものは循環がなく、後の段を参照しない |
 | PROP-PAY-007 | 任意のバッチの分け方で、取り込んだ結果の集合は同じ（重複も欠けもない） |
+| PROP-PAY-008 | 訂正、入力の固定、1 人の再計算、確定、取消、除外、`off_cycle` の実行を任意の順に並べ、2 つの実行が同時に開いていても、人と期間ごとに、有効な結果の合計が最新の知識の額に一致するか、`open` の候補か DT-PAY-004 の 12 の警告が残っている |
 
 ### 15.4 再現と負荷
 
@@ -426,7 +479,7 @@ DT-PAY-004（`in_review` で全員に行う。当たる行をすべて出す）�
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E8 | `pay-groups-and-periods` | 3 節。給与のグループ、期間、支給日、営業日の暦（`business_calendars`） |
-| E8 | `payroll-run-state-machine` | 4 節（DT-PAY-001）。`payroll_finalize`・`payroll_cancel` の業務プロセス |
+| E8 | `payroll-run-state-machine` | 4 節（DT-PAY-001）。`payroll_finalize`・`payroll_cancel` の業務プロセスと、確定と取消の前の確かめ |
 | E8 | `payroll-input-freeze` | 5 節（PROP-PAY-003）。正規の形とハッシュ、S3 と DB |
 | E8 | `pay-item-graph` | 6.1・6.2 節（PROP-PAY-006） |
 | E8 | `tenant-formula-language` | 6.3 節（DT-PAY-002、PROP-PAY-005） |
@@ -435,9 +488,9 @@ DT-PAY-004（`in_review` で全員に行う。当たる行をすべて出す）�
 | E8 | `payroll-review-checks` | 11 節（DT-PAY-004）。1 人の再計算 |
 | E8 | `golden-dataset-harness` | 15.1 節。CI の必須のチェック |
 | E8 | `reproducibility-sampler` | 5.3 節。夜間の抜き取りの再計算 |
-| E9 | `retro-detection-and-delta` | 7 節（DT-PAY-003、PROP-PAY-004） |
+| E9 | `retro-detection-and-delta` | 7 節（DT-PAY-003・005、PROP-PAY-004・008） |
 | E9 | `bonus-runs` | 8 節 |
-| E9 | `off-cycle-runs` | 8 節 |
+| E9 | `off-cycle-runs` | 8 節（DT-PAY-006） |
 | E9 | `parallel-run-compare` | 10 節。取り込み、項目の対応、差の分類、説明と承認、切り替えの判定 |
 | E12 | `load-test-suite` | 9 節。NFR-003（[capacity.md](capacity.md) の 7 節の負荷試験と 1 つにした） |
 
@@ -452,6 +505,7 @@ DT-PAY-004（`in_review` で全員に行う。当たる行をすべて出す）�
 - **汎用の割り算は持たず、按分と時間単価だけ**。
 - **遡及の窓は 24 か月、権限で 36 か月まで。元の入力の再現が崩れたら遡及を止める**（[ADR-0028](../decisions/0028-retro-deltas-and-bonus-runs.md)）。
 - **遡及で差引が負になっても自動で差し引かない**。
+- **遡及の候補は実行の状態を見ずに作り、確定のときに、使った結果が変わっていないことを確かめる**（2026-12-24。[ADR-0028](../decisions/0028-retro-deltas-and-bonus-runs.md)）。
 - **賞与の入力の固定は、前月の月次の確定を前提にする**。
 - **バッチは雇用の ID の順に 250 人。並行稼働に許容の幅を持たない**（[ADR-0029](../decisions/0029-parallel-run-and-compute-partitioning.md)）。
 

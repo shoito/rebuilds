@@ -73,7 +73,8 @@ NFR-004 のとおり、落ちている間も打刻を失わない。
 | --- | --- |
 | API に届かない | ブラウザの IndexedDB に `client_event_id` と `occurred_at` を持って貯め、つながったら古い順に送る |
 | 打刻機 | 打刻機の側で貯め、取り込みの一括で送る（形式は [integrations-and-bulk.md](integrations-and-bulk.md)） |
-| `occurred_at` が受信の 72 時間より前 | 受けるが `late_arrival_72h` の印を付け、上長の確認を要する。月の締めの後なら 3.4 節の訂正に回す |
+| `occurred_at` が受信の 72 時間より前 | 受けるが `late_arrival_72h` の印を付け、上長の確認を要する |
+| 締めた月の打刻が届く | 受ける。遅れが 72 時間以内でも、訂正に回す（5.8 節の DT-TIME-006） |
 | `occurred_at` が受信より 5 分以上未来、またはオンラインで 5 分以上過去 | `clock_skew` の印。計算には使うが、月の締めで確認を要する |
 | 同じ種類の打刻が続く（出勤の後にまた出勤） | 両方を残し `duplicate_kind` の印。計算は 5.1 節の規則で 1 つを採る |
 
@@ -238,6 +239,7 @@ shift_assignments (tenant_id, id, employment_id, work_date, shift_pattern_id,
 
 - 計算は純粋な関数 `computeWorkDay(input, rule, calendar) → DayResult` と `computePeriod(days, rule) → PeriodResult` にする。現在時刻を使わない。
 - 退勤の打刻、訂正、休暇の承認、シフトの変更、勤務の規則の割り当ての変更で、その日と、影響する週・期間を再計算する（outbox の事象で Worker が行う）。
+- 遅れて届いた打刻をどう扱うかは、届いた時ではなく、日を計算する時に決める（DT-TIME-006）。
 - 結果は `work_day_results` にバージョンとして追記する。入力のハッシュが前のバージョンと同じなら書かない。
 
 ```sql
@@ -249,6 +251,16 @@ work_day_results (tenant_id, id, employment_id, work_date, version int,
                   computed_at, superseded_at,
                   PRIMARY KEY (tenant_id, employment_id, work_date, version))
 ```
+
+DT-TIME-006（打刻が届いた日の扱い。日を計算する時に、その日が入る月の締めの状態（7.2 節）を見て、上から評価）：
+
+| # | 月の状態 | 受信の遅れ | 扱い |
+| --- | --- | --- | --- |
+| 1 | `hr_locked`・`handed_off` | 問わない | 日を計算し直さない。打刻を加える `time_correction` の案件を起こし、本人と上長に知らせる。承認されたら、新しい集計のバージョンを作る（7.3 節） |
+| 2 | 上のほか | 72 時間を超える | 日を計算し直し、上長の確認を要する |
+| 3 | 上のほか | 72 時間以内 | 日を計算し直す |
+
+> 2026-12-24 の注記：前は、締めた月の打刻を訂正に回すのは、72 時間を超えて遅れた時だけだった。月末の夜の打刻が、通信のない端末に残り、締めの後に 72 時間以内で届くと、日だけを計算し直して、月の集計を変えなかった。給与は集計だけを読むので、その分を払わなかった（使い捨てのモデルで確かめた）。
 
 ## 6. 36 協定（[ADR-0023](../decisions/0023-overtime-agreement-monitoring-and-monthly-close.md)）
 
@@ -359,7 +371,7 @@ time_period_summaries (tenant_id, id, period_id, employment_id, version int,
 
 - `hr_locked` のとき、各人の集計をバージョンとして書き、日の結果のバージョンの一覧とハッシュを持たせる。
 - 給与の入力の固定は、`known_at` の時点で最新の集計のバージョンとハッシュを入力の文書に入れる（[ADR-0004](../decisions/0004-payroll-engine.md)）。
-- 締めた後の訂正（reopen の後の訂正、または次の月に入った `time_correction`）は、新しい集計のバージョンを作る。確定した給与にかかれば、給与の遡及の候補になる（[payroll-engine.md](payroll-engine.md) の 7 節）。勤怠の側で給与を直さない。
+- 締めた期間の日の結果が変わったら、理由によらず（`time_correction`、休暇、シフト、勤務の規則の割り当て、reopen の後の訂正）、新しい集計のバージョンを作り、`time.summary_superseded` を出す。もう始まった給与の期間なので、給与の遡及の候補になる（[payroll-engine.md](payroll-engine.md) の 7 節）。勤怠の側で給与を直さない。
 - 賃金台帳の時間の欄（規則 54 条）は、この集計から作る（[payments-and-accounting.md](payments-and-accounting.md) の 6 節）。
 
 ## 8. 規模
@@ -401,6 +413,7 @@ time_period_summaries (tenant_id, id, period_id, employment_id, version int,
 | DT-TIME-003 | 36 協定の警告の段（6.3 節） |
 | DT-TIME-004 | 勤務の規則の保存の検査（法定の休日がない、変形の枠を超える予定、深夜の帯の誤り） |
 | DT-TIME-005 | 月次の締めの状態の遷移（7.2 節） |
+| DT-TIME-006 | 打刻が届いた日の扱い（5.8 節） |
 
 DT-TIME-002 の行は、少なくとも次の境界を持つ：1 日 480 分ちょうど・481 分、週 2,400 分ちょうど・2,401 分、月 3,600 分ちょうど・3,601 分、22:00 と 5:00 の前後の 1 分、0 時をまたぐ勤務、法定の休日の 23:59〜翌 0:01、週が月をまたぐ週、変形の枠（28・29・30・31 日の期間）。
 
@@ -415,6 +428,7 @@ DT-TIME-002 の行は、少なくとも次の境界を持つ：1 日 480 分ち�
 | PROP-TIME-005 | 任意の訂正の列の後、打刻の行は減らず、無効にした打刻は計算に入らない |
 | PROP-TIME-006 | 任意の実績の列で、M3 が 6,000 分に達する日より前に、`forecast_breach` か `approaching` の警告が出ているか、その月の最初の日に達している（予測の失敗は、急な長時間の 1 日だけ） |
 | PROP-TIME-007 | 任意の打刻の列で、同じ入力から計算した日の結果は、入力の順序と再計算の回数によらず同じ |
+| PROP-TIME-008 | 打刻の到着、日の計算、締め、給与の入力の固定、訂正の承認を任意の順に並べても、締めた期間の最新の集計は、最新の日の結果の合計に等しい。届いた打刻は、日の結果に入っているか、承認を待つ訂正に残っている |
 
 ### 11.3 例と結合
 
@@ -436,7 +450,7 @@ DT-TIME-002 の行は、少なくとも次の境界を持つ：1 日 480 分ち�
 | E6 | `work-hour-calc-flex` | 5.6 節 |
 | E6 | `overtime-agreements` | 6.1 節。協定の設定と保存の検査 |
 | E6 | `overtime-alerts` | 6.2・6.3 節（DT-TIME-003、PROP-TIME-006）。K5 の計測 |
-| E6 | `monthly-close` | 7 節（DT-TIME-005）。本人の確認、`timesheet_approval`、`hr_locked`、reopen |
+| E6 | `monthly-close` | 7 節と 5.8 節の DT-TIME-006（DT-TIME-005・006、PROP-TIME-008）。本人の確認、`timesheet_approval`、`hr_locked`、reopen |
 | E6 | `time-to-payroll-handoff` | 7.3 節。集計のバージョンとハッシュ |
 | E12 | `statutory-registers` | 出勤簿の元のデータの出力（[reporting.md](reporting.md) の 5.1 節の 4 つの帳簿と 1 つにした） |
 | E12 | `load-test-suite` | 打刻の集中の負荷試験（[capacity.md](capacity.md) の 7 節の負荷試験と 1 つにした） |

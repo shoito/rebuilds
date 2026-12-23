@@ -341,7 +341,7 @@ bp_delegations (tenant_id, id, delegator_id, delegate_id, alternate_id,
 | 5 | `rescind`・`correct` | `payroll_finalize` | - | - | 拒む。給与の実行の取消は `payroll_cancel` の業務プロセス（[payroll-engine.md](payroll-engine.md)） |
 | 6 | `rescind`・`correct` | `security_policy_activation`・`bp_definition_activation` | - | - | 拒む。前のバージョンを有効化し直す |
 | 7 | `correct` | 何でも | - | 訂正で有効日を動かす | DT-TEMP-003 に従う |
-| 8 | `rescind`・`correct` | それ以外 | いいえ | - | 受ける |
+| 8 | `rescind`・`correct` | それ以外 | いいえ | - | 受ける。もう始まった給与の期間にかかれば、4 と同じく遡及の候補になる（[payroll-engine.md](payroll-engine.md) の DT-PAY-005） |
 
 ### 8.4 キャンセルと却下
 

@@ -205,6 +205,7 @@
 | 36 協定の日次の判定の遅れ | 2 時までに終わらない | チケット（1 時間で呼び出し） | `overtime-alert-job-delay.md` |
 | 閉包と辺の食い違い | 1 件 | チケット（SEV2） | `org-closure-rebuild.md`（[core-hr.md](core-hr.md)） |
 | outbox の遅れ | 最古の行が 60 秒を超える | 呼び出し | [incident-response.md](../runbooks/incident-response.md) |
+| DLQ に入ったメッセージ | 1 件 | 呼び出し（`temporal-effects-payroll`・`payroll-docs`。給与の差額や支払が欠ける）、チケット（ほかのキュー） | [incident-response.md](../runbooks/incident-response.md) の「依存先の障害」 |
 | マイナンバーの削除の遅れ | 候補から 30 日を超える | チケット | `mn-deletion-overdue.md` |
 | デプロイ中の自動ロールバック、フラグのガード | [delivery.md](delivery.md) の 5・6 節 | 呼び出し | [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
 | 規則表の公開の遅れ | 改正の暦の適用の 5 営業日前に `published` でない | チケット（2 営業日前で呼び出し） | `statutory-rate-calendar.md`（[payroll-jp-rules.md](payroll-jp-rules.md)） |

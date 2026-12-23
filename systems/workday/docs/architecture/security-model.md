@@ -283,6 +283,7 @@ EXISTS (SELECT 1 FROM org_closure c
 - 利用者ごとの権限の表を、Valkey に `(tenant, worker, policy_version, membership_version)` の鍵で置く（失われてもよい。DB から作り直す）。
 - バージョンが変われば鍵が変わるので、古いキャッシュは使われない。所属のバージョンは、業務プロセスの完了と発効のタイマーで上げる（[object-model-and-effective-dating.md](object-model-and-effective-dating.md) の 8 節）。
 - 範囲は根の組織の ID で持つので、組織の再編ではキャッシュを捨てなくてよい（閉包を判定のときに引く）。
+- 表は writer から読んで作る。reader は遅れることがあるので、新しいバージョンの鍵に空の表を置くと、1 時間、権限がないように見える。振込ファイルの承認も止まる（2026-12-24 に足した。使い捨てのモデルで確かめた）。
 - 判定の結果（許す・拒む）そのものはキャッシュしない。
 
 ### 7.4 性能の目標
