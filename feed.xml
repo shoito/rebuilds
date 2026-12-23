@@ -4,8 +4,14 @@
   <link href="https://shoito.github.io/rebuilds/"/>
   <link rel="self" href="https://shoito.github.io/rebuilds/feed.xml"/>
   <id>https://shoito.github.io/rebuilds/</id>
-  <updated>2026-12-23T00:00:00+09:00</updated>
+  <updated>2026-12-24T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
+  <entry>
+    <title>動かせるページを公開：UNIX 系 OS「電源が突然切れても、ファイルはなぜ壊れないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/unix-like/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-39</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
   <entry>
     <title>動かせるページを公開：Shopify「20 万人が押し寄せても、なぜ売り越さないのか」</title>
     <link href="https://shoito.github.io/rebuilds/systems/shopify/lab/"/>

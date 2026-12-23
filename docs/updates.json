@@ -1,5 +1,10 @@
 [
   {
+    "date": "2026-12-24",
+    "title": "動かせるページを公開：UNIX 系 OS「電源が突然切れても、ファイルはなぜ壊れないのか」",
+    "url": "systems/unix-like/lab/index.html"
+  },
+  {
     "date": "2026-12-23",
     "title": "動かせるページを公開：Shopify「20 万人が押し寄せても、なぜ売り越さないのか」",
     "url": "systems/shopify/lab/index.html"

@@ -28,7 +28,7 @@ export function model(design, { cuts = 1 } = {}) {
   // body, list, front, note, mark: what is on the disk. way: what was written, but has not arrived yet. next: what the system does next.
   // copy: what the machine takes out of the note after a power cut. It is junk if the note never arrived.
   const start = { body: false, list: 'old', front: 'old', note: false, mark: false, way: [], next: design.note ? 'note' : 'place', saved: false, on: true, cuts: 0, copy: 'new' };
-  const home = design.halves ? ['list', 'half', 'front'] : ['list', 'front'];
+  const home = design.halves ? ['list', 'half', 'other half'] : ['list', 'front'];
 
   const arrive = (s, x) => ({
     ...s,
@@ -38,7 +38,8 @@ export function model(design, { cuts = 1 } = {}) {
     ...(x === 'mark' && { mark: true }),
     ...(x === 'no mark' && { mark: false }),
     ...(x === 'half' && s.front !== s.copy && { front: 'half' }), // writing the same again changes nothing
-    ...((x === 'list' || x === 'front') && { [x]: s.copy }),
+    ...((x === 'front' || x === 'other half') && { front: s.copy }),
+    ...(x === 'list' && { list: s.copy }),
   });
   const flush = (s) => s.way.reduce(arrive, s);
 
@@ -61,13 +62,13 @@ export function model(design, { cuts = 1 } = {}) {
     if (s.next === 'place') write('everything is written', ['body', ...home], 'answer');
     if (s.next === 'note') write('the text and the note are written', ['body', 'note'], 'mark');
     if (s.next === 'mark') write('the mark is written', ['mark'], 'answer', design.wait ? flush(s) : s);
-    if (s.next === 'answer') can('"saved"', { ...flush(s), saved: true, next: design.note ? 'home' : null });
+    if (s.next === 'answer') can('the answer: saved', { ...flush(s), saved: true, next: design.note ? 'home' : null });
     if (s.next === 'home' && design.erase) write('the list and the front page are written', home, 'erase');
     if (s.next === 'home' && !design.erase) write('the list and the front page are written, the mark is erased', [...home, 'no mark'], 'end');
     if (s.next === 'erase') write('the mark is erased', ['no mark'], 'end', flush(s));
     if (s.next === 'end') can('the rest arrives', { ...flush(s), next: null });
 
-    for (const x of s.way) if (x !== 'front' || !s.way.includes('half')) can(`arrives: ${x}`, arrive(s, x));
+    for (const x of s.way) if (x !== 'other half' || !s.way.includes('half')) can(`arrives: ${x}`, arrive(s, x));
     if (s.next && s.cuts < cuts) can('the power goes', { on: false, way: [], next: null, cuts: s.cuts + 1 }, { failure: true });
     return list;
   }
