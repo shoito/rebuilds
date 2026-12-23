@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-23",
+    "title": "動かせるページを公開：メルカリ「数千人が同時に押しても、なぜ一人にだけ売れるのか」",
+    "url": "systems/mercari/lab/index.html"
+  },
+  {
+    "date": "2026-12-23",
     "title": "動かせるページを公開：Linear「応答を待たずに描いても、なぜ全員の画面がそろうのか」",
     "url": "systems/linear/lab/index.html"
   },

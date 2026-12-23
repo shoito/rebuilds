@@ -33,6 +33,7 @@
     <!-- generated:intro -->
     <p class="hook-q">数千人が同時に押しても、なぜ一人にだけ売れるのか</p>
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：SQL の UPDATE と一意の索引、トランザクションの基本</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
     <p class="lead">個人どうしの売買（C2C）の登場人物、取引の流れと期限、「一品は一回だけ売る」の難しさ、代金の預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、偽ブランドと写真の使い回しの検出、メッセージの悪用と通信の秘密、評価、本人確認、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済と台帳の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、熱い行とコンビニ払いは <a href="../../../shopify/docs/primer/index.html">Shopify の資料</a>に、モデレーションの基礎は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
     <!-- generated:audience -->
@@ -170,7 +171,7 @@
     <div class="stepper doc-only">
       <ol>
         <li><strong>購入</strong>：買い手が「購入」を押し、<a class="t" href="#g-transaction">取引</a>ができます。出品は「取引中」になり、他の人は買えません。</li>
-        <li><strong>支払い</strong>：カードは購入の時に<a class="t" href="#g-capture">売上を確定</a>します（期限 30 分）。<a class="t" href="#g-konbini">コンビニ払い</a>は、購入日を含む 3 日目の 23:59:59 までに入金を待ちます（本家に寄せた値）。</li>
+        <li><strong>支払い</strong>：カードは購入の時に<a class="t" href="#g-capture">売上を確定</a>します（期限 30 分）。<a class="t" href="#g-konbini">コンビニ払い</a>は、購入日を含む 3 日目の 23:59:59 までに入金を待ちます（本家に寄せた値）。期限が来たら、先に決済の提供者で支払いを閉じてから、取引を終えます。</li>
         <li><strong>発送</strong>：売り手は選んだ「発送までの日数」（1〜2・2〜3・4〜7 日）の上限の翌日の 23:59:59 までに発送します。運送会社の引き受けで「発送済み」になります。</li>
         <li><strong>配達</strong>：運送会社が「配達済み」を知らせます。ただし、これだけでは取引は進み切りません。</li>
         <li><strong><a class="t" href="#g-receipt">受取評価</a></strong>：買い手が中身を確かめて「受け取った」と評価します。しなければ、発送の 9 日後の 13:00 に<a class="t" href="#g-auto-complete">自動の完了</a>が働きます。</li>
@@ -288,6 +289,7 @@
       </div>
       <p class="why">READ COMMITTED では確かめた後、挿入の前に別の要求が割り込めるので、条件つきの 1 文の更新と部分一意の索引で DB が守ります。Valkey の印で足りると考えがちですが、印は障害や期限切れで失われうるので、流量を絞るだけです（ADR-0002・ADR-0026、NFR-003）。</p>
     </div>
+    <p>払わない人の取引を 30 分で終えた後に、その人が払うと、別の人に売れた品の代金になります。先に決済の提供者で支払いを閉じ、それでも届いたお金は返します（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>行のロックの待ちが詰まる仕組みは <a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify の資料の「熱い行」</a>にあります。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：売るのは 1 つの品でなく日付の範囲なので、同じリスティングで重なる範囲の 2 行を、GiST の排他の制約で DB が拒む</li>

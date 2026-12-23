@@ -32,13 +32,13 @@ export function model(design, { failures = 2 } = {}) {
 
     // Buying. Only the row looks and writes in one step. B is so quick that it makes no difference.
     if (s.mark) fail('the mark is lost', { mark: false });
-    if (forSale) can('B buys', { b: 'bought' }, outside);
     if (s.a === 'none') {
-      const buy = { a: 'waiting', money: 'open' };
+      const buy = { a: 'waiting', money: 'open', mark: false };   // the deal is written, so the mark has done its work
       if (design.row) { if (forSale) can('A buys', buy, outside); }
       else if (s.saw) can('A buys', buy);
       else if (forSale) can(design.mark ? 'A takes the mark' : 'A sees it for sale', { saw: true, mark: !!design.mark }, outside);
     }
+    if (forSale) can('B buys', { b: 'bought' }, outside);
 
     // 30 minutes later the deal still waits for the money.
     if (s.a === 'waiting') {
