@@ -48,7 +48,7 @@ date: 2026-12-23
 | プロセス | 数 | 役割 | 待ってはいけないもの | 落ちたとき |
 | --- | --- | --- | --- | --- |
 | `main`（Rust、CEF の browser process） | 1 | ウィンドウ、編集の核（テキスト、取り消し、カーソル）、コマンドの振り分け、復元の記録 | 編集のスレッドは、ディスク・ネットワーク・他のプロセスの応答を待たない | 全体が落ちる。復元の記録から起動し直す（[ADR-0008](0008-durability-save-and-crash-recovery.md)） |
-| `renderer`（CEF の砂場の中、TypeScript） | ウィンドウごと 1 | 描画と入力だけ。ファイルもネットワークも触れない | 同上 | 本文は `main` にある。描き直すだけ |
+| `renderer`（CEF のサンドボックスの中、TypeScript） | ウィンドウごと 1 | 描画と入力だけ。ファイルもネットワークも触れない | 同上 | 本文は `main` にある。描き直すだけ |
 | `syntax-host` | 1 | 構文の木と色（WASM の文法） | — | 色が古いまま編集は続く。作り直す |
 | `workspace-host` | ワークスペースごと 1 | ファイルの読み書き、監視、検索、Git、言語サーバーの管理。信頼・権限・AI の許可の判断と、AI の控え。実行の側の親 | — | 編集は続き、保存・検索が「待ち」になる。起動し直す |
 | `extension-host` | ワークスペースごと最大 2（`process` の権限を持つ拡張を分ける。[ADR-0043](0043-separate-host-for-process-capable-extensions.md)）。落とした疑いのある拡張は別 | 拡張の WASM（[ADR-0006](0006-extension-isolation-permissions-and-api.md)） | — | 拡張の表示が消える。3 秒以内に起動し直す |

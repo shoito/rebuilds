@@ -15,7 +15,7 @@ Media Node の中の作りと振る舞い。mediasoup v3 の worker・router・W
 ## 1. 目的と範囲
 
 - 扱う：Media Node の中のプロセスと worker の配置、router と transport の置き方、転送の規則、層の選択、話者の検出、キーフレームの制御、Node の制御の API、Media Assignment Service、カスケード、Node と worker の障害と付け替え、計画した入れ替え（drain）。
-- 扱わない：符号化の設定、帯域の推定、層の上限と優先度の表（[codecs-and-bandwidth-adaptation.md](codecs-and-bandwidth-adaptation.md)）、ICE・TURN・網の設定（[network-traversal.md](network-traversal.md)）、シグナリングのメッセージ（[signaling-and-meetings.md](signaling-and-meetings.md)）、E2EE の鍵（[e2ee.md](e2ee.md)）、インスタンスの種類と AMI（[infrastructure.md](infrastructure.md)）、1 台の上限の数値（[capacity.md](capacity.md)）。
+- 扱わない：符号化の設定、帯域の推定、層の上限と優先度の表（[codecs-and-bandwidth-adaptation.md](codecs-and-bandwidth-adaptation.md)）、ICE・TURN・ネットワークの設定（[network-traversal.md](network-traversal.md)）、シグナリングのメッセージ（[signaling-and-meetings.md](signaling-and-meetings.md)）、E2EE の鍵（[e2ee.md](e2ee.md)）、インスタンスの種類と AMI（[infrastructure.md](infrastructure.md)）、1 台の上限の数値（[capacity.md](capacity.md)）。
 
 ## 2. mediasoup で確かめたこと
 
@@ -53,7 +53,7 @@ EC2（c7gn・c8gn の系列、パブリック IPv4＋IPv6。network-traversal.md
      └─ …  worker N−1（N = vCPU − 2）
 ```
 
-- **worker の数**：vCPU−2。残りの 2 は Node Agent（Node.js のイベントループ）と、カーネルの網の処理（ENA の割り込み）に残す。値は**未検証**で、E7 の `load-l0-l2` で見直す。worker は CPU のコアに固定する（`taskset`）。
+- **worker の数**：vCPU−2。残りの 2 は Node Agent（Node.js のイベントループ）と、カーネルのネットワークの処理（ENA の割り込み）に残す。値は**未検証**で、E7 の `load-l0-l2` で見直す。worker は CPU のコアに固定する（`taskset`）。
 - **ポート**：worker ごとに UDP と TCP を 1 つずつ。台の中で 20000〜20255 を使う。1 つの WebRtcServer を多数の transport が共有するので、ポートの数は参加者の数に比例しない。
 - **router**：会議ごと・worker ごとに 1 つ。最初にその worker に参加者を置くときに作る。router の `mediaCodecs` は、全 Node・全会議で同じにする（付け替えのときにクライアントが `Device.load` をやり直さずに済む。9 節）。
 - **参加者の置き場所**：参加者の send と recv の transport は、同じ worker（その人の「家の worker」）に置く。家の worker は、会議が既に使っている worker のうち consumer の数の最も少ないものにする。どれも上限（既定 400 consumer）に近ければ、新しい worker を会議に足す。
@@ -215,7 +215,7 @@ ADR-0013。
 | --- | --- | --- |
 | Node の心拍 | Assignment Service に 500ms ごと。3 回（1.5 秒）欠けたら「疑い」 | 1.5 秒 |
 | クライアントの報告 | recv の transport で、RTP も RTCP も 1.5 秒受けていない（`getStats` の `packetsReceived` と RTCP の SR が増えない）とき、`media.stall{transport_id}` を送る | 約 1.5〜2 秒 |
-| Node の `transport.state` | 同じ Node の多数の transport が `disconnected` | Node が生きているときの網の障害 |
+| Node の `transport.state` | 同じ Node の多数の transport が `disconnected` | Node が生きているときのネットワークの障害 |
 
 - Actor は、「心拍の疑い」か「同じ Node の参加者の 2 人以上（2 人以下の会議では全員）の `media.stall`」で、その Node を障害とみなす。1 人だけの `media.stall` は、その人の回線の問題として扱い、その人にだけ ICE restart を指示する（[network-traversal.md](network-traversal.md) の 6 節）。
 - Assignment Service は、障害とみなした Node を `dead` にし、他の会議の Actor にも知らせる（同じ Node の会議の Actor が一斉に付け替えを始める）。
@@ -262,7 +262,7 @@ sequenceDiagram
 
 ### 9.3 ICE restart との違い
 
-- **同じ Node のまま、参加者の網が変わった**（Wi-Fi からモバイルへ、NAT の対応付けが切れた）：その参加者だけ、`transport.restartIce` で ICE restart する。DTLS と producer・consumer はそのまま残る。
+- **同じ Node のまま、参加者のネットワークが変わった**（Wi-Fi からモバイルへ、NAT の対応付けが切れた）：その参加者だけ、`transport.restartIce` で ICE restart する。DTLS と producer・consumer はそのまま残る。
 - **Node が替わる**：新しい transport を作る（ICE と DTLS をやり直す）。ICE restart では、別の Node にはつなげない。[ADR-0005](../decisions/0005-meeting-state-and-signaling.md) の「ICE restart と新しい Node への接続」は、この 2 つを合わせた表現として読む。
 
 ## 10. 計画した入れ替え（drain）

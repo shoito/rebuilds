@@ -28,7 +28,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | E10 漫画と固定レイアウト | 見開き、画像の組、先読み | 未着手（前に `manga-image-poc`） |
 | E11 電子ペーパー | 画面の能力の表、描き直し、電気 | 未着手（前に `epaper-poc`。P11・P21） |
 | E12 読み放題と支払い | 会員、計測、分け方、不正、締め、明細 | 未着手（前に `payout-sim-poc`。法務：L7・L8・L9・L10。P3・P4・P14・P15・P16） |
-| E13 検索と辞書 | 本の中の検索、本棚の検索、辞書 | 未着手（辞書の束は法務：L15。P20） |
+| E13 検索と辞書 | 本の中の検索、本棚の検索、辞書 | 未着手（辞書パックは法務：L15。P20） |
 | E14 読み上げとアクセシビリティ | OS の読み上げソフト、「聞く」、表示の調整 | 未着手（法務：L4・L5。P6） |
 | E15 読書の記録と日本の法令 | 保管と期間、本人の操作、`legal.*`、表示 | 未着手（法務：L9・L10・L12） |
 | E16 本番の準備と GA の判定 | 発売の瞬間の負荷、DR の訓練、ペンテスト、K1〜K10 | 未着手（前に `delivery-cost-poc`。GA は法務：L1・L2・L9・L11） |
@@ -94,7 +94,7 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `dev-repo-bootstrap` | 開発リポジトリ、`changes/`・`specs/`、CODEOWNERS（正解、`payout-core`、`licence-policy` は QA とテックリード） |
-| `aws-accounts-and-network` | 本番・検証・鍵・変換・見張り・監査の写しのアカウントと、経路の表（ADR-0071）、東京 3 AZ と大阪の網 |
+| `aws-accounts-and-network` | 本番・検証・鍵・変換・見張り・監査の写しのアカウントと、経路の表（ADR-0071）、東京 3 AZ と大阪のネットワーク |
 | `aurora-three-clusters` | `rights`・`reading`・`metering` と大阪の写し、`reader_shard` の列（ADR-0074） |
 | `operator-access-and-audit` | DT-OPS の枠、案件に結んだ権限、監査の写しと鎖（ADR-0072） |
 | `telemetry-types-and-gate` | 6 つの計測の型、受け口、CDN のログの項目（ADR-0078） |
@@ -110,11 +110,11 @@ flowchart LR
 | `conversion-poc` | 実際の EPUB と DOCX の警告と停止の割合 |
 | `book-ir-and-anchor-contract` | Book IR、正本の文字の列、段落の ID、`Anchor` の契約（ADR-0002、ADR-0005） |
 | `source-text-ledger` | 変換と別の文字の取り出しと、照らし合わせの帳簿（ADR-0024） |
-| `convert-sandbox` | 網のない砂場、上限、ウイルスの検査 |
+| `convert-sandbox` | ネットワークのないサンドボックス、上限、ウイルスの検査 |
 | `epub-reflow-conversion` | EPUB 3 のリフロー、文字の照らし合わせ |
 | `docx-conversion` | DOCX の見出し・ルビ・縦中横・画像 |
 | `intake-checks` | DT-INTAKE と DT-CHECK、作者へ返す形 |
-| `image-bundle-conversion` | 画像の束、名前の順の確認 |
+| `image-bundle-conversion` | 画像のまとまり、名前の順の確認 |
 | `words-analysis` | 語の解析、解析器と辞書のバージョンの固定（ADR-0063） |
 | `package-and-encryption` | 部分の分け方、目録の形、差分 |
 | `package-sealer` | 部分の鍵、暗号化、目録の署名（ADR-0026） |
@@ -279,9 +279,9 @@ flowchart LR
 | `search-normalisation` | DT-NORM、元の番号への戻し |
 | `in-book-search` | 端末の中の走査、結果の一覧（ADR-0062） |
 | `library-search` | 本棚の検索 |
-| `dict-pack` | 束の形、作り直し、更新、出典の画面（法務：L15） |
+| `dict-pack` | パックの形、作り直し、更新、出典の画面（法務：L15） |
 | `dictionary-lookup` | DT-DICT、候補の一覧、オフライン |
-| `kokugo-dictionary` | 国語辞典の束（P20） |
+| `kokugo-dictionary` | 国語辞典のパック（P20） |
 
 ### E14 読み上げとアクセシビリティ
 

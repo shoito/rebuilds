@@ -113,7 +113,7 @@ erDiagram
 | `tenant_id`・`group_id` | `uuid` | NOT NULL | 主キー |
 | `external_id` | `text` | NOT NULL | `(tenant_id, external_id)` で一意 |
 | `display_name` | `text` | NOT NULL | |
-| `bundle_group_index` | `integer` | NOT NULL | 束と ID の差分のビット集合の組の番号。`(tenant_id, bundle_group_index)` で一意、再利用しない（I7。policy-model-and-engine の `tenant_group_numbers` を持たない。N6） |
+| `bundle_group_index` | `integer` | NOT NULL | バンドルと ID の差分のビット集合の組の番号。`(tenant_id, bundle_group_index)` で一意、再利用しない（I7。policy-model-and-engine の `tenant_group_numbers` を持たない。N6） |
 | `deleted_at` | `timestamptz` | NULL | 番号を残すため行を残す |
 
 ### 2.3 `group_members`
@@ -199,7 +199,7 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 
 ### 2.9 `device_issuing_cas`
 
-テナントごとの端末の発行の中間 CA（`identity` の KMS）。区分 C（鍵は KMS）。全テナントの一覧は共通の束 `device_cas` で `tunnel-gw` に配る。
+テナントごとの端末の発行の中間 CA（`identity` の KMS）。区分 C（鍵は KMS）。全テナントの一覧は共通のバンドル `device_cas` で `tunnel-gw` に配る。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -249,5 +249,5 @@ MDM の照合で食い違った端末の状態の項目（DT-STEER-3 の 5 行�
 
 | もの | 置き場所 | 中身 |
 | --- | --- | --- |
-| ID の層 | `inline-proxy`・`tunnel-gw` のメモリ、ディスクに最後の写しと今の `id_seq` | `user_ref` → 状態と組のビット集合、失効した `device_id` の集合、端末の状態の上書き。ポリシーの束を入れ替えても残る（ADR-0053） |
+| ID の層 | `inline-proxy`・`tunnel-gw` のメモリ、ディスクに最後の写しと今の `id_seq` | `user_ref` → 状態と組のビット集合、失効した `device_id` の集合、端末の状態の上書き。ポリシーのバンドルを入れ替えても残る（ADR-0053） |
 | 明示のプロキシの IP の結び付け | `inline-proxy` のメモリ | `(tenant_id, 送り元の IP)` → `user_ref`（30 分。テナントが有効にしたときだけ。[ADR-0055](../../decisions/0055-explicit-proxy-authentication.md)） |

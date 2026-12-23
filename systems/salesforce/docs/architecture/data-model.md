@@ -149,7 +149,7 @@ RLS をかけない表は次の 20 だけ。**この表が一覧の正本**で�
 
 | 対象 | 持ち方 | 確定と消去 |
 | --- | --- | --- |
-| レコード | `records.deleted_at`・`delete_batch_id`。束は `recycle_bin_batches` | 15 日で確定し、24 時間以内に全ての表から消す（[ADR-0011](../decisions/0011-recycle-bin-and-purge.md)） |
+| レコード | `records.deleted_at`・`delete_batch_id`。バッチは `recycle_bin_batches` | 15 日で確定し、24 時間以内に全ての表から消す（[ADR-0011](../decisions/0011-recycle-bin-and-purge.md)） |
 | 項目・オブジェクト | `md_fields.state = deleted`・`deleted_at`、`md_objects.deleted_at` | 15 日で確定し、7 日以内に値を消す（`purge_jobs`。[ADR-0006](../decisions/0006-data-dictionary-and-field-lifecycle.md)） |
 | 利用者 | 消さない。`users.status = deactivated`、匿名化は `anonymized_at` | — |
 | 組織 | `orgs.status = deleting`・`purge_after` | 30 日の猶予の後、7 日以内に全て消し、最後に DEK を破棄（[ADR-0043](../decisions/0043-orgs-editions-licenses-and-users.md)、[ADR-0052](../decisions/0052-key-hierarchy-and-per-org-data-keys.md)） |
@@ -219,7 +219,7 @@ RLS をかけない表は次の 20 だけ。**この表が一覧の正本**で�
 | `control`（S1・S2 は `main` の別のスキーマ） | 3.3 節 | 管理のサービス、`cross-org-worker` | 入口の組織の解決 |
 
 - `events`・`history` への書き込みは、同じトランザクションの `outbox` に書き、確定の後に Relay（論理シャードごとの唯一の書き手）が写す。outbox の行の ID から作る一意の鍵で二重を捨てる（[ADR-0033](../decisions/0033-change-event-log-and-replay.md)、[ADR-0047](../decisions/0047-field-history-tracking-and-retention.md) の注記）。
-- クラスタをまたぐ結合は持たない。`history` の行を主のレコードの条件で絞る時は、主の reader で ID の束を作ってから引く（[audit-and-field-history.md](audit-and-field-history.md) の 5.3 節）。
+- クラスタをまたぐ結合は持たない。`history` の行を主のレコードの条件で絞る時は、主の reader で ID のまとまりを作ってから引く（[audit-and-field-history.md](audit-and-field-history.md) の 5.3 節）。
 
 ### 3.11 メタデータのバージョン
 
@@ -531,7 +531,7 @@ erDiagram
 | **メタデータの変更はバージョンを 1 つ上げる 1 つのトランザクション**。コンパイル済みの部品はバージョンと内容のハッシュを鍵にして不変 | Metadata のサービスだけが `md_*` を書く。`md_versions` の `(org_id, version)` の一意 | [ADR-0003](../decisions/0003-metadata-driven-runtime.md)、[ADR-0007](../decisions/0007-segmented-metadata-snapshots.md) |
 | **別のクラスタへの写しはちょうど 1 回の効果** | 同じトランザクションの outbox。`change_events`・`org_events` は `event_id`（＝outbox の行の ID）の一意、`field_history` は `source_id`（＝outbox の行の ID）を含む主キーで二重を捨てる | [ADR-0033](../decisions/0033-change-event-log-and-replay.md)、[ADR-0047](../decisions/0047-field-history-tracking-and-retention.md) |
 | **レコードごとの変更のイベントの順** | 同じレコードの保存は行ロックで順番になり、Relay は論理シャードごとに 1 つで outbox を `id` の順に送る | ADR-0033 |
-| **ごみ箱の戻しは束の単位で全部か無しか**。ごみ箱の間は一意の値を放す | `recycle_bin_batches`。戻す時に `derivePivotRows` で作り直し、一意の違反は `DUPLICATE_VALUE` | [ADR-0011](../decisions/0011-recycle-bin-and-purge.md) |
+| **ごみ箱の戻しはバッチの単位で全部か無しか**。ごみ箱の間は一意の値を放す | `recycle_bin_batches`。戻す時に `derivePivotRows` で作り直し、一意の違反は `DUPLICATE_VALUE` | [ADR-0011](../decisions/0011-recycle-bin-and-purge.md) |
 | **1 つのレコードで `pending` の承認は 1 つ** | `approval_instances` の部分一意索引 `(org_id, record_id) WHERE state = 'pending'` | [ADR-0028](../decisions/0028-approval-processes-and-record-locks.md) |
 | **監査は追記だけで、組織ごとの鎖** | アプリのロールは `INSERT`・`SELECT` だけ。`seq` は `audit_heads` の行ロックで欠番なく採番。`hash = SHA-256(prev_hash ‖ 行)`。毎日の錨を Object Lock に | [ADR-0046](../decisions/0046-setup-audit-trail-and-login-history.md) |
 | **検索の索引は写し**：値を `_source` に持たず、判定に使わない。共有は後で DB で確かめる | 索引の文書は ID・バージョンだけ。検索の後の確かめはデータ層の問い合わせ | [ADR-0031](../decisions/0031-search-index-and-japanese-analysis.md)、[ADR-0032](../decisions/0032-search-permission-post-filter.md) |

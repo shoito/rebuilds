@@ -109,7 +109,7 @@ canary のアカウント（本番と別の資格情報）から、見張りの�
 | DB | core の書き込みの CPU、接続の使用率（70% の線）、行のロックの待ち、ledger の commit の待ち（`rds.global_db_rpo` によるもの。[infrastructure.md](infrastructure.md) の 7.2 節） |
 | 正しさ | 出品と取引、取引と台帳の照合の不一致と最後の成功からの時間（企画の日は 1 分ごと） |
 | 検索 | `search_duration_seconds`、OpenSearch の CPU とキューの拒否 |
-| 通知 | 級ごとの `notification_delay_seconds`、レーンの溜まり、静かな時間の後の散らしの山 |
+| 通知 | 級ごとの `notification_delay_seconds`、レーンの溜まり、静かな時間の後の散らしのピーク |
 | エッジ | WAF の拒否とボットのラベル、CloudFront の 5xx |
 
 - 企画の日は、このダッシュボードを開始の 1 時間前から当番が見る（[runbooks/](../runbooks/README.md) の 5.2 節）。

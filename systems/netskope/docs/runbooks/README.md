@@ -13,8 +13,8 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 足す遅れ | 見出しの段までに PoP が足す遅れが 20ms 以内 | **p99 20ms**（NFR-001） | p99 が 50ms を 10 分超えたら呼び出し | |
 | 本文の検査の遅れ | 10 MiB 以下のアップロードの DLP が 500ms 以内 | **p95 500ms**（NFR-002） | p95 が 2 秒を 10 分超えたらチケット | |
 | PoP の切り替え | 見張りの端末が別の PoP の流れを開くまで 10 秒以内 | **p95 10 秒・p99 30 秒**（NFR-005） | 訓練と実際の事象で外れたらチケット | |
-| ポリシーの適用 | 公開から全 PoP での適用まで 60 秒以内 | **p99 60 秒**（NFR-003） | 1 つの PoP が 5 分を超えて古い束のままならチケット、15 分で呼び出し | |
-| 束の古さ | 制御の面から最後に束の知らせを受けてからの時間 | **15 分以内** | 15 分でチケット（執行は続く。[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） | |
+| ポリシーの適用 | 公開から全 PoP での適用まで 60 秒以内 | **p99 60 秒**（NFR-003） | 1 つの PoP が 5 分を超えて古いバンドルのままならチケット、15 分で呼び出し | |
+| バンドルの古さ | 制御の面から最後にバンドルの知らせを受けてからの時間 | **15 分以内** | 15 分でチケット（執行は続く。[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） | |
 | 障害の時の振る舞い | 部品の障害の事象のうち、決定表どおりに通した・止めたもの | **表との違い 0**（NFR-006、K4） | 1 件でチケット（SEV2） | ○ |
 | `inspection_skipped` の率 | 部品ごとの、検査を飛ばして通した取引の割合 | **平常の 3 倍未満** | 3 倍でチケット、10 倍で呼び出し | ○ |
 | テナントの取り違え | 見張りのテナントの確かめの失敗 | **0**（NFR-007、K5） | 1 件で呼び出し（SEV1 の候補） | ○ |
@@ -40,10 +40,10 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- |
 | 通り道とクライアント | 捕まえ損ね（見張りの端末）、名前なしの流れの率、端末ごとの切り替えの回数 |
 | PoP とネットワーク | 機械ごとの流れの偏り、`gslb` の外からの確かめの成功率、送り出しの IP の送り先ごとの同時の接続 |
-| URL と脅威 | 脅威の情報の束の古さ（最後の差分から 1 時間でチケット）、分類の束の古さ（24 時間でチケット）、エンジンの再起動の数 |
+| URL と脅威 | 脅威の情報のバンドルの古さ（最後の差分から 1 時間でチケット）、分類のバンドルの古さ（24 時間でチケット）、エンジンの再起動の数 |
 | アプリの識別 | 当たらない率の判定の件数、影の評価で止まった件数 |
 | DLP | `extract-worker` の再起動の数、`inspection_skipped` の理由のコードごとの率（`encrypted`・`unsupported_format` を含む）、`dlp_inline.index_pending` の件数（止めたものも数える） |
-| 障害の時 | 遮断器の開いた時間（部品・PoP ごと）、束と ID の古さ |
+| 障害の時 | サーキットブレーカーの開いた時間（部品・PoP ごと）、バンドルと ID の古さ |
 
 ## 2. 上限と容量のパラメーター
 
@@ -54,22 +54,22 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | DLP の内側の上限 | 20 MiB、深さ 3、展開の後 100 MiB、1,000 ファイル、2 秒 | [ADR-0008](../decisions/0008-dlp-inline-and-async-boundary.md) | — （テナントの規則の値。Dev と QA の承認） |
 | 後での検査の写し | 1 つ 200 MiB まで、保持 24 時間 | 同上 | — |
 | 葉の証明書 | 有効期間は、作成から 7 日と送り先の証明書の期限の早い方。期限の 1 日前に作り直す | [ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) | — |
-| ポリシーの束 | 1 テナント 64 MiB まで | [ADR-0006](../decisions/0006-policy-model-and-compilation.md) | — |
+| ポリシーのバンドル | 1 テナント 64 MiB まで | [ADR-0006](../decisions/0006-policy-model-and-compilation.md) | — |
 | テナントごとの資源の上限 | 同時の接続の借りの上限は `min(利用者 × 200, R_conn × 25%)`、1 台の端末 1,000、検査のバッファは 20% | [ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)、[ADR-0061](../decisions/0061-weighted-fair-limits-per-tenant.md) | 一時的に広げるだけ（記録を残し、7 日で戻す） |
 | PoP の機械 | `pop-node` 10 台（S1。ADR-0073 の 60% と ＋1 台）、HSM 2 台 | [capacity.md](../architecture/capacity.md)、[ADR-0073](../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md) | — |
 | `log-spool` の保管 | 24 時間 | [ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md) | — |
 | 端末の証明書 | 有効 7 日 | [ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)、[ADR-0054](../decisions/0054-device-certificate-lifecycle.md) | — |
 | 明示のプロキシの認証の Cookie（`<brand>_pa`） | 期限 12 時間 | [ADR-0055](../decisions/0055-explicit-proxy-authentication.md) | — |
 | 端末の登録の符号 | 5 分 | [identity-and-provisioning.md](../architecture/identity-and-provisioning.md) | — |
-| SIEM への書き出し | 書き出し用の束 7 日、宛先の送り直し 毎秒 5,000 件 | [ADR-0057](../decisions/0057-siem-export-delivery.md) | — |
+| SIEM への書き出し | 書き出し用のバッチ 7 日、宛先の送り直し 毎秒 5,000 件 | [ADR-0057](../decisions/0057-siem-export-delivery.md) | — |
 | アラートの知らせ | 1 時間 100 件まで（超えたら束ねる） | [ADR-0058](../decisions/0058-alert-grouping-and-notification.md) | — |
 | サポートの権限 | 許可は最長 72 時間、JIT は 4 時間 | [ADR-0059](../decisions/0059-support-access-to-tenant-logs.md) | — |
 | PoP の受け入れ | — | — | `ops.pop_drain.<pop>`（新しい流れを別の PoP へ移す。戻すのは 2 人の承認） |
-| 目録の束の公開 | — | — | `ops.catalog_publish_enabled`（止めるだけ。止めると前の束のまま） |
-| ポリシーの束の公開 | — | — | `ops.policy_publish_enabled`（止めるだけ。全テナントの公開を止め、今の束のまま執行する） |
+| 目録のバンドルの公開 | — | — | `ops.catalog_publish_enabled`（止めるだけ。止めると前のバンドルのまま） |
+| ポリシーのバンドルの公開 | — | — | `ops.policy_publish_enabled`（止めるだけ。全テナントの公開を止め、今のバンドルのまま執行する） |
 | 後での検査 | — | — | `ops.async_scan_enabled`（止めるだけ。止めると「通して後で調べる」の写しを取らず `inspection_skipped` を書く） |
 | 影の評価 | — | — | `ops.shadow_evaluation_enabled`（止めるだけ。止めると影の評価を行わない。執行は変わらない） |
-| 脅威の情報の速い経路 | — | — | `ops.threat_fastpath_enabled`（止めるだけ。止めると速い経路の公開が止まり、今の束のまま執行する。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)） |
+| 脅威の情報の速い経路 | — | — | `ops.threat_fastpath_enabled`（止めるだけ。止めると速い経路の公開が止まり、今のバンドルのまま執行する。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)） |
 
 - 障害の時の型・決定表・復号しない規則は、Ops が運用で変えない。テナントの型はテナントの管理者が変える。
 - `ops.*` を開ける（止めたものを戻す）操作は、作成者と別の 2 人の承認を要する（AGENTS.md）。
@@ -77,15 +77,15 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 ## 3. リリースとロールバック
 
 - **デプロイとリリースを分ける。** デプロイは Ops が承認し、リリース（フラグを広げる）は PM が判断する。未完成の振る舞いは `release.*` のフラグの裏に置く。`release.*` は 100% の後 30 日で消す。
-- **判定・識別・照合・障害の時の規則をフラグにしない。** コードと、バージョンの付いた束として出し、本番の見張りと影の評価で見る。
+- **判定・識別・照合・障害の時の規則をフラグにしない。** コードと、バージョンの付いたバンドルとして出し、本番の見張りと影の評価で見る。
 - **PoP への段階の出し方**（[ADR-0077](../decisions/0077-pop-release-image-rings-and-auto-rollback.md)）：R0 検証の PoP → R1 本番の 1 台（drain してから入れ替え、見張りの端末だけを通す。30 分）→ R2 同じ 1 台に通常の通信（30 分）→ R3 その PoP の残りの機械を 25% ずつ（1 組ごとに 10 分比べ、最後の組の後に PoP の全体で 30 分）→ R4 もう 1 つの PoP（翌営業日以降）。機械の drain は今の流れを最長 10 分待つ。2 つの PoP を同じ日に入れ替えない。
 - **自動のロールバックの条件**（閾値は ADR-0077）：足す遅れの p99 が古い機械の 1.2 倍か 20ms を超える、`inspection_skipped` の率が古い機械の 2 倍、ログの欠けが 0.01% を超える、プロセスの再起動 1 回、見張りのテナント・復号しない規則の見張りの失敗 1 件、障害の時の表との違い 1 件。
-- **束の公開**（目録・分類の束）：毎日の決まった時間に、2 人の承認で署名し、検証の PoP → 本番の PoP の順に出す。本番では、見張りのテナントに `t_canary`、全テナントに `t_all`（既定は 30 分後）から当て、`t_all` の前に誤りを見つけたら戻しの束を出す（[ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。SEV のときは決まった時間の外でも公開してよい（[ADR-0047](../decisions/0047-catalog-release-shadow-and-miss-rate.md)）。
+- **バンドルの公開**（目録・分類のバンドル）：毎日の決まった時間に、2 人の承認で署名し、検証の PoP → 本番の PoP の順に出す。本番では、見張りのテナントに `t_canary`、全テナントに `t_all`（既定は 30 分後）から当て、`t_all` の前に誤りを見つけたら戻しのバンドルを出す（[ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。SEV のときは決まった時間の外でも公開してよい（[ADR-0047](../decisions/0047-catalog-release-shadow-and-miss-rate.md)）。
 - **脅威の情報の速い経路**：悪いドメインの追加だけは、ガードレールの中で自動の署名で出す例外がある（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。採るかは PM の判断待ち P16）。
-- **ポリシーの束**：テナントの管理者が公開し、`bundle-signer` は管理者の IdP の再認証の応答を確かめてから署名する（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。本システムの側は出し方を変えない。ID の差分は境界が自動で署名する（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)）。
+- **ポリシーのバンドル**：テナントの管理者が公開し、`bundle-signer` は管理者の IdP の再認証の応答を確かめてから署名する（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。本システムの側は出し方を変えない。ID の差分は境界が自動で署名する（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)）。
 - **クライアント**：社内の端末 → 見張りの端末 → テナントの選んだ早期の組 → 全員。テナントは配布の速さを選べる。
 - **制御の面**（Fargate）：検証 → 5% → 25% → 100%。
-- **ロールバック**：まずフラグで戻す。PoP は機械を drain してから、前のイメージの区画（A/B）で起動し直す。束は前の束の中身を新しい連番で署名し直して出す（連番は前に進む。ADR-0034）。マイグレーションは広げる段だけなので、前のバージョンが今の DB で動く。
+- **ロールバック**：まずフラグで戻す。PoP は機械を drain してから、前のイメージの区画（A/B）で起動し直す。バンドルは前のバンドルの中身を新しい連番で署名し直して出す（連番は前に進む。ADR-0034）。マイグレーションは広げる段だけなので、前のバージョンが今の DB で動く。
 - 本番へのデプロイは Ops が承認する（作成者と別の人）。
 
 ### 3.1 デプロイの時間帯と凍結
@@ -94,7 +94,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- |
 | 制御の面（管理の画面、検索、ID） | 平日 10〜17 時 | 金曜 15 時以降、日本の祝日の前日、年末年始、エラーバジェットを使い切っている間 |
 | PoP のプロキシと鍵の部品 | 平日 20〜23 時（業務の通信の少ない時間） | 同上。加えて月末と月初の 2 営業日、顧客の大きな行事（決算の締め）を知らされた日 |
-| 目録・分類の束 | 平日 12〜13 時 | 同上 |
+| 目録・分類のバンドル | 平日 12〜13 時 | 同上 |
 | PoP のネットワーク（BGP、回線） | 平日 21〜23 時。Ops の 2 人の承認 | 同上 |
 | HSM の操作 | 平日 10〜15 時。セキュリティと Ops の承認 | 同上 |
 | `legal.*` の適用 | 平日の昼。法務の承認（[regulatory-compliance-japan.md](../architecture/regulatory-compliance-japan.md) の 4.4 節） | 同上 |
@@ -114,13 +114,13 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 制御の面のリージョンの障害、Aurora の写しの遅れ | [disaster-recovery.md](disaster-recovery.md) |
 | PoP の停止、PoP の劣化、切り替えの遅れ（page） | [pop-failover.md](pop-failover.md) |
 | CA の鍵の漏れの疑い、HSM の記録の食い違い（page、SEV1） | [tenant-ca-compromise.md](tenant-ca-compromise.md) |
-| 誤ったポリシー・目録の束による止めすぎ・通しすぎ（page） | [bad-bundle-rollout.md](bad-bundle-rollout.md) |
+| 誤ったポリシー・目録のバンドルによる止めすぎ・通しすぎ（page） | [bad-bundle-rollout.md](bad-bundle-rollout.md) |
 
 **計画のもの**
 
 | アラート（重さ） | 手順（予定のファイル名） | 作る Story |
 | --- | --- | --- |
-| 検査のエンジンの障害、`inspection_skipped` の急増、遮断器の開き（page）。HSM の停止のときの drain の判断（[availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.8 節）を含む | `inspection-engine-outage.md` | `scan-broker` |
+| 検査のエンジンの障害、`inspection_skipped` の急増、サーキットブレーカーの開き（page）。HSM の停止のときの drain の判断（[availability-and-failure-modes.md](../architecture/availability-and-failure-modes.md) の 4.8 節）を含む | `inspection-engine-outage.md` | `scan-broker` |
 | テナントの取り違えの疑い、見張りのテナントの確かめの失敗（page、SEV1 の候補）。どの PoP か、どの性質か、drain の判断。調べに通信の中身を使わない | `tenant-mixup.md`（tenant-isolation の領域が `tenant-mixup-suspected.md` と呼んだもの） | `canary-tenants` |
 | 復号しない規則の破り（page、SEV1 の候補） | `do-not-decrypt-breach.md` | `do-not-decrypt-rules` |
 | ログの欠け、手元の保管の増加 | `log-pipeline-backlog.md` | `log-spool` |
@@ -139,7 +139,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | DLP の規則の報告と進んだ率の急増（テナントへの知らせ、`coach` に下げる提案。テナントのポリシーは変えない） | `dlp-false-positive-surge.md` | `dlp-false-positive` |
 | 無効化の反映の遅れ（30 分）、署名の境界の待ち、連番の飛びの多発 | `identity-sync-backlog.md` | `identity-delta-distribution` |
 | 多数の無効化の保留（テナントへの連絡と 24 時間の期限） | `mass-deprovision-hold.md` | `mass-deprovision-hold` |
-| `legal.*` の適用（束の作り直しの確かめ、見張りの端末での復号しない規則の確かめ） | `legal-config-apply.md` | `legal-catalog-netskope` |
+| `legal.*` の適用（バンドルの作り直しの確かめ、見張りの端末での復号しない規則の確かめ） | `legal-config-apply.md` | `legal-catalog-netskope` |
 | PoP の機械の盗難（隔離を 15 分以内） | `pop-hardware-theft.md` | `pop-secure-boot-and-disk` |
 | 鍵の交換（行ごとの手順と新旧の重ね） | `key-rotation.md` | `key-inventory` |
 | 送り出しの IP の急増と苦情 | `egress-abuse.md` | `egress-abuse-monitoring` |
@@ -165,9 +165,9 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- |
 | HSM の記録と PoP の記録の照らし合わせの結果の確認 | 毎日 | セキュリティ |
 | PoP と保管のイベントの件数の照らし合わせの確認 | 毎日 | Ops |
-| 目録・分類の束の公開（2 人の承認） | 平日 | Dev、QA |
+| 目録・分類のバンドルの公開（2 人の承認） | 平日 | Dev、QA |
 | `inspection_skipped` の率と障害の時の事象の見直し | 毎週 | Ops、QA |
-| 束の署名、HSM の操作、サポートの権限の使用の記録の見直し | 毎週 | セキュリティ |
+| バンドルの署名、HSM の操作、サポートの権限の使用の記録の見直し | 毎週 | セキュリティ |
 | エージェントの資格の権限の棚卸し | 毎週 | セキュリティ |
 | 合成のアカウントの見分けの結果と、当たらない率の見直し | 毎週 | Dev |
 | PoP の drain と切り替えの訓練（1 つの PoP を止める） | 毎月 | Ops |

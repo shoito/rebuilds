@@ -100,7 +100,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - **エンジンの入れ替え**：`engine-core` の変更は、まず写しのエンジンだけに入れ、本番の入力で 24 時間、要約が一致することを確かめる（出力の形を変えない変更に限る）。その後、予定した板の停止の時間（平日の早朝、既定 10 分）に、本番のエンジンを入れ替える。出力の形を変える変更は、記録の形のバージョンを上げ、再生の道具が両方を読めることを先に出す。
   - 入れ替えは、停止の入力の後に sequencer を通した入れ替えの入力（`engine_build_change`、ビルドの ID と記録の形のバージョン）を送って行う。この `seq` から後を新しいビルドで処理し、日次の再生も同じ `seq` でビルドを切り替える（[ADR-0074](../decisions/0074-engine-swap-in-planned-halt-window.md)）。
   - 停止の時間の中で `cancel_only` に入れなければ、板を止めたままにして IC を立てる。取引中にしない。前のビルドで再開してから原因を調べる（[engine-swap.md](engine-swap.md)）。
-- **署名の方針と署名の境界**：方針の新しいバージョンは、2 人の承認の署名つきの束で境界に入れる（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）。切り替えは、ホットの自動の署名を止め、前のバージョンで判定した手続き中の依頼が片付くのを待ってから新しいバージョンを有効にする。新旧を並べて使う猶予の期間は置かない。緩める変更は、止める前に `pending` で届けて 24 時間待つ（[signing-policy-rollout.md](signing-policy-rollout.md)）。境界の部品の入れ替えも、ホットの自動の署名を止めてから行い、`custody-nonprod` の試験と、本番の見張りのウォレットへの試験の出金を通してから 2 人の承認で開ける。
+- **署名の方針と署名の境界**：方針の新しいバージョンは、2 人の承認の署名つきのバンドルで境界に入れる（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）。切り替えは、ホットの自動の署名を止め、前のバージョンで判定した手続き中の依頼が片付くのを待ってから新しいバージョンを有効にする。新旧を並べて使う猶予の期間は置かない。緩める変更は、止める前に `pending` で届けて 24 時間待つ（[signing-policy-rollout.md](signing-policy-rollout.md)）。境界の部品の入れ替えも、ホットの自動の署名を止めてから行い、`custody-nonprod` の試験と、本番の見張りのウォレットへの試験の出金を通してから 2 人の承認で開ける。
 - **`legal.*` は別の手順。** `legal.*` の値の変更は、法務・財務の承認の記録を添えて、平日の昼に Ops が適用する。適用の前後で照合とウォレットの割合を回す。
 - **段階のデプロイ**（Fargate のサービス）：検証 → 見張りの口座だけ → 本番の 5% → 25% → 100%。各段で 30 分、自動のロールバックの条件を見る。
 - **自動のロールバックの条件**：受け付けの 5xx と p99、拘束の照合の不一致、約定の記帳の重複と遅れ、使える残高の負、方針の判定の食い違い、入金の記帳の停止、販売所の受け入れの 5xx。
@@ -168,7 +168,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ノードのクライアントの更新、ハードフォークの前の更新（計画作業） | [node-upgrade.md](node-upgrade.md) |
 | ネットワークにつながる額の 80% の警告と超え（page） | [hot-ratio-breach.md](hot-ratio-breach.md) |
 | コールドの儀式（定期・臨時、保持者の交代） | [cold-ceremony.md](cold-ceremony.md) |
-| 署名の方針の束・承認者の一覧・本システムのウォレットの許可の一覧の変更と取り下げ | [signing-policy-rollout.md](signing-policy-rollout.md) |
+| 署名の方針のバンドル・承認者の一覧・本システムのウォレットの許可の一覧の変更と取り下げ | [signing-policy-rollout.md](signing-policy-rollout.md) |
 | 承認者の鍵の紛失・盗難の届け | [approver-key-lost.md](approver-key-lost.md) |
 | 鍵の保管の場所の喪失・侵害の疑い（SEV1） | [key-site-loss.md](key-site-loss.md) |
 | 置き換えの 5 回の超え、詰まりの判定の急増、`signing` の滞留 | [stuck-withdrawals.md](stuck-withdrawals.md) |

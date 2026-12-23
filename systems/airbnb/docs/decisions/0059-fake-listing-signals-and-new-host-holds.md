@@ -5,7 +5,7 @@ date: 2026-10-10
 
 # ADR-0059: 偽のリスティングは、写真の使い回し、禁止のハッシュ、位置の食い違い、届出番号の重複、相場から外れた価格、外部への誘導、到着の時の「存在しない」の報告を信号にする。新しいホストのアカウントの最初の 3 件の予約は、ホストの送金をチェックアウトの後 24 時間まで待たせ（送金の待ち `new_host_first_stays`）、内容の食い違いの報告があれば措置の保留にする
 
-> 2026-10-10 の注記：統合の工程で、新しいホストの扱いを「release を延ばして `host_payable_hold` に置く措置の保留」から「release は時刻どおり、送金の束から外す決まった待ち（`payout_holds.kind = 'wait'`）」に変えた。ledger-and-payouts の領域の「最初の予約の release から 72 時間」の待ちと 2 つの規則があったため、こちらの範囲（最初の 3 件、チェックアウトの後 24 時間）で 1 つにした。持ち主は `payouts` で、決まった待ちは措置でないので異議の対象にしない。
+> 2026-10-10 の注記：統合の工程で、新しいホストの扱いを「release を延ばして `host_payable_hold` に置く措置の保留」から「release は時刻どおり、送金のバッチから外す決まった待ち（`payout_holds.kind = 'wait'`）」に変えた。ledger-and-payouts の領域の「最初の予約の release から 72 時間」の待ちと 2 つの規則があったため、こちらの範囲（最初の 3 件、チェックアウトの後 24 時間）で 1 つにした。持ち主は `payouts` で、決まった待ちは措置でないので異議の対象にしない。
 
 詳細は [trust-and-safety.md](../architecture/trust-and-safety.md) の 8 節。
 
@@ -27,7 +27,7 @@ date: 2026-10-10
 
 - 信号：`photo_reuse`（他のホストのアカウントと距離 1〜6）、`photo_blocklist_exact`、`location_review`、`registration_duplicate`、価格が区域の中央値の 40% 未満（新しいホストのアカウント）、説明・メッセージの外部への誘導の件数、チェックインの日の「存在しない・入れない」の報告。
 - 結果は `review` が主で、`block` は禁止のハッシュの完全な一致だけ。到着の時の報告はリスティングの `hold` と安全の S2 の案件。
-- 新しいホストのアカウントの最初の 3 件の予約は、release を時刻どおりに行い、`payouts` が ledger の `payout_holds` に送金の待ち（`kind = 'wait'`、理由 `new_host_first_stays`、終わり = その予約の `check_out_at` + 24 時間）を書く。待ちの間はそのホストの送金を束から外す。待ちの間に内容の食い違いの報告があれば、T&S が措置の保留（`kind = 'hold'`、`fraud_suspected`）に替える。規則の正本は [ledger-and-payouts.md](../architecture/ledger-and-payouts.md) の 7.3 節（[ADR-0048](0048-release-payout-batching-and-holds.md)）。
+- 新しいホストのアカウントの最初の 3 件の予約は、release を時刻どおりに行い、`payouts` が ledger の `payout_holds` に送金の待ち（`kind = 'wait'`、理由 `new_host_first_stays`、終わり = その予約の `check_out_at` + 24 時間）を書く。待ちの間はそのホストの送金をバッチから外す。待ちの間に内容の食い違いの報告があれば、T&S が措置の保留（`kind = 'hold'`、`fraud_suspected`）に替える。規則の正本は [ledger-and-payouts.md](../architecture/ledger-and-payouts.md) の 7.3 節（[ADR-0048](0048-release-payout-batching-and-holds.md)）。
 - 偽と判定したら、リスティングを停止し、将来の予約を運用のキャンセルで全額返金し、写真のハッシュを禁止の一覧に足す（T&S の責任者の承認）。
 
 ### 他の案を選ばなかった理由

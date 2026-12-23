@@ -89,7 +89,7 @@
 | `tx.duration` | トランザクションの時間 | 2 分 | 10 分 | 開始から確定まで |
 | `tx.code_fuel` | 利用者のコードの燃料（E13） | 50 億 | 300 億 | Wasmtime の燃料。トランザクションの全ての呼び出しの合計。値は E13 の `code-engine-poc` で `tx.cpu_ms` の 10 秒・60 秒に見合うよう決める（今の値は仮。未検証） |
 | `tx.code_memory` | 1 回の呼び出しの線形メモリー（E13） | 64MB | 128MB | 実体化の時に確保する大きさ |
-| `tx.code_invocations` | 砂場の呼び出しの数（E13） | 200 | 400 | 1 塊・1 トリガーを 1 |
+| `tx.code_invocations` | サンドボックスの呼び出しの数（E13） | 200 | 400 | 1 塊・1 トリガーを 1 |
 
 - 「同期」は画面と REST の要求。「非同期」は Worker のトランザクション（一括の取り込みの 1 つのトランザクション、予定の経路、非同期の経路、スケジュールのフロー、承認の通知の後の処理）。
 - `tx.code_*` は extensibility の領域の依頼（[extensibility.md](extensibility.md) の 7 節、[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)）で足した。燃料・メモリーを超えたら全体を巻き戻し、利用者のコードの `try`・`catch` でも捕まえられない（Wasmtime のトラップはホストで扱う）。トリガーの中のホストの API の問い合わせ・DML は、通常の `tx.queries`・`tx.dml` などに数える。
@@ -145,7 +145,7 @@
 | `report.sync` | レポートの同期の実行 | reader の DB の時間 20 秒、読む行の見積もり 100 万、詳細の行 2,000、グループ 2,000 | 非同期に回す（1 回） | [reports-and-dashboards.md](reports-and-dashboards.md) の 5.3 節 |
 | `report.async` | レポートの非同期の実行 | DB の時間 10 分、読む行 5,000 万、エクスポート 100 万行 | 400 `REPORT_TOO_LARGE` | 同上 |
 | `bulk.query` | 一括の問い合わせのジョブ | reader の DB の時間 1 ジョブ 60 分、1 回の読みの範囲 25 万行、結果の 1 ファイル 1GB | ジョブを `failed`（`QUERY_TIMEOUT`） | [bulk-and-import.md](bulk-and-import.md) の 5 節 |
-| `search.request` | 検索の 1 回の要求（1 ページ） | OpenSearch の時間 2 秒、候補の固定の束 3,000、後の確かめはオブジェクトごとに 1 回、下限の時間 600ms | 部分の結果と `more_may_exist` | [search.md](search.md) の 6 節 |
+| `search.request` | 検索の 1 回の要求（1 ページ） | OpenSearch の時間 2 秒、候補の固定のバッチ 3,000、後の確かめはオブジェクトごとに 1 回、下限の時間 600ms | 部分の結果と `more_may_exist` | [search.md](search.md) の 6 節 |
 | `ui.record_page` | レコードのページの API | 問い合わせ 10、最初に読む関連リスト 6 | 関連リストを `deferred` | [ui-layouts-and-list-views.md](ui-layouts-and-list-views.md) の 4.1 節 |
 | `ui.list_view_count` | リストビューの件数 | 1 万件で打ち切り | 「1 万件以上」 | 同 5.3 節 |
 | `query.explain` | 計画の説明 | 候補の見積もりだけ（実行しない） | — | [query-language-and-api.md](query-language-and-api.md) の 4.6 節 |

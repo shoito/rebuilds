@@ -21,7 +21,7 @@
 | 画面の記録、クロールの結果の保管 | [recording.md](recording.md)、[crawler.md](crawler.md) |
 | 通信の中身を読む検査（DLP） | 作らない（intent の Non-goals） |
 
-**ADR-0002 の段の表との関係**：「Cookie と画面」と同じく、セッションの中のファイルは、段 2 で全部読まれる。段 3 では、そのホストのセッションのファイルが読まれる。`file-service` は「内部の網」の行を保つために、ホストから保管の場所への道を作らない。表の行は変えない。
+**ADR-0002 の段の表との関係**：「Cookie と画面」と同じく、セッションの中のファイルは、段 2 で全部読まれる。段 3 では、そのホストのセッションのファイルが読まれる。`file-service` は「内部のネットワーク」の行を保つために、ホストから保管の場所への道を作らない。表の行は変えない。
 
 ## 2. 要件
 
@@ -65,7 +65,7 @@ flowchart LR
   subgraph pr["prod"]
     fs["file-service"]
     q["S3 隔離"]
-    sc["file-scanner<br/>（網なし、1 件ごとに捨てる）"]
+    sc["file-scanner<br/>（ネットワークなし、1 件ごとに捨てる）"]
     ok["S3 渡せる物"]
   end
   dl["別のドメインの配信"]
@@ -285,7 +285,7 @@ E7-S4（ダウンロードとアップロード、検査）は大きいので、
 
 ## 11. quality.md・runbooks・data-model への項目
 
-- **README への項目**：部品の表に `file-service`（TypeScript、信頼する。中身は信頼しない）と `file-scanner`（網なし、信頼しない中身を開く）を足す。
+- **README への項目**：部品の表に `file-service`（TypeScript、信頼する。中身は信頼しない）と `file-scanner`（ネットワークなし、信頼しない中身を開く）を足す。
 - **quality.md**：DT-FILE-1、PROP-FILE-1〜3。
 - **runbooks**：
   - 「検査の待ちが伸びた」：通すように切り替える手段はない。台数を増やす。

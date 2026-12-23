@@ -45,7 +45,7 @@ AWS のアカウントとネットワーク、サービスの分け方、論理�
 - VPC エンドポイント：S3、ECR、SQS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、SES。
 - セキュリティグループは、サービスごとに入る側と出る側を明示する。Aurora の主へ入れるのは `runtime`・`metadata`・`bulk`・`worker`・`cross-org-worker`・`relay`。`events` と `history` へは `relay`（書き）、`runtime`・`worker`（読み、消去）、`cross-org-worker`（移動・組織の消去）。OpenSearch へは `runtime`・`indexer`・`worker`。
 
-### 2.2 送信の網（prod-egress、ADR-0035・ADR-0054）
+### 2.2 送信のネットワーク（prod-egress、ADR-0035・ADR-0054）
 
 ```
 prod: worker（webhook-sender、署名を付ける）─SQS─▶ prod-egress: sender ─▶ NAT（Elastic IP）─▶ 組織の宛先

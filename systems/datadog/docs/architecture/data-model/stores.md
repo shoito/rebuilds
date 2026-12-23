@@ -147,7 +147,7 @@ UsageReport {
 
 | バケット | 中身 | 鍵 |
 | --- | --- | --- |
-| `<brand>-telemetry-apne1` | ブロック、チェックポイント、ログの索引・再水和・監査のセグメント、トレース、評価の記録、設定の束、運用の記録 | `kms-telemetry` |
+| `<brand>-telemetry-apne1` | ブロック、チェックポイント、ログの索引・再水和・監査のセグメント、トレース、評価の記録、設定のバンドル、運用の記録 | `kms-telemetry` |
 | `<brand>-archive-apne1` | ログのアーカイブ | `kms-archive` |
 | `<brand>-audit-archive`（log-archive のアカウント） | 監査の連鎖と写し（Object Lock） | `kms-audit` |
 | 大阪の写し（`-apne3`） | 上の 2 つの写し | 大阪の鍵 |
@@ -169,7 +169,7 @@ UsageReport {
 | `ckpt-24h` | 24 時間 | — | Standard に 24 時間 |
 | `config` | 消さない（組織の削除で消す） | `l1` | Standard |
 
-- `config` は設定の束のコンパイルの結果のために、この工程で足した区分（D-40。[ADR-0009](../../decisions/0009-retention-tiers-on-s3.md) の区分の一覧への追加として README の 6 節に記録）。
+- `config` は設定のバンドルのコンパイルの結果のために、この工程で足した区分（D-40。[ADR-0009](../../decisions/0009-retention-tiers-on-s3.md) の区分の一覧への追加として README の 6 節に記録）。
 - 削除マーカーは写らないので、保持の削除・合わせの後の削除・削除の請求・解約の消去は、東京と大阪の両方を明示に消す。
 
 ### 2.2 キー
@@ -189,7 +189,7 @@ UsageReport {
 | 評価の入力の写し | `<cell>/<tenant_id>/evals/eval-30d/<yyyy>/<mm>/<dd>/<hh>/<shard>-<minute>.rec` | `eval-30d` | `monitor-evaluator` |
 | 評価のスナップショット | `<cell>/<tenant_id>/evals/snapshots/<shard>/<seq>.snap` | `eval-30d` | `monitor-evaluator`（D-39） |
 | 集め直しの段のチェックポイント | `<cell>/<tenant_id>/derived-metrics/checkpoints/p<partition>-<seq>.ckpt` | `ckpt-24h` | `derived-metrics-aggregator`（D-39） |
-| 設定の束 | `<cell>/<tenant_id>/config/pipelines/v<N>.bin` | `config` | `api` |
+| 設定のバンドル | `<cell>/<tenant_id>/config/pipelines/v<N>.bin` | `config` | `api` |
 | `log-processor` のバッチの記録 | `<cell>/log-processor/batches/p<partition>/<start_offset>.bin` | `ckpt-24h` | `log-processor`（組織の ID とバージョンの番号だけ。D-25） |
 | 監査の連鎖 | `<tenant_id>/<yyyy>/<mm>/<dd>/chain.json`・`system/<yyyy>/<mm>/<dd>/chain.json`（`<brand>-audit-archive`） | Object Lock | `audit-archiver` |
 

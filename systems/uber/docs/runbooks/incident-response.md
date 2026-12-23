@@ -102,7 +102,7 @@ SEV1 では、指揮者は手を動かさない。
    | loc-ingest → Kinesis | `loc_kinesis_put_seconds`、`WriteProvisionedThroughputExceeded`、熱いシャード | シャードを分ける（`UpdateShardCount`）。すぐ効かなければ `ops.loc.interval_ms` を 8,000 に上げて量を半分にする |
    | Kinesis → geo-index | 拡張ファンアウトの `MillisBehindLatest`（主・待機ごと） | 片方だけ遅いなら、その索引のタスクを入れ替える（待機を先に） |
    | geo-index の適用 | 書き手の CPU、GC の停止、写しの公開の遅れ | `geo-index-lag.md`。タスクの CPU を上げる |
-3. **再接続の殺到**（携帯の網の障害の復旧）なら、`backlog` の要求の別の流量の制限が働いているか（全体で 5,000 件/秒）を見る。平常の点が優先されていれば、`backlog` は待ってよい（`location-reconnect-storm.md`）。
+3. **再接続の殺到**（携帯の回線の障害の復旧）なら、`backlog` の要求の別の流量の制限が働いているか（全体で 5,000 件/秒）を見る。平常の点が優先されていれば、`backlog` は待ってよい（`location-reconnect-storm.md`）。
 4. `ops.loc.interval_ms` を上げた場合は、戻すのを忘れない。上げている間は、ドライバーの位置が 8 秒ごとになり、NFR-002 の 15 秒の古さに近づく。10,000 を超えて上げない。
 5. 索引が壊れた疑い（照合の差が急増）なら、両方の索引のタスクを順に入れ替えて作り直す（`geo-index-rebuild.md`）。
 

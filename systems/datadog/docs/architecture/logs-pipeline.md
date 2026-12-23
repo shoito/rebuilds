@@ -201,7 +201,7 @@ sequenceDiagram
     LP->>LP: switch at next batch boundary
 ```
 
-- 組織のパイプライン・処理器・マスクの規則・索引の規則・ログから作るメトリクスの定義を 1 つの設定の束にし、変更のたびにバージョン `N` を上げる。束をまとめて検証し、コンパイルの結果（実行の形）を S3 に置く。
+- 組織のパイプライン・処理器・マスクの規則・索引の規則・ログから作るメトリクスの定義を 1 つの設定のバンドルにし、変更のたびにバージョン `N` を上げる。バンドルをまとめて検証し、コンパイルの結果（実行の形）を S3 に置く。
 - `log-processor` は、イベントを受けてから次のバッチの区切りで新しいバージョンに切り替える。届かないときのため 60 秒ごとに最新のバージョンを確かめる。切り替えまで p99 60 秒。
 - 出力の各ログに `pipeline_config_version` を書く。読み直しのときは、そのバッチの最初に使ったバージョンを `logs-raw` のオフセットの範囲と一緒にトランザクションの記録（`processor_batches`）に残し、同じバージョンで処理し直す。読み直しで結果を変えないため。
 - 検証は、`api`（TypeScript）から Rust の `log-pipeline` を WASM で呼ぶ。画面の「試す」も同じ WASM で、貼ったサンプルのログに当てた結果を見せる。サンプルは保存しない。
@@ -250,7 +250,7 @@ sequenceDiagram
 
 ### 8.4 規則のバージョンと遡らないこと
 
-- マスクの規則は 7.4 節の設定の束に入り、同じバージョンで配る。各ログに `scrub_rules_version` を書く。
+- マスクの規則は 7.4 節の設定のバンドルに入り、同じバージョンで配る。各ログに `scrub_rules_version` を書く。
 - 規則を足しても、既に索引・アーカイブにあるログには当てない。画面の規則の編集で「この変更は、これから取り込むログにだけ効く」と示す。過去のログから消すには、削除の請求を使う（[log-storage-and-search.md](log-storage-and-search.md) の 10 節）。
 
 ### 8.5 既定（法務の確認待ち）
@@ -372,7 +372,7 @@ sequenceDiagram
 | 索引 | 組織 20 | 同上 |
 | 除外のフィルター | 1 つの索引に 20 | 同上 |
 | ログから作るメトリクス | 組織 200 | 同上 |
-| 設定の束の変更 | 1 分に 10 回 | 429 |
+| 設定のバンドルの変更 | 1 分に 10 回 | 429 |
 | 1 件の処理の予算 | 200 万手順（7.5 節）、マスク 100 万手順（8.3 節） | 処理器を飛ばす、値を伏せる |
 | 属性 | 深さ 10、道 256 | `_overflow` に残す |
 
@@ -385,7 +385,7 @@ sequenceDiagram
 | 事象 | 起きること | 備え |
 | --- | --- | --- |
 | `log-processor` が落ちる | 受け持ちのパーティションの処理が止まる | 消費者のグループが別のタスクに割り当て直す。未確定のトランザクションは破棄され、同じオフセットから同じ設定のバージョンで処理し直す |
-| 設定の束が壊れている（S3 から読めない・検証に通らない） | 新しいバージョンに切り替えられない | 前のバージョンで処理を続ける。`pipeline_config_stuck` の数を Ops に出す。マスクの規則の追加が届かない間も、前の規則でマスクは続く |
+| 設定のバンドルが壊れている（S3 から読めない・検証に通らない） | 新しいバージョンに切り替えられない | 前のバージョンで処理を続ける。`pipeline_config_stuck` の数を Ops に出す。マスクの規則の追加が届かない間も、前の規則でマスクは続く |
 | 処理器の誤り（予期しない入力） | そのログの処理器が失敗 | 7.1 節。ログは流す |
 | マスクの検出器の誤り・予算の超過 | 値を伏せる | 8.3 節 |
 | Valkey が落ちる | 1 日の上限の数えが手元だけになる | 9.2 節 |
@@ -397,14 +397,14 @@ sequenceDiagram
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `pipeline_config_versions`（組織の表） | `version`（単調に増える番号）、設定の束の JSON、コンパイルの結果の S3 のキー、作った人、作った時刻 | `(tenant_id, version)` | 7.4 |
+| `pipeline_config_versions`（組織の表） | `version`（単調に増える番号）、設定のバンドルの JSON、コンパイルの結果の S3 のキー、作った人、作った時刻 | `(tenant_id, version)` | 7.4 |
 | `log_pipelines`・`log_processors`（組織の表） | 編集の正本（並び、フィルター、処理器の設定） | `(tenant_id, pipeline_id)`、`(tenant_id, pipeline_id, position)` | 7 |
 | `scrub_rules`（組織の表） | 種類、動作、対象の属性の道、独自の正規表現 | `(tenant_id, rule_id)` | 8 |
 | `tenant_settings` に足す列 | `scrub_default_profile`（A・B・C、L1 の後に既定を決める）、`scrub_hmac_key_id` | — | 8.2、8.5 |
 | `log_indexes`（組織の表） | 並び、フィルター、1 日の上限、日の区切りの時刻と時間帯、保持の期間 | `(tenant_id, index_id)` | 9 |
 | `log_exclusion_filters`（組織の表） | 索引、並び、条件、率 | `(tenant_id, index_id, position)` | 9.1 |
 | `log_metrics`（組織の表） | 名前、条件、集計、グループのタグ | `(tenant_id, metric_id)`、`(tenant_id, name)` 一意 | 10 |
-| `processor_batches`（Kafka のトランザクションの補助、S3） | パーティション、オフセットの範囲、使った設定のバージョン。組の版が変わったときだけ書く（[data-model.md](data-model.md) の D-25） | キー `<cell>/log-processor/batches/p<partition>/<start_offset>.bin` | 7.4 |
+| `processor_batches`（Kafka のトランザクションの補助、S3） | パーティション、オフセットの範囲、使った設定のバージョン。組のバージョンが変わったときだけ書く（[data-model.md](data-model.md) の D-25） | キー `<cell>/log-processor/batches/p<partition>/<start_offset>.bin` | 7.4 |
 | MSK のトピック `derived-partials` | 系列の鍵、桶の時刻、部分の値、出どころ（`logs`・`spans`） | パーティションの鍵は系列の鍵。保持 24 時間 | 10.2 |
 | MSK の `logs` のメッセージに足す項目 | `log_id`、`route`、`pipeline_config_version`、`scrub_rules_version`、`pipeline.errors` | — | 6、9 |
 | Valkey | `idxq:{tenant}:{index}:{day}` | 失ってよい | 9.2 |
@@ -440,7 +440,7 @@ sequenceDiagram
 
 2026-10-09 の既定案。
 
-- **実行の形**：設定の束をコンパイルして配り、線形の時間の正規表現、1 件の予算、失敗は流す（ADR-0030）。
+- **実行の形**：設定のバンドルをコンパイルして配り、線形の時間の正規表現、1 件の予算、失敗は流す（ADR-0030）。
 - **1 回だけ**：`logs-raw` → `logs` を Kafka のトランザクションで（ADR-0030）。
 - **マスクの位置**：パイプラインの後、振り分けの前。fail closed（ADR-0031）。
 - **振り分け**：最初に当たった索引、決定的なサンプリング、前借りの上限（ADR-0032）。

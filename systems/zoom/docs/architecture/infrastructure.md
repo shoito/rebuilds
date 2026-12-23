@@ -104,7 +104,7 @@ AWS の上の構成。アカウントとネットワーク、メディアのリ�
 仕様は [コンピューティング最適化のネットワークの仕様](https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html)、料金は [料金のデータ（東京）](https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/Asia%20Pacific%20(Tokyo)/Linux/index.json)・[同（大阪）](https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/Asia%20Pacific%20(Osaka)/Linux/index.json)、いずれも 2026-09-27 に確認。インターネットへの上限は [EC2 のネットワークの帯域](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html)（同日に確認）。
 
 - 大阪には c7gn・c8gn がない。大阪で提供されるのは c6gn・c6in・c8g で、東京は c6gn・c7gn・c8gn・c8g のすべてを 3 つの AZ（apne1-az1・az2・az4）で提供する（`DescribeInstanceTypeOfferings`、2026-09-27 に確認）。大阪の 1 台の上限は、東京と別に負荷試験で求める。
-- **網の性能を使い切らない見込み。** [capacity.md](capacity.md) の 3 節の見積もりでは、S1 の会議の組み合わせで 1 台の送出は 3〜4 Gbps のうちに consumer と CPU が上限に来る。その場合、c8g.16xlarge（30 Gbps、インターネットへは 15 Gbps、3.2019 USD/時）で足り、約 3 割安い。E7 で両方を測って決める（ADR-0049）。
+- **ネットワークの性能を使い切らない見込み。** [capacity.md](capacity.md) の 3 節の見積もりでは、S1 の会議の組み合わせで 1 台の送出は 3〜4 Gbps のうちに consumer と CPU が上限に来る。その場合、c8g.16xlarge（30 Gbps、インターネットへは 15 Gbps、3.2019 USD/時）で足り、約 3 割安い。E7 で両方を測って決める（ADR-0049）。
 
 ### 3.2 AMI
 
@@ -353,7 +353,7 @@ Media Node と TURN だけを国内の Edge（東京と大阪のコロケーシ�
 | サーバー（40 台、100GbE × 2） | 約 16,700 | 1 台 2 万 USD、4 年で償却 |
 | ルーターとスイッチ | 約 6,300 | 30 万 USD、4 年で償却 |
 | Direct Connect（東京 10G × 2。制御の API と Recorder への RTP） | 約 3,100 | 2.142 USD/時（2.4 節の料金のデータ。Equinix TY2 などの専用の 10G のポート。AWS Price List API で 2026-09-27 に確認） |
-| 運用の人（網とデータセンター、24 時間の当番、自社の AS と BGP、3 人） | 約 25,000 | — 。体制を持つかは 11 節の判断の点で決める |
+| 運用の人（ネットワークとデータセンター、24 時間の当番、自社の AS と BGP、3 人） | 約 25,000 | — 。体制を持つかは 11 節の判断の点で決める |
 | **小計（AWS の 390,000 USD に当たるもの）** | **約 109,000** | |
 
 - K8 は約 0.05 円。AWS の約 3 分の 1〜4 分の 1。

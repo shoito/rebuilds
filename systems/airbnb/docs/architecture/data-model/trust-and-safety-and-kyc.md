@@ -1,6 +1,6 @@
 # Data model: T&S と本人確認
 
-規則と束と承認、規則の評価の記録、審査の案件、措置、異議、安全の事故、代わりの宿の手配、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果（vault）、同じ人の鍵（vault）、旅券の読み取りの結果（vault）。振る舞いは [trust-and-safety.md](../trust-and-safety.md)・[identity-verification.md](../identity-verification.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)・[ADR-0057](../../decisions/0057-ts-decision-points-and-outcomes.md)〜[ADR-0063](../../decisions/0063-passport-capture-for-guest-registry.md)。規約は [data-model.md](../data-model.md) の 3 節。
+規則とバンドルと承認、規則の評価の記録、審査の案件、措置、異議、安全の事故、代わりの宿の手配、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果（vault）、同じ人の鍵（vault）、旅券の読み取りの結果（vault）。振る舞いは [trust-and-safety.md](../trust-and-safety.md)・[identity-verification.md](../identity-verification.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)・[ADR-0057](../../decisions/0057-ts-decision-points-and-outcomes.md)〜[ADR-0063](../../decisions/0063-passport-capture-for-guest-registry.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - T&S の表と `kyc_sessions`・`kyc_inbox` は content、`kyc_gate_versions`・`kyc_gates` は core、`identity_verifications`・`person_keys`・`passport_capture_results` は vault にある。
 - T&S の表は `trust-safety`、本人確認の表は `identity` だけが書く。
@@ -159,12 +159,12 @@ erDiagram
 | `created_by` | `uuid` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(id, version)`。CHECK：`outcome IN (...)`、`outcome <> 'block' OR exact_only`（束を作る時の検査と同じ）。行を変えない。
+- キー：PK `(id, version)`。CHECK：`outcome IN (...)`、`outcome <> 'block' OR exact_only`（バンドルを作る時の検査と同じ）。行を変えない。
 - RLS：サービス（`trust-safety`、T&S の担当）。区分：A。保持：消さない。
 
 ### 2.2 `ts_rule_bundles`
 
-規則の束（`rules_version`）。7 日の影の評価と承認の後に有効にする。
+規則のバンドル（`rules_version`）。7 日の影の評価と承認の後に有効にする。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -176,12 +176,12 @@ erDiagram
 | `activated_at` | `timestamptz` | NULL | — | |
 | `retired_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(rules_version)`。部分 UK `((true)) WHERE activated_at IS NOT NULL AND retired_at IS NULL`（有効な束は 1 つ）。
+- キー：PK `(rules_version)`。部分 UK `((true)) WHERE activated_at IS NOT NULL AND retired_at IS NULL`（有効なバンドルは 1 つ）。
 - RLS：サービス。区分：A。
 
 ### 2.3 `ts_rule_approvals`
 
-束の承認（T&S の責任者）。エージェントは草案を作るが承認しない。
+バンドルの承認（T&S の責任者）。エージェントは草案を作るが承認しない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

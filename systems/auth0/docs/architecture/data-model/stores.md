@@ -52,7 +52,7 @@ ElastiCache（Valkey）。クラスタモード。VPC の中だけ、TLS と AUT
 | 同上 | `auth-events/<YYYY>/<MM>/<DD>/<shard>/<batch>.jsonl.gz` | 認証のイベントの保管（DR のやり直しの材料） | log-ingester | 90 日（既定案。期間は security.md の 9 節に行がないので、法務の L5 と一緒に決める。[data-model.md](../data-model.md) の 8 節の持ち越し） |
 | 同上 | `pepper/v<version>.ciphertext` | pepper の暗号文の予備 | 運用の手順 | 消さない |
 | 同上 | CloudTrail、CloudFront・WAF のログ | AWS の標準の形 | AWS | 13 か月〜7 年（infrastructure の領域） |
-| `actions-bundles`（actions のアカウント、MVP の後） | `bundles/<tenant_id>/<action_id>/<version_id>/<sha256>.zip` | Action の束 | CodeBuild | バージョンが参照されなくなって 30 日 |
+| `actions-bundles`（actions のアカウント、MVP の後） | `bundles/<tenant_id>/<action_id>/<version_id>/<sha256>.zip` | Action のバンドル | CodeBuild | バージョンが参照されなくなって 30 日 |
 
 - カスタムドメインの discovery と JWKS は、`issuer` がそのホスト名になるので、テナントの ID ではなくホスト名でキーを分ける（CloudFront Functions でパスを書き換える。[infrastructure.md](../infrastructure.md) の 4.2 節）。
 - テナントの削除で、`assets/<tenant_id>/` と、テナントのホスト名の `discovery/`・`jwks/` を消す。

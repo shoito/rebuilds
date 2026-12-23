@@ -11,7 +11,7 @@
 | [ADR-0013](../decisions/0013-permission-sets-and-field-level-security.md) | 読めない項目は存在しない項目と同じに扱う |
 | [ADR-0017](../decisions/0017-reference-access-evaluator.md) | 参照の評価器と本番の標本の照合。多く見せる食い違いはセキュリティの呼び出し |
 | [ADR-0032](../decisions/0032-search-permission-post-filter.md) | 検索の結果は後で確かめる |
-| [ADR-0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) | 送信の網と宛先の検査 |
+| [ADR-0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) | 送信のネットワークと宛先の検査 |
 | [ADR-0038](../decisions/0038-sandbox-types-and-masked-copy.md) | Sandbox の複製の経路での伏せ |
 | [ADR-0044](../decisions/0044-authentication-better-auth-sso-and-mfa.md)、[ADR-0045](../decisions/0045-system-permissions-and-delegation.md) | 認証、権限の昇格の防止 |
 | [ADR-0046](../decisions/0046-setup-audit-trail-and-login-history.md) | 監査の追記だけ、ハッシュの鎖、Object Lock の錨 |
@@ -46,7 +46,7 @@
  ════╪══ B1：エッジ（CloudFront＋WAF）══════════════════╪══════════════════════════
      ▼                                                ▼
  ┌──── prod アカウント（東京・大阪）───────────────────────────────────────────────┐
- │  ALB ─▶ runtime・metadata・bulk ─(ソケット)─▶ code-runner（B6：WASM の砂場、E13）│
+ │  ALB ─▶ runtime・metadata・bulk ─(ソケット)─▶ code-runner（B6：WASM のサンドボックス、E13）│
  │   ══ B2：組織のコンテキスト（ホスト名・トークン → org_id、SET LOCAL、FORCE RLS）══    │
  │   ══ B3：データ層（コンパイラの段 3・4 で権限・共有・FLS。直接の SQL の禁止）══       │
  │  Aurora（主・events・history）  Valkey  OpenSearch  S3（組織の DEK で暗号化）      │
@@ -65,7 +65,7 @@
 | B3 データ層 | 利用者の要求からレコード | 問い合わせと DML の AST をコンパイラで束縛・権限・共有の条件の付加（[ADR-0003](../decisions/0003-metadata-driven-runtime.md)）。`records` とピボットへの直接の SQL を lint で禁止 |
 | B4 組織をまたぐ処理 | RLS を外す処理 | 専用のサービス `cross-org-worker` と DB のロール `admin_cross_org` だけ（ADR-0054） |
 | B5 外向きの送信 | 組織の宛先 | 別のアカウントの送信の VPC、宛先の検査、本体での署名（ADR-0035、ADR-0054） |
-| B6 利用者のコード（E13） | 利用者のコードから本体 | WASM の砂場、WASI なし、ホストの API だけ（[extensibility.md](extensibility.md) の 9 節） |
+| B6 利用者のコード（E13） | 利用者のコードから本体 | WASM のサンドボックス、WASI なし、ホストの API だけ（[extensibility.md](extensibility.md) の 9 節） |
 | B7 管理プレーン | デプロイ、鍵、運用者の操作 | OIDC の短命な認証情報、JIT、2 人の承認（ADR-0053、ADR-0062）、監査 |
 | B8 開発環境 | コード（PR としてのみ） | 本番の資格情報・本物の個人データを置かない（systems/salesforce の AGENTS.md） |
 
@@ -125,7 +125,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | T | 改ざんしたメタデータのパッケージのデプロイ | YAML の安全な読み込み、秘密を入れない（[ADR-0039](../decisions/0039-metadata-package-format.md)）。パッケージの署名（[ADR-0050](../decisions/0050-packages-namespaces-and-code-isolation.md)） |
 | S | SSO の検証の漏れ、MFA の抜け道 | Better Auth の結合テスト、IdP 起点の SAML を断る、MFA を外せない、SSO でも IdP の MFA の主張（`amr`・`AuthnContextClassRef`）を確かめ、なければ本システムの 2 つ目の要素を求める（確かめの無効化は理由の記録と監査つき）（ADR-0044） |
 | S | 管理者のアカウントの乗っ取り（フィッシング、TOTP の中継） | 特権を持つ利用者（`modify_all_data`・`manage_users`・`customize_application`）はパスキーだけ。`sso_bypass` の非常用の管理者はハードウェアのセキュリティキーを 2 つ（ADR-0044、[orgs-users-and-auth.md](orgs-users-and-auth.md) の 6.3・6.4 節） |
-| E | 利用者のコードの砂場の脱出（E13） | Wasmtime の境界、WASI なし、別のプロセス、資格情報なし（[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)） |
+| E | 利用者のコードのサンドボックスの脱出（E13） | Wasmtime の境界、WASI なし、別のプロセス、資格情報なし（[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)） |
 | I | 利用者のコードで、組織をまたぐ状態が残る | 呼び出しごとに新しい実体（extensibility の 4.2 節） |
 
 ### 3.6 管理プレーンと運用
@@ -154,7 +154,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | LEAK-009 | レポートの集計・グループ・上位 N | in_org | 結ぶ全てに共有の条件 | `PROP-RPT-001` | 結果の行の標本の照合 | reports |
 | LEAK-010 | ダッシュボードの部下の視点・定期の配信 | in_org | 共通部分、受け取る人ごとの実行 | `PROP-RPT-002` | — | reports |
 | LEAK-011 | 全文検索の結果・強調 | cross_org・in_org | 前に絞る＋後で確かめる、値は DB から | `PROP-SRCH-001`・`002` | 標本の照合 | search |
-| LEAK-012 | 検索の件数・応答の時間 | existence | 件数を返さない。`more_may_exist` を見えない候補で変えない。1 ページごとに固定の候補の束（3,000）を取り、束の全てを後で確かめ、下限の時間（600ms）まで待って返す。残るリスク：下限を超えた要求と、繰り返しの平均の比べ（search.md の 6.4 節） | 件数の合計がない。見えない一致の有無で結果と `more_may_exist` が変わらず、時間が下限の内側で区別できない | `search_floor_exceeded_ratio` が 5% 以下 | search |
+| LEAK-012 | 検索の件数・応答の時間 | existence | 件数を返さない。`more_may_exist` を見えない候補で変えない。1 ページごとに固定の候補のバッチ（3,000）を取り、バッチの全てを後で確かめ、下限の時間（600ms）まで待って返す。残るリスク：下限を超えた要求と、繰り返しの平均の比べ（search.md の 6.4 節） | 件数の合計がない。見えない一致の有無で結果と `more_may_exist` が変わらず、時間が下限の内側で区別できない | `search_floor_exceeded_ratio` が 5% 以下 | search |
 | LEAK-013 | 変更のイベントの購読 | in_org | `view_all`、配信の時の FLS | DT-EVT-001 | — | events |
 | LEAK-014 | Webhook の配信 | in_org | `run_as` の利用者で判定 | 同 | 宛先の変更の知らせ | events |
 | LEAK-015 | 組織が定義するイベント | in_org | 型の権限、`system` の写しの警告 | — | — | events |
@@ -296,7 +296,7 @@ Aurora のバックアップの期限で、バックアップの中の行も消�
 | SAST、依存の検査、秘密の走査 | PR | Critical・High で失敗 |
 | コンテナのイメージの検査 | ビルドと毎日 | Inspector |
 | DAST | 毎週（staging） | 認証、組織の解決、主な API |
-| 外部のペンテスト | E12（GA の前）と年 1 回 | 4 節の登録簿を渡し、登録簿にない経路も探してもらう。E13 の前に砂場の脱出 |
+| 外部のペンテスト | E12（GA の前）と年 1 回 | 4 節の登録簿を渡し、登録簿にない経路も探してもらう。E13 の前にサンドボックスの脱出 |
 | バグバウンティ | GA の後 | 組織をまたぐ漏えいを最高の報奨にする |
 
 - 脆弱性の対応の期限：Critical 72 時間、High 14 日、Medium 90 日。Better Auth・Wasmtime・QuickJS-ng・PostgreSQL の勧告を購読する。
@@ -350,7 +350,7 @@ Aurora のバックアップの期限で、バックアップの中の行も消�
 | E2 | サポートのアクセスの許可（Setup）と、サポートの道具の監査 |
 | E11 | 保持の表（7 節）の各消去のジョブの `*_overdue` の計測 |
 | E12 | 外部のペンテスト、DAST、GA の前のセキュリティのレビュー |
-| E13 | 砂場の脱出のペンテスト |
+| E13 | サンドボックスの脱出のペンテスト |
 | MVP の後 | 項目ごとの暗号化（`sensitive` の項目、組織の鍵） |
 
 ## 14. 未解決の問い
@@ -368,7 +368,7 @@ Aurora のバックアップの期限で、バックアップの中の行も消�
 
 - 項目ごとの暗号化は MVP の後。要望と規制（金融・医療の組織）を見て、別の ADR で決める。
 - BYOK は MVP の後。専用のセルで、セルの鍵を組織の管理の KMS にする形から検討する。
-- 検索の応答の時間は、固定の候補の束・束の全ての確かめ・1 ページ 600ms の下限でそろえる（2026-09-28 に改めた。[ADR-0032](../decisions/0032-search-permission-post-filter.md) の注記）。下限を超えた要求の残るリスクは、E12 の外部のペンテストで確かめる。
+- 検索の応答の時間は、固定の候補のバッチ・バッチの全ての確かめ・1 ページ 600ms の下限でそろえる（2026-09-28 に改めた。[ADR-0032](../decisions/0032-search-permission-post-filter.md) の注記）。下限を超えた要求の残るリスクは、E12 の外部のペンテストで確かめる。
 - 読みの操作の記録は MVP の後（audit の領域の決定のまま）。
 - バックアップの 35 日は DPA に書く。法務の確認を待つ。
 - 常時の許可は持たない。許可は最大 7 日とし、組織の管理者が毎回与える。

@@ -397,7 +397,7 @@ erDiagram
 | `reverses_entry_id` | `uuid` | NULL | — | 逆仕訳の元 |
 | `map_version_id` | `uuid` | NOT NULL | — | → `gl_account_maps` |
 | `idempotency_key` | `text` | NOT NULL | — | `finalize:{run_id}`、`employer_estimate:{run_id}`、`payment:{run_id}:{payer_account_id}:{value_date}`、`return:{instruction_id}`、`cancel:{entry_id}`、`adjust:{notice_id}` |
-| `exported_batch_id` | `uuid` | NULL | — | 出力した束（空から 1 回だけ） |
+| `exported_batch_id` | `uuid` | NULL | — | 出力したバッチ（空から 1 回だけ） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 `payroll_journal_lines`：
@@ -414,7 +414,7 @@ erDiagram
 
 - キー：entries は PK `(tenant_id, id)`、UK `(tenant_id, idempotency_key)`、FK `(tenant_id, reverses_entry_id)` → 同じ表。lines は PK `(tenant_id, entry_id, line_no)`、FK `(tenant_id, entry_id)` → entries。
 - 一意：`(tenant_id, reverses_entry_id) WHERE reverses_entry_id IS NOT NULL`（逆仕訳は 1 回）。
-- 索引：`(tenant_id, company_id, created_at, id) WHERE exported_batch_id IS NULL` — 未出力の仕訳の束の組み立て。`(tenant_id, run_id)`。
+- 索引：`(tenant_id, company_id, created_at, id) WHERE exported_batch_id IS NULL` — 未出力の仕訳のバッチの組み立て。`(tenant_id, run_id)`。
 - CHECK：`amount <> 0`、`entry_type IN (...)`。
 - 遅延制約のトリガー：仕訳ごとに行の合計が 0、行が 2 つ以上（[data-model.md](../data-model.md) の 5 節）。
 - 更新：追記のみ（`exported_batch_id` の埋め込みだけ例外）。確定の遷移と確定の仕訳、取消と逆仕訳は同じトランザクション。
@@ -422,7 +422,7 @@ erDiagram
 
 ### 4.3 `gl_export_batches`
 
-仕訳の出力の束（会社ごとの連番）。定義元：[payments-and-accounting.md](../payments-and-accounting.md) の 7.4 節。形式は [stores.md](stores.md) の 7.2 節。
+仕訳の出力のバッチ（会社ごとの連番）。定義元：[payments-and-accounting.md](../payments-and-accounting.md) の 7.4 節。形式は [stores.md](stores.md) の 7.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -433,7 +433,7 @@ erDiagram
 | `entry_ids` | `uuid[]` | NOT NULL | — | `created_at, id` の順 |
 | `format` | `text` | NOT NULL | `'generic_csv'` | `generic_csv`・`tenant_template` |
 | `template_id` | `uuid` | NULL | — | テナントの列の対応の雛形 |
-| `file_sha256` | `bytea` | NOT NULL | — | 同じ束は同じバイト列（PROP-PMT-005） |
+| `file_sha256` | `bytea` | NOT NULL | — | 同じバッチは同じバイト列（PROP-PMT-005） |
 | `s3_key` | `text` | NOT NULL | — | `gl-exports/{tenant}/{company}/{seq}.csv` |
 | `created_at`・`created_by` | `timestamptz`・`uuid` | NOT NULL | — | |
 

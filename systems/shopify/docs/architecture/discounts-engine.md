@@ -6,7 +6,7 @@
 
 - 割引の計算は決定的にする。同じカート・同じ割引の集まりから、同じ結果（適用の順序、按分、端数の割り振り）を出す（[AGENTS.md](../../AGENTS.md)、[quality.md](../quality.md) の 2.2.1 節 C）
 - 金額は税込みの整数の最小単位。税は税率ごとに 1 回だけ丸める（`taxes-and-invoices.md`。法務の確認待ち L4）
-- 関数の割引は WebAssembly の砂場で提案を作り、失敗は「その関数の割引なし」（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）
+- 関数の割引は WebAssembly のサンドボックスで提案を作り、失敗は「その関数の割引なし」（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）
 - 全体の上限つきのコードの回数は、在庫と同じ枠の方式（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）
 - 結果は価格の写しに入る（[cart-and-checkout.md](cart-and-checkout.md) の 6 節）
 
@@ -30,7 +30,7 @@
   - 関数の割引の提案の合わせ
 - 扱わない：
   - 税額の計算（`taxes-and-invoices.md`）。ここでは税率ごとの対価を渡すまで
-  - 関数の入出力と砂場（`functions-sandbox.md`）
+  - 関数の入出力とサンドボックス（`functions-sandbox.md`）
   - 割引の表示の文言と条件（法務の確認待ち L2。storefront-themes の領域）
   - ギフトカード・ポイント（MVP の後。法務の確認待ち L5）
   - 返品のときの割引の扱い（[returns-and-refunds.md](returns-and-refunds.md) の 5 節。取り戻さない）

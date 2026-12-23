@@ -2,7 +2,7 @@
 
 [全体像](README.md) の 7 節で「インフラと容量」に割り当てた領域の設計。AWS の構成、CDN、0 時の発売の負荷、読者での分割、費用のモデル、大阪への切り替え、段階を上げる基準を決める。
 
-この題材の負荷には、形のはっきりした山が 2 つある。大きいのは漫画の配信で、費用のいちばん大きな部分を占める。鋭いのは 0 時の発売で、1 分で終わる。前もって配ることで、2 つの山を重ねない（[ADR-0006](../decisions/0006-licence-and-rights-protection.md)）。
+この題材の負荷には、形のはっきりしたピークが 2 つある。大きいのは漫画の配信で、費用のいちばん大きな部分を占める。鋭いのは 0 時の発売で、1 分で終わる。前もって配ることで、2 つのピークを重ねない（[ADR-0006](../decisions/0006-licence-and-rights-protection.md)）。
 
 ## 1. 範囲
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | ライセンスの署名の方式、発売の時刻の判定、端末が待つ秒数の扱い | [licensing-and-protection.md](licensing-and-protection.md) |
 | 端末の側の、画像の先読みと通信の量 | [fixed-layout-and-manga.md](fixed-layout-and-manga.md)、[reader-app.md](reader-app.md) |
-| 変換の砂場と、作り直しの広げ方 | [book-package-and-conversion.md](book-package-and-conversion.md) |
+| 変換のサンドボックスと、作り直しの広げ方 | [book-package-and-conversion.md](book-package-and-conversion.md) |
 | AWS のアカウントの分け方 | [security.md](security.md) |
 | SLI の計り方、段階の配布 | [observability-and-delivery.md](observability-and-delivery.md) |
 
@@ -117,7 +117,7 @@ gantt
   section 変更
   凍結                               :c1, 2026-12-23 23:00, 2h
   section ライセンス
-  0 時の山                           :crit, d1, 2026-12-24 00:00, 1m
+  0 時のピーク                           :crit, d1, 2026-12-24 00:00, 1m
   裏の端末の遅れた分                 :d2, 2026-12-24 00:01, 4m
 ```
 
@@ -195,7 +195,7 @@ sequenceDiagram
 
 ### 4.7 費用のモデル
 
-S1 の 1 か月、730 時間、1 USD は 1 USD のまま（円にしない）。CloudFront は料金の頁で確かめた。**そのほかの東京と大阪の単価は、読める頁に出ておらず、AWS の料金の表のファイルにある値なので、未検証とする。**
+S1 の 1 か月、730 時間、1 USD は 1 USD のまま（円にしない）。CloudFront は料金のページで確かめた。**そのほかの東京と大阪の単価は、読めるページに出ておらず、AWS の料金の表のファイルにある値なので、未検証とする。**
 
 | 部品 | 計算 | 月（USD） | 単価 |
 | --- | --- | --- | --- |
@@ -272,7 +272,7 @@ S1 の 1 か月、730 時間、1 USD は 1 USD のまま（円にしない）。
 
 | Epic | Story | 内容 |
 | --- | --- | --- |
-| E1 | `aws-accounts-and-network`（既存） | 3 AZ の網、大阪の網 |
+| E1 | `aws-accounts-and-network`（既存） | 3 AZ のネットワーク、大阪のネットワーク |
 | E1 | `aurora-three-clusters` | ADR-0074、`reader_shard` の列 |
 | E2 | `publish-after-osaka-copy` | 公開の条件（ADR-0076） |
 | E7 | `release-prescale-and-admission` | ADR-0075、KMS の上限の申請 |

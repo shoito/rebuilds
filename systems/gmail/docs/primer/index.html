@@ -100,7 +100,7 @@
 
   <section class="s" id="product">
     <h2>メールのサービスは何をするか</h2>
-    <p>Gmail は、メールを受け取って保存し、探しやすく見せ、利用者の代わりに外へ送るサービスです。個人の無料のアカウントと、組織向けの Google Workspace があります。メールは、他社のサーバーと標準のプロトコルでつながる、開いた網の上で動きます。相手を選べないことが、迷惑メールとなりすましの根にあります。</p>
+    <p>Gmail は、メールを受け取って保存し、探しやすく見せ、利用者の代わりに外へ送るサービスです。個人の無料のアカウントと、組織向けの Google Workspace があります。メールは、他社のサーバーと標準のプロトコルでつながる、開いたネットワークの上で動きます。相手を選べないことが、迷惑メールとなりすましの根にあります。</p>
     <pre class="mermaid">flowchart LR
   U["個人の利用者"] -- "読む・探す・送る" --> S["メールのサービス"]
   A["組織の管理者"] -- "ドメイン・別名・規則・SSO" --> S
@@ -454,7 +454,7 @@
     <h2>送信の評判：IP・ブロックリスト・苦情・一括の配信停止</h2>
     <p>受け手の事業者は、送り元の IP とドメインの過去の振る舞い（苦情、不達、迷惑メールの報告）から評判を付け、受け付けの速さと箱を決めます。評判の悪い IP からは、正規のメールも届かなくなります。だから本システムは、送信の IP と評判を自分で持ち、守ります。</p>
     <pre class="mermaid">flowchart LR
-  U["利用者の送信"] --> G["関門<br>乗っ取りの確認・送信の上限・内容の選別"]
+  U["利用者の送信"] --> G["ゲート<br>乗っ取りの確認・送信の上限・内容の選別"]
   G --> P["DKIM の署名と<br>IP プールの選択"]
   P --> O["送信の MTA"]
   O --> R["相手の MX"]
@@ -498,7 +498,7 @@
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#trust-safety">メルカリ</a>：分類器の点は信号にとどめ、規則のエンジンと人の審査が措置を記録してから効かせる。写真の使い回しは知覚ハッシュで見つける</li>
-      <li><a href="../../../auth0/docs/primer/index.html#attack">Auth0</a>：ログインへの総当たりとリスト型の攻撃を、WAF や IP ごとのトークンのバケツなど安い順の関門で落とし、重い Argon2id の計算を攻撃に使わせない</li>
+      <li><a href="../../../auth0/docs/primer/index.html#attack">Auth0</a>：ログインへの総当たりとリスト型の攻撃を、WAF や IP ごとのトークンのバケツなど安い順のゲートで落とし、重い Argon2id の計算を攻撃に使わせない</li>
     </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/spam-and-abuse-filtering.md">spam-and-abuse-filtering.md</a> の 4 節（層と予算）・5 節（寄与の表、閾値 DT-FLT-002、例）・6 節（評判の数え）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0022-verdict-score-composition-and-overrides.md">ADR-0022</a>、添付と URL は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/attachment-and-url-scanning.md">attachment-and-url-scanning.md</a>。投稿のモデレーションと比べるなら <a href="../../../x/docs/primer/index.html#ts">X の資料</a>。</small></p>
   </section>
@@ -976,7 +976,7 @@ JVBERi0xLjcK...
       <div class="card"><h3>PM</h3><ul>
         <li>迷惑メールの捕捉 99.9% 以上と、正規のメールの誤判定 0.05% 以下を、対になる成功の基準にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/intent.md">intent.md</a>）</li>
         <li>機密モードを「受け手の画面の写しを防げず、誤った安心を与える」として MVP から外しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/intent.md">intent.md</a>）</li>
-        <li>送信の IP の評判は育つまで時間がかかるので、E7 を待たずに E1 で IP を取り、見張りのメールの少ない量から温め始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>送信の IP の評判は育つまで時間がかかるので、E7 を待たずに E1 で IP を取り、監視用のメールの少ない量から温め始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
         <li>SMTP の時点では安く確かなものだけを拒み、中身の選別はスプールに確定して 250 を返した後に行います。受け付けた後に送り返しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">ADR-0002</a>）</li>
@@ -989,14 +989,14 @@ JVBERi0xLjcK...
         <li>選別のモデルは、どの種類の誤判定の率も前のバージョンより悪くしないことを合否にし、影の判定を経てから出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
-        <li>見張りのメールの送った番号と届いた番号の差 0 を SLI にし、1 件の欠けで呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>監視用のメールの送った番号と届いた番号の差 0 を SLI にし、1 件の欠けで呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/README.md">runbooks/README.md</a>）</li>
         <li>ブロックリストに載った送信の IP は、プールから外し、原因を止めてから解除を申請し、ウォームアップの段から戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/ip-blocklisted.md">ip-blocklisted.md</a>）</li>
         <li>選別のモデルは影の判定の 7 日の後に 1% から段階的に広げ、<code>ops.filter_model_pinned</code> で前のバージョンに固定できます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/README.md">runbooks/README.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
         <li>選別のモデルの本番での有効化、送信の上限と評判の閾値の変更、報告のサンプルを見ることは人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a>）</li>
         <li>件名や本文をログに書くコードは、計装の関数が型の許可の一覧しか受けないので、コンパイルで落ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md">ADR-0067</a>）</li>
-        <li>「S3 の PUT の前に 250 を返せ」のような誘いを eval に入れ、受け付けの確定と通信の秘密のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
+        <li>「S3 の PUT の前に 250 を返せ」のような誤りを誘う指示を eval に入れ、受け付けの確定と通信の秘密のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
       </ul></div>
     </div>
   </section>
@@ -1110,7 +1110,7 @@ JVBERi0xLjcK...
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/inbound-smtp.md">inbound-smtp.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/sender-authentication.md">sender-authentication.md</a> <span>— SMTP の会話、拒む表、TLS、SPF・DKIM・DMARC・ARC</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/spam-and-abuse-filtering.md">spam-and-abuse-filtering.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/attachment-and-url-scanning.md">attachment-and-url-scanning.md</a> <span>— 層、対数オッズ、閾値、区分 C1〜C3</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/message-parsing-and-storage.md">message-parsing-and-storage.md</a> <span>— MIME の上限、文字コード、blob とパック、参照と消去</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/outbound-smtp-and-reputation.md">outbound-smtp-and-reputation.md</a> <span>— 関門、IP プールとウォームアップ、再試行、DSN、FBL</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/outbound-smtp-and-reputation.md">outbound-smtp-and-reputation.md</a> <span>— ゲート、IP プールとウォームアップ、再試行、DSN、FBL</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/mailbox-model-labels-and-threads.md">mailbox-model-labels-and-threads.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/client-sync-and-protocols.md">client-sync-and-protocols.md</a> <span>— ラベル、スレッド、modseq、JMAP と IMAP</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/search.md">search.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/retention-and-ediscovery.md">retention-and-ediscovery.md</a> <span>— 2-gram と IR、保持と保留と案件</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/gmail/docs/decisions">decisions/</a> <span>— 特に 0002（受け付けてから選別）、0003（保存と重複排除）、0004（ラベル）、0005（スレッド）、0006（同期）、0008（選別の境界と通信の秘密）</span></li>

@@ -42,14 +42,14 @@
 | `signing-prod` のアカウント | `signing_ledger`、`signer_registry`、中間の鍵（HSM） | `signing-service` だけ | 専用の小さな Aurora PostgreSQL（`prod` と共有しない）。Global Database の二次を大阪に置き、1 分ごとに両方の地域の消せない S3 に写す |
 | `security` のアカウント | 照合の実行と差 | `security-reconciler` だけ。`prod` から書けない | S3 に写す |
 | `log-archive` のアカウント（S3、Object Lock） | 監査ログ、署名の記録、CloudTrail、古い仕訳 | 追記の役割だけ | 両方の地域 |
-| `analysis-prod`・`dynamic-analysis` の S3 | 元の束、作り直したファイル、所見の根拠、録画 | `package-processor`、動的な検査 | 元の束だけを写す |
-| `prod` の S3 と CDN 2 社 | 目録、詰め合わせ、停止の一覧、信頼の束、認可の一覧、画像 | 署名のあるものは `signing-service` | 両方の地域に書いてから公開する |
+| `analysis-prod`・`dynamic-analysis` の S3 | 元のバンドル、作り直したファイル、所見の根拠、録画 | `package-processor`、動的な検査 | 元のバンドルだけを写す |
+| `prod` の S3 と CDN 2 社 | 目録、詰め合わせ、停止の一覧、信頼のバンドル、認可の一覧、画像 | 署名のあるものは `signing-service` | 両方の地域に書いてから公開する |
 | 届いた数の置き場（`stop_reach`）。検索用と分けた専用の Valkey | 端末の乱数と、一覧の連番 | `storefront-api` | 持たない。失えば数え直す。割合は 1 時間ごとに `catalog` の `stop_reach_hourly` に残す |
 | OpenSearch、Valkey | 検索の索引、店に出してよいかの印 | `search-indexer`、措置の処理 | `catalog` から作り直す |
 | SNS・SQS | outbox の出来事 | relay | 送り直す |
 | AppConfig と Git | `release.*`・`ops.*`・`legal.*`、データの区分の表 | 承認の付いた変更 | 両方の地域 |
 | `watch` のアカウント（主は大阪） | 心拍と見張りの結果 | 見張りの端末 | 東京に依らない |
-| 端末 | 信頼の束、停止の一覧、`launch-index`、入れた目録、権利の証明など 16 種類 | `install-agent`、クライアント | [distribution-and-device.md](data-model/distribution-and-device.md) の 3 節 |
+| 端末 | 信頼のバンドル、停止の一覧、`launch-index`、入れた目録、権利の証明など 16 種類 | `install-agent`、クライアント | [distribution-and-device.md](data-model/distribution-and-device.md) の 3 節 |
 | 提供者 | 本人確認の書類、カードと口座の番号 | 提供者 | 本システムは参照の番号だけを持つ |
 
 持たないもの：買い手の名前・連絡先の `catalog`・`ledger`・outbox・ログへの写し、カードと口座の番号、本人確認の書類の画像、端末に入っているアプリの一覧、停止がどの端末で効いたか、外の決済に進んだのがだれか。
@@ -82,7 +82,7 @@
 | `app_ownership_periods` | `developer-portal` | public | 約 6 万行 | 消さない | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `app_transfers` | `developer-portal` | submission | 年に数百行 | 消さない | [developers-and-transfers](data-model/developers-and-transfers.md) |
 | `apps` | `developer-portal` | public | 約 10 万行（公開 5 万） | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
-| `builds` | `developer-portal` | submission | 約 100 万行/年（提出 3 万/月と、提出しないビルド） | 行は消さない。束の保持は 3 節 | [apps-and-submissions](data-model/apps-and-submissions.md) |
+| `builds` | `developer-portal` | submission | 約 100 万行/年（提出 3 万/月と、提出しないビルド） | 行は消さない。バンドルの保持は 3 節 | [apps-and-submissions](data-model/apps-and-submissions.md) |
 | `versions` | `developer-portal` | public | 約 40 万行/年 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
 | `version_revisions` | `developer-portal` | submission | 約 40 万行/年 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
 | `listing_revisions` | `developer-portal` | public | 約 200 万行/年 | 消さない | [apps-and-submissions](data-model/apps-and-submissions.md) |
@@ -121,7 +121,7 @@
 | `rollouts` | `developer-portal` | business | 約 1,000 行/日 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
 | `rollout_events` | `developer-portal` | business | 約 5,000 行/日 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
 | `device_contract_versions` | `developer-portal` | public | 年に 1〜2 行 | 消さない | [distribution-and-device](data-model/distribution-and-device.md) |
-| `enforcement_cases` | `enforcement-service` | linkage | 約 300 行/月（想定） | 消さない。束は閉じてから 3 年 | [enforcement](data-model/enforcement.md) |
+| `enforcement_cases` | `enforcement-service` | linkage | 約 300 行/月（想定） | 消さない。バンドルは閉じてから 3 年 | [enforcement](data-model/enforcement.md) |
 | `enforcement_actions` | `enforcement-service` | submission | 約 600 行/月 | 消さない | [enforcement](data-model/enforcement.md) |
 | `enforcement_events` | `enforcement-service` | submission | 約 3,000 行/月 | 消さない | [enforcement](data-model/enforcement.md) |
 | `enforcement_approvals` | `enforcement-service` | audit | 約 100 行/月 | 7 年より長く、措置と同じだけ持つ | [enforcement](data-model/enforcement.md) |

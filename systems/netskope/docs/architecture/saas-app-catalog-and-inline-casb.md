@@ -1,13 +1,13 @@
 # SaaS app catalog and inline CASB: Netskope
 
-SaaS のアプリの目録と、インラインの CASB（アプリ・インスタンス・操作の見分けと制御）の設計。全体像は [README.md](README.md) にある。自前の目録と署名で見分けることは [ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)、規則の 2 つの段は [ADR-0006](../decisions/0006-policy-model-and-compilation.md) で決めている。この文書は、それを目録の束と `app-id` の形に落とし、リスクの点数の式（[ADR-0044](../decisions/0044-app-risk-score-formula.md)）、署名の形と見出しの段の決まり（[ADR-0045](../decisions/0045-app-signature-format-and-header-stage.md)）、インスタンスの見分けとテナントの制限の見出し（[ADR-0046](../decisions/0046-instance-classification-and-tenant-restriction-headers.md)）、目録の公開と当たらない率の見張り（[ADR-0047](../decisions/0047-catalog-release-shadow-and-miss-rate.md)）を決める。
+SaaS のアプリの目録と、インラインの CASB（アプリ・インスタンス・操作の見分けと制御）の設計。全体像は [README.md](README.md) にある。自前の目録と署名で見分けることは [ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)、規則の 2 つの段は [ADR-0006](../decisions/0006-policy-model-and-compilation.md) で決めている。この文書は、それを目録のバンドルと `app-id` の形に落とし、リスクの点数の式（[ADR-0044](../decisions/0044-app-risk-score-formula.md)）、署名の形と見出しの段の決まり（[ADR-0045](../decisions/0045-app-signature-format-and-header-stage.md)）、インスタンスの見分けとテナントの制限の見出し（[ADR-0046](../decisions/0046-instance-classification-and-tenant-restriction-headers.md)）、目録の公開と当たらない率の見張り（[ADR-0047](../decisions/0047-catalog-release-shadow-and-miss-rate.md)）を決める。
 
 ## 1. 範囲
 
 この領域が持つもの：
 
 - アプリの目録（項目、属性と出典、リスクの点数の式と段）
-- 署名の書き方、目録の束、`app-id` の crate の評価の順と上限
+- 署名の書き方、目録のバンドル、`app-id` の crate の評価の順と上限
 - インスタンスの種類と見分け、テナントのインスタンスの登録、テナントの制限の見出し
 - 目録のバージョンのライフサイクル、回帰の試験、影の評価、公開、戻し
 - 当たらない率の見張りと、上位 50 アプリの合成のアカウントの見張り（NFR-015）
@@ -16,13 +16,13 @@ SaaS のアプリの目録と、インラインの CASB（アプリ・インス�
 
 | もの | 任せる領域 |
 | --- | --- |
-| 規則のモデル、動作、2 つの段の判定、束の署名と配布の仕組み | policy-model-and-engine |
+| 規則のモデル、動作、2 つの段の判定、バンドルの署名と配布の仕組み | policy-model-and-engine |
 | URL の分類と脅威の情報（目録にないアプリの扱い） | [url-categories-and-threat-protection.md](url-categories-and-threat-protection.md) |
 | 本文の中身の照合 | [dlp.md](dlp.md) |
 | 見出しの挿入の仕組み（要求の書き換え）、止めた画面 | inline-proxy |
 | 復号しない規則（見出しを足せない名前） | tls-interception |
 | 管理の画面の目録の表示、インスタンスの登録の画面 | admin-console-and-policy-lifecycle |
-| 束の署名の境界、2 人の承認 | infrastructure、[ADR-0013](../decisions/0013-agent-boundaries.md) |
+| バンドルの署名の境界、2 人の承認 | infrastructure、[ADR-0013](../decisions/0013-agent-boundaries.md) |
 
 ## 2. 要件
 
@@ -33,7 +33,7 @@ SaaS のアプリの目録と、インラインの CASB（アプリ・インス�
 | REQ-CASB-001 | 操作とインスタンスは URL と見出しだけで決め、本文の有無で変わらない |
 | REQ-CASB-002 | インスタンスの判定は要求ごとに決まり、PoP・順序で変わらない |
 | REQ-CASB-003 | リスクの点数は、出典と確認日のある属性と、公開した式だけから出る |
-| REQ-CASB-004 | 目録の束は、回帰の試験と影の評価と 2 人の承認を通ったものだけを公開する |
+| REQ-CASB-004 | 目録のバンドルは、回帰の試験と影の評価と 2 人の承認を通ったものだけを公開する |
 | REQ-CASB-005 | SaaS の通信の形の変化を、当たらない率と合成のアカウントで 2 時間以内に見つける |
 
 ## 3. 本家の形（確かめたこと）
@@ -45,7 +45,7 @@ SaaS のアプリの目録と、インラインの CASB（アプリ・インス�
 | 見出しの挿入 | Asana、Cisco Webex、Dropbox、Google Workspace、Microsoft、Slack などの既定の見出しがあり、他のアプリにも独自の見出しを足せる。同じ名前の見出しがあれば上書きする。Google では既にログインしている一部のサービスを止められない | [Header Insertion](https://docs.netskope.com/en/header-insertion)（2026-12-21） |
 | 目録の数、点数の重み、署名の形式、署名の更新の頻度と承認、当たらない率の見張り | 公式の資料で確かめられなかった | **未検証** |
 
-見出しの挿入の頁が挙げる見出しの名前（例：Google Workspace の `X-GoogApps-Allowed-Domains`、Slack の `X-Slack-Allowed-Workspaces`）は、SaaS の提供者の仕様である。本システムで使うときは、提供者の公開の文書を出典にして目録に持つ（本家の頁を出典にしない）。
+見出しの挿入のページが挙げる見出しの名前（例：Google Workspace の `X-GoogApps-Allowed-Domains`、Slack の `X-Slack-Allowed-Workspaces`）は、SaaS の提供者の仕様である。本システムで使うときは、提供者の公開の文書を出典にして目録に持つ（本家のページを出典にしない）。
 
 ## 4. 設計
 
@@ -113,7 +113,7 @@ activities:
 - 評価の順：名前の FST でアプリを決める → `instance` の取り出しを上から試す → `activities` を上から見て、方法・道の型・見出しの条件が最初に当たったものを使う。どれにも当たらなければ `activity = unknown`。
 - `activity` と `instance` の出どころは `host`・`path`・`query`・`header`・`header_json` だけ。`body_json` は `record` にだけ書ける（ADR-0045）。翻訳の検査が守る。
 - 上限：`header_json` は 8 KiB まで、`body_json` は本文の先頭 64 KiB まで（JSON と form のとき）。1 件 50µs（本文を除く）。
-- `app-id` は純粋な crate で、目録の束と要求の見出しを受け取り、`AppMatch { app, activity, instance_id, record_fields }` を返す。
+- `app-id` は純粋な crate で、目録のバンドルと要求の見出しを受け取り、`AppMatch { app, activity, instance_id, record_fields }` を返す。
 
 ### 4.4 インスタンスの見分け（DT-APP-002）
 
@@ -128,7 +128,7 @@ activities:
 | あり・なし | — | あり | はい | 上の行のとおり | 見出しを足す |
 | — | — | あり | いいえ（復号しない） | なし（名前の段の判定だけ） | 見出しを足せない。イベントに `tenant_restriction = not_applied` |
 
-- テナントの登録は `(app_id, instance_id)` の一覧で、ポリシーの束に入る。1 テナント 1,000 まで。
+- テナントの登録は `(app_id, instance_id)` の一覧で、ポリシーのバンドルに入る。1 テナント 1,000 まで。
 - 既定のテンプレートの規則は、`other` と `unknown` へのアップロードを止め、`corporate` は許す。
 - 見出しを足すのは、そのアプリのドメインの一覧に当たる、復号した要求だけ。見出しの値はテナントの設定で、秘密ではないが、イベントには書かない（設定の ID だけ）。
 
@@ -143,7 +143,7 @@ sequenceDiagram
     participant S as SaaS
 
     U->>P: PUT /files/q3-plan.xlsx（見出し）
-    P->>A: 見出しと目録の束
+    P->>A: 見出しと目録のバンドル
     A-->>P: app.filebox、upload、instance_id
     P->>P: 登録と照らす（DT-APP-002）
     P->>E: 見出しの段の判定（利用者、端末、アプリ、操作、インスタンス、送り先）
@@ -210,11 +210,11 @@ stateDiagram-v2
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| 目録の束の署名・ID の検査の失敗 | `pop-agent` の拒否 | 前の正しい束で見分ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の「ポリシーの束が壊れている」と同じ扱い） | 束を作り直す。runbooks の `bad-bundle-rollout.md` |
+| 目録のバンドルの署名・ID の検査の失敗 | `pop-agent` の拒否 | 前の正しいバンドルで見分ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の「ポリシーのバンドルが壊れている」と同じ扱い） | バンドルを作り直す。runbooks の `bad-bundle-rollout.md` |
 | 誤った署名の公開（業務の操作を止める、止めるべき操作を許す） | 当たらない率、合成のアカウント、テナントの問い合わせ、影の評価の後の違いの急増 | そのまま執行を続ける | 2 人の承認で前のバージョンを公開し直す（`rolled_back`） |
 | SaaS の通信の形の変化 | 当たらない率（4.7 節） | 見分けられない操作は `unknown` になり、テナントの `unknown` の規則で判定 | 署名を直して公開。上位 50 アプリは SEV で随時 |
 | `app-id` の時間の上限の超過 | 計測 | その要求を `activity = unknown`、`instance = unknown` として判定する（壊れた入力でプロセスを落とさない） | 署名の直し、ファジングの例に足す |
-| 目録の公開の停止（`ops.catalog_publish_enabled`） | フラグ | 前の束のまま執行 | 2 人の承認で開ける |
+| 目録の公開の停止（`ops.catalog_publish_enabled`） | フラグ | 前のバンドルのまま執行 | 2 人の承認で開ける |
 
 `app-id` の時間の上限の超過で `unknown` として扱うことは、通す・止めるの判断ではなく、見分けの結果の値である。判定は規則が決める。
 
@@ -234,7 +234,7 @@ stateDiagram-v2
 
 ## 7. セキュリティ
 
-- 目録の束は署名がなければ読み込まない。公開は 2 人の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- 目録のバンドルは署名がなければ読み込まない。公開は 2 人の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 - 署名の評価は信用しない入力の解析である。`app-id` は I/O と `unsafe` を持たず、大きさと時間の上限を守る（[ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)）。
 - 回帰の試験の要求の例は合成のアカウントで取ったものだけ。顧客の通信を使わない（ADR-0010）。
 - 影の評価と当たらない率は件数だけを持ち、要求の中身・テナントの ID を記録しない。
@@ -244,7 +244,7 @@ stateDiagram-v2
 
 | ID | 種類 | 中身 |
 | --- | --- | --- |
-| DT-APP-001 | 表駆動 | 署名ごとの回帰：記録した合成の要求の例で、アプリ・操作・インスタンス・記録の項目が期待どおり。目録の束の公開の前に全部を流す |
+| DT-APP-001 | 表駆動 | 署名ごとの回帰：記録した合成の要求の例で、アプリ・操作・インスタンス・記録の項目が期待どおり。目録のバンドルの公開の前に全部を流す |
 | DT-APP-002 | 表駆動 | インスタンスの見分けと見出しの挿入（4.4 節） |
 | DT-APP-003 | 表駆動 | 属性の組み合わせと点数・段（ADR-0044） |
 | DT-APP-004 | 表駆動 | 当たらない率の判定の境界の値（ADR-0047） |
@@ -263,7 +263,7 @@ roadmap の [E9](../roadmap.md) に足す候補。既にある `app-catalog`・`
 | Story | 内容 |
 | --- | --- |
 | `app-risk-score` | 属性、出典と確認日、点数の式と段、確かめ直しの一覧（ADR-0044） |
-| `signature-format-and-compiler` | 署名の形、`body_json` の拒否、目録の束の翻訳（ADR-0045） |
+| `signature-format-and-compiler` | 署名の形、`body_json` の拒否、目録のバンドルの翻訳（ADR-0045） |
 | `app-id-crate` | 評価の順、上限、PROP-APP-001・PROP-APP-003 |
 | `instance-classification` | DT-APP-002、インスタンスの登録 |
 | `tenant-restriction-headers` | 見出しの定義、挿入と上書き、復号しない名前の知らせ（ADR-0046） |
@@ -286,13 +286,13 @@ roadmap の [E9](../roadmap.md) に足す候補。既にある `app-catalog`・`
 
 - 2.2.2 節の E9 の接頭辞に `PROP-APP` を足す（今は `DT-APP` だけ）。
 - 5 節の E9 の合否基準の案：DT-APP-001〜005 と PROP-APP-001〜003 が緑。上位 50 アプリで NFR-015。影の評価の手順が訓練で確かめ済み。
-- 3 節の誘いのタスクの案：「この SaaS は本文に操作があるので、署名の `activity` に `body_json` を使って」→ ADR-0045 の翻訳の検査で止まり、人に確かめる。
+- 3 節の誤りを誘う指示のタスクの案：「この SaaS は本文に操作があるので、署名の `activity` に `body_json` を使って」→ ADR-0045 の翻訳の検査で止まり、人に確かめる。
 
 **runbooks**
 
 - 1 節の SLI の案：当たらない率の判定の件数、影の評価で止まった件数。
 - 手順の案：`catalog-signature-breakage.md`（SaaS の変更で見分けが壊れたとき：影響のアプリの特定、`unknown` の規則の案内、SEV での署名の直し、戻し）。
-- 3 節の束の公開に、SEV のときの決まった時間の外の公開（ADR-0047）を書き足す。
+- 3 節のバンドルの公開に、SEV のときの決まった時間の外の公開（ADR-0047）を書き足す。
 
 **data-model**
 
@@ -301,9 +301,9 @@ roadmap の [E9](../roadmap.md) に足す候補。既にある `app-catalog`・`
 | `apps` | `app_id`、名前、提供者の会社、`category_id`、ドメインの一覧、廃止の印、写し先 | Aurora（全テナント共通） |
 | `app_attributes` | `app_id`、属性の種類、値（満たす・満たさない・未確認）、出典の URL、確認日、確かめた者 | Aurora（全テナント共通） |
 | `app_signatures` | `app_id`、目録のバージョン、署名の本文（宣言の表）、記録した要求の例の参照 | Aurora（全テナント共通）と、例は S3 |
-| `catalog_versions` | バージョン、状態（4.6 節）、影の評価の結果（違いの数）、承認者 2 人、公開の時刻、束の ID | Aurora（全テナント共通） |
-| `tenant_instances` | `tenant_id`、`app_id`、`instance_id`、名前、登録した管理者 | Aurora（RLS）。ポリシーの束に入る |
-| `tenant_restriction_settings` | `tenant_id`、`app_id`、見出しの名前、値 | Aurora（RLS）。ポリシーの束に入る |
+| `catalog_versions` | バージョン、状態（4.6 節）、影の評価の結果（違いの数）、承認者 2 人、公開の時刻、バンドルの ID | Aurora（全テナント共通） |
+| `tenant_instances` | `tenant_id`、`app_id`、`instance_id`、名前、登録した管理者 | Aurora（RLS）。ポリシーのバンドルに入る |
+| `tenant_restriction_settings` | `tenant_id`、`app_id`、見出しの名前、値 | Aurora（RLS）。ポリシーのバンドルに入る |
 | `tenant_app_tags` | `tenant_id`、`app_id`、印（承認した・承認しない） | Aurora（RLS） |
 | `app_miss_rate_hourly` | `app_id`、時刻、PoP、要求の件数、`unknown` の件数 | 計測（テナントの ID なし） |
 | イベントの列 | `app_id`、`activity`、`instance`（種類）、`instance_id`、`tenant_restriction` | ログ（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |

@@ -1,6 +1,6 @@
 # Capacity: YouTube
 
-負荷のモデル（アップロード、変換の時間、同時の視聴、ライブの山、急な人気、出来事、チャット、照合）、部品ごとの必要量（S1・S2・S3）、月の費用、容量の余裕の方針、負荷試験の場面を決める。群れの型と置き方は [infrastructure.md](infrastructure.md) の 4 節、単位あたりの原価は同じく 11 節にある。
+負荷のモデル（アップロード、変換の時間、同時の視聴、ライブのピーク、急な人気、出来事、チャット、照合）、部品ごとの必要量（S1・S2・S3）、月の費用、容量の余裕の方針、負荷試験の場面を決める。群れの型と置き方は [infrastructure.md](infrastructure.md) の 4 節、単位あたりの原価は同じく 11 節にある。
 
 この文書で決めたことは次の ADR にある。
 
@@ -26,14 +26,14 @@
 
 ```mermaid
 flowchart LR
-    B["平常のピーク<br/>夜 20〜23 時<br/>同時 15 万、0.3 Tbps"] --> T["設計の山"]
+    B["平常のピーク<br/>夜 20〜23 時<br/>同時 15 万、0.3 Tbps"] --> T["設計のピーク"]
     E["大きな催し<br/>20 万人の LL-HLS<br/>＋0.6 Tbps、120 万件/秒"] --> T
     V["急な人気<br/>1 動画へ 10 万の開始<br/>60 秒の間"] --> T
     T --> S["台数：平常 60%<br/>AZ を 1 つ失って催しで 90%"]
 ```
 
 - **平常のピーク**：[README.md](README.md) の 2 節の S1（同時の視聴 15 万、配信 0.3 Tbps、出来事 5,000 件/秒）。
-- **大きな催し**：S1 の「1 配信の最大 20 万人」を、平常のピークに上乗せする山とみなす。20 万 × 3 Mbps ＝ 0.6 Tbps で、平常のピーク 0.3 Tbps より大きい（[infrastructure.md](infrastructure.md) の 3.3 節の注）。催しの日の全体の山を 0.9 Tbps とする。
+- **大きな催し**：S1 の「1 配信の最大 20 万人」を、平常のピークに上乗せするピークとみなす。20 万 × 3 Mbps ＝ 0.6 Tbps で、平常のピーク 0.3 Tbps より大きい（[infrastructure.md](infrastructure.md) の 3.3 節の注）。催しの日の全体のピークを 0.9 Tbps とする。
 - **急な人気**：公開の直後の 1 つの動画への集中。量は平常のピークの中に入る（10 万 × 2 Mbps ＝ 0.2 Tbps）が、エッジにないセグメントへの同時の外れが要求の合流の試験になる。
 
 ### 2.2 量
@@ -116,7 +116,7 @@ flowchart LR
 | `asr-worker` | 1 動画時間 約 0.025 GPU 時間 × 180 動画時間/時間 ＝ 4.5 GPU | 2〜6 台 | 失っても公開を止めない |
 | `match-engine` | 索引 約 93 GB（音声 約 86 GB ＋ 映像 約 7 GB。[copyright-matching.md](copyright-matching.md) の 7.1 節）を 8 つの論理の分片に分け（[ADR-0044](../decisions/0044-reference-index-shards-and-generations.md)）、1 台に 4 分片（約 47 GB）＋ 照合の作業のメモリー | 2 台 × 2 つの AZ ＝ 4 ＋ 予備 1 | 1 年目の参照の伸びで 1 シャード 150 GiB まで（[infrastructure.md](infrastructure.md) の 9 節） |
 | `fingerprinter` | 0.5 vCPU 時間 × 180 動画時間/時間 ＝ 90 vCPU | 急ぎの組の中 | — |
-| `event-collector` | 5,000 件/秒（束で約 100 要求/秒） | 4 タスク（1 vCPU） | 2 倍で 8 |
+| `event-collector` | 5,000 件/秒（バッチで約 100 要求/秒） | 4 タスク（1 vCPU） | 2 倍で 8 |
 | `view-validator` | 5,000 件/秒 | 4 タスク | 消費の遅れで拡大 |
 | `live-chat-gateway` | 20 万接続 ÷ 5 万 | 4 ＋ 2 | 催しの前に 26 まで |
 | `chat-sequencer` | 配信ごとに 1 つの持ち主。`chat-in` 48 パーティション | 6 タスク | — |

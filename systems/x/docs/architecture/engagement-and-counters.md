@@ -8,7 +8,7 @@
 | --- | --- |
 | [0022](../decisions/0022-engagement-relations-and-writes.md) | いいねは投稿の側と利用者の側の 2 つの向きの表を正本にし、リポストは `reposts` を正本にする。状態が変わったときだけ出来事を出す。ブックマークは本人だけの表。いいねした人の一覧は投稿の作者だけ、利用者のいいねの一覧は本人だけが見られる |
 | [0023](../decisions/0023-counter-aggregation-and-reconciliation.md) | `engagement` の流れの鍵を「投稿の ID と利用者の ID の下 3 ビット」にし、数の写しは Valkey の投稿ごとのハッシュに部分ごとの最後の連番を持って Function で冪等に足す。返信・引用の数も、投稿の書き込みが `engagement` の流れへ出す。書き戻しは 60 秒、照合は静かな投稿で数え直す |
-| [0024](../decisions/0024-view-counts-ingest-and-approximation.md) | 閲覧は「画面に 50% 以上が 500ms 以上出た」こと。Ingest はクライアントの束を、閲覧者のセッションで分けた鍵で `views` の流れへ入れる。集計は位置を先に記録してから足し（数えすぎない）、データレイクとの日ごとの補正で上にだけ直す。表示は減らない |
+| [0024](../decisions/0024-view-counts-ingest-and-approximation.md) | 閲覧は「画面に 50% 以上が 500ms 以上出た」こと。Ingest はクライアントのバッチを、閲覧者のセッションで分けた鍵で `views` の流れへ入れる。集計は位置を先に記録してから足し（数えすぎない）、データレイクとの日ごとの補正で上にだけ直す。表示は減らない |
 
 ## 1. 目的と範囲
 
@@ -119,7 +119,7 @@ sequenceDiagram
 - Function `cnt_apply(key, sub, shard_id, seq, deltas)`：`shard_id` が `s{sub}` と同じで `seq ≤ l{sub}` なら何もしない。それ以外は数を足し、`l{sub}`・`s{sub}`・`t` を書く。
   - シャードが違うときに受けるのは、シャードの分割・併合の後、親のシャードを読み終えてから子を読む（KCL の順）ことに頼る。同じ分ける鍵の連番が子のシャードで親より大きくなるかは、AWS の文書で保証の書き方を確かめていない（**未検証**）。
 - 消費者の再起動・持ち主の交代で同じ出来事を読み直しても、`seq` の比較で 2 回足さない。
-- Relay の重複（送った後、outbox の行を消す前に落ちた）は、新しい連番で届くので防げない。まれで、1 回の束（最大 500 件）に限られる。照合（4.5 節）で直す。
+- Relay の重複（送った後、outbox の行を消す前に落ちた）は、新しい連番で届くので防げない。まれで、1 回のバッチ（最大 500 件）に限られる。照合（4.5 節）で直す。
 
 ### 4.3 集計
 
@@ -167,7 +167,7 @@ flowchart LR
 ### 5.1 定義と送り方
 
 - **閲覧**：ログインした人の画面に、投稿の面積の 50% 以上が 500ms 以上続けて出たこと。タイムライン・会話・プロフィール・検索・投稿の詳細で数える。本人の閲覧、同じ人の繰り返しも数える（本家の扱いに寄せた。出典は 2 節で**未検証**）。
-- クライアントは、閲覧を `(post_id, surface, shown_at)` で溜め、10 秒か 50 件ごとに束にして Ingest へ送る（[ADR-0005](../decisions/0005-event-log-and-outbox.md)）。束には `batch_id`（UUIDv7）を付け、送れなかったら同じ `batch_id` で 3 回まで再送する。アプリが背景に移るときにも送る。
+- クライアントは、閲覧を `(post_id, surface, shown_at)` で溜め、10 秒か 50 件ごとにバッチにして Ingest へ送る（[ADR-0005](../decisions/0005-event-log-and-outbox.md)）。バッチには `batch_id`（UUIDv7）を付け、送れなかったら同じ `batch_id` で 3 回まで再送する。アプリが背景に移るときにも送る。
 - ログインしていない人の閲覧は数えない。
 
 ### 5.2 Ingest と集計
@@ -187,18 +187,18 @@ sequenceDiagram
     alt 既に受けた
         I-->>C: 202
     else 新しい
-        I->>K: PutRecords 鍵はセッションのハッシュ, 1 束 1 レコード
+        I->>K: PutRecords 鍵はセッションのハッシュ, 1 バッチ 1 レコード
         I-->>C: 202
     end
     K->>S: 生の閲覧 データレイク
-    K->>A: 束
+    K->>A: バッチ
     A->>A: 5 秒ぶん投稿ごとに足す
     A->>A: シャードの読み終わりの位置を先に記録
     A->>V: HINCRBY pc:post_id view n
 ```
 
-- **鍵はセッションのハッシュ**（[ADR-0005](../decisions/0005-event-log-and-outbox.md) の表の「投稿の ID」から変える）。1 束に複数の投稿が入るので、投稿の ID で分けるとレコードの数が 50 倍になる。人気の投稿の閲覧が 1 つのシャードに集まることもなくなる。
-- 機械の送信を落とす規則（既定）：無効なセッション、1 セッションから 2 秒に 1 束を超える、1 分に 1,000 件を超える、存在しない投稿の ID の割合が 10% を超える。値は `ops.views.*`。
+- **鍵はセッションのハッシュ**（[ADR-0005](../decisions/0005-event-log-and-outbox.md) の表の「投稿の ID」から変える）。1 バッチに複数の投稿が入るので、投稿の ID で分けるとレコードの数が 50 倍になる。人気の投稿の閲覧が 1 つのシャードに集まることもなくなる。
+- 機械の送信を落とす規則（既定）：無効なセッション、1 セッションから 2 秒に 1 バッチを超える、1 分に 1,000 件を超える、存在しない投稿の ID の割合が 10% を超える。値は `ops.views.*`。
 - **数えすぎない**：Aggregator は、読み終わりの位置を先に記録してから Valkey に足す。足す前に落ちたら、その 5 秒ぶんを失う（少なく数える）。2 回足すことはない。
 - **減らない**：`pc:` の `view` は足すだけ。書き戻しは `GREATEST`。
 - **補正**：毎日、データレイクの生の閲覧（同じ機械の送信の規則で落とした後）を投稿ごとに集計し、写しより 1% 以上多い投稿は、写しと `post_counters` をデータレイクの値まで上げる。写しのほうが多い投稿は直さない（減らさない）が、件数を記録する。
@@ -209,7 +209,7 @@ sequenceDiagram
 | 項目 | 値 |
 | --- | --- |
 | 閲覧 | 1 日 5 億件、ピーク 2 万件/秒 |
-| 束（平均 25 件） | ピーク 800 レコード/秒、1 レコード平均 2 KB |
+| バッチ（平均 25 件） | ピーク 800 レコード/秒、1 レコード平均 2 KB |
 | Kinesis の書き込み | ピーク約 1.6 MB/秒（オンデマンドの既定 4 MB/秒の中） |
 | Valkey の書き込み | 5 秒ごとに、変わった投稿の数（ピークで数万件）の `HINCRBY` |
 
@@ -231,7 +231,7 @@ S3（1 日 600 億件）の量と費用は [capacity.md](capacity.md) で見積�
 | Relay の重複 | 数が多くなる | 照合の差 | 照合で直す |
 | 照合の差が続く | 消費者の欠陥 | `counter_reconcile_log` | intent を起票（[quality.md](../quality.md) の 4.1 節） |
 | Ingest の障害 | 閲覧を失う | Ingest の受け付けと集計の差 | 戻さない（概算）。日ごとの補正でデータレイクにある分は戻る |
-| Kinesis の `views` の抑制 | Ingest が送れない | `WriteProvisionedThroughputExceeded` | 束を手元で 30 秒まで溜めて再送、超えたら捨てる |
+| Kinesis の `views` の抑制 | Ingest が送れない | `WriteProvisionedThroughputExceeded` | バッチを手元で 30 秒まで溜めて再送、超えたら捨てる |
 | 殺到する投稿 | `engagement` の outbox が溜まる | outbox の流れごとの年齢 | 4.6 節。数の遅れとして受け入れる |
 
 ## 8. 上限
@@ -243,7 +243,7 @@ S3（1 日 600 億件）の量と費用は [capacity.md](capacity.md) で見積�
 | Aggregator のまとめの時間 | いいねなど 1 秒、閲覧 5 秒 | `ops.counters.*` |
 | 書き戻しの間隔 | 60 秒 | `ops.counters.writeback_interval` |
 | 照合の静かさ | 5 分 | `ops.counters.reconcile_quiet` |
-| 閲覧の束 | 10 秒か 50 件 | `ops.views.batch_*`（クライアントは起動の時に読む） |
+| 閲覧のバッチ | 10 秒か 50 件 | `ops.views.batch_*`（クライアントは起動の時に読む） |
 | ブックマーク | 1 人 10,000 件 | `ops.engagement.max_bookmarks` |
 
 ## 9. data-model への項目
@@ -261,9 +261,9 @@ S3（1 日 600 億件）の量と費用は [capacity.md](capacity.md) で見積�
 | `counter_reconcile_log` | `id`（UUIDv7）、`target`、`field`、`replica`、`canonical`、`checked_at` | K4 の計測 |
 | `view_daily_corrections` | `post_id`、`day`、`lake_count`、`replica_count`、`applied` | 日ごとの補正の記録 |
 | outbox の出来事 | `engagement` の流れ：`like.*`・`repost.*`・`reply.*`・`quote.*`・`bookmark.*`。鍵 `"{post_id}:{sub}"` | [ADR-0005](../decisions/0005-event-log-and-outbox.md) の鍵を細かくした |
-| Kinesis `views` | 鍵はセッションのハッシュ。1 レコード 1 束 | Ingest だけが書く |
+| Kinesis `views` | 鍵はセッションのハッシュ。1 レコード 1 バッチ | Ingest だけが書く |
 | Valkey `pc:{post_id}`・`uc:{user_id}` | 数、`l0`〜`l7`、`s0`〜`s7`、`t` | Functions `cnt_apply`・`cnt_set` |
-| Valkey `pcd:{aggregator_id}`・`vbatch:{batch_id}` | 書き戻しの対象、閲覧の束の重複 | |
+| Valkey `pcd:{aggregator_id}`・`vbatch:{batch_id}` | 書き戻しの対象、閲覧のバッチの重複 | |
 | DB のロール `counter_reconciler` | 正本の数だけを読む | 本人だけの表は件数だけ |
 
 ## 10. テストと性質

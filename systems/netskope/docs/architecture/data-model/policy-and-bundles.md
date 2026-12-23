@@ -1,9 +1,9 @@
-# Data model: ポリシーと束
+# Data model: ポリシーとバンドル
 
-ポリシーのバージョンと遷移、バージョンの内容の節、テナントの束、共通の束、PoP の適用の報告、社員への知らせ。署名の境界の連番・署名の記録・役割の写し。振る舞いは [policy-model-and-engine.md](../policy-model-and-engine.md)、[admin-console-and-policy-lifecycle.md](../admin-console-and-policy-lifecycle.md)、[delivery.md](../delivery.md)。方針は [ADR-0006](../../decisions/0006-policy-model-and-compilation.md)・[ADR-0033](../../decisions/0033-policy-bundle-layout-and-rule-bitsets.md)・[ADR-0034](../../decisions/0034-bundle-signing-sequence-and-distribution.md)・[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)・[ADR-0037](../../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)・[ADR-0038](../../decisions/0038-shadow-evaluation-on-pop.md)・[ADR-0039](../../decisions/0039-admin-roles-publish-approval-and-audit-chain.md)・[ADR-0078](../../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)。
+ポリシーのバージョンと遷移、バージョンの内容の節、テナントのバンドル、共通のバンドル、PoP の適用の報告、社員への知らせ。署名の境界の連番・署名の記録・役割の写し。振る舞いは [policy-model-and-engine.md](../policy-model-and-engine.md)、[admin-console-and-policy-lifecycle.md](../admin-console-and-policy-lifecycle.md)、[delivery.md](../delivery.md)。方針は [ADR-0006](../../decisions/0006-policy-model-and-compilation.md)・[ADR-0033](../../decisions/0033-policy-bundle-layout-and-rule-bitsets.md)・[ADR-0034](../../decisions/0034-bundle-signing-sequence-and-distribution.md)・[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)・[ADR-0037](../../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)・[ADR-0038](../../decisions/0038-shadow-evaluation-on-pop.md)・[ADR-0039](../../decisions/0039-admin-roles-publish-approval-and-audit-chain.md)・[ADR-0078](../../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)。
 
 - Aurora の表は `policy-service` が書く（`shared_bundles` は `catalog-service` も）。バージョンの遷移は `transitionPolicyVersion()` だけが書き、遷移ごとに `policy_version_transitions` と `admin_audit_log` に行を足す。
-- 束の連番の正本は署名の境界にある（3 節）。Aurora の連番は写し（[../data-model.md](../data-model.md) の 3.4 節）。
+- バンドルの連番の正本は署名の境界にある（3 節）。Aurora の連番は写し（[../data-model.md](../data-model.md) の 3.4 節）。
 
 ## 1. ER 図
 
@@ -73,7 +73,7 @@ erDiagram
 
 ### 2.1 `policy_versions`
 
-テナントのポリシーのバージョン（DT-ADM-1）。policy-model-and-engine と admin-console-and-policy-lifecycle の列を合わせた（N1）。区分 C。1 テナント 1 年 数百行。`content` は S1 の上限の束で数 MiB（TOAST）。
+テナントのポリシーのバージョン（DT-ADM-1）。policy-model-and-engine と admin-console-and-policy-lifecycle の列を合わせた（N1）。区分 C。1 テナント 1 年 数百行。`content` は S1 の上限のバンドルで数 MiB（TOAST）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -107,9 +107,9 @@ erDiagram
 | `settings.redaction` | 伏せ方の規則（項目ごとに `drop`・`hmac`・`truncate_ip`・`keep`） | `settings_editor` | [event-logs-alerts-and-siem.md](../event-logs-alerts-and-siem.md) の DT-LOG-001（旧 `redaction_rules`） |
 | `settings.ca_rollout` | テナントの CA の `distributing` の間、復号する組の集合 | `settings_editor` | [tls-interception.md](../tls-interception.md) の DT-TLS-4 |
 | `settings.notification` | 止めた画面と注意の画面の言葉、問い合わせ先、`coach` の許しの期限（規則ごと） | `settings_editor` | [inline-proxy.md](../inline-proxy.md) |
-| `objects` | 規則が参照するテナントの部品の写し（`compiled` で入れる）：DLP のプロファイル・辞書・例外、独自の分類、脅威の例外、ハッシュの許可の一覧、インスタンス、テナントの制限の見出し。DLP の索引は束の ID だけ | 写すのは `policy-service` | [ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md) |
+| `objects` | 規則が参照するテナントの部品の写し（`compiled` で入れる）：DLP のプロファイル・辞書・例外、独自の分類、脅威の例外、ハッシュの許可の一覧、インスタンス、テナントの制限の見出し。DLP の索引はバンドルの ID だけ | 写すのは `policy-service` | [ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md) |
 
-- 段階・影のバージョンの `settings` は束に入れない。設定はいつも `active` のものを当てる（ADR-0036）。
+- 段階・影のバージョンの `settings` はバンドルに入れない。設定はいつも `active` のものを当てる（ADR-0036）。
 - 設定の節で検査を飛ばす範囲を広げる変更（障害の時の型を弱める、`tls_bypass`・`client_exceptions` の追加）を含む公開は、`single` のテナントでも作成者と別の人の承認を要する（ADR-0039）。
 
 ### 2.2 `policy_version_transitions`
@@ -126,13 +126,13 @@ erDiagram
 
 ### 2.3 `policy_bundles`
 
-署名したテナントの束。本体は S3（`policy/<tenant_id>/<bundle_id 16 進>`）。区分 C。1 テナント 1 年 数百〜数千行。
+署名したテナントのバンドル。本体は S3（`policy/<tenant_id>/<bundle_id 16 進>`）。区分 C。1 テナント 1 年 数百〜数千行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー（`bundle_seq` と） |
 | `bundle_seq` | `bigint` | NOT NULL | 境界が付けた値の写し |
-| `bundle_id` | `bytea` | NOT NULL | 束の内容のハッシュ。一意 |
+| `bundle_id` | `bytea` | NOT NULL | バンドルの内容のハッシュ。一意 |
 | `active_version_no` | `integer` | NOT NULL | |
 | `staged_version_no`・`shadow_version_no` | `integer` | NULL | |
 | `format_major` | `integer` | NOT NULL | 形のメジャー（ADR-0078） |
@@ -143,7 +143,7 @@ erDiagram
 
 ### 2.4 `shared_bundles`
 
-全テナントで共通の束。url-categories-and-threat-protection の `category_bundles`・`threat_bundles` と delivery の `shared_bundles` を合わせた（N7）。区分 U。S1 1 年 約 3,000 行（分類の差分 6 時間ごと、脅威の差分は速い経路で多い）。
+全テナントで共通のバンドル。url-categories-and-threat-protection の `category_bundles`・`threat_bundles` と delivery の `shared_bundles` を合わせた（N7）。区分 U。S1 1 年 約 3,000 行（分類の差分 6 時間ごと、脅威の差分は速い経路で多い）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -161,13 +161,13 @@ erDiagram
 
 ### 2.5 `pop_bundle_status`
 
-機械ごとの今の束（10 秒ごとの報告）。identity-and-provisioning の `identity_delta_applied` を `bundle_kind = identity` の行にした（N9）。区分 M。S1 約 24 台 ×（テナント 30 × 3 種類 ＋ 共通 8）≒ 2,400 行。変わった行だけを書き換える。
+機械ごとの今のバンドル（10 秒ごとの報告）。identity-and-provisioning の `identity_delta_applied` を `bundle_kind = identity` の行にした（N9）。区分 M。S1 約 24 台 ×（テナント 30 × 3 種類 ＋ 共通 8）≒ 2,400 行。変わった行だけを書き換える。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `machine_id` | `text` | NOT NULL | 主キー（`bundle_kind`、`tenant_key` と） |
 | `bundle_kind` | `text` | NOT NULL | `policy`・`identity`・`dlp_index`・共通の種類。`dlp_index` の行は、索引を指すポリシーを公開できるかの判断に使う（ADR-0037） |
-| `tenant_key` | `uuid` | NOT NULL | テナントの束は `tenant_id`、共通の束は全 0 の UUID（主キーに NULL を置かない） |
+| `tenant_key` | `uuid` | NOT NULL | テナントのバンドルは `tenant_id`、共通のバンドルは全 0 の UUID（主キーに NULL を置かない） |
 | `bundle_id` | `bytea` | NULL | `identity` は NULL |
 | `bundle_seq` | `bigint` | NOT NULL | `identity` は `id_seq` |
 | `format_major` | `integer` | NOT NULL | 作り手が最も古い受け手を知る（ADR-0078） |
@@ -190,14 +190,14 @@ erDiagram
 
 ### 3.1 `bundle_seq_counters`
 
-束の種類とテナントごとの最後の連番（N5）。
+バンドルの種類とテナントごとの最後の連番（N5）。
 
 | 列 | 説明 |
 | --- | --- |
 | `bundle_kind` | [../data-model.md](../data-model.md) の 3.4 節の種類 |
-| `tenant_id` | テナントの束はテナント、共通の束は NULL |
+| `tenant_id` | テナントのバンドルはテナント、共通のバンドルは NULL |
 | `last_seq` | 署名のたびに 1 進める |
-| `last_content_hash` | 最後に署名した束の内容のハッシュ（ID の差分は最後の outbox の位置も） |
+| `last_content_hash` | 最後に署名したバンドルの内容のハッシュ（ID の差分は最後の outbox の位置も） |
 | `updated_at` | |
 
 - 東京と大阪で同じ鍵の材料を使う（[design-log.md](../design-log.md)）。大阪で署名するときも、この表の写しの続きから進める。
@@ -209,10 +209,10 @@ erDiagram
 | 列 | 説明 |
 | --- | --- |
 | `bundle_kind`・`tenant_id`・`bundle_seq` | 鍵 |
-| `bundle_id` | 束の内容のハッシュ |
+| `bundle_id` | バンドルの内容のハッシュ |
 | `basis` | `admin_reauth`・`support_rollback`・`two_person`・`outbox`・`threat_fastpath` |
 | `evidence_ref` | 再認証の応答の ID、承認者、outbox の範囲 |
-| `signing_key_id` | 束の種類ごとの鍵（[security.md](../security.md) の 8 節の行 4・5・15） |
+| `signing_key_id` | バンドルの種類ごとの鍵（[security.md](../security.md) の 8 節の行 4・5・15） |
 | `signed_at` | |
 
 ### 3.3 `admin_role_replicas`
@@ -230,8 +230,8 @@ erDiagram
 
 | もの | 置き場所 | 中身 | 消え方 |
 | --- | --- | --- | --- |
-| 束の本体 | 機械のディスク（暗号化） | 最後に受け取った各種類の束。共通の束は `t_all` まで前の束も | 新しい束で置き換え |
+| バンドルの本体 | 機械のディスク（暗号化） | 最後に受け取った各種類のバンドル。共通のバンドルは `t_all` まで前のバンドルも | 新しいバンドルで置き換え |
 | 今の連番 | 機械のディスク | `(bundle_kind, tenant_id)` ごとの `bundle_seq`・`id_seq` | 置き換え。再起動の後も使う（ADR-0034） |
 | 組み立てた表 | `inline-proxy` のメモリ | ADR-0033 のビット集合の表（`TenantMap`） | 入れ替え |
-| 利用者の組のビット集合のため | 同上 | `(bundle_id, user_ref, id_seq)` を鍵 | 束か ID の層の入れ替え |
+| 利用者の組のビット集合のため | 同上 | `(bundle_id, user_ref, id_seq)` を鍵 | バンドルか ID の層の入れ替え |
 | 影の評価の集計 | `log-spool` → ログの保管の `shadow_diff_minutely` | テナント × PoP × 1 分の `(今の規則、影の規則、今の動作、影の動作、段)` ごとの件数、`undetermined_body`、飛ばした数 | 影の評価の終わりから 30 日（ADR-0038） |

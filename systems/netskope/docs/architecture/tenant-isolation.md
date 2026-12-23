@@ -17,7 +17,7 @@
 
 - テナントの決め方の規則（DT-TEN-1）と、決める場所
 - `tenant-context` の crate：`TenantContext`、`TenantMap`、`TenantScoped`
-- PoP の中で分けるもの（束、葉、DLP の索引、検査の結果のキャッシュ、接続の池、`coach` の許し、イベント）の分け方の一覧
+- PoP の中で分けるもの（バンドル、葉、DLP の索引、検査の結果のキャッシュ、接続の池、`coach` の許し、イベント）の分け方の一覧
 - テナントごとの資源の保証の分と借りの上限、DRR の待ち行列
 - PoP のテナントのデータの鍵の包み方
 - 制御の面のテナントの分け方（RLS、ログの区画）の引き継ぎ
@@ -66,7 +66,7 @@ PoP と制御の面で、テナントごとに分けるもの。新しい表や�
 
 | もの | 置き場所 | 分け方 | 引き方 |
 | --- | --- | --- | --- |
-| ポリシーの束 | `inline-proxy` のメモリ | テナントごとの束（署名とテナントを確かめて入れ替え。[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | `TenantMap<Bundle>` |
+| ポリシーのバンドル | `inline-proxy` のメモリ | テナントごとのバンドル（署名とテナントを確かめて入れ替え。[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | `TenantMap<Bundle>` |
 | 発行の CA の鍵 | HSM | 鍵のラベルに `tenant_id`。署名の直前に照合 | `TenantScoped<SignReq>`（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)） |
 | 葉の証明書 | 1 段目・2 段目のメモリ | テナントごとの LRU の表 | `TenantMap<LeafCache>`（[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md)） |
 | DLP の完全一致・指紋の索引 | `inline-proxy` のメモリと PoP のディスク | テナントごとの表。ディスクはテナントのデータの鍵で暗号化 | `TenantMap<DlpIndex>`（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） |
@@ -78,7 +78,7 @@ PoP と制御の面で、テナントごとに分けるもの。新しい表や�
 | イベント | `log-spool` → 制御の面 | `TenantContext` からだけテナントを付ける。制御の面ではテナントの区画 | イベントの組み立ての型（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 | テナントの設定・ポリシー・利用者 | Aurora | FORCE RLS と `SET LOCAL app.tenant_id` | [Auth0 の ADR-0002](../../../auth0/docs/decisions/0002-tenancy-and-isolation.md) の形 |
 | 名前の解決の結果 | `inline-proxy` のメモリ | 分けない（公開の情報） | — |
-| 目録の束、URL の分類の束、信頼の一覧の束 | `inline-proxy` のメモリ | 分けない（全テナントで共通。[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)） | — |
+| 目録のバンドル、URL の分類のバンドル、信頼の一覧のバンドル | `inline-proxy` のメモリ | 分けない（全テナントで共通。[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)） | — |
 
 ### 4.2 テナントの決定
 
@@ -89,14 +89,14 @@ DT-TEN-1（テナントの決め方）：
 | 入口 | 証拠 | 決めるテナント | 利用者 | 記録 |
 | --- | --- | --- | --- | --- |
 | クライアントの流れ | 有効な端末の証明書 | 証明書のテナント | 証明書の利用者 | — |
-| クライアントの流れ | 失効・期限切れ・束にない証明書 | 決めない（流れを拒む） | — | PoP の計測（テナントのイベントにはしない） |
+| クライアントの流れ | 失効・期限切れ・バンドルにない証明書 | 決めない（流れを拒む） | — | PoP の計測（テナントのイベントにはしない） |
 | 明示のプロキシ | プロキシの名前（TLS の SNI の `proxy-<tenant>.<brand>.<domain>`） | 名前のテナント | `<brand>_pa` の Cookie の利用者。なければ復号の後に認証へ転送する（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)） | 送り元の IP が別のテナントの事務所なら `tenant_evidence_conflict` |
 | 明示のプロキシ | 名前はあるが、どのテナントのものでもない（解約したテナントの名前など） | 決めない（止める。事務所の IP に落とさない） | — | PoP の計測（テナントのイベントにはしない） |
 | 明示のプロキシ | 名前なし（PAC の `HTTPS` の型を使えないブラウザ。`proxy.<brand>.<domain>:8080`）、送り元の IP が登録した事務所の範囲 | 事務所の IP のテナント | 同上 | — |
 | 明示のプロキシ | 名前なし、登録した範囲の外 | 決めない（どのテナントの規則も当てずに止める） | — | PoP の計測（テナントのイベントにはしない） |
 
 - 事務所の送り元の IP の範囲は、全テナントで重ならないことを DB の除外の制約で守る（`tenant_office_ranges` の `cidr` に GiST の除外の制約。[Airbnb の日付の範囲の排他](../../../airbnb/docs/decisions/0002-availability-representation-and-double-booking.md)と同じ形）。
-- 長い接続の途中で端末の証明書が失効したら、`inline-proxy` は見出しの `cert_serial` を束の失効の一覧と照らし、その接続の新しい取引を止める（NFR-012）。
+- 長い接続の途中で端末の証明書が失効したら、`inline-proxy` は見出しの `cert_serial` をバンドルの失効の一覧と照らし、その接続の新しい取引を止める（NFR-012）。
 
 ### 4.3 TenantContext の型
 
@@ -105,7 +105,7 @@ DT-TEN-1（テナントの決め方）：
 - `TenantContext` を作る関数は、`tunnel-gw` の `from_entry_evidence` と、`inline-proxy` の `from_handoff` の 2 つだけ。外から組み立てる関数を持たない。
 - テナントごとの表は `TenantMap<T>` で、`get(&TenantContext)` だけを持つ。全テナントを回すのは、数を数える型（件数、メモリの量）だけ。
 - PoP の中の部品の間（`inline-proxy` → `pop-keyservice`・`scan-broker`・`log-spool`）の依頼は `TenantScoped<Req>` で送り、相互 TLS の上だけに流す。
-- `TenantId` の中身を取り出すのは、イベントの符号化と束の署名の照合の 2 か所だけ（clippy の `disallowed-methods`）。
+- `TenantId` の中身を取り出すのは、イベントの符号化とバンドルの署名の照合の 2 か所だけ（clippy の `disallowed-methods`）。
 - `tenant-context` の crate の変更は、テックリードと QA の承認を要する（CODEOWNERS）。
 
 ### 4.4 資源の上限と公平な待ち
@@ -124,7 +124,7 @@ DT-TEN-2（資源の上限を超えたとき）：
 | 帯域 | — | 置かない | 見張りで知らせる | — |
 | ログのイベント | — | 置かない（利用者の数 × 2 万件/日を目安に見張る） | 手元にためる | — |
 
-- 重み `w` は契約の利用者の数（最小 100）。`Σw` は、その PoP に流れが来ているテナントの和。契約の数はポリシーの束と一緒に配る。
+- 重み `w` は契約の利用者の数（最小 100）。`Σw` は、その PoP に流れが来ているテナントの和。契約の数はポリシーのバンドルと一緒に配る。
 - 保証の分を超えて借りている分は、他のテナントが保証の分を求めたときに、新しい依頼から返す。
 
 ### 4.5 PoP のテナントのデータの鍵
@@ -141,7 +141,7 @@ sequenceDiagram
 
     PS->>KMS: データの鍵を作り包む（wrapped_by_kms）
     PS->>PS: PoP の HSM の包みの公開鍵で包み直す（wrapped_by_pop_hsm）
-    PS-->>AG: 束と一緒に wrapped_by_pop_hsm を配る
+    PS-->>AG: バンドルと一緒に wrapped_by_pop_hsm を配る
     AG->>AG: PoP のディスクに置く
     Note over AG,P: 機械の再起動（制御の面が止まっていてもよい）
     P->>KS: wrapped_by_pop_hsm を開ける依頼（TenantScoped）
@@ -159,7 +159,7 @@ sequenceDiagram
 - Aurora：FORCE RLS と `SET LOCAL app.tenant_id`、UUIDv7（[Auth0 の ADR-0002](../../../auth0/docs/decisions/0002-tenancy-and-isolation.md)、roadmap の `aurora-and-rls`）。
 - ログの保管と検索：テナントの ID で分けた区画と、検索と書き出しの RLS（[Datadog の ADR-0003](../../../datadog/docs/decisions/0003-tenancy-cells-and-isolation.md)、[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
 - 管理の画面の API の速さの上限：テナントごと（[Salesforce の ADR-0005](../../../salesforce/docs/decisions/0005-tenancy-and-governor-limits.md) の考え方）。値は admin-console-and-policy-lifecycle の領域が決める。
-- 束の署名：テナントのポリシーの束は、テナントの公開の記録と照らしてから署名する（[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)）。束にはテナントの ID が入り、`pop-agent` は束のテナントと、配られた先のテナントの表の行が一致することを確かめる（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。
+- バンドルの署名：テナントのポリシーのバンドルは、テナントの公開の記録と照らしてから署名する（[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)）。バンドルにはテナントの ID が入り、`pop-agent` はバンドルのテナントと、配られた先のテナントの表の行が一致することを確かめる（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。
 
 ### 4.7 見張りのテナント
 
@@ -216,7 +216,7 @@ sequenceDiagram
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| 見出しのテナントが束にない（新しいテナントの束がまだ届かない） | `inline-proxy` の受け付け | どの規則も当てずに閉じる | 束の到着。新しいテナントの開始の手順で、束の適用を確かめてから端末の登録を開ける |
+| 見出しのテナントがバンドルにない（新しいテナントのバンドルがまだ届かない） | `inline-proxy` の受け付け | どの規則も当てずに閉じる | バンドルの到着。新しいテナントの開始の手順で、バンドルの適用を確かめてから端末の登録を開ける |
 | 見張りのテナントの確かめの失敗 | `watch` の 5 分ごとの確かめ | page（SEV1 の候補）。テナントの取り違えの疑いとして、該当の PoP の drain を判断 | [runbooks/incident-response.md](../runbooks/incident-response.md) |
 | PoP の HSM の 2 台の停止の中の機械の再起動 | データの鍵を開けられない | その機械は DLP の完全一致の索引を読めない。DLP の規則の評価は `dlp_inline.error`（DT-FAIL-1 の F07・F08） | HSM の回復。負荷の分散で別の機械へ |
 | 制御の面の障害の中の機械の再起動 | — | `wrapped_by_pop_hsm` で開けて動き続ける | — |
@@ -250,7 +250,7 @@ sequenceDiagram
 | ID | 性質 |
 | --- | --- |
 | PROP-TEN-1 | 任意の受け渡しの見出しの列で、`TenantContext` のテナントが見出しの `tenant_id` と一致し、`from_entry_evidence`・`from_handoff` の外で作られない |
-| PROP-TEN-2 | 多くのテナントの接続（クライアント、明示のプロキシ、事務所の IP）を混ぜた任意の列で、判定に使った束・葉の証明書の発行の CA・DLP の索引・検査の結果のキャッシュ・接続の池・`coach` の許し・記録したイベントのテナントが、すべて接続のテナントと一致する。テナントを決められない接続はどの規則も当てずに止まる |
+| PROP-TEN-2 | 多くのテナントの接続（クライアント、明示のプロキシ、事務所の IP）を混ぜた任意の列で、判定に使ったバンドル・葉の証明書の発行の CA・DLP の索引・検査の結果のキャッシュ・接続の池・`coach` の許し・記録したイベントのテナントが、すべて接続のテナントと一致する。テナントを決められない接続はどの規則も当てずに止まる |
 | PROP-TEN-3 | テナント A のデータの鍵で、テナント B の索引を開けられない。`wrapped_by_pop_hsm` は、作った PoP の HSM でだけ開けられる |
 | PROP-TEN-4 | 任意の依頼の列で、流れのあるテナントが受ける量は、長い区間で保証の分以上。どのテナントも借りの上限を超えない |
 | PROP-TEN-5 | 任意の証拠の組で、テナントの決定が DT-TEN-1 のとおりになる。プロキシの名前のある明示のプロキシは、送り元の IP のテナントに左右されない |
@@ -262,7 +262,7 @@ sequenceDiagram
 | DT-TEN-1 | テナントの決め方（4.2 節） |
 | DT-TEN-2 | 資源の上限を超えたとき（4.4 節） |
 
-- 生成器：テナント 2〜50、それぞれの CA・束・DLP の索引・送り元の IP の範囲。接続を混ぜて並行に流し、束の入れ替え、葉のキャッシュの追い出し、HSM の再接続、機械の再起動を混ぜる（[quality.md](../quality.md) の 2.2.1 節 B）。
+- 生成器：テナント 2〜50、それぞれの CA・バンドル・DLP の索引・送り元の IP の範囲。接続を混ぜて並行に流し、バンドルの入れ替え、葉のキャッシュの追い出し、HSM の再接続、機械の再起動を混ぜる（[quality.md](../quality.md) の 2.2.1 節 B）。
 - コンパイルの検査：`TenantMap::get` に `TenantContext` 以外を渡すコードがコンパイルに通らない（compile-fail のテスト）。
 - 負荷の試験：4.9 節の場面（1 テナントの 10 倍）で NFR-013。
 - 本番：見張りのテナントの 5 分ごとの確かめ（4.7 節）。
@@ -313,7 +313,7 @@ roadmap の E13 の `tenant-context-type`・`per-tenant-resource-limits`・`cana
 | Aurora `tenant_keys`（旧 `tenant_data_keys`。dlp の `tenant_edm_keys` と 1 つの表。[data-model.md](data-model.md) の 7 節の N10） | `tenant_id`、`key_kind`、`generation`、`wrapped_by_kms`、`kms_key_arn`、`created_at`、`retired_at` |
 | Aurora `pop_wrapped_keys` | `tenant_id`、`key_kind`、`generation`、`pop_id`、`wrapped_by_pop_hsm`、`pop_hsm_key_label` |
 | Aurora `canary_tenants` | `tenant_id`、役割（`a`・`b`）、確かめの URL |
-| 束 テナントの資源の設定 | `tenant_id`、`contracted_users`、端末ごとの上限 |
+| バンドル テナントの資源の設定 | `tenant_id`、`contracted_users`、端末ごとの上限 |
 | イベントに足す項目 | `tenant_evidence_conflict`、上限で拒んだ理由のコード |
 
 ## 未決の問い（intent へ）

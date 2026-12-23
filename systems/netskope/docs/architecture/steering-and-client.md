@@ -1,6 +1,6 @@
 # Steering and client: Netskope
 
-端末のクライアント（`<brand>-client`）と、社員の通信を PoP へ運ぶ通り道（steering）の設計。全体像は [README.md](README.md) にある。トンネルの形と PoP の選び方は [ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md)、どの PoP にも届かないときの振る舞いは [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)、端末の証明書は [ADR-0012](../decisions/0012-identity-federation-and-user-binding.md) で決めている。この文書は、それを OS ごとの捕まえ方（[ADR-0014](../decisions/0014-client-traffic-capture-per-os.md)）、場所の判定と捕らわれのポータル（[ADR-0015](../decisions/0015-network-location-and-captive-portal.md)）、流れの生死の見張りと切り替えの時間（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)）、端末の状態（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)）、クライアントの更新（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)）に落とす。
+端末のクライアント（`<brand>-client`）と、社員の通信を PoP へ運ぶ通り道（steering）の設計。全体像は [README.md](README.md) にある。トンネルの形と PoP の選び方は [ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md)、どの PoP にも届かないときの振る舞いは [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)、端末の証明書は [ADR-0012](../decisions/0012-identity-federation-and-user-binding.md) で決めている。この文書は、それを OS ごとの捕まえ方（[ADR-0014](../decisions/0014-client-traffic-capture-per-os.md)）、場所の判定とキャプティブポータル（[ADR-0015](../decisions/0015-network-location-and-captive-portal.md)）、流れの生死の見張りと切り替えの時間（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)）、端末の状態（[ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)）、クライアントの更新（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)）に落とす。
 
 ## 1. 範囲
 
@@ -9,7 +9,7 @@
 - クライアントの通信の捕まえ方（Windows、macOS）と、送り先の名前の付け方
 - クライアントのステートマシン（候補の取得、接続、切り替え、どの PoP にも届かない）
 - 流れの形のクライアントの側（ADR-0003 の HTTP/3 と HTTP/2 への戻り）、生死の見張りと切り替えの時間
-- 例外の一覧の照合、捕らわれのポータル、事務所の中と外の判定
+- 例外の一覧の照合、キャプティブポータル、事務所の中と外の判定
 - 端末の状態の報告
 - クライアントの更新と段階の配布
 - PAC と明示のプロキシの入口（クライアントのない場合）のクライアントの側の決め事
@@ -39,8 +39,8 @@
 | ID | 要件 |
 | --- | --- |
 | REQ-STEER-1 | TCP の 80・443 の接続のうち、例外の一覧に当たらないものは、すべて PoP への流れで運ぶ。捕まえ損ねて直接に出る接続 0 |
-| REQ-STEER-2 | PoP を通さずに通した接続（どの PoP にも届かない、捕らわれのポータルの窓）は、`inspection_skipped` と理由のコードを手元に記録し、PoP に届いたら送る（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
-| REQ-STEER-3 | 例外の一覧、障害の時の型と上書き（クライアントの行）は、署名を確かめた束からだけ読み込む（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
+| REQ-STEER-2 | PoP を通さずに通した接続（どの PoP にも届かない、キャプティブポータルの窓）は、`inspection_skipped` と理由のコードを手元に記録し、PoP に届いたら送る（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
+| REQ-STEER-3 | 例外の一覧、障害の時の型と上書き（クライアントの行）は、署名を確かめたバンドルからだけ読み込む（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
 | REQ-STEER-4 | 流れの最初に、元の送り先（IP、ポート、名前）、場所（`office`・`remote`）、署名した端末の状態を PoP に渡す |
 | REQ-STEER-5 | 署名の合わない更新の包み、前より古い番号の包みを入れない |
 
@@ -55,9 +55,9 @@ intent の守るべき振る舞いのうち、「検査を飛ばして通した�
 | GSLB に届かないとき | DNS over HTTPS（EDNS）、次に端末の DNS（LDNS）に戻る | 同上 |
 | 社内のプロキシの後ろ | ゲートウェイに直接届かなければ、システムのプロキシの設定（PAC、WPAD、手の設定）を見て HTTP CONNECT で張る | 同上 |
 | Fail Close | トンネルを張れないときにすべての通信を止める。ドメイン・IP・証明書の固定の例外は通し、分類の例外は止める。RFC 1918 は既定で外す。クライアントの 136.0.0 から、事務所の中と外で別に有効にできる。Windows、macOS、iOS（iOS は 144.0.0 から試行） | [Creating a Steering Configuration](https://docs.netskope.com/en/creating-a-steering-configuration)（2026-12-21） |
-| 捕らわれのポータル | 1〜10 分の時間の間、ポータルの検出と処理のために Fail Close を当てない。検出できなければ Fail Close に戻る。Windows と macOS だけ | 同上 |
-| 事務所の中と外 | 動的な steering で、事務所の中の検出の設定を最大 3 つ選び、中と外で別の steering の設定を当てる。検出の方式（DNS か HTTP か）は、この頁には書かれていない | 同上（方式は**未検証**） |
-| クライアントの更新 | golden release というバージョンの系列があり、テナントが自動の更新と固定のバージョンを選ぶ。自動の更新は、PoP へのトンネルに通信が流れている間は動かない | [Golden Release updates](https://docs.netskope.com/en/golden-release-updates-between-142-0-0-and-144-0-0)（頁の存在だけを確かめた）、[コミュニティの投稿](https://community.netskope.com/next-gen-swg-2/netskope-client-upgrade-disruption-on-the-end-user-device-in-real-time-8442)（2026-12-21。公式の文書ではなく**未検証**） |
+| キャプティブポータル | 1〜10 分の時間の間、ポータルの検出と処理のために Fail Close を当てない。検出できなければ Fail Close に戻る。Windows と macOS だけ | 同上 |
+| 事務所の中と外 | 動的な steering で、事務所の中の検出の設定を最大 3 つ選び、中と外で別の steering の設定を当てる。検出の方式（DNS か HTTP か）は、このページには書かれていない | 同上（方式は**未検証**） |
+| クライアントの更新 | golden release というバージョンの系列があり、テナントが自動の更新と固定のバージョンを選ぶ。自動の更新は、PoP へのトンネルに通信が流れている間は動かない | [Golden Release updates](https://docs.netskope.com/en/golden-release-updates-between-142-0-0-and-144-0-0)（ページの存在だけを確かめた）、[コミュニティの投稿](https://community.netskope.com/next-gen-swg-2/netskope-client-upgrade-disruption-on-the-end-user-device-in-real-time-8442)（2026-12-21。公式の文書ではなく**未検証**） |
 | 対象の OS のバージョン | 公式の文書を確かめられなかった（第三者の資料の写しは互いに食い違う） | **未検証**（2026-12-21） |
 | 通信の捕まえ方（OS の仕組み）、端末の状態の確かめ方、切り替えの時間 | 公式の資料で確かめられなかった | **未検証**（2026-12-21） |
 
@@ -65,7 +65,7 @@ intent の守るべき振る舞いのうち、「検査を飛ばして通した�
 
 | 項目 | 本家 | 本システム | 理由 |
 | --- | --- | --- | --- |
-| 遅れの測り直し | セッションの間に測り直さない | 網の変化のたび、1 時間ごと、切り替えの後に測り直す | 近い PoP が戻ったら次の測り直しで戻す（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
+| 遅れの測り直し | セッションの間に測り直さない | ネットワークの変化のたび、1 時間ごと、切り替えの後に測り直す | 近い PoP が戻ったら次の測り直しで戻す（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
 | GSLB に届かないとき | DNS over HTTPS、端末の DNS | 前回の候補の一覧、次に PoP の固定の名前を DNS で引く | ADR-0003 |
 
 ## 4. 設計
@@ -79,7 +79,7 @@ flowchart LR
     app["端末のアプリ<br/>ブラウザ、SaaS のアプリ"]
     os["OS の部分<br/>Windows は WFP、macOS は NETransparentProxyProvider"]
     core["client-core（Rust）<br/>例外の照合、名前の対応、流れ"]
-    st["手元の状態<br/>束、候補、記録"]
+    st["手元の状態<br/>バンドル、候補、記録"]
     pop["PoP の tunnel-gw<br/>HTTP/3・HTTP/2"]
     direct["直接の送り先<br/>例外、ポータル"]
     gslb["gslb"]
@@ -93,11 +93,11 @@ flowchart LR
 
 | 部品 | 責務 |
 | --- | --- |
-| OS の部分 | TCP の 80・443 の接続を捕まえて `client-core` に渡す。UDP/443 の送信を止める。DNS の応答を観る。網の変化を知らせる |
+| OS の部分 | TCP の 80・443 の接続を捕まえて `client-core` に渡す。UDP/443 の送信を止める。DNS の応答を観る。ネットワークの変化を知らせる |
 | `client-core` | 例外の照合（DT-STEER-1）、`IP → 名前` の対応、流れの組み立て、ステートマシン（DT-STEER-4）、場所の判定とポータル（DT-STEER-2）、端末の状態の報告（DT-STEER-3）、手元の記録 |
-| 手元の状態 | 最後に受け取った束のクライアントの部分（例外の一覧、障害の時の型と上書き、場所の目印）、`gslb` の前回の候補、`inspection_skipped` の記録（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
+| 手元の状態 | 最後に受け取ったバンドルのクライアントの部分（例外の一覧、障害の時の型と上書き、場所の目印）、`gslb` の前回の候補、`inspection_skipped` の記録（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)） |
 
-束のクライアントの部分は、流れの上で PoP の `tunnel-gw` から受け取り、署名を確かめてから入れ替える（REQ-STEER-3）。PoP に届かない間は、最後の束を使い続ける。
+バンドルのクライアントの部分は、流れの上で PoP の `tunnel-gw` から受け取り、署名を確かめてから入れ替える（REQ-STEER-3）。PoP に届かない間は、最後のバンドルを使い続ける。
 
 ### 4.2 捕まえと例外の照合（DT-STEER-1）
 
@@ -110,7 +110,7 @@ flowchart LR
 | 3 | RFC 1918 の宛先（ADR-0003） | 直接 | 件数 |
 | 4 | テナントが指定した宛先（会議の音声と映像など） | 直接 | 件数 |
 | 5 | クライアントの更新の配布の宛先（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)） | 直接 | 件数 |
-| 6 | 捕らわれのポータルの窓の間（DT-STEER-2）の、ポータルの網の宛先 | 直接 | `inspection_skipped`（`client_steering.captive_portal`） |
+| 6 | キャプティブポータルの窓の間（DT-STEER-2）の、ポータルのネットワークの宛先 | 直接 | `inspection_skipped`（`client_steering.captive_portal`） |
 | 7 | ステートマシンが `no_pop` のとき | DT-FAIL-1 の「どの PoP にも届かない」の行（型と上書き）に従う | 通したものは `inspection_skipped`（`client_steering.no_pop`） |
 | 8 | 上のどれでもない TCP の 80・443 | PoP への流れ | PoP で記録 |
 | 9 | 例外に当たらない UDP/443 | 送信を止める（ブラウザは TCP に戻る。[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） | なし |
@@ -124,17 +124,17 @@ flowchart LR
 
 | 今の状態 | 出来事 | 次の状態 | 動作 |
 | --- | --- | --- | --- |
-| `starting` | 束と証明書がある | `locating` | |
+| `starting` | バンドルと証明書がある | `locating` | |
 | `locating` | `gslb` の候補を得た、または前回の候補・固定の名前がある | `measuring` | 候補の遅れを測る（差 5ms 以内は `gslb` の順。ADR-0003） |
 | `measuring` | 測り終えた | `connecting` | 最も短い候補へ |
 | `connecting` | HTTP/3 で張れた | `connected` | |
-| `connecting` | HTTP/3 が 3 秒で張れない | `connecting`（HTTP/2） | その網では 1 時間 HTTP/2（ADR-0003） |
+| `connecting` | HTTP/3 が 3 秒で張れない | `connecting`（HTTP/2） | そのネットワークでは 1 時間 HTTP/2（ADR-0003） |
 | `connecting` | HTTP/2 も張れない | `connecting`（次の候補） | |
 | `connecting` | 全候補を 1 巡して張れない | `no_pop` | DT-FAIL-1 の行を当てる |
 | `connected` | 4 秒の無応答、流れの切断 | `connecting`（次の候補） | 測り直さず、最後の遅れの順（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)） |
 | `connected` | `GOAWAY`（drain） | `connecting`（次の候補） | 今の流れは終わるまで残す |
 | `connected` | 1 時間たった | `measuring` | 今の PoP は動かさず、次の新しい接続から選び直す |
-| どの状態でも | 網の変化 | `probing` | 場所の目印とポータルの検出 |
+| どの状態でも | ネットワークの変化 | `probing` | 場所の目印とポータルの検出 |
 | `probing` | ポータルの検出が 204 | `locating` | |
 | `probing` | ポータルの中（204 以外） | `captive_window` | 窓を開く（既定 5 分。1 時間に 1 回まで） |
 | `captive_window` | 検出が 204 になった | `locating` | 窓を閉じる |
@@ -158,11 +158,11 @@ stateDiagram-v2
     no_pop --> locating : 30 秒
 ```
 
-網の変化は、どの状態からでも `probing` に移る（図では省いた）。
+ネットワークの変化は、どの状態からでも `probing` に移る（図では省いた）。
 
 ### 4.4 切り替えの時間の予算
 
-PoP の停止から別の PoP の流れを開くまでの、最悪に近い場合の予算（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)）。UDP の通る網なら HTTP/3 の試しは 0.1 秒ほどで終わる。
+PoP の停止から別の PoP の流れを開くまでの、最悪に近い場合の予算（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)）。UDP の通るネットワークなら HTTP/3 の試しは 0.1 秒ほどで終わる。
 
 ```mermaid
 gantt
@@ -177,20 +177,20 @@ gantt
     p95 10 秒 :crit, t1, 10:00:00, 10s
 ```
 
-- 合計 約 8 秒で、p95 10 秒の中に入る。p99 30 秒は、スリープから戻った端末（網の変化として測り直す）と、回線の悪い端末を含めた値である。
+- 合計 約 8 秒で、p95 10 秒の中に入る。p99 30 秒は、スリープから戻った端末（ネットワークの変化として測り直す）と、回線の悪い端末を含めた値である。
 - 予備の接続を前もって張らない（同時の流れと相互 TLS の握手を 2 倍にしないため）。
 
-### 4.5 場所の判定と捕らわれのポータル（DT-STEER-2）
+### 4.5 場所の判定とキャプティブポータル（DT-STEER-2）
 
 [ADR-0015](../decisions/0015-network-location-and-captive-portal.md) のとおり、場所は事務所の目印で、ポータルは検出の宛先で決める。表が正本である。
 
-| 目印のどれかが合う | ポータルの検出 | 窓をこの網で 1 時間以内に開いた | 場所 | 窓 |
+| 目印のどれかが合う | ポータルの検出 | 窓をこのネットワークで 1 時間以内に開いた | 場所 | 窓 |
 | --- | --- | --- | --- | --- |
 | はい | 204 | — | `office` | 開かない |
 | いいえ（時間切れを含む） | 204 | — | `remote` | 開かない |
 | いいえ | 204 以外 | いいえ | `remote` | 開く |
 | いいえ | 204 以外 | はい | `remote` | 開かない（`no_pop` へ） |
-| はい | 204 以外 | — | `office` | 開く（社内の網の認証の画面。1 時間に 1 回まで） |
+| はい | 204 以外 | — | `office` | 開く（社内のネットワークの認証の画面。1 時間に 1 回まで） |
 
 - 場所は流れの最初に PoP へ渡し、DT-FAIL-2 の上書きとポリシーの条件に使う。
 - クライアントのない通信（PAC と明示のプロキシ）の場所は、PoP がテナントの登録した事務所の IP の範囲で決める（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。
@@ -215,24 +215,24 @@ gantt
 
 クライアントのない場合（管理されていない端末、クライアントを入れられない場所）の入口。
 
-- PAC ファイルは、テナントごとに `pac-<tenant>.<brand>.<domain>` から配る。中身は、例外の一覧（DT-STEER-1 の 2〜4 に当たる宛先）を `DIRECT`、他を `HTTPS proxy-<tenant>.<brand>.<domain>:443` にする。ブラウザは TLS でプロキシにつなぎ、SNI の名前でテナントが決まる（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)、[tenant-isolation.md](tenant-isolation.md) の DT-TEN-1）。PAC は束と同じ例外の一覧から作る（別に書かない）。
+- PAC ファイルは、テナントごとに `pac-<tenant>.<brand>.<domain>` から配る。中身は、例外の一覧（DT-STEER-1 の 2〜4 に当たる宛先）を `DIRECT`、他を `HTTPS proxy-<tenant>.<brand>.<domain>:443` にする。ブラウザは TLS でプロキシにつなぎ、SNI の名前でテナントが決まる（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)、[tenant-isolation.md](tenant-isolation.md) の DT-TEN-1）。PAC はバンドルと同じ例外の一覧から作る（別に書かない）。
 - PAC の `HTTPS` の型を使えないブラウザ（主なブラウザで使えるかは**未検証**。E11 の `explicit-proxy-auth` で確かめる）には `PROXY proxy.<brand>.<domain>:8080` を返す。この場合、テナントは事務所の送り元の IP でだけ決まり、事務所の外からはテナントが決まらず止まる。
 - 明示のプロキシは TCP の CONNECT だけを受ける（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。認証は identity-and-provisioning の領域（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)）。
 - PAC では、どの PoP にも届かないときの振る舞いをブラウザが決める（PAC の `PROXY` の後ろに `DIRECT` を書くかどうか）。既定は、型が `security_first` のテナントでは `DIRECT` を書かず、他の型では書く。これは DT-FAIL-1 の「どの PoP にも届かない」の行と同じ結果になるように PAC を作るということで、別の規則ではない。PAC の `DIRECT` で出た通信は、本システムには見えず記録できない（7 節）。
 
-### 4.9 例：ホテルの Wi-Fi で、UDP の止められた網から PoP へつなぐ
+### 4.9 例：ホテルの Wi-Fi で、UDP の止められたネットワークから PoP へつなぐ
 
-テナント A（型 `security_first`、ポータルの窓 5 分）の社員が、出張先のホテルでノートの端末を開く。ホテルの網は、ログインの画面（ポータル）を通すまで外に出られず、ログインの後も UDP/443 を止めている。
+テナント A（型 `security_first`、ポータルの窓 5 分）の社員が、出張先のホテルでノートの端末を開く。ホテルのネットワークは、ログインの画面（ポータル）を通すまで外に出られず、ログインの後も UDP/443 を止めている。
 
 ```mermaid
 sequenceDiagram
     participant C as client-core
-    participant H as ホテルの網
+    participant H as ホテルのネットワーク
     participant P as portal-check
     participant G as gslb
     participant T as PoP 東京
 
-    C->>P: 網の変化。HTTP で検出（10:00:00）
+    C->>P: ネットワークの変化。HTTP で検出（10:00:00）
     H-->>C: 302 でログインの画面へ
     C->>C: 窓を開く（5 分。ポータルの宛先だけ直接）
     Note over C,H: 社員がログインの画面で同意する（10:01:30）
@@ -246,10 +246,10 @@ sequenceDiagram
     T-->>C: 流れを開けた（10:01:40）
 ```
 
-1. 10:00:00〜10:01:35 の窓の間に直接に出たのは、ポータルの網の宛先への 14 件の接続である。クライアントは 14 件を `client_steering.captive_portal` で手元に記録する。
+1. 10:00:00〜10:01:35 の窓の間に直接に出たのは、ポータルのネットワークの宛先への 14 件の接続である。クライアントは 14 件を `client_steering.captive_portal` で手元に記録する。
 2. 10:01:40 に東京の PoP に届いた後、14 件を流れで送る。PoP の `log-spool` が伏せてから制御の面へ送る（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
-3. この網では、以後 1 時間、新しい PoP への接続を最初から HTTP/2 で張る。
-4. 社員がログインしないまま 10:05:00 に窓が切れたら、`no_pop` になり、`security_first` の行（例外の一覧だけを通す）に従う。同じ網で窓は 11:00:00 まで開かない。
+3. このネットワークでは、以後 1 時間、新しい PoP への接続を最初から HTTP/2 で張る。
+4. 社員がログインしないまま 10:05:00 に窓が切れたら、`no_pop` になり、`security_first` の行（例外の一覧だけを通す）に従う。同じネットワークで窓は 11:00:00 まで開かない。
 
 ## 5. 障害のときの振る舞い
 
@@ -258,9 +258,9 @@ sequenceDiagram
 | PoP の停止 | 4 秒の無応答 | 次の候補へ（4.4 節） | 1 時間ごとの測り直しで戻る |
 | PoP の drain | `GOAWAY` | 新しい流れから次の候補へ | 同上 |
 | `gslb` に届かない | 問い合わせの失敗 | 前回の候補、次に固定の名前（ADR-0003） | 次の問い合わせ |
-| UDP/443 が止められている | HTTP/3 が 3 秒で張れない | HTTP/2（その網で 1 時間） | 1 時間後に HTTP/3 を試す |
+| UDP/443 が止められている | HTTP/3 が 3 秒で張れない | HTTP/2（そのネットワークで 1 時間） | 1 時間後に HTTP/3 を試す |
 | どの PoP にも届かない | 全候補の失敗 | DT-FAIL-1 の行（型と上書き）。通したものを記録 | 30 秒ごとに試す |
-| 捕らわれのポータル | 検出が 204 以外 | 窓の間だけ直接（DT-STEER-2） | ログインで 204 |
+| キャプティブポータル | 検出が 204 以外 | 窓の間だけ直接（DT-STEER-2） | ログインで 204 |
 | 端末の証明書が切れた（制御の面の長い停止） | 相互 TLS の失敗 | `no_pop` と同じ | 証明書の更新（[ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md) の古さの知らせ） |
 | クライアントの更新の不具合 | 段の自動で止める条件 | 次の段へ配らない。端末は前のバージョンに戻る | 修正の包みを新しい番号で出す |
 | OS の更新で捕まえが壊れる | 捕まえ損ねの見張り | 見張りで知らせる（クライアントは自分では気づけない場合がある） | 急ぎの修正を `early` と `stable` へ |
@@ -269,7 +269,7 @@ sequenceDiagram
 
 | 対象 | 値 | 根拠 |
 | --- | --- | --- |
-| ポータルの窓 | 既定 5 分、1〜10 分、同じ網で 1 時間に 1 回 | ADR-0015 |
+| ポータルの窓 | 既定 5 分、1〜10 分、同じネットワークで 1 時間に 1 回 | ADR-0015 |
 | 場所の目印 | 最大 3 つ、確かめ 2 秒、30 分ごと | ADR-0015 |
 | 生死の確かめ | 5 秒ごと、4 秒の無応答で切れたとみなす | ADR-0016 |
 | HTTP/3 の試し | 3 秒、戻ったら 1 時間 HTTP/2 | ADR-0003 |
@@ -280,8 +280,8 @@ sequenceDiagram
 ## 7. セキュリティ
 
 - クライアントの改ざん：端末の管理者の権限があれば、クライアントを止められる。本システムは端末を守らない（intent の Non-goals）。止めたこと（流れが来ない）は、テナントの管理の画面で端末ごとの最後の接続の時刻として見せる。端末の状態の報告は、MDM の照合で `unknown` に落ちる（DT-STEER-3）。
-- 例外の一覧の悪用：例外は束からだけ読み込み、署名を確かめる。例外を足す変更は spec の承認と決定表の行を要する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
-- ポータルの窓の悪用：窓は同じ網で 1 時間に 1 回まで。窓の間の直接の通信は記録する。
+- 例外の一覧の悪用：例外はバンドルからだけ読み込み、署名を確かめる。例外を足す変更は spec の承認と決定表の行を要する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- ポータルの窓の悪用：窓は同じネットワークで 1 時間に 1 回まで。窓の間の直接の通信は記録する。
 - 更新の包み：本システムの署名と番号の確かめ（REQ-STEER-5）。
 - 名前の対応：DNS の応答を観るだけで、DNS の問い合わせを PoP に送らない。
 - PAC の `DIRECT`：PAC で出た直接の通信は本システムに見えない。PAC を使うテナントには、管理の画面でそう表示する。
@@ -299,7 +299,7 @@ sequenceDiagram
 | PROP-STEER-3 | 性質 | 署名の合わない包み・古い番号の包みを入れない（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)） |
 | PROP-STEER-4 | 性質 | 任意の接続の列で、例外に当たらない TCP の 80・443 の接続は、PoP への流れか、`inspection_skipped` の記録のどちらかになる（REQ-STEER-1・2） |
 
-- 障害の注入（[quality.md](../quality.md) の 2.2.1 節 I）：PoP の停止、`gslb` の停止、UDP の遮断、捕らわれのポータル、両方の PoP の停止（型ごと）を `client-sim` と実機で。
+- 障害の注入（[quality.md](../quality.md) の 2.2.1 節 I）：PoP の停止、`gslb` の停止、UDP の遮断、キャプティブポータル、両方の PoP の停止（型ごと）を `client-sim` と実機で。
 - 実機の互換：対象の OS のバージョンごとに、捕まえ損ね 0（見張りの端末）。
 
 ## 9. Story の候補
@@ -328,7 +328,7 @@ sequenceDiagram
 ### 未決の問い（intent へ）
 
 - **PM**：PAC だけのテナント（クライアントなし）で、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか（4.8 節）。
-- **PM**：捕らわれのポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値。
+- **PM**：キャプティブポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値。
 - **法務（L6 に含める）**：クライアントの自己更新の配布の宛先が、海外の事務所の端末へ暗号の機能を持つソフトを送ることになる点。
 - **法務（L5 に含める）**：クライアントの手元の記録（送り先の名前と時刻）を、PoP に届くまで端末に 7 日持つこと。
 
@@ -337,7 +337,7 @@ sequenceDiagram
 **quality.md**
 
 - 2.2.2 節の通り道（E3）の ID に、DT-STEER-1〜4、PROP-STEER-1〜4 を足す。
-- 2.2.1 節 I に、捕らわれのポータルの窓の 1 時間に 1 回の制限と、スリープからの復帰の場面を足す。
+- 2.2.1 節 I に、キャプティブポータルの窓の 1 時間に 1 回の制限と、スリープからの復帰の場面を足す。
 - 2.2.1 節 G（漏れの経路の表）に、クライアントの手元の `inspection_skipped` の記録の行を足す。
 
 **runbooks**

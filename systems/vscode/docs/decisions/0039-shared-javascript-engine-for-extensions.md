@@ -3,7 +3,7 @@ status: proposed
 date: 2026-12-23
 ---
 
-# ADR-0039: TypeScript の拡張は JavaScript の束で配り、エンジンはアプリが持つ
+# ADR-0039: TypeScript の拡張は JavaScript のバンドルで配り、エンジンはアプリが持つ
 
 ## Context
 
@@ -15,7 +15,7 @@ ComponentizeJS は、SpiderMonkey を元にしたエンジンを部品に入れ�
 
 ## Options
 
-1. **アプリがエンジンの WASM を 1 つ同梱し、拡張は JavaScript の束だけを配る**
+1. **アプリがエンジンの WASM を 1 つ同梱し、拡張は JavaScript のバンドルだけを配る**
 2. 拡張ごとに、エンジンを入れた部品を配る
 3. 公開の時に、レジストリがエンジンを入れて部品を作る
 

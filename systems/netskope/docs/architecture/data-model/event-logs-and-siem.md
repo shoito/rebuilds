@@ -1,6 +1,6 @@
 # Data model: イベントのログと SIEM
 
-イベントの保管の形、件数の記録、照らし合わせ、欠け、保持、消去、取り込みの位置、書き出しの束と宛先とカーソル、アラートの規則とアラート。`log-spool` の手元の保管。振る舞いは [event-logs-alerts-and-siem.md](../event-logs-alerts-and-siem.md)、[infrastructure.md](../infrastructure.md) の DR。方針は [ADR-0011](../../decisions/0011-event-logs-privacy-and-retention.md)・[ADR-0056](../../decisions/0056-event-envelope-spool-and-count-reconciliation.md)・[ADR-0057](../../decisions/0057-siem-export-delivery.md)・[ADR-0058](../../decisions/0058-alert-grouping-and-notification.md)・[ADR-0065](../../decisions/0065-inspection-skipped-reasons-and-monitoring.md)・[ADR-0075](../../decisions/0075-osaka-dr-for-control-plane.md)。
+イベントの保管の形、件数の記録、照らし合わせ、欠け、保持、消去、取り込みの位置、書き出しのバッチと宛先とカーソル、アラートの規則とアラート。`log-spool` の手元の保管。振る舞いは [event-logs-alerts-and-siem.md](../event-logs-alerts-and-siem.md)、[infrastructure.md](../infrastructure.md) の DR。方針は [ADR-0011](../../decisions/0011-event-logs-privacy-and-retention.md)・[ADR-0056](../../decisions/0056-event-envelope-spool-and-count-reconciliation.md)・[ADR-0057](../../decisions/0057-siem-export-delivery.md)・[ADR-0058](../../decisions/0058-alert-grouping-and-notification.md)・[ADR-0065](../../decisions/0065-inspection-skipped-reasons-and-monitoring.md)・[ADR-0075](../../decisions/0075-osaka-dr-for-control-plane.md)。
 
 - イベントの本体は Aurora に置かない。ログの保管（S3 の列の形と索引。Datadog の題材の形）に置き、`log-query` が問い合わせにいつも `tenant_id` を付ける。
 - Aurora の表は `log-processor`、照らし合わせの Worker、保持の Worker、`siem-export`、`alert-engine`、`admin-api` が書く。
@@ -97,7 +97,7 @@ erDiagram
 | `pop_id`・`machine_id` | 文字列 | 旧名 `node_id`（N4） |
 | `spool_seq` | 整数 | `(machine_id, tenant_id)` ごとの連番 |
 | `occurred_at` | 時刻 | PoP の時計 |
-| `bundle_id` | バイト列 | 判定に使ったポリシーの束 |
+| `bundle_id` | バイト列 | 判定に使ったポリシーのバンドル |
 | `id_seq` | 整数 | ID の層 |
 | `redaction_rules_version` | 整数 | 伏せ方の節を当てた `active` のバージョンの `version_no`（N8） |
 | `user_ref`・`device_id` | UUID | 分からなければ空 |
@@ -117,7 +117,7 @@ erDiagram
 | `spool_manifest` | 1 分ごとの `(machine_id, tenant_id, event_type, minute)` の `written`・`dropped`・`seq_from`・`seq_to`。イベントと同じ流れで送り、捨てる対象にしない | 13 か月 |
 | `shadow_diff_minutely` | 影の評価の集計（[policy-and-bundles.md](policy-and-bundles.md) の 4 節） | 影の評価の終わりから 30 日 |
 | `failure_audit_mismatches` | 障害の時の表との違い：時刻、PoP、部品、トラフィックの種類、型、上書き、実際の結果、数え直しの結果（ID と理由のコードだけ。[observability.md](../observability.md)） | 13 か月 |
-| `breaker_events` | 遮断器の遷移：`pop_id`、`machine_id`、`component`、`from_state`、`to_state`、`at`、`skipped_count`（テナントの ID を持たない） | 13 か月 |
+| `breaker_events` | サーキットブレーカーの遷移：`pop_id`、`machine_id`、`component`、`from_state`、`to_state`、`at`、`skipped_count`（テナントの ID を持たない） | 13 か月 |
 
 ## 3. Aurora の表
 
@@ -178,12 +178,12 @@ S3 に書き終えた最後の位置（大阪で再開するとき、`log-spool`
 
 ### 3.6 `export_batches`
 
-書き出し用の束の目録。束の本体は S3（16 MiB まで）。区分 C。S1 30 × 8 × 1,440 ≒ 1 日 35 万行、日ごとの分割、7 日。
+書き出し用のバッチの目録。バッチの本体は S3（16 MiB まで）。区分 C。S1 30 × 8 × 1,440 ≒ 1 日 35 万行、日ごとの分割、7 日。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id`・`event_type`・`minute`・`seq` | | NOT NULL | 主キー |
-| `batch_seq` | `bigint` | NOT NULL | テナントごとの束の通し番号（カーソルが指す） |
+| `batch_seq` | `bigint` | NOT NULL | テナントごとのバッチの通し番号（カーソルが指す） |
 | `object_key` | `text` | NOT NULL | |
 | `event_count` | `integer` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | 作成から 7 日 |
@@ -212,7 +212,7 @@ S3 に書き終えた最後の位置（大阪で再開するとき、`log-spool`
 | --- | --- | --- | --- |
 | `tenant_id`・`destination_id` | `uuid` | NOT NULL | 主キー |
 | `batch_seq` | `bigint` | NOT NULL | |
-| `line` | `integer` | NOT NULL | 束の中の行 |
+| `line` | `integer` | NOT NULL | バッチの中の行 |
 | `last_success_at` | `timestamptz` | NULL | |
 | `first_failure_at` | `timestamptz` | NULL | |
 
@@ -230,7 +230,7 @@ S3 に書き終えた最後の位置（大阪で再開するとき、`log-spool`
 
 ### 3.10 `alerts`
 
-アラート（束ねの鍵 `(tenant_id, alert_rule_id, user_ref, app_id)`、15 分の窓）。区分 C。月ごとの分割、1 年。量は**未検証**（[../data-model.md](../data-model.md) の 9 節）。
+アラート（グループ化の鍵 `(tenant_id, alert_rule_id, user_ref, app_id)`、15 分の窓）。区分 C。月ごとの分割、1 年。量は**未検証**（[../data-model.md](../data-model.md) の 9 節）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

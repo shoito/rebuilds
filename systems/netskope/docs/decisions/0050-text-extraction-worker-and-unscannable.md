@@ -34,7 +34,7 @@ DLP は、Office・PDF・テキスト・圧縮の形式から文字を取り出�
 - `extract-worker` は PoP の機械ごとのプロセスの組で、`inline-proxy` から本文を流しで受け、取り出した文字（と表の形式ではセルの行と列）を返す。プロセスは別の権限、ネットワークなし、1 つ 512 MiB のメモリ、1 本文 2 秒の CPU（ADR-0008 の時間の予算）で動く。依頼の待ち行列はテナントごとの重みつきの公平な待ち（[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)）。
 - S1 で取り出す形式：テキストの類（txt、csv、json、xml、html）、OOXML（docx、xlsx、pptx）、ODF、PDF（文字の層だけ）、zip・gzip・tar。OOXML と zip は、ファイルの終わりの目次を待たず、各項目の先頭の見出しから流しで読む。読めない作りのとき（大きさを後ろに書く形式で圧縮していない項目）だけ、上限の中で本文を持ってから読む。
 - コードは Rust の安全なコードだけにし、`unsafe` を使わない汎用の crate（zip、XML の解析など）だけを使う。
-- 上限（ADR-0008 の値に足す）：1 項目の展開の比 100 倍まで、取り出した文字 2,000 万字まで、PDF 2,000 頁まで。
+- 上限（ADR-0008 の値に足す）：1 項目の展開の比 100 倍まで、取り出した文字 2,000 万字まで、PDF 2,000 ページまで。
 - 調べられない本文の理由のコードと、どの指定で扱うかは DT-DLP-002 で決める。`oversize`・`too_deep`・`too_many_files`・`expansion_ratio`・`text_limit` は `on_oversize`、`encrypted`・`unsupported_format`・`corrupt` は `on_unscannable`、時間切れと `extract-worker` の誤りは ADR-0004 の表。
 - `on_unscannable` の既定は `on_oversize` と同じ（承認していない送り先へは `block`、承認した会社のインスタンスへは `allow_and_scan_later`）。ただし `encrypted` は後で調べても中身が読めないので、`allow_and_scan_later` を `allow` と `inspection_skipped`（理由 `encrypted`）に読み替える。
 

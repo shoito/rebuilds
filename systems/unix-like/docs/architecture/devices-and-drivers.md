@@ -58,8 +58,8 @@
 
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
-| 装置の見つけ方 | ベンダー `0x1AF4`、装置の番号 `0x1000`〜`0x107F`。現代の形は `0x1040` + virtio の番号。移行用の番号は網 `0x1000`、ブロック `0x1001`、コンソール `0x1003`、乱数 `0x1005`。ドライバは両方を受けなければならない | [virtio 1.3 の 4.1.2](https://docs.oasis-open.org/virtio/virtio/v1.3/virtio-v1.3.html)、[virtio 1.2](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)（2026-12-19） |
-| virtio の装置の番号 | 網 1、ブロック 2、コンソール 3、乱数 4 | 同上の 5 章 |
+| 装置の見つけ方 | ベンダー `0x1AF4`、装置の番号 `0x1000`〜`0x107F`。現代の形は `0x1040` + virtio の番号。移行用の番号はネットワーク `0x1000`、ブロック `0x1001`、コンソール `0x1003`、乱数 `0x1005`。ドライバは両方を受けなければならない | [virtio 1.3 の 4.1.2](https://docs.oasis-open.org/virtio/virtio/v1.3/virtio-v1.3.html)、[virtio 1.2](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)（2026-12-19） |
+| virtio の装置の番号 | ネットワーク 1、ブロック 2、コンソール 3、乱数 4 | 同上の 5 章 |
 | 状態のビット | `ACKNOWLEDGE` 1、`DRIVER` 2、`DRIVER_OK` 4、`FEATURES_OK` 8、`DEVICE_NEEDS_RESET` 64、`FAILED` 128 | 同上の 2.1 |
 | 初期化の手順 | (1) 初期化、(2) `ACKNOWLEDGE`、(3) `DRIVER`、(4) 機能を読み、分かる部分を書く、(5) `FEATURES_OK`、(6) 読み直して `FEATURES_OK` が残っているか確かめる、(7) 装置ごとの準備（キュー）、(8) `DRIVER_OK`。失敗したら `FAILED` を立てる | 同上の 3.1.1 |
 | 機能のビット | `VIRTIO_F_INDIRECT_DESC` 28、`VIRTIO_F_EVENT_IDX` 29、`VIRTIO_F_VERSION_1` 32、`VIRTIO_F_ACCESS_PLATFORM` 33、`VIRTIO_F_RING_PACKED` 34 | 同上の 6 章 |

@@ -36,7 +36,7 @@
     <!-- /generated:intro -->
     <p class="lead">可観測性の SaaS は「数字を貯めてグラフにする」だけに見えますが、タグの組み合わせで爆発する系列の数、遅れて届く点、平均できないパーセンタイル、日本語のログの検索、間引いたトレースからの正しい数、鳴りすぎ・鳴らなすぎのアラート、監視が止まったときの監視と、どこにも落とし穴があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号、規模の段階など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>自分の障害を自分の監視で見張ると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>自分の障害を自分のサービスで監視すると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#product"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
@@ -69,13 +69,13 @@
     <h2>素朴に作ると、何が壊れるか</h2>
     <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>自分のサービスの障害も、自分の取り込みとモニターで見張る。</p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>自分のサービスの障害も、自分の取り込みとモニターで監視する。</p></div>
     </div>
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
         <div class="bad"><span class="label">壊れる場面</span><p>取り込みが止まると、自分のモニターも「データが来ない」まま、通知の経路ごと黙る。最も要るときに誰も気づけない。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>見張る側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
+        <div class="good"><span class="label">この設計では</span><p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -111,7 +111,7 @@
       <div class="card" data-frag><h3>メトリクス</h3><p>数の時系列。CPU の使用率、要求の数、所要時間。安く長く持てる。「何かおかしい」に気づく道具。</p></div>
       <div class="card" data-frag><h3>ログ</h3><p>出来事の 1 行ずつの記録。量が多く高い。「何が起きたか」を本文で確かめる道具。</p></div>
       <div class="card" data-frag><h3>トレース</h3><p>1 つの要求がサービスをまたいで通った道筋。「どこで遅いか・どこで失敗したか」を示す道具。</p></div>
-      <div class="card" data-frag><h3><a class="t" href="#g-monitor">モニター</a>とダッシュボード</h3><p>モニターは条件を見張って人を呼ぶ。ダッシュボードは複数のグラフを並べて調べる。SLO とインシデントの管理もここに乗る。</p></div>
+      <div class="card" data-frag><h3><a class="t" href="#g-monitor">モニター</a>とダッシュボード</h3><p>モニターは条件を監視して人を呼ぶ。ダッシュボードは複数のグラフを並べて調べる。SLO とインシデントの管理もここに乗る。</p></div>
     </div>
     <p><a class="t" href="#g-oncall">オンコール</a>の担当は、次の流れで使います。</p>
     <div class="stepper">
@@ -1014,7 +1014,7 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
 
   <section class="s" id="selfmon">
     <h2>自己監視：監視する仕組みを、何で監視するか</h2>
-    <p>可観測性の SaaS が自分の障害を自分のモニターで見張ると、循環します。取り込みが止まれば、自分のモニターも「データが来ない」まま、通知の経路ごと黙ります。最も要るときに気づけません。</p>
+    <p>可観測性の SaaS が自分の障害を自分のモニターで監視すると、循環します。取り込みが止まれば、自分のモニターも「データが来ない」まま、通知の経路ごと黙ります。最も要るときに気づけません。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="左は循環する形：本番の取り込み、本番の TSDB とモニター、notifier が同じ本番の中にあり、取り込みが止まると監視と呼び出しも一緒に黙る。右は設計の形：本番（東京）の指標を、別の AWS アカウント（大阪）の selfmon の AMP と CloudWatch に送り、SNS からオンコールのサービスを直接呼び出す。本番が止まっても呼び出せる">
         <rect x="20" y="20" width="370" height="260" rx="8" class="v-box v-ng"/>
@@ -1041,19 +1041,19 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
         <text x="595" y="223" class="v-mid">SNS → オンコールへ直接</text>
         <text x="595" y="266" class="v-mid v-ok v-strong">本番が止まっても呼び出せる</text>
       </svg>
-      <figcaption>見張る側を、見張られる側と同じ障害で止まらない場所に置く</figcaption>
+      <figcaption>監視する側を、監視される側と同じ障害で止まらない場所に置く</figcaption>
     </figure>
     <p>selfmon には AMP・CloudWatch・Grafana を置きます。東京の障害・アカウントの権限の誤り・DNS の障害で監視が一緒に止まらないよう、DNS・秘密・認証も本番と分けます。</p>
     <p>「何も鳴らない」が「正常」なのか「監視が死んだ」のかを区別するため、<a class="t" href="#g-deadman">デッドマンスイッチ</a>を 3 段に置きます。</p>
     <div class="stepper">
       <ol>
-        <li><a class="t" href="#g-canary">canary</a> が毎分、見張りの系列とログを本番に送り、読めることを確かめて心拍を書く。心拍が欠けたら鳴る。</li>
+        <li><a class="t" href="#g-canary">canary</a> が毎分、外形監視の系列とログを本番に送り、読めることを確かめて心拍を書く。心拍が欠けたら鳴る。</li>
         <li>常に鳴っている Watchdog のアラートを、オンコールのサービスの心拍の受け口へ 1 分ごとに送る。途切れたら、オンコールのサービスの側が呼び出す。</li>
-        <li>AMP の側で「指標が来ていない」「書き込みの数が 0」を見張る。</li>
+        <li>AMP の側で「指標が来ていない」「書き込みの数が 0」を監視する。</li>
       </ol>
     </div>
     <p>本システムでの社内の利用（ドッグフーディング）は調査のためだけに使い、呼び出しには使いません。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0062-independent-self-monitoring-path.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/observability.md">observability.md</a> の 3〜5 節（見張り、デッドマンスイッチ、循環の依存の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">runbooks/self-monitoring-path-failure.md</a>。</div>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0062-independent-self-monitoring-path.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/observability.md">observability.md</a> の 3〜5 節（外形監視、デッドマンスイッチ、循環の依存の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">runbooks/self-monitoring-path-failure.md</a>。</div>
   </section>
 
   <section class="s" id="legal">
@@ -1208,9 +1208,9 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>見張る側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p>
+      <p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置く。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>自分の障害を自分の監視で見張ると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul>
+      <ul class="goals"><li>自分の障害を自分のサービスで監視すると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -1294,7 +1294,7 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <dt id="g-drr">赤字ラウンドロビン</dt><dd>Deficit Round Robin。待ち行列を順に回り、重みに応じた量だけ取り出す公平なスケジューリング。</dd>
       <dt id="g-cell">セル</dt><dd>MSK・データの面・S3 の接頭辞・Valkey の一式。組織をセルに割り当て、障害の範囲を閉じ込める。</dd>
       <dt id="g-deadman">デッドマンスイッチ</dt><dd>「正常なら常に届く信号」が途切れたことで異常を知る仕組み。監視の経路の死を見つける。</dd>
-      <dt id="g-canary">canary</dt><dd>見張りの組織として、本番に合成のデータを送り、読めることを確かめ続ける部品。</dd>
+      <dt id="g-canary">canary</dt><dd>外形監視の組織として、本番に合成のデータを送り、読めることを確かめ続ける部品。</dd>
       <dt id="g-otlp">OTLP</dt><dd>OpenTelemetry Protocol。メトリクス・ログ・トレースを送る標準の形式（gRPC・HTTP）。</dd>
       <dt id="g-statsd">StatsD</dt><dd>アプリが UDP で <code>名前:値|型</code> を送る軽い形式。タグの拡張を含めて受ける。</dd>
       <dt id="g-ir">IR</dt><dd>中間表現。設計では、画面・API・モニター・SLO のクエリを同じ型付きの IR にコンパイルし、1 つのエンジンで実行する。</dd>

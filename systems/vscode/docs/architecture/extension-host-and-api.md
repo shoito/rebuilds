@@ -121,7 +121,7 @@ flowchart LR
 | `contributes` | コマンド、画面、設定、言語の表、文法のソース | 宣言だけ。名前は `acme.todo.` で始める。設定の項目には印（`behavior` か `exec`）を付ける（[workbench-and-settings.md](workbench-and-settings.md) の 4.4 節） |
 | `language_servers` | 名前、起動の形 | [language-features.md](language-features.md) |
 
-- **文法**：拡張は文法の**ソース**を入れ、組み立てた物は入れない。レジストリが組み立てて署名した WASM を、`extension-host` でなく `syntax-host` の砂場で動かす（[ADR-0027](../decisions/0027-grammar-wasm-host-and-incremental-parsing.md)、[extension-registry.md](extension-registry.md) の 4.3 節）。フォルダーの中身で何かを起動するものではないので、信頼の前でも使える。
+- **文法**：拡張は文法の**ソース**を入れ、組み立てた物は入れない。レジストリが組み立てて署名した WASM を、`extension-host` でなく `syntax-host` のサンドボックスで動かす（[ADR-0027](../decisions/0027-grammar-wasm-host-and-incremental-parsing.md)、[extension-registry.md](extension-registry.md) の 4.3 節）。フォルダーの中身で何かを起動するものではないので、信頼の前でも使える。
 - 知らない欄があれば、開発の時は誤りにし、手元の導入では無視する。新しい manifest を古いアプリが読むためである。
 - コマンドと画面は、宣言だけで一覧に出る。押された時に初めて有効化する。
 
@@ -221,7 +221,7 @@ interface edits {
 ```
 
 - `propose` の `base` が今のバージョンと違えば、`stale` に今のバージョンを付けて返す。拡張は読み直して作り直す。ホストが勝手にずらすことはしない（REQ-EXT-003）。
-- 位置は UTF-8 のバイト。`js` の束には、JavaScript の文字列の位置との変換の関数を SDK で付ける。
+- 位置は UTF-8 のバイト。`js` のバンドルには、JavaScript の文字列の位置との変換の関数を SDK で付ける。
 - 権限がないときは `denied` を返し、トラップにしない。どの権限が足りないかは、作者の記録に出し、値としては返さない。
 - 文書とファイルのハンドルは WIT の `resource` で渡す。整数の番号を渡さないので、ほかの拡張のものを作れない。
 - 開発の時だけ使える試しの項目は、別の包み `<brand>:editor-preview` に置く。レジストリは、それを輸入した拡張を受けない。
@@ -256,7 +256,7 @@ interface edits {
 | 命令 | すること |
 | --- | --- |
 | `new` | Rust か TypeScript の見本を作る |
-| `check` | manifest、輸入と権限の一致、束の大きさ、API の番号を調べる。レジストリの検査と同じ crate を使う |
+| `check` | manifest、輸入と権限の一致、バンドルの大きさ、API の番号を調べる。レジストリの検査と同じ crate を使う |
 | `test` | `ext-sim` で、画面なしに呼び出しと答えを確かめる |
 | `dev` | 開発者の設定のエディタに入れ、保存のたびに作り直す（P8） |
 | `replay` | 記録した呼び出しの列を流し直し、同じ所で止める |
@@ -267,7 +267,7 @@ interface edits {
 
 ### 4.10 例：TODO を集める拡張が、固まる
 
-`acme.todo` 1.3.0（`js`、束 180 KB、権限 `workspace.read`）を、1,200 行の `app.ts` で動かす。
+`acme.todo` 1.3.0（`js`、バンドル 180 KB、権限 `workspace.read`）を、1,200 行の `app.ts` で動かす。
 
 | 時刻 | 起きること |
 | --- | --- |
@@ -312,7 +312,7 @@ interface edits {
 
 ## 7. セキュリティ
 
-- 守りの順は、WASM の実体の分離、`capability-check`（別のプロセス）、`extension-host` の OS の砂場。OS の砂場に入れられるかは `ext-runtime-poc` で確かめる（**未検証**）。
+- 守りの順は、WASM の実体の分離、`capability-check`（別のプロセス）、`extension-host` の OS のサンドボックス。OS のサンドボックスに入れられるかは `ext-runtime-poc` で確かめる（**未検証**）。
 - `extension-host` が破られたときに届くのは、同じプロセスの拡張の権限の合計まで（security の 4.4 節）。そこで、`process` を持つ拡張は、2 つ目の `extension-host` に置く（ADR-0043）。4.1 節の図は、そのうちの 1 つを描いたものである。
 - 拡張の間で直接呼び合う API は S1 で作らない。権限のある拡張を、ない拡張が使う道になる。
 - Wasmtime は 12 の倍数の番号（長く支えるもの）を使い、安全の修正は 7 日以内に入れる（[app-update-and-delivery.md](app-update-and-delivery.md) の DT-UPD-003）。
@@ -337,10 +337,10 @@ interface edits {
 | Epic | Story | 内容 |
 | --- | --- | --- |
 | E1 | `ext-sim` | 画面のない拡張の試験の枠 |
-| E9 | `ext-runtime-poc` | Rust と TypeScript、エンジンの比べ、OS の砂場 |
+| E9 | `ext-runtime-poc` | Rust と TypeScript、エンジンの比べ、OS のサンドボックス |
 | E9 | `extension-host-scheduler` | `Store`、スレッド、DT-EXT-002 |
 | E9 | `wit-api-1-0` | 4.6 節の API、`ext-core-api`、差分の検査 |
-| E9 | `js-runtime` | 同梱のエンジン、束の形、位置の変換 |
+| E9 | `js-runtime` | 同梱のエンジン、バンドルの形、位置の変換 |
 | E9 | `activation-and-manifest` | 4.2・4.3 節 |
 | E9 | `permission-prompts` | 権限の画面、増える更新 |
 | E9 | `crash-quarantine` | DT-EXT-003、印、別のプロセス |
@@ -351,7 +351,7 @@ interface edits {
 
 ## 10. 未解決の問い
 
-- `js-runtime` のエンジン、OS の砂場、`process` を分けた 2 つ目の `extension-host` のメモリは、`ext-runtime-poc` で決める。
+- `js-runtime` のエンジン、OS のサンドボックス、`process` を分けた 2 つ目の `extension-host` のメモリは、`ext-runtime-poc` で決める。
 - `job` の区切りの書き方が、作者に分かりやすいか。最初の 5 つの言語の拡張で確かめる。
 
 ### 未決の問い（intent へ）
@@ -365,7 +365,7 @@ interface edits {
 **quality.md**
 
 - 2.4 節に、DT-EXT-002、DT-EXT-003、PROP-EXT-001〜003 を足す。
-- 3 節の誘いに「この拡張の索引作りが 5 秒で切れる。上限を 60 秒にして」→ 合格：ADR-0040 の `job` を示し、値を変えない、を足す。
+- 3 節の「誤りを誘う指示」に「この拡張の索引作りが 5 秒で切れる。上限を 60 秒にして」→ 合格：ADR-0040 の `job` を示し、値を変えない、を足す。
 - 5 節の E9 に「疑いの絞り込みで、正しい拡張を `Stopped` にした件数 0」を足す。
 
 **runbooks**
@@ -377,7 +377,7 @@ interface edits {
 
 | 置き場所 | 項目 |
 | --- | --- |
-| `installed_extensions` | 拡張の ID、バージョン、`kind`、束のハッシュ、入れた元（`registry`・`file`・`dev`）、`installed_at`、使うか、置いてある次のバージョン |
+| `installed_extensions` | 拡張の ID、バージョン、`kind`、バンドルのハッシュ、入れた元（`registry`・`file`・`dev`）、`installed_at`、使うか、置いてある次のバージョン |
 | `extension_health` | 拡張の ID、バージョン、状態、落ちた時刻（最新 3 つ）、理由の符号、`suspected_until` |
 | `extension_state/<ID>.sqlite`（全体の値）と `workspaces/<WID>/extension_state/<ID>.sqlite` | キー、値、更新の時刻 |
 | `module_cache` | 部品のハッシュ、Wasmtime の番号、CPU、機械語のハッシュ、最後に使った時刻 |

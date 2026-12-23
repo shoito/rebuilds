@@ -180,7 +180,7 @@
         <li>ref を C3 から C4 へ付け替える。push で変わるのは、オブジェクトの追加と、この付け替えだけ。</li>
         <li>C4 の新しい tree は、変わっていない README.md の blob を同じ SHA のまま共有し、変わった main.go だけ新しい blob を持つ。</li>
       </ol>
-      <figcaption>オブジェクトは足すだけで変わらない。動くのは ref という「名前 → SHA」の札だけ</figcaption>
+      <figcaption>オブジェクトは足すだけで変わらない。動くのは ref という「名前 → SHA」のラベルだけ</figcaption>
     </figure>
     <ul>
       <li data-frag><strong>blob</strong>（ファイルの中身）、<strong>tree</strong>（ディレクトリ）、<strong>commit</strong>（tree と親と作者）、<strong>tag</strong> の 4 種類があります。名前は <a class="t" href="#g-sha">SHA</a> です。</li>
@@ -776,7 +776,7 @@
       <p class="why">PR のワークフローやテストのコードは、PR を出した人が自由に書き換えられるので、秘密を渡さず、トークンも読み取りだけにします。ジョブ自体は動き、秘密だけが渡されません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../shopify/docs/primer/index.html#wasm">Shopify</a>：アプリの関数を WebAssembly の砂場で動かし、外の世界に触れさせず燃料とメモリーの上限で必ず止め、失敗してもチェックアウトは続ける</li>
+      <li><a href="../../../shopify/docs/primer/index.html#wasm">Shopify</a>：アプリの関数を WebAssembly のサンドボックスで動かし、外の世界に触れさせず燃料とメモリーの上限で必ず止め、失敗してもチェックアウトは続ける</li>
     </ul></aside>
     <div class="callout"><span class="label">設計の文書のどこで効くか</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/actions.md">actions.md</a> の 6・7・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0023-firecracker-microvm-runners.md">ADR-0023</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0025-secrets-and-fork-pr-policy.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0026-actions-oidc-provider.md">ADR-0026</a> です。</div>
   </section>

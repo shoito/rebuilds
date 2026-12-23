@@ -28,7 +28,7 @@ S2 では、シンガポールと米国の西海岸に PoP を足す（[architec
 
 1 を推奨する（`decide_after` のとおり、判断は S2 の手配を始めるとき）。
 
-- 海外の PoP の `pop-agent` と `log-spool` は、日本の制御の面に専用線か VPN でつなぐ（[ADR-0074](0074-aws-accounts-network-and-direct-connect.md) の形を海外の PoP に広げる）。束と署名の鍵は日本と同じ。
+- 海外の PoP の `pop-agent` と `log-spool` は、日本の制御の面に専用線か VPN でつなぐ（[ADR-0074](0074-aws-accounts-network-and-direct-connect.md) の形を海外の PoP に広げる）。バンドルと署名の鍵は日本と同じ。
 - テナントは、海外の PoP の利用を国ごとに有効にする（既定は無効）。無効のテナントの端末には、`gslb` が海外の PoP を候補に返さない（pop-and-network の領域）。
 - テナントの CA の鍵は、有効にした国の PoP の HSM へだけ、HSM の機能で写す（[ADR-0028](0028-hsm-layout-and-tenant-ca-lifecycle.md)）。写すことの輸出管理の扱いは法務の L6 の結論に従う。
 - イベントは日本へ送って置く（[ADR-0011](0011-event-logs-privacy-and-retention.md)）。海外の PoP の `log-spool` の手元の 24 時間の保管は、その国に置かれる。この扱いは法務の L4 の結論に従う。
@@ -45,7 +45,7 @@ S2 では、シンガポールと米国の西海岸に PoP を足す（[architec
   - 海外の PoP を足しても、制御の面とポリシーのモデルは 1 つのまま。
   - テナントの CA の鍵が、テナントの選んだ国の外に出ない。
 - 引き受けるコスト：
-  - 海外の PoP から日本の制御の面への束の配布とイベントの送り出しが、国をまたぐ経路になる。NFR-003（適用 p99 60 秒）と NFR-010（検索まで p95 2 分）を海外の PoP で満たせるかを確かめる。
+  - 海外の PoP から日本の制御の面へのバンドルの配布とイベントの送り出しが、国をまたぐ経路になる。NFR-003（適用 p99 60 秒）と NFR-010（検索まで p95 2 分）を海外の PoP で満たせるかを確かめる。
   - 法務の結論しだいで、この ADR の多くの部分が変わる。
 
 ## Confirmation

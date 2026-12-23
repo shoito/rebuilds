@@ -39,7 +39,7 @@ date: 2026-12-21
 | `auditor` | 監査ログ、バージョンの履歴、設定の読み取り | 変更 |
 
 - 1 人に複数の役割を付けられる。管理者と役割を管理できるのは `tenant_owner` だけで、`tenant_owner` は 1 テナント 2 人以上 5 人まで。
-- 役割の写しは、束の署名の境界にも置き、公開の再認証の応答の主体が公開の役割を持つかを境界が確かめる（[ADR-0034](0034-bundle-signing-sequence-and-distribution.md)）。役割の変更自体も監査に残り、境界への写しは `tenant_owner` の再認証の応答を根拠にする。
+- 役割の写しは、バンドルの署名の境界にも置き、公開の再認証の応答の主体が公開の役割を持つかを境界が確かめる（[ADR-0034](0034-bundle-signing-sequence-and-distribution.md)）。役割の変更自体も監査に残り、境界への写しは `tenant_owner` の再認証の応答を根拠にする。
 - 管理者のログインはテナントの IdP、IdP の障害の時は break-glass（[ADR-0012](0012-identity-federation-and-user-binding.md)、identity-and-provisioning の領域）。
 
 ### 公開の 2 人の承認

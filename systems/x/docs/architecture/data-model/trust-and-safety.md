@@ -383,7 +383,7 @@ erDiagram
 | `fields` | `text[]` | NOT NULL | — | 取り出す項目（`login_events.ip`・`post_origin_logs.ip`・`user_contacts.phone` など） |
 | `requested_by` | `text` | NOT NULL | — | |
 | `approved_by` | `text` | NULL | — | |
-| `s3_key` | `text` | NULL | — | 暗号化した束（[stores.md](stores.md) の 4 節） |
+| `s3_key` | `text` | NULL | — | 暗号化した一式（[stores.md](stores.md) の 4 節） |
 | `delivered_at` | `timestamptz` | NULL | — | |
 | `expires_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |

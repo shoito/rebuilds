@@ -139,7 +139,7 @@
 - AV1 へ上げる人気のしきい値（既定の案：公開から 7 日で 1,000 回の確定の視聴、または登録者 10 万以上のチャンネル）と、AV1 の符号化の設定（SVT-AV1 の preset）：E3 の前の `av1-cost-poc` で、符号化の費用と配信の節約の損益の分かれ目を測る（[ADR-0003](decisions/0003-codecs-and-per-title-ladder.md)）。
 - 動画ごとのラダーの決め方（試しの符号化の区間の数、VMAF の目標）：E3 の前の `per-title-ladder-poc`。
 - 自動の字幕の ASR のエンジン（自前でホストする公開の重みのモデルと、Amazon Transcribe の比べ）：E3 の前の `asr-engine-poc`。Zoom の題材の ASR Adapter の形（[ADR-0026](../../zoom/docs/decisions/0026-asr-engine-amazon-transcribe-with-adapter.md)）に寄せる。
-- 指紋の方式の母数（音声の山の組の密度、映像のハッシュの間隔）と、索引のメモリー：E8 の前の `fingerprint-poc`（[ADR-0008](decisions/0008-fingerprinting-and-match-engine.md)）。
+- 指紋の方式の母数（音声のピークの組の密度、映像のハッシュの間隔）と、索引のメモリー：E8 の前の `fingerprint-poc`（[ADR-0008](decisions/0008-fingerprinting-and-match-engine.md)）。
 - 配信 1 GB あたりの CDN の実効の単価（約定の値引き、複数の CDN）：E5 の前の `cdn-cost-poc` と、CDN の事業者との見積もり。
 - LL-HLS の部分セグメントの長さと、プレイヤーの対応（iOS の AVPlayer、Web の MSE、Android の Media3）：E12 の前の `ll-hls-poc`。
 - 本家の数値で、公式の資料で確かめられなかったもの（1 分あたりのアップロードの時間、Content ID の参照の規模、ライブの照合の方式、通常のモードの遅延）は**未検証**として扱い、本システムの値を使う。収益の分配の率（広告 55%・メンバーシップ 70%）は公式の資料で確かめ、既定の契約の値にした（[ADR-0057](decisions/0057-revenue-ledger-share-calculation-and-rounding.md)）。

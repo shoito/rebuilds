@@ -56,7 +56,7 @@
 
 - 検証は全行を先に行い、拒否の行があっても、それ以外の行で進めるかを確定の操作のときに選ぶ（既定は「拒否の行が 0 件のときだけ進める」）。
 - 1 ファイル 5 万行まで。超えるなら分ける。
-- 子の案件は、業務プロセスのエンジンの親子の案件（[business-process-engine.md](business-process-engine.md) の 9 節）で束ごとに実行する。1 つの子の案件は 1 つの主体の 1 つのトランザクション（`transaction_timeout = 5s`。[ADR-0008](../decisions/0008-point-in-time-queries-and-activation-timers.md)）。
+- 子の案件は、業務プロセスのエンジンの親子の案件（[business-process-engine.md](business-process-engine.md) の 9 節）でバッチごとに実行する。1 つの子の案件は 1 つの主体の 1 つのトランザクション（`transaction_timeout = 5s`。[ADR-0008](../decisions/0008-point-in-time-queries-and-activation-timers.md)）。
 
 ### 3.3 冪等と部分の失敗
 
@@ -200,7 +200,7 @@
 - 一括の取り込み：4 月 1 日付の定期の異動で、最大のテナント（3 万人）で 1 ファイル数千〜1 万行。子の案件の実行は BP Worker を広げ、1 万行を 30 分以内を目標にする（初期見積もり。[capacity.md](capacity.md)）。
 - 移行：S1 で 300 テナントの本番の開始が 1〜2 年に分かれる。1 テナントの履歴は 1 人あたり数十〜数百の差分。
 - API：S1 で 1 日数百万回（連携の定期の読み取りが主。初期見積もり）。
-- 打刻機：打刻の 400 件/秒のピーク（[architecture/README.md](README.md) の 2 節）の一部。直接の送信は束（最大 500 件）で受ける。
+- 打刻機：打刻の 400 件/秒のピーク（[architecture/README.md](README.md) の 2 節）の一部。直接の送信はバッチ（最大 500 件）で受ける。
 
 ## 10. 障害のときの振る舞い
 

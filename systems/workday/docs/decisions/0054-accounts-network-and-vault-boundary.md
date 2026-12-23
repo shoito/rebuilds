@@ -39,13 +39,13 @@ Payroll Compute：
 - Payroll Compute のセキュリティグループは、Aurora・Valkey への出口を持たない。
 - 2 を採らない理由：ピアリングは双方向の経路を作り、どちらの側からも相手のサブネットへ届く。アカウントが同じなら、IAM の管理者が両方に届く。
 - 3 を採らない理由：人事の側の DB・バックアップ・ログの経路と権限が、保管庫と同じ範囲になる（ADR-0005 の b を採らなかった理由と同じ）。
-- b を採らない理由：Payroll Compute の依存の侵害や誤りで DB を読むと、再現性（入力の文書だけから決まる）が崩れる。網で止めれば、コードの誤りでも読めない。
+- b を採らない理由：Payroll Compute の依存の侵害や誤りで DB を読むと、再現性（入力の文書だけから決まる）が崩れる。ネットワークで止めれば、コードの誤りでも読めない。
 
 ## Consequences
 
 - 良くなること：
   - 特定個人情報の安全管理の範囲が、vault-prod のアカウントとそのネットワークに閉じる。
-  - Payroll Compute の「DB を読まない」が、網で守られる。
+  - Payroll Compute の「DB を読まない」が、ネットワークで守られる。
 - 引き受けるコスト：
   - 保管庫のために、CloudFront・WAF・ALB・Private CA・VPC エンドポイント・Aurora を別に持つ（[infrastructure.md](../architecture/infrastructure.md) の 11 節の費用）。
   - 2 方向の PrivateLink の管理と、証明書のローテーションの監視。

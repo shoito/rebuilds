@@ -279,7 +279,7 @@ erDiagram
 | `rater_id` | `uuid` | NOT NULL | — | |
 | `ratee_id` | `uuid` | NOT NULL | — | 相手 |
 | `score` | `smallint` | NOT NULL | — | 1〜5 |
-| `tags` | `text[]` | NOT NULL | `'{}'` | 理由の札 |
+| `tags` | `text[]` | NOT NULL | `'{}'` | 理由のラベル |
 | `comment` | `text` | NULL | — | 200 文字まで。ドライバーへの文は事業者と運用だけが読む |
 | `excluded` | `boolean` | NOT NULL | `false` | 平均から外す |
 | `excluded_reason` | `text` | NULL | — | `platform_fault`・`external_cause` |

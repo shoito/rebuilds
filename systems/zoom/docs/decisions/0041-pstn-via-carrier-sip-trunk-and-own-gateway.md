@@ -3,7 +3,7 @@ status: accepted
 date: 2026-09-27
 ---
 
-# ADR-0041: 電話の網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ
+# ADR-0041: 電話網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ
 
 ## Context
 
@@ -29,7 +29,7 @@ date: 2026-09-27
 
 1 を採用する。詳細は [telephony.md](../architecture/telephony.md) の 3 節。
 
-- 事業者との間は TLS と SRTP か、閉じた網でつなぐ。SIP Edge（Kamailio）は事業者の IP だけを受け、呼の数を制限する。
+- 事業者との間は TLS と SRTP か、閉じたネットワークでつなぐ。SIP Edge（Kamailio）は事業者の IP だけを受け、呼の数を制限する。
 - Call Controller（FreeSWITCH）が IVR、DTMF、G.711 の終端を行う。会議の状態は持たない。
 - Phone Bridge が、電話の参加者 1 人を会議の参加者 1 人として動かす。制御は Web のクライアントと同じシグナリング（`client.kind = "phone"`）、メディアは Media Node の PlainTransport（SRTP、Opus）。下りは話者の絞り込みの最大 4 本を混ぜて 1 本にする。
 - 会議の中の状態（ミュート、待合室、同意、ban）は Actor が決める。電話だけの特別な経路を作らない。

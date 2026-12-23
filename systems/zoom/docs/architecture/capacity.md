@@ -63,7 +63,7 @@
 
 | 資源 | 上限（初期見積もり） | 根拠 | 決め方 |
 | --- | --- | --- | --- |
-| worker | 62（vCPU − 2） | [ADR-0010](../decisions/0010-media-node-process-layout.md) | E7 で、Node Agent とカーネルの網の処理に 2 で足りるかを確かめる |
+| worker | 62（vCPU − 2） | [ADR-0010](../decisions/0010-media-node-process-layout.md) | E7 で、Node Agent とカーネルのネットワークの処理に 2 で足りるかを確かめる |
 | consumer | 24,800（62 × 400） | mediasoup の 1 つの worker は「おおむね 500 を超える consumer」（[Scalability](https://mediasoup.org/documentation/v3/scalability/)、2026-09-27 に確認）に余裕を置く | E7。止めた consumer（`paused`）の費用が小さければ、動いている consumer と分けて数える |
 | CPU | worker ごとに 70% | 転送の遅れ p99 10ms（ADR-0001 の Confirmation）を守る余白 | E7 |
 | 送出の bps | 20 Gbps（仮） | インターネットへの上限は 100 Gbps（帯域の 50%。[EC2 のネットワークの帯域](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html)、2026-09-27 に確認） | E7。`bw_out_allowance_exceeded` が出ない最大の 70% |
@@ -76,7 +76,7 @@ S1 の会議の組み合わせ（平均 6 人）で、どの資源が先に尽�
 - consumer で決まる参加者の数：24,800 ÷ 10 ＝ **約 2,480 人／台**。
 - そのときの送出：2,480 × 1.5 Mbps ＝ 約 3.7 Gbps（平均）、2,480 × 4.0 Mbps ＝ 約 9.9 Gbps（全員がギャラリー）。
 - そのときの pps：送出 3.7〜9.9 Gbps を平均 1,000 バイトで割ると、約 0.5〜1.2 Mpps（送出）。受信を足して約 0.8〜1.8 Mpps。
-- **初期見積もりでは、帯域より先に consumer（と CPU）が上限に来る。** c8gn.16xlarge の網の性能（インターネットへ 100 Gbps）は使い切らない見込み。c8g.16xlarge（インターネットへ 15 Gbps）でも足りる可能性があり、E7 で比べる（[ADR-0049](../decisions/0049-media-node-fleet.md)）。
+- **初期見積もりでは、帯域より先に consumer（と CPU）が上限に来る。** c8gn.16xlarge のネットワークの性能（インターネットへ 100 Gbps）は使い切らない見込み。c8g.16xlarge（インターネットへ 15 Gbps）でも足りる可能性があり、E7 で比べる（[ADR-0049](../decisions/0049-media-node-fleet.md)）。
 
 ## 4. 会議ごとの fan-out
 

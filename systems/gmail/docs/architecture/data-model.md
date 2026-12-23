@@ -568,20 +568,20 @@ erDiagram
 
 | 段 | 部品とトランザクション | 書くもの | 守るもの |
 | --- | --- | --- | --- |
-| 1 受け付け | `mx-edge`（DB を書かない） | スプールのオブジェクト（S3）→ 配送の依頼（SQS）→ 250。拒めば `spool-rejected` の束 | 250 はスプールと依頼の両方の確定の後（[ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)）。確定の予算 5 秒で 451 |
+| 1 受け付け | `mx-edge`（DB を書かない） | スプールのオブジェクト（S3）→ 配送の依頼（SQS）→ 250。拒めば `spool-rejected` のバッチ | 250 はスプールと依頼の両方の確定の後（[ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)）。確定の予算 5 秒で 451 |
 | 2 選別と展開 | `inbound-pipeline`・`spam-scorer`・`content-scanner`（DB を書かない） | 特徴の記録（S3、C1・C2）、展開の記録（S3）、再送の重複の印（Valkey） | 選別は配送ごとに 1 回。C3 はメモリーの中だけ |
 | 3 blob | `inbound-pipeline` → blob の目録のシャード（1 つのトランザクション）→ S3 | `blob_catalog`（`leased`）、`blob_wrapped_keys`（受け手のテナントごと）、`blob_refs`（`lease`）→ `blobs/…` に PUT | `blob_id` は `spool_id` から決まり、作成も PUT も冪等 |
 | 4 配送 | `mailstore.deliver`、受け手のシャードの 1 つのトランザクション（受け手ごと） | `delivery_log`（`ON CONFLICT DO NOTHING`。0 行なら終わり）→ `accounts_state`（`FOR UPDATE`、`modseq` を進める）→ スレッド（候補を `thread_id` の順に `FOR UPDATE`、合わせ）→ `messages` → `message_labels`（UID を振る）・`labels` の件数・`thread_labels` → `all_mail_uids` → `account_usage` → `changes` → `outbox`（`account.changed`、`message.delivered`、`blob.ref_added`） | 冪等（`(delivery_id, account_id)`）、受け手の文脈で書く（X2）、`modseq` の単調、迷惑メールとゴミ箱の排他、`threadId` を変えない |
 | 隔離 | 4 の代わりに directory の `quarantine_items` と S3 `quarantine/…`、その後シャードの `delivery_log`（`quarantined`） | | 写しが確定するまで終わりの印を書かない |
 | 5 後追い | outbox → `blob-ref-applier`（`blob_refs` の `mailbox`）、`search-indexer` → `search-node`（小さなセグメント、`doc_no`）、`push-gateway`・`push-notifier` | | 参照は行の挿入で冪等。索引は p95 10 秒 |
-| 6 終わり | `inbound-pipeline` | すべての受け手が終わったら `spool-done` の束（10 秒か 1,000 件）、`lease` を外す（全受け手の `mailbox` の参照が届いた後）、SQS のメッセージを消す | 束を書く前に止まったら読み直しか掃除の役が載せ直す。配送は冪等 |
+| 6 終わり | `inbound-pipeline` | すべての受け手が終わったら `spool-done` のバッチ（10 秒か 1,000 件）、`lease` を外す（全受け手の `mailbox` の参照が届いた後）、SQS のメッセージを消す | バッチを書く前に止まったら読み直しか掃除の役が載せ直す。配送は冪等 |
 
 ## 6. 横断の不変条件
 
 | 不変条件 | 守り方（DB・形式・試験） | 根拠 |
 | --- | --- | --- |
 | **250 はスプールと待ち行列の確定の後だけ** | `mx-edge` のステートマシン：PUT（`x-amz-checksum-sha256`）と SQS の送信の両方の成功の後に 250、確定の予算 5 秒で 451。submission も `mailstore` の確定の後に 250 | [ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) |
-| **受け付けたメッセージを失わない** | 掃除の役（5 分ごと、`spool/` と `spool-done`・`spool-rejected` の束の突き合わせ）、DLQ を消さない、毎時の突き合わせ（1 時間で印のないもの 1 件で SEV1 の候補）、隔離の写しの前に終わりの印を書かない、大阪での配り直し（失うより重複）。PROP-CAP-001 | [ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)、[ADR-0064](../decisions/0064-storage-classes-and-region-replication.md) |
+| **受け付けたメッセージを失わない** | 掃除の役（5 分ごと、`spool/` と `spool-done`・`spool-rejected` のバッチの突き合わせ）、DLQ を消さない、毎時の突き合わせ（1 時間で印のないもの 1 件で SEV1 の候補）、隔離の写しの前に終わりの印を書かない、大阪での配り直し（失うより重複）。PROP-CAP-001 | [ADR-0011](../decisions/0011-spool-commit-and-sweeper.md)、[ADR-0064](../decisions/0064-storage-classes-and-region-replication.md) |
 | **配送は受け手ごとに 1 回** | `delivery_log` の PK `(tenant_id, account_id, accept_day, delivery_id)` と `ON CONFLICT DO NOTHING`。`accept_day` は `delivery_id` から決まる。保持 90 日 ≥ スプールの寿命 | [ADR-0002](../decisions/0002-accept-then-filter.md)、[ADR-0051](../decisions/0051-address-groups-expansion-and-loop-prevention.md) |
 | **受け付けた後に迷惑メールで送り返さない** | DSN を作るのは `delivery_log.result_code = dsn_created`（配送の不能）だけ。選別の判定から DSN の経路がない（PROP-FLT-003） | [ADR-0002](../decisions/0002-accept-then-filter.md) |
 | **blob のバイトは変わらない。配る形は読む時に当てる** | blob v1 は不変（nonce の決め方が不変に依る）。編集は `messages.view_edits` だけ。配った後の編集は `object_gen` を進める | [ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)、[ADR-0030](../decisions/0030-blob-format-v1-and-envelope-keys.md)、[ADR-0032](../decisions/0032-served-view-edits.md) |

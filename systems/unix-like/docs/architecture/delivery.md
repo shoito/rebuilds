@@ -63,13 +63,13 @@
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
 | Rust の固定 | `rust-toolchain.toml` の `[toolchain]` に `channel`（`1.85.0` のようなバージョンも可）、`components`、`targets`、`profile` を書く。コマンドラインの `+toolchain`、環境変数、ディレクトリの上書きがこのファイルより優先する | [rustup の overrides](https://rust-lang.github.io/rustup/overrides.html)（2026-12-19） |
-| Rust の安定版の最新 | 標準ライブラリの文書の見出しは 1.100.1（2026-11-25） | [std の Box の頁](https://doc.rust-lang.org/std/boxed/struct.Box.html)（2026-12-19） |
+| Rust の安定版の最新 | 標準ライブラリの文書の見出しは 1.100.1（2026-11-25） | [std の Box のページ](https://doc.rust-lang.org/std/boxed/struct.Box.html)（2026-12-19） |
 | `Box::try_new` | 安定版になく、夜間版の機能（`allocator_ext`）の裏にある | 同上（[memory.md](memory.md) の問いへの答え） |
-| `aarch64-unknown-none` | 第 2 層。`#![no_std]` で `core` と `alloc`。同梱の `lld` でリンクし、リンカースクリプトは自分で用意する。浮動小数点の有無で 2 つの対象があり、カーネルを書くときは `-softfloat` を使うよう勧めている。ハードフロートの対象は NEON を前提にする | [rustc の aarch64-unknown-none の頁](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html)（2026-12-19） |
+| `aarch64-unknown-none` | 第 2 層。`#![no_std]` で `core` と `alloc`。同梱の `lld` でリンクし、リンカースクリプトは自分で用意する。浮動小数点の有無で 2 つの対象があり、カーネルを書くときは `-softfloat` を使うよう勧めている。ハードフロートの対象は NEON を前提にする | [rustc の aarch64-unknown-none のページ](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html)（2026-12-19） |
 | 再現できるビルドの時刻 | `SOURCE_DATE_EPOCH`：1970-01-01 からの秒（`date +%s` と同じ形）。ビルドの時刻の代わりに使い、ソースの最後の変更の時刻から決める。仕様は改訂 1.2（2026-09-23） | [reproducible-builds.org](https://reproducible-builds.org/specs/source-date-epoch/)（2026-12-19） |
 | 仮想化のエンタイトルメント | `com.apple.security.virtualization`：Virtualization.framework を使えるかを示す真偽の値。macOS 11.0 から | [Apple の文書](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.virtualization)（2026-12-19） |
 | ad hoc の署名でこのエンタイトルメントが効くか | 第三者の道具は効くと書き、Apple の開発者フォーラムには開発者のアカウントがなくて失敗した報告がある。決め手がない | [フォーラム 698220](https://developer.apple.com/forums/thread/698220)、[tmc/apple の codesign](https://pkg.go.dev/github.com/tmc/apple@v0.6.15/x/codesign)（2026-12-19）。**未検証**（`vz-devicetree-poc` で試す） |
-| ネットワークのエンタイトルメント | `com.apple.vm.networking` は ad hoc の署名で通らず、有料のアカウントと Apple の承認が要るとの報告（橋渡しの網で使う） | [フォーラム 729686](https://developer.apple.com/forums/thread/729686)（2026-12-19。二次の報告） |
+| ネットワークのエンタイトルメント | `com.apple.vm.networking` は ad hoc の署名で通らず、有料のアカウントと Apple の承認が要るとの報告（ブリッジのネットワークで使う） | [フォーラム 729686](https://developer.apple.com/forums/thread/729686)（2026-12-19。二次の報告） |
 | VM の設定の上限 | CPU の数とメモリの大きさは、`maximumAllowedCPUCount`・`minimumAllowedMemorySize`・`maximumAllowedMemorySize` の範囲に収める | [Apple の文書](https://developer.apple.com/documentation/virtualization/vzvirtualmachineconfiguration/maximumallowedcpucount)（2026-12-19） |
 | VM を止める | `requestStop` は客に止まるよう頼む（止まったかは返さない）。`stop` は客に機会を与えずに止める（macOS 12 から） | [requestStop](https://developer.apple.com/documentation/virtualization/vzvirtualmachine/requeststop())、[stop](https://developer.apple.com/documentation/virtualization/vzvirtualmachine/stop(completionhandler:))（2026-12-19） |
 | ディスクの同期の方式 | `full`・`fsync`・`none`（macOS 12 から）。`full` だけが持続の記憶まで届ける | [VZDiskImageSynchronizationMode](https://developer.apple.com/documentation/virtualization/vzdiskimagesynchronizationmode)（2026-12-19） |
@@ -78,7 +78,7 @@
 | QEMU のディスクのキャッシュ | `cache=unsafe` だけが客のフラッシュを無視する | [QEMU の man ページ](https://www.qemu.org/docs/master/system/qemu-manpage.html)（2026-12-19） |
 | GitHub の arm64 の Linux の実行環境で KVM を使えるか | 公式の資料に記述がない。x64 の大きな実行環境で仮想化を使えるという発表への言及はある | [runner-images の議論 7191](https://github.com/actions/runner-images/discussions/7191)（2026-12-19）。**未検証**（`ci-qemu-parity-poc`） |
 | GitHub の Apple Silicon の macOS の実行環境 | VM を起動できない | [actions/runner-images #9254](https://github.com/actions/runner-images/issues/9254)（[intent.md](../intent.md) の出典） |
-| musl の最新のバージョン | 公式の頁が応答しなかった | **未検証**（[userland-and-libc.md](userland-and-libc.md) の 3 節と同じ。固定の PR で確かめる） |
+| musl の最新のバージョン | 公式のページが応答しなかった | **未検証**（[userland-and-libc.md](userland-and-libc.md) の 3 節と同じ。固定の PR で確かめる） |
 
 ## 4. ビルド
 
@@ -200,7 +200,7 @@ stateDiagram-v2
 - 署名は、まず ad hoc（`codesign -s -` に `--entitlements`）で試す。`vz-devicetree-poc` で、ad hoc の署名で VM が起動しなければ、無料の開発の証明書（Apple のアカウントの個人のチーム）で署名する。どちらで動いたかを `toolchain/host.toml` に書く。
 - S1 では起動器のバイナリを配らない。利用者は開発リポジトリのソースから `make launcher`（仮の名前）でビルドし、手元で署名する。配るなら Developer ID の署名と公証（notarization）が要り、有料のアカウントが要る（範囲の問い。15 節）。
 - バンドルの ID と署名の識別子は、`<os>` の名前か一般の言葉にする（REQ-DEL-008）。
-- S2 のネットワークは NAT を使い、`com.apple.vm.networking`（橋渡しの網）は要らない見込み（[networking.md](networking.md)）。
+- S2 のネットワークは NAT を使い、`com.apple.vm.networking`（ブリッジのネットワーク）は要らない見込み（[networking.md](networking.md)）。
 
 ## 7. 2 つの場の設定と差の表
 

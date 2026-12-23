@@ -77,14 +77,14 @@
 | タイマーのノード | `compatible` は `arm,armv8-timer`。`interrupts` は、セキュアの物理、非セキュアの物理、仮想、EL2 の物理、EL2 の仮想の順。`clock-frequency` は壊れたファームウェアの回避にだけ使う | [arm,arch_timer のバインディングの文書](https://www.kernel.org/doc/Documentation/devicetree/bindings/timer/arm,arch_timer.yaml)（2026-12-19。GPL-2.0 で配る文書。コードではない） |
 | GICv3 の INTID | SGI 0〜15（コアごと）、PPI 16〜31（コアごと）、SPI 32〜1019、特別な番号 1020〜1023、LPI 8192 から | [GICv3 and GICv4 Software Overview（Arm DAI 0492B）](https://documentation-service.arm.com/static/5f1068720daa596235e7f6ef)（2026-12-19） |
 | GICv3 の CPU のインターフェース | 優先度の覆い `ICC_PMR_EL1`、Group 1 の有効化 `ICC_IGRPEN1_EL1`、受け取り `ICC_IAR1_EL1`、終わり `ICC_EOIR1_EL1`、SGI の送り `ICC_SGI1R_EL1` | 同上 |
-| PSCI の関数の番号 | `PSCI_VERSION` `0x8400_0000`、`CPU_ON` `0x8400_0003`（SMC32）・`0xC400_0003`（SMC64）、`SYSTEM_OFF` `0x8400_0008`、`SYSTEM_RESET` `0x8400_0009`、`PSCI_FEATURES` `0x8400_000A`（PSCI 1.0 から） | [Arm DEN 0022C（PSCI）](https://documentation-service.arm.com/static/5f905b78f86e16515cdc1fca)（2026-12-19。最新のバージョンは [Arm の文書の頁](https://support.arm.com/documentation/den0022/latest/) で、本文は未確認） |
+| PSCI の関数の番号 | `PSCI_VERSION` `0x8400_0000`、`CPU_ON` `0x8400_0003`（SMC32）・`0xC400_0003`（SMC64）、`SYSTEM_OFF` `0x8400_0008`、`SYSTEM_RESET` `0x8400_0009`、`PSCI_FEATURES` `0x8400_000A`（PSCI 1.0 から） | [Arm DEN 0022C（PSCI）](https://documentation-service.arm.com/static/5f905b78f86e16515cdc1fca)（2026-12-19。最新のバージョンは [Arm の文書のページ](https://support.arm.com/documentation/den0022/latest/) で、本文は未確認） |
 | PSCI の戻りの値 | `SUCCESS` 0、`NOT_SUPPORTED` -1、`INVALID_PARAMETERS` -2、`DENIED` -3、`ALREADY_ON` -4、`ON_PENDING` -5、`INTERNAL_FAILURE` -6 など。`CPU_ON` は非同期で、入口の番地は呼ぶ側から見た物理の番地。文脈の値（context id）は起きたコアに渡される | 同上 |
 | QEMU の `virt` | RAM は `0x4000_0000` から。固定の番地は RAM とフラッシュの 2 つだけで、ほかの装置の場所はデバイスツリーから読む。Linux の形のイメージでは x0 にデバイスツリーの番地を渡す。`gic-version=3` は 512 CPU まで | [QEMU の virt の文書](https://www.qemu.org/docs/master/system/arm/virt.html)（2026-12-19） |
 | Virtualization.framework | `VZLinuxBootLoader` は Linux のカーネルを読み込み、起動の引数を渡せる。`VZGenericPlatformConfiguration` との組み合わせでだけ有効。`guestDidStop` で、客が VM を止めたことを知らせる | [VZLinuxBootLoader](https://developer.apple.com/documentation/virtualization/vzlinuxbootloader)、[guestDidStop](https://developer.apple.com/documentation/virtualization/vzvirtualmachinedelegate/guestdidstop(_:))（2026-12-19） |
 | Virtualization.framework の VM の中身 | GICv3、PSCI は HVC、仮想タイマーの INTID 27、RAM は `0x7000_0000` から、PL031 と PL061 がある、シリアルがない | [nextbsd-kernel PR #72](https://github.com/nextbsd/nextbsd-kernel/pull/72)（第三者の報告。**未検証**。`vz-devicetree-poc` で確かめる） |
 | Virtualization.framework が入れる EL、`CNTFRQ` の値、MMU とキャッシュの状態、デバイスツリーの置き場所 | 公式の資料に記述がない | **未検証**（`vz-devicetree-poc`） |
 | QEMU の `CNTFRQ` の値 | CPU の型と QEMU のバージョンで違うとの説明がある | **未検証**（`ci-qemu-parity-poc`） |
-| ESR_EL1 の例外の種類（EC） | ビット 31:26。SVC（AArch64）`0x15`、下の EL からの命令のアボート `0x20`、同じ EL `0x21`、下の EL からのデータのアボート `0x24`、同じ EL `0x25` | Arm のシステムレジスタの文書（DDI 0601）の値。公式の頁での照合は**未検証**（第三者の写しでだけ確認） |
+| ESR_EL1 の例外の種類（EC） | ビット 31:26。SVC（AArch64）`0x15`、下の EL からの命令のアボート `0x20`、同じ EL `0x21`、下の EL からのデータのアボート `0x24`、同じ EL `0x25` | Arm のシステムレジスタの文書（DDI 0601）の値。公式のページでの照合は**未検証**（第三者の写しでだけ確認） |
 
 ## 4. 起動の段
 

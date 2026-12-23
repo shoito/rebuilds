@@ -9,13 +9,13 @@ date: 2026-09-27
 
 ## Context
 
-乗車の事象は outbox から少なくとも 1 回、順序の保証なしに配られる（[ADR-0022](0022-trip-outbox-and-offline-continuation.md)）。アプリには、取りこぼしに気づけて、重複に強い形で届ける必要がある。携帯の網は、トンネルや地下でよく切れる。
+乗車の事象は outbox から少なくとも 1 回、順序の保証なしに配られる（[ADR-0022](0022-trip-outbox-and-offline-continuation.md)）。アプリには、取りこぼしに気づけて、重複に強い形で届ける必要がある。携帯の回線は、トンネルや地下でよく切れる。
 
 事実（2026-09-27 に確認）：
 
 - 本家の RAMEN は、メッセージに高・中・低の優先度と、数秒〜30 分の TTL を持たせ、`seq` で再開できる少なくとも 1 回の配信にした（[Uber's Real-Time Push Platform](https://www.uber.com/gb/en/blog/real-time-push-platform/)）。
 - APNs の `apns-expiration`・`apns-collapse-id`・`apns-priority`（[Sending notification requests to APNs](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)）。FCM の高い優先度は、利用者に見える通知にならない送信が続くと、7 日の振る舞いから普通の優先度に落とされうる（[Set and manage Android message priority](https://firebase.google.com/docs/cloud-messaging/android-message-priority)）。
-- Twilio の日本の SMS は、国際の経路なら登録なしで使え、KDDI の網で 5 分割を超える SMS は遅れうる（[Japan: SMS Guidelines](https://www.twilio.com/en-us/guidelines/jp/sms)）。国内の携帯の会社に直接つなぐ提供者がある（[ネクスウェイの解説](https://smslink.nexway.co.jp/column/161)）。
+- Twilio の日本の SMS は、国際の経路なら登録なしで使え、KDDI の回線で 5 分割を超える SMS は遅れうる（[Japan: SMS Guidelines](https://www.twilio.com/en-us/guidelines/jp/sms)）。国内の携帯の会社に直接つなぐ提供者がある（[ネクスウェイの解説](https://smslink.nexway.co.jp/column/161)）。
 
 ## Options
 

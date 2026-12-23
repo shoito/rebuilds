@@ -756,7 +756,7 @@
       <div class="card" data-frag><h3>ログと調査</h3><p>ログに緯度経度を書かない。人が軌跡を見るときは、理由の入力と監査ログを必須にする。</p></div>
       <div class="card" data-frag><h3>例外は 2 つだけ</h3><p><a class="t" href="#g-share">乗車の共有</a>と、事業者の稼働の地図。どちらも L4 の結論の記録がある範囲でだけ有効。</p></div>
     </div>
-    <p>安全の機能も、日本の仕組みに合わせます。110・119 への通報では、電話の網が発信の位置を受理機関に伝えます。そこでアプリは、<strong>端末の側だけで</strong>通報の画面を開き、サーバーの障害でも止まらないようにします。電話は <a class="t" href="#g-masked">番号の中継</a>（050 の番号）で互いの番号を隠します。ドライバーの顔の照合は生体の情報なので、法務の確認待ち（L4）です。</p>
+    <p>安全の機能も、日本の仕組みに合わせます。110・119 への通報では、電話網が発信の位置を受理機関に伝えます。そこでアプリは、<strong>端末の側だけで</strong>通報の画面を開き、サーバーの障害でも止まらないようにします。電話は <a class="t" href="#g-masked">番号の中継</a>（050 の番号）で互いの番号を隠します。ドライバーの顔の照合は生体の情報なので、法務の確認待ち（L4）です。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../airbnb/docs/primer/index.html#location">Airbnb</a>：物件の位置を、秘密の鍵の HMAC で決めた輪の中の点にずらして出します。毎回同じ点にして、多くの点の平均から割り出されないようにします</li>
     </ul></aside>
@@ -1000,7 +1000,7 @@
       <ol>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> <span>— 何を、なぜ作るか。日本での運営の形、日本の制度、法務の確認待ち（L1〜L9）</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、5 つの原則、規模の段階、NFR、主な決定</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">0043</a> <span>— 格子、乗車と割り当て、配車、法務の関門の 4 本柱</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">0043</a> <span>— 格子、乗車と割り当て、配車、法務のゲートの 4 本柱</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> <span>— ステートマシン、epoch、取り消し、通信が切れたときの継続</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/location-ingestion.md">location-ingestion.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/geospatial-index.md">geospatial-index.md</a> <span>— 位置の流れと索引</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/eta-and-routing.md">eta-and-routing.md</a> <span>— バッチ、候補の条件、オファー、ETA</span></li>

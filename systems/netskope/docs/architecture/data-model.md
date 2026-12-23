@@ -5,12 +5,12 @@
 この題材のデータは、性質の違う 2 つの面にある。
 
 - **制御の面**：Aurora PostgreSQL 18 の 1 つのクラスタ（テナント、管理者、ポリシーのバージョン、利用者と組、端末、目録、DLP の部品、ログの照らし合わせと書き出しの記録、運用の記録）。FORCE RLS と `SET LOCAL app.tenant_id`。イベントの本体は Aurora に置かず、MSK と S3 の列の形の保管と索引に置く（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
-- **データプレーン**：PoP の機械のメモリとディスクにある状態（署名した束、ID の層、葉の証明書のキャッシュ、`log-spool` の手元の保管、今の連番）、PoP の HSM の鍵、端末の TPM・Secure Enclave の鍵とクライアントの手元の記録。どれも制御の面の行の写しか、PoP の中だけで作り直せるもので、PoP は制御の面に問い合わせずにこれだけで動く（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。
+- **データプレーン**：PoP の機械のメモリとディスクにある状態（署名したバンドル、ID の層、葉の証明書のキャッシュ、`log-spool` の手元の保管、今の連番）、PoP の HSM の鍵、端末の TPM・Secure Enclave の鍵とクライアントの手元の記録。どれも制御の面の行の写しか、PoP の中だけで作り直せるもので、PoP は制御の面に問い合わせずにこれだけで動く（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。
 
 方針：
 
 - **列・制約・索引・置き場所の形の正本は、このファイルと `data-model/` の各ファイル**である。領域の文書は振る舞いの正本で、各文書の「quality.md・runbooks・data-model への項目」の data-model の表は提案の記録として残す。この工程で名前を揃えたものは、領域の文書と ADR の側も直した（7 節）。両者が食い違ったら、ADR の値を優先し、食い違いを 10 節と [docs/open-decisions.md](../../../../docs/open-decisions.md) の 4 節に書く。
-- 実装の変更（開発リポジトリの `changes/`）でマイグレーションや形を変えるときは、同じ PR でここを更新する。束とイベントの形（Protocol Buffers）の互換の窓は [ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)。
+- 実装の変更（開発リポジトリの `changes/`）でマイグレーションや形を変えるときは、同じ PR でここを更新する。バンドルとイベントの形（Protocol Buffers）の互換の窓は [ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)。
 - 「S1 の量」は S1（テナント 30、保護する利用者 5 万、端末 6 万、イベント 1 日 10 億件、HTTP の取引 最大 7 万件/秒、PoP 2 つ・機械 24 台）の**初期見積もり**である（[README.md](README.md) の 2 節、[capacity.md](capacity.md) の 4〜6 節）。E16 の負荷試験で置き換える。
 - 保持の期間は [ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md) と `legal.*`（[regulatory-compliance-japan.md](regulatory-compliance-japan.md) の 4.2 節）で決める。法務の結論（L3・L8）まで、`legal.retention_max_days` は ADR-0011 の既定を上限にする（延ばせない）。
 - 共通の土台（RLS、UUIDv7、outbox、冪等）は、先に [共通の前提知識](../../../../docs/primer/index.html) を読む。
@@ -22,14 +22,14 @@
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
 | [data-model/tenants-and-admins.md](data-model/tenants-and-admins.md) | テナント、IdP の接続、管理者と役割、break-glass、契約、事務所の IP、監査ログ、サポートの権限とその参照の記録 | 10 |
-| [data-model/policy-and-bundles.md](data-model/policy-and-bundles.md) | ポリシーのバージョンと遷移、バージョンの内容の節、テナントの束、共通の束、PoP の適用の報告、社員への知らせ。署名の境界の連番・署名の記録・役割の写し | 6（境界 3） |
+| [data-model/policy-and-bundles.md](data-model/policy-and-bundles.md) | ポリシーのバージョンと遷移、バージョンの内容の節、テナントのバンドル、共通のバンドル、PoP の適用の報告、社員への知らせ。署名の境界の連番・署名の記録・役割の写し | 6（境界 3） |
 | [data-model/identity-and-devices.md](data-model/identity-and-devices.md) | 利用者、組、所属、SCIM の符号、ID の差分、無効化の保留、端末、端末の証明書と発行の CA、登録の符号、端末の状態の上書き、MDM の接続 | 12 |
 | [data-model/client-and-steering.md](data-model/client-and-steering.md) | クライアントの設定、事務所の目印、クライアントのリリース。端末の手元の状態 | 3 |
 | [data-model/tls-and-keys.md](data-model/tls-and-keys.md) | テナントの CA、テナントが信じる CA、テナントの鍵、PoP の HSM で包んだ鍵、鍵の台帳、HSM の記録の照らし合わせ。HSM と葉のキャッシュ | 6 |
 | [data-model/saas-app-catalog.md](data-model/saas-app-catalog.md) | アプリ、属性、署名、目録のバージョン、インスタンス、テナントの制限の見出し、アプリの印、当たらない率 | 8 |
 | [data-model/url-categories-and-threats.md](data-model/url-categories-and-threats.md) | URL の分類、提供者の写しの表、速い経路の保留、独自の分類、脅威の例外、ハッシュの許可の一覧。PoP の検査の結果のキャッシュ | 6 |
-| [data-model/dlp.md](data-model/dlp.md) | プロファイル、辞書、完全一致の元、指紋の組、索引の束、例外、誤検知の報告、一致の文脈、後での検査 | 9 |
-| [data-model/event-logs-and-siem.md](data-model/event-logs-and-siem.md) | イベントの保管の形、件数の記録、照らし合わせ、欠け、保持、消去、取り込みの位置、書き出しの束と宛先とカーソル、アラートの規則とアラート。`log-spool` の手元の保管 | 10 |
+| [data-model/dlp.md](data-model/dlp.md) | プロファイル、辞書、完全一致の元、指紋の組、索引のバンドル、例外、誤検知の報告、一致の文脈、後での検査 | 9 |
+| [data-model/event-logs-and-siem.md](data-model/event-logs-and-siem.md) | イベントの保管の形、件数の記録、照らし合わせ、欠け、保持、消去、取り込みの位置、書き出しのバッチと宛先とカーソル、アラートの規則とアラート。`log-spool` の手元の保管 | 10 |
 | [data-model/pop-and-network.md](data-model/pop-and-network.md) | PoP、機械、送り出しの IP、IP の変更の知らせ、BGP の変更、送り先の禁止の範囲 | 6 |
 | [data-model/delivery-and-releases.md](data-model/delivery-and-releases.md) | PoP のリリース、段の進み、契約のバージョン | 3 |
 | [data-model/regulatory-and-legal.md](data-model/regulatory-and-legal.md) | `legal.*` のバージョンと変更、テナントの表明、捜査機関の照会、保全、取り出し | 6 |
@@ -42,15 +42,15 @@
 | 置き場所 | 中身 | 見える範囲の分け方 | 詳細 |
 | --- | --- | --- | --- |
 | Aurora PostgreSQL 18（東京に writer 1・reader 1、大阪に Global Database の二次。[ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md)） | 3.1 節の表 | テナントの表は FORCE RLS、共通の表は全サービスが読み持ち主だけが書く、運用の表はサービスの役割の許可リスト（3.3 節） | 各 `data-model/` |
-| 署名の境界（`signing-prod` のアカウント。[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)） | 束の種類ごとの連番 `bundle_seq_counters`、署名の記録 `bundle_signing_records`、管理者の役割の写し `admin_role_replicas`。署名の鍵（KMS、HSM の裏づけ） | `prod` のアカウントから書き換えられない。署名の記録は `log-archive` に写す。器（DB の種類）は 9 節の持ち越し | [policy-and-bundles.md](data-model/policy-and-bundles.md) の 3 節 |
-| S3（東京、大阪へ写す） | 署名した束の本体（内容のハッシュの名前）、イベントの列の形の保管、書き出し用の束（7 日）、監査ログの長期の保管（5 年）、DLP の索引の本体（テナントの鍵で暗号化）、「後で調べる」の写し（24 時間）、アプリの署名の要求の例、法務の取り出しのファイル（30 日） | バケットと接頭辞ごとの KMS の鍵と役割。テナントの接頭辞は `tenant_id` | 各 `data-model/` |
+| 署名の境界（`signing-prod` のアカウント。[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)） | バンドルの種類ごとの連番 `bundle_seq_counters`、署名の記録 `bundle_signing_records`、管理者の役割の写し `admin_role_replicas`。署名の鍵（KMS、HSM の裏づけ） | `prod` のアカウントから書き換えられない。署名の記録は `log-archive` に写す。器（DB の種類）は 9 節の持ち越し | [policy-and-bundles.md](data-model/policy-and-bundles.md) の 3 節 |
+| S3（東京、大阪へ写す） | 署名したバンドルの本体（内容のハッシュの名前）、イベントの列の形の保管、書き出し用のバッチ（7 日）、監査ログの長期の保管（5 年）、DLP の索引の本体（テナントの鍵で暗号化）、「後で調べる」の写し（24 時間）、アプリの署名の要求の例、法務の取り出しのファイル（30 日） | バケットと接頭辞ごとの KMS の鍵と役割。テナントの接頭辞は `tenant_id` | 各 `data-model/` |
 | MSK（東京） | イベントと件数の記録（`log-spool` から） | トピックごとの IAM | [event-logs-and-siem.md](data-model/event-logs-and-siem.md) |
 | ログの保管と索引（Datadog の題材の形） | イベントの本体、影の評価の集計、運用の計測のデータの組 | 問い合わせにいつも `tenant_id` を付ける（`log-query` の RLS の形）。サポートの役割は許可の範囲の条件を付ける | 同上 |
 | AppConfig | `release.*`・`ops.*`・`legal.*`（`legal.*` のカタログと値） | `legal.*` は法務の承認（[ADR-0066](../decisions/0066-legal-config-catalog-and-privacy-side-defaults.md)） | [regulatory-and-legal.md](data-model/regulatory-and-legal.md) |
-| KMS（`prod`・`identity`・`signing-prod`） | テナントごとの KMS の鍵（テナントの鍵を包む）、端末の発行の中間 CA、束の署名の鍵 | 鍵ごとに使える役割を 1 つ（[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)） | [tls-and-keys.md](data-model/tls-and-keys.md) |
+| KMS（`prod`・`identity`・`signing-prod`） | テナントごとの KMS の鍵（テナントの鍵を包む）、端末の発行の中間 CA、バンドルの署名の鍵 | 鍵ごとに使える役割を 1 つ（[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)） | [tls-and-keys.md](data-model/tls-and-keys.md) |
 | PoP の HSM（各 PoP 2 台） | テナントの発行の CA の鍵（ラベルは `tenant_id` と世代）、PoP の包みの鍵 | 取り出せない。CA の鍵は署名だけ、包みの鍵は包みを開けるだけ（後の方は仮の扱い。10 節の G2）。ラベルと `TenantContext` の照合（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)） | 同上 |
-| PoP の機械のメモリ | 束から組み立てた表、ID の層、葉の証明書の 1 段目のキャッシュ、テナントの鍵（開けた後）、伏せる前の値 | `TenantMap<T>`（[ADR-0060](../decisions/0060-tenant-context-capability-type.md)） | 各 `data-model/` の「PoP の中」 |
-| PoP の機械のディスク（暗号化。鍵は TPM と網の上での解錠。[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） | 最後に受け取った束、今の連番、`log-spool` の手元の保管（24 時間）、計測の手元の保管（24 時間）、DLP の索引（テナントの鍵で暗号化）、前もって作る名前の回数 | テナントの鍵で暗号化するもの（索引、名前の回数）と、機械の鍵だけのもの | 同上 |
+| PoP の機械のメモリ | バンドルから組み立てた表、ID の層、葉の証明書の 1 段目のキャッシュ、テナントの鍵（開けた後）、伏せる前の値 | `TenantMap<T>`（[ADR-0060](../decisions/0060-tenant-context-capability-type.md)） | 各 `data-model/` の「PoP の中」 |
+| PoP の機械のディスク（暗号化。鍵は TPM とネットワーク越しの解錠。[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） | 最後に受け取ったバンドル、今の連番、`log-spool` の手元の保管（24 時間）、計測の手元の保管（24 時間）、DLP の索引（テナントの鍵で暗号化）、前もって作る名前の回数 | テナントの鍵で暗号化するもの（索引、名前の回数）と、機械の鍵だけのもの | 同上 |
 | 端末（クライアント） | 端末の鍵（TPM・Secure Enclave）、端末の証明書、例外の一覧の写し、PoP を通さずに通した接続の記録（7 日か 10 万件） | 端末の鍵で暗号化 | [client-and-steering.md](data-model/client-and-steering.md) |
 | `watch` のアカウント | 見張りの結果、心拍 | 本体のアカウントから読めない・変えられない（[ADR-0072](../decisions/0072-canaries-in-watch-account-and-heartbeats.md)） | [security-and-operations.md](data-model/security-and-operations.md) |
 | `log-archive` のアカウント | 署名の記録、監査ログの鎖の先頭、運用者の操作、HSM の記録 | 追記だけ | 同上 |
@@ -100,15 +100,15 @@ DB の中のスキーマは `public` の 1 つ。表は持ち主のパッケー�
 | --- | --- | --- | --- |
 | UUIDv7 | `uuid` | PostgreSQL 18 の `uuidv7()`。PoP は Rust の UUIDv7 | ほぼすべての行の ID（`tenant_id`、`admin_id`、`user_ref`、`group_id`、`device_id`、`grant_id`、`alert_id` など）。イベントの `event_id` は PoP で作る（[ADR-0056](../decisions/0056-event-envelope-spool-and-count-reconciliation.md)） |
 | テナントの短い名前 | `text` | 管理の画面で決める（小文字・数字・`-`、3〜32 文字） | `tenants.slug`。`proxy-<slug>`・`auth-<slug>`・`pac-<slug>` の名前に使う（[ADR-0055](../decisions/0055-explicit-proxy-authentication.md)）。全テナントで一意 |
-| テナントの中の番号 | `integer` | テナントごとに 1 から | `policy_versions.version_no`、`groups.bundle_group_index`（束の組の番号。再利用しない） |
-| 連番 | `bigint` | 署名の境界・`log-spool`・`identity-sync` が付ける | `bundle_seq`（束の種類とテナントごと）、`id_seq`（ID の差分。テナントごと）、`spool_seq`（`machine_id` とテナントごと）、監査ログの `seq`（テナントごと） |
-| 内容のハッシュ | `bytea`（32） | SHA-256 | `bundle_id`（束）、`content_hash`（ポリシーのバージョン）、監査ログの `hash`、ファイルの `sha256` |
+| テナントの中の番号 | `integer` | テナントごとに 1 から | `policy_versions.version_no`、`groups.bundle_group_index`（バンドルの組の番号。再利用しない） |
+| 連番 | `bigint` | 署名の境界・`log-spool`・`identity-sync` が付ける | `bundle_seq`（バンドルの種類とテナントごと）、`id_seq`（ID の差分。テナントごと）、`spool_seq`（`machine_id` とテナントごと）、監査ログの `seq`（テナントごと） |
+| 内容のハッシュ | `bytea`（32） | SHA-256 | `bundle_id`（バンドル）、`content_hash`（ポリシーのバージョン）、監査ログの `hash`、ファイルの `sha256` |
 | 鍵つきのハッシュ | `bytea`（8 か 32） | テナントの鍵の HMAC-SHA-256 | DLP の値の除外（32）、完全一致の索引（先頭 8）、ログの `hmac` の項目（先頭 8） |
 | 共通の目録の ID | `text` | 目録の担当が決める | `category_id`（`cat.<slug>`。[ADR-0040](../decisions/0040-url-category-taxonomy-and-bundle.md)）、`app_id`（`app.<slug>`）。消さず、廃止は写し先を残す |
 | PoP と機械 | `text` | 構成の管理が決める | `pop_id`（`tokyo`・`osaka`）、`machine_id`（`<pop>-n<2 桁>` が `pop-node`、`<pop>-k<2 桁>` が `key-node`）。計測のラベル `pop`・`machine` と同じ値 |
 | 外部の参照 | `text` | 相手が付ける | SCIM の `externalId`、IdP の主体、MDM の端末の ID、案件の番号 |
 
-- **`user_ref` は社員の仮の ID**（`users.user_ref`、UUIDv7）。イベント・束・ID の差分・アラートは `user_ref` だけを持ち、氏名とメールアドレスは `users` にだけある（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
+- **`user_ref` は社員の仮の ID**（`users.user_ref`、UUIDv7）。イベント・バンドル・ID の差分・アラートは `user_ref` だけを持ち、氏名とメールアドレスは `users` にだけある（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
 - **管理者は `admin_id`**（`tenant_admins.admin_id`）。管理者は SCIM で取り込んだ社員で、`tenant_admins.user_ref` で `users` を指す（9 節の持ち越し）。本システムの運用者は `operator_ref`（IAM Identity Center の利用者の ID）。
 - **機械は `machine_id`**。`pop-node` と `key-node` の両方を指す。イベントの封筒（ADR-0056）と領域の文書の `node_id` は `machine_id` に揃えた（7 節の N4）。
 
@@ -125,7 +125,7 @@ CREATE POLICY tenant_isolation ON <t>
 ```
 
 - トランザクションごとに `SET LOCAL app.tenant_id` を置く。`admin-api` は管理者のセッション（テナントの IdP の応答）から、`identity-sync` の SCIM の受け口は SCIM の符号のハッシュから、Worker はジョブの `tenant_id` から決める。`current_setting` の `missing_ok` を使わない。
-- テナントをまたぐ仕事（保持の消去、照らし合わせ、束の翻訳、目録の再計算）は、`tenant_directory()`（`SECURITY DEFINER`。`tenant_id` と状態だけを返す）でテナントを列挙し、テナントごとにコンテキストを置き直す。
+- テナントをまたぐ仕事（保持の消去、照らし合わせ、バンドルの翻訳、目録の再計算）は、`tenant_directory()`（`SECURITY DEFINER`。`tenant_id` と状態だけを返す）でテナントを列挙し、テナントごとにコンテキストを置き直す。
 - アプリの DB の役割は表の持ち主でなく、`BYPASSRLS` を持たない。`BYPASSRLS` はマイグレーションの役割だけ。
 - **共通の表**（`apps`、`url_categories`、`shared_bundles` など）は RLS を持たず、全サービスの役割に `SELECT` を与え、書くのは持ち主（`catalog-service`、`policy-service`）だけ。
 - **運用の表**はサービスの役割の許可リスト（表ごと）だけが読み書きする。テナントの ID を持つ行（`egress_ip_pools` の専用の IP、`log_reconciliation`）を管理の画面に出すときは、`admin-api` が `tenant_id` で絞る関数を通す。
@@ -135,23 +135,23 @@ CREATE POLICY tenant_isolation ON <t>
 
 ### 3.4 データプレーンへの写し
 
-制御の面の行は、署名した束として PoP に届く。PoP は Aurora を読まない。
+制御の面の行は、署名したバンドルとして PoP に届く。PoP は Aurora を読まない。
 
-| 束の種類（`bundle_kind`） | 連番の範囲 | 出どころの表 | 署名の根拠 |
+| バンドルの種類（`bundle_kind`） | 連番の範囲 | 出どころの表 | 署名の根拠 |
 | --- | --- | --- | --- |
 | `policy` | テナントごと（`bundle_seq`） | `policy_versions`（`content` の規則・設定・部品の写し） | 管理者の再認証（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）、サポートの戻しは本システムの 2 人 |
 | `identity` | テナントごと（`id_seq`） | `users`・`groups`・`group_members`・`devices`（失効）・`device_posture_overrides` | outbox の出どころ（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)） |
-| `dlp_index` | テナントごと | `dlp_edm_sources`・`dlp_fingerprint_sets` から作った索引 | ポリシーの束と同じ（[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） |
+| `dlp_index` | テナントごと | `dlp_edm_sources`・`dlp_fingerprint_sets` から作った索引 | ポリシーのバンドルと同じ（[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） |
 | `catalog` | 全体 | `apps`・`app_signatures`・`catalog_versions` | 本システムの 2 人（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | `category_full`・`category_delta` | 全体 | `url_categories`・`provider_category_mappings` と供給 | 同上 |
 | `threat_full`・`threat_delta` | 全体 | 脅威の情報の供給 | 2 人。`threat_delta` の追加と延長だけは `threat-fastpath` の鍵（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)） |
-| `trust` | 全体 | 送り先の根の一覧、失効の集合、ECH の外側の名前、互換のための復号しない一覧、`tenant_trusted_cas` は含めない（テナントの束） | 2 人 |
+| `trust` | 全体 | 送り先の根の一覧、失効の集合、ECH の外側の名前、互換のための復号しない一覧、`tenant_trusted_cas` は含めない（テナントのバンドル） | 2 人 |
 | `device_cas` | 全体 | `device_issuing_cas`（全テナントの中間 CA の一覧） | 2 人 |
 | `egress_deny` | 全体 | `egress_deny_ranges` | 2 人 |
 
-- 連番の正本は署名の境界の `bundle_seq_counters`（`bundle_kind` と `tenant_id` の組ごと。共通の束は `tenant_id` が NULL）。Aurora の `policy_bundles.bundle_seq`・`shared_bundles.bundle_seq`・`identity_deltas.id_seq` は、境界が返した値の写しである（7 節の N5）。
-- PoP は、束の種類とテナントごとの今の連番を機械のディスクに書き、再起動の後も使う。連番が今以下の束は読み込まない（ADR-0034）。ID の差分は連番の続きだけを当て、飛んだら全体の写しを取る（ADR-0053）。
-- テナントの鍵（DLP の索引の鍵、ログの HMAC の鍵、明示のプロキシの Cookie の鍵）は、`pop_wrapped_keys` の PoP の HSM で包んだ形で束と一緒に届く（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)。仮の扱い。10 節の G2）。
+- 連番の正本は署名の境界の `bundle_seq_counters`（`bundle_kind` と `tenant_id` の組ごと。共通のバンドルは `tenant_id` が NULL）。Aurora の `policy_bundles.bundle_seq`・`shared_bundles.bundle_seq`・`identity_deltas.id_seq` は、境界が返した値の写しである（7 節の N5）。
+- PoP は、バンドルの種類とテナントごとの今の連番を機械のディスクに書き、再起動の後も使う。連番が今以下のバンドルは読み込まない（ADR-0034）。ID の差分は連番の続きだけを当て、飛んだら全体の写しを取る（ADR-0053）。
+- テナントの鍵（DLP の索引の鍵、ログの HMAC の鍵、明示のプロキシの Cookie の鍵）は、`pop_wrapped_keys` の PoP の HSM で包んだ形でバンドルと一緒に届く（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)。仮の扱い。10 節の G2）。
 
 ### 3.5 データの区分と暗号化
 
@@ -164,7 +164,7 @@ CREATE POLICY tenant_isolation ON <t>
 | 伏せた後のイベント | E | 取引、アプリの操作、警告 | PoP のディスク（暗号化）、ログの保管（日本） |
 | 利用者の個人のデータ | P | 氏名、メールアドレス | Aurora の `users` だけ |
 | テナントの秘密 | S | DLP の索引、SCIM の符号のハッシュ、書き出しの宛先の鍵 | テナントの鍵か KMS で暗号化 |
-| テナントの設定 | C | ポリシー、復号しない指定、障害の時の型 | Aurora、署名した束 |
+| テナントの設定 | C | ポリシー、復号しない指定、障害の時の型 | Aurora、署名したバンドル |
 | 監査 | A | 管理の操作、サポートの参照、運用者の操作、署名 | Aurora の追記だけの表と `log-archive` |
 | 運用 | M | PoP と機械の状態、リリース、計測 | 出してよい |
 | 共通 | U | 目録、URL の分類 | 出してよい |
@@ -177,7 +177,7 @@ CREATE POLICY tenant_isolation ON <t>
 
 - 時刻は `timestamptz`（UTC で保存）。日の列（`day`、`month`、保持と消去の単位）は日本時間の暦。テナントの顧客は日本の企業で、保持の「日」と管理の画面の日付を揃えるためである。
 - イベントの `occurred_at` は PoP の機械の時計（Amazon Time Sync の NTP を専用線で引く）。制御の面の `now()` は記録の時刻で、イベントの時刻にしない。
-- 期限は決める部品の時計で決める：共通の束の `t_canary`・`t_all` は PoP の時計（[ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）、端末の証明書の期限は `identity-sync` が書いた値、サポートの権限の期限は DB の時刻。端末の時計を使わない。
+- 期限は決める部品の時計で決める：共通のバンドルの `t_canary`・`t_all` は PoP の時計（[ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）、端末の証明書の期限は `identity-sync` が書いた値、サポートの権限の期限は DB の時刻。端末の時計を使わない。
 - 列の名前：時刻 `_at`、期限 `expires_at`、範囲 `range_from`・`range_to`、有効 `effective_from`・`effective_to`、証明書 `not_before`・`not_after`。
 
 ### 3.7 分割・保持・削除
@@ -215,11 +215,11 @@ CREATE POLICY tenant_isolation ON <t>
 - 表は複数形の snake_case、列は snake_case。主キーは `<単数形>_id`。
 - 状態の列は `state`（ステートマシンを持つもの：バージョン、端末、テナントの CA、PoP の機械）か `status`（領域の文書が `status` と書いたもの：`users`、`deprovision_holds`）。値は `text` と `CHECK`（列挙型を使わない）。
 - お金は `cost_reviews` の USD だけで、`numeric(12,2)`。顧客への請求は持たない（契約の外）。
-- バージョンの内容・束の中身のような木の形のデータは `jsonb` にし、形は Protocol Buffers の定義から生成した Zod の型で検証する。
+- バージョンの内容・バンドルの中身のような木の形のデータは `jsonb` にし、形は Protocol Buffers の定義から生成した Zod の型で検証する。
 
 ## 4. 全体の ER 図
 
-主な表の関係だけを示す（列は各 `data-model/` の図）。束の行と PoP の報告は論理の参照で、PoP には外部キーがない。
+主な表の関係だけを示す（列は各 `data-model/` の図）。バンドルの行と PoP の報告は論理の参照で、PoP には外部キーがない。
 
 ```mermaid
 erDiagram
@@ -240,8 +240,8 @@ erDiagram
     tenants ||--o{ support_grants : "grants"
 ```
 
-- `policy_versions ||--o{ policy_bundles`：1 つのバージョンは、段階・影・全員の公開と戻しで複数の束になる。束は `active_version_no` のほかに段階と影のバージョンを指しうる。
-- `pop_bundle_status`：機械と束の種類とテナントの組ごとに今の 1 行（履歴は持たない）。ID の差分の適用も `bundle_kind = identity` の行で表す。
+- `policy_versions ||--o{ policy_bundles`：1 つのバージョンは、段階・影・全員の公開と戻しで複数のバンドルになる。バンドルは `active_version_no` のほかに段階と影のバージョンを指しうる。
+- `pop_bundle_status`：機械とバンドルの種類とテナントの組ごとに今の 1 行（履歴は持たない）。ID の差分の適用も `bundle_kind = identity` の行で表す。
 - イベントは Aurora の表でないので図にない。`users.user_ref`・`devices.device_id`・`policy_bundles.bundle_id`・`identity_deltas.id_seq` をイベントの封筒が指す（[event-logs-and-siem.md](data-model/event-logs-and-siem.md)）。
 
 ## 5. 主な道筋
@@ -255,8 +255,8 @@ erDiagram
 | 1 | Aurora | `policy_versions`（`draft` → `compiled`。`content.objects` に部品の写し、`content_hash` が固まる。[ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）、`policy_version_transitions`、`admin_audit_log` | `policy-service`・`admin-api` |
 | 2 | （テナントの IdP） | 再認証の応答（`nonce` ＝ `content_hash`） | テナントの IdP |
 | 3 | 署名の境界 | `admin_role_replicas` で役割を確かめ、`content` から翻訳し直して一致を確かめ、`bundle_seq_counters` を 1 進め、`bundle_signing_records` を書く | `bundle-signer` |
-| 4 | S3、Aurora | 束の本体（`bundle_id` の名前）、`policy_bundles`、`policy_versions`（`active`、前の `active` は `superseded`）、`policy_version_transitions` | `policy-service` |
-| 5 | PoP のディスクとメモリ | 束の本体、今の連番、組み立てた表 | `pop-agent` |
+| 4 | S3、Aurora | バンドルの本体（`bundle_id` の名前）、`policy_bundles`、`policy_versions`（`active`、前の `active` は `superseded`）、`policy_version_transitions` | `policy-service` |
+| 5 | PoP のディスクとメモリ | バンドルの本体、今の連番、組み立てた表 | `pop-agent` |
 | 6 | Aurora | `pop_bundle_status`（10 秒ごと） | `pop-agent` の報告を `policy-service` が書く |
 
 ```mermaid
@@ -271,20 +271,20 @@ sequenceDiagram
     API->>PS: 翻訳を頼む（version_no）
     PS->>DB: content に部品の写し、content_hash を書く（compiled）
     API->>PS: 公開（再認証の応答つき）
-    PS->>BS: content、束、応答
+    PS->>BS: content、バンドル、応答
     BS->>BS: 役割の写し、翻訳し直し、bundle_seq_counters を進める
-    BS-->>PS: 署名した束（bundle_seq）
-    PS->>S3: 束の本体を bundle_id の名前で置く
+    BS-->>PS: 署名したバンドル（bundle_seq）
+    PS->>S3: バンドルの本体を bundle_id の名前で置く
     PS->>DB: policy_bundles、policy_versions（active）
     PS-->>AG: 新しい bundle_id と bundle_seq を知らせる
-    AG->>S3: 束を取る（専用線の上の HTTPS）
+    AG->>S3: バンドルを取る（専用線の上の HTTPS）
     AG->>AG: 署名・テナント・形・連番を確かめ、ディスクに今の連番
     AG-->>PS: 今の bundle_id と bundle_seq（10 秒ごと）
     PS->>DB: pop_bundle_status を書き換える
 ```
 
 - 戻しは、戻す先のバージョンの `content` を新しい `version_no` の行に写し、3〜6 をたどる（連番は前に進む。[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md) の 15 行）。
-- 共通の束（`shared_bundles`）は、2 の代わりに本システムの 2 人の承認（`approved_by`）で、`t_canary`・`t_all` を見出しに書いて同じ道をたどる。
+- 共通のバンドル（`shared_bundles`）は、2 の代わりに本システムの 2 人の承認（`approved_by`）で、`t_canary`・`t_all` を見出しに書いて同じ道をたどる。
 
 ### 5.2 SCIM の変更から PoP の判定まで
 
@@ -327,7 +327,7 @@ sequenceDiagram
 | 3 | MSK | イベントと件数の記録 | `log-spool` |
 | 4 | ログの保管、S3、Aurora | イベント（`event_id` で重複を除く）、`log_ingest_positions` | `log-processor` |
 | 5 | Aurora | `log_reconciliation`（毎時）、`log_gaps` | 照らし合わせの Worker |
-| 6 | S3、Aurora | 書き出し用の束、`export_batches` | `log-processor` |
+| 6 | S3、Aurora | 書き出し用のバッチ、`export_batches` | `log-processor` |
 | 7 | Aurora | `siem_cursors` | `siem-export` |
 | 8 | Aurora | `alerts`（15 分の束ね） | `alert-engine` |
 
@@ -338,7 +338,7 @@ flowchart LR
     msk --> proc["log-processor"]
     proc --> store[("ログの保管と索引<br/>S3 の列の形")]
     proc --> pos[("Aurora<br/>log_ingest_positions")]
-    proc --> batch[("S3 の書き出し用の束<br/>export_batches")]
+    proc --> batch[("S3 の書き出し用のバッチ<br/>export_batches")]
     batch --> siem["siem-export<br/>siem_cursors"]
     siem --> dest["テナントの SIEM"]
     msk --> rec["照らし合わせの Worker<br/>log_reconciliation・log_gaps"]
@@ -385,12 +385,12 @@ sequenceDiagram
 | # | 不変条件 | 守る場所 | 確かめ方 |
 | --- | --- | --- | --- |
 | I1 | テナントの表の行は、`app.tenant_id` のテナントの行しか読めず書けない | FORCE RLS、複合の外部キー | PROP-TEN、RLS の拒否の側のテスト（NFR-007） |
-| I2 | テナントごと・束の種類ごとに、PoP が持つ `bundle_seq` は単調に増え、最後に署名した束と一致する | 境界の `bundle_seq_counters`、`pop-agent` の確かめ | PROP-POL-4 |
+| I2 | テナントごと・バンドルの種類ごとに、PoP が持つ `bundle_seq` は単調に増え、最後に署名したバンドルと一致する | 境界の `bundle_seq_counters`、`pop-agent` の確かめ | PROP-POL-4 |
 | I3 | `policy_bundles` の各行は `bundle_signing_records` の行と 1 対 1（`bundle_id`、`bundle_seq`、テナント、根拠の種類） | 境界の書き込み | 毎週の照らし合わせ（[runbooks/README.md](../runbooks/README.md) の 5 節） |
 | I4 | テナントごとに `active` のバージョンは高々 1 つ、進行中（`draft`・`compiled`・`shadowing`・`staged`）も高々 1 つ、`shadowing` も高々 1 つ | 部分の一意の索引 | DT-ADM-1 |
 | I5 | `compiled` 以降のバージョンの `content_hash` は `content` の SHA-256 と一致し、変わらない | `CHECK`（`state <> 'draft'` なら NOT NULL）、トリガーで `compiled` の後の `content` の更新を拒む | [ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md) の性質 |
 | I6 | ID の差分の `id_seq` はテナントごとに抜けがない。PoP は続きだけを当てる | 境界、`pop-agent` | [ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md) の拒否の側のテスト |
-| I7 | `groups.bundle_group_index` はテナントの中で一意で、組を消しても再利用しない | 一意の制約、番号の採番は `max + 1` | 束と差分の組の番号の一致（ADR-0053） |
+| I7 | `groups.bundle_group_index` はテナントの中で一意で、組を消しても再利用しない | 一意の制約、番号の採番は `max + 1` | バンドルと差分の組の番号の一致（ADR-0053） |
 | I8 | 事務所の送り元の IP の範囲は、全テナントで重ならない。`tenants.slug` は全体で一意 | 除外の制約、一意の制約 | DT-TEN-1 |
 | I9 | 専用の送り出しの IP は 1 つのテナントだけに使う | `egress_ip_pools.ip` の主キーと `kind = dedicated` の `tenant_id` NOT NULL | PROP-POP-3 |
 | I10 | テナントの CA の鍵のラベルの `tenant_id` は、その行の `tenant_id` と一致する。HSM の外に平文がない | `tenant_cas.hsm_key_label` の `CHECK`（接頭辞）、HSM の属性 | PROP-TLS-1、`hsm_reconciliations`（NFR-008） |
@@ -410,9 +410,9 @@ sequenceDiagram
 - **N2 `devices` を 1 つの表にした**（identity-and-provisioning の表に、steering-and-client の `client_version`・`last_seen_at`・`last_pop_id`・`posture_reported_at`・`posture_mdm_checked_at` を足した）。
 - **N3 サポートの権限を `support_grants` の 1 つの表にした。** 範囲は `scopes`（`settings_read`・`event_search`・`rollback`）の集合。`event_search` のときだけ `event_types`・`range_from`・`range_to` を持つ。event-logs-alerts-and-siem の `support_access_grants` は `support_grants` と読む。参照の記録は `support_access_log`（`hash_prev` は `prev_hash`）。
 - **N4 PoP の機械を `pop_machines` の 1 つの表にした。** pop-and-network の `pop_nodes`（DT-POP-2 の状態、送り出しのポートの範囲）、security の `pop_machines`（守りの状態、TPM、計測の値）、delivery の `machine_images`（A と B の区画）を合わせた。状態は 2 つの列に分けた：`serving_state`（DT-POP-2 の `serving`・`draining`・`shedding`・`withdrawn`・`down`）と `lifecycle_state`（`active`・`quarantined`・`retired`）。security の `draining` は `serving_state` の値である。ID は `machine_id`（イベントの封筒と `spool_manifest`・`breaker_events` の `node_id`、delivery と policy の `pop` の列も `machine_id`・`pop_id` に揃えた）。
-- **N5 束の連番の正本は署名の境界の `bundle_seq_counters`**（`bundle_kind`、`tenant_id`）。ポリシー・ID の差分・DLP の索引はテナントごと、共通の束は種類ごと。Aurora の `policy_bundles`・`shared_bundles`・`identity_deltas` の連番は写し。infrastructure の「`log-archive` の署名の記録」は境界の `bundle_signing_records` を写したもの。
-- **N6 束の組の番号は `groups.bundle_group_index`**。policy-model-and-engine の `tenant_group_numbers` は持たない（ADR-0053 の「同じ組の表」）。
-- **N7 共通の束を `shared_bundles` の 1 つの表にした。** url-categories-and-threat-protection の `category_bundles`・`threat_bundles` と、目録・信頼の一覧・端末の CA の一覧・送り先の禁止の束を、`bundle_kind` の行にした。
+- **N5 バンドルの連番の正本は署名の境界の `bundle_seq_counters`**（`bundle_kind`、`tenant_id`）。ポリシー・ID の差分・DLP の索引はテナントごと、共通のバンドルは種類ごと。Aurora の `policy_bundles`・`shared_bundles`・`identity_deltas` の連番は写し。infrastructure の「`log-archive` の署名の記録」は境界の `bundle_signing_records` を写したもの。
+- **N6 バンドルの組の番号は `groups.bundle_group_index`**。policy-model-and-engine の `tenant_group_numbers` は持たない（ADR-0053 の「同じ組の表」）。
+- **N7 共通のバンドルを `shared_bundles` の 1 つの表にした。** url-categories-and-threat-protection の `category_bundles`・`threat_bundles` と、目録・信頼の一覧・端末の CA の一覧・送り先の禁止のバンドルを、`bundle_kind` の行にした。
 - **N8 テナントの設定はポリシーのバージョンの内容の節にした**（[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md) のとおり）。availability-and-failure-modes の `failure_profiles`・`failure_overrides`、tls-interception の `tenant_tls_bypass`、event-logs-alerts-and-siem の `redaction_rules`、クライアントの例外の一覧は、表でなく `content.settings` の節（`failure`・`tls_bypass`・`client_exceptions`・`redaction`）である。イベントの `redaction_rules_version` は、伏せ方の節を当てた `active` のバージョンの `version_no` である。規則が参照する部品（DLP のプロファイルなど）は表で編集し、`compiled` で写しを内容に入れる（新しい [ADR-0036](../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。
 - **N9 ID の差分の適用の報告は `pop_bundle_status`**（`bundle_kind = identity`）。identity-and-provisioning の `identity_delta_applied` は持たない。NFR-012 は見張り（[ADR-0072](../decisions/0072-canaries-in-watch-account-and-heartbeats.md)）と `pop-agent` の計測で測る。
 - **N10 テナントの鍵を `tenant_keys` の 1 つの表にした。** tenant-isolation の `tenant_data_keys` と dlp の `tenant_edm_keys` を `key_kind`（`data`・`edm_hmac`・`log_hmac`・`proxy_cookie`）の行にし、`pop_wrapped_keys` にも `key_kind` を足した。
@@ -433,7 +433,7 @@ sequenceDiagram
 | 署名の境界の記録の器（DB の種類）と、大阪への写し方 | infrastructure の領域（ADR の範囲 0074〜0076 は埋まっているので、範囲を広げてから起票する）。E1 の `signing-boundary` |
 | `watch` のアカウントの記録の器 | observability の領域。E16 の前 |
 | SCIM で取り込まない管理者（委託先など）を持つか。持つなら連絡先を `users` の外に置くことになり、security.md の 10 節（個人のデータは `users` だけ）と合わない | PM（[docs/open-decisions.md](../../../../docs/open-decisions.md) の PM-068） |
-| テナントの解約の後のデータの消し方（Aurora、ログ、HSM の鍵、PoP の束） | PM と法務（L3）。E13 の前 |
+| テナントの解約の後のデータの消し方（Aurora、ログ、HSM の鍵、PoP のバンドル） | PM と法務（L3）。E13 の前 |
 | `alerts` の量（S1） | `traffic-profile-poc` の後 |
 | `app_miss_rate_hourly` をテナントごとに持つか（法務の L3 の結論で、テナントをまたぐ集計が使えないとき） | saas-app-catalog-and-inline-casb の領域（[ADR-0047](../decisions/0047-catalog-release-shadow-and-miss-rate.md)） |
 
@@ -444,4 +444,4 @@ sequenceDiagram
 | # | 場所 | 食い違い | データモデルでの扱い |
 | --- | --- | --- | --- |
 | G1 | [ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md) と [ADR-0017](../decisions/0017-device-posture-reporting-and-freshness.md)、[steering-and-client.md](steering-and-client.md) の 4.6 節 | ADR-0053 は ID の差分の中身を「利用者の状態、組のビット集合、失効した端末の一覧だけ」とし、ADR-0017 は MDM と食い違った端末の状態の項目を「利用者と組の差分と同じ流れ」で配るとする | `device_posture_overrides` を ID の差分の 4 つ目の中身として配る。2026-12-23 にこの形に決め、ADR-0053 と ADR-0017 を揃えた（DOC-052） |
-| G2 | [ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md) と [ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)、[security.md](security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んで束で配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない | `tenant_keys` と `pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れる形にした。仮の扱い（2026-12-23）：4 種類すべてを ADR-0062 の形で配り、確認まで本番の鍵を作らない。台帳に行 16・17 を足した。確認：セキュリティ、Dev（テックリード）（DOC-053） |
+| G2 | [ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md) と [ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)、[security.md](security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んでバンドルで配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない | `tenant_keys` と `pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れる形にした。仮の扱い（2026-12-23）：4 種類すべてを ADR-0062 の形で配り、確認まで本番の鍵を作らない。台帳に行 16・17 を足した。確認：セキュリティ、Dev（テックリード）（DOC-053） |

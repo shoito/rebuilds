@@ -91,7 +91,7 @@ erDiagram
 | `screening_result_id` | `uuid` | NULL | |
 | `travel_rule_message_id` | `uuid` | NULL | |
 | `policy_rule_no` | `text` | NULL | DT-POL の最初に当たった行（P02〜P05） |
-| `policy_bundle_id` | `bytea` | NULL | 判定に使った方針の束 |
+| `policy_bundle_id` | `bytea` | NULL | 判定に使った方針のバンドル |
 | `tier` | `text` | NULL | 署名した段（`hot`・`warm`。`waiting_funds` から `cold` の儀式を待つこともある） |
 | `lane` | `smallint` | NULL | ETH のホットのレーン |
 | `journal_id` | `uuid` | NULL | 完了の `crypto_withdrawal` |
@@ -148,7 +148,7 @@ erDiagram
 
 ### 2.4 `withdrawal_approvals`
 
-額による承認。承認の内容（出金の ID、資産、額、宛先、束の ID）のハッシュに、承認者の鍵で署名する。定義元：同 15 節、[ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md)。
+額による承認。承認の内容（出金の ID、資産、額、宛先、バンドルの ID）のハッシュに、承認者の鍵で署名する。定義元：同 15 節、[ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md)。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

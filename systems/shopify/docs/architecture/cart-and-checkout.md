@@ -311,7 +311,7 @@ completeCheckout(checkout_id, attempt, trigger):
 | 障害 | 影響 | 振る舞い |
 | --- | --- | --- |
 | 提供者の `createSession` の時間切れ | 決済のセッションがあるか不明 | 試行は `created`。ブラウザに「処理中」。照合の処理が `findByReference` で確かめ、見つかればその URL を返し、窓の外で見つからなければ `open` に戻す |
-| 提供者の障害（失敗の急増） | 手段が使えない | 遮断器が手段を隠す（[payments-integration.md](payments-integration.md) の 7 節） |
+| 提供者の障害（失敗の急増） | 手段が使えない | サーキットブレーカーが手段を隠す（[payments-integration.md](payments-integration.md) の 7 節） |
 | Webhook が来ない | 完了の遅れ | リダイレクトの戻りか、5 分後の照合で完了 |
 | Aurora の書き込みの交代 | 送信・完了のトランザクションが戻る | 送信は冪等キーで再送。完了は照合で再び呼ぶ。一意の制約で二重にならない |
 | Valkey の停止 | カートが読めない、入口の上限が局所に | 作成済みのチェックアウトは DB で続く。新しいカートは 503 |

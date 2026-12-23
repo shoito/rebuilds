@@ -34,7 +34,7 @@
 | app-store | [ADR-0018](../systems/app-store/docs/decisions/0018-submission-snapshots-and-live-pointer.md) | 提出の写しと、公開するものを指す仕組み | 2026-12-23 |
 | app-store | [ADR-0019](../systems/app-store/docs/decisions/0019-derived-change-class.md) | 再審査の級を、差分から機械で決める | 2026-12-23 |
 | app-store | [ADR-0020](../systems/app-store/docs/decisions/0020-declared-remote-behaviour.md) | サーバーで変わる中身の申告の形 | 2026-12-23 |
-| app-store | [ADR-0022](../systems/app-store/docs/decisions/0022-single-use-analysis-sandboxes.md) | 信用しない束を開く場所と、動かす場所 | 2026-12-23 |
+| app-store | [ADR-0022](../systems/app-store/docs/decisions/0022-single-use-analysis-sandboxes.md) | 信用しないバンドルを開く場所と、動かす場所 | 2026-12-23 |
 | app-store | [ADR-0023](../systems/app-store/docs/decisions/0023-what-counts-as-downloaded-code.md) | 後から取るもののうち、コードと見る線 | 2026-12-23 |
 | app-store | [ADR-0024](../systems/app-store/docs/decisions/0024-post-release-recheck-selection.md) | 公開の後の見直しの選び方と、気づかれない動かし方 | 2026-12-23 |
 | app-store | [ADR-0026](../systems/app-store/docs/decisions/0026-submission-transitions-and-signed-decisions.md) | 審査の遷移の書き方と、人の決定の証拠 | 2026-12-23 |
@@ -42,7 +42,7 @@
 | app-store | [ADR-0028](../systems/app-store/docs/decisions/0028-review-queue-order-and-assignment.md) | 審査の待ち行列の順と、割り当て | 2026-12-23 |
 | app-store | [ADR-0029](../systems/app-store/docs/decisions/0029-double-review-precedents-and-appeals.md) | 二重の審査・過去の例・異議のつなぎ方 | 2026-12-23 |
 | app-store | [ADR-0031](../systems/app-store/docs/decisions/0031-hybrid-signature-envelope.md) | 署名の封筒の形と、量子計算機に備えた 2 方式の署名 | 2026-12-23 |
-| app-store | [ADR-0032](../systems/app-store/docs/decisions/0032-expiry-revocation-and-trust-bundle.md) | 期限と失効が効く時と、信頼の束の配り方 | 2026-12-23 |
+| app-store | [ADR-0032](../systems/app-store/docs/decisions/0032-expiry-revocation-and-trust-bundle.md) | 期限と失効が効く時と、信頼のバンドルの配り方 | 2026-12-23 |
 | app-store | [ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md) | 署名の前に自分で確かめる証拠と、署名の記録の照合 | 2026-12-23 |
 | app-store | [ADR-0034](../systems/app-store/docs/decisions/0034-developer-certificate-lifecycle.md) | 開発者の証明書の数・更新・漏れの時の扱い | 2026-12-23 |
 | app-store | [ADR-0036](../systems/app-store/docs/decisions/0036-variant-axes-and-splitting-rules.md) | バリアントを分ける軸と、分け方の規則のバージョン | 2026-12-23 |
@@ -186,7 +186,7 @@
 | browser-run | [ADR-0012](../systems/browser-run/docs/decisions/0012-metering-quotas-and-fairness.md) | 使用量はホストの単調時計で測り、同時の数は台帳のトランザクションで数える | 2026-12-23 |
 | browser-run | [ADR-0013](../systems/browser-run/docs/decisions/0013-agent-boundaries.md) | 作り手のエージェントを、本番の VM・秘密・記録・関門の値から外す | 2026-12-23 |
 | browser-run | [ADR-0014](../systems/browser-run/docs/decisions/0014-vm-devices-and-scratch-disk.md) | VM の装置を最小の形に固定し、書き込みの層は VM ごとの鍵で暗号化する | 2026-12-23 |
-| browser-run | [ADR-0015](../systems/browser-run/docs/decisions/0015-vm-network-without-routing.md) | VM の網には経路を作らず、ホストの中継の口 1 つだけを見せる | 2026-12-23 |
+| browser-run | [ADR-0015](../systems/browser-run/docs/decisions/0015-vm-network-without-routing.md) | VM のネットワークには経路を作らず、ホストの中継の口 1 つだけを見せる | 2026-12-23 |
 | browser-run | [ADR-0016](../systems/browser-run/docs/decisions/0016-vsock-host-initiated-only.md) | vsock はホストの側からだけつなぎ、host-agent は CDP の中身を読まない | 2026-12-23 |
 | browser-run | [ADR-0017](../systems/browser-run/docs/decisions/0017-host-identity-and-quarantine.md) | ホストには短い証明書だけを渡し、外すときは 3 つの相手が拒む「隔離」にする | 2026-12-23 |
 | browser-run | [ADR-0020](../systems/browser-run/docs/decisions/0020-pool-target-and-waiting.md) | 温める数は「使える分と起動中の分の合計」で保ち、待ちは台帳の予約の順にする | 2026-12-23 |
@@ -223,7 +223,7 @@
 | browser-run | [ADR-0065](../systems/browser-run/docs/decisions/0065-control-transfer-barrier.md) | 操作権は 1 つの処理で移し、途中の命令を片付けてから人に渡す | 2026-12-23 |
 | browser-run | [ADR-0066](../systems/browser-run/docs/decisions/0066-invisible-handoff-cleaning-and-return.md) | 見えない引き渡しは、借り手の接続を外して掃除し、返す前に欄を消す | 2026-12-23 |
 | browser-run | [ADR-0067](../systems/browser-run/docs/decisions/0067-live-view-stream-and-text-input.md) | 画面は最新の 1 枚だけを送り、文字は人の側で変換して確定した分を送る | 2026-12-23 |
-| browser-run | [ADR-0069](../systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md) | 操作の記録は番号を付けて束で書き、欠けは欠けとして見せる | 2026-12-23 |
+| browser-run | [ADR-0069](../systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md) | 操作の記録は番号を付けてバッチで書き、欠けは欠けとして見せる | 2026-12-23 |
 | browser-run | [ADR-0070](../systems/browser-run/docs/decisions/0070-screen-recording-capture-and-masking.md) | 画面の記録は隔離した世界で採り、入力の値を長さごと伏せる | 2026-12-23 |
 | browser-run | [ADR-0071](../systems/browser-run/docs/decisions/0071-recording-keys-erasure-and-hold.md) | 記録は 1 つずつの鍵で暗号化し、保全を確かめる仕事だけが消す | 2026-12-23 |
 | browser-run | [ADR-0072](../systems/browser-run/docs/decisions/0072-replay-isolation-and-labels.md) | 再生は別のドメインで動かし、画面の記録には信頼できない印を付ける | 2026-12-23 |
@@ -232,7 +232,7 @@
 | browser-run | [ADR-0076](../systems/browser-run/docs/decisions/0076-bot-signature-scope-and-key-directories.md) | 署名は要求ごとに作って道まで覆い、クロールとほかで鍵を分ける | 2026-12-23 |
 | browser-run | [ADR-0077](../systems/browser-run/docs/decisions/0077-site-ownership-and-owner-lane.md) | 所有を確かめたホストには別の列を用意し、普通の列の規則を変えない | 2026-12-23 |
 | browser-run | [ADR-0080](../systems/browser-run/docs/decisions/0080-restricted-keys-with-ceilings.md) | API キーは範囲と上限つきの 1 種類にし、キーの上限を超える貸し出しをさせない | 2026-12-23 |
-| browser-run | [ADR-0081](../systems/browser-run/docs/decisions/0081-session-connect-token.md) | つなぐ資格は 1 つのセッションだけの署名つきの札にし、DB なしで確かめる | 2026-12-23 |
+| browser-run | [ADR-0081](../systems/browser-run/docs/decisions/0081-session-connect-token.md) | つなぐ資格は 1 つのセッションだけの署名つきのトークンにし、DB なしで確かめる | 2026-12-23 |
 | browser-run | [ADR-0082](../systems/browser-run/docs/decisions/0082-audit-before-granting.md) | 監査は許す部品が許す前に書き、止める操作では後から書く | 2026-12-23 |
 | browser-run | [ADR-0083](../systems/browser-run/docs/decisions/0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証は 1 年、使い終わった印は 90 日で消す | 2026-12-23 |
 | browser-run | [ADR-0084](../systems/browser-run/docs/decisions/0084-usage-records-from-cumulative-heartbeats.md) | 使用量の行を累計の心拍から組み立て、終わった日に入れる | 2026-12-23 |
@@ -280,7 +280,7 @@
 | coinbase | [ADR-0032](../systems/coinbase/docs/decisions/0032-house-share-settlement.md) | 本システムの持ち分の精算は、不足の向きを 1 時間で、余りを毎日行う | 2026-11-15 |
 | coinbase | [ADR-0033](../systems/coinbase/docs/decisions/0033-trust-amount-method-and-daily-top-up.md) | 信託すべき額は方式の型で持ち、毎営業日に不足だけを自動で依頼する | 2026-11-15 |
 | coinbase | [ADR-0034](../systems/coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md) | コールドの鍵を 3-of-5 に分け、3 か所に置く | 2026-11-15 |
-| coinbase | [ADR-0035](../systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を決定表の束にし、2 人の承認の署名で出す | 2026-11-15 |
+| coinbase | [ADR-0035](../systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を決定表のバンドルにし、2 人の承認の署名で出す | 2026-11-15 |
 | coinbase | [ADR-0036](../systems/coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md) | 承認者の鍵を専用の機器に置き、承認は取引の中身に署名する | 2026-11-15 |
 | coinbase | [ADR-0037](../systems/coinbase/docs/decisions/0037-transfer-routes-and-warm-target.md) | 移し替えの経路を固定し、ウォームの目標を 2% に置く | 2026-11-15 |
 | coinbase | [ADR-0039](../systems/coinbase/docs/decisions/0039-deposit-state-machine-and-withdrawal-lock.md) | 入金をステートマシンにし、出金に使える閾値まで口座の出金を止める | 2026-11-15 |
@@ -315,7 +315,7 @@
 | coinbase | [ADR-0072](../systems/coinbase/docs/decisions/0072-matching-placement-across-azs.md) | 板の本番と写しを AZ に分け、板ごとに本番の AZ を互い違いにする | 2026-11-15 |
 | coinbase | [ADR-0073](../systems/coinbase/docs/decisions/0073-osaka-dr-and-market-restart.md) | 大阪で入力の記録を追い続け、再生の終わりを正として板を再開する | 2026-11-15 |
 | coinbase | [ADR-0074](../systems/coinbase/docs/decisions/0074-engine-swap-in-planned-halt-window.md) | エンジンを写しで先に確かめ、予定した板の停止の時間に入れ替える | 2026-11-15 |
-| coinbase | [ADR-0075](../systems/coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定の束として出す | 2026-11-15 |
+| coinbase | [ADR-0075](../systems/coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定のバンドルとして出す | 2026-11-15 |
 | kindle | [ADR-0001](../systems/kindle/docs/decisions/0001-platform-and-stack.md) | 組版の核は Rust で 1 つだけ作り、サーバーは共通の基盤に置く | 2026-12-23 |
 | kindle | [ADR-0002](../systems/kindle/docs/decisions/0002-position-model.md) | 本の中の位置を、画面ではなく本文の文字で指す | 2026-12-23 |
 | kindle | [ADR-0003](../systems/kindle/docs/decisions/0003-typesetting-engine.md) | 組版エンジンを自作し、同じ入力から同じ行を作る | 2026-12-23 |
@@ -361,7 +361,7 @@
 | kindle | [ADR-0047](../systems/kindle/docs/decisions/0047-release-judgement-and-trusted-time.md) | 発売はサーバーの 2 か所で判定し、読み放題の期限は進むだけの時刻で見る | 2026-12-23 |
 | kindle | [ADR-0048](../systems/kindle/docs/decisions/0048-loans-separate-and-erasable.md) | 借りた本は買った権利と別の表に置き、終わった分を消せるようにする | 2026-12-23 |
 | kindle | [ADR-0049](../systems/kindle/docs/decisions/0049-revision-kind-from-measured-diff.md) | 改訂の種類は、作者の申告と測った差の重いほうで決める | 2026-12-23 |
-| kindle | [ADR-0050](../systems/kindle/docs/decisions/0050-availability-holds-per-reason.md) | 取り下げは理由ごとの札で表し、いちばん厳しい札に従う | 2026-12-23 |
+| kindle | [ADR-0050](../systems/kindle/docs/decisions/0050-availability-holds-per-reason.md) | 取り下げは理由ごとの停止の印で表し、いちばん厳しい印に従う | 2026-12-23 |
 | kindle | [ADR-0051](../systems/kindle/docs/decisions/0051-withdrawal-approval-wait-and-limits.md) | 買った人に響く操作は、承認・待ち・上限の順に通す | 2026-12-23 |
 | kindle | [ADR-0052](../systems/kindle/docs/decisions/0052-listing-release-snapshots.md) | 公開は、審査した組の写しを指す | 2026-12-23 |
 | kindle | [ADR-0053](../systems/kindle/docs/decisions/0053-rights-grants-and-evidence.md) | 投稿者の権利を、範囲と期間のある記録で持つ | 2026-12-23 |
@@ -374,7 +374,7 @@
 | kindle | [ADR-0061](../systems/kindle/docs/decisions/0061-close-order-across-clusters.md) | 締めは `metering` を先に確定し、`rights` の状態を後から進める | 2026-12-23 |
 | kindle | [ADR-0062](../systems/kindle/docs/decisions/0062-in-book-search-by-scanning.md) | 本の中の検索は、そろえた文字の列を端から走査する | 2026-12-23 |
 | kindle | [ADR-0063](../systems/kindle/docs/decisions/0063-word-boundaries-computed-at-conversion.md) | 語の区切りと読みは変換のときに作り、本に付ける | 2026-12-23 |
-| kindle | [ADR-0064](../systems/kindle/docs/decisions/0064-dictionary-packs-and-licences.md) | 辞書は種類ごとの別の束で配り、ライセンスの違うデータを混ぜない | 2026-12-23 |
+| kindle | [ADR-0064](../systems/kindle/docs/decisions/0064-dictionary-packs-and-licences.md) | 辞書は種類ごとの別のパックで配り、ライセンスの違うデータを混ぜない | 2026-12-23 |
 | kindle | [ADR-0065](../systems/kindle/docs/decisions/0065-speech-spans-over-canonical-text.md) | 読み上げの文は、正本の範囲に結び付けた差し替えで作る | 2026-12-23 |
 | kindle | [ADR-0066](../systems/kindle/docs/decisions/0066-screen-reader-virtual-elements.md) | 読み上げソフトには、段落ごとの見えない要素で本文を渡す | 2026-12-23 |
 | kindle | [ADR-0067](../systems/kindle/docs/decisions/0067-accessible-text-requests.md) | 購入者への電子データは求めごとの案件で渡す | 2026-12-23 |
@@ -407,7 +407,7 @@
 | netskope | [ADR-0012](../systems/netskope/docs/decisions/0012-identity-federation-and-user-binding.md) | テナントの IdP に任せ、端末の証明書で通信を利用者に結ぶ | 2026-12-21 |
 | netskope | [ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md) | AI エージェントを本番のポリシー・鍵・ログ・PoP の経路から外す | 2026-12-21 |
 | netskope | [ADR-0014](../systems/netskope/docs/decisions/0014-client-traffic-capture-per-os.md) | 端末の通信を OS の接続ごとの仕組みで捕まえる | 2026-12-21 |
-| netskope | [ADR-0015](../systems/netskope/docs/decisions/0015-network-location-and-captive-portal.md) | 事務所の中の判定と捕らわれのポータルの扱い | 2026-12-21 |
+| netskope | [ADR-0015](../systems/netskope/docs/decisions/0015-network-location-and-captive-portal.md) | 事務所の中の判定とキャプティブポータルの扱い | 2026-12-21 |
 | netskope | [ADR-0016](../systems/netskope/docs/decisions/0016-tunnel-liveness-and-reconnect-timers.md) | 流れの生死の見張りと切り替えの時間を決める | 2026-12-21 |
 | netskope | [ADR-0017](../systems/netskope/docs/decisions/0017-device-posture-reporting-and-freshness.md) | 端末の状態を報告と MDM の照合で持ち、古さを決める | 2026-12-21 |
 | netskope | [ADR-0018](../systems/netskope/docs/decisions/0018-client-update-channels-and-rollout.md) | クライアントの更新を、MDM の導入と署名つきの自己更新の段階で配る | 2026-12-21 |
@@ -422,24 +422,24 @@
 | netskope | [ADR-0027](../systems/netskope/docs/decisions/0027-strict-http-parsing-and-compat-exceptions.md) | HTTP を厳しく解析し、互換の問題は復号しない規則で逃がす | 2026-12-21 |
 | netskope | [ADR-0028](../systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) | PoP ごとに HSM を 2 台置き、テナントの CA を状態で管理する | 2026-12-21 |
 | netskope | [ADR-0029](../systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md) | 葉の証明書を 2 段でため、前日の上位の名前を前もって作る | 2026-12-21 |
-| netskope | [ADR-0030](../systems/netskope/docs/decisions/0030-upstream-trust-store-and-revocation.md) | 送り先の信頼の一覧と失効の情報を束で配り、PoP から問い合わせない | 2026-12-21 |
+| netskope | [ADR-0030](../systems/netskope/docs/decisions/0030-upstream-trust-store-and-revocation.md) | 送り先の信頼の一覧と失効の情報をバンドルで配り、PoP から問い合わせない | 2026-12-21 |
 | netskope | [ADR-0031](../systems/netskope/docs/decisions/0031-name-resolution-and-do-not-decrypt-order.md) | 接続の名前の決め方と、復号しない規則を当てる順序 | 2026-12-21 |
 | netskope | [ADR-0032](../systems/netskope/docs/decisions/0032-two-stage-evaluation-and-body-candidates.md) | 見出しの段と本文の段を、最初に当たる規則の意味のまま分ける | 2026-12-21 |
-| netskope | [ADR-0033](../systems/netskope/docs/decisions/0033-policy-bundle-layout-and-rule-bitsets.md) | 束を、軸の値ごとの規則のビット集合で組む | 2026-12-21 |
-| netskope | [ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md) | テナントの束を管理者の再認証で署名し、連番で巻き戻しを止める | 2026-12-21 |
+| netskope | [ADR-0033](../systems/netskope/docs/decisions/0033-policy-bundle-layout-and-rule-bitsets.md) | バンドルを、軸の値ごとの規則のビット集合で組む | 2026-12-21 |
+| netskope | [ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md) | テナントのバンドルを管理者の再認証で署名し、連番で巻き戻しを止める | 2026-12-21 |
 | netskope | [ADR-0035](../systems/netskope/docs/decisions/0035-unknown-values-and-unknown-user-rules.md) | 分からない値を明示の値にし、不明の利用者を別の一覧で判定する | 2026-12-21 |
 | netskope | [ADR-0036](../systems/netskope/docs/decisions/0036-policy-version-content-snapshots-referenced-objects.md) | ポリシーのバージョンの内容に、規則が参照するテナントの部品の写しを入れる | 2026-12-21 |
 | netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) | ポリシーのバージョンを 1 本の列で進め、段階の適用と戻しも新しいバージョンにする | 2026-12-21 |
 | netskope | [ADR-0038](../systems/netskope/docs/decisions/0038-shadow-evaluation-on-pop.md) | 影の評価は PoP で見出しの段まで行い、違いを集計で返す | 2026-12-21 |
 | netskope | [ADR-0039](../systems/netskope/docs/decisions/0039-admin-roles-publish-approval-and-audit-chain.md) | 管理者の役割を操作で分け、監査ログをハッシュの鎖で残す | 2026-12-21 |
-| netskope | [ADR-0040](../systems/netskope/docs/decisions/0040-url-category-taxonomy-and-bundle.md) | URL の分類を自前の体系で持ち、提供者の分類を写して束にする | 2026-12-21 |
+| netskope | [ADR-0040](../systems/netskope/docs/decisions/0040-url-category-taxonomy-and-bundle.md) | URL の分類を自前の体系で持ち、提供者の分類を写してバンドルにする | 2026-12-21 |
 | netskope | [ADR-0041](../systems/netskope/docs/decisions/0041-threat-intel-fast-path-publication.md) | 脅威の情報の止める側の差分だけを、機械の検査で速く公開する | 2026-12-21 |
 | netskope | [ADR-0042](../systems/netskope/docs/decisions/0042-malware-scan-flow-and-buffering.md) | ダウンロードのマルウェアの検査で、危ない形式は全部を待たせる | 2026-12-21 |
 | netskope | [ADR-0043](../systems/netskope/docs/decisions/0043-provider-query-data-minimization.md) | 検査の提供者への問い合わせはハッシュだけにし、出口を 1 つにする | 2026-12-21 |
 | netskope | [ADR-0044](../systems/netskope/docs/decisions/0044-app-risk-score-formula.md) | アプリのリスクの点数を、出典つきの属性の重みの和で出す | 2026-12-21 |
 | netskope | [ADR-0045](../systems/netskope/docs/decisions/0045-app-signature-format-and-header-stage.md) | アプリの署名は見出しの段で操作を決め、本文は記録の項目にだけ使う | 2026-12-21 |
 | netskope | [ADR-0046](../systems/netskope/docs/decisions/0046-instance-classification-and-tenant-restriction-headers.md) | インスタンスを要求ごとに見分け、見分けられないものは SaaS の見出しで補う | 2026-12-21 |
-| netskope | [ADR-0047](../systems/netskope/docs/decisions/0047-catalog-release-shadow-and-miss-rate.md) | 目録の束を回帰と影の評価を経て出し、当たらない率で変化を見つける | 2026-12-21 |
+| netskope | [ADR-0047](../systems/netskope/docs/decisions/0047-catalog-release-shadow-and-miss-rate.md) | 目録のバンドルを回帰と影の評価を経て出し、当たらない率で変化を見つける | 2026-12-21 |
 | netskope | [ADR-0048](../systems/netskope/docs/decisions/0048-dlp-pattern-matching-stages.md) | 型の照合を、正規化・候補・検査の数字・近くの語・数の段で決める | 2026-12-21 |
 | netskope | [ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md) | 完全一致と指紋の索引を、テナントの手元で鍵つきハッシュにして作る | 2026-12-21 |
 | netskope | [ADR-0050](../systems/netskope/docs/decisions/0050-text-extraction-worker-and-unscannable.md) | 文字の取り出しを別のプロセスで行い、調べられない本文を規則で扱う | 2026-12-21 |
@@ -449,13 +449,13 @@
 | netskope | [ADR-0055](../systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md) | 明示のプロキシで、テナントと利用者を決める形 | 2026-12-21 |
 | netskope | [ADR-0056](../systems/netskope/docs/decisions/0056-event-envelope-spool-and-count-reconciliation.md) | イベントの封筒、log-spool の伏せ方と、件数の照らし合わせ | 2026-12-21 |
 | netskope | [ADR-0057](../systems/netskope/docs/decisions/0057-siem-export-delivery.md) | siem-export の配信の形 | 2026-12-21 |
-| netskope | [ADR-0058](../systems/netskope/docs/decisions/0058-alert-grouping-and-notification.md) | アラートの束ね方と、知らせの本文に書くもの | 2026-12-21 |
+| netskope | [ADR-0058](../systems/netskope/docs/decisions/0058-alert-grouping-and-notification.md) | アラートのまとめ方と、知らせの本文に書くもの | 2026-12-21 |
 | netskope | [ADR-0059](../systems/netskope/docs/decisions/0059-support-access-to-tenant-logs.md) | サポートの権限でテナントのログを見る形 | 2026-12-21 |
 | netskope | [ADR-0060](../systems/netskope/docs/decisions/0060-tenant-context-capability-type.md) | TenantContext を作れる場所を 1 つにし、テナントの表を型で引かせる | 2026-12-21 |
 | netskope | [ADR-0061](../systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md) | テナントの資源を、保証の分と借りの上限で分ける | 2026-12-21 |
 | netskope | [ADR-0062](../systems/netskope/docs/decisions/0062-pop-tenant-data-keys-dual-wrap.md) | PoP のテナントのデータの鍵を、KMS と PoP の HSM の両方で包む | 2026-12-21 |
 | netskope | [ADR-0063](../systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md) | 障害の決定表の行の形と、上書きの解決の順を決める | 2026-12-21 |
-| netskope | [ADR-0064](../systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md) | 部品の障害を時間の予算と遮断器で見つけ、過負荷は他へ移す | 2026-12-21 |
+| netskope | [ADR-0064](../systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md) | 部品の障害を時間の予算とサーキットブレーカーで見つけ、過負荷は他へ移す | 2026-12-21 |
 | netskope | [ADR-0065](../systems/netskope/docs/decisions/0065-inspection-skipped-reasons-and-monitoring.md) | inspection_skipped の理由のコードと、見張りと、古さの知らせを決める | 2026-12-21 |
 | netskope | [ADR-0066](../systems/netskope/docs/decisions/0066-legal-config-catalog-and-privacy-side-defaults.md) | legal.* のカタログと、未設定の時に倒す側 | 2026-12-21 |
 | netskope | [ADR-0067](../systems/netskope/docs/decisions/0067-legal-request-and-preservation.md) | 捜査機関等の照会への対応と、ログの保全の形 | 2026-12-21 |
@@ -468,7 +468,7 @@
 | netskope | [ADR-0074](../systems/netskope/docs/decisions/0074-aws-accounts-network-and-direct-connect.md) | AWS のアカウントを分け、PoP とは専用線と予備の VPN でつなぐ | 2026-12-21 |
 | netskope | [ADR-0075](../systems/netskope/docs/decisions/0075-osaka-dr-for-control-plane.md) | 制御の面を大阪の待機で再開し、イベントは PoP から送り直す | 2026-12-21 |
 | netskope | [ADR-0077](../systems/netskope/docs/decisions/0077-pop-release-image-rings-and-auto-rollback.md) | PoP は不変のイメージを段で入れ替え、比べの判定で自動に戻す | 2026-12-21 |
-| netskope | [ADR-0078](../systems/netskope/docs/decisions/0078-contract-compat-window-and-shared-bundle-rings.md) | 契約は 2 つのメジャーの窓で互換を保ち、共通の束はテナントの組で段に当てる | 2026-12-21 |
+| netskope | [ADR-0078](../systems/netskope/docs/decisions/0078-contract-compat-window-and-shared-bundle-rings.md) | 契約は 2 つのメジャーの窓で互換を保ち、共通のバンドルはテナントの組で段に当てる | 2026-12-21 |
 | unix-like | [ADR-0001](../systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md) | Rust で書き、AArch64 を対象にし、カーネルを crate に分ける | 2026-12-19 |
 | unix-like | [ADR-0002](../systems/unix-like/docs/decisions/0002-boot-via-linux-arm64-image-protocol.md) | Linux の arm64 の起動の規約で VM に読み込ませる | 2026-12-19 |
 | unix-like | [ADR-0003](../systems/unix-like/docs/decisions/0003-device-model-virtio-over-pci.md) | 装置は PCI の上の virtio に限り、デバイスツリーから見つける | 2026-12-19 |
@@ -539,7 +539,7 @@
 | unix-like | [ADR-0171](../systems/unix-like/docs/decisions/0171-s1-resource-limits-defaults.md) | S1 の資源の上限の既定値を 1 つの表にまとめる | 2026-12-19 |
 | vscode | [ADR-0001](../systems/vscode/docs/decisions/0001-stack-process-model-and-original-parts.md) | Rust の核と Web の技術の画面を CEF に載せ、危ないものを別のプロセスに置く | 2026-12-23 |
 | vscode | [ADR-0002](../systems/vscode/docs/decisions/0002-text-buffer-and-versioning.md) | 本文を不変の B+ 木の rope で持ち、バージョンつきの写しを配る | 2026-12-23 |
-| vscode | [ADR-0003](../systems/vscode/docs/decisions/0003-keystroke-path-and-latency-budget.md) | 打鍵から画面までの経路では、拡張・LSP・ディスク・網を待たない | 2026-12-23 |
+| vscode | [ADR-0003](../systems/vscode/docs/decisions/0003-keystroke-path-and-latency-budget.md) | 打鍵から画面までの経路では、拡張・LSP・ディスク・ネットワークを待たない | 2026-12-23 |
 | vscode | [ADR-0004](../systems/vscode/docs/decisions/0004-rendering-ime-and-accessibility.md) | 見える行だけを DOM で描き、入力は EditContext で受け、読み上げに同じ本文を渡す | 2026-12-23 |
 | vscode | [ADR-0005](../systems/vscode/docs/decisions/0005-workspace-trust.md) | 開いたフォルダーは信頼するまで、中のものを実行しない | 2026-12-23 |
 | vscode | [ADR-0006](../systems/vscode/docs/decisions/0006-extension-isolation-permissions-and-api.md) | 拡張は WASM の部品として隔離し、宣言した権限とバージョンつきの API だけを渡す | 2026-12-23 |
@@ -561,7 +561,7 @@
 | vscode | [ADR-0024](../systems/vscode/docs/decisions/0024-settings-layers-and-safety-classes.md) | 設定は 4 つの層で重ね、項目ごとの安全の印でワークスペースの値を絞る | 2026-12-23 |
 | vscode | [ADR-0025](../systems/vscode/docs/decisions/0025-window-per-workspace-and-ui-state.md) | 1 つの窓に 1 つのワークスペースを開き、画面の状態を本文と別に残す | 2026-12-23 |
 | vscode | [ADR-0026](../systems/vscode/docs/decisions/0026-organization-policy-via-os-management.md) | 組織の設定は OS の端末の管理から受け、利用者の設定より厳しい側にだけ効かせる | 2026-12-23 |
-| vscode | [ADR-0027](../systems/vscode/docs/decisions/0027-grammar-wasm-host-and-incremental-parsing.md) | 文法は WASM にして砂場の syntax-host で動かし、解析を細かく区切る | 2026-12-23 |
+| vscode | [ADR-0027](../systems/vscode/docs/decisions/0027-grammar-wasm-host-and-incremental-parsing.md) | 文法は WASM にしてサンドボックスの syntax-host で動かし、解析を細かく区切る | 2026-12-23 |
 | vscode | [ADR-0028](../systems/vscode/docs/decisions/0028-color-tokens-and-overlay-order.md) | 色は意味の番号で送り、重なりは属性ごとに上の層が勝つ | 2026-12-23 |
 | vscode | [ADR-0029](../systems/vscode/docs/decisions/0029-tree-sitter-provenance-and-engine-boundary.md) | tree-sitter を汎用の部品として使い、置き換えの境界を置く | 2026-12-23 |
 | vscode | [ADR-0030](../systems/vscode/docs/decisions/0030-exec-protocol-multiplexing-and-resume.md) | `exec-protocol` は 1 本の接続に 4 つの組を重ねて運ぶ | 2026-12-23 |
@@ -573,7 +573,7 @@
 | vscode | [ADR-0036](../systems/vscode/docs/decisions/0036-safe-save-replacement-and-recovery.md) | 保存は入れ替えの後にも比べ、置き換えられない時は記録つきでその場に書く | 2026-12-23 |
 | vscode | [ADR-0037](../systems/vscode/docs/decisions/0037-three-way-merge-as-proposal.md) | 外の変更との競合は、最後に合っていた本文を元に 3 者で比べ、取り込みは人が決める | 2026-12-23 |
 | vscode | [ADR-0038](../systems/vscode/docs/decisions/0038-restore-order-and-unreadable-logs.md) | 復元は見えている文書から行い、読めない記録は消さずに脇へ置く | 2026-12-23 |
-| vscode | [ADR-0039](../systems/vscode/docs/decisions/0039-shared-javascript-engine-for-extensions.md) | TypeScript の拡張は JavaScript の束で配り、エンジンはアプリが持つ | 2026-12-23 |
+| vscode | [ADR-0039](../systems/vscode/docs/decisions/0039-shared-javascript-engine-for-extensions.md) | TypeScript の拡張は JavaScript のバンドルで配り、エンジンはアプリが持つ | 2026-12-23 |
 | vscode | [ADR-0040](../systems/vscode/docs/decisions/0040-extension-call-model-and-backpressure.md) | 拡張は 1 つずつ順に呼び、待ちの列の溢れは呼び出しの種類で決める | 2026-12-23 |
 | vscode | [ADR-0041](../systems/vscode/docs/decisions/0041-extension-api-major-version-adapters.md) | 古い大きい番号の API は、最新の内部の API へ写す層で支える | 2026-12-23 |
 | vscode | [ADR-0042](../systems/vscode/docs/decisions/0042-extension-crash-attribution-and-quarantine.md) | ホストごと落とした拡張を、動いていた印と隔離のプロセスで絞り込む | 2026-12-23 |
@@ -589,12 +589,12 @@
 | vscode | [ADR-0053](../systems/vscode/docs/decisions/0053-git-cli-runner-and-minimum-version.md) | Git は利用者の機械のコマンドを `git-runner` だけから動かす | 2026-12-23 |
 | vscode | [ADR-0054](../systems/vscode/docs/decisions/0054-git-status-refresh-and-large-repositories.md) | Git の状態は監視をきっかけに 1 本ずつ取り直し、費用に合わせて間を空ける | 2026-12-23 |
 | vscode | [ADR-0055](../systems/vscode/docs/decisions/0055-partial-staging-and-guarded-discard.md) | 部分のステージは Git の差分から作った patch で行い、捨てる前に控えを取る | 2026-12-23 |
-| vscode | [ADR-0056](../systems/vscode/docs/decisions/0056-credential-relay-and-repository-config-guard.md) | Git の資格は中継だけして保存せず、倉庫の設定は信頼の範囲と自動の実行で抑える | 2026-12-23 |
+| vscode | [ADR-0056](../systems/vscode/docs/decisions/0056-credential-relay-and-repository-config-guard.md) | Git の資格は中継だけして保存せず、リポジトリの設定は信頼の範囲と自動の実行で抑える | 2026-12-23 |
 | vscode | [ADR-0057](../systems/vscode/docs/decisions/0057-agent-turn-and-approval-ticket.md) | 許しは `main` が出す券にし、見せた操作の中身と結ぶ | 2026-12-23 |
 | vscode | [ADR-0058](../systems/vscode/docs/decisions/0058-checkpoint-store-and-revert.md) | 控えは中身のハッシュで置き、戻す時は AI が最後に書いた中身と比べる | 2026-12-23 |
 | vscode | [ADR-0060](../systems/vscode/docs/decisions/0060-model-provider-adapter.md) | 提供者の違いは薄い変換の層に閉じ、送り先を自動で変えない | 2026-12-23 |
 | vscode | [ADR-0061](../systems/vscode/docs/decisions/0061-execution-defining-files-and-instructions.md) | 実行を決めるファイルは 1 つの一覧で決め、AI への指示の文は許しに影響させない | 2026-12-23 |
-| vscode | [ADR-0063](../systems/vscode/docs/decisions/0063-publisher-identity-and-names.md) | 公開は公開者の本人の証拠と束の中身を結び、名前は再利用しない | 2026-12-23 |
+| vscode | [ADR-0063](../systems/vscode/docs/decisions/0063-publisher-identity-and-names.md) | 公開は公開者の本人の証拠とバンドルの中身を結び、名前は再利用しない | 2026-12-23 |
 | vscode | [ADR-0064](../systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md) | 公開の可否は検査の結果の表で決め、疑いは人が見る | 2026-12-23 |
 | vscode | [ADR-0065](../systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md) | 拡張とアプリの目録を分け、拡張の目録は証拠を確かめて自動で署名する | 2026-12-23 |
 | vscode | [ADR-0066](../systems/vscode/docs/decisions/0066-client-evaluated-extension-rollout.md) | 拡張の待ちと段階は、署名した時刻から手元で計算する | 2026-12-23 |
@@ -607,7 +607,7 @@
 | vscode | [ADR-0074](../systems/vscode/docs/decisions/0074-trust-record-identity-and-revocation.md) | 信頼の記録を、フォルダーの実体と結び、取り消しで実行の側を止める | 2026-12-23 |
 | vscode | [ADR-0075](../systems/vscode/docs/decisions/0075-spawn-guard-launch-specs.md) | 子のプロセスは、種類ごとの型を持つ起動の仕様からだけ起動する | 2026-12-23 |
 | vscode | [ADR-0076](../systems/vscode/docs/decisions/0076-secret-broker-and-os-key-store.md) | 秘密は `secret-broker` だけが OS の鍵の保管から読み、使うプロセスにだけ渡す | 2026-12-23 |
-| vscode | [ADR-0077](../systems/vscode/docs/decisions/0077-renderer-lockdown-and-untrusted-rich-text.md) | 画面のプロセスを網から切り、外から来た文は決まった部品の木に変えて描く | 2026-12-23 |
+| vscode | [ADR-0077](../systems/vscode/docs/decisions/0077-renderer-lockdown-and-untrusted-rich-text.md) | 画面のプロセスをネットワークから切り、外から来た文は決まった部品の木に変えて描く | 2026-12-23 |
 | vscode | [ADR-0078](../systems/vscode/docs/decisions/0078-telemetry-events-and-consent.md) | 計測は手元で 1 時間ごとの数にまとめ、同意を目的ごとに分けて記録する | 2026-12-23 |
 | vscode | [ADR-0079](../systems/vscode/docs/decisions/0079-crash-reports-reduced-on-device.md) | 異常終了の記録は手元で番地だけに縮め、メモリの写しをすぐ消す | 2026-12-23 |
 | vscode | [ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md) | 端末の届きの SLI は、端末の ID なしに、持っている番号の割合で数える | 2026-12-23 |
@@ -640,7 +640,7 @@
 | unix-like | [ADR-0110](../systems/unix-like/docs/decisions/0110-network-stack-placement-and-threading.md) | ネットワークの層の置き場所と、受けた枠を処理する実行の流れ | S2 の開始（E14 の判定の後） |
 | unix-like | [ADR-0111](../systems/unix-like/docs/decisions/0111-tcp-scope-and-timers.md) | TCP の範囲と時間の値 | S2 の開始（E14 の判定の後） |
 | unix-like | [ADR-0160](../systems/unix-like/docs/decisions/0160-conformance-suites-and-target-table.md) | 適合の試験の集まりの役割と、関数ごとの対象の表 | conformance-suite-poc（E10-S1） |
-| vscode | [ADR-0059](../systems/vscode/docs/decisions/0059-agent-command-sandbox.md) | AI のコマンドの砂場は OS の仕組みで作り、起動のたびに効いているかを試す | E16 の前の agent-sandbox-poc の結果が出たとき |
+| vscode | [ADR-0059](../systems/vscode/docs/decisions/0059-agent-command-sandbox.md) | AI のコマンドのサンドボックスは OS の仕組みで作り、起動のたびに効いているかを試す | E16 の前の agent-sandbox-poc の結果が出たとき |
 <!-- proposed-adrs:end -->
 
 ## 2. 法務の確認待ち（自動）
@@ -731,7 +731,7 @@
 | PM-042 | Netskope | 海外の事務所の社員を S1 で受けるか（P6） | 受ける。日本の PoP を通す | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-043 | Netskope | 管理されていない端末を S1 で受けるか（P7） | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-044 | Netskope | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか（P8） | 決めていない | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
-| PM-045 | Netskope | 捕らわれのポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値（P9） | 5 分・1 時間に 1 回 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
+| PM-045 | Netskope | キャプティブポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値（P9） | 5 分・1 時間に 1 回 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-046 | Netskope | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか（P10） | 有料の設定として売る（ADR-0003） | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-047 | Netskope | テナントの公開の承認の既定を 1 人にするか 2 人にするか（P11） | 1 人を既定にし、テナントが 2 人を選べる。検査を飛ばす範囲を広げる設定だけは常に 2 人 | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
 | PM-048 | Netskope | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops）（P12） | 許す | [intent.md](../systems/netskope/docs/intent.md) | 待ち |
@@ -759,7 +759,7 @@
 | PM-070 | VS Code | Vim のような操作の体系を核の機能として作るか（拡張では作れない）（P2） | S1 では作らず、できないことを明記する。試しの利用者の声で S2 に入れる | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-071 | VS Code | 計測を、同意した人だけにするか、既定で送るか（P3） | 同意した人だけ | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-072 | VS Code | AI の提供者を、利用者の契約だけにするか、本システムが中継して売るか（P4） | 利用者の契約だけ | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
-| PM-073 | VS Code | AI のコマンドを、砂場の中なら毎回たずねずに動かしてよいか（P5） | S1 は毎回たずねる。`agent-sandbox-poc` と確認の疲れの計測の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-073 | VS Code | AI のコマンドを、サンドボックスの中なら毎回たずねずに動かしてよいか（P5） | S1 は毎回たずねる。`agent-sandbox-poc` と確認の疲れの計測の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-074 | VS Code | 拡張が HTML で描く画面を S1 に入れるか（P6） | 入れない。宣言の部品だけで始める | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-075 | VS Code | 公式に支える拡張の言語（P7） | Rust と TypeScript。TypeScript は `ext-runtime-poc` の結果で確定する | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-076 | VS Code | レジストリを通さない拡張の導入を許すか（P8） | 開発者の設定でだけ許し、印を出し続ける | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
@@ -825,7 +825,7 @@
 | PM-136 | Kindle | 試し読みの量（P12） | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-137 | Kindle | 原価の目標 0.06 USD が妥当か（見込みは約 0.047 USD。漫画を読む量が 1.5 倍なら約 0.057 USD）（P13） | `delivery-cost-poc` の後に見直す | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた。PoC の後に見直す） |
 | PM-138 | Kindle | 読み放題に入れる本に、ほかの店で売らないことを求めるか（P14） | 求めない | [intent.md](../systems/kindle/docs/intent.md) | 解決（2026-12-23、推奨で決めた。法務の結論で見直す（L6）） |
-| PM-139 | VS Code | 拡張の頁に、利用者の評価と感想を載せるか（P11） | S1 では載せない。導入の数と通報だけにする | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
+| PM-139 | VS Code | 拡張のページに、利用者の評価と感想を載せるか（P11） | S1 では載せない。導入の数と通報だけにする | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-140 | VS Code | S1 で支える CPU（P12） | macOS は arm64、Windows は x64 だけ。Intel の Mac を外すことを明記する | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-141 | VS Code | AI エージェントの外の道具の接続（MCP）を S1 に入れるか（P13） | 入れない | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた） |
 | PM-142 | VS Code | アプリの開発の倉庫を公開にするか（P14） | 推奨なし。S1 は非公開で始め、CI の月 約 3,300 USD を見込む。L4・L6 の結論の後に見直す | [intent.md](../systems/vscode/docs/intent.md) | 解決（2026-12-23、推奨で決めた。S1 は非公開で始めると決めた。L4・L6 の結論の後に見直す） |
@@ -854,7 +854,7 @@
 | PM-165 | Kindle | AI で作った中身の申告を、読者に見せるか（P19） | S1 は集めるだけにし、見せない | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-166 | Kindle | S1 で、国語辞典のデータを契約して入れるか（P20） | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出す | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
 | PM-167 | Kindle | 電子ペーパーのめくりの目標（K1、NFR-001）を、描き直しの種類で分けるか（P21） | 分ける。`page` は p95 450 ms、`full` は p95 900 ms。QA の確認も要る | [intent.md](../systems/kindle/docs/intent.md) | 待ち |
-| PM-168 | Kindle | データモデルで「（案）」と書いた保持の期間（外した端末 1 年、改訂の選択と本棚の写しの退会後の扱い、辞書の束 2 年、入稿の一覧 2 年、書き出しの行 30 日など）をこのまま使うか。読者の行は法務（L9）も確かめる | 表の値を仮に使い、読者の行は `legal.retention` に足す | [data-model.md](../systems/kindle/docs/architecture/data-model.md) の 9 節 | 待ち |
+| PM-168 | Kindle | データモデルで「（案）」と書いた保持の期間（外した端末 1 年、改訂の選択と本棚の写しの退会後の扱い、辞書パック 2 年、入稿の一覧 2 年、書き出しの行 30 日など）をこのまま使うか。読者の行は法務（L9）も確かめる | 表の値を仮に使い、読者の行は `legal.retention` に足す | [data-model.md](../systems/kindle/docs/architecture/data-model.md) の 9 節 | 待ち |
 | PM-169 | Browser Run | 請求の通貨を、円と米ドルのどちらにするか（P24。PM-091 は額だけを決めた） | 推奨なし。請求の製品を選ぶ時に決める | [intent.md](../systems/browser-run/docs/intent.md) | 待ち |
 | PM-170 | Bitwarden | 有料のプランの価格の額（P27。PM-119 は売る範囲だけを決めた） | 推奨なし。売り始める前に決める | [intent.md](../systems/bitwarden/docs/intent.md) | 待ち |
 | PM-171 | App Store | メールだけで復旧した買い手に、登録済みの支払いの手段での購入を 72 時間止めてよいか（P15） | 止める。買った物、更新、続いている定期購入は使える。リカバリーコードのある人は止めない | [intent.md](../systems/app-store/docs/intent.md) | 待ち |
@@ -890,7 +890,7 @@
 | DOC-021 | 共通、Datadog、X、Workday | [共通の前提知識](primer/index.html) の 2 つの用語集、[Datadog](../systems/datadog/docs/primer/index.html)・[X](../systems/x/docs/primer/index.html)・[Workday](../systems/workday/docs/primer/index.html) の資料の用語集 | [AUTHORING.md](primer/AUTHORING.md) は「各 `dt` に `id="g-…"`」とするが、13 語（p99、SLO、RPO、RTO、AZ、Aurora Global Database、OTLP、StatsD、IR、発信者情報の開示、墓石、社労士・税理士、全銀協の規定形式）に `id` がない。用語の索引（`docs/glossary/`）は `id` のある語だけを集めるので、これらは載らない | Dev | 解決（2026-11-01、13 語に `id="g-…"` を付け、用語の索引に載せた） |
 | DOC-022 | Shopify | [資料](../systems/shopify/docs/primer/index.html) の「テーマの言語は安全でなければならない」の比べの表と、[storefront-themes.md](../systems/shopify/docs/architecture/storefront-themes.md) 11 節の表 | 資料は歩数・出力（2 MB）・ループ（1,000 要素）をまとめて「超えたらそのセクションを空にする」と書く。設計では、空にするのは歩数・入れ子・データの読み出しで、出力の超過は 500（エッジは古いページを返せる）、ループは 1,000 で切る。図は設計に合わせた | Dev | 解決（2026-11-01：資料の本文を設計に合わせ、上限ごとの扱いを書き分けた） |
 | DOC-023 | Google Calendar | [資料](../systems/google-calendar/docs/primer/index.html) の「会議室：二重予約を DB で防ぐ」の本文と、[rooms-and-resources.md](../systems/google-calendar/docs/architecture/rooms-and-resources.md) 5 節・ADR-0019 | 本文は「排他の制約で DB 自身に重なりを拒ませる」とだけ書く。設計では、会議室の行をロックして判断を順番にするのが主で、排他の制約は最後の守り。誤りではなく説明の不足。図はロックを含めて描いた | Dev | 解決（2026-11-01：資料の本文に、会議室の行のロックが主で排他の制約が最後の守りであることを書いた） |
-| DOC-024 | Coinbase | [ADR-0035](../systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md) と [delivery.md](../systems/coinbase/docs/architecture/delivery.md) 4.9 節 | ADR-0035 は署名の方針の切り替えで 2 つの束を最大 1 時間有効にしてよいとし、delivery.md と runbooks の README は手続き中の依頼を待って猶予を置かない。統合で delivery.md に揃える注記を ADR に足した | Dev | 解決（2026-12-23、推奨で決めた：猶予なしの切り替えを正とし、前の束は次が有効になった時に `retired` にする。緩める変更は先に `pending` で届けて 24 時間待ち、自動の署名を止めてから人の操作で有効にする） |
+| DOC-024 | Coinbase | [ADR-0035](../systems/coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md) と [delivery.md](../systems/coinbase/docs/architecture/delivery.md) 4.9 節 | ADR-0035 は署名の方針の切り替えで 2 つのバンドルを最大 1 時間有効にしてよいとし、delivery.md と runbooks の README は手続き中の依頼を待って猶予を置かない。統合で delivery.md に揃える注記を ADR に足した | Dev | 解決（2026-12-23、推奨で決めた：猶予なしの切り替えを正とし、前のバンドルは次が有効になった時に `retired` にする。緩める変更は先に `pending` で届けて 24 時間待ち、自動の署名を止めてから人の操作で有効にする） |
 | DOC-025 | Coinbase | [deploy-and-rollback.md](../systems/coinbase/docs/runbooks/deploy-and-rollback.md) と ADR-0035 | 署名の方針を前のバージョンに戻すとき、緩める向きなら 24 時間の待ちがかかる（ADR-0035 の規則どおり）。障害の時のロールバックを例外にするか | セキュリティ | 待ち（仮の扱い：ロールバックにも 24 時間の待ちの例外を作らず、待つ間は承認の段で払う。確認：セキュリティ） |
 | DOC-026 | Coinbase | [data-model.md](../systems/coinbase/docs/architecture/data-model.md) 10 節 G1、ADR-0032・ADR-0037 | 販売所の精算で、本システムのウォレットから利用者用のホットへ移す向き（to_user）を ADR-0032 と segregation-and-reconciliation.md は定めるが、ADR-0037 の経路と custody-and-keys.md の DT-POL にこの行がなく、方針で拒まれる | Dev、セキュリティ | 待ち（仮の扱い：本システムのウォレットから利用者用のホットへの精算は拒んだままにし、販売所の買いを公開しない。経路 `house_to_hot` は、レビューに出す案として書いた。確認：セキュリティ、財務、法務（L2・L3・L16）） |
 | DOC-027 | Coinbase | [data-model.md](../systems/coinbase/docs/architecture/data-model.md) 10 節 G2 | `trading_suspended`（order-entry-and-risk.md）は売りも止めるが、kyc-and-accounts.md の DT-KYC-001 の restricted の行は売りを通す | Dev、法務（L7） | 待ち（仮の扱い：`trading_suspended` は売りも止め、板の注文を取り消し、本人の取り消しは通す。DT-KYC-001 に行を足した。確認：法務（L7）、コンプライアンス） |
@@ -910,7 +910,7 @@
 | DOC-041 | UNIX 系 OS | [boot-and-platform.md](../systems/unix-like/docs/architecture/boot-and-platform.md)、[concurrency-and-smp.md](../systems/unix-like/docs/architecture/concurrency-and-smp.md)、[capacity.md](../systems/unix-like/docs/architecture/capacity.md) | CPU の数の上限が 16（boot-and-platform）と `MAX_CPUS` 8（concurrency-and-smp、capacity）に分かれている | Dev | 解決（2026-12-23、推奨で決めた：CPU の数の上限を `MAX_CPUS` の 8 に揃えた。16 は S3 で上げる） |
 | DOC-042 | UNIX 系 OS | [processes-and-scheduling.md](../systems/unix-like/docs/architecture/processes-and-scheduling.md)、[concurrency-and-smp.md](../systems/unix-like/docs/architecture/concurrency-and-smp.md) | `need_resched` の持ち主が `Task`（processes-and-scheduling）と `PerCpu`（concurrency-and-smp）に分かれている | Dev | 解決（2026-12-23、推奨で決めた：`need_resched` は `PerCpu` に置き、切り替えのときに消す） |
 | DOC-043 | UNIX 系 OS | [memory.md](../systems/unix-like/docs/architecture/memory.md)、[filesystem.md](../systems/unix-like/docs/architecture/filesystem.md) | 128 MiB の VM のバッファキャッシュが 8 MiB（memory）と 512 個 = 2 MiB（filesystem）に分かれている | Dev | 解決（2026-12-23、推奨で決めた：128 MiB の VM のバッファキャッシュは 512 個（2 MiB）に揃え、`begin_op` がバッファも予約する。1 操作 48 個は案） |
-| DOC-044 | Netskope | [ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md)、[ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)、[roadmap.md](../systems/netskope/docs/roadmap.md) | ADR-0013 の表が本番のポリシーの束を本システムの 2 人の承認で署名するとし、ADR-0034 はテナントの束を管理者の再認証で署名するとしていた。統合で ADR-0013 の表を束の種類ごとの根拠に書き分けた（注記つき） | Dev | 解決（2026-12-23、推奨で決めた：共通の束は本システムの 2 人、テナントの束は管理者の再認証、ID の差分は outbox の出どころで署名する。サポートの戻しだけを例外にする） |
+| DOC-044 | Netskope | [ADR-0013](../systems/netskope/docs/decisions/0013-agent-boundaries.md)、[ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)、[roadmap.md](../systems/netskope/docs/roadmap.md) | ADR-0013 の表が本番のポリシーのバンドルを本システムの 2 人の承認で署名するとし、ADR-0034 はテナントのバンドルを管理者の再認証で署名するとしていた。統合で ADR-0013 の表をバンドルの種類ごとの根拠に書き分けた（注記つき） | Dev | 解決（2026-12-23、推奨で決めた：共通のバンドルは本システムの 2 人、テナントのバンドルは管理者の再認証、ID の差分は outbox の出どころで署名する。サポートの戻しだけを例外にする） |
 | DOC-045 | Netskope | [ADR-0007](../systems/netskope/docs/decisions/0007-tenant-isolation-in-shared-proxy.md)、[ADR-0060](../systems/netskope/docs/decisions/0060-tenant-context-capability-type.md)、[ADR-0055](../systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md) | 明示のプロキシのテナントの決め方が、事務所の IP（ADR-0007・0060）とテナントごとの名前（ADR-0055）に分かれていた。統合でテナントごとの名前を正にし、名前のない入口は事務所の IP で、どちらもなければ止める形に揃えた | Dev | 解決（2026-12-23、推奨で決めた：プロキシの名前、事務所の IP、止める、の順で決める。どのテナントのものでもない名前は止める。ADR-0012 の `Proxy-Authorization` も消した） |
 | DOC-046 | Netskope | [ADR-0005](../systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md)、[ADR-0029](../systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md) | 葉の証明書の有効期間が「7 日」（ADR-0005）と「作成から 7 日と送り先の証明書の期限の早い方」（ADR-0029）に分かれていた。統合で ADR-0005 を ADR-0029 の読みに揃えた | Dev | 解決（2026-12-23、推奨で決めた：作った時刻 ＋ 7 日と、送り先の証明書の期限の早いほう） |
 | DOC-047 | Netskope | [availability-and-failure-modes.md](../systems/netskope/docs/architecture/availability-and-failure-modes.md) の DT-FAIL-1 | 統合で、領域の文書にだけあった障害の行を F18〜F21 として足した。F19（マルウェアの検査のエンジンの片方の失敗で、残りの判定で決める）と F20（`policy-eval` の想定外の誤りで止める）の値は、領域の文書の記述から写したもので、表の期待する値として承認されていない | QA、Dev | 解決（2026-12-23、推奨で決めた：F20 は `block`。F19 は残りのエンジンの判定で決め、`security_first` の危ない形式だけ `block`） |
@@ -919,16 +919,16 @@
 | DOC-050 | Netskope | [ADR-0028](../systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)、[ADR-0073](../systems/netskope/docs/decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md) | HSM 1 台の要件が、500 件/秒を受けられる（ADR-0028）と、500 件/秒を使用率 60% 以下で受ける（ADR-0073）に分かれている。`tls-mint-poc` の機種の選び方が変わる | Dev | 解決（2026-12-23、推奨で決めた：1 台で 500 件/秒を使用率 60% 以下で受ける。約 833 件/秒以上（ECDSA P-256）） |
 | DOC-051 | Netskope | [quality.md](../systems/netskope/docs/quality.md) の 2.2.2 節 | 性質と決定表の ID の番号の桁が、領域ごとに 1 桁（DT-FAIL-1）と 3 桁（DT-URL-001）に分かれている。統合では付け直さず、一覧に両方を載せた | QA | 待ち（方針は 3 桁に揃えると決めた。付け替えは題材をまたいで 1 回で行う） |
 | DOC-052 | Netskope | [ADR-0053](../systems/netskope/docs/decisions/0053-scim-intake-and-identity-delta.md)、[ADR-0017](../systems/netskope/docs/decisions/0017-device-posture-reporting-and-freshness.md)、[steering-and-client.md](../systems/netskope/docs/architecture/steering-and-client.md) の 4.6 節 | ADR-0053 は ID の差分の中身を「利用者の状態、組のビット集合、失効した端末の一覧だけ」とし、ADR-0017 は MDM と食い違った端末の状態の項目を「利用者と組の差分と同じ流れ」で配るとする。データモデルは `device_posture_overrides` を差分の 4 つ目の中身として置いた（[data-model.md](../systems/netskope/docs/architecture/data-model.md) の 10 節の G1） | Dev | 解決（2026-12-23、推奨で決めた：ID の差分の 4 つ目の中身として、端末の状態の上書き（`unknown` だけ）を認める） |
-| DOC-053 | Netskope | [ADR-0062](../systems/netskope/docs/decisions/0062-pop-tenant-data-keys-dual-wrap.md)、[ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md)、[security.md](../systems/netskope/docs/architecture/security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、鍵の台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んで束で配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない。データモデルは `tenant_keys`・`pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れるようにした（[data-model.md](../systems/netskope/docs/architecture/data-model.md) の 10 節の G2） | Dev（セキュリティ） | 待ち（仮の扱い：4 種類の鍵をすべて ADR-0062 の二重の包みで配り、確認まで本番の鍵を作らない。確認：セキュリティ、Dev（テックリード）） |
+| DOC-053 | Netskope | [ADR-0062](../systems/netskope/docs/decisions/0062-pop-tenant-data-keys-dual-wrap.md)、[ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md)、[security.md](../systems/netskope/docs/architecture/security.md) の 8 節の行 8・9 | ADR-0062 は PoP が制御の面の KMS で開けられないので PoP の HSM で包み直すとするが、ADR-0049 の完全一致の鍵と、鍵の台帳の行 8（Cookie の鍵）・行 9（ログの HMAC の鍵）は「KMS で包んでバンドルで配る」とする。完全一致の鍵は台帳（ADR-0070 の正本）に行がない。データモデルは `tenant_keys`・`pop_wrapped_keys` に `key_kind` を持たせ、どの鍵も ADR-0062 の形で配れるようにした（[data-model.md](../systems/netskope/docs/architecture/data-model.md) の 10 節の G2） | Dev（セキュリティ） | 待ち（仮の扱い：4 種類の鍵をすべて ADR-0062 の二重の包みで配り、確認まで本番の鍵を作らない。確認：セキュリティ、Dev（テックリード）） |
 | DOC-054 | VS Code | [ADR-0035](../systems/vscode/docs/decisions/0035-recovery-log-format-and-base.md)、[ADR-0008](../systems/vscode/docs/decisions/0008-durability-save-and-crash-recovery.md) | 「上限を超える編集の消失 0」（K5）と書くが、開いて最初に打ってから元の全文を写し終わるまで（推定 0.2〜2 秒）に、異常終了と外からの変更が重なると、全文を戻せない。変更の列は残る。例外と認めるか、写し終わるまで打鍵を記録の外で守る別の形を求めるか | QA | 解決（2026-12-23、推奨で決めた：アプリの異常終了・最初の写しの完了前・元のファイルの外からの変更の 3 つが重なる時だけ、「失わない」の例外とする） |
 | DOC-055 | VS Code | [ADR-0029](../systems/vscode/docs/decisions/0029-tree-sitter-provenance-and-engine-boundary.md)、[ADR-0007](decisions/0007-no-reuse-of-original-implementation.md) | tree-sitter は、GitHub（Microsoft の傘下）の編集機のために始まった。著作権の表示は個人で、MIT。共通の ADR-0007 の「本家の実装」に当たらず、第三者の汎用の部品と認めるか。E8 の spec は、これが決まるまで始めない | Dev（テックリード） | 解決（2026-12-23、推奨で決めた：tree-sitter を第三者の部品と認め、替えられる境界で包む。文法ごとのライセンスは法務の確認待ち（L4）で、それまで E8 の spec を始めない） |
 | DOC-056 | VS Code | [ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md)、[quality.md](../systems/vscode/docs/quality.md) 4 節 | 「異常終了が前の 1.5 倍で止める」は、S1 の台数では偶然でも止まり（10% の段階で約 19%）、本当に 1.5 倍でも約半分は見逃す。この形のまま人の確認で補うか、待つ期間を延ばすか、別の条件にするか | QA | 解決（2026-12-23、推奨で決めた：1.5 倍を超えたら止める条件を残し、100% の 7 日後に 1 回の検定を足す。確率は前のバージョンの件数のぶれを入れて計算し直した） |
-| DOC-057 | VS Code | [ADR-0086](../systems/vscode/docs/decisions/0086-macos-and-windows-ci-environments.md)、[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md) | 東京の EC2 に Apple のチップの Mac がないので、比べるビルドと署名の Mac を鍵の部屋の実機にした。部屋の場所、入れる人、予備の置き方、署名の鍵を持つ装置が決まっていない | Ops | 待ち（仮の扱い：比べるビルドと署名の Mac は鍵の部屋の実機に置き、予備は別の場所に置く。部屋の場所と入れる人は Ops が決める。確認：Ops） |
+| DOC-057 | VS Code | [ADR-0086](../systems/vscode/docs/decisions/0086-macos-and-windows-ci-environments.md)、[ADR-0010](../systems/vscode/docs/decisions/0010-agent-boundaries.md) | 東京の EC2 に Apple のチップの Mac がないので、比べるビルドと署名の Mac を署名用の部屋の実機にした。部屋の場所、入れる人、予備の置き方、署名の鍵を持つ装置が決まっていない | Ops | 待ち（仮の扱い：比べるビルドと署名の Mac は署名用の部屋の実機に置き、予備は別の場所に置く。部屋の場所と入れる人は Ops が決める。確認：Ops） |
 | DOC-058 | App Store | [ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md)、[ADR-0005](../systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md)、[ADR-0042](../systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md) | A2 と公開の戻しは、すでに更新した端末を直さない（端末は小さい番号のビルドを入れない）。直すのは大きい番号のビルドか A4 だけ、という限りをこのまま受け入れるか、ストアが署名した狭い例外（番号を下げる許し）を端末との契約に足すか。統合では、例外を作らない形に揃えた | Dev（セキュリティ） | 解決（2026-12-23、推奨で決めた：更新した端末を前のビルドへ戻せない限りを受け入れ、緊急でも番号を下げる例外を作らない） |
 | DOC-059 | App Store | [ADR-0002](../systems/app-store/docs/decisions/0002-stopping-apps-after-release.md) の DT-ENF-1、[automated-analysis.md](../systems/app-store/docs/architecture/automated-analysis.md) | A2・A3 の「A1 と同じ」に、自動の仮の措置が含まれるかが読み取れなかった。統合では、既知のマルウェアとの完全な一致のときだけ A1〜A3 を 24 時間まで自動で置けると書いた（起動は止めない）。この範囲でよいか | Dev（テックリード） | 解決（2026-12-23、推奨で決めた：自動の仮の措置は、既知のマルウェアとの完全な一致だけ、A1〜A3、最長 24 時間とし、起動は止めない） |
-| DOC-060 | App Store | [README.md](../systems/app-store/docs/architecture/README.md) の NFR-016、[ADR-0098](../systems/app-store/docs/decisions/0098-osaka-recovery-with-stop-path-first.md) | 購入の RPO 1 分を、`commerce` の設定では守らない（守ると、大阪との網の障害で購入が止まる）。目標とし、失った注文を提供者の一覧と端末の証明から戻す。この扱いを受け入れるか、購入が止まってもよいとして強制するか | Ops | 解決（2026-12-23、推奨で決めた：購入の RPO 1 分は設定で強制せず、目標とする。設定で守るのは台帳だけ） |
+| DOC-060 | App Store | [README.md](../systems/app-store/docs/architecture/README.md) の NFR-016、[ADR-0098](../systems/app-store/docs/decisions/0098-osaka-recovery-with-stop-path-first.md) | 購入の RPO 1 分を、`commerce` の設定では守らない（守ると、大阪とのネットワークの障害で購入が止まる）。目標とし、失った注文を提供者の一覧と端末の証明から戻す。この扱いを受け入れるか、購入が止まってもよいとして強制するか | Ops | 解決（2026-12-23、推奨で決めた：購入の RPO 1 分は設定で強制せず、目標とする。設定で守るのは台帳だけ） |
 | DOC-061 | VS Code | [ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md)、[ADR-0070](../systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md)、[ADR-0084](../systems/vscode/docs/decisions/0084-aws-accounts-and-network.md) | 段階の配布の沈黙の計算と自動の停止には、`prod` の取得の数、`telemetry` の更新の結果、`signing-prod` の「割合を 0 にする」変更の 3 つが要る。しかし `telemetry` は `prod` と経路を持たない。どこで合わせ、だれが停止を頼むかが決まっていない | Dev | 解決（2026-12-23、推奨で決めた：段階の配布の判定を `watch` のアカウントに置き、3 つの入力を集める） |
-| DOC-062 | VS Code | [extension-registry.md](../systems/vscode/docs/architecture/extension-registry.md) 4.9 節、[ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md) | 導入の数は「同じ網からの繰り返しを 1 に数える」と書くが、CDN の記録に IP アドレスを書かないので、繰り返しを除けない。データモデルは ADR に合わせ、除かずに数えた。公開者による水増しをどう防ぐかが残る | Dev | 解決（2026-12-23、推奨で決めた：繰り返しを除かずに数え、「導入の数」でなく「取得の数」と呼ぶ） |
+| DOC-062 | VS Code | [extension-registry.md](../systems/vscode/docs/architecture/extension-registry.md) 4.9 節、[ADR-0080](../systems/vscode/docs/decisions/0080-service-sli-without-device-ids.md) | 導入の数は「同じネットワークからの繰り返しを 1 に数える」と書くが、CDN の記録に IP アドレスを書かないので、繰り返しを除けない。データモデルは ADR に合わせ、除かずに数えた。公開者による水増しをどう防ぐかが残る | Dev | 解決（2026-12-23、推奨で決めた：繰り返しを除かずに数え、「導入の数」でなく「取得の数」と呼ぶ） |
 | DOC-063 | VS Code | [workspace-and-files.md](../systems/vscode/docs/architecture/workspace-and-files.md) 4.2 節、[workbench-and-settings.md](../systems/vscode/docs/architecture/workbench-and-settings.md) の DT-WB-003 | `workspace-host` の起動し直しの待ちが、前者は「DT-WB-003 の 0・1・4 秒」、DT-WB-003 は 0.5・1・2・4 秒で、正本は前者だと書く。互いを指していて値が違う | Dev | 解決（2026-12-23、推奨で決めた：`workspace-host` の起動し直しの待ちは DT-WB-003 を正本とし、0.5・1・2・4 秒に揃える） |
 | DOC-064 | App Store | [ADR-0033](../systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md)、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 10 節 | 署名の前に必ず `signing_ledger` へ書くとするが、署名してよい条件の表（DT-KEY-3）に、領収と権利の証明の行がない。最大 約 350 件/秒で、ほかの署名の 1,000 倍を超える。1 件ずつ書くか、まとめて書くか、記録の対象から外すか | Dev（セキュリティ） | 待ち（仮の扱い：領収と権利の証明は `signing_ledger` に 1 件ずつ書かず、鍵を分けたまま、KMS の使用の回数と `commerce` の数を 1 時間ごとに比べる。確認：Dev（セキュリティ）） |
 | DOC-065 | App Store | [ADR-0099](../systems/app-store/docs/decisions/0099-data-classes-and-retention.md)、[data-model.md](../systems/app-store/docs/architecture/data-model.md) の 10 節 | すべての表に区分を求めるが、9 つの区分に、開発者の業務の設定（段階のリリース、提出の付随の表）や outbox に当たるものがない。区分を 1 つ足すか、近い区分を当てるか。データモデルでは近い区分を当てた | Dev（セキュリティ） | 解決（2026-12-23、推奨で決めた：区分 `business` を足して 10 にし、outbox は運ぶ中身のいちばん重い区分を引き継ぐ） |
@@ -961,13 +961,13 @@
 | DOC-092 | App Store | [ADR-0098](../systems/app-store/docs/decisions/0098-osaka-recovery-with-stop-path-first.md)、[signing.md](../systems/app-store/docs/architecture/data-model/signing.md) | 大阪へ切り替えた時、`signing_ledger` の最後の行は写しの遅れで失われうる。次の `signing_seq` をいくつ飛ばすか、失った行の番号と前の行のハッシュの鎖をどうつなぐかが決まっていない。飛ばさなければ、配った目録が指す番号を使い直す | Dev（テックリード） | 待ち |
 | DOC-093 | Bitwarden | [recovery.md](../systems/bitwarden/docs/architecture/recovery.md) 4.4 節・4.5 節、[organizations-and-sharing.md](../systems/bitwarden/docs/architecture/organizations-and-sharing.md) 4.3 節（DT-SHARE-1 の行 9・11） | DOC-075 と同じ署名の問題が、引き継ぎの外にもある。忘れたメンバーの仕事用の包み直しと、`manage` の人がいなくなった共有のコレクションの受け渡しは、回復の管理者が行うと書いてある。しかし端末は、`manage` を持たない人の署名した包みと権限の表を拒む。このままでは、組織の回復も終わらない | 暗号の担当（CR-37 と一緒に） | 待ち |
 | DOC-094 | Browser Run | [cdp-gateway.md](../systems/browser-run/docs/architecture/cdp-gateway.md) 4.3.1 節・4.4 節 | 仮の扱いで、`Fetch.continueRequest` と `Network.setExtraHTTPHeaders` の `User-Agent`・`Sec-CH-UA*` を断る。要求の見出しを全部写して送り直すクライアントの書き方では、値を変えていなくても断られる恐れがある（未検証）。断るか、今の値と同じなら通すか、中継が値を戻すかが決まっていない | Dev、セキュリティ | 待ち |
-| DOC-095 | Netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) の状態の表の 8、[ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)、[policy-and-bundles.md](../systems/netskope/docs/architecture/data-model/policy-and-bundles.md) の `basis` | 影の評価は 7 日で自動で終わり、影の表を外した束に署名するとあるが、自動なので管理者の再認証がなく、署名の根拠のどれにも当たらない。案：影の表に期限を入れ、PoP が期限で外す | Dev | 待ち |
-| DOC-096 | Netskope | [ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md)、[ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)、[data-model.md](../systems/netskope/docs/architecture/data-model.md) の束の表 | DLP の索引の束は「ポリシーの束と同じ署名」とあるが、境界は元の値を持たないので「翻訳し直して一致」を確かめられない。案：上げた管理者の再認証に索引のハッシュを結び、形・テナント・大きさを確かめる | Dev、セキュリティ | 待ち |
+| DOC-095 | Netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) の状態の表の 8、[ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)、[policy-and-bundles.md](../systems/netskope/docs/architecture/data-model/policy-and-bundles.md) の `basis` | 影の評価は 7 日で自動で終わり、影の表を外したバンドルに署名するとあるが、自動なので管理者の再認証がなく、署名の根拠のどれにも当たらない。案：影の表に期限を入れ、PoP が期限で外す | Dev | 待ち |
+| DOC-096 | Netskope | [ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md)、[ADR-0034](../systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)、[data-model.md](../systems/netskope/docs/architecture/data-model.md) のバンドルの表 | DLP の索引のバンドルは「ポリシーのバンドルと同じ署名」とあるが、境界は元の値を持たないので「翻訳し直して一致」を確かめられない。案：上げた管理者の再認証に索引のハッシュを結び、形・テナント・大きさを確かめる | Dev、セキュリティ | 待ち |
 | DOC-097 | Netskope | [ADR-0055](../systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md)、[ADR-0035](../systems/netskope/docs/decisions/0035-unknown-values-and-unknown-user-rules.md)、[ADR-0022](../systems/netskope/docs/decisions/0022-transit-peering-and-ddos-defense.md)、[ADR-0069](../systems/netskope/docs/decisions/0069-proxy-egress-deny-and-abuse-prevention.md) | 明示のプロキシの復号しない通信は「不明の利用者」として判定し、`balanced` では許して記録する。テナントのプロキシの名前を知る外の人が、本システムの IP から出られる恐れがある。ADR-0022 の「認証の前は IdP への転送だけ」とも合わない。案：事務所の IP の外では、利用者が決まらない通信を止める | セキュリティ、Dev | 待ち |
 | DOC-098 | Netskope | [tls-interception.md](../systems/netskope/docs/architecture/tls-interception.md) の 4.5 節と PROP-TLS-2、[ADR-0005](../systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md) | 検証に失敗した送り先の葉は作らないとしつつ、止めた画面のためには接続の名前の葉を作る。その葉と、「それでも進む」で作る葉の期限が決まっていない。期限切れの送り先では、早いほうを取ると葉も期限切れになる。案：止めた画面の葉を例外とし、期限は 1 時間（案） | Dev、セキュリティ | 待ち |
 | DOC-099 | Netskope | [ADR-0029](../systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md) の 2 段目のキャッシュ | 葉を期限の 1 日前に作り直すとあるが、送り先の証明書の残りが 1 日を切ると、作った葉がすぐ作り直しの対象になり、HSM の署名が増え続ける。案：送り先の証明書が新しくなるまで作り直さない | Dev | 待ち |
 | DOC-100 | Netskope | [ADR-0017](../systems/netskope/docs/decisions/0017-device-posture-reporting-and-freshness.md)、[ADR-0053](../systems/netskope/docs/decisions/0053-scim-intake-and-identity-delta.md) | MDM の API が空や古い一覧を返すと、全端末の項目が `unknown` になり、会社の端末の条件の規則が一度に当たらなくなる。多数の無効化の保留に当たる守りがない。案：同じ形の保留を足す | QA、Dev | 待ち |
-| DOC-101 | Netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) の状態の表の 15、[ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md) | 索引の束を消さないのは、指すポリシーが `active` の間だけである。戻す先のバージョンの索引が消えていると、配り直すまで戻せず、作り直しにテナントの元の表が要ることもある。戻す先の索引をいつまで残すかが決まっていない | Dev、Ops | 待ち |
+| DOC-101 | Netskope | [ADR-0037](../systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md) の状態の表の 15、[ADR-0049](../systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md) | 索引のバンドルを消さないのは、指すポリシーが `active` の間だけである。戻す先のバージョンの索引が消えていると、配り直すまで戻せず、作り直しにテナントの元の表が要ることもある。戻す先の索引をいつまで残すかが決まっていない | Dev、Ops | 待ち |
 | DOC-102 | Kindle | [infrastructure-and-capacity.md](../systems/kindle/docs/architecture/infrastructure-and-capacity.md) の 4.2 節と費用の表 | `account-service` の 3 台を足して合計は 36 台だが、費用の表は 33 台のまま。月 約 140 USD（想定）を足し、合計と 1 人あたりの費用を計算し直す | Ops | 待ち |
 | DOC-103 | App Store | [ADR-0015](../systems/app-store/docs/decisions/0015-organisation-roles-and-sensitive-operations.md) と [accounts-and-sign-in.md](../systems/app-store/docs/architecture/accounts-and-sign-in.md) の DT-ACC-6 | ADR-0015 は「復旧の後は 72 時間、公開と口座の変更を止める」とだけ書き、だれの復旧かを決めていない。領域の文書は、組織の全体を止めるのは `owner` の復旧だけとし、ほかの人は本人の操作だけを止めた。この読み方でよいか | Dev | 待ち |
 

@@ -108,7 +108,7 @@ sequenceDiagram
   alt 上限か不足
     S-->>C: 429 か 503（DT-QTA-1）
   else 取れた
-    S-->>J: 札
+    S-->>J: トークン
     J->>G: つなぐ
     J->>G: 設定（画面、言語、止める部品）
     Note over J,G: ここまでの失敗は、1 回だけやり直せる
@@ -175,7 +175,7 @@ gantt
 
 - HTML は、描画した後の DOM を文字にした物である。`script` は残す。安全な HTML ではないので、応答の `Content-Type` は `application/json` とし、文字列で返す。
 - リンクは、`http` と `https` だけを、正規化して重ねずに返す。見えるかどうかの印を付ける。
-- Markdown への変換は、VM の外の `extract-worker` で行う。信頼しない HTML を読むので、網なし・権限なしのプロセスに分け、時間と大きさに上限を置く（[Netskope の ADR-0050](../../../netskope/docs/decisions/0050-text-extraction-worker-and-unscannable.md) と同じ考え）。
+- Markdown への変換は、VM の外の `extract-worker` で行う。信頼しない HTML を読むので、ネットワークなし・権限なしのプロセスに分け、時間と大きさに上限を置く（[Netskope の ADR-0050](../../../netskope/docs/decisions/0050-text-extraction-worker-and-unscannable.md) と同じ考え）。
 - 本文の選び方は、決まった規則だけにする。モデルを使わない。見えない要素は、DT-MCP-1 と同じ条件で除く。
 
 ### 4.4 構造化の抽出
@@ -341,4 +341,4 @@ E6-S1 を本番に出すには L1、E6-S3 には L1 と L4 の結論が要る。
 
 - **secrets**：`authenticate` に `secret:<名前>` を使う入れ方（基本の認証への返事）を、秘密の種類と DT-SEC-1 に足す。種類 `provider`（モデルの鍵。VM には入れない）も足す。
 - **browser-supply-and-patching**：日本語のフォントの一覧とバージョンを、イメージのバージョンに結ぶ。
-- **isolation・infrastructure**：`extract-worker` を、網なし・権限なしで置く場所。
+- **isolation・infrastructure**：`extract-worker` を、ネットワークなし・権限なしで置く場所。

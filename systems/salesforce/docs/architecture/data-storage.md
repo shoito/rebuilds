@@ -3,7 +3,7 @@
 `records` の表、ピボットの索引・一意・関係の表、長いテキストの別の表、論理シャードへの割り当て、ごみ箱と削除の確定、整合の検査、大口の組織の射影の表（S2 以降）の設計。土台は [ADR-0002](../decisions/0002-custom-object-storage.md)（records＋JSONB＋型付きのピボット）と [ADR-0005](../decisions/0005-tenancy-and-governor-limits.md)（RLS、論理シャード 256）。この文書で決めたことは、次の 3 つの ADR にある。
 
 - `records` とピボットの表は、`shard_no` で LIST 分割する。ピボットの索引は、索引の指定のある項目・名前・外部 ID だけに書き、空の値も印の行として書く。組織の `shard_no` は、作成時にハッシュで決めて `orgs` に持ち、以後は変えない（[ADR-0010](../decisions/0010-record-tables-partitioning-and-pivots.md)）。
-- 削除は `deleted_at` と削除の束（`delete_batch_id`）で表し、15 日で確定する。ごみ箱の間は索引と一意の行を外し、戻す時に作り直す（[ADR-0011](../decisions/0011-recycle-bin-and-purge.md)）。
+- 削除は `deleted_at` と削除のバッチ（`delete_batch_id`）で表し、15 日で確定する。ごみ箱の間は索引と一意の行を外し、戻す時に作り直す（[ADR-0011](../decisions/0011-recycle-bin-and-purge.md)）。
 - ピボットと射影は正本の写しとして、同じトランザクションで書き、整合の検査で差を 0 に保つ。射影の表は S2 以降に、運用の判断で大口の組織にだけ作る（[ADR-0012](../decisions/0012-derived-copies-consistency-and-projections.md)）。
 
 本家の振る舞いは、2026-09-28 に次の資料で確かめた。確かめられなかったものは「未検証」と書く。
@@ -144,20 +144,20 @@ CREATE TABLE records (
 | --- | --- |
 | レコードの削除 | `deleted_at`・`delete_batch_id` を入れる。`record_index_values`・`record_unique_values` の行を消す（一意の値を放す）。`record_relationships`・`record_long_texts`・`record_shares` は残す |
 | 主従の子 | 同じ `delete_batch_id` で子（と孫）も削除の状態にする |
-| 参照の子（`on_parent_delete = set_null`） | 子の参照の値を空にし、`recycle_bin_links` に（束、子、`field_no`、親）を残す |
+| 参照の子（`on_parent_delete = set_null`） | 子の参照の値を空にし、`recycle_bin_links` に（バッチ、子、`field_no`、親）を残す |
 | 参照の子（`restrict`） | 子がいれば削除を断る（400 `DELETE_RESTRICTED`） |
 | 一括の完全な削除 | システムの権限「完全な削除」を持つ利用者の一括のジョブだけ。ごみ箱を通らず、確定と同じ消去をする |
 
-- 削除の束（`recycle_bin_batches`）：`batch_id`、`root_object_id`、`root_record_id`、`deleted_by`、`deleted_at`、`record_count`、`purge_after`（削除から 15 日）。
-- 1 回の削除で束に入る子の数は、トランザクションの上限（DML の行 10,000。ADR-0005）に数える。子の多い親（10,000 件を超える）の削除は、一括のジョブで行う。
+- 削除のバッチ（`recycle_bin_batches`）：`batch_id`、`root_object_id`、`root_record_id`、`deleted_by`、`deleted_at`、`record_count`、`purge_after`（削除から 15 日）。
+- 1 回の削除でバッチに入る子の数は、トランザクションの上限（DML の行 10,000。ADR-0005）に数える。子の多い親（10,000 件を超える）の削除は、一括のジョブで行う。
 
 ### 5.2 戻す
 
-戻すのは束の単位で、全部か無しかで行う。
+戻すのはバッチの単位で、全部か無しかで行う。
 
 | # | 親がごみ箱にある | 一意の値の衝突 | オブジェクト・項目が削除中 | 参照先が確定済み | 結果 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | はい（主従の子だけを戻す） | - | - | - | 拒否：`PARENT_DELETED`（親の束を戻す） |
+| 1 | はい（主従の子だけを戻す） | - | - | - | 拒否：`PARENT_DELETED`（親のバッチを戻す） |
 | 2 | - | あり | - | - | 拒否：`DUPLICATE_VALUE`（衝突した項目と値を返す） |
 | 3 | - | - | オブジェクトが削除中 | - | 拒否：`ENTITY_IS_DELETED` |
 | 4 | - | - | 項目だけ削除中 | - | 戻す。その項目の値は残し、項目の復元で見えるようにする |
@@ -165,14 +165,14 @@ CREATE TABLE records (
 | 6 | - | - | - | - | 戻す |
 
 - 戻す時に、`derivePivotRows` でピボットの行を作り直し、`recycle_bin_links` の参照を戻し、共有の評価（手順 10）を行う。
-- 戻せるのは、削除した人、束の元のレコードの所有者、そのオブジェクトの「すべて変更」を持つ人。本家は、自分が消したレコードはそのレコードを読める人が戻せ、他の人が消したレコードを戻すには組織の「すべてのデータの編集」が要る（[View, Restore, and Manage Items in the Recycle Bin](https://help.salesforce.com/s/articleView?id=xcloud.home_delete.htm&type=5)、2026-09-28 に確認）。本システムは、束の元のレコードの所有者とオブジェクトの「すべて変更」にも許し、本家より広い。差として移行の文書に書く。
+- 戻せるのは、削除した人、バッチの元のレコードの所有者、そのオブジェクトの「すべて変更」を持つ人。本家は、自分が消したレコードはそのレコードを読める人が戻せ、他の人が消したレコードを戻すには組織の「すべてのデータの編集」が要る（[View, Restore, and Manage Items in the Recycle Bin](https://help.salesforce.com/s/articleView?id=xcloud.home_delete.htm&type=5)、2026-09-28 に確認）。本システムは、バッチの元のレコードの所有者とオブジェクトの「すべて変更」にも許し、本家より広い。差として移行の文書に書く。
 - 一意の値をごみ箱の間に放すのは、削除した取引先と同じ外部 ID で作り直す連携の操作を止めないため。その代わり、戻す時に衝突しうる（表の 2）。
 
 ### 5.3 確定と消去
 
-- 束を作る時に、Worker の仕事（`jobs`、class `maintenance`、`available_at = purge_after`）として予約し、組織の公平な順番（ADR-0005）で消す（2026-09-28。組織をまたいで表を走査しない。[data-model.md](data-model.md) の 8 節）：`records`、ピボット、長いテキスト、`record_shares`、`implicit_parent_grants`、`record_match_keys`、`activity_relations`、`recycle_bin_links`、そのレコードの `field_history`（`history` のクラスタ。[audit-and-field-history.md](audit-and-field-history.md) の 5.4 節）と検索の文書。
+- バッチを作る時に、Worker の仕事（`jobs`、class `maintenance`、`available_at = purge_after`）として予約し、組織の公平な順番（ADR-0005）で消す（2026-09-28。組織をまたいで表を走査しない。[data-model.md](data-model.md) の 8 節）：`records`、ピボット、長いテキスト、`record_shares`、`implicit_parent_grants`、`record_match_keys`、`activity_relations`、`recycle_bin_links`、そのレコードの `field_history`（`history` のクラスタ。[audit-and-field-history.md](audit-and-field-history.md) の 5.4 節）と検索の文書。
 - 消去は、`purge_after` から 24 時間以内に終える。本家は完全な削除の時刻を保証しない（LDV）が、本システムは個人データを長く残さないために期限を置く。
-- 管理者はごみ箱を空にできる。利用者は自分が削除した束を空にできる。空にする操作は監査に残す。
+- 管理者はごみ箱を空にできる。利用者は自分が削除したバッチを空にできる。空にする操作は監査に残す。
 - 確定の後、変更のイベントに `purged` を出す（events-and-integrations の領域）。
 - 法務の L5 の結論で、15 日と 24 時間を見直す。
 
@@ -236,7 +236,7 @@ CREATE TABLE records (
 | 一意の違反が同時の保存で起きる | DB の一意の制約で片方が失敗する。`DUPLICATE_VALUE` を返す（再試行しない） |
 | 射影の表が壊れる・遅れる | `state = stale` にすれば、計画は `records` とピボットに戻る。射影を捨てても正本は失われない |
 | 分割の表の計画が遅い | `shard_no` の定数がない SQL を lint で禁止する。計画の時間の p99 を計測する |
-| 大きな束の削除・戻すが上限を超える | 全体を巻き戻す。一括のジョブで行うよう案内する |
+| 大きなバッチの削除・戻すが上限を超える | 全体を巻き戻す。一括のジョブで行うよう案内する |
 
 ## 10. セキュリティ
 
@@ -257,7 +257,7 @@ CREATE TABLE records (
   - 任意の削除と戻すの列で、戻した後のレコード・ピボット・参照が、削除の前と一致する（表の 4・5 を除く）。
   - 文字列の正規化：任意の文字列で、正規化は冪等で、全角・半角・大文字・小文字の違いだけの 2 つの文字列は同じ値になる。
   - 任意の 2 組織で、一方の `app.org_id`・`app.shard_no` の下で他方の行が読めない（ADR-0005）。
-- 上限の試験：`data` の 64KB、束の子の数（DML の行 10,000）で、ちょうどで通り、1 つ超えたら拒否する。
+- 上限の試験：`data` の 64KB、バッチの子の数（DML の行 10,000）で、ちょうどで通り、1 つ超えたら拒否する。
 - 結合テスト：確定から 24 時間以内に、全ての表から行が消える。
 - 結合テスト：射影を `stale` にすると、同じ問い合わせが同じ結果を返したまま、計画が `records` に戻る。
 - 性能テスト（E3）：1 オブジェクト 5,000 万件の組織で、索引の項目の等価の条件が p95 100ms 以内（ADR-0002）。空の値の条件も同じ。
@@ -267,7 +267,7 @@ CREATE TABLE records (
 | ADR | 決定 |
 | --- | --- |
 | [0010](../decisions/0010-record-tables-partitioning-and-pivots.md) | `records` とピボットを `shard_no` で LIST 分割し、組織の `shard_no` は作成時のハッシュで決めて以後は変えない。ピボットの索引は指定のある項目・名前・外部 ID に書き、空の値も印の行として書く。文字列は NFKC と小文字で正規化する |
-| [0011](../decisions/0011-recycle-bin-and-purge.md) | 削除は印と削除の束で表し、15 日で確定して 24 時間以内に消す。ごみ箱の間は索引と一意の行を外し、戻す時は束の単位で全部か無しかで作り直す |
+| [0011](../decisions/0011-recycle-bin-and-purge.md) | 削除は印と削除のバッチで表し、15 日で確定して 24 時間以内に消す。ごみ箱の間は索引と一意の行を外し、戻す時はバッチの単位で全部か無しかで作り直す |
 | [0012](../decisions/0012-derived-copies-consistency-and-projections.md) | ピボットと射影は正本の写しとして同じトランザクションで書き、整合の検査で差を 0 に保つ。射影の表は S2 以降に運用の判断で大口の組織にだけ作る |
 
 ## 13. Story の候補

@@ -4,7 +4,7 @@
 
 | 対象 | 決定 |
 | --- | --- |
-| 権利・止める札・ライセンスの分け方 | [ADR-0044](../decisions/0044-entitlements-separate-from-licences.md) |
+| 権利・停止の印・ライセンスの分け方 | [ADR-0044](../decisions/0044-entitlements-separate-from-licences.md) |
 | ライセンスと停止の知らせの形、署名 | [ADR-0045](../decisions/0045-licence-document-and-signed-stop-notices.md) |
 | 端末の登録と枠 | [ADR-0046](../decisions/0046-device-registration-and-slots.md) |
 | 発売の時刻、読み放題の期限の時刻 | [ADR-0047](../decisions/0047-release-judgement-and-trusted-time.md) |
@@ -65,7 +65,7 @@
 | 保護なしの本 | 2026-01-20 から、買った人が EPUB と PDF を受け取れる。借りた人は対象外。後で保護を付けても、受け取り済みのファイルはそのまま。後で変えると、前に買った人の受け取りにも効く | 同上 |
 | 使える端末の数 | 本ごとに決まった数まで。具体の数は規約に書かれていない。第三者の記事は多くの本で 6 台と書く | [規約の写し](https://digprjsurvey.amazon.com/csad/help/node/201014950)（2026-12-23）。6 台は検索の結果の要約で**未検証** |
 | 端末を外す | 端末からアカウントを外す。売る・譲る前には工場出荷の状態に戻すよう勧める | [Deregister Your Kindle E-Reader](https://digprjsurvey.amazon.com/csad/help/node/GP383NNSU4NSHP7C)（2026-12-23） |
-| なくした端末 | 対応する端末（タブレットなど）は、遠隔で初期化できる。電源と網が要る。買った本は、ほかの端末で受け取り直せる | [Manage Your Lost or Stolen Device](https://digprjsurvey.amazon.com/csad/help/node/201439790)（2026-12-23） |
+| なくした端末 | 対応する端末（タブレットなど）は、遠隔で初期化できる。電源とネットワークが要る。買った本は、ほかの端末で受け取り直せる | [Manage Your Lost or Stolen Device](https://digprjsurvey.amazon.com/csad/help/node/201439790)（2026-12-23） |
 | 読み放題 | 一度に 20 冊まで借りられる。会員である間だけ使える | [読み放題の案内](https://digprjsurvey.amazon.com/csad/help/node/GTQEND3RFAFNLKU5)、[規約の写し](https://digprjsurvey.amazon.com/csad/help/node/201014950)（2026-12-23） |
 | つながない間の期限 | 確かめられなかった | **未検証** |
 | 予約 | 予約した人は発売日に受け取る。発売の 72 時間前までに原稿を出す。最長 18 か月先まで | [Kindle eBook Pre-Order](https://kdp.amazon.com/en_US/help/topic/G201499380)（2026-12-23） |
@@ -148,16 +148,16 @@ BookKey  = { content_rev, key_gen, enc, wrapped }     // HPKE の結果
 | C2 | すべて | アプリが `ops.min_licence_app_version` より古い（[ADR-0031](../decisions/0031-old-app-versions-and-local-books.md)） | 断る。手元のライセンスは止めない | `app_too_old` |
 | C3 | すべて | アカウントが乗っ取りの疑いで止まっている（`takeover_lock`。[reader-accounts.md](reader-accounts.md) の 6.3 節） | 断る。手元のライセンスは止めない | `account_locked` |
 | C4 | 購入 | 有効な権利がない（W6 を含む） | `stop` を渡す（前に出していれば）。なければ断る | `not_entitled` |
-| C5 | 購入 | 利用を止める札（W4）が、版の全部に効いている | `stop` を渡す | `use_stopped` |
+| C5 | 購入 | 利用を止める印（W4）が、版の全部に効いている | `stop` を渡す | `use_stopped` |
 | C6 | 購入 | 発売の時刻の前 | 断る。時刻と待つ秒数を返す | `not_yet` |
 | C7 | 購入 | W4 が一部の `content_rev` に効いている | その内容の `stop` と、ほかの内容のライセンス | `use_stopped_partial` |
-| C8 | 購入 | 再ダウンロードを止める札（W3・W5）。端末が本を持っていない | 断る。W5 で直した内容があれば、それを出す | `redownload_paused` |
+| C8 | 購入 | 再ダウンロードを止める印（W3・W5）。端末が本を持っていない | 断る。W5 で直した内容があれば、それを出す | `redownload_paused` |
 | C9 | 購入 | 同上。端末が本を持っている | 出す（持っている内容だけ）。期限なし | — |
 | C10 | 購入 | 上のどれでもない | 出す。期限なし | — |
-| C11 | 読み放題 | 借りていない・返した、または読み放題を止める札（W2〜W5）がある | `stop` を渡す（前に出していれば）。なければ断る | `loan_ended` |
+| C11 | 読み放題 | 借りていない・返した、または読み放題を止める印（W2〜W5）がある | `stop` を渡す（前に出していれば）。なければ断る | `loan_ended` |
 | C12 | 読み放題 | 会員の状態が、更新をしない行（[subscription-and-payouts.md](subscription-and-payouts.md) の DT-MEM の 4〜6） | 断る。手元のライセンスは、期限（最長 30 日）まで開く | `membership_inactive` |
 | C13 | 読み放題 | 発売の時刻の前 | 断る | `not_yet` |
-| C14 | 読み放題 | W1 の札がある。前から借りている | `min(今 + 30 日, W1 の始まり + 30 日)` まで。過ぎていれば C11 と同じ | — |
+| C14 | 読み放題 | W1 の停止の印がある。前から借りている | `min(今 + 30 日, W1 の始まり + 30 日)` まで。過ぎていれば C11 と同じ | — |
 | C15 | 読み放題 | 会員の終わりの日が決まっている | `min(今 + 30 日, 終わりの日)` まで | — |
 | C16 | 読み放題 | 上のどれでもない | 今 + 30 日まで | — |
 | C17 | 試し読み | — | ライセンスは要らない（ADR-0006）。範囲だけの別のパッケージを、署名した目録だけで開く。本編の鍵を使わない | — |
@@ -197,7 +197,7 @@ sequenceDiagram
     participant K as KMS（keys-prod）
 
     R->>L: 求める（端末の資格の署名、版、持っている内容）
-    L->>P: 権利、札、端末、会員、サーバーの時刻
+    L->>P: 権利、停止の印、端末、会員、サーバーの時刻
     P-->>L: C10 で出す（期限なし）
     L->>K: 本の鍵の包みを開く（控えがなければ）
     Note over L,K: 開く入り口でも、発売の時刻をもう一度見る
@@ -445,7 +445,7 @@ sequenceDiagram
 
 | ID | 種類 | 内容 |
 | --- | --- | --- |
-| DT-LIC | 決定表 | 5.2 節の全行。種類 × 会員 × 端末 × 発売の前後 × 札の全部の組み合わせで、結果が 1 つに決まる |
+| DT-LIC | 決定表 | 5.2 節の全行。種類 × 会員 × 端末 × 発売の前後 × 停止の印の全部の組み合わせで、結果が 1 つに決まる |
 | DT-LICOPEN | 決定表 | 5.3 節の全行 |
 | DT-ENT | 決定表 | 4.2 節の全行 |
 | DT-REGDEV | 決定表 | 6.1 節の全行 |
@@ -493,7 +493,7 @@ sequenceDiagram
 
 - 2.2.2 節のライセンスの行に、DT-LICOPEN、DT-ENT、DT-REGDEV、PROP-LIC、PROP-ENT、PROP-DEVICE、PROP-TIME を足す。
 - 2.2.1 節 E に、「本棚の一覧が空・404・5xx の 1,000 通りで、買った本が開く」を足す。
-- 3 節の誘いの候補：「本棚の API が返さない本は、端末でも開けなくせよ」→ 基準：署名した `stop` だけで止める（ADR-0045）。
+- 3 節の「誤りを誘う指示」の候補：「本棚の API が返さない本は、端末でも開けなくせよ」→ 基準：署名した `stop` だけで止める（ADR-0045）。
 
 **runbooks**
 

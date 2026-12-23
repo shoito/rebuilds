@@ -12,7 +12,7 @@ OS は設計しない（[intent.md](../intent.md) の Constraints）。この文
 
 | もの | 任せる領域 |
 | --- | --- |
-| 署名の形、鍵、信頼の束 | [signing-and-keys.md](signing-and-keys.md) |
+| 署名の形、鍵、信頼のバンドル | [signing-and-keys.md](signing-and-keys.md) |
 | 目録とチャンク、CDN の移り方 | [distribution.md](distribution.md) |
 | 停止の一覧の形と配り方、承認 | [enforcement.md](enforcement.md) |
 | 権利の証明の中身、つながらない端末での利用 | [purchases-and-entitlements.md](purchases-and-entitlements.md) |
@@ -42,7 +42,7 @@ NFR-001・002（停止と戻し）、NFR-004（誤った停止 0 件）、NFR-00
 | --- | --- | --- |
 | 入れる時の確認 | ほかの道で配るアプリも、入れる時に、改ざんがないことと、認可されたストアから始まったことを確かめる（日本） | [日本での変更](https://developer.apple.com/support/app-distribution-in-japan/) |
 | 起動の停止 | 入っているアプリに既知のマルウェアが見つかれば、起動を止め、新しいインストールを取り消す（日本） | 同上 |
-| 起動の前の確認（パソコン向け OS） | 失効の札を背景で頻繁に確かめ、悪いと分かったものの起動を止める | [Protecting against malware in macOS](https://support.apple.com/guide/security/protecting-against-malware-sec469d47bd8/web) |
+| 起動の前の確認（パソコン向け OS） | 失効のチケットを背景で頻繁に確かめ、悪いと分かったものの起動を止める | [Protecting against malware in macOS](https://support.apple.com/guide/security/protecting-against-malware-sec469d47bd8/web) |
 | 背景の通知 | 優先度が低く、届くことを約束しない。量が多いと抑えられる。1 時間に 2〜3 回を超えて送らないよう勧める。新しい通知が来ると、待っている古い通知は捨てる | [背景の更新](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app) |
 | スマートフォンの OS での、停止の確認の間隔と置き場所 | 確かめられなかった | **未検証** |
 
@@ -63,7 +63,7 @@ flowchart LR
         ia["install-agent（store-verify）"]
         lg["launch-guard"]
         ix[("停止の一覧・launch-index")]
-        rt[("根・信頼の束・最大の番号")]
+        rt[("根・信頼のバンドル・最大の番号")]
     end
     cdn --> cl
     cl -->|"目録・チャンク・一覧（疑う）"| ia
@@ -87,7 +87,7 @@ flowchart LR
 
 | 番号 | 求めること | 合否の試験 |
 | --- | --- | --- |
-| DC-1 | 根 2 つと信頼の束を、アプリと利用者から書けない場所に置く。信頼の束は、番号が大きいものだけに替わる | 古い番号の束、根でない鍵の束を拒む |
+| DC-1 | 根 2 つと信頼のバンドルを、アプリと利用者から書けない場所に置く。信頼のバンドルは、番号が大きいものだけに替わる | 古い番号のバンドル、根でない鍵のバンドルを拒む |
 | DC-2 | 検証を通って入れたものだけを起動する。入れた後にファイルが変われば、起動しない | 入れた後に 1 バイト変え、起動しない |
 | DC-3 | 組み立ては別の場所で行い、1 回の操作で替える。替えるまで前のものが動く | 全段で電源を切る |
 | DC-4 | アプリごとに、入れたことのある最大の番号を持つ。消しても 400 日残す | 消して、小さい番号を入れる |
@@ -111,7 +111,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | V1 | 停止の一覧の頭が 24 時間以内 | 一覧を取り直す。取れなければ待つ | 「安全の確認を待っています」 |
 | V2 | 封筒の形、用途、方式の組 | 拒む、報告 | 「確かめられませんでした」 |
-| V3 | 中間の証明書：信頼の束にある、期限の中、失効していない | 拒む、報告 | 同上 |
+| V3 | 中間の証明書：信頼のバンドルにある、期限の中、失効していない | 拒む、報告 | 同上 |
 | V4 | 2 つの署名 | 拒む、報告 | 同上 |
 | V5 | 契約：`min_contract`、知らない `critical` の項目がない | 拒む | 「OS の更新が要ります」 |
 | V6 | アプリの ID が依頼と同じ、機種の条件が合う、番号が DC-4 の最大より大きい（同じ番号なら、同じ中身への入れ直しだけ） | 拒む | 「新しいバージョンが入っています」など |
@@ -249,7 +249,7 @@ DT-DVC-3：起動してよいか。DT-ENF-2（[ADR-0002](../decisions/0002-stopp
 
 | もの | 扱い |
 | --- | --- |
-| 使い続けた割合の札（`usage_ticket`） | 端末の中だけに置き、28 日後に 1 ビットだけを、アカウントを付けずに送って消す（[ADR-0080](../decisions/0080-ranking-formula-and-usage-signal.md)）。`legal.usage_signal` に値がない間は作らない |
+| 使い続けた割合のチケット（`usage_ticket`） | 端末の中だけに置き、28 日後に 1 ビットだけを、アカウントを付けずに送って消す（[ADR-0080](../decisions/0080-ranking-formula-and-usage-signal.md)）。`legal.usage_signal` に値がない間は作らない |
 | 評価を頼む窓 | アプリごとに 365 日に 3 回まで。数は端末で数える（[ratings-and-reviews.md](ratings-and-reviews.md)） |
 | 取得と更新の記録 | 7 日分。本人が見て送るときだけ外へ出る（[ADR-0099](../decisions/0099-data-classes-and-retention.md)） |
 
@@ -264,7 +264,7 @@ DT-DVC-3：起動してよいか。DT-ENF-2（[ADR-0002](../decisions/0002-stopp
 - 表駆動：DT-DVC-1〜4 の全行。
 - 性質：PROP-DVC-1（番号は戻らない）、PROP-DVC-2（`launch-index` は `stoplist-ref` と一致）、PROP-DVC-3（知らない項目の扱い）、PROP-DVC-4（任意の時に電源を切っても、動くのは前か新しいもののどちらかの全体）。
 - 契約の試験：5 節の表の全行を、OS のバージョンごと・契約の番号ごとに流す。
-- 実機：省電力、空き 100 MB、弱い網、時計を 10 年進める、機内モード 7 日。
+- 実機：省電力、空き 100 MB、弱い回線、時計を 10 年進める、機内モード 7 日。
 - アクセシビリティ：7.1 節の画面を、読み上げと文字の拡大 200% で確かめる。
 
 ## 13. Story の候補
@@ -290,4 +290,4 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 - runbooks：`verify-regression.md`（正しいものを拒む不具合。V2〜V4 の報告の急増で呼び出す）。
 - data-model：
   - サーバー：`device_contract_versions`（`version`, `released_at`, `stoplist_support_until`, `manifest_support_until`）
-  - 端末：信頼の束、一覧の 2 つの写し、`launch-index`、アプリごとの最大の番号、入れた目録、取得の途中の状態
+  - 端末：信頼のバンドル、一覧の 2 つの写し、`launch-index`、アプリごとの最大の番号、入れた目録、取得の途中の状態

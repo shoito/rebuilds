@@ -294,7 +294,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `actions-degradation-review` | ADR-0005 の縮退の表の「Actions の実行の基盤」の行のレビュー（PoC の結果で。spec の承認の前提） |
 | `actions-account` | `actions` のアカウント、`actions-egress` の VPC と NAT、Lambda の同時実行の引き上げ、実行ロールの SCP |
 | `actions-build` | Action とバージョンの Management API、ビルド（CodeBuild、npm のプロキシ、照合、esbuild） |
-| `actions-runner` | 実行器（束の取得と照合、`commands` の記録、ログの収集と伏せ字） |
+| `actions-runner` | 実行器（バンドルの取得と照合、`commands` の記録、ログの収集と伏せ字） |
 | `actions-invoker` | 秘密の復号、署名付き URL、テナントの同時実行、時限、`on_platform_error` |
 | `actions-post-login-and-m2m` | `post-login` と `credentials-exchange` の `api`（クレーム、`deny`、MFA の有効化、メタデータ） |
 | `actions-registration-and-async` | `pre-user-registration` と、非同期のトリガー（Worker） |

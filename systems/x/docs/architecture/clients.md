@@ -152,7 +152,7 @@ ADR-0049。
   - 最初のページを取り直したとき：サーバーの応答にない、写しの中の範囲の投稿を消す（同じ ID の範囲の中で、サーバーが返さなかったものは見えなくなったとみなす）
   - 投稿を開いたとき：サーバーが `not_found` を返したら消す
   - ブロック・ミュートをした直後：その作者の投稿を手元で消す
-  - Realtime Gateway から「見えなくなった」の知らせ（`hidden` の出来事。削除・措置の対象の ID の束）を受けたとき：画面と写しから消す。知らせの範囲（全員に流すか、閲覧の記録のある人だけか）は [timeline-fanout.md](timeline-fanout.md) と合わせて決める（12 節の持ち越し）
+  - Realtime Gateway から「見えなくなった」の知らせ（`hidden` の出来事。削除・措置の対象の ID のバッチ）を受けたとき：画面と写しから消す。知らせの範囲（全員に流すか、閲覧の記録のある人だけか）は [timeline-fanout.md](timeline-fanout.md) と合わせて決める（12 節の持ち越し）
 - オフラインで 7 日を超えた写しは、開かずに消す。
 
 ## 5. タイムラインの描画
@@ -201,7 +201,7 @@ ADR-0050。
 
 - 何を「閲覧」とするか（画面に出た割合と時間）は [engagement-and-counters.md](engagement-and-counters.md) で決める。クライアントは、その規則を `packages/client-data` の 1 か所に実装する。
 - 送り方：投稿の ID を束ね、10 秒か 50 件ごとに `POST https://<brand>.<domain>/i/views`（Ingest）へ送る（ADR-0005）。背景に回る時と画面を閉じる時に、残りを送る（Web は `navigator.sendBeacon`）。
-- 送れなかった束は、1 回だけ再送し、それでも失敗したら捨てる（閲覧は失ってよい出来事。ADR-0005）。手元に溜め込まない。
+- 送れなかったバッチは、1 回だけ再送し、それでも失敗したら捨てる（閲覧は失ってよい出来事。ADR-0005）。手元に溜め込まない。
 - 同じ投稿の閲覧は、同じ画面の表示の中では 1 回だけ送る。
 
 ## 8. プッシュ通知と深いリンク
@@ -246,7 +246,7 @@ ADR-0049。
 | `client.post_submit` | 投稿の送信から確定の表示まで、失敗の率（理由のコード） |
 | `client.offline_queue` | 待ち行列の件数、24 時間で下書きに戻した数 |
 | `client.crash_free_sessions` | クラッシュのないセッションの割合（[delivery.md](delivery.md) の 4 節の止める条件） |
-| `client.view_batches_dropped` | 送れずに捨てた閲覧の束 |
+| `client.view_batches_dropped` | 送れずに捨てた閲覧のバッチ |
 
 - RUM には投稿の本文・ID・利用者の ID を入れない（[observability.md](observability.md) の 3 節）。
 

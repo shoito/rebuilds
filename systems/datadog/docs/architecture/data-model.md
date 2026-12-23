@@ -17,7 +17,7 @@
 | [data-model/metrics-catalog-and-cardinality.md](data-model/metrics-catalog-and-cardinality.md) | 指標の情報、カーディナリティの上限と溢れ、クエリに残すタグの選択、系列の数の見積もり | 5 |
 | [data-model/tsdb-formats.md](data-model/tsdb-formats.md) | 系列の鍵、ブロックのカタログ、確定の位置・貸し出し・写しの比べ、`TSB1`、`codec_id` 1・16、ロールアップ、ヘッド、`TSC1`、ヘッドの要約、照合 | 4 |
 | [data-model/query-and-cache.md](data-model/query-and-cache.md) | クエリの受け付け、`RestrictedIr`、キャッシュの鍵、水位 | 1 |
-| [data-model/logs-pipeline-and-indexes.md](data-model/logs-pipeline-and-indexes.md) | 設定の束のバージョン、パイプライン・処理器・引きの表、マスクの規則、索引・除外、ログから作るメトリクス、ファセット・ID の属性 | 10 |
+| [data-model/logs-pipeline-and-indexes.md](data-model/logs-pipeline-and-indexes.md) | 設定のバンドルのバージョン、パイプライン・処理器・引きの表、マスクの規則、索引・除外、ログから作るメトリクス、ファセット・ID の属性 | 10 |
 | [data-model/log-segment-format.md](data-model/log-segment-format.md) | セグメント・アーカイブのカタログ、インデクサーの位置、再水和、削除の請求、`LSEG` 1、ブルームフィルター、墓標 | 6 |
 | [data-model/traces.md](data-model/traces.md) | スパンのセグメント、時ごとの ID の索引、組み立ての位置、テールサンプリングの規則、`tidx` | 4 |
 | [data-model/monitors-and-notifications.md](data-model/monitors-and-notifications.md) | モニター・バージョン・複合の子、遷移の記録、ダウンタイム、評価のシャード、通知の依頼・送信・試行・宛先・抑止、評価の記録 | 12 |
@@ -36,7 +36,7 @@
 | Aurora PostgreSQL 18（リージョンに 1 つ。大阪に Global Database） | 管理の正本、カタログ、状態の遷移、outbox、利用量 | FORCE RLS と `SET LOCAL app.tenant_id`。RLS の外は 3.3 節の一覧だけ | 3 節、各 `data-model/` |
 | MSK（セルごと） | 取り込みのログ（WAL）、制御のレコード、`Tick`、監査の事象 | メッセージの頭の先頭に `tenant_id`（認証の文脈から）。パーティションは組織の組 | [stores.md](data-model/stores.md) の 1 節 |
 | インジェスターのメモリー（ヘッド） | 直近 約 2 時間 15 分の点、系列の索引 | 系列の鍵の入力の先頭に `tenant_id`。読み出しは `RestrictedIr` だけ | [tsdb-formats.md](data-model/tsdb-formats.md) の 5 節 |
-| S3（リージョンにバケット 2＋log-archive、大阪に写し） | ブロック、チェックポイント、セグメント、アーカイブ、トレース、評価の記録、設定の束 | キーは `<cell>/<tenant_id>/…`。1 つのファイルに 1 つの組織。頭に `tenant_id` を持ち、読み手が確かめる | [stores.md](data-model/stores.md) の 2 節 |
+| S3（リージョンにバケット 2＋log-archive、大阪に写し） | ブロック、チェックポイント、セグメント、アーカイブ、トレース、評価の記録、設定のバンドル | キーは `<cell>/<tenant_id>/…`。1 つのファイルに 1 つの組織。頭に `tenant_id` を持ち、読み手が確かめる | [stores.md](data-model/stores.md) の 2 節 |
 | Valkey（セルごと） | 結果のキャッシュ、キーと権限のキャッシュ、割り当て、水位 | 鍵の先頭に組織、制限のハッシュと世代を含める。失ってよい | [stores.md](data-model/stores.md) の 3 節 |
 | SNS・SQS | 通知の依頼、outbox の事象 | ID だけを運び、本文は組織の文脈で Aurora から読む | [stores.md](data-model/stores.md) の 4 節 |
 | インスタンスの NVMe | 読み手のキャッシュ、チェックポイントの一時の置き場 | キャッシュの鍵の先頭に `tenant_id`。失ってよい | [stores.md](data-model/stores.md) の 7 節 |
@@ -233,7 +233,7 @@ CREATE POLICY tenant_scope ON <t>
 
 | 鍵 | 使う場所 |
 | --- | --- |
-| `kms-telemetry` | S3 のブロック・セグメント・トレース・評価の記録・チェックポイント・設定の束 |
+| `kms-telemetry` | S3 のブロック・セグメント・トレース・評価の記録・チェックポイント・設定のバンドル |
 | `kms-archive` | S3 のアーカイブ（再水和の読み出しの権限を別のロールに絞る） |
 | `kms-msk` | MSK の保存時 |
 | `kms-aurora` | Aurora（大阪の二次は大阪の鍵） |
@@ -596,7 +596,7 @@ flowchart TB
 | D-37 | `log_lookup_tables` を足した | `lookup` の処理器の表の置き場所がなかった |
 | D-38 | `metric_blocks` に系列の種類ごとの数（標準・カスタム・分布）と `origin` を持つ | usage-and-billing の提案を採った |
 | D-39 | 組織のデータを持つ S3 のオブジェクトは `<cell>/<tenant_id>/` の下だけ。評価のスナップショット、集め直しの段のチェックポイント、写しの食い違いの調べのキーを直した | ADR-0003 の「1 つのファイルに 1 つの組織」。スナップショットはグループのタグの値を持つ |
-| D-40 | S3 の区分に `config`（設定の束。消さない）を足す（ADR-0009 に注記） | タグのない PUT は拒むので区分が要る |
+| D-40 | S3 の区分に `config`（設定のバンドル。消さない）を足す（ADR-0009 に注記） | タグのない PUT は拒むので区分が要る |
 | D-41 | エージェントのディスクの待ち行列のレコードに `request_id` を持つ | 送り直しで同じ `<Brand>-Request-Id` を送るため |
 
 領域の文書の直し（この工程）：

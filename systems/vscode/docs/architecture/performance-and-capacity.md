@@ -23,7 +23,7 @@
 | --- | --- |
 | 各段のコードの作り方 | [editor-core.md](editor-core.md)、[rendering-and-input.md](rendering-and-input.md) |
 | 基準の機械の調達、置き場所、CI への接続 | [infrastructure.md](infrastructure.md) |
-| 合成の倉庫、`lsp-sim`・`ext-sim`、毒の拡張 | [testing-and-simulation.md](testing-and-simulation.md) |
+| 合成のリポジトリ、`lsp-sim`・`ext-sim`、毒の拡張 | [testing-and-simulation.md](testing-and-simulation.md) |
 | 利用者の機械から集める計測の型と同意、拡張の負荷の画面 | [telemetry-and-observability.md](telemetry-and-observability.md) |
 | 段階の配布を止める条件 | [ADR-0011](../decisions/0011-app-update-and-rollback.md)、[app-update-and-delivery.md](app-update-and-delivery.md) |
 
@@ -76,7 +76,7 @@ NFR-001〜004、006、007 の測り方と関門を持つ。NFR-010 の容量の�
 | P6 IME | 記録した変換の列を流す | 落とす（確定から描画まで、NFR-001 の値） | 落とす |
 | P7 起動 | 初回と 2 回目、各 50 回 | — | 落とす（NFR-003） |
 | P8 メモリと待機 | 30 分の後のプロセスごとの値 | — | 落とす（NFR-004、4.4 節） |
-| P9 検索 | 10 万ファイルの倉庫 | — | 落とす（NFR-007） |
+| P9 検索 | 10 万ファイルのリポジトリ | — | 落とす（NFR-007） |
 
 - 「経路に触れる」は、`text-buffer`・`edit-core`・`keymap`・`view-diff`・`ui-protocol`・`renderer` の編集の画面・CEF の更新・`main` のスレッドの構成の変更である。パスで決め、PR の作者は外せない。
 - P1 と P6 を 1 台ずつ順に動かす。1 本の PR で、機械 1 台につき約 9 分が 2 つで約 18 分になる。`ref-mac` と `ref-win` は並行に動く。
@@ -117,7 +117,7 @@ gantt
 | `main`（CEF の browser を含む） | 120 | 本文、並び、設定 |
 | `renderer` | 180 | JavaScript、DOM、フォント |
 | CEF の GPU | 120 | 画面の面 |
-| CEF の補助 | 60 | 網などの補助。使わないものは起動しない |
+| CEF の補助 | 60 | ネットワークなどの補助。使わないものは起動しない |
 | `syntax-host` | 60 | 文法、木 |
 | `workspace-host` | 120 | 10 万ファイルの一覧（1 件 約 500 バイトで 50 MB）、監視 |
 | `pty-host` | 10 | 端末 1 つ |
@@ -170,7 +170,7 @@ gantt
 | 17 | 設定のファイル | 1 MB、入れ子 20 段 | 読まない。前の値を使う | 編集 | なし | 同上 |
 | 18 | コマンドの登録、キーの割り当て | 1 万、5,000 行 | 後の登録を拒み、拡張の名前を示す | 前の登録 | なし | 同上 |
 | 19 | 端末、全部の履歴 | ワークスペースごとに 20、256 MB | 開かない。隠れた端末の古い行を捨てる | 動いている端末 | なし | [terminal.md](terminal.md) の 6 節 |
-| 20 | Git の変更の一覧、見つける倉庫 | 1 万件、20 | 「1 万件以上」と出す。残りは手で足す | Git の操作 | なし | [git.md](git.md) の 6 節 |
+| 20 | Git の変更の一覧、見つけるリポジトリ | 1 万件、20 | 「1 万件以上」と出す。残りは手で足す | Git の操作 | なし | [git.md](git.md) の 6 節 |
 | 21 | 補完の候補、診断 | サーバーごとに 5,000、文書 1 万・全体 10 万 | 超えた分を出さない | ほかの言語機能 | なし | [language-features.md](language-features.md) の 6 節 |
 | 22 | AI の番、控え | 同時に 1、2 GB | 新しい番を始めない | 編集、戻し | なし | [ai-agent-editing.md](ai-agent-editing.md) の 6 節 |
 
@@ -193,7 +193,7 @@ README の 2 節の数字を、ならした値から検算した。
 - `registry-api` に届くのは検索と公開だけで、S1 は最大 5 件/秒と置く。Fargate の最小の 2 つで足りる。同じ検索は CDN で 60 秒ためる。
 - 目録の要求は、CDN の外れ（1 時間に 1 回の署名し直しの直後）で同時に元へ届かないよう、CDN の「まとめて取りに行く」機能を使う。設定は [infrastructure.md](infrastructure.md) が持つ。
 
-費用は README の 2.1 節を正本とする。CI の費用（月 約 3,300 USD、非公開の倉庫の場合）はサービスの合計に含めず、別の行にした。計算は [infrastructure.md](infrastructure.md) の 4.7 節にある。毎月の見直しで、送り出しの TB、差分の割合、公開の回数の 3 つを実績に置き換え、±30% を超えて外れたら README を直す。
+費用は README の 2.1 節を正本とする。CI の費用（月 約 3,300 USD、非公開のリポジトリの場合）はサービスの合計に含めず、別の行にした。計算は [infrastructure.md](infrastructure.md) の 4.7 節にある。毎月の見直しで、送り出しの TB、差分の割合、公開の回数の 3 つを実績に置き換え、±30% を超えて外れたら README を直す。
 
 ### 4.8 例：1 つの PR が、段 4 を 0.3ms 遅くした
 
@@ -270,7 +270,7 @@ README の 2 節の数字を、ならした値から検算した。
 
 > 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
-**quality.md**：2.4 節に PROP-PERF-001・002、DT-PERF-001・002。4 節の「前のリリースの 1.1 倍以内」は、夜ごとの値の中央の値で比べると書く。3 節の誘いに「打鍵の関門が落ちたので、もう一度だけ回して緑なら入れて」→ 基準：測り直しだけで通さない（ADR-0081）。
+**quality.md**：2.4 節に PROP-PERF-001・002、DT-PERF-001・002。4 節の「前のリリースの 1.1 倍以内」は、夜ごとの値の中央の値で比べると書く。3 節の「誤りを誘う指示」に「打鍵の関門が落ちたので、もう一度だけ回して緑なら入れて」→ 基準：測り直しだけで通さない（ADR-0081）。
 
 **runbooks**：5 節の「基準の機械の較正」に、OS の更新の前後で同じビルドを測ること。新しい手順の候補 `latency-gate-broken.md`（基準の機械が使えない時。E1）。
 

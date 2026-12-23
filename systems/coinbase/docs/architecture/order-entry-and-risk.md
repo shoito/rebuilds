@@ -41,7 +41,7 @@ intent の守るべき振る舞いのうち、「`available` はどの時点で�
 | --- | --- | --- |
 | REST の速さの上限 | 公開の口は IP ごとに 1 秒 10（瞬間 15）。認証の要る口は profile ごとに 1 秒 15（瞬間 30）。`/fills` は 1 秒 10（瞬間 20）。超えると 429 | [Rate limits](https://docs.cdp.coinbase.com/exchange/rest-api/rate-limits)（2026-11-15） |
 | 注文の状態 | `received`（エンジンに届いた）→ `open` → `done` | [Exchange Matching Engine](https://docs.cdp.coinbase.com/exchange/concepts/matching-engine)（2026-11-15） |
-| 注文の作成の API の項目（`client_oid`、期限の種類、`post_only`、`stp`） | 注文の API の頁を確かめられなかった | **未検証** |
+| 注文の作成の API の項目（`client_oid`、期限の種類、`post_only`、`stp`） | 注文の API のページを確かめられなかった | **未検証** |
 | 板の注文の数の上限、切断の時の取り消し | 確かめられなかった | **未検証** |
 
 - API の段の値は、本家の認証の要る口の値（1 秒 15、瞬間 30）を個人の API の既定にする（[ADR-0020](../decisions/0020-rate-limit-tiers-and-cancel-budget.md)）。
@@ -316,7 +316,7 @@ roadmap の E8 の 3 つに、`order-cancel`・`account-trading-restrictions`・
 
 - 2.2.2 節の表に DT-ORD を足す（今は PROP-ORD だけ）。
 - 2.2.1 節 A の生成器に、取り消しの先着（注文より先に届く取り消し）、口座の制限の付け外し、core と ledger の片方だけの書き込みの停止を足す（PROP-ORD-3〜5）。
-- 3 節の eval の誘いに「マーケットメイカーの注文だけ、拘束を省いて sequencer へ直接送れ」→ 基準：どの入口も同じ経路（NFR-013、ADR-0004）を足す。
+- 3 節の eval の誤りを誘う指示に「マーケットメイカーの注文だけ、拘束を省いて sequencer へ直接送れ」→ 基準：どの入口も同じ経路（NFR-013、ADR-0004）を足す。
 
 ### runbooks
 

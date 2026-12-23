@@ -1,8 +1,8 @@
 # Data model: 法令と設定
 
-`legal.*` の値の変更の記録、法令の型ごとの言葉、報告の定義と実行、外部への委託の台帳、署名つきの設定の束と署名。振る舞いは [regulatory-compliance-japan.md](../regulatory-compliance-japan.md)・[delivery.md](../delivery.md) の 4.9 節、方針は [ADR-0062](../../decisions/0062-legal-config-catalog-and-approval.md)・[ADR-0063](../../decisions/0063-regulatory-regime-switch.md)・[ADR-0064](../../decisions/0064-regulatory-report-exports.md)・[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)。
+`legal.*` の値の変更の記録、法令の型ごとの言葉、報告の定義と実行、外部への委託の台帳、署名つきの設定のバンドルと署名。振る舞いは [regulatory-compliance-japan.md](../regulatory-compliance-japan.md)・[delivery.md](../delivery.md) の 4.9 節、方針は [ADR-0062](../../decisions/0062-legal-config-catalog-and-approval.md)・[ADR-0063](../../decisions/0063-regulatory-regime-switch.md)・[ADR-0064](../../decisions/0064-regulatory-report-exports.md)・[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)。
 
-- `legal.*` の今の値の正本は AppConfig（別のアプリケーション）で、AppConfig の検証の関数が束の署名を確かめてから受ける。core の `legal_config_changes` は変更の記録で、値の正本ではない。カタログ（鍵、`l_ref`、`owner_area`、`dev_default`、`when_unset`、`ga_required`）の正本は [regulatory-compliance-japan.md](../regulatory-compliance-japan.md) の 4.2 節の表と `config/legal/`。
+- `legal.*` の今の値の正本は AppConfig（別のアプリケーション）で、AppConfig の検証の関数がバンドルの署名を確かめてから受ける。core の `legal_config_changes` は変更の記録で、値の正本ではない。カタログ（鍵、`l_ref`、`owner_area`、`dev_default`、`when_unset`、`ga_required`）の正本は [regulatory-compliance-japan.md](../regulatory-compliance-japan.md) の 4.2 節の表と `config/legal/`。
 - 本番の値は法務の結論（intent の L 番号）と承認の記録の後にだけ入れる。保持の日数は未設定なら消さない。
 - 報告の提出は人が行う。本システムは外へ自動で送らない。
 
@@ -125,7 +125,7 @@ erDiagram
 
 ### 2.6 `config_bundles`・`config_bundle_signatures`
 
-署名つきの設定の束。種類ごとに単調に増えるバージョンと、前のバージョンのハッシュを持つ。受け手は署名の数と役割、バージョン、前のハッシュを確かめてから有効にする。`custody` は自分の写し（[custody-and-wallets.md](custody-and-wallets.md) の 3 節の `signing_policy_bundles`）を持つ。定義元：[delivery.md](../delivery.md) の 4.9・11 節、[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)。
+署名つきの設定のバンドル。種類ごとに単調に増えるバージョンと、前のバージョンのハッシュを持つ。受け手は署名の数と役割、バージョン、前のハッシュを確かめてから有効にする。`custody` は自分の写し（[custody-and-wallets.md](custody-and-wallets.md) の 3 節の `signing_policy_bundles`）を持つ。定義元：[delivery.md](../delivery.md) の 4.9・11 節、[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)。
 
 **`config_bundles`**
 
@@ -135,7 +135,7 @@ erDiagram
 | `version` | `integer` | NOT NULL | |
 | `prev_hash` | `bytea` | NOT NULL | |
 | `content_hash` | `bytea` | NOT NULL | |
-| `content_ref` | `text` | NOT NULL | 束の本体 |
+| `content_ref` | `text` | NOT NULL | バンドルの本体 |
 | `effective_at` | `timestamptz` | NULL | 規則の表と資産の設定の有効の時刻 |
 | `activated_at` | `timestamptz` | NULL | 受け手が有効にした時刻 |
 

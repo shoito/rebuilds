@@ -39,7 +39,7 @@ Coinbase の再構築に関する決定。リポジトリ共通の決定は [doc
 | [0032](0032-house-share-settlement.md) | 本システムの持ち分の精算は、不足の向きを 1 時間で、余りを毎日行う | proposed |
 | [0033](0033-trust-amount-method-and-daily-top-up.md) | 信託すべき額は方式の型で持ち、毎営業日に不足だけを自動で依頼する | proposed |
 | [0034](0034-cold-key-quorum-and-locations.md) | コールドの鍵を 3-of-5 に分け、3 か所に置く | proposed |
-| [0035](0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を決定表の束にし、2 人の承認の署名で出す | proposed |
+| [0035](0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を決定表のバンドルにし、2 人の承認の署名で出す | proposed |
 | [0036](0036-approver-keys-and-approval-payload.md) | 承認者の鍵を専用の機器に置き、承認は取引の中身に署名する | proposed |
 | [0037](0037-transfer-routes-and-warm-target.md) | 移し替えの経路を固定し、ウォームの目標を 2% に置く | proposed |
 | [0039](0039-deposit-state-machine-and-withdrawal-lock.md) | 入金をステートマシンにし、出金に使える閾値まで口座の出金を止める | proposed |
@@ -76,5 +76,5 @@ Coinbase の再構築に関する決定。リポジトリ共通の決定は [doc
 | [0072](0072-matching-placement-across-azs.md) | 板の本番と写しを AZ に分け、板ごとに本番の AZ を互い違いにする | proposed |
 | [0073](0073-osaka-dr-and-market-restart.md) | 大阪で入力の記録を追い続け、再生の終わりを正として板を再開する | proposed |
 | [0074](0074-engine-swap-in-planned-halt-window.md) | エンジンを写しで先に確かめ、予定した板の停止の時間に入れ替える | proposed |
-| [0075](0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定の束として出す | proposed |
+| [0075](0075-signed-config-bundles-for-policies-and-rules.md) | 方針と規則の表を、承認者が署名した設定のバンドルとして出す | proposed |
 <!-- adr-index:end -->

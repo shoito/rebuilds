@@ -752,7 +752,7 @@
       <div class="card" data-frag><h3><a class="t" href="#g-stuffing">クレデンシャルスタッフィング</a></h3><p>他のサービスから漏れたメールアドレスとパスワードの組を、多くのアカウントに 1 回ずつ試す。使い回しを突く。</p></div>
     </div>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="ログインの要求は、だんだん細くなる関門を順に通る。エッジの WAF が明らかな攻撃を落とし、段 1 が IP ごとの失敗を 1 日 100 回までにして 429 を返し、段 2 がボットに proof-of-work を解かせ、段 3 が識別子と IP の組の失敗 10 回でブロックする。ここまで通った要求だけを、最後に Argon2id で照合する">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="ログインの要求は、だんだん細くなるゲートを順に通る。エッジの WAF が明らかな攻撃を落とし、段 1 が IP ごとの失敗を 1 日 100 回までにして 429 を返し、段 2 がボットに proof-of-work を解かせ、段 3 が識別子と IP の組の失敗 10 回でブロックする。ここまで通った要求だけを、最後に Argon2id で照合する">
         <rect x="20" y="20" width="136" height="180" rx="6" class="v-box v-muted"/>
         <text x="88" y="104" class="v-mid">エッジの WAF</text>
         <text x="88" y="124" class="v-mid v-small">IP の評判・レート</text>
@@ -778,7 +778,7 @@
         <text x="556" y="226" class="v-mid v-label v-ng">ブロックの画面</text>
         <text x="400" y="258" class="v-mid v-strong">安い判定を先に置き、重い照合は最後の 1 回だけ</text>
       </svg>
-      <figcaption>関門は「安い順」に並ぶ。Argon2id の CPU を、攻撃の要求に使わせない</figcaption>
+      <figcaption>ゲートは「安い順」に並ぶ。Argon2id の CPU を、攻撃の要求に使わせない</figcaption>
     </figure>
     <div class="stepper doc-only">
       <ol>

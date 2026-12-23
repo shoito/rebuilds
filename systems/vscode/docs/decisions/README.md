@@ -7,7 +7,7 @@ VS Code の再構築に関する決定。リポジトリ共通の決定は [docs
 | --- | --- | --- |
 | [0001](0001-stack-process-model-and-original-parts.md) | Rust の核と Web の技術の画面を CEF に載せ、危ないものを別のプロセスに置く | proposed |
 | [0002](0002-text-buffer-and-versioning.md) | 本文を不変の B+ 木の rope で持ち、バージョンつきの写しを配る | proposed |
-| [0003](0003-keystroke-path-and-latency-budget.md) | 打鍵から画面までの経路では、拡張・LSP・ディスク・網を待たない | proposed |
+| [0003](0003-keystroke-path-and-latency-budget.md) | 打鍵から画面までの経路では、拡張・LSP・ディスク・ネットワークを待たない | proposed |
 | [0004](0004-rendering-ime-and-accessibility.md) | 見える行だけを DOM で描き、入力は EditContext で受け、読み上げに同じ本文を渡す | proposed |
 | [0005](0005-workspace-trust.md) | 開いたフォルダーは信頼するまで、中のものを実行しない | proposed |
 | [0006](0006-extension-isolation-permissions-and-api.md) | 拡張は WASM の部品として隔離し、宣言した権限とバージョンつきの API だけを渡す | proposed |
@@ -29,7 +29,7 @@ VS Code の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0024](0024-settings-layers-and-safety-classes.md) | 設定は 4 つの層で重ね、項目ごとの安全の印でワークスペースの値を絞る | proposed |
 | [0025](0025-window-per-workspace-and-ui-state.md) | 1 つの窓に 1 つのワークスペースを開き、画面の状態を本文と別に残す | proposed |
 | [0026](0026-organization-policy-via-os-management.md) | 組織の設定は OS の端末の管理から受け、利用者の設定より厳しい側にだけ効かせる | proposed |
-| [0027](0027-grammar-wasm-host-and-incremental-parsing.md) | 文法は WASM にして砂場の syntax-host で動かし、解析を細かく区切る | proposed |
+| [0027](0027-grammar-wasm-host-and-incremental-parsing.md) | 文法は WASM にしてサンドボックスの syntax-host で動かし、解析を細かく区切る | proposed |
 | [0028](0028-color-tokens-and-overlay-order.md) | 色は意味の番号で送り、重なりは属性ごとに上の層が勝つ | proposed |
 | [0029](0029-tree-sitter-provenance-and-engine-boundary.md) | tree-sitter を汎用の部品として使い、置き換えの境界を置く | proposed |
 | [0030](0030-exec-protocol-multiplexing-and-resume.md) | `exec-protocol` は 1 本の接続に 4 つの組を重ねて運ぶ | proposed |
@@ -41,7 +41,7 @@ VS Code の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0036](0036-safe-save-replacement-and-recovery.md) | 保存は入れ替えの後にも比べ、置き換えられない時は記録つきでその場に書く | proposed |
 | [0037](0037-three-way-merge-as-proposal.md) | 外の変更との競合は、最後に合っていた本文を元に 3 者で比べ、取り込みは人が決める | proposed |
 | [0038](0038-restore-order-and-unreadable-logs.md) | 復元は見えている文書から行い、読めない記録は消さずに脇へ置く | proposed |
-| [0039](0039-shared-javascript-engine-for-extensions.md) | TypeScript の拡張は JavaScript の束で配り、エンジンはアプリが持つ | proposed |
+| [0039](0039-shared-javascript-engine-for-extensions.md) | TypeScript の拡張は JavaScript のバンドルで配り、エンジンはアプリが持つ | proposed |
 | [0040](0040-extension-call-model-and-backpressure.md) | 拡張は 1 つずつ順に呼び、待ちの列の溢れは呼び出しの種類で決める | proposed |
 | [0041](0041-extension-api-major-version-adapters.md) | 古い大きい番号の API は、最新の内部の API へ写す層で支える | proposed |
 | [0042](0042-extension-crash-attribution-and-quarantine.md) | ホストごと落とした拡張を、動いていた印と隔離のプロセスで絞り込む | proposed |
@@ -57,13 +57,13 @@ VS Code の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0053](0053-git-cli-runner-and-minimum-version.md) | Git は利用者の機械のコマンドを `git-runner` だけから動かす | proposed |
 | [0054](0054-git-status-refresh-and-large-repositories.md) | Git の状態は監視をきっかけに 1 本ずつ取り直し、費用に合わせて間を空ける | proposed |
 | [0055](0055-partial-staging-and-guarded-discard.md) | 部分のステージは Git の差分から作った patch で行い、捨てる前に控えを取る | proposed |
-| [0056](0056-credential-relay-and-repository-config-guard.md) | Git の資格は中継だけして保存せず、倉庫の設定は信頼の範囲と自動の実行で抑える | proposed |
+| [0056](0056-credential-relay-and-repository-config-guard.md) | Git の資格は中継だけして保存せず、リポジトリの設定は信頼の範囲と自動の実行で抑える | proposed |
 | [0057](0057-agent-turn-and-approval-ticket.md) | 許しは `main` が出す券にし、見せた操作の中身と結ぶ | proposed |
 | [0058](0058-checkpoint-store-and-revert.md) | 控えは中身のハッシュで置き、戻す時は AI が最後に書いた中身と比べる | proposed |
-| [0059](0059-agent-command-sandbox.md) | AI のコマンドの砂場は OS の仕組みで作り、起動のたびに効いているかを試す | proposed |
+| [0059](0059-agent-command-sandbox.md) | AI のコマンドのサンドボックスは OS の仕組みで作り、起動のたびに効いているかを試す | proposed |
 | [0060](0060-model-provider-adapter.md) | 提供者の違いは薄い変換の層に閉じ、送り先を自動で変えない | proposed |
 | [0061](0061-execution-defining-files-and-instructions.md) | 実行を決めるファイルは 1 つの一覧で決め、AI への指示の文は許しに影響させない | proposed |
-| [0063](0063-publisher-identity-and-names.md) | 公開は公開者の本人の証拠と束の中身を結び、名前は再利用しない | proposed |
+| [0063](0063-publisher-identity-and-names.md) | 公開は公開者の本人の証拠とバンドルの中身を結び、名前は再利用しない | proposed |
 | [0064](0064-publication-scan-and-human-review.md) | 公開の可否は検査の結果の表で決め、疑いは人が見る | proposed |
 | [0065](0065-tuf-roles-and-evidence-based-online-signing.md) | 拡張とアプリの目録を分け、拡張の目録は証拠を確かめて自動で署名する | proposed |
 | [0066](0066-client-evaluated-extension-rollout.md) | 拡張の待ちと段階は、署名した時刻から手元で計算する | proposed |
@@ -76,7 +76,7 @@ VS Code の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0074](0074-trust-record-identity-and-revocation.md) | 信頼の記録を、フォルダーの実体と結び、取り消しで実行の側を止める | proposed |
 | [0075](0075-spawn-guard-launch-specs.md) | 子のプロセスは、種類ごとの型を持つ起動の仕様からだけ起動する | proposed |
 | [0076](0076-secret-broker-and-os-key-store.md) | 秘密は `secret-broker` だけが OS の鍵の保管から読み、使うプロセスにだけ渡す | proposed |
-| [0077](0077-renderer-lockdown-and-untrusted-rich-text.md) | 画面のプロセスを網から切り、外から来た文は決まった部品の木に変えて描く | proposed |
+| [0077](0077-renderer-lockdown-and-untrusted-rich-text.md) | 画面のプロセスをネットワークから切り、外から来た文は決まった部品の木に変えて描く | proposed |
 | [0078](0078-telemetry-events-and-consent.md) | 計測は手元で 1 時間ごとの数にまとめ、同意を目的ごとに分けて記録する | proposed |
 | [0079](0079-crash-reports-reduced-on-device.md) | 異常終了の記録は手元で番地だけに縮め、メモリの写しをすぐ消す | proposed |
 | [0080](0080-service-sli-without-device-ids.md) | 端末の届きの SLI は、端末の ID なしに、持っている番号の割合で数える | proposed |

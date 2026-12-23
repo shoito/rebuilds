@@ -32,7 +32,7 @@ PM の方針（「判断が要るところは推奨の既定案でよい」）�
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | PostgreSQL 18 の時間の制約（`WITHOUT OVERLAPS`、`PERIOD`）を Aurora で使ったときの RLS・`btree_gist` との組み合わせと性能。有効日付の書き込みを関数だけに限る方式（Aurora PostgreSQL は 18.3 が 2026-06-11 に出て、2026-09-28 の時点の最新は 18.4.2。[Aurora PostgreSQL の更新](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraPostgreSQLReleaseNotes/AuroraPostgreSQL.Updates.html)、2026-09-28 に確認。構文は [PostgreSQL 18 の CREATE TABLE](https://www.postgresql.org/docs/18/sql-createtable.html) で確かめた） | E1 の `temporal-constraints-poc`。使えなければ `EXCLUDE USING gist` で代える（[ADR-0002](../decisions/0002-effective-dated-data-model.md)） |
-| Payroll Compute のタスクの数と、従業員の束の大きさ、入力の固定の並列の度合い | E12 の負荷試験（[capacity.md](capacity.md) の 7 節） |
+| Payroll Compute のタスクの数と、従業員のバッチの大きさ、入力の固定の並列の度合い | E12 の負荷試験（[capacity.md](capacity.md) の 7 節） |
 | PDF のライブラリ | E10 の `payslip-pdf` の PoC |
 | 監査の連鎖の単位（1 分か 1 時間か）と、`bp_events`・差分を本体ごと連鎖にするか | E11 で量を測って（[audit-and-retention.md](audit-and-retention.md) の 13 節） |
 | 一次の資料で確かめられなかった値（子ども・子育て支援金の丸めの Q&A の原本、雇用保険の料率の適用の区切り） | E8 の `social-insurance-premiums`・`employment-insurance` の spec の前に、L32・L37 の確認で（[payroll-jp-rules.md](payroll-jp-rules.md) の 15 節）。他の値（等級表、介護保険の到達の月、標準賞与額の上限、通勤手当の非課税の限度、祝日の取り込みの元、拠出金の率）は 2026-09-28 に確かめた |

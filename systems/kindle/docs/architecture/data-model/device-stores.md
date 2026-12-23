@@ -83,7 +83,7 @@ erDiagram
 | `sync_cursor` | 1 行 | `sync_epoch`、`change_seq` | — |
 | `trusted_time` | 1 行 | `server_time`、`mono_at`、`boot_id`、`last_written` | — |
 | `device_identity` | 1 行 | `device_id`、2 つの鍵の名前（鍵そのものは OS の保管） | 登録している間 |
-| `settings` | `key` | 文字の大きさ、余白、声、辞書の束、電子ペーパーの表示。送らない | — |
+| `settings` | `key` | 文字の大きさ、余白、声、辞書パック、電子ペーパーの表示。送らない | — |
 | `store_meta` | `key` | `schema_version`、`last_device_seq`、`last_meter_seq` | — |
 
 - `reading_positions` はサーバーと同じ名前にした。端末は自分の行だけを持つので、`device_id` の列はない。
@@ -98,7 +98,7 @@ erDiagram
 | `downloads` | `part_sha256` | 取得の途中のバイト数、順番 | 終わるまで |
 | `covers` | `cover_sha256` | 表紙の縮小の画像 | 使わない順に消す |
 | `parts/<hash>` | ファイルの名前 | 暗号化した部分 | 今の内容と、入れ替えの前の内容 |
-| 辞書の束 | `pack_id`、`pack_version` | 束のファイル | 読者が消すまで |
+| 辞書パック | `pack_id`、`pack_version` | パックのファイル | 読者が消すまで |
 
 `page_breaks` にあるページの切れ目は、位置ではない。文字の大きさを変えれば別の行になり、消しても失うものはない。
 

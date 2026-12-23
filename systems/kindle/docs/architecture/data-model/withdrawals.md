@@ -1,9 +1,9 @@
 # Data model: 取り下げと申し立て
 
-止める札、操作、知らせの進み、権利の申し立てを持つ。振る舞いは [revisions-and-withdrawals.md](../revisions-and-withdrawals.md)、決定は [ADR-0007](../../decisions/0007-revision-and-withdrawal.md)、[ADR-0049](../../decisions/0049-revision-kind-from-measured-diff.md)〜[ADR-0051](../../decisions/0051-withdrawal-approval-wait-and-limits.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
+停止の印、操作、知らせの進み、権利の申し立てを持つ。振る舞いは [revisions-and-withdrawals.md](../revisions-and-withdrawals.md)、決定は [ADR-0007](../../decisions/0007-revision-and-withdrawal.md)、[ADR-0049](../../decisions/0049-revision-kind-from-measured-diff.md)〜[ADR-0051](../../decisions/0051-withdrawal-approval-wait-and-limits.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
 
-- 札（いま何を止めているか）と、操作（誰が何をしたか）を分ける。札を外しても、操作の行は残る。
-- 読者の行を持たない。影響は人数だけで書く。W6（1 人の取り消し）は札ではなく、`entitlements.revoked_at` である。
+- 停止の印（いま何を止めているか）と、操作（誰が何をしたか）を分ける。停止の印を外しても、操作の行は残る。
+- 読者の行を持たない。影響は人数だけで書く。W6（1 人の取り消し）は停止の印ではなく、`entitlements.revoked_at` である。
 - 承認は `approvals` にある（[operations.md](operations.md)）。前の案の `withdrawal_approvals` は作らない。
 - 列の `content_revs` は、範囲の値として残した。表の `content_revisions` とは別のものである。
 
@@ -49,7 +49,7 @@ erDiagram
 
 ### 2.1 `availability_holds`
 
-止める札。理由ごとに 1 行（[ADR-0050](../../decisions/0050-availability-holds-per-reason.md)）。
+停止の印。理由ごとに 1 行（[ADR-0050](../../decisions/0050-availability-holds-per-reason.md)）。
 
 - 置き場：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。

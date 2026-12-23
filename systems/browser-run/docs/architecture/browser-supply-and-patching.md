@@ -121,7 +121,7 @@ flowchart LR
 | --- | --- |
 | つなぎ方 | 管（`--remote-debugging-pipe`）。`--user-data-dir` は、書き込みの層の専用の場所。口を開けない |
 | 守り | サンドボックスとサイトの分離を有効のまま。root で動かさない |
-| 網 | 固定のプロキシ。例外なし（[ADR-0050](../decisions/0050-egress-channel-and-signed-session-policy.md)）。QUIC を切る |
+| ネットワーク | 固定のプロキシ。例外なし（[ADR-0050](../decisions/0050-egress-channel-and-signed-session-policy.md)）。QUIC を切る |
 | 描画 | 画面なし（新しい headless）。GPU なし。WebGL・WebGPU なし |
 | 自動の通信 | 部品の更新、統計、クラッシュの報告、同期、翻訳、パスワードの保存を切る |
 | 拡張 | 入れられない。管理のポリシーで全部を拒む |
@@ -134,7 +134,7 @@ flowchart LR
 
 ### 4.5 フォント
 
-- 日本語（ゴシックと明朝）、中国語・韓国語、ラテン、絵文字、記号の組を入れる。候補は Noto の CJK の組。配布の条件は SIL Open Font License 1.1 である（[配布の頁の LICENSE](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE)、確認日 2026-12-23）。貸す用途と、画像・PDF に入る場合の扱いは L10 で確かめる。
+- 日本語（ゴシックと明朝）、中国語・韓国語、ラテン、絵文字、記号の組を入れる。候補は Noto の CJK の組。配布の条件は SIL Open Font License 1.1 である（[配布のページの LICENSE](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE)、確認日 2026-12-23）。貸す用途と、画像・PDF に入る場合の扱いは L10 で確かめる。
 - フォントのバージョンは固定し、ブラウザの更新とは別の変更にする。同じ変更に混ぜると、画像の違いの原因が分からなくなる。
 - 緊急の直しでは、フォントを変えない。
 

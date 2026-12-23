@@ -459,7 +459,7 @@ SCIM 2.0 のトークン（ハッシュだけ）。SCIM の端点の URL は `/s
 
 - キー：PK `tenant_id`。FK `tenant_id` → `tenants`、FK `(tenant_id, scrub_hmac_secret_id)` → `integration_secrets`。
 - CHECK：`scrub_default_profile IN ('A','B','C')`、`trace_retention_budget BETWEEN 0.001 AND 1`、`notification_data_level IN ('minimal','samples')`、`session_absolute_s <= 2592000`、`session_idle_s <= 86400`。
-- 変更は設定の束のバージョン（`pipeline_config_versions`）に入るもの（マスク）と入らないものがある。マスクの列の変更は設定の束を作り直す（[logs-pipeline.md](../logs-pipeline.md) の 7.4 節）。
+- 変更は設定のバンドルのバージョン（`pipeline_config_versions`）に入るもの（マスク）と入らないものがある。マスクの列の変更は設定のバンドルを作り直す（[logs-pipeline.md](../logs-pipeline.md) の 7.4 節）。
 - RLS：テナントの表。S1 の量：約 1,000 行。
 
 ### 2.15 `tenant_cells`

@@ -27,7 +27,7 @@
 | 運用者の権限、CS の画面の項目、金庫を見る操作、監査 | 出金のステートマシン（[withdrawals.md](withdrawals.md)） |
 | データの区分とログに出してよいか | ログ・トレースの属性の許可の一覧の実装（observability の領域） |
 | 侵害の兆しと自動の停止 | ログイン、パスキー、端末、API キーの流れ（kyc-and-accounts の領域） |
-| 脆弱性、供給網、開発者を狙う攻撃への守り | ボットと速さの上限の値（order-entry-and-risk、market-data の各領域） |
+| 脆弱性、サプライチェーン、開発者を狙う攻撃への守り | ボットと速さの上限の値（order-entry-and-risk、market-data の各領域） |
 | 漏えい・侵害の対応の流れ | 当局への報告の中身（regulatory-compliance-japan の領域） |
 
 ## 2. 目標と前提
@@ -76,7 +76,7 @@ flowchart LR
     edge --> ops --> svc
     svc --> vault
     svc -->|"署名の依頼の API だけ"| boundary
-    svc -.->|"依頼の束"| cold
+    svc -.->|"依頼のバンドル"| cold
     svc --> audit
     boundary --> audit
 ```
@@ -87,7 +87,7 @@ flowchart LR
 | 運用者 → `ops-api` | 人の操作 | SSO、FIDO2、管理する端末の証明、JIT の権限、見る操作の承認（7 節） |
 | 委託先 → `ops-api` | 問い合わせの対応 | 伏せた画面だけ、見る操作なし、1 日 80 口座（[ADR-0065](../decisions/0065-operator-access-and-cs-view-scope.md)） |
 | ドメインのサービス → 署名の境界 | 署名の依頼 | 1 つの API だけ。境界は取引の解読、方針、承認、利用者の署名、宛先の時刻を自分で確かめる（ADR-0007、ADR-0045） |
-| オンライン → コールド | 依頼の束 | 記録媒体か QR だけ。オフラインの機器が束の署名と宛先を確かめる（[custody-and-keys.md](custody-and-keys.md) の 5.2 節） |
+| オンライン → コールド | 依頼のバンドル | 記録媒体か QR だけ。オフラインの機器がバンドルの署名と宛先を確かめる（[custody-and-keys.md](custody-and-keys.md) の 5.2 節） |
 | サービス → `kyc-vault` | 本人確認の書類、口座の番号 | 用途ごとの鍵、読む関数の監査の行（Workday の形） |
 | 本番 → 監査のアカウント | 運用者の操作、署名の記録 | 書くだけの権限、Object Lock、ハッシュの鎖（[Workday の ADR-0048](../../../workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md)） |
 
@@ -216,7 +216,7 @@ sequenceDiagram
 - 止めるまでの目標は 30 秒（ADR-0066）。止めた後の手順は [runbooks/hot-wallet-compromise.md](../runbooks/hot-wallet-compromise.md)。
 - `ops.*` のフラグの基盤（AppConfig）が使えなくても、境界の停止だけで署名は止まる。
 
-## 10. 脆弱性と供給網
+## 10. 脆弱性とサプライチェーン
 
 - 依存のライブラリは許可の一覧で固定し、境界の部品（取引の解読、提供者の SDK）の更新はセキュリティのレビューを要する。SBOM を作り、ビルドに署名する。
 - 開発者を狙う攻撃（偽の求人の課題のファイル、依頼のリポジトリ）を前提に、開発の端末には本番と `custody` の秘密を置かない。境界のデプロイは、CI の別の役割と、セキュリティの承認の後だけ。

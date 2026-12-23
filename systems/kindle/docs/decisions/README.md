@@ -52,7 +52,7 @@ Kindle の再構築に関する決定。リポジトリ共通の決定は [docs/
 | [0047](0047-release-judgement-and-trusted-time.md) | 発売はサーバーの 2 か所で判定し、読み放題の期限は進むだけの時刻で見る | proposed |
 | [0048](0048-loans-separate-and-erasable.md) | 借りた本は買った権利と別の表に置き、終わった分を消せるようにする | proposed |
 | [0049](0049-revision-kind-from-measured-diff.md) | 改訂の種類は、作者の申告と測った差の重いほうで決める | proposed |
-| [0050](0050-availability-holds-per-reason.md) | 取り下げは理由ごとの札で表し、いちばん厳しい札に従う | proposed |
+| [0050](0050-availability-holds-per-reason.md) | 取り下げは理由ごとの停止の印で表し、いちばん厳しい印に従う | proposed |
 | [0051](0051-withdrawal-approval-wait-and-limits.md) | 買った人に響く操作は、承認・待ち・上限の順に通す | proposed |
 | [0052](0052-listing-release-snapshots.md) | 公開は、審査した組の写しを指す | proposed |
 | [0053](0053-rights-grants-and-evidence.md) | 投稿者の権利を、範囲と期間のある記録で持つ | proposed |
@@ -65,7 +65,7 @@ Kindle の再構築に関する決定。リポジトリ共通の決定は [docs/
 | [0061](0061-close-order-across-clusters.md) | 締めは `metering` を先に確定し、`rights` の状態を後から進める | proposed |
 | [0062](0062-in-book-search-by-scanning.md) | 本の中の検索は、そろえた文字の列を端から走査する | proposed |
 | [0063](0063-word-boundaries-computed-at-conversion.md) | 語の区切りと読みは変換のときに作り、本に付ける | proposed |
-| [0064](0064-dictionary-packs-and-licences.md) | 辞書は種類ごとの別の束で配り、ライセンスの違うデータを混ぜない | proposed |
+| [0064](0064-dictionary-packs-and-licences.md) | 辞書は種類ごとの別のパックで配り、ライセンスの違うデータを混ぜない | proposed |
 | [0065](0065-speech-spans-over-canonical-text.md) | 読み上げの文は、正本の範囲に結び付けた差し替えで作る | proposed |
 | [0066](0066-screen-reader-virtual-elements.md) | 読み上げソフトには、段落ごとの見えない要素で本文を渡す | proposed |
 | [0067](0067-accessible-text-requests.md) | 購入者への電子データは求めごとの案件で渡す | proposed |

@@ -74,7 +74,7 @@ withWorkspaceTx(workspace_id, mode, fn)
 ## Consequences
 
 - 良くなること：
-  - 物理を分けるとき、スキーマの束を単位に移せる（[ADR-0028](0028-zero-downtime-resharding.md)）。
+  - 物理を分けるとき、スキーマのまとまりを単位に移せる（[ADR-0028](0028-zero-downtime-resharding.md)）。
   - 1 つの論理シャードの問題（重い、壊れた）を、スキーマの単位で調べ、止め、復元できる。
 - 引き受けるコスト：
   - テーブルの数が 480 倍になる（スキーマの数 × テーブルの数）。カタログが大きくなり、`pg_dump` や VACUUM の対象が増える。

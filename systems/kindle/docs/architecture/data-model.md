@@ -20,7 +20,7 @@
 | [reader-accounts.md](data-model/reader-accounts.md) | 読者のアカウント、サインイン、回復、待ちの印 | 8 |
 | [content-and-packages.md](data-model/content-and-packages.md) | 内容のバージョン、対応表の目録、変換、部分の記録 | 12 |
 | [entitlements-and-licences.md](data-model/entitlements-and-licences.md) | 買った権利、借りた本、端末、ライセンス、本の鍵 | 8 |
-| [withdrawals.md](data-model/withdrawals.md) | 止める札、操作、申し立て | 4 |
+| [withdrawals.md](data-model/withdrawals.md) | 停止の印、操作、申し立て | 4 |
 | [reading-sync.md](data-model/reading-sync.md) | 位置、メモ、本棚の写し | 8 |
 | [metering-and-payouts.md](data-model/metering-and-payouts.md) | 読んだ範囲、枠、金額、印、`store_link` | 14 |
 | [reference-data.md](data-model/reference-data.md) | 辞書、電子ペーパーの機種 | 4 |
@@ -330,7 +330,7 @@ flowchart LR
 ```
 
 - 改訂では、前の `builds` を 90 日残す。戻すときは新しい `content_rev` を作らず、広げるのを止める。
-- 取り下げを戻すときは、札の `ended_at` を入れる。`entitlements` を触っていないので、読者ごとの復元はない。
+- 取り下げを戻すときは、停止の印の `ended_at` を入れる。`entitlements` を触っていないので、読者ごとの復元はない。
 
 ### 5.5 読んだ量から支払いまで
 
@@ -355,7 +355,7 @@ flowchart LR
 | I4 | 位置とメモの `content_rev` から、最新への表がある | `content_rev_usages`、公開の前の確かめ | 毎日の照らし合わせ |
 | I5 | 見た目の変更で、`reading_positions` が変わらない | `reader-session` | PROP-POS |
 | I6 | 読者の操作なしに `annotations` の行が減らない | `deleted_at` を書ける操作は 2 つ（消す、記録を消す） | `annotation_count` の照らし合わせ |
-| I7 | 販売を止める札が、利用を止めない | `availability_holds.use_scope` は W4 だけ | DT-WD |
+| I7 | 販売を止める印が、利用を止めない | `availability_holds.use_scope` は W4 だけ | DT-WD |
 | I8 | `metering` のどの列にも `reader_id` がない | スキーマの検査（列の名前と型） | CI |
 | I9 | 記録を消した後、どの端末からも古い記録が戻らない | `reader_sync_states.erased_epoch`。小さい番号の端末は、送る前に手元を消す | PROP-ERASE に、消した後の切り替えを足す |
 | I10 | 消した月の写しが、締めの後に作られない | 締めの作業が `erase_requests` を見て、求めた月までの分を送らない | PROP-ERASE |
@@ -399,7 +399,7 @@ flowchart LR
 
 | 項目 | 今の置き方 | 決める人 |
 | --- | --- | --- |
-| 「（案）」と書いた保持の期間（端末、辞書の束、入稿の一覧、書き出しなど） | 表の値を仮に使う。読者の行は `legal.retention` に足す | 法務（L9）、PM |
+| 「（案）」と書いた保持の期間（端末、辞書パック、入稿の一覧、書き出しなど） | 表の値を仮に使う。読者の行は `legal.retention` に足す | 法務（L9）、PM |
 | 貸し出しの行を消す時期 | ADR-0048 の仮の値 | 法務（L9） |
 | 本文の重なりの印の間引き（256 に 1 つ） | 仮。見つける率を `text_fingerprints` の PoC で測る | QA |
 | サインインの表の保持の期間 | [reader-accounts.md](data-model/reader-accounts.md) の（案） | 法務（L9） |

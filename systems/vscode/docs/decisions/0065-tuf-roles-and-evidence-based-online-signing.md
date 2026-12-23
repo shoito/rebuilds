@@ -35,7 +35,7 @@ TUF の仕様は、手元が信じて入れるファイルの役割に、つな�
 | `snapshot` | 自動 | 7 日 | 全部の役割のバージョン |
 | `timestamp` | 自動。1 時間ごとと、`control` の変更の直後 | 24 時間 | `snapshot` のバージョンと、署名の時刻 |
 
-- **証拠の検査**：`metadata-signer` は、本番と別のアカウントにあり、次の全部を自分で確かめる。公開者の証拠が束のハッシュに結ばれている（[ADR-0063](0063-publisher-identity-and-names.md)）。`registry-scan` の署名の付いた結果が DT-REG-001 で `Published` になる。`Held` だったものは、審査の人のパスキーの応答がある（[ADR-0064](0064-publication-scan-and-human-review.md)）。同じ名前とバージョンを前に署名していない。
+- **証拠の検査**：`metadata-signer` は、本番と別のアカウントにあり、次の全部を自分で確かめる。公開者の証拠がバンドルのハッシュに結ばれている（[ADR-0063](0063-publisher-identity-and-names.md)）。`registry-scan` の署名の付いた結果が DT-REG-001 で `Published` になる。`Held` だったものは、審査の人のパスキーの応答がある（[ADR-0064](0064-publication-scan-and-human-review.md)）。同じ名前とバージョンを前に署名していない。
 - `Blocked` にする・外すは別の 2 人、`Yanked` と広がりの停止は 1 人のパスキーの応答を、変更の中身のハッシュに結んで求める。応答を署名の側で確かめる形は [Netskope の ADR-0034](../../../netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md) を引き継ぐ。
 - アプリの目録は、`targets` を 2 人の承認で署名する。`snapshot` と `timestamp` は自動。段階を進めることも `targets` の変更なので、2 人の承認になる。
 - 256 の区切りは、名前のハッシュで分ける。1 つの公開で変わるのは 1 つの区切りと `snapshot` だけになる。

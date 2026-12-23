@@ -87,7 +87,7 @@ E1〜E17 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `connection-reputation-and-limits` | 接続の評判、IP・/24・ASN ごとの速さ、一時の絞り（ADR-0002） |
 | `recipient-validation` | 宛先の解決のキャッシュ、宛先がない・停止・容量の超過の応答 |
 | `end-of-data-checks` | DATA の終わりの同期の検査と予算、決定表（ADR-0002） |
-| `spool-and-delivery-queue` | スプールと SQS の確定の後の 250、配送の待ち行列の 2 つの層、終わりの印の束、掃除の役、重複の抑え（ADR-0002、ADR-0011） |
+| `spool-and-delivery-queue` | スプールと SQS の確定の後の 250、配送の待ち行列の 2 つの層、終わりの印のバッチ、掃除の役、重複の抑え（ADR-0002、ADR-0011） |
 | `mta-sts-and-tls-rpt-inbound` | 本システムのドメインの MTA-STS の公開、TLS-RPT の受け取り |
 | `osaka-secondary-mx` | 大阪の副 MX（受け付けて溜め、東京の再開の後に配る） |
 | `smtp-peer-sim` | SMTP の相手の模型と、受信の全場面（quality.md の 2.2.1 節 B） |

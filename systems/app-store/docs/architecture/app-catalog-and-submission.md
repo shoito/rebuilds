@@ -10,13 +10,13 @@
 
 ## 1. 範囲
 
-この領域が持つもの：カタログのモデル、束の受け取り、提出の写し、再審査の級の表、公開してよいかの条件、前のものへの戻し方の決まり、中身の申告。
+この領域が持つもの：カタログのモデル、バンドルの受け取り、提出の写し、再審査の級の表、公開してよいかの条件、前のものへの戻し方の決まり、中身の申告。
 
 持たないもの：
 
 | もの | 任せる領域 |
 | --- | --- |
-| 束を開くこと、所見、コードと見る線 | [automated-analysis.md](automated-analysis.md) |
+| バンドルを開くこと、所見、コードと見る線 | [automated-analysis.md](automated-analysis.md) |
 | 審査の遷移と決定 | [review-pipeline.md](review-pipeline.md) |
 | 目録、バリアント、段階の割合、CDN | [distribution.md](distribution.md) |
 | 端末でのビルドの番号の確かめ | [device-contract.md](device-contract.md) |
@@ -41,7 +41,7 @@
 | 同時の提出 | 端末の種類ごとに最大 2 つ。アプリのバージョンを含むもの 1 つと、含まないもの 1 つ | [Overview of submitting for review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/overview-of-submitting-for-review/) |
 | 提出の中身 | バージョンのほか、アプリの中の購入、定期購入、催し、商品の画面の別の形などを一緒に出せる。1 つが落ちても、外して残りを進められる | 同上、[App Review](https://developer.apple.com/distribute/app-review/) |
 | 待っている間の編集 | 一部の情報は直せる。画面の写しは直せない | [App and submission statuses](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-submission-statuses/) |
-| ビルドの見分け方 | 束の識別子とバージョンの番号で結び、ビルドの文字列で一意に見分ける | [Upload builds](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) |
+| ビルドの見分け方 | バンドルの識別子とバージョンの番号で結び、ビルドの文字列で一意に見分ける | [Upload builds](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) |
 | 大きさの上限 | 展開した後で 4 GB | [Maximum build file sizes](https://developer.apple.com/help/app-store-connect/reference/app-uploads/maximum-build-file-sizes/) |
 | 隠した機能 | 指針の 2.5.19 が、隠した・眠っている・書いていない機能を禁じる | [Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
 | 更新のないアプリ | 3 年更新がなく入手も少ないアプリに、90 日以内の更新を求める | [Respond to an app removal](https://developer.apple.com/help/app-review/safe-and-trusted-store/app-removals) |
@@ -68,14 +68,14 @@ erDiagram
     releases }o--|| version_revisions : "live_revision_id"
 ```
 
-- `apps.app_id` は、譲渡しても変わらない。束の中の識別子とは 1 対 1 に結び、消したアプリの識別子も再び使わない。
-- `builds` は、受け取った束の SHA-256、ビルドの番号、道具のバージョン、束から読んだ権限と部品の一覧を持つ。行を直さない。
+- `apps.app_id` は、譲渡しても変わらない。バンドルの中の識別子とは 1 対 1 に結び、消したアプリの識別子も再び使わない。
+- `builds` は、受け取ったバンドルの SHA-256、ビルドの番号、道具のバージョン、バンドルから読んだ権限と部品の一覧を持つ。行を直さない。
 - **ビルドの番号**は、アプリの中で前に進むだけの整数である。受け取りの時に、これまでに受けた最大より大きいことを確かめる。却下や取り下げになった番号も使い直さない。
 - `releases` は国ごとに持たない。対象の国の一覧を持ち、国ごとの違いは「出す・出さない」だけにする。
 
-### 4.2 束の受け取り
+### 4.2 バンドルの受け取り
 
-信用しないファイルが、どこで初めて開かれるかを示す。`developer-portal` は束の中を見ない。
+信用しないファイルが、どこで初めて開かれるかを示す。`developer-portal` はバンドルの中を見ない。
 
 ```mermaid
 sequenceDiagram
@@ -87,7 +87,7 @@ sequenceDiagram
     D->>P: 送る準備（大きさ、SHA-256、ビルドの番号）
     P->>P: submit が開いているか、番号が進むか
     P-->>D: 分けて送るための URL（1 時間）
-    D->>S: 束を分けて送る
+    D->>S: バンドルを分けて送る
     D->>P: 送り終わった
     P->>K: outbox で依頼
     K->>S: 読んで SHA-256 と開発者の署名を確かめる
@@ -166,7 +166,7 @@ ADR-0005 の表を、全項目に広げた。この表が正本である。比�
 | ビルド（前の中身に、大きい番号を付けて出し直す） | 直ったビルドが入る | 更新で直る | R2。番号のほかが前の承認済みのビルドと同じなら、DT-REV-3 の M0 で早く通す |
 
 - 画面は、ビルドを戻す操作の前に「すでに更新した約 N 台は直りません」と数を示し、出し直しの手順を続けて出す。
-- 出し直しが前と同じ中身かは、`content_tree_hash` で比べる。番号・署名・作った日時を除いた、束の中のファイルのハッシュの木である。
+- 出し直しが前と同じ中身かは、`content_tree_hash` で比べる。番号・署名・作った日時を除いた、バンドルの中のファイルのハッシュの木である。
 - 戻すと、新しいビルドの入った端末は、公開中のものより大きい番号を持つ。更新の確認では「更新なし」と答える。
 - 指す先をすぐに前へ戻せるのは、直前の 2 つの公開したビルドまでである（ADR-0040）。それより前は、原本から詰め合わせを作り直す。
 - 新しいビルドが危険で、更新を待てないときは、A4 を使う（[ADR-0002](../decisions/0002-stopping-apps-after-release.md)）。
@@ -178,7 +178,7 @@ ADR-0005 の表を、全項目に広げた。この表が正本である。比�
 ```mermaid
 flowchart LR
     dec["申告 remote_behaviors"]
-    pkg["束から読んだ切り替えと通信の先"]
+    pkg["バンドルから読んだ切り替えと通信の先"]
     gap["申告の欠けの疑い"]
     rev["審査員。全部を開けて見る"]
     prof["振る舞いの記録"]
@@ -220,7 +220,7 @@ flowchart LR
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| 束の送りが途中で切れる | 送り終わりの合図がない | 24 時間は続きから送れる | その後は消す |
+| バンドルの送りが途中で切れる | 送り終わりの合図がない | 24 時間は続きから送れる | その後は消す |
 | `package-processor` が遅れる | 依頼から 30 分 | ビルドは「処理中」のまま。提出は受けない | 待ち行列が進む。原本は残る |
 | 指す先を替えた後、outbox が遅れる | 遅れ 1 分 | 店の画面は前のまま。目録の渡し方は `releases` を直接に読むので、停止は遅れない | 送り直し |
 | 署名が終わらない | P4 が 30 分 | 公開しない。前のものが見え続ける | 呼び出し。[signing-and-keys.md](signing-and-keys.md) |
@@ -230,7 +230,7 @@ flowchart LR
 
 | 対象 | 値（想定） |
 | --- | --- |
-| 束の大きさ（展開した後） | 4 GB（本家と同じ） |
+| バンドルの大きさ（展開した後） | 4 GB（本家と同じ） |
 | 1 つのアプリに送れるビルド | 1 日 50 |
 | 掲載情報の言語 | 40 |
 | 検索の言葉 | 1 言語に 100 文字 |
@@ -239,11 +239,11 @@ flowchart LR
 | 申告の行 | 1 アプリに 200 |
 | 原本を持つ期間 | [security-and-operations.md](security-and-operations.md) の 4.6 節の表（正本は `legal.retention`） |
 
-- 束の処理が済むと、提出の画面に、前のビルドからの更新の大きさの見積もりと、原因の大きいファイルの上位 5 つを出す（[distribution.md](distribution.md) の 4.1 節）。
+- バンドルの処理が済むと、提出の画面に、前のビルドからの更新の大きさの見積もりと、原因の大きいファイルの上位 5 つを出す（[distribution.md](distribution.md) の 4.1 節）。
 - 名前は、検索と同じ `appNameKey()` で鍵にし、提出の時に、公開中の名前と似すぎていないかを見る（[search-and-ranking.md](search-and-ranking.md)）。
 - 掲載情報の文字は、制御の文字と、向きを変える文字を除いてから保存する。画像と動画は、`package-processor` と同じ場所で開き、作り直したものだけを画面に出す。
 - 公開の前のビルドと掲載情報は、開発者の組織と審査の担当だけが読める。公開の前の情報を見た記録を残す。
-- 束に混ざった鍵や合言葉を見つけたら、開発者に知らせる。中身はログに書かない。
+- バンドルに混ざった鍵や合言葉を見つけたら、開発者に知らせる。中身はログに書かない。
 - 輸出管理のための暗号の申告（どの方式を何に使うか）は、提出の項目として持つ。該当の判定はしない（法務の L12）。
 
 ## 12. テスト
@@ -288,7 +288,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 **quality.md**
 
 - E3 の合否の基準に「DT-APP-1〜3 が緑、PROP-APP-1〜5 が緑、9 節の例が通る」を足す。
-- テストデータの `app-factory` に、番号だけを変えた束（`content_tree_hash` が同じもの）を足す。
+- テストデータの `app-factory` に、番号だけを変えたバンドル（`content_tree_hash` が同じもの）を足す。
 
 **runbooks**
 
@@ -299,7 +299,7 @@ quality.md と runbooks の項目は、2026-12-23 の統合で取り込んだ（
 
 | 表 | 主な列 |
 | --- | --- |
-| `apps` | `app_id`、束の識別子、種類、状態 |
+| `apps` | `app_id`、バンドルの識別子、種類、状態 |
 | `builds` | `build_id`、`app_id`、番号、`sha256`、`content_tree_hash`、証明書の ID、権限、部品、道具のバージョン |
 | `versions`・`version_revisions` | 見せる番号／`rev`、`build_id`、`listing_snapshot_id`、決定の ID、無効の日時 |
 | `listing_revisions`・`listing_snapshots` | 言語、改訂、項目、画像のハッシュ／改訂の一覧、ハッシュ |

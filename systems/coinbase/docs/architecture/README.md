@@ -70,7 +70,7 @@ flowchart TB
     workers --> nodes
     domain --> ext
     ext -->|"Webhook"| domain
-    domain -.->|"署名の依頼の束"| cold
+    domain -.->|"署名の依頼のバンドル"| cold
 ```
 
 | コンテナ | 責務 |
@@ -99,7 +99,7 @@ flowchart TB
 | `reconcilers` | 拘束と未約定の注文、台帳とウォレット（チェーン）、台帳と銀行・信託の照合 |
 | `relay` | outbox を読み、SNS へ流す |
 | 署名の境界 | ホット（自動、上限つき）とウォーム（人の承認）の signer。方針と承認を確かめ直してから署名する。別の AWS アカウントに置く（[ADR-0007](../decisions/0007-signing-service-and-key-custody.md)） |
-| コールド | ネットワークにつながない機器と、複数の人と場所での署名の儀式。オンラインとは、署名の依頼と署名した取引の束（QR や記録媒体）だけでやり取りする |
+| コールド | ネットワークにつながない機器と、複数の人と場所での署名の儀式。オンラインとは、署名の依頼と署名した取引のバンドル（QR や記録媒体）だけでやり取りする |
 | ノード | BTC と ETH のそれぞれ 2 台以上の自前のノード（別の AZ）。入金の確かめ、手数料の見積もり、放送 |
 | Aurora core | 口座、本人確認の状態、注文の記録、出金と入金の状態、宛先の許可の一覧、販売所の提示、コンプライアンスの案件。FORCE RLS |
 | Aurora ledger | 口座、仕訳、残高、拘束、照合の結果。`ledger` のサービスだけが書く |
@@ -262,7 +262,7 @@ sequenceDiagram
 | 板の配信の経路 | `level2` は認証が要り、全部の更新を届ける。認証の要らない `level2_batch` は 50ms ごとにまとめて送る | [Channels](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) |
 | 取引所の置き場所と配備 | 米国の現物の取引所は AWS の US-EAST-1。注文の口・エンジン・配信の AZ の ID に use1-az4 を挙げる。配備は月・水・木の 14 時（米国東部）。どれも予告なく変わるとする | [Exchange Systems & Operations](https://docs.cdp.coinbase.com/exchange/introduction/systems-operations) |
 | マッチングエンジンの 2026 年 5 月の停止 | 1 つの配置グループの Raft のクラスタが、1 つの AZ の障害で定足数を失い、数時間止まった（報道でだけ確かめた） | [InfoQ](https://infoq.com/news/2026/06/coinbase-aws-failure-postmortem)（本家のブログは**未検証**。[infrastructure.md](infrastructure.md) の 3 節） |
-| 宛先の帳簿の待ち | 国際の取引所（INTX）の帳簿の行は `PENDING` の 24 時間の後に `ACTIVE` になる。個人向けの許可の一覧（選んで有効にする、新しい宛先の 48 時間の保留）はヘルプの頁を取得できなかった | [INTX Get Address Book](https://docs.cdp.coinbase.com/api-reference/international-exchange-api/rest-api/address-book/get-address-book)。個人向けは**未検証**（[withdrawals.md](withdrawals.md) の 3 節） |
+| 宛先の帳簿の待ち | 国際の取引所（INTX）の帳簿の行は `PENDING` の 24 時間の後に `ACTIVE` になる。個人向けの許可の一覧（選んで有効にする、新しい宛先の 48 時間の保留）はヘルプのページを取得できなかった | [INTX Get Address Book](https://docs.cdp.coinbase.com/api-reference/international-exchange-api/rest-api/address-book/get-address-book)。個人向けは**未検証**（[withdrawals.md](withdrawals.md) の 3 節） |
 | 手数料の段 | メイカーとテイカーの率は 30 日の取引高で段に分かれる。手数料を取る資産と端数の規則は**未検証** | [Get fees](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/fees/get-fee)（[ledger-and-balances.md](ledger-and-balances.md) の 3 節） |
 | 日本の事業 | 2023 年 1 月に止めると発表した（報道でだけ確かめた） | [Bloomberg](https://www.bloomberg.com/news/articles/2023-01-18/coinbase-stops-japan-operations-after-slump-in-digital-assets)、[CNBC](https://www.cnbc.com/2023/01/18/crypto-exchange-coinbase-says-it-will-halt-japan-operations-.html) |
 | サポートの委託先からの漏えい | 2025 年 5 月、米国の外のサポートの委託先の担当者が買収され、利用者のデータを持ち出した。鍵とウォレットには触れられなかった | [Help Net Security](https://www.helpnetsecurity.com/2025/05/15/coinbase-suffers-data-breach-gets-extorted/)（届出の本文は**未検証**） |
@@ -453,7 +453,7 @@ sequenceDiagram
 | `regulatory-compliance-japan.md` | 法令の枠組みと移行（法務の L1）、当局と自主規制団体への報告、`legal.*` の値の一覧と変更の手順、税務署への提出の書類（法務の L10。利用者への年間の報告書は ledger-and-balances）、システムのリスクと外部への委託（法務の L13）、自主規制の規則（法務の L9） | 0062–0064 | 法務、コンプライアンス | E15 |
 | `security.md` | 脅威モデル（ウォレット、承認者、内部の者、利用者の乗っ取り、宛先の書き換え）、アカウントの分け方、運用者の期限つきの権限と監査、CS の画面の参照の範囲、個人のデータの扱い、漏えいの対応 | 0065–0067 | セキュリティ | E1、E16 |
 | `observability.md` | ログ・メトリクス・トレース、SLI の計測（受け付け、配信、記帳、照合、ウォレットの割合）、正しさの見張り（要約の比べ、照合）、外からの見張り、秘密を含まない計測の型 | 0068–0069 | Ops | E1、E16 |
-| `capacity.md` | 負荷のモデル（相場の急変、マーケットメイカーの入力、入出金の山）、部品ごとの必要量、費用のモデルと単価、負荷試験 | 0070 | Ops | E16 |
+| `capacity.md` | 負荷のモデル（相場の急変、マーケットメイカーの入力、入出金のピーク）、部品ごとの必要量、費用のモデルと単価、負荷試験 | 0070 | Ops | E16 |
 | `infrastructure.md` | AWS のアカウントとネットワーク、マッチングの EC2 の配置、MSK、3 つの Aurora、ノード、署名の境界のアカウント、egress（銀行・提供者・ノードの P2P）、DR（大阪）と板の再開、段階を上げる基準 | 0071–0073 | Ops、セキュリティ | E1、E16 |
 | `delivery.md` | CI/CD、段階のデプロイ（エンジンは板の停止の時間に入れ替える）、スキーマの変更、フラグ（`release.*`・`ops.*`・`legal.*`）、署名の方針と規則の表の出し方、アプリのリリース | 0074–0075 | QA、Ops | E1、E16 |
 | `data-model.md`・`data-model/` | データモデルの正本 | なし（各領域の ADR を参照する） | QA | 全 Epic |

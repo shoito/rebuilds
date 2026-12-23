@@ -9,7 +9,7 @@ date: 2026-12-19
 
 NFR-013 は、同じソースと同じツールチェーンから、同じカーネルのイメージ（ハッシュが一致）を作ると決めた。ユーザーランドの領域は、これをディスクのイメージに広げた（[userland-and-libc.md](../architecture/userland-and-libc.md) の REQ-USER-005）。ADR-0001 は Rust の安定版と `aarch64-unknown-none` を選び、ビルドの対象のバージョンの固定をこの領域に任せた。
 
-Rust の対象の文書は、カーネルを書くときは浮動小数点を使わない `aarch64-unknown-none-softfloat` を勧めている（[rustc の頁](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html)、2026-12-19 に確認）。プロセスの領域は、例外の入口で浮動小数点・SIMD のレジスタを保存しない前提にしている（[processes-and-scheduling.md](../architecture/processes-and-scheduling.md) の問い）。`rust-toolchain.toml` はバージョンまで固定できる（[rustup](https://rust-lang.github.io/rustup/overrides.html)）。時刻は `SOURCE_DATE_EPOCH` で固定するのが一般の方法である（[reproducible-builds.org](https://reproducible-builds.org/specs/source-date-epoch/)）。
+Rust の対象の文書は、カーネルを書くときは浮動小数点を使わない `aarch64-unknown-none-softfloat` を勧めている（[rustc のページ](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html)、2026-12-19 に確認）。プロセスの領域は、例外の入口で浮動小数点・SIMD のレジスタを保存しない前提にしている（[processes-and-scheduling.md](../architecture/processes-and-scheduling.md) の問い）。`rust-toolchain.toml` はバージョンまで固定できる（[rustup](https://rust-lang.github.io/rustup/overrides.html)）。時刻は `SOURCE_DATE_EPOCH` で固定するのが一般の方法である（[reproducible-builds.org](https://reproducible-builds.org/specs/source-date-epoch/)）。
 
 ## Options
 

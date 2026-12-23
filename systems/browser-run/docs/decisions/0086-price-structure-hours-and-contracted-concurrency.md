@@ -9,7 +9,7 @@ date: 2026-12-23
 
 - 値（1 時間いくらか）は P1 で決めた（0.25 USD 以上。2026-12-23）。ここで決めるのは、**何に値を付けるか**という形である。計測の項目と、台帳の列が、これで決まる。
 - 本家は、ブラウザ時間と、同時の数に課金する。同時の数は、日ごとの最大を月で平均し、10 を超えた分に 1 つ月 2.00 USD である。1 回だけの操作には、同時の数の課金がない（[Pricing](https://developers.cloudflare.com/browser-run/pricing/)、確認日 2026-12-23）。
-- 本システムの費用の大半は、ホストの台数である。台数は、山の同時の数で決まる（[architecture/README.md](../architecture/README.md) の 2.1 節）。
+- 本システムの費用の大半は、ホストの台数である。台数は、ピークの同時の数で決まる（[architecture/README.md](../architecture/README.md) の 2.1 節）。
 - 不足のときの保証の分は、「契約の同時の数」から決まる（[ADR-0012](0012-metering-quotas-and-fairness.md)）。
 
 ## Options

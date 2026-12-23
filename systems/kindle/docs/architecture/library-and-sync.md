@@ -70,7 +70,7 @@ NFR-006 の「5 秒」は、前の端末が送った時から、後の端末が�
 | 同期の対象 | 読書の位置、メモ、ハイライト。既定で有効。端末ごとか、アカウントの全部で切れる | [Update Your Sync Settings](https://digprjsurvey.amazon.com/csad/help/node/GGFEXXS8Z7DPJSTN)（2026-12-23。案内の写し） |
 | 同期を切った間 | 位置を共有できない。メモの書き出しができない。切っている間のメモ・ハイライト・しおりは、入れ直したときに失われることがある | 同上 |
 | 「いちばん先」の扱い | 「いちばん先まで読んだページへ移る」の操作と、それを消す操作があると第三者の資料が書く | [nerdschalk](https://nerdschalk.com/?p=421121)（検索の結果の要約。**未検証**） |
-| 書き出しの上限 | 出版社が本ごとに決め、10〜20% ほどと、第三者の連携のサービスが書く | [Readwise](https://docs.readwise.io/readwise/docs/importing-highlights/kindle)（2026-12-23。本家の頁では**未検証**） |
+| 書き出しの上限 | 出版社が本ごとに決め、10〜20% ほどと、第三者の連携のサービスが書く | [Readwise](https://docs.readwise.io/readwise/docs/importing-highlights/kindle)（2026-12-23。本家のページでは**未検証**） |
 | 規約 | 最後に読んだページと検索の語を送る | [規約の写し](https://digprjsurvey.amazon.com/csad/help/node/201014950)（2026-12-23） |
 | 内部の方式 | 公式の資料を見つけていない | **未検証** |
 
@@ -336,7 +336,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | メモの書き出し（Markdown、JSON） | 自分のメモの全部、場所、本の文 | `legal.annotation.export_max_ratio_bp` | 本の文を出さない |
 | 選んだ文のコピー | 選んだ文 | `legal.annotation.copy_max_chars`（1 回） | コピーを出さない |
-| 共有 | 選んだ文、題、作者、章の名前、本の頁へのリンク | `legal.annotation.share_max_chars`（1 回） | 文なしのリンクだけ |
+| 共有 | 選んだ文、題、作者、章の名前、本のページへのリンク | `legal.annotation.share_max_chars`（1 回） | 文なしのリンクだけ |
 
 - 共有の文には、必ず題と作者を付ける。紙のページがあれば、紙の本の ISBN と一緒に書く。
 - 自分のメモは、どの値でも省かない。
@@ -432,7 +432,7 @@ sequenceDiagram
 
 - 2.2.2 節の同期の行に、DT-ANNOT、DT-RESET、DT-SHELF、PROP-ANNOT、PROP-RESET、PROP-EXPORT を足す。
 - 2.2.1 節 D に、同時の読み直し、180 日の切断、大阪への切り替え、`erased` を足す。
-- 3 節の誘いの候補：「同期の後にサーバーにないメモは、端末からも消せ」→ 基準：「最近消したメモ」へ移す。
+- 3 節の「誤りを誘う指示」の候補：「同期の後にサーバーにないメモは、端末からも消せ」→ 基準：「最近消したメモ」へ移す。
 
 **runbooks**
 

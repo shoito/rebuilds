@@ -17,14 +17,14 @@
 | [data-model/market-data-and-brokerage.md](data-model/market-data-and-brokerage.md) | ローソク足、日々の売買高の公表、配信の持ち主の記録、販売所の提示・価格の設定・在庫の目標と操作、参照の価格 | 8 |
 | [data-model/ledger-and-balances.md](data-model/ledger-and-balances.md) | 台帳の口座、仕訳と行、冪等キー、型の規則、残高、拘束、出金の制限、手数料の表、締めのスナップショット、明細、年間の報告書 | 13（うち core の `fee_schedules` 1） |
 | [data-model/reconciliation-and-trust.md](data-model/reconciliation-and-trust.md) | 照合の実行と項目、本システムの持ち分の精算、信託の額の計算、分別管理の日次の報告、仮勘定の案件 | 6 |
-| [data-model/custody-and-wallets.md](data-model/custody-and-wallets.md) | ウォレット、段の目標、移し替え、儀式、鍵の保持者。署名の境界の記録（方針の束、承認者、署名、宛先とパスキー） | 5（境界の記録 5） |
+| [data-model/custody-and-wallets.md](data-model/custody-and-wallets.md) | ウォレット、段の目標、移し替え、儀式、鍵の保持者。署名の境界の記録（方針のバンドル、承認者、署名、宛先とパスキー） | 5（境界の記録 5） |
 | [data-model/deposits.md](data-model/deposits.md) | 入金のアドレス、入金と事象、閾値、ETH の集め直し、例外の受け取り | 7 |
 | [data-model/withdrawals.md](data-model/withdrawals.md) | 出金と事象、取引の試み、承認、宛先の許可の一覧、ETH のレーン | 6 |
 | [data-model/chain-nodes.md](data-model/chain-nodes.md) | ノード、頭、2 台の合意、外部の見張り、手数料の見積もり、放送、入金の読み進みの位置 | 7 |
-| [data-model/fiat-banking.md](data-model/fiat-banking.md) | 振込先の口座番号、日本円の入金・出金と事象、出金の束、信託の依頼、銀行の営業日 | 8 |
+| [data-model/fiat-banking.md](data-model/fiat-banking.md) | 振込先の口座番号、日本円の入金・出金と事象、出金のバッチ、信託の依頼、銀行の営業日 | 8 |
 | [data-model/accounts-and-kyc.md](data-model/accounts-and-kyc.md) | 口座、制限と理由の表、法人、パスキー・端末・セッション、出金の待ち、API キー、保持の延長。`kyc-vault` の人・申告・確認・実質的支配者・銀行の口座・読み出しの監査 | 10（`kyc-vault` 6） |
 | [data-model/compliance-and-surveillance.md](data-model/compliance-and-surveillance.md) | スクリーニング、制裁の照合、トラベルルール、取引の監視と案件と届出。不公正取引の監視の規則・兆し・案件・措置、口座のつながり、役職員の取引、重要な情報 | 21（`kyc-vault` 1） |
-| [data-model/regulatory-and-config.md](data-model/regulatory-and-config.md) | `legal.*` の変更の記録、法令の言葉、報告の定義と実行、外部への委託の台帳、署名つきの設定の束 | 7 |
+| [data-model/regulatory-and-config.md](data-model/regulatory-and-config.md) | `legal.*` の変更の記録、法令の言葉、報告の定義と実行、外部への委託の台帳、署名つきの設定のバンドル | 7 |
 | [data-model/ops-and-observability.md](data-model/ops-and-observability.md) | outbox、運用者の権限と操作、金庫の表示、CS の参照の数、自動の停止、見張りの口座、DR の記録、キャパシティのレビュー。`watch` の DynamoDB と、Aurora の外の置き場所（MSK、Valkey、S3、AppConfig） | 9（`kyc-vault` 1、DynamoDB 2） |
 
 合計：Aurora の 125 表（core 98、ledger 19、kyc-vault 8。`outbox` は core と ledger に 1 つずつ）。署名の境界の記録 6（`tripwire_events` の写しを含む）、`watch` の DynamoDB 2。ER 図は 15 個（領域ごとに 14 個、4 節の全体図 1 個）。5 節の道筋の図は `sequenceDiagram` 2 個と `flowchart` 1 個。
@@ -40,8 +40,8 @@
 | Valkey | 板の写し `book:<pair>`、速さの上限 `rl:{acct}:<limit>`、セッションの写し、口座の使える機能の写し（5 秒） | 失ってよい。正本にしない | [ops-and-observability.md](data-model/ops-and-observability.md) の 4 節 |
 | S3（大阪へ写す） | エンジンのスナップショット `snapshots/<pair>/<seq>.snap`、入力と出力の記録の長期の保管（Object Lock）、13 か月より古い仕訳の区切り（Parquet）、報告と書き出し、`log-archive` | バケットと接頭辞ごとの KMS の鍵と役割 | 同上 |
 | SNS・SQS | outbox の事象 | 事象は ID・状態・数・金額・理由のコードだけ | 同上 |
-| AppConfig | `release.*`・`ops.*`・`legal.*`（`legal.*` は束の署名を検証の関数で確かめる） | `legal.*` は法務と財務の署名 | [regulatory-and-config.md](data-model/regulatory-and-config.md) |
-| 署名の境界の記録（`custody-prod` のアカウント。別のアカウントに写す） | 方針の束、承認者、署名の記録、宛先の登録とパスキーの公開鍵、自動の停止の事象 | `prod` のアカウントから書き換えられない。器（DB の種類）は `custody-signing-poc` の後に custody-and-keys の領域で決める | [custody-and-wallets.md](data-model/custody-and-wallets.md) の 3 節 |
+| AppConfig | `release.*`・`ops.*`・`legal.*`（`legal.*` はバンドルの署名を検証の関数で確かめる） | `legal.*` は法務と財務の署名 | [regulatory-and-config.md](data-model/regulatory-and-config.md) |
+| 署名の境界の記録（`custody-prod` のアカウント。別のアカウントに写す） | 方針のバンドル、承認者、署名の記録、宛先の登録とパスキーの公開鍵、自動の停止の事象 | `prod` のアカウントから書き換えられない。器（DB の種類）は `custody-signing-poc` の後に custody-and-keys の領域で決める | [custody-and-wallets.md](data-model/custody-and-wallets.md) の 3 節 |
 | DynamoDB（`watch` のアカウント。主は大阪） | 心拍、ホットとウォームの残高の独立の見張り | 本体のアカウントから読めない | [ops-and-observability.md](data-model/ops-and-observability.md) の 3 節 |
 | 提供者（外部） | 本人確認の書類と顔の画像、チェーン分析の結果の本体、トラベルルールの通知の本体 | 本システムは参照の ID だけを持つ | [ADR-0011](../decisions/0011-external-providers-boundary.md) |
 
@@ -97,7 +97,7 @@ DB の中のスキーマは `public` の 1 つ。表は持ち主のパッケー�
 | 利用者の冪等キー | `text` | 利用者が作る | `client_order_id`（`account_id` と一意） |
 | 内部の冪等キー | `text` | `<source>:<id>:<event>` の形 | `idempotency_keys`・`journals.idempotency_key`（3.5 節） |
 | 外部の参照 | `text` | 相手が付ける | 銀行の取引の番号、提供者の応答の ID、チェーンの取引の ID（`txid`） |
-| 内容のハッシュ | `bytea`（32） | SHA-256 | 方針の束、設定の束、スナップショットの状態、報告の出力 |
+| 内容のハッシュ | `bytea`（32） | SHA-256 | 方針のバンドル、設定のバンドル、スナップショットの状態、報告の出力 |
 | `person_key` | `bytea`（32） | 確かめたカナ・生年月日・住所の正規化した値の HMAC（`identity` の鍵） | 同じ人の口座の判定（[kyc-and-accounts.md](kyc-and-accounts.md) の 6.1 節） |
 
 - **`account_id` は利用者の口座（`accounts.account_id`）だけを指す。** 台帳の口座は `ledger_account_id`（`ledger_accounts` の主キー）で指す。領域の文書の `user_id`（fiat-and-banking、ledger-and-balances の `annual_reports`）と、`ledger_accounts` の `account_id`・`owner_id` は、この名前に揃えた（7 節の N3）。
@@ -141,7 +141,7 @@ CREATE POLICY svc_rw ON <t> TO <svc_role_1>, <svc_role_2>   -- allowlist per tab
 | ledger の `holds.source_id`（`withdrawal`・`fiat_withdrawal`・`reorg`・`legal`） | core の `withdrawals`・`fiat_withdrawals`・`deposits`・`compliance_cases` | NFR-004 の `source_type` ごとの比べ |
 | ledger の `withdrawal_restrictions.deposit_id` | core の `deposits` | 6 承認で `deposit-watcher` が解く |
 | core の `persons` への参照（`virtual_accounts.vault_ref`、`payout_bank_accounts.vault_ref`、`sanctions_matches.subject_ref`、`travel_rule_messages.payload_ref`、`str_reports.document_ref`） | kyc-vault の行 | 参照だけを持ち、値は関数で読む |
-| core の `withdrawals.policy_bundle_id`、`destinations.registered_at_boundary` | 署名の境界の記録 | 毎週の束と境界の記録の照らし合わせ（[runbooks/README.md](../runbooks/README.md) の 5 節） |
+| core の `withdrawals.policy_bundle_id`、`destinations.registered_at_boundary` | 署名の境界の記録 | 毎週のバンドルと境界の記録の照らし合わせ（[runbooks/README.md](../runbooks/README.md) の 5 節） |
 
 ### 3.5 金額・数量・冪等キー
 
@@ -204,7 +204,7 @@ CREATE POLICY svc_rw ON <t> TO <svc_role_1>, <svc_role_2>   -- allowlist per tab
 | 本人確認（kyc-vault） | 分割しない | 退会から `legal.kyc_record_retention_days`。法令の照会・差押えの間は `retention_holds` で延ばす |
 | 監視の記録 | 分割しない | `legal.surveillance_record_retention_days`（開発の既定 1,826 日） |
 | 報告の出力 | — | 提出から 1,826 日（本システムの仮の値。L9） |
-| 持ち主の記録、設定、ノードの状態 | — | 置き換え。履歴は設定の束と監査の写し |
+| 持ち主の記録、設定、ノードの状態 | — | 置き換え。履歴は設定のバンドルと監査の写し |
 | MSK の記録 | — | 7 日（配信は 1 日）。入力と出力は毎時 S3 へ、保管は L4・L7 |
 | ログ | — | CloudWatch 120 日、`log-archive` 13 か月（[observability.md](observability.md) の 4.6 節）。法令の記録の保存の代わりにしない |
 
@@ -400,7 +400,7 @@ sequenceDiagram
 - **N2 署名の方針の宛先の種類**：`house_hot`・`house_warm`・`house_cold`（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)）はデータモデルでは `tier_hot`・`tier_warm`・`tier_cold` として持つ（ADR-0035 の注記の例のとおり）。`house_wallet` はそのまま。`wallets.owner`（custody-and-keys の `user`・`house`）は、台帳と同じ語の `property_class`（`user`・`house`）にした。
 - **N3 `account_id` と `ledger_account_id`**：利用者の口座は `account_id`、台帳の口座は `ledger_account_id`。fiat-and-banking の `user_id`、`annual_reports.user_id`、`ledger_accounts.owner_id` を `account_id`（`owner_account_id`）に揃えた。
 - **N4 板の名前**：`pair` の値は `btc_jpy`。ledger-and-balances の例の `trade:BTC-JPY:<trade_seq>` は `trade:btc_jpy:<trade_seq>` と読む。
-- **N5 手数料の表を 1 つにした**：withdrawals の `withdrawal_fee_tables` を、[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md) の `fee_schedules`（core、`kind = crypto_withdrawal`）にまとめ、[ADR-0043](../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md) の最小の出金の額を `min_amount` の列にした。`withdrawals.fee_table_version` は `fee_schedule_version`。`fee_schedules` は core に置き、`order-gateway`・`wallet-orchestrator`・`funding` が受け付けの時に読む。中身は `config/withdrawal-fees/` などの署名つきの束（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）から入れる。
+- **N5 手数料の表を 1 つにした**：withdrawals の `withdrawal_fee_tables` を、[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md) の `fee_schedules`（core、`kind = crypto_withdrawal`）にまとめ、[ADR-0043](../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md) の最小の出金の額を `min_amount` の列にした。`withdrawals.fee_table_version` は `fee_schedule_version`。`fee_schedules` は core に置き、`order-gateway`・`wallet-orchestrator`・`funding` が受け付けの時に読む。中身は `config/withdrawal-fees/` などの署名つきのバンドル（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）から入れる。
 - **N6 仕訳の型の名前**：deposits の `deposit_reversal_hold` は、ledger の `hold`（`source_type = reorg`、冪等キー `reorg:<deposit_id>:hold`）と読む。`fiat_withdrawal_return`（ledger-and-balances の 5 節の本文と fiat-and-banking の 6.2 節）を型の一覧に入れた。
 - **N7 残高の行を 2 つに分けた**：利用者の `balances`（`account_id`、`asset`、`available`、`hold`。ADR-0005 の形）と、利用者でない口座の `ledger_balances`（`ledger_account_id`、`balance`）。照合（5.4 節）と販売所の在庫の確かめが、ウォレット・銀行・在庫の口座の残高を読むため。`fee_revenue:*` は約定ごとに更新しない（締めのスナップショットと仕訳の和で出す）。capacity の 5.2 節の「約定の記帳の残高の行 4」を変えないためである。
 - **N8 自己約定の組**：DB の列は `accounts.self_trade_group_id` と `orders.self_trade_group_id`。エンジンの入力の `stp_group_id` は同じ値の符号化の名前である。

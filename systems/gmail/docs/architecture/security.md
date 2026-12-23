@@ -1,6 +1,6 @@
 # Security: Gmail
 
-安全の設計を横断して決める。目標と信頼境界、脅威モデル、データの区分と置き場所、暗号化と鍵の階層（blob の鍵、テナントの日ごとの KEK、テナントの根の鍵、KMS）、鍵の破棄と保留、テナントをまたぐ経路の一覧の補い（時刻の仕事と X4 を含む）、運用者のアクセスと通信の秘密（法務の L1）、監査ログ、データの寿命、汎用の部品と供給網、脆弱性の管理、インシデントへの対応を扱う。
+安全の設計を横断して決める。目標と信頼境界、脅威モデル、データの区分と置き場所、暗号化と鍵の階層（blob の鍵、テナントの日ごとの KEK、テナントの根の鍵、KMS）、鍵の破棄と保留、テナントをまたぐ経路の一覧の補い（時刻の仕事と X4 を含む）、運用者のアクセスと通信の秘密（法務の L1）、監査ログ、データの寿命、汎用の部品とサプライチェーン、脆弱性の管理、インシデントへの対応を扱う。
 
 前提となる決定は次のとおり。
 
@@ -91,12 +91,12 @@ flowchart LR
 | T4 | 送信の悪用による評判の崩れ | 乗っ取り、迷惑な利用者、API | 全員の送信が届かない | 関門、上限、乗っ取りの点、プール（[ADR-0018](../decisions/0018-outbound-ip-pools-and-warmup.md)、[ADR-0021](../decisions/0021-sending-limits-and-compromised-account-detection.md)） |
 | T5 | 他のアカウント・組織の漏れ | RLS の誤り、キャッシュの鍵、検索、プッシュ、blob の ID の推測 | NFR-010 の違反 | FORCE RLS、`AccountId` を先頭に取る型、応答の監査（[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md)） |
 | T6 | 悪意のある・作りの甘い第三者のアプリ | OAuth の許可 | 大量のメールの持ち出し | スコープの級、評価、組織の方針、上限（[ADR-0058](../decisions/0058-oauth-scopes-and-app-verification.md)） |
-| T7 | SSRF | 外部の画像、webhook、DNS の再束縛 | 中の機械・メタデータの取得 | egress の代理、公開の IP だけ、送るたびの解決 |
+| T7 | SSRF | 外部の画像、webhook、DNS リバインディング | 中の機械・メタデータの取得 | egress の代理、公開の IP だけ、送るたびの解決 |
 | T8 | 鍵の漏えい | 鍵を扱う部品の侵害、メモリーのダンプ、運用者 | 長い期間の中身の復号、なりすましの署名 | 4 段の鍵、専用のタスク、ダンプの禁止、DKIM の即時の失効（5 節、[ADR-0016](../decisions/0016-dkim-signing-keys-and-rotation.md)） |
 | T9 | 運用者・内部者の覗き | 本番の操作、ログ、サポートの道具 | 通信の秘密の侵害 | 中身の読みの権限を人に与えない、2 人の承認、監査（7 節） |
 | T10 | eDiscovery の悪用 | 組織の担当の権限 | 組織の中の持ち出し | 案件の範囲、閲覧と書き出しの別の権限、2 人の承認、監査（[ADR-0054](../decisions/0054-ediscovery-matters-search-export-and-audit.md)） |
 | T11 | 中身のログ・指標への漏れ | 計装の誤り、エラーの報告 | 通信の秘密の侵害（法務の L1） | C3 の型をログに渡せない、属性の許可の一覧、走査（[observability.md](observability.md) の 2 節） |
-| T12 | 供給網 | 依存のライブラリ、ビルドの経路 | すべて | 依存の許可の一覧、SBOM、署名、固定（10 節） |
+| T12 | サプライチェーン | 依存のライブラリ、ビルドの経路 | すべて | 依存の許可の一覧、SBOM、署名、固定（10 節） |
 | T13 | 迷惑メールの波・DoS | 受信の申し出の急増、SMTP の遅い送り手 | 受信の遅れ、費用 | 層と上限、負荷の逃がし（[ADR-0010](../decisions/0010-inbound-connection-tiers-and-rate-limits.md)、[capacity.md](capacity.md)） |
 | T14 | スレッド・表示のなりすまし | 既存の会話の Message-ID の参照、偽の `Authentication-Results`、似た文字のドメイン | フィッシングの見分けの失敗 | スレッドの件名の条件（[ADR-0005](../decisions/0005-threading-algorithm.md)）、配る形の書き換え（[ADR-0032](../decisions/0032-served-view-edits.md)）、選別の点 |
 
@@ -270,7 +270,7 @@ flowchart TD
 | Aurora のバックアップ | 35 日 | 自動の期限 | [infrastructure.md](infrastructure.md) の 5 節 |
 | 解約したテナント | 30 日の猶予の後に TRK を破棄 | 暗号での消去 | 5.3 節 |
 
-## 10. 汎用の部品と供給網（ADR-0062）
+## 10. 汎用の部品とサプライチェーン（ADR-0062）
 
 ### 10.1 ADR-0001 の一覧に足す部品
 
@@ -286,7 +286,7 @@ flowchart TD
 - これは ADR-0001 の「使ってよい汎用の部品」に足すもので、核（選別、保存、同期、検索）の外にある。ADR-0001 の本文の一覧を書き換えずに、この ADR を参照の先とする（ADR-0001 の Confirmation の依存の検査は、この ADR の一覧も読む）。
 - この追加で、[ADR-0044](../decisions/0044-safe-html-rendering.md) と [web-client.md](web-client.md) の 17 節が待っていた「HTML5 の構文解析のライブラリの追加」が済む。`thread-view-and-safe-html` の spec の承認の止めは外れる。
 
-### 10.2 供給網の守り
+### 10.2 サプライチェーンの守り
 
 - 依存の許可の一覧：Rust（`cargo-deny`）と TypeScript（`pnpm` の lockfile の検査）で、ADR-0001 とこの ADR の一覧にない部品の種類（MTA、メールのサーバー、迷惑メールの判定の製品、検索のエンジン）を拒む。新しい依存は Dev のレビューを要る。
 - 固定：lockfile とコンテナの基のイメージのダイジェストを固定する。依存の更新は週 1 回のまとめた PR（エージェントが作り、Dev が承認）。

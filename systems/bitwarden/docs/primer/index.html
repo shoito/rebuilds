@@ -116,7 +116,7 @@
       <tr><td>項目の全部</td><td><strong>約 3,800 万</strong></td></tr>
     </table>
     <div class="callout warn"><span class="label">この設計の今の状態</span><p>決定はどれも提案の段階で、人の承認を待っています。まだ何も作っていません。<strong>独立した暗号のレビューも、作る前の小さな実験（<a class="t" href="#g-poc">PoC</a>）も、まだ 1 つも行っていません。</strong>この資料の「読めない」「守れる」は設計のねらいで、確かめた結果ではありません。</p></div>
-    <p class="doc-only"><small>設計で効くところ：何を約束し、何を約束しないかは <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/intent.md">intent.md</a>、規模の計算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/README.md">architecture/README.md</a> の 2 節、レビューの関門は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a> の 2.1 節。</small></p>
+    <p class="doc-only"><small>設計で効くところ：何を約束し、何を約束しないかは <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/intent.md">intent.md</a>、規模の計算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/README.md">architecture/README.md</a> の 2 節、レビューのゲートは <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a> の 2.1 節。</small></p>
   </section>
 
   <section class="s" id="key">
@@ -233,7 +233,7 @@
       <tr><td>データベース</td><td>前の節の「見える」列。名簿は、狙った偽メールの材料になる</td><td>始められない</td></tr>
       <tr><td>バックアップ（14 日分）</td><td>同じ。消した包みや、変える前のログインの記録も残っている</td><td>始められない</td></tr>
       <tr><td>離した秘密（開いた形）</td><td>なし</td><td>ログインの記録がなければ、始められない</td></tr>
-      <tr><td>記録の保管</td><td>誰が、いつ、どの網から、どの項目の番号を使ったか</td><td>関係しない</td></tr>
+      <tr><td>記録の保管</td><td>誰が、いつ、どのネットワークから、どの項目の番号を使ったか</td><td>関係しない</td></tr>
       <tr><td>配布物に署名する権限</td><td>保存された中身はなし。<strong>危ないのは、次に配る更新</strong></td><td>関係しない</td></tr>
     </table>
     <p>1 行目の「始められない」には、期限がありません。<strong>写しは泥棒の手に残り、来年、離した秘密が漏れたら、その日から推測が始まります。</strong>今からマスターパスワードを変えても、盗まれた写しの中の包みは、前のままです。</p>
@@ -459,16 +459,16 @@
       <li><strong>2 つの環境で作る</strong>：別々に作った 2 つが、同じになるかを比べます。片方が汚れていれば、違いが出ます。</li>
       <li><strong>2 人で署名する</strong>：片方の人だけでは出せません。AI のエージェントには、署名の道がありません。</li>
       <li><strong>公開の記録に載せる</strong>：足すことしかできない記録に、配布物のハッシュを残します。</li>
-      <li><strong>見張る</strong>：別のアカウントの部品が、配られているものと記録を 5 分ごとに比べます。</li>
+      <li><strong>監視する</strong>：別のアカウントの部品が、配られているものと記録を 5 分ごとに比べます。</li>
       <li><strong>少しずつ広げる</strong>：社内、1%、10%、50%、100% の順です。</li>
     </ol></div>
     <p>1% の段も、万能ではありません。iOS の 15 万人なら、1% は 1,500 人。計測に同意した人が 450 人とすると、1,000 人に 1 人で起きる不具合を見つけられるのは、<strong>約 36%</strong> です。10% の段で約 99% になります。</p>
-    <div class="callout warn"><span class="label">防げないこと：Web の狙い撃ち</span><p>Web の画面は、開くたびにサーバーから届きます。サーバーか配信を握った人が、<strong>鈴木さん 1 人にだけ</strong>悪いページを返したら、見張りには正しいページが見えます。この設計は、これを防げません。Web の最初の画面にそう書き、拡張かアプリを勧めます。Web での解錠は、個人にははじめから許し、組織では管理者が止められます（P4）。</p></div>
+    <div class="callout warn"><span class="label">防げないこと：Web の狙い撃ち</span><p>Web の画面は、開くたびにサーバーから届きます。サーバーか配信を握った人が、<strong>鈴木さん 1 人にだけ</strong>悪いページを返したら、監視の部品には正しいページが見えます。この設計は、これを防げません。Web の最初の画面にそう書き、拡張かアプリを勧めます。Web での解錠は、個人にははじめから許し、組織では管理者が止められます（P4）。</p></div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../app-store/docs/primer/index.html#signing">App Store</a>：配る側から見た、開発者とストアの 2 段の署名。この設計は、そのストアを使って配られる側にいる</li>
       <li><a href="../../../vscode/docs/primer/index.html#supply-chain">VS Code</a>：他人の拡張の乗っ取りから被害までに、検査と待ち時間を置く</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0009-client-integrity-and-distribution.md">ADR-0009</a>、署名の関門と段は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/client-release.md">client-release.md</a> の 4 節、公開の記録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0056-public-release-log.md">ADR-0056</a>、疑いが出た時は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/client-release-compromise.md">runbooks/client-release-compromise.md</a>。ソースを公開するか（P16）は PM の判断待ちです。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0009-client-integrity-and-distribution.md">ADR-0009</a>、署名のゲートと段は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/client-release.md">client-release.md</a> の 4 節、公開の記録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0056-public-release-log.md">ADR-0056</a>、疑いが出た時は <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/client-release-compromise.md">runbooks/client-release-compromise.md</a>。ソースを公開するか（P16）は PM の判断待ちです。</small></p>
   </section>
 
   <section class="s" id="data-model">
@@ -627,7 +627,7 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model.md">data-model.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/data-model/stores.md">stores.md</a> <span>— 63 の表と、盗まれた時に渡るもの</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/bitwarden/docs/decisions">decisions/</a> <span>— 特に 0001〜0013。中心は 0002</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/design-log.md">design-log.md</a> <span>— 解いた食い違いと、判断に回したもの</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/README.md">runbooks/</a> <span>— レビューの関門、作る順、漏れた時の手順</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/runbooks/README.md">runbooks/</a> <span>— レビューのゲート、作る順、漏れた時の手順</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

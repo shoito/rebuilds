@@ -13,7 +13,7 @@
 | 任せるもの | 任せる領域 |
 | --- | --- |
 | 鍵の階層、ライセンスの署名、端末の登録、鍵の入れ替え | [licensing-and-protection.md](licensing-and-protection.md) |
-| 砂場の作り、入稿の検査 | [book-package-and-conversion.md](book-package-and-conversion.md)（[ADR-0025](../decisions/0025-conversion-sandbox-and-sealer.md)） |
+| サンドボックスの作り、入稿の検査 | [book-package-and-conversion.md](book-package-and-conversion.md)（[ADR-0025](../decisions/0025-conversion-sandbox-and-sealer.md)） |
 | 取り下げの理由ごとの承認の人数、待ち、上限 | [revisions-and-withdrawals.md](revisions-and-withdrawals.md)（[ADR-0007](../decisions/0007-revision-and-withdrawal.md)、ADR-0051） |
 | 作者・出版社のアカウントの作成、本人と権利の確かめ、審査 | [publisher-portal-and-catalog.md](publisher-portal-and-catalog.md) |
 | 不正な読書の判定と、支払いからの除き方 | [subscription-and-payouts.md](subscription-and-payouts.md)（[ADR-0008](../decisions/0008-subscription-reading-and-payout.md)） |
@@ -26,7 +26,7 @@
 
 | ID | 要件 | もと |
 | --- | --- | --- |
-| REQ-SEC-001 | 入稿のファイルを開く役から、鍵、DB、ほかの入稿、外の網に届かない | ADR-0005、ADR-0025 |
+| REQ-SEC-001 | 入稿のファイルを開く役から、鍵、DB、ほかの入稿、外のネットワークに届かない | ADR-0005、ADR-0025 |
 | REQ-SEC-002 | 本の鍵を開けるのは、`licence-service` と `package-sealer` の役割だけ | NFR-009、ADR-0006 |
 | REQ-SEC-003 | 人は、位置、メモ、読んだ量の DB に入れない | NFR-013、ADR-0012 |
 | REQ-SEC-004 | 大事な操作は、決めた役割と人数がそろったときだけ動く | ADR-0007、ADR-0013 |
@@ -38,10 +38,10 @@
 
 | 分かったこと | 出典 |
 | --- | --- |
-| 投稿の画面の 2 段階の確認は、ログインには要らず、アカウントの頁を開くときに要る | [KDP のヘルプ](https://kdp.amazon.com/en_US/help/topic/G6HTFZJLJ7AJQ56R)（2026-12-23 に確認） |
+| 投稿の画面の 2 段階の確認は、ログインには要らず、アカウントのページを開くときに要る | [KDP のヘルプ](https://kdp.amazon.com/en_US/help/topic/G6HTFZJLJ7AJQ56R)（2026-12-23 に確認） |
 | 運用者の権限、監査、AWS の構成 | 公式の資料で見つけていない（**未検証**） |
 
-本家と違うところ：アカウントの頁だけでなく、公開中の本の改訂と販売の停止の前にも、確認を求める。改訂が買った人へ自動で届くからである。
+本家と違うところ：アカウントのページだけでなく、公開中の本の改訂と販売の停止の前にも、確認を求める。改訂が買った人へ自動で届くからである。
 
 ## 4. 設計
 
@@ -51,7 +51,7 @@
 
 | # | 起こす人 | 起こること | 最悪の結果 | おもな守り |
 | --- | --- | --- | --- | --- |
-| S1 | 細工した入稿を送る人 | 変換のプログラムを乗っ取る | その 1 件の入稿と出力 | 網と鍵のない砂場（ADR-0025）、アカウントの分け方（[ADR-0071](../decisions/0071-accounts-and-one-way-paths.md)） |
+| S1 | 細工した入稿を送る人 | 変換のプログラムを乗っ取る | その 1 件の入稿と出力 | ネットワークと鍵のないサンドボックス（ADR-0025）、アカウントの分け方（[ADR-0071](../decisions/0071-accounts-and-one-way-paths.md)） |
 | S2 | `licence-service` に入った人 | 本の鍵を次々に開ける | 全作品の暗号化し直し | 役割を 1 つにする、4.2 節の見張り、鍵の入れ替え |
 | S3 | 原稿の置き場を読む人 | 発売の前の中身を持ち出す | 発売の前の流出 | 人は 1 件ずつの「見せる」操作だけ（DT-OPS の O7） |
 | S4 | 作者のアカウントを盗んだ人 | 口座の変更、中身の差し替え、販売の停止 | 買った人の全員に偽の中身 | 確認と待ち（[ADR-0073](../decisions/0073-author-account-takeover.md)） |
@@ -107,7 +107,7 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | O1 | 販売と再ダウンロードを止める（W3、W5） | 権利の担当 | 1 人。100 人を超える買った人に響くときは、再ダウンロードの停止にだけ Ops 1 人を足す（販売の停止は先に効く。DT-WDGUARD の H4・H8）。買った人に響く分は 1 時間に 10 冊まで | 作品、申し立て、買った人の数 | [ADR-0051](../decisions/0051-withdrawal-approval-wait-and-limits.md) |
 | O2 | 買った人の利用を止める（W4） | 権利の担当 | 権利の担当・法務・Ops の 3 人。100 人を超えたら 1 人を足す。24 時間の待ち（裁判所の命令を除く） | 作品、買った人の数 | ADR-0051 |
-| O3 | 取り下げを戻す（W7） | Ops | 2 人。待ちなし。命令か申し立ての札を外すときは法務 1 人を足す | 作品、止まっている人の数 | ADR-0051 |
+| O3 | 取り下げを戻す（W7） | Ops | 2 人。待ちなし。命令か申し立ての停止の印を外すときは法務 1 人を足す | 作品、止まっている人の数 | ADR-0051 |
 | O4 | `ops.*` で止める | Ops | 1 人。すぐに効く | 対象の範囲 | [runbooks](../runbooks/README.md) の 2 節 |
 | O5 | 止めたものを開ける | Ops | 作成者と別の 2 人 | 止めた理由 | 同上 |
 | O6 | 支払いの締めの確定 | Ops | PM と QA。差が 0 円のときだけ | 合計、数え直しとの差 | [ADR-0060](../decisions/0060-holds-close-and-adjustments.md) |
@@ -242,7 +242,7 @@ stateDiagram-v2
 | PROP-SEC-3 | 監査の行に、読者の ID と本の ID の組がない | 任意の操作の列、`log-archive` の毎日の走査 |
 | PROP-SEC-4 | 口座の変更から 7 日の間、振り込みが出ない | 任意の操作と時刻の列 |
 
-外部のペンテスト（E16）の範囲：砂場からの脱出、`package-sealer` と `licence-service` の権限、投稿の画面の待ちの飛ばし、運用の API。端末の中の保護の試験の範囲は licensing-and-protection が決める。
+外部のペンテスト（E16）の範囲：サンドボックスからの脱出、`package-sealer` と `licence-service` の権限、投稿の画面の待ちの飛ばし、運用の API。端末の中の保護の試験の範囲は licensing-and-protection が決める。
 
 ## 9. Story の候補
 

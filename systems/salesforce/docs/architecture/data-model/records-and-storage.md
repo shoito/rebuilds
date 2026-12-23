@@ -261,7 +261,7 @@ erDiagram
 
 ### 2.6 `recycle_bin_batches`・`recycle_bin_links`
 
-削除の束と、`set_null` で空にした参照（戻す時に戻す）。定義元：5 節。
+削除のバッチと、`set_null` で空にした参照（戻す時に戻す）。定義元：5 節。
 
 | 表 | 列 |
 | --- | --- |
@@ -269,8 +269,8 @@ erDiagram
 | `recycle_bin_links` | `org_id`、`batch_id`、`child_id`、`child_object_id`、`field_no`、`parent_id` |
 
 - キー：`recycle_bin_batches` の PK `(org_id, batch_id)`、索引 `(org_id, deleted_by, deleted_at DESC) WHERE state = 'in_bin'`（自分のごみ箱）、`(org_id, deleted_at DESC) WHERE state = 'in_bin'`（管理者のごみ箱）。`recycle_bin_links` の PK `(org_id, batch_id, child_id, field_no)`、FK `(org_id, batch_id)` → `recycle_bin_batches`。
-- 消去は束を作る時に `jobs`（class `maintenance`、`available_at = purge_after`）で予約し、24 時間以内に終える。消し終えた束の行は 30 日残してから消す（遅れの計測のため）。
-- S1 の量：15 日分で数百万の束。
+- 消去はバッチを作る時に `jobs`（class `maintenance`、`available_at = purge_after`）で予約し、24 時間以内に終える。消し終えたバッチの行は 30 日残してから消す（遅れの計測のため）。
+- S1 の量：15 日分で数百万のバッチ。
 
 ### 2.7 `outbox`
 

@@ -30,7 +30,7 @@
 1. **受信**：何もしない。`mx2` が受け続ける。大阪の `mx-edge` を 4 台から 12 台に増やす。
 2. **Aurora**：Global Database を大阪へ切り替える（東京が応えなければ切り離して大阪を書き手にする）。
 3. **`epoch` を進める**：各アカウントの最初の書き込みで `epoch` を進め、`modseq` と UID を跳ばす（[ADR-0039](../decisions/0039-change-log-states-and-jmap-changes.md)）。
-4. **配り直し**：大阪の SQS の依頼を大阪の `inbound-pipeline` で配る。`spool-osa` に写った東京のスプールと `spool-done` の束を突き合わせ、印のないもの（切り替えの前 2 時間）を載せ直す。**失うより重複を選ぶ**。
+4. **配り直し**：大阪の SQS の依頼を大阪の `inbound-pipeline` で配る。`spool-osa` に写った東京のスプールと `spool-done` のバッチを突き合わせ、印のないもの（切り替えの前 2 時間）を載せ直す。**失うより重複を選ぶ**。
 5. **blob の欠け**：`blob_missing` は写ったスプールから作り直す。
 6. **送信**：大阪の Elastic IP の小さなプール（`dr-out`）から、上限を 1/4 にして送る。利用者に遅れを示す。
 7. **閲覧と同期**：大阪の `jmap-api`・`imap-server`・`push-*`・`accounts` を増やし、Route 53 を大阪へ向ける。

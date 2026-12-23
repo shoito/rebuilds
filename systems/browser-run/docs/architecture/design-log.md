@@ -15,14 +15,14 @@
 | 補充が 2 秒か 3 秒かで p95 が変わるのに、ADR-0003 の見直しは「5 秒を超えたら」だった | 2 秒で目標を見直し、3 秒で NFR-002 を守れない見込みとして扱う。温める VM の寿命は 45〜60 分にばらす | [ADR-0003](../decisions/0003-single-use-vms-and-warm-pool.md)、[pool-and-capacity.md](pool-and-capacity.md) の 5 節 |
 | ADR-0012 の「契約の半分を保証」が、実際の容量を超えうる | 保証は、容量から出す目安とする。式は ADR-0087 が正本。同時の数は種類ごとに数える | [ADR-0012](../decisions/0012-metering-quotas-and-fairness.md) |
 | README の図では、心拍がホストから `usage-service` へ直接に届いていた | ホストの報告の入り口は `fleet-api` だけ | [README.md](README.md) の 1.2 節 |
-| 隔離の手順が、ホストを止めてからメモリの写しを取る順だった | 先に網を切り（3 つの相手が拒み、開いている接続も切る）、動かしたままメモリ、ディスクの順に写し、最後に人が消す。セキュリティグループの変更だけでは、開いている接続がすぐには切れないことも書いた | [vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)、[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)、[isolation.md](isolation.md) の 4.6 節、[infrastructure.md](infrastructure.md) の 5.1 節 |
+| 隔離の手順が、ホストを止めてからメモリの写しを取る順だった | 先にネットワークを切り（3 つの相手が拒み、開いている接続も切る）、動かしたままメモリ、ディスクの順に写し、最後に人が消す。セキュリティグループの変更だけでは、開いている接続がすぐには切れないことも書いた | [vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)、[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)、[isolation.md](isolation.md) の 4.6 節、[infrastructure.md](infrastructure.md) の 5.1 節 |
 | メモリの写しを「取らない」（ADR-0007）と「取る」（手順）がぶつかっていた | 例外は、隔離の破れの調べだけ。照会のためには取らない | [ADR-0007](../decisions/0007-secrets-out-of-context-logs-and-recordings.md)、[secrets.md](secrets.md)、[abuse-and-legal.md](abuse-and-legal.md) |
 | 許可の一覧は「途中で広げられない」（ADR-0006）のに、新しいホストを承認できる（ADR-0010） | 一覧は途中で広がらない。人の承認で、別に 10 分の許しを足す。許しは一覧を変えない | [ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md)、[ADR-0010](../decisions/0010-prompt-injection-and-approval-gates.md)、[ADR-0043](../decisions/0043-forced-approval-flow-and-grants.md)、[ADR-0052](../decisions/0052-allowlist-patterns-and-exceptions.md) |
 | 見えない引き渡しで「記録も止まる」と、「操作の記録はいつも書く」 | 止まるのは画面の記録と、人の入力の中身。操作の記録は書き続ける | [ADR-0008](../decisions/0008-live-view-and-control-lock.md)、[ADR-0009](../decisions/0009-recording-format-masking-retention.md)、[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md) |
 | 画面の記録の秘密の検査が、全部の秘密を見つけるように読めた | 指紋で見つけるのは、本システムが差し込んだ秘密だけ。人が打った値、変形された値、画像の中の文字は見つからないと書いた | [ADR-0009](../decisions/0009-recording-format-masking-retention.md) |
 | 送り先の判定の順が、ADR-0006 と DT-EGR-1 で違った | DT-EGR-1 を正本にし、速さの判定はつなぐ前に置いた | [ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md) |
 | CDP の表に、クライアントが必ず送る命令の扱いがなかった。未分類の命令があるとブラウザを更新できないと読めた | `Browser.setDownloadBehavior` などは直して受ける（ADR-0038）。新しい命令は `unreviewed` の行として止めたまま、更新は進める（ADR-0035） | [ADR-0005](../decisions/0005-cdp-gateway-and-command-allowlist.md)、[README.md](README.md) の 6 節 |
-| `file-service`・`file-scanner`・`extract-worker`・`robots-fetcher` が README と網の設計になかった | 部品の表と図に足した。検査と変換は、権限のないプロセスを 1 件ごとに作って捨てる | [README.md](README.md) の 1.2 節、[infrastructure.md](infrastructure.md) の 4.2 節 |
+| `file-service`・`file-scanner`・`extract-worker`・`robots-fetcher` が README とネットワークの設計になかった | 部品の表と図に足した。検査と変換は、権限のないプロセスを 1 件ごとに作って捨てる | [README.md](README.md) の 1.2 節、[infrastructure.md](infrastructure.md) の 4.2 節 |
 | ADR-0004 の図に、`allocating` からの終わりと、`idle` からの drain がなかった。PROP-SES-1 は、壊せないホストがあると満たせない | 図に足し、正本は DT-SES-1 とした。PROP-SES-1 は、隔離したホストのものを除く | [ADR-0004](../decisions/0004-session-lifecycle-drain-and-patching.md)、[session-lifecycle.md](session-lifecycle.md) |
 | 秘密の承認を `cdp-gateway` の申告で通す形に読めた | 台帳で承認を確かめた `api` が許しに署名し、`secret-vault` が自分で確かめて使い切る | [secrets.md](secrets.md) の S10、[mcp-and-agent-safety.md](mcp-and-agent-safety.md) の 7 節 |
 | `secret-vault` への登録と終わりの知らせを、どの領域も持っていなかった | `session-service` が、割り当ての前に登録し、終わりを outbox で知らせる。登録できなければ、秘密を宣言したセッションを作らない | [session-lifecycle.md](session-lifecycle.md) の 4.3 節 |
@@ -91,7 +91,7 @@
 | 同上 | `bot_keys` | [crawler.md](crawler.md) |
 | 見張りの DB（大阪） | `probe_runs` | [observability-and-release.md](observability-and-release.md) |
 | Valkey | 作る速さの数、1 回だけの操作の結果の写し、冪等の鍵の状態 | [metering-and-billing.md](metering-and-billing.md)、[quick-actions.md](quick-actions.md) |
-| ホストの手元 | `vm_table`、`close_journal`、最後の心拍の番号、見た最大の地域の番号、つなぐ札の今の番号、操作権の番号と持ち主と引き渡しの種類、渡した命令の数 | [isolation.md](isolation.md)、[session-lifecycle.md](session-lifecycle.md) |
+| ホストの手元 | `vm_table`、`close_journal`、最後の心拍の番号、見た最大の地域の番号、接続トークンの今の番号、操作権の番号と持ち主と引き渡しの種類、渡した命令の数 | [isolation.md](isolation.md)、[session-lifecycle.md](session-lifecycle.md) |
 | `cdp-gateway` のメモリ | 仮の番号の表、操作の行の番号と送り待ち（4 MiB）、差し込んだ秘密の指紋、主な文書の要求の方式 | [cdp-gateway.md](cdp-gateway.md)、[secrets.md](secrets.md) |
 | `egress-proxy` の手元 | 見た方針の最大の番号、名前の写し、送り先ごとの数、送る前の記録（1 GiB） | [egress-control.md](egress-control.md) |
 

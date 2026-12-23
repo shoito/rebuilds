@@ -942,7 +942,7 @@
       <div class="card" data-frag><h3>REST API と問い合わせの言語</h3><p>レコードの CRUD と、SQL に寄せた独自の問い合わせの言語。親へは <code>account.name</code> のようにドットでたどる。</p></div>
       <div class="card" data-frag><h3><a class="t" href="#g-bulk">一括の API</a></h3><p>大量の登録・更新・削除・問い合わせのジョブ。200 行ずつ処理し、行ごとに成否を返す（部分の成功）。<a class="t" href="#g-upsert">upsert</a> は<a class="t" href="#g-extid">外部 ID</a> で既存を探す。</p></div>
       <div class="card" data-frag><h3><a class="t" href="#g-cdc">変更のイベント</a></h3><p>レコードの変更を確定の順に配り、3 日は <code>replay_id</code> の位置から取り直せる。少なくとも 1 回届く。</p></div>
-      <div class="card" data-frag><h3>Webhook</h3><p>外のサーバーへ署名付きで送る。宛先は検査し、本番と別の送信の網から送る（SSRF の守り）。</p></div>
+      <div class="card" data-frag><h3>Webhook</h3><p>外のサーバーへ署名付きで送る。宛先は検査し、本番と別の送信のネットワークから送る（SSRF の守り）。</p></div>
     </div>
     <p>変更のイベントの購読は、オブジェクトの <code>view_all</code> が要り、レコードの共有では絞りません（読めない項目は落とします）。本家の変更のイベントも、共有の設定を無視して配ります。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/query-language-and-api.md">query-language-and-api.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/bulk-and-import.md">bulk-and-import.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/events-and-integrations.md">events-and-integrations.md</a>（ADR-0033〜0037）。</div>
@@ -1179,7 +1179,7 @@
     <table>
       <tr><th>本家</th><th>この設計</th></tr>
       <tr><td>Apex・SOQL・SOSL・本家のメタデータの XML</td><td>受け付けない。問い合わせ・数式の言語とメタデータの形式（YAML）は独自</td></tr>
-      <tr><td>利用者のコード（トリガー）</td><td>MVP の後（E13）。TypeScript を WASM の砂場で動かす</td></tr>
+      <tr><td>利用者のコード（トリガー）</td><td>MVP の後（E13）。TypeScript を WASM のサンドボックスで動かす</td></tr>
       <tr><td>新しいカスタムオブジェクトの OWD の既定</td><td>本家より狭い <code>private</code></td></tr>
       <tr><td>ダッシュボードの指定した実行ユーザー</td><td>持たない。見る人の権限だけで集計</td></tr>
       <tr><td>Service Cloud・Marketing Cloud・Experience Cloud</td><td>作らない。Sales Cloud と基盤に絞る</td></tr>
@@ -1224,7 +1224,7 @@
       <dt id="g-edition">エディション</dt><dd>組織の契約の段。割り当て・機能・カスタムオブジェクトや Sandbox の数を変える。トランザクションの上限は変えない。</dd>
       <dt id="g-license">ライセンス</dt><dd>利用者ごとの契約の種類。使えるオブジェクトと権限の上限を決める。</dd>
       <dt id="g-fls">FLS</dt><dd>Field-Level Security。項目ごとの読み・編集の権限。</dd>
-      <dt id="g-permset">権限セット</dt><dd>オブジェクト・項目・システムの権限の束。利用者の権限は、割り当てた権限セットの和。</dd>
+      <dt id="g-permset">権限セット</dt><dd>オブジェクト・項目・システムの権限のまとまり。利用者の権限は、割り当てた権限セットの和。</dd>
       <dt id="g-profile">プロファイル</dt><dd>利用者に 1 つ必ず付く既定値の入れ物（レイアウト、レコードタイプ、ログインの制限）。基本の権限セットを 1 つ持つ。</dd>
       <dt id="g-owd">OWD</dt><dd>Organization-Wide Defaults。オブジェクトごとに、既定で誰がレコードを見られるかの設定。</dd>
       <dt id="g-role">ロール階層</dt><dd>組織の上下関係の木。上司は部下が所有するレコードを見られる。</dd>

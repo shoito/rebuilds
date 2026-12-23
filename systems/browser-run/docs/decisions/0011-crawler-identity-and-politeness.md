@@ -10,7 +10,7 @@ date: 2026-12-23
 - クロールは、相手のサイトの資源を使う。相手は、本システムの顧客ではない。相手から見ると、どのテナントの依頼でも「本システムの bot」である。
 - テナントごとに速さを守っても、100 のテナントが同じサイトを選べば 100 倍になる。
 - User-Agent は誰でも名乗れる。HTTP の署名で名乗る Web Bot Auth は、RFC 9421 の上の Internet-Draft で、まだ標準ではない（[draft-ietf-webbotauth-httpsig-protocol](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/)、01、2026-10-29、確認日 2026-12-23。個人の下書き draft-meunier-webbotauth-httpsig-protocol を、IETF の作業部会が引き継いだもの）。`@authority` だけを覆う署名は、期限が切れるまで、そのホストのどの道への要求にも使える。期限は 24 時間以内を勧めている。
-- robots.txt の RFC 9309 は、規則がアクセスの認可ではないと書いている。取得が 4xx なら読んでよく、5xx や網の誤りなら全部を禁止と見なす（[RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)、確認日 2026-12-23）。
+- robots.txt の RFC 9309 は、規則がアクセスの認可ではないと書いている。取得が 4xx なら読んでよく、5xx やネットワークの誤りなら全部を禁止と見なす（[RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)、確認日 2026-12-23）。
 - 本家は、クロールで robots.txt と `crawl-delay` と Content Signals を守り、`crawl-delay` がなければドメインごとに 0.5 秒あける。全部の要求に署名を付け、外せない。bot の対策を回避しない（[/crawl](https://developers.cloudflare.com/browser-run/quick-actions/crawl-endpoint/)、[自動の見出し](https://developers.cloudflare.com/browser-run/reference/automatic-request-headers/)、確認日 2026-12-23）。
 
 ## Options

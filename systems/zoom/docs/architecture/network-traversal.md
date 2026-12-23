@@ -1,6 +1,6 @@
 # Network Traversal: Zoom
 
-参加者の端末から Media Node までの経路を、どの網からでも通す仕組み。ICE、STUN、TURN（UDP・TCP・TLS 443）、TURN の実装と資格情報、社内のプロキシとファイアウォール、IPv6、EC2 のパブリック IP とセキュリティグループを決める。
+参加者の端末から Media Node までの経路を、どのネットワークからでも通す仕組み。ICE、STUN、TURN（UDP・TCP・TLS 443）、TURN の実装と資格情報、社内のプロキシとファイアウォール、IPv6、EC2 のパブリック IP とセキュリティグループを決める。
 
 前提となる決定は、EC2 の上の Media Node とパブリック IP・接続の追跡をしない規則（[ADR-0001](../decisions/0001-platform-and-stack.md)）、ブラウザの WebRTC（[ADR-0003](../decisions/0003-client-platform.md)）、Media Node の中のポートの配置（[ADR-0010](../decisions/0010-media-node-process-layout.md)）、付け替え（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)）。この文書で決めたことは次の ADR にある。
 
@@ -12,7 +12,7 @@
 
 ## 1. 目的と範囲
 
-- 扱う：ICE の候補と優先の順、STUN と TURN の置き方、TURN の実装の選択、資格情報の発行と失効、TURN の悪用の防止、社内のプロキシ・ファイアウォールでの通し方、公開するポートと宛先の範囲、IPv6、EC2 のパブリック IP・Elastic IP・セキュリティグループ、網が変わったときの ICE restart。
+- 扱う：ICE の候補と優先の順、STUN と TURN の置き方、TURN の実装の選択、資格情報の発行と失効、TURN の悪用の防止、社内のプロキシ・ファイアウォールでの通し方、公開するポートと宛先の範囲、IPv6、EC2 のパブリック IP・Elastic IP・セキュリティグループ、ネットワークが変わったときの ICE restart。
 - 扱わない：Media Node の中の worker とポート（[media-server-sfu.md](media-server-sfu.md) の 3 節）、シグナリングの WebSocket の経路（CloudFront・ALB。[infrastructure.md](infrastructure.md)）、帯域の推定（[codecs-and-bandwidth-adaptation.md](codecs-and-bandwidth-adaptation.md)）、ブラウザごとの対応表（[clients.md](clients.md)）。
 
 ## 2. 標準と本家で確かめたこと
@@ -45,13 +45,13 @@ Browser ────────────────────────
    └──────────────▶ TURN（coturn、公開の IPv4・IPv6）─────────────────────┘   Media Node の範囲だけ）
 ```
 
-| 順 | 経路 | 通る網の例 | 品質 |
+| 順 | 経路 | 通るネットワークの例 | 品質 |
 | --- | --- | --- | --- |
 | ① | UDP で Media Node に直接 | 家庭、モバイル、多くのオフィス | 最良 |
-| ② | TCP で Media Node に直接（ICE-TCP） | UDP を閉じ、TCP の任意のポートを開けている網 | TCP の再送で遅れと揺らぎが増える |
-| ③ | TURN の UDP | 宛先を限った UDP だけを許す網（3478 は通すことが多い） | ほぼ ① と同じ。TURN の分の遅れ |
-| ④ | TURN の TCP 3478 | UDP を閉じ、TCP の少数のポートだけを開けている網 | ② と同じ |
-| ⑤ | TURN の TLS 443 | HTTPS（443）しか通らない網、HTTP のプロキシ | 最も悪い。TLS と TCP の上で RTP を送る |
+| ② | TCP で Media Node に直接（ICE-TCP） | UDP を閉じ、TCP の任意のポートを開けているネットワーク | TCP の再送で遅れと揺らぎが増える |
+| ③ | TURN の UDP | 宛先を限った UDP だけを許すネットワーク（3478 は通すことが多い） | ほぼ ① と同じ。TURN の分の遅れ |
+| ④ | TURN の TCP 3478 | UDP を閉じ、TCP の少数のポートだけを開けているネットワーク | ② と同じ |
+| ⑤ | TURN の TLS 443 | HTTPS（443）しか通らないネットワーク、HTTP のプロキシ | 最も悪い。TLS と TCP の上で RTP を送る |
 
 - 候補の優先は ICE の既定（host > srflx > relay）に任せる。ブラウザは候補を並行に確かめ、通った中で優先の高い組を選ぶ。
 - Media Node は ICE Lite なので、Media Node の側の候補は host だけ。クライアントの NAT の外側のアドレスは、Media Node が受けた接続の確認から peer-reflexive として分かる。したがって、直接の経路に STUN のサーバーは要らない（ADR-0014）。
@@ -94,8 +94,8 @@ new RTCPeerConnection({             // mediasoup-client の Device が作る
 
 ### 5.2 前回の経路の記憶
 
-- 接続が `connected` になったら、選ばれた候補の組の種類（`host`・`srflx`・`prflx`・`relay`）と、relay なら TURN の経路（`udp`・`tcp`・`tls`）を `getStats` から読み、端末の `localStorage` に「網の指紋」（シグナリングの WebSocket の接続の先から見た公開の IP の /24 のハッシュを、API が返す）と一緒に 30 日保存する。
-- 同じ網の指紋で、前回 `relay-tls` だけが通っていたら、最初から `iceTransportPolicy: "relay"` にする。直接の経路の確認を待つ時間を省き、NFR-002 の TURN の場合の目標（p95 5 秒）に収める。
+- 接続が `connected` になったら、選ばれた候補の組の種類（`host`・`srflx`・`prflx`・`relay`）と、relay なら TURN の経路（`udp`・`tcp`・`tls`）を `getStats` から読み、端末の `localStorage` に「ネットワークの指紋」（シグナリングの WebSocket の接続の先から見た公開の IP の /24 のハッシュを、API が返す）と一緒に 30 日保存する。
+- 同じネットワークの指紋で、前回 `relay-tls` だけが通っていたら、最初から `iceTransportPolicy: "relay"` にする。直接の経路の確認を待つ時間を省き、NFR-002 の TURN の場合の目標（p95 5 秒）に収める。
 - `relay` に絞って 10 秒つながらなければ、`all` で作り直す。
 
 ### 5.3 参加の応答で渡す ICE のサーバー
@@ -125,16 +125,16 @@ new RTCPeerConnection({             // mediasoup-client の Device が作る
 | ① UDP で直接 | 3 秒（NFR-002） |
 | ③〜⑤ TURN | 5 秒（NFR-002） |
 
-直接の経路の確認がすべて失敗するまでの時間は、ブラウザの確認の再送と間隔で決まる（RFC 8445 の Ta と、STUN の再送。RFC 8489 は UDP の初回の再送の時間を 500ms 以上とし、既定の回数は 7 回）。RFC 8445 の Ta の既定は 50ms（[RFC 8445](https://www.rfc-editor.org/rfc/rfc8445) の 14.2 節）。実際の時間はブラウザごとに異なる（**未検証**。E2 の `network-path-matrix-tests` で、UDP を閉じた網での `checking` から `connected` までを、ブラウザごとに測る）。
+直接の経路の確認がすべて失敗するまでの時間は、ブラウザの確認の再送と間隔で決まる（RFC 8445 の Ta と、STUN の再送。RFC 8489 は UDP の初回の再送の時間を 500ms 以上とし、既定の回数は 7 回）。RFC 8445 の Ta の既定は 50ms（[RFC 8445](https://www.rfc-editor.org/rfc/rfc8445) の 14.2 節）。実際の時間はブラウザごとに異なる（**未検証**。E2 の `network-path-matrix-tests` で、UDP を閉じたネットワークでの `checking` から `connected` までを、ブラウザごとに測る）。
 
-## 6. 網の変化と ICE restart
+## 6. ネットワークの変化と ICE restart
 
 - クライアントは、ICE の状態が `disconnected` になって 2 秒戻らないとき、または `failed` になったとき、`media.transport.restart{transport_id}` を送る。Actor は Media Node の `transport.restartIce` を呼び、新しい `iceParameters` を返す。クライアントは `transport.restartIce({ iceParameters })` を呼ぶ。
-- 端末の網が変わったこと（`navigator.connection` の変化、`online` のイベント）でも、同じ手順で ICE restart する。
+- 端末のネットワークが変わったこと（`navigator.connection` の変化、`online` のイベント）でも、同じ手順で ICE restart する。
 - TURN の資格情報の期限（`ice_servers_expire_at`）の 30 分前に、クライアントは `media.ice_servers.refresh` で新しい資格情報を受け、次の ICE restart から使う。使っている割り当ての更新（Refresh）は古い資格情報で行うので、期限が切れた後は割り当てが続かない。期限が近づいて relay を使っているときは、新しい資格情報で ICE restart を行う。
 - Media Node が替わるとき（付け替え）は、ICE restart ではなく新しい transport を作る（[media-server-sfu.md](media-server-sfu.md) の 9.3 節）。
 
-## 7. EC2 の網
+## 7. EC2 のネットワーク
 
 ADR-0016。
 
@@ -198,13 +198,13 @@ TURN（`sg-turn`）：
 
 ## 8. 社内のプロキシとファイアウォール
 
-| 網 | 起きること | この設計での扱い |
+| ネットワーク | 起きること | この設計での扱い |
 | --- | --- | --- |
 | UDP を全部閉じる | ① ③ が通らない | ② ④ ⑤ |
 | 外への TCP を 80・443 だけに限る | ② ④ も通らない | ⑤（TURN の TLS 443） |
-| 明示の HTTP のプロキシ（CONNECT）が必須 | 直接の TCP も通らない | ブラウザが TURN の TLS をプロキシの CONNECT で通す（RFC 8828 のモード 4 の考え方）。ブラウザごとの振る舞いは**未検証**。E2 の `network-path-matrix-tests` で、Squid の CONNECT だけを許す網で Chrome・Edge・Firefox・Safari を試す |
+| 明示の HTTP のプロキシ（CONNECT）が必須 | 直接の TCP も通らない | ブラウザが TURN の TLS をプロキシの CONNECT で通す（RFC 8828 のモード 4 の考え方）。ブラウザごとの振る舞いは**未検証**。E2 の `network-path-matrix-tests` で、Squid の CONNECT だけを許すネットワークで Chrome・Edge・Firefox・Safari を試す |
 | TLS を検査するプロキシ（中間で復号） | TURN の TLS が、プロキシの証明書に差し替えられる | ブラウザは TURN の TLS の証明書を、OS の信頼の設定で検証する見込み（**未検証**。E2 の `network-path-matrix-tests` で、検査のプロキシの証明書を入れた端末で確かめる）。検査の対象から `*.<brand>.<domain>` を外すよう、顧客の手引きに書く（本家も自社のドメインを検査から外すよう勧めている。2 節） |
-| プロキシの認証（NTLM・Kerberos） | ブラウザが認証を扱えれば通る | ブラウザに任せる。通らない網は、顧客の手引きで許可の設定を求める |
+| プロキシの認証（NTLM・Kerberos） | ブラウザが認証を扱えれば通る | ブラウザに任せる。通らないネットワークは、顧客の手引きで許可の設定を求める |
 | WebRTC の IP の扱いを組織の方針で制限（Chrome の `WebRtcIPHandling` など） | host の候補が出ない、UDP が使えない | TURN で通る。RFC 8828 のモード 3・4 に当たる |
 | WebSocket を切るプロキシ | シグナリングがつながらない | 参加の画面で検知し、「プロキシが WebSocket を通していません」と出す。WebSocket の代わりの経路（長いポーリング）は作らない（13 節） |
 
@@ -213,11 +213,11 @@ TURN（`sg-turn`）：
 ## 9. IPv6
 
 - Media Node と TURN は、IPv4 と IPv6 の両方を持つ（dual stack）。
-- ブラウザは両方の候補を確かめ、通った方を使う。IPv6 だけの網（一部のモバイル）からは、IPv6 で直接つながる。
+- ブラウザは両方の候補を確かめ、通った方を使う。IPv6 だけのネットワーク（一部のモバイル）からは、IPv6 で直接つながる。
 - TURN は、クライアントの求め（`REQUESTED-ADDRESS-FAMILY`・`ADDITIONAL-ADDRESS-FAMILY`）に応じて、IPv4・IPv6 の中継の口を作る（RFC 8656）。中継の相手の Media Node も両方を持つので、どちらでも届く。
 - IPv6 の範囲も 7.3 節の公開の一覧に載せる。
-- IPv6 にだけ効く問題（経路の MTU の違い、一部の網での IPv6 の品質の悪さ）は、候補の選び方で吸収する。IPv6 を選んだ組の品質を、IPv4 と分けて計測する（15 節）。
-- **DDoS の防御のモード（`under_attack`）の Node は、IPv6 の候補を出さない。** Shield Advanced は IPv6 を守れない（[ADR-0045](../decisions/0045-ddos-defense-for-media-edge.md) と、その注記）。その Node で新しく作る transport と ICE restart の候補は IPv4（UDP・TCP）だけにする。既に IPv6 でつながっている参加者は、ICE restart で IPv4 へ移る。IPv6 だけの網の参加者は、TURN（IPv4 と IPv6 の両方の割り当て）を通る。範囲の全体への IPv6 の攻撃は、フラグ `media.ipv6_candidates` で全 Node の IPv6 の候補を止める（[security.md](security.md) の 8.3 節）。
+- IPv6 にだけ効く問題（経路の MTU の違い、一部のネットワークでの IPv6 の品質の悪さ）は、候補の選び方で吸収する。IPv6 を選んだ組の品質を、IPv4 と分けて計測する（15 節）。
+- **DDoS の防御のモード（`under_attack`）の Node は、IPv6 の候補を出さない。** Shield Advanced は IPv6 を守れない（[ADR-0045](../decisions/0045-ddos-defense-for-media-edge.md) と、その注記）。その Node で新しく作る transport と ICE restart の候補は IPv4（UDP・TCP）だけにする。既に IPv6 でつながっている参加者は、ICE restart で IPv4 へ移る。IPv6 だけのネットワークの参加者は、TURN（IPv4 と IPv6 の両方の割り当て）を通る。範囲の全体への IPv6 の攻撃は、フラグ `media.ipv6_candidates` で全 Node の IPv6 の候補を止める（[security.md](security.md) の 8.3 節）。
 
 ## 10. 障害のときの振る舞い
 
@@ -226,7 +226,7 @@ TURN（`sg-turn`）：
 | TURN の 1 台が落ちた | その台で中継していた参加者のメディアが止まる | クライアントが `disconnected` を検知し、2 台目の TURN の候補が残っていればそちらへ。なければ `media.ice_servers.refresh` と ICE restart。目標は 5 秒（**未検証**。E2 の `ice-restart-flow` で測る） |
 | TURN の全台が落ちた | 直接つながらない参加者が入れない | 直接つながる参加者には影響しない。TURN の台の自動の回復（ASG） |
 | 資格情報の秘密の入れ替えを誤った | 新しい参加者の TURN が通らない | 秘密は 2 つ（今と次）を同時に受ける（11 節） |
-| 網が変わった（Wi-Fi → モバイル） | 経路が切れる | 6 節の ICE restart |
+| ネットワークが変わった（Wi-Fi → モバイル） | 経路が切れる | 6 節の ICE restart |
 | NAT の対応付けが切れた（長い無音） | 片方向の通信が止まる | ICE の同意の確認（約 5 秒ごと）が対応付けを保つ。切れたら ICE restart |
 | Elastic IP の付け替えを誤った | Node の候補の IP と実際の IP が違う | Node Agent は起動時に、インスタンスのメタデータの公開の IP と `announcedAddress` の一致を確かめ、違えば `active` にならない |
 | セキュリティグループの規則が追跡される形に変わった | 接続の追跡の上限でパケットが捨てられる | `conntrack_allowance_exceeded` の警報。Terraform の検査で変更を止める（16.3 節） |
@@ -259,24 +259,24 @@ TURN（`sg-turn`）：
 ### 11.4 利用者の IP の扱い
 
 - 利用者の IP は、Media Node と TURN のログに残る。IP は個人情報になりうるので、保持を 30 日にし（security.md で決める）、捜査機関からの照会への扱いは法務の確認待ち（intent.md の L4）。
-- 5.2 節の網の指紋は、IP の /24 のハッシュを端末に保存するだけで、サーバーに IP の履歴を残さない。
+- 5.2 節のネットワークの指紋は、IP の /24 のハッシュを端末に保存するだけで、サーバーに IP の履歴を残さない。
 - 第三者の STUN のサーバーを使わない（5.3 節）。
 
 ## 12. テスト
 
 ### 12.1 経路ごとの結合テスト
 
-Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動かし、端末の網を `iptables`・`nftables` で絞る。
+Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動かし、端末のネットワークを `iptables`・`nftables` で絞る。
 
-| 網の条件 | 期待する経路 | 合格 |
+| ネットワークの条件 | 期待する経路 | 合格 |
 | --- | --- | --- |
 | 制限なし | ① | 参加から音声まで p95 3 秒 |
 | UDP を全部落とす | ② | 5 秒 |
 | UDP と、443 以外の TCP を落とす | ⑤ | 5 秒 |
 | 443 以外を落とし、CONNECT だけの HTTP のプロキシ（Squid）を必須にする | ⑤（プロキシ経由） | 参加できる（時間は記録。プロキシ経由の時間は**未検証**のため、閾値は E2 の `network-path-matrix-tests` の後に決める） |
 | UDP 3478 だけを許す | ③ | 5 秒 |
-| IPv6 だけの網（NAT64 なし） | ① の IPv6 | 3 秒 |
-| 前回 ⑤ だった網の指紋で再び参加 | 最初から relay | 3.5 秒 |
+| IPv6 だけのネットワーク（NAT64 なし） | ① の IPv6 | 3 秒 |
+| 前回 ⑤ だったネットワークの指紋で再び参加 | 最初から relay | 3.5 秒 |
 
 ### 12.2 回線の劣化（本題材の AGENTS.md の条件）
 
@@ -288,7 +288,7 @@ Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動�
 | 注入 | 期待 |
 | --- | --- |
 | TURN の 1 台を止める | 中継していた参加者の音声が戻る（時間を記録。目標 5 秒） |
-| 端末の網を切り替える（Wi-Fi を切り、別の網へ） | ICE restart で戻る |
+| 端末のネットワークを切り替える（Wi-Fi を切り、別のネットワークへ） | ICE restart で戻る |
 | NAT の対応付けを消す（`conntrack -F` を試験の NAT の上で） | 同意の確認か ICE restart で戻る |
 | TURN の秘密を入れ替える | 入れ替えの間も新しい参加が通る |
 
@@ -309,7 +309,7 @@ Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動�
 | E2 | `turn-rest-credentials` | 11.1 節。API での発行、秘密の入れ替え |
 | E2 | `client-ice-config` | 5.1〜5.3 節。`iceServers`、前回の経路の記憶 |
 | E2 | `ice-restart-flow` | 6 節。ICE restart と資格情報の更新 |
-| E2 | `network-path-matrix-tests` | 12.1 節の網の条件ごとの試験を CI で回す |
+| E2 | `network-path-matrix-tests` | 12.1 節のネットワークの条件ごとの試験を CI で回す |
 | E2 | `preflight-network-check` | 8 節の「回線を確かめる」 |
 | E2 | `customer-firewall-doc` | 7.3 節の規則の公開と `ip-ranges.json` |
 | E4 | `path-quality-netem` | 12.2 節 |
@@ -323,10 +323,10 @@ Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動�
 - **STUN**：単独の STUN のサーバーを置かない。第三者の STUN を使わない。
 - **Media Node の候補**：公開の IPv4・IPv6、UDP と ICE-TCP、同じポート。プライベート IP を出さない。
 - **TURN の実装**：coturn（13 節の比較と ADR-0015）。
-- **TURN の経路**：UDP 3478、TCP 3478、TLS 443。5349 は開けない（企業の網で通らないことが多く、443 で足りる）。
+- **TURN の経路**：UDP 3478、TCP 3478、TLS 443。5349 は開けない（企業のネットワークで通らないことが多く、443 で足りる）。
 - **資格情報の有効期間**：12 時間。
 - **中継の相手**：Media Node の範囲だけ。
-- **前回の経路の記憶**：30 日、網の指紋ごと。
+- **前回の経路の記憶**：30 日、ネットワークの指紋ごと。
 - **ポートの範囲**：256 のまま。worker ごとに IP を分けない。
 - **WebSocket を通さないプロキシ**：代わりの経路は作らない。ベータで該当する顧客の割合を記録する。
 
@@ -353,7 +353,7 @@ Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動�
 
 ### quality.md
 
-- 選ばれた経路（①〜⑤、IPv4・IPv6）の割合。組織・網の指紋ごと。
+- 選ばれた経路（①〜⑤、IPv4・IPv6）の割合。組織・ネットワークの指紋ごと。
 - 経路ごとの、参加から音声までの時間の p50・p95。
 - ICE の失敗率（`failed` で終わった参加の割合）と、ICE restart の回数と成功率。
 - TURN の台ごとの割り当ての数、中継の帯域、拒否した `CreatePermission` の数。
@@ -363,7 +363,7 @@ Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動�
 
 - `turn-node-failure.md`：TURN の台が落ちたときの確かめ方と、DNS・API の一覧からの外し方。
 - `turn-secret-rotation.md`：TURN の秘密を入れ替える手順（次の秘密を足す → API を切り替える → 12 時間待つ → 古い秘密を消す）。
-- `customer-network-cannot-join.md`：顧客の網から入れないという問い合わせへの確かめ方（参加の記録の経路の種類、ICE の失敗、プロキシ、公開の規則の案内）。
+- `customer-network-cannot-join.md`：顧客のネットワークから入れないという問い合わせへの確かめ方（参加の記録の経路の種類、ICE の失敗、プロキシ、公開の規則の案内）。
 - `conntrack-allowance-exceeded.md`：Media Node・TURN で `conntrack_allowance_exceeded` が増えたときの確かめ方（セキュリティグループの規則の変化）と戻し方。
 - `media-ip-range-change.md`：公開する範囲を変えるときの顧客への告知と切り替えの手順。
 
@@ -377,4 +377,4 @@ Playwright で実際のブラウザ（Chrome・Edge・Firefox・Safari）を動�
 | Valkey `turn:{node_id}:load` | TURN の台の心拍と割り当ての数（TTL 5 秒） |
 | Aurora `meeting_participations` に足す列 | `ice_path`（`udp_direct`・`tcp_direct`・`turn_udp`・`turn_tcp`・`turn_tls`）、`ip_family`（診断と品質の集計。IP そのものは持たない） |
 | 公開の `ip-ranges.json` | Media Node と TURN の範囲、更新の日付 |
-| ブラウザの `localStorage` | 網の指紋ごとの前回の経路（30 日） |
+| ブラウザの `localStorage` | ネットワークの指紋ごとの前回の経路（30 日） |

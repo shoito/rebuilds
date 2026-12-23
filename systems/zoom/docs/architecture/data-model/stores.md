@@ -285,6 +285,6 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 | 置き場所 | 中身 | 定めた場所 |
 | --- | --- | --- |
 | IndexedDB | 端末の鍵（128 ビットの乱数。ゲストの ban に使う。サーバーは HMAC だけ） | [meeting-security.md](../meeting-security.md) の 6.1 節 |
-| `localStorage` | 網の指紋ごとの前回の経路（30 日）、前回の端末（マイク・カメラ）の ID、仮想背景の設定と画像、ショートカット | [network-traversal.md](../network-traversal.md)、[clients.md](../clients.md) |
+| `localStorage` | ネットワークの指紋ごとの前回の経路（30 日）、前回の端末（マイク・カメラ）の ID、仮想背景の設定と画像、ショートカット | [network-traversal.md](../network-traversal.md)、[clients.md](../clients.md) |
 | ワーカーのメモリ | E2EE の端末の鍵、MLS の状態、SFrame の鍵 | [e2ee.md](../e2ee.md) |
 | AppConfig | release・meeting・ops・experiment のフラグ、`client-config`（Web のバージョンの割合と最低のバージョン） | [ADR-0056](../../decisions/0056-client-release-trains-and-meeting-scoped-flags.md) |

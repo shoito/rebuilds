@@ -142,7 +142,7 @@ erDiagram
 | --- | --- | --- |
 | HSM（`signing-prod`） | 目録・停止の一覧・領収・開発者の証明書・認可の一覧の、用途ごとの中間の鍵 | 鍵の式 |
 | 根の鍵の保管 | 根の鍵（オンラインにしない） | 根の式の立会人 |
-| S3 と CDN `trust/<bundle_no>` | 信頼の束。番号、中間の鍵、方式の組 | `signing-service` |
+| S3 と CDN `trust/<bundle_no>` | 信頼のバンドル。番号、中間の鍵、方式の組 | `signing-service` |
 
 ## 4. 決めたこと
 

@@ -22,7 +22,7 @@ date: 2026-10-10
 
 1 を採用する。詳細は [view-counting-and-analytics.md](../architecture/view-counting-and-analytics.md) の 4 節。
 
-- 封筒の欄：`sid`、`seq`、`type`、`t_client`、`pos_ms`、`iv`（再生した区間、最大 8）、`rate`、`vis`・`muted`、`src`（`play_intent` だけ）、`ad`（広告だけ）。束は最大 50 件・64 KB。
+- 封筒の欄：`sid`、`seq`、`type`、`t_client`、`pos_ms`、`iv`（再生した区間、最大 8）、`rate`、`vis`・`muted`、`src`（`play_intent` だけ）、`ad`（広告だけ）。バッチは最大 50 件・64 KB。
 - `event-collector` は、トークンの署名と期限と `video_id` の一致を確かめ、IP アドレスを /24・/48 に粗くし、ASN と都道府県を足して書く。失敗したものは理由のコードだけを `watch-events-rejected` に書く。
 - 生の IP アドレスは、1 時間ごとに捨てる鍵で暗号化した値として、流れの判定の間だけ持つ。Parquet には粗くした値だけを書く。
 - 分割の鍵は `video_id`。仮の数が 1 分に 5 万を超えた動画（S2 から）は `video_id#bucket`（`bucket = hash(viewer_key) mod 16`）にする。同じ視聴者は同じ桶に入る。

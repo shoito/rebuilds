@@ -40,7 +40,7 @@ AWS の上の構成を決める。アカウント（保管庫のアカウント�
 | --- | --- | --- |
 | public | ALB、NAT ゲートウェイ | Internet Gateway |
 | private | API、BP Worker、Worker、Relay、Loader、audit-archiver | NAT 経由。Network Firewall で宛先を許可リストに限る（メールの送信、祝日の暦の取得など） |
-| payroll | Payroll Compute | **なし**。VPC エンドポイント（S3、SQS、ECR、CloudWatch Logs、KMS、STS、X-Ray）だけ。**Aurora・Valkey への経路もない**（セキュリティグループで拒む。[ADR-0004](../decisions/0004-payroll-engine.md) の「DB を直接は読まない」を網で守る） |
+| payroll | Payroll Compute | **なし**。VPC エンドポイント（S3、SQS、ECR、CloudWatch Logs、KMS、STS、X-Ray）だけ。**Aurora・Valkey への経路もない**（セキュリティグループで拒む。[ADR-0004](../decisions/0004-payroll-engine.md) の「DB を直接は読まない」をネットワークで守る） |
 | egress | egress Worker（Webhook、テナントの IdP のメタデータ・JWKS の取得） | 専用の NAT。本体の VPC エンドポイントと DB への経路を持たない |
 | isolated | Aurora、ElastiCache（Valkey） | なし |
 | vault-link | 保管庫の vault-api への VPC エンドポイント（PrivateLink） | — |
@@ -70,8 +70,8 @@ AWS の上の構成を決める。アカウント（保管庫のアカウント�
 | bp-worker | 業務プロセスのステップ、タイマー、発効 | SQS の最古のメッセージの経過時間、期限の来たタイマーの件数 | 3 |
 | worker | 通知、PDF、振込ファイル、仕訳の出力、一括の取り込み、レポートの非同期、勤怠の再計算、36 協定の判定 | キューごとの最古の経過時間。キューごとにサービスを分ける | キューごとに 1〜3 |
 | relay | outbox → SQS | outbox の最古の行の経過時間 | 2（アクティブ 1、待機 1） |
-| payroll-compute | 給与計算の束 | 実行ごとに ECS のタスクを起こす（サービスではなく RunTask）。同時のタスクの上限はテナントごとと全体 | 0（実行のときだけ） |
-| loader | 束の結果の取り込み | SQS | 2 |
+| payroll-compute | 給与計算のバッチ | 実行ごとに ECS のタスクを起こす（サービスではなく RunTask）。同時のタスクの上限はテナントごとと全体 | 0（実行のときだけ） |
+| loader | バッチの結果の取り込み | SQS | 2 |
 | egress-worker | Webhook の送信、IdP のメタデータの取得 | SQS、同時送信数 | 2 |
 | audit-archiver | 監査のセグメントの書き出し | 書き出しの遅れ | 1（アクティブ 1、待機 1） |
 | vault-web・vault-api・vault-docgen（vault-prod） | 保管庫 | CPU 50% | 各 2 |
@@ -116,7 +116,7 @@ staging は同じ構成を最小の台数で持ち、負荷試験のときだけ
 | --- | --- | --- |
 | Aurora（人事・保管庫） | 自動バックアップ（PITR）＋ AWS Backup の連続バックアップ、Vault Lock | 35 日 |
 | Aurora の長期のスナップショット | 取らない。長期の保存は log-archive と S3 の規則表で持つ | — |
-| S3（入力の文書、結果の束、明細、振込ファイル） | バージョンの管理、大阪への複製（Replication Time Control） | 規則表（[audit-and-retention.md](audit-and-retention.md) の 5 節） |
+| S3（入力の文書、結果のバッチ、明細、振込ファイル） | バージョンの管理、大阪への複製（Replication Time Control） | 規則表（[audit-and-retention.md](audit-and-retention.md) の 5 節） |
 | log-archive | Object Lock、大阪への複製 | 同上 |
 | ECR のエンジンのイメージ | 大阪への複製。ライフサイクルで消さない | 給与の実行の保存の期間（[ADR-0026](../decisions/0026-payroll-run-stages-and-input-snapshot.md)） |
 | Valkey、SQS | バックアップしない | 失ってよい。SQS は outbox から作り直す |
@@ -126,7 +126,7 @@ staging は同じ構成を最小の台数で持ち、負荷試験のときだけ
 ### 6.2 AZ の障害（NFR-006：RPO 0、RTO 15 分）
 
 - Aurora は別の AZ の reader へ自動でフェイルオーバーする（通常 60 秒未満。[Aurora の高可用性](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html)。Stripe・Auth0 の題材で確認済み）。
-- 打刻は端末に貯まる（[self-service-ui.md](self-service-ui.md) の 4 節）。給与の計算の束は再試行で続く（[ADR-0029](../decisions/0029-parallel-run-and-compute-partitioning.md)）。
+- 打刻は端末に貯まる（[self-service-ui.md](self-service-ui.md) の 4 節）。給与の計算のバッチは再試行で続く（[ADR-0029](../decisions/0029-parallel-run-and-compute-partitioning.md)）。
 
 ### 6.3 リージョンの障害（NFR-006：RPO 5 分以内、RTO 4 時間以内）
 

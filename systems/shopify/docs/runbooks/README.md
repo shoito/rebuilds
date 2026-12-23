@@ -57,7 +57,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ショップの移し替え | 停止 p99 10 秒、停止の待ち 3 秒まで、中継の窓 15 分（最大 24 時間）、同時に元のポッドで 2・全体で 4、スロットの遅れ 20 GB で止める | [ADR-0012](../decisions/0012-shop-mover-logical-decoding-and-cutover.md) | 中継の窓の延長（KeyValueStore の更新の失敗のとき） |
 | KeyValueStore の熱い集まり | 4 MB まで、3.5 MB で外し始める、固定の枠 1 MB、入れる条件 5 分で 30 件 | [ADR-0010](../decisions/0010-shop-routing-hot-set-and-custom-domains.md) | `ops.hotset_pinned_hosts`（固定の枠へ手で足す） |
 | Webhook の送り直し | 4 時間に 8 回（1・4・10・20・30・45・60・70 分）、48 時間の連続の失敗で購読を止める | [ADR-0061](../decisions/0061-webhook-delivery-and-signing.md) | — |
-| 決済の照会と遮断器 | 照会 5 秒・30 秒・2 分・5 分・10 分・以後 30 分ごと、24 時間で page。遮断器は 1 分に 20 件以上かつ 50% 以上で開く | [ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) | — |
+| 決済の照会とサーキットブレーカー | 照会 5 秒・30 秒・2 分・5 分・10 分・以後 30 分ごと、24 時間で page。サーキットブレーカーは 1 分に 20 件以上かつ 50% 以上で開く | [ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) | — |
 | チェックアウトの受け付け | — | — | `ops.checkout_enabled`（ショップ・ポッドごとに止めるだけ） |
 | 関数の実行 | — | — | `ops.functions_enabled`（アプリごとに止めるだけ。止めると「効果なし」） |
 | Webhook の送信 | — | — | `ops.webhooks_enabled`（アプリごとに止めるだけ） |
@@ -84,7 +84,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 対象 | 時間帯 | 凍結（修正だけ） |
 | --- | --- | --- |
 | ストアフロント、管理画面、Admin API | 平日 10〜17 時 | 金曜 15 時以降、日本の祝日の前日、年末年始、エラーバジェットを使い切っている間 |
-| チェックアウト、在庫、決済、関数の砂場 | 平日 10〜15 時 | 同上。加えて、予定したフラッシュセールの前後 24 時間（そのセールのポッド）、大きな販売の時期（年末年始の商戦、ブラックフライデーにあたる週） |
+| チェックアウト、在庫、決済、関数のサンドボックス | 平日 10〜15 時 | 同上。加えて、予定したフラッシュセールの前後 24 時間（そのセールのポッド）、大きな販売の時期（年末年始の商戦、ブラックフライデーにあたる週） |
 | エッジの関数、WAF の規則 | 平日 10〜15 時 | 同上 |
 | Terraform（ネットワーク、ポッドの追加、DB） | 平日 10〜16 時。Ops の承認 | 同上 |
 
@@ -103,7 +103,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ショップの移し替えの失敗・停止の超過、中継の窓の延長 | [shop-move.md](shop-move.md) | 草案 | `shop-mover`、`isolation-pod-moves` |
 | 在庫の照合の不一致 `inventory-mismatch`（page、SEV1 の候補）、決済済みで注文なしの 15 分超・重複の注文 `payment-order-mismatch`（page） | [oversell-or-paid-without-order.md](oversell-or-paid-without-order.md) | 草案 | `inventory-reconciliation`、`checkout-reconciler`、`payment-reconciliation-daily` |
 | チェックアウトの SLO のバーンレート（page・ticket）、確定の遅れ | `checkout-degraded.md`（ショップ・ポッドのチェックアウトの停止、待合室の有効化を含む） | 計画 | `complete-checkout`、`checkout-admission-limits` |
-| 決済の提供者の障害（遮断器が開く。全手段が閉じたら page） | `payment-provider-outage.md`（決済の手段の一時の非表示を含む） | 計画 | `payment-inquiry-and-circuit-breaker` |
+| 決済の提供者の障害（サーキットブレーカーが開く。全手段が閉じたら page） | `payment-provider-outage.md`（決済の手段の一時の非表示を含む） | 計画 | `payment-inquiry-and-circuit-breaker` |
 | ストアフロントの SLO、TTFB の悪化、`edge-router` の停止 | `storefront-degraded.md`（`stale-if-error`、キャッシュの延長、熱い集まりの緊急の拡大を含む） | 計画 | `edge-cache-keys`、`shop-directory-and-routing` |
 | キャッシュの無効化の遅れ（page） | `cache-invalidation-lag.md` | 計画 | `cache-invalidation` |
 | 分離の疑い（応答・キャッシュ・検索の監査。page、SEV1 の候補） | `tenant-leak-response.md`（エッジのキャッシュの全消去を含む） | 計画 | `leak-path-tests` |

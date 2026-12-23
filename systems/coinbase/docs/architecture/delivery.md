@@ -1,6 +1,6 @@
 # Delivery: Coinbase
 
-ブランチ、CI、ビルド、デプロイ、リリースの流れ。全体像は [README.md](README.md) にある。Slack の [delivery.md](../../../slack/docs/architecture/delivery.md) と Stripe の [delivery.md](../../../stripe/docs/architecture/delivery.md) を引き継ぎ、この題材に固有の 3 つを足す：**エンジンの入れ替え**（板の停止の時間）、**署名の境界の分かれたデプロイの経路**、**方針と規則の表の署名つきの束**。方針（時間帯、凍結、段階、自動のロールバックの条件）の正本は Ops の [runbooks/README.md](../runbooks/README.md) の 3 節で、ここにはそれを実現する仕組みを書く。
+ブランチ、CI、ビルド、デプロイ、リリースの流れ。全体像は [README.md](README.md) にある。Slack の [delivery.md](../../../slack/docs/architecture/delivery.md) と Stripe の [delivery.md](../../../stripe/docs/architecture/delivery.md) を引き継ぎ、この題材に固有の 3 つを足す：**エンジンの入れ替え**（板の停止の時間）、**署名の境界の分かれたデプロイの経路**、**方針と規則の表の署名つきのバンドル**。方針（時間帯、凍結、段階、自動のロールバックの条件）の正本は Ops の [runbooks/README.md](../runbooks/README.md) の 3 節で、ここにはそれを実現する仕組みを書く。
 
 | 対象 | 決定 |
 | --- | --- |
@@ -17,12 +17,12 @@
 
 - **`main` は常にデプロイできる状態に保つ。** 未完成の振る舞いは `release.*` の裏に置く。
 - **デプロイとリリースを分ける。** デプロイは Ops が承認し、リリースは PM が判断する。
-- **約定の規則・仕訳の型・署名の方針をフラグにしない。** コードと、承認者が署名した設定の束として出す（ADR-0075）。
+- **約定の規則・仕訳の型・署名の方針をフラグにしない。** コードと、承認者が署名した設定のバンドルとして出す（ADR-0075）。
 - **正しさの指標は利用者の組で分けられない。** 段階のデプロイは遅れと 5xx を組で比べるが、照合と記帳の指標は全体で見る。1 件で止める（runbooks の 3 節の自動のロールバックの条件）。
 
 ## 1. 範囲
 
-この領域が持つもの：変更からマージまでの流れ、PR と夜間の CI、ビルドと成果物、デプロイの経路（Fargate、台帳、エンジンと sequencer、署名の境界、Terraform、アプリ）、エンジンの入れ替えの仕組み、スキーマの変更、フラグ、設定の束の作り方と有効にする手順、指標。
+この領域が持つもの：変更からマージまでの流れ、PR と夜間の CI、ビルドと成果物、デプロイの経路（Fargate、台帳、エンジンと sequencer、署名の境界、Terraform、アプリ）、エンジンの入れ替えの仕組み、スキーマの変更、フラグ、設定のバンドルの作り方と有効にする手順、指標。
 
 持たないもの：時間帯・凍結・段の割合・自動のロールバックの条件の値（runbooks の 3 節）、テストの中身と合否（[quality.md](../quality.md)）、署名の方針の決定表の中身（custody-and-keys の領域）、銘柄の設定の中身（matching-engine の領域）、`legal.*` の値の一覧（regulatory-compliance-japan の領域）。
 
@@ -69,7 +69,7 @@ flowchart TB
 ```
 
 - PR の説明には、変更フォルダ、規模、使うフラグに加えて、**区分**（4.2 節）と、エンジンの変更なら**種類**（A・B・C。ADR-0074）を書く。
-- エージェントは PR を作り、確認ループ（[quality.md](../quality.md) の 2.3 節）を回すが、レビューの承認、デプロイの承認、束の署名をしない。
+- エージェントは PR を作り、確認ループ（[quality.md](../quality.md) の 2.3 節）を回すが、レビューの承認、デプロイの承認、バンドルの署名をしない。
 
 ### 4.2 リポジトリの中の区分
 
@@ -80,7 +80,7 @@ flowchart TB
 | エンジン | `crates/engine-core`、`crates/sequencer`、`crates/engine-host` | テックリード、QA（正解のファイル） | エンジン（4.6 節） |
 | お金 | `packages/ledger`、`packages/order-entry`、`packages/withdrawals`、`packages/deposits`、`packages/funding`、`packages/brokerage` | テックリード、QA | Fargate（台帳は単独の日） |
 | 署名 | `packages/signing-policy`、`custody/`（境界の部品） | テックリード、セキュリティ | `custody`（4.7 節） |
-| 設定の束 | `config/signing-policy/`、`config/legal/`、`config/compliance-rules/`、`config/assets/`、`config/instruments/` | 種類ごと（ADR-0075） | 束（4.9 節） |
+| 設定のバンドル | `config/signing-policy/`、`config/legal/`、`config/compliance-rules/`、`config/assets/`、`config/instruments/` | 種類ごと（ADR-0075） | バンドル（4.9 節） |
 | 正解 | `engine-ref`、`ledger-ref`、再生の固定の列の期待する要約、試験のベクトル、手数料の表の期待する値 | QA | — |
 | 基盤 | `infra/`（Terraform） | Ops | Terraform（4.5 節） |
 | その他 | 口座、通知、運用の画面、アプリ | 各領域 | Fargate、アプリの列車 |
@@ -101,7 +101,7 @@ flowchart TB
 | 正解の変更の検出 | テストの削除・skip・期待値の変更、正解のファイルの変更にラベルを付け、QA の承認を必須にする | QA の承認がない |
 | 漏れ | `pnpm test:leaks`、ロガーの項目の lint | 1 件でも |
 | 注釈 | アラートの手順の URL、DT-OBS-1（[observability.md](observability.md) の 8 節） | 1 件でも |
-| 束 | `config/` に触れたとき：決定表の全行、型と範囲、`legal.*` の内側、2 か所の判定の一致（ADR-0075） | 1 件でも |
+| バンドル | `config/` に触れたとき：決定表の全行、型と範囲、`legal.*` の内側、2 か所の判定の一致（ADR-0075） | 1 件でも |
 | エンジンの種類 | `crates/engine-*` に触れたとき：PR の種類（A・B・C）の記載、C の記録の形のバージョン（ADR-0074） | 欠け |
 
 **夜間の CI**：性質ベース（各 20 万試行）、参照との比べ（大きな生成）、前日の本番の形の生成の列の再生、シミュレーター（場面 100 万）、障害の注入（[quality.md](../quality.md) の 2.2 節）、縮めた規模の負荷、E2E の全部。失敗は翌朝の当番が `changes/` に起票する。
@@ -121,7 +121,7 @@ flowchart TB
 | 台帳 | `ledger`、`ledger-poster`、`reconcilers` | Ops、テックリード | 単独の日（他のお金の区分を出さない日）の 10〜15 時 |
 | エンジン | `sequencer`、`engine-host` | Ops、テックリード（B・C は QA も） | 予定した板の停止の時間（4.6 節） |
 | `custody` | 署名の境界の部品 | テックリードとセキュリティの 2 人 | 平日 10〜15 時。コールドの儀式の当日は凍結 |
-| 束 | 方針、規則の表、資産と銘柄の設定、`legal.*` | 種類ごとの署名（ADR-0075） | 種類ごと（4.9 節） |
+| バンドル | 方針、規則の表、資産と銘柄の設定、`legal.*` | 種類ごとの署名（ADR-0075） | 種類ごと（4.9 節） |
 | Terraform | ネットワーク、DB、MSK、ノード、アカウント | Ops（`custody` と `watch` はセキュリティも） | 平日 10〜16 時 |
 | アプリ | iOS、Android | PM、QA | 週 1 回の列車 |
 
@@ -202,14 +202,14 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `release.*` | kebab-case（`release.brokerage-quotes`） | 未完成の振る舞いを隠す。口座の単位で広げる。100% の後 30 日で消す | PM（Ops が指標を確かめる） |
 | `ops.*` | snake_case（`ops.trading_enabled.btc_jpy`） | 止めるだけ。当番が 1 人で止められる。開けるのは 2 人の承認 | Ops |
-| `legal.*` | 法務の結論の値（`legal.hot_ratio_max`） | 本番は法務の結論まで無効。署名つきの束で入れる（4.9 節） | 法務・財務の承認、Ops が適用 |
+| `legal.*` | 法務の結論の値（`legal.hot_ratio_max`） | 本番は法務の結論まで無効。署名つきのバンドルで入れる（4.9 節） | 法務・財務の承認、Ops が適用 |
 
 - AppConfig の環境は東京と大阪の両方に持ち、同じ変更で両方に入れる。片方だけの値の違いを、毎時の検査で見つける（大阪へ切り替えた時に違う値で動かないため。[ADR-0073](../decisions/0073-osaka-dr-and-market-restart.md)）。
 - `release.*` で、マッチングの規則・仕訳の型・署名の方針・スクリーニングの規則を切り替えるコードを、CI の lint で拒む（フラグを読む関数を、決めたパッケージから呼べなくする）。
 
-### 4.9 設定の束
+### 4.9 設定のバンドル
 
-方針と規則の表は、承認者が署名した束として出し、受け手が署名とバージョンを確かめる（ADR-0075）。署名の方針の切り替えは次の順で行う。
+方針と規則の表は、承認者が署名したバンドルとして出し、受け手が署名とバージョンを確かめる（ADR-0075）。署名の方針の切り替えは次の順で行う。
 
 ```mermaid
 sequenceDiagram
@@ -219,7 +219,7 @@ sequenceDiagram
     participant W as wallet-orchestrator
     participant PV as policy-verifier（custody）
 
-    CI->>OPS: 束（signing-policy v42、前のハッシュ、内容のハッシュ）
+    CI->>OPS: バンドル（signing-policy v42、前のハッシュ、内容のハッシュ）
     OPS->>A: 差分を見せる
     A-->>OPS: ハッシュへの署名（それぞれの鍵）
     opt 緩める変更
@@ -236,9 +236,9 @@ sequenceDiagram
     OPS->>OPS: 2 人の承認で自動の署名を開ける
 ```
 
-- 境界が有効にする束は常に 1 つで、v41 は v42 が有効になった時に `retired` になる。緩める変更の 24 時間は「有効にしてよい最も早い時刻」で、時刻だけで自動に切り替えない（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) の 2026-12-23 の注記）。
-- 規則の表と資産の設定は、束に有効の時刻を書き、受け手はその時刻から使う。判定の記録に規則のバージョンを残す。
-- 銘柄の設定は、束を sequencer を通した銘柄の設定の変更の入力にし、板の停止の時間の中で入れる。
+- 境界が有効にするバンドルは常に 1 つで、v41 は v42 が有効になった時に `retired` になる。緩める変更の 24 時間は「有効にしてよい最も早い時刻」で、時刻だけで自動に切り替えない（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) の 2026-12-23 の注記）。
+- 規則の表と資産の設定は、バンドルに有効の時刻を書き、受け手はその時刻から使う。判定の記録に規則のバージョンを残す。
+- 銘柄の設定は、バンドルを sequencer を通した銘柄の設定の変更の入力にし、板の停止の時間の中で入れる。
 
 ### 4.10 アプリのリリース
 
@@ -284,7 +284,7 @@ gantt
 | 段階のデプロイの中の自動のロールバック | runbooks の 3 節の条件 | 新しい組の重みを 0 に | [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
 | エンジンの入れ替えの後の要約の不一致 | `verifying` の確かめ | 前のビルドに戻し、同じ確かめ | 同上。縮めた入力の列を固定の列に足す |
 | 停止の時間の中で終わらない | 06:10 の時点で `cancel_only` に入っていない | 板を止めたまま、IC を立てる。取引中にしない | 前のビルドで再開してから原因を調べる |
-| 束の署名が足りない・古い | 受け手の確かめ | 有効にせず呼び出す | 束を作り直す |
+| バンドルの署名が足りない・古い | 受け手の確かめ | 有効にせず呼び出す | バンドルを作り直す |
 | 署名の方針の切り替えの途中で止まる | 手続き中の依頼が片付かない | 自動の署名は止めたまま。出金は承認に回る | 前のバージョンで開けるか、IC が判断 |
 | 東京と大阪のフラグの値の違い | 毎時の検査 | チケット | 同じ変更で揃える |
 | CI の経路の侵害の疑い | 来歴の証明の不一致、想定外のワークフロー | デプロイの関門が拒む。`custody` は 2 人の承認と受け手の確かめで止まる | セキュリティの手順 |
@@ -303,8 +303,8 @@ gantt
 
 - CI のロールは OIDC で短命にし、環境ごとに引き受けられる主体を絞る。`custody-prod` の主体は決めたワークフローだけ（4.5 節）。
 - 成果物は来歴の証明と SBOM を持ち、デプロイの関門が確かめる。
-- 束は、受け手が承認者の署名とバージョンの鎖を確かめる。CI や `prod` が破られても、承認のない方針・規則・`legal.*` は有効にならない（ADR-0075）。
-- エージェントは、本番と `custody` へのデプロイの経路、束の署名、レビューとデプロイの承認を持たない。
+- バンドルは、受け手が承認者の署名とバージョンの鎖を確かめる。CI や `prod` が破られても、承認のない方針・規則・`legal.*` は有効にならない（ADR-0075）。
+- エージェントは、本番と `custody` へのデプロイの経路、バンドルの署名、レビューとデプロイの承認を持たない。
 - テストの正解の変更は QA の承認を要する（4.3 節）。
 
 ## 8. テスト
@@ -312,7 +312,7 @@ gantt
 | ID | 種類 | 中身 |
 | --- | --- | --- |
 | PROP-DEL-1 | 性質 | 任意の `engine_build_change` を含む入力の列で、ビルドを `seq` で切り替えた再生の要約が、本番の要約と一致する |
-| PROP-DEL-2 | 性質 | 任意の束の列（署名の欠け、作成者の署名、同じ人の 2 つの署名、古いバージョン、前のハッシュの食い違い）で、受け手が有効にするのは規則を満たす束だけ（ADR-0075） |
+| PROP-DEL-2 | 性質 | 任意のバンドルの列（署名の欠け、作成者の署名、同じ人の 2 つの署名、古いバージョン、前のハッシュの食い違い）で、受け手が有効にするのは規則を満たすバンドルだけ（ADR-0075） |
 | DT-DEL-1 | 決定表 | 4.6 節の状態と遷移の表。運用の画面の入れ替えの操作が、表の行の外の遷移を拒む |
 | — | 障害の注入 | 署名の方針の切り替えの途中のバージョンの違い（staging）、エンジンの入れ替えの `verifying` での不一致 |
 
@@ -326,7 +326,7 @@ gantt
 | E1 | `build-provenance` | SBOM、来歴の証明、Rust の再現できるビルド、デプロイの関門 |
 | E1 | `deploy-stages-by-account` | Fargate の段階、口座の単位の割り当て、自動のロールバックの条件 |
 | E1 | `flags-and-legal-config` | フラグ、東京と大阪の値の検査、`release.*` の lint（roadmap の既存の Story に足す） |
-| E1 | `config-bundles` | 束の作り方、署名、受け手の確かめ（ADR-0075） |
+| E1 | `config-bundles` | バンドルの作り方、署名、受け手の確かめ（ADR-0075） |
 | E6 | `custody-pipeline` | `custody` の分かれた経路、2 人の承認、変更の記録 |
 | E6 | `signing-policy-rollout` | 署名の方針の切り替えの手順（4.9 節） |
 | E9 | `engine-swap-procedure` | `engine_build_change`、`shadow_testing` から `live` までの操作、ビルドを切り替える再生（ADR-0074） |
@@ -359,8 +359,8 @@ gantt
 | --- | --- | --- |
 | `engine_builds`（core） | `build_id`（バイナリのハッシュ）、`kind`（A・B・C）、`journal_format_version`、`artifact_ref`、`sbom_ref`、`created_at` | 再生に使うビルド |
 | `engine_swaps`（core） | `swap_id`、`pair`、`from_build`、`to_build`、`halt_seq`、`change_seq`、`state`、`halted_at`、`live_at` | 入れ替えの記録（状態は 4.6 節） |
-| `config_bundles`（core。`custody` は自分の写し） | `kind`、`version`、`prev_hash`、`content_hash`、`content_ref`、`effective_at`、`activated_at` | 束 |
-| `config_bundle_signatures`（core） | `kind`、`version`、`approver_id`、`role`、`signature`、`signed_at` | 束の署名 |
+| `config_bundles`（core。`custody` は自分の写し） | `kind`、`version`、`prev_hash`、`content_hash`、`content_ref`、`effective_at`、`activated_at` | バンドル |
+| `config_bundle_signatures`（core） | `kind`、`version`、`approver_id`、`role`、`signature`、`signed_at` | バンドルの署名 |
 
 **他の領域へ**
 

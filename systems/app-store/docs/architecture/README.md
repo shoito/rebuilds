@@ -79,12 +79,12 @@ flowchart TB
 | コンテナ | 役割 | 実行基盤 |
 | --- | --- | --- |
 | `developer-portal` | 開発者のサインイン、登録、組織と役割、提出、掲載情報、価格、売上の画面と API | Fargate（TypeScript） |
-| `package-processor` | 束の検査、バリアントの作成、チャンクの分割。信用しないファイルを開く唯一の場所 | 別アカウント `analysis-prod`。1 件ごとに捨てる Fargate のタスク（Rust） |
-| `findings-attestor` | 所見に署名する。束を開かない | `analysis-prod` |
+| `package-processor` | バンドルの検査、バリアントの作成、チャンクの分割。信用しないファイルを開く唯一の場所 | 別アカウント `analysis-prod`。1 件ごとに捨てる Fargate のタスク（Rust） |
+| `findings-attestor` | 所見に署名する。バンドルを開かない | `analysis-prod` |
 | 動的な検査 | アプリを実機とエミュレーターで動かし、振る舞いを記録する | 別アカウント `dynamic-analysis` の端末の群 |
 | `review-service` | 審査のステートマシン、待ち行列、審査員の画面、異議 | Fargate |
 | `enforcement-service` | 公開の後の措置、承認、停止の一覧の組み立て | Fargate。審査と別に配備する |
-| `signing-service` | 目録・停止の一覧・領収・開発者の証明書・ほかのストアの認可の一覧・信頼の束への署名。証拠を自分で確かめる | 別アカウント `signing-prod`、HSM |
+| `signing-service` | 目録・停止の一覧・領収・開発者の証明書・ほかのストアの認可の一覧・信頼のバンドルへの署名。証拠を自分で確かめる | 別アカウント `signing-prod`、HSM |
 | `storefront-api` | 端末のクライアント向けの API。商品の画面、更新の有無、目録の URL | Fargate |
 | `commerce-service` | 買い手のサインインと復旧、注文、権利、定期購入、返金、家族、開発者への通知 | Fargate |
 | `ledger-service` | 台帳、手数料、税、締め、支払い | Fargate |
@@ -92,7 +92,7 @@ flowchart TB
 | `integrity-service`・`review-writer` | 数えるかどうかの判断、数え直し、評価とレビュー | Fargate |
 | `operator-console` | ストアの中の人の画面と API。役割、JIT の権限、CS・T&S・法務の操作（[security-and-operations.md](security-and-operations.md) の 4.3 節） | Fargate。社の端末からだけ届く |
 | Aurora `catalog`・`commerce`・`ledger` | 3 つのクラスタ。1.2 の図では後の 2 つをまとめた | Aurora PostgreSQL 18 |
-| S3・CDN | 束の原本、チャンク、目録、停止の一覧 | 東京と大阪の S3、CDN 2 社 |
+| S3・CDN | バンドルの原本、チャンク、目録、停止の一覧 | 東京と大阪の S3、CDN 2 社 |
 | `install-agent`・`launch-guard` | 端末での検証と入れ替え、起動の前の確認 | 端末の OS の特権の部分（[device-contract.md](device-contract.md)） |
 | 見張りの端末、合成監視、心拍の受け手 | 本番の外から正しさを見る | 別アカウント `watch`（主は大阪） |
 | 承認と署名の照合、監査ログ | 本番の侵害だけでは隠せない形で照らす | 別アカウント `security`・`log-archive` |
@@ -101,7 +101,7 @@ flowchart TB
 
 原則は 5 つ。
 
-1. **端末は、ストアの根の署名だけを信じる。** CDN、途中の網、開発者の言い分を信じない（[ADR-0003](../decisions/0003-trust-chain-and-key-custody.md)）。
+1. **端末は、ストアの根の署名だけを信じる。** CDN、途中のネットワーク、開発者の言い分を信じない（[ADR-0003](../decisions/0003-trust-chain-and-key-custody.md)）。
 2. **止める力は段に分け、強い段ほど人を増やす。** 端末での停止を自動で効かせない（[ADR-0002](../decisions/0002-stopping-apps-after-release.md)）。
 3. **ストアが止まっても、入っているアプリと買った物は使える。** 端末の確認は手元で終わらせる（[ADR-0007](../decisions/0007-purchase-and-entitlement-model.md)）。
 4. **お金の正本は台帳、使える権利の正本は権利の出来事。** 片方からもう片方を推し量らない。
@@ -120,7 +120,7 @@ sequenceDiagram
     participant S as signing-service
     participant C as CDN
     participant T as 端末
-    D->>P: 開発者の鍵で署名した束を提出
+    D->>P: 開発者の鍵で署名したバンドルを提出
     P->>K: 隔離した環境で検査・分割
     K-->>R: 所見、バリアントのハッシュ
     R->>R: 自動の検査と人の審査
@@ -181,7 +181,7 @@ sequenceDiagram
 | 審査 | 提出の 50% 以上を 24 時間以内、90% を 48 時間以内。急ぎの審査、却下 1 件に異議 1 回。**欧州向けの報告（2024-12、2025-11）は、すべてのアプリとすべての更新を、自動の検査の後に人が審査すると書く**。審査の専門の人は 500 人以上。日本の提出についての同じ記述は見つけていない |
 | 公開の後 | 2025 年に、承認の後に中身をすり替えた 約 5.9 万のアプリを外した。日本のページは、既知のマルウェアが見つかればアプリの起動を止め、新しいインストールを取り消すと書く |
 | 署名 | 実行できるコードはすべて、本家の発行した証明書での署名が要る。証明書の前に身元を確かめる |
-| 配信 | 端末の種類ごとに要る部分だけを配る。段階のリリースは 7 日（1・2・5・10・20・50・100%）、合計 30 日まで止められる。手での更新は段階の対象外。同じ頁に、前のバージョンへ戻す機能の記述はない |
+| 配信 | 端末の種類ごとに要る部分だけを配る。段階のリリースは 7 日（1・2・5・10・20・50・100%）、合計 30 日まで止められる。手での更新は段階の対象外。同じページに、前のバージョンへ戻す機能の記述はない |
 | 定期購入 | 猶予は 3・16・28 日、請求の試みは 60 日。上位への変更はすぐ、下位は次の更新から。家族は最大 5 人 |
 | 領収 | 署名した取引（JWS）を端末で確かめる。サーバーへの通知は 5 回まで送り直す |
 | 日本の料率 | ストアの課金 26%、別の決済 21%、外へのリンク 15%（7 日以内）、ほかのストア 5%。小規模などの低い率は別にある |
@@ -273,7 +273,7 @@ S1 の 1 か月。1 ドル 150 円、単価はすべて想定で、見積もり�
 - 手数料の収入は、税抜きの売上 約 73 億円に、仮の率 20% をかけて 約 14.5 億円（率は PM の P4）。この表に、開発の人件費、T&S、問い合わせ、返金の損は入っていない。
 - **審査員**：提出 1 か月 3 万件。1 件 30 分、1 人が月に 120 時間を審査に使うと置く。二重の審査と異議で 15% を足す。
   - 自動の承認あり（全体の 40%、その 10% を後から人が見る）：（1.8 万 ＋ 0.12 万）× 0.5 時間 × 1.15 ÷ 120 ＝ 約 92 人。これは仕事の量と人の時間がちょうど釣り合う数で、**余裕がない**。
-  - 曜日と週の揺れ、急ぎの山を入れた待ち行列の試算では、人が見た分のうち 48 時間以内に終わる割合は、92 人で 28%、96 人で 64%、100 人で 89%、**104 人で 96%**、108 人で 98% だった（1 年を 20 回。提出の揺れの大きさも想定）。人の分だけで 90% を守れる最小として 104 人を置く。
+  - 曜日と週の揺れ、急ぎの集中を入れた待ち行列の試算では、人が見た分のうち 48 時間以内に終わる割合は、92 人で 28%、96 人で 64%、100 人で 89%、**104 人で 96%**、108 人で 98% だった（1 年を 20 回。提出の揺れの大きさも想定）。人の分だけで 90% を守れる最小として 104 人を置く。
   - 自動の承認なし：3 万 × 0.5 × 1.15 ÷ 120 ＝ 約 144 人。同じ余裕（13%）を足して 約 163 人。差の 約 59 人（約 4,700 万円）が、P2 で自動の承認を選んだ理由である。
   - 全部が想定で、`review-triage-poc` と影の評価の 3 か月で置き換える。
 - 費用のうち変わりやすいのは、CDN の単価と、更新 1 回の転送の量である。差分がまったく効かず平均 90 MB になれば、転送は 約 89 PB、CDN は 約 1.3 億円になる。
@@ -302,14 +302,14 @@ S1 の 1 か月。1 ドル 150 円、単価はすべて想定で、見積もり�
 | NFR-017 | アクセシビリティ | ストア・開発者・審査員の画面が WCAG 2.2 AA | 自動の検査と手動 |
 | NFR-018 | 個人の情報 | 開発者に渡す番号を、開発者の間で突き合わせられない | 性質 PROP-PRV-1 |
 
-- 3 つの DB で RPO の守り方が違う（[ADR-0098](../decisions/0098-osaka-recovery-with-stop-path-first.md)）。`ledger` は、複製が 60 秒遅れたら書き込みを止める。`commerce` は止めない。大阪との網の障害だけで購入が止まるのを避けるためで、遅れが 20 秒を超えたら呼び出す。失った注文は、提供者の請求の一覧、端末が持つ取引の証明、開発者への通知の記録から戻す。購入の 1 分を設定で強制しないことは、2026-12-23 に受け入れると決めた（DOC-060）。60 秒の遅れで失うのは、最大で 300 件/秒 × 60 ＝ 18,000 件、平均の約 3.9 件/秒なら 約 234 件である。`catalog` も止めないが、停止の行は、配った一覧と `signing_ledger` から戻す。
+- 3 つの DB で RPO の守り方が違う（[ADR-0098](../decisions/0098-osaka-recovery-with-stop-path-first.md)）。`ledger` は、複製が 60 秒遅れたら書き込みを止める。`commerce` は止めない。大阪とのネットワークの障害だけで購入が止まるのを避けるためで、遅れが 20 秒を超えたら呼び出す。失った注文は、提供者の請求の一覧、端末が持つ取引の証明、開発者への通知の記録から戻す。購入の 1 分を設定で強制しないことは、2026-12-23 に受け入れると決めた（DOC-060）。60 秒の遅れで失うのは、最大で 300 件/秒 × 60 ＝ 18,000 件、平均の約 3.9 件/秒なら 約 234 件である。`catalog` も止めないが、停止の行は、配った一覧と `signing_ledger` から戻す。
 
 ## 4. 技術スタック
 
 | 層 | 選んだもの | 理由 | エージェントにとっての理由 |
 | --- | --- | --- | --- |
 | API・Worker | TypeScript、Hono、Zod、Fargate | 他の題材と同じ | 型とスキーマで誤りが早く出る |
-| 束の処理・検証・署名 | Rust | メモリの安全。端末と同じ crate を使える | `cargo test` と試験のベクトルで、合否がはっきりする |
+| バンドルの処理・検証・署名 | Rust | メモリの安全。端末と同じ crate を使える | `cargo test` と試験のベクトルで、合否がはっきりする |
 | DB | Aurora PostgreSQL 18（3 クラスタ） | 条件つきの更新、一意の制約、RLS | 不変条件を制約で書ける |
 | 待ち行列 | SQS、outbox | 二重と順序の入れ替えを前提にできる | 他の題材の型を使える |
 | 検索 | OpenSearch、Sudachi | 日本語の名前の表記の揺れ | 順位の問いの集まりで確かめられる |
@@ -349,7 +349,7 @@ S1 の 1 か月。1 ドル 150 円、単価はすべて想定で、見積もり�
 | Stripe | 台帳（[ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md)）、冪等（[ADR-0004](../../../stripe/docs/decisions/0004-idempotency.md)）、熱い口座（[ADR-0016](../../../stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md)）、3 者の照合（[ADR-0017](../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)）、事業者の審査（[ADR-0022](../../../stripe/docs/decisions/0022-merchant-onboarding-and-kyc.md)）、通知の署名と送り直し（[ADR-0025](../../../stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md)） |
 | メルカリ | 期限で動く取引（[ADR-0002](../../../mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md)）、振込（[ADR-0038](../../../mercari/docs/decisions/0038-payout-batching-execution-and-failure-handling.md)）、日本語の検索（[ADR-0018](../../../mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md)）、不正の規則（[ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md)）、審査の案件（[ADR-0052](../../../mercari/docs/decisions/0052-review-cases-queues-and-appeals.md)） |
 | Coinbase | 根の鍵の式（[ADR-0034](../../../coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md)）、署名の方針の表（[ADR-0035](../../../coinbase/docs/decisions/0035-signing-policy-bundle-and-decision-table.md)）、承認者の鍵（[ADR-0036](../../../coinbase/docs/decisions/0036-approver-keys-and-approval-payload.md)）、`legal.*` の目録（[ADR-0062](../../../coinbase/docs/decisions/0062-legal-config-catalog-and-approval.md)） |
-| Netskope | 連番の付いた署名済みの束（[ADR-0034](../../../netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)）、障害の時の開け閉め（[ADR-0004](../../../netskope/docs/decisions/0004-fail-open-and-fail-closed.md)） |
+| Netskope | 連番の付いた署名済みのバンドル（[ADR-0034](../../../netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md)）、障害の時の開け閉め（[ADR-0004](../../../netskope/docs/decisions/0004-fail-open-and-fail-closed.md)） |
 | Dropbox | ブロックの区切りと名前（[ADR-0002](../../../dropbox/docs/decisions/0002-chunking-and-block-addressing.md)）、参照の数え方と消し方（[ADR-0019](../../../dropbox/docs/decisions/0019-block-refcount-and-gc-protocol.md)） |
 | YouTube | 異議の期限（[ADR-0048](../../../youtube/docs/decisions/0048-claim-dispute-appeal-state-machine-and-deadlines.md)）、分配の端数（[ADR-0057](../../../youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md)）、支払いと税の書類（[ADR-0058](../../../youtube/docs/decisions/0058-payouts-via-provider-and-tax-profile.md)） |
 | Shopify | 決済の試行の状態（[ADR-0035](../../../shopify/docs/decisions/0035-payment-attempt-states-and-result-normalization.md)）、消費税の端数（[ADR-0017](../../../shopify/docs/decisions/0017-consumption-tax-calculation-and-rounding.md)）、インボイスの書類（[ADR-0018](../../../shopify/docs/decisions/0018-invoice-documents-and-receipts.md)） |

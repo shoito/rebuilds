@@ -24,7 +24,7 @@ App Store の再構築に関する決定。リポジトリ共通の決定は [do
 | [0018](0018-submission-snapshots-and-live-pointer.md) | 提出の写しと、公開するものを指す仕組み | proposed |
 | [0019](0019-derived-change-class.md) | 再審査の級を、差分から機械で決める | proposed |
 | [0020](0020-declared-remote-behaviour.md) | サーバーで変わる中身の申告の形 | proposed |
-| [0022](0022-single-use-analysis-sandboxes.md) | 信用しない束を開く場所と、動かす場所 | proposed |
+| [0022](0022-single-use-analysis-sandboxes.md) | 信用しないバンドルを開く場所と、動かす場所 | proposed |
 | [0023](0023-what-counts-as-downloaded-code.md) | 後から取るもののうち、コードと見る線 | proposed |
 | [0024](0024-post-release-recheck-selection.md) | 公開の後の見直しの選び方と、気づかれない動かし方 | proposed |
 | [0026](0026-submission-transitions-and-signed-decisions.md) | 審査の遷移の書き方と、人の決定の証拠 | proposed |
@@ -32,7 +32,7 @@ App Store の再構築に関する決定。リポジトリ共通の決定は [do
 | [0028](0028-review-queue-order-and-assignment.md) | 審査の待ち行列の順と、割り当て | proposed |
 | [0029](0029-double-review-precedents-and-appeals.md) | 二重の審査・過去の例・異議のつなぎ方 | proposed |
 | [0031](0031-hybrid-signature-envelope.md) | 署名の封筒の形と、量子計算機に備えた 2 方式の署名 | proposed |
-| [0032](0032-expiry-revocation-and-trust-bundle.md) | 期限と失効が効く時と、信頼の束の配り方 | proposed |
+| [0032](0032-expiry-revocation-and-trust-bundle.md) | 期限と失効が効く時と、信頼のバンドルの配り方 | proposed |
 | [0033](0033-signing-evidence-and-daily-ledger.md) | 署名の前に自分で確かめる証拠と、署名の記録の照合 | proposed |
 | [0034](0034-developer-certificate-lifecycle.md) | 開発者の証明書の数・更新・漏れの時の扱い | proposed |
 | [0036](0036-variant-axes-and-splitting-rules.md) | バリアントを分ける軸と、分け方の規則のバージョン | proposed |

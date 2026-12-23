@@ -6,14 +6,14 @@ Shopify の再構築の設計。リポジトリ共通のルールはルートの
 
 - [docs/intent.md](docs/intent.md) — 何を、なぜ作るか
 - [docs/architecture/](docs/architecture/README.md) — 全体像、規模の段階、非機能要件、領域の計画
-- [docs/decisions/](docs/decisions/README.md) — ADR。特に 0002（ポッドとショップの置き場所）、0004（在庫の引き当て）、0005（チェックアウトのステートマシンと注文の一回性）、0007（テーマの言語）、0008（拡張の砂場）
+- [docs/decisions/](docs/decisions/README.md) — ADR。特に 0002（ポッドとショップの置き場所）、0004（在庫の引き当て）、0005（チェックアウトのステートマシンと注文の一回性）、0007（テーマの言語）、0008（拡張のサンドボックス）
 - [docs/quality.md](docs/quality.md)・[docs/roadmap.md](docs/roadmap.md)・[docs/runbooks/](docs/runbooks/README.md) — 品質の戦略、Epic と Story、SLO とフラッシュセールの運用
 
 ## この題材に固有の規則（開発リポジトリで守る）
 
 ### 本家の実装と名前
 
-- **核を自前で作る。** チェックアウト、在庫の引き当て、テーマの言語とレンダラー、関数の砂場の設計、ポッドとショップの移し替え、割引のエンジン、Admin API の費用の計算は自分で書く。本家のコード（Liquid の実装、本家の SDK・CLI・テーマ・アプリのひな形、内部の形式）を、核にも依存にも使わない。本家の技術ブログや開発者の文書の考え方を読むのはよいが、設計の文書に出典を書く（[リポジトリ共通の ADR-0007](../../docs/decisions/0007-no-reuse-of-original-implementation.md)、ADR-0001）。
+- **核を自前で作る。** チェックアウト、在庫の引き当て、テーマの言語とレンダラー、関数のサンドボックスの設計、ポッドとショップの移し替え、割引のエンジン、Admin API の費用の計算は自分で書く。本家のコード（Liquid の実装、本家の SDK・CLI・テーマ・アプリのひな形、内部の形式）を、核にも依存にも使わない。本家の技術ブログや開発者の文書の考え方を読むのはよいが、設計の文書に出典を書く（[リポジトリ共通の ADR-0007](../../docs/decisions/0007-no-reuse-of-original-implementation.md)、ADR-0001）。
 - **第三者の汎用の部品は、ADR に理由を書いた範囲でだけ使う。** WebAssembly の実行系（Wasmtime）、GraphQL の参照の実装（graphql-js）、検索のエンジン（OpenSearch）、AWS WAF などが当たる（ADR-0001、ADR-0008、ADR-0009）。
 - **公開の標準には合わせてよい。** GraphQL、OAuth 2.0、OpenID Connect、WebAssembly、HTTP のキャッシュ（`Cache-Control`、`stale-while-revalidate`）、schema.org の構造化データは、標準として受ける。
 - **本家の名前を識別子に使わない。** ドメイン（`admin.<brand>.<domain>`、ショップの既定のドメイン `<shop>.<brand>.<domain>`）、HTTP ヘッダー（`X-<Brand>-Access-Token`、`X-<Brand>-Hmac-Sha256`、`X-<Brand>-Webhook-Id`、`X-<Brand>-Storefront-Access-Token`）、トークンの接頭辞（`<brand>_at_`、`<brand>_sf_`）、グローバル ID（`gid://<brand>/Product/...`）、テンプレートの言語の拡張子は `<Brand>`・`<brand>` か独自の名前で書く（[リポジトリ共通の ADR-0006](../../docs/decisions/0006-brand-neutral-identifiers.md)）。
@@ -48,7 +48,7 @@ Shopify の再構築の設計。リポジトリ共通のルールはルートの
 - **テーマの言語は副作用を持たない。** テンプレートは、許可した値（drop）の読み出しと、決めたフィルターだけを使える。外部への通信、ファイル、任意のコードの評価（`eval`、`new Function`）を持たない。テンプレートを JavaScript のソースに変換して実行しない（ADR-0007）。
 - **テンプレートの実行には上限を付ける。** 実行の歩数、出力の大きさ、ループの回数、部品の入れ子の深さ、データの読み出しの回数に上限を置く。上限は運用の値で、コードで外さない（ADR-0007）。
 - **出力は既定でエスケープする。** HTML の文脈で値を出すときは、既定でエスケープする。エスケープを外すフィルター（`raw`）の使用は、テーマのチェックで警告にする（ADR-0007）。
-- **利用者のコード（関数）は WebAssembly の砂場でだけ動かす。** 燃料（命令の数）とメモリーの上限を付け、WASI の機能（時計・乱数・通信・ファイル・環境変数）を渡さない。輸入は自前の殻の入出力の関数だけにする。失敗・上限の超過は、関数の種類ごとに決めた「効果なし」の結果にする（ADR-0008）。
+- **利用者のコード（関数）は WebAssembly のサンドボックスでだけ動かす。** 燃料（命令の数）とメモリーの上限を付け、WASI の機能（時計・乱数・通信・ファイル・環境変数）を渡さない。輸入は自前の殻の入出力の関数だけにする。失敗・上限の超過は、関数の種類ごとに決めた「効果なし」の結果にする（ADR-0008）。
 - **Admin API の費用の上限を外さない。** 1 つのクエリの費用の上限、アプリとショップごとのバケットは、管理の画面（自社のアプリ）にも同じに当てる。内部の近道の API を作らない（ADR-0009）。
 
 ### 運用と入力

@@ -3,7 +3,7 @@
 入れた拡張、落ちた回数、拡張の状態、機械語、言語サーバー、レジストリの目録の写し。振る舞いは [extension-host-and-api.md](../extension-host-and-api.md)・[extension-registry.md](../extension-registry.md) の 4.6 節・[language-features.md](../language-features.md)、方針は [ADR-0006](../../decisions/0006-extension-isolation-permissions-and-api.md)・[ADR-0034](../../decisions/0034-local-stores-one-writer-per-file.md)・[ADR-0042](../../decisions/0042-extension-crash-attribution-and-quarantine.md)・[ADR-0045](../../decisions/0045-language-server-declaration-and-lifecycle.md)・[ADR-0066](../../decisions/0066-client-evaluated-extension-rollout.md)。
 
 - 2 節の表は `state/app.sqlite` にあり、書くのは `main` だけである。
-- 束などの大きなファイルは、`main` に頼まれた 1 つの `workspace-host` が取って置き、行は `main` が書く。
+- バンドルなどの大きなファイルは、`main` に頼まれた 1 つの `workspace-host` が取って置き、行は `main` が書く。
 - 入れている拡張の一覧は、どこにも送らない（REQ-REG-005）。
 
 ## 1. ER 図
@@ -57,7 +57,7 @@ S1 は 50 行まで（消した拡張の行を除く）。
 | `extension_id` | `TEXT` | NOT NULL | 主キー |
 | `version` | `TEXT` | NOT NULL | 今使うバージョン |
 | `kind` | `TEXT` | NOT NULL | `data`・`wasm`・`js` |
-| `bundle_sha256` | `BLOB` | NOT NULL | 束のハッシュ |
+| `bundle_sha256` | `BLOB` | NOT NULL | バンドルのハッシュ |
 | `source` | `TEXT` | NOT NULL | `registry`・`file`・`dev` |
 | `installed_at` | `INTEGER` | NOT NULL | |
 | `enabled`・`auto_update` | `INTEGER` | NOT NULL | 0・1 |
@@ -66,7 +66,7 @@ S1 は 50 行まで（消した拡張の行を除く）。
 | `next_version`・`next_bundle_sha256` | | NULL | 置いてある次のバージョン。`Idle` の時に替える |
 | `removed_at` | `INTEGER` | NULL | 消した時刻。30 日の後に、状態のファイルとこの行を消す |
 
-- 束は `extensions/<ID>/<version>/` に開いて置く。レジストリが組み立てた文法の WASM は、その下の `grammars/<言語>.wasm` に置く。
+- バンドルは `extensions/<ID>/<version>/` に開いて置く。レジストリが組み立てた文法の WASM は、その下の `grammars/<言語>.wasm` に置く。
 - **順**：取る → ハッシュを確かめる → 別の名前で開いて流す → 名前を変える → 行を書く。行がない場所は、次の起動で `main` が消す。
 - ファイルが壊れて `app.sqlite` を作り直す時は、`extensions/` の中を見て行を作り直す。権限への同意は別のファイル（`trust.sqlite`）にあるので、残る。
 
@@ -110,7 +110,7 @@ S1 は 50 行まで（消した拡張の行を除く）。
 
 ## 4. レジストリの目録の写し
 
-`tuf/ext-repo/` にあり、書くのは `main` だけ。網から取るのは、頼まれた 1 つの `workspace-host` である。
+`tuf/ext-repo/` にあり、書くのは `main` だけ。ネットワークから取るのは、頼まれた 1 つの `workspace-host` である。
 
 | ファイル | 中身 |
 | --- | --- |

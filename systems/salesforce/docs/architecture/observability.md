@@ -88,7 +88,7 @@ S1 の本番の組織が対象。Sandbox・試用は SLO の外（計測はす�
 | governor-limits | 組織ごとの DB の時間の割合、429 の率、`worker_queue_age_seconds{class}`、`tx_limit_peak_ratio{limit}` の p99、`LIMIT_EXCEEDED` の件数 |
 | orgs-users-and-auth | ログインの p95、ログインの失敗の率、SSO の失敗の率（IdP ごと）、トークンの発行の数、組織の作成の時間 |
 | audit | 監査のイベントの数、`audit_pending` の遅れ、ログインの履歴の書き込みの失敗、履歴の行の数と大きさ、錨の書き込みの成否 |
-| extensibility（E13） | 砂場の呼び出しの p95、実体化の時間、燃料の p99、`code_trigger_errors_total`、`code-runner` の再起動 |
+| extensibility（E13） | サンドボックスの呼び出しの p95、実体化の時間、燃料の p99、`code_trigger_errors_total`、`code-runner` の再起動 |
 | security | 出力の走査の件数、JIT・break-glass の数、全ての `*_overdue`、KMS の `Decrypt` の異常 |
 
 ## 4. 組織ごとの資源の使用量（ADR-0058）

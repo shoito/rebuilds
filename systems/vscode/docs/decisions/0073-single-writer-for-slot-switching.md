@@ -24,7 +24,7 @@ date: 2026-12-23
 | ファイル | 書く者 | 中身 |
 | --- | --- | --- |
 | `slots.json` | `launcher` | `current`、`previous`、`avoided` |
-| `staged.json` | `updater` | 置き終えた番号、束のハッシュ、目録の `avoid` |
+| `staged.json` | `updater` | 置き終えた番号、バンドルのハッシュ、目録の `avoid` |
 | `good/<番号>` | 本体（`main`） | 「良い」の時刻。1 回だけ作り、書き換えない |
 | `attempts.log` | `launcher` | 起動の試みと終わり方 |
 

@@ -12,7 +12,7 @@
 
 - **カード番号（PAN）・セキュリティコードを持つ列はない。** 持つのは提供者の参照の ID、正規の結果、理由のコード、提供者が返すブランドと下 4 桁だけ（[ADR-0006](../../decisions/0006-payments-via-providers.md)、[security.md](../security.md) の 7 節）。CI の走査で、どの表・ログにもカード番号の形（Luhn の通る 13〜19 桁）が現れないことを確かめる。
 - 提供者の能力（`provider_capabilities`）はコードの定数で、表に持たない。
-- 遮断器の状態は Valkey の `{<shop_id>}:pcb:<provider>:<method>`（失ってよい。[stores.md](stores.md) の 1.1 節）。
+- サーキットブレーカーの状態は Valkey の `{<shop_id>}:pcb:<provider>:<method>`（失ってよい。[stores.md](stores.md) の 1.1 節）。
 
 ## 1. ER 図
 
@@ -110,7 +110,7 @@ erDiagram
 | `state` | `text` | NOT NULL | `'created'` | |
 | `outcome` | `text` | NULL | — | 最後の正規の結果（`authorized`・`captured`・`awaiting_payment`・`processing`・`failed`・`canceled`・`expired`・`not_found`） |
 | `reason_code` | `text` | NULL | — | 正規化した拒否・失敗の理由 |
-| `provider_failure` | `boolean` | NOT NULL | `false` | 提供者の障害の理由か（遮断器に数える） |
+| `provider_failure` | `boolean` | NOT NULL | `false` | 提供者の障害の理由か（サーキットブレーカーに数える） |
 | `provider_ref` | `text` | NULL | — | 提供者の参照の ID。`createSession` の時間切れでは NULL |
 | `session_payload` | `jsonb` | NULL | — | リダイレクトの URL、入力部品の値、支払いの番号の表示の値（カード番号を含まない） |
 | `authorized_amount`・`captured_amount` | `bigint` | NOT NULL | `0` | |

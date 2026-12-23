@@ -102,7 +102,7 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `account-key-wraps` | AK と、手段ごとの包み |
 | `vault-ref` | 別の言語の素直な実装 |
 | `evil-server-base` | 暗号文と方式の嘘 |
-| `core-bindings` | WebAssembly、Swift、Kotlin の束縛 |
+| `core-bindings` | WebAssembly、Swift、Kotlin のバインディング |
 | `external-review-1` | E2・E3 の外部のレビューと、指摘の対応 |
 | `hpke-box-and-sign` | 公開鍵の包みと署名（ADR-0016） |
 | `crypto-review-package` | 表 CR、鍵の図、表 LBL・CTX をまとめた依頼書 |
@@ -118,7 +118,7 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | `two-step-login` | TOTP、パスキー、回復コード |
 | `passkey-unlock` | PRF での解錠と、対応しないときの案内 |
 | `device-approval` | 新しい端末を、登録済みの端末で承認する |
-| `opaque-load-poc` | 山と攻撃の時の処理 |
+| `opaque-load-poc` | ピークと攻撃の時の処理 |
 | `account-rekey` | 侵害の疑いの時の入れ替え（ADR-0017） |
 | `device-sessions-and-step-up` | 端末の一覧と、守りを弱める操作のやり直し（ADR-0022） |
 | `password-change-and-resend` | 変更、ほかの端末を切る、復旧の後の送り直し |
@@ -248,7 +248,7 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 
 | Story | 内容 |
 | --- | --- |
-| `morning-unlock-poc`・`load-and-dr-drill` | 朝の山、大阪への切り替え |
+| `morning-unlock-poc`・`load-and-dr-drill` | 朝のピーク、大阪への切り替え |
 | `external-pentest` | K1・K2 を含む外部の診断 |
 | `security-explanation` | 攻撃者の表に合わせた、利用者向けの説明 |
 | `legal-sign-off` | L1〜L11 の結論の反映 |

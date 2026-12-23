@@ -1038,7 +1038,7 @@
       <div class="card"><h3>Ops</h3><ul>
         <li>支給日の前の 5 営業日だけ給与の経路に 99.95% の SLO を置き、デプロイを凍結する運用（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
         <li>支給日の前にリージョンが落ちても、大阪で振込ファイルを作り直して当日中に出す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
-        <li>規則表をコードと別の署名した束で出し、取り込みと照合を別の人が行って改正の暦で公開する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>規則表をコードと別の署名したバンドルで出し、取り込みと照合を別の人が行って改正の暦で公開する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/runbooks/README.md">runbooks/README.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
         <li>ゴールデンデータの期待値の決定、規則表の照合と公開、並行稼働からの切り替えの判定は人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/roadmap.md">roadmap.md</a>）</li>

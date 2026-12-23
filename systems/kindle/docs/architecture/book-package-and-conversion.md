@@ -15,9 +15,9 @@
 
 持つもの：
 
-- 受ける形（EPUB 3、DOCX、画像の束）と、その検査の表（DT-INTAKE、DT-CHECK）
+- 受ける形（EPUB 3、DOCX、画像のまとまり）と、その検査の表（DT-INTAKE、DT-CHECK）
 - Book IR の形と、入稿の文字の帳簿
-- 変換の仕事の状態、砂場、上限
+- 変換の仕事の状態、サンドボックス、上限
 - パッケージの部分と目録（`book-package`）
 - 変換の直しの広げ方と、端末への届け方（DT-BUILD）
 
@@ -51,7 +51,7 @@
 | 受ける形 | DOC・DOCX、KPF、EPUB、HTML、RTF、TXT、PDF。固定レイアウトの MOBI は 2025 年 3 月に終えた | [対応する形](https://kdp.amazon.com/en_US/help/topic/G200634390) |
 | PDF の言語 | 英語、フランス語、ドイツ語など 9 言語。日本語はない | 同上 |
 | EPUB の確かめ | 投稿の前に、本家のプレビューの道具で確かめることを勧める。EPUBCheck には触れていない | 同上 |
-| 入稿の大きさの上限 | この頁には書かれていない | **未検証** |
+| 入稿の大きさの上限 | このページには書かれていない | **未検証** |
 | 変換の作り、配る形、部分の分け方 | 公式の資料で確かめていない | **未検証** |
 
 使う標準と部品：
@@ -182,7 +182,7 @@ Ledger   = { moved[code, source, count], dropped[code, source, count] }
 sequenceDiagram
     participant W as 作者
     participant C as catalog-service
-    participant V as book-convert（砂場）
+    participant V as book-convert（サンドボックス）
     participant P as package-sealer
     participant S as 公開の保管
 
@@ -203,7 +203,7 @@ sequenceDiagram
     end
 ```
 
-- 砂場の区画・資格・作り直しは [Dropbox の ADR-0032](../../../dropbox/docs/decisions/0032-sandboxed-preview-pipeline.md)、仕事の貸し出しと確定は [YouTube の ADR-0014](../../../youtube/docs/decisions/0014-pipeline-task-leases-and-idempotent-outputs.md) の形を引き継ぐ。
+- サンドボックスの区画・資格・作り直しは [Dropbox の ADR-0032](../../../dropbox/docs/decisions/0032-sandboxed-preview-pipeline.md)、仕事の貸し出しと確定は [YouTube の ADR-0014](../../../youtube/docs/decisions/0014-pipeline-task-leases-and-idempotent-outputs.md) の形を引き継ぐ。
 - プレビューは、暗号化の前の部分を、その作者だけに短い期限の URL で渡す。読者と同じ `typeset-core` で組む。
 
 ### 6.2 状態
@@ -215,7 +215,7 @@ sequenceDiagram
 | `received` | 仕事が始まる | `converting` |
 | `converting` | 「止める」がある | `needs_fix` |
 | `converting` | 「止める」がない | `awaiting_author` |
-| `converting` | 砂場の失敗（3 回まで） | `received` |
+| `converting` | サンドボックスの失敗（3 回まで） | `received` |
 | `converting` | 4 回目の失敗、時間の上限 | `failed`（Dev が調べる。作者には「調べています」） |
 | `needs_fix` | 直した入稿 | 新しい仕事を作り、この仕事は `superseded` |
 | `awaiting_author` | 作者が申し込む | `sealing` |
@@ -366,7 +366,7 @@ gantt
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| 砂場の異常終了、時間の上限 | 仕事の期限切れ | ほかの仕事は進む。3 回やり直して `failed` | Dev が入稿の形を調べ、同じ形の自作のファイルをテストに足す |
+| サンドボックスの異常終了、時間の上限 | 仕事の期限切れ | ほかの仕事は進む。3 回やり直して `failed` | Dev が入稿の形を調べ、同じ形の自作のファイルをテストに足す |
 | 変換の待ちが増える | 待ちの時間 | 新しい入稿を、作り直しより先にする。作り直しの速さを下げる（`ops.rebuild_rate`） | 台数を足す |
 | 文字の差が出た | CHK-01 | その本を止める。同じ変換のバージョンで 3 作品を超えたら、変換の公開を全部止める | 戻して直す |
 | 署名の鍵が使えない | `package-sealer` の失敗 | 公開だけが待つ。読者には影響しない | 鍵の回復の後に続きから |
@@ -379,7 +379,7 @@ gantt
 
 | 項目 | 値 |
 | --- | --- |
-| 入稿のファイル | EPUB・DOCX 500 MB、画像の束 2 GB |
+| 入稿のファイル | EPUB・DOCX 500 MB、画像のまとまり 2 GB |
 | 展開した後の合計 | 8 GB。1 つのファイルで圧縮の 200 倍まで |
 | 入れ物の中のファイルの数 | 20,000。入れ子の ZIP は開かない |
 | XML の深さ | 256。外の実体と DTD の取り込みはしない |
@@ -391,7 +391,7 @@ gantt
 
 ## 11. セキュリティ
 
-- 入稿を開くのは砂場の中だけ。砂場は、鍵・DB・外への通信を持たない（[ADR-0025](../decisions/0025-conversion-sandbox-and-sealer.md)）。
+- 入稿を開くのはサンドボックスの中だけ。サンドボックスは、鍵・DB・外への通信を持たない（[ADR-0025](../decisions/0025-conversion-sandbox-and-sealer.md)）。
 - 平文の部分は、公開までの中間の保管にだけ置き、公開か取り下げから 7 日で消す。
 - 入稿の元のファイルは、別の鍵で暗号化して持つ。読めるのは、変換の仕事と、手続きを経た Dev だけ。期間は [ADR-0005](../decisions/0005-book-package-and-conversion.md) のとおり。
 - 本文・題・作者の説明を、ログ・トレース・キューの中身に入れない。仕事は ID で指す。
@@ -417,7 +417,7 @@ gantt
 | --- | --- | --- |
 | E2 | `source-text-ledger` | `source-text` と、並びの照らし合わせ（`epub-reflow-conversion` の前） |
 | E2 | `intake-checks` | DT-INTAKE と DT-CHECK、作者へ返す形 |
-| E2 | `image-bundle-conversion` | 画像の束、名前の順の確認 |
+| E2 | `image-bundle-conversion` | 画像のまとまり、名前の順の確認 |
 | E2 | `package-sealer` | 部分の鍵、暗号化、目録の署名（`package-and-encryption` を 2 つに分ける） |
 | E2 | `rebuild-pipeline` | 標本の選び方、速さの調整、差し戻し（`converter-rollout` の一部） |
 | E4 | `build-pickup` | 端末での作り直しの受け取りと入れ替え |

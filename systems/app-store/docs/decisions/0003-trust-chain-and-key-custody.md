@@ -11,7 +11,7 @@ date: 2026-12-23
 
 - 作ったのは、登録した開発者である。
 - ストアの審査を通った、そのビルドである。
-- CDN や途中の網で書き換えられていない。
+- CDN や途中のネットワークで書き換えられていない。
 
 ストアは、開発者が出したものを端末の種類ごとに分けて配る（[ADR-0006](0006-variant-delta-and-staged-distribution.md)）。開発者の署名は、分けた後のファイルには付いていない。だれかが付け直す必要がある。
 
@@ -34,17 +34,17 @@ date: 2026-12-23
 | 鍵 | 持ち主と置き場所 | 署名するもの | 期間 |
 | --- | --- | --- | --- |
 | `store-root`（今のものと予備の 2 つ） | オフラインの HSM。5 人のうち 3 人で使う（[Coinbase の ADR-0034](../../../coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md) の形） | 下の中間の鍵の証明書だけ | 15 年 |
-| `variant-signing` | `signing-prod` の HSM。取り出せない | バリアントの目録 | 使うのは 2 年。証明書は 3 年で、使い始める 1 年前に次を信頼の束で配る |
+| `variant-signing` | `signing-prod` の HSM。取り出せない | バリアントの目録 | 使うのは 2 年。証明書は 3 年で、使い始める 1 年前に次を信頼のバンドルで配る |
 | `stoplist-signing` | 同上 | 停止の一覧 | 同上 |
 | `receipt-signing` | 同上 | 領収と権利の証明 | 同上 |
 | `developer-ca` | 同上 | 開発者の証明書 | 同上 |
 | `store-registry-signing` | 同上 | ほかのストアの認可の一覧（[ADR-0087](0087-baseline-only-path-and-store-registry.md)） | 同上 |
-| 開発者の鍵 | 開発者の手元（できれば機器の中） | 提出する束 | 証明書は 1 年 |
+| 開発者の鍵 | 開発者の手元（できれば機器の中） | 提出するバンドル | 証明書は 1 年 |
 
 - 用途ごとに中間の鍵を分ける。領収の鍵で、アプリには署名できない。端末は、鍵の用途も確かめる。
 - 端末は、根を 2 つ持って出荷される。片方が使えなくなっても、もう片方で新しい中間の鍵を配れる。
 - **バリアントの目録**は、アプリの ID、ビルドの番号、バリアントの条件、全チャンクのハッシュの根、開発者の証明書の ID、求める権限、**配る先**（このストアと、ほかのストアの ID）、審査の決定の ID を持つ。欄の全部は [ADR-0037](0037-manifest-chunks-and-pack-files.md) にある。
-- 署名は 2 方式（楕円曲線と ML-DSA）を組にする。領収と開発者の鍵だけは楕円曲線の 1 方式にする（[ADR-0031](0031-hybrid-signature-envelope.md)）。受け入れる中間の鍵と方式は、根が署名する信頼の束で配る（[ADR-0032](0032-expiry-revocation-and-trust-bundle.md)）。
+- 署名は 2 方式（楕円曲線と ML-DSA）を組にする。領収と開発者の鍵だけは楕円曲線の 1 方式にする（[ADR-0031](0031-hybrid-signature-envelope.md)）。受け入れる中間の鍵と方式は、根が署名する信頼のバンドルで配る（[ADR-0032](0032-expiry-revocation-and-trust-bundle.md)）。
 - `signing-service` は、審査の承認（[ADR-0004](0004-review-pipeline-and-human-decisions.md)）と、`package-processor` の出力のハッシュの一致を、自分で確かめてから署名する。呼んだ側の言い分だけでも、DB の行だけでも署名しない。人の決定は、`signing-prod` が持つ名簿の鍵の署名で確かめる（[ADR-0033](0033-signing-evidence-and-daily-ledger.md) の DT-KEY-3）。
 - 端末の検証は `crates/store-verify` の 1 つで行う。更新では、アプリの ID が同じで、ビルドの番号が今より大きいことも確かめる。
 

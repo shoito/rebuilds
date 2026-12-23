@@ -149,7 +149,7 @@ field_history(org_id, object_id, record_id, changed_at, source_id, seq, field_no
 ### 5.3 読み
 
 - `GET /api/v1/objects/{object}/records/{id}/history?cursor=`：新しい順、1 ページ 200 件。レコードの画面の「項目の履歴」の関連リスト。レコードの読みの判定は主のクラスタのデータ層で行い、読めたら `history` の reader から `(org_id, record_id)` で引く。
-- レポートの型 `<object>_field_history`（主は履歴、親はレコード）を、有効にしたオブジェクトごとに作る（[reports-and-dashboards.md](reports-and-dashboards.md) の 3.1 節）。主のクラスタのレコードと SQL で結べないので、親のレコードの条件と共有を主の reader で先に絞って ID の束を作り、`history` の reader を ID の束で引いて結ぶ。
+- レポートの型 `<object>_field_history`（主は履歴、親はレコード）を、有効にしたオブジェクトごとに作る（[reports-and-dashboards.md](reports-and-dashboards.md) の 3.1 節）。主のクラスタのレコードと SQL で結べないので、親のレコードの条件と共有を主の reader で先に絞って ID のまとまりを作り、`history` の reader を ID のまとまりで引いて結ぶ。
 - **権限**：
   - そのレコードを `read` 以上で読めること（共有の判定。ごみ箱のレコードは、ごみ箱を読める人だけ）。
   - 行の項目を、**読みの時の**見る人が読めること（FLS）。読めない項目の行は返さない（件数にも出さない）。[sharing-and-record-access.md](sharing-and-record-access.md) の 3.4 節の「項目の変更の履歴」の行と同じ。

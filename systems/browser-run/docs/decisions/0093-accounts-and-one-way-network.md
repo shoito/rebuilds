@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context
 
-[ADR-0002](0002-microvm-isolation-and-threat-model.md) の表は、VM からホストへ抜けられた段 3 で「ホストから届くのは `fleet-api` と `egress-proxy` だけ」とした。[ADR-0006](0006-egress-proxy-and-ssrf.md) は、`egress-proxy` を、内部への経路を持たない専用の VPC に置くとした。これを、AWS のアカウントと網の形に落とす。
+[ADR-0002](0002-microvm-isolation-and-threat-model.md) の表は、VM からホストへ抜けられた段 3 で「ホストから届くのは `fleet-api` と `egress-proxy` だけ」とした。[ADR-0006](0006-egress-proxy-and-ssrf.md) は、`egress-proxy` を、内部への経路を持たない専用の VPC に置くとした。これを、AWS のアカウントとネットワークの形に落とす。
 
 ホストには、ほかにも出入りするものがある：CDP の中継、計測、ログ、ダウンロードしたファイル、VM のイメージ。1 つずつホストから外へ道を足すと、段 3 で届く先が増える。
 
@@ -33,7 +33,7 @@ date: 2026-12-23
 | `egress-prod` | `egress-proxy` の VPC。インターネットへ出る。`prod`・`vault-prod` への経路を持たない |
 | `watch` | 見張り（[ADR-0100](0100-independent-watch-and-session-canaries.md)）。主は大阪 |
 
-### 網の向き
+### ネットワークの向き
 
 | 始める側 | 相手 | 道 | 用途 |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ date: 2026-12-23
 
 ## Consequences
 
-- 良くなること：段 3 の表の行が、網の設定で確かめられる。ホストの資格を盗んでも、使える AWS の権限がない。
+- 良くなること：段 3 の表の行が、ネットワークの設定で確かめられる。ホストの資格を盗んでも、使える AWS の権限がない。
 - 引き受けるコスト：
   - AMI が大きくなり、部品 1 つの直しでも、AMI を作り直して入れ替える。
   - ファイルとログの取り出しを、`prod` の側に作る必要がある。

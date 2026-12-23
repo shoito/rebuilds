@@ -329,7 +329,7 @@
       <h3><a href="systems/shopify/docs/primer/index.html">Shopify</a></h3>
       <p class="hook" data-subject="shopify">20 万人が押し寄せても、なぜ売り越さないのか</p>
       <p class="card-meta"><span class="level">標準</span>約 25 分</p>
-      <p class="kw">フラッシュセールの在庫と売り越しの防止、チェックアウトと注文の一意、ポッドのシャーディング、テーマの言語、拡張の砂場</p>
+      <p class="kw">フラッシュセールの在庫と売り越しの防止、チェックアウトと注文の一意、ポッドのシャーディング、テーマの言語、拡張のサンドボックス</p>
       <div class="links">
         <a href="systems/shopify/docs/primer/index.html">資料</a>
         <a href="systems/shopify/docs/primer/index.html#summary">5 分の要点</a>
@@ -526,7 +526,7 @@
   <p class="hint" style="margin:-.4em 0 14px">PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材です。各題材の資料の最初の節「この題材から学べること」に、ロールごとの学びと、読む設計の文書をまとめています。</p>
   <div class="grid roles">
     <div class="card"><div class="genre">範囲の切り方、成功の基準、法務の結論待ちの扱い</div><h3>PM</h3><ul class="role-list"><li><a href="systems/slack/docs/primer/index.html#learn">Slack</a>：spec・plan・quality が揃った変更の実例。価値を 3 つに絞り、未読数を近似と割り切る</li><li><a href="systems/mercari/docs/primer/index.html#learn">メルカリ</a>：法令の結論を待つ値を設定に切り出し、結論まで本番で有効にしない</li><li><a href="systems/uber/docs/primer/index.html#learn">Uber</a>：制度の線引き（運送の主体）から範囲を決め、法令の論点をフラグと記録で本番の関門にする</li><li><a href="systems/workday/docs/primer/index.html#learn">Workday</a>：誤り 0 件のゴールデンデータと 3 か月の並行稼働を、切り替えの判定にする</li></ul></div>
-    <div class="card"><div class="genre">不変条件を DB とプロトコルで守る設計</div><h3>Dev</h3><ul class="role-list"><li><a href="systems/airbnb/docs/primer/index.html#learn">Airbnb</a>：日付の範囲の排他の制約で、同じ夜を二度売らないことを DB が拒む</li><li><a href="systems/shopify/docs/primer/index.html#learn">Shopify</a>：熱い在庫の行を分け、注文をちょうど 1 回にし、他人のコードを砂場で動かす</li><li><a href="systems/github/docs/primer/index.html#learn">GitHub</a>：3 つの複製の合意で、成功を返した push を失わない</li><li><a href="systems/notion/docs/primer/index.html#learn">Notion</a>：テキストは CRDT、構造はサーバーの順序と使い分け、最初から論理シャードを持つ</li></ul></div>
+    <div class="card"><div class="genre">不変条件を DB とプロトコルで守る設計</div><h3>Dev</h3><ul class="role-list"><li><a href="systems/airbnb/docs/primer/index.html#learn">Airbnb</a>：日付の範囲の排他の制約で、同じ夜を二度売らないことを DB が拒む</li><li><a href="systems/shopify/docs/primer/index.html#learn">Shopify</a>：熱い在庫の行を分け、注文をちょうど 1 回にし、他人のコードをサンドボックスで動かす</li><li><a href="systems/github/docs/primer/index.html#learn">GitHub</a>：3 つの複製の合意で、成功を返した push を失わない</li><li><a href="systems/notion/docs/primer/index.html#learn">Notion</a>：テキストは CRDT、構造はサーバーの順序と使い分け、最初から論理シャードを持つ</li></ul></div>
     <div class="card"><div class="genre">性質ベーステスト、シミュレーター、参照の実装</div><h3>QA</h3><ul class="role-list"><li><a href="systems/linear/docs/primer/index.html#learn">Linear</a>：本物の同期のコードを決定的なシミュレーターで毎晩 20 万の列に通す</li><li><a href="systems/stripe/docs/primer/index.html#learn">Stripe</a>：お金の不変条件を性質にし、コネクタの障害注入と照合で確かめ続ける</li><li><a href="systems/workday/docs/primer/index.html#learn">Workday</a>：給与の期待値を、実装と独立したゴールデンデータセットで持つ</li><li><a href="systems/auth0/docs/primer/index.html#learn">Auth0</a>：RFC から拒否の側のテストを作り、通してはいけない要求を先に決める</li></ul></div>
     <div class="card"><div class="genre">SLO、題材に固有の runbook、外から来る変化への備え</div><h3>Ops</h3><ul class="role-list"><li><a href="systems/datadog/docs/primer/index.html#learn">Datadog</a>：監視のサービス自身を、別のアカウントの自己監視とデッドマンスイッチで見張る</li><li><a href="systems/zoom/docs/primer/index.html#learn">Zoom</a>：音声と映像の体感の品質を、回線の劣化の下の数値の SLO にする</li><li><a href="systems/gmail/docs/primer/index.html#learn">Gmail</a>：送信の評判、IP のブロックリスト、迷惑メールの波を運用の手順で扱う</li><li><a href="systems/google-calendar/docs/primer/index.html#learn">Google カレンダー</a>：tz データベースの改正という、外から来る時限の変更を運用で受ける</li></ul></div>
   </div>

@@ -185,7 +185,7 @@
 | 要るディスク | × 1.45（索引の余分 10%、Linux の予約 5%、OpenSearch Service の予約 20% を合わせた、AWS の手引きの係数。[Calculating storage requirements](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp-storage.html)、2026-09-28 に確認） | 約 1.75TB |
 | シャード | 16 索引 × 主 2 × 2（複製） | 64（主シャード 1 つ約 19GB。検索の速さが大事な用途の目安 10〜30GB の内。[Choosing the number of shards](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp-sharding.html)、2026-09-28 に確認） |
 | メモリー | 検索の速さのため、データ（1.2TB）の 1/4 以上をページキャッシュとヒープに載せる | 約 300GB 以上 |
-| CPU | 検索 40 件/秒（対話の 2%）× 1 ページ 3,000 件の固定の候補の束（毎回 1 回）＋参照の候補、索引の書き込みのピーク 約 2,000 文書/秒（まとめて `_bulk`） | 約 40〜50 vCPU |
+| CPU | 検索 40 件/秒（対話の 2%）× 1 ページ 3,000 件の固定の候補のバッチ（毎回 1 回）＋参照の候補、索引の書き込みのピーク 約 2,000 文書/秒（まとめて `_bulk`） | 約 40〜50 vCPU |
 
 - 構成：`r7g.2xlarge.search`（8 vCPU・64GB）× 6 で、メモリー 384GB・48 vCPU・gp3 500GB × 6（3TB、使用 約 58%）。3 AZ に 2 つずつ置き、1 つの AZ を失っても複製で全ての主シャードが残る。専用のマスター `m7g.large.search` × 3。
 - 3 台（`r7g.xlarge`、合計 96GB）では、メモリーがデータの 1/12 しかなく、ディスクも 1 台あたり 600GB 近くになり、1 台の障害で残りの 2 台に全てが寄る。

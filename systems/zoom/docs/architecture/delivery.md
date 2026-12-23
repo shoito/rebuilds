@@ -88,7 +88,7 @@ Media impairment report (Chrome 1xx, 5 runs, median)   base = main@<sha> (7-day 
 ```
 
 - 参加者ごとに条件を変えられる（例：`mixed-3` は `ns-p3` の下りだけ 500 kbps）。
-- 公開の IP の代わりに、名前空間の IP を Media Node の `announcedAddress` にする。網の規則（`iptables`・`nftables`）で UDP を落とす、443 だけにする、などの経路の条件も作る（[network-traversal.md](network-traversal.md) の 12.1 節）。
+- 公開の IP の代わりに、名前空間の IP を Media Node の `announcedAddress` にする。ネットワークの規則（`iptables`・`nftables`）で UDP を落とす、443 だけにする、などの経路の条件も作る（[network-traversal.md](network-traversal.md) の 12.1 節）。
 - CPU は、ブラウザと Media Node を別のコアに固定する（結果の揺れを減らす）。
 
 ### 3.2 条件

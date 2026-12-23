@@ -3,7 +3,7 @@ status: accepted
 date: 2026-10-10
 ---
 
-# ADR-0051: 規則は YAML の宣言（比べ・and・or・not・in だけの小さな式）で書いて `rules_version` の束として出し、全部の有効な規則を評価して重い順で 1 つにまとめる。`block` は完全な一致の事実だけの規則に限ることを束を作る時に検査する。新しい規則は 7 日の影の評価・審査の判定との一致・T&S の責任者の承認の後に有効にし、評価に使った事実の写しを残す
+# ADR-0051: 規則は YAML の宣言（比べ・and・or・not・in だけの小さな式）で書いて `rules_version` のバンドルとして出し、全部の有効な規則を評価して重い順で 1 つにまとめる。`block` は完全な一致の事実だけの規則に限ることをバンドルを作る時に検査する。新しい規則は 7 日の影の評価・審査の判定との一致・T&S の責任者の承認の後に有効にし、評価に使った事実の写しを残す
 
 詳細は [trust-and-safety.md](../architecture/trust-and-safety.md) の 7 節。
 
@@ -15,7 +15,7 @@ date: 2026-10-10
 
 ## Options
 
-1. **開発リポジトリの YAML の宣言（小さな式）と束の検査、重い順のまとめ、影の評価と承認**
+1. **開発リポジトリの YAML の宣言（小さな式）とバンドルの検査、重い順のまとめ、影の評価と承認**
 2. 規則を TypeScript のコードで書く
 3. 運用の画面で規則を直接編集し、即時に効かせる
 
@@ -24,10 +24,10 @@ date: 2026-10-10
 1 を採用する。
 
 - 規則：`id`、`version`、`state`（`shadow`・`active`・`retired`）、`applies_to`、`policy`、`when`（事実と定数の比べ、`all`・`any`・`not`、`in`、`exists`）、`then`（`outcome`、`queue`、`reason`、アカウントへの `suggest`）。繰り返し・関数・外部の呼び出しを持たない。
-- 束を作る時の検査：`block` の規則は、`when` が完全な一致の事実（`signal.photo_blocklist_exact`、`signal.term_exact_block`、`listing.category_prohibited`）だけでできていること。ID とバージョンの重なりがないこと。全規則に表駆動テストの行があること。
+- バンドルを作る時の検査：`block` の規則は、`when` が完全な一致の事実（`signal.photo_blocklist_exact`、`signal.term_exact_block`、`listing.category_prohibited`）だけでできていること。ID とバージョンの重なりがないこと。全規則に表駆動テストの行があること。
 - 評価：`applies_to` が合う `active` の規則を全部評価し、`block` > `hold` > `wait_for_async` > `review` > `allow` の重い順で 1 つにまとめる。`shadow` は記録だけ。
 - 記録：`rule_evaluations` に `rules_version`、当たった規則、使った事実（ID・点・数。本文と住所を含まない）。同じ事実とバージョンなら同じ結果。
-- 有効にする手順：PR → 束 → `shadow` で 7 日 → 結果の量、無作為の 200 件の審査との一致、待ち行列の量の増え（1.5 倍を超えるなら Ops と合意）→ T&S の責任者（人）の承認（`ts_rule_approvals`）→ `active`。`review` だけを返す緊急の規則は影を 24 時間に縮めてよい。
+- 有効にする手順：PR → バンドル → `shadow` で 7 日 → 結果の量、無作為の 200 件の審査との一致、待ち行列の量の増え（1.5 倍を超えるなら Ops と合意）→ T&S の責任者（人）の承認（`ts_rule_approvals`）→ `active`。`review` だけを返す緊急の規則は影を 24 時間に縮めてよい。
 - エージェントは規則の草案と試験を書くが、承認しない。
 
 ### 他の案を選ばなかった理由
@@ -37,7 +37,7 @@ date: 2026-10-10
 
 ## Consequences
 
-- 良くなること：規則の結果を再現し、説明できる。自動の措置の範囲の逸脱を束の時点で止められる。
+- 良くなること：規則の結果を再現し、説明できる。自動の措置の範囲の逸脱をバンドルの時点で止められる。
 - 引き受けるコスト：新しい手口への対応に、最短でも影の評価の 24 時間〜7 日がかかる。その間は審査員の判定（人の措置）で対応する。
 
 ## Confirmation

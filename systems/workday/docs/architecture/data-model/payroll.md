@@ -1,6 +1,6 @@
 # Data model: 給与の計算
 
-給与のグループと期間、営業日の暦、実行と里程標、設定のバージョン、入力の固定、束、項目、個別の調整、結果、遡及の候補、並行稼働、移行の期首の値。日本の法令の規則表と給与の facet は [payroll-jp.md](payroll-jp.md)、支払・明細・仕訳は [payments.md](payments.md)。振る舞いは [payroll-engine.md](../payroll-engine.md)、決定は [ADR-0004](../../decisions/0004-payroll-engine.md)、[ADR-0026](../../decisions/0026-payroll-run-stages-and-input-snapshot.md)〜[ADR-0029](../../decisions/0029-parallel-run-and-compute-partitioning.md)、[ADR-0043](../../decisions/0043-migration-history-and-parallel-run-inputs.md)、[ADR-0059](../../decisions/0059-payroll-run-slo-and-synthetic-run.md)、[ADR-0063](../../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)。規約は [data-model.md](../data-model.md) の 3 節。
+給与のグループと期間、営業日の暦、実行と里程標、設定のバージョン、入力の固定、バッチ、項目、個別の調整、結果、遡及の候補、並行稼働、移行の期首の値。日本の法令の規則表と給与の facet は [payroll-jp.md](payroll-jp.md)、支払・明細・仕訳は [payments.md](payments.md)。振る舞いは [payroll-engine.md](../payroll-engine.md)、決定は [ADR-0004](../../decisions/0004-payroll-engine.md)、[ADR-0026](../../decisions/0026-payroll-run-stages-and-input-snapshot.md)〜[ADR-0029](../../decisions/0029-parallel-run-and-compute-partitioning.md)、[ADR-0043](../../decisions/0043-migration-history-and-parallel-run-inputs.md)、[ADR-0059](../../decisions/0059-payroll-run-slo-and-synthetic-run.md)、[ADR-0063](../../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 保存：実行・入力・結果・調整・遡及は「給与の実行の入力の文書・結果・エンジンのイメージ」（支給日から、既定 7 年）。並行稼働は DM-4。
 - 金額は円の `bigint`、率は 10 進の文字列（[data-model.md](../data-model.md) の 3.6 節）。
@@ -412,7 +412,7 @@ erDiagram
 
 ### 3.5 `payroll_chunks`
 
-計算の束。中身は再試行でも変えない。定義元：[payroll-engine.md](../payroll-engine.md) の 9 節。
+計算のバッチ。中身は再試行でも変えない。定義元：[payroll-engine.md](../payroll-engine.md) の 9 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -428,7 +428,7 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, run_id, chunk_no)`。
-- 運用：RLS。保存は給与の入力・結果。S1 の量：1 日 1,100 束（ピーク）。
+- 運用：RLS。保存は給与の入力・結果。S1 の量：1 日 1,100 バッチ（ピーク）。
 
 ## 4. 項目と調整
 

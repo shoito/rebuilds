@@ -24,7 +24,7 @@ date: 2026-12-21
 2 を採用する。
 
 - テナントごとのデータの鍵（AES-256）は、制御の面で作り、KMS の鍵（テナントごと。[Auth0 の ADR-0045](../../../auth0/docs/decisions/0045-kms-key-hierarchy.md) の階層の形）で包む。これを `wrapped_by_kms` とする。
-- PoP に配るときは、`pop-agent` が `wrapped_by_kms` を受け、制御の面の KMS で開ける権限を持たない。代わりに、制御の面の鍵の配布の部品（`policy-service` の一部）が、PoP の HSM の包みの公開鍵（PoP ごと、HSM の中で作り取り出せない）で包み直したもの `wrapped_by_pop_hsm` を作り、束と一緒に配る。
+- PoP に配るときは、`pop-agent` が `wrapped_by_kms` を受け、制御の面の KMS で開ける権限を持たない。代わりに、制御の面の鍵の配布の部品（`policy-service` の一部）が、PoP の HSM の包みの公開鍵（PoP ごと、HSM の中で作り取り出せない）で包み直したもの `wrapped_by_pop_hsm` を作り、バンドルと一緒に配る。
 - PoP の機械は、起動の時に `wrapped_by_pop_hsm` を `pop-keyservice` に渡して HSM で開け、データの鍵をメモリにだけ持つ。制御の面が止まっていても起動できる。
 - PoP の HSM の包みの鍵を交換・停止すると、その PoP の `wrapped_by_pop_hsm` は使えなくなる。制御の面が `wrapped_by_kms` から包み直して配る。
 - データの鍵の交換は 1 年ごと。古い鍵で包んだ索引は、新しい索引の配布の後、それを指すポリシーが `active` でなくなってから消す（[ADR-0049](0049-edm-and-fingerprint-index.md)）。

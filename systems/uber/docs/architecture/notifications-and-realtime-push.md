@@ -189,7 +189,7 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 | コミット → outbox の中継が読む（`LISTEN/NOTIFY`、最長 50 ms の見回り） | 60 ms | 120 ms |
 | 中継 → SNS → SQS → `rt-router` | 200 ms | 500 ms |
 | `rt-router`：XADD・登録表・PUBLISH | 20 ms | 50 ms |
-| `rt-gateway` → 端末（携帯の網） | 400 ms | 1,500 ms |
+| `rt-gateway` → 端末（携帯の回線） | 400 ms | 1,500 ms |
 | 端末：reducer・保存・表示 | 150 ms | 300 ms |
 | `OfferDelivered` → `rt-gateway` → Trips | 400 ms | 1,500 ms |
 | **合計** | **約 1.2 秒** | **約 4 秒** |
@@ -288,7 +288,7 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 ### 8.3 提供者
 
 - 主：国内の携帯の 4 社に直接つなぐ提供者（候補は NTT コム オンラインの空電プッシュ、メディア4u のメディア SMS など。届く率を公表している提供者がある。[ネクスウェイの解説](https://smslink.nexway.co.jp/column/161)、2026-09-27 に確認。各社の SLA と料金は **未検証**。E1 の `sms-otp` の選定で確かめる）。
-- 副：国際の経路の提供者（Twilio）。Twilio の日本の SMS は、国際の経路なら登録なしで英数字の送信者 ID を使え、KDDI の網で 5 分割を超える SMS は遅れうる（[Twilio の日本の SMS の指針](https://www.twilio.com/en-us/guidelines/jp/sms)、2026-09-27 に確認）。ワンタイムコードは 1 通に収める。
+- 副：国際の経路の提供者（Twilio）。Twilio の日本の SMS は、国際の経路なら登録なしで英数字の送信者 ID を使え、KDDI の回線で 5 分割を超える SMS は遅れうる（[Twilio の日本の SMS の指針](https://www.twilio.com/en-us/guidelines/jp/sms)、2026-09-27 に確認）。ワンタイムコードは 1 通に収める。
 - 主の提供者が 30 秒で受け付けないか、5 分の失敗の率が 20% を超えたら、副に切り替える。
 - 提供者の選定は E1 で、届くまでの時間の p95（目標 10 秒）、4 社への直接の接続、料金、データの所在で行う。
 
@@ -311,7 +311,7 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 | SNS・SQS が遅い | 配信が遅れる | オファーの取り下げ（5 秒）が増える。`OfferDelivered` の遅れと取り下げの率で気づく（runbook） |
 | APNs・FCM の障害 | 接続のない端末に届かない | アプリを開けば API で追いつく。ドライバーは出庫中は接続があるので影響は小さい |
 | SMS の提供者の障害 | ワンタイムコードが届かない | 副の提供者に切り替え。ログイン中の利用者には影響しない |
-| 再接続の殺到（網の障害の復旧、配備） | `rt-gateway` と Valkey の負荷 | 待ちの揺らぎ、`Goaway` の待ちの分散、`Hello` の受け付けの流量の制限（ノードあたり 1 秒に 500） |
+| 再接続の殺到（回線の障害の復旧、配備） | `rt-gateway` と Valkey の負荷 | 待ちの揺らぎ、`Goaway` の待ちの分散、`Hello` の受け付けの流量の制限（ノードあたり 1 秒に 500） |
 | ALB の待ちの時間切れ | 静かな接続が切れる | 20 秒ごとのアプリの層の心拍 |
 
 ## 11. セキュリティとプライバシー
@@ -335,7 +335,7 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 ### 12.2 結合・負荷・障害注入
 
 - 3 万接続と S1 のピークの 2 倍のメッセージで、オファーの作成から `OfferDelivered` までの p95・p99 を計る（5.1 節の目標）。区間ごとに計る。
-- 携帯の網の模擬（遅延 300 ms、損失 5%、30 秒の切断）で、取り下げの率と再接続の時間を計る。
+- 携帯の回線の模擬（遅延 300 ms、損失 5%、30 秒の切断）で、取り下げの率と再接続の時間を計る。
 - `rt-gateway` の強制終了、Valkey のフェイルオーバー、SNS・SQS の遅延の注入で、PROP-RT-001・002 と、オファーがプッシュの経路で届くことを確かめる。
 - APNs・FCM は、提供者の試験の環境と模擬のサーバーで、`apns-expiration`・`collapse-id`・FCM の `ttl` の設定を確かめる。
 
@@ -398,7 +398,7 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 
 ### runbooks
 
-- `offer-delivery-degraded.md`：取り下げの率が上がったときの切り分け（中継、SNS・SQS、`rt-router`、`rt-gateway`、携帯の網、アプリのバージョン）と、プッシュの経路への切り替えの確かめ。
+- `offer-delivery-degraded.md`：取り下げの率が上がったときの切り分け（中継、SNS・SQS、`rt-router`、`rt-gateway`、携帯の回線、アプリのバージョン）と、プッシュの経路への切り替えの確かめ。
 - `realtime-reconnect-storm.md`：再接続の殺到のときの `Hello` の流量の制限と、`rt-gateway` の増やし方。
 - `valkey-realtime-failover.md`：Stream を失ったときの確かめ方（`resync_required` の急増は正常な振る舞い）。
 - `push-provider-outage.md`：APNs・FCM の障害のときの確かめ方と、ドライバーへの案内。

@@ -19,7 +19,7 @@ Browser Run の再構築に関する決定。リポジトリ共通の決定は [
 | [0012](0012-metering-quotas-and-fairness.md) | 使用量はホストの単調時計で測り、同時の数は台帳のトランザクションで数える | proposed |
 | [0013](0013-agent-boundaries.md) | 作り手のエージェントを、本番の VM・秘密・記録・関門の値から外す | proposed |
 | [0014](0014-vm-devices-and-scratch-disk.md) | VM の装置を最小の形に固定し、書き込みの層は VM ごとの鍵で暗号化する | proposed |
-| [0015](0015-vm-network-without-routing.md) | VM の網には経路を作らず、ホストの中継の口 1 つだけを見せる | proposed |
+| [0015](0015-vm-network-without-routing.md) | VM のネットワークには経路を作らず、ホストの中継の口 1 つだけを見せる | proposed |
 | [0016](0016-vsock-host-initiated-only.md) | vsock はホストの側からだけつなぎ、host-agent は CDP の中身を読まない | proposed |
 | [0017](0017-host-identity-and-quarantine.md) | ホストには短い証明書だけを渡し、外すときは 3 つの相手が拒む「隔離」にする | proposed |
 | [0020](0020-pool-target-and-waiting.md) | 温める数は「使える分と起動中の分の合計」で保ち、待ちは台帳の予約の順にする | proposed |
@@ -58,7 +58,7 @@ Browser Run の再構築に関する決定。リポジトリ共通の決定は [
 | [0065](0065-control-transfer-barrier.md) | 操作権は 1 つの処理で移し、途中の命令を片付けてから人に渡す | proposed |
 | [0066](0066-invisible-handoff-cleaning-and-return.md) | 見えない引き渡しは、借り手の接続を外して掃除し、返す前に欄を消す | proposed |
 | [0067](0067-live-view-stream-and-text-input.md) | 画面は最新の 1 枚だけを送り、文字は人の側で変換して確定した分を送る | proposed |
-| [0069](0069-operation-record-writing-and-gaps.md) | 操作の記録は番号を付けて束で書き、欠けは欠けとして見せる | proposed |
+| [0069](0069-operation-record-writing-and-gaps.md) | 操作の記録は番号を付けてバッチで書き、欠けは欠けとして見せる | proposed |
 | [0070](0070-screen-recording-capture-and-masking.md) | 画面の記録は隔離した世界で採り、入力の値を長さごと伏せる | proposed |
 | [0071](0071-recording-keys-erasure-and-hold.md) | 記録は 1 つずつの鍵で暗号化し、保全を確かめる仕事だけが消す | proposed |
 | [0072](0072-replay-isolation-and-labels.md) | 再生は別のドメインで動かし、画面の記録には信頼できない印を付ける | proposed |
@@ -67,7 +67,7 @@ Browser Run の再構築に関する決定。リポジトリ共通の決定は [
 | [0076](0076-bot-signature-scope-and-key-directories.md) | 署名は要求ごとに作って道まで覆い、クロールとほかで鍵を分ける | proposed |
 | [0077](0077-site-ownership-and-owner-lane.md) | 所有を確かめたホストには別の列を用意し、普通の列の規則を変えない | proposed |
 | [0080](0080-restricted-keys-with-ceilings.md) | API キーは範囲と上限つきの 1 種類にし、キーの上限を超える貸し出しをさせない | proposed |
-| [0081](0081-session-connect-token.md) | つなぐ資格は 1 つのセッションだけの署名つきの札にし、DB なしで確かめる | proposed |
+| [0081](0081-session-connect-token.md) | つなぐ資格は 1 つのセッションだけの署名つきのトークンにし、DB なしで確かめる | proposed |
 | [0082](0082-audit-before-granting.md) | 監査は許す部品が許す前に書き、止める操作では後から書く | proposed |
 | [0083](0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証は 1 年、使い終わった印は 90 日で消す | proposed |
 | [0084](0084-usage-records-from-cumulative-heartbeats.md) | 使用量の行を累計の心拍から組み立て、終わった日に入れる | proposed |

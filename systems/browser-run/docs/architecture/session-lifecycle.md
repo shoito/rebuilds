@@ -17,7 +17,7 @@
 | --- | --- |
 | どのホストに置くか、待ちの順 | [pool-and-capacity.md](pool-and-capacity.md) |
 | VM の破棄の手順と確かめ | [isolation.md](isolation.md) |
-| 借り手の接続の認証（札）、切断の見つけ方 | [tenancy-and-access.md](tenancy-and-access.md)、[cdp-gateway.md](cdp-gateway.md) |
+| 借り手の接続の認証（接続トークン）、切断の見つけ方 | [tenancy-and-access.md](tenancy-and-access.md)、[cdp-gateway.md](cdp-gateway.md) |
 | 引き渡しの期限と操作権 | [live-view-and-handoff.md](live-view-and-handoff.md) |
 | 理由ごとの課金、使用量の行 | [metering-and-billing.md](metering-and-billing.md)（DT-MTR-1） |
 | 緊急の直しの期限と段の順 | [browser-supply-and-patching.md](browser-supply-and-patching.md) |
@@ -122,7 +122,7 @@ stateDiagram-v2
 ### 4.3 接続とつなぎ直し
 
 - 数える接続は [ADR-0026](../decisions/0026-timers-run-on-host.md) の表のとおり。見るだけの接続では、待つ時間は止まらない。
-- つなぎ直しは、同じセッションの札で行う（[ADR-0081](../decisions/0081-session-connect-token.md)）。切れていた間の CDP のイベントは送り直さない。借り手は、`Target.getTargets` から作り直す。
+- つなぎ直しは、同じセッションのトークンで行う（[ADR-0081](../decisions/0081-session-connect-token.md)）。切れていた間の CDP のイベントは送り直さない。借り手は、`Target.getTargets` から作り直す。
 - 切断の見つけ方は `cdp-gateway` が持つ。この領域が求めるのは、**切れてから 30 秒以内に、接続の数が 0 になる**ことである。
 - `cdp-gateway` の台が替わると、通り道が切れ、`idle` になる。借り手が 60 秒以内につなぎ直せば続く。
 
@@ -138,7 +138,7 @@ sequenceDiagram
   C-xG: 12:00:00 接続が切れた
   G->>H: automation の接続 0
   H->>S: idle（12:00:01）
-  C->>G: 12:00:50 同じ札でつなぐ
+  C->>G: 12:00:50 同じトークンでつなぐ
   G->>H: automation の接続 1
   H->>S: active（待つ時間を消す）
   H-->>G: 15:50:00 予告（残り 10 分）
@@ -150,7 +150,7 @@ sequenceDiagram
 - 延ばす操作（`PATCH /sessions/{id}`）で変えられるのは、待つ時間だけである。寿命は延ばせない（PM の P2）。
 - 予告は、CDP では `<Brand>.sessionEnding`、MCP では次の結果の付け足し、Webhook では `session.expiring` で届ける。
 
-- `sessions` は、つなぐ札の今の番号（`connect_epoch`）を持つ。札を取り直すと 1 つ増やし、`host-agent` に伝える（[ADR-0081](../decisions/0081-session-connect-token.md)）。
+- `sessions` は、接続トークンの今の番号（`connect_epoch`）を持つ。トークンを取り直すと 1 つ増やし、`host-agent` に伝える（[ADR-0081](../decisions/0081-session-connect-token.md)）。
 
 **秘密を宣言したセッション**は、`secret-vault` に登録する（[ADR-0060](../decisions/0060-secret-vault-double-check-and-value-path.md)）。`secret-vault` は `prod` の DB を読めないので、`session-service` が知らせる。
 
@@ -224,7 +224,7 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
 | ホストの停止 | 報告の途切れ | DT-SES-2。約 70 秒で枠が戻る | 借り手が作り直す |
 | 制御の面の停止 | 見張り | 4.7 節 | 自動 |
 | `secret-vault` に登録できない | 1 秒の時間切れ | 秘密を宣言したセッションだけを作らない。ほかは続く | `secret-vault` の回復 |
-| ホストと制御の面の間だけの切断 | L5 | セッションは続く | 網を直す |
+| ホストと制御の面の間だけの切断 | L5 | セッションは続く | ネットワークを直す |
 | `cdp-gateway` の停止 | 通り道の切断 | `idle` になり、つなぎ直せる | 別の台へ |
 | 破棄を確かめられない | 10 秒 | `closing` のまま。3 回でホストを外す | [isolation.md](isolation.md) |
 | outbox の遅れ | 待ちの行の数 | 知らせと使用量が遅れる。状態は正しい | 自動 |
@@ -245,7 +245,7 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
 
 - 段の表（[ADR-0002](../decisions/0002-microvm-isolation-and-threat-model.md)）の行は変えない。「使用量の計測」の行について、段 3 のホストは、自分のセッションの終わりを早くも遅くも言える。早い嘘は請求を減らし、遅い嘘は台帳の時間で切られる（ADR-0084）。
 - VM の申告で変わる遷移は S22 だけである。嘘をついても、自分のセッションが終わるだけになる。
-- セッションの ID は推測できない値にするが、資格としては扱わない。つなぐにも閉じるにも、札か API キーが要る。
+- セッションの ID は推測できない値にするが、資格としては扱わない。つなぐにも閉じるにも、トークンか API キーが要る。
 - 別のテナントのセッションの ID には、ないものと同じ返事をする。
 
 ## 8. テスト
@@ -256,7 +256,7 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
   - PROP-SES-2：`closing` に入った後、理由が変わらない。
   - PROP-SES-3：待つ時間を超えたら 2 秒以内に閉じ始める。寿命を超える VM がない。
   - PROP-SES-4：1 つのセッションに VM は 1 つ以下。
-- **決定的な模型**：時計・網・ホスト・台帳を 1 つのプロセスの中で動かし、切断・遅れ・順の入れ替わり・再起動を混ぜる。
+- **決定的な模型**：時計・ネットワーク・ホスト・台帳を 1 つのプロセスの中で動かし、切断・遅れ・順の入れ替わり・再起動を混ぜる。
 - **障害の注入**：制御の面を 20 分止める、1 つの AZ を止める、報告の道だけを切る（L5）。
 
 ## 9. Story の候補
@@ -285,4 +285,4 @@ X の使用量は 14:06:00 までで、20 分の停止の分は請求されな�
 - **data-model**：
   - `sessions`：`id`、`tenant_id`、`kind`、`status`、`version`、`host_id`、`connect_epoch`、`created_by_kind`、`created_by_id`、`secret_registered_at`、`close_reason`、`close_detail`、`allocated_at`、`active_at`、`closing_at`、`closed_at`、`idle_timeout_ms`、`max_lifetime_ms`、`expected_deadline`、`policy_seq`（RLS。日ごとの区画、90 日）
   - `session_events`：`session_id`、`seq`、`event`、`from`、`to`、`ignored`、`actor`、`at`
-  - ホストの手元：操作権の番号・持ち主・引き渡しの種類、つなぐ札の今の番号、VM に渡した命令の数（新しい `cdp-gateway` に渡す）。`close_journal`（`session_id`、`seq`、理由、始まりからの経過）
+  - ホストの手元：操作権の番号・持ち主・引き渡しの種類、接続トークンの今の番号、VM に渡した命令の数（新しい `cdp-gateway` に渡す）。`close_journal`（`session_id`、`seq`、理由、始まりからの経過）

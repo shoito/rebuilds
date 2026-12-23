@@ -132,7 +132,7 @@ flowchart TB
 | `chat.<brand>.<domain>` | `nlb-chat`（TLS のリスナー） | `live-chat-gateway` | WebSocket |
 
 - **ライブを別のディストリビューションにする。** CloudFront の上限（転送 150 Gbps、要求 25 万件/秒）はディストリビューションごとにかかる（3.3 節）。LL-HLS の要求の量（20 万人で 120 万件/秒。[live-streaming.md](live-streaming.md) の 6.5 節）を VOD と分けて申請し、片方の急増がもう片方を絞らないようにする。パスの形（`/t/.../l/`）は [cdn-and-delivery.md](cdn-and-delivery.md) の 4 節のまま、ホスト名だけを再生の API が分けて返す。
-- **出来事の受け口は `app` のディストリビューションを通す。** 1 件 4 KB 以下の POST で量が小さく（S1 のピーク 5,000 件/秒を束で約 100 要求/秒）、WAF のレート制限を当てたい。
+- **出来事の受け口は `app` のディストリビューションを通す。** 1 件 4 KB 以下の POST で量が小さく（S1 のピーク 5,000 件/秒をバッチで約 100 要求/秒）、WAF のレート制限を当てたい。
 - **チャットは CloudFront を通さない。** 100 万の WebSocket を長くつなぐ（[live-chat.md](live-chat.md)）。NLB の TLS のリスナーで終端し、Gateway まで VPC の中で TLS を張り直す。
 - **アップロードの本体は CloudFront を通さない。** 部分は S3 の署名つきの URL へ直接 PUT する（[ADR-0002](../decisions/0002-upload-and-pipeline-orchestration.md)）。S3 の Transfer Acceleration は使わない（日本の中の創作者が主。費用の加算を避ける）。
 
@@ -144,7 +144,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | `vod` | 0.3 Tbps、約 9 万件/秒 | **0.6 Tbps、50 万件/秒** | 同時 15 万 × 2 Mbps。セグメント 4 秒で映像と音声の 2 要求 → 15 万 × 0.5 件/秒、マニフェストと心拍の再取得を足す |
 | `live` | 0.6 Tbps、120 万件/秒（20 万人の LL-HLS） | **1.2 Tbps、250 万件/秒** | 20 万 × 3 Mbps、1 人 6 件/秒（[live-streaming.md](live-streaming.md) の 6.5 節）。グループ A の 200 万件/秒に余裕を足した |
-| `app` | 約 1 万件/秒 | 既定のまま | 再生の API、画面、出来事の束 |
+| `app` | 約 1 万件/秒 | 既定のまま | 再生の API、画面、出来事のバッチ |
 
 - **S1 の配信のピーク**：[README.md](README.md) の 2 節の 0.3 Tbps は平常のピーク。20 万人の配信（LL-HLS で 0.6 Tbps）は上乗せの「大きな催し」として扱い、催しの日の全体のピークを 0.9 Tbps と見込む（統合の工程で README の 2 節に書いた。[capacity.md](capacity.md) の 2 節）。
 - **申請の時機**：`vod` は E5 の前（`cdn-cost-poc`）、`live` は E12 の前。承認は数日かかり、部分の承認もありうる（MSK の例：[Amazon MSK quota](https://docs.aws.amazon.com/msk/latest/developerguide/limits.html)。CloudFront の承認の時間は**未検証**）。申請の結果を `cdn-quota-log`（運用の記録）に残す。

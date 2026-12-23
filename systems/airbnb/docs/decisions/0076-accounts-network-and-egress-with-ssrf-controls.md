@@ -7,7 +7,7 @@ date: 2026-10-10
 
 ## Context
 
-- 本システムは、決済・為替・銀行・eKYC・翻訳・地図・SMS・メール・プッシュ・外部の ID の提供者に送る。銀行は送り元の IP の登録や閉じた網を求めることがある（**未検証**）。
+- 本システムは、決済・為替・銀行・eKYC・翻訳・地図・SMS・メール・プッシュ・外部の ID の提供者に送る。銀行は送り元の IP の登録や閉域ネットワークを求めることがある（**未検証**）。
 - 他の掲載先の iCal の URL はホストが入れ、PMS の Webhook の受け口の URL は開発者が入れる。本システムの外の人が決めた宛先へ取りに行く・送ることは SSRF の経路になる。メタデータのアドレス、内部の ALB、DB を叩かれると、資格情報と個人のデータの漏れになる（[security.md](../architecture/security.md) の T8）。
 - 取り込む iCal は信用しない入力で、私的なアドレスへの接続を拒む（[AGENTS.md](../../AGENTS.md)）。解析器そのものの脆弱性も入口になる。
 - vault のクラスタへの接続は 4 サービスだけに許す（[ADR-0001](0001-platform-and-stack.md)）。
@@ -33,7 +33,7 @@ date: 2026-10-10
 
 - **アカウント**：management、security、log-archive、shared、edge、observability、canary、data、prod、staging、dev。SCP で東京・大阪の外を禁止し、監査と鍵の停止を break-glass の外に禁止する。
 - **サブネット**：`lb`（内部の ALB）、`app`（タスク）、`ml`（`ml-inference`。出るのは S3 のモデルの読みだけ）、`data`（Aurora core・ledger・content、Valkey、OpenSearch）、`vault`（Aurora vault。`listings`・`compliance-jp`・`identity`・`payouts` のセキュリティグループと `app` のサブネットの NACL だけ）、`egress`、`untrusted-egress`。
-- **信頼する宛先**：`payments`、`ledger` の相場の取り込み、`payouts`、`identity`、`listings`・`messaging`（翻訳）、`listings`・`search-api`（地図・住所）、`notifier` だけが `egress` を使う。Network Firewall の SNI の許可の一覧と AZ ごとの固定の IP の NAT。銀行が閉じた網を求めたら shared の Site-to-Site VPN。
+- **信頼する宛先**：`payments`、`ledger` の相場の取り込み、`payouts`、`identity`、`listings`・`messaging`（翻訳）、`listings`・`search-api`（地図・住所）、`notifier` だけが `egress` を使う。Network Firewall の SNI の許可の一覧と AZ ごとの固定の IP の NAT。銀行が閉域ネットワークを求めたら shared の Site-to-Site VPN。
 - **信用しない宛先**：`ical-fetcher` と `webhook-sender` だけが `untrusted-egress` のサブネットから送る。タスクは DB・Valkey・OpenSearch・内部の ALB に触れず、SQS・`kms-pms-secrets`・ログだけ。Network Firewall で私的・予約済み・メタデータ・VPC の範囲を拒み、ポートを 443（iCal は 80 も）に絞る。アプリは名前を 1 回解決し、全部のアドレスが公開のアドレスかを確かめ、その IP に接続する。転送は iCal が 3 回まで毎回確かめ直し（`https` から `http` への格下げは拒む）、Webhook は辿らない。信頼する宛先と別の固定の IP の NAT。
 - **iCal の解析**：`ical-fetcher` の中で行い、泊の区間の集合と予定の鍵のハッシュだけを SQS の `ical-apply` に入れる。`ical-sync` は形を確かめ直してから `stay_claims` に入れる（[calendar-sync.md](../architecture/calendar-sync.md) の 5 節、[ADR-0021](0021-ical-import-pipeline-and-safety.md)）。
 - **Webhook の受け口**：`hooks.<brand>.<domain>` の別の配信と WAF。
@@ -41,7 +41,7 @@ date: 2026-10-10
 
 ### 他の案を選ばなかった理由
 
-- **2（同じ egress、アプリの検査だけ）**：検査の 1 つの誤り（IPv6 の書き方、DNS の再束縛、転送）で中の機械に届く。取得のタスクが DB の資格情報を持つと、被害が大きい。
+- **2（同じ egress、アプリの検査だけ）**：検査の 1 つの誤り（IPv6 の書き方、DNS リバインディング、転送）で中の機械に届く。取得のタスクが DB の資格情報を持つと、被害が大きい。
 - **3（外部の代理）**：iCal の URL（ホストの他の掲載先のアドレス）を第三者に渡すことになり、越境の整理（法務の L8）と費用が増える。条件つきの取得と解析の上限を自分で持てない。
 - **b（ドメインごとのアカウント）**：core と ledger の outbox と照合がアカウントをまたぐ。S1 の規模に対して運用が重い。
 

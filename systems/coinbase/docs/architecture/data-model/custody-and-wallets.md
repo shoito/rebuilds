@@ -1,6 +1,6 @@
 # Data model: 保管とウォレット
 
-ウォレット（アドレスと段）、段の目標、ウォレットの間の移し替え、コールドの儀式、鍵の保持者。署名の境界の記録（方針の束、承認者、署名の記録、宛先の登録、利用者のパスキーの公開鍵）も、形だけをここに置く。振る舞いは [custody-and-keys.md](../custody-and-keys.md)、方針は [ADR-0006](../../decisions/0006-wallet-tiers-and-cold-ratio.md)・[ADR-0007](../../decisions/0007-signing-service-and-key-custody.md)・[ADR-0034](../../decisions/0034-cold-key-quorum-and-locations.md)・[ADR-0035](../../decisions/0035-signing-policy-bundle-and-decision-table.md)・[ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md)・[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md)・[ADR-0045](../../decisions/0045-allowlist-registration-recorded-in-boundary.md)。
+ウォレット（アドレスと段）、段の目標、ウォレットの間の移し替え、コールドの儀式、鍵の保持者。署名の境界の記録（方針のバンドル、承認者、署名の記録、宛先の登録、利用者のパスキーの公開鍵）も、形だけをここに置く。振る舞いは [custody-and-keys.md](../custody-and-keys.md)、方針は [ADR-0006](../../decisions/0006-wallet-tiers-and-cold-ratio.md)・[ADR-0007](../../decisions/0007-signing-service-and-key-custody.md)・[ADR-0034](../../decisions/0034-cold-key-quorum-and-locations.md)・[ADR-0035](../../decisions/0035-signing-policy-bundle-and-decision-table.md)・[ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md)・[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md)・[ADR-0045](../../decisions/0045-allowlist-registration-recorded-in-boundary.md)。
 
 - core の表は `wallet-orchestrator`・`rebalancer`・運用の画面（儀式の記録）が書く。鍵の材料はどの表にもない（境界の中の HSM・MPC か、オフラインの機器だけ）。
 - 署名の境界の記録は `custody-prod` のアカウントにあり、`prod` のアカウントから書き換えられない。core の表と食い違ったら、境界の記録を正とする。器（DB の種類）は `custody-signing-poc` の後に決める（[data-model.md](../data-model.md) の 9 節）。
@@ -97,12 +97,12 @@ erDiagram
 - キー：PK `(wallet_id)`。UK `(asset, address)`。
 - CHECK：`purpose = 'performance_bond' <= (property_class = 'house' AND tier = 'cold')`。`(tier = 'cold') <= (created_ceremony_id IS NOT NULL)`。
 - 段ごと・資産ごとに別の鍵（別のアドレス）にする。利用者の財産と本システムの財産を同じアドレスに置かない（I17）。
-- 本システムのウォレットの許可の一覧（宛先として使ってよいアドレス）は、この表の `active` の行から作る署名つきの束で境界に入れる（`kind = house_allowlist`。追加は 24 時間の後に有効）。
+- 本システムのウォレットの許可の一覧（宛先として使ってよいアドレス）は、この表の `active` の行から作る署名つきのバンドルで境界に入れる（`kind = house_allowlist`。追加は 24 時間の後に有効）。
 - RLS：なし（`wallet-orchestrator`・`rebalancer`、読むのは `reconcilers`）。区分：C。保持：消さない（古いアドレスへの入金を見張る）。S1 の量：数十行。
 
 ### 2.2 `wallet_targets`
 
-段ごとの目標と補充の閾値。値はウォレットの方針の設定（署名つきの束）から入れる。定義元：[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の「目標と幅」、同 14 節。
+段ごとの目標と補充の閾値。値はウォレットの方針の設定（署名つきのバンドル）から入れる。定義元：[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の「目標と幅」、同 14 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ erDiagram
 | `holder_ids` | `uuid[]` | NOT NULL | 3 人以上 |
 | `witness_id` | `uuid` | NOT NULL | 立会いの者 |
 | `device_id` | `text` | NOT NULL | オフラインの機器の番号 |
-| `request_ids` | `uuid[]` | NOT NULL | 束に入れた依頼（移し替え、出金） |
+| `request_ids` | `uuid[]` | NOT NULL | バンドルに入れた依頼（移し替え、出金） |
 | `txids` | `text[]` | NULL | 署名した取引 |
 | `recording_ref` | `text` | NOT NULL | 録画の置き場所 |
 | `started_at`・`ended_at` | `timestamptz` | — | |
@@ -193,7 +193,7 @@ erDiagram
 | `boundary_credentials` | `account_id`、`credential_id`、`public_key`、`recorded_at`、認証の情報の変更の事象（TOTP の再設定、メール・電話番号の変更、回復）とその時刻 | 同上 | 同上 |
 | `tripwire_events`（写し） | [ops-and-observability.md](ops-and-observability.md) の 2.6 節と同じ項目。境界の中の見張りが自分で止めたもの | 境界の中の見張り | [ADR-0066](../../decisions/0066-automatic-withdrawal-tripwires.md) |
 
-- 境界は有効な束を常に 1 つだけ持つ（[ADR-0035](../../decisions/0035-signing-policy-bundle-and-decision-table.md) の 2026-11-15 の注記）。`state = active` の行は `kind` ごとに 1 つ。
+- 境界は有効なバンドルを常に 1 つだけ持つ（[ADR-0035](../../decisions/0035-signing-policy-bundle-and-decision-table.md) の 2026-11-15 の注記）。`state = active` の行は `kind` ごとに 1 つ。
 - `signing_records` の `request_id` は一意で、同じ依頼の ID に 2 度署名しない。同じ入力（BTC）・同じ nonce（ETH）に別の取引で署名しない（`nonce-and-utxo-guard`）。
 - 自動の署名の累計（口座の 24 時間 300 万円、ホットの自動の累計がホットの目標の 50%）は `signing_records` から数える。
 - 72 時間と 24 時間の待ちは `recorded_at` で数える。境界の記録は個人のデータを含まない（ID、公開鍵、アドレス）。S1 で 30 万口座分。

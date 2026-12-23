@@ -26,11 +26,11 @@ Wasmtime に、実体の外に出られる欠陥があったとする。権限�
 - manifest で言語サーバーを宣言するだけの拡張は、起動を `workspace-host` が行う（[language-features.md](../architecture/language-features.md)）。コードが `process` の API を輸入していなければ、1 つ目に置く。見せる権限の重さは変わらない（ADR-0006）。
 - 更新で `process` が増えたら、同意の後に 2 つ目へ移す。
 
-2 を採らない理由：砂場の欠陥 1 つで、権限のない拡張が何でもできる。3 は、[ADR-0001](0001-stack-process-model-and-original-parts.md) のとおり、メモリを払いすぎる。
+2 を採らない理由：サンドボックスの欠陥 1 つで、権限のない拡張が何でもできる。3 は、[ADR-0001](0001-stack-process-model-and-original-parts.md) のとおり、メモリを払いすぎる。
 
 ## Consequences
 
-- 良くなること：WASM の砂場が破られても、権限のない拡張はプログラムを起動できない。
+- 良くなること：WASM のサンドボックスが破られても、権限のない拡張はプログラムを起動できない。
 - 引き受けるコスト：メモリがプロセス 1 つ分増える（`ext-runtime-poc` で測る）。`process` を持つ拡張どうしは分けていない。
 - [ADR-0006](0006-extension-isolation-permissions-and-api.md) と [ADR-0001](0001-stack-process-model-and-original-parts.md) の `extension-host` の数は、この決定に合わせて「最大 2」に直した（2026-12-23）。
 

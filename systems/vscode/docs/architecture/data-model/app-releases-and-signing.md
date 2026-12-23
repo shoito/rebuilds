@@ -77,7 +77,7 @@ erDiagram
 | `app_release_artifacts` | `(version, os, cpu)`（主キー）、`unsigned_sha256_a`、`unsigned_sha256_b`、`signed_sha256`、`size_bytes`、`signed_at` | 作る機械 A・B の未署名のハッシュと、署名の後のハッシュ |
 
 - `signed_sha256` を入れる条件は `unsigned_sha256_a = unsigned_sha256_b`（`CHECK`）。B を待てない急ぎの例外は、`exception_approval_id`（2 人の承認の記録）がある時だけ通す（ADR-0072）。
-- 消さない。束は S3 に、出してから 13 か月は残す。記号の表と同じ期間にし、異常終了を読めるようにする。
+- 消さない。バンドルは S3 に、出してから 13 か月は残す。記号の表と同じ期間にし、異常終了を読めるようにする。
 
 ### 2.2 `app_rollout_events`
 
@@ -130,7 +130,7 @@ erDiagram
 
 ### 3.3 `signed_bundle_index`
 
-`(extension_name, version)` が主キーで、`bundle_sha256` と `first_request_id` を持つ。「同じ名前とバージョンに、違う束を署名しない」を、`prod` の DB を信じずに守る。消さない。
+`(extension_name, version)` が主キーで、`bundle_sha256` と `first_request_id` を持つ。「同じ名前とバージョンに、違うバンドルを署名しない」を、`prod` の DB を信じずに守る。消さない。
 
 ### 3.4 `trusted_credentials`・`trusted_ci_bindings_replica`
 

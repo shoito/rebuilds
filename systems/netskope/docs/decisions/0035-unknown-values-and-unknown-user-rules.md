@@ -10,7 +10,7 @@ date: 2026-12-21
 判定の事実は、いつもそろうとは限らない。
 
 - **アプリと操作**：目録にない送り先、署名に当たらない要求（[ADR-0010](0010-saas-app-and-activity-identification.md)）。復号しない接続では操作が見えない（[ADR-0005](0005-tls-interception-and-tenant-ca.md)）。
-- **分類**：URL の分類の束にない名前（[ADR-0009](0009-inspection-engines-boundary.md)）。
+- **分類**：URL の分類のバンドルにない名前（[ADR-0009](0009-inspection-engines-boundary.md)）。
 - **端末の状態**：明示のプロキシで来た通信、報告が古い端末（steering-and-client の領域）。
 - **利用者**：事務所の送り元の IP で来て利用者を決めない通信（[ADR-0012](0012-identity-federation-and-user-binding.md)）、ID の層にまだない利用者、無効化した利用者（[ADR-0053](0053-scim-intake-and-identity-delta.md)）。
 
@@ -28,7 +28,7 @@ date: 2026-12-21
 
 ### 分からない値
 
-- アプリ（`unknown_app`）、インスタンスの種類（`unknown_instance`）、操作（`unknown_activity`）、分類（`uncategorized`）、端末の状態（`posture_unknown`）、国（`unknown_country`）を、それぞれの軸の値として束の表に持つ（[ADR-0033](0033-policy-bundle-layout-and-rule-bitsets.md)）。
+- アプリ（`unknown_app`）、インスタンスの種類（`unknown_instance`）、操作（`unknown_activity`）、分類（`uncategorized`）、端末の状態（`posture_unknown`）、国（`unknown_country`）を、それぞれの軸の値としてバンドルの表に持つ（[ADR-0033](0033-policy-bundle-layout-and-rule-bitsets.md)）。
 - 規則の条件は、名指しした値でだけ真になる。「Dropbox のアップロード」の条件は、操作が `unknown_activity` の取引で偽になる。軸に条件を持たない規則は、その軸が不明でも当たる。
 - 管理の画面は、`block` の規則の条件が、復号しない送り先や署名のないアプリで分からない軸に依っているときに知らせる（admin-console-and-policy-lifecycle の領域）。例：「個人の Dropbox へのアップロードを止める」の下に、「Dropbox の `unknown_activity` を止める」を足すよう勧める。
 - 分からない値で判定した取引は、イベントにどの軸が不明だったかを書く（[ADR-0011](0011-event-logs-privacy-and-retention.md)）。
@@ -43,7 +43,7 @@ date: 2026-12-21
 | `disabled` | ID の層で無効化された（端末の証明書の失効がまだ届かない） | 一覧を見ずに止める（理由 `user_disabled`） | — |
 | `unknown` | 事務所の IP の通信、ID の層にない `user_ref` | テナントの不明の利用者の一覧 | `balanced`・`availability_first` はテナントの既定と同じ。`security_first` は止める |
 
-- 不明の利用者の一覧は、利用者と組の軸を持たない規則の一覧で、1 テナント 100 規則まで。評価の手順と束の形は通常の一覧と同じ（[ADR-0032](0032-two-stage-evaluation-and-body-candidates.md)、ADR-0033）。
+- 不明の利用者の一覧は、利用者と組の軸を持たない規則の一覧で、1 テナント 100 規則まで。評価の手順とバンドルの形は通常の一覧と同じ（[ADR-0032](0032-two-stage-evaluation-and-body-candidates.md)、ADR-0033）。
 - 無効化した利用者を止めるのは、退職した社員の持ち出しを、端末の証明書の失効（NFR-012、p95 5 分）より早く止めるためである。`disabled` は ID の層の明示の状態で、制御の面の障害で生じることはない（ADR-0004 の原則に反しない）。
 - ID の層の古さは、利用者の状態を変えない。ID の層が古くても、最後の状態で判定する（ADR-0004、ADR-0053）。
 

@@ -14,7 +14,7 @@
 ## 影響
 
 - 引き上げた口座の注文が、板ごとの全体の上限（新しい注文 1 秒 5,000 件）の枠を多く使う。他の利用者の `market_busy` の率が上がりうる。
-- 注文の山は、ledger の残高の行のロック待ちを増やす（[order-entry-degraded.md](order-entry-degraded.md)）。
+- 注文の集中は、ledger の残高の行のロック待ちを増やす（[order-entry-degraded.md](order-entry-degraded.md)）。
 
 ## 確認
 

@@ -101,7 +101,7 @@ erDiagram
 案件。通報、見張り、所見、公的機関の求めから開く。
 
 - 置き場所：`catalog`。書く者：`enforcement-service`。区分：linkage。
-- 量：約 300 行/月（想定）。保持：消さない。束は閉じてから 3 年。
+- 量：約 300 行/月（想定）。保持：消さない。バンドルは閉じてから 3 年。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ erDiagram
 | `evidence_refs` | `text[]` | 不可 | 根拠（S3 と所見の ID） |
 | `opened_by` | `text` | 不可 | 運用者、または規則の ID |
 | `state` | `text` | 不可 | `open`・`closed` |
-| `closed_at` | `timestamptz` | 可 | 証拠の束の保持の起点 |
+| `closed_at` | `timestamptz` | 可 | 証拠のバンドルの保持の起点 |
 
 ### 2.2 `enforcement_actions`
 

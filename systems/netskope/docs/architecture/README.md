@@ -47,7 +47,7 @@ flowchart TB
         proxy["inline-proxy（Rust）<br/>復号、識別、判定、DLP"]
         keys["pop-keyservice＋HSM<br/>テナントの CA、葉の証明書"]
         scan["scan-broker<br/>マルウェアの検査のエンジン"]
-        agent["pop-agent<br/>束の取得と署名の検査"]
+        agent["pop-agent<br/>バンドルの取得と署名の検査"]
         spool["log-spool<br/>伏せて手元にためる"]
     end
 
@@ -60,7 +60,7 @@ flowchart TB
         db[("Aurora<br/>テナント、ポリシー、利用者")]
     end
 
-    signer["bundle-signer<br/>束の署名の境界（別のアカウント）"]
+    signer["bundle-signer<br/>バンドルの署名の境界（別のアカウント）"]
 
     dev --> gslb
     dev --> tgw --> proxy
@@ -87,13 +87,13 @@ flowchart TB
 | `inline-proxy` | TLS の終端と復号の判断、HTTP の取引の組み立て、アプリと操作の識別、ポリシーの判定、DLP の照合、検査の依頼、送り先への接続と証明書の検証、止めた画面と注意の画面、イベントの記録（[ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)） |
 | `pop-keyservice`＋HSM | テナントごとの発行の CA の鍵（HSM の中）、葉の証明書の作成とキャッシュ（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
 | `scan-broker` | 検査の依頼を提供者のアダプターに振り分け、自前の判定に直す。提供者の SDK は別のプロセス（[ADR-0009](../decisions/0009-inspection-engines-boundary.md)） |
-| `pop-agent` | ポリシーの束・目録の束・ID の差分を取りに行き、署名を確かめて `inline-proxy` に入れ替えさせる。今の束の ID を報告する（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
+| `pop-agent` | ポリシーのバンドル・目録のバンドル・ID の差分を取りに行き、署名を確かめて `inline-proxy` に入れ替えさせる。今のバンドルの ID を報告する（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） |
 | `log-spool` | イベントを伏せてから手元のディスクに 24 時間ためて、制御の面へ送る（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 | `admin-api`・管理の画面 | テナントの管理者の入口。ポリシーの下書きと公開、試しの判定、影の評価の結果、設定（障害の時の型、復号しない規則、送り出しの IP、CA）、監査ログ |
-| `policy-service` | ポリシーのバージョンを PoP 向けの束に翻訳し、`bundle-signer` に署名させて配る。全 PoP の適用を見せる |
-| `bundle-signer` | 別の AWS アカウント（`signing-prod`）の署名の境界。束の種類ごとの根拠（テナントの管理者の再認証、本システムの 2 人の承認、outbox の出どころ）を確かめてから署名し、連番を付ける（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)、[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)） |
+| `policy-service` | ポリシーのバージョンを PoP 向けのバンドルに翻訳し、`bundle-signer` に署名させて配る。全 PoP の適用を見せる |
+| `bundle-signer` | 別の AWS アカウント（`signing-prod`）の署名の境界。バンドルの種類ごとの根拠（テナントの管理者の再認証、本システムの 2 人の承認、outbox の出どころ）を確かめてから署名し、連番を付ける（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)、[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)） |
 | `identity-sync` | SAML・OIDC のログイン（Auth0 の企業の接続の形）、SCIM の受け口、端末の証明書の発行と失効（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)） |
-| `catalog-service` | アプリの目録と署名、URL の分類と脅威の情報の供給を束にする。公開は人の承認（[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)、[ADR-0013](../decisions/0013-agent-boundaries.md)） |
+| `catalog-service` | アプリの目録と署名、URL の分類と脅威の情報の供給をバンドルにする。公開は人の承認（[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)、[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | ログの流れ | MSK、`log-processor`、列の形の保管（S3）と索引、`log-query`（検索）、`siem-export`、アラート、後での検査の Worker（DLP の写し、ML） |
 | Aurora | テナント、ポリシーのバージョン、利用者と組、端末、設定、監査ログ。FORCE RLS |
 
@@ -151,20 +151,20 @@ sequenceDiagram
 
     A->>API: 下書きを公開する（影の評価の結果を確かめた後、IdP で再認証）
     API->>PS: 新しいバージョン（テナント、バージョンの番号、再認証の応答）
-    PS->>PS: 束に翻訳し、policy-ref との比べの検査を通す
-    PS->>BS: バージョンの内容、束、再認証の応答
+    PS->>PS: バンドルに翻訳し、policy-ref との比べの検査を通す
+    PS->>BS: バージョンの内容、バンドル、再認証の応答
     BS->>BS: 応答を確かめ、翻訳し直して一致を確かめ、連番を付けて署名する
-    BS-->>PS: 署名した束（内容のハッシュが ID）
-    PS-->>AG: 新しい束の ID と連番を知らせる
-    AG->>PS: 束を取りに行く（専用線の上の HTTPS）
+    BS-->>PS: 署名したバンドル（内容のハッシュが ID）
+    PS-->>AG: 新しいバンドルの ID と連番を知らせる
+    AG->>PS: バンドルを取りに行く（専用線の上の HTTPS）
     AG->>AG: 署名、テナント、連番の巻き戻しを確かめる
-    AG->>P: 束を入れ替える（新しい接続と取引から効く）
-    AG-->>PS: 今の束の ID を報告する
+    AG->>P: バンドルを入れ替える（新しい接続と取引から効く）
+    AG-->>PS: 今のバンドルの ID を報告する
     PS-->>API: 全 PoP の適用（p99 60 秒）
 ```
 
-1. 署名が合わない・連番が今以下の束は読み込まず、前の束で執行を続け、Ops に知らせる。署名の根拠と連番は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) にある。
-2. 段階の適用は、束の中に「新しいバージョンを当てる組」を持たせて行う。全員に広げるのは次の公開である。
+1. 署名が合わない・連番が今以下のバンドルは読み込まず、前のバンドルで執行を続け、Ops に知らせる。署名の根拠と連番は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) にある。
+2. 段階の適用は、バンドルの中に「新しいバージョンを当てる組」を持たせて行う。全員に広げるのは次の公開である。
 
 **C. PoP の停止とクライアントの切り替え**
 
@@ -193,7 +193,7 @@ sequenceDiagram
 
 | 項目 | 本家 | 出典 |
 | --- | --- | --- |
-| 網の大きさ | NewEdge は 120 以上のデータセンター・80 以上の地域。どのデータセンターも全機能を持つ | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf) |
+| ネットワークの大きさ | NewEdge は 120 以上のデータセンター・80 以上の地域。どのデータセンターも全機能を持つ | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf) |
 | 日本の場所 | 全機能のデータセンターの地図に TOKYO と OSAKA-KOBE がある（各都市の数は書かれていない） | 同上 |
 | 処理の形 | bare metal の上の single-pass の処理、1 つのポリシーでの検査 | 同上 |
 | 機器の持ち方 | 日本に現地の法人があり、機器とデータセンターの契約を持つ | 同上 |
@@ -204,7 +204,7 @@ sequenceDiagram
 | アプリの評価 | 0〜100 の点数と 5 つの段（Poor、Low、Medium、High、Excellent。Cloud Confidence Index） | [Cloud Confidence Index](https://docs.netskope.com/en/cloud-confidence-index/)（統合で本文を確かめた） |
 | 専用の送り出しの IP | データセンターごとに顧客専用の IP を割り当てる。テナントに固有の固定の IP で、日本を含む地域ごとのライセンスがある。データセンターあたりの数は**未検証** | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)、[Dedicated Egress IP のデータシート（2024-11）](https://www.netskope.com/wp-content/uploads/2023/01/2024-11-Dedicated-Egress-IPs-DS-617-5.pdf)（統合で本文を確かめた） |
 | プロキシの実装、言語、CA の鍵の保管、ポリシーの評価の方式、障害の時の部品ごとの振る舞い（Fail Close の外） | 公式の資料で確かめられなかった | **未検証** |
-| 遅れと可用性の SLA の値 | 検索の結果の要約に、インラインのサービスの可用性 99.999%、処理の遅れが復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の記述がある。頁の本文は取り出せず（スクリプトで描く頁）、契約の文書も確かめられなかった | [NewEdge の頁](https://www.netskope.com/netskope-one/newedge)、[2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance)。値は**未検証**（[pop-and-network.md](pop-and-network.md) の 3 節） |
+| 遅れと可用性の SLA の値 | 検索の結果の要約に、インラインのサービスの可用性 99.999%、処理の遅れが復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の記述がある。ページの本文は取り出せず（スクリプトで描くページ）、契約の文書も確かめられなかった | [NewEdge のページ](https://www.netskope.com/netskope-one/newedge)、[2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance)。値は**未検証**（[pop-and-network.md](pop-and-network.md) の 3 節） |
 
 いずれも 2026-12-21 に確認。この設計は振る舞いを参考にするが、本家のコード・データ・目録・ライブラリは使わない（[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
 
@@ -218,7 +218,7 @@ sequenceDiagram
 | アプリの目録 | 数万のアプリと独自の点数 | 自前の目録（S1 は約 300）と公開した式の点数 | 本家の目録を使えない（リポジトリ共通の ADR-0007）。理由を顧客が確かめられる（[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)） |
 | QUIC | **未検証** | S1 は復号せず、TCP に戻させる | 復号の仕組みを TCP に絞る（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
 | 名前 | 本家の名前を含むドメインとクライアント | `<brand>-client`、`gateway-<pop>.<brand>.<domain>` | リポジトリ共通の ADR-0006 |
-| 遅れの測り直し（クライアント） | セッションの間に測り直さない（**未検証**） | 網の変化のたび、1 時間ごと、切り替えの後に測り直す | 近い PoP が戻ったら戻す（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)、[steering-and-client.md](steering-and-client.md) の 3 節） |
+| 遅れの測り直し（クライアント） | セッションの間に測り直さない（**未検証**） | ネットワークの変化のたび、1 時間ごと、切り替えの後に測り直す | 近い PoP が戻ったら戻す（[ADR-0016](../decisions/0016-tunnel-liveness-and-reconnect-timers.md)、[steering-and-client.md](steering-and-client.md) の 3 節） |
 | GSLB に届かないとき | DNS over HTTPS、次に端末の DNS | 前回の候補の一覧、次に PoP の固定の名前を DNS で引く | [ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md) |
 | CA の秘密鍵の取り込み | 顧客の CA の秘密鍵を取り込める | 受けない。本システムの根か CSR だけ | 顧客の社内の根の鍵の漏れの範囲を広げない（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[tls-interception.md](tls-interception.md) の 3 節） |
 | 既定の CA | 本家の共通の根と中間の CA | テナントごとの根か、テナントの PKI の CSR | 1 つの鍵の漏れを 1 つのテナントに閉じる（ADR-0005） |
@@ -227,7 +227,7 @@ sequenceDiagram
 | 当たらないときの既定 | 既定で許す | テナントが選ぶ（既定は許して記録） | [ADR-0006](../decisions/0006-policy-model-and-compilation.md) |
 | 公開の形 | **未検証** | 影の評価と段階の適用をバージョンの状態として持ち、公開に管理者の再認証を求める | [ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)、[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) |
 | URL の分類のデータ | 独自の ML のエンジンの分類 | 提供者の供給を自前の体系に写す | 本家のデータを使えない。提供者を入れ替えられる（[ADR-0040](../decisions/0040-url-category-taxonomy-and-bundle.md)） |
-| クラウドの砂場 | 上位のライセンスで持つ | S1 は持たない | ファイルを外へ送らない（法務の L4。[ADR-0043](../decisions/0043-provider-query-data-minimization.md)） |
+| クラウドのサンドボックス | 上位のライセンスで持つ | S1 は持たない | ファイルを外へ送らない（法務の L4。[ADR-0043](../decisions/0043-provider-query-data-minimization.md)） |
 | 大きなファイルのマルウェアの検査 | 16〜400 MB から選ぶ（**未検証**） | 100 MiB の固定、超えたら `malware.on_oversize` | [ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md) |
 | アプリの点数の式 | CSA の指針から取った基準、0〜100 | 9 つの公開の属性の重みの和、0〜100。未確認は 0 点 | 式と出典を顧客が確かめられる（[ADR-0044](../decisions/0044-app-risk-score-formula.md)） |
 | 操作の見分け | 本文の扱いは**未検証** | 操作とインスタンスは URL と見出しだけで決める | 2 つの段の判定を守る（[ADR-0045](../decisions/0045-app-signature-format-and-header-stage.md)） |
@@ -245,7 +245,7 @@ sequenceDiagram
 | S2 | 300 | 50 万 | 10 PB/月 | 250 Gbps | 最大 70 万件/秒 | 100 億件/日 | 国内 4、シンガポール、米国の西海岸 | 海外の PoP（法務の L4・L6）。大きなテナントの専用の組。ZTNA と API の CASB を足す |
 | S3 | 2,000 | 300 万 | 60 PB/月 | 1.5 Tbps | 最大 400 万件/秒 | 600 億件/日 | 15 | エニーキャストの入口。ログの保管をセルに分ける（[Datadog の ADR-0003](../../../datadog/docs/decisions/0003-tenancy-cells-and-isolation.md) の形） |
 
-- 数値は本システムの想定である。社員 1 人の通る量は月 20 GB と置いた（会議の音声と映像は例外の一覧で直接に出し、数えない）。業務時間（平日 9 時間 × 22 日）の平均は 1 人 約 0.22 Mbps、5 万人で約 11 Gbps。最大は平均の 2.3 倍（朝と昼の後の山）で 25 Gbps と置いた。`traffic-profile-poc` で、最初の顧客の通信の形から直す。OS と Office の大きな更新を 6 万台が同じ日に受けると、4 時間で平均 約 33 Gbps になり、この最大を超える（[capacity.md](capacity.md) の 4 節）。テナントの MDM の段階の配布に頼るか、配布の宛先を例外にできるようにするか、PoP の容量を増やすかは PM の判断待ち（[intent.md](../intent.md) の P30）。本システムのクライアントの更新は、例外の一覧で PoP を通らない（[steering-and-client.md](steering-and-client.md) の DT-STEER-1 の 5）。
+- 数値は本システムの想定である。社員 1 人の通る量は月 20 GB と置いた（会議の音声と映像は例外の一覧で直接に出し、数えない）。業務時間（平日 9 時間 × 22 日）の平均は 1 人 約 0.22 Mbps、5 万人で約 11 Gbps。最大は平均の 2.3 倍（朝と昼の後のピーク）で 25 Gbps と置いた。`traffic-profile-poc` で、最初の顧客の通信の形から直す。OS と Office の大きな更新を 6 万台が同じ日に受けると、4 時間で平均 約 33 Gbps になり、この最大を超える（[capacity.md](capacity.md) の 4 節）。テナントの MDM の段階の配布に頼るか、配布の宛先を例外にできるようにするか、PoP の容量を増やすかは PM の判断待ち（[intent.md](../intent.md) の P30）。本システムのクライアントの更新は、例外の一覧で PoP を通らない（[steering-and-client.md](steering-and-client.md) の DT-STEER-1 の 5）。
 - HTTP の取引は、1 件の平均の応答を 50 KB と置き、11 Gbps ÷ 400 kbit ≒ 2.7 万件/秒。最大は 7 万件/秒。新しい TLS の接続は取引の約 3 割で、最大 2 万件/秒。葉の証明書の作成（キャッシュの外れ）は最大 500 件/秒と見込む。
 - イベントは取引ごとに 1 件として、業務時間の平均 2.7 万件/秒 × 9 時間 ≒ 8.7 億件に、時間外を足して 1 日 10 億件。1 件 約 1 KB で 1 日 約 1 TB、圧縮で約 150 GB。
 - 同時の流れ（トンネルの接続）は、端末 6 万のうち業務時間に約 4 万。
@@ -308,7 +308,7 @@ sequenceDiagram
 | クライアント | Windows（ネットワークのドライバの層）、macOS（Network Extension）。共通の部分は Rust | OS の通信を捕まえる仕組みは OS ごと（steering-and-client の領域） | 共通の部分を Rust の 1 つの crate にし、OS の部分を薄くする。`client-sim` で OS なしで試せる |
 | DB | Aurora PostgreSQL 18。FORCE RLS と `SET LOCAL`、UUIDv7、transactional outbox | 他の題材と同じ | テナントの取り違えを DB が落とす |
 | ログ | MSK → `log-processor` → S3 の列の形と索引（Datadog の題材の形） | 1 日 10 億件の取り込みと検索（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） | Datadog の題材の設計と試験の型を使い回せる |
-| 契約 | Protocol Buffers（束、イベント、PoP の設定）。束の評価の crate を WebAssembly にして管理の画面の試しの判定でも使う | 判定の食い違いをなくす（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | 型が両方の言語で生成され、契約の破りをコンパイルで落とす |
+| 契約 | Protocol Buffers（バンドル、イベント、PoP の設定）。バンドルの評価の crate を WebAssembly にして管理の画面の試しの判定でも使う | 判定の食い違いをなくす（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | 型が両方の言語で生成され、契約の破りをコンパイルで落とす |
 | 検査の提供者 | マルウェアの検査の SDK 2 つ、URL の分類と脅威の情報の供給、ML の分類器。どれもアダプターの後ろ | [ADR-0009](../decisions/0009-inspection-engines-boundary.md) | `scan-sim` で提供者なしに端から端まで試せる |
 | エッジ（制御の面） | CloudFront、AWS WAF | 他の題材と同じ | 同上 |
 | IaC | Terraform（AWS）、Ansible と宣言の構成（PoP） | infrastructure の領域 | 差分をレビューできる |
@@ -327,14 +327,14 @@ sequenceDiagram
 | [0003](../decisions/0003-steering-tunnel-and-pop-selection.md) | 端末の TCP の接続を HTTP/3 の上の流れで運び、HTTP/2 に戻る。GSLB の候補から遅れで PoP を選ぶ。PAC と明示のプロキシ、テナント専用の送り出しの IP |
 | [0004](../decisions/0004-fail-open-and-fail-closed.md) | 障害の時の開け閉めを、部品 × トラフィックの種類の決定表と 3 つの型（`availability_first`・`balanced`・`security_first`）で決める。制御の面とログの障害で執行を変えない |
 | [0005](../decisions/0005-tls-interception-and-tenant-ca.md) | テナントごとの発行の CA の鍵を PoP の HSM に閉じ、葉の証明書を PoP で作ってためる。復号しない規則を接続の最初に当てる。S1 は QUIC を復号しない |
-| [0006](../decisions/0006-policy-model-and-compilation.md) | 6 つの軸の順序つきの規則の一覧を、PoP 向けの署名つきの束に翻訳して配る。見出しの段と本文の段、影の評価、段階の適用 |
+| [0006](../decisions/0006-policy-model-and-compilation.md) | 6 つの軸の順序つきの規則の一覧を、PoP 向けの署名つきのバンドルに翻訳して配る。見出しの段と本文の段、影の評価、段階の適用 |
 | [0007](../decisions/0007-tenant-isolation-in-shared-proxy.md) | 共有のプロキシで、テナントを接続の最初に決めて型で運び、鍵・キャッシュ・索引・ログを分け、資源の上限と公平な待ちでうるさい隣を抑える |
 | [0008](../decisions/0008-dlp-inline-and-async-boundary.md) | DLP は 20 MiB・2 秒の上限の中を軽い方法で内側で調べ、上限の外は規則の `on_oversize` で扱う。ML は後での検査だけ |
 | [0009](../decisions/0009-inspection-engines-boundary.md) | マルウェアの検査・URL の分類・脅威の情報・ML は提供者のアダプターの後ろに置き、判定と障害の扱いは自前で持つ |
-| [0010](../decisions/0010-saas-app-and-activity-identification.md) | 自前のアプリの目録と、データとして書いた署名で、アプリ・インスタンス・操作を見分ける。目録の束は人が公開する |
+| [0010](../decisions/0010-saas-app-and-activity-identification.md) | 自前のアプリの目録と、データとして書いた署名で、アプリ・インスタンス・操作を見分ける。目録のバンドルは人が公開する |
 | [0011](../decisions/0011-event-logs-privacy-and-retention.md) | 記録する項目を種類ごとに決め、PoP で伏せてから送る。保管は日本、SIEM へ少なくとも 1 回で出す |
 | [0012](../decisions/0012-identity-federation-and-user-binding.md) | テナントの IdP と SCIM に任せ、端末ごとの証明書で通信を利用者に結ぶ。クライアントのない場合はプロキシの認証 |
-| [0013](../decisions/0013-agent-boundaries.md) | AI エージェントを、本番の束の公開、CA の鍵、障害の時の型、テナントのログ、PoP の経路から外す |
+| [0013](../decisions/0013-agent-boundaries.md) | AI エージェントを、本番のバンドルの公開、CA の鍵、障害の時の型、テナントのログ、PoP の経路から外す |
 
 リポジトリ共通の決定（開発プロセス、ブランチモデル、本家の名前・接頭辞を使わない規則の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)、本家の実装を核に使わない規則の [ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）は、ルートの [docs/decisions/](../../../../docs/decisions/README.md) にある。
 
@@ -354,7 +354,7 @@ sequenceDiagram
 品質の面のリスクの順位と対策は [quality.md](../quality.md) の 1 節にある。ここは設計の面のリスクを書く。
 
 - **CA の鍵の漏れ**：HSM の設定の誤り、PoP の機器の盗難、運用者の悪用で、テナントの CA の鍵が漏れると、そのテナントの全端末になりすませる。HSM の取り出せない設定、テナントごとの鍵、HSM の操作の 2 人の役割、毎日の記録の照らし合わせで抑える。漏れたときの CA の交換の手順を持つ（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、runbooks の `tenant-ca-compromise.md`）。
-- **プロキシの欠陥によるテナントの漏れ**：同じプロセスにいる以上、論理の誤りで別のテナントの束や葉を使いうる。型、性質のテスト、見張りのテナントで抑える（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。
+- **プロキシの欠陥によるテナントの漏れ**：同じプロセスにいる以上、論理の誤りで別のテナントのバンドルや葉を使いうる。型、性質のテスト、見張りのテナントで抑える（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。
 - **誤ったポリシーの全社への適用**：管理者の誤った規則が 60 秒で全社員に効き、業務を止めるか持ち出しを許す。影の評価、段階の適用、1 回の操作での戻しで和らげる（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。
 - **障害の時の思いがけない振る舞い**：部品のコードが表の外で通す・止めるを決める。`failure-mode` の 1 か所と lint と障害の注入で抑える（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。
 - **SaaS の変更での見分けの誤り**：提供者の通信の形が変わると、操作やインスタンスを見分けられず、止めるべきものが通る。当たらない要求の率の見張りと、合成のアカウントの見張りで早く見つける（[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)）。
@@ -385,11 +385,11 @@ sequenceDiagram
 
 | ファイル | 範囲 | ADR | レビュー | 関わる Epic |
 | --- | --- | --- | --- | --- |
-| [steering-and-client.md](steering-and-client.md) | クライアントの通信の捕まえ方（OS ごと）、流れの形と HTTP/2 への戻り、例外の一覧、捕らわれのポータル、端末の登録と証明書の更新、端末の状態、クライアントの更新と配布、PAC と明示のプロキシ（法務の L6） | 0014–0018 | QA、Ops | E3 |
+| [steering-and-client.md](steering-and-client.md) | クライアントの通信の捕まえ方（OS ごと）、流れの形と HTTP/2 への戻り、例外の一覧、キャプティブポータル、端末の登録と証明書の更新、端末の状態、クライアントの更新と配布、PAC と明示のプロキシ（法務の L6） | 0014–0018 | QA、Ops | E3 |
 | [pop-and-network.md](pop-and-network.md) | PoP の機器の構成（プロキシ、検査、鍵、ログ）、PoP の中の負荷の分散、`gslb` と健康、drain、AS と IP のブロック、送り出しの IP（共用と専用）、peering と回線、DDoS の守り、エニーキャスト（S3）（法務の L1） | 0019–0022 | Ops、セキュリティ | E2 |
 | [inline-proxy.md](inline-proxy.md) | 接続の受け付け、HTTP/1.1・HTTP/2 の両側、取引の組み立て、本文の流しと待たせ方、送り先への接続とプール、止めた画面と注意の画面、互換の問題の扱い、資源の上限 | 0023–0027 | QA | E4 |
 | [tls-interception.md](tls-interception.md) | テナントの CA の作り方（根と CSR）、HSM の構成と写し、葉の証明書の作成とキャッシュと前もっての作成、送り先の証明書の検証と信頼の一覧、復号しない規則、証明書の固定、相互 TLS、QUIC と ECH（法務の L2） | 0028–0031 | セキュリティ、QA、法務 | E5 |
-| [policy-model-and-engine.md](policy-model-and-engine.md) | 規則のモデルと動作、2 つの段の判定、束の形と翻訳、`policy-eval` と `policy-ref`、束の署名と配布、遅れの予算、不明の利用者の規則 | 0032–0036 | QA | E6 |
+| [policy-model-and-engine.md](policy-model-and-engine.md) | 規則のモデルと動作、2 つの段の判定、バンドルの形と翻訳、`policy-eval` と `policy-ref`、バンドルの署名と配布、遅れの予算、不明の利用者の規則 | 0032–0036 | QA | E6 |
 | [admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md) | 管理の画面、下書きと公開とバージョン、試しの判定、影の評価、段階の適用と戻し、管理者の役割、監査ログ、社員への知らせの画面と規程の雛形（法務の L5） | 0037–0039 | PM、QA、法務 | E7 |
 | [url-categories-and-threat-protection.md](url-categories-and-threat-protection.md) | URL の分類の体系と供給、テナントの上書き、脅威の情報、マルウェアの検査の流れ、`scan-broker` と提供者のアダプター、結果のキャッシュ、提供者への送るもの（法務の L4） | 0040–0043 | QA、セキュリティ、法務 | E8 |
 | [saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md) | アプリの目録と属性、リスクの点数の式、署名の書き方と `app-id`、インスタンスの見分けと登録、テナントの制限の見出し、署名の回帰の試験と公開、当たらない率の見張り（法務の L3） | 0044–0047 | QA、PM | E9 |
@@ -399,11 +399,11 @@ sequenceDiagram
 | [tenant-isolation.md](tenant-isolation.md) | テナントの決定、`TenantContext`、鍵とキャッシュと索引の分け方、資源の上限と公平な待ち、制御の面の RLS、大きなテナントの専用の組（S2）、見張りのテナント | 0060–0062 | セキュリティ、QA | E13 |
 | [availability-and-failure-modes.md](availability-and-failure-modes.md) | 決定表と 3 つの型と上書き、`failure-mode` の crate、部品ごとの障害の見つけ方、制御の面の障害の時の古さの扱い、PoP の切り替え、`inspection_skipped` の記録と見張り | 0063–0065 | QA、Ops、PM | E14 |
 | [regulatory-compliance-japan.md](regulatory-compliance-japan.md) | 電気通信事業法と通信の秘密（L1・L2）、個人情報と越境（L3・L4）、労務のモニタリングの境界（L5）、輸出管理（L6）、捜査機関の照会（L8）、番号法（L9）、`legal.*` の値の一覧 | 0066–0067 | 法務 | E15 |
-| [security.md](security.md) | 脅威モデル（CA の鍵、PoP の機器、運用者、テナントの取り違え、クライアントの改ざん、プロキシの悪用）、アカウントと網の分け方、運用者の期限つきの権限と監査、漏えいの対応、ISMAP（L7） | 0068–0070 | セキュリティ | E1、E16 |
+| [security.md](security.md) | 脅威モデル（CA の鍵、PoP の機器、運用者、テナントの取り違え、クライアントの改ざん、プロキシの悪用）、アカウントとネットワークの分け方、運用者の期限つきの権限と監査、漏えいの対応、ISMAP（L7） | 0068–0070 | セキュリティ | E1、E16 |
 | [observability.md](observability.md) | PoP と制御の面の計測、SLI（足す遅れ、切り替え、適用の時間、欠け）、見張りの端末と合成のアカウント、秘密を含まない計測の型 | 0071–0072 | Ops | E1、E16 |
-| [capacity.md](capacity.md) | 負荷のモデル（朝の山、大きな更新の配布、攻撃の通信）、PoP の部品ごとの必要量、費用のモデルと単価、負荷の試験 | 0073 | Ops | E16 |
-| [infrastructure.md](infrastructure.md) | 制御の面の AWS のアカウントと網、PoP と AWS の専用線、束の署名の境界のアカウント、DR（大阪）、段階を上げる基準、海外の PoP（法務の L4・L6） | 0074–0076 | Ops、セキュリティ | E1、E16 |
-| [delivery.md](delivery.md) | CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、束の公開の手順、クライアントの段階の配布、制御の面のデプロイ、フラグ | 0077–0078 | QA、Ops | E1、E16 |
+| [capacity.md](capacity.md) | 負荷のモデル（朝のピーク、大きな更新の配布、攻撃の通信）、PoP の部品ごとの必要量、費用のモデルと単価、負荷の試験 | 0073 | Ops | E16 |
+| [infrastructure.md](infrastructure.md) | 制御の面の AWS のアカウントとネットワーク、PoP と AWS の専用線、バンドルの署名の境界のアカウント、DR（大阪）、段階を上げる基準、海外の PoP（法務の L4・L6） | 0074–0076 | Ops、セキュリティ | E1、E16 |
+| [delivery.md](delivery.md) | CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、バンドルの公開の手順、クライアントの段階の配布、制御の面のデプロイ、フラグ | 0077–0078 | QA、Ops | E1、E16 |
 | [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本（工程 4）。規約、表の目録、ER 図、主な道筋、横断の不変条件、Aurora の外の置き場所 | なし（各領域の ADR を参照する。0036 は policy-model-and-engine の範囲で起票した） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録（工程 3 から） | なし | なし | なし |
 
@@ -416,14 +416,14 @@ Epic と Story の計画は [roadmap.md](../roadmap.md) にある（PM が持つ
 
 | Epic | 目的 |
 | --- | --- |
-| E1 | 基盤：AWS・Terraform・CI（TypeScript と Rust、参照の実装と模型の枠）、Aurora と RLS、outbox、フラグ、監査ログ、管理の画面の骨格、束の署名の境界のアカウント |
+| E1 | 基盤：AWS・Terraform・CI（TypeScript と Rust、参照の実装と模型の枠）、Aurora と RLS、outbox、フラグ、監査ログ、管理の画面の骨格、バンドルの署名の境界のアカウント |
 | E2 | PoP とネットワーク：コロケーション、機器、AS と IP のブロック、回線と peering、専用線、`gslb`、送り出しの IP、HSM の設置 |
 | E3 | 通り道とクライアント：Windows と macOS のクライアント、流れと戻り、PoP の選択と切り替え、例外の一覧、PAC と明示のプロキシ、端末の状態 |
 | E4 | インラインのプロキシ：接続、HTTP の両側、本文の流し、止めた画面、互換の試験 |
 | E5 | TLS の復号：テナントの CA、HSM、葉の証明書、送り先の検証、復号しない規則 |
-| E6 | ポリシーエンジン：規則のモデル、束の翻訳と署名と配布、`policy-eval`・`policy-ref` |
+| E6 | ポリシーエンジン：規則のモデル、バンドルの翻訳と署名と配布、`policy-eval`・`policy-ref` |
 | E7 | 管理の画面とポリシーのライフサイクル：下書きと公開、試しの判定、影の評価、段階の適用、役割、社員への知らせ |
-| E8 | URL の分類と脅威の防御：分類と脅威の情報の束、マルウェアの検査、`scan-broker` |
+| E8 | URL の分類と脅威の防御：分類と脅威の情報のバンドル、マルウェアの検査、`scan-broker` |
 | E9 | SaaS のアプリの識別とインラインの CASB：目録、署名、インスタンス、操作の制御 |
 | E10 | DLP：プロファイル、照合、完全一致と指紋、上限の扱い、後での検査 |
 | E11 | ID と取り込み：SAML・OIDC、SCIM、端末の証明書、明示のプロキシの認証 |

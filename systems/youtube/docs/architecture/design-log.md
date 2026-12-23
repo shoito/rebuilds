@@ -22,7 +22,7 @@ PM の方針（本家に寄せ、判断が要るところは推奨の既定案�
 - **ライブ**：RTMPS と SRT、LL-HLS、DVR 12 時間、アーカイブは最後の 12 時間。WHIP と超低遅延は MVP の後（[ADR-0006](../decisions/0006-live-ingest-and-latency.md)）。
 - **ライブチャット**：WebSocket の Gateway と Valkey での扇形の配り。大きな配信は 1 秒ごとにまとめて送り、送信の速さの上限（低速モード）と「上位のチャット」の絞り込みを持つ。チャットのリプレイは配信の時刻のずれで VOD に合わせる（live-chat の領域）。
 - **視聴回数**：2 段（仮と確定）。公開の数は再生の開始で数え（本家の 2026-08-24 からの形に寄せる）、収益は 30 秒以上のエンゲージ ビューで数える（30 秒は本システムの値）（[ADR-0007](../decisions/0007-two-phase-view-counting.md)）。
-- **指紋**：自前。音声の山の組、映像の知覚ハッシュ。学習した埋め込みは S2 で足す（[ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md)）。
+- **指紋**：自前。音声のピークの組、映像の知覚ハッシュ。学習した埋め込みは S2 で足す（[ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md)）。
 - **照合の方針の重なり**：ブロック ＞ 収益化 ＞ 追跡。収益化の一致が複数あれば、一致の区間の長さで分ける（copyright-claims-and-disputes の領域）。
 - **異議**：権利者は 30 日で応える。応えなければ一致を外す（本家と同じ値と確かめた。[ADR-0048](../decisions/0048-claim-dispute-appeal-state-machine-and-deadlines.md)）。削除の申出・反論の通知の手続きは法務の L1・L2 の後（copyright-claims-and-disputes の領域）。
 - **おすすめ**：自前の段のパイプライン。S1 は規則と軽いスコア、S2 から学習済みのモデル（[ADR-0010](../decisions/0010-recommendation-boundary.md)）。
@@ -37,7 +37,7 @@ PM の方針（本家に寄せ、判断が要るところは推奨の既定案�
 
 - **AV1 の損益の計算**（[ADR-0003](../decisions/0003-codecs-and-per-title-ladder.md) の注記）：2.1 節の「10 分の動画で約 1,500 回」は、1 時間の動画の符号化の費用を 10 分の動画に当てた誤りだった。正しくは約 480 回（[ADR-0016](../decisions/0016-av1-promotion-rule-and-cost.md)）。しきい値 1,000 回は変えない。
 - **NFR-002 の AV1 の 6 時間**：元のファイルが Deep Archive にある古い動画は、戻し（標準で 12 時間以内）が終わった時から数える（3 節、ADR-0016）。
-- **S1 の配信のピーク**（[ADR-0069](../decisions/0069-load-model-headroom-and-load-tests.md)）：0.3 Tbps は平常のピーク。20 万人の LL-HLS の配信（0.6 Tbps）は上乗せの山とし、催しの日の全体を 0.9 Tbps と見込む。2 節の表と注に書いた。[capacity.md](capacity.md) と [infrastructure.md](infrastructure.md) の 3.3 節の「不整合」の持ち越しはこれで閉じた。
+- **S1 の配信のピーク**（[ADR-0069](../decisions/0069-load-model-headroom-and-load-tests.md)）：0.3 Tbps は平常のピーク。20 万人の LL-HLS の配信（0.6 Tbps）は上乗せのピークとし、催しの日の全体を 0.9 Tbps と見込む。2 節の表と注に書いた。[capacity.md](capacity.md) と [infrastructure.md](infrastructure.md) の 3.3 節の「不整合」の持ち越しはこれで閉じた。
 - **LL-HLS の要求と CDN の上限**（[ADR-0064](../decisions/0064-accounts-network-and-edge-distributions.md)）：低遅延の視聴者 1 人 6 件/秒、20 万人で 120 万件/秒。ディストリビューションを 3 つに分けて上限を申請する（`live` は 250 万件/秒）。[live-streaming.md](live-streaming.md) の 6.5 節の「200 万件/秒の申請」を 250 万件/秒に揃えた。
 - **部分 1 秒の案**：持ち越し。`ll-hls-poc` で 1 視聴時間の要求の費用が転送の費用を超えたら、部分を 1 秒にする ADR を起票する。そのとき遅延の予算は p95 約 7.3 秒になり NFR-005（p95 6 秒）を外れるので、PM の合意が要る（下の残る未解決事項）。
 - **配信の費用**（2.1 節）：公開の価格は予算の約 3.2 倍。選択肢 A〜D を数で並べ、推奨の既定を「A（約定の値引き）を主に D（バイトを減らす）を並べ、実効の単価 0.03 USD/GB を超えたら PM が D の目標か B の前倒しを決める」にした。仮の決定で、PM の判断待ち。

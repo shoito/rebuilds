@@ -1,6 +1,6 @@
 # Data model: 照合と信託
 
-照合の実行と項目、本システムの持ち分の精算の束、日本円の信託の額の計算、分別管理の日次の報告、仮勘定の案件。振る舞いは [segregation-and-reconciliation.md](../segregation-and-reconciliation.md)、方針は [ADR-0031](../../decisions/0031-point-in-time-reconciliation-with-in-flight.md)・[ADR-0032](../../decisions/0032-house-share-settlement.md)・[ADR-0033](../../decisions/0033-trust-amount-method-and-daily-top-up.md)。照合の一般の形は Stripe の [ADR-0017](../../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)。
+照合の実行と項目、本システムの持ち分の精算のバッチ、日本円の信託の額の計算、分別管理の日次の報告、仮勘定の案件。振る舞いは [segregation-and-reconciliation.md](../segregation-and-reconciliation.md)、方針は [ADR-0031](../../decisions/0031-point-in-time-reconciliation-with-in-flight.md)・[ADR-0032](../../decisions/0032-house-share-settlement.md)・[ADR-0033](../../decisions/0033-trust-amount-method-and-daily-top-up.md)。照合の一般の形は Stripe の [ADR-0017](../../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)。
 
 - どの表も ledger のクラスタにあり、`packages/ledger` の照合の関数（`reconcilers`）が書く（[ADR-0001](../../decisions/0001-platform-and-stack.md) の ledger の「照合の結果」）。
 - 結果の行は書き換えない。取り直しは新しい実行の行にする。
@@ -115,7 +115,7 @@ erDiagram
 
 ### 2.3 `settlement_batches`
 
-本システムの持ち分の精算の束。両方向を差し引いて、資産ごとに 1 回の移し替えにする。定義元：[ADR-0032](../../decisions/0032-house-share-settlement.md)、同 7・18 節。
+本システムの持ち分の精算のバッチ。両方向を差し引いて、資産ごとに 1 回の移し替えにする。定義元：[ADR-0032](../../decisions/0032-house-share-settlement.md)、同 7・18 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | |
 | `completed_at` | `timestamptz` | NULL | |
 
-- 暗号資産の `to_user` の束は、移し替えの経路が決まるまで作らない（[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の仮の扱い。DOC-026）。
+- 暗号資産の `to_user` のバッチは、移し替えの経路が決まるまで作らない（[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の仮の扱い。DOC-026）。
 - キー：PK `(batch_id)`。CHECK：`amount > 0`。`direction IN ('to_user','to_house')`。
 - 不足の額と時間は分別管理の日次の報告に出す（閾値と頻度は法務の L2・L3 で見直す）。区分：F。保持：取引の記録と同じ。S1 の量：1 日 約 70 行（3 資産 × 24 回）。
 

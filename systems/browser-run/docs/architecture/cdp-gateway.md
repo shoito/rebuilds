@@ -21,7 +21,7 @@
 | 秘密を差し込む条件と手順 | [secrets.md](secrets.md)（DT-SEC-1） |
 | 送り先の判定 | [egress-control.md](egress-control.md)（DT-EGR-1）。CDP の `Fetch` は守りに数えない |
 | ファイルの番号と、VM の中の道 | [files.md](files.md) |
-| つなぐ札の形と取り消し | [tenancy-and-access.md](tenancy-and-access.md)（[ADR-0081](../decisions/0081-session-connect-token.md)） |
+| 接続トークンの形と取り消し | [tenancy-and-access.md](tenancy-and-access.md)（[ADR-0081](../decisions/0081-session-connect-token.md)） |
 | 要求の署名の中身 | [crawler.md](crawler.md)（[ADR-0076](../decisions/0076-bot-signature-scope-and-key-directories.md)） |
 | 操作の記録の保管 | [recording.md](recording.md) |
 
@@ -99,7 +99,7 @@ sequenceDiagram
   G1->>H: 持ちたい（link_seq 7 を得た）
   G1->>V: attachToBrowserTarget
   V-->>G1: 本物の番号 X1
-  C2->>G2: つなぐ（札）
+  C2->>G2: つなぐ（トークン）
   G2->>H: 持ちたい
   H-->>G2: 持ち主は中継 A
   G2->>G1: WebSocket をそのまま運ぶ
@@ -251,7 +251,7 @@ sequenceDiagram
 | `Network.setExtraHTTPHeaders`、`Fetch.continueRequest` の `headers` | `Signature`・`Signature-Input`・`Signature-Agent`・`<brand>-*` を断る。`User-Agent` と `Sec-CH-UA*` も断る（仮。4.3.1 節）。値は記録しない |
 | `Fetch.continueRequest` の `url`、`Fetch.enable` の `patterns` | `url` のスキームは上の行と同じ。送り先の判定は `egress-proxy` がする |
 | `DOM.setFileInputFiles`、`Page.handleFileChooser`、`Input.dispatchDragEvent` の `data.files` | `file:<番号>` だけ。[files.md](files.md) の規則で VM の中の道に直す |
-| `Browser.grantPermissions`・`setPermission` | 許すのは、位置、通知、クリップボードの書き込み、カメラ、マイク。カメラとマイクは、中身のない模型が返る。手元の機器・ローカルの網・ファイルの許可は断る |
+| `Browser.grantPermissions`・`setPermission` | 許すのは、位置、通知、クリップボードの書き込み、カメラ、マイク。カメラとマイクは、中身のない模型が返る。手元の機器・ローカルのネットワーク・ファイルの許可は断る |
 | `Browser.setDownloadBehavior`、`Browser.close` | [ADR-0038](../decisions/0038-commands-that-clients-always-send.md) |
 | `IO.read`・`IO.resolveBlob`・`IO.close` | その接続が受け取った流れの番号だけ。1 回 4 MiB まで |
 | `Tracing.start` | 種類（category）の一覧を固定する。`tracingBackend: system` は断る。`perfettoConfig` と `traceConfig` も断る（仮。4.3.1 節） |
@@ -381,7 +381,7 @@ gantt
 | 中継の入れ替え | — | 10 分の drain。新しい接続を受けず、終わりに切る | 同上 |
 | VM から壊れたメッセージ | 解析の失敗 | そのセッションだけを `browser_crashed` で閉じる | 借り手が新しく借りる |
 | 借り手から壊れたメッセージ | 同上 | その接続を切る（1007）。セッションは残る | つなぎ直す |
-| 制御の面が落ちる | — | 札で、つなぎ直せる | — |
+| 制御の面が落ちる | — | トークンで、つなぎ直せる | — |
 | 操作の記録を書けない | 送り待ちの長さ | [recording.md](recording.md) の規則に従う | — |
 | `bot-signer` が落ちる | 時間切れ | [ADR-0076](../decisions/0076-bot-signature-scope-and-key-directories.md) のとおり、署名なしで送らない | 戻れば進む |
 | 新しい Chromium で命令が変わった | 定義の差分 | ADR-0035 の表に従う | 人が分類する |

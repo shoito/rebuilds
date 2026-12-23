@@ -294,7 +294,7 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
 - トークンバケットを Valkey に置く（テナント・クライアント・利用者のキー。1 回の要求で Lua の 1 回の往復）。
 - **Valkey が落ちたら、App のタスクのメモリーの近似のバケット（上限をタスクの数で割った値）で続ける。** 正確さは落ちるが、制限を外さない。
 - 応答のヘッダー：`<Brand>-RateLimit-Limit`（1 秒の重み）、`<Brand>-RateLimit-Remaining`、`<Brand>-RateLimit-Reset`（満ちるまでの秒）、429 のときは `Retry-After`。
-- 本家は 1 時間の窓で数え、効くまでに最大 30 秒かかる（2 節）。本システムは秒の単位のバケットにする（連携の一斉の再試行の山を早く抑えるため）。
+- 本家は 1 時間の窓で数え、効くまでに最大 30 秒かかる（2 節）。本システムは秒の単位のバケットにする（連携の一斉の再試行のピークを早く抑えるため）。
 
 ### 7.3 WAF
 
@@ -399,7 +399,7 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
 
 ### runbooks
 
-- `api-rate-limit-storm.md`：429 の急増の確かめ方（1 テナント・1 クライアントの再試行の山）と、一時の上限の変更。
+- `api-rate-limit-storm.md`：429 の急増の確かめ方（1 テナント・1 クライアントの再試行のピーク）と、一時の上限の変更。
 - `webhook-delivery-backlog.md`：配達の滞留・無効になった購読の確かめ方と、送り直し。
 - `import-run-stuck-or-failed.md`：取り込みの変換の停止・失敗の調べ方と、変換の対応の直しとやり直し。
 - `leaked-api-credential.md`：シークレットスキャンの通知・漏えいの疑いのときのクライアントシークレット・トークン・Webhook の秘密の失効。

@@ -24,12 +24,12 @@
 | [data-model/bookings-and-quotes.md](data-model/bookings-and-quotes.md) | 見積もりの写し、予約、予約の事象、リクエストの断りの理由、入り方（vault） | 5 |
 | [data-model/cancellations-and-changes.md](data-model/cancellations-and-changes.md) | キャンセルポリシーの表、ホストのキャンセルの罰の表、精算の記録、日程・人数の変更、やむをえない事情 | 5 |
 | [data-model/payments-and-fx.md](data-model/payments-and-fx.md) | 決済の試行、支払いの方法、Webhook の inbox、返金、チャージバック、矛盾の記録、相場の写し、為替の上乗せ | 8 |
-| [data-model/ledger-and-payouts.md](data-model/ledger-and-payouts.md) | 口座（22 の種類）、仕訳（31 の型）と行、残高、決着、為替の持ち高、送金と束と保留、営業日、明細、外部の明細、運用の返金、税の納付、送金の口座（vault）。米ドルの予約の仕訳の行の例 | 16 |
+| [data-model/ledger-and-payouts.md](data-model/ledger-and-payouts.md) | 口座（22 の種類）、仕訳（31 の型）と行、残高、決着、為替の持ち高、送金とバッチと保留、営業日、明細、外部の明細、運用の返金、税の納付、送金の口座（vault）。米ドルの予約の仕訳の行の例 | 16 |
 | [data-model/claims.md](data-model/claims.md) | 損害の請求、事象、証拠 | 3 |
 | [data-model/regulatory-japan.md](data-model/regulatory-japan.md) | 届出住宅、書類、年度の数（CHECK）、泊の日、外部の泊、例外、自治体の規則、祝日、宿泊者名簿（vault） | 9 |
 | [data-model/messaging-and-notifications.md](data-model/messaging-and-notifications.md) | スレッド、参加者、メッセージ、絞り込みの記録、訳文、雛形、予約の時刻に送る文、通報の証拠、通知と配信と設定 | 12 |
 | [data-model/reviews.md](data-model/reviews.md) | レビューの組、レビュー、返答、公開のビュー、集計と冪等の記録 | 6（とビュー 1） |
-| [data-model/trust-and-safety-and-kyc.md](data-model/trust-and-safety-and-kyc.md) | 規則と束と承認、評価の記録、案件、措置、異議、安全の事故、代わりの宿、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果・同じ人の鍵・旅券の読み取りの結果（vault） | 18 |
+| [data-model/trust-and-safety-and-kyc.md](data-model/trust-and-safety-and-kyc.md) | 規則とバンドルと承認、評価の記録、案件、措置、異議、安全の事故、代わりの宿、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果・同じ人の鍵・旅券の読み取りの結果（vault） | 18 |
 | [data-model/pms-api-and-webhooks.md](data-model/pms-api-and-webhooks.md) | 開発者、PMS のアプリ、同意、トークン、`client_sequence`、冪等キー、一括のジョブ、API のバージョン、Webhook の購読・事象・配信・番号 | 13 |
 | [data-model/security-audit-and-lifecycle.md](data-model/security-audit-and-lifecycle.md) | 主体の鍵、vault の読み出しの記録、監査の事象と鎖、保全の印、運用者の JIT の権限と見せた記録、照会と書き出し、保持と消し方の一覧 | 9（クラスタごとの写しを数えて 19） |
 | [data-model/ops.md](data-model/ops.md) | outbox、スキーマの移行、デプロイ、アプリのバージョン、`legal.*` の変更、設定の表のバージョン、DR、キャパシティ、繁忙期、熱い日付、照合の実行と外れ、egress の拒否、見張りの利用者 | 14（同 22） |
@@ -296,7 +296,7 @@ CREATE POLICY ts_rw ON <t> TO ts_reviewer, safety_agent USING (true) WITH CHECK 
 | `cancellation_policy_code`・`_version` | ポリシーの表、見積もり、予約 | 表の新しいバージョン | 予約の時のバージョンで返金（D-4） |
 | `tax_table_version`・`service_fee_schedule_version`・`fx_snapshot_id` | 見積もり | 表の新しいバージョン、1 時間ごとの相場 | 額の再現 |
 | `legal_config_version` | AppConfig の `legal`、見積もり、予約、仕訳、`regulated_nights` | 配信ごと | 法令の値の記録 |
-| `rules_version` | `ts_rule_bundles` | 束ごと | 規則の評価の再現 |
+| `rules_version` | `ts_rule_bundles` | バンドルごと | 規則の評価の再現 |
 | `tzdata_version` | 瞬間の列のある行 | tz データベースの更新 | `tz-recompute` |
 | `client_sequence` | `pms_write_sequences` | PMS が送る | 古い書き込みを拒む |
 | `listing_seq` | `webhook_listing_seqs` | 事象ごと | Webhook の順序と飛びの検出 |
@@ -668,7 +668,7 @@ erDiagram
 | **仕訳は通貨ごとに釣り合う、全口座の和 0** | `journal_lines` の遅延の制約のトリガー、通貨の一致のトリガー、`amount <> 0`。照合 R6 | [ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)、[ADR-0046](../decisions/0046-chart-of-accounts-and-journal-types.md) |
 | **仕訳は追記だけ、1 つの事象に 1 つの仕訳** | `ledger_owner` の表、`UPDATE`・`DELETE` の拒否、`journals` の冪等の一意 | ADR-0005、[ADR-0082](../decisions/0082-pipeline-schema-ordering-and-config-governance.md) |
 | **チェックインの前に release しない** | release は `payout_release_at`（`check_in_at + 24h`）の後の行 28 だけ。照合 R5（SEV1 の候補） | [ADR-0048](../decisions/0048-release-payout-batching-and-holds.md) |
-| **待ちと保留の間は送らない、1 日 1 回** | `payout_holds`（`wait`・`hold`）と core の `payout_waits` を束の前に読む。`payouts (host_account_id, business_day)` の一意 | ADR-0048、[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md) |
+| **待ちと保留の間は送らない、1 日 1 回** | `payout_holds`（`wait`・`hold`）と core の `payout_waits` をバッチの前に読む。`payouts (host_account_id, business_day)` の一意 | ADR-0048、[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md) |
 | **返金は払った通貨と額を超えない、決着の番号ごとに 1 回** | `reservation_settlements` の CHECK（`refund + retained = paid`）、`refunds (reservation_id, settlement_seq)` の部分一意、冪等キー `<reservation_id>:refund:<seq>` | [ADR-0039](../decisions/0039-cancellation-policy-table-and-refund-decision-table.md)、[ADR-0044](../decisions/0044-refunds-to-original-method.md) |
 | **返金は予約の時のポリシーのバージョンで計算する** | `reservations.cancellation_policy_code`・`_version`、ポリシーの表の行を変えない。照合 C3 | ADR-0039 |
 | **決済の結果は 1 回、照会で確かめてから** | `payment_inbox` の主キー、`payment_attempts (provider, idempotency_key)` の一意、終わった状態を動かさないトリガー、`outcome_emitted_at` | [ADR-0042](../decisions/0042-payment-adapter-contract-and-capture-timing.md) |

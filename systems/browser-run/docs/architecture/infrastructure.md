@@ -1,6 +1,6 @@
 # Infrastructure: Browser Run
 
-AWS のアカウントと網、ベアメタルのホストの入れ替え、環境、大阪の備え、Terraform の設計。全体像は [README.md](README.md) にある。制御の面の土台（VPC の形、Fargate、Aurora、Terraform の置き方）は [Slack の infrastructure.md](../../../slack/docs/architecture/infrastructure.md) と [Slack の ADR-0020](../../../slack/docs/decisions/0020-infrastructure-as-code-with-terraform.md) を引き継ぎ、ここには、この題材に固有のことだけを書く。固有なのは、**信頼できないコードを動かす台を、自分の網の隣に置く**ことである。
+AWS のアカウントとネットワーク、ベアメタルのホストの入れ替え、環境、大阪の備え、Terraform の設計。全体像は [README.md](README.md) にある。制御の面の土台（VPC の形、Fargate、Aurora、Terraform の置き方）は [Slack の infrastructure.md](../../../slack/docs/architecture/infrastructure.md) と [Slack の ADR-0020](../../../slack/docs/decisions/0020-infrastructure-as-code-with-terraform.md) を引き継ぎ、ここには、この題材に固有のことだけを書く。固有なのは、**信頼できないコードを動かす台を、自分のネットワークの隣に置く**ことである。
 
 | 決定 | ADR |
 | --- | --- |
@@ -17,7 +17,7 @@ AWS のアカウントと網、ベアメタルのホストの入れ替え、環�
 
 | もの | 任せる領域 |
 | --- | --- |
-| VM の網の規則、jailer、ホストの OS の設定、証明書と隔離の仕組み | [isolation.md](isolation.md) |
+| VM のネットワークの規則、jailer、ホストの OS の設定、証明書と隔離の仕組み | [isolation.md](isolation.md) |
 | 何台要るか、温める数、どのホストに置くか | [pool-and-capacity.md](pool-and-capacity.md) |
 | 失われたホストの判断、drain の知らせと期限 | [session-lifecycle.md](session-lifecycle.md) |
 | Chromium の取り込み、ゲストのイメージの中身と署名、緊急の直しの判断 | [browser-supply-and-patching.md](browser-supply-and-patching.md) |
@@ -29,7 +29,7 @@ AWS のアカウントと網、ベアメタルのホストの入れ替え、環�
 
 | 要件 | この領域に効くこと |
 | --- | --- |
-| NFR-006、NFR-007 | ホストから内部へ届く道を、網の形で 2 つに限る |
+| NFR-006、NFR-007 | ホストから内部へ届く道を、ネットワークの形で 2 つに限る |
 | NFR-009 | 緊急の直しで、段の入れ替えを 8 時間の中で終える |
 | NFR-015 | 制御の面が止まっても、ホストと中継は動き続ける |
 | NFR-016 | AZ の停止から 5 分。東京の停止で、台帳と設定の RPO 5 分 |
@@ -52,13 +52,13 @@ AWS のアカウントと網、ベアメタルのホストの入れ替え、環�
 | 本家の置き場所 | コンテナの上の、温めたブラウザのプールを、地域ごとに持つ | [本家のブログ](https://blog.cloudflare.com/browser-run-containers/) |
 | 本家の保守 | 保守とリリースで、セッションが閉じることがある | [Close reasons](https://developers.cloudflare.com/browser-run/reference/browser-close-reasons/) |
 | 本家の台の入れ替えの方法、災害の目標 | 公開の文書に見つからなかった | **未検証** |
-| `m7i.metal-24xl` | 384 GiB、物理 48 コア、網 37.5 Gbps。手元の SSD はなく、EBS だけ | [AWS の文書](https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html) |
-| ベアメタルの起動 | `running` から網で使えるまで、20 分以上かかることがある | [AWS の文書](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html) |
+| `m7i.metal-24xl` | 384 GiB、物理 48 コア、ネットワーク 37.5 Gbps。手元の SSD はなく、EBS だけ | [AWS の文書](https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html) |
+| ベアメタルの起動 | `running` からネットワークで使えるまで、20 分以上かかることがある | [AWS の文書](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html) |
 | その場の作り直し | ルートのディスクの入れ替えは、Mac を除くベアメタルでは使えない | [AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/replace-root.html) |
 | 大阪の価格 | `m7i.metal-24xl` は東京と同じ 6.250 USD/時。`m8i` のベアメタルは、大阪の価格の一覧に見つからない | AWS の価格の公開データ（2026-12-22 公開） |
 | 必要な数を確保できるか | 東京でも大阪でも、分からない | **未検証** |
 
-## 4. アカウントと網
+## 4. アカウントとネットワーク
 
 ### 4.1 アカウント
 
@@ -110,13 +110,13 @@ flowchart LR
 | `cdp-gateway` → `vault-prod`（`secret-vault`・`bot-signer`） | PrivateLink、相互 TLS | 差し込みと、署名 毎秒 175 件（[crawler.md](crawler.md)） |
 | `session-service` → `vault-prod`（`secret-vault` の登録の口） | PrivateLink、相互 TLS。`session-service` の役割だけ | 秘密を宣言したセッションの作成・終わり・方針を狭めた時（[ADR-0060](../decisions/0060-secret-vault-double-check-and-value-path.md)） |
 | 管理者のブラウザ → `secret-vault` の登録の画面 | 公開の入り口。サインインと再認証 | わずか |
-| `recording-writer` → `egress-prod` の接続の記録のバケット | 読むだけの権限。網の道ではなく、S3 の方針で許す | 束ごと（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)） |
+| `recording-writer` → `egress-prod` の接続の記録のバケット | 読むだけの権限。ネットワークの経路ではなく、S3 の方針で許す | バッチごと（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)） |
 | `job-service` → 抽出のモデルの提供者 | `prod` の送り出しのプロキシ。提供者のホストだけを許す。VM と `egress-proxy` は通らない | 抽出の要求だけ（[ADR-0047](../decisions/0047-extraction-without-tools-and-with-evidence.md)） |
 | 拒むホストの証明書と、全体の禁止の一覧 → `egress-proxy`・`cdp-gateway`・`fleet-api` | 署名した一覧を、受ける側が取りに行く | 証明書は 5 秒以内、禁止は 10 分以内 |
 | `egress-proxy` → 外 | — | 同上。公開の IP を台に直接付け、NAT を挟まない |
 
 - `cdp-gateway` の前の負荷分散は、使われない接続を既定の 350 秒で切る（[NLB の文書](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)、確認日 2026-12-23）。人の返事を待つ間も接続を残すため、`cdp-gateway` は 10 秒ごとに ping を送る（[cdp-gateway.md](cdp-gateway.md)）。
-- `file-scanner` と `extract-worker` は、`prod` の、外への経路のないサブネットのタスクで動かす。タスクは待たせておき、1 件ごとに、網の名前空間も権限も持たない新しいプロセスを作って捨てる。タスクの役割に AWS の権限を付けない。入力と出力は、呼び出した部品（`file-service`・`job-service`）が渡し、結果を受け取る。
+- `file-scanner` と `extract-worker` は、`prod` の、外への経路のないサブネットのタスクで動かす。タスクは待たせておき、1 件ごとに、ネットワーク名前空間も権限も持たない新しいプロセスを作って捨てる。タスクの役割に AWS の権限を付けない。入力と出力は、呼び出した部品（`file-service`・`job-service`）が渡し、結果を受け取る。
 - 登録可能なドメインは 5 つ持つ：製品、ライブビュー、記録の再生、ファイルの取り出し、名乗りの説明と署名の一覧。どれも別の Cookie の範囲にする。
 - ホストから S3 などへの道を作らない。ファイル、記録、ログは、`prod` の側が取りに行くか、`fleet-api` に載せる。
 
@@ -125,7 +125,7 @@ flowchart LR
 | もの | AZ ごと | AZ を 1 つ失ったとき |
 | --- | --- | --- |
 | ホスト | 5 台（750 の枠） | 10 台（1,500）。壊している途中の VM も数えると 1,522 が要るので、足りない分はクロールを待たせて受ける（[ADR-0022](../decisions/0022-count-destroying-vms-in-capacity.md)） |
-| `egress-proxy` | 2 台の EC2（合計 6 台。[ADR-0053](../decisions/0053-egress-ip-pools-and-affinity.md)） | 残りの 4 台で、山の全部を受けられる大きさにする |
+| `egress-proxy` | 2 台の EC2（合計 6 台。[ADR-0053](../decisions/0053-egress-ip-pools-and-affinity.md)） | 残りの 4 台で、ピークの全部を受けられる大きさにする |
 | `cdp-gateway`・`live-view` | 2 以上 | 接続が切れ、つなぎ直す |
 | 制御の面（Fargate） | 均等 | 増やして補う |
 | Aurora | 書き込み 1、読み取り 2 を 3 つの AZ に | 別の AZ に切り替わる |
@@ -158,7 +158,7 @@ stateDiagram-v2
 
 - `accepting` のホストだけが、新しい貸し出しを受ける。
 - 起動してから 60 分たっても参加しない台は、台帳に行がないまま消す。
-- `quarantined` は一方通行である。`fleet-api`・`egress-proxy`・`cdp-gateway` がそのホストの証明書を拒んで、開いている接続も切り、網の規則も全部を止める（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）。
+- `quarantined` は一方通行である。`fleet-api`・`egress-proxy`・`cdp-gateway` がそのホストの証明書を拒んで、開いている接続も切り、ネットワークの規則も全部を止める（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）。
 - 故障で隔離したホストは、記録を取って自動で消す。侵害の疑いのものは、動かしたままメモリとディスクの写しを取り、`security` の隔離した場所に移すまで、止めも消しもしない。EC2 を止めるとメモリの中身がなくなるからである。消すのは人だけが行う（[vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)）。
 - 参加の検査の中身は ADR-0094。
 
@@ -178,7 +178,7 @@ stateDiagram-v2
 | I08 | 緊急 | 15 以上 | いいえ | 先に空けるか、新しい貸し出しを絞るかを選ぶ | IC |
 
 - 7 日を過ぎた台が残ったら知らせる。10 日を過ぎたら SEV3 にする。
-- I08 で AZ ごとに 1 台を先に空けると、受け入れは 12 台（1,800）になる。山は受けられるが、そこで AZ を失うと 8 台（1,200）になり、足りない。
+- I08 で AZ ごとに 1 台を先に空けると、受け入れは 12 台（1,800）になる。ピークは受けられるが、そこで AZ を失うと 8 台（1,200）になり、足りない。
 
 ### 5.3 例：悪用されている欠陥の直しを、8 時間で行き渡らせる
 
@@ -218,7 +218,7 @@ gantt
 
 ## 6. 環境
 
-| 環境 | ホスト | 網 | データ |
+| 環境 | ホスト | ネットワーク | データ |
 | --- | --- | --- | --- |
 | 手元 | Linux は KVM を直接使う。Mac は `dev` の台を使う | 模型の `egress-proxy` | 合成 |
 | `dev` | 入れ子の仮想化の EC2（ADR-0001） | 本番と同じ規則を縮めた形 | 合成 |
@@ -231,7 +231,7 @@ gantt
 
 ### Terraform
 
-- 状態を、アカウントと役割で分ける：組織の規則、網、データ、制御の面、ホストの組、`egress-prod`、`vault-prod`、`watch`。
+- 状態を、アカウントと役割で分ける：組織の規則、ネットワーク、データ、制御の面、ホストの組、`egress-prod`、`vault-prod`、`watch`。
 - ホストの 1 台ずつは Terraform で扱わない。Terraform が持つのは、組の形（起動のひな型、AZ、予約）まで。入れ替えは `session-service` の中の仕事（`fleet-controller`）が行う。
 - 差分には、届く先の計算（PROP-INF-1）と、緩める変更の検査（[ADR-0102](../decisions/0102-semantic-diff-for-loosening-changes.md)）をかける。
 - 本番に当てるのは、人の承認の後の CI だけ。エージェントは、計画の草案までを作る（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
@@ -316,7 +316,7 @@ sequenceDiagram
 
 ## 10. セキュリティとテスト
 
-- **段の表への影響**：[ADR-0002](../decisions/0002-microvm-isolation-and-threat-model.md) の「本システムの内部の網」の行の、段 3 の中身を網で実現する。行は変えない。
+- **段の表への影響**：[ADR-0002](../decisions/0002-microvm-isolation-and-threat-model.md) の「本システムの内部のネットワーク」の行の、段 3 の中身をネットワークで実現する。行は変えない。
 - ホストの root を取った相手に残る力：そのホストのセッション、`fleet-api` への嘘の報告、`egress-proxy` を通る通信（そのホストのセッションの許可の範囲）。`fleet-api` は、証明書のホストと、そのホストに割り当てたセッションの組だけを受ける。
 - 人が本番のホストに入る道は、普段は閉じている。開けるのは、期限つきの権限と 2 人の承認（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)）。人が入ったホストは、その後に消す。
 

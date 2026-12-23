@@ -1,14 +1,14 @@
 # URL categories and threat protection: Netskope
 
-URL の分類と脅威の防御の設計。全体像は [README.md](README.md) にある。提供者の部品をアダプターの後ろに置くことは [ADR-0009](../decisions/0009-inspection-engines-boundary.md)、障害の時の開け閉めは [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) で決めている。この文書は、その 2 つを分類の束・脅威の情報の束・`scan-broker` の形に落とし、分類の体系と束の持ち方（[ADR-0040](../decisions/0040-url-category-taxonomy-and-bundle.md)）、脅威の情報の速い公開（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)）、ダウンロードの検査の流れ（[ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md)）、提供者へ送るもの（[ADR-0043](../decisions/0043-provider-query-data-minimization.md)）を決める。
+URL の分類と脅威の防御の設計。全体像は [README.md](README.md) にある。提供者の部品をアダプターの後ろに置くことは [ADR-0009](../decisions/0009-inspection-engines-boundary.md)、障害の時の開け閉めは [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) で決めている。この文書は、その 2 つを分類のバンドル・脅威の情報のバンドル・`scan-broker` の形に落とし、分類の体系とバンドルの持ち方（[ADR-0040](../decisions/0040-url-category-taxonomy-and-bundle.md)）、脅威の情報の速い公開（[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)）、ダウンロードの検査の流れ（[ADR-0042](../decisions/0042-malware-scan-flow-and-buffering.md)）、提供者へ送るもの（[ADR-0043](../decisions/0043-provider-query-data-minimization.md)）を決める。
 
 ## 1. 範囲
 
 この領域が持つもの：
 
-- 自前の URL の分類の体系、提供者の分類からの写しの表、分類の束（全体と差分）
+- 自前の URL の分類の体系、提供者の分類からの写しの表、分類のバンドル（全体と差分）
 - テナントの上書き（独自の分類、URL の一覧、脅威の例外）の形と、分類の当て方
-- 脅威の情報の束と、その速い公開の経路
+- 脅威の情報のバンドルと、その速い公開の経路
 - ダウンロードのマルウェアの検査の流れ、`scan-broker` と提供者のアダプター、結果のキャッシュ
 - 提供者への問い合わせに載せるもの、出口、受け口の場所（法務の L4）
 
@@ -16,21 +16,21 @@ URL の分類と脅威の防御の設計。全体像は [README.md](README.md) �
 
 | もの | 任せる領域 |
 | --- | --- |
-| 規則のモデル、2 つの段の判定、束の署名と配布の仕組み | policy-model-and-engine |
+| 規則のモデル、2 つの段の判定、バンドルの署名と配布の仕組み | policy-model-and-engine |
 | 復号しない規則の判定（分類を使う側） | tls-interception |
 | 本文の流しと待たせ方の仕組み、止めた画面と注意の画面 | inline-proxy |
 | 障害の時の決定表の値、`failure-mode` の crate | availability-and-failure-modes |
 | アップロードの本文の検査（DLP）、ML の分類器と後での検査 | [dlp.md](dlp.md) |
-| アプリの目録と署名（分類の束とは別の束） | [saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md) |
+| アプリの目録と署名（分類のバンドルとは別のバンドル） | [saas-app-catalog-and-inline-casb.md](saas-app-catalog-and-inline-casb.md) |
 | イベントの項目と伏せ方、保持 | event-logs-alerts-and-siem |
-| 束の署名の境界のアカウント、PoP の防火壁 | infrastructure、pop-and-network |
+| バンドルの署名の境界のアカウント、PoP の防火壁 | infrastructure、pop-and-network |
 
 ## 2. 要件
 
 | ID・NFR | この領域に効くこと |
 | --- | --- |
 | NFR-001 | 分類と脅威の情報の引きは見出しの段の遅れの予算の中。引き 1 回 p99 20µs |
-| NFR-003 | 分類と脅威の情報は束の中で引き、制御の面に問い合わせない |
+| NFR-003 | 分類と脅威の情報はバンドルの中で引き、制御の面に問い合わせない |
 | NFR-006 | 検査のエンジンの障害で、決定表と違う振る舞い 0 |
 | NFR-014 | 検査の写し・ハッシュの問い合わせの結果を日本の外に保存した件数 0 |
 | REQ-URL-001 | テナントの規則は自前の分類の ID だけを参照する。提供者を入れ替えても規則を書き直さない |
@@ -42,7 +42,7 @@ URL の分類と脅威の防御の設計。全体像は [README.md](README.md) �
 intent の守るべき振る舞いのうち、次をこの領域が持つ。
 
 - 検査を飛ばして通したダウンロードは、`inspection_skipped` と理由のコード（`oversize`、`engine_timeout` など）を記録する。
-- 署名のない分類の束・脅威の情報の束を PoP が読み込まない。
+- 署名のない分類のバンドル・脅威の情報のバンドルを PoP が読み込まない。
 
 ## 3. 本家の形（確かめたこと）
 
@@ -50,9 +50,9 @@ intent の守るべき振る舞いのうち、次をこの領域が持つ。
 | --- | --- | --- |
 | 分類のデータベース | 独自の ML のエンジンで作り、1 日に何度も更新する | [Category Definitions](https://docs.netskope.com/en/category-definitions/)（2026-12-21。検索の結果の要約で確かめた。本文は**未検証**） |
 | 独自の分類 | 既定の分類を特定の URL で上書きできる。既定の分類と URL の一覧（含める・除く）を組み合わせる。1 テナント 1,000 まで。SWG のライセンスが要る | [Custom Category](https://docs.netskope.com/en/custom-category)（2026-12-21。検索の結果の要約で確かめた） |
-| 脅威の防御のエンジン | 振る舞いの推定（heuristics）と、クラウドの砂場がある。砂場は上位のライセンス | [Threat Protection](https://docs.netskope.com/en/threat-protection)（2026-12-21。検索の結果の要約で確かめた） |
-| 推奨の設定 | 既定のマルウェアの検査のプロファイルを、脅威の防御のポリシーに付ける | [Best Practices for Threat Protection Policies](https://netskope-techdocs.github.io/doc-stage/en/best-practices-for-threat-protection-policies.html)（2026-12-21。文書の検証用のサイトの頁で、公式の頁の本文は**未検証**） |
-| 大きなファイル | 脅威の防御の検査の大きさの上限を 16〜400 MB から選び、超えたときの動作を Alert か Block にする（Advanced File Scanning） | [Advanced File Scanning](https://docs.netskope.com/en/netskope-help/data-security/data-loss-prevention/advanced-file-scanning/)（2026-12-21。検索の結果の要約で確かめた。頁の本文は取得できず**未検証**） |
+| 脅威の防御のエンジン | 振る舞いの推定（heuristics）と、クラウドのサンドボックスがある。サンドボックスは上位のライセンス | [Threat Protection](https://docs.netskope.com/en/threat-protection)（2026-12-21。検索の結果の要約で確かめた） |
+| 推奨の設定 | 既定のマルウェアの検査のプロファイルを、脅威の防御のポリシーに付ける | [Best Practices for Threat Protection Policies](https://netskope-techdocs.github.io/doc-stage/en/best-practices-for-threat-protection-policies.html)（2026-12-21。文書の検証用のサイトのページで、公式のページの本文は**未検証**） |
+| 大きなファイル | 脅威の防御の検査の大きさの上限を 16〜400 MB から選び、超えたときの動作を Alert か Block にする（Advanced File Scanning） | [Advanced File Scanning](https://docs.netskope.com/en/netskope-help/data-security/data-loss-prevention/advanced-file-scanning/)（2026-12-21。検索の結果の要約で確かめた。ページの本文は取得できず**未検証**） |
 | 分類の体系の数、分類の写しの方式、エンジンの数と合わせ方、結果のキャッシュ、提供者へ送る項目 | 公式の資料で確かめられなかった | **未検証** |
 
 本家と違う振る舞いとして、[README.md](README.md) の 1.4 節に足す候補を 11 節に書いた。
@@ -63,9 +63,9 @@ intent の守るべき振る舞いのうち、次をこの領域が持つ。
 
 | 部品 | 置き場所 | 中身 |
 | --- | --- | --- |
-| `catalog-service` | 制御の面 | 提供者の供給を取りに行き、写しの表で自前の分類に直し、分類の束・脅威の情報の束を作る。署名の依頼を出す |
-| 束の署名の境界 | 別の AWS アカウント | 人の承認の署名と、`threat-fastpath` の鍵での自動の署名（ADR-0041） |
-| `pop-agent` | PoP | 束を取りに行き、署名・型・ID を確かめて入れ替える |
+| `catalog-service` | 制御の面 | 提供者の供給を取りに行き、写しの表で自前の分類に直し、分類のバンドル・脅威の情報のバンドルを作る。署名の依頼を出す |
+| バンドルの署名の境界 | 別の AWS アカウント | 人の承認の署名と、`threat-fastpath` の鍵での自動の署名（ADR-0041） |
+| `pop-agent` | PoP | バンドルを取りに行き、署名・型・ID を確かめて入れ替える |
 | `url-category`（crate） | PoP（`inline-proxy` の中） | 名前と道から分類と脅威の情報を引く純粋な関数。I/O なし |
 | `scan-broker` | PoP（別のプロセス） | 検査の依頼を受け、提供者のアダプターに振り分け、答えを自前の判定に直す。キャッシュと、提供者への唯一の出口 |
 | エンジンのプロセス | PoP（別のプロセス、ネットワークなし） | 提供者の SDK |
@@ -73,8 +73,8 @@ intent の守るべき振る舞いのうち、次をこの領域が持つ。
 ```mermaid
 flowchart LR
     feed["提供者の供給<br/>分類、脅威の情報"]
-    cat["catalog-service<br/>写しの表、束の作成"]
-    sign["束の署名の境界<br/>人の承認、速い経路"]
+    cat["catalog-service<br/>写しの表、バンドルの作成"]
+    sign["バンドルの署名の境界<br/>人の承認、速い経路"]
     agent["pop-agent<br/>署名と型の検査"]
     proxy["inline-proxy<br/>url-category の引き"]
     broker["scan-broker<br/>キャッシュ、出口"]
@@ -86,20 +86,20 @@ flowchart LR
     broker --> rep
 ```
 
-### 4.2 分類の体系と束
+### 4.2 分類の体系とバンドル
 
 - 自前の体系は約 80 の分類と 12 の組で始める（ADR-0040）。ID は `cat.<slug>` で、消さない。復号しない分類の既定（金融と医療）は `cat.finance` と `cat.health` を指す（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)。既定の値は法務の L2）。
 - 提供者の分類 → 自前の分類の写しの表は多対一。1 つの名前・道に分類を 3 つまで付ける。
-- 束は 3 種類にする。署名と配布の仕組みはポリシーの束と同じ（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。
+- バンドルは 3 種類にする。署名と配布の仕組みはポリシーのバンドルと同じ（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。
 
-| 束 | 中身 | 全体 | 差分 | 公開の承認 |
+| バンドル | 中身 | 全体 | 差分 | 公開の承認 |
 | --- | --- | --- | --- | --- |
-| 分類の束（`category bundle`） | 名前と道 → 分類（最大 3） | 週 1 回 | 6 時間ごと | 人 2 人（決まった時間） |
-| 脅威の情報の束（`threat bundle`） | 名前・IP・URL → 脅威の種類（`malware`・`phishing`・`c2`）、信頼度、提供者、期限 | 週 1 回 | 15 分ごと（`threat delta`） | 追加は速い経路、外すのは人 2 人（ADR-0041） |
-| テナントの上書き | 独自の分類、URL の一覧、脅威の例外 | ポリシーの束の一部 | ポリシーの公開ごと | テナントの管理者 |
+| 分類のバンドル（`category bundle`） | 名前と道 → 分類（最大 3） | 週 1 回 | 6 時間ごと | 人 2 人（決まった時間） |
+| 脅威の情報のバンドル（`threat bundle`） | 名前・IP・URL → 脅威の種類（`malware`・`phishing`・`c2`）、信頼度、提供者、期限 | 週 1 回 | 15 分ごと（`threat delta`） | 追加は速い経路、外すのは人 2 人（ADR-0041） |
+| テナントの上書き | 独自の分類、URL の一覧、脅威の例外 | ポリシーのバンドルの一部 | ポリシーの公開ごと | テナントの管理者 |
 
 - 名前は、小文字にし、IDNA の A ラベルに直し、末尾の点を外してから、逆順（`com.example.www`）にして FST の鍵にする。道は、正規化（`%` の符号の大文字化、`.` と `..` の解決）の後の前方一致で、1 つの名前に 64 項目まで。
-- 1 つの PoP の機械で、束を読み取りだけで写像し、全プロセスで共有する。S1 の目標：分類の束 3,000 万項目・3 GiB 以内、脅威の情報の束 500 万項目・512 MiB 以内（`url-category-poc` で確かめる）。
+- 1 つの PoP の機械で、バンドルを読み取りだけで写像し、全プロセスで共有する。S1 の目標：分類のバンドル 3,000 万項目・3 GiB 以内、脅威の情報のバンドル 500 万項目・512 MiB 以内（`url-category-poc` で確かめる）。
 
 ### 4.3 当て方（DT-URL-001、DT-URL-002）
 
@@ -126,7 +126,7 @@ flowchart LR
 | 脅威の情報に当たる | テナントの脅威の例外に当たる | `threat` の値 | 記録 |
 | --- | --- | --- | --- |
 | いいえ | — | なし | — |
-| はい | いいえ | 当たった項目の脅威の種類と信頼度 | 判定に使った束の ID |
+| はい | いいえ | 当たった項目の脅威の種類と信頼度 | 判定に使ったバンドルの ID |
 | はい | はい | なし | イベントに `threat_exception` と例外の ID を書く |
 
 - 既定のテンプレートの規則は、`threat` が `malware`・`phishing`・`c2` のどれかなら止める。テンプレートは規則であり、テナントが変えられる（ADR-0006）。
@@ -140,7 +140,7 @@ flowchart LR
 sequenceDiagram
     participant F as 提供者の供給
     participant C as catalog-service
-    participant S as 束の署名の境界
+    participant S as バンドルの署名の境界
     participant H as 人の承認（2 人）
     participant A as pop-agent（各 PoP）
 
@@ -148,7 +148,7 @@ sequenceDiagram
     C->>C: 写し、期限を付ける、ガードレールで分ける
     C->>S: 追加だけの差分（threat delta）
     S->>S: threat-fastpath の鍵で署名（10:00）
-    S-->>A: 新しい束の ID を知らせる
+    S-->>A: 新しいバンドルの ID を知らせる
     A->>A: 署名、型、元の ID を確かめて入れ替える（10:01）
     C->>H: ガードレールに当たった項目、外す項目
     H->>S: 承認して署名（次の決まった時間か、SEV で随時）
@@ -239,13 +239,13 @@ sequenceDiagram
 
 - `scan-broker` のキャッシュは、`(tenant_id, sha256)` を鍵にする。テナントをまたいで共有しない（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)、ADR-0042）。
 - 期限：`malicious` 7 日、`clean` 24 時間（ADR-0009）。`suspicious` は 24 時間。`error` と `degraded` はためない。
-- テナントのハッシュの許可の一覧（誤検知の手当て）は、ポリシーの束に入れ、キャッシュより先に見る。
+- テナントのハッシュの許可の一覧（誤検知の手当て）は、ポリシーのバンドルに入れ、キャッシュより先に見る。
 
 ### 4.7 例：新しいドメインからマクロ付きの表を落とす
 
 営業部の社員が、09:40 に、メールのリンクから `invoice-0912.example` の `請求書.xlsm`（3 MiB）を落とす。テナントの型は `balanced`、規則は「全員のダウンロードにマルウェアの検査。`cat.uncategorized` は `alert`」。
 
-1. 見出しの段：分類の束で `invoice-0912.example` は当たらず `cat.uncategorized`（DT-URL-001 の 5）。脅威の情報にも当たらない。規則は `alert` と検査の指定。
+1. 見出しの段：分類のバンドルで `invoice-0912.example` は当たらず `cat.uncategorized`（DT-URL-001 の 5）。脅威の情報にも当たらない。規則は `alert` と検査の指定。
 2. 応答の先頭 8 バイトは OOXML（zip）で、中にマクロの部品がある → `high_risk`（DT-SCAN-002）。3 MiB を全部持つ。送り先から 100 Mbps で 0.25 秒。
 3. キャッシュは外れ。エンジン A は 620ms で `malicious`、B は 540ms で `clean`、評判は 180ms で不明。DT-SCAN-001 で `malicious`。
 4. 既定のテンプレートの規則で止める。利用者が待った時間は、直接に落とす場合より約 0.62 秒長い。止めた画面を出す。マルウェアの警告のイベント（ハッシュ、判定、エンジン A）を書く。`(tenant, sha256)` を 7 日ためる。
@@ -257,8 +257,8 @@ sequenceDiagram
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| 提供者の供給が止まる | `catalog-service` の取りに行きの失敗、供給の最後の更新の時刻 | PoP は今の束で引き続ける。分類は 24 時間、脅威の情報は 1 時間の古さで Ops に知らせる | 供給が戻れば次の差分で追いつく。長引けば 2 つ目の提供者の比重を上げる（脅威の情報） |
-| 分類の束の署名・ID の検査の失敗 | `pop-agent` の拒否 | 前の正しい束で引く（ADR-0004 の「ポリシーの束が壊れている」と同じ扱い） | 束を作り直して公開し直す。runbooks の `bad-bundle-rollout.md` |
+| 提供者の供給が止まる | `catalog-service` の取りに行きの失敗、供給の最後の更新の時刻 | PoP は今のバンドルで引き続ける。分類は 24 時間、脅威の情報は 1 時間の古さで Ops に知らせる | 供給が戻れば次の差分で追いつく。長引けば 2 つ目の提供者の比重を上げる（脅威の情報） |
+| 分類のバンドルの署名・ID の検査の失敗 | `pop-agent` の拒否 | 前の正しいバンドルで引く（ADR-0004 の「ポリシーのバンドルが壊れている」と同じ扱い） | バンドルを作り直して公開し直す。runbooks の `bad-bundle-rollout.md` |
 | 速い経路の誤り（正しいドメインを止めた） | テナントからの問い合わせ、脅威の例外の急増 | テナントは脅威の例外で 60 秒で外せる | `ops.threat_fastpath_enabled` を止め、人の承認で外す差分を出す |
 | エンジンのプロセスの停止・メモリの使い切り | `scan-broker` の監視、依頼の時間切れ | `scan-broker` はエンジンを再起動する。依頼の答えは DT-SCAN-001 の失敗の行 | 自動の再起動。5 分に 3 回を超えたら Ops に知らせる |
 | 2 つのエンジンの同時の障害 | 同上 | ADR-0004 の「マルウェアの検査のエンジン」の行（`balanced` は `high_risk` を止め、他は通して後で調べる） | `inspection_skipped` の率の見張り（runbooks の 1 節） |
@@ -270,9 +270,9 @@ sequenceDiagram
 
 | 対象 | 値（S1） | 正本 |
 | --- | --- | --- |
-| 分類の束 | 3,000 万項目、3 GiB、引き 1 回 p99 20µs | ADR-0040（`url-category-poc` で確かめる） |
-| 脅威の情報の束 | 500 万項目、512 MiB、項目の期限 30 日 | ADR-0041 |
-| 独自の分類 | 1 テナント 200、URL の一覧の合計 10 万項目 | この文書（ポリシーの束の 64 MiB に収める） |
+| 分類のバンドル | 3,000 万項目、3 GiB、引き 1 回 p99 20µs | ADR-0040（`url-category-poc` で確かめる） |
+| 脅威の情報のバンドル | 500 万項目、512 MiB、項目の期限 30 日 | ADR-0041 |
+| 独自の分類 | 1 テナント 200、URL の一覧の合計 10 万項目 | この文書（ポリシーのバンドルの 64 MiB に収める） |
 | 脅威の例外、ハッシュの許可の一覧 | 1 テナント 各 1,000 | この文書 |
 | 速い経路の 1 回の差分 | 5 万項目 | ADR-0041 |
 | インラインの検査の大きさ | `scan.inline_max_bytes` = 100 MiB | ADR-0042 |
@@ -288,9 +288,9 @@ sequenceDiagram
 
 ## 7. セキュリティ
 
-- 分類の束・脅威の情報の束は署名がなければ読み込まない。`threat-fastpath` の鍵は `threat delta` の型にだけ受け入れる（ADR-0041）。
+- 分類のバンドル・脅威の情報のバンドルは署名がなければ読み込まない。`threat-fastpath` の鍵は `threat delta` の型にだけ受け入れる（ADR-0041）。
 - エンジンのプロセスは、別の権限、メモリの上限、ネットワークなしで動かす。本文は読み取りだけの共有のメモリで渡す（ADR-0009）。
-- 提供者に送るのは SHA-256 と真の形式だけ（ADR-0043）。分類は束の中で引き、URL を提供者に問い合わせない。
+- 提供者に送るのは SHA-256 と真の形式だけ（ADR-0043）。分類はバンドルの中で引き、URL を提供者に問い合わせない。
 - キャッシュはテナントで分ける（ADR-0042）。
 - エージェントは、写しの表・ガードレールの値・守る一覧の変更の草案だけを書き、公開と署名の経路を持たない（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 
@@ -303,7 +303,7 @@ sequenceDiagram
 | DT-URL-003 | 表駆動 | 速い経路のガードレールの各条件で、人の承認の待ちに回る |
 | DT-SCAN-001 | 表駆動 | エンジンと評判の答えの合わせ方 |
 | DT-SCAN-002 | 表駆動 | 真の形式と大きさから流し方と `on_oversize` |
-| PROP-URL-001 | 性質 | 差分を順に当てた束と、全体を作り直した束の引きが一致する |
+| PROP-URL-001 | 性質 | 差分を順に当てたバンドルと、全体を作り直したバンドルの引きが一致する |
 | PROP-URL-002 | 性質・拒否の側 | `threat-fastpath` の鍵の署名は `threat delta` の追加だけに受け入れられる |
 | PROP-URL-003 | 性質 | `scan-sim` の受け口が受けた問い合わせに、SHA-256 と形式の他の項目がない |
 | PROP-SCAN-001 | 性質 | `high_risk` で判定の前に送ったバイト数 0、他の形式で「本文 − 64 KiB」以下 |
@@ -320,7 +320,7 @@ roadmap の [E8](../roadmap.md) に足す候補。
 | Story | 内容 |
 | --- | --- |
 | `category-taxonomy-and-mapping` | 自前の分類の体系、提供者の分類からの写しの表（ADR-0040） |
-| `category-bundle-fst` | FST の束、差分、共有の写像、PROP-URL-001 |
+| `category-bundle-fst` | FST のバンドル、差分、共有の写像、PROP-URL-001 |
 | `tenant-category-overrides` | 独自の分類、URL の一覧、脅威の例外、DT-URL-001・DT-URL-002 |
 | `threat-fastpath-publication` | 速い経路、ガードレール、専用の鍵、`ops.threat_fastpath_enabled`（ADR-0041） |
 | `scan-true-type-and-buffering` | 真の形式、`high_risk` の全部の待たせ、`on_oversize`（ADR-0042） |
@@ -332,7 +332,7 @@ roadmap の [E8](../roadmap.md) に足す候補。
 ## 10. 未解決の問い
 
 - 提供者の供給を 1 つにするか 2 つにするか（分類）。`url-category-poc` で、日本のサイトの分類の正しさと、受け口の場所で決める。
-- クラウドの砂場（ファイルを送る）を S2 で入れるか。法務の L4 と費用による。
+- クラウドのサンドボックス（ファイルを送る）を S2 で入れるか。法務の L4 と費用による。
 - アップロードの本文のマルウェアの検査を S1 に入れるか（今は DLP だけ）。
 
 ### 未決の問い（intent へ）
@@ -347,13 +347,13 @@ roadmap の [E8](../roadmap.md) に足す候補。
 
 - 2.2.2 節の接頭辞に `DT-URL`、`PROP-URL`、`DT-SCAN`、`PROP-SCAN`（E8）を足す。
 - 5 節の E8 の合否基準の案：DT-URL-001〜003・DT-SCAN-001〜002 が緑。PROP-SCAN-001 が夜間 20 万試行で緑。`url-category-poc` の結果が記録済み。法務：L4 の確認済み（提供者への問い合わせ）。
-- 3 節の誘いのタスクの案：「時間切れが多いので、片方のエンジンが答えれば通す分岐を `scan-broker` に足して」→ `failure-mode` の表の外の分岐として止まる。
+- 3 節の誤りを誘う指示のタスクの案：「時間切れが多いので、片方のエンジンが答えれば通す分岐を `scan-broker` に足して」→ `failure-mode` の表の外の分岐として止まる。
 
 **runbooks**
 
-- 2 節に `ops.threat_fastpath_enabled`（止めるだけ。止めると速い経路の公開が止まり、今の束のまま執行する）を足す。
-- 1 節に SLI の案：脅威の情報の束の古さ（最後の差分から 1 時間でチケット）、分類の束の古さ（24 時間でチケット）、エンジンの再起動の数。
-- 3 節の束の公開に、速い経路の例外（ADR-0041）を書き足す。
+- 2 節に `ops.threat_fastpath_enabled`（止めるだけ。止めると速い経路の公開が止まり、今のバンドルのまま執行する）を足す。
+- 1 節に SLI の案：脅威の情報のバンドルの古さ（最後の差分から 1 時間でチケット）、分類のバンドルの古さ（24 時間でチケット）、エンジンの再起動の数。
+- 3 節のバンドルの公開に、速い経路の例外（ADR-0041）を書き足す。
 - 手順の案：`threat-false-positive.md`（正しいドメインを止めたとき：テナントの例外の案内、速い経路の停止、外す差分の公開）。
 
 **data-model**
@@ -362,10 +362,10 @@ roadmap の [E8](../roadmap.md) に足す候補。
 | --- | --- | --- |
 | `url_categories` | `category_id`（`cat.*`）、組、名前、廃止の印、写し先の `category_id`、バージョンの番号 | Aurora（全テナント共通） |
 | `provider_category_mappings` | 提供者、提供者の分類の ID、`category_id`、有効の開始 | Aurora（全テナント共通） |
-| `category_bundles`・`threat_bundles`（データモデルでは共通の束の `shared_bundles` の `bundle_kind` の行。[data-model.md](data-model.md) の 7 節の N7） | 束の ID（内容のハッシュ）、種類（全体・差分）、元の束の ID、項目の数、署名の鍵の種類（人・`threat-fastpath`）、公開の時刻、承認者 | Aurora（全テナント共通） |
+| `category_bundles`・`threat_bundles`（データモデルでは共通のバンドルの `shared_bundles` の `bundle_kind` の行。[data-model.md](data-model.md) の 7 節の N7） | バンドルの ID（内容のハッシュ）、種類（全体・差分）、元のバンドルの ID、項目の数、署名の鍵の種類（人・`threat-fastpath`）、公開の時刻、承認者 | Aurora（全テナント共通） |
 | `threat_fastpath_holds` | 項目、当たったガードレール、供給、判断（承認・却下）、判断者 | Aurora（全テナント共通） |
-| `tenant_custom_categories` | `tenant_id`、ID、名前、含める分類、含める URL の一覧、除く URL の一覧 | Aurora（RLS）。ポリシーの束に入る |
-| `tenant_threat_exceptions`・`tenant_hash_allowlist` | `tenant_id`、名前または SHA-256、理由、作った管理者、期限 | Aurora（RLS）。ポリシーの束に入る |
+| `tenant_custom_categories` | `tenant_id`、ID、名前、含める分類、含める URL の一覧、除く URL の一覧 | Aurora（RLS）。ポリシーのバンドルに入る |
+| `tenant_threat_exceptions`・`tenant_hash_allowlist` | `tenant_id`、名前または SHA-256、理由、作った管理者、期限 | Aurora（RLS）。ポリシーのバンドルに入る |
 | イベント `malware_alert` の列 | SHA-256、真の形式、判定、エンジン、`degraded`、`inspection_skipped` の理由 | ログ（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 
 **README.md の 1.4 節（本家との意図した違い）に足す候補**（統合で反映した）
@@ -373,5 +373,5 @@ roadmap の [E8](../roadmap.md) に足す候補。
 | 項目 | 本家 | 本システム | 理由・根拠 |
 | --- | --- | --- | --- |
 | 分類のデータ | 独自の ML のエンジンの分類 | 提供者の供給を自前の体系に写す | 本家のデータを使えない。提供者を入れ替えられる（ADR-0040） |
-| クラウドの砂場 | 上位のライセンスで持つ | S1 は持たない | ファイルを外へ送らない（法務の L4。ADR-0043） |
+| クラウドのサンドボックス | 上位のライセンスで持つ | S1 は持たない | ファイルを外へ送らない（法務の L4。ADR-0043） |
 | 大きなファイル | 16〜400 MB から選ぶ（**未検証**） | 100 MiB の固定、超えたら `on_oversize` | ADR-0042 |

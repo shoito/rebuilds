@@ -21,7 +21,7 @@
 | [architecture/security.md](architecture/security.md) | 信頼境界、運用者の権限、鍵の台帳、脆弱性の受付 | Ops、暗号の担当 |
 | [architecture/infrastructure.md](architecture/infrastructure.md) | アカウント、大阪への切り替え、バックアップ、CI/CD | Ops、Dev |
 | [architecture/observability.md](architecture/observability.md) | 中身を含まない計測、合成監視、SLI | Ops、QA |
-| [architecture/capacity.md](architecture/capacity.md) | 山と殺到、断る順、保存の量、費用 | Ops、Dev |
+| [architecture/capacity.md](architecture/capacity.md) | ピークと殺到、断る順、保存の量、費用 | Ops、Dev |
 | [architecture/data-model.md](architecture/data-model.md)・[architecture/data-model/](architecture/data-model/) | データモデル：列ごとの「サーバーが読めるか」、規約、目録、ER 図、道筋、不変条件、盗まれた時に渡るもの | Dev、暗号の担当 |
 | [architecture/design-log.md](architecture/design-log.md) | 設計の経緯：解いた食い違い、事実の確認、データモデルで決めたこと | Dev |
 | [decisions/](decisions/) | ADR | Dev、暗号の担当 |

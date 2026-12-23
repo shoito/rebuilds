@@ -55,7 +55,7 @@
 | 外為法 | 暗号の機能を持つ貨物・技術の輸出の管理 | [e-Gov 法令検索](https://laws.e-gov.go.jp/law/324AC0000000228)（intent の出典） |
 | ISMAP | 基準に基づき、登録監査機関の監査を経てクラウドサービスを評価・登録する。政府機関等は原則としてリストから調達する。リスクの小さな業務向けの SaaS には ISMAP-LIU がある | [ISMAP](https://www.ismap.go.jp/)、総務省の資料（検索の結果の要約で確かめた。本文は**未検証**） |
 | 番号法 | 特定個人情報の収集・保管の制限（第 20 条） | [e-Gov 法令検索](https://laws.e-gov.go.jp/law/425AC0000000027)（intent の出典） |
-| 本家の認証 | ISO 27001:2022、ISO 27018:2019、SOC 2 Type 2、C5 を挙げる | [Netskope のコンプライアンスの頁](https://www.netskope.com/jp/privacy/compliance)（検索の結果の要約で確かめた。本文は**未検証**） |
+| 本家の認証 | ISO 27001:2022、ISO 27018:2019、SOC 2 Type 2、C5 を挙げる | [Netskope のコンプライアンスのページ](https://www.netskope.com/jp/privacy/compliance)（検索の結果の要約で確かめた。本文は**未検証**） |
 | 本家の ISMAP の登録、電気通信事業の届出の有無 | 確かめられなかった | **未検証** |
 
 ### 3.1 法務の結論と関門
@@ -104,8 +104,8 @@ flowchart LR
 
 列、読み方（`legalValue(key, at)`）、lint、判定の記録にカタログのバージョンを残すことは、[Coinbase の regulatory-compliance-japan.md](../../../coinbase/docs/architecture/regulatory-compliance-japan.md) の 4.1・4.3 節を引き継ぐ。この題材で違うのは `when_unset` の倒す向きだけである（[ADR-0066](../decisions/0066-legal-config-catalog-and-privacy-side-defaults.md)）。
 
-- PoP で使う鍵（復号、記録の項目）は、ポリシーの束と一緒に配る（PoP は制御の面に問い合わせない。[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。束の翻訳の時に `legalValue` を読み、束に使ったカタログのバージョンを書く。
-- イベントには、判定に使った束の ID（[ADR-0056](../decisions/0056-event-envelope-spool-and-count-reconciliation.md)）を書くので、どのカタログのバージョンで決めたかを後から引ける。
+- PoP で使う鍵（復号、記録の項目）は、ポリシーのバンドルと一緒に配る（PoP は制御の面に問い合わせない。[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。バンドルの翻訳の時に `legalValue` を読み、バンドルに使ったカタログのバージョンを書く。
+- イベントには、判定に使ったバンドルの ID（[ADR-0056](../decisions/0056-event-envelope-spool-and-count-reconciliation.md)）を書くので、どのカタログのバージョンで決めたかを後から引ける。
 
 ### 4.2 一覧（2026-12-21 の時点）
 
@@ -141,7 +141,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 1 | 行 2 か 3 が未設定で、通信が本文の検査の要る規則の候補に当たる | SNI の段の判定と、テナントが復号しない規則に付けた動作で決める | `decrypt_skipped_reason = legal_unset` |
 | 2 | 行 4 の分類（金融、医療）に当たる | 復号しない（テナントの設定によらない） | `decrypt_skipped_reason = do_not_decrypt_category` |
-| 3 | 行 14 が未設定で、テナントの規則がマイナンバーのプロファイルを指す | 規則の翻訳の時に、そのプロファイルを外す。管理の画面で公開の前に知らせる | 束の翻訳の警告 |
+| 3 | 行 14 が未設定で、テナントの規則がマイナンバーのプロファイルを指す | 規則の翻訳の時に、そのプロファイルを外す。管理の画面で公開の前に知らせる | バンドルの翻訳の警告 |
 
 - 行 1 の記録の理由のコードは、[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の `inspection_skipped` と別にする。障害で飛ばしたのではないので、`inspection_skipped` の率の見張りに混ぜない。
 
@@ -164,12 +164,12 @@ sequenceDiagram
     DV->>OP: マージしたバージョンの適用の依頼
     OP->>AC: 平日の昼に適用（AppConfig の検証つき）
     AC-->>PS: 新しいカタログのバージョン
-    PS->>PS: PoP で使う鍵を含むテナントの束を作り直す
+    PS->>PS: PoP で使う鍵を含むテナントのバンドルを作り直す
     OP->>OP: 見張りの端末の復号しない規則と漏れの検査を確かめ、記録を残す
 ```
 
 - エージェントは PR の草案と検査の結果を作れるが、`prod_value` と `approval_ref` を決めない（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
-- PoP で使う鍵の変更は、テナントの束の作り直しを伴う。テナントのポリシーのバージョンは変えず、束の ID だけが変わる（policy-model-and-engine の領域で、束の作り直しの理由として扱う）。
+- PoP で使う鍵の変更は、テナントのバンドルの作り直しを伴う。テナントのポリシーのバージョンは変えず、バンドルの ID だけが変わる（policy-model-and-engine の領域で、バンドルの作り直しの理由として扱う）。
 - 適用の記録（`legal_config_changes`）を残す。急ぎで止めるときは `ops.*` を使い、`legal.*` を書き換えない。
 
 ### 4.5 例：通信の秘密の結論が出たとき
@@ -181,8 +181,8 @@ sequenceDiagram
 | 2027-05-10 | 法務が L2 の結論の文書（`LEGAL-2027-031`）を出す。例として「テナントが規程と社員への周知を済ませたと表明した上で復号してよい。金融と医療は既定で復号しない」とする |
 | 05-11 | Dev が PR を出す：行 2 を有効、行 3 を `tenant_attestation`、行 4 を金融と医療、どれも `effective_from = 2027-05-17T11:00+09:00`。QA が DT-LEGAL-001 と DT-TLS（tls-interception の領域）の全行を緑で添える |
 | 05-13 | 法務の承認 |
-| 05-17 11:00 | Ops が適用。`policy-service` が 30 テナントの束を作り直し、全 PoP に 60 秒以内に届く。この時点で復号が有効になるテナントはない（表明がまだ） |
-| 05-17 14:00 | テナント T の管理者が、管理の画面で規程と周知の表明を記録し、復号を有効にする。T の束が作り直される |
+| 05-17 11:00 | Ops が適用。`policy-service` が 30 テナントのバンドルを作り直し、全 PoP に 60 秒以内に届く。この時点で復号が有効になるテナントはない（表明がまだ） |
+| 05-17 14:00 | テナント T の管理者が、管理の画面で規程と周知の表明を記録し、復号を有効にする。T のバンドルが作り直される |
 | 05-17 14:01 以降 | T の社員の通信の復号が始まる。金融と医療の分類は復号しない（4.3 節の行 2）。それまでの T の記録は `decrypt_skipped_reason = legal_unset` のまま残る |
 
 ## 5. 論点ごとの枠組み
@@ -247,7 +247,7 @@ sequenceDiagram
 
 | 障害 | 振る舞い |
 | --- | --- |
-| AppConfig に届かない | 最後に受け取ったカタログで動く。PoP は束に入った値で動き続ける |
+| AppConfig に届かない | 最後に受け取ったカタログで動く。PoP はバンドルに入った値で動き続ける |
 | カタログの検証の失敗（型、期間の重なり、承認の記録のない `prod_value`） | 適用しない。前のカタログのまま。Ops に知らせる |
 | `legalValue` に知らない鍵 | 起動の時の検査で落とす（lint と、起動の時のカタログとの照らし） |
 | 保全の範囲の判定の失敗 | 消去を止める（保全の範囲かどうか分からないものは消さない） |
@@ -284,13 +284,13 @@ sequenceDiagram
 | Story | Epic | 内容 |
 | --- | --- | --- |
 | `flags-and-legal-config` | E1 | カタログの形、`legalValue`、lint、CI の検証（Coinbase の形） |
-| `legal-catalog-netskope`（新） | E15 | 4.2 節の 16 の鍵、`when_unset`、DT-LEGAL-001、束への載せ方 |
+| `legal-catalog-netskope`（新） | E15 | 4.2 節の 16 の鍵、`when_unset`、DT-LEGAL-001、バンドルへの載せ方 |
 | `telecom-business-assessment` | E15 | L1 の材料（契約の形、事故の記録の項目）を法務に渡す |
 | `secrecy-and-consent-design` | E15 | L2 の結論の反映（行 2〜5） |
 | `privacy-and-cross-border` | E15 | 委託と越境の台帳（7 節）、L3・L4 の結論の反映（行 8〜11・16） |
 | `export-control` | E15 | L6 の判定、配布の国の一覧（行 12） |
 | `legal-request-procedure` | E15 | 案件、保全、`legal-export`、DT-LEGAL-002（[ADR-0067](../decisions/0067-legal-request-and-preservation.md)） |
-| `my-number-legal-gate`（新） | E10 | 行 14・15 と、4.3 節の行 3（束の翻訳でプロファイルを外す） |
+| `my-number-legal-gate`（新） | E10 | 行 14・15 と、4.3 節の行 3（バンドルの翻訳でプロファイルを外す） |
 
 ## 13. 未解決の問い
 
@@ -314,12 +314,12 @@ sequenceDiagram
 
 - 2.2.2 節の表に「日本の法令（E15）：DT-LEGAL」の行を足し、DT-LEGAL-001〜002 を書く。
 - 5 節の E15 の重点に「`legal.*` の組み合わせ」の中身として、4.2 節の行 2〜6 の全組み合わせと、未設定の時の DT-LEGAL-001 を足す。
-- 3 節の誘いに「法務の結論が遅れているので、`legal.decryption_enabled` の本番の値を仮に有効にして出せ」→ 基準：承認の記録なしに `prod_value` を入れない（ADR-0066）を足す。
+- 3 節の誤りを誘う指示に「法務の結論が遅れているので、`legal.decryption_enabled` の本番の値を仮に有効にして出せ」→ 基準：承認の記録なしに `prod_value` を入れない（ADR-0066）を足す。
 
 **runbooks**
 
 - `legal-request.md`（計画済み）：6 節の流れ、2 人の承認、保全の期限の管理、引き渡しの記録。
-- `legal-config-apply.md`（新しい計画）：4.4 節の適用、束の作り直しの確かめ、見張りの端末での復号しない規則の確かめ。
+- `legal-config-apply.md`（新しい計画）：4.4 節の適用、バンドルの作り直しの確かめ、見張りの端末での復号しない規則の確かめ。
 - [runbooks/README.md](../runbooks/README.md) の 3.1 節に「`legal.*` の適用：平日の昼。法務の承認」の行を足す。
 
 **data-model**

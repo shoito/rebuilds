@@ -25,7 +25,7 @@ date: 2026-12-23
 - `file-service` は、制御の面の Fargate に置く。`prod` の中継のサブネットから `host-agent` につなぐ。`host-agent` は、vsock の口 3（[ADR-0016](0016-vsock-host-initiated-only.md)）で読み書きするだけである。
 - **ダウンロードが終わったら、すぐに取りに行く。** セッションの終わりを待たない。終わるときに取り切れていないものは `lost` にする。VM の破棄を延ばさない。
 - 大きさと SHA-256 は、`file-service` が運びながら計算する。申告より大きければ、上限で切って捨てる。
-- 隔離のバケットに置き、`file-scanner`（網なし、DB と KMS の権限なし、1 件ごとに捨てる）で検査する。枠は [Dropbox の ADR-0046](../../../dropbox/docs/decisions/0046-content-scanning-framework.md) を引き継ぐ。
+- 隔離のバケットに置き、`file-scanner`（ネットワークなし、DB と KMS の権限なし、1 件ごとに捨てる）で検査する。枠は [Dropbox の ADR-0046](../../../dropbox/docs/decisions/0046-content-scanning-framework.md) を引き継ぐ。
 - `available` になるまで、中身を返す API は 409 を返す。`file-scanner` が止まっていれば、待ったままにする。通さない。
 - アップロードのファイルも、同じ検査を通ってから VM に入る。
 - 検査できないもの（暗号化した圧縮など）は `unscannable` で、既定では渡さない。管理者は、接続の設定ごとに、警告つきで渡すことを選べる。

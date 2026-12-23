@@ -89,7 +89,7 @@ PoP の機械（`pop-node` と `key-node`）。区分 M。S1 24 行。
 | `lifecycle_state` | `text` | NOT NULL | `active`・`quarantined`・`retired`（ADR-0068。security の `state` の `draining` は `serving_state` の値） |
 | `egress_port_slot` | `integer` | NULL | `pop_node` だけ。送り出しのポートの範囲の番号 *i*（1024〜65535 を台数で分ける。台数が変われば drain の後に配り直す） |
 | `tpm_ek_hash` | `bytea` | NOT NULL | |
-| `measured_boot_baseline` | `bytea` | NOT NULL | 網の上での解錠の確かめ |
+| `measured_boot_baseline` | `bytea` | NOT NULL | ネットワーク越しの解錠の確かめ |
 | `unlock_enabled` | `boolean` | NOT NULL | 隔離・登録の消しで false |
 | `slot_a_image`・`slot_b_image` | `text` | NULL | → `pop_releases` |
 | `active_slot` | `text` | NOT NULL | `a`・`b`（戻しは前の区画で起動し直す） |
@@ -136,12 +136,12 @@ BGP の変更。区分 A。追記だけ。
 
 ### 2.6 `egress_deny_ranges`
 
-送り先の禁止の範囲（DT-SEC-001 の行 3）。共通の束 `egress_deny` で配る。区分 M。
+送り先の禁止の範囲（DT-SEC-001 の行 3）。共通のバンドル `egress_deny` で配る。区分 M。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `list_version` | `integer` | NOT NULL | 主キー（`cidr` と）。security の `bundle_version` |
-| `cidr` | `cidr` | NOT NULL | 管理の網、プライベート、リンクローカル、メタデータの範囲など |
+| `cidr` | `cidr` | NOT NULL | 管理ネットワーク、プライベート、リンクローカル、メタデータの範囲など |
 | `reason` | `text` | NOT NULL | |
 
 ## 3. PoP の中

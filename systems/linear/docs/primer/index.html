@@ -855,7 +855,7 @@
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
         <li>本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗したシードを回帰に残す方法（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md">ADR-0010</a>）</li>
-        <li>収束・ちょうど 1 回・見てよい集合を、どんな出来事の列でも成り立つ性質 <code>PROP-*</code> として spec に先に書かせる関門（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
+        <li>収束・ちょうど 1 回・見てよい集合を、どんな出来事の列でも成り立つ性質 <code>PROP-*</code> として spec に先に書かせる必須の検査（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
         <li>p99 50ms を固定の機械の CI で落とし、IME の組み立て中のキーを決定表 DT-APP-001 で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0055-ci-gates-latency-convergence-ime.md">ADR-0055</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>

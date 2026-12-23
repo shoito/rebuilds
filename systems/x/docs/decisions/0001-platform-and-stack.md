@@ -50,7 +50,7 @@ rebuilds の他の題材（Slack、Linear、Uber など）で、次の基盤を�
 | 文字数の数え方 | 自前（`packages/text`）。公開の仕様（重み、URL の 23）に合わせる | 本家の `twitter-text` は使わない。重みの表と、絵文字の書記素のまとまりの扱いを、公開の仕様と Unicode の規格から作る |
 | ID の生成 | 自前（`packages/tid`） | 本家の Snowflake は使わない。ビットの配分は公開の考え方に寄せる（[ADR-0002](0002-post-ids-and-ordering.md)） |
 | おすすめ | 自前（`packages/ranking`） | 本家の公開のアルゴリズムは使わない |
-| 推論 | ONNX Runtime（Node.js の束縛） | 第三者の汎用の部品。学習済みのモデルを TypeScript のサービスで動かす |
+| 推論 | ONNX Runtime（Node.js のバインディング） | 第三者の汎用の部品。学習済みのモデルを TypeScript のサービスで動かす |
 | 学習と評価 | Python（PyTorch、LightGBM）、オフラインだけ | 第三者の汎用の部品。サービスの経路に Python を置かない |
 | 検索 | Amazon OpenSearch Service | 第三者の汎用の部品 |
 | 画像の変換 | `sharp`（libvips） | 第三者の汎用の部品 |

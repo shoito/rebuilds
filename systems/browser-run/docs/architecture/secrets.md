@@ -44,7 +44,7 @@ ADR-0002 の段の表では、「保管庫の、まだ使っていない秘密�
 | --- | --- | --- |
 | 1 回だけの操作のログイン | 要求の引数で、認証の情報を渡す。基本の認証の名前とパスワードなどがある | [FAQ](https://developers.cloudflare.com/browser-run/faq/) |
 | スクリプトに渡したくないもの | 人の引き渡しで入れることを勧めている | [Human in the Loop](https://developers.cloudflare.com/browser-run/features/human-in-the-loop/) |
-| 名前で参照する秘密の保管庫 | 読んだ頁には見つからなかった | **未検証** |
+| 名前で参照する秘密の保管庫 | 読んだページには見つからなかった | **未検証** |
 
 ## 4. 設計
 

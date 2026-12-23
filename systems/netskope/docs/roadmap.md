@@ -10,7 +10,7 @@
   - E8 の前：URL の分類と検査のエンジンの比べ（`url-category-poc`）。
   - E3 の中：最初の顧客の通信の形（`traffic-profile-poc`）。
 - **規則は 1 つのコードに。** 障害の時の開け閉めは `crates/failure-mode`、ポリシーの判定は `crates/policy-eval`、アプリの識別は `crates/app-id`、DLP の照合は `crates/dlp-match`、伏せ方は `crates/log-redact`、テナントの決定は `crates/tenant-context` にだけ書く。
-- **契約を先に固定する。** ポリシーの束の形、目録の束の形、イベントの形、障害の時の決定表、復号しない規則の決定表、検査のアダプターの契約、クライアントと PoP の流れの形を、それぞれの Epic の最初の Story で固め、QA の承認を受けてから実装を広げる。
+- **契約を先に固定する。** ポリシーのバンドルの形、目録のバンドルの形、イベントの形、障害の時の決定表、復号しない規則の決定表、検査のアダプターの契約、クライアントと PoP の流れの形を、それぞれの Epic の最初の Story で固め、QA の承認を受けてから実装を広げる。
 - **法務の確認待ちの Story は、spec を承認しない。** 設計と、法務に依らない Story は進めてよい（[intent.md](intent.md) の「法務の確認待ち」L1〜L9）。下の表で「法務：L*」と書いた Story が当たる。
 - **見張りを早く置く。** 見張りの端末と見張りのテナントを E3 と E13 で作り、手元の PoP と検証の PoP で、以後ずっと流し続ける。
 
@@ -20,14 +20,14 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 
 | Epic | 目的 | 状態 |
 | --- | --- | --- |
-| E1 基盤 | AWS・Terraform・CI（TypeScript と Rust、参照の実装と模型の枠）、Aurora と RLS、outbox、フラグ（`release.*`・`ops.*`・`legal.*`）、監査ログ、管理の画面の骨格、束の署名の境界のアカウント | 未着手 |
+| E1 基盤 | AWS・Terraform・CI（TypeScript と Rust、参照の実装と模型の枠）、Aurora と RLS、outbox、フラグ（`release.*`・`ops.*`・`legal.*`）、監査ログ、管理の画面の骨格、バンドルの署名の境界のアカウント | 未着手 |
 | E2 PoP とネットワーク | コロケーション、機器、AS と IP のブロック、回線と peering、専用線、`gslb`、送り出しの IP、HSM の設置 | 未着手（前に `pop-cost-poc`。法務：L1） |
 | E3 通り道とクライアント | Windows と macOS のクライアント、流れと戻り、PoP の選択と切り替え、例外の一覧、PAC と明示のプロキシ、端末の状態 | 未着手（海外の事務所は PM の判断待ち P6。配布は法務：L6） |
 | E4 インラインのプロキシ | 接続、HTTP の両側、本文の流し、止めた画面と注意の画面、互換の試験 | 未着手（前に `proxy-throughput-poc`） |
 | E5 TLS の復号 | テナントの CA、HSM、葉の証明書、送り先の検証、復号しない規則 | 未着手（前に `tls-mint-poc`。復号の既定は法務：L2） |
-| E6 ポリシーエンジン | 規則のモデル、束の翻訳と署名と配布、`policy-eval`・`policy-ref` | 未着手 |
+| E6 ポリシーエンジン | 規則のモデル、バンドルの翻訳と署名と配布、`policy-eval`・`policy-ref` | 未着手 |
 | E7 管理の画面とポリシーのライフサイクル | 下書きと公開、試しの判定、影の評価、段階の適用、役割、社員への知らせの画面 | 未着手（知らせの画面は法務：L5） |
-| E8 URL の分類と脅威の防御 | 分類と脅威の情報の束、マルウェアの検査、`scan-broker` | 未着手（前に `url-category-poc`。提供者へ送るものは法務：L4） |
+| E8 URL の分類と脅威の防御 | 分類と脅威の情報のバンドル、マルウェアの検査、`scan-broker` | 未着手（前に `url-category-poc`。提供者へ送るものは法務：L4） |
 | E9 SaaS のアプリの識別とインラインの CASB | 目録、署名、インスタンスの登録、操作の制御 | 未着手（目録の改善への通信の利用は法務：L3） |
 | E10 DLP | プロファイル、照合、完全一致と指紋、上限の扱い、後での検査 | 未着手（マイナンバーは法務：L9。一致の記録は PM の判断待ち P2） |
 | E11 ID と取り込み | SAML・OIDC、SCIM、端末の証明書、明示のプロキシの認証 | 未着手（個人の端末は PM の判断待ち P7） |
@@ -35,7 +35,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | E13 テナントの隔離 | `TenantContext`、資源の上限と公平な待ち、見張りのテナント | 未着手 |
 | E14 障害の時の振る舞いと DR | 決定表、型と上書き、障害の注入、大阪の DR | 未着手（型の既定は PM の判断待ち P1） |
 | E15 日本の法令の対応 | 法務の結論の反映、`legal.*` の一覧、規程の雛形、照会の手順 | 未着手（法務：L1〜L6・L8・L9） |
-| E16 本番の準備と GA の判定 | 朝の山の負荷の試験、DR の訓練、外部のペンテスト、HSM の監査、GA の判定 | 未着手（GA の判定は法務：L1・L2・L3） |
+| E16 本番の準備と GA の判定 | 朝のピークの負荷の試験、DR の訓練、外部のペンテスト、HSM の監査、GA の判定 | 未着手（GA の判定は法務：L1・L2・L3） |
 | E17 海外の PoP（MVP の後） | シンガポール、米国の西海岸。ログの置き場所 | 未着手（MVP の後。法務：L4・L6） |
 | E18 ZTNA（MVP の後） | 社内のアプリへの接続、コネクタ | 未着手（MVP の後） |
 | E19 API の CASB（MVP の後） | SaaS の API で保管済みのファイルを調べる | 未着手（MVP の後。法務：L3） |
@@ -101,14 +101,14 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `dev-repo-bootstrap` | 開発リポジトリ、`changes/`・`specs/`・開発向けの `AGENTS.md`、CODEOWNERS（`crates/failure-mode`・`crates/policy-eval`・`crates/tenant-context`・`crates/log-redact` はテックリードと QA） |
-| `aws-accounts-and-network` | アカウント（`prod`、検証、`signing-prod`、`watch`、`identity`、`pop-mgmt`、`log-archive`）、SCP（日本の外への書き込みの禁止）、制御の面の網（ADR-0074） |
+| `aws-accounts-and-network` | アカウント（`prod`、検証、`signing-prod`、`watch`、`identity`、`pop-mgmt`、`log-archive`）、SCP（日本の外への書き込みの禁止）、制御の面のネットワーク（ADR-0074） |
 | `aurora-and-rls` | Aurora、FORCE RLS、`SET LOCAL app.tenant_id` |
 | `ci-pipeline-baseline` | TypeScript と Rust、参照の実装と模型の枠、依存の禁止の一覧、`unsafe` の禁止、テストの緩和の検出、CI の段（delivery.md の 4.2 節） |
 | `artifact-signing` | 成果物の署名（コードの署名の鍵を署名の境界に）、SBOM（ADR-0077） |
 | `contract-compat` | 契約のメジャー、N と N−1 の受け手、作り手の検査、DT-DEL-2（ADR-0078） |
 | `control-plane-deploy` | Fargate の重みの段、自動のロールバック、広げる段と縮める段のマイグレーション |
 | `flags-and-legal-config` | AppConfig のフラグ、`legal.*` のカタログの形と本番の無効の既定、`pop-agent` の手元の写し（ADR-0066） |
-| `bundle-signing-boundary` | `signing-prod` の器：PrivateLink の経路、束の種類ごとの KMS の署名の鍵と大阪の写し、署名の記録の `log-archive` への送り出し（ADR-0074。確かめの中身は E6 の `bundle-signer-tenant-policy`） |
+| `bundle-signing-boundary` | `signing-prod` の器：PrivateLink の経路、バンドルの種類ごとの KMS の署名の鍵と大阪の写し、署名の記録の `log-archive` への送り出し（ADR-0074。確かめの中身は E6 の `bundle-signer-tenant-policy`） |
 | `key-inventory` | 鍵の台帳の CI の検査（IAM、台帳にない鍵。ADR-0070） |
 | `telemetry-schema` | 計測の許可の一覧、`crates/telemetry`・`packages/telemetry`、型の検査と lint（ADR-0071） |
 | `watch-account-and-heartbeats` | `watch` のアカウント、心拍の受け口、デッドマンスイッチ、直接の呼び出し（ADR-0072） |
@@ -130,7 +130,7 @@ flowchart LR
 | `gslb-service` | DT-POP-1、外からの確かめ、自己申告、drain の知らせ（ADR-0020） |
 | `egress-ip-pools` | 共用と専用、ハッシュ、ポートの範囲、一意の制約、公開の一覧（ADR-0021。専用の IP を売るかは PM の判断待ち P10） |
 | `pop-mgmt-access` | 踏み台、SSH の CA、JIT、操作の記録（ADR-0068） |
-| `pop-secure-boot-and-disk` | 起動の検証、TPM と網の解錠、隔離の手順（ADR-0068） |
+| `pop-secure-boot-and-disk` | 起動の検証、TPM とネットワーク越しの解錠、隔離の手順（ADR-0068） |
 | `pop-telemetry-pipeline` | `pop-otel`、手元の保管と手元の Prometheus、専用線の上の送り出し（ADR-0071） |
 
 ### E3 通り道とクライアント
@@ -142,7 +142,7 @@ flowchart LR
 | `client-macos` | `NETransparentProxyProvider`、MDM の構成の雛形（ADR-0014） |
 | `pop-selection-and-failover` | 候補、遅れの測定、切り替えの時間、前回の一覧（ADR-0003、ADR-0016） |
 | `client-exceptions` | DT-STEER-1、名前の対応、UDP/443 の遮断、RFC 1918 |
-| `network-location-and-captive-portal` | DT-STEER-2、場所の目印、捕らわれのポータルの窓（ADR-0015。窓の既定は PM の判断待ち P9） |
+| `network-location-and-captive-portal` | DT-STEER-2、場所の目印、キャプティブポータルの窓（ADR-0015。窓の既定は PM の判断待ち P9） |
 | `device-posture` | DT-STEER-3、MDM のアダプター（ADR-0017） |
 | `client-skip-records` | クライアントの手元の `inspection_skipped` の記録と送り（ADR-0065。法務：L5） |
 | `client-update-channel` | 系列、段階、署名、自動で止める条件（ADR-0018。海外の事務所への配布は法務：L6） |
@@ -183,14 +183,14 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `policy-model-contract` | 規則のモデル、軸と不明の値、調べきれない本文の扱いの 3 つの項目、束の形の Protocol Buffers（ADR-0006、ADR-0033、ADR-0035） |
+| `policy-model-contract` | 規則のモデル、軸と不明の値、調べきれない本文の扱いの 3 つの項目、バンドルの形の Protocol Buffers（ADR-0006、ADR-0033、ADR-0035） |
 | `policy-eval-and-ref` | `policy-eval` の 2 つの段、`policy-ref`、PROP-POL-1・2・5（ADR-0032） |
 | `policy-compiler` | 翻訳、ビット集合と圧縮の選び、翻訳の検査、隠れた規則の知らせ |
 | `bundle-distribution` | `bundle-distributor`、知らせと問い合わせ、`pop-agent` の確かめと入れ替え、適用の報告（ADR-0034） |
 | `bundle-signer-tenant-policy` | 再認証の応答の確かめ、翻訳し直し、`bundle_seq`（ADR-0034。E1 の `bundle-signing-boundary` の上） |
 | `publish-reauth-poc` | Entra ID・Okta・SAML の IdP で、再認証の応答にバージョンの内容のハッシュを結べるか（ADR-0034） |
 | `unknown-user-rules` | 不明の利用者の一覧、`disabled` の止め、DT-POL-2（ADR-0035。`disabled` の止めは PM・QA の判断待ち P14） |
-| `policy-compile-poc` | S2 の大きなテナント（規則 1 万、組 5 万、名前 5 万）での翻訳の時間と束の大きさ |
+| `policy-compile-poc` | S2 の大きなテナント（規則 1 万、組 5 万、名前 5 万）での翻訳の時間とバンドルの大きさ |
 
 ### E7 管理の画面とポリシーのライフサイクル
 
@@ -198,13 +198,13 @@ flowchart LR
 | --- | --- |
 | `policy-editor` | 規則の一覧の編集、6 つの軸、不明の値、不明の利用者の一覧 |
 | `draft-publish-rollback` | バージョンの状態（DT-ADM-1）、楽観ロック、公開の確かめの画面、戻し（ADR-0037） |
-| `test-evaluation` | 署名しない束と WebAssembly の `policy-eval`、軸ごとの説明 |
+| `test-evaluation` | 署名しないバンドルと WebAssembly の `policy-eval`、軸ごとの説明 |
 | `shadow-evaluation` | PoP の影の評価、集計と見本、`shadow-aggregator`、画面（ADR-0038） |
 | `staged-rollout` | 組への段階の公開、組の利用者の集計（14 日の期限の扱いは PM の判断待ち P13） |
 | `admin-roles` | 役割、公開の 2 人の承認、DT-ADM-2、役割の写しを署名の境界へ（ADR-0039。既定は PM の判断待ち P11） |
 | `admin-audit-chain` | 監査ログのハッシュの鎖と見張りのアカウントへの写し（ADR-0039） |
 | `settings-versioning` | 設定の部分をバージョンに入れる、検査を飛ばす範囲を広げる変更の判定 |
-| `employee-notice` | 記録する項目の一覧の自動の作成、知らせの頁、クライアントの知らせの枠（法務：L5） |
+| `employee-notice` | 記録する項目の一覧の自動の作成、知らせのページ、クライアントの知らせの枠（法務：L5） |
 
 ### E8 URL の分類と脅威の防御
 
@@ -214,7 +214,7 @@ flowchart LR
 | --- | --- |
 | `url-category-poc` | 提供者の分類の質と検査のエンジンの比べ（ADR-0009） |
 | `category-taxonomy-and-mapping` | 自前の分類の体系、提供者の分類からの写しの表（ADR-0040） |
-| `category-bundle-fst` | FST の束、差分、共有の写像、PROP-URL-001（ADR-0040） |
+| `category-bundle-fst` | FST のバンドル、差分、共有の写像、PROP-URL-001（ADR-0040） |
 | `tenant-category-overrides` | 独自の分類、URL の一覧、脅威の例外、DT-URL-001・002 |
 | `threat-fastpath-publication` | 速い経路、ガードレール、専用の鍵、`ops.threat_fastpath_enabled`（ADR-0041。採るかは PM の判断待ち P16） |
 | `scan-broker` | 検査の契約、アダプター、別のプロセス、`scan-sim`（ADR-0009） |
@@ -229,13 +229,13 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `app-risk-score` | 目録、属性、出典と確認日、点数の式と段、確かめ直しの一覧（ADR-0044。日本向けの属性の重みは PM の判断待ち P17） |
-| `signature-format-and-compiler` | 署名の形、`body_json` の拒否、目録の束の翻訳（ADR-0045） |
+| `signature-format-and-compiler` | 署名の形、`body_json` の拒否、目録のバンドルの翻訳（ADR-0045） |
 | `app-id-crate` | 評価の順、上限、PROP-APP-001・003 |
 | `instance-classification` | DT-APP-002、会社のインスタンスの登録 |
 | `tenant-restriction-headers` | 見出しの定義、挿入と上書き、復号しない名前の知らせ（ADR-0046） |
 | `top50-activity-signatures` | 上位 50 アプリの操作の署名 |
 | `catalog-release-pipeline` | バージョンの遷移、影の評価、2 人の承認、SEV での公開（ADR-0047） |
-| `shared-bundle-rings` | 共通の束の `t_canary`・`t_all`、戻しの束、PROP-DEL-2（ADR-0078） |
+| `shared-bundle-rings` | 共通のバンドルの `t_canary`・`t_all`、戻しのバンドル、PROP-DEL-2（ADR-0078） |
 | `catalog-miss-rate-monitor` | 当たらない率、合成のアカウント（法務：L3） |
 
 ### E10 DLP
@@ -249,11 +249,11 @@ flowchart LR
 | `extract-worker` | 別のプロセス、形式、流しの zip、上限、ファジング（ADR-0050） |
 | `unscannable-handling` | `dlp.on_oversize`・`dlp.on_unscannable`、DT-DLP-002（ADR-0008、ADR-0050。暗号化したファイルの既定は PM の判断待ち P18） |
 | `dlp-indexer-tool` | テナントの手元の道具、鍵の受け渡し、配布（ADR-0049） |
-| `edm-and-fingerprint-match` | 索引の束、照合、`dlp-index-poc`（ADR-0049。法務：L9） |
+| `edm-and-fingerprint-match` | 索引のバンドル、照合、`dlp-index-poc`（ADR-0049。法務：L9） |
 | `async-scan-worker` | 写し、Worker、ML の提供者のアダプター（法務：L4） |
 | `dlp-incident-and-redaction` | インシデントの記録、伏せた文脈、`legal.dlp_match_snippet_allowed`（PM の判断待ち P2、法務：L9） |
 | `dlp-false-positive` | 例外、社員の報告、進んだ率の表示（ADR-0051） |
-| `my-number-legal-gate` | `legal.dlp_mynumber_profile_enabled` と束の翻訳でプロファイルを外す（regulatory-compliance-japan.md の 4.3 節。法務：L9） |
+| `my-number-legal-gate` | `legal.dlp_mynumber_profile_enabled` とバンドルの翻訳でプロファイルを外す（regulatory-compliance-japan.md の 4.3 節。法務：L9） |
 
 ### E11 ID と取り込み
 
@@ -276,7 +276,7 @@ flowchart LR
 | `log-reconciliation` | 照らし合わせの Worker と結果の画面（NFR-010） |
 | `log-ingest-and-search` | MSK、`log-processor`、保管、索引、`log-query`（Datadog の形） |
 | `retention-tiers` | DT-LOG-002、消去の記録（法務：L3・L8。検索の期間は PM の判断待ち P22） |
-| `siem-export` | 書き出し用の束、3 つの方式、カーソル、再試行（ADR-0057。名前に解く設定は PM・法務の判断待ち P23） |
+| `siem-export` | 書き出し用のバッチ、3 つの方式、カーソル、再試行（ADR-0057。名前に解く設定は PM・法務の判断待ち P23） |
 | `alerts` | `alert-engine`、束ね、状態、知らせ（ADR-0058） |
 | `support-access` | 許可、JIT、`support_access_log`、範囲に「前のバージョンへの戻し」（ADR-0059。PM の判断待ち P5） |
 
@@ -297,7 +297,7 @@ flowchart LR
 | --- | --- |
 | `failure-mode-crate` | `decide_on_failure`、`FailureOutcome`、`SkipReason`、DT-FAIL-1・2（ADR-0004、ADR-0063） |
 | `failure-profiles-and-overrides` | 3 つの型、上書きの範囲と選べる結果、管理の画面（PM の判断待ち P1） |
-| `circuit-breakers-and-shedding` | 時間の予算、遮断器（DT-FAIL-3）、過負荷の `GOAWAY`（ADR-0064） |
+| `circuit-breakers-and-shedding` | 時間の予算、サーキットブレーカー（DT-FAIL-3）、過負荷の `GOAWAY`（ADR-0064） |
 | `skip-reasons-and-monitoring` | 理由のコード、見張り、テナントの画面、古さの知らせ（ADR-0065。画面の粒度は PM の判断待ち P27） |
 | `fault-injection-suite` | DT-FAIL-1 の F01〜F21 の障害の注入 |
 | `failure-audit` | 障害の事象の数え直し（PROP-OBS-2） |
@@ -308,7 +308,7 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `legal-catalog-netskope` | regulatory-compliance-japan.md の 4.2 節の 16 の鍵、`when_unset`、DT-LEGAL-001、束への載せ方（ADR-0066） |
+| `legal-catalog-netskope` | regulatory-compliance-japan.md の 4.2 節の 16 の鍵、`when_unset`、DT-LEGAL-001、バンドルへの載せ方（ADR-0066） |
 | `telecom-business-assessment` | L1 の材料（契約の形、事故の記録の項目）を法務に渡す（法務：L1） |
 | `secrecy-and-consent-design` | 通信の秘密と同意の形の反映（法務：L2） |
 | `privacy-and-cross-border` | 委託と越境の台帳、L3・L4 の結論の反映（法務：L3・L4） |
@@ -319,7 +319,7 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `load-test-morning-peak` | 朝の山と機械の故障（capacity.md の LT-1・LT-2。quality.md の 2.2.1 節 H） |
+| `load-test-morning-peak` | 朝のピークと機械の故障（capacity.md の LT-1・LT-2。quality.md の 2.2.1 節 H） |
 | `load-test-pop-failover-storm` | PoP の停止の時の張り直し（LT-3） |
 | `load-test-ddos-and-noisy-tenant` | 接続の洪水とうるさい隣（LT-4・LT-5） |
 | `load-test-update-day` | 大きな更新の配布（LT-6。合格の線は PM の判断待ち P30 の後） |
@@ -338,10 +338,10 @@ flowchart LR
 
 | 任せないこと | 理由 | 誤りを止める仕組み |
 | --- | --- | --- |
-| 契約（束の形、イベントの形、検査のアダプターの契約、流れの形）の変更 | PoP・クライアント・制御の面の全部に及び、古いバージョンと混ざる | 契約のファイルは CODEOWNERS でテックリードの承認を要する |
+| 契約（バンドルの形、イベントの形、検査のアダプターの契約、流れの形）の変更 | PoP・クライアント・制御の面の全部に及び、古いバージョンと混ざる | 契約のファイルは CODEOWNERS でテックリードの承認を要する |
 | テストの正解（`policy-ref`、`dlp-ref`、決定表の期待する値、DLP の試験のベクトル、署名の回帰の例、漏れの経路の表）の変更 | エージェントが自分のテストを通すために正解を緩めうる | 正解のファイルは QA の承認を要する。テストの削除・skip・期待する値の緩和を CI で見つける |
 | 障害の時の決定表と型の既定、復号しない規則の既定 | 一度の誤りで、障害のたびに検査なしで通すか全社を止める | QA とテックリードの承認。`failure-mode` の外の通す分岐を lint で落とす |
-| 本番のポリシーの束・目録の束・分類の束の公開 | 60 秒で全 PoP に届く | 束の署名は別のアカウントの境界で、束の種類ごとの根拠を確かめてからだけ行う。共通の束（目録、分類、脅威の情報）は本システムの 2 人の承認、テナントの束はテナントの管理者の再認証（[ADR-0034](decisions/0034-bundle-signing-sequence-and-distribution.md)）。PoP は署名のない束を読み込まない |
+| 本番のポリシーのバンドル・目録のバンドル・分類のバンドルの公開 | 60 秒で全 PoP に届く | バンドルの署名は別のアカウントの境界で、バンドルの種類ごとの根拠を確かめてからだけ行う。共通のバンドル（目録、分類、脅威の情報）は本システムの 2 人の承認、テナントのバンドルはテナントの管理者の再認証（[ADR-0034](decisions/0034-bundle-signing-sequence-and-distribution.md)）。PoP は署名のないバンドルを読み込まない |
 | テナントのポリシーの作成・変更 | テナントの管理者のもの | テナントが許したサポートの権限なしに変えられない（DB の権限と監査） |
 | CA の鍵と HSM の操作 | 漏れればテナントの全端末へのなりすまし | HSM の役割は人の 2 人だけ。HSM の記録を毎日照らす |
 | PoP の BGP・経路・防火壁の変更の適用 | 誤れば PoP の全部の通信を落とす | Ops の 2 人の承認で適用する。エージェントは差分の草案だけ |
@@ -355,7 +355,7 @@ MVP の後に検討する。E17〜E22 に入れなかったもの。着手する
 
 - **iOS と Android のクライアントの全機能**（S1 の後半に基本の通り道だけ。steering-and-client の領域）。
 - **顧客の既存の検査の箱（ICAP）への接続**（url-categories-and-threat-protection の領域）。
-- **砂場での実行（サンドボックス）**（[ADR-0009](decisions/0009-inspection-engines-boundary.md)）。
+- **サンドボックスでの実行（サンドボックス）**（[ADR-0009](decisions/0009-inspection-engines-boundary.md)）。
 - **大きなテナントの専用のプロキシの組（S2）**（[ADR-0007](decisions/0007-tenant-isolation-in-shared-proxy.md)）。
 - **エニーキャストの入口（S3）**（[ADR-0003](decisions/0003-steering-tunnel-and-pop-selection.md)）。
 - **ダウンロードの DLP**（[ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md)）。

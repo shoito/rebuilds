@@ -58,7 +58,7 @@ flowchart TB
     end
 
     subgraph cv["変換の専用のアカウント"]
-        conv["book-convert<br/>網のない砂場（Rust）"]
+        conv["book-convert<br/>ネットワークのないサンドボックス（Rust）"]
         seal["package-sealer<br/>暗号化と目録の署名"]
     end
 
@@ -95,7 +95,7 @@ Aurora は目的ごとに 3 つのクラスタに分ける（[ADR-0074](../decis
 | `account-service` | 読者のアカウント、サインイン、回復、待ちの印（[ADR-0082](../decisions/0082-reader-sign-in-and-staged-recovery.md)）。本の鍵に届かない |
 | `licence-service` | 端末の登録、ライセンスの発行と署名、発売の時刻の判定（[ADR-0006](../decisions/0006-licence-and-rights-protection.md)） |
 | `catalog-service` | 作品と版、値段と設定、試し読み、改訂、取り下げの状態（[ADR-0007](../decisions/0007-revision-and-withdrawal.md)） |
-| `book-convert` | 入稿の検査、Book IR への変換、画像の組、対応表。網のない砂場で動き、鍵を持たない（[ADR-0005](../decisions/0005-book-package-and-conversion.md)、[ADR-0025](../decisions/0025-conversion-sandbox-and-sealer.md)） |
+| `book-convert` | 入稿の検査、Book IR への変換、画像の組、対応表。ネットワークのないサンドボックスで動き、鍵を持たない（[ADR-0005](../decisions/0005-book-package-and-conversion.md)、[ADR-0025](../decisions/0025-conversion-sandbox-and-sealer.md)） |
 | `package-sealer` | 部分の鍵を作り、部分を暗号化し、目録に署名する。入稿のファイルを開かない（[ADR-0026](../decisions/0026-package-parts-manifest-and-part-keys.md)） |
 | `reading-ledger` | 読んだ量の仮の集計、不正の印、月の締め、作者への支払いの根拠（[ADR-0008](../decisions/0008-subscription-reading-and-payout.md)） |
 | `author-portal` | 投稿、警告の表示、プレビュー（WebAssembly の `typeset-core`）、売上と読まれた量 |
@@ -196,9 +196,9 @@ sequenceDiagram
 | 改訂の配布 | 大きな誤りの直しを購入者へ自動で届ける。位置・ハイライト・しおり・メモを保つ。読者は自動の更新を切れる | [更新の知らせ](https://kdp.amazon.com/en_US/help/topic/G200966010) |
 | 新しい版 | ページ数が 10% を超えて変わる直しは、新しい版として出す | [原稿の更新](https://kdp.amazon.com/en_US/help/topic/G202176900) |
 | 権利の保護 | 作者が本ごとに選び、後で変えられる。2026-01-20 から、保護なしの本は買った人が EPUB・PDF を受け取れる。後で保護を付けると、前に買った人も受け取れなくなる（受け取り済みのファイルはそのまま） | [DRM](https://kdp.amazon.com/en_US/help/topic/GDDXGH9VR22ACM8U) |
-| 使える端末の数 | 本ごとに決まった数まで。規約の頁に数は書かれていない（数は**未検証**） | [規約の写し](https://digprjsurvey.amazon.com/csad/help/node/201014950) |
+| 使える端末の数 | 本ごとに決まった数まで。規約のページに数は書かれていない（数は**未検証**） | [規約の写し](https://digprjsurvey.amazon.com/csad/help/node/201014950) |
 | 購入の性質 | 販売ではなく許諾と書く | 同上 |
-| 読み放題の数え方 | 標準化したページ。会員が初めて読んだページだけ。画像も数える。1 作品・1 会員で 3,000 ページまで。借りるたびに 3,000 ページまで数えるとも書かれ、2 つの頁の関係ははっきりしない | [KENP](https://kdp.amazon.com/en_US/help/topic/G5HHMLVVEW48MQYW)、初めてだけは [Royalties in Kindle+](https://kdp.amazon.com/en_US/help/topic/G201541130) |
+| 読み放題の数え方 | 標準化したページ。会員が初めて読んだページだけ。画像も数える。1 作品・1 会員で 3,000 ページまで。借りるたびに 3,000 ページまで数えるとも書かれ、2 つのページの関係ははっきりしない | [KENP](https://kdp.amazon.com/en_US/help/topic/G5HHMLVVEW48MQYW)、初めてだけは [Royalties in Kindle+](https://kdp.amazon.com/en_US/help/topic/G201541130) |
 | 読み放題の貸し出し | 一度に 20 冊まで。返す期限はない。名前は Kindle Unlimited から Kindle+ に変わった | [案内](https://www.aboutamazon.com/news/devices/what-is-kindle-unlimited) |
 | 読み放題の支払い | 月ごとの基金を、全体に占める割合で分ける。翌月 15 日ごろに確定。支払いは月の終わりから約 60 日の後（[支払いの時期](https://kdp.amazon.com/en_US/help/topic/GK2MKZUL6U3SFBPZ)）。読むことへの見返りを約束する宣伝を禁じる | [Royalties in Kindle+](https://kdp.amazon.com/en_US/help/topic/G201541130) |
 | 固定レイアウト | 左右の印を対にする。既定で 2,880 × 1,800 の画素を勧める | [固定レイアウト](https://kdp.amazon.co.jp/ja_JP/help/topic/G9GSTY4LTRT39D4Z) |
@@ -247,7 +247,7 @@ sequenceDiagram
 | 1 冊の大きさ | 漫画 80 MB、文字の本 3 MB。件数の 65% が漫画で、平均 約 53 MB | `manga-image-poc` |
 | 発売の瞬間 | 予約 5 万人。7 割は前もって受け取り済み。残り 1.5 万件 × 80 MB を 10 分で配ると、約 16 Gbps | `delivery-cost-poc` |
 | 前もって配らない場合 | 5 万件 × 80 MB ＝ 4 TB。10 分で配ると約 53 Gbps | 比べのための計算 |
-| 位置の更新 | 1 日 1 人 40 分。読んでいる間は 30 秒ごとにまとめて送る。20 万 × 80 ＝ 1,600 万件/日、平均 185 件/秒。夜の山は平均の約 4 倍 | S1 の試しの公開 |
+| 位置の更新 | 1 日 1 人 40 分。読んでいる間は 30 秒ごとにまとめて送る。20 万 × 80 ＝ 1,600 万件/日、平均 185 件/秒。夜のピークは平均の約 4 倍 | S1 の試しの公開 |
 | 標準ページ | 会員 10 万、日に 4 万人が読む。1 人 150 ページ（小説は 40 分で約 48、漫画は約 320） | `std-page-poc` |
 | 変換 | 新しい作品 200 件、改訂 300 件。ほかに、変換の直しでの全作品の作り直しを 7 日で終える（1 分 10 件） | `conversion-poc` |
 
@@ -266,15 +266,15 @@ sequenceDiagram
 
 | 部品（S1） | 月の見込み（USD） | 前提 |
 | --- | --- | --- |
-| 配信 106 TB | 約 9,700 | 転送 約 9,400、要求 約 300。CloudFront の料金の頁で確かめた（2026-12-23） |
+| 配信 106 TB | 約 9,700 | 転送 約 9,400、要求 約 300。CloudFront の料金のページで確かめた（2026-12-23） |
 | 保管 約 23 TB と大阪の写し | 約 900 | 漫画 1 作品 550 MB、文字の本 10 MB |
-| サーバー | 約 7,300 | Fargate 約 1,450、Aurora 3 クラスタと大阪 約 5,000、Valkey・KMS・SQS・網 約 850。**未検証** |
+| サーバー | 約 7,300 | Fargate 約 1,450、Aurora 3 クラスタと大阪 約 5,000、Valkey・KMS・SQS・ネットワーク 約 850。**未検証** |
 | 変換 | 約 150 | 1 件 平均 約 0.01 USD（漫画は 1 件 0.45 vCPU 時間）。**未検証** |
 | 監視とログ | 約 2,500 | |
 | 外部の部品 | 約 3,000 | |
 | 合計 | **約 2.35 万（1 人 約 0.047 USD）** | ±50%。K10 の目標は 0.06 USD |
 
-- 確かめた単価は CloudFront だけである。ほかの AWS の単価は、読める頁に値がなく**未検証**のまま残る。内訳の正本は [infrastructure-and-capacity.md](infrastructure-and-capacity.md) の 4.7 節。
+- 確かめた単価は CloudFront だけである。ほかの AWS の単価は、読めるページに値がなく**未検証**のまま残る。内訳の正本は [infrastructure-and-capacity.md](infrastructure-and-capacity.md) の 4.7 節。
 - Aurora を 1 つにまとめると月 約 1,500 USD 安い見込みだが、漏れと障害の範囲を分けるために 3 つにする（[ADR-0074](../decisions/0074-aurora-clusters-by-purpose.md)）。
 - 漫画を読む量が想定の 1.5 倍になると、1 人 約 0.057 USD で、目標にほぼ届く（P13）。
 - いちばん大きいのは配信で、その 98% は漫画である。画像を 2 割小さくすると、1 人の原価が約 0.004 USD 下がる。
@@ -315,8 +315,8 @@ sequenceDiagram
 | 電子ペーパー | Android のアプリと、`DisplayCaps` のアダプター | 端末の OS は設計しない（[ADR-0010](../decisions/0010-epaper-rendering.md)） | 描き直しの計画を画面なしで試せる |
 | 投稿の画面 | TypeScript（React）、WebAssembly の核 | 読者と同じ組版でプレビューする | ほかの題材と同じ道具 |
 | サーバー | TypeScript（Hono＋Zod）、Fargate | ほかの題材と同じ | 型と契約のテストを使い回せる |
-| 変換 | Rust の Worker、EPUBCheck、網のない砂場 | 信用しないファイルを開く（[ADR-0005](../decisions/0005-book-package-and-conversion.md)） | 同じ入稿から同じ結果になるので、差で退行が分かる |
-| DB | Aurora PostgreSQL 18 を 3 クラスタ（`rights`、`reading`、`metering`）、UUIDv7、outbox | 負荷の山と漏れの範囲を目的ごとに分ける（[ADR-0074](../decisions/0074-aurora-clusters-by-purpose.md)） | 制約で二重の権利と二重の数えを落とす |
+| 変換 | Rust の Worker、EPUBCheck、ネットワークのないサンドボックス | 信用しないファイルを開く（[ADR-0005](../decisions/0005-book-package-and-conversion.md)） | 同じ入稿から同じ結果になるので、差で退行が分かる |
+| DB | Aurora PostgreSQL 18 を 3 クラスタ（`rights`、`reading`、`metering`）、UUIDv7、outbox | 負荷のピークと漏れの範囲を目的ごとに分ける（[ADR-0074](../decisions/0074-aurora-clusters-by-purpose.md)） | 制約で二重の権利と二重の数えを落とす |
 | 保管と配信 | S3、CloudFront | 暗号化した部分を配る | 内容のハッシュの名前で、作り直しを比べられる |
 | 鍵 | KMS（別のアカウント）、端末の安全な保管 | [ADR-0006](../decisions/0006-licence-and-rights-protection.md) | エージェントの資格を届かせない |
 | フラグ | AWS AppConfig（`release.*`、`ops.*`、`legal.*`） | ほかの題材と同じ | 未決の値をコードに書かない |
@@ -350,7 +350,7 @@ sequenceDiagram
 | メルカリ | 日本の決済の事業者（[ADR-0005](../../../mercari/docs/decisions/0005-payments-via-providers-and-capture-at-purchase.md)）、未成年者（[ADR-0068](../../../mercari/docs/decisions/0068-account-deletion-and-minors.md)）、日本語の検索（[ADR-0018](../../../mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md)） |
 | Shopify | チェックアウト（[ADR-0005](../../../shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）、消費税の計算（[ADR-0017](../../../shopify/docs/decisions/0017-consumption-tax-calculation-and-rounding.md)）、返金（[ADR-0043](../../../shopify/docs/decisions/0043-refund-calculation-from-unit-allocations.md)） |
 | YouTube | 2 段の確定（[ADR-0007](../../../youtube/docs/decisions/0007-two-phase-view-counting.md)）、分配と丸め（[ADR-0057](../../../youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md)）、鍵の階層（[ADR-0021](../../../youtube/docs/decisions/0021-drm-key-hierarchy-and-license-proxy.md)）、変換の仕事の貸し出し（[ADR-0014](../../../youtube/docs/decisions/0014-pipeline-task-leases-and-idempotent-outputs.md)） |
-| Linear・Dropbox | 差分の同期（[ADR-0002](../../../linear/docs/decisions/0002-sync-model.md)）、同期の模擬（[ADR-0010](../../../linear/docs/decisions/0010-deterministic-sync-simulator.md)）、競合のコピー（[ADR-0006](../../../dropbox/docs/decisions/0006-sync-conflict-model.md)）、砂場（[ADR-0032](../../../dropbox/docs/decisions/0032-sandboxed-preview-pipeline.md)） |
+| Linear・Dropbox | 差分の同期（[ADR-0002](../../../linear/docs/decisions/0002-sync-model.md)）、同期の模擬（[ADR-0010](../../../linear/docs/decisions/0010-deterministic-sync-simulator.md)）、競合のコピー（[ADR-0006](../../../dropbox/docs/decisions/0006-sync-conflict-model.md)）、サンドボックス（[ADR-0032](../../../dropbox/docs/decisions/0032-sandboxed-preview-pipeline.md)） |
 | Auth0 | 読者のサインインの部品（一覧は [reader-accounts.md](reader-accounts.md) の 4 節）、パスキー（[ADR-0022](../../../auth0/docs/decisions/0022-webauthn-and-passkeys.md)）、入力の手段の少ない端末のログイン（[ADR-0009](../../../auth0/docs/decisions/0009-device-authorization-grant.md)）、鍵の階層（[ADR-0045](../../../auth0/docs/decisions/0045-kms-key-hierarchy.md)）、運用者の権限（[ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)） |
 | App Store | 定期購読の状態（[ADR-0008](../../../app-store/docs/decisions/0008-subscription-lifecycle.md)）、アプリの中の別の支払いと外へのリンク（[ADR-0010](../../../app-store/docs/decisions/0010-open-distribution-and-payment-routes.md)）、開発者の身元（[ADR-0014](../../../app-store/docs/decisions/0014-developer-identity-capabilities-and-restrictions.md)）、保護者の承認（[ADR-0076](../../../app-store/docs/decisions/0076-guardian-approval-bound-to-purchase.md)）、当局の照会（[ADR-0093](../../../app-store/docs/decisions/0093-public-authority-requests.md)） |
 
@@ -366,7 +366,7 @@ sequenceDiagram
 - **機種の多い電子ペーパー**：描き直しの方法が公開されていない機種がある。S1 は 2 機種に絞る（P11）。
 - **アプリの店の規則**：アプリの中で本を売るときの決まりと手数料は、OS の店の規則による。S1 は Web で買う形を基本にし、アプリは買った本を読むだけにする。確かめたこと（2026-12-23）：
   - iOS：本は「リーダー」のアプリの対象に入り、前に買った本を開ける。アカウントの作成と管理のための外へのリンクには、許可の申請が要る（[審査の指針](https://developer.apple.com/app-store/review/guidelines/) 3.1.3(a)）。
-  - 日本の iOS：別の支払いや、購入の頁へのリンクも選べるが、店の課金を並べて出すことと、手数料（外への案内から 7 日以内の売上の 15% など）が付く（[日本での配布](https://developer.apple.com/support/app-distribution-in-japan/)）。リーダーのアプリへの当てはめは書かれていない（**未検証**）。
+  - 日本の iOS：別の支払いや、購入のページへのリンクも選べるが、店の課金を並べて出すことと、手数料（外への案内から 7 日以内の売上の 15% など）が付く（[日本での配布](https://developer.apple.com/support/app-distribution-in-japan/)）。リーダーのアプリへの当てはめは書かれていない（**未検証**）。
   - 日本の Android：外の支払いのプログラムは 2026-09-30 に新しい登録を止め、2027-03-31 に終わる。後継は選べる課金のプログラム（[案内](https://support.google.com/googleplay/android-developer/answer/16787536?hl=en)）。
   - 店の側の設計は [App Store の ADR-0010](../../../app-store/docs/decisions/0010-open-distribution-and-payment-routes.md) にある。
 - **読者のアカウントの回復**：受信箱を取られた人では、前からの端末がなければ、72 時間の後に本もメモも渡る。待ちと知らせで抑える（[reader-accounts.md](reader-accounts.md)）。
@@ -393,7 +393,7 @@ sequenceDiagram
 | --- | --- | --- | --- | --- |
 | [position-model.md](position-model.md) | `Anchor`、正本の文字の列、段落の ID の引き継ぎ、対応表の作り方と段、標準ページの重み、紙のページ、進み具合 | 0014–0017 | QA | E5 |
 | [typesetting-engine.md](typesetting-engine.md) | 改行と行の調整、ルビ、縦中横、文字の向き、外字、書体の選定、ページの分割、仮の 1 枚、切れ目の控え、正解の集まり | 0018–0023 | QA | E3 |
-| [book-package-and-conversion.md](book-package-and-conversion.md) | 受ける形、Book IR、検査の表、砂場、パッケージの部分と目録、変換の直しの広げ方、差分の配布 | 0024–0028 | QA、セキュリティ | E2 |
+| [book-package-and-conversion.md](book-package-and-conversion.md) | 受ける形、Book IR、検査の表、サンドボックス、パッケージの部分と目録、変換の直しの広げ方、差分の配布 | 0024–0028 | QA、セキュリティ | E2 |
 | [reader-app.md](reader-app.md) | 読む画面、選択、設定、先読みと控え、端末の保管、オフライン、アプリの配布と古いバージョンの扱い（P10） | 0029–0032 | QA、PM | E4 |
 | [fixed-layout-and-manga.md](fixed-layout-and-manga.md) | 見開きの印、画像の組と画質、先読み、拡大、回線ごとの振る舞い | 0033–0035 | QA | E10 |
 | [epaper.md](epaper.md) | `DisplayCaps`、描き直しの計画、電気、受ける機種の確かめ、実機の台（P11・P21） | 0036–0038 | QA | E11 |

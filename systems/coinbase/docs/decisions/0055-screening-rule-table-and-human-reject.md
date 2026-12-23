@@ -26,7 +26,7 @@ date: 2026-11-15
 1 を採用する。詳細は [aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) の 5 節。
 
 - 分類は、提供者の分類を自前の分類（`sanctions`、`stolen_funds`、`ransomware`、`darknet_market`、`scam`、`mixer`、`gambling`、`exchange`、`unknown`）に写す。写しの表も規則の表と同じくバージョンつきにする。提供者を替えたら写しだけを替える。
-- 規則の表（DT-AML-SCR）は上から順に当て、最初に当たった行の結果を使う。最初の束の値は aml-and-travel-rule.md の 5.2 節の案で、法務の L6 とコンプライアンスの承認の後に有効にする。
+- 規則の表（DT-AML-SCR）は上から順に当て、最初に当たった行の結果を使う。最初のバンドルの値は aml-and-travel-rule.md の 5.2 節の案で、法務の L6 とコンプライアンスの承認の後に有効にする。
 - 結果は 3 つ。「通す」は出金の `policy`、入金の記帳へ進む。「確認」「優先の確認」は出金の `compliance_review`、入金の `review_hold`、宛先の登録の保留へ進む。「優先の確認」は営業時間の外も当番を呼ぶ。
 - 拒む（出金の `rejected`）、凍結（入金の `frozen`、口座の凍結）は、コンプライアンスの担当が理由を書いて選ぶ。口座の凍結と解除は 2 人の承認。
 - 規則の変更は、直近 30 日の判定を新しい表で計算し直す影の評価を通し、コンプライアンスの責任者ともう 1 人の承認で有効にする（[Mercari の ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md) の形）。判定には表のバージョンを残す。

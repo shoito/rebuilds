@@ -2,7 +2,7 @@
 
 アプリ、属性、署名、目録のバージョン、インスタンス、テナントの制限の見出し、アプリの印、当たらない率。振る舞いは [saas-app-catalog-and-inline-casb.md](../saas-app-catalog-and-inline-casb.md)。方針は [ADR-0010](../../decisions/0010-saas-app-and-activity-identification.md)・[ADR-0044](../../decisions/0044-app-risk-score-formula.md)・[ADR-0045](../../decisions/0045-app-signature-format-and-header-stage.md)・[ADR-0046](../../decisions/0046-instance-classification-and-tenant-restriction-headers.md)・[ADR-0047](../../decisions/0047-catalog-release-shadow-and-miss-rate.md)。
 
-- 共通の表（`apps`、`app_attributes`、`app_signatures`、`catalog_versions`）は `catalog-service` だけが書く。公開は本システムの 2 人の承認で、共通の束 `catalog`（[policy-and-bundles.md](policy-and-bundles.md) の 2.4 節）になる。本家の目録・点数・署名のデータを使わない。
+- 共通の表（`apps`、`app_attributes`、`app_signatures`、`catalog_versions`）は `catalog-service` だけが書く。公開は本システムの 2 人の承認で、共通のバンドル `catalog`（[policy-and-bundles.md](policy-and-bundles.md) の 2.4 節）になる。本家の目録・点数・署名のデータを使わない。
 - テナントの表（`tenant_instances`、`tenant_restriction_settings`、`tenant_app_tags`）は `admin-api` が書く。前の 2 つは `compiled` でポリシーのバージョンの `content.objects` に写す（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。
 
 ## 1. ER 図
@@ -170,5 +170,5 @@ erDiagram
 
 | もの | 置き場所 | 中身 |
 | --- | --- | --- |
-| 目録の束 | 機械のディスクと、全プロセスが共有するメモリの写像 | アプリ、署名、点数、`t_canary`・`t_all`。`t_all` まで前の束も |
-| 互換のための復号しない一覧 | 共通の束 `trust` | 名前、理由のコード、再現の記録の ID、追加した spec |
+| 目録のバンドル | 機械のディスクと、全プロセスが共有するメモリの写像 | アプリ、署名、点数、`t_canary`・`t_all`。`t_all` まで前のバンドルも |
+| 互換のための復号しない一覧 | 共通のバンドル `trust` | 名前、理由のコード、再現の記録の ID、追加した spec |

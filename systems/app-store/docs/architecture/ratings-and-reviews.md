@@ -40,7 +40,7 @@
 | 項目 | 本家 | 出典（確認日 2026-12-23） |
 | --- | --- | --- |
 | 評価 | 1〜5。まとめの評価は国ごと。新しく書くと前のものと入れ替わる | [Ratings and reviews overview](https://developer.apple.com/help/app-store-connect/monitor-ratings-and-reviews/ratings-and-reviews-overview/) |
-| 数え直し | 新しいバージョンの公開の時にできる。文は消えない。最近数え直したことを頁に示す。回数の上限は書いていない | 同上、[Ratings, reviews, and responses](https://developer.apple.com/app-store/ratings-and-reviews/) |
+| 数え直し | 新しいバージョンの公開の時にできる。文は消えない。最近数え直したことをページに示す。回数の上限は書いていない | 同上、[Ratings, reviews, and responses](https://developer.apple.com/app-store/ratings-and-reviews/) |
 | 返信 | 1 つのレビューに 1 つ。いつでも直せる。書いた人に知らせが届く | 同上 |
 | 評価を頼む画面 | 365 日に 3 回まで | 同上 |
 | 通報 | 不快なもの、迷惑なもの、規約の違反を通報できる。書いた人には、通報されたことを知らせない | 同上 |
@@ -113,7 +113,7 @@ stateDiagram-v2
 - 同じ証拠で、同じ出来事を 2 回 `held` にしない。72 時間で戻したものを、また止め続けないためである。
 - 評価を直しても、新しい出来事として判断し直す。前の判断は残る。
 
-規則の種類と、使う事実を示す。値は規則の束に置き、公開しない。
+規則の種類と、使う事実を示す。値は規則のバンドルに置き、公開しない。
 
 | 規則 | 使う事実 | 強さ |
 | --- | --- | --- |
@@ -126,7 +126,7 @@ stateDiagram-v2
 | 案件で確かめた群れと同じ印 | 群れの一覧 | 確か |
 
 - **急に増えたことは、規則ではなく案件を作る合図にだけ使う。** 担当は、公開したビルド、障害、報道を見て、正しい反応かを判断する。
-- IP アドレスだけの一致は使わない。学校・会社・携帯の網で、多くの正しい人が同じ番号になる。
+- IP アドレスだけの一致は使わない。学校・会社・携帯の回線で、多くの正しい人が同じ番号になる。
 
 ### 4.3 例：悪い更新と、低評価の攻撃が同じ日に来る
 
@@ -239,7 +239,7 @@ stateDiagram-v2
 ```mermaid
 flowchart LR
     ev["integrity_events<br/>catalog 35 日、S3 13 か月"] --> run["count_runs<br/>規則のバージョンと範囲"]
-    rules["規則の束"] --> run
+    rules["規則のバンドル"] --> run
     run --> diff["前の結果との差"]
     diff --> ok{"人が認めるか"}
     ok -->|"はい"| swap["指す先を替える"]
@@ -282,7 +282,7 @@ flowchart LR
 - 分析の担当は、`actor_ref` の付いた行を直接に読めない。規則の評価の結果の数だけを見る。
 - レビューの文は、信用しない文字である。エージェントには、データとして、読むだけの権限で渡す（[ADR-0013](../decisions/0013-agent-boundaries.md)）。「この評価を消して」と書いた文は、`spam` の信号にする。
 - 開発者の API で返すのは、`reviewer_handle`、星、文、日付、アプリのバージョン、国。5 人に満たない集計は隠す（ADR-0012）。
-- アカウントを消した人の評価と文は、頁から消して数えない。`actor_ref` の出来事は、アカウントとの結び付きが消えた形で、期限まで残る。
+- アカウントを消した人の評価と文は、ページから消して数えない。`actor_ref` の出来事は、アカウントとの結び付きが消えた形で、期限まで残る。
 
 ## 8. テスト
 
@@ -309,7 +309,7 @@ flowchart LR
 | --- | --- | --- |
 | E16 | `ratings-and-reviews` | 書く、直す、返信、`reviewer_handle` |
 | E16 | `review-moderation-queue` | DT-RAT-2、通報、異議 |
-| E16 | `integrity-scoring-and-recount` | 出来事、判断、規則の束、`count_runs` |
+| E16 | `integrity-scoring-and-recount` | 出来事、判断、規則のバンドル、`count_runs` |
 | E16 | `displayed-rating-and-reset` | 重み、数え直し |
 | E16 | `integrity-actions` | I1・I2、開発者への知らせ |
 | E8 | `rating-prompt-quota` | 評価を頼む窓と、365 日に 3 回の数え方 |

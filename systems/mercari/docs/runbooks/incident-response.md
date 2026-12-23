@@ -34,7 +34,7 @@ SLO とアラートの一覧は [README.md](README.md) の 1・4 節、計測は
    - 振り替え・台帳の誤り：`ops.payouts_enabled` で振込を止める（[ledger-reconciliation-mismatch.md](ledger-reconciliation-mismatch.md)）。
    - 漏れの疑い：経路を止める（その API・通知の種類のフラグ、`ops.fanout_enabled`）。
 2. 直近のデプロイが疑わしければ戻す（[deploy-and-rollback.md](deploy-and-rollback.md)）。フラグで戻せるなら先にフラグ。
-3. 外部の障害なら、その手段・運送会社だけを隠す（`ops.carrier_enabled.<carrier>`、遮断器による決済の手段の非表示）。期限の近い取引は、運用が `ops_hold` で期限を止めるかを決める。
+3. 外部の障害なら、その手段・運送会社だけを隠す（`ops.carrier_enabled.<carrier>`、サーキットブレーカーによる決済の手段の非表示）。期限の近い取引は、運用が `ops_hold` で期限を止めるかを決める。
 4. お金・取引の状態を手で書き換えない。直しは遷移の関数、決まった仕訳の型、打ち消しの仕訳だけ（[ADR-0060](../decisions/0060-ops-money-interventions-and-proceeds-hold.md)）。
 5. 利用者への知らせは、お知らせと状況のページで出す（文言の型は法務の確認の後）。
 

@@ -24,7 +24,7 @@
 | --- | --- |
 | 登録、メールアドレスと電話番号の確認、外部の ID の提供者 | eKYC と確認の水準、旅券の読み取り（[identity-verification.md](identity-verification.md)） |
 | ログイン、回復、セッション、端末 | 不正の規則のエンジンと審査（[trust-and-safety.md](trust-and-safety.md)） |
-| 大事な操作の強い確認と、変更の後の送金の待ち | 送金の束と実行、不正の疑いの送金の保留（[ledger-and-payouts.md](ledger-and-payouts.md)） |
+| 大事な操作の強い確認と、変更の後の送金の待ち | 送金のバッチと実行、不正の疑いの送金の保留（[ledger-and-payouts.md](ledger-and-payouts.md)） |
 | ゲストとホストのプロフィール、言語と通貨と表示のタイムゾーンの設定 | 表示の通貨の換算（[ADR-0008](../decisions/0008-multi-currency-and-fx.md)、[pricing-and-fees.md](pricing-and-fees.md)） |
 | ホストのアカウントの作り方（個人・事業者） | 共同ホストの役割の表、PMS（[host-tools-and-api.md](host-tools-and-api.md)） |
 | 退会とデータの消し方の流れ | データの区分と保持の期間（[security.md](security.md) の 7 節） |
@@ -191,15 +191,15 @@ sequenceDiagram
     O->>I: メールアドレスの変更（強い確認）
     I->>D: 変更と、payout_waits（理由 email_changed、終わり = now + 72h）を同じトランザクションで書く
     I->>N: security の通知（全経路、古いメールアドレスと全端末）
-    P->>D: 束を作る前に payoutWaitUntil(host_account) を読む
-    P->>L: 束を作る前に payout_holds（口座の変更の 72 時間、措置の保留）を読む
-    P->>P: 待ちか保留の間はそのホストを束から外す
+    P->>D: バッチを作る前に payoutWaitUntil(host_account) を読む
+    P->>L: バッチを作る前に payout_holds（口座の変更の 72 時間、措置の保留）を読む
+    P->>P: 待ちか保留の間はそのホストをバッチから外す
 ```
 
 - **送金の口座の変更**の 72 時間は、口座を持つ `payouts` が ledger の `payout_holds`（理由 `payout_account_changed`）で持つ（[ledger-and-payouts.md](ledger-and-payouts.md) の 7.1・7.3 節、[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)）。
-- **それ以外の変更**（メールアドレス・電話番号の変更、回復、最後のパスキーの削除）の 72 時間は、`identity` が core の `payout_waits` に、変更と同じトランザクションで書く。`payouts` の `payout-batcher` は束を作る前に `identity.payoutWaitUntil(host_account)` を読み、待ちのホストを外す。重なったら、最も遅い終わりを使う。
-- どちらも、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による措置の保留（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md) の人の審査を要るもの）ではない。`payout_waits` は仕訳を動かさない（release は `host_payable` に溜まり、待ちの後の束で送る）。
-- 待ちの間も、release（`guest_funds_held` → `host_payable`）は時刻どおりに行う（NFR-008 は release の時刻の目標で、送金の実行は束の規則）。
+- **それ以外の変更**（メールアドレス・電話番号の変更、回復、最後のパスキーの削除）の 72 時間は、`identity` が core の `payout_waits` に、変更と同じトランザクションで書く。`payouts` の `payout-batcher` はバッチを作る前に `identity.payoutWaitUntil(host_account)` を読み、待ちのホストを外す。重なったら、最も遅い終わりを使う。
+- どちらも、本人の操作に結び付く決まった待ちで、規則のエンジンや ML の判定による措置の保留（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md) の人の審査を要るもの）ではない。`payout_waits` は仕訳を動かさない（release は `host_payable` に溜まり、待ちの後のバッチで送る）。
+- 待ちの間も、release（`guest_funds_held` → `host_payable`）は時刻どおりに行う（NFR-008 は release の時刻の目標で、送金の実行はバッチの規則）。
 - 新しい口座への最初の送金は、口座の名義とホストの本人確認の名前の照合（銀行の API で確かめられるか**未検証**。[ledger-and-payouts.md](ledger-and-payouts.md)）を通す。
 - 本家の待ちの値は確かめられなかった（**未検証**）。72 時間は [ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md) の値。
 

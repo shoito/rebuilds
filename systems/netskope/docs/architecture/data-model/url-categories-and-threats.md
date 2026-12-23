@@ -2,7 +2,7 @@
 
 URL の分類、提供者の写しの表、速い経路の保留、独自の分類、脅威の例外、ハッシュの許可の一覧。PoP の検査の結果のキャッシュ。振る舞いは [url-categories-and-threat-protection.md](../url-categories-and-threat-protection.md)。方針は [ADR-0040](../../decisions/0040-url-category-taxonomy-and-bundle.md)・[ADR-0041](../../decisions/0041-threat-intel-fast-path-publication.md)・[ADR-0042](../../decisions/0042-malware-scan-flow-and-buffering.md)・[ADR-0043](../../decisions/0043-provider-query-data-minimization.md)。
 
-- 共通の表は `catalog-service` が書く。分類と脅威の束は `shared_bundles`（`category_full`・`category_delta`・`threat_full`・`threat_delta`）の行で、url-categories-and-threat-protection の `category_bundles`・`threat_bundles` を合わせた（N7。[policy-and-bundles.md](policy-and-bundles.md) の 2.4 節）。
+- 共通の表は `catalog-service` が書く。分類と脅威のバンドルは `shared_bundles`（`category_full`・`category_delta`・`threat_full`・`threat_delta`）の行で、url-categories-and-threat-protection の `category_bundles`・`threat_bundles` を合わせた（N7。[policy-and-bundles.md](policy-and-bundles.md) の 2.4 節）。
 - テナントの表は `admin-api` が書き、`compiled` でポリシーのバージョンの `content.objects` に写す（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。
 
 ## 1. ER 図
@@ -74,7 +74,7 @@ erDiagram
 
 ### 2.2 `provider_category_mappings`
 
-提供者の分類から自前の分類への写し（多対一）。区分 U。変更は分類の束と同じく 2 人の承認。
+提供者の分類から自前の分類への写し（多対一）。区分 U。変更は分類のバンドルと同じく 2 人の承認。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ erDiagram
 | `feed` | `text` | NOT NULL | 供給 |
 | `decision` | `text` | NULL | `approved`・`rejected` |
 | `decided_by` | `text[]` | NULL | |
-| `bundle_id` | `bytea` | NULL | 承認して入れた束 |
+| `bundle_id` | `bytea` | NULL | 承認して入れたバンドル |
 | `created_at`・`decided_at` | `timestamptz` | | |
 
 ### 2.4 `tenant_custom_categories`
@@ -119,7 +119,7 @@ erDiagram
 | `name` | `text` | NOT NULL | |
 | `reason` | `text` | NOT NULL | |
 | `created_by` | `uuid` | NOT NULL | |
-| `expires_at` | `timestamptz` | NOT NULL | 束の写しにも持ち、PoP が期限で外す（ADR-0036） |
+| `expires_at` | `timestamptz` | NOT NULL | バンドルの写しにも持ち、PoP が期限で外す（ADR-0036） |
 
 ### 2.6 `tenant_hash_allowlist`
 
@@ -136,8 +136,8 @@ erDiagram
 
 | もの | 置き場所 | 中身 | 消え方 |
 | --- | --- | --- | --- |
-| 分類の束 | 機械ごとに 1 つの写像（FST と道の表） | 3,000 万の項目、1 つの名前・道に 3 つまで | 全体は週 1、差分は 6 時間ごと |
-| 脅威の束 | 同上 | 項目と期限（速い経路の既定 30 日） | 期限で外れる |
+| 分類のバンドル | 機械ごとに 1 つの写像（FST と道の表） | 3,000 万の項目、1 つの名前・道に 3 つまで | 全体は週 1、差分は 6 時間ごと |
+| 脅威のバンドル | 同上 | 項目と期限（速い経路の既定 30 日） | 期限で外れる |
 | マルウェアの検査の結果のキャッシュ | `scan-broker` のメモリ | `(tenant_id, sha256)` → 判定。テナントをまたいで使わない（ADR-0042、[ADR-0009](../../decisions/0009-inspection-engines-boundary.md) の注記） | LRU と期限 |
 | 検査を待つ本文 | `inline-proxy` のメモリ | 100 MiB まで（超えたら `malware.on_oversize`） | 判定の後 |
 

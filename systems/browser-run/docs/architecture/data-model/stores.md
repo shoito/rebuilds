@@ -1,6 +1,6 @@
 # Data model: 表でない置き場
 
-VM、ホスト、中継、プロキシ、S3、キュー、鍵、札。それぞれ、書く者、消える時、破られた VM が動かせるかを書く。表は [data-model.md](../data-model.md) の 3.1 節にある。
+VM、ホスト、中継、プロキシ、S3、キュー、鍵、接続トークン。それぞれ、書く者、消える時、破られた VM が動かせるかを書く。表は [data-model.md](../data-model.md) の 3.1 節にある。
 
 - 段の番号（0〜3）は [ADR-0002](../../decisions/0002-microvm-isolation-and-threat-model.md) のとおり。1 はレンダラー、2 はブラウザと VM の root、3 はホストが破られた段である。
 - ここにある大きさと期限は、領域の文書と ADR の値を写した。値を変えるときは、元を先に直す。
@@ -17,7 +17,7 @@ VM、ホスト、中継、プロキシ、S3、キュー、鍵、札。それぞ�
 | `/uploads/<n>/` | 同じ層 | 同上 |
 | ゲストと Chromium のログ | — | 集めない。一緒に消える |
 
-- VM に置かないもの：API キー、クラウドの資格情報、署名の鍵、つなぐ札、`<brand>.` で始まる設定の正本。
+- VM に置かないもの：API キー、クラウドの資格情報、署名の鍵、接続トークン、`<brand>.` で始まる設定の正本。
 - 差し込んだ秘密は、ページの中に入る。段 1 から後では、その値は読まれる。守れるのは、まだ使っていない秘密である。
 
 ## 2. ホストの手元
@@ -26,10 +26,10 @@ VM、ホスト、中継、プロキシ、S3、キュー、鍵、札。それぞ�
 
 | もの | 中身 | 消える時 | 正本との関係 |
 | --- | --- | --- | --- |
-| `vm_table` | `vm_id`、uid、網の名前空間、`status`（`warming`・`warm`・`in_use`・`destroying`・`stuck`・`gone`）、`session_id`、始まりの単調時計 | VM を壊したと確かめた時 | VM の状態の正本。5 分ごとに `sessions` と照らす |
+| `vm_table` | `vm_id`、uid、ネットワーク名前空間、`status`（`warming`・`warm`・`in_use`・`destroying`・`stuck`・`gone`）、`session_id`、始まりの単調時計 | VM を壊したと確かめた時 | VM の状態の正本。5 分ごとに `sessions` と照らす |
 | `close_journal` | `session_id`、`seq`、理由、経過時間 | 24 時間 | 制御の面が止まっている間に閉じた記録。戻ったら `sessions` に入れる |
 | 心拍 | 最後の `seq`、送っていない終わりの心拍 | 届くまで。最長 24 時間 | 元の時計。`usage_meters` へ |
-| `connect_epoch` | セッションごとの今の番号 | セッションの終わり | 正本は `sessions.connect_epoch`。古い札を拒むための写し |
+| `connect_epoch` | セッションごとの今の番号 | セッションの終わり | 正本は `sessions.connect_epoch`。古いトークンを拒むための写し |
 | 操作権の控え | `control_epoch`、持ち主、引き渡しの種類、渡した命令の数 | セッションの終わり | 中継が落ちた時に、次の中継が読み取る |
 | 中継の持ち主と `link_seq` | どの中継がつないでいるか | 同上 | 2 つの中継が同時に命令を送らないため |
 | 見た最大の `region_epoch` | 1 つの番号 | ホストの入れ替え | 小さい番号の命令を拒む |
@@ -47,8 +47,8 @@ VM、ホスト、中継、プロキシ、S3、キュー、鍵、札。それぞ�
 | 操作の行の送り待ち | 同上 | `record_seq` の付いた行。4 MiB か 5 分まで | `recording-writer` の受け取り。超えたら自動の `write` と `secret_read` を止める（[ADR-0069](../../decisions/0069-operation-record-writing-and-gaps.md)） |
 | 秘密の指紋 | `cdp-gateway`、写しを `recording-writer` | 差し込んだ値の、セッションごとの鍵つきのハッシュ | 記録の仕上げの後 |
 | 主な文書の方式、人が入れた欄の番号 | `cdp-gateway` | 記録と再読み込みの判断 | ページを移った時、引き渡しの終わり |
-| 札の公開鍵 | `session-service` が配る | 2 つまで（今と前） | 30 日ごとの交換 |
-| 束の待ち | `recording-writer` | 書く前の束 | S3 に置いた時 |
+| 接続トークンの公開鍵 | `session-service` が配る | 2 つまで（今と前） | 30 日ごとの交換 |
+| バッチの待ち | `recording-writer` | 書く前のバッチ | S3 に置いた時 |
 
 中継が落ちると、指紋と送り待ちが失われる。失われた行は、ホストの「渡した命令の数」と `record_seq` の差から数え、`gap` の行と `recordings.gap_count` に書く。画面の記録は、指紋がないまま続けない。
 
@@ -93,7 +93,7 @@ KMS の鍵は、使える役割を 1 つに決める。
 | --- | --- | --- |
 | 方針の署名 | `session-service` | `session_policies` |
 | 許しの署名 | `api` | `egress_grants`。方針の鍵とは別にする |
-| 札の署名 | `session-service` | `connect_token`。30 日で替える |
+| 接続トークンの署名 | `session-service` | `connect_token`。30 日で替える |
 | テナントの鍵の包み | `api`、`recording-writer`、`file-service`、`job-service`（文脈を限る） | `tenant_keys` |
 | 秘密の包み | `secret-vault` | `secret_values` |
 | 名乗りの署名（2 つの名乗り） | `bot-signer` | `bot_keys` |
@@ -102,7 +102,7 @@ KMS の鍵は、使える役割を 1 つに決める。
 
 | 資格 | 作る者 | 期限 | 置き場 | 取り消し方 |
 | --- | --- | --- | --- | --- |
-| つなぐ札（`connect_token`） | `session-service` | 寿命の終わり（最長 6 時間） | **どこにも置かない**。中身はテナント、セッション、ホスト、権限、`connect_epoch` | `connect_epoch` を上げる |
+| 接続トークン（`connect_token`） | `session-service` | 寿命の終わり（最長 6 時間） | **どこにも置かない**。中身はテナント、セッション、ホスト、権限、`connect_epoch` | `connect_epoch` を上げる |
 | セッションの方針 | `session-service` | 寿命の終わり ＋ 5 分 | `session_policies` | 番号の大きい方針で狭める |
 | ホスト 1 つの許し | `api` | 10 分 | `egress_grants` | 拒否を足した方針を出す。期限で切れる |
 | 秘密の 1 回の許し | `api`（人の決定） | 10 分、1 回 | `approvals`、`secret_releases` | 登録を閉じる |

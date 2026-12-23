@@ -3,7 +3,7 @@
 検査の実行、所見、バリアントのハッシュ、振る舞い、似たアプリ、公開の後の見直し。振る舞いは [automated-analysis.md](../automated-analysis.md)。
 
 - `analysis-prod` は `catalog` に触れない。署名した結果のメッセージを SQS に置き、`review-service` の取り込みの処理が、署名を確かめてから下の表に書く（[ADR-0095](../../decisions/0095-aws-accounts-and-trust-boundaries.md)）。
-- 表に入れるのは、番号・列挙・ハッシュと、逃がし方の決まった短い文だけ。束から取った文を、指示として読まない。
+- 表に入れるのは、番号・列挙・ハッシュと、逃がし方の決まった短い文だけ。バンドルから取った文を、指示として読まない。
 
 ## 1. ER 図
 
@@ -127,7 +127,7 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `run_id` | `uuid` | 不可 | 主キー。外部キー |
-| `build_sha256` | `bytea` | 不可 | 束のハッシュ |
+| `build_sha256` | `bytea` | 不可 | バンドルのハッシュ |
 | `findings_hash` | `bytea` | 不可 | 所見の全部を正規化したハッシュ |
 | `variants_hash` | `bytea` | 不可 | バリアントのハッシュの一覧のハッシュ |
 | `rules_version` | `text` | 不可 | 検査の規則のバージョン |

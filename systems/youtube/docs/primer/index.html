@@ -769,7 +769,7 @@ h720-c24/index.m3u8</code></pre>
     <h2>音声と映像の指紋、時刻のずれの投票</h2>
     <p><a class="t" href="#g-fingerprint">指紋</a>は、ファイルのバイトではなく「聞こえ方・見え方」を要約した値です。再符号化・音量・雑音・切り出しで変わりにくく作ります。</p>
     <div class="tabs">
-      <div data-tab="音声：山の組"><p>音をスペクトログラム（時刻 × 周波数の強さ）にし、局所の山を選びます。山の配置は星座の図のようになります（<a class="t" href="#g-constellation">コンステレーション</a>）。各山（錨）を後ろの近い山 3 つと組にし、（錨の帯、帯の差、時刻の差）を 1 つのハッシュにします。値には錨の時刻を持ちます。強い山は再符号化や雑音でも残ります。</p></div>
+      <div data-tab="音声：ピークの組"><p>音をスペクトログラム（時刻 × 周波数の強さ）にし、局所のピークを選びます。ピークの配置は星座の図のようになります（<a class="t" href="#g-constellation">コンステレーション</a>）。各ピーク（錨）を後ろの近いピーク 3 つと組にし、（錨の帯、帯の差、時刻の差）を 1 つのハッシュにします。値には錨の時刻を持ちます。強いピークは再符号化や雑音でも残ります。</p></div>
       <div data-tab="映像：知覚ハッシュ"><p>1 秒 2 枚のフレームを小さな濃淡の絵にし、DCT の低い周波数から 64 ビットの<a class="t" href="#g-phash">知覚ハッシュ</a>を作ります。似た絵は<a class="t" href="#g-hamming">ハミング距離</a>が小さくなります。64 ビットを 16 ビット × 4 に分けて引きます。距離 11 以下なら、どれか 1 つの塊の違いは 2 ビット以下になる（4 × 3 ＝ 12 &gt; 11 の鳩の巣の原理）ので、各塊を半径 2 で引けば漏れません。</p></div>
     </div>
     <p>ハッシュの一致は偶然も起きます。本物の一致は「参照の時刻 − 問い合わせの時刻」（ずれ）が揃うことで見分けます（<a class="t" href="#g-offset-vote">時刻のずれの投票</a>）。設計の例は、4 分のゲームの実況の 0:30〜1:10 に、参照の歌の 1:00〜1:40 が実況の声と重なって流れたものです。</p>
@@ -1012,13 +1012,13 @@ h720-c24/index.m3u8</code></pre>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
         <li>再生の開始・再バッファ・キャッシュの外れを、実ユーザーのプレイヤーの計測から SLO にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>措置の決定から 60 秒以内にエッジが 403 を返すかを見張りの措置で測り、遅れたら段ごとの時刻で原因を探します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/runbooks/takedown-propagation.md">takedown-propagation.md</a>）</li>
+        <li>措置の決定から 60 秒以内にエッジが 403 を返すかを監視用の措置で測り、遅れたら段ごとの時刻で原因を探します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/runbooks/takedown-propagation.md">takedown-propagation.md</a>）</li>
         <li>公開の判定のスイッチ <code>ops.publish_gate_enabled</code> は止めるだけで、公開に倒すスイッチを持ちません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/runbooks/README.md">runbooks/README.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
         <li>VMAF の下限や不正の場面の合否の変更、照合の方針の上書き、元のファイルの削除は人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/roadmap.md">roadmap.md</a>）</li>
         <li>黄金の動画・ABR の模擬・歪めた参照の失敗は再実行で緑にせず、縮めた入力を回帰テストに足してから直します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
-        <li>「照合が終わる前に公開せよ」のような誘いを eval に入れ、公開の判定と見える範囲のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
+        <li>「照合が終わる前に公開せよ」のような誤りを誘う指示を eval に入れ、公開の判定と見える範囲のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
       </ul></div>
     </div>
   </section>
@@ -1100,7 +1100,7 @@ h720-c24/index.m3u8</code></pre>
       <dt id="g-bba">バッファに基づく ABR</dt><dd>バッファの量から段を決める ABR。Huang らの論文（SIGCOMM 2014）で知られる。</dd>
       <dt id="g-startup">開始の時間</dt><dd>再生の要求から最初のフレームが描かれるまでの時間。</dd>
       <dt id="g-rebuffer">再バッファ</dt><dd>再生の途中でバッファが尽きて止まること。</dd>
-      <dt id="g-cdn">CDN</dt><dd>Content Delivery Network。世界中・国中のキャッシュのサーバーから中身を配る網。</dd>
+      <dt id="g-cdn">CDN</dt><dd>Content Delivery Network。世界中・国中のキャッシュのサーバーから中身を配るネットワーク。</dd>
       <dt id="g-edge">エッジ</dt><dd>CDN のうち視聴者に近いキャッシュのサーバー。</dd>
       <dt id="g-origin-shield">Origin Shield</dt><dd>CloudFront の機能。エッジの外れを 1 か所のキャッシュにまとめ、オリジンへの要求を減らす。</dd>
       <dt id="g-zipf">Zipf の分布</dt><dd>順位 i のものの頻度が 1/i^α に比例する分布。人気が上位に集まり、尾が長く続く。</dd>
@@ -1117,7 +1117,7 @@ h720-c24/index.m3u8</code></pre>
       <dt id="g-provisional">仮の数</dt><dd>流れの中の規則だけで数えた、すぐ出す視聴回数。後で減ることがある。</dd>
       <dt id="g-confirmed">確定の数</dt><dd>集めた出来事に全部の規則を当てて数えた視聴回数。収益は 1 日の確定だけを使う。</dd>
       <dt id="g-fingerprint">指紋</dt><dd>音声や映像の聞こえ方・見え方を要約した値。再符号化などの変化に強い。</dd>
-      <dt id="g-constellation">コンステレーション</dt><dd>スペクトログラムの山の配置を星座に見立てた呼び名。山の組をハッシュにする。</dd>
+      <dt id="g-constellation">コンステレーション</dt><dd>スペクトログラムのピークの配置を星座に見立てた呼び名。ピークの組をハッシュにする。</dd>
       <dt id="g-phash">知覚ハッシュ</dt><dd>画像の大まかな構図から作るハッシュ。似た画像は近い値になる。</dd>
       <dt id="g-hamming">ハミング距離</dt><dd>同じ長さの 2 つのビット列で、違うビットの数。</dd>
       <dt id="g-offset-vote">時刻のずれの投票</dt><dd>一致したハッシュごとに参照と問い合わせの時刻の差を数え、差が揃う組を本物の一致とみなす方法。</dd>

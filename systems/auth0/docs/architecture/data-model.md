@@ -37,7 +37,7 @@
 | Signer の DB のロール `signer`（主の Aurora の中） | Signer が読む 4 つの表だけ（[ADR-0059](../decisions/0059-signer-isolation.md)） | — | 主の Aurora と同じ |
 | Valkey（ElastiCache） | セッションのキャッシュ、レート制限、攻撃の防御の数、`jti`、漏えいしたパスワードの範囲のキャッシュ、設定の変更の pub/sub | 正本ではない | 正しさは保たれる（ADR-0005）。形は [data-model/stores.md](data-model/stores.md) の 1 節 |
 | 各タスクのメモリー | テナントの設定のスナップショット（[ADR-0032](../decisions/0032-tenant-config-cache.md)）、ホスト名の対応表（[ADR-0039](../decisions/0039-hostname-resolution-and-issuer.md)）、Signer の復号した鍵（[ADR-0063](../decisions/0063-cpu-bound-work-sizing.md)）、pepper、テナントの DEK の LRU | 正本ではない | DB から作り直す |
-| S3 | discovery・JWKS、Universal Login の資産、漏えいしたパスワードのデータ（法務の確認の後）、インポート・エクスポート（後）、調査用の Parquet（90 日）、log-archive（Object Lock）、Action の束（後） | JWKS は正本ではない（DB から作る）。log-archive は監査の保管の正本 | バージョニングと大阪への複製。形は [data-model/stores.md](data-model/stores.md) の 2 節 |
+| S3 | discovery・JWKS、Universal Login の資産、漏えいしたパスワードのデータ（法務の確認の後）、インポート・エクスポート（後）、調査用の Parquet（90 日）、log-archive（Object Lock）、Action のバンドル（後） | JWKS は正本ではない（DB から作る）。log-archive は監査の保管の正本 | バージョニングと大阪への複製。形は [data-model/stores.md](data-model/stores.md) の 2 節 |
 | SQS | Relay から Worker へのきっかけ | 正本ではない | Relay が outbox から再送する |
 | Secrets Manager | pepper の暗号文、基盤の秘密 | pepper の暗号文の正本（予備は log-archive） | log-archive の暗号文から戻す |
 | DynamoDB | 使わない | — | — |

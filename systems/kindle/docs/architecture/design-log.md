@@ -50,17 +50,17 @@
 
 | 項目 | 結果 | 直した文書 |
 | --- | --- | --- |
-| 読み放題で、初めて読んだページだけを数える | 確かめた。書いてあるのは上限の頁ではなく、支払いの頁（G201541130） | [README.md](README.md) の 1.4 節 |
+| 読み放題で、初めて読んだページだけを数える | 確かめた。書いてあるのは上限のページではなく、支払いのページ（G201541130） | [README.md](README.md) の 1.4 節 |
 | 作者が取り下げた後も、買った人は再ダウンロードできる | 確かめた（KDP の規約 5.1.4・5.5）。未検証を外した | [README.md](README.md) の 1.4 節、[revisions-and-withdrawals.md](revisions-and-withdrawals.md) |
 | 作者が後から保護の設定を変えたとき | 確かめた。前に買った人のファイルの受け取りにも及ぶ。本システムは前の購入に及ぼさない | [README.md](README.md) の 1.4 節 |
 | 1 作品 3,000 ページの上限、15 日ごろの確定、約 60 日の後の支払い、試し読み 10%、読み放題の 20 冊、日本の価格の幅 | 確かめた。値の変更なし | — |
-| 予約の期間 | 規約は 365 日、案内の頁は 18 か月（こちらは公式の頁の検索の要約）。両方を書いた | [README.md](README.md) の 1.4 節 |
+| 予約の期間 | 規約は 365 日、案内のページは 18 か月（こちらは公式のページの検索の要約）。両方を書いた | [README.md](README.md) の 1.4 節 |
 | 本は売らず、使う許しを与える（ストアの規約） | 確かめた。登録できる端末の数は書かれていない | [README.md](README.md) の 1.4 節 |
 | iOS の段階のリリース、読むアプリの規則、日本での別の決済と手数料、Google Play の日本の外部の決済の終わりの予定 | 確かめた | [README.md](README.md) の 5 節 |
 | KMS の署名の上限、CloudFront の単価と上限 | 確かめた。ほかの AWS の単価は**未検証** | [infrastructure-and-capacity.md](infrastructure-and-capacity.md) |
 | Noto Sans JP の利用の許諾 | SIL OFL 1.1。同梱できる | [ADR-0021](../decisions/0021-bundled-body-fonts.md) |
 
-次は、公式の頁で確かめられず、**未検証**のまま残した。
+次は、公式のページで確かめられず、**未検証**のまま残した。
 
 - 本家：1 冊を同時に入れられる端末の数、位置の「いちばん先」と「最後」の同期、ハイライトの書き出しの上限、電子ペーパーの描き直しの設定、読み上げを止める設定、内部の構成。
 - 標準と API：JIS X 4051（有償）、`UIAccessibilityReadingContent`、日本語 WordNet の条件。
@@ -125,7 +125,7 @@
 | --- | --- |
 | `meter_queue` と `reading_ranges` | `meter_queue` |
 | `positions` と `reading_positions` | 端末もサーバーも `reading_positions` |
-| `content_revs`・`content_revisions`・`content_revision` | `content_revisions` の 1 つ。大阪の写しの時刻だけは、変換の結果ごとなので `builds.osaka_ready_at`。札とライセンスの列の `content_revs` は、範囲の値として残した |
+| `content_revs`・`content_revisions`・`content_revision` | `content_revisions` の 1 つ。大阪の写しの時刻だけは、変換の結果ごとなので `builds.osaka_ready_at`。停止の印とライセンスの列の `content_revs` は、範囲の値として残した |
 | `loans` と `entitlements` | `loans` が正本。期限は `licence_entries.valid_until` だけ（[ADR-0048](../decisions/0048-loans-separate-and-erasable.md)） |
 | `release_schedule` と `editions.release_at` | `release_schedules` が正本。追記だけ |
 | `withdrawal_approvals` と `approval` | `approvals` の 1 つ |

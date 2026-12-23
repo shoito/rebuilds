@@ -211,4 +211,4 @@ erDiagram
 
 - S3：`records` の `payments/inbox/<provider>/<yyyy>/<mm>/<dd>/<event_id>.json`（[stores.md](stores.md) の 3 節）。
 - outbox の話題：`payment.succeeded`、`payment.failed`、`payment.orphan_received`、`refund.completed`、`refund.failed`、`chargeback.opened`、`chargeback.closed`。
-- Valkey：提供者ごとの遮断器 `psp:cb:{provider}:{method}`（[stores.md](stores.md) の 1 節）。
+- Valkey：提供者ごとのサーキットブレーカー `psp:cb:{provider}:{method}`（[stores.md](stores.md) の 1 節）。

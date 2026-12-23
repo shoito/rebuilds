@@ -64,7 +64,7 @@
 5. **セルごとに切り替える**（「DR：セルを大阪で有効化」のワークフロー。大阪で実行できるもの）。
    1. Aurora Global Database の大阪の二次を昇格させる。東京の writer が生きていれば switchover（RPO 0）、応答しなければ `aws rds failover-global-cluster --allow-data-loss`（大阪のリージョンで実行）。
    2. 大阪の Aurora に reader を 2 台足す（reader B はレポート用）。
-   3. ECS の台数を東京の平常へ上げる（engine は 9 時の山の近くなら 6 タスク）。
+   3. ECS の台数を東京の平常へ上げる（engine は 9 時のピークの近くなら 6 タスク）。
    4. OpenSearch の大阪のドメインのノードを増やし、索引の作り直しのジョブを始める（`kb`・`catalog` を先に）。
    5. SES の送信を大阪のセルのアカウントへ（送信の設定、DKIM）。
    6. `global/edge` の変数 `active_region`（そのセル）を大阪に替えて apply し、ルーターのオリジンを大阪の ALB に向ける。
@@ -82,7 +82,7 @@
 
 ### C. 複製の遅延
 
-1. 東京の writer の書き込みの量（9 時の山、CMDB の一括の取り込み、`bulk_job`）と、大阪の二次の状態を確かめる。
+1. 東京の writer の書き込みの量（9 時のピーク、CMDB の一括の取り込み、`bulk_job`）と、大阪の二次の状態を確かめる。
 2. 一括の処理が原因なら、そのテナントの取り込みの同時の実行を下げる（[api-and-integrations.md](../architecture/api-and-integrations.md) の 7 節、[cmdb-and-reconciliation.md](../architecture/cmdb-and-reconciliation.md)）。
 3. 大阪の二次のインスタンスが小さすぎるなら、東京の reader と同じ型に上げる。
 4. 30 分以上続くなら SEV3 のインシデントにし、その間にリージョンの障害が起きたときの失う範囲を IC に知らせる。
@@ -101,7 +101,7 @@
 | --- | --- | --- | --- |
 | 計画外のフェイルオーバー（`--allow-data-loss`）と失った範囲の取り込み直し | 四半期 | staging | RTO、RPO の実測、メールの再処理の件数、索引の作り直しの時間 |
 | switchover（東京 → 大阪 → 東京） | 年 1 回 | 本番（1 つのセル。業務の少ない休日） | RPO 0、ルーターと MX の切り替え、タイマーの再開 |
-| AZ の障害（Aurora のフェイルオーバー、ECS の 1 AZ の停止）を 9 時の山の負荷の中で | 四半期 | staging | タイマーの遅れ、遷移の欠落・二重 0 |
+| AZ の障害（Aurora のフェイルオーバー、ECS の 1 AZ の停止）を 9 時のピークの負荷の中で | 四半期 | staging | タイマーの遅れ、遷移の欠落・二重 0 |
 | セルの移動 | E12 の前、その後は年 1 回 | staging（本番は必要なときだけ） | [infrastructure.md](../architecture/infrastructure.md) の 4.2 節 |
 
 ## エスカレーション

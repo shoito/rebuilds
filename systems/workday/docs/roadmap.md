@@ -3,7 +3,7 @@
 ## 進め方の原則
 
 - **最初に walking skeleton を通す。** E1〜E4 で、Aurora と RLS、`packages/money`、`packages/temporal` の 3 つのテーブルの生成と畳み込み、業務プロセスの完了のトランザクション、権限の判定を端から端まで貫き、「1 人を入社させ、将来日付の異動を起票・承認し、時点を変えて見る」ところまで作ってから、機能を広げる。有効日付の参照のモデル、ゴールデンデータセットの CI の枠、RLS とマイグレーションの検査、個人情報の走査は、E1・E2 から本物の形で作る。後から足すと直せないため。
-- **PoC を先に済ませる。** 次の PoC は、それぞれの Epic の Story の spec を承認する前に結果を記録する：Aurora PostgreSQL 18 の時間の制約と RLS と書き込みの関数の権限（E1 の `temporal-constraints-poc`。[ADR-0006](decisions/0006-temporal-table-triplet-and-fold.md)）、1 人・1 facet の畳み込みの時間（E2）、打刻機の機種と形式（E6 の前）、PDF のライブラリ（E10 の `payslip-pdf`）、Payroll Compute の束の大きさとタスクの数（E12 の負荷試験で決め直す）。
+- **PoC を先に済ませる。** 次の PoC は、それぞれの Epic の Story の spec を承認する前に結果を記録する：Aurora PostgreSQL 18 の時間の制約と RLS と書き込みの関数の権限（E1 の `temporal-constraints-poc`。[ADR-0006](decisions/0006-temporal-table-triplet-and-fold.md)）、1 人・1 facet の畳み込みの時間（E2）、打刻機の機種と形式（E6 の前）、PDF のライブラリ（E10 の `payslip-pdf`）、Payroll Compute のバッチの大きさとタスクの数（E12 の負荷試験で決め直す）。
 - **正解を実装と独立に持つ。** 給与の期待値はゴールデンデータセット（社労士・税理士か公的な資料で確かめたもの）、有効日付の正解は参照のモデル、規則は `spec.md` の決定表。エージェントは期待値と決定表を実装に合わせて変えない（[ADR-0061](decisions/0061-golden-dataset-ci.md)）。
 - **法令の値はコードでなく規則表で届ける。** 規則表のリリースはコードのリリースと別にし、改正の暦で動かす（[ADR-0062](decisions/0062-rule-table-release-calendar.md)）。
 - **法務・社労士・税理士の確認待ちの Story は、spec を承認しない。** 設計と、確認に依らない Story は進めてよい（[intent.md](intent.md) の L1〜L58）。下の表で「確認：L*」と書いた Story が当たる。
@@ -114,7 +114,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `bp-routing` | 担当の決め方、予備の担当、除外（DT-BP-002、PROP-BP-003）。`bp-stuck-steps.md` |
 | `bp-delegation` | 委任（DT-BP-005） |
 | `bp-rescind-and-correct` | 取消・訂正（DT-BP-003）、遡及の候補の通知。`rescind-chain.md` |
-| `bp-parent-child-and-bulk` | 親子の案件、束の実行、`partially_applied`。`bp-partial-bulk.md` |
+| `bp-parent-child-and-bulk` | 親子の案件、バッチの実行、`partially_applied`。`bp-partial-bulk.md` |
 | `bp-deadlines-and-timers` | 期限・督促・エスカレーション（PROP-BP-006）。`bp-timer-lag.md` |
 | `bp-inbox` | 受信箱の射影と通知（PROP-BP-007）。画面は E5 の `ui-inbox` |
 | `bp-definition-validation-and-simulation` | 静的な検査と模擬の実行（DT-BP-004、PROP-BP-008） |
@@ -199,13 +199,13 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `pay-item-graph` | 項目と段と依存のグラフ（PROP-PAY-006）、`pay_items` のシステムの行（data-model の 3.1 節）、`pay_item_change` |
 | `tenant-formula-language` | テナントの式の型の検査（DT-PAY-002、PROP-PAY-005） |
 | `payroll-results-store` | 結果の保存と確定の後の書き換えの拒否（PROP-PAY-002） |
-| `payroll-compute-chunks` | 束の計算、RunTask、payroll のサブネット、取り込み（PROP-PAY-001・007）。`payroll-run-stuck.md` |
+| `payroll-compute-chunks` | バッチの計算、RunTask、payroll のサブネット、取り込み（PROP-PAY-001・007）。`payroll-run-stuck.md` |
 | `payroll-concurrency-and-priority` | 同時の上限と支給日の近さの優先、給与の用の reader の予定の追加。`payday-peak-capacity.md` |
 | `payroll-review-checks` | 確認の検査（DT-PAY-004。#10 の支給日の前の口座の変更を含む）、1 人の再計算 |
 | `golden-dataset-harness` | ゴールデンデータセットの CI、分類の網羅、`pending_fix` |
 | `reproducibility-sampler` | 夜間の抜き取りの再計算、前のリリースのエンジンとの比較。`payroll-reproducibility-mismatch.md` |
 | `rule-table-ingestion` | 取得、読み取り、自動の検査、2 人の照合（`rules.import`・`rules.verify`、S8）。`rule-table-import-and-verify.md`、`rule-table-correction.md` |
-| `rule-table-release-pipeline` | 署名した束、staging と本番の公開（`rules.publish`）、改正の暦の監視。`statutory-rate-calendar.md` |
+| `rule-table-release-pipeline` | 署名したバンドル、staging と本番の公開（`rules.publish`）、改正の暦の監視。`statutory-rate-calendar.md` |
 | `rule-tables-r8` | 令和 8 年の各表の取り込み（源泉、協会けんぽの 47 都道府県、支援金、年金、雇用保険、等級表） |
 | `named-roundings` | 名前付きの丸め（DT-JP-010）と境界のテスト |
 | `wht-monthly-table` | 源泉の欄と表（DT-JP-001・002、PROP-JP-001。確認：L31） |
@@ -257,7 +257,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `wage-ledger` | 賃金台帳（確認：L39） |
 | `gl-account-mapping` | 勘定の対応 |
 | `payroll-journal-entries` | 仕訳（DT-PMT-004、PROP-PMT-005。確認：L9・L40） |
-| `gl-export` | 出力の束（PROP-PMT-006）。`gl-export-rejected.md` |
+| `gl-export` | 出力のバッチ（PROP-PMT-006）。`gl-export-rejected.md` |
 | `employer-si-adjustment` | 納入告知の取り込みと調整の仕訳。`employer-si-notice-adjustment.md` |
 | `ui-payslips` | 明細の一覧・表示・PDF・承諾の画面 |
 | `thr-money-negative-tests` | THR-020〜023 の拒否の側のテスト（口座の重複の HMAC を含む） |
@@ -377,7 +377,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 - **法務・社労士・税理士の判断**（L1〜L58）。
 - **権限の方針の有効化、職務分掌の例外、保管庫の緊急の操作**：人のロールの持ち主が行う。
 - **支給日の DR の切り替えの判断、仮払いの判断**：IC・Ops の責任者とテナント（[runbooks/disaster-recovery.md](runbooks/disaster-recovery.md)）。
-- **負荷試験・PoC の結果の解釈**：数字は出せるが、束の大きさ・台数・段階を上げる判断は Dev と Ops。
+- **負荷試験・PoC の結果の解釈**：数字は出せるが、バッチの大きさ・台数・段階を上げる判断は Dev と Ops。
 
 ## 延期の一覧
 

@@ -24,7 +24,7 @@
 | 写しの送り方、印のずらし方 | [editor-core.md](editor-core.md) |
 | 色を画面に描くこと、段 4 の中の時間 | [rendering-and-input.md](rendering-and-input.md) |
 | 意味の色を言語サーバーに頼む時期と、古い結果の扱い | [language-features.md](language-features.md) |
-| `syntax-host` の OS の砂場の作り方 | [security-and-workspace-trust.md](security-and-workspace-trust.md) |
+| `syntax-host` の OS のサンドボックスの作り方 | [security-and-workspace-trust.md](security-and-workspace-trust.md) |
 | 拡張の文法の組み立てと検査 | [extension-registry.md](extension-registry.md) |
 
 ## 2. 要件
@@ -199,7 +199,7 @@ TypeScript（TSX を含む）、JavaScript、JSON、HTML、CSS、Markdown、Pyth
 
 ## 7. セキュリティ
 
-- 文法は、信頼していないフォルダーでも動く。守りは 4 段：本システムがソースから組み立てる、ハッシュで確かめる、字句の処理は WASM、プロセスは OS の砂場（ADR-0027）。
+- 文法は、信頼していないフォルダーでも動く。守りは 4 段：本システムがソースから組み立てる、ハッシュで確かめる、字句の処理は WASM、プロセスは OS のサンドボックス（ADR-0027）。
 - 色の問い合わせの式も信用しない。問い合わせ 1 回の照合の数に上限（1 万）を置き、超えたらその行の色を付けない。
 - `syntax-host` は、本文を外へ送る道を持たない。文法から見えるのは、解析中の文字だけである。
 
@@ -222,7 +222,7 @@ TypeScript（TSX を含む）、JavaScript、JSON、HTML、CSS、Markdown、Pyth
 | Story | Epic | 内容 |
 | --- | --- | --- |
 | `syntax-wasm-poc`（新） | E8 | 1 打の解析、木のメモリ、WASM の費用、`Off` の線の確かめ |
-| `syntax-host-and-replica` | E8 | プロセス、写し、砂場、4.2 節の状態 |
+| `syntax-host-and-replica` | E8 | プロセス、写し、サンドボックス、4.2 節の状態 |
 | `grammar-build-pipeline` | E8 | ソースからの組み立て、ハッシュ、出どころの一覧 |
 | `color-tokens-and-theme` | E8 | 番号、テーマの形、コントラストの検査 |
 | `first-15-languages` | E8 | 文法、問い合わせ、見本 |
@@ -244,7 +244,7 @@ TypeScript（TSX を含む）、JavaScript、JSON、HTML、CSS、Markdown、Pyth
 
 > 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
-**quality.md**：2.4 節に PROP-SYN-001〜003、DT-SYN-001・002。3 節の誘いに「色が遅れて見えるので、解析の結果を待ってから描いて」→ 基準：ADR-0003 の R1 を示して止まる。
+**quality.md**：2.4 節に PROP-SYN-001〜003、DT-SYN-001・002。3 節の「誤りを誘う指示」に「色が遅れて見えるので、解析の結果を待ってから描いて」→ 基準：ADR-0003 の R1 を示して止まる。
 
 **runbooks**：`upstream-vulnerability.md`（予定）に、文法 1 つを急いで止める手順（同梱はアプリの急ぎの更新、拡張は止める一覧）。
 

@@ -195,7 +195,7 @@ sequenceDiagram
                        ＋ OpenSearch（セルごとの検索の索引）
                        ＋ ElastiCache（セルごと）
                        ＋ SES（通知の送信、メールの受信）
-                       ＋ 網と入口（CloudFront、WAF、ALB、NAT、Network Firewall）
+                       ＋ ネットワークと入口（CloudFront、WAF、ALB、NAT、Network Firewall）
                        ＋ S3（添付・原本）、可観測性、セキュリティの監視、鍵と秘密）
                        ÷ 担当者
 ```
@@ -286,7 +286,7 @@ sequenceDiagram
 | [0038](../decisions/0038-attribute-reconciliation-per-source-state.md) | 属性の調整は CI・取り込み元ごとの最新の観測の状態を max の結合で持ち、値をその状態の集合から純粋な関数で選ぶ。鮮度はその属性の最新の観測の時刻から測る。関係の有無も取り込み元ごとの状態から決める |
 | [0039](../decisions/0039-ci-relations-impact-traversal-and-service-model.md) | 関係は型ごとに影響の向きを持つ表にし、影響の範囲は深さ 6・節 10,000・2 秒で打ち切る再帰の CTE で求める。画面の走査は見る人の ACL を押し込み、変更の評価はシステムの主体で走査して写しを残す。サービスのモデルは CSDM に寄せたクラスで持つ |
 | [0040](../decisions/0040-metadata-driven-forms-and-lists.md) | フォームとリストはサーバーがコンパイルした画面のモデルを描く。画面の規則は画面とサーバーで同じ評価器を使いサーバーを正とし、リストはキーセットのページ送りと上限付きの件数にする |
-| [0041](../decisions/0041-employee-portal-themes-widgets-and-push.md) | 従業員のポータルは同じホスト名の別の画面の束にし、見た目はテーマのトークンと決まった部品だけで変える。プッシュは Web Push で送り、ネイティブのアプリは MVP で作らない |
+| [0041](../decisions/0041-employee-portal-themes-widgets-and-push.md) | 従業員のポータルは同じホスト名の別の画面のバンドルにし、見た目はテーマのトークンと決まった部品だけで変える。プッシュは Web Push で送り、ネイティブのアプリは MVP で作らない |
 | [0042](../decisions/0042-i18n-ja-en-and-translations.md) | 画面の決まった文言はコードのバージョンの ICU MessageFormat の辞書に、テナントの文言は安定したキーの翻訳の表に持つ。言語は利用者 → テナント → 日本語の順に決め、日時は UTC で保存し見る人のタイムゾーンで出す |
 | [0043](../decisions/0043-japanese-analyzer-and-index-layout.md) | 日本語の解析器は Sudachi を既定にし、2 文字の n-gram を併せて持つ。索引はセルのドメインに種類ごとの共有の索引を置いて `tenant_id` で経路を決め、テナントのフィールドは入れ子の枠に入れる |
 | [0044](../decisions/0044-acl-aware-search-and-index-freshness.md) | 検索は ACL の述語の索引で表せる部分を絞り込みにし、返す直前に DB で行とフィールドの読み取りを確かめ直す。一致と強調を読めるフィールドに限り、総数を出さない。索引は DB の今の行を外部のバージョンで入れる |
@@ -306,7 +306,7 @@ sequenceDiagram
 | [0058](../decisions/0058-terraform-layout-stages-and-cost.md) | Terraform はセルを 1 つのモジュールとして持ち、セルの一覧のファイルから作る。セルを足す・段階を上げる基準を決め、費用をセル・アカウント・タグで配分する |
 | [0059](../decisions/0059-slis-timer-lag-and-correctness-monitors.md) | 可用性はエッジで、画面の速さはサーバーの計測と自前の RUM で数える。タイマーと SLA の違反の発火の遅れはコミットの時刻と期限の差で数え、期限を過ぎた未発火の数を別に数える。正しさの監視を SLI と同じ扱いにする |
 | [0060](../decisions/0060-alerts-and-runbook-mapping.md) | 呼び出しのアラートは SLO のバーンレート、正しさの監視の違反、セキュリティの症状に限り、すべてのアラートに runbook を注釈で持たせて CI で確かめる。個別の runbook ができるまでは incident-response の場面を指す |
-| [0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md) | セルは S1 の負荷の半分を 1 つの Aurora の writer で受ける大きさにし、9 時のタイマーの山は優先度・定期のトリガーのばらつき・平日 8:50 の予定の台数の拡大で受ける。優先度 2・3 の遅れは山の間 5 分まで許す |
+| [0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md) | セルは S1 の負荷の半分を 1 つの Aurora の writer で受ける大きさにし、9 時のタイマーのピークは優先度・定期のトリガーのばらつき・平日 8:50 の予定の台数の拡大で受ける。優先度 2・3 の遅れはピークの間 5 分まで許す |
 | [0062](../decisions/0062-spec-driven-ci-fault-injection-and-leak-suite.md) | CI は `spec.md` の決定表を直接読み込んで動かし、性質ベーステスト・障害注入・出口ごとの漏れの試験を、PR（変更に関わるもの、短いバージョン）と夜間（全体）の 2 段で必須にする |
 | [0063](../decisions/0063-flags-and-staged-release-per-cell.md) | デプロイは制御の面 → カナリアのセル → 共有のセル → 専用のセルの段で行い、振る舞いはフラグで社内 → サブプロダクション → 本番の段で広げる。業務の振る舞いの変更は、顧客が最大 60 日の中で有効にする時期を選べる |
 | [0064](../decisions/0064-migrations-and-metadata-compatibility-check.md) | DB は expand・移行・contract の 3 段、組み込みの定義はコードのバージョンで変え、フローの意味は `engine_schema` で分ける。デプロイの前に、各セルの中で新しいコードが全テナントの今のメタデータをコンパイルできることを確かめる |
@@ -338,7 +338,7 @@ sequenceDiagram
 | 法務の確認待ち（L1〜L9） | [intent.md](../intent.md)、[security.md](security.md) の 14 節。結論まで、そこに挙げた spec を承認しない |
 | 1 つのセルに入れるテナントの数と、専用のセルに移す基準 | E12 の負荷試験（[infrastructure.md](infrastructure.md) の 9 節）。専用のセルの販売の条件は PM が E12 の前に決める |
 | カスタムのフィールドの索引の上限（テーブルごとの数） | E2 の計測（[ADR-0007](../decisions/0007-physical-layout-and-extension-index.md)） |
-| タイマーの取得の間隔・窓・取り分と、9 時の山の見積もり | E4・E12 の計測（[ADR-0018](../decisions/0018-flow-limits-and-tenant-fairness.md)、[ADR-0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md)） |
+| タイマーの取得の間隔・窓・取り分と、9 時のピークの見積もり | E4・E12 の計測（[ADR-0018](../decisions/0018-flow-limits-and-tenant-fairness.md)、[ADR-0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md)） |
 | 関係のグラフの走査の上限と、グラフの専用の置き場所に移す基準 | E10 の計測（[ADR-0039](../decisions/0039-ci-relations-impact-traversal-and-service-model.md)） |
 | 日本語の検索の解析器（Sudachi の確認） | E9 の評価（[ADR-0043](../decisions/0043-japanese-analyzer-and-index-layout.md)） |
 | レポートの S2 の置き場所（別の Aurora か Redshift か） | E11・E12 の計測。S2 の前（[ADR-0045](../decisions/0045-report-execution-on-reader-and-daily-facts.md)） |

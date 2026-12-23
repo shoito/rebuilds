@@ -31,7 +31,7 @@
 1. 経路（`api` の木の読み出し、commit、`list/continue`）ごとの 5xx と時間の分布。CloudFront と `api` のどちらで出ているか。
 2. Aurora の writer の CPU、ロックの待ち。上位 50 の名前空間のロックの待ちと 429（`top_ns_*`）。1 つの名前空間に集中していれば `namespace-lock-contention.md`（予定）の内容で、自動の同期の道具やバッチを探す。
 3. 復元・巻き戻し・名前空間をまたぐバッチ・保持の期限の処理・埋めのマイグレーションが同時に走っていないか（`maintenance` の枠の使用）。
-4. Notify の再接続の殺到の後の `list/continue` の山か（[capacity.md](../architecture/capacity.md) の 3.2 節）。
+4. Notify の再接続の殺到の後の `list/continue` のピークか（[capacity.md](../architecture/capacity.md) の 3.2 節）。
 
 ### 対処
 

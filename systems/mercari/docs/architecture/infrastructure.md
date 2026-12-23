@@ -14,7 +14,7 @@ AWS のアカウントとネットワーク、エッジ、3 つの Aurora（core
 
 | ADR | 決定 |
 | --- | --- |
-| [0072](../decisions/0072-accounts-network-and-egress.md) | 本番の作業負荷は 1 つの本番のアカウントの 1 つの VPC（3 AZ）に置き、サブネットを `lb`・`app`・`ml`・`data`・`egress` に分ける。データレイクと学習は別の `data` のアカウント。外への送信は、決済の提供者・銀行・運送会社・eKYC・SMS・APNs・FCM を送るサービスだけに許し、Network Firewall の宛先の名前の許可の一覧と、AZ ごとの固定の IP の NAT を通す。銀行が閉じた網を求めたら、shared のアカウントの Site-to-Site VPN で受ける。Webhook は `hooks.<brand>.<domain>` の別の配信と WAF で受ける。`ml-inference` は `ml` のサブネットに置き、Aurora と金庫と外へ出る経路を持たない |
+| [0072](../decisions/0072-accounts-network-and-egress.md) | 本番の作業負荷は 1 つの本番のアカウントの 1 つの VPC（3 AZ）に置き、サブネットを `lb`・`app`・`ml`・`data`・`egress` に分ける。データレイクと学習は別の `data` のアカウント。外への送信は、決済の提供者・銀行・運送会社・eKYC・SMS・APNs・FCM を送るサービスだけに許し、Network Firewall の宛先の名前の許可の一覧と、AZ ごとの固定の IP の NAT を通す。銀行が閉域ネットワークを求めたら、shared のアカウントの Site-to-Site VPN で受ける。Webhook は `hooks.<brand>.<domain>` の別の配信と WAF で受ける。`ml-inference` は `ml` のサブネットに置き、Aurora と金庫と外へ出る経路を持たない |
 | [0073](../decisions/0073-aurora-layout-osaka-dr-and-ledger-rpo.md) | Aurora は 3 クラスタとも I/O-Optimized、書き込み 1 と別の AZ の読み出し、自動のバックアップ 35 日、Global Database で大阪へ。AZ の障害の RPO 0 は Aurora の共有のストレージ（3 AZ）による。ledger だけ主のクラスタに `rds.global_db_rpo = 60` を置き、大阪への遅れが 60 秒を超えたら commit を待たせて、リージョンの障害でも失う仕訳を 60 秒以内に限る。大阪は各クラスタの二次（読み出し 1）、ECS の定義（タスク 0）、空の Valkey、S3 の写し、複数のリージョンの鍵を持つウォームスタンバイ。OpenSearch は持たず、スナップショットから戻す。切り替えは、購入・振込・配送の受け付けを止める → 3 クラスタを昇格 → 広げる → 照合 → 振込を最後に開ける順で、IC と Ops の責任者が決める |
 | [0074](../decisions/0074-stage-up-criteria-and-split-plan.md) | 段階を上げる基準を 8 つの指標で見て、各指標の上限の 60% で準備を始める。分ける順は、S2 で content を種類ごとのクラスタに分け、OpenSearch を販売中と売れた品の索引に分け、ledger の熱い口座をスロットに分ける。S3 で core を `core-accounts`（利用者ごと）と `core-market`（`listing_id` のハッシュで 16 に分ける。出品・取引・配送を同じ分け先）に分け、ledger を口座の持ち主のハッシュで分ける。まず大きい型へ上げ、上げきる前に分ける準備を終える |
 
@@ -101,7 +101,7 @@ flowchart TB
 | 宛先 | 送るサービス | 経路 | 備考 |
 | --- | --- | --- | --- |
 | 決済の提供者の API | `payments` | Network Firewall（SNI の許可の一覧）→ NAT（AZ ごとの固定の IP） | 提供者が IP の登録を求めれば固定の IP を渡す |
-| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉じた網を求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E10 の `bank-partner-selection`） |
+| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉域ネットワークを求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E10 の `bank-partner-selection`） |
 | 運送会社の API | `shipping` | 同上 | IP の登録の要否は**未検証**（E11 の `carrier-selection`） |
 | eKYC の提供者 | `identity` | 同上 | |
 | SMS の提供者 | `identity` | 同上 | |
@@ -236,7 +236,7 @@ sequenceDiagram
 
 | 障害 | 影響 | 扱い |
 | --- | --- | --- |
-| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常の山を受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
+| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常のピークを受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
 | Valkey | 先着の印、セッションの写し、`listingVisible()` の写しがない | 購入は出品ごと・タスクごとの同時実行 4 と `lock_timeout` 200ms で DB へ。`transactions` のタスクは最大 12 なので、1 出品の DB に同時に届く購入は 48 件まで（[ADR-0026](../decisions/0026-hot-listing-purchase-admission.md)、[capacity.md](capacity.md) の 4.2 節）。セッションは core の読み出しの写し |
 | OpenSearch | 検索ができない | 7.3 節の落ちた形。購入と取引は影響なし |
 | ledger の書き込み | 仕訳が書けない | 取引は進む（outbox に溜まる）。残高での購入と振込は止まる。売上金の反映が遅れる（NFR-006） |
@@ -313,7 +313,7 @@ ADR-0074。月次のキャパシティのレビュー（[capacity.md](capacity.m
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| 銀行・運送会社の接続の方式（閉じた網、IP の登録） | E10・E11 の選定（**未検証**） |
+| 銀行・運送会社の接続の方式（閉域ネットワーク、IP の登録） | E10・E11 の選定（**未検証**） |
 | Network Firewall の料金と SNI の振る舞い | E1 の `aws-accounts-and-network`（**未検証**） |
 | 大阪で ECS のタスクを起こせる量と時間、OpenSearch の戻しの時間 | `dr-failover-drill`（**未検証**） |
 | `rds.global_db_rpo` の 60 秒で、平常の commit が止まる頻度 | E1 の後の計測。止まりが多ければ値を広げる（NFR-011 の 1 分との兼ね合いを PM・財務と決める） |

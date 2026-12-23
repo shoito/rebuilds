@@ -73,11 +73,11 @@ S1 で 200 行、S2 で 5,000 行。公開者 1 つに 100 まで。
 | `extension_id` | `uuid` | NOT NULL | 主キー |
 | `publisher_id` | `uuid` | NOT NULL | |
 | `name`・`normalized_name` | `text` | NOT NULL | `(publisher_id, normalized_name)` で一意。消しても残す |
-| `display_name`・`description`・`categories` | | NOT NULL | 最新の公開の束から写す。検索に使う（`pg_trgm` の索引） |
+| `display_name`・`description`・`categories` | | NOT NULL | 最新の公開のバンドルから写す。検索に使う（`pg_trgm` の索引） |
 | `latest_version_id` | `uuid` | NULL | 今勧めるバージョン |
 | `created_at`・`deleted_at` | `timestamptz` | `created_at` は NOT NULL | 消すと全部のバージョンが `Yanked` |
 
-拡張の頁の README と画像は S3 に置く。鍵は `bundle_sha256` から決まる。
+拡張のページの README と画像は S3 に置く。鍵は `bundle_sha256` から決まる。
 
 ### 2.2 `extension_versions`
 
@@ -96,7 +96,7 @@ S1 で 200 行、S2 で 5,000 行。公開者 1 つに 100 まで。
 | `published_at` | `timestamptz` | NULL | 目録に載せた時刻。24 時間の待ちの始まり |
 | `auto_update_not_before` | `timestamptz` | NULL | |
 | `expedited` | `boolean` | NOT NULL | |
-| `deleted_content_at` | `timestamptz` | NULL | 束の中身を消した時刻 |
+| `deleted_content_at` | `timestamptz` | NULL | バンドルの中身を消した時刻 |
 
 - `bundle_sha256`・`permissions`・`version` の UPDATE は、トリガーで拒む。
 - 同じ番号で違うハッシュは 409、同じハッシュは前の答えを返す。
@@ -110,7 +110,7 @@ S1 で 200 行、S2 で 5,000 行。公開者 1 つに 100 まで。
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `version_id`・`language_id` | | NOT NULL | 主キー |
-| `source_sha256` | `bytea` | NOT NULL | 束の中の文法のソース |
+| `source_sha256` | `bytea` | NOT NULL | バンドルの中の文法のソース |
 | `wasm_sha256` | `bytea` | NOT NULL | 2 回の組み立てが一致した値。`ext-bin` の行に載る |
 | `wasm_bytes` | `bigint` | NOT NULL | |
 | `toolchain_version` | `text` | NOT NULL | 組み立ての道具の番号 |
@@ -129,7 +129,7 @@ S1 で 200 行、S2 で 5,000 行。公開者 1 つに 100 まで。
 | `assertion_id` | `uuid` | NULL | `passkey` の時だけ。`passkey_assertions` を指す |
 | `oidc_issuer`・`oidc_jti`・`oidc_token` | | NULL | `oidc` の時だけ。トークンは期限の切れた元の文字列。`(oidc_issuer, oidc_jti)` で一意 |
 | `binding_id`・`commit_sha` | | NULL | どの CI の組の、どのコミットか |
-| `bundle_sha256` | `bytea` | NOT NULL | 束と同じ値（外部キーで `extension_versions` と結ぶ） |
+| `bundle_sha256` | `bytea` | NOT NULL | バンドルと同じ値（外部キーで `extension_versions` と結ぶ） |
 | `received_at` | `timestamptz` | NOT NULL | |
 
 `CHECK` で、`kind` ごとに要る列がそろうことを守る。消さない。
@@ -160,7 +160,7 @@ S1 で 200 行、S2 で 5,000 行。公開者 1 つに 100 まで。
 
 `(day, extension_id, version)` が主キーで、`downloads` を持つ。CDN の記録から作る。
 
-- 元の行は 24 時間で消す。IP アドレスは初めから書かない（[ADR-0080](../../decisions/0080-service-sli-without-device-ids.md)）。そのため、同じ網からの繰り返しは除けない。画面では「取得の数」と呼ぶ。
+- 元の行は 24 時間で消す。IP アドレスは初めから書かない（[ADR-0080](../../decisions/0080-service-sli-without-device-ids.md)）。そのため、同じネットワークからの繰り返しは除けない。画面では「取得の数」と呼ぶ。
 - 日 1 行 × 使われているバージョン。S1 で年 約 40 万行まで。13 か月で消し、30 日の合計は `extensions` の画面のために計算する。
 
 ### 2.8 `outbox`
@@ -171,7 +171,7 @@ S1 で 200 行、S2 で 5,000 行。公開者 1 つに 100 まで。
 
 | 鍵 | 中身 | 消す時 |
 | --- | --- | --- |
-| `quarantine/<version_id>` | 受け取った束。検査が終わるまで | 公開なら `bundles/` へ移す。拒んだものは 30 日（検体を長く残す条件は法務の確認待ち。L8） |
-| `bundles/<sha256>` | 公開した束 | 消さない。`Blocked` は CDN から外し、元は残す（L8） |
+| `quarantine/<version_id>` | 受け取ったバンドル。検査が終わるまで | 公開なら `bundles/` へ移す。拒んだものは 30 日（検体を長く残す条件は法務の確認待ち。L8） |
+| `bundles/<sha256>` | 公開したバンドル | 消さない。`Blocked` は CDN から外し、元は残す（L8） |
 | `grammars/<sha256>.wasm` | 組み立てた文法 | 同上 |
-| `pages/<sha256>/` | 拡張の頁の文と画像 | 束と同じ |
+| `pages/<sha256>/` | 拡張のページの文と画像 | バンドルと同じ |

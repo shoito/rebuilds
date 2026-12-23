@@ -29,7 +29,7 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 | バケット | キー | 中身 | 鍵 | 保存・削除 | 複製 |
 | --- | --- | --- | --- | --- | --- |
 | `<brand>-prod-tenant-data` | `payroll-inputs/{tenant}/{sha256}.json` | 給与の入力の文書（内容のアドレス。6.1 節） | テナントの鍵 | 給与の入力・結果（既定 7 年）。ライフサイクル | 大阪（RTC） |
-| 同上 | `payroll-results/{tenant}/{run_id}/{chunk_no}.jsonl`、`.sha256` | 結果の束（6.2 節） | 同上 | 同上 | 同上 |
+| 同上 | `payroll-results/{tenant}/{run_id}/{chunk_no}.jsonl`、`.sha256` | 結果のバッチ（6.2 節） | 同上 | 同上 | 同上 |
 | 同上 | `payslips/{tenant}/{payslip_id}.json`、`.pdf` | 明細の表示の文書と PDF（7.3 節） | 同上 | 給与明細（既定 7 年） | 同上 |
 | 同上 | `gl-exports/{tenant}/{company_id}/{seq}.csv` | 仕訳の出力（7.2 節） | 同上 | 給与の仕訳（既定 10 年） | 同上 |
 | 同上 | `report-outputs/{tenant}/{run_id}.{csv\|xlsx\|pdf}` | レポートの非同期の出力 | 同上 | 7 日 | なし |
@@ -53,7 +53,7 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 | `anchors/{yyyy-mm-dd}.json` | 日の署名（6.4 節） | コンプライアンス | 同上 |
 | `vault-audit/{tenant}/{yyyy}/{mm}/{dd}/{seq}.jsonl.gz` | 保管庫のアクセスの記録（番号を含まない） | コンプライアンス | 同上 |
 | `rule-sources/{kind}/{sha256}` | 規則表の元のファイル | コンプライアンス | 給与の入力・結果（結果が指す間） |
-| `rule-releases/{release_id}/bundle.tar`、`bundle.sig` | 規則表の署名した束（[ADR-0062](../../decisions/0062-rule-table-release-calendar.md)） | コンプライアンス | 同上 |
+| `rule-releases/{release_id}/bundle.tar`、`bundle.sig` | 規則表の署名したバンドル（[ADR-0062](../../decisions/0062-rule-table-release-calendar.md)） | コンプライアンス | 同上 |
 | `cloudtrail/`、`config/`、`vpc-flow/`、`app-logs/` | AWS の記録とアプリのログ（個人情報を含まない） | ガバナンス | 規則による |
 
 - 閲覧の記録など、確認で期間が短くなりうるものはコンプライアンスにしない（[audit-and-retention.md](../audit-and-retention.md) の 5.4 節）。
@@ -80,11 +80,11 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 | キュー | 送り手 | 受け手 | 中身 |
 | --- | --- | --- | --- |
 | `bp-steps` | Relay（`bp.step_execute`・`bp.case_completed`） | bp-worker | サービスのステップ、通知のステップ、タイマーの発火 |
-| `bp-bulk` | Relay（`bp.bulk_chunk`） | bp-worker | 一括の子の案件の束（200 件） |
+| `bp-bulk` | Relay（`bp.bulk_chunk`） | bp-worker | 一括の子の案件のバッチ（200 件） |
 | `temporal-effects` | Relay（`temporal.*`、`time.summary_superseded`、`absence.retro_changed`、`rule_table.corrected`、`payroll.adjustment_retro`） | worker（遡及の候補、付与の再判定、36 協定、権限の表） | 購読する領域ごとに SNS なしで Relay が複数のキューへ写す（`temporal-effects-payroll` など） |
 | `time-recalc` | Relay（`time.clock_recorded`・`time.inputs_changed`） | worker | 日と週・期間の再計算 |
-| `payroll-chunks` | worker（入力の固定） | Payroll Compute | 束の ID（`run_id`、`chunk_no`、入力の S3 のキーの一覧の `manifest_hash`） |
-| `payroll-load` | Payroll Compute | loader | 束の結果の S3 のキーと SHA-256 |
+| `payroll-chunks` | worker（入力の固定） | Payroll Compute | バッチの ID（`run_id`、`chunk_no`、入力の S3 のキーの一覧の `manifest_hash`） |
+| `payroll-load` | Payroll Compute | loader | バッチの結果の S3 のキーと SHA-256 |
 | `payroll-docs` | Relay（`payroll.run_state_changed`） | worker | 支払の指示、振込ファイル、明細の文書と PDF、仕訳 |
 | `notifications` | Relay（`bp.notification_requested` など） | worker | メール・画面の通知（本文に個人情報を入れない） |
 | `webhooks-egress` | Relay | egress Worker | Webhook の送信（`webhook_deliveries`） |
@@ -127,9 +127,9 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 
 形は [payroll-engine.md](../payroll-engine.md) の 5.2 節が正本。正規の形は RFC 8785、ハッシュは SHA-256。金額は整数の円（JSON の数。`Number.MAX_SAFE_INTEGER` 以内）、率は 10 進の文字列、日付は `YYYY-MM-DD`、時刻は UTC の ISO 8601（ミリ秒）。マイナンバー・口座番号・住所・氏名を入れない。
 
-### 6.2 結果の束（`payroll-result/1`、JSON Lines）
+### 6.2 結果のバッチ（`payroll-result/1`、JSON Lines）
 
-1 行 1 人。束のファイルの SHA-256 を `.sha256` に置き、Loader が確かめる。
+1 行 1 人。バッチのファイルの SHA-256 を `.sha256` に置き、Loader が確かめる。
 
 ```jsonc
 { "schema": "payroll-result/1", "run_id": "…", "chunk_no": 12, "employment_id": "…",
@@ -168,7 +168,7 @@ Valkey のキー、S3 の配置、SQS、outbox の事象、Webhook、取り込�
 ### 7.2 仕訳の出力（汎用の CSV）
 
 - UTF-8（BOM を選べる）、CRLF、RFC 4180 の引用。列：`company_code`、`accounting_date`、`journal_id`、`line_no`、`account_code`、`department_code`、`debit`、`credit`、`description`（元の項目の区分。従業員の値を入れない）。
-- 1 ファイル＝1 束（`gl_export_batches`）。同じ束は同じバイト列。テナントの雛形では列の名前と順を変えられる。
+- 1 ファイル＝1 バッチ（`gl_export_batches`）。同じバッチは同じバイト列。テナントの雛形では列の名前と順を変えられる。
 
 ### 7.3 明細の文書（`payslip/1`）と PDF
 

@@ -176,7 +176,7 @@ erDiagram
 | `environment` | `text` | NO | | `development`・`staging`・`production`。昇格だけ許す（ADR-0030） |
 | `status` | `text` | NO | `'active'` | `active`・`suspended`・`deleting` |
 | `status_changed_at` | `timestamptz` | NO | `now()` | |
-| `settings` | `jsonb` | NO | `'{}'` | テナントの設定の束（`mfa_policy`、`attack_protection`、`account_linking`、`org_name_in_tokens`、`passkey_enrollment_prompt` など）。Zod で検証する |
+| `settings` | `jsonb` | NO | `'{}'` | テナントの設定のまとまり（`mfa_policy`、`attack_protection`、`account_linking`、`org_name_in_tokens`、`passkey_enrollment_prompt` など）。Zod で検証する |
 | `session_idle_minutes` | `integer` | NO | `4320` | 5〜144,000（[sessions-and-sso.md](../sessions-and-sso.md) の 3.4 節） |
 | `session_absolute_minutes` | `integer` | NO | `10080` | `session_idle_minutes` 以上、525,600 以下 |
 | `session_persistent` | `boolean` | NO | `true` | |

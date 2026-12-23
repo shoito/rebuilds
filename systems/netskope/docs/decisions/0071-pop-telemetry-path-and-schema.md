@@ -32,7 +32,7 @@ date: 2026-12-21
 
 - 各機械の `pop-otel`（OpenTelemetry Collector）が、`tunnel-gw`・`inline-proxy`・`pop-keyservice`・`pop-agent`・`log-spool`・`scan-broker` から計測を受ける。
 - メトリクスは 15 秒ごとに、専用線の上の AMP（東京）の受け口へ送る。アプリのログは CloudWatch Logs（東京）へ、トレースは X-Ray へ送る。
-- 送れない間は、機械の手元のディスクに 24 時間ためる（`log-spool` と同じ期間。ADR-0004）。戻ったら古い順に送り直す。受け口が受けられない古さの分は、PoP の手元の Prometheus（24 時間の保持）で見る。手元の Prometheus には、PoP の管理の網からだけ届く。
+- 送れない間は、機械の手元のディスクに 24 時間ためる（`log-spool` と同じ期間。ADR-0004）。戻ったら古い順に送り直す。受け口が受けられない古さの分は、PoP の手元の Prometheus（24 時間の保持）で見る。手元の Prometheus には、PoP の管理ネットワークからだけ届く。
 - 計測の経路は、イベントの経路（`log-spool` → MSK）と分ける。計測は運用のためのもので、テナントのイベントの正本にしない。
 
 ### 項目の許可の一覧

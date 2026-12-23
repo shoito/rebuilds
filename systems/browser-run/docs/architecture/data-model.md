@@ -26,7 +26,7 @@
 | [usage-and-billing.md](data-model/usage-and-billing.md) | 心拍の累計、使用量、締め、請求の行、同時の数 | 10 |
 | [abuse-and-legal.md](data-model/abuse-and-legal.md) | 処置、申し出、禁止の一覧、照会と保全 | 11 |
 | [operations.md](data-model/operations.md) | リリース、outbox、Webhook、見張り | 8 |
-| [stores.md](data-model/stores.md) | 表でない置き場の全部。VM、ホスト、中継、プロキシ、S3、キュー、鍵、札 | — |
+| [stores.md](data-model/stores.md) | 表でない置き場の全部。VM、ホスト、中継、プロキシ、S3、キュー、鍵、接続トークン | — |
 
 物理の表は 84。`prod` の Aurora に 76（テナント 46、運用 29、共通 1）、`vault-prod` の Aurora に 7、大阪の `watch` に 1 である。`schema_migrations` は数に入れない。
 
@@ -46,7 +46,7 @@
 | ホストの手元 | VM の一覧、始まりの時計、閉じた記録、操作権の番号 | `host-agent` | なし（段 3 では書ける） |
 | VM の中 | ブラウザの状態、ダウンロードの途中 | VM の中の全部 | ある |
 
-- **持たないもの**：秘密の平文、API キーと札とリンクの値（ハッシュだけか、何も持たない）、画面の画像の流れ、人の入力の中身、CDP と MCP の本文、URL の問い合わせの文字列（例外は、クロールの URL と、テナントが入れた始まりの URL）、ゲストと Chromium のログ。
+- **持たないもの**：秘密の平文、API キーと接続トークンとリンクの値（ハッシュだけか、何も持たない）、画面の画像の流れ、人の入力の中身、CDP と MCP の本文、URL の問い合わせの文字列（例外は、クロールの URL と、テナントが入れた始まりの URL）、ゲストと Chromium のログ。
 - 細かい置き場の目録は [stores.md](data-model/stores.md) にある。
 
 ## 3. 規約
@@ -155,7 +155,7 @@
 | 連番 | `integer`・`bigint` | `policy_seq`（セッションごと）、`record_seq`（記録ごと）、監査の `seq`（テナントごと）、`region_epoch`、`connect_epoch`、`control_epoch`、`lease_epoch` |
 | 内容のハッシュ | `bytea`（32） | `sha256`、`image_digest`、`target_hash`、監査の `hash` |
 
-- **番号は 4 種類ある。** 混ぜないよう、`epoch` とだけ書かない。`region_epoch` は主の地域、`connect_epoch` はつなぐ札、`control_epoch` は操作権、`lease_epoch` はクロールのホストの列の番号である。どれも増えるだけで、小さい番号を持つ者の書き込みと命令を拒む。
+- **番号は 4 種類ある。** 混ぜないよう、`epoch` とだけ書かない。`region_epoch` は主の地域、`connect_epoch` は接続トークン、`control_epoch` は操作権、`lease_epoch` はクロールのホストの列の番号である。どれも増えるだけで、小さい番号を持つ者の書き込みと命令を拒む。
 - 状態の列は `status`。種類は `kind`。時刻は `_at`。期限は `expires_at`。
 - 状態の値は `text` と `CHECK` で持つ。DB の列挙の型を使わない。
 
@@ -217,7 +217,7 @@ CREATE POLICY tenant_isolation ON <t>
 | --- | --- | --- | --- |
 | VM、メモリー、ディスク、Cookie、ページの状態 | 10 秒以内に壊す（p99） | 残らない | すぐ |
 | VM のディスクの鍵 | `host-agent` のメモリーから消す | 残らない。だから、消し残した塊も読めない | すぐ |
-| つなぐ札、方針、10 分の許し | `closing` で無効になる | 行だけ。効かない | 90 日 |
+| 接続トークン、方針、10 分の許し | `closing` で無効になる | 行だけ。効かない | 90 日 |
 | ライブビューのリンクと Cookie | 期限が切れる | ハッシュの行 | 90 日 |
 | 秘密の登録 | 閉じる。知らせが届かなくても、寿命の終わりで切れる | 名前の番号と送り先の行 | 30 日 |
 | 中継のメモリーの秘密の指紋 | 記録の仕上げの後に消す | 残らない | 仕上げの時 |
@@ -370,7 +370,7 @@ sequenceDiagram
 
 | # | 不変条件 | 守る場所 | 確かめ方 |
 | --- | --- | --- | --- |
-| I1 | VM・`guest-agent`・中継は、Aurora、S3、SQS、保管庫に書けない | 網の規則、役割に権限がないこと | 攻めの試験（`breakout-suite`）、役割の検査 |
+| I1 | VM・`guest-agent`・中継は、Aurora、S3、SQS、保管庫に書けない | ネットワークの規則、役割に権限がないこと | 攻めの試験（`breakout-suite`）、役割の検査 |
 | I2 | `sessions.status` を変えるのは `transition()` だけ | DB の役割の列の権限、lint | DT-SES-1 の全部の組 |
 | I3 | `close_reason` と `closing_at` は 1 回だけ書く | トリガー | 性質：順を混ぜた出来事 |
 | I4 | 1 つの VM は 1 つのセッションにだけ割り当てる | `host-agent` の `vm_table`、`Assign` の冪等の鍵 | 5 分ごとの照らし合わせ |

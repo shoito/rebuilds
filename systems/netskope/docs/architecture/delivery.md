@@ -1,33 +1,33 @@
 # Delivery: Netskope
 
-CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、束の公開の手順、クライアントの段階の配布、制御の面のデプロイ、フラグ。全体像は [README.md](README.md) にある。**リリースとロールバックの方針、時間帯と凍結の正本は Ops の [runbooks/README.md](../runbooks/README.md) の 3 節**で、ここにはそれを実現する仕組みを書く。
+CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、バンドルの公開の手順、クライアントの段階の配布、制御の面のデプロイ、フラグ。全体像は [README.md](README.md) にある。**リリースとロールバックの方針、時間帯と凍結の正本は Ops の [runbooks/README.md](../runbooks/README.md) の 3 節**で、ここにはそれを実現する仕組みを書く。
 
 | 対象 | 決定 |
 | --- | --- |
 | PoP のリリースの単位、段、drain、自動のロールバック | [ADR-0077](../decisions/0077-pop-release-image-rings-and-auto-rollback.md) |
-| 契約の互換の窓、共通の束の段 | [ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md) |
+| 契約の互換の窓、共通のバンドルの段 | [ADR-0078](../decisions/0078-contract-compat-window-and-shared-bundle-rings.md) |
 | クライアントの系列と段階の配布 | [ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)（steering-and-client の領域） |
-| テナントのポリシーの束の公開 | [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)、[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md) |
-| 同じ形の先例 | [Coinbase の delivery.md](../../../coinbase/docs/architecture/delivery.md)、[Coinbase の ADR-0075](../../../coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md)（署名した設定の束） |
+| テナントのポリシーのバンドルの公開 | [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)、[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md) |
+| 同じ形の先例 | [Coinbase の delivery.md](../../../coinbase/docs/architecture/delivery.md)、[Coinbase の ADR-0075](../../../coinbase/docs/decisions/0075-signed-config-bundles-for-policies-and-rules.md)（署名した設定のバンドル） |
 
 ## 1. 範囲
 
 この領域が持つもの：
 
 - 開発リポジトリの CI（TypeScript と Rust、参照の実装と模型、拒否の側、漏れの経路）と、守る物の CODEOWNERS。
-- 成果物の作り方と署名（PoP のイメージ、制御の面のコンテナのイメージ、クライアントの包み、共通の束）。
+- 成果物の作り方と署名（PoP のイメージ、制御の面のコンテナのイメージ、クライアントの包み、共通のバンドル）。
 - PoP のイメージの段の出し方と自動のロールバック、制御の面のデプロイ、DB のスキーマの変更。
 - 契約のバージョンの互換の窓。
-- 共通の束（目録・分類・脅威の情報・送り先の検証の根の一覧）の公開の手順と段。
+- 共通のバンドル（目録・分類・脅威の情報・送り先の検証の根の一覧）の公開の手順と段。
 - フラグ（`release.*`・`ops.*`・`legal.*`）の置き場所と扱い。
 
 持たないもの：
 
 | もの | 任せる領域 |
 | --- | --- |
-| テナントのポリシーの束の公開の操作 | [admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md)。本システムの側は出し方を変えない |
+| テナントのポリシーのバンドルの公開の操作 | [admin-console-and-policy-lifecycle.md](admin-console-and-policy-lifecycle.md)。本システムの側は出し方を変えない |
 | クライアントの系列、段、入れ替えの時の扱い | steering-and-client（[ADR-0018](../decisions/0018-client-update-channels-and-rollout.md)） |
-| 共通の束の公開の頻度と、中身の回帰の試験 | saas-app-catalog-and-inline-casb、url-categories-and-threat-protection、tls-interception |
+| 共通のバンドルの公開の頻度と、中身の回帰の試験 | saas-app-catalog-and-inline-casb、url-categories-and-threat-protection、tls-interception |
 | PoP のネットワーク（BGP、回線）と HSM の変更の手順 | pop-and-network、tls-interception、infrastructure |
 | 時間帯と凍結の値、SLO | [runbooks/README.md](../runbooks/README.md) |
 | PoP の機械の数と、入れ替えの間に要る量 | capacity |
@@ -41,7 +41,7 @@ CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、�
 | NFR-007、NFR-009 | 見張りのテナントと復号しない規則の見張りの失敗で、1 件で戻す |
 | NFR-010 | ログの欠けを自動のロールバックの条件に入れる |
 | runbooks の 3 節 | デプロイとリリースを分ける。判定・識別・照合・障害の時の規則をフラグにしない。PoP の段の順、2 つの PoP を同じ日に入れ替えない |
-| [ADR-0013](../decisions/0013-agent-boundaries.md) | エージェントは本番に経路を持たず、束を署名させられない。本番へのデプロイは Ops が承認する（作成者と別の人） |
+| [ADR-0013](../decisions/0013-agent-boundaries.md) | エージェントは本番に経路を持たず、バンドルを署名させられない。本番へのデプロイは Ops が承認する（作成者と別の人） |
 
 ## 3. 本家の形（確かめたこと）
 
@@ -64,10 +64,10 @@ CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、�
 | 区分 | 場所 | CODEOWNERS（承認） |
 | --- | --- | --- |
 | 守る物の crate | `crates/failure-mode`、`crates/policy-eval`、`crates/tenant-context`、`crates/log-redact` | Dev のテックリードと QA（[roadmap.md](../roadmap.md) の `dev-repo-bootstrap`） |
-| 契約 | `proto/`（束、イベント、流れ、計測の許可の一覧） | Dev のテックリード |
+| 契約 | `proto/`（バンドル、イベント、流れ、計測の許可の一覧） | Dev のテックリード |
 | テストの正解 | `policy-ref`、`dlp-ref`、決定表の期待する値、DLP の試験のベクトル、署名の回帰の例、漏れの経路の表 | QA |
 | アラートと SLI の規則 | `ops/alerts/` | Ops |
-| 共通の束の中身 | `catalog/`、`categories/` | それぞれの領域の Dev と QA |
+| 共通のバンドルの中身 | `catalog/`、`categories/` | それぞれの領域の Dev と QA |
 | その他 | — | 作成者と別の Dev |
 
 - エージェントは PR を作り、確認ループを回すが、承認しない。
@@ -80,7 +80,7 @@ CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、�
 | 速い検査 | lint、型、`cargo fmt`、`clippy -D warnings`、依存の禁止の一覧（プロキシの製品の crate）、`unsafe` の禁止、計測の項目の lint（[ADR-0071](../decisions/0071-pop-telemetry-path-and-schema.md)） | PR |
 | 単体と表駆動 | Vitest、cargo test、DT-FAIL・DT-TLS・DT-DLP・DT-APP・DT-POL・DT-ADM | PR |
 | 性質と参照の比べ | proptest・fast-check、`policy-ref`・`dlp-ref`（各 2,000 試行） | PR。夜間は各 20 万試行 |
-| 拒否の側と漏れ | TLS・HTTP・証明書・束の拒否、漏れの経路の表 | PR |
+| 拒否の側と漏れ | TLS・HTTP・証明書・バンドルの拒否、漏れの経路の表 | PR |
 | 契約の互換 | 受け手の N と N−1 に作り手の見本を流す（DT-DEL-2、ADR-0078） | `proto/` に触れた PR |
 | テストの緩和の検出 | テストの削除・skip・期待する値の緩和を見つける | PR |
 | 結合 | 手元の PoP（コンテナの組）、`client-sim`・`scan-sim`・`saas-sim`、Testcontainers | PR（変わった範囲）、夜間（全部） |
@@ -96,8 +96,8 @@ CI/CD、PoP への段階の出し方（PoP ごと・機械ごと・drain）、�
 | PoP のイメージ | `main` のコミットから再現できる形で作る。OS、5 つの Rust のサービス、`scan-broker` と提供者の SDK、`pop-otel`、機械の設定 | コードの署名の鍵（署名の境界。人の承認で鍵を使う） | 成果物の保管（東京）から専用線で PoP の手元の保管へ |
 | 制御の面のコンテナのイメージ | 同じコミットから | コンテナの署名 | ECR（東京、写しは大阪） |
 | クライアントの包み | ADR-0018 | OS の提供者の署名と、本システムのコードの署名の鍵 | 配布の CDN |
-| 共通の束 | `catalog-service` が `main` の中身から作る | 束の署名の鍵（2 人の承認。ADR-0013） | 束の保管 |
-| テナントのポリシーの束 | `policy-service`（管理者の公開） | 束の署名の鍵（管理者の再認証。ADR-0034） | 同上 |
+| 共通のバンドル | `catalog-service` が `main` の中身から作る | バンドルの署名の鍵（2 人の承認。ADR-0013） | バンドルの保管 |
+| テナントのポリシーのバンドル | `policy-service`（管理者の公開） | バンドルの署名の鍵（管理者の再認証。ADR-0034） | 同上 |
 
 - 依存の部品の一覧（SBOM）を成果物ごとに作り、提供者の SDK のバージョンを含める。
 - エージェントの資格は、署名の境界のどの鍵も使えない（ADR-0013）。
@@ -158,11 +158,11 @@ sequenceDiagram
     D->>M: 残りの流れを切る
     C->>LB: 切れた流れを開き直す（同じ PoP の別の機械）
     D->>M: B の区画に新しいイメージを書き、切り替えて起動
-    M->>M: 署名を確かめ、束を取り、受け入れの検査
+    M->>M: 署名を確かめ、バンドルを取り、受け入れの検査
     D->>LB: M1 を戻す
 ```
 
-- 新しいイメージの機械は、束（ポリシー、ID の差分、共通の束）を取り終えて受け入れの検査に通るまで受け入れに戻らない（[policy-model-and-engine.md](policy-model-and-engine.md) の 5 節）。
+- 新しいイメージの機械は、バンドル（ポリシー、ID の差分、共通のバンドル）を取り終えて受け入れの検査に通るまで受け入れに戻らない（[policy-model-and-engine.md](policy-model-and-engine.md) の 5 節）。
 
 ### 4.6 契約の互換
 
@@ -182,16 +182,16 @@ sequenceDiagram
     T->>T: リリース 2：4 と 5 を読む（3 の受け取りを消す）
 ```
 
-### 4.7 束の公開
+### 4.7 バンドルの公開
 
-| 束 | 公開する人 | 承認と署名 | 段 | 戻し |
+| バンドル | 公開する人 | 承認と署名 | 段 | 戻し |
 | --- | --- | --- | --- | --- |
-| テナントのポリシーの束 | テナントの管理者 | 管理者の再認証（ADR-0034） | テナントの組への段階の適用（ADR-0037） | バージョンの履歴から 1 回の操作 |
+| テナントのポリシーのバンドル | テナントの管理者 | 管理者の再認証（ADR-0034） | テナントの組への段階の適用（ADR-0037） | バージョンの履歴から 1 回の操作 |
 | ID の差分 | `identity-sync`（自動） | 境界が出どころを確かめて自動（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)） | なし | なし（IdP を写す） |
-| 目録・分類・脅威の情報・根の一覧（共通の束） | 本システムの Dev | 2 人の承認（ADR-0013）。平日 12〜13 時（runbooks の 3.1 節） | 検証の PoP → 本番の見張りのテナント（`t_canary`）→ 30 分後に全テナント（`t_all`）（ADR-0078） | 前の中身を新しい連番で署名し直す |
+| 目録・分類・脅威の情報・根の一覧（共通のバンドル） | 本システムの Dev | 2 人の承認（ADR-0013）。平日 12〜13 時（runbooks の 3.1 節） | 検証の PoP → 本番の見張りのテナント（`t_canary`）→ 30 分後に全テナント（`t_all`）（ADR-0078） | 前の中身を新しい連番で署名し直す |
 
-- 共通の束の公開の前に、それぞれの領域の回帰の試験（署名の回帰の例、分類の比べ）を CI で通す。
-- `ops.catalog_publish_enabled` と `ops.policy_publish_enabled` は止めるだけで、止めると今の束のまま執行する（runbooks の 2 節）。
+- 共通のバンドルの公開の前に、それぞれの領域の回帰の試験（署名の回帰の例、分類の比べ）を CI で通す。
+- `ops.catalog_publish_enabled` と `ops.policy_publish_enabled` は止めるだけで、止めると今のバンドルのまま執行する（runbooks の 2 節）。
 
 ### 4.8 制御の面のデプロイとスキーマ
 
@@ -205,7 +205,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | `release.*`（kebab-case） | AWS AppConfig | 制御の面、`pop-agent` | 未完成の振る舞いを隠す。100% の後 30 日で消す。判定・識別・照合・障害の時の規則には使わない |
 | `ops.*`（snake_case） | AWS AppConfig | 制御の面、`pop-agent`、`gslb` | 止めるだけ。開けるのは作成者と別の 2 人の承認（runbooks の 2 節） |
-| `legal.*` | AWS AppConfig（法務の結論を入れる値） | 制御の面、束の翻訳 | 結論の前は本番で無効。変更は法務の承認 |
+| `legal.*` | AWS AppConfig（法務の結論を入れる値） | 制御の面、バンドルの翻訳 | 結論の前は本番で無効。変更は法務の承認 |
 
 - PoP の側は、`pop-agent` が AppConfig の値を取りに行き、手元にためる。取れないときは最後の値で動く（制御の面の障害で執行を変えない。ADR-0004）。
 - フラグの値を判定に使うのは、`ops.*` の止める操作（drain、公開の停止、後での検査の停止、影の評価の停止）だけにする。
@@ -216,7 +216,7 @@ sequenceDiagram
 
 | 時刻 | 段 | 操作と判定 |
 | --- | --- | --- |
-| 20:00〜20:12 | R1 の準備 | M1 を drain（流れの 98% が 6 分で終わり、残りを 10 分で切る）。B の区画に書いて起動、束を取り受け入れの検査 |
+| 20:00〜20:12 | R1 の準備 | M1 を drain（流れの 98% が 6 分で終わり、残りを 10 分で切る）。B の区画に書いて起動、バンドルを取り受け入れの検査 |
 | 20:12〜20:42 | R1 | M1 は見張りの端末だけを受ける。見張りの試し 6 回 × 端末 5 台の全件が期待どおり |
 | 20:42〜21:12 | R2 | M1 に通常の通信。古い機械（M2〜M8）と比べて、足す遅れの p99 は 3.1ms（古い機械 3.0ms、1.2 倍の内）、再起動 0、`inspection_skipped` は同じ率、ログの欠け 0 |
 | 21:12〜21:34 | R3 の組 1（M2、M3） | drain と切り替え 12 分、比べ 10 分 |
@@ -237,8 +237,8 @@ sequenceDiagram
 | 前の区画でも起動しない | 機械の受け入れの検査 | 機械を受け入れから外したままにする（PoP の残りで受ける） | 機械の入れ替え（pop-and-network の領域） |
 | `deploy-orchestrator` の停止 | 心拍 | 段の途中で止まる。混ざった状態のまま執行は続く（契約の互換の窓の中） | 起動し直して続ける |
 | 専用線の障害で成果物を取れない | 機械の取得の失敗 | 入れ替えを始めない | 復旧の後に始める |
-| 共通の束の誤り（見張りのテナントで見つかる） | 見張りの失敗、当たらない率 | `t_all` の前に戻しの束を出す。`ops.catalog_publish_enabled` を止める | [runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) |
-| 署名の境界の停止 | 署名の要求の失敗 | 成果物と束の公開が止まる。執行は今のまま | 境界の復旧 |
+| 共通のバンドルの誤り（見張りのテナントで見つかる） | 見張りの失敗、当たらない率 | `t_all` の前に戻しのバンドルを出す。`ops.catalog_publish_enabled` を止める | [runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) |
+| 署名の境界の停止 | 署名の要求の失敗 | 成果物とバンドルの公開が止まる。執行は今のまま | 境界の復旧 |
 
 ## 6. 上限
 
@@ -249,15 +249,15 @@ sequenceDiagram
 | 2 つの PoP の入れ替え | 同じ日にしない | runbooks の 3 節 |
 | 契約の受け手が読むメジャー | N と N−1 | ADR-0078 |
 | SIEM の書き出しの古い形の終わり | 6 か月前に知らせる | ADR-0078 |
-| 共通の束の `t_canary` と `t_all` の間 | 30 分（既定） | ADR-0078 |
+| 共通のバンドルの `t_canary` と `t_all` の間 | 30 分（既定） | ADR-0078 |
 | `release.*` の寿命 | 100% の後 30 日 | runbooks の 3 節 |
 
 ## 7. セキュリティ
 
-- 成果物と束は署名の境界の鍵で署名し、機械とクライアントと PoP は署名を確かめてから使う。エージェントはどの鍵も使えない（ADR-0013）。
+- 成果物とバンドルは署名の境界の鍵で署名し、機械とクライアントと PoP は署名を確かめてから使う。エージェントはどの鍵も使えない（ADR-0013）。
 - 本番へのデプロイは Ops が承認し、作成者は承認できない。凍結の中の修正は、作成者と別の Ops の承認（runbooks の 3 節）。
 - 守る物の crate、契約、テストの正解の変更は、CODEOWNERS の承認を要する（4.1 節）。
-- PoP の機械は、PoP の管理の網からだけ成果物を受け取る。`deploy-orchestrator` は PoP の管理の網の中で動き、エージェントは経路を持たない。
+- PoP の機械は、PoP の管理ネットワークからだけ成果物を受け取る。`deploy-orchestrator` は PoP の管理ネットワークの中で動き、エージェントは経路を持たない。
 
 ## 8. テスト
 
@@ -266,7 +266,7 @@ sequenceDiagram
 | DT-DEL-1 | 決定表 | 4.5 節の段の進め方の全行。検証の PoP で、各条件を注入して前の区画に戻ることを確かめる |
 | DT-DEL-2 | 契約の試験 | 受け手の N と N−1 に作り手の見本を流し、同じ判定と記録になる（ADR-0078） |
 | PROP-DEL-1 | 性質 | 任意の段の進め方で、同時に外す機械が 25% を超えず、2 つの PoP が同じ日に入れ替わらない |
-| PROP-DEL-2 | 性質 | 共通の束の段：見張りのテナントは `t_canary`、他は `t_all` から新しい束。戻しの束で前の中身に戻る |
+| PROP-DEL-2 | 性質 | 共通のバンドルの段：見張りのテナントは `t_canary`、他は `t_all` から新しいバンドル。戻しのバンドルで前の中身に戻る |
 | — | 訓練 | 毎月の PoP の drain と切り替えの訓練に、イメージの戻しを含める（runbooks の 5 節） |
 | — | CI | 作り手が、動いている最も古い受け手より新しいメジャーで作ろうとしたら拒む |
 
@@ -279,14 +279,14 @@ sequenceDiagram
 | `pop-image-build`（新） | E2 | PoP のイメージの再現できる作り方、A/B の区画 |
 | `pop-deploy-orchestrator`（新） | E16 | 段の進め方（DT-DEL-1）、機械の drain、比べの判定、自動のロールバック |
 | `contract-compat`（新） | E1 | 契約のメジャー、N と N−1 の受け手、作り手の検査（DT-DEL-2） |
-| `shared-bundle-rings`（新） | E9 | 共通の束の `t_canary`・`t_all`、戻しの束（PROP-DEL-2） |
+| `shared-bundle-rings`（新） | E9 | 共通のバンドルの `t_canary`・`t_all`、戻しのバンドル（PROP-DEL-2） |
 | `control-plane-deploy`（新） | E1 | Fargate の重みの段、自動のロールバック、広げる段と縮める段のマイグレーション |
 | `flags-and-legal-config` | E1 | AppConfig のフラグ、`pop-agent` の手元の写し |
 
 ## 10. 未決の問い（intent へ）
 
 - **PoP の機械の台数と入れ替えの組の大きさ（Ops・capacity）**：25% ずつの入れ替えで、時間帯の中に PoP の全台を終えられるかは、機械の台数で決まる。capacity の領域の結果で見直す。
-- **共通の束の段の時間（Dev・QA）**：脅威の情報（悪いドメイン）の束にも 30 分の段を当てるか。url-categories-and-threat-protection の領域で決める。
+- **共通のバンドルの段の時間（Dev・QA）**：脅威の情報（悪いドメイン）のバンドルにも 30 分の段を当てるか。url-categories-and-threat-protection の領域で決める。
 - **SIEM の書き出しの古い形の保守の期間（PM）**：6 か月で足りるか。顧客の SIEM の変更の周期で確かめる。
 
 ## 11. quality.md・runbooks・data-model への項目
@@ -300,7 +300,7 @@ sequenceDiagram
 
 - 3 節の「自動のロールバックの条件」に、閾値（ADR-0077 の表：古い機械の 1.2 倍か 20ms、2 倍、0.01%、見張りと再起動と表との違いは 1 件）を足すか、この文書へのリンクを足す。
 - 3 節の「PoP への段階の出し方」に、R3 は 25% ずつ、1 組 10 分の比べ、最後に PoP の全体で 30 分と足す。drain の期限 10 分を足す。
-- 3 節の「束の公開」に、共通の束の `t_canary`・`t_all` と戻しの束を足す。
+- 3 節の「バンドルの公開」に、共通のバンドルの `t_canary`・`t_all` と戻しのバンドルを足す。
 - [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) の対処 2 に、A/B の区画での戻しを足す。
 
 **data-model**
@@ -311,4 +311,4 @@ sequenceDiagram
 | `pop_rollouts` | イメージのバージョン、PoP、段、機械の組、始めと終わり、判定、承認者 | Aurora |
 | `pop_machines`（旧 `machine_images`。pop-and-network と security の機械の表と 1 つにした。[data-model.md](data-model.md) の 7 節の N4） | `pop_id`、`machine_id`、A と B の区画のイメージ、使っている区画 | Aurora（`pop-agent` の報告） |
 | `contract_versions` | 契約、メジャー、作り手が今作るメジャー、受け手の最も古いメジャー | Aurora |
-| `shared_bundles` | 種類、`bundle_seq`、内容のハッシュ、`t_canary`、`t_all`、承認者 2 人 | Aurora と束の保管 |
+| `shared_bundles` | 種類、`bundle_seq`、内容のハッシュ、`t_canary`、`t_all`、承認者 2 人 | Aurora とバンドルの保管 |

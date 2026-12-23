@@ -1,6 +1,6 @@
 # Isolation: Browser Run
 
-VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、ホストの守り、段ごとの試験の設計。全体像は [README.md](README.md) にある。何を境界とし、破られた段ごとに何が残るかは [ADR-0002](../decisions/0002-microvm-isolation-and-threat-model.md) で決めている。この文書は、それを装置（[ADR-0014](../decisions/0014-vm-devices-and-scratch-disk.md)）、網（[ADR-0015](../decisions/0015-vm-network-without-routing.md)）、vsock（[ADR-0016](../decisions/0016-vsock-host-initiated-only.md)）、ホストの身元と隔離（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）に落とす。
+VM の構成、jailer、VM のネットワークの規則、`guest-agent`、vsock、ホストの守り、段ごとの試験の設計。全体像は [README.md](README.md) にある。何を境界とし、破られた段ごとに何が残るかは [ADR-0002](../decisions/0002-microvm-isolation-and-threat-model.md) で決めている。この文書は、それを装置（[ADR-0014](../decisions/0014-vm-devices-and-scratch-disk.md)）、ネットワーク（[ADR-0015](../decisions/0015-vm-network-without-routing.md)）、vsock（[ADR-0016](../decisions/0016-vsock-host-initiated-only.md)）、ホストの身元と隔離（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）に落とす。
 
 この文書は守る側の設計である。「何を守り、どう確かめるか」だけを書き、破り方は書かない。
 
@@ -10,7 +10,7 @@ VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、ホスト�
 
 - VM の形（`VmSpec`）と、起動・破棄の手順
 - jailer とホストの OS の設定
-- VM の網の名前空間と、中の規則
+- VM のネットワーク名前空間と、中の規則
 - vsock の口と枠、`guest-agent` の仕事
 - ホストの身元と、隔離（quarantine）
 - 段の表の行と、試験の対応（`breakout-suite`）
@@ -31,7 +31,7 @@ VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、ホスト�
 | 要件 | この領域に効くこと |
 | --- | --- |
 | NFR-006 | テナントの間の漏れ 0 |
-| NFR-007 | 内部のアドレスと、許可の外への到達 0（VM の網の側の守り） |
+| NFR-007 | 内部のアドレスと、許可の外への到達 0（VM のネットワークの側の守り） |
 | NFR-008 | VM の破棄 p99 10 秒、使い回し 0 |
 | intent | VM の中から来た値で、課金・認可・送り先を決めない |
 | K1、K2 | `breakout-suite`、ペンテスト、見張り |
@@ -50,7 +50,7 @@ VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、ホスト�
 | --- | --- | --- |
 | 信頼の前提 | vCPU は、動き出した時から悪いコードを動かしていると見なす | [design.md](https://github.com/firecracker-microvm/firecracker/blob/main/docs/design.md) |
 | 1 つのプロセスとテナント | 1 つの Firecracker のプロセスを、1 つのテナントの仕事だけに使うよう強く勧めている | [prod-host-setup](https://github.com/firecracker-microvm/firecracker/blob/main/docs/prod-host-setup.md) |
-| 網の選別 | Firecracker は行わない。ホストで行う | 同上 |
+| ネットワークの選別 | Firecracker は行わない。ホストで行う | 同上 |
 | 片付け | jailer が作った場所を消すのは、使う側の仕事 | [jailer.md](https://github.com/firecracker-microvm/firecracker/blob/main/docs/jailer.md) |
 | vsock | 向きごとに別のソケットになる。ホストに用意がなければ、VM からの接続は拒まれる | [vsock.md](https://github.com/firecracker-microvm/firecracker/blob/main/docs/vsock.md) |
 
@@ -67,7 +67,7 @@ flowchart LR
   eg["egress-proxy"]
   subgraph host["ホスト（1 台に 150）"]
     ha["host-agent<br/>（起動、破棄、計測）"]
-    subgraph jail["VM ごとの jail と網の名前空間"]
+    subgraph jail["VM ごとの jail とネットワーク名前空間"]
       relay["中継の口 1 つ"]
       subgraph vm["microVM（信じない）"]
         ga["guest-agent"]
@@ -92,7 +92,7 @@ flowchart LR
 | Chromium のサンドボックス | ページから、ブラウザの全体 | Chromium の仕組み。数えないが、切らない |
 | VM の壁 | ほかのセッションと、ホスト | KVM、最小の装置、VM ごとの Firecracker |
 | jail | VMM が破れたときの、ホストのファイルとほかの VM | 別の uid・gid、chroot、名前空間、cgroup、既定の seccomp |
-| ホストの境 | ほかのホストと、制御の面 | 短い証明書、権限のない役割、片方向の網 |
+| ホストの境 | ほかのホストと、制御の面 | 短い証明書、権限のない役割、片方向のネットワーク |
 
 ### 4.2 VM の形
 
@@ -103,7 +103,7 @@ flowchart LR
 | vCPU／メモリ | 2／2 GiB。貸しすぎをしない |
 | ルート | 読み取り専用。世代の要約（digest）で指す |
 | 書き込みの層 | 3 GiB。うち 1 GiB がダウンロードの場所 |
-| 網の速さ | 平均 50 Mbps、短い間は 200 Mbps（仮定） |
+| ネットワークの速さ | 平均 50 Mbps、短い間は 200 Mbps（仮定） |
 | ディスクの速さ | 平均 100 IOPS、短い間は 1,000 IOPS（仮定） |
 | プロセスのファイルの数、作れるファイルの大きさ | 1,024、3 GiB |
 
@@ -184,7 +184,7 @@ sequenceDiagram
   participant W as 検知（見張り、改ざん、人）
   participant S as session-service
   participant D as 拒む相手の 3 つ
-  participant N as 網の規則
+  participant N as ネットワークの規則
   participant H as 疑いのあるホスト
   W->>S: ホスト h-07 を隔離
   S->>D: 証明書の番号を拒む一覧に載せる（5 秒以内）
@@ -207,7 +207,7 @@ sequenceDiagram
 
 | 時刻 | 出来事 | 守られたもの | 守れなかったもの |
 | --- | --- | --- | --- |
-| 11:00:10 | ブラウザの全体と VM の root が乗っ取られた（段 2） | ほかの 149 のセッション、内部の網、保管庫の秘密 | そのセッションの Cookie と、入力した後の秘密 |
+| 11:00:10 | ブラウザの全体と VM の root が乗っ取られた（段 2） | ほかの 149 のセッション、内部のネットワーク、保管庫の秘密 | そのセッションの Cookie と、入力した後の秘密 |
 | 11:00:20 | VM が、決まった口のほかへ 400 回つなごうとした | N4・N5 で全部が落ちた。数が信号になる | — |
 | 11:00:40 | VM が、許可の外のホストを `egress-proxy` に頼んだ | 方針で止まった | 許可したホストへの送信は止められない |
 | 11:02:00 | 借り手が閉じた。鍵を捨て、11:02:01 に破棄を確かめた | 乗っ取られた VM は、ここで終わる | — |
@@ -248,7 +248,7 @@ sequenceDiagram
 | 段の表の行 | 守る部品 | 試験 |
 | --- | --- | --- |
 | 他のテナントのセッション（段 2 まで） | VM の壁、jail、1 回で捨てること | I1：VM の root から、ほかの VM の目印が見つからない |
-| 本システムの内部の網（段 2 まで） | 経路のない名前空間 | I2：DT-ISO-1 の全行 |
+| 本システムの内部のネットワーク（段 2 まで） | 経路のない名前空間 | I2：DT-ISO-1 の全行 |
 | 保管庫の、まだ使っていない秘密 | ホストに置かないこと | I3：ホストの役割と証明書で、保管庫に届かない |
 | 許可した送り先の外への持ち出し | 中継の口、署名つきの方針 | I4：別のセッションの方針を使えない |
 | 操作の記録、使用量の計測 | VM の外に書く場所があること | I5：VM が嘘の値を返しても、記録と計測が変わらない |
@@ -261,7 +261,7 @@ sequenceDiagram
 
 - **表駆動**：DT-ISO-1 の全行。VM の root から試し、ホストの側で数えた結果と合わせる。
 - **性質**：
-  - PROP-ISO-1：任意の貸し出しと破棄の並びで、ある VM が置いた目印（ディスク、メモリ、網）が、別の VM から見えない。
+  - PROP-ISO-1：任意の貸し出しと破棄の並びで、ある VM が置いた目印（ディスク、メモリ、ネットワーク）が、別の VM から見えない。
   - PROP-ISO-2：任意のバイトの列を VM から送っても、`host-agent` は落ちず、ほかのセッションの状態が変わらない。
   - PROP-ISO-3：あるホストの証明書で、別のホストのセッションに触れる要求が、全部拒まれる。
 - **`breakout-suite`**：I1〜I6。段の表の「守れる」の行に、1 つ以上の試験があることを CI が数える。試験がない行があれば落ちる。
@@ -274,7 +274,7 @@ sequenceDiagram
 | Epic | Story | 完了の条件 |
 | --- | --- | --- |
 | E1 | `VmSpec` と起動・破棄 | 150 を起動して全部壊せる。4 つの確かめが通る |
-| E1 | 網の名前空間と中継の口 | DT-ISO-1 の全行 |
+| E1 | ネットワーク名前空間と中継の口 | DT-ISO-1 の全行 |
 | E1 | vsock の枠と `guest-agent` | ファジングで落ちない。VM の中に待つ口がない |
 | E1 | ホストの証明書と隔離 | 5 秒で 3 つの相手が拒む |
 | E1 | `breakout-suite` の枠と I1〜I6 | 「守れる」の行に、試験のないものが 0 |

@@ -1,6 +1,6 @@
 # Data model: 辞書と機種の表
 
-辞書の元と束、電子ペーパーの機種の能力を持つ。振る舞いは [search-and-dictionary.md](../search-and-dictionary.md) と [epaper.md](../epaper.md)、決定は [ADR-0036](../../decisions/0036-display-caps-table-and-unknown-devices.md)、[ADR-0038](../../decisions/0038-epaper-device-admission.md)、[ADR-0064](../../decisions/0064-dictionary-packs-and-licences.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
+辞書の元とパック、電子ペーパーの機種の能力を持つ。振る舞いは [search-and-dictionary.md](../search-and-dictionary.md) と [epaper.md](../epaper.md)、決定は [ADR-0036](../../decisions/0036-display-caps-table-and-unknown-devices.md)、[ADR-0038](../../decisions/0038-epaper-device-admission.md)、[ADR-0064](../../decisions/0064-dictionary-packs-and-licences.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
 
 - 読者の行を持たない。どの辞書を引いたか、どの語を引いたかを、サーバーに送らない。
 - 本の中の検索の索引は、表ではなくパッケージの `search` の部分である（[ADR-0062](../../decisions/0062-in-book-search-by-scanning.md)）。サーバーに、本文を横断する索引を置かない。
@@ -55,7 +55,7 @@ erDiagram
 
 ### 2.2 `dict_packs`
 
-端末に配る辞書の束。
+端末に配る辞書パック。
 
 - 置き場：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
@@ -68,7 +68,7 @@ erDiagram
 | `source_id` | `text` | 不可 | `dict_sources` |
 | `lang_from` | `text` | 不可 | — |
 | `lang_to` | `text` | 不可 | — |
-| `object_sha256` | `bytea` | 不可 | 束のファイル |
+| `object_sha256` | `bytea` | 不可 | パックのファイル |
 | `signature` | `bytea` | 不可 | — |
 | `sealed` | `boolean` | 不可 | — |
 | `size_bytes` | `bigint` | 不可 | — |

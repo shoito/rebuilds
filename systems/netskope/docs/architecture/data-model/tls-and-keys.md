@@ -84,7 +84,7 @@ erDiagram
 
 ### 2.2 `tenant_trusted_cas`
 
-テナントが足した送り先の信頼の CA（社内の PKI など）。区分 C。テナントの束に入る。
+テナントが足した送り先の信頼の CA（社内の PKI など）。区分 C。テナントのバンドルに入る。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ erDiagram
 | `crl_url` | `text` | NULL | |
 | `added_by`・`added_at` | | NOT NULL | |
 
-- 規則から参照される部品ではないが、テナントの束の信頼の一覧の部分として、`compiled` で `content.objects` に写す（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md) と同じ扱い）。
+- 規則から参照される部品ではないが、テナントのバンドルの信頼の一覧の部分として、`compiled` で `content.objects` に写す（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md) と同じ扱い）。
 
 ### 2.3 `tenant_keys`
 
@@ -112,7 +112,7 @@ erDiagram
 
 ### 2.4 `pop_wrapped_keys`
 
-PoP の HSM の包みの公開鍵で包み直したテナントの鍵（ADR-0062）。束と一緒に配る。区分 S。S1 30 テナント × 4 種類 × 2 PoP ≒ 240 行（世代の重ねで約 2 倍）。
+PoP の HSM の包みの公開鍵で包み直したテナントの鍵（ADR-0062）。バンドルと一緒に配る。区分 S。S1 30 テナント × 4 種類 × 2 PoP ≒ 240 行（世代の重ねで約 2 倍）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -162,4 +162,4 @@ HSM の記録と `pop-keyservice` の記録の毎日の照らし合わせ。区�
 | 葉の証明書の 2 段目 | `pop-keyservice` のメモリ（`key-node`） | 同上、テナントごとに 10 万件。期限の 1 日前に作り直す | 同上 |
 | 前もって作る名前の回数 | `pop-keyservice` のメモリと、テナントの `data` の鍵で暗号化したディスク | テナントごとの前日の名前の回数。上位 5,000 を毎日 05 時に作り直す | 毎日置き換え。PoP の外に送らない（ADR-0029） |
 | テナントの鍵（開けた後） | `pop-keyservice`・`inline-proxy`・`log-spool` のメモリ | `TenantMap` | 再起動で消える。起動の時に `pop_wrapped_keys` を HSM で開ける |
-| 送り先の信頼の一覧 | 共通の束 `trust` とテナントの束 | 根の一覧、失効の集合（発行者、番号）、ECH の外側の名前、互換のための復号しない一覧 | 束の入れ替え |
+| 送り先の信頼の一覧 | 共通のバンドル `trust` とテナントのバンドル | 根の一覧、失効の集合（発行者、番号）、ECH の外側の名前、互換のための復号しない一覧 | バンドルの入れ替え |

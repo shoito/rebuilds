@@ -89,7 +89,7 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `rl:{u:<id>}:<action>:<window>` | ハッシュ | 満杯に戻るまで | トークンバケット `(tokens, updated_at_ms)`。利用者の行動 | `rl_take` | [ADR-0047](../../decisions/0047-rate-limit-token-buckets.md)（鍵の形はこの文書） |
 | `rl:{u:<id>}:app:<app_id>:<group>`・`rl:{a:<app_id>}:<group>`・`rl:ip:<prefix>:<group>`・`rl:global:<group>` | ハッシュ | 同上 | 利用者×アプリ、アプリ、IP、全体の桶 | 同上 | 同上 |
 | `usage:{app_id}:{yyyymm}:{unit}` | 数 | 62 日 | 月の計量 | `public-api` | [ADR-0048](../../decisions/0048-usage-plans-and-metering.md) |
-| `vbatch:{batch_id}` | 文字列 | 10 分 | 閲覧の束の重複の印（`SET NX`） | `ingest` | [ADR-0024](../../decisions/0024-view-counts-ingest-and-approximation.md) |
+| `vbatch:{batch_id}` | 文字列 | 10 分 | 閲覧のバッチの重複の印（`SET NX`） | `ingest` | [ADR-0024](../../decisions/0024-view-counts-ingest-and-approximation.md) |
 | `nu:{owner_id}` | 数 | 30 日 | 未読の数の写し | `notification-builder` | [ADR-0031](../../decisions/0031-read-state-and-visibility-rechecks.md) |
 | `nc:{owner_id}` | pub/sub | — | 未読の数の変化 | `notification-builder` → `gateway` | この文書 |
 | `nh:{owner_id}` | 文字列 | 30 分（超え続ける間は延ばす） | 殺到の状態の印 | `notification-builder` | [ADR-0029](../../decisions/0029-notification-rows-and-grouping.md) |
@@ -113,7 +113,7 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `engagement` | `"{post_id}:{sub}"`、`sub = user_id mod 8` | `like.created`・`like.deleted`・`repost.created`・`repost.deleted`・`reply.added`・`reply.removed`・`quote.added`・`quote.removed`・`bookmark.created`・`bookmark.deleted` | `engagement`・`post` | 写す（`bookmark.*` は数だけ） |
 | `moderation` | 対象の ID | `moderation.action_applied`・`moderation.action_reversed`・`moderation.action_expired`・`moderation.action_superseded`・`moderation.appeal_decided` | `ts` | 写す（`ts_*_daily` の元） |
 | `accounts` | 利用者の ID | `accounts.registered`・`accounts.protected_changed`・`accounts.state_changed`・`accounts.profile_changed`・`accounts.age_band_changed`・`accounts.risk_changed` | `accounts`・`ts` | 写す |
-| `views` | 閲覧者のセッションのハッシュ | 閲覧の束（2.3 節） | `ingest`（outbox を通らない） | 写す |
+| `views` | 閲覧者のセッションのハッシュ | 閲覧のバッチ（2.3 節） | `ingest`（outbox を通らない） | 写す |
 | `dm` | 会話の ID | `dm.message_created`・`dm.request_created`・`dm.request_accepted` | `dm` | **写さない** |
 | `audit` | 対象の ID | `audit.recorded` | 全部の書き込みのサービス | `audit-sink` が log-archive へ |
 
@@ -158,9 +158,9 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `dm.*` | `conversation_id`、`message_id`、`seq`、`sender_id`、`recipient_ids[]`、`kind`。本文・題名を含まない |
 | `audit.recorded` | `audit_events` の行と同じ列 |
 
-### 2.3 閲覧の束（`views`）
+### 2.3 閲覧のバッチ（`views`）
 
-Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 節の頭を持たない）。
+Ingest が 1 バッチを 1 レコードで書く（outbox を通らないので 2.2 節の頭を持たない）。
 
 ```json
 { "bv": 1, "batch_id": "<UUIDv7>", "session_hash": "<base64url>", "viewer_id": "1844…",
@@ -168,7 +168,7 @@ Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 �
   "items": [ { "post_id": "1844…", "surface": "home", "shown_at": "2026-10-04T01:02:01.123Z" } ] }
 ```
 
-- 1 束 50 件まで、平均 25 件・2 KB（[capacity.md](../capacity.md) の 5.3 節）。
+- 1 バッチ 50 件まで、平均 25 件・2 KB（[capacity.md](../capacity.md) の 5.3 節）。
 
 ## 3. Firehose（データレイクへの直接の記録）
 
@@ -194,10 +194,10 @@ Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 �
 | `media-quarantine` | `q/{media_id}/{元のキー}` | 隔離（措置・照合の一致）。T&S と法務のロールだけ | `ts-evidence` | 法務の L7・L8 | [media.md](../media.md) の 8.4 節 |
 | `lake` | `iceberg/{table}/…` | データレイクの表（`events_posts`・`events_graph`・`events_engagement`・`events_moderation`・`events_accounts`・`views_raw`・`ranking_served`・`ranking_training_sets`・`ranking_eval_reports`・`api_usage`・`visibility_audit`・`rum`・`ts_actions_daily`・`ts_reports_daily`・`ts_legal_daily`） | `lake` | 法務の L4・L8 | 各領域 |
 | `exports` | `x/{owner_id}/{request_id}.zip` | 本人のデータの書き出し | `pii` | 7 日 | この文書 |
-| `disclosures` | `d/{case_id}/{export_id}.enc` | 開示の取り出し（暗号化した束） | `ts-evidence` | 法務の L2 | この文書 |
+| `disclosures` | `d/{case_id}/{export_id}.enc` | 開示の取り出し（暗号化した一式） | `ts-evidence` | 法務の L2 | この文書 |
 | log-archive の `audit` | `audit/yyyy=YYYY/mm=MM/dd=DD/` | 監査の写し（Object Lock のコンプライアンス） | `audit` | 法務の L8（決まるまで 1 年） | [security.md](../security.md) の 6.1 節 |
 | log-archive の `edge-logs` | `edge-logs/{cloudfront\|waf\|alb}/…` | IP を含むエッジのログ | `audit` | 法務の L2・L8（仮に 90 日） | [security.md](../security.md) の 7.1 節 |
-| `ota` | `bundles/{runtime_version}/{update_id}/…` | アプリの JS の束（署名つき） | `media` | 12 週 | [delivery.md](../delivery.md) |
+| `ota` | `bundles/{runtime_version}/{update_id}/…` | アプリの JS のバンドル（署名つき） | `media` | 12 週 | [delivery.md](../delivery.md) |
 
 - CloudFront KeyValueStore `media-deny`：鍵 `m:{media_key}`、値 `{"kind":"removed"|"legal","regions":["JP",…]}`（`regions` が空なら全部）。5 MB の上限を監視する（[media.md](../media.md) の 8.4 節）。
 

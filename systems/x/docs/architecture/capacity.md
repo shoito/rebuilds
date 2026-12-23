@@ -103,7 +103,7 @@
 | `timeline` | 1 万読み出し/秒 ＋ 作り直し | 600 読み出し/秒 | 25（殺到で 80） |
 | `ranking` | 5,000 回/秒 | 3.3 節の計算で不足。初期は 30 | 30（E10 で見直す） |
 | `post` | 3,000 件/秒（瞬間） | 200 件/秒（検証、文字数、`tid`、書き込み） | 20 |
-| `ingest` | 2 万閲覧/秒（束で 800 要求/秒） | 200 要求/秒 | 6 |
+| `ingest` | 2 万閲覧/秒（バッチで 800 要求/秒） | 200 要求/秒 | 6 |
 | `gateway` | 同時の接続 6 万（DAU 30 万の 20%） | 1 万接続 | 9 |
 | `auth` | セッションの確かめの写しの外れ（平常 500/秒、`vk-edge` の喪失で 3 万/秒） | 2,000 確かめ/秒 | 平常 3、`vk-edge` の喪失で 15〜20（3 倍以上に広げる） |
 | `public-api` | 2,000 要求/秒 | 500 要求/秒 | 6 |
@@ -145,7 +145,7 @@
 | `posts` | 300 件/秒 × 2 KB ＝ 0.6 MB/秒 | 6 MB/秒 | オンデマンドの新しい流れは書き込み 4 MB/秒から広がる。瞬間に間に合わないので、**温めた量（warm throughput）を 20 MB/秒にしておく**（`UpdateStreamWarmThroughput`。[Quotas and limits](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html)、2026-10-04 に確認） |
 | `engagement` | 2,000 × 0.5 KB ＝ 1 MB/秒 | 3 MB/秒 | — |
 | `graph` | 200 × 0.5 KB | — | — |
-| `views` | 束（平均 25 件）で 800 レコード/秒 × 2 KB ＝ 1.6 MB/秒（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md)、[engagement-and-counters.md](engagement-and-counters.md) の 5.3 節） | 4.8 MB/秒 | 瞬間は作った時の 4 MB/秒を超えるので、`posts` と同じく温めた量を 20 MB/秒にする。S3 は 210 万件/秒 ÷ 25 × 2 KB ≒ 170 MB/秒で、東京の上限 200 MB/秒の 8 割を超える。S2 の間に上限の引き上げ（10 GB/秒まで、申請）を済ませる。束の平均の件数が下がると増えるので、S2 で測る |
+| `views` | バッチ（平均 25 件）で 800 レコード/秒 × 2 KB ＝ 1.6 MB/秒（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md)、[engagement-and-counters.md](engagement-and-counters.md) の 5.3 節） | 4.8 MB/秒 | 瞬間は作った時の 4 MB/秒を超えるので、`posts` と同じく温めた量を 20 MB/秒にする。S3 は 210 万件/秒 ÷ 25 × 2 KB ≒ 170 MB/秒で、東京の上限 200 MB/秒の 8 割を超える。S2 の間に上限の引き上げ（10 GB/秒まで、申請）を済ませる。バッチの平均の件数が下がると増えるので、S2 で測る |
 | `dm` | 500 × 0.2 KB（ID だけ） | — | — |
 | `moderation`、`accounts`、`audit` | 小さい | — | — |
 
@@ -181,7 +181,7 @@ ADR-0060。
 
 | 順 | 削るもの | 仕組み | 利用者への影響 |
 | --- | --- | --- | --- |
-| 1 | 閲覧の取り込み | `ingest` が過負荷で束を捨てる（`503` を返し、クライアントは再送しない） | 表示の数の欠け（概算の誤差に含める） |
+| 1 | 閲覧の取り込み | `ingest` が過負荷でバッチを捨てる（`503` を返し、クライアントは再送しない） | 表示の数の欠け（概算の誤差に含める） |
 | 2 | おすすめ | `ops.ranking.fallback` で代わりの並びに固定 | おすすめが時刻の順に近くなる |
 | 3 | 作り直しの範囲 | `ops.timeline.rebuild_rate` を下げ、超えた分を 24 時間・200 件の `partial` で返す（[ADR-0016](../decisions/0016-timeline-rebuild-single-flight.md)） | 久しぶりの利用者のホームが短い |
 | 4 | 公開 API | `ops.ratelimit.global.*` で全体の天井を下げる | 開発者のアプリが `429` |

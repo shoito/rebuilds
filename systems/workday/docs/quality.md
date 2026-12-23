@@ -56,7 +56,7 @@ QA は Design 段の承認者として、各変更の `spec.md` を次の観点�
 | 性質ベース | `PROP-...`：有効日付、業務プロセス、権限、勤怠、休暇、給与、支払、保管庫、監査、レポート | fast-check | PR（短縮版）、夜間（完全版） |
 | モデルベース | 有効日付の DB の実装と参照のモデルの比較（[ADR-0009](decisions/0009-temporal-reference-model-testing.md)） | fast-check の `commands`、Testcontainers の PostgreSQL 18 | PR（1 性質 500 回）、夜間（20,000 回） |
 | ゴールデンデータセット | 合成の従業員の入力・規則表のバージョン・設定と、確かめた期待値の全件の比較（[ADR-0061](decisions/0061-golden-dataset-ci.md)） | 自前の比較の道具 | 給与の計算に届く PR で必須、夜間は全件 |
-| 再現 | 同じ入力を、束の大きさ・スレッドの数・再試行を変えて計算して一致。前のリリースのエンジンとの比較 | 自前 | PR（2 つの束の大きさ）、夜間（前のリリース） |
+| 再現 | 同じ入力を、バッチの大きさ・スレッドの数・再試行を変えて計算して一致。前のリリースのエンジンとの比較 | 自前 | PR（2 つのバッチの大きさ）、夜間（前のリリース） |
 | RLS・マイグレーション | コンテキストなし・別のテナントのコンテキストで行が読めず書けない。`tenant_id`・RLS・`pii_class`・有効日付の 3 つのテーブル・追記のみの表の権限 | Testcontainers、SQL | PR |
 | 契約 | 公開の API の OpenAPI（`v1` の破壊的な変更の検出）、保管庫の API の新旧の互換、payload のスキーマ | 生成の検査 | PR |
 | 結合 | API・BP Worker・Worker・Loader ＋ 実 DB ＋ S3（MinIO）＋ Valkey ＋ SQS（互換の道具）。保管庫は別のプロセスで相互 TLS | Testcontainers | PR |
@@ -93,7 +93,7 @@ QA は Design 段の承認者として、各変更の `spec.md` を次の観点�
 | --- | --- |
 | **ゴールデンデータセット**（[ADR-0061](decisions/0061-golden-dataset-ci.md)、[architecture/delivery.md](architecture/delivery.md) の 4 節） | `golden/cases/<id>/` の全事例を、今のエンジンと事例が指す規則表のバージョンで計算し、項目ごとに `expected.json` と比べる。**合格：不一致 0 件（1 円・1 分でも違えば失敗。許容の幅はない）**。`manifest.yaml` の分類（[ADR-0004](decisions/0004-payroll-engine.md) の境界の一覧：雇用区分、甲欄の扶養 0〜7 人と 8 人以上、乙欄・丙欄、月額表と電算機特例、40・65・70・75 歳の境界の月、協会けんぽの都道府県と健康保険組合、等級の上限・下限、子ども・子育て支援金の始まりの月、雇用保険の料率の締日の前後、月の途中の入社・退職、末日の退職、産休・育休の免除、欠勤・遅刻、月 60 時間の前後、深夜と休日の重なり、賞与（前月の給与なし、10 倍超）、遡及、住民税の 6 月と退職の一括、通勤手当の非課税の上限、令和 8 年の改正の境界）のすべてに 1 件以上の事例がある。期待値の出所（`provenance.yaml`）がない事例は受けない。期待値の変更は QA の承認と、解釈に関わるものは社労士・税理士の確認の記録を要し、コードの変更と別の PR にする。`pending_fix` は 5 営業日まで |
 | **並行稼働**（[ADR-0029](decisions/0029-parallel-run-and-compute-partitioning.md)、[ADR-0043](decisions/0043-migration-history-and-parallel-run-inputs.md)） | 本番の切り替えの前に、現行のシステムと 3 か月（賞与の月を 1 回以上含む）続けて比べる。従業員 × 項目 × 月の差を 6 つに分類し、説明は給与の担当が付け、QA が承認する。`our_bug` は説明済みにならない（直して計算し直し、差が消えて閉じる）。入力の元を変えた 2 回の比較で、`input_diff` と計算の差を分ける。**合格：3 か月続けて、説明のない差 0 件**（`parallel_run_gates` に月ごとに記録）。報告は仮の ID と件数と分類だけで、個人を特定できる値を出さない。L11・L42 の確認まで spec を承認しない |
-| **再現の抜き取り**（[ADR-0026](decisions/0026-payroll-run-stages-and-input-snapshot.md)） | CI：ゴールデンデータセットを 2 つの束の大きさとスレッドの数で計算して一致（PROP-PAY-001・007）。夜間の CI：前のリリースのエンジンのイメージで同じ入力を計算し、差は意図した修正かを QA が確かめる。本番：毎晩、確定した結果の 1% を、記録した入力・規則表のバージョン・エンジンのダイジェスト・設定のバージョンで計算し直す。**合格：不一致 0 件（1 件で SEV1）**。正規の形とハッシュの性質（PROP-PAY-003） |
+| **再現の抜き取り**（[ADR-0026](decisions/0026-payroll-run-stages-and-input-snapshot.md)） | CI：ゴールデンデータセットを 2 つのバッチの大きさとスレッドの数で計算して一致（PROP-PAY-001・007）。夜間の CI：前のリリースのエンジンのイメージで同じ入力を計算し、差は意図した修正かを QA が確かめる。本番：毎晩、確定した結果の 1% を、記録した入力・規則表のバージョン・エンジンのダイジェスト・設定のバージョンで計算し直す。**合格：不一致 0 件（1 件で SEV1）**。正規の形とハッシュの性質（PROP-PAY-003） |
 | **有効日付の参照のモデル**（[ADR-0009](decisions/0009-temporal-reference-model-testing.md)、[architecture/object-model-and-effective-dating.md](architecture/object-model-and-effective-dating.md) の 12 節） | fast-check の `commands` で、変更・過去日付の変更・訂正・取消・終わり・再開・時点の問い合わせの列を生成し、Testcontainers の PostgreSQL 18 と参照のモデルに同じ列を入れて比べる。生成器は主体 1〜3、contiguous と gapped と coverage の親子、60 日の窓（境界を濃く）、同じ日の衝突を意図して混ぜる。`fold` 自体は、日ごとの状態の表を作る素朴な実装と比べる。**合格：PROP-TEMP-001〜009 が CI の 500 回と夜間の 20,000 回で失敗 0**。失敗の種と縮めた列を回帰のテストに残す。DT-TEMP-001〜005 は表駆動。本番の夜間の検査（現在のテーブルとバージョンの突き合わせ、1% の主体の畳み込み直し）の食い違い 0 件 |
 | **権限と職務分掌の決定表**（[architecture/security-model.md](architecture/security-model.md) の 14 節） | DT-SEC-001（範囲。退職から 3 年を過ぎた人の機微なドメインの行を含む）、DT-SEC-002（職務分掌の 4 つの検査点）、DT-SEC-003（項目の射影。委任の共通部分、`aggregate` を含む）、DT-SEC-004（方針の状態）。**職務分掌の規則表 S1〜S8 の各行で、両立しない割り当ての有効化と案件の操作が拒まれる**（[ADR-0005](decisions/0005-security-and-my-number.md) の Confirmation）。性質：経路の一致（PROP-SEC-001）、テナントの分離（PROP-SEC-002）、単調（PROP-SEC-003）、止める違反のない状態（PROP-SEC-004）、キャッシュの一致（PROP-SEC-005）、下書きの無効（PROP-SEC-006）、再編の後の一致（PROP-SEC-007）。業務プロセスの側は DT-BP-002（除外）・DT-BP-005（委任）と PROP-BP-003 |
 | **税の決定表**（[architecture/payroll-jp-rules.md](architecture/payroll-jp-rules.md) の 13 節） | DT-JP-001（欄と表）、DT-JP-002（扶養親族等の数）、DT-JP-010（名前付きの丸め。x.50 銭・x.51 銭、4 円・5 円、999 円・1,000 円の境界）。月額表の全行は規則表なので、国税庁の使用例と、取り込みの照合の行と、電算機特例との差の分布で確かめる。性質：PROP-JP-001（額に対して減らず、扶養に対して増えない）、PROP-JP-002（特例は 10 円の倍数で単調） |
@@ -111,7 +111,7 @@ QA は Design 段の承認者として、各変更の `spec.md` を次の観点�
 | Core HR（[architecture/core-hr.md](architecture/core-hr.md) の 12 節） | DT-HR-001〜003（退職の警告の境界の行は L12 の確認の後）、PROP-HR-001〜005 |
 | 給与の実行（[architecture/payroll-engine.md](architecture/payroll-engine.md) の 15 節） | DT-PAY-001〜004（#10 の口座の変更を含む）、PROP-PAY-001〜007。遡及（PROP-PAY-004：元の結果＋差額の合計＝計算し直した結果）、`ENGINE_DRIFT` で止まること、賞与の前月の確定の前提、式の型の検査（DT-PAY-002、PROP-PAY-005 の停止と黙って 0 にならないこと） |
 | 割増と日割り（[architecture/payroll-jp-rules.md](architecture/payroll-jp-rules.md) の 13 節） | DT-JP-008（住民税の退職の月）、DT-JP-009（倍率。最低を下回る設定が拒まれる）、DT-JP-011（日割り）。PROP-JP-005（欠勤控除が働かなかった時間の割合を超えない）、PROP-JP-006、PROP-JP-007 |
-| 仕訳（[architecture/payments-and-accounting.md](architecture/payments-and-accounting.md) の 11 節） | DT-PMT-003・004、PROP-PMT-005（仕訳ごとに合計 0、未払金の残り）、PROP-PMT-006（束のバイト列と、どの仕訳もちょうど 1 つの束）。7.2 節の仕訳の例（税理士の確認の後にゴールデンデータへ） |
+| 仕訳（[architecture/payments-and-accounting.md](architecture/payments-and-accounting.md) の 11 節） | DT-PMT-003・004、PROP-PMT-005（仕訳ごとに合計 0、未払金の残り）、PROP-PMT-006（バッチのバイト列と、どの仕訳もちょうど 1 つのバッチ）。7.2 節の仕訳の例（税理士の確認の後にゴールデンデータへ） |
 | レポート（[architecture/reporting.md](architecture/reporting.md) の 12 節） | DT-RPT-001・002、PROP-RPT-001〜004。3 人の部署の給与の合計が `aggregate` だけの利用者に伏せられ、給与の担当には出る。条件を 1 人ずつ変えた 2 回の実行で後が伏せられる。CSV の数式の注入が無害になる |
 | 連携と移行（[architecture/integrations-and-bulk.md](architecture/integrations-and-bulk.md) の 12 節） | DT-INT-001〜004、PROP-INT-001〜004。合成の 3 万人のテナントの移行の試しで、検証の報告の差 0 件。テストの IdP で SAML・OIDC の拒否の側 |
 | 画面（[architecture/self-service-ui.md](architecture/self-service-ui.md) の 12 節） | DT-UI-001・002、PROP-UI-001（別の利用者の雇用に打刻が結ばれない）・002（画面が値を作らない）、axe の違反 0 件 |
@@ -123,7 +123,7 @@ Claude は PR を出す前に、次を自分で実行し、すべて通ること
 
 1. 型検査と lint（`packages/payroll`・`packages/money` の `Math.round`・`toFixed`・`parseFloat`・`Date.now`・引数なしの `new Date()`・`Math.random`・`process.env`・DB のクライアント、`Yen`・`Dec` の `/`、規則表の値の直書き、`packages/authz` の外の権限の判定、`packages/temporal` の外の有効日付の書き込み、ログへの個人情報、本家の名前の識別子）
 2. 変更箇所に関わる単体・表駆動・性質・結合テスト
-3. **給与の計算に届く変更なら、ゴールデンデータセット**（依存のグラフで判定）と、2 つの束の大きさでの再現
+3. **給与の計算に届く変更なら、ゴールデンデータセット**（依存のグラフで判定）と、2 つのバッチの大きさでの再現
 4. **`packages/temporal` に触れたら、参照のモデルとのモデルベーステスト**
 5. **権限・業務プロセスに触れたら、DT-SEC-*・DT-BP-* と経路の一致の性質**
 6. マイグレーションに触れたら、RLS・`pii_class`・追記のみの表の権限の検査
@@ -144,7 +144,7 @@ Claude は PR を出す前に、次を自分で実行し、すべて通ること
 
 | 訓練 | 合格 |
 | --- | --- |
-| AZ の障害（半年、staging。FIS で 1 AZ を切り離す） | コミット済みのデータの損失 0（RPO 0）。書き込みの回復まで 15 分以内（RTO。NFR-006）。給与の束が再試行で完了し、結果が切り離さない実行と一致する。打刻が端末から届き、件数が合う |
+| AZ の障害（半年、staging。FIS で 1 AZ を切り離す） | コミット済みのデータの損失 0（RPO 0）。書き込みの回復まで 15 分以内（RTO。NFR-006）。給与のバッチが再試行で完了し、結果が切り離さない実行と一致する。打刻が端末から届き、件数が合う |
 | **支給日の DR**（四半期、staging。支給日の 1 営業日前を模して、確定・承認・取り出しを続けたまま東京を止める） | **大阪で振込ファイルを出すまで 2 時間以内**（判断の時刻から）。**大阪で作り直したファイルの SHA-256 が、承認の記録のハッシュと一致**する（一致しないファイルを渡さない）。失った範囲の承認・取り出しが log-archive の監査の記録から一覧になり、**同じ振込指定日・同じ支払元の口座のファイルを 2 回渡さない**確認の手順が動く。`ops.payroll_first` で給与の担当の経路が先に開く。RTO の内訳を記録する |
 | 大阪での振込ファイルの作り直し（本番。支給日の前の 5 営業日は毎日、それ以外は週 1 回） | 承認済み・承認待ちのすべてのファイルで、大阪の二次の reader から作り直したファイルの SHA-256 が東京のファイルと一致する（不一致 0 件。1 件で SEV2） |
 | リージョンの切り替え（計画外。年 2 回、staging） | 失った範囲が 5 分以内（RPO。NFR-006）。判断から大阪での受け付けの再開まで 4 時間以内（RTO）。切り替えの順序（支払の経路 → セルフサービスと打刻 → タイマーとレポート → 保管庫）が守られる。失った範囲の一覧が作れる |

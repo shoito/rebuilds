@@ -157,12 +157,12 @@ AWS のアカウントとネットワーク、セルの構成とルーター、�
 
 | リソース | 構成 | 根拠 |
 | --- | --- | --- |
-| Aurora PostgreSQL 18 | writer `db.r8g.4xlarge` × 1、reader 同型 × 2（別の AZ）。I/O-Optimized。大阪の Global Database の二次に reader 同型 × 1 | 書き込みのピーク 約 6,000 行/秒、9 時のタイマーの山（[capacity.md](capacity.md) の 2 節） |
+| Aurora PostgreSQL 18 | writer `db.r8g.4xlarge` × 1、reader 同型 × 2（別の AZ）。I/O-Optimized。大阪の Global Database の二次に reader 同型 × 1 | 書き込みのピーク 約 6,000 行/秒、9 時のタイマーのピーク（[capacity.md](capacity.md) の 2 節） |
 | RDS Proxy | 使わない | `SET LOCAL` のテナントのコンテキストで接続が固定される（Slack・Auth0 と同じ） |
 | ElastiCache（Valkey） | `cache.r7g.large`、クラスタモード 2 シャード × （プライマリ 1＋レプリカ 1） | 辞書・ACL のコンパイル済みのキャッシュ、セッション、レート制限、レポートの結果 |
 | OpenSearch Service | データ `r7g.xlarge.search` × 3（3 AZ）、gp3 各 300 GB。専用のマスター `m7g.large.search` × 3 | 主 約 140 GB、レプリカ 1（[search.md](search.md) の 5.3 節） |
 | app | 2 vCPU / 4 GB × 12（ピーク）、最小 6、最大 40 | API のピーク 1,000 件/秒（セルあたり） |
-| engine | 2 vCPU / 4 GB × 6（ピーク）、最小 3、最大 24 | 9 時のタイマーの山 |
+| engine | 2 vCPU / 4 GB × 6（ピーク）、最小 3、最大 24 | 9 時のタイマーのピーク |
 | ingest、notifier、notifier-egress、indexer、relay | 1 vCPU / 2 GB × 計 14（ピーク）、最大 50 | |
 | SQS | 標準のキュー＋DLQ。キューごと | |
 | NAT ゲートウェイ | private × 3、egress × 3（東京）。大阪は各 1 | |
@@ -284,7 +284,7 @@ main へのマージ ─▶ ビルド ─▶ shared の ECR ─▶ dev ─▶ st
 | 指標 | 新しい共有のセルを足す目安 | S1 → S2 を始める目安 |
 | --- | --- | --- |
 | セルの Aurora の writer の CPU（ピークの p95） | 60% を超える、または 1 段上げても 6 か月もたない | 最大のクラスでも 60% を超える見込み |
-| セルのタイマーの遅れ（優先度 0 の p99） | 9 時の山で 30 秒を超える | — |
+| セルのタイマーの遅れ（優先度 0 の p99） | 9 時のピークで 30 秒を超える | — |
 | セルのテナントの数 | 200（初期見積もり。E12 の負荷試験で決める） | — |
 | 1 テナントの占有 | 1 テナントがセルの書き込みの 30% を超え続ける | 専用のセルが要る大口の契約の見込み |
 | レポートの reader B | [reports.md](reports.md) の 4.3 節の基準 | 分析の専用のクラスタへ |

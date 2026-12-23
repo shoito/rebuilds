@@ -346,7 +346,7 @@
     <h2>結果不明を確定させるまで</h2>
     <p>結果が分からない取引は、回復のジョブが照会と取り消しで確定させます。どこで止まっても、取引は 1 つのままです。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決済の処理は、送る前に試行と参照番号 R1 を DB に記録してコミットする。コネクタにオーソリを送るがタイムアウトし、PaymentIntent は processing になる。回復のジョブが同じ R1 で照会を繰り返し、見つかれば結果を反映する。見つからなければ同じ R1 で取り消しを送る。最後の網として、精算ファイルに記録の無い売上があれば取り消す">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決済の処理は、送る前に試行と参照番号 R1 を DB に記録してコミットする。コネクタにオーソリを送るがタイムアウトし、PaymentIntent は processing になる。回復のジョブが同じ R1 で照会を繰り返し、見つかれば結果を反映する。見つからなければ同じ R1 で取り消しを送る。最後の守りとして、精算ファイルに記録の無い売上があれば取り消す">
         <g data-step="1">
           <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
           <text x="95" y="64" class="v-mid">決済の処理</text>
@@ -362,7 +362,7 @@
           <text x="400" y="264" class="v-mid v-small">照会と取り消し</text>
           <rect x="620" y="220" width="160" height="56" rx="6" class="v-box v-muted"/>
           <text x="700" y="244" class="v-mid">精算ファイル</text>
-          <text x="700" y="264" class="v-mid v-small">最後の網</text>
+          <text x="700" y="264" class="v-mid v-small">最後の守り</text>
         </g>
         <g data-step="2">
           <path d="M95,96 V216" class="v-line" marker-end="url(#v-arrow)"/>
@@ -399,7 +399,7 @@
         <li>送信後のタイムアウト・5xx は <code>unknown</code>。PaymentIntent を <code>processing</code> にする。顧客にも加盟店にも失敗と言わない。</li>
         <li>回復のジョブが、同じ R1 でコネクタに<strong>照会</strong>する（5 秒・30 秒・2 分…）。見つかれば、その結果（承認・拒否）を反映する。</li>
         <li>見つからなければ、整合性の時間を待ってから同じ R1 で<strong>取り消し</strong>を送り、受理されてから失敗として返す。</li>
-        <li>最後の網：精算ファイルとの照合で、記録にない売上を見つけたら取り消す。</li>
+        <li>最後の守り：精算ファイルとの照合で、記録にない売上を見つけたら取り消す。</li>
       </ol>
       <figcaption>再送・照会・取り消しは、すべて同じ参照番号で行う。だからどれを何回やっても取引は 1 つ</figcaption>
     </figure>
@@ -1024,7 +1024,7 @@
     <dl class="glossary">
       <dt id="g-merchant">加盟店</dt><dd>代金を受け取る事業者。このシステムのテナント（<code>acct_</code>）。</dd>
       <dt id="g-psp">決済代行</dt><dd>加盟店とカード会社などの間をつなぐ事業者（PSP）。</dd>
-      <dt id="g-acquirer">アクワイアラ</dt><dd>加盟店の契約を持ち、カードブランドの網に取引を送るカード会社。</dd>
+      <dt id="g-acquirer">アクワイアラ</dt><dd>加盟店の契約を持ち、カードブランドのネットワークに取引を送るカード会社。</dd>
       <dt id="g-issuer">イシュア</dt><dd>顧客にカードを発行した会社。オーソリの承認と、チャージバックの判断をする。</dd>
       <dt id="g-connector">コネクタ</dt><dd>決済代行・アクワイアラ・収納代行・銀行ごとの差を吸収する、このシステムの部品。共通の操作と「能力」を持つ。</dd>
       <dt id="g-auth">オーソリ</dt><dd>与信の確認。イシュアに利用可能かを問い合わせ、枠を押さえる。お金は動かない。</dd>

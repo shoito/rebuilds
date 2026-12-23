@@ -12,7 +12,7 @@ YouTube の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0005](0005-cdn-and-origin-strategy.md) | S1 は CloudFront と Origin Shield と自前の中間のキャッシュで配り、S2 から複数の CDN と計測による振り分けを足す。セグメントは署名つきの URL で、措置は拒否の一覧で 60 秒以内に止める | accepted |
 | [0006](0006-live-ingest-and-latency.md) | ライブの取り込みは RTMPS と SRT にし、GPU で H.264 のラダーに変換する。低遅延は LL-HLS（部分 0.5 秒、p95 6 秒）、通常は 2 秒のセグメント。DVR は 12 時間で、同じセグメントから VOD を作る | accepted |
 | [0007](0007-two-phase-view-counting.md) | 視聴回数は、流れの中の仮の数と、Parquet のバッチで確かめる確定の数の 2 段で出す。検証の規則は 1 つのクレートに置く。公開の数は再生の開始で数え、収益はエンゲージ ビュー（30 秒）で数える | accepted |
-| [0008](0008-fingerprinting-and-match-engine.md) | 指紋は自前で作る。音声は対数周波数の山の組のハッシュ、映像は 1 秒 2 枚のフレームの知覚ハッシュにし、転置の索引と時刻のずれの投票で照合する。照合の結果が出るまで動画を公開しない | accepted |
+| [0008](0008-fingerprinting-and-match-engine.md) | 指紋は自前で作る。音声は対数周波数のピークの組のハッシュ、映像は 1 秒 2 枚のフレームの知覚ハッシュにし、転置の索引と時刻のずれの投票で照合する。照合の結果が出るまで動画を公開しない | accepted |
 | [0009](0009-single-tenant-and-playable.md) | テナントは 1 つ。本人だけの表は FORCE RLS、チャンネル・権利者の管理の表は持ち主の RLS にする。動画の見える範囲は `playable(viewer, video, region)` の 1 つの関数で決める | accepted |
 | [0010](0010-recommendation-boundary.md) | おすすめは自前の段のパイプラインにし、ML は候補の取り出しとスコアだけに使う。見える範囲・年齢・子ども向け・照合・措置の判定を上書きしない | accepted |
 | [0011](0011-upload-session-protocol-and-checksums.md) | 部分の大きさは 8・16・32・64 MiB から部分の数が 10,000 以下になる値を選ぶ。マルチパートは CRC64NVME の全体のチェックサムで作り、部分ごとに `Content-MD5` と CRC64NVME を署名に含めて S3 に確かめさせる。任意の SHA-256 は完了の前に読み直して確かめる | accepted |
@@ -45,7 +45,7 @@ YouTube の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0039](0039-diversity-mixer-history-controls-and-non-personalized-feed.md) | おすすめの混ぜ合わせは、同じチャンネル 2 件・同じカテゴリ 6 件・60 分を超える動画 5 件・新しい創作者の枠 1 件の規則で 20 件を作る。視聴の履歴の消去は 24 時間以内に特徴と候補から消し、子ども向けの視聴・履歴の停止・ログインなしでは個人化しない源だけにする | accepted |
 | [0041](0041-search-index-layout-and-caption-chunks.md) | 検索の索引は動画・字幕の区切り・チャンネル・候補の補完の 4 つにし、字幕は 30 秒（前の 3 秒を重ねる）の区切りごとの文書にする。一致の判定は N-gram、関連度は kuromoji で付け、正規化は X の題材と同じ関数を使う | accepted |
 | [0042](0042-search-query-builder-ranking-and-suggest.md) | 検索の問い合わせは `buildVideoSearch` の 1 か所で作り、動画と字幕の索引を並べて引いて上位 200 を合わせ、`playable()` を通してから並べ直す。候補の補完は 7 日に 20 人以上が検索した語だけを、読みの前方一致で出す | accepted |
-| [0043](0043-fingerprint-v1-hash-formats.md) | `fp_version` 1 の音声のハッシュは 1/4 半音の帯で（錨の帯、帯の差、時刻の差）を 32 ビットの語の上位 21 ビットに詰め、問い合わせの側は山を 1.5 倍に取る。映像は情報の少ないフレームを捨て、参照は続く似たフレームを 1 つにまとめる | accepted |
+| [0043](0043-fingerprint-v1-hash-formats.md) | `fp_version` 1 の音声のハッシュは 1/4 半音の帯で（錨の帯、帯の差、時刻の差）を 32 ビットの語の上位 21 ビットに詰め、問い合わせの側はピークを 1.5 倍に取る。映像は情報の少ないフレームを捨て、参照は続く似たフレームを 1 つにまとめる | accepted |
 | [0044](0044-reference-index-shards-and-generations.md) | 参照の索引は鍵の剰余で 8 つの分片に分けて 2 つの AZ に写し、正本は S3 の世代の写しにする。追加は差分の索引に入れて 6 時間ごとにまとめ、全分片の答えがそろわない照合は結果を出さない | accepted |
 | [0045](0045-offset-voting-verification-and-distortion-variants.md) | 照合は 10 秒の窓で（参照、時刻のずれ）の票を数え、音声 12 票・映像 6 票を超えた組を、1 秒ごとの一致の割合の区間で確かめる。ピッチと速さの歪みは、問い合わせのハッシュの 20% で 22 の変種を引く 2 回目の探しで受ける | accepted |
 | [0046](0046-reference-ingestion-ownership-conflicts-and-backscan.md) | 参照は同じパイプラインで指紋を作り、長さ・汎用の素材・同じ権利者・他の権利者の検査を経て有効にする。所有の衝突は権利の地域が重なるときだけにし、新しい参照の遡りは 1 時間ごとにまとめて、公開から 90 日の動画と視聴の多い動画に当てる | accepted |

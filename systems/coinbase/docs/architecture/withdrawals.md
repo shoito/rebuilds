@@ -42,7 +42,7 @@
 | 機関向けの宛先の帳簿 | Coinbase Prime は、宛先の帳簿で、知らない宛先・許されない宛先への出金を止める。帳簿の新しい行は画面での合意の承認を要する。帳簿は画面で切れる | [Prime Withdrawals](https://docs.cdp.coinbase.com/prime/concepts/transactions/withdrawals)（2026-11-15） |
 | 機関向けの出金の承認 | Prime の出金は、既定で画面での合意の承認を要する。自動の用途では承認の要件を変えられる | 同上 |
 | 国際の取引所の宛先の帳簿 | Coinbase International Exchange の帳簿の行は `PENDING`・`ACTIVE`・`DISABLED` で、`PENDING` の行は 24 時間の後に `ACTIVE` になる | [INTX Get Address Book](https://docs.cdp.coinbase.com/api-reference/international-exchange-api/rest-api/address-book/get-address-book)（2026-11-15） |
-| 個人向けの許可の一覧 | 個人向けは、利用者が選んで有効にする（opt-in）許可の一覧で、新しい宛先に 48 時間の保留があると、検索の結果の要約が伝える。ヘルプの頁は取得できなかった | **未検証** |
+| 個人向けの許可の一覧 | 個人向けは、利用者が選んで有効にする（opt-in）許可の一覧で、新しい宛先に 48 時間の保留があると、検索の結果の要約が伝える。ヘルプのページは取得できなかった | **未検証** |
 | 出金の手数料、詰まった取引の扱い、まとめ方 | 見つからなかった | **未検証** |
 
 **本家との意図した違い**（2026-11-15 の統合で [README.md](README.md) の 1.4 節に足した）：
@@ -165,7 +165,7 @@ BTC を 1,000 万円とする（[README.md](README.md) の 1.3 節 A と同じ�
 | 10:05:02 | `screening` | チェーン分析の点、制裁の照合。宛先は自分で管理するウォレット（トラベルルールの扱いは法務の L5） |
 | 10:06 | `policy` | 円換算 500 万円。DT-POL は P03 に当たらず（100 万円を超える）、P04（運用 1 人）に当たる |
 | 10:06 | `approving` | 運用者に承認の依頼（W10） |
-| 10:19 | `approving` | 運用者 A が、FIDO2 の鍵で承認の内容（出金の ID、0.5 BTC、宛先、束の ID、期限 10:49）に署名 |
+| 10:19 | `approving` | 運用者 A が、FIDO2 の鍵で承認の内容（出金の ID、0.5 BTC、宛先、バンドルの ID、期限 10:49）に署名 |
 | 10:19 | `signing` | ホットの残高 64.5 BTC で足りる（W13）。境界が、取引の解読、方針の行 P04、A の承認、U のパスキーの署名、宛先の登録から 24 時間 19 分を確かめて署名 |
 | 10:20 | `broadcast` | 2 台のノードへ放送。手数料の率は 3 ブロックの見積もり |
 | 10:31 | `confirming` | 1 承認。U に「送金済み、確認中」 |

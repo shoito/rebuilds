@@ -56,7 +56,7 @@
 
 1. 変換は、EPUB の印を読む。めくる方向がなければ「右から左」の案にする。
 2. 印のないページには案を付ける。最初のページは `center`、横が縦より長い画像は `spread`、残りは、右から左なら `right`・`left` の順に交互に付ける。`center`・`spread` の後は `right` から始める。
-3. 画像の束は、すべて案になる。
+3. 画像のまとまりは、すべて案になる。
 4. 作者は、プレビューで見開きの並びを見て確かめる。案のままのページが残る間は公開できない（[book-package-and-conversion.md](book-package-and-conversion.md) の CHK-07）。確認は 1 冊まとめて 1 回でよい。
 
 ### 4.2 見開きの組の作り方（DT-SPREAD）
@@ -152,7 +152,7 @@ gantt
     ライセンスと目録 :a1, 0, 400ms
     位置の表 :a2, after a1, 80ms
     section 画像
-    low の束（30 ページ） :b1, after a2, 600ms
+    low のバッチ（30 ページ） :b1, after a2, 600ms
     1 ページ目 :b2, after b1, 280ms
     2〜4 ページ目 :b3, after b2, 840ms
     section 画面

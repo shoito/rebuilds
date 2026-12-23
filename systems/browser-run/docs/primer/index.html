@@ -61,7 +61,7 @@
     <!-- generated:cover -->
     <p class="hook-q">AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか</p>
     <!-- /generated:cover -->
-    <p class="lead">捨てる VM、外の関門、AI に見せない秘密、人への引き渡し、信じてよい記録を、1 つの AI の仕事を追いながら知るための基礎</p>
+    <p class="lead">捨てる VM、外のゲート、AI に見せない秘密、人への引き渡し、信じてよい記録を、1 つの AI の仕事を追いながら知るための基礎</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
@@ -75,8 +75,8 @@
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>AI が悪いページを開き、ブラウザが奪われる。中の拡張は外され、社内の網まで探られる。「Cookie を消しました」という返事も嘘で、次に借りた会社の画面まで見られる。パスワードは、会話の記録に残っている。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>ブラウザは破られると決め、1 つのセッションに 1 つの VM を当てて、終わったら捨てる。行き先の関門、秘密の保管庫、操作の記録、使用時間の計測は、全部 VM の外に置く。奪われても、ほかの会社と、許可していない行き先は守れる。そのセッションの Cookie と、許可したサイトへの持ち出しは守れないので、先に小さく絞っておく。</p><p><a href="#stages">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>AI が悪いページを開き、ブラウザが奪われる。中の拡張は外され、社内のネットワークまで探られる。「Cookie を消しました」という返事も嘘で、次に借りた会社の画面まで見られる。パスワードは、会話の記録に残っている。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>ブラウザは破られると決め、1 つのセッションに 1 つの VM を当てて、終わったら捨てる。行き先のゲート、秘密の保管庫、操作の記録、使用時間の計測は、全部 VM の外に置く。奪われても、ほかの会社と、許可していない行き先は守れる。そのセッションの Cookie と、許可したサイトへの持ち出しは守れないので、先に小さく絞っておく。</p><p><a href="#stages">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -85,7 +85,7 @@
     <h2>5 分で読む要点</h2>
     <p>Browser Run は、AI のエージェントと自動化のコードに、クラウドの上のブラウザを貸すサービスです。この設計は東京の 15 台・同時に 1,000 セッション（S1、仮定）から始め、ブラウザは必ず破られると決めたうえで、それでも何が残るかを中心に置きます。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="AI と自動化のコード、見る人・代わる人、借り手の管理者が、ブラウザの貸し出しを使う。ブラウザの貸し出しは外のサイト、サイトの持ち主、請求の仕組みとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="66" style="font-size:15px" text-anchor="middle">AI と自動化の</text><text x="80" y="84" style="font-size:15px" text-anchor="middle">コード</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">操作と結果</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">見る人・代わる人</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">承認、ログイン</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">借り手の管理者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">許可と秘密</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">外のサイト</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">名乗って開く</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">サイトの持ち主</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">断り、申し出</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">請求の仕組み</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">使用量</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">ブラウザの貸し出し</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">1 回で捨てる VM</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">行き先の関門</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">秘密の保管庫</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">外で書く記録</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="AI と自動化のコード、見る人・代わる人、借り手の管理者が、ブラウザの貸し出しを使う。ブラウザの貸し出しは外のサイト、サイトの持ち主、請求の仕組みとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="66" style="font-size:15px" text-anchor="middle">AI と自動化の</text><text x="80" y="84" style="font-size:15px" text-anchor="middle">コード</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">操作と結果</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">見る人・代わる人</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">承認、ログイン</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">借り手の管理者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">許可と秘密</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">外のサイト</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">名乗って開く</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">サイトの持ち主</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">断り、申し出</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">請求の仕組み</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">使用量</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">ブラウザの貸し出し</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">1 回で捨てる VM</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">行き先のゲート</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">秘密の保管庫</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">外で書く記録</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
@@ -101,7 +101,7 @@
   <section class="s" id="what">
     <h2>AI の使うブラウザは、どこで動いているのか</h2>
     <p>AI に「問い合わせの一覧を開いて、返事の下書きを作って」と頼むとします。相手の画面に API（プログラム用の入口）がなければ、AI も人と同じように、ブラウザで開き、読み、押します。では、そのブラウザは誰のパソコンで動いているのでしょうか。</p>
-    <p>自分のパソコンで動かすと、AI が開いた知らないページが、自分のファイルや社内の網のすぐ隣に来ます。そこで、クラウドの上のブラウザを、必要な間だけ借ります。Browser Run は、その貸し出しの仕事です。</p>
+    <p>自分のパソコンで動かすと、AI が開いた知らないページが、自分のファイルや社内のネットワークのすぐ隣に来ます。そこで、クラウドの上のブラウザを、必要な間だけ借ります。Browser Run は、その貸し出しの仕事です。</p>
     <pre class="mermaid">flowchart LR
   A["AI や自動化のコード"] -->|"操作"| B["クラウドのブラウザ"]
   P["人"] -->|"見る、代わる"| B
@@ -136,9 +136,9 @@
   <section class="s" id="stages">
     <h2>一番大きな決定：破られると決めて、守る部品を外に置く</h2>
     <p>家の鍵を頑丈にする代わりに、「泥棒はもう部屋の中にいる」と考えてみます。金庫と防犯カメラを、その部屋に置く人はいません。</p>
-    <p>この設計も同じです。ブラウザは<strong>破られる</strong>と決めます。1 つのセッションごとに、<a class="t" href="#g-microvm">microVM</a> という小さな仮想の機械（<a class="t" href="#g-vm">VM</a>）を 1 つ当てます。中にあるのはブラウザと、それを動かす係だけです。守る部品は、全部その外に置きます。命令を 1 つずつ読む<a class="t" href="#g-gateway">中継</a>も、行き先を決める関門も外です。</p>
+    <p>この設計も同じです。ブラウザは<strong>破られる</strong>と決めます。1 つのセッションごとに、<a class="t" href="#g-microvm">microVM</a> という小さな仮想マシン（<a class="t" href="#g-vm">VM</a>）を 1 つ当てます。中にあるのはブラウザと、それを動かす係だけです。守る部品は、全部その外に置きます。命令を 1 つずつ読む<a class="t" href="#g-gateway">中継</a>も、行き先を決めるゲートも外です。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左に VM の中があり、ブラウザと中の係を信じない。右に VM の外があり、命令の中継、送り先の関門、秘密の保管庫、操作の記録、使用時間の計測を置く。2 つをつなぐ道は、操作の道と通信の道の 2 本だけ">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左に VM の中があり、ブラウザと中の係を信じない。右に VM の外があり、命令の中継、送り先のゲート、秘密の保管庫、操作の記録、使用時間の計測を置く。2 つをつなぐ道は、操作の道と通信の道の 2 本だけ">
         <rect x="20" y="20" width="220" height="230" rx="8" class="v-zone"/>
         <text x="130" y="48" class="v-mid v-strong">VM の中：信じない</text>
         <rect x="40" y="80" width="180" height="44" rx="6" class="v-box v-ng"/><text x="130" y="107" class="v-mid">ブラウザ</text>
@@ -146,7 +146,7 @@
         <rect x="340" y="20" width="440" height="230" rx="8" class="v-zone"/>
         <text x="560" y="48" class="v-mid v-strong">VM の外：守る部品</text>
         <rect x="356" y="80" width="180" height="44" rx="6" class="v-box v-accent"/><text x="446" y="107" class="v-mid">命令の中継</text>
-        <rect x="356" y="180" width="180" height="44" rx="6" class="v-box v-accent"/><text x="446" y="207" class="v-mid">送り先の関門</text>
+        <rect x="356" y="180" width="180" height="44" rx="6" class="v-box v-accent"/><text x="446" y="207" class="v-mid">送り先のゲート</text>
         <rect x="584" y="70" width="180" height="44" rx="6" class="v-box v-ok"/><text x="674" y="97" class="v-mid">秘密の保管庫</text>
         <rect x="584" y="128" width="180" height="44" rx="6" class="v-box v-ok"/><text x="674" y="155" class="v-mid">操作の記録</text>
         <rect x="584" y="186" width="180" height="44" rx="6" class="v-box v-ok"/><text x="674" y="213" class="v-mid">使用時間の計測</text>
@@ -181,12 +181,12 @@
     <p>会社 A の AI が、7 番の機械の上で悪いページを開きました。同じ機械には、ほかに 149 のセッションがいます。10 秒後、ブラウザと VM の管理者の権限まで奪われました。段 2 です。</p>
     <div class="stepper"><ol>
       <li><strong>11:00:20</strong>：VM が、決まった口のほかへ 400 回つなごうとします。道がないので、全部が落ちます。落ちた数は、VM の外で数えられます。</li>
-      <li><strong>11:00:40</strong>：VM が、許可していないサイトへの通信を関門に頼みます。一覧にないので止まります。</li>
+      <li><strong>11:00:40</strong>：VM が、許可していないサイトへの通信をゲートに頼みます。一覧にないので止まります。</li>
       <li><strong>その間</strong>：許可した CRM への通信は通ります。ログインした後の Cookie も、入力し終えたパスワードも、奪った側の手の中です。<strong>ここは守れません。</strong></li>
       <li><strong>11:02:00</strong>：借り手がセッションを閉じます。外との道を閉じ、ディスクの鍵を捨てます。</li>
       <li><strong>11:02:01</strong>：VM が消えたことを確かめます。奪った側の足場も、ここで終わりです。</li>
     </ol></div>
-    <p>被害を数えてみます。同じ機械の 149 のセッションは 0。社内の網も 0。失ったのは、A の 1 つのセッションの中身と、そこから CRM へ送れたものです。</p>
+    <p>被害を数えてみます。同じ機械の 149 のセッションは 0。社内のネットワークも 0。失ったのは、A の 1 つのセッションの中身と、そこから CRM へ送れたものです。</p>
     <p>次に、もっと悪い場合です。11:30、同じ機械で「VM の外まで抜けたかもしれない」という知らせが鳴りました。段 3 です。今度は、同じ機械の最大 150 を守れません。5 秒以内に、ほかの部品がその機械の証明書を断り、開いている接続も切ります。残りの 14 台は続けて動きます。</p>
     <p>つまり、<strong>1 台に載せる数が、そのまま最悪の被害の大きさ</strong>です。もっと載せれば安くなりますが、増やすには、セキュリティの担当の承認が要ると決めてあります。</p>
     <div class="quiz" data-answer="1">
@@ -208,7 +208,7 @@
     <p>だから掃除をやめました。VM は 1 つのセッションにだけ使い、正常に終わっても壊します。</p>
     <ul>
       <li data-frag><strong>先に鍵を捨てます。</strong>書き込んだものは、VM ごとの鍵で暗号化してあります。鍵がなくなれば、消し残しがあっても読めません。</li>
-      <li data-frag><strong>壊れたことを確かめます。</strong>プロセスも、ファイルも、網の口もなくなって、初めて「終わった」と書きます。目標は、99% を 10 秒以内です。</li>
+      <li data-frag><strong>壊れたことを確かめます。</strong>プロセスも、ファイルも、ネットワークの口もなくなって、初めて「終わった」と書きます。目標は、99% を 10 秒以内です。</li>
       <li data-frag><strong>確かめられなければ、その場所を使いません。</strong>続けて 3 回起きた機械は、貸し出しから外します。</li>
     </ul>
     <p>使い回してよいのは、読み取り専用の部品（OS とブラウザのプログラム、フォント）だけです。例外が 1 つあります。サイトを順に読むクロールでは、同じ仕事の同じサイトに限り、50 ページか 10 分まで同じ VM を続けて使います。</p>
@@ -267,11 +267,11 @@
   </section>
 
   <section class="s" id="exit">
-    <h2>外へ出る道は 1 本、門番は外にいる</h2>
-    <p>奪われた VM が次にしたいことは、外へ出ることです。盗んだものを送るか、近くの社内の網を探ります（<a class="t" href="#g-ssrf">SSRF</a> と呼ぶ攻撃の仲間です）。ブラウザの中に「行ってよい先か」を調べる部品を置いても、奪われたらその部品ごと外されます。</p>
-    <p>そこで VM からの通信は、外にいる門番、<a class="t" href="#g-egress"><code>egress-proxy</code></a> への 1 本だけにします。名前から住所を引く仕事（DNS）も、VM にさせず門番が行います。</p>
+    <h2>外へ出る道は 1 本、ゲートは外にある</h2>
+    <p>奪われた VM が次にしたいことは、外へ出ることです。盗んだものを送るか、近くの社内のネットワークを探ります（<a class="t" href="#g-ssrf">SSRF</a> と呼ぶ攻撃の仲間です）。ブラウザの中に「行ってよい先か」を調べる部品を置いても、奪われたらその部品ごと外されます。</p>
+    <p>そこで VM からの通信は、外にあるゲート、<a class="t" href="#g-egress"><code>egress-proxy</code></a> への 1 本だけにします。名前から住所を引く仕事（DNS）も、VM にさせずゲートが行います。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="VM の通信は、送り先の関門だけを通る。内部のアドレスは止める。許可の一覧にないサイトも止める。許可したサイトへは通す">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="VM の通信は、送り先のゲートだけを通る。内部のアドレスは止める。許可の一覧にないサイトも止める。許可したサイトへは通す">
         <rect x="20" y="98" width="150" height="44" rx="6" class="v-box v-ng"/><text x="95" y="125" class="v-mid">奪われた VM</text>
         <line x1="174" y1="120" x2="246" y2="120" class="v-line" marker-end="url(#v-arrow)"/>
         <rect x="250" y="98" width="190" height="44" rx="6" class="v-box v-accent"/><text x="345" y="125" class="v-mid v-strong">egress-proxy</text>
@@ -282,31 +282,31 @@
         <rect x="540" y="92" width="240" height="56" rx="6" class="v-box v-ng"/><text x="660" y="116" class="v-mid">許可の一覧にないサイト</text><text x="660" y="136" class="v-mid v-small">止める</text>
         <rect x="540" y="168" width="240" height="56" rx="6" class="v-box v-ok"/><text x="660" y="192" class="v-mid">許可したサイト</text><text x="660" y="212" class="v-mid v-small">通す。中身は読まない</text>
       </svg>
-      <figcaption>関門は「どこへ」を見る。「何を」は見ない</figcaption>
+      <figcaption>ゲートは「どこへ」を見る。「何を」は見ない</figcaption>
     </figure>
     <ul>
-      <li data-frag><strong>誰の通信かを、VM に聞きません。</strong>機械の側が、VM ごとの口で見分けて札を付けます。</li>
-      <li data-frag><strong>関門が止まったら、通しません。</strong>回り道を作ると、いちばん困った時に守りが消えます。かわりに、関門が落ちると全員が外へ出られなくなります。</li>
-      <li data-frag><strong>関門そのものを、内部とつながらない場所に置きます。</strong>判定を間違えても、社内へは届きません。</li>
+      <li data-frag><strong>誰の通信かを、VM に聞きません。</strong>機械の側が、VM ごとの口で見分けてラベルを付けます。</li>
+      <li data-frag><strong>ゲートが止まったら、通しません。</strong>回り道を作ると、いちばん困った時に守りが消えます。かわりに、ゲートが落ちると全員が外へ出られなくなります。</li>
+      <li data-frag><strong>ゲートそのものを、内部とつながらない場所に置きます。</strong>判定を間違えても、社内へは届きません。</li>
     </ul>
     <p>困りごとも引き受けます。通せる通信の種類を絞るので、ビデオ会議のようなサイトは動きません。</p>
-    <p>関門は、暗号化された中身を開けません。開ければ許可した先への持ち出しも調べられますが、全員の秘密と画面がここに集まり、守るものが増えます。そのため<strong>許可したサイトへ送る中身は、止められません</strong>。同じ配信の会社（CDN）に載る別のサイトへ、許可した名前を借りて届く通信も、段 2 では見分けきれません。</p>
+    <p>ゲートは、暗号化された中身を開けません。開ければ許可した先への持ち出しも調べられますが、全員の秘密と画面がここに集まり、守るものが増えます。そのため<strong>許可したサイトへ送る中身は、止められません</strong>。同じ配信の会社（CDN）に載る別のサイトへ、許可した名前を借りて届く通信も、段 2 では見分けきれません。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../netskope/docs/primer/index.html#tls">Netskope</a>：会社の CA を端末に入れ、社員の通信を復号して中身まで調べる。守る相手が自社の社員か、知らないブラウザかで、選ぶ形が変わる</li>
-      <li><a href="../../../netskope/docs/primer/index.html#fail">Netskope</a>：止まった時に通すか止めるかを、部品と通信の種類ごとに決める。この設計の関門は、いつも止める側に倒す</li>
+      <li><a href="../../../netskope/docs/primer/index.html#fail">Netskope</a>：止まった時に通すか止めるかを、部品と通信の種類ごとに決める。この設計のゲートは、いつも止める側に倒す</li>
     </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0006-egress-proxy-and-ssrf.md">ADR-0006</a>、判定の全部の行（DT-EGR-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/egress-control.md">egress-control.md</a> の 4.2 節。</small></p>
   </section>
 
   <section class="s" id="allowlist">
     <h2>行ってよい先を、始める前に決める</h2>
-    <p>関門が使うのが、<a class="t" href="#g-allowlist">許可の一覧</a>（allowlist）です。CRM の仕事なら、<a class="t" href="#g-hostname">ホスト</a>の名前をこう並べます。</p>
+    <p>ゲートが使うのが、<a class="t" href="#g-allowlist">許可の一覧</a>（allowlist）です。CRM の仕事なら、<a class="t" href="#g-hostname">ホスト</a>の名前をこう並べます。</p>
     <pre><code>crm.example
 *.crm.example
 login.idp.example</code></pre>
     <p>セッションを作る時に固め、<strong>途中では広がりません</strong>。広げる頼みがどこから来ても同じです。狭めることだけは、いつでもできます。</p>
     <p>試してみます。CRM の画面が、部品を 2 か所から呼びました。<code>static.crm.example</code> は通り、計測用の <code>cdn.metrics.example</code> は止まります。画面は、計測の部品が欠けたまま使えます。</p>
-    <p>コメントの欄の指示にだまされた AI が、<code>collect.evil.example</code> を開こうとします。止まります。関門は名前を引くことさえしないので、名前の中に盗んだ文字を混ぜて外へ伝えることもできません。</p>
+    <p>コメントの欄の指示にだまされた AI が、<code>collect.evil.example</code> を開こうとします。止まります。ゲートは名前を引くことさえしないので、名前の中に盗んだ文字を混ぜて外へ伝えることもできません。</p>
     <p>弱いところもあります。<code>*.crm.example</code> は、下の名前を全部許します。使われなくなった下の名前を誰かが取ってしまえば、そこへは通ります。だから画面に注意を出し、できるだけ正確な名前で書くよう勧めます。</p>
     <table>
       <tr><th>セッションの種類</th><th>許可の一覧（推奨の案）</th></tr>
@@ -394,8 +394,8 @@ login.idp.example</code></pre>
       <tr><td>10:03:26</td><td>返信の欄に <code>crm-login</code> を入れる</td><td>止まる。パスワードの欄ではない</td></tr>
       <tr><td>10:03:40</td><td>CRM の返信の欄に、顧客の名前 20 件を書いて送る</td><td><strong>通る</strong></td></tr>
     </table>
-    <p>最後の行が、この設計の限りです。CRM は許した先で、返信は普通の操作です。良い返信と悪い返信の違いは、外の関門からは見えません。減らす手は、CRM の側で、この AI の利用者に返信の権限を渡さないことです。</p>
-    <p>関門が見られる 4 つのことには、<strong>人の承認</strong>を挟めます。一覧にないホスト、秘密、ファイルの取り出し、ファイルの差し入れです。</p>
+    <p>最後の行が、この設計の限りです。CRM は許した先で、返信は普通の操作です。良い返信と悪い返信の違いは、外のゲートからは見えません。減らす手は、CRM の側で、この AI の利用者に返信の権限を渡さないことです。</p>
+    <p>ゲートが見られる 4 つのことには、<strong>人の承認</strong>を挟めます。一覧にないホスト、秘密、ファイルの取り出し、ファイルの差し入れです。</p>
     <ul>
       <li data-frag>承認できるのは、サインインした人だけです。AI にも、API の鍵にもできません。</li>
       <li data-frag>返事を待たずにいったん断り、承認の後に AI がやり直すと通ります。10 分返事がなければ、拒んだものとします。</li>
@@ -404,7 +404,7 @@ login.idp.example</code></pre>
     </ul>
     <p>送金や削除のように、意味を見ないと決められない操作もあります。それは AI が自分から人を呼ぶ形なので、強制ではありません。ここも、頼りすぎてはいけないところです。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../vscode/docs/primer/index.html#ai-command">VS Code</a>：README にだまされた AI のコマンドを、人が 1 回ずつ許し、通信のない砂場で動かす。ブラウザは外へつなぐのが仕事なので、通信を切れず、行き先を絞る</li>
+      <li><a href="../../../vscode/docs/primer/index.html#ai-command">VS Code</a>：README にだまされた AI のコマンドを、人が 1 回ずつ許し、通信のないサンドボックスで動かす。ブラウザは外へつなぐのが仕事なので、通信を切れず、行き先を絞る</li>
     </ul></aside>
     <p class="doc-only"><small>設計で効くところ：止まるものと止まらないものの表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md">ADR-0010</a>、この例の全部の時刻は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/mcp-and-agent-safety.md">mcp-and-agent-safety.md</a> の 4.10 節、承認の範囲と既定は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0043-forced-approval-flow-and-grants.md">ADR-0043</a>。</small></p>
   </section>
@@ -461,26 +461,26 @@ login.idp.example</code></pre>
     <p>画面の記録は、<strong>ページの中</strong>のプログラムが作ります。ページや、奪われたブラウザは、起きていない画面を記録させられます。監視カメラの映像を、泥棒が描いているようなものです。</p>
     <p>そこで記録を 2 つに分け、信じる度合いを変えます。</p>
     <div class="compare">
-      <div class="good"><h3>操作の記録</h3><p>VM の<strong>外</strong>の中継と関門が書きます。いつ、誰が、どの命令を送り、どのホストへつないだか。いつも書き、監査に使います。</p></div>
+      <div class="good"><h3>操作の記録</h3><p>VM の<strong>外</strong>の中継とゲートが書きます。いつ、誰が、どの命令を送り、どのホストへつないだか。いつも書き、監査に使います。</p></div>
       <div class="bad"><h3>画面の記録</h3><p>VM の<strong>中</strong>で作られます。直すための参考です。再生の画面に「ページが作った記録」と出します。頼んだ時だけ録ります。</p></div>
     </div>
     <p>操作の記録も、全部の欄が同じ強さではありません。</p>
     <table>
       <tr><th>操作の記録の部分</th><th>奪われた VM が偽れるか</th></tr>
       <tr><td>行があること、順番、命令の名前</td><td>偽れない。消すことも、送っていない命令を足すこともできない</td></tr>
-      <tr><td>つなごうとした先のホスト</td><td>関門が書くので、隠せない</td></tr>
+      <tr><td>つなごうとした先のホスト</td><td>ゲートが書くので、隠せない</td></tr>
       <tr><td>命令の結果、かかった時間、ページが移った先の知らせ</td><td><strong>偽れる。</strong>返事を作るのはブラウザだから</td></tr>
     </table>
     <p>記録そのものが、秘密の漏れ口になってもいけません。操作の記録には、打った文字でなく長さだけを書きます。保管庫から入れた秘密は、長さも書きません。画面の記録では、入力の欄を全部伏せます。それでも、画面の別の場所に写った文字や、画像の中の文字は残ることがあります。</p>
     <p>置いておく期間は、操作の記録が 90 日、画面の記録が 30 日の案です。PM と法務の確認の後に決まります（P6、L5・L9）。操作の記録が書けない障害では、5 分か 4 MiB までため、その後は AI の側の、画面を変える操作と、Cookie などの秘密を読む操作を断ります。仕事が止まっても、記録のない操作は通しません。</p>
     <div class="quiz" data-answer="2">
-      <p class="q">事故の調べで、画面の記録には送信の様子がなく、関門の行には、許可した共有のサイトへの接続が 40 回ありました。まず、どちらを手がかりにするか。</p>
+      <p class="q">事故の調べで、画面の記録には送信の様子がなく、ゲートの行には、許可した共有のサイトへの接続が 40 回ありました。まず、どちらを手がかりにするか。</p>
       <div class="opts">
         <button data-why="見たままに見えますが、録っているのはページの中です。">見たままが残る、画面の記録</button>
-        <button>VM の外で書いた、関門の行</button>
+        <button>VM の外で書いた、ゲートの行</button>
         <button>食い違うので、どちらも使わない</button>
       </div>
-      <p class="why">関門の行は VM の外で書くので、奪われたブラウザには消せません。画面の記録は中で作られ、都合よく作り替えられます。ただし関門の行で分かるのは「つないだこと」までで、送った中身は分かりません（ADR-0009）。</p>
+      <p class="why">ゲートの行は VM の外で書くので、奪われたブラウザには消せません。画面の記録は中で作られ、都合よく作り替えられます。ただしゲートの行で分かるのは「つないだこと」までで、送った中身は分かりません（ADR-0009）。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0009-recording-format-masking-retention.md">ADR-0009</a>、書けない時の扱いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0069-operation-record-writing-and-gaps.md">ADR-0069</a>、偽れる欄の一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/data-model/stores.md">stores.md</a> の 7 節。個人情報の形を探して伏せる規則は、<a href="../../../datadog/docs/primer/index.html#logs">Datadog のログのマスク</a>の考え方を引き継ぎます。</small></p>
   </section>
@@ -608,7 +608,7 @@ login.idp.example</code></pre>
         <li>AI の代わりに、最悪の命令をそのまま送る台本で試します。AI の賢さに結果を左右されません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md">ADR-0010</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
-        <li>疑いのある機械は、先に網を切り、動かしたまま証拠を取り、最後に止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/runbooks/vm-escape-suspicion.md">runbooks/vm-escape-suspicion.md</a>）</li>
+        <li>疑いのある機械は、先にネットワークを切り、動かしたまま証拠を取り、最後に止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/runbooks/vm-escape-suspicion.md">runbooks/vm-escape-suspicion.md</a>）</li>
         <li>悪用されている欠陥の直しは、公開から 24 時間で行き渡らせます。3 か月ごとに訓練して測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0004-session-lifecycle-drain-and-patching.md">ADR-0004</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
@@ -624,15 +624,15 @@ login.idp.example</code></pre>
     <h2>あなたなら、どれを選ぶか</h2>
     <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
     <div class="quiz choice" data-answer="1"><p class="q">使い終わったブラウザを、どうするか</p><p class="ctx">前提：1 秒ほどで使い始めてほしい。使い終わったブラウザは、奪われていたかもしれない</p><div class="opts"><button>未使用を温め、1 回で捨てる</button><button>同じ会社の中でだけ使い回す</button><button>1 つの写しから復元して作る</button></div><div class="why"><p>この設計は「未使用を温め、1 回で捨てる」を選びました。1 回で捨てる。普通に起動した未使用の VM を約 150 温めておき、待ち時間を抑える（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：最大の必要数の約 1 割を、待つだけの VM に使う。補充が 3 秒かかると、始まりの速さの目標を守れない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>同じ会社の中でだけ使い回す</strong>：中を奪われる心配がなく、前の人の残りが見えても困らないとき</li><li><strong>1 つの写しから復元して作る</strong>：乱数や ID や鍵が、写しどうしで重ならないと確かめられたとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">ログインのパスワードを、AI にどう使わせるか</p><p class="ctx">前提：AI の会話は記録に残り、AI の提供者にも渡る。ページの指示で、別の欄に入れさせられることもある</p><div class="opts"><button>値を渡し、AI に入力させる</button><button>名前を渡し、外から差し込む</button><button>ログイン済みの状態を預かる</button></div><div class="why"><p>この設計は「名前を渡し、外から差し込む」を選びました。保管庫に登録し、AI には名前だけを渡す。値は VM の外の中継が差し込む。コードや本人の確認は人が入力する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：許可の一覧を書く手間がかかる。入力した後の値と Cookie は守れない。VM まで奪われると、宣言した秘密を出させられうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>値を渡し、AI に入力させる</strong>：漏れても困らない、使い捨ての試験の値だけを使うとき</li><li><strong>ログイン済みの状態を預かる</strong>：Cookie の束を長く守る暗号化と期限と権限を、別に作れるとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">ページに書かれた悪い指示に、どう備えるか</p><p class="ctx">前提：AI の考えは見えない。見えるのは、ブラウザへの命令と、外への接続だけ</p><div class="opts"><button>悪い文を分類器で取り除く</button><button>外の関門と人の承認で絞る</button><button>注意を書き、利用者に任せる</button></div><div class="why"><p>この設計は「外の関門と人の承認で絞る」を選びました。見抜くことに頼らず、VM の外の関門でできることを絞る。大事な操作は人が承認する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md">ADR-0010</a>）</p><p class="cost">引き受けたコスト：許可の一覧が、最初の利用のじゃまになる。広く調べる AI には合わない。承認が多すぎると、人は読まずに押す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>悪い文を分類器で取り除く</strong>：見逃しがあっても困らず、補助の知らせとして使うとき</li><li><strong>注意を書き、利用者に任せる</strong>：秘密も社内の情報も使わず、失って困るものがないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">ログインのパスワードを、AI にどう使わせるか</p><p class="ctx">前提：AI の会話は記録に残り、AI の提供者にも渡る。ページの指示で、別の欄に入れさせられることもある</p><div class="opts"><button>値を渡し、AI に入力させる</button><button>名前を渡し、外から差し込む</button><button>ログイン済みの状態を預かる</button></div><div class="why"><p>この設計は「名前を渡し、外から差し込む」を選びました。保管庫に登録し、AI には名前だけを渡す。値は VM の外の中継が差し込む。コードや本人の確認は人が入力する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：許可の一覧を書く手間がかかる。入力した後の値と Cookie は守れない。VM まで奪われると、宣言した秘密を出させられうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>値を渡し、AI に入力させる</strong>：漏れても困らない、使い捨ての試験の値だけを使うとき</li><li><strong>ログイン済みの状態を預かる</strong>：Cookie のまとまりを長く守る暗号化と期限と権限を、別に作れるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">ページに書かれた悪い指示に、どう備えるか</p><p class="ctx">前提：AI の考えは見えない。見えるのは、ブラウザへの命令と、外への接続だけ</p><div class="opts"><button>悪い文を分類器で取り除く</button><button>外のゲートと人の承認で絞る</button><button>注意を書き、利用者に任せる</button></div><div class="why"><p>この設計は「外のゲートと人の承認で絞る」を選びました。見抜くことに頼らず、VM の外のゲートでできることを絞る。大事な操作は人が承認する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md">ADR-0010</a>）</p><p class="cost">引き受けたコスト：許可の一覧が、最初の利用のじゃまになる。広く調べる AI には合わない。承認が多すぎると、人は読まずに押す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>悪い文を分類器で取り除く</strong>：見逃しがあっても困らず、補助の知らせとして使うとき</li><li><strong>注意を書き、利用者に任せる</strong>：秘密も社内の情報も使わず、失って困るものがないとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。どの判断も提案の段階で、人の承認を待っています。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 1096" role="img" aria-label="知らない借り手のブラウザを、何で分けるか：1 つのセッションに 1 つの microVM を当て、守る部品を VM の外に置く。破られた段ごとに残るものを表にする。使い終わったブラウザを、どうするか：1 回で捨てる。普通に起動した未使用の VM を約 150 温めておき、待ち時間を抑える。ブラウザの行き先を、どこで決めるか：VM の外のプロキシだけを通し、名前の解決と判定をそこで行う。止まったら通さない。中身は復号しない。ログインのパスワードを、AI にどう使わせるか：保管庫に登録し、AI には名前だけを渡す。値は VM の外の中継が差し込む。コードや本人の確認は人が入力する。人が代わりに操作する間、AI をどうするか：操作権を 1 つにし、持たない側の操作を中継で断る。ログインでは、AI に画面も出来事も届けない。ページに書かれた悪い指示に、どう備えるか：見抜くことに頼らず、VM の外の関門でできることを絞る。大事な操作は人が承認する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">知らない借り手の</text><text x="4" y="92" style="font-size:15px" class="dm-q">ブラウザを、何で</text><text x="4" y="112" style="font-size:15px" class="dm-q">分けるか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">1 つのセッションに 1 つの microVM を</text><text x="198" y="98" style="font-size:15px">当て、守る部品を VM の外に置く。破られ</text><text x="198" y="118" style="font-size:15px">た段ごとに残るものを表にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× セッションごとのコンテナ</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× コンテナに、利用者空間のカーネルを足す</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 1 つのブラウザの中で、利用者を分ける</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">VM ごとに OS の分のメモリと起動の</text><text x="532" y="97" style="font-size:14px">時間がかかる。機械まで抜けられると、</text><text x="532" y="116" style="font-size:14px">同じ 1 台の最大 150 のセッションを</text><text x="532" y="135" style="font-size:14px">守れない</text><line x1="0" y1="225" x2="800" y2="225" class="dm-rule"/><text x="4" y="253" style="font-size:15px" class="dm-q">使い終わったブラウザ</text><text x="4" y="273" style="font-size:15px" class="dm-q">を、どうするか</text><rect x="186" y="237" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="259" style="font-size:15px">1 回で捨てる。普通に起動した未使用の</text><text x="198" y="279" style="font-size:15px">VM を約 150 温めておき、待ち時間を</text><text x="198" y="299" style="font-size:15px">抑える</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md"><text x="494" y="325" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="355" style="font-size:13px" class="dm-rej">× 1 つの写しから復元して作る</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× 同じテナントの中でだけ使い回す</text><text x="190" y="389" style="font-size:13px" class="dm-rej">× きれいにして、別のテナントにも使い回す</text><rect x="520" y="237" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="259" style="font-size:14px">最大の必要数の約 1 割を、待つだけの</text><text x="532" y="278" style="font-size:14px">VM に使う。補充が 3 秒かかると、</text><text x="532" y="297" style="font-size:14px">始まりの速さの目標を守れない</text><line x1="0" y1="406" x2="800" y2="406" class="dm-rule"/><text x="4" y="434" style="font-size:15px" class="dm-q">ブラウザの行き先を、</text><text x="4" y="454" style="font-size:15px" class="dm-q">どこで決めるか</text><rect x="186" y="418" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="440" style="font-size:15px">VM の外のプロキシだけを通し、名前の</text><text x="198" y="460" style="font-size:15px">解決と判定をそこで行う。止まったら通さ</text><text x="198" y="480" style="font-size:15px">ない。中身は復号しない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0006-egress-proxy-and-ssrf.md"><text x="494" y="506" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="536" style="font-size:13px" class="dm-rej">× ブラウザの中で要求を止める</text><text x="190" y="553" style="font-size:13px" class="dm-rej">× ホストの防火壁の IP の一覧で止める</text><text x="190" y="570" style="font-size:13px" class="dm-rej">× TLS を復号して、中身も調べる</text><rect x="520" y="418" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="440" style="font-size:14px">許可した先への持ち出しは止められない。</text><text x="532" y="459" style="font-size:14px">ビデオ会議などは動かない。プロキシが</text><text x="532" y="478" style="font-size:14px">止まれば、全部のセッションが外に出ら</text><text x="532" y="497" style="font-size:14px">れない</text><line x1="0" y1="587" x2="800" y2="587" class="dm-rule"/><text x="4" y="615" style="font-size:15px" class="dm-q">ログインの</text><text x="4" y="635" style="font-size:15px" class="dm-q">パスワードを、AI</text><text x="4" y="655" style="font-size:15px" class="dm-q">にどう使わせるか</text><rect x="186" y="599" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="621" style="font-size:15px">保管庫に登録し、AI には名前だけを渡す。</text><text x="198" y="641" style="font-size:15px">値は VM の外の中継が差し込む。コードや</text><text x="198" y="661" style="font-size:15px">本人の確認は人が入力する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md"><text x="494" y="687" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="717" style="font-size:13px" class="dm-rej">× 借り手が自分で値を入力する道だけにする</text><text x="190" y="734" style="font-size:13px" class="dm-rej">× ログイン済みのプロファイルを保存して使い回す</text><rect x="520" y="599" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="621" style="font-size:14px">許可の一覧を書く手間がかかる。入力</text><text x="532" y="640" style="font-size:14px">した後の値と Cookie は守れない。</text><text x="532" y="659" style="font-size:14px">VM まで奪われると、宣言した秘密を出</text><text x="532" y="678" style="font-size:14px">させられうる</text><line x1="0" y1="751" x2="800" y2="751" class="dm-rule"/><text x="4" y="779" style="font-size:15px" class="dm-q">人が代わりに操作する</text><text x="4" y="799" style="font-size:15px" class="dm-q">間、AI をどうするか</text><rect x="186" y="763" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="785" style="font-size:15px">操作権を 1 つにし、持たない側の操作を</text><text x="198" y="805" style="font-size:15px">中継で断る。ログインでは、AI に画面も</text><text x="198" y="825" style="font-size:15px">出来事も届けない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md"><text x="494" y="851" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="881" style="font-size:13px" class="dm-rej">× 知らせるだけにし、同時の操作は借り手の注意に</text><text x="190" y="898" style="font-size:13px" class="dm-rej">任せる</text><text x="190" y="915" style="font-size:13px" class="dm-rej">× 人は見るだけにし、指示として AI に返す</text><rect x="520" y="763" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="785" style="font-size:14px">引き渡しの間も動かすスクリプトは</text><text x="532" y="804" style="font-size:14px">壊れる。読み込み直しで、入力の途中の</text><text x="532" y="823" style="font-size:14px">内容が消えることがある</text><line x1="0" y1="932" x2="800" y2="932" class="dm-rule"/><text x="4" y="960" style="font-size:15px" class="dm-q">ページに書かれた悪い</text><text x="4" y="980" style="font-size:15px" class="dm-q">指示に、どう備えるか</text><rect x="186" y="944" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="966" style="font-size:15px">見抜くことに頼らず、VM の外の関門で</text><text x="198" y="986" style="font-size:15px">できることを絞る。大事な操作は人が</text><text x="198" y="1006" style="font-size:15px">承認する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md"><text x="494" y="1032" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="1062" style="font-size:13px" class="dm-rej">× 分類器で調べ、悪い指示を取り除く</text><text x="190" y="1079" style="font-size:13px" class="dm-rej">× 利用者の責任とし、注意だけを書く</text><rect x="520" y="944" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="966" style="font-size:14px">許可の一覧が、最初の利用のじゃまに</text><text x="532" y="985" style="font-size:14px">なる。広く調べる AI には合わない。</text><text x="532" y="1004" style="font-size:14px">承認が多すぎると、人は読まずに押す</text></svg>
+      <svg viewBox="0 0 800 1096" role="img" aria-label="知らない借り手のブラウザを、何で分けるか：1 つのセッションに 1 つの microVM を当て、守る部品を VM の外に置く。破られた段ごとに残るものを表にする。使い終わったブラウザを、どうするか：1 回で捨てる。普通に起動した未使用の VM を約 150 温めておき、待ち時間を抑える。ブラウザの行き先を、どこで決めるか：VM の外のプロキシだけを通し、名前の解決と判定をそこで行う。止まったら通さない。中身は復号しない。ログインのパスワードを、AI にどう使わせるか：保管庫に登録し、AI には名前だけを渡す。値は VM の外の中継が差し込む。コードや本人の確認は人が入力する。人が代わりに操作する間、AI をどうするか：操作権を 1 つにし、持たない側の操作を中継で断る。ログインでは、AI に画面も出来事も届けない。ページに書かれた悪い指示に、どう備えるか：見抜くことに頼らず、VM の外のゲートでできることを絞る。大事な操作は人が承認する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">知らない借り手の</text><text x="4" y="92" style="font-size:15px" class="dm-q">ブラウザを、何で</text><text x="4" y="112" style="font-size:15px" class="dm-q">分けるか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">1 つのセッションに 1 つの microVM を</text><text x="198" y="98" style="font-size:15px">当て、守る部品を VM の外に置く。破られ</text><text x="198" y="118" style="font-size:15px">た段ごとに残るものを表にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× セッションごとのコンテナ</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× コンテナに、利用者空間のカーネルを足す</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 1 つのブラウザの中で、利用者を分ける</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">VM ごとに OS の分のメモリと起動の</text><text x="532" y="97" style="font-size:14px">時間がかかる。機械まで抜けられると、</text><text x="532" y="116" style="font-size:14px">同じ 1 台の最大 150 のセッションを</text><text x="532" y="135" style="font-size:14px">守れない</text><line x1="0" y1="225" x2="800" y2="225" class="dm-rule"/><text x="4" y="253" style="font-size:15px" class="dm-q">使い終わったブラウザ</text><text x="4" y="273" style="font-size:15px" class="dm-q">を、どうするか</text><rect x="186" y="237" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="259" style="font-size:15px">1 回で捨てる。普通に起動した未使用の</text><text x="198" y="279" style="font-size:15px">VM を約 150 温めておき、待ち時間を</text><text x="198" y="299" style="font-size:15px">抑える</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md"><text x="494" y="325" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="355" style="font-size:13px" class="dm-rej">× 1 つの写しから復元して作る</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× 同じテナントの中でだけ使い回す</text><text x="190" y="389" style="font-size:13px" class="dm-rej">× きれいにして、別のテナントにも使い回す</text><rect x="520" y="237" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="259" style="font-size:14px">最大の必要数の約 1 割を、待つだけの</text><text x="532" y="278" style="font-size:14px">VM に使う。補充が 3 秒かかると、</text><text x="532" y="297" style="font-size:14px">始まりの速さの目標を守れない</text><line x1="0" y1="406" x2="800" y2="406" class="dm-rule"/><text x="4" y="434" style="font-size:15px" class="dm-q">ブラウザの行き先を、</text><text x="4" y="454" style="font-size:15px" class="dm-q">どこで決めるか</text><rect x="186" y="418" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="440" style="font-size:15px">VM の外のプロキシだけを通し、名前の</text><text x="198" y="460" style="font-size:15px">解決と判定をそこで行う。止まったら通さ</text><text x="198" y="480" style="font-size:15px">ない。中身は復号しない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0006-egress-proxy-and-ssrf.md"><text x="494" y="506" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="536" style="font-size:13px" class="dm-rej">× ブラウザの中で要求を止める</text><text x="190" y="553" style="font-size:13px" class="dm-rej">× ホストの防火壁の IP の一覧で止める</text><text x="190" y="570" style="font-size:13px" class="dm-rej">× TLS を復号して、中身も調べる</text><rect x="520" y="418" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="440" style="font-size:14px">許可した先への持ち出しは止められない。</text><text x="532" y="459" style="font-size:14px">ビデオ会議などは動かない。プロキシが</text><text x="532" y="478" style="font-size:14px">止まれば、全部のセッションが外に出ら</text><text x="532" y="497" style="font-size:14px">れない</text><line x1="0" y1="587" x2="800" y2="587" class="dm-rule"/><text x="4" y="615" style="font-size:15px" class="dm-q">ログインの</text><text x="4" y="635" style="font-size:15px" class="dm-q">パスワードを、AI</text><text x="4" y="655" style="font-size:15px" class="dm-q">にどう使わせるか</text><rect x="186" y="599" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="621" style="font-size:15px">保管庫に登録し、AI には名前だけを渡す。</text><text x="198" y="641" style="font-size:15px">値は VM の外の中継が差し込む。コードや</text><text x="198" y="661" style="font-size:15px">本人の確認は人が入力する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0007-secrets-out-of-context-logs-and-recordings.md"><text x="494" y="687" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="717" style="font-size:13px" class="dm-rej">× 借り手が自分で値を入力する道だけにする</text><text x="190" y="734" style="font-size:13px" class="dm-rej">× ログイン済みのプロファイルを保存して使い回す</text><rect x="520" y="599" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="621" style="font-size:14px">許可の一覧を書く手間がかかる。入力</text><text x="532" y="640" style="font-size:14px">した後の値と Cookie は守れない。</text><text x="532" y="659" style="font-size:14px">VM まで奪われると、宣言した秘密を出</text><text x="532" y="678" style="font-size:14px">させられうる</text><line x1="0" y1="751" x2="800" y2="751" class="dm-rule"/><text x="4" y="779" style="font-size:15px" class="dm-q">人が代わりに操作する</text><text x="4" y="799" style="font-size:15px" class="dm-q">間、AI をどうするか</text><rect x="186" y="763" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="785" style="font-size:15px">操作権を 1 つにし、持たない側の操作を</text><text x="198" y="805" style="font-size:15px">中継で断る。ログインでは、AI に画面も</text><text x="198" y="825" style="font-size:15px">出来事も届けない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md"><text x="494" y="851" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="881" style="font-size:13px" class="dm-rej">× 知らせるだけにし、同時の操作は借り手の注意に</text><text x="190" y="898" style="font-size:13px" class="dm-rej">任せる</text><text x="190" y="915" style="font-size:13px" class="dm-rej">× 人は見るだけにし、指示として AI に返す</text><rect x="520" y="763" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="785" style="font-size:14px">引き渡しの間も動かすスクリプトは</text><text x="532" y="804" style="font-size:14px">壊れる。読み込み直しで、入力の途中の</text><text x="532" y="823" style="font-size:14px">内容が消えることがある</text><line x1="0" y1="932" x2="800" y2="932" class="dm-rule"/><text x="4" y="960" style="font-size:15px" class="dm-q">ページに書かれた悪い</text><text x="4" y="980" style="font-size:15px" class="dm-q">指示に、どう備えるか</text><rect x="186" y="944" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="966" style="font-size:15px">見抜くことに頼らず、VM の外のゲート</text><text x="198" y="986" style="font-size:15px">でできることを絞る。大事な操作は人が</text><text x="198" y="1006" style="font-size:15px">承認する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0010-prompt-injection-and-approval-gates.md"><text x="494" y="1032" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="1062" style="font-size:13px" class="dm-rej">× 分類器で調べ、悪い指示を取り除く</text><text x="190" y="1079" style="font-size:13px" class="dm-rej">× 利用者の責任とし、注意だけを書く</text><rect x="520" y="944" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="966" style="font-size:14px">許可の一覧が、最初の利用のじゃまに</text><text x="532" y="985" style="font-size:14px">なる。広く調べる AI には合わない。</text><text x="532" y="1004" style="font-size:14px">承認が多すぎると、人は読まずに押す</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -643,7 +643,7 @@ login.idp.example</code></pre>
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>ブラウザは破られると決め、1 つのセッションに 1 つの VM を当てて、終わったら捨てる。行き先の関門、秘密の保管庫、操作の記録、使用時間の計測は、全部 VM の外に置く。奪われても、ほかの会社と、許可していない行き先は守れる。そのセッションの Cookie と、許可したサイトへの持ち出しは守れないので、先に小さく絞っておく。</p>
+      <p>ブラウザは破られると決め、1 つのセッションに 1 つの VM を当てて、終わったら捨てる。行き先のゲート、秘密の保管庫、操作の記録、使用時間の計測は、全部 VM の外に置く。奪われても、ほかの会社と、許可していない行き先は守れる。そのセッションの Cookie と、許可したサイトへの持ち出しは守れないので、先に小さく絞っておく。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
       <ul class="goals"><li>ブラウザが奪われた段ごとに、守れるものと守れないものを説明できる</li><li>AI に渡す行き先と秘密を絞り、最悪の日の被害を見積もることができる</li><li>事故の後に、どの記録のどの欄を信じてよいかを判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
@@ -674,13 +674,13 @@ login.idp.example</code></pre>
       <dt id="g-tenant">テナント</dt><dd>ブラウザを借りる会社や組織（tenant）。データも上限も、この単位で分ける。</dd>
       <dt id="g-session">セッション</dt><dd>1 つのブラウザを借りてから返すまで（session）。1 つの VM と 1 対 1 で結ばれる。</dd>
       <dt id="g-injection">プロンプトインジェクション</dt><dd>AI の読む文章に指示を仕込み、従わせる手口（prompt injection）。ブラウザが無事でも起きる。</dd>
-      <dt id="g-microvm">microVM</dt><dd>要る装置だけに絞った、軽い仮想の機械（micro virtual machine）。OS を 1 つずつ持つ。この設計では Firecracker という公開の部品で動かす。</dd>
-      <dt id="g-vm">VM</dt><dd>1 台の機械の中に作る、仮想の機械（virtual machine）。この資料では microVM を指す。</dd>
+      <dt id="g-microvm">microVM</dt><dd>要る装置だけに絞った、軽い仮想マシン（micro virtual machine）。OS を 1 つずつ持つ。この設計では Firecracker という公開の部品で動かす。</dd>
+      <dt id="g-vm">VM</dt><dd>1 台の機械の中に作る、仮想マシン（virtual machine）。この資料では microVM を指す。</dd>
       <dt id="g-host">機械（ホスト）</dt><dd>VM を載せて動かす本物の機械（host）。S1 では 15 台。サイトの住所を指す「ホスト」と紛れるので、この資料では「機械」と書く。</dd>
       <dt id="g-container">コンテナ</dt><dd>1 つの OS の中で、プログラムの見える範囲を分ける仕組み（container）。軽いが、カーネルは共有する。</dd>
       <dt id="g-kernel">カーネル</dt><dd>OS の中心のプログラム（kernel）。メモリや装置を分けて貸す。</dd>
       <dt id="g-hostname">ホスト</dt><dd>サイトの住所の、名前の部分（host name）。<code>https://crm.example/list</code> なら <code>crm.example</code>。</dd>
-      <dt id="g-egress">egress-proxy</dt><dd>VM の通信が必ず通る、外の関門。egress は「外へ出る」の意味。行き先の名前を見て、通すか止めるかを決める。</dd>
+      <dt id="g-egress">egress-proxy</dt><dd>VM の通信が必ず通る、外のゲート。egress は「外へ出る」の意味。行き先の名前を見て、通すか止めるかを決める。</dd>
       <dt id="g-ssrf">SSRF</dt><dd>相手のサーバーに、内部の住所へ代わりにつながせる攻撃（server-side request forgery）。好きな URL を開くブラウザは、放っておくとその道具になる。</dd>
       <dt id="g-allowlist">許可の一覧</dt><dd>つないでよいホストの並び（allowlist）。書いていないものは止める。</dd>
       <dt id="g-mcp">MCP</dt><dd>AI が外の道具を呼ぶための、共通の決まり（Model Context Protocol）。この設計では、開く、押す、読むなどの少ない道具だけを出す。</dd>
@@ -691,7 +691,7 @@ login.idp.example</code></pre>
       <dt id="g-control">操作権</dt><dd>ブラウザを動かせる側を 1 つに決める印（control lock）。移るたびに番号が増え、古い番号の命令は断る。</dd>
       <dt id="g-monotonic">単調時計</dt><dd>進むだけで、戻らない時計（monotonic clock）。経過の時間を測るのに使う。</dd>
       <dt id="g-crawler">クローラー</dt><dd>サイトのページを順に開いて読むプログラム（crawler）。その仕事をクロールと呼ぶ。</dd>
-      <dt id="g-robots">robots.txt</dt><dd>サイトの持ち主が「どこを読んでよいか」を書くファイル。書き方は RFC 9309 にある。鍵ではなく、意思を示す札。</dd>
+      <dt id="g-robots">robots.txt</dt><dd>サイトの持ち主が「どこを読んでよいか」を書くファイル。書き方は RFC 9309 にある。鍵ではなく、意思の表示。</dd>
       <dt id="g-botauth">Web Bot Auth</dt><dd>自動の訪問者が、HTTP の要求に署名を付けて名乗る方法。IETF の下書きの段階にある。</dd>
     </dl>
   </section>

@@ -356,7 +356,7 @@
     <p>Media Node は SFU のライブラリ mediasoup v3 で作ります。設計の文書は、その用語のまま書かれています。</p>
     <table>
       <tr><th>言葉</th><th>意味</th></tr>
-      <tr><td><a class="t" href="#g-worker">worker</a></td><td>C++ の子プロセス。CPU のコア 1 つで動く。Media Node は vCPU−2 個を持つ（残りの 2 つは制御のプロセスと網の処理に残す）</td></tr>
+      <tr><td><a class="t" href="#g-worker">worker</a></td><td>C++ の子プロセス。CPU のコア 1 つで動く。Media Node は vCPU−2 個を持つ（残りの 2 つは制御のプロセスとネットワークの処理に残す）</td></tr>
       <tr><td><a class="t" href="#g-router">router</a></td><td>会議ごと・worker ごとの部屋。worker をまたぐときは <code>pipeToRouter</code> でつなぐ</td></tr>
       <tr><td><a class="t" href="#g-transport">transport</a></td><td>参加者との 1 本の接続（ICE・DTLS）。1 人に送り用 1 本・受け用 1 本</td></tr>
       <tr><td><a class="t" href="#g-producer">producer</a></td><td>参加者が上げる 1 本の流れ（マイク・カメラ・画面）</td></tr>
@@ -414,10 +414,10 @@
       <tr><td>relay</td><td><a class="t" href="#g-turn">TURN</a> のサーバーが中継するアドレス。最後の手段</td></tr>
     </table>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="NAT の内側のブラウザと、公開の IP を持つ Media Node と、TURN のサーバー。まず UDP で直接つなぐ。UDP を閉じた網ではそれが通らず、TCP で直接つなぐ。443 番しか通らない網では、TURN の TLS 443 を経由して Media Node へ中継する">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="NAT の内側のブラウザと、公開の IP を持つ Media Node と、TURN のサーバー。まず UDP で直接つなぐ。UDP を閉じたネットワークではそれが通らず、TCP で直接つなぐ。443 番しか通らないネットワークでは、TURN の TLS 443 を経由して Media Node へ中継する">
         <g data-step="1">
           <rect x="20" y="20" width="220" height="180" rx="8" class="v-zone"/>
-          <text x="36" y="44" class="v-small">会社・家庭の網（NAT の内側）</text>
+          <text x="36" y="44" class="v-small">会社・家庭（NAT の内側）</text>
           <rect x="50" y="60" width="160" height="56" rx="6" class="v-box"/>
           <text x="130" y="84" class="v-mid">ブラウザ</text>
           <text x="130" y="104" class="v-small v-mid">候補を集めて並行に試す</text>
@@ -434,7 +434,7 @@
         </g>
         <g data-step="3">
           <path d="M292,66 L308,82 M308,66 L292,82" class="v-cross"/>
-          <text x="300" y="138" class="v-small v-mid v-ng">UDP を閉じた網では通らない</text>
+          <text x="300" y="138" class="v-small v-mid v-ng">UDP を閉じたネットワークでは通らない</text>
         </g>
         <g data-step="4">
           <path d="M210,104 H596" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
@@ -450,13 +450,13 @@
       <ol class="viz-cap">
         <li>ブラウザは NAT の内側にいる。Media Node は公開の IP を持ち、自分の host の候補（UDP と TCP）だけを出す。</li>
         <li>最初に試すのは UDP で直接つなぐ経路。遅れが最も小さい。</li>
-        <li>会社の網が UDP を閉じていると、この経路は通らない。</li>
-        <li>次の候補は TCP で直接。少数のポートを開けた網なら通る。</li>
-        <li>443 番しか通らない網では、TURN が TLS 443 で受けて Media Node へ中継する（品質は最も悪い）。途中の ③ TURN の UDP、④ TURN の TCP 3478 も候補にある。</li>
+        <li>会社のネットワークが UDP を閉じていると、この経路は通らない。</li>
+        <li>次の候補は TCP で直接。少数のポートを開けたネットワークなら通る。</li>
+        <li>443 番しか通らないネットワークでは、TURN が TLS 443 で受けて Media Node へ中継する（品質は最も悪い）。途中の ③ TURN の UDP、④ TURN の TCP 3478 も候補にある。</li>
       </ol>
       <figcaption>ICE は通りそうな経路を並行に試し、通った中で最も良いものを選ぶ。TURN は最後の手段</figcaption>
     </figure>
-    <p>Media Node は公開の IP を持つので <a class="t" href="#g-icelite">ICE Lite</a> で動き、自分の host の候補（UDP と TCP）だけを出します。ブラウザの NAT の外側のアドレスは、Media Node が受けた確認から peer-reflexive の候補として分かります。そのため、直接の経路に STUN のサーバーは要りません。UDP を閉じた会社の網のためには TURN を置きます。443 番しか通らない網でも、TLS の上で RTP を運べば参加できます（品質は最も悪い）。</p>
+    <p>Media Node は公開の IP を持つので <a class="t" href="#g-icelite">ICE Lite</a> で動き、自分の host の候補（UDP と TCP）だけを出します。ブラウザの NAT の外側のアドレスは、Media Node が受けた確認から peer-reflexive の候補として分かります。そのため、直接の経路に STUN のサーバーは要りません。UDP を閉じた会社のネットワークのためには TURN を置きます。443 番しか通らないネットワークでも、TLS の上で RTP を運べば参加できます（品質は最も悪い）。</p>
         <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/network-traversal.md">network-traversal.md</a> の 3〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0014-ice-strategy.md">ADR-0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0015-turn-coturn-and-ephemeral-credentials.md">0015</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">0013</a>。</div>
   </section>
 
@@ -518,7 +518,7 @@
         <button>新しい Node に新しい transport を作り、ICE と DTLS をやり直す</button>
         <button>TURN が自動で新しい Node へ中継し直すので、何もしない</button>
       </div>
-      <p class="why">ICE restart は、同じ Node のまま参加者の網が変わったとき（Wi-Fi からモバイルへ）の手段です。Node が替わると DTLS の相手も変わるので、新しい transport が要ります。目標は、音声を 5 秒以内に戻すことです（NFR-004、media-server-sfu.md の 9.3 節）。</p>
+      <p class="why">ICE restart は、同じ Node のまま参加者のネットワークが変わったとき（Wi-Fi からモバイルへ）の手段です。Node が替わると DTLS の相手も変わるので、新しい transport が要ります。目標は、音声を 5 秒以内に戻すことです（NFR-004、media-server-sfu.md の 9.3 節）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/media-server-sfu.md">media-server-sfu.md</a> の 9 節（障害と付け替え）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">ADR-0013</a>。</div>
   </section>
@@ -824,7 +824,7 @@
       <figcaption>epoch は持ち主の世代の番号。受け手の側が「見た最大より古い番号」を拒むので、持ち主が 2 人いても壊れない</figcaption>
     </figure>
     <div class="quiz" data-answer="2">
-      <p class="q">網の分断で、古い Actor（epoch 6）と新しい Actor（epoch 7）が同時に動きました。古い Actor の指示が Media Node に届くと？</p>
+      <p class="q">ネットワークの分断で、古い Actor（epoch 6）と新しい Actor（epoch 7）が同時に動きました。古い Actor の指示が Media Node に届くと？</p>
       <div class="opts">
         <button>後から Media Node に届いた指示が勝つ</button>
         <button>見た最大より小さい epoch の指示を拒む</button>

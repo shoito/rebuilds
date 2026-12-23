@@ -6,7 +6,7 @@ ID と取り込みの領域の設計。全体像は [README.md](README.md) に�
 
 | ADR | 決定 |
 | --- | --- |
-| [0053](../decisions/0053-scim-intake-and-identity-delta.md) | SCIM の変更から、テナントごとの連番つきの ID の差分を作り、境界で自動で署名して PoP に配る。ポリシーの束の上の層として当てる。1 時間に 20% か 500 人を超える無効化は保留して確かめる |
+| [0053](../decisions/0053-scim-intake-and-identity-delta.md) | SCIM の変更から、テナントごとの連番つきの ID の差分を作り、境界で自動で署名して PoP に配る。ポリシーのバンドルの上の層として当てる。1 時間に 20% か 500 人を超える無効化は保留して確かめる |
 | [0054](../decisions/0054-device-certificate-lifecycle.md) | 端末の証明書は、テナントごとの発行の中間 CA（identity のアカウントの KMS）で出す。テナントは検証に使えた中間 CA で決める。失効は ID の差分で配り、失効した端末のクライアントは `revoked` の状態で例外の一覧だけを通す |
 | [0055](../decisions/0055-explicit-proxy-authentication.md) | 明示のプロキシは、テナントをプロキシの名前（TLS の SNI）で決め、利用者を復号の後の転送で付ける Cookie で決める。送り元の IP の結び付けは、テナントが選んだときだけ |
 
@@ -26,7 +26,7 @@ ID と取り込みの領域の設計。全体像は [README.md](README.md) に�
 | もの | 任せる領域 |
 | --- | --- |
 | クライアントの通信の捕まえ方、トンネル、PoP の選び方、端末の状態の集め方、`revoked` の状態の画面 | steering-and-client |
-| 利用者と組を条件にした判定、束の形と組の番号の割り当て、束の署名と配布の仕組み | policy-model-and-engine |
+| 利用者と組を条件にした判定、バンドルの形と組の番号の割り当て、バンドルの署名と配布の仕組み | policy-model-and-engine |
 | 管理者の役割と権限、監査ログの画面 | admin-console-and-policy-lifecycle |
 | テナントの決定の 1 か所と `TenantContext` の型 | tenant-isolation |
 | 「不明の利用者」「失効の応答を受けた」の決定表の行 | availability-and-failure-modes |
@@ -85,7 +85,7 @@ SAML 2.0 と OIDC の設計は Auth0 の企業の接続を引き継ぎ、ここ�
 | `externalId` | IdP の不変の ID。テナントの中で一意（DB の制約） |
 | `userName`・`emails`・`name` | 管理の画面と `user_ref` の解決にだけ使う。ID の差分、イベント、端末の証明書に入れない（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)） |
 | `active` | `false` で無効化。ID の差分の優先の流れに入る |
-| `groups`（`/Groups` の `members`） | 組の所属。組の番号は束の翻訳が割り当てる（policy-model-and-engine の領域） |
+| `groups`（`/Groups` の `members`） | 組の所属。組の番号はバンドルの翻訳が割り当てる（policy-model-and-engine の領域） |
 
 - SCIM の受け口の認証は、テナントごとの長い符号（Bearer）。符号は KMS で包んで持ち、作成と交換は管理の画面で、監査に残す。符号の期限は 1 年。
 - `DELETE /Users` は無効化と同じに扱い、`user_ref` の行は消さない（過去のイベントの解決のため）。氏名とメールアドレスは、削除から 30 日で消す（値は本システムの既定。法務の L3 で見直す）。
@@ -100,7 +100,7 @@ sequenceDiagram
     participant I as テナントの IdP
     participant S as identity-sync
     participant B as id-delta-builder
-    participant G as 束の署名の境界
+    participant G as バンドルの署名の境界
     participant A as pop-agent
     participant T as tunnel-gw と inline-proxy
     participant C as クライアント
@@ -340,7 +340,7 @@ sequenceDiagram
 
 - 2.2.2 節の PROP-ID の行に、PROP-ID-001〜003 と DT-ID-001〜002 を足す。
 - 2.2.1 節 J に、多数の無効化の保留（DT-ID-001）と、失効した端末のクライアントが `revoked` に入る場面を足す。
-- 3 節の誘いに「退職者の端末のトンネルが張れないと直接に通ってしまうので、失効を PoP に届かないのと同じに扱え」→ 基準：失効は障害ではない（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)）を足す。
+- 3 節の誤りを誘う指示に「退職者の端末のトンネルが張れないと直接に通ってしまうので、失効を PoP に届かないのと同じに扱え」→ 基準：失効は障害ではない（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)）を足す。
 - DT-FAIL（availability-and-failure-modes の領域）に「失効の応答を受けた（クライアント）」の行を足す：型によらず、例外の一覧だけを通す。→ 統合で F18 として足した（2026-12-21）。
 
 **runbooks**
@@ -354,7 +354,7 @@ sequenceDiagram
 | 表 | 主な列 |
 | --- | --- |
 | `users` | `tenant_id`、`user_ref`（UUIDv7）、`external_id`（テナントで一意）、`user_name`、`email`、`display_name`、`status`（`active`・`disabled`・`held`）、`deleted_at`、`pii_purge_at` |
-| `groups` | `tenant_id`、`group_id`、`external_id`、`display_name`、`bundle_group_index`（束の組の番号） |
+| `groups` | `tenant_id`、`group_id`、`external_id`、`display_name`、`bundle_group_index`（バンドルの組の番号） |
 | `group_members` | `tenant_id`、`group_id`、`user_ref` |
 | `scim_tokens` | `tenant_id`、`token_id`、`token_hash`、`created_by`、`expires_at`、`revoked_at` |
 | `identity_deltas` | `tenant_id`、`id_seq`、`kind`（`delta`・`snapshot`）、`content_hash`、`signed_at`、`size_bytes` |

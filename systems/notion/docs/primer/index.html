@@ -819,7 +819,7 @@
     <ul>
       <li data-frag><strong>論理シャード</strong>：PostgreSQL のスキーマ（<code>shard042.blocks</code> など）。数は 480 で、本家に合わせて S1 から変えません。</li>
       <li data-frag><strong>物理クラスタ</strong>：実際の Aurora。S1 は 1 つに 480 スキーマを全部置き、負荷に応じて 480 を割り切れる数へ増やします。</li>
-      <li data-frag><strong>移し方</strong>：スキーマの束を<a class="t" href="#g-logrep">論理レプリケーション</a>で新しいクラスタへ写し、<a class="t" href="#g-shadowread">影の読み取り</a>で一致を確かめ、書き込みを止める（フェンス）短い時間で切り替えます（<a href="#resharding">次の節</a>）。</li>
+      <li data-frag><strong>移し方</strong>：スキーマのまとまりを<a class="t" href="#g-logrep">論理レプリケーション</a>で新しいクラスタへ写し、<a class="t" href="#g-shadowread">影の読み取り</a>で一致を確かめ、書き込みを止める（フェンス）短い時間で切り替えます（<a href="#resharding">次の節</a>）。</li>
     </ul>
     <p>テナントの分離は、シャードとは別に <a href="../../../../docs/primer/index.html#tenancy">RLS</a> で行います。同じスキーマに多くのワークスペースが同居するためです。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
@@ -830,16 +830,16 @@
 
   <section class="s" id="resharding">
     <h2>止めずに分ける：再シャーディング</h2>
-    <p>物理クラスタを増やすときは、論理シャードの束を新しいクラスタへ写し、利用者の待ちを数秒にとどめて書き込み先を切り替えます。1 回の切り替えは 8〜16 シャードずつです。</p>
+    <p>物理クラスタを増やすときは、論理シャードのまとまりを新しいクラスタへ写し、利用者の待ちを数秒にとどめて書き込み先を切り替えます。1 回の切り替えは 8〜16 シャードずつです。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 360" role="img" aria-label="API のルーターは shard_map を見て、今は移動元クラスタへ書く。論理レプリケーションで移す束を移動先へ写し、影の読み取りで 1% の問い合わせを移動先にも投げて照合する。切り替えでは、移動元をフェンスして書き込みを最大 10 秒待たせ、追いついたら逆向きの複製を張り、shard_map を移動先に更新する。7 日間は逆向きの複製で戻せる">
+      <svg class="viz" viewBox="0 0 800 360" role="img" aria-label="API のルーターは shard_map を見て、今は移動元クラスタへ書く。論理レプリケーションで移すまとまりを移動先へ写し、影の読み取りで 1% の問い合わせを移動先にも投げて照合する。切り替えでは、移動元をフェンスして書き込みを最大 10 秒待たせ、追いついたら逆向きの複製を張り、shard_map を移動先に更新する。7 日間は逆向きの複製で戻せる">
         <g data-step="1">
           <rect x="290" y="20" width="220" height="56" rx="6" class="v-box v-accent"/>
           <text x="400" y="44" class="v-mid">API のルーター</text>
           <text x="400" y="64" class="v-mid v-small v-mono">shard_map を見る</text>
           <rect x="20" y="180" width="260" height="100" rx="8" class="v-box"/>
           <text x="150" y="222" class="v-mid v-strong">移動元クラスタ</text>
-          <text x="150" y="246" class="v-mid v-small">移す論理シャードの束</text>
+          <text x="150" y="246" class="v-mid v-small">移す論理シャードのまとまり</text>
           <rect x="520" y="180" width="260" height="100" rx="8" class="v-box v-muted"/>
           <text x="650" y="222" class="v-mid v-strong">移動先クラスタ</text>
           <text x="650" y="246" class="v-mid v-small">Terraform で新しく作る</text>

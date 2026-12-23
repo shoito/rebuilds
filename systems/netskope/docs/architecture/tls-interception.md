@@ -18,7 +18,7 @@ TLS の復号の設計。テナントの CA の作り方（根と CSR）、HSM �
 - テナントの発行の CA の作成（本システムの根、テナントの PKI での CSR）、配布の状態、交換、停止
 - PoP の HSM の構成、鍵の写し、HSM の操作の役割
 - `pop-keyservice`：葉の証明書の作成、2 段目のキャッシュ、前もっての作成
-- 送り先の証明書の検証、信頼の一覧の束（`trust bundle`）、失効の情報、テナントの私的な CA
+- 送り先の証明書の検証、信頼の一覧のバンドル（`trust bundle`）、失効の情報、テナントの私的な CA
 - 接続の名前の決め方と、復号しない規則（証明書の固定、復号しない分類、テナントの指定、相互 TLS、互換）を当てる順序
 - QUIC と ECH の扱い
 
@@ -60,7 +60,7 @@ intent の守るべき振る舞いのうち、次の 3 つをこの領域が持�
 | 有効にできる証明書 | 復号に使える証明書の組は一度に 1 つ | 同上 |
 | 信頼できない送り先 | 既定で、信頼できない証明書の送り先への接続を止める。顧客は信頼する CA を足せ、足した CA はそのテナントにだけ効く。以前は全体の設定で許すしかなかった | 同上 |
 | 復号の規則 | 動作は Do Not Decrypt と Decrypt。条件は送り元と送り先の場所、分類、ドメイン（SNI）、利用者と組、アプリ、入口の種類、OS。条件の間は「かつ」、条件の中は「いずれか」。規則は順序を持つ | [Add a Policy for SSL Decryption](https://docs.netskope.com/en/add-a-policy-for-ssl-decryption-2/)（2026-12-21） |
-| 復号しない分類の既定 | 上の頁には既定の分類が書かれていない | **未検証** |
+| 復号しない分類の既定 | 上のページには既定の分類が書かれていない | **未検証** |
 | 証明書を固定したアプリ | 既定で通り道から外す。管理者が独自のアプリを足せる | [architecture/README.md](README.md) の 1.4 節（本文は**未検証**） |
 | QUIC | クライアントが、Windows と macOS の Chrome・Edge・Firefox の QUIC を止め、HTTPS に戻させる | Netskope Community の [A "QUIC" Primer](https://community.netskope.com/next-gen-swg-2/a-quic-primer-to-how-netskope-handles-the-quick-udp-internet-connections-protocol-928)（2026-12-21。2023 年の利用者の投稿で、公式の文書ではない。**未検証**） |
 | 葉の証明書の有効期間、CA の鍵の保管の方式（顧客の HSM の形を除く）、失効の確かめ方、ECH の扱い | 公式の資料で確かめられなかった | **未検証** |
@@ -71,7 +71,7 @@ intent の守るべき振る舞いのうち、次の 3 つをこの領域が持�
 | --- | --- | --- | --- |
 | CA の秘密鍵の取り込み | 顧客の CA の秘密鍵を取り込める（BYOK） | 受けない。本システムの根か CSR だけ | 顧客の社内の根の鍵が本システムに来ると、漏れの範囲が顧客の社内の全部に広がる（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
 | 既定の CA | 本家の共通の根と中間の CA | テナントごとの根（本システムが作る）か、テナントの PKI の CSR | 1 つの鍵の漏れを 1 つのテナントに閉じる（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
-| 顧客の手元の HSM | KMIP で顧客の HSM が署名する形がある | S1 では持たない | 葉の作成ごとに顧客の網へ問い合わせることになり、[ADR-0001](../decisions/0001-platform-and-stack.md) の「データプレーンは外に問い合わせない」に反する（10 節） |
+| 顧客の手元の HSM | KMIP で顧客の HSM が署名する形がある | S1 では持たない | 葉の作成ごとに顧客のネットワークへ問い合わせることになり、[ADR-0001](../decisions/0001-platform-and-stack.md) の「データプレーンは外に問い合わせない」に反する（10 節） |
 
 ## 4. 設計
 
@@ -87,7 +87,7 @@ flowchart LR
     hsm1["HSM 1"]
     hsm2["HSM 2"]
     other["もう一方の PoP の HSM 2 台"]
-    agent["pop-agent<br/>trust bundle、束"]
+    agent["pop-agent<br/>trust bundle、バンドル"]
     cat["catalog-service<br/>信頼の一覧、CRL"]
     api["admin-api<br/>CA の依頼、CSR"]
 
@@ -104,7 +104,7 @@ flowchart LR
 
 - `pop-keyservice` は PoP に 2 つ置き、どちらも両方の HSM を使う（[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md)）。`inline-proxy` は、キャッシュの鍵 `(tenant_id, SAN の組のハッシュ)` のハッシュで 2 つに振り分け（2 段目に同じ葉を 2 つ持たない）、片方が止まればもう片方を使う。
 - `pop-keyservice` の HSM の役割は、テナントの CA の鍵では「署名」だけ。仮の扱い（2026-12-23）：PoP の包みの鍵では「包みを開ける」だけの別の役割を使う（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)）。確認：セキュリティ、Dev（テックリード）（DOC-053）。鍵の作成・写し・停止・廃棄は、人の 2 人の役割で HSM を操作する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
-- 信頼の一覧と失効の情報は `catalog-service` が束にし、`pop-agent` が署名を確かめて入れ替える（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)）。
+- 信頼の一覧と失効の情報は `catalog-service` がバンドルにし、`pop-agent` が署名を確かめて入れ替える（[ADR-0030](../decisions/0030-upstream-trust-store-and-revocation.md)）。
 
 ### 4.2 テナントの CA の状態
 
@@ -167,7 +167,7 @@ sequenceDiagram
     PKI-->>A: 発行の CA の証明書と連鎖
     A->>API: 証明書を上げる
     API->>API: 公開鍵の一致と CA の制約を確かめる
-    API->>K: 証明書を束で配る（distributing）
+    API->>K: 証明書をバンドルで配る（distributing）
 ```
 
 - 本システムの根の方式では、CSR の代わりに、テナントごとの根の鍵も HSM で作り、根で発行の CA に署名する。根の鍵はふだん使わない（発行の CA の交換の時だけ、2 人の操作で使う）。根の証明書は 10 年、発行の CA は 2 年（本システムの値）。
@@ -241,9 +241,9 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 ### 4.8 QUIC と ECH
 
 - QUIC：S1 では復号しない。クライアントが UDP/443 の送り先への通信を止め、ブラウザを TCP の HTTP/2 に戻させる（steering-and-client の領域）。PoP は利用者の UDP/443 を受けない。HTTP/3 の利用の割合を見張り、復号を始めるかは別の ADR（`decide_after`）で決める。
-- ECH：外側の名前しか見えない接続は、DT-TLS-2 で「分からない」になり、復号しない。目録の束に「ECH の外側の名前の一覧」を持つ。`name_unknown` の率を見張り、増えたら、クライアントでの DNS の HTTPS の記録の扱い（ECH の設定の取り除き）を steering-and-client の領域で検討する。
+- ECH：外側の名前しか見えない接続は、DT-TLS-2 で「分からない」になり、復号しない。目録のバンドルに「ECH の外側の名前の一覧」を持つ。`name_unknown` の率を見張り、増えたら、クライアントでの DNS の HTTPS の記録の扱い（ECH の設定の取り除き）を steering-and-client の領域で検討する。
 
-### 4.9 例：朝の山の葉の作成
+### 4.9 例：朝のピークの葉の作成
 
 月曜の 08:50〜09:10、東京の PoP がすべての通信を受けている（大阪は保守で drain 中）。S1 の最大の新しい TLS の接続 2 万件/秒が来る。
 
@@ -269,7 +269,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 | HSM の 2 台の停止 | 同上 | 2 段目と 1 段目にある葉で復号を続ける。ない名前は `leaf_cert.error`（DT-FAIL-1 の F03・F04） | 1 台でも戻れば作成を再開。PoP の drain を Ops が判断（[runbooks/pop-failover.md](../runbooks/pop-failover.md)） |
 | `pop-keyservice` の 1 つの停止 | `inline-proxy` の取得の失敗 | もう 1 つの `pop-keyservice` を使う | 自動で再起動。2 段目は前もっての作成の名前から埋め直す |
 | 葉の取得の時間切れ（50ms） | `inline-proxy` の時間の予算 | `leaf_cert.timeout`（DT-FAIL-1 の F03・F04） | — |
-| `trust bundle` の配布の停止（制御の面の障害） | 束の古さ | 古い一覧と失効の集合で検証を続ける。48 時間で Ops に知らせる | 制御の面の回復の後に入れ替え |
+| `trust bundle` の配布の停止（制御の面の障害） | バンドルの古さ | 古い一覧と失効の集合で検証を続ける。48 時間で Ops に知らせる | 制御の面の回復の後に入れ替え |
 | CA の鍵の漏れの疑い | HSM の記録の照らし合わせ、外からの報告 | そのテナントの CA を `suspended` にする | [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) |
 | テナントの CA の証明書の期限切れ（CSR の方式で交換が遅れた） | 期限の 90・30・7 日前の知らせ | 期限の後は葉を作れない（`leaf_cert.error` と同じ扱い）。端末は葉を信じない | テナントの PKI で新しい CSR に署名 |
 
@@ -321,7 +321,7 @@ DT-TLS-1（復号しない規則を当てる順序。上から最初に当たっ
 - 拒否の側のテスト：期限切れ、名前の違い、自己署名、失効、弱い鍵の送り先の証明書。CA の制約を満たさない CSR の応答（`basicConstraints` がない、公開鍵が違う）。
 - 障害の注入：HSM の 1 台・2 台の停止、`pop-keyservice` の停止、葉の取得の時間切れ。結果が [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表と一致する。
 - 試験の CA と鍵はソフトウェアの鍵（試験だけ）で、本番と同じ発行の部品を使う（[quality.md](../quality.md) の 2.4 節）。本番の CA の鍵を試験に使わない。
-- 負荷：朝の山で HSM の署名が 500 件/秒以下、TLS の握手の追加 p99 30ms。
+- 負荷：朝のピークで HSM の署名が 500 件/秒以下、TLS の握手の追加 p99 30ms。
 
 ## 9. Story の候補
 
@@ -370,9 +370,9 @@ roadmap の E5 の `tls-mint-poc`・`tenant-ca-provisioning`・`leaf-cert-cache`
 | Aurora `tenant_cas` | `tenant_id`、`generation`、`method`（`brand_root`・`csr`）、`state`（DT-TLS-4）、`hsm_key_label`、`csr_pem`、`cert_pem`、`chain_pem`、`not_after`、`approved_by`（2 人）、`state_changed_at` |
 | Aurora `tenant_trusted_cas` | `tenant_id`、`cert_pem`、`crl_url`、`added_by`、`added_at` |
 | `tenant_tls_bypass`（データモデルではポリシーのバージョンの `content.settings.tls_bypass` の節。表にしない。[data-model.md](data-model.md) の 7 節の N8） | `tenant_id`、種類（名前、宛先、分類）、値、`added_by` |
-| 束 `trust bundle` | バージョン、根の一覧、失効の集合（発行者、番号）、ECH の外側の名前の一覧、互換のための復号しない一覧、署名 |
+| バンドル `trust bundle` | バージョン、根の一覧、失効の集合（発行者、番号）、ECH の外側の名前の一覧、互換のための復号しない一覧、署名 |
 | HSM の記録の照らし合わせ | `pop_id`、日付、`tenant_id`、署名の数（HSM と `pop-keyservice`）、取り出しの試みの数、食い違い |
 
 ## 未決の問い（intent へ）
 
-- **PM の判断待ちの候補**：顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか。本家にはある（3 節）。受けると、葉の作成ごとに顧客の網へ問い合わせることになり、データプレーンの独立（[ADR-0001](../decisions/0001-platform-and-stack.md)）と遅れ（NFR-001）に反する。推奨は「受けない。CSR の方式で顧客の PKI を使う」。
+- **PM の判断待ちの候補**：顧客の手元の HSM（KMIP）で署名する形を、後の Epic で受けるか。本家にはある（3 節）。受けると、葉の作成ごとに顧客のネットワークへ問い合わせることになり、データプレーンの独立（[ADR-0001](../decisions/0001-platform-and-stack.md)）と遅れ（NFR-001）に反する。推奨は「受けない。CSR の方式で顧客の PKI を使う」。

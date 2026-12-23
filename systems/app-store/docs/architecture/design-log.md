@@ -27,7 +27,7 @@
 | 自動で認める返金が「二重の請求と措置だけ」 | 計算で決まる返しと、閉じた注文の遅れた成功を足した | [ADR-0009](../decisions/0009-money-ledger-tax-and-payouts.md) |
 | チャージバックで、開いた時に開発者の口座から引く（DT-RFN-2）か、負けた時か（台帳の 8.1 節） | 負けた時だけ。開いている間は `suspense:chargeback` に置く | [refunds-and-notifications.md](refunds-and-notifications.md) の DT-RFN-2、[ADR-0062](../decisions/0062-chargebacks-and-entitlements.md) |
 | 「名前の完全な一致はいつも先頭」では、一般の語を名前に取った者が検索を占める | 一般の語だけの名前は、式で並べる | [ADR-0011](../decisions/0011-search-ranking-and-review-integrity.md) |
-| 起動の合図を 1 件ごとに数えると、「端末のアプリは集計だけ」と両立しない | アカウントと結ばない札で、28 日後に 1 ビットだけ | [ADR-0011](../decisions/0011-search-ranking-and-review-integrity.md)、[device-contract.md](device-contract.md) の 10 節 |
+| 起動の合図を 1 件ごとに数えると、「端末のアプリは集計だけ」と両立しない | アカウントと結ばないチケットで、28 日後に 1 ビットだけ | [ADR-0011](../decisions/0011-search-ranking-and-review-integrity.md)、[device-contract.md](device-contract.md) の 10 節 |
 | 譲渡の対応表が PROP-PRV-1（開発者をまたいで同じ人と分からない）に反する | 譲渡したそのアプリの分だけを例外とした | [ADR-0012](../decisions/0012-privacy-and-minors.md) |
 | 段階のリリースの自動の停止、チャンクの大きさ、URL の期限が、ADR-0006 と領域で違う | 領域の値（下限での判定、詰め合わせ 8 MiB、4 分）に揃えた | [ADR-0006](../decisions/0006-variant-delta-and-staged-distribution.md) |
 | A4 の後、直したビルドが出ないことを、定期購入の側が知る出来事がない | 7 日で `enforcement.unresolved` を送る | [enforcement.md](enforcement.md) の 6.1 節、[subscriptions.md](subscriptions.md) の 4 節 |
@@ -92,9 +92,9 @@
 | [app-catalog-and-submission.md](app-catalog-and-submission.md) | `catalog`：`apps`、`builds`、`versions`・`version_revisions`、`listing_revisions`・`listing_snapshots`、`submissions`、`remote_behaviors`、`releases`、`product_revisions` |
 | [automated-analysis.md](automated-analysis.md) | `catalog`：`analysis_runs`、`findings`、`variant_digests`、`behaviour_profiles`、`similarity_fingerprints`、`recheck_selections`、`malware_signatures` |
 | [review-pipeline.md](review-pipeline.md) | `catalog`：`submissions`（状態の列）、`review_events`、`review_decisions`、`decision_annotations`、`review_evidence`、`guideline_clauses`、`precedents`、`second_reviews`、`appeals`、`reviewer_profiles`、`deferred_issues` |
-| [signing-and-keys.md](signing-and-keys.md) | `catalog`：`developer_certificates`、`review_decision_signatures`。`signing-prod`：`signing_ledger`、`signer_registry`。端末：信頼の束（番号、中間の鍵、方式の組） |
+| [signing-and-keys.md](signing-and-keys.md) | `catalog`：`developer_certificates`、`review_decision_signatures`。`signing-prod`：`signing_ledger`、`signer_registry`。端末：信頼のバンドル（番号、中間の鍵、方式の組） |
 | [distribution.md](distribution.md) | `catalog`：`variants`、`packs`、`manifest_packs`、`releases`、`rollouts`、`rollout_events`。端末：`device_ref`、取得の途中の状態、手元のチャンクの索引 |
-| [device-contract.md](device-contract.md) | `catalog`：`device_contract_versions`。端末：信頼の束、一覧の 2 つの写し、`launch-index`、アプリごとの最大の番号、入れた目録、取得の途中の状態 |
+| [device-contract.md](device-contract.md) | `catalog`：`device_contract_versions`。端末：信頼のバンドル、一覧の 2 つの写し、`launch-index`、アプリごとの最大の番号、入れた目録、取得の途中の状態 |
 | [enforcement.md](enforcement.md) | `catalog`：`enforcement_cases`、`enforcement_actions`、`enforcement_events`、`enforcement_approvals`、`stoplist_publications`、`enforcement_notices`。別の置き場所：`stop_reach` |
 | [purchases-and-entitlements.md](purchases-and-entitlements.md) | `commerce`：`purchase_intents`、`orders`、`payment_attempts`、`transactions`、`entitlement_events`、`entitlements`、`app_account_refs`。端末：アプリごとの権利の証明、見たことのある最大のサーバーの時刻、機器の鍵の指紋、終わっていない `purchase_intent_id` |
 | [subscriptions.md](subscriptions.md) | `commerce`：`subscriptions`、`subscription_periods`、`subscription_anchors`、`subscription_changes`、`billing_holds`、`price_consents`、`offer_redemptions`、`orders`（足す列） |

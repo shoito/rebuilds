@@ -66,7 +66,7 @@
 | ログの水準 | `KERN_EMERG` 0、`ALERT` 1、`CRIT` 2、`ERR` 3、`WARNING` 4、`NOTICE` 5、`INFO` 6、`DEBUG` 7 | 同上 |
 | POSIX の扱い | POSIX はカーネルの記録の読み出しを決めない。`dmesg` は POSIX のユーティリティにない | [POSIX の utilities の索引](https://pubs.opengroup.org/onlinepubs/9799919799/idx/utilities.html)（2026-12-19。[userland-and-libc.md](userland-and-libc.md) の 3 節と同じ） |
 | フレームの記録 | AAPCS64 の 6.4.6：フレームの記録は 2 つの 64 ビットの値。低い番地が 1 つ前のフレームの記録を指し、高い番地が入口の LR。鎖の終わりは番地 0。どこまで記録を保つかはプラットフォームが 4 段から選ぶ | [AAPCS64（Issue 2026Q3）](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)（2026-12-19） |
-| 例外のレジスタ | `ESR_EL1`（理由の種類はビット 31:26）、`FAR_EL1`（フォルトの番地）、`ELR_EL1`（戻る番地）、`SPSR_EL1` | Arm のシステムレジスタの文書（DDI 0601）。種類の値は [boot-and-platform.md](boot-and-platform.md) の 3 節（公式の頁での照合は**未検証**） |
+| 例外のレジスタ | `ESR_EL1`（理由の種類はビット 31:26）、`FAR_EL1`（フォルトの番地）、`ELR_EL1`（戻る番地）、`SPSR_EL1` | Arm のシステムレジスタの文書（DDI 0601）。種類の値は [boot-and-platform.md](boot-and-platform.md) の 3 節（公式のページでの照合は**未検証**） |
 | 時刻の元 | `CNTVCT_EL0` と `CNTFRQ_EL0` | [boot-and-platform.md](boot-and-platform.md) の 3 節 |
 | virtio のコンソールの非常の書き込み | `VIRTIO_CONSOLE_F_EMERG_WRITE`（2）のとき、設定の欄 `emerg_wr` に書いて 1 文字を出す | [virtio 1.3 の 5.3](https://docs.oasis-open.org/virtio/virtio/v1.3/virtio-v1.3.html)（2026-12-19） |
 | 2 つの場のコンソールが `EMERG_WRITE` を出すか | 公式の資料に記述がない | **未検証**（`vz-devicetree-poc`、`ci-qemu-parity-poc`） |

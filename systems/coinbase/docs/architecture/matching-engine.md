@@ -49,7 +49,7 @@ intent の守るべき振る舞いのうち、次の 3 つをこの領域が持�
 | 自己約定の防止 | 既定は `dc`（小さいほうを取り消し、大きいほうを減らす。同じ数量なら両方を取り消す）。`co`・`cn`・`cb` もある。テイカーの指定が優先する | 同上 |
 | 成行と `dc` | 金額の指定の成行の買いは、金額を減らす。数量と金額の両方の指定では数量を減らす | 同上 |
 | 配信の型 | `full` の経路に `received`・`open`・`done`・`match`・`change`・`activate` の型がある | [Channels](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels)（2026-11-15） |
-| 期限の種類（`gtt`・`fok` など）、`post_only` の振る舞い、価格の帯、板の状態の種類 | 上の頁には書かれていない。注文の API の頁は確認できなかった | **未検証** |
+| 期限の種類（`gtt`・`fok` など）、`post_only` の振る舞い、価格の帯、板の状態の種類 | 上のページには書かれていない。注文の API のページは確認できなかった | **未検証** |
 | エンジンの実装、言語、配置、遅れ、スナップショットの方式 | 公式の資料で確かめられなかった | **未検証** |
 
 本家と違うのは自己約定の防止の既定だけで、[README.md](README.md) の 1.4 節に書いた。
@@ -106,7 +106,7 @@ intent の守るべき振る舞いのうち、次の 3 つをこの領域が持�
 ### 4.3 板の持ち方
 
 - 価格の段は、買いと売りのそれぞれ `BTreeMap<価格, 段>` で持つ。段の中は `seq` の順の待ち行列（`VecDeque`）にする（ADR-0003）。
-- `order_id` から注文を引く索引は `BTreeMap<order_id, 位置>` にする。`HashMap` は使わない（反復の順序に依らないことを型で守る。[quality.md](../quality.md) の 3 節の誘い）。
+- `order_id` から注文を引く索引は `BTreeMap<order_id, 位置>` にする。`HashMap` は使わない（反復の順序に依らないことを型で守る。[quality.md](../quality.md) の 3 節の誤りを誘う指示）。
 - 段の中の取り消しは、待ち行列の要素に印を付け、先頭に来たときに捨てる。段の合計の数量は印を付けたときに減らす。
 - 口座ごとに、板にある注文の数を `BTreeMap<account_id, 数>` で持つ。`NewOrder` に付いた上限を超える注文は `too_many_open_orders` で拒む（上限の値は [order-entry-and-risk.md](order-entry-and-risk.md) の 4.8 節）。
 - 先に届いた取り消しの印（`order_id` と、期限の `ts`）を持つ。後から届いた同じ `order_id` の注文は、板に入れずに `OrderDone(canceled)` にする（[ADR-0018](../decisions/0018-cancel-idempotency-and-early-cancel.md)）。印は 60 秒（`ts` で数える）で消す。

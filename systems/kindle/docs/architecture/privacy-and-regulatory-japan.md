@@ -51,7 +51,7 @@ e-Gov の法令の本文を 2026-12-23 に読んだ。右の列は問いであ�
 | 景品表示法 第 5 条 | 優良誤認・有利誤認などの表示をしない | 元の値段、期間限定、順位（L10） |
 | 民法 第 5 条・第 21 条 | 未成年者の、同意のない法律行為は取り消せる。詐術を用いたときは取り消せない | 取り消しの後の利用と、作者への支払い（L12） |
 
-申し込みの段階の表示について消費者庁が出している指針は、頁を取れなかった（403）。中身は**未検証**である。
+申し込みの段階の表示について消費者庁が出している指針は、ページを取れなかった（403）。中身は**未検証**である。
 
 本家のプライバシーに関わる事実は、ADR-0012 の Context にある。本家が作者に見せる数の下限を持つかは、公式の資料で確かめていない（**未検証**）。
 
@@ -266,7 +266,7 @@ flowchart TD
 | `legal.adult_works` | L13（P7） | `adult` の本 | `close` | 受け付け |
 | `legal.advisory_min_age` | L13 | `advisory` の本 | `strict`：18 歳未満に売らない | — |
 | `legal.withdrawal_use_stop` | L14 | W4 での、買った人の利用の停止（revisions-and-withdrawals） | `close` | W4 の利用の停止 |
-| `legal.dictionary_share_alike` | L15 | JMdict から作った束の配り方と、更新の間隔（search-and-dictionary） | `close` | E13 の `dict-pack` の和英の束 |
+| `legal.dictionary_share_alike` | L15 | JMdict から作ったパックの配り方と、更新の間隔（search-and-dictionary） | `close` | E13 の `dict-pack` の和英のパック |
 | `legal.claim.*` | L14 | 申し立ての期限（同上） | `strict`：担当が案件ごとに期限を入れる | — |
 
 - **買った本を開く、メモを見る、本人が消す、の 3 つは、どの行の「閉じるもの」にも入れない。**

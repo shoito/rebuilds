@@ -6,7 +6,7 @@ PoP（東京と大阪）の機器の構成、PoP の中の負荷の分散、`gsl
 
 この領域が持つもの：
 
-- PoP の機器の構成（処理の機械、HSM、経路の機器、管理の網）
+- PoP の機器の構成（処理の機械、HSM、経路の機器、管理ネットワーク）
 - PoP の中の負荷の分散（ECMP）と、機械と PoP の drain
 - `gslb` の健康の判定と候補の返し方
 - AS 番号と IP のブロックの割り振り、経路の広告
@@ -22,7 +22,7 @@ PoP（東京と大阪）の機器の構成、PoP の中の負荷の分散、`gsl
 | クライアントの PoP の選び方と切り替えの時間 | [steering-and-client.md](steering-and-client.md) |
 | PoP の停止の時の決定表の行 | [availability-and-failure-modes.md](availability-and-failure-modes.md) |
 | HSM の鍵の作り方と写し、葉の証明書 | tls-interception |
-| PoP と AWS の専用線、制御の面の網、DR | infrastructure |
+| PoP と AWS の専用線、制御の面のネットワーク、DR | infrastructure |
 | PoP への段階の出し方（デプロイ） | delivery |
 | 機器の構成の管理（Ansible）と変更の承認の流れ | infrastructure、delivery |
 | 電気通信事業法の該当性（法務の L1） | regulatory-compliance-japan |
@@ -52,16 +52,16 @@ PoP（東京と大阪）の機器の構成、PoP の中の負荷の分散、`gsl
 
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
-| 網の大きさと機能 | 120 以上のデータセンター・80 以上の地域。どのデータセンターも全機能を持つ。bare metal の上の single-pass の処理 | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)（[README.md](README.md) の 1.4 節。2026-12-21） |
+| ネットワークの大きさと機能 | 120 以上のデータセンター・80 以上の地域。どのデータセンターも全機能を持つ。bare metal の上の single-pass の処理 | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)（[README.md](README.md) の 1.4 節。2026-12-21） |
 | 日本の場所 | 全機能のデータセンターの地図に TOKYO と OSAKA-KOBE | 同上 |
 | GSLB | 送り元の IP の位置から近いデータセンターを既定で 10 返す | [Netskope Client Network Configuration](https://docs.netskope.com/en/netskope-client-network-configuration)（2026-12-21） |
 | 専用の送り出しの IP | データセンターごとに顧客専用の IP を割り当てる。ライセンスが要り、既定では有効でない。全データセンターで 2 つずつ割り当てた例がある | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)、[Dedicated Egress IP のデータシート（2024-11）](https://www.netskope.com/wp-content/uploads/2023/01/2024-11-Dedicated-Egress-IPs-DS-617-5.pdf)（統合でデータシートの本文を確かめた：テナントに固有の固定の IP、日本を含む地域ごとのライセンス。データセンターあたりの数は本文になく、ライセンスと 2 つずつの例は[コミュニティの投稿](https://community.netskope.com/tenant-administration-102/considerations-when-enabling-deip-7891)で**未検証**。2026-12-21） |
 | peering | 公開と非公開の peering を持つ | [NewEdge のデータシート（2025-03）](https://www.netskope.com/wp-content/uploads/2022/12/2025-03-NewEdge-DS-333-11.pdf)（検索の結果の要約で確かめた。peering の数は**未検証**。2026-12-21） |
 | 顧客の拠点との接続 | NewEdge Express Connect は BGP で主と従の経路を決める | [NewEdge Express Connect](https://docs.netskope.com/en/newedge-express-connect)（検索の結果の要約で確かめた。2026-12-21） |
-| 可用性と遅れの SLA | 公開の頁に、インラインのサービスの可用性 99.999%、処理の遅れが復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の SLA の記述がある | [NewEdge の頁](https://www.netskope.com/netskope-one/newedge)、[2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance)（検索の結果の要約で確かめた。頁の本文は取り出せず、契約の文書は**未検証**。2026-12-21） |
+| 可用性と遅れの SLA | 公開のページに、インラインのサービスの可用性 99.999%、処理の遅れが復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の SLA の記述がある | [NewEdge のページ](https://www.netskope.com/netskope-one/newedge)、[2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance)（検索の結果の要約で確かめた。ページの本文は取り出せず、契約の文書は**未検証**。2026-12-21） |
 | PoP の中の構成、負荷の分散、DDoS の守りの方式、エニーキャスト | 公式の資料で確かめられなかった | **未検証**（2026-12-21） |
 
-- 可用性と遅れの SLA の値は、統合（2026-12-21）で [README.md](README.md) の 1.4 節にもこの記述を書き、値は**未検証**のままにした（頁の本文を取り出せなかった）。本システムの目標（NFR-001 の p99 20ms、NFR-004 の 99.99%）は変えない。
+- 可用性と遅れの SLA の値は、統合（2026-12-21）で [README.md](README.md) の 1.4 節にもこの記述を書き、値は**未検証**のままにした（ページの本文を取り出せなかった）。本システムの目標（NFR-001 の p99 20ms、NFR-004 の 99.99%）は変えない。
 
 ## 4. 設計
 
@@ -79,7 +79,7 @@ flowchart TB
     nodes["pop-node ×10<br/>tunnel-gw、inline-proxy、scan-broker<br/>pop-agent、log-spool"]
     ks["key-node ×2<br/>pop-keyservice"]
     hsm["HSM ×2<br/>テナントの CA の鍵"]
-    mgmt["管理の網<br/>構成、計測、束の取得"]
+    mgmt["管理ネットワーク<br/>構成、計測、バンドルの取得"]
     dx["専用線<br/>AWS 東京"]
 
     tr1 --> rt
@@ -96,10 +96,10 @@ flowchart TB
 | 機器 | 役割 | 決定 |
 | --- | --- | --- |
 | `pop-node` | データプレーンの部品を全部同じ機械で動かす。1 つの流れは 1 つの機械で終わる（REQ-POP-1） | [ADR-0019](../decisions/0019-pop-node-layout-and-ecmp-drain.md) |
-| `key-node` | `pop-keyservice`（葉の作成と 2 段目のキャッシュ）を動かす小さな機械 2 台。管理の網と HSM の網にだけつなぐ | ADR-0019、[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
+| `key-node` | `pop-keyservice`（葉の作成と 2 段目のキャッシュ）を動かす小さな機械 2 台。管理ネットワークと HSM のネットワークにだけつなぐ | ADR-0019、[ADR-0029](../decisions/0029-leaf-certificate-cache-and-premint.md) |
 | HSM | テナントの CA の鍵。PoP ごとに 2 台で、HSM の機能で写す | [ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)、[ADR-0028](../decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md) |
 | 経路の機器 | 回線と IX の終端、BGP、ECMP（resilient hashing）、入口の ACL、送り出しのポートの範囲での振り分け | ADR-0019、[ADR-0021](../decisions/0021-egress-ip-pools-and-stickiness.md)、[ADR-0022](../decisions/0022-transit-peering-and-ddos-defense.md) |
-| 管理の網 | 機器の構成、計測、`pop-agent` の束の取得、`log-spool` の送り出し。利用者の通信の網と分ける | ADR-0019 |
+| 管理ネットワーク | 機器の構成、計測、`pop-agent` のバンドルの取得、`log-spool` の送り出し。利用者の通信用ネットワークと分ける | ADR-0019 |
 
 - `pop-node` の中の部品は、プロセスごとに CPU とメモリの上限（cgroup）を持つ。提供者の検査の SDK は別のプロセスで、ネットワークを持たない（[ADR-0009](../decisions/0009-inspection-engines-boundary.md)）。
 - 葉のキャッシュは 2 段で、1 段目は各 `pop-node` の `inline-proxy`、2 段目は `pop-keyservice` が持つ（[tls-interception.md](tls-interception.md)、ADR-0029）。
@@ -164,7 +164,7 @@ stateDiagram-v2
 | すべての PoP が上のどれかで外れる | — | — | 外さずに、最後に健康だった一覧を返す（REQ-POP-3） |
 
 - 答えの有効期間は 5 分。クライアントは前回の一覧を持つ（ADR-0003）。
-- 2 つの `gslb` の判定が食い違う（PoP の間の網の分断）ときは、クライアントは届いた `gslb` の答えを使う。
+- 2 つの `gslb` の判定が食い違う（PoP の間のネットワークの分断）ときは、クライアントは届いた `gslb` の答えを使う。
 
 ### 4.5 送り出しの IP
 
@@ -238,7 +238,7 @@ sequenceDiagram
 | 機械の過負荷 | CPU・メモリ・流れの数（ADR-0064） | `shedding`。新しい流れを他の機械へ | 30 秒解けたら戻す |
 | PoP の半分以上の機械が過負荷 | `pop-agent` | `gslb` に `degraded`。新しい端末を他の PoP へ | 解けたら `ok` |
 | 回線の事業者 1 つの停止 | BGP のセッションの切断 | もう 1 つの事業者と IX で受ける | 事業者の復旧 |
-| 両方の事業者の停止、PoP の外の網の分断 | `gslb` の外からの確かめ | PoP を `down`、クライアントは次の PoP へ | [runbooks/pop-failover.md](../runbooks/pop-failover.md) |
+| 両方の事業者の停止、PoP の外のネットワークの分断 | `gslb` の外からの確かめ | PoP を `down`、クライアントは次の PoP へ | [runbooks/pop-failover.md](../runbooks/pop-failover.md) |
 | HSM 1 台の停止 | `pop-keyservice` の健康 | もう 1 台で作る | HSM の復旧（tls-interception） |
 | HSM 2 台の停止 | 同上 | 葉のキャッシュで続け、キャッシュにない名前は DT-FAIL-1 の行 | 同上 |
 | 帯域を埋める攻撃 | 契約の帯域の 80% と攻撃の形 | /24 を洗浄のサービスへ迂回 | 当番が戻す |
@@ -260,9 +260,9 @@ sequenceDiagram
 
 ## 7. セキュリティ
 
-- 管理の網を利用者の通信の網と分ける。PoP の管理の網に、AI エージェントの経路を作らない（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- 管理ネットワークを利用者の通信用ネットワークと分ける。PoP の管理ネットワークに、AI エージェントの経路を作らない（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 - 経路の機器と BGP の変更は Ops の 2 人の承認で適用し、ROA と照らす。
-- HSM は PoP の中で、管理の網からだけ操作できる。HSM の操作の役割は人の 2 人（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。
+- HSM は PoP の中で、管理ネットワークからだけ操作できる。HSM の操作の役割は人の 2 人（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。
 - 機器の盗難：PoP の機械の永続のディスクに置くテナントの秘密は、テナントごとのデータの鍵で暗号化する（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。
 - 送り出しの IP の悪用（本システムの IP からの攻撃と見なされる）：テナントの資源の上限と、送り先ごとの同時の接続の上限で抑え、送り出しの IP の評判を見張る。
 

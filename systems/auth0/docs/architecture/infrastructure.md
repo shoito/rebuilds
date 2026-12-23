@@ -29,7 +29,7 @@ AWS 上の構成、アカウント、ネットワーク、認証の経路と管�
 | edge | Infrastructure | CloudFront（通常の配信とマルチテナントの配信）、WAF、ACM（us-east-1）、CloudFront のログ |
 | dev、staging | Workloads/NonProd | 開発・検証。staging は本番と同じ構成を最小の台数で持つ |
 | prod | Workloads/Prod | 本番（東京と大阪）。`auth`・`signer`・`mgmt`・`relay`・`worker`、Aurora（主とログの 2 つのクラスタ）、Valkey、SQS、S3（JWKS・discovery・静的な資産） |
-| actions | Workloads/Prod | Actions（E13、MVP の後）の実行器（Lambda のテナントの隔離のモード）、ビルド（CodeBuild、npm のプロキシ）、束の S3、`actions-egress` の VPC（専用の NAT）。prod の VPC と経路を持たない。E13 の着手時に作る（[ADR-0057](../decisions/0057-accounts-network-and-path-separation.md)、[ADR-0049](../decisions/0049-extensibility-execution-isolation.md)、[extensibility.md](extensibility.md) の 5.2 節） |
+| actions | Workloads/Prod | Actions（E13、MVP の後）の実行器（Lambda のテナントの隔離のモード）、ビルド（CodeBuild、npm のプロキシ）、バンドルの S3、`actions-egress` の VPC（専用の NAT）。prod の VPC と経路を持たない。E13 の着手時に作る（[ADR-0057](../decisions/0057-accounts-network-and-path-separation.md)、[ADR-0049](../decisions/0049-extensibility-execution-isolation.md)、[extensibility.md](extensibility.md) の 5.2 節） |
 
 - **SCP**（Workloads の OU）：
   - 東京・大阪以外のリージョンを禁止する（CloudFront・WAF・ACM・IAM のための us-east-1 のグローバルなサービスを除く）。データの所在は法務の L6 で確定する（[security.md](security.md) の 13 節）。
@@ -37,7 +37,7 @@ AWS 上の構成、アカウント、ネットワーク、認証の経路と管�
   - 署名鍵の KMS の鍵のキーポリシーの変更を、セキュリティの担当の期限つきのロール以外に禁止する（[ADR-0056](../decisions/0056-operator-access.md)）。
 - **ダッシュボードの管理者のログイン**に使う管理用のテナントも、prod の同じ基盤で動く（自分で自分を使う）。非常用の経路は dashboard の領域で決める。
 - S3 のセル構成では、セルごとに prod のアカウントを持つ（11 節）。
-- **actions** のアカウントには、prod から入る経路は `lambda:InvokeFunction`（Auth のタスクのロール）と束の S3 の署名付き URL の作成だけを持たせ、actions から prod への経路・ロールの引き受けは持たない。SCP で、actions のアカウントの Lambda の実行ロールに権限を付けること（空のポリシー以外）を拒否する（ADR-0049）。
+- **actions** のアカウントには、prod から入る経路は `lambda:InvokeFunction`（Auth のタスクのロール）とバンドルの S3 の署名付き URL の作成だけを持たせ、actions から prod への経路・ロールの引き受けは持たない。SCP で、actions のアカウントの Lambda の実行ロールに権限を付けること（空のポリシー以外）を拒否する（ADR-0049）。
 
 ## 2. ネットワーク
 

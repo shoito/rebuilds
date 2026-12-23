@@ -186,5 +186,5 @@ CS の担当ごとの参照の数。上限に当たった件数を SLI にし、
 | S3 | 書き出し | 報告、年間の報告書、分別管理の報告の本文、案件の所見 | 各表の保持 | — |
 | S3 | `log-archive` | `app`・`chain`・`audit` のログ。Object Lock のコンプライアンスモード | 13 か月以上 | — |
 | SNS・SQS | outbox の `topic` | ドメインの事象 | 消費まで | outbox |
-| AppConfig | `release.*`・`ops.*`・`legal.*` | `release.*` は kebab-case、`ops.*` は snake_case（止めるだけ）、`legal.*` は署名つきの束から | — | `legal.*` は AppConfig、変更の記録は `legal_config_changes` |
+| AppConfig | `release.*`・`ops.*`・`legal.*` | `release.*` は kebab-case、`ops.*` は snake_case（止めるだけ）、`legal.*` は署名つきのバンドルから | — | `legal.*` は AppConfig、変更の記録は `legal_config_changes` |
 | CloudWatch・AMP・X-Ray | ログ 120 日、メトリクス 150 日、トレース 30 日 | 許可の一覧の項目だけ（ADR-0069） | — | — |

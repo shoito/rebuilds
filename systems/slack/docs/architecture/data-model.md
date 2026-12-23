@@ -119,7 +119,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | 期間 | `integer`（秒・日） | 列名に単位を付ける（`duration_days`）。`interval` は使わない |
 | 列挙 | `text` ＋ `CHECK (x IN (...))` | PostgreSQL の `ENUM` は使わない。値の追加を expand / contract で扱いやすくするため（ADR-0022） |
 | 本文・UI ブロック | `jsonb` | Zod で検証してから書く（ADR-0006）。DB では形を検査しない |
-| 設定の束 | `jsonb` | 型は `packages/contract` の Zod に置く |
+| 設定のまとまり | `jsonb` | 型は `packages/contract` の Zod に置く |
 | ID の小さな集合 | `uuid[]` | 外部キーを張れないので、書き込むサービス関数で検証する。要素が増えうるものは子の表にする |
 | ハッシュ・暗号文 | `bytea` | |
 | IP アドレス | `inet` | |

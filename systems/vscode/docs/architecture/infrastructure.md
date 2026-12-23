@@ -1,6 +1,6 @@
 # Infrastructure: VS Code
 
-AWS のアカウントと網、署名の境界の器、CDN、大阪の DR、段階を上げる基準、macOS と Windows の CI の実行環境。全体像は [README.md](README.md) にある。基盤は [Stripe の ADR-0001](../../../stripe/docs/decisions/0001-platform-and-stack.md) と同じで、この文書は次を決める。
+AWS のアカウントとネットワーク、署名の境界の器、CDN、大阪の DR、段階を上げる基準、macOS と Windows の CI の実行環境。全体像は [README.md](README.md) にある。基盤は [Stripe の ADR-0001](../../../stripe/docs/decisions/0001-platform-and-stack.md) と同じで、この文書は次を決める。
 
 | 対象 | 決定 |
 | --- | --- |
@@ -53,7 +53,7 @@ AWS のアカウントと網、署名の境界の器、CDN、大阪の DR、段�
 | EC2 Mac | 専用の機械を最短 24 時間確保する。**東京にあるのは Intel の `mac1` だけ**で、Apple のチップの型はない | [EC2 Mac の資料](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-mac-instances.html)、[リージョンごとの型](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-regions.html) |
 | CDN の中間の保存と元の組 | Origin Shield は元の組と一緒に使える | [Origin Shield の資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html) |
 | CDN の記録の列 | 標準のログ（v2）は、書く列を選べる。IP アドレスを書かずに済む | [ログの資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html) |
-| CI の単価 | 1 分あたり macOS（3・4 コア）0.062、Windows（2 コア）0.010、Linux（2 コア）0.006 USD。公開の倉庫では標準の機械は無料 | [GitHub の料金](https://docs.github.com/en/billing/reference/actions-runner-pricing)、[課金の説明](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| CI の単価 | 1 分あたり macOS（3・4 コア）0.062、Windows（2 コア）0.010、Linux（2 コア）0.006 USD。公開のリポジトリでは標準の機械は無料 | [GitHub の料金](https://docs.github.com/en/billing/reference/actions-runner-pricing)、[課金の説明](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
 | GitHub の用意した機械 | macOS arm64 は 3 コア・7 GB で、入れ子の仮想化ができない | [GitHub の資料](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) |
 
 ## 4. 設計
@@ -93,7 +93,7 @@ flowchart LR
 - `telemetry` に入る矢印はない。外から入るのは端末からの知らせだけで、出るのは `watch` への集計だけである。
 - 段階の配布の判定は `watch` で行う（ADR-0084）。`prod` と `telemetry` は `watch` の S3 に書くだけで、読めない。
 
-### 4.2 入口と網
+### 4.2 入口とネットワーク
 
 名前は用途ごとに分ける。1 つの名前の設定の誤りが、ほかに及ばないためである。
 
@@ -119,7 +119,7 @@ flowchart LR
 | `ext-bin-*` | 同上 | 証拠の検査（ADR-0065） |
 | `control` | 同上、別の鍵。大阪に別の鍵 | 人のパスキーの検査 |
 | `snapshot`・`timestamp` | 同上。大阪に別の鍵 | 自動 |
-| macOS の Developer ID | KMS の書き出せない鍵（**未検証**）か、鍵束 | 2 人 |
+| macOS の Developer ID | KMS の書き出せない鍵（**未検証**）か、キーチェーン | 2 人 |
 | Windows のコード署名 | 認証局の署名のサービス | 2 人 |
 
 - 「配布の割合を 0 にするだけ」の `targets` は、段階を始める前に 2 人が承認し、`signing-prod` に置いておく（app-update-and-delivery の求め）。出せるのは止める操作だけで、割合を上げる変更は毎回承認する。頼めるのは、`watch` の判定と Ops の 1 人である。
@@ -220,13 +220,13 @@ gantt
 | 打鍵の関門 | `ref-mac`、`ref-win` | 約 18 分（2 場面。[performance-and-capacity.md](performance-and-capacity.md) の 4.2 節） | 経路に触れる PR |
 | 異常終了の注入、電源断の再生 | GitHub の macOS と Windows | 各 21 分 × 8 並び（[ADR-0088](../decisions/0088-crash-and-power-loss-injection.md)） | 夜ごと |
 | ビルド A と B の比べ | `build-mac`・`build-win` と、`verify-mac`・`release-build` の Windows | 各 60 分 | 夜ごと、リリース |
-| 更新の試験 | 使い捨ての仮想の機械 | 各 40 分 | リリースの候補ごと |
+| 更新の試験 | 使い捨ての仮想マシン | 各 40 分 | リリースの候補ごと |
 | 署名、公証、目録 | `sign-mac` と `signing-prod` | 60 分 | リリース |
 
-- 量の見込み：1 日 30 件の PR、1 件 2 回の実行で、macOS と Windows がそれぞれ 30 × 2 × 30 分 ＝ 1,800 分/日。夜ごとは各 168 分。費用は、非公開の倉庫なら月 約 3,300 USD になる。PR の分が月 22 日で各 39,600 分（macOS 約 2,455、Windows 約 396）、夜ごとが各 5,040 分（約 312 と 50）、Linux が約 95 USD である。サービスの費用（月 約 2,540 USD）より大きい。公開の倉庫にすれば標準の機械は無料になるが、公開するかは L4・L6 と PM の判断による。README の 2.1 節に、別の行で載せた。
+- 量の見込み：1 日 30 件の PR、1 件 2 回の実行で、macOS と Windows がそれぞれ 30 × 2 × 30 分 ＝ 1,800 分/日。夜ごとは各 168 分。費用は、非公開のリポジトリなら月 約 3,300 USD になる。PR の分が月 22 日で各 39,600 分（macOS 約 2,455、Windows 約 396）、夜ごとが各 5,040 分（約 312 と 50）、Linux が約 95 USD である。サービスの費用（月 約 2,540 USD）より大きい。公開のリポジトリにすれば標準の機械は無料になるが、公開するかは L4・L6 と PM の判断による。README の 2.1 節に、別の行で載せた。
 - 打鍵の関門：経路に触れる PR を 1 日 15 件・1.5 回とすると、15 × 1.5 × 18 分 ＝ 約 405 分（6.8 時間）。1 台で足りるが、昼に重なると待つ。経路の PR が 1 日 30 本を超えるか、待ちが 30 分を超える日が続いたら、台数を足す。
 - CEF を自分で作る仕事（急ぎの修正で、上流の作り済みを待てない時）は、ビルド A と B の機械で行う。ふだんのビルドより大きなディスクとメモリが要る。大きさと時間は `cef-update-poc` で測る（**未検証**）。
-- 自前の機械は、外からつながせず、自分から GitHub へ取りに行く。専用の網に置き、社内の網と AWS には届かない。
+- 自前の機械は、外からつながせず、自分から GitHub へ取りに行く。専用のネットワークに置き、社内のネットワークと AWS には届かない。
 - GitHub Actions と、GitHub の用意した機械は、核の外の道具として使う（[ADR-0001](../decisions/0001-stack-process-model-and-original-parts.md) の分類の表）。
 
 ### 4.8 環境
@@ -269,7 +269,7 @@ gantt
 | GitHub の障害 | 仕事が始まらない | マージしない。急ぎの修正は `ref-*` で最小の試験（ADR-0086） | 復旧の後に全部を回す |
 | 基準の機械の故障 | 較正のずれ、無応答 | もう 1 台に替える。基準の値を取り直す | 交換 |
 | `watch` か、判定の入力が止まった | 心拍 10 分、入力が 2 時間来ない（案） | 自動では止めない。段階を進めない | 戻った後に、欠けた時間から計算し直す |
-| ビルド B か署名の Mac が壊れた（1 台ずつしかない） | 夜ごとの比べの失敗、リリースの前の試し | 通常のリリースは待つ。急ぎの修正は、B については ADR-0072 の例外。署名の Mac は代わりがないので、同じ型の予備を、鍵の部屋とは別の場所に置く（仮の扱い（2026-12-23）。確認：Ops（DOC-057）） | 予備に替え、OS を入れ直す |
+| ビルド B か署名の Mac が壊れた（1 台ずつしかない） | 夜ごとの比べの失敗、リリースの前の試し | 通常のリリースは待つ。急ぎの修正は、B については ADR-0072 の例外。署名の Mac は代わりがないので、同じ型の予備を、署名用の部屋とは別の場所に置く（仮の扱い（2026-12-23）。確認：Ops（DOC-057）） | 予備に替え、OS を入れ直す |
 | 認証局の署名のサービスの停止 | 署名の失敗 | リリースを待つ。目録と止める一覧は影響なし | 事業者の復旧 |
 
 ## 6. 上限
@@ -315,18 +315,18 @@ gantt
 | Story | Epic | 内容 |
 | --- | --- | --- |
 | `two-os-ci` | E1 | GitHub の機械での試験、並び、秘密のない設定の検査 |
-| `reference-machine-runners` | E1 | `ref-*` 4 台、網、作り直し、フォークの PR の止め |
+| `reference-machine-runners` | E1 | `ref-*` 4 台、ネットワーク、作り直し、フォークの PR の止め |
 | `aws-accounts-and-network` | E14 | アカウント、SCP、VPC、入口、IaC |
 | `distribution-edge` | E14 | `dist`、保存の時間、元の組、記録の列 |
 | `osaka-mirror-and-dr` | E14 | 写しの順、大阪の鍵、二次の DB、訓練 |
 | `signing-boundary` | E14 | `signing-prod`、KMS、道、記録の突き合わせ |
-| `scan-isolation` | E14 | `scan` の網、使い捨ての実行、偽の受け手 |
+| `scan-isolation` | E14 | `scan` のネットワーク、使い捨ての実行、偽の受け手 |
 | `release-build-pair` | E15 | ビルド A・B の機械、`release-build` |
-| `os-signing-environment` | E15 | 鍵の部屋の `sign-mac` と `verify-mac`、認証局のサービスの選定、KMS での Developer ID の確かめ |
+| `os-signing-environment` | E15 | 署名用の部屋の `sign-mac` と `verify-mac`、認証局のサービスの選定、KMS での Developer ID の確かめ |
 
 ## 10. 未決の問い（intent へ）
 
-新しい PM の問いはない。鍵の部屋の場所、入れる人、予備の置き場所は、ADR-0086 の仮の扱いで進め、Ops が決める（DOC-057）。認証局の署名のサービスは、E15 の前に、Ops とセキュリティが見積もりを取って選ぶ（条件は ADR-0086）。
+新しい PM の問いはない。署名用の部屋の場所、入れる人、予備の置き場所は、ADR-0086 の仮の扱いで進め、Ops が決める（DOC-057）。認証局の署名のサービスは、E15 の前に、Ops とセキュリティが見積もりを取って選ぶ（条件は ADR-0086）。
 
 ## 11. quality.md・runbooks・data-model への項目
 
@@ -348,7 +348,7 @@ gantt
 | --- | --- |
 | `metadata_publications`（`signing-prod`） | 回の番号、場所、役割、目録の番号、ハッシュ、鍵の ID、署名の時刻、東京と大阪に書いた時刻 |
 | `signing_requests`（同上） | 依頼の ID、種類、証拠のハッシュ、承認者、結果 |
-| `trusted_credentials`・`trusted_ci_bindings_replica`・`signed_bundle_index`・`preapproved_changes`（`signing-prod`） | 証拠を確かめる公開鍵と CI の組、前に署名した束、「割合を 0 にするだけ」の変更（[ADR-0067](../decisions/0067-signer-held-credentials-for-evidence.md)） |
+| `trusted_credentials`・`trusted_ci_bindings_replica`・`signed_bundle_index`・`preapproved_changes`（`signing-prod`） | 証拠を確かめる公開鍵と CI の組、前に署名したバンドル、「割合を 0 にするだけ」の変更（[ADR-0067](../decisions/0067-signer-held-credentials-for-evidence.md)） |
 | `ci_machines`（IaC の定義） | 名前、型番、OS の番号、役割、入れ直した日 |
 
 **ほかの領域への求め**

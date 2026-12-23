@@ -27,7 +27,7 @@ date: 2026-12-23
 - 終わりは `date`・`open_ended`・`unspecified` の 3 つから選ぶ。`unspecified` を、システムが 3 年と計算しない。`legal.rights_term_rule` の値が入るまで、人の確認に回す。
 - 求める証拠は [publisher-portal-and-catalog.md](../architecture/publisher-portal-and-catalog.md) の DT-RIGHTS で決める。結論は人が出す（[ADR-0013](0013-agent-boundaries.md)）。
 - 同じ本文の調べは、正本の文字の列から作った指紋を、本システムの中の作品とだけ比べる。印を付けるだけで、自動では拒まない。
-- 終わりの日の 90・30・7 日前に知らせる。延ばさなければ、その日の 0 時（日本の時刻）に W2 の札（[ADR-0050](0050-availability-holds-per-reason.md)）を足す。買った人の読む権利は変えない。
+- 終わりの日の 90・30・7 日前に知らせる。延ばさなければ、その日の 0 時（日本の時刻）に W2 の停止の印（[ADR-0050](0050-availability-holds-per-reason.md)）を付ける。買った人の読む権利は変えない。
 - 契約の終わりの後の再ダウンロードの条項を、`post_term_redownload` として別の項目で持つ。値がない契約は受けない（L1）。
 
 2 は、紙だけの権利や期限切れに気づけない。3 は、自分で書いた作者にも契約書がない。

@@ -33,9 +33,9 @@ PoP の中の機器の構成と、PoP の中での負荷の分散を決める。
 ### 機械の構成
 
 - 処理の機械（`pop-node`）は、どれも同じ構成にし、`tunnel-gw`・`inline-proxy`（葉の証明書の 1 段目のキャッシュを含む）・`scan-broker`（と提供者の SDK の別のプロセス）・`pop-agent`・`log-spool` を同じ機械で動かす。1 つの流れの処理は、1 つの機械の中で終わる（機械の間で本文を渡さない）。`tunnel-gw` と `inline-proxy` を同じ機械に置くことは [ADR-0023](0023-tunnel-gw-to-proxy-handoff.md) の条件でもある。
-- `pop-keyservice`（葉の証明書の作成と 2 段目のキャッシュ。[ADR-0029](0029-leaf-certificate-cache-and-premint.md)）は、PoP に 2 つ置く（tls-interception の領域）。置き場所は、`pop-node` と別の小さな機械 2 台（`key-node`）にし、管理の網と HSM の網にだけつなぐ。葉の秘密鍵を作る部品を、インターネットから接続を受ける機械から分けるためである。
+- `pop-keyservice`（葉の証明書の作成と 2 段目のキャッシュ。[ADR-0029](0029-leaf-certificate-cache-and-premint.md)）は、PoP に 2 つ置く（tls-interception の領域）。置き場所は、`pop-node` と別の小さな機械 2 台（`key-node`）にし、管理ネットワークと HSM のネットワークにだけつなぐ。葉の秘密鍵を作る部品を、インターネットから接続を受ける機械から分けるためである。
 - HSM は、PoP ごとに 2 台（同じ鍵を HSM の機能で写す。[ADR-0005](0005-tls-interception-and-tenant-ca.md)、[ADR-0028](0028-hsm-layout-and-tenant-ca-lifecycle.md)）。`pop-keyservice` は、葉の証明書の作成を 2 台に振り分ける。
-- 管理の網（機器の設定、計測、`pop-agent` の束の取得）は、利用者の通信の網と分ける。制御の面への専用線（[ADR-0001](0001-platform-and-stack.md)）は管理の網につなぐ。
+- 管理ネットワーク（機器の設定、計測、`pop-agent` のバンドルの取得）は、利用者の通信用ネットワークと分ける。制御の面への専用線（[ADR-0001](0001-platform-and-stack.md)）は管理ネットワークにつなぐ。
 - 台数の決め方は [capacity.md](../architecture/capacity.md) の規則（[ADR-0073](0073-pop-sized-for-full-peak-with-n-plus-one.md)）に従う。
 
 ### 分散

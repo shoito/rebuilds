@@ -351,4 +351,4 @@ erDiagram
 - キー：PK `(id, created_at)`。
 - 索引：`(created_at) WHERE published_at IS NULL` — `relay` の未送信の読み取り（古い順）。
 - RLS：アプリのロールは自分のテナントの行の `INSERT` だけ（`tenant_id` の `WITH CHECK`）。`relay` のロールは全行の `SELECT` と `published_at` の `UPDATE` だけを持つ方針を別に張る（[security.md](../security.md) の 10.4 節）。
-- パーティション：`created_at` の時間。送信の済んだ時間のパーティションを 24 時間後に `DROP`（`maintenance`）。S1 の量：1 時間 約 50 万行（9 時の山）。
+- パーティション：`created_at` の時間。送信の済んだ時間のパーティションを 24 時間後に `DROP`（`maintenance`）。S1 の量：1 時間 約 50 万行（9 時のピーク）。

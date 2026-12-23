@@ -92,7 +92,7 @@ P = max(回線の希望, 下限)
 | `POST /v1/uploads/{upload_id}/part-urls` | 部分の番号と、各部分の `md5`・`crc64nvme`（最大 100 部分） | 部分ごとの署名つきの URL（15 分）。署名に `content-length`・`content-md5`・`x-amz-checksum-crc64nvme` を含める |
 | （S3 へ直接）`PUT` | 部分の本体 | S3 の `ETag` |
 | `PUT /v1/uploads/{upload_id}/parts/{n}` | `etag` | 202。`upload_parts` の行を `received` にする。S3 を呼ばない（NFR-001 の p99 2 秒） |
-| `GET /v1/uploads/{upload_id}` | `reconcile=1`（再開の時） | 状態、受け取り済みの部分（連続の範囲の列）、次に送る番号、期限。`reconcile=1` なら S3 の `ListParts`（1,000 部分ごとに頁）と記録を突き合わせる |
+| `GET /v1/uploads/{upload_id}` | `reconcile=1`（再開の時） | 状態、受け取り済みの部分（連続の範囲の列）、次に送る番号、期限。`reconcile=1` なら S3 の `ListParts`（1,000 部分ごとにページ）と記録を突き合わせる |
 | `POST /v1/uploads/{upload_id}/complete` | 全体の `crc64nvme` | 下の 4.3 節 |
 | `DELETE /v1/uploads/{upload_id}` | — | 中止。S3 の `AbortMultipartUpload` |
 
@@ -109,7 +109,7 @@ sequenceDiagram
     participant DB as Aurora
     C->>U: POST complete（crc64nvme、任意の sha256 は作成の時に渡す）
     U->>DB: セッションを completing に（条件：uploading）
-    U->>S: ListParts（全頁）
+    U->>S: ListParts（全ページ）
     U->>U: 番号 1..N が揃い、大きさとチェックサムが記録と合う
     U->>S: CompleteMultipartUpload（FULL_OBJECT、crc64nvme）
     S-->>U: 200、または BadDigest

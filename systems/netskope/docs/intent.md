@@ -15,7 +15,7 @@
 - **障害の時に、どちらに倒れるか決まっていない。** 検査の仕組みが止まると、全社のインターネットが止まるか、検査なしで通るかのどちらかになる。どちらになるかが、製品の作りと設定の偶然で決まる。
 - **社員の通信を見ることの線引きが難しい。** 社員の通信を復号して記録することは、通信の秘密、個人情報、労務の規程にかかわる。何を見て、何を記録しないかを、会社が社員に説明できる形で持つ必要がある。
 
-本家 Netskope は、社員と Web・SaaS の間に置くクラウドのプロキシ（SSE：セキュリティサービスエッジ）を提供する。SWG（Web のゲートウェイ）、CASB（SaaS の可視化と制御）、DLP、ZTNA（Private Access）を 1 つのポリシーと 1 つのクライアントで扱う。自社のデータセンターの網（NewEdge）を 120 以上のデータセンター・80 以上の地域に持ち、東京と大阪・神戸に全機能のデータセンターを置く。2025 年 9 月に米国の Nasdaq に上場した（出典は末尾）。この題材では、日本の企業を最初の顧客として、小さなチームと AI エージェントで、どこまで作り直せるかを確かめる。核（インラインのプロキシ、TLS の復号、ポリシーの判定、アプリと操作の識別、DLP の照合、障害の時の振る舞い）は自分で設計する（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
+本家 Netskope は、社員と Web・SaaS の間に置くクラウドのプロキシ（SSE：セキュリティサービスエッジ）を提供する。SWG（Web のゲートウェイ）、CASB（SaaS の可視化と制御）、DLP、ZTNA（Private Access）を 1 つのポリシーと 1 つのクライアントで扱う。自社のデータセンターのネットワーク（NewEdge）を 120 以上のデータセンター・80 以上の地域に持ち、東京と大阪・神戸に全機能のデータセンターを置く。2025 年 9 月に米国の Nasdaq に上場した（出典は末尾）。この題材では、日本の企業を最初の顧客として、小さなチームと AI エージェントで、どこまで作り直せるかを確かめる。核（インラインのプロキシ、TLS の復号、ポリシーの判定、アプリと操作の識別、DLP の照合、障害の時の振る舞い）は自分で設計する（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
 
 ## Proposed outcome
 
@@ -54,7 +54,7 @@
 - 検査を飛ばして通した通信は、必ず理由のコードつきで記録する（ADR-0004）。
 - 伏せる前のログの値を PoP の外に出さない（ADR-0011）。
 - CA の秘密鍵を HSM の外に出さない（ADR-0005）。
-- 署名のないポリシーの束を PoP が読み込まない（ADR-0006）。
+- 署名のないポリシーのバンドルを PoP が読み込まない（ADR-0006）。
 
 ### 成功の基準
 
@@ -135,7 +135,7 @@ S1 の判定（E16）で、次をすべて満たす。
 | P6 | 海外の事務所の社員を S1 で受けるか | 受ける。日本の PoP を通す（遅れは増える） | [ADR-0003](decisions/0003-steering-tunnel-and-pop-selection.md) |
 | P7 | 管理されていない端末（個人の端末）を S1 で受けるか | PAC と明示のプロキシで、ブラウザの通信だけ受ける | [ADR-0012](decisions/0012-identity-federation-and-user-binding.md) |
 | P8 | PAC だけのテナントで、PAC の `DIRECT` で出た通信が記録できないことを、型の説明として受け入れるか | 決めていない | [steering-and-client.md](architecture/steering-and-client.md) の 4.8 節 |
-| P9 | 捕らわれのポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値 | 5 分・1 時間に 1 回 | [ADR-0015](decisions/0015-network-location-and-captive-portal.md) |
+| P9 | キャプティブポータルの窓の既定（5 分）と、1 時間に 1 回の制限の値 | 5 分・1 時間に 1 回 | [ADR-0015](decisions/0015-network-location-and-captive-portal.md) |
 | P10 | 専用の送り出しの IP を S1 で売るか。/26（PoP あたり 32 テナント分）で足りるか | 有料の設定として売る（ADR-0003） | [ADR-0021](decisions/0021-egress-ip-pools-and-stickiness.md) |
 | P11 | テナントの公開の承認の既定を 1 人にするか 2 人にするか | 1 人を既定にし、テナントが 2 人を選べる。検査を飛ばす範囲を広げる設定だけは常に 2 人 | [ADR-0039](decisions/0039-admin-roles-publish-approval-and-audit-chain.md) |
 | P12 | `ops.policy_publish_enabled` を止めた間も、テナントの戻し（前に署名した内容への戻し）だけは許すか（PM と Ops） | 許す | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md)、[runbooks/bad-bundle-rollout.md](runbooks/bad-bundle-rollout.md) |
@@ -165,7 +165,7 @@ S1 の判定（E16）で、次をすべて満たす。
 - HSM の葉の証明書の作成の性能と、HSM の機種：E5 の前の `tls-mint-poc`（[ADR-0005](decisions/0005-tls-interception-and-tenant-ca.md)）。
 - コロケーション、回線、機器の見積もり：E2 の前の `pop-cost-poc`（[ADR-0001](decisions/0001-platform-and-stack.md)）。
 - 社員 1 人あたりの通る量と、取引の大きさの分布：E3 の `traffic-profile-poc`（[architecture/README.md](architecture/README.md) の 2 節）。
-- 大きなテナントでのポリシーの翻訳の時間と束の大きさ：E6 の `policy-compile-poc`（[ADR-0006](decisions/0006-policy-model-and-compilation.md)）。
+- 大きなテナントでのポリシーの翻訳の時間とバンドルの大きさ：E6 の `policy-compile-poc`（[ADR-0006](decisions/0006-policy-model-and-compilation.md)）。
 - DLP の完全一致の索引の PoP のメモリ：E10 の `dlp-index-poc`（[ADR-0008](decisions/0008-dlp-inline-and-async-boundary.md)）。
 - マルウェアの検査のエンジンと URL の分類の提供者：E8 の前の `url-category-poc` と検体の比べ（[ADR-0009](decisions/0009-inspection-engines-boundary.md)）。
 
@@ -173,7 +173,7 @@ S1 の判定（E16）で、次をすべて満たす。
 
 いずれも 2026-12-21 に確認。
 
-- 可用性と遅れの SLA：[NewEdge の頁](https://www.netskope.com/netskope-one/newedge) と [2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance) について、検索の結果の要約に 99.999%、復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の記述がある。頁の本文は取り出せず、値は**未検証**。
+- 可用性と遅れの SLA：[NewEdge のページ](https://www.netskope.com/netskope-one/newedge) と [2021-09 の発表](https://www.netskope.com/press-releases/netskope-sets-new-industry-benchmarks-for-cloud-security-performance) について、検索の結果の要約に 99.999%、復号した取引 50ms 未満・復号しない取引 10ms 未満（月の 95 パーセンタイル）の記述がある。ページの本文は取り出せず、値は**未検証**。
 - Netskope, [NewEdge のデータシート（2026-03、333-12）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)：120 以上のデータセンター・80 以上の地域、どのデータセンターも全機能を持つ。bare metal の上の single-pass の処理。全機能のデータセンターの地図に TOKYO と OSAKA-KOBE。顧客専用の送り出しの IP をデータセンターごとに割り当てる。日本に現地の法人を持ち、機器とデータセンターの契約を持つ。
 - Netskope Docs, [Netskope Client Network Configuration](https://docs.netskope.com/en/netskope-client-network-configuration)：トンネルは TCP/443 の TLS と UDP/443 の DTLS。GSLB の API が送り元の IP の位置から近いデータセンターを既定で 10 返し、クライアントが RTT を測って選ぶ。GSLB に届かなければ DNS over HTTPS、次に端末の DNS に戻る。
 - Netskope Docs, [Creating a Steering Configuration](https://docs.netskope.com/en/creating-a-steering-configuration)：Fail Close はトンネルを張れないときに通信を止める。ドメイン・IP・証明書の固定の例外は通し、分類の例外は止める。クライアントの 136.0.0 から事務所の中と外で別に設定できる。RFC 1918 は既定で外す。

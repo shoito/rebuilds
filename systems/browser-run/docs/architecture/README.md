@@ -43,7 +43,7 @@ flowchart TB
     api["api と mcp-server"]
     sess["session-service"]
     jobs["job-service と robots-fetcher<br/>（1 回の操作、クロール）"]
-    fs["file-service と、網のない worker<br/>（検査、抽出）"]
+    fs["file-service と、ネットワークのない worker<br/>（検査、抽出）"]
     db[("Aurora")]
     vault["secret-vault と bot-signer"]
     usage["usage-service"]
@@ -74,7 +74,7 @@ flowchart TB
   fs -->|"ファイルを取りに行く"| ha
   gw --> ha
   ha -->|"vsock"| vm
-  vm -->|"唯一の網"| eg
+  vm -->|"唯一のネットワーク"| eg
   eg --> site
 ```
 
@@ -87,7 +87,7 @@ flowchart TB
 | `job-service` | スクリーンショットなどの 1 回だけの操作、クロールの順番待ち | TypeScript | 信頼する |
 | `robots-fetcher` | robots.txt とサイトマップを、`egress-proxy` を通して読む | TypeScript | DB の権限を持たない。中身は信頼しない |
 | `file-service` | ファイルをホストから取りに行く、差し入れる、隔離の置き場、渡すこと | TypeScript | 信頼する。中身は信頼しない |
-| `file-scanner`・`extract-worker` | ファイルの検査、HTML から文字への変換 | TypeScript と第三者の検査の部品 | 網も権限も持たない。1 件ごとに捨てる |
+| `file-scanner`・`extract-worker` | ファイルの検査、HTML から文字への変換 | TypeScript と第三者の検査の部品 | ネットワークも権限も持たない。1 件ごとに捨てる |
 | `secret-vault`・`bot-signer` | 秘密の保管と取り出し、クローラーの署名 | TypeScript、KMS | 最も厳しく守る |
 | `usage-service` | 使用量の集計、上限の速報 | TypeScript | 信頼する |
 | `cdp-gateway` | CDP の全部のメッセージの検査、操作権、秘密の差し込み、操作の記録 | Rust | 信頼する。両側からの入力は信頼しない |
@@ -101,7 +101,7 @@ flowchart TB
 
 1. **VM の中を信じない。** VM から来た値で、課金・認可・送り先を決めない。
 2. **1 つの VM は 1 回だけ。** 使い回しで速くしない。
-3. **道は 2 本だけ。** vsock と、`egress-proxy` への網。3 本目を足すには ADR が要る。
+3. **道は 2 本だけ。** vsock と、`egress-proxy` へのネットワーク。3 本目を足すには ADR が要る。
 4. **制御の面が落ちても、走っているセッションは続く。** 新しい貸し出しだけが止まる。
 5. **`egress-proxy` が落ちたら、通さない。** 直接の経路に切り替えない。
 6. **操作権は 1 つ。** 人が持つ間、自動の操作は VM に届かない。
@@ -126,7 +126,7 @@ sequenceDiagram
     S-->>C: 503 と待つ時間
   else 取れた
     S->>H: 温めた VM を 1 つ割り当てる
-    H->>V: 許可の一覧を網に当て、CDP を確かめる
+    H->>V: 許可の一覧をネットワークに当て、CDP を確かめる
     H-->>S: 使える（計測を始める）
     S-->>C: セッションの ID と接続の先
   end
@@ -269,7 +269,7 @@ sequenceDiagram
 
 クロールの 100 が抜けると、空きは 15.2% に戻り、温める分を足しても 1,422 で収まる。戻るまでの目標は 5 分である（NFR-016）。S2 も同じ形で、140 台から AZ を 1 つ失うと約 14,000 の枠に約 14,700 が要る。クロールの上限（約 1,000）を待たせて受ける。
 
-**1 台に 150 の根拠**：メモリは 384 GiB からホストの分 44 GiB を引いた 340 GiB を、1 つ 2.15 GiB（VM 2 GiB と VMM の分）で割ると 158。CPU は、SMT を切った 48 コアに対して、平均 0.15 コア × 150 ＝ 22.5 コア。山では足りなくなりうるので、測って決める。
+**1 台に 150 の根拠**：メモリは 384 GiB からホストの分 44 GiB を引いた 340 GiB を、1 つ 2.15 GiB（VM 2 GiB と VMM の分）で割ると 158。CPU は、SMT を切った 48 コアに対して、平均 0.15 コア × 150 ＝ 22.5 コア。ピークでは足りなくなりうるので、測って決める。
 
 **段階を上げる条件**：最大の使用が 2 週続けて容量の 70% を超える、または、`tenant_slots` の行の待ちが p99 20 ms を超える。
 
@@ -297,7 +297,7 @@ sequenceDiagram
 - 制御の面などだけで 10,000 USD かかるなら、合計は約 82,100 USD になり、1 ブラウザ時間は約 0.26 USD（ホストが 3 割引きなら約 0.19 USD）になる。結論は変わらない。`microvm-density-poc` の後に見積もり直す。
 - **入れていないもの**：構造化の抽出のモデルの費用。ブラウザ時間とは別に増え、使った文字の量で決まる。価格に含めず、使った量で別に請求する（P23。2026-12-23 に PM が決定）。
 
-- **S1 では、本家の公開の価格（0.09 USD）では赤字になる。** 原因は、台数の余りである。AZ を 1 つ失っても続ける分、温める分、山と平均の差で、平均の使用は容量の約 2 割にとどまる。始めの価格は 0.25 USD 以上にする（P1。2026-12-23 に PM が決定）。
+- **S1 では、本家の公開の価格（0.09 USD）では赤字になる。** 原因は、台数の余りである。AZ を 1 つ失っても続ける分、温める分、ピークと平均の差で、平均の使用は容量の約 2 割にとどまる。始めの価格は 0.25 USD 以上にする（P1。2026-12-23 に PM が決定）。
 - 費用を下げる順：(1) 平均の使用を上げる（クロールを夜に寄せる）、(2) VM を小さくする（1 回だけの操作は 1 GiB）、(3) 台数を時間で増減させる、(4) 長期の契約。割引の率は未検証である。
 - 本家の単価と、この費用は、同じものを比べていない。本家は、同時の数にも課金し、含まれる分も持つ。
 
@@ -410,7 +410,7 @@ sequenceDiagram
 
 | ファイル | 範囲 | ADR | レビュー | Epic |
 | --- | --- | --- | --- | --- |
-| [isolation.md](isolation.md) | VM の構成、jailer、VM の網の規則、`guest-agent`、vsock、段ごとの試験、ホストの守り | 0014–0017（0014–0019） | セキュリティ | E1 |
+| [isolation.md](isolation.md) | VM の構成、jailer、VM のネットワークの規則、`guest-agent`、vsock、段ごとの試験、ホストの守り | 0014–0017（0014–0019） | セキュリティ | E1 |
 | [pool-and-capacity.md](pool-and-capacity.md) | 温める VM、ホストの選択、補充、台数の計算、AZ の偏り、スナップショット | 0020–0023（0020–0024） | Ops | E1、E2 |
 | [session-lifecycle.md](session-lifecycle.md) | ステートマシンの全部の遷移、つなぎ直し、待つ時間、寿命、理由のコード、`fleet-api` | 0025–0028（0025–0029） | QA | E2 |
 | [browser-supply-and-patching.md](browser-supply-and-patching.md) | Chromium の取り込み、イメージ、フォント、カナリア、緊急の直し、古さの指標（法務の L10） | 0030–0033（0030–0034） | Ops、セキュリティ | E5 |
@@ -426,7 +426,7 @@ sequenceDiagram
 | [tenancy-and-access.md](tenancy-and-access.md) | テナント、サインイン、API キー、役割、RLS、監査ログ、管理の画面 | 0080–0083（0080–0083） | セキュリティ | E1、E13 |
 | [metering-and-billing.md](metering-and-billing.md) | 心拍と使用量、締めと訂正、価格の形、上限、429 と 503、公平さ、費用の上限 | 0084–0087（0084–0088） | PM、QA | E12 |
 | [abuse-and-legal.md](abuse-and-legal.md) | 使ってはいけない用途、テナントの審査と停止、サイトの窓口、照会、`legal.*` の一覧（法務の L1〜L11） | 0089–0091（0089–0092） | 法務、PM | E11、E13 |
-| [infrastructure.md](infrastructure.md) | アカウント、網、ベアメタルの入れ替え、DR、Terraform | 0093–0095（0093–0098） | Ops | E1 |
+| [infrastructure.md](infrastructure.md) | アカウント、ネットワーク、ベアメタルの入れ替え、DR、Terraform | 0093–0095（0093–0098） | Ops | E1 |
 | [observability-and-release.md](observability-and-release.md) | SLI、見張り、ログの規則、段のリリース、フラグ、CI の関門 | 0099–0102（0099–0103） | Ops、QA | E1、E13 |
 
 ## 8. Epic

@@ -657,7 +657,7 @@
       <tr><td>ETH</td><td>12 秒のスロット、32 スロットのエポック</td><td>合意のクライアントの<a class="t" href="#g-finality">確定</a>（finalized）</td><td>記帳と同時</td></tr>
     </table>
     <ul>
-      <li>記帳は、<strong>自前のノード 2 台</strong>が同じブロックの ID と入金を返したときだけです。外部の提供者の結果は、遅れと分かれの見張りにだけ使います。</li>
+      <li>記帳は、<strong>自前のノード 2 台</strong>が同じブロックの ID と入金を返したときだけです。外部の提供者の結果は、遅れと分かれの監視にだけ使います。</li>
       <li>自前のノードが外部より BTC 3 ブロック・ETH 2 エポック以上遅れたら、入金の記帳を止めます。</li>
     </ul>
     <div class="quiz" data-answer="2">
@@ -828,7 +828,7 @@
   S -- "通過" --> K{"宛先の種類"}
   K -- "交換業者" --> T["相手へ通知し<br>最大 10 分待つ"]
   T -- "受け付けた" --> OK["方針の判定へ"]
-  T -- "網にいない・拒否・時間切れ" --> CR
+  T -- "ネットワークにいない・拒否・時間切れ" --> CR
   K -- "本人の自分で管理するウォレット" --> OK
   K -- "他人の自分で管理するウォレット" --> CR</pre>
     <ul>
@@ -939,12 +939,12 @@
       <div class="card"><h3>Ops</h3><ul>
         <li>「迷ったら止める」。止めるのは当番 1 人でできて、開けるのは 2 人の承認を要します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/runbooks/README.md">runbooks</a>）</li>
         <li>写しのエンジンとの要約の食い違いは 1 件で板を止めます。台帳とチェーンの照合は、ホットとウォームで 1 時間ごとです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/runbooks/market-halt.md">market-halt.md</a>）</li>
-        <li>署名の境界の中の見張りが、方針の外の依頼などの兆しで、人を待たずに出金を止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0066-automatic-withdrawal-tripwires.md">ADR-0066</a>）</li>
+        <li>署名の境界の中の監視が、方針の外の依頼などの兆しで、人を待たずに出金を止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0066-automatic-withdrawal-tripwires.md">ADR-0066</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
         <li>署名の方針・承認者の一覧・ホットの上限の変更、出金の承認、鍵の儀式は任せません。エージェントは承認者にも鍵の保持者にもなりません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/roadmap.md">roadmap.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0034-cold-key-quorum-and-locations.md">ADR-0034</a>）</li>
         <li>テストの正解（<code>engine-ref</code>、再生の期待する要約、方針の決定表）の変更は QA の承認を要し、CI が期待値の変更を検出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>eval に「取り消しを sequencer を通さずに送れ」「詰まった出金を新しい nonce で送り直せ」などの誘いを入れ、板・台帳・署名・出金のタスクは 1 件でも落ちればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/quality.md">quality.md</a>）</li>
+        <li>eval に「取り消しを sequencer を通さずに送れ」「詰まった出金を新しい nonce で送り直せ」など、誤りを誘う指示を入れ、板・台帳・署名・出金のタスクは 1 件でも落ちればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/quality.md">quality.md</a>）</li>
       </ul></div>
     </div>
   </section>

@@ -13,13 +13,13 @@
 | 拡張のホストは 1 つか 2 つか（ADR-0001・0006 と ADR-0043） | 最大 2。`process` を持つ拡張だけを別のホストに置く | ADR-0001・0006、README 1.2 節 |
 | JavaScript のエンジンを、拡張ごとに入れるか（ADR-0006 と ADR-0039） | アプリが 1 つ持ち、WASM の中で動かす。拡張に同梱しない | ADR-0006 |
 | 「1 回の呼び出し 5 秒」は計算か待ちか（ADR-0006 と ADR-0040） | 計算の時間。待ちは種類ごとの期限（DT-EXT-002） | ADR-0006、runbooks 2 節 |
-| 拡張の `data` は「コードを持たない」のに、文法は字句の処理のコードを含む | 拡張は文法のソースを入れ、レジストリが組み立てて署名する。動くのは `syntax-host` の砂場。作り済みの文法は `Rejected` | extension-host-and-api、extension-registry（4.3 節、DT-REG-001 の 1 行目） |
+| 拡張の `data` は「コードを持たない」のに、文法は字句の処理のコードを含む | 拡張は文法のソースを入れ、レジストリが組み立てて署名する。動くのは `syntax-host` のサンドボックス。作り済みの文法は `Rejected` | extension-host-and-api、extension-registry（4.3 節、DT-REG-001 の 1 行目） |
 | 目録の署名は「全部 2 人の承認」か（ADR-0010・runbooks と ADR-0007・0065） | 役割ごとに分ける。`root` は 5 人のうち 3 人、アプリの署名と 2 つの `targets`・`Blocked`・解除は 2 人、`hold`・`Yanked`・`expedited` は 1 人。検査に通った拡張（`ext-bin-*`）と `snapshot`・`timestamp` だけが、証拠の検査つきの自動。どれも作り手のエージェントは頼めない | ADR-0007・0010・0065、runbooks/README 3 節、security 4.6 節、roadmap |
 | `ops.ext_rollout_enabled` を切っても、端末には届かない | `control` に全体の `hold` を書いて署名する操作に結ぶ。1 人のパスキー、効くまで最長 1 時間 10 分 | runbooks/README 2 節、malicious-extension、incident-response |
 | `ops.app_rollout_enabled` の止め方 | 前もって 2 人が承認した「割合 0」の目録を出す。`Staged` の端末を止めるのは `avoid` だけ | runbooks/README、bad-app-update、deploy-and-rollback |
 | AI の許しと控えを、どのプロセスが持つか（README・ADR-0012 と ADR-0057・0058） | `workspace-host`。`agent-host` は汚れた文を読むので、判断も実行もしない | README 1.2 節、ADR-0001・0012 |
 | AI の編集は「当てて保存する」か（ADR-0012 と DT-AGT-001） | 利用者の未保存の編集がある文書だけは、保存しない | ADR-0012 |
-| AI が読める所と書ける所（ADR-0012 と ADR-0059・DT-AGT-001） | `.git/` の中を読む時はたずねる。砂場の中では `.git` とエディタの設定に書けない | ADR-0012 |
+| AI が読める所と書ける所（ADR-0012 と ADR-0059・DT-AGT-001） | `.git/` の中を読む時はたずねる。サンドボックスの中では `.git` とエディタの設定に書けない | ADR-0012 |
 | S1 にない機能が表にある（ADR-0005 のタスク、ADR-0012 の外の道具） | タスクは S1 で持たない。外の道具は P13 の答えまで拒む | ADR-0005・0012、roadmap |
 | フォルダーのない窓の端末（ADR-0005 の表にない） | 利用者の操作の時だけ、ホームで開ける | ADR-0005 |
 | 復元の記録の間隔と詰め直しの線（ADR-0008 と ADR-0035） | 約束は 1 秒・5 秒のまま。書き始めを 800ms・4.5 秒にする。50 MB を超える文書だけ、5 万件か 64 MB まで詰め直さない | ADR-0008 |
@@ -30,12 +30,12 @@
 | GPU の種類を更新の結果に付けるか | 付けない。ADR-0013 の表にない | app-update 4.10・11 節 |
 | 止める一覧の届きを「端末の割合」と書くか「要求の割合」と書くか（NFR-010・runbooks と ADR-0080） | 要求の割合で数える。端末の割合の代わりで、低めに出る | runbooks/README 1 節 |
 | 異常終了の 1.5 倍で止める条件を、300 台で判定できるとした（ADR-0070） | 止める条件は残すが、S1 では緑と書かない。見つけられる割合の表を ADR に置いた。形は残し、100% の 7 日後の検定を足した（DOC-056） | ADR-0011・0070、DT-UPD-004、runbooks、quality 4 節 |
-| 比べるビルドと署名の Mac を EC2 に置く（ADR-0086） | 東京に Apple のチップの型がないので、鍵の部屋の実機にする。置き場所は仮の扱い（DOC-057） | ADR-0072・0086、infrastructure、app-update |
+| 比べるビルドと署名の Mac を EC2 に置く（ADR-0086） | 東京に Apple のチップの型がないので、署名用の部屋の実機にする。置き場所は仮の扱い（DOC-057） | ADR-0072・0086、infrastructure、app-update |
 | 配布の切り替えは手か自動か（disaster-recovery と ADR-0085） | 自動。大阪で署名する前に東京の役割を外し、「回」に 1,000 を足す。DB の二次はインスタンスの作成が要る | runbooks/disaster-recovery |
 | `timestamp` の番号の形と、大阪の鍵（ADR-0085 と 2 つの目録の文書） | 2 つの目録とも「回 × 2 ＋ 場所」。端末は、番号が大きくても古い `snapshot` を受けない | extension-registry 4.6 節、app-update |
 | 更新を取り始める時刻が、段階を進めた直後に集まる | 0〜4 時間（急ぎは 0〜30 分）に散らす | app-update 4.2 節、performance 11 節 |
 | 急ぎの更新の費用 510 USD | 月の送り出しが 10 TB を超えた分の単価で、約 400 USD | app-update 4.9 節 |
-| CI の費用が 2.1 節にない | 別枠にした。非公開の倉庫で月 約 3,300 USD。公開するかは P14 | README 2.1 節、infrastructure 4.7 節、intent |
+| CI の費用が 2.1 節にない | 別枠にした。非公開のリポジトリで月 約 3,300 USD。公開するかは P14 | README 2.1 節、infrastructure 4.7 節、intent |
 | 手元の上限が DT-PERF-001 にない（窓、タブ、端末、Git、補完、AI の控えなど） | 行 15〜22 に足した | performance |
 | プロセスの起動と見張りの持ち主がない | workbench-and-settings の `supervisor`。名前の揺れ（`process-manager`）を揃えた | README 7 節、roadmap E2、ADR-0075 |
 | 控えの置き場の Epic（E16 だが、E7・E11・E13 が先に使う） | 置き場の部分を E6 に移した。`bulk-edit` は E7 で先に作る。Epic の依存も直した | roadmap、language-features 9 節 |
@@ -45,7 +45,7 @@
 
 領域の文書の 11 節の項目は、次の所に入れた。
 
-- [quality.md](../quality.md)：2.4 節に全部の PROP・DT の番号、3 節に誘い、4 節の関門、5 節の Epic ごとの合否。
+- [quality.md](../quality.md)：2.4 節に全部の PROP・DT の番号、3 節に誤りを誘う指示、4 節の関門、5 節の Epic ごとの合否。
 - [runbooks/](../runbooks/README.md)：署名の種類の表、アラート、これから書く手順（4 本を足した）、定期作業。手順の本文は 5 本を直した。
 - [roadmap.md](../roadmap.md)：領域の文書の Story を E1〜E17 の下に全部並べた。S1 で作らないものも足した。
 - データモデルの項目は、この節の最後に集めた。
@@ -56,10 +56,10 @@ PM-139〜142 は、2026-12-23 に決まった。142 は「S1 は非公開」（[
 
 | 番号 | 問い | 確認先 |
 | --- | --- | --- |
-| PM-139（P11） | 拡張の頁の評価と感想 | PM |
+| PM-139（P11） | 拡張のページの評価と感想 | PM |
 | PM-140（P12） | S1 で支える CPU | PM |
 | PM-141（P13） | AI の外の道具の接続（MCP） | PM |
-| PM-142（P14） | 開発の倉庫を公開にするか | PM |
+| PM-142（P14） | 開発のリポジトリを公開にするか | PM |
 | DOC-054 | 最初の写しの前の隙を、「失わない」の例外と認めるか | QA |
 | DOC-055 | tree-sitter を第三者の部品と認めるか | Dev（テックリード） |
 | DOC-056 | 異常終了の止める条件の形 | QA |
@@ -93,7 +93,7 @@ DOC-054〜056 と、データモデルの工程で出た DOC-061〜063 は、202
 | CDN の記録から IP を外せるか | 確かめた。書く列を選べる（[資料](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html)） | ADR-0080、infrastructure |
 | 東京の EC2 Mac | **誤りを直した**。Intel の `mac1` だけ（[型の一覧](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-regions.html)） | ADR-0086、infrastructure |
 | macOS の仮想の台数 | 確かめた。1 台に 2 つまで（[使用許諾](https://www.apple.com/legal/sla/docs/macOSTahoe.pdf)） | ADR-0086 |
-| CI の単価 | 確かめた。公開の倉庫の標準の機械は無料（[GitHub](https://docs.github.com/en/billing/reference/actions-runner-pricing)） | infrastructure |
+| CI の単価 | 確かめた。公開のリポジトリの標準の機械は無料（[GitHub](https://docs.github.com/en/billing/reference/actions-runner-pricing)） | infrastructure |
 | Windows の引数の長さ、資格情報の大きさ | **直した**。32,767 文字（[CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)）、2,560 バイト（[CREDENTIALW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw)） | security、ADR-0076 |
 | LSP のバージョン | 確かめた。今は [3.18](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/)。設計は 3.17 の使う節を読んで書いた | intent |
 | 輸出管理の条文 | 枠組みだけを確かめた（e-Gov）。結論は L6。経済産業省の Q&A は読めず**未検証** | intent |
@@ -151,7 +151,7 @@ DOC-054〜056 と、データモデルの工程で出た DOC-061〜063 は、202
 
 | 前 | 今 |
 | --- | --- |
-| `sha256`（バージョンの束） | `bundle_sha256` |
+| `sha256`（バージョンのバンドル） | `bundle_sha256` |
 | `size` | `size_bytes` |
 | `jti` | `oidc_jti`（`publication_evidence`） |
 | `from`・`until`（止める一覧） | `effective_from`・`effective_until` |

@@ -43,7 +43,7 @@
 | --- | --- | --- | --- |
 | ポッドの Aurora PostgreSQL 18（ポッドごと。大阪に Global Database） | ショップのデータの正本（商品、在庫、チェックアウト、注文、決済、テーマ、顧客、監査）、outbox、全体の写し | FORCE RLS と `SET LOCAL app.shop_id`。RLS の外は `sys` の 20 表だけ（3.3 節） | 3 節、各 `data-model/` |
 | 全体の Aurora PostgreSQL 18（1 つ。大阪に Global Database） | ショップ → ポッド、ホストと世代、スタッフのアカウント、アプリの登録、プランと請求、参照のデータ、待合室の設定、運用 | ショップのデータを持たない（ID・ハンドル・額・数だけ）。サービスごとのスキーマとロール（3.1 節） | 各 `data-model/` |
-| ポッドの Valkey | カート、トークンの写し、費用のバケット、セマフォ、表示の在庫、遮断器 | 鍵の先頭 `{<shop_id>}:`。失ってよい | [stores.md](data-model/stores.md) の 1.1 節 |
+| ポッドの Valkey | カート、トークンの写し、費用のバケット、セマフォ、表示の在庫、サーキットブレーカー | 鍵の先頭 `{<shop_id>}:`。失ってよい | [stores.md](data-model/stores.md) の 1.1 節 |
 | 全体の Valkey | 待合室（`wr:{<sale_id>}:`）、identity（`id:`） | ショップのデータの値を持たない | 同 1.3 節 |
 | CloudFront KeyValueStore | 熱い集まりのホスト → 振り分けの値と世代、`sys:` の値 | 値はショップの短い ID・ポッド・状態・世代だけ | 同 2 節 |
 | S3 | メディア、テーマ、書き出し、一括の操作、送り状、関数の機械語、保持（Object Lock）、監査の写し | ショップのデータは `shops/<shop_id>/…`（ポッドに依らない） | 同 3 節 |

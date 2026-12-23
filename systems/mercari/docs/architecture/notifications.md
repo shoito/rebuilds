@@ -126,7 +126,7 @@ NFR-008 は、元の事象（取引の遷移、出品の公開・値下げ）の
 | 区間 | `transactional` の p95 | 値下げ（`engagement`）の p95 | 保存した検索（`engagement`）の p95 |
 | --- | --- | --- | --- |
 | 事象の commit → outbox → SNS（relay） | 1 秒 | 1 秒 | 照合の側の予算に含む |
-| fan-out・照合・まとめの窓 | — | 60 秒（いいねの読み出しと束の書き込み） | 3.3 分（照合と 3 分の窓。[saved-searches-and-alerts.md](saved-searches-and-alerts.md) の 6.1 節、[ADR-0023](../decisions/0023-saved-search-alert-windows-and-caps.md)） |
+| fan-out・照合・まとめの窓 | — | 60 秒（いいねの読み出しとバッチ書き込み） | 3.3 分（照合と 3 分の窓。[saved-searches-and-alerts.md](saved-searches-and-alerts.md) の 6.1 節、[ADR-0023](../decisions/0023-saved-search-alert-windows-and-caps.md)） |
 | SQS → `notifier-decide` | 1 秒 | 30 秒（レーンの溜まりを含む） | 20 秒 |
 | 判定（設定、上限、`listingVisible()`）とお知らせの書き込み | 200ms | 1 秒 | 1 秒 |
 | `notifier-send` → 提供者の受け付け | 2 秒 | 30 秒 | 30 秒 |
@@ -213,7 +213,7 @@ sequenceDiagram
 - **閾値**：値下げの額が 100 円以上で、かつ前の価格の 5% 以上のときだけ通知する（本システムの値。本家の「一定額」は**未検証**）。
 - **出品ごとの 24 時間に 1 回**：`fanout_jobs` に（出品、種類、日時）を書き、24 時間の中の 2 回目の値下げは fan-out しない（[architecture/design-log.md](design-log.md) の「2026-10-10：既定案」の決定）。2 回目の値下げの後の価格は、お知らせの一覧の表示の時に今の価格を出すので、古い価格は残らない。
 - **再開**：`notifier-fanout` が止まっても、`fanout_jobs` の続きの位置から再開する。同じ依頼が 2 度入っても、`notifier-decide` は（通知の種類、対象、宛先、事象の ID）の一意の鍵で 1 回だけ送る（9 節）。
-- **大きさ**：1 万いいねは 10 ページ、200 回の `SendMessageBatch`（1 回 10 件 × 利用者 50 人の束）。1 タスクで 30 秒以内（初期見積もり）。いいねが 10 万を超える出品は、ページを 4 つのタスクに分ける。
+- **大きさ**：1 万いいねは 10 ページ、200 回の `SendMessageBatch`（1 回 10 件 × 利用者 50 人のバッチ）。1 タスクで 30 秒以内（初期見積もり）。いいねが 10 万を超える出品は、ページを 4 つのタスクに分ける。
 
 ### 6.2 いいね（自分の出品に）
 

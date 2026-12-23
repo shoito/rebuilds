@@ -90,7 +90,7 @@ date: 2026-10-10
 - `payout_release_at` = チェックインの日の物件の現地のチェックインの時刻 + 24 時間（UTC に直した瞬間。[ADR-0004](0004-booking-state-machine-and-holds.md)）。値（24 時間）は設定。本家に寄せた既定値。
 - `deadline-runner` が時刻を過ぎた予約の release を依頼する。予約が `cancelled`・運用の保留なら依頼しない。
 - ホストが送金の保留（不正の疑い、本人確認の未了、運用の案件）にあるときは、`host_payable` でなく `host_payable_hold` に振り替える。保留の解除で `host_payable` に移す。
-- `payouts` は毎営業日、提携銀行の締めの前に、ホストごとの `host_payable` の残高を束にして送金を依頼する（Stripe の題材の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の考え方）。最低の送金の額は設定（既定なし）。失敗は戻しの仕訳と、ホストへの知らせ。
+- `payouts` は毎営業日、提携銀行の締めの前に、ホストごとの `host_payable` の残高をバッチにして送金を依頼する（Stripe の題材の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の考え方）。最低の送金の額は設定（既定なし）。失敗は戻しの仕訳と、ホストへの知らせ。
 - MVP は円の国内の振込だけ。国際送金は ledger-and-payouts の領域で、法務の L6 の後に足す。
 
 ### 照合

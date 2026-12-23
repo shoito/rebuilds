@@ -22,7 +22,7 @@
 
 | もの | 任せる領域 |
 | --- | --- |
-| Book IR の形、砂場、パッケージの部分と署名、変換の直しの広げ方 | [book-package-and-conversion.md](book-package-and-conversion.md)（[ADR-0005](../decisions/0005-book-package-and-conversion.md)） |
+| Book IR の形、サンドボックス、パッケージの部分と署名、変換の直しの広げ方 | [book-package-and-conversion.md](book-package-and-conversion.md)（[ADR-0005](../decisions/0005-book-package-and-conversion.md)） |
 | 位置がいつ動くか（操作ごとの表） | [reader-app.md](reader-app.md) の DT-READ-001 |
 | 位置の送り方、`resume` と `furthest` の計算、メモのぶつかり | [library-and-sync.md](library-and-sync.md)（[ADR-0004](../decisions/0004-reading-state-sync.md)） |
 | 訂正と変更の分け方、読者への知らせ、買った時の内容の選択 | revisions-and-withdrawals（[ADR-0007](../decisions/0007-revision-and-withdrawal.md)） |
@@ -46,7 +46,7 @@
 | 項目 | 本家 | 出典 |
 | --- | --- | --- |
 | 改訂の後の位置 | 読んでいる位置・ハイライト・しおり・メモを保つと書く。安全に保てるまで配布を待つ。新しい内容は、読者が本を閉じた後に届く | [eBook Update Customer Notifications](https://kdp.amazon.com/en_US/help/topic/G200966010) |
-| 同じ頁の別の注意 | 購入者への更新は、メモ・しおり・ハイライトを消すことがあるので、読みやすさに大きく響く問題に限る、とも書く | 同上 |
+| 同じページの別の注意 | 購入者への更新は、メモ・しおり・ハイライトを消すことがあるので、読みやすさに大きく響く問題に限る、とも書く | 同上 |
 | 紙のページ | EPUB にページの印を入れると、アプリに紙のページの番号が出る。最も近い紙の版の ISBN を付ける。同じ番号を 2 か所に付けない | [Text Guidelines](https://kdp.amazon.com/en_US/help/topic/GH4DRT75GWWAGBTU) |
 | 標準化したページ | 標準の書式（書体、行の高さ、行間）で組んで数える。読み始めの位置から本の終わりまで。画像も数える | [KENP](https://kdp.amazon.com/en_US/help/topic/G5HHMLVVEW48MQYW) |
 | 標準（EPUB CFI） | 要素の並びの番号と、UTF-16 の単位の番号で指す。前後の文字の控えと、どちら側に付くかを添えられる | [EPUB CFI 1.1](https://w3c.github.io/epub-specs/epub33/epubcfi/) |

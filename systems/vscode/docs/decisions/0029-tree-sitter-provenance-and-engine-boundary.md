@@ -15,7 +15,7 @@ date: 2026-12-23
 | --- | --- | --- |
 | 著作権の表示と条件 | Max Brunsfeld、2018 年。MIT | [LICENSE](https://raw.githubusercontent.com/tree-sitter/tree-sitter/master/LICENSE) |
 | 始まり | GitHub が、自社のエディタ Atom のために作り始めた | [Wikipedia](https://en.wikipedia.org/wiki/Tree-sitter_(parser_generator))（二次の資料） |
-| 倉庫の始まり | 2013 年 11 月に作られ、初期のコミットは Max Brunsfeld が個人の住所で行っている | [倉庫](https://github.com/tree-sitter/tree-sitter) |
+| リポジトリの始まり | 2013 年 11 月に作られ、初期のコミットは Max Brunsfeld が個人の住所で行っている | [リポジトリ](https://github.com/tree-sitter/tree-sitter) |
 | 今の持ち主 | GitHub の組織 `tree-sitter`。Microsoft や GitHub の組織の下にはない。製品の作者の欄は Max Brunsfeld と Amaan Qureshi | [組織](https://github.com/tree-sitter)、[Cargo.toml](https://github.com/tree-sitter/tree-sitter/blob/master/Cargo.toml) |
 | 今の保守の人 | 公開の組織の人は 6 人。主な貢献者を含め、公開の自己紹介に Microsoft の所属はない。GitHub の所属を書く人が、組織に 1 人と、貢献の少ない側に 1 人いる | [組織の人](https://github.com/orgs/tree-sitter/people)、[貢献者](https://github.com/tree-sitter/tree-sitter/graphs/contributors) |
 | Microsoft の関わり | 所有・保守を示す資料は見つからない。「ない」ことの証明ではない。Microsoft は、WASM に組み立てた `@vscode/tree-sitter-wasm` を別に配る | 同上 |

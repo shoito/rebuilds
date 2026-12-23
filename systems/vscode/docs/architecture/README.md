@@ -17,7 +17,7 @@ flowchart TB
     ops["レジストリの運営"]
     app["エディタ<br/>macOS・Windows"]
     svc["サービス（AWS 東京）<br/>レジストリ・更新・計測の受け口"]
-    files["手元のファイルと Git の倉庫"]
+    files["手元のファイルと Git のリポジトリ"]
     tools["手元のプログラム<br/>言語サーバー・シェル・Git"]
     ai["AI の提供者<br/>利用者の契約"]
     githost["Git のホスティング"]
@@ -39,7 +39,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     subgraph ui["画面の側"]
-        rend["renderer（窓ごと）<br/>CEF の砂場。描画と入力"]
+        rend["renderer（窓ごと）<br/>CEF のサンドボックス。描画と入力"]
         main["main（Rust）<br/>編集の核・窓・コマンド"]
         syn["syntax-host<br/>構文の木と色"]
         rec[("復元の記録<br/>手元のディスク")]
@@ -192,7 +192,7 @@ sequenceDiagram
 | 項目 | 本家 | 出典 |
 | --- | --- | --- |
 | 本文の構造 | 行の配列から、赤黒木で並べた piece table（piece tree）へ 2018 年に置き換えた | [ブログ](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation) |
-| プロセス | Electron の main、窓ごとの renderer（砂場）、窓ごとの extension host、shared process（監視と端末の親）。2022 年の記事で、今の形は**未検証** | [ブログ](https://code.visualstudio.com/blogs/2022/11/28/vscode-sandbox) |
+| プロセス | Electron の main、窓ごとの renderer（サンドボックス）、窓ごとの extension host、shared process（監視と端末の親）。2022 年の記事で、今の形は**未検証** | [ブログ](https://code.visualstudio.com/blogs/2022/11/28/vscode-sandbox) |
 | 拡張の置き場所 | 手元、Web、遠くの 3 種類の extension host。起動・画面の操作を遅らせず、画面を変えさせないことが目的 | [Extension Host](https://code.visualstudio.com/api/advanced-topics/extension-host) |
 | 拡張の権限 | エディタと同じ。公開者を信頼するかを初回にたずねる | [資料](https://code.visualstudio.com/docs/configure/extensions/extension-runtime-security) |
 | レジストリ | 複数の検査のエンジン、隔離した VM での実行、秘密の検査、署名（入れる時に確かめる）、止める一覧と自動の削除 | 同上、[Microsoft の記事](https://developer.microsoft.com/blog/security-and-trust-in-visual-studio-marketplace/)（2025-06-11） |
@@ -220,7 +220,7 @@ sequenceDiagram
 | 空の窓の信頼 | 既定で信頼 | 制限 | 1 つのファイルを開いただけで実行を許さない（ADR-0005） |
 | 計測 | 設定で止める | 同意した人だけ | 開発者の信頼（ADR-0013、P3） |
 | AI のコマンドの許し | 型の規則で自動の許しを作れる。全部を許す段もある | 全文の一致と、この会話の間だけ。「全部許す」を持たない | 先頭の一致は抜け道が多い（ADR-0012） |
-| AI のコマンドの砂場 | 既定は切。入れても通信は既定で開いている | 既定で入れ、通信を断つ | 許した 1 行の先を抑える（ADR-0059） |
+| AI のコマンドのサンドボックス | 既定は切。入れても通信は既定で開いている | 既定で入れ、通信を断つ | 許した 1 行の先を抑える（ADR-0059） |
 | AI のコマンドが変えたファイル | 控えは戻さない | Git が知る範囲で、同じ一覧で見せて戻せる | 何が変わったかを 1 か所で見る（ADR-0058） |
 | 折り返しとキーの解決の場所 | **未検証** | `main` | 本文と同じバージョンで決める（ADR-0019、ADR-0021） |
 | 構文の木 | 画面のスレッドで少しずつ（2017 年の記事） | 別のプロセス | 文法の欠陥を打鍵から離す（ADR-0027） |
@@ -234,7 +234,7 @@ sequenceDiagram
 | 1 つの窓のフォルダー | 複数を開ける | 1 つだけ | 信頼と設定の持ち主を 1 つにする（ADR-0025） |
 | 組織の設定 | 決めた項目を、組織の値で上書きする | 狭める項目だけ | 同意と許しを、他人が代わりに与えない（ADR-0026） |
 | 表示の言語 | 言語の拡張を入れ、再起動する | 日本語と英語を同梱し、その場で替える | 最初から使える |
-| 計測の識別子 | 網の部品の番号のハッシュを使う | 無作為の数だけ | 端末を追えないようにする（ADR-0013） |
+| 計測の識別子 | ネットワークの部品の番号のハッシュを使う | 無作為の数だけ | 端末を追えないようにする（ADR-0013） |
 | 失う編集の量、保存の比べ | 値は書かれていない（**未検証**） | 上限を値で約束し、いつも中身のハッシュで比べる | 約束を試験できる形にする（ADR-0008、ADR-0036） |
 
 ## 2. 規模の段階
@@ -284,7 +284,7 @@ sequenceDiagram
 | KMS、WAF、監視など | 約 150 | **未検証** |
 | OS の署名と公証の契約 | 約 50 | **未検証** |
 | 合計 | 約 2,540（端末 1 台 約 0.085 USD） | ±50%。審査の人の時間と、下の CI は含まない |
-| （別枠）CI | 約 3,300 | 非公開の倉庫で GitHub の用意した機械を使う場合。macOS が 8 割（[infrastructure.md](infrastructure.md) の 4.7 節）。実機 9 台（予備を含む）と鍵の部屋の費用は見積もっていない。倉庫を公開にすれば標準の機械は無料になるが、S1 は非公開で始める（P14。2026-12-23 に PM が決定） |
+| （別枠）CI | 約 3,300 | 非公開のリポジトリで GitHub の用意した機械を使う場合。macOS が 8 割（[infrastructure.md](infrastructure.md) の 4.7 節）。実機 9 台（予備を含む）と署名用の部屋の費用は見積もっていない。リポジトリを公開にすれば標準の機械は無料になるが、S1 は非公開で始める（P14。2026-12-23 に PM が決定） |
 
 - 送り出しの 8 割はアプリの更新である。CEF を選んだ費用がここに出る。S2 では差分の配布を前提にする。
 - AI の費用は、利用者と提供者の間にある（P4）。中継して売るなら、この表は桁が変わる。
@@ -310,7 +310,7 @@ sequenceDiagram
 | NFR-004 | メモリと待機 | 1 窓・10 万ファイル・拡張なしで全プロセスの合計 700 MB。拡張 20 個で足す分 600 MB。操作のない時の CPU 平均 1% 以下 | OS の計測。30 分の後 | `ui-shell-poc`、`ext-runtime-poc` |
 | NFR-005 | 失わない | ADR-0008 の表の上限を超える消失 0（[ADR-0035](../decisions/0035-recovery-log-format-and-base.md) の 1 つの例外を除く）。黙った上書き 0 | 異常終了の注入 10 万回、競合の表 | `durability-poc` |
 | NFR-006 | 大きなファイル | 50 MB の最初の画面 p95 1 秒。512 MB は限定で 3 秒。打鍵は NFR-001 のまま | 合成のファイル | `text-buffer-poc` |
-| NFR-007 | フォルダー全体の検索 | 10 万ファイル・2 GB で、最初の結果 p95 500ms、全部 5 秒（OS のキャッシュなし） | 固定の倉庫と 20 の検索の語 | `large-workspace-poc` |
+| NFR-007 | フォルダー全体の検索 | 10 万ファイル・2 GB で、最初の結果 p95 500ms、全部 5 秒（OS のキャッシュなし） | 固定のリポジトリと 20 の検索の語 | `large-workspace-poc` |
 | NFR-008 | 拡張の隔離 | 権限の外の操作 0。`extension-host` の異常終了から戻るまで p95 3 秒。その間の編集の停止 0 | 拒否の側の試験、停止の注入 | `ext-runtime-poc` |
 | NFR-009 | 言語機能 | 古い書き換えの適用 0。サーバーの停止で編集が止まる時間 0 | `lsp-sim` | — |
 | NFR-010 | レジストリ | 配布（CDN）月間 99.9%、公開と検索 月間 99.5%。署名の合わない導入 0。止める一覧が、つながった端末の 95% に 2 時間以内 | 外からの見張り、訓練。届きは要求の割合で数える（[ADR-0080](../decisions/0080-service-sli-without-device-ids.md)） | `registry-scan-poc` |
@@ -318,7 +318,7 @@ sequenceDiagram
 | NFR-012 | AI の編集 | 許しのない操作 0。戻しのバイト単位の一致 100%。人の編集の消失 0 | 注入の試験、性質ベーステスト | `agent-sandbox-poc` |
 | NFR-013 | 秘密 | 本文・パス・打った文字が、計測・異常終了の記録・ログの送信に出た件数 0 | 見張りの文字列 | — |
 | NFR-014 | 入力と読み上げ | WCAG 2.2 AA。IME の文字の欠け・二重 0。主な操作が VoiceOver・NVDA・Narrator でできる | 自動の再生と手の試験 | `ime-a11y-poc` |
-| NFR-015 | サービスなし | 全サービスを止めて、編集・保存・検索・端末・Git・入れた拡張が動く | 網を切った端から端までの試験 | — |
+| NFR-015 | サービスなし | 全サービスを止めて、編集・保存・検索・端末・Git・入れた拡張が動く | ネットワークを切った端から端までの試験 | — |
 
 ## 4. 技術スタック
 
@@ -346,7 +346,7 @@ sequenceDiagram
 | --- | --- |
 | [0001](../decisions/0001-stack-process-model-and-original-parts.md) | Rust の核と、CEF の上の Web の画面。役割ごとのプロセスに分け、画面の側と実行の側の境界を引く。Microsoft の部品を、使う・使わないに分類する |
 | [0002](../decisions/0002-text-buffer-and-versioning.md) | 本文は自作の不変の rope。中は UTF-8 の位置、LSP の境界だけ UTF-16。書くのは 1 つのスレッドで、ほかはバージョンつきで頼む |
-| [0003](../decisions/0003-keystroke-path-and-latency-budget.md) | 打鍵の経路は 6 段・8ms。手前の段 0（CEF の画面のスレッド）も見張る。拡張・LSP・ディスク・網・構文の解析を待たない。割り込みの API を作らない |
+| [0003](../decisions/0003-keystroke-path-and-latency-budget.md) | 打鍵の経路は 6 段・8ms。手前の段 0（CEF の画面のスレッド）も見張る。拡張・LSP・ディスク・ネットワーク・構文の解析を待たない。割り込みの API を作らない |
 | [0004](../decisions/0004-rendering-ime-and-accessibility.md) | 見える行だけを DOM で描く。入力は EditContext。読み上げに同じ本文を渡す |
 | [0005](../decisions/0005-workspace-trust.md) | 信頼するまで、フォルダーの中身が決める実行を全部止める |
 | [0006](../decisions/0006-extension-isolation-permissions-and-api.md) | 拡張は WASM の部品。権限は宣言制、資源に上限。API は足すだけで、大きい番号を 3 年並べる |
@@ -355,7 +355,7 @@ sequenceDiagram
 | [0009](../decisions/0009-lsp-versioned-requests-and-stale-results.md) | LSP の結果は、種類ごとの表で、使う・ずらす・捨てる。古い書き換えは当てない |
 | [0010](../decisions/0010-agent-boundaries.md) | 作り手の AI エージェントを、署名・公開・取り下げ・安全の表・予算の値から外す。人の承認が要る署名と、証拠で自動の署名を表で分ける |
 | [0011](../decisions/0011-app-update-and-rollback.md) | 段階の自動更新。起動できなければ、手元の 1 つ前に自動で戻す。Chromium の重大な修正は 7 日以内 |
-| [0012](../decisions/0012-ai-agent-edits-and-commands.md) | AI の編集は、控えを取って当て、後から見せて戻せる。コマンドは毎回許しを得て砂場で動かす |
+| [0012](../decisions/0012-ai-agent-edits-and-commands.md) | AI の編集は、控えを取って当て、後から見せて戻せる。コマンドは毎回許しを得てサンドボックスで動かす |
 | [0013](../decisions/0013-telemetry-and-privacy.md) | 計測は同意した人だけ。自由な文字列を送れない型にする |
 
 関係する他の題材の設計（参照するだけで、設計し直さない）：
@@ -363,7 +363,7 @@ sequenceDiagram
 | 題材 | 参照するもの |
 | --- | --- |
 | Linear | 打鍵の経路の測り方（[ADR-0018](../../../linear/docs/decisions/0018-render-path-and-latency-budget.md)）、キーの割り当てと IME（[ADR-0017](../../../linear/docs/decisions/0017-keymap-command-menu-and-ime.md)）、遅れの CI の関門（[ADR-0055](../../../linear/docs/decisions/0055-ci-gates-latency-convergence-ime.md)） |
-| Figma | 拡張を砂場で動かす別の形（[ADR-0037](../../../figma/docs/decisions/0037-plugin-sandbox-quickjs-wasm.md)）、隠した textarea での入力（[ADR-0017](../../../figma/docs/decisions/0017-text-input-via-hidden-textarea.md)。`TextInputBridge` の予備） |
+| Figma | 拡張をサンドボックスで動かす別の形（[ADR-0037](../../../figma/docs/decisions/0037-plugin-sandbox-quickjs-wasm.md)）、隠した textarea での入力（[ADR-0017](../../../figma/docs/decisions/0017-text-input-via-hidden-textarea.md)。`TextInputBridge` の予備） |
 | Shopify | Wasmtime の上限（[ADR-0008](../../../shopify/docs/decisions/0008-extension-sandbox-wasm.md)）、API の番号の寿命（[ADR-0076](../../../shopify/docs/decisions/0076-api-runtime-version-lifecycles.md)） |
 | Dropbox | デスクトップのアプリの署名と段階の配布（[ADR-0052](../../../dropbox/docs/decisions/0052-client-signing-staged-rollout-and-minimum-version.md)）、手元の変化の見つけ方（[ADR-0015](../../../dropbox/docs/decisions/0015-local-change-observation-and-move-detection.md)） |
 | UNIX 系 OS | 追記の記録と再生、電源断の注入（[ADR-0008](../../../unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md)）、端末の行の規律（[ADR-0091](../../../unix-like/docs/decisions/0091-line-discipline-in-interrupt-context.md)） |
@@ -394,7 +394,7 @@ sequenceDiagram
 | 打鍵の予算、画面の土台、本文の構造 | E1 の PoC（`keystroke-latency-poc`、`ui-shell-poc`、`text-buffer-poc`） |
 | EditContext か、隠した textarea か | E4 の前の `ime-a11y-poc` |
 | TypeScript の拡張が実用になるか | E9 の前の `ext-runtime-poc` |
-| AI のコマンドの砂場の作り方（特に macOS） | E16 の前の `agent-sandbox-poc` |
+| AI のコマンドのサンドボックスの作り方（特に macOS） | E16 の前の `agent-sandbox-poc` |
 | tree-sitter の文法ごとの条件 | 法務の確認待ち（L4）。結論まで E8 の spec を始めない（ADR-0029） |
 | ビルド B と署名の Mac を置く場所 | Ops。E15 の前。それまでは ADR-0086 の仮の扱い（[open-decisions](../../../../docs/open-decisions.md) の DOC-057） |
 
@@ -414,13 +414,13 @@ sequenceDiagram
 | [language-features.md](language-features.md) | `lsp-client`、サーバーの起動と監視、種類ごとの表、補完の画面と順位、診断の一覧、複数のサーバーの重なり | 0045–0048 | QA | E11 |
 | [terminal.md](terminal.md) | pty と ConPTY、制御の列の解釈、画面の描画、大量の出力の抑え、履歴、シェルとの連携、リンクの安全 | 0049–0052 | QA、セキュリティ | E12 |
 | [git.md](git.md) | Git のコマンドの使い方、状態の更新、差分とステージ、競合の画面、認証の受け渡し、危ない設定の抑え | 0053–0056 | QA、セキュリティ | E13 |
-| [ai-agent-editing.md](ai-agent-editing.md) | 番のステートマシン、道具、`agent-policy`、控え、確認の画面、コマンドの砂場、提供者のアダプター、注入の試験（法務の L7） | 0057–0062 | QA、セキュリティ、PM、法務 | E16 |
+| [ai-agent-editing.md](ai-agent-editing.md) | 番のステートマシン、道具、`agent-policy`、控え、確認の画面、コマンドのサンドボックス、提供者のアダプター、注入の試験（法務の L7） | 0057–0062 | QA、セキュリティ、PM、法務 | E16 |
 | [extension-registry.md](extension-registry.md) | 公開者と認証、名前の規則、公開の状態、検査、審査、TUF の役割と鍵、段階の更新、通報と取り下げ、検索（法務の L3・L5・L8） | 0063–0068 | セキュリティ、Ops、法務 | E14 |
 | [app-update-and-delivery.md](app-update-and-delivery.md) | `updater`、起動の確かめと戻し、段階、OS の署名と公証、CEF の更新、差分の配布（S2）、CI/CD、再現できるビルド、同梱物の表示（法務の L4・L6） | 0069–0073 | Ops、QA、法務 | E15 |
-| [security-and-workspace-trust.md](security-and-workspace-trust.md) | 脅威モデル、`trust-gate`、`spawn-guard`、権限の表、資格の保管、`renderer` の砂場と CSP、鍵の台帳、脆弱性の報告 | 0074–0077 | セキュリティ | E10 |
+| [security-and-workspace-trust.md](security-and-workspace-trust.md) | 脅威モデル、`trust-gate`、`spawn-guard`、権限の表、資格の保管、`renderer` のサンドボックスと CSP、鍵の台帳、脆弱性の報告 | 0074–0077 | セキュリティ | E10 |
 | [telemetry-and-observability.md](telemetry-and-observability.md) | `telemetry-schema`、同意、異常終了の記録、手元の性能の記録、サービスの計測、拡張の負荷の表示（法務の L1・L2） | 0078–0080 | Ops、法務 | E17 |
 | [performance-and-capacity.md](performance-and-capacity.md) | 基準の機械と実物の計測、標準の負荷、CI の関門、メモリの内訳、手元の上限の表、サービスの容量と費用 | 0081–0083 | QA、Ops | E1、E17 |
-| [infrastructure.md](infrastructure.md) | AWS のアカウントと網、署名の境界、CDN、DR（大阪）、段階を上げる基準、macOS と Windows の CI の実行環境 | 0084–0086 | Ops、セキュリティ | E1、E14 |
+| [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、署名の境界、CDN、DR（大阪）、段階を上げる基準、macOS と Windows の CI の実行環境 | 0084–0086 | Ops、セキュリティ | E1、E14 |
 | [testing-and-simulation.md](testing-and-simulation.md) | `lsp-sim`・`fs-sim`・`ext-sim`、異常終了の注入、IME の再生、画面の試験、手の試験の表、エージェントの確認ループの道具 | 0087–0089 | QA | E1 |
 | [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本：手元の置き場と書く者、復元の記録、控え、レジストリの Aurora、署名の境界、計測 | なし（決めたことは 0034・0067・0073） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録。工程 4 に渡すデータモデルの項目の一覧 | なし | なし | なし |

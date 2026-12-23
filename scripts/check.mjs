@@ -131,13 +131,25 @@ if (!only || html.length) problems.push(...sitemapProblems());
 if (!only || md.length || html.length) problems.push(...pagesProblems());
 
 // 5. Wording rules that can be checked mechanically (AGENTS.md「言語」).
+const WORDING = {
+  状態機械: 'ステートマシン',
+  状態の機械: 'ステートマシン',
+  砂場: 'サンドボックス',
+  頁: 'ページ',
+  遮断器: 'サーキットブレーカー',
+  作業の木: '作業ツリー',
+  仮想の機械: '仮想マシン',
+  捕らわれのポータル: 'キャプティブポータル',
+  鍵の部屋: '署名用の部屋',
+};
+const wordingRe = new RegExp(Object.keys(WORDING).join('|'), 'g');
 for (const f of [...md, ...html]) {
   const text = read(f);
-  for (const m of text.matchAll(/状態機械|状態の機械/g)) {
+  for (const m of text.matchAll(wordingRe)) {
     // Lines that state the rule itself mention both words.
     const line = text.split('\n')[lineOf(text, m.index) - 1];
-    if (line.includes('ステートマシン')) continue;
-    problems.push(`${f}:${lineOf(text, m.index)}: write「ステートマシン」, not「${m[0]}」`);
+    if (line.includes(WORDING[m[0]])) continue;
+    problems.push(`${f}:${lineOf(text, m.index)}: write「${WORDING[m[0]]}」, not「${m[0]}」`);
   }
 }
 

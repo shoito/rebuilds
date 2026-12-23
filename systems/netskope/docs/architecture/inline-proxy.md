@@ -33,7 +33,7 @@ PoP の `inline-proxy` の設計。接続の受け付け、HTTP/1.1・HTTP/2 の
 | クライアントの流れ・明示のプロキシの終端、端末の証明書の検証 | steering-and-client（`tunnel-gw`） |
 | TLS の終端、葉の証明書、送り先の証明書の検証、復号しない規則 | [tls-interception.md](tls-interception.md) |
 | テナントの決め方、`TenantContext`、テナントごとの上限と公平な待ち | [tenant-isolation.md](tenant-isolation.md) |
-| 規則の評価（`policy-eval`）と束の形 | policy-model-and-engine |
+| 規則の評価（`policy-eval`）とバンドルの形 | policy-model-and-engine |
 | アプリと操作の識別（`app-id`） | saas-app-catalog-and-inline-casb |
 | DLP の照合、文字の取り出し、`on_oversize` | dlp |
 | マルウェアの検査と `scan-broker` | url-categories-and-threat-protection |
@@ -112,7 +112,7 @@ DT-PRX-1（接続の遷移）：
 
 | 今の状態 | 出来事 | 条件 | 次の状態 | すること |
 | --- | --- | --- | --- | --- |
-| `accepted` | 見出しを読んだ | 相手のプロセスの確かめに通り、`tenant_id` が束にある | `bound` | `TenantContext` を作る（[ADR-0023](../decisions/0023-tunnel-gw-to-proxy-handoff.md)） |
+| `accepted` | 見出しを読んだ | 相手のプロセスの確かめに通り、`tenant_id` がバンドルにある | `bound` | `TenantContext` を作る（[ADR-0023](../decisions/0023-tunnel-gw-to-proxy-handoff.md)） |
 | `accepted` | 見出しを読んだ | 上の外 | `rejected` | どの規則も当てずに閉じる。PoP の計測にだけ数える |
 | `bound` | 最初のバイト | TLS の ClientHello | `hello` | ClientHello を解析する（大きさの上限 16 KiB） |
 | `bound` | 最初のバイト | HTTP/1.1 の要求の行 | `plain_http` | — |
@@ -179,10 +179,10 @@ sequenceDiagram
 | 復号した接続の要求 | `Host`（HTTP/2 は `:authority`） | 名前を引いた IP |
 | 復号しない接続 | SNI → CONNECT の名前 → `dns_name` | 名前を引いた IP |
 | 名前のない接続 | — | 元の送り先の IP（IP の段の判定） |
-| 引いた先が PoP の管理の網・RFC 1918・リンクローカル・PoP 自身 | — | つながずに止める |
+| 引いた先が PoP の管理ネットワーク・RFC 1918・リンクローカル・PoP 自身 | — | つながずに止める |
 
 - 接続の池の鍵は `(tenant_id, 送り出しの IP の組, 名前, ポート, ALPN, 信頼の型)`。テナントをまたいで使い回さない。テナントの中では利用者をまたいで使い回し、NTLM・Negotiate の認証を受けた接続は利用者の接続に固定する。
-- 送り出しの IP の組（共用か専用か）は、テナントの束の設定にあり、pop-and-network の領域が IP を割り当てる（[ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md)）。
+- 送り出しの IP の組（共用か専用か）は、テナントのバンドルの設定にあり、pop-and-network の領域が IP を割り当てる（[ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md)）。
 - SaaS のテナントの制限の見出しを足す設定（[ADR-0010](../decisions/0010-saas-app-and-activity-identification.md)）は、見出しの段の判定の結果として、送り先への要求に足す。
 
 ### 4.6 止めた画面と注意の画面
@@ -202,7 +202,7 @@ DT-PRX-2（利用者への応答）：
 | 画面の移動 | 見出し | 許しのある `(tenant, user, app, rule)` への `coach` | 送り先へ通す | 期限まで使う |
 
 - 「画面の移動」は `Sec-Fetch-Mode: navigate`、または `Sec-Fetch-*` がなく `Accept` が `text/html` を先に含む要求とする。
-- 止めた画面と注意の画面は `notify.<brand>.<domain>` の名前で `inline-proxy` が出す。テナントの言葉（規則の名前、問い合わせ先、理由の欄の説明）は束で配る。
+- 止めた画面と注意の画面は `notify.<brand>.<domain>` の名前で `inline-proxy` が出す。テナントの言葉（規則の名前、問い合わせ先、理由の欄の説明）はバンドルで配る。
 - 画面は WCAG 2.2 AA（[quality.md](../quality.md) の 2.2 節）。止めた画面には、規則の名前、アプリ、時刻、問い合わせ先、取引の ID（問い合わせの時に伝える短い ID）を出す。URL の問い合わせの文字列は出さない。
 
 ### 4.7 HTTP の厳しい解析
@@ -270,7 +270,7 @@ sequenceDiagram
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| `inline-proxy` のプロセスの停止 | `tunnel-gw` のソケットの接続の失敗、PoP の健康の検査 | その機械の接続は切れる。`tunnel-gw` は同じ機械の新しい流れを受けず、PoP の中の負荷の分散が別の機械へ送る（pop-and-network の領域） | 自動で再起動。束と葉の 1 段目は空から始まり、2 段目から埋まる |
+| `inline-proxy` のプロセスの停止 | `tunnel-gw` のソケットの接続の失敗、PoP の健康の検査 | その機械の接続は切れる。`tunnel-gw` は同じ機械の新しい流れを受けず、PoP の中の負荷の分散が別の機械へ送る（pop-and-network の領域） | 自動で再起動。バンドルと葉の 1 段目は空から始まり、2 段目から埋まる |
 | `tunnel-gw` の停止 | `inline-proxy` への受け渡しが止まる | その機械の新しい流れが来ない。`inline-proxy` の既存の接続は続く | 自動で再起動 |
 | `pop-keyservice` の停止 | 葉の取得の失敗 | 1 段目にない葉は `leaf_cert.error` を報告 | PoP の 2 つ目の `pop-keyservice` へ切り替え（[tls-interception.md](tls-interception.md)） |
 | `scan-broker` の停止 | 依頼の失敗 | `malware_scan.error` を報告 | `scan-broker` の再起動（url-categories-and-threat-protection の領域） |
@@ -299,10 +299,10 @@ sequenceDiagram
 
 - **要求の密輸と解析の誤り**：厳しい解析、拒否の側のテスト、ファジングで閉じる（[ADR-0027](../decisions/0027-strict-http-parsing-and-compat-exceptions.md)）。核の crate で `unsafe` を禁止する（[ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)）。
 - **判定のすり抜け**：SNI と IP、SNI と `Host` の食い違い、domain fronting を、名前から送り先を引くことで閉じる（[ADR-0025](../decisions/0025-upstream-connection-pool-and-destination.md)）。
-- **PoP の内側への入り込み**：引いた送り先が PoP の管理の網や私的な範囲なら、つながない。
+- **PoP の内側への入り込み**：引いた送り先が PoP の管理ネットワークや私的な範囲なら、つながない。
 - **テナントの取り違え**：受け渡しの相手のプロセスを OS で確かめ、`TenantContext` を作る場所を 1 つにする（[ADR-0023](../decisions/0023-tunnel-gw-to-proxy-handoff.md)、[ADR-0060](../decisions/0060-tenant-context-capability-type.md)）。接続の池と `coach` の許しの鍵にテナントを含める。
 - **テナントの秘密の残り**：本文の写しをディスク・スワップ・コアダンプに出さない。プロセスの system call を seccomp で絞る。
-- **止めた画面の悪用**：`notify.<brand>.<domain>` の画面は、テナントの言葉を束からだけ取り、要求の値（URL、問い合わせの文字列）を画面に出さない（反射の XSS を作らない）。
+- **止めた画面の悪用**：`notify.<brand>.<domain>` の画面は、テナントの言葉をバンドルからだけ取り、要求の値（URL、問い合わせの文字列）を画面に出さない（反射の XSS を作らない）。
 - **伏せる前の値**：`inline-proxy` は伏せる前の値を `log-spool` にだけ渡し、自分の計測とトレースには、テナントの ID・取引の ID・数・理由のコードだけを書く（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
 
 ## 8. テスト
@@ -328,7 +328,7 @@ sequenceDiagram
 - 試験のベクトル：4.9 節の例、HTTP/1.1 の `Content-Length` と chunked の本文、HTTP/2 の DATA の枠の分け方、NTLM の送り先、SNI と `Host` の食い違い。期待する値は QA が持つ。
 - 障害の注入：`pop-keyservice`・`scan-broker`・`log-spool` の停止、テナントの池の使い切り、送り先の時間切れ。結果が [ADR-0004](../decisions/0004-fail-open-and-fail-closed.md) の表の行と一致する（DT-FAIL）。
 - 互換の試験：Playwright で、主なブラウザと上位の SaaS の操作（アップロード、ダウンロード、共有、ログイン）が復号の下で動く。壊れたものは互換の一覧か修正の Story にする。
-- 負荷：朝の山（25 Gbps、7 万件/秒、新しい TLS の接続 2 万件/秒）で NFR-001・NFR-002 を満たす（[quality.md](../quality.md) の 2.2.1 節 H）。
+- 負荷：朝のピーク（25 Gbps、7 万件/秒、新しい TLS の接続 2 万件/秒）で NFR-001・NFR-002 を満たす（[quality.md](../quality.md) の 2.2.1 節 H）。
 
 ## 9. Story の候補
 
@@ -374,9 +374,9 @@ roadmap の E4 の `proxy-throughput-poc`・`proxy-http-core`・`proxy-body-stre
 
 | 表・置き場所 | 主な列 |
 | --- | --- |
-| 束（Protocol Buffers）`HandoffContext` | `tenant_id`、`entry`、`user_ref`、`device_id`、`posture`、`orig_dst`、`dns_name`、`cert_serial`、`cert_not_after` |
-| 束 テナントの通知の設定 | `tenant_id`、言葉（規則の名前の表示、問い合わせ先、理由の欄の説明）、`coach` の許しの期限（規則ごと） |
-| 目録の束 互換のための復号しない一覧 | 名前、理由のコード、再現の記録の ID、追加した spec |
+| バンドル（Protocol Buffers）`HandoffContext` | `tenant_id`、`entry`、`user_ref`、`device_id`、`posture`、`orig_dst`、`dns_name`、`cert_serial`、`cert_not_after` |
+| バンドル テナントの通知の設定 | `tenant_id`、言葉（規則の名前の表示、問い合わせ先、理由の欄の説明）、`coach` の許しの期限（規則ごと） |
+| 目録のバンドル 互換のための復号しない一覧 | 名前、理由のコード、再現の記録の ID、追加した spec |
 | イベント（取引）に足す項目 | `transaction_id`、`http_malformed` の下位の種類、`aborted`、`coach` の理由と許しの期限、送り出しの IP の組 |
 
 ## 未決の問い（intent へ）

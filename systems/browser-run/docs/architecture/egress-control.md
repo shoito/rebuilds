@@ -17,7 +17,7 @@
 
 | もの | 任せる領域 |
 | --- | --- |
-| VM の網の口と、パケットの規則 | [isolation.md](isolation.md) |
+| VM のネットワークの口と、パケットの規則 | [isolation.md](isolation.md) |
 | 強制の承認の状態と画面、MCP で一覧を選ぶ形 | [mcp-and-agent-safety.md](mcp-and-agent-safety.md) |
 | 送り先ごとの速さの値、robots.txt、名乗りの署名 | [crawler.md](crawler.md)（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)） |
 | ダウンロードとアップロードの関門 | [files.md](files.md) |
@@ -25,7 +25,7 @@
 | 接続の記録の保管と期限 | [recording.md](recording.md) |
 | VPC、台の作り方、IP の確保 | [infrastructure.md](infrastructure.md) |
 
-ADR-0002 の段の表では、「本システムの内部の網」と「許可した送り先の外への持ち出し」の行を担う。どちらの行も変えない。
+ADR-0002 の段の表では、「本システムの内部のネットワーク」と「許可した送り先の外への持ち出し」の行を担う。どちらの行も変えない。
 
 ## 2. 要件
 
@@ -50,7 +50,7 @@ ADR-0002 の段の表では、「本システムの内部の網」と「許可�
 | 全部を止める | 許可に空の配列を渡す | 同上 |
 | 止めたとき | `403` と、理由の見出しを返す | 同上 |
 | 内部のサイト | 決めたホストへの `http://` の要求を、利用者のコードに渡せる（`outboundByHost`）。`https://` は対象の外 | [Outbound Workers](https://developers.cloudflare.com/browser-run/features/outbound-workers/) |
-| 送り出しの IP の分け方、WebRTC・QUIC・内部のアドレスの扱い | 上の 2 つの頁に書かれていない | **未検証** |
+| 送り出しの IP の分け方、WebRTC・QUIC・内部のアドレスの扱い | 上の 2 つのページに書かれていない | **未検証** |
 
 - 本家の `outboundByHost` に当たるもの（内部のサイトへの道）は、MVP では作らない（[intent.md](../intent.md) の Non-goals）。
 - 書き方の違いは、[ADR-0052](../decisions/0052-allowlist-patterns-and-exceptions.md) に理由を書いた。
@@ -67,7 +67,7 @@ flowchart LR
     ch["Chromium"]
   end
   subgraph host["ホスト"]
-    tap["VM の網の規則<br/>（ほかの宛先を落とす）"]
+    tap["VM のネットワークの規則<br/>（ほかの宛先を落とす）"]
     ha["host-agent<br/>（方針を添える）"]
   end
   subgraph egv["egress の VPC（内部への経路なし）"]
@@ -148,7 +148,7 @@ HTTP/2 では、1 つの接続で別の名前の要求を送れることがあ�
 値は [crawler.md](crawler.md) の 6.1 節が持つ（クロールは IP ごと、全部の入り口は登録可能なドメインごと）。この領域は、数える仕組みを出す。1 つのテナントを遅らせる処置（[abuse-and-legal.md](abuse-and-legal.md) の R1）は、方針に入れた「遅らせるホストと速さ」を、同じ仕組みで数える。
 
 - 台ごとに、送り先の登録可能なドメインと IP の数を持つ。`sidecar` が、1 秒ごとに 6 台の間で交換する。
-- だから、合計は最大 1 秒ずれ、その間は上限を超えうる（IP ごとの毎秒 10 なら、最悪で 6 台 × 10 ＝ 60）。正確な「同時 1 ページ」は、`job-service` の順番待ちが守る。ここは、入り口をまたいだ集中を抑える 2 つ目の網である。
+- だから、合計は最大 1 秒ずれ、その間は上限を超えうる（IP ごとの毎秒 10 なら、最悪で 6 台 × 10 ＝ 60）。正確な「同時 1 ページ」は、`job-service` の順番待ちが守る。ここは、入り口をまたいだ集中を抑える 2 つ目の守りである。
 - 交換が 5 秒止まったら、各台は上限の 6 分の 1 で動く。
 
 ### 4.6 接続の記録

@@ -34,7 +34,7 @@ date: 2026-12-23
 | `prod` | `registry-api`、Aurora、配布の S3、CloudFront | Ops（期限つき） |
 | `scan` | `registry-scan` の隔離した実行 | セキュリティ、審査の担当 |
 | `signing-prod` | `metadata-signer`、アプリの署名の道具と鍵 | 署名の承認者。人の承認の要る署名は 2 人で |
-| `release-build` | 2 か所目の未署名のビルド（[ADR-0072](0072-reproducible-unsigned-build-and-signing.md) の B）。使い捨ての Windows と、鍵の部屋の Mac が引き受ける役割 | Dev のリリースの担当（期限つき） |
+| `release-build` | 2 か所目の未署名のビルド（[ADR-0072](0072-reproducible-unsigned-build-and-signing.md) の B）。使い捨ての Windows と、署名用の部屋の Mac が引き受ける役割 | Dev のリリースの担当（期限つき） |
 | `telemetry` | `telemetry-intake`、生の計測、記号の表 | Dev の決めた人（期限つき、読むだけ） |
 | `watch` | 外からの見張り、見張りの端末の結果、段階の配布の判定（大阪） | Ops |
 
@@ -49,7 +49,7 @@ date: 2026-12-23
 - root の署名の鍵は AWS に置かない（[ADR-0007](0007-extension-registry-supply-chain.md)）。
 - IaC は Terraform（Slack の [ADR-0020](../../../slack/docs/decisions/0020-infrastructure-as-code-with-terraform.md)）。運用者の権限は期限つき（Auth0 の [ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)）。
 
-2 を採らない理由：検体が砂場を破ると、公開者の DB と同じアカウントに出る。3 を採らない理由：少ない人数で保守するには数が多く、境界の意味が薄まる。
+2 を採らない理由：検体がサンドボックスを破ると、公開者の DB と同じアカウントに出る。3 を採らない理由：少ない人数で保守するには数が多く、境界の意味が薄まる。
 
 ## Consequences
 

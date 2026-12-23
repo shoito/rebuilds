@@ -53,8 +53,8 @@ S2 の要件の候補。数値は S2 の開始のときに capacity の領域と
 | `connect` | `ECONNREFUSED`・`ETIMEDOUT`・`EISCONN`・`EADDRINUSE`。`O_NONBLOCK` なら `EINPROGRESS` を返して裏で接続し、終われば `poll` で書ける。終わる前の 2 回目は `EALREADY`。失敗した後のソケットの状態は決めない | [POSIX connect](https://pubs.opengroup.org/onlinepubs/9799919799/functions/connect.html)（2026-12-19） |
 | virtio-net | 装置の番号 1。`VIRTIO_NET_F_CSUM` はビット 0、`VIRTIO_NET_F_MAC` はビット 5、`VIRTIO_NET_F_MRG_RXBUF` はビット 15。受けの仮想キューは 0、送りは 1。枠の前に `virtio_net_hdr`（`flags`・`gso_type`・`hdr_len`・`gso_size`・`csum_start`・`csum_offset`・`num_buffers`）を付ける | [virtio 1.2](https://docs.oasis-open.org/virtio/virtio/v1.2/csd01/virtio-v1.2-csd01.html) の 5.1（2026-12-19） |
 | smoltcp | `no_std` で使える Rust の TCP/IP の層。ARP、IPv4、TCP、UDP、ICMP、DHCP のクライアントを持つ。0BSD のライセンス | [smoltcp](https://github.com/smoltcp-rs/smoltcp)（2026-12-19） |
-| Virtualization.framework の NAT | `VZNATNetworkDeviceAttachment` は NAT でホストの接続を共有する。客に DHCP で番地を配るかは未検証 | [Apple](https://developer.apple.com/documentation/virtualization/vznatnetworkdeviceattachment)（2026-12-19。頁の本文は読めなかった） |
-| QEMU のユーザーモードのネットワーク | 客の番地、DHCP、ICMP の扱いは未検証（文書の頁が自動の取得を断った） | — |
+| Virtualization.framework の NAT | `VZNATNetworkDeviceAttachment` は NAT でホストの接続を共有する。客に DHCP で番地を配るかは未検証 | [Apple](https://developer.apple.com/documentation/virtualization/vznatnetworkdeviceattachment)（2026-12-19。ページの本文は読めなかった） |
+| QEMU のユーザーモードのネットワーク | 客の番地、DHCP、ICMP の扱いは未検証（文書のページが自動の取得を断った） | — |
 
 ## 4. 構成
 

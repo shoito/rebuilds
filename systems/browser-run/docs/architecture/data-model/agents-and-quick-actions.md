@@ -87,7 +87,7 @@ erDiagram
 | `expires_at` | `timestamptz` | NOT NULL | 頼みから 10 分 |
 | `decided_by` | `uuid` | NULL | 決めた人の `user_id` |
 | `decided_at` | `timestamptz` | NULL | |
-| `console_session_id` | `uuid` | NULL | 決めた人のサインイン。API キーと札では入らない |
+| `console_session_id` | `uuid` | NULL | 決めた人のサインイン。API キーと接続トークンでは入らない |
 | `grant_expires_at` | `timestamptz` | NULL | 承認から 10 分 |
 | `used_at` | `timestamptz` | NULL | 1 回だけの許しに書く。`new_host` には書かない |
 

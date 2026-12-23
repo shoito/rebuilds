@@ -144,7 +144,7 @@ DB のロール：
 | 期間 | `integer`（秒） | 列名に単位を付ける（`session_max_age_seconds`）。`interval` は使わない |
 | 列挙 | `text` ＋ `CHECK (x IN (...))` | PostgreSQL の `ENUM` は使わない（値の追加を expand / contract で扱いやすくするため） |
 | 座標 | `real` | ファイルの中身の `f32` に合わせる |
-| 本文・設定の束 | `jsonb` | Zod で検証してから書く |
+| 本文・設定のまとまり | `jsonb` | Zod で検証してから書く |
 | ID・名前の小さな集合 | `text[]`・`uuid[]` | 増えうるものは子の表にする |
 | ハッシュ・暗号文 | `bytea` | |
 | IP | `inet` | |

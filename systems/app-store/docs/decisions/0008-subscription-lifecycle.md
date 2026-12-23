@@ -54,7 +54,7 @@ stateDiagram-v2
 - 行は `next_action_at` を持ち、1 分ごとの処理が取り出す（[メルカリの ADR-0002](../../../mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md) の期限の扱いと同じ）。プロセスの中のタイマーを使わない。
 - 更新は `(subscription_id, period_index)` を冪等の鍵にする。同じ期間の請求は 1 回だけ。成功すると次の期間の行を作る。
 - 時刻は UTC で持つ。計算は、契約に写した地域の暦（日本は `Asia/Tokyo`）で行う（[ADR-0057](0057-billing-anchor-and-contract-time-zone.md)）。期間の計算は、契約の最初の日（起点）から毎回数え直す。起点が 31 日なら、2 月は末日、3 月は 31 日に戻る。
-- 更新の山は、期間の終わりの前の 24 時間の中でばらす。早く請求しても、期間は変えない。
+- 更新の集中は、期間の終わりの前の 24 時間の中でばらす。早く請求しても、期間は変えない。
 
 ### 変更
 

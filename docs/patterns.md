@@ -34,7 +34,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | PM | [Uber](https://shoito.github.io/rebuilds/systems/uber/docs/primer/index.html#learn) | 制度の線引き（運送の主体）から範囲を決め、法令の論点をフラグと記録で本番の関門にする |
 | PM | [Workday](https://shoito.github.io/rebuilds/systems/workday/docs/primer/index.html#learn) | 誤り 0 件のゴールデンデータと 3 か月の並行稼働を、切り替えの判定にする |
 | Dev | [Airbnb](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html#learn) | 日付の範囲の排他の制約で、同じ夜を二度売らないことを DB が拒む |
-| Dev | [Shopify](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html#learn) | 熱い在庫の行を分け、注文をちょうど 1 回にし、他人のコードを砂場で動かす |
+| Dev | [Shopify](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html#learn) | 熱い在庫の行を分け、注文をちょうど 1 回にし、他人のコードをサンドボックスで動かす |
 | Dev | [GitHub](https://shoito.github.io/rebuilds/systems/github/docs/primer/index.html#learn) | 3 つの複製の合意で、成功を返した push を失わない |
 | Dev | [Notion](https://shoito.github.io/rebuilds/systems/notion/docs/primer/index.html#learn) | テキストは CRDT、構造はサーバーの順序と使い分け、最初から論理シャードを持つ |
 | QA | [Linear](https://shoito.github.io/rebuilds/systems/linear/docs/primer/index.html#learn) | 本物の同期のコードを決定的なシミュレーターで毎晩 20 万の列に通す |
@@ -251,7 +251,7 @@ ML は信号、決定は規則と人。措置には根拠と異議の道を残�
 | 日本の給与計算、源泉徴収、社会保険 | [Workday](https://shoito.github.io/rebuilds/systems/workday/docs/primer/index.html) |
 | 民泊の 180 日の上限、宿泊者名簿 | [Airbnb](https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/index.html) |
 | 匿名の配送 | [メルカリ](https://shoito.github.io/rebuilds/systems/mercari/docs/primer/index.html) |
-| テーマの言語、WASM の拡張の砂場 | [Shopify](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html) |
+| テーマの言語、WASM の拡張のサンドボックス | [Shopify](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html) |
 | 描画のエンジン（WebGL / WASM） | [Figma](https://shoito.github.io/rebuilds/systems/figma/docs/primer/index.html) |
 | 板とマッチングエンジン（sequencer と再生）、ホット・コールドのウォレットと署名の方針、チェーンの確定とリオーグ | [Coinbase](https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/index.html) |
 | 社員の通信の途中に入るプロキシ、TLS の復号と復号しない規則、端末からの通り道と PoP、インラインの CASB と DLP | [Netskope](https://shoito.github.io/rebuilds/systems/netskope/docs/primer/index.html) |

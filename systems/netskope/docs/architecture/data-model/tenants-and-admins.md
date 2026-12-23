@@ -156,7 +156,7 @@ IdP の障害の時の管理者の入口（パスキー）。区分 S（公開�
 
 ### 2.6 `tenant_contracts`
 
-契約の利用者の数（公平な上限の重み `w`。[ADR-0061](../../decisions/0061-weighted-fair-limits-per-tenant.md)）。区分 C。束のテナントの資源の設定に入る。
+契約の利用者の数（公平な上限の重み `w`。[ADR-0061](../../decisions/0061-weighted-fair-limits-per-tenant.md)）。区分 C。バンドルのテナントの資源の設定に入る。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

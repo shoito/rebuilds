@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | スプールのオブジェクト（`SpoolEnvelope`＋生のメッセージ） | S3 `spool-tyo`・`spool-osa` | `mx-edge` | [stores.md](stores.md) の 3.1 節、この文書の 2 節 |
 | 配送の依頼 | SQS `inbound-delivery`・`inbound-delivery-low` | `mx-edge`、掃除の役、隔離の解放 | [stores.md](stores.md) の 4.1 節 |
-| 終わり・拒みの印の束 | S3 `spool-done/`・`spool-rejected/` | `inbound-pipeline`、`mx-edge` | [stores.md](stores.md) の 3.1 節 |
+| 終わり・拒みの印のバッチ | S3 `spool-done/`・`spool-rejected/` | `inbound-pipeline`、`mx-edge` | [stores.md](stores.md) の 3.1 節 |
 | 展開の記録 | S3 `expansion/` | `inbound-pipeline` | [stores.md](stores.md) の 3.1 節 |
 | 再送の重複の抑え | Valkey `dup:{account_id}:{hash}` | `inbound-pipeline` | [stores.md](stores.md) の 1 節 |
 | **配送の記録** `delivery_log` | **受け手のメールボックスのシャード**（D-1） | `mailstore`（配送と同じトランザクション） | 3 節 |
@@ -76,7 +76,7 @@ erDiagram
     }
 ```
 
-- `spool_done_batch ||--o{ spool_object`：1 つのスプールは、終わったら 1 つの束（載せ直しで重ねて書いたときは 2 つ以上）に載り、終わるまで載らない（任意）。拒んだスプールは `spool_rejected_batch` に載る。
+- `spool_done_batch ||--o{ spool_object`：1 つのスプールは、終わったら 1 つのバッチ（載せ直しで重ねて書いたときは 2 つ以上）に載り、終わるまで載らない（任意）。拒んだスプールは `spool_rejected_batch` に載る。
 - `spool_object ||--|{ delivery_request`：250 の前に両方を確定する（[ADR-0011](../../decisions/0011-spool-commit-and-sweeper.md)）。掃除の役が載せ直すと `attempt` が増えた依頼が増えるが、配送の鍵が同じなので受け手には 1 通（D-1 の UK）。
 - `spool_recipient ||--o{ delivery_log`：1 つの宛先が 0（宛先の消失、投稿の許可の外）か 1 つのアカウント。グループの宛先は `expansion_record` を通して多くのアカウントになる。同じアカウントは `(delivery_id, account_id)` で 1 行（ADR-0051）。
 - `delivery_log ||--o| messages`：`result_code = delivered` のときだけ 1 通。隔離（`quarantined`）・重複（`duplicate_suppressed`）・投稿の許可の外（`group_not_permitted`）・DSN（`dsn_created`）は行だけ。
@@ -114,7 +114,7 @@ erDiagram
   - directory に置くと、1 日約 7,200 万行（受け付け 6,000 万 × 受け手 1.2）、90 日で約 65 億行・約 1.5 TB を 1 つのクラスタに足す。directory はアドレスの解決とサインインの正本で、S2 で書き込みの上限に近づく表を既に分ける予定がある（[ADR-0065](../../decisions/0065-stage-up-criteria-and-cells.md)）。
   - シャードに置くと、書き込みはシャードの数で分かれ（1 シャード 1 日約 900 万行）、配送のトランザクションの行が 8 から 9 に増えるだけになる（[capacity.md](../capacity.md) の 4 節）。RLS の外の表も増えない。
   - 配送の冪等の鍵 `(spool_id, account_id)`（ADR-0051）を、メッセージの行と別に持てる。利用者がメッセージを消しても、スプールの寿命（7 日）の中の読み直し・掃除の役・大阪での配り直しで、同じメッセージを再び配らない。
-  - 引く人は、受け手のアカウントを知っている（サポートの道具は依頼の `account_id` で引く。[security.md](../security.md) の 7.2 節）。スプールの単位の突き合わせは `spool-done` の束で行い（[ADR-0011](../../decisions/0011-spool-commit-and-sweeper.md)）、この表を横に引かない。
+  - 引く人は、受け手のアカウントを知っている（サポートの道具は依頼の `account_id` で引く。[security.md](../security.md) の 7.2 節）。スプールの単位の突き合わせは `spool-done` のバッチで行い（[ADR-0011](../../decisions/0011-spool-commit-and-sweeper.md)）、この表を横に引かない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

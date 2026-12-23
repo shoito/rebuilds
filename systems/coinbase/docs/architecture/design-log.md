@@ -41,7 +41,7 @@
 - **持ち主の記録の更新の失敗**（D17。[ADR-0072](../decisions/0072-matching-placement-across-azs.md) の注記）：[ADR-0002](../decisions/0002-sequencer-and-event-journal.md) の fencing と食い違わない。板ごとに 1 つの `transactional.id`、新しい持ち主は fencing の後に記録の末尾を読む、commit の後に受け付けを返す、の 3 つで、更新に失敗した古い持ち主が書き続けても入力は失われず重ならない。fail closed にはしない。「2 つ目の書き手は生まれない」は言い過ぎなので注記で直した。
 - **費用の幅**（D18）：README の 2.1 節の約 8 万 USD（±50%）は残し、[capacity.md](capacity.md) の内訳の和 約 5.5 万 USD との差は未検証の項目で、`cost-baseline` で確かめると書いた。
 - **手順の名前**（D19）：`order-intake-degraded` は `order-entry-degraded`、`market-data-lag` は `market-data-degraded`、`signing-policy-release` は `signing-policy-rollout` に揃えた。
-- **署名の方針の切り替え**（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) の注記）：「切り替えの間は 2 つの束を最大 1 時間有効にしてよい」をやめ、[delivery.md](delivery.md) の 4.9 節（自動の署名を止め、手続き中の依頼を待ってから切り替え、猶予を持たない）に揃えた。値を緩める変更の 24 時間の待ちは変えない。
+- **署名の方針の切り替え**（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) の注記）：「切り替えの間は 2 つのバンドルを最大 1 時間有効にしてよい」をやめ、[delivery.md](delivery.md) の 4.9 節（自動の署名を止め、手続き中の依頼を待ってから切り替え、猶予を持たない）に揃えた。値を緩める変更の 24 時間の待ちは変えない。
 - **ネットワークにつながる額の分子**（[ADR-0006](../decisions/0006-wallet-tiers-and-cold-ratio.md) の注記）：ホット ＋ ウォーム ＋ 集め直しの前の ETH の入金のアドレスの残高にした（入金のアドレスの鍵はオンライン）。[custody-and-keys.md](custody-and-keys.md) の 4 節を合わせた。
 - **ETH の集め直しの手数料**（ADR-0009 の注記）：ETH 本体はアドレス自身の残高から払う。本システムが手数料を送るのはトークンを扱うときだけ（[ADR-0041](../decisions/0041-eth-deposit-detection-and-sweep.md)）。
 - **名前の揃え**：
@@ -79,7 +79,7 @@
 [docs/open-decisions.md](../../../../docs/open-decisions.md) の DOC-024〜029 の結果。
 
 - **決めたもの**（推奨で決めた）：
-  - 署名の方針の切り替え（DOC-024）：猶予なし。前の束は次が有効になった時に `retired`。緩める変更は先に `pending` で届けて 24 時間待ち、人の操作で有効にする。
+  - 署名の方針の切り替え（DOC-024）：猶予なし。前のバンドルは次が有効になった時に `retired`。緩める変更は先に `pending` で届けて 24 時間待ち、人の操作で有効にする。
   - 冪等キー（DOC-028）：分割しない `idempotency_keys`。消すのは注文の拘束・戻しのキーだけ（13 か月）。
 - **仮の扱い**（確認を待つ）：
   - 方針のロールバックも 24 時間の例外なし（DOC-025。セキュリティ）。

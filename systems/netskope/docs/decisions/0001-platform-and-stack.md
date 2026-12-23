@@ -47,7 +47,7 @@ rebuilds の他の題材で、次の基盤を決めている。
 - PoP は、どの PoP も全部の機能を持つ（ある機能のために別の PoP へ回さない）。S1 は東京と大阪に 1 つずつ置き、どちらも全体の最大の流量を 1 つで受けられる大きさにする。
 - PoP の送り出しの IP は、自前の AS 番号と IP アドレスのブロックから出す。テナント専用の送り出しの IP（[ADR-0003](0003-steering-tunnel-and-pop-selection.md)）と、SaaS との直接の接続（peering）のために要る。
 - データプレーンは、制御の面が止まっても、最後に受け取ったポリシー・証明書・ID の対応で動き続ける。制御の面に、通信の 1 件ごとの問い合わせをしない（[ADR-0004](0004-fail-open-and-fail-closed.md)、[ADR-0006](0006-policy-model-and-compilation.md)）。
-- TypeScript と Rust の間の契約（コンパイルしたポリシーの束、イベントの形、PoP の設定）は Protocol Buffers で 1 か所に書き、両方の型を生成する。
+- TypeScript と Rust の間の契約（コンパイルしたポリシーのバンドル、イベントの形、PoP の設定）は Protocol Buffers で 1 か所に書き、両方の型を生成する。
 - Rust のサービスはデータプレーンの 5 つに限る。新しい Rust のサービスは ADR を要する。
 
 ### 他の案を選ばなかった理由

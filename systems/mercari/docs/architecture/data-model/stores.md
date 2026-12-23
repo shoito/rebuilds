@@ -31,7 +31,7 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | `ntf:digest:{user_id}` | LIST（通知の ID） | 24 時間 | 静かな時間・窓で止めた通知 | `notifier-decide` | ADR-0064 |
 | `ntf:win:{user_id}:{collapse_hmac6}` | 文字列 | 窓の長さ（1 分・5 分・1 時間） | 同じまとめの鍵の窓の印 | `notifier-decide` | この文書 |
 | `ntf:dev:{device_id}:{yyyymmddhhmm}` | 数 | 2 分 | 1 端末 1 分 20 通 | `notifier-send` | この文書 |
-| `psp:cb:{provider}:{method}` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済の遮断器（1 分で 20% 超、30 秒止める） | `payments` | この文書（[payments-and-escrow.md](../payments-and-escrow.md) の 6.2 節） |
+| `psp:cb:{provider}:{method}` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済のサーキットブレーカー（1 分で 20% 超、30 秒止める） | `payments` | この文書（[payments-and-escrow.md](../payments-and-escrow.md) の 6.2 節） |
 
 - Valkey が使えないとき：購入はタスクの中のセマフォ（4）と `lock_timeout` 200ms、セッションは core の読み出しの写し、`vis` は索引の `vis` と core、保存した検索は照合を止めて SQS に溜める、通知の `engagement` は後で再試行（[infrastructure.md](../infrastructure.md) の 7.4 節）。
 - 大阪：平常は空。切り替えで core から作り直す（`sess`、`vis`、`listing:*:snap`、`ss:*`）。
@@ -58,7 +58,7 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | `exports` | `{request_id}/…` | 法令の照会への回答などの書き出し | `kms-ops-exports` | 90 日 | 写さない |
 | `opensearch-snapshots` | ドメインのスナップショット | 索引の写し | SSE-KMS | 14 日 | CRR |
 | `ml-models` | `{model}/{version}/…` | 署名つきのモデル | SSE-KMS | 残す | CRR |
-| log-archive の `audit` | `audit/<cluster>/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | 監査の事象の鎖つきの束（各行に `prev_hash`） | `kms-audit` | 7 年（Object Lock のコンプライアンスのモード） | CRR |
+| log-archive の `audit` | `audit/<cluster>/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | 監査の事象の鎖つきのまとまり（各行に `prev_hash`） | `kms-audit` | 7 年（Object Lock のコンプライアンスのモード） | CRR |
 
 - `records` は、領域の文書の `payments/inbox/`・`shipping/inbox/`・`ledger/statements/`・`payouts/zengin/` の置き場所を 1 つのバケットにまとめたもの（D-25）。接頭辞ごとに KMS の鍵と書ける役割を分ける（バケットの政策）。
 - `photos-incoming` の元の写真は、変換の後 24 時間で消す。審査で元が要るときは `large` を使う（[ADR-0012](../../decisions/0012-photo-pipeline-and-perceptual-hashes.md)）。

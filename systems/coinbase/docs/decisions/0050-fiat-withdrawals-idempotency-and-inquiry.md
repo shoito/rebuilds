@@ -26,7 +26,7 @@ date: 2026-11-15
 
 - 状態は `requested` → `held` → `submitted` → `accepted` → `completed`、分かれは `unknown`、`failed`、`returned`、`rejected`（[fiat-and-banking.md](../architecture/fiat-and-banking.md) の 6.2 節の表）。`submitted` 以降は `rejected` に進めない。
 - `held` で額と出金の手数料を拘束する（`fiat_withdrawal`）。`submitted` で拘束から `fiat_in_transit` と手数料の収益へ移す。`completed` で `fiat_in_transit` から出金の口座へ、銀行の振込の手数料を `bank_fee_expense:JPY` へ書く。`failed` では手数料も返す。
-- 束の依頼の番号（`bank_request_ref`）を採番して保存してから送る。`unknown` では依頼し直さず、照会で状態を確かめる。照会しても分からなければ Ops の確認に回し、二重の振込を防ぐことを優先する。
+- バッチの依頼の番号（`bank_request_ref`）を採番して保存してから送る。`unknown` では依頼し直さず、照会で状態を確かめる。照会しても分からなければ Ops の確認に回し、二重の振込を防ぐことを優先する。
 - 出金に使える日本円 ＝ `available:JPY` − 同じ口座の解けていない出金の制限の円換算の額（0 未満なら 0）。円換算の価格は、その時点の参照の価格（[ADR-0006](0006-wallet-tiers-and-cold-ratio.md)）。
 
 > 2026-11-15 の注記（統合）：円換算を引く式をやめ、[ADR-0039](0039-deposit-state-machine-and-withdrawal-lock.md) に合わせる。`withdrawal_restrictions` に `scope = account`・理由 `deposit_maturity` の解けていない行がある口座は、日本円の出金も `held` の前で待つ（[ADR-0029](0029-hold-kinds-and-withdrawal-restrictions.md) の注記）。参照の価格への依存（「引き受けるコスト」の 2 つ目）と、暗号資産の出金に資産をまたいだ式を入れるかの問い（3 つ目）はなくなる。PROP-FIAT-003 は「止めのある口座の日本円の出金の `held` 0」と読む。

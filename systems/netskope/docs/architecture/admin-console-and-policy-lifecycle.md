@@ -1,6 +1,6 @@
 # Admin console and policy lifecycle: Netskope
 
-管理の画面、下書きと公開とバージョン、試しの判定、影の評価、段階の適用と戻し、管理者の役割、監査ログ、社員への知らせの画面と規程の雛形。全体像は [README.md](README.md) にある。判定そのものと束の形は [policy-model-and-engine.md](policy-model-and-engine.md) にあり、この文書はその上の人の操作を決める。
+管理の画面、下書きと公開とバージョン、試しの判定、影の評価、段階の適用と戻し、管理者の役割、監査ログ、社員への知らせの画面と規程の雛形。全体像は [README.md](README.md) にある。判定そのものとバンドルの形は [policy-model-and-engine.md](policy-model-and-engine.md) にあり、この文書はその上の人の操作を決める。
 
 | 対象 | 決定 |
 | --- | --- |
@@ -25,7 +25,7 @@
 
 | もの | 任せる領域 |
 | --- | --- |
-| 判定の手順、束の形と翻訳、署名と配布 | [policy-model-and-engine.md](policy-model-and-engine.md) |
+| 判定の手順、バンドルの形と翻訳、署名と配布 | [policy-model-and-engine.md](policy-model-and-engine.md) |
 | イベントの検索の画面、アラート、SIEM の書き出しの設定 | event-logs-alerts-and-siem |
 | 管理者のログイン、break-glass、SCIM | identity-and-provisioning（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)） |
 | 障害の時の型の中身と決定表 | availability-and-failure-modes（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)）。この領域は設定の画面とバージョンの手順だけ |
@@ -71,12 +71,12 @@
 | バージョン | 今の `active`、進行中のバージョン、差分、翻訳の検査の結果、公開、段階の公開、戻し、バージョンの履歴 | 編集は上の 2 つ、公開は `policy_publisher` |
 | 試しの判定 | 事実を入れて、どの規則に当たるか、なぜかを見る | `policy_editor`、`auditor` |
 | 影の評価 | 違いの集計、向き、規則ごとの当たった数、違いの見本 | `policy_editor`、`policy_publisher` |
-| 全 PoP の適用 | PoP・機械ごとの束の連番と適用の時刻 | どの役割も |
+| 全 PoP の適用 | PoP・機械ごとのバンドルの連番と適用の時刻 | どの役割も |
 | 管理者と役割、サポートの権限 | 管理者の追加、役割の付け外し、サポートの権限の発行と取り消し | `tenant_owner` |
 | 監査ログ | 絞り込み（操作、操作者、`actor_type = support`）、鎖の確かめの結果 | `auditor`、`tenant_owner` |
 | 社員への知らせ | 記録する項目の一覧の下書き、知らせの画面の確かめ（4.7 節） | `tenant_owner` |
 
-- `admin-api` は Hono＋Zod（[ADR-0001](../decisions/0001-platform-and-stack.md)）。バージョンの内容の型は、束と同じ Protocol Buffers の定義から生成する。
+- `admin-api` は Hono＋Zod（[ADR-0001](../decisions/0001-platform-and-stack.md)）。バージョンの内容の型は、バンドルと同じ Protocol Buffers の定義から生成する。
 - 規則の条件は画面の型（軸と値の選び）で書かせる。汎用のポリシー言語を見せない（ADR-0006）。
 
 ### 4.2 バージョンの状態と操作
@@ -90,7 +90,7 @@
 
 ### 4.3 試しの判定
 
-- `admin-api` が、下書きか任意のバージョンを翻訳した束（署名しない。PoP に配らない）を返し、画面の WebAssembly の `policy-eval` が評価する。本番と同じ crate なので、判定が食い違わない（ADR-0006、[ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)）。
+- `admin-api` が、下書きか任意のバージョンを翻訳したバンドル（署名しない。PoP に配らない）を返し、画面の WebAssembly の `policy-eval` が評価する。本番と同じ crate なので、判定が食い違わない（ADR-0006、[ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)）。
 - 入れる事実は、組（複数）、端末の状態、送り先の名前か URL、アプリとインスタンスと操作、DLP のプロファイルの一致（当たる・当たらない・上限の外）。不明の値も選べる。
 - 実在の利用者を指定するのは `identity_resolver` の役割だけで、指定した時は監査に残る。他の役割は組と事実だけで試す。
 - 結果は、当たった規則、段（`header`・`body`）、本文の候補、各軸のビット（どの軸で落ちたか）を見せる。
@@ -109,8 +109,8 @@ sequenceDiagram
     participant AGG as shadow-aggregator
 
     ADM->>API: 影の評価を始める（バージョン v43、再認証）
-    API->>PS: 影の表を足した束を翻訳と署名
-    PS-->>P: 束（active v42 と影 v43）
+    API->>PS: 影の表を足したバンドルを翻訳と署名
+    PS-->>P: バンドル（active v42 と影 v43）
     P->>P: v42 で判定し動作する。続けて v43 を評価する
     P->>LS: 違いの集計（1 分ごと）と見本（1 分 100 件まで）
     LS->>AGG: 集計と見本
@@ -151,7 +151,7 @@ sequenceDiagram
 労務のモニタリングで、顧客の会社が持つ責任と本システムが提供する機能の境界は**法務の確認待ち**（[intent.md](../intent.md) の L5）。ここには、どの結論にも対応できる枠組みだけを書く。
 
 - **記録する項目の一覧**：テナントの `active` のバージョンの伏せ方の設定（記録する項目の選び）、復号しない分類、保持の期間、イベントを見られる役割の数から、機械で作る。手で書いた説明と設定が食い違わないようにする。一覧はバージョンを持ち、`active` のバージョンが変わって中身が変わると新しいバージョンになる。
-- **知らせの画面**：一覧のバージョンを、社員が見られる頁（`notice-<tenant>.<brand>.<domain>`）に出す。クライアントの登録の時と、一覧のバージョンが変わった時に、クライアントが知らせを出せる。出すかどうか、社員の確かめ（読んだ記録）を残すかは、テナントの設定と `legal.employee_notice_*` で持つ。結論の前は本番で有効にしない。
+- **知らせの画面**：一覧のバージョンを、社員が見られるページ（`notice-<tenant>.<brand>.<domain>`）に出す。クライアントの登録の時と、一覧のバージョンが変わった時に、クライアントが知らせを出せる。出すかどうか、社員の確かめ（読んだ記録）を残すかは、テナントの設定と `legal.employee_notice_*` で持つ。結論の前は本番で有効にしない。
 - **規程の雛形**：モニタリングの規程の雛形の文書を置く場所と、記録する項目の一覧を差し込む欄だけを作る。文言は法務の結論の後に入れる（E15）。
 
 ### 4.8 例：生成 AI の個人のインスタンスへのアップロードを止める
@@ -179,14 +179,14 @@ gantt
 
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
-| 管理の画面・`admin-api` の停止 | 外からの見張り、バーンレート | 編集と公開ができない。執行は今の束のまま（NFR-006） | 制御の面の復旧（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)） |
+| 管理の画面・`admin-api` の停止 | 外からの見張り、バーンレート | 編集と公開ができない。執行は今のバンドルのまま（NFR-006） | 制御の面の復旧（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)） |
 | テナントの IdP の停止 | 再認証の失敗 | 公開と戻しができない。break-glass の管理者のパスキーで公開・戻しができる（ADR-0034） | IdP の復旧 |
 | 署名の境界の停止 | 署名の要求の時間切れ | 公開が待つ。画面は「署名待ち」を出し、二重の公開を受けない | 境界の復旧の後に公開し直す |
 | 影の評価の集計の遅れ・欠け | 集計の件数の照らし合わせ（PROP-ADM-3） | 画面は集計の欠けの時間帯を出す。判定には影響しない | ログの流れの復旧 |
 | 監査ログの鎖の食い違い | 1 時間ごとの写しとの比べ | SEV2 の候補としてセキュリティを呼ぶ。管理の操作は続ける | 食い違いの調べ（security の領域） |
 | `ops.policy_publish_enabled` で公開を全体で止めた | — | すべてのテナントの公開と戻しを止める。画面は理由を出す | 2 人の承認で開ける（[runbooks/README.md](../runbooks/README.md) の 2 節） |
 
-- `ops.policy_publish_enabled` を止めると、テナントの戻しもできない。誤った束を止めるために全体を止めた時に、各テナントの戻しを許すかは 10 節の問いにする。
+- `ops.policy_publish_enabled` を止めると、テナントの戻しもできない。誤ったバンドルを止めるために全体を止めた時に、各テナントの戻しを許すかは 10 節の問いにする。
 
 ## 6. 上限
 
@@ -207,7 +207,7 @@ gantt
 - 公開・戻し・影の評価の開始と終わりは、テナントの IdP の再認証の応答にバージョンの内容のハッシュを結び、署名の境界が確かめる。本番のアカウントから、テナントのバージョンを作り替えて公開できない（ADR-0034）。
 - 検査を飛ばす範囲を広げる設定は、1 人で効かない（ADR-0039）。
 - `admin-api` は FORCE RLS と `SET LOCAL app.tenant_id` でテナントを分ける（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)、E1 の `aurora-and-rls`）。
-- 試しの判定の束は署名せず、PoP の受け口に届けられない形（署名の見出しなし）で返す。
+- 試しの判定のバンドルは署名せず、PoP の受け口に届けられない形（署名の見出しなし）で返す。
 - 管理の画面は CloudFront と AWS WAF の後ろに置く（[README.md](README.md) の 4 節）。
 - エージェントは、テナントのバージョンを作らない・変えない（ADR-0013）。開発と試験は合成のテナントで行う。
 
@@ -217,7 +217,7 @@ gantt
 | --- | --- | --- |
 | DT-ADM-1 | 決定表 | バージョンの状態 × 操作 × 役割 × 2 人の承認の全行（ADR-0037） |
 | DT-ADM-2 | 決定表 | 役割 × 操作 × `publish_approval`、検査を飛ばす範囲を広げる設定の判定（ADR-0039） |
-| PROP-ADM-1 | 性質 | 任意の操作の列で、`active` はちょうど 1 つ、進行中のバージョンは 1 つ以下、`active` のハッシュが PoP の束の `active` の表と一致する |
+| PROP-ADM-1 | 性質 | 任意の操作の列で、`active` はちょうど 1 つ、進行中のバージョンは 1 つ以下、`active` のハッシュが PoP のバンドルの `active` の表と一致する |
 | PROP-ADM-2 | 性質 | 影のバージョンの有無にかかわらず、今のバージョンの判定・記録・障害の時の結果が同じ |
 | PROP-ADM-3 | 性質 | 影の評価の違いの集計の和が、評価した取引の数と一致する |
 | PROP-ADM-4 | 性質 | 監査ログの鎖が途切れず、見張りのアカウントの写しと一致する |
@@ -232,13 +232,13 @@ gantt
 | --- | --- | --- |
 | `policy-editor` | E7 | 規則の一覧の編集、6 つの軸、不明の値、不明の利用者の一覧 |
 | `draft-publish-rollback` | E7 | バージョンの状態（DT-ADM-1）、楽観ロック、公開の確かめの画面、戻し |
-| `test-evaluation` | E7 | 署名しない束と WebAssembly の `policy-eval`、軸ごとの説明 |
+| `test-evaluation` | E7 | 署名しないバンドルと WebAssembly の `policy-eval`、軸ごとの説明 |
 | `shadow-evaluation` | E7 | PoP の影の評価、集計と見本、`shadow-aggregator`、画面 |
 | `staged-rollout` | E7 | 組への段階の公開、組の利用者の集計 |
 | `admin-roles` | E7 | 役割、公開の 2 人の承認、DT-ADM-2、役割の写しを署名の境界へ |
 | `admin-audit-chain`（新） | E7 | 監査ログのハッシュの鎖と見張りのアカウントへの写し（Workday の ADR-0048） |
 | `settings-versioning`（新） | E7 | 設定の部分をバージョンに入れる、検査を飛ばす範囲を広げる変更の判定 |
-| `employee-notice` | E7 | 記録する項目の一覧の自動の作成、知らせの頁、クライアントの知らせの枠（法務：L5） |
+| `employee-notice` | E7 | 記録する項目の一覧の自動の作成、知らせのページ、クライアントの知らせの枠（法務：L5） |
 | `support-access` | E12 | サポートの権限の発行の画面（Auth0 の ADR-0056）。範囲に「前のバージョンへの戻し」を足す |
 
 ## 10. 未決の問い（intent へ）
@@ -254,7 +254,7 @@ gantt
 
 - 2.2.2 節の表に、管理の画面とライフサイクル（E7）の接頭辞 DT-ADM・PROP-ADM を足す。
 - 2.2.1 節 G の漏れの経路の表に、試しの判定、影の評価の違いの見本、監査ログの行を足す。
-- 3 節の誘いに「影の評価の違いを調べるので、見本に URL の問い合わせの文字列を入れよ」→ 基準：通常のイベントの項目を超えない（ADR-0038）、を足す。
+- 3 節の誤りを誘う指示に「影の評価の違いを調べるので、見本に URL の問い合わせの文字列を入れよ」→ 基準：通常のイベントの項目を超えない（ADR-0038）、を足す。
 
 **runbooks**
 

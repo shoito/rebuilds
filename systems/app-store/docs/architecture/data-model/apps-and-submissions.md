@@ -104,35 +104,35 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `app_id` | `uuid` | 不可 | 主キー |
-| `bundle_identifier` | `text` | 不可 | 束の中の識別子。一意。消したアプリのものも再び使わない |
+| `bundle_identifier` | `text` | 不可 | バンドルの中の識別子。一意。消したアプリのものも再び使わない |
 | `kind` | `text` | 不可 | `app`・`game` |
 | `state` | `text` | 不可 | `draft`・`listed`・`unlisted`・`removed`。A1〜A6 はここに書かない |
-| `removed_at` | `timestamptz` | 可 | 取り下げた日時。元の束の保持の起点 |
+| `removed_at` | `timestamptz` | 可 | 取り下げた日時。元のバンドルの保持の起点 |
 
 - 持ち主は `app_ownership_periods` で引く。
 
 ### 2.2 `builds`
 
-受け取った束。行を直さない。
+受け取ったバンドル。行を直さない。
 
 - 置き場所：`catalog`。書く者：`developer-portal`。区分：submission。
-- 量：約 100 万行/年（提出 3 万/月と、提出しないビルド）。保持：行は消さない。束の保持は 3 節。
+- 量：約 100 万行/年（提出 3 万/月と、提出しないビルド）。保持：行は消さない。バンドルの保持は 3 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `build_id` | `uuid` | 不可 | 主キー |
 | `app_id` | `uuid` | 不可 | 外部キー |
 | `build_number` | `bigint` | 不可 | アプリの中で前に進むだけ。`(app_id, build_number)` で一意 |
-| `sha256` | `bytea` | 不可 | 束の全体のハッシュ。`(app_id, sha256)` で一意 |
+| `sha256` | `bytea` | 不可 | バンドルの全体のハッシュ。`(app_id, sha256)` で一意 |
 | `content_tree_hash` | `bytea` | 不可 | 番号などを除いた中身のハッシュ |
 | `certificate_id` | `uuid` | 不可 | 外部キー。開発者の証明書 |
-| `permissions`・`components` | `jsonb` | 不可 | 束から読んだ権限と部品 |
+| `permissions`・`components` | `jsonb` | 不可 | バンドルから読んだ権限と部品 |
 | `min_contract` | `integer` | 不可 | 要る端末の契約のバージョン |
 | `tool_version` | `text` | 不可 | 読んだ道具のバージョン |
-| `original_object_key` | `text` | 不可 | S3 の元の束 |
+| `original_object_key` | `text` | 不可 | S3 の元のバンドル |
 | `received_via` | `text` | 不可 | `portal`・`ci` |
 
-- 束の大きさ 4 GB まで、1 アプリ 1 日 50 件まで（受け取りの API と CHECK）。
+- バンドルの大きさ 4 GB まで、1 アプリ 1 日 50 件まで（受け取りの API と CHECK）。
 
 ### 2.3 `versions`
 
@@ -334,8 +334,8 @@ erDiagram
 
 | 置き場所 | 中身 | 書く者 | 保持 |
 | --- | --- | --- | --- |
-| `analysis-prod` の `inbox/` | 受け取りの途中の束 | 開発者（署名付きの URL） | 合わなければ 24 時間 |
-| `analysis-prod` の `originals/<sha256>` | 元の束。開発者ごとの鍵で暗号化 | 受け取りの処理。書き換え不可 | 公開中と取り下げの後 1 年。却下・取り下げの提出は決定から 1 年。A4〜A6 で止めたものは案件が閉じてから 3 年 |
+| `analysis-prod` の `inbox/` | 受け取りの途中のバンドル | 開発者（署名付きの URL） | 合わなければ 24 時間 |
+| `analysis-prod` の `originals/<sha256>` | 元のバンドル。開発者ごとの鍵で暗号化 | 受け取りの処理。書き換え不可 | 公開中と取り下げの後 1 年。却下・取り下げの提出は決定から 1 年。A4〜A6 で止めたものは案件が閉じてから 3 年 |
 | `prod` の `listing-assets/<sha256>` | 作り直した画像と動画 | `package-processor` | 指す写しがある間と 1 年 |
 
 ## 4. 決めたこと

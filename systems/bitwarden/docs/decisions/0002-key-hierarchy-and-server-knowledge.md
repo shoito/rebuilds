@@ -11,7 +11,7 @@ date: 2026-12-23
 
 利用者がアカウントを開く手段は 1 つではない。マスターパスワード、パスキー、別の端末での承認、回復コードがある。手段ごとに中身を暗号化し直すと、手段を足すたびに全部の項目を書き直すことになる。
 
-本家は、マスターパスワードから導いた鍵で利用者の鍵を包み、項目ごとの鍵を利用者の鍵か組織の鍵で包む。パスキーは PRF の拡張で利用者の鍵を開く（[Security White Paper](https://bitwarden.com/help/bitwarden-security-white-paper/)、2026-12-23 に確認）。一方、2026 年の研究は、クラウドのパスワード管理 3 製品に、悪意のあるサーバーを前提にした攻撃を計 25 件示した。原因は、公開鍵の確かめがないこと、鍵の使い分けの不足、認証のない暗号などである（[USENIX Security 2026 の発表の頁](https://www.usenix.org/conference/usenixsecurity26/presentation/scarlata) の要旨で、3 製品・25 件・悪意のあるサーバーの前提を同日に確認。原因の分け方と攻撃の番号は[論文の PDF](https://www.usenix.org/system/files/conference/usenixsecurity26/sec26_prepub_scarlata.pdf)だけにあり、Web のページで確かめられないので**未検証**。ほかの ADR が引く攻撃の番号も同じ）。
+本家は、マスターパスワードから導いた鍵で利用者の鍵を包み、項目ごとの鍵を利用者の鍵か組織の鍵で包む。パスキーは PRF の拡張で利用者の鍵を開く（[Security White Paper](https://bitwarden.com/help/bitwarden-security-white-paper/)、2026-12-23 に確認）。一方、2026 年の研究は、クラウドのパスワード管理 3 製品に、悪意のあるサーバーを前提にした攻撃を計 25 件示した。原因は、公開鍵の確かめがないこと、鍵の使い分けの不足、認証のない暗号などである（[USENIX Security 2026 の発表のページ](https://www.usenix.org/conference/usenixsecurity26/presentation/scarlata) の要旨で、3 製品・25 件・悪意のあるサーバーの前提を同日に確認。原因の分け方と攻撃の番号は[論文の PDF](https://www.usenix.org/system/files/conference/usenixsecurity26/sec26_prepub_scarlata.pdf)だけにあり、Web のページで確かめられないので**未検証**。ほかの ADR が引く攻撃の番号も同じ）。
 
 ## Options
 

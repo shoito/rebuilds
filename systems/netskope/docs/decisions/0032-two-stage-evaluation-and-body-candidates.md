@@ -39,7 +39,7 @@ date: 2026-12-21
 ### 段に関わる細部
 
 - DLP の条件は「プロファイルのいずれかに当たる」と「当たらない」を書ける。「当たらない」の条件を持つ規則も本文の候補になる（本文を見ないと真か偽か分からない）。
-- DLP の結果が上限の外（大きさ、深さ、時間）で出せないとき、その規則の DLP の条件は真でも偽でもなく、規則の `on_oversize` に従う（[ADR-0008](0008-dlp-inline-and-async-boundary.md)）。検査の誤りと時間切れ、索引の束がまだ PoP にないとき（`index_pending`）は [ADR-0004](0004-fail-open-and-fail-closed.md) の表に従う。どちらも `policy-eval` の外で決めた結果を、判定の入力として受け取る。
+- DLP の結果が上限の外（大きさ、深さ、時間）で出せないとき、その規則の DLP の条件は真でも偽でもなく、規則の `on_oversize` に従う（[ADR-0008](0008-dlp-inline-and-async-boundary.md)）。検査の誤りと時間切れ、索引のバンドルがまだ PoP にないとき（`index_pending`）は [ADR-0004](0004-fail-open-and-fail-closed.md) の表に従う。どちらも `policy-eval` の外で決めた結果を、判定の入力として受け取る。
 - 本文がない取引（GET など）で C が空でないときは、DLP の結果を「一致なし」として本文の段を行う（本文がない以上、一致はない）。
 - `coach` の規則が本文の候補のときも同じ。止めるか注意の画面を出すかは、本文の段で決まった規則の動作による。
 - 接続の段（復号しない接続。[ADR-0005](0005-tls-interception-and-tenant-ca.md)）は、見出しの段の事実のうち SNI と CONNECT の名前で分かるものだけで評価する。分からない軸の扱いは [ADR-0035](0035-unknown-values-and-unknown-user-rules.md) に従う。

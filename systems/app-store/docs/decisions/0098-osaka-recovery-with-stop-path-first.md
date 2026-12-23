@@ -29,13 +29,13 @@ NFR-016 は、停止の一覧の公開を 30 分、台帳と購入を 1 時間�
 | もの | 大阪での形 | 失いうる量 |
 | --- | --- | --- |
 | Aurora 3 つ | Global Database の二次。各 1 台 | 写しの遅れ。ふだんは 1 秒未満（[AWS の説明](https://aws.amazon.com/rds/aurora/global-database/)。確認日 2026-12-23）。この設計での値は訓練で測る。`ledger` に付ける RPO の強制（`rds.global_db_rpo`）は、[下限が 20 秒](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)なので 60 秒を設定できる |
-| `signing-service`・HSM | いつも 1 組を動かす。鍵は地域ごとに別で、どちらも信頼の束に入っている（`signing-and-keys`）。`signing_ledger` と名簿は、`signing-prod` の専用の Aurora（大阪に二次）に置き、1 分ごとに両方の地域の S3 に写す | 鍵は 0。`signing_ledger` は写しの遅れの分。KMS の使用の記録と、配った一覧・目録から補う |
+| `signing-service`・HSM | いつも 1 組を動かす。鍵は地域ごとに別で、どちらも信頼のバンドルに入っている（`signing-and-keys`）。`signing_ledger` と名簿は、`signing-prod` の専用の Aurora（大阪に二次）に置き、1 分ごとに両方の地域の S3 に写す | 鍵は 0。`signing_ledger` は写しの遅れの分。KMS の使用の記録と、配った一覧・目録から補う |
 | 署名した目録・停止の一覧、チャンク | S3 の写しと CDN 2 社 | 写しの遅れ |
 | Fargate | 停止の経路は最小の数を動かす。ほかは 0 で定義だけ | — |
 | OpenSearch | 1 日 1 回の写し。なければ DB から作り直す（S1 で 30 分以内） | — |
 
 - `ledger` には `rds.global_db_rpo` を 60 秒で設定する（[メルカリの ADR-0073](../../../mercari/docs/decisions/0073-aurora-layout-osaka-dr-and-ledger-rpo.md)）。遅れが 60 秒を超えたら、台帳の書き込みが止まり、outbox に溜まる。
-- `commerce` には設定しない。大阪との網の障害だけで、東京の購入が止まる（NFR-009）。遅れが 20 秒を超えたら呼び出し、失った分は下の 3 つから戻す。`catalog` にも設定しない。
+- `commerce` には設定しない。大阪とのネットワークの障害だけで、東京の購入が止まる（NFR-009）。遅れが 20 秒を超えたら呼び出し、失った分は下の 3 つから戻す。`catalog` にも設定しない。
 
 > 2026-12-23 の注記：`commerce` の RPO 1 分を設定で守らず、目標とすることを受け入れると決めた（DOC-060）。60 秒の遅れで失うのは、購入と更新が最大 300 件/秒 × 60 ＝ 18,000 件、平均 約 3.9 件/秒（月 約 1,010 万件 ÷ 259.2 万秒）× 60 ＝ 約 234 件。無料の入手は最大 250 × 60 ＝ 15,000 件で、提供者の一覧に出ないので、端末の証明か取り直しで戻す。引き受けるのは、切り替えの時の人の照合と返金である。
 

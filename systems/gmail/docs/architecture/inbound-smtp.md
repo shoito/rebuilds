@@ -344,7 +344,7 @@ sequenceDiagram
 | 10 | `From` がない・2 つ以上、ヘッダーの行が 998 オクテットを超えるものが 100 行以上、ヘッダーの部分が 1 MiB を超える。密輸の印（5.4 節）は 550 5.5.2 |
 | 11 | [sender-authentication.md](sender-authentication.md) の 5.4 節 |
 | 12 | [attachment-and-url-scanning.md](attachment-and-url-scanning.md) の 4.2 節 |
-| 13 | [spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 4.2 節（SMTP の時点の規則の束） |
+| 13 | [spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 4.2 節（SMTP の時点の規則のバンドル） |
 
 ## 10. スプールのレコード
 
@@ -371,15 +371,15 @@ sequenceDiagram
 ### 11.2 配送の依頼
 
 - SQS のメッセージ：`spool_id`、オブジェクトのキー、宛先の一覧（`account_id`・グループの ID）、検査の結果の要約、`attempt`。
-- 可視の時間切れは 5 分。`inbound-pipeline` は受け手ごとに `mailstore.deliver` を呼び、すべての受け手が終わったら（配送か、受け付けた後の配送の不能による DSN の依頼）その `spool_id` をタスクの中の束に足す。束は 10 秒か 1,000 件ごとに、1 つのオブジェクト `spool-done/<yyyy>/<mm>/<dd>/<hh>/<task_id>-<seq>`（`spool_id` の列）として書き、書けてから束の SQS のメッセージを消す（`DeleteMessageBatch`）。束を書く前にタスクが止まったら、その分は可視の時間切れで読み直されるか、掃除の役が載せ直す。配送は冪等なので重複しない（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。
+- 可視の時間切れは 5 分。`inbound-pipeline` は受け手ごとに `mailstore.deliver` を呼び、すべての受け手が終わったら（配送か、受け付けた後の配送の不能による DSN の依頼）その `spool_id` をタスクの中のバッチに足す。バッチは 10 秒か 1,000 件ごとに、1 つのオブジェクト `spool-done/<yyyy>/<mm>/<dd>/<hh>/<task_id>-<seq>`（`spool_id` の列）として書き、書けてからバッチの SQS のメッセージを消す（`DeleteMessageBatch`）。バッチを書く前にタスクが止まったら、その分は可視の時間切れで読み直されるか、掃除の役が載せ直す。配送は冪等なので重複しない（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。
 - **待ち行列を 2 つの層に分ける**：`inbound-delivery`（接続の層が `trusted`・`good`・`neutral`）と `inbound-delivery-low`（`unknown`・`suspicious`）。`mx-edge` は確定の時に層で送り先を選ぶ。`inbound-pipeline` は前者を先に読み、前者が空か 1 秒の間に 10 件未満のときだけ後者を読む。後者にも最低の取り分（読み出しの 1 割）を残し、平時に溜めない。迷惑メールの波（[capacity.md](capacity.md) の 1.2 節）の間も、正規のメールの受信の遅れ（NFR-001）を守る。
 - 10 回読まれても終わらない依頼は DLQ に移し、page のアラートにする（[runbooks/mail-delivery-backlog.md](../runbooks/mail-delivery-backlog.md)）。DLQ の依頼は消さず、原因を直してから戻す。
 
 ### 11.3 掃除の役
 
-- 5 分ごとに、`[今 − 2 時間, 今 − 10 分]` の時間の範囲の `spool/` の一覧と、`spool-done/`・`spool-rejected/` の束（範囲の時間と今まで）の中身を取る。読んだ束はメモリーに覚え、次の回は新しい束だけを読む。`mx-edge` の `spool-rejected/` の印も、台ごとに 10 秒か 1,000 件で束ねる。
+- 5 分ごとに、`[今 − 2 時間, 今 − 10 分]` の時間の範囲の `spool/` の一覧と、`spool-done/`・`spool-rejected/` のバッチ（範囲の時間と今まで）の中身を取る。読んだバッチはメモリーに覚え、次の回は新しいバッチだけを読む。`mx-edge` の `spool-rejected/` の印も、台ごとに 10 秒か 1,000 件で束ねる。
 - `spool/` にあって、`spool-done/` にも `spool-rejected/` にもないものは、配送の依頼を載せ直す（`attempt` を足す）。配送は冪等なので、載せ直しで重複しない。
-- S1 の量（1 時間 250 万の受け付け）で、`spool/` の一覧の要求は 1 回の掃除で約 5,000（1 回 1,000 件）。束は 1 日約 30 万（PUT と GET がそれぞれ）。1 通 1 つの印（1 日 6,000 万の PUT）と比べて小さい。
+- S1 の量（1 時間 250 万の受け付け）で、`spool/` の一覧の要求は 1 回の掃除で約 5,000（1 回 1,000 件）。バッチは 1 日約 30 万（PUT と GET がそれぞれ）。1 通 1 つの印（1 日 6,000 万の PUT）と比べて小さい。
 - ライフサイクル：`spool/` は 7 日、`spool-done/`・`spool-rejected/` の印は 8 日、拒んだスプールの本体は `spool-rejected/` の印を見て掃除の役が 1 日後に消す。スプールの保持の日数は通信の内容の保持にあたり、**法務の確認待ち**（L6）。
 - 毎時の突き合わせ（[quality.md](../quality.md) の 4.2 節）：250 から 1 時間を過ぎて `spool-done/` のないものを数え、1 件でも SEV1 の候補にする。
 
@@ -454,7 +454,7 @@ sequenceDiagram
 | 置き場所 | 中身 | 節 |
 | --- | --- | --- |
 | S3 `spool/<yyyy>/<mm>/<dd>/<hh>/<spool_id>`（東京と大阪の別のバケット、SSE-KMS のスプールの鍵） | `SpoolEnvelope`（`spool_version`、`spool_id`、`received_at`、`mx_host`、`region`、`peer_ip`、`peer_range`、`peer_asn`、`helo`、`tls`、`mail_from`、`rcpts[]`（`address_norm`、`account_id`・`group_id`、`tenant_id`、`smtp_policy_class`）、`auth_results`、`sync_checks`、`timed_out_checks`、`size`、`body_sha256`）＋生のメッセージ | 10 |
-| S3 `spool-done/…/<task_id>-<seq>`、`spool-rejected/…/<host>-<seq>` | 終わった・拒んだ `spool_id` の列（束の印） | 11 |
+| S3 `spool-done/…/<task_id>-<seq>`、`spool-rejected/…/<host>-<seq>` | 終わった・拒んだ `spool_id` の列（バッチの印） | 11 |
 | SQS `inbound-delivery`・`inbound-delivery-low`（東京・大阪）と DLQ | `spool_id`、`object_key`、`rcpts[]`（`account_id`・`group_id`）、`checks_summary`、`attempt` | 11.2 |
 | Valkey `rep:ip:{ip}`、`rep:range:{range}` | 層、理由のコード、更新の時刻（評判のサービスが書く） | 6.1 |
 | Valkey `rl:{kind}:{key}` | GCRA の TAT | 6.3 |
@@ -515,7 +515,7 @@ sequenceDiagram
 
 - **`mx2` の IP**：大阪の別の /24（`in-osa`）に置く（4 節。[ADR-0063](../decisions/0063-network-byoip-ranges-and-egress.md)）。
 - **配送の待ち行列の 2 つの層**：`inbound-delivery` と `inbound-delivery-low`（11.2 節。[capacity.md](capacity.md) の求め）。
-- **終わりの印の束**：1 通 1 つの印をやめ、タスクごとに 10 秒か 1,000 件で束ねる（11.2・11.3 節。[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。S3 の PUT が 1 日 6,000 万減る。
+- **終わりの印のバッチ**：1 通 1 つの印をやめ、タスクごとに 10 秒か 1,000 件で束ねる（11.2・11.3 節。[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。S3 の PUT が 1 日 6,000 万減る。
 - **2 つのリージョンへの同期の確定**：リージョンの喪失でも受け付けたメールを失わない形（250 の前に東京と大阪の両方に確定する）は、ADR-0011 の変更になる。E17 の DR の訓練の後に、250 の遅れと費用を測って Dev と PM が決める（[architecture/README.md](README.md) の 6 節の残る未解決事項）。
 
 ### 持ち越し

@@ -270,7 +270,7 @@ gantt
     section 受け付け（NFR-001）
     署名の検証と注文の検査 :a1, 0, 2
     拘束の記帳（Aurora ledger） :a2, 2, 7
-    sequencer の束の待ち :a3, 7, 8
+    sequencer のバッチの待ち :a3, 7, 8
     MSK の書き込み acks=all :a4, 8, 16
     受け付けの応答 :a5, 16, 18
     section 配信（NFR-002）

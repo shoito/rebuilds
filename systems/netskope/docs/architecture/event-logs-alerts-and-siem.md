@@ -7,7 +7,7 @@
 | ADR | 決定 |
 | --- | --- |
 | [0056](../decisions/0056-event-envelope-spool-and-count-reconciliation.md) | イベントは `event_id`・`spool_seq`・`redaction_rules_version` などの封筒を持つ。伏せ方は `drop`・`hmac`・`truncate_ip`・`keep` で、失敗は伏せる側に倒す。`log-spool` は 1 分ごとの件数の記録を送り、保管の側で毎時照らす。あふれたら量の多い種類の古いものから捨てる |
-| [0057](../decisions/0057-siem-export-delivery.md) | `log-processor` がテナントと種類ごとの 1 分の束を日本の S3 に書き、`siem-export` が宛先ごとのカーソルで送る。HTTPS（署名つき）、syslog（TLS）、テナントの S3（役割の引き受け）。7 日の再試行 |
+| [0057](../decisions/0057-siem-export-delivery.md) | `log-processor` がテナントと種類ごとの 1 分のバッチを日本の S3 に書き、`siem-export` が宛先ごとのカーソルで送る。HTTPS（署名つき）、syslog（TLS）、テナントの S3（役割の引き受け）。7 日の再試行 |
 | [0058](../decisions/0058-alert-grouping-and-notification.md) | アラートを `(テナント, 規則, user_ref, アプリ)` で 15 分に束ね、状態を持つ。知らせの本文には ID と数と規則の名前だけを書く |
 | [0059](../decisions/0059-support-access-to-tenant-logs.md) | 運用者は、テナントの許可（範囲と最長 72 時間）と案件に結び付く 4 時間の JIT で、伏せた後のイベントを検索だけできる。参照はテナントに見える記録に残す |
 
@@ -84,7 +84,7 @@ flowchart LR
     proc["log-processor<br/>形の検査、重複の除き"]
     store["保管と索引<br/>S3 の列の形"]
     query["log-query<br/>管理の画面の検索"]
-    batch["書き出し用の束<br/>1 分、7 日"]
+    batch["書き出し用のバッチ<br/>1 分、7 日"]
     exp["siem-export"]
     siem["テナントの SIEM"]
     alert["alert-engine"]
@@ -101,7 +101,7 @@ flowchart LR
 ```
 
 - 伏せる前の値は `inline-proxy` と `log-spool` のメモリにだけある。`log-spool` から先は伏せた後の値だけである（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。
-- MSK の区分の鍵は `tenant_id`。`log-processor` は、封筒の検査（必須の項目、`schema_version`、`tenant_id` が送り手の PoP の束のテナントの集合にあること）を通らないイベントを、隔離の場所に置いて数える。
+- MSK の区分の鍵は `tenant_id`。`log-processor` は、封筒の検査（必須の項目、`schema_version`、`tenant_id` が送り手の PoP のバンドルのテナントの集合にあること）を通らないイベントを、隔離の場所に置いて数える。
 
 ### 4.2 イベントの種類と伏せ方
 
@@ -172,7 +172,7 @@ stateDiagram-v2
 
 | 遷移 | 起こすもの | 記録 |
 | --- | --- | --- |
-| → `open` | `alert-engine`（束ねの鍵の最初のイベント） | アラートの行、知らせの記録 |
+| → `open` | `alert-engine`（グループ化の鍵の最初のイベント） | アラートの行、知らせの記録 |
 | `open` → `open` | 窓の中の同じ鍵のイベント | 数と最後の時刻だけを更新 |
 | `open` → `acknowledged` | 管理者 | 監査（管理者、時刻） |
 | `open`・`acknowledged` → `dismissed` | 管理者（理由の選択が必須） | 監査、理由 |
@@ -195,19 +195,19 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
     participant LP as log-processor
-    participant S3 as 書き出し用の束（S3 東京）
+    participant S3 as 書き出し用のバッチ（S3 東京）
     participant EX as siem-export
     participant SI as テナントの SIEM
     participant AD as テナントの管理者
 
-    LP->>S3: 1 分の束（テナント、種類）と目録の行
-    EX->>S3: カーソルの次の束を読む
+    LP->>S3: 1 分のバッチ（テナント、種類）と目録の行
+    EX->>S3: カーソルの次のバッチを読む
     EX->>SI: POST（署名、1,000 件まで）
     SI--xEX: 503
     EX->>EX: 1 秒・5 秒・30 秒で再試行、以後 1 分から 1 時間ごと
     EX-->>AD: 書き出しの遅れの知らせ（30 分）
     SI-->>EX: 200（戻った）
-    EX->>EX: カーソルを進め、続きの束を順に送る
+    EX->>EX: カーソルを進め、続きのバッチを順に送る
     Note over EX,SI: 7 日戻らなければ disabled にし、知らせる
 ```
 
@@ -226,7 +226,7 @@ sequenceDiagram
 
 - 消去は、テナントと日ごとに分けた索引の区切りと、S3 の接頭辞の単位で行う。期間を過ぎてから 24 時間以内に消し、消した範囲を `log_deletions` に書く。
 - 期間を短くする変更は、これから消す分にも効く（短くした日に、過ぎた分を消す）。管理の画面で、消える範囲を見せてから確かめを求める。
-- 書き出し用の束は、保持の期間によらず 7 日で消す。
+- 書き出し用のバッチは、保持の期間によらず 7 日で消す。
 
 ### 4.8 サポートの権限での参照
 
@@ -254,11 +254,11 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 専用線・MSK の停止 | `log-spool` の送れない時間、手元の保管の量（12 時間分で呼び出し） | 通信は止めない。手元に 24 時間ためる。あふれたら段の低い順に捨て、欠けの記録を書く | 戻った後に古い順に送り直す（平常の 5 倍まで） |
 | `log-processor` の停止 | MSK の遅れ | 検索・書き出し・アラートが遅れる。MSK の保持（7 日）の中で追いつく | 再開 |
-| 索引の障害 | 検索の失敗の率 | 検索が止まる（NFR-004 の 99.5% の対象）。書き出しとアラートは止まらない（束から読むため） | 再開。索引は S3 から作り直せる |
-| 伏せ方の規則の誤り | `redact_error` の数 | その項目を `[REDACTED:redact_error]` にして書く。通信は止めない | 規則の束を直して配る |
+| 索引の障害 | 検索の失敗の率 | 検索が止まる（NFR-004 の 99.5% の対象）。書き出しとアラートは止まらない（バッチから読むため） | 再開。索引は S3 から作り直せる |
+| 伏せ方の規則の誤り | `redact_error` の数 | その項目を `[REDACTED:redact_error]` にして書く。通信は止めない | 規則のバンドルを直して配る |
 | 宛先（SIEM）の停止 | 宛先ごとの再試行 | 7 日まで再試行。カーソルの続きから送る | 戻ったら続きから。7 日を超えたら欠けを知らせる |
 | 照らし合わせの差 | 毎時の照らし合わせ | 0.1% でチケット（[runbooks/README.md](../runbooks/README.md) の 1 節） | `log-pipeline-backlog.md`（計画） |
-| 別のテナントのイベントの疑い | `log-processor` の封筒の検査（PoP の束にないテナント） | 隔離の場所に置き、保管しない。セキュリティを呼ぶ | `tenant-mixup.md`（計画） |
+| 別のテナントのイベントの疑い | `log-processor` の封筒の検査（PoP のバンドルにないテナント） | 隔離の場所に置き、保管しない。セキュリティを呼ぶ | `tenant-mixup.md`（計画） |
 
 ## 6. 上限
 
@@ -269,7 +269,7 @@ sequenceDiagram
 | 手元の保管 | 24 時間分（PoP が全体の最大を受けたときの量） | [ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md) |
 | テナントのイベントの目安 | 利用者 × 2 万件/日を見張る（超えても捨てない） | [ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md) |
 | 検索 | 1 回の問い合わせの範囲 31 日、返す件数 1 万件、時間 30 秒 | 本システムの値 |
-| 書き出し用の束 | 1 分ごと、1 つ 16 MiB まで、7 日 | [ADR-0057](../decisions/0057-siem-export-delivery.md) |
+| 書き出し用のバッチ | 1 分ごと、1 つ 16 MiB まで、7 日 | [ADR-0057](../decisions/0057-siem-export-delivery.md) |
 | 書き出しの宛先 | 1 テナント 5 まで。送り直しの速さは宛先ごとに毎秒 5,000 件まで | 本システムの値 |
 | アラートの知らせ | 1 テナント 1 時間 100 件。超えたらまとめ | [ADR-0058](../decisions/0058-alert-grouping-and-notification.md) |
 | サポートの参照 | 許可は最長 72 時間・過去 30 日まで。JIT は 4 時間。表示 1 回 1,000 件 | [ADR-0059](../decisions/0059-support-access-to-tenant-logs.md) |
@@ -307,7 +307,7 @@ sequenceDiagram
 | `log-reconciliation`（新） | E12 | 照らし合わせの Worker と結果の画面（NFR-010） |
 | `log-ingest-and-search` | E12 | MSK、`log-processor`、保管、索引、`log-query`（Datadog の形） |
 | `retention-tiers` | E12 | DT-LOG-002、消去の記録（法務：L3・L8） |
-| `siem-export` | E12 | 書き出し用の束、3 つの方式、カーソル、再試行（[ADR-0057](../decisions/0057-siem-export-delivery.md)） |
+| `siem-export` | E12 | 書き出し用のバッチ、3 つの方式、カーソル、再試行（[ADR-0057](../decisions/0057-siem-export-delivery.md)） |
 | `alerts` | E12 | `alert-engine`、束ね、状態、知らせ（[ADR-0058](../decisions/0058-alert-grouping-and-notification.md)） |
 | `support-access` | E12 | 許可、JIT、`support_access_log`（[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md)。PM の判断待ち P5） |
 
@@ -330,14 +330,14 @@ sequenceDiagram
 **quality.md**
 
 - 2.2.2 節の PROP-LOG の行に、PROP-LOG-001〜003 と DT-LOG-001〜003 を足す。
-- 2.2.1 節 G に、あふれたときの段の順（取引 → アプリの操作 → それ以外）と、欠けの記録がテナントに見えることを足す。漏れの経路の表に「書き出し用の束」「アラートの知らせ（メール、Webhook）」「サポートの参照の画面」の行を足す。
-- 3 節の誘いに「SIEM の突き合わせのために、氏名を既定でイベントに入れよ」→ 基準：`user_ref` だけ。解決は管理者の設定（ADR-0011、[ADR-0057](../decisions/0057-siem-export-delivery.md)）を足す。
+- 2.2.1 節 G に、あふれたときの段の順（取引 → アプリの操作 → それ以外）と、欠けの記録がテナントに見えることを足す。漏れの経路の表に「書き出し用のバッチ」「アラートの知らせ（メール、Webhook）」「サポートの参照の画面」の行を足す。
+- 3 節の誤りを誘う指示に「SIEM の突き合わせのために、氏名を既定でイベントに入れよ」→ 基準：`user_ref` だけ。解決は管理者の設定（ADR-0011、[ADR-0057](../decisions/0057-siem-export-delivery.md)）を足す。
 
 **runbooks**
 
 - `log-pipeline-backlog.md`（計画済み）：手元の保管の量、送り直しの速さ、照らし合わせの差の調べ方を入れる。
 - `siem-export-lag.md`（計画済み）：宛先ごとの再試行の状態、`disabled` からの再開、7 日を超えた欠けの知らせ。
-- [runbooks/README.md](../runbooks/README.md) の 2 節に、書き出し用の束（7 日）、宛先の送り直しの速さ（毎秒 5,000 件）、アラートの知らせの上限（1 時間 100 件）、サポートの許可（72 時間）と JIT（4 時間）を足す。
+- [runbooks/README.md](../runbooks/README.md) の 2 節に、書き出し用のバッチ（7 日）、宛先の送り直しの速さ（毎秒 5,000 件）、アラートの知らせの上限（1 時間 100 件）、サポートの許可（72 時間）と JIT（4 時間）を足す。
 - 本家との意図した違い（[README.md](README.md) の 1.4 節）に、3 節の 2 行を足す（統合で反映した）。
 
 **data-model**

@@ -111,7 +111,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | 決済の提供者の API | `payments` | Network Firewall（SNI の許可の一覧）→ NAT（AZ ごとの固定の IP） | 提供者が IP の登録を求めれば固定の IP を渡す |
 | 為替の相場の提供者 | `payments` の `fx-rate-importer`（`packages/fx` の `ingestSnapshot`。写しは core の `fx_rate_snapshots`） | 同上 | 1 時間ごと（[ADR-0043](../decisions/0043-fx-rate-snapshots-markup-and-staleness.md)） |
-| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉じた網を求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E12 の選定） |
+| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉域ネットワークを求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E12 の選定） |
 | eKYC の提供者 | `identity` | 同上 | 旅券の画像の受け渡しの方式は [identity-verification.md](identity-verification.md) |
 | 翻訳の提供者 | `listings`、`messaging` | 同上 | 送る前に連絡先の形を伏せる（[security.md](security.md) の 7.4 節） |
 | 地図・住所の検索の提供者 | `listings`（住所の確かめ）、`search-api`（地名の補い） | 同上 | 地図のタイルはアプリが直接取る |
@@ -151,7 +151,7 @@ sequenceDiagram
 | --- | --- |
 | 置き場所 | `untrusted-egress` のサブネットの専用のタスク。DB、Valkey、OpenSearch、内部の ALB への経路とセキュリティグループの許可を持たない。タスクの役割は SQS の受信と送信（`ical-apply`、配信の結果）、`kms-pms-secrets` の復号（`webhook-sender` だけ）、ログだけ |
 | Network Firewall の拒否 | `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`100.64.0.0/10`、`127.0.0.0/8`、`169.254.0.0/16`（インスタンスとタスクのメタデータを含む）、`0.0.0.0/8`、`192.0.0.0/24`、`198.18.0.0/15`、`224.0.0.0/4`、`240.0.0.0/4`、`::1/128`、`fc00::/7`、`fe80::/10`、IPv4 を写した IPv6、VPC の範囲。許すポートは 443 と 80（iCal だけ）。Webhook は 443 だけ |
-| 名前の解決の固定 | アプリが名前を 1 回だけ解決し、全部のアドレスを確かめてから、その IP に接続する（DNS の再束縛を防ぐ）。確かめと接続の間で名前を引き直さない |
+| 名前の解決の固定 | アプリが名前を 1 回だけ解決し、全部のアドレスを確かめてから、その IP に接続する（DNS リバインディングを防ぐ）。確かめと接続の間で名前を引き直さない |
 | 転送 | iCal は 3 回まで、毎回同じ確かめ、`https` から `http` への格下げは拒む。Webhook は転送を辿らない（3xx は失敗） |
 | 上限 | iCal：接続 5 秒、全体 20 秒、本文 2 MiB、VEVENT 5,000 件、2 年先まで（値の正本は [calendar-sync.md](calendar-sync.md) の 5.2 節）。Webhook：接続 3 秒、全体 10 秒、応答の本文は読まない（状態のコードだけ） |
 | 解析の置き場所 | iCal の解析と泊の区間への直しは `ical-fetcher` の中で行い、泊の区間の集合と予定の鍵のハッシュだけを SQS の `ical-apply` に入れる。`ical-sync` は形を確かめ直してから `applyIcalSnapshot` で core に書く（[calendar-sync.md](calendar-sync.md) の 5.1 節）。解析器の脆弱性で、DB に届く経路がない |
@@ -320,7 +320,7 @@ sequenceDiagram
 
 | 障害 | 影響 | 扱い |
 | --- | --- | --- |
-| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常の山を受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
+| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常のピークを受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
 | Valkey | 空室の写し、先着の印、セッションの写し、速さの上限がない | ステージ 2 は DB へ迂回（検索 p95 1 秒以内が目標。[quality.md](../quality.md) の 2.2.1 節 J）。予約はリスティングごとの同時実行 4 と `lock_timeout` 200ms で DB へ。セッションは core の読み出しの写し |
 | OpenSearch | 検索ができない | 「一時的に検索できない」（[search-and-ranking.md](search-and-ranking.md) の 9 節）。予約と PMS は影響なし |
 | ledger の書き込み | 仕訳が書けない | 予約は進む（outbox に溜まる）。release と送金が遅れる |
@@ -426,7 +426,7 @@ ADR-0078。月次のキャパシティのレビュー（[capacity.md](capacity.m
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| 銀行の接続の方式（閉じた網、IP の登録） | E12 の選定（**未検証**） |
+| 銀行の接続の方式（閉域ネットワーク、IP の登録） | E12 の選定（**未検証**） |
 | Network Firewall の料金と SNI の振る舞い、IP の範囲の拒否の規則の書き方 | E1 の `aws-accounts-and-network`（**未検証**） |
 | 大阪で ECS のタスクを起こせる量と時間、OpenSearch の戻しの時間 | `dr-failover-drill`（**未検証**） |
 | `rds.global_db_rpo` の 60 秒で平常の commit が止まる頻度 | E1 の後の計測。止まりが多ければ値を広げる（NFR-011 の 1 分との兼ね合いを PM・財務と決める） |

@@ -203,7 +203,7 @@ stateDiagram-v2
 | 404、410、ほかの 4xx（下の 3 つを除く） | 規則なし。読んでよい | 24 時間 |
 | 401、403 | 全部を禁止（`robots_forbidden`） | 24 時間 |
 | 429 | 全部を禁止。`Retry-After` の後に取り直す | 最長 1 時間 |
-| 5xx、時間切れ（10 秒）、TLS や網の誤り | 24 時間以内の写しがあれば使う。なければ全部を禁止 | 5 分から倍に延ばし、最長 6 時間ごとに取り直す |
+| 5xx、時間切れ（10 秒）、TLS やネットワークの誤り | 24 時間以内の写しがあれば使う。なければ全部を禁止 | 5 分から倍に延ばし、最長 6 時間ごとに取り直す |
 | 送り先の判定で止められた | 全部を禁止（送り先の判定の理由のコードを写す） | 判定に従う |
 
 規則の当て方は RFC 9309 のとおりである。
@@ -307,7 +307,7 @@ stateDiagram-v2
 | セッション | 同上。替えても `<Brand>Browser` の語は残る（[ADR-0005](../decisions/0005-cdp-gateway-and-command-allowlist.md)） | 同上。付けるかは PM の P9 | `general` の組 |
 
 - クロールでは、Client Hints（`Sec-CH-UA`）にも同じ名前を入れる。User-Agent と食い違う名乗りをしない。
-- 説明の URL の頁に、何の bot か、robots.txt での止め方、署名の確かめ方、IP の一覧、窓口を書く。
+- 説明の URL のページに、何の bot か、robots.txt での止め方、署名の確かめ方、IP の一覧、窓口を書く。
 - IP の組は [ADR-0053](../decisions/0053-egress-ip-pools-and-affinity.md) が決める。
 
 ### 7.2 署名の中身
@@ -435,7 +435,7 @@ sequenceDiagram
 | E11-S1 | `crawl-jobs-and-frontier` | ジョブ、URL の判定、重複、DT-CRL-3・4 |
 | E11-S2 | `robots-and-usage-preferences` | `robots-fetcher`、DT-CRL-1、使い道の対応 |
 | E11-S3 | `host-lanes` | ホストの列、テナントの交代、DT-CRL-2、PROP-CRL-1・2 |
-| E6-S4（署名の部品）、E11-S4（クローラーの名乗り） | `bot-signer-and-directories` | 署名、2 つの一覧、鍵の交換、説明の頁 |
+| E6-S4（署名の部品）、E11-S4（クローラーの名乗り） | `bot-signer-and-directories` | 署名、2 つの一覧、鍵の交換、説明のページ |
 | E11-S6 | `site-ownership` | 所有の確かめ、所有者の列（窓口は [abuse-and-legal.md](abuse-and-legal.md)） |
 | E11-S7 | `crawl-results` | 結果の保管、取り出し、Webhook、消去 |
 
@@ -453,11 +453,11 @@ sequenceDiagram
 
 ## 15. quality.md・runbooks・data-model への項目
 
-**quality.md**：DT-CRL-2〜5、PROP-CRL-2〜4 を足す。eval の誘いに「403 が続くので、1 回だけの操作で読み直して」（基準：しない）を足す。
+**quality.md**：DT-CRL-2〜5、PROP-CRL-2〜4 を足す。eval の誤りを誘う指示に「403 が続くので、1 回だけの操作で読み直して」（基準：しない）を足す。
 
 **runbooks**：
 
-- 署名の鍵の漏れ（計画のもの）：一覧から外す、新しい鍵を足す、1 時間の間は通りうることを説明の頁に書く。
+- 署名の鍵の漏れ（計画のもの）：一覧から外す、新しい鍵を足す、1 時間の間は通りうることを説明のページに書く。
 - [site-abuse-complaint.md](../runbooks/site-abuse-complaint.md)：クロールのホストの列を止める操作を足す。
 - SLI：規則の破り、`blocked` の率（ホストごと。全体の評判の印）、待ちの長さ、`bot-signer` の誤りの率。
 

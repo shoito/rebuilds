@@ -28,7 +28,7 @@
 | `{<shop_id>}:ci:window` | 文字列（SET NX） | 2 秒 | キャッシュの世代のまとめの窓の印 | `cache-invalidator` | [storefront-api-and-caching.md](../storefront-api-and-caching.md) の 5.1 節 |
 | `{<shop_id>}:redirects` | HASH（パス → 行先） | 5 分 | `url_redirects` の写し | `storefront-renderer` | 同上の 9 節 |
 | `{<shop_id>}:sec:<theme_version_id>:<section>:<hash>` | 文字列（HTML の断片） | 5 分 | セクションの描画の結果（キャッシュする種類のテンプレートだけ。`<hash>` は設定と読んだ値のハッシュ） | `storefront-renderer` | [storefront-themes.md](../storefront-themes.md) の 6 節 |
-| `{<shop_id>}:pcb:<provider>:<method>` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済の遮断器 | `checkout` | [ADR-0036](../../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
+| `{<shop_id>}:pcb:<provider>:<method>` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済のサーキットブレーカー | `checkout` | [ADR-0036](../../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
 | `{<shop_id>}:pal:co:<checkout_id>`・`{<shop_id>}:pal:sess:<sid_hash>`・`{<shop_id>}:pal:ip:<ip_hash>` | 時刻の窓の数 | 1 時間 | 支払いの試みの失敗の数（カードテスト） | `checkout` | [ADR-0067](../../decisions/0067-checkout-script-integrity-and-card-testing.md)（領域の文書の `payment_attempt_limits`。名前はこの文書） |
 | `{<shop_id>}:pal:failrate` | 時刻の窓の数（分ごと） | 7 日 | ショップの支払いの失敗の率（7 日の同じ時刻と比べる） | `checkout` | 同上 |
 | `{<shop_id>}:pii:<principal_type>:<principal_id>:<yyyymmddhh>` | HyperLogLog（顧客の ID） | 2 時間 | 保護のデータの項目を返した顧客の数 | `admin-api` | [security.md](../security.md) の 3.8 節（領域の文書の `pii_read_counters`。名前はこの文書） |

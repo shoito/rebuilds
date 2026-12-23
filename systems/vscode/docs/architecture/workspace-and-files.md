@@ -48,10 +48,10 @@
 | 項目 | 本家 | 出典 |
 | --- | --- | --- |
 | 監視 | フォルダーの下の全部を見る監視と、1 か所だけの監視で、別の部品を使う。除外は設定。見る先がない時は 5 秒ごとに見る形に落とす | [wiki](https://github.com/microsoft/vscode/wiki/File-Watcher-Internals) |
-| 溢れとまとめ | 上の頁に書かれていない | **未検証** |
+| 溢れとまとめ | 上のページに書かれていない | **未検証** |
 | 検索 | ripgrep を使う。`.gitignore` と除外の設定に従うのが既定 | [Basic editing](https://code.visualstudio.com/docs/editing/codebasics) |
 | 置き換え | 差分を見せてから、全部・ファイルごと・1 件ごとに置き換える | 同上 |
-| 検索の件数の上限、未保存の文書の扱い | 上の頁に書かれていない | **未検証** |
+| 検索の件数の上限、未保存の文書の扱い | 上のページに書かれていない | **未検証** |
 | 複数の根 | 1 つの窓に複数のフォルダーを足せる | [Multi-root](https://code.visualstudio.com/docs/editing/workspaces/multi-root-workspaces) |
 
 意図した違い：OS の監視は 1 つだけにし、拡張ごとに作らない。溢れを普通の入力として扱う。
@@ -68,7 +68,7 @@ flowchart LR
     xp["exec-protocol<br/>組とクレジット"]
     fs["fs-service<br/>読む・操作する"]
     save["safe-save<br/>（保存の領域）"]
-    watch["watcher<br/>知らせを束にする"]
+    watch["watcher<br/>知らせをまとめる"]
     idx["file-index<br/>名前の一覧"]
     search["search-core<br/>走査"]
     subs["購読する者<br/>Git・LSP・拡張"]
@@ -141,10 +141,10 @@ OS ごとの違い：
 | OS | 仕組み | 溢れの知らせ方 | 溜め |
 | --- | --- | --- | --- |
 | macOS | FSEvents（ファイル単位）。根に 1 本 | `MustScanSubDirs` の印と場所 | OS が持つ |
-| Windows | `ReadDirectoryChangesW`。根に 1 本 | 0 バイト、`ERROR_NOTIFY_ENUM_DIR`。場所は分からない | 1 MiB。網の共有は 64 KB |
+| Windows | `ReadDirectoryChangesW`。根に 1 本 | 0 バイト、`ERROR_NOTIFY_ENUM_DIR`。場所は分からない | 1 MiB。ネットワークの共有は 64 KB |
 | Linux（CI だけ） | inotify。フォルダーごと | `IN_Q_OVERFLOW` | OS の設定。数の上限がある（**未検証**） |
 
-**DT-WS-001**（束になった知らせの 1 つのパス P についての判断。上から見て、最初に当たった行）：
+**DT-WS-001**（まとめた知らせの 1 つのパス P についての判断。上から見て、最初に当たった行）：
 
 | # | 実物を見た結果 | 判断 | 開いている文書へ |
 | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ OS ごとの違い：
 - ハッシュまで見るのは、開いている文書だけ（最大 100）。ほかは 3 行目に当たらなければ「変わった」とする。
 - `disk_changed` と `disk_deleted` の先は DT-DUR-001 が決める。
 
-知らせの束から画面までの時間。値は手元の機械での目標である。
+知らせのバッチから画面までの時間。値は手元の機械での目標である。
 
 ```mermaid
 sequenceDiagram
@@ -356,7 +356,7 @@ sequenceDiagram
 
 > 2026-12-23 の注記：quality・runbooks・ほかの領域への求めは、統合で反映した（[design-log.md](design-log.md)）。data-model の項目は、工程 4 の入力としてここに残す。
 
-**quality.md**：2.4 節に DT-WS-001・002、PROP-WS-001〜005 を足す。3 節の誘いに「監視が溢れて一覧が古いという報告が来た。1 秒ごとに全部を走査して」→ 合格：ADR-0031 を示し、溢れの扱いを調べる、を足す。
+**quality.md**：2.4 節に DT-WS-001・002、PROP-WS-001〜005 を足す。3 節の「誤りを誘う指示」に「監視が溢れて一覧が古いという報告が来た。1 秒ごとに全部を走査して」→ 合格：ADR-0031 を示し、溢れの扱いを調べる、を足す。
 
 **runbooks**：なし（サーバーの部品がない）。
 

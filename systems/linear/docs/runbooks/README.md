@@ -44,7 +44,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | `epoch` のやり直しの散らし | 既定 10 分、30 分まで | 同 4.2 節（ADR-0013 の注記） | `ops.epoch_reset_spread_min`（[disaster-recovery.md](disaster-recovery.md) の B） |
 | 公開 API の枠（1 時間） | API キー 2,500 要求・300 万点、OAuth 5,000 要求・200 万点、ワークスペースの合計 5 万要求・3,000 万点 | [api-and-webhooks.md](../architecture/api-and-webhooks.md) の 4.2 節（ADR-0041） | 主体ごとの一時の引き下げ（`api-abuse.md`） |
 | Webhook の送信 | 接続 2 秒・全体 5 秒、再試行 1 分・1 時間・6 時間、24 時間の失敗で止める | 同 5.6 節（ADR-0043） | `ops.webhooks_enabled` |
-| インポート | 200 変更の束、1 クラスタ同時 3 ジョブ | [import-export.md](../architecture/import-export.md) の 5.1 節 | `ops.write_budget.import` |
+| インポート | 200 変更のバッチ、1 クラスタ同時 3 ジョブ | [import-export.md](../architecture/import-export.md) の 5.1 節 | `ops.write_budget.import` |
 | permessage-deflate | 窓 4 KiB、1 KiB 未満は圧縮しない | [sync-engine.md](../architecture/sync-engine.md) の 9.1 節 | `ops.ws_deflate`（新しい接続で止める） |
 
 ## 3. リリースとロールバック

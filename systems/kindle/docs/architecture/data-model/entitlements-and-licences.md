@@ -201,7 +201,7 @@ erDiagram
 | `content_revs` | `integer[]` | 不可 | 鍵を入れた内容 |
 | `valid_until` | `timestamptz` | 可 | `loan` のときだけ |
 | `reason_code` | `text` | 可 | `stop` のときだけ |
-| `ref_id` | `uuid` | 可 | `stop` の根拠。札か、取り消した権利か、終わった貸し出し |
+| `ref_id` | `uuid` | 可 | `stop` の根拠。停止の印か、取り消した権利か、終わった貸し出し |
 | `key_id` | `text` | 不可 | 署名の鍵 |
 | `issued_at` | `timestamptz` | 不可 | — |
 

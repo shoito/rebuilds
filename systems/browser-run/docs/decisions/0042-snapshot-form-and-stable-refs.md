@@ -27,7 +27,7 @@ date: 2026-12-23
 - 役割・名前・状態・参照だけの木を、字下げの文字で返す。構造だけの箱は省く。
 - `DOMSnapshot.captureSnapshot` の位置と見た目を合わせ、見えないものを除く。条件は [mcp-and-agent-safety.md](../architecture/mcp-and-agent-safety.md) の DT-MCP-1。除いた数を `hidden_omitted` で返す。
 - **入力欄の値は、種類に関係なく返さない。** 入っていれば `[filled]` とだけ書く（[ADR-0007](0007-secrets-out-of-context-logs-and-recordings.md)）。長さも書かない。
-- 1 回に 50 KB まで。超えたら、続きの札か、部分の参照で取らせる。
+- 1 回に 50 KB まで。超えたら、続きのトークンか、部分の参照で取らせる。
 
 ### 参照
 

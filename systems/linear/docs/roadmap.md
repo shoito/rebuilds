@@ -369,7 +369,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `public-sdk` | SDL から公式の SDK を生成（TypeScript） |
 | `import-job-model` | `ImportJob`、状態、`import_secrets`、段置き |
 | `import-mapping-ui` | 対応付けと試しの実行の件数の表 |
-| `import-commit-throttled` | 束、`import` の枠、自動の調整、ID の作り方、DT-IMPORT-002 |
+| `import-commit-throttled` | バッチ、`import` の枠、自動の調整、ID の作り方、DT-IMPORT-002 |
 | `import-csv` | CSV の 2 つの形、文字コードの判定 |
 | `import-adapter-jira` | Jira Cloud の取り出しと正規化。**法務：L3** |
 | `import-adapter-github` | GitHub Issues。**法務：L3** |

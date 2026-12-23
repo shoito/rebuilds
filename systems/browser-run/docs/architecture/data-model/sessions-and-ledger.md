@@ -55,7 +55,7 @@ erDiagram
 | `status` | `text` | NOT NULL | `allocating`・`active`・`idle`・`draining`・`closing`・`closed`（DT-SES-1） |
 | `version` | `integer` | NOT NULL | 比べて書くための番号 |
 | `host_id` | `uuid` | NULL | → `hosts`。割り当ての前は NULL |
-| `connect_epoch` | `integer` | NOT NULL | つなぐ札の今の番号（[ADR-0081](../../decisions/0081-session-connect-token.md)） |
+| `connect_epoch` | `integer` | NOT NULL | 接続トークンの今の番号（[ADR-0081](../../decisions/0081-session-connect-token.md)） |
 | `policy_seq` | `integer` | NOT NULL | 今の方針の番号 |
 | `created_by_kind` | `text` | NOT NULL | `api_key`・`mcp_client`・`user`・`system` |
 | `created_by_id` | `text` | NOT NULL | キーの枠を返す先 |
@@ -115,7 +115,7 @@ erDiagram
 | `key_hash` | `bytea` | NOT NULL | 主キー。`Idempotency-Key` のハッシュ |
 | `created_on` | `date` | NOT NULL | 主キー。分割の鍵。探すときは今日と昨日を見る |
 | `request_hash` | `bytea` | NOT NULL | 本文が違えば 422 |
-| `resource_id` | `uuid` | NULL | 作ったもの。札は返さず、取り直させる |
+| `resource_id` | `uuid` | NULL | 作ったもの。トークンは返さず、取り直させる |
 | `status` | `text` | NOT NULL | `in_progress`・`done` |
 | `expires_at` | `timestamptz` | NOT NULL | |
 

@@ -2,7 +2,7 @@
 
 PoP のリリース、段の進み、契約のバージョン。振る舞いは [delivery.md](../delivery.md)。方針は [ADR-0077](../../decisions/0077-pop-release-image-rings-and-auto-rollback.md)・[ADR-0078](../../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)。
 
-- どの表も Aurora の運用の表で、リリースの道具と `pop-control` が書く。機械の A と B の区画は [pop-and-network.md](pop-and-network.md) の `pop_machines`（delivery の `machine_images` を合わせた。N4）。共通の束は [policy-and-bundles.md](policy-and-bundles.md) の `shared_bundles`。クライアントのリリースは [client-and-steering.md](client-and-steering.md) の `client_releases`。
+- どの表も Aurora の運用の表で、リリースの道具と `pop-control` が書く。機械の A と B の区画は [pop-and-network.md](pop-and-network.md) の `pop_machines`（delivery の `machine_images` を合わせた。N4）。共通のバンドルは [policy-and-bundles.md](policy-and-bundles.md) の `shared_bundles`。クライアントのリリースは [client-and-steering.md](client-and-steering.md) の `client_releases`。
 
 ## 1. ER 図
 

@@ -32,7 +32,7 @@ DR：
 1 と a を採用する。詳細は [infrastructure.md](../architecture/infrastructure.md) の 4・7 節。
 
 - Aurora：core（書き込み 1、読み出し 2）、ledger（1・1）、content（1・1）。I/O-Optimized、`rds.force_ssl = 1`、自動のバックアップ 35 日、Global Database で大阪（二次は読み出し 1、`db.r8g.large`）。
-- AZ の障害：Aurora のストレージで RPO 0。各サービスは 2 AZ で平常の山を受けられる最小のタスクの数を持つ。
+- AZ の障害：Aurora のストレージで RPO 0。各サービスは 2 AZ で平常のピークを受けられる最小のタスクの数を持つ。
 - ledger：東京の主のクラスタのパラメーターのグループに `rds.global_db_rpo = 60`。大阪の二次は既定のまま。止まった間は、core の outbox が仕訳の事象を溜め、残高での購入の引き当ては 503。
 - 大阪の平常：ECS のタスク 0、空の Valkey、変換の後の写真（`photos`）・`opensearch-snapshots`・log-archive の写し、複数のリージョンの鍵、東京と大阪の固定の IP を相手に登録。
 - 切り替え：IC と Ops の責任者が決める（東京の回復の見込みが 1 時間を超える）→ `ops.purchase_enabled`・`ops.payouts_enabled`・`ops.carrier_enabled.*` を止める → 3 クラスタを管理されたフェイルオーバーで昇格 → ECS と Valkey を広げる → 元を大阪へ → OpenSearch のスナップショットの戻し（待たない）→ 照合（出品と取引、取引と台帳、直近 10 分の支払いの試行の照会、配送の照会）→ 購入と配送を開ける → 取引と台帳の照合が 0 になってから振込を開ける。

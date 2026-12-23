@@ -114,7 +114,7 @@ flowchart LR
 | `osaka-skeleton` | 大阪の VPC、Aurora の二次、MSK と Replicator、ECR とフラグの写し（ADR-0073。[infrastructure.md](architecture/infrastructure.md)） |
 | `build-provenance` | SBOM、来歴の証明、Rust の再現できるビルド、デプロイの関門（[delivery.md](architecture/delivery.md)） |
 | `deploy-stages-by-account` | Fargate の段階、口座の単位の割り当て、自動のロールバックの条件（[delivery.md](architecture/delivery.md)） |
-| `config-bundles` | 方針と規則の設定の束の作り方、署名、受け手の確かめ（ADR-0075。[delivery.md](architecture/delivery.md)） |
+| `config-bundles` | 方針と規則の設定のバンドルの作り方、署名、受け手の確かめ（ADR-0075。[delivery.md](architecture/delivery.md)） |
 
 ### E2 アカウントと本人確認
 
@@ -187,13 +187,13 @@ flowchart LR
 | --- | --- |
 | `custody-signing-poc` | HSM・MPC・チェーンの上の複数署名と提供者の比べ。ADR-0034 の 3-of-5 と場所の規則を満たせるかも見る。結果で [ADR-0007](decisions/0007-signing-service-and-key-custody.md) を決める（`decide_after`。法務：L13） |
 | `signing-boundary` | `custody` のアカウント、`policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、signer のアダプター（ADR-0007） |
-| `signing-policy-table` | 方針の決定表（DT-POL）、束のステートマシン、緩める変更の 24 時間、バージョンと 2 人の承認、2 か所の判定の一致、CI の検査（ADR-0007、ADR-0035） |
+| `signing-policy-table` | 方針の決定表（DT-POL）、バンドルのステートマシン、緩める変更の 24 時間、バージョンと 2 人の承認、2 か所の判定の一致、CI の検査（ADR-0007、ADR-0035） |
 | `signing-policy-rollout` | 署名の方針の切り替えの手順（進行中の依頼を待つ、猶予なし）（[delivery.md](architecture/delivery.md)） |
 | `custody-pipeline` | `custody` の分かれたデプロイの経路、2 人の承認、変更の記録（[delivery.md](architecture/delivery.md)） |
 | `approver-keys` | 承認者の FIDO2 の鍵、承認の内容と期限、承認者の一覧の変更の手順（ADR-0036） |
 | `wallet-tiers-and-rebalancer` | ホット・ウォーム・コールド、経路の表、目標と幅、移し替えの依頼（コールドへの移しは自動、ウォームとコールドからの移しは 2 人以上の承認）、補充と儀式の予定（ADR-0006、ADR-0037。法務：L2） |
 | `house-wallet-allowlist` | 本システムのウォレットの許可の一覧と、コールドのアドレスの儀式の記録との照らし（[custody-and-keys.md](architecture/custody-and-keys.md)） |
-| `cold-ceremony` | コールドの鍵の作成と署名の儀式、3-of-5 の保持者と場所、記録、オフラインの機器の束（ADR-0034。法務：L9） |
+| `cold-ceremony` | コールドの鍵の作成と署名の儀式、3-of-5 の保持者と場所、記録、オフラインの機器のバンドル（ADR-0034。法務：L9） |
 | `key-recovery-drill` | 鍵の復旧の訓練の手順と、試験の鍵での年 1 回の訓練（[custody-and-keys.md](architecture/custody-and-keys.md)） |
 | `boundary-tripwires` | 署名の境界の見張りと自動の停止（ADR-0066。[security.md](architecture/security.md)） |
 | `performance-guarantee-assets` | 履行保証暗号資産のウォレットと額の計算（法務：L2） |
@@ -320,7 +320,7 @@ flowchart LR
 | --- | --- |
 | `load-test-market-spike` | 相場の急変の負荷試験（quality.md の 2.2.1 節 H、LT-1・LT-2） |
 | `load-test-mm-and-reconnect` | マーケットメイカーの負荷と接続の入れ直しの試験（LT-3・LT-4。[capacity.md](architecture/capacity.md)） |
-| `load-test-funding-peak` | 入出金の山の試験（LT-5。[capacity.md](architecture/capacity.md)） |
+| `load-test-funding-peak` | 入出金のピークの試験（LT-5。[capacity.md](architecture/capacity.md)） |
 | `dr-drill-market-restart` | 大阪での板の再開と台帳の切り替えの訓練、台帳と再生の突き合わせ、打ち消しの道具（ADR-0073。[infrastructure.md](architecture/infrastructure.md)） |
 | `canary-trading` | 本番の見張りの口座の注文と取り消し（約定させない）、販売所、配信の購読（法務：L7。[observability.md](architecture/observability.md)） |
 | `canary-chain` | 本番の入出金の見張り。本システムの見張りのウォレットとの間で最小の額を動かす案（PM の判断待ち P13。[observability.md](architecture/observability.md) の 4.5 節） |

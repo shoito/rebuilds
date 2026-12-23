@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context
 
-- 画面は、CDP の `Page.startScreencast` の画像を WebSocket で送る（[ADR-0008](0008-live-view-and-control-lock.md)）。遅い網の人に全部の画像を送ると、遅れがたまる。
+- 画面は、CDP の `Page.startScreencast` の画像を WebSocket で送る（[ADR-0008](0008-live-view-and-control-lock.md)）。遅い回線の人に全部の画像を送ると、遅れがたまる。
 - 日本語の入力には、かな漢字の変換がいる。VM の中に変換の仕組みを入れると、人のくせに合わず、1 打ごとに往復がかかる。
 - `startScreencast` は、画像の形・質・大きさと、返事を待たずに送る枚数を指定できる。`Input.insertText` は、キーを押さずに文字を入れる命令で、IME などのためにある（[devtools-protocol](https://github.com/ChromeDevTools/devtools-protocol) の定義、確認日 2026-12-23）。
 
@@ -42,17 +42,17 @@ date: 2026-12-23
 
 ### 退けた理由
 
-- (b) は、遅い網で、遅れが増え続ける。
+- (b) は、遅い回線で、遅れが増え続ける。
 - (y) は、VM のイメージが大きくなり、1 打ごとに往復がかかる。
 
 ## Consequences
 
-- 良くなること：網が遅くても、見えているのは最新の画面である。日本語の入力が、手元と同じになる。
+- 良くなること：回線が遅くても、見えているのは最新の画面である。日本語の入力が、手元と同じになる。
 - 引き受けるコスト：
   - 変換の途中の文字に反応するサイト（途中での候補の表示）は、確定まで動かない。
   - 選択の一覧（`select`）や日付の窓が画像に写るかは、`live-view-latency-poc` で確かめる（未検証）。写らなければ、枠の側に作る。
 
 ## Confirmation
 
-- 遅れ 300 ms・帯域 1 Mbps の網で 10 分見ても、画面の遅れが増え続けない。
+- 遅れ 300 ms・帯域 1 Mbps の回線で 10 分見ても、画面の遅れが増え続けない。
 - macOS・Windows・iOS・Android の日本語の入力で、確定した文字が 1 回だけ入る。

@@ -4,7 +4,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 
 ## 1. Valkey の鍵
 
-クラスタモード。S1 は 2 シャード × 主 1・写し 1。鍵のハッシュの札 `{…}` でシャードを決める。どの鍵も失ってよい（正本にしない）。名前の正本はこの表（[design-log.md](../design-log.md) の「2026-10-10：統合」の「名前の揃え」）。
+クラスタモード。S1 は 2 シャード × 主 1・写し 1。鍵のハッシュタグ `{…}` でシャードを決める。どの鍵も失ってよい（正本にしない）。名前の正本はこの表（[design-log.md](../design-log.md) の「2026-10-10：統合」の「名前の揃え」）。
 
 | 鍵 | 中身 | 期限 | 書き手 | 失ったとき |
 | --- | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | `records` | `payments/inbox/<provider>/<yyyy>/<mm>/<dd>/<event_id>.json`、`statements/<source>/<statement_date>/<file_id>`、`bank/zengin/<business_day>/<batch_id>.txt`、`partitions/<cluster>/<table>/<yyyy-mm>.parquet` | 接頭辞ごとの SSE-KMS（`kms-core`・`kms-ledger`） | 10 年 | inbox の本文、外部の明細、全銀の形式のファイル、古い区切りの写し |
 | `opensearch-snapshots` | OpenSearch の形 | SSE-KMS | 1 時間ごと、14 日。大阪へ写す | 索引のスナップショット |
 | `ml-models` | `<model>/<version>/…` | SSE-KMS | モデルの登録簿の規則 | 推論のモデル |
-| log-archive の `audit` | `audit/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | SSE-KMS（`kms-audit`）、Object Lock（コンプライアンスのモード） | 7 年 | 鎖つきの監査の束 |
+| log-archive の `audit` | `audit/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | SSE-KMS（`kms-audit`）、Object Lock（コンプライアンスのモード） | 7 年 | 鎖つきの監査のまとまり |
 
 - バケットの名前は D-10 で揃えた（領域の文書の `listing-uploads`・`listing-photos`・`ical-export` を直した）。
 - 個人のデータを含むバケット（`message-attachments`・`registry`・`claims`・`exports`・`records`）は、バケットの政策で持ち主のサービスの役割だけに読み書きを許す。

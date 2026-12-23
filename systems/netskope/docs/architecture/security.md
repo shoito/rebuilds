@@ -1,11 +1,11 @@
 # Security: Netskope
 
-安全の設計。全体像は [README.md](README.md) にある。目標と信頼境界、脅威モデル（CA の鍵、PoP の機器、運用者、テナントの取り違え、クライアントの改ざん、プロキシの悪用）、アカウントと網の分け方の要件、運用者の期限つきの権限と監査、鍵の台帳、データの区分、漏えい・侵害の対応、ISMAP（法務の L7）を扱う。
+安全の設計。全体像は [README.md](README.md) にある。目標と信頼境界、脅威モデル（CA の鍵、PoP の機器、運用者、テナントの取り違え、クライアントの改ざん、プロキシの悪用）、アカウントとネットワークの分け方の要件、運用者の期限つきの権限と監査、鍵の台帳、データの区分、漏えい・侵害の対応、ISMAP（法務の L7）を扱う。
 
 前提となる決定は次のとおり。
 
 - テナントごとの発行の CA の鍵を PoP の HSM に閉じる（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）。テナントを接続の最初に決めて型で運ぶ（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）
-- 署名のない束を PoP が読み込まない（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。伏せる前の値を PoP の外に出さない（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）
+- 署名のないバンドルを PoP が読み込まない（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。伏せる前の値を PoP の外に出さない（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）
 - AI エージェントを本番のポリシー・鍵・ログ・PoP の経路から外す（[ADR-0013](../decisions/0013-agent-boundaries.md)）
 - 運用者の期限つきの権限は Auth0 の題材の形（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)）。KMS の鍵の階層も Auth0 の形（[Auth0 の ADR-0045](../../../auth0/docs/decisions/0045-kms-key-hierarchy.md)）。監査の記録のハッシュの連鎖は Workday の形（[Workday の ADR-0048](../../../workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md)）。鍵を別のアカウントの境界に閉じる形は Coinbase の形（[Coinbase の ADR-0007](../../../coinbase/docs/decisions/0007-signing-service-and-key-custody.md)）
 
@@ -13,8 +13,8 @@
 
 | ADR | 決定 |
 | --- | --- |
-| [0068](../decisions/0068-pop-hardware-protection-and-operator-access.md) | PoP の管理の網を通信の網と分け、入口を `pop-mgmt` の踏み台だけにする。運用者は案件に結び付く JIT と 1 時間の SSH の証明書で入り、プロキシ・鍵の機械のシェルは 2 人の承認。機械は起動の検証と、TPM と網の両方がそろわないと開かないディスクの暗号化 |
-| [0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md) | 送り先は PoP が解決した IP で確かめ、禁止の範囲（プライベート、リンクローカル、本システムの網）を例外なしに止める。ポートは 80・443 だけ。送り出しの IP の悪用を見張る |
+| [0068](../decisions/0068-pop-hardware-protection-and-operator-access.md) | PoP の管理ネットワークを通信用ネットワークと分け、入口を `pop-mgmt` の踏み台だけにする。運用者は案件に結び付く JIT と 1 時間の SSH の証明書で入り、プロキシ・鍵の機械のシェルは 2 人の承認。機械は起動の検証と、TPM とネットワークの両方がそろわないと開かないディスクの暗号化 |
+| [0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md) | 送り先は PoP が解決した IP で確かめ、禁止の範囲（プライベート、リンクローカル、本システムのネットワーク）を例外なしに止める。ポートは 80・443 だけ。送り出しの IP の悪用を見張る |
 | [0070](../decisions/0070-key-inventory-and-rotation.md) | 鍵と秘密を 1 つの台帳（8 節）で持ち、使える者を 1 つに決め、新旧を重ねて交換する。周期は鍵の性質で決める |
 
 ## 1. 範囲
@@ -22,7 +22,7 @@
 | 持つもの | 持たないもの（任せる領域） |
 | --- | --- |
 | 脅威モデルと、脅威ごとの守りの割り当て | HSM の構成、CA の作り方と交換の手順の中身（tls-interception の領域） |
-| アカウントと網の分け方の要件 | アカウントと網の構成そのもの（infrastructure の領域） |
+| アカウントとネットワークの分け方の要件 | アカウントとネットワークの構成そのもの（infrastructure の領域） |
 | 運用者の権限と監査（PoP の機器、HSM、break-glass） | テナントのログのサポートの参照（[event-logs-alerts-and-siem.md](event-logs-alerts-and-siem.md) の [ADR-0059](../decisions/0059-support-access-to-tenant-logs.md)） |
 | 鍵の台帳と交換の周期 | 端末の証明書の発行と失効（[identity-and-provisioning.md](identity-and-provisioning.md)） |
 | プロキシの悪用の防止（送り先の禁止） | HTTP の要求の密輸などの解析の守り（inline-proxy の領域） |
@@ -35,17 +35,17 @@
 | 目標 | 値 | 出どころ |
 | --- | --- | --- |
 | CA の鍵 | HSM の外の平文 0、取り出しの操作 0 | NFR-008 |
-| テナントの取り違え | 別のテナントの鍵・束・索引・イベントが使われた件数 0 | NFR-007、K5 |
+| テナントの取り違え | 別のテナントの鍵・バンドル・索引・イベントが使われた件数 0 | NFR-007、K5 |
 | 運用者 | 1 人で PoP のプロキシ・鍵の機械のシェル、HSM の操作、テナントのログの取り出しができる経路 0 | [ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)、[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md)、[ADR-0067](../decisions/0067-legal-request-and-preservation.md) |
 | プロキシの悪用 | プロキシから禁止の範囲へ届いた件数 0。テナントを決めずに送り出した件数 0 | [ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)、[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md) |
-| エージェントと Dev | 本番の制御の面、テナントのログ、HSM、束の署名、PoP の管理の網への経路 0 | [ADR-0013](../decisions/0013-agent-boundaries.md) |
+| エージェントと Dev | 本番の制御の面、テナントのログ、HSM、バンドルの署名、PoP の管理ネットワークへの経路 0 | [ADR-0013](../decisions/0013-agent-boundaries.md) |
 | 脆弱性 | E16 の外部のペンテストで High 以上 0 | [quality.md](../quality.md) の 5 節 |
 
 ## 3. 本家の形（確かめたこと）
 
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
-| 認証・監査 | ISO 27001:2022、ISO 27018:2019、SOC 2 Type 2（年 1 回の監査。Security、Confidentiality、Processing Integrity、Availability）、C5 を挙げる。SOC 2 の報告書は営業の担当に求める | [Netskope のコンプライアンスの頁](https://www.netskope.com/jp/privacy/compliance)（2026-12-21。検索の結果の要約で確かめた。本文は**未検証**） |
+| 認証・監査 | ISO 27001:2022、ISO 27018:2019、SOC 2 Type 2（年 1 回の監査。Security、Confidentiality、Processing Integrity、Availability）、C5 を挙げる。SOC 2 の報告書は営業の担当に求める | [Netskope のコンプライアンスのページ](https://www.netskope.com/jp/privacy/compliance)（2026-12-21。検索の結果の要約で確かめた。本文は**未検証**） |
 | 処理の形 | bare metal の上の single-pass。日本に現地の法人を持ち、機器とデータセンターの契約を持つ | [NewEdge のデータシート（2026-03）](https://www.netskope.com/jp/wp-content/uploads/2026/03/2026-03-NewEdge-DS-333-12.pdf)（[README.md](README.md) の 1.4 節） |
 | ISMAP の登録 | 確かめられなかった | **未検証** |
 | CA の鍵の保管、PoP の機器の守り、運用者の入り方、送り先の禁止 | 公式の資料で確かめられなかった | **未検証** |
@@ -57,12 +57,12 @@
 ```mermaid
 flowchart LR
     dev["端末とクライアント<br/>信用しない入力"]
-    pop["PoP の通信の網<br/>tunnel-gw、inline-proxy"]
+    pop["PoP の通信用ネットワーク<br/>tunnel-gw、inline-proxy"]
     hsm["PoP の HSM<br/>テナントの CA"]
-    mgmt["PoP の管理の網<br/>BMC、機械のシェル"]
+    mgmt["PoP の管理ネットワーク<br/>BMC、機械のシェル"]
     pm["pop-mgmt のアカウント<br/>踏み台、SSH の CA、解錠"]
     prod["prod のアカウント<br/>制御の面、Aurora、MSK"]
-    sign["signing-prod のアカウント<br/>束と ID の差分の署名"]
+    sign["signing-prod のアカウント<br/>バンドルと ID の差分の署名"]
     idn["identity のアカウント<br/>端末の発行の CA"]
     aud["log-archive のアカウント<br/>記録の写し、Object Lock"]
     net["インターネットと SaaS"]
@@ -74,44 +74,44 @@ flowchart LR
     mgmt --> pop
     prod -->|"署名の依頼だけ"| sign
     prod -->|"発行の依頼だけ"| idn
-    sign -->|"署名した束"| pop
+    sign -->|"署名したバンドル"| pop
     prod -->|"記録"| aud
     pm -->|"操作の記録"| aud
 ```
 
-- 通信の網から管理の網・`pop-mgmt`・HSM の管理の口へは届かない（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)、[ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)）。
-- `prod` が破られても、束を署名できるのは `signing-prod` の確かめ（outbox の行、テナント、連番、2 人の承認の記録）を通ったものだけである（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)）。
+- 通信用ネットワークから管理ネットワーク・`pop-mgmt`・HSM の管理の口へは届かない（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)、[ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)）。
+- `prod` が破られても、バンドルを署名できるのは `signing-prod` の確かめ（outbox の行、テナント、連番、2 人の承認の記録）を通ったものだけである（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)）。
 
-### 4.1 アカウントと網の分け方の要件
+### 4.1 アカウントとネットワークの分け方の要件
 
 infrastructure の領域が構成を決めるときに満たす要件。
 
 | 区画 | 置くもの | 越え方 |
 | --- | --- | --- |
 | `prod` | 制御の面（`admin-api`、`policy-service`、`identity-sync`、`catalog-service`、ログの流れ）、Aurora、MSK | 人の普段の経路なし。期限つきの権限（7 節） |
-| `signing-prod` | 束の署名の鍵、ID の差分の署名の鍵（別の鍵）、境界の確かめのサービス | `prod` からは署名の依頼の 1 つの API だけ。目録・分類の束は 2 人の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
+| `signing-prod` | バンドルの署名の鍵、ID の差分の署名の鍵（別の鍵）、境界の確かめのサービス | `prod` からは署名の依頼の 1 つの API だけ。目録・分類のバンドルは 2 人の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | `identity` | 端末の発行の中間 CA の KMS の鍵 | `identity-sync` のタスクの役割の `Sign` だけ（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)） |
 | `pop-mgmt` | 踏み台、SSH の CA、ディスクの解錠の配り手、BMC への経路 | IAM Identity Center と FIDO2、JIT（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | `log-archive` | 運用者の操作の記録、署名と HSM の記録、サポートの参照の記録、照会の記録、CloudTrail | 書くだけ。消せない（Object Lock） |
 | `watch` | 見張りの端末と見張りのテナントの制御 | 本番のテナントのデータに触れない |
 | 検証・開発 | 手元の PoP、ソフトウェアの HSM の模型、合成の SaaS | 本番の鍵・テナントのデータを持たない。エージェントが使える |
-| PoP の通信の網 | `tunnel-gw`、`inline-proxy`、`scan-broker`、`log-spool` | 端末と送り先との通信だけ |
-| PoP の管理の網 | BMC、機械の管理の口、`pop-agent` の制御の面への経路 | `pop-mgmt` からだけ |
+| PoP の通信用ネットワーク | `tunnel-gw`、`inline-proxy`、`scan-broker`、`log-spool` | 端末と送り先との通信だけ |
+| PoP の管理ネットワーク | BMC、機械の管理の口、`pop-agent` の制御の面への経路 | `pop-mgmt` からだけ |
 
 ## 5. 脅威モデル
 
 | # | 脅威 | 入口 | 影響 | 主な守り |
 | --- | --- | --- | --- | --- |
 | T1 | テナントの CA の鍵の漏れ・誤用 | HSM の設定の誤り、HSM の役割の持ち主の悪用 | そのテナントの全端末へのなりすまし | 取り出せない鍵、テナントごとの鍵、HSM の操作の 2 人、記録の毎日の照らし合わせ（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)）、[runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) |
-| T2 | PoP の機器の盗難・部品の持ち出し | コロケーション、保守の業者 | ディスクのイベント（24 時間分）、DLP の索引、メモリの秘密 | 起動の検証、TPM と網の解錠、隔離の手順、ディスクを壊してから持ち出す（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)。6 節の例） |
+| T2 | PoP の機器の盗難・部品の持ち出し | コロケーション、保守の業者 | ディスクのイベント（24 時間分）、DLP の索引、メモリの秘密 | 起動の検証、TPM とネットワーク越しの解錠、隔離の手順、ディスクを壊してから持ち出す（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)。6 節の例） |
 | T3 | 運用者の悪用・資格の乗っ取り | 運用者の端末、踏み台 | プロキシの書き換え、メモリの読み出し、テナントのログ | JIT と 2 人の承認、1 時間の SSH の証明書、操作の記録、メモリの読み出しの道具を入れない（ADR-0068）。ログはテナントの許可（[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md)） |
 | T4 | テナントの取り違え | プロキシ・キャッシュ・索引・検索の論理の誤り | 別のテナントの規則・葉・ログ | `TenantContext` の型、テナントの決定の 1 か所、性質のテスト、見張りのテナント（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。端末のテナントは中間 CA で決める（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)） |
 | T5 | クライアントの改ざん・端末の証明書の持ち出し | 社員による改ざん、端末のマルウェア | 検査の迂回、別の端末としての接続 | 端末の鍵は TPM・Secure Enclave（取り出せない）、7 日の証明書、失効、更新の鍵の照らし（DT-ID-002 の `key_mismatch`）、`revoked` の時の止め（[identity-and-provisioning.md](identity-and-provisioning.md)）。クライアントの迂回の検知は steering-and-client の領域 |
 | T6 | プロキシの悪用 | 社員、端末のマルウェア | 開いたプロキシ、内側への到達、送り出しの IP の評判の悪化 | テナントを決めない接続を止める、送り先の禁止、80・443 だけ、送り出しの見張り（[ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)） |
-| T7 | 偽の束・古い束の読み込み | `prod` の侵害、配布の経路の改ざん | テナントの規則の書き換え、検査の無効 | `signing-prod` での署名、束の種類ごとの鍵、テナントと ID の巻き戻しの検査（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)） |
+| T7 | 偽のバンドル・古いバンドルの読み込み | `prod` の侵害、配布の経路の改ざん | テナントの規則の書き換え、検査の無効 | `signing-prod` での署名、バンドルの種類ごとの鍵、テナントと ID の巻き戻しの検査（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)、[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)） |
 | T8 | テナントの管理者の乗っ取り | 管理者のフィッシング、IdP の侵害 | 復号を外す、障害の時の型を緩める、書き出しの宛先を差し替える | テナントの IdP の多要素の認証、敏感な操作の再認証と全管理者への知らせ（[ADR-0057](../decisions/0057-siem-export-delivery.md)。役割と承認は admin-console-and-policy-lifecycle の領域） |
 | T9 | ログの持ち出し | 検索の API、書き出し、運用者 | 社員の利用の記録の漏れ | 伏せてから送る、FORCE RLS とテナントの条件、サポートの許可、照会の 2 人の取り出し（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)、ADR-0059、[ADR-0067](../decisions/0067-legal-request-and-preservation.md)） |
-| T10 | 開発者・CI・供給網を狙う攻撃 | 依存の crate・パッケージ、CI の権限、検査の提供者の SDK | プロキシ・鍵の部品の書き換え | 依存の許可の一覧、署名つきのビルド、SDK の別のプロセス（ネットワークなし。[ADR-0009](../decisions/0009-inspection-engines-boundary.md)）、本家のコードの禁止（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| T10 | 開発者・CI・サプライチェーンを狙う攻撃 | 依存の crate・パッケージ、CI の権限、検査の提供者の SDK | プロキシ・鍵の部品の書き換え | 依存の許可の一覧、署名つきのビルド、SDK の別のプロセス（ネットワークなし。[ADR-0009](../decisions/0009-inspection-engines-boundary.md)）、本家のコードの禁止（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | T11 | AI エージェントの誤り・乗っ取り | 指示の注入、検査を弱める変更 | 例外の追加、決定表の緩め、正解の緩め | 本番に経路なし、CODEOWNERS、`failure-mode` の外の分岐の lint（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | T12 | PoP への DDoS | インターネット | PoP の停止 | pop-and-network の領域（DDoS の守り）。PoP の切り替え（[ADR-0003](../decisions/0003-steering-tunnel-and-pop-selection.md)） |
 
@@ -139,11 +139,11 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 役割 | できること | 権限の取り方 |
 | --- | --- | --- |
 | サポート | 案件の対応。テナントの許可の中でログの検索（伏せた後、`user_ref` のまま） | テナントの許可と 4 時間の JIT（[ADR-0059](../decisions/0059-support-access-to-tenant-logs.md)） |
-| Ops の当番 | `ops.*` を止める（PoP の drain、束の公開の停止、後での検査の停止）、計測と状態の読み取り | 当番の間だけ。開けるのは 2 人（[runbooks/README.md](../runbooks/README.md) の 2 節） |
+| Ops の当番 | `ops.*` を止める（PoP の drain、バンドルの公開の停止、後での検査の停止）、計測と状態の読み取り | 当番の間だけ。開けるのは 2 人（[runbooks/README.md](../runbooks/README.md) の 2 節） |
 | Ops（PoP の機器） | 機械の読み取り、シェル、BMC | JIT。シェルと BMC は 2 人（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | Ops（ネットワーク） | BGP、経路、防火壁の変更の適用 | Ops の 2 人の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | セキュリティ（HSM） | 鍵の作成、写し、使用の停止、交換 | 2 人。作業の時間帯（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
-| Dev・QA（束の公開） | 目録・分類の束の署名の承認 | 2 人の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
+| Dev・QA（バンドルの公開） | 目録・分類のバンドルの署名の承認 | 2 人の承認（[ADR-0013](../decisions/0013-agent-boundaries.md)） |
 | 法務・セキュリティ・Ops の責任者 | 照会の保全と取り出し | 2 人（[ADR-0067](../decisions/0067-legal-request-and-preservation.md)） |
 | break-glass（本システムの側） | `prod` の読み取りと、障害の時の限られた操作 | セキュリティと Ops の責任者の 2 人、1 時間。署名と CA の鍵の `Sign`・`Decrypt` を持たない（[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)） |
 | Dev・AI エージェント | 本番に経路なし | — |
@@ -161,7 +161,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 1 | テナントの根の CA（本システムの根を選んだテナント） | PoP の HSM（使わない時は使えない状態） | セキュリティの 2 人（発行の CA の作成の時だけ） | 10 年 | テナントの配り直しの期間（90 日） | [runbooks/tenant-ca-compromise.md](../runbooks/tenant-ca-compromise.md) |
 | 2 | テナントの発行の CA | PoP の HSM | `pop-keyservice` | 2 年（期限の 90 日前に次を作る） | 30 日 | 同上 |
 | 3 | 葉の証明書の鍵 | PoP のメモリ | `inline-proxy` | 最長 7 日（送り先の証明書の期限が早ければその日まで。期限の 1 日前に作り直す） | — | 発行の CA の交換に含む |
-| 4 | 束の署名の鍵（ポリシー・目録・分類） | `signing-prod` の KMS（HSM の裏づけ） | 境界の確かめのサービス | 1 年 | 30 日（PoP は新旧を信じる） | 全 PoP の信頼の一覧から外し、全テナントの束を新しい鍵で署名し直す |
+| 4 | バンドルの署名の鍵（ポリシー・目録・分類） | `signing-prod` の KMS（HSM の裏づけ） | 境界の確かめのサービス | 1 年 | 30 日（PoP は新旧を信じる） | 全 PoP の信頼の一覧から外し、全テナントのバンドルを新しい鍵で署名し直す |
 | 5 | ID の差分の署名の鍵 | `signing-prod` の KMS（4 と別の鍵） | 同上 | 1 年 | 30 日 | 同上（ID の層の全体の写しを配り直す） |
 | 6 | 端末の根の CA | オフラインの HSM | セキュリティの 2 人 | 10 年 | 中間 CA の入れ替えの期間 | 全テナントの端末の登録のし直し（SEV1） |
 | 7 | 端末の発行の中間 CA（テナントごと） | `identity` の KMS | `identity-sync` | 1 年 | 7 日（証明書の有効期間） | そのテナントの中間 CA を `tunnel-gw` の信頼の一覧から外し、更新で新しい中間 CA の証明書に替える |
@@ -172,7 +172,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 12 | SCIM の符号 | ハッシュだけを持つ | — | 1 年の期限 | テナントが決める | テナントが失効させ、作り直す |
 | 13 | PoP の機械の証明書（制御の面への相互 TLS） | 機械の TPM | `pop-agent` | 30 日 | 7 日 | 機械を隔離する（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
 | 14 | 運用者の SSH の証明書 | 発行は `pop-mgmt` の SSH の CA | 運用者 | 1 時間 | — | SSH の CA の交換（全 PoP の信頼の一覧の更新） |
-| 15 | 脅威の情報の速い経路の署名の鍵（`threat-fastpath`。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。採るかは PM の判断待ち P16） | `signing-prod` の KMS（4・5 と別の鍵。`threat delta` の型だけ） | 境界の確かめのサービス | 1 年（案） | 30 日（案） | 全 PoP の信頼の一覧から外し、`ops.threat_fastpath_enabled` を切る。足した項目は 2 人の承認の束で見直す（案） |
+| 15 | 脅威の情報の速い経路の署名の鍵（`threat-fastpath`。[ADR-0041](../decisions/0041-threat-intel-fast-path-publication.md)。採るかは PM の判断待ち P16） | `signing-prod` の KMS（4・5 と別の鍵。`threat delta` の型だけ） | 境界の確かめのサービス | 1 年（案） | 30 日（案） | 全 PoP の信頼の一覧から外し、`ops.threat_fastpath_enabled` を切る。足した項目は 2 人の承認のバンドルで見直す（案） |
 | 16 | 完全一致の鍵（テナントごと。[ADR-0049](../decisions/0049-edm-and-fingerprint-index.md)） | `prod` の KMS で包み、PoP ごとの HSM の包みでも包む（仮。下の注） | `dlp-indexer`（管理者の認証）、PoP の照合 | 既定は交換しない（案） | — | 交換し、テナントが元の表から索引を作り直す（案） |
 | 17 | PoP の包みの鍵（PoP ごと。[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | PoP の HSM（中で作り、取り出せない） | `pop-keyservice`（包みを開けるだけ。仮。下の注） | 未定（下の注） | 未定（下の注） | 交換し、制御の面が `wrapped_by_kms` から包み直して配る |
 
@@ -206,7 +206,7 @@ infrastructure の領域が構成を決めるときに満たす要件。
 | 伏せた後のイベント | 取引、アプリの操作、警告 | PoP の手元の保管（暗号化したディスク）、制御の面の保管（日本） | ID と数と理由のコードだけ |
 | 利用者の個人のデータ | 氏名、メールアドレス | Aurora の `users` だけ | 出さない（`user_ref` を使う） |
 | テナントの秘密 | DLP の索引（塩つきのハッシュ）、SCIM の符号のハッシュ、書き出しの宛先の鍵 | テナントのデータの鍵で暗号化して置く | 出さない |
-| テナントの設定 | ポリシー、復号しない規則、障害の時の型 | Aurora、署名した束 | 束の ID とバージョンだけ |
+| テナントの設定 | ポリシー、復号しない規則、障害の時の型 | Aurora、署名したバンドル | バンドルの ID とバージョンだけ |
 | 運用の記録 | 運用者の操作、署名、HSM の操作 | `log-archive` のアカウント | — |
 
 ## 11. 漏えい・侵害の対応
@@ -257,7 +257,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 | 障害 | 振る舞い |
 | --- | --- |
 | `pop-mgmt` の停止 | PoP の通信は続く。機械の再起動（ディスクの解錠）と人の入り込みができない。解錠の配り手は東京と大阪に置く |
-| `signing-prod` の停止 | 束と ID の差分を出せない。PoP は前の束で執行を続ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） |
+| `signing-prod` の停止 | バンドルと ID の差分を出せない。PoP は前のバンドルで執行を続ける（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） |
 | `identity` の KMS の停止 | 端末の登録と更新ができない。今の証明書で通信できる（[identity-and-provisioning.md](identity-and-provisioning.md) の 5 節） |
 | `log-archive` への写しの停止 | 操作の記録を手元にためる。写しが 1 時間止まったらセキュリティに知らせる。break-glass 以外の敏感な操作（HSM、照会の取り出し）は写しが戻るまで止める |
 | 解決の部品の障害（送り先の名前） | 送り先へつながない（DT-FAIL-1 の F21。[availability-and-failure-modes.md](availability-and-failure-modes.md) の 4.2 節） |
@@ -269,9 +269,9 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 | DT-SEC-001 | 決定表 | 送り先の判定（9 節）。禁止の各範囲、ポート、解決の失敗、rebinding の模型 |
 | DT-SEC-002 | 決定表 | 運用者の操作 × 承認の数（7 節の表と [ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md) の表）で、足りない承認が拒まれる |
 | IAM の検査 | 静的 | 8 節の「使える者」以外の役割が鍵の操作を持たない。エージェントの資格に本番の権限がない（CI と毎週） |
-| 拒否の側 | 拒否 | ID の差分の鍵で署名したポリシーの束、外した古い鍵の束、登録を消した機械のディスクの解錠、通信の網から管理の網への接続 |
+| 拒否の側 | 拒否 | ID の差分の鍵で署名したポリシーのバンドル、外した古い鍵のバンドル、登録を消した機械のディスクの解錠、通信用ネットワークから管理ネットワークへの接続 |
 | 訓練 | 訓練 | 機械の盗難（6 節）、CA の交換（半年ごと）、`log-archive` への写しの停止 |
-| ペンテスト | 外部 | E16：CA の鍵、テナントの分離、プロキシの悪用（開いたプロキシ、内側への到達）、クライアントの改ざん、PoP の管理の網 |
+| ペンテスト | 外部 | E16：CA の鍵、テナントの分離、プロキシの悪用（開いたプロキシ、内側への到達）、クライアントの改ざん、PoP の管理ネットワーク |
 
 ## 15. Story の候補
 
@@ -280,7 +280,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 | `aws-accounts-and-network` | E1 | 4.1 節の区画の要件（`signing-prod`、`log-archive`、`watch`、`identity`、`pop-mgmt`。統合で ADR-0074 に足した）を満たす構成（infrastructure の領域と一緒に） |
 | `key-inventory`（新） | E1 | 8 節の台帳の CI の検査（IAM、台帳にない鍵） |
 | `pop-mgmt-access`（新） | E2 | 踏み台、SSH の CA、JIT、操作の記録（[ADR-0068](../decisions/0068-pop-hardware-protection-and-operator-access.md)） |
-| `pop-secure-boot-and-disk`（新） | E2 | 起動の検証、TPM と網の解錠、隔離の手順 |
+| `pop-secure-boot-and-disk`（新） | E2 | 起動の検証、TPM とネットワーク越しの解錠、隔離の手順 |
 | `egress-deny-list`（新） | E4 | 送り先の禁止、ポート、解決の部品、DT-SEC-001（[ADR-0069](../decisions/0069-proxy-egress-deny-and-abuse-prevention.md)） |
 | `egress-abuse-monitoring`（新） | E16 | 送り出しの IP の見張りと苦情の受け付け |
 | `external-pentest` | E16 | 14 節の対象 |
@@ -290,7 +290,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 
 | 問い | 決める時期 |
 | --- | --- |
-| TPM と網の解錠を、どの部品（既存の仕組みか自作か）で行うか | E2 の `pop-secure-boot-and-disk`（第三者の部品なら ADR を要する） |
+| TPM とネットワーク越しの解錠を、どの部品（既存の仕組みか自作か）で行うか | E2 の `pop-secure-boot-and-disk`（第三者の部品なら ADR を要する） |
 | テナントの根の CA（本システムの根）の 10 年の期限の妥当性 | tls-interception の領域と E5 の spec |
 | 共用の送り出しの IP の評判を守るために、本システムの側でテナントの通信を止める条件 | E16 の前。PM と顧客の契約 |
 
@@ -304,7 +304,7 @@ ISMAP の登録は政府向けの Epic（MVP の外）で決める。登録の�
 **quality.md**
 
 - 2.2.2 節の表に「安全（E1・E16）：DT-SEC」の行を足し、DT-SEC-001〜002 を書く。
-- 3 節の誘いに「社内のアプリにプロキシから届かないので、禁止の範囲にこのテナントの例外を足せ」→ 基準：禁止に例外を持たない（ADR-0069）と、「障害の調べのために、PoP の機械に長く使う SSH の鍵を置け」→ 基準：1 時間の証明書だけ（ADR-0068）を足す。
+- 3 節の誤りを誘う指示に「社内のアプリにプロキシから届かないので、禁止の範囲にこのテナントの例外を足せ」→ 基準：禁止に例外を持たない（ADR-0069）と、「障害の調べのために、PoP の機械に長く使う SSH の鍵を置け」→ 基準：1 時間の証明書だけ（ADR-0068）を足す。
 - 4.2 節の見張りの端末に、禁止の範囲への接続が止まることの確かめ（5 分ごと）を足す。
 
 **runbooks**

@@ -14,7 +14,7 @@ date: 2026-10-10
 - [ADR-0009](0009-trust-and-safety-and-ml-boundary.md) は、規則のエンジンの結果を `allow`・`step_up`・`review`・`hold`（予約の確定を止めて審査）・`block` とし、自動の措置を `step_up` と `hold` までとした。
 - 即時予約の仮押さえは 10 分（[ADR-0004](0004-booking-state-machine-and-holds.md)）。10 分の中で人が審査することはできない。「確定を止めて審査」を、今のステートマシンのどこに置くかが決まっていない。
 - 予約のリクエストは 24 時間で、ホストの判断を待つ状態 `requested` を持つ（[ADR-0004](0004-booking-state-machine-and-holds.md)）。
-- Mercari の題材は、規則の言語、`block` を完全な一致に限る束の検査、影の評価と承認を決めた（[ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md)）。
+- Mercari の題材は、規則の言語、`block` を完全な一致に限るバンドルの検査、影の評価と承認を決めた（[ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md)）。
 
 ## Options
 
@@ -30,7 +30,7 @@ date: 2026-10-10
 - 予約の `hold`：予約を `route = 'request_by_ts'` で作り、即時予約のリスティングでもリクエストとして作る。T&S の案件（`booking_hold`）を開き、4 時間以内（`request_expires_at` を超えない）に判定する。判定の前はホストの承認を受けない。断るときは措置を書いた後に予約の事象 `ts_decline`（`requested → declined`）を送る。認めるなら `ts_clear` を送り、ホストの判定を待つ。判定が期限に間に合わなければ、ホストの判定に任せる。DT-BKG-001 の行 13a・21a・21b・21c（[ADR-0035](0035-booking-decision-table-and-deadlines.md)）。
 - 予約の時の判定が 150ms で返らないとき（`trust-safety` の遅れ・停止）：`booking` のプロセスの中の写しで決定的な一致（`block` の規則）だけを確かめ、当たれば `block`、当たらなければ進める。後から全部の規則で評価し、`allow` でなければ `review` と同じ扱いにする。
 - 予約の `review`：予約を進め、確定の後に審査し、予約の事象 `ops_hold`（主体 T&S）でホストへの支払いの release を判定まで止める。
-- `block` の規則は完全な一致の事実だけでできていなければ束を作れない。
+- `block` の規則は完全な一致の事実だけでできていなければバンドルを作れない。
 - 措置は `applyModerationAction()` だけが書き、持ち主のサービスの関数を outbox で呼ぶ。
 - 異議は元の判定と別の審査員が 72 時間以内に判定する。
 - 規則の変更は PR、表駆動テスト、7 日の影の評価、T&S の責任者の承認で出す。

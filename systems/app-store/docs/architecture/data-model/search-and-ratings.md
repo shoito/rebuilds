@@ -1,6 +1,6 @@
 # Data model: 検索・順位・評価
 
-検索の状態、ランキング、使われ方の札、検索の履歴、評価、レビュー、不正の出来事と判断。振る舞いは [search-and-ranking.md](../search-and-ranking.md) と [ratings-and-reviews.md](../ratings-and-reviews.md)。
+検索の状態、ランキング、使われ方のチケット、検索の履歴、評価、レビュー、不正の出来事と判断。振る舞いは [search-and-ranking.md](../search-and-ranking.md) と [ratings-and-reviews.md](../ratings-and-reviews.md)。
 
 - 検索の索引（OpenSearch）と、店に出してよいかの印（Valkey）は、`catalog` から作り直せる写しである。
 - 不正の出来事の `actor_ref` などは HMAC で、鍵は `integrity-service` だけが持つ。`account_id` と `actor_ref` を並べて持つ表はない。
@@ -226,7 +226,7 @@ erDiagram
 
 ### 2.6 `usage_tickets`
 
-使われ方を匿名で返す札。
+使われ方を匿名で返すチケット。
 
 - 置き場所：`catalog`。書く者：`search-service`。区分：telemetry。
 - 量：約 140 万行/日（新しい入手に 1 枚）。保持：60 日（想定）。
@@ -379,7 +379,7 @@ erDiagram
 
 ### 2.15 `integrity_events`
 
-初めての入手・札の発行・評価・レビューの、数えるかを決める出来事。番号は隠す。
+初めての入手・チケットの発行・評価・レビューの、数えるかを決める出来事。番号は隠す。
 
 - 置き場所：`catalog`。書く者：`integrity-service`。区分：linkage。
 - 量：約 145 万行/日。35 日で 約 5,100 万行。保持：`catalog` に 35 日、S3（Parquet）に 13 か月。

@@ -23,7 +23,7 @@
 | [data-model/payouts-and-points.md](data-model/payouts-and-points.md) | 振込先の口座、金融機関、営業日、振込、まとめ、振込の止め、ポイントのロット、キャンペーンと付与、残高の引き当て | 10 |
 | [data-model/shipping-and-address-vault.md](data-model/shipping-and-address-vault.md) | 送料の表、配送、受け付けの番号と QR、運送会社の事象と inbox、事故の請求、住所録、配送ごとの住所の写し | 9 |
 | [data-model/messaging-comments-and-ratings.md](data-model/messaging-comments-and-ratings.md) | 商品のコメント、取引のメッセージ、未読、保持の写し、絞り込みの記録と辞書、評価、評価の集計 | 8 |
-| [data-model/trust-and-safety.md](data-model/trust-and-safety.md) | 措置と事象、規則の評価、信号、規則の束と承認、禁止の語・写真のハッシュ・品の種類、ブランドの危険の段、審査の案件、異議、通報と証拠、権利者、法令の案件 | 17 |
+| [data-model/trust-and-safety.md](data-model/trust-and-safety.md) | 措置と事象、規則の評価、信号、規則のバンドルと承認、禁止の語・写真のハッシュ・品の種類、ブランドの危険の段、審査の案件、異議、通報と証拠、権利者、法令の案件 | 17 |
 | [data-model/disputes-and-support.md](data-model/disputes-and-support.md) | 案件（紛争、問い合わせ、受取評価の後、法令の照会）、事象、添付、承認 | 4 |
 | [data-model/notifications.md](data-model/notifications.md) | お知らせの一覧、送信の記録、配信の設定、通知の設定、fan-out の仕事、止めたメールアドレス | 6 |
 | [data-model/security-audit-and-lifecycle.md](data-model/security-audit-and-lifecycle.md) | 金庫の鍵、データの鍵、監査の事象と鎖の頭、保全の印、運用者の JIT の権限と見せた記録、保持と削除の規則 | 7（クラスタごとの写しを数えて 16） |
@@ -243,7 +243,7 @@ CREATE POLICY party_read ON <t> FOR SELECT
 | `catalog_version` | カタログ | 公開で 1 | 出品の `category_tree_version`、カタログの行の `from_version`・`to_version`（D-7） |
 | `fee_table_version`・`shipping_rate_table_version` | 表、取引、仕訳 | 変更で新しいバージョン | 手数料・送料の再現 |
 | `legal_config_version` | AppConfig の `legal`、仕訳、`legal_config_changes` | 配信ごと | 期限・移し替え・失効の仕訳 |
-| `rules_version` | `ts_rule_bundles` | 束ごと | 規則の評価の再現 |
+| `rules_version` | `ts_rule_bundles` | バンドルごと | 規則の評価の再現 |
 | `filter_version` | コメント・メッセージ | 絞り込みの規則のバージョン | 記録 |
 | `keys_version`・`analyzer_version` | 保存した検索 | 解析器の切り替え | 逆索引の作り直し |
 | `gates_version` | `kyc_gates` | 変更で 1 | 開く機能の判定 |
@@ -617,7 +617,7 @@ erDiagram
 | **通知に本文・住所・残高を入れない** | `notifications.args` と中身の許可の一覧（Zod）、知らない欄は送らない。PROP-NTF-002 | [ADR-0063](../decisions/0063-notification-kinds-lanes-and-payload.md) |
 | **通知は（種類、対象、宛先、元の事象）ごとに 1 回** | `notification_sends` の主キー（分割の鍵を含む）。PROP-NTF-001 | [ADR-0064](../decisions/0064-fanout-batching-quiet-hours-and-caps.md) |
 | **措置は記録してから効く** | T&S の理由の `listing_events` は `moderation_action_id` を持つ（CHECK）、適用は `moderation_action_id` で冪等、照合（5 分）。PROP-TS-001・008 | [ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) |
-| **規則だけで効かせる措置は出品の `hold` と完全な一致の `block` まで** | `moderation_actions` の CHECK、束の検査。PROP-TS-002 | ADR-0009、[ADR-0051](../decisions/0051-rules-engine-declarative-tables.md) |
+| **規則だけで効かせる措置は出品の `hold` と完全な一致の `block` まで** | `moderation_actions` の CHECK、バンドルの検査。PROP-TS-002 | ADR-0009、[ADR-0051](../decisions/0051-rules-engine-declarative-tables.md) |
 | **2 人の承認** | `moderation_actions`・`ops_grants`・`case_approvals`・`journals.approved_by`・`proceeds_holds`・`catalog_versions` の CHECK（承認者 ≠ 申請者）。PROP-DSP-004、PROP-TS-006 | ADR-0060、[ADR-0070](../decisions/0070-operator-access-vault-reveal-and-audit.md) |
 | **1 つの番号に有効なアカウントは 1 つ** | `accounts (phone_hmac) WHERE status IN (...)` の部分一意。PROP-ACC-001 | [ADR-0066](../decisions/0066-sign-in-sessions-and-devices.md) |
 | **保存した検索の取りこぼしなし** | どの鍵でも取りこぼさない鍵の作り方、正本の `saved_search_keys`、Valkey の喪失は照合を止めて作り直す、夜間の `saved-search-ref` の比べ。PROP-SS-001 | [ADR-0022](../decisions/0022-saved-search-match-keys-and-inverted-index.md) |

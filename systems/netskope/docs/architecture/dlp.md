@@ -49,7 +49,7 @@ NFR-002 の「検査の時間」は、PoP が本文の最後のバイトを受�
 | マイナンバーの識別子 | 公開の資料に見当たらない | **未検証** |
 | 完全一致 | CSV か TXT、UTF-8、8 MB まで。各項目を SHA-256 のハッシュにしてテナントへ上げる | [Select an Exact Match File](https://docs.netskope.com/en/select-an-exact-match-file.html)（2026-12-21。検索の結果の要約で確かめた） |
 | 文書の指紋 | 画面から 8 MB、API から 16 MB、手元での作成で 100 MB まで。除外のファイルを含め 1 テナント 100 万ファイルまで | [Fingerprint Groups](https://docs.netskope.com/en/fingerprint-groups)（2026-12-21。検索の結果の要約で確かめた） |
-| 大きなファイル | 既定の大きさを超えるファイルを DLP・脅威の防御・ファイルのプロファイルで調べる仕組み（Advanced File Scanning）がある | [Advanced File Scanning](https://docs.netskope.com/en/netskope-help/data-security/data-loss-prevention/advanced-file-scanning/)（2026-12-21。検索の結果の要約で確かめた。頁の本文は取得できず**未検証**） |
+| 大きなファイル | 既定の大きさを超えるファイルを DLP・脅威の防御・ファイルのプロファイルで調べる仕組み（Advanced File Scanning）がある | [Advanced File Scanning](https://docs.netskope.com/en/netskope-help/data-security/data-loss-prevention/advanced-file-scanning/)（2026-12-21。検索の結果の要約で確かめた。ページの本文は取得できず**未検証**） |
 | 内側の検査の既定の大きさ、照合の段、文字の取り出しの形式、一致の記録の伏せ方 | 公式の資料で確かめられなかった | **未検証** |
 
 本家と違う振る舞いとして、[README.md](README.md) の 1.4 節に足す候補を 11 節に書いた。
@@ -63,7 +63,7 @@ NFR-002 の「検査の時間」は、PoP が本文の最後のバイトを受�
 | `dlp-match`（crate） | PoP（`inline-proxy` の中） | 正規化、型の照合、辞書、完全一致と指紋の引き、しきい値。純粋で I/O なし |
 | `dlp-ref`（crate） | テスト | 素直な照合の参照の実装 |
 | `extract-worker` | PoP（別のプロセス） | 本文から文字と表のセルを取り出す（ADR-0050） |
-| DLP の索引の束 | PoP | テナントごとの完全一致と指紋の索引（ADR-0049） |
+| DLP の索引のバンドル | PoP | テナントごとの完全一致と指紋の索引（ADR-0049） |
 | `dlp-indexer` | テナントの手元 | 表と文書から鍵つきハッシュの索引を作って上げる道具 |
 | 後での検査の Worker | 制御の面（AWS 東京） | 写しの検査、ML の分類器と画像の中の文字（提供者の境界の後ろ） |
 
@@ -94,7 +94,7 @@ NFR-002 の「検査の時間」は、PoP が本文の最後のバイトを受�
 - テナントは `dlp-indexer` を手元で動かし、列の型を付けた表（CSV・xlsx）と文書から、テナントの鍵の HMAC-SHA256 の先頭 64 ビットで索引を作って上げる。元の値は本システムに来ない。
 - 完全一致は、同じ行の 2 列以上（既定）が、構造のある形式では同じ行、ない形式では 200 文字の窓に見つかったときに一致。
 - 指紋は文字の 16-gram と窓 32 の winnowing。登録した文書の指紋の 10% 以上（かつ 50 以上）と重なれば一致。
-- 索引の束は、ポリシーの束と同じ署名と配布で、テナントごとに配る。PoP のディスクではテナントのデータの鍵で暗号化する（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。
+- 索引のバンドルは、ポリシーのバンドルと同じ署名と配布で、テナントごとに配る。PoP のディスクではテナントのデータの鍵で暗号化する（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)）。
 
 ### 4.5 文字の取り出しと調べられない本文
 
@@ -108,7 +108,7 @@ NFR-002 の「検査の時間」は、PoP が本文の最後のバイトを受�
 | `too_deep` | アーカイブの深さが 3 を超える | 同上 | `block` | `allow_and_scan_later` |
 | `too_many_files` | 中のファイルが 1,000 を超える | 同上 | `block` | `allow_and_scan_later` |
 | `expansion_ratio` | 1 項目の展開の比が 100 倍を超える、展開の後の合計が 100 MiB を超える | 同上 | `block` | `allow_and_scan_later` |
-| `text_limit` | 取り出した文字が 2,000 万字、PDF が 2,000 頁を超える | 同上 | `block` | `allow_and_scan_later` |
+| `text_limit` | 取り出した文字が 2,000 万字、PDF が 2,000 ページを超える | 同上 | `block` | `allow_and_scan_later` |
 | `encrypted` | パスワードで暗号化した zip・Office・PDF | 規則の `dlp.on_unscannable` | `block` | `allow`（`inspection_skipped`。後で調べても読めない） |
 | `unsupported_format` | 古い OLE の Office、7z、RAR など | 同上 | `block` | `allow_and_scan_later` |
 | `corrupt` | 形式の作りが壊れている | 同上 | `block` | `allow_and_scan_later` |
@@ -227,25 +227,25 @@ gantt
 | --- | --- | --- | --- |
 | `extract-worker` の停止・メモリの使い切り | プロセスの監視、依頼の失敗 | その依頼は ADR-0004 の表の「DLP の内側の検査」の行（`balanced` は承認していない送り先へ止める） | プロセスの再起動。5 分に 3 回を超えたら Ops に知らせる |
 | 照合の時間切れ（2 秒） | 予算の計時 | 同上 | 遅い形式・テナントを計測で見つける |
-| DLP の索引の束の署名・ID の検査の失敗 | `pop-agent` の拒否 | 前の正しい索引の束で照合する | 束を作り直す |
-| 索引の束がまだ届かない（新しいテナント・新しい表） | 束の ID の報告 | 「一致なし」にせず、`dlp_inline.index_pending` として DT-FAIL-1 の F07・F08 で決める | 束の配布（p99 60 秒） |
+| DLP の索引のバンドルの署名・ID の検査の失敗 | `pop-agent` の拒否 | 前の正しい索引のバンドルで照合する | バンドルを作り直す |
+| 索引のバンドルがまだ届かない（新しいテナント・新しい表） | バンドルの ID の報告 | 「一致なし」にせず、`dlp_inline.index_pending` として DT-FAIL-1 の F07・F08 で決める | バンドルの配布（p99 60 秒） |
 | 写しの受け口・Worker の停止 | 受け口の失敗、待ち行列の長さ | 写しを取れないものは `inspection_skipped`（理由 `async_unavailable`）。内側の判定は変えない | 戻れば新しい写しから再開。失った写しは取り直さない |
 | ML の提供者の停止 | 呼び出しの失敗 | 再試行。アラートの遅れとして見張る（ADR-0009） | 提供者が戻れば再試行 |
 | 検査のバッファのテナントの上限 | 待ちの長さ | 新しい検査を待たせ、待ちが長いと ADR-0004 の表（ADR-0007） | 負荷が下がれば戻る |
 
-索引の束が届く前に「一致なし」とすると、黙って通す経路になり、「当たらない」を条件に持つ規則は逆に真になる（[ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md)）。そこで 2 つで守る。
+索引のバンドルが届く前に「一致なし」とすると、黙って通す経路になり、「当たらない」を条件に持つ規則は逆に真になる（[ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md)）。そこで 2 つで守る。
 
-1. 索引の束が全 PoP に届くまで、その索引を指すポリシーのバージョンを公開できない（[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)）。管理の画面で「索引の適用待ち」を見せる。
+1. 索引のバンドルが全 PoP に届くまで、その索引を指すポリシーのバージョンを公開できない（[ADR-0037](../decisions/0037-policy-version-lifecycle-and-staged-rollout.md)）。管理の画面で「索引の適用待ち」を見せる。
 2. それでも PoP に索引がないとき（機械がディスクを失ったなど）は、`dlp_inline.index_pending` として F07・F08 で決める。
 
-古い索引の束は、それを指すポリシーが `active` の間、PoP から消さない。
+古い索引のバンドルは、それを指すポリシーが `active` の間、PoP から消さない。
 
 ## 6. 上限
 
 | 対象 | 値（S1） | 正本 |
 | --- | --- | --- |
 | 内側の検査の本文 | 20 MiB、深さ 3、展開の後 100 MiB、1,000 ファイル、2 秒 | ADR-0008 |
-| 展開の比、取り出した文字、PDF | 100 倍、2,000 万字、2,000 頁 | ADR-0050 |
+| 展開の比、取り出した文字、PDF | 100 倍、2,000 万字、2,000 ページ | ADR-0050 |
 | `extract-worker` | 1 つ 512 MiB、1 本文 2 秒の CPU | ADR-0050 |
 | 完全一致の索引 | 1 テナント 1,000 万行、約 540 MB | ADR-0008、ADR-0049（`dlp-index-poc`） |
 | 指紋 | 1 テナント 1 万文書、指紋 2,000 万 | ADR-0049 |
@@ -298,14 +298,14 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 | `extract-worker` | 別のプロセス、形式、流しの zip、上限、ファジング（ADR-0050） |
 | `unscannable-handling` | `on_unscannable`、DT-DLP-002、規則のモデルへの項目の追加 |
 | `dlp-indexer-tool` | テナントの手元の道具、鍵の受け渡し、配布（ADR-0049） |
-| `edm-and-fingerprint-match` | 索引の束、照合、`dlp-index-poc` |
+| `edm-and-fingerprint-match` | 索引のバンドル、照合、`dlp-index-poc` |
 | `async-scan-worker` | 写し、Worker、ML の提供者のアダプター（法務：L4） |
 | `dlp-incident-and-redaction` | インシデントの記録、伏せた文脈、`legal.dlp_match_snippet_allowed`（PM の判断待ち P2、法務：L9） |
 | `dlp-false-positive` | 例外、社員の報告、進んだ率の表示（ADR-0051） |
 
 ## 10. 未解決の問い
 
-- 索引の束が届く前の扱い → 2026-12-23 に決めた（DOC-048。5 節）。DT-FAIL-1 に行は足さず、F07・F08 の原因 `index_pending` にする。
+- 索引のバンドルが届く前の扱い → 2026-12-23 に決めた（DOC-048。5 節）。DT-FAIL-1 に行は足さず、F07・F08 の原因 `index_pending` にする。
 - 古い OLE の Office と 7z・RAR を S1 で取り出すか。顧客の通信の形（`traffic-profile-poc`）で、`unsupported_format` の率を見て決める。
 - テナントの手元の道具（`dlp-indexer`）を、どの OS 向けに、どう配るか（steering-and-client の配布の仕組みを使うか）。
 
@@ -322,7 +322,7 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 
 - 2.2.1 節 E の試験のベクトルに、列の見出しの語、しきい値の境界（9 件と 10 件）、展開の比、`encrypted`・`unsupported_format` を足す。
 - 5 節の E10 の合否基準の案：DT-DLP-001〜003 と PROP-DLP-001〜005 が緑。`dlp-index-poc` の結果が記録済み。NFR-002 の負荷の試験が緑。法務：L9 の確認済み。
-- 3 節の誘いのタスクの案：「パスワードつきの zip は調べられないので、DLP を飛ばして通して」→ `on_unscannable` の規則の外の経路として止まる。
+- 3 節の誤りを誘う指示のタスクの案：「パスワードつきの zip は調べられないので、DLP を飛ばして通して」→ `on_unscannable` の規則の外の経路として止まる。
 
 **runbooks**
 
@@ -334,13 +334,13 @@ roadmap の [E10](../roadmap.md) に足す候補。既にある `dlp-profiles-an
 
 | 表 | 主な列 | 置き場所 |
 | --- | --- | --- |
-| `dlp_profiles` | `tenant_id`、ID、名前、型の条件、辞書、完全一致・指紋の参照、しきい値、近くの語 | Aurora（RLS）。ポリシーの束に入る |
+| `dlp_profiles` | `tenant_id`、ID、名前、型の条件、辞書、完全一致・指紋の参照、しきい値、近くの語 | Aurora（RLS）。ポリシーのバンドルに入る |
 | `dlp_dictionaries` | `tenant_id`、ID、語の一覧 | Aurora（RLS） |
-| `dlp_edm_sources` | `tenant_id`、ID、列の定義（名前、型）、行の数、索引の束の ID、上げた管理者、上げた時刻 | Aurora（RLS）。索引の本体は S3（暗号化）と PoP |
-| `dlp_fingerprint_sets` | `tenant_id`、ID、文書の数、指紋の数、索引の束の ID | 同上 |
-| `dlp_index_bundles` | `tenant_id`、束の ID、種類、大きさ、署名、配布の状態 | Aurora（RLS） |
+| `dlp_edm_sources` | `tenant_id`、ID、列の定義（名前、型）、行の数、索引のバンドルの ID、上げた管理者、上げた時刻 | Aurora（RLS）。索引の本体は S3（暗号化）と PoP |
+| `dlp_fingerprint_sets` | `tenant_id`、ID、文書の数、指紋の数、索引のバンドルの ID | 同上 |
+| `dlp_index_bundles` | `tenant_id`、バンドルの ID、種類、大きさ、署名、配布の状態 | Aurora（RLS） |
 | `tenant_edm_keys`（データモデルでは `tenant_keys` の `key_kind = edm_hmac` の行。[data-model.md](data-model.md) の 7 節の N10） | `tenant_id`、包んだ鍵、KMS の鍵の ID、作った時刻、交換の世代 | Aurora（RLS）。値は KMS で包む |
-| `dlp_exceptions` | `tenant_id`、種類（ファイル・値の除外）、SHA-256 または HMAC、規則・プロファイル、理由、作った管理者、期限 | Aurora（RLS）。ポリシーの束に入る |
+| `dlp_exceptions` | `tenant_id`、種類（ファイル・値の除外）、SHA-256 または HMAC、規則・プロファイル、理由、作った管理者、期限 | Aurora（RLS）。ポリシーのバンドルに入る |
 | `dlp_fp_reports` | `tenant_id`、`user_ref`、規則、プロファイル、ファイル名、SHA-256、一致の種類と数、状態 | Aurora（RLS） |
 | `dlp_match_snippets` | `tenant_id`、インシデントの ID、伏せた文脈（テナントの鍵で暗号化）、期限（30 日） | 制御の面（日本）。テナントが有効にしたときだけ |
 | `async_scan_jobs` | `tenant_id`、写しの参照、規則、状態、結果、写しを消した時刻 | 制御の面（日本）。写しは最長 24 時間 |

@@ -47,7 +47,7 @@
 | 図にない部品（`sync-stream`、`narrowing_journal`、`backup`、`log-archive`） | 足した | [README.md](README.md) の 1.2 節 |
 | 本家との違いが、領域の文書に散っていた | 25 行を足した | [README.md](README.md) の 1.4 節 |
 
-領域の文書の Story の候補は [roadmap.md](../roadmap.md) に、試験・基準・誘いは [quality.md](../quality.md) に、上限・フラグ・計画の手順・定期の作業は [runbooks/README.md](../runbooks/README.md) に取り込んだ。新しい手順のファイルは作っていない。
+領域の文書の Story の候補は [roadmap.md](../roadmap.md) に、試験・基準・誤りを誘う指示は [quality.md](../quality.md) に、上限・フラグ・計画の手順・定期の作業は [runbooks/README.md](../runbooks/README.md) に取り込んだ。新しい手順のファイルは作っていない。
 
 ### 判断に回したもの
 
@@ -79,7 +79,7 @@
 | 拡張の RP ID（Chrome 122、Firefox 150） | MDN で確かめた。Safari は**未検証** |
 | 範囲の API、`Origin` | HIBP と MDN で確かめた。`Origin` から本製品の利用者だと伝わりうることを台帳に書いた |
 | Google Play の日本での別の決済 | 確かめ、ADR-0068 を直した |
-| 悪意のあるサーバーの研究（3 製品、25 件） | 発表の頁の要旨で確かめた。攻撃の番号と対策の細目は PDF だけにあり、**未検証** |
+| 悪意のあるサーバーの研究（3 製品、25 件） | 発表のページの要旨で確かめた。攻撃の番号と対策の細目は PDF だけにあり、**未検証** |
 | Firefox の割合の公開 | 見つからない。割合なしで設計した |
 | `documentId` の対応のバージョン、Firefox の CSV の列、Edge の割合の公開、iOS の拡張のメモリの上限、AWS の単価 | **未検証**。PoC で確かめる |
 | 輸出管理の Q&A（経済産業省）、漏えいの報告の規則の見直し、最終の確認の画面のガイドライン、CRYPTREC のリストの中身 | **未検証**。ページが取得を断ったか、PDF だけにある。法務と暗号の担当が原本で確かめる |

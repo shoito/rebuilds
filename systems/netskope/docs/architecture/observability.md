@@ -29,7 +29,7 @@ PoP と制御の面の計測、SLI の数え方（足す遅れ、切り替え、
 | 障害の時の決定表と `decide_on_failure` | availability-and-failure-modes（[ADR-0004](../decisions/0004-fail-open-and-fail-closed.md)） |
 | HSM の記録の照らし合わせの計算 | tls-interception、security |
 | 見張りのテナントの作り方と分離の性質 | tenant-isolation（[ADR-0007](../decisions/0007-tenant-isolation-in-shared-proxy.md)） |
-| `watch` のアカウントの作り方と網 | infrastructure |
+| `watch` のアカウントの作り方とネットワーク | infrastructure |
 | 負荷のモデルと計測のディスクの量 | capacity |
 
 ## 2. 要件
@@ -51,7 +51,7 @@ PoP と制御の面の計測、SLI の数え方（足す遅れ、切り替え、
 
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
-| 公開の状況のページ | Trust Portal は、顧客でなくても見られる公開の状況のページで、データセンターごとの状況と網の地図を出す | [Redefining Transparency: Netskope Trust Portal 2.0 and DEM](https://www.netskope.com/blog/redefining-transparency-netskope-trust-portal-2-0-and-dem)（2026-12-21。検索の結果の要約で確かめた） |
+| 公開の状況のページ | Trust Portal は、顧客でなくても見られる公開の状況のページで、データセンターごとの状況とネットワークの地図を出す | [Redefining Transparency: Netskope Trust Portal 2.0 and DEM](https://www.netskope.com/blog/redefining-transparency-netskope-trust-portal-2-0-and-dem)（2026-12-21。検索の結果の要約で確かめた） |
 | データセンターごとの知らせ | 障害と予定の保守を、データセンターの単位（例：BNE1、IAD2）で知らせる | [trust.netskope.com](https://trust.netskope.com/)（2026-12-21。検索の結果の要約で確かめた） |
 | 利用者の体感の見張り | Digital Experience Management（DEM）という製品を持つ | 同上（ブログ）。中身は**未検証** |
 | 内部の計測の道具、SLI の数え方、アラートの条件 | 公式の資料で確かめられなかった | **未検証** |
@@ -119,7 +119,7 @@ runbooks の 1 節の SLI ごとに、数える場所と指標を決める。
 | 判定の遅れ（NFR-003） | `inline-proxy` | `policy-eval` の見出しの段の呼び出しの時間（影の評価を含む） |
 | PoP の切り替え | 見張りの端末と `client-sim` の訓練 | クライアントが流れの切れを見てから、別の PoP の流れを開くまで（クライアントの報告） |
 | ポリシーの適用 | `policy-service` | 署名の時刻から、最後の機械の適用の報告を制御の面が受けた時刻まで（制御の面の時計だけ。報告の間隔 10 秒を含む上限の値） |
-| 束の古さ | `pop-agent` | 機械とテナントごとの、最後に知らせか問い合わせが成功してからの時間 |
+| バンドルの古さ | `pop-agent` | 機械とテナントごとの、最後に知らせか問い合わせが成功してからの時間 |
 | 障害の時の振る舞い | ログの流れの `failure-audit`（4.4 節） | 障害の事象のうち、記録した入力から数え直した結果と、実際の結果が違う数 |
 | `inspection_skipped` の率 | `inline-proxy` | 部品と理由のコードごとの、検査を飛ばして通した取引 ÷ 取引。「平常」は過去 4 週の同じ曜日と時間の中央値 |
 | テナントの取り違え | `watch` の見張りのテナント | 5 分ごとの確かめの失敗の数 |
@@ -132,7 +132,7 @@ runbooks の 1 節の SLI ごとに、数える場所と指標を決める。
 | 管理の画面の可用性 | ALB と `admin-api` | 5xx・時間切れでない要求 ÷ 全部 |
 
 - 数えないもの（ポリシーで止めた要求、送り先の障害、予定の drain）は、runbooks の 1 節のとおりに `outcome` のラベルで分けて除く。送り先の 5xx と時間切れの率は別の指標で見て、急な上がりを経路の問題の兆しとして扱う。
-- 補助の指標（SLO を持たない）：本文の候補になった取引の割合（[ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md)）、不明の値で決まった取引の割合（[ADR-0035](../decisions/0035-unknown-values-and-unknown-user-rules.md)）、束の知らせが届かず問い合わせで拾った割合（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）、影の評価を飛ばした数（[ADR-0038](../decisions/0038-shadow-evaluation-on-pop.md)）、テナントごとの資源の上限への到達（ADR-0007）。どれもテナントごと。
+- 補助の指標（SLO を持たない）：本文の候補になった取引の割合（[ADR-0032](../decisions/0032-two-stage-evaluation-and-body-candidates.md)）、不明の値で決まった取引の割合（[ADR-0035](../decisions/0035-unknown-values-and-unknown-user-rules.md)）、バンドルの知らせが届かず問い合わせで拾った割合（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）、影の評価を飛ばした数（[ADR-0038](../decisions/0038-shadow-evaluation-on-pop.md)）、テナントごとの資源の上限への到達（ADR-0007）。どれもテナントごと。
 
 ### 4.4 正しさの見張り
 
@@ -210,7 +210,7 @@ sequenceDiagram
 
 | ダッシュボード | 見る人 | 中身 |
 | --- | --- | --- |
-| データプレーンの概況 | 当番 | PoP ごとの可用性、足す遅れ、流れの数、`inspection_skipped`、束の古さ |
+| データプレーンの概況 | 当番 | PoP ごとの可用性、足す遅れ、流れの数、`inspection_skipped`、バンドルの古さ |
 | PoP の詳細 | Ops | 機械ごとの CPU・メモリ・接続、HSM の作成の数、検査のエンジン、手元の保管 |
 | 正しさ | QA、セキュリティ | 品質の判定に使う SLI、心拍の状態、`watch` の結果 |
 | テナント | Ops、サポート | テナントごとの足す遅れ、資源の上限への到達、本文の候補の割合、不明の値の割合 |
@@ -242,7 +242,7 @@ sequenceDiagram
 
 - 計測の経路に伏せる値を出さない。許可の一覧と型の検査で守る（ADR-0071）。
 - `watch` は本体から変えられず、テナントのデータに経路を持たない（ADR-0072）。
-- PoP の手元の Prometheus は、PoP の管理の網からだけ届く。
+- PoP の手元の Prometheus は、PoP の管理ネットワークからだけ届く。
 - 見張りのテナントの端末の証明書と合成のアカウントの資格は `watch` の中の秘密の保管に置き、本体のアカウントに置かない。
 
 ## 8. テスト

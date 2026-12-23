@@ -776,7 +776,7 @@
         <li>試験の結果は <code>@@test</code> で始まる 1 行の JSON で渡し、起動器の終了の符号に写します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0163-test-result-protocol-and-exit-codes.md">ADR-0163</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
-        <li>本番のサービスはありません。運用は、リリースを作ること、夜ごとの試験の見張り、パニックとディスクの破損の報告への対応です（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/README.md">runbooks</a>）</li>
+        <li>本番のサービスはありません。運用は、リリースを作ること、夜ごとの試験の監視、パニックとディスクの破損の報告への対応です（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/README.md">runbooks</a>）</li>
         <li>リリースの前に、手元の Virtualization.framework で 2 つの場の試験と 24 時間の負荷の試験を動かし、記録を添えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/deploy-and-rollback.md">deploy-and-rollback.md</a>）</li>
         <li>起動のときの整合の検査で食い違えば、黙って直さず、読み出し専用で上げて知らせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
       </ul></div>

@@ -30,8 +30,8 @@
 - 計装は開発リポジトリの `packages/telemetry` に集め、ログのイベントの型と、スパンの属性の名前を定数で定義する（他の題材と同じ）。
 - 共通の属性：`service.name`、`service.version`、`deployment.environment`、`cloud.region`、`cloud.availability_zone`、`tenant.id`（3.4 節の規則）、`tenant.environment`（`production`・`sandbox`・`internal`）。
 - 領域の属性（値は ID とコードだけ）：`bp.process_type`、`bp.case_id`、`payroll.run_id`、`payroll.run_type`、`payroll.chunk_id`、`payroll.engine_digest`、`rule_table.version_id`、`report.definition_id`、`import.batch_id`、`time.terminal_id`。
-- ドメインのスパンを手で足す：権限の判定（`can`・`scopeFilter`）、有効日付の畳み込み、業務プロセスの状態の遷移、入力の固定（従業員の束ごと）、束の計算、取り込み、PDF の生成、振込ファイルの生成、保管庫の呼び出し。
-- Payroll Compute の計算の関数そのものには計装を入れない（純粋な関数を保つ。[ADR-0004](../decisions/0004-payroll-engine.md)）。束の単位のスパンと件数のメトリクスを、呼び出す側で出す。
+- ドメインのスパンを手で足す：権限の判定（`can`・`scopeFilter`）、有効日付の畳み込み、業務プロセスの状態の遷移、入力の固定（従業員のバッチごと）、バッチの計算、取り込み、PDF の生成、振込ファイルの生成、保管庫の呼び出し。
+- Payroll Compute の計算の関数そのものには計装を入れない（純粋な関数を保つ。[ADR-0004](../decisions/0004-payroll-engine.md)）。バッチの単位のスパンと件数のメトリクスを、呼び出す側で出す。
 
 ### 2.1 個人情報を出さない（[ADR-0058](../decisions/0058-pii-free-telemetry.md)）
 
@@ -57,13 +57,13 @@
 | --- | --- |
 | 利用者 → API | 外部の `traceparent` を受け付けない。サーバーが始める |
 | API → outbox → Relay → SQS → Worker・BP Worker | outbox の行の `trace_context`、SQS のメッセージの属性 |
-| 入力の固定 → 束 → Payroll Compute → Loader | 束のメッセージに `trace_context`。実行の全体を 1 つのトレースの親に結ぶ |
+| 入力の固定 → バッチ → Payroll Compute → Loader | バッチのメッセージに `trace_context`。実行の全体を 1 つのトレースの親に結ぶ |
 | 人事の側 → 保管庫 | `traceparent`（相互 TLS の中）。保管庫の側のトレースは保管庫のアカウントの X-Ray に置き、ID だけで結ぶ |
 
 ### 2.3 サンプリング
 
 - 先頭で 5%。エラーと 1 秒を超えた要求は、末尾のサンプリングで残す。
-- 給与の実行のトレース（束の単位）は 100%（件数が少ない）。
+- 給与の実行のトレース（バッチの単位）は 100%（件数が少ない）。
 - 監視用のテナントは 100%。
 
 ## 3. メトリクスと SLI
@@ -76,7 +76,7 @@
 | USE | Aurora、Valkey、ECS、SQS、ALB、NAT、KMS | 使用率、飽和（接続、ロック待ち、複製の遅延、キュー）、エラー、スロットリング |
 | 有効日付と業務プロセス | api、bp-worker | 畳み込みの時間、`SAME_DAY_CONFLICT` の件数、発効の予定の遅れ、タイマーの遅れ、`stuck` の件数、受信箱の読み取りの時間 |
 | 勤怠 | api、worker | 打刻の受付の時間、端末から遅れて届いた打刻、再計算の遅れ、36 協定の日次の判定の遅れ |
-| 給与 | 3.3 節 | 実行の段の遅れ、束の時間、`error` の人数、再現の抜き取りの不一致 |
+| 給与 | 3.3 節 | 実行の段の遅れ、バッチの時間、`error` の人数、再現の抜き取りの不一致 |
 | 権限と監査 | api、audit-archiver | 判定の p99、拒否の件数、監査の書き出しの遅れ、連鎖の検証の結果 |
 | 保管庫 | vault | 呼び出しの数と結果、記録の突き合わせの欠け、削除の候補の経過日数 |
 
@@ -112,7 +112,7 @@
 
 ### 3.4 テナントのラベル
 
-- `tenant_id` は、上位 N 件（初期値 100）＋「その他」。付けるのは、要求数、エラー数、給与の実行の段の遅れ、束の時間だけ。
+- `tenant_id` は、上位 N 件（初期値 100）＋「その他」。付けるのは、要求数、エラー数、給与の実行の段の遅れ、バッチの時間だけ。
 - 給与の実行は数が少ないので、`payroll.run_id` はメトリクスのラベルにせず、ログとトレースで引く。
 
 ### 3.5 合成の給与の実行（[ADR-0059](../decisions/0059-payroll-run-slo-and-synthetic-run.md)）
@@ -188,7 +188,7 @@
 | 振込ファイルの承認の締め切りの接近 | 締め切りの 4 時間前に `released` でない本番の実行 | チケット（テナントへの連絡を支援が行う） | `bank-file-release.md`（[payments-and-accounting.md](payments-and-accounting.md)） |
 | 再現の抜き取りの不一致、`ENGINE_DRIFT` | 1 件 | 呼び出し（SEV1） | `payroll-reproducibility-mismatch.md`（[payroll-engine.md](payroll-engine.md)） |
 | 合成の給与の実行の不一致 | 1 件 | 呼び出し（SEV2） | [incident-response.md](../runbooks/incident-response.md) の「給与の計算の誤り」 |
-| 束の失敗の率 | 実行の中で 1% 超の束が 3 回の再試行で失敗 | 呼び出し | `payroll-run-stuck.md` |
+| バッチの失敗の率 | 実行の中で 1% 超のバッチが 3 回の再試行で失敗 | 呼び出し | `payroll-run-stuck.md` |
 | 大阪での振込ファイルの作り直しのハッシュの不一致 | 1 件 | 呼び出し（SEV2） | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
 | DR の複製の遅延 | `AuroraGlobalDBRPOLag` が 60 秒を 5 分超える | 呼び出し | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
 | 個人番号の形の検出 | 4.3 節 | 呼び出し（SEV2） | [incident-response.md](../runbooks/incident-response.md) の「マイナンバーの漏えいの疑い」 |
@@ -235,7 +235,7 @@ CloudWatch Synthetics のカナリアを、大阪から東京へ実行する（�
 | ダッシュボード | 主な中身 | 見る人 |
 | --- | --- | --- |
 | SLO | 3.2・3.3 節の SLI、バジェットの残り | 全員 |
-| 給与の実行 | 今後 5 営業日の実行の予定（テナント × 支給日のヒートマップ）、実行ごとの段と里程標の遅れ、束の進み、`error` の人数、Payroll Compute のタスク数と同時の上限、Loader の遅れ | Ops、給与の支援 |
+| 給与の実行 | 今後 5 営業日の実行の予定（テナント × 支給日のヒートマップ）、実行ごとの段と里程標の遅れ、バッチの進み、`error` の人数、Payroll Compute のタスク数と同時の上限、Loader の遅れ | Ops、給与の支援 |
 | 支給日の DR | 複製の遅延、大阪での作り直しの結果、大阪の台数 | Ops |
 | 業務プロセスと有効日付 | タイマーと発効の遅れ、`stuck`、畳み込みの時間 | Ops、Dev |
 | 勤怠 | 打刻の受付、始業の時間帯の負荷、再計算の遅れ、36 協定の判定 | Ops |

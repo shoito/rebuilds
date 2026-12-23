@@ -62,7 +62,7 @@ date: 2026-12-23
 
 - 2 は、符号化の誤りと試験の道具を自分で抱える。3 は、JSON の符号化で大きくなり、アルゴリズムの指定を本文の見出しに任せる形がこの方針に合わない。
 - b は、nonce の重なりに強いが NIST の承認した方式そのものではなく、C2SP の仕様自身が key commitment を持たないと書く（[XAES-256-GCM](https://c2sp.org/XAES-256-GCM)）。a の 96 ビットの nonce は、長く使う鍵で直接に暗号化すると回数の上限に近づく。そこで、封のたびに 256 ビットの塩から別の鍵を導く（[ADR-0015](0015-single-seal-function-with-key-mark.md)）。
-- c も候補だが、a は端末の CPU の支援があり、AES と GCM はどちらも電子政府推奨暗号リストにある（[CRYPTREC LS-0001-2022R2](https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf)、[一覧の頁](https://www.cryptrec.go.jp/list.html)で最終更新 2026-03-30 を 2026-12-23 に確認。中身は PDF だけにあるので**未検証**）。このリストは、漏えいの報告の扱いで個人情報保護委員会の Q&A が例に挙げる（法務の L1）。
+- c も候補だが、a は端末の CPU の支援があり、AES と GCM はどちらも電子政府推奨暗号リストにある（[CRYPTREC LS-0001-2022R2](https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf)、[一覧のページ](https://www.cryptrec.go.jp/list.html)で最終更新 2026-03-30 を 2026-12-23 に確認。中身は PDF だけにあるので**未検証**）。このリストは、漏えいの報告の扱いで個人情報保護委員会の Q&A が例に挙げる（法務の L1）。
 
 > 2026-12-23 の注記：はじめは「鍵を毎回替えるので nonce は足りる」と書いていた。これが成り立つのは `item_key` だけで、長く使う `personal_wrap_key` と `collection_key` には当たらない。ADR-0015 の封の形で埋めた。
 

@@ -427,7 +427,7 @@ GET  /api/v1/jobs/query/{id}/results?locator=<l>&max_records=50000   （CSV。�
 
 | 機能 | 本家 | 本システム | 代わりの案 | 根拠 |
 | --- | --- | --- | --- | --- |
-| 利用者のコード | Apex | MVP は持たない。後に TypeScript を WASM の砂場で（E13） | 宣言的な設定、Webhook | [ADR-0001](../decisions/0001-platform-and-stack.md) |
+| 利用者のコード | Apex | MVP は持たない。後に TypeScript を WASM のサンドボックスで（E13） | 宣言的な設定、Webhook | [ADR-0001](../decisions/0001-platform-and-stack.md) |
 | ダッシュボードの実行の利用者 | 指定した実行ユーザーで全員が同じ数字を見られる | 見る人の権限だけで集計する | 部下の視点は共通部分で集計 | [ADR-0030](../decisions/0030-dashboards-viewer-intersection-and-subscriptions.md)、[reports-and-dashboards.md](reports-and-dashboards.md) の 7 節 |
 | 組織が定義するイベントの既定 | すぐに発行 | 確定の後に発行（`after_commit`） | 型ごとに「すぐに発行」を選ぶ | [ADR-0034](../decisions/0034-event-subscription-access-and-org-events.md)、[events-and-integrations.md](events-and-integrations.md) の 4.2 節 |
 | フローの要素の数 | 上限を持たない | 足並みの 1 歩で数え、上限を持つ | フローを分ける | [governor-limits.md](governor-limits.md) の 4.2 節、[ADR-0025](../decisions/0025-flow-definition-and-bulk-engine.md) の注記 |
@@ -435,7 +435,7 @@ GET  /api/v1/jobs/query/{id}/results?locator=<l>&max_records=50000   （CSV。�
 | 活動を見られる人 | 公開の資料に細部がない（未検証） | 主の親 1 つと、割り当てられた本人の強い方 | — | [ADR-0021](../decisions/0021-lead-conversion-and-activity-parents.md)、[sales-objects.md](sales-objects.md) の 4 節 |
 | 暗黙の親の共有 | 所有者の条件の共有ルールで子を見る人に親を見せるかは未検証 | 子の所有者と、子の行の付与の相手にだけ与える | 取引先にも共有ルールを足す | [sharing-and-record-access.md](sharing-and-record-access.md) の暗黙の親の節と未解決の問いの決定 |
 | 新しいカスタムオブジェクトの OWD の既定 | 公開・参照・更新 | 非公開 | 作成の後に OWD を選ぶ | [sharing-and-record-access.md](sharing-and-record-access.md) の OWD の節 |
-| ごみ箱から戻せる人 | 消した人（読める時）か、すべてのデータの編集 | 消した人、束の元の所有者、オブジェクトの「すべて変更」 | — | [data-storage.md](data-storage.md) の 5 節 |
+| ごみ箱から戻せる人 | 消した人（読める時）か、すべてのデータの編集 | 消した人、バッチの元の所有者、オブジェクトの「すべて変更」 | — | [data-storage.md](data-storage.md) の 5 節 |
 | 外部 ID の一意 | 一意でない外部 ID がありうる（複数の一致で 300） | 外部 ID は必ず一意 | 一意にしてから取り込む | 4.1 節、[ADR-0020](../decisions/0020-rest-api-shape-and-versioning.md) |
 | メタデータの形式とデプロイ | XML、`package.xml`、変更セット | 独自の形式だけ | 作り直す。変換の道具は後の Epic | [ADR-0039](../decisions/0039-metadata-package-format.md)、[sandboxes-and-deploy.md](sandboxes-and-deploy.md) |
 | Web からのリードのフォーム | 本家の HTML のフォーム | 専用のホストの受け口と埋め込みのスクリプト | フォームの HTML の送り先と項目の名前を書き換える | [ADR-0064](../decisions/0064-web-lead-form-public-intake.md)、[sales-objects.md](sales-objects.md) の 9 節 |

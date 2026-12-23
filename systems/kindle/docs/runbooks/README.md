@@ -101,7 +101,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 運用者の資格の漏れの疑い（page、SEV1 の候補） | `operator-credential-leak.md` | `operator-access-and-audit` |
 | 誤った値段で売った | `wrong-price.md` | `pricing-and-sale-page` |
 | 電子ペーパーの能力の表の誤り、機種の見合わせ | `display-caps-rollback.md` | `display-caps-distribution` |
-| 変換の待ちの増加、砂場の異常 | `conversion-backlog.md` | `convert-sandbox` |
+| 変換の待ちの増加、サンドボックスの異常 | `conversion-backlog.md` | `convert-sandbox` |
 | 権利の侵害の申し立て、裁判所の命令 | `rights-claim-handling.md`（法務の L14 の後に確定） | `rights-claims` |
 | サービスの終わりの手順 | `service-end.md`（法務の L11 の後に確定） | `service-end-plan` |
 
@@ -127,7 +127,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | エージェントの資格の棚卸し | 毎週 | セキュリティ |
 | 支払いの締め | 毎月 11〜15 日 | Ops、QA、PM |
 | 費用の見直し（読者 1 人あたり、配信の量） | 毎月 | Ops、PM |
-| 辞書の束の作り直しと公開 | 毎月 | Dev |
+| 辞書パックの作り直しと公開 | 毎月 | Dev |
 | 鍵の使われ方（DT-KEYUSE）、見張り（DT-WATCH）、止める条件（DT-REL）を、合成の記録で起こす | 毎月 | セキュリティ、Ops |
 | 電子ペーパーの OS の更新を先に入れた台の確認 | 更新のたび | QA |
 | 新しい OS の公開の前の、読み上げソフトでの手の確認 | OS の公開の前 | QA |

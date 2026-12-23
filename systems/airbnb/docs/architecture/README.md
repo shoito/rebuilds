@@ -79,7 +79,7 @@ flowchart TB
 | `booking` | `reserveStay`・`alterReservation`・`cancelReservation`、予約のステートマシン、期限（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)） |
 | `payments` | 決済の提供者のアダプター、冪等キー、Webhook の inbox、照会、返金、チャージバック（[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)） |
 | `ledger` | 通貨ごとの複式簿記の仕訳、預かりと決着、手数料、税の預かり、為替の口座（[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)） |
-| `payouts` | 送金の口座、振り替えの後の送金の束、提携銀行・国際送金の提供者、送金の保留と失敗の戻し |
+| `payouts` | 送金の口座、振り替えの後の送金のバッチ、提携銀行・国際送金の提供者、送金の保留と失敗の戻し |
 | `messaging` | 問い合わせと予約のメッセージ、連絡先の絞り込み、通報（messaging の領域） |
 | `reviews` | レビューの受け付け、同時の公開、ホストの返答（reviews の領域） |
 | `trust-safety` | 規則のエンジン、信号の受け取り、審査の待ち行列、措置（`moderation_actions`）、安全の事故の案件、異議（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md)） |
@@ -161,7 +161,7 @@ flowchart TB
 
 1. 予約が `confirmed` になると、`booking` は `payout_release_at` = チェックインの日の物件の現地のチェックインの時刻 + 24 時間（UTC に直した瞬間）を書く。
 2. `deadline-runner` がその時刻を過ぎた予約を拾い、`ledger` に release を依頼する。仕訳は「借方 ゲストの預かり／貸方 ホストへの支払い（`host_payable`）・サービス料の収益・税の預かり」。冪等キーは `(reservation_id, settlement_seq, release)`。
-3. `payouts` は銀行の営業日の 09:30（日本時間）に、ホストごとの `host_payable` を束にして送金を依頼する。措置の保留（不正の疑い、本人確認の未了、運用の案件）と、決まった待ち（送金の口座などの変更の後 72 時間、新しいホストの最初の 3 件の予約のチェックアウトの後 24 時間まで）のホストは除く（[ADR-0048](../decisions/0048-release-payout-batching-and-holds.md)、[ADR-0059](../decisions/0059-fake-listing-signals-and-new-host-holds.md)、[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。
+3. `payouts` は銀行の営業日の 09:30（日本時間）に、ホストごとの `host_payable` をバッチにして送金を依頼する。措置の保留（不正の疑い、本人確認の未了、運用の案件）と、決まった待ち（送金の口座などの変更の後 72 時間、新しいホストの最初の 3 件の予約のチェックアウトの後 24 時間まで）のホストは除く（[ADR-0048](../decisions/0048-release-payout-batching-and-holds.md)、[ADR-0059](../decisions/0059-fake-listing-signals-and-new-host-holds.md)、[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。
 4. 照合が 5 分ごとに、`payout_release_at` を過ぎたのに release のない予約を探す。
 
 **G. キャンセルと返金**
@@ -386,7 +386,7 @@ flowchart TB
 | [booking-and-holds.md](booking-and-holds.md) | `reserveStay`、状態と遷移の決定表、仮押さえとリクエストの期限、熱い日付の先着の印、予約の一回性、確認の画面（法務の L7）、予約のリクエストの断り（法務の L2・L11）、チェックインの案内 | [0035](../decisions/0035-booking-decision-table-and-deadlines.md)、[0036](../decisions/0036-hot-date-admission-and-hold-limits.md)、[0037](../decisions/0037-quote-binding-and-idempotency.md)、[0038](../decisions/0038-booking-requests-and-arrival-info-release.md) | QA、法務 | E9 |
 | [cancellations-and-changes.md](cancellations-and-changes.md) | キャンセルポリシーの表とバージョン、返金の決定表、ホストのキャンセルと罰、運用のキャンセル（事故、災害）、日程・人数の変更と差分の見積もり、変更のリクエスト | [0039](../decisions/0039-cancellation-policy-table-and-refund-decision-table.md)、[0040](../decisions/0040-host-and-ops-cancellations.md)、[0041](../decisions/0041-alterations-with-claim-group-and-delta-settlement.md) | QA、財務、法務 | E10 |
 | [payments-and-fx.md](payments-and-fx.md) | 提供者のアダプターの契約、カードと財布型、オーソリと売上の確定、3-D セキュア、Webhook の inbox と照会、返金、チャージバック、為替の相場の写しと上乗せ（法務の L5・L6） | [0042](../decisions/0042-payment-adapter-contract-and-capture-timing.md)、[0043](../decisions/0043-fx-rate-snapshots-markup-and-staleness.md)、[0044](../decisions/0044-refunds-to-original-method.md)、[0045](../decisions/0045-chargeback-handling-and-liability.md) | QA、セキュリティ、法務 | E11 |
-| [ledger-and-payouts.md](ledger-and-payouts.md) | 勘定科目、仕訳の型、預かりと決着、release の時刻、送金の束と実行、失敗の戻し、送金の保留、税の預かり、3 者の照合、手数料の請求書（法務の L4・L5） | [0046](../decisions/0046-chart-of-accounts-and-journal-types.md)、[0047](../decisions/0047-settlement-seq-and-escrow-settlement.md)、[0048](../decisions/0048-release-payout-batching-and-holds.md)、[0049](../decisions/0049-reconciliation-and-tax-collection-gate.md) | QA、財務、法務 | E12 |
+| [ledger-and-payouts.md](ledger-and-payouts.md) | 勘定科目、仕訳の型、預かりと決着、release の時刻、送金のバッチと実行、失敗の戻し、送金の保留、税の預かり、3 者の照合、手数料の請求書（法務の L4・L5） | [0046](../decisions/0046-chart-of-accounts-and-journal-types.md)、[0047](../decisions/0047-settlement-seq-and-escrow-settlement.md)、[0048](../decisions/0048-release-payout-batching-and-holds.md)、[0049](../decisions/0049-reconciliation-and-tax-collection-gate.md) | QA、財務、法務 | E12 |
 | [deposits-and-claims.md](deposits-and-claims.md) | 損害の請求の受け付けと期限、ゲストの応答、運用の判断、ゲストへの請求、補償の記録、保証金（MVP の後）（法務の L12） | [0050](../decisions/0050-damage-claim-lifecycle-and-guest-charge.md)、[0051](../decisions/0051-security-deposits-deferred-shape.md) | QA、財務、法務 | E13 |
 | [messaging.md](messaging.md) | 問い合わせと予約のメッセージ、連絡先の絞り込みと段（確定の前と後）、翻訳、決まった文の返信、通報、通知の種類と配信（プッシュ、メール、SMS）、通信の秘密（法務の L9） | [0052](../decisions/0052-message-threads-and-stages.md)、[0053](../decisions/0053-contact-info-filter-by-stage.md)、[0054](../decisions/0054-notification-kinds-lanes-and-quiet-hours.md) | QA、法務 | E14 |
 | [reviews.md](reviews.md) | `review_pairs`、期限と同時の公開、項目ごとの点、ホストの返答、集計と表示、操作の検出、削除の基準（法務の L13） | [0055](../decisions/0055-review-pairs-and-simultaneous-reveal.md)、[0056](../decisions/0056-review-aggregation-and-removal.md) | QA、法務 | E15 |

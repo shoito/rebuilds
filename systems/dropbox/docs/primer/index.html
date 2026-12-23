@@ -653,7 +653,7 @@
     deleting --> [*]: S3 から消して行を消す</pre>
     <ul>
       <li data-frag><strong>なぜ猶予か</strong>：アップロードの途中で、まだ commit に載っていないブロックがあります。参照が 0 になった直後に、同じブロックを使う commit が来ることもあります。7 日待ち、ロックの下で 0 を確かめ直してから消します。</li>
-      <li data-frag><strong>消した後も戻せる</strong>：S3 の<a class="t" href="#g-versioning">バージョニング</a>で、消したオブジェクトを 30 日戻せます。数え違いに気づいたときの最後の網です。</li>
+      <li data-frag><strong>消した後も戻せる</strong>：S3 の<a class="t" href="#g-versioning">バージョニング</a>で、消したオブジェクトを 30 日戻せます。数え違いに気づいたときの最後の守りです。</li>
       <li data-frag><strong>数え方の工夫</strong>：参照は名前空間ごとの <code>ns_block_refs</code> に持ち、<code>blocks</code> には「参照する名前空間の数」だけを持ちます。よく使われるブロックの行のロックが集中しないためです。</li>
     </ul>
     <figure class="diagram">

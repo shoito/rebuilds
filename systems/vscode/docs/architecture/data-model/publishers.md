@@ -133,10 +133,10 @@ CI の OIDC と引き換えに渡す、15 分・1 回の資格。
 
 | `purpose` | `payload_sha256` の元 | 指す表 |
 | --- | --- | --- |
-| `publish` | 拡張の名前、バージョン、束の SHA-256 | `publication_evidence` |
+| `publish` | 拡張の名前、バージョン、バンドルの SHA-256 | `publication_evidence` |
 | `credential_change` | 公開者、足す・替える・外す資格 | なし（署名の側へ渡す） |
 | `yank` | 拡張、バージョン、理由 | `extension_version_events` |
-| `review` | バージョン、束の SHA-256、判断 | `approvals` |
+| `review` | バージョン、バンドルの SHA-256、判断 | `approvals` |
 | `control` | `control_entries` の 1 行の中身 | `approvals` |
 | `expedite` | バージョン、`expedited` | `approvals` |
 | `app_targets` | 出す `targets` の全体のハッシュ | `approvals` |

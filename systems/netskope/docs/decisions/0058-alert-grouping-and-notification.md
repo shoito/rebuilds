@@ -3,7 +3,7 @@ status: proposed
 date: 2026-12-21
 ---
 
-# ADR-0058: アラートの束ね方と、知らせの本文に書くもの
+# ADR-0058: アラートのまとめ方と、知らせの本文に書くもの
 
 ## Context
 
@@ -11,7 +11,7 @@ date: 2026-12-21
 
 - 1 人の社員が同じ規則に何百回も当たると、1 件ごとの知らせは管理者の受信箱を埋める。
 - 知らせはメールやチャットに残り、本システムの伏せ方の外に出る。URL、ファイル名、DLP の一致した部分の文字を本文に入れると、漏れの経路になる（[ADR-0011](0011-event-logs-privacy-and-retention.md)、NFR-011）。
-- 本家は、アラートを危険な振る舞いに関する情報として、イベントと並べて持つ（[event-logs-alerts-and-siem.md](../architecture/event-logs-alerts-and-siem.md) の 3 節）。束ね方と知らせの形は**未検証**。
+- 本家は、アラートを危険な振る舞いに関する情報として、イベントと並べて持つ（[event-logs-alerts-and-siem.md](../architecture/event-logs-alerts-and-siem.md) の 3 節）。まとめ方と知らせの形は**未検証**。
 
 ## Options
 
@@ -24,7 +24,7 @@ date: 2026-12-21
 1 を採用する。
 
 - `alert-engine`（ログの流れの Worker）が、伏せた後のイベントからアラートを作る。作る規則（アラートの規則）は、種類ごとの既定と、テナントが足す条件（規則の名前、アプリ、組、重さ）で持つ。
-- 束ねの鍵は `(tenant_id, alert_rule_id, user_ref, app_id)`。最初のイベントから 15 分の間に来た同じ鍵のイベントは、同じアラートの数を増やすだけにする。15 分を過ぎた後のイベントは新しいアラートにする。
+- グループ化の鍵は `(tenant_id, alert_rule_id, user_ref, app_id)`。最初のイベントから 15 分の間に来た同じ鍵のイベントは、同じアラートの数を増やすだけにする。15 分を過ぎた後のイベントは新しいアラートにする。
 - アラートの状態は `open` → `acknowledged` → `resolved` か `dismissed`。遷移は管理者の操作だけで、監査に残す（[event-logs-alerts-and-siem.md](../architecture/event-logs-alerts-and-siem.md) の 4.5 節の表）。
 - 知らせの方法は、メール（テナントが選んだ管理者）と、Webhook（[ADR-0057](0057-siem-export-delivery.md) と同じ署名）。知らせはアラートを作ったときに 1 回だけ出し、数の増加では出さない。
 - 知らせの本文に書くのは、アラートの種類、規則の名前、重さ、`user_ref`、アプリの名前、数、時間の窓、管理の画面へのリンクだけである。URL、ファイル名、送り先のドメイン、DLP の一致の数の内訳と一致した部分の文字、氏名とメールアドレスを書かない。

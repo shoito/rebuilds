@@ -27,11 +27,11 @@
 
 ## 対処
 
-順を守る。**先に網を切り、動かしたまま証拠を取り、最後に止める。** ホストを先に止めると、メモリの中身がなくなる（[AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Stop_Start.html)、確認日 2026-12-23）。
+順を守る。**先にネットワークを切り、動かしたまま証拠を取り、最後に止める。** ホストを先に止めると、メモリの中身がなくなる（[AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Stop_Start.html)、確認日 2026-12-23）。
 
 1. **隔離の操作を行う。** drain を待たない。1 つの操作で、次の 3 つが動く（[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)）。
    - `fleet-api`・`egress-proxy`・`cdp-gateway` が、そのホストの証明書を 5 秒以内に拒み、開いている接続も切る。
-   - 網の規則を、何も通さないものに替える。規則だけに頼らない。既に開いている接続は、規則を替えてもすぐには切れないことがある（[AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html)、確認日 2026-12-23）。
+   - ネットワークの規則を、何も通さないものに替える。規則だけに頼らない。既に開いている接続は、規則を替えてもすぐには切れないことがある（[AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html)、確認日 2026-12-23）。
    - そのホストのセッションを `internal_error` で閉じる（課金しない）。
 2. 3 つの相手の側の記録で、拒んでいることと、開いている接続が 0 であることを確かめる。ホスト自身の画面や記録では確かめない。
 3. **ホストを、止めない、再起動しない、消さない。** 自動の入れ替えの対象からも外れていることを確かめる。

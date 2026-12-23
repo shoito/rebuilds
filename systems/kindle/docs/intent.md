@@ -145,7 +145,7 @@ S1 の判定（E16）で、次をすべて満たす。
 | L12 | 未成年者：子どものアカウントの回復を、誰の求めで、何を確かめて行うか。保護者の同意の確かめ方、取り消しを受けたときの返金と、作者への支払いの戻し | 民法 第 5 条：同意のない法律行為は取り消せる。第 21 条：詐術を用いたときは取り消せない | [メルカリの ADR-0068](../../mercari/docs/decisions/0068-account-deletion-and-minors.md) を参照 | E9 の年齢の確かめ、W6 |
 | L13 | 青少年の健全な育成：成人向けの本を扱うか。都道府県の条例が、配信の本にどう及ぶか。年齢の確かめの方法。成人向けには当たらないが注意の印（`advisory`）が付く本を、未成年者に売ってよいか | 東京都の条例 第 2 条：「図書類」は、書籍・雑誌・図画などと、データを記録した電磁的方法による記録媒体などをいう。第三章：不健全な図書類等の販売等の規制。通信で届ける本が「図書類」に当たるかは、見た条文に明記がない。ほかの道府県の条例は見ていない | publisher-portal-and-catalog の領域 | E9 の成人向けの区分（P7 と合わせて） |
 | L14 | 取り下げの求め：侵害の申し立てに応じて、買った人の利用まで止められる・止めるべき場面。申し立ての確かめと、作者への知らせ。情報流通プラットフォーム対処法が及ぶか。形の確認を先に行い、それから販売を止める順でよいか。確認・作者の答え・結論の期限。申し立てた人の情報を作者へどこまで渡すか。結論までの間（W3）に、買った人の再ダウンロードを止めてよいか。W3 の間に契約が終わったとき（W2）の扱い | 著作権法 第 112 条：著作権者や出版権者などは、侵害の停止と予防を請求できる。情報流通プラットフォーム対処法 第 1 条・第 3 条：特定電気通信役務提供者の賠償の責任の制限などを定める | [ADR-0007](decisions/0007-revision-and-withdrawal.md) | E8 の W3・W4 |
-| L15 | 辞書のデータの利用の許諾：CC BY-SA 4.0 のデータ（JMdict）から作った束を、保護つきの本と同じアプリで配る形でよいか。束の更新を 3 か月ごとに端末へ届ける形で、JMdict の定期の更新の条件を満たすか | CC BY-SA 4.0 第 2 条 (a)(5)・第 3 条 (b)：受け取った人の権利の行使を制限する条件や技術的な手段をかけてはならない。改変したものは同じ条件で配る。JMdict の条件：アプリに、データを定期に更新する手順を求める | [ADR-0064](decisions/0064-dictionary-packs-and-licences.md) | E13 の `dict-pack` |
+| L15 | 辞書のデータの利用の許諾：CC BY-SA 4.0 のデータ（JMdict）から作ったパックを、保護つきの本と同じアプリで配る形でよいか。パックの更新を 3 か月ごとに端末へ届ける形で、JMdict の定期の更新の条件を満たすか | CC BY-SA 4.0 第 2 条 (a)(5)・第 3 条 (b)：受け取った人の権利の行使を制限する条件や技術的な手段をかけてはならない。改変したものは同じ条件で配る。JMdict の条件：アプリに、データを定期に更新する手順を求める | [ADR-0064](decisions/0064-dictionary-packs-and-licences.md) | E13 の `dict-pack` |
 
 ### PM の判断待ち
 
@@ -160,7 +160,7 @@ S1 の判定（E16）で、次をすべて満たす。
 | P12 | 試し読みの量 | 標準ページの 10%。作者が 5〜20% で選べる。漫画は 1 話を超えない | publisher-portal-and-catalog の領域 |
 | P17 | 「保護なし」の本を、買った人がファイル（EPUB 3）で受け取れる機能を S1 に入れるか | 入れる。S1 では、EPUB 3 で入稿したリフローの本だけ。入れないと、「保護なし」を選ぶ意味がサービスの終わりのときだけになる | [licensing-and-protection.md](architecture/licensing-and-protection.md) の 5.6 節 |
 | P19 | AI で作った中身の申告を、読者に見せるか | S1 は集めるだけにし、見せない。申告の正しさを確かめられないため | publisher-portal-and-catalog.md の 4.2 節 |
-| P20 | S1 で、国語辞典のデータを契約して入れるか | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出し、後から束を足す | [ADR-0064](decisions/0064-dictionary-packs-and-licences.md) |
+| P20 | S1 で、国語辞典のデータを契約して入れるか | 1 つ契約する。E13 の spec の承認までにまとまらなければ、和英と英和だけで出し、後からパックを足す | [ADR-0064](decisions/0064-dictionary-packs-and-licences.md) |
 | P21 | 電子ペーパーのめくりの目標（K1、NFR-001）を、描き直しの種類で分けるか | 分ける。`page` は p95 450 ms、`full` は p95 900 ms。混ぜると p95 は `full` の時間（見込み 約 740 ms）で決まり、450 ms を満たさない。QA の確認も要る | [ADR-0037](decisions/0037-refresh-plan-and-ghost-budget.md) |
 | P22 | メールだけで回復した読者に、前のメモと続きの場所を見せることと、新しい購入を、72 時間止めてよいか | 止める。買った本はすぐ読める。リカバリーコードのある人と、前からの端末がある人は待たない | [reader-accounts.md](architecture/reader-accounts.md) |
 | P23 | サインアウトで、その端末の本と記録を消してよいか | 消す。買った本は取り直せる。未送信のメモは先に送り、送れなければ読者が選ぶ | [ADR-0083](decisions/0083-one-reader-per-device-and-temporary-slot.md) |
@@ -196,7 +196,7 @@ S1 の判定（E16）で、次をすべて満たす。
 
 ## 出典
 
-2026-12-23 に確認。「要約」と書いたものは、検索の結果の要約だけを見た。頁の本文は確かめていない。
+2026-12-23 に確認。「要約」と書いたものは、検索の結果の要約だけを見た。ページの本文は確かめていない。
 
 **本家**
 
@@ -205,14 +205,14 @@ S1 の判定（E16）で、次をすべて満たす。
 - KDP, [Text Guidelines - Reflowable](https://kdp.amazon.com/en_US/help/topic/GH4DRT75GWWAGBTU)：紙のページの番号は、最も近い紙の版に合わせ、その ISBN を付ける。
 - KDP, [eBook Update Customer Notifications](https://kdp.amazon.com/en_US/help/topic/G200966010)、[Update Your Manuscript](https://kdp.amazon.com/en_US/help/topic/G202176900)：改訂の配布、位置とメモの保持、10% の決まり。
 - KDP, [Digital Rights Management](https://kdp.amazon.com/en_US/help/topic/GDDXGH9VR22ACM8U)：作者が保護を選ぶ。保護なしの本の EPUB・PDF の受け取り。
-- KDP, [Royalties in Kindle+](https://kdp.amazon.com/en_US/help/topic/G201541130)、[Kindle Edition Normalized Page](https://kdp.amazon.com/en_US/help/topic/G5HHMLVVEW48MQYW)：読まれたページの数え方、基金、3,000 ページの上限。「初めて読んだページだけ」は前の頁に、3,000 ページの上限は後の頁に書かれている。取得した頁は、読み放題を「Kindle+」と書いている。
+- KDP, [Royalties in Kindle+](https://kdp.amazon.com/en_US/help/topic/G201541130)、[Kindle Edition Normalized Page](https://kdp.amazon.com/en_US/help/topic/G5HHMLVVEW48MQYW)：読まれたページの数え方、基金、3,000 ページの上限。「初めて読んだページだけ」は前のページに、3,000 ページの上限は後のページに書かれている。取得したページは、読み放題を「Kindle+」と書いている。
 - KDP, [Kindle eBook Pre-Order](https://kdp.amazon.com/en_US/help/topic/G201499380)（18 か月）、[Payment timing](https://kdp.amazon.com/en_US/help/topic/GK2MKZUL6U3SFBPZ)（約 60 日の後）、[Reading sample](https://kdp.amazon.com/en_US/help/topic/G200644250)（10%）、[List Price Requirements](https://kdp.amazon.com/en_US/help/topic/G200634560)（日本の値段の幅）。
 - Amazon, [What is Kindle Unlimited](https://www.aboutamazon.com/news/devices/what-is-kindle-unlimited)：一度に 20 冊まで。返す期限はない。
 - KDP, [eBook Royalties](https://kdp.amazon.com/en_US/help/topic/G200644210)：売れた本の取り分は 35% と 70% の 2 つ。70% からは配信の費用を引く。
 - KDP, [画像ポップアップまたは仮想パネル付きの固定レイアウト本](https://kdp.amazon.co.jp/ja_JP/help/topic/G9GSTY4LTRT39D4Z)：読む方向、見開き、画素。
 - KDP, [Accessibility for eBooks](https://kdp.amazon.com/en_US/help/topic/GBPE3QVZ2J3HLQ4B)：作者への案内。
-- KDP, [Remove or unpublish a book](https://kdp.amazon.com/en_US/help/topic/G4QJH4ENN4FZRFMP)：取り下げは 72 時間以内。買った人の扱いは書かれていない。[規約](https://kdp.amazon.com/terms-and-conditions)の 5.1.4 項は、取り下げが前に買った人に響かないと書く。5.5 項は、買った人の再ダウンロードを契約の後も認める（英語の規約の頁で確認）。
-- [Kindle Store Terms of Use](https://digprjsurvey.amazon.com/csad/help/node/201014950)（英語の写し）：内容は販売ではなく許諾。使える台数は本ごと。具体の台数は確かめられなかった（**未検証**）。日本の規約の頁は取り出せなかった。
+- KDP, [Remove or unpublish a book](https://kdp.amazon.com/en_US/help/topic/G4QJH4ENN4FZRFMP)：取り下げは 72 時間以内。買った人の扱いは書かれていない。[規約](https://kdp.amazon.com/terms-and-conditions)の 5.1.4 項は、取り下げが前に買った人に響かないと書く。5.5 項は、買った人の再ダウンロードを契約の後も認める（英語の規約のページで確認）。
+- [Kindle Store Terms of Use](https://digprjsurvey.amazon.com/csad/help/node/201014950)（英語の写し）：内容は販売ではなく許諾。使える台数は本ごと。具体の台数は確かめられなかった（**未検証**）。日本の規約のページは取り出せなかった。
 - [同期の案内](https://www.amazon.com/gp/help/customer/display.html?nodeId=GDCAMDFMC2LZP6BR)：取り出せなかった。同期の対象は要約（**未検証**）。
 - [phys.org（2009-10）](https://phys.org/news/2009-10-amazon-deleted-orwell.html)：遠隔の削除と和解。報道による二次の資料。
 

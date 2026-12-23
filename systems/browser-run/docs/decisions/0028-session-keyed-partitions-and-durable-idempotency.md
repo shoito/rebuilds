@@ -27,7 +27,7 @@ date: 2026-12-23
 - `sessions`・`session_events`・`session_policies` を、同じ境で分ける。区画は、始まりから 92 日で外す。寿命の上限 6 時間を足しても、閉じてから 90 日を下回らない。外す前に、閉じていない行がないことと、保全の対象が写し終わったことを確かめる。
 - `quick_actions`・`extraction_calls` は `action_id`、`crawl_urls`・`crawl_results`・`crawl_job_hosts` は `job_id` で、同じ形にする。
 - 台帳より長く残る行（`recordings`、`usage_records`、監査、`file_deliveries`）は、`sessions` に外部キーを張らない。
-- 冪等の鍵（`idempotency_keys`）は、枠・台帳の行と同じトランザクションで書く。24 時間持つ。札は保存せず、2 回目には同じセッションの ID を返して、札は取り直させる。
+- 冪等の鍵（`idempotency_keys`）は、枠・台帳の行と同じトランザクションで書く。24 時間持つ。トークンは保存せず、2 回目には同じセッションの ID を返して、トークンは取り直させる。
 - 1 回だけの操作の冪等の鍵は、[quick-actions.md](../architecture/quick-actions.md) のとおり Valkey に置く。結果を保管しない操作で、失っても結果が 2 回返るだけだからである。
 
 ### 退けた理由

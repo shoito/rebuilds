@@ -143,7 +143,7 @@ erDiagram
 | `ledger_account_id` | `uuid` | NOT NULL | |
 | `asset` | `text` | NOT NULL | 口座の資産と同じ |
 | `amount` | `numeric(38,0)` | NOT NULL | 借方を正 |
-| `settlement_batch_id` | `uuid` | NULL | 本システムの持ち分の精算の束（[reconciliation-and-trust.md](reconciliation-and-trust.md) の 2.3 節）。空の行の和が精算の待ち |
+| `settlement_batch_id` | `uuid` | NULL | 本システムの持ち分の精算のバッチ（[reconciliation-and-trust.md](reconciliation-and-trust.md) の 2.3 節）。空の行の和が精算の待ち |
 | `created_at` | `timestamptz` | NOT NULL | 見出しと同じ値。分割の鍵 |
 
 - キー：PK `(journal_id, line_no, created_at)`。CHECK：`amount <> 0`。`line_no BETWEEN 1 AND 20`。
@@ -269,7 +269,7 @@ erDiagram
 
 ### 2.9 `fee_schedules`（core）
 
-手数料の表。バージョンつき。中身は署名つきの設定の束（[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）から入れ、財務と PM の承認を要する。定義元：[ADR-0027](../../decisions/0027-fee-schedules-and-rounding.md)、[ADR-0043](../../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)、同 8・19 節。
+手数料の表。バージョンつき。中身は署名つきの設定のバンドル（[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）から入れ、財務と PM の承認を要する。定義元：[ADR-0027](../../decisions/0027-fee-schedules-and-rounding.md)、[ADR-0043](../../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)、同 8・19 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

@@ -351,7 +351,7 @@ stateDiagram-v2
 2. **見つかった**：その結果（承認・拒否）を反映する。承認なら、`capture_method` に従って通常どおり進む。
 3. **見つからない**：コネクタの「処理済みなら必ず照会で見える」時間（能力の `inquiry_consistency_window`）を過ぎてから、同じ参照番号で取り消し（リバーサル）を送る。取り消しが受理されたら `reversed` にし、PaymentIntent を `requires_payment_method`（`decline_code = processing_error`）に戻す。
 4. **照会も取り消しもできない**（コネクタの障害）：`processing` のまま待つ。顧客にも加盟店にも失敗と言わない。24 時間を超えたら SEV2 とし、runbook の `unknown-outcome-backlog.md`（E3 で作る。[runbooks/README.md](../runbooks/README.md)）の手順で、コネクタの窓口に参照番号で確認する。
-5. **最後の網**：コネクタの精算ファイルとの照合（[payouts-and-reconciliation.md](payouts-and-reconciliation.md)）で、こちらに成功の記録がない売上が見つかったら、自動で取り消し・返金し、SEV2 とする。
+5. **最後の守り**：コネクタの精算ファイルとの照合（[payouts-and-reconciliation.md](payouts-and-reconciliation.md)）で、こちらに成功の記録がない売上が見つかったら、自動で取り消し・返金し、SEV2 とする。
 
 次の図は、結果不明になってから、照会を繰り返し、取り消し（リバーサル）か SEV2 に至るまでを時刻の順に示す。
 

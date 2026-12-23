@@ -37,7 +37,7 @@ PoP の選び方：
 - 端末のクライアント（`<brand>-client`）は、端末の中で TCP の 80・443 の接続を捕まえ、接続ごとに 1 つの流れとして PoP に運ぶ。流れの最初に、元の送り先（IP、ポート、捕まえたときの DNS の名前）を付ける。
 - 運ぶ層は HTTP/3。PoP への最初の接続で UDP/443 が 3 秒で通らなければ、HTTP/2 over TLS（TCP/443）に切り替え、そのネットワークではしばらく（既定 1 時間）HTTP/2 を使う。
 - クライアントと PoP の認証は、端末ごとのクライアント証明書による相互 TLS（鍵は端末の TPM・Secure Enclave に置き、外に出さない）。証明書はテナントと端末と利用者に結び付く（[ADR-0012](0012-identity-federation-and-user-binding.md)）。
-- 捕まえない通信（例外）：PoP 自身と GSLB の宛先、テナントの IdP（再ログインのため）、捕らわれのポータル（captive portal）の検出、RFC 1918 の宛先、テナントが指定した宛先（会議の音声と映像の宛先など）。例外の一覧は、ポリシーと同じ束で配る（[ADR-0006](0006-policy-model-and-compilation.md)）。
+- 捕まえない通信（例外）：PoP 自身と GSLB の宛先、テナントの IdP（再ログインのため）、キャプティブポータル（captive portal）の検出、RFC 1918 の宛先、テナントが指定した宛先（会議の音声と映像の宛先など）。例外の一覧は、ポリシーと同じバンドルで配る（[ADR-0006](0006-policy-model-and-compilation.md)）。
 - 会社の端末でない場合と、クライアントを入れられない場所は、PAC ファイルと明示のプロキシ（テナントごとの `proxy-<tenant>.<brand>.<domain>` の TCP 443、PAC の `HTTPS` の型を使えないブラウザには `proxy.<brand>.<domain>` の TCP 8080。テナントの決め方は [ADR-0055](0055-explicit-proxy-authentication.md)）で受ける。利用者の認証は IdP への転送と、テナントの認証のドメインの Cookie で行う（[ADR-0012](0012-identity-federation-and-user-binding.md)）。
 
 ### PoP の選び方と切り替え
@@ -66,6 +66,6 @@ PoP の選び方：
 
 ## Confirmation
 
-- 試験：UDP を止めたネットワーク、捕らわれのポータル、PoP の停止、GSLB の停止の各場面で、クライアントが決めた順に移ることを、クライアントの模型（`client-sim`）と実機の試験で確かめる。
+- 試験：UDP を止めたネットワーク、キャプティブポータル、PoP の停止、GSLB の停止の各場面で、クライアントが決めた順に移ることを、クライアントの模型（`client-sim`）と実機の試験で確かめる。
 - 計測：PoP の切り替えの時間（NFR-005）を、見張りの端末で常に測る（[runbooks/README.md](../runbooks/README.md)）。
 - レビュー：専用の送り出しの IP が 2 つのテナントに割り当てられていないことを、DB の一意の制約で止める。

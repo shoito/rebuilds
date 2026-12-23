@@ -60,7 +60,7 @@
 
 ### 4.1 封筒
 
-プレイヤーは出来事を最大 50 件の束にして `POST /v1/events` に送る。ヘッダーに `<Brand>-Playback-Token`（[ADR-0023](../decisions/0023-playback-token-and-qoe-metrics.md)）を付ける。
+プレイヤーは出来事を最大 50 件のバッチにして `POST /v1/events` に送る。ヘッダーに `<Brand>-Playback-Token`（[ADR-0023](../decisions/0023-playback-token-and-qoe-metrics.md)）を付ける。
 
 | 欄 | 中身 |
 | --- | --- |
@@ -86,7 +86,7 @@ sequenceDiagram
     participant C as event-collector
     participant M as MSK watch-events
     participant R as MSK watch-events-rejected
-    P->>C: POST /v1/events（束、再生のトークン）
+    P->>C: POST /v1/events（バッチ、再生のトークン）
     C->>C: トークンの署名と期限、v と sid の一致
     C->>C: IP を /24・/48 に粗くし ASN と都道府県を足す
     C->>C: 端末の識別子を日の塩でハッシュし直す
@@ -95,10 +95,10 @@ sequenceDiagram
     else 署名の誤り・期限切れ・形の誤り
         C->>R: 理由のコードだけ（中身を捨てる）
     end
-    C-->>P: 202（束ごと）
+    C-->>P: 202（バッチごと）
 ```
 
-- 受け口は確かめて書くだけで、数えない。束の中の 1 件の形が誤っていても、他の件は書く。
+- 受け口は確かめて書くだけで、数えない。バッチの中の 1 件の形が誤っていても、他の件は書く。
 - 署名に失敗した出来事は捨てるが、数を `watch-events-rejected` に理由のコードで残す（偽造の量を見るため）。
 - 1 秒に 1 端末 2 件、1 セッション 2,000 件を超えた分は 429 で返す（[playback-and-abr.md](playback-and-abr.md) の 10 節の 1 分 120 件と合わせる）。
 - 生の IP アドレスは、流れの判定のため `ip_raw_enc`（KMS のデータキーで暗号化、1 時間ごとに鍵を捨てる）として 1 時間だけ持つ。Parquet には粗くした値だけを書く（**法務の確認待ち：L5**）。
@@ -301,7 +301,7 @@ public(video) = Σ daily_final(d)          （d ≤ 最後に締めた日 D）
 
 | 対象 | 値 |
 | --- | --- |
-| 1 回の送信の束 | 50 件、64 KB |
+| 1 回の送信のバッチ | 50 件、64 KB |
 | 1 件の大きさ | 4 KB（[playback-and-abr.md](playback-and-abr.md) の 10 節） |
 | 1 セッションの出来事 | 2,000 件 |
 | 心拍の区間の数 | 1 件に 8 |

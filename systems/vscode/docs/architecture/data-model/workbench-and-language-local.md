@@ -79,7 +79,7 @@ erDiagram
 | `layout_tree` | 区画の木と、欄の幅 |
 | `tabs` | `WorkspaceUri`、カーソル、巻き位置、折りたたみ、折り返し |
 | `document_overrides` | 利用者が選んだ文字コードと言語（`WorkspaceUri` ごと） |
-| `terminals` | シェルの種類、始まりのフォルダー、札の名前。画面の中身と履歴は書かない |
+| `terminals` | シェルの種類、始まりのフォルダー、タブの名前。画面の中身と履歴は書かない |
 
 - 変わってから 1 秒後にまとめて書く。壊れたら `ui.json.bad` に名前を変え、空の並びで開く。
 - `last_opened_at` だけは、窓を開いた時に必ず書く。

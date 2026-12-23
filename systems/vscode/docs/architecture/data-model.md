@@ -44,13 +44,13 @@
 | 手元のデータの場所 | 3 節 | ファイルごとに 1 つのプロセス |
 | OS の鍵の保管 | 提供者の鍵、拡張の秘密 | `main` の `secret-broker` |
 | Aurora PostgreSQL（`prod`、東京。大阪に写し） | `registry` と `delivery` のスキーマ | `registry-api`、リリースの道具 |
-| S3（`prod`、東京と大阪） | 束、文法の WASM、アプリ、署名した目録 | 束は `registry-api`、目録は `metadata-signer` |
+| S3（`prod`、東京と大阪） | バンドル、文法の WASM、アプリ、署名した目録 | バンドルは `registry-api`、目録は `metadata-signer` |
 | `signing-prod` の DB と KMS | 署名の依頼、番号、資格の写し、鍵 | `metadata-signer` |
 | `telemetry` の S3 | 計測、異常終了、更新の結果、記号の表 | `telemetry-intake`、集計、リリースの道具（記号の表だけ） |
 | `watch` の S3（大阪） | 見張りの結果、段階の判定の入力と結果 | 見張り、判定の部品。入力は `prod` と `telemetry` の集計（書くだけ） |
 | `security` の S3 | 署名の記録、`operator_audit` の写し | 足すだけ |
 
-**メモリだけに持つもの**（落ちたら消えてよい）：開いた文書の本文と取り消しの履歴、`last_synced`、ファイルの一覧と監視の状態、`op_id` の結果（1,000 件・10 分）、Git の倉庫の状態と 1 回限りの札、`ApprovalTicket`（10 分）、端末の画面と履歴、拡張の `Activating` などの短い状態。
+**メモリだけに持つもの**（落ちたら消えてよい）：開いた文書の本文と取り消しの履歴、`last_synced`、ファイルの一覧と監視の状態、`op_id` の結果（1,000 件・10 分）、Git のリポジトリの状態と 1 回限りのトークン、`ApprovalTicket`（10 分）、端末の画面と履歴、拡張の `Activating` などの短い状態。
 
 **どこにも持たないもの**：公開者の長く使えるトークン、公開者の本人の確認の書類、端末と入れた拡張の組、更新の結果の端末の ID、CDN の記録の IP アドレス、起動した子の引数、設定の `exec` の値の写し。
 
@@ -108,7 +108,7 @@
 | `extension_state/` | `main` | F | 同上 | `store_meta` | 50 MB の内 | 拡張を消して 30 日 |
 | `recovery/`（`inplace-*` を除く） | `main` の復元のスレッド | A と R | 読める所まで戻し、残りは `quarantine/` | `meta`・`base`・`log` の頭 | 2 GB で知らせる | **時間では消さない**。保存か、捨てた時 |
 | `recovery/<doc_no>/inplace-<op_id>/` | 保存する `workspace-host` | I と印 | DT-DUR-003 | `meta` に従う | 文書の 2 倍 | 書き終えた後 |
-| `extensions/<ID>/<version>/` | 頼まれた `workspace-host`。消すのは `main` | I | ハッシュが合わなければ取り直す | 束の `manifest` | 拡張ごとに 200 MB | 使わない前のバージョンはすぐ。拡張を消した時 |
+| `extensions/<ID>/<version>/` | 頼まれた `workspace-host`。消すのは `main` | I | ハッシュが合わなければ取り直す | バンドルの `manifest` | 拡張ごとに 200 MB | 使わない前のバージョンはすぐ。拡張を消した時 |
 | `language-servers/`・`module-cache/` | 同上 | I | 取り直す・作り直す | 番号を名前に持つ | サーバー 1 つ 1 GB | どの行も指さなくなった時 |
 | `tuf/ext-repo/` | `main` | R | `root` が読めれば取り直す。`root` は同梱のものから進める | あり | `control` 1 MB | 上書き |
 | `<APP>/slots.json`・`attempts.log` | `launcher` | R・A | `good/` と `attempts.log` から作り直す | あり | 100 件 | 上書き |
@@ -306,9 +306,9 @@ sequenceDiagram
     participant S as metadata-signer
     participant T as 端末の main
 
-    P->>R: OIDC と束の SHA-256
+    P->>R: OIDC とバンドルの SHA-256
     R->>DB: publish_credentials（15 分・1 回）
-    P->>R: 束
+    P->>R: バンドル
     R->>DB: extension_versions、publication_evidence、outbox
     R->>C: 検査の依頼
     C-->>R: 署名した結果、文法の WASM のハッシュ
@@ -365,7 +365,7 @@ flowchart LR
 | I4 | 確認待ちの番の控えは、期限でも上限でも消えない | 掃除の条件、`pending` | 掃除の後の突き合わせ |
 | I5 | 信頼の記録が壊れても、許す側に倒れない | `trust.sqlite` を空で始める | 壊した見本 |
 | I6 | 1 つ前のアプリが、今の手元の全部を読める | `min_reader_format` | PROP-UPD-003 |
-| I7 | `(拡張, バージョン)` に結ぶ束のハッシュは変わらない | トリガー、`signed_bundle_index` | 1 時間ごとの照らし合わせ |
+| I7 | `(拡張, バージョン)` に結ぶバンドルのハッシュは変わらない | トリガー、`signed_bundle_index` | 1 時間ごとの照らし合わせ |
 | I8 | 目録に載るバージョンには、証拠と、署名の付いた検査の結果がある | `metadata-signer` | 同上（PROP-REG-001） |
 | I9 | 2 人の承認は、違う 2 人が、同じ中身のハッシュに答えたもの | `approvals` の一意、署名の側の数え直し | 同じ人の 2 回、中身の差し替えで署名 0 |
 | I10 | 人の応答は 1 回だけ使える | `challenge_nonce`・`assertion_id` の一意 | 使い回しの試験 |
@@ -393,7 +393,7 @@ flowchart LR
 
 - `signing-prod` の DB の種類。量は小さい。要るのは、強い一意の制約と、大阪から読める写し（[infrastructure.md](infrastructure.md) の実装の前に決める）。
 - 公開者の画面のログインのセッションの形。公開と資格の変更は毎回パスキーを求めるので、セッションだけでは公開できない。
-- `reports.contact` の 90 日、拒んだ束の 30 日、CDN の目録の要求の元の行の 7 日は、この工程の案である。L1・L3・L8 の後に見直す。
+- `reports.contact` の 90 日、拒んだバンドルの 30 日、CDN の目録の要求の元の行の 7 日は、この工程の案である。L1・L3・L8 の後に見直す。
 - S2（拡張 5,000）での `extension_download_counts` の分け方と、検索の索引。
 - macOS の `fullfsync` での 1 回の取引の時間は**未検証**。AI の番と控えの書き込みに効く。基準の機械で測る（E1）。
 
@@ -404,5 +404,5 @@ flowchart LR
 | 場所 | 食い違い | 決まった形 |
 | --- | --- | --- |
 | ADR-0080・0070 と ADR-0084 | 沈黙の計算と自動の停止には、`prod` の取得の数、`telemetry` の更新の結果、`signing-prod` の「0 にするだけ」の 3 つが要る。しかし `telemetry` と `prod` に経路がない | `watch` に集めて判定する（DOC-061。ADR-0084） |
-| [extension-registry.md](extension-registry.md) 4.9 節と ADR-0080 | 導入の数は「同じ網からの繰り返しを 1 に数える」とあるが、CDN の記録に IP アドレスを書かない | 除かずに数え、「取得の数」と呼ぶ（DOC-062） |
+| [extension-registry.md](extension-registry.md) 4.9 節と ADR-0080 | 導入の数は「同じネットワークからの繰り返しを 1 に数える」とあるが、CDN の記録に IP アドレスを書かない | 除かずに数え、「取得の数」と呼ぶ（DOC-062） |
 | [workspace-and-files.md](workspace-and-files.md) 4.2 節と [workbench-and-settings.md](workbench-and-settings.md) の DT-WB-003 | `workspace-host` の起動し直しの待ちが、0・1・4 秒と 0.5・1・2・4 秒で違う | DT-WB-003 を正本にし、0.5・1・2・4 秒に揃えた（DOC-063） |

@@ -33,7 +33,7 @@ date: 2026-10-10
 
 - `CreateMultipartUpload` で CRC64NVME と `FULL_OBJECT` を指定する。クライアントはファイルを読みながら全体の CRC64NVME を計算し、`complete` で渡す。サーバーはそれを `CompleteMultipartUpload` に渡し、S3 が照合する。
 - 部分の URL を出す前に、クライアントは部分の MD5 と CRC64NVME を出す。サーバーは記録し、署名に `content-length`・`content-md5`・`x-amz-checksum-crc64nvme` を含める。値の違う本体は S3 が拒む。
-- `complete` では、`ListParts` の全頁で番号 1..N・大きさ・チェックサムが記録と合うことを確かめてから S3 の完了を呼ぶ。足りなければ 409 と番号の一覧を返す。
+- `complete` では、`ListParts` の全ページで番号 1..N・大きさ・チェックサムが記録と合うことを確かめてから S3 の完了を呼ぶ。足りなければ 409 と番号の一覧を返す。
 - 作成の時に SHA-256 を渡されたら、S3 の完了の後に `verifying` にし、範囲の GET を並べて順に読み直す。合えば `completed`、違えばオブジェクトを消して `rejected`。セッションが `completed` になった時を「完了」とする。
 - 部分の大きさは作成の時に 1 つに決める。回線の希望（携帯 8 MiB、既定 16 MiB、速い回線 32 MiB）と、10,000 部分の下限の大きいほう。
 - 期限は作成から 7 日、部分の URL は 15 分（ADR-0002 のまま）。部分の確定の要求は S3 を呼ばず、記録だけを書く（NFR-001 の p99 2 秒）。

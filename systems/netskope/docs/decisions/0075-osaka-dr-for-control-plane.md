@@ -7,9 +7,9 @@ date: 2026-12-21
 
 ## Context
 
-制御の面のリージョンの障害の目標は RTO 4 時間・RPO 5 分で、その間データプレーンは最後の束で執行を続ける（[runbooks/README.md](../runbooks/README.md) の 1 節、[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)、[ADR-0004](0004-fail-open-and-fail-closed.md)）。この ADR は、大阪に何をどれだけ用意し、どう再開するかを決める。
+制御の面のリージョンの障害の目標は RTO 4 時間・RPO 5 分で、その間データプレーンは最後のバンドルで執行を続ける（[runbooks/README.md](../runbooks/README.md) の 1 節、[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)、[ADR-0004](0004-fail-open-and-fail-closed.md)）。この ADR は、大阪に何をどれだけ用意し、どう再開するかを決める。
 
-- 制御の面のデータは、テナント・ポリシー・利用者の Aurora、イベントの流れ（MSK、S3、索引）、束の署名の鍵、テナントのデータの鍵（KMS）である。
+- 制御の面のデータは、テナント・ポリシー・利用者の Aurora、イベントの流れ（MSK、S3、索引）、バンドルの署名の鍵、テナントのデータの鍵（KMS）である。
 - PoP の `log-spool` は、イベントを手元に 24 時間ためる（[ADR-0004](0004-fail-open-and-fail-closed.md)、[ADR-0011](0011-event-logs-privacy-and-retention.md)）。
 - 端末の証明書の有効期間は 7 日で、制御の面が止まっても 7 日の間は PoP につながり続ける（[ADR-0012](0012-identity-federation-and-user-binding.md)）。
 
@@ -28,9 +28,9 @@ date: 2026-12-21
 | Aurora（テナント、ポリシー、利用者、監査） | Aurora Global Database の二次。障害の時に昇格する | 5 分以内（写しの遅れが 5 分を超えたら知らせる） |
 | イベント（保管済み） | S3 のリージョンをまたぐ写し（[ADR-0011](0011-event-logs-privacy-and-retention.md) の大阪の写し） | 写しの遅れの分 |
 | イベント（MSK の中、まだ S3 にないもの） | 写さない。PoP の `log-spool` から送り直す（下） | 0（PoP の 24 時間の中なら） |
-| 束の署名の鍵 | `signing-prod` の KMS の写しの鍵（同じ鍵の材料。[ADR-0074](0074-aws-accounts-network-and-direct-connect.md)） | 0 |
+| バンドルの署名の鍵 | `signing-prod` の KMS の写しの鍵（同じ鍵の材料。[ADR-0074](0074-aws-accounts-network-and-direct-connect.md)） | 0 |
 | テナントのデータの鍵 | KMS の写しの鍵。PoP は HSM で包んだものでも開けられる（[ADR-0062](0062-pop-tenant-data-keys-dual-wrap.md)） | 0 |
-| 束（公開済み） | S3 の写し。PoP は手元の束で動き続ける | 0 |
+| バンドル（公開済み） | S3 の写し。PoP は手元のバンドルで動き続ける | 0 |
 | コンテナの画像 | ECR の大阪への写し | 0 |
 | 計算の資源 | Fargate のサービスを 0 台で定義しておく。Terraform の状態は両方のリージョンから読める | — |
 
@@ -42,18 +42,18 @@ date: 2026-12-21
 
 ### 再開の順序
 
-PoP の束と設定は変えずに、制御の面だけを大阪で起こす。順序の正本は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) で、構成は [infrastructure.md](../architecture/infrastructure.md) の 4.6 節にある。
+PoP のバンドルと設定は変えずに、制御の面だけを大阪で起こす。順序の正本は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) で、構成は [infrastructure.md](../architecture/infrastructure.md) の 4.6 節にある。
 
 1. 判断（最大 60 分。障害の見込みが 1 時間を超えるとき）。
 2. Aurora の二次を昇格し、`ops.*` で公開の操作を止めたまま、大阪の Fargate の台数を上げる。
 3. `pop-agent`・`log-spool` の送り先と、管理の画面の名前を大阪へ向ける。
-4. 束の公開、SCIM の受け口、端末の登録を開ける（2 人の承認）。
+4. バンドルの公開、SCIM の受け口、端末の登録を開ける（2 人の承認）。
 5. イベントの送り直しと索引の作り直しを待って、検索と SIEM への書き出しを開ける。
 
 ### 他の案を選ばなかった理由
 
 - **1（パイロットライト）**：費用は最も小さい。しかし、MSK・検索の索引・Fargate のサービスを障害の時に作ることになり、作るのに失敗する場面が増える。4 時間の中に、作る時間と確かめる時間の両方を入れる余裕が小さい。
-- **3（アクティブ・アクティブ）**：RTO は短い。しかし、ポリシーの公開の順序（束の ID の巻き戻しの検査）とテナントの設定の書き込みを、2 つのリージョンで食い違わないようにする仕組みが要る。データプレーンが制御の面の障害で影響を受けない以上、制御の面の数時間の停止は、ポリシーの公開と検索が止まるだけで済む。
+- **3（アクティブ・アクティブ）**：RTO は短い。しかし、ポリシーの公開の順序（バンドルの ID の巻き戻しの検査）とテナントの設定の書き込みを、2 つのリージョンで食い違わないようにする仕組みが要る。データプレーンが制御の面の障害で影響を受けない以上、制御の面の数時間の停止は、ポリシーの公開と検索が止まるだけで済む。
 
 ## Consequences
 

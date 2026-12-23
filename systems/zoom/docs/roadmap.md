@@ -17,7 +17,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 
 | Epic | 目的 | 状態 |
 | --- | --- | --- |
-| E1 基盤と品質の計測 | AWS のアカウントと網（`media-prod`、BYOIP、追跡しないセキュリティグループ）、制御の側の基盤、RLS、KMS、監査ログ、CI とメディアのパス、netem のラボと PR の品質の報告、品質の報告の経路、フラグと Web の段階的な配信 | 設計中 |
+| E1 基盤と品質の計測 | AWS のアカウントとネットワーク（`media-prod`、BYOIP、追跡しないセキュリティグループ）、制御の側の基盤、RLS、KMS、監査ログ、CI とメディアのパス、netem のラボと PR の品質の報告、品質の報告の経路、フラグと Web の段階的な配信 | 設計中 |
 | E2 会議の骨格と Web クライアント（ベータ） | 会議の作成と参加、Meeting Actor、シグナリング、Media Node と割り当て、ICE・TURN、音声と映像の基本、Web クライアント、主催者のログイン、AMI と ASG | 未着手（社外の公開は E3 の守りと法務：L1・L5 の後） |
 | E3 会議の安全と主催者の操作 | 待合室とパスコードの不変条件、主催者の操作、ban、一時停止、報告、流量の制限と推測の防御 | 未着手（報告の添付は法務：L2） |
 | E4 メディアの品質と帯域の適応 | RED、下りの割り当て、音声の絞り込み、キーフレーム、話者、SVC、`mos_est` の係数、フリーズの SLI | 未着手 |
@@ -106,7 +106,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `prejoin-preview` | プレビュー、端末の選択、前回の設定 |
 | `device-switching` | 端末の切り替え |
 | `gallery-view-hints` | 表示の大きさの送信、タブが隠れたときの停止 |
-| `network-path-matrix-tests` | 網の条件ごとの経路の試験を CI で |
+| `network-path-matrix-tests` | ネットワークの条件ごとの経路の試験を CI で |
 | `preflight-network-check` | 「回線を確かめる」 |
 | `customer-firewall-doc` | 規則の公開と `ip-ranges.json` |
 | `cross-org-read-denial-suite` | 組織をまたぐ読み取りの拒否の試験 |

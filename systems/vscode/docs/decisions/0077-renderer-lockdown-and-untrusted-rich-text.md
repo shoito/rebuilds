@@ -3,7 +3,7 @@ status: proposed
 date: 2026-12-23
 ---
 
-# ADR-0077: 画面のプロセスを網から切り、外から来た文は決まった部品の木に変えて描く
+# ADR-0077: 画面のプロセスをネットワークから切り、外から来た文は決まった部品の木に変えて描く
 
 ## Context
 
@@ -21,7 +21,7 @@ date: 2026-12-23
 
 ### `renderer`
 
-- CEF の砂場を有効にする。読み込む先は、アプリに入れたファイルを返す専用のスキームだけ。`main` の側の要求の処理で、ほかのスキームへの要求を全部落とす。
+- CEF のサンドボックスを有効にする。読み込む先は、アプリに入れたファイルを返す専用のスキームだけ。`main` の側の要求の処理で、ほかのスキームへの要求を全部落とす。
 - CSP は `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'`。文字列からコードと HTML を作る道を持たない。
 - 移動、新しい窓、ダウンロード、カメラなどの権限の要求を、全部拒む。リリースのビルドで、開発者の道具の遠隔の接続を切る。
 - `ui-protocol` の入口は、`renderer` を信用しない入力として扱う。`renderer` が送れるのは入力と利用者の操作だけで、パスの直接の読み書きと、プログラムの起動の指示を持たない。

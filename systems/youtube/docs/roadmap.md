@@ -171,7 +171,7 @@ E1〜E15 が MVP（S1）。領域の文書の「Story の候補」は、この�
 
 | Story | 内容 |
 | --- | --- |
-| `fingerprint-poc` | PoC：音声の山の密度、映像のハッシュの間隔、索引のメモリー、歪めた参照での再現率 |
+| `fingerprint-poc` | PoC：音声のピークの密度、映像のハッシュの間隔、索引のメモリー、歪めた参照での再現率 |
 | `rights-owner-onboarding` | 権利者の審査と登録、権利者の RLS |
 | `reference-ingest` | 参照のアップロード、指紋、索引への追加、所有の衝突 |
 | `audio-fingerprint-v1` | 音声の指紋（ADR-0008） |

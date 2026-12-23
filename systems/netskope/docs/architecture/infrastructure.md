@@ -1,11 +1,11 @@
 # Infrastructure: Netskope
 
-制御の面の AWS のアカウントと網、PoP と AWS の専用線、束の署名の境界のアカウント、大阪の DR、段階を上げる基準、海外の PoP の設計。全体像は [README.md](README.md) にある。土台は Coinbase の [infrastructure.md](../../../coinbase/docs/architecture/infrastructure.md) と Slack の [infrastructure.md](../../../slack/docs/architecture/infrastructure.md) で、この題材に固有の事情（自前の PoP と AWS の間の経路、束の署名の境界、データプレーンが制御の面に頼らないこと）だけを足す。
+制御の面の AWS のアカウントとネットワーク、PoP と AWS の専用線、バンドルの署名の境界のアカウント、大阪の DR、段階を上げる基準、海外の PoP の設計。全体像は [README.md](README.md) にある。土台は Coinbase の [infrastructure.md](../../../coinbase/docs/architecture/infrastructure.md) と Slack の [infrastructure.md](../../../slack/docs/architecture/infrastructure.md) で、この題材に固有の事情（自前の PoP と AWS の間の経路、バンドルの署名の境界、データプレーンが制御の面に頼らないこと）だけを足す。
 
 | 対象 | 決定 |
 | --- | --- |
 | 制御の面は AWS 東京、データプレーンは東京と大阪のコロケーション | [ADR-0001](../decisions/0001-platform-and-stack.md) |
-| アカウント、束の署名の境界の器、PoP と AWS の専用線と予備の VPN | [ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md) |
+| アカウント、バンドルの署名の境界の器、PoP と AWS の専用線と予備の VPN | [ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md) |
 | 大阪の小さな待機と、イベントの PoP からの送り直し | [ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md) |
 | 海外の PoP の置き方（S2、`decide_after`） | [ADR-0076](../decisions/0076-overseas-pop-placement.md) |
 | PoP のテナントのデータの鍵の包み方 | [ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md) |
@@ -15,17 +15,17 @@ PoP の中の機器の構成、AS と IP のブロック、回線と peering、P
 
 ## 1. 範囲
 
-この領域が持つもの：AWS のアカウントと SCP、制御の面の VPC とサブネット、入口（CloudFront、WAF）、PoP と AWS の専用線と予備の VPN、束の署名の境界のアカウントと `bundle-signer` の器、大阪の待機と DR の構成、環境、段階を上げる基準、海外の PoP の置き方の枠。
+この領域が持つもの：AWS のアカウントと SCP、制御の面の VPC とサブネット、入口（CloudFront、WAF）、PoP と AWS の専用線と予備の VPN、バンドルの署名の境界のアカウントと `bundle-signer` の器、大阪の待機と DR の構成、環境、段階を上げる基準、海外の PoP の置き方の枠。
 
 持たないもの：
 
 | もの | 任せる領域 |
 | --- | --- |
-| PoP の機器、PoP の中の網、AS と IP のブロック、回線、peering、PoP の間の経路 | pop-and-network |
+| PoP の機器、PoP の中のネットワーク、AS と IP のブロック、回線、peering、PoP の間の経路 | pop-and-network |
 | HSM の構成と CA の鍵 | [tls-interception.md](tls-interception.md) |
 | ログの取り込みと保管と検索の構成（MSK の区画、索引） | event-logs-alerts-and-siem（Datadog の引き継ぎ） |
 | 台数、インスタンスの型、単価 | capacity |
-| デプロイの方式、束の公開の手順 | delivery |
+| デプロイの方式、バンドルの公開の手順 | delivery |
 | SLI の計測とアラートの実装 | observability |
 
 ## 2. 要件
@@ -45,9 +45,9 @@ PoP の中の機器の構成、AS と IP のブロック、回線と peering、P
 | --- | --- | --- |
 | データプレーンの置き場所 | インラインの通信の処理（クラウドの防火壁、SWG、CASB、ZTNA）は自社の NewEdge に置く。経路、peering、データセンターの場所は自社で決める | [AWS の事例：Netskope](https://aws.amazon.com/solutions/case-studies/netskope-case-study/)（2026-12-21） |
 | AWS に置くもの | 分析のデータ（S3 の Apache Iceberg の表、Redshift）、数百の EKS のクラスタ、MSK のイベントの流れ。NewEdge と AWS は Direct Connect と Transit Gateway でつなぐ | 同上 |
-| 網の大きさ | 125 以上のデータセンター、81 の地域 | 同上（[README.md](README.md) の 1.4 節のデータシートは 120 以上・80 以上） |
+| ネットワークの大きさ | 125 以上のデータセンター、81 の地域 | 同上（[README.md](README.md) の 1.4 節のデータシートは 120 以上・80 以上） |
 | 国の中での処理 | 送り出し、処理、保管、後処理のメタデータを国の中に閉じる構成（約 20 か国。日本は記事に挙がっていない） | [Help Net Security（2026-05-29）](https://www.helpnetsecurity.com/2026/05/29/netskope-newedge-network-enhancements/)（2026-12-21） |
-| 制御の面（管理の画面、ポリシー）の置き場所、DR の目標、束の署名の仕組み | 公式の資料で確かめられなかった | **未検証** |
+| 制御の面（管理の画面、ポリシー）の置き場所、DR の目標、バンドルの署名の仕組み | 公式の資料で確かめられなかった | **未検証** |
 
 本家と違う振る舞いを選んだものはない。データプレーンを自前の場所に、分析とイベントの流れを AWS に置く形は、本家の事例の形と同じ向きである。
 
@@ -64,7 +64,7 @@ flowchart TB
     shared["shared<br/>ECR、CI の起点、Grafana"]
     nonprod["dev、staging<br/>手元の PoP の組"]
     prod["prod<br/>制御の面（東京と大阪）"]
-    sig["signing-prod<br/>束の署名の鍵と bundle-signer"]
+    sig["signing-prod<br/>バンドルの署名の鍵と bundle-signer"]
     signp["signing-nonprod<br/>試験の署名の鍵"]
     watch["watch<br/>見張りの端末、見張りのテナント<br/>主は大阪"]
     idn["identity<br/>端末の発行の CA の鍵"]
@@ -83,10 +83,10 @@ flowchart TB
 ```
 
 - 人の権限は期限つきの割り当てだけ（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)）。`signing-prod` は署名の承認者だけが入れる。
-- AI エージェントは `prod`・`signing-*`・`watch` と PoP の管理の網に経路を持たない。`dev` で書き、`staging` は読むだけ（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- AI エージェントは `prod`・`signing-*`・`watch` と PoP の管理ネットワークに経路を持たない。`dev` で書き、`staging` は読むだけ（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 - SCP：東京（ap-northeast-1）と大阪（ap-northeast-3）の外のリージョンでの資源の作成と書き込みを、グローバルなサービスの必要な分を除いて禁止する（NFR-014）。
 
-### 4.2 制御の面の網
+### 4.2 制御の面のネットワーク
 
 `prod` の VPC は、東京の 3 つの AZ にまたがる。大阪にも同じ形の VPC を置き、平常の時は Aurora の二次と写しだけが動く（[ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md)）。
 
@@ -117,9 +117,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | 管理の画面と API | `admin.<brand>.<domain>` | CloudFront → WAF → ALB | テナントごとの速さの上限 |
 | SCIM の受け口 | `scim.<brand>.<domain>` | 同上 | テナントの IdP から（[ADR-0012](../decisions/0012-identity-federation-and-user-binding.md)） |
-| PoP から（束の取得、`pop-agent` の報告） | `policy-service` | Transit Gateway → 内部の ALB | 相互 TLS（PoP ごとの証明書） |
+| PoP から（バンドルの取得、`pop-agent` の報告） | `policy-service` | Transit Gateway → 内部の ALB | 相互 TLS（PoP ごとの証明書） |
 | PoP から（イベント） | MSK | Transit Gateway → MSK の内部の受け口 | 相互 TLS。`log-spool` が圧縮して送る |
-| 束の署名 | `signing-prod` | PrivateLink | `policy-service`・`catalog-service` の役割だけ |
+| バンドルの署名 | `signing-prod` | PrivateLink | `policy-service`・`catalog-service` の役割だけ |
 | 提供者（URL の分類の供給、ML の分類器） | 提供者の API | NAT と FQDN の許可の一覧 | url-categories-and-threat-protection の領域 |
 | テナントの SIEM | テナントの受け口 | `siem-export` の NAT（固定の IP） | テナントが許可の一覧に入れられるよう、東京と大阪の IP を最初から公開する |
 
@@ -134,21 +134,21 @@ flowchart LR
 | --- | --- | --- |
 | 平常 | 専用線 2 本（東京へ） | すべて |
 | 専用線の 1 本の障害 | 残る 1 本 | すべて（4.5 節のとおり 1 本で足りる） |
-| 専用線の 2 本の障害 | 予備の VPN | イベント、束の取得、`pop-agent` の報告。計測は間引く。「後で調べる」の写しは止め、障害の時の決定表に従う |
+| 専用線の 2 本の障害 | 予備の VPN | イベント、バンドルの取得、`pop-agent` の報告。計測は間引く。「後で調べる」の写しは止め、障害の時の決定表に従う |
 | 制御の面の大阪への切り替え | 専用線 2 本（大阪へ） | すべて。PoP の側の物理の経路は変えない |
 
 - 予備の VPN へ移るのは BGP の経路の重みによる自動の切り替え。戻りも自動。
 - 経路の変更（BGP の設定、経路の重み）は Ops の 2 人の承認で適用する（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 
-### 4.4 束の署名の境界
+### 4.4 バンドルの署名の境界
 
-束の署名は `signing-prod` の `bundle-signer` だけが行う。署名の前に何を確かめるか（テナントのポリシーの束は管理者の再認証の応答と翻訳し直しの一致、目録と分類と信頼の一覧の束は本システムの 2 人の承認）と、連番と配布は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)（policy-model-and-engine の領域）が決める。この領域は器を持つ（[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)）。
+バンドルの署名は `signing-prod` の `bundle-signer` だけが行う。署名の前に何を確かめるか（テナントのポリシーのバンドルは管理者の再認証の応答と翻訳し直しの一致、目録と分類と信頼の一覧のバンドルは本システムの 2 人の承認）と、連番と配布は [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)（policy-model-and-engine の領域）が決める。この領域は器を持つ（[ADR-0074](../decisions/0074-aws-accounts-network-and-direct-connect.md)）。
 
 | 器 | 中身 |
 | --- | --- |
 | アカウント | `signing-prod`（本番）、`signing-nonprod`（試験）。入れるのは署名の承認者だけ |
 | 経路 | `prod` の `policy-service`・`catalog-service`・`identity-sync` から PrivateLink の署名の依頼の API だけ |
-| 署名の鍵 | KMS の非対称鍵（ECDSA P-256）。束の種類ごとに分ける（ポリシーと共通の束、ID の差分、`threat-fastpath`。[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)）。東京を主、大阪に写し（同じ鍵の材料）。使用の権限は `bundle-signer` の役割だけ |
+| 署名の鍵 | KMS の非対称鍵（ECDSA P-256）。バンドルの種類ごとに分ける（ポリシーと共通のバンドル、ID の差分、`threat-fastpath`。[ADR-0070](../decisions/0070-key-inventory-and-rotation.md)）。東京を主、大阪に写し（同じ鍵の材料）。使用の権限は `bundle-signer` の役割だけ |
 | 境界の中の表 | テナントごとの連番 `bundle_seq`、管理者の役割の写し（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。境界の中の DB に置き、大阪へ写す |
 | 記録 | 署名の記録を `log-archive` へ送る。毎週見直す（[runbooks/README.md](../runbooks/README.md) の定期の作業） |
 
@@ -160,12 +160,12 @@ flowchart LR
 | --- | --- | --- |
 | イベント（業務時間の最大、圧縮の前） | 約 560 Mbps | 7 万件/秒 × 1 KB × 8 |
 | イベント（圧縮の後） | 約 84 Mbps | 1 日 1 TB が 150 GB になる比（0.15）を当てた |
-| 束の全部の取り直し（PoP の作り直し） | 約 1.9 GiB | 30 テナント × 64 MiB（束の上限。[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。1 Gbps で約 16 秒 |
+| バンドルの全部の取り直し（PoP の作り直し） | 約 1.9 GiB | 30 テナント × 64 MiB（バンドルの上限。[ADR-0006](../decisions/0006-policy-model-and-compilation.md)）。1 Gbps で約 16 秒 |
 | 「後で調べる」の写し | 最大 1 Gbps を割り当てる | 量は dlp の領域で見積もる。割り当てを超えた写しは送り出しを待たせる |
 | 計測とトレース | 100 Mbps 以下 | observability の領域で見積もる |
 | 合計（平常の最大） | 約 1.2 Gbps | 専用線 1 本の約 12% |
 
-- 平常の最大でも専用線 1 本の 2 割に届かないので、1 本の障害でも流れは変わらない。予備の VPN（インターネット、1 Gbps の契約を置いた）でも、イベント（圧縮の後 84 Mbps）と束の取得は運べる。
+- 平常の最大でも専用線 1 本の 2 割に届かないので、1 本の障害でも流れは変わらない。予備の VPN（インターネット、1 Gbps の契約を置いた）でも、イベント（圧縮の後 84 Mbps）とバンドルの取得は運べる。
 - イベントは `log-spool` が圧縮して送る（event-logs-alerts-and-siem の領域で圧縮の方式を決める）。
 
 ### 4.6 大阪の DR
@@ -177,8 +177,8 @@ flowchart LR
 | Aurora | Aurora Global Database の二次 | 5 分以内 |
 | イベント（保管済み） | S3 のリージョンをまたぐ写し | 写しの遅れの分 |
 | イベント（まだ S3 にないもの） | PoP の `log-spool` から送り直す | 0（PoP の 24 時間の中なら） |
-| 束の署名の鍵、テナントのデータの鍵 | KMS の写しの鍵 | 0 |
-| 束（公開済み）、コンテナの画像 | S3・ECR の写し | 0 |
+| バンドルの署名の鍵、テナントのデータの鍵 | KMS の写しの鍵 | 0 |
+| バンドル（公開済み）、コンテナの画像 | S3・ECR の写し | 0 |
 | Fargate のサービス | 0 台で定義しておく | — |
 
 RTO 4 時間の予算（本システムの値。訓練で測る）：
@@ -195,13 +195,13 @@ gantt
     大阪の Fargate の台数を上げる :s2, after s1, 30m
     pop-agent と log-spool と管理の画面の名前を大阪へ :s3, after s2, 15m
     section 再開
-    束の公開、SCIM、端末の登録を開ける :r1, after s3, 15m
+    バンドルの公開、SCIM、端末の登録を開ける :r1, after s3, 15m
     イベントの送り直しと索引の作り直し :r2, after s3, 90m
     検索と SIEM への書き出しを開ける :milestone, r3, after r2, 0m
 ```
 
-- 判断の 60 分は、runbook の「障害が 1 時間を超える見込み」に合わせる。束の公開の再開まで 2 時間 15 分、検索の再開まで 3 時間 30 分で、30 分を余裕にする。
-- この間、社員の通信には影響しない。PoP は最後の束で執行を続け、端末の証明書は 7 日の有効期間の中でつながり続ける（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。
+- 判断の 60 分は、runbook の「障害が 1 時間を超える見込み」に合わせる。バンドルの公開の再開まで 2 時間 15 分、検索の再開まで 3 時間 30 分で、30 分を余裕にする。
+- この間、社員の通信には影響しない。PoP は最後のバンドルで執行を続け、端末の証明書は 7 日の有効期間の中でつながり続ける（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。
 - 東京へ戻すのは、平日の昼に同じ手順で行う。
 
 ### 4.7 例：制御の面の 20 時間の停止からの追いつき
@@ -218,7 +218,7 @@ gantt
 | 欠けの照らし合わせ | PoP の書いた数と保管の数の差 0.01% 以下（NFR-010） | 時間の窓ごとに照らす |
 
 - 20 時間は runbook の「PoP の手元の保管が 20 時間分を超えたら、ログの欠けの見込みを顧客に知らせるかを PM と決める」の境に当たる。この場面では 24 時間に届く前に戻ったので、欠けは出ない。
-- 送り直しの帯域を絞るのは、平常の流れ（束の知らせと取得、計測）を遅らせないためである。
+- 送り直しの帯域を絞るのは、平常の流れ（バンドルの知らせと取得、計測）を遅らせないためである。
 
 ### 4.8 環境とデータ
 
@@ -254,7 +254,7 @@ gantt
 
 [ADR-0076](../decisions/0076-overseas-pop-placement.md) は `decide_after`（S2 の手配を始めるとき）で、推奨の形だけを書いている。
 
-- 海外の PoP も日本の制御の面に従える。束と署名の鍵は日本と同じ。
+- 海外の PoP も日本の制御の面に従える。バンドルと署名の鍵は日本と同じ。
 - テナントは、海外の PoP の利用を国ごとに有効にする（既定は無効）。テナントの CA の鍵は、有効にした国の PoP の HSM へだけ写す（法務の L6）。
 - イベントは日本へ送って置く（[ADR-0011](../decisions/0011-event-logs-privacy-and-retention.md)）。海外の PoP の手元の 24 時間の保管と、「後で調べる」の写しの扱いは法務の L4 に従う。
 
@@ -263,12 +263,12 @@ gantt
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
 | 専用線の 1 本 | BGP のセッションの断、回線の計測 | 残る 1 本で全量 | 回線の事業者の修理 |
-| 専用線の 2 本 | 同上 | 予備の VPN でイベントと束の取得。「後で調べる」の写しは止め、障害の時の決定表に従う | 同上。VPN の使用が 4 時間を超えたら Ops の責任者に上げる |
-| 専用線と VPN の両方 | `pop-agent` の報告の途絶、`watch` の心拍 | データプレーンは最後の束で執行を続ける。イベントは `log-spool` にためる（24 時間） | 経路の回復の後に送り直す（4.7 節） |
+| 専用線の 2 本 | 同上 | 予備の VPN でイベントとバンドルの取得。「後で調べる」の写しは止め、障害の時の決定表に従う | 同上。VPN の使用が 4 時間を超えたら Ops の責任者に上げる |
+| 専用線と VPN の両方 | `pop-agent` の報告の途絶、`watch` の心拍 | データプレーンは最後のバンドルで執行を続ける。イベントは `log-spool` にためる（24 時間） | 経路の回復の後に送り直す（4.7 節） |
 | 東京の 1 つの AZ | AWS の Health Dashboard、ALB の健康の検査 | 残る 2 つの AZ で動く。Aurora は別の AZ へ切り替わる | 自動 |
 | 東京のリージョン | 同上、`watch`（主は大阪） | データプレーンは影響なし。1 時間を超える見込みで大阪へ切り替える | [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)、4.6 節 |
-| `bundle-signer` の停止 | 署名の失敗の率 | 新しい束を公開できない。PoP は前の束で動き続ける（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | `bundle-signer` の再起動。大阪の `bundle-signer` へ切り替え |
-| KMS の東京の障害 | 署名とデータの鍵の操作の失敗 | 束の公開が止まる。PoP は HSM で包んだデータの鍵で動き続ける（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | 大阪の写しの鍵を使う |
+| `bundle-signer` の停止 | 署名の失敗の率 | 新しいバンドルを公開できない。PoP は前のバンドルで動き続ける（[ADR-0006](../decisions/0006-policy-model-and-compilation.md)） | `bundle-signer` の再起動。大阪の `bundle-signer` へ切り替え |
+| KMS の東京の障害 | 署名とデータの鍵の操作の失敗 | バンドルの公開が止まる。PoP は HSM で包んだデータの鍵で動き続ける（[ADR-0062](../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） | 大阪の写しの鍵を使う |
 
 ## 6. 上限
 
@@ -283,16 +283,16 @@ gantt
 
 ## 7. セキュリティ
 
-- **束の署名の鍵**：`signing-prod` に分け、`prod` からは署名の依頼の API だけ。署名の前の確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) に従い、`prod` が乗っ取られてもテナントの IdP の応答なしにはテナントの束を署名させられない（4.4 節）。
+- **バンドルの署名の鍵**：`signing-prod` に分け、`prod` からは署名の依頼の API だけ。署名の前の確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) に従い、`prod` が乗っ取られてもテナントの IdP の応答なしにはテナントのバンドルを署名させられない（4.4 節）。
 - **PoP から制御の面への入り込み**：Transit Gateway の経路表で、PoP から `app` と `stream` の受け口にだけ届く。PoP の証明書での相互 TLS。
 - **データの所在**：SCP で東京と大阪の外への書き込みを止める。提供者への送り出しは FQDN の許可の一覧と、テナントの設定（既定はハッシュだけ。[ADR-0009](../decisions/0009-inspection-engines-boundary.md)）。
-- **エージェントの経路**：`prod`・`signing-*`・`watch`・PoP の管理の網にエージェントの資格を入れない。IAM の検査を CI に置く（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
-- **網の変更**：BGP と経路の重みの変更は Ops の 2 人の承認。エージェントは差分の草案だけ。
+- **エージェントの経路**：`prod`・`signing-*`・`watch`・PoP の管理ネットワークにエージェントの資格を入れない。IAM の検査を CI に置く（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
+- **ネットワークの変更**：BGP と経路の重みの変更は Ops の 2 人の承認。エージェントは差分の草案だけ。
 
 ## 8. テスト
 
 - DR の訓練（半年ごと）：4.6 節の手順を `staging` と本番の予定の作業で行い、RTO と RPO を測る。イベントの送り直しで欠けと重複（ID で除けないもの）が 0。
-- 障害の注入（`staging`）：専用線を 1 本ずつ、次に 2 本とも切り、予備の VPN への切り替えと、イベントと束の取得の継続を確かめる。専用線と VPN の両方を切り、データプレーンの執行が変わらないこと（NFR-006、[quality.md](../quality.md) の 2.2.1 節 A）。
+- 障害の注入（`staging`）：専用線を 1 本ずつ、次に 2 本とも切り、予備の VPN への切り替えと、イベントとバンドルの取得の継続を確かめる。専用線と VPN の両方を切り、データプレーンの執行が変わらないこと（NFR-006、[quality.md](../quality.md) の 2.2.1 節 A）。
 - 拒否の側のテスト：`policy-service`・`catalog-service` の外の役割から、署名の依頼の API に届かない。確かめの中身の拒否の側のテストは policy-model-and-engine の領域（[ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md)）。
 - IAM と SCP の検査（CI）：エージェントと `prod` の役割に `signing-prod` の鍵の使用の権限がない。東京と大阪の外での資源の作成が拒まれる。
 - 帯域：負荷の試験（[quality.md](../quality.md) の 2.2.1 節 H）の間、専用線の使用率を測り、4.5 節の見積もりと比べる。
@@ -301,7 +301,7 @@ gantt
 
 | Story | 内容 | ADR |
 | --- | --- | --- |
-| `aws-accounts-and-network` | 4.1 節のアカウント、SCP、4.2 節の網 | 0074 |
+| `aws-accounts-and-network` | 4.1 節のアカウント、SCP、4.2 節のネットワーク | 0074 |
 | `bundle-signing-boundary` | `signing-prod` のアカウント、PrivateLink の経路、KMS の署名の鍵と大阪の写し、署名の記録の `log-archive` への送り出し（確かめの中身は E6 の `bundle-signer-tenant-policy`） | 0074、0034 |
 | `direct-connect` | 各 PoP の専用線 2 本、Direct Connect Gateway、東京と大阪の Transit Gateway | 0074 |
 | `backup-vpn` | 各 PoP の予備の VPN、BGP の経路の重み、間引きの設定 | 0074 |
@@ -315,7 +315,7 @@ roadmap の E1 の `aws-accounts-and-network`・`bundle-signing-boundary`、E2 �
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| [ADR-0013](../decisions/0013-agent-boundaries.md) の 34 行目は、本番のポリシーの束の署名を「2 人の人の承認でだけ」とし、NFR-003（公開から適用まで p99 60 秒）・[ADR-0006](../decisions/0006-policy-model-and-compilation.md) の 54 行目（`policy-service` の署名の鍵で署名）と読み方が分かれる。テナントのポリシーの束の確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) が決め、この領域はそれに従う | 統合で ADR-0013 と ADR-0006 の文言を ADR-0034 に揃えた（2026-12-21、[design-log.md](design-log.md)）。2026-12-23 に、この読みに決めた（DOC-044） |
+| [ADR-0013](../decisions/0013-agent-boundaries.md) の 34 行目は、本番のポリシーのバンドルの署名を「2 人の人の承認でだけ」とし、NFR-003（公開から適用まで p99 60 秒）・[ADR-0006](../decisions/0006-policy-model-and-compilation.md) の 54 行目（`policy-service` の署名の鍵で署名）と読み方が分かれる。テナントのポリシーのバンドルの確かめは [ADR-0034](../decisions/0034-bundle-signing-sequence-and-distribution.md) が決め、この領域はそれに従う | 統合で ADR-0013 と ADR-0006 の文言を ADR-0034 に揃えた（2026-12-21、[design-log.md](design-log.md)）。2026-12-23 に、この読みに決めた（DOC-044） |
 | 予備の VPN の契約の帯域、専用線の単価 | `pop-cost-poc`（E2） |
 | 「後で調べる」の写しの量 | dlp の領域の見積もり |
 | 取り込みの側の追いつきの速さ（MSK、`log-processor`） | event-logs-alerts-and-siem の領域 |

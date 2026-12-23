@@ -1,9 +1,9 @@
 # Data model: DLP
 
-プロファイル、辞書、完全一致の元、指紋の組、索引の束、例外、誤検知の報告、一致の文脈、後での検査。振る舞いは [dlp.md](../dlp.md)。方針は [ADR-0008](../../decisions/0008-dlp-inline-and-async-boundary.md)・[ADR-0048](../../decisions/0048-dlp-pattern-matching-stages.md)・[ADR-0049](../../decisions/0049-edm-and-fingerprint-index.md)・[ADR-0050](../../decisions/0050-text-extraction-worker-and-unscannable.md)・[ADR-0051](../../decisions/0051-dlp-false-positive-handling.md)。
+プロファイル、辞書、完全一致の元、指紋の組、索引のバンドル、例外、誤検知の報告、一致の文脈、後での検査。振る舞いは [dlp.md](../dlp.md)。方針は [ADR-0008](../../decisions/0008-dlp-inline-and-async-boundary.md)・[ADR-0048](../../decisions/0048-dlp-pattern-matching-stages.md)・[ADR-0049](../../decisions/0049-edm-and-fingerprint-index.md)・[ADR-0050](../../decisions/0050-text-extraction-worker-and-unscannable.md)・[ADR-0051](../../decisions/0051-dlp-false-positive-handling.md)。
 
 - どの表も Aurora のテナントの表（FORCE RLS）。`admin-api` と `dlp-indexer` と後での検査の Worker が書く。
-- プロファイル・辞書・例外は、`compiled` でポリシーのバージョンの `content.objects` に写し、次の公開で PoP に効く（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。索引の本体は写さず、`dlp_index` の束で配る。
+- プロファイル・辞書・例外は、`compiled` でポリシーのバージョンの `content.objects` に写し、次の公開で PoP に効く（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。索引の本体は写さず、`dlp_index` のバンドルで配る。
 - 完全一致の鍵（`edm_hmac`）は `tenant_keys` の行（dlp の `tenant_edm_keys` を合わせた。N10。[tls-and-keys.md](tls-and-keys.md) の 2.3 節）。
 - 完全一致の元の値を持たない。テナントの手元（`dlp-indexer` の画面）で HMAC にして上げる。
 
@@ -130,7 +130,7 @@ erDiagram
 
 ### 2.5 `dlp_index_bundles`
 
-テナントの DLP の索引の束。本体は S3（テナントの `data` の鍵で暗号化）と PoP のディスク。区分 S。
+テナントの DLP の索引のバンドル。本体は S3（テナントの `data` の鍵で暗号化）と PoP のディスク。区分 S。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

@@ -128,7 +128,7 @@
     <p>届いたアプリが本物かどうかを、端末はどう見分けるのでしょうか。通信の途中で書き換えられたかもしれません。使うのは<strong><a class="t" href="#g-signature">デジタル署名</a></strong>です。秘密の鍵を持つ人だけが作れて、対になる公開の鍵を持つ人なら誰でも確かめられる、中身に付ける印です。1 バイトでも変われば、印が合わなくなります。</p>
     <p>では、誰の印なら信じてよいのか。開発者の鍵は、数万人の手元にあります。漏れることも、なくすことも必ず起きます。そこでこの設計は、署名を 2 段にします。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="署名の鎖。開発者が束に署名して提出し、審査で人が承認に署名する。署名の部品は承認の記録とハッシュを自分で確かめ、ストアの鍵で目録に署名し直す。端末はストアの根から確かめ、開発者の鍵は見ない">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="署名の鎖。開発者がバンドルに署名して提出し、審査で人が承認に署名する。署名の部品は承認の記録とハッシュを自分で確かめ、ストアの鍵で目録に署名し直す。端末はストアの根から確かめ、開発者の鍵は見ない">
         <g data-step="1">
           <rect x="20" y="20" width="167" height="44" rx="6" class="v-box"/><text x="103" y="47" class="v-mid v-strong">開発者</text>
           <rect x="217" y="20" width="167" height="44" rx="6" class="v-box"/><text x="300" y="47" class="v-mid v-strong">審査</text>
@@ -159,7 +159,7 @@
       <figcaption>開発者の署名は審査の入口まで、端末が見るのはストアの署名だけ</figcaption>
       <ol class="viz-cap">
         <li>登場するもの。審査と署名は、別の部品が行います。</li>
-        <li>開発者は、提出する束（アプリの全ファイル）に自分の鍵で署名します。</li>
+        <li>開発者は、提出するバンドル（アプリの全ファイル）に自分の鍵で署名します。</li>
         <li>審査を通ると、承認の記録が残ります。人が決めたときは、その人の署名が付きます。</li>
         <li>署名の部品は「承認されました」という連絡を信じません。承認の記録と中身のハッシュを、自分で読んで確かめます。</li>
         <li>合っていれば、中身の一覧である<a class="t" href="#g-manifest">目録</a>（manifest）に、ストアの鍵で署名します。</li>
@@ -178,7 +178,7 @@
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../coinbase/docs/primer/index.html#signing">Coinbase</a>：出金の鍵を別の AWS アカウントに閉じ、境界の中で承認を確かめ直す。ストアの署名の部品も、同じく頼んだ側の言い分を信じない</li>
-      <li><a href="../../../netskope/docs/primer/index.html#bundles">Netskope</a>：規則の束に署名と連番を付け、受け手が巻き戻しを拒む。後で出てくる停止の一覧は、この考え方を引き継いでいる</li>
+      <li><a href="../../../netskope/docs/primer/index.html#bundles">Netskope</a>：規則のバンドルに署名と連番を付け、受け手が巻き戻しを拒む。後で出てくる停止の一覧は、この考え方を引き継いでいる</li>
     </ul></aside>
     <p class="doc-only"><small>設計で効くところ：鍵の表と、漏れたときにすること（DT-KEY-1）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md">ADR-0003</a>、CI の鍵が漏れた例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/signing-and-keys.md">signing-and-keys.md</a> の 6.1 節。</small></p>
   </section>
@@ -186,9 +186,9 @@
   <section class="s" id="review">
     <h2>審査で分かること、分からないこと</h2>
     <p>計算機のアプリを想像してください。審査では、足し算も引き算も正しく動きました。公開の 12 日後、開発者がサーバーの値を 1 つ変えます。すると日本の普通の回線からの端末にだけ、暗号資産の取引の画面が開きます。</p>
-    <p>アプリの束は 1 バイトも変わっていません。審査の目が悪かったのでもありません。<strong>審査の時には、なかった</strong>のです。</p>
+    <p>アプリのバンドルは 1 バイトも変わっていません。審査の目が悪かったのでもありません。<strong>審査の時には、なかった</strong>のです。</p>
     <div class="compare">
-      <div class="good"><h3>審査で見つけやすい</h3><p>既知のマルウェア、壊れた束、説明と合わない権限、起動しない画面、有名なアプリのまね</p></div>
+      <div class="good"><h3>審査で見つけやすい</h3><p>既知のマルウェア、壊れたバンドル、説明と合わない権限、起動しない画面、有名なアプリのまね</p></div>
       <div class="bad"><h3>審査では見つけにくい</h3><p>後からサーバーで変わる中身、審査の環境を見分けておとなしくするもの、狙った人にだけ出る画面</p></div>
     </div>
     <p>設計は 3 つの手を重ねます。</p>
@@ -208,7 +208,7 @@
     <p>そこで、機械だけで決めてよいことを表で限ります。</p>
     <table>
       <tr><th>決めること</th><th>機械だけでよいか</th></tr>
-      <tr><td>壊れた束、必須の項目の抜けでの差し戻し</td><td>よい。直し方を添え、却下とは数えない</td></tr>
+      <tr><td>壊れたバンドル、必須の項目の抜けでの差し戻し</td><td>よい。直し方を添え、却下とは数えない</td></tr>
       <tr><td>既知のマルウェアとの完全な一致での保留</td><td>よい。4 時間以内に人が見る</td></tr>
       <tr><td>危険の低い<strong>更新</strong>の承認</td><td>よい。ただし、3 か月の試しで確かめてから</td></tr>
       <tr><td>新しいアプリの承認</td><td>よくない。必ず人</td></tr>
@@ -230,7 +230,7 @@
     <p>開発者がビルド 42 と、新しい説明文を出しました。審査の間に、公開中の画面の写しも直しました。承認されたのは、どの組み合わせでしょうか。ここがあいまいだと、審査を通った後で中身をすり替えられます。</p>
     <p>「アプリ」という 1 つの言葉を、設計は分けて持ちます。</p>
     <div class="cards">
-      <div class="card"><h3>ビルド（build）</h3><p>提出された束。中身から計算した<a class="t" href="#g-hash">ハッシュ</a>を持ち、二度と変わりません。</p></div>
+      <div class="card"><h3>ビルド（build）</h3><p>提出されたバンドル。中身から計算した<a class="t" href="#g-hash">ハッシュ</a>を持ち、二度と変わりません。</p></div>
       <div class="card"><h3>掲載情報（listing）</h3><p>名前、説明、画面の写し。直すたびに改訂の番号が進みます。</p></div>
       <div class="card"><h3>バージョン（version）</h3><p>利用者に見せるもの。1 つのビルドと、審査を受けた掲載情報を結びます。</p></div>
     </div>
@@ -286,14 +286,14 @@
       <li><strong>21:28</strong>：担当 1 人が A3 と購入の停止を命じます。21:32 には、もう誰も新しく受け取れません。</li>
       <li><strong>21:30</strong>：入れた端末では被害が続いています。担当は A4 を選びます。0.4% なので、承認は 2 人です。</li>
       <li><strong>21:47</strong>：責任者 2 人が、止まる対象と台数を見てから、それぞれパスキーで署名します。</li>
-      <li><strong>21:53</strong>：先に届けた社内の<a class="t" href="#g-canary">見張りの端末</a>で「Y の 212 だけが止まる」ことを確かめ、全体に公開します。</li>
+      <li><strong>21:53</strong>：先に届けた社内の<a class="t" href="#g-canary">監視用の端末</a>で「Y の 212 だけが止まる」ことを確かめ、全体に公開します。</li>
       <li><strong>22:02</strong>：承認から 15 分。オンラインの端末の 95.8% に届きました。</li>
     </ol></div>
     <p>端末に配るのは「Y を消せ」という命令ではありません。止めるものを並べた 1 枚の表、<strong><a class="t" href="#g-stoplist">停止の一覧</a></strong>（stoplist）です。ストアの署名と、進むだけの<a class="t" href="#g-seq">連番</a>が付いています。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="承認から 15 分の内訳。署名に 1 分、見張りの端末での確認に 5 分、公開に 1 分。7 分から合図を 3 分で送り、端末は 7 分から 12 分の間に一覧を取る。残りの 3 分は余り">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="承認から 15 分の内訳。署名に 1 分、監視用の端末での確認に 5 分、公開に 1 分。7 分から合図を 3 分で送り、端末は 7 分から 12 分の間に一覧を取る。残りの 3 分は余り">
         <rect x="25" y="20" width="50" height="44" rx="4" class="v-box"/><text x="50" y="47" class="v-mid">署名</text>
-        <rect x="75" y="20" width="250" height="44" rx="4" class="v-box v-accent"/><text x="200" y="47" class="v-mid">見張りの端末で確かめる</text>
+        <rect x="75" y="20" width="250" height="44" rx="4" class="v-box v-accent"/><text x="200" y="47" class="v-mid">監視用の端末で確かめる</text>
         <rect x="325" y="20" width="50" height="44" rx="4" class="v-box"/><text x="350" y="47" class="v-mid">公開</text>
         <rect x="375" y="76" width="150" height="44" rx="4" class="v-box"/><text x="450" y="103" class="v-mid">合図を送る</text>
         <rect x="375" y="132" width="250" height="44" rx="4" class="v-box v-ok"/><text x="500" y="159" class="v-mid">端末が一覧を取って止める</text>
@@ -304,7 +304,7 @@
         <text x="625" y="220" class="v-mid v-small">12 分</text>
         <text x="775" y="220" class="v-end v-small">15 分</text>
       </svg>
-      <figcaption>急いでいても、見張りの端末での 5 分を先に使う。対象の書き間違いを、全員に配る前に見つけるため</figcaption>
+      <figcaption>急いでいても、監視用の端末での 5 分を先に使う。対象の書き間違いを、全員に配る前に見つけるため</figcaption>
     </figure>
     <p>端末は一覧の全部を取り、<strong>自分の手元で</strong>入っているアプリと照らします。「どのアプリを入れているか」をストアへ送らずに済みます。アプリの一覧からは、病気や信仰まで推し量れるからです。</p>
     <p>そのかわりストアに分かるのは「何番の一覧が届いたか」までです。届いた割合は、この番号で数えます。</p>
@@ -342,7 +342,7 @@
     <div class="quiz" data-answer="3">
       <p class="q">悪いビルド 212 を A2 で取り下げ、前の 211 を配り直しました。すでに 212 を入れた人の端末は、次の更新の確認でどうなるか。</p>
       <div class="opts">
-        <button data-why="ウェブのサービスなら、サーバーを前の版に戻せば全員が戻ります。端末に入ったものは、番号が小さくなる向きには替わりません。">211 が自動で配られ、数時間で全員が正しく戻る</button>
+        <button data-why="ウェブのサービスなら、サーバーを前のバージョンに戻せば全員が戻ります。端末に入ったものは、番号が小さくなる向きには替わりません。">211 が自動で配られ、数時間で全員が正しく戻る</button>
         <button>212 の起動が止まり、入れ直しを求める画面が出る</button>
         <button>何も配られず、212 がそのまま動き続ける</button>
       </div>
@@ -660,13 +660,13 @@
       <dt id="g-hash">ハッシュ</dt><dd>中身から計算する短い値（hash）。1 バイトでも違えば別の値になるので、「同じもの」かを比べるのに使う。</dd>
       <dt id="g-root">根</dt><dd>信用の出発点になる鍵（root）。端末は出荷の時から公開の鍵を持つ。この設計では、今のものと予備の 2 つ。</dd>
       <dt id="g-manifest">目録</dt><dd>アプリの ID、ビルドの番号、全チャンクのハッシュなどを並べた一覧（manifest）。端末はこれに付いたストアの署名を確かめる。</dd>
-      <dt id="g-build">ビルド</dt><dd>開発者が提出した束（build）。番号を持ち、中身は変わらない。端末は、今より小さい番号を入れない。</dd>
+      <dt id="g-build">ビルド</dt><dd>開発者が提出したバンドル（build）。番号を持ち、中身は変わらない。端末は、今より小さい番号を入れない。</dd>
       <dt id="g-appeal">異議</dt><dd>決定に納得できないときの申し立て（appeal）。決めた人と別の人が見る。</dd>
       <dt id="g-ts">T&amp;S</dt><dd>Trust and Safety。悪用や詐欺から利用者を守る担当。</dd>
       <dt id="g-enforcement">措置</dt><dd>公開の後に、配信・購入・起動を止める決定（enforcement）。A0〜A6 の段がある。</dd>
       <dt id="g-stoplist">停止の一覧</dt><dd>端末で起動を止めるものを並べた、署名つきの表（stoplist）。端末は全部を取り、手元で照らす。</dd>
       <dt id="g-seq">連番</dt><dd>一覧を出すたびに進む番号（sequence number）。小さい番号の一覧は受け取らない。鍵が漏れたときは、別の「世代」（epoch）を上げる。</dd>
-      <dt id="g-canary">見張りの端末</dt><dd>全体より先に届けて、正しく動くかを確かめる社内の実機（canary）。200 台を想定する。</dd>
+      <dt id="g-canary">監視用の端末</dt><dd>全体より先に届けて、正しく動くかを確かめる社内の実機（canary）。200 台を想定する。</dd>
       <dt id="g-variant">バリアント</dt><dd>端末の種類ごとに、要る部分だけを組にしたもの（variant）。1 つの提出から作る。</dd>
       <dt id="g-chunk">チャンク</dt><dd>ファイルを中身で区切った小さな塊（chunk）。平均 64 KiB。ハッシュを名前にするので、同じ塊を使い回せる。</dd>
       <dt id="g-staged">段階のリリース</dt><dd>1%、2% と少しずつ広げる出し方（phased release）。悪い兆しがあれば、広がる前に止める。</dd>

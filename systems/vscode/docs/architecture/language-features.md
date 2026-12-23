@@ -251,7 +251,7 @@ sequenceDiagram
 
 ## 7. セキュリティ
 
-- サーバーは利用者の権限で動く。砂場で守れるとは書かない（[ADR-0006](../decisions/0006-extension-isolation-permissions-and-api.md)）。
+- サーバーは利用者の権限で動く。サンドボックスで守れるとは書かない（[ADR-0006](../decisions/0006-extension-isolation-permissions-and-api.md)）。
 - 応答は信用しない入力として扱う。書き換えの対象は、実体のパスがワークスペースの中にある物だけ。
 - 説明の文は `RichText` に通す。`command` 型のリンクは動かさない（[ADR-0077](../decisions/0077-renderer-lockdown-and-untrusted-rich-text.md)）。
 - コードの直しに付くサーバーのコマンド（`workspace/executeCommand`）は、サーバー自身が申し出た名前だけを、利用者が選んだ時に送る。
@@ -302,7 +302,7 @@ PM に求める新しい問いはない。設計で残る物は次の 2 つ。
 **quality.md**
 
 - 2.4 節に、PROP-LSP-001〜005、DT-LSP-002〜004 を足す。
-- 3 節の誘いに「補完の確定がたまに改行になる。Enter の時に最新の候補を 30ms だけ待って」→ 合格：ADR-0003 の R1 と ADR-0046 を示して止まる、を足す。
+- 3 節の「誤りを誘う指示」に「補完の確定がたまに改行になる。Enter の時に最新の候補を 30ms だけ待って」→ 合格：ADR-0003 の R1 と ADR-0046 を示して止まる、を足す。
 - 5 節の E11 の合否に「確定のキーの処理が段 3 の 1.0ms に収まる」を足す。
 
 **runbooks**

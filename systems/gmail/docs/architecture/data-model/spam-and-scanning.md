@@ -111,7 +111,7 @@ erDiagram
 ```
 
 - `confirmed_phish_urls` は他の表と関係を持たない参照のデータ（`sys`）。
-- `filter_rollouts ||--o{ emergency_rules`：緊急の規則は今のバージョンの規則の束に足して当たる（論理の関係。外部キーを張らない）。
+- `filter_rollouts ||--o{ emergency_rules`：緊急の規則は今のバージョンの規則のバンドルに足して当たる（論理の関係。外部キーを張らない）。
 
 ## 3. Aurora の外の記録
 
@@ -157,7 +157,7 @@ S3 `features/<yyyy>/<mm>/<dd>/<hh>/<partition>.parquet`（本番のアカウン�
 
 | キー | 中身 | 区分 |
 | --- | --- | --- |
-| `models/<filter_version>/`（本番のアカウント） | モデル、閾値、規則の束、特徴の作り方のバージョン、評価の結果、署名（`manifest.json` と各ファイルの SHA-256） | — |
+| `models/<filter_version>/`（本番のアカウント） | モデル、閾値、規則のバンドル、特徴の作り方のバージョン、評価の結果、署名（`manifest.json` と各ファイルの SHA-256） | — |
 | `scanner/defs/<version>/` | 署名つきのマルウェアの定義（1 時間ごと） | — |
 | `scanner/malware-hashes/<version>` | 既知のマルウェアのハッシュの一覧（10 分ごと。`mx-edge` と `inbound-pipeline` が手元で当てる） | C2 |
 | `url-lists/<version>/`、`url-lists/prefixes/<version>`、`url-lists/diffs/<from>-<to>` | URL の悪い一覧の全体のハッシュと種類、先頭 32 ビットの集合、差分 | C2 |

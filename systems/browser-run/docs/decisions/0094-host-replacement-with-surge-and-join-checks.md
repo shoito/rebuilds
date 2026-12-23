@@ -9,7 +9,7 @@ date: 2026-12-23
 
 ホストは 7 日で入れ替える（[ADR-0002](0002-microvm-isolation-and-threat-model.md)）。緊急の直しでは、段の入れ替えに 8 時間しかない（[ADR-0004](0004-session-lifecycle-drain-and-patching.md)）。一方、ベアメタルには次の制約がある（確認日 2026-12-23）。
 
-- 起動は、`running` になってから網で使えるまで、20 分以上かかることがある（[AWS の文書](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html)）。
+- 起動は、`running` になってからネットワークで使えるまで、20 分以上かかることがある（[AWS の文書](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html)）。
 - 動いたままルートのディスクを新しいイメージに替える機能は、Mac を除くベアメタルでは使えない（[AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/replace-root.html)）。その場の作り直しは選べない。
 - 容量の予約（On-Demand Capacity Reservations）は、使わなくても同じ料金がかかる（[AWS の文書](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html)）。
 

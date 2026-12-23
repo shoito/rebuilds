@@ -113,7 +113,7 @@ erDiagram
 | `role` | `text` | NOT NULL | `a`・`b`。一意 |
 | `probe_urls` | `text[]` | NOT NULL | 本システムが持つ試しの送り先 |
 
-- 共通の束の `t_canary` は、この表のテナントに先に当てる（[ADR-0078](../../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。
+- 共通のバンドルの `t_canary` は、この表のテナントに先に当てる（[ADR-0078](../../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。
 
 ### 2.6 `outbox`
 

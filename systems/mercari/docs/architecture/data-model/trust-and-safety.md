@@ -1,6 +1,6 @@
 # Data model: T&S
 
-措置と措置の事象、規則の評価、信号、規則の束と承認、辞書と一覧（禁止の語、禁止の写真のハッシュ、禁止の品の種類、ブランドの危険の段）、審査の案件、異議、通報と証拠、権利者、法令の案件。振る舞いは [trust-and-safety.md](../trust-and-safety.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-pipeline-boundary.md)・[ADR-0051](../../decisions/0051-rules-engine-declarative-tables.md)・[ADR-0052](../../decisions/0052-review-cases-queues-and-appeals.md)・[ADR-0053](../../decisions/0053-counterfeit-detection-signals-and-brand-profiles.md)・[ADR-0054](../../decisions/0054-photo-hash-block-list.md)。規約は [data-model.md](../data-model.md) の 3 節。
+措置と措置の事象、規則の評価、信号、規則のバンドルと承認、辞書と一覧（禁止の語、禁止の写真のハッシュ、禁止の品の種類、ブランドの危険の段）、審査の案件、異議、通報と証拠、権利者、法令の案件。振る舞いは [trust-and-safety.md](../trust-and-safety.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-pipeline-boundary.md)・[ADR-0051](../../decisions/0051-rules-engine-declarative-tables.md)・[ADR-0052](../../decisions/0052-review-cases-queues-and-appeals.md)・[ADR-0053](../../decisions/0053-counterfeit-detection-signals-and-brand-profiles.md)・[ADR-0054](../../decisions/0054-photo-hash-block-list.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - どの表も content のクラスタにあり、`trust-safety` のサービスだけが書く。S2 で `content-ts` に移る（[ADR-0074](../../decisions/0074-stage-up-criteria-and-split-plan.md)）。
 - 措置の記録と outbox を 1 つのトランザクションで書き、各サービスの適用の消費者が自分のクラスタで状態を変える（`moderation_action_id` で冪等。[trust-and-safety.md](../trust-and-safety.md) の 9.2 節）。
@@ -235,7 +235,7 @@ erDiagram
 
 ### 2.5 `ts_rule_bundles`・`ts_rule_approvals`
 
-規則の束と承認（ADR-0051）。規則の本体は開発リポジトリの YAML で、束は S3 の `config/ts-rules/{rules_version}.json`。
+規則のバンドルと承認（ADR-0051）。規則の本体は開発リポジトリの YAML で、バンドルは S3 の `config/ts-rules/{rules_version}.json`。
 
 `ts_rule_bundles`
 
@@ -253,7 +253,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `rule_id` | `text` | NOT NULL | — | `R-CF-010` など |
 | `version` | `integer` | NOT NULL | — | |
-| `rules_version` | `integer` | NOT NULL | — | 承認した束 |
+| `rules_version` | `integer` | NOT NULL | — | 承認したバンドル |
 | `approved_by` | `uuid` | NOT NULL | — | T&S の責任者（人） |
 | `shadow_from` | `timestamptz` | NOT NULL | — | |
 | `shadow_to` | `timestamptz` | NOT NULL | — | |

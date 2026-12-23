@@ -30,12 +30,12 @@ date: 2026-12-21
 
 ### 封筒
 
-- どのイベントも次を持つ：`event_id`（PoP で作る UUIDv7）、`tenant_id`、`event_type`、`schema_version`、`pop_id`、`machine_id`、`spool_seq`（`machine_id` と `tenant_id` ごとの連番）、`occurred_at`、`bundle_id`（判定に使ったポリシーの束）、`id_seq`（ID の層。[ADR-0053](0053-scim-intake-and-identity-delta.md)）、`redaction_rules_version`。
+- どのイベントも次を持つ：`event_id`（PoP で作る UUIDv7）、`tenant_id`、`event_type`、`schema_version`、`pop_id`、`machine_id`、`spool_seq`（`machine_id` と `tenant_id` ごとの連番）、`occurred_at`、`bundle_id`（判定に使ったポリシーのバンドル）、`id_seq`（ID の層。[ADR-0053](0053-scim-intake-and-identity-delta.md)）、`redaction_rules_version`。
 - `event_id` は少なくとも 1 回の配送での重複を除く鍵、`spool_seq` は欠けを見つける番号である。
 
 ### 伏せ方
 
-- 伏せ方の規則はテナントの設定としてポリシーの束と一緒に配り、項目ごとに動作を 1 つ持つ（項目と既定は [event-logs-alerts-and-siem.md](../architecture/event-logs-alerts-and-siem.md) の DT-LOG-001）。
+- 伏せ方の規則はテナントの設定としてポリシーのバンドルと一緒に配り、項目ごとに動作を 1 つ持つ（項目と既定は [event-logs-alerts-and-siem.md](../architecture/event-logs-alerts-and-siem.md) の DT-LOG-001）。
 
 | 動作 | 中身 |
 | --- | --- |

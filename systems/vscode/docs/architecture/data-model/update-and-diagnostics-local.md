@@ -61,7 +61,7 @@ erDiagram
 | ファイル | 書く者 | 中身 | 書き方 | 上限と消す時 |
 | --- | --- | --- | --- | --- |
 | `slots.json` | `launcher` | `format`、`current`、`previous`、`avoided`（番号の一覧） | 置き換え | `avoided` は、`current` より古い番号を外す |
-| `staged.json` | `updater` | `format`、番号、束のハッシュ、目録の `avoid`、結果を送り終えた試みの番号 `reported_attempt_seq` | 置き換え | 次の更新で上書き |
+| `staged.json` | `updater` | `format`、番号、バンドルのハッシュ、目録の `avoid`、結果を送り終えた試みの番号 `reported_attempt_seq` | 置き換え | 次の更新で上書き |
 | `good/<番号>` | `main` | 「良い」の時刻 | 1 回だけ作り、流す | `versions/<番号>/` と一緒に `updater` が消す |
 | `attempts.log` | `launcher` | 1 行に 1 つ：番号、始まり、OS の起動の ID、拡張なしか、終わり方、CRC | 追記。始まりを流してから本体を起こす | 最新 100 件。起動の時に書き直す |
 | `versions/<番号>/` | `updater` | 本体。2 つで約 1 GB | `incoming/` から名前を変える | 2 つまで。今の番号が「良い」になった後、次を置く前に 1 つ前を消す |

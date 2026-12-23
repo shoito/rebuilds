@@ -3,7 +3,7 @@
 作品、版、発売の時刻、店に出す写し、値段、権利の根拠、審査、入稿の一覧を持つ。振る舞いは [publisher-portal-and-catalog.md](../publisher-portal-and-catalog.md) と [speech-and-accessibility.md](../speech-and-accessibility.md)、決定は [ADR-0052](../../decisions/0052-listing-release-snapshots.md)、[ADR-0053](../../decisions/0053-rights-grants-and-evidence.md)、[ADR-0054](../../decisions/0054-price-schedule-and-pricing-model.md)、[ADR-0055](../../decisions/0055-sample-package-boundary.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
 
 - 読者の行を 1 つも持たない。この領域の表から、誰が読むかは分からない。
-- 「いま売っているか」は列にしない。`live_release_id`、権利の期間、発売の時刻、止める札の 4 つから、DT-PUB で計算する。
+- 「いま売っているか」は列にしない。`live_release_id`、権利の期間、発売の時刻、停止の印の 4 つから、DT-PUB で計算する。
 - 発売の時刻の正本は `release_schedules` の 1 か所である。変更が追記の行で残るので、大阪へ切り替えた後に、失われた変更を `log-archive` と比べられる。
 
 ## 1. ER 図

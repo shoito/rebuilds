@@ -83,13 +83,13 @@ erDiagram
 
 ## 3. CDN の記録（`prod`）
 
-元の行は、時刻、番号、OS、CPU、結果だけ。IP アドレスは書かない。束の取得の行は 24 時間で消す。
+元の行は、時刻、番号、OS、CPU、結果だけ。IP アドレスは書かない。バンドルの取得の行は 24 時間で消す。
 
 | 集計 | 列 | 使う所 | 消す時 |
 | --- | --- | --- | --- |
 | `cdn_metadata_counts` | 時、目録、持っている番号、数 | 止める一覧の届き、バージョンの広がり | 13 か月 |
 | `cdn_app_download_counts` | 時、アプリの番号、OS、CPU、終えた数 | 沈黙の計算 | 13 か月 |
-| `extension_download_counts` | [拡張と公開](extensions-and-publication.md) の 2.7 節 | 拡張の頁 | 13 か月 |
+| `extension_download_counts` | [拡張と公開](extensions-and-publication.md) の 2.7 節 | 拡張のページ | 13 か月 |
 
 - 目録の要求の元の行は、集計の後 7 日で消す（この工程の案。止める一覧の届きを数え直すため）。
 - 沈黙の計算は、`prod` の取得の数と `telemetry` の `update_results` の両方が要る。2 つのアカウントの間に経路がないので、どちらも集計を `watch` に書き、そこで計算する（4 節。ADR-0084）。
@@ -115,8 +115,8 @@ erDiagram
 | `light_sensor_runs` | リリースの記録（S3） | 測った人 | 日時、機械、アプリの番号、測った人、200 打の値、較正 | 消さない |
 | `injection_runs` | `nonprod` の S3 | 異常終了の注入 | 種、止めた点、結果 | 失敗は 1 年。成功は回数だけを 90 日 |
 | `ci_machines` | IaC の定義 | PR | 名前、型番、OS の番号、役割、入れ直した日 | 機械を外した時。Git の履歴に残る |
-| 文法の一覧 | アプリの倉庫 | PR | 言語の ID、出どころ、コミット、条件、WASM の SHA-256、道具の番号、入れ子の設定 | 同上 |
-| `budgets.toml`、`licenses.json`、手の試験の表 | アプリの倉庫 | PR | 予算の値、同梱物の表示、試験の結果 | 同上 |
+| 文法の一覧 | アプリのリポジトリ | PR | 言語の ID、出どころ、コミット、条件、WASM の SHA-256、道具の番号、入れ子の設定 | 同上 |
+| `budgets.toml`、`licenses.json`、手の試験の表 | アプリのリポジトリ | PR | 予算の値、同梱物の表示、試験の結果 | 同上 |
 
 - 測り直した PR は、両方の行を残す。無効の行も消さず、`invalid_reason` を入れる。
 - アプリに入れる文法は、この一覧が正本である。拡張の文法は `extension_version_grammars` が正本で、列の意味を揃えた。

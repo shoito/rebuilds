@@ -185,7 +185,7 @@ ADR-0058 の「組織に属さない表」。新しい表を `global` に置く�
 | 日付 | `date` | 利用の集計の `day` は組織のタイムゾーン（`organizations.timezone`）での日付。レート制限の日は UTC |
 | 期間 | `integer`（秒・分・日・ms） | 列名に単位を付ける（`duration_min`、`duration_ms`、`duration_s`）。`interval` は使わない |
 | 列挙 | `text` ＋ `CHECK (x IN (...))` | PostgreSQL の `ENUM` は使わない（値の追加を expand / contract で扱うため） |
-| 設定の束、スナップショット、ペイロード | `jsonb` | Zod で検証してから書く。DB では形を検査しない（`CHECK` で守る不変条件は 5 節） |
+| 設定のまとまり、スナップショット、ペイロード | `jsonb` | Zod で検証してから書く。DB では形を検査しない（`CHECK` で守る不変条件は 5 節） |
 | 小さな文字列の集合 | `text[]` | スコープ、イベントの種類、`redirect_uris` |
 | ハッシュ・暗号文 | `bytea` | 2.5 節 |
 | IP アドレス | 使わない | Aurora に IP をそのまま置かない（5 節の I-10） |

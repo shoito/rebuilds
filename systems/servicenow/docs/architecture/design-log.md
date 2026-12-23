@@ -24,7 +24,7 @@ PM の方針（判断が要るところは推奨の既定案で進める）に�
 - **設定のパッケージ**：配置・画面の規則・翻訳を入れる。レポートは `packaged` の印の付いたものだけ（[data-dictionary-and-tables.md](data-dictionary-and-tables.md) の 10.1 節）。
 - **画面の規則とカタログの変数**：フォームの画面の規則で隠したフィールドは保存で捨てず、カタログの見えない変数は捨てる。違いは意図したもので、両方の文書に書いた（[portal-and-ui.md](portal-and-ui.md) の 4.3 節、[service-catalog-and-requests.md](service-catalog-and-requests.md) の 4.2 節）。
 - **保持**：各領域の「（案）」を [security.md](security.md) の 9 節の表に一本化した。
-- **Epic と Story**：Story の Epic の食い違いを揃えた（`cmdb-ingest-api` は E10、`business-time-wait` は E5、`incident-default-slas` は E6、`known-error-articles`・`catalog-form-kb-suggestions`・`catalog-search` は E9、`opensearch-domain-per-cell` は E1、タイマーの山の負荷試験は E4 の `timer-burst-generator` と E12 の `timer-burst-load-test`）。当番の呼び出しは E5 でメールの経路から始め、プッシュは E8 の `web-push-and-pwa` の後に有効にする（[roadmap.md](../roadmap.md)）。
+- **Epic と Story**：Story の Epic の食い違いを揃えた（`cmdb-ingest-api` は E10、`business-time-wait` は E5、`incident-default-slas` は E6、`known-error-articles`・`catalog-form-kb-suggestions`・`catalog-search` は E9、`opensearch-domain-per-cell` は E1、タイマーのピークの負荷試験は E4 の `timer-burst-generator` と E12 の `timer-burst-load-test`）。当番の呼び出しは E5 でメールの経路から始め、プッシュは E8 の `web-push-and-pwa` の後に有効にする（[roadmap.md](../roadmap.md)）。
 - **数値の正本**：SLO とアラートは [runbooks/README.md](../runbooks/README.md) の 1・4 節、保持は [security.md](security.md) の 9 節、上限は各領域の文書（フローは [workflow-engine.md](workflow-engine.md) の 8.1 節、API のレート制限は [api-and-integrations.md](api-and-integrations.md) の 7.1 節）、負荷の見積もりは [capacity.md](capacity.md)。
 - **本家の内部の名前の置き換え**（2026-09-28、検証の工程の後）：AGENTS.md の「内部の名前を写さない」に従い、本家の内部の名前と同じだったフィールド・表・値を、全文書・ADR・決定表・data-model で置き換えた。`caller_id` → `requester_id`（参照のたどりは `requester`。`caller_location` → `requester_location`、保留の理由 `awaiting_caller` → `awaiting_requester`、`external_caller_email` → `external_requester_email`）、`short_description` → `title`、`close_code` → `resolution_code`・`close_notes` → `resolution_notes`（インシデントと変更で同じ列を使う。選択肢はクラスごと）、`watch_list` → `watchers`、`cmdb_ci_id` → `ci_id`（たどりは `ci`）、`task_sla` → `sla_clock`・`task_sla_event` → `sla_clock_event`（Story `task-sla-evaluation-in-save` → `sla-clock-evaluation-in-save`）。`assignment_group`・`opened_by`・`kb_category` のような、どの ITSM の製品も使う一般の語は残した。出典の URL と本家の説明の中の名前は変えていない。
 - **ITIL のバージョン**：S1 は ITIL 4 の用語のままにする。ITIL（Version 5）は、安定した後、S2 の前に見直す（PM が決めた。[intent.md](../intent.md)）。
@@ -39,7 +39,7 @@ PM の方針（判断が要るところは推奨の既定案で進める）に�
 | 法務の確認待ち（L1〜L9） | [intent.md](../intent.md)、[security.md](security.md) の 14 節。結論まで、そこに挙げた spec を承認しない |
 | 1 つのセルに入れるテナントの数と、専用のセルに移す基準 | E12 の負荷試験（[infrastructure.md](infrastructure.md) の 9 節）。専用のセルの販売の条件は PM が E12 の前に決める |
 | カスタムのフィールドの索引の上限（テーブルごとの数） | E2 の計測（[ADR-0007](../decisions/0007-physical-layout-and-extension-index.md)） |
-| タイマーの取得の間隔・窓・取り分と、9 時の山の見積もり | E4・E12 の計測（[ADR-0018](../decisions/0018-flow-limits-and-tenant-fairness.md)、[ADR-0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md)） |
+| タイマーの取得の間隔・窓・取り分と、9 時のピークの見積もり | E4・E12 の計測（[ADR-0018](../decisions/0018-flow-limits-and-tenant-fairness.md)、[ADR-0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md)） |
 | 関係のグラフの走査の上限と、グラフの専用の置き場所に移す基準 | E10 の計測（[ADR-0039](../decisions/0039-ci-relations-impact-traversal-and-service-model.md)） |
 | 日本語の検索の解析器（Sudachi の確認） | E9 の評価（[ADR-0043](../decisions/0043-japanese-analyzer-and-index-layout.md)） |
 | レポートの S2 の置き場所（別の Aurora か Redshift か） | E11・E12 の計測。S2 の前（[ADR-0045](../decisions/0045-report-execution-on-reader-and-daily-facts.md)） |

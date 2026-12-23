@@ -47,7 +47,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 別の決済・外へのリンクの印 | — | [ADR-0088](../decisions/0088-payment-route-tokens-and-notices.md) | `ops.route_tokens_enabled`（新しい印を止めるだけ） |
 | 詰め合わせの掃除 | 1 回に全体の 5% まで | [ADR-0040](../decisions/0040-pack-retention-and-sweep.md) | `ops.pack_sweep_enabled`（止めるだけ） |
 | ランキングの公開 | 1 時間ごと | [ADR-0081](../decisions/0081-charts-window-and-contribution-caps.md) | `ops.chart_publish_enabled`（止めるだけ。最後の正しい回を出す） |
-| 不正の規則 | 規則の束 | [ADR-0083](../decisions/0083-integrity-events-decisions-and-recount.md) | `ops.integrity_rule_disabled`（規則を 1 つずつ止めるだけ。止めた後に数え直す） |
+| 不正の規則 | 規則のバンドル | [ADR-0083](../decisions/0083-integrity-events-decisions-and-recount.md) | `ops.integrity_rule_disabled`（規則を 1 つずつ止めるだけ。止めた後に数え直す） |
 | 停止の一覧の取得の量 | 最大 約 3.3 万回/秒、約 2.7 Gbps（S1、想定） | [architecture/README.md](../architecture/README.md) の 2 節 | なし。CDN との契約の大きさに入れる |
 
 - `ops.*` を元に戻すときは、作った人と別の人の承認が要る。

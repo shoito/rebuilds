@@ -23,12 +23,12 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | E5 営業のオブジェクトと画面 | 取引先・取引先責任者・リードと変換・商談・活動、重複の規則と日本語の照合、レコードのページ、リストビュー、全文検索、メールの記録と送信 | 未着手（取引先責任者・リードは法務：L1。メールは L4） |
 | E6 宣言的な自動化 | 数式、入力規則、フロー（保存の前・後、予定・非同期の経路、スケジュール、画面、イベント）、積み上げ集計、承認 | 未着手 |
 | E7 レポートとダッシュボード | レポートの型、見る人の権限での集計、同期と非同期、ダッシュボードと部下の視点、定期の配信、エクスポート | 未着手 |
-| E8 変更のイベントと連携 | 変更のイベントと再生、組織が定義するイベント、Webhook、外向きの呼び出し、prod-egress の送信の網 | 未着手（Webhook は法務：L2・L4） |
+| E8 変更のイベントと連携 | 変更のイベントと再生、組織が定義するイベント、Webhook、外向きの呼び出し、prod-egress の送信のネットワーク | 未着手（Webhook は法務：L2・L4） |
 | E9 一括の API とインポート | 取り込みと問い合わせのジョブ、公平な順番、upsert、インポートのウィザード、照合での既存の更新 | 未着手 |
 | E10 Sandbox とメタデータのデプロイ | Sandbox の種類と複製とマスキング、パッケージの形式、検証・適用・すばやいデプロイ・戻し、組織の間の送り受け | 未着手（データを含む Sandbox は法務：L3） |
 | E11 監査 | 設定の変更の履歴とハッシュの鎖、ログインの履歴、項目の変更の履歴（`history` のクラスタ）、保持と消去、上限の Setup の画面 | 未着手（保持は法務：L5） |
 | E12 本番の準備 | 負荷試験と上限・割り当ての値の確定、騒がしい隣人の試験、組織の移動、DR の訓練、外部のペンテスト、SLO の確定、GA の判定 | 未着手（GA の判定は法務：L1・L6・L7・L9・L10） |
-| E13 利用者のコード（MVP の後） | TypeScript のトリガー、QuickJS-ng と Wasmtime の砂場（`code-runner`）、ホストの API、`tx.code_*` | 未着手（MVP の後） |
+| E13 利用者のコード（MVP の後） | TypeScript のトリガー、QuickJS-ng と Wasmtime のサンドボックス（`code-runner`）、ホストの API、`tx.code_*` | 未着手（MVP の後） |
 | E14 パッケージ（MVP の後） | 名前空間、署名、インストールとバージョンの上げ、`locked` の部品、名前空間ごとの上限の内訳 | 未着手（MVP の後。法務：L11） |
 | E15 CPQ（MVP の後） | 商品・価格表・商談の商品、見積もりの構成と価格、見積もりの承認、見積書の出力 | 未着手（MVP の後） |
 | E16 売上予測（MVP の後） | 予測の期間と分類、ロール階層での積み上げ、調整と履歴、予測のレポート | 未着手（MVP の後） |
@@ -168,7 +168,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `composite-and-collections` | 複合の要求と collections |
 | `search-analysis-poc` | 日本語の解析の PoC（kuromoji と Sudachi、2-gram）と評価のコーパス、1 文書の大きさと台数の計測（[ADR-0031](decisions/0031-search-index-and-japanese-analysis.md)） |
 | `search-index-pipeline` | outbox から indexer（SQS、まとめ、外部のバージョン）、索引の形、作り直しと整合の検査 |
-| `search-api-post-filter` | 検索の API と後の確かめ（固定の候補の束、束の全ての確かめ、1 ページの下限の時間。LEAK-012）、`more_may_exist`、強調、全体とオブジェクトの中の検索の画面、`search_floor_exceeded_ratio` と下限の値の決め直し（[ADR-0032](decisions/0032-search-permission-post-filter.md)） |
+| `search-api-post-filter` | 検索の API と後の確かめ（固定の候補のバッチ、バッチの全ての確かめ、1 ページの下限の時間。LEAK-012）、`more_may_exist`、強調、全体とオブジェクトの中の検索の画面、`search_floor_exceeded_ratio` と下限の値の決め直し（[ADR-0032](decisions/0032-search-permission-post-filter.md)） |
 | `lookup-typeahead-and-degraded` | 参照の項目の候補（名前のピボットの前方一致＋OpenSearch）と、障害の時の `degraded` |
 | `email-sending` | 1 通ずつのメールの送信、`email_opt_out`、SES と送信のドメインの確認、bounce と苦情（法務：L4） |
 | `email-bcc-logging` | メールの記録（BCC の受信、差出人の検査、照合、未処理のメール）（法務：L1・L4） |
@@ -206,7 +206,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `report-definition` | レポートの定義（AST）、表形式・サマリー・マトリックス、条件、クロス条件、`row_limit` |
 | `report-compile-and-fls` | 結ぶ全てのオブジェクトの共有の条件、`DT-RPT-001`、見えない親のグループの見出し（[ADR-0029](decisions/0029-report-execution-on-reader-per-viewer.md)） |
 | `report-sync-async` | 同期の実行（reader、予算、`as_of`）と非同期（`DT-RPT-002`、Worker、S3 の結果、24 時間）、見る人ごとのキャッシュ、`report.*` の予算 |
-| `field-history-report-join` | `<object>_field_history` のレポートの、主の reader と `history` の reader の ID の束での結び |
+| `field-history-report-join` | `<object>_field_history` のレポートの、主の reader と `history` の reader の ID のまとまりでの結び |
 | `report-ui-and-charts` | レポートの画面、グラフ、表・グラフの共通の部品 |
 | `dashboards` | ダッシュボードの部品・条件・並べ方、見る人の形、部下の視点（`DT-DSH-001`、`view_my_team_dashboards`）（[ADR-0030](decisions/0030-dashboards-viewer-intersection-and-subscriptions.md)） |
 | `subscriptions-and-exports` | 定期の配信（受け取る人ごとの実行、散らし、本文）とエクスポート（`export_reports`、100 万行、監査） |
@@ -317,7 +317,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `code-limits` | `tx.code_*`・`code.*` の上限と計測、`tx.cpu_ms` への換算 |
 | `code-run-context` | 実行の文脈（`user`・`system_with_sharing`）と承認・監査 |
 | `code-debug-logs` | デバッグのログ（7 日）と Setup の画面 |
-| `code-sandbox-pentest` | 外部のペンテスト（砂場の脱出、組織をまたぐ状態） |
+| `code-sandbox-pentest` | 外部のペンテスト（サンドボックスの脱出、組織をまたぐ状態） |
 
 ### E14 パッケージ（MVP の後）
 

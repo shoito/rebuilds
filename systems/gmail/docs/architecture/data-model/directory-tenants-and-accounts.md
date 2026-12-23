@@ -232,7 +232,7 @@ OU に置いた方針と、継いだ後の効く値（[organizations-domains-and
 | `tenant_id`・`assignment_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `principal_account_id` | `uuid` | NOT NULL | — | |
 | `role` | `text` | NOT NULL | — | `super_admin`・`user_admin`・`domain_admin`・`security_admin`・`quarantine_reviewer`・`helpdesk`・`ediscovery_admin`・`investigator` |
-| `extra_permissions` | `text[]` | NOT NULL | `'{}'` | `quarantine.read_body` など、役割の束の外の権限 |
+| `extra_permissions` | `text[]` | NOT NULL | `'{}'` | `quarantine.read_body` など、役割のまとまりの外の権限 |
 | `scope_ou_id` | `uuid` | NULL | — | NULL は組織全体 |
 | `granted_by` | `uuid` | NOT NULL | — | |
 | `granted_at` | `timestamptz` | NOT NULL | `now()` | |

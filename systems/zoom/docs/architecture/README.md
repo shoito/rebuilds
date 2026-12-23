@@ -238,8 +238,8 @@ K8（参加者・分あたり） = （インターネットへの転送
 | [0037](../decisions/0037-chat-files-reactions-and-raise-hand.md) | チャットのファイルは検査を通したものだけを別のドメインから配り、リアクションは一時的なイベント、挙手は参加者の状態にする |
 | [0038](../decisions/0038-organizations-users-roles-and-sso.md) | ユーザーは 1 つの組織に属し、ロールは 3 つに固定する。ログインと SSO は Better Auth を自前でホストし、ID の基盤を替えられる境界を保つ |
 | [0039](../decisions/0039-settings-hierarchy-and-locks.md) | 設定は組織・グループ・ユーザー・会議の順に 1 つの関数で解決し、上の鍵は下で変えられない。安全の項目は開催の開始で解決し直す |
-| [0040](../decisions/0040-usage-reports.md) | 利用状況のレポートは Aurora の参加の記録と毎日の集計の表から作り、S1 ではデータの倉庫を持たない |
-| [0041](../decisions/0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話の網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ |
+| [0040](../decisions/0040-usage-reports.md) | 利用状況のレポートは Aurora の参加の記録と毎日の集計の表から作り、S1 ではデータウェアハウスを持たない |
+| [0041](../decisions/0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ |
 | [0042](../decisions/0042-dial-in-numbers-ivr-and-dial-out-limits.md) | ダイヤルインは共用の 050 の番号と IVR で受け、発信者の番号は下 4 桁だけを見せる。ダイヤルアウトは既定で無効にし、宛先と量を絞る |
 | [0043](../decisions/0043-public-api-oauth-apps-and-rate-limits.md) | 公開 API は別のサービスにし、アプリは OAuth（PKCE 必須）とサーバー間の 2 種類、レート制限は重さで分けた 4 つの分類にする |
 | [0044](../decisions/0044-signed-webhooks-standard-webhooks.md) | Webhook は Standard Webhooks の形で署名し、URL を確かめてから送り、会議の内容を載せずに少なくとも 1 回届ける |
@@ -324,7 +324,7 @@ K8（参加者・分あたり） = （インターネットへの転送
 | [telephony.md](telephony.md) | 電話からの参加（ダイヤルイン・ダイヤルアウト）、SIP の接続 | 0041〜0042 | E14（MVP の後） |
 | [api-and-webhooks.md](api-and-webhooks.md) | 公開 API、Webhook、会議のイベント | 0043〜0044 | E11 |
 | [security.md](security.md) | 脅威モデル、暗号化と鍵、監査ログ、濫用の対策、データのライフサイクル | 0045〜0047 | E1、E2、E3、E7、E10、E12 |
-| [infrastructure.md](infrastructure.md) | AWS の構成、メディアのリージョンと Edge、Media Node のインスタンスと網、冗長化、災害復旧、費用 | 0048〜0050 | E1、E2、E7、E10、E12 |
+| [infrastructure.md](infrastructure.md) | AWS の構成、メディアのリージョンと Edge、Media Node のインスタンスとネットワーク、冗長化、災害復旧、費用 | 0048〜0050 | E1、E2、E7、E10、E12 |
 | [observability.md](observability.md) | メディアの品質の指標（損失、揺らぎ、RTT、フリーズ、MOS の推定）、ログ、トレース、SLI | 0051〜0052 | E1、E4、E7、E12 |
 | [capacity.md](capacity.md) | 負荷のモデル、Media Node 1 台の上限、帯域と PPS、費用と K8、負荷試験 | 0053 | E7、E10、E12 |
 | [delivery.md](delivery.md) | CI/CD、ネットワークの劣化の試験の基盤、Media Node の無停止の入れ替え、クライアントのリリース、フラグ | 0054〜0056 | E1、E2、E10 |
@@ -337,7 +337,7 @@ Epic と Story の計画は [roadmap.md](../roadmap.md) にある（PM が持つ
 
 | Epic | 中身 |
 | --- | --- |
-| E1 基盤と品質の計測 | AWS のアカウントと網（`media-prod`、BYOIP）、制御の側の基盤、RLS、鍵、監査ログ、CI とメディアのパス、回線の劣化のラボ、品質の報告の経路、フラグ |
+| E1 基盤と品質の計測 | AWS のアカウントとネットワーク（`media-prod`、BYOIP）、制御の側の基盤、RLS、鍵、監査ログ、CI とメディアのパス、回線の劣化のラボ、品質の報告の経路、フラグ |
 | E2 会議の骨格と Web クライアント（ベータ） | 会議の作成と参加、Meeting Actor、シグナリング、Media Node と割り当て、ICE と TURN、音声と映像の基本、Web クライアント、主催者のログイン |
 | E3 会議の安全と主催者の操作 | 待合室とパスコードの不変条件、主催者の操作、ban、一時停止、報告、流量の制限と推測の防御 |
 | E4 メディアの品質と帯域の適応 | RED、下りの割り当て、音声の絞り込み、キーフレーム、話者、SVC、`mos_est` の係数、フリーズの SLI |

@@ -7,11 +7,11 @@ date: 2026-12-21
 
 ## Context
 
-[ADR-0007](0007-tenant-isolation-in-shared-proxy.md) は、テナントを接続の最初の 1 か所で決め、`TenantContext` で運び、束・葉の証明書・DLP の索引・イベントを `TenantContext` を受け取る関数からだけ引く、と決めた。テナントの ID を数や文字列で受け取る関数を作らない。この ADR は、それを Rust の型と crate でどう守らせるかと、テナントの決め方の規則を決める。
+[ADR-0007](0007-tenant-isolation-in-shared-proxy.md) は、テナントを接続の最初の 1 か所で決め、`TenantContext` で運び、バンドル・葉の証明書・DLP の索引・イベントを `TenantContext` を受け取る関数からだけ引く、と決めた。テナントの ID を数や文字列で受け取る関数を作らない。この ADR は、それを Rust の型と crate でどう守らせるかと、テナントの決め方の規則を決める。
 
 - データプレーンの Rust のサービスは 5 つあり（[ADR-0001](0001-platform-and-stack.md)）、テナントの情報を持つのは `tunnel-gw`、`inline-proxy`、`pop-keyservice`、`pop-agent`、`log-spool` のすべてである。
 - エージェントが書くコードで、「便利だから」とテナントの ID を `u128` や文字列で渡す関数が足されやすい。レビューだけでは見落とす。
-- テナントの決め方の証拠は 3 つある：端末の証明書、明示のプロキシの名前、事務所の送り元の IP（[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)、[ADR-0012](0012-identity-federation-and-user-binding.md)）。2 つの証拠が別のテナントを指すことがある（テナント A の社員が、テナント B の事務所の網から明示のプロキシを使う）。
+- テナントの決め方の証拠は 3 つある：端末の証明書、明示のプロキシの名前、事務所の送り元の IP（[ADR-0007](0007-tenant-isolation-in-shared-proxy.md)、[ADR-0012](0012-identity-federation-and-user-binding.md)）。2 つの証拠が別のテナントを指すことがある（テナント A の社員が、テナント B の事務所のネットワークから明示のプロキシを使う）。
 
 ## Options
 
@@ -25,20 +25,20 @@ date: 2026-12-21
 
 ### 型
 
-- `TenantContext` は、テナントの ID、入口の種類、利用者（あれば）、端末（あれば）、端末の状態、接続を受けた時の束の参照を持つ。`Clone` は許すが、外から組み立てる関数（`new`、`From`、`Deserialize`）を持たない。
+- `TenantContext` は、テナントの ID、入口の種類、利用者（あれば）、端末（あれば）、端末の状態、接続を受けた時のバンドルの参照を持つ。`Clone` は許すが、外から組み立てる関数（`new`、`From`、`Deserialize`）を持たない。
 - 作る関数は 2 つの入口だけにする。
   - `tunnel-gw`：`TenantContext::from_entry_evidence(...)`。下の決定表に従って証拠からテナントを決める。
   - `inline-proxy`：`TenantContext::from_handoff(...)`。[ADR-0023](0023-tunnel-gw-to-proxy-handoff.md) の見出しから作る。相手のプロセスの確かめに通ったソケットからだけ呼べる型を引数にとる。
 - `pop-keyservice` と `log-spool` は、`inline-proxy` からの依頼の中の、署名つきでない ID を信じない。依頼は PoP の中の相互 TLS の接続で、`TenantContext` から作った依頼の型（`TenantScoped<Req>`）だけで送る。受け手は、自分の表を `TenantScoped` のテナントで引く。
 - テナントごとの表は `TenantMap<T>` にする。`get(&TenantContext) -> Option<&T>` だけを持ち、テナントをまたいで回す関数（`iter`）は、数を数える関数（件数、メモリの量）にだけ使える別の型にする。
-- `TenantId` の中身（UUID）を取り出す関数は、イベントを書く `log-spool` の符号化と、束の署名の照合の 2 か所だけに許す（`pub(crate)` と、clippy の `disallowed-methods`）。
+- `TenantId` の中身（UUID）を取り出す関数は、イベントを書く `log-spool` の符号化と、バンドルの署名の照合の 2 か所だけに許す（`pub(crate)` と、clippy の `disallowed-methods`）。
 
 ### テナントの決め方（DT-TEN-1 が正本）
 
 | 入口 | 証拠 | 決めるテナント | 利用者 |
 | --- | --- | --- | --- |
 | クライアントの流れ | 有効な端末の証明書 | 証明書のテナント | 証明書の利用者 |
-| クライアントの流れ | 失効・期限切れ・束にない証明書 | 決めない（流れを拒む） | — |
+| クライアントの流れ | 失効・期限切れ・バンドルにない証明書 | 決めない（流れを拒む） | — |
 | 明示のプロキシ | プロキシの名前（TLS の SNI の `proxy-<tenant>.<brand>.<domain>`） | 名前のテナント（送り元の IP のテナントと違っても名前を優先する） | Cookie の利用者。なければ認証へ転送する（[ADR-0055](0055-explicit-proxy-authentication.md)） |
 | 明示のプロキシ | 名前はあるが、どのテナントのものでもない（解約したテナントの名前など） | 決めない（止める。事務所の IP に落とさない） | — |
 | 明示のプロキシ | 名前なし、送り元の IP が登録した事務所の範囲 | 事務所の IP のテナント | 同上 |

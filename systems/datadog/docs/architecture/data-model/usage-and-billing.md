@@ -252,5 +252,5 @@ erDiagram
 | `updated_by`・`updated_at` | — | — | — | |
 
 - キー：`usage_contracts` PK `(tenant_id, unit, valid_from)`。`spend_caps` PK `(tenant_id, unit)`。
-- 上限に当たったときの振る舞い（ログは索引への振り分けを止める、スパンはエラーのトレースだけ、メトリクスは止めない）は単位で決まり、表に持たない。上限の状態は outbox で `log-processor`・`trace-assembler` に配り、設定の束（`pipeline_config_versions`）と組み立ての予算に入れる。
+- 上限に当たったときの振る舞い（ログは索引への振り分けを止める、スパンはエラーのトレースだけ、メトリクスは止めない）は単位で決まり、表に持たない。上限の状態は outbox で `log-processor`・`trace-assembler` に配り、設定のバンドル（`pipeline_config_versions`）と組み立ての予算に入れる。
 - RLS：テナントの表。S1 の量：数千行。

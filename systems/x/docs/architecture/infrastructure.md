@@ -54,7 +54,7 @@ ADR-0054。Linear・Auth0 の題材と同じ形にする。
 | `api.<brand>.<domain>` | `/v1/*` | `alb-api` → `public-api` |
 | `<brand>media.<domain>` | メディアの配信 | S3（メディア、OAC）。鍵アカウントは署名付きの URL（[media.md](media.md)） |
 | `<brand>.<short-tld>` | 短縮 URL | `alb-app` → `app-api`（[posts-and-ids.md](posts-and-ids.md)） |
-| `updates.<brand>.<domain>` | アプリの OTA の更新（[delivery.md](delivery.md) の 5 節） | S3（署名した束）、`alb-api` → `public-api`（案内） |
+| `updates.<brand>.<domain>` | アプリの OTA の更新（[delivery.md](delivery.md) の 5 節） | S3（署名したバンドル）、`alb-api` → `public-api`（案内） |
 
 - WebSocket も CloudFront を通す（Linear の ADR-0049 の考え方を引き継ぐ）。Gateway は 20 秒ごとに ping を送る（CloudFront の 10 分の無通信の切断に当たらない）。
 
@@ -111,7 +111,7 @@ ADR-0054。すべて ECS Fargate（ARM64）。サービスごとにタスク定�
 | OpenSearch | 検索の索引（[search-and-trends.md](search-and-trends.md)） | 3 AZ、スナップショットを大阪へ |
 | Kinesis Data Streams | 出来事のログ（6 節）。保持 7 日 | 東京だけ（大阪は空の流れ） |
 | SQS | 仕事の待ち行列 | 東京だけ（大阪は空） |
-| S3 | メディア、Web の資産、データレイク、監査の写し、スナップショット、OTA の束 | メディア・資産・OTA・スナップショットは大阪へ複製 |
+| S3 | メディア、Web の資産、データレイク、監査の写し、スナップショット、OTA のバンドル | メディア・資産・OTA・スナップショットは大阪へ複製 |
 
 ## 5. Valkey の構成
 
@@ -142,7 +142,7 @@ ADR-0055。
 | `engagement` | `"{post_id}:{user_id mod 8}"`（[ADR-0023](../decisions/0023-counter-aggregation-and-reconciliation.md)） | いいね、取り消し、リポスト、ブックマーク、返信・引用の数 | オンデマンド |
 | `moderation` | 対象の ID | 措置、取り消し、異議の結果 | オンデマンド |
 | `accounts` | 利用者の ID | 登録、鍵の切り替え、状態の変更 | オンデマンド |
-| `views` | 閲覧者のセッションで分けた鍵（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md) が ADR-0005 の鍵を置き換えた） | 閲覧の束（Ingest から） | オンデマンド |
+| `views` | 閲覧者のセッションで分けた鍵（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md) が ADR-0005 の鍵を置き換えた） | 閲覧のバッチ（Ingest から） | オンデマンド |
 | `dm` | 会話の ID | DM の出来事（ID だけ。[ADR-0035](../decisions/0035-dm-conversation-model-and-storage.md)） | オンデマンド |
 | `audit` | 対象の ID | 監査の出来事（[security.md](security.md) の 6.1 節） | オンデマンド |
 
@@ -314,7 +314,7 @@ flowchart TD
 
 - Aurora を機能ごとのクラスタに分ける：`posts`、`graph`、`engagement`、`dm`、`accounts`（[architecture/README.md](README.md) の 2 節）。投稿と関係は鍵で分割する。分割の鍵は [posts-and-ids.md](posts-and-ids.md)・[follow-graph.md](follow-graph.md) で決める。outbox は各クラスタに持ち、Relay は各クラスタを読む。
 - `vk-timeline` のシャードを増やす（12〜24）。
-- `views` は束のまま流す（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md)）。それでも S3 で約 170 MB/秒になり、東京の上限（200 MB/秒）の 8 割を超える見込み（[capacity.md](capacity.md) の 5.3 節）。S2 の間に上限の引き上げを申請する。
+- `views` はバッチのまま流す（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md)）。それでも S3 で約 170 MB/秒になり、東京の上限（200 MB/秒）の 8 割を超える見込み（[capacity.md](capacity.md) の 5.3 節）。S2 の間に上限の引き上げを申請する。
 - Kinesis のオンデマンドの上限の引き上げを申請する。
 
 ### 10.2 S3

@@ -55,7 +55,7 @@
 | 基本のコマンド | `ls`・`cat`・`echo`・`mkdir`・`rmdir`・`rm`・`cp`・`mv`・`ln`・`ps`・`kill`・`uname`・`wc`・`head`・`test`・`sleep`・`touch`・`pwd`・`env`・`chmod`・`true`・`false` は POSIX の XCU にある。`sync`・`dmesg`・`poweroff` はない | [POSIX の utilities の索引](https://pubs.opengroup.org/onlinepubs/9799919799/idx/utilities.html)（2026-12-19） |
 | シェル | `sh` の言語は XCU の 2 章「Shell Command Language」 | [POSIX sh](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sh.html)（2026-12-19） |
 | musl | MIT のライセンス（2012 年から）。静的にリンクしたバイナリは外への依存がない | [musl の about](https://musl.libc.org/about.html)（2026-12-19） |
-| musl の最新のバージョン | 未検証（公式の頁が応答しなかった）。delivery の領域で固定するときに確かめる | — |
+| musl の最新のバージョン | 未検証（公式のページが応答しなかった）。delivery の領域で固定するときに確かめる | — |
 | musl の静的なバイナリが起動のときに読む補助の表の項目、使うシステムコール | 未検証。musl のソース（MIT。GPL ではないので L2 の制限の外）を E10-S2 で読んで確かめる | — |
 | Linux の `uname` の `domainname` などの拡張の項目 | 未検証 | — |
 
@@ -119,12 +119,12 @@ flowchart TB
 | `uname` | `-a`・`-s`・`-n`・`-r`・`-v`・`-m` | `uname` | XCU uname |
 | `wc`・`head` | `wc -l -w -c`、`head -n` | `read` | XCU wc・head |
 | `test`・`[` | ファイルの種類、文字列、整数の比べ | `newfstatat`・`faccessat` | XCU test |
-| `sleep`・`touch`・`pwd`・`env`・`chmod`・`true`・`false` | `touch -c`、`chmod` は 8 進の mode だけ | `nanosleep`・`utimensat`・`getcwd`・`execve`・`fchmodat` | XCU の各頁 |
+| `sleep`・`touch`・`pwd`・`env`・`chmod`・`true`・`false` | `touch -c`、`chmod` は 8 進の mode だけ | `nanosleep`・`utimensat`・`getcwd`・`execve`・`fchmodat` | XCU の各ページ |
 | `sync` | なし | `sync` | Linux の振る舞い（XCU にない） |
 | `poweroff` | なし | `reboot`（電源を切る命令） | 本システムの決め事（[boot-and-platform.md](boot-and-platform.md)） |
 | `dmesg` | なし | 記録のリングを読む入口（[observability.md](observability.md) で決める） | 本システムの決め事 |
 
-- 終了の状態は、成功 0、失敗は 1 以上（XCU の各頁の「EXIT STATUS」に従う）。
+- 終了の状態は、成功 0、失敗は 1 以上（XCU の各ページの「EXIT STATUS」に従う）。
 - 出力の文言は POSIX の文に合わせ、GNU の coreutils の文言には合わせない。コマンドの出力は差分の試験の比べる対象にしない（差分の試験はシステムコールの試験のプログラムで行う。[conformance-and-testing.md](conformance-and-testing.md)）。
 - 選択肢を足すときは、この表に行を足し、XCU の文を判定の基準にした試験を足す。
 

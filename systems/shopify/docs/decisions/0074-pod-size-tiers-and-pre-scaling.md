@@ -7,7 +7,7 @@ date: 2026-10-10
 
 ## Context
 
-- S1 の 1 ショップの最大は 100 件/秒の注文、チェックアウトの段の要求 1,000 件/秒（[capacity.md](../architecture/capacity.md) の 3 節）。共有のポッドの平常の山は注文 1 件/秒の桁で、隔離のポッドとの差が 2 桁ある。
+- S1 の 1 ショップの最大は 100 件/秒の注文、チェックアウトの段の要求 1,000 件/秒（[capacity.md](../architecture/capacity.md) の 3 節）。共有のポッドの平常のピークは注文 1 件/秒の桁で、隔離のポッドとの差が 2 桁ある。
 - Aurora の書き込みのインスタンスの型の変更は、フェイルオーバー（書き込みの数十秒の停止）を伴う。セールの最中や直前にはできない。
 - Fargate の自動の拡大は分の単位で、フラッシュセールの開始の秒の単位の急増に間に合わない（速さは**未検証**）。
 - 隔離のポッドは、セールのない間は空に近い。大きいまま持つと費用が大きい（[capacity.md](../architecture/capacity.md) の 6 節）。
@@ -24,7 +24,7 @@ date: 2026-10-10
 1 を採用する。詳細は [capacity.md](../architecture/capacity.md) の 4・5 節。
 
 - 段：`p-min`（`db.r8g.large`）、`p-std`（`db.r8g.2xlarge`）、`x-min`（`db.r8g.large`）、`x-std`（`db.r8g.4xlarge`）、`x-large`（`db.r8g.8xlarge`）、`d-xl`（`db.r8g.16xlarge`、S3、**未検証**）。各段は Valkey・OpenSearch・ECS の最小と最大の数の組を持つ。
-- 共有のポッドの ECS の最小は、1 つの AZ を失っても平常の山を受けられる数。拡大は CPU 60%（`workers` はキューの年齢）。
+- 共有のポッドの ECS の最小は、1 つの AZ を失っても平常のピークを受けられる数。拡大は CPU 60%（`workers` はキューの年齢）。
 - 隔離のポッド：セールの登録で段を決める（受け入れ 100 人/秒以下は `x-std`、同時のセール 2 か 100 人/秒を超えるなら `x-large`）。4 日前に大きい型の読み出しを足してフェイルオーバーで書き込みにし（ショップを移す前）、Valkey を上げる。60 分前に ECS の最小を予定の拡大で上げ、終わりの 2 時間後に戻す。ショップを戻したら `x-min` へ下げる。
 - 予定にない急増は、ショップの同時実行の上限（[ADR-0003](0003-tenancy-and-rls.md)）・作成の速さ（[ADR-0031](0031-checkout-admission-limits.md)）・自動の待合室（[ADR-0027](0027-flash-sale-preparation-and-surge-auto-queue.md)）で受け、自動の拡大はその後ろで追いつく。
 

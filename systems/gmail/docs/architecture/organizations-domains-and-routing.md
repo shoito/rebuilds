@@ -90,7 +90,7 @@
 
 ### 4.3 管理の役割
 
-権限は細かい単位（`domains.manage`、`users.manage`、`groups.manage`、`routing.manage`、`policies.manage`、`quarantine.review`、`quarantine.read_body`、`audit.read`、`sso.manage`、`ediscovery.*`）で持ち、役割はその束にする。役割の割り当ては「役割 × 範囲（組織全体か OU の部分木）」。
+権限は細かい単位（`domains.manage`、`users.manage`、`groups.manage`、`routing.manage`、`policies.manage`、`quarantine.review`、`quarantine.read_body`、`audit.read`、`sso.manage`、`ediscovery.*`）で持ち、役割はそのまとまりにする。役割の割り当ては「役割 × 範囲（組織全体か OU の部分木）」。
 
 | 役割 | 権限 | 範囲 |
 | --- | --- | --- |
@@ -335,7 +335,7 @@ flowchart TD
 | 置き場所 | 中身 | 節 |
 | --- | --- | --- |
 | directory `org_units` | `tenant_id`、`ou_id`、`parent_ou_id`、`name`、`path`（ltree） | 4.1 |
-| directory `ou_policies`・`effective_policies` | 方針の鍵と値、効く値の束と `version` | 4.1、4.2 |
+| directory `ou_policies`・`effective_policies` | 方針の鍵と値、効く値のまとまりと `version` | 4.1、4.2 |
 | directory `admin_role_assignments` | `tenant_id`、`principal_account_id`、`role`、`scope_ou_id`、`granted_by`、`granted_at` | 4.3 |
 | directory `idp_configs` | `tenant_id`、`idp_id`、`kind`（`saml`・`oidc`）、メタデータ、証明書の指紋、`require_for_ou_ids` | 4.4 |
 | directory `domains` に足す列：`state`、`alias_of`、`unknown_rcpt`（`reject`・`route`・`catch_all`）、`local_part_policy` | ドメインの状態と解決 | 5、7、8 |

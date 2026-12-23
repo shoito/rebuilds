@@ -645,7 +645,7 @@ GET /sync/deltas?workspace=…&after=L&until=H&limit=5000
 | Gateway のタスクが落ちた | 接続がすべて切れる | 乱数の待ちで再接続。`L` からの取り戻し |
 | Aurora のフェイルオーバー（AZ） | 書き込みが数十秒止まる | Writer は `retry` を返す。クライアントは outbox に貯める（NFR-006） |
 | リージョンの切り替え（DR） | 最後の 1 分ほどの確定を失いうる（NFR-007） | `sync_epoch` を上げる。全クライアントがやり直し、outbox を送り直す。失った範囲のトランザクションは `tx_results` にないので、1 回だけ効く（[bootstrap-and-partial-sync.md](bootstrap-and-partial-sync.md) の 8.3 節） |
-| 1 ワークスペースの書き込みの集中 | ロックの待ちが伸びる | `lock_timeout` で `retry`。流量の上限。インポートの束を小さくする |
+| 1 ワークスペースの書き込みの集中 | ロックの待ちが伸びる | `lock_timeout` で `retry`。流量の上限。インポートのバッチを小さくする |
 | クライアントとサーバーの規則のバージョンの違い | 画面の `view` とサーバーの結果がずれる | 差分の行の全体で `confirmed` が正される。`schema_hash` の互換の一覧の外は `upgrade_required` |
 
 ## 11. セキュリティ

@@ -39,7 +39,7 @@ date: 2026-11-15
 1. `order-gateway` が拘束を書いた注文（[ADR-0004](0004-order-entry-holds-and-idempotency.md)）、取り消し、運用の操作（板の停止・再開、銘柄の設定の変更）を、その板の sequencer に送る。
 2. sequencer は板ごとに 1 つだけ動く。入力に `seq`（板ごとの 1 からの連番）と `ts`（sequencer の時計の時刻。エンジンはこれだけを時刻として使う）と `epoch` を付ける。
 3. sequencer は入力を MSK の板ごとのトピック（区画 1 つ）に、トランザクションの producer（`transactional.id` を板ごとに固定）で書く。`acks=all`、`min.insync.replicas=2`、レプリカは 3 つの AZ に 3。書けたら受け付け（`seq`）を返す。書けなければ受け付けを返さない（呼び出し元は同じ `order_id` で送り直す）。
-4. 小さな入力の束（既定 1ms か 64 件の早いほう）でまとめて書き、遅れと流量の釣り合いを取る（`engine-latency-poc` で値を決める）。
+4. 小さな入力のバッチ（既定 1ms か 64 件の早いほう）でまとめて書き、遅れと流量の釣り合いを取る（`engine-latency-poc` で値を決める）。
 
 ### 単一の書き手の保証
 

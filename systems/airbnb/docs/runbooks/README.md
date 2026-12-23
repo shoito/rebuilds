@@ -53,7 +53,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 料金の要約の写し | 10 分 | 同上 | — |
 | iCal の取り込みの間隔 | 15 分、2 年先まで、1 リスティング 5 件 | [ADR-0021](../decisions/0021-ical-import-pipeline-and-safety.md) | `ops.ical_poll_minutes`（伸ばすだけ。最大 60） |
 | 送金の振り替えの時刻 | チェックインの予定の時刻 + 24 時間 | [ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md) | — |
-| 送金の束 | 銀行の営業日の 09:00 に作り 09:30 に依頼 | [ADR-0048](../decisions/0048-release-payout-batching-and-holds.md) | 束の時刻（締めの中で） |
+| 送金のバッチ | 銀行の営業日の 09:00 に作り 09:30 に依頼 | [ADR-0048](../decisions/0048-release-payout-batching-and-holds.md) | バッチの時刻（締めの中で） |
 | 送金の待ち | 送金の口座・連絡先の変更、回復の後 72 時間。新しいホストの最初の 3 件は各予約のチェックアウトの後 24 時間まで | [ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)、[ADR-0059](../decisions/0059-fake-listing-signals-and-new-host-holds.md) | — |
 | 予約と台帳の照合 | 5 分ごと。欠けは 15 分でアラート | [ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md) | 繁忙期は 1 分ごと |
 | 相場の写しの取り込み | 1 時間ごと | [ADR-0008](../decisions/0008-multi-currency-and-fx.md) | — |
@@ -84,7 +84,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 対象 | 時間帯（日本時間） | 凍結（修正だけ） |
 | --- | --- | --- |
 | 検索、リスティング、メッセージ、通知、アプリの資産 | 平日 10〜17 時 | 金曜 15 時以降、日本の祝日の前日、エラーバジェットを使い切っている間 |
-| 空室、予約、決済、台帳、送金、法令の対応 | 平日 10〜15 時 | 同上。加えて、5 節の繁忙期の凍結の期間、月末と月初の 2 営業日（送金と照合の山） |
+| 空室、予約、決済、台帳、送金、法令の対応 | 平日 10〜15 時 | 同上。加えて、5 節の繁忙期の凍結の期間、月末と月初の 2 営業日（送金と照合のピーク） |
 | T&S の規則、ML のモデル | 平日 10〜16 時 | 同上。繁忙期の凍結の期間 |
 | Terraform（ネットワーク、DB、OpenSearch） | 平日 10〜16 時。Ops の承認 | 同上 |
 
@@ -151,7 +151,7 @@ flowchart LR
     prep["準備<br/>（7 日前まで）<br/>読み出しの写し・OpenSearch・<br/>Valkey を足す、負荷試験、凍結"]
     open["開始<br/>照合を 1 分ごと、<br/>担当の Ops と IC と財務と安全"]
     during["最中<br/>熱い日付の見張り、<br/>検索の件数の調整、安全の窓口の増員"]
-    close["終わり<br/>照合を 5 分ごとに戻す、<br/>送金の山の確認"]
+    close["終わり<br/>照合を 5 分ごとに戻す、<br/>送金のピークの確認"]
     after["後<br/>3 者の照合、振り返り、<br/>次の既定の値へ反映"]
 
     plan --> prep --> open --> during --> close --> after
@@ -164,7 +164,7 @@ flowchart LR
 | 前日 | 凍結（3.1 節）。見張りの予約。ダッシュボードの確認。担当の Ops・IC・財務・安全を決める | Ops |
 | 開始 | 照合（`stay_claims`、180 日、予約と台帳）を 1 分ごとにする | Ops |
 | 最中 | 熱い日付の見張り（5.1 節）。検索の p95 が 600ms を超えたら `ops.search_stage1_limit` を下げる。iCal の取り込みが遅れたら `ops.ical_poll_minutes` を伸ばす（PMS の API は止めない） | Ops |
-| 終わり | 照合を 5 分ごとに戻す。チェックインの山の後の送金の山（release と送金の束）を見る | Ops、財務 |
+| 終わり | 照合を 5 分ごとに戻す。チェックインのピークの後の送金のピーク（release と送金のバッチ）を見る | Ops、財務 |
 | 後（3 営業日） | 3 者の照合。振り返り（予約の最大、熱い日付の数、SLI の消費、検索の混入の率、外部の食い違いの数、安全の事故の数）。次の繁忙期の既定の値へ反映 | Ops、財務、PM |
 
 ### 5.3 止める条件

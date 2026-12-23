@@ -12,7 +12,7 @@
 | --- | --- |
 | 認証のイベントの形、種類のコード、出す場所 | 何を「失敗」「ブロック」と判定するか（各領域） |
 | 保存、検索（Management API の `/logs`）、保持、削除時の仮名化 | 管理の操作の監査ログ（ADR-0054）、運用のテレメトリー（observability） |
-| ログストリーム：Webhook、EventBridge、フィルター、個人データの伏せ字、配信、Health、停止と再開 | 外向きの送信の網の構成（[infrastructure.md](infrastructure.md) の 2.3 節） |
+| ログストリーム：Webhook、EventBridge、フィルター、個人データの伏せ字、配信、Health、停止と再開 | 外向きの送信のネットワークの構成（[infrastructure.md](infrastructure.md) の 2.3 節） |
 | NFR-010（検索に出るまで p95 30 秒、ストリームの最初の送信 p95 60 秒、少なくとも 1 回） | 法務の論点（intent の L1・L3・L5） |
 
 ## 2. 本家の仕組み（確かめたこと）
@@ -229,7 +229,7 @@ Authorization: <テナントが登録した値>           （登録したとき�
 User-Agent: <Brand>-LogStreams/1.0
 ```
 
-- 署名の形は、Stripe の再構築の Webhook の署名（`<Brand>-Signature`）と同じ（[events-and-webhooks.md](../../../stripe/docs/architecture/events-and-webhooks.md) の 7 節）。本家の Webhook のログストリームは `Authorization` の値だけで、本文の署名を持たない（Custom Log Streams の頁の設定の一覧に署名がない）。本システムは署名を足す。`Authorization` の値は、宛先の側の記録に残りやすいので、署名で本文の改ざんとなりすましを検証できるようにする。
+- 署名の形は、Stripe の再構築の Webhook の署名（`<Brand>-Signature`）と同じ（[events-and-webhooks.md](../../../stripe/docs/architecture/events-and-webhooks.md) の 7 節）。本家の Webhook のログストリームは `Authorization` の値だけで、本文の署名を持たない（Custom Log Streams のページの設定の一覧に署名がない）。本システムは署名を足す。`Authorization` の値は、宛先の側の記録に残りやすいので、署名で本文の改ざんとなりすましを検証できるようにする。
 - 署名の鍵はストリームごと。作成とローテーションの時に 1 回だけ表示する。ローテーションは 24 時間、古い鍵と新しい鍵の両方で署名する（`v1=` を 2 つ並べる）。
 
 ### 6.4 外向きの送信

@@ -15,7 +15,7 @@
 
 | 文書 | 内容 |
 | --- | --- |
-| [isolation.md](architecture/isolation.md) | VM、jailer、VM の網、`guest-agent`、ホストの身元と隔離 |
+| [isolation.md](architecture/isolation.md) | VM、jailer、VM のネットワーク、`guest-agent`、ホストの身元と隔離 |
 | [pool-and-capacity.md](architecture/pool-and-capacity.md) | 温める VM、補充、ホストの選択、容量と AZ の喪失 |
 | [session-lifecycle.md](architecture/session-lifecycle.md) | セッションのステートマシン、待つ時間、寿命、drain、ホストの喪失 |
 | [browser-supply-and-patching.md](architecture/browser-supply-and-patching.md) | Chromium のビルド、起動の設定、直しの時計 |
@@ -28,10 +28,10 @@
 | [live-view-and-handoff.md](architecture/live-view-and-handoff.md) | ライブビュー、操作権、引き渡し |
 | [recording.md](architecture/recording.md) | 操作の記録、画面の記録、伏せ、消去 |
 | [crawler.md](architecture/crawler.md) | ジョブ、robots.txt、速さ、名乗り |
-| [tenancy-and-access.md](architecture/tenancy-and-access.md) | テナント、役割、API キー、つなぐ札、監査 |
+| [tenancy-and-access.md](architecture/tenancy-and-access.md) | テナント、役割、API キー、接続トークン、監査 |
 | [metering-and-billing.md](architecture/metering-and-billing.md) | 使用量、同時の数、不足の段、請求の行 |
 | [abuse-and-legal.md](architecture/abuse-and-legal.md) | 悪用の信号と処置、申し出、照会、`legal.*` の一覧 |
-| [infrastructure.md](architecture/infrastructure.md) | アカウント、網の道、ホストの入れ替え、大阪 |
+| [infrastructure.md](architecture/infrastructure.md) | アカウント、ネットワークの経路、ホストの入れ替え、大阪 |
 | [observability-and-release.md](architecture/observability-and-release.md) | 計測、見張り、段の合否、緩める変更 |
 | [data-model.md](architecture/data-model.md)・[data-model/](architecture/data-model/) | データモデル：置き場所、規約、目録、表の列、ER 図、道筋、不変条件、破られた VM が動かせる置き場 |
 | [design-log.md](architecture/design-log.md) | 統合の記録：解いた食い違い、判断に回したもの、事実の確認、データモデルに渡す項目 |

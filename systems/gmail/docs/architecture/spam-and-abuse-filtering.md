@@ -22,7 +22,7 @@
 
 - 扱う：
   - 受信の選別のパイプラインの層と順序、予算、データの区分の型
-  - SMTP の時点の規則の束（[ADR-0002](../decisions/0002-accept-then-filter.md) の表の 13）
+  - SMTP の時点の規則のバンドル（[ADR-0002](../decisions/0002-accept-then-filter.md) の表の 13）
   - 点の合わせ方、閾値、判定、理由のコード、利用者ごとと組織ごとの上書き
   - 評判のストアと数え方、報告の重み、外部のブロックリストの使い方
   - 内容の分類器の入力と形（選定は `spam-classifier-poc`）
@@ -67,7 +67,7 @@
 
 ```mermaid
 flowchart TB
-    smtp["mx-edge：SMTP の時点の規則の束（4.2 節）"] --> spool["スプールと SQS（250）"]
+    smtp["mx-edge：SMTP の時点の規則のバンドル（4.2 節）"] --> spool["スプールと SQS（250）"]
     spool --> parse["inbound-pipeline：MIME の解析（上限つき）"]
     parse --> feat["特徴の作成：C1・C2 の特徴の記録"]
     feat --> rules["規則（ヘッダーの形、認証の結果、規則の当たり）"]
@@ -87,9 +87,9 @@ flowchart TB
 - 特徴の作成と規則・評判・分類器・添付と URL は並べて走らせ、合わせで待つ。
 - 判定は受け手ごと。同じメッセージでも、受け手の連絡先・フィルター・組織の方針で判定が違う。点（上書きの前）はメッセージで 1 つ。
 
-### 4.2 SMTP の時点の規則の束
+### 4.2 SMTP の時点の規則のバンドル
 
-[ADR-0002](../decisions/0002-accept-then-filter.md) の表の 13（確信の高い規則）として `mx-edge` に載せる規則の束。条件は、評価の集まりの正規のメールで誤り 0 件、かつ本番の影で 30 日の誤り 0 件のものだけ。
+[ADR-0002](../decisions/0002-accept-then-filter.md) の表の 13（確信の高い規則）として `mx-edge` に載せる規則のバンドル。条件は、評価の集まりの正規のメールで誤り 0 件、かつ本番の影で 30 日の誤り 0 件のものだけ。
 
 | 規則 | 条件 | 応答 |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ flowchart TB
 | `known_phish_url_exact` | 本文の URL が、確かなフィッシングの URL の一覧（URL の正規化の後の SHA-256 が一致）に当たり、一覧の確信が `confirmed` | 550 5.7.1 |
 | `wave_signature` | 緊急の規則（12.3 節）のうち、`smtp_time: true` を付けたもの | 550 5.7.1 |
 
-- 束は `spam-scorer` が作ってコードのバージョンとして `mx-edge` に配る。`mx-edge` は束を手元に持ち、外を呼ばない。
+- バンドルは `spam-scorer` が作ってコードのバージョンとして `mx-edge` に配る。`mx-edge` はバンドルを手元に持ち、外を呼ばない。
 - 迷惑メールらしさ（分類器の点）だけで SMTP の時点で拒まない。
 
 ### 4.3 予算と時間切れ
@@ -348,7 +348,7 @@ flowchart LR
 ```
 
 - 段ごとに、[runbooks/README.md](../runbooks/README.md) の 1 節の選別の指標（報告の率、誤判定の代わりの指標）を 24 時間以上見る。アカウントの割り当ては `account_id` のハッシュで決め、段の間で同じアカウントは同じバージョンを使う。
-- 規則の束も同じ出し方。規則ごとに、評価の集まりでの精度（当たった正規のメールの数）を記録する。
+- 規則のバンドルも同じ出し方。規則ごとに、評価の集まりでの精度（当たった正規のメールの数）を記録する。
 - モデル・規則・閾値・特徴の作り方は、1 つの「選別のバージョン」（`filter_version`）としてまとめて出す。
 
 ### 12.2 影の判定の比べ
@@ -442,7 +442,7 @@ flowchart LR
 | directory `quarantine_items`（`tenant_id`、`quarantine_id`（UUIDv7）、`spool_id`、`recipient_account_id`、`sender_domain`、`reason_codes`、`verdict`、`state`（`held`・`released`・`deleted`・`expired`）、`created_at`、`acted_by`、`acted_at`）。`tenant_id` で FORCE RLS | 組織の隔離 | 10 |
 | S3 `quarantine/<tenant_id>/…/<quarantine_id>`（テナントの隔離の鍵） | 隔離の写し | 10 |
 | directory `org_filter_lists`（`tenant_id`、`list`（`allow`・`block`）、`kind`（`domain`・`ip_range`・`attachment_type`）、`value`、`created_by`、`created_at`）、`org_filter_policy`（`tenant_id`、受け手への知らせ `recipient_digest`）。隔離に置き換える判定は OU の方針 `filter.quarantine_map`（`ou_policies`） | 組織の一覧と方針 | 10、11 |
-| モデルの登録：S3 `models/<filter_version>/`（モデル、閾値、規則の束、特徴の作り方のバージョン、評価の結果、署名） | 選別のバージョン | 12 |
+| モデルの登録：S3 `models/<filter_version>/`（モデル、閾値、規則のバンドル、特徴の作り方のバージョン、評価の結果、署名） | 選別のバージョン | 12 |
 | directory `emergency_rules`（`rule_id`、`definition`、`smtp_time`、`approved_by[]`、`eval_result`、`shadow_result`、`expires_at`） | 緊急の規則 | 12.3 |
 
 ## 19. テストと性質
@@ -469,7 +469,7 @@ flowchart LR
 | --- | --- | --- |
 | E6 | `spam-classifier-poc` | 分類器の形と推論の遅れ（7 節） |
 | E6 | `filter-pipeline-and-verdicts` | 層、予算、合わせ、判定、理由のコード、区分の型（4・5・8 節） |
-| E6 | `rules-engine` | 規則のエンジン、最初の規則、SMTP の時点の束（4.2 節） |
+| E6 | `rules-engine` | 規則のエンジン、最初の規則、SMTP の時点のバンドル（4.2 節） |
 | E6 | `reputation-service` | 鍵、減衰の数え、報告の重み、写し、外部の一覧（6 節） |
 | E6 | `content-classifier` | 推論、特徴の作り方のバージョン（7 節） |
 | E6 | `user-reports-and-consented-samples` | 報告、特徴の記録、利用者ごとの寄与、サンプル（9 節）。範囲は法務：L1 |

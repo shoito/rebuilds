@@ -150,7 +150,7 @@ ADR-0035。
 
 - 取り込むのは、本システムが作った予定（Google は `extendedProperties.private.<brand>_meeting_id`、Microsoft は拡張のプロパティか `transactionId`）だけにする。他の予定の中身を保存しない。
 - リフレッシュトークンは KMS で守るデータの鍵で暗号化して、`calendar_connections` に置く。取り消されたら（`invalid_grant`）、接続を `revoked` にし、利用者に再接続を案内する。会議そのものは消さない。
-- 利用者のデータに触れる範囲を使う公開のアプリには、Google の確認の審査が要る（[Calendar API の認可](https://developers.google.com/workspace/calendar/api/auth)、2026-09-27 に確認）。`calendar.events` が「機微な範囲」に分類されるかは文書のこの頁に書かれておらず**未検証**で、E6 の `google-calendar-oauth-write` の前に Google Cloud の同意の画面の設定で確かめる。
+- 利用者のデータに触れる範囲を使う公開のアプリには、Google の確認の審査が要る（[Calendar API の認可](https://developers.google.com/workspace/calendar/api/auth)、2026-09-27 に確認）。`calendar.events` が「機微な範囲」に分類されるかは文書のこのページに書かれておらず**未検証**で、E6 の `google-calendar-oauth-write` の前に Google Cloud の同意の画面の設定で確かめる。
 
 ### 6.3 変更の取り込み
 
