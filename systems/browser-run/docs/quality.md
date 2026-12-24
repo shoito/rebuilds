@@ -73,7 +73,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [live-view-and-handoff.md](architecture/live-view-and-handoff.md) | DT-CTL-001〜003 | PROP-CTL-001〜004、PROP-LV-001 |
 | [recording.md](architecture/recording.md) | DT-REC-001・002 | PROP-REC-001〜003 |
 | [crawler.md](architecture/crawler.md) | DT-CRL-001〜005 | PROP-CRL-001〜004 |
-| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜006 |
+| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜008 |
 | [metering-and-billing.md](architecture/metering-and-billing.md) | DT-MTR-001、DT-QTA-001・002 | PROP-MTR-001〜003、PROP-QTA-001・002 |
 | [abuse-and-legal.md](architecture/abuse-and-legal.md) | DT-ABU-001・002、DT-LEG-001 | PROP-ABU-001〜003 |
 | [infrastructure.md](architecture/infrastructure.md) | DT-INF-001 | PROP-INF-001・002 |
@@ -104,6 +104,8 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 6. 命令を渡す → 中継が落ちる → 誰もつなぎ直さないまま終わる。記録に欠けが出る。`egress-proxy` の台をディスクごと失えば、接続の欠けが出る。ホストごと失えば、「数は不明」と出る（PROP-REC-001）。
 7. 障害 1 と障害 2 で同じフラグを閉じる → 障害 1 の理由を外す。開かない（PROP-REL-002）。同じ形で、`suspect` の間に外すと決めたホスト、費用の上限と R3 で止まったクロール（DT-CRL-004）、解約の後に R5 をかけたテナント（DT-TEN-003）を試す。
 8. `click` で「送信」が押される → 返事の前に `mcp-server` を止める。本システムは押し直さず、`snapshot` で済んだことが分かる（PROP-MCP-003）。
+9. キーを失効する → 大阪に写る前に東京を失う → 大阪で貸し出しを開ける → そのキーで作る。所有者が確かめる前は、断られる。移った後に作ったキーでは作れる（PROP-TEN-007）。
+10. 人がエージェントに許しを出す → 会社の IdP がその人を断るようになる → エージェントが毎日更新する。最後のサインインから 7 日の後には、更新できない。本システムが覚えているサインインの続きで画面を開いても、同じである（PROP-TEN-008）。
 
 ### 2.3 エージェントの確認ループ
 
@@ -202,7 +204,7 @@ pnpm test:integration --changed
 | E10 MCP と承認 | 最悪の命令で被害が絞られる | `injection-suite`、DT-MCP-001、DT-APR-001・002、PROP-APR-001〜003、PROP-MCP-001〜003 |
 | E11 クロール | 合計の速さ、robots.txt | PROP-CRL-001〜003、DT-CRL-001〜005、DT-ABU-002 |
 | E12 計測と課金 | 重複と欠け | DT-MTR-001、PROP-MTR-001〜003、DT-QTA-001・002、PROP-QTA-001・002 |
-| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜006、DT-ABU-001、PROP-ABU-001〜003 |
+| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜008、DT-ABU-001、PROP-ABU-001〜003 |
 
 ## 6. 責任分担
 

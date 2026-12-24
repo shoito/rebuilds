@@ -287,13 +287,13 @@ sequenceDiagram
 | 5 | 状態が `suspended`・`archived`、閲覧者がそのリスティングの予約のゲスト | `reservation_view`（予約の時の改訂。予約の操作なし） |
 | 6 | 状態が `suspended`・`archived` | `hidden` |
 | 7 | ホストのアカウントが停止 | `hidden` |
-| 8 | 日本の物件で `registrationStatus` が `verified` でない（届出の失効、行政の削除の要請） | `hidden` |
-| 9 | 閲覧者の地域で掲載の制限がある（地域の制限の表） | `hidden` |
+| 8 | 日本の物件で `registrationStatus` が `verified` でない（届出の失効、行政の削除の要請）。番号を直して確かめ直す間は、前の番号の `verified` が効く（[regulatory-compliance-japan.md](regulatory-compliance-japan.md) の 4.2 節） | `hidden` |
+| 9 | 閲覧者の地域で掲載の制限がある（地域の制限の表）。日本だけの MVP では使わない | `hidden` |
 | 10 | 状態が `snoozed` | `visible_readonly`（検索・おすすめに出さない。直リンクだけ） |
 | 11 | 状態が `listed` | `visible` |
 
 - 見張りのリスティングは索引に入れるが、検索の結果を返す前に、見張りの利用者の外の閲覧者には行 3a で落とす。
-- 行 3・6・7・8・10 に当たるリスティングは、検索の索引では、出さない印だけの文書にする（`listing.state_changed` と届出の変化の事象で書く。[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。行 4（ブロック）は閲覧者ごとなので、検索の結果を返す前に閲覧者のブロックの一覧で落とす（同 5.4 節）。行 9 も閲覧者ごとだが、制限の表をまだ決めていない（[open-decisions.md](../../../../docs/open-decisions.md) の DOC-331）。
+- 行 3・6・7・8・10 に当たるリスティングは、検索の索引では、出さない印だけの文書にする（`listing.state_changed` と届出の変化の事象で書く。[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。行 4（ブロック）は閲覧者ごとなので、検索の結果を返す前に閲覧者のブロックの一覧で落とす（同 5.4 節）。行 9 も閲覧者ごとである。MVP では使わない行として残し、国を増やすとき（E24）に、制限の表と、検索の結果から落とす手順を一緒に決める（2026-12-24 の PM の決定）。片方だけを作ると、検索に出るのに開けないリスティングができる。
 - 行 8 は、届出の失効から検索の結果に出なくなるまで p99 60 秒（NFR-006）。
 
 ## 9. 表示の規則（枠組み。法務の確認待ち L1・L7・L13）

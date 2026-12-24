@@ -207,6 +207,7 @@ stateDiagram-v2
 | 順 | 確かめること | 数える場所 | 返事 | コード | `Retry-After` |
 | --- | --- | --- | --- | --- | --- |
 | 1 | テナントが止められている | Aurora | 403 | `<brand>.tenant_suspended` | なし |
+| 1a | 大阪へ移る前のキーか MCP の許しで、所有者がまだ確かめていない（[tenancy-and-access.md](tenancy-and-access.md) の 4.5 節） | Aurora | 403 | `<brand>.keys_unconfirmed` | なし。本文に、確かめる画面の場所を入れる |
 | 2 | 運用のフラグで止めている（`ops.session_create_enabled` など） | AppConfig | 503 | `<brand>.paused` | 60 秒 |
 | 3 | 月の費用の上限に達した | 速報の写し | 429 | `<brand>.spend_limit` | なし。本文に、上限が戻る日を入れる |
 | 4 | 作る速さ | Valkey（GCRA） | 429 | `<brand>.create_rate_limit` | 計算した秒 |
@@ -214,7 +215,7 @@ stateDiagram-v2
 | 6 | 不足の段（DT-QTA-002） | 5 秒ごとの写し | 503 | `<brand>.capacity_limited` | 30 秒 |
 | 7 | 温めた VM を 3 秒待っても取れない | `session-service` | 503 | `<brand>.no_browser_available` | 5〜15 秒（ばらつかせる） |
 
-- 1 と、キーの失効は、5 で枠を取るトランザクションの中で、もう一度確かめる（[data-model.md](data-model.md) の 5.1 節）。
+- 1・1a と、キーの失効は、5 で枠を取るトランザクションの中で、もう一度確かめる（[data-model.md](data-model.md) の 5.1 節）。
 - 5 で枠を取った後に 6 か 7 で断ったら、同じ処理の中で枠を返す。返せずに落ちた枠は、5 分ごとの照らし合わせが戻す。
 - 6 と 7 の 503 は、可用性の失敗に数える（NFR-001）。2 も数える。
 - `Retry-After` は目安である。同時の数は、いつ空くか分からないので、10 秒の決まった値にする。空きの数を返す API も出す。

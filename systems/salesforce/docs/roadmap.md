@@ -102,7 +102,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 
 | Story | 内容 |
 | --- | --- |
-| `data-dictionary` | データ辞書の表、オブジェクト・項目の作成・名前の変更（`field_no` の採番、`x_` の接頭辞）、`data_class`・`searchable`・`track_history`（[ADR-0006](decisions/0006-data-dictionary-and-field-lifecycle.md)） |
+| `data-dictionary` | データ辞書の表、オブジェクト・項目の作成・名前の変更（`field_no` の採番、`x_` の接頭辞、空いた名前の 15 日）、`data_class`・`searchable`・`track_history`（[ADR-0006](decisions/0006-data-dictionary-and-field-lifecycle.md)） |
 | `metadata-versioning` | バージョンを上げる 1 つのトランザクション、`md_changes`、今のバージョンの配布（Pub/Sub と 5 秒の読み直し） |
 | `segmented-snapshot-cache` | 部品に分けたスナップショット（形のバージョンを含む鍵）、L1・L2・L3、部品の作成の重複の抑え（[ADR-0007](decisions/0007-segmented-metadata-snapshots.md)） |
 | `records-and-pivots` | `records` の読み書きと `derivePivotRows`、差分でのピボットの書き込み、`COLLATE "C"` の前方一致 |

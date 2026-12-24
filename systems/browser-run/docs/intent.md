@@ -147,14 +147,14 @@ S1 の判定（E13）で、次をすべて満たす。
 | P10 | 許可の一覧の既定：MCP と秘密では必須、ほかは「公開のサイトは全部よい」 | この線で始める | [ADR-0006](decisions/0006-egress-proxy-and-ssrf.md) |
 | P11 | ダウンロードの既定 | 無効。セッションごとに有効にする | 同上 |
 | P12 | 使ってはいけない用途の一覧（大量のアカウントの作成、買い占め、投票、個人の追跡など） | 一覧を作り、規約に入れる | [abuse-and-legal.md](architecture/abuse-and-legal.md) |
-| P13 | 大阪に、ブラウザのホストを持つか（東京の停止のとき） | S1 は持たない。台帳の写しだけを置き、貸し出しの再開は 24 時間を目安にする | [architecture/README.md](architecture/README.md) の 3 節 |
+| P13 | 大阪に、ブラウザのホストを持つか（東京の停止のとき） | S1 は持たない。台帳の写しだけを置き、貸し出しの再開は 24 時間を目安にする。再開した後も、所有者が確かめるまで、移る前のキーは止めておく（2026-12-24） | [architecture/README.md](architecture/README.md) の 3 節 |
 | P14 | 構造化の抽出のモデル：本システムが選ぶか、テナントが選ぶか | 既定は日本の地域で動くモデル。テナントが自分の鍵で替えられる | [quick-actions.md](architecture/quick-actions.md) |
 | P15 | 1 回だけの操作の結果の写し（本家は既定 5 秒） | 既定は写さない。有効にしてもテナントの中だけ | 同上 |
 | P16 | テナントの同時の数の既定 | 50。申請で上げる | [ADR-0012](decisions/0012-metering-quotas-and-fairness.md) |
 | P17 | S1 の本番の前に、外部のペンテストの合格を条件にするか | する（VM の root からの攻めを含める） | [roadmap.md](roadmap.md) の E13 |
 | P18 | 人の返事を待つ間のブラウザ時間に課金するか | する。待つ期限と、かかる額を画面に出す | [ADR-0008](decisions/0008-live-view-and-control-lock.md) |
 | P19 | MCP の接続で、秘密の差し込みに毎回の承認を求めるのを既定にするか（セキュリティと決める） | 既定は求めない（`auto`）。ホストと欄の種類の条件で送り先は縛れ、毎回の承認は押し疲れを生む。登録の画面で `approve` を選べる。セキュリティの確認も要る | [mcp-and-agent-safety.md](architecture/mcp-and-agent-safety.md) |
-| P20 | テナントの IdP でのサインイン（SSO）を必須にする機能を、S1 に入れるか | 入れる。利用者の自動の出し入れ（SCIM）は S2 | [tenancy-and-access.md](architecture/tenancy-and-access.md) |
+| P20 | テナントの IdP でのサインイン（SSO）を必須にする機能を、S1 に入れるか | 入れる。利用者の自動の出し入れ（SCIM）は S2。必須にしたテナントでは、MCP の許しの更新に、7 日以内の本人のサインインを求める（2026-12-24） | [tenancy-and-access.md](architecture/tenancy-and-access.md) |
 | P21 | 契約した同時の数に値を付けるか（P1 と一緒に決める） | 既定の 50 は含め、増やす分だけ月額にする | [metering-and-billing.md](architecture/metering-and-billing.md) |
 | P22 | MVP の請求書と支払いを、何で行うか。Stripe の題材は、請求書とサブスクリプションを MVP の外に置いている | 外の請求の製品を、アダプターの後ろで使う。本システムは請求の行までを作る | 同上 |
 | P23 | 構造化の抽出のモデルの費用を、ブラウザ時間の価格に含めるか（P1・P14 と一緒に決める） | 含めず、使った量で別に請求する | [quick-actions.md](architecture/quick-actions.md) |

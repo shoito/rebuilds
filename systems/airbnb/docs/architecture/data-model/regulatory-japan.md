@@ -135,6 +135,9 @@ erDiagram
 | `review_flags` | `text[]` | NOT NULL | `'{}'` | `form_mismatch`・`prefecture_mismatch`・`duplicate_number` |
 | `facility_address_hmac` | `bytea` | NULL | — | 届出の住所の HMAC（リスティングの正確な住所との照合。`exact_locations.address_hmac` と同じ鍵） |
 | `rejected_reason` | `text` | NULL | — | 理由のコード（止める理由は `property_suspensions`） |
+| `pending_registration_number`・`pending_registration_number_norm`・`pending_regime` | `text` | NULL | — | 確かめを待つ番号と型。`verified` の行を直すときだけ使う。通すまで、上の列が効く |
+| `pending_address_hmac` | `bytea` | NULL | — | 確かめを待つ住所の HMAC |
+| `pending_submitted_at` | `timestamptz` | NULL | — | 待ち始めた時刻。NULL なら待っている直しはない |
 | `verified_at` | `timestamptz` | NULL | — | |
 | `verified_by` | `uuid` | NULL | — | 運用者 |
 | `version` | `bigint` | NOT NULL | `1` | |
@@ -142,8 +145,9 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。FK `host_account_id → host_accounts`。同じ番号の重複は一意にしない（共同の事業者がありうる。人が確かめる）。
-- 索引：`(regime, registration_number_norm)` — 重複の確かめと行政の要請。`(host_account_id)`。`(municipality_code)` — 規則の変更の影響の一覧。`(verification_status) WHERE verification_status = 'pending_review'` — 運用の待ち行列。
+- 索引：`(regime, registration_number_norm)` — 重複の確かめと行政の要請。`(host_account_id)`。`(municipality_code)` — 規則の変更の影響の一覧。`(verification_status) WHERE verification_status = 'pending_review'`、`(pending_submitted_at) WHERE pending_submitted_at IS NOT NULL` — 運用の待ち行列。
 - CHECK：`regime IN ('minpaku','ryokan','tokku')`、`verification_status IN (...)`、`(regime = 'minpaku') = (annual_cap IS NOT NULL)`、`annual_cap IS NULL OR annual_cap BETWEEN 0 AND 180`、`verification_status <> 'verified' OR (verified_at IS NOT NULL AND review_status = 'verified')`。
+- 直しを通す更新は、`pending_registration_number_norm` と `pending_regime` が、運用の見た値と同じときだけ当たる。
 - RLS：ホストのアカウント（登録と番号の変更は `owner`）。番号と型は公開（リスティングの画面）。サービス：`compliance-jp`、`booking`（ロックと読み出し）、`trust-safety`。区分：U（番号）・O。
 - 保持：廃止から 5 年（定期報告と照会）。S1 の量：2 万行（届出住宅の想定。初期見積もり）。
 

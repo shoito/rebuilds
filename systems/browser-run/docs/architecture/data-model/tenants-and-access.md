@@ -104,6 +104,8 @@ erDiagram
 | `closing_at` | `timestamptz` | NULL | ここから 30 日は取り消せる |
 | `closed_at` | `timestamptz` | NULL | |
 | `terms_version` | `text` | NULL | 同意した規約（`legal.terms_version`） |
+| `idp_required` | `boolean` | NOT NULL | 自分の会社の IdP でのサインインを必須にしたか（P20）。既定 `false`。IdP の設定そのものは、Auth0 の題材の側が持つ |
+| `keys_confirmed_epoch` | `integer` | NOT NULL | 所有者が確かめた時の `region_authority.confirm_epoch`。作る時は、その時の値を入れる。小さければ、移る前のキーと許しを使えない（[tenancy-and-access.md](../tenancy-and-access.md) の 4.5 節） |
 | `created_at` | `timestamptz` | NOT NULL | |
 
 - 処置（R1〜R5）は `tenant_restrictions` にだけ書き、`status` に混ぜない（[abuse-and-legal.md](abuse-and-legal.md)）。
@@ -163,6 +165,7 @@ erDiagram
 | `invited_by` | `uuid` | NULL | |
 | `joined_at` | `timestamptz` | NOT NULL | |
 | `removed_at` | `timestamptz` | NULL | これより前に作った招待では戻れない |
+| `idp_signed_in_at` | `timestamptz` | NULL | 会社の IdP を通ったサインインの最後の時刻。覚えているサインインの続きと、許しの更新では書かない |
 
 - 有効な `owner` が 1 人以上いることを、遅延の制約のトリガーで守る。
 
@@ -261,6 +264,7 @@ API キー。値は持たない（[ADR-0080](../../decisions/0080-restricted-key
 | `revoked_at` | `timestamptz` | NULL | |
 
 - 一意：`(tenant_id, user_id, client_id) WHERE revoked_at IS NULL`。
+- `tenants.idp_required` なら、トークンの更新で、許した人の `members.idp_signed_in_at` が 7 日以内かを見る。古ければ断り、この行は残す。
 
 ### 2.10 `support_grants`
 

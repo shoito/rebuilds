@@ -94,7 +94,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **性質**：`policy-eval`（バンドル）と `policy-ref`（素直な上から順の解釈）の判定が一致する。見出しの段で決まった判定は、本文の段の結果で変わらない（本文の段に回るのは、DLP の規則が候補に残るときだけ）。判定は 200µs を超えない。
 - **バンドル**：署名のないバンドル、別のテナントのバンドル、古い ID のバンドルを `pop-agent` が読み込まない。
 - **戻る機械**：規則の変更と退職を配る途中で、機械の停止・再起動・復帰、制御の面の停止、専用線の切断を任意の順に混ぜる。戻った機械が、つながる相手のどれより古い規則と人で受け始めない。ID の層を読めない機械は戻らない（PROP-POP-004、PROP-ID-001）。
-- **公開と戻しの同時**：公開と戻しを同時に進め、署名の後で片方を遅らせる・止める。画面の `active` と PoP の規則が一致する（PROP-ADM-001）。
+- **公開と戻しの同時**：公開と戻しを同時に進め、署名の後で片方を遅らせる・止める。画面の `active` と PoP の規則が一致する（PROP-ADM-001）。戻しを押した後に、ほかの 2 人が障害の時の型を厳しくする。検査を飛ばす範囲が、1 人の操作では広がらない（PROP-ADM-005）。
 
 **E. DLP（DT-DLP、PROP-DLP）**
 
@@ -143,7 +143,7 @@ ID は各領域の文書の「テストと性質」の節で付けた。テス�
 | TLS の復号（E5） | DT-TLS-001〜004、PROP-TLS-001〜004 | [tls-interception.md](architecture/tls-interception.md) |
 | インラインのプロキシ（E4） | DT-PRX-001〜003、PROP-PRX-001〜005 | [inline-proxy.md](architecture/inline-proxy.md) |
 | ポリシーエンジン（E6） | DT-POL-001・002、PROP-POL-001〜006 | [policy-model-and-engine.md](architecture/policy-model-and-engine.md) |
-| 管理の画面とライフサイクル（E7） | DT-ADM-001・002、PROP-ADM-001〜004 | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md) |
+| 管理の画面とライフサイクル（E7） | DT-ADM-001・002、PROP-ADM-001〜005 | [admin-console-and-policy-lifecycle.md](architecture/admin-console-and-policy-lifecycle.md) |
 | URL の分類と脅威（E8） | DT-URL-001〜003、PROP-URL-001〜003、DT-SCAN-001・002、PROP-SCAN-001・002 | [url-categories-and-threat-protection.md](architecture/url-categories-and-threat-protection.md) |
 | アプリの識別（E9） | DT-APP-001〜005、PROP-APP-001〜003 | [saas-app-catalog-and-inline-casb.md](architecture/saas-app-catalog-and-inline-casb.md) |
 | DLP（E10） | DT-DLP-001〜003、PROP-DLP-001〜005 | [dlp.md](architecture/dlp.md) |

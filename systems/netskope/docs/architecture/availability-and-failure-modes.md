@@ -122,7 +122,7 @@ Decision { outcome: FailureOutcome, skip_reason: Option<SkipReason> }
 - F19 の結果 `remaining_engine_result` は [ADR-0063](../decisions/0063-failure-table-rows-and-override-precedence.md) の結果の列挙に統合で足した（ADR-0063 の注記）。残りのエンジンが `suspicious`・`malicious` なら、型によらず DT-SCAN-001 の上の行で決まる。`security_first` で F05 の種類（実行形式・アーカイブ・Office のマクロつき）を止めるのは、片方だけを時間切れにするファイルで検査を 1 つに減らせないようにするためである。
 - F20 と F21 は、通すと判定や接続の先の確かめ（ADR-0069 の禁止の範囲）を飛ばすことになるので、型によらず止める。
 - F20 は、壊れたバンドル 1 つでテナントの全部の取引を止めうる。`policy_eval.error` の率を見張り、バンドルの公開の後に増えたら [runbooks/bad-bundle-rollout.md](../runbooks/bad-bundle-rollout.md) でバンドルを戻す。影の評価の中の誤りには F20 を当てない（影の評価は動作を変えない。[ADR-0038](../decisions/0038-shadow-evaluation-on-pop.md)）。
-- **F22：通す前に記録する。** 検査せずに通すときは、理由のコードつきの記録を手元のディスクに書き終えてから通す。書けなければ、部品は「書けない」と報告し、この行で止める。書けない機械は受け入れから外れ、端末は別の機械につながる（[pop-and-network.md](pop-and-network.md) の 4.3 節）。検査した通信は、これまでどおり記録の障害で止めない（F11）。記録の形は [ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)。
+- **F22：通す前に記録する。** 検査せずに通すときは、理由のコードつきの記録を手元のディスクに書き終えてから通す。書けなければ、部品は「書けない」と報告し、この行で止める。書けない機械は受け入れから外れ、端末は別の機械につながる（[pop-and-network.md](pop-and-network.md) の 4.3 節）。検査した通信は、これまでどおり記録の障害で止めない（F11）。**業務を優先する `availability_first` のテナントでも止める**（2026-12-24 の PM の決定）。通すと、何が検査なしで通ったかを、後で答えられない。このことを、契約の前に説明する。記録の形は [ADR-0065](../decisions/0065-inspection-skipped-reasons-and-monitoring.md)。
 
   > 2026-12-24 の注記：前は、イベントを取引の終わりに 1 件だけ書き、それまではプロセスのメモリにだけ置いていた。検査のエンジンが止まる → 社員がページを開く：表のとおりに通す → エンジンが戻る → プロキシが止まる、の順で、検査せずに通したことがどこにも残らなかった。先に記録するだけでは足りず、記録を書けない間に通したものが残らないので、F22 が要った（どちらも使い捨てのモデルで確かめた）。
 

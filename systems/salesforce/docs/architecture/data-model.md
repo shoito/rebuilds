@@ -12,7 +12,7 @@
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
 | [data-model/orgs-users-and-auth.md](data-model/orgs-users-and-auth.md) | 組織、機能とライセンス、利用者、認証（`identity`）、OAuth、組織の解決 | 16 |
-| [data-model/metadata.md](data-model/metadata.md) | データ辞書（`md_*`）、バージョンと差分、翻訳、自動採番、型の変換、消去 | 14 |
+| [data-model/metadata.md](data-model/metadata.md) | データ辞書（`md_*`）、バージョンと差分、空いた名前、翻訳、自動採番、型の変換、消去 | 15 |
 | [data-model/records-and-storage.md](data-model/records-and-storage.md) | `records`、ピボット、長いテキスト、ごみ箱、outbox、射影、整合の検査、問い合わせの統計 | 16 |
 | [data-model/access-and-sharing.md](data-model/access-and-sharing.md) | 権限セット、プロファイル、ロール、グループと閉包、共有ルール、`record_shares`、共有のジョブ | 21 |
 | [data-model/sales-objects.md](data-model/sales-objects.md) | 標準オブジェクトの項目、商談の履歴、活動の関係者、リードの変換、重複の規則と照合の鍵、メールの記録 | 15 |
@@ -29,7 +29,7 @@
 | [data-model/platform-and-operations.md](data-model/platform-and-operations.md) | 論理シャードと置き場所、クラスタ、組織の移動、組織の DEK、運用者のアクセス、API のバージョン、影の実行 | 9 |
 | [data-model/stores.md](data-model/stores.md) | DB 以外：Valkey のキー、S3 の配置、OpenSearch の索引、outbox・イベント・Webhook・SQS の本文、一括のファイル、メタデータのパッケージの形式 | — |
 
-合計 171 表（`proj_<projection_id>` は 1 つの型として数える）。ER 図は、全体 1、組織の定義したオブジェクトの写し方 1、領域ごとに 17（共有は 2 つ）の、合わせて 19。
+合計 172 表（`proj_<projection_id>` は 1 つの型として数える）。ER 図は、全体 1、組織の定義したオブジェクトの写し方 1、領域ごとに 17（共有は 2 つ）の、合わせて 19。
 
 置き場所ごとの数：
 

@@ -105,7 +105,10 @@ flowchart TD
 
 - 確かめの判断は運用（T&S の審査の待ち行列）が行う。エージェントは判断しない。
 - **止める理由は、1 件ずつ別の行で持つ（`property_suspensions`）。** 行政の要請、届出や許可の取り消し、期限、廃止の届出は、別々に付き、別々に終わる。終わらせる操作は、自分の行だけを終わらせる。状態（`verification_status`）は、残っている行があれば `suspended`、なければ確かめの結果（`review_status`）にする。番号を直して確かめ直しても、止める理由は消えない。
-- `verified` の行の番号・型・住所を変えるには、新しい確かめを要する（`pending_review` に戻る。戻っている間、結んだリスティングは公開のままにし、新しい予約は受ける。72 時間で確かめが終わらなければ運用へ）。
+- **`verified` の行の番号・型・住所を変えるときは、新しい値を別の列（`pending_*`）で待たせる**（2026-12-24 の PM の決定）。確かめが終わるまで、前の値と `verified` が効き、公開も新しい予約も止まらない。72 時間で終わらなければ運用へ回す。
+  - 通したら、1 つのトランザクションで前の値と入れ替える。断ったら、待っている値だけを捨てる。前の番号も誤りと分かったら、運用が `rejected` にする。
+  - 運用の答えは、見た番号と一緒に送る。見ている間にホストが番号を変えていたら断る。これがないと、だれも見ていない番号が `verified` になる。
+  - 待っている間に付いた止める理由は、いつもどおり効く。
 
 ### 4.3 表示
 
@@ -374,7 +377,7 @@ sequenceDiagram
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `regulated_properties`（core、ホストのアカウントの RLS） | [ADR-0006](../decisions/0006-regulatory-night-cap-enforcement.md) の列 ＋ `registration_number_norm`、`verification_source`、`review_flags`、`review_status` | `id`、`(regime, registration_number_norm)`、`(host_account_id)` | 4 |
+| `regulated_properties`（core、ホストのアカウントの RLS） | [ADR-0006](../decisions/0006-regulatory-night-cap-enforcement.md) の列 ＋ `registration_number_norm`、`verification_source`、`review_flags`、`review_status`、`pending_*`（確かめを待つ番号・型・住所） | `id`、`(regime, registration_number_norm)`、`(host_account_id)` | 4 |
 | `property_suspensions`（core） | 止める理由。1 件 1 行。理由のコード、根拠、止めた人と時刻、終えた人と時刻 | `id`、`(property_id) WHERE lifted_at IS NULL` | 4.2、4.4、10 |
 | `regulatory_documents`（core、同） | 書類の S3 の鍵、種類 | `id`、`(property_id)` | 4.2 |
 | `regulated_years`（core） | ＋ `external_overflow`、`cap_source` | `(property_id, fiscal_year)` | 5.2 |
@@ -398,6 +401,7 @@ sequenceDiagram
 - **PROP-REG-006（数え直し）**：`legal.minpaku_count_external_nights` を任意に変えて数え直した結果は、最初からその値で数えた結果と一致する。
 - **PROP-REG-007（名簿の秘匿）**：任意の主体で、名簿の行と画像は 8.3 節の主体の外から読めない（同 H）。
 - **PROP-REG-008（止める理由）**：行政の要請・期限・廃止の届出が任意の順で付いて終わり、間に番号の確かめ直しが挟まる。止める理由が 1 件でも残る間、その届出住宅のリスティングは公開されず、新しい予約も入らない。
+- **PROP-REG-009（番号の直し）**：`verified` の番号を直す・直し直す・通す・断るの任意の順で、`verified` の番号は、いつも運用が見て通した番号である。確かめを待つだけでは、公開も予約も止まらない。
 - **表駆動**：4.2 節の番号の形（全角、空白、「第」「号」）、7.3 節の例、規則の判定（曜日、祝日、期間、区域、施行の日）。
 - **時刻の試験**：年度の境（3 月 31 日のチェックイン、4 月 1 日）、閏日、施行の日をまたぐ滞在。
 - **負荷**：部屋 5 の届出住宅の上限の残り 3 日に 20 件の同時の予約で、上限の超え 0、成功 3 日分（同 J）。
@@ -406,7 +410,7 @@ sequenceDiagram
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E18 | `regulated-properties` | 4.1・4.2・4.4 節（ADR-0064。PROP-REG-008）。法務：L1・L2 |
+| E18 | `regulated-properties` | 4.1・4.2・4.4 節（ADR-0064。PROP-REG-008・009）。法務：L1・L2 |
 | E18 | `registration-display` | 4.3 節。法務：L1・L2 |
 | E18 | `night-cap-counting` | 5 節（ADR-0065。PROP-REG-001〜005、`cap-ref`）。数え方の値は法務：L1 |
 | E18 | `external-nights-counting` | 6 節（ADR-0065。PROP-REG-006）。法務：L1 |

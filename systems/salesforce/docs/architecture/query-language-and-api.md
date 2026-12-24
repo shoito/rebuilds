@@ -344,7 +344,7 @@ ORDER BY ... LIMIT ...;
 - システムの値（`id`、`object`、`row_version`）と、利用者の項目（`fields`）を分ける。カスタムの項目の名前が、システムの値の名前とぶつからない。
 - **数（`number`・`currency`・`percent`）は文字列で返す。** JSON の数を JS の倍精度で読むと、大きな金額や小数が丸まるため。本家の画面の API は、通貨・倍精度・整数・割合を JSON の数で返す（[User Interface API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_ui.pdf)、Winter '27 版、2026-09-28 に確認）。
 - 日付は `YYYY-MM-DD`、日時は UTC の ISO 8601（ミリ秒）。選択リストは `api_value`、複数選択は配列。空の項目は `null` を返す（キーを省かない）。
-- 作成・更新の本文も同じ `fields` の形にする。代わりに、`field_id` をキーにした `fields_by_id` でも受ける（どちらか 1 つ）。画面の保存はこちらを使う（[metadata-and-runtime.md](metadata-and-runtime.md) の 4.4 節。2026-12-24）。未知の項目は 400 `INVALID_FIELD`。
+- 作成・更新の本文も同じ `fields` の形にする。代わりに、`field_id` をキーにした `fields_by_id` でも受ける（どちらか 1 つ）。画面の保存はこちらを使う（[metadata-and-runtime.md](metadata-and-runtime.md) の 4.4 節。2026-12-24）。未知の項目は 400 `INVALID_FIELD`。名前を変えた項目の前の名前も、15 日は同じに断る（同じ文書の 5.3 節）。
 
 ### 5.3 問い合わせとカーソル
 

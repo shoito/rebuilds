@@ -269,6 +269,7 @@ gantt
 - 貸し出しの再開を決めるのは、ホストの確保である。8 時間は仮定で、確保できる保証はない。
 - 送り出しの IP が大阪のものに変わる。相手のサイトの許可の一覧に入れている顧客のために、大阪の IP も前もって公開する。
 - **抜け道の試験を省いて開けない。**
+- 貸し出しを開けた後も、所有者が確かめるまで、移る前のキーと MCP の許しは使えない（[tenancy-and-access.md](tenancy-and-access.md) の 4.5 節）。
 
 ### 7.2 戻った東京を、主にしない
 
@@ -342,7 +343,7 @@ sequenceDiagram
 | ホストの参加の検査と、証明書 | E1（E1-S3 から分ける） | 5 つの検査を 1 つずつ壊すと、参加できない |
 | `fleet-controller`：足す、空ける、消す | E5（E5-S2 と一緒） | DT-INF-001、PROP-INF-002 |
 | 緊急の入れ替え | E5（E5-S3） | 訓練で 8 時間の中 |
-| 大阪の写しと、主の番号 | E13（E13-S3 から分ける） | 台帳を 3 時間で開ける。古い命令が拒まれる |
+| 大阪の写しと、主の番号 | E13（E13-S3 から分ける） | 台帳を 3 時間で開ける。古い命令が拒まれる。移る直前に失効したキーが使えない |
 
 **未決の問い（intent へ）**：新しいものはない。大阪にホストを持たないことは、P13 で決まった（2026-12-23）。後で持つなら、7.1 節と ADR-0095 を直す。
 
@@ -369,5 +370,5 @@ sequenceDiagram
 | `hosts` | `host_id`、`instance_id`、`az`、`image_id`、`contract_version`、`status`、`slots`、`joined_at`、`drain_deadline`、`last_report_at` | テナントの列を持たない。`ready_net` などの空きの列は [pool-and-capacity.md](pool-and-capacity.md) |
 | `host_images` | `image_id`、`ami_tokyo`、`ami_osaka`、`guest_generation`、`status`、`approved_by` | 承認の一覧 |
 | `host_events` | `host_id`、`event_seq`、`from_status`、`to_status`、`reason`、`actor`、`occurred_at` | 追記だけ |
-| `region_authority` | `region_epoch`、`primary_region`、`changed_by`、`changed_at` | 1 行 |
+| `region_authority` | `region_epoch`、`primary_region`、`confirm_epoch`、`confirm_before`、`changed_by`、`changed_at` | 1 行 |
 | ホストの手元 | 見た最大の番号、証明書、VM の一覧、送っていない報告 | ホストごとの再起動では消えてよい。`host-agent` だけの再起動では残す |

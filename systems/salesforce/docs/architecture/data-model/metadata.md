@@ -16,6 +16,7 @@ erDiagram
     md_record_types ||--o{ md_record_type_values : "allows"
     md_picklist_values ||--o{ md_record_type_values : "allowed in"
     md_fields ||--o{ md_dependencies : "referenced by"
+    md_objects ||--o{ md_released_names : "freed names"
     md_versions ||--|{ md_changes : "diff"
     md_fields ||--o{ md_translations : "labels"
     md_fields ||--o| autonumber_counters : "counter"
@@ -111,6 +112,13 @@ erDiagram
         uuid entity_id PK
         text attr PK
         text locale PK
+    }
+    md_released_names {
+        uuid org_id PK
+        uuid scope_id PK
+        text name_key PK
+        uuid entity_id
+        timestamptz released_at
     }
     autonumber_counters {
         uuid org_id PK
@@ -336,3 +344,19 @@ erDiagram
 
 - キー：PK `(org_id, id)`。索引 `(org_id, due_at) WHERE finished_at IS NULL` — 遅れの計測（`field_purge_overdue`）。仕事は `jobs`（class `maintenance`）で予約する。
 - 保持：終わってから 1 年。
+
+### 2.12 `md_released_names`
+
+空いた API の名前（[metadata-and-runtime.md](../metadata-and-runtime.md) の 5.3 節。2026-12-24 に足した）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `org_id` | `uuid` | NOT NULL | — | |
+| `scope_id` | `uuid` | NOT NULL | — | 項目の名前なら `object_id`、オブジェクトの名前なら `org_id` |
+| `name_key` | `text` | NOT NULL | — | 小文字の API の名前 |
+| `entity_id` | `uuid` | NOT NULL | — | 最後にその名前だった項目・オブジェクト。行が消えた後も残すので、外部キーは張らない |
+| `released_at` | `timestamptz` | NOT NULL | — | 空いた時刻。同じ名前がもう一度空いたら、入れ直す |
+
+- キー：PK `(org_id, scope_id, name_key)`。種類 `meta`。名前を空ける変更と、同じトランザクションで書く。
+- 名前を付ける時に見る。`entity_id` が違い、`released_at` から 15 日たっていなければ断る。同じなら、行を消して名前を戻す。
+- 保持：15 日を過ぎた行は、名前を付ける時には見ない。同じオブジェクトの定義を次に変える時に消す。
