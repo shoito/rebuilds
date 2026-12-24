@@ -66,10 +66,10 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `rate-limit-framework` | 共通のレート制限の仕組み（GCRA、応答、Valkey の障害時の振る舞い。ADR-0029、[rate-limiting.md](architecture/rate-limiting.md)） |
 | `audit-log-core` | 監査ログの記録（ADR-0018。E2 の管理操作から記録する） |
 | `email-invitations` | メールでの招待 |
-| `mfa-totp-and-passkeys` | TOTP とパスキー |
+| `mfa-totp-and-passkeys` | TOTP とパスキー。要素を全部失った人の回復の手順（`mfa-recovery.md`）を含む |
 | `bot-member-api-tokens` | ボット・エージェントのメンバーと、スコープ付きのトークン |
 | `auth-rate-limits` | 認証と招待のレート制限、ロックアウト |
-| `account-deletion` | アカウントの削除とメンバーの匿名化 |
+| `account-deletion` | アカウントの削除（7 日の待ちと、本人への知らせを含む。[identity-and-access.md](architecture/identity-and-access.md) の 12 節）と、メンバーの匿名化。知らせの「これは私ではない」でログインも止めるところは、E7 の `account-takeover-stop` で足す |
 | `member-profile-and-status` | プロフィール（表示名・アイコン・タイムゾーン）とステータス（[identity-and-access.md](architecture/identity-and-access.md)） |
 
 ### E3 会話機能
@@ -108,7 +108,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `client-sync-engine` | クライアントの同期の状態遷移と差分取得。60 秒ごとの照合と、DB の世代（`seq_epoch`）。照合に使う未読の要約 API は、`last_seq` と `last_read_seq` の部分をここで作る |
 | `sharedworker-multitab` | 接続を SharedWorker に 1 本にまとめる |
 | `send-queue-indexeddb` | 未送信のキューを IndexedDB に持つ |
-| `offline-read-cache` | オフラインで読めるキャッシュ |
+| `offline-read-cache` | オフラインで読めるキャッシュ。セッションが終わった端末からは消す |
 
 ### E5 既読・通知
 
@@ -120,7 +120,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `unreads-summary-api` | 未読の要約 API に、メンションの数と未読のスレッド数を足す。表示していないワークスペースでも取る |
 | `notification-planner` | 通知の計画と分割 |
 | `notification-prefs-dnd` | 通知の設定とおやすみモード |
-| `web-push-vapid` | Service Worker、Web Push、バッジ |
+| `web-push-vapid` | Service Worker、Web Push、バッジ。送る直前に、ログインが生きているかを見る |
 | `email-digest-ses` | 遅らせて送るメール |
 | `reminders` | リマインダー（`/remind` のコマンドは E12） |
 

@@ -74,6 +74,7 @@ erDiagram
         text user_kind PK
         uuid user_id PK
         text device_id PK
+        uuid session_id "sign-in session, no FK"
         text platform
         text token
     }
@@ -139,7 +140,7 @@ erDiagram
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(refresh_token_sha256)`。索引：`(rider_id) WHERE revoked_at IS NULL`、`(expires_at)`。
-- 作る時は、`rider_accounts` の行を `FOR SHARE` で取り、`login` の制限がないことと、使った手段がまだあることを見る（security の 4 節）。2.5・2.6 節のセッションも、`drivers`・`operator_users` の行で同じにする。
+- 作る時は、書く前と書いた後に、`rider_accounts` の行を `FOR SHARE` で取り、`login` の制限がないことと、使った手段がまだあることを見る（security の 4 節）。2.5・2.6 節のセッションも、`drivers`・`operator_users` の行で同じにする。
 - 保持：期限か取り消しの後 30 日で消す。S1 の量：約 300 万行。
 
 ### 2.3 `passkeys`
@@ -226,13 +227,14 @@ APNs・FCM の端末のトークン。定義元：notifications の 7.3・15 節
 | `user_kind` | `text` | NOT NULL | — | `rider`・`driver` |
 | `user_id` | `uuid` | NOT NULL | — | |
 | `device_id` | `text` | NOT NULL | — | 端末ごとに固定（アプリが作る乱数） |
+| `session_id` | `uuid` | NOT NULL | — | 登録した時のセッション（乗客は `rider_sessions.id`、ドライバーは `driver_app_sessions.id`）。表が 2 つあるので、外部キーは張らない。送る直前の確かめに使う（notifications の 7.4 節。2026-12-24 に足した） |
 | `platform` | `text` | NOT NULL | — | `apns`・`fcm` |
 | `token` | `text` | NOT NULL | — | |
 | `app_version` | `text` | NOT NULL | — | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(user_kind, user_id, device_id)`。UK `(platform, token)`。
-- 削除：ログアウト、APNs の 410、FCM の `UNREGISTERED`、アカウントの削除で消す。S1 の量：約 250 万行。
+- キー：PK `(user_kind, user_id, device_id)`。UK `(platform, token)`。索引：`(session_id)` — セッションの行と一緒に消す時。
+- 削除：ログアウト、APNs の 410、FCM の `UNREGISTERED`、アカウントの削除、結んだセッションの行を消す時に消す。S1 の量：約 250 万行。
 
 ### 2.8 `otp_challenges`
 

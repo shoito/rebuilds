@@ -27,6 +27,7 @@ erDiagram
         uuid id PK
         text email UK
         bool email_verified
+        timestamptz deletion_requested_at
         timestamptz deleted_at
     }
     auth_identities {
@@ -177,7 +178,7 @@ erDiagram
 
 Better Auth のモデルを snake_case の表名・列名に写す。**Better Auth のバージョンで列が増減する。** ここには、本システムが依存する列と、追加した列だけを書く。生成されるスキーマ（Better Auth の CLI）は、この表と差分を確かめてからマイグレーションにする。
 
-どの表も RLS を持たない。触れてよいのは `apps/api/src/auth/` のモジュールだけ（lint で禁止する）。テナントの中の表は、これらを参照しない（ADR-0010。例外は `members.account_id`）。
+どの表も RLS を持たない。触れてよいのは `apps/api/src/auth/` のモジュールだけ（lint で禁止する）。テナントの中の表は、これらを参照しない（ADR-0010。例外は `members.account_id`）。`push_subscriptions.session_id` は、外部キーのない値として持つ。
 
 ### accounts
 
@@ -193,11 +194,15 @@ Better Auth のモデルを snake_case の表名・列名に写す。**Better Au
 | `two_factor_enabled` | `boolean` | NO | `false` | Better Auth の 2FA プラグインが持つ |
 | `email_suppressed_at` | `timestamptz` | YES | | SES のバウンス・苦情で、通知のメールを止めた時刻（[read-state-and-notifications.md](../read-state-and-notifications.md) の 7.2 節） |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
-| `deleted_at` | `timestamptz` | YES | | アカウントの削除の手順の 2 で設定。全ジョブの完了後に行を消す（[identity-and-access.md](../identity-and-access.md) の 12 節） |
+| `previous_emails` | `jsonb` | NO | `'[]'` | 30 日の中に替えた前のアドレスと、替えた日時。削除の知らせを送るためだけに使い、ログインには使わない。30 日で消す |
+| `deletion_requested_at` | `timestamptz` | YES | | 本人が削除を頼んだ時刻。7 日の待ちの起点。取り消したら NULL |
+| `deletion_reminded_at` | `timestamptz` | YES | | 消す前の日の知らせを、全部の宛先の分、メールの事業者へ渡せた時刻。取り消したら NULL |
+| `deleted_at` | `timestamptz` | YES | | 消し始めた時刻。アカウントの削除の手順の 3 で書き、ここからは取り消せない。全ジョブの完了後に行を消す（[identity-and-access.md](../identity-and-access.md) の 12 節） |
 
 - 一意：`UNIQUE (email) WHERE deleted_at IS NULL`。削除済みのアカウントと同じメールで、新しいアカウントを作れる。
-- 索引：一意索引が、メールでのログインを受ける。
-- 保持：削除の手順の 4 で物理削除。
+- 索引：一意索引が、メールでのログインを受ける。`(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL AND deleted_at IS NULL`（知らせる日の来た依頼と、7 日の過ぎた依頼を探す）。
+- CHECK：`deleted_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（知らせずに消し始めない）。
+- 保持：削除の手順の 5 で物理削除。
 - S1 の規模：約 15 万行。
 
 ### auth_identities
@@ -227,7 +232,7 @@ Better Auth のモデルを snake_case の表名・列名に写す。**Better Au
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NO | `uuidv7()` | WebSocket のチケットや監査ログから参照する |
+| `id` | `uuid` | NO | `uuidv7()` | WebSocket のチケット、監査ログ、push の購読から参照する |
 | `account_id` | `uuid` | NO | | → `accounts.id` |
 | `token` | `text` | NO | | Cookie の値に対応する不透明なトークン。Better Auth が照合する |
 | `expires_at` | `timestamptz` | NO | | アイドルタイムアウト（14 日。使うたびに延びる） |
@@ -448,7 +453,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 
 ### operator_stops
 
-運用者が、ワークスペース、アプリ、1 人のログインのどれかを止めた印（テナントの外）。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
+運用者が、ワークスペース、アプリ、1 人のログインのどれかを止めた印（テナントの外）。1 人のログインは、本人が、削除の知らせから止めることもある。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -457,13 +462,13 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `subject_id` | `uuid` | NO | | `workspaces.id`・`apps.id`・`accounts.id` のどれか。種類が 3 つあるので、外部キーは張らない |
 | `reason` | `text` | NO | | 理由のコード。監査ログにも残す |
 | `source_ref` | `text` | YES | | もとの通報か審査の番号 |
-| `created_by` | `text` | NO | | 運用者の ID |
+| `created_by` | `text` | NO | | 運用者の ID。削除の知らせの「これは私ではない」から止めた時は `self` |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `lifted_at` | `timestamptz` | YES | | 外した時刻 |
 
 - 主キー：`(id)`。
 - 索引：`(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。`(subject_id, lifted_at) WHERE subject_kind = 'account'`（最後に開けた時刻より前に出たトークンを断るため）。
-- 書くのは運用者の操作だけ。`platform_audit_events` に残す。外すのは、その件の行だけである。
+- 書くのは、運用者の操作と、削除の知らせの「これは私ではない」だけ。外すのは運用者だけで、その件の行だけを外す。どれも `platform_audit_events` に残す。
 - アプリの停止は、この表だけで表す。アプリの審査の状態と、各ワークスペースのインストールの状態は変えない（[apps.md](../apps.md) の 14.2 節）。
 - 1 人のログインの停止も、この表だけで表す。`accounts` に止めた時刻の列は足さない。1 つの列だと、2 件の疑いで止めた時に、片方の片付けで開く。外すのは、本人と見直した後だけである（[identity-and-access.md](../identity-and-access.md) の 12.1 節。2026-12-24 に足した）。
 - 保持：外してから 1 年で消す。外していない行は消さない。

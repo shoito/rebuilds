@@ -156,7 +156,7 @@ erDiagram
 
 - キー：PK `id`。UK `token`。FK `user_id` → `auth.user(id)`（`ON DELETE CASCADE`）。
 - 索引：`(user_id)` — 端末の一覧と全部の取り消し。`(expires_at)` — 切れた行の掃除。
-- 作る時は、同じトランザクションで `users` の行を `FOR SHARE` で取り、使った手段がまだあることを見る（[accounts-and-auth.md](../accounts-and-auth.md) の 6.3 節）。
+- 作る時は、書く前と書いた後に、`users` の行を `FOR SHARE` で取り、使った手段がまだあることを見る（[accounts-and-auth.md](../accounts-and-auth.md) の 6.3 節）。
 - 保持：切れたら 7 日で消す。写しは Valkey の `sess:{sha256}`（[stores.md](stores.md) の 1.4 節）。S1 の量：200 万行。
 
 ### 2.3 `auth.account`
@@ -170,6 +170,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `provider_id` | `text` | NOT NULL | — | `google`・`apple` |
 | `account_id` | `text` | NOT NULL | — | 提供者の `sub` |
 | `access_token`・`refresh_token`・`id_token`・`password` | `text` | NULL | — | 常に NULL（提供者のトークンを持たない） |
+| `confirmed_at` | `timestamptz` | NULL | — | 書いた後の確かめが済んだ時刻（Better Auth にない列）。NULL の間は、ログインに使えない（[accounts-and-auth.md](../accounts-and-auth.md) の 6.3 節。2026-12-25 に足した） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。UK `(provider_id, account_id)` — 結び付けの決定表の 1 行目（[accounts-and-auth.md](../accounts-and-auth.md) の 5.2 節）。FK `user_id` → `auth.user`。
@@ -204,10 +205,12 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `backed_up` | `boolean` | NOT NULL | — | |
 | `transports` | `text` | NULL | — | |
 | `aaguid` | `text` | NULL | — | |
+| `confirmed_at` | `timestamptz` | NULL | — | 2.3 節と同じ |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。UK `credential_id`。FK `user_id` → `auth.user`。索引 `(user_id)`。
-- `login_policy = 'strong'` の条件（パスキー 2 つ以上）は、`accounts` のサービスが数えて確かめる。
+- `login_policy = 'strong'` の条件（パスキー 2 つ以上）は、`accounts` のサービスが、`confirmed_at` のある行だけを数えて確かめる。
+- 保持：`confirmed_at` が NULL のまま 1 日たった行は消す（`auth.account` も同じ）。
 - S1 の量：50 万行。
 
 ## 3. 公開の表

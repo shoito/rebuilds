@@ -93,6 +93,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | `auth_accept_invitation(token_hash, account_id)` | 招待の受諾（メンバーの作成、チャンネルへの追加） | 同 8.1 節 |
 | `auth_list_my_workspaces(account_id)` | `GET /api/me/workspaces` | 同 2.3 節 |
 | `auth_find_joinable_workspaces(email_domain)` | ドメインでの参加の候補 | 同 8.3 節 |
+| `auth_live_sessions(session_ids)` | push を送る直前の確かめ。渡した ID のうち、今もあり、アイドルと絶対の期限を過ぎていないセッションの ID だけを返す | [read-state-and-notifications.md](read-state-and-notifications.md) の 7.1 節 |
 | `app_console_list_collaborators(app_id)` | 開発者コンソールのコラボレーター | [apps.md](apps.md) の 3.2 節 |
 | `hooks_resolve_webhook(webhook_id)` | Incoming Webhook の URL から、ワークスペースとインストールを引く | [apps.md](apps.md) の 11 節 |
 | `app_list_active_installations(app_id)` | 運用者がアプリを止めた時に、各ワークスペースの管理者へ知らせるジョブ | [apps.md](apps.md) の 14.2 節 |

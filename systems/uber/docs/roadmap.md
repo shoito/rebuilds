@@ -195,7 +195,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `rt-router-and-streams` | 事象の規則、Valkey の Stream と `seq`、登録表、ノード宛ての PUBLISH |
 | `offer-delivery-path` | `OfferDelivered` の経路と Trips への記録（`delivery_channel`・`shown_elapsed_ms`）、区間ごとの計測 |
 | `trip-location-fanout` | 乗客への車の位置の配信（PROP-RT-003） |
-| `push-sender` | APNs・FCM、トークンの管理、重複の抑制 |
+| `push-sender` | APNs・FCM、トークンの管理、送る直前のセッションの確かめ、重複の抑制 |
 | `realtime-load-test` | 3 万接続の負荷と携帯の回線の模擬 |
 
 ### E7 運賃

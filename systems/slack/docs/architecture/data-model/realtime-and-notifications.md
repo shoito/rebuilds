@@ -54,6 +54,7 @@ erDiagram
         uuid workspace_id PK
         uuid id PK
         uuid member_id FK
+        uuid session_id "sign-in session, no FK"
         text endpoint UK
     }
     notification_log {
@@ -222,6 +223,7 @@ Web Push の購読（端末）。
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`id` | `uuid` | NO | | |
 | `member_id` | `uuid` | NO | | |
+| `session_id` | `uuid` | NO | | 登録した時のログインのセッション（`sessions.id`）。テナントの外の表なので、外部キーは張らない。送る直前の確かめにだけ使い、画面にも API にも出さない（2026-12-24 に足した） |
 | `endpoint` | `text` | NO | | Push サービスの URL |
 | `p256dh`、`auth` | `text` | NO | | ペイロードの暗号化に使う鍵（ブラウザが作る） |
 | `user_agent` | `text` | YES | | |
@@ -231,6 +233,7 @@ Web Push の購読（端末）。
 - 主キー：`(workspace_id, id)`。一意：`UNIQUE (workspace_id, member_id, endpoint)`。
 - 索引：`(workspace_id, member_id)`（送信の宛先）。
 - 404 / 410 の応答で行を消す。メンバーの無効化で全行を消す。
+- 送る直前に、結んだセッションがなくなっていれば、送らずに行を消す（[read-state-and-notifications.md](../read-state-and-notifications.md) の 7.1 節）。同じ端末（`endpoint`）が登録し直したら、`session_id` を上書きする。
 - S1 の規模：約 20 万行。
 
 ### notification_log

@@ -77,7 +77,7 @@ E1〜E14 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | Story | 内容 |
 | --- | --- |
 | `auth-signup-login` | 電話番号・メールの OTP、パスキー、Google・Apple。法務：L5（年齢） |
-| `sessions-and-devices` | セッション、端末の一覧、ログインの記録（保持は法務：L2） |
+| `sessions-and-devices` | セッション（書いた後の確かめを含む）、端末の一覧、ログインの記録（保持は法務：L2） |
 | `profile-and-handle` | プロフィール、ハンドルの規則と変更 |
 | `protected-account` | 鍵アカウントの切り替え |
 | `web-app-shell` | Web（React、PWA）の骨格 |

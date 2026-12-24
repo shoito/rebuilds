@@ -126,7 +126,7 @@ DB のロール：
 | `maps_svc` | `core` | 区域・地図の表と `trip_place_refs` の読み書き |
 | `safety_svc` | `core` | 安全の表の読み書き |
 | `auth_svc` | `core` | 認証の表の読み書き |
-| `notify_svc` | `core` | `device_push_tokens`・`sms_messages`・`trip_messages` の読み書き |
+| `notify_svc` | `core` | `device_push_tokens`・`sms_messages`・`trip_messages` の読み書き。`rider_sessions`・`driver_app_sessions` は、`id`・`expires_at`・`revoked_at` の列だけの読み取り（送る直前の確かめ。`driver_app_sessions` は RLS の表なので、読み取りの方針も足す。2026-12-24 に足した） |
 | `operator_api` | 両方 | RLS の対象（`BYPASSRLS` なし）。3.3 節の表だけ |
 | `ops_api` | 両方 | 読み取り（監査つき）、`change_requests`・`jit_grants`・`location_access_grants`・`support_*`・`audit_events` への書き込み。他の領域の表には書かない（適用は各領域の API） |
 | `trail_viewer` | `core` | `trip_trails`・`location_access_grants`・`safety_incident_locations` の読み取り、`audit_events` への `INSERT`。`location` の鍵を使える唯一の人の窓口 |

@@ -58,6 +58,7 @@ erDiagram
     push_devices {
         bigint owner_id PK, FK
         uuid device_id PK
+        text session_id "sign-in session, no FK"
         text platform
         bytea token_ct
         bytea token_hmac UK
@@ -180,6 +181,8 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `owner_id` | `bigint` | NOT NULL | — | |
 | `device_id` | `uuid` | NOT NULL | — | アプリの導入ごとに端末が作る UUIDv7 |
+| `session_id` | `text` | NOT NULL | — | 登録した時の `auth.session.id`。`auth` スキーマは他のサービスが読まないので、外部キーは張らない。送る直前の確かめに使う（[notifications.md](../notifications.md) の 6.1 節。2026-12-24 に足した） |
+| `session_ended_at` | `timestamptz` | NULL | — | 結んだセッションが終わっているのを、初めて見つけた時刻。送る直前の確かめと、1 日 1 回の掃除が書く。登録し直した時と、今もあると分かった時は NULL に戻す |
 | `platform` | `text` | NOT NULL | — | `ios`・`android` |
 | `token_ct` | `bytea` | NOT NULL | — | APNs・FCM のトークンの封筒の暗号文（`pii` の鍵）。ログに出さない |
 | `token_hmac` | `bytea` | NOT NULL | — | トークンの HMAC（同じトークンの付け替え） |
@@ -192,7 +195,7 @@ erDiagram
 - キー：PK `(owner_id, device_id)`。UK `token_hmac` — 1 つのトークンは 1 人に結ぶ（別のアカウントでログインしたら前の行を消す。`SECURITY DEFINER` の関数 `push_token_claim(hmac)`）。
 - 索引：`(owner_id) WHERE disabled_at IS NULL` — 送り先の一覧。
 - CHECK：`platform IN ('ios','android')`。
-- 保持：ログアウト・アカウントの削除で消す。無効にして 30 日で消す。S1 の量：150 万行。
+- 保持：ログアウト・アカウントの削除で消す。無効にして 30 日、`session_ended_at` から 30 日で消す。S1 の量：150 万行。
 
 ### 3.7 `push_deliveries`
 
@@ -206,7 +209,7 @@ erDiagram
 | `device_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `notification`・`dm`・`dm_request` |
 | `result` | `text` | NOT NULL | — | `sent`・`skipped`（送る直前の判定の行の番号を `reason` に）・`failed`・`invalid_token` |
-| `reason` | `text` | NULL | — | `DT-NOTIF-002` の行（`hidden`・`not_visible`・`blocked`・`setting_off`・`quiet_hours`・`already_seen`・`rate_capped`） |
+| `reason` | `text` | NULL | — | `DT-NOTIF-002` の行（`hidden`・`not_visible`・`blocked`・`setting_off`・`quiet_hours`・`already_seen`・`signed_out`・`rate_capped`） |
 | `sent_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(owner_id, id, sent_at)`。`notification_id`・`device_id` は論理の参照。

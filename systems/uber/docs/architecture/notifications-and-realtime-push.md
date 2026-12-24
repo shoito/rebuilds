@@ -259,12 +259,18 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 - 通知の本体には、`event_type`、`trip_id`・`offer_id`、表示の文言（短い）だけを入れる。緯度経度、住所、相手の電話番号、運賃の額を入れない（ロック画面に出るため）。
 - 表示の文言の例：「配車のリクエストがあります（迎車 約 4 分）」「車が到着しました（品川 500 あ 12-34）」。車両の番号は、乗客が車を見分けるために出す。
 - 端末のプッシュのトークンは `device_push_tokens` に持つ。APNs の 410、FCM の `UNREGISTERED` で消す。ログアウトで消す。
+- トークンは、登録した時のログインのセッションに結ぶ。アプリは、ログインの後と、開くたびに登録し直す（2026-12-24 に足した）。
 
 ### 7.4 送る仕組み
 
 - `push-sender`（TypeScript、ECS）は、SQS `push-requests` から取り、APNs（HTTP/2、トークンの認証）と FCM（HTTP v1）に送る。
 - 同じ `(recipient, dedupe_key)` の送信は 10 秒の間 1 回にする（Valkey の `SET NX`）。
 - 提供者の 429・5xx は、TTL の中で指数的に待って送り直す。TTL を過ぎたら捨てる。
+- **送る直前に、トークンに結んだセッションが今もあるかを見る。** 取り消されたか、期限が過ぎていれば、送らない（2026-12-24 に足した）。
+  - 前は、ほかの端末から切った端末にも、新しい端末でログインしたドライバーの古い端末にも、知らせが届き続けた。
+  - 切る時にトークンを消すだけでは、期限の切れた端末に届く（使い捨てのモデルで確かめた）。
+  - **アカウントの削除の知らせだけは、見ずに送る**（[security.md](security.md) の 7.2 節）。乗っ取った者が、先に本人の端末を切り、電話番号も使っていると、この知らせのほかに、本人が気づく道がない（使い捨てのモデルで確かめた）。載せるのは、削除が申し込まれたことだけである。
+  - トークンの行は、結んだセッションの行を消す時（取り消しか期限から 30 日）に消す。
 
 ## 8. SMS
 
@@ -338,6 +344,7 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 - 3 万接続と S1 のピークの 2 倍のメッセージで、オファーの作成から `OfferDelivered` までの p95・p99 を計る（5.1 節の目標）。区間ごとに計る。
 - 携帯の回線の模擬（遅延 300 ms、損失 5%、30 秒の切断）で、取り下げの率と再接続の時間を計る。
 - `rt-gateway` の強制終了、Valkey のフェイルオーバー、SNS・SQS の遅延の注入で、PROP-RT-001・002 と、オファーがプッシュの経路で届くことを確かめる。
+- 取り消したセッション、期限の切れたセッション、新しい端末でログインしたドライバーの古い端末に、プッシュを送らない。アカウントの削除の知らせは送る。セッションが生きている乗客とドライバーには、必ず送る。`notify_svc` がセッションの表を読めないと、「セッションがない」と読んで、全部の知らせが止まる。
 - APNs・FCM は、提供者の試験の環境と模擬のサーバーで、`apns-expiration`・`collapse-id`・FCM の `ttl` の設定を確かめる。
 
 ## 13. Story の候補
@@ -412,7 +419,7 @@ ADR-0015：Trips がオファーを作ってから 5 秒で `OfferDelivered` が
 | --- | --- |
 | Protocol Buffers `ClientFrame`・`ServerFrame`・`Hello`・`Ready`・`Envelope`・`Ephemeral`・`DriverLocation`・`OfferDelivered` | 3.3・4.1 節 |
 | Valkey `rs:{recipient}`（Stream、500 件・30 分）、`seq:{recipient}`、`conn:{recipient}`（TTL 90 秒）、`gw:{node}`（Pub/Sub） | 正本ではない |
-| Aurora `device_push_tokens`（`user_kind`、`user_id`、`device_id`、`platform`、`token`、`app_version`、`updated_at`） | ログアウト・410 で消す |
+| Aurora `device_push_tokens`（`user_kind`、`user_id`、`device_id`、`session_id`、`platform`、`token`、`app_version`、`updated_at`） | ログアウト・410 と、結んだセッションの行を消す時に消す |
 | Aurora `otp_challenges`（`phone_hash`、`code_hmac`、`attempts`、`expires_at`、`purpose`） | 24 時間で消す |
 | Aurora `sms_messages`（`id`、`purpose`、`recipient_hash`、`provider`、`status`、`sent_at`、`delivered_at`） | 本文を持たない。90 日 |
 | Aurora `trip_messages`（`trip_id`、`sender_kind`、`template_id`、`body`、`created_at`） | 乗車の終わりから 30 日（L4・L7 の結論で置き換える） |
