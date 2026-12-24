@@ -334,7 +334,7 @@ erDiagram
 | `redacted_at` | `timestamptz` | NULL | — | 登録の解除の後の個人の情報の除去 |
 
 - キー：PK `(id)`。UK `(id, operator_id)`。UK `(operator_id, operator_driver_code)`。FK `(office_id, operator_id)` → `offices`。
-- 索引：`(phone_hash)` — ログインと番号の中継の発信の照合（事業者をまたぐので `SECURITY DEFINER` の関数 `resolve_driver_by_phone` だけが引く）。`(operator_id, status)`。
+- 索引：`(phone_hash)` — ログインと番号の中継の発信の照合（事業者をまたぐので `SECURITY DEFINER` の関数 `resolve_driver_by_phone` だけが引く。持ち主は、専用のロール `driver_resolver`。[data-model.md](../data-model.md) の 3.3 節）。`(operator_id, status)`。
 - CHECK：`status IN (...)`、`(status = 'offboarded') = (offboarded_at IS NOT NULL)`、`service_kinds <@ ARRAY['taxi','rideshare']`、`cardinality(service_kinds) >= 1`。
 - 保持：`offboarded` から 3 年で `phone_e164_enc`・`display_name` を除き `redacted_at` を入れる（法務の確認待ち（L4））。乗車の記録からの参照のため行は残す。S1 の量：約 2 万行。
 
@@ -470,7 +470,7 @@ erDiagram
 
 - キー：PK `(id)`。FK `operator_id` → `operators`。索引：`(subject_type, subject_id) WHERE lifted_at IS NULL` — 出庫の可否の判定。
 - CHECK：`subject_type IN (...)`、`source IN (...)`、`kind IN (...)`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。
-- 更新：`source = 'platform_safety'` の行は、`operator_api` のロールで足すことも解くこともできない（行の方針）。解く操作は、行の `id` を指定する。足す・解くトランザクションは、対象の行を `FOR UPDATE` で取ってから、オンラインのセッションの判定をやり直し、`eligibility_ver` を上げる（supply の 4.3 節）。
+- 更新：`source = 'platform_safety'` の行は、`operator_api` のロールで足すことも解くこともできない（行の方針）。解く操作は、行の `id` を指定する。足す・解くトランザクションは、対象の行を `FOR UPDATE` で取ってから、オンラインのセッションの判定をやり直し、`eligibility_ver` を上げる（supply の 4.3 節）。`login` なら、同じトランザクションで、ドライバーか事業者の利用者のセッションを取り消す（ドライバーは `ended_by_stop` も真にする。security の 4 節。2026-12-25 に足した）。
 - 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（止めた回数）。
 
 ## 3. テーブル（出庫と運行枠）

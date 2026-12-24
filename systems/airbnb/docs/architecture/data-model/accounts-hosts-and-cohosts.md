@@ -258,15 +258,15 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `os_version`・`app_version`・`model_class` | `text` | NULL | — | 最小のバージョンの判定（[delivery.md](../delivery.md) の 6 節） |
 | `device_pubkey` | `bytea` | NULL | — | P-256 の公開鍵（Web は NULL） |
 | `attestation` | `jsonb` | NULL | — | 端末の証明の要約（信号だけ） |
-| `push_token` | `text` | NULL | — | APNs・FCM のトークン。180 日使わなければ消す |
+| `push_token` | `text` | NULL | — | APNs・FCM のトークン。その端末でのログアウトで、その場で消す。ほかの終わり方では、最後のセッションが終わってから 30 日で消す（[accounts.md](../accounts.md) の 6 節。2026-12-25 に改めた） |
 | `push_permission` | `text` | NULL | — | `granted`・`denied`・`provisional` |
 | `locale`・`time_zone` | `text` | NULL | — | |
 | `first_seen_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_seen_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(id)`。索引：`(user_id, last_seen_at)` — 一覧と 21 台目の整理。`(push_token) WHERE push_token IS NOT NULL` — 送信の失敗のトークンの掃除。
-- RLS：本人。サービス：`notifier`（`push_token`）、`trust-safety`（信号）。区分：O。
+- キー：PK `(id)`。部分 UK `(push_token) WHERE push_token IS NOT NULL` — 同じトークンは 1 行だけ。登録の時に、ほかの行から先に消す。送信の失敗のトークンの掃除にも使う。索引：`(user_id, last_seen_at)` — 一覧と 21 台目の整理。
+- RLS：本人。サービス：`identity`（無効の知らせと、登録の時の引き取りで、トークンで引いて消す。2026-12-25 に足した）、`notifier`（`push_token`）、`trust-safety`（信号）。区分：O。
 - 保持：失効から 1 年で消す（[ADR-0075](../../decisions/0075-data-classes-and-retention.md)）。S1 の量：600 万行。
 
 ### 3.7 `sessions`
@@ -295,7 +295,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 - CHECK：`kind IN (...)`、`strength IN (...)`、`(kind = 'app') = (device_id IS NOT NULL)`。
 - 写し：Valkey の `sess:{token_hash}`（15 分。[stores.md](stores.md) の 1 節）。取り消しは行と outbox の事象を書き、コミットの後に鍵を消す。事象を受けた処理が、もう一度消す（5 秒）。写しの作り方は [accounts.md](../accounts.md) の 5.2 節。
 - 作る時は、同じトランザクションで `users` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（同じ節）。
-- RLS：本人。区分：O。保持：失効から 1 年。S1 の量：生きている行 500 万。
+- RLS：本人。サービス：`notifier`（`user_id`・`device_id`・2 つの期限・`revoked_at` の読み出しだけ。プッシュを送る直前の確かめ。2026-12-25 に足した）。区分：O。保持：失効から 1 年。S1 の量：生きている行 500 万。
 
 ### 3.8 `refresh_tokens`
 

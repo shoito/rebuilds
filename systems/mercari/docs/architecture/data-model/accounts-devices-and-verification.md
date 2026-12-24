@@ -260,16 +260,17 @@ WebAuthn の資格情報。定義元：[accounts-and-devices.md](../accounts-and
 | `model_class` | `text` | NULL | — | 機種の大まかな分類 |
 | `device_pubkey` | `bytea` | NOT NULL | — | P-256 の公開鍵 |
 | `attestation` | `jsonb` | NULL | — | App Attest・Play Integrity の結果の要約（信号だけ） |
-| `push_token` | `text` | NULL | — | 180 日使わなければ NULL |
+| `push_token` | `text` | NULL | — | その端末でのログアウトで、その場で NULL。ほかの終わり方では、最後のセッションが終わってから 30 日で NULL（2026-12-25 に改めた） |
 | `push_permission` | `boolean` | NOT NULL | `false` | OS の通知の許可 |
 | `first_seen_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_seen_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(device_id)`。FK `user_id`。
-- 索引：`(user_id, last_seen_at)` — 一覧、20 台の上限、`ntf:devices` の作り直し。`(push_token) WHERE push_token IS NOT NULL` — APNs・FCM の無効の知らせからの引き当て。
+- 部分 UK：`(push_token) WHERE push_token IS NOT NULL` — 同じトークンは 1 行だけ。登録の時に、ほかの行から先に消す。APNs・FCM の無効の知らせからの引き当てにも使う。
+- 索引：`(user_id, last_seen_at)` — 一覧、20 台の上限、`ntf:devices` の作り直し。
 - CHECK：`platform IN ('ios','android')`。
-- RLS：本人。`notifier` は Valkey の写しを読み、表を直接読まない（作り直しだけ `identity` の API）。
+- RLS：本人。`notifier` は Valkey の写しを読み、表を直接読まない（作り直しと、送る直前の確かめだけ `identity` の API）。`identity` は、無効の知らせと、登録の時の引き取りのために、トークンで全行を引ける（2026-12-25 に足した）。
 - 区分：O。保持：1 年使わなければ取り消し、取り消しから 1 年で消す。S1 の量：600 万行。
 
 ### 2.7 `phone_verifications`

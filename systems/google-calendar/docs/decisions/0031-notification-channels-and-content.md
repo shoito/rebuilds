@@ -42,6 +42,8 @@ Web Push の本文：
 - **予定の事象の通知**：`invited`・`updated`・`cancelled`・`replied`・`pending_invitations`・`room_needs_review`・`booking_created`・`booking_cancelled`。（受け手, 予定オブジェクト）ごとに 2 分まとめ、取り消しは待たない。待ちは `notifications` の行で持つ（2026-12-24 に、Valkey から移した）。自分の操作は自分に送らない。`sendUpdates=none` ならメールを送らない。外部の人へは送らない（iMIP が届く）。
 - **毎朝の一覧**：利用者が有効にしたときだけ。利用者のタイムゾーンの 06:00 に、`reminder_plans` の `kind = agenda` の行として計画する。その日の回が 0 件なら送らない。中身は送る時に読む。
 
+> 2026-12-25 の注記：Web Push は、送る直前に、登録に結んだログインのセッションが今もあるかを見る。アカウントの削除の知らせだけは、見ずに、決まった文で出す（[reminders-and-notifications.md](../architecture/reminders-and-notifications.md) の 7.3 節）。
+
 ### 他の案を選ばなかった理由
 
 - **2（暗号化して入れる）**：RFC 8291 で配信のサービスは中身を読めないが、暗号文と送る時刻・端点は渡る。中身を渡さない形のほうが、法務の L1・L4 の論点が小さい。画面の表示を本システムの今の状態（取り消し・共有の変更の後）にできる利点もある。

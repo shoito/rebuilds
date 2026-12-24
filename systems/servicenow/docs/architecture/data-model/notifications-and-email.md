@@ -60,6 +60,7 @@ erDiagram
         uuid tenant_id PK
         uuid id PK
         uuid user_id FK
+        uuid session_id FK
         bytea endpoint_hash UK
     }
     email_outbound {
@@ -224,6 +225,7 @@ Web Push の購読。本文にレコードの値を入れない。定義元：[p
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | |
+| `session_id` | `uuid` | NOT NULL | — | 登録した時のログインのセッション。送る直前に、取り消されていないかを見る（2026-12-25 に足した） |
 | `endpoint_hash` | `bytea` | NOT NULL | — | 購読の URL の SHA-256 |
 | `endpoint_ciphertext` | `bytea` | NOT NULL | — | 購読の URL（推測できない値なので暗号化する。テナントの DEK） |
 | `p256dh` | `bytea` | NOT NULL | — | 端末の公開鍵 |
@@ -232,8 +234,8 @@ Web Push の購読。本文にレコードの値を入れない。定義元：[p
 | `created_at`・`last_success_at` | | | | |
 | `expired_at` | `timestamptz` | NULL | — | 404・410 の応答で入れる |
 
-- キー：PK `(tenant_id, id)`。UK `(tenant_id, user_id, endpoint_hash)`。索引 `(tenant_id, user_id) WHERE expired_at IS NULL`。
-- 保持：失効の後 7 日で消す。S1 の量：数十万行。
+- キー：PK `(tenant_id, id)`。UK `(tenant_id, endpoint_hash)`（同じ端末をほかの利用者が使い始めたら、行を置き換える）。FK `(tenant_id, session_id)` → `user_session` ON DELETE CASCADE。索引 `(tenant_id, user_id) WHERE expired_at IS NULL`、`(tenant_id, session_id)`。
+- 保持：失効の後 7 日で消す。結んだセッションの行を消す時（終わってから 30 日）にも消える。S1 の量：数十万行。
 
 ## 3. 送信のメール
 

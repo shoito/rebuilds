@@ -287,8 +287,12 @@ sequenceDiagram
 - 正本は `identity` の `devices` の行（[accounts-and-devices.md](accounts-and-devices.md) の 6 節）。`notifier` は書かない。
 - `notifier` は、利用者ごとの有効な端末とトークンの一覧を、Valkey の `ntf:devices:{user_id}` の写し（`identity` が outbox の `device.*` の事象で更新。期限 24 時間）で読む。写しがなければ core の読み出しの写しから作る。
 - APNs の 410（`Unregistered`）・FCM の `UNREGISTERED` を受けたら、`notifier-send` が `identity` の API でトークンを無効にする。`BadDeviceToken` も同じ。
-- ログアウト・端末の取り消し・アカウントの `locked` では、`identity` がトークンを消し、写しを消す。消した後に届く依頼は宛先なしで捨てる。
-- 1 人の端末は 20 まで（[accounts-and-devices.md](accounts-and-devices.md) の 6 節）。送る先は、直近 180 日に起動した端末だけ。
+- **`notifier-send` は、送る直前に、端末のログインが生きているかを、`identity` の内部の API（`POST /internal/devices/alive`。端末の ID を最大 500 件）に聞く**（2026-12-25 に足した）。なければ送らない。聞けない時は、「ない」とせず、待って聞き直す（9 節の再送の期限まで）。
+  - `identity` は、`device_id` が同じ `sessions` の行に、取り消されておらず、期限の中のものがあるかを、書き込みの主で見る。
+  - 前は、切った時にトークンを消すだけだった。期限の切れた端末には、最長 180 日、通知が届き続けた。
+  - **級が `security` の通知は、聞かずに送る。** 乗っ取った者が、先に本人の端末を切っていることがある（使い捨てのモデルで確かめた）。前は、切った時にトークンを消したので、口座の変更や退会の申請を、その端末に知らせられなかった。錠がある間の `security`（DT-NTF-001 の 1）も、プッシュの宛先がなかった。
+- 本人がその端末でログアウトした時は、`identity` がトークンをその場で消し、写しを消す。ほかから切った時、`locked`、期限切れでは、最後のセッションが終わってから 30 日で消す。同じトークンがほかの行にあれば、登録の時にそこから消す。消した後に届く依頼は、宛先なしで捨てる。
+- 1 人の端末は 20 まで（[accounts-and-devices.md](accounts-and-devices.md) の 6 節）。
 
 ### 8.2 接続
 
@@ -318,6 +322,7 @@ sequenceDiagram
 | 同じ依頼の重複（SQS の少なくとも 1 回、fan-out の再開） | 二重の通知 | `notification_sends` の一意の鍵（種類、対象、宛先、元の事象の ID）。2 回目は捨てる |
 | 措置が送る直前に起きた | 措置した出品の通知 | 送る直前の `listingVisible()`。写しの遅れの間（60 秒まで）は送りうる。開いた画面は API で `hidden` になる |
 | `notifier-decide` が Valkey を読めない | 上限・写しが使えない | `engagement` は再試行、`transactional` は core の読み出しの写しで判定して送る |
+| `identity` に聞けない（端末のログインの確かめ） | プッシュが遅れる | 待って聞き直す。`security` は、聞かずに送るので止まらない |
 | 古い依頼 | 意味のない通知 | `transactional` は 1 時間、`engagement` は 6 時間を過ぎた依頼を捨てる（お知らせには書く） |
 
 ## 10. data-model への項目
@@ -341,6 +346,7 @@ sequenceDiagram
 | PROP-NTF-002 | どの通知の中身も、許可の一覧の欄だけを持つ。住所・本名・電話番号・メッセージの本文の形の文字列が中身に現れない | 性質ベース。生成した利用者（架空の住所・名前）で全種類を作り、中身を走査する（[quality.md](../quality.md) の 2.2.1 節 G の通知の行） |
 | PROP-NTF-003 | `listingVisible()` が `hidden` の出品の `engagement` の通知は、お知らせにもプッシュにも出ない | 性質ベース。措置・売り切れ・ブロックを混ぜる |
 | PROP-NTF-004 | `engagement` のプッシュは、静かな時間の中に送られず、1 人 1 日 30 通を超えない。`security`・`transactional` はどちらにも止められない | 仮想の時計（`clock-sim`） |
+| PROP-NTF-005 | 任意のログイン・ログアウト・端末の取り消し・期限切れ・次の人のログイン・通知の列で、生きているログインのない端末に、`security` のほかのプッシュが出ない。`security` は、ほかから切った端末にも出る。前の人の通知は、次の人の端末に出ない。生きているログインの端末には、必ず出る | 性質ベース。`identity` の停止を混ぜる |
 | DT-NTF-001 | 6.3 節の表の全行 | 表駆動 |
 | — | 値下げの fan-out：いいね 1 万の出品で p95 5 分、同じ人に 24 時間に 1 通 | [quality.md](../quality.md) の 2.2.1 節 I |
 | — | APNs・FCM の模型（`push-sim`）で、429・5xx・410 の応答の再送とトークンの無効化 | 結合 |

@@ -229,7 +229,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `reminder-reconciliation` | 送り漏れの照合 |
 | `reminder-sli` | リマインダーの SLI（`due_at`、内訳） |
 | `in-app-notifications` | 画面の通知 |
-| `web-push` | Web Push の送信（本文は通知の ID だけ。ADR-0031。PROP-REM-005）。法務：L1・L4 |
+| `web-push` | Web Push の送信（本文は通知の ID だけ。ADR-0031。PROP-REM-005・008）。法務：L1・L4 |
 | `web-push-subscribe` | Web Push の購読の登録（clients と共同）。法務：L1・L4 |
 | `email-notifications` | リマインダー・招待・変更・返事のメール（DT-NOTIF-001）。法務：L1・L3 |
 | `daily-agenda-email` | 毎朝の予定の一覧 |

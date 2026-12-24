@@ -187,7 +187,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [copyright-matching.md](architecture/copyright-matching.md) | PROP-FP-001〜006、DT-FP-001 | D |
 | [copyright-claims-and-disputes.md](architecture/copyright-claims-and-disputes.md) | PROP-CLM-001〜006、DT-CLM-001〜003 | D |
 | [comments-and-moderation.md](architecture/comments-and-moderation.md) | PROP-CMT-001〜005、PROP-MOD-001、DT-CMT-001〜003 | G |
-| [channels-subscriptions-and-notifications.md](architecture/channels-subscriptions-and-notifications.md) | PROP-SUB-001〜005、DT-SUB-001 | G |
+| [channels-subscriptions-and-notifications.md](architecture/channels-subscriptions-and-notifications.md) | PROP-SUB-001〜006、DT-SUB-001 | G |
 | [monetization-and-payouts.md](architecture/monetization-and-payouts.md) | PROP-REV-001〜007、PROP-MEM-001、DT-REV-001、DT-ADS-001 | — （参照の実装との比べ） |
 | [accounts-and-safety.md](architecture/accounts-and-safety.md) | PROP-ACC-001〜009、DT-ACC-001〜003 | G |
 | [security.md](architecture/security.md) | PROP-SEC-001〜003、DT-SEC-001 | F、G |

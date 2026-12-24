@@ -87,14 +87,23 @@ ALTER TABLE <t> FORCE ROW LEVEL SECURITY;
 CREATE POLICY operator_isolation ON <t> TO operator_api
   USING      (operator_id = current_setting('app.operator_id')::uuid)
   WITH CHECK (operator_id = current_setting('app.operator_id')::uuid);
-CREATE POLICY platform_services ON <t> TO trips_svc, supply_svc, pricing_svc, payments_svc
-  USING (true) WITH CHECK (true);
+-- One GRANT and one policy for each pair (table, role) in the list below.
+GRANT SELECT, INSERT, UPDATE ON <t> TO <writer>;
+CREATE POLICY <writer>_write ON <t> TO <writer> USING (true) WITH CHECK (true);
+GRANT SELECT (<columns>) ON <t> TO <reader>;
+CREATE POLICY <reader>_read ON <t> FOR SELECT TO <reader> USING (true);
 CREATE POLICY ops_audited_read ON <t> FOR SELECT TO ops_api
   USING (current_setting('app.audit_event_id') IS NOT NULL);
 ```
 
 - `current_setting` の `missing_ok` を使わない。設定がなければ問い合わせ自体が失敗する（安全側）。
-- 社内の運用（`ops_api`）が事業者をまたいで読むのは、同じトランザクションで先に `audit_events` を書き、その ID を `app.audit_event_id` に入れたときだけ（理由と監査つき。supply の 3 節）。
+- 社内の運用（`ops_api`）が事業者をまたいで読むのは、同じトランザクションで先に `audit_events` を書き、その ID を `app.audit_event_id` に入れたときだけ（理由と監査つき。supply の 3 節）。この `INSERT` は、`RETURNING` を付けず、ID をアプリで作る。設定を入れる前に行を読み返すと、上の方針がエラーになる。
+- **GRANT と方針は、下の「使うロールの一覧」から一緒に作る。片方だけを手で書かない**（2026-12-25 に足した）。前は、方針の例に 4 つのロールしかなく、`auth_svc` や `retention_job` は、どの行も読めなかった。
+  - **GRANT だけがあって方針がないと、エラーにならずに 0 行になる。** ログインの停止を読むと「止まっていない」になり、保持のジョブは、1 行も消さずに成功する（手元の PostgreSQL 17 で確かめた）。一覧にない組には、GRANT も渡さない。権限がなければ、エラーになって気づける。
+  - 行をロックするだけのロール（一覧の「ロック」）には、1 つの列の `UPDATE` の権限と、`UPDATE` の方針 `USING (true) WITH CHECK (false)` を付ける。`UPDATE` の方針がないと、`FOR SHARE` も 0 行になる。この形なら、ロックは取れて、書き換えはできない（同じ PostgreSQL で確かめた）。
+  - 表の持ち主の `migrator` も、`FORCE` なので 0 行になる。データの書き換え（バックフィル）は、その表を書くロールで行う。
+  - ビュー `operator_trip_rows` と関数 `resolve_driver_by_phone` は、持ち主の権限と方針で読む。持ち主を `migrator` にすると 0 行になるので、専用のロールを 1 つずつ持ち主にする。
+  - CI で、一覧の組ごとに 1 行を入れ、そのロールで読む・ロックする・書く・消すを試す（[quality.md](../quality.md) の 2.2.1 節）。
 
 RLS を掛ける表（`operator_id` を持つ表）：
 
@@ -102,6 +111,37 @@ RLS を掛ける表（`operator_id` を持つ表）：
 | --- | --- |
 | `core` | 供給のすべての表（[data-model/supply.md](data-model/supply.md)。`operators` は `id`、`documents` は `operator_id IS NULL` の行を事業者に見せない）、`trips`（`operator_id`。ピンはビュー `operator_trip_rows` で丸める）、`driver_assignments`、`meter_readings`、`fare_level_records`、`operator_fare_assignments`、`pickup_fee_rules`、`dynamic_fare_policies`、`cancellation_fee_rules`、`fare_rule_sets`（`operator_id IS NULL OR operator_id = 現在の事業者` を読み取りだけ）、`safety_incidents`（要約の列だけ）、`incident_packets`、`driver_identity_checks`、`driver_invitations`、`driver_app_sessions`、`operator_user_sessions`、`audit_events`（`org_id`） |
 | `money` | `trip_payments`、`fare_adjustments`、`ledger_accounts`、`journal_entries`、`ledger_postings`、`settlement_periods`、`operator_payouts`、`operator_bank_accounts` |
+
+RLS を掛ける表を使うロールの一覧（GRANT と方針の正本。2026-12-25 に足した。表かロールを足すときは、この一覧を先に直す）：
+
+| 表 | 書く | 読む、または一部だけ書く |
+| --- | --- | --- |
+| `operators`・`operator_service_areas`・`operator_authorizations`・`offices`・`vehicles` | `supply_svc` | `trips_svc`、`dispatch_svc`、`geo_index_svc`（`vehicles` だけ） |
+| `drivers` | `supply_svc` | `trips_svc`、`auth_svc`（ロックも）、`driver_resolver`（`id`・`operator_id`・`phone_hash`） |
+| `driver_licenses`・`driver_attestations`・`documents`・`insurance_policies` | `supply_svc` | `trips_svc` |
+| `operator_users` | `supply_svc` | `auth_svc`（ロックも。書くのは `mfa_enrolled` だけ） |
+| `supply_suspensions` | `supply_svc` | `trips_svc`、`auth_svc` |
+| `driver_sessions` | `supply_svc` | `trips_svc`、`geo_index_svc` |
+| `roll_call_records`・`device_integrity_checks` | `supply_svc` | `trips_svc` |
+| `rideshare_allotments`・`rideshare_extensions`・`rideshare_capacity` | `supply_svc` | `trips_svc`、`dispatch_svc` |
+| `supply_timers` | `supply_svc` | — |
+| `trips` | `trips_svc` | `dispatch_svc`（`requested`・`offered` の行だけ）、`operator_view`（`operator_isolation` と同じ条件） |
+| `driver_assignments` | `trips_svc` | `dispatch_svc`、`geo_index_svc` |
+| `fare_rule_sets`・`operator_fare_assignments`・`pickup_fee_rules`・`dynamic_fare_policies`・`cancellation_fee_rules` | `pricing_svc` | `trips_svc` |
+| `meter_readings`・`fare_level_records` | `pricing_svc` | — |
+| `safety_incidents`・`incident_packets` | `safety_svc` | — |
+| `driver_identity_checks` | `safety_svc` | `supply_svc`（出庫の判定） |
+| `driver_invitations` | `supply_svc` | `auth_svc`（書くのは `used_at` だけ） |
+| `driver_app_sessions` | `auth_svc` | `supply_svc`（下の「終わらせるだけ」）、`trips_svc`・`notify_svc`（`id`・`expires_at`・`revoked_at`） |
+| `operator_user_sessions` | `auth_svc` | `supply_svc`（下の「終わらせるだけ」） |
+| `audit_events` | 監査を書くロールの全部（`INSERT` だけ） | — |
+| `trip_payments`・`settlement_periods`・`operator_payouts` | `payments_svc` | `recon` |
+| `fare_adjustments`・`operator_bank_accounts` | `payments_svc` | — |
+| `ledger_accounts`・`journal_entries`・`ledger_postings` | `payments_svc`・`recon`（`INSERT` だけ） | 同じ 2 つ |
+
+- どの表でも、`operator_api` は `operator_isolation`（上の表のただし書きに従う）、`ops_api` は `ops_audited_read` で読む。`retention_job` は、保持の期限がある表（3.12 節）で、読む・消す・個人の情報を除くことができる。
+- **終わらせるだけ**：`supply_svc` は、`login` の停止を書くトランザクションの中で、セッションの `revoked_at` と `ended_by_stop`（`operator_user_sessions` は `revoked_at` だけ）を書ける。方針は `USING (revoked_at IS NULL) WITH CHECK (revoked_at IS NOT NULL)` で、終わったセッションを生き返らせることはできない。
+- この一覧にない領域のデータが要る時は、その領域の API で受け取る（例：事故の書き出しは、乗車の記録を Trips から、車両とドライバーを Supply から受け取る）。
 
 RLS を掛けない表と理由（この表が一覧の正本。足すときはこの文書を更新する）：
 
@@ -119,16 +159,19 @@ DB のロール：
 
 | ロール | クラスタ | 権限 |
 | --- | --- | --- |
-| `migrator` | 両方 | 所有者。DDL |
-| `trips_svc` | `core` | 乗車の表の読み書き（`trips.state` などの状態の列を更新できる唯一のロール）、供給・運賃・区域の表の読み取り、outbox への `INSERT` |
-| `supply_svc` | `core` | 供給の表の読み書き、outbox への `INSERT` |
+| `migrator` | 両方 | 所有者。DDL。`FORCE` の表の行は読み書きできない |
+| `trips_svc` | `core` | 乗車の表の読み書き（`trips.state` などの状態の列を更新できる唯一のロール）、供給・運賃・区域の表の読み取り、`rider_sessions` の `id`・`device_id_hash`・`expires_at`・`revoked_at` の列の読み取り（依頼の時の確かめと、乗車だけのトークン。2026-12-25 に足した）、outbox への `INSERT` |
+| `supply_svc` | `core` | 供給の表の読み書き、`login` の停止でセッションを終わらせること、outbox への `INSERT` |
+| `dispatch_svc` | `core` | 配車。上の一覧の表と、区域・商品の表の読み取りだけ（2026-12-25 に足した） |
+| `geo_index_svc` | `core` | 索引の作り直し。上の一覧の表の読み取りだけ（同上） |
 | `pricing_svc` | `core` | 運賃の表の読み書き（承認の後の規則は更新できない） |
 | `maps_svc` | `core` | 区域・地図の表と `trip_place_refs` の読み書き |
 | `safety_svc` | `core` | 安全の表の読み書き |
-| `auth_svc` | `core` | 認証の表の読み書き |
+| `auth_svc` | `core` | 認証の表の読み書き。供給の表は、上の一覧の 3 つだけ |
 | `notify_svc` | `core` | `device_push_tokens`・`sms_messages`・`trip_messages` の読み書き。`rider_sessions`・`driver_app_sessions` は、`id`・`expires_at`・`revoked_at` の列だけの読み取り（送る直前の確かめ。`driver_app_sessions` は RLS の表なので、読み取りの方針も足す。2026-12-24 に足した） |
 | `operator_api` | 両方 | RLS の対象（`BYPASSRLS` なし）。3.3 節の表だけ |
 | `ops_api` | 両方 | 読み取り（監査つき）、`change_requests`・`jit_grants`・`location_access_grants`・`support_*`・`audit_events` への書き込み。他の領域の表には書かない（適用は各領域の API） |
+| `operator_view`・`driver_resolver` | `core` | ビュー `operator_trip_rows` と関数 `resolve_driver_by_phone` の持ち主。ログインできない（2026-12-25 に足した） |
 | `trail_viewer` | `core` | `trip_trails`・`location_access_grants`・`safety_incident_locations` の読み取り、`audit_events` への `INSERT`。`location` の鍵を使える唯一の人の窓口 |
 | `relay` | 両方 | `outbox_events` の `SELECT`・`UPDATE (published_at)`・`DELETE` だけ |
 | `retention_job` | 両方 | 保持の期限の削除と個人の情報の除去（`legal_holds` を必ず引く） |

@@ -174,6 +174,9 @@ DT-UI-001（保存の時の画面の規則の適用）：
 
 - **Web Push で送る。** 作業の画面とポータルは PWA にし、利用者が許可したら購読を `push_subscription` に持つ。iOS・iPadOS は 16.4 から、ホーム画面に置いた Web アプリで Web Push を受けられる。Safari のタブの中では受けられない（[Web Push for Web Apps on iOS and iPadOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)、2026-09-28 に確認）。
 - 通知の本文は短くし、レコードの値を入れない（「INC0001234 に割り当てられました」まで）。押すと画面を開き、ログインの後に値を見せる。プッシュの配信の事業者（ブラウザの提供者）を経るので、値を事業者に渡さない（[security.md](security.md) の 3 節）。
+- **購読は、登録した時のログインのセッションに結ぶ**（2026-12-25 に足した）。画面は、ログインの後と、開くたびに登録し直す。同じ購読がほかの利用者の行にあれば、置き換える。Notifier は、送る直前に、そのセッションが取り消されていないかを見る。取り消されていれば、送らない。前は、手放した端末や、辞めた人の端末にも、割り当てと呼び出しの通知が届き続けた。
+  - **期限が過ぎただけなら、送る。** 無操作の既定は 60 分なので、期限まで見ると、画面を閉じて 1 時間で、どの通知も届かなくなる。当番の人は、夜中の呼び出しに気づけない（使い捨てのモデルで確かめた）。本文にレコードの値はなく、中身はログインの後に見せる。
+  - 購読の行は、結んだセッションの行を消す時（終わってから 30 日）に、一緒に消す。長く開かない端末に、送り続けないためである。
 - 当番の呼び出しの受け付け（[ADR-0027](../decisions/0027-on-call-rotations-and-escalation.md)）は、プッシュを押して開いた画面で、ログインのセッションで本人を確かめて行う。夜中の受け付けのために、当番の利用者だけ「端末のセッション」を長く保つ（最大 14 日、無操作 7 日。端末の生体の認証の再確認（WebAuthn の利用者の確認）を受け付けの前に求める）。値は [security.md](security.md) の 5 節で決める。
 - ネイティブのアプリ（App Store・Google Play）は MVP で作らない（持ち越し）。Android の Chrome とデスクトップのブラウザは Web Push を受けられる。
 
@@ -231,7 +234,7 @@ DT-UI-001（保存の時の画面の規則の適用）：
 - CSP：`script-src 'self' cdn.<brand>.<domain>`（nonce）、`object-src 'none'`、`frame-ancestors 'none'`、`base-uri 'none'`。画像はテナントの添付の署名付き URL と `cdn` だけ。
 - Cookie はテナントのホスト名だけに付け、`Domain` を付けない（[access-control.md](access-control.md) の 9.1 節）。`SameSite=Lax`、`Secure`、`HttpOnly`。状態を変える要求は CSRF のトークンを要る。
 - 画面のモデルの API（`/ui/v1`）は、REST API と同じ出口の判定を使う。画面だけが知る情報（書けるフィールドの集合）は、同じ主体で API からも求められる情報であり、秘密ではない。
-- プッシュの本文にレコードの値を入れない（6.4 節）。
+- プッシュの本文にレコードの値を入れない（6.4 節）。取り消したセッションの端末に、プッシュを送らない（同）。
 
 ## 11. テスト
 
@@ -269,7 +272,7 @@ DT-UI-001（保存の時の画面の規則の適用）：
 | E8 | `portal-shell-and-themes` | 6.1・6.2 節、コントラストの検査 |
 | E8 | `portal-catalog-ui` | カタログと申請（service-catalog-and-requests と一緒に） |
 | E8 | `portal-approvals-mobile` | スマートフォンでの 1 回の操作の承認 |
-| E8 | `web-push-and-pwa` | 6.4 節、購読、当番の端末のセッション |
+| E8 | `web-push-and-pwa` | 6.4 節、購読、当番の端末のセッション（PROP-PAGE-003） |
 | E9 | `portal-deflection-events` | 自己解決の事象（knowledge と一緒に） |
 | E10 | `ci-form-provenance-and-impact` | CI の画面の来歴と影響の範囲 |
 | E12 | `accessibility-audit` | 8 節の手での検査 |
@@ -323,6 +326,6 @@ DT-UI-001（保存の時の画面の規則の適用）：
 | Aurora `user_list_pref` | 4.2 節。利用者ごと。パッケージで移さない |
 | Aurora `portal`、`portal_page`、`portal_theme` | 6.2 節。メタデータ |
 | Aurora `translation` | 7.2 節。メタデータ。`(tenant_id, stable_key, attribute, locale)` 一意 |
-| Aurora `push_subscription` | 6.4 節。`(tenant_id, user_id, endpoint_hash)` 一意 |
+| Aurora `push_subscription` | 6.4 節。`session_id` を持つ。`(tenant_id, endpoint_hash)` 一意 |
 | Valkey 画面のモデルの配置の部分 | 4.1 節。失われてもよい |
 | コードのバージョン 組み込みの文言の辞書、組み込みの配置 | 4.2・7.2 節 |

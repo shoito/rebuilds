@@ -144,6 +144,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `waf-baseline` | WAF の基本設定 |
 | `operator-jit-access` | 運用者の期限つきの権限（IAM Identity Center、`ops_read` の DB ロール、承認と期限切れの検出。ADR-0035） |
 | `account-takeover-stop` | 乗っ取りの疑いで、1 人のログインを止め、本人と見直してから開ける（[identity-and-access.md](architecture/identity-and-access.md) の 12.1 節） |
+| `account-email-change` | 本人がメールアドレスを替える。新しいアドレスを確かめてから替え、前のアドレスに知らせ、30 日はほかのアカウントに使わせない（同 2.4 節）。知らせのボタンがログインを止めるので、`account-takeover-stop` の後に作る |
 | `security-baseline-guardduty` | GuardDuty・Security Hub・AWS Config の有効化と委任（`terraform-foundation` で後回しにしたもの） |
 | `egress-firewall` | AWS Network Firewall と Route 53 Resolver DNS Firewall による外向き通信の許可リスト |
 | `supply-chain-ci` | SBOM、来歴、Actions の SHA の固定 |

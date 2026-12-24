@@ -221,11 +221,12 @@ Kinesis の位置の流れ、S3 の配置、DynamoDB のリース、Valkey の�
 
 | 置き場所 | 中身 | 保持 |
 | --- | --- | --- |
-| 端末の SQLite `trip_journal` | `TripCommand` の列（暗号化） | 確定まで |
+| 端末の SQLite `trip_journal` | `TripCommand` の列（暗号化） | 確定まで。持ち主がログインし直さなければ、30 日で消す |
 | 端末の SQLite `location_backlog` | 送り直しの位置（暗号化、900 点まで） | 24 時間 |
-| 端末の SQLite `trip_snapshot` | 最新の `TripSnapshot` 1 件（`street` に丸めた位置） | 次の乗車まで |
-| 端末の Keychain・Keystore | トークン、端末の識別子 | ログアウトまで |
-| 端末の設定 | 最後に得た住所（緊急の画面用）、信頼できる連絡先（サーバーに送らない） | 端末の中だけ |
+| 端末の SQLite `trip_snapshot` | 最新の `TripSnapshot` 1 件（`street` に丸めた位置） | 次の乗車か、ログインが切れるまで（乗車の途中で切れたら、緊急の画面のために 24 時間） |
+| 端末の SQLite `saved_places` | よく使う場所の写し（正本は Aurora `rider_saved_places`） | ログインが切れるまで |
+| 端末の Keychain・Keystore | トークン、端末の識別子 | ログアウトか、更新を断られるまで |
+| 端末の設定 | 最後に得た住所（緊急の画面用）、信頼できる連絡先（サーバーに送らない） | 端末の中だけ。住所は `trip_snapshot` と同じ時に、連絡先は別の人がログインした時に消す |
 | 開発リポジトリ `proto/` | 契約（Protocol Buffers） | — |
 | 開発リポジトリ `vectors/trip-app/`・`vectors/eligibility/` | ステートマシンと候補の条件の共通のテストのベクター | — |
 | 開発リポジトリ `features/`（S2） | 特徴量の定義（YAML ＋ SQL） | — |

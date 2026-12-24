@@ -244,7 +244,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `portal-shell-and-themes` | ポータルの画面のバンドル、テーマ、コントラストの検査 |
 | `portal-catalog-ui` | カタログと申請の画面 |
 | `portal-approvals-mobile` | スマートフォンでの 1 回の操作の承認 |
-| `web-push-and-pwa` | Web Push、購読、当番の端末のセッション。E5 の呼び出しのプッシュの経路を有効にする |
+| `web-push-and-pwa` | Web Push、購読、当番の端末のセッション（PROP-PAGE-003）。E5 の呼び出しのプッシュの経路を有効にする |
 | `portal-rum` | RUM の送信（ポータルの LCP。[portal-and-ui.md](architecture/portal-and-ui.md)、[observability.md](architecture/observability.md) の 3 節） |
 
 ### E9 ナレッジと検索

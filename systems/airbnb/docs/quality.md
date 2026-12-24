@@ -163,7 +163,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 宿泊者名簿・旅券 | ホストのアカウントの名簿の権限（`owner`・`full`、`registry` の権限を与えた共同ホスト）と、法令の照会の手順だけ。`registry` の権限のない `calendar_and_reservations` と `messages_only`、PMS（`legal.pms_registry_scope_enabled = false` の間）に出ないこと |
 | 送金の口座・明細 | ホストのアカウントの `owner` と `full` だけ |
 | 未公開のレビュー | 書いた本人だけ |
-| 通知（プッシュ、メール、SMS） | 本文に正確な住所・旅券の番号が入らないこと。宛先が正しい |
+| 通知（プッシュ、メール、SMS） | 本文に正確な住所・旅券の番号が入らないこと。宛先が正しい。ログインの終わった端末に、プッシュが出ないこと（アカウントの安全の通知を除く） |
 | PMS の API | 許された範囲の表・列だけ。他のホストのアカウントの行が出ないこと |
 | iCal の書き出し | 日付と予約の印だけ。ゲストの氏名・連絡先が出ないこと |
 | 運用の画面 | 権限の種類ごとの範囲。vault の列は別の権限と監査 |
@@ -233,7 +233,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [observability.md](architecture/observability.md) | PROP-OBS-001〜002 | — |
 | [delivery.md](architecture/delivery.md) | PROP-DEL-001 | — |
 
-- 2.2.1 節の重点と ID の対応：A は PROP-AVL-001・PROP-BKG-001・PROP-ALT-001・PROP-HST-003・PROP-BKG-009、B は PROP-REG-001〜006、C は PROP-CXL-*・PROP-LED-*・PROP-PRC-*・PROP-FX-*・PROP-TAX-*、D は PROP-AVL-005・006・PROP-BKG-004・PROP-REV-006、E は PROP-SRCH-*・PROP-GEO-003、F は PROP-REV-001〜005、G は PROP-ICS-*・PROP-INF-001、H は PROP-LST-003・PROP-GEO-004・PROP-BKG-008・PROP-MSG-004・005・PROP-KYC-003・PROP-REG-007・PROP-HST-001・PROP-TS-007・PROP-OBS-001、I は PROP-TS-004・005。
+- 2.2.1 節の重点と ID の対応：A は PROP-AVL-001・PROP-BKG-001・PROP-ALT-001・PROP-HST-003・PROP-BKG-009、B は PROP-REG-001〜006、C は PROP-CXL-*・PROP-LED-*・PROP-PRC-*・PROP-FX-*・PROP-TAX-*、D は PROP-AVL-005・006・PROP-BKG-004・PROP-REV-006、E は PROP-SRCH-*・PROP-GEO-003、F は PROP-REV-001〜005、G は PROP-ICS-*・PROP-INF-001、H は PROP-LST-003・PROP-GEO-004・PROP-BKG-008・PROP-MSG-004・005・009・PROP-KYC-003・PROP-REG-007・PROP-HST-001・PROP-TS-007・PROP-OBS-001、I は PROP-TS-004・005。
 - 2026-10-10 の統合で足した決定表の行（DT-BKG-001 の 13a・21a・21b・21c、DT-LST-VIS-001 の 3a）は、表駆動テストの到達の対象に含める。
 
 ### 2.3 エージェントの確認ループ

@@ -183,7 +183,7 @@
 
 **試す**：[Datadog](../systems/datadog/lab/index.html)（工夫なし、工夫 1）、[X](../systems/x/lab/index.html)（工夫 3）、[CrowdStrike](../systems/crowdstrike/lab/index.html)（工夫 1）、[Netskope](../systems/netskope/lab/index.html)（工夫 2）、[VS Code](../systems/vscode/lab/index.html)（工夫 3）、[ServiceNow](../systems/servicenow/lab/index.html)（工夫 3）、[Zoom](../systems/zoom/lab/index.html)（工夫 3）
 
-**同じ型**：[Netskope](../systems/netskope/docs/architecture/design-log.md)（何が送られるか分からない接続を、「調べなくてよい」とみなす）、[CrowdStrike](../systems/crowdstrike/docs/architecture/design-log.md)（すぐ固まって報告できない端末を、数えずに先へ進む）、[Figma](../systems/figma/docs/architecture/design-log.md)（権限の番号が見つからないのを、「変わっていない」と読む）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（引き継いだ中継が、空の一覧を「隠す値はない」と読む）
+**同じ型**：[Netskope](../systems/netskope/docs/architecture/design-log.md)（何が送られるか分からない接続を、「調べなくてよい」とみなす）、[CrowdStrike](../systems/crowdstrike/docs/architecture/design-log.md)（すぐ固まって報告できない端末を、数えずに先へ進む）、[Figma](../systems/figma/docs/architecture/design-log.md)（権限の番号が見つからないのを、「変わっていない」と読む）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（引き継いだ中継が、空の一覧を「隠す値はない」と読む）、[Uber](../systems/uber/docs/architecture/design-log.md)（読む方針のない役割に返った 0 行を、「止まっていない」と読む）
 
 ## 途中で止まる。動く場所が替わる
 

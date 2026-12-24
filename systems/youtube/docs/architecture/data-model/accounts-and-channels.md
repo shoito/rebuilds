@@ -235,6 +235,7 @@ erDiagram
 | `sessions.device_key_thumbprint` | `bytea` | NULL | — | アプリの端末の鍵（JWK の thumbprint） |
 | `sessions.asn`・`country` | `integer`・`text` | NULL | — | 場所の急な変化の判定。IP アドレスは持たない（`login_records` に分ける） |
 | `sessions.created_at`・`last_seen_at` | `timestamptz` | NOT NULL | `now()` | |
+| `sessions.expires_at` | `timestamptz` | NOT NULL | — | 今の更新のトークンの期限。回すたびに書く。プッシュを送る直前の確かめに使う（2026-12-25 に足した） |
 | `sessions.step_up_at` | `timestamptz` | NULL | — | 直近の 2 要素の再確認（重い操作は 10 分以内） |
 | `sessions.revoked_at`・`revoke_reason` | `timestamptz`・`text` | NULL | — | `logout`・`reuse_detected`・`locked`・`password_changed` |
 | `refresh_tokens.token_hash` | `bytea` | NOT NULL | — | SHA-256（32 バイト） |
@@ -245,7 +246,7 @@ erDiagram
 - キー：`sessions` PK `(session_id)`。`refresh_tokens` PK `(token_hash)`、FK `session_id → sessions`。
 - 索引：`sessions (account_id) WHERE revoked_at IS NULL` — 全セッションの失効、端末の一覧。`sessions (family_id)`、`refresh_tokens (family_id)` — 再利用の検出で系列を失効する。
 - 作る時は、同じトランザクションで `accounts` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（[accounts-and-safety.md](../accounts-and-safety.md) の 5.3 節）。
-- RLS：本人だけ（`account_id = app.actor_id`。`refresh_tokens` は `sessions` の結合のポリシー）。`svc_identity` に全行。
+- RLS：本人だけ（`account_id = app.actor_id`。`refresh_tokens` は `sessions` の結合のポリシー）。`svc_identity` に全行。`svc_notify` に、`sessions` の `session_id`・`revoked_at`・`expires_at` の読み出しだけ（2026-12-25 に足した）。
 - 保持：失効か期限から 30 日で消す。Valkey の写し `sess:{session_id}`（15 分。[stores.md](stores.md) の 1 節）。
 - S1 の量：`sessions` 約 1,500 万、`refresh_tokens` 約 3,000 万（回すたびに 1 行、30 日で消す）。
 

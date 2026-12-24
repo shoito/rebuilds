@@ -70,8 +70,10 @@ erDiagram
     push_devices {
         uuid user_id PK
         uuid device_id PK
+        uuid session_id "sign-in session, no FK"
         text platform "apns fcm web"
         bytea token_enc
+        bytea token_hmac UK
     }
     notification_settings {
         uuid user_id PK
@@ -165,13 +167,15 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `user_id` | `uuid` | NOT NULL | — | |
 | `device_id` | `uuid` | NOT NULL | — | アプリが作る端末の ID |
+| `session_id` | `uuid` | NOT NULL | — | 登録した時のログインのセッション（`identity.sessions`）。スキーマをまたぐので、外部キーは張らない。送る直前の確かめに使う（2026-12-25 に足した） |
 | `platform` | `text` | NOT NULL | — | `apns`・`fcm`・`web` |
 | `token_enc` | `bytea` | NOT NULL | — | プッシュのトークン（`kms-secrets`） |
+| `token_hmac` | `bytea` | NOT NULL | — | トークンの HMAC。登録の時に、関数 `push_token_claim(hmac)` が、同じトークンをほかの人の行から消す（`SECURITY DEFINER`。持ち主は、全行の方針を持つ `svc_notify`。実行できるのは `svc_api` だけ。2026-12-25 に足した） |
 | `app_version` | `text` | NULL | — | |
 | `last_seen_at` | `timestamptz` | NOT NULL | `now()` | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(user_id, device_id)`。索引 `(last_seen_at)` — 90 日使われていない端末の消去。CHECK：1 人 10 台（トリガー）。
+- キー：PK `(user_id, device_id)`。UK `(token_hmac)`。索引 `(last_seen_at)` — 90 日使われていない端末の消去。CHECK：1 人 10 台（トリガー）。
 - RLS（FORCE）：本人の表。`svc_notify` に全行。保持：無効の応答か 90 日の不使用で消す。S1 の量：約 1,000 万行。
 
 ### 2.6 `notification_settings`

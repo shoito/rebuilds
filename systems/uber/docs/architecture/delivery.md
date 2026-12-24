@@ -68,7 +68,7 @@ Slack の delivery.md の 2.1 節の段（型、lint、単体、結合、migrati
 | 配車の再生・シミュレーション | 配車の計算・設定を変える PR だけ。3 節 | 二重の割り当て 1 件、または基準の外 |
 | `fare-replay` | 運賃の計算を変える PR だけ。3 節 | 許していない額の差 1 件 |
 | 位置のログの検査 | 結合試験のログ・トレースに緯度経度の形の値がない（[location-ingestion.md](location-ingestion.md) の 14.3 節） | 1 件でも |
-| 権限と漏洩 | 4 種類のトークン × API、位置の漏洩のテスト（[security.md](security.md) の 11 節） | 1 件でも |
+| 権限と漏洩 | 4 種類のトークンと、乗車だけのトークン × API、位置の漏洩のテスト（[security.md](security.md) の 11 節） | 1 件でも |
 | 保持の表 | [security.md](security.md) の 7.2 節の表と、生成した Terraform の値の一致（PROP-LOC-005） | 不一致 |
 | 要件の追跡 | 要件 ID がテストから参照されている（[process.md](../../../../docs/process.md) の 7 節） | 参照のない ID |
 

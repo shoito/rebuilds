@@ -155,7 +155,7 @@ flowchart LR
 | `first_seen_at`、`last_seen_at`、`revoked_at` | 一覧と整理 |
 
 - 1 人 20 台まで。21 台目の登録で、最後の利用の古い端末を取り消す。
-- 180 日使わない端末は、プッシュのトークンを消す。1 年で行を取り消す。
+- プッシュのトークンは、その端末でログアウトした時は、その場で消す。ほかの終わり方では、最後のセッションが終わってから 30 日で消す。その間に届くのは、級が `security` の通知だけである（[notifications.md](notifications.md) の 8.1 節。2026-12-25 に改めた。前は 180 日だった）。1 年使わない端末は、行を取り消す。
 - 端末の変更の事象（`device.registered`・`device.revoked`・`device.push_token_changed`）を outbox に書く。`notifier` の写しと、T&S の兆しが受ける。
 
 ## 7. 乗っ取りの守り（ADR-0067）

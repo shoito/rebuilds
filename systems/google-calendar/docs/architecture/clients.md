@@ -311,7 +311,7 @@ ADR-0039。
 - PWA のマニフェスト（名前は `<Brand> カレンダー`、アイコン、`display: standalone`）。
 - Web Push の購読は、利用者が通知の設定で有効にしたときだけ求める（初めの訪問で許可を求めない）。iOS は、ホーム画面に置いた PWA でだけ購読できる（**未検証**。E9 の `web-push` で確かめる）。
 - 購読は VAPID の公開鍵（RFC 8292）で作り、`endpoint` と鍵をサーバーへ送る。サーバーは `endpoint` のホスト名を許可リストで確かめる（[ADR-0040](../decisions/0040-untrusted-calendar-input-gate.md)）。
-- 通知の本文は通知の ID だけで、Service Worker が表示のときに API から中身を取る（[ADR-0031](../decisions/0031-notification-channels-and-content.md)）。取れなければ「予定の通知」と出す。Web Push の配信のサービスは国外にありうる（法務の L1・L4）。
+- 通知の本文は通知の ID だけで、Service Worker が表示のときに API から中身を取る（[ADR-0031](../decisions/0031-notification-channels-and-content.md)）。取れなければ、決まった文を出す（[reminders-and-notifications.md](reminders-and-notifications.md) の 7.3 節）。Web Push の配信のサービスは国外にありうる（法務の L1・L4）。
 - 通知を押したら、その回の予定のパネルを開く。
 
 ## 12. アクセシビリティと国際化

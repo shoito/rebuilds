@@ -160,6 +160,8 @@ mac     = HMAC-SHA256(鍵 k, payload) の先頭 16 バイト
 {"v":1,"nid":"<notifications.id>"}
 ```
 
+アカウントの削除の知らせでは、`nid` を決まった値 `account_deletion` にする（2026-12-25 に足した）。
+
 | 項目 | 値 |
 | --- | --- |
 | 暗号 | RFC 8291（`aes128gcm`）。鍵は `push_subscriptions.p256dh`・`auth_ciphertext` |

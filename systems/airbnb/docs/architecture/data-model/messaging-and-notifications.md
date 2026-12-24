@@ -306,10 +306,10 @@ erDiagram
 | `provider_ref` | `text` | NULL | — | |
 | `attempt` | `smallint` | NOT NULL | `1` | |
 | `failure_code` | `text` | NULL | — | |
-| `sent_at` | `timestamptz` | NULL | — | |
+| `sent_at` | `timestamptz` | NULL | — | 送った時刻。`suppressed` では、送らないと決めた時刻（2026-12-25 に足した） |
 | `opened_at` | `timestamptz` | NULL | — | アプリの既読（メールの開封の追跡はしない） |
 
-- キー：PK `(source_event_id, notification_id, channel)`。索引：`(status, sent_at) WHERE channel = 'push'` — 15 分の未読の SMS の判定。
+- キー：PK `(source_event_id, notification_id, channel)`。索引：`(status, sent_at) WHERE channel = 'push'` — 15 分の未読の SMS の判定（`sent` と `suppressed`）。
 - 分割：`source_event_id` の日。90 日で `DROP`。
 - CHECK：`channel IN (...)`、`status IN (...)`。SMS の 1 人 1 日 10 通は `notifier` が Valkey で数える。
 - RLS：サービス（`notifier`）。区分：O。S1 の量：1 日 60 万行。

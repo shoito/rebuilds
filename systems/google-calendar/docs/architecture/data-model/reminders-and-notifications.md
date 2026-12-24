@@ -92,6 +92,7 @@ erDiagram
         uuid tenant_id PK
         uuid user_id PK
         uuid id PK
+        text session_id "sign-in session, no FK"
         bytea endpoint_ciphertext
         bytea endpoint_hash UK
         bytea auth_ciphertext
@@ -287,6 +288,7 @@ Web Push の購読（[reminders-and-notifications.md](../reminders-and-notificat
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`user_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `session_id` | `text` | NOT NULL | — | 登録した時のログインのセッション（`auth.session.id`）。`auth` スキーマの行なので、外部キーは張らない。送る直前に `auth` に聞く（2026-12-25 に足した） |
 | `endpoint_ciphertext` | `bytea` | NOT NULL | — | 配信のサービスの端点（暗号文） |
 | `endpoint_hash` | `bytea` | NOT NULL | — | 同じ端点の重なりを消す |
 | `endpoint_host` | `text` | NOT NULL | — | 配信のサービスのホスト（egress の許可リストと照らす） |

@@ -58,7 +58,7 @@ SLO の窓は 30 日（月次）とする。エラーバジェットとバーン
 | `search_index_lag` の p99 が 10 秒超、indexer の DLQ | `search-indexing.md` | E6 で作成 |
 | ファイルが `scanning` のまま 15 分超、`blocked` の発生 | `file-scanning.md` | E6 で作成 |
 | ログインの失敗の急増、OTP の到達率の低下 | `auth-anomalies.md` | E2 で作成 |
-| MFA を失った利用者からの回復の依頼 | `mfa-recovery.md`（本人確認の手順） | E2 で作成 |
+| MFA を失った利用者からの回復の依頼。前のメールアドレスを読めず、自分では替えられない人からの依頼（[identity-and-access.md](../architecture/identity-and-access.md) の 2.4 節。E7 で足す） | `mfa-recovery.md`（本人確認の手順） | E2 で作成 |
 | 乗っ取りの疑いの連絡 | `account-takeover.md`（ログインを止め、本人と見直してから開ける。[identity-and-access.md](../architecture/identity-and-access.md) の 12.1 節） | E7 で作成 |
 | SSO の障害、IdP の証明書の更新 | `sso-troubleshooting.md` | E8 で作成 |
 | Better Auth などの依存のセキュリティ勧告、セキュリティインシデント | `security-incident.md`（個人情報保護委員会への報告を含む） | E7 で作成 |

@@ -86,7 +86,7 @@ Aurora のクラスタは 1 つ（東京の writer、reader 2、大阪の二次�
 | `svc_live`・`svc_chat` | `live-ingest`・`live-transcoder`、`live-chat-gateway` | `live` の表 |
 | `svc_views`・`svc_recs`・`svc_search` | `view-verifier`、`history-writer`・`recommender`、`search-indexer` | 各スキーマ |
 | `svc_match`・`svc_claims` | `fingerprinter`・`match-engine`、`claim-deadline-worker`・分け方の作業 | `rights` |
-| `svc_notify`・`fanout_reader` | `notify-planner`・`notify-worker` | `fanout_reader` だけが `channel_subscribers` を読む |
+| `svc_notify`・`fanout_reader` | `notify-planner`・`notify-worker`・`push-sender` | `fanout_reader` だけが `channel_subscribers` を読む。`svc_notify` は、`identity.sessions` の 3 つの列だけを読む（プッシュを送る直前の確かめ。GRANT とポリシーの両方を足す。2026-12-25 に足した） |
 | `svc_ads`・`svc_ledger` | `ad-decision`、台帳・締め・支払い | `money` |
 | `svc_blocker`・`svc_relay` | `delivery-blocker`、`relay` | `delivery_blocks`（止める元の表 `moderation_actions`・`claim_effects`・`copyright_cases`・`account_standing` は読むだけ）、`outbox` の送り |
 | `svc_retention`・`original_deleter` | `retention-sweeper`、`original-deleter` | 消去の作業（`legal_holds` を先に読む） |

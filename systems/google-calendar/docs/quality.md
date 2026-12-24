@@ -127,7 +127,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | 保留の招待の通知 | 件数だけで、送信元と中身を出さない |
 | 不透明な ID | `BUSY` の ID が、経路をまたいで本当の ID・他の見る人の ID と結び付かない（PROP-ACL-004） |
 | Web の画面の手元の DB | 今の ACL で見てはいけないカレンダーの予定オブジェクトが手元に残らない（PROP-CLI-003）。ログアウト・`wipe`・30 日で消える |
-| Web Push の通知の本文 | 本文が通知の ID だけ（PROP-REM-005） |
+| Web Push の通知の本文 | 本文が通知の ID だけ（PROP-REM-005）。取り消した端末に、リマインダーが出ない（PROP-REM-008） |
 
 **E. 会議室の並行の予約**
 
@@ -175,7 +175,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | E6 | DT-FB-001・002、DT-ROOM-001〜003 | PROP-FB-001〜005、PROP-ROOM-001〜003 | [free-busy-and-scheduling.md](architecture/free-busy-and-scheduling.md)、[rooms-and-resources.md](architecture/rooms-and-resources.md) |
 | E7 | DT-CLI-001 | PROP-CLI-001〜004 | [clients.md](architecture/clients.md) |
 | E8 | DT-DAV-001〜003、DT-SYNC-001、DT-ICS-001、DT-API-001〜003、DT-HOOK-001 | PROP-SYNC-001〜003、PROP-DAV-001〜003、PROP-ICS-001、PROP-API-001〜003、PROP-HOOK-001〜003 | [sync-and-caldav.md](architecture/sync-and-caldav.md)、[api-and-push.md](architecture/api-and-push.md) |
-| E9 | DT-REM-001〜003、DT-NOTIF-001 | PROP-REM-001〜007 | [reminders-and-notifications.md](architecture/reminders-and-notifications.md) |
+| E9 | DT-REM-001〜003、DT-NOTIF-001 | PROP-REM-001〜008 | [reminders-and-notifications.md](architecture/reminders-and-notifications.md) |
 | E10 | DT-BOOK-001〜003 | PROP-BOOK-001〜006 | [booking-pages.md](architecture/booking-pages.md) |
 | E11 | DT-SRCH-001・002、DT-ACCT-002・003 | PROP-SRCH-001〜004、PROP-ACCT-003・004 | [search.md](architecture/search.md)、[accounts-and-orgs.md](architecture/accounts-and-orgs.md) |
 

@@ -143,6 +143,7 @@ erDiagram
   push_subscriptions {
     uuid id PK "UUIDv7"
     uuid account_id FK "accounts"
+    uuid session_id FK "sessions"
     text endpoint UK "Web Push"
   }
   email_suppressions {
@@ -516,20 +517,20 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 ## push_subscriptions
 
 - 目的：Web Push とデスクトップの push の宛先（[comments-and-notifications.md](../comments-and-notifications.md) の 5.5 節）。
-- 保持・削除：送信で 404・410 が返ったら消す。ログアウトと、セッションの取り消しで、そのセッションの行を消す。取り消しで消さないと、遠くから切った端末に、ページの題と抜粋が届き続ける（2026-12-24 に足した）。
+- 保持・削除：送信で 404・410 が返ったら消す。本人がその端末でログアウトした時は、その場で消す。ほかから切った時と、期限が切れた時は、`sessions` の行を消す時（終わってから 30 日）に、一緒に消す。その間に届くのは、アカウントの削除の知らせだけである（[comments-and-notifications.md](../comments-and-notifications.md) の 5.5 節。2026-12-25 に改めた。前は、取り消した時に消していた）。
 - 規模（S1）：15 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | uuid | NO | | UUIDv7 |
 | `account_id` | uuid | NO | | |
-| `session_id` | uuid | YES | | 作ったセッション |
+| `session_id` | uuid | NO | | 登録した時のセッション。送る直前の確かめに使う。登録し直すと、今のセッションに替わる |
 | `endpoint` | text | NO | | push サービスの URL |
 | `p256dh` | text | NO | | 公開鍵 |
 | `auth_secret_encrypted` | bytea | NO | | KMS で暗号化 |
 | `created_at` | timestamptz | NO | `now()` | |
 
-- PK `(id)`。FK `account_id` → `accounts(id)` ON DELETE CASCADE。UK `(endpoint)`。索引 `(account_id)`。
+- PK `(id)`。FK `account_id` → `accounts(id)` ON DELETE CASCADE、`session_id` → `sessions(id)` ON DELETE CASCADE。UK `(endpoint)`（同じ端末をほかの人が使い始めたら、行を置き換える）。索引 `(account_id)`、`(session_id)`。
 
 ## email_suppressions
 

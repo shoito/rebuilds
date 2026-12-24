@@ -138,6 +138,7 @@ erDiagram
 | `last_used_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | — | 最後の更新 ＋ 30 日 |
 | `revoked_at` | `timestamptz` | NULL | — | |
+| `ended_by_stop` | `boolean` | NOT NULL | `false` | ログインを止めたことで終わった。続いている乗車だけのトークンを出すかを決める（security の 4 節。2026-12-25 に足した） |
 
 - キー：PK `(id)`。UK `(refresh_token_sha256)`。索引：`(rider_id) WHERE revoked_at IS NULL`、`(expires_at)`。
 - 作る時は、書く前と書いた後に、`rider_accounts` の行を `FOR SHARE` で取り、`login` の制限がないことと、使った手段がまだあることを見る（security の 4 節）。2.5・2.6 節のセッションも、`drivers`・`operator_users` の行で同じにする。
@@ -195,6 +196,7 @@ erDiagram
 | `created_at`・`last_used_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
 | `revoked_at` | `timestamptz` | NULL | — | ドライバーの停止で取り消す |
+| `ended_by_stop` | `boolean` | NOT NULL | `false` | 2.2 節と同じ（2026-12-25 に足した） |
 
 - キー：PK `(id)`。UK `(refresh_token_sha256)`。FK `(driver_id, operator_id)` → `drivers`。部分一意：`UNIQUE (driver_id) WHERE revoked_at IS NULL`（1 台の端末。新しいログインで古い方を取り消す）。
 - 保持：期限か取り消しの後 30 日。S1 の量：約 2 万行。
@@ -233,7 +235,7 @@ APNs・FCM の端末のトークン。定義元：notifications の 7.3・15 節
 | `app_version` | `text` | NOT NULL | — | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(user_kind, user_id, device_id)`。UK `(platform, token)`。索引：`(session_id)` — セッションの行と一緒に消す時。
+- キー：PK `(user_kind, user_id, device_id)`。UK `(platform, token)` — 登録の時に、ほかの人の行から先に消す。索引：`(session_id)` — セッションの行と一緒に消す時。
 - 削除：ログアウト、APNs の 410、FCM の `UNREGISTERED`、アカウントの削除、結んだセッションの行を消す時に消す。S1 の量：約 250 万行。
 
 ### 2.8 `otp_challenges`
@@ -292,5 +294,5 @@ SMS の送信の記録（**本文を持たない**）。定義元：notification
 
 - キー：PK `(id)`。FK `rider_id` → `rider_accounts`。索引：`(rider_id) WHERE lifted_at IS NULL` — 依頼とログインの時の判定。
 - CHECK：`kind IN (...)`、`placed_by <> approved_by`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。解く操作は、行の `id` を指定する。
-- 置く時は、`rider_accounts` の行を `FOR UPDATE` で取る。`login` なら、その後の文で、その人のセッションを取り消す（security の 4 節）。
+- 置く時は、`rider_accounts` の行を `FOR UPDATE` で取る。`login` なら、その後の文で、その人のセッションを取り消し、`ended_by_stop` を真にする（security の 4 節）。
 - 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（制限した回数）。

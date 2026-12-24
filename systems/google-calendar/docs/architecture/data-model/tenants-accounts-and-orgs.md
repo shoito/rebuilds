@@ -262,7 +262,7 @@ Better Auth の既定の表。列は部品のバージョンの既定に従い�
 
 | 表 | 中身 | 本システムの規則 |
 | --- | --- | --- |
-| `auth.session` | `id`、`userId`、`token`、`expiresAt`、`ipAddress`、`userAgent`、`createdAt`、`updatedAt` | 使わないまま 30 日（組織の `session_max_idle_days`）で切れる。取り消しは行を消し、Valkey の取り消しの一覧に 30 日置く。`token` を平文で持たない設定は持ち越し（[data-model.md](../data-model.md) の 8 節） |
+| `auth.session` | `id`、`userId`、`token`、`expiresAt`、`ipAddress`、`userAgent`、`createdAt`、`updatedAt` | 使わないまま 30 日で切れる。組織の `session_max_idle_days` は、`expiresAt` に入れず、要求のたびに見る（[accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節）。取り消しは行を消し、Valkey の取り消しの一覧に 30 日置く。`token` を平文で持たない設定は持ち越し（[data-model.md](../data-model.md) の 8 節） |
 | `auth.account` | 外部の提供者（Google、組織の OIDC）の結び付け：`id`、`userId`、`providerId`、`accountId`、`createdAt` | 提供者のアクセストークン・更新のトークンを保存しない（ログインだけに使う） |
 | `auth.verification` | メールのコード・リンク：`id`、`identifier`、`value`、`expiresAt` | 10 分。1 回限り |
 | `auth.passkey` | `id`、`userId`、`name`、`publicKey`、`credentialID`、`counter`、`deviceType`、`backedUp`、`transports`、`aaguid`、`createdAt` | 1 アカウント 10 まで |

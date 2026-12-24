@@ -175,6 +175,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `state` | `text` | NOT NULL | — | `payment_pending`・`requested`・`offered`・`accepted`・`arriving`・`arrived`・`on_trip`・`awaiting_fare`・`completed`・`cancelled_by_rider`・`cancelled_by_driver`・`cancelled_by_system`・`no_driver_found`・`no_show`・`payment_failed` |
 | `version` | `bigint` | NOT NULL | `1` | `trip_version`。遷移ごとに 1 増える。新しさは `(region_gen, version)` の辞書順で比べる |
 | `region_gen` | `bigint` | NOT NULL | — | 最後の遷移の時の世代（AppConfig の `region_gen`）。今の世代より古い `requested`・`offered` の乗車は、切り替えの後の待ちが終わるまで進めない（8.5 節） |
+| `rider_session_id` | `uuid` | NULL | — | 頼んだ時の `rider_sessions.id`。ログインを止めた時に、乗車だけのトークンを出す端末を決める（[security.md](../security.md) の 4 節）。セッションの行は先に消えるので、外部キーは張らない。終端に入る時に NULL にする（残すと、`rider_id` を外した後も、同じ人の乗車がつながる）。作り直した行も NULL（2026-12-25 に足した） |
 | `service_request` | `text` | NOT NULL | — | `taxi`・`taxi_or_rideshare`・`rideshare` |
 | `product_code` | `text` | NOT NULL | `'standard'` | 商品（`standard`・`ud` など。`product_vehicle_map` の鍵） |
 | `party_size` | `smallint` | NOT NULL | `1` | 人数（配車の E3） |
@@ -227,7 +228,7 @@ CREATE DOMAIN rider_pin AS geo_pin
   - 作り直した行でなければ、見積もりと決済の列がある：`restored_at IS NOT NULL OR (client_request_id IS NOT NULL AND fare_quote_id IS NOT NULL AND fare_rule_set_id IS NOT NULL AND fare_rule_version IS NOT NULL AND rider_payment_method_id IS NOT NULL)`、`pickup_pin IS NOT NULL OR restored_at IS NOT NULL OR redacted_at IS NOT NULL`。
 - **作り直した行**（`restored_at` がある。切り替えで行を失い、`TripSnapshot` から戻した乗車）：要約にない列は NULL のままにし、`pickup_area_ids` は `pickup_street_cell` の中心から求め直す。日本版ライドシェアと事前確定の同意の CHECK は、東京で通った乗車なので当てない（どちらの CHECK にも `restored_at IS NOT NULL OR` を付ける）。同意の時刻がないので、ドライバーが取り消した後に、日本版ライドシェアの車へは配らない（提案の検査で落ちる）。
 - 更新：`trips_svc` だけ。`version` は `UPDATE ... WHERE id = $1 AND version = $2` の一致を条件に増やす。
-- アクセス：`operator_api` は `pickup_pin`・`dropoff_pin` の列の権限を持たず、ビュー `operator_trip_rows` で読む。ビューは状態が `accepted`〜`on_trip` の間だけピンを返し、それ以外は `street` のセルの中心を返す（[supply-and-operators.md](../supply-and-operators.md) の 9 節）。`ops_api` も同じビューで、正確な値は `trail-viewer` の窓口（許可と監査）だけ。
+- アクセス：`operator_api` は `pickup_pin`・`dropoff_pin` の列の権限を持たず、ビュー `operator_trip_rows` で読む。ビューは状態が `accepted`〜`on_trip` の間だけピンを返し、それ以外は `street` のセルの中心を返す（[supply-and-operators.md](../supply-and-operators.md) の 9 節）。ビューの持ち主は、専用のロール `operator_view` にする（[data-model.md](../data-model.md) の 3.3 節）。`ops_api` も同じビューで、正確な値は `trail-viewer` の窓口（許可と監査）だけ。
 - 保持：乗車の終わりから 7 年（既定。法務の確認待ち（L4）。[security.md](../security.md) の 7.2 節）。期限の後は `rider_id` とピンを NULL にし、`street` のセルだけを残す。
 - S1 の量：作成 1 日 約 60 万行（受け付けの量。成立しない依頼を含む）、成立 1 日 約 15 万行。7 年で 約 15 億行。**S1 は分割しない。** 部分一意索引 `one_active_trip_per_rider` はパーティションをまたげないため。S2 の前に、終わった乗車を別の表へ移すか、パーティションと別の一意の仕組みに替えるかを決める（[data-model.md](../data-model.md) の 9 節の持ち越し）。
 

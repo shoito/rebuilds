@@ -48,7 +48,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `aws-accounts-and-network` | アカウント（analytics を含む）、SCP、VPC、エンドポイント、NAT（Slack・Stripe・Figma の Terraform のモジュールを流用。infrastructure の 1・2 節） |
 | `terraform-layout` | ルートモジュールの分け方、`cells/<city>`、東京と大阪の状態ファイル、`prevent_destroy`（infrastructure の 10 節） |
 | `kms-keys-and-policies` | 6 種類の鍵（`location`・`pii`・`biometric`・`money`・`audit`・`app`）、鍵のポリシー、大阪のレプリカ（security の 6.2 節、[ADR-0036](decisions/0036-location-privacy-keys-retention-and-audited-access.md)） |
-| `aurora-core-and-money` | 2 つのクラスタ、Global Database、DB のロールの分離（`trips.state` を更新できるのは Trips だけ。[ADR-0038](decisions/0038-compute-on-fargate-and-data-stores.md)） |
+| `aurora-core-and-money` | 2 つのクラスタ、Global Database、DB のロールの分離（`trips.state` を更新できるのは Trips だけ。[ADR-0038](decisions/0038-compute-on-fargate-and-data-stores.md)）、表とロールの一覧から GRANT と方針を作る仕組みとテスト（[data-model.md](architecture/data-model.md) の 3.3 節） |
 | `ecs-go-services-baseline` | Go のサービスの ECS のテンプレート（ARM64、`GOMEMLIMIT`、OTel、ヘルスチェック、Service Connect） |
 | `egress-gateway` | 外部の提供者への送信の集約、宛先の許可の一覧、送る項目の検査 |
 | `ci-go-and-contracts` | Go の検査、`buf lint`・`buf breaking`、ステートマシンのベクターと決定表の枠、要件の追跡（delivery の 2.1 節） |
@@ -186,6 +186,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `offer-auto-pause` | 時間切れ 2 回の自動の休憩 |
 | `rider-cancellation-and-no-show` | 取り消しと無断キャンセル（DT-TRIP-002・003）。料金の請求は E8（法務：L2・L8） |
 | `driver-journal-and-replay` | journal の受け取りと遅れた操作、キャンセル料の確定（DT-TRIP-004、PROP-TRIP-006・010）。E9 と一緒に |
+| `ride-only-token` | ログインを止めた時に、続いている乗車だけに使えるトークン（security の 4 節、PROP-TRIP-011） |
 | `trip-snapshot-and-restore` | 要約の署名と復元、世代での結び直し、端末を待つ時間（DT-TRIP-005、PROP-TRIP-009）。E12 の DR の訓練で確かめる |
 | `single-assignment-monitor` | 1 分ごとの一意性の検査と SEV1 |
 | `invariant-checkers` | 二重の請求・台数の超過・ログの緯度経度の検査（observability） |
