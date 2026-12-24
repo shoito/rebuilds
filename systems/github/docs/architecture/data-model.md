@@ -92,7 +92,7 @@ RLS は使わない。持ち主（ユーザー・Organization）は「テナン�
 - 利用者が消せて復元できるもの（リポジトリ）と、見えなくしてから消すもの（Issue・コメント・リリース）は `deleted_at` を持つ論理削除にする。一覧の索引は `WHERE deleted_at IS NULL` の部分索引にする。
 - リポジトリは 90 日の後、消去のジョブが関係する行・S3・索引・複製を消す。Issue・コメントは日次の消去で消す（[ADR-0030](../decisions/0030-data-retention-and-deletion.md)）。
 - 消去の対象は `repo_id`（と `network_id`）を持つテーブルの一覧としてスキーマの定義から得る。CI で消し漏れを検査する。
-- アカウントの削除は、行を `users.state = 'deleted'` にして個人情報を消し、他人のリポジトリに残る書き込みの作者を ghost（`users.kind = 'ghost'` の 1 行）に付け替える。
+- アカウントと Organization の削除は、依頼から 7 日待つ。待つ間は `deletion_records` の行だけを持ち、ほかは変えない。消し始めたら、アカウントは、行を `users.state = 'deleted'` にして個人情報を消し、他人のリポジトリに残る書き込みの作者を ghost（`users.kind = 'ghost'` の 1 行）に付け替える。
 - 削除の記録と名前の予約は [data-model/platform.md](data-model/platform.md) と [data-model/repositories.md](data-model/repositories.md) にある。
 
 ### 2.5 暗号化

@@ -85,7 +85,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 採掘の検知、持ち主の Actions の一時停止、誤検知の申し立て | `crypto-mining.md` | E8 の `actions-abuse-detection` で作成 |
 | OIDC の署名の鍵の入れ替え（90 日）、JWKS の取得の失敗 | `oidc-key-rotation.md` | E8 の `oidc-issuer` で作成 |
 | セキュリティインシデント（権限の漏洩、隔離の破れ、依存の脆弱性の緊急の修正）。個人情報保護委員会への報告を含む | `security-incident.md` | E9 の `runbooks-completion` で作成 |
-| 削除の処理の遅れ・失敗、リーガルホールド、秘密情報の完全な消去の依頼 | `data-deletion.md`（[git-storage.md](../architecture/git-storage.md) の 11.3 節の消去を含む） | E9 の `data-deletion-jobs` で作成 |
+| 削除の処理の遅れ・失敗、リーガルホールド、秘密情報の完全な消去の依頼、頼んでいないアカウントの削除の相談 | `data-deletion.md`（[git-storage.md](../architecture/git-storage.md) の 11.3 節の消去を含む） | E9 の `data-deletion-jobs` で作成 |
 
 ## 5. 定期作業と訓練
 

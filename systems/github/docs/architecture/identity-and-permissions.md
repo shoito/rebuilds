@@ -37,7 +37,7 @@ REST・GraphQL ─ Bearer トークン ─────────┴─▶ 主�
 
 - ユーザーと Organization は **同じ名前空間** を共有する（`/{owner}/{repo}` の `owner` がどちらでもよいため）。名前は大文字小文字を区別せずに一意にする。
 - 名前の変更は許す。変更前の名前からのリポジトリの URL は、転送（リダイレクト）で当面つなぐ。転送に期限はなく、旧い名前を他のアカウントが取って同じ名前のリポジトリを作ったら止まる（本家と同じ。[Username changes](https://docs.github.com/en/account-and-profile/concepts/username-changes)、2026-09-26 に確認）。細部は 14 節の決定。
-- メールアドレスは、ユーザーに複数を持たせ、確認済みのものだけをコミットの作者の照合に使う。主のメールアドレスは Better Auth の `user.email`、それ以外は自前の `user_emails` に置く。
+- メールアドレスは、ユーザーに複数を持たせ、確認済みのものだけをコミットの作者の照合に使う。主のメールアドレスは Better Auth の `user.email`、それ以外は自前の `user_emails` に置く。外したことは、外したアドレスにも知らせる。アカウントの削除の知らせは、外してから 30 日は、そこにも送る（[ADR-0030](../decisions/0030-data-retention-and-deletion.md)）。
 - 「コミット用の非公開のメールアドレス」（`<id>+<login>@users.noreply.<domain>`）を持たせる（本家と同じ考え方）。
 
 ### 2.2 Organization の中のロール

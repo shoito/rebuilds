@@ -252,7 +252,7 @@ API ─(tx)─▶ outbox ─▶ Relay ─▶ SQS search-index（本文）─▶ 
 
 かかる時間は、まだ測っていない。いつものピークと同じ 1 秒 300 ページ（[capacity.md](capacity.md) の 2.6 節）なら、5,000 万ページに約 46 時間かかる。4 時間で終えるには、1 秒に約 3,500 ページを書き、約 7 万ブロックを読む必要がある（ピークの読み取りの 2 倍強。同じ文書の 2.2 節）。速さは切り替えの訓練で測る。
 
-**未決定**：NFR-009 の「4 時間以内」に検索を含めるか（PM、Ops）。含めるなら、索引の手動のスナップショットを大阪のバケットへ写しておき、戻してから差分を入れる案と比べる（[Creating index snapshots](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-snapshots.html)、2026-12-24 に確認）。
+**NFR-009 の「4 時間以内」に、検索は含めない**（2026-12-24 の PM の決定）。ページは開けて、編集もできるためである。検索が遅れて戻ることと、残りの見込みは、告知に書く。測った時間が受け入れられない長さなら、索引の手動のスナップショットを大阪のバケットへ写しておき、戻してから差分を入れる案と比べ直す（[Creating index snapshots](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-snapshots.html)、2026-12-24 に確認）。
 
 ## 10. データの削除
 

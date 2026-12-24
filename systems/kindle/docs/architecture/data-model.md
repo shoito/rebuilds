@@ -57,7 +57,7 @@
 
 ### 2.2 消した後に残るもの
 
-[privacy-and-regulatory-japan.md](privacy-and-regulatory-japan.md) の DT-ERASE を、表の名前で書いたもの。残す期間はどれも仮で、**法務の確認待ち（L9）**。
+[privacy-and-regulatory-japan.md](privacy-and-regulatory-japan.md) の DT-ERASE を、表の名前で書いたもの。「退会の後」は、求めてから 7 日の待ちが終わり、退会が始まった後を指す。残す期間はどれも仮で、**法務の確認待ち（L9）**。
 
 | 表・置き場 | 「全部の記録」を消した後 | 退会の後 |
 | --- | --- | --- |

@@ -25,7 +25,7 @@ observability.md の 2 節の SLI に、NFR から導いた SLO を付けたも�
 
 - SLO の窓は 30 日（月次）。エラーバジェットとバーンレートは、この窓で計算する（[observability.md](../architecture/observability.md) の 5 節）。
 - 「品質の判定に使う」に○がある指標は、QA が品質の判定基準に使う。定義を変えるときは QA と合意する。
-- 復旧の目標：AZ の障害は RPO 0・RTO 5 分（NFR-008）、リージョンの障害は RPO 15 分・RTO 4 時間（NFR-009）。受け付けた変更は失わない（NFR-004）。
+- 復旧の目標：AZ の障害は RPO 0・RTO 5 分（NFR-008）、リージョンの障害は RPO 15 分・RTO 4 時間（NFR-009。検索を除く）。受け付けた変更は失わない（NFR-004）。
 - 保持の値：ゴミ箱 30 日、完全に削除の後 30 日、履歴 30 日（MVP）、操作のログ 30 日、バックアップ 35 日（[security.md](../architecture/security.md) の 7 節）。
 
 ## 2. テナント単位の上限と負荷
@@ -75,7 +75,7 @@ observability.md の 2 節の SLI に、NFR から導いた SLO を付けたも�
 | メールのバウンス率、push の失敗の急増、受信箱の計画の遅れ | チケット | `notification-delivery.md` | E6 の `email-and-push-notifications` で作成 |
 | Webhook の配送の失敗の急増、egress での拒否の急増、停止した購読の急増 | チケット | `webhook-delivery.md` | E7 の `webhooks` で作成 |
 | `age(datfrozenxid)` が 10 億を超える、デッドタプルの増加、`pg_stat_statements` の上限 | 呼び出し | `db-maintenance.md`（VACUUM、周回の回避、480 スキーマの統計） | E8 の `db-maintenance` で作成 |
-| 物理削除の遅れ（期限を過ぎて残る行）、削除のジョブの失敗、完全に削除したページの復元の依頼 | チケット | `data-deletion.md`（ADR-0022 の 3 段、ワークスペースの削除、運用者による復元） | E8 の `data-deletion-worker` で作成 |
+| 物理削除の遅れ（期限を過ぎて残る行）、削除のジョブの失敗、完全に削除したページの復元の依頼、頼んでいないアカウントの削除の相談 | チケット | `data-deletion.md`（ADR-0022 の 3 段、ワークスペースの削除、アカウントの削除の 7 日の待ち、運用者による復元） | E8 の `data-deletion-worker` で作成 |
 | 公開サイトの通報、自動の検査での保留、フィッシングの報告 | チケット | `abuse-takedown.md`（`publishing_suspended`、CDN の無効化、所有者への通知） | E8 の `abuse-reporting-and-takedown` で作成 |
 | セキュリティインシデント（漏洩の疑い、依存の勧告、鍵の漏洩） | 呼び出し | `security-incident.md`（証拠の保全、個人情報保護委員会への報告の判断を含む） | E8 の `security-incident-runbook` で作成 |
 | 論理レプリケーションのスロットの WAL が 100 GB を超える（再シャーディング） | 呼び出し | `resharding.md`（ADR-0028 の段 0〜6、中止と戻し） | E9 の `reshard-automation` で作成 |
@@ -87,7 +87,7 @@ observability.md の 2 節の SLI に、NFR から導いた SLO を付けたも�
 | 作業 | 頻度 | 手順 |
 | --- | --- | --- |
 | 復元訓練（1 つの物理クラスタを PITR で隔離した VPC に復元。大阪のスナップショットからも。1 つのワークスペースだけを戻す手順を含む） | 四半期に 1 回 | [disaster-recovery.md](disaster-recovery.md) の D |
-| 大阪への切り替え訓練（staging で最後まで。S2 からは複数の物理クラスタの並列の昇格を含む） | 年 1 回 | [disaster-recovery.md](disaster-recovery.md) の B・D |
+| 大阪への切り替え訓練（staging で最後まで。検索の索引を作り直す速さを測る。S2 からは複数の物理クラスタの並列の昇格を含む） | 年 1 回 | [disaster-recovery.md](disaster-recovery.md) の B・D |
 | 再シャーディングの訓練（staging で物理 1 → 2。切り替え中の k6 で確定の消失 0 件、書き込みの待ち 10 秒以内、影の読み取りの説明できない不一致 0 件、戻しでデータが一致） | S2 の最初の分割の前に 1 回。以後、分割の前ごと | `resharding.md`（E9）、[ADR-0028](../decisions/0028-zero-downtime-resharding.md) の Confirmation |
 | 負荷試験（k6）：モデルの 1 倍・2 倍、AZ の喪失、再接続の殺到、巨大なページ・データベース、1 シャードへの集中 | リリース前、四半期 | [capacity.md](../architecture/capacity.md) の 6 節 |
 | Gateway のデプロイ中の k6（確定したトランザクションの消失 0 件） | リリース前 | [deploy-and-rollback.md](deploy-and-rollback.md) |

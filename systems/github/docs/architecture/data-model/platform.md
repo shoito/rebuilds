@@ -189,13 +189,16 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 | `subject_type` | text | NO | | `repository`・`user`・`organization`・`issue`・`issue_comment`・`release` |
 | `subject_id` | bigint | NO | | |
 | `network_id` | bigint | YES | | リポジトリのとき |
-| `deleted_at` | timestamptz | NO | | |
-| `purge_after` | timestamptz | NO | | リポジトリは 90 日後、アカウントは直ちに、Issue は翌日 |
-| `purge_state` | text | NO | `'scheduled'` | `scheduled`・`running`・`done`・`held`・`cancelled`（復元） |
+| `deleted_at` | timestamptz | NO | | 削除の操作の時刻。アカウントと Organization は、依頼の時刻 |
+| `requested_by_id` | bigint | YES | | アカウントと Organization の時、依頼した人。始める時に、今も権限があるかを見る |
+| `reminded_at` | timestamptz | YES | | アカウントと Organization の時、前の日の知らせを、メールの送信の事業者へ渡せた時刻 |
+| `purge_after` | timestamptz | NO | | リポジトリは 90 日後、アカウントと Organization は 7 日後、Issue は翌日 |
+| `purge_state` | text | NO | `'scheduled'` | `scheduled`・`running`・`done`・`held`・`cancelled`（復元、依頼の取り消し） |
 | `purged_at` | timestamptz | YES | | |
 | `backup_expiry_at` | timestamptz | YES | | 消去＋35 日。バックアップの中から消える時刻 |
 
 - PK：`id`。UK：`(subject_type, subject_id) WHERE purge_state <> 'cancelled'`。
+- CHECK：アカウントと Organization は、`reminded_at` がなければ `running` と `done` にできない。知らせずに消し始めないためである（2026-12-24 に足した）。
 - 索引：`(purge_after) WHERE purge_state = 'scheduled'` — 消去のジョブの取り出し。
 - 消去のジョブは冪等にし、対象のテーブル・S3 の接頭辞・索引の一覧はスキーマの定義から得る。
 

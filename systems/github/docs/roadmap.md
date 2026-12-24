@@ -224,7 +224,7 @@ MVP は E1〜E9。
 | `security-scanning` | SAST、依存の検査、DAST、Git の入力のファズ |
 | `encryption-and-keys` | CMK の分け方、アプリ層の暗号化（ADR-0028） |
 | `audit-log-archive` | 監査ログのアーカイブと改ざんの検知 |
-| `data-deletion-jobs` | 消去のジョブ、アカウントの削除、名前の予約 |
+| `data-deletion-jobs` | 消去のジョブ、アカウントと Organization の削除（7 日の待ち、知らせ、取り消し）、名前の予約 |
 | `bulk-token-revocation` | 一斉の失効と影響の範囲の特定 |
 | `i18n-en-ja` | 英語・日本語の画面と訳の抜けの検査 |
 | `a11y-baseline` | アクセシビリティの基盤 |

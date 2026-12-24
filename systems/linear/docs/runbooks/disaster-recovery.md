@@ -65,7 +65,7 @@
    6. 空の SQS と Valkey を確かめる。Relay の区画の担当が大阪で取れることを確かめる。
    7. **全ワークスペースの `sync_epoch` を 1 つ上げる**（`platform` のロールのジョブ。ワークスペースの ID の範囲ごと。プラットフォームの監査に残る）。ジョブの完了（全ワークスペースの件数の一致）を確かめる。
    8. 上げた件数と、`workspace_sync` の `sync_epoch` の分布（全部が +1）を確かめる。
-   9. **失った範囲の権限を狭める操作をやり直す**（ADR-0058）。「DR：狭める操作のやり直し」のジョブに、失った範囲の開始（「確認」の 4 の時刻 − 直近の `AuroraGlobalDBRPOLag` − 5 分）を渡す。ジョブは `ops.dr_replay_mode = true` の Writer で、大阪の `narrowing_journal` のうち範囲の記録を `committed_at` の順に、大阪の `tx_results` になければ当てる。完了の後、やり直した件数・済みの件数・やり直せなかった件数を確かめ、`ops.dr_replay_mode = false` に戻す。やり直せなかった件数が 0 でなければ、一覧をインシデントの記録に残し、Dev のテックリードに渡す。**ここまで終わるまで 10 に進まない。**
+   9. **失った範囲の権限を狭める操作をやり直す**（ADR-0058）。「DR：狭める操作のやり直し」のジョブに、失った範囲の開始（「確認」の 4 の時刻 − 直近の `AuroraGlobalDBRPOLag` − 5 分）を渡す。ジョブは `ops.dr_replay_mode = true` の Writer で、大阪の `narrowing_journal` のうち範囲の記録を `committed_at` の順に、大阪の `tx_results` になければ当てる。完了の後、やり直した件数・済みの件数・やり直せなかった件数を確かめ、`ops.dr_replay_mode = false` に戻す。やり直せなかった件数が 0 でなければ、一覧をインシデントの記録に残し、Dev のテックリードに渡す。あわせて、アカウントの削除を待っている `auth.user` の行の `deletionRemindedAt` を空にする。東京で直前に取り消した分が、大阪に届いていないことがあるので、消す 3 日前の知らせからやり直す（2026-12-24 に足した）。**ここまで終わるまで 10 に進まない。**
    10. `global/edge` の変数 `active_region` を大阪にして apply する（CloudFront のオリジンを大阪の ALB に）。
    11. `ops.writes_enabled = true`（大阪）。
 5. **受け付けを見る。**

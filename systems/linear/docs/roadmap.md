@@ -179,7 +179,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `invitations` | 招待と DT-AUTH-003 |
 | `invite-link-and-domains` | 招待のリンク、許可したドメインと DNS の確認 |
 | `workspace-login-methods` | ワークスペースのログインの制限 |
-| `account-email-change-and-delete` | メールアドレスの変更とアカウントの削除 |
+| `account-email-change-and-delete` | メールアドレスの変更とアカウントの削除の求め（30 日の猶予、知らせ、取り消し） |
 | `remote-wipe` | 遠隔の消去、`401 wipe_required`（security と共同） |
 | `shared-device-mode` | 「この端末に保存しない」の入り方 |
 | `narrowing-journal` | 権限を狭める操作の `narrowing_outbox` と DynamoDB の `narrowing_journal`、Relay の送り直し（ADR-0058。infrastructure と共同） |
@@ -409,7 +409,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `runbooks-e12` | [runbooks/README.md](runbooks/README.md) の 4 節の「E12 で作成」の手順がそろっていることの確かめ |
 | `retention-jobs` | 保持のジョブ（パーティションの落とし） |
 | `workspace-deletion-job` | ワークスペースの削除のジョブ |
-| `account-deletion-pseudonymize` | アカウントの削除と仮名 |
+| `account-deletion-pseudonymize` | 猶予の過ぎたアカウントの削除と仮名（始める前の確かめ。PROP-AUTH-003） |
 | `support-access-grants` | サポートの参照の許し |
 | `attachment-storage-lifecycle` | 添付の消去、`pending` のライフサイクル |
 | `cost-baseline` | 費用の確定、データ転送と permessage-deflate の圧縮の率 |

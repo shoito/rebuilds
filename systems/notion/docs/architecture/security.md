@@ -205,7 +205,13 @@ Slack の ADR-0018 と同じ方式（操作と同じトランザクションで 
 
 - 本家の保持の値：ゴミ箱の 30 日、完全に削除した後の 30 日、履歴のプランごとの日数（[Duplicate, delete, and restore content](https://www.notion.com/help/duplicate-delete-and-restore-content)、[Pricing](https://www.notion.com/pricing)）。
 - **ワークスペースの削除**：所有者が再認証して依頼し、30 日の猶予の後に `workspace_id` 単位で消す（Slack の ADR-0019 と同じ）。本家は、ワークスペースの削除をすぐ確定させ、利用者向けの猶予を持たない。サポートが過去 30 日のバックアップから戻せる（[Delete a workspace](https://www.notion.com/help/delete-a-workspace)、[Workspace settings](https://www.notion.com/help/workspace-settings)、2026-09-27 に確認）。30 日の猶予は、本家より手厚い本システムの決定である。依頼と運用者の停止は別々に持つ。依頼を取り消しても、停止が残っていれば開かない。運用者が止めている間は、消去を始めない（[data-model/global.md](data-model/global.md) の `workspaces`）。止まっている間に、だれのどの要求を断るかは、[permissions-and-sharing.md](permissions-and-sharing.md) の 4.5 節で決める。
-- **アカウントの削除**：アカウントの個人情報を消し、各ワークスペースのメンバーを「削除されたユーザー」として匿名化する。共有したページはワークスペースのデータとして残る。プライベートの領域のページ（本人しか読めないもの）は、ゴミ箱に入れて通常の削除の段階に流す。アカウントの削除では、所有者に引き継ぐ経路は持たない（11 節）。この扱いと保持の期間は法務の確認待ち（[intent.md](../intent.md) の L1・L2）。メンバーの無効化では、E10 で、所有者が中身を読まずに別のメンバーへ移せる（[ADR-0033](../decisions/0033-transfer-private-pages-of-deactivated-members.md)）。
+- **アカウントの削除は、頼まれてから 7 日待つ**（2026-12-24 の PM の決定）。前は、頼むとすぐに消えた。
+  - 頼むには、再認証を求める。ほかのメンバーがいるのに、本人だけが所有者のワークスペースがあれば、先に所有者を足すよう求める（409）。頼んだ時刻を `accounts.deletion_requested_at` に書く。7 日の間は、いつもどおり使える。画面の上に、消す日と「取り消す」を出す。
+  - 頼まれた時と、消す前の日に、本人へメールと端末の通知で知らせる。メールは、今のアドレスと、30 日の中に変えた前のアドレスの全部へ送る。前のアドレスにも送るのは、入り込んだ人が、先にアドレスを変えていることがあるためである。アドレスを変えたことも、前のアドレスに知らせる。
+  - メールの「これは私ではない」から、ログインせずに取り消せる。リンクを開いただけでは取り消さず、開いた画面のボタンで取り消す。メールを調べる仕組みが、リンクを先に開くことがあるためである。
+  - 消し始めるのは、7 日が過ぎ、前の日の知らせを送ってから 24 時間がたち、頼みが残っている時だけ。`accounts` の行をロックして確かめ、同じトランザクションで `deletion_started_at` を書く。ここからは取り消せず、復元も作らない。始める前に、本人だけが所有者のワークスペースがないかを、もう一度見る。途中で止まったら、`deletion_started_at` があって `deleted_at` のない行から続ける。
+  - 依頼、取り消し、開始は、`platform_audit_events` に残す。
+- **消し始めた後**：アカウントの個人情報を消し、各ワークスペースのメンバーを「削除されたユーザー」として匿名化する。共有したページはワークスペースのデータとして残る。プライベートの領域のページ（本人しか読めないもの）は、ゴミ箱に入れて通常の削除の段階に流す。アカウントの削除では、所有者に引き継ぐ経路は持たない（11 節）。この扱いと、待つ日数を含む保持の期間は、法務の確認待ち（[intent.md](../intent.md) の L1・L2）。メンバーの無効化では、E10 で、所有者が中身を読まずに別のメンバーへ移せる（[ADR-0033](../decisions/0033-transfer-private-pages-of-deactivated-members.md)）。
 - **削除の完了**：ページはゴミ箱から最長 30＋30＋35＝95 日で、バックアップを含めて消える。
 - 表 `deletion_jobs`：主キー `(workspace_id, id)`。列は `kind`（`page_purge`：物理削除 / `workspace_delete`：ワークスペースの削除 / `history_expire`：履歴の期限切れ）、`target_id`、`state`（`scheduled` / `running` / `done` / `failed`）、`scheduled_at`、`attempts`、`last_error`、`completed_at`。索引は `(workspace_id, state, scheduled_at)`。
 - 手順は runbook の `data-deletion`（E8）に書く。

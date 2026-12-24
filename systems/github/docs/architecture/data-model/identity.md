@@ -345,7 +345,7 @@ Better Auth の `verification`。メールの確認、パスワードの再設�
 
 主のメールアドレス以外の追加のアドレス。確認済みのものだけをコミットの作者の照合と通知の宛先に使う。出典：同 2.1 節。
 
-- 区分：U（コミットの作者の照合は S）／分割：なし／保持：本人が消すまで／S1：150 万行
+- 区分：U（コミットの作者の照合は S）／分割：なし／保持：本人が外してから 30 日／S1：150 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -353,9 +353,10 @@ Better Auth の `verification`。メールの確認、パスワードの再設�
 | `user_id` | bigint | NO | | |
 | `email` | citext | NO | | |
 | `verified_at` | timestamptz | YES | | |
+| `removed_at` | timestamptz | YES | | 本人が外した時刻。主のアドレスを替えた時は、前のアドレスをここに残す。30 日の間、アカウントの削除の知らせを送るためだけに使う（2026-12-24 に足した） |
 | `created_at` | timestamptz | NO | now() | |
 
-- PK：`id`。FK：`user_id` → `users.id`。UK：`email`（`WHERE verified_at IS NOT NULL`。確認済みのアドレスは 1 人にだけ属す）。
+- PK：`id`。FK：`user_id` → `users.id`。UK：`email`（`WHERE verified_at IS NOT NULL AND removed_at IS NULL`。確認済みのアドレスは 1 人にだけ属す）。
 - 索引：`(user_id)`。
 - バウンス・苦情による停止は、アドレスの単位で `email_suppressions`（[notifications.md](notifications.md)）に持つ。
 

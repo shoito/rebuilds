@@ -38,6 +38,7 @@ erDiagram
     uuid id PK "UUIDv7"
     text email UK "小文字に正規化"
     timestamptz email_verified_at "確認の日時"
+    timestamptz deletion_requested_at "削除の依頼"
     timestamptz deleted_at "アカウントの削除"
   }
   workspaces {
@@ -159,7 +160,7 @@ erDiagram
 
 - 目的：ログインする人。メールアドレスで一意。テナントの中からは `members.account_id` で指す。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 2.1 節、[ADR-0021](../../decisions/0021-accounts-members-guests-and-teamspaces.md)
-- 保持・削除：アカウントの削除で `email` を消して匿名化し、`deleted_at` を入れる。行は 35 日（バックアップの期限）の後に消す（[security.md](../security.md) の 7 節）。
+- 保持・削除：アカウントの削除は、依頼から 7 日待つ。始めたら `email` を消して匿名化し、`deleted_at` を入れる。行は 35 日（バックアップの期限）の後に消す（[security.md](../security.md) の 7 節）。
 - 規模（S1）：10 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -172,10 +173,15 @@ erDiagram
 | `time_zone` | text | YES | | IANA のタイムゾーン |
 | `created_at` | timestamptz | NO | `now()` | |
 | `updated_at` | timestamptz | NO | `now()` | |
+| `previous_emails` | jsonb | NO | `'[]'` | 30 日の中に変えた前のアドレスと、変えた日時。削除の知らせを送るためだけに使い、ログインには使わない。30 日で消す |
+| `deletion_requested_at` | timestamptz | YES | | 本人が削除を頼んだ時刻。7 日の待ちの起点。取り消したら NULL |
+| `deletion_reminded_at` | timestamptz | YES | | 前の日の知らせを、メールの送信の事業者へ渡せた時刻。取り消したら NULL |
+| `deletion_started_at` | timestamptz | YES | | 消し始めた時刻。ここからは取り消せず、ログインもできない |
 | `deleted_at` | timestamptz | YES | | アカウントの削除の日時 |
 
 - PK `(id)`。UK `(email) WHERE email IS NOT NULL`。
-- CHECK：`deleted_at IS NULL OR email IS NULL`（削除したら個人情報を持たない）。
+- CHECK：`deleted_at IS NULL OR email IS NULL`（削除したら個人情報を持たない）。`deletion_started_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（知らせずに消し始めない）。
+- 索引 `(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL AND deleted_at IS NULL`：知らせる日と、待ちの過ぎた依頼を探す。
 
 ## auth_identities
 

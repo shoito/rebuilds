@@ -170,7 +170,7 @@ staging は同じ構成を最小の台数で持ち、論理シャードは本番
 | 障害 | 仕組み | 目標 |
 | --- | --- | --- |
 | AZ | Aurora のクラスタの中のフェイルオーバー、ECS の再配置、Valkey のフェイルオーバー、クライアントの再接続 | RPO 0、RTO 5 分（NFR-008） |
-| リージョン | 物理クラスタごとの Global Database の二次を昇格。大阪に Terraform でアプリの基盤を作る（パイロットライト） | RPO 15 分、RTO 4 時間（NFR-009） |
+| リージョン | 物理クラスタごとの Global Database の二次を昇格。大阪に Terraform でアプリの基盤を作る（パイロットライト） | RPO 15 分、RTO 4 時間（NFR-009。検索を除く） |
 
 - Global Database の RPO は通常、秒の単位。計画外のフェイルオーバーでは、その時点の複製の遅延ぶんを失いうる。計画的な切り替えは RPO 0（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）。
 - headless の二次は、切り替えの前にインスタンスを足す（同上）。

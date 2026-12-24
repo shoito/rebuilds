@@ -432,10 +432,14 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `emailVerified` | `boolean` | NO | メールの OTP か Google の `email_verified` で真 |
 | `image` | `text` | YES | |
 | `loginLockedAt` | `timestamptz` | YES | 追加の列。運用がログインを止めた時刻（乗っ取りの疑い）。ある間は、セッションを作らない（[accounts-and-auth.md](../accounts-and-auth.md) の 6.4 節） |
+| `deletionRequestedAt` | `timestamptz` | YES | 追加の列。本人が削除を求めた時刻。30 日の猶予の起点。取り消したら NULL（[accounts-and-auth.md](../accounts-and-auth.md) の 4.3 節） |
+| `deletionRemindedAt` | `timestamptz` | YES | 追加の列。消す 3 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時に空にする |
+| `deletionStartedAt` | `timestamptz` | YES | 追加の列。消し始めた時刻。ここからは取り消せず、ログインもできない |
 | `createdAt`・`updatedAt` | `timestamptz` | NO | |
 
 - 主キー：`(id)`。一意：`(email)`。
-- 削除：本人の削除で行を消す（[accounts-and-auth.md](../accounts-and-auth.md) の 4.3 節）。
+- CHECK：`deletionStartedAt IS NULL OR (deletionRequestedAt IS NOT NULL AND deletionRemindedAt IS NOT NULL)`。索引：`(deletionRequestedAt) WHERE deletionRequestedAt IS NOT NULL`（猶予の過ぎた求めを探す）。
+- 削除：本人の求めから 30 日の後に、全ワークスペースの処理が済んでから行を消す（[accounts-and-auth.md](../accounts-and-auth.md) の 4.3 節）。
 - S1 の規模：約 12 万行。
 
 ### auth.account

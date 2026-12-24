@@ -68,7 +68,8 @@ erDiagram
 | `edition_id` | `uuid` | 可 | `edition` のときだけ。求めた月の締めが終わったら空にする |
 | `include_annotations` | `boolean` | 不可 | 既定は偽 |
 | `requested_at` | `timestamptz` | 不可 | — |
-| `cancellable_until` | `timestamptz` | 不可 | `all` は 24 時間の後 |
+| `cancellable_until` | `timestamptz` | 不可 | `all` は 24 時間の後、`account` は 7 日の後 |
+| `reminded_at` | `timestamptz` | 可 | `account` だけ。始める前の日の知らせを、送信の事業者へ渡せた時刻。これがなければ `waiting` から進めない（CHECK） |
 | `stage` | `text` | 不可 | `waiting`・`sync_done`・`link_pending`・`done`・`cancelled` |
 | `link_due_on` | `date` | 可 | 異議の期間が終わる日 |
 | `completed_at` | `timestamptz` | 可 | — |
