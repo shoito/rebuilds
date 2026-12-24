@@ -194,7 +194,7 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 | `audit_forward` | `audit-forward` | 監査の転送 | 監査の行の範囲を log-archive へ |
 | `notification` | `notifications` | 通知 | 招待のメール（iCalendar）、録画の完成、Webhook の停止、SAML の証明書の期限 |
 | `calendar` | `calendar-sync` | Calendar Sync | 予定の書き戻し、通知の後の差分の取り込み |
-| `recording_compose` | `recording-compose` | Composer（`media-prod`） | `{org_id, recording_id, instance_id, manifest_key}` |
+| `recording_compose` | `recording-compose` | Composer（`media-prod`） | `{org_id, recording_id, instance_id, manifest_key}`。Composer のないリージョン（S1 の大阪）の Worker は、読む条件からこの topic を外し、outbox に残す。読んでから飛ばすと、残った行が先頭にたまり、ほかの頼みが遅れる（2026-12-24 に足した） |
 | `chat_save` | `chat-save` | チャットの保存 | Valkey の Stream から `meeting_chat_messages` と録画の `chat.txt` の元へ |
 
 `outbox` を通らない SQS：

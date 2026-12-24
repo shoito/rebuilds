@@ -244,6 +244,7 @@
 - **「やめる」「止める」も、最後の数秒に入っている。** 相手は済んだと思っているので、だれも気づかない。
   - 待ってから行う仕事（削除、変えた口座への送金、回復）は、知らせからやり直し、待ちを数え直す。終わったばかりの待ちも含める。
   - 担当が止めたものは、開ける前に担当に聞く。1 つの対象につき、最後の決定だけを入れ直す。順に全部やり直すと、解いたものをまた止める。
+    - ただし、乗っ取りの疑いで止めたものは、解いた後でも、もう一度止めて見直す。見直しで外した鍵が、引き継いだ側では戻っているからである。
   - 相手が止めたものは、こちらからは分からない。失った時間を知らせ、もう一度確かめてもらう。
 
 **試す**：[App Store](../systems/app-store/lab/index.html)（工夫 3）、[Dropbox](../systems/dropbox/lab/index.html)（工夫 3）、[Coinbase](../systems/coinbase/lab/index.html)（工夫 1、工夫 2）
@@ -389,11 +390,11 @@
 - 動かす直前に、「頼まれた後に、止まったことがあるか」を見る。今は開いていても、見る。
 - 返す前に、生きている鍵、連絡先、待っている頼みを全部見せる。本人が残すと言ったものだけを残す。
 - 書きかけのものは、見せた一覧に出ない。書き終える時に、始めた時のログインと鍵が、今も生きているかを見る。「今は止まっていない」を見るだけでは、開けた後に書き終わるものを通す。
-- 開けるのは、いちばん後にする。先に開けると、見直している間に、残った鍵で入られる。
+- 開けるのは、いちばん後にする。先に開けると、見直している間に、残った鍵で入られる。1 つずつ取り消せない鍵は、開けた時刻より前に出たものを断る。
 - 止めている間は、消さない。消すように頼んだのが、本人とは限らない。
-- 待ってから消すなら、頼まれた時に本人へ知らせ、その知らせから止められるようにする。日数を置くだけでは、本人は気づけない。
+- 待ってから消すなら、頼まれた時に本人へ知らせ、その知らせから止められるようにする。日数を置くだけでは、本人は気づけない。頼みを取り消すだけでも足りない。入り込んだ人が、もう一度頼む。
 
-**同じ型**：[メルカリ](../systems/mercari/docs/architecture/design-log.md)（止める前に頼まれた振り込みが、返した後に出る）、[Airbnb](../systems/airbnb/docs/architecture/design-log.md)（朝に作った送金の一覧が、止めた後に銀行へ行く）、[Gmail](../systems/gmail/docs/architecture/design-log.md)（乗っ取った人が予約したメールが、返した後に送られる）、[App Store](../systems/app-store/docs/architecture/design-log.md)・[Kindle](../systems/kindle/docs/architecture/design-log.md)（足された鍵で、また入られる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（足された口座に、収益が支払われる）、[X](../systems/x/docs/architecture/design-log.md)（途中だったログインが、返した後に使える）、[Figma](../systems/figma/docs/architecture/design-log.md)（乗っ取った人が頼んだ削除が、見直しの間に進む）、[Workday](../systems/workday/docs/architecture/design-log.md)（前に渡した取り出しの URL で、取り消した振り込みのファイルが開く）、[GitHub](../systems/github/docs/architecture/design-log.md)・[Stripe](../systems/stripe/docs/architecture/design-log.md)（外した人が、前に送られた別の招待で戻る）
+**同じ型**：[メルカリ](../systems/mercari/docs/architecture/design-log.md)（止める前に頼まれた振り込みが、返した後に出る）、[Airbnb](../systems/airbnb/docs/architecture/design-log.md)（朝に作った送金の一覧が、止めた後に銀行へ行く）、[Gmail](../systems/gmail/docs/architecture/design-log.md)（乗っ取った人が予約したメールが、返した後に送られる）、[App Store](../systems/app-store/docs/architecture/design-log.md)・[Kindle](../systems/kindle/docs/architecture/design-log.md)（足された鍵で、また入られる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（足された口座に、収益が支払われる）、[X](../systems/x/docs/architecture/design-log.md)・[Slack](../systems/slack/docs/architecture/design-log.md)（途中だったログインが、返した後に使える）、[Notion](../systems/notion/docs/architecture/design-log.md)（取り消した削除を、もう一度頼まれて、アカウントが消える）、[Figma](../systems/figma/docs/architecture/design-log.md)（乗っ取った人が頼んだ削除が、見直しの間に進む）、[Workday](../systems/workday/docs/architecture/design-log.md)（前に渡した取り出しの URL で、取り消した振り込みのファイルが開く）、[GitHub](../systems/github/docs/architecture/design-log.md)・[Stripe](../systems/stripe/docs/architecture/design-log.md)（外した人が、前に送られた別の招待で戻る）
 
 ### 18. 止める理由が、2 つ重なる
 

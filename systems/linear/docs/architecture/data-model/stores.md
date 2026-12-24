@@ -182,7 +182,7 @@ erDiagram
 
 | 属性 | 型 | 中身 |
 | --- | --- | --- |
-| `pk` | S | `workspace_id`。アカウント全体の操作（全セッションの取り消し）は `acct#<account_id>` |
+| `pk` | S | `workspace_id`。アカウント全体の操作（全セッションの取り消し、ログインの停止、手段の取り外し）は `acct#<account_id>` |
 | `sk` | S | `<committed_at の ISO 8601（ミリ秒）>#<client_tx_id>` |
 | `kind` | S | `member_suspend`・`role_downgrade`・`team_private`・`team_leave`・`session_revoke`・`credential_revoke`・`access_restrict` |
 | `target` | S（JSON） | ID だけ |

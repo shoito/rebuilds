@@ -74,6 +74,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | 種類 | 脅威 | 対策 |
 | --- | --- | --- |
 | S | セッションの窃取・固定 | `__Secure-` 接頭辞の Cookie（`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/`、`Domain` なし。Better Auth では `__Host-` を使えない。[identity-and-access.md](identity-and-access.md) の 3.1 節）、ログイン時と MFA の完了時のセッション ID の再発行 |
+| S | 乗っ取ったアカウントに足されたパスキー・外部のアカウント・アプリへの同意が、取り返した後も使われる | 運用者がログインを止め、本人と全部見直してから開ける（[identity-and-access.md](identity-and-access.md) の 12.1 節） |
 | T | 悪意ある本文・ファイル名・表示名による XSS | 本文は AST から React の要素として描画（ADR-0006）、`dangerouslySetInnerHTML` を lint で禁止、厳格な CSP（5 節） |
 | I | 共有端末に残るデータ、外部画像を使ったデータの持ち出し | ログアウト時にキャッシュと IndexedDB を消す。CSP の `img-src` で外部画像を直接読まない（プレビューの画像は自ドメイン経由） |
 | E | CSRF、クリックジャッキング、WebSocket の乗っ取り（CSWSH） | 5 節 |
@@ -294,7 +295,7 @@ Content-Security-Policy:
 | ボット・AI エージェント | API の呼び出し | 人間と別の枠（7.2 節） |
 
 - **スパムとワークスペースの濫用**：新規ワークスペースの作成数を IP・アカウントごとに制限する。明らかな濫用には、エッジで WAF の CAPTCHA / Challenge を掛ける。
-- **通報と対応**：メンバーはメッセージを管理者に通報できる。運用者によるワークスペースの停止・コンテンツの削除は、理由を付けて監査ログに残す。停止は 1 件 1 行で持ち（[data-model/identity.md](data-model/identity.md) の `operator_stops`）、ほかの理由が残っていれば、外しても開かない。
+- **通報と対応**：メンバーはメッセージを管理者に通報できる。運用者によるワークスペースの停止・コンテンツの削除は、理由を付けて監査ログに残す。停止は 1 件 1 行で持ち（[data-model/identity.md](data-model/identity.md) の `operator_stops`）、ほかの理由が残っていれば、外しても開かない。1 人のアカウントの乗っ取りが疑われる時は、その人のログインだけを止める（[identity-and-access.md](identity-and-access.md) の 12.1 節）。
 - 上限の値は [rate-limiting.md](rate-limiting.md) の 4 節を正とし、プランでは変えない（[ADR-0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md)）。個別の緩和・強化は、ワークスペース単位の上書き（ADR-0032）で Ops が行う。
 
 ## 7. AI に固有のリスク

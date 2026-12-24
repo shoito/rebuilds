@@ -19,6 +19,7 @@ erDiagram
   workspaces ||--o{ account_workspaces : "所属の目録"
   workspaces ||--o{ operator_stops : "運用者の停止"
   public_integrations ||--o{ operator_stops : "運用者の停止"
+  accounts ||--o{ operator_stops : "ログインの停止"
   plans ||--o{ workspaces : "プラン"
   workspaces ||--o{ workspace_entitlements : "権利の上書き"
   shard_map ||--o{ workspaces : "logical_shard で所在"
@@ -52,7 +53,7 @@ erDiagram
   }
   operator_stops {
     uuid id PK "UUIDv7"
-    text subject_kind "workspace integration"
+    text subject_kind "workspace integration account"
     uuid subject_id "止めた相手"
     timestamptz lifted_at "外した時刻"
   }
@@ -279,7 +280,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 ## operator_stops
 
-- 目的：運用者が、ワークスペースか公開の連携を止めた印。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
+- 目的：運用者が、ワークスペース、公開の連携、1 人のログインのどれかを止めた印。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
 - 正：[security.md](../security.md) の 7・8 節
 - 保持・削除：外してから 1 年で消す。外していない行は消さない。
 - 規模（S1）：少ない（運用者が止めた件数）
@@ -287,15 +288,15 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | uuid | NO | | UUIDv7 |
-| `subject_kind` | text | NO | | `workspace` / `integration` |
-| `subject_id` | uuid | NO | | `workspaces.id` か `public_integrations.id`。種類が 2 つあるので、外部キーは張らない |
+| `subject_kind` | text | NO | | `workspace` / `integration` / `account` |
+| `subject_id` | uuid | NO | | `workspaces.id`・`public_integrations.id`・`accounts.id` のどれか。種類が 3 つあるので、外部キーは張らない |
 | `reason` | text | NO | | 理由のコード。監査ログにも残す |
 | `source_ref` | text | YES | | もとの通報の番号 |
-| `operator_id` | text | NO | | 止めた運用者 |
+| `operator_id` | text | NO | | 止めた運用者。本人が、削除の知らせから止めた時は `self` |
 | `created_at` | timestamptz | NO | `now()` | |
 | `lifted_at` | timestamptz | YES | | 外した時刻 |
 
-- PK `(id)`。CHECK：`subject_kind IN ('workspace','integration')`。
+- PK `(id)`。CHECK：`subject_kind IN ('workspace','integration','account')`。
 - 索引 `(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。
 
 ## account_workspaces
@@ -515,7 +516,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 ## push_subscriptions
 
 - 目的：Web Push とデスクトップの push の宛先（[comments-and-notifications.md](../comments-and-notifications.md) の 5.5 節）。
-- 保持・削除：送信で 404・410 が返ったら消す。ログアウトで消す。
+- 保持・削除：送信で 404・410 が返ったら消す。ログアウトと、セッションの取り消しで、そのセッションの行を消す。取り消しで消さないと、遠くから切った端末に、ページの題と抜粋が届き続ける（2026-12-24 に足した）。
 - 規模（S1）：15 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |

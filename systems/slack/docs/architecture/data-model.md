@@ -276,7 +276,7 @@ erDiagram
 | `oauth_consents` | [identity](data-model/identity.md) | 外 | 同上 |
 | `oauth_workspace_selections` | [identity](data-model/identity.md) | 外 | [public-api.md](public-api.md) の 4.1 節 |
 | `workspaces` | [identity](data-model/identity.md) | 根（RLS あり） | [identity-and-access.md](identity-and-access.md)、ADR-0019 |
-| `operator_stops` | [identity](data-model/identity.md) | 外 | ADR-0019、[apps.md](apps.md) の 14.2 節 |
+| `operator_stops` | [identity](data-model/identity.md) | 外 | ADR-0019、[apps.md](apps.md) の 14.2 節、[identity-and-access.md](identity-and-access.md) の 12.1 節 |
 | `members` | [identity](data-model/identity.md) | 内 | ADR-0010、[identity-and-access.md](identity-and-access.md) |
 | `member_statuses` | [identity](data-model/identity.md) | 内 | [identity-and-access.md](identity-and-access.md) の「プロフィールとステータス」 |
 | `workspace_settings` | [identity](data-model/identity.md) | 内 | 複数（[messaging.md](messaging.md)、[read-state-and-notifications.md](read-state-and-notifications.md) ほか） |

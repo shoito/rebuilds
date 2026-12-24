@@ -86,6 +86,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | OIDC の署名の鍵の入れ替え（90 日）、JWKS の取得の失敗 | `oidc-key-rotation.md` | E8 の `oidc-issuer` で作成 |
 | セキュリティインシデント（権限の漏洩、隔離の破れ、依存の脆弱性の緊急の修正）。個人情報保護委員会への報告を含む | `security-incident.md` | E9 の `runbooks-completion` で作成 |
 | 削除の処理の遅れ・失敗、リーガルホールド、秘密情報の完全な消去の依頼、頼んでいないアカウントの削除の相談 | `data-deletion.md`（[git-storage.md](../architecture/git-storage.md) の 11.3 節の消去を含む） | E9 の `data-deletion-jobs` で作成 |
+| 個人のアカウントの乗っ取りの疑い | `account-takeover.md`（止めて、本人と見直してから、停止を終わらせる。[security.md](../architecture/security.md) の 6 節） | E9 の `runbooks-completion` で作成 |
 
 ## 5. 定期作業と訓練
 

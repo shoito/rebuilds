@@ -233,7 +233,8 @@ AWS の上の構成。アカウントとネットワーク、メディアのリ�
 - 計画した切り替え（東京へ戻す時と、年 1 回の本番の切り替え）でも、会議を閉じ、移った先で入り直してもらう（2026-12-24 の PM の決定。[disaster-recovery.md](../runbooks/disaster-recovery.md) の G）。
 - 進行中の会議は守らない。東京の Media Node が生きていればメディアは続くが、制御は戻らない。クライアントは 60 秒でシグナリングが戻らなければ、入り直しの画面を出す。
 - 大阪の Media Node は平時 3 台。切り替えで最大を上げる。大阪の EC2 の在庫は保証されないので、受けられる同時の参加者の数を訓練で測り、運用の上限にする。
-- 大阪で使えない・劣るもの：c7gn・c8gn（c6gn で代える）、Amazon Transcribe（大阪には batch・streaming のどちらの受け口もない。[Amazon Transcribe endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/transcribe.html)、2026-09-27 に確認。大阪で受けている間は、ライブ字幕と会議の後の文字起こしを止める。東京の外の別のリージョン（ソウルなど）へ音声を送る代わりの経路は、外国にある第三者への提供（intent.md の L6）の結論まで作らない）、進行中の録画の未合成の区切り。
+- 大阪で使えない・劣るもの：c7gn・c8gn（c6gn で代える）、Amazon Transcribe（大阪には batch・streaming のどちらの受け口もない。[Amazon Transcribe endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/transcribe.html)、2026-09-27 に確認。大阪で受けている間は、ライブ字幕と会議の後の文字起こしを止める。東京の外の別のリージョン（ソウルなど）へ音声を送る代わりの経路は、外国にある第三者への提供（intent.md の L6）の結論まで作らない）。
+- **大阪で受けている間は、クラウド録画も使えない**（2026-12-24 の PM の決定）。Recorder・Composer とバケットが東京にしかないためである。会議の画面でも始められなくする（[recording-and-transcription.md](recording-and-transcription.md) の 4.2・6.1 節）。止まった録画は、東京へ戻した後に合成する。
 
 ### 8.4 大阪の待機の構成の確認（月次）
 
@@ -268,7 +269,7 @@ Web クライアント：main → ビルド → staging → prod（割合で広�
 | `media/network` | media-prod の VPC、ピアリング、セキュリティグループ、ネットワーク ACL | `security:sensitive` |
 | `media/fleet` | Image Builder のパイプライン、起動テンプレート、Auto Scaling グループ、ライフサイクルフックの Lambda、ウォームプール | Ops（AMI の切り替えは [delivery.md](delivery.md) の手順） |
 | `media/turn` | TURN の Auto Scaling グループ、証明書の更新 | Ops |
-| `media/recording` | Recorder・Transcriber・Composer の ECS、録画のバケット | Ops |
+| `media/recording` | Recorder・Transcriber・Composer の ECS、録画のバケット。作ったリージョンを、Actor Host と Worker の設定に渡す | Ops |
 | `lab/` | media-lab のランナー、ボット、mac のインスタンス | Dev |
 
 plan のポリシー検査（OPA・Checkov）で、次を拒否する。

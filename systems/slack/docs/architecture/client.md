@@ -344,6 +344,7 @@ Safari の保存の扱い：
 ### 6.1 Web Push の表示
 
 - 購読の要求は、ユーザーがボタンを押したときだけ行う（iOS では必須）。iOS / iPadOS ではホーム画面に追加した PWA（manifest の `display` が `standalone` か `fullscreen`）で、16.4 以上のときだけ使える（WebKit のブログ）。
+- ログインした時に、ブラウザに今ある購読を、サーバーへ送り直す。ログインを止めた時など、サーバーの側だけで消えていることがある（[identity-and-access.md](identity-and-access.md) の 12.1 節）。
 - `push` を受けたら必ず通知を表示する（`userVisibleOnly`）。表示しない push を続けると、ブラウザが購読を取り消しうる。
 - そのチャンネルを表示中でフォーカスのあるタブがあれば、通知を短い表示にするか出さない判断は、サーバー側の抑止（[read-state-and-notifications.md](read-state-and-notifications.md)）を基本にし、クライアントでは重複を消すだけにする。
 - 通知を押したら、既存のウィンドウを前に出して `/w/{workspace_id}/c/{channel_id}/m/{seq}` へ移動する。なければ新しく開く。

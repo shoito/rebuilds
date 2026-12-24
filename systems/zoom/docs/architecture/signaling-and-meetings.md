@@ -302,10 +302,11 @@ ADR-0008。
 
 | name | 中身 |
 | --- | --- |
-| `meeting.status` | `open`・`live`・`ending`、`locked`、`recording`・`transcribing`（録画の表示。recording-and-transcription.md） |
+| `meeting.status` | `open`・`live`・`ending`、`locked`、`recording`・`transcribing`（録画の表示。recording-and-transcription.md）、`capture_unavailable`（録画と字幕を始められない理由。同じ文書の 4.2 節の 3 行目） |
 | `participant.joined` ・ `participant.left` ・ `participant.updated` | `participant_id`、`display_name`、`role`、`muted`、`video`、`sharing`、`hand_raised`、`connection`（`ok`・`reconnecting`）、`by?`（`host` のとき主催者の操作）、`media_error?`（Media Node への指示の失敗。5.4 節の 7） |
 | `participant.role` | `participant_id`、`role` |
 | `waiting.joined` ・ `waiting.left` | 主催者・共同主催者だけに送る |
+| `recording.not_started` | 自動の録画を始めなかったことと、その理由。主催者・共同主催者だけに送る。後から入った主催者・共同主催者にも送る |
 | `speaker.active` | `participant_id`（主な話者。[media-server-sfu.md](media-server-sfu.md) の 6 節） |
 | `share.started` ・ `share.stopped` | `participant_id`、`producer_id` |
 | `media.producer.new` ・ `media.producer.closed` | 受け手の端末で consumer を作るための通知（8 節） |

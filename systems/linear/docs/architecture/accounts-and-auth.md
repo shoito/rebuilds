@@ -265,7 +265,7 @@ DT-AUTH-002。`POST /sync/ticket {workspace_id, client_id}`。上から評価し
 | セッションの取り消し（本人、「全部の端末からログアウト」） | Valkey の `auth:revoked` に `session_id` | その `session_id` の接続に `kick: session_revoked` |
 | 停止（`User.status = suspended`） | Writer の購読の削除（[permissions-and-teams.md](permissions-and-teams.md) の 7.4 節）と、Valkey の `auth:member_removed` に `(workspace_id, user_id)` | その人の接続に `kick: forbidden` |
 | アカウントの削除を始めた時（求めから 30 日の後。4.3 節） | 全セッションの取り消しと、全ワークスペースの停止 | 上の 2 つ |
-| ログインの停止（乗っ取りの疑い。15 節の `account-takeover-response.md`） | `auth.user.loginLockedAt` を書き、その後の文で全セッションを取り消す | 1 行目と同じ |
+| ログインの停止（乗っ取りの疑い。15 節の `account-takeover-response.md`） | `auth.user.loginLockedAt` を書き、その後の文で全セッションを取り消す。どちらも `narrowing_outbox` に書く（切り替えで失わないため。[ADR-0058](../decisions/0058-dr-permission-narrowing-journal.md)） | 1 行目と同じ |
 
 - 目標：取り消し・停止から接続の切断まで p99 5 秒。
 - Valkey の知らせは落ちうるので、Gateway は 5 分ごとに、自分の接続の `session_id` の有効を、写し（6.2 節）でまとめて確かめ、無効なものを切る。

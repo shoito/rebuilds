@@ -296,7 +296,7 @@ Relay が読む「どの範囲を出すか」の行。中身を持たない（[s
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `bigint` | NO | `bigserial` | Relay が順に読む |
-| `workspace_id` | `uuid` | YES | | アカウント全体の操作（全セッションの取り消し）は NULL |
+| `workspace_id` | `uuid` | YES | | アカウント全体の操作（全セッションの取り消し、ログインの停止、手段の取り外し）は NULL |
 | `client_tx_id` | `uuid` | NO | | 操作のトランザクションの ID。認証のサービスは UUIDv7 を振る |
 | `committed_at` | `timestamptz` | NO | | 記録の `sk` の前半 |
 | `kind` | `text` | NO | | `member_suspend`・`role_downgrade`・`team_private`・`team_leave`・`session_revoke`・`credential_revoke`・`access_restrict` |

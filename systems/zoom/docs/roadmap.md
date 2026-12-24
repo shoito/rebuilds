@@ -276,7 +276,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `audio-slot-forwarder` | 100 人を超える会議の音声の枠（capacity の `audio-slot-consumers` と 1 つにした。前に E7 の PoC） |
 | `intra-region-cascade` | 台の間の PipeTransport、1 ホップのつなぎ（S2 の準備） |
 | `osaka-media-standby` | 大阪の最小の構成と、月次の確認 |
-| `dr-drill-region` | DR の訓練。切り替えの後に、開いたままの開催を閉じる命令を含む。計画した切り替えの告知と、入り直しの画面（PROP-SIG-009） |
+| `dr-drill-region` | DR の訓練。切り替えの後に、開いたままの開催を閉じる命令（録っていた録画を合成待ちにする）と、東京へ戻した後に合成を頼み直す命令を含む。計画した切り替えの告知と、入り直しの画面（PROP-SIG-009） |
 | `retention-jobs` | 保持の期限の削除のジョブ（1 つのジョブ）と毎日の監査 |
 
 ### E11 公開 API と Webhook

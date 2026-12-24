@@ -21,6 +21,7 @@ erDiagram
     accounts ||--o{ oauth_refresh_tokens : "owns"
     sessions ||--o| oauth_workspace_selections : "selects workspace"
     sso_providers ||--o{ auth_identities : "federates"
+    accounts ||--o{ operator_stops : "sign-in stopped by"
 
     accounts {
         uuid id PK
@@ -447,13 +448,13 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 
 ### operator_stops
 
-運用者が、ワークスペースかアプリを止めた印（テナントの外）。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
+運用者が、ワークスペース、アプリ、1 人のログインのどれかを止めた印（テナントの外）。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | `uuidv7()` | |
-| `subject_kind` | `text` | NO | | `workspace` / `app` |
-| `subject_id` | `uuid` | NO | | `workspaces.id` か `apps.id`。種類が 2 つあるので、外部キーは張らない |
+| `subject_kind` | `text` | NO | | `workspace` / `app` / `account` |
+| `subject_id` | `uuid` | NO | | `workspaces.id`・`apps.id`・`accounts.id` のどれか。種類が 3 つあるので、外部キーは張らない |
 | `reason` | `text` | NO | | 理由のコード。監査ログにも残す |
 | `source_ref` | `text` | YES | | もとの通報か審査の番号 |
 | `created_by` | `text` | NO | | 運用者の ID |
@@ -461,9 +462,10 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `lifted_at` | `timestamptz` | YES | | 外した時刻 |
 
 - 主キー：`(id)`。
-- 索引：`(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。
+- 索引：`(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。`(subject_id, lifted_at) WHERE subject_kind = 'account'`（最後に開けた時刻より前に出たトークンを断るため）。
 - 書くのは運用者の操作だけ。`platform_audit_events` に残す。外すのは、その件の行だけである。
 - アプリの停止は、この表だけで表す。アプリの審査の状態と、各ワークスペースのインストールの状態は変えない（[apps.md](../apps.md) の 14.2 節）。
+- 1 人のログインの停止も、この表だけで表す。`accounts` に止めた時刻の列は足さない。1 つの列だと、2 件の疑いで止めた時に、片方の片付けで開く。外すのは、本人と見直した後だけである（[identity-and-access.md](../identity-and-access.md) の 12.1 節。2026-12-24 に足した）。
 - 保持：外してから 1 年で消す。外していない行は消さない。
 - S1 の規模：少ない（運用者が止めた件数）。
 

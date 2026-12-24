@@ -322,7 +322,10 @@
 <li>引き継いだ側から、相手に「何を持っているか」を聞く。足りなければ、送り直してもらう。</li>
 <li><strong>「やめる」「止める」も、最後の数秒に入っている。</strong> 相手は済んだと思っているので、だれも気づかない。<ul>
 <li>待ってから行う仕事（削除、変えた口座への送金、回復）は、知らせからやり直し、待ちを数え直す。終わったばかりの待ちも含める。</li>
-<li>担当が止めたものは、開ける前に担当に聞く。1 つの対象につき、最後の決定だけを入れ直す。順に全部やり直すと、解いたものをまた止める。</li>
+<li>担当が止めたものは、開ける前に担当に聞く。1 つの対象につき、最後の決定だけを入れ直す。順に全部やり直すと、解いたものをまた止める。<ul>
+<li>ただし、乗っ取りの疑いで止めたものは、解いた後でも、もう一度止めて見直す。見直しで外した鍵が、引き継いだ側では戻っているからである。</li>
+</ul>
+</li>
 <li>相手が止めたものは、こちらからは分からない。失った時間を知らせ、もう一度確かめてもらう。</li>
 </ul>
 </li>
@@ -440,11 +443,11 @@
 <li>動かす直前に、「頼まれた後に、止まったことがあるか」を見る。今は開いていても、見る。</li>
 <li>返す前に、生きている鍵、連絡先、待っている頼みを全部見せる。本人が残すと言ったものだけを残す。</li>
 <li>書きかけのものは、見せた一覧に出ない。書き終える時に、始めた時のログインと鍵が、今も生きているかを見る。「今は止まっていない」を見るだけでは、開けた後に書き終わるものを通す。</li>
-<li>開けるのは、いちばん後にする。先に開けると、見直している間に、残った鍵で入られる。</li>
+<li>開けるのは、いちばん後にする。先に開けると、見直している間に、残った鍵で入られる。1 つずつ取り消せない鍵は、開けた時刻より前に出たものを断る。</li>
 <li>止めている間は、消さない。消すように頼んだのが、本人とは限らない。</li>
-<li>待ってから消すなら、頼まれた時に本人へ知らせ、その知らせから止められるようにする。日数を置くだけでは、本人は気づけない。</li>
+<li>待ってから消すなら、頼まれた時に本人へ知らせ、その知らせから止められるようにする。日数を置くだけでは、本人は気づけない。頼みを取り消すだけでも足りない。入り込んだ人が、もう一度頼む。</li>
 </ul>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md" class="gh">メルカリ</a>（止める前に頼まれた振り込みが、返した後に出る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a>（朝に作った送金の一覧が、止めた後に銀行へ行く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md" class="gh">Gmail</a>（乗っ取った人が予約したメールが、返した後に送られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/design-log.md" class="gh">App Store</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md" class="gh">Kindle</a>（足された鍵で、また入られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（足された口座に、収益が支払われる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/design-log.md" class="gh">X</a>（途中だったログインが、返した後に使える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（乗っ取った人が頼んだ削除が、見直しの間に進む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（前に渡した取り出しの URL で、取り消した振り込みのファイルが開く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md" class="gh">Stripe</a>（外した人が、前に送られた別の招待で戻る）</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md" class="gh">メルカリ</a>（止める前に頼まれた振り込みが、返した後に出る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a>（朝に作った送金の一覧が、止めた後に銀行へ行く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md" class="gh">Gmail</a>（乗っ取った人が予約したメールが、返した後に送られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/design-log.md" class="gh">App Store</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md" class="gh">Kindle</a>（足された鍵で、また入られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（足された口座に、収益が支払われる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/design-log.md" class="gh">X</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/design-log.md" class="gh">Slack</a>（途中だったログインが、返した後に使える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（取り消した削除を、もう一度頼まれて、アカウントが消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（乗っ取った人が頼んだ削除が、見直しの間に進む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（前に渡した取り出しの URL で、取り消した振り込みのファイルが開く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md" class="gh">Stripe</a>（外した人が、前に送られた別の招待で戻る）</p>
 <h3 id="k18">18. 止める理由が、2 つ重なる</h3>
 <p>20 を超える題材で見つけた。止めたことを 1 つの値で持つと、2 つ目の理由は、どこにも残らない。片方が終わると、開く。</p>
 <p><strong>例（Slack）</strong></p>

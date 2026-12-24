@@ -148,7 +148,7 @@ erDiagram
   - `(org_id, owner_user_id, started_at DESC) WHERE status <> 'trashed'`：自分の録画の一覧（`GET /v1/users/{id}/recordings`、期間は 1 か月まで）。
   - `(org_id, retention_until) WHERE status = 'completed' AND NOT legal_hold`：期限のジョブ（ごみ箱へ）。
   - `(org_id, trashed_at) WHERE status = 'trashed' AND NOT legal_hold`：30 日を過ぎたものの完全な削除。
-  - `(org_id) INCLUDE (bytes) WHERE status IN ('processing', 'completed', 'trashed')`：組織の保存の容量（開始の判定の 4 行目）。
+  - `(org_id) INCLUDE (bytes) WHERE status IN ('processing', 'completed', 'trashed')`：組織の保存の容量（開始の判定の 5 行目）。
 - 書く主体：Actor（作成・`recording` の間。2.10 節の形）、Worker（`processing` 以降、成果物の登録、期限、ごみ箱、削除）、API（主催者・管理者のごみ箱・戻す・保全）。
 - 状態の遷移と outbox：`completed` への更新と同じトランザクションで `recording.completed` を outbox に書く（Webhook と通知）。
 - 削除：ごみ箱（30 日）の後、S3 の `final/`・`transcripts/` の実体（バージョンを含む）と、この行と子の行を消し、`recording_deletions` に記録する。
