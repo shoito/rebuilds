@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { listFiles, read, root } from './lib.mjs';
+import { isMain, listFiles, read, root } from './lib.mjs';
 
 const KEY = 'rebuilds-og';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -104,7 +104,7 @@ function pageHtml({ genre, name, question }) {
 </body></html>`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const { CHROME_CANDIDATES } = await import('./mermaid.mjs');
   const { default: puppeteer } = await import('puppeteer-core');
   const chrome = CHROME_CANDIDATES.find((p) => existsSync(p));

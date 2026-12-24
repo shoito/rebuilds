@@ -2,7 +2,7 @@
 // Usage: node scripts/open-decisions.mjs [--check]
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ADR_FILE, adrTitle, frontmatter, listFiles, read, root } from './lib.mjs';
+import { ADR_FILE, adrTitle, frontmatter, isMain, listFiles, read, root } from './lib.mjs';
 
 const FILE = 'docs/open-decisions.md';
 
@@ -71,7 +71,7 @@ export function openDecisionsProblems({ fix = false } = {}) {
   return [`${FILE}: generated tables are out of date (run: npm run open-decisions)`];
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const problems = openDecisionsProblems({ fix: !process.argv.includes('--check') });
   for (const p of problems) console.error(p);
   process.exit(problems.length ? 1 : 0);

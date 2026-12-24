@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { explore } from '../docs/lab/explore.js';
-import { listFiles, read, root } from './lib.mjs';
+import { isMain, listFiles, read, root } from './lib.mjs';
 
 export async function labProblems({ report = () => {} } = {}) {
   const problems = [];
@@ -61,7 +61,7 @@ function wordProblems({ designs, model, stages, moves, wrongs, fine, cards, prom
   return [...problems];
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const problems = await labProblems({ report: console.log });
   problems.forEach((p) => console.error(p));
   process.exit(problems.length ? 1 : 0);
