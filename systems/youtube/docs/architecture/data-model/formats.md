@@ -239,7 +239,7 @@ v1.{kid}.{payload}.{sig}
 
 | トークン | 形 | 持つもの | 期限 |
 | --- | --- | --- | --- |
-| アクセス | `<brand>_at_{session}.{secret}`（`session` は `session_id` の 22 文字、`secret` は 32 バイトの乱数の base64url） | Valkey `sess:{session_id}` の `at_hash`（SHA-256） | 15 分 |
+| アクセス | `<brand>_at_{session}.{secret}`（`session` は `session_id` の 22 文字、`secret` は 32 バイトの乱数の base64url） | `sessions.at_hash`（SHA-256。2026-12-25 に追加）と、その写しの Valkey `sess:{session_id}` の `at_hash` | 15 分 |
 | 更新 | `<brand>_rt_{secret}`（32 バイトの乱数の base64url） | `refresh_tokens.token_hash`（SHA-256） | 30 日（未使用 14 日） |
 
 - 両方とも不透明な値で、中身を利用者に読ませない。接頭辞はシークレットスキャンのため（D-13）。

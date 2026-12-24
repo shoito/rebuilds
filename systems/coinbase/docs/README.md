@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L19）、PM の決定（P1〜P14）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、本家の形と意図した違い、規模の段階（S1〜S3）、費用のモデル、非機能要件、技術スタック、主な決定、リスク、領域の文書（20 本）と ADR の番号の範囲、Epic | Dev |
-| [architecture/data-model.md](architecture/data-model.md)・[architecture/data-model/](architecture/data-model/) | データモデルの正本：規約（最小の単位の整数、冪等キー、RLS、outbox）、置き場所、125 表の目録（列・制約・索引・RLS・分割・保持・量）と ER 図、注文・入金・出金・照合の道筋、横断の不変条件、名前の揃え、領域の文書との食い違い | Dev |
+| [architecture/data-model.md](architecture/data-model.md)・[architecture/data-model/](architecture/data-model/) | データモデルの正本：規約（最小の単位の整数、冪等キー、RLS、outbox）、置き場所、126 表の目録（列・制約・索引・RLS・分割・保持・量）と ER 図、注文・入金・出金・照合の道筋、横断の不変条件、名前の揃え、領域の文書との食い違い | Dev |
 | [architecture/design-log.md](architecture/design-log.md) | 工程ごとの「決定」の記録（既定案、統合、データモデル） | Dev |
 | [decisions/](decisions/README.md) | ADR の一覧（0001〜0075。どれも `proposed`） | Dev |
 | [quality.md](quality.md) | 品質戦略、リスク、残高の二重の使用なし・台帳の釣り合い・エンジンの決定性（再生）の性質ベーステスト、チェーンと銀行のシミュレーター、出金の方針の表、確認ループと eval | QA |

@@ -13,6 +13,7 @@ erDiagram
     api_client ||--o{ api_client_secret : "secrets"
     api_client ||--o{ oauth_refresh_family : "refresh families"
     oauth_refresh_family ||--o{ oauth_token : "rotates"
+    oauth_refresh_family ||--o{ oauth_used_refresh_token : "rotated out"
     api_client ||--o{ oauth_token : "issued"
     api_client ||--o{ idempotency_key : "replays"
     import_source ||--o{ transform_map : "mapped by"
@@ -52,6 +53,12 @@ erDiagram
         uuid id PK
         uuid client_id FK
         bytea current_hash UK
+    }
+    oauth_used_refresh_token {
+        uuid tenant_id PK
+        bytea token_hash PK
+        uuid family_id FK
+        timestamptz expires_at
     }
     idempotency_key {
         uuid tenant_id PK
@@ -183,18 +190,19 @@ erDiagram
 - 索引：`(tenant_id, client_id) WHERE revoked_at IS NULL`（入れ替えの間は 2 つ）。
 - 保持：失効・期限切れの後 30 日。S1 の量：数千行。
 
-### 2.3 `oauth_token`・`oauth_refresh_family`
+### 2.3 `oauth_token`・`oauth_refresh_family`・`oauth_used_refresh_token`
 
-アクセストークン（不透明な値、1 時間）とリフレッシュトークンの系列（使うたびに入れ替え、再利用を見つけたら系列を失効。60 秒の中の送り直しには同じ答えを返す。[api-and-integrations.md](../api-and-integrations.md) の 3.1 節）。
+アクセストークン（不透明な値、1 時間）とリフレッシュトークンの系列（使うたびに入れ替え、再利用を見つけたら系列を失効。60 秒以内の再送には同じ応答を返す。[api-and-integrations.md](../api-and-integrations.md) の 3.1 節）。
 
 | 表 | 列 |
 | --- | --- |
 | `oauth_token` | `tenant_id`、`id`、`client_id`、`user_id`（主体）、`token_hash`（`bytea`）、`scopes`（`text[]`）、`family_id`（NULL。`user_app` のとき）、`issued_at`、`expires_at`、`revoked_at` |
-| `oauth_refresh_family` | `tenant_id`、`id`、`client_id`、`user_id`、`current_hash`（`bytea`。今のリフレッシュトークン）、`previous_hashes`（`bytea[]`。再利用の検出、直近 10）、`current_ciphertext`（`bytea`、NULL。今のリフレッシュトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。2026-12-25 に足した）、`issued_at`、`rotated_at`（最後に入れ替えた時刻。ここから 60 秒の中に 1 つ前のトークンが来たら、同じ答えを返す）、`expires_at`、`revoked_at`、`revoke_reason`（`reuse_detected`・`user`・`admin`・`user_disabled`） |
+| `oauth_refresh_family` | `tenant_id`、`id`、`client_id`、`user_id`、`current_hash`（`bytea`。今のリフレッシュトークン）、`current_ciphertext`（`bytea`、NULL。今のリフレッシュトークンと、同時に発行したアクセストークンを、1 つ前のトークンから導出した鍵で暗号化した値。鍵は保存しない。2026-12-25 に追加）、`issued_at`、`rotated_at`（最後に入れ替えた時刻。ここから 60 秒以内に 1 つ前のトークンが届いたら、同じ応答を返す）、`expires_at`（今のリフレッシュトークンの期限。発行から 100 日）、`revoked_at`、`revoke_reason`（`reuse_detected`・`user`・`admin`・`user_disabled`） |
+| `oauth_used_refresh_token` | `tenant_id`、`token_hash`（`bytea`。使用済みのリフレッシュトークン）、`family_id`、`used_at`（最初に使った時刻。系列の `rotated_at` と等しい行が、1 つ前のトークン）、`expires_at`（そのトークン自身の期限）。2026-12-25 に追加。以前は、直近の 10 個だけを `oauth_refresh_family.previous_hashes` に持っていた |
 
-- キー：どちらも PK `(tenant_id, id)`。`oauth_token` UK `(token_hash)`、`oauth_refresh_family` UK `(current_hash)`。トークンは要求のホスト名でテナントを解決した後に、そのテナントのコンテキストで引く。
-- 索引：`oauth_token (expires_at)` — 掃除。`(tenant_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化での一括の失効。
-- 保持：失効・期限切れの後 30 日。S1 の量：`oauth_token` 同時に数十万行。
+- キー：`oauth_token` と `oauth_refresh_family` は PK `(tenant_id, id)`、`oauth_used_refresh_token` は PK `(tenant_id, token_hash)`、FK `(tenant_id, family_id)` → `oauth_refresh_family`。`oauth_token` UK `(token_hash)`、`oauth_refresh_family` UK `(current_hash)`。トークンは要求のホスト名でテナントを解決した後に、そのテナントのコンテキストで引く。
+- 索引：`oauth_token (expires_at)`、`oauth_used_refresh_token (expires_at)` — 掃除。`oauth_used_refresh_token (tenant_id, family_id)` — 系列の削除。`(tenant_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化での一括の失効。
+- 保持：失効・期限切れの後 30 日。`oauth_used_refresh_token` は `expires_at` を過ぎたら消し、系列を消す時は一緒に消す。S1 の量：`oauth_token` 同時に数十万行。`oauth_used_refresh_token` は更新 1 回に 1 行で、動き続けるアプリなら 1 つの系列で 100 日に約 2,400 行。
 
 ### 2.4 `idempotency_key`
 

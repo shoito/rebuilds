@@ -301,7 +301,7 @@ journal の中身と、サーバーでの受け取りは [trips-lifecycle.md](tr
 
 ## 9. セキュリティとプライバシー
 
-- **トークン**：アクセストークンは短い期限（発行と更新は `security.md`）。更新のトークンは Keychain（`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`）と Android Keystore で暗号化して置く。更新は 1 つずつ行い、新しいトークンは、保存してから使う。答えが届かなければ、同じトークンで、60 秒の中に送り直し、待つのをやめた要求の答えは、後から届いても捨てる（security の 4 節。2026-12-25 に足した）。
+- **トークン**：アクセストークンは短い期限（発行と更新は `security.md`）。更新のトークンは Keychain（`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`）と Android Keystore で暗号化して置く。更新は同時に 1 つだけ行い、新しいトークンは保存してから使う。応答が届かなければ、同じトークンで 60 秒以内に再送する。待つのをやめた要求の応答は、後から届いても捨てる（security の 4 節。2026-12-25 に追加）。
 - **端末の完全性**：ドライバーの出庫のときに、iOS は App Attest、Android は Play Integrity API の判定をサーバーに送り、サーバーが確かめる（判定の扱いは `security.md`）。失敗したら出庫させず、事業者に知らせる。乗客のアプリは、依頼の多すぎる端末でだけ確かめる。
 - **模擬の位置**：2 節の API の印を `integrity` に載せる（[location-ingestion.md](location-ingestion.md) の 13 節の V7）。iOS の印は他社の道具を検出できないとされるので、端末の完全性と、サーバーの側の兆し（跳び・ETA の系統的なずれ）と合わせて使う。
 - **端末に残すもの**：乗車の要約（位置は `street` に丸めた値）、journal（正確な位置を含む。暗号化し、確定したら消す）、よく使う場所（乗客が保存したもの）。相手の電話番号は持たない（番号を隠した通話を使う）。

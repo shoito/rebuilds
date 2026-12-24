@@ -176,6 +176,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(user_id, device_id)`。UK `(token_hmac)`。索引 `(last_seen_at)` — 90 日使われていない端末の消去。CHECK：1 人 10 台（トリガー）。
+- **関数の作り方**（2026-12-25 に追加）：`push_token_claim` には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、`svc_api` だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて許可の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - RLS（FORCE）：本人の表。`svc_notify` に全行。保持：無効の応答か 90 日の不使用で消す。S1 の量：約 1,000 万行。
 
 ### 2.6 `notification_settings`

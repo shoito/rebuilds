@@ -462,6 +462,7 @@ erDiagram
 | `maintenance` | `lifecycle`、`partition-maintenance`、`tenant-purge` | `ops.tenants` を読み、テナントごとに `SET LOCAL` する。分割の作成と削除 | なし（ADR-0004 の「全テナントを順に回す保守のジョブ」） |
 
 - `BYPASSRLS` のロールは持たない。`SECURITY DEFINER` の関数は `freebusy_for`（X2）と、X6 の入口ごとの解決の関数だけで、CI が ADR-0004 の経路の名前と照らす。
+- **関数の作り方**（2026-12-25 に追加）：どちらの関数にも `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使うロール（`freebusy_for` は `freebusy`、X6 の関数は `resolver`）だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて ADR-0004 の経路の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 
 ## 6. 横断の不変条件
 

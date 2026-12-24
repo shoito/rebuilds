@@ -45,7 +45,7 @@ mcp サービス（ECS Fargate、Hono＋MCP の公式 TypeScript SDK v2）
 | 認可 | OAuth 2.1 の認可コードと PKCE。`resource` パラメーターで `https://mcp.<domain>/mcp` を指定させる |
 | ログインとワークスペースの選択 | 通常のログイン（ADR-0012。SSO を強制しているワークスペースなら SSO）。その後、どのワークスペースに対して許可するかを 1 つ選ぶ |
 | 同意 | クライアントの名前、ロゴ、配布元のドメイン、要求されたスコープを示す。スコープは個別に外せる。同意は（アカウント、クライアント、ワークスペース）の組で記録する（Better Auth の `consentReferenceId` に `workspace_id` を使う） |
-| トークン | アクセストークンは 1 時間。`aud` は mcp のリソース、`workspace_id` と `member_id` を含む。リフレッシュトークンは 30 日で、使うたびに入れ替える |
+| トークン | アクセストークンは 1 時間。`aud` は mcp のリソース、`workspace_id` と `member_id` を含む。リフレッシュトークンは 30 日で、使うたびに入れ替える。再送を受け付ける猶予は 60 秒（[public-api.md](public-api.md) の 4.1 節。2026-12-25 に追加） |
 
 ### 3.2 スコープ
 

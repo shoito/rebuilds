@@ -311,11 +311,13 @@ App のユーザーのトークン（8 時間）とリフレッシュトーク�
 | `family_id` | uuid | NO | | 入れ替えの系列。使い済みの再使用で系列ごと失効 |
 | `expires_at` | timestamptz | NO | | |
 | `refresh_expires_at` | timestamptz | NO | | |
-| `rotated_at` | timestamptz | YES | | 次のトークンに入れ替えた時刻 |
+| `rotated_at` | timestamptz | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える |
+| `response_ciphertext` | bytea | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。再送への応答に使う。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（同 7.3 節。2026-12-25 に追加） |
 | `revoked_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 
-- PK：`id`。FK：`app_id` → `apps.id`、`user_id` → `users.id`。UK：`token_hash`、`refresh_token_hash`。
+- PK：`id`。FK：`app_id` → `apps.id`、`user_id` → `users.id`。UK：`token_hash`、`refresh_token_hash`。部分 UK：`(family_id) WHERE rotated_at IS NULL AND revoked_at IS NULL` — 系列で使えるトークンの組は 1 つ。
+- CHECK：`rotated_at IS NULL OR response_ciphertext IS NULL`。
 - 索引：`(family_id)` — 系列の一斉の失効。`(user_id, app_id)`。
 
 ### `oauth_apps`

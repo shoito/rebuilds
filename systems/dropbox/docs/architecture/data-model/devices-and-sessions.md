@@ -142,7 +142,7 @@ Better Auth の `session` のモデル。Web のクッキーのセッション�
 
 - キー：PK `(device_id, generation)`。UK `access_token_hash`、`refresh_token_hash`。FK → `auth.devices`。
 - CHECK：`used_at IS NULL OR token_ciphertext IS NULL`。
-- 再使用の検出：`used_at` のある世代の更新トークンが、60 秒の外か、次の世代が使われた後にもう一度来たら、その端末のすべての世代に `revoked_at` を入れ、端末を `unlinked` にしない（利用者に知らせて入り直させる）。
+- 再使用の検出：`used_at` のある世代の更新トークンが、次の世代が使われた後に再び届いたら、その端末のすべての世代に `revoked_at` を入れ、端末を `unlinked` にしない（利用者に知らせて入り直させる）。次の世代がまだ使われていなければ、時間によらず再送とみなし、同じ応答を返す。
 - 保持：直近の 2 世代を残し、古い世代は使った 7 日後に消す（再使用の検出のため）。
 - S1 の量：約 80 万行。
 

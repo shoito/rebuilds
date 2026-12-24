@@ -94,6 +94,7 @@ CREATE POLICY account_rw ON <t> FOR ALL TO mailstore
 - directory の `public` は `tenant_id` だけの同じ形。`current_setting` の `missing_ok` を使わない（設定がなければ失敗する）。
 - `app.tenant_id`・`app.account_id` は、受信では受け手（X2）、送信では送信者、利用者の要求では認証の文脈からだけ決める。要求の本文・引数から取らない。
 - アプリの DB のロールは表の持ち主でなく、`BYPASSRLS` を持たない（例外は X6 の `relay` の outbox だけ）。
+- **関数の作り方**（2026-12-25 に追加）：`SECURITY DEFINER` の関数（`domains`・`oauth_apps` の自分のテナントの行を書く関数と、`address_index` を書くトリガー）には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、`admin-api` のロールだけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて許可の一覧と比べる。トリガーの関数の `EXECUTE` は、だれにも与えない（与えなくても動く）。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - テナントの表への外部キーは `(tenant_id, account_id, <id>)` の複合で張る（他のアカウントの行を指せない）。directory とシャードの間、シャードと blob の目録の間には張らない（別の DB）。
 
 **テナントをまたぐ経路**（[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X1〜X10。一覧にない経路を足すときは先に ADR-0007 を直す）：

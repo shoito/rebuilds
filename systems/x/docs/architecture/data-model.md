@@ -126,6 +126,8 @@ RLS の前に他人の行を引く必要がある処理は、`SECURITY DEFINER` 
 
 - **関数の所有者は、どれも専用のロール `owner_resolver` にする**（3.3 節。2026-12-25 に足した）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。`app.actor_id` がなければエラーになり、あれば本人の行しか見えない。受け手の設定を引く `dm_recipient_policy` では、0 行が「設定なし」に見える（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を 1 つずつ呼び、要る値が返ることを確かめる。`app.actor_id` に、行の本人でない人の ID を入れた接続で試す。閲覧者を見ない関数は、`app.actor_id` のない接続でも試す。所有者が `owner_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、それぞれの表の節に書いたロールだけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+  - ポリシーの中で使う `dm_member_seq` は、DM の表を読むすべてのロールに与える。与え忘れると、問い合わせがエラーになる。
 
 ### 3.5 見える範囲（`visible()`）に渡す列
 

@@ -135,6 +135,8 @@ CREATE POLICY ns_scope ON <t>
 - ログインの入口でメールアドレスのドメインからチームを引く処理は、ADR-0004 の「メールアドレスからアカウントの解決」に含め、`auth_resolve_domain()` だけで行う（D-20）。
 - **上の関数の所有者は、どれも専用のロール `tenant_resolver` にする**（3.4 節。2026-12-25 に足した）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。テナントを決める前に RLS のある表を引く `auth_resolve_domain()`（`team_domains`・`team_sso_configs`）と、招いた側の表を引く `ns_invite_resolve()`（`ns_invites`・`nodes`）は、エラーになるか、0 行になる（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を、`app.tenant_id` も `app.ns_ids` もない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
+- **関数の作り方**（2026-12-25 に追加）：`SECURITY DEFINER` の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使うロールだけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて下の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+  - `link_resolve()`・`node_link_stopped()` は `link`、`ns_invite_resolve()` は `access`、`auth_resolve_domain()` は `auth`、`begin_tenant_purge()` は `purge`、`auth_verify_token()` は `api` と `link`、`set_scan_result()` は `preview`。
 - 一覧にない経路を足すときは、先に ADR-0004 を直す。
 
 ### 3.4 DB のロール
@@ -156,6 +158,7 @@ CREATE POLICY ns_scope ON <t>
 | `tenant_resolver` | なし（NOLOGIN。3.3 節の関数の所有者。2026-12-25 に足した） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
 | `webhook` | `webhook-fanout`・`webhook-sender` | `oauth_apps`・`oauth_grants` の読み出し、`webhook_deliveries`、`ns_access` の読み出し |
 | `relay` | `relay` | 3.3 節の X4 |
+| `preview`・`indexer`・`mass_change`（2026-12-25 に追加） | 順に `preview-orchestrator`、`indexer`、`mass-change-detector` | 名前空間の表の `SELECT`。書けるのは、順に `preview_entries`・`extracted_texts`、`index_checkpoints`、`mass_change_events` だけ |
 | `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs` と `begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
 | `audit_writer` | すべての書き込みのサービス | `tenant_audit_events` の `INSERT` だけ |
 | `auditor` | 監査の画面と書き出し | `tenant_audit_events` の `SELECT`（RLS の中）、名前の列を持たないビュー |

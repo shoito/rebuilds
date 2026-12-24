@@ -211,6 +211,12 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 - 外部のアプリ（`oauth_clients`）は組織ごとに登録する（`manage_integrations`）。スコープは `api`（REST・一括・イベント）、`refresh`、`metadata`（書き出し・デプロイ）。スコープは権限の上限で、実際の権限は利用者の権限セットで決まる。
 - トークンは `<brand>_at_`・`<brand>_rt_` で始まる不透明な文字列（乱数 ＋ CRC32 の確かめ。[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。DB にはハッシュだけを置き、トークンから `org_id` を決める表（`token_routes`、RLS の外）で、DB の組織のデータを読む前に組織を決める（ADR-0005）。
 - API は `api_enabled` の権限が要る（`api_enabled` がなければ 403 `API_DISABLED`。[query-language-and-api.md](query-language-and-api.md) の 6.3 節）。
+- リフレッシュトークンは使うたびに入れ替える。使用済みのトークンが再び使われたら、60 秒以内の再送を除き、系列ごと失効する。
+- **入れ替えの再送**（2026-12-25 に追加）：使用済みのリフレッシュトークンが、最初の使用から 60 秒以内にもう一度届き、次のトークンがまだ使われていない場合は、**最初と同じ応答**（次のリフレッシュトークンと、そのとき発行したアクセストークン）を返す。応答が通信の途中で失われると、アプリは前のトークンを再送するしかない。以前はこれを再使用とみなし、連携を切っていた。
+  - 60 秒は最初の使用から数え、再送しても延長しない。60 秒を過ぎるか、次のトークンが使われた後なら、これまでどおり系列ごと失効する。再送に対して別の新しいトークンは発行しない。発行すると系列が 2 本に分かれ、トークンを複製した人が使い続けても検知できなくなる。
+  - 同じアプリからの要求にだけ応答する。判定は writer で行う。先に `users` の行を `FOR NO KEY UPDATE` でロックし、`active` で凍結の理由がないことを確かめる。次に `oauth_clients` の行を `FOR SHARE` で読み、`active` であることを確かめる。利用者を無効化・凍結する側と、アプリを取り消す側は、それぞれの行を先に書いてからトークンを失効する。順を決めておかないと、失効と同時に入れ替えたトークンが残る（`users` の行については、手元の PostgreSQL 17 で確認した）。
+  - 応答は、次のトークンの行に、前のトークンから導出した鍵で暗号化して保存する（`response_enc`）。鍵は保存しないので、DB の中身だけでは復号できない。次のトークンが使われたら消す。手順は Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。
+  - 開発者向けの文書に、次の 4 点を書く。更新は同時に 1 つだけ行う。応答が届かなければ、同じトークンで 60 秒以内に再送する。待つのをやめた要求の応答は、後から届いても捨てる。新しいトークンは、保存してから使う。
 - 利用者の無効化・凍結、パスワードの変更（任意）、アプリの取り消しで、トークンを失効する。
 
 ### 6.7 組織のドメイン
@@ -340,7 +346,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
   - `PROP-AUTH-001`（草案）：任意の利用者・権限セット・管理の操作の列で、どの利用者の有効な権限も、その権限を渡した操作の時点の操作した人の権限の部分集合から作られている（昇格がない）。
   - `PROP-AUTH-002`（草案）：任意の操作の列の後で、有効な「管理者」（`customize_application`・`manage_users`・`modify_all_data`）が組織に 1 人以上いる。
   - 権限の依存の表：任意の権限セットの保存で、依存を満たさない組は断られる。
-- 結合テスト：未知のホスト名・トークンで DB を読まずに 404（ADR-0005）。無効化でトークンとセッションが即時に失効する。SAML の IdP 起点のログインを断る。画面の API が OAuth のトークンで通らない。
+- 結合テスト：未知のホスト名・トークンで DB を読まずに 404（ADR-0005）。無効化でトークンとセッションが即時に失効する。SAML の IdP 起点のログインを断る。画面の API が OAuth のトークンで通らない。使用済みのリフレッシュトークンの再送（60 秒以内、同時の 2 つ、途中で無効化した場合を含む）に同じ応答を返し、無効化の後に使えるトークンが残らない（2026-12-25 に追加）。
 - 結合テスト：Better Auth のバージョンを上げる PR で、ログイン・MFA・SSO・セッションの全ての経路を通す。
 - 結合テスト（SSO の MFA）：`amr`・`AuthnContextClassRef` がない・一覧にない・一覧にある SSO の応答で、2 つ目の要素を求める・求めないが DT-AUTH-001 の行 5〜8 どおりになる。理由のない無効化が断られ、無効化が監査に残り管理者に知らされる。
 - 結合テスト（特権とパスキー）：特権を持つ利用者の TOTP・回復の番号を断る。特権を得た利用者のセッションが切れ、次のログインでパスキーの登録を求める。`sso_bypass` は、ハードウェアのキーを 2 つ登録するまで与えられない。
@@ -439,7 +445,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | `users` | 5.2 節 | RLS |
 | `identity.auth_users`・`auth_accounts`・`auth_sessions`・`passkeys`・`two_factors`・`sso_providers` | Better Auth の表＋`org_id` | RLS の外。認証のサービスのロールだけ |
 | `oauth_clients` | `org_id`、`client_id`、`secret_hash`、`redirect_uris`、`scopes`、`run_as_user_id`、`created_by` | |
-| `oauth_tokens` | `org_id`、`token_hash`、`kind`（`access`・`refresh`）、`client_id`、`user_id`、`scopes`、`expires_at`、`revoked_at` | |
+| `oauth_tokens` | `org_id`、`token_hash`、`kind`（`access`・`refresh`）、`client_id`、`user_id`、`scopes`、`expires_at`、`used_at`、`revoked_at`、再送に返す応答の暗号文 | |
 | `token_routes` | `token_hash_prefix`、`org_id` | RLS の外。組織の解決 |
 | `org_auth_settings` | `org_id`、`sso_required`、`session_idle_minutes`、`password_min_length`、`jit_enabled`、`jit_defaults` | |
 | `permission_sets.license` | ライセンスの種類 | sharing の表への追加 |

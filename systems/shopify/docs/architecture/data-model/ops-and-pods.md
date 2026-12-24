@@ -5,7 +5,7 @@
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
 | `pods`、`pod_groups`、`shop_load`、`shop_moves` | 全体 `directory` | `shop-directory`、`placement-planner`、`shop-mover` |
-| `shop_freeze`、`shop_relocations`、`shop_move_progress` | ポッド `sys`（RLS の外） | `shop-mover`（X3）、ポッドの入口のミドルウェアは読むだけ |
+| `shop_freeze`、`shop_relocations`、`shop_move_progress` | ポッド `sys`（RLS の外） | `shop-mover`（X3）。印と中継の行は、片付けの作業（`shop_eraser`）も消す。ポッドの入口のミドルウェアと `beginShopTx` は読むだけ |
 | `shop_row_counts` | ポッド `public` | 行を足す・消すトリガー |
 | `outbox` | ポッド `public` | 全部のドメインのパッケージ（変更と同じトランザクション）。読むのは `relay`（X2） |
 | `outbox_relay_positions` | ポッド `sys` | `relay` |
@@ -26,7 +26,7 @@ erDiagram
     shops ||--o{ shop_moves : "moved by"
     pods ||--o{ shop_moves : "source"
     pods ||--o{ shop_moves : "target"
-    shop_moves ||--o| shop_freeze : "freezes on source"
+    shop_moves ||--o{ shop_freeze : "marks on both pods"
     shop_moves ||--o| shop_relocations : "relays on source"
     shop_moves ||--o| shop_move_progress : "applies on target"
     pods ||--o{ pod_schema_versions : "migrated"
@@ -207,16 +207,16 @@ erDiagram
 
 ### 2.4 `shop_freeze`（ポッド `sys`）
 
-移し替えの停止の印。印のあるショップへの書き込みは `shop_writable()`（RLS のポリシーと同じ関数）で拒む（503、`Retry-After: 5`）。
+このポッドでは、そのショップに書けないことを表す印。印があれば、`beginShopTx` が 503（`Retry-After: 5`）を返す。RLS のポリシーも、`shop_writable()` で、追加・更新・削除を止める（[data-model.md](../data-model.md) の 3.3 節。2026-12-25 に直した）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shop_id` | `uuid` | NOT NULL | — | |
 | `move_id` | `uuid` | NOT NULL | — | |
-| `reason` | `text` | NOT NULL | — | `move_freeze`・`moved_out`（切り替えの後、元の行を消すまでの読み出しの専用） |
+| `reason` | `text` | NOT NULL | — | `moving_in`（移し替えの先。コピーの始まりから、書き込みを開けるまで。2026-12-25 に足した）・`move_freeze`（元の停止）・`moved_out`（切り替えの後、元の行を消すまでの読み出しの専用） |
 | `at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `shop_id`。書くのは `shop-mover` だけ（排他のアドバイザリーロックを取った同じトランザクション）。ショップのデータの列を持たない。S1 の量：同時に数行。
+- キー：PK `shop_id`。1 つのポッドで、1 つのショップの印は 1 つだけである。印が残っていれば、そのポッドへの移し替えを始めない（2026-12-25 に足した）。書くのは `shop-mover` だけ（排他のアドバイザリーロックを取った同じトランザクション）。消すのは `shop-mover` と、片付けの作業（自分の `move_id` の印だけ）。ショップのデータの列を持たない。S1 の量：同時に数行。
 
 ### 2.5 `shop_relocations`（ポッド `sys`）
 
@@ -228,7 +228,7 @@ erDiagram
 | `move_id` | `uuid` | NOT NULL | — | |
 | `to_pod_id` | `text` | NOT NULL | — | |
 | `relay_until` | `timestamptz` | NOT NULL | — | |
-| `rows_delete_after` | `timestamptz` | NOT NULL | — | 元の行を消す時刻（7 日後） |
+| `rows_delete_after` | `timestamptz` | NOT NULL | — | 元の行を消す時刻（7 日後）。過ぎても、同じ `move_id` の印がなければ消さない（2026-12-25 に足した） |
 
 - キー：PK `shop_id`。`relay_until` は作成から 24 時間以内（作る関数で確かめる。CHECK は `now()` を使えない）。窓の後も行は `rows_delete_after` まで残す（中継はしない）。S1 の量：数十行。
 

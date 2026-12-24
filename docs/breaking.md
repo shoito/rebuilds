@@ -332,7 +332,7 @@
 
 **試す**：[Salesforce](../systems/salesforce/lab/index.html)（工夫 1、工夫 3）、[Browser Run](../systems/browser-run/lab/index.html)（工夫 2）
 
-**同じ型**：[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)（参加者が見ていない日時に、承諾が付く）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（フォルダーの削除が、だれも見ていないファイルを巻き込む）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（`Enter` を押すと、画面に出ていない候補が入る）
+**同じ型**：[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)（参加者が見ていない日時に、承諾が付く）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（フォルダーの削除が、だれも見ていないファイルを巻き込む）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（`Enter` を押すと、画面に出ていない候補が入る）、[Shopify](../systems/shopify/docs/architecture/design-log.md)（ショップを移した後の片付けが、戻ってきたショップの今の行を消す）
 
 ### 15. 締めた後に、前の分が届く
 

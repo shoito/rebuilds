@@ -297,7 +297,7 @@ SSO の接続ごとの MFA の確かめの設定（2026-09-28 に定めた表。
 
 ### 2.9 `oauth_tokens`
 
-アクセストークンとリフレッシュトークン（ハッシュだけ）。
+アクセストークンとリフレッシュトークン。トークンはハッシュで持つ。再送に返す応答だけは、暗号文で持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -309,9 +309,12 @@ SSO の接続ごとの MFA の確かめの設定（2026-09-28 に定めた表。
 | `scopes` | `text[]` | NOT NULL | — | |
 | `family_id` | `uuid` | NULL | — | 回転するリフレッシュトークンの系列。再利用を見つけたら系列ごと失効 |
 | `expires_at` | `timestamptz` | NOT NULL | — | アクセス 2 時間。リフレッシュは 90 日の無操作 |
+| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える（2026-12-25 に追加） |
+| `response_enc` | `bytea` | NULL | — | リフレッシュトークンの行だけ。このトークンと、同時に発行したアクセストークンを、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。このトークンが使われたら消す（6.6 節。2026-12-25 に追加） |
 | `last_used_at`・`revoked_at`・`created_at` | `timestamptz` | | | |
 
-- キー：PK `(org_id, token_hash)`。FK `(org_id, client_id)` → `oauth_clients`、`(org_id, user_id)` → `users`。
+- キー：PK `(org_id, token_hash)`。部分 UK `(org_id, family_id) WHERE kind = 'refresh' AND used_at IS NULL AND revoked_at IS NULL` — 系列で使えるリフレッシュトークンは 1 つ。FK `(org_id, client_id)` → `oauth_clients`、`(org_id, user_id)` → `users`。
+- CHECK：`used_at IS NULL OR response_enc IS NULL`。
 - 索引：`(org_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化での失効。`(org_id, family_id)`。`(org_id, expires_at)` — 掃除（`maintenance` の仕事）。
 - RLS。保持：期限か失効の 7 日後に消す。S1 の量：約 20 万行。
 

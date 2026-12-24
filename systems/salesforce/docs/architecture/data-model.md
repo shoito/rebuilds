@@ -178,6 +178,7 @@ RLS をかけない表は次の 20 だけ。**この表が一覧の正本**で�
 | S3 の組織のファイル | オブジェクトの暗号化＋SSE-KMS | 組織の `files` の DEK |
 | 監査の外部の保管 | オブジェクトの暗号化、Object Lock | 組織の `audit` の DEK（log-archive の鍵で包む） |
 | OAuth のトークン、OAuth のクライアントの秘密、メールの記録の宛先の token | SHA-256 のハッシュだけ | — |
+| 再送に返す応答（`oauth_tokens.response_enc`。2026-12-25 に追加） | 列の暗号化（AES-256-GCM） | 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導出し、保存しない（[orgs-users-and-auth.md](orgs-users-and-auth.md) の 6.6 節） |
 | パスワード、TOTP の秘密 | Better Auth の既定（scrypt、サーバーの秘密での暗号化） | — |
 | OpenSearch | ドメインの保存時の暗号化。`_source` に値を置かない | ドメインの鍵 |
 

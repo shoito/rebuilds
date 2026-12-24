@@ -19,10 +19,10 @@
 | [data-model/maps-and-areas.md](data-model/maps-and-areas.md) | 区域の多角形と格子の写し、乗降の地点、地図の上書きと誤りの候補、保存した場所 | 6 | 1 |
 | [data-model/safety-and-communications.md](data-model/safety-and-communications.md) | 共有、緊急の通報と位置、報告、書き出し、顔の照合、評価、拒否の組、PIN、番号の中継、メッセージ、不正 | 15 | 1 |
 | [data-model/operations-and-governance.md](data-model/operations-and-governance.md) | 社内の担当とロール、一時の権限（位置・位置以外）、変更の要求、自動の返金の規則、問い合わせ、監査ログ、リーガルホールド、法務の結論の記録 | 11 | 1 |
-| [data-model/identity-and-notifications.md](data-model/identity-and-notifications.md) | 乗客のアカウント、制限、セッション、パスキー、招待、プッシュの端末、ワンタイムコード、SMS の記録 | 10 | 1 |
+| [data-model/identity-and-notifications.md](data-model/identity-and-notifications.md) | 乗客のアカウント、制限、セッション、パスキー、招待、プッシュの端末、ワンタイムコード、SMS の記録、使用済みの更新のトークン | 11 | 1 |
 | [data-model/stores.md](data-model/stores.md) | DB 以外：Kinesis の記録、S3 の配置、DynamoDB のリース、Valkey のキー、SNS・SQS、常時の接続の封筒、outbox の事象の本文、AppConfig、端末 | — | — |
 
-合計 107 テーブル（`outbox_events` は `core` と `money` に同じ形で置き、1 つに数えた）。ER 図は領域ごとに 10 個と、下の 4 節の全体図 1 個。
+合計 108 テーブル（`outbox_events` は `core` と `money` に同じ形で置き、1 つに数えた）。ER 図は領域ごとに 10 個と、下の 4 節の全体図 1 個。
 
 ## 2. 置き場所
 
@@ -103,6 +103,7 @@ CREATE POLICY ops_audited_read ON <t> FOR SELECT TO ops_api
   - 行をロックするだけのロール（一覧の「ロック」）には、1 つの列の `UPDATE` の権限と、`UPDATE` の方針 `USING (true) WITH CHECK (false)` を付ける。`UPDATE` の方針がないと、`FOR SHARE` も 0 行になる。この形なら、ロックは取れて、書き換えはできない（同じ PostgreSQL で確かめた）。
   - 表の持ち主の `migrator` も、`FORCE` なので 0 行になる。データの書き換え（バックフィル）は、その表を書くロールで行う。
   - ビュー `operator_trip_rows` と関数 `resolve_driver_by_phone` は、持ち主の権限と方針で読む。持ち主を `migrator` にすると 0 行になるので、専用のロールを 1 つずつ持ち主にする。
+  - **関数の作り方**（2026-12-25 に追加）：`resolve_driver_by_phone` には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使うロール（ログインの `auth_svc` と、番号の中継の `safety_svc`）だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて許可の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
   - CI で、一覧の組ごとに 1 行を入れ、そのロールで読む・ロックする・書く・消すを試す（[quality.md](../quality.md) の 2.2.1 節）。
 
 RLS を掛ける表（`operator_id` を持つ表）：
@@ -150,7 +151,7 @@ RLS を掛けない表と理由（この表が一覧の正本。足すときは�
 | 乗車の子の表（`trip_segments`・`trip_events`・`trip_commands`・`trip_timers`・`trip_conflicts`・`trip_place_refs`・`trip_eta_snapshots`・`trip_trails`・`trip_nav_events`）、`driver_dispatch_state`、`outbox_events` | `operator_api` に権限を与えない。事業者は `operator_trip_rows` のビューだけで乗車を読む | `trips_svc`、`relay`（outbox）、`ops_api`（読み取り） |
 | 区域・地図・運賃の共通の表（`service_areas`・`service_area_cells`・`pickup_points`・`map_overrides`・`map_error_candidates`・`fare_blocks`・`fare_block_members`・`pricing_groups`・`platform_fee_rules`・`upfront_suspensions`・`product_vehicle_map`） | 全事業者に共通のマスタ | 各サービス（読み取り）、書き込みは変更の要求の適用だけ |
 | 乗客の表（`rider_accounts`・`rider_restrictions`・`rider_sessions`・`rider_saved_places`・`fare_quotes`・`fare_distance_quotes`・`fare_shadow_diffs`・`rider_payment_methods`・`rider_receivables`） | 乗客は事業者のテナントではない。乗客の API は `rider_id` の一致で読む | 乗客の API、各サービス |
-| 認証と通知（`passkeys`・`device_push_tokens`・`otp_challenges`・`sms_messages`・`trip_messages`） | `operator_api` に権限を与えない | `auth_svc`、通知のサービス |
+| 認証と通知（`passkeys`・`used_refresh_tokens`・`device_push_tokens`・`otp_challenges`・`sms_messages`・`trip_messages`） | `operator_api` に権限を与えない | `auth_svc`、通知のサービス |
 | 安全の表（`share_links`・`safety_incident_locations`・`safety_reports`・`ratings`・`rating_aggregates`・`safety_pair_blocks`・`trip_pins`・`call_sessions`・`call_logs`・`fraud_scores`・`fraud_actions`） | 事業者に直接の権限を与えない（評価の要約と書き出しは API が作る） | `safety_svc`、`ops_api`（一時の権限と監査） |
 | 運用と法務（`staff_users`・`staff_role_grants`・`jit_grants`・`location_access_grants`・`change_requests`・`auto_refund_rules`・`support_tickets`・`support_ticket_messages`・`legal_holds`・`legal_gate_records`） | この基盤の中の表 | `ops_api` |
 | `psp_webhook_inbox`、`psp_operations`、`ledger_entry_keys`、`recon_imports`・`recon_lines`・`recon_breaks` | 受けた時点で事業者が分からない、または複数の事業者にまたがる | `payments_svc`、`recon` |
@@ -258,6 +259,7 @@ DB のロール：
 | `trip_events` | `recorded_at` の月 | 7 年（L4） | 位置の列を NULL、その後 `DROP` |
 | `fare_quotes`（依頼に使わなかったもの） | なし | 90 日 | 削除 |
 | `trip_commands` | なし | 30 日 | 削除 |
+| `used_refresh_tokens`（2026-12-25 に追加） | 日（`forget_after`） | 30 日 | 区切りを落とす |
 | `trip_timers`・`supply_timers` | なし | 終わりの後 7 日 | 削除 |
 | `outbox_events` | なし | 配信の後 3 日 | 削除 |
 | `trip_place_refs` | なし | 提供者の条件の期間（L3） | 削除 |

@@ -210,6 +210,7 @@ CREATE POLICY ts_rw ON <t> TO ts_reviewer, safety_agent USING (true) WITH CHECK 
 - RLS の列は行に持つ。子の表・関係の表は親の `host_account_id`・`guest_id` の**写し**を持つ（`stay_claims`、`reservation_events`、`reservation_tax_nights`、`calendar_days` など。D-15）。写しは作成の時に書き、変わらない。ホストのアカウントの移し替え（CS の手順）は、写しを同じトランザクションで書き直す。
 - 公開の読み出しは、公開の列だけのビュー（`listings_public`、`host_profiles_public`、`reviews_public`）か関数を通す。`listings` を直接 `SELECT *` で公開しない。
 - アプリの DB の役割は表の持ち主でなく、`BYPASSRLS` を持たない。`BYPASSRLS` はマイグレーションの役割だけ（ledger の仕訳の表は `ledger_owner` が持ち、`ledger_migrator` も書き換えられない）。
+- **関数の作り方**（2026-12-25 に追加）：`SECURITY DEFINER` の関数（`lock_parties()` の 1 つだけ）には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、`booking` だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて許可の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - 運用者は RLS を外さない。`ops-api` が案件に結んだ JIT の権限（`ops_grants`）を確かめ、持ち主のサービスの関数を呼ぶ（[ADR-0074](../decisions/0074-operator-access-reveal-and-audit-chain.md)）。
 - [ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md) の表の例の名前は、この文書の名前で読む：`payment_method_refs` → `payment_methods`、`check_in_instructions` → `arrival_instructions`（vault）。`guest_registry_entries` は本人でなく、[ADR-0067](../decisions/0067-guest-registry-in-vault.md) のホストのアカウントの名簿の権限（D-20）。
 
@@ -277,7 +278,7 @@ CREATE POLICY ts_rw ON <t> TO ts_reviewer, safety_agent USING (true) WITH CHECK 
 | `business_address` | ホストのアカウント | `kms-vault-bank`（文脈 `business-address`） | `identity` | `host_business_details` |
 | `contact` | 利用者 | `kms-contact-pii` | `identity`、`notifier` | core の `users.email_ct`・`phone_ct` |
 
-**列の暗号**（`*_ct`）：1 つの `bytea` に `0x01`（形のバージョン）‖ 鍵のバージョン（4 バイト）‖ nonce（12 バイト）‖ 暗号文と認証タグ を詰める。追加の認証データは（表、列、行の主キー）。`users.email_ct`・`phone_ct`（主体の鍵 `contact`）、`audit_events.reason_ct`・`ops_grants.reason_ct`（`kms-audit` で包んだクラスタの鍵）、`ical_feeds.url_ct`（`kms-pms-secrets`、文脈 `ical-url`。D-30）。例外は `refresh_tokens.token_ct`・`pms_tokens.token_ct` で、鍵は 1 つ前のトークンから HKDF-SHA-256 で導き、保存しない（[accounts.md](accounts.md) の 5.2 節。2026-12-25 に足した）。
+**列の暗号**（`*_ct`）：1 つの `bytea` に `0x01`（形のバージョン）‖ 鍵のバージョン（4 バイト）‖ nonce（12 バイト）‖ 暗号文と認証タグ を詰める。追加の認証データは（表、列、行の主キー）。`users.email_ct`・`phone_ct`（主体の鍵 `contact`）、`audit_events.reason_ct`・`ops_grants.reason_ct`（`kms-audit` で包んだクラスタの鍵）、`ical_feeds.url_ct`（`kms-pms-secrets`、文脈 `ical-url`。D-30）。例外は `sessions.refresh_ct`・`pms_tokens.token_ct` で、鍵は 1 つ前のトークンから HKDF-SHA-256 で導き、保存しない（[accounts.md](accounts.md) の 5.2 節。2026-12-25 に足した）。
 
 - **HMAC の引き**の列（3.2 節）は完全一致の検索だけに使う。
 - **包んだ秘密**：Webhook の秘密（`webhook_subscriptions.secret_wrapped`、`kms-pms-secrets`）。
@@ -317,7 +318,7 @@ CREATE POLICY ts_rw ON <t> TO ts_reviewer, safety_agent USING (true) WITH CHECK 
 | `messages` | `thread_id`（月） | 区切りの全部のスレッドの `retain_until`（チェックアウトから 3 年）まで | `DROP` |
 | `stay_claims_archive` | `released_at`（月） | 10 年 | `records` へ写して `DROP` |
 | `notifications`・`notification_deliveries` | `source_event_id`（日） | 90 日 | `DROP` |
-| `refresh_tokens` | `issued_at`（日） | 30 日 | `DROP` |
+| `refresh_tokens` | `used_at`（日） | 30 日 | `DROP` |
 | `rule_evaluations` | `id`（月） | 400 日 | `DROP` |
 | `message_filter_events` | `id`（月） | 90 日 | `DROP` |
 | `message_translations` | `created_at`（日） | 30 日 | `DROP` |
@@ -718,7 +719,7 @@ erDiagram
 | D-19 | 全表を FORCE RLS にし、行で絞らない表も役割ごとの `USING (true)` の方針で持つ（6 つの方針の型） | ADR-0007 の「すべての表で FORCE」と、サービスの表・公開の設定の表を両立させる |
 | D-20 | ADR-0007 の表の例の名前を読み替えた（`payment_method_refs` → `payment_methods`、`check_in_instructions` → `arrival_instructions`）。`guest_registry_entries` は ADR-0067 のホストのアカウントの名簿の権限にした。`saved_searches` を D-17 で足した | ADR-0007 は最初の設計で、後の領域の文書と ADR-0067 が名前と見える範囲を決めた。ADR-0007 に日付付きの注記を足した |
 | D-21 | 子の表は親の UUIDv7 の範囲で分ける（`reservation_events`、`messages`、`journal_lines`）。`messages` は `message_threads.retain_until` で区切りを落とす | 冪等の一意が分割の鍵を含み全期間に効く。チェックアウトから 3 年の保持を区切りで当てる |
-| D-22 | `refresh_tokens` は発行の日で分け、30 日で落とす | 1 日 300 万行。古いトークンの再使用は「知らないトークン」として拒む |
+| D-22 | `refresh_tokens` は使った日で分け、30 日で落とす。今のトークンと最後に使ったトークンは `sessions` に持つ（2026-12-25 に変更。以前は発行の日で分け、今のトークンもここに持っていた） | 1 日 300 万行。30 日より前に使ったトークンの再使用は「知らないトークン」として拒む。今のトークンまで 30 日で消すと、使わない期限（90 日）より前にログアウトしてしまう |
 | D-23 | `regulated_properties.verification_status` の値は ADR-0064 の `pending_review`・`verified`・`rejected`・`suspended`。2026-12-24 から、確かめの結果（`review_status`）と、止める理由（`property_suspensions`）から求める | ADR-0006 の SQL の注釈（`pending`）より後の決定 |
 | D-24 | クラスタをまたぐ参照に外部キーを張らず、論理の参照と照合で守る（3.4 節） | 別の DB で、S3 で分け先も変わる |
 | D-25 | outbox の共通の形（`aggregate_*`、`schema_version`、`group_key`、`sentinel`、`trace_parent`、日の区切り）と、SNS の話題をクラスタごとに 1 つにし属性で絞る形 | 事象の封筒の形がなかった |

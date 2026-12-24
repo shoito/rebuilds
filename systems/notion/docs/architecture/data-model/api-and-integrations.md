@@ -166,11 +166,13 @@ erDiagram
 | `expires_at` | timestamptz | YES | | `internal` は NULL（無期限） |
 | `last_used_at` | timestamptz | YES | | 1 分に 1 回まで更新する |
 | `revoked_at` | timestamptz | YES | | |
+| `used_at` | timestamptz | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える（2026-12-25 に追加） |
 | `replaced_by` | uuid | YES | | リフレッシュトークンの入れ替え先 |
+| `response_encrypted` | bytea | YES | | リフレッシュトークンの行だけ。このトークンと、同時に発行したアクセストークンを、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。このトークンが使われたら消す（[api-and-integrations.md](../api-and-integrations.md) の 3.1 節。2026-12-25 に追加） |
 | `created_at` | timestamptz | NO | `now()` | |
 
 - PK `(workspace_id, id)`。FK `(workspace_id, integration_id)` → `integrations`、`(workspace_id, installation_id)` → `integration_installations`。
-- CHECK `kind IN (...)`、`num_nonnulls(integration_id, installation_id) = 1`、`(kind = 'internal') = (integration_id IS NOT NULL)`。
+- CHECK `kind IN (...)`、`num_nonnulls(integration_id, installation_id) = 1`、`(kind = 'internal') = (integration_id IS NOT NULL)`、`used_at IS NULL OR response_encrypted IS NULL`。
 - 索引 `(workspace_id, integration_id)`、`(workspace_id, installation_id)`：取り消しと一覧。
 
 ## webhook_subscriptions

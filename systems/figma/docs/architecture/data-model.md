@@ -126,6 +126,9 @@ DB のロール：
 | `get_user_preferences(account_id)`・`set_user_preferences(account_id, …)` | 利用者の設定 | [identity.md](data-model/identity.md) |
 | `scheduler_due_items(kind, until, limit)` | 期限の来た行の `org_id` と主キーだけを返す。一般アクセスの期限、メールのまとめ、保存のジョブ、Webhook の再試行、バージョンの期限、`pending` の画像、フォントの削除、チームの削除の期限、解約の期限、冪等性の鍵の期限。Worker は受け取った `org_id` で文脈を設定し、行を RLS の下で読み直す | 各表の索引の節 |
 
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、`app` だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+  - `realtime_owner` が所有するトリガーの関数にも、同じように `search_path` を付ける。`EXECUTE` は、だれにも与えない（トリガーは、与えなくても動く）。
+
 ### 2.4 命名
 
 - 表の名前は複数形の snake_case。列は snake_case。本家の内部の名前を使わない（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。表・キー・バケット・ドメインのブランドの部分は `<brand>` と書く。

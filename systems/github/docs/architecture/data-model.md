@@ -102,7 +102,7 @@ RLS は使わない。持ち主（ユーザー・Organization）は「テナン�
 | 種類 | 列の形 | 例 |
 | --- | --- | --- |
 | 保存時の暗号化（全体） | 列には何もしない。Aurora は CMK `db` | すべて |
-| アプリ層のエンベロープ暗号化 | `<名前>_ciphertext bytea` と `<名前>_dek bytea`（CMK `app-secrets` で包んだデータキー）、`key_version integer` | Webhook の秘密、TOTP の種、Actions のシークレットの秘密鍵、OAuth のクライアントの秘密 |
+| アプリ層のエンベロープ暗号化 | `<名前>_ciphertext bytea` と `<名前>_dek bytea`（CMK `app-secrets` で包んだデータキー）、`key_version integer` | Webhook の秘密、TOTP の種、Actions のシークレットの秘密鍵、OAuth のクライアントの秘密。例外は `app_user_tokens.response_ciphertext` で、鍵を 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導出し、保存しない（[api-and-webhooks.md](api-and-webhooks.md) の 7.3 節。2026-12-25 に追加） |
 | ハッシュ | `<名前>_hash bytea`（SHA-256）。表示用に `token_prefix`・`last4` | PAT、OAuth・App のトークン、インストールのトークン、登録のトークン |
 | パスワード | Argon2id の文字列（Better Auth の `accounts`） | — |
 

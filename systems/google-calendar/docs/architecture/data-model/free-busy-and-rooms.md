@@ -132,11 +132,14 @@ CREATE FUNCTION freebusy.freebusy_for(
   window_start   timestamptz,
   window_end     timestamptz   -- 差は 62 日まで
 ) RETURNS TABLE (calendar_id uuid, start_utc timestamptz, end_utc timestamptz, kind text, error text)
-  LANGUAGE plpgsql SECURITY DEFINER;
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = public, pg_temp;   -- 付けないと、呼び出した側の一時表を読むことがある
+REVOKE EXECUTE ON FUNCTION freebusy.freebusy_for(jsonb, uuid[], timestamptz, timestamptz) FROM PUBLIC;
+GRANT  EXECUTE ON FUNCTION freebusy.freebusy_for(jsonb, uuid[], timestamptz, timestamptz) TO freebusy;
 ```
 
 - 呼ぶ前に、`freebusy` のロールが `SET LOCAL app.tenant_id` を相手のテナントにする。関数は相手のテナントの方針で `can(requester, "freebusy", calendar)` を求め、許したカレンダーの区間（DT-FB-001 の `busy`・`busy_unavailable`・`busy_tentative`）だけを返す。予定の ID、件数、タイトルを返さない。
-- 実行できるのは `freebusy` のロールだけ。CI が X2 の名前と照らす。
+- 実行できるのは `freebusy` のロールだけ。CI が X2 の名前と照らす。作成と権限の設定は、同じトランザクションで行う（[data-model.md](../data-model.md) の 5 節。2026-12-25 に追加）。
 - S2 では、同じ形の内部の RPC（`freebusy-rpc`）に置き換える。
 
 ## 4. 会議室と設備のディレクトリ

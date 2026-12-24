@@ -16,6 +16,7 @@ erDiagram
     accounts ||--o{ passkeys : "registers"
     accounts ||--o{ devices : "uses"
     devices ||--o{ sessions : "signs in"
+    sessions ||--o{ refresh_tokens : "rotates"
     accounts ||--o{ cooldowns : "withdrawals wait"
     accounts ||--o{ api_keys : "trade keys"
     accounts ||--o{ retention_holds : "legal hold"
@@ -163,7 +164,7 @@ erDiagram
 
 - キー：PK `(organization_id)`。UK `(corporate_number)`。RLS：なし（`identity`）。区分：M。保持：口座と同じ。S1 の量：0（P1 の後）。
 
-### 2.5 `passkeys`・`devices`・`sessions`
+### 2.5 `passkeys`・`devices`・`sessions`・`refresh_tokens`
 
 ログインの資格情報と端末とセッション。形は Mercari の題材の [ADR-0066](../../../../mercari/docs/decisions/0066-sign-in-sessions-and-devices.md) を引き継ぐ。定義元：同 5.1・15 節。
 
@@ -171,11 +172,12 @@ erDiagram
 | --- | --- | --- |
 | `passkeys` | `credential_id`（PK）、`account_id`、`device_id`、`public_key`、`sign_count`、`created_at`、`revoked_at` | WebAuthn。UV を必須。公開鍵は境界の記録にも送る（`boundary_credentials`） |
 | `devices` | `device_id`（PK）、`account_id`、`name`、`device_public_key`、`registered_at`、`last_seen_at`、`revoked_at` | 取り消すと端末のセッションとパスキーを無効にする |
-| `sessions` | `session_id`（PK）、`account_id`、`device_id`、`refresh_token_hash`、`expires_at`、`revoked_at` | アプリは 30 日の更新のトークン（使うたびに回す）、Web は 30 分・最長 12 時間 |
+| `sessions` | `session_id`（PK）、`account_id`、`device_id`、`expires_at`、`revoked_at` | アプリは 30 日の更新のトークン（使うたびに回す）、Web は 30 分・最長 12 時間 |
+| `refresh_tokens` | `token_hash`（PK）、`session_id`、`issued_at`、`rotated_at`、`token_ct` | アプリの更新のトークンの履歴。`rotated_at` が NULL の行が今のトークン。`token_ct` は、このトークンと同時に発行したアクセスのトークンを、1 つ前のトークンから導出した鍵で暗号化した値で、鍵は保存しない。使われたら消す（同 5.1 節。2026-12-25 に追加。以前は `sessions.refresh_token_hash` に今のハッシュだけを持っていて、使用済みのトークンが届いても再使用と分からなかった） |
 
-- キー：`passkeys` UK `(credential_id)`、`sessions` UK `(refresh_token_hash)`。秘密の値はハッシュだけを持つ。
+- キー：`passkeys` UK `(credential_id)`、`refresh_tokens` 部分 UK `(session_id) WHERE rotated_at IS NULL`。CHECK `rotated_at IS NULL OR token_ct IS NULL`。トークンはハッシュだけを持ち、平文に戻せるのは、1 つ前のトークンを持つ端末だけである。
 - 「これは私ではない」で全セッションを消す（`revoked_at`）。`takeover_lock` を外す時にも、本人が使っている 1 つを除いて消す。作る時は、口座の行を `FOR SHARE` で取り、使った手段がまだあることを見る（同 5.1・5.4 節）。
-- RLS：本人。区分：O。保持：`passkeys`・`devices` は口座と同じ、`sessions` は期限の後 30 日。S1 の量：`passkeys` 約 60 万、`sessions` 約 100 万。
+- RLS：本人。`refresh_tokens` は `identity` のサービスだけ。区分：O。保持：`passkeys`・`devices` は口座と同じ、`sessions` は期限の後 30 日、`refresh_tokens` は発行から 30 日で消す。ただし、セッションごとに最後に使った行は、再送に応答できるように、セッションが終わるまで残す。S1 の量：`passkeys` 約 60 万、`sessions` 約 100 万、`refresh_tokens` は 1 日約 300 万行の追加で、残る行は約 9,000 万（稼働の口座 30 万 × 1 日 10 回 × 30 日。初期見積もり）。
 
 ### 2.6 `api_keys`
 

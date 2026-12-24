@@ -126,6 +126,7 @@ CREATE POLICY tenant_isolation ON <t>
 
 - トランザクションごとに `SET LOCAL app.tenant_id` を置く。`admin-api` は管理者のセッション（テナントの IdP の応答）から、`identity-sync` の SCIM の受け口は SCIM の符号のハッシュから、Worker はジョブの `tenant_id` から決める。`current_setting` の `missing_ok` を使わない。
 - テナントをまたぐ仕事（保持の消去、照らし合わせ、バンドルの翻訳、目録の再計算）は、`tenant_directory()`（`SECURITY DEFINER`。`tenant_id` と状態だけを返す）でテナントを列挙し、テナントごとにコンテキストを置き直す。
+- **関数の作り方**（2026-12-25 に追加）：`tenant_directory()` には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、上の仕事をする Worker の役割だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて許可の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - アプリの DB の役割は表の持ち主でなく、`BYPASSRLS` を持たない。`BYPASSRLS` はマイグレーションの役割だけ。
 - **共通の表**（`apps`、`url_categories`、`shared_bundles` など）は RLS を持たず、全サービスの役割に `SELECT` を与え、書くのは持ち主（`catalog-service`、`policy-service`）だけ。
 - **運用の表**はサービスの役割の許可リスト（表ごと）だけが読み書きする。テナントの ID を持つ行（`egress_ip_pools` の専用の IP、`log_reconciliation`）を管理の画面に出すときは、`admin-api` が `tenant_id` で絞る関数を通す。

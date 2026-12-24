@@ -48,6 +48,13 @@ Aurora（RLS、論理シャード）
 
 - トークンの `{id}` は、`workspace_id` とトークンの ID から作る。API はトークンの形から `workspace_id` を得て論理シャードへ振り分け、`api_tokens` の行を主キーで引き、ハッシュを定数時間で比べる（12 節）。`global` にトークンの索引を持たない。
 - トークンは DB にハッシュで持つ（Slack と同じ）。接頭辞は他のサービスと重ならないことを確かめ、シークレットスキャンのパートナープログラムに登録する（リポジトリ共通の ADR-0006）。
+- 公開の連携のリフレッシュトークンは、使うたびに入れ替える。使用済みのトークンが再び使われたら、60 秒以内の再送を除き、漏洩とみなし、そのインストールの OAuth のトークンをすべて失効させる（2026-12-25 に追加。以前は何も決めていなかった）。インストールとページの共有は残るので、認可し直せば元どおり使える。
+- **入れ替えの再送**（2026-12-25 に追加）：使用済みのリフレッシュトークンが、最初の使用から 60 秒以内にもう一度届き、次のトークンがまだ使われていない場合は、**最初と同じ応答**（次のリフレッシュトークンと、そのとき発行したアクセストークン）を返す。応答が通信の途中で失われると、連携は前のトークンを再送するしかない。再送を断ると、連携が切れてしまう。
+  - 60 秒は最初の使用から数え、再送しても延長しない。60 秒を過ぎるか、次のトークンが使われた後なら、これまでどおり失効させる。再送に対して別の新しいトークンは発行しない。発行すると系列が 2 本に分かれ、トークンを複製した人が使い続けても検知できなくなる。
+  - 同じ連携からの要求にだけ応答する。判定は writer で行う。先に `integration_installations` の行を `FOR UPDATE` でロックし、取り消されていないことを確かめてから応答する。インストールを取り消す側も、先に同じ行を書く。どちらかがロックを取らないと、取り消しと同時に入れ替えたトークンが残る（手元の PostgreSQL 17 で確認した）。
+  - 応答は、次のトークンの行に、前のトークンから導出した鍵で暗号化して保存する（`response_encrypted`）。鍵は保存しないので、DB の中身だけでは復号できない。次のトークンが使われたら消す。手順は Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。
+  - 開発者向けの文書に、次の 4 点を書く。更新は同時に 1 つだけ行う。応答が届かなければ、同じトークンで 60 秒以内に再送する。待つのをやめた要求の応答は、後から届いても捨てる。新しいトークンは、保存してから使う。
+- MCP のトークン（8 節）も同じ規則で再送に応答する。先にロックするのは `global.accounts` の行である。使用済みのトークンが 60 秒を過ぎてから使われたら、そのトークンから入れ替えの先（`replaced_by`）をたどり、最新のものまで失効させる。同じ人の別の端末のトークンは、別の系列なので残る。
 - 内部の連携を作れるのは、ワークスペースの所有者だけ（本家と同じ）。管理者は、公開の連携の導入を許可制にできる。
 
 ### 3.2 ページへのアクセス
@@ -286,6 +293,7 @@ Aurora（RLS、論理シャード）
 - バージョンの変換：各バージョンの固定の入出力（スナップショット）が変わらない。
 - Webhook：署名の検証、読めない対象のイベントを送らない、再試行の回数と間隔、SSRF の宛先（Slack の ADR-0016 と同じ一覧）に送らない。
 - インポート・エクスポートの往復：Markdown・CSV で書き出して取り込むと、対応する要素のブロックの木とプロパティが一致する。
+- トークンの入れ替え：使用済みのリフレッシュトークンの再送（60 秒以内、同時の 2 つ、途中で取り消した場合を含む）に同じ応答を返し、取り消した後に使えるトークンが残らない。60 秒を過ぎた再使用で、公開の連携はインストールのトークンが、MCP はその系列だけが、すべて使えなくなる（2026-12-25 に追加）。
 - MCP：Slack の ADR-0028 と同じ適合の検査。MCP が返すデータは、同じ利用者が画面で読めるデータの部分集合。
 
 ## 11. 決定と持ち越し
@@ -310,7 +318,7 @@ Aurora（RLS、論理シャード）
 | --- | --- | --- |
 | `integrations` | `id`、`name`、`bot_member_id`（`members` の `kind = bot` の行）、`capabilities`（3.3 節）、`created_by`、`created_at`、`disabled_at` | 一意 `(workspace_id, bot_member_id)` |
 | `integration_installations` | `id`、`public_integration_id`（`global.public_integrations` の ID。外部キーは張らない）、`bot_member_id`、`capabilities`、`installed_by`、`installed_at`、`revoked_at` | 一意 `(workspace_id, public_integration_id)`（`revoked_at IS NULL` のもの） |
-| `api_tokens` | `id`、`kind`（`internal` / `oauth_access` / `oauth_refresh`）、`integration_id` か `installation_id`、`bot_member_id`、`secret_hash`（SHA-256）、`expires_at`、`last_used_at`、`revoked_at`、`replaced_by`（リフレッシュトークンの入れ替え） | `(workspace_id, integration_id)`、`(workspace_id, installation_id)` |
+| `api_tokens` | `id`、`kind`（`internal` / `oauth_access` / `oauth_refresh`）、`integration_id` か `installation_id`、`bot_member_id`、`secret_hash`（SHA-256）、`expires_at`、`last_used_at`、`used_at`、`revoked_at`、`replaced_by`（リフレッシュトークンの入れ替え）、再送に返す応答の暗号文 | `(workspace_id, integration_id)`、`(workspace_id, installation_id)` |
 | `webhook_subscriptions` | `id`、`integration_id` か `installation_id`、`url`、`event_types`、`verification_token`（署名に使うので、ハッシュではなく KMS で暗号化して持つ）、`status`（`pending` / `active` / `suspended`）、`failing_since`、`created_at` | `(workspace_id, status)`、`(workspace_id, integration_id)` |
 | `webhook_deliveries` | `id`（イベントの `id`）、`subscription_id`、`event_type`、`entity_id`、`envelope`（本文を含まない封筒。6.2 節）、`attempt_number`、`next_attempt_at`、`status`（`pending` / `delivered` / `failed`）、`last_status_code`、`created_at`。時間でパーティションを切る | `(workspace_id, subscription_id, created_at)`、`(workspace_id, status, next_attempt_at)` |
 | `idempotency_keys` | `bot_member_id`、`key`、`request_hash`、`response_status`、`response_body`、`created_at`、`expires_at`（24 時間） | 主キー `(workspace_id, bot_member_id, key)`、`(workspace_id, expires_at)` |

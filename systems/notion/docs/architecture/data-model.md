@@ -159,7 +159,7 @@ DB ロール：
 
 - 保存時は、Aurora・S3・ElastiCache・SQS・バックアップを、データの種類ごとの KMS のカスタマー管理キーで暗号化する（[security.md](security.md) の 5 節）。
 - トークン・セッション・招待・認可コード・API の秘密は、SHA-256 のハッシュだけを持ち、定数時間で比べる。
-- 平文に戻す必要がある秘密（Webhook の `verification_token`、MFA の秘密、push の `auth`）は、アプリで KMS のエンベロープ暗号化をして `bytea` の `_encrypted` 列に持つ。
+- 平文に戻す必要がある秘密（Webhook の `verification_token`、MFA の秘密、push の `auth`）は、アプリで KMS のエンベロープ暗号化をして `bytea` の `_encrypted` 列に持つ。例外は `api_tokens`・`mcp_tokens` の `response_encrypted` で、鍵を 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導出し、保存しない（[api-and-integrations.md](api-and-integrations.md) の 3.1 節。2026-12-25 に追加）。
 - 本文・タイトルを写す列を、通知・監査・Webhook・outbox（`page.committed` の `ops` を除く）に持たない。ID を持ち、読むたびに判定関数を通す。
 - クライアントのローカルの保存は、S1 では独自の暗号化をしない（[security.md](security.md) の 11 節）。
 

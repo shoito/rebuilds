@@ -244,8 +244,8 @@ WebAuthn の資格情報。定義元：[accounts-and-devices.md](../accounts-and
 
 - キー：PK `(token_hash)`。FK `session_id` → `sessions(id)` ON DELETE CASCADE。部分 UK `(session_id) WHERE rotated_at IS NULL` — 系列の今のトークンは 1 つ。
 - CHECK：`rotated_at IS NULL OR token_ct IS NULL`（2026-12-25 に足した）。
-- 規則：使われたトークンの行の `rotated_at` が 60 秒より前か、その次のトークンも使われていれば再使用。系列（`sessions`）を取り消す（PROP-ACC-003）。それ以外の 2 回目には、今のトークンの行の `token_ct` から、同じ答えを返す。
-- RLS：なし（`identity` の役割だけに GRANT）。区分：S。保持：`rotated_at` から 30 日、系列の取り消しで消す。
+- 規則：届いたトークンが、系列の中で最後に使われたものなら再送とみなし、今のトークンの行の `token_ct` から同じ応答を返す。それより前に使われたものなら再使用とみなし、系列（`sessions`）を取り消す（PROP-ACC-003。2026-12-25 に変更。60 秒の制限をなくした）。
+- RLS：なし（`identity` の役割だけに GRANT）。区分：S。保持：`rotated_at` から 30 日、系列の取り消しで消す。ただし、系列の中で最後に使った行は残す（2026-12-25 に変更。消すと、応答を受け取れないまま 30 日以上たったアプリの再送を「知らないトークン」として断ってしまう。使わない期限は 90 日である）。
 - S1 の量：1 日 2,000 万行の書き込み（15 分ごとの更新）、残る行 1 億前後（見込み。`identity-sessions` の負荷試験で確かめる）。
 
 ### 2.6 `devices`

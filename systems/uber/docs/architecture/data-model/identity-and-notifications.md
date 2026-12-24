@@ -17,6 +17,8 @@ erDiagram
     operator_users ||--o{ operator_user_sessions : "logs in"
     drivers ||--o{ driver_invitations : "invited by operator"
     drivers ||--o{ driver_app_sessions : "logs in"
+    rider_sessions ||--o{ used_refresh_tokens : "rotated out"
+    driver_app_sessions ||--o{ used_refresh_tokens : "rotated out"
     rider_accounts ||--o{ device_push_tokens : "rider devices"
     drivers ||--o{ device_push_tokens : "driver devices"
     otp_challenges }o--o| sms_messages : "sent as"
@@ -62,6 +64,11 @@ erDiagram
         uuid operator_id FK
         bytea refresh_token_sha256 UK
         timestamptz expires_at
+    }
+    used_refresh_tokens {
+        bytea token_sha256 PK
+        uuid session_id "rider or driver session, no FK"
+        timestamptz forget_after PK "partition key"
     }
     operator_user_sessions {
         uuid id PK
@@ -133,7 +140,7 @@ erDiagram
 | `rider_id` | `uuid` | NOT NULL | — | |
 | `device_id_hash` | `bytea` | NOT NULL | — | 端末の識別子の HMAC |
 | `refresh_token_sha256` | `bytea` | NOT NULL | — | 今の更新トークンのハッシュ |
-| `previous_token_sha256` | `bytea` | NULL | — | 1 つ前のトークンのハッシュ。`rotated_at` から 60 秒の中に来たら、今のトークンを返す。その後なら、使い回しとみなして全セッションを取り消す（security の 4 節） |
+| `previous_token_sha256` | `bytea` | NULL | — | 1 つ前のトークンのハッシュ。`rotated_at` から 60 秒以内に届いたら、今のトークンを返す。その後なら、使い回しとみなして全セッションを取り消す（security の 4 節）。次に入れ替える時に、2.11 節の表に移す |
 | `rotated_at` | `timestamptz` | NULL | — | 1 つ前のトークンを、最初に使った時刻（2026-12-25 に足した） |
 | `refresh_token_enc` | `bytea` | NULL | — | 今のトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。入れ替えるたびに書き換える（同上） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -299,3 +306,20 @@ SMS の送信の記録（**本文を持たない**）。定義元：notification
 - CHECK：`kind IN (...)`、`placed_by <> approved_by`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。解く操作は、行の `id` を指定する。
 - 置く時は、`rider_accounts` の行を `FOR UPDATE` で取る。`login` なら、その後の文で、その人のセッションを取り消し、`ended_by_stop` を真にする（security の 4 節）。
 - 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（制限した回数）。
+
+### 2.11 `used_refresh_tokens`
+
+使用済みの更新のトークンのハッシュ。2 つ以上前のトークンの使い回しを見つけるために持つ（security の 4 節。2026-12-25 に追加）。今のトークンと 1 つ前のトークンは、セッションの行（2.2・2.5 節）に持つ。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `token_sha256` | `bytea` | NOT NULL | — | 使用済みのトークンのハッシュ |
+| `session_kind` | `text` | NOT NULL | — | `rider`・`driver` |
+| `session_id` | `uuid` | NOT NULL | — | `rider_sessions.id` か `driver_app_sessions.id`。2 つの表を指すので、外部キーは張らない |
+| `forget_after` | `timestamptz` | NOT NULL | — | この表に移した時刻 ＋ 30 日。分割の鍵 |
+
+- キー：PK `(token_sha256, forget_after)`（分割の鍵を含む）。CHECK：`session_kind IN ('rider', 'driver')`。
+- 分割と保持：`forget_after` の日で分け、過ぎた日の区切りを落とす。
+- 引くのは、今のトークンにも 1 つ前のトークンにも一致しなかった時だけである。すべての区切り（31 個）の索引を引くが、正常な更新では引かない。
+- RLS の外（[data-model.md](../data-model.md) の 3.3 節の「認証と通知」）。読み書きするのは `auth_svc` だけ。
+- S1 の量：多くて 1 日 約 300 万行、30 日で約 9,000 万行（初期見積もり。乗車 1 件に 4 回、オンラインの車両 1 万台が 10 分ごとに更新するとした）。

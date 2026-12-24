@@ -186,6 +186,10 @@ privacy_policy_url: https://deploy.example.com/privacy
 
 - `POST /v1/auth/token/rotate`（ボットのトークンで呼ぶ）で、新しいボットのトークンを発行する。旧いトークンは 24 時間の後に失効する。開発者コンソールからも実行できる。
 - 漏洩が疑われるときは、開発者または管理者が即時に失効させる（重なりなし）。
+- **短命のトークンを選んだアプリ**（[public-api.md](public-api.md) の 15 節。2026-12-25 に追加）では、リフレッシュトークンを使うたびに入れ替える。使用済みのトークンが再び使われたら、60 秒以内の再送を除き、漏洩とみなし、そのインストールのボットのトークンをすべて失効させて開発者に知らせる。アプリは、認可からやり直す。
+  - 最初の使用から 60 秒以内の再送で、次のトークンがまだ使われていなければ、最初と同じ応答を返す。応答が通信の途中で失われただけで、アプリが止まらないようにするためである。60 秒は再送しても延長しない。別の新しいトークンも発行しない。
+  - 判定は writer で行う。先に `app_installations` の行をロックし、状態が `active` であることを確かめてから応答する。停止・アンインストールの側も、先に同じ行を書く。
+  - 応答は、次のトークンの行に、前のトークンから導出した鍵で暗号化して保存する（`api_tokens.refresh_response_enc`）。手順は Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。トークンの形式と期限は、`bot-token-rotation` の spec で決める。
 - トークンの接頭辞（`slk_bot_`）を、GitHub などのシークレットスキャンに登録し、公開のリポジトリで見つかったら自動で失効させることを目指す。登録は GitHub の secret scanning partner program で行う。`secret-scanning@github.com` に申し込み、秘密の種類ごとの名前と正規表現（一意な接頭辞、高いエントロピー、チェックサムが推奨）を渡し、検出を受ける公開の HTTP エンドポイントを用意する。エンドポイントは `Github-Public-Key-Identifier`・`Github-Public-Key-Signature` の署名（ECDSA P-256、SHA-256）を検証し、見つかったトークンを失効させて持ち主に知らせる。公開のリポジトリと公開の npm パッケージが既定で走査される（[GitHub Docs](https://docs.github.com/en/code-security/secret-scanning/secret-scanning-partnership-program/secret-scanning-partner-program)、2026-09-26 に確認）。このため、トークンの形式にチェックサムを含めることを検討する。
 
 ## 6. スコープと管理者の統制

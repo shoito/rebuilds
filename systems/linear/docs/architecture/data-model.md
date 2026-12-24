@@ -411,6 +411,7 @@ erDiagram
 
 - 関数の追加と、`tenant_resolver` のポリシー・GRANT の追加も、この節の更新とセキュリティの担当の承認を要する。D-10・D-18・D-23 の 5 つは、この文書で起票した案で、承認を待つ（8 節）。
 - CI は、上の関数を、コンテキストのない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、表の「実行できる」のロールだけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 
 > 2026-12-25 の注記：関数の所有者を、`migrator` から `tenant_resolver` に変えた。`migrator` は表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。ワークスペースを決める前で設定がないから、どの関数もエラーになる（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 

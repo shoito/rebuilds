@@ -382,7 +382,8 @@ DT-APR-001（回答できるか）：
 ```sql
 CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int, p_skip uuid[] DEFAULT '{}')
   RETURNS TABLE (timer_id uuid, tenant_id uuid)
-  LANGUAGE sql STABLE SECURITY DEFINER AS $$
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = public, pg_temp AS $$        -- 付けないと、呼び出した側の一時表を読むことがある
   SELECT id, tenant_id FROM (
     SELECT id, tenant_id, priority, due_at,
            row_number() OVER (PARTITION BY tenant_id ORDER BY priority, due_at) AS rn
@@ -396,6 +397,8 @@ CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int, p_skip uuid[] DEFA
   ORDER BY priority, due_at
   LIMIT p_limit
 $$;
+REVOKE EXECUTE ON FUNCTION claim_due_timers FROM PUBLIC;
+GRANT  EXECUTE ON FUNCTION claim_due_timers TO engine_scheduler;
 ALTER FUNCTION claim_due_timers OWNER TO tenant_resolver;
 ```
 

@@ -82,6 +82,10 @@ Slack の [ADR-0010](../../../slack/docs/decisions/0010-accounts-and-workspace-m
 - **所有者も、ページの権限を迂回しない。** 他のメンバーのプライベートのページやゴミ箱のページは、所有者でも読めない。本家とは違う。本家は、所有者がプライベートのページを含むデータにアクセスしうると明記し、Enterprise では離脱から 30 日以内の利用者のプライベートのページを、所有者が別の利用者へ移せる（[Data your workspace owner can access](https://www.notion.com/help/data-accessible-by-your-workspace-owner)、[Transfer content from a deprovisioned user](https://www.notion.com/help/transfer-content-deprovisioned-user)、2026-09-27 に確認）。本システムは、通常の画面では所有者にも読ませない（差異。2026-09-26 の決定）。無効化したメンバーのプライベートのページは、E10（Enterprise）で、所有者が中身を読まずに別のメンバーへ移せるようにする。無効化から 30 日以内に限り、監査ログに残す（[ADR-0033](../decisions/0033-transfer-private-pages-of-deactivated-members.md)。2026-09-28 の決定）。Enterprise の管理者向けの内容の検索は、監査ログに残す別の経路として E10 で扱う。
 - 最後の所有者は、降格・無効化できない（409）。
 - 無効化したメンバーは、招待では戻れない。招待を受けても 403（`member_deactivated`）を返す。戻すのは、所有者かメンバーの管理者が無効化を解く操作だけである（2026-12-24 に足した。[Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 8.1 節と同じ）。
+- **招待を受けられるのは、宛先の本人だけである**（2026-12-25 に追加）。ワークスペースへの招待と、ページの共有によるゲストの招待の両方に当てはまる。リンクを転送された人が、本人の代わりに入るのを防ぐ。
+  - 受け入れる時に、ログインしているアカウントの今のメールアドレスが、招待の宛先と同じかを確かめる。違えば 403（`invitation_email_mismatch`）を返し、宛先のアドレスでログインし直すよう案内する。アカウントがなければ、宛先のアドレスで登録してもらう。形は [Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 8.1 節と同じである。
+  - 宛先が、本人が変更する前のアドレスなら、今のアドレスあてに招待し直してもらうよう案内する（[security.md](security.md) の 7.2 節）。
+  - 本家が宛先を確かめるかは、文書では分からなかった（未検証）。
 
 ### 2.3 ゲストの上限
 

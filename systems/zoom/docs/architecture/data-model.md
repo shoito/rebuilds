@@ -139,6 +139,8 @@ CREATE POLICY org_isolation ON app.<t>
 | `resolve_calendar_connection(connection_id)` | `tenant_resolver` | カレンダーの変更の通知の受け口（`/hooks/calendar/{provider}/{connection_id}`）。`org_id` | [scheduling-and-calendar.md](scheduling-and-calendar.md) の 6.3 節 |
 | `scheduler_due_orgs(kind, until)` | `tenant_resolver` | Worker の定期の処理（保持の削除、集計、カレンダーの毎日の取り込み、Webhook の受け口の再確認、持ち主のいない開催の確認）で、対象の行がある `org_id` の一覧だけを返す。Worker は組織ごとに文脈を設定して回す | ADR-0058 |
 
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、`app` だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて上の表と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+
 ### 2.4 `global` スキーマ（RLS の外）の表とその理由
 
 ADR-0058 の「組織に属さない表」。新しい表を `global` に置くときは、ここに理由と `app` のロールの権限を書く（書かなければ CI で失敗する）。

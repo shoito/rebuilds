@@ -183,6 +183,8 @@ stateDiagram-v2
 
 - パスワードは持たない。SMS の一時コードはログインに使わない（電話番号の乗っ取りでログインされない）。電話番号は確認の水準と連絡にだけ使う。
 - セッション：アプリは端末の鍵で署名する更新のトークン（30 日、使うたびに回す）と 15 分のアクセスのトークン。Web は HttpOnly の cookie で、操作がなければ 30 分、最長 12 時間。形は Mercari の題材の [ADR-0066](../../../mercari/docs/decisions/0066-sign-in-sessions-and-devices.md) を引き継ぐ。
+- **更新の再送**（2026-12-25 に追加）：使用済みの更新のトークンが、同じ端末の鍵の署名付きでもう一度届き、次のトークンがまだ使われていない場合は、最初と同じ応答を返す。応答が通信の途中で失われると、アプリは前のトークンを再送するしかないためである。時間の制限は設けない。署名には端末から取り出せない鍵が要るので、トークンを複製しただけの人は応答を受け取れない。次のトークンが使われた後に届いたら再使用とみなし、そのセッションを取り消して本人に知らせる。
+  - 判定の順、応答の保存（`refresh_tokens.token_ct`）、アプリの側の決まりは、Mercari の題材の [accounts-and-devices.md](../../../mercari/docs/architecture/accounts-and-devices.md) の 5.2 節と同じである。先に `sessions` の行をロックし、取り消されていないことを確かめてから応答する。「これは私ではない」と `takeover_lock` の側も、先に同じ行を書く。
 - **セッションを作る時は、同じトランザクションで、使った手段を見直す。** 口座の行（`accounts`）を `FOR SHARE` で取り、使ったパスキー・TOTP・メールアドレスが今もこの口座のものであることを見てから書く。手段を確かめた後に、5.4 節の見直しで、その手段が取り消されることがある。`takeover_lock` の側は、口座の行をロックして制限の行を書き、その後の文でセッションを終える（2026-12-24 に足した）。
 - 端末の一覧は、端末の名前、最後に使った時刻、登録の時刻を出し、本人が取り消せる。取り消すとその端末のセッションとパスキーを無効にする。
 
@@ -345,6 +347,8 @@ stateDiagram-v2
 | PROP-KYC-006 | 性質 | API キーの署名の要求で、出金・宛先・キーの管理の経路に届くもの 0 |
 | PROP-KYC-007 | 性質 | 本人と、入り込んだ者の任意の操作の列（ログインと手段の追加が、`takeover_lock` と同時に走る場合を含む）で、`takeover_lock` を外した後に、本人が残すと言っていないパスキー・TOTP・連絡先・API キー・宛先・出金の口座・セッションを使えるもの 0 |
 
+| PROP-KYC-008 | 性質 | 更新のトークンの任意の使い方の列（応答が失われる、同時に 2 つ送る、間に取り消す場合を含む）で、だれもトークンを複製していなければ本人はログアウトしない。次のトークンが使われた後に前のトークンが届いたら、そのセッションのどのトークンも使えない（2026-12-25 に追加） |
+
 - 障害の注入：`kyc-sim` の時間切れ・重複の Webhook・照会との食い違い、`relay` の停止（写しの期限で止まる）。
 - E2E：口座の開設（`kyc-sim`）→ パスキーの追加 → 出金が 72 時間拒まれる → 時刻を進めて受ける。
 
@@ -398,6 +402,7 @@ stateDiagram-v2
 | `organizations`・`beneficial_owners` | core・kyc-vault | 法人番号、名称（core）。実質的支配者の個人の項目（kyc-vault） |
 | `passkeys` | core | `credential_id`、`account_id`、`device_id`、`public_key`、`sign_count`、`created_at`、`revoked_at` |
 | `devices`・`sessions` | core | `device_id`、`account_id`、`name`、`last_seen_at`。`session_id`、`device_id`、`expires_at` |
+| `refresh_tokens` | core | `token_hash`、`session_id`、`issued_at`、`rotated_at`、再送に返す応答の暗号文（2026-12-25 に追加） |
 | `cooldowns` | core | `account_id`、`reason`、`started_at`、`ends_at` |
 | `api_keys` | core | `key_id`、`account_id`、`public_key`、`scopes`、`ip_allowlist`、`tier`、`expires_at`、`revoked_at` |
 | `vault_access_log` | kyc-vault | `seq`、`caller`、`purpose`、`account_id`、`field_kinds`、`at`、`prev_hash`、`hash` |

@@ -186,6 +186,7 @@ CREATE POLICY tenant_isolation ON <t>
 
 - **5 つの関数の持ち主は、専用の役割 `tenant_resolver`（ログインなし）にする**（2026-12-25 に足した）。関数が読む表（`tenants`、`api_keys`、`live_tickets`、`replay_tickets`、`sessions`、`crawl_host_turns`）だけに、`TO tenant_resolver USING (true)` の方針と、使う列だけの GRANT を持つ。`BYPASSRLS` はない。前は、持ち主を決めていなかった。表の持ち主のままだと、`FORCE` のために、関数の中でも RLS が効く。テナントを決める前で設定がないから、エラーになる（手元の PostgreSQL 17 で確かめた）。そのままなら、API キーの照合も、ホストの喪失の後始末もできない。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を、`app.tenant_id` のない接続から 1 つずつ呼び、決めた列の行が返ることを確かめる。持ち主が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の持ち主でもないことも見る（2026-12-25 に足した）。
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、表の「使う者」の役割だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 
 - 運用の表は、役割の許可の一覧で守る。RLS の外に置いてよい表の一覧は [tenancy-and-access.md](tenancy-and-access.md) の 6 節で、増やすにはセキュリティの承認が要る。
 - `hosts` などのホストの表は、テナントの列を持たない。ホストからテナントへは、`sessions` を通してだけたどれる。

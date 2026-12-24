@@ -99,6 +99,29 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | `app_list_active_installations(app_id)` | 運用者がアプリを止めた時に、各ワークスペースの管理者へ知らせるジョブ | [apps.md](apps.md) の 14.2 節 |
 | `scheduler_due_items(kind, until, limit)` | 期限の来た行の `workspace_id` と主キーだけを返す。予約送信、リマインダー、保存のリマインド、メールの予定、アプリの配送の再試行、ファイルの GC と再スキャン。Worker は受け取った `workspace_id` でコンテキストを設定してから、行を RLS の下で読み直す | 各表の索引の節 |
 
+**`SECURITY DEFINER` の関数の作り方**（2026-12-25 に追加）。この種の関数は、呼び出した側ではなく所有者の権限で動く。次の 3 つを守る。
+
+1. **参照する表を固定する。** 関数の定義に `SET search_path = public, pg_temp` を付ける（`search.*` の関数は `search, pg_temp`）。付けないと、呼び出した側が作った同じ名前の一時表を、関数が読んでしまう。`pg_temp` は最後に書く。省くと、一時表が最初に探される。
+2. **呼べるロールを絞る。** PostgreSQL は、新しい関数の `EXECUTE` を、すべてのロール（`PUBLIC`）に与える。これを外し、使うロールだけに与える。このサービスでは `app` だけである。作成と別のトランザクションにすると、その間はどのロールからも呼べる。
+3. **CI で確かめる。** `pg_proc` から `SECURITY DEFINER` の関数をすべて取り出し、`search_path` と、`EXECUTE` を持つロールを、上の表と比べる。表にない関数があれば失敗にする。
+
+```sql
+BEGIN;
+CREATE FUNCTION auth_resolve_api_token(p_token_id uuid)
+  RETURNS TABLE (workspace_id uuid, secret_hash bytea)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = public, pg_temp
+  AS $$ SELECT t.workspace_id, t.secret_hash FROM api_tokens t WHERE t.id = p_token_id $$;
+REVOKE EXECUTE ON FUNCTION auth_resolve_api_token(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION auth_resolve_api_token(uuid) TO app;
+ALTER FUNCTION auth_resolve_api_token(uuid) OWNER TO tenant_resolver;
+COMMIT;
+```
+
+- 1 と 2 の問題と、上の書き方で両方が防げることを、手元の PostgreSQL 17 で確認した。書き方は PostgreSQL の文書に従う（[CREATE FUNCTION](https://www.postgresql.org/docs/17/sql-createfunction.html) の「Writing SECURITY DEFINER Functions Safely」、2026-12-25 に確認）。
+- `search_path` に書いたスキーマに、ほかのロールが表や関数を作れないようにする。作れると、1 の対策が効かない。
+- RLS のポリシーの中で使う関数は、その表を読むすべてのロールに `EXECUTE` が要る。トリガーの関数は、だれにも与えなくても動く（同じく PostgreSQL 17 で確認した）。
+
 ### 2.4 命名
 
 - テーブル名は複数形の snake_case（`channel_members`）。列名は snake_case。
@@ -152,6 +175,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | `jwks.private_key` | Better Auth の JWT プラグインの暗号化 | |
 | `app_credentials.signing_secret_enc` ほか | KMS の `apps` キーでエンベロープ暗号化 | HMAC の署名に使うので復号が要る（[apps.md](apps.md) の 8 節） |
 | `app_bot_token_handoffs.token_enc` | KMS の `apps` キー | ボットのトークンの平文を 10 分だけ置く |
+| `api_tokens.refresh_response_enc`（2026-12-25 に追加） | 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導出した鍵。保存しない | 再送に、最初と同じ応答を返す（[apps.md](apps.md) の 5.3 節） |
 
 - **照合だけに使う秘密は、ハッシュだけを置く**（SHA-256、定数時間で比べる）：OTP・検証の値、招待のトークン、API トークン、Incoming Webhook の秘密、旧い `client_secret`、WebSocket のチケット（Valkey）。
 - ワークスペースごとの鍵（EKM）は将来の選択肢（ADR-0017）。入れるときは、本文の列（`messages.body`）から暗号化する。

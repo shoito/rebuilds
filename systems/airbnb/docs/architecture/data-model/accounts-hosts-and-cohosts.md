@@ -17,7 +17,7 @@ erDiagram
     users ||--o{ devices : "uses (up to 20)"
     users ||--o{ sessions : "signs in"
     devices ||--o{ sessions : "app session on"
-    sessions ||--|{ refresh_tokens : "rotates"
+    sessions ||--o{ refresh_tokens : "rotates"
     sessions ||--o{ step_ups : "proves"
     users ||--o| account_erasure_jobs : "erased by"
     users ||--o{ user_blocks : "blocks"
@@ -133,7 +133,7 @@ erDiagram
 | 1 つの宛先に有効なアカウントは 1 つ | `users (email_hmac)`・`users (phone_hmac)` の部分一意（`status <> 'deleted'`）。停止の間と、退会の猶予の間も押さえる。守る物（[delivery.md](../delivery.md) の 5.2 節） |
 | ホストのアカウントの `owner` は 1 人 | `host_members (host_account_id) WHERE role = 'owner' AND removed_at IS NULL` の部分一意 |
 | 同じ人は同じホストのアカウントに 1 回 | `host_members (host_account_id, user_id) WHERE removed_at IS NULL` の部分一意 |
-| 更新のトークンの再使用の検出 | `refresh_tokens.used_at` が入った行が、60 秒の外か、次のトークンが使われた後に来たら、`sessions.revoked_at` を書く（系列の取り消し） |
+| 更新のトークンの再使用の検出 | `refresh_tokens` にあるトークンが届いたら、`sessions.revoked_at` を書く（系列の取り消し）。`sessions.previous_refresh_hash` と一致するトークンは再送とみなし、同じ応答を返す |
 | 大事な操作の強い確認 | `step_ups` の直近 10 分の行を `requireStepUp(session, action)` が読む（DT-ACC-001） |
 | 送金の待ち | `payout_waits` を変更と同じトランザクションで書く。`payout-batcher` は `identity.payoutWaitUntil(host_account)` を読む。`host_accounts.locked_at` がある間は、終わりのない待ちを返す（[ledger-and-payouts.md](ledger-and-payouts.md) の `payout_holds` と両方） |
 
@@ -282,6 +282,9 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `strength` | `text` | NOT NULL | — | `strong`・`federated`・`otp`・`otp2`・`recovery` |
 | `access_token_hash` | `bytea` | NOT NULL | — | 今のアクセスのトークン（Web は Cookie の値）の SHA-256 |
 | `access_expires_at` | `timestamptz` | NOT NULL | — | 15 分（Web は 14 日の未使用） |
+| `refresh_token_hash` | `bytea` | NULL | — | 今の更新のトークンの SHA-256。Web は NULL（2026-12-25 に追加） |
+| `previous_refresh_hash` | `bytea` | NULL | — | 最後に使った更新のトークンの SHA-256。同じトークンが再び届いたら、再送とみなす（2026-12-25 に追加） |
+| `refresh_ct` | `bytea` | NULL | — | 今の更新のトークンと、同時に発行したアクセスのトークンを、1 つ前のトークンから導出した鍵で暗号化した値。鍵は保存しない。入れ替えるたびに書き換える（[accounts.md](../accounts.md) の 5.2 節。2026-12-25 に追加） |
 | `logged_in_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_used_at` | `timestamptz` | NOT NULL | `now()` | |
 | `idle_expires_at` | `timestamptz` | NOT NULL | — | アプリ 90 日（ホストのアカウントの `owner` は 30 日）、Web 14 日 |
@@ -290,29 +293,25 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `revoke_reason` | `text` | NULL | — | `logout`・`device_revoked`・`reuse_detected`・`locked`・`member_removed`・`not_me` |
 
-- キー：PK `(id)`。UK `(access_token_hash)`。FK `user_id → users`、`device_id → devices`。
+- キー：PK `(id)`。UK `(access_token_hash)`、`(refresh_token_hash)`、`(previous_refresh_hash)`。FK `user_id → users`、`device_id → devices`。
 - 索引：`(user_id) WHERE revoked_at IS NULL` — 一覧と一括の取り消し。
-- CHECK：`kind IN (...)`、`strength IN (...)`、`(kind = 'app') = (device_id IS NOT NULL)`。
+- CHECK：`kind IN (...)`、`strength IN (...)`、`(kind = 'app') = (device_id IS NOT NULL)`、`(kind = 'app') = (refresh_token_hash IS NOT NULL)`。
 - 写し：Valkey の `sess:{token_hash}`（15 分。[stores.md](stores.md) の 1 節）。取り消しは行と outbox の事象を書き、コミットの後に鍵を消す。事象を受けた処理が、もう一度消す（5 秒）。写しの作り方は [accounts.md](../accounts.md) の 5.2 節。
 - 作る時は、同じトランザクションで `users` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（同じ節）。
 - RLS：本人。サービス：`notifier`（`user_id`・`device_id`・2 つの期限・`revoked_at` の読み出しだけ。プッシュを送る直前の確かめ。2026-12-25 に足した）。区分：O。保持：失効から 1 年。S1 の量：生きている行 500 万。
 
 ### 3.8 `refresh_tokens`
 
-更新のトークンの履歴。再使用の検出に使う（[accounts.md](../accounts.md) の 5.2 節）。
+使用済みの更新のトークンの履歴。再使用の検出に使う（[accounts.md](../accounts.md) の 5.2 節）。今のトークンと最後に使ったトークンは `sessions` に持ち、ここには、次の入れ替えの時に移す（2026-12-25 に変更）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `token_hash` | `bytea` | NOT NULL | — | 256 ビットのトークンの SHA-256 |
 | `session_id` | `uuid` | NOT NULL | — | |
-| `issued_at` | `timestamptz` | NOT NULL | `now()` | |
-| `used_at` | `timestamptz` | NULL | — | 入れ替えに、最初に使った時刻 |
-| `replaced_by_hash` | `bytea` | NULL | — | 次のトークン（60 秒の中の送り直しに、その行の `token_ct` から同じ答えを返す） |
-| `token_ct` | `bytea` | NULL | — | このトークンと、一緒に出したアクセスのトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts.md](../accounts.md) の 5.2 節。2026-12-25 に足した） |
+| `used_at` | `timestamptz` | NOT NULL | `now()` | ここに移した時刻 |
 
-- キー：PK `(token_hash, issued_at)`（分割の鍵を含む）。FK なし（分割の表）。索引：`(session_id)`。
-- CHECK：`used_at IS NULL OR token_ct IS NULL`（2026-12-25 に足した）。
-- 分割：`issued_at` の日。30 日で区切りを落とす。30 日より古いトークンの再使用は「知らないトークン」として拒む（系列は取り消さない）。
+- キー：PK `(token_hash, used_at)`（分割の鍵を含む）。FK なし（分割の表）。索引：`(session_id)`。
+- 分割：`used_at` の日。30 日で区切りを落とす。30 日より前に使ったトークンが届いたら「知らないトークン」として拒む（系列は取り消さない）。
 - RLS：サービス（`identity`）。区分：S。
 - S1 の量：1 日 300 万行（日次の利用者 30 万 × 10 回の更新。初期見積もり）、30 日で 9,000 万行。大きいので E2 の負荷試験で Valkey へ移すかを決める（[data-model.md](../data-model.md) の 9 節）。
 

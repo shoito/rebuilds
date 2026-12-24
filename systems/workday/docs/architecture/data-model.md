@@ -92,6 +92,8 @@ DB のロール（人事の Aurora）：
 保管庫の Aurora のロール：`vault_migrator`（所有者）、`vault_app`（vault-api・vault-docgen。RLS の対象）、`vault_purger`（削除の実行。`mn_deletions` の行のあるトランザクションだけ）。人のロールは DB に入れない（[ADR-0053](../decisions/0053-operator-access-and-vault-break-glass.md)）。
 
 - RLS の前に行を引く処理は、`SECURITY DEFINER` の関数だけで行い、`tenant_id` と ID だけを返す。一覧：`resolve_tenant_by_host(host)`（`tenant_hostnames` はテナントの外なので読むだけ）、`auth_resolve_session(token_hash)`（Better Auth の表）、`resolve_terminal_by_key(key_hash)`（打刻機の鍵）、`resolve_api_client(client_id)`、`tenant_key_for_current()`（`tenant_keys` の現在のテナントの行）。足すときは本書を更新する。
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、`app` だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて上の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+  - 有効日付の書き込みの関数を `SECURITY DEFINER` にする場合（E1 の `temporal-constraints-poc` で決める）も、同じにする。
 
 ### 3.3 RLS の例外（テナントの外の表）
 

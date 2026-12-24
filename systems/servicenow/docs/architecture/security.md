@@ -285,7 +285,7 @@ KMS の鍵は、セルごと・用途ごとに持ち、どれもマルチリー�
 | 成り代わり（`impersonation_session`）、サポートの参照の許可（`support_access_grant`）、テナントの削除の記録（`tenant_deletion_run`） | 監査の履歴と同じ（7 年） | 削除 | L4・L5 |
 | 変更のリスクの評価・CAB・影響の写し（`change_risk_assessment`、`cab_*`、`change_impact_snapshot`）、ナレッジのバージョン | 監査の履歴と同じ（7 年）。変更・記事が残る間は残す | 削除 | L4 |
 | リーガルホールド（`legal_hold`） | 解除の後 7 年 | 削除 | L4・L5 |
-| API のクライアントのシークレット・トークン（ハッシュ）（`api_client_secret`、`oauth_token`、`oauth_refresh_family`） | 失効・期限切れの後 30 日 | 削除 | — |
+| API のクライアントのシークレット・トークン（ハッシュ）（`api_client_secret`、`oauth_token`、`oauth_refresh_family`、`oauth_used_refresh_token`） | 失効・期限切れの後 30 日（`oauth_used_refresh_token` は期限まで） | 削除 | — |
 | フローの外への呼び出しの結果（`webhook_result`） | 90 日（フローの実行と同じ） | 削除 | — |
 | 抑えたトリガーの記録（`flow_trigger_suppressed`） | 30 日 | 削除 | — |
 | 正しさの監視・索引の突き合わせの結果（`correctness_check_run`、`search_reconcile_run`） | 90 日 | 削除 | — |

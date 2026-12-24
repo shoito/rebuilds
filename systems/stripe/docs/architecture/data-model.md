@@ -131,6 +131,7 @@ RLS を掛けない（テナントの外の）テーブルは次だけ。**こ�
 - RLS の前に行を引く必要がある処理は、`SECURITY DEFINER` の関数だけで行い、`account_id` と ID だけを返す。一覧：`auth_resolve_api_key`、`auth_list_member_accounts`、`auth_resolve_invitation`（[data-model/accounts-and-keys.md](data-model/accounts-and-keys.md)）、`resolve_by_connector_ref`、`resolve_by_acquirer_txn`（[data-model/payments.md](data-model/payments.md)）、`resolve_virtual_account`、`resolve_refund_input`（[data-model/payment-methods.md](data-model/payment-methods.md)）、`resolve_konbini_voucher`（[data-model/checkout.md](data-model/checkout.md)）。足すときは本書を更新する。
 - **関数の所有者は、どれも専用のロール `tenant_resolver` にする**（3.2 節。2026-12-25 に足した）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。加盟店を決める前で `app.account_id` がないから、どの関数もエラーになる（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を、`app.account_id` のない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使うロール（`auth_*` は `auth`、`resolve_*` は `app`）だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - `fee_schedules` と `ledger_accounts` は RLS を掛けたうえで、方針を 2 つにする：`account_id = 現在のアカウント`（読み書き）と、`account_id IS NULL`（読み取りだけ）。
 
 ### 3.4 テスト環境と本番環境

@@ -111,6 +111,7 @@ DB のロール：
 - **所有者を専用のロールにする理由**（2026-12-25 に足した）：この節は所有者を決めておらず、各表の節には `platform` や `mgmt_app` の関数と書いていた。`migrator` や `mgmt_app` のままだと、関数の中でも RLS が効き、テナントを決める前なのでエラーになる（手元の PostgreSQL 17 で確かめた）。`platform` なら動くが、RLS を迂回できるので、関数の書き誤りが、全テナントの全部の表に届く。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - `relay` が呼ぶ、`audit_events.prev_hash` を設定する関数も、同じ所有者にする（2026-12-25 に足した）。
 - CI は、上の関数を、テナントのコンテキストのない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、表の「呼ぶロール」（`prev_hash` の関数は `relay`）だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 
 ### 2.4 命名
 

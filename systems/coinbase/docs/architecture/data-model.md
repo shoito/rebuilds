@@ -22,12 +22,12 @@
 | [data-model/withdrawals.md](data-model/withdrawals.md) | 出金と事象、取引の試み、承認、宛先の許可の一覧、ETH のレーン | 6 |
 | [data-model/chain-nodes.md](data-model/chain-nodes.md) | ノード、頭、2 台の合意、外部の見張り、手数料の見積もり、放送、入金の読み進みの位置 | 7 |
 | [data-model/fiat-banking.md](data-model/fiat-banking.md) | 振込先の口座番号、日本円の入金・出金と事象、出金のバッチ、信託の依頼、銀行の営業日 | 8 |
-| [data-model/accounts-and-kyc.md](data-model/accounts-and-kyc.md) | 口座、制限と理由の表、法人、パスキー・端末・セッション、出金の待ち、API キー、保持の延長。`kyc-vault` の人・申告・確認・実質的支配者・銀行の口座・読み出しの監査 | 10（`kyc-vault` 6） |
+| [data-model/accounts-and-kyc.md](data-model/accounts-and-kyc.md) | 口座、制限と理由の表、法人、パスキー・端末・セッション、出金の待ち、API キー、保持の延長。`kyc-vault` の人・申告・確認・実質的支配者・銀行の口座・読み出しの監査 | 11（`kyc-vault` 6） |
 | [data-model/compliance-and-surveillance.md](data-model/compliance-and-surveillance.md) | スクリーニング、制裁の照合、トラベルルール、取引の監視と案件と届出。不公正取引の監視の規則・兆し・案件・措置、口座のつながり、役職員の取引、重要な情報 | 21（`kyc-vault` 1） |
 | [data-model/regulatory-and-config.md](data-model/regulatory-and-config.md) | `legal.*` の変更の記録、法令の言葉、報告の定義と実行、外部への委託の台帳、署名つきの設定のバンドル | 7 |
 | [data-model/ops-and-observability.md](data-model/ops-and-observability.md) | outbox、運用者の権限と操作、金庫の表示、CS の参照の数、自動の停止、見張りの口座、DR の記録、キャパシティのレビュー。`watch` の DynamoDB と、Aurora の外の置き場所（MSK、Valkey、S3、AppConfig） | 9（`kyc-vault` 1、DynamoDB 2） |
 
-合計：Aurora の 125 表（core 98、ledger 19、kyc-vault 8。`outbox` は core と ledger に 1 つずつ）。署名の境界の記録 6（`tripwire_events` の写しを含む）、`watch` の DynamoDB 2。ER 図は 15 個（領域ごとに 14 個、4 節の全体図 1 個）。5 節の道筋の図は `sequenceDiagram` 2 個と `flowchart` 1 個。
+合計：Aurora の 126 表（core 99、ledger 19、kyc-vault 8。`outbox` は core と ledger に 1 つずつ）。署名の境界の記録 6（`tripwire_events` の写しを含む）、`watch` の DynamoDB 2。ER 図は 15 個（領域ごとに 14 個、4 節の全体図 1 個）。5 節の道筋の図は `sequenceDiagram` 2 個と `flowchart` 1 個。
 
 ## 2. 置き場所
 
@@ -72,6 +72,7 @@ DB の中のスキーマは `public` の 1 つ。表は持ち主のパッケー�
 | core | 同 | `fiat_payout_batches`、`trust_instructions` | サービス |
 | core | 同 | `business_calendars` | 公開（設定） |
 | core | 口座 | `accounts`、`passkeys`、`devices`、`sessions`、`cooldowns`、`api_keys` | 本人 |
+| core | 同 | `refresh_tokens` | サービス（`identity`） |
 | core | 同 | `account_restrictions` | 本人（理由のコードと種類だけ。立てた者と案件は運用の画面） |
 | core | 同 | `restriction_reasons` | サービス（設定） |
 | core | 同 | `organizations`、`retention_holds` | サービス |
@@ -126,6 +127,7 @@ CREATE POLICY svc_rw ON <t> TO <svc_role_1>, <svc_role_2>   -- allowlist per tab
 - 運用者は RLS を外さない。`ops-api` が案件に結んだ期限つきの権限（`operator_grants`）を確かめ、持ち主のサービスの API を呼ぶ（[ADR-0065](../decisions/0065-operator-access-and-cs-view-scope.md)）。
 - **ledger**：利用者の役割は ledger のクラスタに経路を持たない。残高・明細の照会は `ledger` の API が `account_id` で絞って返す。
 - **kyc-vault**：表への `SELECT` を誰にも与えない。`SECURITY DEFINER` の関数（`nameKanaMatches` など）だけを役割ごとに `EXECUTE` で許し、関数が `vault_access_log` に行を書く（[ADR-0054](../decisions/0054-kyc-vault-purpose-api-and-retention.md)）。
+  - **関数の作り方**（2026-12-25 に追加）：これらの関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使う役割だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて許可の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - **公開の表**（RLS なし）：`instrument_configs`、`candles`、`daily_volume_publications`（`published_at` のある行）、`fee_schedules`、`business_calendars`、`regulatory_terms`。
 - CI のスキーマの検査は、全表が 3.1 節の一覧にあること、本人の表に FORCE RLS と方針があること、全表に区分（3.6 節）と保持（3.8 節）があることを確かめる（roadmap の E1）。
 

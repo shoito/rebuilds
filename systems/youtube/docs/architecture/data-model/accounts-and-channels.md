@@ -235,13 +235,14 @@ erDiagram
 | `sessions.device_key_thumbprint` | `bytea` | NULL | — | アプリの端末の鍵（JWK の thumbprint） |
 | `sessions.asn`・`country` | `integer`・`text` | NULL | — | 場所の急な変化の判定。IP アドレスは持たない（`login_records` に分ける） |
 | `sessions.created_at`・`last_seen_at` | `timestamptz` | NOT NULL | `now()` | |
+| `sessions.at_hash`・`at_expires_at` | `bytea`・`timestamptz` | NOT NULL | — | 今のアクセスのトークンの SHA-256 と期限（15 分）。更新のトークンと同じトランザクションで書く。Valkey の写しがない時と、写しと合わない時に、これと比べる（[accounts-and-safety.md](../accounts-and-safety.md) の 5.3 節。2026-12-25 に追加） |
 | `sessions.expires_at` | `timestamptz` | NOT NULL | — | 今の更新のトークンの期限。回すたびに書く。プッシュを送る直前の確かめに使う（2026-12-25 に足した） |
 | `sessions.step_up_at` | `timestamptz` | NULL | — | 直近の 2 要素の再確認（重い操作は 10 分以内） |
 | `sessions.revoked_at`・`revoke_reason` | `timestamptz`・`text` | NULL | — | `logout`・`reuse_detected`・`locked`・`password_changed` |
 | `refresh_tokens.token_hash` | `bytea` | NOT NULL | — | SHA-256（32 バイト） |
 | `refresh_tokens.family_id`・`session_id` | `uuid` | NOT NULL | — | |
 | `refresh_tokens.issued_at`・`expires_at` | `timestamptz` | NOT NULL | — | 30 日（未使用 14 日） |
-| `refresh_tokens.used_at` | `timestamptz` | NULL | — | 最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は再利用とみなして、系列の全部を失効する |
+| `refresh_tokens.used_at` | `timestamptz` | NULL | — | 最初に使った時刻。次のトークンが使われるまでの再送には同じ応答を返し（Web は 60 秒以内）、それ以外の 2 回目は再利用とみなして、系列をすべて失効する |
 | `refresh_tokens.token_enc` | `bytea` | NULL | — | このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts-and-safety.md](../accounts-and-safety.md) の 5.3 節。2026-12-25 に足した） |
 
 - キー：`sessions` PK `(session_id)`。`refresh_tokens` PK `(token_hash)`、FK `session_id → sessions`。

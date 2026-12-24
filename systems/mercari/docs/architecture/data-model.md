@@ -166,6 +166,7 @@ CREATE POLICY party_read ON <t> FOR SELECT
 - 2 者の表は `buyer_id`・`seller_id` を行に持つ（子の表も写しを持つ）。書き込みは利用者の要求でも遷移の関数を通り、サービスの役割で書く。
 - `current_setting` の `missing_ok` を使わない（`app.actor_id` も `app.service` もなければ失敗する）。
 - アプリの DB の役割は表の持ち主でなく、`BYPASSRLS` を持たない。`BYPASSRLS` はマイグレーションの役割だけ（ledger の仕訳の表は `ledger_owner` が持ち、`ledger_migrator` も書き換えられない）。
+- **関数の作り方**（2026-12-25 に追加）：`SECURITY DEFINER` の関数（`lock_parties()` の 1 つだけ）には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、`transactions` だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて許可の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - 運用者は RLS を外さない。`ops-api` が案件に結んだ JIT の権限（`ops_grants`）を確かめ、持ち主のサービスの API を呼ぶ（[ADR-0070](../decisions/0070-operator-access-vault-reveal-and-audit.md)）。
 
 **公開の表（RLS なし）**：`profiles`、`listings`、`listing_photos`、`listing_comments`、`reputation`（数の列だけ GRANT）、`ratings` の `published`（方針で絞る）と、設定の表（`kyc_gates`、`catalog_versions`、`categories`、`brands`、`brand_aliases`、`fee_tables`、`fee_table_rows`、`shipping_rate_tables`、`shipping_rates`、`bank_master`、`bank_calendar`）。出品とコメントは `listingVisible()` で絞る。

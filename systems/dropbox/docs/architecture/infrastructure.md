@@ -83,25 +83,25 @@ ADR-0047。
 
 ## 3. ECS サービスと配置
 
-ADR-0047。すべて Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。台数は [capacity.md](capacity.md) の 5 節。
+ADR-0047。すべて Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。台数は [capacity.md](capacity.md) の 5 節。DB のロールの名前と権限は、[data-model.md](data-model.md) の 3.4 節を正とする（2026-12-25 に名前をそろえた。以前は、この表だけが `app`・`blocks`・`maintenance` などの別の名前を使っていた）。
 
 | サービス | 役割 | DB のロール | スケールの指標 |
 | --- | --- | --- | --- |
-| `api` | 公開 API と自社のクライアントの API。木の読み出し、commit、`list/continue`、共有、復元、管理、署名つき URL。`packages/committer` | `app`（RLS） | CPU 50%、要求数 |
-| `link` | 共有リンクの解決 | `app`、`link_resolver`（X2） | CPU |
+| `api` | 公開 API と自社のクライアントの API。木の読み出し、commit、`list/continue`、共有、復元、管理、署名つき URL。`packages/committer` | `api`、`committer`、`access` | CPU 50%、要求数 |
+| `link` | 共有リンクの解決 | `link`（X2） | CPU |
 | `auth` | ログイン、SSO、SCIM、OAuth、端末の登録と更新、端末の状態の確かめ | `auth`（RLS の外のスキーマ） | CPU |
-| `notify` | WebSocket の終端と合図、取り消しの合図での切断 | なし（Valkey だけ） | タスクあたりの接続の数（目標 20,000） |
+| `notify` | WebSocket の終端と合図、取り消しの合図での切断 | `api`（接続した時に、`auth_verify_token()` でトークンを確かめるだけ） | タスクあたりの接続の数（目標 20,000） |
 | `relay` | outbox → Valkey の合図、SNS・SQS | `relay`（X4） | outbox の最古の行の年齢 |
-| `worker-block-verifier` | `incoming` の確かめ、写し、索引 | `blocks` | キューの最古の年齢 |
-| `worker-block-gc`、`worker-block-scrubber` | GC、照合 | `maintenance`（X3） | 時刻と残り |
-| `worker-preview-orchestrator` | プレビュー・抽出・検査のジョブ、署名つき URL の発行、出力の確かめ | `app` | キューの年齢 |
+| `worker-block-verifier` | `incoming` の確かめ、写し、索引 | `verifier` | キューの最古の年齢 |
+| `worker-block-gc`、`worker-block-scrubber` | GC、照合 | `gc`、`scrubber`（X3） | 時刻と残り |
+| `worker-preview-orchestrator` | プレビュー・抽出・検査のジョブ、署名つき URL の発行、出力の確かめ | `preview` | キューの年齢 |
 | `preview-renderer`・`text-extractor`・`content-scanner`（sandbox） | 利用者のファイルを開く変換 | なし | キューの年齢 |
-| `worker-indexer` | OpenSearch へ名前と本文 | `app` | キューの年齢 |
-| `worker-restore-runner` | 復元と巻き戻しのバッチ | `app` | ジョブの残り |
-| `worker-mass-change-detector` | 一斉の変更の検知 | `app` | キューの年齢 |
-| `webhook-sender`（egress） | Webhook の送信 | なし | 同時の送信の数 |
+| `worker-indexer` | OpenSearch へ名前と本文 | `indexer` | キューの年齢 |
+| `worker-restore-runner` | 復元と巻き戻しのバッチ | `committer` | ジョブの残り |
+| `worker-mass-change-detector` | 一斉の変更の検知 | `mass_change` | キューの年齢 |
+| `webhook-sender`（egress） | Webhook の送信 | なし（egress から DB へは届かない。data-model.md の `webhook` との食い違いは DOC-617） | 同時の送信の数 |
 | `worker-export-builder` | フォルダーの ZIP と 1 つの URL のダウンロードの組み立て（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）。`blocks` の読み出しと `exports` の書き込みだけ | なし | キューの年齢 |
-| `worker-*`（その他） | `mailer`、`mobile-push`、`quota`、`activity-exporter`、`lifecycle`、`tenant-purge`、`slo-aggregator`、`dr-content-check` | 用途ごと | キューの年齢 |
+| `worker-*`（その他） | `quota`、`lifecycle`、`tenant-purge`、`slo-aggregator`、`webhook-fanout`、`batch-runner`、`notifier`、`mailer`、`mobile-push`、`activity-exporter`、`dr-content-check` | 順に `quota`、`lifecycle` と `committer`、`purge` と `committer`、`slo`、`webhook`、`committer`、`notifier`。最後の 4 つは未定（DOC-617） | キューの年齢 |
 
 - `packages/committer` はサービスではなくライブラリで、`api` と `worker-restore-runner`・`lifecycle`・`tenant-purge` の中で動く（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
 - 要求を受けるサービス（`api`・`link`・`auth`・`notify`）は中身を通さない。`worker-block-verifier` は S3 の中の写しと属性の読み出しだけを行う（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）。中身を読むのは、sandbox の変換と `worker-export-builder`（解釈せずにつなぐだけ）に限る（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）。

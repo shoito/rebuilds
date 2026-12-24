@@ -23,11 +23,11 @@
 | [data-model/notifications-and-email.md](data-model/notifications-and-email.md) | 通知の規則・テンプレート・1 通、Web Push、送信・受信のメール | 13 |
 | [data-model/cmdb.md](data-model/cmdb.md) | `ci`、属性と識別の規則、識別の値、取り込み元と調整、取り込み、保留と統合、関係 | 18 |
 | [data-model/ui-search-and-reports.md](data-model/ui-search-and-reports.md) | 配置と画面の規則、ポータル、翻訳、検索、レポート、エクスポート、日次の事実 | 18 |
-| [data-model/integrations.md](data-model/integrations.md) | API のクライアントとトークン、冪等のキー、取り込み、Webhook、outbox | 14 |
+| [data-model/integrations.md](data-model/integrations.md) | API のクライアントとトークン、冪等のキー、取り込み、Webhook、outbox | 15 |
 | [data-model/security-and-operations.md](data-model/security-and-operations.md) | テナントの DEK、テナントの監査ログ、サポートの参照、リーガルホールド、正しさの監視、制御の面の DB | 14（セル 5、制御の面 9） |
 | [data-model/stores.md](data-model/stores.md) | DB 以外：Valkey のキー、S3 の配置、OpenSearch の索引、outbox の topic と SQS、Webhook の本文、ファイルの形 | — |
 
-合計 184 テーブル（セルの DB 175、制御の面の DB 9）。ER 図は領域ごとに 15 個（`security-and-operations.md` はセルと制御の面の 2 つ）と、下の 4 節の全体図 1 個、5 節の概念図 1 個。
+合計 185 テーブル（セルの DB 176、制御の面の DB 9）。ER 図は領域ごとに 15 個（`security-and-operations.md` はセルと制御の面の 2 つ）と、下の 4 節の全体図 1 個、5 節の概念図 1 個。
 
 ## 2. 置き場所
 
@@ -118,6 +118,7 @@ RLS を外す・テナントをまたいで読むのは次だけ。**この表�
 
 - 正しさの監視（`correctness_check_run`）と索引の日次の突き合わせの結果（`search_reconcile_run`）は、テナントのコンテキストで動かし、テナントの行として書く（テナントをまたいで読まない。全体の集計はメトリクス）。
 - SQS のメッセージは `tenant_id` を持ち、受け手は処理の始めに `SET LOCAL app.tenant_id` をする。読んだ行の `tenant_id` と違えば止めて SEV2（[security.md](security.md) の 10.1 節）。
+- **関数の作り方**（2026-12-25 に追加）：上の表の 2 つの関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使うロール（順に `engine_scheduler`、`indexer_scan`）だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて上の表と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 
 ### 3.5 ID
 
@@ -196,7 +197,7 @@ RLS を外す・テナントをまたいで読むのは次だけ。**この表�
 | 監査のハッシュの鎖、プラットフォームの監査 | Object Lock（compliance） | `<brand>-audit`（log-archive） |
 
 - 暗号文の列は `bytea`、`*_ciphertext` の名前にし、`dek_version` で `tenant_dek` のバージョンを指す。ハッシュの列は `*_hash`。
-- 例外は `oauth_refresh_family.current_ciphertext` で、鍵は 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導き、保存しない（[api-and-integrations.md](api-and-integrations.md) の 3.1 節。2026-12-25 に足した）。
+- 例外は `oauth_refresh_family.current_ciphertext` で、鍵は 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導出し、保存しない（[api-and-integrations.md](api-and-integrations.md) の 3.1 節。2026-12-25 に追加）。
 
 ### 3.12 DB のロール
 

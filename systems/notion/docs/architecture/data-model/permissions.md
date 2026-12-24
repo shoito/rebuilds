@@ -266,7 +266,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7 |
-| `email` | text | NO | | 小文字 |
+| `email` | text | NO | | 小文字。受け入れる時に、ログインしているアカウントの今のアドレスと比べる（同 2.2 節。2026-12-25 に追加） |
 | `kind` | text | NO | | `workspace`（メンバー）/ `page`（ゲスト） |
 | `role` | text | NO | | 受け入れたときのロール |
 | `page_id` | uuid | YES | | `kind = page` のとき |

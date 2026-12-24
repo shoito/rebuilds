@@ -377,6 +377,7 @@ Better Auth の oauth-provider が発行するトークン。アクセストー�
 | `scopes` | `text[]` | NO | | |
 | `expires_at` | `timestamptz` | NO | | アクセス 1 時間、リフレッシュ 30 日 |
 | `revoked_at` | `timestamptz` | YES | | |
+| `rotated_at`、`rotation_replay_response`、`rotation_replay_expires_at` | `timestamptz`、`text`、`timestamptz` | YES | | リフレッシュだけ。入れ替えた時刻、再送に返す応答（Better Auth が暗号化する）、その期限。60 秒（2026-12-25 に追加） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 一意：`UNIQUE (token)`。索引：`(account_id, client_id)`（一覧と取り消し）、`(expires_at)`（掃除）。
@@ -624,14 +625,18 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `installation_id` | `uuid` | YES | | → `app_installations`（E12） |
 | `secret_hash` | `bytea` | NO | | SHA-256 |
 | `scopes` | `text[]` | NO | | |
-| `expires_at` | `timestamptz` | YES | | 既定は無期限。入れ替えでは旧いトークンに 24 時間後を設定する |
+| `expires_at` | `timestamptz` | YES | | 既定は無期限。入れ替えでは旧いトークンに 24 時間後を設定する。短命のトークンを選んだアプリは 12 時間 |
+| `refresh_secret_hash` | `bytea` | YES | | 短命のトークンを選んだアプリだけ。同時に発行したリフレッシュトークンの SHA-256（2026-12-25 に追加） |
+| `refresh_used_at` | `timestamptz` | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻（2026-12-25 に追加） |
+| `refresh_response_enc` | `bytea` | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（[apps.md](../apps.md) の 5.3 節。2026-12-25 に追加） |
 | `last_used_at` | `timestamptz` | YES | | 1 分に 1 回までにまとめて書く |
 | `revoked_at` | `timestamptz` | YES | | |
 | `created_by_member_id` | `uuid` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 一意：`UNIQUE (id)`（全体。`auth_resolve_api_token(token_id)` が引く）。
-- CHECK：`kind = 'bot'` なら `member_id IS NOT NULL`。
+- 一意：`UNIQUE (workspace_id, installation_id) WHERE refresh_secret_hash IS NOT NULL AND refresh_used_at IS NULL AND revoked_at IS NULL`（使えるリフレッシュトークンは、インストールごとに 1 つ）。
+- CHECK：`kind = 'bot'` なら `member_id IS NOT NULL`。`refresh_used_at IS NULL OR refresh_response_enc IS NULL`。
 - 索引：`(workspace_id, member_id)`、`(workspace_id, installation_id)`（アンインストールで一括失効）。
 - 保持：取り消し・期限切れから 90 日で消す（監査ログは残る）。
 - S1 の規模：数万行。

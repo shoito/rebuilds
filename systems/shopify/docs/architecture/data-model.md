@@ -126,14 +126,31 @@ ALTER TABLE <t> ENABLE ROW LEVEL SECURITY;
 ALTER TABLE <t> FORCE ROW LEVEL SECURITY;
 CREATE POLICY shop_read ON <t> FOR SELECT
   USING (shop_id = current_setting('app.shop_id')::uuid);
-CREATE POLICY shop_write ON <t> FOR INSERT, UPDATE, DELETE
+CREATE POLICY shop_insert ON <t> FOR INSERT TO <app_roles>
+  WITH CHECK (shop_id = current_setting('app.shop_id')::uuid AND sys.shop_writable(shop_id));
+CREATE POLICY shop_update ON <t> FOR UPDATE TO <app_roles>
   USING      (shop_id = current_setting('app.shop_id')::uuid)
   WITH CHECK (shop_id = current_setting('app.shop_id')::uuid AND sys.shop_writable(shop_id));
+CREATE POLICY shop_delete ON <t> FOR DELETE TO <app_roles>
+  USING (shop_id = current_setting('app.shop_id')::uuid AND sys.shop_writable(shop_id));
+-- shop-mover applies changes while the shop is stopped
+CREATE POLICY move_apply ON <t> TO shop_mover
+  USING      (shop_id = current_setting('app.shop_id')::uuid)
+  WITH CHECK (shop_id = current_setting('app.shop_id')::uuid);
+-- the eraser removes only rows that no longer serve a shop
+CREATE POLICY shop_erase ON <t> FOR DELETE TO shop_eraser
+  USING (shop_id = current_setting('app.shop_id')::uuid AND sys.shop_erasable(shop_id));
 ```
 
 - `current_setting` の `missing_ok` を使わない（`app.shop_id` がなければ失敗する）。
 - `app.shop_id` は、ホスト名（エッジのヘッダーを `domains` で引き直す）、アクセストークン、スタッフのセッション、提供者の Webhook の URL のショップと秘密、ジョブのメッセージの `shop_id` からだけ決める。要求の本文・GraphQL の引数・クエリの文字列から取らない。
-- 書き込みのトランザクションは `beginShopTx` で始め、`SET LOCAL app.shop_id` と `pg_advisory_xact_lock_shared(<shop の 64 ビットのハッシュ>)` を取る。`sys.shop_writable()` は `shop_freeze` に印のあるショップの書き込みを拒む（移し替えの停止。[ADR-0012](../decisions/0012-shop-mover-logical-decoding-and-cutover.md)）。
+- 書き込みのトランザクションは `beginShopTx` で始め、`SET LOCAL app.shop_id` と `pg_advisory_xact_lock_shared(<shop の 64 ビットのハッシュ>)` を取る。**ロックを取った後に `shop_freeze` を読み、印があれば、その場で 503 を返す**（2026-12-25 に足した）。ポリシーの `sys.shop_writable()` は、その後ろの守りである（移し替えの停止。[ADR-0012](../decisions/0012-shop-mover-logical-decoding-and-cutover.md)）。
+  - ポリシーは、操作ごとに 1 つずつ作る。1 つに `INSERT`・`UPDATE`・`DELETE` を並べると、構文のエラーになる。`DELETE` には `WITH CHECK` を付けられないので、`USING` で `shop_writable()` を見る。
+  - ポリシーに止められた `DELETE` は、エラーにならず、0 行になる。ポリシーだけで止めると、消していないのに「消した」と答える。`beginShopTx` が先に断るので、そうならない。
+  - `beginShopTx` は `READ COMMITTED` で開く。`REPEATABLE READ` だと、ロックを待つ前の姿を読み続けるので、待っている間に付いた印が見えない。
+  - どれも、手元の PostgreSQL 17 で確かめた。
+- `shop-mover` は、印がある間も、先のポッドに変更を当てる。片付けの作業は、印がある間に、使わなくなった行を消す。この 2 つには、`shop_mover`・`shop_eraser` だけのポリシーを別に付ける（2026-12-25 に足した）。`session_replication_role = replica` にしても、RLS は止まらない（同じ PostgreSQL で確かめた）。
+- `sys.shop_erasable()` が真になるのは、`shop_freeze` の印が `moving_in`・`moved_out` の時と、`shop_settings.lifecycle_state` が `deleting` の時だけである。売っているショップの行は、片付けの作業には消せない。
 - アプリの DB のロールは表の持ち主でなく、`BYPASSRLS` を持たない。
 - テナントの表への外部キーは `(shop_id, <id>)` の複合で張る（他のショップの行を指せない）。
 
@@ -141,9 +158,9 @@ CREATE POLICY shop_write ON <t> FOR INSERT, UPDATE, DELETE
 
 | 経路 | 中身 | DB のロール | 触れる表 |
 | --- | --- | --- | --- |
-| X1 | システムの作業（引き当ての掃除、照合、照会、予約の公開、保持の削除、文書の作成）。ショップを 1 つずつ `SET LOCAL` して回す。対象のショップは発見の関数で引く（3.4 節） | `sweeper`・`reconciler`・`retention`・`workers` | 各テナントの表 |
+| X1 | システムの作業（引き当ての掃除、照合、照会、予約の公開、保持の削除、文書の作成、ショップの行の片付け）。ショップを 1 つずつ `SET LOCAL` して回す。対象のショップは発見の関数で引く（3.4 節） | `sweeper`・`reconciler`・`retention`・`workers`、`shop_eraser`（移し替えの後の行と、閉店したショップの行を消すだけ。2026-12-25 に足した） | 各テナントの表 |
 | X2 | `relay` の outbox の読み出し | `relay`（`outbox` の SELECT と `UPDATE (relayed_at)` だけ、`BYPASSRLS`） | `outbox`、`sys.outbox_relay_positions` |
-| X3 | `shop-mover` の読み出しと当て | `shop_mover`（公開・スロット、`session_replication_role = replica`） | 全テナントの表（`outbox` を除く）、`sys.shop_*` |
+| X3 | `shop-mover` の読み出しと当て | `shop_mover`（公開・スロット、`session_replication_role = replica`、ポリシー `move_apply`） | 全テナントの表（`outbox` を除く）、`sys.shop_*` |
 
 ### 3.4 発見の索引（X1）
 
@@ -167,6 +184,8 @@ X1 の作業は「どのショップに仕事があるか」を、ショップ�
 - どの関数も行の中身を返さない。CI はこの一覧の外の `shop_id` を先頭にしない索引を拒む。
 - **関数の持ち主は、専用のロール `tenant_resolver`（NOLOGIN）にする**（2026-12-25 に直した）。上の 12 の表だけに、`TO tenant_resolver USING (true)` のポリシーと、使う列だけの GRANT を持つ。`BYPASSRLS` はない。前は、移行のロールが持ち主だった。表の持ち主でもあるので、`FORCE` のために、関数の中でも RLS が効く。`app.shop_id` がないからエラーになる（手元の PostgreSQL 17 で確かめた）。前の形では、どの作業も、仕事のあるショップを見つけられない。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を、`app.shop_id` のない接続から 1 つずつ呼び、ショップの ID が返ることを確かめる。持ち主が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の持ち主でもないことも見る（2026-12-25 に足した）。
+- **関数の作り方**（2026-12-25 に追加）：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、X1 の作業のロールだけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+  - ポリシーの中で使う `sys.shop_writable()` と `sys.shop_erasable()` は、その表を読み書きするすべてのロールに与える。与え忘れると、問い合わせがエラーになる。
 
 ### 3.5 全体とポッドの間（P1〜P5）
 
@@ -637,7 +656,7 @@ erDiagram
 | **PAN をどこにも持たない** | カード番号の列を作らない。`payment_webhook_inbox.body` は保存の前に個人のデータを除く。ログの型は許した欄だけ。CI の走査（Luhn の通る 13〜19 桁）で表・ログ・S3 の書き出しに 0 | [ADR-0006](../decisions/0006-payments-via-providers.md)、[ADR-0067](../decisions/0067-checkout-script-integrity-and-card-testing.md) |
 | **`shop_id` は認証の文脈からだけ、すべての鍵の先頭** | FORCE RLS（3.3 節）、Valkey の `{<shop_id>}:`、S3 の `shops/<shop_id>/`、エッジの鍵の `<shop_short>`、OpenSearch の `routing` と term。鍵を作る関数は `ShopId` を最初の引数に取るものだけ（lint） | [ADR-0003](../decisions/0003-tenancy-and-rls.md)、[ADR-0050](../decisions/0050-edge-cache-keys-and-generations.md) |
 | **移し替えに耐える鍵**：ショップの行・鍵・オブジェクトは移し替えで同じ名前のまま動く | ポッドを鍵に入れない（S3 は動かさない、Valkey の鍵は同じ名前で写す）。全テナントの表の主キーの先頭が `shop_id`（公開の行の絞り込みとレプリカ識別）。`shop_row_counts` と変わった行の照合。暗号文は包み直す | [ADR-0012](../decisions/0012-shop-mover-logical-decoding-and-cutover.md)、[ADR-0066](../decisions/0066-encryption-and-key-layout.md) |
-| **移し替えの停止の中は書かない** | `sys.shop_writable()` を RLS の `WITH CHECK` に置く。停止は排他のアドバイザリーロックと `shop_freeze` | [ADR-0012](../decisions/0012-shop-mover-logical-decoding-and-cutover.md) |
+| **移し替えの停止の中は書かない（追加・更新・削除）** | `beginShopTx` が、ロックの後に印を見て 503 を返す。`sys.shop_writable()` を、追加と更新の `WITH CHECK` と、削除の `USING` に置く（2026-12-25 に直した）。停止は排他のアドバイザリーロックと `shop_freeze` | [ADR-0012](../decisions/0012-shop-mover-logical-decoding-and-cutover.md) |
 | **Webhook の署名** | `X-<Brand>-Hmac-Sha256 = base64(HMAC-SHA256(秘密, 生の本文))`。秘密は `apps.webhook_secret_ciphertext`（2 つまで、入れ替えの 24 時間は両方で署名）。試験のベクトル | [ADR-0061](../decisions/0061-webhook-delivery-and-signing.md) |
 | **Webhook は少なくとも 1 回、重複は ID で除ける** | `webhook_deliveries` の UK（購読 × 事象）、`X-<Brand>-Webhook-Id` は送り直しで同じ、`<brand>_version` は単調。本文は保存しない | [ADR-0061](../decisions/0061-webhook-delivery-and-signing.md)、[ADR-0062](../decisions/0062-webhook-egress-and-payload-custody.md) |
 | **キャッシュの世代は下がらない** | `shop_hosts` の世代の列を下げる更新を拒むトリガー。同じショップの全ホストで同じ値（1 つの関数） | [ADR-0050](../decisions/0050-edge-cache-keys-and-generations.md) |

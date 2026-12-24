@@ -492,11 +492,14 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `access_expires_at` | timestamptz | NO | | |
 | `refresh_token_hash` | text | NO | | SHA-256 |
 | `refresh_expires_at` | timestamptz | NO | | |
+| `used_at` | timestamptz | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える（2026-12-25 に追加） |
 | `replaced_by` | uuid | YES | | 入れ替えた先の行 |
+| `response_encrypted` | bytea | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（[api-and-integrations.md](../api-and-integrations.md) の 3.1 節。2026-12-25 に追加） |
 | `revoked_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | `now()` | |
 
-- PK `(id)`。FK `account_id` → `accounts(id)`、`workspace_id` → `workspaces(id)`。UK `(access_token_hash)`、`(refresh_token_hash)`。
+- PK `(id)`。FK `account_id` → `accounts(id)`、`workspace_id` → `workspaces(id)`。UK `(access_token_hash)`、`(refresh_token_hash)`。CHECK `used_at IS NULL OR response_encrypted IS NULL`。
+- 入れ替える側も取り消す側も、先に `accounts` の行を `FOR NO KEY UPDATE` でロックする（同 3.1 節）。
 - 索引 `(account_id, workspace_id, client_id)`：同意の取り消しで、そのクライアントのトークンを一括で取り消す。
 
 ## account_notification_settings
