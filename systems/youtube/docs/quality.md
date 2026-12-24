@@ -128,7 +128,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **段のやり直し**：作業者を任意の位置で止め、出力が 1 回だけ行った場合と同じになる。Spot の中断を 1 時間に 10% の作業者に注入しても、出力が同じ。
 - **元のファイル**：元のファイルの消去が 3 つの経路の外で起きないことを、消去の経路の検査（S3 の削除の API を呼ぶコードの許可リスト）と、毎週の S3 Inventory とカタログの突き合わせで確かめる。
 - **出来事**：MSK のブローカーの停止、消費者の再起動で、確定の数が変わらない。`event-collector` を、答えを返す前と後のどこで止めても、202 を返した出来事は失われない（PROP-VIEW-007）。
-- **DR の訓練**：切り替えの直前の 1 分に、完了を返したアップロード、置いた拒否の鍵、事業者へ依頼した支払いを入れておく。突き合わせの後、動画は残り（PROP-UPL-006）、止めた動画は再生できず、支払いは 1 回だけになる。大阪へ切り替え、熱い集まりの再生が 2 時間以内に戻る（RTO 2 時間、NFR-009。熱い集まりで満たす解釈は PM・QA の判断待ち）。熱い集まりの外の動画の「処理中」と作り直しの時間、オリジングループの自動の切り替えを記録する（[infrastructure.md](architecture/infrastructure.md) の 7.3 節）。
+- **DR の訓練**：切り替えの直前の 1 分に、完了を返したアップロード、置いた拒否の鍵、事業者へ依頼した支払い、視聴の出来事を入れておく。突き合わせの後、動画は残り（PROP-UPL-006）、止めた動画は再生できず、支払いは 1 回だけになる。大阪で日を締め、数に入っていない時間が画面に出て、東京の分を足した後に、全部の視聴が 1 回だけ数えられている（PROP-VIEW-009）。大阪へ切り替え、熱い集まりの再生が 2 時間以内に戻る（RTO 2 時間、NFR-009。熱い集まりで満たす解釈は PM・QA の判断待ち）。熱い集まりの外の動画の「処理中」と作り直しの時間、オリジングループの自動の切り替えを記録する（[infrastructure.md](architecture/infrastructure.md) の 7.3 節）。
 - **符号化の決定性**：黄金の動画 20 本を群れの全部のインスタンスの型で夜間に符号化し、出力のバイトが同じ（[ADR-0065](decisions/0065-media-fleets-msk-and-storage-tiers.md)、[delivery.md](architecture/delivery.md) の 2.2 節）。`enc_build` を上げるときは、全集まりで平均の VMAF ±0.5・平均のビットレート ±2% に入る（[ADR-0071](decisions/0071-encoder-pinning-reencode-and-manifest-format-versions.md)）。
 - **ライブのアーカイブ**：作り直さないアーカイブの 30 日の後の間引きで、残す段（720p・360p・音声）が再生でき、元の流れの消去が `original_deletions` に記録される（[ADR-0031](decisions/0031-dvr-storage-and-live-to-vod.md) の注記）。
 
@@ -181,7 +181,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [cdn-and-delivery.md](architecture/cdn-and-delivery.md) | PROP-CDN-001〜006 | G、H、I |
 | [live-streaming.md](architecture/live-streaming.md) | PROP-LIVE-001〜004、DT-LIVE-001 | E |
 | [live-chat.md](architecture/live-chat.md) | PROP-CHAT-001〜005、DT-CHAT-001 | H |
-| [view-counting-and-analytics.md](architecture/view-counting-and-analytics.md) | PROP-VIEW-001〜008、DT-VIEW-001・002 | C |
+| [view-counting-and-analytics.md](architecture/view-counting-and-analytics.md) | PROP-VIEW-001〜009、DT-VIEW-001・002 | C |
 | [recommendations.md](architecture/recommendations.md) | PROP-REC-001〜005、DT-REC-001 | G |
 | [search.md](architecture/search.md) | PROP-SRCH-001〜005、DT-SRCH-001 | G |
 | [copyright-matching.md](architecture/copyright-matching.md) | PROP-FP-001〜006、DT-FP-001 | D |

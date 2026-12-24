@@ -139,7 +139,7 @@ ADR-0062 で、次の部品をすべて「信頼しないメディア」の実�
 | 再生のトークンの偽造・使い回し | Ed25519 の署名、`sid` ごとの `seq`、期限 10 時間（[ADR-0023](../decisions/0023-playback-token-and-qoe-metrics.md)）。偽造の数を `watch-events-rejected` で見る |
 | 大量の匿名の再生 | 3.3 節のレート制限。止めるのは要求の量だけで、数の判定は `view-rules` に任せる（入口で正しい視聴を落とさない） |
 | アプリの偽装 | iOS・Android の端末の正当性の確かめ（OS の提供する仕組み）の結果を、出来事の信号として `view-rules` に渡す。結果で再生を止めない。端末の識別子の扱いは**法務の確認待ち：L5** |
-| 規則の推測 | 規則の ID と理由のコードを創作者に見せるが、しきい値は見せない（[view-counting-and-analytics.md](view-counting-and-analytics.md) の 5 節） |
+| 規則の推測 | 規則の ID と理由のコードを創作者に見せるが、しきい値は見せない。値は公開の文書にも書かず、非公開の設定に置く（[view-counting-and-analytics.md](view-counting-and-analytics.md) の 5 節） |
 
 ### 3.5 大きなチャンネルの乗っ取り
 
@@ -254,6 +254,7 @@ ADR-0063。
 | 削除した動画 | 30 日の猶予の後に全部（レンディション、指紋、字幕、大阪の写し） | — | 同上 |
 | 生の IP アドレス（視聴） | 1 時間 | L5 | [view-counting-and-analytics.md](view-counting-and-analytics.md) の 8 節 |
 | 出来事の Parquet | 13 か月 | L5 | 同上 |
+| 出来事の Parquet の大阪の写し | 5 日 | L5 | [infrastructure.md](infrastructure.md) の 7.2 節 |
 | ログインの記録（IP アドレス、時刻、端末の種類） | 180 日 | **L10**（開示の請求に備える期間） | 開示の請求で、投稿の時やログインの時の記録を求められうる |
 | 投稿の記録（アップロード・コメント・チャットの送信の時の IP アドレス） | 180 日 | **L10** | 同上 |
 | チャットの記録（`chat-log`） | 90 日（アーカイブのある配信はリプレイの間） | **L10**、L6 | [live-chat.md](live-chat.md) の 11 節 |

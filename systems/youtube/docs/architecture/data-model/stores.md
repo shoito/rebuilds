@@ -99,6 +99,7 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | 同上 | `fp/live/{stream_id}/{window_no:06}.fpa`・`.fpv` | ライブの窓の指紋 | 同上 | アーカイブと同じ（なしは 90 日） | この文書 |
 | 同上 | `index/v{fp_version}/{shard}/{generation}/…` | 参照の索引の世代（[formats.md](formats.md) の 4 節） | 同上 | 直前の 2 世代を残し 7 日で消す。大阪へ CRR | [ADR-0044](../../decisions/0044-reference-index-shards-and-generations.md) |
 | `<events-bucket>` | `iceberg/{namespace}/{table}/…` | Iceberg の表（5 節） | `kms-events` | 5 節 | [ADR-0036](../../decisions/0036-watch-time-retention-and-analytics-store.md) |
+| 同上 | `exports/{table}/{yyyymmdd}/{n}.json` | 書き出しの一覧：回の番号、ファイルの名前、行の数、`recv_at` の始まりと終わり（`watch_events`・`watch_sessions`） | 同上 | 14 日。大阪の写しは 5 日 | [infrastructure.md](../infrastructure.md) の 7.2 節（2026-12-24） |
 | 同上 | `recs/covisit/{yyyymmdd}/`、`recs/features/{yyyymmdd}/` | 共起と特徴の写しの元 | 同上 | 14 日 | [recommendations.md](../recommendations.md) の 15 節 |
 | 同上 | `analytics/channel_dim/{yyyymmdd}/` | 90 日を過ぎた `channel_stats_daily_dim` | 同上 | 13 か月 | この文書 |
 | `<logs-bucket>`（log-archive） | `cdn/{distribution}/{yyyy}/{mm}/{dd}/…`、`alb/…`、`nlb/…` | CDN・ALB・NLB の標準のログ | `kms-audit` | 7 日で IP を落とした形に書き換え、13 か月 | [ADR-0068](../../decisions/0068-qoe-privacy-limits-cdn-logs-and-selfmon.md) |
@@ -110,7 +111,7 @@ ElastiCache Valkey（クラスタのモード）。S1 は「一般」と「チ�
 | 同上 | `legal/{request_id}/…` | 開示・照会への応答の書き出し | 同上 | L10 | 同上 |
 
 - `h2` は `stream_id` の SHA-256 の先頭 2 文字（16 進）。接頭辞を散らす。
-- 大阪へ写すもの：`orig/`（CRR と RTC）、熱い集まりの H.264 の `p/`（タグ `dr=hot`）、`<fp-bucket>` の参照と索引、監査（[infrastructure.md](../infrastructure.md) の 7.2 節）。
+- 大阪へ写すもの：`orig/`（CRR と RTC）、熱い集まりの H.264 の `p/`（タグ `dr=hot`）、`<fp-bucket>` の参照と索引、`watch_events`・`watch_sessions` の Parquet と書き出しの一覧（5 日で消す）、監査（[infrastructure.md](../infrastructure.md) の 7.2 節）。
 - `<records-bucket>` は明細・台帳の写し・申し込みの資料・証拠・法的な書き出しの置き場として足した（D-25。[infrastructure.md](../infrastructure.md) の 6.1 節に行を足した）。
 
 ## 4. 出来事の流れ

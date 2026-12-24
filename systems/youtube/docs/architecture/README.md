@@ -197,7 +197,7 @@ flowchart TB
 | メンバーシップの販売 | アプリでも買える（範囲は未検証） | MVP は Web だけで売る | アプリの店の規則と法務の L7（[ADR-0056](../decisions/0056-channel-memberships-via-payment-provider.md)） |
 | 反論の通知 | 米国の 10 営業日の手続き | 枠組みだけを作り、既定は無効（`legal.copyright.counter.enabled`） | 日本で持つかは法務の L2（[ADR-0049](../decisions/0049-takedown-cases-counter-notice-and-strikes.md)） |
 | 著作権の strike の再審査の条件 | 未検証 | 再審査は上級の機能の段のチャンネルだけ、開いている再審査 3 件まで | 本システムの値（[ADR-0048](../decisions/0048-claim-dispute-appeal-state-machine-and-deadlines.md)） |
-| 視聴回数の数え方の細部 | エンゲージ ビューのしきい値は非公開 | エンゲージ ビューは 30 秒（30 秒未満の動画は 90%）。同じ組は 24 時間に 4 回まで | 本システムの値（[ADR-0007](../decisions/0007-two-phase-view-counting.md)、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md)） |
+| 視聴回数の数え方の細部 | エンゲージ ビューのしきい値は非公開 | エンゲージ ビューは 30 秒（30 秒未満の動画は 90%）。同じ人の繰り返しには上限を置く（値は公開しない） | 本システムの値（[ADR-0007](../decisions/0007-two-phase-view-counting.md)、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md)） |
 | ヘッダー・キー・ドメイン | 本家の名前を含む | `<Brand>`・`<brand>` | リポジトリ共通の ADR-0006 |
 
 ## 2. 規模の段階

@@ -48,7 +48,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | VOD のセグメント | 4 秒、GOP 2 秒 | [ADR-0004](../decisions/0004-cmaf-packaging-and-drm-scope.md) | — |
 | 署名の期限 | 6 時間（ライブは配信の間） | [ADR-0005](../decisions/0005-cdn-and-origin-strategy.md) | — |
 | ライブの部分セグメント | 0.5 秒、セグメント 2 秒、DVR 12 時間 | [ADR-0006](../decisions/0006-live-ingest-and-latency.md) | 配信ごとの通常のモードへの切り替え |
-| 視聴の数の上限 | 同じ視聴者と動画の組で 24 時間に 4 回、エンゲージ ビュー 30 秒 | [ADR-0007](../decisions/0007-two-phase-view-counting.md) | — |
+| 視聴の数え方 | エンゲージ ビュー 30 秒。数えない規則の値は、非公開の設定を見る（公開の文書に書かない） | [ADR-0007](../decisions/0007-two-phase-view-counting.md) | — |
 | 照合 | 最短の一致 10 秒、ライブの窓 30 秒 | [ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md) | — |
 | チャット | 1 利用者 1 秒 1 件（3 件まで貯まる）、自動の低速モード 5 秒、配信あたり 1 秒 5,000 件 | [ADR-0033](../decisions/0033-chat-rate-limits-slow-mode-and-moderation.md) | 配信ごとの低速モードの強制 |
 | 受け付けの停止 | — | — | `ops.upload_enabled`（リージョンごと）、`ops.live_ingest_enabled`（止めるだけ） |

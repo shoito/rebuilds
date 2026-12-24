@@ -160,6 +160,7 @@ erDiagram
 | `started_at`・`ended_at` | `timestamptz` | NOT NULL・NULL | — | |
 | `aurora_last_commit_at` | `timestamptz` | NULL | — | 大阪へ届いた最後のコミットの時刻（失った範囲） |
 | `rtc_last_replicated_at` | `timestamptz` | NULL | — | 元のファイルの写しの届いた時刻 |
+| `views_missing` | `tstzmultirange` | NOT NULL | `'{}'` | 数に入っていない視聴の時間（`recv_at`）。後から読めて足したら、その分を除く（[infrastructure.md](../infrastructure.md) の 7.3 節。2026-12-24） |
 | `rebuilt_videos` | `integer` | NOT NULL | `0` | 熱い集まりの外で作り直した動画の数 |
 | `notes` | `text` | NOT NULL | `''` | 振り返りへのリンク |
 

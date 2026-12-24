@@ -105,7 +105,7 @@ flowchart LR
 ### 2.4 視聴回数の遅れ
 
 - `canary` が見張りの動画（非公開ではなく限定公開、見張りのチャンネル）を 1 分ごとに再生し、公開の数の API を 5 秒ごとに読んで、増えるまでの時間を測る。
-- 見張りの再生は `view-rules` の「同じ組の 24 時間 4 回」に当たるので、見張りの端末の識別子を回す（`canary` の印は `view-rules` の正しさの判定から除く。数には入れて遅れを測り、確定の段で見張りの印で除く）。統合の工程で採り、規則 B08 を足した（[view-counting-and-analytics.md](view-counting-and-analytics.md) の 5.1 節、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) の注記）。
+- 見張りの再生は `view-rules` の繰り返しの上限（S04）に当たるので、見張りの端末の識別子を回す（`canary` の印は `view-rules` の正しさの判定から除く。数には入れて遅れを測り、確定の段で見張りの印で除く）。統合の工程で採り、規則 B08 を足した（[view-counting-and-analytics.md](view-counting-and-analytics.md) の 5.1 節、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) の注記）。
 
 ### 2.5 措置の停止
 
