@@ -152,9 +152,10 @@ erDiagram
 | `locale` | `text` | NOT NULL | `'ja'` | DSN・知らせの言語 |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deletion_due_at` | `timestamptz` | NULL | — | 個人の消去の 7 日の取り消しの期間の終わり |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを送れた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 
 - キー：PK `(tenant_id, account_id)`。UK `(account_id)`（シャードと Valkey の鍵は `account_id` だけで引くため。UUIDv7 なので衝突しない）。UK `(local_canon) WHERE local_canon IS NOT NULL`（本システムのドメインのアドレスの一意。`retired_locals` とも照らす）。FK `(tenant_id, ou_id)` → `org_units`、`mailbox_shard` → `mailbox_shards`。
-- 索引：`(tenant_id, ou_id, state)` — 組織の利用者の一覧、OU の保留の範囲の解決。`(mailbox_shard)` — シャードの移し替えの計画。`(deletion_due_at) WHERE state = 'active' AND deletion_due_at IS NOT NULL` — 消去の期限（X4）。作業は、`risk_state` が `locked`・`recovering` の行を飛ばし、翌日にまた見る（[accounts-and-security.md](../accounts-and-security.md) の 10 節）。
+- 索引：`(tenant_id, ou_id, state)` — 組織の利用者の一覧、OU の保留の範囲の解決。`(mailbox_shard)` — シャードの移し替えの計画。`(deletion_due_at) WHERE state = 'active' AND deletion_due_at IS NOT NULL` — 消去の期限（X4）。作業は、`risk_state` が `locked`・`recovering` の行と、`deletion_reminded_at` から 24 時間たっていない行を飛ばし、翌日にまた見る（[accounts-and-security.md](../accounts-and-security.md) の 10 節）。
 - CHECK：`state IN (…)`、`risk_state IN (…)`、`quota_state IN (…)`、`inbound_rate_multiplier BETWEEN 1 AND 10`。
 - RLS：`tenant_id` で FORCE RLS。宛先の解決は `address_index`（RLS の外）で `account_id` と `smtp_policy_class` を得て、状態は Valkey の `rcpt:{hmac}` に写す（[inbound-smtp.md](../inbound-smtp.md) の 8.1 節）。
 - 削除：`deleted` は墓標で残す。行の列は `primary_address`・`display_name_enc` を消す（`primary_address` は `deleted:<account_id>` に置き換える）。期限は法務の L6。

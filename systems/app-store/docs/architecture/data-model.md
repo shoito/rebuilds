@@ -491,6 +491,8 @@ sequenceDiagram
 
 ### 5.5 退会
 
+頼まれたら、`accounts.close_requested_at` を書き、本人に知らせる。知らせを送れてから 24 時間は、取り消せる（[accounts-and-sign-in.md](accounts-and-sign-in.md) の 5.1 節）。24 時間の後に、`accounts` の行をロックし、頼みが残っていて、`takeover_lock` がないことを見てから、次を行う（2026-12-24 に足した。前は、待つことを、ここに書いていなかった）。
+
 1. `commerce`：`accounts` を `closed` に、`vault.account_vault` の行とデータ鍵、スキーマ `signin` の行を消す。家族を抜け、契約の更新を切る。outbox `account.closed`。
 2. `catalog`：`ratings`・`search_history` を消し、`rating_aggregates` を次の回で直す。
 3. `ledger`：何もしない。買い手の番号を持たないからである。

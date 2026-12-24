@@ -59,6 +59,7 @@
 2. **東京への書き込みを止める。** 東京の ECS の `runtime`・`worker`・`relay` の台数を 0 にする（届く限り）。CloudFront のオリジンを東京から外す（メンテナンスの応答）。
 3. **Aurora の切り替え。** 主・`events`・`history` の Global Database で、大阪の副を managed failover（`failover-global-cluster --allow-data-loss`）で主にする。`control` の Global Database も同じ。書き込みの囲い（write fencing）の RDS のイベントを確かめる。
    - **続けて、番号を進める。** 全ての組織の `orgs.metadata_version` と、全ての `md_objects.next_field_no` を 1,000 ずつ進め、`md_versions` に `source = system` の行を残す。済むまで、大阪の `worker` は 0 台にしておく（残っていた仕事が、先にバージョンを上げないように）。失った変更が使った番号を、別の意味で使い直さないため（[infrastructure.md](../architecture/infrastructure.md) の 7.1 節）。
+   - **組織を消す仕事を止めておく。** 削除を待っている組織の管理者へもう一度知らせ、7 日たってから動かす。猶予の最後に取り消した分が、大阪に届いていないことがある。そのまま動かすと、だれも見ないうちに消える（2026-12-24 に足した）。
 4. **大阪の ECS を広げる。** 各サービスの最小の台数を東京と同じにする。`runtime` が新しい writer に接続できることを確かめる。
 5. **Valkey は空で始める。** メタデータの部品は L3 から作り直す（最初の数分は DB の読みが増える）。割り当ては fail open。
 6. **OpenSearch を作り直す。** 大阪のドメインを広げ、`search_reindex_jobs` を全ての組織に積む（有料の本番・ライセンスの多い順）。済むまで検索は `degraded`。

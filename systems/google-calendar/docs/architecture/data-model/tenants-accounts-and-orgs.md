@@ -38,6 +38,7 @@ erDiagram
         text name
         text status "active suspended purging moving"
         timestamptz purge_after
+        timestamptz purge_reminded_at
     }
     auth_user {
         uuid id PK
@@ -222,11 +223,12 @@ erDiagram
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`（解約の手続き、30 日の猶予）・`purging`（`tenant-purge` の実行中）・`moving`（S2 のクラスタの移動の間。書き込みを止める） |
 | `suspended_at` | `timestamptz` | NULL | — | |
 | `purge_after` | `timestamptz` | NULL | — | 猶予の終わり（組織 30 日、個人 7 日） |
+| `purge_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。
-- 索引：`(status, purge_after) WHERE status = 'suspended'` — `tenant-purge` の対象。`(kind) WHERE kind = 'org'` — 組織を順に回す保守のジョブ。
-- CHECK：`kind IN ('personal','org','system')`、`status IN ('active','suspended','purging','moving')`、`(kind = 'org') = (name IS NOT NULL)`。
+- 索引：`(status, purge_after) WHERE status = 'suspended'` — `tenant-purge` の対象。`purge_reminded_at` から 24 時間たっていない行と、`ops.writes_enabled` が偽の間は、進めない。`(kind) WHERE kind = 'org'` — 組織を順に回す保守のジョブ。
+- CHECK：`kind IN ('personal','org','system')`、`status IN ('active','suspended','purging','moving')`、`(kind = 'org') = (name IS NOT NULL)`、`status <> 'purging' OR purge_reminded_at IS NOT NULL`（知らせずに消し始めない）。
 - `status` は、行をロックしてから求める。`tenant-purge` が動いていれば `purging`、移動の間は `moving`、`suspended_at` があれば `suspended`、どれもなければ `active`。移動の終わりに、決め打ちで `active` と書かない（2026-12-24 に決めた。前は決めておらず、解約の手続きの間のテナントが移動の後に開き、期限が来ても消えない順番があった）。
 - RLS：なし（`ops`）。全ロールが読める（中身はテナントの属性だけ）。書くのは `auth`（作成）、`maintenance`（状態）、`tenant_move`。
 - 保持：`tenant-purge` の最後に行を消し、プラットフォームの監査に残す。S1 の量：約 30.3 万行。

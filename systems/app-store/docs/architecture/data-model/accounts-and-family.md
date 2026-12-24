@@ -25,6 +25,8 @@ erDiagram
         uuid account_id PK
         char storefront
         text state
+        timestamptz close_requested_at
+        timestamptz close_notified_at
     }
     account_vault {
         uuid account_id PK, FK
@@ -108,6 +110,8 @@ erDiagram
 | `account_id` | `uuid` | 不可 | 主キー。外へ出さない |
 | `storefront` | `char(2)` | 不可 | 契約の国 |
 | `state` | `text` | 不可 | `active`・`suspended`・`closed` |
+| `close_requested_at` | `timestamptz` | 可 | 本人が退会を頼んだ時刻。取り消したら空に戻す |
+| `close_notified_at` | `timestamptz` | 可 | 退会の知らせを、メールの事業者へ渡せた時刻。ここから 24 時間は進めない。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `closed_at` | `timestamptz` | 可 |  |
 | `row_version` | `bigint` | 不可 |  |
 

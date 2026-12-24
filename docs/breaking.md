@@ -16,7 +16,7 @@
 | **途中で止まる。動く場所が替わる** | |
 | [8. 残る前に、先へ進む](#8-残る前に先へ進む) | 今止まったら、何を忘れるか |
 | [9. 「済み」の印だけが残る](#9-済みの印だけが残る) | 印を書いた直後に止まったら、続きはだれがするか |
-| [10. 引き継いだ側に、最後の数秒がない](#10-引き継いだ側に最後の数秒がない) | 切り替えの直前の変更を見た相手は、どうなるか |
+| [10. 引き継いだ側に、最後の数秒がない](#10-引き継いだ側に最後の数秒がない) | 切り替えの直前の変更や「やめる」は、残るか。見た相手は、どうなるか |
 | [11. 見張りが、一緒に止まる](#11-見張りが一緒に止まる) | 見張りが止まったことに、だれが気づくか |
 | **古いもので決める** | |
 | [12. 古い写しで決める](#12-古い写しで決める) | その写しは、いつ読んだものか |
@@ -241,10 +241,14 @@
 - 番号の横に「世代」を持ち、引き継いだら 1 つ進める。または、前に出したどの番号よりも先へ、番号を跳ばす。
 - 失ってはいけないものは、両方に書けてから「済み」と答える。
 - 引き継いだ側から、相手に「何を持っているか」を聞く。足りなければ、送り直してもらう。
+- **「やめる」「止める」も、最後の数秒に入っている。** 相手は済んだと思っているので、だれも気づかない。
+  - 待ってから行う仕事（削除、変えた口座への送金、回復）は、知らせからやり直し、待ちを数え直す。終わったばかりの待ちも含める。
+  - 担当が止めたものは、開ける前に担当に聞く。1 つの対象につき、最後の決定だけを入れ直す。順に全部やり直すと、解いたものをまた止める。
+  - 相手が止めたものは、こちらからは分からない。失った時間を知らせ、もう一度確かめてもらう。
 
 **試す**：[App Store](../systems/app-store/lab/index.html)（工夫 3）、[Dropbox](../systems/dropbox/lab/index.html)（工夫 3）、[Coinbase](../systems/coinbase/lab/index.html)（工夫 1、工夫 2）
 
-**同じ型**：[Notion](../systems/notion/docs/architecture/design-log.md)・[Figma](../systems/figma/docs/architecture/design-log.md)（1 台の画面だけが、分かれたままになる）、[Uber](../systems/uber/docs/architecture/design-log.md)（乗客の画面が、古いまま止まる）、[Netskope](../systems/netskope/docs/architecture/design-log.md)（退職した人が、入れるままになる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（完了と答えた動画が、37 日後に消える）、[Salesforce](../systems/salesforce/docs/architecture/design-log.md)（保存した値が、別の項目に入る）
+**同じ型**：[Notion](../systems/notion/docs/architecture/design-log.md)・[Figma](../systems/figma/docs/architecture/design-log.md)（1 台の画面だけが、分かれたままになる）、[Uber](../systems/uber/docs/architecture/design-log.md)（乗客の画面が、古いまま止まる）、[Netskope](../systems/netskope/docs/architecture/design-log.md)（退職した人が、入れるままになる）、[YouTube](../systems/youtube/docs/architecture/design-log.md)（完了と答えた動画が、37 日後に消える）、[Salesforce](../systems/salesforce/docs/architecture/design-log.md)（保存した値が、別の項目に入る）、[Airbnb](../systems/airbnb/docs/architecture/design-log.md) ほか 26 題材（直前に押した「やめる」「止める」が失われる）
 
 ### 11. 見張りが、一緒に止まる
 

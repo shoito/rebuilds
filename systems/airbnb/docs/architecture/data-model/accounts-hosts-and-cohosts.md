@@ -380,12 +380,14 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `user_id` | `uuid` | NOT NULL | — | |
 | `requested_at` | `timestamptz` | NOT NULL | `now()` | |
 | `erase_after` | `timestamptz` | NOT NULL | — | `users.deleting_until` と同じ |
+| `reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の知らせを、送信の提供者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `stage` | `text` | NOT NULL | `'waiting'` | `waiting`・`profile`・`listings`・`contacts`・`devices_and_settings`・`keys`・`done`・`cancelled` |
 | `stage_results` | `jsonb` | NOT NULL | `'{}'` | 段ごとの件数と時刻（個人のデータなし） |
 | `completed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(user_id)`。索引：`(erase_after) WHERE stage = 'waiting'`。
-- 消し始める前に `users` の行をロックし、`locked_at` がないこと、`deleting_until` が過ぎたこと、受け付けの条件（[accounts.md](../accounts.md) の 10.1 節）に当たらないことを見る。
+- CHECK：`stage IN ('waiting','cancelled') OR reminded_at IS NOT NULL`（知らせずに消し始めない）。
+- 消し始める前に `users` の行をロックし、`locked_at` がないこと、`deleting_until` が過ぎたこと、`reminded_at` から 3 日たったこと、受け付けの条件（[accounts.md](../accounts.md) の 10.1 節）に当たらないことを見る。
 - RLS：サービス（`identity`、`account-eraser`）。区分：M。保持：完了から 10 年（退会の証跡。L8）。
 
 ### 3.13 `user_blocks`

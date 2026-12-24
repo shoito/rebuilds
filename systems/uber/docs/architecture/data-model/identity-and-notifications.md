@@ -114,11 +114,12 @@ erDiagram
 | `status` | `text` | NOT NULL | `'active'` | 削除の進み：`active`・`deletion_pending`・`deleted`。制限は `rider_restrictions` に別に持つので、削除の依頼を取り消しても残る |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deletion_requested_at` | `timestamptz` | NULL | — | 30 日の猶予の始まり |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の知らせを、SMS の事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `deleted_at` | `timestamptz` | NULL | — | 個人の情報を消した時刻（行は残し、乗車・支払いの記録が指す） |
 
 - キー：PK `(id)`。部分一意：`UNIQUE (phone_hash) WHERE status <> 'deleted'`。
-- CHECK：`status <> 'deleted' OR (phone_e164_enc IS NULL AND phone_hash IS NULL AND display_name IS NULL AND deleted_at IS NOT NULL)`、`status = 'deleted' OR phone_hash IS NOT NULL`。
-- 削除：猶予の後、ログインの情報・電話番号・保存した場所・端末のトークンを消す（security の 7.2 節）。消す前に行をロックし、`rider_restrictions` に解いていない `login` の行がないことを見る。東京と大阪の両方で行う。
+- CHECK：`status <> 'deleted' OR (phone_e164_enc IS NULL AND phone_hash IS NULL AND display_name IS NULL AND deleted_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`、`status = 'deleted' OR phone_hash IS NOT NULL`。
+- 削除：猶予の後、ログインの情報・電話番号・保存した場所・端末のトークンを消す（security の 7.2 節）。消す前に行をロックし、`rider_restrictions` に解いていない `login` の行がないことと、`deletion_reminded_at` から 3 日たったことを見る。東京と大阪の両方で行う。
 - 保持：個人の情報は削除まで。行（ID）は乗車の記録の期間（7 年）まで残し、その後の乗車の行の ID の切り離しと合わせて消す。S1 の量：約 200 万行。
 
 ### 2.2 `rider_sessions`

@@ -203,13 +203,14 @@ erDiagram
 | `payout_frozen_until` | `timestamptz` | NULL | — | 乗っ取りの疑いで支払いの口座の変更を止める期限（7 日） |
 | `locale` | `text` | NOT NULL | `'ja'` | BCP 47 |
 | `delete_requested_at` | `timestamptz` | NULL | — | 削除の依頼（30 日の猶予の起点） |
+| `delete_reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(account_id)`。UK `(email_hmac)`（NULL は重複を許す）。
 - 索引：`(delete_requested_at) WHERE delete_requested_at IS NOT NULL` — 削除の猶予の作業（1 時間ごと）。
 - CHECK：`state = 'deleted' OR (email_hmac IS NOT NULL AND email_enc IS NOT NULL)`。`age_band <> 'u13' OR state = 'deleted' OR EXISTS (supervision_links)` はトリガー（見守りでない 13 歳未満を作らない）。
-- RLS：本人だけ（`account_id = app.actor_id`）。`svc_identity` に全行のポリシー。`svc_ledger`・`svc_upload`・`svc_retention` は `account_id` と `state` の列だけを全行で読む（支払い・予約の公開・猶予の後の削除の直前の確かめ）。
-- 削除：依頼から 30 日の後に（`locked`・`recovering` の間は待つ）`state = 'deleted'` にし、`email_*`・`password_hash` を NULL にする。行は ID として残す（コメントの作者などが指す）。期間は法務の確認待ち（L5）。
+- RLS：本人だけ（`account_id = app.actor_id`）。`svc_identity` に全行のポリシー。`svc_ledger`・`svc_upload`・`svc_retention` は `account_id` と `state` の列だけを全行で読む（支払い・予約の公開・猶予の後の削除の直前の確かめ）。`svc_retention` は `delete_requested_at` と `delete_reminded_at` も読む。
+- 削除：依頼から 30 日の後に（`locked`・`recovering` の間と、`delete_reminded_at` から 3 日たつまでは待つ）`state = 'deleted'` にし、`email_*`・`password_hash` を NULL にする。行は ID として残す（コメントの作者などが指す）。期間は法務の確認待ち（L5）。
 - S1 の量：約 600 万行（ログインする利用者。月の視聴者 1,000 万の 6 割と見込む）。
 
 ### 2.2 `passkeys`・`totp_secrets`・`external_identities`

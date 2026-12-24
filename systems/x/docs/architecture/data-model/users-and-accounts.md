@@ -54,6 +54,7 @@ erDiagram
         text state "generated, 5 states"
         timestamptz locked_at
         timestamptz deactivated_at
+        timestamptz deactivation_reminded_at
         boolean protected
         text age_band
         smallint account_mod "bits"
@@ -223,6 +224,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `state` | `text` | NOT NULL | 生成列（`STORED`） | `deleted_at` があれば `deleted`、`deactivated_at` があれば `deactivated`、`account_mod` に `SUSPENDED` があれば `suspended`、`locked_at` があれば `locked`、どれもなければ `active` | — |
 | `locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑い・本人の申告で入れ、本人の確かめで消す | `accounts` |
 | `deactivated_at` | `timestamptz` | NULL | — | 本人の停止。30 日の猶予の起点。戻すと消す | `accounts` |
+| `deactivation_reminded_at` | `timestamptz` | NULL | — | 満了の 3 日前の知らせを、メールの事業者へ渡せた時刻。戻した時と、大阪へ切り替えた時は空に戻す | `accounts` |
 | `protected` | `boolean` | NOT NULL | `false` | 鍵アカウント | `accounts` |
 | `login_policy` | `text` | NOT NULL | `'standard'` | `standard`・`strong` | `accounts` |
 | `age_band` | `text` | NOT NULL | — | `minor`・`adult`（`under_min` は登録を拒むので行がない）。境の値は L5 の後 | `accounts` |
@@ -243,7 +245,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 
 - キー：PK `id`。UK `handle_lower`。
 - 索引：
-  - `(deactivated_at) WHERE deactivated_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — 30 日の猶予の満了のジョブ（ロックがある間は進めない）。
+  - `(deactivated_at) WHERE deactivated_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — 30 日の猶予の満了のジョブ（ロックがある間、`deactivation_reminded_at` から 3 日たつまで、`ops.writes_enabled` が偽の間は進めない）。
   - `(id) WHERE fanout_mode = 'pull'` — `fanout:pull_any` の作り直し（[timeline-fanout.md](../timeline-fanout.md) の 4 節）。
   - `(id) WHERE 'synthetic' = ANY(flags)` — 合成監視のアカウントを指標から除く。
 - CHECK：

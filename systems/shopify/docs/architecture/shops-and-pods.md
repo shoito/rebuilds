@@ -345,6 +345,7 @@ stateDiagram-v2
 - `frozen` の理由のうち「規約の違反・法令の要請」の判断と手順は法務の確認待ち（L8・L10）。仕組みは理由のコードと、解除の主体（Ops・法務）を持つ。
 - 進行中のチェックアウトは、`frozen`・`closed` への遷移で新しい送信を拒み、`payment_pending` のものは `completeCheckout` を通す（決済済みの買い手を置き去りにしない。[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）。
 - 支払い待ちの注文（コンビニ払い）が残るショップは、期限（既定 3 日）が過ぎるまで `deleting` に進めない。
+- 計画外のリージョンの切り替えの後は、所有者へもう一度知らせ、7 日は `deleting` に進めない。直前の再開が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の対処 3。2026-12-24 に足した）。
 
 > 2026-12-24 の注記：前は、凍結の理由を 1 つの欄（`freeze_reason_code`）で持っていた。規約の違反と未払いが重なると、支払っただけで開いた。凍結されたショップを閉めて、90 日の中で再開しても開いた（使い捨てのモデルで確かめた）。
 

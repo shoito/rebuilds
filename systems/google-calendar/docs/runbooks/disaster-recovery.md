@@ -30,14 +30,17 @@ RPO 1 分以内・RTO 1 時間以内（NFR-007）。切り替えると、全ク�
 2. Aurora の計画外のフェイルオーバーで大阪を昇格させる。古い一次の障害の時点のスナップショットがあれば、手動のスナップショットにコピーする。
 3. **`sync_epoch` と `dr_epoch` を 1 つずつ上げる**（`platform_state`）。`sync_epoch` で全部のトークンが 410 になる（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)）。`dr_epoch` で、切り替えの後の番号が、東京の出した番号と重ならなくなる（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。どちらも、6 で書き込みを開ける前に確かめる。
 4. **`dr_epoch_started_at` を記録する**（`platform_state`）。
+   - あわせて、削除を待っている `ops.tenants` の行の `purge_reminded_at` を空にする。消す 1 日前の知らせからやり直すためである。東京で直前に取り消した分が、大阪に届いていないことがある（2026-12-24 に足した）。`tenant-purge` は、6 で書き込みを開けるまで動かない。
 5. 大阪のサービスを広げる：`api` 45 タスク、`caldav` 20 タスク、Aurora の reader を 3 台（取り直しの殺到に備える。[capacity.md](../architecture/capacity.md) の 5.4 節）。`notifier` と `reminder-scheduler` を業務の時間の下限の台数に。
 6. `ops.writes_enabled = true` にし、CloudFront のオリジンと `dav.<brand>.<domain>` の DNS を大阪へ切り替える。
+   - **開ける前に、失った時間に担当が決めた停止と解除（アカウント、組織）を入れ直す。** 決めた担当に聞き、1 つの対象につき、最後の決定だけを当てる。順に全部やり直すと、解いたものをまた止める（2026-12-24 に足した）。
 7. 大阪からの合成監視（Web の API と CalDAV が 410 から取り直して一致すること、iMIP の往復、リマインダー）を確かめる。
 
 ### 失った範囲の副作用
 
 | 副作用 | 確かめること |
 | --- | --- |
+| 外した人、止めた共有、失効させたアプリ用のパスワード、切ったセッション | 元に戻っていることがある。失った時刻の範囲を、組織の管理者と、次に開いた個人の利用者に知らせ、もう一度確かめてもらう。何が失われたかは、東京の DB が読めるまで、本システムからは分からない。SCIM でつないだ組織には、全件の同期を頼む。IdP は、もう送ったと思っている（2026-12-24 に足した） |
 | 端末の古い ETag | 切り替えの後に変わった予定の `version` が `dr_epoch × 2^32` 以上になっている。端末は、その予定を取り直す |
 | 外部へのメール | 切り替えの前に `ops.mail_waits_for_osaka` を false にしていなければ、失った変更は外へ出ていない。false にしていたら、その時刻から後に送った iMIP（`imip_outbound_log` の写しと SES の事象）を、IC に伝える |
 | 外部への iMIP の `SEQUENCE` | `dr_epoch_started_at` の後、外部の参加者のいる予定の最初の送信で、`SEQUENCE` が 1 つ余分に上がっている（`seq_margin_epoch`）。2 回目は上がらない |

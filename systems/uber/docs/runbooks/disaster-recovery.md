@@ -56,6 +56,7 @@
    - 東京の writer が生きていれば switchover（RPO 0）。
    - 応答しなければ、計画外の切り替え（`aws rds failover-global-cluster --allow-data-loss`、大阪で実行）。`money` を先にし、支払いの結果不明を増やさない。
    - 大阪の reader を 1 台足す。
+   - 削除を待っている `rider_accounts` の行の `deletion_reminded_at` を空にする。消す 3 日前の知らせからやり直すためである。東京で直前に取り消した分が、大阪に届いていないことがある（2026-12-24 に足した）。削除のジョブは、5 で `ops.region.writable` を大阪にするまで動かない。
 5. **世代を上げる。** 大阪の AppConfig で `region_gen = 現在 + 1`、`ops.region.writable = apne3`。以後、割り当ての比較は `(region_gen, assignment_epoch)` になり、東京で使われた epoch と衝突しない。`restore_until` は空にしておく（空の間、東京で始まった乗車は進まない）。
 6. **アプリを広げる。** 「DR：大阪を有効化」のワークフローで、大阪の各サービスのタスク数を東京と同じにする（状態ファイルは大阪のバケット）。valhalla-eta は起動に時間がかかるので最初に始める。Valkey を平常の大きさにする。
 7. **入口を切り替える。** Route 53 の `api`・`loc`・`rt`・`operator`・`share` のレコードを大阪の ALB・CloudFront のオリジンにする（TTL 60 秒）。同じワークフローで、`restore_until` を今から 3 分後にする（手順 4 が switchover なら、今の時刻にする）。この時刻まで、東京で始まった `requested`・`offered` の乗車は、ドライバーの端末が戻るのを待つ（[trips-lifecycle.md](../architecture/trips-lifecycle.md) の 8.5 節）。
@@ -66,11 +67,12 @@
    3. `trip_restored_total` と `trip_conflicts_total` を見る。戻した乗車と食い違いは、運用の確認の一覧に出る（`trip-restore-after-failover.md`、[trips-lifecycle.md](../architecture/trips-lifecycle.md) の 14 節）。
    4. `requested` のまま失われた依頼は戻せない。乗客のアプリは「依頼が見つからない」を出す。告知で依頼し直しを案内する。
 10. **支払いを結び直す。** payments-workers が、`pending_send`・`unknown` の操作を PSP に照会して確定させる（[payments-and-payouts.md](../architecture/payments-and-payouts.md) の 9 節）。`restore_until` を過ぎたら、確定も取り消しもしていない与信を乗車の状態と 1 件ずつ比べる。終わった乗車は確定か取り消しを始め（キャンセル料がまだ決まっていなければ待つ）、失われた依頼の与信は、照会で見つけて取り消す。
+    - **事業者への振込の前に、口座の変更の待ちを、知らせからやり直す。** 対象は、直近 30 日に `active` にした `operator_bank_accounts`。その間に 1 回振り込んだものも含める。登録済みの連絡先へもう一度知らせ、`payable_from` を、届いてから 3 営業日に書き直す。直前に付けた `disputed` が、大阪に届いていないことがある（2026-12-24 に足した）。
 11. **緊急の通報を確かめる。** 大阪の safety-intake が、端末に溜まっていた `SafetyIncident` を受けていることを、`safety_incident_unacked` と担当の画面で確かめる。受けていない通報が 30 秒を超えたら、当番を呼ぶ（[incident-response.md](incident-response.md) の「緊急の通報の受け付けの失敗」）。
-12. **受け付けを段階的に再開する。**
+12. **受け付けを段階的に再開する。** **新しい依頼を受ける前に、失った時間に担当が決めた停止と解除（ドライバー、車、乗客）を入れ直す。** 決めた担当に聞き、1 つの対象につき、最後の決定だけを当てる。順に全部やり直すと、解いたものをまた止める。安全の理由で止めたドライバーが、そのままだと、また配車を受ける（2026-12-24 に足した）。
     1. 合成の配車の依頼と合成の緊急の通報が大阪で成功することを確かめる。
     2. `restore_until` を過ぎてから、受け入れの上限（[capacity.md](../architecture/capacity.md) の 4 節）を平常の 50% にして依頼を受け始め、15 分ごとに上げる。再接続の殺到（アプリ・位置の `backlog`）で位置の取り込みが遅れていないかを見る。
-13. 乗客・ドライバー・事業者へ、再開と影響（障害の直前の依頼が失われたこと、戻した乗車の運賃の確認）を告知する。
+13. 乗客・ドライバー・事業者へ、再開と影響（障害の直前の依頼が失われたこと、戻した乗車の運賃の確認）を告知する。あわせて、失った時刻の範囲と、その間に切ったログイン、変えた連絡先、事業者が外したドライバーや担当者が、元に戻っていることがあることを知らせ、もう一度確かめてもらう。何が失われたかは、東京の DB が読めるまで、本システムからは分からない（2026-12-24 に足した）。
 
 ### C. 複製の遅れ
 

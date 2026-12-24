@@ -354,12 +354,14 @@ SMS の 6 桁のコード。定義元：[accounts-and-devices.md](../accounts-an
 | `step` | `smallint` | NOT NULL | `0` | 済んだ段（[accounts-and-devices.md](../accounts-and-devices.md) の 9.2 節の 1〜7） |
 | `step_results` | `jsonb` | NOT NULL | `'{}'` | 段ごとの件数と時刻 |
 | `erase_after` | `timestamptz` | NOT NULL | — | `accounts.deleting_until` と同じ |
+| `reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の知らせを、送信の提供者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `last_error_code` | `text` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `completed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(user_id)`。索引：`(state, erase_after)`。
-- 消し始める前に `accounts` の行をロックし、`locked_at` がないこと、`deleting_until` が過ぎたこと、受け付けの条件（[accounts-and-devices.md](../accounts-and-devices.md) の 9.1 節）に当たらないことを見る。
+- CHECK：`state IN ('waiting','cancelled') OR reminded_at IS NOT NULL`（知らせずに消し始めない）。
+- 消し始める前に `accounts` の行をロックし、`locked_at` がないこと、`deleting_until` が過ぎたこと、`reminded_at` から 3 日たったこと、受け付けの条件（[accounts-and-devices.md](../accounts-and-devices.md) の 9.1 節）に当たらないことを見る。
 - RLS：なし（`account-eraser` の役割）。区分：M。保持：`done` から 1 年。S1 の量：1 日 3,000 行（見込み）。
 
 ### 2.12 `kyc_sessions`

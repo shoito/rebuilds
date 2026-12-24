@@ -27,7 +27,7 @@ date: 2026-12-23
 - `vault.account_vault` は、名前、メール、電話、生年月日を、アカウントごとのデータ鍵で暗号化して持つ。鍵の元の KMS の鍵は、`commerce` のほかの表と分ける。
 - どの役割にも `vault` の表の `SELECT` を与えない。関数は目的ごとに分ける：連絡を送る、年齢の区分を計算する、本人に見せる、領収に載せる、案件で 1 件を見せる。最後の 1 つは JIT の権限と理由を求め、同じトランザクションで監査ログを書く。
 - `catalog` と `ledger` には、名前・連絡先・生年月日を写さない。`catalog` の評価と検索の履歴は `account_id` だけを持つ。`ledger` は `account_id` も持たない。
-- 退会は、`vault` の行とデータ鍵を消し、`accounts` を `closed` にし、outbox の `account.closed` で `catalog` に伝える。保全の印（`legal_holds`）があれば、消さずに読めなくする。
+- 退会は、本人が頼んでから 24 時間の取り消せる待ちの後に（2026-12-24 に足した）、`vault` の行とデータ鍵を消し、`accounts` を `closed` にし、outbox の `account.closed` で `catalog` に伝える。保全の印（`legal_holds`）があれば、消さずに読めなくする。
 
 ### 他の案を選ばなかった理由
 

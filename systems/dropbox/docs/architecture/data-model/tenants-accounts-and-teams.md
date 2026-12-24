@@ -46,6 +46,7 @@ erDiagram
         text status "active suspended purging"
         timestamptz deletion_requested_at
         uuid deletion_requested_by
+        timestamptz deletion_reminded_at
         text data_region "jp"
         timestamptz created_at
     }
@@ -184,11 +185,12 @@ erDiagram
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`purging`。`purging` になるまでは、`deletion_requested_at` があれば `suspended`、なければ `active`（トリガーが求める） |
 | `deletion_requested_at` | `timestamptz` | NULL | — | 削除の依頼。猶予（個人 7 日、チーム 30 日）の起点。取り消したら NULL |
 | `deletion_requested_by` | `uuid` | NULL | — | 依頼した `account_id` |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は NULL に戻す |
 | `data_region` | `text` | NOT NULL | `'jp'` | S1 は `jp` だけ |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `tenant_id`。
-- 索引：`(status, deletion_requested_at) WHERE status IN ('suspended','purging')` — 猶予の過ぎたテナントを `tenant-purge` が拾う。`purging` に進めるのは、関数 `begin_tenant_purge(tenant_id)` だけにする。依頼した人の `accounts` の行を `FOR SHARE` で取ってから、猶予が過ぎていて、`login_locked_at` が NULL の時だけ進める。
+- 索引：`(status, deletion_requested_at) WHERE status IN ('suspended','purging')` — 猶予の過ぎたテナントを `tenant-purge` が拾う。`purging` に進めるのは、関数 `begin_tenant_purge(tenant_id)` だけにする。依頼した人の `accounts` の行を `FOR SHARE` で取ってから、猶予が過ぎていて、`login_locked_at` が NULL で、`deletion_reminded_at` から 24 時間たった時だけ進める。`ops.writes_enabled` が偽の間は動かない。
 - CHECK：`kind IN ('personal','team')`、`status IN (…)`、`kind = 'team' OR name IS NULL`。
 - RLS：なし。`auth`・`access`・`purge` のロール。
 - 保持：消去の後も行を残す（`purged_at` は `maint.tenant_purge_jobs`）。名前は消去で NULL にする。

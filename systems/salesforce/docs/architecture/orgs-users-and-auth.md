@@ -78,6 +78,7 @@ POST /signup（公開の申し込み）か、社内の営業の操作
 ### 3.3 削除
 
 - 管理者（`customize_application` と `manage_users` の両方）が削除を申し込むと、`deleting` にし、`deletion_requested_at` から **30 日の猶予**を置く。猶予の間は、管理者だけがログインでき、データの書き出し（一括の問い合わせ、メタデータの書き出し）だけができる。取り消すと `active` に戻る。止める理由（`stops`）が残っていれば、止まったままである。
+- 計画外のリージョンの切り替えの後は、管理者へもう一度知らせ、7 日は消さない。直前の取り消しが、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 3。2026-12-24 に足した）。
 - 猶予の後、組織の全ての行（主のクラスタの全ての表、`events` のクラスタ、`history` のクラスタの履歴、監査）、S3 のファイル、検索の文書、Valkey の鍵を消し、**最後に組織の DEK（`org_keys`）を破棄する**（security の領域の依頼。[security.md](security.md) の 7.1 節、[ADR-0052](../decisions/0052-key-hierarchy-and-per-org-data-keys.md)）。消し終えるまで 7 日以内にし、消し終えたことを `org_purge_log`（組織の ID のハッシュと日時だけ。RLS の外）に残す。
 - 監査のログの外部の保管（[audit-and-field-history.md](audit-and-field-history.md) の 3.4 節）も、保持の期間を待たずに組織の分を消すかは、法務の L5・L7 で決める。既定は「消す」。
 - Sandbox は元の本番と一緒に消す（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 4.5 節）。

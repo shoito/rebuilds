@@ -205,6 +205,7 @@ Slack の ADR-0018 と同じ方式（操作と同じトランザクションで 
 
 - 本家の保持の値：ゴミ箱の 30 日、完全に削除した後の 30 日、履歴のプランごとの日数（[Duplicate, delete, and restore content](https://www.notion.com/help/duplicate-delete-and-restore-content)、[Pricing](https://www.notion.com/pricing)）。
 - **ワークスペースの削除**：所有者が再認証して依頼し、30 日の猶予の後に `workspace_id` 単位で消す（Slack の ADR-0019 と同じ）。本家は、ワークスペースの削除をすぐ確定させ、利用者向けの猶予を持たない。サポートが過去 30 日のバックアップから戻せる（[Delete a workspace](https://www.notion.com/help/delete-a-workspace)、[Workspace settings](https://www.notion.com/help/workspace-settings)、2026-09-27 に確認）。30 日の猶予は、本家より手厚い本システムの決定である。依頼と運用者の停止は別々に持つ。依頼を取り消しても、停止が残っていれば開かない。運用者が止めている間は、消去を始めない（[data-model/global.md](data-model/global.md) の `workspaces`）。止まっている間に、だれのどの要求を断るかは、[permissions-and-sharing.md](permissions-and-sharing.md) の 4.5 節で決める。
+  - 計画外のリージョンの切り替えの後は、所有者へもう一度知らせ、7 日は消さない。直前の取り消しが、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 4。2026-12-24 に足した）。
 - **アカウントの削除は、頼まれてから 7 日待つ**（2026-12-24 の PM の決定）。前は、頼むとすぐに消えた。
   - 頼むには、再認証を求める。ほかのメンバーがいるのに、本人だけが所有者のワークスペースがあれば、先に所有者を足すよう求める（409）。頼んだ時刻を `accounts.deletion_requested_at` に書く。7 日の間は、いつもどおり使える。画面の上に、消す日と「取り消す」を出す。
   - 頼まれた時と、消す前の日に、本人へメールと端末の通知で知らせる。メールは、今のアドレスと、30 日の中に変えた前のアドレスの全部へ送る。前のアドレスにも送るのは、入り込んだ人が、先にアドレスを変えていることがあるためである。アドレスを変えたことも、前のアドレスに知らせる。
