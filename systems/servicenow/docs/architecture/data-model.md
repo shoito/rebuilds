@@ -108,9 +108,9 @@ RLS を外す・テナントをまたいで読むのは次だけ。**この表�
 
 | 対象 | 何をまたぐか | 守り方 |
 | --- | --- | --- |
-| `timer` | 期限の来た候補の取得 | `engine_scheduler` の `SECURITY DEFINER` の関数 `claim_due_timers(shards, limit, skip)` が `(timer_id, tenant_id)` だけを返す。本文はテナントのコンテキストで取り直す（[workflow-engine.md](workflow-engine.md) の 8.3 節） |
+| `timer` | 期限の来た候補の取得 | `engine_scheduler` だけが呼べる `SECURITY DEFINER` の関数 `claim_due_timers(shards, limit, skip)`（所有者は `tenant_resolver`）が `(timer_id, tenant_id)` だけを返す。本文はテナントのコンテキストで取り直す（[workflow-engine.md](workflow-engine.md) の 8.3 節） |
 | `outbox` | 未送信の行の読み取りと送信済みの印 | `relay` のロールに `SELECT` と `published_at` の `UPDATE` だけの方針を張る（本文は SQS へそのまま） |
-| 索引の突き合わせの抜き取り | `(tenant_id, id, version)` | `indexer_scan` のロールの関数だけ |
+| 索引の突き合わせの抜き取り | `(tenant_id, id, version)` | `indexer_scan` だけが呼べる関数（所有者は `tenant_resolver`） |
 | 課金の集計（`tenant_usage_daily`） | テナントごとの件数 | `platform` のロール（期限付き）の日次のジョブが件数だけを集める |
 | テナントの作成・移動・削除、保持のジョブ、リーガルホールドの書き込み | すべて | `platform` のロール（`BYPASSRLS`、期限付き、画面・API から使えない、プラットフォームの監査） |
 | 保持の期間を過ぎたパーティション | パーティションの `DETACH`・`DROP` | `maintenance` のロール（行を読まない） |
@@ -196,6 +196,7 @@ RLS を外す・テナントをまたいで読むのは次だけ。**この表�
 | 監査のハッシュの鎖、プラットフォームの監査 | Object Lock（compliance） | `<brand>-audit`（log-archive） |
 
 - 暗号文の列は `bytea`、`*_ciphertext` の名前にし、`dek_version` で `tenant_dek` のバージョンを指す。ハッシュの列は `*_hash`。
+- 例外は `oauth_refresh_family.current_ciphertext` で、鍵は 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導き、保存しない（[api-and-integrations.md](api-and-integrations.md) の 3.1 節。2026-12-25 に足した）。
 
 ### 3.12 DB のロール
 
@@ -207,6 +208,7 @@ RLS を外す・テナントをまたいで読むのは次だけ。**この表�
 | `engine_scheduler` | `claim_due_timers` の実行だけ | タイマーの候補の取得 |
 | `relay` | `outbox` の `SELECT` と `published_at` の `UPDATE` | outbox の中継 |
 | `indexer_scan` | `(tenant_id, id, version)` を返す関数だけ | 索引の日次の突き合わせ |
+| `tenant_resolver` | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` の方針も持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし | なし（NOLOGIN。上の 2 つの関数の所有者。2026-12-25 に足した） |
 | `platform` | `BYPASSRLS`（期限付き） | テナントの作成・移動・削除、保持のジョブ、課金の集計 |
 | `maintenance` | パーティションの操作だけ | 保持の期間を過ぎたパーティションの `DETACH`・`DROP` |
 

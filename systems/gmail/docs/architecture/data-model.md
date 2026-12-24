@@ -249,6 +249,8 @@ X4 の作業は「どのアカウントに期限の来た行があるか」を�
 | シャード `devices` | `token_enc` |
 | `developers`（本システムの鍵） | `legal_name_enc`、`contact_enc` |
 
+- directory の `oauth_tokens_index.token_enc` は、上の鍵を使わない。1 つ前の更新のトークンから HKDF-SHA-256 で導いた鍵で暗号化し、鍵は保存しない（[accounts-and-security.md](accounts-and-security.md) の 5.4 節。2026-12-25 に足した）。
+
 ## 4. 全体の ER 図
 
 領域をまたぐ主な関係だけを描く。列は主キーと主な列だけで、詳細は各領域の図にある。

@@ -3,7 +3,7 @@
 乗客の決済の方法、乗車の支払いと PSP の操作、Webhook の受信箱、運賃の訂正と返金、乗客の未払い、複式簿記の台帳、事業者の振込先・締め・振込、照合。振る舞いの正本は [payments-and-payouts.md](../payments-and-payouts.md)、決定は [ADR-0023](../../decisions/0023-psp-authorize-at-request-capture-at-end.md)・[ADR-0024](../../decisions/0024-fare-collection-model.md)・[ADR-0025](../../decisions/0025-ledger-settlement-and-reconciliation.md)。表の形は Stripe の題材の [data-model/ledger.md](../../../../stripe/docs/architecture/data-model/ledger.md)・[data-model/payouts-and-reconciliation.md](../../../../stripe/docs/architecture/data-model/payouts-and-reconciliation.md) を引き継ぐ。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 置き場所はすべて Aurora `money`（ストレージは `money` の鍵）。
-- **`core` の表を外部キーで指さない。** `trip_id`・`rider_id`・`operator_id` は値として持ち、整合は outbox の事象と日次の照合で守る（[ADR-0038](../../decisions/0038-compute-on-fargate-and-data-stores.md)）。`money` にも `outbox_events` を置く（形は [trips.md](trips.md) の 3.8 節）。
+- **`core` の表を外部キーで指さない。** `trip_id`・`rider_id`・`operator_id` は値として持ち、整合は outbox の事象と日次の照合で守る（[ADR-0038](../../decisions/0038-compute-on-fargate-and-data-stores.md)）。`money` にも `outbox_events`（形は [trips.md](trips.md) の 3.8 節）と `audit_events`（形は [operations-and-governance.md](operations-and-governance.md) の 4.1 節。2026-12-25 に足した）を置く。
 - **お金が動く状態の更新と仕訳は、同じトランザクションで書く。** 与信はお金を動かさないので仕訳を書かない。
 - `operator_id` を持つ表は RLS を掛け、事業者の管理画面（`operator_api`）は自社の明細・振込・訂正だけを読む。
 

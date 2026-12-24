@@ -239,10 +239,12 @@ WebAuthn の資格情報。定義元：[accounts-and-devices.md](../accounts-and
 | `token_hash` | `bytea` | NOT NULL | — | 256 ビットのトークンの SHA-256 |
 | `session_id` | `uuid` | NOT NULL | — | → `sessions(id)` |
 | `issued_at` | `timestamptz` | NOT NULL | `now()` | |
-| `rotated_at` | `timestamptz` | NULL | — | 次のトークンに替えた時刻。NULL が今のトークン |
+| `rotated_at` | `timestamptz` | NULL | — | 最初に使って、次のトークンに替えた時刻。NULL が今のトークン |
+| `token_ct` | `bytea` | NULL | — | このトークンと、一緒に出したアクセスのトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts-and-devices.md](../accounts-and-devices.md) の 5.2 節。2026-12-25 に足した） |
 
 - キー：PK `(token_hash)`。FK `session_id` → `sessions(id)` ON DELETE CASCADE。部分 UK `(session_id) WHERE rotated_at IS NULL` — 系列の今のトークンは 1 つ。
-- 規則：使われたトークンの行の `rotated_at` が 2 秒より前なら再使用。系列（`sessions`）を取り消す（PROP-ACC-003）。
+- CHECK：`rotated_at IS NULL OR token_ct IS NULL`（2026-12-25 に足した）。
+- 規則：使われたトークンの行の `rotated_at` が 60 秒より前か、その次のトークンも使われていれば再使用。系列（`sessions`）を取り消す（PROP-ACC-003）。それ以外の 2 回目には、今のトークンの行の `token_ct` から、同じ答えを返す。
 - RLS：なし（`identity` の役割だけに GRANT）。区分：S。保持：`rotated_at` から 30 日、系列の取り消しで消す。
 - S1 の量：1 日 2,000 万行の書き込み（15 分ごとの更新）、残る行 1 億前後（見込み。`identity-sessions` の負荷試験で確かめる）。
 

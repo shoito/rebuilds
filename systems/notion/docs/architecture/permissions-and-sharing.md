@@ -33,7 +33,7 @@ Browser / 連携 ─▶ API ── 主体の解決 ── members（role, kind�
    画面・API・Sync Gateway の購読・検索・通知・Webhook・公開サイト・エクスポート・リレーション
 ```
 
-- **認証はテナントの外、認可はテナントの中** で行う（Slack の [identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) と同じ）。認証の実装（ログインの手段、セッション、MFA、WebSocket のチケット）は Slack の ADR-0012（Better Auth）を先例にし、違いだけをこの文書に書く。乗っ取りの疑いで、1 人のログインを止める手順は、[security.md](security.md) の 7.1 節に書く。
+- **認証はテナントの外、認可はテナントの中** で行う（Slack の [identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) と同じ）。認証の実装（ログインの手段、セッション、MFA、WebSocket のチケット）は Slack の ADR-0012（Better Auth）を先例にし、違いだけをこの文書に書く。乗っ取りの疑いで、1 人のログインを止める手順は、[security.md](security.md) の 7.1 節に、メールアドレスを変える手順は、7.2 節に書く。
 - 判定は `can(actor, action, block)` の 1 つの関数に集める（ADR-0004）。ブロックの権限は、そのブロックが属するページの権限である。
 - 存在を漏らさないため、読めないページは 404、読めるが水準が足りないときは 403 を返す。
 

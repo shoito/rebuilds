@@ -165,6 +165,8 @@ X1 の作業は「どのショップに仕事があるか」を、ショップ�
 | `sys.shops_with_open_findings()` | `reconcile_findings (state, found_at) WHERE state = 'open'` | 調査の一覧 |
 
 - どの関数も行の中身を返さない。CI はこの一覧の外の `shop_id` を先頭にしない索引を拒む。
+- **関数の持ち主は、専用のロール `tenant_resolver`（NOLOGIN）にする**（2026-12-25 に直した）。上の 12 の表だけに、`TO tenant_resolver USING (true)` のポリシーと、使う列だけの GRANT を持つ。`BYPASSRLS` はない。前は、移行のロールが持ち主だった。表の持ち主でもあるので、`FORCE` のために、関数の中でも RLS が効く。`app.shop_id` がないからエラーになる（手元の PostgreSQL 17 で確かめた）。前の形では、どの作業も、仕事のあるショップを見つけられない。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+- CI は、上の関数を、`app.shop_id` のない接続から 1 つずつ呼び、ショップの ID が返ることを確かめる。持ち主が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の持ち主でもないことも見る（2026-12-25 に足した）。
 
 ### 3.5 全体とポッドの間（P1〜P5）
 
@@ -290,7 +292,7 @@ X1 の作業は「どのショップに仕事があるか」を、ショップ�
 | 全体 `waiting_room_sales` | `seed_ciphertext` |
 
 - **HMAC の索引の列**（`*_hmac`）：`customers`・`orders`・`checkouts` の `email_hmac`・`phone_hmac`、`staff_invitations.email_hmac`。完全一致の検索だけに使う。
-- **ハッシュだけを持つ秘密**：トークン、`client_secret`、セッション、招待・認可コード、回復のコード（SHA-256）。パスワードは Argon2id。
+- **ハッシュだけを持つ秘密**：トークン、`client_secret`、セッション、招待・認可コード、回復のコード（SHA-256）。パスワードは Argon2id。リフレッシュトークンは、送り直しに同じ答えを返すために、1 つ前のトークンでしか開けない暗号文（`app_tokens.token_ciphertext`）も持つ。鍵は、1 つ前のトークンから HKDF-SHA-256 で導き、保存しない（2026-12-25 に足した）。上の表の鍵は使わない。
 - **カード番号（PAN）・セキュリティコードはどの表・置き場所にもない**（[ADR-0006](../decisions/0006-payments-via-providers.md)）。持つのは提供者の参照、ブランド、下 4 桁だけ。
 - 移し替えでは `shop-mover` が元の鍵で開き先の鍵で包み直し、HMAC の索引を作り直す。`pii`・`secrets` の Decrypt を人のロールに与えない。
 

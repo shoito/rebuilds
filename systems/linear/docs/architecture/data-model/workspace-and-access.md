@@ -521,7 +521,7 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(account_id, workspace_id)`。
-- 書く主体：Relay の流れの Worker（`directory-sync`）が、`User`・`Workspace` の変更を受けて、関数 `auth.upsert_workspace_directory(...)`（`SECURITY DEFINER`、持ち主 `migrator`、実行できるのは `worker`）で書く。`synced_sync_id` が大きいときだけ書く。
+- 書く主体：Relay の流れの Worker（`directory-sync`）が、`User`・`Workspace` の変更を受けて、関数 `auth.upsert_workspace_directory(...)`（`SECURITY DEFINER`、所有者 `tenant_resolver`、実行できるのは `worker`）で書く。`synced_sync_id` が大きいときだけ書く。
 - 削除：`User` の停止は `status = suspended`、ワークスペースの削除で行を消す。
 - S1 の規模：約 20 万行。
 

@@ -221,7 +221,7 @@ erDiagram
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。分割：`RANGE (id)` で 1 日ごと。
-- 索引：`(tenant_id, to_hash, id)`（「コードが届かない」の調べ）、`(provider_message_id)`（SES の結果の事象の引き当て。結果の Worker は `platform` の関数 `email_find_by_provider_id` でテナントを得てから、テナントのコンテキストで更新する）。
+- 索引：`(tenant_id, to_hash, id)`（「コードが届かない」の調べ）、`(provider_message_id)`（SES の結果の事象の引き当て。結果の Worker は、関数 `email_find_by_provider_id`（所有者は `tenant_resolver`）でテナントを得てから、テナントのコンテキストで更新する）。
 - 保持：30 日を過ぎたパーティションを `DROP`。
 - S1 の規模：1 日 数百万行、30 日で約 1 億行。
 

@@ -241,10 +241,12 @@ erDiagram
 | `refresh_tokens.token_hash` | `bytea` | NOT NULL | — | SHA-256（32 バイト） |
 | `refresh_tokens.family_id`・`session_id` | `uuid` | NOT NULL | — | |
 | `refresh_tokens.issued_at`・`expires_at` | `timestamptz` | NOT NULL | — | 30 日（未使用 14 日） |
-| `refresh_tokens.used_at` | `timestamptz` | NULL | — | 使った時刻。使い済みの再利用で系列の全部を失効する |
+| `refresh_tokens.used_at` | `timestamptz` | NULL | — | 最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は再利用とみなして、系列の全部を失効する |
+| `refresh_tokens.token_enc` | `bytea` | NULL | — | このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts-and-safety.md](../accounts-and-safety.md) の 5.3 節。2026-12-25 に足した） |
 
 - キー：`sessions` PK `(session_id)`。`refresh_tokens` PK `(token_hash)`、FK `session_id → sessions`。
 - 索引：`sessions (account_id) WHERE revoked_at IS NULL` — 全セッションの失効、端末の一覧。`sessions (family_id)`、`refresh_tokens (family_id)` — 再利用の検出で系列を失効する。
+- CHECK：`used_at IS NULL OR token_enc IS NULL`（2026-12-25 に足した）。
 - 作る時は、同じトランザクションで `accounts` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（[accounts-and-safety.md](../accounts-and-safety.md) の 5.3 節）。
 - RLS：本人だけ（`account_id = app.actor_id`。`refresh_tokens` は `sessions` の結合のポリシー）。`svc_identity` に全行。`svc_notify` に、`sessions` の `session_id`・`revoked_at`・`expires_at` の読み出しだけ（2026-12-25 に足した）。
 - 保持：失効か期限から 30 日で消す。Valkey の写し `sess:{session_id}`（15 分。[stores.md](stores.md) の 1 節）。

@@ -106,6 +106,7 @@ flowchart TB
 - **オフラインを Web（PWA）でも使える**（[ADR-0013](../decisions/0013-offline-availability-policy.md)）。テキストの CRDT は Fugue＋Peritext を自前で作る（[ADR-0010](../decisions/0010-text-crdt-with-server-ordered-structure.md)）。
 - **検索はページ単位で索引し、権限キーと読み直しの二重で権限を効かせる**（[ADR-0023](../decisions/0023-search-engine-and-permission-filtering.md)）。
 - **公開 API の `POST` に `Idempotency-Key` を持つ。個人のアクセストークンは MVP で持たず、AI エージェントは MCP を使う**（[api-and-integrations.md](api-and-integrations.md) の 3.1・4.2 節）。
+- **アカウントのメールアドレスは 1 つだけで、変える時は置き換える。** 本家は 5 つまで持てる（[security.md](security.md) の 7.2 節）。
 - **ブロックをまたぐ部分的なテキストの選択を MVP で作らない**（[editor.md](editor.md) の 3 節）。
 - **ヘッダー・ドメインに本家の名前を使わない**（`<Brand>-Version`、`X-<Brand>-Signature`。[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
 

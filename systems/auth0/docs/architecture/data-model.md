@@ -95,9 +95,10 @@ DB のロール：
 | `signer` | Signer | `signing_keys`・`signing_key_state_versions`・`signing_key_issuers`・`external_idp_keys` の SELECT と、`signing_keys.last_used_at` の UPDATE だけ | [ADR-0059](../decisions/0059-signer-isolation.md) |
 | `relay` | Relay | `outbox`・`email_outbox` の SELECT と送信済みの印、`audit_events.prev_hash` の設定の関数 | ADR-0005、[ADR-0054](../decisions/0054-audit-log.md) |
 | `platform` | テナントをまたぐ管理の処理（テナントの作成・削除、保持のジョブ、課金の集計） | RLS を迂回できる。操作はプラットフォームの監査へ | ADR-0002 |
+| `tenant_resolver` | なし（NOLOGIN。下の関数の所有者） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし | この文書（2026-12-25） |
 | `log_ingest`・`log_reader`・`log_pseudonymizer`（ログのクラスタ） | 取り込み、検索とストリームの送り手、ユーザーの削除の仮名化 | RLS の対象。書き手は `WITH CHECK` で行ごとの `tenant_id` を確かめる。`log_pseudonymizer` は `logs.user_name` の UPDATE だけ | ADR-0043、この文書（2026-09-28） |
 
-テナントをまたぐ正当な読み取りは、次の `SECURITY DEFINER` の関数だけで行う。関数は引数で必ず絞り、決まった列だけを返す。受け取った側は、返った `tenant_id` でコンテキストを設定してから、行を RLS の下で読み直す。
+テナントをまたぐ正当な読み取りは、次の `SECURITY DEFINER` の関数だけで行う。関数の所有者は、どれも `tenant_resolver` にする。関数は引数で必ず絞り、決まった列だけを返す。受け取った側は、返った `tenant_id` でコンテキストを設定してから、行を RLS の下で読み直す。
 
 | 関数 | 用途 | 呼ぶロール |
 | --- | --- | --- |
@@ -106,6 +107,10 @@ DB のロール：
 | `dashboard_list_my_tenants(member_user_id)` | ダッシュボードの「自分のテナント」 | `mgmt_app` |
 | `scheduler_due_items(kind, until, limit)` | 期限の来た行の `tenant_id` と主キー（カスタムドメインの確認、Back-Channel Logout の再試行、鍵の操作の監視、保持の削除、ユーザーの墓石の物理削除） | `worker` |
 | `email_find_by_provider_id(provider_message_id)` | SES の結果の事象からテナントを得る | `worker` |
+
+- **所有者を専用のロールにする理由**（2026-12-25 に足した）：この節は所有者を決めておらず、各表の節には `platform` や `mgmt_app` の関数と書いていた。`migrator` や `mgmt_app` のままだと、関数の中でも RLS が効き、テナントを決める前なのでエラーになる（手元の PostgreSQL 17 で確かめた）。`platform` なら動くが、RLS を迂回できるので、関数の書き誤りが、全テナントの全部の表に届く。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+- `relay` が呼ぶ、`audit_events.prev_hash` を設定する関数も、同じ所有者にする（2026-12-25 に足した）。
+- CI は、上の関数を、テナントのコンテキストのない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
 
 ### 2.4 命名
 

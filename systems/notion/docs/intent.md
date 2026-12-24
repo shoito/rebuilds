@@ -76,7 +76,7 @@
 | # | 問い | 関わる Epic・文書 |
 | --- | --- | --- |
 | L1 | 削除からバックアップを含めて消えるまで最長 95 日かかることを、利用規約・データ処理の契約にどう書くか。ワークスペースの削除の後に監査ログのアーカイブ（2 年）を残してよいか | E8、[ADR-0022](decisions/0022-trash-history-and-deletion-retention.md)、[security.md](architecture/security.md) の 6・7 節 |
-| L2 | アカウントの削除で、本人のプライベートの領域のページを消す（所有者に引き継がない）既定案が、雇用主であるワークスペースの所有者との契約・個人情報の扱いに合うか | E8、[security.md](architecture/security.md) の 7 節 |
+| L2 | アカウントの削除で、本人のプライベートの領域のページを消す（所有者に引き継がない）既定案が、雇用主であるワークスペースの所有者との契約・個人情報の扱いに合うか。変える前のメールアドレスを 30 日持つこと（変更と削除を本人に知らせるためと、その間、ほかのアカウントに使わせないために使う）が、個人情報の扱いとして問題ないか（2026-12-25 に足した） | E8、[security.md](architecture/security.md) の 7・7.2 節 |
 | L3 | 公開サイトの通報と取り下げ（`publishing_suspended`）の手続き、権利侵害の申し立てへの対応、所有者への通知の内容 | E8、[security.md](architecture/security.md) の 8 節 |
 | L4 | 権限の分離の破れ（NFR-010）や漏洩が起きたときの、個人情報保護委員会と本人への報告の要否と期限 | E8、runbook の `security-incident.md` |
 | L5 | 管理者の内容の検索（Enterprise）を、どの条件で、誰の同意のもとで許すか | E10、[permissions-and-sharing.md](architecture/permissions-and-sharing.md) の 2.2 節 |

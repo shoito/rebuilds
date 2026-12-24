@@ -133,6 +133,8 @@ CREATE POLICY ns_scope ON <t>
 | X5 | 共有の参加と退出の反映 | `access`。外したメンバーのルートに `unmount` を書く。参加は招かれた人のテナントの文脈で、招待を `ns_invite_resolve()` で引く（D-21） | `ns_grants`、`ns_access`、`ns_invites`、`nodes`、`ns_journal` |
 
 - ログインの入口でメールアドレスのドメインからチームを引く処理は、ADR-0004 の「メールアドレスからアカウントの解決」に含め、`auth_resolve_domain()` だけで行う（D-20）。
+- **上の関数の所有者は、どれも専用のロール `tenant_resolver` にする**（3.4 節。2026-12-25 に足した）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。テナントを決める前に RLS のある表を引く `auth_resolve_domain()`（`team_domains`・`team_sso_configs`）と、招いた側の表を引く `ns_invite_resolve()`（`ns_invites`・`nodes`）は、エラーになるか、0 行になる（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+- CI は、上の関数を、`app.tenant_id` も `app.ns_ids` もない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
 - 一覧にない経路を足すときは、先に ADR-0004 を直す。
 
 ### 3.4 DB のロール
@@ -151,6 +153,7 @@ CREATE POLICY ns_scope ON <t>
 | `x1_copy` | X1 | 3.3 節 |
 | `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()`、`node_link_stopped()` |
 | `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans` の書き込み、`auth_resolve_domain()` |
+| `tenant_resolver` | なし（NOLOGIN。3.3 節の関数の所有者。2026-12-25 に足した） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
 | `webhook` | `webhook-fanout`・`webhook-sender` | `oauth_apps`・`oauth_grants` の読み出し、`webhook_deliveries`、`ns_access` の読み出し |
 | `relay` | `relay` | 3.3 節の X4 |
 | `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs` と `begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
@@ -268,7 +271,7 @@ CREATE POLICY ns_scope ON <t>
 | `kms-logs` | CloudWatch Logs、Firehose |
 
 - **テナントごとの鍵を持たない。** 消去は行とオブジェクトを本当に消すことで行う。
-- **ハッシュだけを持つ秘密**：アクセストークン・更新トークン（`device_credentials`、`oauth_tokens`）、認可コード、アプリの秘密、共有リンクのトークン（`link_tokens`）、招待・SCIM・ドメインの確認のトークンは SHA-256。共有リンクのパスワードは Argon2id。
+- **ハッシュだけを持つ秘密**：アクセストークン・更新トークン（`device_credentials`、`oauth_tokens`）、認可コード、アプリの秘密、共有リンクのトークン（`link_tokens`）、招待・SCIM・ドメインの確認のトークンは SHA-256。共有リンクのパスワードは Argon2id。更新トークンとリフレッシュトークンは、送り直しに同じ答えを返すために、1 つ前のトークンでしか開けない暗号文（`device_credentials.token_ciphertext`・`oauth_tokens.token_ciphertext`）も持つ。鍵は、1 つ前のトークンから HKDF-SHA-256 で導き、保存しない（2026-12-25 に足した）。
 - 人のロールは名前の列と中身を読めない（`investigator` のビュー、バケットと鍵の方針）。
 
 ### 3.13 クラスタと S2

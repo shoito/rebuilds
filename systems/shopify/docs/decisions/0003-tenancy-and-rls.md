@@ -63,6 +63,8 @@ date: 2026-10-10
 > - 例外にする表と索引は次だけ：`reservations (expires_at) WHERE state = 'reserved'`、`checkouts (submitted_at) WHERE state IN ('payment_pending','refund_required')`、`payment_webhook_inbox (received_at) WHERE processed_at IS NULL`、`payment_inquiries (next_at)`、`product_publications (publish_at) WHERE publish_at > created_at`、`refunds (updated_at) WHERE state IN ('requested','unknown')`、`webhook_deliveries (enqueued_at) WHERE state = 'pending'`、`shipments (last_tracked_at) WHERE delivered_at IS NULL AND tracking_number IS NOT NULL`、`invoice_registrations (next_check_at)`、`flash_sales (starts_at) WHERE state IN ('registered','prepared','queueing')`、`checkout_submissions (expires_at)`、`reconcile_findings (state, found_at) WHERE state = 'open'`。
 > - これらの索引は、`sys` の `SECURITY DEFINER` の関数（持ち主は移行のロール、X1 のロールにだけ実行の権限）からだけ使う。関数はショップの ID の集まりだけを返し、行の中身を返さない。作業はショップごとに `SET LOCAL app.shop_id` して本体を読む。
 > - CI はこの一覧の外の `shop_id` を先頭にしない索引を拒む。表を足すときは、先にこの注記を直す。
+>
+> 2026-12-25 の注記：上の関数の持ち主を、移行のロールから、専用のロール `tenant_resolver`（ログインなし、`BYPASSRLS` なし）に変えた。移行のロールは表の持ち主でもあり、`FORCE` のために関数の中でも RLS が効くので、`app.shop_id` のない所ではエラーになる（[data-model.md](../architecture/data-model.md) の 3.4 節）。
 
 ### ポッドの中のうるさい隣人の抑え
 

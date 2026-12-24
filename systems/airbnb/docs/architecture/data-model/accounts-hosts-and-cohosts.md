@@ -133,7 +133,7 @@ erDiagram
 | 1 つの宛先に有効なアカウントは 1 つ | `users (email_hmac)`・`users (phone_hmac)` の部分一意（`status <> 'deleted'`）。停止の間と、退会の猶予の間も押さえる。守る物（[delivery.md](../delivery.md) の 5.2 節） |
 | ホストのアカウントの `owner` は 1 人 | `host_members (host_account_id) WHERE role = 'owner' AND removed_at IS NULL` の部分一意 |
 | 同じ人は同じホストのアカウントに 1 回 | `host_members (host_account_id, user_id) WHERE removed_at IS NULL` の部分一意 |
-| 更新のトークンの再使用の検出 | `refresh_tokens.used_at` が入った行の 2 秒の外の再使用で、`sessions.revoked_at` を書く（系列の取り消し） |
+| 更新のトークンの再使用の検出 | `refresh_tokens.used_at` が入った行が、60 秒の外か、次のトークンが使われた後に来たら、`sessions.revoked_at` を書く（系列の取り消し） |
 | 大事な操作の強い確認 | `step_ups` の直近 10 分の行を `requireStepUp(session, action)` が読む（DT-ACC-001） |
 | 送金の待ち | `payout_waits` を変更と同じトランザクションで書く。`payout-batcher` は `identity.payoutWaitUntil(host_account)` を読む。`host_accounts.locked_at` がある間は、終わりのない待ちを返す（[ledger-and-payouts.md](ledger-and-payouts.md) の `payout_holds` と両方） |
 
@@ -306,10 +306,12 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `token_hash` | `bytea` | NOT NULL | — | 256 ビットのトークンの SHA-256 |
 | `session_id` | `uuid` | NOT NULL | — | |
 | `issued_at` | `timestamptz` | NOT NULL | `now()` | |
-| `used_at` | `timestamptz` | NULL | — | 入れ替えに使った時刻 |
-| `replaced_by_hash` | `bytea` | NULL | — | 次のトークン（2 秒の中の重なった要求に同じ応答を返す） |
+| `used_at` | `timestamptz` | NULL | — | 入れ替えに、最初に使った時刻 |
+| `replaced_by_hash` | `bytea` | NULL | — | 次のトークン（60 秒の中の送り直しに、その行の `token_ct` から同じ答えを返す） |
+| `token_ct` | `bytea` | NULL | — | このトークンと、一緒に出したアクセスのトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts.md](../accounts.md) の 5.2 節。2026-12-25 に足した） |
 
 - キー：PK `(token_hash, issued_at)`（分割の鍵を含む）。FK なし（分割の表）。索引：`(session_id)`。
+- CHECK：`used_at IS NULL OR token_ct IS NULL`（2026-12-25 に足した）。
 - 分割：`issued_at` の日。30 日で区切りを落とす。30 日より古いトークンの再使用は「知らないトークン」として拒む（系列は取り消さない）。
 - RLS：サービス（`identity`）。区分：S。
 - S1 の量：1 日 300 万行（日次の利用者 30 万 × 10 回の更新。初期見積もり）、30 日で 9,000 万行。大きいので E2 の負荷試験で Valkey へ移すかを決める（[data-model.md](../data-model.md) の 9 節）。

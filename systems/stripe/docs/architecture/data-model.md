@@ -110,6 +110,7 @@ DB ロール：
 | `payout` | `app` と同じ RLS の対象。加えて `payout_batches` の読み書き | 入金の締めと依頼 |
 | `recon` | `BYPASSRLS`。照合・会計の表と台帳の読み取り、照合の仕訳の追記。操作は `platform_audit_events` に残す | 照合、会計への出力、日次の検査 |
 | `auth` | `auth` スキーマの読み書き。`SECURITY DEFINER` の `auth_resolve_api_key()` の実行 | 認証のミドルウェア |
+| `tenant_resolver` | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` の方針も持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし | なし（NOLOGIN。3.3 節の関数の所有者。2026-12-25 に足した） |
 
 ### 3.3 RLS の例外
 
@@ -128,6 +129,8 @@ RLS を掛けない（テナントの外の）テーブルは次だけ。**こ�
 
 - API キーの行の検索は RLS の前に要るので、`SECURITY DEFINER` の関数 `auth_resolve_api_key(key_id)` だけで行う（[auth-and-keys.md](auth-and-keys.md) の 8 節）。
 - RLS の前に行を引く必要がある処理は、`SECURITY DEFINER` の関数だけで行い、`account_id` と ID だけを返す。一覧：`auth_resolve_api_key`、`auth_list_member_accounts`、`auth_resolve_invitation`（[data-model/accounts-and-keys.md](data-model/accounts-and-keys.md)）、`resolve_by_connector_ref`、`resolve_by_acquirer_txn`（[data-model/payments.md](data-model/payments.md)）、`resolve_virtual_account`、`resolve_refund_input`（[data-model/payment-methods.md](data-model/payment-methods.md)）、`resolve_konbini_voucher`（[data-model/checkout.md](data-model/checkout.md)）。足すときは本書を更新する。
+- **関数の所有者は、どれも専用のロール `tenant_resolver` にする**（3.2 節。2026-12-25 に足した）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。加盟店を決める前で `app.account_id` がないから、どの関数もエラーになる（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+- CI は、上の関数を、`app.account_id` のない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
 - `fee_schedules` と `ledger_accounts` は RLS を掛けたうえで、方針を 2 つにする：`account_id = 現在のアカウント`（読み書き）と、`account_id IS NULL`（読み取りだけ）。
 
 ### 3.4 テスト環境と本番環境

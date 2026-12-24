@@ -287,7 +287,7 @@ erDiagram
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, member_user_id)`。
-- 索引：`(member_user_id)` は RLS の下では使えない。ダッシュボードの「自分のテナント」の一覧は、`mgmt_app` が持つ関数 `dashboard_list_my_tenants(member_user_id)` が引く（関数の中で使う索引として `(member_user_id, tenant_id)` を持つ）。
+- 索引：`(member_user_id)` は RLS の下では使えない。ダッシュボードの「自分のテナント」の一覧は、`mgmt_app` が呼ぶ関数 `dashboard_list_my_tenants(member_user_id)`（所有者は `tenant_resolver`）が引く（関数の中で使う索引として `(member_user_id, tenant_id)` を持つ）。
 - 検査：`roles` が空でない。最後の `admin` は外せない（関数で守る）。
 - S1 の規模：約 3 万行。
 
@@ -447,7 +447,7 @@ M2M の許可（アプリ × API × スコープ）。
 
 - 主キー：`(tenant_id, id)`。
 - 一意（テナントをまたぐ）：`CREATE UNIQUE INDEX custom_domains_active_hostname ON custom_domains (hostname) WHERE status IN ('verified','provisioning','ready','suspended')`。同じホスト名を `pending_verification` の間は複数のテナントが持てる。先に TXT を通した方だけが `verified` になる。書き込みは `mgmt_app` の遷移の関数だけ。
-- 索引：`(status, last_checked_at)`（Worker の 5 分・24 時間の確認のジョブ。`platform` の関数がテナントをまたいで引き、テナントのコンテキストで読み直す）。
+- 索引：`(status, last_checked_at)`（Worker の 5 分・24 時間の確認のジョブ。`scheduler_due_items` がテナントをまたいで引き、テナントのコンテキストで読み直す）。
 - 検査：S1 は 1 テナント 1 つ（`UNIQUE (tenant_id) WHERE deleted_at IS NULL`）。S2 で外す。
 - 保持：`deleting` の後 30 日は同じテナントだけが戻せる。その後に物理削除。
 - S1 の規模：約 3,000 行。

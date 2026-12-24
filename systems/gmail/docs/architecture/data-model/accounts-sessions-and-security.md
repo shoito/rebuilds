@@ -169,12 +169,15 @@ Web のセッション（`__Host-<brand>_sid`）。RLS の外。
 | `scopes` | `text[]` | NOT NULL | — | 許したスコープ（部分の同意の後） |
 | `session_family` | `text` | NOT NULL | — | 回す更新のトークンの連なり。古いものの再使用で連なりごと失効 |
 | `parent_hash` | `bytea` | NULL | — | 回す前の更新のトークン |
+| `used_at` | `timestamptz` | NULL | — | 更新のトークンを最初に使った時刻。60 秒の中の送り直しには、同じ答えを返す（2026-12-25 に足した） |
+| `token_enc` | `bytea` | NULL | — | 更新のトークンの行だけ。このトークンと、一緒に出したアクセスのトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts-and-security.md](../accounts-and-security.md) の 5.4 節。2026-12-25 に足した） |
 | `device_id` | `uuid` | NULL | — | モバイルの端末（`devices`） |
 | `expires_at` | `timestamptz` | NOT NULL | — | アクセス 1 時間、更新は 90 日の無使用 |
 | `last_used_at` | `timestamptz` | NULL | — | |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(token_hash)`。索引：`(session_family)` — 連なりの失効。`(account_id, client_id)` — アプリの取り消し、組織のアプリの禁止。`(expires_at)` — 削除。
+- CHECK：`used_at IS NULL OR token_enc IS NULL`（2026-12-25 に足した）。
 - RLS：なし（`xt`）。検証は Valkey の `tok:{token_hash}`（60 秒）で行い、外れたらこの表。
 - 保持：期限か失効から 7 日で消す。S1 の量：約 1,000 万行。
 

@@ -156,7 +156,7 @@ erDiagram
 
 ### api_tokens
 
-個人のアクセストークン、OAuth のアクセス・リフレッシュ、組織のトークン。SHA-256 のハッシュだけを持つ。
+個人のアクセストークン、OAuth のアクセス・リフレッシュ、組織のトークン。照合には SHA-256 のハッシュだけを持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -174,8 +174,9 @@ erDiagram
 | `expires_at` | `timestamptz` | NO | | `pat` は最大 1 年（既定 90 日）、アクセス 1 時間、リフレッシュ 90 日、`org` は最大 1 年 |
 | `last_used_at` | `timestamptz` | YES | | 5 分に 1 回まで更新する |
 | `revoked_at` | `timestamptz` | YES | | |
-| `replaced_by` | `uuid` | YES | | リフレッシュの入れ替えの後の行 |
-| `family_id` | `uuid` | YES | | リフレッシュの系列。古いものを使ったら系列を全部失効 |
+| `replaced_by` | `uuid` | YES | | リフレッシュの入れ替えの後の行。その行の `created_at` が、このトークンを最初に使った時刻になる |
+| `family_id` | `uuid` | YES | | リフレッシュの系列。古いものがもう一度来たら、60 秒の中の送り直しのほかは、系列を全部失効 |
+| `token_ciphertext` | `bytea` | YES | | リフレッシュの行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 3.1 節。2026-12-25 に足した） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(id)`。一意：`UNIQUE (secret_hash)`。
@@ -184,6 +185,7 @@ erDiagram
   - `(kind = 'org') = (org_id IS NOT NULL AND account_id IS NULL)`。
   - `kind IN ('oauth_access','oauth_refresh') = (app_id IS NOT NULL AND grant_id IS NOT NULL)`。
   - `kind <> 'oauth_refresh' OR family_id IS NOT NULL`、`cardinality(scopes) >= 1`。
+  - `replaced_by IS NULL OR token_ciphertext IS NULL`（2026-12-25 に足した）。
 - 索引：一意索引（要求ごとの照合）、`(account_id) WHERE revoked_at IS NULL`（設定の画面、匿名化）、`(grant_id)`、`(family_id)`、`(org_id) WHERE kind = 'org'`、`(expires_at)`（期限切れの掃除）。
 - 組織の方針（`orgs.pat_disabled`、`oauth_apps_mode`）は、要求のたびに、読むファイルを持つ組織の行で確かめる（トークンの行は変えない）。
 - 保持：期限切れ・失効から 30 日で消す。

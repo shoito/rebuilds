@@ -122,7 +122,7 @@
 
 **試す**：[Stripe](../systems/stripe/lab/index.html)（全部）、[Coinbase](../systems/coinbase/lab/index.html)（全部）、[Auth0](../systems/auth0/lab/index.html)（工夫 1、工夫 2）、[Uber](../systems/uber/lab/index.html)（工夫 2）、[YouTube](../systems/youtube/lab/index.html)（工夫 1）
 
-**同じ型**：[Gmail](../systems/gmail/docs/architecture/design-log.md)（「元に戻した」と示したメールが、送られている）、[Shopify](../systems/shopify/docs/architecture/design-log.md)（在庫を足す更新を繰り返し、2 回足す）、[Workday](../systems/workday/docs/architecture/design-log.md)（同じ振込ファイルを、銀行に 2 回渡す）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（ページの「送信」が、2 回押される）
+**同じ型**：[Gmail](../systems/gmail/docs/architecture/design-log.md)（「元に戻した」と示したメールが、送られている）、[Shopify](../systems/shopify/docs/architecture/design-log.md)（在庫を足す更新を繰り返し、2 回足す）、[Workday](../systems/workday/docs/architecture/design-log.md)（同じ振込ファイルを、銀行に 2 回渡す）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（ページの「送信」が、2 回押される）、[Uber](../systems/uber/docs/architecture/design-log.md)（ログインの更新の答えが失われ、何もしていない人がログアウトする）
 
 ### 5. 最後の知らせが落ちる
 

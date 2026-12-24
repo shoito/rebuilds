@@ -256,7 +256,7 @@ CREATE POLICY sys_pipeline ON <t> FOR ALL TO svc_pipeline USING (true) WITH CHEC
 
 - **包んだ鍵**（`*_wrapped`、KMS の暗号文）：`drm_keys.wrapped_key`、`totp_secrets.secret_wrapped`、`stream_keys.srt_passphrase_wrapped`。
 - **HMAC の索引**（`*_hmac`）：`accounts.email_hmac`、`phone_verifications.phone_hmac`、`channel_blocked_terms.term_hmac`。完全一致の照合だけに使う。
-- **ハッシュだけを持つ秘密**：`stream_keys.sha256`、`refresh_tokens.token_hash`、アクセストークンの `at_hash`（Valkey）。パスワードは Argon2id。
+- **ハッシュだけを持つ秘密**：`stream_keys.sha256`、`refresh_tokens.token_hash`、アクセストークンの `at_hash`（Valkey）。パスワードは Argon2id。更新のトークンは、送り直しに同じ答えを返すために、1 つ前のトークンでしか開けない暗号文（`refresh_tokens.token_enc`）も持つ。鍵は、1 つ前のトークンから HKDF-SHA-256 で導き、保存しない（2026-12-25 に足した）。KMS の鍵は使わない。
 - **持たないもの**：カード番号・口座の番号（事業者の ID だけ）、本人の確認の書類の画像、ストリームキーと秘密の平文、生の IP（流れの 1 時間を除く）。
 
 ### 3.10 命名と型

@@ -168,14 +168,14 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | uuid | NO | | UUIDv7。サーバーが作る |
-| `email` | text | YES | | 小文字に正規化したメールアドレス。削除で NULL |
+| `email` | text | YES | | 小文字に正規化したメールアドレス。本人が変えられる（[security.md](../security.md) の 7.2 節）。削除で NULL |
 | `email_verified_at` | timestamptz | YES | | 確認した日時 |
 | `name` | text | YES | | アカウントの表示名（ワークスペースの表示名の初期値） |
 | `locale` | text | NO | `'ja'` | `ja` / `en` |
 | `time_zone` | text | YES | | IANA のタイムゾーン |
 | `created_at` | timestamptz | NO | `now()` | |
 | `updated_at` | timestamptz | NO | `now()` | |
-| `previous_emails` | jsonb | NO | `'[]'` | 30 日の中に変えた前のアドレスと、変えた日時。削除の知らせを送るためだけに使い、ログインには使わない。30 日で消す |
+| `previous_emails` | jsonb | NO | `'[]'` | 30 日の中に変えた前のアドレス。`email`、変えた日時（`changed_at`）、本人に知らせた日時（`notified_at`）の並び。変更と削除を知らせるためと、ほかのアカウントに使わせないために持つ。ログインには使わない。30 日で消す（2026-12-25 に使い道を足した） |
 | `deletion_requested_at` | timestamptz | YES | | 本人が削除を頼んだ時刻。7 日の待ちの起点。取り消したら NULL |
 | `deletion_reminded_at` | timestamptz | YES | | 前の日の知らせを、メールの送信の事業者へ渡せた時刻。取り消したら NULL |
 | `deletion_started_at` | timestamptz | YES | | 消し始めた時刻。ここからは取り消せず、ログインもできない |
@@ -184,6 +184,7 @@ erDiagram
 - PK `(id)`。UK `(email) WHERE email IS NOT NULL`。
 - CHECK：`deleted_at IS NULL OR email IS NULL`（削除したら個人情報を持たない）。`deletion_started_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（知らせずに消し始めない）。
 - 索引 `(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL AND deleted_at IS NULL`：知らせる日と、待ちの過ぎた依頼を探す。
+- 索引 `GIN (previous_emails jsonb_path_ops) WHERE previous_emails <> '[]'`：そのアドレスが、ほかの人の前のアドレスかを調べる（2026-12-25 に足した）。
 
 ## auth_identities
 
@@ -197,7 +198,7 @@ erDiagram
 | `id` | uuid | NO | | UUIDv7 |
 | `account_id` | uuid | NO | | `accounts.id` |
 | `provider` | text | NO | | `email` / `google` / `saml:{connection_id}` |
-| `subject` | text | NO | | 提供元の中の利用者の ID |
+| `subject` | text | NO | | 提供元の中の利用者の ID。`email` では `accounts.id` を入れ、アドレスは入れない。アドレスを変えても、行は変わらない（2026-12-25 に決めた） |
 | `created_at` | timestamptz | NO | `now()` | |
 
 - PK `(id)`。FK `account_id` → `accounts(id)` ON DELETE CASCADE。UK `(provider, subject)`。
@@ -293,7 +294,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `subject_id` | uuid | NO | | `workspaces.id`・`public_integrations.id`・`accounts.id` のどれか。種類が 3 つあるので、外部キーは張らない |
 | `reason` | text | NO | | 理由のコード。監査ログにも残す |
 | `source_ref` | text | YES | | もとの通報の番号 |
-| `operator_id` | text | NO | | 止めた運用者。本人が、削除の知らせから止めた時は `self` |
+| `operator_id` | text | NO | | 止めた運用者。本人が、削除かアドレスの変更の知らせから止めた時は `self` |
 | `created_at` | timestamptz | NO | `now()` | |
 | `lifted_at` | timestamptz | YES | | 外した時刻 |
 

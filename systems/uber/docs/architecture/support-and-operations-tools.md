@@ -158,7 +158,8 @@ change_requests (id, kind, target_ref,
 - 書く対象：一時の権限の発行と使用、軌跡・個人の情報・通話の記録・メッセージ・報告・書類の閲覧、すべての変更（返金、訂正、変更の要求、`system_cancel`、`safety_hold`）、ロールの付与と剥奪、ログイン。
 - 項目：主体（種類・ID・ロール）、組織（`platform`・`operator` と ID）、操作、対象、理由、チケット、一時の権限の ID、要求の ID、結果。
 - 監査ログを書けなければ、閲覧も変更も失敗させる（同じトランザクションのため）。
-- 毎日、閲覧の API のアクセスの記録と監査ログの件数を照合する。1 件でも違えば SEV2。
+- 表は `core` と `money` に 1 つずつある。支払い・返金・精算・振込先は `money` に、ほかは `core` に書く。両方を読む画面は、それぞれに 1 行を書く（2026-12-25 に足した。[data-model/operations-and-governance.md](data-model/operations-and-governance.md) の 4.1 節）。
+- 毎日、閲覧の API のアクセスの記録と監査ログの件数を、クラスタごとに照合する。1 件でも違えば SEV2。
 - 監査ログの閲覧は `auditor` と、事業者の `operator_owner`（自社の分）だけ。監査ログの閲覧も監査ログに残す。
 
 ## 9. 失敗のしかた

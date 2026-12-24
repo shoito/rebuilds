@@ -378,7 +378,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 | --- | --- | --- | --- | --- |
 | `id` | `bigint` | NOT NULL | identity | 中継の順序 |
 | `event_id` | `uuid` | NOT NULL | `uuidv7()` | 購読する側の冪等の鍵（Trips では `command_id` に使う） |
-| `aggregate_type` | `text` | NOT NULL | — | `core`：`trip`・`driver_assignment`・`driver_session`・`fare_rules`・`audit`・`safety`。`money`：`trip_payment`・`settlement` |
+| `aggregate_type` | `text` | NOT NULL | — | `core`：`trip`・`driver_assignment`・`driver_session`・`fare_rules`・`audit`・`safety`。`money`：`trip_payment`・`settlement`・`audit` |
 | `aggregate_id` | `uuid` | NOT NULL | — | |
 | `event_type` | `text` | NOT NULL | — | [stores.md](stores.md) の 7 節 |
 | `payload` | `bytea` | NOT NULL | — | Protocol Buffers |

@@ -91,6 +91,7 @@ CREATE POLICY owner_only ON <t>
 | ロール | 使う | 主な権限 |
 | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。DDL |
+| `owner_resolver` | なし（NOLOGIN。3.4 節の関数の所有者。2026-12-25 に足した） | 関数が読み書きする表だけ。RLS のある表には、`TO owner_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
 | `auth` | `auth` | `auth` スキーマの読み書き。`users`・`profiles`・`user_contacts`・`user_birthdates` の登録の書き込み（Accounts の内部の関数を通す） |
 | `accounts` | `accounts` | `users`（`handle`・`locked_at`・`deactivated_at`・`deleted_at`・`protected`・`login_policy`・`age_band`・`pinned_post_id`・`flags`・`state_version`）、`profiles`、`handle_holds`、`account_state_history`、本人だけのアカウントの表 |
 | `post` | `post` | `posts`（`state`・`deleted_at`・`state_version`・`has_media`）と抜き出しの表、`post_requests`、`short_links`、`drafts`、`post_origin_logs`（`INSERT` だけ）、`tid_generator_leases`、`media`（`attached` への遷移） |
@@ -101,7 +102,7 @@ CREATE POLICY owner_only ON <t>
 | `ts_reader` | `ts-console` | `BYPASSRLS`。ただし本人だけの表と開示のログは `ts_read_*(case_id, …)` の関数だけ（監査ログに書く）。`dm_messages.body_ct` の権限なし |
 | `media` | `media`・`media-worker` | メディアの表（`media_match_results` は `INSERT` だけ） |
 | `notification` | `notification-builder`・`push-sender`・`mailer` | 通知の表（本人の RLS の対象） |
-| `public_api` | `public-api` | `developer_accounts`・`apps`・`app_credentials`・`oauth_tokens`・`api_usage_daily`、`oauth_resolve_token()` |
+| `public_api` | `public-api` | `developer_accounts`・`apps`・`app_credentials`・`oauth_grants`（本人の RLS の対象）・`oauth_tokens`・`api_usage_daily`、`oauth_resolve_token()` |
 | `stream_consumer` | 消費者 | `stream_leases`・`stream_checkpoints`・`processed_events`、消費者ごとの結果の表（`fanout_mode_log`、`users.fanout_mode`、S2 の逆向きの表、索引の表、`search_reindex_jobs`、`trend_*`） |
 | `counter_writer` | `counter-aggregator` | `post_counters`・`user_counters` の書き込み |
 | `counter_reconciler` | `reconciler` | 関係の表の数え直し（読み取り）、`counter_reconcile_log`、`count_bookmarks()` |
@@ -121,7 +122,10 @@ CREATE POLICY owner_only ON <t>
 | 運用の表 | `post_requests`、`post_origin_logs`、`tid_generator_leases`、`account_state_history`、`fanout_mode_log`、`ranking_models`、`ranking_experiments`、`counter_reconcile_log`、`view_daily_corrections`、`search_reindex_jobs`、`trend_*`、`media_upload_sessions`、`media_hash_blocklist`、`media_match_results`、`media_takedowns`、T&S の 12 表、`developer_accounts`、`apps`、`app_credentials`、`oauth_tokens`、`api_usage_daily`、基盤の 7 表、`*_shard_map` | 3.3 節のロールの権限。T&S の読み出しは案件の ID と監査ログ |
 | `auth` スキーマ | `auth.user`、`auth.session`、`auth.account`、`auth.verification`、`auth.passkey` | `auth` のロールだけ。他のサービスは読まない |
 
-RLS の前に他人の行を引く必要がある処理は、`SECURITY DEFINER` の関数だけで行い、要る値だけを返す。一覧：`contact_owner_count`（[users-and-accounts.md](data-model/users-and-accounts.md)）、`dm_member_seq`・`dm_member_state`・`dm_recipient_policy`（[dm.md](data-model/dm.md)）、`push_token_claim`（[notifications.md](data-model/notifications.md)）、`count_bookmarks`（[engagement.md](data-model/engagement.md)）、`oauth_resolve_token`（[api-and-apps.md](data-model/api-and-apps.md)）、`ts_my_actions`・`ts_my_reports`・`ts_read_*`・`is_held`（[trust-and-safety.md](data-model/trust-and-safety.md)）、期限のジョブの候補を引く関数（`mutes`・`notification_open_groups`・`data_export_requests`）。足すときは本書を更新する。
+RLS の前に他人の行を引く必要がある処理は、`SECURITY DEFINER` の関数だけで行い、要る値だけを返す。一覧：`contact_owner_count`（[users-and-accounts.md](data-model/users-and-accounts.md)）、`dm_member_seq`・`dm_member_state`・`dm_recipient_policy`（[dm.md](data-model/dm.md)）、`push_token_claim`（[notifications.md](data-model/notifications.md)）、`count_bookmarks`（[engagement.md](data-model/engagement.md)）、`oauth_resolve_token`（[api-and-apps.md](data-model/api-and-apps.md)）、`ts_my_actions`・`ts_my_reports`・`ts_read_*`・`is_held`（[trust-and-safety.md](data-model/trust-and-safety.md)）、期限のジョブの候補を引く関数（`mutes`・`notification_open_groups`・`data_export_requests`）、年齢の区分の毎日の計算に渡す関数（`user_birthdates`。[users-and-accounts.md](data-model/users-and-accounts.md)）、アプリの停止で認可を全部取り消す関数（`oauth_grants`。[api-and-apps.md](data-model/api-and-apps.md)）。足すときは本書を更新する。
+
+- **関数の所有者は、どれも専用のロール `owner_resolver` にする**（3.3 節。2026-12-25 に足した）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。`app.actor_id` がなければエラーになり、あれば本人の行しか見えない。受け手の設定を引く `dm_recipient_policy` では、0 行が「設定なし」に見える（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+- CI は、上の関数を 1 つずつ呼び、要る値が返ることを確かめる。`app.actor_id` に、行の本人でない人の ID を入れた接続で試す。閲覧者を見ない関数は、`app.actor_id` のない接続でも試す。所有者が `owner_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
 
 ### 3.5 見える範囲（`visible()`）に渡す列
 
@@ -205,7 +209,7 @@ KMS の鍵はデータの種類ごとに分ける（マルチリージョンの�
 
 - **アプリの層の暗号化の列は `*_ct`**（`bytea`）。AES-256-GCM の封筒の暗号化で、暗号文と包んだデータキーを同じ列に持つ。データキーは 1 時間ごとに作り直し、タスクのメモリーにだけ置く。
 - **等しさの検索の列は `*_hmac`**（`bytea`）。正規化した値の HMAC-SHA256。鍵は `kid` で 2 つ並べて入れ替える（`user_contacts.hmac_kid`）。`contact_hmac`（連絡先）、`token_hmac`（プッシュのトークン）、`reporter_hmac`（通報者）、`ua_hash`（User-Agent）。`auth.user.email`・`phone_number` も HMAC の文字列（[data-model/users-and-accounts.md](data-model/users-and-accounts.md) の 2 節）。
-- **ハッシュだけを持つ秘密**：セッション（`auth.session.token`）、OAuth のトークン（`oauth_tokens.token_hash`）、アプリの秘密（`app_credentials.secret_hash`）は SHA-256。平文を持たない。
+- **ハッシュだけを持つ秘密**：セッション（`auth.session.token`）、OAuth のトークン（`oauth_tokens.token_hash`）、アプリの秘密（`app_credentials.secret_hash`）は SHA-256。平文を持たない。リフレッシュトークンは、送り直しに同じ答えを返すために、1 つ前のトークンでしか開けない暗号文（`oauth_tokens.token_ct`）も持つ。鍵は、1 つ前のトークンから HKDF-SHA-256 で導き、保存しない（2026-12-25 に足した）。KMS の鍵は使わない。
 - 平文の電話・メール・生年月日・IP の列を作らない（スキーマの lint で列の名前と型を検査する）。
 
 ### 3.10 命名と型

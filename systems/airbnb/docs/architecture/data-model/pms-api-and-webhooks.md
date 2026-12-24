@@ -112,7 +112,7 @@ erDiagram
 | POST の冪等 | `pms_idempotency_keys` の PK `(grant_id, idem_key)`。同じ本文は前の結果、違えば 409。守る物 |
 | 有効な同意は（アプリ、ホストのアカウント）に 1 つ | `pms_grants (app_id, host_account_id) WHERE revoked_at IS NULL` の部分一意 |
 | 取り消しは 5 秒以内 | `pms_grants.revoked_at` と全トークンの `revoked_at` を 1 つのトランザクションで書き、コミットの後に Valkey の `pmstok:` を消す。`grant.revoked` を受けた処理が、もう一度消す。書き込みの経路は同じトランザクションで同意の有効を確かめる |
-| リフレッシュトークンの再使用で一式を取り消す | `pms_tokens.used_at` のある行の再使用で `family_id` の全行に `revoked_at` |
+| リフレッシュトークンの再使用で一式を取り消す | `pms_tokens.used_at` のある行が、60 秒の外か、次のトークンが使われた後に来たら、`family_id` の全行に `revoked_at` |
 | Webhook の順序 | `webhook_deliveries` の（購読、リスティング）ごとに `in_flight` は 1 つ（部分一意） |
 
 ## 3. 表（core）
@@ -193,7 +193,7 @@ PMS のアプリ。定義元：同 5.1・7 節。
 
 ### 3.5 `pms_tokens`
 
-認可コード、アクセストークン、リフレッシュトークン（ハッシュだけ）。定義元：同 5.2 節。
+認可コード、アクセストークン、リフレッシュトークン（照合にはハッシュだけ）。定義元：同 5.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -204,12 +204,13 @@ PMS のアプリ。定義元：同 5.1・7 節。
 | `code_challenge` | `text` | NULL | — | 認可コードの PKCE（`S256`） |
 | `redirect_uri` | `text` | NULL | — | 認可コードのとき |
 | `expires_at` | `timestamptz` | NOT NULL | — | コード 60 秒、アクセス 1 時間、リフレッシュ 90 日 |
-| `used_at` | `timestamptz` | NULL | — | コードとリフレッシュの使用 |
+| `used_at` | `timestamptz` | NULL | — | コードとリフレッシュを最初に使った時刻 |
+| `token_ct` | `bytea` | NULL | — | リフレッシュの行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[host-tools-and-api.md](../host-tools-and-api.md) の 5.2 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(token_hash)`。索引：`(grant_id) WHERE revoked_at IS NULL`、`(family_id)`。
-- CHECK：`kind IN (...)`、`(kind = 'auth_code') = (code_challenge IS NOT NULL)`。
+- CHECK：`kind IN (...)`、`(kind = 'auth_code') = (code_challenge IS NOT NULL)`、`used_at IS NULL OR token_ct IS NULL`。
 - 写し：Valkey の `pmstok:{hash}`（60 秒）。作り方はセッションの写しと同じ（[accounts.md](../accounts.md) の 5.2 節）。
 - RLS：サービス（`partner-api`）。区分：S。保持：失効から 30 日で消す。S1 の量：1 日 20 万行（アクセストークン）。
 

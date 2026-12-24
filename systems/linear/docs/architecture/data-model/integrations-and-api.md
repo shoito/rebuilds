@@ -481,12 +481,14 @@ API キー（[api-and-webhooks.md](../api-and-webhooks.md) の 6.2 節）。管�
 | `kind` | `text` | NO | | `access`（24 時間）・`refresh`（90 日の不使用で切れる） |
 | `token_hash` | `bytea` | NO | | SHA-256 |
 | `expires_at` | `timestamptz` | NO | | |
-| `used_at` | `timestamptz` | YES | | `refresh` を使った時刻（入れ替えの後の再利用の検出） |
+| `used_at` | `timestamptz` | YES | | `refresh` を最初に使った時刻（入れ替えの後の再利用の検出） |
+| `token_ct` | `bytea` | YES | | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 6.3 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(token_hash)`（全体。関数 `resolve_api_credential`）。
 - 外部キー：`(workspace_id, grant_id)` → `oauth_grants`（`CASCADE`）。
-- 再利用の検出：`used_at` のある `refresh` が再び出されたら、その `grant_id` の全部を取り消す（`revoked_at`）。
+- 再利用の検出：`used_at` のある `refresh` が、60 秒の外か、次のトークンが使われた後に再び出されたら、その `grant_id` の全部を取り消す（`revoked_at`）。
+- 検査：`CHECK (used_at IS NULL OR token_ct IS NULL)`（2026-12-25 に足した）。
 - 索引：`(workspace_id, grant_id)`、`(expires_at)`（期限の切れた行の削除。切れてから 7 日で消す）。
 - S1 の規模：約 20 万行。

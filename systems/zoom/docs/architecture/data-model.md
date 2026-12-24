@@ -225,6 +225,8 @@ ADR-0058 の「組織に属さない表」。新しい表を `global` に置く�
 | `asr_vocabularies.terms_ciphertext` | 組織の固有名詞 |
 | `api_idempotency_keys.response_ciphertext` | 応答にパスコードと参加の URL が入る |
 
+- 例外は `oauth_tokens.token_ciphertext` で、上の鍵を使わない。1 つ前のリフレッシュトークンから HKDF-SHA-256 で導いた鍵で暗号化し、鍵は保存しない（[api-and-webhooks.md](api-and-webhooks.md) の 4.1 節。2026-12-25 に足した）。
+
 - **照合だけに使う秘密はハッシュだけを持つ**（2.5 節）。定数時間で比べる。
 - **pepper**（HMAC の鍵）は Secrets Manager にバージョンつきで置く（[stores.md](data-model/stores.md) の 9 節）。`ip_prefix_hash` の pepper は 30 日ごとに替え、前のバージョンを 30 日残す（[ADR-0032](../decisions/0032-removal-ban-suspend-and-reports.md) の注記）。
 

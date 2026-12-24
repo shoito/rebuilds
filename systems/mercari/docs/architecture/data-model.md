@@ -225,6 +225,7 @@ CREATE POLICY party_read ON <t> FOR SELECT
 | `rights_holders` | `contacts_ct` | 同 |
 | `legal_cases` | `requester_ct` | 同 |
 | `audit_events`、`ops_grants` | `reason_ct` | `data_keys`（`audit_reason`） |
+| `refresh_tokens`（2026-12-25 に足した） | `token_ct` | 1 つ前の更新のトークンから HKDF-SHA-256 で導く。保存しない（[accounts-and-devices.md](accounts-and-devices.md) の 5.2 節） |
 
 - **HMAC の引き**の列（`*_hmac`）は完全一致の検索だけに使う。鍵は Secrets Manager。
 - **持たないもの**：カード番号とセキュリティコード（提供者の参照、ブランド、下 4 桁、有効期限だけ）、パスワード（持たない）、本人確認の書類と顔の画像（提供者だけ）、マイナンバーカードの電子証明書のシリアル。

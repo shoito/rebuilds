@@ -98,7 +98,12 @@ sequenceDiagram
 | セッションのトークン（埋め込み） | JWT（ES256） | 60 秒 | 持たない（署名だけ） |
 
 - 要求の `X-<Brand>-Access-Token` のハッシュで導入の行を引き、`shop_id` を決める。URL のショップと違えば 401（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）。
-- リフレッシュトークンの再利用（一度入れ替えた古いものの使用）は、盗難の印として、一式（同じ導入のアクセストークンとリフレッシュトークンの全部）を取り消し、開発者に知らせる。
+- リフレッシュトークンの再利用（一度入れ替えた古いものの使用。60 秒の中の送り直しを除く）は、盗難の印として、一式（同じ導入のアクセストークンとリフレッシュトークンの全部）を取り消し、開発者に知らせる。
+- **入れ替えの送り直し**（2026-12-25 に足した）：入れ替えた古いリフレッシュトークンが、最初に使ってから 60 秒の中にもう一度来て、次のトークンがまだ使われていなければ、**最初と同じ答え**（次のリフレッシュトークンと、その時のアクセストークン）を返す。答えが通信で失われたアプリは、前のトークンを送り直すしかない。前は、それを盗難の印とみなし、連携を切った。
+  - 60 秒は、最初に使った時から数え、送り直しても延びない。その外か、次のトークンが使われた後なら、これまでどおり取り消す。2 回目に、別の新しいトークンは出さない。出すと系列が 2 本に分かれ、写しを持つ人が使い続けても気づけない。
+  - 同じアプリからの要求だけに答える。判定は、ポッドの DB の書き込みの主で行う。先に `app_installations` の行を `FOR UPDATE` で取り、`active` で、一式が取り消されていないことを見てから答える。取り消す側も、同じ行を先に取る。どちらかが取らないと、取り消しと重なって入れ替えたトークンが残る（手元の PostgreSQL 17 で確かめた）。
+  - 答えは、次のトークンの行に、前のトークンから導いた鍵で暗号化して置く（`token_ciphertext`）。鍵は保存しないので、DB だけでは開けられない。次のトークンが使われたら消す。考え方と手順は、Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。
+  - 開発者の文書に、次の 4 つを書く。更新は 1 つずつ行う。答えが届かなければ、同じトークンで 60 秒の中に送り直す。待つのをやめた要求の答えは、後から届いても捨てる。新しいトークンは、保存してから使う。
 - **Valkey の写しの作り方**：`admin-api` は、次の手順でだけ写しを作る。
   1. 鍵がないときだけ、自分の番号の「作りかけ」の印を 5 秒置く（`SET NX`）。置けなければ、DB を引いて答え、写しは作らない。
   2. ポッドの DB の書き込みの主から、トークン、導入、スタッフの所属、終わった管理のセッション（`sys.ended_admin_sessions_replica`）を読む。どれかが終わっていれば 401 を返す。
@@ -346,7 +351,7 @@ stateDiagram-v2
 | `developer_orgs`、`apps`、`app_versions`（全体） | 開発者、アプリ（`client_id`、`client_secret_hash`、`webhook_secret_ciphertext[2]`、配る範囲）、不変のバージョン（スコープ、保護のデータ、宣言の購読、関数、埋め込み、課金の計画） | 4.1 |
 | `app_definitions_replica`（ポッド、RLS の外の読み出しの写し） | トークンの発行とスコープの判定に要る列だけ | 4.1 |
 | `app_installations`（ポッド） | `(shop_id, app_id)`、`state`、`app_version_id`、`scopes`、`protected_data`、`approved_by`、`installed_at`、`uninstalled_at` | 4.2、4.4 |
-| `app_tokens`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`token_hash`、`family_id`、`staff_id`、`admin_session_id`、`expires_at`、`rotated_from`、`revoked_at` | 4.3 |
+| `app_tokens`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`token_hash`、`family_id`、`staff_id`、`admin_session_id`、`expires_at`、`rotated_from`、`used_at`、`token_ciphertext`、`revoked_at` | 4.3 |
 | `oauth_codes`（ポッド） | `(shop_id, code_hash)`、`installation_id`、`expires_at`、`used_at` | 4.2 |
 | `api_idempotency`（ポッド） | `(shop_id, installation_id, key)`、`request_hash`、`response`、`expires_at` | 5.4 |
 | `bulk_operations`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`state`、`query`、`s3_key`、`row_count`、`error` | 5.5 |
@@ -358,7 +363,7 @@ stateDiagram-v2
 
 - **PROP-APP-001（費用の見積もり）**：任意のクエリで、見積もりが実際の費用以上。1,000 を超える見積もりは実行されない（[ADR-0009](../decisions/0009-admin-api-graphql-and-cost-limits.md)、[quality.md](../quality.md) の 2.2.1 節 K）。
 - **PROP-APP-002（スコープ）**：任意のクエリとスコープの組で、スコープの外のフィールドの値が応答に出ない。保護のデータの未承認の項目は `null`。
-- **PROP-APP-003（トークンの一式）**：任意の更新・再利用・削除の列で、取り消した一式のトークンが使えず、再利用の後は一式の全部が使えない。
+- **PROP-APP-003（トークンの一式）**：任意の更新・再利用・削除の列（答えが失われる、同時に 2 つ送る場合を含む）で、取り消した一式のトークンが使えず、再利用の後は一式の全部が使えない。だれも写しを取っていなければ、60 秒の中の送り直しでは切れない。
 - **PROP-APP-004（ショップの一致）**：任意のトークンと URL の組で、トークンのショップと URL のショップが違えば 401。グローバル ID で他のショップの行を引けない。
 - **DT-APP-001**：導入の状態 × 事象（承認、削除、停止、スコープの更新）の表。
 - **DT-APP-002**：課金の状態 × 事象の表。

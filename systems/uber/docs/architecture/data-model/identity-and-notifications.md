@@ -133,7 +133,9 @@ erDiagram
 | `rider_id` | `uuid` | NOT NULL | — | |
 | `device_id_hash` | `bytea` | NOT NULL | — | 端末の識別子の HMAC |
 | `refresh_token_sha256` | `bytea` | NOT NULL | — | 今の更新トークンのハッシュ |
-| `previous_token_sha256` | `bytea` | NULL | — | 1 つ前のトークン（使い回しの検知で全セッションを取り消す） |
+| `previous_token_sha256` | `bytea` | NULL | — | 1 つ前のトークンのハッシュ。`rotated_at` から 60 秒の中に来たら、今のトークンを返す。その後なら、使い回しとみなして全セッションを取り消す（security の 4 節） |
+| `rotated_at` | `timestamptz` | NULL | — | 1 つ前のトークンを、最初に使った時刻（2026-12-25 に足した） |
+| `refresh_token_enc` | `bytea` | NULL | — | 今のトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。入れ替えるたびに書き換える（同上） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_used_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | — | 最後の更新 ＋ 30 日 |
@@ -192,7 +194,8 @@ erDiagram
 | `operator_id` | `uuid` | NOT NULL | — | |
 | `device_id_hash` | `bytea` | NOT NULL | — | |
 | `refresh_token_sha256` | `bytea` | NOT NULL | — | |
-| `previous_token_sha256` | `bytea` | NULL | — | |
+| `previous_token_sha256` | `bytea` | NULL | — | 2.2 節と同じ |
+| `rotated_at`・`refresh_token_enc` | `timestamptz`・`bytea` | NULL | — | 2.2 節と同じ（2026-12-25 に足した） |
 | `created_at`・`last_used_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
 | `revoked_at` | `timestamptz` | NULL | — | ドライバーの停止で取り消す |

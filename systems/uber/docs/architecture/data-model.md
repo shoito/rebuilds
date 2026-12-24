@@ -53,7 +53,7 @@
   - 読める ID を鍵にする表：`service_areas.area_id`（`<kind>:<slug>`）、`pickup_points.point_id`、`fare_blocks.id`、`city_id`（`tokyo` など）。
   - 順序が要る内部の表：`outbox_events.id`・`trip_timers.id`・`supply_timers.id` は `bigint` の identity。
   - 格子のセル（3.2 節）は `bigint`。
-- **外に出す推測されてはいけない値** は、ID と分けて乱数で作り、DB にはハッシュだけを置く：共有のトークン（128 ビット、`token_sha256`）、招待のコード（`code_hash`）、更新トークン（`refresh_token_sha256`）。見積もりの ID は UUIDv7 のままで、乗客の ID と組で確かめる（[pricing-and-fares.md](pricing-and-fares.md) の 10 節）。
+- **外に出す推測されてはいけない値** は、ID と分けて乱数で作り、DB にはハッシュだけを置く：共有のトークン（128 ビット、`token_sha256`）、招待のコード（`code_hash`）、更新トークン（`refresh_token_sha256`。送り直しに同じ答えを返すために、1 つ前のトークンでしか開けない暗号文も持つ。[security.md](security.md) の 4 節）。見積もりの ID は UUIDv7 のままで、乗客の ID と組で確かめる（[pricing-and-fares.md](pricing-and-fares.md) の 10 節）。
 - 外部の参照は `_ref`（`psp_ref`・`place_ref`・`reason_ref`・`ticket_ref`）。
 
 ### 3.2 格子のセルの ID（`geogrid`）
@@ -97,7 +97,7 @@ CREATE POLICY ops_audited_read ON <t> FOR SELECT TO ops_api
 ```
 
 - `current_setting` の `missing_ok` を使わない。設定がなければ問い合わせ自体が失敗する（安全側）。
-- 社内の運用（`ops_api`）が事業者をまたいで読むのは、同じトランザクションで先に `audit_events` を書き、その ID を `app.audit_event_id` に入れたときだけ（理由と監査つき。supply の 3 節）。この `INSERT` は、`RETURNING` を付けず、ID をアプリで作る。設定を入れる前に行を読み返すと、上の方針がエラーになる。
+- 社内の運用（`ops_api`）が事業者をまたいで読むのは、同じトランザクションで先に `audit_events` を書き、その ID を `app.audit_event_id` に入れたときだけ（理由と監査つき。supply の 3 節）。表は `core` と `money` に 1 つずつあり、読む表と同じ側に書く（2026-12-25 に足した）。この `INSERT` は、`RETURNING` を付けず、ID をアプリで作る。設定を入れる前に行を読み返すと、上の方針がエラーになる。
 - **GRANT と方針は、下の「使うロールの一覧」から一緒に作る。片方だけを手で書かない**（2026-12-25 に足した）。前は、方針の例に 4 つのロールしかなく、`auth_svc` や `retention_job` は、どの行も読めなかった。
   - **GRANT だけがあって方針がないと、エラーにならずに 0 行になる。** ログインの停止を読むと「止まっていない」になり、保持のジョブは、1 行も消さずに成功する（手元の PostgreSQL 17 で確かめた）。一覧にない組には、GRANT も渡さない。権限がなければ、エラーになって気づける。
   - 行をロックするだけのロール（一覧の「ロック」）には、1 つの列の `UPDATE` の権限と、`UPDATE` の方針 `USING (true) WITH CHECK (false)` を付ける。`UPDATE` の方針がないと、`FOR SHARE` も 0 行になる。この形なら、ロックは取れて、書き換えはできない（同じ PostgreSQL で確かめた）。
@@ -110,7 +110,7 @@ RLS を掛ける表（`operator_id` を持つ表）：
 | クラスタ | 表 |
 | --- | --- |
 | `core` | 供給のすべての表（[data-model/supply.md](data-model/supply.md)。`operators` は `id`、`documents` は `operator_id IS NULL` の行を事業者に見せない）、`trips`（`operator_id`。ピンはビュー `operator_trip_rows` で丸める）、`driver_assignments`、`meter_readings`、`fare_level_records`、`operator_fare_assignments`、`pickup_fee_rules`、`dynamic_fare_policies`、`cancellation_fee_rules`、`fare_rule_sets`（`operator_id IS NULL OR operator_id = 現在の事業者` を読み取りだけ）、`safety_incidents`（要約の列だけ）、`incident_packets`、`driver_identity_checks`、`driver_invitations`、`driver_app_sessions`、`operator_user_sessions`、`audit_events`（`org_id`） |
-| `money` | `trip_payments`、`fare_adjustments`、`ledger_accounts`、`journal_entries`、`ledger_postings`、`settlement_periods`、`operator_payouts`、`operator_bank_accounts` |
+| `money` | `trip_payments`、`fare_adjustments`、`ledger_accounts`、`journal_entries`、`ledger_postings`、`settlement_periods`、`operator_payouts`、`operator_bank_accounts`、`audit_events`（`org_id`。2026-12-25 に足した） |
 
 RLS を掛ける表を使うロールの一覧（GRANT と方針の正本。2026-12-25 に足した。表かロールを足すときは、この一覧を先に直す）：
 
@@ -134,7 +134,7 @@ RLS を掛ける表を使うロールの一覧（GRANT と方針の正本。2026
 | `driver_invitations` | `supply_svc` | `auth_svc`（書くのは `used_at` だけ） |
 | `driver_app_sessions` | `auth_svc` | `supply_svc`（下の「終わらせるだけ」）、`trips_svc`・`notify_svc`（`id`・`expires_at`・`revoked_at`） |
 | `operator_user_sessions` | `auth_svc` | `supply_svc`（下の「終わらせるだけ」） |
-| `audit_events` | 監査を書くロールの全部（`INSERT` だけ） | — |
+| `audit_events`（`core` と `money` に 1 つずつ） | 監査を書くロールの全部（`INSERT` だけ） | — |
 | `trip_payments`・`settlement_periods`・`operator_payouts` | `payments_svc` | `recon` |
 | `fare_adjustments`・`operator_bank_accounts` | `payments_svc` | — |
 | `ledger_accounts`・`journal_entries`・`ledger_postings` | `payments_svc`・`recon`（`INSERT` だけ） | 同じ 2 つ |
@@ -175,7 +175,7 @@ DB のロール：
 | `trail_viewer` | `core` | `trip_trails`・`location_access_grants`・`safety_incident_locations` の読み取り、`audit_events` への `INSERT`。`location` の鍵を使える唯一の人の窓口 |
 | `relay` | 両方 | `outbox_events` の `SELECT`・`UPDATE (published_at)`・`DELETE` だけ |
 | `retention_job` | 両方 | 保持の期限の削除と個人の情報の除去（`legal_holds` を必ず引く） |
-| `payments_svc` | `money` | 支払い・台帳・精算の読み書き（台帳は `INSERT`・`SELECT` だけ） |
+| `payments_svc` | `money` | 支払い・台帳・精算の読み書き（台帳は `INSERT`・`SELECT` だけ）、`audit_events` への `INSERT` |
 | `recon` | `money` | 照合の表の読み書き、台帳の読み取りと照合の仕訳の `INSERT` |
 
 ### 3.4 都市と分割
@@ -241,11 +241,11 @@ DB のロール：
 | `location` | Kinesis `loc-<city>`、S3 `loc-raw/`・`trip-trails/`・`dispatch-decisions/`・`incident-packets/`、`safety_incident_locations.point_enc`（列の暗号化） | 位置のパイプライン（loc-ingest、Firehose、trail-builder、配車の記録の書き手）、`trail_viewer`、安全の書き出し |
 | `pii` | 電話番号・保険の番号の列（`phone_e164_enc`・`policy_no_enc`）、S3 `supply-documents/`、HMAC の鍵（電話番号・端末・カードの指紋・免許証の番号） | 各サービス（列の復号は必要な操作だけ） |
 | `biometric` | S3 `face-checks/`（顔の画像） | 照合のサービス、安全の担当の監査つきの確認 |
-| `money` | Aurora `money` のストレージ、`operator_bank_accounts` の列、S3 `settlement-statements/`・`recon-raw/`・`ledger-archive/` | Payments、照合 |
+| `money` | Aurora `money` のストレージ（`audit_events` を含む）、`operator_bank_accounts` の列、S3 `settlement-statements/`・`recon-raw/`・`ledger-archive/` | Payments、照合 |
 | `audit` | log-archive の S3（`audit/`、アプリのログ） | 監査の担当（読み取り） |
 | `app` | Aurora `core` のストレージ（`audit_events` を含む）、Valkey、SQS、DynamoDB、S3 のその他 | 各サービス |
 
-- Aurora のストレージの暗号化はクラスタごとなので、`core` の表（`audit_events` を含む）は `app` の鍵で守られる。`audit_events` は位置・電話番号・名前を持たず、改ざんできない保管は log-archive の写し（`audit` の鍵、Object Lock）が担う。
+- Aurora のストレージの暗号化はクラスタごとなので、`core` の表（`audit_events` を含む）は `app` の鍵、`money` の表（同じ）は `money` の鍵で守られる。`audit_events` は位置・電話番号・名前を持たず、改ざんできない保管は log-archive の写し（`audit` の鍵、Object Lock）が担う。
 - `TripSnapshot` の署名の鍵（Ed25519、KMS の非対称の鍵）は Trips のサービスだけが署名できる。DB には置かない。
 
 ### 3.12 パーティションと保持
@@ -265,7 +265,7 @@ DB のロール：
 | `journal_entries`、`ledger_postings` | `created_at` の月 | 13 か月 | S3 `ledger-archive/`（Object Lock）で 10 年 |
 | 支払い・訂正・未払い・精算・照合の表、`ledger_entry_keys` | なし | 10 年（想定。法務） | 削除 |
 | `psp_webhook_inbox` | なし | 13 か月 | 削除 |
-| `audit_events` | `created_at` の月 | 1 年 | log-archive で 7 年 |
+| `audit_events`（`core`・`money`） | `created_at` の月 | 1 年 | log-archive で 7 年 |
 | `jit_grants`、`location_access_grants`、`fraud_actions` | なし | 1 年 | 監査ログの写しで 7 年 |
 | `change_requests` | なし | 7 年 | 削除 |
 | `safety_incidents`、`safety_incident_locations`、`safety_reports`、`incident_packets` | なし | 3 年（L7） | 削除 |
@@ -466,7 +466,7 @@ erDiagram
 | **法務の確認待ちの経路は記録の範囲の外で動かない** | legal のフラグの本番の値は、AppConfig の検証の関数が `legal_gate_records` の範囲（L 番号・事業者・交通圏・機能・期間）と突き合わせる。記録は `legal_counsel` だけが作り、消さない | [ADR-0043](../decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md) |
 | **運賃の規則は承認の後に変わらない** | `fare_rule_immutable` のトリガー、2 人の承認の CHECK、有効期間の排他制約。見積もりと乗車がバージョンを指す | [ADR-0018](../decisions/0018-versioned-fare-rules-and-integer-yen.md)、PROP-FARE-006 |
 | **書き手と承認者は別の人。エージェントは承認しない** | `change_requests` の CHECK（`approver_id <> author_id`、`author_kind = agent` の行は承認に進まない） | [ADR-0032](../decisions/0032-ops-console-roles-limits-change-requests-and-audit.md)、PROP-OPS-001 |
-| **監査ログは操作と同じトランザクション、追記のみ** | `audit_events` に全ロールが `INSERT`・`SELECT` だけ。同じトランザクションで outbox に書き、log-archive の Object Lock へ | [ADR-0036](../decisions/0036-location-privacy-keys-retention-and-audited-access.md) |
+| **監査ログは操作と同じトランザクション、追記のみ** | `audit_events` を `core` と `money` に 1 つずつ置き、操作と同じ側に書く。全ロールが `INSERT`・`SELECT` だけ。同じトランザクションで outbox に書き、log-archive の Object Lock へ | [ADR-0036](../decisions/0036-location-privacy-keys-retention-and-audited-access.md) |
 | **区域は `service_areas` だけ** | 区域を指す列は `*area_id` と `check_area_ref` のトリガー。多角形の写しの列を他の表に作らない | [ADR-0033](../decisions/0033-osm-import-and-service-area-polygons.md) |
 
 ## 6. 位置を持つ置き場所の一覧

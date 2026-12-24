@@ -55,7 +55,7 @@ ADR-0040。
 
 | 種類 | 本家 | 本システム | 時期 |
 | --- | --- | --- | --- |
-| OAuth のアプリ | 認可コードだけ。PKCE（S256）は任意で推奨。認可コードは 30 秒で切れる。アクセストークンは既定で 90 日。リフレッシュトークンは何度でも使える。下書き・private（チームか組織の中。審査なし）・public（審査あり） | OAuth 2.1：認可コード＋PKCE（S256）を必須。認可コード 30 秒。アクセストークン 1 時間。リフレッシュトークン 90 日（使うたびに入れ替える。前のものを使ったら、その系列を全部失効）。下書き・private・public の 3 つの状態は同じ | E15 |
+| OAuth のアプリ | 認可コードだけ。PKCE（S256）は任意で推奨。認可コードは 30 秒で切れる。アクセストークンは既定で 90 日。リフレッシュトークンは何度でも使える。下書き・private（チームか組織の中。審査なし）・public（審査あり） | OAuth 2.1：認可コード＋PKCE（S256）を必須。認可コード 30 秒。アクセストークン 1 時間。リフレッシュトークン 90 日（使うたびに入れ替える。前のものがもう一度来たら、60 秒の中の送り直しのほかは、その系列を全部失効）。下書き・private・public の 3 つの状態は同じ | E15 |
 | 個人のアクセストークン | 利用者が設定画面で作る。期限とスコープを選ぶ。作ったときだけ表示 | 同じ。期限は必須で最大 1 年（既定 90 日）。スコープは必須 | E15 |
 | 組織のトークン | Organization・Enterprise。利用者に結び付かない。期限は最大 1 年。資源の許可リストで絞れる | 同じ形で、後の Story にする。主体は組織のボットで、許可リストのプロジェクト・ファイルだけ | E15 の後半 |
 
@@ -63,6 +63,11 @@ ADR-0040。
 - 認可コードと PKCE の値は、2026-09-27 に確認。
 - 接頭辞は `<brand>pat_`（個人）、`<brand>oat_`（OAuth のアクセス）、`<brand>ort_`（OAuth のリフレッシュ）、`<brand>ogt_`（組織）。本体はランダム 32 バイト、末尾に CRC32 のチェックサム（base62）。他のサービスの接頭辞と重ならないことを確かめ、シークレットスキャンのパートナープログラムに登録する（リポジトリ共通の ADR-0006）。
 - トークンは SHA-256 のハッシュで持ち、定数時間で比べる。
+- **入れ替えの送り直し**（2026-12-25 に足した）：入れ替えた古いリフレッシュトークンが、最初に使ってから 60 秒の中にもう一度来て、次のトークンがまだ使われていなければ、**最初と同じ答え**（次のリフレッシュトークンと、その時のアクセストークン）を返す。答えが通信で失われたアプリは、前のトークンを送り直すしかない。前は、それを再利用とみなし、連携を切った。
+  - 60 秒は、最初に使った時から数え、送り直しても延びない。その外か、次のトークンが使われた後なら、これまでどおり取り消す。2 回目に、別の新しいトークンは出さない。出すと系列が 2 本に分かれ、写しを持つ人が使い続けても気づけない。
+  - 同じアプリからの要求だけに答える。判定は writer で行う。先に `oauth_grants` の行を `FOR UPDATE` で取り、取り消されていないことを見てから答える。取り消す側も、同じ行を先に書く。どちらかが取らないと、取り消しと重なって入れ替えたトークンが残る（手元の PostgreSQL 17 で確かめた）。
+  - 答えは、次のトークンの行に、前のトークンから導いた鍵で暗号化して置く（`token_ciphertext`）。鍵は保存しないので、DB だけでは開けられない。次のトークンが使われたら消す。考え方と手順は、Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。
+  - 開発者の文書に、次の 4 つを書く。更新は 1 つずつ行う。答えが届かなければ、同じトークンで 60 秒の中に送り直す。待つのをやめた要求の答えは、後から届いても捨てる。新しいトークンは、保存してから使う。
 - ヘッダーは `Authorization: Bearer <token>` だけ（本家は個人のトークンに独自のヘッダーも使う）。
 
 ### 3.2 スコープ
@@ -265,7 +270,7 @@ ADR-0042。
   - **PROP-API-002**：任意のトークンとルートで、スコープにない操作は 403。
   - 共有を外した直後のファイルを、`/files`・`/nodes`・`/images`・`/comments` で返さない。
 - スコープの表駆動のテスト：全ルート × 全スコープ。
-- OAuth：PKCE なし・違う `code_verifier`・30 秒を過ぎたコード・2 回目の交換・一致しない `redirect_uri` を拒否する。リフレッシュトークンの再利用で系列が失効する。
+- OAuth：PKCE なし・違う `code_verifier`・30 秒を過ぎたコード・2 回目の交換・一致しない `redirect_uri` を拒否する。リフレッシュトークンの再利用で系列が失効する。60 秒の中の送り直しには、同じ答えを返す（同時の 2 つと、間の取り消しを含む）。
 - ノードの JSON：参照ファイルの JSON のスナップショット（`public_api` の形が変わらない）。`public_api` が偽のプロパティが出ない。
 - Webhook：署名の検証（公開するテスト用のベクター）、時刻の差の拒否、秘密の入れ替えの 24 時間の 2 つの署名、共有を外した後の再試行が送られない、SSRF の宛先（Slack の ADR-0016 と同じ一覧）に送らない。
 - レート制限：tier の境界、画素の予算、組織の合計。
@@ -342,7 +347,7 @@ ADR-0042。
 | Aurora `global.oauth_apps` | `id`、`owner_account_id`、`owner_org_id`、`name`、`redirect_uris`、`client_secret_hash`、`state`（`draft`・`private`・`public`）、`review_status`、`scopes`、`created_at` |
 | Aurora `global.oauth_grants` | `id`、`app_id`、`account_id`、`scopes`、`granted_at`、`revoked_at` |
 | Aurora `global.oauth_authorization_codes` | `code_hash`、`app_id`、`account_id`、`redirect_uri`、`code_challenge`、`scopes`、`expires_at`（30 秒）、`used_at` |
-| Aurora `global.api_tokens` | `id`、`kind`（`pat`・`oauth_access`・`oauth_refresh`・`org`）、`account_id`、`org_id`（組織のトークンだけ）、`app_id`、`grant_id`、`scopes`、`resource_allowlist`（組織のトークン）、`secret_hash`、`expires_at`、`last_used_at`、`revoked_at`、`replaced_by`、`family_id`（リフレッシュの系列） |
+| Aurora `global.api_tokens` | `id`、`kind`（`pat`・`oauth_access`・`oauth_refresh`・`org`）、`account_id`、`org_id`（組織のトークンだけ）、`app_id`、`grant_id`、`scopes`、`resource_allowlist`（組織のトークン）、`secret_hash`、`expires_at`、`last_used_at`、`revoked_at`、`replaced_by`、`family_id`（リフレッシュの系列）、`token_ciphertext` |
 | Aurora `webhooks`（RLS） | `org_id`、`id`、`context`（`team`・`project`・`file`）、`context_id`、`event_type`、`endpoint`、`secret_ciphertext`、`secret_next_ciphertext`、`secret_rotated_at`、`status`（`active`・`paused`）、`created_by`、`failing_since`、`created_at` |
 | Aurora `webhook_deliveries`（RLS。`event_id` の範囲で 1 日ごとのパーティション、7 日） | `org_id`、`event_id`（イベントの ID。主キーは `(org_id, event_id, webhook_id)`）、`webhook_id`、`event_type`、`envelope`、`attempt`、`next_attempt_at`、`status`（`pending`・`delivered`・`failed`・`skipped_forbidden`）、`last_status_code`、`last_latency_ms`、`created_at` |
 | Aurora `org_oauth_app_allowlist`（RLS） | `org_id`、`app_id`、`approved_by`、`approved_at`（`orgs.oauth_apps_mode = allowlist` のとき。3.4 節） |

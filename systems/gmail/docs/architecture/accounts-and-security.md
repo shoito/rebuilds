@@ -106,10 +106,15 @@
 ### 5.4 アプリのトークン
 
 - 本システムのアプリ（Web を除く、iOS・Android）と第三者のアプリは、OAuth 2.0 の認可コードのフローと PKCE（S256）でトークンを得る。
-- アクセスのトークン：`<brand>_at_<43 文字>`、1 時間。更新のトークン：`<brand>_rt_<43 文字>`、使うたびに回し、90 日使わなければ失効。古い更新のトークンが再び使われたら（盗まれた印）、その連なりのすべてを失効する。
+- アクセスのトークン：`<brand>_at_<43 文字>`、1 時間。更新のトークン：`<brand>_rt_<43 文字>`、使うたびに回し、90 日使わなければ失効。古い更新のトークンが再び使われたら、60 秒の中の送り直しのほかは、盗まれた印とみなし、その連なりのすべてを失効する。
+- **更新の送り直し**（2026-12-25 に足した）：回した後の古い更新のトークンが、最初に使ってから 60 秒の中にもう一度来て、次のトークンがまだ使われていなければ、**最初と同じ答え**（次の更新のトークンと、その時のアクセスのトークン）を返す。答えが通信で失われたアプリは、前のトークンを送り直すしかない。前は、それを盗まれた印とみなし、サインインを終わらせた。
+  - 60 秒は、最初に使った時から数え、送り直しても延びない。その外か、次のトークンが使われた後なら、これまでどおり取り消す。2 回目に、別の新しいトークンは出さない。出すと系列が 2 本に分かれ、写しを持つ人が使い続けても気づけない。
+  - 判定は writer で行う。更新の時は、`accounts` の行を `FOR SHARE` でなく `FOR UPDATE` で取り、下の見直しをしてから、トークンの行を読む。連なりやアプリの許しを取り消す側も、同じ行を `FOR UPDATE` で取り、その後の文で失効させる。どちらかが取らないと、取り消しと重なって入れ替えたトークンが残る（手元の PostgreSQL 17 で確かめた）。
+  - 答えは、次のトークンの行に、前のトークンから導いた鍵で暗号化して置く（`token_enc`）。鍵は保存しないので、DB だけでは開けられない。次のトークンが使われたら消す。考え方と手順は、Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。
+  - アプリは、更新を 1 つずつ行う。答えが届かなければ、同じトークンで、60 秒の中に送り直す。待つのをやめた要求の答えが後から届いても、捨てる。新しいトークンは、保存してから使う。第三者のアプリには、開発者の文書で同じことを求める。
 - トークンは `oauth_tokens_index` に SHA-256 で持ち、`account_id`・`client_id`・スコープ・`session_family` を引く（[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の RLS の外の表）。
 - 検証は `jmap-api`・`imap-server`・`submission` が Valkey のキャッシュ（60 秒）で行い、外れは directory を引く。失効は Valkey の鍵を消し、キャッシュの寿命 60 秒で全台に効く。
-- **セッションとトークンを作る時は、同じトランザクションで、錠と手段を見直す。** サインインの終わり、認可コードと端末の番号（5.5 節）からの交換、更新のトークンを回す時のどれも同じにする。`accounts` の行を `FOR SHARE` で取り、`risk_state` が `normal` か `at_risk` であることと、使った物（パスキー、パスワード、前の更新のトークン）が今も有効であることを見てから書く。`locked`・`recovering` の間に作るのは、回復の手続き（7 節）のセッションだけにする（2026-12-24 に足した）。
+- **セッションとトークンを作る時は、同じトランザクションで、錠と手段を見直す。** サインインの終わり、認可コードと端末の番号（5.5 節）からの交換、更新のトークンを回す時のどれも同じにする。`accounts` の行を `FOR SHARE`（更新のトークンを回す時は `FOR UPDATE`）で取り、`risk_state` が `normal` か `at_risk` であることと、使った物（パスキー、パスワード、前の更新のトークン）が今も有効であることを見てから書く。`locked`・`recovering` の間に作るのは、回復の手続き（7 節）のセッションだけにする（2026-12-24 に足した）。
 - **手段やアプリの許しを足す時も、見直す。** 別名、回復の手段も同じ。書くトランザクションは、`accounts` の行、使っているセッションの行の順に `FOR SHARE` で取り、セッションが生きていることを見てから書く。錠がないことを見るだけでは、`normal` に戻った後に届いた書き込みを通す（2026-12-24 に足した）。
 - **メールボックスのシャードを変える要求は、錠の回数を持ち回る。** 転送の先、フィルター、不在の返信などは別の DB にあり、書く時にセッションの行を取れない。`accounts.lock_epoch`（`locked` に入るたびに 1 上げる）を、セッションかトークンと一緒に読み（写しにも入れる）、`mailstore` への要求に付ける。`mailstore` は、変更の初めに取る `accounts_state` の行の数と比べ、要求の数が小さければ拒む。錠は、シャードの数を上げてから、直近 7 日の設定を止める（9.2 節の 3）。`mailstore` が書く時に directory の数を読み直すと、錠の前に受けた要求が、錠の後の数で通る（2026-12-24 に足した。使い捨てのモデルで確かめた）。
 
@@ -320,7 +325,7 @@ stateDiagram-v2
 | directory `reserved_locals`、`retired_locals` | 予約の名前、消したアドレスの墓標（`local_canon` の HMAC） | 4.1 |
 | directory `credentials` | `tenant_id`、`account_id`、`kind`（`passkey`・`security_key`・`totp`・`password`・`recovery_codes`）、公開の鍵・暗号化した TOTP の種・Argon2id のハッシュと `hash_params`、`created_at`、`last_used_at` | 5 |
 | directory `sessions`（RLS の外） | `session_hash`、`account_id`、`tenant_id`、`kind`（`web`）、`created_at`、`last_seen_at`、`expires_at`、`device_id`、`revoked_at` | 5.3 |
-| directory `oauth_tokens_index`（RLS の外） | `token_hash`、`kind`（`access`・`refresh`）、`account_id`、`tenant_id`、`client_id`、`scopes`、`session_family`、`expires_at`、`revoked_at` | 5.4 |
+| directory `oauth_tokens_index`（RLS の外） | `token_hash`、`kind`（`access`・`refresh`）、`account_id`、`tenant_id`、`client_id`、`scopes`、`session_family`、`used_at`、`token_enc`、`expires_at`、`revoked_at` | 5.4 |
 | directory `device_authorizations`（RLS の外。承認の前はアカウントが決まらないため。ADR-0007 の「トークンのハッシュ → アカウント」の区分として扱う（[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の 2026-10-10 の注記）。[data-model.md](data-model.md) の D-20） | `user_code_hash`、`device_code_hash`、`client_id`、`scopes`、`expires_at`、`approved_account_id` | 5.5 |
 | directory `signin_events` | `tenant_id`、`account_id`、`at`、`ip`、`asn`、`country`、`device_summary`、`method`、`band`、`result`。180 日 | 6、8.2 |
 | directory `recovery_methods`・`recovery_requests` | 回復のメール（暗号化）、確かめの状態、回復の依頼と待ちの期限 | 7 |
@@ -335,7 +340,7 @@ stateDiagram-v2
 | --- | --- |
 | PROP-ACCT-001 | 任意の失効の操作の後 60 秒を過ぎて、失効したトークン・セッションで通る要求（JMAP、IMAP のコマンド、submission、プッシュの購読）が 0 |
 | PROP-ACCT-002 | 任意のアドレス（あるもの・ないもの・停止）で、サインインの開始とパスワードの失敗の応答の形と時間の分布が区別できない（時間の差の中央値 5ms 以内） |
-| PROP-ACCT-003 | 任意の更新のトークンの使い方の列で、回した後の古いトークンの再使用は、その家族のすべてのトークンを失効させる |
+| PROP-ACCT-003 | 任意の更新のトークンの使い方の列（答えが失われる、同時に 2 つ送る、間に失効させる場合を含む）で、回した後の古いトークンが、60 秒の外か、次のトークンが使われた後に来たら、その家族のすべてのトークンを失効させる。だれも写しを取っていなければ、60 秒の中の送り直しでは切れない。失効させた後に、使えるトークンが残らない |
 | PROP-ACCT-004 | 任意の `account_risk` の出来事の列で、ステートマシンは 9.1 節の遷移だけをとり、`locked` に入ったら 9.2 節の 1〜3 がすべて済む（途中の停止と再実行を含む） |
 | PROP-ACCT-005 | 本システムのドメインのアドレスの作成で、点を除いて同じになる 2 つのアカウントが作られない |
 | PROP-ACCT-006 | 手段の追加と削除、錠、回復の始まりと取り消しの任意の列で、錠の前の 7 日に足された手段は、錠のかかったアカウントを戻せず、本人の回復も取り消せない。`normal` に戻った後に、本人が残すと言っていない手段・アプリの許し・転送・不在の返信が使えず、本人が選んでいない保留と予約の送信が出ない |

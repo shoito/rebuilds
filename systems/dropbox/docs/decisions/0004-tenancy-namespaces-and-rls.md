@@ -71,6 +71,8 @@ date: 2026-10-09
 > - 「メールアドレスからアカウントの解決」に、ログインの入口でドメインからチームを引く `auth_resolve_domain()` を含める（D-20）。
 > - X5 に、共有の招待の受け入れで招待を引く `ns_invite_resolve()` を含める（D-21）。
 > - X3 に、受け手のテナントの文脈で `notification_events` を書く `notifier` の処理を含める（D-22）。
+>
+> 2026-12-25 の注記：上の関数の所有者を、専用のロール `tenant_resolver`（ログインなし、`BYPASSRLS` なし）と決めた。表の所有者のままだと、`FORCE` のために関数の中でも RLS が効き、テナントを決める前の解決ができない（[data-model.md](../architecture/data-model.md) の 3.3 節）。経路は増やしていない。
 
 ### 権限の判定
 

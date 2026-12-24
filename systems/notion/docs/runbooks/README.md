@@ -76,7 +76,7 @@ observability.md の 2 節の SLI に、NFR から導いた SLO を付けたも�
 | Webhook の配送の失敗の急増、egress での拒否の急増、停止した購読の急増 | チケット | `webhook-delivery.md` | E7 の `webhooks` で作成 |
 | `age(datfrozenxid)` が 10 億を超える、デッドタプルの増加、`pg_stat_statements` の上限 | 呼び出し | `db-maintenance.md`（VACUUM、周回の回避、480 スキーマの統計） | E8 の `db-maintenance` で作成 |
 | 物理削除の遅れ（期限を過ぎて残る行）、削除のジョブの失敗、完全に削除したページの復元の依頼、頼んでいないアカウントの削除の相談 | チケット | `data-deletion.md`（ADR-0022 の 3 段、ワークスペースの削除、アカウントの削除の 7 日の待ち、運用者による復元） | E8 の `data-deletion-worker` で作成 |
-| 乗っ取りの疑いの連絡、削除の知らせの「これは私ではない」 | チケット | `account-takeover.md`（ログインを止め、本人と見直してから開ける。[security.md](../architecture/security.md) の 7.1 節） | E8 の `account-takeover-stop` で作成 |
+| 乗っ取りの疑いの連絡、削除とアドレスの変更の知らせの「これは私ではない」 | チケット | `account-takeover.md`（ログインを止め、本人と見直してから開ける。[security.md](../architecture/security.md) の 7.1 節） | E8 の `account-takeover-stop` で作成 |
 | 公開サイトの通報、自動の検査での保留、フィッシングの報告 | チケット | `abuse-takedown.md`（`publishing_suspended`、CDN の無効化、所有者への通知） | E8 の `abuse-reporting-and-takedown` で作成 |
 | セキュリティインシデント（漏洩の疑い、依存の勧告、鍵の漏洩） | 呼び出し | `security-incident.md`（証拠の保全、個人情報保護委員会への報告の判断を含む） | E8 の `security-incident-runbook` で作成 |
 | 論理レプリケーションのスロットの WAL が 100 GB を超える（再シャーディング） | 呼び出し | `resharding.md`（ADR-0028 の段 0〜6、中止と戻し） | E9 の `reshard-automation` で作成 |

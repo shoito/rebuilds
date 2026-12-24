@@ -217,6 +217,7 @@ CHECK (
 | --- | --- | --- |
 | 照らすだけの秘密（120 ビット以上の乱数） | `*_hash`（SHA-256） | `app_passwords.secret_hash`、`oauth_tokens.token_hash`、`oauth_apps.client_secret_hash`、`scim_tokens.token_hash`、`ics_publish_tokens.token_hash`、`imip_addresses.token_hash`、`bookings.manage_token_hash`、`bookings.verification_code_hash`、`api_idempotency.principal_hash`（主体の識別） |
 | 平文が要る秘密 | `*_ciphertext`（封筒の暗号化、`app-secrets` の鍵、暗号化のコンテキストに表と列の名前） | `push_channels.secret_ciphertext`、`imip_addresses.token_ciphertext`、`ics_subscriptions.url_ciphertext`、`sso_connections.oidc_client_secret_ciphertext`、`push_subscriptions.endpoint_ciphertext`・`auth_ciphertext`、`api_idempotency.response_ciphertext` |
+| 1 つ前のトークンでだけ開ける値（2026-12-25 に足した） | `*_ciphertext`（1 つ前のリフレッシュトークンから HKDF-SHA-256 で導いた鍵。鍵は保存しない） | `oauth_tokens.token_ciphertext`（[api-and-push.md](api-and-push.md) の 6.1 節） |
 | 個人の情報の暗号文（予約者） | `*_ciphertext` | `bookings.booker_name_ciphertext`・`booker_email_ciphertext`・`answers_ciphertext`（[booking-pages.md](booking-pages.md) の 16 節の提案のとおり。鍵は `app-secrets`、暗号化のコンテキスト `booking-pii`。[ADR-0041](../decisions/0041-encryption-keys-and-secret-storage.md)） |
 | 保存時の暗号化 | `aurora-data` ほか（[ADR-0041](../decisions/0041-encryption-keys-and-secret-storage.md) の表） | 全部 |
 

@@ -116,7 +116,7 @@ erDiagram
   > 2026-09-28 の統合：旧い定義の `PARTITION BY RANGE (occurred_at)` は、主キー `(tenant_id, id)` が分割の鍵を含まず、PostgreSQL で作れない。UUIDv7 の `id` の範囲で切る形にした（[data-model.md](../data-model.md) の 2.8 節）。
 
 - 索引：`(tenant_id, id)`（主キー。新しい順の一覧）、`(tenant_id, target_type, target_id, id)`（対象ごとの履歴）、`(tenant_id, actor_id, id)`（行為者ごと）。
-- 書き込み：各サービスは INSERT だけ。UPDATE・DELETE の権限をアプリのロールに与えない。`prev_hash` の設定は `relay` のロールの関数だけ。
+- 書き込み：各サービスは INSERT だけ。UPDATE・DELETE の権限をアプリのロールに与えない。`prev_hash` の設定は、`relay` が呼ぶ関数だけ（所有者は `tenant_resolver`。[data-model.md](../data-model.md) の 2.3 節）。
 - 保持：DB に 1 年。log-archive にあることを確かめてから、1 年より古いパーティションを `DROP`。テナントの管理者が見られるのは 90 日。log-archive は 7 年（法務の L5 で確定）。
 - S1 の規模：1 日 数万行、1 年で約 20 GB。
 

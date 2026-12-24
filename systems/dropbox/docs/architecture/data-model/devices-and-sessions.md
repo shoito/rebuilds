@@ -136,11 +136,13 @@ Better Auth の `session` のモデル。Web のクッキーのセッション�
 | `access_expires_at` | `timestamptz` | NOT NULL | — | |
 | `refresh_idle_expires_at` | `timestamptz` | NOT NULL | — | 使わないまま 90 日 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
-| `used_at` | `timestamptz` | NULL | — | 更新トークンを使った時刻（次の世代を作った） |
+| `used_at` | `timestamptz` | NULL | — | 更新トークンを最初に使った時刻（次の世代を作った） |
+| `token_ciphertext` | `bytea` | NULL | — | この世代の 2 つのトークンを、1 つ前の世代の更新トークンから導いた鍵で暗号化した値。鍵は保存しない。更新トークンが使われたら消す（[accounts-and-teams.md](../accounts-and-teams.md) の 5.3 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(device_id, generation)`。UK `access_token_hash`、`refresh_token_hash`。FK → `auth.devices`。
-- 再使用の検出：`used_at` のある世代の更新トークンがもう一度来たら、その端末のすべての世代に `revoked_at` を入れ、端末を `unlinked` にしない（利用者に知らせて入り直させる）。
+- CHECK：`used_at IS NULL OR token_ciphertext IS NULL`。
+- 再使用の検出：`used_at` のある世代の更新トークンが、60 秒の外か、次の世代が使われた後にもう一度来たら、その端末のすべての世代に `revoked_at` を入れ、端末を `unlinked` にしない（利用者に知らせて入り直させる）。
 - 保持：直近の 2 世代を残し、古い世代は使った 7 日後に消す（再使用の検出のため）。
 - S1 の量：約 80 万行。
 

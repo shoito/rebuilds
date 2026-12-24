@@ -227,7 +227,7 @@ ADR-0066。
 
 | もの | 保存 |
 | --- | --- |
-| アクセストークン・リフレッシュトークン・Storefront のトークン（256 ビットの乱数） | SHA-256 のハッシュ（遅いハッシュは要らない） |
+| アクセストークン・リフレッシュトークン・Storefront のトークン（256 ビットの乱数） | SHA-256 のハッシュ（遅いハッシュは要らない）。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ（[app-platform-and-apis.md](app-platform-and-apis.md) の 4.3 節） |
 | スタッフのパスワード | Argon2id |
 | TOTP の秘密 | `kms-identity` で包む |
 | 許可証の HMAC の鍵（[ADR-0025](../decisions/0025-queue-pass-tokens.md)） | Secrets Manager。CloudFront Functions へは KeyValueStore の鍵の値で配る（7 日で入れ替え、前の鍵を 15 分残す） |

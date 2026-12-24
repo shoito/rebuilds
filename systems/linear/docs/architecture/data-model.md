@@ -152,9 +152,10 @@ CREATE POLICY tenant_isolation ON <t>
 | --- | --- | --- |
 | 高いエントロピーの秘密（照合だけ） | `*_hash`（SHA-256、`bytea`） | `api_keys.key_hash`、`oauth_tokens.token_hash`、`oauth_apps.client_secret_hash`、`invitation_tokens.token_hash`、`workspace_invite_links.token_hash`、Valkey のチケット・コード |
 | 戻す必要のある秘密 | `ciphertext`・`dek_ciphertext`（AES-256-GCM、AAD、`packages/envelope`、用途ごとの KMS の鍵） | `integration_secrets`、`webhook_secrets`、`import_secrets`、`webhook_deliveries.payload_ct` |
+| 1 つ前のトークンでだけ開ける値（2026-12-25 に足した） | `token_ct`（AES-256-GCM。鍵は 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導き、保存しない） | `oauth_tokens`（[api-and-webhooks.md](api-and-webhooks.md) の 6.3 節） |
 | 保存時の暗号化 | ストアごとの KMS（`<brand>-data`、`<brand>-exports` など） | 全部（[security.md](security.md) の 5.2 節） |
 
-- マイグレーションの CI で、`secret`・`token`・`key` を含む名前の列が上のどちらかの型であることを確かめる（例外：`teams.key`、`team_key_aliases.key`、`import_items.source_key`、`import_jobs.source_key`、`integration_installations.external_key`、`notification_keys.key_hash` は許可リストに入れる）。
+- マイグレーションの CI で、`secret`・`token`・`key` を含む名前の列が上のどれかの型であることを確かめる（例外：`teams.key`、`team_key_aliases.key`、`import_items.source_key`、`import_jobs.source_key`、`integration_installations.external_key`、`notification_keys.key_hash` は許可リストに入れる）。
 - 秘密をモデルに置かない（端末の IndexedDB に残るため。[ADR-0040](../decisions/0040-integration-installations-and-credential-storage.md)）。
 - 個人データの注記：モデルのフィールドは `pii: identity | content`。サーバーだけの表の列にもマイグレーションのコメントで同じ注記を付け、ログ・トレース・メトリクスに出さない。
 - 端末の手元の DB はアプリの層で暗号化しない（[ADR-0046](../decisions/0046-device-data-no-app-encryption-and-remote-wipe.md)）。
@@ -396,7 +397,7 @@ erDiagram
 | `platform_audit_events` | ワークスペースをまたぐ操作 | `platform`、監査のロール | 各サービス（追記だけ） |
 | `legal_holds` | 保持と削除のジョブがワークスペースをまたいで読む | `platform` | `platform`（法務の指示） |
 
-ワークスペースのコンテキストの前の読み出しは、表を RLS の中に置いたまま、`SECURITY DEFINER` の関数だけで、決まった列を返す。関数の持ち主は `migrator`。
+ワークスペースのコンテキストの前の読み出しは、表を RLS の中に置いたまま、`SECURITY DEFINER` の関数だけで、決まった列を返す。関数の所有者は、専用のロール `tenant_resolver` にする（5.1 節）。
 
 | 関数 | 返すもの | 表 | 実行できる | 使う場所 |
 | --- | --- | --- | --- | --- |
@@ -408,7 +409,10 @@ erDiagram
 | `auth.upsert_workspace_directory(...)` | なし | `auth.workspace_directory` | `worker` | 入り口の写しの書き込み（D-18） |
 | `sync_heads(workspace_ids)` | `(workspace_id, last_sync_id)` の列 | `workspace_sync` | `sync_reader` | Gateway が 5 秒ごとに、つながっているワークスペースの番号をまとめて確かめる（[sync-engine.md](sync-engine.md) の 7.4 節）。番号だけを返し、行の中身は RLS の下で読む（2026-12-23 に足した。D-23） |
 
-- 関数の追加も、この節の更新とセキュリティの担当の承認を要する。D-10・D-18・D-23 の 5 つは、この文書で起票した案で、承認を待つ（8 節）。
+- 関数の追加と、`tenant_resolver` のポリシー・GRANT の追加も、この節の更新とセキュリティの担当の承認を要する。D-10・D-18・D-23 の 5 つは、この文書で起票した案で、承認を待つ（8 節）。
+- CI は、上の関数を、コンテキストのない接続から 1 つずつ呼び、決まった列の行が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
+
+> 2026-12-25 の注記：関数の所有者を、`migrator` から `tenant_resolver` に変えた。`migrator` は表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。ワークスペースを決める前で設定がないから、どの関数もエラーになる（手元の PostgreSQL 17 で確かめた）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 
 ### 5.1 DB のロール
 
@@ -421,6 +425,7 @@ erDiagram
 | `auth` | 認証のサービス | `auth` スキーマ、`narrowing_outbox` の書き込み（RLS の外） |
 | `relay` | Relay | `sync_outbox`・`sync_actions` の読み取りと送った行の削除、`narrowing_outbox` の `shipped_at` |
 | `worker` | Worker | ジョブごとにワークスペースのコンテキストを設定。RLS の対象 |
+| `tenant_resolver` | なし（NOLOGIN。上の関数の所有者。2026-12-25 に足した） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
 | `integrations` | 連携の Worker と受け口 | `integration_secrets`・`integration_events` と連携のモデルの読み取り |
 | `platform` | ワークスペースをまたぐ処理（保持・削除・パーティション、DR の `sync_epoch` の引き上げと狭める操作のやり直し、課金の集計） | RLS を迂回。操作は `platform_audit_events` へ |
 
@@ -490,7 +495,7 @@ erDiagram
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| D-10・D-18・D-23 の関数の承認 | Dev のテックリードとセキュリティの担当が、E4・E9・E10・E11 の spec の前に承認する。D-23 は E2 の spec の前 |
+| D-10・D-18・D-23 の関数と、所有者のロール `tenant_resolver` の承認 | Dev のテックリードとセキュリティの担当が、E4・E9・E10・E11 の spec の前に承認する。D-23 は E2 の spec の前 |
 | `issue_history`・`comments`・`issues` の `HASH (workspace_id)` の分割 | S2 の前に行の数を測って決める（[capacity.md](capacity.md)） |
 | `Project` の「最新の 3 件の更新」を一緒に読む被覆の鍵（件数で切る鍵は定義の言語にない） | E7。S1 はつながる更新を全部読む |
 | `ProjectDescription` のバージョン（イシューの本文のバージョンに当たるもの） | MVP の後 |

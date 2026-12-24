@@ -60,7 +60,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `auth-rider-otp` | 乗客のワンタイムコード、トークン、更新の入れ替え |
 | `sms-otp` | ワンタイムコードの SMS、流量の制限、提供者の切り替え（notifications の 8 節。提供者の選定を含む） |
 | `service-identity-tokens` | Service Connect の TLS、サービスのトークン、RPC ごとの許可の一覧 |
-| `audit-events-core` | `audit_events`、同じトランザクションの書き込み、outbox、log-archive（Object Lock） |
+| `audit-events-core` | `audit_events`（`core` と `money` に 1 つずつ）、同じトランザクションの書き込み、outbox、log-archive（Object Lock） |
 | `retention-table-codegen` | security の 7.2 節の保持の表から、Terraform のライフサイクル・削除のジョブの値を生成し、一致をテストする（PROP-LOC-005） |
 | `telemetry-go-and-ts` | 計装の共通の部品、属性の定数、位置の型のログへの受け渡しの lint |
 | `slo-dashboards-per-city` | 都市ごとの SLI とダッシュボード、バーンレートの警告（[runbooks/README.md](runbooks/README.md) の 1 節） |

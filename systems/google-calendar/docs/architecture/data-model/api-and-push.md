@@ -200,13 +200,14 @@ erDiagram
 | `token_hash` | `bytea` | NOT NULL | — | `<brand>_oat_…`・`<brand>_ort_…` の SHA-256 |
 | `rotated_from` | `uuid` | NULL | — | 入れ替えの親（`refresh`） |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
-| `used_at` | `timestamptz` | NULL | — | `refresh` を使った時刻（2 回目は再利用） |
+| `used_at` | `timestamptz` | NULL | — | `refresh` を最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は再利用とみなす |
+| `token_ciphertext` | `bytea` | NULL | — | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-push.md](../api-and-push.md) の 6.1 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `token_hash`。FK `(tenant_id, grant_id)` → `oauth_grants ON DELETE CASCADE`。
 - 索引：UK — Bearer の確かめ（Valkey に 60 秒の写し）。`(tenant_id, grant_id)` — 一式の取り消し。`(expires_at)` — 期限の削除。
-- CHECK：`kind IN ('access','refresh')`。
+- CHECK：`kind IN ('access','refresh')`、`used_at IS NULL OR token_ciphertext IS NULL`。
 - トークンのハッシュからテナントを決めるのは `ops.oauth_token_directory`（3.5 節。ADR-0004 の X6）。トークンを書くトランザクションで両方に書く。
 - RLS：テナント。保持：期限・取り消しの 7 日後に消す。S1 の量：約 300 万行。
 

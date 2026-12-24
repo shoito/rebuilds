@@ -176,7 +176,7 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 
 ### oauth_tokens（global）
 
-アクセストークン（1 時間）とリフレッシュトークン（90 日、使うたびに入れ替え）。不透明で、DB にはハッシュだけ。
+アクセストークン（1 時間）とリフレッシュトークン（90 日、使うたびに入れ替え）。不透明で、照合にはハッシュだけを使う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -186,14 +186,16 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 | `grant_id` | `uuid` | NO | | 列だけ（テナントの表を指す） |
 | `org_id` | `uuid` | NO | | 引いた後に設定する文脈 |
 | `user_id` | `uuid` | YES | | |
-| `family_id` | `uuid` | NO | | リフレッシュトークンの系列。古いものの再使用で系列ごと失効 |
+| `family_id` | `uuid` | NO | | リフレッシュトークンの系列。古いものの再使用で系列ごと失効（60 秒の中の送り直しを除く） |
 | `last4` | `text` | NO | | ログと画面に出すのは接頭辞と末尾 4 文字だけ |
 | `expires_at` | `timestamptz` | NO | | |
-| `used_at` | `timestamptz` | YES | | リフレッシュトークンを入れ替えた時刻 |
+| `used_at` | `timestamptz` | YES | | リフレッシュトークンを最初に使って、入れ替えた時刻 |
+| `token_ciphertext` | `bytea` | YES | | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 4.1 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 外部キー：`app_id` → `oauth_apps`、`org_id` → `organizations`。
+- 検査：`CHECK (used_at IS NULL OR token_ciphertext IS NULL)`（2026-12-25 に足した）。
 - 索引：`(family_id)`（系列ごとの失効）、`(grant_id)`（許可の取り消し）、`(expires_at)`（削除）。
 - 検証：public-api は `token_hash` で引き、期限と失効を見て、`org_id` で文脈を設定し、`oauth_grants` を読み直す（取り消しがすぐ効く）。
 - 保持：期限か失効から 30 日で物理削除（既定案）。

@@ -179,7 +179,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | TURN の TLS の証明書（`*.turn.<brand>.<domain>`） | ACM の書き出せる公開の証明書（exportable public certificate）で取り、書き出した証明書と秘密鍵を Secrets Manager に置く。TURN は起動の時に読む。ACM は EC2 を含む任意の場所へ書き出せる証明書を出し、有効期間は 198 日、期限の 45 日前に更新し、更新を EventBridge で知らせる（[ACM exportable public certificates](https://docs.aws.amazon.com/acm/latest/userguide/acm-exportable-certificates.html)、2026-09-27 に確認）。書き出しは追加の料金がかかる | ACM の更新（約 153 日ごと）の通知で、Lambda が書き出して Secrets Manager を替え、TURN を順に読み直させる |
 | カレンダーの OAuth のクライアントの秘密 | Secrets Manager | 提供者の上限か 1 年（[scheduling-and-calendar.md](scheduling-and-calendar.md)） |
 | Webhook の署名の秘密 | `<brand>-meeting-secrets` で暗号化（`webhook_endpoints.secret_ciphertext`） | 持ち主の操作。入れ替えの間は 2 つ（[api-and-webhooks.md](api-and-webhooks.md)） |
-| 公開 API の OAuth のトークン、クライアントの秘密 | ハッシュだけ（`oauth_tokens.token_hash`、`client_secret_hash`） | アクセストークン 1 時間（[api-and-webhooks.md](api-and-webhooks.md)） |
+| 公開 API の OAuth のトークン、クライアントの秘密 | ハッシュ（`oauth_tokens.token_hash`、`client_secret_hash`）。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ | アクセストークン 1 時間（[api-and-webhooks.md](api-and-webhooks.md)） |
 | DB の認証情報、内部の API キー | Secrets Manager | 自動のローテーション（他の題材と同じ） |
 
 - 本システムのトークンの接頭辞（参加のトークン、録画の共有のトークン、API のトークン）は `<brand>` の独自の形にし、GitHub のシークレットスキャンのパートナープログラムに登録する（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。

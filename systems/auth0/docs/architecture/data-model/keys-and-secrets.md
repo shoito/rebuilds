@@ -190,7 +190,7 @@ Signer の `iss` の検査の一覧（テナントの標準のホスト名とカ
 | `completed_at` | `timestamptz` | YES | | |
 
 - 主キー：`(tenant_id, id)`。
-- 索引：`(state, created_at) WHERE state IN ('pending','published')`（進行の監視。`platform` の関数でテナントをまたいで引く）。
+- 索引：`(state, created_at) WHERE state IN ('pending','published')`（進行の監視。`scheduler_due_items` でテナントをまたいで引く）。
 - 保持：2 年（監査は `audit_events` にも残る）。
 - S1 の規模：数万行。
 

@@ -376,7 +376,8 @@ DT-APR-001（回答できるか）：
 ### 8.3 テナントの取り分
 
 - タイマーの取得は、1 回に最大 100 件、うち 1 つのテナントから最大 20 件にする。
-- この問い合わせはテナントをまたいで `timer` を読むので、`engine_scheduler` のロールの `SECURITY DEFINER` の関数 `claim_due_timers` の中だけで行い、`(timer_id, tenant_id)` だけを返す（5.3 節、[ADR-0054](../decisions/0054-shared-reference-rows-and-cross-tenant-roles.md)）。関数はアプリのロールから直接呼べず、engine のワーカーの接続だけが使う。
+- この問い合わせはテナントをまたいで `timer` を読むので、`SECURITY DEFINER` の関数 `claim_due_timers` の中だけで行い、`(timer_id, tenant_id)` だけを返す（5.3 節、[ADR-0054](../decisions/0054-shared-reference-rows-and-cross-tenant-roles.md)）。関数を実行できるのは `engine_scheduler` だけで、アプリのロールから直接呼べず、engine のワーカーの接続だけが使う。
+- **関数の所有者は、`timer` の全部の行を読む方針を持つ専用のロール `tenant_resolver`（NOLOGIN）にする**（2026-12-25 に足した）。`engine_scheduler` は関数の実行しか持たず、`migrator` は表の所有者なので `FORCE` の対象になる。どちらが所有者でも、関数はエラーになる（手元の PostgreSQL 17 で確かめた）。そのままなら、タイマーは 1 つも発火しない。
 
 ```sql
 CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int, p_skip uuid[] DEFAULT '{}')
@@ -395,6 +396,7 @@ CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int, p_skip uuid[] DEFA
   ORDER BY priority, due_at
   LIMIT p_limit
 $$;
+ALTER FUNCTION claim_due_timers OWNER TO tenant_resolver;
 ```
 
 - 大きなテナントの大量のタイマー（月末の一括の処理）が、小さなテナントの発火を待たせない。**100 件に満たなければ、取った分を処理した後、20 件に達したテナントを `p_skip` に足して、同じ回の中でもう一度呼ぶ。** 合わせて 100 件になるか、20 件に達したテナントが出なくなったら、その回を終える（次の回は `p_skip` を空にする）。窓の大きさと取り分は E4 の計測で決める。

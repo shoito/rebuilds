@@ -277,7 +277,7 @@ CREATE POLICY ts_rw ON <t> TO ts_reviewer, safety_agent USING (true) WITH CHECK 
 | `business_address` | ホストのアカウント | `kms-vault-bank`（文脈 `business-address`） | `identity` | `host_business_details` |
 | `contact` | 利用者 | `kms-contact-pii` | `identity`、`notifier` | core の `users.email_ct`・`phone_ct` |
 
-**列の暗号**（`*_ct`）：1 つの `bytea` に `0x01`（形のバージョン）‖ 鍵のバージョン（4 バイト）‖ nonce（12 バイト）‖ 暗号文と認証タグ を詰める。追加の認証データは（表、列、行の主キー）。`users.email_ct`・`phone_ct`（主体の鍵 `contact`）、`audit_events.reason_ct`・`ops_grants.reason_ct`（`kms-audit` で包んだクラスタの鍵）、`ical_feeds.url_ct`（`kms-pms-secrets`、文脈 `ical-url`。D-30）。
+**列の暗号**（`*_ct`）：1 つの `bytea` に `0x01`（形のバージョン）‖ 鍵のバージョン（4 バイト）‖ nonce（12 バイト）‖ 暗号文と認証タグ を詰める。追加の認証データは（表、列、行の主キー）。`users.email_ct`・`phone_ct`（主体の鍵 `contact`）、`audit_events.reason_ct`・`ops_grants.reason_ct`（`kms-audit` で包んだクラスタの鍵）、`ical_feeds.url_ct`（`kms-pms-secrets`、文脈 `ical-url`。D-30）。例外は `refresh_tokens.token_ct`・`pms_tokens.token_ct` で、鍵は 1 つ前のトークンから HKDF-SHA-256 で導き、保存しない（[accounts.md](accounts.md) の 5.2 節。2026-12-25 に足した）。
 
 - **HMAC の引き**の列（3.2 節）は完全一致の検索だけに使う。
 - **包んだ秘密**：Webhook の秘密（`webhook_subscriptions.secret_wrapped`、`kms-pms-secrets`）。

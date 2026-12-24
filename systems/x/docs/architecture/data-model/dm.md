@@ -71,7 +71,7 @@ erDiagram
 
 ## 2. 守り方
 
-- **参加者の RLS**（[direct-messages.md](../direct-messages.md) の 4.3 節）。ポリシーは `SECURITY DEFINER` の関数 `dm_member_seq(conversation_id)` を使う。関数は閲覧者（`app.actor_id`）が `active` か `request` の参加者なら `joined_seq` を、そうでなければ NULL を返す（`dm_participants` のポリシーが自分を引いて再帰しないため）。
+- **参加者の RLS**（[direct-messages.md](../direct-messages.md) の 4.3 節）。ポリシーは `SECURITY DEFINER` の関数 `dm_member_seq(conversation_id)` を使う。関数は閲覧者（`app.actor_id`）が `active` か `request` の参加者なら `joined_seq` を、そうでなければ NULL を返す（`dm_participants` のポリシーが自分を引いて再帰しないため）。関数の所有者は `owner_resolver` で、`dm_participants` の全部の行を読むポリシーを持つ（[data-model.md](../data-model.md) の 3.4 節）。表の所有者のままだと、`FORCE` のために関数の中でもポリシーが効き、再帰が止まらずにエラーになる（手元の PostgreSQL 17 で確かめた。2026-12-25 に足した）。
 
 ```sql
 CREATE POLICY dm_messages_read ON dm_messages

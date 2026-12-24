@@ -244,7 +244,7 @@ KMS の鍵は、セルごと・用途ごとに持ち、どれもマルチリー�
 | 秘密情報 | 保存 | ローテーション |
 | --- | --- | --- |
 | 利用者のパスワード（`break_glass` と SSO なしのテナント） | Argon2id（Slack・Auth0 の題材と同じ形。パラメーターは E3 で決める） | 利用者の操作 |
-| API のクライアントシークレット、アクセストークン、リフレッシュトークン | SHA-256 だけ（[api-and-integrations.md](api-and-integrations.md) の 3.1 節） | クライアントの操作、失効 |
+| API のクライアントシークレット、アクセストークン、リフレッシュトークン | SHA-256。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ（[api-and-integrations.md](api-and-integrations.md) の 3.1 節） | クライアントの操作、失効 |
 | Webhook の署名の秘密、フローの資格情報、OIDC の IdP の秘密 | テナントの DEK のエンベロープ暗号化（5.2 節） | テナントの操作。Webhook は 2 つを並べる期間 |
 | メールの参照の印 | 乱数（秘密ではないが推測できない。[ADR-0033](../decisions/0033-notification-rules-and-outbound-email.md)） | — |
 | DB の認証情報、内部の HMAC の鍵、外部の提供者の鍵 | Secrets Manager | 自動のローテーション。HMAC の鍵は新旧を並べる期間 |
@@ -383,11 +383,13 @@ CREATE POLICY tenant_only ON task
 | `engine_scheduler` | タイマーの取得（[workflow-engine.md](workflow-engine.md) の 8.3 節） | `SECURITY DEFINER` の関数 `claim_due_timers(shards, limit, skip)` で、`(timer_id, tenant_id)` の組だけを受け取る | テナントの表の本文を読む。受け取った後は、アプリのロールで `SET LOCAL app.tenant_id` をして 1 件ずつ処理する |
 | `relay` | outbox の中継 | outbox の行の読み取りと送信済みの印（`tenant_id` と本文は SQS へそのまま） | outbox 以外の表 |
 | `indexer_scan`（日次の突き合わせ） | 索引の突き合わせの抜き取り | 関数で `(tenant_id, id, version)` だけ | 本文を読む（本文はテナントのコンテキストで読む） |
+| `tenant_resolver`（NOLOGIN。2026-12-25 に足した） | 上の 2 つの関数の所有者 | 関数が読む表の、関数が使う列だけを、全テナント分読む。`TO tenant_resolver USING (true)` の方針を持つ | 接続する。`BYPASSRLS` を持つ。本文の列を読む |
 | `platform` | テナントの作成・移動・削除、保持のジョブ、課金の集計 | RLS を迂回できる（`BYPASSRLS`） | 画面・API から使えない。操作はすべてプラットフォームの監査へ。期限付きの権限でだけ使う |
 | `maintenance` | 保持の期間を過ぎたパーティションの `DETACH`・`DROP` | パーティションの操作 | 行の読み取り・書き換え |
 | `catalog_loader` | 10.2 節の NULL の行の読み込み | NULL の行の `INSERT`・`UPDATE` | テナントの行 |
 
 - workflow-engine の 5.3・8.3 節のタイマーの取得は、統合で上の `engine_scheduler` の関数 `claim_due_timers` に置き換えた。
+- CI は、上の 2 つの関数を、`app.tenant_id` のない接続から 1 つずつ呼び、識別子が返ることを確かめる。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る（2026-12-25 に足した）。
 
 ## 11. セキュリティの試験
 

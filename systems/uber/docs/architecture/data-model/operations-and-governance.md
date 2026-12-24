@@ -2,7 +2,7 @@
 
 社内の担当とロール、一時の権限（位置と、位置以外）、変更の要求、問い合わせ、自動の返金の規則、監査ログ、リーガルホールド、法務の結論の記録。振る舞いの正本は [support-and-operations-tools.md](../support-and-operations-tools.md)・[security.md](../security.md) の 5・7 節・[delivery.md](../delivery.md) の 6 節、決定は [ADR-0032](../../decisions/0032-ops-console-roles-limits-change-requests-and-audit.md)・[ADR-0036](../../decisions/0036-location-privacy-keys-retention-and-audited-access.md)・[ADR-0043](../../decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
-- 置き場所はすべて Aurora `core`。監査ログの写しは log-archive の S3（Object Lock、`audit` の鍵）。
+- 置き場所は Aurora `core`。`audit_events` だけは、同じ形で `money` にも置く（4.1 節）。監査ログの写しは log-archive の S3（Object Lock、`audit` の鍵）。
 - **監査ログは操作と同じトランザクションで書く。** 書けなければ閲覧も変更も失敗させる。
 - **エージェントは下書きだけ。** `change_requests.author_kind = 'agent'` の行は承認・適用できない。`legal_gate_records` はエージェントも一般の担当も作れない（`legal_counsel` のロールだけ）。
 
@@ -245,6 +245,12 @@ erDiagram
 
 監査ログ（追記のみ）。形は Slack の題材の [ADR-0018](../../../../slack/docs/decisions/0018-audit-log.md) を引き継ぐ。定義元：[security.md](../security.md) の 7.1 節、support の 8 節。
 
+**`core` と `money` に、同じ形で 1 つずつ置く**（2026-12-25 に足した）。前は `core` にしかなく、`money` の表を読む時も、返金や精算の時も、同じトランザクションで監査を書けなかった。2 つのクラスタをまたぐトランザクションは書かない（[ADR-0038](../../decisions/0038-compute-on-fargate-and-data-stores.md)）。
+
+- 監査は、読み書きする表と同じ側に書く。両方を読む画面は、それぞれに 1 行を書く。片方に書けなければ、その側の中身を返さない。2 行は、同じ `request_id` でつながる。
+- 監査を見る画面は、両方を時刻の順に合わせて出す。
+- `money` の側の `grant_id` と `change_request_id` は、`core` の行を指す値である（外部キーは張らない）。
+
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションの鍵 |
@@ -269,7 +275,7 @@ erDiagram
 - **位置・電話番号・名前の値を書かない**（列を持たない。`target_id` は ID だけ）。
 - 索引：`(org_id, created_at)` — 事業者の `operator_owner` が自社の分を見る（RLS）。`(actor_id, created_at)`、`(action, created_at)`、`(grant_id)`。
 - 更新：すべてのロールに `INSERT`・`SELECT` だけ。`auditor` は読み取りだけ。閲覧も監査ログに残す。
-- 書き出し：同じトランザクションで `core` の `outbox_events`（`aggregate_type = audit`）に書き、中継が log-archive の S3 `audit/` へ送る（Object Lock、7 年）。
+- 書き出し：同じトランザクションで、同じクラスタの `outbox_events`（`aggregate_type = audit`）に書き、中継が log-archive の S3 `audit/` へ送る（Object Lock、7 年）。
 - 保持：Aurora に 1 年、アーカイブに 7 年（既定。法務の確認待ち）。S1 の量：1 日 約 50 万行（事業者の稼働の地図の閲覧は 1 時間に 1 回に間引く）。
 
 ### 4.2 `legal_holds`

@@ -50,6 +50,8 @@ date: 2026-09-28
 > - **テナントの作成の時にテナントの行として作る（既定の設定）**：既定のカレンダー、組み込みの SLA の定義（インシデントの応答・解決と OLA）、既定のポータルとテーマ、既知のエラーのナレッジベース、組み込みの取り込み元（`manual`・`system_group`）、組み込みの連携の主体（`email_intake`）。テナントが自由に変える設定なので、共通の行にしない。コードの新しいバージョンは、既存のテナントの行を書き換えない。
 >
 > 一覧の正本は [data-model.md](../architecture/data-model.md) の 3 節と [security.md](../architecture/security.md) の 10.2 節で、マイグレーションの CI の許可の一覧もこれと一致させる。タイマーの取得の SQL は、workflow-engine の 5.3・8.3 節で `claim_due_timers` の関数に置き換えた。
+>
+> 2026-12-25 の注記：テナントをまたいで読む 2 つの関数の所有者を、専用のロール `tenant_resolver`（ログインなし、`BYPASSRLS` なし）と決めた。`engine_scheduler` と `indexer_scan` は、関数の実行だけを持つ。前は所有者を書いていなかった。実行するロールや表の所有者のままだと、関数の中でも RLS が効き、エラーになる（[security.md](../architecture/security.md) の 10.4 節）。
 
 2 を採らない理由：組み込みの定義の変更のたびに、全テナントの行を書き換えるマイグレーションが要る（[ADR-0006](0006-data-dictionary-and-field-types.md) が 2 を採らなかった理由と同じ）。祝日のバージョンの公開も、全テナントへの写しになる。
 

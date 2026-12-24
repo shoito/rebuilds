@@ -49,6 +49,8 @@ date: 2026-09-27
 - 3 を採らない理由：位置の点は多く（S1 で 1 日に数億点）、利用者ごとの鍵の管理と費用が重い。乗車の軌跡は運賃の根拠として事業者の記録と結びつき、利用者の削除だけで消せるとは限らない（L4）。
 - b を採らない理由：後から集める監査ログは、欠けを見つけにくい。NFR-009 の「100% 残す」を仕組みで守れない。
 
+> 2026-12-25 の注記：`audit_events` を、Aurora の `core` と `money` に 1 つずつ置くことにした。前は `core` にしかなく、`money` の表の閲覧と変更では、同じトランザクションで監査を書けなかった（[data-model/operations-and-governance.md](../architecture/data-model/operations-and-governance.md) の 4.1 節）。
+
 ## Consequences
 
 - 良くなること：

@@ -174,13 +174,14 @@ erDiagram
 | `scopes` | `text[]` | NOT NULL | — | |
 | `root_ns_id` | `uuid` | NULL | — | アプリのフォルダーのとき固定する名前空間 |
 | `expires_at` | `timestamptz` | NOT NULL | — | `at` 4 時間、`rt` は使わないまま 90 日 |
-| `used_at` | `timestamptz` | NULL | — | `rt` を使った時刻（使うたびに替える） |
+| `used_at` | `timestamptz` | NULL | — | `rt` を最初に使った時刻（使うたびに替える） |
+| `token_ciphertext` | `bytea` | NULL | — | `rt` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 7.1 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `token_hash`。FK `app_id` → `oauth_apps`。
 - 索引：`(grant_family_id)` — 再使用の検出での系列の無効化。`(account_id, app_id)` — 認可の取り消し、チームの方針でアプリを止めたときの無効化。`(expires_at)` — 掃除。
-- CHECK：`kind IN ('at','rt')`。
+- CHECK：`kind IN ('at','rt')`、`used_at IS NULL OR token_ciphertext IS NULL`。
 - 保持：期限か取り消しから 7 日で消す（再使用の検出のため）。S1 の量：約 200 万行。
 
 ### 2.4 `oauth_codes`

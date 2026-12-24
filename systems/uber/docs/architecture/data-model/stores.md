@@ -136,7 +136,7 @@ Kinesis の位置の流れ、S3 の配置、DynamoDB のリース、Valkey の�
 | 名前 | 種類 | 中身 | 購読する側 |
 | --- | --- | --- | --- |
 | `trips-events` | SNS 標準 | `core` の outbox の事象（7 節） | 下の SQS。事象の種類ごとの購読のフィルター（`event_type` の属性） |
-| `payments-events` | SNS 標準 | `money` の outbox の事象（7 節）。名前はこの統合で決めた | `trips-payments`、`fare-levels`、`ops-sse` |
+| `payments-events` | SNS 標準 | `money` の outbox の事象（7 節）。名前はこの統合で決めた | `trips-payments`、`fare-levels`、`ops-sse`、`audit-shipper` |
 | `geo-index-<city>` | SQS | `driver.assignment_changed`・`supply.session_changed` | geo-index（主・待機はそれぞれ別のキュー） |
 | `dispatch` | SQS | `trip.state_changed`（`requested`・取り消し） | dispatch |
 | `payments` | SQS | `payment.authorize_requested`・`trip.state_changed`（終わり）・`trip.fare_finalized`・`trip.cancellation_fee_finalized` | Payments |
@@ -146,7 +146,7 @@ Kinesis の位置の流れ、S3 の配置、DynamoDB のリース、Valkey の�
 | `trail-builder` | SQS | `trip.state_changed` | trail-builder |
 | `safety-monitor` | SQS | `trip.state_changed` | safety-monitor |
 | `fare-levels` | SQS | `trip.fare_finalized`・`payment.refunded` | 運賃の水準の集計 |
-| `audit-shipper` | SQS | `audit.recorded` | log-archive への書き出し |
+| `audit-shipper` | SQS | `audit.recorded`（`trips-events` と `payments-events` の両方から） | log-archive への書き出し |
 | `analytics` | SQS | `trip.state_changed`・`trip.fare_finalized`（位置は `street` まで） | 分析の写し（HMAC） |
 | `push-requests` | SQS | プッシュの送信の要求 | push-sender |
 | `safety-incidents` | SQS | `SafetyIncident`（API が直接書く。outbox を経ない） | safety の受信、当番の呼び出しの直接の経路 |

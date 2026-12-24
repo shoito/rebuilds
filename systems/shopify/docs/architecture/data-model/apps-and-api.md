@@ -11,7 +11,7 @@
 
 - 全体の `registry` の表は、開発者の画面の経路だけ RLS（`developer_org_id = current_setting('app.developer_org_id')::uuid`）を付ける（D-2）。審査と P5 の配りは `app-registry` のシステムのロールで読む。
 - `developer_members`・`app_reviews` はこの工程で最小の形を決めた（D-19）。
-- アクセストークン・リフレッシュトークン・`client_secret`・Storefront のトークンは 256 ビットの乱数で、SHA-256 のハッシュだけを持つ（[security.md](../security.md) の 5.4 節）。
+- アクセストークン・リフレッシュトークン・`client_secret`・Storefront のトークンは 256 ビットの乱数で、照合には SHA-256 のハッシュだけを持つ（[security.md](../security.md) の 5.4 節）。リフレッシュトークンは、送り直しのための暗号文も持つ（2.8 節。2026-12-25 に足した）。
 
 ## 1. ER 図
 
@@ -269,14 +269,15 @@ erDiagram
 | `scopes` | `text[]` | NOT NULL | — | 発行の時の効く範囲（オンラインはスコープと権限の交わりを実行の時に計算） |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
 | `rotated_from` | `uuid` | NULL | — | 入れ替えの元のリフレッシュトークン |
-| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンの使用（2 回目は盗難の印） |
+| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は盗難の印とみなす |
+| `token_ciphertext` | `bytea` | NULL | — | リフレッシュトークンの行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `revoke_reason` | `text` | NULL | — | `uninstalled`・`reuse_detected`・`leak_report`・`staff_removed`・`code_reuse` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, token_id)`。UK `token_hash`（ショップをまたいで一意）。要求は URL のホストのショップで `SET LOCAL app.shop_id` してからハッシュで引く。別のショップのトークンは RLS で見えず 0 行になり 401（[ADR-0003](../../decisions/0003-tenancy-and-rls.md) の「URL のショップと一致しなければ 401」と同じ結果）。FK → `app_installations`（`ON DELETE CASCADE`）。
 - 索引：`(shop_id, family_id) WHERE revoked_at IS NULL` — 一式の取り消し。`(admin_session_id) WHERE admin_session_id IS NOT NULL` — 終わった管理のセッションの写しを消す（`sys` の関数が、ショップの ID とハッシュだけを返す）。`(expires_at)` — 掃除。
-- CHECK：`kind IN (…)`、`(kind = 'admin_ui') = (admin_session_id IS NOT NULL)`、`octet_length(token_hash) = 32`、`kind NOT IN ('online_access','admin_ui') OR staff_account_id IS NOT NULL`。
+- CHECK：`kind IN (…)`、`(kind = 'admin_ui') = (admin_session_id IS NOT NULL)`、`octet_length(token_hash) = 32`、`kind NOT IN ('online_access','admin_ui') OR staff_account_id IS NOT NULL`、`used_at IS NULL OR token_ciphertext IS NULL`。
 - 読み出しは Valkey の写し（`{<shop_id>}:tok:<hash>`、60 秒）を先に見る。写しの作り方は [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節。保持：期限か取り消しの 1 日後に消す。S1 の量：約 300 万行。
 
 ### 2.9 `oauth_codes`（ポッド）

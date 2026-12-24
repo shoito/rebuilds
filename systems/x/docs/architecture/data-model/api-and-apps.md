@@ -63,7 +63,7 @@ erDiagram
 ## 2. 共通
 
 - ID は UUIDv7。公開の ID として出すアプリの ID も UUIDv7 の文字列（[api-and-rate-limits.md](../api-and-rate-limits.md) の 10 節）。
-- 秘密とトークンは SHA-256 のハッシュだけを持つ。平文は発行の応答で 1 回だけ返す。形（`<brand>_oat_`・`<brand>_ort_`・`<brand>_app_`・`<brand>_ocs_` ＋ 乱数 32 文字 ＋ チェックサム 6 文字）は [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節。
+- 秘密とトークンは、照合には SHA-256 のハッシュだけを持つ。平文は発行の応答で返す。同じ応答をもう一度返すのは、入れ替えの送り直しの 60 秒の中だけである（3.5 節の `token_ct`。2026-12-25 に足した）。形（`<brand>_oat_`・`<brand>_ort_`・`<brand>_app_`・`<brand>_ocs_` ＋ 乱数 32 文字 ＋ チェックサム 6 文字）は [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節。
 - トークンの照合は `public_api` のロールの `SECURITY DEFINER` の関数 `oauth_resolve_token(hash)` で行い、`(user_id, app_id, scopes, kind, expires_at)` だけを返す。写しは Valkey の `tok:{sha256}`（5 分）。
 
 ## 3. 表
@@ -151,13 +151,14 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `access`（2 時間）・`refresh`（使わないまま 90 日） |
 | `family_id` | `uuid` | NOT NULL | — | |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
-| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを使った時刻（2 回目の使用は再使用） |
+| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は再使用とみなす |
+| `token_ct` | `bytea` | NULL | — | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-rate-limits.md](../api-and-rate-limits.md) の 4.3 節。2026-12-25 に足した） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `token_hash`。FK `(owner_id, grant_id)` → `oauth_grants(owner_id, id)`。
 - 索引：`(family_id)` — 一式の取り消し。`(expires_at)` — 切れた行の掃除（毎日）。
-- CHECK：`kind IN ('access','refresh')`。
+- CHECK：`kind IN ('access','refresh')`、`used_at IS NULL OR token_ct IS NULL`。
 - 保持：切れてから 7 日で消す。S1 の量：数百万行。
 
 ### 3.6 `api_usage_daily`

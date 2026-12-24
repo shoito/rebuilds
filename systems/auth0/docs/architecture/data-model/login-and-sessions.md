@@ -451,7 +451,7 @@ Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトーク�
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。
-- 索引：`(next_attempt_at) WHERE state = 'pending'`（再試行のジョブ。`platform` の関数でテナントをまたいで取り、テナントのコンテキストで読み直す）。
+- 索引：`(next_attempt_at) WHERE state = 'pending'`（再試行のジョブ。`scheduler_due_items` でテナントをまたいで取り、テナントのコンテキストで読み直す）。
 - 保持：`delivered`・`failed` から 7 日で消す。
 - S1 の規模：数十万行。
 

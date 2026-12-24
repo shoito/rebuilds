@@ -2,7 +2,7 @@
 
 [data-model.md](../data-model.md) の一部。API のクライアントと秘密・トークン、API の冪等のキー、取り込み（取り込み元・変換の対応とバージョン・実行・原本の行）、Webhook の購読・署名の秘密・配達、outbox を定義する。振る舞い（クライアントの種類とスコープ、テーブルの API、DT-IMP-001、Webhook の本文と署名と配達、レート制限）は [api-and-integrations.md](../api-and-integrations.md) を正とする。本文と外に出すファイルの形は [stores.md](stores.md) の 4〜6 節。
 
-- **秘密とトークンは SHA-256 のハッシュだけを持つ**（クライアントシークレット `<brand>_cs_`、アクセストークン `<brand>_at_`）。Webhook の署名の秘密だけは送るときに要るので、テナントの DEK で暗号化して持つ（[security.md](../security.md) の 7 節）。
+- **秘密とトークンは SHA-256 のハッシュだけを持つ**（クライアントシークレット `<brand>_cs_`、アクセストークン `<brand>_at_`）。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ（下の `current_ciphertext`）。Webhook の署名の秘密だけは送るときに要るので、テナントの DEK で暗号化して持つ（[security.md](../security.md) の 7 節）。
 - API のクライアントの主体は `kind = integration` の利用者。スコープは主体の ACL を広げない。
 
 ## 1. ER 図
@@ -185,12 +185,12 @@ erDiagram
 
 ### 2.3 `oauth_token`・`oauth_refresh_family`
 
-アクセストークン（不透明な値、1 時間）とリフレッシュトークンの系列（使うたびに入れ替え、再利用を見つけたら系列を失効）。
+アクセストークン（不透明な値、1 時間）とリフレッシュトークンの系列（使うたびに入れ替え、再利用を見つけたら系列を失効。60 秒の中の送り直しには同じ答えを返す。[api-and-integrations.md](../api-and-integrations.md) の 3.1 節）。
 
 | 表 | 列 |
 | --- | --- |
 | `oauth_token` | `tenant_id`、`id`、`client_id`、`user_id`（主体）、`token_hash`（`bytea`）、`scopes`（`text[]`）、`family_id`（NULL。`user_app` のとき）、`issued_at`、`expires_at`、`revoked_at` |
-| `oauth_refresh_family` | `tenant_id`、`id`、`client_id`、`user_id`、`current_hash`（`bytea`。今のリフレッシュトークン）、`previous_hashes`（`bytea[]`。再利用の検出、直近 10）、`issued_at`、`rotated_at`、`expires_at`、`revoked_at`、`revoke_reason`（`reuse_detected`・`user`・`admin`・`user_disabled`） |
+| `oauth_refresh_family` | `tenant_id`、`id`、`client_id`、`user_id`、`current_hash`（`bytea`。今のリフレッシュトークン）、`previous_hashes`（`bytea[]`。再利用の検出、直近 10）、`current_ciphertext`（`bytea`、NULL。今のリフレッシュトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。2026-12-25 に足した）、`issued_at`、`rotated_at`（最後に入れ替えた時刻。ここから 60 秒の中に 1 つ前のトークンが来たら、同じ答えを返す）、`expires_at`、`revoked_at`、`revoke_reason`（`reuse_detected`・`user`・`admin`・`user_disabled`） |
 
 - キー：どちらも PK `(tenant_id, id)`。`oauth_token` UK `(token_hash)`、`oauth_refresh_family` UK `(current_hash)`。トークンは要求のホスト名でテナントを解決した後に、そのテナントのコンテキストで引く。
 - 索引：`oauth_token (expires_at)` — 掃除。`(tenant_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化での一括の失効。

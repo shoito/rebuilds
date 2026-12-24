@@ -64,7 +64,7 @@
 | `region_gen` | `integer` | 大阪への切り替えの世代。1 から |
 | ハッシュ | `bytea`（SHA-256、32 バイト） | 画像・チャンク・フォント・ライブラリの blob は中身の SHA-256 で名付ける。キーの中では 16 進の小文字 |
 | outbox の ID | `bigint`（identity） | `outbox`・`global_outbox`・`realtime_invalidations` だけ。中継が `ORDER BY id` で読む |
-| トークン | `<brand>pat_`・`<brand>oat_`・`<brand>ort_`・`<brand>ogt_` の接頭辞＋32 バイトの乱数＋CRC32 | DB にはハッシュだけ（[api-and-webhooks.md](api-and-webhooks.md) の 3.1 節） |
+| トークン | `<brand>pat_`・`<brand>oat_`・`<brand>ort_`・`<brand>ogt_` の接頭辞＋32 バイトの乱数＋CRC32 | 照合にはハッシュだけを使う（[api-and-webhooks.md](api-and-webhooks.md) の 3.1 節） |
 | `user_id` | `uuid` | 直列化の形式（`JournalBatch`、セッションの表、送受信のメッセージ）の中の名前。`global.accounts.id` を指す。表の列では `account_id` と書く |
 
 ### 2.3 スキーマとテナンシー
@@ -177,6 +177,7 @@ DB のロール：
 | `auth_identities.*_token_enc` | Better Auth の `encryptOAuthTokens` | IdP のトークンを平文で持たない |
 | `org_sso_configs.oidc_client_secret_enc` | KMS の `metadata` の鍵でエンベロープ暗号化 | IdP へ送るので復号が要る |
 | `webhooks.secret_ciphertext`・`secret_next_ciphertext` | KMS でエンベロープ暗号化 | HMAC の署名に使うので復号が要る（[api-and-webhooks.md](api-and-webhooks.md) の 6.3 節） |
+| `global.api_tokens.token_ciphertext` | 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導いた鍵。鍵は保存しない | 入れ替えの送り直しに、同じ答えを返す（同 3.1 節。2026-12-25 に足した） |
 
 - **照合だけに使う秘密は、ハッシュだけを置く**（SHA-256、定数時間で比べる）：確認コード、招待のトークン、API のトークン、OAuth の `client_secret`・認可コード。
 - ブラウザの IndexedDB のチャンクは暗号化しない（ADR-0044）。
