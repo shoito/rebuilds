@@ -117,7 +117,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - 配達済みの事象だけで `received` にならない。
   - 署名の誤りの通知は inbox に入らない。
   - 運送会社が引き受けた往路の取引は、処理をどこで止めても、再開の後に `shipped` 以降になる。紛争の間の引き受け、QR の期間の最後に渡して Webhook が欠けた場合、例外が引き受けより先に届いた場合を含む（PROP-SHP-007）。
-  - 売り手が発送しない取引が、`paid`・`cancel_requested` で止まったままにならない（PROP-TXN-011）。例：申し出に相手が答えない。3 回の申し出を使い切った後に、発送の期限が過ぎる。
+  - 売り手が発送しない取引が、`paid`・`cancel_requested` で止まったままにならない（PROP-TXN-011）。例：申し出に相手が答えない。3 回の申し出を使い切った後に、発送の期限が過ぎる。買い手が何もしないまま、最後の知らせと自動の取り消しの日が来る。
   - 運送会社が引き受けた往路の取引は、発送の後の運用の判断でしか取り消されない（PROP-TXN-010）。例：引き受けの事象の処理の途中で、48 時間の期限が来る。
 - **競合の場面**：配達済みの Webhook と買い手の受取評価が同時、引き受けと、キャンセルの同意・申し出の 48 時間の期限・措置・運用の返金の判断のそれぞれが同時、取り消しと新しい QR の発行が同時、返送の引き受けと返送の期限が同時、自動の完了の期限と例外（`lost`）の事象が同時。運送会社の `cancelShipment` の答えは、取り消せた・もう引き受けた・答えなしの 3 つを混ぜる。
 
@@ -211,7 +211,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 - 横断の性質：二重の販売なし（2.2.1 節 A）は PROP-TXN-001・003・008 と PROP-LST-001、渡した品と払ったお金（同 A・D）は PROP-TXN-010・PROP-PAY-004・PROP-SHP-007、お金（同 B）は PROP-LED-001〜008・PROP-PAY-001〜006・PROP-PAYOUT-001〜006・PROP-DSP-002〜005、期限（同 C）は PROP-TXN-006・007・009・PROP-RAT-001・PROP-DSP-001、配送（同 D）は PROP-SHP-001〜007、検索と保存した検索（同 E）は PROP-SRCH-001〜007・PROP-SS-001〜007、漏れ（同 G）は PROP-MSG-001〜004・PROP-NTF-002〜003・PROP-KYC-002〜003・PROP-SEC-001〜002・PROP-OBS-001・PROP-SRCH-003・007。
 - 統合の工程で足したもの：PROP-SRCH-007（見張りの出品と、売れた品の検索のログイン）、PROP-TXN-009（大阪への切り替えの全体の停止での期限のずらし）。
-- 決定表の行の確定は、各 Story の spec で行う（DT-TXN-001 は 38 行で確定済み。[ADR-0025](decisions/0025-transaction-decision-table-and-deadline-pause.md)）。容量・デリバリーの試験は性質の ID を持たず、[capacity.md](architecture/capacity.md) の 7 節と [delivery.md](architecture/delivery.md) の 11 節の表で確かめる。
+- 決定表の行の確定は、各 Story の spec で行う（DT-TXN-001 は 38 行で確定し、2026-12-24 に 4 行を足した。[ADR-0025](decisions/0025-transaction-decision-table-and-deadline-pause.md)）。容量・デリバリーの試験は性質の ID を持たず、[capacity.md](architecture/capacity.md) の 7 節と [delivery.md](architecture/delivery.md) の 11 節の表で確かめる。
 
 ### 2.3 エージェントの確認ループ
 

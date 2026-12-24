@@ -159,9 +159,9 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `holiday-coverage-monitor` | 収録の範囲の監視 |
 | `sla-definition-model` | SLA の定義とバージョン |
 | `sla-clock-evaluation-in-save` | 保存の時の評価、DT-SLA-001（PROP-SLA-009・011） |
-| `sla-retroactive-pause` | さかのぼりの一時停止 |
+| `sla-retroactive-pause` | さかのぼりの一時停止、優先度が変わった時の起点（PROP-SLA-012） |
 | `sla-timers-and-notifications` | 警告と違反のタイマー、DT-SLA-002 |
-| `sla-recalculation-job` | 計算し直し、`breach_disputed` と `breach_disputed_at`（PROP-SLA-010） |
+| `sla-recalculation-job` | 計算し直し、`breach_disputed` と `breach_disputed_at`、止まった行の印（PROP-SLA-010・014） |
 | `sla-remaining-time-api` | 残り時間の API と画面の部品 |
 | `sla-correctness-monitors` | 期限を過ぎた未発火の違反、SLA の抜き取りの計算し直し、SLA の合成監視 |
 | `business-time-wait` | フローの業務時間の待ち（workflow-engine と一緒に） |

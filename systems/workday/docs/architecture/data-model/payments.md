@@ -344,7 +344,7 @@ erDiagram
 | `delivery` | `text` | NOT NULL | — | `electronic`・`paper`（承諾の台帳から） |
 | `publish_at` | `timestamptz` | NOT NULL | — | 公開の予定 |
 | `published_at` | `timestamptz` | NULL | — | |
-| `revoked_at` | `timestamptz` | NULL | — | 支払の前の `payroll_cancel` |
+| `revoked_at` | `timestamptz` | NULL | — | `payroll_cancel`（支払の前か、振込が全部戻った時） |
 | `revoked_reason` | `text` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 

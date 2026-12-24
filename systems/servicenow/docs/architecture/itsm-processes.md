@@ -171,6 +171,7 @@ stateDiagram-v2
 | インシデントの解決の OLA（担当のグループ） | `assignment_group_id` が入った | `state = on_hold AND hold_reason IN (awaiting_requester, awaiting_vendor)` | `state IN (resolved, closed, cancelled)` |
 
 - **依頼者の回答待ちだけで SLA を止める。** ベンダー待ち・問題待ち・変更待ちは IT の側の都合なので、依頼者との約束（SLA）を止めない。担当のグループの OLA は、ベンダー待ちでも止める（グループの責任の外）。
+- SLA の 2 つは、起票の時刻 `opened_at` から数え、さかのぼりの一時停止も入れる。優先度を変えても、使った時間は戻らない（[sla-and-calendars.md](sla-and-calendars.md) の 6.5.2 節。2026-12-24 の PM の決定）。
 - `resolved` で一時停止にするのは、再オープンで計時を続けるためである（停止すると、再オープンで新しい計時が始まる）。テナントは定義を変えられる。
 
 ### 4.5 親子と重複
@@ -215,6 +216,7 @@ DT-PRIO-002（保存の時の優先度）：
 | 6 | - | それ以外 | 変えない |
 
 - 上書きのロールは、組み込みでは `major_incident_manager` と `agent_admin`。上書きは監査の履歴に理由と一緒に残る。
+- 優先度が変わる保存の前に、画面は新しい期限を出す。もう過ぎているときは、そのことも出す。
 - 影響度を CI・サービスの重要度から自動で入れる規則は MVP に入れない（持ち越し）。割り当ての規則（[assignment-and-on-call.md](assignment-and-on-call.md)）で既定値を入れることはできる。
 
 ## 6. メジャーインシデント（[ADR-0023](../decisions/0023-priority-matrix-and-major-incident.md)）

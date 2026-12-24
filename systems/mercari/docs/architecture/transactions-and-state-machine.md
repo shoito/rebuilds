@@ -281,9 +281,11 @@ transition(transaction_id, event, actor, expected_version?) -> {state, version, 
 | 9 | `created` | `buyer_cancel_unpaid` | コンビニ払い | `cancelled` | 出品を `on_sale`。支払いの番号は、`payments` が答えを得るまで取り消しを繰り返し、払い込まれていたら全額を返す（6.4 節） |
 | 10 | `created` | `deadline`（`payment_due_at`） | 照会で成功、または支払いを閉じる依頼に「支払い済み」の答え | `paid` | 行 7 と同じ |
 | 11 | `created` | `deadline`（`payment_due_at`） | 照会で未払いか失敗で、提供者で支払いを閉じられた（カードも。6.4 節） | `payment_expired` | 出品を `on_sale` |
-| 12 | `created`・`cancel_requested` | `deadline`（`payment_due_at`・`cancel_response_due_at`） | 相手先（提供者・運送会社）で閉じられたかが不明（6.4 節） | そのまま | `next_deadline_at = now() + 5 分`。1 時間を超えたらチケット |
+| 12 | `created`・`paid`・`cancel_requested` | `deadline`（`payment_due_at`・`overdue_cancel_at`・`cancel_response_due_at`） | 相手先（提供者・運送会社）で閉じられたかが不明（6.4 節） | そのまま | `next_deadline_at = now() + 5 分`。1 時間を超えたらチケット |
 | 13 | `created`・`paid`・`cancel_requested` | `moderation_cancel` | 開いた受け付けがない（6.4 節） | `cancelled` | 支払いの前なら行 9 と同じ、後なら refund。出品は措置の状態のまま |
-| 14 | `paid` | `deadline`（`ship_due_at`） | — | そのまま | `ship_overdue = true`、買い手に通知 |
+| 14 | `paid` | `deadline`（`ship_due_at`） | — | そのまま | `ship_overdue = true`、`overdue_notice_at` を設定、買い手に通知 |
+| 14a | `paid` | `deadline`（`overdue_notice_at`） | — | そのまま | 買い手と売り手に「7 日後に取り消す」と知らせ、`overdue_cancel_at` を設定 |
+| 14b | `paid` | `deadline`（`overdue_cancel_at`） | 開いた受け付けがない（6.4 節） | `cancelled` | refund、出品を戻す |
 | 15 | `paid` | `carrier_accepted` | — | `shipped` | `auto_receive_at` を設定 |
 | 16 | `paid` | `seller_ship_notice` | 匿名でない配送 | `shipped` | `auto_receive_at` を設定。確かめられない追跡の番号は信用の印（[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md)） |
 | 17 | `paid` | `seller_ship_notice` | 匿名の配送 | そのまま | 422 `carrier_acceptance_required` |
@@ -291,6 +293,7 @@ transition(transaction_id, event, actor, expected_version?) -> {state, version, 
 | 19 | `paid` | `cancel_request` | 理由が `ship_overdue` でない | `cancel_requested` | `cancel_response_due_at` |
 | 20 | `paid`・`cancel_requested`・`shipped`・`delivered` | `problem_report` | 主体が買い手か売り手 | `disputed` | `resume_state` を記録、止める、案件を開く |
 | 21 | `paid`・`cancel_requested`・`shipped`・`delivered`・`received` | `chargeback_opened` | — | `disputed` | 同上（理由 `chargeback`） |
+| 21a | `disputed` | `chargeback_opened` | — | そのまま | 開いている案件に結び付ける |
 | 22 | `cancel_requested` | `cancel_accept` | 主体が申し出の相手で、開いた受け付けがない（6.4 節） | `cancelled` | refund、出品を戻す（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 | 23 | `cancel_requested` | `cancel_reject` | 主体が相手で、理由が `ship_overdue` でない | `paid` | 申し出を閉じる |
 | 24 | `cancel_requested` | `cancel_withdraw` | 主体が申し出た人 | `paid` | 申し出を閉じる |
@@ -304,12 +307,14 @@ transition(transaction_id, event, actor, expected_version?) -> {state, version, 
 | 32 | `shipped`・`delivered` | `deadline`（`auto_receive_at`） | — | `received` | 主体 `system`、`seller_rating_due_at` |
 | 33 | `received` | `seller_rating` | 主体が売り手 | `completed` | 出品を `sold`、release |
 | 34 | `received` | `deadline`（`seller_rating_due_at`） | — | `completed` | 同上（売り手の評価なし） |
+| 34a | `disputed` | `ops_resolve` | 閉じていないチャージバックがある（結果が出ていないか、負けて負担を決めていない） | そのまま | 409 `chargeback_open`（[payments-and-escrow.md](payments-and-escrow.md) の 10.1 節） |
 | 35 | `disputed` | `ops_resolve` | 結論 `continue` | `resume_state` | ずらす、案件を閉じる |
 | 36 | `disputed` | `ops_resolve` | 結論 `treat_received` か `partial_refund`（0 < 額 < 代金） | `received` | `refund_amount` を記録（完了で settle）、`seller_rating_due_at` |
 | 37 | `disputed` | `ops_resolve` | 結論 `cancel_refund` で、発送の前なら開いた受け付けがない（6.4 節） | `cancelled` | refund、出品を戻す |
 | 38 | どれでも | 上のどれにも当たらない | — | そのまま | 422（理由のコード。開いた受け付けが残るときは `label_open`） |
 
 - [ADR-0002](../decisions/0002-transaction-state-machine-and-single-purchase.md) の草案の 17 行との対応：草案の行 1・2・3・4・5・6・7・8・9・10・11・12・13・14・15・16・17 は、それぞれ上の行 1・2・5・7・8・10・11・15〜17・20・19・22・26・28・31・32・33〜34・38 に当たる。意味を変えた行はない。足したのは、保留、照会の不明、措置、発送の期限の印、発送の期限切れの申し出、拒否と取り下げ、申し出の間の引き受け、例外、チャージバック、運用の判断の 4 つの結論である。
+- 行 14a・14b・21a・34a は、2026-12-24 の PM の決定で足した。行の番号は振り直さない。
 - `received` から `problem_report` は受けない。受取評価の後の問題は、問い合わせと補償で扱う（[disputes-and-customer-support.md](disputes-and-customer-support.md) の 8 節）。
 - `delivered` の後に `carrier_accepted` が来たら（処理のやり直し。[shipping-integrations.md](shipping-integrations.md) の 5.2 節）、行 38 で 422 になり、状態は戻らない。`shipping` はこの答えを「もう先に進んでいる」と読み、やり直しをやめる。
 
@@ -332,7 +337,7 @@ transition(transaction_id, event, actor, expected_version?) -> {state, version, 
 | 取引を終える所 | 先に閉じるもの | 閉じられた | もう済んでいた | 不明 |
 | --- | --- | --- | --- | --- |
 | 支払いの期限（行 10〜12） | 提供者の支払い（`cancelPayment`。カードも、コンビニ払いも） | 行 11 で `payment_expired` | 行 10 で `paid` | 行 12。5 分後に確かめ直す |
-| 発送の前の取り消し（行 13・22・26・37） | 往路の配送の受け付け（`cancelShipment`） | その行で `cancelled` | 引き受けとして扱う（行 15・25）。取り消さない | 期限なら行 12。人の操作なら 503 で、やり直してもらう |
+| 発送の前の取り消し（行 13・14b・22・26・37） | 往路の配送の受け付け（`cancelShipment`） | その行で `cancelled` | 引き受けとして扱う（行 15・25）。取り消さない | 期限なら行 12。人の操作なら 503 で、やり直してもらう |
 
 - 閉じる依頼は、遷移のトランザクションの前に出す。相手先の答えを待つ間、行のロックを持たない。
 - **開いた受け付け**は、発送の前の取引に残っている、`cancelled` でない往路の `shipments` の行（QR がまだ使えるか、引き受けをまだ取引に渡していない）。遷移の関数は、取引の行をロックした後で、これがないことを確かめる。閉じた後に売り手が新しい QR を作ることがあるからである。あれば 422 `label_open` を返し、呼び出した側が閉じる所からやり直す（期限なら次の 1 分で拾い直す）。
@@ -350,18 +355,21 @@ transition(transaction_id, event, actor, expected_version?) -> {state, version, 
 | `payment_due_at`（コンビニ払い） | `created` | 購入日（日本時間）を含む 3 日目の 23:59:59（本家に寄せる） | 行 10〜12 |
 | `payment_due_at`（カード、残高だけ） | `created` | 作成から 30 分（本システムの値） | 行 10〜12 |
 | `ship_due_at` | `paid` | 支払いの日（日本時間）＋売り手の選んだ発送までの日数の上限 の翌日の 23:59:59（本システムの値） | 行 14 |
+| `overdue_notice_at` | 行 14（発送の期限を過ぎた時） | 発送の期限の日（日本時間）の 14 日後の 10:00（本システムの値） | 行 14a |
+| `overdue_cancel_at` | 行 14a（最後の知らせを出した時） | 知らせた日の 7 日後の 10:00（本システムの値） | 行 12・14b |
 | `cancel_response_due_at` | `cancel_requested` | 申し出から 48 時間（本システムの値） | 行 12・26・27 |
 | `auto_receive_at` | `shipped` | 発送の日（日本時間）の 9 日後の 13:00:00（本家に寄せる） | 行 32 |
 | `seller_rating_due_at` | `received` | 受取評価から 72 時間（本システムの値。本家は**未検証**） | 行 34 |
 
 - 発送までの日数の選択は `1_2`・`2_3`・`4_7`（日。listings-and-photos の領域）。上限はそれぞれ 2・3・7 日。
 - 「発送の日」は、運送会社の引き受けの事象の時刻（`occurred_at`）を使う。ただし、受け取った時刻より 48 時間を超えて前の時刻は受け取った時刻に置き換える（運送会社の時計の誤りと、遅れた事象で期限が早まりすぎないため）。
+- `overdue_cancel_at` は、最後の知らせを出した時に決める。発送の期限から先に決めておくと、キャンセルの申し出で 14 日目が過ぎた取引で、知らせてから取り消すまでが 7 日より短くなる。
 - 期限の計算は `packages/transactions/deadlines` の 1 つの関数だけが行う。日本時間で計算し、UTC で保存する。
 
 ```
 next_deadline_at = min(その状態で生きている期限の列)
   created           : payment_due_at
-  paid              : ship_due_at（ship_overdue = false の間）
+  paid              : ship_due_at（ship_overdue = false の間）→ overdue_notice_at（知らせるまで）→ overdue_cancel_at
   cancel_requested  : cancel_response_due_at
   shipped・delivered : auto_receive_at
   received          : seller_rating_due_at
@@ -381,7 +389,7 @@ SELECT id FROM transactions
 ```
 
 - 索引：`CREATE INDEX transactions_due ON transactions (next_deadline_at) WHERE next_deadline_at IS NOT NULL`。
-- 支払いの期限と、理由が `ship_overdue` の申し出の期限は、遷移の前に相手先で閉じる（6.4 節）。
+- 支払いの期限、`overdue_cancel_at`、理由が `ship_overdue` の申し出の期限は、遷移の前に相手先で閉じる（6.4 節）。
 - 拾う所と遷移を別のトランザクションにする。拾いのロックは遷移の関数が取り直すので、拾った後に利用者の操作が先に遷移させても、行 6 か状態の違いで何もしない。
 - S1 の量：期限の遷移は取引 1 件あたり 2〜3 回で、1 日 25 万件ほど。13:00 の自動の完了は、9 日前の 1 日分の発送のうち受取評価のないものが、13:00:00 に一度に来る（S1 で 1 日 9 万件の発送の 3 分の 1 として 3 万件ほど。本システムの見込み）。1 回 100 件、ワーカー 4 で 1 秒 100 件の遷移なら 5 分で掃けるが、NFR-012 の 1 分を超える。**13:00 のピークだけ、ワーカーを 30 にし、12:59 に事前に起こす**（1 秒 750 件で 40 秒）。分け方は capacity の領域で確かめる。
 - 遅れの SLI：遷移の時刻 − 期限の時刻を全件で記録する（[runbooks/](../runbooks/README.md) の期限の遅れ）。
@@ -420,8 +428,10 @@ SELECT id FROM transactions
 | `created`（未払い） | 売り手 | できない（支払いの期限を待つ） | — |
 | `paid`（発送の期限の前） | 買い手・売り手 | 申し出 → 相手の同意 | 同意で、配送の受け付けを閉じてから `cancelled`、拒否・取り下げで `paid`、48 時間で応答がなければ紛争にし、運用が決める（行 27） |
 | `paid`（`ship_overdue`） | 買い手 | 申し出（理由 `ship_overdue`） | 売り手は拒めない。48 時間の内に引き受けがなければ、配送の受け付けを閉じてから自動で `cancelled` |
+| `paid`（`ship_overdue`） | —（だれも何もしない） | 発送の期限の 14 日後に、買い手と売り手に最後の知らせ | その 7 日後に、配送の受け付けを閉じてから自動で `cancelled`（行 14b） |
 | `shipped` 以降 | — | 申し出はできない。問題の報告（紛争）だけ | 運用の判断 |
 
+- 最後の知らせの後も、売り手は発送できる。発送すれば取り消さない。待つ日数を延ばす操作は作らない。
 - 申し出の間も、売り手は発送できる。引き受けが来たら申し出は閉じる（行 25）。受け付けを閉じようとして、運送会社が「引き受け済み」と答えたときも同じで、取引は取り消さない（6.4 節）。
 - 売り手の都合の取り消しの数は、売り手の信用の信号として `trust-safety` に送る（trust-and-safety の領域）。
 - キャンセルの理由のコード：`ship_overdue`、`mutual`、`buyer_mistake`、`seller_out_of_stock`、`other`。理由の本文は取引のメッセージに書き、取引の行には持たない。
@@ -485,7 +495,7 @@ SELECT id FROM transactions
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `transactions`（core、2 者の RLS） | 出品、買い手、売り手、購入の試行の ID、価格、手数料の表と送料の表のバージョン、配送の方法と負担、支払いの方法、状態、`resume_state`、`version`、期限の 5 列、`next_deadline_at`、`on_hold`、`paused_at`、`paused_seconds`、`ship_overdue`、`refund_amount`、`shipped_at`、`received_at` | `id`。部分一意 `(listing_id) WHERE state NOT IN ('cancelled','payment_expired')`、一意 `(buyer_id, purchase_attempt_id)`、`(next_deadline_at) WHERE next_deadline_at IS NOT NULL`、`(seller_id, state)`、`(buyer_id, state)` | 5、6、7 |
+| `transactions`（core、2 者の RLS） | 出品、買い手、売り手、購入の試行の ID、価格、手数料の表と送料の表のバージョン、配送の方法と負担、支払いの方法、状態、`resume_state`、`version`、期限の 7 列、`next_deadline_at`、`on_hold`、`paused_at`、`paused_seconds`、`ship_overdue`、`refund_amount`、`shipped_at`、`received_at` | `id`。部分一意 `(listing_id) WHERE state NOT IN ('cancelled','payment_expired')`、一意 `(buyer_id, purchase_attempt_id)`、`(next_deadline_at) WHERE next_deadline_at IS NOT NULL`、`(seller_id, state)`、`(buyer_id, state)` | 5、6、7 |
 | `transaction_events`（core、2 者の RLS、追記だけ） | 事象、主体の種類と ID、理由のコード、前と後の状態、決定表の行、冪等キー、案件の ID、作成の時の出品の価格 | `(transaction_id, seq)`、一意 `(transaction_id, idempotency_key)` | 6.1 |
 | `cancel_requests`（core、2 者の RLS） | 申し出た人、理由のコード、状態（`open`・`accepted`・`rejected`・`withdrawn`・`expired`・`superseded_by_shipment`）、期限 | `(transaction_id, request_no)` | 8 |
 | `listings` の列（listings-and-photos の領域が持つ） | `status` に `trading`・`sold`・`paused`、`version`、`price` | — | 5、6.3 |
@@ -503,11 +513,11 @@ SELECT id FROM transactions
 - **PROP-TXN-006（期限は前に働かない）**：任意の事象と時刻の列で、期限の遷移は（ずらした後の）期限の時刻より前に起きない。`disputed`・`on_hold` の間に期限の遷移はない。
 - **PROP-TXN-007（受取評価を経る）**：`completed` の取引は必ず行 31 か 32 か 36 を経ている。`delivered` だけで `received` にならない。
 - **PROP-TXN-009（全体の停止）**：大阪への切り替えの全体の停止と再開で、期限の遷移は停止の間に起きず、終わっていない取引の生きている期限は止まった時間だけ延びる（統合の工程で足した。7.3 節）。
-- **PROP-TXN-011（止まったままにならない）**：売り手が発送しない取引で、申し出・拒否・取り下げ・応答なしの任意の列を流す。運用の保留でない `paid`・`cancel_requested` の取引には、生きている期限か、買い手が今すぐ出せる `ship_overdue` の申し出が必ずある。`disputed` には、開いた案件がある。
+- **PROP-TXN-011（止まったままにならない）**：売り手が発送しない取引で、申し出・拒否・取り下げ・応答なしの任意の列を流す。運用の保留でない `paid`・`cancel_requested` の取引には、生きている期限か、買い手が今すぐ出せる `ship_overdue` の申し出が必ずある。買い手が何もしなくても、`overdue_cancel_at` までに、発送か取り消しで終わる。最後の知らせから取り消しまでは、必ず 7 日ある。`disputed` には、開いた案件がある。
 - **PROP-TXN-012（去る人と、止まった人）**：購入、支払いの期限、出品の停止と再開、措置、買い手と売り手の退会を任意の順に並べたとき、退会した人に進行中の取引は残らず、退会・停止・錠の後に新しい取引は始まらない。
 - **PROP-TXN-010（渡した品と払ったお金）**：任意の引き受け・入金・問題の報告・申し出・期限・措置・運用の判断と、相手先の答えと事象の遅れ・欠け・重複の列で、最後に次が成り立つ。運送会社が引き受けた往路の取引は、発送の後の運用の判断でしか `cancelled` にならない。引き受けを知らずに `paid` のまま残る取引はない。終わった取引に、返していないお金が残らない（6.4 節）。
 - **PROP-TXN-008（参照との一致）**：`txn-ref`（1 つのロックで直列）に同じ操作の列を流したときと、成功する購入の数と最後の状態が一致する。
-- **表駆動**：DT-TXN-001 の全 38 行、7.1 節の期限の表、6.3 節の出品の表。
+- **表駆動**：DT-TXN-001 の全行（38 行と、足した 14a・14b・21a・34a）、7.1 節の期限の表、6.3 節の出品の表。
 - **仮想の時計**（`clock-sim`、同 C）：7.4 節の例、23:59:59 と 13:00 の境、月末・年末、紛争の停止と再開（3 日の紛争で期限が 3 日延びる）、保留と紛争の重なり、`deadline-runner` の 2 時間の停止。
 - **負荷**：5.3 節の場面（5,000 件/秒、Valkey あり・なし、決済の失敗 5%）で、二重の販売 0、負けの応答 p99 200ms（Valkey なしは 1 秒）、DB の接続 70% 以下（同 H）。
 
@@ -533,11 +543,11 @@ SELECT id FROM transactions
 
 2026-10-10 の既定案。
 
-- **決定表**：DT-TXN-001 を 38 行で確定（ADR-0025）。
+- **決定表**：DT-TXN-001 を 38 行で確定（ADR-0025）。2026-12-24 に 4 行を足した（6.2 節）。
 - **止めると、ずらす**：止めた時間だけ全部の期限を後ろへずらす。前に動かさない（ADR-0025）。
 - **人気の出品**：写し → 印 → DB。印は取り消しで消す。Valkey の停止の時はセマフォ 4（ADR-0026）。
 - **終える前に閉じる**（2026-12-23）：取引を終える前に、提供者の支払いと配送の受け付けを閉じる（6.4 節）。
-- **キャンセル**：発送の前だけ。発送の期限切れの申し出は拒めず 48 時間で自動。発送の後は紛争だけ（ADR-0027）。
+- **キャンセル**：発送の前だけ。発送の期限切れの申し出は拒めず 48 時間で自動。買い手が何もしなければ、14 日後に知らせ、その 7 日後に自動（2026-12-24 の PM の決定。DOC-193）。発送の後は紛争だけ（ADR-0027）。
 - **取り消しの後の出品**：発送の前は販売中、発送の後は停止（ADR-0027）。
 - **評価の期限**：受取評価から 72 時間。
 - **13:00 のピーク**：ワーカーを事前に増やす。

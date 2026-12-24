@@ -60,7 +60,7 @@
 
 | 行 | 鍵 | 数 |
 | --- | --- | --- |
-| 拠点の行 `inventory_levels` | `(shop_id, location_id, inventory_item_id)` | `on_hand`、`unavailable_damaged`、`unavailable_qc`、`unavailable_safety` |
+| 拠点の行 `inventory_levels` | `(shop_id, location_id, inventory_item_id)` | `on_hand`、`unavailable_damaged`、`unavailable_qc`、`unavailable_safety`、`pending_decrease`（引き残し。4.4 節） |
 | 枠の行 `inventory_slots` | `(shop_id, location_id, inventory_item_id, slot_no)` | `available`、`reserved`、`committed` |
 
 - `unavailable = unavailable_damaged + unavailable_qc + unavailable_safety`。
@@ -73,11 +73,13 @@
 on_hand = Σslot(available + reserved + committed) + unavailable        … (I1)
 deny の品目：すべての枠で available ≥ 0                                  … (I2)
 すべての枠で reserved ≥ 0、committed ≥ 0                               … (I3)
+deny の品目：pending_decrease = 0 か、Σslot.available = 0               … (I4)
 ```
 
 - (I1) は、各トランザクションの後に成り立つ。数を変える関数（`packages/inventory`）は、(I1) を変えない組の更新だけを書く。
 - (I2)・(I3) は CHECK 制約で守る（[ADR-0020](../decisions/0020-inventory-slot-counters-and-reservation-sweep.md)）。
 - (I1) は CHECK 制約にできない（行をまたぐ）。照合の R1（10 節）と性質ベーステストで守る。
+- (I4) も行をまたぐ。引き残しがある間は、売れる数を増やさない（4.4 節）。性質ベーステストで守る（PROP-INV-009）。
 
 ### 4.3 操作と数の動き
 
@@ -102,9 +104,27 @@ deny の品目：すべての枠で available ≥ 0                             
 | 拠点の間の移動（受ける） | `available +n`（枠 0） | `on_hand +n` | `transfer_in` |
 | 枠の直し・寄せ集め・まとめ | 枠の間で合計を変えない移し | — | 書かない |
 
-- 減らす操作で `deny` の品目の `available` が足りなければ、CHECK 制約で失敗し、事業者に「引き当て中・注文済みの数を減らせない」と示す。手元の数を実際に減らすときは、足りない分の注文を欠品で取り消すか（`on_hand` も同じトランザクションで減る）、`continue` に変える。
+- 減らす**調整**で `deny` の品目の `available` が足りなければ、足りる分だけを引き、残りを引き残しにする（4.4 節）。
+- ほかの減らす操作（状態の変更、拠点の間の移動）で足りなければ、CHECK 制約で失敗し、事業者に「引き当て中・注文済みの数を減らせない」と示す。足りない分の注文を欠品で取り消すか（`on_hand` も同じトランザクションで減る）、`continue` に変える。
+- `available +n` の行は、どれも先に引き残しから引く（4.4 節）。
 
 > 2026-12-23 の注記：欠品と検品中の 4 行を足した。以前は、数を減らすときは「先に注文を取り消す」としていた。取り消しで `available` に戻った数が、減らす前に次の買い手に売れ、渡す品物がなかった（[orders-and-fulfillment.md](orders-and-fulfillment.md) の 4.1 節）。
+
+### 4.4 引き残し：引き当て中の品物が店頭で売れたとき
+
+ネットで引き当て中か注文済みの品物が、店頭で先に売れることがある。店頭のアプリは「1 つ減った」と送ってくるが、`available` は 0 なので引けない。断ると、減った事実がどこにも残らない。引き当てが戻った時に、もうない品物がまた売りに出る。
+
+- **残す**：減らす調整の `n` に `available` が足りなければ、足りる分だけを引き、残り `r` を拠点の行の `pending_decrease` に足す。答えに `r` を入れ、管理画面に「引き残しのある品目」の一覧を出す。
+- **先に引く**：`available` を増やす操作（引き当ての戻し、注文の取り消し、入荷、増やす調整、検品中の確かめ、返品の戻し、移動の受け入れ）は、どれも先に引き残しから引く。`k = min(n, pending_decrease)` を、`available` には足さず、`on_hand` と `pending_decrease` の両方から引く。移動の行（理由 `adjusted`、`d_on_hand −k`、`d_pending −k`）を書く。
+- **欠品で消す**：欠品（`missing`）と、検品中の確かめ（棚になかった）は、同じ品物がないことを表す。`pending_decrease` も、同じ数だけ（0 まで）減らす。
+- **引く側のロック**：拠点の行 → その品目の全部の枠の行（番号の順）をロックしてから、足りない分を数える。
+- **戻す側の読み方**：枠の行を更新した**後に** `pending_decrease` を読む（拠点の行はロックしない）。0 でなければトランザクションを戻し、拠点の行 → 枠の行の順に取り直してから引く。先に読んでから枠を更新すると、その間にできた引き残しを見落とす。
+- **手元の数**：棚にあるはずの数は `on_hand − pending_decrease`。管理画面・Admin API・CSV の「手元の数」はこれを見せる。
+- 方針を `continue` に変えるときは、引き残しを `available` と `on_hand` から引いて 0 にする。
+
+引き当てがそのまま注文になると、渡す品物がない。店頭とネットで同じ 1 つを同時に売ったためで、本システムではなくせない。引き残しのある品目の注文に印を付け、事業者が、ほかの拠点から出すか、欠品で取り消す。
+
+> 2026-12-24 の注記：この節を足した（PM の決定）。以前は、減らす調整が `available` に足りなければ断っていた。引き当てが戻る時だけに引く形も試したが、注文の取り消しと入荷の後に、ない品物が売りに出た（[design-log.md](design-log.md) の「在庫の 2 つの判断」）。
 
 ## 5. 引き当て・確定・戻し
 
@@ -174,6 +194,7 @@ UPDATE inventory_slots SET reserved = reserved - $sum, available = available + $
 ```
 
 - 戻した数を枠ごとに足してから枠を更新する。500 行でも、枠の更新は多くて枠の数（64）回で済む。
+- 枠を更新した後に、その品目の `pending_decrease` を読む。0 でなければ、4.4 節の手順で先に引く。
 - 割引の使用の回数と 1 人あたりの上限の引き当ても、同じトランザクションで戻す（[discounts-engine.md](discounts-engine.md) の 9 節、[flash-sales-and-queueing.md](flash-sales-and-queueing.md) の 8 節）。
 - 許可証で作ったチェックアウトなら、同じトランザクションで `checkout.released` を outbox に書く。待合室は、これで空きを数える（[flash-sales-and-queueing.md](flash-sales-and-queueing.md) の 5.4 節）。
 - チェックアウトが `payment_pending` で、提供者の結果が不明の間も、期限で戻す。決済が後で済めば、完了の決定表の行 8・9 で取り直す。
@@ -283,6 +304,25 @@ flowchart TD
 
 > 2026-12-23 の注記：上の行を足した。以前は、CSV でどこまで済んだかの記録を決めておらず、Admin API の一括の操作は、変更とは別に書く結果の行で見ていた。その間に止まると、始め直しで同じ +n をもう一度足し、店にない数まで売れた。
 
+### 9.1 在庫の CSV
+
+棚を数え直した結果を、まとめて入れるための形。商品の CSV（[catalog-and-pricing.md](catalog-and-pricing.md) の 11 節）とは別にする。1 行は、1 つの拠点の 1 つのバリエーション。
+
+| 列 | 中身 | 事業者が書く |
+| --- | --- | --- |
+| `location`、`sku`、`variant_id` | 拠点とバリエーション | いいえ |
+| `on_hand_exported` | 書き出した時の手元の数（`on_hand − pending_decrease`） | いいえ |
+| `on_hand_version` | 書き出した時の、手元の数のバージョン（拠点の行の `on_hand_version`） | いいえ |
+| `on_hand_new` | 数え直した手元の数。空なら変えない | はい |
+
+- 手元の数は、棚にある物の数である。注文済みで未配送の分と、破損・検品中の分を含む。
+- 取り込みは、行ごとに拠点の行をロックし、今の手元の数か `on_hand_version` が書き出した時と違えば、その行を断る（`quantity_changed`）。結果の CSV に今の数を書き、事業者は数え直して書き出し直す。
+- 同じなら、差（`on_hand_new − on_hand_exported`）を調整として書く。減らす差が `available` に足りなければ、引き残しになる（4.4 節）。
+- ±n の列は持たない。±n で動かすのは Admin API だけで、冪等の鍵を必須にしている（[app-platform-and-apis.md](app-platform-and-apis.md) の 5.4 節）。
+- 残る制限：店頭のアプリがまだ送っていない売上があると、数え直した数と、後から届く −n で、2 回引く。取り込みの画面に、店頭のアプリの送り残しがないことを確かめるように書く。
+
+> 2026-12-24 の注記：この節を足した（PM の決定）。以前は、CSV の数が ±n か絶対の数かを決めていなかった。絶対の数で上書きすると、書き出した後に出荷した分が、売れる数に戻る。数だけを比べると、出荷と返品で同じ数に戻ったときに見分けられないので、バージョンの列も比べる。
+
 ## 10. 照合
 
 毎時（ポッドごと）、セールの間は 5 分ごと（そのショップだけ）：
@@ -327,6 +367,7 @@ flowchart TD
 | 掃除の猶予 | 期限の 30 秒後から |
 | `lock_timeout`（引き当て） | 100ms |
 | 一括の調整のトランザクション | 1,000 行ずつ |
+| 在庫の CSV | 10 万行、100 MB（商品の CSV と同じ） |
 | 一括の調整の長さ | 始めてから 24 時間で止める（9 節の鍵の保持と同じ） |
 | 移動の行の保持 | 13 か月（法務の L3 の後に見直す） |
 
@@ -338,7 +379,7 @@ flowchart TD
 | `location_priority` | 拠点の優先の順 | `(shop_id, position)` | 7 |
 | `location_region_rules` | 都道府県 → 使える拠点 | `(shop_id, prefecture_code, location_id)` | 7 |
 | `inventory_items` | 品目、バリエーション、`size_class`（方針と重さの正本はバリエーションの `inventory_policy`・`weight_g`。[data-model.md](data-model.md) の D-4） | `(shop_id, inventory_item_id)` | 8 |
-| `inventory_levels` | `on_hand`、`unavailable_*`、バージョン | `(shop_id, location_id, inventory_item_id)` | 4.1 |
+| `inventory_levels` | `on_hand`、`unavailable_*`、`pending_decrease`、`on_hand_version`、バージョン | `(shop_id, location_id, inventory_item_id)` | 4.1、4.4、9.1 |
 | `inventory_slots` | `available`、`reserved`、`committed`、`policy_deny`（方針の写し）、CHECK `NOT policy_deny OR available >= 0` | `(shop_id, location_id, inventory_item_id, slot_no)` | 4.1、6 |
 | `reservations` | チェックアウト、試行、拠点、品目、枠、数、状態、期限、注文 | `(shop_id, reservation_id)`、`(shop_id, checkout_id, attempt)`、部分索引 `(expires_at) WHERE state = 'reserved'` | 5 |
 | `inventory_movements`（月ごとに分割） | 理由のコード、差分、参照、主体 | `(shop_id, created_at, movement_id)`、`(shop_id, inventory_item_id, created_at)` | 9 |
@@ -356,6 +397,8 @@ flowchart TD
 - **PROP-INV-006（参照との一致）**：注文に入った数の合計が、参照の実装 `inventory-ref`（1 つのロックで直列）に同じ列を流したときに受け付けられる数を超えない。
 - **PROP-INV-007（拠点の選び方）**：任意のカートと拠点の在庫で、選ぶ拠点が参照の規則と一致し、並行度 200 でデッドロックが 0。
 - **PROP-INV-008（±n は 1 回）**：一括の途中の停止と始め直し、答えを失った呼び出しの繰り返しを任意に混ぜても、`on_hand` の変化が、入力の ±n の和と一致する。
+- **PROP-INV-009（引き残し）**：任意の並行の操作の列（店頭の売上、引き当て、戻し、取り消し、欠品、入荷）で (I4) が成り立つ。引き当てと注文がすべて終わった後、`on_hand − pending_decrease` が、棚の模型にある数と一致する。
+- **PROP-INV-010（在庫の CSV）**：書き出し、出荷、返品、数え直し、取り込みを任意の順に混ぜても、取り込めた行の手元の数は、棚の模型にある数と一致する。間に手元の数が動いた行は、断られる。
 - **表駆動**：4.3 節の操作の表の全行（数の動き）、8 節の方針の表。
 - **負荷**：6.3 節の場面（在庫 3,000、枠 32、100 件/秒）で売り越し 0、引き当ての p99 50ms（E5 の `load-generator`、E13）。
 - **障害の注入**：送信・確定の途中の Aurora の交代、掃除の停止、Valkey の停止。
@@ -366,12 +409,13 @@ flowchart TD
 | --- | --- | --- |
 | E5 | `inventory-hot-row-poc` | 6.1 節の見込みを測る（枠 1・8・32・64、`lock_timeout`） |
 | E5 | `locations` | 7 節（拠点、優先の順、都道府県の規則） |
-| E5 | `inventory-levels-and-states` | 4 節（ADR-0020。PROP-INV-002） |
+| E5 | `inventory-levels-and-states` | 4 節（ADR-0020。PROP-INV-002・009） |
 | E5 | `reservations-and-commit` | 5 節（ADR-0020。PROP-INV-001・003） |
 | E5 | `inventory-slots` | 6 節（ADR-0021。PROP-INV-004） |
 | E5 | `inventory-location-selection`（新しい Story の提案） | 7 節（ADR-0022。PROP-INV-007） |
 | E5 | `inventory-movements`（新しい Story の提案） | 9 節（ADR-0023） |
-| E5 | `inventory-reference-and-props` | 15 節（PROP-INV-001〜008、`inventory-ref`） |
+| E5 | `inventory-csv`（新しい Story の提案） | 9.1 節（PROP-INV-010） |
+| E5 | `inventory-reference-and-props` | 15 節（PROP-INV-001〜010、`inventory-ref`） |
 | E5 | `inventory-reconciliation` | 10 節（PROP-INV-005） |
 | E5 | `load-generator` | 6.3 節の場面 |
 
@@ -387,6 +431,11 @@ flowchart TD
 - **拠点**：全行を 1 つで満たす拠点を優先。行を拠点で分けない（ADR-0022）。
 - **履歴と照合**：引き当て・戻しを除く移動の行。R1〜R4（ADR-0023）。
 - **`unavailable` の内訳**：破損・検品中・安全在庫の 3 つ。
+
+2026-12-24 の PM の決定。
+
+- **引けない減り**：断らずに引き残しとして残し、売れる数を増やす操作が先に引く（4.4 節。DOC-179）。
+- **在庫の CSV**：書き出した時の数と、新しい数の 2 つを持ち、間に動いた行は断る（9.1 節。DOC-178）。
 
 ### 持ち越し
 

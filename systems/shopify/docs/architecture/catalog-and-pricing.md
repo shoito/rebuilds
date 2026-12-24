@@ -278,6 +278,7 @@ output: amount_minor（整数）, fx_rate_id
 - **取り込み**：S3 に上げた CSV（100 MB・10 万行まで、UTF-8 と BOM つきの UTF-8、Shift_JIS）を、ジョブが 500 行ずつ検証してから、商品ごとのミューテーションの関数で書く。行ごとの結果（成功、警告、エラー）を結果の CSV に書く。
 - 取り込みは、ショップごとに同時に 1 つ。DB の書き込みの速さは、ショップの Admin API のバケットとは別の、ジョブの公平なキュー（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）で絞る。
 - 列の形は本システムの独自の形。本家の CSV の形との互換は目標にしない（[intent.md](../intent.md) の Non-goals）。
+- 在庫の数は、この CSV に入れない。拠点ごとの別の CSV で入れる（[inventory-and-reservations.md](inventory-and-reservations.md) の 9.1 節）。移行（11.1 節）で商品を取り込んだ後の在庫も、同じ CSV で入れる。
 
 ### 11.1 他の EC の基盤からの移行（[ADR-0077](../decisions/0077-migration-import-from-other-platforms.md)）
 

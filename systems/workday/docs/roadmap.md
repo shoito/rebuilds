@@ -193,7 +193,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 
 | Story | 内容 |
 | --- | --- |
-| `pay-groups-and-periods` | 給与のグループ、期間、支給日、営業日の暦（`business_calendars`） |
+| `pay-groups-and-periods` | 給与のグループ、期間、支給日、営業日の暦（`business_calendars`）、締日より前に払う設定の拒否 |
 | `payroll-run-state-machine` | 実行の段（DT-PAY-001）、`payroll_finalize`・`payroll_cancel` の業務プロセスと、その前の確かめ。`payroll-cancel-and-rerun.md` |
 | `payroll-input-freeze` | 入力の固定、正規の形とハッシュ（PROP-PAY-003） |
 | `pay-item-graph` | 項目と段と依存のグラフ（PROP-PAY-006）、`pay_items` のシステムの行（data-model の 3.1 節）、`pay_item_change` |

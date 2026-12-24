@@ -105,6 +105,7 @@ flowchart LR
 | `txn.paid`、`txn.shipped`、`txn.delivered`、`txn.received`、`txn.rated`、`txn.completed`、`txn.cancel_requested`、`txn.cancelled`、`txn.disputed`、`txn.resolved` | `transactional` | 相手 | プッシュ＋お知らせ（`txn.completed` はメールも） | 取引 |
 | `txn.message` | `transactional` | 相手 | プッシュ＋お知らせ | 取引（1 分にまとめる） |
 | `txn.deadline_reminder`（発送の期限の前日、受取評価・評価の期限の前日、コンビニ払いの期限の前日） | `transactional` | 期限を持つ側 | プッシュ＋お知らせ | 取引と期限の種類 |
+| `txn.auto_cancel_notice`（発送の期限の 14 日後。7 日後に取り消すと知らせる） | `transactional` | 買い手と売り手 | プッシュ＋メール＋お知らせ | 取引 |
 | `proceeds.available`（売上金の反映） | `transactional` | 売り手 | お知らせ（プッシュは `txn.completed` に含める） | 取引 |
 | `listing.commented`（自分の出品に） | `transactional` | 売り手 | プッシュ＋お知らせ | 出品（5 分にまとめる） |
 | `listing.comment_replied`（自分がコメントした出品への新しいコメント。直近 30 日、最大 50 人。[messaging-and-comments.md](messaging-and-comments.md)） | `transactional` | コメントした人 | プッシュ＋お知らせ | 出品（5 分にまとめる） |

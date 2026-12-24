@@ -502,7 +502,7 @@ erDiagram
     transaction_events {
         uuid transaction_id PK
         int seq PK
-        smallint dt_row
+        text dt_row
     }
     payment_attempts {
         uuid id PK
@@ -594,7 +594,7 @@ erDiagram
 | --- | --- | --- |
 | **二重の販売なし**：1 つの出品の進行中の取引は 0 か 1 | `transactions (listing_id) WHERE state NOT IN ('cancelled','payment_expired')` の部分一意の索引。購入は `listings` の条件つきの更新の後に挿入。Valkey の印は正本にしない。照合 R1〜R3（5 分ごと）。PROP-TXN-001・003・008、PROP-LST-001 | [ADR-0002](../decisions/0002-transaction-state-machine-and-single-purchase.md)、[ADR-0026](../decisions/0026-hot-listing-purchase-admission.md) |
 | **表示した価格で売る** | 条件つきの更新の `version = $seen AND price = $seen`。`transaction_events.listing_price` と照合 R5。PROP-TXN-002 | ADR-0002 |
-| **取引の状態は遷移の関数と決定表だけ** | `transaction_events.dt_row`（1〜38）、`(transaction_id, idempotency_key)` の一意、状態の列の更新の権限。PROP-TXN-004・005 | [ADR-0025](../decisions/0025-transaction-decision-table-and-deadline-pause.md) |
+| **取引の状態は遷移の関数と決定表だけ** | `transaction_events.dt_row`、`(transaction_id, idempotency_key)` の一意、状態の列の更新の権限。PROP-TXN-004・005 | [ADR-0025](../decisions/0025-transaction-decision-table-and-deadline-pause.md) |
 | **期限は前に働かず、紛争・保留・DR の間は止まる** | `next_deadline_at` の部分索引、`paused_at` と `next_deadline_at` の CHECK、`dr_events`。PROP-TXN-006・009、PROP-DSP-001 | ADR-0025 |
 | **相手先で閉じてから取引を終える**：払ったお金、渡した品を、終わった取引に残さない | 発送の前の取り消しは、取引の行のロックの中で、`cancelled` でない往路の `shipments` がないことを確かめる。QR の保存も同じ行をロックする。支払いの期限は `cancelPayment` の答えで決める。終わった取引への入金は `payment_attempts.orphan` で全額を返す。PROP-TXN-010、PROP-PAY-004、PROP-SHP-007 | [ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)、[ADR-0031](../decisions/0031-konbini-pending-payments-and-late-payments.md) |
 | **受取評価を経て完了する**（配達済みで代えない） | 決定表の行 31・32・36。PROP-TXN-007、PROP-SHP-004、PROP-RAT-001 | ADR-0002、[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md) |

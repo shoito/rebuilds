@@ -182,8 +182,8 @@ DT-MAIL-002（返信の扱い）：
 | --- | --- | --- | --- | --- | --- |
 | 1 | `untrusted` | - | - | - | 保留（`quarantined`）。担当者の保留の一覧に出す |
 | 2 | - | 見つからない（未登録のアドレス） | - | - | 保留。担当者が「このレコードに追記」「新しいレコード」「捨てる」を選ぶ |
-| 3 | `trusted` | あり | 開いている（open・hold） | コメントの書き込みの ACL あり | コメントとして追記（`channel = email`、`source_message_id`）。インシデントで `on_hold` かつ `awaiting_requester` で、`received_at > hold_since` なら、組み込みのルールで再開（[itsm-processes.md](itsm-processes.md) の 4.2 節） |
-| 4 | `trusted` | あり | `resolved`、再オープンの期間の中 | 依頼者 | 追記し、`reopen` の遷移（主体は差出人、`actor_kind = email`）。本文が「ありがとう」などの短い感謝だけのとき（テナントの語の一覧に一致、かつ 40 文字以下）は、追記だけで再オープンしない |
+| 3 | `trusted` | あり | 開いている（open・hold） | コメントの書き込みの ACL あり | コメントとして追記（`channel = email`、`source_message_id`）。インシデントで `on_hold` かつ `awaiting_requester` で、`received_at > hold_since` なら、組み込みのルールで再開（[itsm-processes.md](itsm-processes.md) の 4.2 節）。計時は `received_at` から動かす |
+| 4 | `trusted` | あり | `resolved`、再オープンの期間の中 | 依頼者 | 追記し、`reopen` の遷移（主体は差出人、`actor_kind = email`）。計時は `received_at` から動かす。本文が「ありがとう」などの短い感謝だけのとき（テナントの語の一覧に一致、かつ 40 文字以下）は、追記だけで再オープンしない |
 | 5 | `trusted` | あり | `resolved`、依頼者でない | コメントの書き込みの ACL あり | 追記だけ |
 | 6 | `trusted` | あり | `closed`・`cancelled` | - | 新しいレコード（5.6 節）を作り、`reopened_from` で元に結ぶ |
 | 7 | `trusted` | あり | - | 書き込みの ACL なし | 保留（レコードの存在を差出人に知らせない） |
@@ -193,9 +193,10 @@ DT-MAIL-002（返信の扱い）：
 
 ### 5.6 新しいレコードの作成
 
-- 受信の規則（`inbound_rule`、メタデータ）：`order`、条件（受け手の別名、差出人のドメイン、件名、信頼の段階の式）、作る先のテーブル（インシデント、または `record_producer` の品目）、フィールドの写し（件名 → `title`、本文 → `description`、差出人 → `requester`、別名 → カテゴリ）。最初に一致した規則を使う。一致がなければテナントの既定（インシデント）。
+- 受信の規則（`inbound_rule`、メタデータ）：`order`、条件（受け手の別名、差出人のドメイン、件名、信頼の段階の式）、作る先のテーブル（インシデント、または `record_producer` の品目）、フィールドの写し（件名 → `title`、本文 → `description`、差出人 → `requester`、別名 → カテゴリ、`received_at` → `opened_at`）。最初に一致した規則を使う。一致がなければテナントの既定（インシデント）。
 - 作成は、差出人の利用者の主体で Record Service を通す。差出人が未登録で、テナントが「未登録の差出人からも作る」を選んでいるときは、組み込みの連携の主体 `email_intake`（`kind = integration`）で作り、`requester` を空にし、差出人のアドレスを `external_requester_email` に入れる。既定は保留（DT-MAIL-002 の 2 行と同じ）。
 - 受け付けの通知（「受け付けました」）は、6 節の条件で抑える。
+- **計時は、届いた時刻 `received_at` から数える**（2026-12-24 の PM の決定）。取り込みが遅れた時間は、こちらの時間とする。`received_at` は SES が受けた時刻で、差出人のメールの `Date:` は使わない（[sla-and-calendars.md](sla-and-calendars.md) の 6.6 節）。
 
 ### 5.7 差出人の信頼（DT-MAIL-003）
 

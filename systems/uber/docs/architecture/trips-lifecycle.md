@@ -88,7 +88,9 @@ stateDiagram-v2
 | `arrive` / `start_trip` / `segment_split` / `end_trip` | ドライバー | 同上と、発生の時刻、位置（格子のセルに丸めない正確な値は乗車の記録にだけ置く）、`end_trip` はメーターの額か事前確定の確認 |
 | `fare_confirmed` | Pricing（メーターの額の受け取り・保留の確認の後） | 確定の額と `meter_readings` の ID |
 | `rider_cancel` | 乗客 | 理由 |
-| `driver_cancel` | ドライバー | 理由のコード（安全・乗客の迷惑行為・車の故障・その他） |
+| `driver_cancel` | ドライバー | 理由のコード（安全・乗客の迷惑行為・車の故障・流しの客・その他） |
+| `meter_hired` | メーターの連携（端末か車載の機器） | メーターが実車になった時刻と位置 |
+| `rider_aboard` | 乗客 | 「この車に乗っている」の答え |
 | `mark_no_show` | ドライバー | 到着の地点の近くにいること |
 | `system_cancel` | 運用・安全の担当 | 理由と担当の ID |
 | `timer_fired` | タイマーの処理（6 節） | 種類と、タイマーの ID |
@@ -126,6 +128,10 @@ stateDiagram-v2
 | 20 | `payment_pending`〜`arrived` | `rider_cancel` | | `cancelled_by_rider` | 割り当てがあれば解放（`offered` なら `revoked` にし、ドライバーに `OfferRevoked` を配る）、DT-TRIP-002 でキャンセル料の額を決める（請求は 7.1 節の確かめの後） |
 | 21 | `accepted`・`arriving`・`arrived` | `driver_cancel` | 理由が「安全」「乗客の迷惑行為」 | `cancelled_by_driver` | 割り当てを解放、乗客への料金なし、安全の担当へ |
 | 22 | `accepted`・`arriving`・`arrived` | `driver_cancel` | それ以外 | `requested` | 割り当てを `driver_cancelled` で解放し、優先して再配車。`offer_count` を 0 に戻し、タイマー `dispatch_deadline` を今から 3 分で入れる（流しの客を乗せるための取り消しもこの行。[dispatch-and-matching.md](dispatch-and-matching.md) の 7 節） |
+| 22a | `accepted`・`arriving`・`arrived` | `meter_hired` | | 変わらない | 実車になった位置を記録し、ドライバーと乗客に聞く（[dispatch-and-matching.md](dispatch-and-matching.md) の 7 節）。問いがドライバーの端末に届いたら、タイマー `street_hail_check`（60 秒） |
+| 22b | `accepted`・`arriving`・`arrived` | `rider_aboard` | | 変わらない | タイマー `street_hail_check` を取り消し、「乗車を開始」を押すようドライバーに知らせる |
+| 22c | `accepted`・`arriving`・`arrived` | `timer_fired(street_hail_check)` | 実車になった位置が、乗車地から 200 m より遠い | `requested` | 行 22 と同じ。理由は `street_hail_unanswered`。運用の指標に数える |
+| 22d | `accepted`・`arriving`・`arrived` | `timer_fired(street_hail_check)` | それ以外（近い、位置が分からない） | 変わらない | 運用の指標に数える |
 | 24 | `arrived` | `mark_no_show` | `no_show_eligible` が過ぎ、ドライバーが乗車地の 200 m 以内 | `no_show` | 割り当てを解放、DT-TRIP-003 で無断キャンセルの料金 |
 | 25 | `arrived` | `mark_no_show` | それ以外 | 変わらない | 理由を返す |
 | 26 | 終端以外 | `system_cancel` | | `cancelled_by_system` | 割り当てがあれば解放、料金なし、与信の取り消し |
@@ -281,6 +287,7 @@ trip_timers (id bigserial PRIMARY KEY,
              trip_id uuid NOT NULL,
              kind,               -- 'authorization' | 'dispatch_deadline' | 'offer_delivery' | 'offer_expiry'
                                  -- | 'no_show_eligible' | 'fare_escalation' | 'fee_confirmation'
+                                 -- | 'street_hail_check'
              due_at timestamptz NOT NULL,
              set_at_version bigint NOT NULL, -- 調査のための記録。判定には使わない
              status,             -- 'pending' | 'fired' | 'cancelled'
@@ -297,6 +304,7 @@ CREATE INDEX trip_timers_due ON trip_timers (due_at) WHERE status = 'pending';
 | `no_show_eligible` | 到着から 300 秒（事業者の規則） | `arrived` | `arrived` を出たとき | 状態は変えない。ドライバーのアプリの「無断キャンセル」を押せるようにする事象を配る |
 | `fare_escalation` | `awaiting_fare` から 10 分、以後 1 時間ごと | `awaiting_fare` | `awaiting_fare` を出たとき | 状態は変えない。運用に知らせる |
 | `fee_confirmation` | 乗客の取り消しから 1 時間（設計値） | `cancelled_by_rider` で、キャンセル料がかかるとき | `CANCEL_SEEN` が届いたときと、運用に回ったとき（8.4 節） | 状態は変えない。運用に知らせる |
+| `street_hail_check` | 問いがドライバーの端末に届いてから 60 秒 | 行 22a | 迎車を出たとき（乗車の開始、取り消し）と、乗客が「乗っている」と答えたとき（行 22b） | 行 22c・22d |
 
 - タイマーは、状態の遷移と同じトランザクションで入れ、表の「取り消すとき」に、同じトランザクションで `cancelled` にする。`requested`・`offered` の乗車には、`pending` の `dispatch_deadline` がいつもちょうど 1 つある（PROP-TRIP-008）。
 - 処理のタスク（Trips のサービスの中、2 つ以上）は 200 ms ごとに、期限の来た `pending` の行を `ORDER BY due_at LIMIT 200` で読み（ロックは取らない）、1 行ずつ `apply(timer_fired)` を呼ぶ。読んでから適用するまでに、ドライバーが答えることがある。そこで `apply` は、乗車の行をロックした後で、タイマーがまだ `pending` かを見る（3.3 節の行 0）。2 つのタスクが同じ行を読んでも、後のほうは何もしない。

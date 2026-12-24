@@ -134,6 +134,8 @@ stateDiagram-v2
 | `partial_refund`（額） | 行 36（`received`、`refund_amount`） | 完了で settle（買い手へ額、残りを売り手へ） | 完了で売り切れ |
 | `cancel_refund` | 行 37（`cancelled`） | refund（全額） | 発送の後は停止（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 
+- チャージバックの結果が出るまで、どの結論も出せない（DT-TXN-001 の行 34a）。結果が出たら、[payments-and-escrow.md](payments-and-escrow.md) の 10.1 節の表で決める。
+- 一部の返金の、買い手に戻す手段の順は、同 9 節（カードかコンビニ払いが先、残高が後）。
 - 一部の返金の settle：残りの代金（価格 − 返金の額）に、[ledger-and-proceeds.md](ledger-and-proceeds.md) の 5.1 節の式（販売の手数料と送料）を当てる。売り手の売上金が負になる額は選べない（それなら `cancel_refund`）。
 - 一部の返金は、買い手と売り手の両方の同意（案件に記録）を要する。片方が同意しなければ、`cancel_refund`（返送つき）か `treat_received` にする。
 
@@ -166,7 +168,7 @@ stateDiagram-v2
 | 8 | `not_as_described`・`wrong_item`・`damaged`（梱包） | 写真が説明と違うことを示す | 返送（`awaiting_return`）→ 返送の配達と売り手の確かめで `cancel_refund` | 返送の送料は MVP では本システムが持つ。売り手の責めの印を T&S へ |
 | 9 | 同上 | 両者が一部の返金に同意 | `partial_refund` | — |
 | 10 | 同上 | 証拠が足りない、報告者の応答なし | `treat_received` | — |
-| 11 | `seller_unresponsive` | 発送の期限を過ぎた | 買い手にキャンセルの申し出を案内（DT-TXN-001 の行 18）して `continue` | — |
+| 11 | `seller_unresponsive` | 発送の期限を過ぎた | 買い手にキャンセルの申し出を案内（DT-TXN-001 の行 18）して `continue`。申し出なくても、行 14b で終わる | — |
 | 12 | `buyer_unresponsive` | 配達済み | `continue`（自動の完了の期限に任せる） | — |
 | 13 | `carrier_exception`（`returned_to_sender`・`refused`） | 品が売り手に戻った | `cancel_refund` | 受け取りの拒否なら、往復の送料の負担を運用が決める |
 | 14 | それ以外 | — | 運用の判断 | — |
@@ -314,7 +316,7 @@ sequenceDiagram
 
 - **PROP-DSP-001（期限の停止）**：任意の紛争の開始・解消と保留の列で、取引の期限の遷移は止まっている間に起きず、再開で止めた時間だけ延びる（[quality.md](../quality.md) の 2.2.1 節 C）。
 - **PROP-DSP-002（介入の一回性）**：任意の運用の介入の重複（同じ案件の `ops_resolve` の二重押し）で、取引の遷移と決着の仕訳は 1 回（同 B）。
-- **PROP-DSP-003（一部の返金の額）**：任意の価格・送料・返金の額で、settle の和は 0、売り手の売上金は 0 以上、選べない額は 422。
+- **PROP-DSP-003（一部の返金の額）**：任意の価格・送料・返金の額で、settle の和は 0、売り手の売上金は 0 以上、選べない額は 422。任意の払い方の組み合わせで、提供者へ頼む額は、提供者で払った額を超えない。
 - **PROP-DSP-004（承認）**：上限を超える介入は、別の人の承認なしに仕訳にならない。
 - **PROP-DSP-005（保留）**：保留中の売上金は振込・購入・期限の処理に使われない。解除で元のロットへ戻る。
 - **表駆動**：DT-DSP-001、5.2 節の時計、7.1 節の承認の上限、11 節の役割と操作。

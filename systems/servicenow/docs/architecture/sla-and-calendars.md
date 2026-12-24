@@ -186,8 +186,8 @@ DT-CAL-001：
 | `start_condition`、`pause_condition`、`stop_condition`、`reset_condition` | 式の言語の条件（保存の後の値で評価） |
 | `cancel_when` | `start_not_met`（既定）/ `cancel_condition`（`cancel_condition` を持つ）/ `never` |
 | `resume_when` | `pause_not_met`（既定）/ `resume_condition`（`resume_condition` を持つ） |
-| `retroactive_start_field` | 日時のフィールド（空なら今） |
-| `retroactive_pause` | 真なら、さかのぼった区間の一時停止も数える（6.5 節） |
+| `retroactive_start_field` | 日時のフィールド（空なら今）。`kind = sla` の定義は `opened_at` を既定にする（6.5.2 節） |
+| `retroactive_pause` | 真なら、さかのぼった区間の一時停止も数える（6.5 節）。`kind = sla` の定義は真を既定にする |
 | `warn_at` | 警告の割合（既定 `[50, 75]`） |
 | `notify` | 警告と違反の通知の受け手（担当者、担当のグループ、グループの管理者）と通知のテンプレート |
 | `active` | |
@@ -211,6 +211,7 @@ DT-CAL-001：
 | `stop_at` | |
 | `breached`、`breached_at` | 違反したか（段階とは別に持つ。違反の後も進む） |
 | `breach_disputed_at` | 計算し直しで期限が後ろに動き、違反した行の新しい期限がまだ来ていないと分かった時刻（8 節）。`sla_clock_event` の `breach_disputed` と同じトランザクションで入れる。レポートの分類（[reports.md](reports.md) の DT-RPT-002）はこの列で判定する。統合で足した |
+| `disputed_end` | 止まった行だけ。変わった休日を当てた期限（8 節の「止まった行」）。`planned_end` は書き換えない |
 | `warned_pct` | 送った警告の最大の割合 |
 | `calendar_coverage_exceeded` | 5.4 節 |
 | `cancel_reason` | `start_not_met` / `cancel_condition` / `reset` / `definition_deactivated` / `task_deleted` |
@@ -291,18 +292,33 @@ planned_end = addBusinessTime(start_at, duration + paused_bus, cc)
 - 求めた区間は、`sla_clock_event` の `started` の行に残す（8 節の計算し直しで使う）。
 - 一時停止の条件が、監査から外したフィールドを使うときは、定義の保存の時に 422 にする（履歴から求められないため）。
 
+#### 6.5.2 優先度が変わったとき
+
+優先度ごとに定義を分けると、優先度の変更で、前の行は取り消され（6 行）、別の定義の行が始まる（3 行）。
+
+- **新しい行は、起票の時刻 `opened_at` から数え、それまでの一時停止も入れる**（2026-12-24 の PM の決定）。期限は、はじめからその優先度だった場合と同じになる。優先度を上げ下げしても、使った時間は戻らない。
+- `priority` を開始の条件に使う `sla` の定義で、`retroactive_start_field` を空にして保存すると、「優先度を変えると時計が戻る」と警告する。
+- 優先度を上げた時に、新しい期限がもう過ぎていることがある。そのまま違反にする（`breached_at` は期限の時刻）。変える前の画面に、新しい期限を出す（[itsm-processes.md](itsm-processes.md) の 5.2 節）。
+- `opened_at` は、作る時だけ入る。画面と API からは書けない。過去の時刻を入れるのは、メールの取り込み（6.6 節）と、前のシステムからの移行だけにする。
+- 担当のグループの OLA は、グループが入った時から数えるので、`opened_at` を使わない。OLA を優先度ごとに分けると、変えた時から数え直す（残る制限）。
+
 ### 6.6 一時停止と再開
 
 ```
 一時停止：          pause_since = now、planned_end = NULL、警告・違反のタイマーを消す
-一時停止を終える：  paused_business += businessTimeBetween(pause_since, now, cc)
-                    paused_wall     += now − pause_since
+一時停止を終える：  end = メールの返事で再開するなら max(pause_since, received_at)、ほかは now
+                    paused_business += businessTimeBetween(pause_since, end, cc)
+                    paused_wall     += end − pause_since
                     planned_end = addBusinessTime(start_at, duration + paused_business, cc)
 再開：              一時停止を終え、警告・違反のタイマーを登録し直す（7 節）
 paused からの停止： 一時停止を終え、planned_end を残す（レポートが stop_at と比べる）
 ```
 
 > 2026-12-24 の注記：前は、`paused` からの停止（解決した後の完了）で `planned_end` が空のままだった。争いのある違反（8 節）を、レポートが分けられなかった。再開の行には「すでに過ぎた割合の警告は送らない」とあり、7 節と食い違っていた。
+
+- **メールの取り込みの遅れは、こちらの時間とする**（2026-12-24 の PM の決定）。メールで起票したレコードの `opened_at` は `inbound_email.received_at` にする。返事での再開（保留の解除と、解決した後の再オープン）も、`received_at` で一時停止を終える。保留の一覧から担当者が取り込んだメールも同じ。
+- `received_at` が `pause_since` より前なら、`pause_since` で終える。解決の前に届いたメールを、解決の後に取り込むことがある。そのまま引くと、一時停止の長さが負になり、期限が早くなる。
+- 遅れの分だけ、取り込んだ時にもう期限を過ぎていることがある。`started`・`resumed` の事象に `inbound_email` の ID を残し、遅れが原因の違反を後で分けられるようにする。
 
 次の図は、営業時間が平日 9:00〜18:00、`duration` が 4 時間の計時の行で、月曜（2026-10-05）16:00 に開始し、17:00 から火曜 10:00 まで一時停止したときの例（日付は説明のための例）。一時停止の間の業務時間（月曜 17:00〜18:00 と火曜 9:00〜10:00 の 2 時間）を `paused_business` に足し、`planned_end` を `start_at` から計算し直すので、期限は火曜 11:00 から 13:00 に動く。業務時間の外の夜の間は、一時停止していなくても数えない。
 
@@ -361,6 +377,7 @@ DT-SLA-002（タイマーの発火）：
 | --- | --- | --- |
 | 国民の祝日の新しいバージョンの公開 | `latest` を参照するカレンダーを使う、動いている計時の行 | カレンダーの新しいバージョンを作り、行ごとに新しいバージョンで計算し直す |
 | テナントの祝日の集合・カレンダーの公開 | そのカレンダーを使う、動いている計時の行 | 同上。管理者は「新しく始まる計時だけに効かせる」も選べる（既定は動いている行にも効かせる） |
+| 上の 2 つで、過ぎた日の休日・特別な営業日が変わった | その日にかかる、違反して止まった行（`completed`・`cancelled`） | 印だけを付ける（下の「止まった行」） |
 | SLA の定義の新しいバージョン | なし | 動いている行は開始の時のバージョンのまま |
 
 - ジョブが、対象の行を ID の順に 500 件ずつ、行ごとのトランザクションで処理する：6.4 節の 1 と 2 の後、`calendar_version_id` を新しいバージョンに替え、`paused_business`・`planned_end` を計算し直し、タイマーを登録し直し、`version += 1`、`sla_clock_event`（`recalculated`、前後の `planned_end` とカレンダーのバージョン）を書く。
@@ -368,6 +385,12 @@ DT-SLA-002（タイマーの発火）：
 - 次の 2 つは、**残り**（`duration` − 新しいバージョンで数えた経過の業務時間）で決める。`paused` の行は `planned_end` を持たないためである。
 - **違反の事実は取り消さない。** すでに `breached = true` の行で、残りが 0 より大きいとき、`breached` はそのままにし、`sla_clock_event` に `breach_disputed` を残し、同じトランザクションで `breach_disputed_at` を入れる（決定。13 節）。レポートは `breach_disputed` の行を別に数えられる。
 - **まだ違反していない行で、残りが 0 以下のときは、新しいバージョンに替えない。** 前のバージョンのまま続け、`sla_clock_event`（`calendar_kept`）に残す。替えると、期限が過去の時刻になり、警告のないまま違反になる。
+- **止まった行**（2026-12-24 の PM の決定）：休日の登録漏れで付いた違反は、直すのが完了の前でも後でも、同じ扱いにする。
+  - 対象は `breached = true` で、`start_at` から `stop_at` の間に、変わった日がある行。何日前の行かは問わない。
+  - 数えるのは、**その行のカレンダーのバージョンに、変わった日だけを当てたもの** である。新しいバージョンの全部は使わない。後から変えた営業時間が、前の行に入ってしまう。
+  - `stop_at` までの経過が `duration` より短ければ、`breach_disputed_at` を入れ、その日を当てた期限を `disputed_end` に書く。`breached`・`planned_end`・`calendar_version_id` は変えない。
+  - 休日の直しを、もう一度直したときも、同じ行を調べる。`breach_disputed_at` は残し、`disputed_end` を入れ直す。
+  - 動いている行と 1 つの一覧で探し、段階はロックの後に読む。止まった行を先に調べると、その間に止まった行が漏れる。
 - 計算し直しのジョブは冪等である（同じカレンダーのバージョンなら何も変えない）。途中で落ちたら、最後に処理した ID の次から続ける。前のバージョンのままの行が残るので、「バージョンの違う行」を探し直す形にはしない。
 
 > 2026-12-24 の注記：前は、次の 3 つが違った。使い捨てのモデルで確かめた。
@@ -422,6 +445,9 @@ DT-SLA-002（タイマーの発火）：
 - **PROP-SLA-009（評価の 1 回）**：任意の保存の列（条件の真偽の任意の組）で、DT-SLA-001 の後の計時の行は、同じ定義で動いている行が高々 1 つで、`sla_clock_event` の列を順に適用すると今の行になる。
 - **PROP-SLA-010（計算し直しの冪等）**：同じカレンダーのバージョンで 2 回計算し直しても、2 回目は何も変えない。
 - **PROP-SLA-011（印と時刻が合う）**：任意の保存・発火・計算し直しの列（発火の遅れとロックの待ちを含む）の後で、`completed` の行は、`stop_at < planned_end` なら `breached = false` か `breach_disputed`、そうでなければ `breached = true`。
+- **PROP-SLA-012（優先度の変え方によらない）**：任意の優先度の上げ下げ、質問、返事の列の後で、動いている `sla` の行の期限は、はじめから今の優先度だった場合の期限と同じ。
+- **PROP-SLA-013（取り込みの遅れによらない）**：メールの取り込みを任意に遅らせ、解決や質問とどう前後させても、遅れがない場合より期限が後ろにも前にも動かない。
+- **PROP-SLA-014（直す時によらない）**：同じ休日の直しを、完了の前と後のどちらで公開しても、DT-RPT-002 の分類は同じ。
 - **PROP-HOL-001（法の規則）**：固定のバージョンの CSV の、名称が「休日」以外の日から第 3 条第 2 項・第 3 項で求めた集合は、名称が「休日」の日の集合と一致する（DT-HOL-001 の 4 行の検査が正しいことの確かめ）。
 
 ### 11.3 障害注入（workflow-engine と共有）
@@ -444,9 +470,9 @@ DT-SLA-002（タイマーの発火）：
 | E5 | `tenant-holiday-sets` | 5.3 節 |
 | E5 | `sla-definition-model` | 6.1 節、定義のバージョン |
 | E5 | `sla-clock-evaluation-in-save` | 6.2〜6.6 節、DT-SLA-001（PROP-SLA-009） |
-| E5 | `sla-retroactive-pause` | 6.5.1 節 |
+| E5 | `sla-retroactive-pause` | 6.5.1・6.5.2 節（PROP-SLA-012） |
 | E5 | `sla-timers-and-notifications` | 7 節、DT-SLA-002 |
-| E5 | `sla-recalculation-job` | 8 節（PROP-SLA-010） |
+| E5 | `sla-recalculation-job` | 8 節（PROP-SLA-010・014） |
 | E5 | `sla-remaining-time-api` | 残り時間の表示の API と画面の部品 |
 | E5 | `holiday-coverage-monitor` | 5.4 節の監視 |
 | E5 | `business-time-wait` | フローの業務時間の待ち（workflow-engine と一緒に） |
@@ -507,7 +533,7 @@ DT-SLA-002（タイマーの発火）：
 | Aurora `calendar`、`calendar_version` | 3.1 節。メタデータ |
 | Aurora `holiday_set`、`holiday_set_version`、`holiday` | 3.1・5 節。国民の祝日は `tenant_id` が NULL の共通のデータ（RLS の例外として許可の一覧に載せる） |
 | Aurora `sla_def`、`sla_def_version`（不変のバージョン） | 6.1 節。メタデータ |
-| Aurora `sla_clock` | 6.2 節。部分一意索引 `(tenant_id, task_id, sla_def_id) WHERE stage IN ('in_progress','paused')`。`breach_disputed_at` の列を持つ |
+| Aurora `sla_clock` | 6.2 節。部分一意索引 `(tenant_id, task_id, sla_def_id) WHERE stage IN ('in_progress','paused')`。`breach_disputed_at` と `disputed_end` の列を持つ |
 | Aurora `sla_clock_event` | 6.2 節。追記だけ、月ごとのパーティション、監査の対象 |
 | Aurora `timer`（`sla_warning`・`sla_breach`、`priority = 0`） | 7 節。workflow-engine と共有 |
 | S3（取り込みの元の CSV の原本、バージョンごと） | 5.1 節。バージョンの `source_sha256` と対応 |

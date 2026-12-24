@@ -29,7 +29,7 @@
 ```sql
 pay_groups (tenant_id, id, company_id, code, frequency text,   -- monthly (MVP)
             cutoff_rule jsonb,     -- e.g. {"day": 20} or {"day": "eom"}
-            pay_date_rule jsonb,   -- e.g. {"month_offset": 0, "day": 25, "if_holiday": "previous_business_day"}
+            pay_date_rule jsonb,   -- e.g. {"month_offset": 0, "day": 25, "if_holiday": "previous_business_day"}; pay date must be after the cutoff
             time_period_link text, -- same_as_payroll | previous_period
             si_deduction_timing text,  -- next_month (default) | same_month  (payroll-jp-rules 4.5)
             calendar_id, go_live_on date,  -- integrations-and-bulk 4.2
@@ -40,6 +40,10 @@ pay_periods (tenant_id, id, pay_group_id, period_start, period_end, pay_date, cu
 
 - 1 人は、日ごとにちょうど 1 つの給与のグループに属する（雇用の facet `employment_pay_group`。会社の中で選ぶ）。月の途中の移動は、移動の前と後の期間でそれぞれ日割りにする（[payroll-jp-rules.md](payroll-jp-rules.md) の 8 節）。
 - MVP の頻度は月給だけ。半月・週の支払いは持たない（日額表の日給・日割りの支払いは、月 1 回の支払いの中の計算で扱う）。
+- **締日より前に払う会社は、MVP の対象外**（2026-12-24 の PM の決定。月末締め、当月 25 日払いなど）。4.2 節のとおり、入力の固定は締日の後にするためである。
+  - 支給日が締日より後にならない設定は、保存する時に拒む。休日で前へずらした後の実際の日付で、暦のある月を全部見る。
+  - 暦が変わって、後からそうなった月は、期間の予定を作る時に拒む（`pay_periods` の CHECK）。その月の締日か支給日を、給与の管理者が決め直す。
+  - 扱うなら、入力の固定の後に入った、その月の残りの日付の変更からも、遡及の候補を作る必要がある（`temporal.changed` の事象から）。
 
 ### 3.2 営業日の暦
 
@@ -51,7 +55,7 @@ pay_periods (tenant_id, id, pay_group_id, period_start, period_end, pay_date, cu
 
 ### 4.1 状態
 
-実行の段の遷移を次の図に示す。遷移の正は DT-PAY-001 と下の表で、図はその要約。`finalized` までは `cancel` で捨てられ、`finalized` の後は支払の前に限り `payroll_cancel` の業務プロセスで取り消す。
+実行の段の遷移を次の図に示す。遷移の正は DT-PAY-001 と下の表で、図はその要約。`finalized` までは `cancel` で捨てられ、`finalized` の後は支払の前に限り `payroll_cancel` の業務プロセスで取り消す。`released` の後は、振込が全部戻った時だけ取り消せる。
 
 ```mermaid
 stateDiagram-v2
@@ -64,6 +68,7 @@ stateDiagram-v2
   in_review --> finalized: finalize（bp）
   finalized --> released: release（bp）
   finalized --> cancelled: payroll_cancel（bp）
+  released --> cancelled: payroll_cancel（bp、振込が全部戻った時だけ）
   draft --> cancelled: cancel
   frozen --> cancelled: cancel
   computing --> cancelled: cancel
@@ -81,16 +86,25 @@ stateDiagram-v2
 | `computed` → `in_review` | 確認の検査（11 節）、前回との差、並行稼働の差 | — | できる |
 | 1 人の再計算 | 1 人の入力を新しい `known_at` で固定し直して計算する（NFR-003 の 5 秒） | — | — |
 | `finalized` | 計算に使った確定の結果が変わっていないことを確かめ（下の「確定と取消」）、結果を固定する。使った遡及の候補を閉じる（7.1 節）。仕訳を作る。明細を作る（公開は `released` の後） | `payroll_finalize`（委任は既定で不可） | 支払の前なら `payroll_cancel` |
-| `released` | 振込ファイルの承認、明細の公開 | `payroll_payment_release` | できない。誤りは次の実行の差額で直す |
-| `cancelled` | 結果を無効にする。閉じた遡及の候補を開き直し、読んだ個別の調整を、次の実行が読めるように戻す。仕訳は逆仕訳。明細は公開の前に破棄 | `payroll_cancel` | — |
+| `released` | 振込ファイルの承認、明細の公開 | `payroll_payment_release` | 振込が全部戻った時だけ `payroll_cancel`（下の「払った後の取消」）。そのほかはできない。誤りは次の実行の差額で直す |
+| `cancelled` | 結果を無効にする。閉じた遡及の候補を開き直し、読んだ個別の調整を、次の実行が読めるように戻す。仕訳は逆仕訳。明細は `revoked_at` を書いて見えなくする | `payroll_cancel` | — |
 
 - 同じ給与のグループ・期間・種類で、`cancelled` 以外の実行は 1 つだけ（`regular`）。`bonus` と `off_cycle` は同じ月に複数を許すが、順に確定する（8 節）。
 - 状態の遷移は `payroll_runs` の楽観ロックと、`bp_events` の記録で行う。遷移の表は DT-PAY-001。
 - 職務分掌：`payroll.input` の個別の調整と `payroll_finalize` の承認、`compensation_change` と `payroll_finalize`、口座の変更の承認と `payroll_payment_release` は同じ人が持てない（[security-model.md](security-model.md) の 5 節の S1・S2・S4）。
 - **確定と取消**：同じ会社の確定（`payroll_finalize`）と取消（`payroll_cancel`）は、会社の行をロックして 1 つずつ行う。どちらも、同じトランザクションで先に次を確かめる。
   - 確定：1 人ずつ、その人の有効な結果が、入力を固定した時の一覧（入力の文書の `read_results`。5.2 節）と同じかを見る。固定の後に、ほかの実行が確定したか取り消された人がいれば、確定せず、その人を計算し直す。
-  - 取消：ほかの実行の有効な結果の `read_results` に、この実行の結果があれば拒む。後の実行を先に取り消す。後の実行が `released` なら取り消せないので、次の実行の差額で直す。
+  - 取消：ほかの実行の有効な結果の `read_results` に、この実行の結果があれば拒む。後の実行を先に取り消す。後の実行が `released` で、下の「払った後の取消」もできなければ、次の実行の差額で直す。
   - **有効な結果**とは、`finalized` か `released` の実行の結果のうち、`status` が `ok` で、`superseded_by` が空のもの。
+
+- **払った後の取消**（2026-12-24 の PM の決定）：`released` の実行は、次がどれも成り立つ時だけ取り消せる。
+  1. 指示が全部 `returned` か `excluded` である。
+  2. 振込以外で払った記録（`manual_payments`）が、1 件もない。
+  3. 銀行に渡したファイルを、まだ持っている人がいない（画面が尋ね、答えを監査に残す。DT-PMT-006 の 2 つ目の問い）。
+  - 申し込みの時と、取り消す時の 2 回、確かめる。2 回目は、払い直しと現金の記録（DT-PMT-005）と同じ行をロックして行う。承認を待つ間に、払い直しが始まることがある。
+  - 公開した明細は見えなくし、取り消したことと、作り直すことを本人に知らせる（額は書かない）。書面で渡した明細の扱いは、税理士・社労士の確認を待つ（L3）。
+
+> 2026-12-24 の注記：「払った後の取消」を足した。前は、銀行に渡したファイルを支給日の前に全部組戻しても、取り消せなかった。多く計算していた人にも、同じ額を払い直すしかなかった。指示の状態だけを見る案では、口座のない人に現金で払った分と、手元に残った同じファイルで、2 回払った（使い捨てのモデルで確かめた）。
 
 > 2026-12-24 の注記：前は、確定も取消も、ほかの実行を見なかった。2 つの実行が同じ訂正を読み、どちらも確定すると、同じ差額を 2 回払った（使い捨てのモデルで確かめた）。
 
@@ -426,7 +440,7 @@ DT-PAY-004（`in_review` で全員に行う。11 と 12 は、実行に入って
 | Loader の途中で失敗 | バッチのトランザクションが戻る。再実行で同じバッチを入れ直す |
 | 再現の不一致（夜間の抜き取り、遡及の `ENGINE_DRIFT`） | SEV1。新しい確定を止め、原因（エンジンの非決定性、規則表のバージョンの誤り）を調べる。runbooks の手順 |
 | 支給日の前にリージョンが落ちる | 大阪の DR で、確定済みの実行の振込ファイルを作れる（NFR-006）。入力の文書と結果は S3 のリージョン間の複製で持つ |
-| 確定の後に誤りが見つかる（支払の前） | `payroll_cancel` で取り消し、作り直す（ほかの実行がこの結果を使っていれば、後の実行から。4.1 節）。支払の後なら次の実行の差額か `off_cycle` |
+| 確定の後に誤りが見つかる（支払の前） | `payroll_cancel` で取り消し、作り直す（ほかの実行がこの結果を使っていれば、後の実行から。4.1 節）。支払の後なら次の実行の差額か `off_cycle`。振込が全部戻った時だけ、取り消せる（4.1 節） |
 
 ## 14. セキュリティとプライバシー
 

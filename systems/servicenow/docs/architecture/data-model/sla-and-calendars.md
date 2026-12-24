@@ -235,8 +235,8 @@ SLA・OLA・UC の定義の同一性。組み込みの定義（インシデン�
 | `start_condition`・`pause_condition`・`stop_condition`・`reset_condition`・`cancel_condition`・`resume_condition` | `jsonb` | NULL | — | 式の木（保存の後の値で評価） |
 | `cancel_when` | `text` | NOT NULL | `'start_not_met'` | `start_not_met`・`cancel_condition`・`never` |
 | `resume_when` | `text` | NOT NULL | `'pause_not_met'` | `pause_not_met`・`resume_condition` |
-| `retroactive_start_field_id` | `uuid` | NULL | — | 日時のフィールド |
-| `retroactive_pause` | `boolean` | NOT NULL | `false` | |
+| `retroactive_start_field_id` | `uuid` | NULL | — | 日時のフィールド。`kind = 'sla'` では、作る時に `opened_at` を入れる |
+| `retroactive_pause` | `boolean` | NOT NULL | `false` | `kind = 'sla'` では、作る時に `true` を入れる |
 | `warn_at` | `smallint[]` | NOT NULL | `'{50,75}'` | 警告の割合 |
 | `notify` | `jsonb` | NOT NULL | — | 受け手とテンプレート |
 | `content_hash` | `bytea` | NOT NULL | — | |
@@ -272,14 +272,15 @@ SLA・OLA・UC の定義の同一性。組み込みの定義（インシデン�
 | `breached` | `boolean` | NOT NULL | `false` | 段階とは別の印。取り消さない |
 | `breached_at` | `timestamptz` | NULL | — | 期限の時刻（発火の時刻ではない） |
 | `breach_disputed_at` | `timestamptz` | NULL | — | 計算し直しで違反の行の新しい期限がまだ来ていないと分かった時刻 |
+| `disputed_end` | `timestamptz` | NULL | — | 止まった行だけ。変わった休日を当てた期限（同じ文書の 8 節） |
 | `warned_pct` | `smallint` | NOT NULL | `0` | 送った警告の最大の割合 |
 | `calendar_coverage_exceeded` | `boolean` | NOT NULL | `false` | 期限が祝日の収録の範囲を越える |
 | `cancel_reason` | `text` | NULL | — | `start_not_met`・`cancel_condition`・`reset`・`definition_deactivated`・`task_deleted` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, task_id, sla_def_id) WHERE stage IN ('in_progress','paused')`。FK `(tenant_id, task_id)` → `task`（`ON DELETE` は Record Service が先に `cancelled`（`task_deleted`）にしてから消す）、`(tenant_id, sla_def_version_id)` → `sla_def_version`、`(tenant_id, calendar_version_id)` → `calendar_version`。
-- 索引：`(tenant_id, task_id)` — タスクの画面の計時の一覧。`(tenant_id, calendar_version_id) WHERE stage IN ('in_progress','paused')` — 計算し直しのジョブ（500 件ずつ）。`(tenant_id, planned_end) WHERE stage = 'in_progress' AND NOT breached` — 期限を過ぎた未発火の違反の監視（毎分）。`(tenant_id, sla_def_id, start_at)` — 達成率のレポート（`source = sla`）。
-- CHECK：`stage IN (...)`、`(stage = 'paused') = (pause_since IS NOT NULL)`、`stage <> 'paused' OR planned_end IS NULL`、`breached = (breached_at IS NOT NULL)`、`breach_disputed_at IS NULL OR breached`、`warned_pct BETWEEN 0 AND 100`。
+- 索引：`(tenant_id, task_id)` — タスクの画面の計時の一覧。`(tenant_id, calendar_version_id) WHERE stage IN ('in_progress','paused')` — 計算し直しのジョブ（500 件ずつ）。`(tenant_id, start_at) WHERE breached AND stage IN ('completed','cancelled')` — 休日を直した時に、その日にかかる止まった行を探す。`(tenant_id, planned_end) WHERE stage = 'in_progress' AND NOT breached` — 期限を過ぎた未発火の違反の監視（毎分）。`(tenant_id, sla_def_id, start_at)` — 達成率のレポート（`source = sla`）。
+- CHECK：`stage IN (...)`、`(stage = 'paused') = (pause_since IS NOT NULL)`、`stage <> 'paused' OR planned_end IS NULL`、`breached = (breached_at IS NOT NULL)`、`breach_disputed_at IS NULL OR breached`、`disputed_end IS NULL OR (breach_disputed_at IS NOT NULL AND stage IN ('completed','cancelled'))`、`warned_pct BETWEEN 0 AND 100`。
 - 保持：タスクに従う。S1 の量：動いている約 200 万行、年 約 1.5 億行。
 
 ### 5.2 `sla_clock_event`

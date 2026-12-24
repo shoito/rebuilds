@@ -141,7 +141,7 @@ erDiagram
 | `channel` | `text` | NOT NULL | `'ui'` | 起票の経路：`ui`・`portal`・`email`・`api`・`import`・`flow`・`agent_on_behalf` |
 | `watchers` | `uuid[]` | NOT NULL | `'{}'` | → `user` の ID の配列（見守り）。100 人まで |
 | `parent_id` | `uuid` | NULL | — | 親のタスク（→ `task`）。要求の品目は要求、実行のタスクは要求の品目 |
-| `opened_at` | `timestamptz` | NOT NULL | `now()` | |
+| `opened_at` | `timestamptz` | NOT NULL | `now()` | SLA の計時の起点。作る時だけ入る。メールからの起票は `inbound_email.received_at`（[sla-and-calendars.md](../sla-and-calendars.md) の 6.5.2・6.6 節） |
 | `due_at` | `timestamptz` | NULL | — | |
 | `resolved_at`・`resolved_by_id` | `timestamptz`・`uuid` | NULL | — | 効果 `set_resolved` が入れる |
 | `closed_at` | `timestamptz` | NULL | — | 効果 `set_closed` が入れる |

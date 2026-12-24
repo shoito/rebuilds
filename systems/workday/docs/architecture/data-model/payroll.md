@@ -274,7 +274,7 @@ erDiagram
 | `valid` | `daterange` | NOT NULL | — | グループの有効期間 |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, code)`。FK `(tenant_id, company_id)` → `organizations`、`(tenant_id, calendar_id)` → `business_calendars`。
-- CHECK：`frequency = 'monthly'`、`si_deduction_timing IN (...)`、`time_period_link IN (...)`。
+- CHECK：`frequency = 'monthly'`、`si_deduction_timing IN (...)`、`time_period_link IN (...)`。支給日が締日より後にならない規則は、保存の時にアプリが拒む（[payroll-engine.md](../payroll-engine.md) の 3.1 節）。
 - 更新：規則の変更は新しい期間から効かせる（作った `pay_periods` は変えない）。`go_live_on` は切り替えの手順で 1 回だけ設定（トリガー）。
 - 運用：RLS。保存はテナントの契約の間。
 
@@ -305,6 +305,7 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, pay_group_id, period_start)`。
 - 排他：`(tenant_id =, pay_group_id =, daterange(period_start, period_end, '[]') &&)`。
+- CHECK：`pay_date > cutoff_date`。
 - 索引：`(pay_date)` — `scheduler` のロールが今後 5 営業日の予定を集める（予定のスケール、凍結の暦。[ADR-0060](../../decisions/0060-scheduled-peak-capacity.md)）。
 - 運用：RLS。保存は給与の入力・結果。
 

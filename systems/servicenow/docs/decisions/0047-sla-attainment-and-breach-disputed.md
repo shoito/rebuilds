@@ -33,7 +33,8 @@ date: 2026-09-28
 
 - 期間はテナントのタイムゾーンの暦の半開区間。定義は `stable_key` で数え、バージョンごとの内訳を出す。
 - 母数は `completed` かつ `stop_at ∈ P` の行。達成率 = 達成 ÷（達成＋違反）。取り消しと進行中は母数に入れず、件数を別に出す。
-- 停止した行を DT-RPT-002 で分類する：`breached = false` は達成、`breach_disputed` がなく `breached` なら違反、`breach_disputed` があり `stop_at < 今の planned_end` なら争いのある違反、そうでなければ違反。
+- 停止した行を DT-RPT-002 で分類する：`breached = false` は達成、`breach_disputed` がなく `breached` なら違反、`breach_disputed` があり `stop_at < 計算し直した期限`（`disputed_end`。空なら `planned_end`）なら争いのある違反、そうでなければ違反。
+- 違反してから取り消した件数を、達成率の横に出す（2026-12-24 の PM の決定）。
 - 厳格の達成率は争いのある違反を違反に、調整の達成率は達成に数える。既定の表示は厳格で、調整と争いのある件数を並べる。テナントは既定の表示を選べ、選んだことを監査に残す。
 - ACL は見る人が読めるタスクの計時の行だけ（[ADR-0046](0046-acl-aware-aggregation-and-per-recipient-delivery.md)）。
 
@@ -55,7 +56,7 @@ c を採らない理由：違反の通知・エスカレーション・フロー
 - 引き受けるコスト：
   - 2 つの達成率を出すので、画面と説明が増える。
   - `breach_disputed` は事象の表にしかない。`sla_clock.breach_disputed_at` の列を足す提案を sla-and-calendars の領域に出す（統合で決める）。2026-09-28 の注記：統合で足すと決めた。計算し直しのジョブが `breach_disputed` の事象を書くのと同じトランザクションで `sla_clock.breach_disputed_at` を入れる（[sla-and-calendars.md](../architecture/sla-and-calendars.md) の 6.2・8 節）。DT-RPT-002 の「`breach_disputed` の事象がある」は、この列が空でないことで判定する。
-  - 調整の達成率は、進行中の行の計算し直しで後から変わりうる（停止の後は変わらない）。
+  - 調整の達成率は、進行中の行の計算し直しで後から変わりうる。2026-12-24 の注記：過ぎた日の休日を直すと、停止の後も変わる（同じ日の PM の決定）。
 
 ## Confirmation
 

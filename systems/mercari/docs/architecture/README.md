@@ -190,6 +190,7 @@ flowchart TB
 | 自動の完了 | 配送の方法で違う（らくらくメルカリ便は配達完了から 2 日後の 13 時、ほかは発送の通知の 9 日後の 13 時） | どの方法も発送の 9 日後の 13 時 | 配達済みは受取評価の代わりにしない（[ADR-0002](../decisions/0002-transaction-state-machine-and-single-purchase.md)、[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md)）。期限の列を 1 つの形に保つ |
 | 売り手の評価の期限 | 受取評価の翌日以降に自動で完了 | 受取評価から 72 時間 | 売り手が評価を書く時間を残す（[ADR-0025](../decisions/0025-transaction-decision-table-and-deadline-pause.md)、[ADR-0049](../decisions/0049-mutual-ratings-sealed-until-completion.md)）。売上金の反映が最長 2 日ほど遅れる |
 | 評価の段 | 「良かった」「残念だった」の 2 つ | `good`・`normal`・`bad` の 3 つ。完了まで伏せて同時に公開するのは本家と同じ | intent の MVP の範囲（[ADR-0049](../decisions/0049-mutual-ratings-sealed-until-completion.md)） |
+| 発送されないままの取引 | **未検証** | 買い手が申し出れば 48 時間で取り消す。何もしなくても、発送の期限の 14 日後に知らせ、その 7 日後に自動で取り消す | 代金を預かったまま止めない（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 | 発送の後の取り消しの出品 | **未検証** | 販売中に戻さず、停止（`paused`）に戻す | 品が売り手の手元にあるとは限らない（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 | 返金で戻ったポイントの期限 | **未検証** | 元のロットに戻し、残りが 30 日に満たなければ 30 日に延ばす | 買い手の責めでない取り消しでポイントを失わない（[ADR-0039](../decisions/0039-points-as-separate-lot-accounts.md)） |
 | コンビニ払いの手数料 | **未検証** | 1 件 100 円（買い手の負担）。預かりに含め、取り消しでは代金と一緒に返す | [ADR-0031](../decisions/0031-konbini-pending-payments-and-late-payments.md) |

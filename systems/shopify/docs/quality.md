@@ -65,7 +65,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 **A. 売り越しなし（並行の性質ベーステスト）**
 
-- **生成器**：品目（`deny`・`continue`・数えない）、拠点（1〜5）、枠（1〜64）、初期の手元の数（0〜10,000）、操作（引き当て・確定・戻し・期限切れの掃除・調整・入荷・配送・キャンセル・欠品のキャンセル・送り状の書き出しの後のキャンセル・枠の直し・枠の統合）の列を、並行の実行者 2〜200 に振る。数の分布は、在庫の 0 と 1 の境目と、引き当ての数が残りと同じ場合に寄せる。
+- **生成器**：品目（`deny`・`continue`・数えない）、拠点（1〜5）、枠（1〜64）、初期の手元の数（0〜10,000）、操作（引き当て・確定・戻し・期限切れの掃除・調整・店頭の売上による減らす調整・入荷・配送・キャンセル・欠品のキャンセル・送り状の書き出しの後のキャンセル・枠の直し・枠の統合）の列を、並行の実行者 2〜200 に振る。数の分布は、在庫の 0 と 1 の境目と、引き当ての数が残りと同じ場合に寄せる。
 - **性質**：
   - `deny` の品目で、どの時点でも `committed + reserved <= on_hand - unavailable`。
   - 不変条件 `on_hand = available + reserved + committed + unavailable` が、各トランザクションの後に成り立つ。
@@ -78,6 +78,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
   - 棚に見つからない → 欠品でキャンセルする → 別の買い手が買う。
   - 一括の調整の 1 行を適用する → 結果を書く前に止まる → 始め直す。
   - Admin API で +1 する → 答えを失う → もう一度呼ぶ。
+  - 引き当て中の単位が店頭で売れる → 引き当てが戻る。または、注文になってからキャンセルされる。または、次の入荷がある（2026-12-24 に足した）。
 - **実行**：PR では Testcontainers の PostgreSQL 18 に対して実際のトランザクションと並行度で回す（模型ではなく本物の DB）。夜間は並行度 200 と枠 64 で回す。失敗したシードは縮めて `inventory-ref/regressions/` に残し、以後の PR で必ず回す。
 
 **B. 注文の一回性（決済の Webhook の競合）**
@@ -220,7 +221,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | [shops-and-pods.md](architecture/shops-and-pods.md) | PROP-POD-001・002、PROP-MOVE-001〜004、PROP-SHOP-001、DT-SHOP-001 | G、I |
 | [catalog-and-pricing.md](architecture/catalog-and-pricing.md) | PROP-CAT-001〜004、DT-CAT-001 | C（通貨の丸め）、G |
 | [taxes-and-invoices.md](architecture/taxes-and-invoices.md) | PROP-TAX-001〜005、DT-TAX-001 | D |
-| [inventory-and-reservations.md](architecture/inventory-and-reservations.md) | PROP-INV-001〜008 | A |
+| [inventory-and-reservations.md](architecture/inventory-and-reservations.md) | PROP-INV-001〜010 | A |
 | [flash-sales-and-queueing.md](architecture/flash-sales-and-queueing.md) | PROP-FLS-001〜006 | A、H |
 | [cart-and-checkout.md](architecture/cart-and-checkout.md) | PROP-CHK-001〜005、DT-CHK-001 | B |
 | [discounts-engine.md](architecture/discounts-engine.md) | PROP-DSC-001〜006、DT-DSC-001 | C |

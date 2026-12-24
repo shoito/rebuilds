@@ -118,9 +118,9 @@ SEV1 では、指揮者は手を動かさない。
    - 明細：差の支払いの明細（遡及の行と期間を示す）を出す。確定した明細は書き換えない。
    - 仕訳：直す仕訳を足す（逆仕訳と調整。[ADR-0037](../decisions/0037-payroll-journal-export.md)）。出力したバッチは作り直さない。
    - 振込ファイルを銀行に渡す前に、1 人の振込先の誤りか乗っ取りが分かった：その人だけを振込から外し、残りの人のファイルの承認を取り直す（[payments-and-accounting.md](../architecture/payments-and-accounting.md) の 3.5 節）。
-   - 振込ファイルを銀行に渡した後、振込指定日の前に誤りが分かった：テナントが銀行と組戻しを相談する。実行はもう `released` なので、取り消せない（[payroll-engine.md](../architecture/payroll-engine.md) の 4.1 節）。組戻しが済んだ指示を `returned` にし、再支払いの指示か、振込以外の支払いで払い直す（[payments-and-accounting.md](../architecture/payments-and-accounting.md) の DT-PMT-005）。誤りの分は、上の不足・過払いと同じに扱う。
+   - 振込ファイルを銀行に渡した後、振込指定日の前に誤りが分かった：テナントが銀行と組戻しを相談する。全部の振込が戻れば、実行を取り消して作り直せる（[payroll-engine.md](../architecture/payroll-engine.md) の 4.1 節の「払った後の取消」。先に、1 人も現金などで払っていないことと、銀行のファイルを持つ人が残っていないことを確かめる）。1 件でも戻らなければ、取り消せない。組戻しが済んだ指示を `returned` にし、再支払いの指示か、振込以外の支払いで払い直す（[payments-and-accounting.md](../architecture/payments-and-accounting.md) の DT-PMT-005）。誤りの分は、上の不足・過払いと同じに扱う。
 
-     > 2026-12-24 の注記：前は「取消（`payroll_cancel`）と作り直しを支える」としていた。[ADR-0004](../decisions/0004-payroll-engine.md) と 4.1 節は、`released` の実行の取消を認めていない。
+     > 2026-12-24 の注記：前は「取消（`payroll_cancel`）と作り直しを支える」としていた。[ADR-0004](../decisions/0004-payroll-engine.md) と 4.1 節は、`released` の実行の取消を認めていない。同じ日に PM が、振込が全部戻った時だけは認めると決めた。
 7. **テナントへ知らせる。** 原因の種類、影響を受けた実行・人数・項目、直し方の案、本システムの側の修正の予定。個人の額は書かない（テナントの画面で見てもらう）。
 8. **保留を解く。** 原因を直し、合成の給与の実行とゴールデンデータの全件が通り、影響の範囲の外と確かめられたテナントから、`ops.payroll_finalize_hold` を解く。
 

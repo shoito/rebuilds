@@ -166,7 +166,7 @@ erDiagram
 | `attempt_id` | `uuid` | NOT NULL | — | 返す元の試行 |
 | `provider` | `text` | NOT NULL | — | 試行の提供者の写し |
 | `kind` | `text` | NOT NULL | — | `full`・`partial`・`orphan` |
-| `amount` | `bigint` | NOT NULL | — | |
+| `amount` | `bigint` | NOT NULL | — | 提供者へ頼む額。提供者で払った額を超えない |
 | `source_journal_id` | `uuid` | NOT NULL | — | 依頼のもとの仕訳（ledger。論理の参照） |
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`submitted`・`unknown`・`succeeded`・`failed` |
 | `provider_refund_id` | `text` | NULL | — | |
@@ -196,15 +196,15 @@ erDiagram
 | `state` | `text` | NOT NULL | `'open'` | `open`・`evidence_submitted`・`won`・`lost`・`accepted` |
 | `opened_after_completion` | `boolean` | NOT NULL | — | 開始の時に取引が `completed` だったか |
 | `evidence_due_at` | `timestamptz` | NOT NULL | — | 提供者の期限の 2 営業日前 |
-| `dt_cb_row` | `smallint` | NULL | — | 負けたときに当てた DT-CB-001 の行 |
-| `liability` | `text` | NULL | — | `seller`・`platform` |
+| `dt_cb_row` | `smallint` | NULL | — | 負けたときに当てた DT-CB-001 の行。発送の前の取引には当てないので NULL |
+| `liability` | `text` | NULL | — | `seller`・`platform`。負けた時に 1 回だけ書き、変えない。台帳と取引は、どちらもこの値を読む（[payments-and-escrow.md](../payments-and-escrow.md) の 10.1 節）。発送の前の取引は `seller`（預かりから埋める） |
 | `case_id` | `uuid` | NULL | — | 紛争の案件（content。論理の参照） |
 | `opened_at` | `timestamptz` | NOT NULL | `now()` | |
 | `closed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(provider, provider_chargeback_id)`。
 - 索引：`(transaction_id)`。`(state, evidence_due_at) WHERE state IN ('open','evidence_submitted')` — 反証の締めの知らせと照合 I5。
-- CHECK：`amount > 0`。`state NOT IN ('lost','accepted') OR liability IS NOT NULL OR NOT opened_after_completion`。`dt_cb_row BETWEEN 1 AND 9`。
+- CHECK：`amount > 0`。`closed_at IS NULL OR state NOT IN ('lost','accepted') OR liability IS NOT NULL`（負けは、負担を決めてから閉じる）。`dt_cb_row BETWEEN 1 AND 9`。
 - RLS：なし（`payments`・`ops-api` の役割）。区分：F。保持：10 年。S1 の量：月 300 行（見込み）。
 
 ## 3. 外の置き場所

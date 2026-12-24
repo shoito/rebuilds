@@ -3,7 +3,7 @@
 取引、取引の事象、キャンセルの申し出、出品と取引の照合。振る舞いは [transactions-and-state-machine.md](../transactions-and-state-machine.md)、方針は [ADR-0002](../../decisions/0002-transaction-state-machine-and-single-purchase.md)・[ADR-0025](../../decisions/0025-transaction-decision-table-and-deadline-pause.md)・[ADR-0026](../../decisions/0026-hot-listing-purchase-admission.md)・[ADR-0027](../../decisions/0027-cancellation-rules-and-listing-restoration.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - どの表も core のクラスタにあり、`transactions` のサービスだけが書く。
-- 取引の状態は遷移の関数 `transition()` だけが書く。DT-TXN-001 の 38 行（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.2 節）。
+- 取引の状態は遷移の関数 `transition()` だけが書く。DT-TXN-001（[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.2 節）。
 - お金は ledger のクラスタにあり、outbox の事象（`transaction.paid`・`completed`・`cancelled`・`dispute_resolved`）でつなぐ（[ledger-and-proceeds.md](ledger-and-proceeds.md)）。
 - 評価（`ratings`）は同じ core のトランザクションで書く（[messaging-comments-and-ratings.md](messaging-comments-and-ratings.md)）。
 
@@ -44,7 +44,7 @@ erDiagram
         int seq PK
         text event
         text to_state
-        smallint dt_row
+        text dt_row
         text idempotency_key UK "with transaction_id"
     }
     cancel_requests {
@@ -124,8 +124,10 @@ erDiagram
 | `state` | `text` | NOT NULL | `'created'` | `created`・`paid`・`cancel_requested`・`shipped`・`delivered`・`received`・`completed`・`disputed`・`cancelled`・`payment_expired` |
 | `resume_state` | `text` | NULL | — | `disputed` に入る前の状態。紛争の間に引き受けが来たら `shipped`（行 25） |
 | `version` | `bigint` | NOT NULL | `1` | 遷移ごとに 1 上げる |
-| `payment_due_at` | `timestamptz` | NULL | — | 期限の列（5 つ） |
+| `payment_due_at` | `timestamptz` | NULL | — | 期限の列（7 つ） |
 | `ship_due_at` | `timestamptz` | NULL | — | |
+| `overdue_notice_at` | `timestamptz` | NULL | — | 最後の知らせを出す時刻。行 14 で入れ、知らせたら NULL（行 14a） |
+| `overdue_cancel_at` | `timestamptz` | NULL | — | 自動で取り消す時刻。行 14a で入れる |
 | `cancel_response_due_at` | `timestamptz` | NULL | — | |
 | `auto_receive_at` | `timestamptz` | NULL | — | |
 | `seller_rating_due_at` | `timestamptz` | NULL | — | |
@@ -178,7 +180,7 @@ erDiagram
 | `reason_code` | `text` | NULL | — | |
 | `from_state` | `text` | NULL | — | 作成は NULL |
 | `to_state` | `text` | NOT NULL | — | |
-| `dt_row` | `smallint` | NOT NULL | — | DT-TXN-001 の行（1〜38） |
+| `dt_row` | `text` | NOT NULL | — | DT-TXN-001 の行（`1`〜`38` と、足した `14a`・`14b`・`21a`・`34a`） |
 | `idempotency_key` | `text` | NULL | — | 画面の `Idempotency-Key`、`payment_inbox` の ID、`<carrier_inbox の ID>:<事象>`、期限は `deadline:<列>:<next_deadline_at>` |
 | `case_id` | `uuid` | NULL | — | `cases`（content。論理の参照） |
 | `moderation_action_id` | `uuid` | NULL | — | `moderation_cancel` のとき |
@@ -189,7 +191,7 @@ erDiagram
 - キー：PK `(transaction_id, seq)`。UK `(transaction_id, idempotency_key)`（NULL は重ならない）。
 - 分割：`transaction_id` の範囲（UUIDv7 の月の境）。1 つの取引の事象は取引を作った月の区切りに入り、一意の制約が分割の鍵を含む（D-21）。
 - 索引：`(created_at)`（区切りごと）— 期限の遅れの SLI。
-- CHECK：`dt_row BETWEEN 1 AND 38`。`(event = 'purchase') = (listing_price IS NOT NULL)`。`actor_kind IN (...)`。
+- CHECK：`dt_row ~ '^[1-9][0-9]?[a-z]?$'`。`(event = 'purchase') = (listing_price IS NOT NULL)`。`actor_kind IN (...)`。
 - RLS：2 者（`buyer_id`・`seller_id` の写し）。区分：P。
 - 保持：取引と同じ 10 年。区切りごと S3 の `records` へ写し、2 年を過ぎた区切りを `DROP`（[stores.md](stores.md) の 3 節）。
 - S1 の量：1 日 60 万行（1 取引 6 事象の見込み）。

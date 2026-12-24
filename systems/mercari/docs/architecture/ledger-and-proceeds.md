@@ -120,13 +120,13 @@ CREATE TABLE journal_lines (
 | 2 | `hold_balance` | `(transaction, id, hold_balance)` | `balance_reserved` 引き当て額 | `escrow` 同額 | 売上金・ポイントでの購入（取引の作成の後、`paid` の前） |
 | 3 | `release` | `(transaction, id, release)` | `escrow` 全額 | `seller_proceeds` 純額、`fee_revenue:sales` 販売の手数料、`fee_revenue:payment` 支払いの手数料、`shipping_payable` 送料 | 完了 |
 | 4 | `refund` | `(transaction, id, refund)` | `escrow` 全額 | 払った手段へ（`psp_receivable`、`balance_reserved` の元の口座、チャージバックなら `psp_chargeback_held`） | お金を預かった後に終わった取引（`cancelled`、残高の分がある `payment_expired`） |
-| 5 | `settle` | `(transaction, id, settle)` | `escrow` 全額 | 買い手へ `refund_amount`、残りの代金（価格 − 返金の額）に 5.1 節の式を当てて売り手・手数料・送料へ | 一部の返金の完了 |
+| 5 | `settle` | `(transaction, id, settle)` | `escrow` 全額 | 買い手へ `refund_amount`（提供者の分と残高の分に分ける。[payments-and-escrow.md](payments-and-escrow.md) の 9 節）、残りの代金（価格 − 返金の額）に 5.1 節の式を当てて売り手・手数料・送料へ | 一部の返金の完了 |
 | 6 | `reserve` | `(purchase_attempt, id, reserve)` | 元の口座（`points` のロット、`seller_proceeds`、`user_balance`） | `balance_reserved` | 購入の前の引き当て |
 | 7 | `reserve_release` | `(purchase_attempt, id, reserve_release)` | `balance_reserved` | 元の口座 | 購入の失敗、15 分の孤立、預かりへ移す前に終わった取引 |
 | 8 | `chargeback_open` | `(chargeback, id, open)` | `psp_chargeback_held` | `psp_receivable` | チャージバック |
 | 9 | `chargeback_won` | `(chargeback, id, won)` | `psp_receivable` | `psp_chargeback_held` | 同 |
 | 10 | `chargeback_lost_seller` | `(chargeback, id, lost)` | `chargeback_receivable:<seller>` | `psp_chargeback_held` | 同（完了の後） |
-| 11 | `chargeback_lost_platform` | `(chargeback, id, lost)` | `chargeback_loss_expense` | `psp_chargeback_held` | 同 |
+| 11 | `chargeback_lost_platform` | `(chargeback, id, lost)` | `chargeback_loss_expense` | `psp_chargeback_held` | 同（完了の前も後も） |
 | 12 | `receivable_offset` | `(journal, <release_id>, offset)` | `seller_proceeds` | `chargeback_receivable` | release の直後の回収 |
 | 13 | `proceeds_hold` | `(hold, id, apply)` | `seller_proceeds` | `seller_proceeds_held` | 運用・チャージバックの保留 |
 | 14 | `proceeds_unhold` | `(hold, id, release)` | `seller_proceeds_held` | `seller_proceeds` | 保留の解除 |

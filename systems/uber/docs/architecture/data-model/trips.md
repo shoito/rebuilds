@@ -357,7 +357,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 | --- | --- | --- | --- | --- |
 | `id` | `bigint` | NOT NULL | identity | |
 | `trip_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | `authorization`・`dispatch_deadline`・`offer_delivery`・`offer_expiry`・`no_show_eligible`・`fare_escalation`・`fee_confirmation` |
+| `kind` | `text` | NOT NULL | — | `authorization`・`dispatch_deadline`・`offer_delivery`・`offer_expiry`・`no_show_eligible`・`fare_escalation`・`fee_confirmation`・`street_hail_check` |
 | `assignment_id` | `uuid` | NULL | — | オファーのタイマーの割り当て（調査のための記録） |
 | `due_at` | `timestamptz` | NOT NULL | — | |
 | `set_at_version` | `bigint` | NOT NULL | — | 設定した時の `trip_version`（調査のための記録。効くかどうかは `status` だけで決める） |

@@ -118,7 +118,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `inventory-hot-row-poc` | PoC：枠 1・8・32・64 の引き当ての速さと p99 |
 | `locations` | 拠点、拠点の優先の順 |
-| `inventory-levels-and-states` | 拠点 × 品目の数と状態、不変条件、調整と移動の履歴（ADR-0004） |
+| `inventory-levels-and-states` | 拠点 × 品目の数と状態、不変条件、調整と移動の履歴、引き残し（ADR-0004） |
 | `reservations-and-commit` | 引き当て・確定・戻し、期限、掃除の処理（ADR-0004） |
 | `inventory-slots` | 枠の行、枠の選び方、枠の直しと統合 |
 | `inventory-reference-and-props` | `inventory-ref` と並行の性質ベーステスト（quality.md の 2.2.1 節 A） |
@@ -126,6 +126,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `load-generator` | 負荷の生成器と、縮めた規模のフラッシュセールの夜間の場面（quality.md の 2.2.1 節 H） |
 | `inventory-location-selection`（統合の工程で足した） | 拠点の選び方とロックの順（ADR-0022） |
 | `inventory-movements`（統合の工程で足した） | 移動の履歴（追記の行）（ADR-0023） |
+| `inventory-csv`（2026-12-24 に足した） | 在庫の CSV の書き出しと取り込み。書き出しの後に動いた行は断る（inventory-and-reservations.md の 9.1 節） |
 
 ### E6 カートとチェックアウト
 

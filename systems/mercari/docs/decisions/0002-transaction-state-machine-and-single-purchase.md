@@ -109,6 +109,8 @@ stateDiagram-v2
 
 > 2026-12-23 の注記：カードの行は「提供者に照会し、未確定なら `cancelled`」、`cancel_response_due_at` の行は「発送の期限切れによる申し出なら `cancelled`」だった。照会や通知を確かめてから取引を終えるまでの間にも、買い手は払え、売り手は荷物を渡せた。すると、買い手は別の人に売れた品の代金を払い、売り手は品を渡したのに代金をもらえなかった。先に相手先で閉じる（[transactions-and-state-machine.md](../architecture/transactions-and-state-machine.md) の 6.4 節。使い捨てのモデルで確かめた）。
 
+> 2026-12-24 の注記：`ship_due_at` の行の「自動ではキャンセルしない」を改めた（PM の決定）。期限を過ぎてすぐには取り消さないが、買い手が何もしなければ、14 日後に知らせ、その 7 日後に自動で取り消す（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md)）。
+
 - 時刻は日本時間（`Asia/Tokyo`）で計算し、UTC で保存する。夏時間はないが、計算は 1 つの関数（`packages/transactions/deadlines`）に置く。
 - `deadline-runner` が 1 分ごとに、`next_deadline_at <= now()` で、`on_hold = false` の取引を、索引で拾う（`FOR UPDATE SKIP LOCKED`、100 件ずつ）。各取引で遷移の関数を呼ぶ。期限の事象も、他の事象と同じ決定表を通る。
 - **紛争と運用の保留**：`disputed` と、運用の保留（`on_hold = true`）の間は期限を止める。止めた時間（`paused_seconds`）を足して、再開の時に期限を延ばす。

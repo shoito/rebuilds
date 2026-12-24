@@ -259,7 +259,7 @@ erDiagram
 | 終わり | `kind = 'end'` の差分（gapped の facet だけ） | 退職、組織の廃止など | — |
 
 - どの操作も、バージョンの `superseded_at` を埋めるのと追記だけで行うので、過去の知識は変わらない（PROP-TEMP-003）。
-- **確定した給与は書き換えない。** 誤りは次の実行の遡及の差額（`retro_period` つきの行）か、支払の前なら `payroll_cancel` で直す（[ADR-0004](../decisions/0004-payroll-engine.md)）。
+- **確定した給与は書き換えない。** 誤りは次の実行の遡及の差額（`retro_period` つきの行）か、支払の前か振込が全部戻った時なら `payroll_cancel` で直す（[ADR-0004](../decisions/0004-payroll-engine.md)）。
 
 ### 3.8 命名と型
 

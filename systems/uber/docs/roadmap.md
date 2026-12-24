@@ -84,7 +84,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `operator-console-core` | 事業者の管理画面の役割、登録の画面、監査ログ |
 | `operator-console-mfa-sso` | 多要素の認証と大手の SAML |
 | `operator-console-trips-and-map` | 乗車の履歴と稼働の地図（`legal.l4.operator_fleet_map`。記録の前は台数と `district` の集計だけ）（法務：L4） |
-| `operator-bank-accounts` | 振込先の登録・変更・2 人の承認と通知 |
+| `operator-bank-accounts` | 振込先の登録・変更・2 人の承認と通知、3 営業日の待ち |
 | `operator-correction-requests` | 事業者からの訂正の申請と増額の確認（support と一緒に） |
 
 ### E3 位置と索引
@@ -215,7 +215,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `cancellation-fee-rules` | キャンセル料の規則（判定は E6）（法務：L2・L8） |
 | `platform-fees` | 事業者の手数料と乗客の手配料（既定 0 円）（法務：L1） |
 | `meter-integration-adapter` | メーターの連携の口と 1 社目の製造者（連携の方式が決まってから） |
-| `meter-hired-signal` | メーターの実車・空車の信号の取り込み |
+| `meter-hired-signal` | メーターの実車・空車の信号の取り込みと、迎車中の実車の確かめ |
 | `driver-input-fare-review` | 入力の照合（DT-FARE-004）、写真の提出、運用の確認の画面 |
 | `quote-cache-and-limits` | 見積もりのキャッシュ、乗客ごとの上限、推計走行距離の呼び出しの上限 |
 | `fare-replay-ci` | `fare-replay`（直近 30 日、差 0）の CI と夜間（90 日） |

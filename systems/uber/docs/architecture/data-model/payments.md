@@ -424,6 +424,7 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 | `change_request_id` | `uuid` | NOT NULL | — | `core` の `change_requests` |
 | `approved_by` | `uuid` | NULL | — | `finance_ops` |
 | `contact_notified_at` | `timestamptz` | NULL | — | 登録済みの連絡先への通知（変更の後の最初の振込の前に必須） |
+| `payable_from` | `timestamptz` | NULL | — | この時刻から振り込める。変更の知らせが届いてから 3 営業日（payments の 14 節）。最初の登録と、前に振り込んだ口座へ戻すときは `activated_at` と同じ |
 | `activated_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
