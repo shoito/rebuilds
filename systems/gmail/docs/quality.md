@@ -190,7 +190,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 | アカウントと安全（E13） | PROP-ACCT-001、PROP-ACCT-002、PROP-ACCT-003、PROP-ACCT-004、PROP-ACCT-005、PROP-ACCT-006、PROP-ACCT-007、PROP-ACCT-008、DT-ACCT-001、DT-ACCT-002 | [accounts-and-security.md](architecture/accounts-and-security.md) の 14 節 |
 | API と第三者（E8、E11、E13） | PROP-API-001、PROP-API-002、PROP-API-003、PROP-API-004、DT-API-001、DT-API-002 | [api-and-integrations.md](architecture/api-and-integrations.md) の 13 節 |
 | セキュリティ（E1、E13、E17） | PROP-SEC-001、PROP-SEC-002、PROP-SEC-003、PROP-SEC-004、PROP-SEC-005 | [security.md](architecture/security.md) の 14 節 |
-| 基盤（E1、E17） | PROP-INFRA-001、PROP-INFRA-002 | [infrastructure.md](architecture/infrastructure.md) の 13 節 |
+| 基盤（E1、E17） | PROP-INFRA-001、PROP-INFRA-002、PROP-INFRA-003 | [infrastructure.md](architecture/infrastructure.md) の 13 節 |
 | 観測（E1、E17） | PROP-OBS-001、PROP-OBS-002 | [observability.md](architecture/observability.md) の 12 節 |
 | 容量（E17） | PROP-CAP-001 | [capacity.md](architecture/capacity.md) の 13 節 |
 | デリバリー（E1、E6、E17） | PROP-DLV-001、PROP-DLV-002、PROP-DLV-003、PROP-DLV-004 | [delivery.md](architecture/delivery.md) の 9 節 |

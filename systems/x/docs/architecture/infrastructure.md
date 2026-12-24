@@ -255,7 +255,7 @@ flowchart TD
 | 流れの中身と位置 | 大阪の消費者は、Aurora を昇格した時刻から読む。位置はリージョンごとに別に持つ（6.4 節）。前の切り替えの時の出来事が流れに残っていても読まない |
 | outbox の未送信の行 | Global Database で大阪に届いた分は、大阪の Relay が送る |
 | 送ったが東京の Kinesis の中で消費されなかった出来事 | **送った outbox の行を 1 時間残す**（`sent_at` を立て、1 時間ごとの区画を落とす）。大阪の Relay は、切り替えの時刻の 15 分前から後に送った行を送り直す。消費者は冪等（ADR-0005）なので重複はよい |
-| 失った範囲（RPO の窓）の確定 | 失う。利用者には「確定」を返した投稿が消えうる。NFR-005 の RPO 1 分の中 |
+| 失った範囲（RPO の窓）の確定 | 失う。利用者には「確定」を返した投稿が消えうる。NFR-005 の RPO 1 分の中。投稿の削除・ブロック・鍵をかけたことは、端末が覚えておいて送り直す（[clients.md](clients.md) の 4.5 節）。失った範囲は `ops.region.lost_window`、切り替えの番号は `ops.region.epoch` に入れ、App API が出す |
 | `views` の出来事 | 失う（失ってよい出来事） |
 | ホームの写し（`tl:`） | 空から作り直す。single flight で利用者ごとに 1 回、全体の上限 `ops.timeline.rebuild_rate` を超えたら 24 時間・200 件に狭めて `partial` で返す（[ADR-0016](../decisions/0016-timeline-rebuild-single-flight.md)）。大阪の切り替えの直後は、上限を先に下げておく |
 | 作者の最近の投稿（`ar:`） | `ar:` は全作者に持つ（[ADR-0015](../decisions/0015-fanout-pipeline-and-burst-control.md)）。入口を開く前に、まずプルの作者の一覧（`fanout:pull_any`）を Aurora から作り（[timeline-fanout.md](timeline-fanout.md) の 5.5 節）、次に、読み出しで合わせる作者（フォロワー 1,000 人以上と一覧の作者）の `ar:` を Aurora から作る。一覧がないまま開くと、フォロワーの多い作者の投稿がホームから消える。`ar:` がなければ読み手が Aurora から読む（同 4.2 節）ので抜けないが、先に作っておかないと、開いた直後の読み出しが Aurora に集まる。残りの作者は、最初に読んだ人が作る。東京の Kinesis を読み直せないので、ADR-0016 の「`posts` の流れを読み直して `ar:` を作り直す」は DR では使わない |

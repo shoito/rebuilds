@@ -257,6 +257,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `device-swarm` | 頭のない端末の群れ（capacity の 8 節） |
 | `dr-failover-workflow` | 切り替えのワークフロー、`epoch`、`dr-content-check`（ADR-0048） |
 | `dr-reset-slotting` | DR の後の取り直しの待ちの割り当て（ADR-0051） |
+| `search-snapshot-restore` | 検索のスナップショットと、大阪での戻し（[search.md](architecture/search.md) の 7 節） |
 | `synthetic-devices` | 合成監視の端末（observability の 7 節） |
 | `cost-baseline` | 層の割合と単価を請求の実績で置き換える |
 

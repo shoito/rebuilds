@@ -252,6 +252,7 @@ E1〜E14 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `load-tests` | 投稿・読み出し・fan-out・閲覧・瞬間のピーク |
 | `fault-injection` | Valkey・Kinesis・Aurora・Fanout Worker |
 | `dr-drill` | DR の訓練（[quality.md](quality.md) の 2.4 節） |
+| `region-switch-replay` | 切り替えで失った削除・ブロック・鍵を、端末から送り直す（[clients.md](architecture/clients.md) の 4.5 節） |
 | `visibility-audit` | 見える範囲の抜き取りの監査 |
 | `slo-dashboards-alerts` | SLI、ダッシュボード、アラート、runbook の URL の検査 |
 | `runbooks-e14` | [runbooks/README.md](runbooks/README.md) の 4 節の手順がそろっていることの確かめ |

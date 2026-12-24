@@ -254,6 +254,7 @@ erDiagram
 | `muted` | `boolean` | NOT NULL | `false` | |
 | `value` | `float8` | NULL | — | 値なしは NULL |
 | `complete` | `boolean` | NOT NULL | — | 評価の完全さ |
+| `refused_pct` | `smallint` | NULL | — | 割り当てで断ったデータの割合（%）。断りの区間の外は NULL（[monitors-and-alerting.md](../monitors-and-alerting.md) の 5.3 節） |
 | `decision_row` | `smallint` | NULL | — | 決定表（DT）の行の番号（「なぜ鳴ったか」） |
 | `input_s3_key` | `text` | NULL | — | 入力の写し（4.1 節） |
 | `input_offset` | `bigint` | NULL | — | 写しのファイルの中の位置 |
@@ -333,8 +334,8 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`request_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
-| `dedup_key` | `text` | NOT NULL | — | `mon:<monitor_id>:<t のミリ秒>`・`inc:<incident_id>:<event_id>`・`sys:<kind>:<id>`（D-14） |
-| `source_kind` | `text` | NOT NULL | — | `monitor`・`incident`・`system`（溢れ・上限・評価できない、など） |
+| `dedup_key` | `text` | NOT NULL | — | `mon:<monitor_id>:<t のミリ秒>`・`inc:<incident_id>:<event_id>`・`sys:<kind>:<id>`・`hb:<target_id>:<分のミリ秒>`（D-14） |
+| `source_kind` | `text` | NOT NULL | — | `monitor`・`incident`・`system`（溢れ・上限・評価できない、など）・`heartbeat`（利用者への心拍。[notifications-and-integrations.md](../notifications-and-integrations.md) の 7.7 節） |
 | `source_id` | `uuid` | NOT NULL | — | |
 | `source_version` | `integer` | NULL | — | 描くためのモニターのバージョン |
 | `events` | `jsonb` | NOT NULL | — | グループごとの出来事の並び（グループのタグ、種類、前後の状態、`seq`、値、閾値、`suppressed`） |
@@ -344,7 +345,7 @@ erDiagram
 - キー：PK `(tenant_id, request_id, created_at)`。UK `(tenant_id, dedup_key, created_at)`。重ねない鍵は日をまたがない（評価の再試行は同じ日の中）ので、日の分割の中の一意で足りる。読み直しの同じ依頼は `ON CONFLICT DO NOTHING`。
 - 索引：`(created_at) WHERE relayed_at IS NULL` — `relay` の読み出し（X3、`BYPASSRLS`）。
 - 分割：`created_at` の日。保持：30 日（送信の行と同じ）。
-- RLS：テナントの表（書き込みは組織の文脈。読み出しは X3 の `relay`）。S1 の量：1 日 約 500 万行。
+- RLS：テナントの表（書き込みは組織の文脈。読み出しは X3 の `relay`）。S1 の量：1 日 約 500 万行。1,000 の組織がすべて心拍を使うと、1 日 144 万行増える。
 
 ### 2.9 `notification_deliveries`
 
@@ -397,7 +398,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`target_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `kind` | `text` | NOT NULL | — | `email`・`chat_slack`・`chat_teams`・`webhook`・`oncall_pagerduty`・`oncall_opsgenie` |
+| `kind` | `text` | NOT NULL | — | `email`・`chat_slack`・`chat_teams`・`webhook`・`oncall_pagerduty`・`oncall_opsgenie`・`heartbeat` |
 | `name` | `text` | NOT NULL | — | 雛形の `@chat:<名前>` など。メールはアドレス |
 | `config` | `jsonb` | NOT NULL | `'{}'` | 秘密でない設定（本文の形、Webhook の JSON の雛形、送らない状態） |
 | `secret_id` | `uuid` | NULL | — | `integration_secrets` |

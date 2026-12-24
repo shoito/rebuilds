@@ -308,6 +308,7 @@ E1〜E17 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `load-tests` | 受信・送信・同期・検索の負荷試験（S1 のピークの 2 倍） |
 | `deliverability-tests` | 外部の主な事業者への到達の試験 |
 | `dr-failover-drill` | 大阪の副 MX と、大阪への切り替えの訓練 |
+| `lost-submission-notice` | 切り替えで失った送信を戻し、送信者に送り直すかを選んでもらう。文言は法務：L7 |
 | `pentest-external` | 外部のペンテスト（SMTP、IMAP、JMAP、Web、OAuth、HTML の描画） |
 | `slo-dashboards-alerts` | SLO とアラート（[runbooks/README.md](runbooks/README.md)） |
 | `runbooks-e17` | 個別の手順の作成と確認 |

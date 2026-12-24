@@ -152,7 +152,8 @@ ADR-0048。
 | Aurora | 自動バックアップ（PITR）＋ AWS Backup の連続バックアップ。Vault Lock | 35 日 |
 | S3 `blocks` | バージョニング（古いバージョンを 30 日）、大阪への CRR。別のバックアップは取らない（S3 の耐久性に任せ、論理の守りは GC の猶予と照合。[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)） | 30 日 |
 | S3 `audit` | Object Lock、大阪への CRR | 法務の L3・L6 |
-| `previews`、`incoming`、Valkey、SQS、OpenSearch | バックアップしない | 作り直せる・失ってよい |
+| OpenSearch | 1 時間ごとの手動のスナップショットを S3 `search-snapshots` に取り、大阪への CRR | 24 時間 |
+| `previews`、`incoming`、Valkey、SQS | バックアップしない | 作り直せる・失ってよい |
 
 ### 6.2 AZ の障害（NFR-005：RPO 0、RTO 5 分）
 
@@ -194,7 +195,7 @@ sequenceDiagram
 - **outbox**：大阪の `relay` は、昇格した DB の outbox の未送信の行から流し直す。Worker と Webhook は重複を受けても同じ結果になる（冪等）。
 - **中身**：6.4 節。
 - **ダウンロード**：`content` の CloudFront は `/b/*` に東京と大阪の 2 つのオリジンを持ち、東京が 5xx を返せば大阪の写しから読む（オリジンのフェイルオーバー）。SSE-KMS のバケット 2 つと OAC と鍵の方針の組み合わせで動くかは E1 の `edge-and-waf` で確かめる（**未検証**）。
-- **検索**：大阪に索引はない。切り替えの後に作り直す間、検索は使えない。戻るまでの時間の目標は決めていない（[search.md](search.md) の 13 節）。
+- **検索**：大阪に索引はない。1 時間ごとのスナップショットから戻し、その後の変更を読み直す（[search.md](search.md) の 7 節。2026-12-24 の PM の決定）。目安は 4 時間で、その間、検索は使えない。
 - **東京へ戻す**：計画作業として Aurora の switchover（RPO 0）で戻す。番号が保たれるので `epoch` を上げない。検索の索引と Valkey は、東京に残ったものを使わない。大阪で受けたブロックは、大阪 → 東京の CRR の規則（平常から設定しておく）で東京へ写る。双方向の CRR で写しが送り返されない（ループしない）ことは、E1 の `s3-buckets-baseline` で確かめる（**未検証**）。
 
 ### 6.4 中身の待ちと送り直しの依頼

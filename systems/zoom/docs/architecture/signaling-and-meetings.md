@@ -312,7 +312,7 @@ ADR-0008。
 | `media.reattach` | Media Node の付け替え（[media-server-sfu.md](media-server-sfu.md) の 9 節） |
 | `media.layers.hint` | 送り手に、送る層の上限を知らせる（全部の受け手の上限の層のうち、いちばん高いもの。[media-server-sfu.md](media-server-sfu.md) の 5.5 節） |
 | `request.unmute` ・ `request.video` | 主催者からの依頼。本人が応じるか選ぶ |
-| `you.removed` ・ `meeting.ended` | 終わりの通知。この後サーバーが接続を閉じる |
+| `you.removed` ・ `meeting.ended` | 終わりの通知。この後サーバーが接続を閉じる。`meeting.ended` の `reason` が `region_moved` なら、クライアントは入り直しの画面を出し、受付が開くまで、間を乱数で空けて試す（[disaster-recovery.md](../runbooks/disaster-recovery.md) の G） |
 | `meeting.suspended` | 活動の一時停止（[meeting-security.md](meeting-security.md) の 6.2 節） |
 | `e2ee.create` ・ `e2ee.group_info` ・ `e2ee.commit` ・ `e2ee.proposal` ・ `e2ee.app` | E2EE の会議の MLS のメッセージ（[e2ee.md](e2ee.md) の 6.2 節） |
 
@@ -540,6 +540,7 @@ Actor、Gateway、クライアント N 個、偽の Media Node を 1 つのプ�
 - **PROP-SIG-006（トークン）**：同じ `jti` の `hello` が Admitted になるのは 1 回だけ。
 - **PROP-SIG-007（画面と Media Node の一致）**：操作・指示の喪失と遅れ・持ち主の交代の任意の列が落ち着いた後、Media Node が転送している音声・映像は、画面が「出ている」と示すものと一致する。会議にいない人の transport は残らない。
 - **PROP-SIG-008（終わり）**：`host.end` に `ack` を返した開催は、Live に戻らない。誰もいない開催は必ず終わる。同じ会議を次に開いた時、前の開催の参加者・チャットは現れず、全員に差分が届く。
+- **PROP-SIG-009（計画したリージョンの移動）**：受付の停止、前に渡したトークンでの参加、会議の終わり、録画の合成、DB の移動をどの順で混ぜても、移った後に、前のリージョンで動く会議は残らない。入り直した人は、新しい開催に入れる。録画は 1 回だけ合成され、結果が残る。
 
 ### 14.2 決定表
 
@@ -555,6 +556,7 @@ Actor、Gateway、クライアント N 個、偽の Media Node を 1 つのプ�
 | `host.end` を配った直後、または全員が出た直後に Actor Host を `SIGKILL` | 会議は続かず、3 分以内に `ended_at` が入り、`meeting.ended` が出る |
 | 終わりを Aurora に書いた直後に Actor Host を `SIGKILL` し、同じ会議をもう一度開く | 前の開催の参加者とチャットが現れない。前の開催を扱った Gateway の人にも差分が届く |
 | Actor Host と Valkey の間を `iptables` で落とす | 4.5 秒で古い Actor が止まり、新しい Actor が `epoch+1` で動く。古い Actor の指示は Media Node で `stale_epoch` |
+| 受付を 0 にし、会議を閉じた直後に、前に渡したトークンで参加する | 断られる。会議は開かない |
 | 大阪の待機の構成を立てたまま、東京で会議を動かす | 大阪の Worker と Actor Host は、その開催を取らない |
 | 同じ会議に 2 つの Actor を強制的に立てる | Media Node・Aurora が古い方を拒否する |
 | Valkey の primary の切り替え（ElastiCache の failover の API） | 会議は終わらない。メディアは止まらない |

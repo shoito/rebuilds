@@ -293,6 +293,7 @@ ADR-0026。
 | `POST /files/{id}/versions` `{ name, description }` | 名前付きのバージョンを作る。Document Server にチェックポイントを求める（ファイルが開かれていなければ、Router が割り当てる）。`edit` 以上 |
 | `PATCH /files/{id}/versions/{vid}` `{ name, description }` | 名前と説明を変える。`edit` 以上 |
 | `GET /files/{id}/versions/{vid}/view` | そのバージョンを閲覧するための `LoadPlan`（`tail` は空）。Document Server を通さず、API が判定してチャンクの署名付き URL を出す。閲覧だけで、編集できない。`view` 以上 |
+| `GET /files/{id}/view` | 最後のチェックポイント（`files.checkpoint_key`）を閲覧するための `LoadPlan`（`tail` は空）と、その時刻。上の行と同じに、Document Server を通さない。参加の上限を超えた人と、全体の編集を止めている間に開いた人が使う（[multiplayer.md](multiplayer.md) の 12.3・13 節）。`ops.static_view_enabled` が切れていれば 503。`view` 以上 |
 | `POST /files/{id}/versions/{vid}/restore` | 9 節。`edit` 以上 |
 | `POST /files/{id}/duplicate` `{ version_id?, project_id }` | 10 節。`edit` 以上、または `view` で「閲覧者に複製を許す」がオン（permissions-and-sharing.md の 4.2 節） |
 
@@ -441,7 +442,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) のとおり。
 | E7 | `load-plan-and-chunk-cache` | 6 節。`LoadPlan`、署名付き URL、IndexedDB のキャッシュ、ページの遅延の読み込み |
 | E7 | `orphan-recovery-job` | 4.5 節の回復のジョブと見張り |
 | E7 | `storage-gc` | 5.3・5.4 節 |
-| E7 | `version-history-api` | 8 節。一覧、名前付き、バージョンの閲覧 |
+| E7 | `version-history-api` | 8 節。一覧、名前付き、バージョンの閲覧、最後のチェックポイントの閲覧 |
 | E7 | `version-restore` | 9 節 |
 | E7 | `file-duplicate` | 10 節 |
 | E7 | `trash-and-purge` | 11 節（東京と大阪の両方のバケット。security.md の `purge-both-regions` と 1 つにする） |

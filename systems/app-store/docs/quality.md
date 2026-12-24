@@ -119,6 +119,7 @@ SLO・アラート・リリースは [runbooks/](runbooks/README.md) にある�
 | 対象でないアプリの停止 | 0 件 | SEV1。[mistaken-stop.md](runbooks/mistaken-stop.md) |
 | 承認のないビルドへの署名 | 0 件 | SEV1。[signing-key-compromise.md](runbooks/signing-key-compromise.md) |
 | 訓練の停止の届いた割合 | 15 分で 95%、60 分で 99% | SEV3。次の訓練までに直す |
+| 訓練で 2 つ続けて止めた時の、2 つ目の届いた割合 | 22 分で 95%（15 分と、前の停止を待つ 約 7 分） | 同上 |
 | 停止の一覧の頭の古さ | 2 時間以内 | 呼び出し |
 | 人が見た提出の、48 時間以内の割合 | 90%（全体の NFR-006 とは別に見る） | `review-backlog` の手順 |
 | 自動で承認したものの後からの見直しで、安全の条の違反 | 0 件 | 自動の承認を閉じ（`ops.auto_approval_enabled`）、案件にする |

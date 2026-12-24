@@ -51,7 +51,7 @@
 1. SEV1 を宣言し、利用者へ告知する（ステータスページ）。
 2. **東京の書き込みを止める。** 東京の API と Gateway に届くなら、ops フラグ `ops.multiplayer_read_only` を有効にする（Document Server は、受け取った変更を確定し、ファイルを手放す。送っている途中の編集は、拒否されずに各自の画面に残り、大阪につながった後に確定する。[multiplayer.md](../architecture/multiplayer.md) の 13 節）。届かなくても次へ進む。世代で分けたキーが、東京の遅れた書き込みから大阪を守る（ADR-0048）。
 3. **失う範囲を記録する。** 「確認」の 4 の値と、東京が応答しなくなった時刻を、インシデントの記録に書く。
-4. **世代を上げる。** 大阪の AppConfig で `region.gen = 現在 + 1`、`region.writable = apne3`。大阪の `ops.multiplayer_read_only` も有効にしておく（10 で解く）。
+4. **世代を上げる。** 大阪の AppConfig で `region.gen = 現在 + 1`、`region.writable = apne3`。大阪の `ops.multiplayer_read_only` も有効にし、`ops.static_view_enabled` は切っておく（10 で戻す。どこまで残ったかが決まる前の状態を見せない）。
 5. **Aurora を切り替える。** Global Database の大阪の二次を昇格させる。
    - 東京の writer が生きていれば、switchover（RPO 0）。
    - 応答しなければ、マネージドなフェイルオーバー（`aws rds failover-global-cluster --allow-data-loss`、大阪で実行）。
@@ -64,7 +64,7 @@
    - `ds_journal_gap_total` は、この場面では「失った範囲」を示す。`修復が要る` にはせず、飛びの手前から続ける（切り替えの後の世代の最初の回復に限る）。
 10. **受け付けを段階的に再開する。**
     1. 合成のボット（反映・開く）が大阪で成功することを確かめる。
-    2. 大阪の `ops.multiplayer_read_only` を解く。レート制限を平常の 50% にして開き、15 分ごとに上げる。
+    2. 大阪の `ops.multiplayer_read_only` を解き、`ops.static_view_enabled` を入れる。レート制限を平常の 50% にして開き、15 分ごとに上げる。
 11. 利用者へ、再開と影響（障害の直前の数秒の編集が、後から「障害で反映されなかった編集」のバージョンとして戻ること）を告知する。
 
 ### C. 複製の遅れ
@@ -86,11 +86,11 @@
 別の計画作業として行う。平日の夜に、事前に告知する。急がない。
 
 1. 東京のリージョンと、東京の DynamoDB のレプリカ（外したなら加え直す）、S3 の大阪 → 東京の複製、Aurora の東京の二次が、追いついていることを確かめる。
-2. `ops.multiplayer_read_only` を有効にする。大阪の Document Server が、受け取った変更を確定し、全ファイルを `released`（チェックポイントを書いて手放す）にする。`router_drain_remaining_files` が 0 になるまで待つ。
+2. `ops.multiplayer_read_only` を有効にし、東京と大阪の `ops.static_view_enabled` を切る。大阪の Document Server が、受け取った変更を確定し、全ファイルを `released`（チェックポイントを書いて手放す）にする。`router_drain_remaining_files` が 0 になるまで待つ。
 3. `ReplicationLatency`（大阪 → 東京）と S3 の複製の待ちが 0 になるのを待つ。
 4. Aurora を switchover（RPO 0）で東京へ戻す。
 5. 東京の AppConfig で `region.gen = 現在 + 1`、`region.writable = apne1`。入口を東京へ戻す。
-6. 東京と大阪の `ops.multiplayer_read_only` を解く。大阪の台数を縮小したウォームスタンバイへ戻す。
+6. 東京と大阪の `ops.multiplayer_read_only` を解き、`ops.static_view_enabled` を入れる。大阪の台数を縮小したウォームスタンバイへ戻す。
 
 ### F. 訓練
 

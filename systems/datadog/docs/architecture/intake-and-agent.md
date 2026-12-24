@@ -297,6 +297,7 @@ MetricRecord {
   } ]
 }
 Tick { gateway_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64 }
+Refusal { gateway_id: u32, t_in_ms: i64, tenant_id: bytes(16), reason: over_contract | within_contract, refused_bytes: u64, accepted_bytes: u64 }   // 6.4
 ```
 
 - `request_id`：エージェントは要求の本文ごとに UUIDv7 を作り、ヘッダー `<Brand>-Request-Id` で送る。送り直しでも同じ値にする。インジェスターは、溢れの系列の集計で送り直しの重なりを除くのに使う（[metrics-model-and-cardinality.md](metrics-model-and-cardinality.md) の 7.4 節）。ログ・スパンの重複の除去にも使える。
@@ -356,6 +357,16 @@ Tick { gateway_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64 }
 
 - どの段も、セルの外の値（他のセルの混雑）を見ない。段の切り替えは 10 秒続いたときだけにし、ばたつかせない。
 
+### 6.4 断ったことを評価に伝える（2026-12-24 の PM の決定）
+
+429 で断ったデータは、水位には現れない。そのまま評価すると、届いた分だけを「完全」と読む。値が少なく見え、鳴っているモニターが回復する。そこで、断ったことを評価へ伝える。
+
+- **先に書く**：ゲートウェイは、その秒で最初に断るとき、429 を返す前に、その組織の組のパーティションの 1 つへ `Refusal` を書く列に入れる（確定は待たない）。同じパーティションの後のレコードと刻みより前に並ぶので、水位が断った時刻を過ぎたときには、評価の側が必ず知っている。利用量のトピックで別に送ると、評価の後に届くことがある。
+- **理由**：契約の割り当てを超えたために断ったなら `over_contract`。契約の割り当ての中なのに断ったなら `within_contract`（混雑 2、運用が一時に下げた割り当て）。
+- **断りの区間**：最初の `Refusal` から、最後の `Refusal` の 3 分後まで。3 分は、5.5 節の空白と同じ余裕である。区間は、空白と同じにストリームだけから決まる。直近 60 分の分をチェックポイントに入れ、`F_p` と一緒に `query-frontend` へ出す。
+- **断った割合** `refused_pct`：直近 10 分の、断ったバイト ÷（断ったバイト ＋ 受けたバイト）。`<Brand>-Request-Id`（UUIDv7）の時刻が 10 秒より古い要求は、送り直しとみなして数えない。ID のない送り手（OTLP など）の送り直しは見分けられず、割合は多めに出る。
+- 評価での扱いは [monitors-and-alerting.md](monitors-and-alerting.md) の 5.3 節。
+
 ## 7. 失敗と回復
 
 | 事象 | 起きること | 備え |
@@ -389,7 +400,7 @@ Tick { gateway_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64 }
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| MSK `metrics` | `MetricRecord`、`Tick`。レコードの時刻は `t_in_ms` | パーティションの鍵は 5.1 節の 8 | 5.4、5.5 |
+| MSK `metrics` | `MetricRecord`、`Tick`、`Refusal`（ログとスパンのトピックも同じ）。レコードの時刻は `t_in_ms` | パーティションの鍵は 5.1 節の 8 | 5.4、5.5 |
 | MSK `usage` | ゲートウェイが 10 秒ごとにまとめた組織・信号ごとのバイトと件数、拒んだ数 | テナント | 5.3 |
 | Valkey | `quota:{cell}:{tenant}:{window}`（ゲートウェイごとの需要）、期限 60 秒 | — | 6.2 |
 | Valkey | `gw:{cell}:{gateway_id}`（生きているゲートウェイの数を数える）、期限 30 秒 | — | 6.2 |
@@ -415,6 +426,7 @@ Tick { gateway_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64 }
 - **PROP-INT-007（受け付けの空白）**：任意のゲートウェイの停止・再開と、任意の 202 の列で、20 秒を超えて 202 のない時間は、すべて空白に入る。空白は、読み直しても同じ範囲になる。
 - **PROP-INT-005（割り当て）**：任意の需要の配分で、全ゲートウェイの受けた量の 10 秒の和が `Q × 1.25 × 10` 秒ぶんを超えない。割り当ての中の組織は 429 を受けない（混雑 2 を除く）。
 - **PROP-INT-006（エージェントの待ち行列）**：任意の障害の長さと量で、捨てた数・送った数・残りの数の和が作った数と一致する。ディスクの持ち分を超えない。
+- **PROP-INT-008（断りが先に届く）**：任意の断りと書き込みの順序で、パーティションの水位が時刻 `x` を過ぎていれば、`x` 以前の断りはすべて読み終わっている。断りの区間は、読み直しても同じ範囲になる。
 
 結合・負荷：
 
@@ -430,7 +442,7 @@ Tick { gateway_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64 }
 | E2 | `msk-throughput-poc` | 5.4 節のレコードの大きさ、`Tick` の量、確定の p99 |
 | E2 | `intake-gateway-metrics` | 5.1〜5.4 節（ADR-0011、DT-INT-001・002、PROP-INT-001〜003） |
 | E2 | `ingest-watermarks` | 5.5 節（PROP-INT-004）。インジェスターの側は tsdb-storage-engine.md |
-| E2 | `tenant-quotas-and-backpressure` | 6 節（ADR-0012、PROP-INT-005） |
+| E2 | `tenant-quotas-and-backpressure` | 6 節（ADR-0012、PROP-INT-005・008） |
 | E2 | `agent-core` | 4.1、4.2、4.5〜4.7 節（ADR-0010、DT-INT-003、PROP-INT-006） |
 | E2 | `statsd-wire-format` | 4.3 節 |
 | E2 | `agent-containers-and-k8s` | 4.2 節 |
@@ -447,7 +459,7 @@ Tick { gateway_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64 }
 - **エージェントの待ち行列**：メモリー 32 MiB → ディスク 2 GiB、信号ごとの持ち分、新しいものを先に（ADR-0010）。
 - **要求の原子性**：パーティションごとのレコードで書き、一部の失敗は 503。メトリクスは後勝ちで冪等（ADR-0011）。Kafka のトランザクションは使わない。
 - **水位**：ゲートウェイの刻みと、ゲートウェイごとの最後の `t_in` の最小（ADR-0011）。2026-12-24 に、受け付けの空白を足した（[design-log.md](design-log.md)）。
-- **割り当て**：需要の割合で配り、Valkey がなければ均等（ADR-0012）。
+- **割り当て**：需要の割合で配り、Valkey がなければ均等（ADR-0012）。断ったことは評価に伝える（6.4 節。2026-12-24 の PM の決定）。
 - **StatsD の `h`・`ms`**：分布として送る。
 - **自動の更新**：MVP に含めない。
 

@@ -165,6 +165,7 @@ flowchart TB
 | ヘッダーとキー | 本家の名前を含む | `<Brand>-Api-Key`、`<brand>_ik_` | リポジトリ共通の ADR-0006 |
 | 分布のカスタムメトリクスの数え方 | 組ごとに 5。パーセンタイルを有効にするとさらに 5 | 1 系列を 5 と数え、パーセンタイルで足さない | 指数のヒストグラム 1 つで全パーセンタイルが出て、原価が変わらない（[ADR-0054](../decisions/0054-metering-units-and-host-counting.md)） |
 | StatsD の `h`・`ms` | エージェントで集計し、平均・個数・最大・中央値・95 パーセンタイルの gauge にする | 分布（指数のヒストグラム）にする | サーバーで任意のパーセンタイルを正しく合わせられる。本家の形は [Metric Types](https://docs.datadoghq.com/metrics/types/)（[ADR-0029](../decisions/0029-distribution-ingest-conversions.md)、[intake-and-agent.md](intake-and-agent.md) の 4.3 節） |
+| 本システムが止まったことの知らせ | **未検証** | 公表のページに加え、選んだ組織のオンコールのサービスへ心拍を送る | モニターが見ていないことは、鳴らないので気づけない（[notifications-and-integrations.md](notifications-and-integrations.md) の 7.7 節） |
 | 公開のダッシュボードの共有 | 公開・招待・埋め込みを持つ | 持たない。組織の中のリンクだけ | 法務の L1・L2・L7・L9 の後に別の ADR で決める（[ADR-0048](../decisions/0048-dashboard-sharing-scope.md)） |
 | ダッシュボードを描く権限 | 共有のダッシュボードは作った人の権限で見せる | 見る人の権限（データのアクセスの制限）で描く | 制限を回り込む経路を作らない（[ADR-0048](../decisions/0048-dashboard-sharing-scope.md)） |
 | 複合モニターのグループの合わせ | タグの値で合わせる | タグの鍵と値の組で合わせる | 違う意味のタグの値が偶然一致して誤って合わさるのを防ぐ（[ADR-0044](../decisions/0044-composite-monitors.md)） |

@@ -90,6 +90,7 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `rl:{u:<id>}:<action>:<window>` | ハッシュ | 満杯に戻るまで | トークンバケット `(tokens, updated_at_ms)`。利用者の行動 | `rl_take` | [ADR-0047](../../decisions/0047-rate-limit-token-buckets.md)（鍵の形はこの文書） |
 | `rl:{u:<id>}:app:<app_id>:<group>`・`rl:{a:<app_id>}:<group>`・`rl:ip:<prefix>:<group>`・`rl:global:<group>` | ハッシュ | 同上 | 利用者×アプリ、アプリ、IP、全体の桶 | 同上 | 同上 |
 | `usage:{app_id}:{yyyymm}:{unit}` | 数 | 62 日 | 月の計量 | `public-api` | [ADR-0048](../../decisions/0048-usage-plans-and-metering.md) |
+| `usage_seen:{app_id}:{user_id}:{list}` | 文字列 | 24 時間 | 前に返した範囲（古い ID、新しい ID）。`since_id` の重なりを数えないため | `public-api` | [api-and-rate-limits.md](../api-and-rate-limits.md) の 6.1 節 |
 | `vbatch:{batch_id}` | 文字列 | 10 分 | 閲覧のバッチの重複の印（`SET NX`） | `ingest` | [ADR-0024](../../decisions/0024-view-counts-ingest-and-approximation.md) |
 | `nu:{owner_id}` | 数 | 30 日 | 未読の数の写し | `notification-builder` | [ADR-0031](../../decisions/0031-read-state-and-visibility-rechecks.md) |
 | `nc:{owner_id}` | pub/sub | — | 未読の数の変化 | `notification-builder` → `gateway` | この文書 |

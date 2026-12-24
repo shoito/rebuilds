@@ -72,7 +72,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `intake-gateway-metrics` | メトリクスの API（JSON）、タグの正規化、系列の鍵、受け付けの窓、MSK の確定の後の 202（ADR-0002） |
 | `otlp-receiver` | OTLP の gRPC・HTTP（メトリクス・ログ・トレース）、資源の属性とタグの対応 |
 | `statsd-wire-format` | StatsD（タグの拡張）の解析（エージェントの中） |
-| `tenant-quotas-and-backpressure` | 組織ごとのトークンバケット、割り当ての配り直し、429・503 と `Retry-After`、全体の溢れでの優先（ADR-0003） |
+| `tenant-quotas-and-backpressure` | 組織ごとのトークンバケット、割り当ての配り直し、429・503 と `Retry-After`、全体の溢れでの優先（ADR-0003）、断ったことの記録 |
 | `agent-core` | エージェントの骨格（設定、送信、ディスクの待ち行列、送り直し）、ホストのメトリクス |
 | `agent-containers-and-k8s` | Docker・containerd・kubelet のメトリクス、DaemonSet、タグの自動の付与 |
 | `agent-log-tailing` | ファイルとコンテナのログの追跡、位置の記録、複数行 |
@@ -161,6 +161,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `chat-webhooks` | Slack・Microsoft Teams の受信の Webhook |
 | `generic-webhooks` | 汎用の Webhook、`<Brand>-Signature`（HMAC-SHA256） |
 | `oncall-integrations` | オンコールのサービス（PagerDuty・Opsgenie など）への発報と解決の同期 |
+| `customer-heartbeat` | 本システムの取り込み・評価・通知が動いている間だけ、利用者のオンコールへ送る心拍 |
 
 ### E9 ダッシュボード
 

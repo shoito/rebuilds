@@ -201,7 +201,7 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 
 | SQS | 送る側 → 受ける側 | 中身 |
 | --- | --- | --- |
-| `recording-events` | Composer・Recorder（`media-prod`）→ Worker（`prod`） | `{recording_id, org_id, event: compose_succeeded｜compose_failed｜recorder_failed, files?: [{kind, participant_id?, s3_key, bytes, sha256, duration_ms}]}`。Worker が `recordings`・`recording_files` を更新し、`recording.completed` を outbox に書く（2026-09-28 に決定） |
+| `recording-events` | Composer・Recorder（`media-prod`）→ Worker（`prod`） | `{recording_id, org_id, event: compose_succeeded｜compose_failed｜recorder_failed, files?: [{kind, participant_id?, s3_key, bytes, sha256, duration_ms}]}`。Worker が `recordings`・`recording_files` を更新し、`recording.completed` を outbox に書く（2026-09-28 に決定）。DB に書けない間（書き込み先が別のリージョンにある間）は読まない。読んで失敗を重ねると、失敗の置き場へ移るため |
 | `qos-summary` | Gateway → Worker | 4.3 節 |
 | `retention` | 定期の起動（EventBridge Scheduler）→ 保持のジョブ | `{kind, org_id}`。`scheduler_due_orgs` の結果を組織ごとに入れる |
 | `malware-scan-result` | GuardDuty（EventBridge）→ Worker | チャットのファイルと報告の添付の検査の結果 |

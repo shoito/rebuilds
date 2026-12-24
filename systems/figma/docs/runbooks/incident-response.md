@@ -55,7 +55,7 @@ SEV1 では、指揮者は手を動かさない。
    - 直近の変更のフラグを切る
    - 直近のデプロイ・ビルドの配信を戻す（[deploy-and-rollback.md](deploy-and-rollback.md)）
    - 問題のファイルの編集を止める（下の「ファイルの編集を止める」）
-   - 全体の編集を止める（`ops.multiplayer_read_only`）。Document Server は、受け取った変更を確定し、全ファイルを手放す。送っている途中の編集は各自の画面に残り、解いた後に確定する（[multiplayer.md](../architecture/multiplayer.md) の 13 節）。止めている間は、開いている画面は残るが、新しくは開けない。閲覧だけを続けられるようにするかは決まっていない（[open-decisions.md](../../../../docs/open-decisions.md) の DOC-245）
+   - 全体の編集を止める（`ops.multiplayer_read_only`）。Document Server は、受け取った変更を確定し、全ファイルを手放す。送っている途中の編集は各自の画面に残り、解いた後に確定する（[multiplayer.md](../architecture/multiplayer.md) の 13 節）。止めている間も、開いている画面はそのまま残る。新しく開いた人には、最後のチェックポイントが時刻つきで出る（編集はできない。同じ節）。見せてはいけない理由があるときだけ、`ops.static_view_enabled` も切る
    - 容量を増やす
 3. **ジャーナル・チェックポイント・ログを消さない、書き換えない。** 証拠であり、回復の材料である。修復は、新しい変更として当てる。
 4. **ファイルの中身を見ない。** 調べるのは ID・数・大きさ・時刻だけ。中身を見る必要があれば、所有者の同意と Ops の責任者の承認を得て、監査の記録を残す（[security.md](../architecture/security.md) の 8 節）。

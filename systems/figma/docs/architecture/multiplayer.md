@@ -372,7 +372,7 @@ ADR-0011。
 ### 12.3 人が集まるファイル
 
 - 参加（編集と閲覧の合計）は 500 人、編集は 200 人まで。本家と同じ（2 節）。
-- 500 人を超えて入った人は、**動かないバージョン**を見る。最新のチェックポイントを読み込み、`Committed` と在席を受けない。「最新にする」ボタンで読み込み直す。閲覧で 500 人に達していても、編集の権限のある人は 20 人まで、通常の参加として入れる。
+- 500 人を超えて入った人は、**動かないバージョン**を見る。最新のチェックポイントを `GET /files/{id}/view`（[file-storage-and-history.md](file-storage-and-history.md) の 8.3 節）で読み込み、`Committed` と在席を受けない。「最新にする」ボタンで読み込み直す。閲覧で 500 人に達していても、編集の権限のある人は 20 人まで、通常の参加として入れる。
 - 1 ファイルの処理の見積もり（S1）：編集者 200 人がそれぞれ 20Hz で送ると毎秒 4,000 `ChangeSet`。1 件の検証と適用を 10µs とすると、file actor の CPU は 1 秒あたり 40ms。ジャーナルは group commit の中で同じ鍵をまとめるので（[file-storage-and-history.md](file-storage-and-history.md) の 4.3 節）、書き込みの量は変わった鍵の数で決まる。
 - DynamoDB の 1 パーティションは、書き込みを毎秒 1,000 単位（1 単位は 1 KB）まで出す設計である（[Best practices for designing and using partition keys](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html)）。トランザクションの書き込みは 2 倍の単位を使う（[Constraints in Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html)）。いずれも 2026-09-27 に確認。1 ファイルのジャーナルは 1 つのパーティションキーで、ソートキー（`seq`）は増える一方なので、書き込みは末尾の 1 つのパーティションに集まる。DynamoDB は頻繁に使われる項目を分けて置き直すが、ソートキーが単調に増える項目の集まりは、ソートキーで分けない（[DynamoDB burst and adaptive capacity](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html)、2026-09-27 に確認）。1 ファイルの書き込みは予算（毎秒 400 単位）で数え、使った割合が 50%・80% を超えたら、クライアントのまとめの間隔を 100ms・200ms に広げ、100% では確定を遅らせる（Document Server が `Welcome` と `RoleChanged` の `batch_interval_ms` で指示する。[ADR-0052](../decisions/0052-journal-throughput-and-hot-file-budget.md)、[capacity.md](capacity.md) の 4.2 節）。
 - 在席の送信の量：参加 500 人、100ms ごと、1 項目 40 バイトで、1 回の `PresenceBatch` は最大約 8 KB。Gateway が 10 台なら、Document Server の送信は毎秒約 800 KB。Gateway の側は、1 接続あたり毎秒 80 KB になる。
@@ -389,12 +389,19 @@ ADR-0011。
 | 割り当てられたタスクが、ファイルを持っていない | 開けない | `not_held` を返し、Router が割り当て直す（[infrastructure.md](infrastructure.md) の 5.2 節） |
 | 二重の持ち主 | 片方のジャーナルの書き込みが失敗する | 失敗した方は `Kick(owner_changed)` を送り、状態を捨てる（[file-storage-and-history.md](file-storage-and-history.md) の 4.4 節） |
 | ジャーナルが遅い・スロットリング | 確定が遅れる。`pending` が伸びる | 再試行。10 秒書けなければ、ファイルを手放す（同上） |
-| 運用で全体の編集を止めた（`ops.multiplayer_read_only`） | 編集が確定しない。画面に「オフライン」と未確定の件数が出る | Document Server は、新しい `Changes` を拒否せずに、読むのをやめる。受け取った分を確定し、チェックポイントを書いて手放し（`released`）、`Kick(server_shutdown, retry_after_ms)` を送る。Gateway は、解くまで新しい接続にも同じ `Kick` を返す（再開の前に確かめるため、合成のボットの組織は除く）。編集は `pending` に残り、解いた後に送り直されて確定する |
+| 運用で全体の編集を止めた（`ops.multiplayer_read_only`） | 編集が確定しない。画面に「オフライン」と未確定の件数が出る。新しく開いた人には、動かないバージョンが出る（表の下） | Document Server は、新しい `Changes` を拒否せずに、読むのをやめる。受け取った分を確定し、チェックポイントを書いて手放し（`released`）、`Kick(server_shutdown, retry_after_ms)` を送る。Gateway は、解くまで新しい接続にも同じ `Kick` を返す（再開の前に確かめるため、合成のボットの組織は除く）。編集は `pending` に残り、解いた後に送り直されて確定する |
 | 1 つの接続が遅い（送信の待ちが伸びる） | Gateway のメモリが伸びる | 8 MiB か 5 秒で `Kick(resync_required)` |
 | クライアントのバグで不正な変更を送り続ける | 拒否が続く | 1 分に 100 回の拒否で `Kick`。拒否の理由をエラーの報告に送る（中身を含めない） |
 | WASM とサーバーの `doc-model` のバージョンが違う | 結果が食い違う | ADR-0053 の 3 つのバージョンの照合で、互換の外だけ `Kick(version_mismatch)`。結果を変える規則は文書のフラグ（`Welcome.features`）で全員そろえる |
 
 > 2026-12-24 の注記：前は、全体の編集を止めている間の `Changes` を `Reject` していた。中身に誤りのない編集が、送っている途中だったというだけで、本人の画面から消える。
+
+**全体の編集を止めている間の閲覧**（2026-12-24 の PM の決定）：まだ何も出していない画面が `Kick(server_shutdown)` を受けたら、クライアントは、最後のチェックポイントを**動かないバージョン**（12.3 節）として読む。編集はできない。画面には「編集を止めています。12 時 3 分の状態です」のように、チェックポイントの時刻を出す。
+
+- **もう開いている画面は、動かないバージョンに替えない。** 替えると、未確定の編集が消える。
+- `retry_after_ms` ごとにつなぎ直す。つながったら `LoadPlan` で初めから読み込む。動かないバージョンの `seq` を、`resume` の `last_seq` に使わない。
+- Document Server が落ちた直後に止めたファイルでは、チェックポイントが、確定した最後の変更より 60 秒ほど古いことがある。時刻を出すのは、このためである。
+- 大阪への切り替えと戻しの間は出さない（`ops.static_view_enabled` を切る。[disaster-recovery.md](../runbooks/disaster-recovery.md)）。大阪でファイルを作り直した後に、東京のチェックポイントが遅れて届くことがある。それを見せると、どこにも残らない編集を見せる。
 
 ## 14. セキュリティ
 
@@ -445,6 +452,7 @@ ADR-0011。
 | 18 | A が変更を送る → 届く前に、全体の編集を止める → 解く → A が再接続する | A の変更が確定する |
 | 19 | 文書のフラグの割合を上げる → 持ち主が変わる → A が再接続する | 作り直した状態も A の画面も、確定した時と同じ |
 | 20 | A がオフラインで変える → そのファイルの編集を止める（`maintenance`）→ A が再接続する → 解く | A の変更が確定する |
+| 21 | A の編集が未確定のまま、全体の編集を止める → B が同じファイルを開く → 解く | B には、最後のチェックポイントが時刻つきで出る。A の画面は替わらず、解いた後に A の変更が確定する |
 
 ### 15.2 決定表
 

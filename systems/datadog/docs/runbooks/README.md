@@ -182,7 +182,7 @@ flowchart LR
 - **社内の利用（ドッグフーディング）**：本システムの指標を、本番の別のセルの社内の組織にも写してよい。ダッシュボードとトレースでの調査に使うが、呼び出しと SLO の判定には使わない。同じセルの社内の組織には写さない（そのセルの障害で同時に止まる）。
 - **Grafana**：Amazon Managed Grafana は大阪のリージョンで提供されていない（[Supported Regions](https://docs.aws.amazon.com/grafana/latest/userguide/what-is-Amazon-Managed-Service-Grafana.html)、2026-10-09 に確認）。selfmon を東京に依存させないため、Grafana（OSS）を selfmon の大阪の Fargate で動かす。AMP（大阪で提供）と CloudWatch を読む。
 - **依存の向き**：自己監視のアカウントは、本番のアカウントのどの部品にも依存しない（DNS・IdP・秘密の置き場所を分ける）。本番の障害の調査の手順は、自己監視のアカウントの Grafana から始める。
-- **訓練**：四半期ごとに、検証のセルで本システムのモニターの評価と通知を止め、外からの見張りの呼び出しが届くことを確かめる（E13 の `self-monitoring-drill`）。
+- **訓練**：四半期ごとに、検証のセルで本システムのモニターの評価と通知を止め、外からの見張りの呼び出しが届くことと、見張りの組織への心拍が途切れることを確かめる（E13 の `self-monitoring-drill`）。
 
 ## 6. 定期作業
 

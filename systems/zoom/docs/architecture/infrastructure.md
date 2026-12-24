@@ -230,6 +230,7 @@ AWS の上の構成。アカウントとネットワーク、メディアのリ�
 ### 8.3 リージョンの障害（東京）
 
 - 目標：新しい会議の開始と参加を、切り替えの判断から 1 時間以内に大阪で受ける（RTO 1 時間）。Aurora の RPO 1 分（2026-09-27 に推奨案で確定）。
+- 計画した切り替え（東京へ戻す時と、年 1 回の本番の切り替え）でも、会議を閉じ、移った先で入り直してもらう（2026-12-24 の PM の決定。[disaster-recovery.md](../runbooks/disaster-recovery.md) の G）。
 - 進行中の会議は守らない。東京の Media Node が生きていればメディアは続くが、制御は戻らない。クライアントは 60 秒でシグナリングが戻らなければ、入り直しの画面を出す。
 - 大阪の Media Node は平時 3 台。切り替えで最大を上げる。大阪の EC2 の在庫は保証されないので、受けられる同時の参加者の数を訓練で測り、運用の上限にする。
 - 大阪で使えない・劣るもの：c7gn・c8gn（c6gn で代える）、Amazon Transcribe（大阪には batch・streaming のどちらの受け口もない。[Amazon Transcribe endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/transcribe.html)、2026-09-27 に確認。大阪で受けている間は、ライブ字幕と会議の後の文字起こしを止める。東京の外の別のリージョン（ソウルなど）へ音声を送る代わりの経路は、外国にある第三者への提供（intent.md の L6）の結論まで作らない）、進行中の録画の未合成の区切り。
@@ -383,7 +384,7 @@ Media Node と TURN だけを国内の Edge（東京と大阪のコロケーシ�
 | E2 | `signaling-via-cloudfront` | 2.1 節。WebSocket を CloudFront に通し、長い接続を試す |
 | E7 | `predictive-scaling` | 3.4 節の予定の会議からの予測と、スケジュールのアクション |
 | E10 | `osaka-media-standby` | 8.3 節の大阪の最小の構成と、月次の確認 |
-| E10 | `dr-drill-region` | 8.3 節の訓練 |
+| E10 | `dr-drill-region` | 8.3 節の訓練と、計画した切り替えの道具（告知、閉じる命令、残りの確かめ） |
 | E12 | `edge-evaluation` | 12.3 節の比較を、見積もりの取得と PoC で確かめる |
 
 ## 14. 未解決の問い

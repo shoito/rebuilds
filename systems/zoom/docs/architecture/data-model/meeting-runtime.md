@@ -160,7 +160,7 @@ erDiagram
 | `opened_at` | `timestamptz` | NO | `now()` | Open になった時刻 |
 | `started_at` | `timestamptz` | YES | | Live になった時刻（主催者が入った、か `join_before_host`） |
 | `ended_at` | `timestamptz` | YES | | |
-| `end_reason` | `text` | YES | | `host_ended` / `api_ended` / `empty` / `time_limit` / `suspended_org` / `failover_lost` |
+| `end_reason` | `text` | YES | | `host_ended` / `api_ended` / `empty` / `time_limit` / `suspended_org` / `failover_lost` / `region_moved`（計画した切り替え） |
 | `peak_participants` | `integer` | NO | `0` | 同時の参加者の最大 |
 | `usage_aggregated_at` | `timestamptz` | YES | | 利用の集計に足した時刻（I-23） |
 | `created_at` | `timestamptz` | NO | `now()` | |
@@ -174,7 +174,7 @@ erDiagram
   - `(org_id, meeting_id, opened_at DESC)`：会議の開催の一覧（`GET /v1/meetings/{id}/instances`）。
   - `(org_id, opened_at)`：レポートの会議の一覧（期間の指定）。
   - `(org_id, ended_at) WHERE ended_at IS NOT NULL AND usage_aggregated_at IS NULL`：毎時の集計。
-- 書く主体：Actor（作成、状態、`locked`、`waiting_room`、`peak_participants`。2.10 節の形）、Worker（`usage_aggregated_at`）。持ち主のいない開催は Worker が見つけ、Actor に閉じさせる（[signaling-and-meetings.md](../signaling-and-meetings.md) の 5.1 節）。東京の障害で残った開催は、切り替えの手順が `failover_lost` で閉じる（[disaster-recovery.md](../../runbooks/disaster-recovery.md) の B）。
+- 書く主体：Actor（作成、状態、`locked`、`waiting_room`、`peak_participants`。2.10 節の形）、Worker（`usage_aggregated_at`）。持ち主のいない開催は Worker が見つけ、Actor に閉じさせる（[signaling-and-meetings.md](../signaling-and-meetings.md) の 5.1 節）。東京の障害で残った開催は、切り替えの手順が `failover_lost` で閉じる（[disaster-recovery.md](../../runbooks/disaster-recovery.md) の B）。計画した切り替えでは、移る前に、Actor が `region_moved` で閉じる（同じ文書の G）。
 - 分割：しない（部分一意の索引のため。[data-model.md](../data-model.md) の 2.9 節）。
 - 保持：12 か月（[security.md](../security.md) の 9 節）。録画・文字起こしが残る開催は、それらが消えるまで残す（I-16）。
 - S1 の規模：1 日約 4 万行、12 か月で約 1,500 万行。

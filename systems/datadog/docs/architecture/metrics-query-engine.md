@@ -203,7 +203,7 @@ flowchart LR
 
 ### 5.6 不完全と水位
 
-- 応答の `meta` に、組織の水位 `F`（[intake-and-agent.md](intake-and-agent.md) の 5.5 節）、使った層、`interval_adjusted`、`incomplete` の理由（`shard_unavailable`、`beyond_watermark`、`pending_metadata`、`series_limit`）を入れる。
+- 応答の `meta` に、組織の水位 `F`（[intake-and-agent.md](intake-and-agent.md) の 5.5 節）、使った層、`interval_adjusted`、`incomplete` の理由（`shard_unavailable`、`beyond_watermark`、`pending_metadata`、`series_limit`、`intake_gap`、`quota_refused`）、断った割合 `refused_pct` を入れる。
 - 窓の終わりが `F` より先なら `beyond_watermark`。モニターはこれを見て待つか不完全として扱う（[ADR-0008](../decisions/0008-monitor-evaluation-model.md)）。ダッシュボードは最後の区間を薄く描く。
 
 ## 6. 結果のキャッシュ（ADR-0026）

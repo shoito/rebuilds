@@ -126,7 +126,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- |
 | AZ の障害の訓練（`media-staging`。負荷のボットで会議を載せ、1 つの AZ の Media Node を全部止める） | 四半期 | [disaster-recovery.md](disaster-recovery.md) の F（合格基準は [quality.md](../quality.md) の 4.3 節） |
 | 東京のリージョンの障害の訓練（staging・`media-staging`。RTO 1 時間、大阪で受けられる参加者の数） | 四半期 | 同上 |
-| 本番の switchover（大阪で受けて戻す） | 年 1 回 | 同上 |
+| 本番の switchover（大阪で受けて戻す。会議を閉じ、入り直してもらう） | 年 1 回 | [disaster-recovery.md](disaster-recovery.md) の G |
 | PITR からの復元 | 四半期 | 同上 |
 | 大阪の待機の構成の確認 | 月次 | [infrastructure.md](../architecture/infrastructure.md) の 8.4 節 |
 | Actor・Media Node・Valkey・TURN の障害の注入 | 週次（`media-staging`） | [delivery.md](../architecture/delivery.md) の 2.3 節 |

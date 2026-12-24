@@ -40,7 +40,7 @@
 - 古い `epoch` のカーソルは 409 `reset`。`reset` の応答の `retry_after` で、端末の読み直しを 2 時間の窓に散らす（[capacity.md](../architecture/capacity.md) の 3.3 節）。全端末の読み直しの完了の目標は 4 時間。
 - `pending` のリビジョンのダウンロードは 503 `content_pending`。手元のファイルのハッシュが合う端末が、アップロードのセッションで欠けたブロックを送り、そろえば `ready` に戻る。バッチが写したものは、`batch-runner` が元のテナントから写し直す。`dr-content-check` の残りの数を見る。
 - outbox は大阪の `relay` が未送信の行から流し直す。Worker と Webhook は重複を受けても同じ結果になる。
-- 検索は、索引を空から作り直すまで止める（`ops.search_enabled`）。OpenSearch のドメインを大阪に作り、**新しい番号の索引で**作り直しを始める（[search.md](../architecture/search.md) の 7 節）。前の番号のまま始めると、`index_checkpoints` が「入れ終えた」と言うので、前からあるファイルが 1 つも入らない。
+- 検索は、索引が戻るまで止める（`ops.search_enabled`）。OpenSearch のドメインを大阪に作り、`lost_since` より前に始めた最も新しいスナップショットから、**新しい番号の索引に**戻す。目録の `behind_since` から後のジャーナルを読み直す（[search.md](../architecture/search.md) の 7 節）。使えるスナップショットがなければ、空から作り直す。前の番号のまま始めると、`index_checkpoints` が「入れ終えた」と言うので、前からあるファイルが 1 つも入らない。
 
 ### 失った範囲
 
@@ -58,7 +58,7 @@
 2. 東京の `blocks` へ、大阪で受けたブロックが大阪 → 東京の CRR で写ったことを確かめる。東京に残っていたブロックで `pending` の残りを埋める。
 3. 計画作業として、平日の利用の少ない時間に Aurora の switchover（RPO 0）で戻す。番号が保たれるので `epoch` を上げない。
 4. CloudFront のオリジンを東京へ戻す。大阪を待機の大きさへ戻す。
-5. 東京に残った検索の索引と Valkey の中身は使わない。検索は、また新しい番号の索引で作り直す。Valkey は空にしてから開く。
+5. 東京に残った検索の索引と Valkey の中身は使わない。検索は、戻す前に、大阪のスナップショットから新しい番号の索引を作っておく。Valkey は空にしてから開く。
 
 ## 訓練の合格基準
 

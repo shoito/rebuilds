@@ -155,7 +155,7 @@ erDiagram
 | `risk_score` | `real` | NULL | — | 解放の時の乗っ取りの点 |
 | `outbound_verdict` | `text` | NULL | — | `pass`・`suspect`・`block` |
 | `signed_blob_prefix` | `bytea` | NULL | — | DKIM の署名のヘッダーと、7 ビットに直したときの前置き（1 回だけ署名） |
-| `client_op_id` | `uuid` | NULL | — | 端末が「送信」を押すごとに作る ID（JMAP の `<brand>:operationId`）。SMTP とシステムの送りは NULL |
+| `client_op_id` | `uuid` | NULL | — | 端末が「送信」を押すごとに作る ID（JMAP の `<brand>:operationId`）。SMTP とシステムの送りは NULL。切り替えで失った送信を送り直すときは、元の `submission_id` |
 | `created_modseq` | `bigint` | NOT NULL | — | |
 | `released_at` | `timestamptz` | NULL | — | 関門を通った時刻 |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -176,7 +176,7 @@ erDiagram
 | `recipient_domain` | `text` | NOT NULL | — | |
 | `is_internal` | `boolean` | NOT NULL | — | 本システムの中の宛先（MTA を通らない） |
 | `mx_group` | `text` | NULL | — | 外の宛先の組 |
-| `state` | `text` | NOT NULL | `'queued'` | `queued`・`delivered`・`deferred`・`bounced`・`expired`・`canceled` |
+| `state` | `text` | NOT NULL | `'queued'` | `queued`・`delivered`・`deferred`・`bounced`・`expired`・`canceled`・`unknown`（リージョンの切り替えで失った送信を戻したもの。届いたか分からない。[infrastructure.md](../infrastructure.md) の 7.4 節） |
 | `bounce_class` | `text` | NULL | — | 11 の種類（[ADR-0020](../../decisions/0020-bounces-dsn-srs-and-feedback-loops.md)） |
 | `status_code` | `text` | NULL | — | 拡張の状態のコード（`5.1.1` など）。応答の文は持たない |
 | `attempts` | `smallint` | NOT NULL | `0` | |
@@ -187,7 +187,7 @@ erDiagram
 
 - キー：PK `(tenant_id, account_id, submission_id, recipient_hmac)`。FK → `submissions`（`CASCADE`）。
 - 索引：`(tenant_id, account_id, submission_id) WHERE state IN ('queued','deferred')` — 終わっていない宛先（送信の待ちの参照を外す判定）。`(next_attempt_at) WHERE state IN ('queued','deferred')` — 毎時の突き合わせ（SQS の欠けの作り直し）の X4 の発見の索引。`submissions.state = 'released'` の行だけを使う。
-- CHECK：`state IN (…)`、`state <> 'bounced' OR bounce_class IS NOT NULL`。終わった状態（`delivered`・`bounced`・`expired`・`canceled`）から動かさない（トリガー）。
+- CHECK：`state IN (…)`、`state <> 'bounced' OR bounce_class IS NOT NULL`。終わった状態（`delivered`・`bounced`・`expired`・`canceled`）から動かさない（トリガー）。`unknown` からは `canceled` へだけ動く。
 - S1 の量：1 日約 600 万行（1 通 2 宛先）、30 日で約 1.8 億行。
 
 ### 2.3 `account_send_risk`
