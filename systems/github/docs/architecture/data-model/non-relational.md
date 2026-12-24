@@ -51,7 +51,7 @@
 | --- | --- | --- | --- | --- |
 | `perm:{user_id}:{repo_id}:{epoch}` | string | 実効のロールと、ブロック・方針の結果 | 5 分 | `packages/authz`。`epoch` は `permission_epochs` の世代を連ねた値 |
 | `authz:revocations`（チャネル） | pub/sub | 失効したトークンのハッシュ | — | 失効の API が送り、各タスクのメモリのキャッシュ（30 秒）を消す |
-| `route:{repo_id}` | hash | `network_id`、`healthy` の複製のノード、`checksum`、`version` | 5 秒 | Git フロントエンド・Web・API。ノードの喪失は `route:invalidate` のチャネルで即時に消す |
+| `route:{repo_id}` | hash | `network_id`、`healthy` の複製のノード（チェックサムは入れない。DB の writer から読む） | 5 秒 | Git フロントエンド・Web・API。ノードの喪失は `route:invalidate` のチャネルで即時に消す |
 | `rl:{resource}:{subject}` | string | GCRA の TAT | 割り当ての周期 | レート制限。`resource` は `core`・`graphql`・`search`・`git` など |
 | `rlc:{subject}` | sorted set | 進行中の要求（同時の要求の上限 100） | 60 秒 | レート制限 |
 | `notify:email:{user_id}`、`notify:email:{user_id}:{thread_id}` | string | メールのトークンバケット | 1 時間 | 通知の送信。使えなければ制限なしで送る |
@@ -60,7 +60,7 @@
 | `diffstats:{network_id}:{merge_base_sha}:{head_sha}:{opts_hash}` | string（圧縮） | 差分のファイルの一覧と行数 | 7 日（追い出しだけ） | PR の画面。本文は S3（3 節） |
 | `mergeability:lock:{network_id}:{base_sha}:{head_sha}` | string | 計算中の Worker | 15 秒 | 同じキーの計算を 1 つにまとめる |
 | `codeowners:{repo_id}:{blob_sha}` | string | 解析した CODEOWNERS | 1 日 | PR の Worker |
-| `aq:{label}:owners` | sorted set | 待ちのある持ち主（Deficit Round Robin の順） | なし | Scheduler。失ったら `workflow_jobs` から作り直す |
+| `aq:{label}:owners` | sorted set | 待ちのある持ち主（Deficit Round Robin の順） | なし | Scheduler。30 秒ごとに `workflow_jobs` の `queued` と比べ、ないものを足す（失ったときも同じ） |
 | `aq:{label}:{owner_id}` | list | 持ち主の `queued` のジョブの ID（FIFO） | なし | Scheduler・Broker |
 | `aq:deficit:{label}` | hash | 持ち主ごとの deficit | なし | Scheduler |
 | `alog:{job_id}` | stream | ライブのログ（直近 10,000 行） | 1 時間 | Log service が `XADD`、画面が SSE で読む（`can()` の後） |
@@ -81,7 +81,7 @@
 | `<brand>-objects`（東京、大阪へ複製） | `releases/{repo_id}/{release_id}/{asset_id}`、`attachments/{repo_id}/{uuid}`、`avatars/{owner_id}/{sha256}` | リリースの成果物、Issue・PR の添付、アバター | リポジトリの消去で前方一致で消す | 正本 |
 | `<brand>-diff-cache`（東京） | `diffs/{network_id}/{merge_base_sha}/{head_sha}/{opts_hash}/{path_sha256}` | ファイルごとの差分の本文 | 30 日 | キャッシュ |
 | `<brand>-bundles`（東京、CloudFront） | `bundles/{repo_id}/{creation_token}.bundle` | bundle-uri の bundle（公開のリポジトリだけ） | `repository_bundles` に従う | キャッシュ |
-| `<brand>-code-index`（東京） | `code-index/{repo_id}/{commit_sha}/{shard_no}.zoekt` | Zoekt のシャード | 置き換えで消す | キャッシュ |
+| `<brand>-code-index`（東京） | `code-index/{repo_id}/{commit_sha}-{repo_version}/{shard_no}.zoekt` | Zoekt のシャード | 置き換えで消す | キャッシュ |
 | `<brand>-hook-payloads`（東京） | `payloads/{yyyy-mm-dd}/{guid}.json.zst` | Webhook のペイロード（事象の時点の写し） | 3 日 | 再配信の元 |
 | `<brand>-events`（東京） | `events/{repo_id}/{version}.json.zst` | `updates` が 1,000 件を超えた `repository.refs_updated` の本体 | 7 日 | Event の一部 |
 | `<brand>-inbound-email`（東京） | `inbound/{message_id}` | SES が受けたメールの原本 | 7 日 | 再処理の元 |
@@ -98,7 +98,7 @@
 
 ### 4.1 OpenSearch の `issues`（別名。実体は `issues-v1`）
 
-Issue と PR を 1 つのインデックスに置く。ルーティングのキーは `repo_id`。書き込みは `search_version` を外部のバージョンにする。
+Issue と PR を 1 つのインデックスに置く。ルーティングのキーは `repo_id`、文書の ID は `{repo_id}:{issue_id}`。書き込みは `search_version` を外部のバージョンにし、いつも文書の全体を書く（[search.md](../search.md) の 5.3 節）。
 
 | 項目 | 型 | 備考 |
 | --- | --- | --- |
@@ -116,7 +116,8 @@ Issue と PR を 1 つのインデックスに置く。ルーティングのキ�
 | `language` | keyword | リポジトリの主な言語 |
 | `created_at`、`updated_at`、`closed_at`、`merged_at` | date | |
 | `comments_count`、`reactions_count` | integer | |
-| `search_version` | long | |
+| `repo_version` | long | 文書を作った時点の `repositories.search_version` |
+| `search_version` | long | `issues.search_version` と `repositories.search_version` の和 |
 | `deleted` | boolean | tombstone。7 日後に消す |
 
 ### 4.2 OpenSearch の `repos`（別名。実体は `repos-v1`）
@@ -131,12 +132,13 @@ Issue と PR を 1 つのインデックスに置く。ルーティングのキ�
 | `stars`、`forks`、`size` | integer | |
 | `archived`、`is_fork`、`is_template` | boolean | |
 | `created_at`、`pushed_at` | date | |
-| `search_version` | long | リポジトリの行の更新ごと |
+| `repo_version` | long | 文書を作った時点の `repositories.search_version` |
+| `search_version` | long | `repositories.search_version` と `repository_stats.search_version` の和 |
 
 ### 4.3 Zoekt のシャード
 
 - 1 つのリポジトリのデフォルトブランチの内容を、1 つ以上のシャード（1 つ 4 GB 未満）にする。
-- シャードのリポジトリの属性に、`repo_id`、`owner_id`、`visibility`、`enterprise_id`、`archived`、`fork`、`stars`、`full_name`、`commit_sha` を持たせる。router は権限の条件を、これらと `RepoIDs`（roaring のビットマップ）の条件の木に変える。
+- シャードのリポジトリの属性に、`repo_id`、`repo_version`、`owner_id`、`visibility`、`enterprise_id`、`archived`、`fork`、`stars`、`full_name`、`commit_sha` を持たせる。router は権限の条件を、これらと `RepoIDs`（roaring のビットマップ）の条件の木に変える。
 - ファイルの属性に `language`、`vendored`、`generated` を持たせる（`is:vendored`・`is:generated`）。
 
 ## 5. Event
@@ -156,6 +158,7 @@ outbox の行（[platform.md](platform.md)）が Relay で SQS のメッセー�
 ```
 
 - メッセージ属性に `traceparent` を入れる（[observability.md](../observability.md) の 2 節）。
+- 検索が受け手の Event の `payload` には、変更の直後の `search_version`（Issue・PR は `issues`、リポジトリは `repositories` の値）も入れる。indexer が、読んだ行が追いついているかを確かめるため（[search.md](../search.md) の 5.3 節）。
 - `event_id` は `outbox.id`。受信箱の `last_event_id`、メールの冪等の記録の `event_id` に使う。
 
 ### 5.2 主な Event の `payload`
@@ -167,8 +170,9 @@ outbox の行（[platform.md](platform.md)）が Relay で SQS のメッセー�
 | `membership.changed` | `scope`（`org`・`team`・`repo`）、`scope_id`、`user_id`、前後のロール | — | 権限のキャッシュ、Webhook の `member`・`membership`、非公開の fork の削除 |
 | `issue.opened`・`edited`・`closed`・`reopened`・`deleted`・`transferred`・`labeled`・`assigned` など | `issue_id`、`number`、`actor_id`、`changes` | — | 通知、検索、Webhook |
 | `issue_comment.created`・`edited`・`deleted` | `issue_id`、`comment_id`、`actor_id` | — | 通知、検索、Webhook |
+| `label.edited`・`milestone.edited`・`issue_type.edited` | `label_id`・`milestone_id`・`type_id`、前後の名前 | — | 検索（付いている Issue の番号を上げて流す）、Webhook |
 | `pull_request.<action>` | `pull_request_id`、`number`、`seq`、`actor_id`。`synchronize` は `before`・`after` | PR ごとの `seq` | 通知、検索、Webhook、Actions |
-| `pull_request_review.<action>`・`pull_request_review_comment.<action>`・`pull_request_review_thread.<action>` | `pull_request_id`、`review_id`・`comment_id`・`thread_id`、`seq` | PR ごとの `seq` | 通知、Webhook |
+| `pull_request_review.<action>`・`pull_request_review_comment.<action>`・`pull_request_review_thread.<action>` | `pull_request_id`、`review_id`・`comment_id`・`thread_id`、`seq` | PR ごとの `seq` | 通知、検索（レビューの状態）、Webhook |
 | `merge_group.checks_requested`・`destroyed` | `group_id`、`base_ref`、`head_sha`、`base_sha` | — | Actions、Webhook |
 | `check_run.<action>`・`check_suite.<action>`・`status.created` | `check_run_id` など、`head_sha` | — | PR の判定、自動マージ、merge queue、Webhook |
 | `workflow_run.<action>`・`workflow_job.<action>` | `run_id`・`job_id`、`status`、`conclusion` | — | チェック、通知（`ci_activity`）、Webhook |

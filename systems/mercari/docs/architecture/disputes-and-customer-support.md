@@ -66,9 +66,10 @@
 | `chargeback` | system | `paid`〜`received`、完了の後 | 高 |
 | `carrier_exception` | system | `shipped`・`delivered` | 中 |
 | `moderation` | system（T&S の措置） | `shipped`・`delivered` | 高 |
+| `cancel_no_response`（キャンセルの申し出に、相手が 48 時間答えない） | system | `cancel_requested` | 低 |
 
 - 報告は取引の画面から、種類・本文・写真（10 枚まで、写真の処理は listings-and-photos の領域と同じ形で位置情報を消す）で出す。本文と写真は案件にだけ置き、取引のメッセージには出さない。
-- 報告で DT-TXN-001 の行 20（system の種類は行 21・29・30）を通し、取引を `disputed` にする。1 つの取引に開いている紛争の案件は 1 つ。2 つ目の報告は同じ案件に足す。
+- 報告で DT-TXN-001 の行 20（system の種類は行 21・27・29・30）を通し、取引を `disputed` にする。1 つの取引に開いている紛争の案件は 1 つ。2 つ目の報告は同じ案件に足す。
 - `received` 以降は報告を受けない。受取評価の後の問題は問い合わせ（9 節）にする。完了の後のチャージバックは、取引の状態を変えずに案件だけを開く。
 
 ## 5. 紛争の案件（[ADR-0059](../decisions/0059-dispute-cases-and-sla-timers.md)）
@@ -97,7 +98,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `first_response_due_at` | `open` | 24 時間（優先度 高 は 4 時間） | 待ち行列の先頭へ、CS の責任者に通知 |
 | `party_response_due_at` | `awaiting_party` | 48 時間 | `under_review` に戻し、「応答なし」の印を付ける |
-| `return_ship_due_at` | `awaiting_return` | 7 日（返送の QR の発行から） | `under_review` に戻し、「返送なし」の印 |
+| `return_ship_due_at` | `awaiting_return` | 7 日（返送の QR の発行から） | 返送の受け付けを運送会社で閉じ、閉じられたら `under_review` に戻して「返送なし」の印（6.3 節） |
 | `return_confirm_due_at` | 返送の配達 | 48 時間（売り手の受け取りの確かめ） | `under_review` に戻し、「確かめなし」の印 |
 | `resolution_target_at` | `open` | 7 日 | 責任者に通知。超えた案件の数を SLI にする |
 | `chargeback_evidence_due_at` | チャージバックの開始 | 提供者の期限の 2 営業日前 | 責任者と財務に通知 |
@@ -133,6 +134,8 @@ stateDiagram-v2
 | `partial_refund`（額） | 行 36（`received`、`refund_amount`） | 完了で settle（買い手へ額、残りを売り手へ） | 完了で売り切れ |
 | `cancel_refund` | 行 37（`cancelled`） | refund（全額） | 発送の後は停止（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 
+- チャージバックの結果が出るまで、どの結論も出せない（DT-TXN-001 の行 34a）。結果が出たら、[payments-and-escrow.md](payments-and-escrow.md) の 10.1 節の表で決める。
+- 一部の返金の、買い手に戻す手段の順は、同 9 節（カードかコンビニ払いが先、残高が後）。
 - 一部の返金の settle：残りの代金（価格 − 返金の額）に、[ledger-and-proceeds.md](ledger-and-proceeds.md) の 5.1 節の式（販売の手数料と送料）を当てる。売り手の売上金が負になる額は選べない（それなら `cancel_refund`）。
 - 一部の返金は、買い手と売り手の両方の同意（案件に記録）を要する。片方が同意しなければ、`cancel_refund`（返送つき）か `treat_received` にする。
 
@@ -165,7 +168,7 @@ stateDiagram-v2
 | 8 | `not_as_described`・`wrong_item`・`damaged`（梱包） | 写真が説明と違うことを示す | 返送（`awaiting_return`）→ 返送の配達と売り手の確かめで `cancel_refund` | 返送の送料は MVP では本システムが持つ。売り手の責めの印を T&S へ |
 | 9 | 同上 | 両者が一部の返金に同意 | `partial_refund` | — |
 | 10 | 同上 | 証拠が足りない、報告者の応答なし | `treat_received` | — |
-| 11 | `seller_unresponsive` | 発送の期限を過ぎた | 買い手にキャンセルの申し出を案内（DT-TXN-001 の行 18）して `continue` | — |
+| 11 | `seller_unresponsive` | 発送の期限を過ぎた | 買い手にキャンセルの申し出を案内（DT-TXN-001 の行 18）して `continue`。申し出なくても、行 14b で終わる | — |
 | 12 | `buyer_unresponsive` | 配達済み | `continue`（自動の完了の期限に任せる） | — |
 | 13 | `carrier_exception`（`returned_to_sender`・`refused`） | 品が売り手に戻った | `cancel_refund` | 受け取りの拒否なら、往復の送料の負担を運用が決める |
 | 14 | それ以外 | — | 運用の判断 | — |
@@ -196,7 +199,7 @@ sequenceDiagram
 ```
 
 - 返送の間、取引は `disputed` のまま。返送の送料は、MVP では本システムが `compensation_expense` で持つ（運送会社への支払いは `shipping_payable`）。売り手から返送の送料を回収する仕組み（回収の口座、release からの差し引き）は MVP の後に検討し、それまでは売り手の責めの事実を T&S の信号にする。
-- 返送が 7 日の内に出されなければ、案件を `under_review` に戻し、既定は `treat_received`。
+- 返送が 7 日の内に出されなければ、返送の受け付けを `cancelShipment` で閉じてから、案件を `under_review` に戻す。既定は `treat_received`。運送会社が「もう引き受けた」と答えたら、返送は始まっているので `awaiting_return` のまま配達を待つ。答えがなければ 5 分ごとに聞き直す（1 時間を超えたらチケット）。買い手が返送を渡したのに、引き受けの通知の遅れで「返送なし」になり、品も代金も戻らないことを防ぐ。
 
 ## 7. 運用のお金の介入（[ADR-0060](../decisions/0060-ops-money-interventions-and-proceeds-hold.md)）
 
@@ -313,7 +316,7 @@ sequenceDiagram
 
 - **PROP-DSP-001（期限の停止）**：任意の紛争の開始・解消と保留の列で、取引の期限の遷移は止まっている間に起きず、再開で止めた時間だけ延びる（[quality.md](../quality.md) の 2.2.1 節 C）。
 - **PROP-DSP-002（介入の一回性）**：任意の運用の介入の重複（同じ案件の `ops_resolve` の二重押し）で、取引の遷移と決着の仕訳は 1 回（同 B）。
-- **PROP-DSP-003（一部の返金の額）**：任意の価格・送料・返金の額で、settle の和は 0、売り手の売上金は 0 以上、選べない額は 422。
+- **PROP-DSP-003（一部の返金の額）**：任意の価格・送料・返金の額で、settle の和は 0、売り手の売上金は 0 以上、選べない額は 422。任意の払い方の組み合わせで、提供者へ頼む額は、提供者で払った額を超えない。
 - **PROP-DSP-004（承認）**：上限を超える介入は、別の人の承認なしに仕訳にならない。
 - **PROP-DSP-005（保留）**：保留中の売上金は振込・購入・期限の処理に使われない。解除で元のロットへ戻る。
 - **表駆動**：DT-DSP-001、5.2 節の時計、7.1 節の承認の上限、11 節の役割と操作。

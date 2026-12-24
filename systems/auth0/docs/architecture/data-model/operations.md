@@ -187,15 +187,16 @@ DR の後の、失った範囲のやり直しの記録（ADR-0060）。テナン
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | `uuidv7()` | |
-| `window_start`、`window_end` | `timestamptz` | NO | | 失った範囲 |
+| `window_start`、`window_end` | `timestamptz` | NO | | 失った範囲。Auth も読む（使用の時刻がこの範囲に入るリフレッシュトークンに、猶予の時間の上限を当てない。[authentication-flows.md](../authentication-flows.md) の 7.2 節） |
 | `source` | `text` | NO | | `audit_archive`・`auth_event_archive`・`snapshot` |
-| `extracted_count` | `integer` | NO | | |
-| `replayed_count` | `integer` | NO | | |
+| `extracted_count` | `integer` | NO | `0` | |
+| `replayed_count` | `integer` | NO | `0` | |
 | `approved_by` | `text` | NO | | |
 | `started_at` | `timestamptz` | NO | | |
 | `finished_at` | `timestamptz` | YES | | |
 
 - 主キー：`(id)`。保持：消さない。
+- 行は、やり直しを始めるときに入れる。受け付けの再開より前になる（[disaster-recovery.md](../../runbooks/disaster-recovery.md) の B）。
 
 ## 3. outbox
 

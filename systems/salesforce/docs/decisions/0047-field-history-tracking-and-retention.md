@@ -53,7 +53,7 @@ intent は、項目の変更の履歴を MVP に含め、法務の L5 で保持�
 - 引き受けるコスト：
   - 論理シャードの分割を持たないので、組織の移動では行を写す（`history` のクラスタも `events` と同じく写す）。
   - 履歴は確定から数秒遅れて見える。`history` のクラスタの障害の間は、outbox にたまり、保存は止めない。
-  - 項目の変更の履歴のレポートは、主のクラスタのレコードと SQL で結べない。親のレコードの絞り込みを主の reader で行い、ID の束で `history` の reader を引いて結ぶ（[reports-and-dashboards.md](../architecture/reports-and-dashboards.md) の 3.1 節）。
+  - 項目の変更の履歴のレポートは、主のクラスタのレコードと SQL で結べない。親のレコードの絞り込みを主の reader で行い、ID のまとまりで `history` の reader を引いて結ぶ（[reports-and-dashboards.md](../architecture/reports-and-dashboards.md) の 3.1 節）。
   - 手順 9 の位置を「最上位で 1 回」に読み替える必要がある（metadata-and-runtime の領域への依頼）。
   - 1 つのトランザクションで同じ項目が A → B → A と変わると、履歴に残らない。
   - S1 で 18 か月に数 TB になりうる。capacity の領域で見直す。

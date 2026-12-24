@@ -84,7 +84,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ラボの自己診断の失敗が続く | `netem-lab-broken.md`（delivery の 11 節） | E1 の `netem-lab-namespaces` で作成 |
 | 期限を過ぎたフラグ（週次） | `stale-flags.md`（delivery の 11 節） | E1 の `meeting-scoped-flags` で作成 |
 | TURN の台の障害、TURN の秘密の入れ替え（90 日） | `turn-node-failure.md`、`turn-secret-rotation.md`（network-traversal の 15 節） | E2 の `turn-coturn-deploy`・`turn-rest-credentials` で作成 |
-| 顧客の網から入れない問い合わせ | `customer-network-cannot-join.md`（network-traversal の 15 節） | E2 の `customer-firewall-doc` で作成 |
+| 顧客のネットワークから入れない問い合わせ | `customer-network-cannot-join.md`（network-traversal の 15 節） | E2 の `customer-firewall-doc` で作成 |
 | ブラウザの新しいバージョンでの回帰 | `browser-release-regression.md`（clients の 15 節、codecs の 14 節） | E2 の `browser-capability-probe` で作成 |
 | 空きの不足のうち起動の失敗（在庫）、EIP のプールの枯渇（空き 10 未満で ticket、0 で page） | `ec2-capacity-shortage.md`、`eip-pool-exhausted.md`（infrastructure の 15 節） | E2 の `media-fleet-asg` で作成 |
 | 主催者不在の会議の問い合わせ | `host-lost-meeting.md`（signaling の 17 節） | E3 の `host-handover` で作成 |
@@ -126,7 +126,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- |
 | AZ の障害の訓練（`media-staging`。負荷のボットで会議を載せ、1 つの AZ の Media Node を全部止める） | 四半期 | [disaster-recovery.md](disaster-recovery.md) の F（合格基準は [quality.md](../quality.md) の 4.3 節） |
 | 東京のリージョンの障害の訓練（staging・`media-staging`。RTO 1 時間、大阪で受けられる参加者の数） | 四半期 | 同上 |
-| 本番の switchover（大阪で受けて戻す） | 年 1 回 | 同上 |
+| 本番の switchover（大阪で受けて戻す。会議を閉じ、入り直してもらう） | 年 1 回 | [disaster-recovery.md](disaster-recovery.md) の G |
 | PITR からの復元 | 四半期 | 同上 |
 | 大阪の待機の構成の確認 | 月次 | [infrastructure.md](../architecture/infrastructure.md) の 8.4 節 |
 | Actor・Media Node・Valkey・TURN の障害の注入 | 週次（`media-staging`） | [delivery.md](../architecture/delivery.md) の 2.3 節 |

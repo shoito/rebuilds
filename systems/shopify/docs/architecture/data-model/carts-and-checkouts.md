@@ -106,7 +106,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `shop_id`・`checkout_id` | `uuid` | NOT NULL | `checkout_id` は `uuidv7()` | |
 | `state` | `text` | NOT NULL | `'open'` | |
-| `attempt` | `integer` | NOT NULL | `1` | 決済の失敗・取り消しで 1 上げる。1 チェックアウト 5 回まで（カードテストの守り） |
+| `attempt` | `integer` | NOT NULL | `1` | 決済の失敗・取り消しで 1 上げる。1 チェックアウト 5 回まで（カードテストの守り）。5 回目の後は、上げずに `expired` にする |
 | `cart_token_hash` | `bytea` | NOT NULL | — | 写しの元のカートの鍵の SHA-256 |
 | `customer_id` | `uuid` | NULL | — | |
 | `email_ciphertext` | `text` | NULL | — | D1 |
@@ -134,7 +134,7 @@ erDiagram
 
 - キー：PK `(shop_id, checkout_id)`。FK `(shop_id, current_snapshot_id)` → `checkout_price_snapshots`（`DEFERRABLE INITIALLY DEFERRED`）。
 - 索引：
-  - `(shop_id, state, updated_at)` — 領域の文書の索引。照合（5 分超の `payment_pending`、7 日の `open`）。
+  - `(shop_id, state, updated_at)` — 領域の文書の索引。照合（5 分超の `payment_pending`、7 日の `open`、許可証で作って 15 分送信のない `open`）。
   - `(submitted_at) WHERE state IN ('payment_pending','refund_required')` — `checkout-reconciler` の発見（X1 の発見の索引。D-6）。
   - `(shop_id, customer_id, created_at) WHERE customer_id IS NOT NULL` — 買い手の進行中のチェックアウト。
 - CHECK：
@@ -173,13 +173,13 @@ erDiagram
 | `from_state`・`to_state` | `text` | NOT NULL | — | |
 | `event` | `text` | NOT NULL | — | `submit`・`payment_failed`・`buyer_cancel`・`complete`・`refund_required`・`refunded`・`expire`・`abandon` |
 | `reason_code` | `text` | NULL | — | `purchase_limit_exceeded`・`discount_unavailable`・`out_of_stock`・`amount_mismatch` など |
-| `dt_row` | `smallint` | NULL | — | 使った DT-CHK-001 の行（1〜11） |
+| `dt_row` | `smallint` | NULL | — | 使った DT-CHK-001 の行（0〜11） |
 | `attempt` | `integer` | NOT NULL | — | |
 | `trigger` | `text` | NOT NULL | — | `buyer`・`redirect`・`webhook`・`reconciler`・`sweeper`・`staff` |
 | `at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, checkout_id, seq)`。FK → `checkouts`（`ON DELETE CASCADE`）。UPDATE をロールに与えない。
-- CHECK：`dt_row IS NULL OR dt_row BETWEEN 1 AND 11`。保持：チェックアウトと同じ。S1 の量：チェックアウトの 3 倍。
+- CHECK：`dt_row IS NULL OR dt_row BETWEEN 0 AND 11`。保持：チェックアウトと同じ。S1 の量：チェックアウトの 3 倍。
 
 ### 2.4 `checkout_price_snapshots`
 

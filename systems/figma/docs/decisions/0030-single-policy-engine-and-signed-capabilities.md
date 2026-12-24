@@ -21,7 +21,7 @@ date: 2026-09-27
 ポリシーの書き方：
 
 - a. **JSON で表せる allow / deny の規則と、小さな評価器（本家の形）**
-- b. **Cedar**（AWS のポリシー言語。Rust の実装と、npm の WASM の束縛 `@cedar-policy/cedar-wasm` がある。forbid が permit に勝ち、既定で拒否。[Cedar の文書](https://docs.cedarpolicy.com/auth/authorization.html)、2026-09-27 に確認）
+- b. **Cedar**（AWS のポリシー言語。Rust の実装と、npm の WASM のバインディング `@cedar-policy/cedar-wasm` がある。forbid が permit に勝ち、既定で拒否。[Cedar の文書](https://docs.cedarpolicy.com/auth/authorization.html)、2026-09-27 に確認）
 - c. **TypeScript の関数（if 文）と決定表のテスト**
 
 ## Decision
@@ -35,7 +35,7 @@ date: 2026-09-27
 - Gateway は、API が発行する能力のチケット（Ed25519、60 秒、1 回だけ）で接続を受け入れる。同じ持ち主への再接続だけは、Gateway が開いている接続に出した再開のトークン（60 秒、1 回だけ、`session_id`・`file_id`・割り当ての `epoch` に束ねる）でも受ける（下の注記）。取り消しは [ADR-0031](0031-org-acl-version-and-connection-revalidation.md) の再検証で、API の一括の判定に問い合わせる。Document Server は、Gateway から伝わった接続の水準で書き込みを拒否する。
 - > 2026-09-27 の注記：再接続の殺到で API のチケットの発行が律速になるため（[capacity.md](../architecture/capacity.md) の 2.2 節）、Gateway の再開のトークンを足した。判定関数は増やさない。トークンは、API のチケットで得た水準を、同じ持ち主の間だけ引き継ぐもので、`acl_version` が変わっていれば一括の判定に回し、持ち主が変われば使えない（[permissions-and-sharing.md](../architecture/permissions-and-sharing.md) の 5.5 節）。
 - 2 を採らない理由：本家が苦しんだ「2 つの言語での食い違い」の危険を、自分から持ち込む。Rust の側で要る判定は「この接続は読めるか、書けるか」だけで、チケットで足りる。
-- b を採らない理由：1 を採れば評価する言語は TypeScript だけで、Cedar の利点（言語をまたぐ同じ評価）が効かない。WASM の束縛を Node.js で動かす依存と、Cedar のエンティティの形への変換が増える。段階の読み込みは、Cedar でも自前で作る必要がある。ポリシーが大きく複雑になり、形式的な検証が要るようになったら、b へ移る ADR を書く。
+- b を採らない理由：1 を採れば評価する言語は TypeScript だけで、Cedar の利点（言語をまたぐ同じ評価）が効かない。WASM のバインディングを Node.js で動かす依存と、Cedar のエンティティの形への変換が増える。段階の読み込みは、Cedar でも自前で作る必要がある。ポリシーが大きく複雑になり、形式的な検証が要るようになったら、b へ移る ADR を書く。
 - c を採らない理由：規則ごとの説明（どの規則で拒否したか）と、読み込みの自動の決定と、deny の規則の lint ができない。
 
 ## Consequences

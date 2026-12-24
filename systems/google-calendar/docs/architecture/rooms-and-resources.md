@@ -57,7 +57,7 @@
 | `resources` | `id`、`calendar_id`（会議室のカレンダー）、`building_id`、`floor_name`、`floor_section`、`name`、`display_name`（「東京本社-12F-会議室A（8）」の形で自動で作る）、`category`（`room`・`other`）、`resource_type`（設備の種類）、`capacity`、`description`、`address_token`（`r-<token>@resource.<brand>.<domain>`） |
 | `resource_features`・`resource_feature_instances` | 設備の属性（ディスプレイ、ビデオ会議の機器、ホワイトボード、車いす） |
 | `resource_policies` | `mode`（`auto_accept`・`approval`）、`max_duration`（既定 24 時間、15 分〜7 日）、`horizon_days`（既定 548、1〜548）、`allowed_bookers`（主体の一覧。既定は組織の全員）、`managers`（利用者・グループ） |
-| `resources` の列 | `booking_seq`（予約の行が変わるたびに上げる。[ADR-0017](../decisions/0017-freebusy-source-and-cache.md)） |
+| `resources` の列 | `booking_seq`（予約の行が変わるたびに上げる。[ADR-0017](../decisions/0017-freebusy-source-and-cache.md)）、`booking_tzdata_version`（予約の行を計算したバージョン。8 節） |
 
 - 会議室と設備は組織のテナントにだけある。個人のテナントは持たない。
 - 予約できるのは、会議室と同じテナントの主催者だけ（MVP）。他の組織の人が主催する予定に会議室を付ける要求は、権限の理由で辞退する。
@@ -106,8 +106,8 @@ sequenceDiagram
 ```
 
 - ロックの順は、主催者のカレンダー → 会議室（`id` の順）。1 つの予定に会議室を複数付けても、デッドロックしない。
-- 会議室の行のロックで、同じ会議室の予約の判断が直列になる。排他の制約は、ロックを通らない書き込み（範囲の端の移動、tzdb の計算し直し）にも効く最後の守りである。
-- `INSERT ... ON CONFLICT DO NOTHING` は排他の制約にも使える。入らなかった回が「重なった回」である。
+- 会議室の行のロックで、同じ会議室の予約の判断が直列になる。範囲の端の移動と tzdb の計算し直しも同じロックを取る。排他の制約は、ロックを通らない誤った書き込みにも効く最後の守りである。
+- `INSERT ... ON CONFLICT DO NOTHING` は排他の制約にも使える。入らなかった回が「重なった回」である。`needs_review` の行は制約の外なので、別に読んで比べ、重なる回も「重なった回」に数える（8 節）。
 - 会議室の出欠は、主催者の写しの会議室の参加者の行に、同じトランザクションで書く。会議室のカレンダーの写しは、後から内部の iTIP で届く（[ADR-0006](../decisions/0006-organizer-and-attendee-copies.md)）。
 
 ## 6. 予約の決め方
@@ -125,7 +125,7 @@ sequenceDiagram
 
 ### 6.2 自動の承諾の会議室
 
-DT-ROOM-001。`n` は範囲の中（今から `min(horizon_days, 548 日)`）の未来の回の数、`c` は重なった回の数。
+DT-ROOM-001。`n` は範囲の中（今から `min(horizon_days, 548 日)`）の未来の回の数、`c` は重なった回（`accepted` か `needs_review` の行に重なる回）の数。
 
 | # | 予定 | 条件 | → 結果 |
 | --- | --- | --- | --- |
@@ -188,14 +188,14 @@ stateDiagram-v2
   pending --> declined: 管理者が辞退
   tentative_pending --> declined: 管理者が辞退
   accepted --> needs_review: tzdb の計算し直しで重なり、後から承諾したほう
-  needs_review --> accepted: 主催者・管理者が残すと決め、重なる相手が動いた
+  needs_review --> accepted: 重なる相手が動いたか消えた（同じトランザクションで戻す）
   needs_review --> declined: 主催者が会議室を外す・管理者が辞退
   accepted --> [*]: 予定の取り消し
   declined --> [*]
 ```
 
 - 予約は `pending` の行（制約の外）にし、会議室の出欠を `needs_action` にする。管理者に通知する（reminders-and-notifications.md）。
-- 管理者が承認すると、行を `accepted` にする。制約に当たれば承認を失敗にし、重なる予約を管理者に示す。系列を承認したときは、重なる回を辞退にし、ほかを承諾する（管理者の判断なので、6.2 節の「半分・8 回」は当てない）。
+- 管理者が承認すると、行を `accepted` にする。制約か `needs_review` の行に当たれば承認を失敗にし、重なる予約を管理者に示す。系列を承認したときは、重なる回を辞退にし、ほかを承諾する（管理者の判断なので、6.2 節の「半分・8 回」は当てない）。
 - 「未定」は、出欠を `tentative` にし、行は `pending` のまま。
 - 承認の待ちに期限を設けない。管理者に毎朝、待ちの一覧を送る。
 - 管理者は、`managers` の利用者とグループのメンバー。管理者が 0 人になったら、組織の管理者に知らせ、新しい予約を「承認する人がいない」で辞退する。
@@ -204,15 +204,19 @@ stateDiagram-v2
 
 ADR-0020。
 
-- tzdb の計算し直し（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）で、行の `during` を直す `UPDATE` が排他の制約に当たったら、次をする。切り替えの窓（新旧のバージョンの区間が比べられる間）の扱いは ADR-0012 の「切り替えの窓」。
-  1. 当たった相手の行と、`accepted_at` を比べる。
-  2. 後から承諾したほうを `needs_review` にする（自分なら自分を、相手なら相手を `needs_review` にしてから自分の `UPDATE` をやり直す）。
-  3. 主催者と会議室の管理者に、重なった 2 つの予定を知らせる。
-- `needs_review` の行は制約の外なので、承諾どうしの重なりは 0 件のまま（NFR-005）。空き時間では `busy` にする。
+- tzdb の計算し直し（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）では、1 つの会議室の行を、まとめて 1 つのトランザクションで置き直す。
+  1. 会議室の行をロックし、`booking_tzdata_version` が今のバージョンと同じなら何もしない。違うが、変わったゾーンで解く行（終日の予定は建物のタイムゾーンで解く）がなければ、印だけを書く。
+  2. `accepted` と `needs_review` の行をすべて制約の外に出し、区間を今のバージョンで計算する。`pending` の行は区間だけを直す。
+  3. `accepted_at` の古い順に `accepted` へ戻す。先に戻した行に当たる行は `needs_review` にする（書くのは、変わった行だけでよい）。
+  4. 前と状態が変わった予約の主催者と会議室の管理者に、重なった 2 つの予定を知らせる。`booking_seq` と印も、同じトランザクションで書く。
+- 1 つずつ直さないのは、続けて並んだ予約が同じだけ動くときに、まだ動いていない隣の行に当たるためである。重なりのない予約が `needs_review` に残る。
+- 会議室の行をロックする書き込み（予約、変更、取り消し、承認、範囲の端の移動）は、印が自分の使うバージョンと違えば、先に置き直してから判定する。`expander` を待たない。
+- `needs_review` の行は制約の外なので、承諾どうしの重なりは 0 件のまま（NFR-005）。空き時間では `busy` にする。新しい承諾は、`needs_review` の行とも重なりを比べる。比べないと、後から来た予約がその時間を取り、要確認の予約は戻れなくなる。
+- 重なる相手の行が消えるか動いたら、同じトランザクションで、その会議室の `needs_review` の行を `accepted_at` の古い順に試し直す。当たらなければ `accepted` に戻し、主催者に知らせる。
 - 主催者が別の会議室・時刻に変えるか、会議室を外すと解ける。管理者が辞退にもできる。自動では辞退しない。
 - 72 時間たっても `needs_review` のままなら、主催者と管理者にもう一度知らせる。予定の開始の 24 時間前にも知らせる。
 
-**例**：会議室 A（東京本社）で、予定 P（TZID `X/Y` の拠点が主催、毎週月曜 09:00 `X/Y`）と、予定 Q（東京の人が主催、2027-04-05（月）15:00〜16:00 `Asia/Tokyo`）。旧の tzdb で P は東京の 14:00〜15:00 で、Q と重ならない。新の tzdb（[time-zones-and-holidays.md](time-zones-and-holidays.md) の 6.6 節）で P の 04-05 の回が東京の 15:00〜16:00 に動き、Q と重なる。P の系列は 2026 年に、Q は 2027-03-01 に承諾した。後から承諾した Q を `needs_review` にし、両方の主催者と管理者に知らせる。
+**例**：会議室 A（東京本社）で、予定 P（TZID `X/Y` の拠点が主催、毎週月曜 09:00 `X/Y`）と、予定 Q（東京の人が主催、2027-04-05（月）15:00〜16:00 `Asia/Tokyo`）。旧の tzdb で P は東京の 14:00〜15:00 で、Q と重ならない。新の tzdb（[time-zones-and-holidays.md](time-zones-and-holidays.md) の 6.6 節）で P の 04-05 の回が東京の 15:00〜16:00 に動き、Q と重なる。P の系列は 2026 年に、Q は 2027-03-01 に承諾した。後から承諾した Q を `needs_review` にし、両方の主催者と管理者に知らせる。P のすぐ前に同じ拠点の予定 R（08:00〜09:00 `X/Y`。東京では 13:00〜14:00 から 14:00〜15:00 に動く）があっても、P と R は一緒に動くので、R は P とも Q とも重ならず、承諾のまま残る。
 
 ## 9. 会議室の検索と提案
 
@@ -230,6 +234,7 @@ ADR-0020。
 | 長い繰り返しの予約 | 行の挿入が多い | 範囲の中で最大 580 行（毎日）。`room-exclusion-poc` で速さを測る |
 | 範囲の端のジョブが止まった | 端の先の行がない | 6.4 節：`indexed_through` より先の予約を受けない |
 | tzdb の計算し直しで重なり | 承諾どうしが重なりうる | 8 節の要確認 |
+| 切り替えの直後の予約が、会議室の置き直しを兼ねる | その予約だけ遅い（行の多い会議室では 300 ms を超えうる） | `expander` が影響する会議室を先に回る。置き直しの時間は `room-exclusion-poc` で測る |
 | アプリの誤りで制約を通らない書き込み | — | 制約は DB にあり、`packages/writer` を通らない書き込みは DB の権限で拒否する（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)） |
 | 会議室の写しの配送の遅れ | 会議室のカレンダーに予約がまだ出ない | 空き時間は予約の行から求めるので、影響しない |
 | 本番の重なりの検査で 1 件以上 | NFR-005 の違反 | SEV2。検査は制約の外の行を含めず、`accepted` どうしだけを数える |
@@ -254,6 +259,7 @@ ADR-0020。
 - **PROP-ROOM-002（行と出欠の一致）**：任意の列の後、会議室の参加者の回ごとの `partstat=accepted` の回と、`accepted`・`needs_review` の行の回が一致する。
 - **PROP-ROOM-003（系列の判定）**：任意の系列と既存の予約で、DT-ROOM-001 の行 3〜5 の結果が、`n`・`c` から決まるとおりになる。
 - **PROP-ROOM-004（要確認の選び方）**：tzdb の計算し直しで重なった 2 つの予約のうち、`needs_review` になるのは `accepted_at` の新しいほうである。
+- **PROP-ROOM-005（置き直し）**：任意の予約の並びとバージョンの組に、予約・取り消し・置き直しを任意の順に混ぜた後、重なる相手のない `needs_review` の行がなく、`needs_review` の予約の時間を後から来た予約が取らず、空いている時間への予約が辞退されない。続けて並んだ 2 つの予約が一緒に動く場面と、`expander` より先に予約が来る場面を、固定の例にも入れる。
 
 並行の試験（[quality.md](../quality.md) の 2.2.1 節 E）：同じ会議室・同じ時間帯に、単発と繰り返しの予約を 100 並行で送り、承諾の重なり 0、辞退の理由が主催者に届く。
 
@@ -261,11 +267,11 @@ ADR-0020。
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E6 | `room-exclusion-poc` | 排他の制約の書き込みの速さ、繰り返しの行の挿入、会議室の行のロックの時間 |
+| E6 | `room-exclusion-poc` | 排他の制約の書き込みの速さ、繰り返しの行の挿入、会議室の行のロックの時間、約 2,000 行の会議室の置き直しの時間 |
 | E6 | `rooms-directory` | 4.1 節（accounts-and-orgs と共同） |
 | E6 | `room-booking-exclusion` | 4.2・5・6 節（ADR-0019。DT-ROOM-001・002、PROP-ROOM-001〜003） |
 | E6 | `room-approval` | 7 節（ADR-0020。DT-ROOM-003） |
-| E3 | `room-needs-review` | 8 節（PROP-ROOM-004。time-zones-and-holidays と共同） |
+| E3 | `room-needs-review` | 8 節（PROP-ROOM-004・005。time-zones-and-holidays と共同） |
 | E6 | `room-search-and-suggest` | 9 節 |
 | E6 | `room-concurrency-tests` | 12 節の並行の試験 |
 
@@ -297,13 +303,13 @@ ADR-0020。
 
 ### quality.md
 
-- DT-ROOM-001〜003、PROP-ROOM-001〜004、並行の試験を E6 のリリースの基準にする。
+- DT-ROOM-001〜003、PROP-ROOM-001〜005、並行の試験を E6 のリリースの基準にする。
 - 本番：会議室の重なりの検査（`accepted` どうし）0 件、`needs_review` の数と解けるまでの時間、辞退の理由ごとの数。
 
 ### runbooks
 
 - `room-double-booking.md`（提案の `room-overlap-detected.md` をこの名前に揃えた）：重なりの検査が 1 件以上のときの確かめ方（行、`tzdata_version`、ロックを通らない書き込み）と、主催者への連絡。データの直接の書き換えはしない（[roadmap.md](../roadmap.md) の「エージェントに任せないこと」）。
-- `room-needs-review-backlog.md`（予定）：要確認が溜まったときの、管理者への連絡と一覧の出し方。切り替えの窓での偽の辞退（`conflict_tz_pending`）の判定し直しの確かめ方も入れる。
+- `room-needs-review-backlog.md`（予定）：要確認が溜まったときの、管理者への連絡と一覧の出し方。
 
 統合の工程（2026-10-04）で、上の項目を [quality.md](../quality.md) と [runbooks/README.md](../runbooks/README.md) に反映した。
 
@@ -312,7 +318,7 @@ ADR-0020。
 | 表 | 中身 | 節 |
 | --- | --- | --- |
 | `buildings` | 建物、タイムゾーン、階の並び | 4.1 |
-| `resources` | 会議室・設備の属性、`address_token`、`booking_seq` | 4.1 |
+| `resources` | 会議室・設備の属性、`address_token`、`booking_seq`、`booking_tzdata_version` | 4.1 |
 | `resource_features`・`resource_feature_instances` | 設備の属性 | 4.1 |
 | `resource_policies` | `mode`、`max_duration`、`horizon_days`、`allowed_bookers`、`managers` | 4.1 |
 | `resource_bookings` | 4.2 節。排他の制約 `EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &&) WHERE (status = 'accepted')`、一意 `(tenant_id, room_id, event_object_id, recurrence_id)` | 4.2 |

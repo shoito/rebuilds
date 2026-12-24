@@ -4,7 +4,7 @@
 
 - 置き場所はすべて Aurora `core`。
 - **状態を変える書き込みは Trips の遷移関数 `apply` だけ。** `trips.state`・`trips.version`・`driver_assignments.status`・`driver_dispatch_state` を更新できる DB のロールは `trips_svc` だけ（[ADR-0021](../../decisions/0021-trip-transition-function-and-assignment-fencing.md)）。
-- ロックの順序は、乗車の行 → `driver_dispatch_state` の行。1 つのトランザクションで 2 つの乗車の行をロックしない。
+- ロックの順序は、乗車の行 → `driver_dispatch_state` の行。`trip_timers` の行も、乗車の行をロックしてから読み書きする。1 つのトランザクションで 2 つの乗車の行をロックしない。
 
 ## 1. ER 図
 
@@ -36,6 +36,7 @@ erDiagram
         uuid client_request_id
         text state "15 states"
         bigint version "trip_version"
+        bigint region_gen
         uuid pricing_group_id FK
         uuid fare_quote_id FK
         rider_pin pickup_pin "precise"
@@ -170,18 +171,19 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `city_id` | `text` | NOT NULL | — | 乗車地の `metro` のセルから決めた都市（S1 は `tokyo`）。乗車の間は変えない |
 | `rider_id` | `uuid` | NULL | — | → `rider_accounts`。保持の期限の後に NULL（ID の切り離し） |
-| `client_request_id` | `uuid` | NOT NULL | — | 乗客のアプリが作る。作成の冪等 |
+| `client_request_id` | `uuid` | NULL | — | 乗客のアプリが作る。作成の冪等。NULL は作り直した行だけ（下の「作り直した行」） |
 | `state` | `text` | NOT NULL | — | `payment_pending`・`requested`・`offered`・`accepted`・`arriving`・`arrived`・`on_trip`・`awaiting_fare`・`completed`・`cancelled_by_rider`・`cancelled_by_driver`・`cancelled_by_system`・`no_driver_found`・`no_show`・`payment_failed` |
-| `version` | `bigint` | NOT NULL | `1` | `trip_version`。遷移ごとに 1 増える |
+| `version` | `bigint` | NOT NULL | `1` | `trip_version`。遷移ごとに 1 増える。新しさは `(region_gen, version)` の辞書順で比べる |
+| `region_gen` | `bigint` | NOT NULL | — | 最後の遷移の時の世代（AppConfig の `region_gen`）。今の世代より古い `requested`・`offered` の乗車は、切り替えの後の待ちが終わるまで進めない（8.5 節） |
 | `service_request` | `text` | NOT NULL | — | `taxi`・`taxi_or_rideshare`・`rideshare` |
 | `product_code` | `text` | NOT NULL | `'standard'` | 商品（`standard`・`ud` など。`product_vehicle_map` の鍵） |
 | `party_size` | `smallint` | NOT NULL | `1` | 人数（配車の E3） |
 | `pricing_group_id` | `uuid` | NOT NULL | — | → `pricing_groups`。配車はこの群の事業者の車だけを候補にする |
-| `fare_quote_id` | `uuid` | NOT NULL | — | → `fare_quotes` |
+| `fare_quote_id` | `uuid` | NULL | — | → `fare_quotes`。NULL は作り直した行だけ |
 | `fare_type` | `text` | NOT NULL | — | `meter`・`upfront`・`dynamic_upfront` |
-| `fare_rule_set_id` | `uuid` | NOT NULL | — | 見積もりに使った規則（再計算と監査） |
-| `fare_rule_version` | `int` | NOT NULL | — | 同上 |
-| `pickup_pin` | `rider_pin` | NOT NULL | — | 乗客が確かめた乗車地（◎） |
+| `fare_rule_set_id` | `uuid` | NULL | — | 見積もりに使った規則（再計算と監査）。NULL は作り直した行だけ |
+| `fare_rule_version` | `int` | NULL | — | 同上 |
+| `pickup_pin` | `rider_pin` | NULL | — | 乗客が確かめた乗車地（◎）。NULL は作り直した行と、保持の期限の後だけ |
 | `dropoff_pin` | `rider_pin` | NULL | — | 同じく降車地。降車地のない依頼（メーター）は NULL（◎） |
 | `pickup_street_cell` | `bigint` | NOT NULL | — | `pickup_pin` の `street` のセル（丸めた表示と保持の後） |
 | `dropoff_street_cell` | `bigint` | NULL | — | 同上 |
@@ -192,15 +194,16 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `upfront_notice_version` | `text` | NULL | — | 事前確定運賃の注意事項のバージョン |
 | `upfront_consented_at` | `timestamptz` | NULL | — | 注意事項への同意 |
 | `payment_mode` | `text` | NOT NULL | — | `app`・`in_vehicle` |
-| `rider_payment_method_id` | `uuid` | NOT NULL | — | `money` の `rider_payment_methods.id`（クラスタが別なので外部キーなし）。車内払いでも登録を必須にする |
+| `rider_payment_method_id` | `uuid` | NULL | — | `money` の `rider_payment_methods.id`（クラスタが別なので外部キーなし）。車内払いでも登録を必須にする。NULL は作り直した行だけ |
 | `payment_id` | `uuid` | NULL | — | `money` の `trip_payments.id`（外部キーなし） |
 | `current_assignment_id` | `uuid` | NULL | — | → `driver_assignments`（`DEFERRABLE INITIALLY DEFERRED`）。終わった後も最後の割り当てを残す |
 | `operator_id` | `uuid` | NULL | — | 最後に受諾した割り当ての事業者（受諾で入れる）。RLS の鍵 |
-| `offer_count` | `smallint` | NOT NULL | `0` | オファーの回数（10 回で `no_driver_found`） |
+| `offer_count` | `smallint` | NOT NULL | `0` | 探し始めてからのオファーの回数（10 回で `no_driver_found`）。ドライバーの取り消しと、切り替えの後の配車のやり直しで 0 に戻す |
 | `authorized_at`・`accepted_at`・`arrived_at`・`started_at`・`dropped_off_at`・`completed_at`・`cancelled_at` | `timestamptz` | NULL | — | 各遷移の発生の時刻 |
 | `promised_arrival_at` | `timestamptz` | NULL | — | 受諾の時点の約束の到着（キャンセル料の判定。割り当てにも同じ値） |
 | `terminal_reason` | `text` | NULL | — | 取り消しの理由のコードなど |
-| `cancellation_fee_yen` | `bigint` | NULL | — | DT-TRIP-002・003 の料金 |
+| `cancellation_fee_yen` | `bigint` | NULL | — | DT-TRIP-002・003 の料金。次の列が NULL の間は、決まっていない |
+| `cancellation_fee_finalized_at` | `timestamptz` | NULL | — | 料金が決まった時刻。無断キャンセルと 0 円の取り消しでは終端に入った時、乗客の取り消しで料金がかかるときは `trip.cancellation_fee_finalized` を出した時（trips-lifecycle の 7.1 節） |
 | `final_fare_yen` | `bigint` | NULL | — | 確定の額（`trip.fare_finalized` の額） |
 | `restored_at` | `timestamptz` | NULL | — | 大阪への切り替えの後、要約から作り直した乗車（8.5 節） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -219,8 +222,10 @@ CREATE DOMAIN rider_pin AS geo_pin
   - `state IN (...)`、`fare_type IN (...)`、`payment_mode IN (...)`、`service_request IN (...)`、`party_size BETWEEN 1 AND 9`。
   - 日本版ライドシェアの条件（DB の最後の守り。[ADR-0014](../../decisions/0014-dispatch-eligibility-and-street-hails.md) の E1）：`service_request = 'taxi' OR (rideshare_consented_at IS NOT NULL AND fare_type <> 'meter' AND payment_mode = 'app' AND dropoff_pin IS NOT NULL)`。
   - 事前確定の同意：`fare_type = 'meter' OR (upfront_notice_version IS NOT NULL AND upfront_consented_at IS NOT NULL)`。
-  - `final_fare_yen >= 0`、`cancellation_fee_yen >= 0`、`offer_count BETWEEN 0 AND 10`。
+  - `final_fare_yen >= 0`、`cancellation_fee_yen >= 0`、`offer_count BETWEEN 0 AND 10`、`region_gen >= 1`、`cancellation_fee_finalized_at IS NULL OR cancellation_fee_yen IS NOT NULL`。
   - `redacted_at IS NOT NULL OR rider_id IS NOT NULL`。
+  - 作り直した行でなければ、見積もりと決済の列がある：`restored_at IS NOT NULL OR (client_request_id IS NOT NULL AND fare_quote_id IS NOT NULL AND fare_rule_set_id IS NOT NULL AND fare_rule_version IS NOT NULL AND rider_payment_method_id IS NOT NULL)`、`pickup_pin IS NOT NULL OR restored_at IS NOT NULL OR redacted_at IS NOT NULL`。
+- **作り直した行**（`restored_at` がある。切り替えで行を失い、`TripSnapshot` から戻した乗車）：要約にない列は NULL のままにし、`pickup_area_ids` は `pickup_street_cell` の中心から求め直す。日本版ライドシェアと事前確定の同意の CHECK は、東京で通った乗車なので当てない（どちらの CHECK にも `restored_at IS NOT NULL OR` を付ける）。同意の時刻がないので、ドライバーが取り消した後に、日本版ライドシェアの車へは配らない（提案の検査で落ちる）。
 - 更新：`trips_svc` だけ。`version` は `UPDATE ... WHERE id = $1 AND version = $2` の一致を条件に増やす。
 - アクセス：`operator_api` は `pickup_pin`・`dropoff_pin` の列の権限を持たず、ビュー `operator_trip_rows` で読む。ビューは状態が `accepted`〜`on_trip` の間だけピンを返し、それ以外は `street` のセルの中心を返す（[supply-and-operators.md](../supply-and-operators.md) の 9 節）。`ops_api` も同じビューで、正確な値は `trail-viewer` の窓口（許可と監査）だけ。
 - 保持：乗車の終わりから 7 年（既定。法務の確認待ち（L4）。[security.md](../security.md) の 7.2 節）。期限の後は `rider_id` とピンを NULL にし、`street` のセルだけを残す。
@@ -279,6 +284,7 @@ CREATE DOMAIN rider_pin AS geo_pin
   - `one_active_assignment_per_trip ON (trip_id) WHERE status IN ('offered','accepted','arriving','arrived','on_trip')`
 - 索引：`(trip_id, created_at)` — 試したドライバーの一覧（配車の E7 の除外、提案の検査の 3）。`(decision_id)` — 判断の記録との突き合わせ。`(driver_id, created_at DESC)` — 時間切れの連続、取り消しの回数。`(operator_id, created_at DESC)` — 事業者の画面（RLS）。
 - CHECK：`status IN (...)`、`offer_expires_at > created_at`、`status NOT IN ('accepted','arriving','arrived','on_trip','completed','no_show') OR accepted_at IS NOT NULL`、終わりの状態なら `ended_at IS NOT NULL`、`delivery_channel IN ('stream','push','api')`。
+- 切り替えの後の復元で行を作るとき：`id` は要約の `assignment_id`、`driver_session_id` と `vehicle_id` はドライバーの今のセッションから入れる。`decision_id` と `eta_source` は `restored`、`pickup_eta_s` は 0、`offer_expires_at` は作成 ＋ 16.5 秒、`accepted_at` は復元の時刻にする。約束の到着は分からないので NULL にし、キャンセル料の判定では「遅れている」とみなす（料金をかけない）。
 - 保持：乗車の記録と同じ 7 年。S1 の量：1 日 約 30 万行（成立の量 × オファーの試み 約 2 回）。
 
 ### 3.4 `trip_segments`
@@ -351,16 +357,16 @@ CREATE DOMAIN rider_pin AS geo_pin
 | --- | --- | --- | --- | --- |
 | `id` | `bigint` | NOT NULL | identity | |
 | `trip_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | `authorization`・`dispatch_deadline`・`offer_delivery`・`offer_expiry`・`no_show_eligible`・`fare_escalation` |
-| `assignment_id` | `uuid` | NULL | — | オファーのタイマーの割り当て |
+| `kind` | `text` | NOT NULL | — | `authorization`・`dispatch_deadline`・`offer_delivery`・`offer_expiry`・`no_show_eligible`・`fare_escalation`・`fee_confirmation`・`street_hail_check` |
+| `assignment_id` | `uuid` | NULL | — | オファーのタイマーの割り当て（調査のための記録） |
 | `due_at` | `timestamptz` | NOT NULL | — | |
-| `set_at_version` | `bigint` | NOT NULL | — | 設定した時の `trip_version` |
+| `set_at_version` | `bigint` | NOT NULL | — | 設定した時の `trip_version`（調査のための記録。効くかどうかは `status` だけで決める） |
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`fired`・`cancelled` |
 | `fired_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。部分一意：`UNIQUE (trip_id, kind) WHERE status = 'pending'`（同じ種類の待ちは 1 つ）。
-- 索引：`trip_timers_due ON (due_at) WHERE status = 'pending'`。処理は 200 ms ごとに `ORDER BY due_at LIMIT 200 FOR UPDATE SKIP LOCKED`。
+- 索引：`trip_timers_due ON (due_at) WHERE status = 'pending'`。処理は 200 ms ごとに `ORDER BY due_at LIMIT 200` で読み（ロックは取らない）、1 件ずつ、乗車の行をロックしてから `pending` を確かめる（trips-lifecycle の 6 節）。
 - 保持：`fired`・`cancelled` は 7 日で消す。S1 の量：1 日 約 200 万行。
 
 ### 3.8 `outbox_events`
@@ -391,11 +397,11 @@ CREATE DOMAIN rider_pin AS geo_pin
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `trip_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | `late_after_cancel`・`late_after_no_driver`・`fare_mismatch`・`epoch_released`・`restore_conflict` |
+| `kind` | `text` | NOT NULL | — | `late_after_cancel`・`late_after_no_driver`・`fare_mismatch`・`epoch_released`・`restore_conflict`・`fee_unconfirmed` |
 | `command_id` | `uuid` | NULL | — | |
 | `command` | `bytea` | NULL | — | 届いた `TripCommand`（位置を含む）（◎） |
-| `server_state` | `text` | NOT NULL | — | 届いた時の状態 |
-| `server_version` | `bigint` | NOT NULL | — | |
+| `server_state` | `text` | NOT NULL | — | 届いた時の状態。乗車の行がなければ `missing` |
+| `server_version` | `bigint` | NOT NULL | — | 乗車の行がなければ 0 |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`resolved` |
 | `resolution` | `text` | NULL | — | `no_change`・`fare_corrected`・`fee_waived`・`completed_by_ops` |
 | `resolved_by` | `uuid` | NULL | — | → `staff_users` |

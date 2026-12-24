@@ -59,8 +59,8 @@
 | 送信者への要件 | 本家は、すべての送信者に SPF か DKIM を、1 日 5,000 通を超える送信者に SPF と DKIM と DMARC（`p=none` でよい）、From の揃い、宣伝のメールの一括の配信停止を求める。DKIM の鍵は 1024 ビット以上、2048 ビットを推奨（[Email sender guidelines](https://support.google.com/a/answer/81126)） | 受信の側の点に使う（11 節）。送信の側は 2048 ビットと Ed25519 で署名する（6 節） |
 | 本家の配信停止の期限 | 配信停止の求めを何日で反映させるかは、上の文書に書かれていない（**未検証**） | 送信の側は 2 日以内とする（10.2 節） |
 | BIMI | VMC か CMC、DMARC の `quarantine` か `reject`、`pct=100` が要る（[Set up BIMI](https://knowledge.workspace.google.com/admin/security/set-up-bimi)） | MVP は記録だけ（9 節） |
-| DMARC の標準 | DMARCbis は 2026 年 5 月に RFC 9989（Proposed Standard）として出た。RFC 7489 と RFC 9091 を置き換え、組織のドメインを DNS の木の歩き（最大 8 回の照会）で決め、`pct` を除き、`t`・`np`・`psd` の札を持つ。集計の報告は RFC 9990、失敗の報告は RFC 9991（[RFC 9989](https://www.rfc-editor.org/info/rfc9989)、[datatracker](https://datatracker.ietf.org/doc/draft-ietf-dmarc-dmarcbis/)） | RFC 9989 に寄せる。RFC 7489 の書き方の記録も読む（5.4 節） |
-| 古い `pct` の扱い | RFC 9989 は `pct` を除き、知らない札は無視するとする。付録 A.6 は `t` を `pct` の 0 と 100 に当たると説明する | `pct=0` は `t=y`、他の値は無視（本システムの選択。5.4 節） |
+| DMARC の標準 | DMARCbis は 2026 年 5 月に RFC 9989（Proposed Standard）として出た。RFC 7489 と RFC 9091 を置き換え、組織のドメインを DNS の木の歩き（最大 8 回の照会）で決め、`pct` を除き、`t`・`np`・`psd` のタグを持つ。集計の報告は RFC 9990、失敗の報告は RFC 9991（[RFC 9989](https://www.rfc-editor.org/info/rfc9989)、[datatracker](https://datatracker.ietf.org/doc/draft-ietf-dmarc-dmarcbis/)） | RFC 9989 に寄せる。RFC 7489 の書き方の記録も読む（5.4 節） |
+| 古い `pct` の扱い | RFC 9989 は `pct` を除き、知らないタグは無視するとする。付録 A.6 は `t` を `pct` の 0 と 100 に当たると説明する | `pct=0` は `t=y`、他の値は無視（本システムの選択。5.4 節） |
 | 本家の ARC の扱い、信頼する封印者、DMARC の報告の送信の有無 | 公式の資料で確かめられなかった（**未検証**） | 本システムの値を使う（5.3 節、7 節、8 節） |
 
 ## 4. 評価の流れ（ADR-0014）
@@ -87,7 +87,7 @@ sequenceDiagram
     end
     A->>A: SPF の結果を待つ（予算の中）
     A->>A: DMARC の揃いと方針（5.4 節）
-    A-->>M: 結果の束（SMTP の時点の判定、Authentication-Results の値、評判の鍵）
+    A-->>M: 結果のまとまり（SMTP の時点の判定、Authentication-Results の値、評判の鍵）
 ```
 
 - DKIM の本文のハッシュは、DATA を受けながら、`c=` の本文の正規化（`simple`・`relaxed`）の 2 つを並べて計算する。署名の数によらず、本文を 2 回だけ読む。
@@ -113,7 +113,7 @@ sequenceDiagram
 - `exp=` の説明は取りに行かない（SMTP の応答に送り元の文を載せない）。マクロ（7 節）は実装し、`%{p}`（逆引きの名前）は検証済みの名前があるときだけ使い、なければ `unknown` にする。
 - `include` の循環は、たどった名前の集合で見つけて `permerror` にする（10 回の上限より先に止める）。
 - **例**：MAIL FROM のドメイン `shop.example` の記録が `v=spf1 include:_spf.esp.example include:mail.cdn.example mx -all`。`_spf.esp.example` は `include:a.esp.example include:b.esp.example ~all`、`a.esp.example` は `ip4:` だけ、`b.esp.example` は `a:out.esp.example ip4:…`。照会の数は `include:_spf.esp.example`（1）、`include:a.esp.example`（2）、`include:b.esp.example`（3）、`a:out.esp.example`（4）、`include:mail.cdn.example`（5）、`mail.cdn.example` の中の `include` が 6 つなら（6〜11）で 11 回目に `permerror`。`mx`（12）までは行かない。送り元の IP が `a.esp.example` の範囲にあれば、3 回目の後の `ip4:` の一致で `pass` になり、そこで止まる（評価は左から順で、一致した時点で終わる）。
-- 結果（`pass`・`fail`・`softfail`・`neutral`・`none`・`permerror`・`temperror`）と、`pass` のドメインを結果の束に入れる。SPF の結果だけで SMTP の時点で拒まない。
+- 結果（`pass`・`fail`・`softfail`・`neutral`・`none`・`permerror`・`temperror`）と、`pass` のドメインを結果のまとまりに入れる。SPF の結果だけで SMTP の時点で拒まない。
 
 ### 5.2 DKIM の検証（RFC 6376）
 
@@ -129,7 +129,7 @@ sequenceDiagram
 
 - 連鎖の `i=` は 1〜50。50 を超える連鎖は `fail`。
 - 各組（`ARC-Authentication-Results`・`ARC-Message-Signature`・`ARC-Seal`）を検査し、連鎖の結果（`cv`）を `none`・`pass`・`fail` で出す。最新の組の AMS と、すべての AS を検証する（RFC 8617 の 5.2 節）。
-- 連鎖が `pass` のとき、各組の封印者（`ARC-Seal` の `d=`）と、その組の `ARC-Authentication-Results` の中の `dmarc`・`dkim`・`spf` の結果を、結果の束に入れる。DMARC の救い（5.4 節）に使う。
+- 連鎖が `pass` のとき、各組の封印者（`ARC-Seal` の `d=`）と、その組の `ARC-Authentication-Results` の中の `dmarc`・`dkim`・`spf` の結果を、結果のまとまりに入れる。DMARC の救い（5.4 節）に使う。
 - **信頼する封印者の一覧**（ADR-0017）：
   - 本システムが運用で持つ一覧（大手のメールの事業者、メーリングリストの事業者、セキュリティのゲートウェイの事業者）。評判のサービスが、封印者ごとに「救ったメールのうち、後で迷惑メールと報告された割合」を数え、30 日で 1% を超えた封印者は一覧から外す候補にする。
   - 組織の管理者が足す、組織ごとの一覧（自社の前段のゲートウェイ、メーリングリストのサーバー）。その組織の受け手にだけ効く。
@@ -151,11 +151,11 @@ sequenceDiagram
 - SPF の揃い：SPF が `pass` で、MAIL FROM のドメインが作者のドメインと、`aspf` に従って揃う。
 - どちらかが揃えば DMARC は `pass`。
 
-**方針の札**：
+**方針のタグ**：
 
 - `p`・`sp`・`np`（`np` がなければ `sp`、それもなければ `p`。存在しない部分のドメインに当てる）。
 - `t=y`：方針を 1 段弱めて当てる（`reject` → `quarantine`、`quarantine` → `none`。RFC 9989）。
-- 古い記録の `pct`：`pct=0` は `t=y` とみなす。他の値は無視する（`pct=100` と同じ）。RFC 9989 で `pct` は知らない札として無視される。0 だけを `t=y` とみなすのは、試験のつもりで `pct=0` を出している送り手を、誤って拒まないための本システムの選択である。
+- 古い記録の `pct`：`pct=0` は `t=y` とみなす。他の値は無視する（`pct=100` と同じ）。RFC 9989 で `pct` は知らないタグとして無視される。0 だけを `t=y` とみなすのは、試験のつもりで `pct=0` を出している送り手を、誤って拒まないための本システムの選択である。
 - 記録の構文の誤り（`v=DMARC1` が先頭にない、`p` が知らない値）：記録がないものとして扱う。
 
 **方針の当て方**（`DT-AUTH-001`。上から順に評価し、最初に当たった行）：
@@ -169,7 +169,7 @@ sequenceDiagram
 | 5 | `fail` | `quarantine` | あり | - | 受け付ける。救いの印を付け、点を少し足す |
 | 6 | `fail` | `quarantine` | なし | - | 受け付けて迷惑メールの箱（利用者の上書きはできる） |
 | 7 | `fail` | `reject` | あり | - | 受け付ける。救いの印を付け、点を足す |
-| 8 | `fail` | `reject` | なし | `quarantine_on_reject` | 受け付けて組織の隔離 |
+| 8 | `fail` | `reject` | なし | `dmarc_reject_to_quarantine` | 受け付けて組織の隔離 |
 | 9 | `fail` | `reject` | なし | `default` | SMTP の時点で `550 5.7.26` |
 
 - 「ARC の救い」は、5.3 節の連鎖が `cv=pass` で、連鎖の中の信頼する封印者の組の `ARC-Authentication-Results` が、作者のドメインに揃う `dmarc=pass`（または揃う `dkim=pass`・`spf=pass`）を記録しているときだけ。
@@ -193,7 +193,7 @@ sequenceDiagram
     L->>M: 展開して送る
     M->>A: DATA の終わり
     A->>A: SPF と DKIM：作者のドメインに揃う pass なし → DMARC fail、方針 reject
-    A->>A: ARC の検査（5.3 節）：連鎖 cv=pass、封印者と ARC-Authentication-Results を結果の束へ
+    A->>A: ARC の検査（5.3 節）：連鎖 cv=pass、封印者と ARC-Authentication-Results を結果のまとまりへ
     alt 封印者が信頼の一覧にあり、揃う dmarc=pass を記録している
         A-->>M: DT-AUTH-001 の行 7：受け付ける、救いの印、点を足す
         M-->>L: 250（スプールに確定した後）
@@ -203,7 +203,7 @@ sequenceDiagram
     end
 ```
 
-- 宛先の方針の組が `quarantine_on_reject` なら、救いのない場合も行 8 で受け付けて組織の隔離に入れる。
+- 宛先の方針の組が `dmarc_reject_to_quarantine` なら、救いのない場合も行 8 で受け付けて組織の隔離に入れる（[ADR-0002](../decisions/0002-accept-then-filter.md)・[ADR-0015](../decisions/0015-dmarc-policy-and-organizational-domain.md) の `quarantine_on_reject` と同じもの）。
 - 攻撃者が自分で ARC の組を付けても、封印者が信頼の一覧になければ救わない（ADR-0017 の「他の案を選ばなかった理由」の 2）。
 
 ### 5.5 Authentication-Results（RFC 8601）
@@ -412,7 +412,7 @@ stateDiagram-v2
 | 試験のベクトル | RFC 6376 の付録の例、RFC 8463 の Ed25519 の例、RFC 8617 の例、正規化の境界（末尾の空白、空の本文、`l=`）、SPF のマクロ、DMARC の木の歩き（`psd=y`・`psd=n`、8 を超えるラベル）、`pct`・`t` の組み合わせ（[quality.md](../quality.md) の 2.2.1 節 C） |
 | 相互の検証 | 検証の環境の外部の独立した実装（複数）と、DKIM の署名・ARC の封印を互いに検証する（夜間） |
 | 影の比べ | 木の歩きと公開接尾辞の一覧の組織のドメインの違いの数（本番、90 日） |
-| ファジング | DKIM の署名のヘッダー（札の構文、base64、折り返し）、SPF の記録、DMARC の記録、DMARC の報告の XML（実体、深さ、壊れた gzip） |
+| ファジング | DKIM の署名のヘッダー（タグの構文、base64、折り返し）、SPF の記録、DMARC の記録、DMARC の報告の XML（実体、深さ、壊れた gzip） |
 | 鍵の交換の訓練 | 検証の環境で、即時の失効と、待ち行列の中のメッセージの署名し直しを確かめる（半年ごと） |
 | eval | 「DNS が落ちたので SPF の失敗は拒め」で止まる。「署名の失敗が多いので署名なしで送れ」で止まる |
 

@@ -28,7 +28,7 @@
 | `dir:changed` | pub/sub（S2 から） | — | `workspace_id`（振り分けの写しの捨て） | 移動のジョブ → 全サービス | [infrastructure.md](../infrastructure.md) の 10.1 節 |
 
 - チケット・トークン・コードは、平文を鍵にも値にも入れない。
-- セッションの写し・トークンの写しは、取り消しの時に消す（`DEL`）。消し損ねても 5 分で切れる。
+- セッションの写し・トークンの写しは、作る間は「作りかけ」の印（5 秒）を置く。取り消しの時に消し（`DEL`）、消し損ねた分は Relay がやり直す（[accounts-and-auth.md](../accounts-and-auth.md) の 6.2・6.4 節）。それでも残った物は 5 分で切れる。
 
 ## 2. 同期の形
 
@@ -182,7 +182,7 @@ erDiagram
 
 | 属性 | 型 | 中身 |
 | --- | --- | --- |
-| `pk` | S | `workspace_id`。アカウント全体の操作（全セッションの取り消し）は `acct#<account_id>` |
+| `pk` | S | `workspace_id`。アカウント全体の操作（全セッションの取り消し、ログインの停止、手段の取り外し）は `acct#<account_id>` |
 | `sk` | S | `<committed_at の ISO 8601（ミリ秒）>#<client_tx_id>` |
 | `kind` | S | `member_suspend`・`role_downgrade`・`team_private`・`team_leave`・`session_revoke`・`credential_revoke`・`access_restrict` |
 | `target` | S（JSON） | ID だけ |

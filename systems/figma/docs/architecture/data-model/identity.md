@@ -28,7 +28,9 @@ erDiagram
         bool two_factor_enabled
         timestamptz email_suppressed_at
         timestamptz deletion_requested_at
+        timestamptz deletion_reminded_at
         timestamptz anonymized_at
+        timestamptz login_locked_at
     }
     auth_identities {
         uuid id PK
@@ -97,12 +99,14 @@ erDiagram
 | `two_factor_enabled` | `boolean` | NO | `false` | Better Auth の 2FA プラグインが持つ |
 | `email_suppressed_at` | `timestamptz` | YES | | SES のバウンス・苦情で、通知のメールを止めた時刻（[comments-and-notifications.md](../comments-and-notifications.md) の 6 節） |
 | `deletion_requested_at` | `timestamptz` | YES | | 本人が削除を求めた時刻。30 日の猶予の起点（[security.md](../security.md) の 7 節） |
+| `deletion_reminded_at` | `timestamptz` | YES | | 匿名にする 3 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す（[security.md](../security.md) の 4 節） |
 | `anonymized_at` | `timestamptz` | YES | | 猶予の後に個人の情報（`email`・`name`）を消した時刻。行は残す |
+| `login_locked_at` | `timestamptz` | YES | | 運用か、本人が知らせの「自分ではない」で、ログインを止めた時刻（乗っ取りの疑い）。ある間は、セッションを作らず、匿名にする処理も始めない（[security.md](../security.md) の 4 節） |
 | `created_at`・`updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(id)`。
 - 一意：`UNIQUE (email) WHERE anonymized_at IS NULL`。消したアカウントと同じメールで、新しいアカウントを作れる。
-- CHECK：`anonymized_at IS NULL OR deletion_requested_at IS NOT NULL`。
+- CHECK：`anonymized_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（知らせずに匿名にしない）。
 - 索引：一意索引（メールでのログイン、招待の相手の照合）、`(deletion_requested_at) WHERE anonymized_at IS NULL AND deletion_requested_at IS NOT NULL`（削除の猶予の期限の見回り）。
 - 削除：物理削除しない。匿名にするとき、`email` を `deleted+{id}@invalid` に、`name` を空にし、`auth_identities`・`sessions`・`passkeys`・`two_factors`・`user_preferences`・`global.api_tokens`・`global.oauth_grants` の行を消す。所有するファイルの移し先は [permissions-and-sharing.md](../permissions-and-sharing.md) の 10 節。
 - S1 の規模：約 15 万行（月間の利用者 10 万の 1.5 倍。仮定）。

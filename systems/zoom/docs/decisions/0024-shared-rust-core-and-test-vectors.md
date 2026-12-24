@@ -11,7 +11,7 @@ date: 2026-09-27
 
 - シグナリングは `(epoch, seq)` 付きのスナップショットと差分で状態を配り、再接続の時に `resume` で差分を求める（[ADR-0008](0008-signaling-protocol.md)）。この規則の実装の違いは、同じ会議でアプリだけ状態がずれる形で現れる。
 - OpenMLS は RFC 9420 の Rust の実装で、WebAssembly に対応し、MIT。最新は 0.9.0（2026-08-25）（[openmls](https://github.com/openmls/openmls)、[crates.io](https://crates.io/crates/openmls)、2026-09-27 に確認）。
-- UniFFI は、Rust から Swift・Kotlin の束縛を作る（[mozilla/uniffi-rs](https://github.com/mozilla/uniffi-rs)、0.32.2、2026-09-27 に確認）。
+- UniFFI は、Rust から Swift・Kotlin のバインディングを作る（[mozilla/uniffi-rs](https://github.com/mozilla/uniffi-rs)、0.32.2、2026-09-27 に確認）。
 
 ## Options
 

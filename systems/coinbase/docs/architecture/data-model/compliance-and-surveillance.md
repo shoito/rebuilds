@@ -3,7 +3,7 @@
 スクリーニング、制裁の照合、トラベルルール、取引の監視と案件と届出（AML）。不公正取引の監視の規則・兆し・案件・措置、口座のつながり、役職員の取引、重要な情報の台帳（監視）。振る舞いは [aml-and-travel-rule.md](../aml-and-travel-rule.md)・[market-surveillance.md](../market-surveillance.md)、方針は [ADR-0055](../../decisions/0055-screening-rule-table-and-human-reject.md)〜[ADR-0058](../../decisions/0058-transaction-monitoring-and-str-cases.md)・[ADR-0059](../../decisions/0059-surveillance-detectors-over-journals.md)〜[ADR-0061](../../decisions/0061-staff-trading-and-material-information.md)。
 
 - core の表は `compliance`（1 節）と `surveillance`（2 節）が書く。トラベルルールの送り手と受取人の情報は `kyc-vault` の `travel_rule_payloads` にだけ置く。
-- 規則の表（スクリーニング、取引の監視、不公正取引の監視）は署名つきの設定の束で出し（[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）、判定の記録に規則のバージョンを残す。
+- 規則の表（スクリーニング、取引の監視、不公正取引の監視）は署名つきの設定のバンドルで出し（[ADR-0075](../../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）、判定の記録に規則のバージョンを残す。
 - 案件の存在と届出の有無は利用者に知らせない。CS の画面には「コンプライアンスの確認中」の印だけを出す。案件の事象は追記だけで、ハッシュの鎖でつなぐ（監視）。
 - 保持：AML の記録は `legal.transaction_record_retention_days`（L4・L11）、監視の記録は `legal.surveillance_record_retention_days`（開発の既定 1,826 日。L7・L9）。どちらも未設定なら消さない。
 - 領域の文書の `case_events` は `compliance_case_events` にした（[data-model.md](../data-model.md) の 7 節の N9）。

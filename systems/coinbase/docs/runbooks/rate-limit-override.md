@@ -14,11 +14,11 @@
 ## 影響
 
 - 引き上げた口座の注文が、板ごとの全体の上限（新しい注文 1 秒 5,000 件）の枠を多く使う。他の利用者の `market_busy` の率が上がりうる。
-- 注文の山は、ledger の残高の行のロック待ちを増やす（[order-entry-degraded.md](order-entry-degraded.md)）。
+- 注文の集中は、ledger の残高の行のロック待ちを増やす（[order-entry-degraded.md](order-entry-degraded.md)）。
 
 ## 確認
 
-1. 口座の段（`app`・`api_standard`・`api_mm`）。`api_mm` の段は PM の判断待ち P1 の結論まで使わない（[intent.md](../intent.md)）。
+1. 口座の段（`app`・`api_standard`・`api_mm`）。`api_mm` の段は P1 の結論まで使わない（[intent.md](../intent.md)）。
 2. 申請の理由、期間、求める値（注文・取り消し・照会、瞬間の値、板ごとの注文の数）。
 3. その口座の直近の注文の数、取り消しの率、`market_busy` に当たった数。
 4. 板ごとの全体の上限に対して、引き上げた後の余裕。相場の大きな変動の間（参照の価格が 1 時間で 10% 以上動いた）は受けない。

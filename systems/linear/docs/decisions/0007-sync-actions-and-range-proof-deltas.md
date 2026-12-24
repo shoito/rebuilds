@@ -42,6 +42,8 @@ date: 2026-09-28
 - `action` は `insert`・`update`・`append`（本文の CRDT）・`archive`・`unarchive`・`delete`。同期グループへの参加・脱退は、`SyncSubscription` モデルの `insert`・`delete` で表し、専用の種類を足さない。グループの移動は、変更の行に `groups_before` を付ける。Gateway は、前のグループだけを購読する接続に `evict` を作って送る（`evict` はログに書かない）。
 - Relay は `sync_outbox` の範囲ごとに、絞る前の変更の列を Valkey のワークスペースのチャンネルへ出す。
 - Gateway はワークスペースごとに `head` を持ち、届いた範囲が `head` に続かなければ、Aurora の reader（遅れていれば writer）から埋める。欠けなく並んだ範囲だけを、接続の同期グループで絞って `deltas {from, to, actions}` として送る。範囲の終わりはトランザクションの境にする。変更が 0 件の範囲も、1 秒に 1 回まで空のパケットで知らせる。
+- Gateway は 5 秒ごとに、つながっているワークスペースの今の `last_sync_id` を reader からまとめて読み、`head` より進んでいれば欠けとして埋める。
+  > 2026-12-23 の注記：この行を足した。「届いた範囲が `head` に続かなければ埋める」だけでは、最後の変更の知らせが落ちたことに、次の変更が来るまで気づかない。この Gateway につながる全員の画面が、静かなまま古い状態で残った。Valkey の知らせを 2 回出す案は、2 回とも落ちうるので採らない。
 - 接続の購読の変化は、`SyncSubscription` の変更の `sync_id` の直後から効かせる。絞る前の列を順に処理するので、参加・脱退の位置が番号で決まる。
 - クライアントは `from == L` なら当て、`from > L` なら Sync API で `(L, from]` を取り戻す。
 - `update` は変更後の行の全体と `changed` を運ぶ。

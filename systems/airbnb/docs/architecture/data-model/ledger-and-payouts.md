@@ -1,6 +1,6 @@
 # Data model: 台帳と送金
 
-口座、仕訳と仕訳の行、残高の射影、預かりの決着、為替の持ち高、送金と束と保留、銀行の営業日、ホストの明細、外部の明細、運用の銀行での返金、税の納付、照合、送金の口座（vault）。振る舞いは [ledger-and-payouts.md](../ledger-and-payouts.md)、方針は [ADR-0005](../../decisions/0005-payments-hold-capture-and-ledger.md)・[ADR-0008](../../decisions/0008-multi-currency-and-fx.md)・[ADR-0046](../../decisions/0046-chart-of-accounts-and-journal-types.md)〜[ADR-0049](../../decisions/0049-reconciliation-and-tax-collection-gate.md)。規約は [data-model.md](../data-model.md) の 3.6・3.7 節。
+口座、仕訳と仕訳の行、残高の射影、預かりの決着、為替の持ち高、送金とバッチと保留、銀行の営業日、ホストの明細、外部の明細、運用の銀行での返金、税の納付、照合、送金の口座（vault）。振る舞いは [ledger-and-payouts.md](../ledger-and-payouts.md)、方針は [ADR-0005](../../decisions/0005-payments-hold-capture-and-ledger.md)・[ADR-0008](../../decisions/0008-multi-currency-and-fx.md)・[ADR-0046](../../decisions/0046-chart-of-accounts-and-journal-types.md)〜[ADR-0049](../../decisions/0049-reconciliation-and-tax-collection-gate.md)。規約は [data-model.md](../data-model.md) の 3.6・3.7 節。
 
 - `payout_accounts` だけが vault にある。他は ledger のクラスタにあり、`ledger` と `payouts` のサービスだけが書く。
 - 仕訳と仕訳の行は追記だけ。`ledger_owner` の役割が持ち、アプリの役割にもマイグレーションの役割にも `UPDATE`・`DELETE` を与えない。誤りは仕訳の型（型 31、承認つきの `ops_adjustment`）で直す。
@@ -349,14 +349,14 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | 提携銀行への冪等キー |
 | `host_account_id` | `uuid` | NOT NULL | — | |
 | `payout_account_id` | `uuid` | NOT NULL | — | vault の `payout_accounts`（論理の参照） |
-| `business_day` | `date` | NOT NULL | — | 束の営業日 |
+| `business_day` | `date` | NOT NULL | — | バッチの営業日 |
 | `batch_id` | `uuid` | NULL | — | |
 | `amount` | `bigint` | NOT NULL | — | 09:00 の `host_payable` の残高（相殺の後） |
 | `currency` | `char(3)` | NOT NULL | `'JPY'` | |
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`submitted`・`paid`・`failed`・`returned`（前にだけ進む） |
 | `bank_request_ref` | `text` | NULL | — | 依頼の前に保存する参照（全銀の EDI 情報にも使う） |
 | `bank_ref` | `text` | NULL | — | 銀行の受付の参照 |
-| `failure_code` | `text` | NULL | — | |
+| `failure_code` | `text` | NULL | — | 銀行の不能の理由。銀行に頼む前に止めたときは `account_locked`・`payout_account_replaced` |
 | `submitted_at`・`paid_at`・`returned_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -367,7 +367,7 @@ erDiagram
 
 ### 4.8 `payout_batches`
 
-送金の束。定義元：同 7.2 節、[ADR-0048](../../decisions/0048-release-payout-batching-and-holds.md)。
+送金のバッチ。定義元：同 7.2 節、[ADR-0048](../../decisions/0048-release-payout-batching-and-holds.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -515,7 +515,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `host_account_id` | `uuid` | NOT NULL | — | core の `host_accounts`（論理の参照） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`replaced`・`removed` |
+| `status` | `text` | NOT NULL | `'pending'` | `pending`（まだ使わない）・`active`・`replaced`・`removed`。`active` にする前に、セッションを見て、待ちを書く（同 7.1 節） |
 | `previous_account_id` | `uuid` | NULL | — | 変更の前の口座（「これは私ではない」で戻す） |
 | `ciphertext` | `bytea` | NOT NULL | — | 銀行、支店、種類、番号、名義のカナの JSON の暗号文 |
 | `nonce` | `bytea` | NOT NULL | — | |
@@ -529,6 +529,6 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `replaced_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(id)`。部分 UK `(host_account_id) WHERE status = 'active'`。索引：`(bank_account_hmac)`。
+- キー：PK `(id)`。部分 UK `(host_account_id) WHERE status = 'active'`。索引：`(bank_account_hmac)`、`(created_at) WHERE status = 'pending'` — 1 時間たったものを `removed` にする。
 - RLS：ホストのアカウント（`owner` の書き込み。読み出しは下 4 桁と状態だけの関数）。サービス：`payouts`（`kms-vault-bank`、`purpose = payout-account`）。読み出しは `vault_access_log` に書く。区分：V。
 - 保持：削除・退会まで。変更の前の口座は 1 年（鍵の破棄）。S1 の量：5 万行。

@@ -96,7 +96,7 @@ ADR-0049。すべて Fargate（ARM64）。サービスごとにタスク定義�
 - 接続はどのタスクにつないでもよい（スティッキーにしない）。Gateway は、接続のあるワークスペースの Valkey のチャンネル（`sync:<workspace_id>`）を購読し、ワークスペースの列の状態（`head`・`buffer`。[sync-engine.md](sync-engine.md) の 7.4 節）をタスクごとに持つ。
 - 1 つのワークスペースの接続が多くのタスクに散ると、各タスクが同じ差分を受ける（Valkey の複製）。S1 はこれを受け入れる（[capacity.md](capacity.md) の 5.2 節）。S2 で、ワークスペースの ID で ALB の転送を寄せるか（パスにワークスペースの ID を入れ、CloudFront Functions で振る）を決める。
 - デプロイ・縮小では、タスクの接続を 10 分かけて `kick: server_shutdown`（`retry_after_ms` は 0〜60 秒の乱数）で逃がす。ECS の登録解除の遅延は 15 分にする（[delivery.md](delivery.md) の 5 節）。
-- Gateway から Writer への呼び出しは ECS Service Connect（HTTP/2、TLS）。Writer のタスクの選び方はラウンドロビン（ワークスペースの割り当てはしない。ADR-0006）。
+- Gateway から Writer への呼び出しは ECS Service Connect（HTTP/2、TLS）。Writer のタスクの選び方はラウンドロビン（ワークスペースの割り当てはしない。ADR-0006）。続けて送った `submit` が別々のタスクに届いても、順番は `prev` で守る（[sync-engine.md](sync-engine.md) の 5.2 節）。
 
 ### 3.2 Writer と Relay
 
@@ -185,15 +185,15 @@ S1 から大阪に**ウォームスタンバイ**を持つ。切り替えは人�
   - 上げる前に受けた書き込みは 0 にする（Writer は起動の時に `ops.writes_enabled = false` のまま待つ）。
   - 全クライアントは握手で `reset`（`epoch`）になり、確定から 15 分以内の outbox（`done`）も送り直す。失った変更は 1 回だけ当たり、生き残った変更は `tx_results` で前の結果が返る（[bootstrap-and-partial-sync.md](bootstrap-and-partial-sync.md) の 8.3 節）。
   - やり直しの殺到の構成の広げ方は [capacity.md](capacity.md) の 4.2 節。
-- **失った範囲の権限を狭める操作**（[ADR-0058](../decisions/0058-dr-permission-narrowing-journal.md)）：停止・除外・ロールの引き下げ・非公開への切り替え・脱退・セッションとトークンの取り消し・ログインの制限の強化が失った範囲に入ると、大阪で権限が戻る。そのまま書き込みを受けると、やり直しのブートストラップで、見てよくなくなったデータがその人の端末に届く（NFR-008 の破れ）。そこで、
-  - Writer と認証のサービスは、これらの操作を確定したとき、同じトランザクションでサーバーだけの表 `narrowing_outbox` に書き、コミットの後、ack の前に DynamoDB の `narrowing_journal`（東京の中で複数の AZ に書く、追記だけの記録）へ写す。写せなかった行は Relay が 1 秒ごとに送る。`narrowing_journal` はグローバルテーブルで大阪へ非同期に複製する（遅延は `ReplicationLatency` で見る。既定の形（MREC）では、ふつう 1 秒以内に届く。[DynamoDB read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)、2026-09-28 に確認）。DynamoDB は 200 の応答の時点で書き込みを永続化しており、リージョンの中の 3 つの AZ に複製する（同じ文書、[Resilience and disaster recovery in Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/disaster-recovery-resiliency.html)、2026-09-28 に確認）。
+- **失った範囲の権限を狭める操作**（[ADR-0058](../decisions/0058-dr-permission-narrowing-journal.md)）：停止・除外・ロールの引き下げ・非公開への切り替え・脱退・セッションとトークンの取り消し・ログインの制限の強化・ログインの停止と手段の取り外しが失った範囲に入ると、大阪で権限が戻る。そのまま書き込みを受けると、やり直しのブートストラップで、見てよくなくなったデータがその人の端末に届く（NFR-008 の破れ）。そこで、
+  - Writer と認証のサービスは、これらの操作を確定したとき、同じトランザクションでサーバーだけの表 `narrowing_outbox` に書き、コミットの後、ack の前に DynamoDB の `narrowing_journal`（東京の中で複数の AZ に書く、追記だけの記録）へ写す。写せなかった行は Relay が 1 秒ごとに送る（セッションとトークンの取り消しは、Valkey の写しを消し終えるまでを含む。[accounts-and-auth.md](accounts-and-auth.md) の 6.4 節）。`narrowing_journal` はグローバルテーブルで大阪へ非同期に複製する（遅延は `ReplicationLatency` で見る。既定の形（MREC）では、ふつう 1 秒以内に届く。[DynamoDB read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)、2026-09-28 に確認）。DynamoDB は 200 の応答の時点で書き込みを永続化しており、リージョンの中の 3 つの AZ に複製する（同じ文書、[Resilience and disaster recovery in Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/disaster-recovery-resiliency.html)、2026-09-28 に確認）。
   - 大阪の昇格のワークフローは、`sync_epoch` を上げた後、`ops.writes_enabled` を開く前に、大阪の `narrowing_journal` のうち失った範囲（東京が応答しなくなった時刻 − 直近の `AuroraGlobalDBRPOLag` − 5 分 から後）の記録を、`tx_results` になければやり直す（`ops.dr_replay_mode` の Writer のシステムのトランザクション）。やり直しが終わるまで入口を切り替えず、書き込みを受けない。
   - 残る窓は、`narrowing_journal` の大阪への複製の遅延と、コミットから記録までの数ミリ秒。権限を広げる操作は記録せず、失われたままにする（安全側）。
   - 性質の候補：**PROP-DR-001（狭める操作の保存）**：シミュレーターの DR の切り替え（最後の k 件を失う）で、`narrowing_journal` に届いた狭める操作は、大阪で書き込みを受ける前に効いており、対象の人の手元に見てよくない行が残らない。
 - **失った範囲の外への影響**：失った範囲の変更で送られた Webhook・メール・Slack の通知・PR へのコメントは取り消せない。送り直しで同じ変更が再び確定すると、Webhook は新しい `syncId` で再び送られる（受け手は `<Brand>-Delivery` では重複を見分けられない）。この性質を公開 API の文書に書く。
-- **検索**：大阪に OpenSearch を常に置かない。切り替えの後に、大阪で最新のスナップショットから戻し（数時間の見込み。**未検証**。E12 の `dr-drill` で測る）、数え直し（[search.md](search.md) の 9.4 節）で追いつかせる。その間、サーバーの検索は止め、画面は手元の検索だけにする（[search.md](search.md) の 10 節の縮退）。検索の RTO は 4 時間とする。
+- **検索**：大阪に OpenSearch を常に置かない。切り替えの後に、大阪で、失った範囲が始まる前に取り終えたスナップショットから戻し（数時間の見込み。**未検証**。E12 の `dr-drill` で測る）、数え直し（[search.md](search.md) の 9.4 節）で追いつかせる。それより新しいものから戻すと、失った変更の文書が大きい番号で残り、数え直しの書き込みを拒む。その間、サーバーの検索は止め、画面は手元の検索だけにする（[search.md](search.md) の 10 節の縮退）。検索の RTO は 4 時間とする。
 - **連携**：GitHub の事象は切り替えの間に失われる（GitHub は自動で再送しない）。切り替えの後、失った範囲の開始の時刻から後に更新された PR を読み直す（[integrations.md](integrations.md) の 7.2 節）。
-- **東京へ戻す（フェイルバック）**：東京の回復の後、Aurora が東京を二次として加え直す。別の計画作業として switchover（RPO 0）で戻す。switchover では `sync_id` の番号が保たれるので、`sync_epoch` を上げない。
+- **東京へ戻す（フェイルバック）**：東京の回復の後、Aurora が東京を二次として加え直す。別の計画作業として switchover（RPO 0）で戻す。switchover では `sync_id` の番号が保たれるので、`sync_epoch` を上げない。東京に残った検索の索引は使わず、作り直す。
 
 ### 6.4 論理的な破損と、ワークスペースの戻し
 
@@ -292,9 +292,12 @@ ADR-0051。
 - 振り分け：Sync API・Gateway・Public API・Worker は、要求のワークスペースの ID から `workspace_directory` の写しでクラスタを引き、クラスタごとの接続のプールを使う。Writer・Relay はクラスタごとの設定で動く。
 - **ワークスペースの移動**（大口を専用のクラスタへ）：
   1. 移動先のクラスタへ、ワークスペースの行（全部の表）を `workspace_id` で絞ってコピーし、`sync_actions` の新しい行を追いかける（論理レプリケーションか、`sync_actions` の再生。方式は S2 の着手の前に別の ADR で決める）。
-  2. `workspace.status = moving` にし、Writer は `retry` を返す（書き込みを数秒止める。クライアントは outbox に貯める）。
+  2. `workspace.status = moving` にし、Writer は `retry` を返す（書き込みを数秒止める。クライアントは outbox に貯める）。始めるのは、`active` の時だけにする。削除の依頼が出ていれば移さない。`moving` の間に来た削除の依頼にも、`retry` を返す。
   3. 追いついたら `workspace_directory` を切り替え、Gateway にそのワークスペースの接続を `kick: server_shutdown` で逃がさせる。
   4. `sync_id` と `sync_actions` はそのまま移るので、**`sync_epoch` を上げない**（ADR-0013）。クライアントは `resume`・`catch_up` で続ける。
+
+  > 2026-12-24 の注記：前は、移動の間に来た削除の依頼を、どうするか決めていなかった。受けると、`status` と `deletion_requested_at` を結ぶ CHECK のために、移動を終えられない順番があった（使い捨てのモデルで確かめた）。
+
 - 検索は S2 で、大口のワークスペースを専用の索引へ移す（[search.md](search.md) の 3 節）。
 
 ### 10.2 S3：セルとリージョン

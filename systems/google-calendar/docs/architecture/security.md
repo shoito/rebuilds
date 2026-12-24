@@ -58,7 +58,7 @@ flowchart TB
 | --- | --- | --- |
 | B1 エッジ | 画面・API・予約ページの要求、WebSocket | TLS 1.2 以上、HSTS、WAF、Shield Standard。オリジンは CloudFront からだけ |
 | B1' CalDAV の入口 | CalDAV の要求（WebDAV のメソッド） | ALB に付けた WAF、Basic 認証の失敗の規則、本文の大きさ（[infrastructure.md](infrastructure.md) の 2.2 節、[ADR-0043](../decisions/0043-accounts-network-ingress-and-service-placement.md)） |
-| B2 テナント | サービスから DB | `SET LOCAL app.tenant_id`、FORCE RLS。テナントをまたぐのは ADR-0004 の許可リストの経路（X1〜X11。X10 は Relay の `outbox` の読み出しと削除だけ、X11 は ICS の購読の取得の予定の読み出し。OAuth のトークンと予約の管理のリンクの解決は X6）と専用のロールだけ。RLS の外の表も一覧の表だけ（[ADR-0004](../decisions/0004-tenancy-and-rls.md)） |
+| B2 テナント | サービスから DB | `SET LOCAL app.tenant_id`、FORCE RLS。テナントをまたぐのは ADR-0004 の許可リストの経路（X1〜X12。X10 は Relay の `outbox` の読み出しと削除だけ、X11 は ICS の購読の取得の予定の読み出し、X12 は Webhook の経路の番号と時刻だけ。OAuth のトークンと予約の管理のリンクの解決は X6）と専用のロールだけ。RLS の外の表も一覧の表だけ（[ADR-0004](../decisions/0004-tenancy-and-rls.md)） |
 | B3 見え方 | 予定から各経路 | `packages/policy` の `can()`・`redact()` だけ。応答の監査（[observability.md](observability.md) の 4 節） |
 | B4 管理プレーン | デプロイ、AppConfig、運用者 | OIDC の短命な認証情報、2 人の承認、JIT（8 節） |
 | B5 外向きの送信 | 利用者の決める宛先 | egress の専用の経路、名前解決の後の IP の検査（[ADR-0040](../decisions/0040-untrusted-calendar-input-gate.md)） |
@@ -245,6 +245,14 @@ ADR-0042。保持の期間の既定の表、テナントの解約と削除の手
 | アプリ用のパスワードの大量の漏えいの疑い | 該当の利用者・組織のアプリ用のパスワードを一括で取り消す | `credential-compromise.md` |
 | ICS の秘密のアドレスの漏えい | 利用者に作り直しを促す。組織の全部の秘密のアドレスを一括で作り直す操作 | 同上の手順に含める |
 | 偽の iMIP の急増 | 受け口・送信元のドメインの受信の上限を下げる | `email-delivery.md` |
+| 個人のアカウントの乗っ取りの疑い | `auth.user.loginLockedAt` を書き、その後の文で全部の資格を取り消す | 下の順。`credential-compromise.md` に含める |
+
+**個人のアカウントを戻す順**（2026-12-24 に足した。[Dropbox](../../../dropbox/docs/architecture/security.md) の 3.3 節と同じ順。先にログインを開けると、残っている手段でまた入られる）：
+
+1. サポートが、疑いより前からある手段（パスキー、外部のアカウント、知らせの届いたメールアドレス）で、本人を確かめる。
+2. 生きているものを、足した日時と一緒に全部見せる。パスキー、外部のアカウント、メールアドレス、アプリ用のパスワード、許可したアプリ、Webhook、外の人への共有、ICS の公開のアドレス、予約ページ、削除の依頼である。
+3. 本人が残すと言ったものだけを残す。一覧は、開ける直前にもう一度作って見る。
+4. 最後に、`loginLockedAt` を NULL に戻す。
 
 - 漏えい等の報告（個人情報保護法）の要否と手順は、法務の L1 の結論で決める。手順の文書は、報告の要否を判断する人と期限の枠だけを先に置く。
 
@@ -317,7 +325,7 @@ ADR-0042。保持の期間の既定の表、テナントの解約と削除の手
 ### runbooks
 
 - `access-leak-response.md`、`invite-abuse.md`（[runbooks/README.md](../runbooks/README.md) の 4 節の予定）。
-- `credential-compromise.md`：アプリ用のパスワード・OAuth のトークン・Webhook の秘密・ICS の秘密のアドレスの一括の取り消しと作り直し、シークレットスキャンの通知への対応（統合の工程で、提案の `caldav-credential-compromise.md`・`leaked-token-response.md`・`credential-revocation.md` を 1 つにした）。
+- `credential-compromise.md`：個人のアカウントの乗っ取りの疑いで、ログインを止め、本人と見直してから開ける手順（12 節）。アプリ用のパスワード・OAuth のトークン・Webhook の秘密・ICS の秘密のアドレスの一括の取り消しと作り直し、シークレットスキャンの通知への対応（統合の工程で、提案の `caldav-credential-compromise.md`・`leaked-token-response.md`・`credential-revocation.md` を 1 つにした）。
 - `tenant-purge.md`：解約したテナントの削除の確かめと、法的な保全の扱い（[runbooks/README.md](../runbooks/README.md) の 5 節の予定）。
 
 統合の工程（2026-10-04）で、上の項目を [quality.md](../quality.md) と [runbooks/README.md](../runbooks/README.md) に反映した。

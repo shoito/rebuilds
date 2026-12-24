@@ -156,7 +156,9 @@ erDiagram
 | `email` | `text` | NULL | — | PII。小文字で保存する（メールの差出人の照合は完全一致） |
 | `name` | `text` | NOT NULL | — | PII |
 | `kind` | `text` | NOT NULL | `'human'` | `human`・`integration`（連携のクライアント、`email_intake`） |
-| `active` | `boolean` | NOT NULL | `true` | 偽ならすべての判定で拒否 |
+| `active` | `boolean` | NOT NULL | `true` | 偽ならすべての判定で拒否。下の 2 つの時刻がどちらも NULL の時だけ真（トリガーが求める） |
+| `disabled_by_admin_at` | `timestamptz` | NULL | — | 管理者が無効にした時刻。管理者だけが付けて消す |
+| `disabled_by_feed_at` | `timestamptz` | NULL | — | 人事の取り込みが無効にした時刻。取り込みが付けて消す。取り込みをやめた後は、管理者が外せる |
 | `locked_out` | `boolean` | NOT NULL | `false` | |
 | `company_id`・`department_id`・`location_id` | `uuid` | NULL | — | → `company`・`department`・`location` |
 | `manager_id` | `uuid` | NULL | — | → `user` |
@@ -171,7 +173,7 @@ erDiagram
 | レコードの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, lower(user_name))`。FK `(tenant_id, company_id)` → `company`、`department_id` → `department`、`location_id` → `location`、`manager_id` → `user`、`default_group_id` → `group`。
-- 索引：`(tenant_id, lower(email)) WHERE active` — メールの差出人の照合（同じアドレスが 2 人なら照合しない）、SSO の対応付け。`(tenant_id, manager_id)` — 上長の 3 段のたどり（他人のための申請）、`escalate` の承認。`(tenant_id, department_id)`・`(tenant_id, company_id)` — `audience` とレポート。
+- 索引：`(tenant_id, lower(email))` — メールの差出人の照合（有効な人だけ。同じアドレスが 2 人なら照合しない）、SSO の対応付け（無効の人も探す）。`(tenant_id, manager_id)` — 上長の 3 段のたどり（他人のための申請）、`escalate` の承認。`(tenant_id, department_id)`・`(tenant_id, company_id)` — `audience` とレポート。
 - CHECK：`kind IN ('human','integration')`、`NOT break_glass OR kind = 'human'`、`language IN ('ja','en')`。`break_glass` の人数（2 人まで）は保存の時にアプリで数える。
 - 保持：テナント。削除の請求では行を消さず仮名化する（参照を残す）。S1 の量：約 100 万行（1 行 1 KB）。
 
@@ -421,7 +423,7 @@ SAML のアサーションの ID の再利用の検出（Valkey と二重に持�
 
 ### 6.7 `user_session`
 
-ログインのセッション。**正本は Aurora に置き、Valkey は写しのキャッシュにする**（2026-09-28 の統合で決めた。当番の端末のセッションは 14 日続くので、失われてもよい Valkey に正本を置かない）。定義元：[access-control.md](../access-control.md) の 3.5・9.1 節、[portal-and-ui.md](../portal-and-ui.md) の 6.4 節。
+ログインのセッション。**Aurora だけに置き、要求の始めに毎回、`tenant_meta` と同じ往復で writer から読む**（当番の端末のセッションは 14 日続くので、失われてもよい Valkey に正本を置かない）。定義元：[access-control.md](../access-control.md) の 3.5・9.1 節、[portal-and-ui.md](../portal-and-ui.md) の 6.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -442,3 +444,5 @@ SAML のアサーションの ID の再利用の検出（Valkey と二重に持�
 - キー：PK `(tenant_id, id)`。UK `(token_hash)`（テナントの解決の後に、そのテナントのコンテキストで引く）。FK `(tenant_id, user_id)` → `user`。
 - 索引：`(tenant_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化・ロックでの一括の取り消し。`(expires_at)` — 期限切れの掃除。
 - 保持：期限切れ・取り消しの後 30 日で消す。S1 の量：同時に約 10 万行。
+
+> 2026-12-24 の注記：前は、Valkey に写しを持っていた。取り消したときに写しを消す決まりがなく、消しても、消す前に DB を読んだ要求が古い写しを書き戻す。なくした端末のセッションが、取り消した後も使えた。要求はどれも始めに DB を読むので、写しをやめても往復は増えない。

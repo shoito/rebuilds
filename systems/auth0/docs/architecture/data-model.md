@@ -14,17 +14,17 @@
 | ファイル | 内容 | テーブル数 | ER 図 |
 | --- | --- | --- | --- |
 | この文書 | 規約、テナントの外の表、全体の ER 図、テーブルの索引、横断的な不変条件、テナントのコンテキスト、決めたこと | — | 1 |
-| [data-model/tenancy-and-applications.md](data-model/tenancy-and-applications.md) | アカウント、テナント、ホスト名の解決、設定のバージョン、メンバー、アプリ、資格情報、API、M2M の許可、カスタムドメイン | 13 | 2 |
+| [data-model/tenancy-and-applications.md](data-model/tenancy-and-applications.md) | アカウント、テナント、ホスト名の解決、設定のバージョン、メンバー、アプリ、資格情報、API、M2M の許可、カスタムドメイン、運用者の停止 | 14 | 2 |
 | [data-model/users-and-connections.md](data-model/users-and-connections.md) | ユーザー、墓標、ID、接続、パスワード、識別子、チケット、IdP のトークン。後のインポート・エクスポート、SCIM、エンタープライズ接続 | 16 | 2 |
 | [data-model/mfa-and-attack-protection.md](data-model/mfa-and-attack-protection.md) | 認証器、TOTP、WebAuthn、リカバリーコード、メールの OTP、登録のチケット、ブルートフォースのブロック、漏えいしたパスワードのバージョン | 8 | 1 |
 | [data-model/login-and-sessions.md](data-model/login-and-sessions.md) | ログインのトランザクション、認可コード、リフレッシュトークン、同意、デバイス認可、`jti`、PAR、セッション、Back-Channel Logout、ブランディング、規約と同意の記録 | 15 | 2 |
 | [data-model/keys-and-secrets.md](data-model/keys-and-secrets.md) | 署名鍵（Signer が読む表）、鍵の操作、JWKS の書き出し、外部 IdP の鍵、テナントの DEK、pepper のバージョン | 8 | 1 |
 | [data-model/email-and-logs.md](data-model/email-and-logs.md) | メールのテンプレート・事業者・送信ドメイン・送信の待ち・記録・抑止、ログストリーム、ログのクラスタの表 | 10 | 2 |
-| [data-model/organizations-and-actions.md](data-model/organizations-and-actions.md) | Organizations（E14）と Actions（E13） | 12 | 2 |
+| [data-model/organizations-and-actions.md](data-model/organizations-and-actions.md) | Organizations（E14）と Actions（E13） | 13 | 2 |
 | [data-model/operations.md](data-model/operations.md) | 監査、outbox、サポートの参照、リーガルホールド、DR、レート制限の上書き、非常用の経路、ダッシュボードの設定 | 10 | 1 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、認証のイベントの形、ログストリームの本文、outbox の事象、SQS | — | — |
 
-合計 92 テーブル（MVP 73、MVP の後 19）。ER 図は、全体図 1 つと領域ごとの図 13 個。
+合計 94 テーブル（MVP 74、MVP の後 20）。ER 図は、全体図 1 つと領域ごとの図 13 個。
 
 ## 2. 規約
 
@@ -37,7 +37,7 @@
 | Signer の DB のロール `signer`（主の Aurora の中） | Signer が読む 4 つの表だけ（[ADR-0059](../decisions/0059-signer-isolation.md)） | — | 主の Aurora と同じ |
 | Valkey（ElastiCache） | セッションのキャッシュ、レート制限、攻撃の防御の数、`jti`、漏えいしたパスワードの範囲のキャッシュ、設定の変更の pub/sub | 正本ではない | 正しさは保たれる（ADR-0005）。形は [data-model/stores.md](data-model/stores.md) の 1 節 |
 | 各タスクのメモリー | テナントの設定のスナップショット（[ADR-0032](../decisions/0032-tenant-config-cache.md)）、ホスト名の対応表（[ADR-0039](../decisions/0039-hostname-resolution-and-issuer.md)）、Signer の復号した鍵（[ADR-0063](../decisions/0063-cpu-bound-work-sizing.md)）、pepper、テナントの DEK の LRU | 正本ではない | DB から作り直す |
-| S3 | discovery・JWKS、Universal Login の資産、漏えいしたパスワードのデータ（法務の確認の後）、インポート・エクスポート（後）、調査用の Parquet（90 日）、log-archive（Object Lock）、Action の束（後） | JWKS は正本ではない（DB から作る）。log-archive は監査の保管の正本 | バージョニングと大阪への複製。形は [data-model/stores.md](data-model/stores.md) の 2 節 |
+| S3 | discovery・JWKS、Universal Login の資産、漏えいしたパスワードのデータ（法務の確認の後）、インポート・エクスポート（後）、調査用の Parquet（90 日）、log-archive（Object Lock）、Action のバンドル（後） | JWKS は正本ではない（DB から作る）。log-archive は監査の保管の正本 | バージョニングと大阪への複製。形は [data-model/stores.md](data-model/stores.md) の 2 節 |
 | SQS | Relay から Worker へのきっかけ | 正本ではない | Relay が outbox から再送する |
 | Secrets Manager | pepper の暗号文、基盤の秘密 | pepper の暗号文の正本（予備は log-archive） | log-archive の暗号文から戻す |
 | DynamoDB | 使わない | — | — |
@@ -91,7 +91,7 @@ DB のロール：
 | `migrator` | マイグレーション | 所有者。FORCE RLS の対象 | ADR-0002 |
 | `auth_app` | Auth | テナントテーブルを RLS の下で読み書き。`BYPASSRLS` なし。解決の関数の実行 | ADR-0002 |
 | `mgmt_app` | Management API、ダッシュボードの API | RLS の対象。テナントの外の表のうち、書き込みの関数（テナントの作成、`tenant_hostnames`・`signing_key_state_versions` の遷移）だけを実行できる | ADR-0002 |
-| `worker` | Worker | RLS の対象。ジョブごとにテナントのコンテキストを設定する | ADR-0002 |
+| `worker` | Worker | RLS の対象。ジョブごとにテナントのコンテキストを設定する。`backchannel_logout_deliveries` は SELECT と、送信の状態の列の UPDATE だけ（[ADR-0028](../decisions/0028-logout-rp-initiated-and-back-channel.md)） | ADR-0002 |
 | `signer` | Signer | `signing_keys`・`signing_key_state_versions`・`signing_key_issuers`・`external_idp_keys` の SELECT と、`signing_keys.last_used_at` の UPDATE だけ | [ADR-0059](../decisions/0059-signer-isolation.md) |
 | `relay` | Relay | `outbox`・`email_outbox` の SELECT と送信済みの印、`audit_events.prev_hash` の設定の関数 | ADR-0005、[ADR-0054](../decisions/0054-audit-log.md) |
 | `platform` | テナントをまたぐ管理の処理（テナントの作成・削除、保持のジョブ、課金の集計） | RLS を迂回できる。操作はプラットフォームの監査へ | ADR-0002 |
@@ -158,6 +158,7 @@ DB のロール：
 | 人の選ぶ秘密・低エントロピーの秘密 | `*_hash`（`text`、PHC 形式。Argon2id＋pepper のバージョン） | `password_credentials.password_hash`、`password_history.password_hash`、`recovery_codes.code_hash`、`credential_tickets.code_hash` |
 | 短いコードの鍵付きハッシュ | `*_hmac`・`*_hash`（`bytea`、HMAC-SHA-256。pepper かテナントの鍵） | `otp_challenges.code_hmac`、`device_authorizations.user_code_hash`、`brute_force_blocks.identifier_hmac`、`email_messages.to_hash`、`user_tombstones.user_id_hmac` |
 | 高エントロピーの秘密 | `*_hash`（`bytea`、SHA-256） | `authorization_codes.code_hash`、`refresh_tokens.token_hash`、`client_credentials.secret_hash`、`sessions.secret_hash`、`login_transactions.handle_hash`、`credential_tickets.secret_hash`、`scim_tokens.token_hash`、各種の `ticket_hash`・`token_hash` |
+| 未使用のリフレッシュトークン | `*_hash`（上と同じ）と `*_ciphertext`（`bytea`、AES-256-GCM、AAD 付き）。鍵は 1 つ前のトークンから導き、保存しない。DEK もバージョンも持たない（[ADR-0004](../decisions/0004-credential-storage.md)） | `refresh_tokens.token_ciphertext` |
 | 戻す必要のある秘密 | `*_ciphertext`（`bytea`、AES-256-GCM、AAD 付き）とテナントの DEK のバージョン | `totp_secrets.secret_ciphertext`、`connections.secrets_ct`、`idp_tokens.ciphertext`、`log_streams.sink_ciphertext`、`email_providers.secret_ct`、`action_secrets.ciphertext`、`email_outbox.secret_vars_ciphertext` |
 | 署名の秘密鍵 | `*_ciphertext`（Signer だけが復号できる） | `signing_keys.private_key_ciphertext`、`external_idp_keys.private_key_ciphertext` |
 
@@ -236,7 +237,7 @@ RLS を掛けない表の全部。**ここにない表は、すべて `tenant_id
 | `break_glass_tokens` | 運用者の非常用のトークンの記録（トークンは保存しない） | `platform` | 非常用の CLI | 同上 |
 | `dashboard_preferences` | 管理者は複数のテナントに属する | `mgmt_app`（本人の行だけ。関数経由） | 同左 | 同上 |
 | `legal_holds` | テナント単位の削除の停止。保持のジョブがテナントをまたいで読む | `platform`、保持のジョブ | `platform`（法務の指示） | 同上 |
-| `dr_replay_runs` | DR の後のやり直しの記録。範囲は全テナント | `platform` | DR のジョブ | 同上 |
+| `dr_replay_runs` | DR の後のやり直しの記録。範囲は全テナント | `platform`、`auth_app`（範囲の 2 列だけ） | DR のジョブ | 同上 |
 | `log_shard_state`（ログ） | 書き手の採番の状態。シャードは複数のテナントを含む | `log_ingest` | `log_ingest` | [email-and-logs](data-model/email-and-logs.md) |
 | `log_stream_notify`（ログ） | 送り手に「どのテナントに新しいログがあるか」を知らせる。ログの中身を持たない | `log_reader` | `log_ingest` | 同上 |
 
@@ -354,6 +355,7 @@ erDiagram
 | `resource_servers` | 同上 | 内 | MVP | 同上の 5 節 |
 | `client_grants` | 同上 | 内 | MVP | 同上の 6 節、ADR-0034 |
 | `custom_domains` | 同上 | 内 | MVP | [custom-domains.md](custom-domains.md)、ADR-0038 |
+| `tenant_stops` | 同上 | 内 | MVP | [tenants-and-applications.md](tenants-and-applications.md) の 3.4 節 |
 | `users` | [users](data-model/users-and-connections.md) | 内 | MVP | [users-and-profiles.md](users-and-profiles.md) の 3 節、ADR-0018 |
 | `user_tombstones` | 同上 | 内 | MVP | 同上の 7 節、ADR-0020 |
 | `user_identities` | 同上 | 内 | MVP | 同上の 3・5 節、ADR-0014、ADR-0019 |
@@ -413,6 +415,7 @@ erDiagram
 | `log_stream_notify`（ログ） | 同上 | 外 | MVP | 同上の 6.2 節 |
 | `organizations` | [orgs-actions](data-model/organizations-and-actions.md) | 内 | 後（E14） | [organizations.md](organizations.md)、ADR-0051 |
 | `organization_members` | 同上 | 内 | 後（E14） | 同上、ADR-0052 |
+| `organization_removed_members` | 同上 | 内 | 後（E14） | 同上の 4 節、ADR-0051 |
 | `organization_roles` | 同上 | 内 | 後（E14） | 同上 |
 | `organization_member_roles` | 同上 | 内 | 後（E14） | 同上 |
 | `organization_connections` | 同上 | 内 | 後（E14） | 同上 |
@@ -448,8 +451,8 @@ erDiagram
 | I-3 | **`sub`（`user_id`）はテナントの中で再利用しない** | `UNIQUE (tenant_id, user_id)` と、削除のときの `user_tombstones` の HMAC。作成・インポートの関数が両方を見る。性質ベーステスト | [ADR-0018](../decisions/0018-user-identifier-and-profile-store.md)、[ADR-0020](../decisions/0020-user-search-and-lifecycle.md) |
 | I-4 | `user_id` は作成の後に変わらない。接続の名前を変えても `sub` は変わらない | 更新の経路を作らない。`user_id` に接続の種類を含めない | ADR-0018 |
 | I-5 | ユーザーは 1 つ以上の ID を持ち、（接続、`provider_user_id`）は 1 人のユーザーにだけ結び付く | `UNIQUE (tenant_id, connection_id, provider_user_id)`。解除の関数が主の ID を外さない | [ADR-0014](../decisions/0014-connection-abstraction.md)、[ADR-0019](../decisions/0019-account-linking.md) |
-| I-6 | 認可コードは 1 回だけ交換できる。2 回目は、そのコードから作った系列を失効させる | `consumed_at IS NULL` の条件付きの更新。0 行なら `refresh_family_id` を `code_reuse` で失効 | [ADR-0006](../decisions/0006-authorization-code-pkce-and-exact-redirect.md)、[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md) |
-| I-7 | **リフレッシュトークンの再利用を検知したら、系列のすべてのトークンが以後の交換に失敗する** | 使用済みの行を系列が消えるまで残す。猶予の外の再使用、または最新の 2 つ以上前の再使用で `revoked_at` を設定（`reuse_detected`）。交換は系列の行の `FOR UPDATE` の下で、`revoked_at IS NULL` を確かめる | ADR-0003 |
+| I-6 | 認可コードは 1 回だけ交換できる。証明の合う 2 回目は、そのコードから作った系列を失効させる | 証明を確かめた後の 1 つのトランザクションで、`consumed_at IS NULL` の条件付きの更新と系列の作成。0 行なら `refresh_family_id` を `code_reuse` で失効 | [ADR-0006](../decisions/0006-authorization-code-pkce-and-exact-redirect.md)、[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md) |
+| I-7 | **リフレッシュトークンの再利用を検知したら、系列のすべてのトークンが以後の交換に失敗する** | 使用済みの行を系列が消えるまで残す。猶予の外の再使用、または次のトークンが使われた後の再使用で `revoked_at` を設定（`reuse_detected`）。猶予の内の 2 回目には、最初と同じ次のトークンを返し、新しい行を作らない。交換は系列の行の `FOR UPDATE` の下で、`revoked_at IS NULL` を確かめる | ADR-0003 |
 | I-8 | 系列は 1 つの API に結び付き、スコープを広げない。`session` の系列はセッションより長く生きない | `audience` は 1 つ。スコープの部分集合の検査。`absolute_expires_at` ≤ セッションの最終の期限。セッションの終了で同じトランザクションに系列の失効 | [ADR-0008](../decisions/0008-token-lifetimes-and-claims.md)、[ADR-0029](../decisions/0029-refresh-token-session-binding.md) |
 | I-9 | **署名の秘密鍵は Signer の外に出ない** | DB は暗号文だけ。DEK の `Decrypt` は Signer のロールだけ（KMS のキーポリシー）。`signer` の DB のロールは 4 つの表の SELECT と `last_used_at` の UPDATE だけ。Management API は `keys:generate` の暗号文だけを受け取る。失効で暗号文を消す | ADR-0003、[ADR-0045](../decisions/0045-kms-key-hierarchy.md)、[ADR-0047](../decisions/0047-signer-api-and-jwks-publishing.md)、[ADR-0059](../decisions/0059-signer-isolation.md) |
 | I-10 | テナントの `current` と `next` の鍵はそれぞれ 1 つ、`previous` は 2 つまで。`revoked` は戻らない | 部分一意索引、遷移の関数 | [ADR-0046](../decisions/0046-signing-key-lifecycle.md) |
@@ -460,13 +463,16 @@ erDiagram
 | I-15 | 設定の表を変えたトランザクションは、同じトランザクションでテナントの設定のバージョンを上げる | 書き込みの関数と CI の静的な検査 | [ADR-0032](../decisions/0032-tenant-config-cache.md) |
 | I-16 | 監査の対象の操作が成功したら、同じトランザクションに監査ログが 1 件ある。監査ログは追記だけ | アプリのロールに UPDATE・DELETE を与えない。表駆動の結合テスト | ADR-0054 |
 | I-17 | 規約の同意は、ユーザーの作成と同じトランザクションで書く。記録は追記だけ | `consent_records` の INSERT だけの権限 | [ADR-0013](../decisions/0013-consent-records.md) |
-| I-18 | TOTP のコード・OTP・リカバリーコード・チケットは 1 回だけ使える | `last_used_step`・`consumed_at`・`used_at` の条件付きの更新（writer） | [ADR-0023](../decisions/0023-otp-and-recovery-codes.md)、ADR-0005 |
+| I-18 | TOTP のコード・OTP・リカバリーコード・チケットは 1 回だけ使える。確認と再設定のチケットは、送ったアドレスが今も同じときだけ使える | `last_used_step`・`consumed_at`・`used_at` の条件付きの更新（writer）。チケットは、ユーザーの行のロックの下で `email_norm` を比べる | [ADR-0023](../decisions/0023-otp-and-recovery-codes.md)、ADR-0005、[ADR-0015](../decisions/0015-database-connection-password-and-enumeration.md) |
 | I-19 | WebAuthn の資格情報の ID は、（テナント、RP ID）の中で 1 人のユーザーにだけ結び付く | `UNIQUE (tenant_id, rp_id, credential_id)` | [ADR-0022](../decisions/0022-webauthn-and-passkeys.md) |
 | I-20 | テナントの中の `log_id` はコミットの順に単調に増える。ストリームのカーソルは前へだけ進む | シャードの唯一の書き手。カーソルは成功の後にだけ更新 | [ADR-0042](../decisions/0042-log-event-model-and-type-codes.md)、[ADR-0044](../decisions/0044-log-stream-delivery.md) |
 | I-21 | 組織の名前は変わらない。組織の系列は、メンバーでなくなったら使えない | 更新の関数が拒否。リフレッシュのたびのメンバーシップの確認と、削除での失効 | [ADR-0052](../decisions/0052-organization-tokens-sessions-and-membership.md) |
 | I-22 | ユーザーを消したら、同じトランザクションで資格情報・ID・セッション・系列が消え、以後ログインもトークンの更新もできない | 削除の関数。外部キーの `ON DELETE CASCADE` | [ADR-0055](../decisions/0055-data-retention-and-deletion.md) |
 | I-23 | テナントを消したら、DEK と鍵の暗号文が消え、バックアップの暗号文も復号できない | 削除の最後に `tenant_data_keys`・`signing_keys`・`external_idp_keys` を消す | ADR-0045、ADR-0055 |
 | I-24 | Valkey・SQS・S3 の JWKS・メモリーを失っても、DB から作り直せる。1 回限りの保証を Valkey に持たせない | 配信経路に正本を置かない | [ADR-0005](../decisions/0005-authentication-path-availability.md) |
+| I-25 | 利用者の全部を終える操作（パスワードの変更・再設定、ブロック、削除、すべての端末からのログアウト）の後、その前のコード・ログイン・端末の承認から、セッションも系列もできない（パスワードの変更で残す、今のセッションのコードを除く） | 変更と同じトランザクションで、ユーザーの行（`auth_epoch` に 1 を足す）→ セッション → 系列の順に終える。作る側は、セッションかユーザーの行を `FOR SHARE` で確かめる | [ADR-0029](../decisions/0029-refresh-token-session-binding.md)、[sessions-and-sso.md](sessions-and-sso.md) の 5.1 節 |
+
+**行のロックの順**：ユーザー → 資格情報・チケット・ログインのトランザクション → セッション → 同意（`grants`）→ 認可コード・端末の承認 → 系列 → リフレッシュトークン。1 つのトランザクションが使う行だけを、この順で取る。順が逆になると、デッドロックになるか、途中でできたものを取りこぼす（I-25）。
 
 ## 7. テナントのコンテキスト
 
@@ -550,7 +556,7 @@ PM の方針（既定案・推奨案で進める）により、次のとおり�
 
 | 項目 | いつ・どう決めるか |
 | --- | --- |
-| **`refresh_tokens` の行の数**：再利用の検知のため使用済みの行を系列の寿命まで残すと、S1 で十数億行になりうる（[login-and-sessions.md](data-model/login-and-sessions.md) の `refresh_tokens`）。capacity.md の 2.4 節は数えていない | E12 で実測する。多すぎれば、トークンに系列と `seq` を埋めて最新のハッシュだけを持つ案を、ADR-0003 の改訂として Dev のテックリードに諮る（形の変更はこの文書だけでは決めない） |
+| **`refresh_tokens` の行の数**：再利用の検知のため使用済みの行を系列の寿命まで残すと、S1 で十数億行になりうる（[login-and-sessions.md](data-model/login-and-sessions.md) の `refresh_tokens`）。capacity.md の 2.4 節は数えていない | E12 で実測する。多すぎれば、トークンに系列と `seq` を埋めて、1 つ前・最新・1 つ先の行だけを持つ案を、ADR-0003 の改訂として Dev のテックリードに諮る（形の変更はこの文書だけでは決めない） |
 | すべてのテナントテーブルに RLS があり、3 節の例外が網羅されていることの照合 | E1 の `ci-pipeline` の Story で、マイグレーションの CI の許可リストと照合する（ADR-0002 の Confirmation） |
 | ユーザーの削除の後の同意の証跡（`consent_records` の `user_pk` を残すか、墓標の HMAC と結ぶか） | 法務の L7・L8 の結論と一緒に決める |
 | `tenants.settings`（jsonb）に載せる設定と、列にする設定の境目 | E2 の `tenant-config-snapshot` の Story |

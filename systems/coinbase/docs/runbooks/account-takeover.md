@@ -2,7 +2,7 @@
 
 - Owner: セキュリティ、CS の責任者、Ops（当番）
 - 対応するアラート: 「これは私ではない」の急増、アカウントの回復・パスキーの追加の率の急増、出金の宛先の登録・取り消しの急増、72 時間の待ちに当たる出金の依頼の急増、日本円の出金の口座の変更の急増、自動の停止の「登録から 48 時間の中の宛先への出金」「同じ宛先への別の口座からの出金」（[ADR-0066](../decisions/0066-automatic-withdrawal-tripwires.md)）
-- 最終確認日: 2026-11-15
+- 最終確認日: 2026-12-24
 
 前提の設計は [ADR-0053](../decisions/0053-sign-in-step-up-cooldown-and-api-keys.md)（パスキー、重要な操作の確かめ、72 時間の待ち）、[ADR-0045](../decisions/0045-allowlist-registration-recorded-in-boundary.md)（宛先の登録の時刻を境界が記録）、[ADR-0052](../decisions/0052-account-lifecycle-levels-and-restrictions.md)（制限の行）。画面と待ちは [kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 5 節、出金の側は [withdrawals.md](../architecture/withdrawals.md) の 5 節。
 
@@ -31,8 +31,8 @@
 1. **回復を人の確かめに回す**：`ops.account_recovery_auto_enabled` を切る（当番 1 人で切れる）。回復の依頼は CS の社員の確かめの待ち行列に入る。
 2. **兆しの資産の自動の署名を止める**：自動の停止が働いていなければ、その資産の `ops.hot_auto_signing_enabled.<asset>` を切る（承認の段で払い続ける）。承認者は、待ちを過ぎたばかりの口座と新しい宛先の出金を、本人への確かめの後に承認する。
 3. **共通の宛先を止める**：複数の口座から同じ宛先への出金があれば、その宛先の登録をコンプライアンスが `suspended` にする（[aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) の 5.4 節と同じ扱い）。
-4. **口座を止める**：乗っ取りが確かな口座は、CS の社員が `frozen`（`takeover_lock`）を立て、全セッションを消す。日本円の出金の口座の変更も取り消す（[fiat-and-banking.md](../architecture/fiat-and-banking.md)）。
-5. **外す**：本人の確かめ（回復の eKYC のやり直しか、CS の確かめ）と 2 人目の承認で `takeover_lock` を外す（[account-restriction-release.md](account-restriction-release.md)）。外した後も 72 時間の待ちは数え直す。
+4. **口座を止める**：乗っ取りが確かな口座は、CS の社員が `frozen`（`takeover_lock`）を立て、全セッションを消す。日本円の出金の口座の変更も取り消す（[fiat-and-banking.md](../architecture/fiat-and-banking.md)）。署名の前の出金と、銀行に送る前の日本円の出金は、自動で取り消される（[withdrawals.md](../architecture/withdrawals.md) の W28）。`signing` か `submitted` に入った後の出金は止められない。一覧にして、エスカレーションの「追う」に回す。
+5. **本人に返す**：[kyc-and-accounts.md](../architecture/kyc-and-accounts.md) の 5.4 節の順に進める。本人を確かめ（回復の eKYC のやり直しか、CS の確かめ）、生きているパスキー・TOTP・連絡先・API キー・宛先・出金の口座を全部見せ、残すと言わなかったものを取り消す。**最後に**、2 人目の承認で `takeover_lock` を外す（[account-restriction-release.md](account-restriction-release.md)）。外す関数が、本人のもののほかの全セッションも終える。先に外さない。外した後も 72 時間の待ちは数え直す。
 6. **開ける**：兆しの率が普段に戻ってから、Ops とセキュリティの 2 人の承認で `ops.account_recovery_auto_enabled` と自動の署名を開ける（[tripwire-reopen.md](tripwire-reopen.md)）。
 
 ## エスカレーション

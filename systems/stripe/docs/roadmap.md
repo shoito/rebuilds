@@ -86,19 +86,19 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 
 | Story | 内容 |
 | --- | --- |
-| `connector-selection` | 最初のカードのコネクタの選定と仕様の確認（照会、3DS、30 日のオーソリ、重複の扱い、精算） |
+| `connector-selection` | 最初のカードのコネクタの選定と仕様の確認（照会、取り消しに「該当する取引がない」と返す意味、3DS、30 日のオーソリ、重複の扱い、精算） |
 | `connector-gateway-authorize` | connector-gateway の `authorize` と復号、CVC の一時保管（[card-vault.md](architecture/card-vault.md) の 3.2 節） |
 | `connector-abstraction` | 共通の操作・能力・拒否コードの正規化（ADR-0011） |
 | `connector-inbox` | 受信箱と反映のワーカー（ADR-0014） |
-| `manual-capture-and-cancel` | 手動キャプチャ、一部のキャプチャ、取り消し、`automatic_async` |
+| `manual-capture-and-cancel` | 手動キャプチャ、一部のキャプチャ、取り消し、`automatic_async`、終わらないキャプチャと取り消しの積み直し（payments.md の 7.6 節） |
 | `auth-expiry` | `capture_before` とオーソリの失効のジョブ |
 | `three-ds` | 3DS の判断と `requires_action`、コネクタの 3DS Server（ADR-0012） |
-| `unknown-outcome-recovery` | 結果不明の照会・取り消しのジョブ、`processing`（payments.md の 7 節） |
+| `unknown-outcome-recovery` | 送る前の `processing`、結果不明の照会・取り消しのジョブ、途中で止まった試行の拾い直し（payments.md の 7 節） |
 | `connector-routing-breaker` | 振り分けとサーキットブレーカー |
-| `refunds` | Refund、並行の返金の検査、残高の確認と保留（payments.md の 10 節） |
-| `setup-intents` | SetupIntent と MIT のための保存 |
+| `refunds` | Refund、並行の返金の検査、残高の確認と保留、結果不明の返金の照会、Dispute と行き違いの返金（payments.md の 7・10 節、disputes.md の 5.3 節） |
+| `setup-intents` | SetupIntent と MIT のための保存、途中で止まった確認の照会（payments.md の 11 節） |
 | `fraud-block-basic` | 段 2 のブロック、プラットフォームのブロックリスト、`fraud_evaluations`（[fraud.md](architecture/fraud.md)） |
-| `dr-idempotent-connector-refs` | 参照番号を PaymentIntent の ID と冪等キーから決める（ADR-0030） |
+| `dr-idempotent-connector-refs` | 参照番号を PaymentIntent の ID と試行の番号から作る。作成と確定を 1 回で送る要求と返金では、その ID を冪等キーから決める。切り替えの後は、変える前にアクワイアラと照合する（payments.md の 7.7 節、ADR-0030） |
 
 ### E4 お金
 

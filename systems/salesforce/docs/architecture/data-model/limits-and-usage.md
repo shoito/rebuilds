@@ -154,6 +154,7 @@ Worker の全ての仕事（class ごと）。SQS は「仕事が来た」の知
 - キー：PK `(org_id, id)`。部分一意 `(org_id, class, dedupe_key) WHERE state IN ('queued','running') AND dedupe_key IS NOT NULL`。索引 `(org_id, class, available_at) WHERE state = 'queued'` — 組織の最も古い仕事を `FOR UPDATE SKIP LOCKED` で取る。`(org_id, finished_at) WHERE state IN ('done','failed','cancelled')` — 掃除。
 - 取り出し：`org_vtime` から組織を選び、`SET LOCAL app.org_id` してからこの表を読む（組織をまたいで読まない）。仕事を入れる・取る・終える時に、同じトランザクションで `org_vtime` を直す。
 - **期限で動く仕事は全てここで予約する**（2026-09-28 の決定）：ごみ箱の消去（`available_at = purge_after`）、項目の値の消去、予定の経路（`due_at`）、定期の配信、Webhook の再試行、期限の掃除、整合の検査。組織をまたいで表を走査する役割を持たない。
+- **予約した仕事は、動く時に元の行をロックして読み、まだ要る時だけ動く**（2026-12-24）。予約してから動くまでに、レコードや項目が戻されることがあるため（[data-storage.md](../data-storage.md) の 5.3 節、[metadata-and-runtime.md](../metadata-and-runtime.md) の 5.3 節）。予定し直す時は、自分の行の `available_at` を直して `queued` に戻す。同じ `dedupe_key` の行は、もう 1 つ入らないため。
 - RLS。保持：終わった行は 7 日。S1 の量：待ちは平常で数万行。
 
 ### 3.2 `org_vtime`

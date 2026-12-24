@@ -226,7 +226,7 @@ message LocationEvent {
 | 索引の読み手が遅れる | 索引の位置が古くなる | 索引の側の遅れの監視（[geospatial-index.md](geospatial-index.md) の 8 節）。取り込みは影響を受けない |
 | trail-builder が止まった | 乗車の軌跡の作成が遅れる | Kinesis の保持（24 時間）の中なら、再開で追いつく。超えたら `loc-raw` から作り直す |
 | Firehose が止まった | `loc-raw` が遅れる | Firehose の再試行。24 時間を超えたら欠ける（受け入れる。乗車の軌跡は trail-builder の側にある） |
-| 大量の再接続（携帯の網の障害の復旧） | `backlog` の送信が集中する | `backlog` の要求は別の流量の制限（全体で 1 秒 5,000 件まで）にかけ、平常の送信を優先する |
+| 大量の再接続（携帯の回線の障害の復旧） | `backlog` の送信が集中する | `backlog` の要求は別の流量の制限（全体で 1 秒 5,000 件まで）にかけ、平常の送信を優先する |
 
 ## 11. 容量の目安（S1）
 
@@ -343,7 +343,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) のとおり。
 ### runbooks
 
 - `location-ingest-lag.md`：索引への反映が遅れたときの確かめ方（loc-ingest の 5xx、Kinesis の書き込みの超過、拡張ファンアウトの遅れ、索引の適用の遅れ）と、`next_interval_ms` の引き上げ、シャードの追加の手順。
-- `location-reconnect-storm.md`：携帯の網の障害の復旧で `backlog` が集中したときの確かめ方と、`backlog` の流量の制限の調整。
+- `location-reconnect-storm.md`：携帯の回線の障害の復旧で `backlog` が集中したときの確かめ方と、`backlog` の流量の制限の調整。
 - `trail-builder-backfill.md`：trail-builder が 24 時間を超えて止まったときに、`loc-raw` から乗車の軌跡を作り直す手順。
 - `location-spoof-review.md`：偽装の兆しの点数が高いドライバーの確かめ方と、事業者への連絡の手順（処置の判断は事業者と運用）。
 

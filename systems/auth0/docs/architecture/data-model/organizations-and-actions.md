@@ -10,6 +10,8 @@
 erDiagram
     organizations ||--o{ organization_members : "has"
     users ||--o{ organization_members : "joins"
+    organizations ||--o{ organization_removed_members : "keeps out"
+    users ||--o{ organization_removed_members : "was removed"
     organization_members ||--o{ organization_member_roles : "holds"
     organization_roles ||--o{ organization_member_roles : "assigned as"
     organizations ||--o{ organization_connections : "enables"
@@ -32,6 +34,12 @@ erDiagram
         uuid organization_id PK
         uuid user_pk PK
         text source
+    }
+    organization_removed_members {
+        uuid tenant_id PK
+        uuid organization_id PK
+        uuid user_pk PK
+        timestamptz removed_at
     }
     organization_roles {
         uuid tenant_id PK
@@ -151,7 +159,22 @@ erDiagram
 - 主キー：`(tenant_id, organization_id, user_pk)`（メンバーシップの確認）。
 - 索引：`(tenant_id, user_pk)`（利用者の属する組織の一覧。`post_login_prompt`）。
 - 外部キー：`organizations`・`users` へ `ON DELETE CASCADE`。
-- 削除は、同じトランザクションで outbox に `organization.member_removed` を入れ、Worker が系列を `membership_removed` で失効させる。
+- 削除は、同じトランザクションで `organization_removed_members` に行を書き、outbox に `organization.member_removed` を入れ、Worker が系列を `membership_removed` で失効させる（外した時刻より後に作られた系列は除く。[organizations.md](../organizations.md) の 5.1 節）。
+
+### organization_removed_members
+
+組織から外した利用者。`assign_membership_on_login` の接続でログインしても、メンバーに戻さないために持つ（[organizations.md](../organizations.md) の 4 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | `uuid` | NO | | |
+| `organization_id` | `uuid` | NO | | |
+| `user_pk` | `uuid` | NO | | |
+| `removed_at` | `timestamptz` | NO | `now()` | 最後に外した時刻。これより前に作った招待では戻れない |
+
+- 主キー：`(tenant_id, organization_id, user_pk)`。
+- 外部キー：`organizations`・`users` へ `ON DELETE CASCADE`。
+- 消す時：招待の受け入れと、Management API でのメンバーの追加。メンバーの行を書くのと同じトランザクションで消す。
 
 ### organization_roles
 

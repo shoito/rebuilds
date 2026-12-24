@@ -407,7 +407,7 @@ flowchart LR
 ```
 
 - 受け口は組織のホストと分けた `forms.<brand>.<domain>`。組織の利用者のセッションのクッキーが届かない。`form_key` は 128 ビットの乱数で、組織の ID を出さない。
-- `form-intake` は DB に書かない。本文 32KB まで、`application/x-www-form-urlencoded` と JSON。許可の一覧にない項目の名前は捨てる。項目の型の検査（[metadata-and-runtime.md](metadata-and-runtime.md) の 3.3 節）と、HTML を含む値はそのまま文字列として扱う（画面は文字列として描く）。
+- `form-intake` は DB に書かない。本文 32KB まで、`application/x-www-form-urlencoded` と JSON。許可の一覧にない項目の名前は捨てる。名前を変えた項目の前の名前で届いたら（空いてから 15 日の間。[metadata-and-runtime.md](metadata-and-runtime.md) の 5.3 節）、送信の記録に理由を残し、Setup の「フォームの送信」に、フォームの直しを促す表示を出す。送り手への応答は変えないので、ほかに気づく所がない。項目の型の検査（[metadata-and-runtime.md](metadata-and-runtime.md) の 3.3 節）と、HTML を含む値はそのまま文字列として扱う（画面は文字列として描く）。
 - Worker は、フォームに結んだ「フォームの利用者」（ログインできない統合の利用者）の権限で、通常の DML の手順で作る。重複の規則・入力規則・フローが効く。フローの `$Origin` は `web_form`。
 
 ### 9.2 フォームの定義（メタデータ `web_lead_form`）

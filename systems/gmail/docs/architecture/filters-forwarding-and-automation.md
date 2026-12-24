@@ -209,7 +209,7 @@ JMAP の `VacationResponse`（RFC 8621 の 8 節）で設定する（`isEnabled`
 
 | # | 条件 |
 | --- | --- |
-| 1 | 不在の返信が有効で、今が `fromDate`〜`toDate` の中 |
+| 1 | 不在の返信が有効で、錠で止められておらず（`state` が `active`）、今が `fromDate`〜`toDate` の中 |
 | 2 | 最後の判定が `inbox`・`inbox_warn`（迷惑メールに返さない） |
 | 3 | 封筒の送り手（`Return-Path`）が空でない。`MAILER-DAEMON`・`postmaster`・`*-request`・`owner-*`・`noreply`・`no-reply` で始まらない |
 | 4 | `Auto-Submitted` がないか `no` |
@@ -248,8 +248,8 @@ JMAP の `VacationResponse`（RFC 8621 の 8 節）で設定する（`isEnabled`
 
 ### 7.1 仕組み
 
-- メールボックスのシャードに `timers(tenant_id, account_id, timer_id, kind, due_at, ref_id, state)` を持つ。`kind` は `submission_release`・`snooze_wake`・`vacation_end`・`forward_verify_expire`。
-- シャードごとの見張り（2 台、どちらも動く）が 1 秒ごとに、`due_at <= now()` で `state = 'waiting'` の行を `due_at` の順に 500 行まで `FOR UPDATE SKIP LOCKED` で取り、アカウントの文脈を設定して `mailstore` の操作を呼ぶ。見張りは [ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X4（システムの作業。アカウントを 1 つずつ文脈に設定して回す）のロールで動く。
+- メールボックスのシャードに `timers(tenant_id, account_id, timer_id, kind, due_at, ref_id, state, leased_until)` を持つ。`kind` は `submission_release`・`dsn_due`（不達の知らせ。[outbound-smtp-and-reputation.md](outbound-smtp-and-reputation.md) の 8.2 節）・`snooze_wake`・`vacation_end`・`forward_verify_expire`。
+- シャードごとの見張り（2 台、どちらも動く）が 1 秒ごとに、`due_at <= now()` で `state = 'waiting'` の行を `due_at` の順に 500 行まで `FOR UPDATE SKIP LOCKED` で取り、アカウントの文脈を設定して `mailstore` の操作を呼ぶ。取る時に `leased_until` を 60 秒先にし、それを過ぎるまで、ほかの見張りは取らない。途中で止まった仕事は、次の見張りが取り直す。見張りは [ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X4（システムの作業。アカウントを 1 つずつ文脈に設定して回す）のロールで動く。
 - 1 つの行の処理は冪等にする（同じ送信の依頼の解放を 2 回しても 1 回、7.3 節）。処理の後に `state = 'done'` にし、1 日後に消す。
 - 遅れ：見張りの間隔 1 秒と処理の時間で、`due_at` から p99 2 秒で動く。S1 の量は、送信 300 万通/日（窓の解放）とスヌーズ・予約で、平均 40 件/秒、ピーク 300 件/秒（8 シャードで分ける）。
 
@@ -267,11 +267,13 @@ stateDiagram-v2
     pending --> releasing: 見張りが release_at で取る（条件：state=pending）
     releasing --> released: outbound-gate に渡した。SCHEDULED を外し SENT
     releasing --> pending: 渡す前に失敗（再試行、release_at を 5 秒後に）
+    releasing --> releasing: 60 秒で終わらない。次の見張りが取り直す
     released --> [*]: 以後の宛先ごとの状態は submission_recipients
     canceled --> [*]
 ```
 
 - 取り消しと解放は、どちらも `UPDATE submissions SET state = ... WHERE state = 'pending'` の条件つきの更新で競い、先にコミットしたほうが勝つ。取り消しが負けたら `cannotUnsend`（RFC 8621 の 7.5 節）を返す。
+- **途中で止まった解放を続ける**：見張りは、`releasing` のまま 60 秒を過ぎた依頼も取り、関門へ渡し直す。`pending` の依頼だけを進めると、関門が渡す前に止まった送信は `releasing` に残り、送られず、取り消せず、知らせもない。前の関門が遅れていただけで 2 台が同じ依頼を進めても、`released` になるのは 1 回で、外へ送るのも宛先の行を引き受けた 1 つだけ（[outbound-smtp-and-reputation.md](outbound-smtp-and-reputation.md) の 4.3 節）。
 - 例：窓 5 秒の送信を 10:00:00.000 に作り、利用者が 10:00:05.300 に「元に戻す」を押した。見張りは 10:00:05.000〜10:00:06.000 の間に取る。見張りが 10:00:05.200 に `releasing` へ変えていれば、取り消しは負けて「送信を取り消せなかった」。10:00:05.800 に取る番だったなら、取り消しが勝ち、見張りの更新は 0 行で何もしない。画面は窓を 5 秒で閉じるので、5.3 秒の押下は画面の外の遅れ（通信）で、まれに起きる。
 - 予約の送信：`HOLDUNTIL`・`HOLDFOR` の時刻が `release_at`。作成の時に、アカウントの `pending` で `hold_kind = scheduled` の数が 100 なら `forbiddenToSend`（理由 `scheduledLimit`）、`release_at` が 1 年（366 日）を超えるなら `invalidProperties`。
 - 予約の送信の解放の時に、送信の上限や乗っ取りの疑いで止まった（[outbound-smtp-and-reputation.md](outbound-smtp-and-reputation.md) の `gate_state = held`・`rejected_limit`）ときは、メッセージを `DRAFT` に戻さず `SENT` も付けず、`SCHEDULED` のまま理由を付けて利用者に知らせる（黙って捨てない）。
@@ -319,9 +321,9 @@ stateDiagram-v2
 | メールボックスのシャード `filters` | `filter_id`、`position`、`query_text`（C3：利用者が書いた条件）、`ir`（Protobuf）、`analyzer_version`、`actions`（Protobuf）、`created_at`、`state`（`active`・`suspended_pending_review`） | 主キー `(tenant_id, account_id, filter_id)` | 4 |
 | `forward_targets` | `target_id`、`address`（C3）、`state`（`pending`・`verified`・`disabled`・`expired`・`removed`・`suspended_pending_review`）、`token_hash`、`code_hash`、`verify_sent_count`、`verified_at`、`fail_count`、`first_fail_at`、`disabled_reason` | 主キー `(tenant_id, account_id, target_id)` | 5.1 |
 | `account_settings` に足す列 | `forward_all_target_id`、`forward_keep`（`keep`・`read`・`archive`・`trash`）、`forward_notice_until` | — | 5.2 |
-| `vacation` | `is_enabled`、`from_date`、`to_date`、`subject`、`text_body`、`html_body`、`scope`（`all`・`contacts`・`org`）、`epoch`（覚えを消すため） | 主キー `(tenant_id, account_id)` | 6.1 |
+| `vacation` | `is_enabled`、`state`（`active`・`suspended_pending_review`）、`from_date`、`to_date`、`subject`、`text_body`、`html_body`、`scope`（`all`・`contacts`・`org`）、`epoch`（覚えを消すため） | 主キー `(tenant_id, account_id)` | 6.1 |
 | `vacation_replies` | `sender_hmac`、`epoch`、`last_sent_at` | 主キー `(tenant_id, account_id, sender_hmac)` | 6.2 |
-| `timers` | `timer_id`、`kind`、`due_at`、`ref_id`、`state`（`waiting`・`done`・`canceled`） | 主キー `(tenant_id, account_id, timer_id)`。索引 `(due_at) WHERE state='waiting'` | 7.1 |
+| `timers` | `timer_id`、`kind`、`due_at`、`ref_id`、`state`（`waiting`・`done`・`canceled`）、`leased_until` | 主キー `(tenant_id, account_id, timer_id)`。索引 `(due_at) WHERE state='waiting'` | 7.1 |
 | `submissions` の `state` | `pending`・`releasing`・`released`・`canceled`（表の本体は [client-sync-and-protocols.md](client-sync-and-protocols.md) の 12 節。関門の列は [outbound-smtp-and-reputation.md](outbound-smtp-and-reputation.md)） | — | 7.3 |
 | outbox の種類 | `forward.requested`（`message_id`、`target_id`）、`vacation.requested`（`message_id`）、`filter.apply_existing`（`filter_id`） | — | 4.6、5.2、6 |
 
@@ -336,7 +338,7 @@ stateDiagram-v2
 | PROP-FWD-002 | `verified` でない先へは転送しない。確かめのリンクの GET だけでは `verified` にならない |
 | PROP-VAC-001 | 任意の到着の列（同時を含む）で、同じ送り手への返信の間は 96 時間以上 |
 | DT-VAC-001 | 6.1 節の返す条件の全行 |
-| PROP-SUB-001 | 任意の取り消しと見張りの順序の入れ替えで、送信の依頼はちょうど 1 つの終わり（`released` か `canceled`）になり、`released` なら外へ 1 回以上・中へちょうど 1 回届く（[quality.md](../quality.md) の 2.2.1 節 F） |
+| PROP-SUB-001 | 任意の取り消しと見張りの順序の入れ替えと、見張り・関門の途中の停止で、送信の依頼はちょうど 1 つの終わり（`released` か `canceled`）になり、`released` なら外へ 1 回以上・中へちょうど 1 回届く（[quality.md](../quality.md) の 2.2.1 節 F）。作成の応答を失う、要求が遅れて届く、2 回届く列を含め、「送信」1 回で依頼は 1 つ、「元に戻した」と示した送信は出ていかない |
 | 結合 | 予約の 100 通目と 101 通目、366 日の境、窓 5・10・20・30 秒の解放の時刻の分布（p99 2 秒） |
 | 相互運用 | 転送したメールが、外部の受け手の模型で DMARC を通る（SRS と ARC。[quality.md](../quality.md) の 2.2.1 節 C） |
 

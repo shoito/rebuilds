@@ -198,11 +198,11 @@ Slack の delivery.md の 2.1 節の段（型、lint、単体、結合、migrati
 | 種類 | 名前 | 割り当て | 評価する場所 |
 | --- | --- | --- | --- |
 | UI のフラグ | `release.ui.*` | 利用者の組織（`hash(flag + org_id)`） | ブートストラップの API |
-| 文書のフラグ | `release.doc.*` | ファイル（`hash(flag + file_id)`）と、ファイルを持つ組織の許可の一覧 | Document Server。`Welcome.features` で配る。Render Worker・file-read はマニフェストの `features` |
+| 文書のフラグ | `release.doc.*` | ファイル（`hash(flag + file_id)`）と、ファイルを持つ組織の許可の一覧 | Document Server。`Welcome.features` で配る。Render Worker・file-read はマニフェストの `features` と、その後の切り替えの記録 |
 | 書き込みの解禁 | `schema.<prop>.write` | 全体（割合を持たない） | Document Server。`Welcome.features` |
-| ops | `ops.*`（例：`ops.multiplayer_read_only`、`ops.public_api_enabled`、`ops.plugins_enabled`、`ops.cdn_fallback`） | 全体 | 各サービス |
+| ops | `ops.*`（例：`ops.multiplayer_read_only`、`ops.static_view_enabled`、`ops.public_api_enabled`、`ops.plugins_enabled`、`ops.cdn_fallback`） | 全体 | 各サービス |
 
-- 文書のフラグは、ファイルを開いている間は変えない。変えるときは `Kick(resync_required)` で開き直させる。
+- 文書のフラグは、ファイルを開いている間は変えない。持ち主が変わっても評価し直さず、記録した値を引き継ぐ。変えるときは、切り替えをジャーナルに書いてから、`Kick(resync_required)` で開き直させる（2026-12-24 に直した。理由は ADR-0055 の注記）。
 - `doc-model`・`layout`・`scene` の crate は、UI のフラグを読まない（lint。ADR-0055）。
 
 ### 6.2 クライアントのビルドの段階的な配信

@@ -67,10 +67,11 @@
 | `authorize(amount, currency, method, three_ds)` | リクエスト | `<reservation_id>:authorize` | 同上 |
 | `capture(authorization_ref, amount)` | リクエストの承認 | `<reservation_id>:capture` | 同上 |
 | `void(authorization_ref)` | リクエストの断り・期限・取り下げ | `<reservation_id>:void` | `succeeded`・`failed`・`unknown` |
-| `refund(capture_ref, amount, currency)` | 返金 | `<reservation_id>:refund:<seq>`・`<claim_id>:refund` | `succeeded`・`pending`・`failed`・`unknown` |
-| `chargeMerchantInitiated(method_ref, amount, currency)` | 日程の変更の差額（ゲストがその場にいないとき）、損害の請求 | `<reservation_id>:alter:<seq>:capture`・`<claim_id>:charge` | `succeeded`・`requires_action`・`failed`・`unknown` |
+| `refund(capture_ref, amount, currency)` | 返金 | `<reservation_id>:refund:<seq>`・`<claim_id>:refund`・`<payment_attempt_id>:refund:orphan`（6.4 節） | `succeeded`・`pending`・`failed`・`unknown` |
+| `chargeMerchantInitiated(method_ref, amount, currency)` | 日程の変更の差額（ゲストがその場にいないとき）、損害の請求 | `<alteration_id>:capture`・`<claim_id>:charge` | `succeeded`・`requires_action`・`failed`・`unknown` |
 | `inquire(attempt)` | 結果が不明なとき、期限の処理 | — | 提供者の今の状態 |
 
+- **冪等キーは、やり直しても同じ結果でよい 1 つの操作ごとに分ける。** 日程の変更の差額は、変更の ID から作る。`settlement_seq` から作ると、失敗した変更では番号が進まないので、次の変更が同じキーになり、提供者は前の変更の結果を返す。
 - 日程の変更の差額は、ゲストが画面にいれば `authorizeAndCapture`（3-D セキュアを含む）、ホストの提案をゲストが受けたときも画面にいるので同じ。`chargeMerchantInitiated` は損害の請求（[deposits-and-claims.md](deposits-and-claims.md)）と、運用が決めた追加の請求だけで使う。
 - アダプターは提供者ごとに 1 つ（`packages/payments/adapters/<provider>`）。本システムの他の部分は提供者の名前と形を知らない。
 
@@ -95,7 +96,7 @@ stateDiagram-v2
 ```
 
 - 状態は前にだけ進む。`succeeded`・`failed` の後に別の結果が来ても書き換えない。矛盾（`failed` の後に `succeeded` の Webhook）は、照会で確かめてから 6.4 節で扱い、`payment_anomalies` に記録する。
-- 結果を決める関数は 1 つ（`settleAttempt(attempt_id, provider_state, source)`）。応答・Webhook・照会のどれから来ても、この関数を通る。`succeeded`・`failed` に進めたら、同じトランザクションで outbox に `payment.succeeded`・`payment.failed` を書き、`booking` が予約の遷移を行う。
+- 結果を決める関数は 1 つ（`settleAttempt(attempt_id, provider_state, source)`）。応答・Webhook・照会のどれから来ても、この関数を通る。`succeeded`・`failed` に進めたら、同じトランザクションで outbox に `payment.succeeded`・`payment.failed` を書き、`booking` が予約の遷移を行う。この関数は予約の状態を見ない（6.4 節）。
 
 ### 4.3 Webhook の inbox
 
@@ -170,9 +171,13 @@ stateDiagram-v2
 
 ### 6.4 遅れて成功した支払いの戻し
 
-- 予約が `cancelled`（`payment_expired`・`payment_unresolved`・`dates_lost`）になった後に、試行が `succeeded` になることがある（提供者の遅れ、照会の不明）。
-- `settleAttempt` は、試行が `succeeded` で予約が終わった状態なら、予約を戻さず、全額の返金（`<reservation_id>:refund:orphan`）を依頼する。台帳には「借方 `psp_receivable`／貸方 `unapplied_payments`」と「借方 `unapplied_payments`／貸方 `psp_receivable`」の 2 つを、受け取りと返金の時に書く（[ledger-and-payouts.md](ledger-and-payouts.md) の 4.2 節の型 13・14）。
+- 予約や変更が終わった後に、支払いの成功が届くことがある（提供者の遅れ、照会の不明）。予約は戻さず、その試行の全額を返す。
+- **返すかどうかは、予約の行のロックを持つ `booking` の遷移の関数だけが決める。** 成功が届いた時に、予約が終わっていれば DT-BKG-001 の行 1、夜を取り直せなければ行 10、変更が終わっていれば DT-ALT-001 の行 1、取り直せなければ行 13a が、同じトランザクションで outbox に `reservation.payment_unapplied`（試行の ID）を書く。`settleAttempt` が記録した時の状態では決めない。記録した時は続いていた予約が、成功が届くまでに期限で終わることがあり、そのときだれも返さなくなるため。
+- `payments` は `reservation.payment_unapplied` を受けて、`<payment_attempt_id>:refund:orphan` で全額の返金を依頼する。1 つの予約で 2 つの試行が余ることがあるので、キーは試行ごとに分ける。オーソリだけの成功なら、返金ではなく取り消す（`<reservation_id>:void`）。
+- `failed` の後に成功が分かった試行（4.2 節）は、予約や変更がその失敗で終わっているので、`payments` が同じキーで返す。
+- 台帳には「借方 `psp_receivable`／貸方 `unapplied_payments`」と「借方 `unapplied_payments`／貸方 `psp_receivable`」の 2 つを、受け取りと返金の時に書く（[ledger-and-payouts.md](ledger-and-payouts.md) の 4.2 節の型 13・14）。
 - ゲストには「お支払いは取り消されました。返金します」を知らせる。
+> 2026-12-23 の注記：以前は `settleAttempt` が記録の時に予約の状態を見て返金を決め、キーは `<reservation_id>:refund:orphan` で予約に 1 つだった。直した理由と確かめた順番は [design-log.md](design-log.md) の「2026-12-23」。
 
 ## 7. チャージバック
 
@@ -308,7 +313,7 @@ stateDiagram-v2
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `payment_attempts`（core、2 者の RLS は読み出しだけ） | 予約・損害の請求、操作、冪等キー、提供者、額、通貨、状態、提供者の参照、3-D セキュアの結果、責任の移転、試行の時刻 | `id`。一意 `(provider, idempotency_key)`、`(status, updated_at) WHERE status IN ('pending','unknown','requires_action')` | 4.2 |
+| `payment_attempts`（core、2 者の RLS は読み出しだけ） | 予約・変更・損害の請求、操作、冪等キー、提供者、額、通貨、状態、提供者の参照、3-D セキュアの結果、責任の移転、試行の時刻 | `id`。一意 `(provider, idempotency_key)`、`(status, updated_at) WHERE status IN ('pending','unknown','requires_action')` | 4.2 |
 | `payment_methods`（core、本人の RLS） | 提供者のトークン、ブランド、下 4 桁、有効期限の年月、加盟店からの請求の同意 | `id`、`(guest_id)` | 5.1 |
 | `payment_inbox`（core） | 提供者、事象の ID、受け取りの時刻、暗号化した本文、処理の状態 | 一意 `(provider, event_id)` | 4.3 |
 | `refunds`（core、2 者の RLS） | 予約、`settlement_seq`、額、通貨、確定の参照、状態、試行の回数 | `id`、一意 `(reservation_id, settlement_seq)` | 6 |
@@ -323,7 +328,7 @@ stateDiagram-v2
 
 - **PROP-PAY-001（前にだけ進む）**：任意の応答・Webhook・照会の結果の列（重複、順序の入れ替え、矛盾）で、試行の状態は前にだけ進み、`succeeded`・`failed` は変わらない。
 - **PROP-PAY-002（1 回の請求）**：任意の再送・時間切れ・再起動で、同じ冪等キーの提供者への確定は 1 回（`psp-sim` で数える）。
-- **PROP-PAY-003（遅れた成功）**：取り消しの後に成功した試行は、必ず全額が返金され、`unapplied_payments` の残高は 0 に戻る。
+- **PROP-PAY-003（遅れた成功）**：予約か変更が終わった後に成功が届いた試行は、記録と終わりのどちらが先でも、必ず全額が返金され、`unapplied_payments` の残高は 0 に戻る。1 つの予約に 2 つ余っても、それぞれ返る。
 - **PROP-FX-001（按分）**：任意の行と相場と通貨で、按分した行の和 = 換算した総額。各行は `floor` の値か `floor + 1`。
 - **PROP-FX-002（1 回の換算）**：見積もりから請求・返金・決着まで、相場の写しは見積もりに固定したものだけを使う。
 - **PROP-FX-003（古い写し）**：2 時間より古い・`held` の写しの通貨では、請求の通貨が円になる。

@@ -111,7 +111,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | 決済の提供者の API | `payments` | Network Firewall（SNI の許可の一覧）→ NAT（AZ ごとの固定の IP） | 提供者が IP の登録を求めれば固定の IP を渡す |
 | 為替の相場の提供者 | `payments` の `fx-rate-importer`（`packages/fx` の `ingestSnapshot`。写しは core の `fx_rate_snapshots`） | 同上 | 1 時間ごと（[ADR-0043](../decisions/0043-fx-rate-snapshots-markup-and-staleness.md)） |
-| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉じた網を求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E12 の選定） |
+| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉域ネットワークを求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E12 の選定） |
 | eKYC の提供者 | `identity` | 同上 | 旅券の画像の受け渡しの方式は [identity-verification.md](identity-verification.md) |
 | 翻訳の提供者 | `listings`、`messaging` | 同上 | 送る前に連絡先の形を伏せる（[security.md](security.md) の 7.4 節） |
 | 地図・住所の検索の提供者 | `listings`（住所の確かめ）、`search-api`（地名の補い） | 同上 | 地図のタイルはアプリが直接取る |
@@ -151,7 +151,7 @@ sequenceDiagram
 | --- | --- |
 | 置き場所 | `untrusted-egress` のサブネットの専用のタスク。DB、Valkey、OpenSearch、内部の ALB への経路とセキュリティグループの許可を持たない。タスクの役割は SQS の受信と送信（`ical-apply`、配信の結果）、`kms-pms-secrets` の復号（`webhook-sender` だけ）、ログだけ |
 | Network Firewall の拒否 | `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`100.64.0.0/10`、`127.0.0.0/8`、`169.254.0.0/16`（インスタンスとタスクのメタデータを含む）、`0.0.0.0/8`、`192.0.0.0/24`、`198.18.0.0/15`、`224.0.0.0/4`、`240.0.0.0/4`、`::1/128`、`fc00::/7`、`fe80::/10`、IPv4 を写した IPv6、VPC の範囲。許すポートは 443 と 80（iCal だけ）。Webhook は 443 だけ |
-| 名前の解決の固定 | アプリが名前を 1 回だけ解決し、全部のアドレスを確かめてから、その IP に接続する（DNS の再束縛を防ぐ）。確かめと接続の間で名前を引き直さない |
+| 名前の解決の固定 | アプリが名前を 1 回だけ解決し、全部のアドレスを確かめてから、その IP に接続する（DNS リバインディングを防ぐ）。確かめと接続の間で名前を引き直さない |
 | 転送 | iCal は 3 回まで、毎回同じ確かめ、`https` から `http` への格下げは拒む。Webhook は転送を辿らない（3xx は失敗） |
 | 上限 | iCal：接続 5 秒、全体 20 秒、本文 2 MiB、VEVENT 5,000 件、2 年先まで（値の正本は [calendar-sync.md](calendar-sync.md) の 5.2 節）。Webhook：接続 3 秒、全体 10 秒、応答の本文は読まない（状態のコードだけ） |
 | 解析の置き場所 | iCal の解析と泊の区間への直しは `ical-fetcher` の中で行い、泊の区間の集合と予定の鍵のハッシュだけを SQS の `ical-apply` に入れる。`ical-sync` は形を確かめ直してから `applyIcalSnapshot` で core に書く（[calendar-sync.md](calendar-sync.md) の 5.1 節）。解析器の脆弱性で、DB に届く経路がない |
@@ -200,10 +200,10 @@ ADR-0077。大きさと台数は [capacity.md](capacity.md) の 4 節。
 | `prc:{listing_id}` | 料金の写し：泊ごとに解決した料金と料金の要約の材料。約 3.1 KB（ADR-0025） | `availability-cache-writer` | 同上 |
 | `qs:{listing_id}:{ci}:{co}:{guests}:{pricing_version}`、`ss:{search_id}` | 料金の要約の写し、検索の結果の列（10 分） | `search-api` | 計算し直す |
 | `quote:{quote_id}` | 見積もりの写し（15 分。正本は core の `quotes`） | `pricing` | core から読む |
-| `sess:{token_hash}` | セッションの写し（15 分） | `identity` | core の読み出しの写し |
+| `sess:{token_hash}` | セッションの写し（15 分） | `identity` | 作り直す。Valkey が使えない間は core の読み出しの写し |
 | `claim:{listing_id}:{check_in}`、`idem:{guest_id}:{key}` | 熱い日付の先着の印（15 秒）、同じ冪等キーの合流（60 秒） | `booking` | リスティングごとの同時実行の上限 4 で DB へ（[ADR-0036](../decisions/0036-hot-date-admission-and-hold-limits.md)） |
 | `vel:{kind}:{key}` | T&S の速さの数 | `trust-safety`、`booking` | 数え直す（速さの信号が一時に弱まる） |
-| `pmstok:{hash}` | PMS のトークンの写し（60 秒） | `partner-api` | core の読み出しの写し |
+| `pmstok:{hash}` | PMS のトークンの写し（60 秒） | `partner-api` | 同上 |
 | `rl:*` | 速さの上限（API、PMS の `rl:pms:*`、コードの送信） | 各入口 | タスクごとの上限 |
 
 - 鍵の一覧の正本は [data-model/stores.md](data-model/stores.md) の 1 節。
@@ -302,7 +302,7 @@ sequenceDiagram
     WF->>OS: vault・core・ledger・content の二次を昇格（管理されたフェイルオーバー、並行）
     WF->>OS: ECS を広げる（identity・app-api・availability・booking → 他 → Worker）、Valkey を広げ、空室の写しを作り直す
     WF->>E: 元を大阪の ALB へ
-    WF->>OS: OpenSearch のドメインを作り、スナップショットから戻し、その後の outbox の事象で追いつく（並行）
+    WF->>OS: OpenSearch のドメインを作り、失った範囲の前のスナップショットから戻し、全件の番号を core と比べて書き直す（並行）
     WF->>OS: 照合：stay_claims、180 日、予約と台帳、直近 15 分の決済の試行の提供者への照会
     WF->>WF: 期限を止めた時間だけ後ろへずらす（payout_release_at を除く）
     WF->>WF: 検索 → 予約 → PMS の書き込み → iCal の取り込みを開ける
@@ -314,13 +314,13 @@ sequenceDiagram
 - **検索の落ちた形**：OpenSearch を戻す間、検索の画面は「一時的に検索できない」を出し、予約・リスティングの閲覧・PMS は止めない（[search-and-ranking.md](search-and-ranking.md) の 9 節の OpenSearch の全体の停止と同じ扱い）。戻す時間が RTO を超えるなら、core の読み出しの写しの PostGIS で地図の範囲と人数だけの検索を出す案を、DR の訓練の結果で search-and-ranking の領域と決める（13 節の持ち越し）。
 - **期限**：切り替えの間、`deadline-runner` は止める。再開の前に、仮押さえ・リクエスト・見積もり・レビューの期限を止めた時間だけ後ろへずらす（利用者の責任でない期限切れを作らない）。`payout_release_at` はずらさない（下限の時刻なので、遅れて release するだけでよい）。止めた時刻と戻した時刻は `dr_events` に書く。期限の扱いの細部は [booking-and-holds.md](booking-and-holds.md) と合意する。
 - **熱い日付と二重の予約**：切り替えで失った core の commit（最大で複製の遅れの分）の中に予約があれば、提供者の照会で決済の成功が見つかったのに予約がない予約は、運用の待ち行列で返金か再作成（`reserveStay` を通す。排他の制約が二重を拒む）を判断する。
-- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。
+- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。東京に残った検索の索引と Valkey の写しは使わず、core から作り直す。
 
 ### 7.4 部品の障害
 
 | 障害 | 影響 | 扱い |
 | --- | --- | --- |
-| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常の山を受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
+| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常のピークを受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
 | Valkey | 空室の写し、先着の印、セッションの写し、速さの上限がない | ステージ 2 は DB へ迂回（検索 p95 1 秒以内が目標。[quality.md](../quality.md) の 2.2.1 節 J）。予約はリスティングごとの同時実行 4 と `lock_timeout` 200ms で DB へ。セッションは core の読み出しの写し |
 | OpenSearch | 検索ができない | 「一時的に検索できない」（[search-and-ranking.md](search-and-ranking.md) の 9 節）。予約と PMS は影響なし |
 | ledger の書き込み | 仕訳が書けない | 予約は進む（outbox に溜まる）。release と送金が遅れる |
@@ -426,7 +426,7 @@ ADR-0078。月次のキャパシティのレビュー（[capacity.md](capacity.m
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| 銀行の接続の方式（閉じた網、IP の登録） | E12 の選定（**未検証**） |
+| 銀行の接続の方式（閉域ネットワーク、IP の登録） | E12 の選定（**未検証**） |
 | Network Firewall の料金と SNI の振る舞い、IP の範囲の拒否の規則の書き方 | E1 の `aws-accounts-and-network`（**未検証**） |
 | 大阪で ECS のタスクを起こせる量と時間、OpenSearch の戻しの時間 | `dr-failover-drill`（**未検証**） |
 | `rds.global_db_rpo` の 60 秒で平常の commit が止まる頻度 | E1 の後の計測。止まりが多ければ値を広げる（NFR-011 の 1 分との兼ね合いを PM・財務と決める） |

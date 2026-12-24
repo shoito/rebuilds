@@ -29,7 +29,7 @@ date: 2026-10-04
 
 1 と a を採用する。詳細は [api-and-rate-limits.md](../architecture/api-and-rate-limits.md) の 6・7 節。
 
-- 単位：`post_read`（返した投稿の件数。`visible()` で落としたものは数えない）、`user_read`、`dm_read`、`write`。
+- 単位：`post_read`（返した投稿の件数。`visible()` で落としたものと、`since_id` の重なりで前にも返したものは数えない。重なりは 2026-12-24 に足した）、`user_read`、`dm_read`、`write`。
 - プラン：`free`、`payg`（開発者が決める上限）、`partner`（審査）。月の上限は `usage:{app}:{yyyymm}:{unit}` で強制し、超えたら `429`（`usage_cap_reached`）。
 - 計量の出来事は失ってよい側に倒す（Aurora を通さない。[ADR-0005](0005-event-log-and-outbox.md) の閲覧と同じ考え方）。失う割合は Firehose の失敗の数で測る。
 - 活動の Webhook は、形（登録の確かめ、`<Brand>-Signature`、egress、送る前の `visible()`）だけを決め、着手は MVP の後。

@@ -89,7 +89,7 @@ erDiagram
 | `updated_at` | timestamptz | NO | `now()` | |
 
 - PK `(workspace_id, page_id)`。FK `(workspace_id, page_id)` → `blocks(workspace_id, id)`。
-- 採番：`UPDATE page_seqs SET last_seq = last_seq + 1 ... RETURNING last_seq`。複数のページに触れるトランザクションは、`page_id` の順にロックを取る（デッドロックを避ける）。
+- 採番：`UPDATE page_seqs SET last_seq = last_seq + 1 ... RETURNING last_seq`。複数のページに触れるトランザクションは、`page_id` の順にロックを取る（デッドロックを避ける）。対象のブロックの `page_id` は、ロックの後に読み直す（[collaboration.md](../collaboration.md) の 7 節）。
 - ページのブロックを作るトランザクションで、同じ行を作る。
 
 ## page_ops
@@ -162,6 +162,7 @@ erDiagram
 - FK `(workspace_id, block_id)` → `blocks(workspace_id, id)` ON DELETE CASCADE。
 - CHECK `counter_end >= counter_start`。同じインスタンス・レプリカの範囲が重ならないことは、分割・結合の検証で保証する。
 - 索引 `(workspace_id, block_id)`：ブロックが持つ範囲の一覧（結合・削除）。範囲の検索は PK の `counter_start <= c` の最大で引く。
+- 先頭の印 `(ブロックの ID, 0)`（[collaboration.md](../collaboration.md) の 5.1 節）の行は、結合で移ったときだけ書く。行がなければ、そのブロック自身が持つ。結合で消えたブロックの中身が今どこにあるかは、この行で分かる。
 
 ## device_cursors
 
@@ -198,7 +199,7 @@ erDiagram
 | `tx_id` | uuid | NO | | 負けた操作のトランザクション |
 | `op_index` | int | NO | | トランザクションの中の位置 |
 | `kind` | text | NO | | `overwritten`（LWW で上書き）/ `not_applied`（当てなかった） |
-| `reason` | text | NO | | `lww` / `cycle` / `deleted_parent` / `schema_mismatch` / `anchor_missing` など |
+| `reason` | text | NO | | `lww` / `cycle` / `deleted_parent` / `in_trash`（ゴミ箱の中への、テキストの編集と挿入以外の操作） / `schema_mismatch` / `anchor_missing` / `not_adjacent`（結合の先がすぐ上にない）など |
 | `record_type` | text | NO | | `block` / `data_source` / `view` / `discussion` / `comment` |
 | `record_id` | uuid | NO | | |
 | `path` | text[] | YES | | `prop.set` の `path` |
@@ -226,6 +227,8 @@ erDiagram
       "after": "…", "before": "…", "type": "paragraph", "props": { "properties": {}, "format": {} } },
     { "op": "text.insert", "record": { "type": "block", "id": "…", "field": "title" },
       "instance": "…", "left": { "replica": "…", "counter": 41 }, "chars": "明日", "replica": "…", "counter_start": 90 },
+    { "op": "text.split", "instance": "…", "left": { "replica": "…", "counter": 57 }, "id": "…" },   // id は新しいブロック
+    { "op": "text.join", "id": "…", "into": "…" },
     { "op": "prop.set", "record": { "type": "block", "id": "…" }, "path": ["format", "color"],
       "value": "red", "base_version": 17 },
     { "op": "prop.add", "record": { "type": "block", "id": "row-A" }, "path": ["properties", "prop_rel1"],
@@ -240,7 +243,7 @@ erDiagram
 | `prop.set` | `block`・`data_source`・`view`・`discussion`・`comment` | 各表の列か `properties`・`format`・`schema`・`config` の `path` |
 | `prop.add` / `prop.remove` | 複数値のプロパティ。リレーションは `relation_edges` | `blocks.properties`、`relation_edges`、`dbx_values` |
 | `text.insert` / `text.delete` / `text.mark` | ブロックのテキスト、ページのタイトル、テキストのプロパティ（コメントの本文は作者だけが直すので `prop.set` で置き換える） | `block_text_states`、`blocks.properties` |
-| `text.split` / `text.join` | 段落の分割・結合 | `text_slices`、`blocks` |
+| `text.split` / `text.join` | 段落の分割・結合 | `text_slices`、`block_text_states`、`blocks` |
 | `record.create` / `record.delete` | `data_source`・`view`・`discussion`・`comment`・`comment_reaction` | 各表 |
 
 - 1 トランザクションは操作 1,000・本体 500KB まで（[block-model.md](../block-model.md) の 10 節）。

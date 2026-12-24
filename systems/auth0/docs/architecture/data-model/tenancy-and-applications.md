@@ -14,6 +14,7 @@ erDiagram
     tenants ||--|{ tenant_hostnames : "resolved from"
     tenants ||--o{ custom_domains : "registers"
     custom_domains ||--o| tenant_hostnames : "published as"
+    tenants ||--o{ tenant_stops : "stopped by"
     tenants ||--o{ tenant_members : "administered by"
     tenants ||--o{ tenant_member_invitations : "invites"
 
@@ -36,6 +37,12 @@ erDiagram
         text environment
         text status
         jsonb settings
+    }
+    tenant_stops {
+        uuid tenant_id PK
+        uuid id PK
+        text reason
+        timestamptz released_at
     }
     tenant_name_tombstones {
         text region PK
@@ -140,7 +147,7 @@ erDiagram
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `name` | `text` | NO | | 表示名（会社名など） |
 | `billing_ref` | `text` | YES | | 請求の仕組みの参照（請求の設計はまだない） |
-| `status` | `text` | NO | `'active'` | `active`・`suspended`・`closed` |
+| `status` | `text` | NO | `'active'` | `active`・`suspended`（未払い。ほかの理由では、テナントごとに止める）・`closed` |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(id)`。
@@ -174,16 +181,16 @@ erDiagram
 | `region` | `text` | NO | | S1 は `jp` だけ。作成後に変えない（ADR-0002） |
 | `name` | `text` | NO | | `^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`。作成後に変えない |
 | `environment` | `text` | NO | | `development`・`staging`・`production`。昇格だけ許す（ADR-0030） |
-| `status` | `text` | NO | `'active'` | `active`・`suspended`・`deleting` |
+| `status` | `text` | NO | `'active'` | `active`・`suspended`・`deleting`。残っている理由から求める値（[tenants-and-applications.md](../tenants-and-applications.md) の 3.4 節） |
 | `status_changed_at` | `timestamptz` | NO | `now()` | |
-| `settings` | `jsonb` | NO | `'{}'` | テナントの設定の束（`mfa_policy`、`attack_protection`、`account_linking`、`org_name_in_tokens`、`passkey_enrollment_prompt` など）。Zod で検証する |
+| `settings` | `jsonb` | NO | `'{}'` | テナントの設定のまとまり（`mfa_policy`、`attack_protection`、`account_linking`、`org_name_in_tokens`、`passkey_enrollment_prompt` など）。Zod で検証する |
 | `session_idle_minutes` | `integer` | NO | `4320` | 5〜144,000（[sessions-and-sso.md](../sessions-and-sso.md) の 3.4 節） |
 | `session_absolute_minutes` | `integer` | NO | `10080` | `session_idle_minutes` 以上、525,600 以下 |
 | `session_persistent` | `boolean` | NO | `true` | |
 | `log_retention_days` | `smallint` | NO | | `1`・`5`・`10`・`30`。本番の既定 30、本番以外 5（[logs-and-streams.md](../logs-and-streams.md) の 4.2 節） |
 | `webauthn_rp_id` | `text` | YES | | 最初にパスキーを有効にした時点で固定（[mfa-and-passkeys.md](../mfa-and-passkeys.md) の 5.2.1 節） |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
-| `deleted_at` | `timestamptz` | YES | | `deleting` にした時刻。30 日の猶予の起点（ADR-0055） |
+| `deleted_at` | `timestamptz` | YES | | 削除の依頼の時刻。30 日の猶予の起点（ADR-0055）。復元で NULL |
 
 - 主キー：`(id)`。
 - 一意：`UNIQUE (region, name)`。
@@ -246,6 +253,26 @@ erDiagram
 
 ## 3. テナントテーブル
 
+### tenant_stops
+
+運用者がテナントを止めた印。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている（[tenants-and-applications.md](../tenants-and-applications.md) の 3.4 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | `uuid` | NO | | |
+| `id` | `uuid` | NO | `uuidv7()` | |
+| `reason` | `text` | NO | | `abuse`・`legal`・`security`（乗っ取りの疑いなど） |
+| `source_ref` | `text` | YES | | もとの通報か要請の番号 |
+| `placed_by` | `text` | NO | | 運用者 |
+| `placed_at` | `timestamptz` | NO | `now()` | |
+| `released_at` | `timestamptz` | YES | | 外した時刻 |
+
+- 主キー：`(tenant_id, id)`。
+- 索引：`(tenant_id) WHERE released_at IS NULL`。一意にしない（2 件で止めたら 2 行）。
+- 書くのは `platform`（運用者の操作）だけ。テナントのコンテキストを設定して書く。
+- 保持：外してから 1 年で消す。外していない行は消さない。
+- S1 の規模：少ない（運用者が止めた件数）。
+
 ### tenant_members
 
 ダッシュボードの管理者とロール（[dashboard.md](../dashboard.md) の 5 節）。
@@ -307,7 +334,7 @@ erDiagram
 | `initiate_login_uri` | `text` | YES | | |
 | `is_first_party` | `boolean` | NO | `true` | |
 | `require_pkce` | `boolean` | NO | `true` | |
-| `refresh_token` | `jsonb` | NO | | `rotation`、`leeway_seconds`（0〜60）、`lifetime_seconds`、`idle_lifetime_seconds`、`binding`（`session`・`independent`）（ADR-0003、ADR-0008、ADR-0029） |
+| `refresh_token` | `jsonb` | NO | | `rotation`、`leeway_seconds`（0〜60。既定 60）、`lifetime_seconds`、`idle_lifetime_seconds`、`binding`（`session`・`independent`）（ADR-0003、ADR-0008、ADR-0029） |
 | `oidc_backchannel_logout` | `jsonb` | YES | | `backchannel_logout_uri` など（ADR-0028） |
 | `client_metadata` | `jsonb` | NO | `'{}'` | 文字列の値だけ。キー 10 件、値 255 文字 |
 | `legacy_token_endpoint_aud` | `boolean` | NO | `false` | `private_key_jwt` の `aud` の互換。GA から 12 か月で列ごと消す |

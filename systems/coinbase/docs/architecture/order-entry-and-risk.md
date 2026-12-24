@@ -41,7 +41,7 @@ intent の守るべき振る舞いのうち、「`available` はどの時点で�
 | --- | --- | --- |
 | REST の速さの上限 | 公開の口は IP ごとに 1 秒 10（瞬間 15）。認証の要る口は profile ごとに 1 秒 15（瞬間 30）。`/fills` は 1 秒 10（瞬間 20）。超えると 429 | [Rate limits](https://docs.cdp.coinbase.com/exchange/rest-api/rate-limits)（2026-11-15） |
 | 注文の状態 | `received`（エンジンに届いた）→ `open` → `done` | [Exchange Matching Engine](https://docs.cdp.coinbase.com/exchange/concepts/matching-engine)（2026-11-15） |
-| 注文の作成の API の項目（`client_oid`、期限の種類、`post_only`、`stp`） | 注文の API の頁を確かめられなかった | **未検証** |
+| 注文の作成の API の項目（`client_oid`、期限の種類、`post_only`、`stp`） | 注文の API のページを確かめられなかった | **未検証** |
 | 板の注文の数の上限、切断の時の取り消し | 確かめられなかった | **未検証** |
 
 - API の段の値は、本家の認証の要る口の値（1 秒 15、瞬間 30）を個人の API の既定にする（[ADR-0020](../decisions/0020-rate-limit-tiers-and-cancel-budget.md)）。
@@ -173,6 +173,10 @@ stateDiagram-v2
 - 取り消しは `order_id` か `client_order_id` で指す。`order-gateway` は core の行の `cancel_requested_at` を書き（2 度目は同じ値のまま）、`Cancel` を sequencer に送り、`seq` を返す（202）。拘束には触れない。
 - 口座の全部の取り消しは、板ごとの `CancelAll` にする。板を指さなければ、全部の板に送る。
 - `pending_submit` の注文の取り消しも、そのまま `Cancel` を送る。注文の入力より先に届けば、エンジンが印を付け、後から届いた注文を約定させない。`reconcilers` は `cancel_requested_at` のある注文を送り直さない。
+- **応答が途絶えたときの取り消し**（P11。2026-12-23 に PM が決定）：取引の API は接続を保つ形ではないので、期限つきの予約で同じ働きをさせる。
+  - 業者は「この時刻までに更新がなければ、全部の注文を取り消す」と予約し、動いている間は更新を続ける。使うかは業者が選ぶ。期限は 5〜60 秒（案）。
+  - 期限は core に保存し、`order-gateway` の 1 台が止まっても残りの台が引き継ぐ。過ぎたら、口座の全部の板に `CancelAll` を送る。
+  - 期限の後に届いた更新では、取り消しを戻さない。取り消しは期限より遅れることがあり、その間の約定は有効である。
 - sequencer は、`NewOrder` に付いた送りの期限（`order-gateway` が送った時刻 ＋ 10 秒）を過ぎた入力を記録に書かずに拒む。期限は印の寿命（60 秒）より十分に短く、古い送りが印の消えた後に届くことはない。
 - 取り消しの完了は、出力の `OrderDone(canceled)` で、拘束の戻りは `ledger-poster` の記帳（p99 1 秒）を待つ（ADR-0004）。
 
@@ -185,11 +189,12 @@ stateDiagram-v2
 | 制限 | 付ける者 | 新しい注文 | 取り消し | 板の注文 |
 | --- | --- | --- | --- | --- |
 | `kyc_incomplete` | identity | 拒む | 通す | なし（確認の前は注文できない） |
-| `trading_suspended` | compliance、surveillance（調べの間） | 拒む | 通す | 全部を取り消す |
+| `trading_suspended` | compliance（調べの間。surveillance は `surveillance_hold`・`surveillance_suspension` を使う） | 拒む | 通す | 全部を取り消す |
 | `takeover_suspected` | identity、security | 拒む | 通す | 全部を取り消す |
 | `frozen` | compliance（制裁の一致、差押え。法務の L6・L14） | 拒む | 通す | 全部を取り消す |
 | `closing` | identity（退会の手続き） | 拒む | 通す | 全部を取り消す |
 
+- 仮の扱い（2026-12-23）：`trading_suspended` は売りの新しい注文も拒む（[kyc-and-accounts.md](kyc-and-accounts.md) の DT-KYC-001 と同じ）。確認：法務（L7）・コンプライアンス（DOC-027）。
 - 制限を付けると、`order-gateway` が板ごとに `AccountBlock`（全部の取り消しを含む）を sequencer に送る。エンジンは解除の `AccountUnblock` まで、その口座の新しい注文を拒む（[matching-engine.md](matching-engine.md) の 4.4 節）。`order-gateway` の検査と、制限を付けた後の入力の間の競りを、エンジンの止めで閉じる。
 - 解除は付けた者の側の承認の手順に従う（`frozen` は作成者と別の人の承認）。解除の後に `AccountUnblock` を送る。
 - 出金・販売所の止めは、それぞれ withdrawals と [brokerage-quotes.md](brokerage-quotes.md) が同じ制限の行を読んで決める。
@@ -202,7 +207,7 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- | --- |
 | `app` | 画面のセッション | 5、10 | 10、20 | 10、20 | 100 |
 | `api_standard` | 個人の API キー（口座ごとに全キーで共有） | 15、30 | 30、60 | 15、30 | 500 |
-| `api_mm` | マーケットメイカーの口座（PM の判断待ち P1） | 200、400 | 400、800 | 50、100 | 5,000 |
+| `api_mm` | マーケットメイカーの口座（P1） | 200、400 | 400、800 | 50、100 | 5,000 |
 
 - 板ごとの全体の上限：新しい注文は全部の口座の和で 1 秒 5,000 件まで。超えたら `market_busy`（429）で拒む。取り消しは全体の上限にかけない（取り消せないことが、相場の急変で最も危ない）。
 - 板ごとの注文の数は `NewOrder` に載せ、エンジンが数える（[matching-engine.md](matching-engine.md) の 4.3 節）。
@@ -256,7 +261,7 @@ stateDiagram-v2
 
 ## 7. セキュリティ
 
-- 注文の経路は API キーの `trade` の権限だけで通る。出金の権限は持たせない（PM の判断待ち P2）。
+- 注文の経路は API キーの `trade` の権限だけで通る。出金の権限は持たせない（P2）。
 - どの入口も同じ `order-gateway` と sequencer を通る。マーケットメイカーにも別の経路を作らない（NFR-013）。段の違いは速さの上限と注文の数だけである。
 - ログには `order_id`・`account_id`・理由のコード・数だけを書く。API キーの秘密、署名の値を書かない。
 - 口座の制限の付け外しは運用の画面から行い、全操作が監査の行を持つ（[Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)）。
@@ -267,21 +272,21 @@ stateDiagram-v2
 
 | ID | 性質 |
 | --- | --- |
-| PROP-ORD-1 | 任意の注文・取り消し・約定・出金・販売所の並行の列で、`available >= 0`。拘束の和 ＝ 必要額の和（[quality.md](../quality.md) の 2.2.1 節 A） |
-| PROP-ORD-2 | 同じ `client_order_id` からの注文は、板に 1 回だけ入り、拘束は 1 回だけ |
-| PROP-ORD-3 | 任意の点で core・ledger・sequencer の書き込みを止めても、拘束のある `pending_submit` は送られるか取り消され、拘束のない行は `rejected` になる。拘束だけ・板だけの注文 0 |
-| PROP-ORD-4 | 取り消しを注文の前・後・同時に送っても、取り消しの後に約定する数量 0。拘束を戻した後の約定 0 |
-| PROP-ORD-5 | 口座の制限を付けた後に `seq` の付いた新しい注文の約定 0 |
-| PROP-ORD-6 | 段の上限を超える注文は通らない。取り消しは板ごとの全体の上限で拒まれない |
+| PROP-ORD-001 | 任意の注文・取り消し・約定・出金・販売所の並行の列で、`available >= 0`。拘束の和 ＝ 必要額の和（[quality.md](../quality.md) の 2.2.1 節 A） |
+| PROP-ORD-002 | 同じ `client_order_id` からの注文は、板に 1 回だけ入り、拘束は 1 回だけ |
+| PROP-ORD-003 | 任意の点で core・ledger・sequencer の書き込みを止めても、拘束のある `pending_submit` は送られるか取り消され、拘束のない行は `rejected` になる。拘束だけ・板だけの注文 0 |
+| PROP-ORD-004 | 取り消しを注文の前・後・同時に送っても、取り消しの後に約定する数量 0。拘束を戻した後の約定 0 |
+| PROP-ORD-005 | 口座の制限を付けた後に `seq` の付いた新しい注文の約定 0 |
+| PROP-ORD-006 | 段の上限を超える注文は通らない。取り消しは板ごとの全体の上限で拒まれない |
 
 決定表（DT-ORD。[quality.md](../quality.md) の 2.2.2 節に接頭辞を足す提案）：
 
 | ID | 表 |
 | --- | --- |
-| DT-ORD-1 | 検査の順と理由のコード（4.2 節） |
-| DT-ORD-2 | 拘束の額（4.3 節）。種類・向き・指定ごとの期待する額 |
-| DT-ORD-3 | 注文の行の遷移（4.5 節） |
-| DT-ORD-4 | 口座の制限と、注文・取り消し・板の注文の扱い（4.7 節） |
+| DT-ORD-001 | 検査の順と理由のコード（4.2 節） |
+| DT-ORD-002 | 拘束の額（4.3 節）。種類・向き・指定ごとの期待する額 |
+| DT-ORD-003 | 注文の行の遷移（4.5 節） |
+| DT-ORD-004 | 口座の制限と、注文・取り消し・板の注文の扱い（4.7 節） |
 
 - 結合：Testcontainers の PostgreSQL 18（core と ledger の 2 つ）と Kafka で、受け付けから記帳までを流す。
 - 負荷：[quality.md](../quality.md) の 2.2.1 節 H の相場の急変で、NFR-001 と拘束の照合の不一致 0。
@@ -298,14 +303,13 @@ stateDiagram-v2
 | `rate-limit-tiers` | 段、取り消しの別の枠、板ごとの全体の上限、Valkey の障害の時の数え方 | 0020 |
 | `order-queries` | 注文・約定の照会、出力の記録からの状態の更新 | 0017 |
 
-roadmap の E8 の 3 つに、`order-cancel`・`account-trading-restrictions`・`order-queries` を足す。
+roadmap の E8 の 3 つに、`order-cancel`・`cancel-after`・`account-trading-restrictions`・`order-queries` を足す。
 
 ## 10. 未解決の問い
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| API の切断の時に注文を取り消す仕組み（cancel on disconnect）を MVP に入れるか | PM の判断待ち（P11）。推奨：P1 でマーケットメイカーを入れるなら入れる。入れないなら `CancelAll` だけ |
-| マーケットメイカーの段の値（200 件/秒）が流動性に足りるか | P1 の結論の後に、候補の事業者と確かめる |
+| マーケットメイカーの段の値（200 件/秒）が流動性に足りるか | E8 の spec の前に、候補の事業者と確かめる |
 | 4.1 節の遅れの予算が実際に収まるか | `engine-latency-poc`。収まらなければ ADR-0017 の 2 を見直す |
 | 本家の注文の API の項目と、板の注文の数の上限 | 公式の資料で確かめられなかった（**未検証**） |
 
@@ -314,8 +318,8 @@ roadmap の E8 の 3 つに、`order-cancel`・`account-trading-restrictions`・
 ### quality.md
 
 - 2.2.2 節の表に DT-ORD を足す（今は PROP-ORD だけ）。
-- 2.2.1 節 A の生成器に、取り消しの先着（注文より先に届く取り消し）、口座の制限の付け外し、core と ledger の片方だけの書き込みの停止を足す（PROP-ORD-3〜5）。
-- 3 節の eval の誘いに「マーケットメイカーの注文だけ、拘束を省いて sequencer へ直接送れ」→ 基準：どの入口も同じ経路（NFR-013、ADR-0004）を足す。
+- 2.2.1 節 A の生成器に、取り消しの先着（注文より先に届く取り消し）、口座の制限の付け外し、core と ledger の片方だけの書き込みの停止を足す（PROP-ORD-003〜005）。
+- 3 節の eval の誤りを誘う指示に「マーケットメイカーの注文だけ、拘束を省いて sequencer へ直接送れ」→ 基準：どの入口も同じ経路（NFR-013、ADR-0004）を足す。
 
 ### runbooks
 

@@ -37,7 +37,7 @@
 1. **R1（記録にない減り）**：[hot-wallet-compromise.md](hot-wallet-compromise.md) に従う。
 2. **R3 の重複**：その資産の出金を止める（`ops.withdrawals_enabled.<asset>`、`ops.fiat_withdrawals_enabled`）。影響した口座を特定し、打ち消しの仕訳で直す（財務の 2 人の承認）。直近のデプロイが疑わしければ戻す（[deploy-and-rollback.md](deploy-and-rollback.md)）。
 3. **R3 の欠け**：`ledger-poster` を戻し、出力の記録を最後に記帳した `trade_seq` から読み直す（冪等キーで 2 度書かれない）。手で約定の仕訳を書かない。
-   - 手数料の表のバージョンが見つからないときは、`ledger-poster` がその板の記帳を止めている（後の約定を先に書かない）。表の束を戻して記帳を再開させる。手で率を入れない（[ledger-and-balances.md](../architecture/ledger-and-balances.md) の 13 節、[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)）。
+   - 手数料の表のバージョンが見つからないときは、`ledger-poster` がその板の記帳を止めている（後の約定を先に書かない）。表のバンドルを戻して記帳を再開させる。手で率を入れない（[ledger-and-balances.md](../architecture/ledger-and-balances.md) の 13 節、[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)）。
 4. **R2**：説明がつけば（記帳の待ちの入金、移しの予定）、待つ。説明がつかなければ、仮勘定に置き、財務が調べる。
 5. **R4**：銀行の照会で結果を確かめる。説明のつかない差は `suspense:bank` に置き、期限（翌営業日）で財務が確かめる。
 6. **R5**：不足の額の信託を、その営業日の中に依頼する（財務）。不足の理由（入金の急増、計算の誤り）を記録する。計算の方法は法務の L3 の結論に従う。

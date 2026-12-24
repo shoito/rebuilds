@@ -292,7 +292,7 @@ KMS の鍵は、セルごと・用途ごとに持ち、どれもマルチリー�
 | 冪等のキー（`idempotency_key`） | 24 時間 | 削除 | — |
 | 日次の事実の表（`task_daily_fact`） | 13 か月 | パーティションを `DROP` | — |
 | エクスポートのファイル（S3） | 24 時間 | S3 のライフサイクル | — |
-| 検索の索引 | DB の写し。DB の削除に従う | 事象で削除、日次の突き合わせ | — |
+| 検索の索引 | DB の写し。DB の削除に従う | 事象で本文を消す（残した印は 7 日後に消す。[search.md](search.md) の 7.1 節）、日次の突き合わせ | — |
 | アプリのログ | CloudWatch Logs 30 日、log-archive 13 か月（秘密と個人データを含めない） | 自動 | — |
 | バックアップ（Aurora の PITR と AWS Backup） | 35 日 | 期限で消える（削除の最終の期限） | L5 |
 
@@ -301,6 +301,7 @@ KMS の鍵は、セルごと・用途ごとに持ち、どれもマルチリー�
 ```
 解約・削除の操作（テナントの管理者と本システムの確認）
   → 状態 suspended：ログインと受信を止める。データはそのまま。30 日の間は戻せる
+      （戻したら、削除の実行を cancelled にする。状態は、残っている実行から求める）
   → 30 日後：削除のジョブ（platform のロール。プラットフォームの監査）
       1. ルーターと受信の対応表から外す
       2. Aurora：tenant_id の行を、表ごとに消す（大きな表は 1 万行ずつ）
@@ -312,7 +313,10 @@ KMS の鍵は、セルごと・用途ごとに持ち、どれもマルチリー�
   → バックアップからは 35 日で消える（契約の文書に書く）
 ```
 
+- 計画外のリージョンの切り替えの後は、テナントの管理者へもう一度知らせ、7 日は消さない。直前の取り消しが、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 4。2026-12-24 に足した）。
 - 監査の履歴は、テナントの削除でも保持の期間まで残すかは法務の確認待ち（L4・L5。顧客の J-SOX の証跡を顧客が持ち出した後に消してよいか）。既定案は「削除の前に、監査の履歴のエクスポートを顧客に渡し、削除のジョブで消す」。
+
+> 2026-12-24 の注記：前は、削除の実行に「戻した」を表す値がなかった。戻しても実行の行が残り、30 日後に、使っているテナントが消える順番があった（使い捨てのモデルで確かめた）。値を足した（[data-model/security-and-operations.md](data-model/security-and-operations.md) の 3.3 節と 3.5 節）。
 
 ### 9.2 個人の削除の請求
 
@@ -374,7 +378,7 @@ CREATE POLICY tenant_only ON task
 
 | ロール | 使う処理 | できること | できないこと |
 | --- | --- | --- | --- |
-| `engine_scheduler` | タイマーの取得（[workflow-engine.md](workflow-engine.md) の 8.3 節） | `SECURITY DEFINER` の関数 `claim_due_timers(shards, limit)` で、`(timer_id, tenant_id)` の組だけを受け取る | テナントの表の本文を読む。受け取った後は、アプリのロールで `SET LOCAL app.tenant_id` をして 1 件ずつ処理する |
+| `engine_scheduler` | タイマーの取得（[workflow-engine.md](workflow-engine.md) の 8.3 節） | `SECURITY DEFINER` の関数 `claim_due_timers(shards, limit, skip)` で、`(timer_id, tenant_id)` の組だけを受け取る | テナントの表の本文を読む。受け取った後は、アプリのロールで `SET LOCAL app.tenant_id` をして 1 件ずつ処理する |
 | `relay` | outbox の中継 | outbox の行の読み取りと送信済みの印（`tenant_id` と本文は SQS へそのまま） | outbox 以外の表 |
 | `indexer_scan`（日次の突き合わせ） | 索引の突き合わせの抜き取り | 関数で `(tenant_id, id, version)` だけ | 本文を読む（本文はテナントのコンテキストで読む） |
 | `platform` | テナントの作成・移動・削除、保持のジョブ、課金の集計 | RLS を迂回できる（`BYPASSRLS`） | 画面・API から使えない。操作はすべてプラットフォームの監査へ。期限付きの権限でだけ使う |

@@ -54,7 +54,7 @@ ADR-0054。Linear・Auth0 の題材と同じ形にする。
 | `api.<brand>.<domain>` | `/v1/*` | `alb-api` → `public-api` |
 | `<brand>media.<domain>` | メディアの配信 | S3（メディア、OAC）。鍵アカウントは署名付きの URL（[media.md](media.md)） |
 | `<brand>.<short-tld>` | 短縮 URL | `alb-app` → `app-api`（[posts-and-ids.md](posts-and-ids.md)） |
-| `updates.<brand>.<domain>` | アプリの OTA の更新（[delivery.md](delivery.md) の 5 節） | S3（署名した束）、`alb-api` → `public-api`（案内） |
+| `updates.<brand>.<domain>` | アプリの OTA の更新（[delivery.md](delivery.md) の 5 節） | S3（署名したバンドル）、`alb-api` → `public-api`（案内） |
 
 - WebSocket も CloudFront を通す（Linear の ADR-0049 の考え方を引き継ぐ）。Gateway は 20 秒ごとに ping を送る（CloudFront の 10 分の無通信の切断に当たらない）。
 
@@ -85,7 +85,7 @@ ADR-0054。すべて ECS Fargate（ARM64）。サービスごとにタスク定�
 | 読み出し | `search-api` | 検索とトレンドの読み出し | CPU 50% |
 | 読み出し | `media` | アップロードの受け付け、配信の URL | 要求の数 |
 | 送り | `relay` | outbox → Kinesis | outbox の最古の行の年齢 |
-| 消費者 | `fanout-router`、`author-recent`、`timeline-maint`、`counter-aggregator`、`search-indexer`、`trends`、`notification-builder`、`ts-stream`、`audit-sink` | Kinesis の消費者（6 節） | シャードの数と遅れ（`MillisBehindLatest`） |
+| 消費者 | `fanout-router`、`timeline-maint`、`counter-aggregator`、`search-indexer`、`trends`、`notification-builder`、`ts-stream`、`audit-sink` | Kinesis の消費者（6 節） | シャードの数と遅れ（`MillisBehindLatest`） |
 | Worker | `fanout-worker`、`push-sender`、`mailer`、`sms-sender`、`media-worker`、`reconciler`、`scheduler`、`retention-jobs`、`worker-egress` | SQS の仕事 | キューの最古のメッセージの年齢 |
 | 社内 | `ts-console` | T&S の作業の画面（社内の入口。Identity Center の後ろ） | 固定 |
 
@@ -111,7 +111,7 @@ ADR-0054。すべて ECS Fargate（ARM64）。サービスごとにタスク定�
 | OpenSearch | 検索の索引（[search-and-trends.md](search-and-trends.md)） | 3 AZ、スナップショットを大阪へ |
 | Kinesis Data Streams | 出来事のログ（6 節）。保持 7 日 | 東京だけ（大阪は空の流れ） |
 | SQS | 仕事の待ち行列 | 東京だけ（大阪は空） |
-| S3 | メディア、Web の資産、データレイク、監査の写し、スナップショット、OTA の束 | メディア・資産・OTA・スナップショットは大阪へ複製 |
+| S3 | メディア、Web の資産、データレイク、監査の写し、スナップショット、OTA のバンドル | メディア・資産・OTA・スナップショットは大阪へ複製 |
 
 ## 5. Valkey の構成
 
@@ -119,7 +119,7 @@ ADR-0055。用途ごとにクラスタを分ける。理由：写しの喪失の
 
 | クラスタ | 中身 | 形（S1、初期見積もり） | 失ったとき |
 | --- | --- | --- | --- |
-| `vk-timeline` | ホームの写し（`tl:`。形は [ADR-0014](../decisions/0014-home-timeline-replica-format.md) の詰めた列）、作者の最近の投稿（`ar:`）、プルの作者の一覧（`pl:`） | クラスタモード、6 シャード × （プライマリ 1 ＋ レプリカ 1）、`cache.r7g.2xlarge` | 作り直し（7.5 節）。読み出しは作り直しで返す |
+| `vk-timeline` | ホームの写し（`tl:`。形は [ADR-0014](../decisions/0014-home-timeline-replica-format.md) の詰めた列）、作者の最近の投稿（`ar:`）、プルの候補（`pl:`）とプルの作者の一覧（`fanout:pull_any`） | クラスタモード、6 シャード × （プライマリ 1 ＋ レプリカ 1）、`cache.r7g.2xlarge` | 作り直し（7.5 節）。読み出しは作り直しで返す。直近 5 分の出来事をもう一度処理する（7.2 節） |
 | `vk-cache` | 投稿の状態の写し（`ps:`・`as:`・`pb:`）、閲覧者の集合（`vb:`・`vm:`・`vp:`・`vw:`・`vv:`）、ランキングの特徴と候補の写し、理由の記録の 1 時間の写し | 3 シャード × 2、`cache.r7g.xlarge` | Aurora から引き直す。reader の負荷が上がる |
 | `vk-counters` | いいね・リポストなどの数の写し（`pc:`・`uc:`）と、部分ごとの最後の連番（[ADR-0023](../decisions/0023-counter-aggregation-and-reconciliation.md)） | 3 シャード × 2、`cache.r7g.large` | `post_counters` と流れの読み直しで戻す（[engagement-and-counters.md](engagement-and-counters.md)） |
 | `vk-edge` | セッションとトークンの写し、レート制限の桶、月の計量、Gateway の pub/sub | 3 シャード × 2、`cache.r7g.large` | セッションは `auth` に聞き直す。レート制限は近似（[api-and-rate-limits.md](api-and-rate-limits.md) の 5.5 節） |
@@ -141,8 +141,8 @@ ADR-0055。
 | `graph` | フォローする側の ID | フォロー、解除、申請、承認、ブロック、ミュート | オンデマンド |
 | `engagement` | `"{post_id}:{user_id mod 8}"`（[ADR-0023](../decisions/0023-counter-aggregation-and-reconciliation.md)） | いいね、取り消し、リポスト、ブックマーク、返信・引用の数 | オンデマンド |
 | `moderation` | 対象の ID | 措置、取り消し、異議の結果 | オンデマンド |
-| `accounts` | 利用者の ID | 登録、鍵の切り替え、状態の変更 | オンデマンド |
-| `views` | 閲覧者のセッションで分けた鍵（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md) が ADR-0005 の鍵を置き換えた） | 閲覧の束（Ingest から） | オンデマンド |
+| `accounts` | 利用者の ID | 登録、鍵の切り替え、状態の変更、セッションの取り消し | オンデマンド |
+| `views` | 閲覧者のセッションで分けた鍵（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md) が ADR-0005 の鍵を置き換えた） | 閲覧のバッチ（Ingest から） | オンデマンド |
 | `dm` | 会話の ID | DM の出来事（ID だけ。[ADR-0035](../decisions/0035-dm-conversation-model-and-storage.md)） | オンデマンド |
 | `audit` | 対象の ID | 監査の出来事（[security.md](security.md) の 6.1 節） | オンデマンド |
 
@@ -163,7 +163,7 @@ ADR-0055。
 
 | 流れ | 拡張ファンアウト（遅れに厳しい） | 共有の読み出し |
 | --- | --- | --- |
-| `posts` | `fanout-router`、`author-recent`、`notification-builder`、`counter-aggregator`、`search-indexer`、`timeline-maint`、`ts-stream` | `trends`、Firehose（データレイク） |
+| `posts` | `fanout-router`、`notification-builder`、`counter-aggregator`、`search-indexer`、`timeline-maint`、`ts-stream` | `trends`、Firehose（データレイク） |
 | `graph` | `timeline-maint`、`counter-aggregator`、`notification-builder`、`ts-stream` | `ranking` の特徴の集計、Firehose |
 | `engagement` | `counter-aggregator`、`notification-builder` | `trends`、`ranking` の特徴、`ts-stream`、Firehose |
 | `moderation` | `timeline-maint`、`search-indexer`、`notification-builder` | Firehose |
@@ -172,18 +172,21 @@ ADR-0055。
 | `dm` | `notification-builder` | `ts-stream`（数え上げだけ）。Firehose に写さない |
 | `audit` | — | `audit-sink` |
 
-- 共有の読み出しを 9 つの消費者で分けると、1 つの消費者は 1 シャードを 1 秒に 0.5 回しか読めず、遅れが秒の単位になる。NFR-002（p95 5 秒）・NFR-008（p95 5 秒）・NFR-009（60 秒）に関わる消費者は拡張ファンアウトにする。
-- 1 つの流れの拡張ファンアウトは最大 7 で、上限 20 の中に収まる。
+- 共有の読み出しを 8 つの消費者で分けると、1 つの消費者は 1 シャードを 1 秒に約 0.6 回しか読めず、遅れが秒の単位になる。NFR-002（p95 5 秒）・NFR-008（p95 5 秒）・NFR-009（60 秒）に関わる消費者は拡張ファンアウトにする。
+- 1 つの流れの拡張ファンアウトは最大 6 で、上限 20 の中に収まる。
+- 作者の最近の投稿（`ar:`）は、別の消費者にせず `fanout-router` が書く。`ar:` に入れてからプッシュの仕事を作る順を守るため（[timeline-fanout.md](timeline-fanout.md) の 5.1 節）。
 
 ### 6.4 自前の読み手
 
 - `packages/stream-consumer`（TypeScript）。KCL は Java の実装で、Node.js からは別のプロセス（MultiLangDaemon）を通すことになるため使わない。
 - **担当**：`stream_leases(stream, consumer, shard_id, owner, expires_at, parent_shard_ids)` を Aurora に持つ。期限は 20 秒、5 秒ごとに延ばす。タスクは空いた担当を `FOR UPDATE SKIP LOCKED` で取る。
+- **`shard_id` は、リージョンを頭に付ける**（`ap-northeast-1/shardId-000000000000`）。担当と位置の表は Aurora と一緒に大阪へ複製されるが、流れは複製されない。シャードの ID はリージョンが違っても同じになりうるので、リージョンがないと、東京の位置が大阪の流れの位置として使われ、出来事を読み飛ばす。数の写しの `s0`〜`s7`（[engagement-and-counters.md](engagement-and-counters.md) の 4.2 節）も同じ形にする。
 - **読み終わりの位置**：
   - DB に結果を書く消費者：結果と位置（`stream_checkpoints`）を同じトランザクションで書く。
   - Valkey に結果を書く消費者（`counter-aggregator`）：投稿ごとの写しに部分ごとの最後の連番を持って冪等に足し、足し終えた後に `stream_checkpoints` に位置を書く（[ADR-0023](../decisions/0023-counter-aggregation-and-reconciliation.md)）。閲覧の数だけは位置を先に書く（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md)）。
   - SQS に仕事を作る消費者（`fanout-router`）と、外に送る消費者：仕事を作った後に位置を書く（少なくとも 1 回。仕事は冪等）。
 - **シャードの分割・統合**（オンデマンドで自動に起きる）：子のシャードは、親のシャードを最後まで読んだ後でしか読まない（`parent_shard_ids` で確かめる）。同じ鍵の順序を保つため。
+- **範囲を決めた読み直し**（7.2 節）：`{shard_id, from, to}` の仕事を SQS に置き、終わるまで消さない。担当も位置も使わない。`stream_checkpoints` は下げられない形なので、位置を戻す方法は使えない。
 - 遅れの計測は、拡張ファンアウトの `MillisBehindLatest` と、出来事の `committed_at` との差（[observability.md](observability.md) の 4 節）。
 
 ## 7. バックアップと DR
@@ -204,9 +207,16 @@ ADR-0056。
 | 部品 | 動き |
 | --- | --- |
 | Aurora | 別の AZ の reader へ自動のフェイルオーバー。確定を失わない |
-| Valkey | レプリカの昇格。その間、`vk-timeline` の読み出しは作り直しに回る |
+| Valkey | レプリカの昇格。その間、`vk-timeline` の読み出しは作り直しに回る。昇格の後は、直近 5 分の出来事をもう一度処理する（下） |
 | ECS | 残る AZ でタスクを起動し直す |
 | Kinesis・SQS | リージョンのサービスで、AZ の障害を吸収する |
+
+**Valkey の primary が変わったら、直近 5 分の出来事をもう一度処理する。** 複製は非同期なので、昇格したレプリカには最後の書き込みがないことがある。写しは残っているので、読み手には欠けが見えない。ノードを失って空になったときも同じに扱う。
+
+- 見つけ方：`timeline-maint` が 10 秒ごとに、`vk-timeline` と `vk-cache` のシャードごとの今の primary を、そのシャードに置いた鍵 `pri:{n}` の中身と比べる。違うか、鍵がなければ、5 分前から今までの読み直しの仕事を SQS に置き、置けてから `pri:{n}` を今の primary に書き換える。primary の問い合わせ方は、E1 の `valkey-clusters` で確かめる（**未検証**）。
+- `vk-timeline`：`posts` の分は `fanout-router` が（`ar:` への挿入とプッシュ）、`graph` の分は `timeline-maint` が（補充と `pl:`）やり直す（[timeline-fanout.md](timeline-fanout.md) の 7 節）。
+- `vk-cache`：`graph` の分だけをやり直す（閲覧者の集合。[follow-graph.md](follow-graph.md) の 6 節）。`ps:`・`as:` は 45 秒で切れるので要らない。
+- この確かめが 1 分止まったら呼び出す。止まっていた間の分は、Ops が、止まった時刻から始まる仕事を置いて埋める。
 
 ### 7.3 リージョンの障害（NFR-005：RPO 1 分、RTO 1 時間）
 
@@ -220,8 +230,8 @@ flowchart TD
     d["判断：IC と Ops の責任者"]
     s1["1. 東京の書き込みを止める（届けば）<br/>ops.writes_enabled = false"]
     s2["2. 大阪の Aurora を昇格<br/>failover --allow-data-loss"]
-    s3["3. 大阪のサービスを広げる<br/>生成器の番号は 512〜1023"]
-    s4["4. フォロワーの多い作者の ar: を先に作る<br/>（1,000 人以上、7 日ぶん）"]
+    s3["3. 大阪の Valkey を空にし、サービスを広げる<br/>消費者は昇格の時刻から読む<br/>生成器の番号は 512〜1023"]
+    s4["4. プルの作者の一覧を作り、<br/>フォロワーの多い作者の ar: を先に作る<br/>（1,000 人以上、7 日ぶん）"]
     s5["5. 大阪の Relay が outbox の<br/>直近 15 分を送り直す"]
     s6["6. 作り直しの上限を下げる<br/>ops.timeline.rebuild_rate"]
     s7["7. 入口を大阪へ<br/>CloudFront のオリジン、Route 53"]
@@ -241,22 +251,26 @@ flowchart TD
 
 | もの | 切り替えの後 |
 | --- | --- |
+| Valkey の 4 つのクラスタ | 入口を開く前に、全部を空にする。待機の間の確かめや、前の切り替えの時に書いた写しが残っていることがあり、読み手はそれを今の写しとして読む |
+| 流れの中身と位置 | 大阪の消費者は、Aurora を昇格した時刻から読む。位置はリージョンごとに別に持つ（6.4 節）。前の切り替えの時の出来事が流れに残っていても読まない |
 | outbox の未送信の行 | Global Database で大阪に届いた分は、大阪の Relay が送る |
 | 送ったが東京の Kinesis の中で消費されなかった出来事 | **送った outbox の行を 1 時間残す**（`sent_at` を立て、1 時間ごとの区画を落とす）。大阪の Relay は、切り替えの時刻の 15 分前から後に送った行を送り直す。消費者は冪等（ADR-0005）なので重複はよい |
-| 失った範囲（RPO の窓）の確定 | 失う。利用者には「確定」を返した投稿が消えうる。NFR-005 の RPO 1 分の中 |
+| 失った範囲（RPO の窓）の確定 | 失う。利用者には「確定」を返した投稿が消えうる。NFR-005 の RPO 1 分の中。投稿の削除・ブロック・鍵をかけたことは、端末が覚えておいて送り直す（[clients.md](clients.md) の 4.5 節）。失った範囲は `ops.region.lost_window`、切り替えの番号は `ops.region.epoch` に入れ、App API が出す |
 | `views` の出来事 | 失う（失ってよい出来事） |
 | ホームの写し（`tl:`） | 空から作り直す。single flight で利用者ごとに 1 回、全体の上限 `ops.timeline.rebuild_rate` を超えたら 24 時間・200 件に狭めて `partial` で返す（[ADR-0016](../decisions/0016-timeline-rebuild-single-flight.md)）。大阪の切り替えの直後は、上限を先に下げておく |
-| 作者の最近の投稿（`ar:`） | `ar:` は全作者に持つ（[ADR-0015](../decisions/0015-fanout-pipeline-and-burst-control.md)）。入口を開く前に、読み出しで合わせる作者（フォロワー 1,000 人以上と `fanout:pull_any`）の `ar:` を Aurora から作る。作らずに開くと、フォロワーの多い作者の投稿がホームから消える。残りの作者は、作り直しの時に Aurora の作者の索引を使う（[ADR-0016](../decisions/0016-timeline-rebuild-single-flight.md)）。東京の Kinesis を読み直せないので、ADR-0016 の「`posts` の流れを読み直して `ar:` を作り直す」は DR では使わない |
+| 作者の最近の投稿（`ar:`） | `ar:` は全作者に持つ（[ADR-0015](../decisions/0015-fanout-pipeline-and-burst-control.md)）。入口を開く前に、まずプルの作者の一覧（`fanout:pull_any`）を Aurora から作り（[timeline-fanout.md](timeline-fanout.md) の 5.5 節）、次に、読み出しで合わせる作者（フォロワー 1,000 人以上と一覧の作者）の `ar:` を Aurora から作る。一覧がないまま開くと、フォロワーの多い作者の投稿がホームから消える。`ar:` がなければ読み手が Aurora から読む（同 4.2 節）ので抜けないが、先に作っておかないと、開いた直後の読み出しが Aurora に集まる。残りの作者は、最初に読んだ人が作る。東京の Kinesis を読み直せないので、ADR-0016 の「`posts` の流れを読み直して `ar:` を作り直す」は DR では使わない |
 | 数の写し | `post_counters` から戻し、照合のジョブで 1 日で差を 0 に戻す（[quality.md](../quality.md) の 2.4 節） |
 | SQS の仕事 | 失う。fan-out の仕事は、送り直した `posts` の出来事から作り直される |
-| 検索の索引 | 大阪に OpenSearch を常に置かない。最新のスナップショットから戻し（時間は E14 の `dr-drill` で測る。**未検証**）、戻した時刻から後の出来事を読み直す。検索の RTO は 4 時間 |
+| 検索の索引 | 大阪に OpenSearch を常に置かない。失った範囲より前に作ったスナップショットから戻し（時間は E14 の `dr-drill` で測る。**未検証**）、その時刻より後に作られた投稿と、変わった投稿・作者の文書を、Aurora から作り直す（[search-and-trends.md](search-and-trends.md) の 7.5 節）。スナップショットは最大 2 時間前のもので、送り直す 15 分では足りない。最新のものが失った範囲にかかると、Aurora が知らない削除や措置が索引に残る。検索の RTO は 4 時間 |
 
 - outbox の行を送った後も 1 時間残すのは、ADR-0005 の「送れたら行を消す」を変える。理由：Kinesis はリージョンをまたいで複製されないので、送った直後の出来事が大阪の消費者に届かない。Aurora の行は Global Database で届く。1 時間ぶんの行の量は、S1 のピークで 1 時間 約 2,000 万行と見込む（[capacity.md](capacity.md) の 5.1 節）。
 
 ### 7.6 東京へ戻す
 
 - 東京の回復の後、Aurora が東京を二次として加え直す。別の計画作業として switchover（RPO 0）で戻す。
-- 東京の Valkey は空から作り直す（7.5 節と同じ。switchover の時は、事前に東京のタスクを広げてから入口を戻す）。
+- 順は 7.3 節と同じで、昇格の代わりに switchover を使う：大阪の書き込みを止める → switchover → 東京の Valkey を空にし、消費者を switchover の時刻から始める → `fanout:pull_any` と `ar:` を作る → outbox を送り直す → 入口を東京へ → 書き込みを開く。東京のタスクは先に広げておく。検索の索引も 7.5 節と同じに戻す。
+- **東京の Valkey と流れは、障害の間も中身を持ち続けていることがある。** 空にせずに開くと、大阪にいた間の投稿がない写しを、今の写しとして読む。流れに残った古い出来事を処理すると、切り替えで失われた削除まで当てて、正本にある投稿を `ar:` から消す。書き込みを止めずに `ar:` を作ると、作っている間の投稿が抜ける。
+- 大阪へもう一度切り替えるときも、同じ順で行う。書き込みの止まる時間は、訓練（E14 の `dr-drill`）で測る。
 
 ### 7.7 大阪の待機の確かめ
 
@@ -314,7 +328,7 @@ flowchart TD
 
 - Aurora を機能ごとのクラスタに分ける：`posts`、`graph`、`engagement`、`dm`、`accounts`（[architecture/README.md](README.md) の 2 節）。投稿と関係は鍵で分割する。分割の鍵は [posts-and-ids.md](posts-and-ids.md)・[follow-graph.md](follow-graph.md) で決める。outbox は各クラスタに持ち、Relay は各クラスタを読む。
 - `vk-timeline` のシャードを増やす（12〜24）。
-- `views` は束のまま流す（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md)）。それでも S3 で約 170 MB/秒になり、東京の上限（200 MB/秒）の 8 割を超える見込み（[capacity.md](capacity.md) の 5.3 節）。S2 の間に上限の引き上げを申請する。
+- `views` はバッチのまま流す（[ADR-0024](../decisions/0024-view-counts-ingest-and-approximation.md)）。それでも S3 で約 170 MB/秒になり、東京の上限（200 MB/秒）の 8 割を超える見込み（[capacity.md](capacity.md) の 5.3 節）。S2 の間に上限の引き上げを申請する。
 - Kinesis のオンデマンドの上限の引き上げを申請する。
 
 ### 10.2 S3
@@ -377,8 +391,9 @@ flowchart TD
 
 | 表・置き場所 | 中身 | 節 |
 | --- | --- | --- |
-| `stream_leases` | シャードの担当、親のシャード | 6.4 |
-| `stream_checkpoints` | DB に書く消費者の読み終わりの位置 | 6.4 |
+| `stream_leases` | シャードの担当、親のシャード。`shard_id` はリージョンつき | 6.4 |
+| `stream_checkpoints` | 消費者の読み終わりの位置。`shard_id` はリージョンつき | 6.4 |
+| Valkey `pri:{n}`、SQS `timeline-replay-posts`・`timeline-replay-graph` | primary の交代の検知と、直近 5 分の読み直しの仕事 | 7.2 |
 | `outbox.sent_at`、1 時間ごとの区画 | 送った行を 1 時間残す | 7.5 |
 | Valkey `relay:lease:{n}` | Relay の区画の担当（期限つきの鍵。Valkey がなければ勧告的ロック。表は持たない） | 3.1 |
 | `tid_generator_leases.region` | 東京 0〜511、大阪 512〜1023 の検査の制約 | 7.4 |
@@ -388,10 +403,10 @@ flowchart TD
 
 | 種類 | 対象 |
 | --- | --- |
-| 性質 | PROP-INFRA-001：任意のシャードの分割・統合と消費者の再起動の列で、同じ鍵の出来事を、その消費者は確定の順に処理する（親を読み終える前に子を読まない）。PROP-INFRA-002：任意の DR の切り替え（東京の最後の k 件を失い、outbox の送り直しの窓を重ねる）で、大阪の消費者の結果は、出来事を 1 回ずつ当てた結果と同じ（冪等） |
+| 性質 | PROP-INFRA-001：任意のシャードの分割・統合と消費者の再起動の列で、同じ鍵の出来事を、その消費者は確定の順に処理する（親を読み終える前に子を読まない）。PROP-INFRA-002：任意の DR の切り替え（東京の最後の k 件を失い、outbox の送り直しの窓を重ねる）で、大阪の消費者の結果は、出来事を 1 回ずつ当てた結果と同じ（冪等）。PROP-INFRA-003：任意の切り替えと戻し（計画外の大阪への切り替え、計画した東京への戻し、2 度目の切り替え。前の写し・流れ・位置が残っている場合を含む）の後、読み出しと検索の結果は、開いているリージョンの Aurora だけから作った結果と同じ |
 | 結合 | `stream-consumer` の担当の奪い合い（2 タスク、期限切れ）、位置の保存と結果の原子性 |
-| 障害の注入 | Valkey の各クラスタの喪失、Kinesis の消費者の停止、Aurora のフェイルオーバー（[quality.md](../quality.md) の 2.2 節の AWS FIS） |
-| DR の訓練 | [quality.md](../quality.md) の 2.4 節の合格基準。大阪の `tid` が 512 以上、写しの作り直し p99 2 秒、`ar:` を先に作ったことの確かめ |
+| 障害の注入 | Valkey の各クラスタの喪失、書き込みの最中のレプリカの昇格、Kinesis の消費者の停止、Aurora のフェイルオーバー（[quality.md](../quality.md) の 2.2 節の AWS FIS） |
+| DR の訓練 | [quality.md](../quality.md) の 2.4 節の合格基準。大阪の `tid` が 512 以上、写しの作り直し p99 2 秒、Valkey を空にしてから `fanout:pull_any`・`ar:` を作ったことの確かめ |
 | ポリシー | 11 節の Terraform の検査 |
 
 ## 16. Story の候補
@@ -405,7 +420,7 @@ flowchart TD
 | E1 | `stream-consumer-lib` | 6.4 節の `packages/stream-consumer`（`outbox-relay-kinesis` の後） |
 | E1 | `terraform-root-modules` | 11 節 |
 | E1 | `osaka-warm-standby` | 7・8 節の大阪の骨格、7.7 節の確かめ |
-| E14 | `dr-failover-workflow` | 7.3 節のワークフロー、outbox の送り直し、`ar:` の先の作成 |
+| E14 | `dr-failover-workflow` | 7.3・7.6 節のワークフロー（Valkey を空にする、消費者の読み始め、`fanout:pull_any` と `ar:` の先の作成、outbox の送り直し、検索の戻し） |
 | E14 | `dr-drill` | 訓練（staging 四半期、本番の switchover 年 1 回） |
 | E14 | `cost-baseline` | 13 節の確定 |
 
@@ -418,7 +433,7 @@ flowchart TD
 - **サービスの分け方と配置**：入口・書き込み・読み出し・消費者・Worker、すべて Fargate（ADR-0054）。
 - **Kinesis の消費者は自前の読み手、遅れに厳しいものは拡張ファンアウト。担当と位置は Aurora**（ADR-0055）。
 - **Valkey は 4 クラスタ**（ADR-0055）。
-- **DR はウォームスタンバイ、大阪は生成器 512〜1023、outbox を 1 時間残して送り直す、`ar:` を先に作る**（ADR-0056）。
+- **DR はウォームスタンバイ、大阪は生成器 512〜1023、outbox を 1 時間残して送り直す、写しを空にしてから `ar:` を先に作る**（ADR-0056）。
 - **`audit` の流れを足す**。
 
 ### 持ち越し
@@ -435,7 +450,7 @@ flowchart TD
 
 ### quality.md
 
-- DR の訓練の合格基準（[quality.md](../quality.md) の 2.4 節）に、「`ar:` を入口を開く前に作った」「outbox の送り直しの後、カウンターの照合の差が 1 日で 0」「大阪の `tid` の生成器の番号が 512 以上」を足す。
+- DR の訓練の合格基準（[quality.md](../quality.md) の 2.4 節）に、「Valkey を空にし、`fanout:pull_any` と `ar:` を入口を開く前に作った」「outbox の送り直しの後、カウンターの照合の差が 1 日で 0」「大阪の `tid` の生成器の番号が 512 以上」を足す。
 - 本番の指標：`AuroraGlobalDBRPOLag`、大阪の合成監視、OpenSearch のスナップショットの年齢。
 
 ### runbooks

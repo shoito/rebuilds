@@ -36,7 +36,9 @@ date: 2026-10-10
 - 欄の数はショップに依らず固定（オプションとメタフィールドは `名前=値` の keyword の配列）。
 - 解析：ICU の NFKC → Sudachi（C の分割、正規化した形、品詞と止め語の除去）。子の欄に 2-gram と読み（カタカナ、前方一致の edge_ngram）。検索の時はひらがなをカタカナにして読みの欄に当てる。
 - 問い合わせは `searchProducts(ctx, query)` だけが作る。`shop_id` の term と `routing` は `ctx` からだけ。`query_string` を使わない。返す前に各件の `shop_id` を確かめ、違う件は捨てて数える。
-- `search-indexer` は事象を受けたら正本を読み直し、`version_type=external`・`version=catalog_version` で書く。
+- `search-indexer` は事象を受けたら正本を読み直し（読み出しの写しが事象の番号より古ければ、書き込みの主を読む）、`version_type=external_gte`・`version=catalog_version` で文書の全体を書く。在庫の有無と売れた数の書き込みも、同じ形にする。部分の更新をしない。
+
+> 2026-12-24 の注記：当初は `version_type=external` とし、在庫の有無（15 分ごと）と売れた数（日次）は部分の更新で書いていた。部分の更新は文書のバージョンを 1 つ進めるので（[Update document](https://docs.opensearch.org/latest/api-reference/document-apis/update-document/)、2026-12-24 に確認）、次の商品の変更が「古い」として捨てられ、販売を止めた商品が検索に出続けた。読み出しの写しの遅れでも、最後の変更が入らなかった（使い捨てのモデルで確かめた）。[メルカリの ADR-0018](../../../mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md) と同じ形にした。
 
 ### 他の案を選ばなかった理由
 

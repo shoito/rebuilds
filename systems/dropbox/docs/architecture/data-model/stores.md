@@ -15,9 +15,8 @@ ER 図は持たない（表ではないため）。表との結び付きは各�
 | バケット（東京） | キー | 中身 | 鍵 | 保持・複製 | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
 | `<brand>-incoming-apne1` | `u/<upload_id>/<n>` | 送られたばかりのブロック（`upload_id` は 128 ビットの乱数）。クライアントが書けるのはここだけ | `kms-blocks` | 2 日で消す。写さない（大阪は大阪の `incoming`） | [ADR-0007](../../decisions/0007-block-storage-layout-on-s3.md) |
-| `<brand>-blocks-apne1` | `b/<sc>/<h4>/<tenant_id>/<hash>` | 確かめたブロック（`hash` は 64 文字の 16 進） | `kms-blocks` | バージョニング（古いバージョンは 30 日）。`l` は Intelligent-Tiering。大阪へ CRR（RTC） | 同上 |
+| `<brand>-blocks-apne1` | `b/<sc>/<h4>/<tenant_id>/<hash>` | 確かめたブロック（`hash` は 64 文字の 16 進）。1,024 ブロックを超えるファイルの一覧も、ブロックにして入れる（[block-storage.md](../block-storage.md) の 4.4 節） | `kms-blocks` | バージョニング（古いバージョンは 30 日）。`l` は Intelligent-Tiering。大阪へ CRR（RTC） | 同上 |
 | `<brand>-blocks-apne1` | `pk/<h4>/<tenant_id>/<pack_id>` | S2：小さなブロックのパック（64 MiB まで、不変） | `kms-blocks` | 同上 | [ADR-0020](../../decisions/0020-small-block-packing-for-s2.md) |
-| `<brand>-blocklists-apne1` | `bl/<h4>/<tenant_id>/<blocklist_hash>` | 1,024 を超えるブロックの一覧（36 バイトの組の並び。`revisions.blocklist` と同じ形） | `kms-blocks` | `blocks` と同じ（Standard） | [ADR-0002](../../decisions/0002-chunking-and-block-addressing.md)、[ADR-0007](../../decisions/0007-block-storage-layout-on-s3.md) |
 | `<brand>-previews-apne1` | `p/<tenant_id>/<rev_id>/<kind>.r<renderer_version>.webp` | プレビュー・サムネイル（WebP） | `kms-previews` | 90 日。写さない（作り直せる） | [ADR-0033](../../decisions/0033-preview-cache-and-delivery.md) |
 | 同上 | `p/<tenant_id>/<rev_id>/text.e<extractor_version>.txt` | 抽出したテキスト（UTF-8、先頭 1 MiB の文字まで） | `kms-previews` | 90 日 | [previews-and-thumbnails.md](../previews-and-thumbnails.md) の 12 節 |
 | `<brand>-exports-apne1` | `x/<tenant_id>/<export_id>/manifest` | 組み立ての目録（リビジョン、ブロックの番地、ZIP の中の相対の名前）。JSON | `kms-blocks` | 1 日。写さない | [ADR-0054](../../decisions/0054-server-assembled-downloads.md) |
@@ -42,8 +41,8 @@ ER 図は持たない（表ではないため）。表との結び付きは各�
 | 鍵・チャンネル | 種類 | TTL | 中身 | 書く・読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
 | `ns:<ns_id>` | pub/sub | — | `{"s":<seq>}`（「`ns_seq` が S になった」だけ） | Relay → Notify | [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)、[api-and-webhooks.md](../api-and-webhooks.md) の 6 節 |
-| `ns_head:<ns_id>` | 文字列 | 1 日 | 名前空間の最新の `ns_seq`（`list/continue` の速い道） | Relay → `api` | [capacity.md](../capacity.md) の 3.1 節 |
-| `ns_tail:<ns_id>` | リスト | 1 時間（触れるたびに延ばす） | 購読が 1,000 を超える名前空間のジャーナルの末尾（最大 1 万行、`ns_journal` の行の形。名前を含む） | `api` | 同上 |
+| `ns_head:<ns_id>` | 文字列 | 1 日 | 名前空間の最新の `ns_seq`（`list/continue` の速い道）。古いことがあるので、カーソルごとに 10 分に 1 回は DB を読む | Relay → `api` | [capacity.md](../capacity.md) の 3.1 節 |
+| `ns_tail:<ns_id>` | リスト | 1 時間（触れるたびに延ばす） | 購読が 1,000 を超える名前空間のジャーナルの末尾（最大 1 万行、`ns_journal` の行の形。名前を含む）。番号が抜けていれば使わない | `api` | 同上 |
 | `path:<ns_id>:<parent_id>:<name_key_hash>` | 文字列 | 60 秒 | `node_id`（パスの解決の前半 4 段。最後の段は DB で確かめる） | `api` | [metadata-and-journal.md](../metadata-and-journal.md) の 7.3 節（`name_key` はハッシュにして鍵に入れる。この文書） |
 | `acc:<account_id>:<access_version>` | 文字列（MessagePack） | 10 分 | 読める名前空間の集合 `{ns_id → role}` | `packages/access` | [namespaces-and-sharing.md](../namespaces-and-sharing.md) の 5.2 節 |
 | `dlurl:<tenant_id>:<hash>` | 文字列 | 30 分 | ブロックの配信の署名つき URL（期限の残りが 30 分以上なら使い回す） | `api` | [block-storage.md](../block-storage.md) の 7.1 節 |
@@ -55,7 +54,6 @@ ER 図は持たない（表ではないため）。表との結び付きは各�
 | `lbw:<link_id>:<yyyymmdd>` | 数 | 2 日 | リンクの 1 日の帯域（バイト） | `link` → 日次で `link_bandwidth_daily` | 同上 |
 | `pol:<tenant_id>` | 文字列 | 60 秒 | `team_policies` の写し（Link の解決のたびの評価） | `link`・`api` | [shared-links.md](../shared-links.md) の 6 節（名前はこの文書） |
 | `appok:<tenant_id>:<app_id>` | 文字列 | 60 秒 | `team_app_policies` と認可の写し（Webhook の送る前の確かめ） | `webhook-sender` | [ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)（名前はこの文書） |
-| `wh:pending:<app_id>` | 集合 | — | Webhook の未送のアカウントの ID | `webhook-fanout` → `webhook-sender` | [api-and-webhooks.md](../api-and-webhooks.md) の 9 節 |
 | `tok:<token_hash>` | 文字列 | 30 秒 | トークンの検証の結果 `{account_id, device_id?, app_id?, scopes, root_ns?, auth_epoch}` | `auth` → 全サービス | [accounts-and-teams.md](../accounts-and-teams.md) の 5.4 節（名前はこの文書） |
 | `revoked:token:<token_hash>`、`revoked:device:<device_id>`、`revoked:account:<account_id>:<auth_epoch>` | 文字列 | 30 日 | 取り消しの一覧（DB にもある） | `auth` → 全サービス | 同上 |
 | `revoked` | pub/sub | — | `{"k":"token"\|"device"\|"account","id":"…"}`（Notify は 5 秒以内に切る） | `auth` → 全サービス | 同上 |
@@ -89,6 +87,7 @@ Relay を通らないキュー：
 | `block-verify` | S3 `incoming` の ObjectCreated | S3 のイベント（キー `u/<upload_id>/<n>`）。遅れの戻しは 60 秒 | `block-verifier` | [block-storage.md](../block-storage.md) の 4.2 節 |
 | `preview-jobs-interactive`・`preview-jobs` | `api`（見たとき）、`preview-orchestrator` | `{job_id, tenant_id, rev_id, kind, renderer_version, input: [{url, sha256, size, offset}], output_url, limits}`。見えない時間 2 分 | `preview-renderer`（sandbox） | [previews-and-thumbnails.md](../previews-and-thumbnails.md) の 6.2 節 |
 | `text-extract-jobs` | `preview-orchestrator`、`indexer` | 同上の形（出力はテキスト） | `text-extractor`（sandbox） | 同上 |
+| `index-descendants` | `indexer`（フォルダーの移動・削除・復元、`subtree_listing` の行） | `{tenant_id, ns_id, node_id, seq, after_node_id?}`（`seq` は、元になったジャーナルの行の番号。1,000 件ごとに続きを積む） | `indexer` | [search.md](../search.md) の 6 節 |
 | `scan-jobs` | orchestrator | 同上の形（出力は判定と `verified_sha256`） | `content-scanner`（sandbox） | [ADR-0046](../../decisions/0046-content-scanning-framework.md) |
 | `sandbox-results` | sandbox のタスク | `{job_id, state, reason_code?, output: {size, sha256}?, verified_sha256?, verdict?}` | `preview-orchestrator`、scan の orchestrator | [ADR-0032](../../decisions/0032-sandboxed-preview-pipeline.md) |
 | `export-results` | `export-builder` | `{tenant_id, export_id, state, reason?, size?}` | `api`（`export_jobs`） | [ADR-0054](../../decisions/0054-server-assembled-downloads.md) |
@@ -128,7 +127,7 @@ Relay を通らないキュー：
 
 | 種類 | 形 | 期限 | 中身 | 決めた場所 |
 | --- | --- | --- | --- | --- |
-| 差分のカーソル | `c1.<base64url(payload)>.<base64url(mac)>` | 最後の利用から 90 日（`issued_at`） | `payload` = zstd(CBOR `{v:1, kid, account_id, scope: "tree"\|"folder", root_ns, folder_node_id?, positions: [[ns_id, seq], …], mount_hash, epoch, issued_at}`)。`mac` = HMAC-SHA256（鍵は `kid` で選ぶ。1 年ごとに入れ替え、古い鍵での確かめを 100 日残す） | [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)（形はこの文書） |
+| 差分のカーソル | `c1.<base64url(payload)>.<base64url(mac)>` | 最後の利用から 90 日（`issued_at`） | `payload` = zstd(CBOR `{v:1, kid, account_id, scope: "tree"\|"folder", root_ns, folder_node_id?, positions: [[ns_id, seq], …], mount_hash, epoch, issued_at, db_read_at}`)。`mac` = HMAC-SHA256（鍵は `kid` で選ぶ。1 年ごとに入れ替え、古い鍵での確かめを 100 日残す） | [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)（形はこの文書） |
 | 木の一覧のページ | `lt1.<base64url>.<mac>` | 24 時間 | `{ns_id, root_node_id?, after_node_id, snapshot_seq, issued_at}` | [ADR-0023](../../decisions/0023-tree-listing-snapshot-and-journal-retention.md)（形はこの文書） |
 | フォルダーの子の一覧のページ | `lc1.<base64url>.<mac>` | 24 時間 | `{ns_id, parent_id, after_name_key, issued_at}` | 同上 |
 | 検索の続き | `sr1.<base64url>.<mac>` | 15 分 | `{search_after, query_hash, account_id, access_version, issued_at}` | [search.md](../search.md) の 5.2 節（形はこの文書） |
@@ -183,7 +182,7 @@ User-Agent: <Brand>-Webhook/1
 
 ## 7. OpenSearch
 
-[ADR-0034](../../decisions/0034-search-index-and-permission-filter.md)、[search.md](../search.md) の 4・6 節。文書の ID は `node_id`、`routing` は `tenant_id`、文書のバージョンは `ns_seq`（`version_type=external`）。別名 `names`・`content` を切り替えて作り直す。
+[ADR-0034](../../decisions/0034-search-index-and-permission-filter.md)、[search.md](../search.md) の 4・6 節。文書の ID は `{ns_id}:{node_id}`、`routing` は `tenant_id`、文書のバージョンは、中身と同じスナップショットで読んだ `ns_seq`（`version_type=external`）。いつも文書の全体を書く。別名 `names`・`content` を切り替えて作り直す。
 
 ### 7.1 `names-v<N>`
 
@@ -216,7 +215,8 @@ User-Agent: <Brand>-Webhook/1
       "ext":          { "type": "keyword" },
       "is_folder":    { "type": "boolean" },
       "size":         { "type": "long" },
-      "modified_at":  { "type": "date" }
+      "modified_at":  { "type": "date" },
+      "deleted_at":   { "type": "date" }
     }
   }
 }
@@ -245,7 +245,8 @@ User-Agent: <Brand>-Webhook/1
         "fields": { "ngram": { "type": "text", "analyzer": "ja_body_bigram" } }
       },
       "body_ocr":          { "type": "text", "analyzer": "ja_body_morph", "store": false },
-      "extractor_version": { "type": "keyword" }
+      "extractor_version": { "type": "keyword" },
+      "deleted_at":        { "type": "date" }
     }
   }
 }
@@ -268,7 +269,7 @@ User-Agent: <Brand>-Webhook/1
 | `client.*` | `client.min_supported_version`、`client.blocked_versions`、`client.rollout` | クライアントの配布 |
 | 構成 | `content_scan_policy`（検査ごとに `none`・`link_public`・`all_uploads`。法務の L1・L2 まで `none`） | 中身の検査の範囲。変更は `platform_audit_events` |
 
-- `GET /v1/config` は、受ける `chunker_version` の一覧、今の `names_version`、最低のバージョンを返す（サーバーのコードのバージョンで決まり、フラグではない）。
+- `GET /v1/config` は、受ける `chunker_version` の一覧、今の `names_version`、最低のバージョンを返す（サーバーのコードのバージョンで決まり、フラグではない）。`platform_state` の `epoch` と `losses`（切り替えごとの `lost_since`）も返す。
 
 ### 8.2 端末の OS の鍵の保管庫
 

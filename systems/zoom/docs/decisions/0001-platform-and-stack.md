@@ -16,15 +16,15 @@ rebuilds の他の題材（Slack、Stripe など）で、次の基盤を決め�
 ビデオ会議には、他の題材にない条件が 3 つ加わる。
 
 - **UDP のメディアを大量に中継する。** S1 のピークで約 75 Gbps（容量の前提。参加者 1 人の下り 2.5 Mbps）、約 1,200 万パケット/秒を扱う見込み（[architecture/](../architecture/README.md) の 2 節）。遅れの目標は p95 300ms で、処理の揺らぎも許されない。
-- **メディアサーバーは、パブリックな UDP のポートを多数開ける。** ロードバランサーの後ろに置く普通の Web のサービスとは、網の作りが違う。
+- **メディアサーバーは、パブリックな UDP のポートを多数開ける。** ロードバランサーの後ろに置く普通の Web のサービスとは、ネットワークの作りが違う。
 - **SFU は難しい部品である。** RTP・RTCP、DTLS-SRTP、ICE、simulcast と SVC の層の切り替え、帯域の推定を正しく実装する必要がある。
 
-EC2 の網には、次の上限がある（[EC2 のネットワークの帯域](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html)、[接続の追跡](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html)、[ENA の性能の指標](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-network-performance-ena.html)、いずれも 2026-09-27 に確認）。
+EC2 のネットワークには、次の上限がある（[EC2 のネットワークの帯域](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html)、[接続の追跡](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html)、[ENA の性能の指標](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-network-performance-ena.html)、いずれも 2026-09-27 に確認）。
 
 - インターネットゲートウェイを通る通信は、32 vCPU 未満のインスタンスで 5 Gbps、それ以上でインスタンスの帯域の 50% まで。
 - インスタンスごとに PPS と追跡できる接続の数の上限がある。超えた分は、待たされるか捨てられる。PPS の上限の値は、インスタンスの種類ごとには公表されていない。
 - セキュリティグループは UDP のフローも追跡する。送信元と宛先を全開にした規則のフローは追跡されない。NLB を通る接続は必ず追跡される。
-- 網に強いインスタンスの例：c7gn.16xlarge は 200 Gbps、c8gn.48xlarge は 600 Gbps（[コンピューティング最適化のネットワークの仕様](https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html)、2026-09-27 に確認）。大阪には c7gn・c8gn がなく、c6gn までである（[ADR-0048](0048-accounts-network-and-media-regions.md)）。
+- ネットワークに強いインスタンスの例：c7gn.16xlarge は 200 Gbps、c8gn.48xlarge は 600 Gbps（[コンピューティング最適化のネットワークの仕様](https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html)、2026-09-27 に確認）。大阪には c7gn・c8gn がなく、c6gn までである（[ADR-0048](0048-accounts-network-and-media-regions.md)）。
 
 SFU の実装の候補を比べた（いずれも 2026-09-27 に確認）。
 
@@ -59,7 +59,7 @@ SFU の実装の候補を比べた（いずれも 2026-09-27 に確認）。
 - **TURN は、自前でホストする。** 実装は coturn（[ADR-0015](0015-turn-coturn-and-ephemeral-credentials.md)）。
 - 2 は、始めるのが最も速い。ただし、自前でホストすると 1 つの部屋が 1 台に収まる必要があり、1,000 人の会議（S3）ではカスケードを自分で足すことになる。部屋・シグナリングの仕組みも LiveKit のものになり、[ADR-0005](0005-meeting-state-and-signaling.md) の会議の状態の設計と重なる。制御の言語に Go が加わる。
 - 3 は、作って試験する量が大きすぎる。帯域の推定や層の切り替えの誤りは、ネットワークの劣化の下でしか見えず、発見が遅れる。
-- 4 は、Fargate のタスクに多数の UDP のポートを直接開けにくく、インスタンスの網の性能を選べない。
+- 4 は、Fargate のタスクに多数の UDP のポートを直接開けにくく、インスタンスのネットワークの性能を選べない。
 - 5 は、立ち上がりの時期（同時の参加者が数千人まで）では、運用の負担と固定費が転送の費用の差に見合わない。ただし、AWS とコロケーションの損益の分かれ目はピークの送出で約 8〜10 Gbps で（[infrastructure.md](../architecture/infrastructure.md) の 12.3 節。**未検証**の仮定を含み、E12 の `edge-evaluation` で確かめる）、S1 の途中で越えうる。そこで、S1 は AWS で始め、ピークの送出が 4 週続けて 10 Gbps を超えたら、Media Node と TURN だけを置く Edge（コロケーション・ベアメタル）の構築を始める（[ADR-0050](0050-disaster-recovery-and-edge-migration.md)）。移しやすくするため、S1 の着手から、BYOIP の範囲（[ADR-0049](0049-media-node-fleet.md)）、AMI とベアメタルのイメージの共通の定義、Media Assignment Service の場所（`site`）の属性を用意する。
 
 ## Consequences

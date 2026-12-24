@@ -3,7 +3,7 @@ status: accepted
 date: 2026-09-28
 ---
 
-# ADR-0045: システムの権限を 25 にして依存を決め、権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できず、最後の管理者を無くせない
+# ADR-0045: システムの権限の一覧と依存を決め、権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できず、最後の管理者を無くせない
 
 詳細は [orgs-users-and-auth.md](../architecture/orgs-users-and-auth.md) の 7 節。
 
@@ -43,6 +43,8 @@ date: 2026-09-28
 - 2 は、SSO の設定だけを任せたい人に、メタデータの全てを変える権限を与えることになる。Webhook の宛先の変更（全てのデータを外へ出せる）を、項目の追加と同じ権限にしてしまう。
 - b は、利用者の管理だけを任せた人が、自分に `modify_all_data` を渡せる。
 - c は、設定が増え、渡せる一覧の保守が要る。a で足りる。
+
+> 2026-12-24 の注記：見出しから数（25）を外した。この決定の後に [ADR-0065](0065-migration-path-from-original.md) が `set_audit_fields_on_import` を足し、今の一覧は 26 である（正本は [orgs-users-and-auth.md](../architecture/orgs-users-and-auth.md) の 7.1 節）。`system_admin` が既定で持つのは、それを除く 25 のままである。
 
 ## Consequences
 

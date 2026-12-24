@@ -117,13 +117,13 @@ Better Auth の表を本システムの名前に改名して使う（`auth_` の
 
 | 表 | 本システムが頼る列 | キー・制約 | 備考 |
 | --- | --- | --- | --- |
-| `auth_accounts` | `id uuid`、`email text NULL`（P1）、`email_verified boolean`、`created_at`、`disabled_at timestamptz NULL` | PK `(id)`。UK `(lower(email))` | 人事のデータを置かない。パスワードの列は使わない（パスワードでログインしない） |
+| `auth_accounts` | `id uuid`、`email text NULL`（P1）、`email_verified boolean`、`created_at`、`disabled_at timestamptz NULL` | PK `(id)`。UK `(lower(email))` | 人事のデータを置かない。パスワードの列は使わない（パスワードでログインしない）。`disabled_at` は、運用の人がログインを止めた時だけ書く（入社と退職のタイマーは書かない） |
 | `auth_identities` | `id`、`account_id`、`provider text`（`saml:<sso_provider_id>`・`oidc:<sso_provider_id>`・`passkey`・`email_otp`・`enrollment_code`）、`provider_subject text`、パスキーの公開鍵と資格情報の ID | PK `(id)`。UK `(provider, provider_subject)` | 初回の登録のコードはハッシュで持ち、1 回限り 72 時間 |
-| `auth_sessions` | `id`、`account_id`、`tenant_id uuid NOT NULL`、`token_sha256 bytea`、`created_at`、`last_seen_at`、`idle_timeout_s int`、`expires_at`（絶対 12 時間）、`step_up_at timestamptz NULL`、`revoked_at` | PK `(id)`。UK `(token_sha256)`。索引 `(account_id)`、`(tenant_id, account_id)` | セッションのテナントとホスト名のテナントが違えば拒む（THR-002）。退職の翌日 0 時に失効（発効のタイマー） |
+| `auth_sessions` | `id`、`account_id`、`tenant_id uuid NOT NULL`、`token_sha256 bytea`、`created_at`、`last_seen_at`、`idle_timeout_s int`、`expires_at`（絶対 12 時間）、`step_up_at timestamptz NULL`、`revoked_at` | PK `(id)`。UK `(token_sha256)`。索引 `(account_id)`、`(tenant_id, account_id)` | セッションのテナントとホスト名のテナントが違えば拒む（THR-002）。退職の翌日 0 時に失効（発効のタイマー）。作る時は `auth_accounts` の行を `FOR SHARE` で取り、`disabled_at` がないことを見る |
 | `auth_verifications` | `id`、`identifier`、`value_sha256`、`expires_at` | PK `(id)` | メールの OTP など。期限の後に消す |
 | `sso_providers` | `id`、`tenant_id uuid NOT NULL`、`protocol text`（`saml`・`oidc`）、`issuer text`、`domain text`、`config_ct bytea`（OIDC のクライアントの秘密、SAML の SP の鍵などをテナントの鍵で暗号化）、`attribute_map jsonb`（社員番号かメールで結ぶ）、`required_for_roles text[]`、`created_by`、`disabled_at` | PK `(id)`。UK `(tenant_id, issuer)` | 登録は本システムの管理 API（`security.admin`）の後に、サーバーの側で Better Auth の関数を呼ぶ |
 
-- 運用：RLS なし（3.3 節）。セッションは DB が正本で、Valkey にキャッシュ（[stores.md](stores.md)）。保存：セッションは失効から 30 日、アカウントは結びがなくなってから 1 年。ログインの成功・失敗は `audit_events`。
+- 運用：RLS なし（3.3 節）。セッションは DB が正本で、Valkey に写しを置く（[stores.md](stores.md)。失効したら写しも消す。[integrations-and-bulk.md](../integrations-and-bulk.md) の 7.3 節）。保存：セッションは失効から 30 日、アカウントは結びがなくなってから 1 年。ログインの成功・失敗は `audit_events`。
 - S1 の量：アカウント 100 万、セッション 常時 数十万行。
 
 ## 3. アカウントと人

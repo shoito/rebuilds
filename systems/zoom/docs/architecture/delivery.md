@@ -88,7 +88,7 @@ Media impairment report (Chrome 1xx, 5 runs, median)   base = main@<sha> (7-day 
 ```
 
 - 参加者ごとに条件を変えられる（例：`mixed-3` は `ns-p3` の下りだけ 500 kbps）。
-- 公開の IP の代わりに、名前空間の IP を Media Node の `announcedAddress` にする。網の規則（`iptables`・`nftables`）で UDP を落とす、443 だけにする、などの経路の条件も作る（[network-traversal.md](network-traversal.md) の 12.1 節）。
+- 公開の IP の代わりに、名前空間の IP を Media Node の `announcedAddress` にする。ネットワークの規則（`iptables`・`nftables`）で UDP を落とす、443 だけにする、などの経路の条件も作る（[network-traversal.md](network-traversal.md) の 12.1 節）。
 - CPU は、ブラウザと Media Node を別のコアに固定する（結果の揺れを減らす）。
 
 ### 3.2 条件
@@ -214,7 +214,7 @@ Terraform：plan（ポリシーの検査）→ staging に apply → prod に ap
 | experiment | 開催 | 開催の開始 | 層の上げ下げの規則の値 |
 
 - Node Agent はフラグを自分で評価しない。値は Actor から会議の状態として受ける（Node が会議の外の状態を読まない。[ADR-0005](../decisions/0005-meeting-state-and-signaling.md)）。
-- `ops.join_admission` は、再接続の嵐や DR の切り替えの後に、参加の受付を段階的に開くために使う（[runbooks/incident-response.md](../runbooks/incident-response.md)、[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。
+- `ops.join_admission` は、再接続の嵐や DR の切り替えの後に、参加の受付を段階的に開くために使う。0 の間は、参加の API だけでなく、Actor も新しい参加を断る（[runbooks/incident-response.md](../runbooks/incident-response.md)、[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。
 - フラグを消すまでの期限を作るときに決める（release 90 日、experiment 30 日）。期限を過ぎたフラグを CI が毎週警告する。
 
 ## 7. ホットフィックス

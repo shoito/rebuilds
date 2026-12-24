@@ -96,7 +96,9 @@ trip_payments (id, trip_id UNIQUE, rider_id, operator_id,
                status,                 -- 'authorizing' | 'authorized' | 'captured' | 'partially_refunded' | 'refunded' | 'canceled' | 'failed'
                authorized_yen, captured_yen, refunded_yen, additional_charged_yen,
                overcapture_max_yen,    -- PSP が示したときだけ
-               auth_expires_at, version, created_at, updated_at)
+               auth_expires_at,
+               release_requested_at,   -- 与信の結果が分かる前に、取り消しを頼まれた時刻（5.4 節）
+               version, created_at, updated_at)
 
 psp_operations (id, trip_payment_id,
                 kind,                  -- 'authorize' | 'capture' | 'cancel' | 'refund' | 'additional_charge'
@@ -144,12 +146,15 @@ CREATE UNIQUE INDEX one_capture_per_payment ON psp_operations (trip_payment_id)
 - 失敗したら、24 時間後と 72 時間後に再び送る。3 回とも失敗したら、乗客の未払い（`rider_receivable`）として残し、次の依頼の前にカードの更新と支払いを求める。
 - **事業者には、追加の請求の成否に関わらず、確定した運賃の全額を精算する**（[ADR-0025](../decisions/0025-ledger-settlement-and-reconciliation.md)）。回収できなかった分は、この基盤の損失にする。事業者との契約でこの負担を決める（持ち越し）。
 
-### 5.4 キャンセル料
+### 5.4 キャンセル料と、与信の取り消し
 
-- Trips の `cancelled_by_rider` と `no_show` の事象に、DT-TRIP-002・003 の料金が載る（[trips-lifecycle.md](trips-lifecycle.md) の 7 節）。
+- 無断キャンセルの料金（DT-TRIP-003）は、`no_show` の事象で受けて請求する。乗客の取り消しの料金（DT-TRIP-002）は、0 円でなければ、`cancelled_by_rider` の事象ではまだ決まっていない。`trip.cancellation_fee_finalized` を待って請求する（[trips-lifecycle.md](trips-lifecycle.md) の 7.1 節）。
 - `app`：与信からキャンセル料だけを確定し、残りを解放する（DT-PAY-002 の行 2）。
 - `in_vehicle`：登録済みのカードに MIT で請求する。
-- 料金が 0 なら与信を取り消す。
+- 料金のない終わり（0 円の取り消し、`no_driver_found`、`payment_failed`、`cancelled_by_driver`、`cancelled_by_system`）では、与信を取り消す。
+- **与信の取り消しは、与信の結果が分かる前に頼まれることがある。** 30 秒で `payment_failed` になった乗車は、どれもこの形になる。
+  - 結果が分かるまで次の操作は書けない（7 節）。頼まれた時刻を `trip_payments.release_requested_at` に残し、与信が取れていたと分かったら、その結果と同じトランザクションで `cancel` の操作を書く。
+  - 乗車の終わりの事象が、`payment.authorize_requested` より先に届くこともある（キューに順序はない）。`app` の乗車で支払いの行がまだなければ、事象を受け取り済みにせず、後で受け直す。
 
 ## 6. 運賃の訂正と返金
 
@@ -191,7 +196,7 @@ type PspResult = { outcome: "succeeded" | "failed" | "unknown"; pspRef?: string;
                    authExpiresAt?: Instant; overcaptureMaxYen?: Yen; errorCode?: string };
 ```
 
-- 送る前に `psp_operations` を `pending_send` で記録してコミットする。応答が切れたら `unknown` にし、照会のジョブが `lookup` で確定させる（10 秒後、1 分後、5 分後、以後 15 分ごと）。確定するまで、その支払いの次の操作は送らない。
+- 送る前に `psp_operations` を `pending_send` で記録してコミットする。応答が切れたら `unknown` にし、照会のジョブが `lookup` で確定させる（10 秒後、1 分後、5 分後、以後 15 分ごと）。確定するまで、その支払いの次の操作は送らない。その間に頼まれた与信の取り消しは、残しておいて後で書く（5.4 節）。
 - PSP からの通知（Webhook）は、受け取りの箱（inbox）に署名を確かめて保存し、`psp_ref` で操作に結び、状態を進める。Stripe の題材の [ADR-0014](../../../stripe/docs/decisions/0014-connector-inbox.md) と同じ形。
 - PSP の SDK とヘッダーの名前は、この基盤の中では包みの中にだけ現れる。この基盤が外に出す識別子に、PSP やこの基盤の本家の名前を使わない（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
 - PSP の選定は E8 の着手の前に行う（[intent.md](../intent.md)）。条件は、JPY の与信の期間、JCB を含む国内のカード、手動の確定と一部の確定、MIT、日本の加盟店の審査、精算のファイルの形、収納代行の形（10 節）を受けるか。
@@ -248,6 +253,10 @@ Stripe の題材の勘定体系（[ledger.md](../../../stripe/docs/architecture/
 ## 9. 障害の後の支払いの結び直し
 
 - リージョンの切り替えで `trip_payments` の行が失われたら、復元した乗車（[trips-lifecycle.md](trips-lifecycle.md) の 8.5 節）の `trip_id` で PSP に照会し、与信・確定を結び直す。PSP の操作には必ず `metadata.tripId` を付ける。
+- **確定も取り消しもしていない与信を、Trips の乗車の状態と 1 件ずつ比べる。** 東京のキューにあった事象は、大阪に届かない。outbox の行は配信済みなので、もう一度は出ない。比べないと、終わった乗車の与信が残り、終わった乗車の売上も確定しない。
+  - 対象は、`trip_payments` の `authorizing`・`authorized` の行と、PSP の照会で見つかった、行のない与信（先に行を作り直す）。
+  - 乗車が終わっていれば、確定か取り消しを始める。ただし、キャンセル料がまだ決まっていない乗車（`cancellation_fee_finalized_at` が NULL。5.4 節）は、決まるのを待つ。乗車の行がなければ取り消す。その後でドライバーの端末が戻り、乗車を作り直したら、運賃は追加の請求（5.3 節）で受ける。
+  - ドライバーの端末を待ち終えてから行う（trips-lifecycle の 8.5 節）。それより前は、これから戻る乗車がある。
 - 結び直しの後、照合（12 節）で PSP の精算と合うかを確かめる。
 
 ## 10. 代金の受け取りの形（[ADR-0024](../decisions/0024-fare-collection-model.md)）
@@ -271,6 +280,10 @@ Stripe の題材の勘定体系（[ledger.md](../../../stripe/docs/architecture/
 - 締めの翌営業日に明細を確定し、締めから 5 営業日目に振り込む。
 - 振込の額 = 締めの時点の `operator_payable` の残高（貸方）。借方（事業者が払う側）なら振り込まず、次の締めに繰り越す。2 回続けて借方なら請求書を出す。
 - 振込は銀行の API か全銀の形式のファイルで行い、出金の確認と組戻しの扱いは Stripe の題材の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) と同じにする。
+- **銀行に送る直前に、行の口座がまだ `active` で、`payable_from` を過ぎているかを見る。** `active` でなければ `canceled` にして仕訳を戻し、`active` の口座が決まってから作り直す。
+- 組戻しや取り消しの後に、同じ締めの振込を作り直すときは、冪等キーの回数を進める（`payout:{settlement_period_id}:{attempt}`）。同じ締めを 2 回払わないことは、部分一意の索引が守る。
+
+> 2026-12-24 の注記：直前の見直しと、冪等キーの回数を足した。前は、振込の行を作った後に口座を戻しても、行に書いた口座へ送られた。冪等キーが締めごとに 1 つだったので、組戻しになった振込は、作り直せなかった（使い捨てのモデルで確かめた）。
 
 ```sql
 settlement_periods (id, operator_id, period_start, period_end, status,  -- 'open' | 'closed' | 'statement_final' | 'paid' | 'carried_over'
@@ -305,7 +318,7 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 
 | 障害 | 振る舞い |
 | --- | --- |
-| PSP が応答しない（与信） | 新しい `app` の依頼は `payment_pending` の 30 秒で失敗する。タクシーは `in_vehicle` を案内する。日本版ライドシェアは依頼を受けない |
+| PSP が応答しない（与信） | 新しい `app` の依頼は `payment_pending` の 30 秒で失敗する。後から与信が取れていたと分かれば取り消す（5.4 節）。タクシーは `in_vehicle` を案内する。日本版ライドシェアは依頼を受けない |
 | PSP が応答しない（確定） | 乗車は `completed` のまま。確定はキューで再試行する。与信の期限の 24 時間前に SEV2 |
 | PSP の結果不明 | 7 節の照会。確定するまで次を送らない |
 | Webhook が遅れる・届かない | 照会のジョブと、日次の精算の照合で見つける |
@@ -316,6 +329,13 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 
 - カードの情報は PSP の SDK だけが扱う。この基盤は PCI DSS の対象を最小にする（PSP のトークンだけを持つ）。範囲の判定は `security.md` で確かめる。
 - 事業者の振込先の口座は KMS で暗号化して持つ。変更は事業者の管理者の操作と、この基盤の運用の 2 人の承認を要し、変更の後の最初の振込の前に、事業者の登録済みの連絡先へ知らせる（振込先の乗っ取りへの対策）。
+- **知らせてから 3 営業日は、変えた口座へ振り込まない**（2026-12-24 の PM の決定）。異議を言う時間がないと、知らせても間に合わない。
+  - 3 営業日は、登録済みの連絡先のどれかに届いた時から数える。どこにも届かなければ、数え始めず、運用が電話で確かめる。
+  - 待つ間は、前の口座へも振り込まない。振込の日が来たら、待ちが終わった営業日に振り込む。振込は締めから 5 営業日目なので、遅れるのは、振込の直前に変えたときだけである。
+  - 前に振り込んだことのある口座へ戻すときは待たない。
+  - 契約の支払いの期日を過ぎることがある。口座を変えた後の最初の入金が遅れることを、事業者との契約に書く（文言は法務の L6）。
+  - 計画外のリージョンの切り替えの後は、直近 30 日に変えた口座に、もう一度知らせ、3 営業日を数え直す。直前に付けた `disputed` が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 10。2026-12-24 に足した）。
+- **「自分たちの変更ではない」と返ってきたら、`finance_ops` の 1 人が、その口座をすぐ `disputed` にする。** 止めるだけなので、2 人を待たない。`active` の口座がないので、その間は振り込まない。前の口座に戻すのは、2 人の承認で行う（2026-12-24 に足した。前は、返事が来た後の動きがなく、前の口座に戻すまでの間に振り込まれた）。
 - 返金・訂正・償却・仮勘定の解消は、権限・上限・承認・監査ログを必須にする（`support-and-operations-tools.md`）。
 - PSP の Webhook は署名を確かめ、再送の攻撃を時刻と ID で弾く。
 - 支払いのログに、カードの表示用の情報より多くを書かない。乗客の名前と正確な位置を書かない。
@@ -334,6 +354,8 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 - **PROP-PAY-004（事業者の精算の一致）**：任意の乗車・訂正・返金・車内払いの列で、事業者ごとに「振込の合計 + 締めの後の預り金の残高」が「受け取った運賃と料金 − 手数料 − 事業者の負担の返金 − 車内払いの手数料」に一致する。
 - **PROP-PAY-005（照合の冪等）**：同じ精算のファイルと明細を何度取り込んでも、照合の仕訳の数と額は 1 回目と同じ。
 - **PROP-PAY-006（結果不明）**：任意の PSP の応答（成功・失敗・タイムアウト・遅れた Webhook）の列で、`unknown` の操作がある間、同じ支払いに次の操作が送られない。
+- **PROP-PAY-007（残らない与信）**：任意の PSP の応答と、Trips と Payments の間の事象の任意の順序・重複の列（切り替えで、キューの事象と支払いの行を失う列を含む）の後で、終わって料金も決まった乗車に、確定も取り消しもされない与信が残らない。
+- **PROP-PAY-008（振込先）**：任意の口座の変更・異議・締め・組戻しの列で、異議の後に、変えられた口座へ振り込まれない。変更の知らせが届いてから 3 営業日の間も振り込まれない。締めごとの振込は高々 1 回で、口座が決まれば必ず払われる。
 
 ### 15.3 結合・障害注入
 
@@ -346,17 +368,17 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E8 | `psp-adapter` | 7 節の包み、`psp_operations`、結果不明の照会、Webhook の inbox（PROP-PAY-006） |
-| E8 | `authorize-at-request` | DT-PAY-001、`payment_pending` との結合（E6 と一緒に） |
+| E8 | `authorize-at-request` | DT-PAY-001、`payment_pending` との結合（E6 と一緒に）、結果が分かる前の取り消し（PROP-PAY-007） |
 | E8 | `capture-at-trip-end` | DT-PAY-002、部分一意索引（PROP-PAY-001・002） |
 | E8 | `additional-charges-and-receivables` | 5.3 節、未払いの扱い、次の依頼の前の支払い |
 | E8 | `cancellation-fee-charging` | 5.4 節 |
 | E8 | `ledger-core` | 8 節の口座と仕訳、釣り合いのトリガー（PROP-PAY-003） |
 | E8 | `operator-settlement-and-statements` | 11 節、締め、明細、手数料の請求書（PROP-PAY-004） |
-| E8 | `operator-payouts` | 振込の作成・出金の確認・組戻し |
+| E8 | `operator-payouts` | 振込の作成・送る直前の見直し・出金の確認・組戻し（PROP-PAY-008） |
 | E8 | `three-way-reconciliation` | 12 節（PROP-PAY-005） |
 | E8 | `collection-model-switch` | 10 節の A・B の切り替えと legal のフラグ（L6） |
 | E11 | `fare-adjustment-ui` | 6 節の訂正と返金の画面、承認と上限（support の Story と同じ 1 つ） |
-| E2 | `operator-bank-accounts` | 振込先の登録・変更・2 人の承認（14 節） |
+| E2 | `operator-bank-accounts` | 振込先の登録・変更・2 人の承認・3 営業日の待ち（14 節） |
 | E12 | `rideshare-cashless-only` | 日本版ライドシェアで `in_vehicle` を拒否する |
 
 ## 17. 未解決の問い
@@ -400,7 +422,7 @@ Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-rec
 - `capture-before-auth-expiry.md`：与信の期限が近い未確定の支払いの対応。
 - `settlement-close.md`：締めの手順、明細の確定、振込の送信、組戻しの対応。
 - `reconciliation-breaks.md`：ブレイクと仮勘定の調べ方（Stripe の題材の手順を引き継ぐ）。
-- `payout-account-change-review.md`：振込先の変更の確認の手順。
+- `payout-account-change-review.md`：振込先の変更の確認の手順と、異議が来たときの止め方・戻し方。
 
 ### data-model（索引への追加の提案）
 

@@ -9,7 +9,7 @@ date: 2026-10-09
 
 [architecture/design-log.md](../architecture/design-log.md) の「2026-10-09：既定案」は、バージョンの保持の期間を本家と同じ区分の既定（無料・個人の有料 30 日、チームの標準 180 日、チームの上位 365 日）にした。本家の区分は公式の資料で確かめた（[Version history overview](https://help.dropbox.com/delete-restore/version-history-overview)、2026-10-09 に確認）。数え始めは確かめられなかった（**未検証**）。
 
-- 巻き戻しは、保持の期間の中の時点の木が要る（NFR-009）。ジャーナルは 90 日で落とす（[ADR-0023](0023-tree-listing-snapshot-and-journal-retention.md)）ので、365 日の時点の木を作れない。
+- 巻き戻しは、保持の期間の中の時点の木が要る（NFR-009）。ジャーナルは 92 日で落とす（[ADR-0023](0023-tree-listing-snapshot-and-journal-retention.md)）ので、365 日の時点の木を作れない。
 - ブロックの参照は、リビジョンの保持の期限で減る（[ADR-0003](0003-dedupe-scope-and-privacy.md)、[ADR-0007](0007-block-storage-layout-on-s3.md)）。
 - ジャーナルを通らない書き込みを作らない（[ADR-0005](0005-namespace-journal-and-cursors.md)）。
 - 約束の文言、解約の後の消去、電子帳簿保存法への対応は**法務の確認待ち**（L6・L8）。
@@ -35,6 +35,10 @@ date: 2026-10-09
 - `node_versions` は、`packages/committer` が置き場所かリビジョンを変えるたびに同じトランザクションで 1 行足し、前の行の終わりを埋める。
 - 今のリビジョンと見えているノードの今のバージョンは、期限で消さない。`packages/committer` は今のリビジョンの `purge` を拒む。
 - `lifecycle` の Worker が名前空間ごとに 1 日 1 回、1,000 件ずつ `packages/committer` で消し、`ns_block_refs` を減らし、ジャーナルに `purge` を書く（[ADR-0021](0021-committer-operations-and-conditions.md)）。
+- 削除したフォルダーは、最初のトランザクションで根に印（`deleted_reason = expired`）を付けてから、中を先に、根を最後に消す。印の付いた根は戻せない。巻き戻しが終わっていない名前空間では、消去を止める。
+
+> 2026-12-23 の注記：最初の起票は、1,000 件ずつ消すことだけを決めていた。途中でフォルダーを戻すと中のファイルが欠けた。巻き戻しの途中で時点の行を消すと、巻き戻しが今あるファイルを消した。
+
 - 期間は名前空間の持ち主のテナントのプランで決める。上げたらすぐ、下げたら 30 日の猶予の後に効かせる。
 
 ### 他の案を選ばなかった理由
@@ -57,6 +61,6 @@ date: 2026-10-09
 ## Confirmation
 
 - 表駆動テスト：DT-VER-002（数え始め × プランの変更）。
-- 性質ベーステスト：PROP-VER-005（保持の期間の中のリビジョンと今のリビジョンのブロックが `live`）。
+- 性質ベーステスト：PROP-VER-005（保持の期間の中のリビジョンと今のリビジョンのブロックが `live`）、PROP-VER-001・004（消去と前後する巻き戻しと復元）。
 - 結合テスト：`packages/committer` が今のリビジョンの `purge` を拒む。期限の処理がジャーナルに `purge` を書き、`ns_block_refs` を減らす。
 - 本番：期限の処理の遅れ（7 日で警報）、ブロックの参照の監査（[ADR-0007](0007-block-storage-layout-on-s3.md)）。

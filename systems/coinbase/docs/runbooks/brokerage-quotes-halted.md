@@ -4,7 +4,7 @@
 - 対応するアラート: 販売所の提示の停止が続く（理由のコードごと。10 分でチケット）、在庫の評価の損失が 24 時間で 3,000 万円を超えた（page。財務と Ops）、`price_moved` の率の急な上がり
 - 最終確認日: 2026-11-15
 
-前提の設計は [brokerage-quotes.md](../architecture/brokerage-quotes.md)（4.2 節の止める条件 DT-BRK-1、4.5 節の在庫、5 節の障害の表）、[ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md)、[ADR-0024](../decisions/0024-brokerage-mid-price-and-spread.md)、[ADR-0025](../decisions/0025-brokerage-inventory-target-and-replenishment.md)。**止める条件を緩めて再開しない。** 運用で変えてよいのは、基本の幅を広げることだけ（[README.md](README.md) の 2 節）。
+前提の設計は [brokerage-quotes.md](../architecture/brokerage-quotes.md)（4.2 節の止める条件 DT-BRK-001、4.5 節の在庫、5 節の障害の表）、[ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md)、[ADR-0024](../decisions/0024-brokerage-mid-price-and-spread.md)、[ADR-0025](../decisions/0025-brokerage-inventory-target-and-replenishment.md)。**止める条件を緩めて再開しない。** 運用で変えてよいのは、基本の幅を広げることだけ（[README.md](README.md) の 2 節）。
 
 ## 症状
 
@@ -44,4 +44,4 @@
 
 ## 事後
 
-- 止めた時間を理由のコードごとに記録し、DT-BRK-1 の場面（[quality.md](../quality.md) の 2.2.1 節 K）に足す。広げた基本の幅を元に戻した記録を残す。
+- 止めた時間を理由のコードごとに記録し、DT-BRK-001 の場面（[quality.md](../quality.md) の 2.2.1 節 K）に足す。広げた基本の幅を元に戻した記録を残す。

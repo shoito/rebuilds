@@ -3,7 +3,7 @@
 [data-model.md](../data-model.md) の一部。振る舞いは [git-storage.md](../git-storage.md)・[git-protocols.md](../git-protocols.md)、決定は [ADR-0003](../../decisions/0003-replicated-git-storage.md)・[ADR-0005](../../decisions/0005-git-as-source-of-truth.md)・[ADR-0006](../../decisions/0006-ref-update-consensus.md)・[ADR-0007](../../decisions/0007-fork-network-object-sharing.md)・[ADR-0008](../../decisions/0008-pack-caching-and-bundle-cdn.md)・[ADR-0009](../../decisions/0009-lfs-storage-on-s3.md)。
 
 - ルーティングの表（`storage_nodes`、`repository_networks`、`network_replicas`、`repositories`）は reader から読み、配置の変更だけ writer に書く。フロントエンドは 5 秒の TTL でキャッシュする。
-- `repository_checksums`・`ref_transactions` は ref の更新の合意の一部で、正しさの要（[ADR-0006](../../decisions/0006-ref-update-consensus.md)）。
+- `repository_checksums`・`ref_transactions` は ref の更新の合意の一部で、正しさの要（[ADR-0006](../../decisions/0006-ref-update-consensus.md)）。読み取りの要求でも、`repository_checksums` は writer から読み、キャッシュしない（2026-12-23 に変更。[git-storage.md](../git-storage.md) の 4.3 節の注記）。
 - `repository_refs`・`push_events` は Git の写しで、正本ではない（ADR-0005）。
 - Git の中身のディスク上の配置は [non-relational.md](non-relational.md) の 1 節にある。
 
@@ -14,7 +14,7 @@ erDiagram
     storage_nodes ||--o{ network_replicas : "hosts"
     repository_networks ||--|{ network_replicas : "replicated as"
     repository_networks ||--|{ repositories : "groups"
-    repositories ||--o{ repository_checksums : "summarized by"
+    repositories ||--|| repository_checksums : "summarized by"
     repositories ||--o{ ref_transactions : "updated by"
     repositories ||--o{ repository_refs : "mirrored as"
     repositories ||--o{ push_events : "logs"
@@ -120,7 +120,7 @@ erDiagram
     }
 ```
 
-- `repositories` と `repository_checksums` は 1 対 1（図の記法の制約で `||--o{` で描いた）。
+- `repositories` と `repository_checksums` は 1 対 1。
 
 ## テーブル
 
@@ -166,12 +166,13 @@ erDiagram
 - PK：`(network_id, storage_node_id)`。FK：`network_id` → `repository_networks.id`、`storage_node_id` → `storage_nodes.id`。
 - 索引：`(storage_node_id, state)` — ノードの退避と修復の対象の列挙。`(network_id) WHERE state <> 'healthy'` — 監視（`healthy` が 3 未満のネットワークの数）。
 - 「投票する複製は異なる 3 つの AZ」は配置の関数で守る（SQL の制約にしない）。
+- `state` を書くトランザクションと、ref の更新を確定・中止するトランザクションは、先にネットワークの全ての行をロックしてから、`state` と `repository_checksums` を読む。逆の順だと、確かめた後に相手が変える。書いてよい条件は [git-storage.md](../git-storage.md) の 5.2・5.3・6.1・6.3 節。
 
 ### `repository_checksums`
 
 確定した ref の状態の要約と、更新の通し番号。push の直列化の CAS に使う。出典：同 5 節、[ADR-0006](../../decisions/0006-ref-update-consensus.md)。
 
-- 区分：S（読み取りの経路はルーティングの一部として読む）／分割：なし／保持：リポジトリの消去で消す／S1：100 万行
+- 区分：S（読み取りの要求のたびに、writer から主キーで読む）／分割：なし／保持：リポジトリの消去で消す／S1：100 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -207,6 +208,8 @@ erDiagram
 - PK：`id`。FK：`repo_id` → `repositories.id`。
 - 索引：`(created_at) WHERE state = 'pending'` — 30 秒を過ぎた `pending` の回収と、最古の経過時間の監視。
 - CHECK：`state IN (...)`、`(state = 'pending') = (resolved_at IS NULL)`。
+- 確定と中止は `UPDATE ... SET state = $2 WHERE id = $1 AND state = 'pending'` で書く。更新が 0 行なら、相手（coordinator か回収）が先に決めている。`repository_checksums` を変えず、coordinator は成功を返さない。
+- マージによる更新では、同じトランザクションで、`ref_transaction_id` がこの `id` の `pull_request_merges` の行も `succeeded` か `failed` にする（[pull-requests.md](pull-requests.md)）。
 
 ### `repair_jobs`
 
@@ -244,15 +247,15 @@ ref の写し。表示・一覧・PR の探索に使う。出典：同 5.4 節�
 | `repo_id` | bigint | NO | | |
 | `ref_name` | text | NO | | `refs/heads/main` など。`refs/pull/*` を含む |
 | `sha` | bytea | NO | | |
-| `updated_version` | bigint | NO | | この値にした更新の `version` |
+| `updated_version` | bigint | NO | | この値を Git から読んだときの `version`。調べるための記録で、新旧の判定には使わない |
 
 - PK：`(repo_id, ref_name)`。FK：`repo_id` → `repositories.id`。`fillfactor = 70`。
 - 索引：PK の前方一致（`ref_name LIKE 'refs/heads/%'`）でブランチの一覧。`text_pattern_ops` の照合順序にする。
-- 更新は `repository.refs_updated` を `version` の順に適用する。`updated_version` より古い Event は捨てる。
+- 更新は `repository.refs_updated` を合図にする。リポジトリごとのロックを取ってから Git の今の ref を読み、行をその値にする。Git になければ行を消す（[git-protocols.md](../git-protocols.md) の 5.4 節）。
 
 ### `push_events`
 
-確定した ref の更新の記録。リージョンの障害で失った push の列挙と、写しの作り直しに使う。監査は `audit_events` の `git.push` が持つ。出典：同 5.2 節、[ADR-0029](../../decisions/0029-audit-log.md)。
+確定した ref の更新の記録。リージョンの障害で失った push の列挙、写しの作り直し、自動マージの前に push した人を確かめること（[pull-requests.md](../pull-requests.md) の 9 節）に使う。監査は `audit_events` の `git.push` が持つ。出典：同 5.2 節、[ADR-0029](../../decisions/0029-audit-log.md)。
 
 - 区分：S／分割：`occurred_at` の週ごとの範囲／保持：5 週（バックアップの 35 日を覆う）／S1：4,500 万行
 
@@ -263,7 +266,7 @@ ref の写し。表示・一覧・PR の探索に使う。出典：同 5.4 節�
 | `pusher_type` | text | NO | | `user`・`app`・`deploy_key`・`system` |
 | `pusher_id` | bigint | YES | | |
 | `token_id` | bigint | YES | | 使った資格情報の ID |
-| `via` | text | NO | | `ssh`・`https`・`web`・`api`・`merge`・`merge_queue` |
+| `via` | text | NO | | `ssh`・`https`・`web`・`api`・`merge`・`merge_queue`・`restore`（バックアップからの復元） |
 | `updates` | jsonb | NO | | `[{ref, before, after, forced}]`。1,000 件を超えたら S3 のキー |
 | `occurred_at` | timestamptz | NO | now() | |
 

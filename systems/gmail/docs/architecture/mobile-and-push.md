@@ -164,7 +164,7 @@ APNs の例（中身なし）：
 
 ### 6.6 通知からの操作
 
-- 通知の操作（既読にする、アーカイブ、返信）は、拡張・アプリが JMAP で `Email/set`（差分）・`EmailSubmission/set` を送る。オフラインなら待ち行列に入れる。
+- 通知の操作（既読にする、アーカイブ、返信）は、拡張・アプリが JMAP で `Email/set`（差分）・`EmailSubmission/set` を送る。オフラインなら待ち行列に入れる。送信には `<brand>:operationId` を付ける（[client-sync-and-protocols.md](client-sync-and-protocols.md) の 6.6 節）。
 - 返信の文は端末の中で作り、JMAP で送る（元に戻す送信の窓はサーバーが足す）。
 
 ## 7. Web のプッシュ

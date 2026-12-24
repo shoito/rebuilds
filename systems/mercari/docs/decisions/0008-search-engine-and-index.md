@@ -40,6 +40,8 @@ date: 2026-10-10
 
 > 2026-10-10 の注記：書き込みは `version_type=external_gte` にした。いいねの数を同じバージョンで直すため（[ADR-0018](0018-search-index-layout-and-japanese-analysis.md)）。売れた品の保持は 365 日。Context の「S3 で索引 30 億件」と「売れた品は販売中の数倍」は、売れた品を取引の完了 × 365 日で数え直し、S1 約 7,000 万・S2 約 2.8 億・S3 約 8.5 億にした（[architecture/README.md](../architecture/README.md) の 2 節）。売れた品の検索は、相場のデータの持ち出しを抑えるため、ログインした利用者だけにした（[search-and-discovery.md](../architecture/search-and-discovery.md) の 5.6 節）。
 
+> 2026-12-24 の注記：外部のバージョンは、出品のバージョンだけでなく、売り手の状態の番号を足した値にした（[ADR-0018](0018-search-index-layout-and-japanese-analysis.md) の注記）。
+
 - 措置・売り切れ・停止は、通常の事象より先に処理する別の待ち行列で流す（NFR-001 の p99 60 秒）。
 - 索引の作り直しは、新しい索引に全件を流して別名を付け替える。作り直しの間の変更は、両方に書く。
 

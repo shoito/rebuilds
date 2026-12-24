@@ -55,7 +55,7 @@ SEV1 では、指揮者は手を動かさない。
    - 直近の変更のフラグを切る
    - 直近のデプロイ・ビルドの配信を戻す（[deploy-and-rollback.md](deploy-and-rollback.md)）
    - 問題のファイルの編集を止める（下の「ファイルの編集を止める」）
-   - 全体の編集を止める（`ops.multiplayer_read_only`。閲覧は続く）
+   - 全体の編集を止める（`ops.multiplayer_read_only`）。Document Server は、受け取った変更を確定し、全ファイルを手放す。送っている途中の編集は各自の画面に残り、解いた後に確定する（[multiplayer.md](../architecture/multiplayer.md) の 13 節）。止めている間も、開いている画面はそのまま残る。新しく開いた人には、最後のチェックポイントが時刻つきで出る（編集はできない。同じ節）。見せてはいけない理由があるときだけ、`ops.static_view_enabled` も切る
    - 容量を増やす
 3. **ジャーナル・チェックポイント・ログを消さない、書き換えない。** 証拠であり、回復の材料である。修復は、新しい変更として当てる。
 4. **ファイルの中身を見ない。** 調べるのは ID・数・大きさ・時刻だけ。中身を見る必要があれば、所有者の同意と Ops の責任者の承認を得て、監査の記録を残す（[security.md](../architecture/security.md) の 8 節）。
@@ -66,7 +66,7 @@ SEV1 では、指揮者は手を動かさない。
 
 1 つのファイルだけを止めたいときの共通の操作。
 
-1. 運用者の画面で、ファイルを `maintenance` にする（`files.state`。[data-model/organization.md](../architecture/data-model/organization.md) の `files`）。API は閲覧のチケットだけを出し、`acl.changed` で Gateway が開いている接続を読み取りに下げる。ジャーナルの飛び（`journal_gap`）のときは、Document Server も読み込まない。
+1. 運用者の画面で、ファイルを `maintenance` にする（`files.state`。[data-model/organization.md](../architecture/data-model/organization.md) の `files`）。API は閲覧のチケットだけを出し、`acl.changed` で Gateway が開いている接続を読み取りに下げる。送っている途中の編集と、オフラインの人の編集は、拒否されずに各自の画面に残り、解いた後に確定する（[multiplayer.md](../architecture/multiplayer.md) の 11 節）。ジャーナルの飛び（`journal_gap`）のときは、Document Server も読み込まない。
 2. 所有者に、アプリ内で「一時的に編集を止めています」を出す。
 3. 解くときは `maintenance` を外す。
 
@@ -95,7 +95,7 @@ SEV1 では、指揮者は手を動かさない。
 4. **Gateway を増やす。** 接続が偏っているなら、`Kick(overloaded, retry_after_ms)` で散らす（Gateway の設定で上限を下げる）。
 5. **router を守る。** 割り当ての上限（毎秒 200）に張り付いていれば、Document Server の空きを増やす（割り当てがメモリの空きを待っていることが多い）。
 6. デプロイがきっかけなら、入れ替えの割合を下げる（Gateway 10% → 5%、ドレインの波を小さく）。
-7. 収まらないとき、`ops.multiplayer_read_only` で編集を止めると、再接続の後の送り直しの負荷が減る。最後の手段にする。
+7. 収まらないとき、`ops.multiplayer_read_only` で全体の編集を止めると、どの接続も `retry_after_ms` まで待つので、負荷が減る。全ファイルを手放し、誰も新しく開けなくなるので、最後の手段にする。
 
 **エスカレーション**：チケットの発行が律速で、30 分たっても収まらない → Dev のテックリードを呼ぶ。再開のトークンが効いているか（`gw_reconnect_total` の `auth = resume_token` の割合、`Kick(ticket_required)` の数、Valkey の状態）を先に見る。Gateway の落ちなのにトークンが外れていれば、鍵（`kid`）の配布か Valkey の組織の `acl_version` を疑う（[capacity.md](../architecture/capacity.md) の 2.2 節、[permissions-and-sharing.md](../architecture/permissions-and-sharing.md) の 5.5 節）。
 

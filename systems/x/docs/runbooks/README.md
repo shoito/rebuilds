@@ -50,7 +50,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 閲覧者の集合の写し | 寿命 1 時間、修復の遅れ 30 秒で劣化の運転 | [ADR-0012](../decisions/0012-viewer-sets-cache.md) | `ops.graph.viewer_sets_bypass` |
 | 書き込みの停止 | DR の切り替えの時 | [infrastructure.md](../architecture/infrastructure.md) の 7.3 節 | `ops.writes_enabled` |
 
-殺到の時に削る順（[capacity.md](../architecture/capacity.md) の 7 節、[ADR-0060](../decisions/0060-capacity-headroom-and-load-shedding.md)）：閲覧の取り込み（`ingest` が束を捨てる）→ おすすめ（`ops.ranking.fallback`）→ 作り直しの範囲（`ops.timeline.rebuild_rate`）→ 公開 API（`ops.ratelimit.global.*`）→ fan-out の量（`burst`、足りなければ `ops.fanout.pull_threshold`）。投稿の書き込み、`visible()`、措置の反映、法令の期限の処理は削らない。手順は `load-shedding.md`。
+殺到の時に削る順（[capacity.md](../architecture/capacity.md) の 7 節、[ADR-0060](../decisions/0060-capacity-headroom-and-load-shedding.md)）：閲覧の取り込み（`ingest` がバッチを捨てる）→ おすすめ（`ops.ranking.fallback`）→ 作り直しの範囲（`ops.timeline.rebuild_rate`）→ 公開 API（`ops.ratelimit.global.*`）→ fan-out の量（`burst`、足りなければ `ops.fanout.pull_threshold`）。投稿の書き込み、`visible()`、措置の反映、法令の期限の処理は削らない。手順は `load-shedding.md`。
 
 ## 3. リリースとロールバック
 
@@ -75,7 +75,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | DR の判断 | [disaster-recovery.md](disaster-recovery.md) | 作成済み | `dr-failover-workflow`、`dr-drill` |
 | fan-out の遅れ（合成監視の p99、SQS の最古のメッセージ、`burst` の長さ。page） | `fanout-backlog.md`（閾値を一時に下げる、Worker を増やす、DLQ の再投入） | 計画 | `fanout-worker`、`fanout-synthetic-monitor` |
 | 写しの作り直しの殺到（作り直しの率、`partial` の割合、Aurora の reader の負荷。page） | `timeline-rebuild-storm.md` | 計画 | `timeline-rebuild` |
-| Valkey のノード・クラスタの喪失 | `valkey-cluster-loss.md`（クラスタごとの影響と戻し方）、`author-recent-rebuild.md`（`ar:` の読み直し） | 計画 | `valkey-clusters`、`author-recent-cache` |
+| Valkey のノード・クラスタの喪失、primary の確かめの停止（1 分。page） | `valkey-cluster-loss.md`（クラスタごとの影響と戻し方）、`author-recent-rebuild.md`（喪失と昇格の後の、直近 5 分の読み直し） | 計画 | `valkey-clusters`、`author-recent-cache` |
 | 読み出しの抜け（`timeline.freshness_miss` の `unknown`。ticket） | `freshness-miss.md` | 計画 | `freshness-metrics` |
 | 見える範囲の監査の `hide_unexplained`（page、SEV1 の候補） | `visibility-leak.md` | 計画 | `visibility-audit` |
 | 閲覧者の集合の修復の遅れ（30 秒。page） | `viewer-sets-repair-lag.md`（劣化の運転への切り替え） | 計画 | `viewer-sets-cache` |
@@ -100,7 +100,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 乗っ取りの疑い・大量の発生 | `account-takeover.md` | 計画 | `account-takeover-response` |
 | 個人データの漏えいの疑い | `data-breach.md`（報告の期限は法務の L4 の後） | 計画 | `data-lifecycle` |
 | 本番のデータへの直接のアクセス | `break-glass.md` | 計画 | `audit-log` |
-| OTA の束の戻し | `ota-rollback.md` | 計画 | `ota-update-server` |
+| OTA のバンドルの戻し | `ota-rollback.md` | 計画 | `ota-update-server` |
 
 ## 5. 定期作業と訓練
 

@@ -111,31 +111,31 @@ flowchart TB
 2. `media-processor` が形式と大きさを検査し、向きを直し、位置情報（EXIF の GPS）を消し、3 つの大きさの WebP・JPEG を作り、知覚ハッシュを計算する（p95 5 秒。NFR-015）。
 3. 売り手が題名・説明・カテゴリ・状態・ブランド・配送・価格を入れる。価格の欄には、価格の提案（同じカテゴリ・ブランド・状態の、売れた品の直近 90 日の価格の四分位）を出す（[ADR-0010](../decisions/0010-ml-boundary-for-pricing-and-recommendations.md)）。
 4. 出品の送信で、`listings` は同期の検査（必須の項目、禁止の語、禁止のハッシュとの一致、アカウントの状態）を p95 2 秒で行う。通れば出品を `on_sale` にし、outbox に `listing.published` を書く。
-5. `search-indexer` が索引に入れる（出品のバージョンを外部のバージョンにする）。出品から検索に出るまで p95 10 秒（NFR-001）。
+5. `search-indexer` が索引に入れる（出品のバージョンと、売り手の状態の番号の和を、外部のバージョンにする）。出品から検索に出るまで p95 10 秒（NFR-001）。
 6. 並行して `trust-safety` が非同期の分類器（文字、画像、偽ブランドの疑い、価格の外れ値）を呼び、規則のエンジンで判定する（p95 60 秒）。保留の判定なら、出品を `under_review`（検索から外し、購入を止める）にする（F）。
 
 **B. 人気の商品を買う（一品の一回）**
 
 1. 人気の出品が出た直後に、数千人が「購入」を押す。アプリは（`listing_id`、見た `price`、見た `listing_version`、支払いの方法、購入の試行の ID）を送る。
 2. `transactions` は Valkey の出品の写し（`listing:{id}:snap`）を読み、販売中でなければすぐに「売り切れ」を返す。販売中なら `SET purchase:{listing_id} <attempt_id> NX PX 15000` を試し、取れなければ「手続き中」を返す（p99 200ms）。Valkey が使えなければ、この段を飛ばし、出品ごと・タスクごとの同時実行 4（タスク 12 で DB に届くのは 1 出品 48 件まで）と `lock_timeout` 200ms で DB へ進む（正しさは DB が守る。[ADR-0026](../decisions/0026-hot-listing-purchase-admission.md)）。
-3. 印を取った要求は、core の 1 つのトランザクションで、`UPDATE listings SET status = 'trading', version = version + 1 WHERE listing_id = $1 AND status = 'on_sale' AND version = $2 AND price = $3` を行う。1 行を更新できたら、取引の行（`state = 'created'`）を挿入する。取引の表の部分一意の索引（`listing_id` に、終わっていない状態の行は 1 つ）が、最後の守りになる。outbox に `transaction.created` を書く。
+3. 印を取った要求は、core の 1 つのトランザクションで、買い手と売り手の `accounts` の行を `FOR SHARE` で取り（退会の途中・停止・錠なら断る）、`UPDATE listings SET status = 'trading', version = version + 1 WHERE listing_id = $1 AND status = 'on_sale' AND version = $2 AND price = $3` を行う。1 行を更新できたら、取引の行（`state = 'created'`）を挿入する。取引の表の部分一意の索引（`listing_id` に、終わっていない状態の行は 1 つ）が、最後の守りになる。outbox に `transaction.created` を書く。
 4. 更新が 0 行なら、価格・バージョンの違い（409、新しい価格を返す）か、売り切れを返す。
-5. 支払いは C へ。支払いが失敗・期限切れなら、取引を `cancelled`・`payment_expired` にし、出品を `on_sale` に戻す（同じトランザクション。出品のバージョンを上げ、先着の印を比べて消す）。発送の後の取り消しでは、出品を `paused` に戻す（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)、DT-LST-001 の行 7a）。
+5. 支払いは C へ。支払いの期限が来たら、先に提供者で支払いを閉じる（閉じないと、別の人に売れた品の代金を後から払える。[ADR-0031](../decisions/0031-konbini-pending-payments-and-late-payments.md)）。支払いが失敗・期限切れなら、取引を `cancelled`・`payment_expired` にし、出品を `on_sale` に戻す（同じトランザクション。出品のバージョンを上げ、先着の印を比べて消す）。発送の後の取り消しでは、出品を `paused` に戻す（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)、DT-LST-001 の行 7a）。
 
 **C. 支払いの預かりから売上金まで（台帳）**
 
 1. カードは、取引の作成の後に `payments` が提供者に、冪等キー `<transaction_id>:capture` で売上の確定（オーソリと同時の確定）を依頼する。結果は応答・Webhook（inbox）・照会のどれから来ても、同じ関数で取引を `paid` にする（[ADR-0005](../decisions/0005-payments-via-providers-and-capture-at-purchase.md)）。
-2. `ledger` は `transaction.paid` を受け、仕訳「借方 提供者への未収（`psp_receivable`）／貸方 取引の預かり（`escrow:<transaction_id>`）」を、冪等キー `(transaction, <id>, hold)` で 1 回だけ書く（型 `hold_psp`）。売上金・ポイントで払うときは、購入の前に買い手の残高を引き当て、取引の作成で預かりへ振り替える。この振り替えの冪等キーは `(transaction, <id>, hold_balance)` で、カードの hold と分ける（[ADR-0040](../decisions/0040-balance-spend-order-and-reservation.md)）。
+2. `ledger` は `transaction.paid` を受け、仕訳「借方 提供者への未収（`psp_receivable`）／貸方 取引の預かり（`escrow:<transaction_id>`）」を、冪等キー `(transaction, <id>, hold)` で 1 回だけ書く（型 `hold_psp`）。売上金・ポイントで払うときは、購入の前に買い手の残高を引き当て、取引の作成の後に預かりへ振り替え、振り替えを確かめてから `paid` か残りの支払いへ進む。この振り替えの冪等キーは `(transaction, <id>, hold_balance)` で、カードの hold と分ける（[ADR-0040](../decisions/0040-balance-spend-order-and-reservation.md)）。
 3. 取引が `completed` になると、`ledger` は 1 つの仕訳で「借方 預かり／貸方 売り手の売上金（代金 − 手数料 − 送料）・手数料の収益・運送会社への未払い」を書く。冪等キーは `(transaction, <id>, release)`。売上金は完了から 1 分以内に残高に出る（NFR-006）。
-4. 取引が `cancelled` になると、預かりを買い手へ戻す仕訳（`refund`）を書き、`payments` が提供者に返金を依頼する。release と refund は、台帳の一意の制約で、同じ取引に両方は書けない（[ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md)）。
+4. 発送の前の取引を取り消すときは、先に運送会社で受け付けを閉じる（もう引き受けていたら取り消さない。[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)）。取引が `cancelled` になると、預かりを買い手へ戻す仕訳（`refund`）を書き、`payments` が提供者に返金を依頼する。release と refund は、台帳の一意の制約で、同じ取引に両方は書けない（[ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md)）。
 5. `reconcilers` が 5 分ごとに、取引の状態と台帳の仕訳を照らす（`completed` なのに release がない、`cancelled` なのに refund がない、など）。日次で、台帳と提供者の精算・銀行の明細を 3 者で照らす（Stripe の題材の [ADR-0017](../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md) の考え方）。
 
 **D. 匿名の配送と配送の状態**
 
 1. 売り手が `<Brand>便` のサイズを選び、発送の手続きをする。`shipping` は住所の金庫から配送先と差出人を取り出し、運送会社の API に匿名の配送の受け付けを依頼する（冪等キー `<transaction_id>:ship:<attempt>`）。運送会社が返す受け付けの番号と QR を、売り手に出す。売り手には配送先が見えない。
-2. 売り手が営業所・コンビニ・宅配ボックスで QR を読ませる。運送会社の順位 1 以上の事象（引き受け。引き受けが欠けて輸送中・配達済みが先に届いたら引き受けを補う）で、取引を `shipped` にし、受取評価の自動の完了の期限（発送の 9 日後の 13 時）を書く（[ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md)）。
+2. 売り手が営業所・コンビニ・宅配ボックスで QR を読ませる。運送会社の順位 1 以上の事象（引き受け。引き受けが欠けて輸送中・配達済みや例外が先に届いたら引き受けを補う）で、取引を `shipped` にし、受取評価の自動の完了の期限（発送の 9 日後の 13 時）を書く（[ADR-0042](../decisions/0042-carrier-event-ranking-and-implied-acceptance.md)）。
 3. 「輸送中」「配達済み」の Webhook は、inbox で重複を除き、事象の順位で古いものを無視する。配達済みで取引を `delivered` にし、買い手に受取評価を促す。`delivered` の後の例外（`lost` など）は取引に渡さず、運用の待ち行列にだけ入れる。
-4. Webhook が来ないときは、照会のジョブ（引き受けの後 6 時間ごと）で追跡の状態を取る（[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md)）。
+4. Webhook が来ないときは、照会のジョブ（受け付けの後と引き受けの後 6 時間ごと、QR の期間の終わりの後に 1 回）で追跡の状態を取る（[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md)）。
 
 **E. 保存した検索の新着の通知**
 
@@ -190,6 +190,7 @@ flowchart TB
 | 自動の完了 | 配送の方法で違う（らくらくメルカリ便は配達完了から 2 日後の 13 時、ほかは発送の通知の 9 日後の 13 時） | どの方法も発送の 9 日後の 13 時 | 配達済みは受取評価の代わりにしない（[ADR-0002](../decisions/0002-transaction-state-machine-and-single-purchase.md)、[ADR-0006](../decisions/0006-shipping-orchestration-via-carriers.md)）。期限の列を 1 つの形に保つ |
 | 売り手の評価の期限 | 受取評価の翌日以降に自動で完了 | 受取評価から 72 時間 | 売り手が評価を書く時間を残す（[ADR-0025](../decisions/0025-transaction-decision-table-and-deadline-pause.md)、[ADR-0049](../decisions/0049-mutual-ratings-sealed-until-completion.md)）。売上金の反映が最長 2 日ほど遅れる |
 | 評価の段 | 「良かった」「残念だった」の 2 つ | `good`・`normal`・`bad` の 3 つ。完了まで伏せて同時に公開するのは本家と同じ | intent の MVP の範囲（[ADR-0049](../decisions/0049-mutual-ratings-sealed-until-completion.md)） |
+| 発送されないままの取引 | **未検証** | 買い手が申し出れば 48 時間で取り消す。何もしなくても、発送の期限の 14 日後に知らせ、その 7 日後に自動で取り消す | 代金を預かったまま止めない（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 | 発送の後の取り消しの出品 | **未検証** | 販売中に戻さず、停止（`paused`）に戻す | 品が売り手の手元にあるとは限らない（[ADR-0027](../decisions/0027-cancellation-rules-and-listing-restoration.md)） |
 | 返金で戻ったポイントの期限 | **未検証** | 元のロットに戻し、残りが 30 日に満たなければ 30 日に延ばす | 買い手の責めでない取り消しでポイントを失わない（[ADR-0039](../decisions/0039-points-as-separate-lot-accounts.md)） |
 | コンビニ払いの手数料 | **未検証** | 1 件 100 円（買い手の負担）。預かりに含め、取り消しでは代金と一緒に返す | [ADR-0031](../decisions/0031-konbini-pending-payments-and-late-payments.md) |
@@ -367,7 +368,7 @@ MAU あたりの原価 = 検索（OpenSearch のデータノード、索引の�
 | [notifications.md](notifications.md) | プッシュ・メール・お知らせ、配信の設定、まとめ、値下げ・いいねの fan-out、速さの上限、端末のトークンの管理、文言（法務の L4） | 0063–0065（使用：0063、0064、0065） | QA、Ops | E17 |
 | [accounts-and-devices.md](accounts-and-devices.md) | 電話番号の確認、ログイン（パスキー、SMS）、セッション、端末、乗っ取りの兆しと再確認、ブロック、退会とデータの削除（法務の L5）、アプリの形 | 0066–0068（使用：0066、0067、0068） | セキュリティ | E2 |
 | [security.md](security.md) | 脅威モデル、暗号化と鍵（住所の金庫、口座）、運用者の JIT の権限と監査、個人のデータの扱い、漏えいの対応、不正の兆しの基盤 | 0069–0071（使用：0069、0070、0071） | セキュリティ | E1、E18 |
-| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本（規約、core・ledger・content の 145 表の目録と ER 図、購入から振込までの道筋、横断の不変条件、Valkey・S3・SNS と SQS・OpenSearch・外部の形式・AppConfig と `legal.*`） | なし（各領域の ADR を参照する） | QA | 全 Epic |
+| [data-model.md](data-model.md)・[data-model/](data-model/) | データモデルの正本（規約、core・ledger・content の 146 表の目録と ER 図、購入から振込までの道筋、横断の不変条件、Valkey・S3・SNS と SQS・OpenSearch・外部の形式・AppConfig と `legal.*`） | なし（各領域の ADR を参照する） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録（2026-10-10 の既定案、統合、データモデル） | なし | なし | なし |
 | [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、3 つの Aurora、OpenSearch、egress（提供者・銀行・運送会社）、DR（大阪）、段階を上げる基準と分け方 | 0072–0074（使用：0072、0073、0074） | Ops | E1、E18 |
 | [observability.md](observability.md) | ログ・メトリクス・トレース、SLI の計測、合成監視、照合の指標、外部送信規律（法務の L11） | 0075–0076（使用：0075、0076） | Ops | E1、E18 |

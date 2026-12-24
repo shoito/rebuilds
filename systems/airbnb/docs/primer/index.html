@@ -18,36 +18,70 @@
 <meta property="og:title" content="Airbnb の前提知識 | rebuilds">
 <meta property="og:description" content="Airbnb の再構築の設計の文書を読む前に知っておくとよい、宿泊のマーケットプレイスの登場人物、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期、日付の範囲の検索、位置の秘匿、料金と総額、宿泊税・入湯税・消費税、キャンセルと返金、オーソリと売上の確定・為替・台帳・送金、同時に公開するレビュー、T&amp;S、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Airbnb の再構築の設計の文書を読む前に知っておくとよい、宿泊のマーケットプレイスの登場人物、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期、日付の範囲の検索、位置の秘匿、料金と総額、宿泊税・入湯税・消費税、キャンセルと返金、オーソリと売上の確定・為替・台帳・送金、同時に公開するレビュー、T&amp;S、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Airbnb · 前提知識</p>
     <h1>宿泊のマーケットプレイスの設計を読む前に</h1>
-    <p class="lead">ゲスト・ホスト・共同ホストの関係、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期の遅れ、日付の範囲の検索、ずらした位置、料金と総額、宿泊税・入湯税・消費税、キャンセルポリシーと返金、オーソリと売上の確定・為替・通貨ごとの台帳・チェックインの後の送金、同時に公開するレビュー、パーティーと偽のリスティング、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、タイムゾーンと iCalendar と会議室の排他の制約は <a href="../../../google-calendar/docs/primer/index.html">Google Calendar の資料</a>に、地理の索引は <a href="../../../uber/docs/primer/index.html">Uber の資料</a>に、カード決済と台帳は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、預かり・T&amp;S・メッセージの絞り込みは <a href="../../../mercari/docs/primer/index.html">Mercari の資料</a>にあります。</p>
+    <!-- generated:intro -->
+    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：SQL の INSERT と制約、トランザクションの基本</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
+    <p class="lead">ゲスト・ホスト・共同ホストの関係、泊と日付の範囲、滞在の規則、二重の予約と排他の制約、iCal の同期の遅れ、日付の範囲の検索、ずらした位置、料金と総額、宿泊税・入湯税・消費税、キャンセルポリシーと返金、オーソリと売上の確定・為替・通貨ごとの台帳・チェックインの後の送金、同時に公開するレビュー、パーティーと偽のリスティング、住宅宿泊事業法・旅館業法・宿泊者名簿の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、タイムゾーンと iCalendar と会議室の排他の制約は <a href="../../../google-calendar/docs/primer/index.html">Google カレンダーの資料</a>に、地理の索引は <a href="../../../uber/docs/primer/index.html">Uber の資料</a>に、カード決済と台帳は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、預かり・T&amp;S・メッセージの絞り込みは <a href="../../../mercari/docs/primer/index.html">Mercari の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>予約の入口が多くても、排他の制約で二重の予約を防げる理由を説明できる</li><li>検索の結果に出た部屋を、予約の時にもう一度確かめる理由を説明できる</li><li>180 日の上限を、届出住宅と日の組で数える理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#search">検索の索引は遅れる写し</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Airbnb · 前提知識</p>
     <h2>宿泊のマーケットプレイスの設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">同じ夜を二度売らず、見せた総額で請求し、法令の上限を超えない仕組みを読むための基礎</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>予約の前に、その日付に予約があるかを SELECT で確かめ、空いていれば INSERT する。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>即時予約の仮押さえ、リクエスト、ホストのブロック、PMS の API と入口が多く、確かめの後の割り込みや漏れで同じ夜を 2 組に売る。片方のゲストは泊まる所を失う。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>どの入口も stay_claims という 1 つの表に泊の範囲の行を挿入し、重なる範囲は排他の制約で DB が拒む。</p><p><a href="#exclusion">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Airbnb は、ホストが住まいや部屋を貸し、ゲストが地図と日付で泊まれる所を探して、総額を知ったうえで予約できるマーケットプレイスです。この設計は、8 つの価値のうち「同じ夜を二度売らない・空いている所だけを見せる・法令の上限を超えない」を中心に置きます。</p>
@@ -56,46 +90,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>重なる泊は DB が拒む</h3><p>予約・仮押さえ・リクエスト・ブロック・取り込みを、すべて stay_claims の泊の範囲の行にします。排他の制約が、入口の数に依らず重なる範囲を拒みます。</p><p><a href="#exclusion">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>日付の範囲の検索は 2 段で絞る</h3><p>OpenSearch に入れた空きの区間で候補を 300 件に絞り、Valkey の空室の写しで滞在の規則を確かめます。索引が遅れても、予約の正しさは DB が守ります。</p><p><a href="#search">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>180 日の上限を予約の時点で守る</h3><p>届出住宅の泊の日の行を予約と同じトランザクションで挿入し、年度の数を CHECK 制約で守ります。1 つの届出住宅の部屋は、1 つの数を分け合います。</p><p><a href="#minpaku">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>重なる泊は DB が拒む</h3><p>予約・仮押さえ・リクエスト・ブロック・取り込みを、すべて 1 つの表（stay_claims）の「何日から何日まで」の行にします。重なる範囲の行を DB が拒む制約（排他の制約）が、入口の数に依らず二重の予約を防ぎます。</p><p><a href="#exclusion">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>日付の範囲の検索は 2 段で絞る</h3><p>検索のエンジン（OpenSearch）に入れた空きの区間で候補を 300 件に絞り、メモリーのキャッシュ（Valkey）に置いた空室の写しで、最短の泊数などの滞在の規則を確かめます。検索が少し古くても、予約の正しさは DB が守ります。</p><p><a href="#search">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>180 日の上限を予約の時点で守る</h3><p>民泊の届出をした住宅（届出住宅）の泊めた日の行を、予約と同じトランザクションで挿入し、年度の日数の上限を DB の制約（CHECK 制約）で守ります。1 つの届出住宅の部屋は、1 つの数を分け合います。</p><p><a href="#minpaku">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：空室の正本を stay_claims の泊の範囲の行にし、排他の制約で重なりを拒む。日付を埋める入口が多くても、二重の予約を DB の 1 つの制約で 0 にでき、日程の変更も 1 行を外して 1 行を入れる操作で済むためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>日付の範囲・物件の現地の時刻・法令の 180 日の上限が絡む在庫を、外部のカレンダーとも合わせながら売る。「同じ夜を二度売らない」を DB の制約で守る設計の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>保証金の預かりは、オーソリの期限（数日）と予約から滞在までの長さが合わないので MVP から外し、損害の請求で始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
-        <li>外部のカレンダーとの食い違いは防ぎきれない前提で、「取り込みから 5 分以内に検出してホストに知らせる」を成功の基準にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
-        <li>180 日の数え方と自治体の規則の表の形は人がレビューして確定する契約にし、条例の読み取りはエージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>予約・仮押さえ・ブロック・外部の予定をすべて <code>stay_claims</code> の行にし、<code>EXCLUDE USING gist</code> の排他の制約で重なりを DB が拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）</li>
-        <li>届出住宅の泊の日を予約と同じトランザクションで <code>regulated_nights</code> に挿入し、年度の上限を CHECK 制約で守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md">ADR-0006</a>）</li>
-        <li>地図と検索には、秘密の鍵から HMAC で決めたずらした位置だけを出し、正確な住所は確定した予約のゲストにだけ出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0014-approximate-location-offset.md">ADR-0014</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>締め切りの 17:59:59 と 18:00:00、夏時間の切り替え、年度をまたぐ 3 月 31 日の 2 泊を、仮想の時計と tz の試験ベクトルで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-        <li>180 日の上限を、2 室の同じ夜を 1 日と数える参照の実装と比べ、上限の後の予約が 409 になり既存の予約を取り消さないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-        <li>「返金 + ホストの取り分 + 本システムの収益 = 払った額」を、ポリシーの文をそのまま書いた参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>二重の予約と 180 日の上限の照合の不一致は 1 件で呼び出し、そのリスティングや届出住宅の予約を止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/double-booking-or-cap-violation.md">double-booking-or-cap-violation.md</a>）</li>
-        <li>緊急の安全の連絡に人が 2 分以内に応じることを SLO にし、システムの障害とは別の 24 時間の安全の当番を置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/safety-incident.md">safety-incident.md</a>）</li>
-        <li>iCal の取り込みは相手のドメインごとに止められ、止めても取り込み済みのブロックは残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>手の仕訳、送金の保留と解除、措置と損害の請求、安全の事故の対応は、Ops と財務、T&amp;S と CS、安全の担当が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>排他の制約や 180 日の CHECK を外すマイグレーションは、人とエージェントの見落としを前提に、CI が DDL を解析して拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0082-pipeline-schema-ordering-and-config-governance.md">ADR-0082</a>）</li>
-        <li>「排他の制約を外して夜間に重なりを掃除せよ」のような誘いを eval に入れ、空室・お金・措置のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>宿泊のマーケットプレイスは何をするサービスか</h2>
@@ -160,18 +162,18 @@
     <ul>
       <li><strong>日付は物件の現地の日付</strong>です。時刻もタイムゾーンも持ちません。東京の 12/30 の夜は、どの国のゲストから見ても 12/30 の夜です。</li>
       <li><strong>瞬間は別に計算します。</strong>チェックインの時刻（例 15:00）、予約の締め切り、キャンセルの境、送金の時刻は、<a class="t" href="#g-property-tz">物件のタイムゾーン</a>で現地の時刻から UTC の瞬間に直します。計算は <code>packages/stay-time</code> の 1 か所です。</li>
-      <li>夏時間で存在しない時刻は後ろへ、2 回ある時刻は早いほうに寄せます（考え方は <a href="../../../google-calendar/docs/primer/index.html#dst">Google Calendar の資料の「夏時間」</a>）。</li>
+      <li>夏時間で存在しない時刻は後ろへ、2 回ある時刻は早いほうに寄せます（考え方は <a href="../../../google-calendar/docs/primer/index.html#dst">Google カレンダーの資料の「夏時間」</a>）。</li>
     </ul>
     <div class="quiz" data-answer="2">
       <p class="q">12/30〜1/2 の予約がある部屋に、別のゲストが 1/2〜1/4 で予約しようとしています（準備の日は 0）。どうなりますか？</p>
       <div class="opts">
-        <button>拒む。1/2 はチェックアウトの日で、前の予約の泊だから</button>
+        <button data-why="チェックアウトの日は、泊に含みません。1/2 の夜は空いています。">拒む。1/2 はチェックアウトの日で、前の予約の泊だから</button>
         <button>受ける。1/2 は前の予約の泊に含まれない</button>
         <button>受けるかは、チェックアウトの時刻とチェックインの時刻を比べて決める</button>
       </div>
-      <p class="why">泊は <code>[check_in, check_out)</code> で、チェックアウトの日は含みません。<code>[12/30, 1/2)</code> と <code>[1/2, 1/4)</code> は重なりません。時刻で比べると、タイムゾーンと夏時間で判定がぶれます。日付どうしで比べるのが設計の決まりです。</p>
+      <p class="why">泊は <code>[check_in, check_out)</code> で、チェックアウトの日を含まないので、<code>[12/30, 1/2)</code> と <code>[1/2, 1/4)</code> は重なりません。時刻で比べる案は、タイムゾーンと夏時間で判定がぶれるので、設計は日付どうしで比べます。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（日付と時刻）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4.4 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md">ADR-0019</a>（tz データベースの更新）。壁時計と UTC の基礎は <a href="../../../google-calendar/docs/primer/index.html#timezones">Google Calendar の資料</a>。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（日付と時刻）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4.4 節と 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0019-tzdb-update-and-time-zone-recompute.md">ADR-0019</a>（tz データベースの更新）。壁時計と UTC の基礎は <a href="../../../google-calendar/docs/primer/index.html#timezones">Google カレンダーの資料</a>。</small></p>
   </section>
 
   <section class="s" id="stay-rules">
@@ -186,7 +188,28 @@
       <tr><td><a class="t" href="#g-prep">準備の日</a></td><td>予約と予約の間に空ける夜。清掃や点検のため</td><td>0 泊（0〜2）</td></tr>
     </table>
     <p>例：最短 2 泊、10 月の土曜は 3 泊から、日曜はチェックインできない、締め切り 18:00。今は 2026-10-10（土）17:30 です。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="規則は最短 2 泊、10 月の土曜は 3 泊から、日曜はチェックインできない、締め切り 18:00。今は 10/10（土）17:30。土曜から 2 泊は min_nights で拒む。土曜から 3 泊は通す。日曜から 2 泊は checkin_day で拒む">
+        <text x="400" y="24" class="v-mid v-small">規則：最短 2 泊・10 月の土曜は 3 泊から・日曜はチェックイン不可・締め切り 18:00</text>
+        <text x="260" y="56" class="v-mid">10/10 土</text>
+        <text x="380" y="56" class="v-mid">10/11 日</text>
+        <text x="500" y="56" class="v-mid">10/12 月</text>
+        <text x="620" y="56" class="v-mid">10/13 火</text>
+        <path d="M200,64 V220 M320,64 V220 M440,64 V220 M560,64 V220 M680,64 V220" class="v-line v-dash"/>
+        <text x="20" y="96">土から 2 泊</text>
+        <rect x="200" y="74" width="240" height="36" rx="6" class="v-box v-ng"/>
+        <text x="690" y="97" class="v-mono v-ng">min_nights</text>
+        <text x="20" y="152">土から 3 泊</text>
+        <rect x="200" y="130" width="360" height="36" rx="6" class="v-box v-ok"/>
+        <text x="690" y="153" class="v-ok v-strong">通す</text>
+        <text x="20" y="208">日から 2 泊</text>
+        <rect x="320" y="186" width="240" height="36" rx="6" class="v-box v-ng"/>
+        <text x="690" y="209" class="v-mono v-ng">checkin_day</text>
+        <text x="400" y="256" class="v-mid v-small">今は 10/10（土）17:30。同じ 3 泊でも 18:00:00 に送れば cutoff で拒む</text>
+      </svg>
+      <figcaption>空いていても、規則の 1 つに外れれば泊まれない。外れた規則は理由のコードで返す</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>要求</th><th>結果</th></tr>
       <tr data-frag><td>10/10（土）〜10/12（月）、2 泊</td><td>拒む：土曜の上書き 3 泊に足りない（<code>min_nights</code>）</td></tr>
       <tr data-frag><td>10/10（土）〜10/13（火）、3 泊</td><td>通す。ただし 18:00:00 に送れば <code>cutoff</code></td></tr>
@@ -204,13 +227,41 @@
       <div data-tab="外部のカレンダー"><p>ホストは同じ部屋を他の掲載先にも出し、<a class="t" href="#g-ical">iCal</a> で予定を取り込みます。取り込みは定期の取得なので、外で売れた夜が、しばらく本システムで空いて見えます。</p></div>
       <div data-tab="その他"><p>ホストのブロック、PMS の API、日程の変更（古い日付と新しい日付を一時的に両方押さえる）、運用の代わりの予約。</p></div>
     </div>
-    <pre class="mermaid">flowchart LR
-  IB["即時予約<br>hold 10 分"] --> SC[("stay_claims<br>1 つの排他の制約")]
-  RQ["リクエスト<br>request 24 時間"] --> SC
-  AL["日程の変更"] --> SC
-  HB["ホストのブロック"] --> SC
-  PMS["PMS の API"] --> SC
-  IC["iCal の取り込み"] --> SC</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="即時予約（仮押さえ 10 分）、リクエスト（24 時間）、日程の変更、ホストのブロック、PMS の API、iCal の取り込みの 6 つの入口が、すべて stay_claims という 1 つの表の行になり、1 つの排他の制約が重なりを拒む。外の掲載先で先に売れた夜は防げないので、取り込みで重なりを見つけて 5 分以内にホストへ知らせる">
+        <rect x="20" y="20" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="45" class="v-mid">即時予約（hold 10 分）</text>
+        <rect x="20" y="68" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="93" class="v-mid">リクエスト（24 時間）</text>
+        <rect x="20" y="116" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="141" class="v-mid">日程の変更</text>
+        <rect x="20" y="164" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="189" class="v-mid">ホストのブロック</text>
+        <rect x="20" y="212" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="237" class="v-mid">PMS の API</text>
+        <rect x="20" y="260" width="200" height="40" rx="6" class="v-box"/>
+        <text x="120" y="285" class="v-mid">iCal の取り込み</text>
+        <path d="M220,40 L326,140" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,88 L326,148" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,136 L326,156" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,184 L326,164" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,232 L326,172" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,280 L326,180" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="330" y="118" width="200" height="84" rx="6" class="v-box v-accent v-strong"/>
+        <text x="430" y="152" class="v-mid v-mono">stay_claims</text>
+        <text x="430" y="178" class="v-mid v-small">1 つの排他の制約</text>
+        <rect x="600" y="40" width="180" height="56" rx="6" class="v-box v-ng"/>
+        <text x="690" y="64" class="v-mid">外の掲載先で</text>
+        <text x="690" y="84" class="v-mid v-small">先に売れた夜</text>
+        <path d="M600,90 L534,130" class="v-line v-ng v-dash"/>
+        <path d="M559,102 L575,118 M575,102 L559,118" class="v-cross"/>
+        <path d="M690,96 V196" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <rect x="600" y="200" width="180" height="56" rx="6" class="v-box v-warn"/>
+        <text x="690" y="224" class="v-mid">重なりを見つけ</text>
+        <text x="690" y="244" class="v-mid v-small">5 分以内にホストへ</text>
+      </svg>
+      <figcaption>入口が 6 つあっても、重なりを拒む場所は 1 つの表の 1 つの制約だけ</figcaption>
+    </figure>
     <p>この設計は、入口の数に依らず、全部を <code>stay_claims</code> という 1 つの表の行にし、重なりを DB に拒ませます（次の節）。ただし<strong>外の掲載先で先に売れた夜</strong>は、本システムが知る前に売れているので防げません。取り込んだ時に重なりを見つけて、5 分以内にホストへ知らせます。</p>
     <div class="compare">
       <div class="bad"><h3>アプリで確かめてから書く</h3><p>「空いているか <code>SELECT</code> → 空いていれば <code>INSERT</code>」は、間に別の要求が割り込めます。入口ごとに確かめの漏れも生まれます。</p></div>
@@ -228,7 +279,68 @@
   block_span  WITH &amp;&amp;     -- overlapping [check_in, check_out + prep_nights)
 ) WHERE (status = 'active')</code></pre>
     <p>準備の日は、各予約の<strong>後ろ</strong>にだけ足します（<a class="t" href="#g-block-span">block_span</a>）。例：準備の日 1、確定した R1 が 10/13〜10/15（2 泊）。R1 の <code>block_span</code> は <code>[10/13, 10/16)</code> です。</p>
-    <table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="日付の軸の上の block_span。準備の日は 1。R1 は 10/13 から 2 泊で、10/15 が準備の日。A は 10/16 から入る。B は 10/15 から始まり R1 の準備の日に重なるので拒む。C は自分の準備の日 10/13 が R1 の初日に重なるので拒む。D は準備の日 10/12 の翌日に R1 が始まるので入る。ホストのブロック E は準備の日を持たず 10/16 から入る">
+        <g data-step="1">
+          <text x="132" y="30" class="v-mid v-small">10/10</text>
+          <text x="196" y="30" class="v-mid v-small">10/11</text>
+          <text x="260" y="30" class="v-mid v-small">10/12</text>
+          <text x="324" y="30" class="v-mid v-small">10/13</text>
+          <text x="388" y="30" class="v-mid v-small">10/14</text>
+          <text x="452" y="30" class="v-mid v-small">10/15</text>
+          <text x="516" y="30" class="v-mid v-small">10/16</text>
+          <text x="580" y="30" class="v-mid v-small">10/17</text>
+          <text x="644" y="30" class="v-mid v-small">10/18</text>
+          <text x="708" y="30" class="v-mid v-small">10/19</text>
+          <path d="M100,38 V300 M164,38 V300 M228,38 V300 M292,38 V300 M356,38 V300 M420,38 V300 M484,38 V300 M548,38 V300 M612,38 V300 M676,38 V300 M740,38 V300" class="v-line v-dash"/>
+          <text x="20" y="66" class="v-strong">R1 確定</text>
+          <rect x="292" y="44" width="128" height="32" rx="4" class="v-box v-accent"/>
+          <text x="356" y="65" class="v-mid">2 泊</text>
+          <path d="M420,44 H484 V76 H420 Z" class="v-line v-warn v-dash"/>
+          <text x="452" y="65" class="v-mid v-small">準備</text>
+        </g>
+        <g data-step="2">
+          <text x="20" y="110">A 入る</text>
+          <rect x="484" y="88" width="128" height="32" rx="4" class="v-box v-ok"/>
+          <path d="M612,88 H676 V120 H612 Z" class="v-line v-warn v-dash"/>
+          <text x="644" y="109" class="v-mid v-small">準備</text>
+        </g>
+        <g data-step="3">
+          <text x="20" y="154" class="v-ng">B 拒む</text>
+          <rect x="420" y="132" width="128" height="32" rx="4" class="v-box v-ng"/>
+          <path d="M548,132 H612 V164 H548 Z" class="v-line v-warn v-dash"/>
+          <text x="580" y="153" class="v-mid v-small">準備</text>
+          <path d="M444,140 L460,156 M460,140 L444,156" class="v-cross"/>
+        </g>
+        <g data-step="4">
+          <text x="20" y="198" class="v-ng">C 拒む</text>
+          <rect x="164" y="176" width="128" height="32" rx="4" class="v-box v-ng"/>
+          <path d="M292,176 H356 V208 H292 Z" class="v-line v-ng v-dash"/>
+          <path d="M316,184 L332,200 M332,184 L316,200" class="v-cross"/>
+        </g>
+        <g data-step="5">
+          <text x="20" y="242">D 入る</text>
+          <rect x="100" y="220" width="128" height="32" rx="4" class="v-box v-ok"/>
+          <path d="M228,220 H292 V252 H228 Z" class="v-line v-warn v-dash"/>
+          <text x="260" y="241" class="v-mid v-small">準備</text>
+        </g>
+        <g data-step="6">
+          <text x="20" y="286">E ブロック</text>
+          <rect x="484" y="264" width="256" height="32" rx="4" class="v-box v-muted"/>
+          <text x="612" y="285" class="v-mid">準備の日なし</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>準備の日は 1。確定した R1 は 10/13 から 2 泊で、<code>block_span</code> は後ろに準備の日を足した <code>[10/13, 10/16)</code>。</li>
+        <li>A（10/16 から 2 泊）は入る。10/15 は R1 の準備の日で、A は 10/16 から。</li>
+        <li>B（10/15 から）は拒む。R1 の準備の日に重なる。</li>
+        <li>C（10/11 から 2 泊）は拒む。C の後ろの準備の日 10/13 が、R1 の初日に重なる。</li>
+        <li>D（10/10 から 2 泊）は入る。D の準備の日 10/12 の翌日に R1 が始まる。</li>
+        <li>ホストのブロック E は準備の日を持たないので、10/16 から入る。</li>
+      </ol>
+      <figcaption>準備の日を後ろにだけ足せば、前後どちらの間も守れる。重なりの判定は DB の排他の制約がする</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>新しい行</th><th>泊</th><th>block_span</th><th>結果</th></tr>
       <tr data-frag><td>A</td><td>[10/16, 10/18)</td><td>[10/16, 10/19)</td><td>入る。10/15 は R1 の準備の日で、A は 10/16 から</td></tr>
       <tr data-frag><td>B</td><td>[10/15, 10/17)</td><td>[10/15, 10/18)</td><td>拒む。10/15 は R1 の準備の日</td></tr>
@@ -237,19 +349,44 @@
       <tr data-frag><td>ホストのブロック E</td><td>[10/16, 10/20)</td><td>[10/16, 10/20)</td><td>入る。ブロックは準備の日を持たない</td></tr>
     </table>
     <div class="callout key"><span class="label">要点</span>後ろにだけ持てば、前後の両方の間が守られます。前の間は、前の予約の <code>block_span</code> が担うからです。行は消さず、外すときは <code>status = 'released'</code> にします。部分の制約なので、外した行は判定に入りません。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4 節（行の種類、列と制約、即時予約と iCal の競合の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0041-alterations-with-claim-group-and-delta-settlement.md">ADR-0041</a>（日程の変更と <code>claim_group</code>）。会議室で同じ形を使う例は <a href="../../../google-calendar/docs/primer/index.html#rooms">Google Calendar の資料</a>。</small></p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：売るのは日付の範囲でなく 1 つの出品なので、条件つきの更新と部分一意の索引で、進行中の取引を出品ごとに 1 つに限る</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#room-exclusion">Google カレンダー</a>：会議室の区間の重なりを排他の制約で拒む。制約が効くのは未来 548 日の回の行だけで、終わりのない系列は範囲の端を進めるジョブが行を足す</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4 節（行の種類、列と制約、即時予約と iCal の競合の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0041-alterations-with-claim-group-and-delta-settlement.md">ADR-0041</a>（日程の変更と <code>claim_group</code>）。会議室で同じ形を使う例は <a href="../../../google-calendar/docs/primer/index.html#rooms">Google カレンダーの資料</a>。</small></p>
   </section>
 
   <section class="s" id="ical">
     <h2>iCal の同期：引くだけなので、遅れる</h2>
-    <p>多くの掲載先は、リスティングごとに「秘密のアドレス」で <code>.ics</code> のファイルを出します。他の掲載先は、そのアドレスを定期的に取りに来ます（取り込み）。相手に変化を押し付ける仕組みはありません。iCalendar の形は <a href="../../../google-calendar/docs/primer/index.html#icalendar">Google Calendar の資料</a>にあります。</p>
+    <p>多くの掲載先は、リスティングごとに「秘密のアドレス」で <code>.ics</code> のファイルを出します。他の掲載先は、そのアドレスを定期的に取りに来ます（取り込み）。相手に変化を押し付ける仕組みはありません。iCalendar の形は <a href="../../../google-calendar/docs/primer/index.html#icalendar">Google カレンダーの資料</a>にあります。</p>
     <ul>
       <li><strong>終日の予定</strong>：<code>DTSTART;VALUE=DATE:20261230</code>、<code>DTEND;VALUE=DATE:20270102</code>。RFC 5545 の <code>DTEND</code> は終わりを含まないので、そのまま泊 <code>[12/30, 1/2)</code> になります。</li>
       <li><strong>書き出し</strong>：この設計は準備の日を含む <code>block_span</code> を出し、氏名・金額・住所は出しません。<code>UID</code> は <code>&lt;claim_group&gt;@&lt;brand&gt;.&lt;domain&gt;</code> です。</li>
       <li><strong>取り込み</strong>：本家は 3 時間ごと、この設計は 15 分ごとに条件つきの GET で取ります。</li>
     </ul>
     <p>外の掲載先で予約が入ってから、本システムで塞がるまでの遅れを足し合わせると次のようになります。</p>
-    <div class="stepper">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="外の掲載先 X で売れてから本システムで塞がるまでの時間の帯。X の書き出しの作り直し（不明）、次の取り込みまで最大 15 分、取得から反映まで p95 1 分。この間に本システムで同じ日付が売れると重なる。重なりは食い違いとして記録し、5 分以内にホストへ知らせ、自動では取り消さない">
+        <text x="20" y="36" class="v-small">X で売れる</text>
+        <text x="620" y="36" class="v-mid v-small">stay_claims に効く</text>
+        <rect x="20" y="48" width="210" height="44" rx="4" class="v-box v-muted"/>
+        <text x="125" y="75" class="v-mid">X の作り直し（不明）</text>
+        <rect x="230" y="48" width="290" height="44" rx="4" class="v-box v-warn"/>
+        <text x="375" y="75" class="v-mid">次の取り込みまで 最大 15 分</text>
+        <rect x="520" y="48" width="100" height="44" rx="4" class="v-box v-accent"/>
+        <text x="570" y="75" class="v-mid">p95 1 分</text>
+        <path d="M620,70 H636" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="640" y="48" width="140" height="44" rx="6" class="v-box v-ok"/>
+        <text x="710" y="75" class="v-mid">塞がる</text>
+        <path d="M20,106 V118 H620 V106" class="v-line v-ng"/>
+        <text x="320" y="140" class="v-mid v-label v-ng">この間に本システムで同じ日付が売れると重なる</text>
+        <rect x="20" y="164" width="760" height="56" rx="6" class="v-box v-warn"/>
+        <text x="400" y="188" class="v-mid">重なりは ical_block に入れず、食い違いとして記録し 5 分以内にホストへ</text>
+        <text x="400" y="208" class="v-mid v-small">本システムの予約は自動で取り消さない（どちらが先に売れたか知れない）</text>
+      </svg>
+      <figcaption>iCal は引くだけなので、遅れの窓が必ず残る。窓の中の重なりは見つけて知らせるしかない</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li>他の掲載先 X で 12/30〜1/2 が売れる。X の書き出しが作り直されるまでの時間は、X が決める（不明）。</li>
         <li>本システムが次に X を取りに行くまで、最大 15 分（揺らぎと失敗の後の待ちで延びる）。</li>
@@ -258,27 +395,50 @@
       </ol>
     </div>
     <div class="callout warn"><span class="label">空の iCal に注意</span>相手の障害で、空のファイルが 200 で返ることがあります。そのまま反映すると、外で売れた夜が一斉に空いて見え、二重の予約を生みます。この設計は、未来の泊が一度に半分以上消える取得を、2 回続けて同じ内容を得るまで書きません。自分の書き出しが戻ってくる「こだま」も、<code>UID</code> の領域で捨てます。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/calendar-sync.md">calendar-sync.md</a> の 5 節（取得と泊への直し方）・6 節（切り取りと食い違い）・9 節（書き出し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0021-ical-import-pipeline-and-safety.md">ADR-0021</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0023-ical-export-secret-url-and-contents.md">0023</a>。PMS を使うホストには、同期で効く API と Webhook を勧めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/host-tools-and-api.md">host-tools-and-api.md</a>）。ICS の購読の基礎は <a href="../../../google-calendar/docs/primer/index.html#sync">Google Calendar の資料</a>。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/calendar-sync.md">calendar-sync.md</a> の 5 節（取得と泊への直し方）・6 節（切り取りと食い違い）・9 節（書き出し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0021-ical-import-pipeline-and-safety.md">ADR-0021</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0023-ical-export-secret-url-and-contents.md">0023</a>。PMS を使うホストには、同期で効く API と Webhook を勧めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/host-tools-and-api.md">host-tools-and-api.md</a>）。ICS の購読の基礎は <a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダーの資料</a>。</small></p>
   </section>
 
   <section class="s" id="search">
     <h2>日付の範囲の検索：2 段で絞る</h2>
     <p>「この地図の範囲で、12/30〜1/2 に、4 人で、1 泊 1〜3 万円」で探します。空きは日付の<strong>範囲</strong>の性質なので、チェックインとチェックアウトの組の全部を前もって索引に入れることはできません。最短の泊数はチェックインの日で変わり、準備の日もあり、総額は日付と人数で変わります。そこで、粗く速く絞ってから、正しく確かめます。</p>
-    <pre class="mermaid">flowchart LR
-  Q["地図・日付・人数・価格"] --> S1["ステージ 1：OpenSearch<br>ずらした位置・定員・条件<br>空きの区間が滞在を含むか<br>価格の帯で粗く"]
-  S1 -- "上位 300 件" --> S2["ステージ 2：Valkey の写し<br>泊のビット列と checkStayRules<br>料金の要約で正しく絞る"]
-  S2 -- "順位の式で 18 件" --> R["結果と地図の点"]
-  R -. "予約を押す" .-> DB[("DB の排他の制約<br>ここだけが正しさを守る")]</pre>
-    <p>ステージ 1 は、各リスティングの<a class="t" href="#g-stay-ranges">空きの区間</a>を、OpenSearch の <code>date_range</code> の欄に入れ、「滞在の範囲を<strong>含む</strong>区間がある」で引きます。ステージ 2 は、<a class="t" href="#g-snapshot">空室の写し</a>（2 年分の泊のビット列と規則の要約、平均 250 バイト）を 300 件まとめて取り、同じ <code>checkStayRules</code> で確かめます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="検索の条件（地図・日付・人数・価格）を、ステージ 1 の OpenSearch が空きの区間・定員・価格の帯で粗く絞って上位 300 件にし、ステージ 2 が Valkey の空室の写し（泊のビット列）と checkStayRules で正しく絞り、順位の式で 18 件を結果と地図に出す。予約を押すと、DB の排他の制約だけが正しさを守る">
+        <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
+        <text x="95" y="64" class="v-mid">検索の条件</text>
+        <text x="95" y="84" class="v-mid v-small">地図・日付・人数</text>
+        <path d="M170,68 H206" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="210" y="40" width="230" height="56" rx="6" class="v-box v-muted"/>
+        <text x="325" y="64" class="v-mid">ステージ 1：OpenSearch</text>
+        <text x="325" y="84" class="v-mid v-small">空きの区間・定員・価格で粗く</text>
+        <path d="M440,68 H496" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="468" y="60" class="v-mid v-label">300 件</text>
+        <rect x="500" y="40" width="280" height="56" rx="6" class="v-box v-accent"/>
+        <text x="640" y="64" class="v-mid">ステージ 2：Valkey の写し</text>
+        <text x="640" y="84" class="v-mid v-small">泊のビット列と checkStayRules</text>
+        <path d="M640,96 V146" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="652" y="126" class="v-label">順位の式で 18 件</text>
+        <rect x="500" y="150" width="280" height="44" rx="6" class="v-box"/>
+        <text x="640" y="177" class="v-mid">結果と地図の点</text>
+        <path d="M500,172 H444" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="472" y="164" class="v-mid v-label">予約</text>
+        <rect x="210" y="144" width="230" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="325" y="168" class="v-mid">DB の排他の制約</text>
+        <text x="325" y="188" class="v-mid v-small">正しさを守るのはここだけ</text>
+        <text x="400" y="240" class="v-mid v-small">写しは約 2 秒、索引は約 4 秒遅れる。もう泊まれない結果が混ざる割合は 0.5% 未満に保つ</text>
+        <text x="400" y="266" class="v-mid v-strong">粗く速く絞ってから、正しく確かめる。最後は必ず DB</text>
+      </svg>
+      <figcaption>検索は候補を出すだけ。古い結果から押した予約は、支払いの前に 409 で断る</figcaption>
+    </figure>
+    <p>ステージ 1 は、各リスティングの<a class="t" href="#g-stay-ranges">空きの区間</a>を、OpenSearch の <code>date_range</code> の欄に入れ、「滞在の範囲を<strong>含む</strong>区間がある」で引きます。ステージ 2 は、<a class="t" href="#g-valkey">Valkey</a> に置いた<a class="t" href="#g-snapshot">空室の写し</a>（2 年分の泊のビット列と規則の要約、平均 250 バイト）を 300 件まとめて取り、同じ <code>checkStayRules</code> で確かめます。</p>
     <p><strong>鮮度</strong>：予約が入ってから、写しが直るまで約 2 秒、索引から消えるまで約 4 秒（目標 p95 10 秒）。その間は、もう泊まれないリスティングが結果に出ます。混ざる割合を 0.5% 未満にし、抜き取りで計ります。</p>
     <div class="quiz" data-answer="3">
       <p class="q">検索の結果に出たリスティングを予約するとき、正しい流れはどれですか？</p>
       <div class="opts">
-        <button>検索の索引で空いていることを確かめ、空いていれば予約の行を書く</button>
-        <button>Valkey の空室の写しで確かめれば十分。索引より新しいから</button>
-        <button>検索の結果は候補にすぎない。予約のトランザクションで、滞在の規則と DB の排他の制約で確かめる</button>
+        <button>検索の索引で空きを確かめてから書く</button>
+        <button data-why="写しも outbox で非同期に直るので、数秒は古いことがあります。">Valkey の空室の写しで確かめれば十分</button>
+        <button>予約のトランザクションの中で確かめる</button>
       </div>
-      <p class="why">索引と写しは outbox で非同期に直るので、数秒は古いことがあります。予約は必ず <code>reserveStay</code> の中で、ロック・<code>checkStayRules</code>・排他の制約で決めます。古い結果から押した予約は 409 <code>dates_unavailable</code> で、支払いの前に断ります（ADR-0003）。</p>
+      <p class="why">索引と写しは outbox で非同期に直り、数秒は古いことがあるので、予約は必ず <code>reserveStay</code> の中で、ロック・<code>checkStayRules</code>・排他の制約で決めます。写しは新しいから十分と考えがちですが、写しも古いことがあり、古い結果から押した予約は 409 <code>dates_unavailable</code> で支払いの前に断ります（ADR-0003）。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/search-and-ranking.md">search-and-ranking.md</a> の 4.3 節（<code>stay_ranges</code> の作り方と例）・5 節（2 段、年末の 3 泊の例、鮮度の表）・6 節（日付を決めない検索）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0024-listing-index-layout-and-stay-ranges.md">0024</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0025-availability-snapshot-layout.md">0025</a>。</small></p>
   </section>
@@ -286,6 +446,26 @@
   <section class="s" id="location">
     <h2>位置の秘匿：ずらした点を地図に出す</h2>
     <p>予約の前に正確な住所を見せると、留守の家や一人の部屋が知られます。そこで検索・地図・リスティングの画面には、正確な位置から少し離れた<a class="t" href="#g-approx">ずらした位置</a>だけを出します。正確な位置は、確定した予約のゲストとホストにだけ出します。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="正確な位置を中心に、都市では 300 m から 500 m の輪がある。ずらした点は輪の中に置き、地図にはずらした点を中心に半径 500 m の円を描く。正確な位置は必ずその円の中にある">
+        <circle cx="330" cy="160" r="60" class="v-line v-dash"/>
+        <circle cx="330" cy="160" r="100" class="v-line v-dash"/>
+        <circle cx="386" cy="104" r="100" class="v-line v-accent v-thick"/>
+        <circle cx="330" cy="160" r="6" class="v-dot v-ng"/>
+        <circle cx="386" cy="104" r="7" class="v-dot"/>
+        <path d="M393,100 L515,66" class="v-line v-accent"/>
+        <text x="520" y="70" class="v-label v-accent">ずらした点（地図に出す）</text>
+        <path d="M481,130 L515,146" class="v-line v-accent"/>
+        <text x="520" y="150" class="v-label v-accent">地図の円：半径 500 m</text>
+        <path d="M324,165 L190,232" class="v-line v-ng"/>
+        <text x="184" y="246" class="v-end v-label v-ng">正確な位置（出さない）</text>
+        <path d="M390,240 L515,232" class="v-line"/>
+        <text x="520" y="236" class="v-label">300〜500 m の輪（都市）</text>
+        <text x="520" y="190" class="v-small">ずらした点は輪の中にある</text>
+        <text x="520" y="210" class="v-small">→ 真の位置は必ず地図の円の中</text>
+      </svg>
+      <figcaption>輪の中の点を出し、その点を中心に円を描く。真の位置は円の中にあるが、円の中のどこかは分からない</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>輪の中に置く</h3><p>都市 300〜500 m、郊外 400〜650 m、地方 500〜800 m の輪の中の点です。円でなく輪なので、点が正確な位置のすぐ近くに来ません。</p></div>
       <div class="card" data-frag><h3>作り直さない</h3><p>点は秘密の鍵の HMAC で決め、毎回同じ点を出します。毎回違う点を出すと、多くの点の平均で真の位置を推せるからです。</p></div>
@@ -297,6 +477,9 @@
       <tr><td>正確な住所と地図の位置</td><td>予約の確定からチェックアウトの後 7 日まで（本家の時期は資料の間で食い違い、未検証）</td></tr>
       <tr><td>入り方（暗証番号、鍵の場所）</td><td>チェックインの 48 時間前から</td></tr>
     </table>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#shipping">メルカリ</a>：住所をぼかすのでなく、相手に一切見せない。宛先は住所の金庫に置いて運送会社が運営から受け取り、売り手には QR だけを渡す</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/location-and-geo.md">location-and-geo.md</a> の 4.5 節（出す経路）・5 節（決め方と計算の例、割り出しの防ぎ方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0014-approximate-location-offset.md">ADR-0014</a>。位置のプライバシーの基礎は <a href="../../../uber/docs/primer/index.html#privacy-safety">Uber の資料</a>、地理の索引は <a href="../../../uber/docs/primer/index.html#geogrid">同じ資料の格子の節</a>。</small></p>
   </section>
 
@@ -304,7 +487,41 @@
     <h2>料金と総額：京都の 3 泊の例</h2>
     <p>1 泊の料金は、夜ごとに次の順で最初に当たった値です：日付の上書き → 季節の規則 → 週末の料金（既定は金・土の夜）→ 基本の料金。長期の割引（7 泊以上の週、28 泊以上の月）は大きいほう 1 つだけを泊の和に当てます。清掃料は滞在に 1 回、追加のゲストの料金は泊ごと・人ごとです。</p>
     <p>例：基本 12,000 円、週末 15,000 円、季節の規則「紅葉」14,000 円（週末 17,000 円）、11/28 の上書き 20,000 円。11/27（金）〜11/30 の 3 泊、大人 3 人（2 人まで込み、追加 2,000 円）、清掃料 6,000 円。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="1 泊の料金は日付の上書き、季節の規則、週末の料金、基本の料金の順で最初に当たった値。11/27（金）は季節の週末 17,000 円、11/28（土）は上書き 20,000 円、11/29（日）は季節 14,000 円で、泊の和は 51,000 円。追加のゲスト 6,000 円と清掃料 6,000 円を足して 63,000 円、京都市の宿泊税 3,600 円でゲストの総額は 66,600 円">
+        <rect x="20" y="20" width="160" height="40" rx="6" class="v-box v-accent"/>
+        <text x="100" y="45" class="v-mid">日付の上書き</text>
+        <path d="M180,40 H206" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="210" y="20" width="160" height="40" rx="6" class="v-box v-accent"/>
+        <text x="290" y="45" class="v-mid">季節の規則</text>
+        <path d="M370,40 H396" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="400" y="20" width="160" height="40" rx="6" class="v-box"/>
+        <text x="480" y="45" class="v-mid">週末（金・土）</text>
+        <path d="M560,40 H586" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="590" y="20" width="160" height="40" rx="6" class="v-box v-muted"/>
+        <text x="670" y="45" class="v-mid">基本の料金</text>
+        <text x="400" y="84" class="v-mid v-small">夜ごとに、左から最初に当たった値を使う</text>
+        <rect x="100" y="96" width="200" height="56" rx="6" class="v-box"/>
+        <text x="200" y="120" class="v-mid">11/27（金）</text>
+        <text x="200" y="140" class="v-mid v-small">季節の週末 17,000</text>
+        <rect x="300" y="96" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="120" class="v-mid">11/28（土）</text>
+        <text x="400" y="140" class="v-mid v-small">上書き 20,000</text>
+        <rect x="500" y="96" width="200" height="56" rx="6" class="v-box"/>
+        <text x="600" y="120" class="v-mid">11/29（日）</text>
+        <text x="600" y="140" class="v-mid v-small">季節 14,000</text>
+        <text x="720" y="184" class="v-end v-strong">ゲストの総額 66,600 円</text>
+        <rect x="80" y="196" width="640" height="36" class="v-box v-accent"/>
+        <path d="M570,196 V232 M628,196 V232 M685,196 V232" class="v-line"/>
+        <text x="325" y="219" class="v-mid">泊の和 51,000</text>
+        <text x="599" y="252" class="v-mid v-small">追加 6,000</text>
+        <text x="657" y="270" class="v-mid v-small">清掃 6,000</text>
+        <text x="703" y="288" class="v-mid v-small">税 3,600</text>
+        <text x="80" y="300" class="v-small">小計 63,000 ＋ 宿泊税（400 円 × 3 人 × 3 泊）</text>
+      </svg>
+      <figcaption>泊ごとに当たる規則が違う。総額は泊の和に滞在ごと・人ごとの料金と税を足して決まる</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>行</th><th>計算</th><th>円</th></tr>
       <tr data-frag><td>泊の和</td><td>17,000（季節の週末）+ 20,000（上書き）+ 14,000（季節）</td><td>51,000</td></tr>
       <tr data-frag><td>追加のゲスト</td><td>2,000 × 1 人 × 3 泊</td><td>6,000</td></tr>
@@ -351,15 +568,46 @@
       <li>「5 日前」は暦の日ではなく、チェックインの瞬間から 120 時間を引いた瞬間です。</li>
       <li>清掃料は、チェックインの前なら返します。税は、使わなかった泊の分を全部返します（本家はポリシーで扱いが違う）。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="キャンセルの時期と返金の帯。柔軟はチェックインの 24 時間前まで全額を返し、その後は使わなかった最初の 1 泊を残す。中程度は 5 日前まで全額、その後は最初の 1 泊と残りの 50% を残す。厳格は 30 日前まで全額、7〜30 日前は泊の 50% を残し、7 日未満は泊を全部残す。厳格で 12/20 15:00（10 日前）にキャンセルすると、泊の 50% を残す帯に入る">
+        <text x="200" y="36" class="v-mid v-small">30 日前</text>
+        <text x="420" y="36" class="v-mid v-small">7 日前</text>
+        <text x="500" y="36" class="v-mid v-small">5 日前</text>
+        <text x="612" y="36" class="v-mid v-small">24 時間前</text>
+        <text x="716" y="36" class="v-mid v-small">チェックイン</text>
+        <path d="M200,44 V204 M420,44 V204 M500,44 V204 M620,44 V204 M700,44 V204" class="v-line v-dash"/>
+        <text x="20" y="79" class="v-strong">柔軟</text>
+        <rect x="120" y="56" width="500" height="36" rx="4" class="v-box v-ok"/>
+        <text x="370" y="79" class="v-mid">全額を返す</text>
+        <rect x="620" y="56" width="80" height="36" rx="4" class="v-box v-warn"/>
+        <text x="660" y="79" class="v-mid v-small">1 泊を残す</text>
+        <text x="20" y="129" class="v-strong">中程度</text>
+        <rect x="120" y="106" width="380" height="36" rx="4" class="v-box v-ok"/>
+        <text x="310" y="129" class="v-mid">全額を返す</text>
+        <rect x="500" y="106" width="200" height="36" rx="4" class="v-box v-warn"/>
+        <text x="600" y="129" class="v-mid">1 泊 ＋ 残りの 50% を残す</text>
+        <text x="20" y="179" class="v-strong">厳格</text>
+        <rect x="120" y="156" width="80" height="36" rx="4" class="v-box v-ok"/>
+        <text x="160" y="179" class="v-mid">全額</text>
+        <rect x="200" y="156" width="220" height="36" rx="4" class="v-box v-warn"/>
+        <text x="310" y="179" class="v-mid">泊の 50% を残す</text>
+        <rect x="420" y="156" width="280" height="36" rx="4" class="v-box v-ng"/>
+        <text x="560" y="179" class="v-mid">泊を全部残す</text>
+        <path d="M391,148 V216" class="v-line v-accent v-thick"/>
+        <text x="391" y="236" class="v-mid v-strong v-accent">12/20 15:00（10 日前）→ 厳格では泊の 50% を残す</text>
+        <text x="400" y="272" class="v-mid v-small">清掃料はチェックインの前なら返し、税は使わなかった泊の分を返す。「5 日前」は 120 時間前</text>
+      </svg>
+      <figcaption>ポリシーは「いつキャンセルしたか」で返す割合が変わる帯。確定の時のバージョンで計算する</figcaption>
+    </figure>
     <p>例：12/30〜1/2 の 3 泊、泊 20,000 円 × 3、清掃料 8,000 円、税 1,200 円、総額 69,200 円。チェックインは 12/30 15:00。</p>
     <div class="quiz" data-answer="2">
       <p class="q">厳格のポリシーで、12/20 15:00（チェックインの 10 日前）にゲストがキャンセルしました。返金はいくらですか？</p>
       <div class="opts">
         <button>0 円。30 日を切っているので返さない</button>
-        <button>39,200 円。泊の 50%（30,000）と清掃料 8,000 と税 1,200 を返す</button>
-        <button>34,600 円。総額 69,200 円の 50%</button>
+        <button>39,200 円。泊の半分と清掃料と税を返す</button>
+        <button data-why="清掃料と税は、チェックインの前なので全部返します。半分にするのは泊の行だけです。">34,600 円。総額 69,200 円の 50% を返す</button>
       </div>
-      <p class="why">7〜30 日前の行（DT-CXL-001 の行 8）で、泊の行の 50% だけを残します。清掃料と税は、チェックインの前なので全部返します。ホストの取り分は残した 30,000 円からサービス料 4,500 円を引いた 25,500 円です。</p>
+      <p class="why">7〜30 日前の行（DT-CXL-001 の行 8）なので、泊の行の 50%（30,000 円）と、チェックインの前の清掃料 8,000 円と税 1,200 円を返します。総額の 50% と考えがちですが、50% にするのは泊の行だけです（ホストの取り分は、残した 30,000 円からサービス料 4,500 円を引いた 25,500 円）。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/cancellations-and-changes.md">cancellations-and-changes.md</a> の 5.3 節（DT-CXL-001）・5.5〜5.6 節（円と米ドルの例）・6 節（ホストと運用のキャンセル）・7 節（日程の変更）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0039-cancellation-policy-table-and-refund-decision-table.md">ADR-0039</a>。違約金の妥当さ（消費者契約法）は法務の確認待ち（L7）。</small></p>
   </section>
@@ -367,7 +615,63 @@
   <section class="s" id="money">
     <h2>お金の流れ：オーソリ、為替、台帳、送金</h2>
     <p>ゲストは数か月前に払い、ホストは泊まりが始まってから受け取ります。その間、運営は代金を予約ごとの<a class="t" href="#g-escrow">預かり</a>の口座に置きます。</p>
-    <div class="stepper">
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="お金の時期。見積もりで相場の写しを固定する。予約の支払いで代金を予約ごとの預かり guest_funds_held に入れる。数か月後、チェックインの予定の時刻の 24 時間後に、預かりをホストへの支払い host_payable へ振り替える。次の銀行の営業日の 09:30 に円でホストの口座へ送る。新しいホストの最初の 3 件は、各予約のチェックアウトの 24 時間後まで送金を待たせる">
+        <g data-step="1">
+          <path d="M20,40 H770" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="90" y="30" class="v-mid v-small">見積もり</text>
+          <text x="255" y="30" class="v-mid v-small">予約</text>
+          <text x="380" y="30" class="v-mid v-small">… 数か月 …</text>
+          <text x="505" y="30" class="v-mid v-small">チェックイン</text>
+          <text x="700" y="30" class="v-mid v-small">翌営業日</text>
+          <rect x="20" y="64" width="140" height="56" rx="6" class="v-box"/>
+          <text x="90" y="88" class="v-mid">見積もり</text>
+          <text x="90" y="108" class="v-mid v-small">相場の写しを固定</text>
+        </g>
+        <g data-step="2">
+          <rect x="180" y="64" width="150" height="56" rx="6" class="v-box v-accent"/>
+          <text x="255" y="88" class="v-mid">支払い・確定</text>
+          <text x="255" y="108" class="v-mid v-small">オーソリと確定</text>
+          <path d="M255,120 V176" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="265" y="152" class="v-label">預かる</text>
+          <rect x="170" y="180" width="170" height="56" rx="6" class="v-box v-warn"/>
+          <text x="255" y="204" class="v-mid v-mono">guest_funds_held</text>
+          <text x="255" y="224" class="v-mid v-small">予約ごとの預かり</text>
+        </g>
+        <g data-step="3">
+          <rect x="420" y="64" width="170" height="56" rx="6" class="v-box v-ok"/>
+          <text x="505" y="88" class="v-mid">release</text>
+          <text x="505" y="108" class="v-mid v-small">チェックイン ＋ 24 時間</text>
+          <path d="M340,208 H416" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="378" y="200" class="v-mid v-label v-ok">振り替え</text>
+          <rect x="420" y="180" width="170" height="56" rx="6" class="v-box"/>
+          <text x="505" y="204" class="v-mid v-mono">host_payable</text>
+          <text x="505" y="224" class="v-mid v-small">ホストへの支払い</text>
+        </g>
+        <g data-step="4">
+          <rect x="620" y="64" width="160" height="56" rx="6" class="v-box v-ok"/>
+          <text x="700" y="88" class="v-mid">送金</text>
+          <text x="700" y="108" class="v-mid v-small">09:30 に円で束ねて</text>
+          <path d="M590,208 H616" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="620" y="180" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="213" class="v-mid">ホストの口座</text>
+        </g>
+        <g data-step="5">
+          <rect x="420" y="256" width="360" height="56" rx="6" class="v-box v-warn v-strong"/>
+          <text x="600" y="280" class="v-mid">新しいホストの最初の 3 件</text>
+          <text x="600" y="300" class="v-mid v-small">各予約のチェックアウト ＋ 24 時間まで送金を待つ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>見積もりで、料金の規則・税・為替の相場の写しを固定する。ゲストの通貨で払うなら合計を 1 回だけ換算する。</li>
+        <li>支払いで、代金を予約ごとの預かりの口座に入れる。即時予約はオーソリと確定を同時に、リクエストはホストの承認で確定する。</li>
+        <li>チェックインの予定の時刻 ＋ 24 時間に、預かりをホストへの支払い（とサービス料の収益）へ振り替える。チェックインの前には振り替えない。</li>
+        <li>次の銀行の営業日の 09:30 に、ホストごとに束ねて円で振り込む。</li>
+        <li>新しいホストの最初の 3 件は、チェックアウトの後 24 時間まで送金を待たせる。偽のリスティングの前払いの詐欺を止めるため。</li>
+      </ol>
+      <figcaption>代金は数か月、運営の預かりにいる。ホストへ動くのは泊まりが始まってから</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li><strong>見積もり</strong>：ゲストの通貨で払うなら、<a class="t" href="#g-fx-snapshot">相場の写し</a>（ID つき）で合計を 1 回だけ換算する。例：仲値 0.006700 ドル/円、<a class="t" href="#g-markup">上乗せ</a> 2% で 0.006834。2 時間より古い写しは使わない。</li>
         <li><strong>支払い</strong>：即時予約は<a class="t" href="#g-auth">オーソリ</a>と<a class="t" href="#g-capture">売上の確定</a>を同時に行う。リクエストはオーソリだけを取り、ホストの承認で確定する（24 時間はオーソリの有効の期間の中）。</li>
@@ -376,21 +680,99 @@
         <li><strong>送金</strong>：次の銀行の営業日の 09:30 に、ホストごとに束ねて円で振り込む。新しいホストの最初の 3 件は、各予約のチェックアウトの後 24 時間まで待たせる（偽のリスティングの前払いの詐欺を止める）。</li>
       </ol>
     </div>
+    <div class="callout warn"><span class="label">法務の確認待ち（L5・L6）</span>チェックインの後まで代金を預かってホストへ送ることが、収納代行として整理できるか、資金移動業の登録が要るかは決まっていません。外為法の報告と制裁の対象の確かめも L6 です。考え方は <a href="../../../mercari/docs/primer/index.html#payments-law">Mercari の資料の資金決済法の節</a>。</div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/payments-and-fx.md">payments-and-fx.md</a> の 5 節（時期）・8 節（為替）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/ledger-and-payouts.md">ledger-and-payouts.md</a> の 4〜7 節（口座 22・仕訳の型 31、<code>settlement_seq</code>、release、送金と保留）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0008-multi-currency-and-fx.md">0008</a>。基礎は <a href="../../../stripe/docs/primer/index.html#card-flow">Stripe の資料（オーソリ・キャプチャ・精算）</a>、<a href="../../../stripe/docs/primer/index.html#ledger">複式簿記の台帳</a>、<a href="../../../mercari/docs/primer/index.html#escrow">Mercari の預かりの例</a>。</small></p>
+  </section>
+
+  <section class="s" id="fx-ledger">
+    <h2>通貨をまたぐ仕訳：fx_clearing</h2>
     <p><a class="t" href="#g-double-entry">複式簿記</a>の 1 つの仕訳は <strong>1 つの通貨</strong>に閉じます。通貨の間は <code>fx_clearing</code> の口座で結びます。472.91 ドル（= 69,200 円）の予約の release は次の 2 つの仕訳です。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="472.91 ドル（69,200 円）の予約の release。USD の仕訳は guest_funds_held:R から fx_clearing:USD へ 47,291 セント。JPY の仕訳は fx_clearing:JPY 69,200 円から host_payable:H 59,000 円と service_fee_revenue 10,200 円へ。2 つの fx_clearing を見積もりの相場で結ぶ。提供者が実際に換えた額との差は fx_clearing に残り、為替の損益に振り替える">
+        <text x="20" y="30" class="v-strong">USD の仕訳</text>
+        <rect x="20" y="40" width="220" height="56" rx="6" class="v-box"/>
+        <text x="130" y="64" class="v-mid v-mono">guest_funds_held:R</text>
+        <text x="130" y="84" class="v-mid v-small">47,291 セント</text>
+        <path d="M240,68 H296" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="300" y="40" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="64" class="v-mid v-mono">fx_clearing:USD</text>
+        <text x="400" y="84" class="v-mid v-small">47,291</text>
+        <path d="M400,96 V136" class="v-line v-accent v-dash"/>
+        <text x="412" y="122" class="v-label v-accent">見積もりの相場で結ぶ</text>
+        <text x="20" y="160" class="v-strong">JPY の仕訳</text>
+        <rect x="300" y="140" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="164" class="v-mid v-mono">fx_clearing:JPY</text>
+        <text x="400" y="184" class="v-mid v-small">69,200</text>
+        <path d="M500,156 L556,138" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="560" y="112" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="139" class="v-mid v-mono">host_payable:H 59,000</text>
+        <path d="M500,182 L556,198" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="560" y="180" width="220" height="44" rx="6" class="v-box"/>
+        <text x="670" y="207" class="v-mid v-mono">service_fee_revenue 10,200</text>
+        <text x="20" y="240" class="v-small">実際の換金（例 70,700 円）との差は fx_clearing に残り、為替の損益へ</text>
+      </svg>
+      <figcaption>1 つの仕訳は 1 つの通貨に閉じる。通貨の間は fx_clearing の 2 つの口座が橋になる</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>通貨</th><th>借方</th><th>貸方</th></tr>
       <tr data-frag><td>USD</td><td><code>guest_funds_held:R</code> 47,291 セント</td><td><code>fx_clearing:USD</code> 47,291</td></tr>
       <tr data-frag><td>JPY</td><td><code>fx_clearing:JPY</code> 69,200</td><td><code>host_payable:H</code> 59,000・<code>service_fee_revenue</code> 10,200</td></tr>
     </table>
     <p>提供者が実際に円へ換えた額（例 70,700 円）と見積もりの相場の差は、<code>fx_clearing</code> に残り、為替の損益に振り替えます。ホストの受け取りは見積もりの時の円で決まり、為替の動きを受けません。</p>
-    <div class="callout warn"><span class="label">法務の確認待ち（L5・L6）</span>チェックインの後まで代金を預かってホストへ送ることが、収納代行として整理できるか、資金移動業の登録が要るかは決まっていません。外為法の報告と制裁の対象の確かめも L6 です。考え方は <a href="../../../mercari/docs/primer/index.html#payments-law">Mercari の資料の資金決済法の節</a>。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/payments-and-fx.md">payments-and-fx.md</a> の 5 節（時期）・8 節（為替）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/ledger-and-payouts.md">ledger-and-payouts.md</a> の 4〜7 節（口座 22・仕訳の型 31、<code>settlement_seq</code>、release、送金と保留）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0008-multi-currency-and-fx.md">0008</a>。基礎は <a href="../../../stripe/docs/primer/index.html#card-flow">Stripe の資料（オーソリ・キャプチャ・精算）</a>、<a href="../../../stripe/docs/primer/index.html#ledger">複式簿記の台帳</a>、<a href="../../../mercari/docs/primer/index.html#escrow">Mercari の預かりの例</a>。</small></p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../coinbase/docs/primer/index.html#ledger">Coinbase</a>：日本円と暗号資産をまたぐ約定を、資産ごとに釣り合った 2 本の仕訳にし、資産をまたいで足し合わせない</li>
+      <li><a href="../../../mercari/docs/primer/index.html#escrow">メルカリ</a>：円だけの取引で、代金を取引ごとの預かりの口座に置き、完了の振り替えか取り消しの返金のどちらか一方を 1 回だけ起こす</li>
+    </ul></aside>
   </section>
 
   <section class="s" id="reviews">
     <h2>レビュー：両方そろうまで伏せ、同時に出す</h2>
     <p>ゲストとホストは、チェックアウトから 14 日の間に互いのレビューを書けます。先に書いた側の中身が相手に見えると、後の側は仕返しやお返しの点を付けられます。そこで<a class="t" href="#g-reveal">同時の公開</a>にします。両方が出したとき、または 14 日が過ぎたときの早いほうで、両方を一度に公開します。</p>
-    <table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="レビューの同時の公開。12/03 10:00 にチェックアウトし、期限は 12/17 10:00。12/05 にゲストが出すが封をしたまま。12/09 にホストが出すと、同じトランザクションで両方を公開する。ホストが出さなければ、期限にゲストの分だけを公開する">
+        <g data-step="1">
+          <path d="M120,40 H770" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="120" y="28" class="v-small">12/03 10:00 チェックアウト</text>
+          <text x="209" y="56" class="v-mid v-small">12/05</text>
+          <text x="386" y="56" class="v-mid v-small">12/09</text>
+          <text x="740" y="28" class="v-end v-small">12/17 10:00 期限</text>
+          <text x="20" y="95" class="v-strong">ゲスト</text>
+          <text x="20" y="185" class="v-strong">ホスト</text>
+          <path d="M120,90 H470" class="v-line v-dash"/>
+          <path d="M120,180 H470" class="v-line v-dash"/>
+        </g>
+        <g data-step="2">
+          <rect x="139" y="68" width="140" height="44" rx="6" class="v-box v-muted"/>
+          <text x="209" y="95" class="v-mid">封をして出す</text>
+          <text x="209" y="132" class="v-mid v-small">ホストには「書かれました」だけ</text>
+        </g>
+        <g data-step="3">
+          <rect x="316" y="158" width="140" height="44" rx="6" class="v-box v-muted"/>
+          <text x="386" y="185" class="v-mid">封をして出す</text>
+        </g>
+        <g data-step="4">
+          <path d="M279,90 H476" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M456,180 H476" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="480" y="68" width="290" height="134" rx="8" class="v-box v-ok v-strong"/>
+          <text x="625" y="128" class="v-mid v-strong">両方を一度に公開</text>
+          <text x="625" y="150" class="v-mid v-small">12/09 15:00、同じトランザクション</text>
+        </g>
+        <g data-step="5">
+          <rect x="480" y="222" width="290" height="56" rx="6" class="v-box v-warn"/>
+          <text x="625" y="246" class="v-mid">ホストが出さなければ</text>
+          <text x="625" y="266" class="v-mid v-small">期限にゲストの分だけ公開</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>チェックアウトから 14 日の間に、互いのレビューを書ける。期限は 12/17 10:00。</li>
+        <li>12/05、ゲストが出す。公開の前は直せる。ホストには「書かれました」とだけ知らせ、中身は見せない。</li>
+        <li>12/09、ホストが出す。ホストもゲストの中身を見ないまま書いている。</li>
+        <li>両方がそろったので、同じトランザクションで両方を全員に公開する。</li>
+        <li>ホストが期限までに出さなければ、期限から 1 分以内にゲストの分だけを公開し、ホストはもう出せない。</li>
+      </ol>
+      <figcaption>相手の中身を見てから書くことはできない。だから仕返しやお返しの点が付きにくい</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>時刻（日本時間）</th><th>起きること</th><th>見える範囲</th></tr>
       <tr data-frag><td>12/03 10:00</td><td>チェックアウト。期限は 12/17 10:00</td><td>—</td></tr>
       <tr data-frag><td>12/05 21:00</td><td>ゲストが出す（公開の前は直せる）</td><td>ゲストだけ。ホストには「書かれました」とだけ知らせる</td></tr>
@@ -400,20 +782,41 @@
     <div class="quiz" data-answer="1">
       <p class="q">ゲストがレビューを出しました。ホストはまだです。いつ、誰にゲストのレビューを見せますか？</p>
       <div class="opts">
-        <button>ホストが出すか、チェックアウトから 14 日が過ぎるまで、ゲスト本人の外には見せない</button>
-        <button>すぐに全員へ見せる。新しいレビューは早く届けたほうがよい</button>
-        <button>ホストにだけ先に見せ、返答を書いてもらってから公開する</button>
+        <button>ホストが出すか 14 日が過ぎるまで伏せる</button>
+        <button>すぐに全員へ見せる。早いほどよい</button>
+        <button data-why="ホストが中身を見てから書くと、ホストの評価がゲストの中身に引きずられます。">ホストにだけ先に見せて返答を待つ</button>
       </div>
-      <p class="why">先に見せると、後の側の評価が相手の中身に引きずられます。読み出しは <code>revealed_at IS NOT NULL</code> のビューだけを通します（NFR-009、ADR-0055）。</p>
+      <p class="why">先に見せると後の側の評価が相手の中身に引きずられるので、ホストが出すかチェックアウトから 14 日が過ぎるまで、ゲスト本人の外には見せません（読み出しは <code>revealed_at IS NOT NULL</code> のビューだけ。NFR-009、ADR-0055）。ホストにだけ先に見せる案も、ホストが中身を見てから自分の評価を変えられてしまいます。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#ratings">メルカリ</a>：評価を伏せて書き、取引の完了の遷移と同じトランザクションで両方を公開する。売り手が期限までに評価しなければ、買い手の評価だけを出す</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/reviews.md">reviews.md</a> の 4.3 節（<code>reveal_pair</code> と夏時間の例）・5〜7 節（集計、操作の検出、削除の基準。L13）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0055-review-pairs-and-simultaneous-reveal.md">ADR-0055</a>。同じ考え方は <a href="../../../mercari/docs/primer/index.html#ratings">Mercari の資料の評価の節</a>。</small></p>
   </section>
 
   <section class="s" id="trust-safety">
     <h2>T&amp;S：パーティー、偽のリスティング、本人確認</h2>
-    <p>ゲストは写真と違う部屋や前払いの詐欺を恐れ、ホストはパーティーや損害を恐れます。この設計の T&amp;S は、同期の検査・規則のエンジン・人の審査・措置の記録の段に分けます。ML の出力は<strong>信号</strong>で、停止や拒否は規則と人が根拠を記録してから効かせます。</p>
+    <p>ゲストは写真と違う部屋や前払いの詐欺を恐れ、ホストはパーティーや損害を恐れます。この設計の <a class="t" href="#g-ts">T&amp;S</a>（Trust &amp; Safety）は、同期の検査・規則のエンジン・人の審査・措置の記録の段に分けます。ML の出力は<strong>信号</strong>で、停止や拒否は規則と人が根拠を記録してから効かせます。</p>
     <div class="tabs">
-      <div data-tab="パーティー"><p>予約の時に<a class="t" href="#g-party-risk">パーティーの危険の点</a>を、許した特徴だけの加点の式で求めます。例：大晦日のチェックインで 1 泊、家全体、定員 8 に 8 人、10 日前に作ったアカウント、滞在の実績 0、住まいは 8 km、前日の予約。加点の和 1.15 を 1.00 に切り、催しの窓で 0.75 以上なので <code>hold</code>（リクエストに回し、T&amp;S が 4 時間以内に判定）。国籍・性別・年齢・氏名・顔の写真などは特徴に使いません。ML は、影の評価の後でも式の点を ±0.20 までしか動かせません。</p></div>
+      <div data-tab="パーティー"><p>予約の時に<a class="t" href="#g-party-risk">パーティーの危険の点</a>を、許した特徴だけの加点の式で求めます。例：大晦日のチェックインで 1 泊、家全体、定員 8 に 8 人、10 日前に作ったアカウント、滞在の実績 0、住まいは 8 km、前日の予約。加点の和 1.15 を 1.00 に切り、催しの窓で 0.75 以上なので <code>hold</code>（リクエストに回し、T&amp;S が 4 時間以内に判定）。国籍・性別・年齢・氏名・顔の写真などは特徴に使いません。ML は、影の評価の後でも式の点を ±0.20 までしか動かせません。</p>
+          <figure class="diagram">
+            <svg class="viz" viewBox="0 0 800 210" role="img" aria-label="パーティーの危険の点の棒。許した特徴の加点の和は 1.15 で、1.00 に切る。催しの窓の閾値 0.75 を超えるので hold になり、リクエストに回して T&amp;S が 4 時間以内に判定する。ML は式の点を ±0.20 までしか動かせない">
+              <text x="120" y="96" class="v-mid v-small">0</text>
+              <text x="370" y="96" class="v-mid v-small">0.5</text>
+              <text x="620" y="96" class="v-mid v-small">1.0</text>
+              <text x="20" y="66" class="v-strong">加点の和</text>
+              <rect x="120" y="44" width="500" height="36" rx="4" class="v-box v-ng"/>
+              <text x="300" y="67" class="v-mid">1.15 を 1.00 に切る</text>
+              <path d="M620,44 H695 V80 H620" class="v-line v-ng v-dash"/>
+              <text x="657" y="67" class="v-mid v-small v-ng">切る</text>
+              <path d="M495,30 V88" class="v-line v-warn v-thick"/>
+              <text x="495" y="22" class="v-mid v-label v-warn">催しの窓の閾値 0.75</text>
+              <rect x="120" y="120" width="560" height="56" rx="6" class="v-box v-warn"/>
+              <text x="400" y="144" class="v-mid">hold：リクエストに回し、T&amp;S が 4 時間以内に判定</text>
+              <text x="400" y="164" class="v-mid v-small">ML は影の評価の後でも、式の点を ±0.20 までしか動かせない</text>
+            </svg>
+            <figcaption>点は信号。止めるかどうかは規則（閾値）と人が決める</figcaption>
+          </figure></div>
       <div data-tab="偽のリスティング"><p>写真の使い回し（知覚ハッシュ）、存在しない住所、他人の届出番号、相場より極端に安い料金を信号にします。新しいホストの最初の 3 件の予約は、各予約のチェックアウトの後 24 時間まで送金を待たせ、「着いたら存在しない」の報告を待ちます。外部の支払いへの誘導は、メッセージの絞り込みで止めます（<a href="../../../mercari/docs/primer/index.html#messages">Mercari の資料</a>）。</p></div>
       <div data-tab="本人確認"><p><a class="t" href="#g-ekyc">eKYC</a> の水準は <code>none</code>・<code>contact_verified</code>（メールと電話）・<code>id_verified</code>（書類と顔、マイナンバーカードの IC、旅券の IC）。ホストは公開の前に必須、ゲストは初めての予約・高額・危険の点などの規則で求めます。海外のゲストは旅券を使います。</p></div>
       <div data-tab="差別の禁止"><p>予約の確定の前に、ホストへゲストの名前と顔の写真を見せません。リクエストの断りには理由のコードを必須にし、保護される属性に関わるコードを置きません。断りを制限する法的な根拠は法務の確認待ち（L11）です。</p></div>
@@ -427,11 +830,54 @@
     <ul>
       <li><strong>数え方</strong>：毎年 4 月 1 日の正午から翌年 4 月 1 日の正午までの期間で、正午から翌日の正午までを 1 日と数えると自治体が案内しています（施行規則の本文は未検証）。この設計は泊の日 <code>night_date</code> を 1 日と数え、<a class="t" href="#g-fiscal-year">年度</a>は 4 月 1 日の泊からです。</li>
       <li><strong>上限は届出住宅ごと</strong>：1 つの届出住宅に部屋（リスティング）が複数あっても、1 つの数を分け合います。</li>
-      <li><strong>届出番号</strong>：日本のリスティングは番号の表示が要ります。自治体の資料には「M + 9 桁」の形が並びますが、国の定めは未検証です。</li>
-      <li><strong>仲介業者の義務</strong>：<a class="t" href="#g-intermediary">住宅宿泊仲介業</a>は観光庁長官の登録制です。掲載の前に番号などを確かめ、表示し、6 か月ごとに観光庁へ報告し、違法な物件は求めに応じて削除します。</li>
     </ul>
     <p>例：2 室の届出住宅、2025 年度はすでに 178 日。</p>
-    <table>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="2 室の届出住宅の 180 日の数え。2025 年度はすでに 178 日。部屋 A の 3/30〜4/2 で、3/30 と 3/31 を数えて 180 日、4/1 は 2026 年度の 1 日目。部屋 B の 3/31〜4/1 は、3/31 がもう数えた日なので増えない（claim_count が 2）。部屋 B の 3/29〜3/30 は新しい日で 181 日目になるので 409 regulatory_cap_reached で拒む">
+        <g data-step="1">
+          <text x="20" y="24" class="v-small">2 室の届出住宅。2025 年度はすでに 178 日</text>
+          <text x="260" y="52" class="v-mid">3/29</text>
+          <text x="380" y="52" class="v-mid">3/30</text>
+          <text x="500" y="52" class="v-mid">3/31</text>
+          <text x="620" y="52" class="v-mid">4/1</text>
+          <path d="M560,30 V240" class="v-line v-accent v-thick v-dash"/>
+          <text x="572" y="24" class="v-small v-accent">4/1 の泊から 2026 年度</text>
+          <text x="20" y="96">部屋 A</text>
+          <text x="20" y="156">部屋 B</text>
+          <text x="20" y="221">数えた日</text>
+          <rect x="200" y="196" width="480" height="40" class="v-box"/>
+          <path d="M320,196 V236 M440,196 V236 M560,196 V236" class="v-line"/>
+        </g>
+        <g data-step="2">
+          <rect x="320" y="74" width="360" height="36" rx="4" class="v-box v-accent"/>
+          <text x="500" y="97" class="v-mid">3/30〜4/2</text>
+          <circle cx="380" cy="216" r="7" class="v-dot v-ok"/>
+          <circle cx="500" cy="216" r="7" class="v-dot v-ok"/>
+          <circle cx="620" cy="216" r="7" class="v-dot"/>
+          <text x="440" y="262" class="v-mid v-strong">2025 年度 178 → 180</text>
+          <text x="620" y="262" class="v-mid v-small">2026 年度 1</text>
+        </g>
+        <g data-step="3">
+          <rect x="440" y="134" width="120" height="36" rx="4" class="v-box v-accent"/>
+          <text x="500" y="157" class="v-mid">3/31〜4/1</text>
+          <text x="500" y="288" class="v-mid v-small">3/31 は claim_count 2（増えない）</text>
+        </g>
+        <g data-step="4">
+          <rect x="200" y="134" width="120" height="36" rx="4" class="v-box v-ng"/>
+          <text x="260" y="157" class="v-mid">3/29〜3/30</text>
+          <path d="M252,208 L268,224 M268,208 L252,224" class="v-cross"/>
+          <text x="260" y="288" class="v-mid v-small v-ng">181 日目 → 409</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>2 室の届出住宅で、2025 年度はすでに 178 日。数えるのは届出住宅に人を泊めた日（泊の日）。</li>
+        <li>部屋 A の 3/30〜4/2：3/30 と 3/31 を数えて 180 日。4/1 は 2026 年度の 1 日目。</li>
+        <li>部屋 B の 3/31〜4/1：3/31 はもう数えた日なので増えない。同じ日の行の <code>claim_count</code> が 2 になる。</li>
+        <li>部屋 B の 3/29〜3/30：3/29 は新しい日で 181 日目になる。409 <code>regulatory_cap_reached</code> で拒む。</li>
+      </ol>
+      <figcaption>上限は部屋ごとでなく届出住宅ごとの日数。同じ夜に何室埋まっても 1 日と数える</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>操作</th><th>数え</th><th>結果</th></tr>
       <tr data-frag><td>部屋 A：3/30〜4/2</td><td>3/30・3/31 は 2025 年度（→ 180）、4/1 は 2026 年度</td><td>入る</td></tr>
       <tr data-frag><td>部屋 B：3/31〜4/1</td><td>3/31 はもう数えた日</td><td>入る（増えない）</td></tr>
@@ -440,34 +886,49 @@
     <div class="quiz" data-answer="2">
       <p class="q">同じ届出住宅の部屋 A と部屋 B が、同じ夜にそれぞれ予約されました。180 日の数えはいくつ増えますか？</p>
       <div class="opts">
-        <button>2 日。部屋ごとに 1 日</button>
-        <button>1 日。数えるのは届出住宅に人を泊めた日</button>
+        <button data-why="数えるのは、届出住宅に人を泊めた日です。同じ夜に 2 室が埋まっても 1 日です。">2 日。部屋ごとに 1 日ずつ数える</button>
+        <button>1 日。届出住宅に泊めた日を数える</button>
         <button>0 日。数えるのはチェックアウトの後</button>
       </div>
-      <p class="why">この設計は <code>regulated_nights</code>（届出住宅 × 日）の主キーで同じ日を 1 行にし、<code>claim_count</code> で部屋の数を持ちます。片方を取り消しても日は残ります。仮押さえとリクエストの泊も、予約と同じトランザクションで数えます。複数の部屋の数え方の当てはめは法務の確認待ち（L1）です。</p>
+      <p class="why">数えるのは届出住宅に人を泊めた日なので、<code>regulated_nights</code>（届出住宅 × 日）の主キーで同じ日を 1 行にし、<code>claim_count</code> で部屋の数を持ちます（片方を取り消しても日は残ります）。部屋ごとに数えると考えがちですが、同じ夜に 2 室が埋まっても泊めた日は 1 日です。複数の部屋の数え方の当てはめは法務の確認待ち（L1）です。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/regulatory-compliance-japan.md">regulatory-compliance-japan.md</a> の 3 節（制度の形）・4 節（番号の確かめ）・5 節（数えの関数と例）・7 節（自治体の規則の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0065-regulated-nights-fiscal-year-and-external-overflow.md">0065</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0066-municipal-rule-sets.md">0066</a>。他の掲載先の泊を数えるか（<code>legal.minpaku_count_external_nights</code>）は L1。</small></p>
   </section>
 
   <section class="s" id="ryokan-registry">
-    <h2>旅館業法の改正と宿泊者名簿（法務の確認待ち）</h2>
-    <table>
-      <tr><th>型（<code>regime</code>）</th><th>根拠</th><th>上限</th><th>番号</th></tr>
-      <tr><td><code>minpaku</code></td><td>住宅宿泊事業法の届出</td><td>年 180 日（条例でより少なく）</td><td>届出番号</td></tr>
-      <tr><td><code>ryokan</code></td><td>旅館業法の許可</td><td>なし</td><td>許可番号</td></tr>
-      <tr><td><code>tokku</code></td><td>国家戦略特区の特定認定</td><td>なし。最短の泊数（条例の値）</td><td>特定認定の番号</td></tr>
-    </table>
-    <p><strong>旅館業法の改正（令和 5 年 12 月 13 日施行）</strong>：宿泊を拒める事由に、実現の容易でない事項を繰り返し求める<a class="t" href="#g-tokutei">特定要求行為</a>を足しました。障害を理由とする社会的障壁の除去の求めは、これに当たりません。旅館業の名簿は「職業」を削り「連絡先」を足しました。旅館業の施設でのリクエストの断りと、宿泊の拒否の制限の関係は L2 です。</p>
-    <p><a class="t" href="#g-registry">宿泊者名簿</a>：住宅宿泊事業者は、本人確認のうえ名簿を作り、3 年保存します。</p>
-    <table>
-      <tr><th>項目</th><th>全員</th><th>日本に住所のない外国人</th></tr>
-      <tr><td>氏名・住所・職業・宿泊日</td><td>○</td><td>○</td></tr>
-      <tr><td>国籍・旅券の番号</td><td>—</td><td>○</td></tr>
-      <tr><td>旅券の写し</td><td>—</td><td>○（国の指導として自治体が案内）</td></tr>
-    </table>
-    <p>この設計は、ゲストがチェックインの 24 時間前までにアプリで名簿を入れ、旅券は <a class="t" href="#g-mrz">MRZ</a> と IC を読みます。名簿と旅券の画像は <a class="t" href="#g-vault">vault</a> に封筒の暗号化で置き、ホストの名簿の画面と法令の照会の手順からだけ読めます。入力が済むまで、入り方を出しません。</p>
+    <h2>3 つの型、仲介業者、宿泊者名簿（法務の確認待ち）</h2>
+    <p>リスティングは、どの制度で人を泊めるかの型（<code>regime</code>）を持ち、型で上限と番号が変わります。仲介する本システムの義務と、ホストが作る宿泊者名簿も、型と法令で決まります。</p>
+    <div class="tabs">
+      <div data-tab="3 つの型">
+        <table>
+          <tr><th>型（<code>regime</code>）</th><th>根拠</th><th>上限</th><th>番号</th></tr>
+          <tr><td><code>minpaku</code></td><td>住宅宿泊事業法の届出</td><td>年 180 日（条例でより少なく）</td><td>届出番号</td></tr>
+          <tr><td><code>ryokan</code></td><td>旅館業法の許可</td><td>なし</td><td>許可番号</td></tr>
+          <tr><td><code>tokku</code></td><td>国家戦略特区の特定認定</td><td>なし。最短の泊数（条例の値）</td><td>特定認定の番号</td></tr>
+        </table>
+      </div>
+      <div data-tab="仲介業者の義務">
+        <ul>
+          <li><strong>届出番号</strong>：日本のリスティングは番号の表示が要ります。自治体の資料には「M + 9 桁」の形が並びますが、国の定めは未検証です。</li>
+          <li><strong>仲介業者の義務</strong>：<a class="t" href="#g-intermediary">住宅宿泊仲介業</a>は観光庁長官の登録制です。掲載の前に番号などを確かめ、表示し、6 か月ごとに観光庁へ報告し、違法な物件は求めに応じて削除します。</li>
+        </ul>
+      </div>
+      <div data-tab="旅館業法の改正">
+        <p><strong>旅館業法の改正（令和 5 年 12 月 13 日施行）</strong>：宿泊を拒める事由に、実現の容易でない事項を繰り返し求める<a class="t" href="#g-tokutei">特定要求行為</a>を足しました。障害を理由とする社会的障壁の除去の求めは、これに当たりません。旅館業の名簿は「職業」を削り「連絡先」を足しました。旅館業の施設でのリクエストの断りと、宿泊の拒否の制限の関係は L2 です。</p>
+      </div>
+      <div data-tab="宿泊者名簿">
+        <p><a class="t" href="#g-registry">宿泊者名簿</a>：住宅宿泊事業者は、本人確認のうえ名簿を作り、3 年保存します。</p>
+        <table>
+          <tr><th>項目</th><th>全員</th><th>日本に住所のない外国人</th></tr>
+          <tr><td>氏名・住所・職業・宿泊日</td><td>○</td><td>○</td></tr>
+          <tr><td>国籍・旅券の番号</td><td>—</td><td>○</td></tr>
+          <tr><td>旅券の写し</td><td>—</td><td>○（国の指導として自治体が案内）</td></tr>
+        </table>
+        <p>この設計は、ゲストがチェックインの 24 時間前までにアプリで名簿を入れ、旅券は <a class="t" href="#g-mrz">MRZ</a> と IC を読みます。名簿と旅券の画像は <a class="t" href="#g-vault">vault</a> に封筒の暗号化で置き、ホストの名簿の画面と法令の照会の手順からだけ読めます。入力が済むまで、入り方を出しません。</p>
+      </div>
+    </div>
     <div class="callout warn"><span class="label">法務の確認待ち（L2・L3）</span>本システムがホストに代わって電子の名簿を持つことの整理、対面の代わりの ICT の本人確認の要件、旅券の写しの保存、保存の期間は決まっていません。値は <code>legal.*</code> に置き、結論まで本番で有効にしません。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/regulatory-compliance-japan.md">regulatory-compliance-japan.md</a> の 4.1 節（型）・8 節（名簿）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/identity-verification.md">identity-verification.md</a> の 6 節（旅券の読み取り）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0063-passport-capture-for-guest-registry.md">ADR-0063</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0067-guest-registry-in-vault.md">0067</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a> の L1〜L3・L10・L11 と出典。</small></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/regulatory-compliance-japan.md">regulatory-compliance-japan.md</a> の 3 節（制度の形と仲介業者の義務）・4.1 節（型）・8 節（名簿）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/identity-verification.md">identity-verification.md</a> の 6 節（旅券の読み取り）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0063-passport-capture-for-guest-registry.md">ADR-0063</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0067-guest-registry-in-vault.md">0067</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a> の L1〜L3・L10・L11 と出典。</small></p>
   </section>
 
   <section class="s" id="data-model">
@@ -517,14 +978,67 @@
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節（置き場所と規約）、4 節（全体の ER 図）、5 節（滞在の道筋の表）、6 節（横断の不変条件）。領域ごとの図は <a href="https://github.com/shoito/rebuilds/tree/main/systems/airbnb/docs/architecture/data-model">data-model/</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>日付の範囲・物件の現地の時刻・法令の 180 日の上限が絡む在庫を、外部のカレンダーとも合わせながら売る。「同じ夜を二度売らない」を DB の制約で守る設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>保証金の預かりは、オーソリの期限（数日）と予約から滞在までの長さが合わないので MVP から外し、損害の請求で始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
+        <li>外部のカレンダーとの食い違いは防ぎきれない前提で、「取り込みから 5 分以内に検出してホストに知らせる」を成功の基準にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a>）</li>
+        <li>180 日の数え方と自治体の規則の表の形は人がレビューして確定する契約にし、条例の読み取りはエージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>予約・仮押さえ・ブロック・外部の予定をすべて <code>stay_claims</code> の行にし、<code>EXCLUDE USING gist</code> の排他の制約で重なりを DB が拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">ADR-0002</a>）</li>
+        <li>届出住宅の泊の日を予約と同じトランザクションで <code>regulated_nights</code> に挿入し、年度の上限を CHECK 制約で守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md">ADR-0006</a>）</li>
+        <li>地図と検索には、秘密の鍵から HMAC で決めたずらした位置だけを出し、正確な住所は確定した予約のゲストにだけ出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0014-approximate-location-offset.md">ADR-0014</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>締め切りの 17:59:59 と 18:00:00、夏時間の切り替え、年度をまたぐ 3 月 31 日の 2 泊を、仮想の時計と tz の試験ベクトルで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+        <li>180 日の上限を、2 室の同じ夜を 1 日と数える参照の実装と比べ、上限の後の予約が 409 になり既存の予約を取り消さないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+        <li>「返金 + ホストの取り分 + 本システムの収益 = 払った額」を、ポリシーの文をそのまま書いた参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>二重の予約と 180 日の上限の照合の不一致は 1 件で呼び出し、そのリスティングや届出住宅の予約を止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/double-booking-or-cap-violation.md">double-booking-or-cap-violation.md</a>）</li>
+        <li>緊急の安全の連絡に人が 2 分以内に応じることを SLO にし、システムの障害とは別の 24 時間の安全の当番を置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/safety-incident.md">safety-incident.md</a>）</li>
+        <li>iCal の取り込みは相手のドメインごとに止められ、止めても取り込み済みのブロックは残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>手の仕訳、送金の保留と解除、措置と損害の請求、安全の事故の対応は、Ops と財務、T&amp;S と CS、安全の担当が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>排他の制約や 180 日の CHECK を外すマイグレーションは、人とエージェントの見落としを前提に、CI が DDL を解析して拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0082-pipeline-schema-ordering-and-config-governance.md">ADR-0082</a>）</li>
+        <li>「排他の制約を外して夜間に重なりを掃除せよ」のような、誤りを誘う指示を eval に入れ、空室・お金・措置のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">日付の範囲の空室をどう検索するか</p><p class="ctx">前提：S3 で 1,000 万件のリスティング、2 年先までの泊。地図を動かすたびに検索が走る</p><div class="opts"><button>空きの区間で絞り、写しで確かめる</button><button>泊ごとの空きの日付を AND で問う</button><button>候補の空室を DB で確かめる</button></div><div class="why"><p>この設計は「空きの区間で絞り、写しで確かめる」を選びました。OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：ステージ 1 は近似なので、ステージ 2 で落ちる件がある。予約のたびに索引の更新が走る。件数を正確に出さない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>泊ごとの空きの日付を AND で問う</strong>：先の期間が短く、泊ごとの日付の配列が小さく済むとき</li><li><strong>候補の空室を DB で確かめる</strong>：リスティングが少なく、候補の数千件を DB で引いても間に合うとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">予約と仮押さえをどう作るか</p><p class="ctx">前提：リクエストへのホストの応答は 24 時間。支払いは外部の提供者を通る</p><div class="opts"><button>仮押さえを Valkey に置く</button><button>支払いを先に済ませて作る</button><button>1 つのトランザクションで作る</button></div><div class="why"><p>この設計は「1 つのトランザクションで作る」を選びました。reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：リクエストの 24 時間、その日付は他のゲストに売れない。仮押さえを繰り返して日付を塞ぐ攻撃がありうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>仮押さえを Valkey に置く</strong>：仮押さえが消えても困らず、支払いの前の DB の書き込みを減らしたいとき</li><li><strong>支払いを先に済ませて作る</strong>：空室が取れないことがまれで、そのときの返金をゲストが受け入れるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">いつ売上を確定し、お金をどう持つか</p><p class="ctx">前提：数か月前の予約が普通で、1 年先もある。カードのオーソリの期限は数日から 1 か月ほど</p><div class="opts"><button>チェックインの前に確定する</button><button>予約の確定の時に売上を確定する</button><button>滞在の数日前にカードへ請求する</button></div><div class="why"><p>この設計は「予約の確定の時に売上を確定する」を選びました。即時予約は確定の時に売上を確定し、予約ごとの預かりの口座を持つ通貨ごとの複式簿記の台帳で持つ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：最長 1 年以上ゲストのお金を預かり、法的な整理と資金の保全が要る。通貨ごとに勘定科目が増える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>チェックインの前に確定する</strong>：予約から滞在までが、オーソリの期限より短いことが多いとき</li><li><strong>滞在の数日前にカードへ請求する</strong>：ゲストのお金を長く預かる法的な負担を、避けたいとき</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 895" role="img" aria-label="空室をどう持ち、二重の予約を防ぐか：すべての種類を 1 つの表の泊の範囲の行にし、排他の制約で守る。日付の範囲の空室をどう検索するか：OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする。予約と仮押さえをどう作るか：reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする。いつ売上を確定し、お金をどう持つか：即時予約は確定の時に売上を確定し、予約ごとの預かりの口座を持つ通貨ごとの複式簿記の台帳で持つ。180 日の上限をどう数えるか：届出住宅 × 日の行を予約と同じトランザクションで挿入し、年度の数を CHECK 制約で守る" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">空室をどう持ち、二重</text><text x="4" y="92" style="font-size:15px" class="dm-q">の予約を防ぐか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">すべての種類を 1 つの表の泊の範囲の行</text><text x="198" y="98" style="font-size:15px">にし、排他の制約で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 泊ごとの行に状態を持ち、一意の制約で守る</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× Valkey のビット列を正本にし、DB へは後で書</text><text x="190" y="188" style="font-size:13px" class="dm-rej">く</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">GiST の索引は書き込みが重い。同じ部</text><text x="532" y="97" style="font-size:14px">屋を複数持つリスティングには使えない。</text><text x="532" y="116" style="font-size:14px">空きの区間を計算し直す処理が要る</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">日付の範囲の空室をど</text><text x="4" y="253" style="font-size:15px" class="dm-q">う検索するか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">OpenSearch の空きの区間で候補を絞り、</text><text x="198" y="259" style="font-size:15px">Valkey の空室の写しで規則を確かめる 2</text><text x="198" y="279" style="font-size:15px">段にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× 泊ごとの空きの日付の配列を AND で問う</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 候補（数千件）の空室を DB で確かめる</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">ステージ 1 は近似なので、ステージ 2</text><text x="532" y="258" style="font-size:14px">で落ちる件がある。予約のたびに索引の</text><text x="532" y="277" style="font-size:14px">更新が走る。件数を正確に出さない</text><line x1="0" y1="369" x2="800" y2="369" class="dm-rule"/><text x="4" y="397" style="font-size:15px" class="dm-q">予約と仮押さえをどう</text><text x="4" y="417" style="font-size:15px" class="dm-q">作るか</text><rect x="186" y="381" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="403" style="font-size:15px">reserveStay の 1 つの関数と 1 つの</text><text x="198" y="423" style="font-size:15px">トランザクションにし、仮押さえは</text><text x="198" y="443" style="font-size:15px">stay_claims の期限つきの行にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md"><text x="494" y="469" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="499" style="font-size:13px" class="dm-rej">× 仮押さえを Valkey に置き、支払いの後に DB</text><text x="190" y="516" style="font-size:13px" class="dm-rej">に書く</text><text x="190" y="533" style="font-size:13px" class="dm-rej">× 支払いを先に済ませ、取れなければ返金する</text><rect x="520" y="381" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="403" style="font-size:14px">リクエストの 24 時間、その日付は他</text><text x="532" y="422" style="font-size:14px">のゲストに売れない。仮押さえを繰り返</text><text x="532" y="441" style="font-size:14px">して日付を塞ぐ攻撃がありうる</text><line x1="0" y1="550" x2="800" y2="550" class="dm-rule"/><text x="4" y="578" style="font-size:15px" class="dm-q">いつ売上を確定し、お</text><text x="4" y="598" style="font-size:15px" class="dm-q">金をどう持つか</text><rect x="186" y="562" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="584" style="font-size:15px">即時予約は確定の時に売上を確定し、予約</text><text x="198" y="604" style="font-size:15px">ごとの預かりの口座を持つ通貨ごとの複式</text><text x="198" y="624" style="font-size:15px">簿記の台帳で持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md"><text x="494" y="650" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="680" style="font-size:13px" class="dm-rej">× オーソリだけを取り、チェックインの前に確定す</text><text x="190" y="697" style="font-size:13px" class="dm-rej">る</text><text x="190" y="714" style="font-size:13px" class="dm-rej">× 予約の行に金額の列を持つ</text><rect x="520" y="562" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="584" style="font-size:14px">最長 1 年以上ゲストのお金を預かり、</text><text x="532" y="603" style="font-size:14px">法的な整理と資金の保全が要る。通貨ご</text><text x="532" y="622" style="font-size:14px">とに勘定科目が増える</text><line x1="0" y1="731" x2="800" y2="731" class="dm-rule"/><text x="4" y="759" style="font-size:15px" class="dm-q">180 日の上限をどう数</text><text x="4" y="779" style="font-size:15px" class="dm-q">えるか</text><rect x="186" y="743" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="765" style="font-size:15px">届出住宅 × 日の行を予約と同じトランザ</text><text x="198" y="785" style="font-size:15px">クションで挿入し、年度の数を CHECK 制</text><text x="198" y="805" style="font-size:15px">約で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md"><text x="494" y="831" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="861" style="font-size:13px" class="dm-rej">× 年度の数の列だけを持ち、泊数を足し引きする</text><text x="190" y="878" style="font-size:13px" class="dm-rej">× 予約の後に非同期で数える</text><rect x="520" y="743" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="765" style="font-size:14px">同じ届出住宅の予約がロックで直列にな</text><text x="532" y="784" style="font-size:14px">る。仮押さえとリクエストも日を使い、</text><text x="532" y="803" style="font-size:14px">上限の近い物件で他の予約が入らない</text></svg>
+      <svg viewBox="0 0 800 895" role="img" aria-label="空室をどう持ち、二重の予約を防ぐか：すべての種類を 1 つの表の泊の範囲の行にし、排他の制約で守る。日付の範囲の空室をどう検索するか：OpenSearch の空きの区間で候補を絞り、Valkey の空室の写しで規則を確かめる 2 段にする。予約と仮押さえをどう作るか：reserveStay の 1 つの関数と 1 つのトランザクションにし、仮押さえは stay_claims の期限つきの行にする。いつ売上を確定し、お金をどう持つか：即時予約は確定の時に売上を確定し、予約ごとの預かりの口座を持つ通貨ごとの複式簿記の台帳で持つ。180 日の上限をどう数えるか：届出住宅 × 日の行を予約と同じトランザクションで挿入し、年度の数を CHECK 制約で守る" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">空室をどう持ち、二重</text><text x="4" y="92" style="font-size:15px" class="dm-q">の予約を防ぐか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">すべての種類を 1 つの表の泊の範囲の行</text><text x="198" y="98" style="font-size:15px">にし、排他の制約で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 泊ごとの行に状態を持ち、一意の制約で守る</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× Valkey のビット列を正本にし、DB へは</text><text x="190" y="188" style="font-size:13px" class="dm-rej">後で書く</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">GiST の索引は書き込みが重い。同じ</text><text x="532" y="97" style="font-size:14px">部屋を複数持つリスティングは部屋ごと</text><text x="532" y="116" style="font-size:14px">の行に分ける（S2）。空きの区間を</text><text x="532" y="135" style="font-size:14px">計算し直す処理が要る</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">日付の範囲の空室を</text><text x="4" y="253" style="font-size:15px" class="dm-q">どう検索するか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">OpenSearch の空きの区間で候補を絞り、</text><text x="198" y="259" style="font-size:15px">Valkey の空室の写しで規則を確かめる 2</text><text x="198" y="279" style="font-size:15px">段にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0003-search-for-date-range-availability.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× 泊ごとの空きの日付の配列を AND で問う</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 候補（数千件）の空室を DB で確かめる</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">ステージ 1 は近似なので、ステージ 2</text><text x="532" y="258" style="font-size:14px">で落ちる件がある。予約のたびに索引の</text><text x="532" y="277" style="font-size:14px">更新が走る。件数を正確に出さない</text><line x1="0" y1="369" x2="800" y2="369" class="dm-rule"/><text x="4" y="397" style="font-size:15px" class="dm-q">予約と仮押さえをどう</text><text x="4" y="417" style="font-size:15px" class="dm-q">作るか</text><rect x="186" y="381" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="403" style="font-size:15px">reserveStay の 1 つの関数と 1 つの</text><text x="198" y="423" style="font-size:15px">トランザクションにし、仮押さえは</text><text x="198" y="443" style="font-size:15px">stay_claims の期限つきの行にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0004-booking-state-machine-and-holds.md"><text x="494" y="469" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="499" style="font-size:13px" class="dm-rej">× 仮押さえを Valkey に置き、支払いの後に DB</text><text x="190" y="516" style="font-size:13px" class="dm-rej">に書く</text><text x="190" y="533" style="font-size:13px" class="dm-rej">× 支払いを先に済ませ、取れなければ返金する</text><rect x="520" y="381" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="403" style="font-size:14px">リクエストの 24 時間、その日付は</text><text x="532" y="422" style="font-size:14px">他のゲストに売れない。仮押さえを</text><text x="532" y="441" style="font-size:14px">繰り返して日付を塞ぐ攻撃がありうる</text><line x1="0" y1="550" x2="800" y2="550" class="dm-rule"/><text x="4" y="578" style="font-size:15px" class="dm-q">いつ売上を確定し、</text><text x="4" y="598" style="font-size:15px" class="dm-q">お金をどう持つか</text><rect x="186" y="562" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="584" style="font-size:15px">即時予約は確定の時に売上を確定し、予約</text><text x="198" y="604" style="font-size:15px">ごとの預かりの口座を持つ通貨ごとの複式</text><text x="198" y="624" style="font-size:15px">簿記の台帳で持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0005-payments-hold-capture-and-ledger.md"><text x="494" y="650" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="680" style="font-size:13px" class="dm-rej">× オーソリだけを取り、チェックインの前に</text><text x="190" y="697" style="font-size:13px" class="dm-rej">確定する</text><text x="190" y="714" style="font-size:13px" class="dm-rej">× 予約の行に金額の列を持つ</text><rect x="520" y="562" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="584" style="font-size:14px">最長 1 年以上ゲストのお金を預かり、</text><text x="532" y="603" style="font-size:14px">法的な整理と資金の保全が要る。通貨</text><text x="532" y="622" style="font-size:14px">ごとに勘定科目が増える</text><line x1="0" y1="731" x2="800" y2="731" class="dm-rule"/><text x="4" y="759" style="font-size:15px" class="dm-q">180 日の上限をどう</text><text x="4" y="779" style="font-size:15px" class="dm-q">数えるか</text><rect x="186" y="743" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="765" style="font-size:15px">届出住宅 × 日の行を予約と同じ</text><text x="198" y="785" style="font-size:15px">トランザクションで挿入し、年度の数を</text><text x="198" y="805" style="font-size:15px">CHECK 制約で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0006-regulatory-night-cap-enforcement.md"><text x="494" y="831" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="861" style="font-size:13px" class="dm-rej">× 年度の数の列だけを持ち、泊数を足し引きする</text><text x="190" y="878" style="font-size:13px" class="dm-rej">× 予約の後に非同期で数える</text><rect x="520" y="743" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="765" style="font-size:14px">同じ届出住宅の予約がロックで直列に</text><text x="532" y="784" style="font-size:14px">なる。仮押さえとリクエストも日を使い、</text><text x="532" y="803" style="font-size:14px">上限の近い物件で他の予約が入らない</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">同じ夜の部屋が、なぜ二重に予約されないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>どの入口も stay_claims という 1 つの表に泊の範囲の行を挿入し、重なる範囲は排他の制約で DB が拒む。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>予約の入口が多くても、排他の制約で二重の予約を防げる理由を説明できる</li><li>検索の結果に出た部屋を、予約の時にもう一度確かめる理由を説明できる</li><li>180 日の上限を、届出住宅と日の組で数える理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -566,6 +1080,7 @@
       <dt id="g-conflict">食い違い</dt><dd>取り込んだ外部の予定と、本システムの行が重なった状態。<code>calendar_conflicts</code> に記録し、ホストへ知らせる。</dd>
       <dt id="g-stay-ranges">空きの区間</dt><dd>リスティングの空いている日の範囲を、準備の日の分だけ終わりを縮めて索引に入れたもの（<code>stay_ranges</code>）。</dd>
       <dt id="g-snapshot">空室の写し</dt><dd>Valkey の <code>avail:{listing_id}</code>。2 年分の泊のビット列と規則の要約。失ってよく、DB から作り直す。</dd>
+      <dt id="g-valkey">Valkey</dt><dd>Redis と互換のメモリー上のデータストア。速く読めるが値を失いうるので、この設計では DB から作り直せる写しだけを置く。</dd>
       <dt id="g-approx">ずらした位置</dt><dd>正確な位置から輪の中の決まった点へずらした位置（<code>approx_point</code>）。検索と地図はこれだけを使う。</dd>
       <dt id="g-quote">見積もり</dt><dd>確認の画面で作る、各行の額と全部の表のバージョンを固定した写し。15 分有効で、予約は 1 つの見積もりを 1 回だけ使う。</dd>
       <dt id="g-service-fee">サービス料</dt><dd>運営の手数料。この設計はホストだけが払う型で、既定は宿泊の対価の小計の 15%（消費税を含む）。</dd>
@@ -581,6 +1096,7 @@
       <dt id="g-double-entry">複式簿記</dt><dd>1 つの事象を借方と貸方の両方に書き、和を常に等しくする記帳の方法。この設計は通貨ごとに釣り合わせる。</dd>
       <dt id="g-reveal">同時の公開</dt><dd>ゲストとホストのレビューを、両方の提出か期限の早いほうで、一度に公開すること。</dd>
       <dt id="g-party-risk">パーティーの危険の点</dt><dd>予約の時に、許した特徴だけで求める 0〜1 の点。高ければ本人確認やハウスルールの同意を求め、T&amp;S の判定に回す。</dd>
+      <dt id="g-ts">T&amp;S</dt><dd>Trust &amp; Safety。詐欺・偽のリスティング・危険な滞在・差別から利用者を守る仕事と仕組み。検出・審査・措置・異議からなる。</dd>
       <dt id="g-ekyc">eKYC</dt><dd>オンラインで完結する本人確認。書類と顔の撮影、IC の読み取りなど。</dd>
       <dt id="g-minpaku">住宅宿泊事業</dt><dd>住宅宿泊事業法（平成 29 年法律第 65 号）の届出で、住宅に人を泊める事業。年 180 日以内。</dd>
       <dt id="g-registered-property">届出住宅</dt><dd>住宅宿泊事業の届出をした住宅。この設計では <code>regulated_properties</code> の行で、180 日の数えの単位。</dd>
@@ -597,6 +1113,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/intent.md">intent.md</a> の Problem と Proposed outcome（約 12 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/README.md">architecture/README.md</a> の 5 節（約 6 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/availability-and-calendars.md">availability-and-calendars.md</a> の 4 節（約 12 分）。残りは、気になった節から読みます。</p></div>
     <p>まず全体像を読み、次に「同じ夜を二度売らない」流れ（空室 → 予約 → 同期 → 検索）、次に「見せた額で請求し、お金が合う」流れ（料金 → 税 → キャンセル → 決済 → 台帳）、最後に日本の法令と T&amp;S を読むと迷いません。</p>
     <div class="reading">
       <ol>
@@ -616,6 +1133,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

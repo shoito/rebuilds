@@ -13,15 +13,15 @@
 | ファイル | 内容 | テーブル数 |
 | --- | --- | --- |
 | この文書 | 規約、全体の ER 図、テーブルの索引、横断的な不変条件、テナントのコンテキスト | — |
-| [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、OAuth、ワークスペース、メンバー、認証ポリシー、招待、API トークン | 24 |
+| [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、OAuth、ワークスペース、メンバー、認証ポリシー、招待、API トークン、運用者の停止 | 25 |
 | [data-model/conversations.md](data-model/conversations.md) | チャンネル、メッセージ、スレッド、リアクション、メンション、ピン、リンクのプレビュー、会話の周辺 | 15 |
-| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、通知の設定・記録・予定、リマインダー | 9 |
+| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、DB の世代、通知の設定・記録・予定、リマインダー | 10 |
 | [data-model/files-and-search.md](data-model/files-and-search.md) | ファイル、添付、容量、検索用のテーブル | 4 |
 | [data-model/app-platform.md](data-model/app-platform.md) | アプリの定義（テナントの外）、インストール、配送、ビュー、公開 API の冪等性 | 18 |
 | [data-model/governance.md](data-model/governance.md) | プランと entitlement、監査ログ、保持ポリシー、リーガルホールド、エクスポート、セル（S3） | 13 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、検索のマッピング、outbox・イベント・ジョブのペイロード、クライアントの IndexedDB | — |
 
-合計 83 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
+合計 85 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
 
 ## 2. 規約
 
@@ -69,7 +69,7 @@ CREATE POLICY tenant_isolation ON <t>
 - 索引の先頭も `workspace_id` にする（RLS の条件がクエリに加わるため）。
 - `current_setting` は `missing_ok` なしで呼ぶ。コンテキストの設定を忘れたらエラーになる（安全側）。
 - `workspaces` は、テナントの根として `id = current_setting('app.workspace_id')::uuid` のポリシーを持つ（[data-model/identity.md](data-model/identity.md)）。
-- **テナントの外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
+- **テナントの外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events`、`seq_epochs` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
 - **RLS の例外**は `search` スキーマだけ（ADR-0027）。
 
 DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したものを加えた一覧）：
@@ -95,7 +95,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | `auth_find_joinable_workspaces(email_domain)` | ドメインでの参加の候補 | 同 8.3 節 |
 | `app_console_list_collaborators(app_id)` | 開発者コンソールのコラボレーター | [apps.md](apps.md) の 3.2 節 |
 | `hooks_resolve_webhook(webhook_id)` | Incoming Webhook の URL から、ワークスペースとインストールを引く | [apps.md](apps.md) の 11 節 |
-| `app_list_active_installations(app_id)` | アプリの `blocked` で全インストールを止める運用のジョブ | [apps.md](apps.md) の 14.2 節 |
+| `app_list_active_installations(app_id)` | 運用者がアプリを止めた時に、各ワークスペースの管理者へ知らせるジョブ | [apps.md](apps.md) の 14.2 節 |
 | `scheduler_due_items(kind, until, limit)` | 期限の来た行の `workspace_id` と主キーだけを返す。予約送信、リマインダー、保存のリマインド、メールの予定、アプリの配送の再試行、ファイルの GC と再スキャン。Worker は受け取った `workspace_id` でコンテキストを設定してから、行を RLS の下で読み直す | 各表の索引の節 |
 
 ### 2.4 命名
@@ -119,7 +119,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | 期間 | `integer`（秒・日） | 列名に単位を付ける（`duration_days`）。`interval` は使わない |
 | 列挙 | `text` ＋ `CHECK (x IN (...))` | PostgreSQL の `ENUM` は使わない。値の追加を expand / contract で扱いやすくするため（ADR-0022） |
 | 本文・UI ブロック | `jsonb` | Zod で検証してから書く（ADR-0006）。DB では形を検査しない |
-| 設定の束 | `jsonb` | 型は `packages/contract` の Zod に置く |
+| 設定のまとまり | `jsonb` | 型は `packages/contract` の Zod に置く |
 | ID の小さな集合 | `uuid[]` | 外部キーを張れないので、書き込むサービス関数で検証する。要素が増えうるものは子の表にする |
 | ハッシュ・暗号文 | `bytea` | |
 | IP アドレス | `inet` | |
@@ -132,7 +132,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 
 | 形 | 使う表 | 規則 |
 | --- | --- | --- |
-| **墓標（tombstone）** | `messages`、`search.message_docs` | 行を残して中身を消す。`deleted_at` を設定し、本文を空にする。`seq` と冪等キーの一意性を保つため（[messaging.md](messaging.md) の「削除」、ADR-0019） |
+| **墓標（tombstone）** | `messages`、`search.message_docs` | 行を残して中身を消す。`deleted_at` を設定し、本文を空にする。`seq` と冪等キーの一意性を保つため（[messaging.md](messaging.md) の「削除」、ADR-0019）。保持期間を過ぎた投稿も、返信かホールドの退避が残るあいだは、この形で残す |
 | **論理削除** | `accounts`、`workspaces`、`files`、`apps` など | `deleted_at`（または `status`）を設定し、非同期の Worker が後で物理削除する（ADR-0019） |
 | **無効化** | `members` | 行を消さない。`deactivated_at` を設定する（ADR-0010） |
 | **物理削除** | 関係の表（`reactions`、`pins`、`channel_members` など）、期限付きの表 | その場で `DELETE` する。期限付きの表はパーティションごと落とす |
@@ -276,6 +276,7 @@ erDiagram
 | `oauth_consents` | [identity](data-model/identity.md) | 外 | 同上 |
 | `oauth_workspace_selections` | [identity](data-model/identity.md) | 外 | [public-api.md](public-api.md) の 4.1 節 |
 | `workspaces` | [identity](data-model/identity.md) | 根（RLS あり） | [identity-and-access.md](identity-and-access.md)、ADR-0019 |
+| `operator_stops` | [identity](data-model/identity.md) | 外 | ADR-0019、[apps.md](apps.md) の 14.2 節、[identity-and-access.md](identity-and-access.md) の 12.1 節 |
 | `members` | [identity](data-model/identity.md) | 内 | ADR-0010、[identity-and-access.md](identity-and-access.md) |
 | `member_statuses` | [identity](data-model/identity.md) | 内 | [identity-and-access.md](identity-and-access.md) の「プロフィールとステータス」 |
 | `workspace_settings` | [identity](data-model/identity.md) | 内 | 複数（[messaging.md](messaging.md)、[read-state-and-notifications.md](read-state-and-notifications.md) ほか） |
@@ -303,6 +304,7 @@ erDiagram
 | `outbox` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内（`relay` は全行） | [realtime.md](realtime.md) の 11 節 |
 | `outbox_dead` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内（`relay` は全行） | 同 11.4 節 |
 | `channel_events` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | 同 4 節 |
+| `seq_epochs` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 外 | 同 6 節 |
 | `member_notification_prefs` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | [read-state-and-notifications.md](read-state-and-notifications.md) の 6 節 |
 | `push_subscriptions` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | 同 7.1 節 |
 | `notification_log` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | 同 8 節 |
@@ -360,13 +362,13 @@ erDiagram
 | I-7 | テナントの中のデータは `account_id` を参照しない（`members.account_id` だけが例外） | マイグレーションの lint | ADR-0010 |
 | I-8 | 1 つのファイルは 1 つのメッセージにだけ付く | `message_files` の `UNIQUE (workspace_id, file_id)` | ADR-0015、[files.md](files.md) |
 | I-9 | スキャンが済んでいないファイルは配らない | `files.status = 'ready'` のときだけ URL を発行する。S3 のタグによる制御と二重 | ADR-0015 |
-| I-10 | 既読の位置は後退しない | `GREATEST(last_read_seq, :seq)` | [read-state-and-notifications.md](read-state-and-notifications.md) の 1 節 |
+| I-10 | 既読の位置は後退せず、チャンネルの `last_seq` を超えない。古い世代の要求では動かない | `GREATEST(last_read_seq, LEAST(:seq, last_seq))`。要求の `seq_epoch` をいまの世代と比べる | [read-state-and-notifications.md](read-state-and-notifications.md) の 1 節 |
 | I-11 | 1 つのメッセージで、1 人への通知は最大 1 回 | `notification_log` の主キーと `INSERT ... ON CONFLICT DO NOTHING` | ADR-0014 |
-| I-12 | 検索の文書は、古いバージョンで新しいバージョンを上書きしない | `content_seq` の比較 | [search.md](search.md) の 2.3 節 |
+| I-12 | 検索の文書は、古いバージョンで新しいバージョンを上書きしない | `content_seq` の比較。S2 では `content_seq` と `visibility_seq` の大きいほう | [search.md](search.md) の 2.3・5.5 節 |
 | I-13 | 監査ログは追記だけ | `app` に `UPDATE`・`DELETE` を与えない。トリガーでも拒否する | ADR-0018 |
 | I-14 | 監査の対象の操作が成功したら、同じトランザクションに監査ログが 1 件ある | 表駆動の結合テスト | ADR-0018 |
-| I-15 | リーガルホールドの対象は、どの経路でも物理削除しない | 物理削除を保持の Worker と `deleteFile` に集め、ホールドを確かめる | ADR-0019 |
-| I-16 | 削除済みのメッセージは本文を持たない | 削除と同じトランザクションで `body` を空にする（ホールド中は `held_message_versions` に退避） | ADR-0019、[messaging.md](messaging.md) |
+| I-15 | リーガルホールドの対象の内容は、どの経路でも失わない。通常の API・検索からは、消した投稿・期限を過ぎた投稿と区別がつかない | 物理削除を保持の Worker と `deleteFile` に集め、ホールドを確かめてから退避する。ホールドの作成とは advisory lock で順番を付ける（[data-model/governance.md](data-model/governance.md) の 4 節） | ADR-0019 |
+| I-16 | 削除・編集・保持期間で消えた本文は、ホールドの退避のほかに残らない | 同じトランザクションで `body` を空にする（ホールド中は `held_message_versions` に退避）。`channel_events` には、はじめから本文を書かない。検索のインデックスは墓標にする | ADR-0019、[messaging.md](messaging.md) |
 | I-17 | ワークスペースの主たる所有者は 1 人で、有効な owner である | `workspaces.primary_owner_member_id`。最後の owner の降格・無効化は 409 | [identity-and-access.md](identity-and-access.md) の 6.3 節 |
 | I-18 | SSO の振り分けに使える確認済みのドメインは、1 つのワークスペースだけ | `workspace_domains` の部分一意索引（ワークスペースをまたぐので `tenant_resolver` の関数で検査する） | 同 5.2 節 |
 | I-19 | スラッシュコマンドの名前はワークスペースで一意 | `UNIQUE (workspace_id, command)` | [apps.md](apps.md) の 9.2 節 |

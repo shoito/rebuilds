@@ -17,6 +17,8 @@ erDiagram
     repositories ||--o{ deletion_records : "purged as"
     owners ||--o{ legal_holds : "held"
     repositories ||--o{ legal_holds : "held"
+    owners ||--o{ enforcement_actions : "stopped by (one row per case)"
+    repositories ||--o{ enforcement_actions : "stopped by (one row per case)"
 
     outbox {
         bigint id PK
@@ -68,6 +70,14 @@ erDiagram
         text case_id
         timestamptz released_at
     }
+    enforcement_actions {
+        bigint id PK
+        text subject_type
+        bigint subject_id
+        text kind
+        text case_id
+        timestamptz ended_at
+    }
 ```
 
 ## テーブル
@@ -90,7 +100,7 @@ Event の出口。Relay が読んで SQS に送り、`relayed_at` を書く。�
 | `relayed_at` | timestamptz | YES | | |
 
 - PK：`id`。索引：`(id) WHERE relayed_at IS NULL` — Relay の取り出し。`(relayed_at)` — 掃除。
-- `repository.refs_updated` の順序は payload の `version`、PR の Event は `pull_request_events.seq` が持つ。SQS は順序を保証しないので、受け手がバージョンで並べ直す。
+- `repository.refs_updated` の順序は payload の `version`、PR の Event は `pull_request_events.seq` が持つ。SQS は順序を保証せず、同じ Event が二度届くこともある。ref の写しを持つ受け手は、並べ直さずに Git の今の ref を読む（[git-protocols.md](../git-protocols.md) の 5.4 節）。ほかの受け手は、`seq` で並べ直す。
 
 ### `audit_events`
 
@@ -179,13 +189,16 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 | `subject_type` | text | NO | | `repository`・`user`・`organization`・`issue`・`issue_comment`・`release` |
 | `subject_id` | bigint | NO | | |
 | `network_id` | bigint | YES | | リポジトリのとき |
-| `deleted_at` | timestamptz | NO | | |
-| `purge_after` | timestamptz | NO | | リポジトリは 90 日後、アカウントは直ちに、Issue は翌日 |
-| `purge_state` | text | NO | `'scheduled'` | `scheduled`・`running`・`done`・`held`・`cancelled`（復元） |
+| `deleted_at` | timestamptz | NO | | 削除の操作の時刻。アカウントと Organization は、依頼の時刻 |
+| `requested_by_id` | bigint | YES | | アカウントと Organization の時、依頼した人。始める時に、今も権限があるかを見る |
+| `reminded_at` | timestamptz | YES | | アカウントと Organization の時、前の日の知らせを、メールの送信の事業者へ渡せた時刻 |
+| `purge_after` | timestamptz | NO | | リポジトリは 90 日後、アカウントと Organization は 7 日後、Issue は翌日 |
+| `purge_state` | text | NO | `'scheduled'` | `scheduled`・`running`・`done`・`held`・`cancelled`（復元、依頼の取り消し） |
 | `purged_at` | timestamptz | YES | | |
 | `backup_expiry_at` | timestamptz | YES | | 消去＋35 日。バックアップの中から消える時刻 |
 
 - PK：`id`。UK：`(subject_type, subject_id) WHERE purge_state <> 'cancelled'`。
+- CHECK：アカウントと Organization は、`reminded_at` がなければ `running` と `done` にできない。知らせずに消し始めないためである（2026-12-24 に足した）。
 - 索引：`(purge_after) WHERE purge_state = 'scheduled'` — 消去のジョブの取り出し。
 - 消去のジョブは冪等にし、対象のテーブル・S3 の接頭辞・索引の一覧はスキーマの定義から得る。
 
@@ -206,3 +219,25 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 | `released_at` | timestamptz | YES | | |
 
 - PK：`id`。索引：`(subject_type, subject_id) WHERE released_at IS NULL` — 消去の前の確認。
+
+### `enforcement_actions`
+
+運用者の措置。ケースごとに 1 件 1 行。リポジトリの無効、アカウントの非表示と停止、Actions の一時停止は、終わっていない行から求める。出典：[security.md](../security.md) の 6 節。
+
+- 区分：P／分割：なし／保持：終わってから 1 年（`legal_holds` と同じ）。終わっていない行は消さない／S1：少ない（措置の件数）
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | bigint | NO | IDENTITY | |
+| `subject_type` | text | NO | | `repository`・`owner` |
+| `subject_id` | bigint | NO | | |
+| `kind` | text | NO | | リポジトリ：`repo_abuse`・`repo_legal`・`repo_dmca`。持ち主：`account_hide`・`account_suspend`・`actions_pause` |
+| `case_id` | text | NO | | 通知・検知・判断ごとに別の番号 |
+| `placed_by` | text | NO | | 運用者か、仕組みの名前 |
+| `placed_at` | timestamptz | NO | now() | |
+| `ended_by` | text | YES | | |
+| `ended_at` | timestamptz | YES | | |
+
+- PK：`id`。UK：`(subject_type, subject_id, kind, case_id)`。索引：`(subject_type, subject_id) WHERE ended_at IS NULL` — 状態を求める時。
+- CHECK：`subject_type IN (...)`、`kind IN (...)`、`(subject_type = 'repository') = (kind IN ('repo_abuse','repo_legal','repo_dmca'))`、`(ended_at IS NULL) = (ended_by IS NULL)`。
+- 書くトランザクションは、対象の行（`repositories`・`users`・`organizations`・`owner_actions_limits`）を `FOR UPDATE` でロックし、残っている行から状態を求めて、一緒に書く。`platform_audit_events` にも同じトランザクションで残す。

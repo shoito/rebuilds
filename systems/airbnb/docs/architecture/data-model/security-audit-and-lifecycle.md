@@ -287,7 +287,7 @@ vault の読み出しの全件の記録（利用者の経路を含む）。定�
 | 本人確認の結果 | `identity_verifications`・`person_keys` | V | 法務の結論まで消さない | `legal.kyc_result_retention_days` の後 |
 | 事業者のホストの表示の情報 | `host_business_details` | V | 閉じてから 1 年 | 鍵の破棄 |
 | 連絡先の平文 | `users.email_ct`・`phone_ct` | C | 退会まで | 主体の鍵（`contact`）の破棄 |
-| 連絡先の HMAC（退会の後） | `users.*_hmac` | C | 1 年（`suspended` は T&S の期間） | 列を消す |
+| 連絡先の HMAC（退会の後） | `users.*_hmac` | C | 1 年（停止の措置が残ったまま退会した時は T&S の期間） | 列を消す |
 | 予約のメッセージ | `messages`・`message_threads` | P | チェックアウト（予約のないものは最後のメッセージ）から 3 年 | 月の区切りの `DROP`（`retain_until`） |
 | 予約、事象、損害の請求、精算、決済 | `reservations` ほか | P・F | 10 年 | 仮名にして残す |
 | 保存した検索、閲覧の履歴 | `saved_searches`・`view_history` | O | 90 日 | 日次の削除 |

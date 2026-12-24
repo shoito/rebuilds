@@ -118,7 +118,8 @@ erDiagram
 | `display_name` | `text` | NOT NULL | — | |
 | `environment` | `text` | NOT NULL | — | `production`・`sandbox`・`monitoring`（社内の監視用。合成の給与の実行） |
 | `production_tenant_id` | `uuid` | NULL | — | sandbox の元の本番のテナント |
-| `state` | `text` | NOT NULL | `'implementing'` | `implementing`・`live`・`suspended`・`offboarding`・`deleted`（`migration` の種類は `implementing` の間だけ） |
+| `state` | `text` | NOT NULL | `'implementing'` | 進み。`implementing`・`live`・`offboarding`・`deleted`（`migration` の種類は `implementing` の間だけ） |
+| `suspended_at` | `timestamptz` | NULL | — | 運用者が止めた時刻。空でない間は、要求を受けない |
 | `tier` | `text` | NOT NULL | `'standard'` | `standard`・`large`・`dedicated_key`（費用のタグ、専用の鍵の選択肢） |
 | `calendar_tz` | `text` | NOT NULL | `'Asia/Tokyo'` | テナントの暦 |
 | `settings` | `jsonb` | NOT NULL | `'{}'` | 契約の機能（permission のフラグの元）、k の既定の上書き（3 以上）など |
@@ -126,6 +127,7 @@ erDiagram
 | `offboarded_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(slug)`。CHECK `environment IN (...)`、`state IN (...)`、`(environment = 'sandbox') = (production_tenant_id IS NOT NULL)`。
+- 進みと停止を、1 つの列に重ねない。重ねると、導入の途中で止めたテナントを開ける時に、どこへ戻すかが分からない（2026-12-24 に分けた）。止める理由が 2 つ以上になりうる操作を足す時は、理由ごとに行を持つ。
 - 保存：テナントの削除の後も行を残す（`state = 'deleted'`。監査の記録が指す）。
 
 ### 2.2 `tenant_hostnames`
@@ -191,7 +193,7 @@ erDiagram
 | `queue` | `text` | NOT NULL | — | 送り先のキュー |
 | `payload` | `jsonb` | NOT NULL | — | ID とコードだけ（個人情報の値を入れない） |
 | `trace_context` | `text` | NULL | — | W3C の `traceparent`（[observability.md](../observability.md) の 2 節） |
-| `relayed_at` | `timestamptz` | NULL | — | |
+| `relayed_at` | `timestamptz` | NULL | — | SQS に渡した時刻。受け手の処理が済んだ印ではない。リージョンの切り替えの後は、渡した行も送り直す（[infrastructure.md](../infrastructure.md) の 6.3 節） |
 
 - キー：PK `(id, created_at)`。
 - 索引：`(created_at) WHERE relayed_at IS NULL` — Relay の取り出し（最古の行の経過時間を監視。60 秒で呼び出し）。

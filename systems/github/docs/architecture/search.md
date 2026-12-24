@@ -70,8 +70,8 @@ push（デフォルトブランチ）─▶ Git ストレージ ─▶ outbox（
 ### 3.3 増分の索引
 
 - 対象のイベントは、デフォルトブランチの ref の更新、デフォルトブランチの変更、公開の種類の変更、リポジトリの移動・名前の変更・アーカイブ・削除。
-- `code_index_state (repo_id, indexed_commit, target_commit, status, lease_until, updated_at)` を持つ。イベントは `target_commit` を進めるだけにし、リポジトリごとに 60 秒の間に来た push をまとめる（本設計の値）。
-- 作業は `lease_until` で 1 台だけが取る。`target_commit` が作り終えた `indexed_commit` と違えば、作り直す。古いイベントが来ても、Git の現在の ref を読んで作るので、後退しない。
+- `code_index_state (repo_id, indexed_commit, target_commit, indexed_repo_version, target_repo_version, status, lease_until, updated_at)` を持つ。イベントは `target_commit` と `target_repo_version`（リポジトリの番号 `repositories.search_version`。5.3 節）を進めるだけにし、リポジトリごとに 60 秒の間に来た push をまとめる（本設計の値）。
+- 作業は `lease_until` で 1 台だけが取る。コミットか番号のどちらかが、作り終えたものと違えば、作り直す。公開の種類だけが変わったときは、コミットは同じで、番号だけが進む。権限の属性と番号は、作り始めに DB の writer から 1 つのスナップショットで読み、シャードに書く。古いイベントが来ても、Git の現在の ref を読んで作るので、後退しない。
 - 作り方：
   - 小さなリポジトリ（索引する内容が 100 MiB 未満）は、毎回すべてを作り直す。
   - 大きなリポジトリは、前の `indexed_commit` との差分から変わったファイルだけを作り直す（Zoekt の差分の索引（`zoekt-git-index -delta`。変わったファイルを古いシャードで墓石にする）を使う。機能があることは [cmd/zoekt-git-index](https://github.com/sourcegraph/zoekt/blob/main/cmd/zoekt-git-index/main.go) で 2026-09-26 に確かめたが、専用の文書がなく、成熟度は **未検証**。E6 の `code-search-zoekt-poc` で確かめる。使えなければ、大きなリポジトリも全体を作り直し、5 分の目標を例外として扱う）。
@@ -170,10 +170,12 @@ readable(u) = { 公開のリポジトリ }
 
 これを防ぐため：
 
-- **権限の属性を変えるトランザクションの中で、`search_exclusions (repo_id, issue_id NULL, reason, created_at, cleared_at)` に行を書く。** リポジトリの公開の種類・持ち主・enterprise の変更と削除は `repo_id` の行、Issue の移動は `issue_id` の行にする。
+- **権限の属性を変えるトランザクションの中で、`search_exclusions (repo_id, issue_id NULL, reason, repo_version, created_at, cleared_at)` に行を書く。** リポジトリの公開の種類・持ち主・enterprise の変更と削除は `repo_id` の行、Issue の移動は `issue_id` の行にする。同じトランザクションで `repositories.search_version` を 1 上げ、上げた後の値を `repo_version` に入れる。
 - すべての検索は、`cleared_at IS NULL` の `repo_id` と `issue_id` を、条件の `must_not` に入れる（4.2 節の `X`）。この表は小さい（索引の作り直しが済むまでの行だけ）ので、リクエストごとに DB から読む。
 - 除外の対象のリポジトリで、変更の後の権限で読める人も、作り直しが済むまで検索に出ない。安全の側に倒す。
-- 索引の作り直し（OpenSearch はそのリポジトリの文書の更新、Zoekt はシャードの作り直し）が両方で済んだら、`cleared_at` を書く。15 分を超えて残る行があれば、アラートを出す。
+- 索引の作り直しが両方で済んだら、`cleared_at` を書く。15 分を超えて残る行があれば、アラートを出す。「済んだ」は、次の 2 つで決める。
+  - OpenSearch：DB から一覧したそのリポジトリの文書をすべて書き終え（5.3 節）、行の `repo_version` より古い番号で作った文書が、検索で 1 件も見つからない。Issue の移動では、元の文書の tombstone が検索に反映されている。
+  - Zoekt：両方のノードが、行の `repo_version` 以上の番号で作ったシャードを読み込んでいる（削除では、割り当てがなくなっている）。コミットが同じかどうかでは決めない。公開の種類だけが変わったときは、前の公開の種類で作ったシャードも、コミットは同じだからである。
 - 非公開 → 公開の変更は、除外の表を使わない（遅れは「まだ出ない」だけで、漏洩ではない）。
 
 ### 4.4 読み直し（多層防御）
@@ -196,6 +198,7 @@ readable(u) = { 公開のリポジトリ }
 
 | 項目 | 中身 |
 | --- | --- |
+| 文書の ID | `{repo_id}:{issue_id}` |
 | `repo_id`、`owner_id`、`visibility`、`enterprise_id` | 権限の条件（4 節） |
 | `issue_id`、`number`、`kind`（issue / pr） | ID |
 | `title`、`body`、`comments_text` | 本文。`comments_text` はコメントを連結し、1 MiB で切る（既知の制限） |
@@ -205,7 +208,8 @@ readable(u) = { 公開のリポジトリ }
 | `parent_issue_id`、`review_state`、`review_requested_ids`、`reviewed_by_ids` | sub-issue、レビュー |
 | `created_at`、`updated_at`、`closed_at`、`merged_at` | 日時 |
 | `comments_count`、`reactions_count` | 並べ替え |
-| `search_version` | バージョン。`issues` の行の更新ごとに増える値 |
+| `repo_version` | 文書を作った時点の `repositories.search_version`（4.3 節の片付けの判定に使う） |
+| `search_version` | 文書のバージョン。`issues.search_version` と `repositories.search_version` の和（5.3 節） |
 
 **repos**
 
@@ -215,6 +219,7 @@ readable(u) = { 公開のリポジトリ }
 | `full_name`、`name`、`description`、`topics`、`readme`（先頭 64 KiB） | 本文 |
 | `language`、`license`、`stars`、`forks`、`size`、`archived`、`is_fork`、`is_template` | 属性 |
 | `created_at`、`pushed_at` | 日時 |
+| `repo_version`、`search_version` | 権限の属性の番号と、文書のバージョン（`repositories.search_version` と `repository_stats.search_version` の和） |
 
 - 解析：英語の語幹化（`english`）のフィールドを関連度に、ICU の分割と CJK の bigram のフィールドを一致の判定に使う。日本語の Issue も部分的に当たるようにする（Slack の Sudachi の方式は、MVP では採らない。検索の品質の指摘が続いたら見直す）。Amazon OpenSearch Service は ICU Analysis のプラグインを全てのドメインに含む（[Supported plugins](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/supported-plugins.html)、2026-09-26 に確認）。
 
@@ -224,13 +229,18 @@ readable(u) = { 公開のリポジトリ }
 API ─tx─▶ outbox ─▶ Relay ─▶ SQS search-index ─▶ search-indexer（TypeScript）─▶ OpenSearch
 ```
 
-- indexer はイベントを「きっかけ」として扱い、Issue の現在の状態を DB（reader）から読んで文書を作る。コメントのイベントも、Issue の文書全体を作り直す。
-- 書き込みは `search_version` を外部のバージョンとして書き、古いバージョンで新しいバージョンを上書きしない。
-- 削除は tombstone にし、7 日後に消す（Slack と同じ理由）。
+- indexer はイベントを「きっかけ」として扱い、Issue の現在の状態を DB（reader）から読んで文書を作る。番号と中身は、1 つのスナップショットで読む。コメントのイベントも、Issue の文書全体を作り直す。
+- **読んだ番号が、イベントの番号（まとめたときは、いちばん大きいもの）に届いていなければ、writer から読み直す。** 遅れた reader の中身で書くと、次にだれかがその Issue を変えるまで、最後のコメントが検索に出ない。
+- **文書に入る値を変えるトランザクションは、どの表の変更でも、`issues.search_version` を 1 上げて outbox に書く。** コメントの編集と削除、ラベルの付け外し、レビュー、リアクションも含む。ラベル・マイルストーン・種類の名前の変更は、付いている Issue が多いので、Worker が 1,000 件ずつ番号を上げて流す。
+- **文書のバージョンは、`issues.search_version` と `repositories.search_version` の和にする。** どちらも増えるだけなので、後の状態の和は必ず大きい。外部のバージョン（`version_type=external`）として書き、古い書き込みを捨てる。
+- リポジトリの番号は、文書とシャードに入るリポジトリの値（名前、公開の種類、持ち主、主な言語など）を変えるたびに 1 上げる。enterprise が変わったら、持ち主の全リポジトリで上げる。
+- **権限の属性か主な言語が変わったときと、リポジトリの削除・復元では、そのリポジトリの Issue を DB から一覧し、読み直して、文書を丸ごと書く。** `update_by_query` で公開の種類だけを書き換えることはしない。文書のバージョンが 1 つ進み（[Update by query](https://docs.opensearch.org/latest/api-reference/document-apis/update-by-query/)、2026-12-24 に確認）、次に届いたコメントの更新が、古いものとして捨てられるためである。索引から対象を選ぶことも、しない。まだ索引に入っていない Issue が漏れ、後から前の公開の種類で書かれる。
+- 上の書き込みの最後は `refresh=wait_for` で待ち、4.3 節の条件を確かめてから、除外の行を片付ける。
+- 削除は tombstone（`deleted = true`、本文は空）にし、7 日後に消す（Slack と同じ理由）。Issue の移動では、元の ID に tombstone（バージョンは元の和 + 1）を、新しい ID に文書を書く。番号はリポジトリごとに違うので、同じ ID で書き続けると、移動先の文書が古いものとして捨てられうる。
 - 同じ Issue へのイベントを 1 秒の間まとめ、数件をまとめて書く（最大 100 件、または 500 ms）。
+- **リージョンを切り替えた後と、東京へ戻した後は、索引を空から作り直す。** 新しいインデックスを作り、`repo_id` の範囲ごとに DB から読んで、上と同じバージョンで書く。その間のイベントも、同じインデックスに書く。東京に残った索引は使わない。失った変更の文書が、大きい番号で残っている（2026-12-24 に足した）。
 - `refresh_interval` は 1 秒。
 - 指標 `search_index_lag`（イベントの作成 → 書き込みの完了）の p99 が 10 秒を超える状態が 5 分続いたら、アラートを出す。
-- リポジトリの権限の属性の変更（4.3 節）では、そのリポジトリの全文書を `update_by_query` で書き換え、済んだら除外の表を片付ける。
 
 ### 5.4 クエリの構文
 
@@ -278,7 +288,7 @@ API ─tx─▶ outbox ─▶ Relay ─▶ SQS search-index ─▶ search-indexe
 
 ## 7. データの削除
 
-- リポジトリの削除：除外の表に書き（4.3 節）、Zoekt のシャードを割り当てから外して S3 から消し、OpenSearch はルーティングを付けた `delete_by_query` で消す。
+- リポジトリの削除：除外の表に書き（4.3 節）、Zoekt のシャードを割り当てから外して S3 から消し、OpenSearch の文書は tombstone に書き換える（5.3 節）。tombstone は、7 日後にルーティングを付けた `delete_by_query` で消す。すぐに `delete_by_query` で消すと、読み終えていた indexer の書き込みで、文書が戻りうる。
 - Issue の削除：tombstone（5.3 節）。
 - 利用者の削除：`author_id` などの ID は残し、表示の時に「ghost」に置き換える（[security.md](security.md) のデータのライフサイクル）。
 
@@ -286,7 +296,8 @@ API ─tx─▶ outbox ─▶ Relay ─▶ SQS search-index ─▶ search-indexe
 
 - 漏洩テスト（経路ごと）：非公開のリポジトリ、コラボレーターから外した直後、公開 → 非公開の直後、別の Organization へ移した直後、削除の直後に、コード検索・Issue の検索・リポジトリの検索の結果・件数・ハイライトのどれにも出ない。
 - 性質ベーステスト：`accessPredicate` と `can` の一致（4.1 節）、組み立てた要求が常に権限の条件を含む（5.4 節）、除外の表の行がある間はそのリポジトリが出ない。
-- バージョンの比較：任意の順序・重複のイベントを indexer に与えても、最終的な文書が DB の最新の状態と一致する。コードの索引は、任意の push の列の後で、`indexed_commit` がデフォルトブランチの ref と一致する（処理が追いついた後）。
+- バージョンの比較：任意の順序・重複のイベントを indexer に与え、reader を遅らせても、最終的な文書が DB の最新の状態と一致する。途中に、公開の種類の変更、Issue の移動、コメントの編集、ラベルの名前の変更を重ねても同じ。文書に入る値のどれを変えても、番号が上がる。コードの索引は、任意の push と公開の種類の変更の列の後で、`indexed_commit` がデフォルトブランチの ref と、シャードの番号が `repositories.search_version` と一致する（処理が追いついた後）。
+- 除外の片付け：任意の順序で、除外の行を片付けた後に、前の公開の種類の文書とシャードが、どちらの索引にもない。片付けた後に、変更の前に読んだ indexer の書き込みが届いても同じ。
 - 索引の対象の規則（3.1 節）：350 KiB、長い行、バイナリ、UTF-8 以外、vendored。
 - 構文：3.5 節と 5.4 節の各行。リテラルのない正規表現の拒否。
 

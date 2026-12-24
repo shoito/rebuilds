@@ -11,7 +11,7 @@
 | ファイル | 内容 | 表の数 | ER 図 |
 | --- | --- | --- | --- |
 | この文書 | 規約、全体の ER 図、表の索引、RLS の外の表と DB のロール、横断の不変条件、決めたこと | — | 1 |
-| [data-model/tenants-accounts-and-orgs.md](data-model/tenants-accounts-and-orgs.md) | テナント、アカウント（`auth`）、利用者、利用者の設定、グループ、ディレクトリ、ドメイン、SSO、SCIM、組織の設定、管理の役割、閲覧の許可、テナントの移り、S2 のディレクトリ | 22 | 2 |
+| [data-model/tenants-accounts-and-orgs.md](data-model/tenants-accounts-and-orgs.md) | テナント、アカウント（`auth`）、利用者、利用者の設定、グループ、ディレクトリ、ドメイン、SSO、SCIM、組織の設定、管理の役割、閲覧の許可、削除した人、組織への招待、テナントの移り、S2 のディレクトリ | 24 | 2 |
 | [data-model/calendars-and-acl.md](data-model/calendars-and-acl.md) | カレンダー、ACL、組織の共有の方針、カレンダーの一覧の項目 | 4 | 1 |
 | [data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) | 予定オブジェクト（マスター）、上書き、参加者、展開の索引。時刻の列と iCalendar の往復 | 4 | 1（＋概念図 1） |
 | [data-model/time-zones.md](data-model/time-zones.md) | ゾーンの使用の記録、tzdb の再計算の記録、`packages/tzdata`・`packages/holidays-jp` の形 | 2 | 1 |
@@ -25,7 +25,7 @@
 | [data-model/security-and-audit.md](data-model/security-and-audit.md) | テナントの監査、プラットフォームの監査、保持の表、法的な保全、全体の状態、照合の結果 | 7 | 1 |
 | [data-model/stores.md](data-model/stores.md) | Valkey、S3、SNS・SQS とメッセージ、Webhook、CalDAV のリソースと ETag、同期のトークン、Web Push、iTIP のメッセージ、IndexedDB、AppConfig、データのパッケージ | — | 1 |
 
-合計 99 表（`auth` の 6 表、`ops` の 26 表、S2 のディレクトリの 2 表を含む）。ER 図は全体図 1 つと、領域ごとの図 15 個の計 16 個。ほかに、繰り返しの予定が行になるまでの概念図 1 つ（[data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) の 1 節）。
+合計 101 表（`auth` の 6 表、`ops` の 26 表、S2 のディレクトリの 2 表を含む）。ER 図は全体図 1 つと、領域ごとの図 15 個の計 16 個。ほかに、繰り返しの予定が行になるまでの概念図 1 つ（[data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) の 1 節）。
 
 ## 2. 規約
 
@@ -35,7 +35,7 @@
 | --- | --- | --- | --- |
 | Aurora PostgreSQL 18（東京の主。大阪は Global Database の二次） | 予定オブジェクト、展開の索引、会議室・予約の区間、変更のログ、outbox、ACL、リマインダーの計画と記録、監査、`auth`・`ops` のスキーマ | 唯一の正本 | バックアップ・PITR・大阪への昇格（[infrastructure.md](infrastructure.md) の 6 節） |
 | Aurora（ディレクトリのクラスタ。S2 から） | `tenant_directory`、`account_directory`、`imip_address_directory` | 正本 | 同上（[ADR-0045](../decisions/0045-stage-up-criteria-tenant-sharding-and-cells.md)） |
-| Valkey（ElastiCache） | 合図の pub/sub、空き時間のキャッシュ、レート制限、書き込みの枠、Webhook の待ち、資格の写し、取り消しの一覧、失敗の数 | 正本ではない | 正しさは保たれる。遅くなるだけ（[data-model/stores.md](data-model/stores.md) の 1 節） |
+| Valkey（ElastiCache） | 合図の pub/sub、空き時間のキャッシュ、レート制限、書き込みの枠、資格の写し、取り消しの一覧、失敗の数 | 正本ではない | 正しさは保たれる。遅くなるだけ（[data-model/stores.md](data-model/stores.md) の 1 節） |
 | S3 | iMIP の生のメール、ICS の取り込み・書き出し・購読の本文、大きな iTIP の本文、保留の招待の本文、Web の資産、tzdata、監査ログの写し | 生のメールと ICS のファイルは正本（期限つき）。他は写し | バージョニングと大阪への複製（資産・tzdata） |
 | SNS・SQS | outbox から Worker へのきっかけ | 正本ではない | outbox と各表から送り直す |
 | AppConfig・CloudFront KeyValueStore | フラグ、`tzdata.active_version`、Web のバージョンの割合 | フラグの正本 | Terraform から作り直す |
@@ -114,7 +114,7 @@ CHECK (
 ```
 
 - `timestamp`（タイムゾーンなし）は、壁時計の時刻を値として持つためだけに使う。PostgreSQL の `AT TIME ZONE`・`timezone` の設定で変換しない（題材の `AGENTS.md`）。派生の値は `packages/tz` の `resolve()` で作って書く。
-- `tzdata_version` は `packages/tzdata` のバージョンの名前（`2026b-1`。[time-zones-and-holidays.md](time-zones-and-holidays.md) の 4.1 節）。バージョンの違う派生の値を比べない。例外は会議室の予約の行と予約の区間の「切り替えの窓」だけ（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。
+- `tzdata_version` は `packages/tzdata` のバージョンの名前（`2026b-1`。[time-zones-and-holidays.md](time-zones-and-holidays.md) の 4.1 節）。バージョンの違う派生の値を比べない。会議室の予約の行と予約の区間は、会議室・持ち主ごとにまとめて置き直す（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。
 - 時刻を持つ他の表（展開の索引、会議室の予約の行、検索の表、リマインダーの計画）は、派生の UTC と `tzdata_version` を写して持つ。どれも予定オブジェクトから作り直せる。
 - 予定でない時刻（作った時刻、期限など）は `timestamptz`（UTC）。名前は `<過去分詞>_at`、日付は `_on`・`_day`（パーティションの鍵）。
 - 壁時計の時刻の範囲（勤務の時間、予約ページの受け付けの時間）は `time` と IANA の TZID の組で持つ。
@@ -127,7 +127,7 @@ CHECK (
 | --- | --- | --- |
 | `UID` | `event_objects.uid` | そのまま |
 | `DTSTART`・`DTEND`・`DURATION` | 2.4 節の列と `duration_kind`・`duration_exact_s`・`duration_nominal` | 受けた形（DTEND か DURATION）で返す |
-| `RRULE` | `rrule`（正規化した文字列）と `rrule_json` | `rrule` |
+| `RRULE` | `rrule`（正規化した文字列）と `rrule_json`。`zoned` の `UNTIL` は壁時計の時刻に直す（[events-and-recurrence.md](events-and-recurrence.md) の 3.3 節） | `rrule`。`UNTIL` は UTC に直す |
 | `RDATE`・`EXDATE`（`EXRULE` は展開して `exdates`） | `rdates`・`exdates`（`recurrence_id` の形の配列。RDATE の PERIOD は `<recurrence_id>/<ISO 8601 の長さ>`） | 配列から作る。`EXRULE` は出さない |
 | `RECURRENCE-ID` | `event_overrides.recurrence_id`（マスターの TZID の壁時計に直した値） | マスターの TZID で出す |
 | `SUMMARY`・`LOCATION`・`DESCRIPTION` | `title`・`location`・`description` | そのまま |
@@ -142,7 +142,7 @@ CHECK (
 | `VALARM` | 自分の写しの `reminders`（`jsonb`）。取り込み・iMIP の VALARM は使わない（[reminders-and-notifications.md](reminders-and-notifications.md) の 4.1 節） | 持ち主の `reminders` から作る |
 | `RELATED-TO` | `related_to`（`split_from` と組で） | そのまま |
 | `X-<BRAND>-EVENT-TYPE` | `event_type` | `default` 以外で出す |
-| `VTIMEZONE` | 持たない。知っている TZID は本システムの tzdb で解く（[ADR-0013](../decisions/0013-external-timezone-definitions.md)） | 本システムの tzdb から作る |
+| `VTIMEZONE` | 持たない。知っている TZID は本システムの tzdb で解く（[ADR-0013](../decisions/0013-external-timezone-definitions.md)）。UTC で届いた値を読む時だけ使う | 本システムの tzdb から作る |
 | `PRODID`・`METHOD`・`VERSION`・`CALSCALE` | 持たない | `-//<Brand>//Calendar//JA` ほか |
 | 知らないプロパティと引数（`CATEGORIES`・`PRIORITY`・`GEO`・`RESOURCES`・`COMMENT`・他社の `X-` など）、`X-<BRAND>-ORIGINAL-RRULE`・`X-<BRAND>-ORIGINAL-TZID`・`X-<BRAND>-BOOKING-ID` | `x_props`（`jsonb`。`[{"c":"<構成要素>","l":"<折り返しを戻した 1 行>"}]`、32 KiB まで） | 原文の行を戻す。API には出さない |
 
@@ -153,17 +153,19 @@ CHECK (
 
 | 値 | 持つ場所 | 上がるとき | 使う所 |
 | --- | --- | --- | --- |
-| `event_objects.version` | 予定オブジェクト | マスター・上書き・参加者・自分の項目のどれかが変わるたび（1 ずつ） | ETag、`calendar_changes.object_version`、検索の表のバージョン、リマインダーの `plan_version` |
+| `event_objects.version` | 予定オブジェクト | マスター・上書き・参加者・自分の項目のどれかが変わるたび（1 ずつ。下の「番号を使い回さない」） | ETag、`calendar_changes.object_version`、検索の表のバージョン、リマインダーの `plan_version` |
 | `event_objects.sequence` | 予定オブジェクト | `SEQUENCE` を上げる変更（[ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md) の一覧）。DR の後の余白（`seq_margin_epoch`） | iTIP・iMIP |
 | `event_objects.organizer_version` | 参加者の写し | 主催者の写しの新しいバージョンを当てたとき（主催者の写しの `version` の値を写す） | 内部の新旧の判定 `(sequence, organizer_version)`、`Schedule-Tag` |
 | `occurrences.object_version` | 展開の索引の行 | その行が変わった時の予定オブジェクトのバージョン（[ADR-0010](../decisions/0010-occurrence-index-maintenance.md)） | 調査だけ。照合はバージョンでなく、その場の `expand()` との比べ |
-| `calendars.change_seq` | カレンダー | 予定・カレンダーの属性・ACL の変更ごと（書き込みのトランザクションの最初に行をロック） | 同期のトークン、CTag、空き時間のキャッシュ |
+| `calendars.change_seq` | カレンダー | 予定・カレンダーの属性・ACL の変更ごと（書き込みのトランザクションの最初に行をロック。下の「番号を使い回さない」） | 同期のトークン、CTag、空き時間のキャッシュ |
 | `calendars.floor_seq` | カレンダー | 変更のログの分割を落とす前、テナントの移り（7 節の D-11） | 410 の判定 |
 | `calendars.booking_seq`・`resources.booking_seq` | 予約ページの持ち主の主のカレンダー、会議室 | 予約の区間・会議室の予約の行の変更ごと | 枠と空き時間のキャッシュの鍵 |
 | `platform_state.sync_epoch` | 全体で 1 つ | DR の切り替え、時点への復元 | 同期のトークンの `epoch` |
+| `platform_state.dr_epoch` | 全体で 1 つ | DR の切り替え、時点への復元（どちらも書き込みを開ける前） | `version`・`change_seq` の跳び、`seq_margin_epoch` との比べ |
 | `org_sharing_policies.policy_version` | 組織 | 共有の方針の変更 | `view_hash` |
 | `users.calendar_list_seq` | 利用者 | カレンダーの一覧の項目の変更 | カレンダーの一覧の同期のトークン |
 
+- **番号を使い回さない**：リージョンの切り替えで最後の数秒を失うと、同じ番号が別の中身を指し、端末の ETag とぶつかる。`packages/writer` は、`version` を `greatest(前の値 + 1, dr_epoch × 2^32)`（新しい行の前の値は 0）、`change_seq` を `greatest(前の値, dr_epoch × 2^32) + n` で振る。`dr_epoch` は同じトランザクションで読む（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。
 - `change_seq` を振る書き込みは `packages/writer` だけで、`calendar_changes` と outbox を同じトランザクションで書く。`packages/writer` を通らない直接の `UPDATE`（`event_objects`・`event_overrides`・`event_attendees`・`calendars`・`calendar_acl`・`calendar_changes`）は、DB のロールの権限で拒む（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)）。`packages/writer` だけが使う書き込みのロールと読み出しのロールの分け方は、E1 の `writer-skeleton` で決める（8 節）。
 
 ### 2.7 パーティション
@@ -192,7 +194,7 @@ CHECK (
 
 | 形 | 使う表 | 規則 |
 | --- | --- | --- |
-| **ごみ箱** | `event_objects`（`trashed_at`、30 日） | 消した予定は `trashed_at` を立て、`deleted_event_objects` に墓標を書き、`calendar_changes` に `delete` を載せる。30 日後に `lifecycle` が `packages/writer` で行と上書き・参加者を消す。戻すと墓標を消して `upsert` を載せる（D-13） |
+| **ごみ箱** | `event_objects`（`trashed_at`、30 日） | 消した予定は `trashed_at` を立て、`deleted_event_objects` に墓標を書き、`calendar_changes` に `delete` を載せる。30 日後に `lifecycle` が `packages/writer` で行と上書き・参加者を消す。戻すと墓標を消して `upsert` を載せる（D-13）。UID の一意の制約（I-10）はごみ箱の行にもかかるので、同じ UID の予定が書かれたら（CalDAV の `PUT`、ICS の取り込み）、新しい行を作らず、その行を戻して中身を置き換える。`version` と `SEQUENCE` は続きから上げる |
 | **状態で残す** | 参加者の写しの `copy_state = cancelled`（30 日）、`booking_reservations.status = released`、`bookings.status`、`ics_subscriptions.state = disabled` | 記録として残し、期限で消す |
 | **物理削除** | 設定の表、資格の表、`caldav_hrefs` | 消すと同時に消す。資格は `revoked_at` を立ててから期限で消す |
 | **時間で消す** | 2.7 節の分割の表、期限の列を持つ表（`*_idempotency`、`itip_dedupe`、`pending_invitations`、`unverified_replies`、`deleted_event_objects`） | 分割を落とすか、1 日 1 回の削除のジョブ |
@@ -356,6 +358,8 @@ erDiagram
 | `org_settings` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 10 節 |
 | `admin_role_assignments` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 13 節 |
 | `admin_access_grants` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 14 節、ADR-0037 |
+| `removed_users` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 15 節 |
+| `org_invitations` | 内 | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 8.2 節 |
 | `tenant_moves` | 内（行き先の組織） | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 7 節 |
 | `moved_event_objects` | 外（`ops`） | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | 同 7.1 節 |
 | `tenant_directory`・`account_directory` | 外（S2 のディレクトリ） | [tenants-accounts-and-orgs](data-model/tenants-accounts-and-orgs.md) | [infrastructure.md](infrastructure.md) の 11.1 節 |
@@ -411,7 +415,7 @@ erDiagram
 | `legal_hold_rows` | 内 | [security-and-audit](data-model/security-and-audit.md) | ADR-0042 |
 | `platform_audit_events`・`retention_policies`・`legal_holds`・`platform_state`・`reconciliation_findings` | 外（`ops`） | [security-and-audit](data-model/security-and-audit.md) | [security.md](security.md) の 6・9 節、[infrastructure.md](infrastructure.md) の 6.3 節、[observability.md](observability.md) の 4 節 |
 
-- `auth` の 6 表、`ops` の 26 表、S2 の 2 表を含めて 99 表。
+- `auth` の 6 表、`ops` の 26 表、S2 の 2 表を含めて 101 表。
 - 展開の索引の形の変更の間だけ、影の表 `occurrences_v<N>` と列 `event_objects.indexed_through_v<N>` を足す（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。数に含めない。
 
 ## 5. RLS の外の表と DB のロール
@@ -425,7 +429,7 @@ erDiagram
 | `auth` | `user`・`session`・`account`・`verification`・`passkey`、`app_passwords` | ログインの主体と資格 | `auth` | `auth` |
 | `ops` | `tenants` | テナントの種類・状態 | 全ロール | `auth`（作成）、`tenant_move`、`maintenance` |
 | `ops` | `principal_directory` | 正規化したメールアドレス・ドメイン → `(tenant_id, kind, id)` | `auth`、`resolver`、`itip_delivery`、`freebusy` | `app`（自分のテナントの行だけを書くことは `packages/writer` が確かめる） |
-| `ops` | `platform_state`、`platform_audit_events`、`retention_policies`、`legal_holds` | 全体の状態・監査・保持 | `maintenance`、監査のロール | `maintenance`（`platform_audit_events` は全ロールが追記だけ） |
+| `ops` | `platform_state`、`platform_audit_events`、`retention_policies`、`legal_holds` | 全体の状態・監査・保持 | `maintenance`、監査のロール。`platform_state` は全ロール | `maintenance`（`platform_audit_events` は全ロールが追記だけ。`platform_state.reminder_planned_through` の列は `app`） |
 | `ops` | `booking_slug_directory`、`booking_manage_directory`、`ics_publish_token_directory`、`imip_address_directory`、`oauth_client_directory`、`oauth_token_directory`、`moved_event_objects` | 鍵 → `tenant_id` と ID | `resolver`、`itip_delivery` | `app`（同上）、`tenant_move` |
 | `ops` | `reminder_plans`、`reminder_plan_heads`、`reminder_deliveries`、`reminder_shard_leases` | ID・時刻・方法・状態 | `reminder_clock` | `reminder_clock`、`app`（`reminder-planner` が計画の行を書く） |
 | `ops` | `tenant_tz_usage`、`tz_recompute_runs` | TZID と数 | `tz_maintenance` | `app`（`tenant_tz_usage` の追記）、`tz_maintenance` |
@@ -445,6 +449,7 @@ erDiagram
 | `auth` | `auth` | `auth` スキーマ、`ops.tenants` の作成、`principal_directory` の読み出し。個人のテナントを作るときだけ、そのテナントのコンテキストで `users`・`calendars`・`calendar_list_entries` の `INSERT` | X6 の一部 |
 | `relay` | `relay` | `outbox` の読み出しと送った行の削除だけ（全テナント。専用の RLS のポリシー） | X10 |
 | `ics_scheduler` | `worker-ics-apply` の予定のジョブ（`ics-fetcher` は DB に触れない） | `ops.ics_fetch_schedule` の読み書き | X11 |
+| `push_dispatch` | `worker-push`（`push-sender` は DB に触れない） | `push_channels`・`push_deliveries` の、ID・番号・状態・時刻の列の読み書き（全テナント。専用の RLS のポリシー） | X12 |
 | `itip_delivery` | `worker-itip-delivery` | 受け手のテナントのコンテキストで `packages/writer` の関数 | X1 |
 | `freebusy` | `api`、`booking` | 関数 `freebusy_for` の実行だけ | X2 |
 | `shared_calendar_access` | `api`、`caldav` | カレンダーのテナントのコンテキストでの読み出し、X4 は `packages/writer` | X3・X4 |
@@ -464,19 +469,19 @@ erDiagram
 | # | 不変条件 | 守り方 | 決めた場所 |
 | --- | --- | --- | --- |
 | I-1 | **会議室の二重予約なし**：同じ会議室の `accepted` の予約の行は重ならない | `resource_bookings` の `EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &&) WHERE (status = 'accepted')`。重なりは `needs_review` にして制約の外へ（自動で辞退しない）。毎時の照合 `room_overlap_total` が 0。PROP-ROOM-001 | [ADR-0019](../decisions/0019-room-booking-rows-and-recurring-acceptance.md)、[ADR-0020](../decisions/0020-room-approval-and-needs-review.md) |
-| I-2 | **予約ページの重なりなし**：同じ持ち主の `held`・`confirmed` の区間は重ならない（後ろの間の時間を含む） | `booking_reservations` の `EXCLUDE USING gist (tenant_id WITH =, host_user_id WITH =, span WITH &&) WHERE (status IN ('held','confirmed'))` | [ADR-0033](../decisions/0033-booking-creation-and-exclusion.md) |
+| I-2 | **予約ページの重なりなし**：同じ持ち主の `held`・`confirmed` の区間は重ならない（後ろの間の時間を含む） | `booking_reservations` の `EXCLUDE USING gist (tenant_id WITH =, host_user_id WITH =, span WITH &&) WHERE (status IN ('held','confirmed'))`。tzdb の再計算での重なりは `needs_review` にして制約の外へ。PROP-BOOK-001・006 | [ADR-0033](../decisions/0033-booking-creation-and-exclusion.md) |
 | I-3 | **主催者の写しが正**：参加者の写しの共有の項目は、内部の iTIP（`REQUEST`・`CANCEL`）を当てる時だけ変わる | `packages/writer` の参加者の写しの経路は自分の項目の列だけを書く。API・CalDAV は 403。毎日の写しの照合 | [ADR-0006](../decisions/0006-organizer-and-attendee-copies.md) |
-| I-4 | **`change_seq` はカレンダーごとに単調で欠けない。** 予定・カレンダー・ACL の変更はすべて `calendar_changes` に 1 行ずつ載る | カレンダーの行の `UPDATE ... SET change_seq = change_seq + n RETURNING` を書き込みの最初に行い、同じトランザクションで `calendar_changes` と outbox を書く。直接の `UPDATE` は列の権限で拒む。5 分ごとの `change_seq_gap_total` が 0 | [ADR-0005](../decisions/0005-change-log-and-sync-tokens.md) |
+| I-4 | **`change_seq` はカレンダーごとに単調で欠けない**（DR の切り替えの後の 1 回の跳びを除く。I-27）。予定・カレンダー・ACL の変更はすべて `calendar_changes` に 1 行ずつ載る | カレンダーの行の `UPDATE ... SET change_seq = change_seq + n RETURNING` を書き込みの最初に行い、同じトランザクションで `calendar_changes` と outbox を書く。直接の `UPDATE` は列の権限で拒む。5 分ごとの `change_seq_gap_total` が 0 | [ADR-0005](../decisions/0005-change-log-and-sync-tokens.md) |
 | I-5 | `floor_seq ≤ 残っている最小の seq`。`floor_seq` より古いトークンは 410 | 分割を落とすジョブが、落とす前に `floor_seq` を上げる | [ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)、[sync-and-caldav.md](sync-and-caldav.md) の 4.1 節 |
 | I-6 | **リマインダーは高々 1 回**：（受け手, 予定オブジェクト, `recurrence_id`, 方法, 分, 回の開始）ごとに送信の記録は 1 行。バージョンは鍵に入れない | `reminder_deliveries` の一意の鍵への `INSERT ... ON CONFLICT DO NOTHING` に成功したものだけを送る。送る時に回の開始を確かめ直す。PROP-REM-001 | [ADR-0029](../decisions/0029-reminder-clock-buckets-and-timer-wheel.md)、[ADR-0030](../decisions/0030-reminder-planning-horizon-and-replan.md) |
-| I-7 | **tzdb のバージョンの一貫**：派生の UTC を持つ行は必ず `tzdata_version` を持ち、バージョンの違う値を比べない（例外は切り替えの窓の排他の制約）。採用から 24 時間後に古いバージョンの行は 0 | 2.4 節の CHECK。再計算のジョブ、`stale_tzdata_rows` の監視。全サービスは AppConfig の 1 つの値で同じバージョン | [ADR-0002](../decisions/0002-time-representation.md)、[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)、[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md) |
+| I-7 | **tzdb のバージョンの一貫**：派生の UTC を持つ行は必ず `tzdata_version` を持ち、バージョンの違う値を比べない。採用から 24 時間後に、計算し直しの対象の予定オブジェクト（マスターと上書き）に古いバージョンは 0 | 2.4 節の CHECK。再計算のジョブ、`stale_tzdata_rows` の監視。全サービスは AppConfig の 1 つの値で同じバージョン | [ADR-0002](../decisions/0002-time-representation.md)、[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)、[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md) |
 | I-8 | **展開の索引 ＝ `expand()`**：範囲（`[today − 31 日, indexed_through]`）の中の行の集合は、その場の `expand()` の結果と一致する。`copy_state ≠ active` か `status = cancelled` の予定は行を持たない | 書き込みは前後の `expand()` の差分だけ。毎時 10,000 件の照合で不一致 0。不一致は索引だけを作り直す | [ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md)、[ADR-0010](../decisions/0010-occurrence-index-maintenance.md) |
 | I-9 | **回の識別子は壁時計**：`recurrence_id` は tzdb の更新で変わらない。UTC で作らない | 2.2 節の形。`packages/recurrence` の性質ベーステスト | [ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md) |
 | I-10 | 1 つのカレンダーの中で UID は一意。1 つの予定オブジェクトは 1 つのカレンダーだけにある | `UNIQUE (tenant_id, calendar_id, uid)` | [ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md)、[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md) |
 | I-11 | **写しの新旧**：参加者の写しの `(organizer_sequence, organizer_version)` は単調に増える。古い・同じメッセージは効かない。`msg_id` は受け手のテナントで 1 回だけ効く | `itip_dedupe` の主キー、`itip-delivery` の比べ（DT-ITIP-001） | [ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md) |
-| I-12 | 出欠を戻した後の古い返事は効かない：`reply_sequence < reset_sequence` の返事は捨てる | `event_attendees` の列の比べ | [ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md) |
+| I-12 | 出欠を戻した後の古い返事は効かない：`reply_sequence < reset_sequence` の返事は捨てる。取り消した回は、返事でよみがえらない | `event_attendees` の列の比べ、DT-ITIP-001 の行 9・14。PROP-ITIP-007 | [ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md) |
 | I-13 | `SEQUENCE` は UID ごとに減らない。DR の余白は `epoch` ごとに 1 回 | `seq_margin_epoch` | [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md) |
-| I-14 | **テナントの分離**：5.1 節にない表は `tenant_id` と FORCE RLS を持つ。RLS の外の表は予定の中身を持たない。テナントをまたぐのは X1〜X11 のロールと関数だけ | マイグレーションの CI、性質ベーステスト（2 テナントで他方が読めない） | [ADR-0004](../decisions/0004-tenancy-and-rls.md) |
+| I-14 | **テナントの分離**：5.1 節にない表は `tenant_id` と FORCE RLS を持つ。RLS の外の表は予定の中身を持たない。テナントをまたぐのは X1〜X12 のロールと関数だけ | マイグレーションの CI、性質ベーステスト（2 テナントで他方が読めない） | [ADR-0004](../decisions/0004-tenancy-and-rls.md) |
 | I-15 | **権限は 1 つの関数**：返す予定は必ず `redact()` を通る。検索の表の `doc` は `FULL` の段の文字列だけ | `packages/policy` の外の権限の条件の lint、応答の監査の不一致 0 | [ADR-0021](../decisions/0021-effective-role-and-redact-table.md)、[ADR-0034](../decisions/0034-search-pg-bigm-acl-aware.md) |
 | I-16 | 公開範囲はマスターだけが持つ。上書きは持たない | `event_overrides` に `visibility` の列を作らない | [ADR-0021](../decisions/0021-effective-role-and-redact-table.md) |
 | I-17 | 会議室の予約の行と予約の区間は、展開の索引の範囲（今から 548 日）の中だけ。`indexed_through` より先の会議室の予約を受けない | `packages/writer` の確かめ、`expander.advance` が端を進める | [ADR-0019](../decisions/0019-room-booking-rows-and-recurring-acceptance.md) |
@@ -489,6 +494,7 @@ erDiagram
 | I-24 | 組織に `super_admin` が 1 人以上 | `packages/writer` のロックの中の確かめ | [ADR-0037](../decisions/0037-admin-roles-delegation-and-event-access.md) |
 | I-25 | 上限：上書き 1,000、RDATE 1,000、EXDATE 5,000、直接の参加者 1,000 | CHECK（`cardinality`）と `packages/writer` の数え | [ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md) |
 | I-26 | Aurora が正本。Valkey・SQS・S3 の写し・端末の IndexedDB を失っても、Aurora から作り直せる（例外は期限つきの生のメールと ICS のファイル） | 配信の経路に状態を持たせない | [README.md](README.md) の 1.2 節 |
+| I-27 | 前に出した `version`・`change_seq` を、別の中身に使わない。リージョンの切り替えで最後の数秒を失っても同じ | `packages/writer` が、切り替えの後の最初の書き込みで `dr_epoch × 2^32` まで跳ぶ（2.6 節）。PROP-SYNC-003 | [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md) |
 
 ## 7. この統合で決めたこと（2026-10-04）
 
@@ -528,6 +534,7 @@ erDiagram
 | D-30 | ICS の購読の取得の予定を `ops.ics_fetch_schedule` に写し、ADR-0004 の経路 X11（`ics_scheduler`）で読む | 30 万テナントを順に回して 5 分ごとに `next_fetch_at` を探すのは重い | [ADR-0004](../decisions/0004-tenancy-and-rls.md)、[data-model/sync-caldav-and-ics.md](data-model/sync-caldav-and-ics.md) |
 | D-31 | テナントをまたぐ共有のカレンダーの既定のリマインダーの購読者は X4 の経路で書く。X4 が無効の間は計画しない | 経路を増やさない | [data-model/reminders-and-notifications.md](data-model/reminders-and-notifications.md) |
 | D-32 | 予約者の個人情報の暗号文の鍵は `app-secrets`、暗号化のコンテキスト `booking-pii`。S2 のディレクトリの表を ADR-0004 の一覧に載せた | 鍵の表と RLS の外の表の一覧に欠けていた | [ADR-0041](../decisions/0041-encryption-keys-and-secret-storage.md)、[ADR-0004](../decisions/0004-tenancy-and-rls.md) |
+| D-33（2026-12-24 に足した） | 予約の行を計算したバージョンの印を、会議室は `resources.booking_tzdata_version`、予約ページの持ち主は主のカレンダーの `calendars.booking_tzdata_version` に持つ | tzdb の切り替えの後、`expander` と最初の書き込みのどちらが先でも、会議室（持ち主）の行を 1 回で置き直せる。行ごとの `tzdata_version` だけでは、毎回すべての行を読まないと分からない | [ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)、[rooms-and-resources.md](rooms-and-resources.md) の 8 節 |
 
 ## 8. 持ち越し
 

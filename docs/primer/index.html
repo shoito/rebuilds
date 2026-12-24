@@ -23,7 +23,7 @@
 <meta name="description" content="rebuilds の設計の文書を読む前に知っておくとよい、題材に共通する前提知識。">
 <meta name="primer-home" content="../../index.html">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/primer.css">
+<link rel="stylesheet" href="assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
@@ -43,6 +43,35 @@
   <section class="s" id="what">
     <h2>このリポジトリは何か</h2>
     <p>既存の SaaS を「AI のコーディングエージェントを主な作り手として作り直すなら、どう設計するか」を記録しています。<strong>置いてあるのは設計の文書だけ</strong>で、実装のコードはありません（<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0005-design-record-repository.md">ADR-0005</a>）。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左の rebuilds には architecture と decisions、intent.md、quality.md と runbooks の設計の文書だけがある。右の題材の開発リポジトリには changes の spec.md と plan.md、コードとテストと CI、実装済みの正本の specs がある。changes は rebuilds の設計を参照し、実装でコードに、アーカイブで specs に進む">
+        <rect x="20" y="20" width="350" height="210" rx="8" class="v-zone"/>
+        <text x="32" y="40" class="v-small">rebuilds（設計の記録）</text>
+        <rect x="50" y="56" width="290" height="44" rx="6" class="v-box v-accent"/>
+        <text x="195" y="83" class="v-mid v-mono">architecture/・decisions/</text>
+        <rect x="50" y="116" width="290" height="44" rx="6" class="v-box"/>
+        <text x="195" y="143" class="v-mid v-mono">intent.md</text>
+        <rect x="50" y="176" width="290" height="44" rx="6" class="v-box"/>
+        <text x="195" y="203" class="v-mid v-mono">quality.md・runbooks/</text>
+        <rect x="430" y="20" width="350" height="210" rx="8" class="v-zone"/>
+        <text x="442" y="40" class="v-small">題材の開発リポジトリ</text>
+        <rect x="450" y="56" width="310" height="44" rx="6" class="v-box v-accent"/>
+        <text x="605" y="83" class="v-mid"><tspan class="v-mono">changes/</tspan>：spec.md（差分）・plan.md</text>
+        <rect x="450" y="160" width="140" height="56" rx="6" class="v-box"/>
+        <text x="520" y="184" class="v-mid">コード</text>
+        <text x="520" y="204" class="v-mid v-small">テスト・CI</text>
+        <rect x="610" y="160" width="150" height="56" rx="6" class="v-box v-ok"/>
+        <text x="685" y="184" class="v-mid v-mono">specs/</text>
+        <text x="685" y="204" class="v-mid v-small">実装済みの正本</text>
+        <path d="M340,78 H446" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="400" y="70" class="v-mid v-label">参照</text>
+        <path d="M520,100 V156" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="528" y="133" class="v-label">実装する</text>
+        <path d="M685,100 V156" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="693" y="133" class="v-label">アーカイブ</text>
+      </svg>
+      <figcaption>ここにあるのは設計の文書だけ。spec の差分・コード・CI は、題材ごとの開発リポジトリに置く</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>振る舞いは本家に寄せる</h3><p>使い心地や API の形は本家を手本にします。</p></div>
       <div class="card" data-frag><h3>名前は本家のものを使わない</h3><p>ヘッダー・トークンの接頭辞・ドメインは <code>&lt;brand&gt;</code> と書きます（ADR-0006）。</p></div>
@@ -64,27 +93,99 @@
       <tr><td><code>roadmap.md</code></td><td>どの順で作るか。Epic と Story</td><td>PM</td></tr>
     </table>
     <div class="callout key"><span class="label">おすすめの読む順</span>intent → architecture/README → 気になる領域の文書 → その領域の ADR → data-model。</div>
+    <p class="hint">intent.md と ADR の見出しは英語です。Problem＝解く問題、Proposed outcome＝目指す結果、Non-goals＝やらないこと、Open questions＝まだ決まっていない問い。ADR は Context＝背景、Options＝比べた案、Decision＝決めたこと、Consequences＝結果として起きること、Confirmation＝確かめ方。</p>
   </section>
 
   <section class="s" id="lifecycle">
     <h2>開発の流れ（AI-Native SDLC）</h2>
     <p>各段は、次の段が読める成果物をコミットします。エージェントは草案と実装を担い、<strong>承認は人間のロールの持ち主</strong>がします。</p>
-    <div class="stepper">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="Plan（intent.md）から PM の受理で Design（spec.md と ADR）へ、PM と QA の承認で Build（plan.md とコード）へ、Dev のレビューで Test（確認ループと CI）へ、QA の受け入れで Deploy（フラグで段階的に）へ、Ops と PM の判断で Maintain（監視と SLO）へ進む。Maintain は逸脱やインシデントを新しい intent として Plan に戻す。Deploy の最後の PR で差分を specs の正本へアーカイブする">
+        <rect x="20" y="40" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="110" y="64" class="v-mid v-strong">Plan</text>
+        <text x="110" y="84" class="v-mid v-small">intent.md</text>
+        <rect x="310" y="40" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="64" class="v-mid v-strong">Design</text>
+        <text x="400" y="84" class="v-mid v-small">spec.md（差分）・ADR</text>
+        <rect x="600" y="40" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="690" y="64" class="v-mid v-strong">Build</text>
+        <text x="690" y="84" class="v-mid v-small">plan.md → コード</text>
+        <rect x="600" y="210" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="690" y="234" class="v-mid v-strong">Test</text>
+        <text x="690" y="254" class="v-mid v-small">確認ループ・CI・eval</text>
+        <rect x="310" y="210" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="400" y="234" class="v-mid v-strong">Deploy</text>
+        <text x="400" y="254" class="v-mid v-small">フラグで段階的に出す</text>
+        <rect x="20" y="210" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="110" y="234" class="v-mid v-strong">Maintain</text>
+        <text x="110" y="254" class="v-mid v-small">監視・SLO</text>
+        <rect x="310" y="124" width="180" height="44" rx="6" class="v-box v-muted"/>
+        <text x="400" y="151" class="v-mid v-small">アーカイブ：specs/ へ</text>
+        <path d="M200,68 H306" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="253" y="60" class="v-mid v-label">PM が受理</text>
+        <path d="M490,68 H596" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="543" y="60" class="v-mid v-label">PM・QA が承認</text>
+        <path d="M690,96 V206" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="680" y="156" class="v-end v-label">Dev がレビュー</text>
+        <path d="M600,238 H494" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="547" y="230" class="v-mid v-label">QA が受け入れ</text>
+        <path d="M310,238 H204" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="257" y="230" class="v-mid v-label">Ops・PM</text>
+        <path d="M110,210 V100" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <text x="120" y="160" class="v-label">新しい intent</text>
+        <path d="M400,210 V172" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="410" y="196" class="v-label">最後の PR</text>
+        <text x="400" y="304" class="v-mid v-small">矢印は人間のロールの承認。エージェントは箱の中（草案・実装・確認ループ）を担う</text>
+      </svg>
+      <figcaption>6 つの段は輪になっている。運用で見つけた逸脱は、新しい intent として最初の段に戻る</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li><strong>Plan</strong>：<code>intent.md</code> で問題と望む結果を書く。PM が受理する。</li>
         <li><strong>Design</strong>：<code>spec.md</code>（差分）に要件を書く。必要なら ADR と <code>quality.md</code>。PM と QA が承認する。</li>
         <li><strong>Build</strong>：<code>plan.md</code> を書き、承認されたら実装する。Dev がレビューする。</li>
         <li><strong>Test</strong>：エージェントが自分で確認ループを回し、CI を通す。QA が受け入れる。</li>
-        <li><strong>Deploy</strong>：デプロイし、フィーチャーフラグで段階的にリリースする。Ops が本番を承認する。</li>
+        <li><strong>Deploy</strong>：デプロイし、<a class="t" href="#g-flag">フィーチャーフラグ</a>で段階的にリリースする。Ops が本番を承認し、PM がリリースを判断する。最後の PR で、差分を <code>specs/</code> の正本へ反映する（アーカイブ）。</li>
         <li><strong>Maintain</strong>：監視と SLO。逸脱やインシデントは、新しい intent として起票する。</li>
       </ol>
     </div>
-    <p>変更が小さければ、全部の成果物は要りません。typo は PR だけ、新しい Epic は intent・spec・plan・ADR・quality まで、と規模で重さを変えます。</p>
+    <p>すべての変更に、全部の成果物は要りません。重さは変更の規模で決めます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="規模ごとに要る成果物の表。軽微（typo・依存の更新）は PR だけ。小（バグ修正）は plan.md。標準（Story 1 件）は plan.md と spec.md。大（新しい Epic など）は plan.md、spec.md、intent.md、ADR、quality.md のすべて">
+        <rect x="20" y="20" width="760" height="212" rx="8" class="v-box"/>
+        <path d="M20,60 H780 M20,103 H780 M20,146 H780 M20,189 H780" class="v-line"/>
+        <path d="M260,20 V232 M364,20 V232 M468,20 V232 M572,20 V232 M676,20 V232" class="v-line"/>
+        <text x="36" y="46" class="v-small">規模（例）</text>
+        <text x="312" y="46" class="v-mid v-mono">plan.md</text>
+        <text x="416" y="46" class="v-mid v-mono">spec.md</text>
+        <text x="520" y="46" class="v-mid v-mono">intent.md</text>
+        <text x="624" y="46" class="v-mid v-mono">ADR</text>
+        <text x="728" y="46" class="v-mid v-mono">quality.md</text>
+        <text x="36" y="87" class="v-strong">軽微</text>
+        <text x="84" y="87" class="v-small">typo・依存の更新</text>
+        <text x="276" y="87" class="v-small">PR だけ（ほかの成果物は要らない）</text>
+        <text x="36" y="130" class="v-strong">小</text>
+        <text x="84" y="130" class="v-small">バグ修正</text>
+        <text x="36" y="173" class="v-strong">標準</text>
+        <text x="84" y="173" class="v-small">Story 1 件の機能</text>
+        <text x="36" y="216" class="v-strong">大</text>
+        <text x="84" y="216" class="v-small">新しい Epic など</text>
+        <circle cx="312" cy="125" r="8" class="v-dot v-ok"/>
+        <circle cx="312" cy="168" r="8" class="v-dot v-ok"/>
+        <circle cx="416" cy="168" r="8" class="v-dot v-ok"/>
+        <circle cx="312" cy="211" r="8" class="v-dot v-ok"/>
+        <circle cx="416" cy="211" r="8" class="v-dot v-ok"/>
+        <circle cx="520" cy="211" r="8" class="v-dot v-ok"/>
+        <circle cx="624" cy="211" r="8" class="v-dot v-ok"/>
+        <circle cx="728" cy="211" r="8" class="v-dot v-ok"/>
+      </svg>
+      <figcaption>規模が上がるほど、先に書く成果物が増える階段になる。小の plan.md には回帰テストを書く</figcaption>
+    </figure>
   </section>
 
   <section class="s" id="adr">
     <h2>ADR：決定の記録</h2>
-    <p>アーキテクチャに影響する選択は、<a class="t" href="#g-adr">ADR</a> に残します。形式は MADR で、次の節を持ちます。</p>
+    <p>アーキテクチャに影響する選択は、<a class="t" href="#g-adr">ADR</a> に残します。形式は <a class="t" href="#g-madr">MADR</a> を簡略にしたもので、次の節を持ちます。</p>
     <div class="tabs">
       <div data-tab="Context"><p>何が問題で、何に縛られているか。</p></div>
       <div data-tab="Options"><p>検討した選択肢。たいてい 2〜4 個。</p></div>
@@ -92,52 +193,127 @@
       <div data-tab="Consequences"><p>良くなることと、引き受けるコスト。</p></div>
       <div data-tab="Confirmation"><p>決定が守られていることを、どう確かめるか。</p></div>
     </div>
-    <div class="callout"><span class="label">決定を変えるとき</span>確定した ADR の本文は書き換えず、日付つきの注記（<code>&gt; 2026-09-28 の注記：…</code>）を足すか、新しい ADR で置き換えます。文書の中で「注記」を見かけたら、後から決定が補われた印です。</div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左は accepted の ADR の Decision を上書きする場合で、退けた案と理由が古いまま残り、なぜ変えたかが消える。右は古い ADR を superseded にして本文を残し、新しい ADR が理由を書く場合で、いつ、なぜ変わったかを追える">
+        <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
+        <text x="205" y="50" class="v-mid v-title v-ng">本文を書き換える</text>
+        <rect x="60" y="72" width="290" height="56" rx="6" class="v-box"/>
+        <text x="205" y="96" class="v-mid">accepted の ADR</text>
+        <text x="205" y="116" class="v-mid v-small">Decision を A から B に上書き</text>
+        <text x="205" y="158" class="v-mid">A を選んだ理由が消える</text>
+        <text x="205" y="182" class="v-mid">B に変えた理由も残らない</text>
+        <text x="205" y="210" class="v-mid v-ng v-strong">なぜ今こうなのか追えない</text>
+        <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
+        <text x="595" y="50" class="v-mid v-title v-ok">新しい ADR で置き換える</text>
+        <rect x="430" y="72" width="150" height="56" rx="6" class="v-box v-muted"/>
+        <text x="505" y="96" class="v-mid">古い ADR</text>
+        <text x="505" y="116" class="v-mid v-small v-mono">superseded</text>
+        <rect x="610" y="72" width="150" height="56" rx="6" class="v-box v-ok"/>
+        <text x="685" y="96" class="v-mid">新しい ADR</text>
+        <text x="685" y="116" class="v-mid v-small v-mono">accepted</text>
+        <path d="M580,100 H606" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="595" y="158" class="v-mid">古い本文はそのまま残す</text>
+        <text x="595" y="182" class="v-mid">新しい ADR に変えた理由</text>
+        <text x="595" y="210" class="v-mid v-ok v-strong">いつ・なぜ変わったかを追える</text>
+      </svg>
+      <figcaption>ADR は書き換えずに積み重ねる。古い ADR には「superseded by」で後継を指させる</figcaption>
+    </figure>
+    <div class="callout"><span class="label">決定を変えるとき</span><code>accepted</code> の ADR は書き換えず、新しい ADR で置き換えます（古いほうは <code>superseded by ADR-NNNN</code>）。実装が始まる前の最初の設計の間だけは直してよく、決定を覆すときは日付つきの注記（<code>&gt; 2026-09-28 の注記：…</code>）を残します。注記は、後から直された印です。</div>
     <div class="quiz" data-answer="2">
-      <p class="q">確定した ADR の決定を変えたくなりました。どうしますか？</p>
+      <p class="q">実装が始まった後で、<code>accepted</code> の ADR の決定を変えたくなりました。どうしますか？</p>
       <div class="opts">
         <button>Decision の節を新しい内容に書き換える</button>
-        <button>日付つきの注記を足すか、新しい ADR で置き換える</button>
+        <button>新しい ADR を書き、古い ADR を superseded にする</button>
         <button>ADR を消して、領域の文書に書き直す</button>
       </div>
-      <p class="why">過去の判断の理由を残すため、本文は書き換えません。いつ・なぜ変わったかが追えることが ADR の価値です。</p>
+      <p class="why">過去の判断の理由を残すため、本文は書き換えません。いつ・なぜ変わったかが追えることが ADR の価値です。直接直してよいのは、誰もまだその ADR の上に作っていない、最初の設計の間だけです。</p>
     </div>
   </section>
 
   <section class="s" id="requirements">
     <h2>要件の書き方：ID と EARS</h2>
-    <p>要件には ID を振り、テストの名前にもその ID を入れて追跡します。</p>
+    <p>要件には ID を振り、テストの名前にもその ID を入れて追跡します（例：<code>it("REQ-MSG-002: …")</code>）。CI は、どのテストからも参照されない ID がないかを確かめます。<code>&lt;CAP&gt;</code> は機能の領域（Capability）の略です。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="spec.md の要件 REQ-MSG-001 には、名前に同じ ID を含むテストがあり、CI の追跡の検査を通る。REQ-MSG-002 を参照するテストは無いので、CI が参照されない ID として落とす">
+        <text x="130" y="40" class="v-mid v-small">要件（spec.md）</text>
+        <text x="420" y="40" class="v-mid v-small">テスト</text>
+        <text x="690" y="40" class="v-mid v-small">CI の追跡の検査</text>
+        <rect x="20" y="56" width="220" height="44" rx="6" class="v-box v-accent"/>
+        <text x="130" y="83" class="v-mid v-mono">REQ-MSG-001</text>
+        <rect x="290" y="56" width="260" height="44" rx="6" class="v-box"/>
+        <text x="420" y="83" class="v-mid v-mono">it("REQ-MSG-001: …")</text>
+        <rect x="600" y="56" width="180" height="44" rx="6" class="v-box v-ok"/>
+        <text x="690" y="83" class="v-mid v-ok v-strong">追跡できる</text>
+        <path d="M240,78 H286" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M550,78 H596" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="20" y="124" width="220" height="44" rx="6" class="v-box v-accent"/>
+        <text x="130" y="151" class="v-mid v-mono">REQ-MSG-002</text>
+        <rect x="290" y="124" width="260" height="44" rx="6" class="v-line v-ng v-dash"/>
+        <text x="420" y="151" class="v-mid v-ng">参照するテストが無い</text>
+        <rect x="600" y="124" width="180" height="44" rx="6" class="v-box v-ng"/>
+        <text x="690" y="151" class="v-mid v-ng v-strong">CI が落ちる</text>
+        <path d="M240,146 H286" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+        <path d="M550,146 H596" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="400" y="200" class="v-mid v-small">テストの名前に要件 ID を入れるので、どの要件が検証されていないかを機械で見つけられる</text>
+      </svg>
+      <figcaption>要件 ID は spec からテストの名前までつながる。切れているところを CI が見つける</figcaption>
+    </figure>
     <table>
-      <tr><th>種類</th><th>形式</th><th>例</th></tr>
-      <tr><td>要件</td><td><code>REQ-&lt;CAP&gt;-NNN</code></td><td><code>REQ-MSG-001</code></td></tr>
-      <tr><td>正しさの性質</td><td><code>PROP-&lt;CAP&gt;-NNN</code></td><td>どんな入力でも成り立つべきこと</td></tr>
-      <tr><td>決定表</td><td><code>DT-&lt;CAP&gt;-NNN</code></td><td>条件の組み合わせで結果が決まる規則</td></tr>
-      <tr><td>非機能要件</td><td><code>NFR-NNN</code></td><td>遅延・可用性・規模の目標</td></tr>
+      <tr><th>種類</th><th>ID の形</th><th>何を書くか</th><th>テスト</th></tr>
+      <tr><td>要件</td><td><code>REQ-MSG-001</code></td><td>振る舞いと、Given / When / Then の例</td><td>例示テスト</td></tr>
+      <tr><td>決定表</td><td><code>DT-MSG-001</code></td><td>条件の組み合わせで結果が決まる規則</td><td>表駆動テスト（1 行が 1 ケース）</td></tr>
+      <tr><td>正しさの性質</td><td><code>PROP-MSG-001</code></td><td>どんな入力・順序でも成り立つべきこと</td><td>性質ベーステスト</td></tr>
+      <tr><td>非機能要件</td><td><code>NFR-003</code></td><td>遅延・可用性・規模の目標</td><td>負荷試験・監視</td></tr>
     </table>
-    <p>文は <a class="t" href="#g-ears">EARS</a> の型で書きます。例：「〈事象〉とき、システムは〈振る舞い〉しなければならない」。</p>
+    <p>要件の文は <a class="t" href="#g-ears">EARS</a> の型で書きます。例：「同じ <code>client_msg_id</code> で投稿されたとき、システムは既存のメッセージを返さなければならない」。</p>
   </section>
 
   <section class="s" id="stages">
     <h2>規模の段階：S1・S2・S3</h2>
     <p>最初から最大の構成にはしません。題材ごとに、構成を変える地点を段階として決めています。</p>
-    <pre class="mermaid">flowchart LR
-  S1["S1（MVP）<br>東京の 1 リージョン・3 AZ<br>DB は writer 1 台と reader"]
-  S2["S2<br>reader とキャッシュを増やす<br>検索を専用の部品へ分ける"]
-  S3["S3<br>セルの構成<br>スタック一式を複製する"]
-  DR[("大阪<br>災害復旧の控え")]
-  T1["テナント A・B"] --> C1["セル 1"]
-  T2["テナント C"] --> C2["セル 2"]
-  S1 -- "利用が増えた" --> S2
-  S2 -- "1 つの構成では足りない" --> S3
-  S1 -. "控えを置く" .-> DR
-  S3 --- C1
-  S3 --- C2</pre>
-    <div class="compare">
-      <div data-frag><h3>S1（MVP）</h3><p>東京の 1 リージョン・3 AZ。DB は writer 1 台と reader。大阪に災害復旧の控えを置く。</p></div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="S1 は東京の 1 リージョン・3 AZ に DB の writer 1 台と reader を置き、大阪に災害復旧の控えを持つ。利用が増えたら S2 で reader とキャッシュを増やし、検索を専用の部品へ分ける。1 つの構成で足りなくなったら S3 でスタック一式をセルとして複製し、テナント A と B をセル 1、テナント C をセル 2 に割り当てる">
+        <rect x="20" y="20" width="236" height="260" rx="8" class="v-box v-muted"/>
+        <text x="138" y="48" class="v-mid v-title">S1（MVP）</text>
+        <rect x="36" y="62" width="204" height="124" rx="6" class="v-zone"/>
+        <text x="48" y="80" class="v-small">東京・3 AZ</text>
+        <rect x="52" y="90" width="172" height="40" rx="6" class="v-box v-accent"/>
+        <text x="138" y="115" class="v-mid">DB の writer 1 台</text>
+        <rect x="52" y="138" width="172" height="40" rx="6" class="v-box"/>
+        <text x="138" y="163" class="v-mid">reader</text>
+        <rect x="36" y="216" width="204" height="44" rx="6" class="v-line v-dash"/>
+        <text x="138" y="243" class="v-mid v-small">大阪：災害復旧の控え</text>
+        <path d="M138,186 V212" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <rect x="282" y="20" width="236" height="260" rx="8" class="v-box v-muted"/>
+        <text x="400" y="48" class="v-mid v-title">S2</text>
+        <rect x="298" y="70" width="204" height="44" rx="6" class="v-box v-accent"/>
+        <text x="400" y="97" class="v-mid">reader を増やす</text>
+        <rect x="298" y="126" width="204" height="44" rx="6" class="v-box v-accent"/>
+        <text x="400" y="153" class="v-mid">キャッシュを増やす</text>
+        <rect x="298" y="182" width="204" height="44" rx="6" class="v-box v-accent"/>
+        <text x="400" y="209" class="v-mid">検索を専用の部品へ</text>
+        <text x="400" y="256" class="v-mid v-small">利用が増えたら</text>
+        <rect x="544" y="20" width="236" height="260" rx="8" class="v-box v-muted"/>
+        <text x="662" y="48" class="v-mid v-title">S3：セル</text>
+        <rect x="560" y="70" width="204" height="56" rx="6" class="v-box v-ok"/>
+        <text x="662" y="94" class="v-mid">セル 1（一式の複製）</text>
+        <text x="662" y="114" class="v-mid v-small">テナント A・B</text>
+        <rect x="560" y="142" width="204" height="56" rx="6" class="v-box v-ok"/>
+        <text x="662" y="166" class="v-mid">セル 2（一式の複製）</text>
+        <text x="662" y="186" class="v-mid v-small">テナント C</text>
+        <text x="662" y="236" class="v-mid v-small">1 つの構成で足りなくなったら</text>
+        <text x="662" y="256" class="v-mid v-small">障害はセルの中に閉じる</text>
+        <path d="M256,150 H278" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M518,150 H540" class="v-line" marker-end="url(#v-arrow)"/>
+      </svg>
+      <figcaption>小さく始め、足りなくなった所から構成を変える。S3 ではスタックごと複製し、テナントを割り当てる</figcaption>
+    </figure>
+    <div class="compare doc-only">
+      <div data-frag><h3>S1（MVP）</h3><p>東京の 1 リージョン・3 <a class="t" href="#g-az">AZ</a>。DB は writer 1 台と reader。大阪に災害復旧の控え（<a class="t" href="#g-aurora-global-database">Aurora Global Database</a> の二次クラスタなど）を置く。</p></div>
       <div data-frag><h3>S2</h3><p>reader やキャッシュを増やし、検索などを専用の部品へ分ける。</p></div>
       <div data-frag><h3>S3</h3><p><a class="t" href="#g-cell">セル</a>の構成。スタック一式を複製し、テナントをセルに割り当てる。</p></div>
     </div>
-    <p>表の「S1 の規模」は、この S1 の段階で見込む行数や容量です。</p>
+    <p>どの段階で何を変えるか（利用者数の目安や移る条件）は、題材ごとに <code>architecture/README.md</code> の規模の表にあります。data-model の表にある「S1 の規模」の列は、この S1 の段階で見込む行数や容量です。</p>
   </section>
 
   <section class="s" id="stack">
@@ -160,15 +336,66 @@
   <section class="s" id="tenancy">
     <h2>マルチテナントと RLS</h2>
     <p>1 つの DB に多くの顧客（<a class="t" href="#g-tenant">テナント</a>）のデータが入ります。別の顧客のデータが見えることは、最も重い事故です。そこで DB 自身に、行ごとの読み書きの許可を判定させます（<a class="t" href="#g-rls">RLS</a>）。</p>
-    <div class="stepper">
-      <ol>
-        <li>リクエストが来たら、認証の結果からテナントの ID を決める。</li>
-        <li>トランザクションの最初に <code>SET LOCAL app.tenant_id = '…'</code> を実行する。</li>
-        <li>各表のポリシーが <code>tenant_id</code> が設定の値と同じ行だけを通す。</li>
-        <li><code>FORCE ROW LEVEL SECURITY</code> で、表の持ち主のロールにもポリシーを効かせる。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="テナント A の利用者のリクエストが来る。API は認証の結果からテナント A を決め、トランザクションの最初に SET LOCAL で app.tenant_id を A にする。items の表を SELECT すると、ポリシーが tenant_id が A の 2 行だけを通し、B の行は見えない。トランザクションが終わると設定は消える">
+        <g data-step="1">
+          <rect x="20" y="56" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="83" class="v-mid">リクエスト</text>
+          <rect x="220" y="56" width="160" height="44" rx="6" class="v-box"/>
+          <text x="300" y="83" class="v-mid">API</text>
+          <text x="620" y="44" class="v-mid v-small">items の表（RLS が効く）</text>
+          <rect x="460" y="56" width="320" height="160" rx="6" class="v-box"/>
+          <path d="M460,88 H780 M460,120 H780 M460,152 H780 M460,184 H780 M560,56 V216" class="v-line"/>
+          <text x="510" y="77" class="v-mid v-mono">tenant_id</text>
+          <text x="670" y="77" class="v-mid v-mono">name</text>
+          <text x="510" y="109" class="v-mid v-mono">A</text>
+          <text x="660" y="109" class="v-mid">見積 1</text>
+          <text x="510" y="141" class="v-mid v-mono">B</text>
+          <text x="660" y="141" class="v-mid">見積 2</text>
+          <text x="510" y="173" class="v-mid v-mono">A</text>
+          <text x="660" y="173" class="v-mid">見積 3</text>
+          <text x="510" y="205" class="v-mid v-mono">B</text>
+          <text x="660" y="205" class="v-mid">見積 4</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,78 H216" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="178" y="70" class="v-mid v-label">認証：A</text>
+        </g>
+        <g data-step="3">
+          <path d="M300,100 V136" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <rect x="200" y="140" width="200" height="56" rx="6" class="v-box v-warn v-strong"/>
+          <text x="300" y="164" class="v-mid v-mono v-strong">SET LOCAL</text>
+          <text x="300" y="184" class="v-mid v-small v-mono">app.tenant_id = 'A'</text>
+        </g>
+        <g data-step="4">
+          <path d="M400,168 H456" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="428" y="160" class="v-mid v-label v-mono">SELECT</text>
+          <rect x="463" y="91" width="314" height="26" rx="4" class="v-line v-ok v-thick"/>
+          <rect x="463" y="155" width="314" height="26" rx="4" class="v-line v-ok v-thick"/>
+          <path d="M744,130 L756,142 M756,130 L744,142" class="v-cross"/>
+          <path d="M744,194 L756,206 M756,194 L744,206" class="v-cross"/>
+        </g>
+        <g data-step="5">
+          <path d="M620,216 V240" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="460" y="244" width="320" height="44" rx="6" class="v-box v-ok"/>
+          <text x="620" y="271" class="v-mid v-ok v-strong">A の 2 行だけが返る</text>
+        </g>
+        <g data-step="6">
+          <path d="M300,196 V240" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <rect x="200" y="244" width="200" height="44" rx="6" class="v-box v-muted"/>
+          <text x="300" y="271" class="v-mid">tx の終わりで消える</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>1 つの表に、テナント A と B の行が混ざっている。</li>
+        <li>リクエストが来たら、認証の結果からテナントの ID（ここでは A）を決める。</li>
+        <li>トランザクションの最初に <code>SET LOCAL app.tenant_id = 'A'</code> を実行する。</li>
+        <li>表を読むと、ポリシーが <code>tenant_id</code> が設定の値と同じ行だけを通す。<code>WHERE</code> を書き忘れても B の行は見えない。</li>
+        <li>A の行だけが返る。<code>FORCE ROW LEVEL SECURITY</code> で、表の持ち主のロールにもポリシーが効く。</li>
         <li>トランザクションが終わると設定は消え、次のリクエストに漏れない。</li>
       </ol>
-    </div>
+      <figcaption>テナントの絞り込みを、アプリの WHERE ではなく DB のポリシーに任せる。書き忘れても漏れない</figcaption>
+    </figure>
     <pre><code>ALTER TABLE items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE items FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON items
@@ -180,94 +407,218 @@ CREATE POLICY tenant_isolation ON items
     <h2>ID：UUIDv7</h2>
     <p>主キーは多くの題材で <a class="t" href="#g-uuidv7">UUIDv7</a> です（GitHub のように <code>bigint</code> の連番を使う題材もあります。各題材の data-model の規約を見てください）。先頭 48 ビットが作った時刻（ミリ秒）なので、<strong>ほぼ作った順に並びます</strong>。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 640 220" role="img" aria-label="UUIDv7 の 128 ビットの内訳。先頭 48 ビットが作った時刻、次の 4 ビットがバージョンの 7、残り 76 ビットはほぼランダム。時刻が先頭にあるので、続けて作った ID は作った順に並び、索引の末尾に足される">
-        <g style="font-size:13px;fill:var(--text)" text-anchor="middle">
-          <text x="132" y="22">作った時刻（ミリ秒）48 ビット</text>
-          <text x="442" y="22">残り 76 ビット：ほぼランダム</text>
-          <text x="254" y="100">バージョン（4 ビット）は 7</text>
-        </g>
-        <rect x="20" y="32" width="225" height="32" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1"/>
-        <rect x="245" y="32" width="19" height="32" style="fill:var(--warn-soft);stroke:var(--warn);stroke-width:1"/>
-        <rect x="264" y="32" width="356" height="32" style="fill:var(--surface-2);stroke:var(--border);stroke-width:1"/>
-        <g style="font-size:13px;fill:var(--text);font-family:var(--mono)" text-anchor="middle">
-          <text x="132" y="53">0192 3e4f 8a1b</text>
-          <text x="254" y="53">7</text>
-          <text x="442" y="53">c3d 9e2f 1a2b 3c4d 5e6f</text>
-        </g>
-        <line x1="254" y1="64" x2="254" y2="86" style="stroke:var(--warn);stroke-width:1"/>
-        <g style="font-size:13px;fill:var(--muted)">
-          <text x="20" y="136">続けて 3 つ作ると</text>
-          <text x="250" y="160">最初</text>
-          <text x="250" y="184">1 ミリ秒後</text>
-          <text x="250" y="208">2 ミリ秒後</text>
-        </g>
-        <g style="font-size:13px;fill:var(--text);font-family:var(--mono)">
-          <text x="20" y="160">0192 3e4f 8a1<tspan style="fill:var(--accent);font-weight:bold">b</tspan> 7…</text>
-          <text x="20" y="184">0192 3e4f 8a1<tspan style="fill:var(--accent);font-weight:bold">c</tspan> 7…</text>
-          <text x="20" y="208">0192 3e4f 8a1<tspan style="fill:var(--accent);font-weight:bold">d</tspan> 7…</text>
-        </g>
-        <line x1="380" y1="152" x2="380" y2="200" style="stroke:var(--accent);stroke-width:2"/>
-        <polygon points="374,198 386,198 380,210" style="fill:var(--accent)"/>
-        <g style="font-size:13px;fill:var(--text)">
-          <text x="396" y="168">先頭の時刻で並ぶので、</text>
-          <text x="396" y="188">B-tree の索引の末尾に足される</text>
-        </g>
+      <svg class="viz" viewBox="0 0 640 280" role="img" aria-label="UUIDv7 の 128 ビットの内訳。先頭 48 ビットが作った時刻（ミリ秒）、次の 4 ビットがバージョンの 7、残り 76 ビットはほぼランダム。続けて 3 つ作ると、先頭の時刻の部分が 8a1b、8a1c、8a1d と増えるので、作った順に並び、B-tree の索引の末尾に足される">
+        <text x="132" y="22" class="v-mid">作った時刻（ミリ秒）48 ビット</text>
+        <text x="442" y="22" class="v-mid">残り 76 ビット：ほぼランダム</text>
+        <rect x="20" y="32" width="225" height="32" class="v-box v-accent"/>
+        <rect x="245" y="32" width="19" height="32" class="v-box v-warn"/>
+        <rect x="264" y="32" width="356" height="32" class="v-box v-muted"/>
+        <text x="132" y="53" class="v-mid v-mono">0192 3e4f 8a1b</text>
+        <text x="254" y="53" class="v-mid v-mono">7</text>
+        <text x="442" y="53" class="v-mid v-mono">c3d 9e2f 1a2b 3c4d 5e6f</text>
+        <path d="M254,64 V84" class="v-line v-warn"/>
+        <text x="254" y="100" class="v-mid v-label">バージョン（4 ビット）は 7</text>
+        <text x="20" y="136" class="v-small">続けて 3 つ作ると</text>
+        <text x="20" y="168" class="v-small">最初</text>
+        <rect x="110" y="148" width="150" height="28" class="v-box v-accent"/>
+        <text x="185" y="167" class="v-mid v-mono">0192 3e4f 8a1b</text>
+        <rect x="260" y="148" width="230" height="28" class="v-box v-muted"/>
+        <text x="375" y="167" class="v-mid v-mono">7c3d 9e2f …</text>
+        <text x="20" y="204" class="v-small">1 ミリ秒後</text>
+        <rect x="110" y="184" width="150" height="28" class="v-box v-accent"/>
+        <text x="185" y="203" class="v-mid v-mono">0192 3e4f 8a1c</text>
+        <rect x="260" y="184" width="230" height="28" class="v-box v-muted"/>
+        <text x="375" y="203" class="v-mid v-mono">7f10 b4a2 …</text>
+        <text x="20" y="240" class="v-small">2 ミリ秒後</text>
+        <rect x="110" y="220" width="150" height="28" class="v-box v-accent"/>
+        <text x="185" y="239" class="v-mid v-mono">0192 3e4f 8a1d</text>
+        <rect x="260" y="220" width="230" height="28" class="v-box v-muted"/>
+        <text x="375" y="239" class="v-mid v-mono">7a07 31c9 …</text>
+        <path d="M510,154 V240" class="v-line v-accent v-thick" marker-end="url(#v-arrow-accent)"/>
+        <text x="524" y="190" class="v-accent v-strong">作った順に</text>
+        <text x="524" y="212" class="v-accent v-strong">並ぶ</text>
       </svg>
+      <figcaption>時刻が先頭にあるので、ID を並べ替えると作った順になる。残りのランダムな部分は、同じミリ秒の衝突を避ける</figcaption>
     </figure>
-    <pre><code>0192 3e4f-8a1b-7c3d-9e2f-1a2b3c4d5e6f
-└── 時刻(48bit) ─┘ └ バージョン=7 ┘ └── ランダム ──┘</code></pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左の UUIDv4 はランダムなので、新しい行が索引のあちこちのページに挿し込まれる。右の UUIDv7 は時刻が先頭にあるので、新しい行はいつも末尾のページに足される">
+        <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">UUIDv4（ランダム）</text>
+        <circle cx="100" cy="80" r="7" class="v-dot v-ng"/>
+        <circle cx="205" cy="80" r="7" class="v-dot v-ng"/>
+        <circle cx="310" cy="80" r="7" class="v-dot v-ng"/>
+        <rect x="44" y="120" width="322" height="36" rx="4" class="v-box"/>
+        <path d="M97.7,120 V156 M151.3,120 V156 M205,120 V156 M258.7,120 V156 M312.3,120 V156" class="v-line"/>
+        <path d="M100,87 L284,116" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <path d="M205,87 L72,116" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <path d="M310,87 L180,116" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="205" y="186" class="v-mid">索引のあちこちのページに挿す</text>
+        <text x="205" y="212" class="v-mid v-ng v-strong">書き込みが散らばる</text>
+        <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">UUIDv7（時刻が先頭）</text>
+        <circle cx="610" cy="80" r="7" class="v-dot v-ok"/>
+        <circle cx="670" cy="80" r="7" class="v-dot v-ok"/>
+        <circle cx="730" cy="80" r="7" class="v-dot v-ok"/>
+        <rect x="434" y="120" width="322" height="36" rx="4" class="v-box"/>
+        <path d="M487.7,120 V156 M541.3,120 V156 M595,120 V156 M648.7,120 V156 M702.3,120 V156" class="v-line"/>
+        <rect x="704" y="122" width="50" height="32" rx="3" class="v-box v-ok"/>
+        <path d="M610,87 L722,116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M670,87 L726,116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M730,87 L730,116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="595" y="186" class="v-mid">いつも末尾のページに足す</text>
+        <text x="595" y="212" class="v-mid v-ok v-strong">書き込みが速い</text>
+      </svg>
+      <figcaption>同じ B-tree の索引でも、ID の並び方で書き込み先が変わる。点が新しい行、帯が索引のページ</figcaption>
+    </figure>
     <ul>
       <li>B-tree の索引の末尾に追記されるので、ランダムな UUIDv4 より書き込みが速い。</li>
-      <li>ID の範囲で時刻の範囲を表せるので、ID でパーティションを切れる。</li>
+      <li>ID の範囲で時刻の範囲を表せるので、ID の範囲で表をパーティション（月ごとなど）に分けられる。</li>
       <li>PostgreSQL 18 は <code>uuidv7()</code> を標準で持つ。</li>
     </ul>
     <div class="quiz" data-answer="3">
       <p class="q">パーティションに分けた表の主キーに、分割の鍵を含めなければならないのはなぜ？</p>
       <div class="opts">
-        <button>索引が小さくなるから</button>
-        <button>UUIDv7 が時刻を含むから</button>
-        <button>PostgreSQL は、分割の鍵を含まない一意の制約を、パーティションをまたいで張れないから</button>
+        <button>主キーが短いほど、どのパーティションでも検索が速いから</button>
+        <button>UUIDv7 は時刻を含むので、鍵がないと順に並ばないから</button>
+        <button>一意の制約は、パーティションごとの索引でしか守れないから</button>
       </div>
-      <p class="why">そのため、多くの題材で「UUIDv7 の ID の範囲で分割する」か「主キーに日付を含める」という形を取っています。</p>
+      <p class="why">PostgreSQL の一意の制約は、パーティションごとの索引で守られます。分割の鍵を含まない一意は、パーティションをまたいで確かめられません。そのため、多くの題材で「UUIDv7 の ID の範囲で分割する（主キーそのものが分割の鍵）」か「主キーに日付を含める」という形を取っています。</p>
     </div>
   </section>
 
   <section class="s" id="outbox">
     <h2>正本と outbox</h2>
     <p>「DB に書いた」と「イベントを流した」を別々に行うと、片方だけ成功して食い違います。そこで <a class="t" href="#g-outbox">outbox</a> を使います。</p>
-    <pre class="mermaid">flowchart LR
-  API[API] -- "1 tx: 行 + outbox" --> DB[(Aurora)]
-  DB -- "2 outbox を順に読む" --> R[Relay]
-  R -- "3 配る" --> Q[SNS / SQS / Valkey]
-  Q -- "4 処理" --> W[Worker・Gateway]</pre>
-    <ol>
-      <li>業務の行と、送るべきイベントの行を、<strong>同じトランザクション</strong>で書く。</li>
-      <li>Relay が outbox を順に読み、キューや Pub/Sub に流す。</li>
-      <li>受け手は<strong>少なくとも 1 回</strong>届く前提で、重複を捨てる（冪等）。</li>
-    </ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 360" role="img" aria-label="API が業務の行と outbox の行を同じトランザクションで Aurora に書く。Relay が outbox を順に読み、SNS・SQS に配り、Worker にイベント evt 7 が届く。Relay が印を付ける前に落ちると、再起動後にもう一度配り、evt 7 が 2 回届く。Worker はイベントの ID で 2 回目を捨てる">
+        <g data-step="1">
+          <rect x="20" y="97" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="124" class="v-mid">API</text>
+          <rect x="190" y="30" width="240" height="170" rx="8" class="v-zone"/>
+          <text x="202" y="50" class="v-small">Aurora（正本）</text>
+          <rect x="210" y="64" width="200" height="44" rx="6" class="v-box"/>
+          <text x="310" y="91" class="v-mid">業務の行</text>
+          <rect x="210" y="130" width="200" height="44" rx="6" class="v-box v-accent"/>
+          <text x="310" y="157" class="v-mid">outbox の行</text>
+          <rect x="490" y="130" width="110" height="44" rx="6" class="v-box"/>
+          <text x="545" y="157" class="v-mid">Relay</text>
+          <rect x="660" y="130" width="120" height="44" rx="6" class="v-box"/>
+          <text x="720" y="157" class="v-mid">SNS・SQS</text>
+          <rect x="640" y="240" width="140" height="44" rx="6" class="v-box"/>
+          <text x="710" y="267" class="v-mid">Worker</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,108 L206,88" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M140,130 L206,150" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="173" y="124" class="v-mid v-label">1 tx</text>
+        </g>
+        <g data-step="3">
+          <path d="M410,152 H486" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="448" y="144" class="v-mid v-label">順に読む</text>
+        </g>
+        <g data-step="4">
+          <path d="M600,142 H656" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="628" y="122" class="v-mid v-label">配る</text>
+        </g>
+        <g data-step="5">
+          <path d="M690,174 V236" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="682" y="210" class="v-end v-label v-mono">evt 7</text>
+        </g>
+        <g data-step="6">
+          <path d="M584,112 L596,124 M596,112 L584,124" class="v-cross"/>
+          <text x="530" y="106" class="v-mid v-label v-ng">印の前に落ちる</text>
+          <path d="M600,164 H656" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+          <text x="545" y="196" class="v-mid v-label v-ng">もう一度配る</text>
+        </g>
+        <g data-step="7">
+          <path d="M750,174 V236" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+          <text x="742" y="210" class="v-end v-label v-ng">2 回目</text>
+          <path d="M710,284 V306" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="480" y="310" width="300" height="40" rx="6" class="v-box v-ok"/>
+          <text x="630" y="335" class="v-mid v-ok v-strong">evt 7 は処理済み：捨てる</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>API、正本の DB（業務の行と outbox）、Relay、キュー、受け手の Worker。</li>
+        <li>業務の行と、送るべきイベントの行を、<strong>同じトランザクション</strong>で書く。片方だけ残ることがない。</li>
+        <li>Relay（outbox を読んで配る常駐の処理）が outbox を順に読む。</li>
+        <li>キューや Pub/Sub（SNS・SQS・Valkey）に流す。流し終えた行には印を付ける。</li>
+        <li>受け手（Worker や配信の Gateway）にイベント <code>evt 7</code> が届き、処理する。</li>
+        <li>Relay が印を付ける前に落ちると、再起動後に同じ行をもう一度配る。</li>
+        <li>受け手は<strong>少なくとも 1 回</strong>（重複あり）届く前提で、イベントの ID で重複を捨てる（冪等）。</li>
+      </ol>
+      <figcaption>DB と配信を 1 つのトランザクションに入れ、配信の重複は受け手の冪等で吸収する</figcaption>
+    </figure>
     <p>配信の経路（Valkey など）が落ちても正本は失われず、クライアントは再接続のときに差分を取り直します。</p>
   </section>
 
   <section class="s" id="idempotency">
     <h2>冪等：同じ要求を 2 回送っても 1 回分</h2>
     <p>ネットワークが切れると、クライアントは「届いたか分からない」まま再送します。<a class="t" href="#g-idempotent">冪等</a>にしておけば、再送しても二重にはなりません。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant C as クライアント
-  participant A as API
-  participant D as DB
-  C->>A: 決済して（Idempotency-Key は K1）
-  A->>D: K1 を一意の制約つきで保存し、処理する
-  A--xC: 応答が途中で失われる
-  Note over C: 届いたか分からないので再送する
-  C->>A: 同じ K1 で、もう一度送る
-  A->>D: K1 を探す
-  D-->>A: もうある。保存した応答を返す
-  A-->>C: 1 回目と同じ結果（請求は 1 回だけ）</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="クライアントがキー K1 で決済を送る。API は K1 を一意の制約つきで DB に保存し、請求して応答を保存する。応答が途中で失われ、クライアントは同じ K1 で再送する。API が K1 を探すともうあるので、保存した 1 回目の応答をそのまま返す。請求は 1 回だけ">
+        <g data-step="1">
+          <rect x="20" y="30" width="130" height="240" rx="8" class="v-box v-muted"/>
+          <text x="85" y="56" class="v-mid v-strong">クライアント</text>
+          <rect x="335" y="30" width="130" height="240" rx="8" class="v-box v-muted"/>
+          <text x="400" y="56" class="v-mid v-strong">API</text>
+          <rect x="650" y="30" width="130" height="240" rx="8" class="v-box v-muted"/>
+          <text x="715" y="56" class="v-mid v-strong">DB</text>
+        </g>
+        <g data-step="2">
+          <path d="M150,90 H331" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="243" y="82" class="v-mid v-label">決済して（K1）</text>
+        </g>
+        <g data-step="3">
+          <path d="M465,110 H646" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="556" y="102" class="v-mid v-label">K1 を保存し、請求する</text>
+          <rect x="664" y="124" width="102" height="56" rx="6" class="v-box v-accent"/>
+          <text x="715" y="148" class="v-mid v-mono">K1</text>
+          <text x="715" y="168" class="v-mid v-small">応答を保存</text>
+        </g>
+        <g data-step="4">
+          <path d="M335,150 H212" class="v-line v-ng v-dash"/>
+          <path d="M192,144 L204,156 M204,144 L192,156" class="v-cross"/>
+          <text x="268" y="142" class="v-mid v-label v-ng">応答が消える</text>
+        </g>
+        <g data-step="5">
+          <path d="M150,192 H331" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="243" y="184" class="v-mid v-label">同じ K1 で再送</text>
+        </g>
+        <g data-step="6">
+          <path d="M465,210 H646" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="556" y="202" class="v-mid v-label">K1 を探す → もうある</text>
+        </g>
+        <g data-step="7">
+          <path d="M335,244 H154" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="243" y="236" class="v-mid v-label v-ok">1 回目と同じ応答</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>クライアント・API・DB。決済の要求に、クライアントが決めたキー（<code>Idempotency-Key</code>）を付ける。</li>
+        <li>キー K1 を付けて「決済して」と送る。</li>
+        <li>API は K1 を一意の制約つきで保存し、請求して、応答も保存する。</li>
+        <li>応答が途中で失われる。クライアントには、届いたかが分からない。</li>
+        <li>分からないので、同じ K1 でもう一度送る。</li>
+        <li>API が K1 を探すと、もうある。もう一度は請求しない。</li>
+        <li>保存した 1 回目の応答をそのまま返す。請求は 1 回だけ。</li>
+      </ol>
+      <figcaption>再送してよいようにキーで 1 回目を覚えておく。2 回目は処理せず、覚えた結果を返す</figcaption>
+    </figure>
     <div class="compare">
       <div class="bad"><h3>冪等でない</h3><p>決済の API を再送 → 2 回請求される。</p></div>
       <div class="good"><h3>冪等</h3><p><code>Idempotency-Key</code> を付けて再送 → 1 回目の結果をそのまま返す。</p></div>
     </div>
     <p>DB では、キーに一意の制約を張り、同じキーの 2 回目は保存した応答を返します。キューの受け手も、イベントの ID で重複を捨てます。</p>
+    <div class="quiz" data-answer="1">
+      <p class="q">冪等キーつきの決済の要求が、タイムアウトしました。クライアントは何をするのが正しい？</p>
+      <div class="opts">
+        <button>同じキーのまま、もう一度送る</button>
+        <button>新しいキーを作って、もう一度送る</button>
+        <button>失敗として扱い、利用者に知らせる</button>
+      </div>
+      <p class="why">同じキーなら、1 回目が届いていても 2 回目は処理されず、1 回目の結果が返ります。新しいキーで送ると、別の要求として扱われ、二重の請求になりえます。タイムアウトは「失敗」ではなく「分からない」なので、失敗として扱うのも誤りです。</p>
+    </div>
   </section>
 
   <section class="s" id="states">
@@ -282,42 +633,140 @@ CREATE POLICY tenant_isolation ON items
   expired --> [*]
   cancelled --> [*]
   completed --> [*]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="pending の行に、支払いが通ったことと期限が来たことが同時に起きる。どちらも WHERE status = 'pending' の条件つきの UPDATE を出す。先にコミットした confirmed への更新は 1 行を変える。後の expired への更新は、もう pending でないので 0 行で、何もしない">
+        <rect x="290" y="20" width="220" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="400" y="44" class="v-mid">1 つの行</text>
+        <text x="400" y="64" class="v-mid v-mono">status = 'pending'</text>
+        <text x="190" y="118" class="v-mid v-small">支払いが通った（先にコミット）</text>
+        <rect x="20" y="128" width="340" height="56" rx="6" class="v-box"/>
+        <text x="190" y="152" class="v-mid v-mono">SET status = 'confirmed'</text>
+        <text x="190" y="172" class="v-mid v-mono">WHERE status = 'pending'</text>
+        <text x="610" y="118" class="v-mid v-small">期限が来た（同時に）</text>
+        <rect x="440" y="128" width="340" height="56" rx="6" class="v-box"/>
+        <text x="610" y="152" class="v-mid v-mono">SET status = 'expired'</text>
+        <text x="610" y="172" class="v-mid v-mono">WHERE status = 'pending'</text>
+        <path d="M250,104 L320,80" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M550,104 L480,80" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M190,184 V212" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="20" y="216" width="340" height="44" rx="6" class="v-box v-ok"/>
+        <text x="190" y="243" class="v-mid v-ok v-strong">1 行を更新 → confirmed</text>
+        <path d="M610,184 V212" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="440" y="216" width="340" height="44" rx="6" class="v-box v-ng"/>
+        <text x="610" y="243" class="v-mid v-ng v-strong">0 行 → 何もしない</text>
+      </svg>
+      <figcaption>条件つきの更新なら、同時に 2 つの遷移が来ても通るのは 1 つだけ。負けた側は「0 行」で気づく</figcaption>
+    </figure>
     <ul>
       <li>遷移は <code>DT-*</code> の決定表で決める。図は表の要約で、食い違ったら表が正。</li>
       <li>状態を変えるのは<strong>遷移の関数 1 つだけ</strong>。行のロックか、<code>WHERE status = '期待した状態'</code> の条件つきの更新で、同時の遷移を 1 つにする。</li>
       <li>期限（「3 日後に自動で完了」など）は期限の列に持ち、定期の処理が拾って同じ関数で進める。</li>
     </ul>
     <div class="callout key"><span class="label">どの題材で読むか</span><a href="https://github.com/shoito/rebuilds/blob/main/docs/patterns.md#ステートマシン">パターンの索引</a>。手本は Stripe の PaymentIntent と Mercari の取引。</div>
+    <div class="quiz" data-answer="3">
+      <p class="q">期限切れの処理と利用者の取り消しが、同じ注文に同時に届きました。両方が通らないようにするには？</p>
+      <div class="opts">
+        <button>先に届いた要求を、アプリのメモリの中で覚えておく</button>
+        <button>どちらの処理も、更新の前に今の状態を読んで確かめる</button>
+        <button>WHERE status = '期待した状態' つきで、1 回の UPDATE にする</button>
+      </div>
+      <p class="why">条件つきの UPDATE なら、DB が 1 つだけを通し、負けた側は「0 行」で気づけます。読んでから書く形は、読んだ後に相手が書き換える隙間が残るので、2 つとも通ることがあります。メモリで覚える形は、サーバーが複数あると効きません。</p>
+    </div>
   </section>
 
   <section class="s" id="ledger">
     <h2>台帳：残高を書き換えない</h2>
     <p>お金（題材によっては在庫や有給の日数）は、残高の列を書き換えずに、<a class="t" href="#g-ledger">複式簿記</a>の仕訳を追記して持ちます。残高は仕訳の和です。</p>
-    <table>
-      <tr><th>仕訳（3,000 円の購入）</th><th>借方</th><th>貸方</th></tr>
-      <tr><td>買い手が払った</td><td>決済の提供者への債権 3,000</td><td>預かり金 3,000</td></tr>
-      <tr><td>取引が完了した</td><td>預かり金 3,000</td><td>売り手の売上金 2,700・手数料の収益 300</td></tr>
-    </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="3,000 円の購入の 2 つの仕訳。1 つ目の買い手が払ったでは、借方に決済の提供者への債権 3,000、貸方に預かり金 3,000。2 つ目の取引が完了したでは、借方に預かり金 3,000、貸方に売り手の売上金 2,700 と手数料の収益 300。どちらも借方と貸方の計が 3,000 で一致する。残高は仕訳の和で、債権 3,000、預かり金 0、売上金 2,700、手数料 300">
+        <text x="205" y="32" class="v-mid v-title">① 買い手が払った</text>
+        <rect x="20" y="44" width="370" height="130" rx="6" class="v-box"/>
+        <path d="M20,74 H390 M20,140 H390 M205,44 V174" class="v-line"/>
+        <text x="112" y="65" class="v-mid v-small">借方</text>
+        <text x="297" y="65" class="v-mid v-small">貸方</text>
+        <text x="112" y="100" class="v-mid">提供者への債権 3,000</text>
+        <text x="297" y="100" class="v-mid">預かり金 3,000</text>
+        <text x="112" y="163" class="v-mid v-strong">計 3,000</text>
+        <text x="297" y="163" class="v-mid v-strong">計 3,000</text>
+        <text x="595" y="32" class="v-mid v-title">② 取引が完了した</text>
+        <rect x="410" y="44" width="370" height="130" rx="6" class="v-box"/>
+        <path d="M410,74 H780 M410,140 H780 M595,44 V174" class="v-line"/>
+        <text x="502" y="65" class="v-mid v-small">借方</text>
+        <text x="687" y="65" class="v-mid v-small">貸方</text>
+        <text x="502" y="100" class="v-mid">預かり金 3,000</text>
+        <text x="687" y="100" class="v-mid">売り手の売上金 2,700</text>
+        <text x="687" y="126" class="v-mid">手数料の収益 300</text>
+        <text x="502" y="163" class="v-mid v-strong">計 3,000</text>
+        <text x="687" y="163" class="v-mid v-strong">計 3,000</text>
+        <text x="20" y="214" class="v-small">残高 ＝ 仕訳の和（列を書き換えない）</text>
+        <rect x="20" y="226" width="760" height="44" rx="6" class="v-box v-ok"/>
+        <path d="M210,226 V270 M400,226 V270 M590,226 V270" class="v-line v-ok"/>
+        <text x="115" y="253" class="v-mid">債権 3,000</text>
+        <text x="305" y="253" class="v-mid">預かり金 0</text>
+        <text x="495" y="253" class="v-mid">売上金 2,700</text>
+        <text x="685" y="253" class="v-mid">手数料 300</text>
+      </svg>
+      <figcaption>どの仕訳も、左（借方）と右（貸方）の計が一致する。預かり金は ① で増え ② で減って 0 に戻る</figcaption>
+    </figure>
     <ul>
       <li>1 つの仕訳の借方と貸方の和は必ず一致する（DB の制約か、書き込みの関数で拒む）。</li>
       <li>間違いは消さずに、逆の仕訳で打ち消す。いつ何が起きたかが全部残る。</li>
       <li>外の記録（決済の提供者、銀行）と毎日照らし合わせ、食い違いを見つける。</li>
     </ul>
-    <p class="hint">数字は説明のための例です。各題材の勘定科目は、その題材の ADR にあります。</p>
+    <p class="hint">借方（左）は資産の増加や負債の減少、貸方（右）は負債・収益の増加を書く側です。預かり金は「いずれ売り手に払う負債」なので、増えると貸方、払う先が決まると借方で減らします。数字は説明のための例です。各題材の勘定科目は、その題材の ADR にあります。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">売り手への支払いを、誤って 2 倍の金額で記録しました。台帳ではどう直す？</p>
+      <div class="opts">
+        <button>誤った仕訳の金額を、正しい金額に書き換える</button>
+        <button>誤った仕訳を打ち消す、逆向きの仕訳を足す</button>
+        <button>誤った仕訳を消して、正しい仕訳を入れ直す</button>
+      </div>
+      <p class="why">台帳は追記だけにし、間違いは逆の仕訳で打ち消します。書き換えや削除をすると、いつ何が起きたか、照合で食い違いをどう直したかが追えなくなります。打ち消した後に、正しい金額の仕訳を足します。</p>
+    </div>
   </section>
 
   <section class="s" id="fanout">
     <h2>ファンアウト：1 つの出来事を多くの人へ</h2>
     <p>投稿・メッセージ・通知を、フォロワーやチャンネルの全員に届けることを<a class="t" href="#g-fanout">ファンアウト</a>と呼びます。</p>
-    <pre class="mermaid">flowchart LR
-  P["投稿する"] --> O[("正本と outbox")]
-  O --> D{"受け手が<br>多い人か"}
-  D -- "ふつうの人" --> PUSH["書く時に配る<br>受け手ごとの箱へ写す"]
-  D -- "受け手が多い人" --> KEEP["配らずに<br>投稿者の側に置く"]
-  PUSH --> BOX[("受け手ごとの箱")]
-  BOX --> R["読む人の一覧"]
-  KEEP -- "読む時に集める" --> R</pre>
-    <div class="compare">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="左の書く時に配る（push）では、投稿者の 1 回の投稿を受け手ごとの箱 4 つへ写す。読むのは速いが書くのが重い。右の読む時に集める（pull）では、読む人が読む時に相手 3 人の投稿を集める。書くのは軽いが読むたびに重い">
+        <rect x="20" y="20" width="370" height="220" rx="8" class="v-box v-muted"/>
+        <text x="205" y="46" class="v-mid v-title">書く時に配る（push）</text>
+        <rect x="40" y="114" width="100" height="44" rx="6" class="v-box v-accent"/>
+        <text x="90" y="141" class="v-mid">投稿者</text>
+        <rect x="250" y="62" width="120" height="32" rx="6" class="v-box"/>
+        <text x="310" y="83" class="v-mid v-small">受け手 1 の箱</text>
+        <rect x="250" y="102" width="120" height="32" rx="6" class="v-box"/>
+        <text x="310" y="123" class="v-mid v-small">受け手 2 の箱</text>
+        <rect x="250" y="142" width="120" height="32" rx="6" class="v-box"/>
+        <text x="310" y="163" class="v-mid v-small">受け手 3 の箱</text>
+        <rect x="250" y="182" width="120" height="32" rx="6" class="v-box"/>
+        <text x="310" y="203" class="v-mid v-small">受け手 4 の箱</text>
+        <path d="M140,130 L246,78" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M140,134 L246,118" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M140,140 L246,158" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M140,144 L246,198" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="90" y="198" class="v-mid v-small">書くのが重い</text>
+        <text x="90" y="216" class="v-mid v-small">読むのは速い</text>
+        <rect x="410" y="20" width="370" height="220" rx="8" class="v-box v-muted"/>
+        <text x="595" y="46" class="v-mid v-title">読む時に集める（pull）</text>
+        <rect x="430" y="82" width="120" height="32" rx="6" class="v-box"/>
+        <text x="490" y="103" class="v-mid v-small">相手 1 の投稿</text>
+        <rect x="430" y="122" width="120" height="32" rx="6" class="v-box"/>
+        <text x="490" y="143" class="v-mid v-small">相手 2 の投稿</text>
+        <rect x="430" y="162" width="120" height="32" rx="6" class="v-box"/>
+        <text x="490" y="183" class="v-mid v-small">相手 3 の投稿</text>
+        <rect x="660" y="116" width="100" height="44" rx="6" class="v-box v-accent"/>
+        <text x="710" y="143" class="v-mid">読む人</text>
+        <path d="M550,98 L656,130" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M550,138 L656,138" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M550,178 L656,146" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="710" y="198" class="v-mid v-small">書くのは軽い</text>
+        <text x="710" y="216" class="v-mid v-small">読むたびに重い</text>
+      </svg>
+      <figcaption>push は受け手の数だけ書き、pull は読むたびに集める。受け手の多い人だけ pull に回す</figcaption>
+    </figure>
+    <div class="compare doc-only">
       <div><h3>書く時に配る（push）</h3><p>投稿の時に、受け手ごとの箱へ写す。読むのは速いが、受け手が 1,000 万人いると書くのが重い。</p></div>
       <div><h3>読む時に集める（pull）</h3><p>読む時に、相手の投稿を集める。書くのは軽いが、読むたびに重い。</p></div>
     </div>
@@ -327,14 +776,35 @@ CREATE POLICY tenant_isolation ON items
   <section class="s" id="ratelimit">
     <h2>速さの上限と公平さ</h2>
     <p>1 つのテナント・利用者・API のキーが、全体の能力を使い切らないように、<a class="t" href="#g-token-bucket">トークンバケット</a>で速さを抑えます。</p>
-    <pre class="mermaid">flowchart LR
-  REQ["要求"] --> KEY["数える単位を決める<br>キー・テナント・IP"]
-  KEY --> B{"Valkey のバケットに<br>トークンが残っているか"}
-  FILL["一定の速さで<br>トークンを足す"] -.-> B
-  B -- "残っている：1 つ使う" --> OK["処理する"]
-  B -- "空" --> NG["429 と Retry-After<br>を返す"]
-  OK -- "重い処理" --> Q["テナントごとの<br>待ち行列で公平に回す"]
-  B -. "Valkey が落ちた" .-> F["通すか止めるかは<br>題材ごとに決める"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="Valkey のバケットに、一定の速さでトークンが足される。要求が来るたびにトークンを 1 つ使う。残っていれば処理し、空なら 429 と Retry-After を返す">
+        <rect x="310" y="20" width="180" height="40" rx="6" class="v-box v-muted"/>
+        <text x="400" y="45" class="v-mid">一定の速さで足す</text>
+        <path d="M400,60 V82" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <circle cx="400" cy="100" r="6" class="v-dot"/>
+        <path d="M320,96 V210 H480 V96" class="v-line v-thick"/>
+        <circle cx="360" cy="194" r="8" class="v-dot"/>
+        <circle cx="400" cy="194" r="8" class="v-dot"/>
+        <circle cx="440" cy="194" r="8" class="v-dot"/>
+        <circle cx="380" cy="174" r="8" class="v-dot"/>
+        <text x="400" y="148" class="v-mid v-small">トークン</text>
+        <text x="400" y="236" class="v-mid v-small">Valkey のバケット（キー・テナント・IP ごと）</text>
+        <rect x="20" y="124" width="120" height="44" rx="6" class="v-box"/>
+        <text x="80" y="151" class="v-mid">要求</text>
+        <path d="M140,146 H316" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="228" y="138" class="v-mid v-label">1 つ使う</text>
+        <rect x="600" y="96" width="180" height="44" rx="6" class="v-box v-ok"/>
+        <text x="690" y="123" class="v-mid v-ok v-strong">処理する</text>
+        <path d="M480,118 H596" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="538" y="110" class="v-mid v-label">残っている</text>
+        <rect x="600" y="166" width="180" height="56" rx="6" class="v-box v-ng"/>
+        <text x="690" y="190" class="v-mid v-ng v-strong v-mono">429</text>
+        <text x="690" y="210" class="v-mid v-small v-mono">Retry-After</text>
+        <path d="M480,194 H596" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <text x="538" y="186" class="v-mid v-label v-ng">空</text>
+      </svg>
+      <figcaption>溜まった分だけ一時の集中を許し、平均は足す速さに抑える。空になったら待つ時間を返す</figcaption>
+    </figure>
     <ul>
       <li>上限は、キー・テナント・IP など、守りたい単位ごとに数える。Valkey で数え、超えたら <code>429</code> と <code>Retry-After</code> を返す。</li>
       <li>数えるのが止まったとき（Valkey の障害）に通すか止めるかを、題材ごとに決めている。</li>
@@ -345,36 +815,98 @@ CREATE POLICY tenant_isolation ON items
   <section class="s" id="search">
     <h2>検索の索引は遅れる写し</h2>
     <p>検索は OpenSearch などの索引で行いますが、索引は正本（Aurora）の<strong>遅れて食い違う写し</strong>です。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant M as 管理者
-  participant U as 利用者
-  participant A as API
-  participant D as Aurora（正本）
-  participant I as 検索の索引
-  M->>D: 文書の権限を外す（行と outbox を同じ tx で）
-  Note over I: まだ古いまま（数秒遅れる）
-  U->>A: 検索する
-  A->>I: 候補を絞る
-  I-->>A: 権限を外した文書も候補に入る
-  A->>D: 権限と今の状態を確かめ直す
-  D-->>A: その文書は見えない
-  A-->>U: 見てよいものだけを返す
-  D->>I: 後から outbox で索引に届く</pre>
-    <ol>
-      <li>正本に書いた変更を outbox から索引へ流す。数秒遅れる。</li>
-      <li>索引で候補を絞る。</li>
-      <li>見せる前に、権限と今の状態を正本で確かめ直す。消えた・見えなくなったものは落とす。</li>
-    </ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="管理者が正本で文書 D の権限を外すが、検索の索引はまだ古い。利用者が検索すると、索引は D も候補に入れて A、B、D を返す。API は見せる前に正本で権限と今の状態を確かめ直し、D を落として A と B だけを返す。索引には後から outbox で変更が届く">
+        <g data-step="1">
+          <rect x="20" y="40" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="67" class="v-mid">管理者</text>
+          <rect x="20" y="200" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="227" class="v-mid">利用者</text>
+          <rect x="250" y="200" width="140" height="44" rx="6" class="v-box"/>
+          <text x="320" y="227" class="v-mid">API</text>
+          <rect x="520" y="40" width="260" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="650" y="64" class="v-mid">Aurora（正本）</text>
+          <text x="650" y="84" class="v-mid v-small">今の権限と状態</text>
+          <rect x="520" y="200" width="260" height="56" rx="6" class="v-box v-warn"/>
+          <text x="650" y="224" class="v-mid">検索の索引</text>
+          <text x="650" y="244" class="v-mid v-small">数秒遅れの写し</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,62 H516" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="328" y="54" class="v-mid v-label">文書 D の権限を外す</text>
+        </g>
+        <g data-step="3">
+          <path d="M140,212 H246" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="193" y="204" class="v-mid v-label">検索</text>
+        </g>
+        <g data-step="4">
+          <path d="M390,212 H516" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="453" y="204" class="v-mid v-label">候補を絞る</text>
+          <path d="M520,236 H394" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <text x="455" y="262" class="v-mid v-label v-warn">A・B・D</text>
+        </g>
+        <g data-step="5">
+          <path d="M320,200 V86 H516" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="418" y="108" class="v-mid v-label v-ok">確かめ直す</text>
+          <text x="418" y="130" class="v-mid v-label v-ng">D は見えない</text>
+        </g>
+        <g data-step="6">
+          <path d="M250,236 H144" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="197" y="262" class="v-mid v-label v-ok">A・B だけ</text>
+        </g>
+        <g data-step="7">
+          <path d="M650,96 V196" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="660" y="150" class="v-label">後から outbox で届く</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>正本（Aurora）と、その遅れて食い違う写しである検索の索引。</li>
+        <li>管理者が文書 D の権限を外す。行と outbox を同じトランザクションで書く。索引はまだ古いまま。</li>
+        <li>利用者が検索する。</li>
+        <li>索引で候補を絞る。権限を外した D も候補に入ってくる。</li>
+        <li>見せる前に、権限と今の状態を正本で確かめ直す。D は見えないので落とす。</li>
+        <li>見てよいものだけを返す。</li>
+        <li>数秒遅れて、outbox から索引に変更が届く。</li>
+      </ol>
+      <figcaption>索引は候補を速く絞るため、正本は見せてよいかを決めるため。2 段にすると遅れても漏れない</figcaption>
+    </figure>
     <div class="callout warn"><span class="label">検索で漏らさない</span>権限を索引だけで判定すると、権限を外した直後に見えてしまいます。多くの題材が「索引で絞り、正本で確かめる」の 2 段にしています。</div>
   </section>
 
   <section class="s" id="vault">
     <h2>鍵・金庫・監査ログ</h2>
     <p>マイナンバー・カード番号・住所のような秘密のデータは、ふつうの表と分けて<strong>金庫</strong>（専用の DB とロール）に置き、<a class="t" href="#g-envelope">封筒の暗号化</a>で守ります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="秘密のデータを、データの鍵で暗号化して暗号文にする。データの鍵は、KMS の中にある KMS の鍵で包む。KMS の鍵は KMS の外に出ない。暗号文と包んだデータの鍵を一緒に保存する。読む時は、目的と理由を付けて KMS に復号を頼む">
+        <rect x="20" y="50" width="150" height="44" rx="6" class="v-box"/>
+        <text x="95" y="77" class="v-mid">秘密のデータ</text>
+        <rect x="20" y="170" width="150" height="44" rx="6" class="v-box v-warn"/>
+        <text x="95" y="197" class="v-mid">データの鍵</text>
+        <path d="M170,72 H596" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="383" y="64" class="v-mid v-label">データの鍵で暗号化</text>
+        <path d="M95,170 V98" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+        <text x="105" y="140" class="v-label">使う</text>
+        <rect x="270" y="130" width="260" height="110" rx="8" class="v-zone"/>
+        <text x="282" y="150" class="v-small">KMS（鍵は外に出ない）</text>
+        <rect x="310" y="170" width="180" height="44" rx="6" class="v-box v-accent v-strong"/>
+        <text x="400" y="197" class="v-mid">KMS の鍵</text>
+        <path d="M170,192 H306" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <text x="220" y="184" class="v-mid v-label">包む</text>
+        <path d="M490,192 H596" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="585" y="20" width="200" height="220" rx="8" class="v-zone"/>
+        <text x="597" y="40" class="v-small">一緒に保存する</text>
+        <rect x="600" y="50" width="170" height="44" rx="6" class="v-box v-ok"/>
+        <text x="685" y="77" class="v-mid">暗号文</text>
+        <rect x="600" y="170" width="170" height="44" rx="6" class="v-box v-ok"/>
+        <text x="685" y="197" class="v-mid">包んだデータの鍵</text>
+        <text x="400" y="266" class="v-mid v-small">読む時は、目的と理由を付けて KMS に復号を頼む。誰が読んだかは監査ログに残る</text>
+      </svg>
+      <figcaption>データを盗まれても、包んだ鍵は KMS でしか開けられない。KMS の権限で読める範囲を絞る</figcaption>
+    </figure>
     <div class="stepper">
       <ol>
         <li>データごとにデータの鍵を作って暗号化する。</li>
-        <li>データの鍵を、KMS が持つ鍵で暗号化して、データの隣に保存する。</li>
+        <li>データの鍵を、<a class="t" href="#g-kms">KMS</a> が持つ鍵で暗号化して、データの隣に保存する。KMS の鍵は KMS の外に出ない。</li>
         <li>読む時は、目的と理由を付けて KMS に復号を頼む。KMS の権限で読める範囲を絞る。</li>
         <li>運用者が読んだことは、書き換えられない監査ログ（前の行のハッシュを含めて鎖にする）に残す。</li>
       </ol>
@@ -383,8 +915,28 @@ CREATE POLICY tenant_isolation ON items
 
   <section class="s" id="flags">
     <h2>デプロイとリリースを分ける</h2>
-    <p>トランクベース開発で、<code>main</code> に毎日小さく入れます（ADR-0002）。未完成の機能は<strong>フィーチャーフラグの裏</strong>に置き、コードはデプロイしても、利用者には見せません。</p>
-    <div class="stepper">
+    <p><a class="t" href="#g-trunk">トランクベース開発</a>で、<code>main</code> に毎日小さく入れます（<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0002-trunk-based-development.md">ADR-0002</a>）。作業のブランチは 2 日以内にマージします。未完成の機能は<strong>フィーチャーフラグの裏</strong>に置き、コードはデプロイしても、利用者には見せません。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="時間の順に、フラグを off のままデプロイし、社内のテナントだけ on、一部の顧客、全体に on と、機能が見える範囲を広げる。問題があれば再デプロイせずにフラグを off に戻す。定着したら、フラグとその分岐を消す">
+        <text x="20" y="24" class="v-small">機能が見える範囲</text>
+        <path d="M550,76 V62 H100 V172" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+        <text x="332" y="54" class="v-mid v-label v-warn">問題があれば off に戻す（再デプロイしない）</text>
+        <text x="100" y="190" class="v-mid v-small">off</text>
+        <rect x="200" y="182" width="100" height="18" class="v-box v-accent"/>
+        <rect x="350" y="140" width="100" height="60" class="v-box v-accent"/>
+        <rect x="500" y="80" width="100" height="120" class="v-box v-ok"/>
+        <text x="700" y="190" class="v-mid v-small">分岐ごと消す</text>
+        <path d="M20,200 H780" class="v-line"/>
+        <text x="100" y="224" class="v-mid">デプロイ</text>
+        <text x="250" y="224" class="v-mid">社内のテナント</text>
+        <text x="400" y="224" class="v-mid">一部の顧客</text>
+        <text x="550" y="224" class="v-mid">全体に on</text>
+        <text x="700" y="224" class="v-mid">フラグを消す</text>
+        <text x="400" y="244" class="v-mid v-small">時間 →（コードはいちばん左の時点で本番にある）</text>
+      </svg>
+      <figcaption>デプロイは「置く」、リリースは「見せる」。見せる範囲はフラグで少しずつ広げ、戻すのも一瞬</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li>フラグを off のまま、コードを本番にデプロイする。</li>
         <li>社内のテナントだけ on にする。</li>
@@ -417,13 +969,51 @@ CREATE POLICY tenant_isolation ON items
     uuid channel_id FK
     bigint seq "order in channel"
   }</pre>
+  </section>
+
+  <section class="s" id="er-ends">
+    <h2>ER 図の線の端の記号</h2>
+    <p>線の端の形で、相手が何件あるかを読みます。</p>
     <table>
       <tr><th>記号</th><th>意味</th></tr>
       <tr><td><code>||</code></td><td>ちょうど 1 件</td></tr>
       <tr><td><code>o{</code></td><td>0 件以上</td></tr>
       <tr><td><code>|{</code></td><td>1 件以上</td></tr>
+      <tr><td><code>}o</code> / <code>}|</code></td><td>左端に置いたときの「0 件以上」/「1 件以上」（向きが逆になる）</td></tr>
       <tr><td><code>PK</code> / <code>FK</code> / <code>UK</code></td><td>主キー / 外部キー / 一意</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="線の端の記号の形。縦線 2 本はちょうど 1 件、丸とカラスの足は 0 件以上、縦線とカラスの足は 1 件以上、丸と縦線は 0 件か 1 件。下の例 workspaces ||--o{ channels は、workspaces の側の縦線 2 本が 1 件の workspace、channels の側の丸とカラスの足が 0 件以上の channel を表す">
+        <rect x="200" y="28" width="70" height="164" rx="6" class="v-box v-muted"/>
+        <text x="235" y="106" class="v-mid v-small">相手の</text>
+        <text x="235" y="126" class="v-mid v-small">表</text>
+        <path d="M40,50 H200 M184,41 V59 M192,41 V59" class="v-line v-thick"/>
+        <text x="300" y="55" class="v-mono">||</text>
+        <text x="380" y="55">ちょうど 1 件</text>
+        <path d="M40,90 H200 M184,90 L200,80 M184,90 L200,100" class="v-line v-thick"/>
+        <circle cx="172" cy="90" r="6" class="v-box v-strong"/>
+        <text x="300" y="95" class="v-mono">o{</text>
+        <text x="380" y="95">0 件以上</text>
+        <path d="M40,130 H200 M184,130 L200,120 M184,130 L200,140 M176,121 V139" class="v-line v-thick"/>
+        <text x="300" y="135" class="v-mono">|{</text>
+        <text x="380" y="135">1 件以上</text>
+        <path d="M40,170 H200 M192,161 V179" class="v-line v-thick"/>
+        <circle cx="178" cy="170" r="6" class="v-box v-strong"/>
+        <text x="300" y="175" class="v-mono">o|</text>
+        <text x="380" y="175">0 件か 1 件</text>
+        <rect x="40" y="224" width="170" height="44" rx="6" class="v-box v-accent"/>
+        <text x="125" y="251" class="v-mid v-mono">workspaces</text>
+        <rect x="590" y="224" width="170" height="44" rx="6" class="v-box v-accent"/>
+        <text x="675" y="251" class="v-mid v-mono">channels</text>
+        <path d="M210,246 H590 M574,246 L590,236 M574,246 L590,256" class="v-line v-thick"/>
+        <path d="M222,236 V256 M230,236 V256" class="v-line v-thick"/>
+        <circle cx="566" cy="246" r="6" class="v-box v-strong"/>
+        <text x="244" y="236" class="v-label">1 件の workspace</text>
+        <text x="556" y="236" class="v-end v-label">0 件以上の channel</text>
+        <text x="400" y="290" class="v-mid v-small">記号は、記号が付いている側の表が何件あるかを表す</text>
+      </svg>
+      <figcaption>線の端の形で件数を読む。丸は「0 もありうる」、縦線は「少なくとも 1」、カラスの足は「多数」</figcaption>
+    </figure>
     <p>図には主な列だけを描き、全部の列・索引・CHECK は、図の下の表の一覧に書いています。</p>
   </section>
 
@@ -431,31 +1021,23 @@ CREATE POLICY tenant_isolation ON items
     <h2>SLO と復旧の目標</h2>
     <p>非機能の目標は数字で書きます。よく出る略語です。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 640 190" role="img" aria-label="時間の線の上に、データが残っている最後の時点、障害、復旧の 3 つの点がある。最後の時点から障害までが RPO で、失うデータの幅。障害から復旧までが RTO で、止まっている時間">
-        <rect x="150" y="34" width="180" height="30" style="fill:var(--ng-soft);stroke:var(--ng);stroke-width:1"/>
-        <rect x="330" y="34" width="200" height="30" style="fill:var(--warn-soft);stroke:var(--warn);stroke-width:1"/>
-        <g style="font-size:13px;fill:var(--text)" text-anchor="middle">
-          <text x="240" y="54">RPO：失うデータの幅</text>
-          <text x="430" y="54">RTO：止まっている時間</text>
-          <text x="80" y="54" style="fill:var(--muted)">ふつうに動く</text>
-          <text x="580" y="54" style="fill:var(--muted)">再開</text>
-        </g>
-        <line x1="20" y1="90" x2="610" y2="90" style="stroke:var(--muted);stroke-width:1.5"/>
-        <polygon points="610,84 622,90 610,96" style="fill:var(--muted)"/>
-        <g style="stroke:var(--text);stroke-width:1.5">
-          <line x1="150" y1="64" x2="150" y2="98"/>
-          <line x1="330" y1="64" x2="330" y2="98"/>
-          <line x1="530" y1="64" x2="530" y2="98"/>
-        </g>
-        <g style="font-size:13px;fill:var(--text)" text-anchor="middle">
-          <text x="150" y="118">ここまでの</text>
-          <text x="150" y="136">データは残る</text>
-          <text x="330" y="118" style="fill:var(--ng);font-weight:bold">障害</text>
-          <text x="530" y="118">復旧</text>
-          <text x="612" y="118" style="fill:var(--muted)">時間</text>
-        </g>
-        <text x="20" y="176" style="font-size:13px;fill:var(--muted)">RPO 0 は赤い幅がないこと。成功を返したものは 1 つも失わない。</text>
+      <svg class="viz" viewBox="0 0 640 200" role="img" aria-label="時間の線の上に、データが残っている最後の時点、障害、復旧の 3 つの点がある。最後の時点から障害までが RPO で、失うデータの幅。障害から復旧までが RTO で、止まっている時間">
+        <text x="80" y="54" class="v-mid v-small">ふつうに動く</text>
+        <rect x="150" y="34" width="180" height="30" class="v-box v-ng"/>
+        <text x="240" y="54" class="v-mid">RPO：失うデータの幅</text>
+        <rect x="330" y="34" width="200" height="30" class="v-box v-warn"/>
+        <text x="430" y="54" class="v-mid">RTO：止まっている時間</text>
+        <text x="580" y="54" class="v-mid v-small">再開</text>
+        <path d="M20,90 H616" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M150,64 V98 M330,64 V98 M530,64 V98" class="v-line"/>
+        <text x="150" y="118" class="v-mid">ここまでの</text>
+        <text x="150" y="136" class="v-mid">データは残る</text>
+        <text x="330" y="118" class="v-mid v-ng v-strong">障害</text>
+        <text x="530" y="118" class="v-mid">復旧</text>
+        <text x="620" y="118" class="v-end v-small">時間</text>
+        <text x="20" y="180" class="v-small">RPO 0 は赤い幅がないこと。成功を返したものは 1 つも失わない。</text>
       </svg>
+      <figcaption>RPO は「どこまで巻き戻るか」、RTO は「どれだけ止まるか」。別々の目標として決める</figcaption>
     </figure>
     <dl class="glossary">
       <dt id="g-p99">p99</dt><dd>遅い順に並べて上位 1% を除いた値。「p99 200ms」は、99% の要求が 200ms 以内に終わること。</dd>
@@ -483,6 +1065,10 @@ CREATE POLICY tenant_isolation ON items
       <dt id="g-token-bucket">トークンバケット</dt><dd>一定の速さで溜まるトークンを、要求ごとに 1 つ使う方式。溜まった分だけ一時の集中を許す。</dd>
       <dt id="g-envelope">封筒の暗号化</dt><dd>データをデータの鍵で暗号化し、データの鍵を KMS の鍵で暗号化して一緒に置く方式。envelope encryption。</dd>
       <dt id="g-az">AZ</dt><dd>Availability Zone。同じリージョンの中で、電源やネットワークが独立したデータセンターの群。</dd>
+      <dt id="g-madr">MADR</dt><dd>Markdown Architectural Decision Records。ADR を Markdown で書くための決まった型。このリポジトリは簡略にした型（<code>docs/templates/adr.md</code>）を使う。</dd>
+      <dt id="g-kms">KMS</dt><dd>Key Management Service。暗号の鍵を専用の装置の中に持ち、鍵を外に出さずに暗号化・復号をする AWS のサービス。誰が使えるかを権限で絞り、使った記録が残る。</dd>
+      <dt id="g-trunk">トランクベース開発</dt><dd>長く生きるブランチを <code>main</code> だけにし、短いブランチを小さく頻繁にマージする開発の進め方。</dd>
+      <dt id="g-flag">フィーチャーフラグ</dt><dd>コードを変えずに、機能の on と off を設定で切り替える仕組み。テナントや利用者の一部だけに on にできる。</dd>
       <dt id="g-aurora-global-database">Aurora Global Database</dt><dd>別のリージョンに読み取り用の複製を持つ Aurora の構成。災害のときに昇格させる。</dd>
     </dl>
   </section>
@@ -501,6 +1087,6 @@ CREATE POLICY tenant_isolation ON items
     </div>
   </section>
 </main>
-<script src="assets/primer.js"></script>
+<script src="assets/primer.js?v=20261223f"></script>
 </body>
 </html>

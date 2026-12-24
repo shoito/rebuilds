@@ -221,7 +221,7 @@ Dedicated Worker「e2ee」：OpenMLS（WASM）＋ SFrame（WASM）。RTCRtpScrip
 | --- | --- | --- | --- |
 | `core-signaling` | シグナリングのステートマシン（接続、`hello`・`resume`、`(epoch, seq)` の差分の適用、スナップショット、再接続の待ち）。IO を持たない | 使わない（TypeScript 版を使う） | 使う |
 | `core-e2ee` | OpenMLS（MLS のグループ、資格情報）と SFrame（[e2ee.md](e2ee.md)） | WASM にして `e2ee` のワーカーで使う | 使う |
-| `core-ffi` | UniFFI（[mozilla/uniffi-rs](https://github.com/mozilla/uniffi-rs)、0.32.2）で Swift・Kotlin の束縛を作る | — | 使う |
+| `core-ffi` | UniFFI（[mozilla/uniffi-rs](https://github.com/mozilla/uniffi-rs)、0.32.2）で Swift・Kotlin のバインディングを作る | — | 使う |
 | `core-wasm` | `wasm-bindgen` で `core-e2ee` を公開する | 使う | — |
 
 - ステートマシンは「状態＋入力 → 新しい状態＋出力（送るメッセージ、タイマーの設定、UI への通知）」の純粋な関数にする。WebSocket、時計、乱数は外から入れる。同じ入力の列で、必ず同じ出力になる。

@@ -7,7 +7,7 @@
 | ADR | 決定 |
 | --- | --- |
 | [0025](../decisions/0025-search-engine-and-japanese-analysis.md) | Amazon OpenSearch Service を使う。一致の判定は 1〜2 文字の N-gram のフィールドで連続を求め（取りこぼさない）、関連度の点は kuromoji のフィールドで付ける。正規化は `packages/text` の `normalizeForSearch`（NFKC、小文字、長音と波ダッシュの統一）で、索引と問い合わせの両方にかける。ひらがなとカタカナは同一視しない。Sudachi は `search-poc` で比べる |
-| [0026](../decisions/0026-search-index-layout-and-visibility.md) | 投稿の索引は月ごとに分け、投稿の `tid` の時刻で書き先を決める。書き込みは `state_version` を外部のバージョンにして古いバージョンで上書きしない。削除は墓石。問い合わせは 1 つの組み立て関数だけで作り、削除・措置・鍵・ブロックの条件を必ず含め、返す前に `visible()` で判定し直す。検索はログインした人だけ |
+| [0026](../decisions/0026-search-index-layout-and-visibility.md) | 投稿の索引は月ごとに分け、投稿の `tid` の時刻で書き先を決める。文書は投稿の分と作者の分の番号を別に持ち（`post_version`・`author_version`）、分ごとに、古い番号で上書きしない。削除は墓石。問い合わせは 1 つの組み立て関数だけで作り、削除・措置・鍵・ブロックの条件を必ず含め、返す前に `visible()` で判定し直す。検索はログインした人だけ |
 | [0027](../decisions/0027-trends-burst-detection.md) | トレンドは、全国と 8 つの地方ごとに、5 分の区切りで語ごとの「重み付きの一意の投稿者の数」を数える。1 人は 1 つの語に区切りあたり 1 回だけ数え、新しい・スパムの点の高いアカウントの重みを下げる。急上昇は直近 15 分と基準の差をポアソンの揺れで割った点で決め、最低の人数と増え方の比を満たすものだけを出す。T&S は語を即座に外せる |
 
 ## 1. 範囲
@@ -57,7 +57,7 @@ flowchart LR
     MO --> SI
     AC --> SI
     SI -->|"read current state"| AU[("Aurora")]
-    SI -->|"bulk, external version"| OS[("OpenSearch posts-YYYYMM / users-v1")]
+    SI -->|"bulk, two versions per document"| OS[("OpenSearch posts-YYYYMM / users-v1")]
     P --> TC["Trends Counter"]
     TC -->|"dedupe and counts per 5 min"| VK[("Valkey")]
     TD["Trends Detector every 5 min"] --> VK
@@ -194,17 +194,21 @@ flowchart LR
 | `deleted`、`mod_hidden`、`mod_regions`、`search_excluded`、`sensitive` | 粗い絞り込みの印（[ADR-0004](../decisions/0004-single-tenant-and-visibility.md)） |
 | `author_protected`、`author_suspended` | 作者の状態の印 |
 | `likes`、`reposts`、`replies` | 数（概算） |
-| `state_version`、`norm_version` | バージョン |
+| `post_version`、`author_version` | 投稿の分と作者の分の番号（`posts.state_version`、`users.state_version`）。7.2 節 |
+| `norm_version` | 正規化のバージョン |
 
 - リポストは文書にしない（元の投稿を検索する）。引用は自分の本文を持つ投稿として入れる。
 
 ### 7.2 流れ
 
 1. Search Indexer は `posts`・`moderation`・`accounts` の流れを読み、出来事を「きっかけ」として扱う。
-2. 投稿の現在の状態（本文、`state`、`mod_flags`、`state_version`、作者の鍵と凍結）を Aurora から読む。reader の遅れで古いバージョンを読んだら、バージョンの比較で捨てられるので害はない。最新のバージョンが出来事のバージョンより古ければ、1 秒待って 3 回まで読み直す。
-3. 文書を作り、`version_type = external_gte`・`version = state_version` で書く。古いバージョンで新しいバージョンを上書きしない。
+2. 投稿の現在の状態（本文、`state`、`mod_flags`、`posts.state_version`）と、作者の鍵・凍結（`users.state_version`）を Aurora から読む。reader の遅れで古いバージョンを読んだら、番号の比較で捨てられるので害はない。最新のバージョンが出来事のバージョンより古ければ、1 秒待って 3 回まで読み直す。
+3. 文書を作り、`_bulk` の `update`（`script` と `upsert`）で書く。文書がなければそのまま入れる。あれば、投稿の分は `post_version` が、作者の分は `author_version` が今より古くないときだけ、その分を書き換える。古い番号で新しい番号を上書きしない。
 4. 書き込みは 1 秒か 1,000 件ごとに `_bulk` でまとめる。`refresh_interval` は 1 秒。
-5. 失敗した文書は SQS の再試行の待ち行列に入れ、5 回で DLQ とアラート。
+5. 書いた後に、その作者たちの `users.state_version` を writer で 1 回で読み直し、書いた番号より進んでいれば、作者の分をもう一度書く。作者の分の更新（7.3 節）は、まだない文書を飛ばすため。
+6. 失敗した文書は SQS の再試行の待ち行列に入れ、5 回で DLQ とアラート。
+
+- **OpenSearch の外部のバージョン（`version_type`）は使わない。** 数の更新や `update_by_query`（7.3 節）は、文書のバージョンを 1 つずつ上げる。`state_version` をそのまま文書のバージョンにすると、いいねの数を 2 回直しただけで `state_version` を追い越し、次の削除の書き込みが「古い」として断られ、消した本文が索引に残る（[Update document](https://docs.opensearch.org/latest/api-reference/document-apis/update-document/)・[Bulk](https://docs.opensearch.org/latest/api-reference/document-apis/bulk/)、2026-12-24 に確認）。
 
 | 区間 | 目安 |
 | --- | --- |
@@ -216,14 +220,16 @@ flowchart LR
 
 ### 7.3 作者の状態と数の更新
 
-- 作者の鍵の切り替え・凍結・解除は、`accounts` の流れから、その作者の文書を `update_by_query`（`author_id` で絞る）で更新する。投稿の多い作者は時間がかかるので、更新の間は返す前の `visible()` が守る。作業は作者ごとに 1 つに絞り、途中で失敗したら最初からやり直す（冪等）。
-- 数（いいね・リポスト・返信）は、Counter Aggregator の書き戻し（[engagement-and-counters.md](engagement-and-counters.md)）を待たず、10 分ごとに「直近 7 日の、数が 10 以上変わった投稿」だけを部分更新する。数の更新は `state_version` を上げないので、バージョンの比較の外で、`script` で単調に大きい値だけを書く。
+- 作者の鍵の切り替え・凍結・解除は、`accounts` の流れから、その作者の文書のうち `author_version` が新しい番号より小さいものを `update_by_query` で更新し、`author_version` も書く。投稿の多い作者は時間がかかるので、更新の間は返す前の `visible()` が守る。
+  - `update_by_query` は、始めた時に検索に見えている文書だけを扱い、その間に変わった文書を飛ばす（[Update by query](https://docs.opensearch.org/latest/api-reference/document-apis/update-by-query/)、2026-12-24 に確認）。始める前に `_refresh` を呼び、番号の小さい文書が 1 件もなくなるまで繰り返す。
+  - 作業（`search_reindex_jobs`）は、作者と番号ごとに 1 つ。作者ごとに 1 つに絞ると、鍵をかけた作業が動いている間に鍵を開けたとき、2 つ目の作業が入らない。途中で失敗したら最初からやり直す（冪等）。
+- 数（いいね・リポスト・返信）は、Counter Aggregator の書き戻し（[engagement-and-counters.md](engagement-and-counters.md)）を待たず、10 分ごとに「直近 7 日の、数が 10 以上変わった投稿」だけを部分更新する。数の更新は 2 つの番号に触れず、`script` で単調に大きい値だけを書く。文書がなければ何もしない。
 
 ### 7.4 削除
 
 - 削除・措置の非表示は墓石（`deleted = true` か `mod_hidden = true`、本文と代替のテキストを空）で書く。物理に消すと、遅れて届いた古いバージョンの書き込みで戻りうるため。
 - 墓石は 7 日後に、定期のジョブが `delete_by_query` で消す。
-- 措置の取り消しは、`state_version` の上がった新しい文書として書き直す。
+- 措置の取り消しは、`post_version` の上がった投稿の分として、本文と一緒に書き直す。
 
 ### 7.5 索引の形と作り直し
 
@@ -231,6 +237,7 @@ flowchart LR
 - 読み出しは別名 `posts-read`（全月）。「最新」の既定の範囲が直近なので、日付の範囲に合わない索引は OpenSearch が速く飛ばす。
 - 主シャードは、S1 で月あたり 3（1 シャード 30〜50 GB を目安）。S2 で直近 3 か月より前を UltraWarm に移す。値は `search-poc` と [capacity.md](capacity.md) で決める。
 - マッピングや正規化のバージョンを変えるときは、新しい索引の組（`posts-v2-YYYYMM`）を作り、二重書き込み → Aurora からの埋め直し（`post_id` の順、チェックポイントつき）→ 件数と抜き取りの一致の検証 → 別名の付け替えの順で移る。古い組は 2 週間残してから消す。
+- リージョンを切り替えた後は、スナップショットから戻す（[infrastructure.md](infrastructure.md) の 7.5 節）。失った範囲より前に作ったものを選び、その後に作られた投稿（`tid` の範囲）、変わった投稿（`posts` の `(updated_at) WHERE state_version > 1` の索引）、変わった作者を Aurora から読んで、7.2 節の書き方で作り直す。
 
 ## 8. 失敗のしかた（検索）
 
@@ -370,7 +377,7 @@ z   = (c − e) / sqrt(e + β)          β = 5
 | ID | 性質・試験 |
 | --- | --- |
 | PROP-SRCH-001 | 任意の投稿・措置・ブロック・鍵の切り替えの列と、任意の索引の遅れに対して、検索が返す投稿はすべて、その時点の `visible()` が `show` を返す |
-| PROP-SRCH-002 | 任意の順・重複の出来事を Indexer に与えても、最後の文書は Aurora の最新の状態（`state_version` の最大）と一致する。墓石は古いバージョンで戻らない |
+| PROP-SRCH-002 | 任意の順・重複の出来事、遅れた reader、数の更新、作者の鍵・凍結の切り替えとその作業（重なり、途中の失敗）を与えても、最後の文書の投稿の分と作者の分は、それぞれ Aurora の最新の状態と一致する。墓石は古い番号で戻らず、後からの削除が断られない |
 | PROP-SRCH-003 | 任意の `SearchQuery` について、`buildPostSearch` の結果は 6.3 節の `filter` をすべて含む |
 | PROP-SRCH-004 | `normalizeForSearch` は冪等（2 回かけても同じ）で、Web・アプリ・サーバーで同じ結果になる |
 | PROP-TRND-001 | 任意の投稿の列で、1 人の作者が 1 つの語の 1 つの区切りに足す値は、その作者の重み以下 |
@@ -402,7 +409,7 @@ z   = (c − e) / sqrt(e + β)          β = 5
 
 - **検索の部品と解析**：OpenSearch。一致は N-gram、点は kuromoji（ADR-0025）。
 - **ひらがなとカタカナ**：同一視しない。Slack の題材と同じ理由（同一視すると索引と問い合わせの両方に同じ変換が要り、差の源になる）。
-- **索引の形**：月ごとの索引、`tid` の時刻で書き先を決める、`state_version` の外部のバージョン（ADR-0026）。
+- **索引の形**：月ごとの索引、`tid` の時刻で書き先を決める、投稿の分と作者の分の 2 つの番号（ADR-0026）。
 - **検索の入口**：ログインした人だけ。
 - **ミュートの扱い**：ミュートした作者と語は、検索の結果からも除く。`from:` で作者を指定したときだけ、ミュートした作者を出す。
 - **トレンドの地域**：全国と 8 つの地方。個人化しない（ADR-0027）。

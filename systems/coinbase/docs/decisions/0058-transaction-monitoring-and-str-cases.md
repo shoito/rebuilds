@@ -25,7 +25,7 @@ date: 2026-11-15
 
 1 を採用する。詳細は [aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) の 8 節。
 
-- 規則は `packages/compliance-rules` に宣言の形で置き、[ADR-0055](0055-screening-rule-table-and-human-reject.md) と同じく、影の評価とコンプライアンスの 2 人の承認で有効にする。最初の束（TM-01〜TM-08）の値は aml-and-travel-rule.md の 8.1 節の案で、法務の L4 の確認の後に有効にする。
+- 規則は `packages/compliance-rules` に宣言の形で置き、[ADR-0055](0055-screening-rule-table-and-human-reject.md) と同じく、影の評価とコンプライアンスの 2 人の承認で有効にする。最初のバンドル（TM-01〜TM-08）の値は aml-and-travel-rule.md の 8.1 節の案で、法務の L4 の確認の後に有効にする。
 - 事象ごとの規則は、台帳と入出金の outbox の事象（入金の記帳、出金の依頼、日本円の入出金、約定）を読み、p95 1 分で警告を出す。期間の集計の規則は日次で評価する。
 - 警告は、同じ口座の 30 日の中のものを 1 つの案件にまとめる。案件の状態は `open` → `investigating` → `closed_no_action`、または `str_draft` → `str_approved` → `filed` → `closed_filed`。
 - 届出の起案（担当）と承認（コンプライアンスの責任者）は別の人。届け出る手段・期限・項目は法務の確認待ち（L4）。

@@ -171,9 +171,9 @@ erDiagram
 | `locale` | `text` | YES | | |
 | `user_metadata` | `jsonb` | NO | `'{}'` | 直列化して 16 KiB 以下 |
 | `app_metadata` | `jsonb` | NO | `'{}'` | 直列化して 16 KiB 以下 |
-| `status` | `text` | NO | `'active'` | `active`・`blocked`・`deleted`（墓石） |
-| `blocked_at` | `timestamptz` | YES | | |
-| `blocked_by` | `text` | YES | | `admin`・`brute_force`・`scim`・`breached_password` |
+| `status` | `text` | NO | `'active'` | `active`・`blocked`・`deleted`（墓石）。`blocked` は、`blocked_by_admin_at` か、どれかの ID の `scim_inactive_at` が残る間（ユーザーの行をロックしてから求める） |
+| `auth_epoch` | `bigint` | NO | `0` | 利用者の全部を終える操作（パスワードの変更・再設定、ブロック、削除、すべての端末からのログアウト）と、MFA の再設定のたびに 1 を足す。途中のログイン、端末の承認、MFA を省く Cookie が、その前のものかを見分ける（[sessions-and-sso.md](../sessions-and-sso.md) の 5.1 節） |
+| `blocked_by_admin_at` | `timestamptz` | YES | | 管理者がブロックした時刻。Management API だけが付けて消す |
 | `deleted_at` | `timestamptz` | YES | | 墓石にした時刻 |
 | `webauthn_user_handle` | `bytea` | NO | | 64 バイトの乱数（個人を特定しない） |
 | `last_login_at` | `timestamptz` | YES | | outbox から Worker が遅れて書く |
@@ -230,6 +230,7 @@ erDiagram
 | `email_normalized` | `text` | YES | | |
 | `email_verified` | `boolean` | NO | `false` | |
 | `linked_at` | `timestamptz` | YES | | 作成時の ID は NULL |
+| `scim_inactive_at` | `timestamptz` | YES | | この接続の IdP が SCIM で止めた時刻。この接続の SCIM だけが付けて消す。SCIM をやめた後は、管理者が外せる |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。
@@ -342,10 +343,10 @@ erDiagram
 | `purpose` | `text` | NO | | `signup_code`・`verify_email`・`reset_password` |
 | `connection_id` | `uuid` | NO | | |
 | `identity_id` | `uuid` | YES | | `signup_code` は NULL（ユーザーがまだない） |
-| `email_norm` | `text` | YES | | |
+| `email_norm` | `text` | YES | | 発行したときの宛先（ID にアドレスがなければ NULL）。確認と再設定のリンクは、使うときに `user_identities.email_normalized` と同じでなければ無効（NULL どうしは同じとみなす。[connections.md](../connections.md) の 4.5 節） |
 | `secret_hash` | `bytea` | YES | | リンク（256 ビット）の SHA-256 |
 | `code_hash` | `text` | YES | | 6 桁のコードの Argon2id の PHC（ADR-0004） |
-| `attempts` | `smallint` | NO | `0` | コードの試行（5 回まで） |
+| `attempts` | `smallint` | NO | `0` | コードの試行（5 回まで。照合の前に、上限を条件にした更新で足す） |
 | `expires_at` | `timestamptz` | NO | | 再設定 60 分（上限 24 時間）、確認 5 日、コード 15 分 |
 | `consumed_at` | `timestamptz` | YES | | |
 | `transaction_id` | `uuid` | YES | | → `login_transactions.id`（外部キーは張らない。トランザクションはパーティションで消える） |
@@ -354,7 +355,7 @@ erDiagram
 - 主キー：`(tenant_id, id)`。
 - 検査：`CHECK ((purpose = 'signup_code') = (code_hash IS NOT NULL))`、`CHECK ((purpose <> 'signup_code') = (secret_hash IS NOT NULL))`。
 - 一意：`(tenant_id, secret_hash) WHERE secret_hash IS NOT NULL`（リンクの引き当て）。
-- 索引：`(tenant_id, identity_id, purpose) WHERE consumed_at IS NULL`（再設定の完了で他の未使用のチケットを無効化）、`(tenant_id, connection_id, email_norm, purpose) WHERE consumed_at IS NULL`（サインアップのコードの照合）、`(expires_at)`（削除のジョブ）。
+- 索引：`(tenant_id, identity_id, purpose) WHERE consumed_at IS NULL`（パスワードの再設定・変更で、他の未使用の再設定のチケットを無効化）、`(tenant_id, connection_id, email_norm, purpose) WHERE consumed_at IS NULL`（サインアップのコードの照合）、`(expires_at)`（削除のジョブ）。
 - 保持：期限か消費から 1 日で消す（1 時間ごとのジョブ）。
 - S1 の規模：数十万行。
 

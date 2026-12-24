@@ -203,14 +203,14 @@ flowchart LR
 
 ### 5.6 不完全と水位
 
-- 応答の `meta` に、組織の水位 `F`（[intake-and-agent.md](intake-and-agent.md) の 5.5 節）、使った層、`interval_adjusted`、`incomplete` の理由（`shard_unavailable`、`beyond_watermark`、`pending_metadata`、`series_limit`）を入れる。
+- 応答の `meta` に、組織の水位 `F`（[intake-and-agent.md](intake-and-agent.md) の 5.5 節）、使った層、`interval_adjusted`、`incomplete` の理由（`shard_unavailable`、`beyond_watermark`、`pending_metadata`、`series_limit`、`intake_gap`、`quota_refused`）、断った割合 `refused_pct` を入れる。
 - 窓の終わりが `F` より先なら `beyond_watermark`。モニターはこれを見て待つか不完全として扱う（[ADR-0008](../decisions/0008-monitor-evaluation-model.md)）。ダッシュボードは最後の区間を薄く描く。
 
 ## 6. 結果のキャッシュ（ADR-0026）
 
 - **置くもの**：閉じた区切り（時間のブロック、日・月のファイル）の、形 A の空間の部分の集計。ヘッドと形 B の区間は置かない。
 - **鍵**：`qc:{tenant_id}:{restriction_hash}:{ir_hash_without_window}:{tier}:{interval}:{segment_start}:{gen}`。区切りの単位は時間か日（区間に合わせる）。`gen` は組織の世代。
-- **世代**：削除の請求、保持の変更、タグの選択の変更、データのアクセスの制限の定義の変更で、組織の世代を上げる（Aurora の `tenants.query_cache_generation`、Valkey に写し）。古い世代の鍵は読まれずに期限で消える。
+- **世代**：削除の請求、保持の変更、タグの選択の変更、データのアクセスの制限の定義の変更で、組織の世代を上げる（Aurora の `tenants.query_cache_generation`、Valkey に 60 秒の写し）。古い世代の鍵は読まれずに期限で消える。写しを消し損ねても、消したデータの結果が出るのは 60 秒までになる（[tenancy-and-rbac.md](tenancy-and-rbac.md) の 5.3 節）。
 - 時間の区切りの結果は日の合わせの後も同じ値なので、区切りは時刻で表し、ファイルで表さない。
 - 期限：時間の区切り 24 時間、日・月の区切り 7 日。1 つの値は 4 MiB まで（超えれば置かない）。Valkey は失ってよい。
 - **同じクエリのまとめ**：`query-frontend` は、実行中の（`tenant_id`、制限、`ir_hash`）を 1 つにまとめ、後から来た同じクエリは同じ結果を待つ（NFR-011）。
@@ -269,7 +269,7 @@ flowchart LR
 | `tenants` に足す列 | `query_cache_generation`（bigint） | — | 6 |
 | `query_tenant_limits`（テナントの表） | 重み、並行の上限（組ごと）、一時の引き下げと理由 | `(tenant_id)` | 7.2 |
 | ブロックの統計の区画 | 指標ごとの系列の数（見積もり用）。Aurora の表にしない（D-7。`metric_block_stats` は作らない） | — | 7.1 |
-| Valkey | `qc:...`（6 節）、`qgen:{tenant_id}` | 期限 24 時間・7 日 | 6 |
+| Valkey | `qc:...`（6 節）、`tver:{tenant_id}`（世代の写し） | 期限 24 時間・7 日、写しは 60 秒 | 6 |
 
 ## 11. テスト
 

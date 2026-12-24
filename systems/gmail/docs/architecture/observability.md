@@ -207,7 +207,7 @@ sequenceDiagram
 | 置き場所 | 中身 | 節 |
 | --- | --- | --- |
 | `mail-canary` の S3 `canary/<経路>/<yyyy>/<mm>/<dd>.parquet` | 送った番号、時刻、受け手、届いた時刻、箱、認証の結果、各段の時刻 | 3 |
-| メールボックスのシャード `delivery_log`（日の分割、90 日。2026-10-10 のデータモデルの工程で directory から移した） | `delivery_id`（`spool_id` か `submission_id`）、`account_id`、`tenant_id`、`result_code`、`t_accept`、`t_commit`、`addr_hmac`、`msgid_hmac` | 3.3、9 |
+| メールボックスのシャード `delivery_log`（日の分割、90 日。2026-10-10 のデータモデルの工程で directory から移した） | `delivery_id`（`spool_id`・`quarantine_id` か `submission_id`）、`account_id`、`tenant_id`、`result_code`、`t_accept`、`t_commit`、`addr_hmac`、`msgid_hmac` | 3.3、9 |
 | directory `provider_groups` | MX の名前の形 → 事業者の群 | 5 |
 | AMP の記録の規則 | 4 節の式、8 節のアラート | 4、8 |
 

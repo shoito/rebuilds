@@ -17,7 +17,7 @@
 | --- | --- |
 | [0039](../decisions/0039-cancellation-policy-table-and-refund-decision-table.md) | ポリシーの表の v1（柔軟・中程度・厳格と確定から 24 時間の全額の返金）を DT-CXL-001 の 12 行で確定する。境はチェックインの時刻からの時間で測る。返金は泊・清掃料・税の行ごとに、請求の通貨とリスティングの通貨の両方で計算し、端数はゲストに有利にする。税は泊まらなかった泊の分を返す。サービス料はホストが受け取る額の 15% |
 | [0040](../decisions/0040-host-and-ops-cancellations.md) | ホストのキャンセルはゲストに全額を返し、ホストに罰の料金（チェックインまでの時間で 10・25・50%）を次の送金から差し引き、日付を `ops_block` で閉じる。運用のキャンセル（安全の事故、災害、規則の違反）は理由のコードで精算の行を選び、罰を課さない。代わりの宿の差額の補償は運用が決める |
-| [0041](../decisions/0041-alterations-with-claim-group-and-delta-settlement.md) | 日程・人数の変更は DT-ALT-001 の 17 行。新しい日付は同じ組の `hold` で取り、相手の受諾と差額の支払いの後に入れ替える。増える差額は請求し、減る差額は全額の返金の期間の中か相手の同意があるときだけ返す。お金の動く変更は `settlement_seq` を 1 つ上げる。滞在中はチェックアウトの日だけを変えられる |
+| [0041](../decisions/0041-alterations-with-claim-group-and-delta-settlement.md) | 日程・人数の変更は DT-ALT-001 の 18 行。新しい日付は同じ組の `hold` で取り、相手の受諾と差額の支払いの後に入れ替える。増える差額は請求し、減る差額は全額の返金の期間の中か相手の同意があるときだけ返す。お金の動く変更は `settlement_seq` を 1 つ上げる。滞在中はチェックアウトの日だけを変えられる |
 
 ## 1. 範囲
 
@@ -265,7 +265,7 @@ sequenceDiagram
 
 | # | 変更の状態 | 事象 | 条件 | → 次の状態 | 効果 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 終わった状態 | どれでも | — | そのまま | 200 |
+| 1 | 終わった状態 | どれでも | — | そのまま | 200。`payment_succeeded`（`alter`）なら、その試行を返す依頼（outbox `reservation.payment_unapplied`）を同じトランザクションで書く（[payments-and-fx.md](payments-and-fx.md) の 6.4 節） |
 | 2 | （なし） | `alteration_propose` | 予約が `confirmed`・`in_stay` でない | — | 422 `not_alterable` |
 | 3 | （なし） | `alteration_propose` | 同じ予約に開いた変更がある | — | 409 `alteration_pending` |
 | 4 | （なし） | `alteration_propose` | 予約が `in_stay` で、チェックインの日か人数を変える | — | 422 `check_in_locked` |
@@ -275,15 +275,19 @@ sequenceDiagram
 | 8 | （なし） | `alteration_propose` | 提案者がゲスト、`Δ < 0`、今がポリシーの全額の返金の期間の中（DT-CXL-001 の行 2・3・5・7 に当たる） | `accepted` | 減額を全額返す（7.4 節） |
 | 9 | （なし） | `alteration_propose` | 提案者がゲスト（上のどれでもない） | `pending_host` | `alteration_expires_at = min(now + 24h, min(古い T, 新しい T) − 2h)` |
 | 10 | （なし） | `alteration_propose` | 提案者がホスト | `pending_guest` | 同上 |
-| 11 | `pending_host`・`pending_guest` | `alteration_accept` | 主体が相手、`Δ > 0` | `awaiting_payment` | 差額の請求を依頼。`alteration_expires_at = now + 10 分` |
-| 12 | `pending_host`・`pending_guest` | `alteration_accept` | 主体が相手、`Δ ≤ 0` | `accepted` | 入れ替え。減額は全額返す（相手が同意した） |
-| 13 | `awaiting_payment` | `payment_succeeded`（`alter`） | — | `accepted` | 入れ替え |
-| 14 | `awaiting_payment` | `payment_failed`・`deadline` | — | `failed` | 新しい `hold` を外す |
+| 11 | `pending_host`・`pending_guest` | `alteration_accept` | 主体が相手、`Δ > 0` | `awaiting_payment` | 差額の請求を依頼。`alteration_expires_at = now + 10 分`（新しい `hold` の期限も） |
+| 12 | `pending_host`・`pending_guest` | `alteration_accept` | 主体が相手、`Δ ≤ 0`、`swapClaims` が新しい行を持てた | `accepted` | 入れ替え。減額は全額返す（相手が同意した） |
+| 13 | `awaiting_payment` | `payment_succeeded`（`alter`） | `swapClaims` が新しい行を持てた | `accepted` | 入れ替え |
+| 13a | `pending_host`・`pending_guest`・`awaiting_payment` | `alteration_accept`（`Δ ≤ 0`）・`payment_succeeded`（`alter`） | `swapClaims` が `dates_lost` | `failed` | 今の予約はそのまま。払った差額があれば返す依頼（行 1 と同じ）。新しい泊だけの `regulated_nights` を戻す。両者に知らせる |
+| 14 | `awaiting_payment` | `payment_failed`・`deadline` | — | `failed` | 新しい `hold` を外す、新しい泊だけの `regulated_nights` を戻す。後から届いた成功は行 1 で返す |
 | 15 | `pending_host`・`pending_guest` | `alteration_decline`（相手）・`alteration_withdraw`（提案者）・`deadline` | — | `declined`・`withdrawn`・`expired` | 新しい `hold` を外す、新しい泊だけの `regulated_nights` を戻す |
 | 16 | 開いた状態 | 予約の `cancelled` | — | `superseded` | 新しい `hold` を外す（キャンセルのトランザクションの中で） |
 | 17 | どれでも | 上のどれにも当たらない | — | そのまま | 422 |
 
-- 入れ替え（行 7・8・12・13 の `accepted`）は 1 つのトランザクションで：`swapClaims`（古い `reservation` を `released`（`altered`）、新しい `hold` を `reservation`）、`regulated_nights` の差し替え（古いだけの未来の泊を戻す）、予約の日付・額・人数・期限の列（`check_in_at`、`check_out_at`、`payout_release_at`）の書き直し、`settlement_seq` を 1 つ上げる（お金が動くときだけ）、outbox の `reservation.altered`（`Δ`、新しい `settlement_seq`）。
+- `payment_succeeded`（`alter`）は、試行の `alteration_id` が指す変更に当てる。前の変更の成功が遅れて届いても、今開いている変更を受諾にしない。
+> 2026-12-23 の注記：以前の行 13 は、新しい行がまだあるかを見ずに入れ替えた。支払いの 10 分を過ぎて行が外れていると、古い行だけを外し、予約が夜の行を 1 つも持たなくなった。行 14 の後に届いた差額の成功には、返す決まりがなかった。差額の冪等キーは `settlement_seq` から作っていたので、失敗した変更と次の変更が同じキーになり、次の変更に、前の変更の支払いの結果が返った（[design-log.md](design-log.md) の「2026-12-23」）。
+
+- 入れ替え（行 7・8・12・13 の `accepted`）は 1 つのトランザクションで：`swapClaims`（新しい `hold` を `reservation`、古い `reservation` を `released`（`altered`））、`regulated_nights` の差し替え（古いだけの未来の泊を戻す）、予約の日付・額・人数・期限の列（`check_in_at`、`check_out_at`、`payout_release_at`）の書き直し、`settlement_seq` を 1 つ上げる（お金が動くときだけ）、outbox の `reservation.altered`（`Δ`、新しい `settlement_seq`）。
 - 人数だけの変更は泊が変わらないので、新しい `hold` を作らない。同じ表で、`hold` の挿入の効果を省く。
 - 滞在中（`in_stay`）はチェックアウトの日だけを変えられる（延長と短縮）。短縮は運用の早い退出（6.2 節）と同じ結果になるので、ゲストの提案はホストの受諾を要する（行 9）。
 
@@ -303,7 +307,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 10/10 20:04 | 確定 | 0 | hold 69,200 円 |
 | 11/20 10:00 | ゲストが 1 泊の延長を提案（12/30〜1/3）。即時予約、`Δ` = 20,000 + 400 = 20,400 円 | — | 新しい `hold [12/30, 1/3)`（準備の日 1 なら `block_span [12/30, 1/4)`）、`awaiting_payment` |
-| 11/20 10:00:40 | 差額の支払いの成功 → `accepted` | 1 | 追加の請求 20,400 円（`<reservation_id>:alter:1:capture`）。預かりは 89,600 円 |
+| 11/20 10:00:40 | 差額の支払いの成功 → `accepted` | 1 | 追加の請求 20,400 円（`<alteration_id>:capture`）。預かりは 89,600 円 |
 | 12/31 15:00 | 送金の振り替え（`T` + 24h） | 1 | release：89,600 円を、ホスト 74,800 + 税 1,600 = 76,400 円、サービス料 13,200 円に（[ledger-and-payouts.md](ledger-and-payouts.md) の 5.4 節） |
 
 - 延長が滞在中（release の後、1/1 に 1/3 までの延長）なら、`settlement_seq` = 1 の差分 20,400 円の預かりを、入れ替えの直後に release する（`payout_release_at` は過ぎているので、行 28 がすぐに拾う）。seq 0 の決着はそのまま残る。
@@ -367,8 +371,8 @@ sequenceDiagram
 - **PROP-CXL-005（参照との一致）**：`refund-ref`（ポリシーの文の素直な実装）と行ごとに一致する。
 - **PROP-CXL-006（ポリシーの固定）**：ポリシーの表に新しいバージョンを足しても、既存の予約の `computeSettlement` の結果は変わらない。
 - **PROP-ALT-001（変更の間の重なり）**：任意の並行の変更の提案・受諾・断り・期限・キャンセルで、異なる組の有効な `block_span` は重ならず、同じ組の有効な行は 2 つまで。受諾の後は新しい行だけ、断りの後は古い行だけが有効（[quality.md](../quality.md) の 2.2.1 節 A）。
-- **PROP-ALT-002（変更の和）**：変更の後の預かりの和 = 最初の請求 + 増額の請求 − 減額の返金。
-- **表駆動**：DT-CXL-001 の全 12 行、DT-ALT-001 の全 17 行、5.5・5.6・7.5 節の例、6.1 節の罰の表。
+- **PROP-ALT-002（変更の和）**：変更の後の預かりの和 = 最初の請求 + 増額の請求 − 減額の返金。変更を 2 回続け、1 回目の支払いの成功を、1 回目が失敗した後や 2 回目の支払いの後に届けても成り立つ。
+- **表駆動**：DT-CXL-001 の全 12 行、DT-ALT-001 の全 18 行、5.5・5.6・7.5 節の例、6.1 節の罰の表。
 - **仮想の時計**（同 D）：境（24・120・168・720 時間）の前後、夏時間の物件の境、確定から 24 時間の境。
 
 ## 14. Story の候補

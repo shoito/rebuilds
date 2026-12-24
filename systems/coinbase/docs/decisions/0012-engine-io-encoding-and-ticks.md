@@ -59,4 +59,4 @@ date: 2026-11-15
 
 - 試験のベクトル：型ごとに値とバイト列の組を持ち、Rust と TypeScript の両方で符号化と復号が一致する。
 - 性質：任意の値で `decode(encode(v)) == v`。任意のバイト列で、復号が成功したら `encode(decode(b)) == b`。
-- 性質：静かな板（`Tick` だけ）でも、`Resume` から取り消しだけの時間の後に `trading` になる（DT-ME-1）。
+- 性質：静かな板（`Tick` だけ）でも、`Resume` から取り消しだけの時間の後に `trading` になる（DT-ME-001）。

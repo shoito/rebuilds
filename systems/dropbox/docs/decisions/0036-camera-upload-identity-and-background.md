@@ -35,6 +35,10 @@ date: 2026-10-09
 1 と a を採用する。詳細は [mobile-and-camera-upload.md](../architecture/mobile-and-camera-upload.md) の 5〜9 節。
 
 - 端末の `camera_assets` で（端末, OS の写真の ID, 変更の印）が `done` なら上げない。編集で変更の印が変われば、同じノードの新しいリビジョンとして `base_rev` の条件つきで上げる。
+- 大阪への切り替えの後は、`done` の写真のうちサーバーが失ったものを聞き、`queued` に戻して上げ直す（[mobile-and-camera-upload.md](../architecture/mobile-and-camera-upload.md) の 6 節）。
+
+> 2026-12-23 の注記：最初の起票では、`done` の写真を二度と上げなかった。切り替えで commit が失われると、写真は端末にしかないのに、アプリは「上げた」と示し続けた。
+
 - サーバーの `camera_upload_index(tenant_id, ns_id, account_id, content_sha256)` を一意にし、同じ中身を既に上げていれば `done`（重複）にする。本人が上げたものだけを引くので漏れない。利用者がサーバーで消しても行は 1 年残し、蘇らせない。
 - 元の形式で上げる。編集した写真は今の見た目の全体の大きさの資源。Live Photo の対の動画は既定でオフ。HEIC を JPEG に変換して保存しない。
 - 置き場所は利用者のルート（チームのメンバーは本人のフォルダー）の `カメラアップロード` で、フォルダーは ID で持つ。名前は撮影の日時の `YYYY-MM-DD HH.MM.SS.<ext>`、作成の条件で衝突を避ける。

@@ -38,9 +38,9 @@
 
 ### 1.2 時刻と波の形
 
-- **日の形**：受信は 9〜11 時と 13〜15 時（日本時間）に山。ピークは平均の 2.5〜3.6 倍。送信は 9〜18 時の平日。
+- **日の形**：受信は 9〜11 時と 13〜15 時（日本時間）に集中する。ピークは平均の 2.5〜3.6 倍。送信は 9〜18 時の平日。
 - **迷惑メールの波**：新しいボットネット・フィッシングの波で、申し出がピーク（6,250 通/秒）の 3 倍（約 19,000 通/秒）に 1 時間なる。多くは `unknown`・`suspicious` の層の IP で、接続の時点で 421・554 にする（[ADR-0010](../decisions/0010-inbound-connection-tiers-and-rate-limits.md)）。受け付けに通るのは波の 1 割（約 1,900 通/秒）と見込む。
-- **組織の一斉の送信**：組織の全員あて（グループの展開で 2 万の受け手）が 1 つの組織で 1 時間に数回。配送の 3,000/秒の山を 10 秒ほど作る。
+- **組織の一斉の送信**：組織の全員あて（グループの展開で 2 万の受け手）が 1 つの組織で 1 時間に数回。配送の 3,000/秒のピークを 10 秒ほど作る。
 - **年末年始・大型の販売の催し**：宣伝のメールの受信が平時の 2 倍の週がある（[runbooks/README.md](../runbooks/README.md) の 3.1 節の凍結）。
 
 ### 1.3 保存の伸び
@@ -87,7 +87,7 @@
 | blob の目録 | 4 クラスタ × `db.r8g.xlarge` × 2 | 参照の行の増減 9,000/秒（配送と GC） |
 | Valkey | `cache.r7g.xlarge` × 6（3 シャード × 写し 1）。大阪 3 | 評判、上限、宛先のキャッシュ、トークン、重複の抑え |
 | S3 の blob | 3 年後 1.5 PB。30 日まで Standard、パックは 90 日で Glacier Instant Retrieval（[ADR-0064](../decisions/0064-storage-classes-and-region-replication.md)） | 1.3 節 |
-| S3 の PUT | 削減の前は 1 日 2.4 億（blob 6,000 万、スプール 6,000 万、`spool-done` 6,000 万、索引のセグメント 6,000 万）。統合の工程の後は約 1.25 億（blob 6,000 万、スプール 6,000 万、`spool-done` の束 約 30 万、合わせたセグメント 400 万以下） | 8 節の費用で最も大きい項目の 1 つ。削減は [inbound-smtp.md](inbound-smtp.md) の 11.2 節と [search.md](search.md) の 6.2 節 |
+| S3 の PUT | 削減の前は 1 日 2.4 億（blob 6,000 万、スプール 6,000 万、`spool-done` 6,000 万、索引のセグメント 6,000 万）。統合の工程の後は約 1.25 億（blob 6,000 万、スプール 6,000 万、`spool-done` のバッチ 約 30 万、合わせたセグメント 400 万以下） | 8 節の費用で最も大きい項目の 1 つ。削減は [inbound-smtp.md](inbound-smtp.md) の 11.2 節と [search.md](search.md) の 6.2 節 |
 
 - 大きなアカウント（組織の共有の受信箱、数百万通）は、シャードの 5% を超えたら専用のシャードへ移す（[infrastructure.md](infrastructure.md) の 6 節）。
 
@@ -168,7 +168,7 @@
 | 手段 | 中身 | 月の削減（USD） | 積み上げ（1 年目 / 3 年目、USD） | 失うもの |
 | --- | --- | --- | --- | --- |
 | なし | 上の表 | — | 0.198 / 0.239 | — |
-| A. S3 の PUT の削減 | `spool-done` の印を束ねる（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）、小さなセグメントを S3 に書かない（[ADR-0037](../decisions/0037-segment-format-and-query-execution.md) の注記）。PUT 1 日 2.4 億 → 約 1.25 億 | 約 16,300 | 0.182 / 0.223 | なし（束の書き損じは載せ直しで冪等に配る） |
+| A. S3 の PUT の削減 | `spool-done` の印を束ねる（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）、小さなセグメントを S3 に書かない（[ADR-0037](../decisions/0037-segment-format-and-query-execution.md) の注記）。PUT 1 日 2.4 億 → 約 1.25 億 | 約 16,300 | 0.182 / 0.223 | なし（バッチの書き損じは載せ直しで冪等に配る） |
 | B. 予約の割引 | Aurora のリザーブド、Compute Savings Plans（EC2・Fargate）、Valkey のリザーブド。割引の対象のインスタンスの費用 約 69,000 に 3 割（割引の率は**未検証**） | 約 20,700 | 0.161 / 0.202 | 1〜3 年の約束。S2 への伸びで余る・足りないの調整 |
 | C. JMAP をエッジの外で受ける | JMAP と EventSource を CloudFront を通さず、リージョンの ALB と WAF で受ける。CloudFront の要求の費用 15,600 の大半が減り、ALB の LCU が増える（量は**未検証**）。Web の資産と usercontent は CloudFront に残す | 約 13,000 | 0.148 / 0.189 | エッジでの DDoS の吸収と TLS の終端。日本の利用者は東京まで近く、遅れの差は小さい見込み |
 | D. 迷惑メールの箱の blob を大阪へ写さない | 受け付けの 2 割（30 日で消える）を CRR から外す | 約 2,000 | 0.146 / 0.187 | DR の後に迷惑メールの箱が欠ける |
@@ -241,7 +241,7 @@
 ### 決定（2026-10-10、統合）
 
 - **待ち行列の分け**：[inbound-smtp.md](inbound-smtp.md) の 11.2 節に入れた（`inbound-delivery`・`inbound-delivery-low`）。
-- **PUT の削減**：`spool-done` の束と、小さなセグメントを S3 に書かない形を入れた。PUT は 1 日 2.4 億から約 1.25 億へ。
+- **PUT の削減**：`spool-done` のバッチと、小さなセグメントを S3 に書かない形を入れた。PUT は 1 日 2.4 億から約 1.25 億へ。
 - **費用の推奨の既定案（仮。PM の判断待ち）**：8.1 節の A＋B＋C。1 年目 約 0.135 USD、3 年目 約 0.156 USD。データモデルの工程のメタデータの見直しの後は 1 年目 約 0.148 USD、3 年目 約 0.189 USD。
 
 ### 持ち越し
@@ -249,7 +249,7 @@
 | 問い | いつ・どう決めるか |
 | --- | --- |
 | 配送の待ち行列を 2 つに分けること | 統合の工程で決めた：`inbound-delivery` と `inbound-delivery-low` に分けた（[inbound-smtp.md](inbound-smtp.md) の 11.2 節） |
-| `spool-done` の印と索引のセグメントの PUT の削減 | 統合の工程で決めた：終わりの印の束（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）と、小さなセグメントを S3 に書かない形（[ADR-0037](../decisions/0037-segment-format-and-query-execution.md) の注記）。PUT は 1 日 2.4 億から約 1.25 億へ（8 節）。実績は `cost-baseline` で確かめる |
+| `spool-done` の印と索引のセグメントの PUT の削減 | 統合の工程で決めた：終わりの印のバッチ（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）と、小さなセグメントを S3 に書かない形（[ADR-0037](../decisions/0037-segment-format-and-query-execution.md) の注記）。PUT は 1 日 2.4 億から約 1.25 億へ（8 節）。実績は `cost-baseline` で確かめる |
 | JMAP をエッジの外で受けるか | E8 の前に Dev と Ops。[architecture/README.md](README.md) の 1.2 節の図が変わる |
 | 1 台・1 タスクの量の想定値 | `mx-throughput-poc`、`mailbox-shard-poc`、`search-index-poc` |
 | 大阪の S3 の単価、観測とネットワークの費用 | `cost-baseline`（**未検証**） |

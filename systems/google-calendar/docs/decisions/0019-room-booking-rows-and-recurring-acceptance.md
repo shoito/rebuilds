@@ -35,7 +35,10 @@ date: 2026-10-04
 
 - `resource_bookings(tenant_id, room_id, event_object_id, recurrence_id, during, status, accepted_at, tzdata_version)` に、`EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &&) WHERE (status = 'accepted')` を付ける。
 - 行は、範囲の中で今より後に終わる回だけに持つ。辞退した回は行を持たず、会議室の参加者の回ごとの `partstat` に書く。
-- `packages/writer` は、主催者のカレンダーの行 → 会議室の行（`id` の順）をロックし、`INSERT ... ON CONFLICT DO NOTHING` で入らなかった回を重なりとする。会議室の出欠と `booking_seq` を同じトランザクションで書く。
+- `packages/writer` は、主催者のカレンダーの行 → 会議室の行（`id` の順）をロックし、`INSERT ... ON CONFLICT DO NOTHING` で入らなかった回と、`needs_review` の行に重なる回を重なりとする。会議室の出欠と `booking_seq` を同じトランザクションで書く。
+
+> 2026-12-24 の注記：初めは、制約に入らなかった回だけを重なりとしていた。`needs_review` の行は制約の外なので、要確認の間に後から来た予約がその時間を取れた（使い捨てのモデルで確かめた。[ADR-0020](0020-room-approval-and-needs-review.md)）。
+
 - 決定表 DT-ROOM-001：単発は重なれば辞退。系列は `n`（範囲の中の未来の回の数）と `c`（重なり）で、`c ≤ n/2` かつ `c ≤ 8` なら承諾して重なる回だけ辞退、それ以外は全体を辞退。1 回分の変更はその回だけ。系列の全体の変更はやり直す。
 - 範囲の端の移動で足した回が重なれば、その回だけ辞退し、系列の判定はやり直さない。端のジョブが止まっている間は、`indexed_through` より先の予約を受けない。
 - 予約できるのは会議室と同じテナントの主催者だけ。長さ（既定 24 時間）と先の期限（既定 548 日）を会議室ごとに設定できる。

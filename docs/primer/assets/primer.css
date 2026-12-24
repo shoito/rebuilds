@@ -12,7 +12,7 @@
   --accent-soft: #edf3fa;
   --ok: #2c6e49;
   --ok-soft: #eef6f1;
-  --warn: #9a6a00;
+  --warn: #8a5f00;
   --warn-soft: #fdf7e8;
   --ng: #a83232;
   --ng-soft: #fbefef;
@@ -25,6 +25,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
 body {
   margin: 0;
@@ -139,7 +140,7 @@ dl.glossary :target { background: var(--accent-soft); }
 /* Stepper: walk through a process one step at a time */
 .stepper { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; margin: 1em 0; }
 .stepper ol { margin: 0; padding-left: 1.6em; }
-.stepper li { opacity: .35; transition: opacity .2s; }
+.stepper li { opacity: .55; transition: opacity .2s; }
 .stepper li.on { opacity: 1; }
 .stepper li.cur { font-weight: 600; }
 .stepper li.cur::marker { color: var(--accent); }
@@ -268,3 +269,131 @@ body.slides .doc-only { display: none; }
 /* Keep the generated SVG text readable on narrow screens; the figure scrolls sideways instead. */
 .diagram svg.summary-map { min-width: 620px; }
 .diagram svg.decision-map { min-width: 680px; }
+
+/* Hand-drawn SVG kit: <svg class="viz">. Colors follow the theme variables. */
+.viz-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.diagram svg.viz { min-width: 560px; font-family: var(--font); }
+svg.viz text { fill: var(--text); font-size: 14px; }
+svg.viz .v-title { font-size: 15px; font-weight: 700; }
+svg.viz .v-small { font-size: 12px; fill: var(--muted); }
+svg.viz .v-label { font-size: 13px; fill: var(--muted); }
+svg.viz .v-mono { font-family: var(--mono); font-size: 13px; }
+svg.viz .v-strong { font-weight: 700; }
+svg.viz circle.v-ring { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+svg.viz .v-mid { text-anchor: middle; }
+svg.viz .v-end { text-anchor: end; }
+svg.viz text.v-accent, svg.viz tspan.v-accent { fill: var(--accent-strong); }
+svg.viz text.v-ok, svg.viz tspan.v-ok { fill: var(--ok); }
+svg.viz text.v-ng, svg.viz tspan.v-ng { fill: var(--ng); }
+svg.viz text.v-warn, svg.viz tspan.v-warn { fill: var(--warn); }
+svg.viz .v-box { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
+svg.viz .v-box.v-accent { fill: var(--accent-soft); stroke: var(--accent); }
+svg.viz .v-box.v-ok { fill: var(--ok-soft); stroke: var(--ok); }
+svg.viz .v-box.v-warn { fill: var(--warn-soft); stroke: var(--warn); }
+svg.viz .v-box.v-ng { fill: var(--ng-soft); stroke: var(--ng); }
+svg.viz .v-box.v-muted { fill: var(--surface-2); stroke: var(--border); }
+svg.viz .v-box.v-strong { stroke-width: 2.2; }
+svg.viz .v-zone { fill: none; stroke: var(--border); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg.viz .v-line { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+svg.viz .v-line.v-accent { stroke: var(--accent); }
+svg.viz .v-line.v-ok { stroke: var(--ok); }
+svg.viz .v-line.v-ng { stroke: var(--ng); }
+svg.viz .v-line.v-warn { stroke: var(--warn); }
+svg.viz .v-line.v-dash { stroke-dasharray: 6 4; }
+svg.viz .v-line.v-thick { stroke-width: 3; }
+svg.viz .v-dot { fill: var(--accent); }
+svg.viz .v-dot.v-ok { fill: var(--ok); }
+svg.viz .v-dot.v-ng { fill: var(--ng); }
+svg.viz .v-dot.v-warn { fill: var(--warn); }
+svg.viz .v-badge { fill: var(--accent); }
+svg.viz .v-badge-text { fill: #fff; font-size: 12px; font-weight: 700; }
+svg.viz .v-cross { stroke: var(--ng); stroke-width: 3; stroke-linecap: round; }
+
+/* Step-by-step SVG: later steps fade out, the current step is outlined. */
+.viz-steps [data-step] { transition: opacity .35s; }
+.viz-steps [data-step].later { opacity: .07; }
+.viz-steps [data-step].now .v-box,
+.viz-steps [data-step].now .v-line { filter: drop-shadow(0 0 3px var(--accent)); }
+.viz-steps .viz-cap { text-align: left; margin: 8px 0 0; padding-left: 1.6em; font-size: .92em; }
+.viz-steps .viz-cap li { opacity: .35; transition: opacity .2s; }
+.viz-steps .viz-cap li.on { opacity: 1; }
+.viz-steps .viz-cap li.cur { font-weight: 600; }
+.viz-steps .viz-cap li.cur::marker { color: var(--accent); }
+.viz-steps .nav { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 10px; font-size: .88em; color: var(--muted); }
+@media print { .viz-steps [data-step].later { opacity: 1; } .viz-steps .nav { display: none; } }
+
+/* Reader hooks (ADR-0011): the question in the hero, the naive design, cross-subject links, "which would you pick" */
+.hook-q { font-size: 1.15em; font-weight: 700; color: var(--accent-strong); margin: .6em 0 .2em; }
+.hook-q::before { content: "問い："; color: var(--muted); font-weight: 400; font-size: .85em; }
+.scene .label { font-weight: 700; display: block; font-size: .85em; margin-bottom: 4px; }
+.scene .bad .label { color: var(--ng); }
+.scene .good .label { color: var(--ok); }
+.crosslink { border: 1px dashed var(--border); border-radius: var(--radius); padding: 8px 14px; margin: 1em 0; font-size: .9em; background: var(--surface); }
+.crosslink .crosslink-h { margin: 0 0 4px; font-weight: 700; font-size: .85em; color: var(--accent-strong); }
+.crosslink ul { margin: 0; padding-left: 1.1em; }
+.crosslink li + li { margin-top: .25em; }
+.quiz.choice .q::before { content: "あなたなら"; }
+
+/* Review fixes (2026-12-20): wayfinding, keyboard, mobile, reading */
+.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--accent); color: #fff; padding: 8px 12px; border-radius: var(--radius); }
+.skip:focus { top: 8px; }
+.bar .where { margin-left: .8em; font-weight: 400; color: var(--muted); font-size: .85em; font-variant-numeric: tabular-nums; }
+.bar .toc-btn { display: none; }
+.toc .toc-head { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent-strong); font-size: .82em; letter-spacing: .08em; margin: 0 0 8px; text-align: left; }
+@media (max-width: 860px) {
+  .bar .toc-btn { display: inline-block; }
+  .bar .home { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+  .toc .toc-head { width: 100%; margin: 0; cursor: pointer; }
+  .toc.open { position: fixed; top: 56px; left: 8px; right: 8px; z-index: 60; max-height: 72vh; overflow-y: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+  .diagram pre.mermaid svg { min-width: 560px; max-width: none !important; }
+}
+body.slides .bar .toc-btn, body.slides .bar .where { display: none; }
+.s > p, .s > ul, .s > ol, .hero .lead { max-width: 42em; }
+
+/* Wide figures: a hint and a shaded edge while there is more to the right */
+.scroll-hint { display: none; margin: 0 0 6px; font-size: .78em; color: var(--muted); text-align: left; position: sticky; left: 0; }
+.diagram.scrolls .scroll-hint { display: block; }
+.diagram.scrolls {
+  background:
+    linear-gradient(to right, var(--surface) 30%, rgba(255, 255, 255, 0)) left / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, rgba(255, 255, 255, 0)) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .16), transparent) left / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .16), transparent) right / 10px 100% no-repeat scroll,
+    var(--surface);
+}
+
+/* Quiz results in words, and the reader's own pick */
+.quiz .opts button .mark { display: inline-block; margin-right: .6em; font-size: .8em; font-weight: 700; }
+.quiz .opts button.right .mark { color: var(--ok); }
+.quiz .opts button.wrong .mark { color: var(--ng); }
+.quiz .why-pick { margin: 8px 0 0; padding: 6px 10px; border-left: 3px solid var(--ng); background: var(--ng-soft); font-size: .93em; }
+.quiz.choice .ctx { margin: -4px 0 8px; color: var(--muted); font-size: .9em; }
+.quiz.choice .opts button.right { border-color: var(--accent-strong); background: var(--accent-soft); }
+.quiz.choice .opts button.right .mark { color: var(--accent-strong); }
+.quiz.choice .opts button.picked { border-style: dashed; border-width: 2px; }
+.quiz.choice .opts button.picked .mark { color: var(--text); }
+.quiz.choice .why p { margin: 0 0 6px; }
+.quiz.choice .why .cost { color: var(--muted); font-size: .92em; }
+.quiz.choice .why .when-h { font-weight: 700; font-size: .85em; margin: 8px 0 2px; }
+.quiz.choice .why .when { margin: 0; padding-left: 1.1em; font-size: .92em; }
+
+/* Hero: the question first, then level, time and prerequisites; goals and the symbol guide */
+.hero .hook-q { font-size: 1.2em; margin: .4em 0 .2em; }
+.hero .meta { margin: 0 0 .8em; color: var(--muted); font-size: .88em; }
+.hero .meta .level { display: inline-block; padding: 0 .5em; border: 1px solid var(--accent); border-radius: 3px; color: var(--accent-strong); font-weight: 700; }
+.goals-box { margin: 1em 0; padding: 10px 14px; border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: var(--radius); background: var(--ok-soft); }
+.goals-h { margin: 0 0 4px; font-weight: 700; font-size: .88em; color: var(--ok); }
+ul.goals { margin: 0; padding-left: 1.2em; }
+ul.goals li + li { margin-top: .2em; }
+details.before { margin: 1em 0 0; font-size: .9em; }
+details.before > summary { cursor: pointer; color: var(--accent); font-weight: 700; }
+details.before ul { margin: .5em 0; padding-left: 1.2em; }
+details.reveal { margin: 1em 0; }
+details.reveal > summary { cursor: pointer; display: inline-block; padding: 6px 12px; border: 1px solid var(--accent); border-radius: var(--radius); color: var(--accent-strong); font-weight: 700; background: var(--accent-soft); }
+details.reveal[open] > summary { margin-bottom: .6em; }
+.s.cover .hook-q { font-size: 1.4em; margin: .8em 0; }
+/* Folded detail inside the body text (e.g. "詳しく：…") */
+.s details:not(.before):not(.reveal) { margin: 1em 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 8px 14px; }
+.s details:not(.before):not(.reveal) > summary { cursor: pointer; font-weight: 700; color: var(--accent-strong); }
+.s details:not(.before):not(.reveal)[open] > summary { margin-bottom: .6em; }
+body.slides .s details:not(.before):not(.reveal) { display: block; }

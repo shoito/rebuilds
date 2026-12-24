@@ -164,7 +164,7 @@ ADR-0054。
 | 通知（notifier） | 1,500 変更/秒のうち通知の対象 約 1/3 | notifier 4〜12 |
 | `search-index` | 変更の約 1/2 | 索引 3〜10 |
 | `webhook-fanout`・`webhook-send` | 500 件/秒 | 振り分け 2〜6、送り係（egress）4〜20 |
-| `integrations`（FIFO） | 50 件/秒 | 2〜6。FIFO のキューの上限（高スループットでない形で、分割ごとに API の操作ごと 1 秒 300 回、10 件の束で 3,000 件。[Amazon SQS message quotas](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html)、2026-09-28 に確認）の中 |
+| `integrations`（FIFO） | 50 件/秒 | 2〜6。FIFO のキューの上限（高スループットでない形で、分割ごとに API の操作ごと 1 秒 300 回、10 件のバッチで 3,000 件。[Amazon SQS message quotas](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html)、2026-09-28 に確認）の中 |
 | `import` | ジョブ 3（クラスタごと） | 1〜3 |
 
 - スケールの指標は、キューの最も古いメッセージの年齢（他の題材と同じ）。

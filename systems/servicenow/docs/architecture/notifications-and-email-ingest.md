@@ -146,9 +146,12 @@ flowchart TD
 
 ### 5.2 受信の冪等
 
-- `inbound_email(tenant_id, id, ses_message_id, rfc_message_id, from_address, envelope_from, received_at, s3_key, raw_sha256, classification, sender_trust, status, record_table_id, record_id, error)`。
+- `inbound_email(tenant_id, id, ses_message_id, rfc_message_id, from_address, envelope_from, received_at, s3_key, raw_sha256, body_sha256, classification, sender_trust, status, record_table_id, record_id, error)`。
 - **`(tenant_id, ses_message_id)` を一意にする。** SQS の再配送・Ingest の再試行で、同じメールを 2 回処理しない。取り込みの効果（レコードの作成・コメントの追記・添付）と `inbound_email.status = processed` を、1 つのトランザクションで書く。
-- 同じメールが 2 つの経路（顧客のサーバーの二重の転送）で届くことがある。`(tenant_id, rfc_message_id, raw_sha256 の先頭)` が 7 日の中で同じなら、2 通目を `duplicate` にして何もしない。
+- 同じメールが 2 つの経路（顧客のサーバーの二重の転送）で届くことがある。取り込みのトランザクションの始めに `pg_advisory_xact_lock(hash(tenant_id, rfc_message_id))` を取る。7 日の中に、`rfc_message_id` と `body_sha256`（最初の空行より後のハッシュ）が同じで `processed` の 1 通があれば、`duplicate` にして何もしない。
+  - `processed` に限るのは、信頼できない経路の 1 通が先に保留になっても、信頼できる経路の 1 通を取り込むためである。保留を担当者が取り込むときも、同じ順で調べる。
+
+> 2026-12-24 の注記：前は、原本全体のハッシュ（`raw_sha256`）を比べていた。途中のサーバーはそれぞれ `Received:` の行を先頭に足す（[RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.txt) の 4.4 節、2026-12-24 確認）ので、経路の違う 2 通は必ず違う値になり、1 つの報告からインシデントが 2 つでき、答えの 2 通目が次の質問の保留を解いた。ロックもなく、同時に取り込むと、互いに相手が見えなかった。
 
 ### 5.3 紐付けの決定表（DT-MAIL-001）
 
@@ -179,8 +182,8 @@ DT-MAIL-002（返信の扱い）：
 | --- | --- | --- | --- | --- | --- |
 | 1 | `untrusted` | - | - | - | 保留（`quarantined`）。担当者の保留の一覧に出す |
 | 2 | - | 見つからない（未登録のアドレス） | - | - | 保留。担当者が「このレコードに追記」「新しいレコード」「捨てる」を選ぶ |
-| 3 | `trusted` | あり | 開いている（open・hold） | コメントの書き込みの ACL あり | コメントとして追記（`channel = email`、`source_message_id`）。インシデントで `on_hold` かつ `awaiting_requester` なら、組み込みのルールで再開（[itsm-processes.md](itsm-processes.md) の 4.2 節） |
-| 4 | `trusted` | あり | `resolved`、再オープンの期間の中 | 依頼者 | 追記し、`reopen` の遷移（主体は差出人、`actor_kind = email`）。本文が「ありがとう」などの短い感謝だけのとき（テナントの語の一覧に一致、かつ 40 文字以下）は、追記だけで再オープンしない |
+| 3 | `trusted` | あり | 開いている（open・hold） | コメントの書き込みの ACL あり | コメントとして追記（`channel = email`、`source_message_id`）。インシデントで `on_hold` かつ `awaiting_requester` で、`received_at > hold_since` なら、組み込みのルールで再開（[itsm-processes.md](itsm-processes.md) の 4.2 節）。計時は `received_at` から動かす |
+| 4 | `trusted` | あり | `resolved`、再オープンの期間の中 | 依頼者 | 追記し、`reopen` の遷移（主体は差出人、`actor_kind = email`）。計時は `received_at` から動かす。本文が「ありがとう」などの短い感謝だけのとき（テナントの語の一覧に一致、かつ 40 文字以下）は、追記だけで再オープンしない |
 | 5 | `trusted` | あり | `resolved`、依頼者でない | コメントの書き込みの ACL あり | 追記だけ |
 | 6 | `trusted` | あり | `closed`・`cancelled` | - | 新しいレコード（5.6 節）を作り、`reopened_from` で元に結ぶ |
 | 7 | `trusted` | あり | - | 書き込みの ACL なし | 保留（レコードの存在を差出人に知らせない） |
@@ -190,9 +193,10 @@ DT-MAIL-002（返信の扱い）：
 
 ### 5.6 新しいレコードの作成
 
-- 受信の規則（`inbound_rule`、メタデータ）：`order`、条件（受け手の別名、差出人のドメイン、件名、信頼の段階の式）、作る先のテーブル（インシデント、または `record_producer` の品目）、フィールドの写し（件名 → `title`、本文 → `description`、差出人 → `requester`、別名 → カテゴリ）。最初に一致した規則を使う。一致がなければテナントの既定（インシデント）。
+- 受信の規則（`inbound_rule`、メタデータ）：`order`、条件（受け手の別名、差出人のドメイン、件名、信頼の段階の式）、作る先のテーブル（インシデント、または `record_producer` の品目）、フィールドの写し（件名 → `title`、本文 → `description`、差出人 → `requester`、別名 → カテゴリ、`received_at` → `opened_at`）。最初に一致した規則を使う。一致がなければテナントの既定（インシデント）。
 - 作成は、差出人の利用者の主体で Record Service を通す。差出人が未登録で、テナントが「未登録の差出人からも作る」を選んでいるときは、組み込みの連携の主体 `email_intake`（`kind = integration`）で作り、`requester` を空にし、差出人のアドレスを `external_requester_email` に入れる。既定は保留（DT-MAIL-002 の 2 行と同じ）。
 - 受け付けの通知（「受け付けました」）は、6 節の条件で抑える。
+- **計時は、届いた時刻 `received_at` から数える**（2026-12-24 の PM の決定）。取り込みが遅れた時間は、こちらの時間とする。`received_at` は SES が受けた時刻で、差出人のメールの `Date:` は使わない（[sla-and-calendars.md](sla-and-calendars.md) の 6.6 節）。
 
 ### 5.7 差出人の信頼（DT-MAIL-003）
 
@@ -276,7 +280,7 @@ DT-MAIL-002（返信の扱い）：
 | 同じメールの再配送 | `(tenant_id, ses_message_id)` の一意で 1 回だけ |
 | 処理の途中の失敗（DB） | トランザクションが巻き戻り、SQS の再配送で最初からやり直す。5 回失敗したら DLQ に入れ、`inbound_email.status = failed` にしてテナントの管理者の一覧に出す |
 | 復号の失敗 | 7.2 節の 5 行。取り込みは止めない |
-| Notifier の停止 | 通知が遅れる。`notification_message` の一意で、再開の後も 1 回だけ作る。送る直前に ACL を判定し直す |
+| Notifier の停止、送れない事象 | 通知が遅れる。最も古い事象が 5 分を超えるか、DLQ に 1 件入ったら、運用者を呼ぶ（[observability.md](observability.md) の 7.2 節）。`notification_message` の一意で、再開の後も 1 回だけ作る。送る直前に ACL を判定し直す |
 | SES の送信の流量の上限 | テナントのバケットで待たせる。`mandatory` の通知を先に送る（優先度の列） |
 | 自動の応答との往復 | 6 節の判定と流量の上限で止まる |
 
@@ -309,6 +313,7 @@ DT-MAIL-002（返信の扱い）：
 
 - LocalStack などで SES の受信の通知の形を模し、S3 → SQS → Ingest を通す。実際の SES の受信の規則は、E6 の検証の環境で一度通す（本番と同じ東京）。
 - 主なメールの道具（Outlook、Gmail、iPhone のメール、日本の携帯のキャリアのメール）の返信の形のフィクスチャーで、引用の除去を確かめる。
+- `Received:` の行だけが違う 2 通を同時に取り込む：効果は 1 回。片方が保留になる経路なら、もう片方を取り込む。
 
 ## 11. Story の候補
 
@@ -390,7 +395,7 @@ DT-MAIL-002（返信の扱い）：
 | Aurora `email_outbound` | 3.5 節。`(tenant_id, message_id)`、`(tenant_id, ses_message_id)`。90 日 |
 | Aurora `email_watermark` | 5.4 節。`(tenant_id, token)` 一意。1 年 |
 | Aurora `email_suppression` | 3.6 節 |
-| Aurora `inbound_email` | 5.2 節。`(tenant_id, ses_message_id)` 一意、`(tenant_id, rfc_message_id)`。1 年 |
+| Aurora `inbound_email` | 5.2 節。`(tenant_id, ses_message_id)` 一意、`(tenant_id, rfc_message_id)`、`body_sha256`。1 年 |
 | Aurora `inbound_rule`、`tenant_mail_relay`（登録した転送の元）、`tenant_mail_alias` | 5.6・5.7・5.1 節 |
 | Aurora `user_notification_pref` | 3.2 節の 3 |
 | S3 受信のバケット（セルごと、SSE-KMS、テナントの接頭辞） | 5.1 節。原本 1 年 |

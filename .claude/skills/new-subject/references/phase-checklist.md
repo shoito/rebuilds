@@ -48,8 +48,11 @@
 
 ## 工程 5：前提知識の資料と索引
 
-- [ ] `docs/primer/index.html`：`docs/primer/AUTHORING.md` に従う（GA のタグ、favicon、`og:site_name`、節は 13〜22 個、確認の問いは 3〜6 個、用語集）
+- [ ] `docs/primer/index.html`：`docs/primer/AUTHORING.md` に従う（GA のタグ、favicon、`og:site_name`、節は 13〜22 個（生成する 2 節を除く）、確認の問いは 3〜6 個、用語集）
 - [ ] 表紙の直後に「この題材から学べること」の節（PM・Dev・QA・Ops・AI エージェントごとに 2〜3 項目、各項目に設計の文書へのリンク）
 - [ ] 資料の数値を設計の文書と照らし合わせる
-- [ ] ルートの `index.html` のカードと、`README.md` の題材の表に足す。並び順を揃える
+- [ ] `docs/questions.json`（トップページの問いの一覧。何が起きる問いかで組を選ぶ）と、`README.md` の題材の表に足す
 - [ ] `docs/patterns.md` のテーマの表か「題材に固有の論点」に足す。読む順の道筋と「ロールから探す」に入れるかを考える
+- [ ] 読む順の道筋に入れたら、`docs/primer/assets/primer.js` の `SUBJECTS`・`PATHS` にも足す（資料の末尾の「次に読む題材」が出るように）
+- [ ] `summary.json` に `question`・`scene`・`goals`・`level`・`prerequisites`・`uses` と、`decisions[].choice` を書き、ほかの題材への「ほかの題材では」の囲みを 2〜4 個置く（ADR-0011）
+- [ ] `docs/updates.json` に行を足して `npm run pages`、`node scripts/og.mjs <題材>` で共有の画像を作る

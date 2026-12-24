@@ -225,5 +225,5 @@ S1 の本番の組織（`kind = production`）が対象。Sandbox・試用・Dev
 | 運用者のアクセスのレビュー、期限を過ぎた割り当ての確認 | 四半期（期限の確認は週次） | [security.md](../architecture/security.md) の 6 節 |
 | CloudFront → ALB の秘密のヘッダー、合成監視の資格情報のローテーション | 90 日 | [infrastructure.md](../architecture/infrastructure.md) の 2.1 節 |
 | インシデント対応の机上訓練（組織をまたぐ漏えいを想定） | 年 1 回 | [incident-response.md](incident-response.md) |
-| 外部のペンテスト | E12 と、その後は年 1 回と大きな変更の後。E13 の前に砂場 | [security.md](../architecture/security.md) の 9 節 |
+| 外部のペンテスト | E12 と、その後は年 1 回と大きな変更の後。E13 の前にサンドボックス | [security.md](../architecture/security.md) の 9 節 |
 | 訓練の記録の見直し（目標の未達を Intent へ） | 四半期 | 各 runbook の「訓練の記録」 |

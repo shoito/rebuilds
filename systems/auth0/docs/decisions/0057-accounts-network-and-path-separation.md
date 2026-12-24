@@ -43,10 +43,10 @@ date: 2026-09-27
 | edge | CloudFront の配信とテナントの配信、WAF、ACM（us-east-1）。カスタムドメインの証明書（[ADR-0058](0058-edge-and-custom-domains.md)） |
 | dev、staging | 開発・検証 |
 | prod | 本番（東京と大阪）。認証の経路・管理の経路・Signer・Worker・Aurora・Valkey |
-| actions | Actions（E13、MVP の後）の実行器（Lambda のテナントの隔離のモード）、ビルド（CodeBuild と npm のプロキシ）、束の S3、`actions-egress` の VPC（専用の NAT）。prod の VPC と経路を持たない（[ADR-0049](0049-extensibility-execution-isolation.md)）。E13 の着手時に作る（2026-09-27 の統合で追加） |
+| actions | Actions（E13、MVP の後）の実行器（Lambda のテナントの隔離のモード）、ビルド（CodeBuild と npm のプロキシ）、バンドルの S3、`actions-egress` の VPC（専用の NAT）。prod の VPC と経路を持たない（[ADR-0049](0049-extensibility-execution-isolation.md)）。E13 の着手時に作る（2026-09-27 の統合で追加） |
 
 - **edge を prod から分ける。** カスタムドメインの追加・削除は、テナントの操作で頻繁に起こり、CloudFront の API を Worker から呼ぶ。この権限を prod のワークロードのロールに与えず、edge のアカウントの狭いロール（テナントの配信の作成・更新・削除だけ）を引き受けさせる。
-- **actions を prod から分ける。** テナントの任意のコードを動かす基盤なので、prod の網・ロール・VPC エンドポイントに届かないアカウントに置く。prod の Auth のタスクのロールは、actions のアカウントの関数の `lambda:InvokeFunction` と、束の S3 の署名付き URL の作成だけを持つ。actions のアカウントから prod への経路と、ロールの引き受けは持たない。
+- **actions を prod から分ける。** テナントの任意のコードを動かす基盤なので、prod のネットワーク・ロール・VPC エンドポイントに届かないアカウントに置く。prod の Auth のタスクのロールは、actions のアカウントの関数の `lambda:InvokeFunction` と、バンドルの S3 の署名付き URL の作成だけを持つ。actions のアカウントから prod への経路と、ロールの引き受けは持たない。
 - 2 は、認証の経路と管理の経路が同じ Aurora を正本とするので（[ADR-0002](0002-tenancy-and-isolation.md)）、アカウントを分けても DB を共有することになり、分ける利点が小さい。S3 のセル構成では、セルごとにアカウントを分ける（[ADR-0060](0060-disaster-recovery-and-stages.md)）。
 
 ### 経路の分け方（a）

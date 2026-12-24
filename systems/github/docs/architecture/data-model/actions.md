@@ -32,6 +32,7 @@ erDiagram
         bigint repo_id FK
         text workflow_path
         bytea head_sha
+        bytea merge_sha "pull_request only"
         text event
         text status
         text conclusion
@@ -220,7 +221,8 @@ erDiagram
 | `id` | bigint | NO | IDENTITY | |
 | `repo_id` | bigint | NO | | |
 | `workflow_path` | text | NO | | `.<brand>/workflows/ci.yml` |
-| `head_sha` | bytea | NO | | ワークフローを読んだコミット |
+| `head_sha` | bytea | NO | | チェックを付けるコミット。`pull_request` では PR の head、ほかは走らせたコミット |
+| `merge_sha` | bytea | YES | | `pull_request` の実行が走らせたテストマージのコミット（ワークフローもここから読む）。ほかの Event では NULL |
 | `head_ref` | text | YES | | |
 | `event` | text | NO | | `push`・`pull_request` など |
 | `pull_request_id` | bigint | YES | | 契機の PR |
@@ -342,8 +344,7 @@ erDiagram
 | `plan` | text | NO | `'free'` | `free`・`pro`・`team`・`enterprise` |
 | `max_concurrent_jobs` | integer | NO | 20 | 20・40・60・500 |
 | `weight` | integer | NO | 1 | Deficit Round Robin の重み |
-| `suspended_at` | timestamptz | YES | | 濫用で止めた |
-| `suspended_reason` | text | YES | | |
+| `suspended_at` | timestamptz | YES | | 濫用で止めた。`enforcement_actions` に `actions_pause` の行が残っている間だけ入る |
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`owner_id`。FK：`owner_id` → `owners.id`。

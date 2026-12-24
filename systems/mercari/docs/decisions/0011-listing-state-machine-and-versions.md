@@ -27,9 +27,14 @@ date: 2026-10-10
 
 - 遷移は `packages/listings` の `transitionListing(listing_id, event, actor, expected_version)` だけが書く。行を `FOR UPDATE` で取り、決定表 DT-LST-001 で次の状態を決め、`listing_events` に行を足し、outbox を書く。
 - `purchaseListing` と取引の遷移の関数は、core の同じトランザクションの中でこの関数を呼ぶ。ADR-0002 の条件つきの更新は、この関数の `on_sale → trading` の実装である。
-- 取引の取り消しは、発送の前なら `on_sale`、発送の後なら `paused` に戻す（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md)）。出品が `removed` なら戻さない。
+- 取引の取り消しは、発送の前なら `on_sale`、発送の後なら `paused` に戻す（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md)）。出品が `removed` なら戻さない。取引の取り消しと完了は、出品が `removed` でも断らない。
 - T&S の理由の遷移（`hold`・`remove`・`restore`）は、`moderation_action_id` を必ず持つ。
-- `under_review` は戻り先 `resume_to` を持つ。`removed` から戻るのは異議が認められたときだけで、`paused` に戻す。
+- `under_review` は戻り先 `resume_to` を持つ。`removed` から戻るのは異議が認められたときだけで、進行中の取引があれば `trading`、完了した取引があれば `sold`、どちらもなければ `paused` に戻す。
+
+> 2026-12-23 の注記：前は、`removed` の出品に取引の完了・取り消しの行がなく、必ず `paused` に戻した。取引中の出品を措置で消すと、出品の遷移が 422 になって取引の完了も戻り、発送した売り手にお金が渡らなかった。異議で `paused` に戻すと、売れた品をもう一度販売中にできた。DT-LST-001 に行 8a を足し、行 17 の戻り先を取引で分けた（使い捨てのモデルで、両方が要ることを確かめた）。
+
+> 2026-12-24 の注記：措置は 1 件ずつ `applied_measures` の行で持ち、ほかに生きている措置がある間は戻さない（DT-LST-001 の行 6a・16・17・17a）。前は、出品の状態だけで措置を表していた。措置が 2 件重なると、1 件の取り消しで販売中に戻せた。取引中に付いた `hold` はどこにも残らず、取引の取り消しで販売中に戻った（使い捨てのモデルで確かめた）。
+
 - `version` は、状態・価格・題名・説明・写真・カテゴリ・ブランド・状態の段・配送の変更で 1 上げる。いいねの数では上げない。
 - 再出品は、元を写した新しい出品（新しい ID、`relisted_from`）を下書きで作る。
 

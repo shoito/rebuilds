@@ -163,7 +163,7 @@ erDiagram
   - `(tenant_id, account_id, message_id)` — メッセージのラベルの集合（JMAP の `mailboxIds`）。
   - `(tenant_id, account_id, label_id, received_at DESC) WHERE NOT hidden` — 箱の一覧（`Email/query` の `inMailbox`、IMAP の `SELECT`）。
   - `(tenant_id, account_id, label_id, added_at DESC) WHERE NOT hidden` — `<brand>:inboxAt` の並び。
-- CHECK：`hidden = (uid IS NULL)`（見える所属だけが UID を持つ）、`uid BETWEEN 1 AND 4294967295`。`SPAM`・`TRASH` の両方の所属を持つ行の組をトリガーで拒む（[ADR-0004](../../decisions/0004-labels-as-primary-mailbox-model.md) の排他）。
+- CHECK：`hidden = (uid IS NULL)`（見える所属だけが UID を持つ）、`uid BETWEEN 1 AND 4294967295`。`SPAM`・`TRASH` の両方の所属を持つ行の組と、所属と `messages.spam_at`・`trash_at` の有無が食い違うコミットをトリガーで拒む（[ADR-0004](../../decisions/0004-labels-as-primary-mailbox-model.md) の排他、[ADR-0033](../../decisions/0033-label-operations-decision-table.md) の期限）。
 - 所属を失うと（外す・隠す）、同じトランザクションで `imap_vanished` に `(label_id, uid)` を書く。
 - S1 の量：3 年後 1 通あたり約 1.7 行で約 460 億行。1 行と索引で約 200 バイトとして約 9 TB（[messages-and-blobs.md](messages-and-blobs.md) の 3.1 節）。
 

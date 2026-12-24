@@ -39,7 +39,7 @@ S1 のインターネットへの転送は、月に約 3.7 PB の見込みであ
 - **攻撃を受けた Node から会議を逃がす。** 防御のモードでも ENA の上限を超えるなら、その Node を `draining` にし、会議を別の Node へ make-before-break で移す（[ADR-0013](0013-media-node-failover-and-reattach.md)）。攻撃を受けた EIP は、会議がなくなったら Node から外し、しばらく（既定 7 日）新しい Node に付けない。
 - **ENA の上限の近くで動かさない。** 平時の Node の点の上限（0.7。[ADR-0012](0012-media-assignment-and-cascading.md)）は、攻撃の分の余白も兼ねる。
 - **IPv6 は Shield Advanced で守れない。** IPv6 への洪水は、防御のモードと Node の入れ替えで扱う。IPv6 の範囲への攻撃が続く場合は、その範囲の候補を出すのを止め、IPv4 だけにする（フラグ `media.ipv6_candidates`）。
-  - > 2026-09-27 の注記：防御のモード（`under_attack`）の Node は、IPv6 の候補を出すのを止める。その Node で新しく作る transport と、ICE restart の候補は IPv4 だけにする。攻撃のときに加える Shield Advanced の保護が IPv6 には効かないため、守れる経路に寄せる。IPv6 だけの網の参加者は、TURN（IPv4 と IPv6 の両方の割り当て）を通る。範囲の全体への IPv6 の攻撃には、これまでどおり `media.ipv6_candidates` を切る（[network-traversal.md](../architecture/network-traversal.md) の 9 節、[security.md](../architecture/security.md) の 8.3 節）。
+  - > 2026-09-27 の注記：防御のモード（`under_attack`）の Node は、IPv6 の候補を出すのを止める。その Node で新しく作る transport と、ICE restart の候補は IPv4 だけにする。攻撃のときに加える Shield Advanced の保護が IPv6 には効かないため、守れる経路に寄せる。IPv6 だけのネットワークの参加者は、TURN（IPv4 と IPv6 の両方の割り当て）を通る。範囲の全体への IPv6 の攻撃には、これまでどおり `media.ipv6_candidates` を切る（[network-traversal.md](../architecture/network-traversal.md) の 9 節、[security.md](../architecture/security.md) の 8.3 節）。
 - 2 を採らない理由：転送の料金が約 4 割増える。守れない IPv6 が残る。
 - 3 を採らない理由：入口（参加の API とシグナリング）への L7 の攻撃で、全員が参加できなくなる。SRT の支援と、攻撃による費用の増加の補償（DDoS cost protection）が得られない。
 - 4 を採らない理由：[ADR-0016](0016-media-edge-addressing-and-security-groups.md) で退けた（接続の追跡、Node への対応付け、料金）。

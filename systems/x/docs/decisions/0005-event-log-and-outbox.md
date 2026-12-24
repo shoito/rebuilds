@@ -29,7 +29,7 @@ date: 2026-10-04
 
 出来事のログ：
 
-1. **outbox → Relay → Kinesis Data Streams。** 消費者ごとに読み終わりの位置を持つ。仕事の待ち行列（fan-out の束、メディアの変換、プッシュの送信）は SQS
+1. **outbox → Relay → Kinesis Data Streams。** 消費者ごとに読み終わりの位置を持つ。仕事の待ち行列（fan-out のバッチ、メディアの変換、プッシュの送信）は SQS
 2. **outbox → SNS → 消費者ごとの SQS**（共通の基盤のまま）
 3. **outbox → Amazon MSK（Kafka）**
 4. **Aurora の論理レプリケーション（変更の取り出し）を直接消費者が読む**
@@ -56,7 +56,7 @@ date: 2026-10-04
   | `engagement` | `"{post_id}:{user_id mod 8}"`（[ADR-0023](0023-counter-aggregation-and-reconciliation.md)） | いいね、取り消し、リポスト、ブックマーク、返信・引用の数の出来事 |
   | `moderation` | 対象の ID | 措置、取り消し、異議の結果 |
   | `accounts` | 利用者の ID | 登録、鍵の切り替え、削除、凍結 |
-  | `views` | 閲覧者のセッションのハッシュ（[ADR-0024](0024-view-counts-ingest-and-approximation.md)） | 閲覧の束（Ingest から。下の「閲覧の数」） |
+  | `views` | 閲覧者のセッションのハッシュ（[ADR-0024](0024-view-counts-ingest-and-approximation.md)） | 閲覧のバッチ（Ingest から。下の「閲覧の数」） |
   | `dm` | 会話の ID | DM の出来事。ID だけを運び、本文を含めない。Firehose でデータレイクへ写さない（[ADR-0035](0035-dm-conversation-model-and-storage.md)） |
   | `audit` | 対象の ID | 監査の出来事。消費者は log-archive へ写す `audit-sink` だけ（[ADR-0052](0052-audit-and-operator-access.md)） |
 

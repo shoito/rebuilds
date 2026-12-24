@@ -23,7 +23,7 @@ date: 2026-10-10
 1 を採用する。詳細は [upload-and-ingest.md](../architecture/upload-and-ingest.md) の 7 節。
 
 - `orig/` の接頭辞への `DeleteObject`・`DeleteObjectVersion`・`PutLifecycleConfiguration` は、`original-deleter` の役割にだけ許す。バケットの方針でも他の主体を拒む。
-- `original-deleter` は、`original_deletions` の行（経路、承認、依頼の時刻）を読み、保全（legal hold）がないことを確かめてから消す。東京と大阪の両方で、全バージョンを消す。
+- `original-deleter` は、`original_deletions` の行（経路、承認、依頼の時刻）を読み、保全（legal hold）がないことを確かめてから消す。東京と大阪の両方で、全バージョンを消す。計画外のリージョンの切り替えの後は、S3 とカタログの突き合わせが終わるまで動かさない（2026-12-24 に追記。[infrastructure.md](../architecture/infrastructure.md) の 7.3 節）。
 - 経路ごとの猶予：創作者の削除は 30 日、`failed`・`abandoned` の動画は 30 日、法的な削除は承認から 24 時間以内（期限は法務の確認待ち）。
 - 層の移し（Glacier Instant Retrieval、Deep Archive）はライフサイクルの規則で行い、消去の規則は置かない。
 - 完了を返していないオブジェクト（SHA-256 の不一致、未完了のマルチパート）は元のファイルではなく、`upload-service` の掃除が消してよい。

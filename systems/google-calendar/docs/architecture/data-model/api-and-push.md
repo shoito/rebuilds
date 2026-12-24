@@ -80,6 +80,8 @@ erDiagram
         bytea secret_ciphertext
         text state
         bigint last_message_number
+        bigint pending_seq
+        bigint sent_seq
         timestamptz expires_at
     }
     push_deliveries {
@@ -248,13 +250,15 @@ Bearer のトークンのハッシュ → テナント（[ADR-0004](../../decisi
 | `expires_at` | `timestamptz` | NOT NULL | — | 既定 7 日、最大 30 日 |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`retrying`・`stopped_failing`・`stopped_revoked`・`expired`・`stopped` |
 | `last_message_number` | `bigint` | NOT NULL | `0` | 送りごとに 1 上げる（I-20） |
+| `pending_seq` | `bigint` | NOT NULL | `0` | 対象に変更があるたびに 1 上げる |
+| `sent_seq` | `bigint` | NOT NULL | `0` | 知らせ終えた `pending_seq`。小さい間は「送りの待ち」 |
 | `failing_since` | `timestamptz` | NULL | — | 24 時間で `stopped_failing` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, client_id, user_id, client_channel_id)`。UK `resource_id`。
-- 索引：`(resource_tenant_id, resource_ref) WHERE state IN ('active','retrying')` — 変更のあったカレンダーの経路（振り分け）。経路のあるカレンダーの集合は Valkey の `push:cal:<calendar_id>` にも写す。`(tenant_id, client_id, user_id) WHERE state IN ('active','retrying')` — 上限（（アプリ, 利用者）100、カレンダー 50、テナント 10,000）。
+- 索引：`(resource_tenant_id, resource_ref) WHERE state IN ('active','retrying')` — 変更のあったカレンダーの経路（振り分け）。`(tenant_id, id) WHERE pending_seq > sent_seq` — 送りの待ち。`(tenant_id, client_id, user_id) WHERE state IN ('active','retrying')` — 上限（（アプリ, 利用者）100、カレンダー 50、テナント 10,000）。
 - CHECK：`resource_type IN (...)`、`state IN (...)`、`client_channel_id ~ '^[A-Za-z0-9_-]{1,64}$'`、`char_length(token) <= 256`、`expires_at <= created_at + interval '30 days'`。
-- RLS：テナント。作成と停止は監査に書く。保持：止まってから 30 日で消す。S1 の量：数十万行。
+- RLS：テナント。ただし `push_dispatch` のロールには、ID・番号・状態の列だけを全テナントで許す（[ADR-0004](../../decisions/0004-tenancy-and-rls.md) の X12。宛先・`token`・秘密の列は読めない）。作成と停止は監査に書く。保持：止まってから 30 日で消す。S1 の量：数十万行。
 
 ### 4.2 `push_deliveries`
 
@@ -266,15 +270,16 @@ Bearer のトークンのハッシュ → テナント（[ADR-0004](../../decisi
 | `message_number` | `bigint` | NOT NULL | — | |
 | `created_on` | `date` | NOT NULL | — | 分割の鍵（D-21） |
 | `resource_state` | `text` | NOT NULL | — | `sync`・`exists`・`not_exists` |
+| `up_to_seq` | `bigint` | NOT NULL | — | 準備の時に読んだ `push_channels.pending_seq`。送り終えたら `sent_seq` に書く値 |
 | `first_change_at` | `timestamptz` | NOT NULL | — | まとめた最初の変更の確定の時刻 |
 | `attempt` | `smallint` | NOT NULL | `0` | |
 | `http_status` | `smallint` | NULL | — | |
 | `latency_ms` | `integer` | NULL | — | |
 | `first_sent_at`・`succeeded_at` | `timestamptz` | NULL | — | |
-| `next_retry_at` | `timestamptz` | NULL | — | |
+| `next_retry_at` | `timestamptz` | NULL | — | 次に出す時刻。行を書く時は 1 分後を入れる（答えが来なければ出し直す） |
 
 - キー：PK `(tenant_id, channel_id, message_number, created_on)`。番号は経路の行のロックの中で振るので、日をまたいでも重ならない。
 - 索引：`(next_retry_at) WHERE succeeded_at IS NULL` — 再試行（分割ごと）。
 - CHECK：`resource_state IN ('sync','exists','not_exists')`。
 - 分割：`RANGE (created_on)`、1 日、7 日。
-- RLS：テナント。S1 の量：1 日 約 4,000 万行（500 件/秒のピーク）。
+- RLS：テナント。`push_dispatch` には、ID・番号・時刻の列だけを全テナントで許す（X12）。S1 の量：1 日 約 4,000 万行（500 件/秒のピーク）。

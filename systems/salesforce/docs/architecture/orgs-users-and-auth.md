@@ -4,7 +4,7 @@
 
 - 組織は `kind`（`production`・`sandbox`・`trial`・`developer`）と状態を持ち、削除は 30 日の猶予の後に消す。エディションは 5 つで、上限（トランザクション）は変えず、割り当て・機能・Sandbox の数だけを変える。ライセンスは `full`・`platform`・`integration` の 3 つで、ライセンスが権限の上限になる。利用者は消さずに無効にする（[ADR-0043](../decisions/0043-orgs-editions-licenses-and-users.md)）。
 - ログインは、他の題材と同じく自前でホストする Better Auth にする。組織ごとに SAML・OIDC の SSO（利用者の IdP）を持てる。rebuilds の Auth0 の題材を本システムの IdP にはしない（組織の IdP の 1 つとしてなら、普通の OIDC でつなげる）。SSO 以外のログインは MFA を必須にする。API は OAuth 2.0（認可コード＋PKCE、クライアントクレデンシャル）で、画面の API はセッションの Cookie だけで通る（[ADR-0044](../decisions/0044-authentication-better-auth-sso-and-mfa.md)）。
-- システムの権限の一覧をこの文書の 7 節に置く（25）。他の領域から依頼のあった `convert_leads`・`edit_converted_leads`・`manage_public_list_views`・`view_my_team_dashboards`・`schedule_reports_for_others`・`manage_report_folders` を含む。権限を渡す人は、自分の持たない権限を渡せず、自分より強い利用者を操作できない（部分集合の規則）。最後の管理者を無くせない（[ADR-0045](../decisions/0045-system-permissions-and-delegation.md)）。
+- システムの権限の一覧をこの文書の 7 節に置く（26）。他の領域から依頼のあった `convert_leads`・`edit_converted_leads`・`manage_public_list_views`・`view_my_team_dashboards`・`schedule_reports_for_others`・`manage_report_folders` を含む。権限を渡す人は、自分の持たない権限を渡せず、自分より強い利用者を操作できない（部分集合の規則）。最後の管理者を無くせない（[ADR-0045](../decisions/0045-system-permissions-and-delegation.md)）。
 
 本家の振る舞いは、2026-09-28 に次の資料で確かめた。確かめられなかったものは「未検証」と書く。
 
@@ -38,7 +38,7 @@
 ### 3.1 形
 
 ```
-orgs(org_id, name, kind, edition, status, migrating, shard_no, region, my_domain,
+orgs(org_id, name, kind, edition, status, stops, migrating, shard_no, region, my_domain,
      parent_org_id, sandbox_name, sandbox_kind, copied_at, refresh_available_at,
      locale, timezone, currency, fiscal_year_start_month,
      metadata_version, trial_ends_at, created_at, deletion_requested_at, purge_after)
@@ -47,8 +47,9 @@ orgs(org_id, name, kind, edition, status, migrating, shard_no, region, my_domain
 | 列 | 値 |
 | --- | --- |
 | `kind` | `production`、`sandbox`（`parent_org_id` あり）、`trial`（30 日）、`developer`（無料、小さな割り当て） |
-| `status` | `provisioning` → `active` ⇄ `read_only`（未払い・容量の超過）、`suspended`（利用規約の違反。ログイン不可）→ `deleting` → 消去。Sandbox は複製の間 `provisioning`（進みは `sandbox_requests.state`） |
-| `migrating` | 補助の状態（真偽）。組織の移動の書き込みの止めの間だけ真にし、書き込みの要求を 503 `ORG_MIGRATING`（`Retry-After`）で断る。読みは続ける。`status` とは別に持ち、どの `status` とも組み合わさる（2026-09-28。infrastructure の領域の依頼、[ADR-0056](../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
+| `status` | `provisioning` → `active` ⇄ `deleting` → 消去。Sandbox は複製の間 `provisioning`（進みは `sandbox_requests.state`） |
+| `stops` | 止める理由の一覧（[data-model.md](data-model.md) の 3.12 節）。`read_only`（書けない）は、未払い、容量の超過、運用者によるデータの修復。`suspended`（ログイン不可）は、利用規約の違反、Sandbox の事故。理由ごとに 1 件を置き、残っている中で強いほうに従う。2026-12-24 に `status` から分けた |
+| `migrating` | 補助の状態（真偽）。組織の移動の書き込みの止めの間だけ真にし、書き込みの要求を 503 `ORG_MIGRATING`（`Retry-After`）で断る。保存は、書く先のクラスタの値で決める（キャッシュでは決めない）。移動の後、元のクラスタでは真のまま残す。読みは続ける。`status` とは別に持ち、どの `status` とも組み合わさる（2026-09-28。infrastructure の領域の依頼、[ADR-0056](../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
 | `parent_org_id`、`sandbox_name`、`sandbox_kind`、`copied_at`、`refresh_available_at` | Sandbox の組織だけ。元の本番、Sandbox の名前と種類（`developer`・`developer_pro`・`partial`・`full`）、複製の時刻、次に再作成できる時刻（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 3・4 節） |
 | `locale`・`timezone`・`currency` | 既定 `ja_JP`・`Asia/Tokyo`・`JPY`（intent の MVP は JPY と日本語・英語） |
 | `fiscal_year_start_month` | 既定 4。問い合わせの言語の会計年度の関数（[ADR-0018](../decisions/0018-record-query-language.md)）が使う |
@@ -76,7 +77,8 @@ POST /signup（公開の申し込み）か、社内の営業の操作
 
 ### 3.3 削除
 
-- 管理者（`customize_application` と `manage_users` の両方）が削除を申し込むと、`deleting` にし、`deletion_requested_at` から **30 日の猶予**を置く。猶予の間は、管理者だけがログインでき、データの書き出し（一括の問い合わせ、メタデータの書き出し）だけができる。取り消せる。
+- 管理者（`customize_application` と `manage_users` の両方）が削除を申し込むと、`deleting` にし、`deletion_requested_at` から **30 日の猶予**を置く。猶予の間は、管理者だけがログインでき、データの書き出し（一括の問い合わせ、メタデータの書き出し）だけができる。取り消すと `active` に戻る。止める理由（`stops`）が残っていれば、止まったままである。
+- 計画外のリージョンの切り替えの後は、管理者へもう一度知らせ、7 日は消さない。直前の取り消しが、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 3。2026-12-24 に足した）。
 - 猶予の後、組織の全ての行（主のクラスタの全ての表、`events` のクラスタ、`history` のクラスタの履歴、監査）、S3 のファイル、検索の文書、Valkey の鍵を消し、**最後に組織の DEK（`org_keys`）を破棄する**（security の領域の依頼。[security.md](security.md) の 7.1 節、[ADR-0052](../decisions/0052-key-hierarchy-and-per-org-data-keys.md)）。消し終えるまで 7 日以内にし、消し終えたことを `org_purge_log`（組織の ID のハッシュと日時だけ。RLS の外）に残す。
 - 監査のログの外部の保管（[audit-and-field-history.md](audit-and-field-history.md) の 3.4 節）も、保持の期間を待たずに組織の分を消すかは、法務の L5・L7 で決める。既定は「消す」。
 - Sandbox は元の本番と一緒に消す（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 4.5 節）。
@@ -115,7 +117,7 @@ POST /signup（公開の申し込み）か、社内の営業の操作
 ```
 users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
       last_name, first_name, last_name_kana, first_name_kana, phone,
-      profile_id, role_id, manager_id, license, status,
+      profile_id, role_id, manager_id, license, status, stops,
       locale, timezone, federation_id, is_integration, sso_bypass, created_at, deactivated_at, anonymized_at)
 ```
 
@@ -123,11 +125,11 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | --- | --- |
 | `invited` | 招待のメールを送った。まだログインしていない |
 | `active` | ログインでき、ライセンスを使う |
-| `frozen` | 一時的にログインを止める（調査中など）。ライセンスは使ったまま。セッションとトークンを失効する |
+| `frozen` | 一時的にログインを止める（調査中など）。ライセンスは使ったまま。セッションとトークンを失効する。`status` には書かず、`stops` に理由ごとに 1 件を置く。1 件でも残れば、ログインできない |
 | `deactivated` | ログインできない。ライセンスを返す。レコードの所有者・作成者としては残る |
 
 - **利用者は消さない。** レコードの `owner_id`・`created_by` などが指すため。無効にする。
-- 無効にする時：全てのセッションと OAuth のトークンを失効する。キューとグループの直接のメンバーから外し、閉包を直す（[sharing-and-record-access.md](sharing-and-record-access.md) の 4.4 節）。所有するレコードはそのまま（所有者の付け替えは管理者の一括の操作）。承認の作業の項目は、プロセスの管理者に付け替えを知らせる。
+- 無効にする時：全てのセッションと OAuth のトークンを失効する。キューとグループの直接のメンバーから外し、閉包を直す（[sharing-and-record-access.md](sharing-and-record-access.md) の 4.4 節）。所有するレコードはそのまま（所有者の付け替えは管理者の一括の操作）。承認の作業の項目は、プロセスの管理者に付け替えを知らせる。有効に戻す時は、ロールの分の閉包を直す。凍結の理由が残っていれば、有効に戻してもログインできない。
 - **匿名化**（法務の L1 の本人の請求）：無効の利用者の氏名・カナ・メール・電話を `匿名の利用者 <短い ID>` に置き換え、`anonymized_at` を入れる。監査・履歴の利用者の表示もこの名前になる（履歴の行は利用者の ID で持つため）。
 - `username` はメールの形で、**全ての組織で一意**にする（共通のログインの画面で、名前から組織を決めるため。6.2 節）。`email` は組織をまたいで同じでもよい（同じ人が複数の組織の利用者になれる）。
 - `manager_id` は承認の `manager_of_submitter`（[automation-flows.md](automation-flows.md) の 8.5 節）と、ロール階層とは別の上司の関係に使う。
@@ -183,7 +185,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 ### 6.4 SSO
 
 - 組織ごとに、SAML 2.0 と OIDC の接続を持てる（Better Auth の `@better-auth/sso`）。接続の登録・変更は、本システムの管理の API で `manage_auth_settings` を確かめてから、サーバー側で呼ぶ（Better Auth の権限の判定に頼らない。slack の ADR-0012 の規則）。
-- 利用者の対応：IdP の `NameID`・`sub` を `users.federation_id` と合わせる。合わない時は拒否する（既定）。組織の設定で「初めての時に作る」（JIT）を有効にでき、その時はプロファイル・権限セットの既定と、IdP の属性からの対応を設定で持つ（渡せる権限は、設定した管理者の権限の部分集合。7.2 節）。
+- 利用者の対応：IdP の `NameID`・`sub` を `users.federation_id` と合わせる。合わない時は拒否する（既定）。組織の設定で「初めての時に作る」（JIT）を有効にでき、その時はプロファイル・権限セットの既定と、IdP の属性からの対応を設定で持つ（渡せる権限は、設定した管理者の権限の部分集合。7.2 節）。ただし、同じ `username` かメールアドレスの利用者が、凍結・無効の人も含めて組織にいれば、作らずに拒否し、管理者に結ばせる（2026-12-24 に足した）。
 - SAML は IdP 起点のログインを既定で断り、`InResponseTo` を検査する。署名と暗号の鍵は組織ごと。
 - **SSO の MFA の確かめ**：SSO の接続ごとに、受け入れの一覧を 2 つ持つ（MFA とみなす値、フィッシングに強いとみなす値）。既定値は、OIDC の `amr` では MFA が `mfa`・`otp`・`hwk`・`swk`・`fpt`・`face`、フィッシングに強いのが `hwk`。SAML の `AuthnContextClassRef` では、MFA が `urn:oasis:names:tc:SAML:2.0:ac:classes:MobileTwoFactorContract` などの複数の要素のクラス。フィッシングに強い値は既定で空にし、組織が IdP の値（パスキーを示す独自のクラスなど）を足す。一覧の変更は `manage_auth_settings`。
 - 確かめは既定で有効。組織の管理者（`manage_auth_settings`）は、理由（必須の文）を書いた時だけ接続ごとに無効にできる。無効化と理由は監査（`auth`）に残り、組織の管理者全員に知らせる。無効でも、特権を持つ利用者には確かめを当てる（DT-AUTH-001 の行 8）。
@@ -196,6 +198,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 - セッションは Aurora（`identity`）に持ち、Cookie は組織のホスト名に結ぶ（`Secure`、`HttpOnly`、`SameSite=Lax`）。画面の状態を変える要求は `Origin` の検査と CSRF のトークン。
 - 無操作の期限は組織の設定（15 分〜12 時間、既定 2 時間）、絶対の期限は 24 時間（Better Auth は絶対の期限を持たないので自前で検査する。slack の ADR-0012）。
 - 利用者は自分のセッションの一覧を見て消せる。管理者は利用者のセッションを消せる（`manage_users`）。
+- **要求のたびに、利用者の行の `status` と `stops` も見る。** 権限の形（`perm_shape`）を求めるために、要求の始めに利用者の行を読んでいる（[sharing-and-record-access.md](sharing-and-record-access.md) の 3.3 節）。同じ読みで、`active` でないか、凍結の理由が 1 件でも残っていれば拒む。画面も API も同じにする。DT-AUTH-001 の行 1 が見るのはログインの始まりなので、凍結と同時に走っていたログインは、失効の後にセッションを作る（2026-12-24 に足した）。
 - **画面の API（本システムの SPA の要求）は、セッションの Cookie だけで通る。** OAuth のトークンでは通らない。画面の要求を API の割り当てに数えない代わりに、連携がそれを使えないようにする（[governor-limits.md](governor-limits.md) の 8.1 節）。
 
 ### 6.6 API の認証（OAuth）
@@ -280,7 +283,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | 3 | 権限セットの定義の変更 | `customize_application` がない | 403 |
 | 4 | 権限セットの定義の変更 | 変更の後の `P(権限セット) ⊄ P(操作する人)` | 403 `PERMISSION_ESCALATION` |
 | 5 | 利用者の操作（パスワードの再設定、MFA の解除、凍結、メール・`username` の変更、プロファイルの変更、無効化） | `P(相手) ⊄ P(操作する人)` | 403 `PERMISSION_ESCALATION` |
-| 6 | 無効化・凍結・権限の取り上げ | 相手が「最後の管理者」（`customize_application`・`manage_users`・`modify_all_data` を全て持つ有効な利用者が他にいない） | 400 `LAST_ADMIN` |
+| 6 | 無効化・凍結・権限の取り上げ | 相手が「最後の管理者」（`customize_application`・`manage_users`・`modify_all_data` を全て持ち、有効で凍結されていない利用者が他にいない） | 400 `LAST_ADMIN` |
 | 7 | SSO の JIT の既定の権限セット | 既定の権限セットの `P ⊄ P(設定する人)` | 403 `PERMISSION_ESCALATION` |
 | 8 | 上のどれにも当たらない | - | 許可（監査に残す） |
 
@@ -342,6 +345,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 - 結合テスト（SSO の MFA）：`amr`・`AuthnContextClassRef` がない・一覧にない・一覧にある SSO の応答で、2 つ目の要素を求める・求めないが DT-AUTH-001 の行 5〜8 どおりになる。理由のない無効化が断られ、無効化が監査に残り管理者に知らされる。
 - 結合テスト（特権とパスキー）：特権を持つ利用者の TOTP・回復の番号を断る。特権を得た利用者のセッションが切れ、次のログインでパスキーの登録を求める。`sso_bypass` は、ハードウェアのキーを 2 つ登録するまで与えられない。
 - 性質ベーステスト：`PROP-AUTH-003`（草案）：任意の利用者・権限の付与・SSO の設定・主張の列で、特権を持つ利用者のセッションは、パスキーかフィッシングに強い主張でだけ作られる。
+- 性質ベーステスト：`PROP-AUTH-004`（草案）：ログインとトークンの交換が、凍結・無効化とその解除に任意の順で重なっても、凍結か無効の間の利用者の要求は、画面でも API でも通らない。
 - 上限の試験：8 節の値。
 - 外部のペンテスト（E12）：ログイン、SSO、トークン、権限の昇格。
 
@@ -351,7 +355,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | --- | --- |
 | [0043](../decisions/0043-orgs-editions-licenses-and-users.md) | 組織は種類と状態を持ち、削除は 30 日の猶予の後に消す。エディションはトランザクションの上限を変えず、割り当て・機能・Sandbox の数を変える。ライセンスが権限の上限になる。利用者は消さずに無効にし、匿名化できる |
 | [0044](../decisions/0044-authentication-better-auth-sso-and-mfa.md) | ログインは自前でホストする Better Auth。組織ごとの SAML・OIDC の SSO。Auth0 の題材を IdP にしない。SSO を含めて MFA を確かめ（SSO は IdP の主張、なければ 2 つ目の要素）、特権を持つ利用者はパスキーだけ。API は OAuth、画面の API はセッションの Cookie だけ |
-| [0045](../decisions/0045-system-permissions-and-delegation.md) | システムの権限を 25 にし、依存を決める。権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できない。最後の管理者を無くせない |
+| [0045](../decisions/0045-system-permissions-and-delegation.md) | システムの権限の一覧と依存を決める。権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できない。最後の管理者を無くせない |
 | [0064](../decisions/0064-web-lead-form-public-intake.md) | （sales-objects の領域の ADR）Web からのリードのフォームは、フォームごとに結んだ「フォームの利用者」（ログインできず、ライセンスを消費しない）の権限で書く |
 | [0065](../decisions/0065-migration-path-from-original.md) | （bulk-and-import の領域の ADR）監査の項目は、`set_audit_fields_on_import`（既定でどの権限セットにもない）を持つ人の一括のジョブだけが書ける |
 
@@ -372,7 +376,7 @@ users(org_id, user_id, auth_subject_id, username, email, email_verified_at,
 | E2 | 利用者の招待・作成・無効化・凍結・匿名化 |
 | E2 | Better Auth のログイン（パスワード、MFA、パスキー、回復の番号）、DT-AUTH-001 |
 | E2 | 特権を持つ利用者のパスキーの必須と、非常用の管理者のハードウェアのキー 2 つ（DT-AUTH-001 の行 4・6・8、`PROP-AUTH-003`） |
-| E2 | セッション（無操作の期限、絶対の期限、一覧と取り消し）とログインの制限（時間帯、IP） |
+| E2 | セッション（無操作の期限、絶対の期限、一覧と取り消し、要求ごとの利用者の状態の確かめ。`PROP-AUTH-004`）とログインの制限（時間帯、IP） |
 | E2 | SSO（SAML・OIDC）、`federation_id`、JIT、`sso_bypass`、SSO の MFA の主張の確かめ（受け入れの一覧、理由つきの無効化）。法務の L2 の確認が済むまで spec を承認しない |
 | E2 | OAuth のクライアントとトークン（認可コード＋PKCE、クライアントクレデンシャル） |
 | E2 | 組織のドメインと名前の変更の転送 |

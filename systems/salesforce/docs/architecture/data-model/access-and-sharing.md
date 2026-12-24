@@ -273,7 +273,7 @@ erDiagram
 
 ### 2.5 `user_perm_assignments`
 
-権限セットか権限セットのグループの割り当て。データの変更で、バージョンを上げない（利用者の `perm_shape` のキャッシュを消す）。
+権限セットか権限セットのグループの割り当て。データの変更で、バージョンを上げない。利用者の `perm_shape` は、要求ごとに、利用者のプロファイルとこの表から求める（2026-12-24 に、キャッシュをやめた）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -341,7 +341,7 @@ erDiagram
 | `via_hierarchy` | `boolean` | NOT NULL | — | 階層の継承だけで属するか |
 
 - キー：PK `(org_id, generation, user_id, group_id, via_hierarchy, shard_no)`（`G_me` の読みは主キーの範囲の読み 1 回）。索引 `(org_id, generation, group_id, user_id)` — 所有者の条件のルールのメンバー、キューのメンバー。
-- 1 人の利用者の所属の変更は同じトランザクションで今の世代を直す（1 万行まで）。ロールの木の移動などは新しい世代を作って切り替え、古い世代を後で消す。種類 `copy`。
+- 1 人の利用者の所属の変更は、組織ごとの閉包の鍵（アドバイザリロック）を取り、同じトランザクションで今の世代を直す（1 万行まで）。世代を作るジョブも、範囲ごとに同じ鍵を取る（[sharing-and-record-access.md](../sharing-and-record-access.md) の 7.3 節。2026-12-24）。ロールの木の移動などは新しい世代を作って切り替え、古い世代を後で消す。種類 `copy`。
 - S1 の量：55 万行（最大の組織で 10 万）。1 利用者の閉包が 2 万行を超えたら警告。
 
 ### 3.4 `owner_rule_grants`
@@ -367,12 +367,12 @@ erDiagram
 | `org_id`、`rule_id` | `uuid` | NOT NULL | — | バージョンごとの ID |
 | `rule_key` | `text` | NOT NULL | — | バージョンをまたいで変わらない名前（`api_name`） |
 | `object_id` | `uuid` | NOT NULL | — | |
-| `condition` | `text` | NOT NULL | — | 数式の言語（分類 A、同じレコードの項目だけ） |
+| `condition` | `text` | NOT NULL | — | 数式の言語（分類 A、同じレコードの項目だけ）。数式の項目は展開して持つ（2026-12-24） |
 | `grantee_group_id` | `uuid` | NOT NULL | — | |
 | `access_level` | `text` | NOT NULL | — | `read`・`edit` |
 | `state` | `text` | NOT NULL | `'building'` | `building`・`active`・`retired` |
 
-- キー：PK `(org_id, rule_id)`。部分一意 `(org_id, rule_key) WHERE state = 'active'`、`(org_id, object_id) WHERE state = 'building'`（作成中は 1 オブジェクト 1 つ）。
+- キー：PK `(org_id, rule_id)`。部分一意 `(org_id, rule_key) WHERE state = 'active'`、`(org_id, rule_key) WHERE state = 'building'`。作成中のジョブは 1 オブジェクト 1 つで、メタデータの鍵の排他のロックの下で確かめる。1 つのジョブが複数のルールを作ることがある（2026-12-24）。
 - 種類 `meta`。有効なルールの集合（`$rules`）は `sharing` の部品に入る。上限：1 オブジェクト 50。
 
 ### 3.6 `record_shares`
@@ -412,7 +412,7 @@ erDiagram
 | `source_rule_id` | `uuid` | NULL | — | 子のルールの行から来た時の `rule_id` |
 
 - キー：PK `(org_id, id, shard_no)`。UK `(org_id, child_id, grantee_group_id, source_rule_id, shard_no) NULLS NOT DISTINCT`。索引 `(org_id, parent_id, grantee_group_id)` — 判定。`(org_id, source_rule_id) WHERE source_rule_id IS NOT NULL`。
-- 子の所有者・親・共有の変更で、その子の行を作り直す。種類 `copy`。S1 の量：2.25 億行、約 0.03TB。
+- 子の所有者・親・共有の変更で、その子の行を作り直す。子の削除で消し、戻す時に作る（2026-12-24）。種類 `copy`。S1 の量：2.25 億行、約 0.03TB。
 
 ### 3.8 `record_team_members`
 
@@ -450,7 +450,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `org_id`、`id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `rule`・`closure` |
-| `target` | `jsonb` | NOT NULL | — | `rule`：新旧の `rule_id`。`closure`：作る世代と、`pending` の構成の変更（ロールの移動、グループの入れ子の変更） |
+| `target` | `jsonb` | NOT NULL | — | `rule`：新旧の `rule_id` の組（1 つ以上）。`closure`：作る世代と、`pending` の構成の変更（ロールの移動、グループの入れ子の変更） |
 | `state` | `text` | NOT NULL | `'queued'` | `queued`・`building`・`verifying`・`switched`・`failed`・`cancelled` |
 | `progress` | `jsonb` | NOT NULL | `'{}'` | 済んだ ID の範囲（1 万件）・利用者の範囲 |
 | `deferred` | `boolean` | NOT NULL | `false` | 保留の間に作った（切り替えを待つ） |

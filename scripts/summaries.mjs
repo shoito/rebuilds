@@ -1,24 +1,55 @@
 // Renders the reader-level blocks of a primer from systems/<id>/docs/primer/summary.json (ADR-0009):
-//   <!-- generated:audience -->   the three ways to read, at the end of the hero
+//   <!-- generated:intro -->      the question, level, reading time, prerequisites and the lab page if there is one, under the h1
+//   <!-- generated:cover -->      the question on the slide cover
+//   <!-- generated:audience -->   goals, the three ways to read and the symbol guide, at the end of the hero
 //   <!-- generated:summary -->    「5 分で読む要点」: the big-picture SVG, three points, the biggest decision
 //   <!-- generated:decisions -->  「設計の判断の地図」: chosen and rejected options with their cost, as SVG
+// Reader hooks (ADR-0011), from `question`, `scene`, `goals`, `level`, `prerequisites`, `uses` and `decisions[].choice`:
+//   「素朴に作ると」 before the summary, 「あなたなら、どれを選ぶか」 before the decision map,
+//   and 「振り返り」 after it.
 // Each block is replaced between `<!-- generated:NAME -->` and `<!-- /generated:NAME -->`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isMain, listFiles, root } from './lib.mjs';
 
 const REPO = 'https://github.com/shoito/rebuilds/blob/main/';
-const BLOCKS = ['audience', 'summary', 'decisions'];
+const BLOCKS = ['intro', 'cover', 'audience', 'summary', 'decisions'];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// Rough text width: full-width characters take 1em, the rest about 0.6em.
-const charWidth = (c, size) => (/[　-鿿＀-￯]/.test(c) ? size : size * 0.6);
+// Rough text width: full-width characters take 1em, capitals about 0.7em, the rest about 0.6em.
+const charWidth = (c, size) => (/[　-鿿＀-￯]/.test(c) ? size : /[A-Z]/.test(c) ? size * 0.7 : size * 0.6);
 const NO_LINE_START = /^[、。）」』・ー]/;
 
-// Greedy line breaking that keeps ASCII words together.
+// Greedy line breaking that keeps words (ASCII and Japanese) together.
+const KATAKANA = /^[\u30A1-\u30FA\u30FC-\u30FF]+$/u; // without the middle dot ・
+const SEGMENTER = new Intl.Segmenter('ja', { granularity: 'word' });
+
+// Avoid a last line of only one or two characters: narrow the measure until the
+// tail grows, as long as the number of lines stays the same.
 function wrap(text, width, size) {
-  const tokens = String(text).match(/[A-Za-z0-9_.\-/%+]+|\s+|./gu) || [];
+  const lines = greedyWrap(text, width, size);
+  if (lines.length < 2) return lines;
+  for (let w = width - size; w >= width * 0.6; w -= size) {
+    const tail = lines.at(-1);
+    if ([...tail].length > 2) break;
+    const next = greedyWrap(text, w, size);
+    if (next.length !== lines.length) break;
+    lines.splice(0, lines.length, ...next);
+  }
+  return lines;
+}
+
+function greedyWrap(text, width, size) {
+  // Break at Japanese word boundaries so lines never split inside a word;
+  // a single word wider than the box falls back to per-character breaks.
+  const segs = [];
+  for (const { segment } of SEGMENTER.segment(String(text))) {
+    if (KATAKANA.test(segment) && KATAKANA.test(segs.at(-1) || '')) segs[segs.length - 1] += segment;
+    else segs.push(segment);
+  }
+  const tokens = segs.flatMap((segment) =>
+    [...segment].reduce((n, c) => n + charWidth(c, size), 0) > width ? [...segment] : [segment]);
   const lines = [];
   let line = '';
   let w = 0;
@@ -84,7 +115,10 @@ function overviewSvg(o) {
     parts.push(`<rect x="${C.x + 16}" y="${y}" width="${C.w - 32}" height="30" rx="15" class="sm-part"/>` +
       `<text x="${C.x + C.w / 2}" y="${y + 20}" text-anchor="middle" style="font-size:13px">${esc(p)}</text>`);
   });
-  const legend = `${o.actors.map((a) => a.label).join('、')}が、${o.core.label}を使う。${o.core.label}は${o.external.map((e) => e.label).join('、')}とつながる`;
+  // Insert a space where Japanese meets a Latin word, as the writing rules ask.
+  const jp = (t) => t.replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])([A-Za-z0-9])/gu, '$1 $2')
+    .replace(/([A-Za-z0-9])([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, '$1 $2');
+  const legend = jp(`${o.actors.map((a) => a.label).join('、')}が、${o.core.label}を使う。${o.core.label}は${o.external.map((e) => e.label).join('、')}とつながる`);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(legend)}" class="summary-map">` +
     '<defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker>' +
     '<marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs>' +
@@ -123,17 +157,188 @@ function decisionsSvg(id, decisions) {
   return `<svg viewBox="0 0 ${W} ${y}" role="img" aria-label="${esc(label)}" class="decision-map">${head}${rows.join('')}</svg>`;
 }
 
-function blocks(id, s) {
-  const audience = `
+// Put the chosen option at a fixed but varied place, so it is not always first.
+function choiceOrder(d) {
+  const opts = d.choice.rejected.map((r) => r.short);
+  const h = [...d.question].reduce((n, c) => Math.imul(n ^ c.codePointAt(0), 16777619) >>> 0, 2166136261); // FNV-1a
+  const at = h % (opts.length + 1);
+  opts.splice(at, 0, d.choice.chosen);
+  return { opts, answer: at + 1 };
+}
+
+// Three decisions to pick from: those with a `choice`, leaving out the one already told as「一番大きな決定」.
+function choicePicks(s) {
+  return s.decisions.filter((d) => d.choice && d.adr !== s.biggest.adr).slice(0, 3);
+}
+
+function choiceSection(id, s) {
+  const picks = choicePicks(s);
+  if (!picks.length) return '';
+  const quizzes = picks.map((d) => {
+    const { opts, answer } = choiceOrder(d);
+    const when = d.choice.rejected.map((r) => `<li><strong>${esc(r.short)}</strong>：${esc(r.when)}</li>`).join('');
+    return `<div class="quiz choice" data-answer="${answer}"><p class="q">${esc(d.question)}</p><p class="ctx">前提：${esc(d.choice.context)}</p>` +
+      `<div class="opts">${opts.map((o) => `<button>${esc(o)}</button>`).join('')}</div>` +
+      `<div class="why"><p>この設計は「${esc(d.choice.chosen)}」を選びました。${esc(d.chosen)}（<a href="${esc(adrHref(id, d.adr))}">ADR-${esc(d.adr)}</a>）</p>` +
+      `<p class="cost">引き受けたコスト：${esc(d.cost)}</p><p class="when-h">ほかの案が向くとき</p><ul class="when">${when}</ul></div></div>`;
+  }).join('\n    ');
+  return `
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    ${quizzes}
+  </section>
+  `;
+}
+
+function sceneSection(s) {
+  if (!s.scene) return '';
+  const { naive, breaks, answer, href } = s.scene;
+  return `
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>${esc(naive)}</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>${esc(breaks)}</p></div>
+        <div class="good"><span class="label">この設計では</span><p>${esc(answer)}</p><p><a href="${esc(href)}">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  `;
+}
+
+// The closing section: answer the opening question in your own words, then compare.
+function recapSection(s) {
+  if (!s.question || !s.goals) return '';
+  return `
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">${esc(s.question)}</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>${esc(s.scene ? s.scene.answer : s.biggest.body)}</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals">${s.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
+  </section>
+  `;
+}
+
+// Section titles of the common primer, for「先に読むと楽な共通の前提知識」.
+let commonTitles;
+function commonTitle(key) {
+  if (!commonTitles) {
+    const html = readFileSync(path.join(root, 'docs/primer/index.html'), 'utf8');
+    commonTitles = new Map([...html.matchAll(/<section class="s" id="([a-z0-9-]+)">\s*<h2>([^<]+)<\/h2>/g)].map((m) => [m[1], m[2].trim()]));
+  }
+  return commonTitles.get(key);
+}
+
+const LEVELS = ['入門', '標準', '発展'];
+const len = (t) => [...String(t)].length;
+
+// Reading time from the hand-written text only (generated blocks, figures, code and the glossary left out), at 600 characters a minute.
+export function readingMinutes(html) {
+  const text = html
+    .replace(/<!-- generated:(\w+) -->[\s\S]*?<!-- \/generated:\1 -->/g, '')
+    .replace(/<(script|style|svg|pre|dl)\b[\s\S]*?<\/\1>/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, '');
+  return Math.max(10, Math.round(len(text) / 600 / 5) * 5);
+}
+
+function validateHooks(file, s, html) {
+  const fail = (m) => { throw new Error(`${file}: ${m}`); };
+  if (s.question !== undefined) {
+    const n = len(s.question);
+    if (n < 8 || n > 32) fail(`question should be 8-32 characters (now ${n})`);
+    if (/[？?]$/.test(s.question)) fail('question ends without「？」');
+  }
+  if (s.scene) {
+    for (const k of ['naive', 'breaks', 'answer', 'href']) if (!s.scene[k]) fail(`scene.${k} is missing`);
+    const target = s.scene.href.replace(/^#/, '');
+    if (!html.includes(`id="${target}"`)) fail(`scene.href #${target} is not in the primer`);
+  }
+  if (s.goals !== undefined) {
+    if (!Array.isArray(s.goals) || s.goals.length !== 3) fail('goals should be 3 items');
+    for (const g of s.goals) if (len(g) < 10 || len(g) > 60 || !/(できる|られる)$/.test(g)) fail(`goal should be 10-60 characters and end with「できる」「られる」: ${g}`);
+  }
+  if (s.level !== undefined && !LEVELS.includes(s.level)) fail(`level should be one of ${LEVELS.join('・')}`);
+  if (s.prerequisites !== undefined && (len(s.prerequisites) < 6 || len(s.prerequisites) > 70)) fail('prerequisites should be 6-70 characters');
+  if (s.uses !== undefined) {
+    if (!Array.isArray(s.uses) || s.uses.length < 1 || s.uses.length > 4) fail('uses should list 1-4 sections of the common primer');
+    for (const u of s.uses) if (!commonTitle(u)) fail(`uses: no section id="${u}" in docs/primer/index.html`);
+  }
+  for (const d of s.decisions) {
+    if (!d.choice) continue;
+    const c = d.choice;
+    if (!c.context || len(c.context) > 70) fail(`choice.context (1-70 characters) for「${d.question}」`);
+    if (!Array.isArray(c.rejected) || c.rejected.length < 1) fail(`choice needs 1 or more rejected options for「${d.question}」`);
+    const opts = [c.chosen, ...c.rejected.map((r) => r.short)];
+    for (const o of opts) if (!o || len(o) < 4 || len(o) > 30) fail(`choice option should be 4-30 characters: ${o}`);
+    const ratio = Math.max(...opts.map(len)) / Math.min(...opts.map(len));
+    if (ratio > 1.6) fail(`choice options differ too much in length (x${ratio.toFixed(2)}, max 1.6) for「${d.question}」`);
+    for (const r of c.rejected) if (!r.when || len(r.when) > 70) fail(`choice.rejected.when (1-70 characters) for ${r.short}`);
+  }
+  if (STRICT) {
+    for (const k of ['question', 'scene', 'goals', 'level', 'prerequisites', 'uses']) if (s[k] === undefined) fail(`${k} is missing (ADR-0011)`);
+    if (choicePicks(s).length < 2) fail('at least 2 decisions (besides the biggest one) need a choice (ADR-0011)');
+  }
+}
+// Every primer must have the reader hooks; turn off only while adding them.
+const STRICT = true;
+
+// The first hand-written section after the generated summary: where「20〜30 分で読む」starts.
+function firstBodyId(html) {
+  const after = html.split('<!-- /generated:summary -->')[1] || '';
+  const ids = [...after.matchAll(/<section class="s" id="([a-z0-9-]+)">/g)].map((m) => m[1]).filter((x) => x !== 'learn');
+  return ids[0] || 'summary';
+}
+
+function blocks(id, s, html) {
+  const minutes = readingMinutes(html);
+  const meta = [s.level ? `<span class="level">${esc(s.level)}</span>` : '', `約 ${minutes} 分`, s.prerequisites ? `前提：${esc(s.prerequisites)}` : '']
+    .filter(Boolean).join('<span class="sep"> · </span>');
+  const lab = existsSync(path.join(root, `systems/${id}/lab/index.html`))
+    ? '\n    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>' : '';
+  const intro = `
+    ${s.question ? `<p class="hook-q">${esc(s.question)}</p>` : ''}
+    <p class="meta">${meta}</p>${lab}
+    `;
+  const cover = s.question ? `
+    <p class="hook-q">${esc(s.question)}</p>
+    ` : '\n    ';
+  const common = '../../../../docs/primer/index.html';
+  const uses = (s.uses || []).map((u) => `<a href="${common}#${u}">${esc(commonTitle(u))}</a>`).join('・');
+  const goals = s.goals ? `
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals">${s.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></div>` : '';
+  const audience = `${goals}
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#${firstBodyId(html)}"><strong>${minutes} 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味${uses ? 'と、先に読むと楽な共通の資料' : ''}</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="${common}#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="${common}#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="${common}#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="${common}#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      ${uses ? `<p>先に読むと楽な共通の前提知識：${uses}</p>` : ''}
+    </details>
     `;
   const points = s.points.map((p, i) =>
     `<div class="card"><p class="point-n">${i + 1}</p><h3>${esc(p.title)}</h3><p>${esc(p.body)}</p><p><a href="${esc(p.href)}">詳しく →</a></p></div>`).join('\n      ');
-  const summary = `
+  const summary = `${sceneSection(s)}
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>${esc(s.lead)}</p>
@@ -145,10 +350,10 @@ function blocks(id, s) {
       ${points}
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：${esc(s.biggest.title)}。${esc(s.biggest.body)}（<a href="${esc(adrHref(id, s.biggest.adr))}">ADR-${esc(s.biggest.adr)}</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   `;
-  const decisions = `
+  const decisions = `${choiceSection(id, s)}
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>${esc(s.decisionsLead)}</p>
@@ -157,14 +362,15 @@ function blocks(id, s) {
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
-  `;
-  return { audience, summary, decisions };
+  ${recapSection(s)}`;
+  return { intro, cover, audience, summary, decisions };
 }
 
 function render(file, html) {
   const id = file.split('/')[1];
   const s = JSON.parse(readFileSync(path.join(root, file), 'utf8'));
-  const b = blocks(id, s);
+  validateHooks(file, s, html);
+  const b = blocks(id, s, html);
   let out = html;
   for (const name of BLOCKS) {
     const re = new RegExp(`(<!-- generated:${name} -->)[\\s\\S]*?(<!-- /generated:${name} -->)`);

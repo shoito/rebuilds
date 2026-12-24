@@ -51,7 +51,10 @@ erDiagram
         bigint id PK "tid"
         text handle
         text handle_lower UK
-        text state "5 states"
+        text state "generated, 5 states"
+        timestamptz locked_at
+        timestamptz deactivated_at
+        timestamptz deactivation_reminded_at
         boolean protected
         text age_band
         smallint account_mod "bits"
@@ -153,6 +156,7 @@ erDiagram
 
 - キー：PK `id`。UK `token`。FK `user_id` → `auth.user(id)`（`ON DELETE CASCADE`）。
 - 索引：`(user_id)` — 端末の一覧と全部の取り消し。`(expires_at)` — 切れた行の掃除。
+- 作る時は、同じトランザクションで `users` の行を `FOR SHARE` で取り、使った手段がまだあることを見る（[accounts-and-auth.md](../accounts-and-auth.md) の 6.3 節）。
 - 保持：切れたら 7 日で消す。写しは Valkey の `sess:{sha256}`（[stores.md](stores.md) の 1.4 節）。S1 の量：200 万行。
 
 ### 2.3 `auth.account`
@@ -217,7 +221,10 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `id` | `bigint` | NOT NULL | — | `tid` | `accounts` |
 | `handle` | `text` | NOT NULL | — | 表示の大文字・小文字を保つ。4〜15 文字。仮のハンドルは `u` ＋ `tid` の下 10 桁 | `accounts` |
 | `handle_lower` | `text` | NOT NULL | 生成列 `lower(handle)` | 一意の判定 | — |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`locked`・`suspended`・`deactivated`・`deleted` | `accounts` |
+| `state` | `text` | NOT NULL | 生成列（`STORED`） | `deleted_at` があれば `deleted`、`deactivated_at` があれば `deactivated`、`account_mod` に `SUSPENDED` があれば `suspended`、`locked_at` があれば `locked`、どれもなければ `active` | — |
+| `locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑い・本人の申告で入れ、本人の確かめで消す | `accounts` |
+| `deactivated_at` | `timestamptz` | NULL | — | 本人の停止。30 日の猶予の起点。戻すと消す | `accounts` |
+| `deactivation_reminded_at` | `timestamptz` | NULL | — | 満了の 3 日前の知らせを、メールの事業者へ渡せた時刻。戻した時と、大阪へ切り替えた時は空に戻す | `accounts` |
 | `protected` | `boolean` | NOT NULL | `false` | 鍵アカウント | `accounts` |
 | `login_policy` | `text` | NOT NULL | `'standard'` | `standard`・`strong` | `accounts` |
 | `age_band` | `text` | NOT NULL | — | `minor`・`adult`（`under_min` は登録を拒むので行がない）。境の値は L5 の後 | `accounts` |
@@ -232,18 +239,17 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `pinned_post_id` | `bigint` | NULL | — | 固定の投稿（論理の参照 → `posts`） | `accounts` |
 | `flags` | `text[]` | NOT NULL | `'{}'` | `synthetic`（合成監視のアカウント。[observability.md](../observability.md) の 4.2 節） | `accounts` |
 | `created_at` | `timestamptz` | NOT NULL | `tid` の時刻 | 登録の時刻 | トリガー |
-| `state_changed_at` | `timestamptz` | NOT NULL | `now()` | | `accounts` |
+| `state_changed_at` | `timestamptz` | NOT NULL | `now()` | `state` が変わった時刻。猶予はここから数えない | トリガー |
 | `deleted_at` | `timestamptz` | NULL | — | `deleted` に入った時刻（墓石） | `accounts` |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | | 全部 |
 
 - キー：PK `id`。UK `handle_lower`。
 - 索引：
-  - `(state_changed_at) WHERE state = 'deactivated'` — 30 日の猶予の満了のジョブ。
+  - `(deactivated_at) WHERE deactivated_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — 30 日の猶予の満了のジョブ（ロックがある間、`deactivation_reminded_at` から 3 日たつまで、`ops.writes_enabled` が偽の間は進めない）。
   - `(id) WHERE fanout_mode = 'pull'` — `fanout:pull_any` の作り直し（[timeline-fanout.md](../timeline-fanout.md) の 4 節）。
   - `(id) WHERE 'synthetic' = ANY(flags)` — 合成監視のアカウントを指標から除く。
 - CHECK：
   - `handle ~ '^[A-Za-z0-9_]{4,15}$'`
-  - `state IN ('active','locked','suspended','deactivated','deleted')`、`(state = 'deleted') = (deleted_at IS NOT NULL)`
   - `login_policy IN ('standard','strong')`、`age_band IN ('minor','adult')`、`fanout_mode IN ('push','pull')`
   - `flags <@ ARRAY['synthetic']`
 - トリガー：`state`・`protected`・`account_mod` の変更で `state_version` が上がらない更新を拒む（[ADR-0009](../../decisions/0009-post-state-tombstones-and-state-cache.md) の lint と同じ考え方）。`graph_version` は減らす更新を拒む。
@@ -339,6 +345,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `kind` | `text` | NOT NULL | — | `phone`・`email` |
 | `slot` | `text` | NOT NULL | `'current'` | `current`・`pending`（変更の保留の間の新しい連絡先） |
 | `value_ct` | `bytea` | NOT NULL | — | 封筒の暗号文（`pii` の鍵） |
+| `previous_ct` | `bytea` | NULL | — | `current` の行だけ。30 日の中に替えられた前の値の一覧（値、使い始めと終わりの時刻）を、まとめて暗号化したもの |
 | `contact_hmac` | `bytea` | NOT NULL | — | 正規化した値の HMAC-SHA256（鍵 `contact-hmac`） |
 | `hmac_kid` | `smallint` | NOT NULL | — | HMAC の鍵のバージョン |
 | `verified_at` | `timestamptz` | NULL | — | |
@@ -349,7 +356,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 - 一意：`UNIQUE (contact_hmac) WHERE kind = 'email' AND slot = 'current'`（1 つのメールは 1 アカウント）。電話は 5 アカウントまで（`ts.registration.max_accounts_per_phone`）なので一意にせず、索引 `(contact_hmac) WHERE kind = 'phone'` で数える。
 - CHECK：`kind IN ('phone','email')`、`slot IN ('current','pending')`、`slot = 'current' OR pending_until IS NOT NULL`。
 - RLS：本人。重複の判定と数え上げは `auth` のロールが `SECURITY DEFINER` の関数 `contact_owner_count(hmac)` で行い、件数だけを返す。
-- 保持：アカウントがある間。削除の後は L2・L8 の確認待ち。S1 の量：450 万行。
+- 保持：アカウントがある間。`previous_ct` の中の値は、替えてから 30 日で消す（[accounts-and-auth.md](../accounts-and-auth.md) の 6.3 節）。削除の後は L2・L8 の確認待ち。S1 の量：450 万行。
 
 ### 4.3 `user_birthdates`
 
@@ -399,7 +406,7 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | `requested_at` | `timestamptz` | NOT NULL | `now()` | |
 | `catalog_version` | `text` | NOT NULL | — | 書き出しの目録のバージョン。`manifest.json` に書く（[ADR-0064](../../decisions/0064-personal-data-export-scope-and-format.md)）。要求の行を作るときの目録のバージョンを入れる（2026-10-25 に決めた） |
 | `ready_at` | `timestamptz` | NULL | — | |
-| `s3_key` | `text` | NULL | — | 書き出しの束（[stores.md](stores.md) の 4 節） |
+| `s3_key` | `text` | NULL | — | 書き出しの一式（[stores.md](stores.md) の 4 節） |
 | `expires_at` | `timestamptz` | NULL | — | 渡してから 7 日 |
 
 - キー：PK `(owner_id, id)`。
@@ -413,5 +420,8 @@ Google・Apple の結び付け。Better Auth の `account` の表で、パスワ
 | --- | --- |
 | 登録 | `auth.user`、`users`、`profiles`、`user_contacts`、`user_birthdates`、`outbox`（`accounts.registered`） |
 | 鍵の切り替え | `users`（`protected`・`state_version`）、`outbox`（`accounts.protected_changed`）。保留の申請の承認は [graph.md](graph.md) |
-| 状態の変更 | `users`（`state`・`state_version`）、`account_state_history`、`outbox`（`accounts.state_changed`）、`audit_events` |
-| 連絡先の変更 | `user_contacts`（`pending`）、`audit_events`。保留の満了で `current` に入れ替える |
+| 状態の変更 | `users`（`locked_at`・`deactivated_at`・`deleted_at` のどれかと `state_version`）、`account_state_history`、`outbox`（`accounts.state_changed`）、`audit_events` |
+| ログイン | `auth.session`。先に `users` の行を `FOR SHARE` で取り、使った手段がまだあることを見る |
+| ロックの解除 | 「状態の変更」の行と、`auth.session`（本人が確かめに使った 1 つを除いて取り消す）、`outbox`（`accounts.sessions_revoked`） |
+| セッションの取り消し | `auth.session`、`outbox`（`accounts.sessions_revoked`） |
+| 連絡先の変更 | `user_contacts`（`pending`）、`audit_events`。保留の満了で `current` に入れ替え、前の値を `previous_ct` に足す |

@@ -2,12 +2,14 @@
 
 入口。このリポジトリには設計の文書だけを置き、実装は Shopify の開発リポジトリで行う（[リポジトリ共通の ADR-0005](../../../docs/decisions/0005-design-record-repository.md)）。
 
+> 初めて読むときは、先に[前提知識の資料](https://shoito.github.io/rebuilds/systems/shopify/docs/primer/index.html)（図解つき）を読むと入りやすい。用語は資料の用語集で引ける。読み手の順は、intent.md → architecture/README.md → 主な ADR → 気になる領域の文書。
+
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
 | [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功の基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L10）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、規模の段階（S1〜S3）、非機能要件、技術スタック、主な決定、統合の決定と未解決事項、領域の文書（22 本）とデータモデル（[data-model.md](architecture/data-model.md)）、Epic | Dev |
 | [decisions/](decisions/README.md) | ADR の一覧（0001〜0076） | Dev |
-| [quality.md](quality.md) | 品質戦略、リスク、売り越し・注文の一回性・割引・税の端数の性質ベーステスト、フラッシュセールの負荷試験、テーマのエンジンのファジング、砂場の脱出の試験、性質と決定表の一覧、テスト計画 | QA |
+| [quality.md](quality.md) | 品質戦略、リスク、売り越し・注文の一回性・割引・税の端数の性質ベーステスト、フラッシュセールの負荷試験、テーマのエンジンのファジング、サンドボックスの脱出の試験、性質と決定表の一覧、テスト計画 | QA |
 | [roadmap.md](roadmap.md) | Epic と Story、延期の一覧 | PM |
 | [runbooks/](runbooks/README.md) | SLI と SLO、上限とフラグ、リリース、アラートと手順（核の 6 本と計画）、フラッシュセールの運用 | Ops |
 

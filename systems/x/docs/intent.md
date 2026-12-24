@@ -128,7 +128,7 @@
 ### 選定・計測で決めるもの（法務以外）
 
 - fan-out の閾値（プッシュとプルを分けるフォロワーの数）：S1 の既定は 1 万。E5 の PoC で、書き込みの量と読み出しの遅れの釣り合いを測って決める（[ADR-0003](decisions/0003-timeline-fanout-hybrid.md)）。
-- 閲覧の数の取り込みの費用と誤差：E6 の前の `view-count-poc` で、Kinesis Data Streams の費用と、投稿ごとの数の写し（Valkey のハッシュ `pc:{post_id}` の `view`）とデータレイクの集計の差を測る。方式は決めた（束をセッションの鍵で流し、数えすぎない側に倒す。[ADR-0024](decisions/0024-view-counts-ingest-and-approximation.md)）。
+- 閲覧の数の取り込みの費用と誤差：E6 の前の `view-count-poc` で、Kinesis Data Streams の費用と、投稿ごとの数の写し（Valkey のハッシュ `pc:{post_id}` の `view`）とデータレイクの集計の差を測る。方式は決めた（バッチをセッションの鍵で流し、数えすぎない側に倒す。[ADR-0024](decisions/0024-view-counts-ingest-and-approximation.md)）。
 - 日本語の全文検索：OpenSearch で、一致の判定は N-gram、関連度は kuromoji に決めた（[ADR-0025](decisions/0025-search-engine-and-japanese-analysis.md)）。E9 の前の `search-poc` で、索引の大きさと p99、Sudachi との比較を測る。
 - S2 で投稿の表を分ける鍵：投稿の ID のハッシュに決めた。作者・会話の一覧は別の索引の表にする（[ADR-0010](decisions/0010-post-table-partitioning-s2.md)）。S1 の計測で作者の一覧の読み出しが多ければ見直す。
 - スパムの判定の部品：S1 は自前の規則と線形の危険の点で始め、第三者の分類のサービスは買わない（[ADR-0040](decisions/0040-spam-and-bot-defense.md)）。有害なメディアのハッシュの照合の提供者は、口（`HashMatcher`）の後ろに置いて E11 の `media-hash-matching` で選ぶ（[ADR-0034](decisions/0034-media-hash-matching.md)）。

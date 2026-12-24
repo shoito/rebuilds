@@ -122,7 +122,7 @@ erDiagram
 | `destroyed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id)`。CHECK：`state IN (…)`、`(state = 'destroyed') = (trk_wrapped IS NULL)`。
-- 破棄：テナントの消去（解約の 30 日、個人の消去の 7 日の後）で `trk_wrapped` と `addr_key_wrapped` を消す。`holds`・`preserved_messages`・`legal_preservations`・`archived` のアカウントが 1 つでもあれば `erasure_blocked` にして止める（[ADR-0060](../../decisions/0060-key-hierarchy-and-crypto-erasure.md)）。破棄は Valkey と各台のキャッシュに失効を流す。
+- 破棄：テナントの消去（解約の 30 日、個人の消去の 7 日の後）で `trk_wrapped` と `addr_key_wrapped` を消す。`holds`・`preserved_messages`・`legal_preservations`・`archived` のアカウントが 1 つでもあれば `erasure_blocked` にして止める（[ADR-0060](../../decisions/0060-key-hierarchy-and-crypto-erasure.md)）。毎日数え直し、1 つもなくなったら破棄する。破棄は Valkey と各台のキャッシュに失効を流す。
 - 列の暗号化（`*_enc`）の鍵は TRK から HKDF で導く（`info = "col:v1:<表>.<列>"`）。表に持たない。
 - S1 の量：約 80 万行。
 
@@ -251,6 +251,7 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `failover`・`failback`・`drill` |
 | `started_at`・`finished_at` | `timestamptz` | | | |
 | `decided_by` | `text` | NOT NULL | — | |
+| `trusted_until` | `timestamptz` | NULL | — | `spool-done` の印を信じてよい時刻（[infrastructure.md](../infrastructure.md) の 7.3 節）。戻しでも使う |
 | `redelivered_count` | `bigint` | NULL | — | 大阪で配り直したスプールの数 |
 | `blob_missing_count` | `bigint` | NULL | — | |
 | `notes` | `text` | NULL | — | 中身を書かない |

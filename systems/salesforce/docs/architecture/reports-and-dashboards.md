@@ -55,7 +55,7 @@
 | `<master>_with_<detail>` | 主従の親 | 子（カスタムの主従ごとに作る） |
 | `<object>_field_history` | 項目の変更の履歴 | レコード（親）。項目の変更の履歴を有効にしたオブジェクトごと（audit-and-field-history の領域の依頼） |
 
-- `<object>_field_history` は、履歴が `history` のクラスタにある（[audit-and-field-history.md](audit-and-field-history.md) の 5.2 節）ので、主のクラスタのレコードと 1 つの SQL で結べない。実行器は、親のレコードの条件・共有の条件・FLS を主の reader で先に当てて ID の束（1,000 件ずつ）を作り、`history` の reader を `(org_id, record_id)` の束で引いて結ぶ。履歴の行の項目の FLS（読めない項目の行を出さない）は結んだ後に当てる。親の候補が 1 万件を超える時は非同期に回す（DT-RPT-002 の行 4 と同じ扱い）。
+- `<object>_field_history` は、履歴が `history` のクラスタにある（[audit-and-field-history.md](audit-and-field-history.md) の 5.2 節）ので、主のクラスタのレコードと 1 つの SQL で結べない。実行器は、親のレコードの条件・共有の条件・FLS を主の reader で先に当てて ID のまとまり（1,000 件ずつ）を作り、`history` の reader を `(org_id, record_id)` の組で引いて結ぶ。履歴の行の項目の FLS（読めない項目の行を出さない）は結んだ後に当てる。親の候補が 1 万件を超える時は非同期に回す（DT-RPT-002 の行 4 と同じ扱い）。
 
 ### 3.2 カスタムのレポートの型
 

@@ -2,6 +2,8 @@
 
 このリポジトリで採用する AI-Native な開発ライフサイクルの定義。
 
+> この文書は規則の正本である。流れを図で先に知りたいときは、[共通の前提知識](https://shoito.github.io/rebuilds/docs/primer/index.html#lifecycle)の「開発の流れ」「ADR」「要件の書き方」を読む。
+
 骨格は Anthropic の [AI-Native SDLC Playbook](https://claude.com/blog/the-ai-native-sdlc-playbook) の 6 段（Plan → Design → Build → Test → Deploy → Maintain）で、原則「**各段は、次の段が読める成果物をコミットする**」に従う。そこへ次の 3 つを組み合わせる。
 
 - Kiro の EARS 記法と、要件 ID による追跡
@@ -81,7 +83,7 @@ flowchart LR
 
 | リポジトリ | 置くもの |
 | --- | --- |
-| rebuilds の `systems/<name>/` | `AGENTS.md`（設計の規則）、`docs/` の `intent.md`・`architecture/`・`quality.md`・`roadmap.md`・`runbooks/`・`decisions/` |
+| rebuilds の `systems/<name>/` | `AGENTS.md`（設計の規則）、`docs/` の `intent.md`・`architecture/`・`quality.md`・`roadmap.md`・`runbooks/`・`decisions/`、`lab/`（芯の問いを確かめるモデルとページ。[ADR-0012](decisions/0012-runnable-models-of-core-claims.md)） |
 | 題材の開発リポジトリ | 実装のコード、`specs/`、`changes/`、CI、IaC、`AGENTS.md`（実装の規則） |
 
 下の図は、両方を合わせた論理的な構成である。`specs/` と `changes/` と実装のコードは、開発リポジトリの側にある。

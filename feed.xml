@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>rebuilds の更新</title>
+  <link href="https://shoito.github.io/rebuilds/"/>
+  <link rel="self" href="https://shoito.github.io/rebuilds/feed.xml"/>
+  <id>https://shoito.github.io/rebuilds/</id>
+  <updated>2026-12-24T00:00:00+09:00</updated>
+  <author><name>rebuilds</name></author>
+  <entry>
+    <title>30 の題材で見つけた穴を、「壊れる順番の型」18 個にまとめました</title>
+    <link href="https://shoito.github.io/rebuilds/docs/breaking/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-62</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Zoom「一人の回線が悪くても、なぜ全員の映像は乱れないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/zoom/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-61</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Browser Run「AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/browser-run/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-60</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：YouTube「視聴回数は、なぜあとから減ることがあるのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/youtube/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-59</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Salesforce「項目を自由に足しても、なぜ DB の表は増えないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/salesforce/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-58</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：ServiceNow「金曜の夕方に来た障害の期限を、どう数えるのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/servicenow/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-57</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Workday「1 円もずれない給与をどう計算するのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/workday/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-56</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：VS Code「他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/vscode/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-55</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Netskope「社員の通信を全部調べる仕組みが落ちたら、通すか止めるか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/netskope/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-54</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：CrowdStrike「守る道具の更新で、全社の PC を止めないためには」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/crowdstrike/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-53</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Bitwarden「サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/bitwarden/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-52</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：App Store「審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/app-store/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-51</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Uber「近い車から順に呼ぶと、なぜ全体の待ちが延びるのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/uber/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-50</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：X「フォロワー 1,000 万人へ、投稿をどう届けるのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/x/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-49</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Gmail「迷惑メールを、なぜその場で突き返さないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/gmail/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-48</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Auth0「盗まれたトークンに、どうやって気づくのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/auth0/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-47</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Google カレンダー「国が夏時間をやめても、なぜ会議は 9 時のままなのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/google-calendar/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-46</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Datadog「監視のサービス自身が止まったら、誰が気づくのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/datadog/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-45</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Notion「なぜ同じ段落を同時に打っても文字が消えないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/notion/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-44</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Kindle「文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/kindle/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-43</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Figma「2 人が同時に同じ図形を触ると、どちらが勝つのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/figma/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-42</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：GitHub「なぜ成功と返した push は消えないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/github/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-41</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Dropbox「2 台で同時に直したファイルは、どちらが残るのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/dropbox/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-40</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：UNIX 系 OS「電源が突然切れても、ファイルはなぜ壊れないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/unix-like/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-39</id>
+    <updated>2026-12-24T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Shopify「20 万人が押し寄せても、なぜ売り越さないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/shopify/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-site-38</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：メルカリ「数千人が同時に押しても、なぜ一人にだけ売れるのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/mercari/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-site-37</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Linear「応答を待たずに描いても、なぜ全員の画面がそろうのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/linear/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-site-36</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Coinbase「取り消せない送金を、どう一度だけ送るのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/coinbase/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-site-35</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Airbnb「同じ夜の部屋が、なぜ二重に予約されないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/airbnb/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-site-34</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Stripe「なぜタイムアウトした決済を失敗と言わないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/stripe/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-site-33</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>動かせるページを公開：Slack「なぜ電車で切れてもメッセージが抜けないのか」</title>
+    <link href="https://shoito.github.io/rebuilds/systems/slack/lab/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-site-32</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：CrowdStrike</title>
+    <link href="https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-crowdstrike</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Kindle</title>
+    <link href="https://shoito.github.io/rebuilds/systems/kindle/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-kindle</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Bitwarden</title>
+    <link href="https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-bitwarden</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Browser Run</title>
+    <link href="https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-browser-run</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：App Store</title>
+    <link href="https://shoito.github.io/rebuilds/systems/app-store/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-app-store</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：VS Code</title>
+    <link href="https://shoito.github.io/rebuilds/systems/vscode/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-23-vscode</id>
+    <updated>2026-12-23T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Netskope</title>
+    <link href="https://shoito.github.io/rebuilds/systems/netskope/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-21-netskope</id>
+    <updated>2026-12-21T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>資料に「問い」「素朴に作ると、何が壊れるか」「あなたならどちらを選ぶか」「ほかの題材では」を追加</title>
+    <link href="https://shoito.github.io/rebuilds/systems/slack/docs/primer/index.html#naive"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-20-site-24</id>
+    <updated>2026-12-20T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：UNIX 系 OS</title>
+    <link href="https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-19-unix-like</id>
+    <updated>2026-12-19T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Coinbase</title>
+    <link href="https://shoito.github.io/rebuilds/systems/coinbase/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-11-15-coinbase</id>
+    <updated>2026-11-15T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Shopify</title>
+    <link href="https://shoito.github.io/rebuilds/systems/shopify/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-shopify</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：YouTube</title>
+    <link href="https://shoito.github.io/rebuilds/systems/youtube/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-youtube</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Gmail</title>
+    <link href="https://shoito.github.io/rebuilds/systems/gmail/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-gmail</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：メルカリ</title>
+    <link href="https://shoito.github.io/rebuilds/systems/mercari/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-mercari</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Airbnb</title>
+    <link href="https://shoito.github.io/rebuilds/systems/airbnb/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-10-airbnb</id>
+    <updated>2026-10-10T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Dropbox</title>
+    <link href="https://shoito.github.io/rebuilds/systems/dropbox/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-09-dropbox</id>
+    <updated>2026-10-09T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Datadog</title>
+    <link href="https://shoito.github.io/rebuilds/systems/datadog/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-09-datadog</id>
+    <updated>2026-10-09T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：X</title>
+    <link href="https://shoito.github.io/rebuilds/systems/x/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-04-x</id>
+    <updated>2026-10-04T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Google カレンダー</title>
+    <link href="https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-04-google-calendar</id>
+    <updated>2026-10-04T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Slack</title>
+    <link href="https://shoito.github.io/rebuilds/systems/slack/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-slack</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Stripe</title>
+    <link href="https://shoito.github.io/rebuilds/systems/stripe/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-stripe</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：GitHub</title>
+    <link href="https://shoito.github.io/rebuilds/systems/github/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-github</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Notion</title>
+    <link href="https://shoito.github.io/rebuilds/systems/notion/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-notion</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Auth0</title>
+    <link href="https://shoito.github.io/rebuilds/systems/auth0/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-auth0</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Figma</title>
+    <link href="https://shoito.github.io/rebuilds/systems/figma/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-figma</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Zoom</title>
+    <link href="https://shoito.github.io/rebuilds/systems/zoom/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-zoom</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Uber</title>
+    <link href="https://shoito.github.io/rebuilds/systems/uber/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-uber</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Linear</title>
+    <link href="https://shoito.github.io/rebuilds/systems/linear/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-linear</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Salesforce</title>
+    <link href="https://shoito.github.io/rebuilds/systems/salesforce/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-salesforce</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：ServiceNow</title>
+    <link href="https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-servicenow</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+  <entry>
+    <title>題材を追加：Workday</title>
+    <link href="https://shoito.github.io/rebuilds/systems/workday/docs/primer/"/>
+    <id>https://shoito.github.io/rebuilds/feed.xml#2026-10-03-workday</id>
+    <updated>2026-10-03T00:00:00+09:00</updated>
+  </entry>
+</feed>

@@ -241,7 +241,7 @@ project<T>(ctx: AuthzContext, op: Op, target: TargetRef, record: T): Projected<T
 canBp(ctx: AuthzContext, op: BpOp, processType: string, target: TargetRef): Decision;
 ```
 
-- `AuthzContext` は、テナント、利用者、実際の操作者（委任・代理のログイン）、方針のバージョン、所属のバージョン、今日の日付を持つ。要求の始めに 1 回作る。
+- `AuthzContext` は、テナント、利用者、実際の操作者（委任・代理のログイン）、方針のバージョン、所属のバージョン、今日の日付を持つ。要求の始めに 1 回作る。利用者が、今日に有効な従業員との結び（`worker_accounts`）を持たなければ、ここで拒む（[integrations-and-bulk.md](integrations-and-bulk.md) の 7.3 節）。
 - 判定のコードは `packages/authz` に 1 つだけ置く。API・Worker・BP Worker・レポート・一括の出力が同じ関数を呼ぶ。`packages/authz` の外で、グループ・方針の表を読んで権限を決めるコードを lint で禁じる。
 
 ### 7.2 権限の表
@@ -283,6 +283,7 @@ EXISTS (SELECT 1 FROM org_closure c
 - 利用者ごとの権限の表を、Valkey に `(tenant, worker, policy_version, membership_version)` の鍵で置く（失われてもよい。DB から作り直す）。
 - バージョンが変われば鍵が変わるので、古いキャッシュは使われない。所属のバージョンは、業務プロセスの完了と発効のタイマーで上げる（[object-model-and-effective-dating.md](object-model-and-effective-dating.md) の 8 節）。
 - 範囲は根の組織の ID で持つので、組織の再編ではキャッシュを捨てなくてよい（閉包を判定のときに引く）。
+- 表は writer から読んで作る。reader は遅れることがあるので、新しいバージョンの鍵に空の表を置くと、1 時間、権限がないように見える。振込ファイルの承認も止まる（2026-12-24 に足した。使い捨てのモデルで確かめた）。
 - 判定の結果（許す・拒む）そのものはキャッシュしない。
 
 ### 7.4 性能の目標

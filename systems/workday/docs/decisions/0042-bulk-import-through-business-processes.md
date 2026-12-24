@@ -10,7 +10,7 @@ date: 2026-09-28
 ## Context
 
 - intent は、表計算の雛形でデータを入れ、同じ検証と業務プロセスを通す一括の取り込み（本家の EIB に相当）を求める。[AGENTS.md](../../AGENTS.md) は、一括の取り込みも業務プロセスを通すと決めている。
-- 業務プロセスのエンジンは、親の案件の下に子の案件を作り、束に分けて実行し、一部の失敗を `partially_applied` にする（[business-process-engine.md](../architecture/business-process-engine.md) の 9 節）。
+- 業務プロセスのエンジンは、親の案件の下に子の案件を作り、バッチに分けて実行し、一部の失敗を `partially_applied` にする（[business-process-engine.md](../architecture/business-process-engine.md) の 9 節）。
 - 1 つのファイルに、同じ人の複数の有効日の行（4 月 1 日の異動と 4 月 1 日の昇給、5 月 1 日の住所の変更）が入る。入れる順で結果が変わってはならない（[ADR-0006](0006-temporal-table-triplet-and-fold.md)）。
 - 有効日付の書き込みのトランザクションは 5 秒で打ち切る（[ADR-0008](0008-point-in-time-queries-and-activation-timers.md)）。大きな一括は主体ごとに分ける必要がある。
 - 4 月 1 日の定期の異動のような大量の変更を、1 件ずつ承認するのは現実的でない。一方で、承認を外すと職務分掌の抜け道になる。

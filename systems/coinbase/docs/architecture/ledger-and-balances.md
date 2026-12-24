@@ -64,6 +64,7 @@
 | `user_available:<asset>` | 利用者 | 利用者の財産 | 使える残高（ADR-0005） |
 | `user_hold:<asset>` | 利用者 | 利用者の財産 | 拘束した残高。拘束の行（`holds`）の残りの和（ADR-0005） |
 | `wallet:<tier>:<asset>` | 本システム | 利用者の財産の置き場所 | 利用者用のウォレットの段ごとの残高（ADR-0005） |
+| `wallet:deposit:ETH` | 本システム | 利用者の財産の置き場所 | ETH の入金のアドレスの、集め直しの前の残高（**足す**。DOC-029）。`legal.hot_ratio_max` の分子に入れる |
 | `bank:<account>`、`trust:<account>` | 本システム | 置き場所 | 銀行の口座、信託の口座（ADR-0005） |
 | `fiat_in_transit` | 本システム | 置き場所 | 銀行に依頼して結果の前の日本円（ADR-0005） |
 | `house_wallet:<asset>`、`house_inventory:<asset>` | 本システム | 本システムの財産 | 本システムのウォレット、販売所の在庫（ADR-0005、ADR-0010） |
@@ -85,18 +86,24 @@
 | `hold_release` | `user_hold` | `user_available` | `<source>:<id>:release` | `ledger-poster`、`wallet-orchestrator`、`funding` |
 | `trade` | 買い手の `user_hold:JPY`、売り手の `user_hold:<base>` | 売り手の `user_available:JPY`、買い手の `user_available:<base>`、`fee_revenue` の両方 | `trade:<pair>:<trade_seq>` | `ledger-poster` |
 | `brokerage` | 利用者の `user_available`（払う資産）、`house_inventory`（渡す資産） | `house_inventory`（受ける資産）、利用者の `user_available`（受ける資産） | `quote:<quote_id>` | `brokerage`（ADR-0010） |
-| `crypto_deposit` | `wallet:<tier>:<asset>` | `user_available:<asset>` | `deposit:<chain>:<txid>:<vout>` | `deposit-watcher`（ADR-0009） |
+| `crypto_deposit` | BTC は `wallet:hot:BTC`、ETH は `wallet:deposit:ETH`（DOC-029） | `user_available:<asset>` | `deposit:<chain>:<txid>:<vout>` | `deposit-watcher`（ADR-0009） |
 | `crypto_withdrawal` | `user_hold`（額＋手数料）、`network_fee_expense` | `wallet:<tier>`（額＋チェーンの手数料）、`fee_revenue` | `withdrawal:<id>:complete` | `wallet-orchestrator`（ADR-0008） |
 | `fiat_deposit` | `bank:<account>` | `user_available:JPY` | `fiat_deposit:<bank_txn_id>` | `funding` |
 | `fiat_withdrawal_request` | `user_hold:JPY` | `fiat_in_transit`、`fee_revenue:JPY` | `fiat_withdrawal:<id>:request` | `funding` |
 | `fiat_withdrawal_settle` | `fiat_in_transit`、`bank_fee_expense:JPY` | `bank:<account>` | `fiat_withdrawal:<id>:settle` | `funding` |
-| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet` | 移し元 | `transfer:<id>` | `rebalancer`、`funding`、財務の手順 |
+| `fiat_withdrawal_return` | `fiat_in_transit`、`fee_revenue:JPY` | `user_available:JPY` | `fiat_withdrawal:<id>:return` | `funding`（銀行での失敗。DOC-029） |
+| `fiat_withdrawal_refund` | `bank:user_payout` | `user_available:JPY` | `fiat_withdrawal:<id>:refund` | `funding`（完了の後の組戻し。DOC-029） |
+| `internal_transfer` | 移し先の `wallet`・`bank`・`trust`・`house_wallet`、`network_fee_expense`（チェーンの手数料。DOC-029） | 移し元 | `transfer:<id>` | `rebalancer`、`funding`、財務の手順 |
 | `suspense_in`・`suspense_out` | 仮勘定か相手の口座 | 相手の口座か仮勘定 | `suspense:<case_id>:<n>` | 財務の 2 人の承認（runbooks） |
 | `reversal` | 元の仕訳の逆 | 元の仕訳の逆 | `reversal:<journal_id>` | 財務の 2 人の承認 |
 
 - 1 つの仕訳は、資産ごとに借方と貸方の和が等しい（ADR-0005）。`trade` と `brokerage` だけが 2 つの資産を含む。
 - `crypto_withdrawal` は、拘束の額とチェーンの手数料の差を本システムが持つ（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)）。拘束のうち額と手数料の和を超える分はない（出金の手数料は表の固定の額で、拘束の時に決まる）。
 - 日本円の出金が銀行で失敗したら、`fiat_withdrawal_settle` の代わりに `fiat_in_transit` から `user_available:JPY` へ戻す型（`fiat_withdrawal_return`）を書く。手数料は返す（[fiat-and-banking.md](fiat-and-banking.md) の 6 節）。
+- 決定（2026-12-23）：次の 3 つを型の表に足した（DOC-029）。
+  - 完了した後の組戻しは、`fiat_withdrawal_return` でなく `fiat_withdrawal_refund` で書く。完了の時に `fiat_in_transit` は 0 に戻っているので、`return` を使うと負になる。書くのは戻ってきた額だけで、出金の手数料は返さない（案）。
+  - 1 つの着金は、銀行の取引の番号で、`fiat_deposit` か `fiat_withdrawal_refund` のどちらか一方だけに限る。元の出金の額を超える組戻しと、`completed` を経ていない組戻しは `suspense:bank` に置く。
+  - ETH の入金は `wallet:deposit:ETH` に書き、集め直しの確定で `internal_transfer` として `wallet:hot:ETH` へ移す。最初からホットに書くと、集め直しで二重になる。
 - 打ち消しは `reversal` だけで行い、元の仕訳を書き換えない（Stripe の [ADR-0003](../../../stripe/docs/decisions/0003-double-entry-ledger.md)）。
 
 ## 6. 拘束
@@ -172,12 +179,12 @@ sequenceDiagram
 | --- | --- |
 | 表 | `fee_schedules` にバージョンつきで持つ。種類は `trade`（板ごと、メイカー・テイカー）、`crypto_withdrawal`（資産ごとの固定の額）、`fiat_withdrawal`（固定の額）。販売所は手数料を取らない（スプレッドが収益。ADR-0010） |
 | 率の単位 | 100 万分率（ppm）の整数。0.10% は 1,000 ppm |
-| 既定の率（本システムの値。PM が確かめる） | テイカー 1,000 ppm（0.10%。[README.md](README.md) の 2.1 節）、メイカー 500 ppm（0.05%） |
+| 既定の率（本システムの値。P8。2026-12-23 に PM が決定） | テイカー 1,000 ppm（0.10%。[README.md](README.md) の 2.1 節）、メイカー 500 ppm（0.05%） |
 | 取る資産 | 受け取る資産から引く。買い手は暗号資産、売り手は日本円（ADR-0005） |
 | 実際の手数料 | `floor(受け取る額 × 率 ÷ 1,000,000)`。利用者に有利な側に切る |
 | 拘束 | 手数料の上限を含めない。手数料は受け取る資産から引くので、拘束した資産から払わない（ADR-0004 の 2026-11-15 の注記） |
 | 最低の手数料 | 持たない。小さな約定の手数料は 0 になりうる |
-| 負の手数料（メイカーへの払い戻し） | MVP で持たない（P1 の結論の後に検討。PM の判断待ち P8） |
+| 負の手数料（メイカーへの払い戻し） | MVP で持たない（P8） |
 | 段 | MVP は 1 つ。30 日の取引高の段は P1 の結論の後 |
 
 - 端数の切り捨てで本システムが失う額は、約定 1 件で 1 単位（1 円、1 satoshi、1 wei）未満である。1 日 30 万件でも 30 万円未満で、収益の誤差として受ける。
@@ -247,7 +254,7 @@ sequenceDiagram
 
 | 項目 | 値 | 根拠 |
 | --- | --- | --- |
-| 書き込みの最大 | 拘束 1,500・戻し 1,500・約定 300 件/秒で、約 3,300 トランザクション/秒、約 1.9 万行/秒（S1 の急変） | [capacity.md](capacity.md) の 5.2 節 |
+| 書き込みの最大 | 拘束 1,500・戻し 1,500・約定 300 件/秒で、約 3,300 トランザクション/秒、約 2.3 万行/秒（S1 の急変） | [capacity.md](capacity.md) の 5.2 節 |
 | 1 つの仕訳の行 | `trade` は 6 行。仕訳の行の上限は 20 | 型の規則 |
 | 熱い口座 | マーケットメイカーの残高の行は S2 でスロットに分ける | [ADR-0004](../decisions/0004-order-entry-holds-and-idempotency.md)、Stripe の [ADR-0016](../../../stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md) |
 | 金額 | `numeric(38,0)`。ETH の wei でも足りる | ADR-0005 |
@@ -286,8 +293,7 @@ sequenceDiagram
 
 - 取得の価額の計算の方法と報告書の様式（法務の L10）。
 - 差押え・相続の返し方と換算の時点（法務の L14）。
-- メイカーへの払い戻し（負の手数料）と取引高の段（P1 の後。PM の判断待ち P8）。
-- 既定のメイカーの率 500 ppm（PM が確かめる）。
+- メイカーへの払い戻し（負の手数料）と取引高の段：MVP では持たない（P8。2026-12-23 に PM が決定）。
 - 2026-11-15 の統合で決めた（Dev の承認待ち）：[ADR-0004](../decisions/0004-order-entry-holds-and-idempotency.md) の拘束の表の日本円の手数料の上限は、[ADR-0005](../decisions/0005-ledger-balances-and-trade-settlement.md) の既定（買い手の手数料は受け取る暗号資産から引く）と合わないので外した（ADR-0004 の注記、[design-log.md](design-log.md)）。
 - 2026-11-15 の統合で決めた：NFR-004 と intent の「受け入れた販売所の提示の必要額」は、ADR-0010 の 1 つのトランザクションの受け入れでは拘束として残らないので、その項を外し、`source_type` ごとの拘束の和で書いた（[README.md](README.md) の NFR-004、ADR-0029）。
 
@@ -308,7 +314,8 @@ sequenceDiagram
 | 表 | 主な列 |
 | --- | --- |
 | `ledger_accounts` | `account_id`、`kind`、`owner_id`、`asset`、`property_class`、`created_at` |
-| `journals` | `journal_id`（UUIDv7）、`journal_type`、`idempotency_key`（一意）、`source_type`、`source_id`、`created_at`、`actor_id` |
+| `journals` | `journal_id`（UUIDv7）、`journal_type`、`idempotency_key`（一意は `idempotency_keys` で守る）、`source_type`、`source_id`、`created_at`、`actor_id` |
+| `idempotency_keys` | `idempotency_key`（主キー）、`journal_id`、`created_at`。`journals` は月の分割で全期間の一意を持てないので、分割しないこの表に置く。注文の拘束・戻しのキーだけ 13 か月で消し、ほかは消さない |
 | `journal_lines` | `journal_id`、`line_no`、`account_id`、`asset`、`amount`（`numeric(38,0)`、借方を正） |
 | `journal_type_rules` | `journal_type`、`side`、`account_kind`、`version` |
 | `balances` | `account_id`、`asset`、`available`、`hold`、`version`、`updated_at` |

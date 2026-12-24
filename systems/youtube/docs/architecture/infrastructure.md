@@ -132,7 +132,7 @@ flowchart TB
 | `chat.<brand>.<domain>` | `nlb-chat`（TLS のリスナー） | `live-chat-gateway` | WebSocket |
 
 - **ライブを別のディストリビューションにする。** CloudFront の上限（転送 150 Gbps、要求 25 万件/秒）はディストリビューションごとにかかる（3.3 節）。LL-HLS の要求の量（20 万人で 120 万件/秒。[live-streaming.md](live-streaming.md) の 6.5 節）を VOD と分けて申請し、片方の急増がもう片方を絞らないようにする。パスの形（`/t/.../l/`）は [cdn-and-delivery.md](cdn-and-delivery.md) の 4 節のまま、ホスト名だけを再生の API が分けて返す。
-- **出来事の受け口は `app` のディストリビューションを通す。** 1 件 4 KB 以下の POST で量が小さく（S1 のピーク 5,000 件/秒を束で約 100 要求/秒）、WAF のレート制限を当てたい。
+- **出来事の受け口は `app` のディストリビューションを通す。** 1 件 4 KB 以下の POST で量が小さく（S1 のピーク 5,000 件/秒をバッチで約 100 要求/秒）、WAF のレート制限を当てたい。
 - **チャットは CloudFront を通さない。** 100 万の WebSocket を長くつなぐ（[live-chat.md](live-chat.md)）。NLB の TLS のリスナーで終端し、Gateway まで VPC の中で TLS を張り直す。
 - **アップロードの本体は CloudFront を通さない。** 部分は S3 の署名つきの URL へ直接 PUT する（[ADR-0002](../decisions/0002-upload-and-pipeline-orchestration.md)）。S3 の Transfer Acceleration は使わない（日本の中の創作者が主。費用の加算を避ける）。
 
@@ -144,7 +144,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | `vod` | 0.3 Tbps、約 9 万件/秒 | **0.6 Tbps、50 万件/秒** | 同時 15 万 × 2 Mbps。セグメント 4 秒で映像と音声の 2 要求 → 15 万 × 0.5 件/秒、マニフェストと心拍の再取得を足す |
 | `live` | 0.6 Tbps、120 万件/秒（20 万人の LL-HLS） | **1.2 Tbps、250 万件/秒** | 20 万 × 3 Mbps、1 人 6 件/秒（[live-streaming.md](live-streaming.md) の 6.5 節）。グループ A の 200 万件/秒に余裕を足した |
-| `app` | 約 1 万件/秒 | 既定のまま | 再生の API、画面、出来事の束 |
+| `app` | 約 1 万件/秒 | 既定のまま | 再生の API、画面、出来事のバッチ |
 
 - **S1 の配信のピーク**：[README.md](README.md) の 2 節の 0.3 Tbps は平常のピーク。20 万人の配信（LL-HLS で 0.6 Tbps）は上乗せの「大きな催し」として扱い、催しの日の全体のピークを 0.9 Tbps と見込む（統合の工程で README の 2 節に書いた。[capacity.md](capacity.md) の 2 節）。
 - **申請の時機**：`vod` は E5 の前（`cdn-cost-poc`）、`live` は E12 の前。承認は数日かかり、部分の承認もありうる（MSK の例：[Amazon MSK quota](https://docs.aws.amazon.com/msk/latest/developerguide/limits.html)。CloudFront の承認の時間は**未検証**）。申請の結果を `cdn-quota-log`（運用の記録）に残す。
@@ -213,8 +213,8 @@ ADR-0065。
 | 項目 | S1 | 根拠 |
 | --- | --- | --- |
 | ブローカー | `express.m7g.large` × 3（3 AZ）0.527 USD/時間 | 書き込み：視聴の出来事のピーク 5,000 件/秒 × 300 バイト ≈ 1.5 MB/秒、チャットのピーク 2,000 件/秒 × 400 バイト × 2 トピック ≈ 1.6 MB/秒。複製 3 で計約 9.3 MB/秒。1 ブローカーの持続の書き込みの目安 15.6 MB/秒（[Amazon MSK quota](https://docs.aws.amazon.com/msk/latest/developerguide/limits.html)、2026-10-10 に確認） |
-| パーティション（写しを含む） | 約 600（`watch-events` 96、`watch-events-rejected` 6、`chat-in` 48、`chat-log` 48 の 3 倍） | `express.m7g.large` の勧めは 1 ブローカー 1,000（同じ出典） |
-| 保持 | `watch-events` 7 日、`chat-in` 1 日、`chat-log` 3 日（S3 の Parquet が正本） | [view-counting-and-analytics.md](view-counting-and-analytics.md) の 9 節、[live-chat.md](live-chat.md) の 11 節 |
+| パーティション（写しを含む） | 約 460（`watch-events` 64、`watch-events-rejected` 6、`chat-in` 32、`chat-log` 32、`rec-events` 12、`search-events` 6 の 3 倍） | 数の正本は [stores.md](data-model/stores.md) の 4.2 節。`express.m7g.large` の勧めは 1 ブローカー 1,000（同じ出典） |
+| 保持 | `watch-events` 3 日、`chat-in` 1 日、`chat-log` 3 日（S3 の Parquet が正本） | [stores.md](data-model/stores.md) の 4.2 節 |
 | 認証 | IAM。書き込みは `event-collector`、`live-chat-gateway`、`chat-sequencer` だけ | [security.md](security.md) |
 | 大阪 | `express.m7g.large` × 3（空、トピックの定義だけ） | 7 節 |
 
@@ -276,11 +276,17 @@ ADR-0066。
 | 元のファイル（`orig/`） | CRR、Replication Time Control（RTC） | 90 日まで Glacier Instant Retrieval、その後 Deep Archive（大阪のライフサイクル） | RPO 15 分（NFR-009）。RTC はほとんどを数秒で、99.9% を 15 分以内に写す（[S3 Replication Time Control](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html)、2026-10-10 に確認） |
 | 熱い集まりの H.264 のレンディション | タグ `dr=hot` の CRR（新しい書き込み）と、週ごとの S3 Batch Operations の複製（後から熱くなったもの） | Standard-IA | 7.3 節 |
 | 参照の指紋と索引（`<fp-bucket>` の参照） | CRR | Standard | 照合の再開 |
+| 視聴の出来事と、1 日の判定の結果（`watch_events`・`watch_sessions` の Parquet と、書き出しの一覧） | CRR と RTC | Standard、5 日で消す | 失うのは、最後の約 20 分（書き出し 5 分 ＋ RTC 15 分） |
 | 監査の記録 | CRR（log-archive の中） | Object Lock | — |
 
 - **熱い集まり**：直近 7 日の確定の総再生時間の 90% を占める動画と、登録者 10 万以上のチャンネルの公開から 30 日の動画。`packager` は、書き込みの時に後者へ `dr=hot` のタグを付ける。前者は毎週の `dr-hot-set` の作業が選び、S3 Batch Operations で写す。S1 の見込みは約 80 TB（レンディションの約 5%）で、Standard-IA の単価で月 約 1,100 USD（Osaka の単価は**未検証**。東京の Standard-IA 0.0138 USD で置いた）。
 - **写しの転送の上限**：RTC の転送の既定は 1 Gbps で、超える時間は RTC の SLA が当たらない（同じ出典）。S1 の元のファイルの平均の書き込みは約 0.4 Gbps（1 時間/分 × 3 GB）、ピークは約 1.2 Gbps である。E1 の `s3-buckets-baseline` で 5 Gbps へ引き上げを申請する。S2（30 時間/分）は平均 12 Gbps で、申請の前に `dr-replication-poc` で確かめる。
 - **東京から大阪への写しの転送は 1 GB 0.015 USD**（RTC つき。`AmazonS3` の価格表）。S1 の元のファイルで月 約 130 TB × 0.015 ≈ 1,900 USD。
+- **視聴の出来事の写し**（2026-12-24 の PM の決定）：
+  - 1 日の確定は、その日と前の 2 日の出来事を使う。3 日分が要り、朝の確定が遅れても足りるように、5 日持つ。
+  - S1 で 1 日 約 6 GB、転送は月に約 3 USD。
+  - 書き出し（5 分ごと）に通し番号を付け、その回のファイルの名前と行の数を、書き出しの一覧に書く。CRR は、ファイルを 1 つずつ、決まらない順で写す。大阪は、一覧とファイルが全部そろった回だけを使う。
+  - ファイルをまとめ直した出力（compaction）は、写さない。
 - 削除は大阪でも明示に行う（[ADR-0013](../decisions/0013-original-retention-and-deletion-paths.md)。`original-deleter` が両方のバケットの全バージョンを消す）。
 
 ### 7.3 リージョンの障害
@@ -312,9 +318,28 @@ sequenceDiagram
 ```
 
 - **読み出しだけの再生**：Aurora を昇格する前でも、大阪の再生の API は二次から `playable()` を判定できる（読み出しだけ）。措置の新しい決定は東京が止まっている間は出せないので、拒否の一覧（KeyValueStore）は CloudFront の側にあり、東京の障害と独立に効き続ける。
-- **失った範囲**：東京の最後の Aurora の写しと RTC の届いた位置から、切り替えまでの書き込み。`dr_events` に記録する。完了を返したアップロードで元のファイルが大阪に届いていないものは、東京の回復の後に写しを確かめる（K1）。
+- **失った範囲**：東京の最後の Aurora の写しと RTC の届いた位置から、切り替えまでの書き込み。`dr_events` に記録する。
+- **昇格した DB は、最大 1 分ぶん古い。** CloudFront、S3、支払いの事業者は、その 1 分を覚えている。次の突き合わせが終わるまで、外す・消す・送る・確定する作業を動かさない。
+
+| 突き合わせるもの | 食い違いの扱い | 終わるまで止める作業 |
+| --- | --- | --- |
+| KeyValueStore の `b:` の全部と、DB の止める元 | 元のない鍵は消さない。「確かめ待ち」の止めを `moderation_actions` に書き（`rule_id = dr-lost-range`。鍵に地域があれば、その地域だけ）、審査の待ち行列に入れる。元があって鍵のない動画は、止める | `delivery-blocker` が `b:` を外すこと |
+| S3 の `orig/` の直近 8 日の分（`video_id` は時刻の順）と、カタログ。東京の S3 と大阪の写しの両方で行う | 行が `uploading`・`completing` なら、先へ進める。行がなければ、メタデータの ID から非公開で題のない行を作り、創作者に知らせる。S3 に届かない間は「ない」とみなさない | アップロードの期限の掃除、`original-deleter` |
+| 事業者の送金の記録と、`payouts` | 事業者にある送金は `submitted` にする。冪等の鍵は 1 日ほどで忘れられるので、鍵だけに頼らない（Stripe の API は 24 時間の後に消す。[Idempotent requests](https://docs.stripe.com/api/idempotent_requests)、2026-12-24 に確認） | 支払いの作業 |
+| 直近 30 日に変えた、支払いの口座とログインの手段 | 失った「止める」はどこにも残らないので、比べられない。所有者へもう一度知らせ、3 日待つ（2026-12-24 に足した） | 支払いの作業 |
+| 東京の SNS・SQS に渡した出来事と、outbox | キューの中身は大阪にない。大阪の `relay` は、`relayed_at` のある行も、切り替えの前の 1 日分を送り直す（`delivery_block` から）。受け手は `inbox_events` で重複を除く | なし |
+| `watch_events`・`watch_sessions` の大阪の写しと、DB の締めた日 | 番号の抜けた回と、最後に届いた回より後の時間を、`dr_events.views_missing` に記録する。東京を待たずに日を締める。締めた日の判定の結果が届いていなければ、その日の出来事から作り直し、前に数えた分を引くためだけに使う（締めた数は変えない） | 1 日の確定と、その後の計上（記録が済むまで） |
+| 削除を待っているアカウント | 失った取り消しはどこにも残らないので、比べられない。`accounts.delete_reminded_at` を空にし、消す 3 日前の知らせからやり直す（2026-12-24 に足した） | 猶予の後のアカウントの削除 |
+
+- **数に入っていない視聴は、支払わない**（2026-12-24 の PM の決定）。その時間を、創作者の分析の画面と月の明細に出す（文言は**法務の確認待ち：L7**）。
+- **東京の分が後から読めたら、足す。** 東京の S3 と MSK に残っていた回を、作り直し（[view-counting-and-analytics.md](view-counting-and-analytics.md) の 5.5 節）で足し、`views_missing` から除く。計上した額にも、差だけを足す。MSK の保持は 3 日なので、東京の停止が 3 日を超えると、書き出す前の最後の 5 分は消えていることがある。
+- **東京へ戻す前に、大阪で受けた出来事と判定の結果を、東京の表に足す。** 足し終わるまで、東京で日を締めない。前の日に数えた `sid` が分からず、もう一度数えるため。
+- **Valkey と OpenSearch は空から作る。** 東京の写しは使わない。東京へ戻す時も、東京に残っていた中身を捨ててから始める。
+- **残る限界**：拒否の鍵を置く前だった措置と、失った取り消しは、どこにも残らない。その時刻に決めた担当と権利者に、決め直しを頼む。大阪へ届く前の元のファイルは、東京の S3 が戻らなければ失う（RPO 15 分、K1）。
 - 東京へ戻すのは計画作業。Aurora の切り替え（switchover）で戻し、大阪で作ったレンディションを東京へ写す。
 - 訓練は半年ごと（[runbooks](../runbooks/README.md) の 6 節）。
+
+> 2026-12-24 の注記：前は、切り替えの後にそのまま作業を始めていた。完了を返した動画が 7 日後に期限切れになって消える、失った 1 分に止めた動画が 7 日後にまた再生できる、同じ支払いが 2 回出る、という順番があった（使い捨てのモデルで確かめた）。
 
 ### 7.4 大阪の待機の確認
 
@@ -451,6 +476,7 @@ ADR-0066。[ADR-0005](../decisions/0005-cdn-and-origin-strategy.md) は S2 か�
 | E12 | `live-distribution-quota` | 3.3 節の `live` の申請と分割の手順 |
 | E15 | `dr-failover-drill` | 7.3 節 |
 | E15 | `dr-hot-set` | 7.2 節の熱い集まりの選び方と写し |
+| E15 | `dr-watch-events` | 7.2 節の視聴の出来事の写しと書き出しの一覧、7.3 節の締め方 |
 | S2 の前 | `multi-cdn-poc`、`osaka-upload-poc`、`dr-replication-poc`、`encoder-arch-poc` | 10 節、7.3 節、7.2 節、4.2 節 |
 
 ## 14. quality.md・runbooks・data-model への項目

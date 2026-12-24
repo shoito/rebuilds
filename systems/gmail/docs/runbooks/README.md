@@ -45,7 +45,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 個人の送信の上限 | 1 日 500 通、1 通の宛先 500（24 時間の移動の窓） | NFR-011（本家に合わせる） | アカウントごとの引き下げ（乗っ取りの疑い） |
 | 組織の送信の上限 | 1 日 2,000 通、1 通の宛先 2,000（外部 500）、1 日の宛先 10,000、外部 3,000 | NFR-011（本家に合わせる） | 同上 |
 | 送信の再試行 | 1・5・15・30 分、1・2 時間、以後 4 時間ごと（±20%）。期限 5 日、24 時間で遅れの通知 | [ADR-0019](../decisions/0019-mta-out-queues-throttling-and-retries.md) | — |
-| 配送の待ち行列 | `inbound-delivery` と `inbound-delivery-low`。可視の時間切れ 5 分、10 回で DLQ。終わりの印は 10 秒か 1,000 件の束 | [ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) | タスクの数 |
+| 配送の待ち行列 | `inbound-delivery` と `inbound-delivery-low`。可視の時間切れ 5 分、10 回で DLQ。終わりの印は 10 秒か 1,000 件のバッチ | [ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) | タスクの数 |
 | MIME の解析 | 入れ子 32、パート 1,000、ヘッダーの部 256 KiB、2 秒、256 MiB | [ADR-0029](../decisions/0029-mime-parsing-limits-and-charsets.md) | `ops.mime_max_parts_override`（一時の引き下げだけ） |
 | 元に戻す送信・予約の送信 | 5・10・20・30 秒（既定 5 秒）。予約は 100 通・1 年先まで | [ADR-0049](../decisions/0049-timed-jobs-vacation-and-scheduled-send.md) | — |
 | 不在の返信 | 同じ送り手へ 96 時間に 1 回 | 同上 | — |

@@ -79,7 +79,7 @@ flowchart TB
 | `booking` | `reserveStay`・`alterReservation`・`cancelReservation`、予約のステートマシン、期限（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)） |
 | `payments` | 決済の提供者のアダプター、冪等キー、Webhook の inbox、照会、返金、チャージバック（[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)） |
 | `ledger` | 通貨ごとの複式簿記の仕訳、預かりと決着、手数料、税の預かり、為替の口座（[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)） |
-| `payouts` | 送金の口座、振り替えの後の送金の束、提携銀行・国際送金の提供者、送金の保留と失敗の戻し |
+| `payouts` | 送金の口座、振り替えの後の送金のバッチ、提携銀行・国際送金の提供者、送金の保留と失敗の戻し |
 | `messaging` | 問い合わせと予約のメッセージ、連絡先の絞り込み、通報（messaging の領域） |
 | `reviews` | レビューの受け付け、同時の公開、ホストの返答（reviews の領域） |
 | `trust-safety` | 規則のエンジン、信号の受け取り、審査の待ち行列、措置（`moderation_actions`）、安全の事故の案件、異議（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md)） |
@@ -90,7 +90,7 @@ flowchart TB
 | `search-indexer` | リスティングと空きの区間（`free_ranges`）を OpenSearch に入れる（リスティングのバージョンを外部のバージョンにする） |
 | `availability-cache-writer` | リスティングごとの空室の写し（2 年分の泊のビット列と規則の要約）を Valkey に書く（バージョンで古い書き込みを捨てる） |
 | `ical-sync` | 取り込む iCal の定期の取得と差分、書き出しの生成、食い違いの検出（calendar-sync の領域） |
-| `deadline-runner` | 仮押さえ・リクエスト・見積もりの期限、送金の振り替えの時刻、レビューの期限を 1 分ごとに拾う |
+| `deadline-runner` | 仮押さえ・リクエスト・見積もりの期限、送金の振り替えの時刻、レビューの期限、T&S の措置の期限を 1 分ごとに拾う |
 | `reconcilers` | stay_claims の内部の照合、予約と台帳、台帳と提供者・銀行（3 者）、180 日の数えの照合 |
 | `ml-inference` | 不正の点、パーティーの危険の点、偽のリスティングの点、料金の提案。点と理由のコードだけを返す（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md)） |
 | Aurora core | アカウント、ホストのアカウント、リスティング、`stay_claims`、カレンダーの設定、見積もり、予約、届出住宅と `regulated_nights`、outbox。FORCE RLS（[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)） |
@@ -134,20 +134,20 @@ flowchart TB
 1. 確認の画面を開くと、`pricing` が見積もり（`quote_id`、15 分）を作る。見積もりは料金の規則・キャンセルポリシー・税の表・為替の相場の ID とバージョン、各行の額を固定する。
 2. ゲストが支払いの方法を選び、`Idempotency-Key` と `quote_id` を送る。`booking` は 1 つの core のトランザクションで、次を行う。
    1. 同じ冪等キーの予約があれば、それを返す。
-   2. 見積もりの期限と金額を確かめる。
-   3. 届出住宅に結んだリスティングなら、`regulated_properties` の行をロックする（ロックの順は、届出住宅 → リスティング）。
-   4. リスティングの行をロックし、`checkStayRules` で滞在の規則を確かめる。
+   2. 見積もりの期限と金額を確かめる。ゲストとホストの `users` の行を `FOR SHARE` で取り、どちらかが退会の途中・停止・錠なら断る。
+   3. 届出住宅に結んだリスティングなら、`regulated_properties` の行をロックする（ロックの順は、利用者 → 届出住宅 → リスティング）。
+   4. リスティングの行をロックし、公開中（`listed`）であることと、`checkStayRules` の滞在の規則を確かめる。公開中でなければ 409 `listing_unavailable`。
    5. 同じリスティングの期限の切れた仮押さえを `released` にする。
    6. `stay_claims` に `kind = 'hold'`、`status = 'active'`、`claim_group = reservation_id`、`hold_expires_at = now() + 10 分` の行を挿入する。排他の制約に当たれば 409 `dates_unavailable`。
    7. 届出住宅なら、`regulated_nights` に泊の日を挿入し、年度の数を増やす。上限の CHECK に当たれば 409 `regulatory_cap_reached`。自治体の規則で禁じた日なら 409 `regulatory_day_blocked`。
    8. 予約（`state = 'pending_payment'`）と outbox を書く。
-3. `payments` が提供者に、冪等キー `<reservation_id>:capture` でオーソリと売上の確定を依頼する（3-D セキュアが要れば画面に戻す）。成功で予約を `confirmed` にし、行を `kind = 'reservation'` に変えて仮押さえの期限を消す。失敗・期限切れなら `cancelled`（`payment_failed`）にし、`stay_claims` と `regulated_nights` を同じトランザクションで戻す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)）。
+3. `payments` が提供者に、冪等キー `<reservation_id>:capture` でオーソリと売上の確定を依頼する（3-D セキュアが要れば画面に戻す）。成功が届いたら、仮押さえの行がまだあることを確かめ（期限の後に外れていれば取り直し）、予約を `confirmed`、行を `kind = 'reservation'` にする。取り直せなければ取り消して返金する。失敗・期限切れなら `cancelled`（`payment_failed`）にし、`stay_claims` と `regulated_nights` を同じトランザクションで戻す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)）。
 4. `ledger` は `reservation.confirmed` を受け、「借方 提供者への未収／貸方 ゲストの預かり（`guest_funds_held:<reservation_id>`）」を書く。
 
 **D. 予約のリクエスト**
 
 1. 即時予約でないリスティングと、予約の時の T&S の判定が `hold` の予約（`route = 'request_by_ts'`。T&S が 4 時間以内に判定する。[ADR-0057](../decisions/0057-ts-decision-points-and-outcomes.md)）では、`reserveStay` が `stay_claims` を `kind = 'request'`、期限 `min(24 時間, チェックインの 2 時間前)` で挿入し、届出住宅の泊も数える。予約は `requested`（[ADR-0038](../decisions/0038-booking-requests-and-arrival-info-release.md)）。
-2. `payments` はオーソリだけを取る（売上を確定しない）。ホストが 24 時間の間に承認すれば、`booking` が予約を `confirmed`、`stay_claims` を `reservation` にし、`payments` が売上を確定する。断り・期限切れなら、`stay_claims` と泊の数を戻し、オーソリを取り消す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)、[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)）。
+2. `payments` はオーソリだけを取る（売上を確定しない）。ホストが 24 時間の間に承認すれば、`payments` が売上を確定し、その成功で `booking` が予約を `confirmed`、`stay_claims` を `reservation` にする（[ADR-0035](../decisions/0035-booking-decision-table-and-deadlines.md)）。断り・期限切れなら、`stay_claims` と泊の数を戻し、オーソリを取り消す（[ADR-0004](../decisions/0004-booking-state-machine-and-holds.md)、[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md)）。
 3. リクエストの間、その日付は他のゲストに空いて見えない。本家の振る舞いは**未検証**で、本システムはホストの承認の後の食い違いをなくすほうを選んだ。
 
 **E. 外部のカレンダーの取り込みと食い違い**
@@ -161,7 +161,7 @@ flowchart TB
 
 1. 予約が `confirmed` になると、`booking` は `payout_release_at` = チェックインの日の物件の現地のチェックインの時刻 + 24 時間（UTC に直した瞬間）を書く。
 2. `deadline-runner` がその時刻を過ぎた予約を拾い、`ledger` に release を依頼する。仕訳は「借方 ゲストの預かり／貸方 ホストへの支払い（`host_payable`）・サービス料の収益・税の預かり」。冪等キーは `(reservation_id, settlement_seq, release)`。
-3. `payouts` は銀行の営業日の 09:30（日本時間）に、ホストごとの `host_payable` を束にして送金を依頼する。措置の保留（不正の疑い、本人確認の未了、運用の案件）と、決まった待ち（送金の口座などの変更の後 72 時間、新しいホストの最初の 3 件の予約のチェックアウトの後 24 時間まで）のホストは除く（[ADR-0048](../decisions/0048-release-payout-batching-and-holds.md)、[ADR-0059](../decisions/0059-fake-listing-signals-and-new-host-holds.md)、[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。
+3. `payouts` は銀行の営業日の 09:30（日本時間）に、ホストごとの `host_payable` をバッチにして送金を依頼する。措置の保留（不正の疑い、本人確認の未了、運用の案件）と、決まった待ち（送金の口座などの変更の後 72 時間、新しいホストの最初の 3 件の予約のチェックアウトの後 24 時間まで）のホストは除く（[ADR-0048](../decisions/0048-release-payout-batching-and-holds.md)、[ADR-0059](../decisions/0059-fake-listing-signals-and-new-host-holds.md)、[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。
 4. 照合が 5 分ごとに、`payout_release_at` を過ぎたのに release のない予約を探す。
 
 **G. キャンセルと返金**
@@ -386,7 +386,7 @@ flowchart TB
 | [booking-and-holds.md](booking-and-holds.md) | `reserveStay`、状態と遷移の決定表、仮押さえとリクエストの期限、熱い日付の先着の印、予約の一回性、確認の画面（法務の L7）、予約のリクエストの断り（法務の L2・L11）、チェックインの案内 | [0035](../decisions/0035-booking-decision-table-and-deadlines.md)、[0036](../decisions/0036-hot-date-admission-and-hold-limits.md)、[0037](../decisions/0037-quote-binding-and-idempotency.md)、[0038](../decisions/0038-booking-requests-and-arrival-info-release.md) | QA、法務 | E9 |
 | [cancellations-and-changes.md](cancellations-and-changes.md) | キャンセルポリシーの表とバージョン、返金の決定表、ホストのキャンセルと罰、運用のキャンセル（事故、災害）、日程・人数の変更と差分の見積もり、変更のリクエスト | [0039](../decisions/0039-cancellation-policy-table-and-refund-decision-table.md)、[0040](../decisions/0040-host-and-ops-cancellations.md)、[0041](../decisions/0041-alterations-with-claim-group-and-delta-settlement.md) | QA、財務、法務 | E10 |
 | [payments-and-fx.md](payments-and-fx.md) | 提供者のアダプターの契約、カードと財布型、オーソリと売上の確定、3-D セキュア、Webhook の inbox と照会、返金、チャージバック、為替の相場の写しと上乗せ（法務の L5・L6） | [0042](../decisions/0042-payment-adapter-contract-and-capture-timing.md)、[0043](../decisions/0043-fx-rate-snapshots-markup-and-staleness.md)、[0044](../decisions/0044-refunds-to-original-method.md)、[0045](../decisions/0045-chargeback-handling-and-liability.md) | QA、セキュリティ、法務 | E11 |
-| [ledger-and-payouts.md](ledger-and-payouts.md) | 勘定科目、仕訳の型、預かりと決着、release の時刻、送金の束と実行、失敗の戻し、送金の保留、税の預かり、3 者の照合、手数料の請求書（法務の L4・L5） | [0046](../decisions/0046-chart-of-accounts-and-journal-types.md)、[0047](../decisions/0047-settlement-seq-and-escrow-settlement.md)、[0048](../decisions/0048-release-payout-batching-and-holds.md)、[0049](../decisions/0049-reconciliation-and-tax-collection-gate.md) | QA、財務、法務 | E12 |
+| [ledger-and-payouts.md](ledger-and-payouts.md) | 勘定科目、仕訳の型、預かりと決着、release の時刻、送金のバッチと実行、失敗の戻し、送金の保留、税の預かり、3 者の照合、手数料の請求書（法務の L4・L5） | [0046](../decisions/0046-chart-of-accounts-and-journal-types.md)、[0047](../decisions/0047-settlement-seq-and-escrow-settlement.md)、[0048](../decisions/0048-release-payout-batching-and-holds.md)、[0049](../decisions/0049-reconciliation-and-tax-collection-gate.md) | QA、財務、法務 | E12 |
 | [deposits-and-claims.md](deposits-and-claims.md) | 損害の請求の受け付けと期限、ゲストの応答、運用の判断、ゲストへの請求、補償の記録、保証金（MVP の後）（法務の L12） | [0050](../decisions/0050-damage-claim-lifecycle-and-guest-charge.md)、[0051](../decisions/0051-security-deposits-deferred-shape.md) | QA、財務、法務 | E13 |
 | [messaging.md](messaging.md) | 問い合わせと予約のメッセージ、連絡先の絞り込みと段（確定の前と後）、翻訳、決まった文の返信、通報、通知の種類と配信（プッシュ、メール、SMS）、通信の秘密（法務の L9） | [0052](../decisions/0052-message-threads-and-stages.md)、[0053](../decisions/0053-contact-info-filter-by-stage.md)、[0054](../decisions/0054-notification-kinds-lanes-and-quiet-hours.md) | QA、法務 | E14 |
 | [reviews.md](reviews.md) | `review_pairs`、期限と同時の公開、項目ごとの点、ホストの返答、集計と表示、操作の検出、削除の基準（法務の L13） | [0055](../decisions/0055-review-pairs-and-simultaneous-reveal.md)、[0056](../decisions/0056-review-aggregation-and-removal.md) | QA、法務 | E15 |
@@ -396,7 +396,7 @@ flowchart TB
 | [host-tools-and-api.md](host-tools-and-api.md) | 複数のリスティングの管理、一括の変更、共同ホストの役割、PMS の API（OAuth、範囲、速さの上限、冪等）、Webhook の署名と配信、API のバージョン | [0068](../decisions/0068-pms-oauth-apps-scopes-and-rate-limits.md)、[0069](../decisions/0069-pms-availability-and-price-push-and-bulk-operations.md)、[0070](../decisions/0070-webhooks-signing-delivery-and-ordering.md) | QA、セキュリティ | E19 |
 | [accounts.md](accounts.md) | ログイン（パスキー、一時コード、外部の ID）、セッション、端末、言語と通貨の設定、ホストのアカウントの作り方、退会とデータの削除（法務の L8）、アプリの形 | [0071](../decisions/0071-sign-in-sessions-devices-and-profiles.md)、[0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md) | セキュリティ | E2 |
 | [security.md](security.md) | 脅威モデル、vault と鍵、運用者の JIT の権限と監査、個人のデータの扱い、漏えいの対応、越境の移転（法務の L8） | [0073](../decisions/0073-key-layout-and-vault-envelope-encryption.md)、[0074](../decisions/0074-operator-access-reveal-and-audit-chain.md)、[0075](../decisions/0075-data-classes-and-retention.md) | セキュリティ | E1、E20 |
-| [data-model.md](data-model.md) | データモデルの正本（規約、core・ledger・content・vault の 188 表の目録、ER 図、滞在の道筋、横断の不変条件）と [data-model/](data-model/) の領域ごとのファイル（Valkey の鍵と `avail:` の形、S3、SNS・SQS と封筒、OpenSearch の対応表、iCal、Webhook の本文、`legal.*` を含む AppConfig、データレイク） | なし（各領域の ADR を参照する） | QA | 全 Epic |
+| [data-model.md](data-model.md) | データモデルの正本（規約、core・ledger・content・vault の 190 表の目録、ER 図、滞在の道筋、横断の不変条件）と [data-model/](data-model/) の領域ごとのファイル（Valkey の鍵と `avail:` の形、S3、SNS・SQS と封筒、OpenSearch の対応表、iCal、Webhook の本文、`legal.*` を含む AppConfig、データレイク） | なし（各領域の ADR を参照する） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとの「決定」の記録（2026-10-10 の既定案、統合、データモデル） | なし | なし | なし |
 | [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、4 つの Aurora、OpenSearch、Valkey、egress（提供者、銀行、iCal の取得）、DR（大阪）、段階を上げる基準と分け方 | [0076](../decisions/0076-accounts-network-and-egress-with-ssrf-controls.md)、[0077](../decisions/0077-data-stores-layout-and-osaka-dr.md)、[0078](../decisions/0078-stage-up-criteria-split-plan-and-unit-cost.md) | Ops | E1、E20 |
 | [observability.md](observability.md) | ログ・メトリクス・トレース、SLI の計測、検索の誤りの率の抜き取り、合成監視、照合の指標、外部送信規律（法務の L9） | [0079](../decisions/0079-sli-measurement-and-correctness-monitors.md)、[0080](../decisions/0080-telemetry-privacy-dashboards-and-app-telemetry.md) | Ops | E1、E20 |

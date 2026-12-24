@@ -163,7 +163,9 @@ Meeting Actor が、会議の参加者の端末の申告（`hello.client` と `m
 
 - 3 本の上りの合計は最大 2.15 Mbps。本家の 720p の上りの目安 2.6 Mbps より小さい。
 - H.264 の送り手は、時間の層を使わず `L1T1` にする。mediasoup は 3.21.1 で、1 本の流れに時間の層を持つ VP8・H.264 を SVC の consumer で扱うようにした（[CHANGELOG](https://github.com/versatica/mediasoup/blob/v3/CHANGELOG.md) の PR #1851、2026-09-27 に確認）が、Safari の H.264 の時間の層での動作は**未検証**（E2 の `video-simulcast-vp8` で確かめ、動けば `L1T3` に変える）。
-- **使われない層を止める**：Media Node が、ある層を受ける consumer が 0 の状態を 5 秒続けて見たら、Actor に知らせる。Actor は送り手に `media.layers.hint` で、その層の `active: false` を指示する（`RTCRtpSender.setParameters`。[media-server-sfu.md](media-server-sfu.md) の 5.5 節）。受け手が現れたら `active: true` に戻し、キーフレームを求める。上りの帯域と送り手の CPU を減らす。
+- **要らない上の層を止める**：Actor は送り手ごとに、全部の受け手（Recorder も含む）の「上限の層」（6.3 節）のうち、いちばん高いものを出す。それを `media.layers.hint` で送り手に知らせる。送り手は、その層までを全部送り、それより上の層だけを止める（`RTCRtpSender.setParameters` の `active: false`。[media-server-sfu.md](media-server-sfu.md) の 5.5 節）。上げるのはすぐ、下げるのは 5 秒続いてからにする。上りの帯域と送り手の CPU を減らす。
+  - **今は誰も受けていない下の層も、止めない。** 回線が細くなった人は、その時に初めて下の層へ移る。止めてあると移る先がなく、映像が止まる。回線が戻った人が上の層へ戻る時も同じである。
+  - 上限は、知らせるだけでなく会議の状態として持つ。送り手に送るスナップショットにも入れ、再接続と Actor の交代の後に合わせ直す。Actor が `view.update` をまだ受け取っていない受け手は、最大の層まで見るとみなす。
 - カメラの入力は 1280×720・30 fps を求める。端末が出せない場合は、出せる最大から層を作る。
 
 ### 5.3 SVC の層（VP9 `L3T3_KEY`）
@@ -179,7 +181,7 @@ Meeting Actor が、会議の参加者の端末の申告（`hello.client` と `m
 
 ### 5.4 キーフレーム
 
-- 受け手が層を上げる（simulcast の本数を替える、SVC の空間の層を上げる）には、キーフレームが要る。Media Node が送り手に PLI を送る。送り手ごとの PLI の集約は [media-server-sfu.md](media-server-sfu.md) の 7 節（[ADR-0011](../decisions/0011-forwarding-and-layer-selection.md)。`keyFrameRequestDelay` をカメラ 1,000ms、画面共有 2,000ms）に従う。
+- 受け手の空間の層を替えるには、移る先の層のキーフレームが要る。上げる時も下げる時も、simulcast でも `_KEY` の SVC でも同じである（[SimulcastProducerStreamManager.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/SimulcastProducerStreamManager.cpp)、[VP9.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/RTP/Codecs/VP9.cpp)、2026-12-24 に確認）。Media Node が送り手に PLI を送り、届くまでは前の層を送り続ける。届かなければ、1 秒ごとに求め直す。求め直しと、送り手ごとの PLI の集約は [media-server-sfu.md](media-server-sfu.md) の 7 節（[ADR-0011](../decisions/0011-forwarding-and-layer-selection.md)。`keyFrameRequestDelay` をカメラ 1,000ms、画面共有 2,000ms）に従う。
 - 定期的なキーフレームは送らない（ブラウザの既定に任せる）。
 
 ## 6. 帯域の推定と層の選択（ADR-0019）
@@ -221,7 +223,7 @@ Media Node が決めるもの：
 - 下りの推定の中で、`priority` の高い順に、上限の層までを割り当てる。足りなければ、低い優先度の consumer から層を下げる。最も低い層も載らなければ、その consumer を止める（`paused` と同じ扱いで、受け手にはアバターを出させる）。
 - 層の上げ下げの規則：
   - **下げ**：推定が今の割り当ての合計を下回ったら、すぐに下げる。まず時間の層を下げ、次に空間の層を下げる（時間の層の変更はキーフレームが要らない）。
-  - **上げ**：推定が、1 つ上の層に要るビットレートの 1.2 倍を 3 秒続けて超えたら、1 段だけ上げる。上げた後 10 秒は、同じ consumer をもう一度上げない。
+  - **上げ**：推定が、上の層に要るビットレートの 1.2 倍を 3 秒続けて超えたら、収まるいちばん上の層まで 1 回で上げる。上げた後 10 秒は、同じ consumer をもう一度上げない。1 段ずつ上げると、2 段戻すのに 13 秒以上かかり、回線が戻ってから 10 秒以内に元の層へ戻す試験（`bw-step-down`）を満たせない。推定がゆっくり伸びると、途中の層で 10 秒待ち、やはり間に合わない。推定の伸びの速さは**未検証**で、E4 の `downlink-allocation` で測る。
   - 上げる前に、mediasoup の probation のパケットで帯域を試す。
 - 目標（NFR-009）：下りが半分になったら、5 秒以内に層を落として収まり、1 秒以上の映像の停止を起こさない。
 - mediasoup の `priority` は 1〜255 で、推定が足りないときだけ効き、映像の consumer の間で配分を決める（[mediasoup の API](https://mediasoup.org/documentation/v3/mediasoup/api/)、2026-09-27 に確認）。配分は worker の `Transport::DistributeAvailableOutgoingBitrate` で、最初の周回は優先度の高い順に 1 層ずつ、次の周回からは 1 周に consumer ごとに `priority` の数まで層を上げる、重み付きの周回である（[Transport.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/Transport.cpp)、2026-09-27 に確認）。「高い順に満たす」ではない。そこで、上の上げ下げの規則（1.2 倍、3 秒、10 秒）と優先度の順は、Media Node の制御（TypeScript）から `preferredLayers` と `priority` を動かして近づける。足りなければ worker に手を入れる。E4 の `downlink-allocation` で決める。
@@ -356,7 +358,7 @@ Media Node が決めるもの：
 | E2 | `video-simulcast-vp8` | 5.2 節の 3 本。H.264 の送り手 |
 | E4 | `red-forwarding` | 4.3 節。mediasoup の RED の転送と剥がし。上流への提案 |
 | E4 | `downlink-allocation` | 6.3・6.4 節。優先度、上限の層、上げ下げの規則 |
-| E4 | `unused-layer-pause` | 5.2 節の使われない層を止める |
+| E4 | `unused-layer-pause` | 5.2 節の要らない上の層を止める |
 | E4 | `loss-20-audio` | 8 節。損失 20% で NFR-003 を満たすことの確認と調整 |
 | E4 | `svc-vp9-mode` | 5.1・5.3 節。モードの決定と切り替え |
 | E4 | `av1-evaluation` | AV1 の CPU、品質、mediasoup の DD の問題の確認。S2 で既定にするかを決める材料 |

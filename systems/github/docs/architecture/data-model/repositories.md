@@ -13,7 +13,7 @@ erDiagram
     owners ||--o{ repositories : "owns"
     repository_networks ||--|{ repositories : "groups"
     repositories ||--o{ repositories : "forked to"
-    repositories ||--o{ repository_stats : "has one"
+    repositories ||--|| repository_stats : "has one"
     repositories ||--o{ repository_topics : "tagged"
     repositories ||--o{ repository_collaborators : "grants"
     users ||--o{ repository_collaborators : "granted"
@@ -43,6 +43,7 @@ erDiagram
         bigint next_issue_number
         timestamptz archived_at
         text disabled_reason
+        bigint search_version
         timestamptz deleted_at
     }
     repository_stats {
@@ -50,6 +51,7 @@ erDiagram
         integer stars_count
         integer forks_count
         timestamptz pushed_at
+        bigint search_version
     }
     repository_topics {
         bigint repo_id PK
@@ -141,8 +143,9 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `squash_message_default` | text | NO | `'pr_title_body'` | `pr_title_body`・`pr_title_commits`・`commit_messages` |
 | `next_issue_number` | bigint | NO | 1 | Issue と PR で共有する採番（ADR-0017） |
 | `archived_at` | timestamptz | YES | | |
-| `disabled_reason` | text | YES | | `abuse`・`legal`（HTTP 451）・`dmca` |
-| `disabled_at` | timestamptz | YES | | |
+| `disabled_reason` | text | YES | | `abuse`・`legal`（HTTP 451）・`dmca`。`enforcement_actions` に残っている行から求める。措置の関数だけが書く |
+| `disabled_at` | timestamptz | YES | | 残っている行のうち、最も古い時刻 |
+| `search_version` | bigint | NO | 1 | 検索の文書とシャードに入る値（名前、公開の種類、持ち主、主な言語、トピック、アーカイブなど）を変えるたびに 1 上げる。文書のバージョンに足す（[search.md](../search.md) の 4.3・5.3 節） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 | `deleted_at` | timestamptz | YES | | |
@@ -172,8 +175,9 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `watchers_count` | integer | NO | 0 | |
 | `open_issues_count` | integer | NO | 0 | Issue と PR の合計（本家の API と同じ） |
 | `size_kib` | bigint | NO | 0 | 表示用（ネットワークの `size_bytes` とは別） |
-| `primary_language` | text | YES | | go-enry の判定 |
+| `primary_language` | text | YES | | go-enry の判定。変わったら `repositories.search_version` も上げる（Issue の文書にも入るため） |
 | `pushed_at` | timestamptz | YES | | |
+| `search_version` | bigint | NO | 0 | この行の更新ごとに 1 上げる。`repos` の文書のバージョンに足す |
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`repo_id`。FK：`repo_id` → `repositories.id`（CASCADE）。`fillfactor = 70`。
@@ -221,7 +225,7 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `invitee_id` | bigint | NO | | |
 | `inviter_id` | bigint | NO | | |
 | `role` | text | NO | | |
-| `expires_at` | timestamptz | NO | | 7 日 |
+| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、今の時刻にする |
 | `accepted_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 

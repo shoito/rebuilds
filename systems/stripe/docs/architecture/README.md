@@ -92,7 +92,7 @@ flowchart TB
 
 ### 1.3 主要な流れ
 
-- **決済の確定（confirm）**：試行を記録してから振り分け・3D セキュア・オーソリへ進み、結果の反映・仕訳・Event を 1 トランザクションで書く（[payments.md](payments.md) の 4 節）
+- **決済の確定（confirm）**：試行を記録してから振り分け・3D セキュアへ進み、`processing` にしてからオーソリを送り、結果の反映・仕訳・Event を 1 トランザクションで書く（[payments.md](payments.md) の 4 節）
 - **結果不明の回復**：オーソリの結果が分からない試行を `unknown` にし、照会を繰り返して、見つからなければ取り消しを送り、どちらもできなければ `processing` のまま待つ（[payments.md](payments.md) の 7 節）
 - **決済から入金までの仕訳**：1 件のカードの決済が確定してから、加盟店への入金と決済代行からの精算の着金までに書く仕訳を、時刻の順に示す（[ledger.md](ledger.md) の 2.3 節）
 
@@ -122,6 +122,8 @@ flowchart TB
 | 要求の本文 | v1 は form-urlencoded | v1 のリソースの形に、v2 の JSON の本文を組み合わせる | [ADR-0006](../decisions/0006-api-shape.md)、[api.md](api.md) の 3.2 節 |
 | 見出し・キーの接頭辞 | `Stripe-`、`sk_` など本家の名前 | `<Brand>-`、`<brand>_` | [ADR-0006](../decisions/0006-api-shape.md)、[ADR-0008](../decisions/0008-api-keys-and-dashboard-access.md)、[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md) |
 | 決済の経路のレート制限 | エンドポイントの既定は 1 秒 25（決済の経路にかける値は**未検証**） | PaymentIntent の作成・確定・キャプチャ・取り消し、Refund の作成には、エンドポイントの既定をかけず、全体の枠だけにする | 正当な決済を断る危険を避ける（[ADR-0009](../decisions/0009-rate-limiting.md)） |
+| カードのオーソリを送っている間の状態 | `processing` は、結果が遅れて分かる決済手段の状態と説明している。カードで送っている間に何が見えるかは書いていない（**未検証**。[ライフサイクル](https://docs.stripe.com/payments/paymentintents/lifecycle)、2026-12-23 に確認） | 送り始めてから結果が出るまで `processing` にし、取り消しを受け付けない。Event は、結果が分からなくなったときだけ出す | 送っている間の取り消しで、カードの枠だけが残るのを防ぐ（[payments.md](payments.md) の 3.1 節・13 節） |
+| コンビニの期限切れの知らせ | 期限の約 1 時間後 | 収納代行の速報の最大の遅れに、1 時間を足した時間の後 | 期限の間際に払った注文を失敗にしない（[payment-methods.md](payment-methods.md) の 5.2 節） |
 | 3D セキュア | 日本の加盟店のすべてのカードに適用し、カードごとに少なくとも 1 回認証する。認証済みで保存したカードの以後の CIT には強制しない | 日本で発行されたカードの CIT では常に要求する | [ADR-0012](../decisions/0012-3ds-via-connector.md)、[fraud.md](fraud.md) の 5 節 |
 | Webhook のエンドポイントの自動の無効化 | 条件は公開されていない（**未検証**） | 本番で、成功のないまま 3 日間失敗が続いたら `disabled` にする | [events-and-webhooks.md](events-and-webhooks.md) の 5.4 節 |
 | 送信元の IP の追加の告知 | 7 日前 | 使い始める 30 日前 | [events-and-webhooks.md](events-and-webhooks.md) の 10.3 節 |

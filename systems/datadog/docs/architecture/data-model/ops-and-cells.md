@@ -103,7 +103,7 @@ DR の切り替えの記録と、失った範囲（[infrastructure.md](../infras
 | `from_region`・`to_region` | `text` | NOT NULL | — | |
 | `decided_by` | `text[]` | NOT NULL | — | IC と Ops の責任者 |
 | `started_at`・`ended_at` | `timestamptz` | — | — | |
-| `loss_ranges` | `jsonb` | NOT NULL | `'[]'` | `[{tenant_id, signal, from, to}]`。組織ごとの失った時刻の範囲（ID と時刻だけ） |
+| `loss_ranges` | `jsonb` | NOT NULL | `'[]'` | `[{tenant_id, signal, from, to}]`。組織ごとの失った時刻の範囲（ID と時刻だけ）。送り手が戻るまで `to` は空にする（[disaster-recovery.md](../../runbooks/disaster-recovery.md) の対処 6） |
 | `notes` | `text` | NULL | — | |
 
 - キー：PK `event_id`。

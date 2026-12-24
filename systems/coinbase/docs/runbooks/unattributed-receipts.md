@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | trace に出ない ETH の受け取り（契約の自己破壊による送金など） | `unattributed_receipts` | 持ち主を確かめ、財務の 2 人の承認で記帳する |
 | 本システムのウォレット（ホット・ウォーム・コールド、本システムの財産）への直の受け取り | `unattributed_receipts` | 同上 |
-| ERC-20 のトークン | `unsupported_receipts` | 記帳しない。返却は MVP で扱わない（PM の判断待ち） |
+| ERC-20 のトークン | `unsupported_receipts` | 記帳しない。返却は MVP で扱わない（P6） |
 | 最小の額に満たない入金 | `below_minimum` | 記帳しない（CS が問い合わせに答える） |
 
 ## 症状

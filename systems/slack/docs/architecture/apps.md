@@ -95,7 +95,7 @@ privacy_policy_url: https://deploy.example.com/privacy
 
 | テーブル | 中身 |
 | --- | --- |
-| `apps` | ID、所有するワークスペース、配布の種類、審査の状態（`none` / `pending` / `approved` / `rejected` / `blocked`）、公開中のマニフェストのバージョン、作成日時、削除日時 |
+| `apps` | ID、所有するワークスペース、配布の種類、審査の状態（`none` / `pending` / `approved` / `rejected`）、公開中のマニフェストのバージョン、作成日時、削除日時 |
 | `app_manifest_versions` | アプリ、バージョン、マニフェストの JSON、公開日時 |
 | `app_credentials` | アプリ、署名の秘密（KMS の `apps` キーで暗号化。HMAC に使うので復号できる必要がある）、旧い署名の秘密と失効の予定時刻（14.3 節）。`client_secret` は Better Auth の OAuth クライアントに置く |
 | `app_collaborators` | アプリ、所有するワークスペースの `member_id`、役割（`owner` / `editor`）。所有するワークスペースの中の ID なので、コンソールの読み取りは `SECURITY DEFINER` 関数で行う |
@@ -112,7 +112,7 @@ privacy_policy_url: https://deploy.example.com/privacy
 
 | テーブル | 中身 |
 | --- | --- |
-| `app_installations` | ID、`app_id`、インストールしたマニフェストのバージョン、許したボットのスコープ、許したユーザーのスコープ、ボットの `member_id`、インストールしたメンバー、状態（`pending_approval` / `active` / `suspended` / `uninstalled`）、作成・停止・アンインストールの日時。`UNIQUE (workspace_id, app_id)` |
+| `app_installations` | ID、`app_id`、インストールしたマニフェストのバージョン、許したボットのスコープ、許したユーザーのスコープ、ボットの `member_id`、インストールしたメンバー、状態（`pending_approval` / `active` / `suspended`：管理者の停止 / `uninstalled`）、作成・停止・アンインストールの日時。`UNIQUE (workspace_id, app_id)` |
 | `api_tokens`（既存を拡張） | `installation_id` を加える。種類 `bot` のトークンはインストールに属する（[identity-and-access.md](identity-and-access.md) の 9 節）。入れ替え中の旧いトークンの失効の予定時刻を持つ |
 | `app_user_authorizations` | インストール、`member_id`、許したユーザーのスコープ、日時、取り消しの日時。Better Auth の同意（グローバル）と対応させ、管理者の一覧と取り消しに使う |
 | `workspace_app_policies` | インストールの方針（`open` / `approval_required`）、メンバーのインストールを許すか、配布型のアプリを許すか |
@@ -174,6 +174,7 @@ privacy_policy_url: https://deploy.example.com/privacy
 | マニフェストの公開（表示名などの変更） | プロフィールを更新する | 変わらない | 変わらない |
 | スコープの追加（再同意） | 変わらない | 新しいトークンを発行し、旧いものを重なりの期間の後に失効 | 変わらない |
 | 管理者による停止 | 変わらない | 403（`app_suspended`）を返す | 変わらない。イベントは配送せず捨てる |
+| 運用者によるアプリの停止（14.2 節） | 変わらない | 同上。管理者は再開できない | 同上 |
 | 再開 | 変わらない | 使えるようになる | 変わらない |
 | アンインストール | 無効化する（`deactivated_at`）。行は消さない（過去の投稿者として残す。ADR-0010） | すべて取り消す | すべてのチャンネルから外す（`channel.member_left` を出し、`seq` を消費する） |
 | 再インストール | 同じメンバーを有効に戻す | 新しく発行 | 参加し直さない。招待し直す |
@@ -545,7 +546,10 @@ type InputElement = Element | { type: "plain_text_input"; action_id: string; mul
 - 審査は、Ops の配下の「プラットフォームの審査」の担当が行う。エージェントは審査しない。
 - 観点：所有者とドメインの確認、プライバシーポリシー、求めるスコープの理由（開発者が記入する）、署名の検証を実装しているか（テストの配送で確かめる）、UI ブロックが紛らわしくないか、データの扱い（保存・第三者への提供・削除の依頼への対応）。
 - スコープを加えるバージョンの公開、配布の種類の変更、ドメインの変更は、再審査にする。それ以外の変更は、審査なしで公開できる。
-- 審査で拒否・後から問題が見つかったアプリは `blocked` にでき、全インストールを停止する（`app_suspended`）。停止は監査ログに残し、各ワークスペースの管理者に知らせる。
+- 審査で拒否したアプリと、後から問題が見つかったアプリは、運用者が全部のワークスペースで止められる（403 `app_suspended`）。停止は 1 件 1 行で持つ（[data-model/identity.md](data-model/identity.md) の `operator_stops`）。監査ログに残し、各ワークスペースの管理者に知らせる。
+- **インストールの `state` は変えない。** API の呼び出し、イベントの配送、アプリの画面とコマンドは、運用者の停止と、管理者の停止の両方を見る。どちらかがあれば動かさない。管理者は、運用者が止めたアプリを再開できない。運用者が外しても、管理者が止めた所では止まったままである。
+
+> 2026-12-24 の注記：前は、全部のインストールを `suspended` に書き換えていた。管理者が「再開」を押すと、運用者が止めたアプリが動いた。運用者が外すと、管理者が止めていたアプリまで動いた（使い捨てのモデルで確かめた）。
 
 ### 14.3 秘密の入れ替え
 
@@ -602,10 +606,10 @@ type InputElement = Element | { type: "plain_text_input"; action_id: string; mul
   - インタラクティブ：ack の成功率、タイムアウトの割合、egress の遅延（コールドスタートを含む）
   - egress の Lambda：同時実行、スロットリング、宛先の検査での拒否の件数（SSRF の試み）
 - 開発者コンソールでは、自分のアプリについて、直近 7 日の配送の記録（イベントの種類、ステータス、遅延、試行の回数。**ペイロードは出さない**）と、インタラクションの失敗を見られる。コンソールは、テナントの外の `app_delivery_attempts`（中身を持たないメタデータ、アプリ単位、7 日保持）だけを読む。テナントの中の `app_event_deliveries`（3 日保持）は読まないので、ADR-0009 の例外は設けない（[ADR-0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md) の 5）。
-- 監査ログ（ADR-0018）：インストール、アンインストール、停止・再開、スコープの追加、承認の依頼と判断、方針の変更、トークン・秘密の発行・入れ替え・失効、アプリの `blocked`。
+- 監査ログ（ADR-0018）：インストール、アンインストール、停止・再開、スコープの追加、承認の依頼と判断、方針の変更、トークン・秘密の発行・入れ替え・失効、運用者によるアプリの停止と、その取り消し。
 - runbooks への追加（Ops への依頼）：
   - `app-event-delivery.md`：配送の滞留、スケジューラーの停止、無効な宛先の急増、egress のスロットリング
-  - `app-abuse.md`：アプリの停止（`blocked`）、トークンの一括失効、審査の取り消し
+  - `app-abuse.md`：アプリの停止（`operator_stops`）、トークンの一括失効、審査の取り消し
 
 ## 18. 段階ごとの変化と容量
 

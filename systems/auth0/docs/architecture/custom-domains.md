@@ -77,8 +77,8 @@ stateDiagram-v2
   verified --> provisioning: 配信のテナントの作成、証明書の要求（CNAME が向いた後）
   provisioning --> failed: 証明書の失敗（CAA など）
   provisioning --> ready: 証明書の発行、/.well-known の確認、全タスクへの反映
-  ready --> suspended: TXT が 30 日見えない、CNAME が別へ、テナントの停止
-  suspended --> ready: 回復
+  ready --> suspended: TXT が 30 日見えない、CNAME が別へ
+  suspended --> ready: TXT・CNAME・証明書が、3 つとも正しい
   ready --> deleting: DELETE（テナント）／テナントの削除
   deleting --> [*]: tenant_hostnames から削除、配信のテナントを削除、deleted_at
   note right of pending_verification
@@ -92,9 +92,11 @@ stateDiagram-v2
 | → `verified` | Worker | TXT が 2 つ以上の独立した問い合わせ先で一致 | 監査ログ |
 | → `provisioning` | Worker | CNAME が `cname_target` に向いている | 配信のテナントの作成、証明書の要求（`ValidationTokenHost=cloudfront`） |
 | → `ready` | Worker | 証明書が発行、`https://<hostname>/.well-known/<brand>-domain-check` がテナントの ID を返す | `tenant_hostnames` に書き、通知。discovery をホスト名ごとに書き出す（authentication-flows） |
-| → `suspended` | Worker・運用者 | TXT が 30 日見えない、CNAME が別の向き先、テナントの停止 | `tenant_hostnames` から外す（要求は 404）。配信のテナントは無効にして残す |
+| → `suspended` | Worker・運用者 | TXT が 30 日見えない、CNAME が別の向き先 | `tenant_hostnames` から外す（要求は 404）。配信のテナントは無効にして残す |
+| `suspended` → `ready` | Worker | TXT が一致し、CNAME が `cname_target` に向き、証明書が有効で、`/.well-known` の確認も通る | `tenant_hostnames` に戻す |
 | → `deleting` | テナントの管理者・テナントの削除 | — | 解決から外した後、配信のテナントを消す |
 
+- **テナントの停止では、ドメインの状態を変えない**（2026-12-24 に直した）。止まったテナントには、どのホスト名でも 403 の画面を出し、JWKS は配り続ける（[tenants-and-applications.md](tenants-and-applications.md) の 3.4 節）。前は、停止でもドメインを `suspended` にしていた。所有を確かめられないドメインが、テナントの再開で `ready` に戻った。
 - TXT が見えなくなって 7 日で、ダッシュボードとメールで警告する。
 - 証明書の期限の 30 日前に `cert_status` が `issued` のまま更新されていなければ警告する（CloudFront の自動更新の失敗の検知）。
 
@@ -216,6 +218,8 @@ stateDiagram-v2
 | 7 | `provisioning` | 一致 | 一致 | 発行 | 一致 | `ready` |
 | 8 | `ready` | 30 日なし | 一致 | 有効 | — | `suspended` |
 | 9 | 別のテナントが同じホスト名で `ready` | 一致 | — | — | — | `verified` にならない |
+| 10 | `suspended` | 一致 | 一致 | 有効 | 一致 | `ready` |
+| 11 | `suspended`。テナントの停止は終わった | 見えない | 一致 | 有効 | — | そのまま |
 
 ### 8.2 性質ベーステスト（fast-check）
 
@@ -225,6 +229,7 @@ stateDiagram-v2
 - 任意のホスト名の文字列（大文字、末尾のドット、ポート、Unicode、Punycode）で、解決の結果は「正規化の後に一致する行」か「なし」のどちらかで、別のテナントには解決しない。
 - 任意の要求のヘッダーの組（`Host`、`X-Forwarded-Host`、`Forwarded`）で、外へ出す URL のホスト名は、解決した表の値。
 - 任意の状態の列で、`suspended`・`deleting` のドメインは `tenant_hostnames` にない。
+- 任意のテナントの停止・再開と、TXT の消失・回復の列で、所有を確かめられないドメインが `ready` にならない。テナントの停止は、ドメインの状態を変えない。
 
 ### 8.3 その他
 

@@ -93,7 +93,7 @@ erDiagram
 | `konbini_ref` | `text` | NULL | — | 支払いの番号・払込票の参照（買い手に見せる値） |
 | `provider_expires_at` | `timestamptz` | NULL | — | 提供者の期限（`payment_due_at` 以前） |
 | `decline_code` | `text` | NULL | — | `insufficient_funds`・`card_declined`・`authentication_failed`・`expired_card`・`fraud_suspected`・`other` |
-| `orphan` | `boolean` | NOT NULL | `false` | 番号の取り消しの後の入金（全額を返す） |
+| `orphan` | `boolean` | NOT NULL | `false` | 終わった取引への入金（全額を返す。[payments-and-escrow.md](../payments-and-escrow.md) の 8.3 節） |
 | `next_inquiry_at` | `timestamptz` | NULL | — | 照会の予定（5 秒、30 秒、2 分、5 分、30 分ごとに 24 時間） |
 | `inquiry_count` | `smallint` | NOT NULL | `0` | |
 | `submitted_at` | `timestamptz` | NULL | — | |
@@ -105,7 +105,7 @@ erDiagram
 - キー：PK `(id)`。UK `(transaction_id)` — 提供者の冪等キー `<transaction_id>:capture` と同じく、1 取引 1 試行（D-17）。部分 UK `(provider, provider_payment_id) WHERE provider_payment_id IS NOT NULL`。
 - 索引：`(next_inquiry_at) WHERE next_inquiry_at IS NOT NULL` — 照会の予定。`(state, updated_at) WHERE state = 'unknown'` — 24 時間の呼び出し。`(buyer_id, created_at)` — 買い手の履歴と、未払いのコンビニ払いの数え（取引の側でも数える）。
 - CHECK：`method IN ('card','konbini')`。`state IN (...)`。`amount > 0`。`method <> 'konbini' OR payment_method_id IS NULL`。`(state IN ('succeeded','failed','voided','expired')) = (finished_at IS NOT NULL)`。
-- 状態の更新：`UPDATE … WHERE id = $1 AND state = $from`（条件つき）。終わった状態から動かさない（トリガーで拒む）。
+- 状態の更新：`UPDATE … WHERE id = $1 AND state = $from`（条件つき）。終わった状態から動かさない（トリガーで拒む）。`orphan` の印は、終わった後でも付けられる。
 - RLS：買い手だけ（`buyer_id = app.actor_id`）。売り手には見せない。サービスの役割：`payments`、照合。
 - 区分：P（金額は F）。保持：10 年（お金の記録）。S1 の量：1 日 9 万行（残高だけの取引を除く見込み）。
 
@@ -166,12 +166,12 @@ erDiagram
 | `attempt_id` | `uuid` | NOT NULL | — | 返す元の試行 |
 | `provider` | `text` | NOT NULL | — | 試行の提供者の写し |
 | `kind` | `text` | NOT NULL | — | `full`・`partial`・`orphan` |
-| `amount` | `bigint` | NOT NULL | — | |
+| `amount` | `bigint` | NOT NULL | — | 提供者へ頼む額。提供者で払った額を超えない |
 | `source_journal_id` | `uuid` | NOT NULL | — | 依頼のもとの仕訳（ledger。論理の参照） |
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`submitted`・`unknown`・`succeeded`・`failed` |
 | `provider_refund_id` | `text` | NULL | — | |
 | `failure_code` | `text` | NULL | — | |
-| `next_inquiry_at` | `timestamptz` | NULL | — | |
+| `next_inquiry_at` | `timestamptz` | NULL | — | 行を作る時に入れ、`succeeded`・`failed` で消す。`requested`・`submitted` のまま止まった依頼も拾う |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `finished_at` | `timestamptz` | NULL | — | |
 
@@ -196,19 +196,19 @@ erDiagram
 | `state` | `text` | NOT NULL | `'open'` | `open`・`evidence_submitted`・`won`・`lost`・`accepted` |
 | `opened_after_completion` | `boolean` | NOT NULL | — | 開始の時に取引が `completed` だったか |
 | `evidence_due_at` | `timestamptz` | NOT NULL | — | 提供者の期限の 2 営業日前 |
-| `dt_cb_row` | `smallint` | NULL | — | 負けたときに当てた DT-CB-001 の行 |
-| `liability` | `text` | NULL | — | `seller`・`platform` |
+| `dt_cb_row` | `smallint` | NULL | — | 負けたときに当てた DT-CB-001 の行。発送の前の取引には当てないので NULL |
+| `liability` | `text` | NULL | — | `seller`・`platform`。負けた時に 1 回だけ書き、変えない。台帳と取引は、どちらもこの値を読む（[payments-and-escrow.md](../payments-and-escrow.md) の 10.1 節）。発送の前の取引は `seller`（預かりから埋める） |
 | `case_id` | `uuid` | NULL | — | 紛争の案件（content。論理の参照） |
 | `opened_at` | `timestamptz` | NOT NULL | `now()` | |
 | `closed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(provider, provider_chargeback_id)`。
 - 索引：`(transaction_id)`。`(state, evidence_due_at) WHERE state IN ('open','evidence_submitted')` — 反証の締めの知らせと照合 I5。
-- CHECK：`amount > 0`。`state NOT IN ('lost','accepted') OR liability IS NOT NULL OR NOT opened_after_completion`。`dt_cb_row BETWEEN 1 AND 9`。
+- CHECK：`amount > 0`。`closed_at IS NULL OR state NOT IN ('lost','accepted') OR liability IS NOT NULL`（負けは、負担を決めてから閉じる）。`dt_cb_row BETWEEN 1 AND 9`。
 - RLS：なし（`payments`・`ops-api` の役割）。区分：F。保持：10 年。S1 の量：月 300 行（見込み）。
 
 ## 3. 外の置き場所
 
 - S3：`records` の `payments/inbox/<provider>/<yyyy>/<mm>/<dd>/<event_id>.json`（[stores.md](stores.md) の 3 節）。
 - outbox の話題：`payment.succeeded`、`payment.failed`、`payment.orphan_received`、`refund.completed`、`refund.failed`、`chargeback.opened`、`chargeback.closed`。
-- Valkey：提供者ごとの遮断器 `psp:cb:{provider}:{method}`（[stores.md](stores.md) の 1 節）。
+- Valkey：提供者ごとのサーキットブレーカー `psp:cb:{provider}:{method}`（[stores.md](stores.md) の 1 節）。

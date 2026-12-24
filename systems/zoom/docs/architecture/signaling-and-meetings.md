@@ -7,7 +7,7 @@
 | ADR | 決定 |
 | --- | --- |
 | [0006](../decisions/0006-meeting-id-and-join-url.md) | 会議の ID は CSPRNG で作る 11 桁の数字で、秘密として扱わない。URL は `https://<brand>.<domain>/j/<meeting-id>#k=<join-key>` とし、128 ビットの参加の鍵をフラグメントに置く。参加の鍵はパスコードの入力を省くだけで、待合室は省かない |
-| [0007](../decisions/0007-meeting-actor-lease-and-epoch.md) | Meeting Actor の持ち主は Valkey のリース（TTL 6 秒、2 秒ごとに更新）で決め、取るたびに `epoch` を 1 つ上げる。持ち主は 4.5 秒更新できなければ自分で止まる。退出させた記録・ロック・役割の変更は、配る前に Aurora に書く |
+| [0007](../decisions/0007-meeting-actor-lease-and-epoch.md) | Meeting Actor の持ち主は Valkey のリース（TTL 6 秒、2 秒ごとに更新）で決め、取るたびに `epoch` を 1 つ上げる。持ち主は 4.5 秒更新できなければ自分で止まる。退出させた記録・ロック・役割の変更・会議の終わりは、配る前に Aurora に書く |
 | [0008](../decisions/0008-signaling-protocol.md) | シグナリングは WebSocket の上の JSON で、Zod のスキーマから型を作る。バージョンは WebSocket のサブプロトコル（`<brand>.sig.v1`）で決め、1 つ前のバージョンまで受ける。状態は `(epoch, seq)` 付きのスナップショットと差分で配り、`epoch` が変わったら必ずスナップショットを送り直す。話者の音量などの一時的なイベントは `seq` を付けずに配る |
 | [0009](../decisions/0009-host-controls-enforcement.md) | 主催者の操作は Meeting Actor が決定表で判定し、メディアに関わる操作（ミュート、ビデオの停止、共有の停止）は Media Node で producer を止めて強制する。ミュートの解除とビデオの開始は、本人の同意なしにはしない |
 
@@ -104,7 +104,7 @@ POST /v1/meetings/84512093376/join
   "ice_servers": [ ... ] }                // network-traversal.md の 5.3 節
 ```
 
-- 参加のトークンは EdDSA（Ed25519）の署名付き。中身は `meeting_id`、`instance_id`（その回の開催）、`participant_id`（新しく作る）、`user_id`（ゲストは空）、`org_id`、`role_hint`（`host`・`cohost`・`attendee`。アカウントと会議の設定から決まる）、`passcode_ok`、`exp`、`jti`。
+- 参加のトークンは EdDSA（Ed25519）の署名付き。中身は `meeting_id`、`instance_id`（その回の開催）、`participant_id`（新しく作る）、`user_id`（ゲストは空）、`org_id`、`role_hint`（`host`・`cohost`・`attendee`。アカウントと会議の設定から決まる）、`join_proof`（パスコードか参加の鍵のどちらを示したかと、それを設定した時刻。[meeting-security.md](meeting-security.md) の 3.2 節）、`exp`、`jti`。
 - `role_hint` は「その人が主催者として入る資格がある」ことだけを示す。会議の中の役割は Actor が決める（主催者が既にいれば、2 人目は共同主催者にする。9.3 節）。
 - トークンは URL に入れない。WebSocket の最初のメッセージ（`hello`）で送る。
 - `jti` は Actor が使った記録を Valkey に 10 分置き、2 回目を拒否する。
@@ -173,11 +173,12 @@ stateDiagram-v2
 | Scheduled | なし | なし | `meetings` の行 |
 | Open | あり | 主催者の前に入れる設定なら流れる。そうでなければ流れない | `meeting_instances` を `open` で作る |
 | Live | あり | 流れる | `status = live`、`started_at` |
-| Ending | あり | 止める | — |
+| Ending | あり | 止める | `status = ending`（全員に知らせる前に書く） |
 | Ended | なし（リースを返す） | なし | `ended_at`、参加の記録を閉じる |
 
 - 同じ `meetings` の行に対して、同時に動く開催（`meeting_instances`）は 1 つだけにする（部分一意の索引 `WHERE ended_at IS NULL`）。
 - 参加者が 0 人になっても、60 秒は Live のまま待つ（主催者の再接続のため）。その後 Ending にする。
+- Worker のジョブが 1 分ごとに、自分のリージョンで開いた開催（`ended_at IS NULL`）のうちリースのないものを探し、Actor Host に取らせる。全員が出た後に Actor Host が止まると、取得を頼む Gateway がいないためである。取った Actor は普段どおりに動く：誰もいなければ 60 秒で Ending にし、`status = ending` なら終わりの続きを行う。
 
 ### 5.2 参加者のステートマシン
 
@@ -215,19 +216,20 @@ ADR-0007。
 | --- | --- | --- |
 | `mtg:{m}:epoch` | 整数 | 取るたびに `INCR`。減らない |
 | `mtg:{m}:lease` | `{host_id, epoch}`、TTL 6,000ms | 取る・更新する・返す |
-| `mtg:{m}:snap` | スナップショット（10.1 節）、TTL 24 時間 | 間引いて書く |
+| `mtg:{m}:snap` | スナップショット（10.1 節）、TTL 24 時間 | 間引いて書く。`instance_id` が今の開催と同じときだけ使う |
 | `mtg:{m}:jti:{jti}` | 1、TTL 10 分 | 参加のトークンの使い回しの検知 |
 
 `{m}` は Valkey のハッシュタグで、1 つの会議の鍵を同じスロットに置く（1 つの Lua のスクリプトで扱うため）。
 
 - **取る**：Lua のスクリプトで、`lease` がなければ `epoch = INCR epoch` とし、`SET lease {host, epoch} PX 6000` を行い、`epoch` を返す。あれば今の持ち主を返す。
+  - 取るのは、自分のリージョンで開いた開催（`meeting_instances.media_region`）だけにする。リースはリージョンごとの Valkey にあり、別のリージョンで動いている会議は、持ち主がいないように見えるためである。東京の障害で残った開催は、切り替えの手順で閉じる（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B）。
   - Valkey を失うと `epoch` が 1 から数え直しになる。そこで、取るときに下限（Aurora の `meeting_instances.actor_epoch` と、取得を頼む Gateway が見た最大の `epoch` の大きい方＋ 1）を渡し、`epoch = max(INCR, 下限)` にする。Media Node が `stale_epoch` を返したら、応答の `max_epoch` ＋ 1 を下限にして取り直す（[data-model.md](data-model.md) の 11.2 節の 16）。
 - **更新する**：2 秒ごとに、`lease` の `{host, epoch}` が自分のものなら `PEXPIRE 6000`。違えば、その時点で自分の Actor を止める。
 - **自分で止まる**：最後に更新できた時刻から 4.5 秒たったら、Actor は新しい操作を受けず、Media Node に指示を出さない。TTL（6 秒）との差 1.5 秒は、時計の進みの差と GC の止まりのための余裕である。
 - **返す**：Ending の後、または計画した引き渡し（10.3 節）で、自分の `{host, epoch}` のときだけ `DEL`。
 - **フェンシング**：Actor が外へ出すすべての指示に `epoch` を付ける。
   - Media Node は、会議ごとに見た最大の `epoch` を覚え、それより小さい指示を `stale_epoch` で拒否する（[media-server-sfu.md](media-server-sfu.md) の 4.3 節）。
-  - Gateway は、会議ごとに最後に見た `epoch` を覚え、それより小さい Actor からの差分を捨てる。
+  - Gateway は、開催（`instance_id`）ごとに見た最大の `epoch` を覚え、それより小さい Actor からの差分を捨てる。会議ごとには覚えない。同じ会議を次に開くと `epoch` は小さい値から始まるので、前の開催の値で捨てると、その Gateway の人の画面が動かなくなる。
   - Aurora への書き込みは、`meeting_instances.actor_epoch <= :epoch` を条件に付けた更新にし、古い持ち主の書き込みを失敗させる。
 - Actor Host の選び方：Gateway は、健全な Actor Host の一覧から、会議の ID で rendezvous hashing して選ぶ。偏りは、Host の会議の数の上限（既定 2,000）で抑える。上限に達した Host は、次の候補に回す。
 
@@ -236,10 +238,10 @@ ADR-0007。
 1. 受け取り口は会議ごとに 1 つの待ち行列。1 件ずつ処理する。ロックは要らない。
 2. Zod で形を検査する（失敗は `error{code: invalid_message}`）。
 3. 9 節の決定表で判定する。
-4. 失ってはならない変更（退出させる、ロック、役割の変更、待合室の設定）は、Aurora に書いてから次へ進む（ADR-0007）。書けなければ `error{code: unavailable}` を返し、状態を変えない。
+4. 失ってはならない変更（退出させる、ロック、役割の変更、待合室の設定、会議の終わり）は、Aurora に書いてから次へ進む（ADR-0007）。書けなければ `error{code: unavailable}` を返し、状態を変えない。
 5. `seq` を 1 つ進め、メモリの状態に当てる。
 6. 差分を Gateway に送る。命令を送った人には `ack{id, seq}` を返す。
-7. Media Node への指示が要る操作は、差分を送った後に非同期で出す。Node の失敗は、改めて差分（`participant.updated` の `media_error`）で知らせる。
+7. Media Node への指示が要る操作は、差分を送った後に非同期で出す。指示には、`epoch` と、Actor が会議ごとに 1 つずつ増やす番号 `order` を付け、答えが来るまで 1 秒ごとに同じものを繰り返す（[media-server-sfu.md](media-server-sfu.md) の 4.2 節）。Node の失敗は、改めて差分（`participant.updated` の `media_error`）で知らせる。録画・文字起こしを止める時だけは順が逆で、Recorder・Transcriber が止めたと答えてから差分を送る（[recording-and-transcription.md](recording-and-transcription.md) の 7.1 節）。
 
 ## 6. シグナリングのプロトコル
 
@@ -291,6 +293,7 @@ ADR-0008。
 | `chat.send` ・ `chat.fetch` ・ `chat.delete` | 会議の中のチャット（[chat-and-reactions.md](chat-and-reactions.md) の 3 節）。`ack` は `chat_seq` を返す | 本人（削除は主催者・共同主催者も） |
 | `reaction.send` | 絵文字のリアクション（[chat-and-reactions.md](chat-and-reactions.md) の 5.1 節） | 本人 |
 | `consent.give` | `kind`（`recording`・`transcription`）。録画・文字起こしへの同意（[recording-and-transcription.md](recording-and-transcription.md) の 7.2 節） | 本人 |
+| `capture.shown` | `kind`、表示に使った状態の `epoch`・`seq`。録画・文字起こしの表示を画面に出したことの知らせ（同 7.1 節） | 本人 |
 | `recording.start` ・ `recording.pause` ・ `recording.stop` ・ `captions.start` ・ `captions.stop` ・ `request.recording` ・ `request.captions` | 録画と字幕の操作と依頼（[recording-and-transcription.md](recording-and-transcription.md) の 4.2・5.1 節） | 主催者・共同主催者（依頼は参加者） |
 | `e2ee.commit` ・ `e2ee.app` ・ `e2ee.resync` | E2EE の会議の MLS のメッセージ（[e2ee.md](e2ee.md) の 6.2 節） | 本人 |
 | `qos.report` | 10 秒ごとの品質の要約。`seq` なし。Gateway が受けて Actor を通さない（[observability.md](observability.md) の 2.2 節） | 本人 |
@@ -299,17 +302,18 @@ ADR-0008。
 
 | name | 中身 |
 | --- | --- |
-| `meeting.status` | `open`・`live`・`ending`、`locked`、`recording`・`transcribing`（録画の表示。recording-and-transcription.md） |
+| `meeting.status` | `open`・`live`・`ending`、`locked`、`recording`・`transcribing`（録画の表示。recording-and-transcription.md）、`capture_unavailable`（録画と字幕を始められない理由。同じ文書の 4.2 節の 3 行目） |
 | `participant.joined` ・ `participant.left` ・ `participant.updated` | `participant_id`、`display_name`、`role`、`muted`、`video`、`sharing`、`hand_raised`、`connection`（`ok`・`reconnecting`）、`by?`（`host` のとき主催者の操作）、`media_error?`（Media Node への指示の失敗。5.4 節の 7） |
 | `participant.role` | `participant_id`、`role` |
 | `waiting.joined` ・ `waiting.left` | 主催者・共同主催者だけに送る |
+| `recording.not_started` | 自動の録画を始めなかったことと、その理由。主催者・共同主催者だけに送る。後から入った主催者・共同主催者にも送る |
 | `speaker.active` | `participant_id`（主な話者。[media-server-sfu.md](media-server-sfu.md) の 6 節） |
 | `share.started` ・ `share.stopped` | `participant_id`、`producer_id` |
 | `media.producer.new` ・ `media.producer.closed` | 受け手の端末で consumer を作るための通知（8 節） |
 | `media.reattach` | Media Node の付け替え（[media-server-sfu.md](media-server-sfu.md) の 9 節） |
-| `media.layers.hint` | 送り手に、使われている層の上限を知らせる（[media-server-sfu.md](media-server-sfu.md) の 5.5 節） |
+| `media.layers.hint` | 送り手に、送る層の上限を知らせる（全部の受け手の上限の層のうち、いちばん高いもの。[media-server-sfu.md](media-server-sfu.md) の 5.5 節） |
 | `request.unmute` ・ `request.video` | 主催者からの依頼。本人が応じるか選ぶ |
-| `you.removed` ・ `meeting.ended` | 終わりの通知。この後サーバーが接続を閉じる |
+| `you.removed` ・ `meeting.ended` | 終わりの通知。この後サーバーが接続を閉じる。`meeting.ended` の `reason` が `region_moved` なら、クライアントは入り直しの画面を出し、受付が開くまで、間を乱数で空けて試す（[disaster-recovery.md](../runbooks/disaster-recovery.md) の G） |
 | `meeting.suspended` | 活動の一時停止（[meeting-security.md](meeting-security.md) の 6.2 節） |
 | `e2ee.create` ・ `e2ee.group_info` ・ `e2ee.commit` ・ `e2ee.proposal` ・ `e2ee.app` | E2EE の会議の MLS のメッセージ（[e2ee.md](e2ee.md) の 6.2 節） |
 
@@ -388,7 +392,7 @@ ADR-0009。
 | 役割を変える（`host.set_role`） | ○ | × | × | host の引き継ぎは相手が Admitted で、アカウントのある人に限る | Aurora に書いてから配る |
 | 名前を変える（`host.rename`） | ○ | ○ | × | — | Actor。`settings.allow_rename = false` なら本人の名前の変更を拒否する |
 | 共有の許可（`host.settings{share: host_only｜all}`） | ○ | ○ | × | — | Actor が `media.produce{source: screen}` を判定する |
-| 会議を終える（`host.end`） | ○ | × | × | — | Ending へ |
+| 会議を終える（`host.end`） | ○ | × | × | — | Aurora に `status = ending` を書いてから Ending へ |
 | 挙手を下げる（`host.lower_hands` は全員） | ○ | ○ | 自分 | — | Actor |
 | 全員を入れる（`host.admit_all`）・待合室へ戻す（`host.to_waiting`） | ○ | ○ | × | host を戻せない。cohost は cohost を戻せない | Actor（[meeting-security.md](meeting-security.md) の 5 節） |
 | 活動の一時停止（`host.suspend`） | ○ | ○ | × | host・cohost を除く全員 | Actor と Media Node（[meeting-security.md](meeting-security.md) の 6.2 節） |
@@ -406,7 +410,7 @@ ADR-0009。
 
 ### 9.4 強制の仕組み
 
-- ミュート：Actor は差分 `participant.updated{muted: true, by: host}` を配った後、Media Node に `producer.pause{producer_id, epoch}` を送る。クライアントが従わず音声を送り続けても、Media Node が転送しない。本人の端末は、差分を受けてマイクのトラックを止める（送る帯域を減らす）。
+- ミュート：Actor は差分 `participant.updated{muted: true, by: host}` を配った後、Media Node に `producer.pause{producer_id, epoch, order}` を、答えが来るまで送る（5.4 節の 7）。クライアントが従わず音声を送り続けても、Media Node が転送しない。本人の端末は、差分を受けてマイクのトラックを止める（送る帯域を減らす）。
 - 本人のミュートの解除は `self.update{muted:false}` を Actor が許したときだけ、Media Node の `producer.resume` になる。
 - 退出させた人の接続は、`you.removed` を送った後、Gateway が閉じる。Media Node の transport も閉じる。再び入ろうとしたら、`join` で `Rejected(removed)` にする。
 
@@ -426,8 +430,9 @@ ADR-0009。
   "e2ee": { "enabled": false } }
 ```
 
-- Valkey の `mtg:{m}:snap` に、変化があれば 500ms ごとに書く。失ってはならない変更は、Aurora にも書いてある（5.4 節）。
+- Valkey の `mtg:{m}:snap` に、変化があれば 500ms ごとに書く。失ってはならない変更は、Aurora にも書いてある（5.4 節）。E2EE の会議のコミットは、500ms を待たずに書いてから配る（[e2ee.md](e2ee.md) の 6.3 節）。
 - チャットの本文は入れない（chat-and-reactions.md）。
+- クライアントへ送る `snap` には、本人が送る層の上限（`media.layers.hint` と同じ値）も入れる。Actor が会議の状態から計算するので、Valkey には置かない。
 
 ### 10.2 回復の手順
 
@@ -455,6 +460,7 @@ sequenceDiagram
     New->>C: t≈6.4s 全員に snap（epoch+1）を送り、state.report を求める
     C->>New: state.report
     Note over New: t≈7.5s state.report を 1 秒待って突き合わせる（下の表）。status を戻す
+    New->>MN: 戻した状態に合わせる指示を出す
     Note over New: t≈8s 主催者の操作が効く（目標：10 秒以内。NFR-004）
     Note over MN: この間も、最後の指示のまま転送を続ける
 ```
@@ -464,12 +470,14 @@ sequenceDiagram
 
 | 項目 | 正とするもの |
 | --- | --- |
-| 退出させた人、ロック、役割 | Aurora |
+| 退出させた人、ロック、役割、会議の終わり（`status = ending`） | Aurora |
 | transport・producer・consumer の有無 | Media Node の inventory |
 | 誰が会議にいるか | Media Node の inventory と、`state.report` を送ってきた接続の和。スナップショットにいて両方にいない人は `Reconnecting` にする |
 | ミュート・ビデオ・挙手 | スナップショット。ただし Media Node で producer が止まっていれば、ミュートとみなす |
+| 録画・文字起こし | Recorder・Transcriber の答え。書いているか、答えがなければ、動いているとみなす。止まっていれば、スナップショット |
 | 待合室 | スナップショット。なければ、待合室の人はクライアントの `state.report` で戻す |
 
+- 突き合わせの後、新しい Actor は、Media Node を戻した状態に合わせる。ミュート・停止の producer を止め、会議にいない人（退出させた人を含む）の transport を閉じ、受け手ごとの購読を送り直す。前の Actor が差分を配った直後に止まると、その分の指示が Node に届いていないためである。
 - `state.report` の中の役割は信じない。役割は Aurora とスナップショットから決める。スナップショットがなく Aurora にも記録がなければ、トークンの `role_hint` で決め直す。
 
 ### 10.3 計画した引き渡し（デプロイ）
@@ -531,6 +539,9 @@ Actor、Gateway、クライアント N 個、偽の Media Node を 1 つのプ�
 - **PROP-SIG-004（フェンシング）**：古い `epoch` の指示で Media Node の状態が変わることはない。
 - **PROP-SIG-005（主催者）**：どの時点でも host は 0 人か 1 人。
 - **PROP-SIG-006（トークン）**：同じ `jti` の `hello` が Admitted になるのは 1 回だけ。
+- **PROP-SIG-007（画面と Media Node の一致）**：操作・指示の喪失と遅れ・持ち主の交代の任意の列が落ち着いた後、Media Node が転送している音声・映像は、画面が「出ている」と示すものと一致する。会議にいない人の transport は残らない。
+- **PROP-SIG-008（終わり）**：`host.end` に `ack` を返した開催は、Live に戻らない。誰もいない開催は必ず終わる。同じ会議を次に開いた時、前の開催の参加者・チャットは現れず、全員に差分が届く。
+- **PROP-SIG-009（計画したリージョンの移動）**：受付の停止、前に渡したトークンでの参加、会議の終わり、録画の合成、DB の移動をどの順で混ぜても、移った後に、前のリージョンで動く会議は残らない。入り直した人は、新しい開催に入れる。録画は 1 回だけ合成され、結果が残る。
 
 ### 14.2 決定表
 
@@ -542,7 +553,12 @@ Actor、Gateway、クライアント N 個、偽の Media Node を 1 つのプ�
 | 注入 | 期待 |
 | --- | --- |
 | Actor Host を `SIGKILL` | メディアは止まらない（受けた音声のパケットの途切れ 0）。10 秒以内に `host.mute` が効く |
+| `host.remove`・`host.mute` の差分を配った直後に Actor Host を `SIGKILL` | 新しい Actor が、その人の transport を閉じ、producer を止める |
+| `host.end` を配った直後、または全員が出た直後に Actor Host を `SIGKILL` | 会議は続かず、3 分以内に `ended_at` が入り、`meeting.ended` が出る |
+| 終わりを Aurora に書いた直後に Actor Host を `SIGKILL` し、同じ会議をもう一度開く | 前の開催の参加者とチャットが現れない。前の開催を扱った Gateway の人にも差分が届く |
 | Actor Host と Valkey の間を `iptables` で落とす | 4.5 秒で古い Actor が止まり、新しい Actor が `epoch+1` で動く。古い Actor の指示は Media Node で `stale_epoch` |
+| 受付を 0 にし、会議を閉じた直後に、前に渡したトークンで参加する | 断られる。会議は開かない |
+| 大阪の待機の構成を立てたまま、東京で会議を動かす | 大阪の Worker と Actor Host は、その開催を取らない |
 | 同じ会議に 2 つの Actor を強制的に立てる | Media Node・Aurora が古い方を拒否する |
 | Valkey の primary の切り替え（ElastiCache の failover の API） | 会議は終わらない。メディアは止まらない |
 | Gateway のタスクを半分止める | 再接続の成功率 99% 以上、`resume` で差分を受けた割合を記録する |
@@ -562,7 +578,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) に従う。
 | E2 | `join-token-issue` | 4.3 節。Ed25519 のトークン、`jti` |
 | E2 | `signaling-gateway-connect` | 4.4 節、6.1 節。サブプロトコル、`Origin`、`hello`・`welcome` |
 | E2 | `meeting-actor-core` | 5.1・5.2・5.4 節。待ち行列、`seq`、差分の配信 |
-| E2 | `actor-lease-epoch` | 5.3 節。Lua のスクリプト、自分で止まる、フェンシング |
+| E2 | `actor-lease-epoch` | 5.3 節。Lua のスクリプト、自分で止まる、フェンシング。5.1 節の、持ち主のいない開催を探すジョブ |
 | E2 | `signaling-schema-package` | 6.2 節の Zod のスキーマと、JSON Schema の生成 |
 | E2 | `media-negotiation-relay` | 8 節 |
 | E2 | `reconnect-resume` | 7 節。再接続用の秘密、差分とスナップショット |

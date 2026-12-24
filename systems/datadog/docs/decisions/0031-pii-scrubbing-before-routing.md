@@ -35,7 +35,7 @@ date: 2026-10-09
 - 対象は本文とすべての文字列の属性の値。検出の種類は `email`、`phone_jp`、`credit_card`（Luhn）、`my_number`（チェックディジット）、`ipv4`・`ipv6`、`jwt`、`secret_key`、組織の独自の規則。
 - 動作は `redact`（既定）、`partial`、`hash`（組織ごとの鍵の HMAC-SHA256 の先頭 64 ビット）。
 - マスクにも手順の予算を持ち、超過・誤りでは値の全体を `[REDACTED:scrub_error]` にする。
-- 規則は設定の束のバージョンで配り、各ログに `scrub_rules_version` を書く。規則の変更は、これから取り込むログにだけ効く。過去は削除の請求で消す（[ADR-0036](0036-personal-data-deletion-tombstones.md)）。
+- 規則は設定のバンドルのバージョンで配り、各ログに `scrub_rules_version` を書く。規則の変更は、これから取り込むログにだけ効く。過去は削除の請求で消す（[ADR-0036](0036-personal-data-deletion-tombstones.md)）。
 - マスクの前の値は `log-processor` のメモリーと `logs-raw`（24 時間）にだけある。エラー・パニックのメッセージに値を入れない。
 - 既定の有効化は決めない（**法務の確認待ち：L1**）。組織の設定 `scrub_default_profile` で、全種類・一部・なしのどれにも切り替えられる形にする。
 - スパンの属性にも同じ `pii-scrub` の crate と組織の規則を使う（[traces-and-sampling.md](../architecture/traces-and-sampling.md)）。

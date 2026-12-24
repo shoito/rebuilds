@@ -117,7 +117,7 @@ erDiagram
 | ファイル | `ws/{w}/files/{file_id}`、`ws/{w}/files/{file_id}/thumb/{size}.webp` | 利用者のファイル、サムネイル | `files` の物理削除で消す。バージョニングで古いバージョンを 30 日 | SSE-KMS（ファイルの鍵）。大阪へ複製。CloudFront の署名付き URL で配る |
 | スナップショット | `ws/{w}/pages/{page_id}/snapshots/{seq}.json.gz` | ページのバージョン（下の形） | 履歴の日数を過ぎたら `page_snapshots` と一緒に消す | SSE-KMS。大阪へ複製 |
 | インポート | `ws/{w}/imports/{job_id}/{name}` | 上げたファイル | 7 日のライフサイクル | SSE-KMS |
-| エクスポート | `ws/{w}/exports/{job_id}.zip` | 成果物 | 7 日のライフサイクル | SSE-KMS。署名付き URL（7 日） |
+| エクスポート | `ws/{w}/exports/{job_id}.zip` | 成果物 | 7 日のライフサイクル | SSE-KMS。取りに来るたびに確かめて、短命の署名付き URL を出す（[api-and-integrations.md](../api-and-integrations.md) の 7 節） |
 | 監査のアーカイブ | `audit/ws/{w}/{yyyy}/{mm}/{dd}/{hh}.jsonl.gz`、`audit/platform/{yyyy}/{mm}/{dd}/{hh}.jsonl.gz` | `audit_events`・`platform_audit_events` の行とハッシュ | Object Lock（コンプライアンスモード）2 年 | SSE-KMS（監査の鍵） |
 | データレイク | S1：`lake/export/{cluster_id}/{yyyy-mm-dd}/…`（Aurora のエクスポートの Parquet）。S2：`lake/tables/{table}/…`（Hudi か Iceberg） | 分析用の写し | 分析の方針で決める。ワークスペースの削除を伝える | SSE-KMS。利用者に中身を返す機能の元にしない（[ADR-0030](../../decisions/0030-cdc-data-lake.md)） |
 

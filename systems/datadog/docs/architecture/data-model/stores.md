@@ -68,7 +68,7 @@ MetricRecord {
 
 | レコード | 形 | 書き手 | 効き方 |
 | --- | --- | --- | --- |
-| `Tick` | `{writer_id: u32, t_in_ms: i64, draining: bool}`（頭は `format_version` と `kind` だけ） | 各ゲートウェイ（直前 1 秒に書いていないパーティションへ）、集め直しの段 | 水位 `F_p`（[query-and-cache.md](query-and-cache.md) の 5 節） |
+| `Tick` | `{writer_id: u32, t_in_ms: i64, draining: bool, last_accept_ms: i64}`（頭は `format_version` と `kind` だけ。`last_accept_ms` は、そのゲートウェイがその信号で最後に 202 を返した時刻。集め直しの段は 0） | 各ゲートウェイ（直前 1 秒に書いていないパーティションへ）、集め直しの段 | 水位 `F_p` と、受け付けの空白（[query-and-cache.md](query-and-cache.md) の 5 節） |
 | `LimitUpdate` | `{tenant_id, metric?: string, active_share: u64, rate_share: u32, epoch: u64}` | `limits-coordinator` | 組織のパーティションのすべてに書き、そのオフセットから使う。古い `epoch` は無視 |
 | `TagSelectionUpdate` | `{tenant_id, metric, keep_keys: [string], effective_hour_ms: i64}` | `limits-coordinator`（`outbox` の `tag-selection-updated` から） | `effective_hour` の時間から効く |
 
@@ -147,7 +147,7 @@ UsageReport {
 
 | バケット | 中身 | 鍵 |
 | --- | --- | --- |
-| `<brand>-telemetry-apne1` | ブロック、チェックポイント、ログの索引・再水和・監査のセグメント、トレース、評価の記録、設定の束、運用の記録 | `kms-telemetry` |
+| `<brand>-telemetry-apne1` | ブロック、チェックポイント、ログの索引・再水和・監査のセグメント、トレース、評価の記録、設定のバンドル、運用の記録 | `kms-telemetry` |
 | `<brand>-archive-apne1` | ログのアーカイブ | `kms-archive` |
 | `<brand>-audit-archive`（log-archive のアカウント） | 監査の連鎖と写し（Object Lock） | `kms-audit` |
 | 大阪の写し（`-apne3`） | 上の 2 つの写し | 大阪の鍵 |
@@ -169,7 +169,7 @@ UsageReport {
 | `ckpt-24h` | 24 時間 | — | Standard に 24 時間 |
 | `config` | 消さない（組織の削除で消す） | `l1` | Standard |
 
-- `config` は設定の束のコンパイルの結果のために、この工程で足した区分（D-40。[ADR-0009](../../decisions/0009-retention-tiers-on-s3.md) の区分の一覧への追加として README の 6 節に記録）。
+- `config` は設定のバンドルのコンパイルの結果のために、この工程で足した区分（D-40。[ADR-0009](../../decisions/0009-retention-tiers-on-s3.md) の区分の一覧への追加として README の 6 節に記録）。
 - 削除マーカーは写らないので、保持の削除・合わせの後の削除・削除の請求・解約の消去は、東京と大阪の両方を明示に消す。
 
 ### 2.2 キー
@@ -189,7 +189,7 @@ UsageReport {
 | 評価の入力の写し | `<cell>/<tenant_id>/evals/eval-30d/<yyyy>/<mm>/<dd>/<hh>/<shard>-<minute>.rec` | `eval-30d` | `monitor-evaluator` |
 | 評価のスナップショット | `<cell>/<tenant_id>/evals/snapshots/<shard>/<seq>.snap` | `eval-30d` | `monitor-evaluator`（D-39） |
 | 集め直しの段のチェックポイント | `<cell>/<tenant_id>/derived-metrics/checkpoints/p<partition>-<seq>.ckpt` | `ckpt-24h` | `derived-metrics-aggregator`（D-39） |
-| 設定の束 | `<cell>/<tenant_id>/config/pipelines/v<N>.bin` | `config` | `api` |
+| 設定のバンドル | `<cell>/<tenant_id>/config/pipelines/v<N>.bin` | `config` | `api` |
 | `log-processor` のバッチの記録 | `<cell>/log-processor/batches/p<partition>/<start_offset>.bin` | `ckpt-24h` | `log-processor`（組織の ID とバージョンの番号だけ。D-25） |
 | 監査の連鎖 | `<tenant_id>/<yyyy>/<mm>/<dd>/chain.json`・`system/<yyyy>/<mm>/<dd>/chain.json`（`<brand>-audit-archive`） | Object Lock | `audit-archiver` |
 
@@ -208,7 +208,8 @@ UsageReport {
 | `wm:{tenant_id}:{signal}` | 文字列 | 水位 `F` | 60 秒 | [query-and-cache.md](query-and-cache.md) の 5 節 |
 | `evaluated_through:{tenant_id}:{monitor_id}` | 文字列 | 評価の済んだ時刻 | 1 時間 | [monitors-and-notifications.md](monitors-and-notifications.md) の 4.2 節 |
 | `authz:{tenant_id}:{principal}` | ハッシュ | 権限の集合と述語、`authz_version` | 10 分 | [query-and-cache.md](query-and-cache.md) の 4 節 |
-| `qc:…`・`qgen:{tenant_id}`・`dash:…`・`open:…` | 文字列 | クエリの結果、世代、ダッシュボード | 4 節 | 同上 |
+| `tver:{tenant_id}` | ハッシュ | 今の `authz_version` と `query_cache_generation` の写し、`fetched_at` | `fetched_at` から 60 秒 | 同上 |
+| `qc:…`・`dash:…`・`open:…` | 文字列 | クエリの結果、ダッシュボード | 4 節 | 同上 |
 
 ## 4. SNS・SQS
 
@@ -242,9 +243,9 @@ UsageReport {
 
 | 置き場所 | 中身 |
 | --- | --- |
-| AMP（大阪） | `svc_*` の指標。`svc_tenant_freshness_seconds{tenant_id, signal}`、`svc_formats_readable{format, version}`、`svc_ingester_head_digest_mismatch_total`、`svc_up` |
+| AMP（大阪） | `svc_*` の指標。`svc_tenant_freshness_seconds{tenant_id, signal}`、`svc_formats_readable{format, version}`、`svc_ingester_head_digest_mismatch_total`、`svc_eval_shard_behind_seconds`、`svc_relay_oldest_request_seconds`、`svc_notifier_overdue_seconds{kind}`、`svc_up` |
 | CloudWatch（大阪） | `CanaryHeartbeat`（セル・信号）、本システムのログ（30 日） |
-| `canary` | 見張りの組織 `canary-<cell>`（`tenants.is_canary`）。時刻から計算できる値（`canary.sine`・`canary.counter`・`canary.dist`・`canary.flip`）を公開の入口から送る |
+| `canary` | 見張りの組織 `canary-<cell>`（`tenants.is_canary`）。時刻から計算できる値（`canary.sine`・`canary.counter`・`canary.dist`・`canary.flip.0`〜`canary.flip.9`）を公開の入口から送る |
 
 ## 7. インスタンスの NVMe（失ってよい）
 

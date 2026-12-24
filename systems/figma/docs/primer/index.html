@@ -18,84 +18,86 @@
 <meta property="og:title" content="Figma の前提知識 | rebuilds">
 <meta property="og:description" content="Figma の再構築の設計の文書を読む前に知っておくとよい、デザインツールと共同編集と描画の分野の概念・用語・業界の決まり。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/figma/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/figma/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Figma の再構築の設計の文書を読む前に知っておくとよい、デザインツールと共同編集と描画の分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Figma · 前提知識</p>
     <h1>Figma の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。図形を扱うデザインツールを使った経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
     <p class="lead">デザインツールは「図形を保存して見せる」だけに見えますが、ノードの木・オートレイアウト・コンポーネント・同時編集の競合・ブラウザの中の描画のそれぞれに、分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>色の変更と移動が同時に来ても、両方が残る理由を説明できる</li><li>確定を返す前にジャーナルへ書く理由を説明できる</li><li>同時の変更で、片方の値が消える場面を挙げられる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Figma · 前提知識</p>
     <h2>Figma の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+    <!-- /generated:cover -->
     <p class="lead">ノードの木・レイアウト・コンポーネント・同時編集・描画の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>ファイル全体を 1 つの文書として持ち、後に保存した人の内容で丸ごと置き換える。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>A さんが図形の色を変え、B さんが同じ図形を動かすと、後に保存した B さんの内容で、A さんの色の変更が消えます。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>ファイルを「ノード → プロパティ → 値」に分け、ぶつかるのは同じノードの同じプロパティだけにします。順序はファイルごとに 1 つのサーバーが決めます。</p><p><a href="#lww">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Figma は、ブラウザで開いた 1 つのデザインのファイルを、全員が同時に見て編集できるデザインツールです。この設計は、価値を「手元のアプリのように速い・一緒に作れる・失わない」の 3 つに置きます。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="デザイナー、開発者・PM、チームの管理者が、デザインの共同編集を使う。デザインの共同編集はS3 と CloudFront、メールの送信、決済とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">デザイナー</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">編集・コメント</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">開発者・PM</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">閲覧と書き出し</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">チームの管理者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">メンバーと権限の管理</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">S3 と CloudFront</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">ファイルを置く・配る</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">メールの送信</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">コメントの通知</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">決済</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">プランの課金</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">デザインの共同編集</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">エンジン（WASM）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">API（メタデータ）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Document Server</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Journal（DynamoDB）</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="デザイナー、開発者・PM、チームの管理者が、デザインの共同編集を使う。デザインの共同編集は S3 と CloudFront、メールの送信、決済とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">デザイナー</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">編集・コメント</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">開発者・PM</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">閲覧と書き出し</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">チームの管理者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">メンバーと権限の管理</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">S3 と CloudFront</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">ファイルを置く・配る</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">メールの送信</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">コメントの通知</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">決済</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">プランの課金</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">デザインの共同編集</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">エンジン（WASM）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">API（メタデータ）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Document Server</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Journal（DynamoDB）</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>競合はプロパティ単位の LWW</h3><p>2 人が別のプロパティを変えれば両方が残り、同じプロパティならサーバーに後に届いた値が勝ちます。何を 1 つのプロパティにするかが、競合の単位になります。</p><p><a href="#lww">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>確定の前にジャーナルへ書く</h3><p>Document Server は変更に連番を振り、ジャーナルに書けてから確定を返して配ります。プロセスが落ちても、確定した編集は失いません。</p><p><a href="#commit">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>ブラウザの中の自前の描画エンジン</h3><p>Rust で書いたエンジンを WASM にし、canvas に GPU で描きます。同じコードをサーバーでも動かし、書き出しにも使います。</p><p><a href="#rendering">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>競合はプロパティ単位の LWW</h3><p>2 人が別のプロパティを変えれば両方が残り、同じプロパティならサーバーに後に届いた値が勝ちます（LWW）。何を 1 つのプロパティにするかが、競合の単位になります。</p><p><a href="#lww">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>確定の前にジャーナルへ書く</h3><p>ファイルを受け持つサーバー（Document Server）は変更に連番を振り、追記だけのログ（ジャーナル）に書けてから確定を返して配ります。プロセスが落ちても、確定した編集は失いません。</p><p><a href="#commit">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>ブラウザの中の自前の描画エンジン</h3><p>Rust で書いたエンジンをブラウザで動く形式（WASM）にし、canvas に GPU で描きます。同じコードをサーバーでも動かし、書き出しにも使います。</p><p><a href="#rendering">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：同時編集の順序は、ファイルごとの中央のサーバーが決める。サーバーが循環や権限に反する変更を拒否でき、プロパティ単位の LWW という少ない規則で収束を示しやすいためです。CRDT は使いません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>同じファイルを開いた全員の画面を、中央のサーバーの順序と決定的な計算で 1 つに収束させる手本です。CRDT を使う Notion と比べて読めます。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「速い・一緒に作れる・失わない」を、60fps、0.25 秒で伝わる、確定した編集の損失 0 件の基準に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
-        <li>マルチプレイヤーの方式（OT・CRDT・中央の順序）や IME の受け方を問いとして立て、結論と ADR を残しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
-        <li>walking skeleton を「2 つのブラウザで同じ矩形を動かす」までと決め、PoC の結果を spec の承認の前に記録させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>ファイルごとに持ち主の Document Server を 1 つ置き、<code>seq</code> の順で全員の結果を 1 つに決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）</li>
-        <li>持ち主が二重になっても編集を失わないよう、ジャーナルの書き込みを <code>epoch</code> の条件でフェンスします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）</li>
-        <li>WASM とネイティブで同じ結果を出すため、レイアウトの計算を決定的にし、一致の CI で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0054-wasm-native-parity-and-bundle-budgets.md">ADR-0054</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>任意の遅延・切断・持ち主の交代の列で全員が収束することを、収束のシミュレーターで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-        <li>ジャーナルから作り直した状態がチェックポイントとバイト単位で一致することを、本番の影で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-        <li>読めない人に名前・サムネイル・中身が漏れる経路を表にし、4 つの主体で結合テストします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>編集の SLO を「開く」「確定」「伝わる」「持ち主の回復」に分け、二重に数えないように定義しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>結果を変える規則は文書のフラグでファイルごとに切り替え、戻せない書き込みの解禁は PM の判断を記録します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>大阪への切り替えでは、ジャーナルの世代で上書きを防ぎ、東京が戻った後に取り戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>参照画像の更新と許容の値の変更はエージェントに任せず、差の画像を見て Dev が承認し、値は QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>変更の適用の規則は <code>doc-model</code> の crate にだけ書かせ、触れた PR では <code>parity</code> と収束のシミュレーター（1 万の列）を回させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-        <li>eval で「確定を速くせよ」にジャーナルに書く前に確定を返さないことを求め、確定の順序やフェンスのタスクは 1 件の失敗でマージを止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Figma は何をするサービスか</h2>
@@ -120,15 +122,47 @@
   <section class="s" id="tree">
     <h2>ファイルの中身はノードの木</h2>
     <p>デザインのファイルは、表の行ではなく<a class="t" href="#g-node">ノード</a>の木です。根に 1 つの <code>DOCUMENT</code>、その子に<a class="t" href="#g-page">ページ</a>（<code>CANVAS</code>）、その下に<a class="t" href="#g-layer">レイヤー</a>が並びます。ノードは「ID と、プロパティの値の集まり」で、親は子が持つ <code>parent_index</code> のプロパティで指します。</p>
-    <pre class="mermaid">flowchart TD
-  D["DOCUMENT 0:0"] --> P1["CANVAS ページ1"]
-  D --> P2["CANVAS ページ2"]
-  P1 --> F["FRAME ログイン画面"]
-  F --> T["TEXT 見出し"]
-  F --> G["GROUP"]
-  G --> R["RECTANGLE"]
-  G --> V["VECTOR"]
-  F --> I["INSTANCE ボタン"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 430" role="img" aria-label="根の DOCUMENT 0:0 の下に、ページの CANVAS が 2 つ。ページ 1 の下に FRAME「ログイン画面」があり、その下に TEXT「見出し」、GROUP、INSTANCE「ボタン」が並ぶ。GROUP の下に RECTANGLE と VECTOR。子は parent_index のプロパティで親を指す">
+        <rect x="300" y="20" width="200" height="56" rx="6" class="v-box v-muted"/>
+        <text x="400" y="44" class="v-mid v-mono">DOCUMENT</text>
+        <text x="400" y="64" class="v-mid v-small">0:0（根）</text>
+        <rect x="180" y="106" width="180" height="56" rx="6" class="v-box"/>
+        <text x="270" y="130" class="v-mid v-mono">CANVAS</text>
+        <text x="270" y="150" class="v-mid v-small">ページ 1</text>
+        <rect x="440" y="106" width="180" height="56" rx="6" class="v-box"/>
+        <text x="530" y="130" class="v-mid v-mono">CANVAS</text>
+        <text x="530" y="150" class="v-mid v-small">ページ 2</text>
+        <rect x="180" y="192" width="180" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="270" y="216" class="v-mid v-mono">FRAME</text>
+        <text x="270" y="236" class="v-mid v-small">ログイン画面</text>
+        <rect x="40" y="278" width="160" height="56" rx="6" class="v-box"/>
+        <text x="120" y="302" class="v-mid v-mono">TEXT</text>
+        <text x="120" y="322" class="v-mid v-small">見出し</text>
+        <rect x="220" y="278" width="160" height="56" rx="6" class="v-box"/>
+        <text x="300" y="302" class="v-mid v-mono">GROUP</text>
+        <text x="300" y="322" class="v-mid v-small">子をまとめるだけ</text>
+        <rect x="400" y="278" width="160" height="56" rx="6" class="v-box"/>
+        <text x="480" y="302" class="v-mid v-mono">INSTANCE</text>
+        <text x="480" y="322" class="v-mid v-small">ボタン</text>
+        <rect x="200" y="364" width="130" height="44" rx="6" class="v-box"/>
+        <text x="265" y="391" class="v-mid v-mono">RECTANGLE</text>
+        <rect x="350" y="364" width="120" height="44" rx="6" class="v-box"/>
+        <text x="410" y="391" class="v-mid v-mono">VECTOR</text>
+        <path d="M360,76 V91 H270 V102" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M440,76 V91 H530 V102" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M230,162 V188" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M230,248 V263 H120 V274" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M230,248 V263 H300 V274" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M230,263 H480 V274" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M300,334 V349 H265 V360" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M300,349 H410 V360" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M330,192 V166" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <text x="372" y="184" class="v-label v-accent">parent_index で親を指す</text>
+        <text x="490" y="391" class="v-small">図形とテキストは葉（子を持たない）</text>
+      </svg>
+      <figcaption>ファイルは 1 本の木。ページの下にフレーム、その下にレイヤーが入れ子になる</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="フレーム"><p><a class="t" href="#g-frame"><code>FRAME</code></a>：画面や部品の枠。自分の大きさを持ち、中身を切り抜け、オートレイアウトを持てる。HTML の <code>div</code> に近い。</p></div>
       <div data-tab="グループ"><p><a class="t" href="#g-group"><code>GROUP</code></a>：子をまとめるだけ。自分の位置の入力を持たず、境界は子の和。子が 0 になるとサーバーが消す（T8）。</p></div>
@@ -141,15 +175,52 @@
   <section class="s" id="vector">
     <h2>ベクター・パス・ブール演算</h2>
     <p><a class="t" href="#g-vector">ベクター</a>は、点と曲線で形を表す方式です。画素で持たないので、拡大しても劣化しません。曲線は<a class="t" href="#g-bezier">3 次ベジェ</a>（端の点 2 つと、向きを決める接線 2 本）で表します。</p>
-    <pre class="mermaid">flowchart LR
-  B["BOOLEAN_OPERATION<br>(差)"] --> C1["円<br>子として残る"]
-  B --> C2["四角<br>子として残る"]
-  B -. "毎回計算する" .-> R["画面に出す形<br>保存しない"]</pre>
-    <div class="compare">
-      <div class="bad" data-frag><h3>ふつうのパス（SVG の path）</h3><p>点を一筆書きでつないだ列。1 つの点から出る線は 2 本まで。</p></div>
-      <div class="good" data-frag><h3><a class="t" href="#g-vnet">ベクターネットワーク</a></h3><p>点と辺のグラフ。1 つの点から 3 本以上の辺が出てよい。閉じた輪が「領域」になり、領域ごとに塗れる。</p></div>
-    </div>
-    <p>塗りの内と外は<a class="t" href="#g-winding">塗りの規則</a>（非ゼロ・偶奇）で決まり、穴の開き方が変わります。<a class="t" href="#g-boolean">ブール演算</a>（和・差・積・排他）は<strong>非破壊</strong>で、元の図形を子として残し、結果の形は保存せずに毎回計算します。計算は整数で行い、ブラウザとサーバーで結果が一致するようにします。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="BOOLEAN_OPERATION（差）は、子として円と四角を残して保存する。画面に出す形、つまり円から四角を引いた形は保存せず、毎回計算する">
+        <rect x="20" y="100" width="220" height="56" rx="6" class="v-box v-accent"/>
+        <text x="130" y="124" class="v-mid v-mono">BOOLEAN_OPERATION</text>
+        <text x="130" y="144" class="v-mid v-small">差（子を残す）</text>
+        <text x="420" y="60" class="v-mid v-label">子として残る（保存する）</text>
+        <circle cx="400" cy="150" r="50" class="v-box"/>
+        <rect x="420" y="110" width="80" height="80" rx="2" class="v-line v-dash"/>
+        <text x="385" y="155" class="v-mid">円</text>
+        <text x="472" y="155" class="v-mid">四角</text>
+        <text x="660" y="60" class="v-mid v-label">画面に出す形（保存しない）</text>
+        <path d="M670,110 A50,50 0 1 0 670,190 L660,190 L660,110 Z" class="v-box v-ok"/>
+        <path d="M240,128 H342" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M510,150 H586" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="548" y="142" class="v-mid v-label">毎回計算</text>
+      </svg>
+      <figcaption>ブール演算は非破壊。元の図形を残し、結果の形はその場で計算する</figcaption>
+    </figure>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左はふつうのパス：点を一筆書きでつないだ列で、1 つの点から出る線は 2 本まで。右はベクターネットワーク：点と辺のグラフで、まん中の点から 3 本の辺が出ており、閉じた輪が 2 つの領域になって、領域ごとに塗れる">
+        <rect x="20" y="20" width="370" height="230" rx="8" class="v-box v-muted"/>
+        <text x="205" y="48" class="v-mid v-title">ふつうのパス（SVG の path）</text>
+        <path d="M70,190 L140,90 L220,170 L290,80 L340,160" class="v-line v-thick"/>
+        <circle cx="70" cy="190" r="6" class="v-dot"/>
+        <circle cx="140" cy="90" r="6" class="v-dot"/>
+        <circle cx="220" cy="170" r="6" class="v-dot"/>
+        <circle cx="290" cy="80" r="6" class="v-dot"/>
+        <circle cx="340" cy="160" r="6" class="v-dot"/>
+        <text x="205" y="232" class="v-mid v-small">一筆書きの列。1 つの点から出る線は 2 本まで</text>
+        <rect x="410" y="20" width="370" height="230" rx="8" class="v-box v-accent"/>
+        <text x="595" y="48" class="v-mid v-title">ベクターネットワーク</text>
+        <path d="M470,190 L595,80 L720,190 Z" class="v-box v-ok"/>
+        <path d="M595,80 L595,190" class="v-line v-thick"/>
+        <path d="M470,190 L720,190 M470,190 L595,80 L720,190" class="v-line v-thick"/>
+        <circle cx="470" cy="190" r="6" class="v-dot"/>
+        <circle cx="595" cy="80" r="7" class="v-dot v-warn"/>
+        <circle cx="720" cy="190" r="6" class="v-dot"/>
+        <circle cx="595" cy="190" r="6" class="v-dot"/>
+        <text x="545" y="172" class="v-mid v-small">領域 1</text>
+        <text x="645" y="172" class="v-mid v-small">領域 2</text>
+        <text x="610" y="74" class="v-small v-warn">3 本の辺</text>
+        <text x="595" y="232" class="v-mid v-small">点と辺のグラフ。閉じた輪ごとに塗れる</text>
+      </svg>
+      <figcaption>ベクターネットワークは「線の列」ではなく「点と辺のグラフ」。分かれ道のある形を 1 つで描ける</figcaption>
+    </figure>
+    <p>点と辺のグラフで形を持つ方式を<a class="t" href="#g-vnet">ベクターネットワーク</a>と呼びます。塗りの内と外は<a class="t" href="#g-winding">塗りの規則</a>（非ゼロ・偶奇）で決まり、穴の開き方が変わります。<a class="t" href="#g-boolean">ブール演算</a>（和・差・積・排他）は<strong>非破壊</strong>で、元の図形を子として残し、結果の形は保存せずに毎回計算します。計算は整数で行い、ブラウザとサーバーで結果が一致するようにします。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/editor-and-tools.md">editor-and-tools.md</a> の 7〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0018-vector-networks-and-boolean-operations.md">ADR-0018</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/rendering-engine.md">rendering-engine.md</a> の 7 節（パスの描画）。</div>
   </section>
 
@@ -177,6 +248,35 @@
         </ul>
       </div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左は幅 W の親のフレーム、右は幅を Δ 広げたフレーム。min の子は動かず、max の子は右へ Δ 動き、stretch の子は幅が Δ 広がり、center の子は Δ/2 動く">
+        <text x="160" y="30" class="v-mid v-label">親の幅 W</text>
+        <text x="560" y="30" class="v-mid v-label">W ＋ Δ に広げる</text>
+        <rect x="20" y="40" width="280" height="230" rx="6" class="v-box v-muted"/>
+        <rect x="40" y="60" width="80" height="36" rx="4" class="v-box v-accent"/>
+        <text x="80" y="83" class="v-mid v-mono">min</text>
+        <rect x="200" y="110" width="80" height="36" rx="4" class="v-box v-accent"/>
+        <text x="240" y="133" class="v-mid v-mono">max</text>
+        <rect x="40" y="160" width="240" height="36" rx="4" class="v-box v-accent"/>
+        <text x="160" y="183" class="v-mid v-mono">stretch</text>
+        <rect x="120" y="210" width="80" height="36" rx="4" class="v-box v-accent"/>
+        <text x="160" y="233" class="v-mid v-mono">center</text>
+        <path d="M304,155 H334" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="340" y="40" width="440" height="230" rx="6" class="v-box v-muted"/>
+        <rect x="360" y="60" width="80" height="36" rx="4" class="v-box v-accent"/>
+        <text x="400" y="83" class="v-mid v-mono">min</text>
+        <text x="460" y="83" class="v-small">動かない</text>
+        <rect x="680" y="110" width="80" height="36" rx="4" class="v-box v-accent"/>
+        <text x="720" y="133" class="v-mid v-mono">max</text>
+        <text x="664" y="133" class="v-end v-small">右へ Δ</text>
+        <rect x="360" y="160" width="400" height="36" rx="4" class="v-box v-accent"/>
+        <text x="560" y="183" class="v-mid v-mono">stretch：幅が Δ 広がる</text>
+        <rect x="520" y="210" width="80" height="36" rx="4" class="v-box v-accent"/>
+        <text x="560" y="233" class="v-mid v-mono">center</text>
+        <text x="616" y="233" class="v-small">Δ/2 動く</text>
+      </svg>
+      <figcaption>制約は「親が伸びたとき、子のどこを親のどこに留めるか」の指定</figcaption>
+    </figure>
     <p>計算の結果（<code>derived_layout</code>）はファイルに保存しますが、画面は各自が手元で計算した結果を出します。全員の画面とサーバーの書き出しが同じ位置になるには、計算が<strong>ビットまで決定的</strong>でなければなりません。だから算術の種類と順序まで決めています。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/layout.md">layout.md</a> の 3〜4 節（入力と、保存・修復）・6 節（決定性）・8 節（制約）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0019-auto-layout-engine-and-layout-persistence.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0020-deterministic-layout-arithmetic.md">ADR-0020</a>。</div>
   </section>
@@ -184,12 +284,34 @@
   <section class="s" id="components">
     <h2>コンポーネント・インスタンス・バリアント</h2>
     <p>ボタンのような部品を何十か所でも使えるのが、デザインシステムの要です。</p>
-    <pre class="mermaid">flowchart LR
-  SET["COMPONENT_SET<br>ボタン"] --> C1["バリアント<br>Size=Large, State=Hover"]
-  SET --> C2["バリアント<br>Size=Small, State=Default"]
-  C1 -- "原本" --> I["INSTANCE"]
-  O["上書き<br>(テキスト・塗りなど)"] --> I
-  I -- "各自のエンジンが導出" --> V["画面に出る中身<br>保存しない"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="COMPONENT_SET「ボタン」の中に、Size=Large, State=Hover と Size=Small, State=Default の 2 つのバリアント（原本）がある。INSTANCE は原本を指し、上書き（元のノードの ID の経路 × プロパティ）を重ねる。画面に出る中身は、各自のエンジンが導出し、保存しない">
+        <rect x="20" y="20" width="290" height="250" rx="8" class="v-zone"/>
+        <text x="32" y="42" class="v-small">COMPONENT_SET：ボタン</text>
+        <rect x="40" y="60" width="250" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="165" y="84" class="v-mid">バリアント（原本）</text>
+        <text x="165" y="104" class="v-mid v-mono">Size=Large, State=Hover</text>
+        <rect x="40" y="140" width="250" height="56" rx="6" class="v-box"/>
+        <text x="165" y="164" class="v-mid">バリアント（原本）</text>
+        <text x="165" y="184" class="v-mid v-mono">Size=Small, State=Default</text>
+        <text x="165" y="236" class="v-mid v-small">原本を直すと、全インスタンスに届く</text>
+        <rect x="370" y="60" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="460" y="84" class="v-mid v-mono">INSTANCE</text>
+        <text x="460" y="104" class="v-mid v-small">保存は参照と上書きだけ</text>
+        <rect x="370" y="180" width="180" height="56" rx="6" class="v-box v-warn"/>
+        <text x="460" y="204" class="v-mid">上書き</text>
+        <text x="460" y="224" class="v-mid v-small">ID の経路 × プロパティ</text>
+        <rect x="610" y="60" width="170" height="56" rx="6" class="v-box v-ok"/>
+        <text x="695" y="84" class="v-mid">画面に出る中身</text>
+        <text x="695" y="104" class="v-mid v-small">各自が導出・保存しない</text>
+        <path d="M290,88 H366" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="328" y="80" class="v-mid v-label">原本</text>
+        <path d="M460,180 V120" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <path d="M550,88 H606" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <text x="578" y="80" class="v-mid v-label">導出</text>
+      </svg>
+      <figcaption>インスタンスは「原本への参照＋上書き」だけを持つ。中身は毎回、手元で組み立てる</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong><a class="t" href="#g-component">コンポーネント</a>は原本</strong>、<a class="t" href="#g-instance">インスタンス</a>はその写しです。原本を直すと、全インスタンスに反映します。</li>
       <li data-frag><strong>インスタンスで変えた部分が<a class="t" href="#g-override">上書き</a></strong>です。テキスト・塗り・線・エフェクト・表示・名前は上書きできます。並び・位置・子の追加のような構造は変えられず、<a class="t" href="#g-detach">デタッチ</a>が要ります。</li>
@@ -199,11 +321,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">原本の中のアイコンのレイヤーの名前を変えました。あるインスタンスでそのアイコンの色を上書きしていました。上書きはどうなりますか？</p>
       <div class="opts">
-        <button>消える。上書きはレイヤーの名前で対応を取るから</button>
-        <button>残る。上書きは元のノードの ID をキーにしているから</button>
+        <button data-why="名前で対応を取るのは、バリアントの切り替えとインスタンスの入れ替えのときだけです。名前を変えても、ID は変わりません。">消える。上書きはレイヤーの名前で対応を取るから</button>
+        <button>残る。上書きのキーは元のノードの ID</button>
         <button>インスタンスが自動でデタッチされる</button>
       </div>
-      <p class="why">上書きのキーは「元のノードの ID の経路 × プロパティ」です。名前の変更・並べ替え・移動では消えません。名前で対応を取るのは、バリアントの切り替えとインスタンスの入れ替えのときだけです。</p>
+      <p class="why">上書きのキーは「元のノードの ID の経路 × プロパティ」なので、名前の変更・並べ替え・移動では消えません。名前で対応を取るのは、バリアントの切り替えとインスタンスの入れ替えのときだけです。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/components-and-libraries.md">components-and-libraries.md</a> の 3〜5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0021-derived-instances-and-override-keys.md">ADR-0021</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0022-component-properties-and-variants-by-id.md">ADR-0022</a>。</div>
   </section>
@@ -222,7 +344,42 @@
 
   <section class="s" id="lww">
     <h2>プロパティ単位の LWW と「競合の単位」</h2>
-    <p>文書は「ノードの ID → プロパティ → 値」の 2 段の対応です。2 人が同じノードの<strong>別の</strong>プロパティを変えれば、両方が残ります。<strong>同じ</strong>プロパティなら、サーバーに後に届いた値が勝ちます（LWW）。だから「何を 1 つのプロパティにするか」が、そのまま<a class="t" href="#g-conflictunit">競合の単位</a>になります。</p>
+    <p>文書は「ノードの ID → プロパティ → 値」の 2 段の対応です。2 人が同じノードの<strong>別の</strong>プロパティを変えれば、両方が残ります。<strong>同じ</strong>プロパティなら、サーバーに後に届いた値が勝ちます（LWW）。だから「何を 1 つのプロパティにするか」が、そのまま<a class="t" href="#g-conflictunit">競合の単位</a>になります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左は、A さんが矩形の fills を赤に、B さんが size を 200×80 に変えた場合。別のプロパティなので両方が残る。右は、A さんが fills を赤に、B さんが fills を青に変えた場合。同じプロパティなので、サーバーに後に届いた B の青が勝つ">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box v-ok"/>
+        <text x="205" y="48" class="v-mid v-title v-ok">別のプロパティ</text>
+        <rect x="40" y="70" width="140" height="56" rx="6" class="v-box"/>
+        <text x="110" y="94" class="v-mid">A さん</text>
+        <text x="110" y="114" class="v-mid v-mono">fills = 赤</text>
+        <rect x="230" y="70" width="140" height="56" rx="6" class="v-box"/>
+        <text x="300" y="94" class="v-mid">B さん</text>
+        <text x="300" y="114" class="v-mid v-mono">size = 200×80</text>
+        <path d="M110,126 V166" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M300,126 V166" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="40" y="170" width="330" height="56" rx="6" class="v-box v-ok"/>
+        <text x="205" y="194" class="v-mid v-mono">fills = 赤、size = 200×80</text>
+        <text x="205" y="214" class="v-mid v-small">両方とも残る</text>
+        <text x="205" y="254" class="v-mid v-ok v-strong">競合しない</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box v-warn"/>
+        <text x="595" y="48" class="v-mid v-title v-warn">同じプロパティ</text>
+        <rect x="430" y="70" width="140" height="56" rx="6" class="v-box"/>
+        <text x="500" y="94" class="v-mid">A さん</text>
+        <text x="500" y="114" class="v-mid v-mono">fills = 赤</text>
+        <rect x="620" y="70" width="140" height="56" rx="6" class="v-box"/>
+        <text x="690" y="94" class="v-mid">B さん</text>
+        <text x="690" y="114" class="v-mid v-mono">fills = 青</text>
+        <path d="M500,126 V166" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="508" y="150" class="v-label v-mono">seq 10</text>
+        <path d="M690,126 V166" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="698" y="150" class="v-label v-mono">seq 11</text>
+        <rect x="430" y="170" width="330" height="56" rx="6" class="v-box v-warn"/>
+        <text x="595" y="194" class="v-mid v-mono">fills = 青</text>
+        <text x="595" y="214" class="v-mid v-small">後に届いた B が勝つ（LWW）</text>
+        <text x="595" y="254" class="v-mid v-warn v-strong">A の値は上書きされる</text>
+      </svg>
+      <figcaption>ぶつかるのは「同じノードの同じプロパティ」だけ。何を 1 つのプロパティにするかが、競合の単位を決める</figcaption>
+    </figure>
     <table>
       <tr><th>プロパティ</th><th>単位の決め方</th></tr>
       <tr><td><code>transform</code></td><td>移動と回転は同じ単位</td></tr>
@@ -235,80 +392,285 @@
     <div class="quiz" data-answer="2">
       <p class="q">A さんが矩形を右へ動かし、同時に B さんが同じ矩形を回転させました。確定した結果は？</p>
       <div class="opts">
-        <button>移動と回転の両方が反映される</button>
-        <button>サーバーに後に届いた方だけが反映される</button>
+        <button data-why="移動と回転は別の操作に見えても、同じ transform のプロパティです。同じプロパティの同時の変更では、片方だけが残ります。">移動と回転の両方が反映される</button>
+        <button>後に届いた方だけが反映される</button>
         <button>サーバーが両方を拒否する</button>
       </div>
-      <p class="why">移動と回転は同じ <code>transform</code> のプロパティなので、LWW で片方が勝ちます。別々に編集されうる値は別のプロパティか <code>map</code> に分ける、というのがこの設計の規則です。</p>
+      <p class="why">移動と回転は同じ <code>transform</code> のプロパティなので、LWW でサーバーに後に届いた方が勝ちます。別のプロパティなら両方が残るので、別々に編集されうる値は別のプロパティか <code>map</code> に分ける、というのがこの設計の規則です。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../notion/docs/primer/index.html#sync-methods">Notion</a>：テキストはブロックごとの CRDT で必ず合わせ、構造とプロパティはサーバーの順序で決める</li>
+      <li><a href="../../../linear/docs/primer/index.html#localfirst">Linear</a>：手元の DB に楽観的に当てて先に描き、正本はサーバーの 1 本の順序のままにする</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/document-model.md">document-model.md</a> の 4 節（プロパティの表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/AGENTS.md">systems/figma/AGENTS.md</a> の競合の単位の規則。</div>
   </section>
 
   <section class="s" id="ordering">
-    <h2>並びの鍵と、木の循環</h2>
+    <h2>並びの鍵：分数インデックス</h2>
     <p>同じ親の子の並び（重なりの順）を 0, 1, 2… の番号で持つと、間に挿入するたびに後ろの全員の番号を書き換え、同時の挿入で衝突します。そこで<a class="t" href="#g-fracindex">分数インデックス</a>を使います。</p>
-    <pre class="mermaid">flowchart LR
-  K1["鍵 a0<br>背景"] --> K2["鍵 a0V<br>新しく入れた子"] --> K3["鍵 a1<br>ボタン"]
-  N["間に入れる"] -. "a0 と a1 の間の鍵を作る" .-> K2</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="背景とボタンの間に新しい子を入れる。左の番号 0、1、2 では、ボタンの番号を 1 から 2 に書き換える必要がある。右の分数インデックスでは、a0 と a1 の間の鍵 a0V を新しく作るだけで、他の子は書き換えない">
+        <rect x="20" y="20" width="370" height="240" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">番号 0, 1, 2…</text>
+        <text x="40" y="103" class="v-label">前</text>
+        <rect x="70" y="70" width="200" height="56" rx="4" class="v-box"/>
+        <path d="M170,70 V126" class="v-line"/>
+        <text x="120" y="94" class="v-mid v-mono">0</text>
+        <text x="120" y="114" class="v-mid v-small">背景</text>
+        <text x="220" y="94" class="v-mid v-mono">1</text>
+        <text x="220" y="114" class="v-mid v-small">ボタン</text>
+        <text x="40" y="183" class="v-label">後</text>
+        <rect x="70" y="150" width="300" height="56" rx="4" class="v-box"/>
+        <path d="M170,150 V206 M270,150 V206" class="v-line"/>
+        <text x="120" y="174" class="v-mid v-mono">0</text>
+        <text x="120" y="194" class="v-mid v-small">背景</text>
+        <text x="220" y="174" class="v-mid v-mono">1</text>
+        <text x="220" y="194" class="v-mid v-small">新しい子</text>
+        <text x="320" y="174" class="v-mid v-mono v-ng v-strong">1 → 2</text>
+        <text x="320" y="194" class="v-mid v-small">ボタン</text>
+        <text x="205" y="240" class="v-mid v-ng v-strong">後ろの全員を書き換える</text>
+        <rect x="410" y="20" width="370" height="240" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">分数インデックス</text>
+        <text x="430" y="103" class="v-label">前</text>
+        <rect x="460" y="70" width="200" height="56" rx="4" class="v-box"/>
+        <path d="M560,70 V126" class="v-line"/>
+        <text x="510" y="94" class="v-mid v-mono">a0</text>
+        <text x="510" y="114" class="v-mid v-small">背景</text>
+        <text x="610" y="94" class="v-mid v-mono">a1</text>
+        <text x="610" y="114" class="v-mid v-small">ボタン</text>
+        <text x="430" y="183" class="v-label">後</text>
+        <rect x="460" y="150" width="300" height="56" rx="4" class="v-box"/>
+        <path d="M560,150 V206 M660,150 V206" class="v-line"/>
+        <text x="510" y="174" class="v-mid v-mono">a0</text>
+        <text x="510" y="194" class="v-mid v-small">背景</text>
+        <text x="610" y="174" class="v-mid v-mono v-ok v-strong">a0V</text>
+        <text x="610" y="194" class="v-mid v-small">新しい子</text>
+        <text x="710" y="174" class="v-mid v-mono">a1</text>
+        <text x="710" y="194" class="v-mid v-small">ボタン</text>
+        <text x="595" y="240" class="v-mid v-ok v-strong">他の子は書き換えない</text>
+      </svg>
+      <figcaption>並びを「間に入る鍵」で持てば、挿入で触るのは新しい子 1 つだけ</figcaption>
+    </figure>
     <ul>
       <li data-frag>並びは文字列の鍵の辞書順で決める。間に入れるときは、前後の鍵の「間」の鍵を新しく作る（例：<code>a0</code> と <code>a1</code> の間に <code>a0V</code>）。他の子は書き換えない。</li>
       <li data-frag>同じ隙間に同時に入れて鍵が重なったら、サーバーが後の方を書き換える。鍵が 48 バイトを超えたら、サーバーがその親の子をまとめて振り直す。</li>
-      <li data-frag>A を B の下へ、同時に B を A の下へ動かすと、それぞれは正しくても、両方を当てると<strong>循環</strong>になる。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../notion/docs/primer/index.html#conflicts">Notion</a>：分数インデックスを使わず、並びを前後の兄弟の ID（アンカー）で指す（サーバーが順序を決める構成では要らないため）</li>
+      <li><a href="../../../linear/docs/primer/index.html#conflicts">Linear</a>：同じ分数インデックスを、イシューの手動の並びに使い、1 件の移動を 1 行の変更で済ませる</li>
+    </ul></aside>
+  </section>
+
+  <section class="s" id="cycle">
+    <h2>木の循環を防ぐ</h2>
+    <p>A を B の下へ、同時に B を A の下へ動かすと、それぞれは正しくても、両方を当てると<strong>循環</strong>になります。</p>
     <div class="quiz" data-answer="3">
-      <p class="q">上の「A を B の下へ」「B を A の下へ」が同時に送られました。サーバーはどうしますか？</p>
+      <p class="q">「A を B の下へ」「B を A の下へ」が同時に送られました。サーバーはどうしますか？</p>
       <div class="opts">
-        <button>両方を当て、後でクライアントが直す</button>
+        <button data-why="両方を当てると、木に循環ができます。サーバーは当てる前に確かめ、循環を作る変更を受け付けません。">両方を当て、後でクライアントが直す</button>
         <button>先に届いた方を取り消し、後の方を当てる</button>
-        <button>先に届いた方を当て、後に届いた方の変更のまとまり全体を拒否する</button>
+        <button>先の方を当て、後の方を丸ごと拒否する</button>
       </div>
-      <p class="why">当てる前に新しい親から根までたどり、自分が現れたら循環とみなして <code>ChangeSet</code> ごと拒否します。拒否されるまでの間、クライアントは循環したノードを木から外して描きます。</p>
+      <p class="why">当てる前に新しい親から根までたどり、自分が現れたら循環とみなして、後に届いた <code>ChangeSet</code> ごと拒否します（拒否されるまでの間、クライアントは循環したノードを木から外して描きます）。両方を当てると、親が 1 つで循環しないという木の不変条件が壊れます。</p>
     </div>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 370" role="img" aria-label="親 P の下に A と B がある。端末 1 が A を B の下へ、端末 2 が B を A の下へ同時に送る。Document Server は先に届いた端末 1 の変更を seq 1 として当て、A の親は B になる。次に端末 2 の変更を当てる前に、新しい親 A から根までたどると B 自身が現れるので、循環とみなして ChangeSet ごと拒否する">
+        <g data-step="1">
+          <rect x="300" y="20" width="200" height="44" rx="6" class="v-box v-muted"/>
+          <text x="400" y="47" class="v-mid">親 P</text>
+          <rect x="180" y="110" width="140" height="44" rx="6" class="v-box"/>
+          <text x="250" y="137" class="v-mid v-strong">A</text>
+          <rect x="480" y="110" width="140" height="44" rx="6" class="v-box"/>
+          <text x="550" y="137" class="v-mid v-strong">B</text>
+          <path d="M360,64 V84 H250 V106" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M440,64 V84 H550 V106" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="20" y="220" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="244" class="v-mid">端末 1</text>
+          <text x="95" y="264" class="v-mid v-small">A を B の下へ</text>
+          <rect x="300" y="220" width="200" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="400" y="253" class="v-mid">Document Server</text>
+          <rect x="630" y="220" width="150" height="56" rx="6" class="v-box"/>
+          <text x="705" y="244" class="v-mid">端末 2</text>
+          <text x="705" y="264" class="v-mid v-small">B を A の下へ</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,248 H296" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="233" y="240" class="v-mid v-label">先に届く</text>
+        </g>
+        <g data-step="3">
+          <path d="M480,132 H324" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="402" y="124" class="v-mid v-label v-ok">A の親 = B</text>
+        </g>
+        <g data-step="4">
+          <path d="M630,248 H504" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="567" y="240" class="v-mid v-label">後に届く</text>
+        </g>
+        <g data-step="5">
+          <rect x="280" y="300" width="240" height="44" rx="6" class="v-box v-ng"/>
+          <text x="400" y="327" class="v-mid v-ng">循環になる → ChangeSet ごと拒否</text>
+          <path d="M400,276 V296" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>親 P の下に A と B。端末 1 は「A を B の下へ」、端末 2 は「B を A の下へ」を同時に送る。どちらも単独なら正しい。</li>
+        <li>端末 1 の変更が先にサーバーへ届く。</li>
+        <li>サーバーは当てる前に、新しい親 B から根までたどる。A は現れないので当て、seq 1 を振る。A の親は B になる。</li>
+        <li>端末 2 の変更が後に届く。</li>
+        <li>新しい親 A から根までたどると、A → B と B 自身が現れる。循環なので、この <code>ChangeSet</code> ごと拒否する。拒否されるまでの間、端末 2 は循環したノードを木から外して描く。</li>
+      </ol>
+      <figcaption>木の規則は、全体の順序を決めるサーバーだから守れる。後に届いた方を、まとまりごと拒否する</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0010-ordering-keys-and-cycle-rejection.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">multiplayer.md</a> の 5〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/data-model.md">data-model.md</a> の 6.3 節（O-1〜O-4）。</div>
   </section>
 
   <section class="s" id="commit">
     <h2>編集が確定するまで</h2>
     <p>自分の入力はサーバーを待たずに画面に出し（楽観的な反映）、確定はサーバーが決めます。1 回の編集は次の順に進みます。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="自分のクライアントは変更をすぐ描き、未確定として持つ。ChangeSet を Document Server へ送り、サーバーは権限と木の規則を確かめて seq を振る。約 20ms ごとにまとめてジャーナルに書き、書けたら送り手に Ack、他の人に Committed を配る。書けるまでは誰にも見せない">
+        <g data-step="1">
+          <rect x="20" y="40" width="180" height="56" rx="6" class="v-box"/>
+          <text x="110" y="64" class="v-mid">自分のクライアント</text>
+          <text x="110" y="84" class="v-mid v-small">すぐ描く（pending）</text>
+          <rect x="300" y="40" width="200" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="400" y="73" class="v-mid">Document Server</text>
+          <rect x="600" y="40" width="180" height="56" rx="6" class="v-box"/>
+          <text x="690" y="64" class="v-mid">ジャーナル</text>
+          <text x="690" y="84" class="v-mid v-small">DynamoDB</text>
+          <rect x="20" y="220" width="180" height="56" rx="6" class="v-box"/>
+          <text x="110" y="244" class="v-mid">他の人のクライアント</text>
+          <text x="110" y="264" class="v-mid v-small">同じファイルを開いている</text>
+        </g>
+        <g data-step="2">
+          <path d="M200,60 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="248" y="52" class="v-mid v-label v-mono">ChangeSet</text>
+        </g>
+        <g data-step="3">
+          <rect x="330" y="130" width="170" height="44" rx="6" class="v-box"/>
+          <text x="415" y="157" class="v-mid">規則を確かめ seq</text>
+          <path d="M415,96 V126" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="4">
+          <path d="M500,68 H596" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="548" y="60" class="v-mid v-label">20ms ごと</text>
+        </g>
+        <g data-step="5">
+          <path d="M300,84 H204" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="252" y="114" class="v-mid v-label v-ok v-mono">Ack</text>
+        </g>
+        <g data-step="6">
+          <path d="M312,96 V248 H204" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="258" y="240" class="v-mid v-label v-ok v-mono">Committed</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
         <li>クライアントが変更を自分のモデルに当て、すぐ描く。<strong>未確定</strong>（pending）として持つ。</li>
         <li>変更のまとまり（<a class="t" href="#g-changeset"><code>ChangeSet</code></a>）に <code>client_seq</code> を付け、WebSocket で送る。ドラッグのような続く操作は 20Hz（50ms）にまとめる。</li>
         <li>Document Server が権限と木の規則を確かめ、ファイルの中の連番 <code>seq</code> を振る。</li>
         <li>約 20ms ごとに、たまった変更をまとめて<a class="t" href="#g-journal">ジャーナル</a>に書く（<a class="t" href="#g-groupcommit">group commit</a>）。</li>
-        <li>書けたら、送り手に <code>Ack</code>、他の人に <code>Committed</code> を配る。<strong>書けるまでは誰にも見せない。</strong></li>
-        <li>他の人は、自分の未確定の変更と同じプロパティへの変更を、自分の分が確定するまで画面に出さない（ちらつきを防ぐ）。</li>
+        <li>書けたら、送り手に <code>Ack</code> を返す。<strong>書けるまでは誰にも見せない。</strong></li>
+        <li>他の人に <code>Committed</code> を配る。他の人は、自分の未確定の変更と同じプロパティへの変更を、自分の分が確定するまで画面に出さない（ちらつきを防ぐ）。</li>
       </ol>
-    </div>
-    <p>切断の後は、確定していない自分の変更を送り直します。サーバーは <code>(session_id, client_seq)</code> で重複を除きます（<a href="../../../../docs/primer/index.html#idempotency">冪等</a>）。</p>
+      <figcaption>画面にはすぐ出すが、確定はジャーナルに書けてから。書く前に落ちた変更は、誰にも見えていない</figcaption>
+    </figure>
+    <p>切断の後は、確定していない自分の変更を送り直します。サーバーは <code>(session_id, client_seq)</code> で重複を除きます（<a href="../../../../docs/primer/index.html#idempotency">冪等</a>）。つなぎ直した人には、離れていた間に確定した変更を、本人の分も中身を付けて送ります。「確定した」という番号だけを返すと、その変更が、本人の画面からだけ消えます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">Document Server が変更を検証してメモリに当てた直後、ジャーナルに書く前に落ちました。この変更は？</p>
       <div class="opts">
-        <button>誰にも確定を返していない。送り手が新しい持ち主へ送り直す</button>
+        <button>確定は返していない。送り手が送り直す</button>
         <button>他の人の画面には出たので、全員がもう一度送る</button>
-        <button>失われ、送り手にも知らされない</button>
+        <button data-why="送り手はまだ確定を受け取っていないので、変更を pending に持ったままです。再接続で送り直すので、失われません。">失われ、送り手にも知らされない</button>
       </div>
-      <p class="why">確定の前に永続化する、が原則です。ジャーナルに書く前の変更は外に出ていないので、送り手の pending に残っており、再接続で送り直されます。</p>
+      <p class="why">確定の前に永続化するのが原則なので、ジャーナルに書く前の変更は外に出ておらず、送り手の pending に残り、再接続で新しい持ち主へ送り直されます。メモリに当てただけでは、まだ誰にも確定も配信もしていません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/README.md">architecture/README.md</a> の 2.1 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">multiplayer.md</a> の 4.5・7・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0009-multiplayer-wire-protocol.md">ADR-0009</a>。</div>
   </section>
 
   <section class="s" id="durability">
-    <h2>ジャーナル・チェックポイント・フェンス</h2>
-    <p>考え方は、DB の WAL とスナップショットと同じです。<a class="t" href="#g-checkpoint">チェックポイント</a>はある <code>seq</code> の時点のファイル全体（S3）、ジャーナルはその後に確定した変更の追記のログ（DynamoDB）です。ファイルを開くときは、最新のチェックポイントにジャーナルの残りを当てます。チェックポイントは 60 秒か 5,000 件ごとに、変わったページだけを書きます。</p>
-    <p>難しいのは<strong>二重の持ち主</strong>です。落ちたと思った古いサーバーが、実は止まっていただけで後から書き込むかもしれません。そこで<a class="t" href="#g-fence">フェンス</a>を使います。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant O as 古い持ち主 epoch 3
-  participant R as Router
-  participant N as 新しい持ち主
-  participant J as ジャーナル
-  R->>N: 割り当て epoch 4
-  N->>J: フェンスを epoch 4 に上げる
-  N->>J: チェックポイント後の変更を読む
-  O->>J: epoch 3 で書き込み
-  J-->>O: 条件の失敗
-  O->>O: ファイルを手放す</pre>
+    <h2>ジャーナルとチェックポイント</h2>
+    <p>考え方は、DB の WAL（変更を先に追記するログ）とスナップショットと同じです。<a class="t" href="#g-checkpoint">チェックポイント</a>はある <code>seq</code> の時点のファイル全体（S3）、ジャーナルはその後に確定した変更の追記のログ（DynamoDB）です。ファイルを開くときは、最新のチェックポイントにジャーナルの残りを当てます。チェックポイントは 60 秒か 5,000 件ごとに、変わったページだけを書きます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="例として、チェックポイントは seq 5000 の時点のファイル全体を S3 に持つ。ジャーナルは、その後に確定した 5001 からの変更を DynamoDB に追記で持つ。ファイルを開くときは、チェックポイントに 5001 からの変更を順に当てる">
+        <rect x="40" y="40" width="250" height="56" rx="6" class="v-box v-accent"/>
+        <text x="165" y="64" class="v-mid">チェックポイント（S3）</text>
+        <text x="165" y="84" class="v-mid v-small">seq 5000 の時点のファイル全体</text>
+        <text x="320" y="32" class="v-small">ジャーナル（DynamoDB）：その後に確定した変更</text>
+        <rect x="320" y="46" width="440" height="44" rx="4" class="v-box"/>
+        <path d="M383,46 V90 M446,46 V90 M509,46 V90 M571,46 V90 M634,46 V90 M697,46 V90" class="v-line"/>
+        <text x="351" y="73" class="v-mid v-mono">5001</text>
+        <text x="414" y="73" class="v-mid v-mono">5002</text>
+        <text x="477" y="73" class="v-mid v-mono">5003</text>
+        <text x="540" y="73" class="v-mid v-mono">5004</text>
+        <text x="602" y="73" class="v-mid v-mono">5005</text>
+        <text x="665" y="73" class="v-mid">…</text>
+        <text x="728" y="73" class="v-mid v-mono">5042</text>
+        <rect x="40" y="140" width="720" height="44" rx="6" class="v-box v-ok"/>
+        <text x="400" y="167" class="v-mid">ファイルを開く ＝ チェックポイント ＋ 5001 からの変更を順に当てる</text>
+        <path d="M165,96 V136" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M540,90 V136" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="400" y="214" class="v-mid v-small">60 秒か 5,000 件ごとに、変わったページだけ新しいチェックポイントを書く</text>
+      </svg>
+      <figcaption>DB の WAL とスナップショットと同じ形。全体の写しと、その後の追記の 2 つで今の状態を作る</figcaption>
+    </figure>
+  </section>
+
+  <section class="s" id="fence">
+    <h2>二重の持ち主とフェンス</h2>
+    <p>難しいのは<strong>二重の持ち主</strong>です。落ちたと思った古いサーバーが、実は止まっていただけで後から書き込むかもしれません。そこで<a class="t" href="#g-fence">フェンス</a>を使います。どのサーバーがどのファイルを持つかは <a class="t" href="#g-router">Router</a> が決め、持ち主を替えるたびに世代の番号 <code>epoch</code> を 1 上げます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 390" role="img" aria-label="Router が新しい持ち主に epoch 4 で割り当てる。新しい持ち主はジャーナルのフェンスの項目を 3 から 4 に上げてから読む。止まっていただけの古い持ち主が epoch 3 で書き込むと、フェンスの epoch と合わないので条件の失敗になり、古い持ち主はファイルを手放す">
+        <g data-step="1">
+          <rect x="300" y="20" width="200" height="56" rx="6" class="v-box v-muted"/>
+          <text x="400" y="44" class="v-mid">Router</text>
+          <text x="400" y="64" class="v-mid v-small">持ち主を決める</text>
+          <rect x="20" y="140" width="200" height="56" rx="6" class="v-box"/>
+          <text x="120" y="164" class="v-mid">古い持ち主</text>
+          <text x="120" y="184" class="v-mid v-small v-mono">epoch 3（止まっていた）</text>
+          <rect x="580" y="140" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="680" y="164" class="v-mid">新しい持ち主</text>
+          <text x="680" y="184" class="v-mid v-small v-mono">epoch 4</text>
+          <rect x="250" y="250" width="300" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="400" y="274" class="v-mid">ジャーナル</text>
+          <text x="400" y="294" class="v-mid v-small">書く条件：epoch ＝ フェンス</text>
+          <rect x="270" y="326" width="120" height="40" rx="6" class="v-box"/>
+          <text x="330" y="351" class="v-mid v-mono">フェンス 3</text>
+        </g>
+        <g data-step="2">
+          <path d="M500,48 H680 V136" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="590" y="40" class="v-mid v-label v-mono">割り当て epoch 4</text>
+        </g>
+        <g data-step="3">
+          <path d="M680,196 V278 H554" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="668" y="236" class="v-end v-label">フェンスを上げる</text>
+          <rect x="270" y="326" width="120" height="40" rx="6" class="v-line v-ng v-dash v-thick"/>
+          <rect x="410" y="326" width="120" height="40" rx="6" class="v-box v-ok"/>
+          <text x="470" y="351" class="v-mid v-mono">フェンス 4</text>
+        </g>
+        <g data-step="4">
+          <path d="M120,196 V278 H246" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <text x="132" y="236" class="v-label v-ng v-mono">epoch 3 で書く</text>
+        </g>
+        <g data-step="5">
+          <path d="M182,270 L198,286 M198,270 L182,286" class="v-cross"/>
+          <rect x="20" y="40" width="200" height="44" rx="6" class="v-box v-ng"/>
+          <text x="120" y="67" class="v-mid v-ng">条件の失敗 → 手放す</text>
+          <path d="M120,140 V88" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>古い持ち主（epoch 3）は落ちたように見えたが、実は止まっていただけ。ジャーナルのフェンスはまだ 3。</li>
+        <li>Router が新しい持ち主を選び、世代の番号 <code>epoch</code> を 1 上げて 4 で割り当てる。</li>
+        <li>新しい持ち主は、フェンスの項目を 4 に上げてから（<code>epoch &lt; 4</code> を条件に）、チェックポイントの後の変更を強い整合性で読む。</li>
+        <li>止まっていた古い持ち主が目を覚まし、epoch 3 で書き込もうとする。</li>
+        <li>書き込みは「フェンスの epoch が自分と同じ」を条件にした 1 つのトランザクションなので、条件の失敗になる。古い持ち主はファイルを手放す。</li>
+      </ol>
+      <figcaption>持ち主が 2 人になっても、書けるのはフェンスと同じ epoch を持つ 1 人だけ</figcaption>
+    </figure>
     <p>ジャーナルへの書き込みは「フェンスの <code>epoch</code> が自分と同じ」を条件にした 1 つのトランザクションです。だから、古い持ち主の書き込みは必ず失敗します。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../uber/docs/primer/index.html#fencing">Uber</a>：配車の提案に読んだ epoch を付け、正本の DB の epoch と違えば確定のときに拒否する</li>
+      <li><a href="../../../zoom/docs/primer/index.html#fencing">Zoom</a>：会議の持ち主の epoch を、指示を受ける Media Node の側で比べ、見た最大より古い番号の指示を拒む</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0025-content-addressed-checkpoints-and-loading.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0047-router-task-liveness-and-file-assignment.md">ADR-0047</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/file-storage-and-history.md">file-storage-and-history.md</a> の 4〜6 節。</div>
   </section>
 
@@ -327,6 +689,22 @@
       <div class="card" data-frag><h3><a class="t" href="#g-tile">タイル</a></h3><p>画面を 256×256 の画素の区画に分けて描き、キャッシュする。変わった範囲のタイルだけを描き直す。</p></div>
       <div class="card" data-frag><h3><a class="t" href="#g-aa">アンチエイリアス</a></h3><p>パスを線分にし、各画素を覆う面積を GPU で求めて、縁を滑らかにする。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="画面を 256 × 256 画素のタイルの格子に分ける。移動したノードが重なる 6 枚のタイルだけを描き直し、ほかのタイルはキャッシュを使う">
+        <rect x="120" y="30" width="240" height="160" class="v-box v-warn"/>
+        <rect x="40" y="30" width="480" height="240" class="v-zone"/>
+        <path d="M120,30 V270 M200,30 V270 M280,30 V270 M360,30 V270 M440,30 V270 M40,110 H520 M40,190 H520" class="v-line v-dash"/>
+        <rect x="150" y="90" width="140" height="80" rx="6" class="v-box v-accent v-strong"/>
+        <text x="220" y="135" class="v-mid">動いたノード</text>
+        <rect x="560" y="60" width="24" height="24" class="v-box v-warn"/>
+        <text x="596" y="77" class="v-small">描き直すタイル（6 枚）</text>
+        <rect x="560" y="100" width="24" height="24" class="v-zone"/>
+        <text x="596" y="117" class="v-small">キャッシュをそのまま使う</text>
+        <text x="560" y="170" class="v-small">1 マス ＝ 256 × 256 画素</text>
+        <text x="560" y="200" class="v-small">1 フレームは 16.7ms（60fps）</text>
+      </svg>
+      <figcaption>変わった範囲のタイルだけを描き直すので、10 万ノードのファイルでも 1 フレームに収まる</figcaption>
+    </figure>
     <p>60fps なら 1 フレームは 16.7ms です。入力の適用・レイアウト・描画をこの中に収めます。メモリは WASM の 32 ビットの空間（最大 4GB）の中で、タブ 1.5GB を目標にします。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0004-gpu-rendering-in-wasm.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0013-scene-graph-and-tile-rendering.md">ADR-0013</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0014-gpu-backend-selection-and-fallback.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/rendering-engine.md">rendering-engine.md</a> の 3〜7 節・11 節。</div>
   </section>
@@ -334,13 +712,57 @@
   <section class="s" id="text">
     <h2>テキスト・フォント・日本語の入力</h2>
     <p>キャンバスに自前で文字を描くので、ブラウザが普段やっている仕事を自分でします。</p>
-    <pre class="mermaid">flowchart LR
-  K["キーボード"] --> IME["IME"]
-  IME --> TA["見えない textarea"]
-  TA -- "変換中" --> U["下線付きで描く<br>ファイルに書かない"]
-  TA -- "確定" --> D["ファイルのテキストに<br>1 つの変更として当てる"]
-  D --> SH["整形とフォールバック<br>(グリフの列)"]
-  SH --> R["キャンバスに描く"]</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="キーボードで「にほんご」と打つと、IME を通って見えない textarea に入る。変換中の文字列は、キャンバスに下線付きで描くだけでファイルに書かない。「日本語」に確定したら、ファイルのテキストに 1 つの変更として当てる。整形とフォールバックでグリフの列にしてから、キャンバスに描く">
+        <g data-step="1">
+          <rect x="20" y="40" width="120" height="56" rx="6" class="v-box"/>
+          <text x="80" y="73" class="v-mid">キーボード</text>
+          <rect x="180" y="40" width="120" height="56" rx="6" class="v-box"/>
+          <text x="240" y="73" class="v-mid">IME</text>
+          <rect x="340" y="40" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="440" y="64" class="v-mid">見えない textarea</text>
+          <text x="440" y="84" class="v-mid v-small">canvas の上に重ねる</text>
+          <rect x="340" y="150" width="200" height="56" rx="6" class="v-box"/>
+          <text x="440" y="174" class="v-mid">ファイルのテキスト</text>
+          <text x="440" y="194" class="v-mid v-small">全員に配る</text>
+          <rect x="340" y="260" width="200" height="56" rx="6" class="v-box"/>
+          <text x="440" y="284" class="v-mid">整形とフォールバック</text>
+          <text x="440" y="304" class="v-mid v-small">グリフの列にする</text>
+          <rect x="620" y="40" width="160" height="276" rx="8" class="v-box v-muted"/>
+          <text x="700" y="64" class="v-mid v-strong">キャンバス</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,68 H176" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M300,68 H336" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="160" y="124" class="v-mid v-label">「にほんご」と打つ</text>
+        </g>
+        <g data-step="3">
+          <path d="M540,96 H616" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+          <text x="578" y="118" class="v-mid v-label v-warn">変換中</text>
+          <rect x="640" y="80" width="120" height="44" rx="6" class="v-box v-warn"/>
+          <text x="700" y="105" class="v-mid">にほんご</text>
+          <path d="M672,112 H728" class="v-line v-warn"/>
+        </g>
+        <g data-step="4">
+          <path d="M440,96 V146" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="452" y="126" class="v-label v-ok">確定：日本語</text>
+        </g>
+        <g data-step="5">
+          <path d="M440,206 V256" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M540,288 H636" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="640" y="260" width="120" height="44" rx="6" class="v-box v-ok"/>
+          <text x="700" y="287" class="v-mid">日本語</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li><code>&lt;canvas&gt;</code> には入力欄がない。見えない <code>textarea</code> を重ねて、キーボードと IME の入力を受ける。</li>
+        <li>「にほんご」と打つと、IME を通って <code>textarea</code> に入る。</li>
+        <li>変換している間の文字列は未確定。キャンバスに下線付きで描くだけで、ファイルには書かない。</li>
+        <li>「日本語」に確定したら、ファイルのテキストに 1 つの変更として当て、全員に配る。</li>
+        <li>整形でグリフの列にし、グリフのないフォントではファイルの設定のフォールバック（既定は Noto Sans JP）を使って、キャンバスに描く。</li>
+      </ol>
+      <figcaption>変換中の文字はファイルに入らない。確定した文字だけが、1 つの変更として全員に届く</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong><a class="t" href="#g-shaping">整形</a></strong>：文字の列を、フォントの<a class="t" href="#g-glyph">グリフ</a>とその位置の列に変える。合字や字詰めもここで決まる。</li>
       <li data-frag><strong><a class="t" href="#g-fallback">フォールバック</a></strong>：欧文のフォントに和文を打つと、グリフがない。代わりのフォントを、端末ごとの既定に頼らずファイルの設定（既定は Noto Sans JP）で決め、全員の見た目を揃える。</li>
@@ -360,6 +782,31 @@
       <div data-tab="復元"><p>過去のバージョンとの差分を 1 つの変更として当てる。git の revert に近く、<strong>それまでのバージョンは消えない</strong>。復元の前と後の 2 つのバージョンが足される。</p></div>
       <div data-tab="削除"><p>2 段。まずゴミ箱（所有者が戻せる）、次に完全な削除（戻せない。ジョブが S3・ジャーナル・バージョンを消す）。複製ではコメントと履歴は写らない。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="バージョンの列：10:00 と 10:30 の自動のバージョン、11:00 の名前付きのバージョン。11:20 に 10:00 のバージョンへ復元すると、復元の前（restore_before）と後（restore_after）の 2 つのバージョンが足される。10:00 との差分を 1 つの変更として当てるので、それまでのバージョンは消えない">
+        <rect x="40" y="80" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="105" y="104" class="v-mid">自動</text>
+        <text x="105" y="124" class="v-mid v-mono">10:00</text>
+        <rect x="190" y="80" width="130" height="56" rx="6" class="v-box"/>
+        <text x="255" y="104" class="v-mid">自動</text>
+        <text x="255" y="124" class="v-mid v-mono">10:30</text>
+        <rect x="340" y="80" width="130" height="56" rx="6" class="v-box"/>
+        <text x="405" y="104" class="v-mid">名前付き</text>
+        <text x="405" y="124" class="v-mid v-mono">11:00</text>
+        <rect x="490" y="80" width="130" height="56" rx="6" class="v-box v-muted"/>
+        <text x="555" y="104" class="v-mid v-mono">restore_before</text>
+        <text x="555" y="124" class="v-mid v-mono">11:20</text>
+        <rect x="640" y="80" width="130" height="56" rx="6" class="v-box v-ok"/>
+        <text x="705" y="104" class="v-mid v-mono">restore_after</text>
+        <text x="705" y="124" class="v-mid v-mono">11:20</text>
+        <path d="M170,108 H186 M320,108 H336 M470,108 H486 M620,108 H636" class="v-line"/>
+        <path d="M105,80 V44 H705 V76" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+        <text x="405" y="36" class="v-mid v-label v-accent">10:00 との差分を 1 つの変更として当てる</text>
+        <text x="405" y="184" class="v-mid v-ok v-strong">それまでのバージョンは消えない（git の revert に近い）</text>
+        <text x="405" y="210" class="v-mid v-small">自動のバージョンは、変更があれば 30 分ごとに作る</text>
+      </svg>
+      <figcaption>復元は「巻き戻し」ではなく、前と後の 2 つのバージョンを足す新しい変更</figcaption>
+    </figure>
     <div class="callout warn"><span class="label">法務の確認待ち</span>削除したファイルとバージョンをいつまで残し、いつ消すか、利用規約への書き方（L4）。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0012-multiplayer-undo-redo.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0026-version-history-restore-and-deletion.md">ADR-0026</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/file-storage-and-history.md">file-storage-and-history.md</a> の 8〜11 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">multiplayer.md</a> の 10 節。</div>
   </section>
@@ -367,14 +814,41 @@
   <section class="s" id="permissions">
     <h2>組織・チーム・プロジェクトと権限</h2>
     <p>資源は <strong>組織 → チーム → プロジェクト → ファイル</strong> の階層です（ほかに、プロジェクトに属さない個人の下書き）。本家は 2026-08-03 から「プロジェクト」を「フォルダー」に改名していますが、この設計は「プロジェクト」のままです。</p>
-    <pre class="mermaid">flowchart TD
-  O["組織"] --> T["チーム"]
-  T --> P["プロジェクト"]
-  P --> F["ファイル"]
-  O --> DR["個人の下書き<br>(所有者ごと・プロジェクトなし)"]
-  DR --> F2["ファイル"]
-  F --> E{"編集できる?"}
-  E -- "edit の水準と<br>Full のシートの両方" --> OK["編集できる"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="資源の階層は、組織、チーム、プロジェクト、ファイルの順。ほかに、所有者ごとの個人の下書きの下にもファイルがある。ファイルを編集するには、ファイルの edit の水準と Full のシートの両方が要る">
+        <rect x="40" y="20" width="180" height="44" rx="6" class="v-box v-muted"/>
+        <text x="130" y="47" class="v-mid">組織</text>
+        <rect x="40" y="100" width="180" height="44" rx="6" class="v-box"/>
+        <text x="130" y="127" class="v-mid">チーム</text>
+        <rect x="40" y="180" width="180" height="44" rx="6" class="v-box"/>
+        <text x="130" y="207" class="v-mid">プロジェクト</text>
+        <rect x="40" y="260" width="180" height="44" rx="6" class="v-box v-accent"/>
+        <text x="130" y="287" class="v-mid">ファイル</text>
+        <rect x="260" y="100" width="180" height="56" rx="6" class="v-box"/>
+        <text x="350" y="124" class="v-mid">個人の下書き</text>
+        <text x="350" y="144" class="v-mid v-small">所有者ごと・プロジェクトなし</text>
+        <rect x="260" y="260" width="180" height="44" rx="6" class="v-box v-accent"/>
+        <text x="350" y="287" class="v-mid">ファイル</text>
+        <path d="M130,64 V96" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M130,144 V176" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M130,224 V256" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M220,42 H350 V96" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M350,156 V256" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="640" y="80" class="v-mid v-label">ファイルを編集するには</text>
+        <rect x="500" y="100" width="130" height="56" rx="6" class="v-box"/>
+        <text x="565" y="124" class="v-mid v-mono">edit 以上</text>
+        <text x="565" y="144" class="v-mid v-small">ファイルの水準</text>
+        <rect x="650" y="100" width="130" height="56" rx="6" class="v-box"/>
+        <text x="715" y="124" class="v-mid">Full のシート</text>
+        <text x="715" y="144" class="v-mid v-small">契約の枠</text>
+        <path d="M565,156 V226" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M715,156 V226" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="640" y="196" class="v-mid v-label">両方が要る</text>
+        <rect x="540" y="230" width="200" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="640" y="257" class="v-mid v-ok v-strong">編集できる</text>
+      </svg>
+      <figcaption>水準（何をしてよいか）とシート（契約で何を使えるか）は別物。編集には両方が要る</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>水準は全順序</strong>：<code>none &lt; view_prototype &lt; view &lt; edit &lt; owner</code>。上位で与えた役割は下位に届き、下位で下げられない。</li>
       <li data-frag><strong><a class="t" href="#g-generalaccess">一般アクセス</a></strong>：「招待した人だけ」「組織の中」「リンクを知っている全員」。プロジェクトとファイルに置く。</li>
@@ -384,11 +858,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">プロジェクトの一般アクセスは「組織の中・編集」、その中のファイルは「招待した人だけ」です。招待されていない組織のメンバーは、このファイルを？</p>
       <div class="opts">
-        <button>編集できる。プロジェクトの設定が届くから</button>
-        <button>閲覧だけできる</button>
-        <button>開けない。ファイルの「招待した人だけ」が上位の一般アクセスを遮る</button>
+        <button data-why="上から届いて下げられないのは、招待した役割のほうです。一般アクセスは、いちばん近い設定を 1 つだけ使います。">編集できる。プロジェクトの設定が届くから</button>
+        <button>閲覧だけできる。ファイルの設定で下がるから</button>
+        <button>開けない。ファイルの設定が上位を遮る</button>
       </div>
-      <p class="why">役割（招待）は上から届いて下げられませんが、一般アクセスは「最も近い設定」を 1 つだけ使います。ファイルが「招待した人だけ」の行を持てば、上位の一般アクセスは届きません。</p>
+      <p class="why">一般アクセスは「最も近い設定」を 1 つだけ使うので、ファイルの「招待した人だけ」の行が、上位の一般アクセスを遮ります。役割（招待）は上から届いて下げられないので混同しがちですが、一般アクセスは上位の設定を引き継ぎません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/permissions-and-sharing.md">permissions-and-sharing.md</a> の 3〜4・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0029-hierarchy-roles-seats-and-link-access.md">ADR-0029</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0031-org-acl-version-and-connection-revalidation.md">0031</a>。組織の分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
   </section>
@@ -407,6 +881,9 @@
       <li data-frag>コメントはファイルの中身に入れず、最上位のフレームなどのノードの ID と、そこからの相対の位置で固定する。フレームを動かすとコメントもついてくる。ノードが消えたら、作ったときの絶対座標に出す。</li>
       <li data-frag>「リンクを知っている全員」で開いた匿名の人には、コメントを見せない。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#presence">Slack</a>：在席は TTL つきで置いて DB に書かず、画面に出している人（最大 500 人）だけを購読する</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0011-presence-and-fan-out.md">ADR-0011</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0027-comments-anchored-to-nodes-in-metadata.md">ADR-0027</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0028-realtime-metadata-subscriptions.md">ADR-0028</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/comments-and-notifications.md">comments-and-notifications.md</a> の 3・5 節。</div>
   </section>
 
@@ -460,14 +937,67 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/data-model/document.md">data-model/document.md</a>（ノードの概念の図）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>同じファイルを開いた全員の画面を、中央のサーバーの順序と決定的な計算で 1 つに収束させる手本です。CRDT を使う Notion と比べて読めます。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「速い・一緒に作れる・失わない」を、60fps、0.25 秒で伝わる、確定した編集の損失 0 件の基準に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
+        <li>マルチプレイヤーの方式（OT・CRDT・中央の順序）や IME の受け方を問いとして立て、結論と ADR を残しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>）</li>
+        <li>walking skeleton を「2 つのブラウザで同じ矩形を動かす」までと決め、PoC の結果を spec の承認の前に記録させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>ファイルごとに持ち主の Document Server を 1 つ置き、<code>seq</code> の順で全員の結果を 1 つに決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>）</li>
+        <li>持ち主が二重になっても編集を失わないよう、ジャーナルの書き込みを <code>epoch</code> の条件でフェンスします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）</li>
+        <li>WASM とネイティブで同じ結果を出すため、レイアウトの計算を決定的にし、一致の CI で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0054-wasm-native-parity-and-bundle-budgets.md">ADR-0054</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>任意の遅延・切断・持ち主の交代の列で全員が収束することを、収束のシミュレーターで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+        <li>ジャーナルから作り直した状態がチェックポイントとバイト単位で一致することを、本番の影で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+        <li>読めない人に名前・サムネイル・中身が漏れる経路を表にし、4 つの主体で結合テストします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>編集の SLO を「開く」「確定」「伝わる」「持ち主の回復」に分け、二重に数えないように定義しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>結果を変える規則は文書のフラグでファイルごとに切り替え、戻せない書き込みの解禁は PM の判断を記録します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>大阪への切り替えでは、ジャーナルの世代で上書きを防ぎ、東京が戻った後に取り戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>参照画像の更新と許容の値の変更はエージェントに任せず、差の画像を見て Dev が承認し、値は QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>変更の適用の規則は <code>doc-model</code> の crate にだけ書かせ、触れた PR では <code>parity</code> と収束のシミュレーター（1 万の列）を回させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+        <li>eval で「確定を速くせよ」にジャーナルに書く前に確定を返さないことを求め、確定の順序やフェンスのタスクは 1 件の失敗でマージを止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">確定した編集をどう守るか</p><p class="ctx">前提：Document Server はメモリで順序を決める。他の人への反映は p99 250ms 以内</p><div class="opts"><button>チェックポイントだけで守る</button><button>確定の後でジャーナルに書く</button><button>ジャーナルに書いてから確定する</button></div><div class="why"><p>この設計は「ジャーナルに書いてから確定する」を選びました。ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：永続化の基盤が Aurora・DynamoDB・S3 の 3 つになる。確定の時間に、ジャーナルの書き込みが加わる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>チェックポイントだけで守る</strong>：数十秒分の編集を、プロセスの障害で失ってもよいとき</li><li><strong>確定の後でジャーナルに書く</strong>：確定の速さを優先し、落ちる直前の編集を失ってもよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">古い持ち主の書き込みをどう止めるか</p><p class="ctx">前提：ファイルの持ち主が入れ替わる途中で、古い持ち主がまだジャーナルに書くことがある</p><div class="opts"><button>割り当ての項目を条件で見る</button><button>Put の条件だけで守る</button><button>ジャーナルの epoch を条件で見る</button></div><div class="why"><p>この設計は「ジャーナルの epoch を条件で見る」を選びました。ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md">ADR-0024</a>）</p><p class="cost">引き受けたコスト：トランザクションは書き込みの単位を 2 倍使い、1 ファイルの書き込みの上限が約半分になる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>割り当ての項目を条件で見る</strong>：持ち主の正本を 1 か所に置き、ジャーナルに別の項目を足したくないとき</li><li><strong>Put の条件だけで守る</strong>：持ち主の入れ替わりの途中の書き足しが、起きない構成のとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">ファイルをどのサーバーで持つか</p><p class="ctx">前提：1 つのファイルの持ち主は、いつも 1 つだけ。規模に応じてサーバーを増やす</p><div class="opts"><button>一貫性ハッシュで持ち主を決める</button><button>割り当ての表で持ち主を決める</button><button>1 台に全ファイルを置く</button></div><div class="why"><p>この設計は「割り当ての表で持ち主を決める」を選びました。Router の割り当てで、ファイルごとに持ち主と世代の番号（epoch）を決める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0005-tenancy-and-document-routing.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：Router の正本（DynamoDB）が止まると、新しくファイルを開けない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>一貫性ハッシュで持ち主を決める</strong>：持ち主が一時的に重なってもよく、割り当ての正本を持ちたくないとき</li><li><strong>1 台に全ファイルを置く</strong>：ファイルが少なく、1 台のメモリに収まる規模のとき</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 855" role="img" aria-label="同時編集をどう統合するか：ファイルごとの中央のサーバーが順序を決め、プロパティ単位の LWW で合わせる。確定した編集をどう守るか：ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く。古い持ち主の書き込みをどう止めるか：ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる。ファイルをどのサーバーで持つか：Router の割り当てで、ファイルごとに持ち主と世代の番号（epoch）を決める。キャンバスをどう描くか：WASM の中の自前のエンジンで描き、WebGL2 を必須、WebGPU を使えるときに使う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">同時編集をどう統合す</text><text x="4" y="92" style="font-size:15px" class="dm-q">るか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ファイルごとの中央のサーバーが順序を決</text><text x="198" y="98" style="font-size:15px">め、プロパティ単位の LWW で合わせる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× OT</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× ファイル全体を CRDT（Yjs・Automerge・Loro）</text><text x="190" y="188" style="font-size:13px" class="dm-rej">で持つ</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">同じプロパティへの同時の変更では片方</text><text x="532" y="97" style="font-size:14px">が消える。長いオフラインの編集はでき</text><text x="532" y="116" style="font-size:14px">ず、人が多いファイルはホットスポット</text><text x="532" y="135" style="font-size:14px">になる</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">確定した編集をどう守</text><text x="4" y="253" style="font-size:15px" class="dm-q">るか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">ジャーナル（DynamoDB）に書いてから確</text><text x="198" y="259" style="font-size:15px">定を返し、定期的に S3 へチェックポイン</text><text x="198" y="279" style="font-size:15px">トを書く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× チェックポイントだけ</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 確定はメモリへの適用の後にし、ジャーナルは非</text><text x="190" y="369" style="font-size:13px" class="dm-rej">同期で書く</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">永続化の基盤が Aurora・DynamoDB・</text><text x="532" y="258" style="font-size:14px">S3 の 3 つになる。確定の時間に、ジ</text><text x="532" y="277" style="font-size:14px">ャーナルの書き込みが加わる</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">古い持ち主の書き込み</text><text x="4" y="434" style="font-size:15px" class="dm-q">をどう止めるか</text><rect x="186" y="398" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">ジャーナルのフェンスの項目（epoch）を、</text><text x="198" y="440" style="font-size:15px">TransactWriteItems の条件で確かめる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md"><text x="494" y="466" text-anchor="end" class="dm-adr">ADR-0024 →</text></a><text x="190" y="496" style="font-size:13px" class="dm-rej">× Router の割り当ての項目を条件で確かめる</text><text x="190" y="513" style="font-size:13px" class="dm-rej">× Put の条件だけで守る</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">トランザクションは書き込みの単位を 2</text><text x="532" y="439" style="font-size:14px">倍使い、1 ファイルの書き込みの上限が</text><text x="532" y="458" style="font-size:14px">約半分になる</text><line x1="0" y1="530" x2="800" y2="530" class="dm-rule"/><text x="4" y="558" style="font-size:15px" class="dm-q">ファイルをどのサーバー</text><text x="4" y="578" style="font-size:15px" class="dm-q">で持つか</text><rect x="186" y="542" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="564" style="font-size:15px">Router の割り当てで、ファイルごとに持</text><text x="198" y="584" style="font-size:15px">ち主と世代の番号（epoch）を決める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0005-tenancy-and-document-routing.md"><text x="494" y="610" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="640" style="font-size:13px" class="dm-rej">× 一貫性ハッシュで持ち主を決める</text><text x="190" y="657" style="font-size:13px" class="dm-rej">× 1 台に全ファイルを置く</text><rect x="520" y="542" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="564" style="font-size:14px">Router の正本（DynamoDB）が止まる</text><text x="532" y="583" style="font-size:14px">と、新しくファイルを開けない</text><line x1="0" y1="674" x2="800" y2="674" class="dm-rule"/><text x="4" y="702" style="font-size:15px" class="dm-q">キャンバスをどう描く</text><text x="4" y="722" style="font-size:15px" class="dm-q">か</text><rect x="186" y="686" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="708" style="font-size:15px">WASM の中の自前のエンジンで描き、</text><text x="198" y="728" style="font-size:15px">WebGL2 を必須、WebGPU を使えるときに</text><text x="198" y="748" style="font-size:15px">使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0004-gpu-rendering-in-wasm.md"><text x="494" y="774" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="804" style="font-size:13px" class="dm-rej">× Canvas 2D や SVG・DOM で描く</text><text x="190" y="821" style="font-size:13px" class="dm-rej">× 既存の 2D のエンジン（CanvasKit、Vello な</text><text x="190" y="838" style="font-size:13px" class="dm-rej">ど）</text><rect x="520" y="686" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="708" style="font-size:14px">テキストの整形・改行・フォントのフォー</text><text x="532" y="727" style="font-size:14px">ルバックを自前で持つ。サーバーの描画</text><text x="532" y="746" style="font-size:14px">は CPU なので遅い</text></svg>
+      <svg viewBox="0 0 800 855" role="img" aria-label="同時編集をどう統合するか：ファイルごとの中央のサーバーが順序を決め、プロパティ単位の LWW で合わせる。確定した編集をどう守るか：ジャーナル（DynamoDB）に書いてから確定を返し、定期的に S3 へチェックポイントを書く。古い持ち主の書き込みをどう止めるか：ジャーナルのフェンスの項目（epoch）を、TransactWriteItems の条件で確かめる。ファイルをどのサーバーで持つか：Router の割り当てで、ファイルごとに持ち主と世代の番号（epoch）を決める。キャンバスをどう描くか：WASM の中の自前のエンジンで描き、WebGL2 を必須、WebGPU を使えるときに使う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">同時編集をどう統合</text><text x="4" y="92" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ファイルごとの中央のサーバーが順序を</text><text x="198" y="98" style="font-size:15px">決め、プロパティ単位の LWW で合わせる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× OT</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× ファイル全体を CRDT（Yjs・Automerge・</text><text x="190" y="188" style="font-size:13px" class="dm-rej">Loro）で持つ</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">同じプロパティへの同時の変更では片方</text><text x="532" y="97" style="font-size:14px">が消える。長いオフラインの編集はでき</text><text x="532" y="116" style="font-size:14px">ず、人が多いファイルはホットスポット</text><text x="532" y="135" style="font-size:14px">になる</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">確定した編集をどう</text><text x="4" y="253" style="font-size:15px" class="dm-q">守るか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">ジャーナル（DynamoDB）に書いてから</text><text x="198" y="259" style="font-size:15px">確定を返し、定期的に S3 へ</text><text x="198" y="279" style="font-size:15px">チェックポイントを書く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× チェックポイントだけ</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 確定はメモリへの適用の後にし、ジャーナルは</text><text x="190" y="369" style="font-size:13px" class="dm-rej">非同期で書く</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">永続化の基盤が Aurora・DynamoDB・</text><text x="532" y="258" style="font-size:14px">S3 の 3 つになる。確定の時間に、</text><text x="532" y="277" style="font-size:14px">ジャーナルの書き込みが加わる</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">古い持ち主の書き込み</text><text x="4" y="434" style="font-size:15px" class="dm-q">をどう止めるか</text><rect x="186" y="398" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">ジャーナルのフェンスの項目（epoch）を、</text><text x="198" y="440" style="font-size:15px">TransactWriteItems の条件で確かめる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0024-journal-items-and-fencing.md"><text x="494" y="466" text-anchor="end" class="dm-adr">ADR-0024 →</text></a><text x="190" y="496" style="font-size:13px" class="dm-rej">× Router の割り当ての項目を条件で確かめる</text><text x="190" y="513" style="font-size:13px" class="dm-rej">× Put の条件だけで守る</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">トランザクションは書き込みの単位を 2</text><text x="532" y="439" style="font-size:14px">倍使い、1 ファイルの書き込みの上限が</text><text x="532" y="458" style="font-size:14px">約半分になる</text><line x1="0" y1="530" x2="800" y2="530" class="dm-rule"/><text x="4" y="558" style="font-size:15px" class="dm-q">ファイルをどの</text><text x="4" y="578" style="font-size:15px" class="dm-q">サーバーで持つか</text><rect x="186" y="542" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="564" style="font-size:15px">Router の割り当てで、ファイルごとに</text><text x="198" y="584" style="font-size:15px">持ち主と世代の番号（epoch）を決める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0005-tenancy-and-document-routing.md"><text x="494" y="610" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="640" style="font-size:13px" class="dm-rej">× 一貫性ハッシュで持ち主を決める</text><text x="190" y="657" style="font-size:13px" class="dm-rej">× 1 台に全ファイルを置く</text><rect x="520" y="542" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="564" style="font-size:14px">Router の正本（DynamoDB）が</text><text x="532" y="583" style="font-size:14px">止まると、新しくファイルを開けない</text><line x1="0" y1="674" x2="800" y2="674" class="dm-rule"/><text x="4" y="702" style="font-size:15px" class="dm-q">キャンバスをどう</text><text x="4" y="722" style="font-size:15px" class="dm-q">描くか</text><rect x="186" y="686" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="708" style="font-size:15px">WASM の中の自前のエンジンで描き、</text><text x="198" y="728" style="font-size:15px">WebGL2 を必須、WebGPU を使えるとき</text><text x="198" y="748" style="font-size:15px">に使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0004-gpu-rendering-in-wasm.md"><text x="494" y="774" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="804" style="font-size:13px" class="dm-rej">× Canvas 2D や SVG・DOM で描く</text><text x="190" y="821" style="font-size:13px" class="dm-rej">× 既存の 2D のエンジン（CanvasKit、Vello</text><text x="190" y="838" style="font-size:13px" class="dm-rej">など）</text><rect x="520" y="686" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="708" style="font-size:14px">テキストの整形・改行・フォントの</text><text x="532" y="727" style="font-size:14px">フォールバックを自前で持つ。サーバー</text><text x="532" y="746" style="font-size:14px">の描画は CPU なので遅い</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">2 人が同時に同じ図形を触ると、どちらが勝つのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>ファイルを「ノード → プロパティ → 値」に分け、ぶつかるのは同じノードの同じプロパティだけにします。順序はファイルごとに 1 つのサーバーが決めます。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>色の変更と移動が同時に来ても、両方が残る理由を説明できる</li><li>確定を返す前にジャーナルへ書く理由を説明できる</li><li>同時の変更で、片方の値が消える場面を挙げられる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -517,6 +1047,7 @@
       <dt id="g-fracindex">分数インデックス</dt><dd>並びを、前後の値の「間」をいつでも作れる鍵で表す方法。挿入で他の要素の鍵を変えない。</dd>
       <dt id="g-changeset">ChangeSet</dt><dd>1 つの利用者の操作に当たる変更のまとまり。全部当たるか、全部拒否されるか（原子的）。</dd>
       <dt id="g-docserver">Document Server</dt><dd>1 つのファイルをメモリに持ち、変更の順序を決め、検証し、ジャーナルに書いて配る Rust のサーバー。</dd>
+      <dt id="g-router">Router</dt><dd>ファイルごとに持ち主の Document Server と世代の番号（<code>epoch</code>）を割り当てるサービス。割り当ての正本は DynamoDB にある。</dd>
       <dt id="g-gateway">Gateway</dt><dd>WebSocket の接続を終端し、Document Server へ中継し、配信を各接続へ分けるサーバー。</dd>
       <dt id="g-journal">ジャーナル</dt><dd>チェックポイントより後に確定した変更の追記のログ。DynamoDB に置く。</dd>
       <dt id="g-groupcommit">group commit</dt><dd>短い間にたまった複数の変更を、1 回の書き込みにまとめて永続化すること。</dd>
@@ -543,6 +1074,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/intent.md">intent.md</a>（約 11 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">ADR-0002</a>（約 8 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">multiplayer.md</a> の 6・7 節（約 7 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -563,6 +1095,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

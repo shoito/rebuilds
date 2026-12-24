@@ -22,9 +22,15 @@ date: 2026-10-10
 1 を採用する。表は [cart-and-checkout.md](../architecture/cart-and-checkout.md) の 7 節。
 
 - 行の並びと条件は ADR-0005 の草案のままにする。上から順に評価し、最初に一致した行を使う。
+
+> 2026-12-23 の注記：11 行の前に行 0 を足し、12 行にした。今の試行ではない `attempt` の結果は、チェックアウトを変えない。成功なら、その試行の決済だけを取り消すか返金する。以前は試行を比べていなかったので、前の試行の遅れた `canceled` が今の試行を閉じ、買い手がそのまま払うと、注文も返金もなかった（[cart-and-checkout.md](../architecture/cart-and-checkout.md) の 7.2 節）。
+
 - 「取り直せた」は、同じ品目を、元の枠 → 他の枠（[ADR-0021](0021-inventory-slot-probing-and-rebalance.md)）→ 他の拠点（[ADR-0022](0022-location-selection-and-lock-order.md)）の順に試して、全行が取れたこととする。一部の行だけ取れたときは取り直せないとする（注文を分けない）。
 - 割引の使用の回数（[ADR-0034](0034-discount-usage-counters.md)）と 1 人あたりの上限（[ADR-0026](0026-bot-defense-and-purchase-limits.md)）は、行 7・8・10 で引き当てが戻されていたら取り直しを試し、取れなくても注文を作る。超過の印（`over_limit_reasons`）を注文に付け、事業者に示す。
 - `expired` への遷移：照合の処理が、`payment_pending` のまま送信から 60 分を超えたチェックアウトを照会し、提供者の結果が「支払いなし・セッションの期限切れ」なら、セッションを取り消し、引き当てを戻して `expired` にする。この遷移は決定表の外の、照合の処理の規則である。
+
+> 2026-12-23 の注記：もう 1 つ足した。5 回目の試行が失敗か取り消しなら、`attempt` を上げずに `expired` にする（行 4）。以前は 6 に上げようとして、1〜5 だけを許す CHECK に断られた（[cart-and-checkout.md](../architecture/cart-and-checkout.md) の 7.2 節）。
+
 - 照会の結果が「不明・処理中」の間は行 3 で待つ。照会の予定は [ADR-0036](0036-payment-webhook-inbox-and-inquiry-schedule.md)。
 
 ### 他の案を選ばなかった理由
@@ -39,5 +45,5 @@ date: 2026-10-10
 
 ## Confirmation
 
-- 表駆動テスト：DT-CHK-001 の全 11 行（`DT-CHK-001 #1`〜`#11`）。
+- 表駆動テスト：DT-CHK-001 の全 12 行（`DT-CHK-001 #0`〜`#11`）。
 - 性質ベーステスト：PROP-CHK-001〜004。全行に到達することを生成器で確かめる（[quality.md](../quality.md) の 2.2.1 節 B）。

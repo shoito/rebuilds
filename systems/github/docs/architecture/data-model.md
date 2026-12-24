@@ -22,10 +22,10 @@
 | 通知 | [data-model/notifications.md](data-model/notifications.md) | 9 |
 | App・OAuth・Webhook | [data-model/apps-and-webhooks.md](data-model/apps-and-webhooks.md) | 15 |
 | 検索 | [data-model/search.md](data-model/search.md) | 5 |
-| 連携・監査・削除 | [data-model/platform.md](data-model/platform.md) | 6 |
+| 連携・監査・削除・措置 | [data-model/platform.md](data-model/platform.md) | 7 |
 | Aurora の外（Git・Valkey・S3・索引・Event） | [data-model/non-relational.md](data-model/non-relational.md) | — |
 
-合計 140 テーブル。ER 図は領域ごとの 15 と全体の 1 の、計 16。Packages は MVP の外（[intent.md](../intent.md) の Non-goals）なので持たない。
+合計 141 テーブル。ER 図は領域ごとの 15 と全体の 1 の、計 16。Packages は MVP の外（[intent.md](../intent.md) の Non-goals）なので持たない。
 
 ## 1. 置き場所
 
@@ -92,7 +92,7 @@ RLS は使わない。持ち主（ユーザー・Organization）は「テナン�
 - 利用者が消せて復元できるもの（リポジトリ）と、見えなくしてから消すもの（Issue・コメント・リリース）は `deleted_at` を持つ論理削除にする。一覧の索引は `WHERE deleted_at IS NULL` の部分索引にする。
 - リポジトリは 90 日の後、消去のジョブが関係する行・S3・索引・複製を消す。Issue・コメントは日次の消去で消す（[ADR-0030](../decisions/0030-data-retention-and-deletion.md)）。
 - 消去の対象は `repo_id`（と `network_id`）を持つテーブルの一覧としてスキーマの定義から得る。CI で消し漏れを検査する。
-- アカウントの削除は、行を `users.state = 'deleted'` にして個人情報を消し、他人のリポジトリに残る書き込みの作者を ghost（`users.kind = 'ghost'` の 1 行）に付け替える。
+- アカウントと Organization の削除は、依頼から 7 日待つ。待つ間は `deletion_records` の行だけを持ち、ほかは変えない。消し始めたら、アカウントは、行を `users.state = 'deleted'` にして個人情報を消し、他人のリポジトリに残る書き込みの作者を ghost（`users.kind = 'ghost'` の 1 行）に付け替える。
 - 削除の記録と名前の予約は [data-model/platform.md](data-model/platform.md) と [data-model/repositories.md](data-model/repositories.md) にある。
 
 ### 2.5 暗号化
@@ -126,7 +126,7 @@ RLS は使わない。持ち主（ユーザー・Organization）は「テナン�
 
 ### 2.7 トランザクションの規則
 
-- **outbox は、元の変更と同じトランザクションで書く。** push の確定は `repository_checksums`・`push_events`・`outbox` を 1 つのトランザクションで書く（[git-storage.md](git-storage.md) の 5.2 節）。
+- **outbox は、元の変更と同じトランザクションで書く。** push の確定は `repository_checksums`・`push_events`・`outbox` を 1 つのトランザクションで書く。マージなら `pull_request_merges` も一緒に書く（[git-storage.md](git-storage.md) の 5.2 節）。
 - **権限の属性の変更と `search_exclusions` は同じトランザクション**（[ADR-0015](../decisions/0015-search-permission-filtering.md)）。
 - **権限の変更と `permission_epochs` の世代の更新は同じトランザクション**（[identity-and-permissions.md](identity-and-permissions.md) の 9 節）。
 - **管理の操作と `audit_events` は同じトランザクション**（[ADR-0029](../decisions/0029-audit-log.md)）。
@@ -150,10 +150,10 @@ erDiagram
     repository_networks ||--|{ repositories : "groups"
     repository_networks ||--|{ network_replicas : "placed on"
     storage_nodes ||--o{ network_replicas : "hosts"
-    repositories ||--o{ repository_checksums : "has one"
+    repositories ||--|| repository_checksums : "has one"
     repositories ||--o{ repository_refs : "mirrors"
     repositories ||--o{ issues : "has"
-    issues ||--o{ pull_requests : "0 or 1"
+    issues ||--o| pull_requests : "0 or 1"
     pull_requests ||--o{ pull_request_reviews : "has"
     repositories ||--o{ rulesets : "has"
     repositories ||--o{ check_runs : "has"
@@ -169,7 +169,7 @@ erDiagram
     repositories ||--o{ audit_events : "records"
 ```
 
-- `issues` と `pull_requests` は 1 対 0..1（`pull_requests.issue_id` が主キー）。`repositories` と `repository_checksums` は 1 対 1。どちらも図の記法の制約で `||--o{` で描いた。
+- `issues` と `pull_requests` は 1 対 0..1（`pull_requests.issue_id` が主キー）。`repositories` と `repository_checksums` は 1 対 1。
 
 ## 4. 横断の不変条件
 
@@ -177,19 +177,20 @@ erDiagram
 
 | # | 不変条件 | 守る仕組み | 出典 |
 | --- | --- | --- | --- |
-| 1 | 成功を返した push は、2 つ以上の複製の ref と `repository_checksums.checksum` に反映されている | 3 相の手順。2 票以上の `ok` と 2 つ以上の `ack` の後に DB を確定し、その後にだけ成功を返す | [ADR-0006](../decisions/0006-ref-update-consensus.md)、[git-storage.md](git-storage.md) の 5 節 |
+| 1 | 成功を返した push は、2 つ以上の複製の ref と `repository_checksums.checksum` に反映されている | 3 相の手順。2 票以上の `ok` と、今も `healthy` の複製の 2 つ以上の `ack` の後に DB を確定し、その後にだけ成功を返す | [ADR-0006](../decisions/0006-ref-update-consensus.md)、[git-storage.md](git-storage.md) の 5 節 |
 | 2 | 同じリポジトリの ref の更新は `version` で全順序を持ち、`push_events` と outbox の `repository.refs_updated` は `version` の順に 1 対 1 | `repository_checksums` の `pending_version` の CAS。確定と outbox を同じトランザクションで書く | [ADR-0006](../decisions/0006-ref-update-consensus.md) |
-| 3 | 修復の後、`healthy` の複製のチェックサムは DB の `checksum` と等しい。読み取りは DB と一致する複製からだけ返す | 読み取りの要求にチェックサムを渡し、ノードが `NOT_IN_SYNC` を返す | [git-storage.md](git-storage.md) の 4.3・6 節 |
+| 3 | 修復の後、`healthy` の複製のチェックサムは DB の `checksum` と等しい。読み取りは DB と一致する複製からだけ返す | 比べた後に push が入っていないときだけ `healthy` と書く。読み取りの要求に、writer から読んだチェックサムを渡し、ノードが `NOT_IN_SYNC` を返す | [git-storage.md](git-storage.md) の 4.3・6 節 |
 | 4 | 1 つのネットワークの複製は、異なる 3 つの AZ の 3 つのノードにある。同じネットワークのリポジトリは同じノードにある | 配置の関数。`network_replicas` の書き込みは配置の関数だけが行う | [ADR-0007](../decisions/0007-fork-network-object-sharing.md) |
 | 5 | 1 つのネットワークの公開の種類は 1 つ（`repository_networks.visibility_class` と、属するリポジトリの `visibility` が一致する） | 公開の種類の変更は、ネットワークの分割が済むまで完了にしない | [ADR-0007](../decisions/0007-fork-network-object-sharing.md)、[identity-and-permissions.md](identity-and-permissions.md) の 6 節 |
-| 6 | 非公開のネットワークでは、要求したリポジトリの ref から到達できない objects を、Git・Web・API のどれからも返さない | `gitd` の到達可能性の検査（commit-graph とビットマップ、`(repo_id, checksum, sha)` のキャッシュ） | [ADR-0007](../decisions/0007-fork-network-object-sharing.md) の 2026-09-28 の注記、[git-storage.md](git-storage.md) の 7.2 節 |
+| 6 | 非公開のネットワークでは、要求したリポジトリの ref から到達できない objects を、Git・Web・API のどれからも返さない。例外は、ジョブが自分の実行の `<BRAND>_SHA` を取得するときだけ | `gitd` の到達可能性の検査（commit-graph とビットマップ、`(repo_id, checksum, sha)` のキャッシュ） | [ADR-0007](../decisions/0007-fork-network-object-sharing.md) の 2026-09-28 の注記、[git-storage.md](git-storage.md) の 7.2 節 |
 | 7 | Issue と PR の番号は、リポジトリの中で一意で、再利用しない。失敗した作成で欠番を出さない | `repositories.next_issue_number` を作成のトランザクションの中で `UPDATE ... RETURNING` で進める。`UNIQUE (repo_id, number)`。移動の元の番号は `issue_redirects` に残す | [ADR-0017](../decisions/0017-shared-issue-numbering.md) |
-| 8 | DB の ref・SHA の写し（`repository_refs`、`pull_requests` の SHA、`code_index_state`）は正本ではない。マージの判定は Git の現在の ref で行う | 写しは `version` の順の Event で更新し、飛びは Git から作り直す | [ADR-0005](../decisions/0005-git-as-source-of-truth.md)、[pull-requests.md](pull-requests.md) の 6.2 節 |
+| 8 | DB の ref・SHA の写し（`repository_refs`、`pull_requests` の SHA、`code_index_state`）は正本ではない。マージの判定は Git の現在の ref で行う | Event は合図としてだけ使い、ロックを取ってから Git の今の ref に合わせる | [ADR-0005](../decisions/0005-git-as-source-of-truth.md)、[pull-requests.md](pull-requests.md) の 6.2 節 |
 | 9 | R のテーブルの行は、`can()` が読み取りを許す主体にだけ返る。一覧・検索は前段で絞る | `repo_id` の必須、lint、`accessPredicate`、`canMany`・`filterActorsCanRead` の一致の性質ベーステスト | [ADR-0002](../decisions/0002-repository-permission-model.md)、[ADR-0015](../decisions/0015-search-permission-filtering.md) |
 | 10 | `search_exclusions` の未処理の行のリポジトリ・Issue は、どの検索にも出ない | 権限の属性の変更と同じトランザクションで行を書き、全ての検索が `must_not` に入れる | [ADR-0015](../decisions/0015-search-permission-filtering.md) |
 | 11 | 1 つのジョブは 1 つのランナーにだけ渡る | `workflow_jobs` の状態の条件付き更新 | [ADR-0024](../decisions/0024-job-scheduling-and-fairness.md) |
 | 12 | 受信箱の行は、古いイベントで新しい状態を上書きしない。1 イベントで 1 人に送るメールは最大 1 通 | `notification_inbox.last_event_id` の比較。`notification_deliveries` の主キー | [ADR-0016](../decisions/0016-notification-fanout.md) |
 | 13 | 管理の操作は、成功すれば必ず `audit_events` に 1 件ある | 同じトランザクション。`app` のロールの UPDATE・DELETE の禁止 | [ADR-0029](../decisions/0029-audit-log.md) |
+| 14 | マージで、1 つの PR が base に入るのは 1 回だけ。入った PR は、必ず `merged` になる | `pull_request_merges` を、base の ref の予約・確定・中止と同じトランザクションで決める | [ADR-0006](../decisions/0006-ref-update-consensus.md)、[pull-requests.md](pull-requests.md) の 6.2・8.3 節 |
 
 ## 5. 段階ごとの変化
 

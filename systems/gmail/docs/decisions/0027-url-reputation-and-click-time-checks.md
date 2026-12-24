@@ -33,6 +33,8 @@ date: 2026-10-10
 - 配った後：72 時間、`url_hash`・`url_domain` → `(account_id, message_id)` の索引を持つ。URL が悪い一覧に載ったら、未読で受信箱のものは迷惑メールの箱へ（`post_delivery_phish`）、他は警告の帯。`mailstore` の普通の変更として同期に乗せる。10 万通を超える手当ては運用の確かめを待つ。
 - IMAP のクライアントには開くときの確かめがないことを、設定の画面で示す。
 
+> 2026-12-24 の注記：判定の後、索引に書く前に一覧に載った URL は、判定にも、索引からの探しにも当たらなかった。索引を失った時の手順もなかった。索引に書いた処理が、書いた後に一覧をもう一度見る。索引を失ったら、change log と特徴の記録から作り直す（[attachment-and-url-scanning.md](../architecture/attachment-and-url-scanning.md) の 6.5 節）。
+
 ### 他の案を選ばなかった理由
 
 - **2**：サーバーが利用者の開いたリンクを知る。
@@ -52,6 +54,6 @@ date: 2026-10-10
 
 ## Confirmation
 
-- 性質ベーステスト：PROP-SCAN-004（正規化）、PROP-SCAN-005（`url-check` に届く値）。
+- 性質ベーステスト：PROP-SCAN-004（正規化）、PROP-SCAN-005（`url-check` に届く値）、PROP-SCAN-008（配った後の手当ての取りこぼし）。
 - 結合：配った後の手当てが、JMAP と IMAP の両方の同期で見えること。
 - 監視：`url-check` の p99、手当ての数、誤登録の戻しの数。

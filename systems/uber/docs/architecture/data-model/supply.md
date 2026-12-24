@@ -1,6 +1,6 @@
 # Data model: 供給と事業者
 
-事業者・営業所・車両・ドライバー・書類・保険・事業者の利用者（登録）と、出庫のセッション・点呼・端末の完全性・日本版ライドシェアの運行枠（稼働）。振る舞いの正本は [supply-and-operators.md](../supply-and-operators.md)、決定は [ADR-0026](../../decisions/0026-supply-registry-and-document-verification.md)・[ADR-0027](../../decisions/0027-rideshare-operating-windows.md)・[ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)。規約は [data-model.md](../data-model.md) の 3 節。
+事業者・営業所・車両・ドライバー・書類・保険・事業者の利用者・停止（登録）と、出庫のセッション・点呼・端末の完全性・日本版ライドシェアの運行枠（稼働）。振る舞いの正本は [supply-and-operators.md](../supply-and-operators.md)、決定は [ADR-0026](../../decisions/0026-supply-registry-and-document-verification.md)・[ADR-0027](../../decisions/0027-rideshare-operating-windows.md)・[ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 置き場所はすべて Aurora `core`。Trips の提案の検査が、同じトランザクションでこの表を読む（[ADR-0038](../../decisions/0038-compute-on-fargate-and-data-stores.md)）。
 - **すべての表が `operator_id` を持ち、RLS で事業者ごとに分ける**（[data-model.md](../data-model.md) の 3.3 節）。子の表も親を結合せずに絞れるよう、自分で `operator_id` を持つ。
@@ -26,6 +26,9 @@ erDiagram
     operators ||--o{ documents : "uploads"
     documents ||--o{ driver_licenses : "evidences"
     documents ||--o{ operator_authorizations : "evidences"
+    drivers ||--o{ supply_suspensions : "stopped by (one row per stop)"
+    vehicles ||--o{ supply_suspensions : "stopped by"
+    operators ||--o{ supply_suspensions : "stopped by"
 
     operators {
         uuid id PK
@@ -72,7 +75,14 @@ erDiagram
         text operator_driver_code UK
         bytea phone_e164_enc "pii key"
         text status
-        text suspension_source
+    }
+    supply_suspensions {
+        uuid id PK
+        uuid operator_id FK
+        text subject_type
+        uuid subject_id
+        text source "operator or platform_safety"
+        timestamptz lifted_at
     }
     driver_licenses {
         uuid driver_id PK, FK
@@ -204,7 +214,7 @@ erDiagram
 | `corporate_number` | `text` | NOT NULL | — | 法人番号 13 桁 |
 | `taxi_business_permit_no` | `text` | NOT NULL | — | 一般乗用旅客自動車運送事業の許可の番号 |
 | `invoice_registration_no` | `text` | NULL | — | 適格請求書の登録番号（`T` ＋ 13 桁） |
-| `status` | `text` | NOT NULL | `'applying'` | `applying`・`reviewing`・`active`・`suspended`・`terminated` |
+| `status` | `text` | NOT NULL | `'applying'` | `applying`・`reviewing`・`active`・`terminated`。停止は `supply_suspensions` |
 | `contract_version` | `text` | NULL | — | 代理受領権の付与を含む契約のバージョン |
 | `contract_signed_at` | `timestamptz` | NULL | — | |
 | `collection_model` | `text` | NOT NULL | `'agent_collection'` | `agent_collection`・`operator_merchant`（[ADR-0024](../../decisions/0024-fare-collection-model.md)） |
@@ -294,7 +304,7 @@ erDiagram
 | `photo_doc_id` | `uuid` | NULL | — | 乗客に見せる車の写真（→ `documents`） |
 | `meter_kind` | `text` | NOT NULL | — | `integrated`・`certified_soft`・`none` |
 | `meter_device_id` | `text` | NULL | — | |
-| `status` | `text` | NOT NULL | `'pending_review'` | `pending_review`・`active`・`suspended`・`retired` |
+| `status` | `text` | NOT NULL | `'pending_review'` | `pending_review`・`active`・`retired`。停止は `supply_suspensions` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(id, operator_id)`。UK `(plate_no)`。FK `(office_id, operator_id)` → `offices (id, operator_id)`、`(owner_driver_id, operator_id)` → `drivers (id, operator_id)`。
@@ -317,17 +327,15 @@ erDiagram
 | `phone_e164_enc` | `bytea` | NOT NULL | — | 電話番号。列の暗号化（`pii`） |
 | `phone_hash` | `bytea` | NOT NULL | — | 電話番号の HMAC（ログイン・番号の中継の照合） |
 | `service_kinds` | `text[]` | NOT NULL | — | `taxi`・`rideshare` |
-| `status` | `text` | NOT NULL | `'draft'` | `draft`・`pending_review`・`active`・`suspended`・`expired`・`offboarded` |
-| `suspension_source` | `text` | NULL | — | `operator`・`platform_safety`（安全の担当の停止は事業者が解除できない） |
-| `suspension_reason_code` | `text` | NULL | — | |
+| `status` | `text` | NOT NULL | `'draft'` | 登録の進み：`draft`・`pending_review`・`active`・`offboarded`。停止は `supply_suspensions`、期限切れは書類の期限から求める |
+| `offboarded_at` | `timestamptz` | NULL | — | 登録を解除した時刻（保持の起点） |
 | `employment_kind` | `text` | NOT NULL | `'unknown'` | `employee`・`contractor`・`unknown`（L5。この基盤は判断しない） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `redacted_at` | `timestamptz` | NULL | — | 登録の解除の後の個人の情報の除去 |
 
 - キー：PK `(id)`。UK `(id, operator_id)`。UK `(operator_id, operator_driver_code)`。FK `(office_id, operator_id)` → `offices`。
 - 索引：`(phone_hash)` — ログインと番号の中継の発信の照合（事業者をまたぐので `SECURITY DEFINER` の関数 `resolve_driver_by_phone` だけが引く）。`(operator_id, status)`。
-- CHECK：`status IN (...)`、`(status = 'suspended') = (suspension_source IS NOT NULL)`、`service_kinds <@ ARRAY['taxi','rideshare']`、`cardinality(service_kinds) >= 1`。
-- 更新：`suspension_source = 'platform_safety'` の行を `operator_api` のロールは更新できない（行の方針）。
+- CHECK：`status IN (...)`、`(status = 'offboarded') = (offboarded_at IS NOT NULL)`、`service_kinds <@ ARRAY['taxi','rideshare']`、`cardinality(service_kinds) >= 1`。
 - 保持：`offboarded` から 3 年で `phone_e164_enc`・`display_name` を除き `redacted_at` を入れる（法務の確認待ち（L4））。乗車の記録からの参照のため行は残す。S1 の量：約 2 万行。
 
 ### 2.7 `driver_licenses`
@@ -437,12 +445,33 @@ erDiagram
 | `office_ids` | `uuid[]` | NOT NULL | `'{}'` | `office_manager` の担当の営業所 |
 | `mfa_enrolled` | `boolean` | NOT NULL | `false` | |
 | `saml_subject` | `text` | NULL | — | 大手の事業者の SSO |
-| `status` | `text` | NOT NULL | `'invited'` | `invited`・`active`・`disabled` |
+| `status` | `text` | NOT NULL | `'invited'` | `invited`・`active`・`disabled`（事業者が外した）。この基盤が止める時は `supply_suspensions` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(email)`。UK `(id, operator_id)`。
 - CHECK：`status <> 'active' OR mfa_enrolled OR saml_subject IS NOT NULL`（多要素か SSO が必須）、`role <> 'office_manager' OR cardinality(office_ids) >= 1`。
 - 保持：`disabled` から 1 年（監査ログの行が指すため行は残し、`email` を除く）。S1 の量：数千行。
+
+### 2.12 `supply_suspensions`
+
+事業者・車両・ドライバー・事業者の利用者の停止。1 件 1 行。定義元：supply の 3.2 節、[safety-and-trust.md](../safety-and-trust.md) の 8.1 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `operator_id` | `uuid` | NOT NULL | — | RLS |
+| `subject_type`・`subject_id` | `text`・`uuid` | NOT NULL | — | `operator`・`vehicle`・`driver`・`operator_user` |
+| `source` | `text` | NOT NULL | — | `operator`・`platform_safety` |
+| `kind` | `text` | NOT NULL | — | `work`（配車を止める）・`login`（ログインも止める。乗っ取りの疑い） |
+| `reason_code` | `text` | NOT NULL | — | |
+| `case_ref` | `text` | NULL | — | 元の報告か不正の処置の ID |
+| `suspended_by`・`suspended_at` | `text`・`timestamptz` | NOT NULL | — | |
+| `lifted_by`・`lifted_at` | `text`・`timestamptz` | NULL | — | |
+
+- キー：PK `(id)`。FK `operator_id` → `operators`。索引：`(subject_type, subject_id) WHERE lifted_at IS NULL` — 出庫の可否の判定。
+- CHECK：`subject_type IN (...)`、`source IN (...)`、`kind IN (...)`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。
+- 更新：`source = 'platform_safety'` の行は、`operator_api` のロールで足すことも解くこともできない（行の方針）。解く操作は、行の `id` を指定する。足す・解くトランザクションは、対象の行を `FOR UPDATE` で取ってから、オンラインのセッションの判定をやり直し、`eligibility_ver` を上げる（supply の 4.3 節）。
+- 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（止めた回数）。
 
 ## 3. テーブル（出庫と運行枠）
 

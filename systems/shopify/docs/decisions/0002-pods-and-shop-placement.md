@@ -36,6 +36,9 @@ S3 で 500 万のショップ、注文の最大 5,000 件/秒を見込む（[arc
 
 - **ポッド**は、Aurora PostgreSQL のクラスタ（書き込み 1、読み出し 1 以上）、Valkey、SQS のキューの組、`storefront-renderer`・`storefront-api`・`checkout`・`admin-api`・`workers`・`relay` の ECS のサービス、ALB を持つ。Terraform の 1 つのモジュールから作る。
 - S1 はポッド 4 つと、フラッシュセールの隔離のポッド 1 つ。S2 で 40、S3 で 300 を見込む。ポッドの大きさの上限（ショップの数、書き込みの量）と増やす基準は infrastructure・capacity の領域で決める。
+
+> 2026-12-23 の注記：S1 には、デプロイの見張りのポッド 1 つ（`p00`、最小の大きさ）も置く。[ADR-0011](0011-shop-placement-and-rebalancing.md) で足した。合わせて、共有 4・隔離 1・見張り 1（DOC-030）。
+
 - **全体の面**（`shop-directory`、`identity`、`app-registry`、`waiting-room`、`shop-mover`、`webhook-dispatcher`）はポッドの外に置き、ショップのデータ（商品、注文、買い手）を持たない。
 
 ### 振り分け

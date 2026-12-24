@@ -367,7 +367,7 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `failover_to_osaka`・`failback_to_tokyo`・`drill` |
 | `decided_by` | `text[]` | NOT NULL | — | IC と Ops の責任者 |
 | `steps` | `jsonb` | NOT NULL | `'[]'` | 順の段と時刻 |
-| `loss_ranges` | `jsonb` | NOT NULL | `'{}'` | ポッドごとの失った時刻の範囲 |
+| `loss_ranges` | `jsonb` | NOT NULL | `'{}'` | ポッドごとの失った時刻の範囲。同じ値を `ops.lost_ranges` でポッドへ配る |
 | `started_at`・`finished_at` | `timestamptz` | — | — | |
 
 - キー：PK `dr_event_id`。保持：消さない。S1 の量：数十行。

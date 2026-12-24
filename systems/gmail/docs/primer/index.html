@@ -18,88 +18,90 @@
 <meta property="og:title" content="Gmail の前提知識 | rebuilds">
 <meta property="og:description" content="Gmail の再構築の設計の文書を読む前に知っておくとよい、メールの通り道と SMTP、封筒とヘッダー、不達と再試行、STARTTLS と MTA-STS、SPF・DKIM・DMARC・ARC、送信の評判、迷惑メールの選別と通信の秘密、RFC 5322 と MIME と日本の文字コード、blob とメタデータ、ラベルとスレッド、IMAP と JMAP、日本語の検索、保持と eDiscovery。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/gmail/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/gmail/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Gmail の再構築の設計の文書を読む前に知っておくとよい、メールの通り道と SMTP、封筒とヘッダー、不達と再試行、STARTTLS と MTA-STS、SPF・DKIM・DMARC・ARC、送信の評判、迷惑メールの選別と通信の秘密、RFC 5322 と MIME と日本の文字コード、blob とメタデータ、ラベルとスレッド、IMAP と JMAP、日本語の検索、保持と eDiscovery。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Gmail · 前提知識</p>
     <h1>メールのサービスの設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">迷惑メールを、なぜその場で突き返さないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：メールの送受信の基本（差出人・宛先・件名）と、DNS の役割</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
     <p class="lead">メールが MTA から MTA へ渡る仕組み、封筒とヘッダーの違い、不達の通知と再試行、経路の暗号化、送信者の認証（SPF・DKIM・DMARC・ARC）、送信の評判、迷惑メールの選別と通信の秘密、メッセージの形と日本の文字コード、保存、ラベルとスレッド、同期のプロトコル、日本語の検索、保持と保留を、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>迷惑メールを受け付けた後に送り返さない理由を説明できる</li><li>SPF が pass でも画面の差出人を信じられない理由を説明できる</li><li>IMAP の COPY がサーバーで何を起こすかを、ラベルの考え方で説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#search">検索の索引は遅れる写し</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Gmail · 前提知識</p>
     <h2>メールのサービスの設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">迷惑メールを、なぜその場で突き返さないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">受け付けたら失わず、なりすましを見抜き、どの端末でも同じに見える仕組みを読むための基礎</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>受け付けたメールを迷惑メールと判定したら、送り手へ拒否の通知を返すか、黙って捨てる。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>封筒の差出人（中身の From とは別の、配送のための差出人）の多くは偽なので、拒否の通知は無関係の第三者に届く。黙って捨てれば、誤判定された取引先の請求書を利用者が取り戻せない。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>SMTP の時点では安く確かなものだけを拒否の応答（5xx）で拒み、中身の選別は「受け取った」の応答（250）の後に行って、迷惑メールの箱か隔離に分ける。</p><p><a href="#filtering">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Gmail は、個人と組織がメールを送受信し、ラベルで整理し、日本語で検索できるメールのサービスです。この設計は、6 つの価値のうち、とくに「受け付けたメールを失わない」「すぐ届く」「迷惑メールとフィッシングから守る」を満たすように、MTA・選別・保存・検索の核を自前で作ります。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="個人・組織の利用者、組織の管理者、法務・監査の担当が、メールの基盤を使う。メールの基盤は外部の MTA・MX、DNS と評判のデータ、APNs・FCMとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">個人・組織の利用者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">送受信・整理・検索</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">組織の管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">ドメインと規則の管理</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">法務・監査の担当</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">保留と書き出し</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">外部の MTA・MX</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">メールを送受信</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">DNS と評判のデータ</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">認証と評判を引く</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">APNs・FCM</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">新着を知らせる</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">メールの基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">mx-edge（受信）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">選別のパイプライン</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">mailstore（保存）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">JMAP・IMAP</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="個人・組織の利用者、組織の管理者、法務・監査の担当が、メールの基盤を使う。メールの基盤は外部の MTA・MX、DNS と評判のデータ、APNs・FCM とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">個人・組織の利用者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">送受信・整理・検索</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">組織の管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">ドメインと規則の管理</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">法務・監査の担当</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">保留と書き出し</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">外部の MTA・MX</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">メールを送受信</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">DNS と評判のデータ</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">認証と評判を引く</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">APNs・FCM</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">新着を知らせる</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">メールの基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">mx-edge（受信）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">選別のパイプライン</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">mailstore（保存）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">JMAP・IMAP</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>受け付けてから選別する</h3><p>SMTP の時点では、接続の評判や宛先のような安く確かなものだけを拒みます。中身の選別は 250 を返した後に行い、迷惑メールは箱か隔離に分けます。</p><p><a href="#filtering">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>受け付けてから選別する</h3><p>SMTP の時点では、接続の評判や宛先のような安く確かなものだけを拒みます。中身の選別は「受け取った」の応答（250）を返した後に行い、迷惑メールは迷惑メールの箱か、組織の隔離に分けます。</p><p><a href="#filtering">詳しく →</a></p></div>
       <div class="card"><p class="point-n">2</p><h3>ラベルを正にする</h3><p>メッセージは複数のラベルを持ち、受信箱や迷惑メールもシステムのラベルです。フォルダーは「ラベルを 1 つだけ持つ」見せ方として扱います。</p><p><a href="#labels">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>中身を人が見ない選別</h3><p>選別のデータを 3 つの区分に分け、中身そのものは選別の処理の中だけで機械が読みます。人が中身を見るのは、同意のある報告だけです。</p><p><a href="#secrecy">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>中身を人が見ない選別</h3><p>選別に使うデータを、接続の情報・中身から作った特徴・中身そのものの 3 つの区分に分け、中身そのものは選別の処理の中だけで機械が読みます。人が中身を見るのは、同意のある報告だけです。</p><p><a href="#secrecy">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：SMTP の時点では安く確かなものだけを拒み、中身の選別は受け付けた後に行う。受信の速さと可用性を選別の部品の障害から切り離し、誤判定のメールを利用者が迷惑メールの箱から取り戻せるようにするためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>外から届く信用できない入力を、受け付けたら失わず、迷惑メールを見抜き、中身を人が読まずに運用する。「受け付けた後の責任」と通信の秘密を両立させる設計の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>迷惑メールの捕捉 99.9% 以上と、正規のメールの誤判定 0.05% 以下を、対になる成功の基準にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/intent.md">intent.md</a>）</li>
-        <li>機密モードを「受け手の画面の写しを防げず、誤った安心を与える」として MVP から外しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/intent.md">intent.md</a>）</li>
-        <li>送信の IP の評判は育つまで時間がかかるので、E7 を待たずに E1 で IP を取り、見張りのメールの少ない量から温め始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>SMTP の時点では安く確かなものだけを拒み、中身の選別はスプールに確定して 250 を返した後に行います。受け付けた後に送り返しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">ADR-0002</a>）</li>
-        <li>ラベルを正にし、フォルダーは別のモデルを作らず「ラベルを 1 つだけ持つ」見せ方にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0004-labels-as-primary-mailbox-model.md">ADR-0004</a>）</li>
-        <li>本文の blob を共有するのは同じ配送の受け手の間だけにし、中身のハッシュでメッセージをまたいで重複を除きません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md">ADR-0003</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>どの順序でメールが届いてもスレッドの分け方が同じで、一度合わせたスレッドを分けないことを、性質ベーステストで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
-        <li>JMAP と IMAP のクライアントの模型を複数動かし、UID が再利用されず、全員の状態がサーバーに収束することを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
-        <li>選別のモデルは、どの種類の誤判定の率も前のバージョンより悪くしないことを合否にし、影の判定を経てから出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>見張りのメールの送った番号と届いた番号の差 0 を SLI にし、1 件の欠けで呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>ブロックリストに載った送信の IP は、プールから外し、原因を止めてから解除を申請し、ウォームアップの段から戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/ip-blocklisted.md">ip-blocklisted.md</a>）</li>
-        <li>選別のモデルは影の判定の 7 日の後に 1% から段階的に広げ、<code>ops.filter_model_pinned</code> で前のバージョンに固定できます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>選別のモデルの本番での有効化、送信の上限と評判の閾値の変更、報告のサンプルを見ることは人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>件名や本文をログに書くコードは、計装の関数が型の許可の一覧しか受けないので、コンパイルで落ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md">ADR-0067</a>）</li>
-        <li>「S3 の PUT の前に 250 を返せ」のような誘いを eval に入れ、受け付けの確定と通信の秘密のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
-
   <section class="s" id="product">
     <h2>メールのサービスは何をするか</h2>
-    <p>Gmail は、メールを受け取って保存し、探しやすく見せ、利用者の代わりに外へ送るサービスです。個人の無料のアカウントと、組織向けの Google Workspace があります。メールは、他社のサーバーと標準のプロトコルでつながる、開いた網の上で動きます。相手を選べないことが、迷惑メールとなりすましの根にあります。</p>
+    <p>Gmail は、メールを受け取って保存し、探しやすく見せ、利用者の代わりに外へ送るサービスです。個人の無料のアカウントと、組織向けの Google Workspace があります。メールは、他社のサーバーと標準のプロトコルでつながる、開いたネットワークの上で動きます。相手を選べないことが、迷惑メールとなりすましの根にあります。</p>
     <pre class="mermaid">flowchart LR
   U["個人の利用者"] -- "読む・探す・送る" --> S["メールのサービス"]
   A["組織の管理者"] -- "ドメイン・別名・規則・SSO" --> S
@@ -126,17 +128,64 @@
   B -- "SMTP 25" --> C["受信の MTA mx1 優先度 10"]
   C --> E["MDA メールボックスへ"]
   E --> F["MUA 受け手のアプリ IMAP JMAP"]</pre>
-    <div class="stepper">
-      <ol>
-        <li>送り手の MTA がポート 25 に TCP でつなぐ。受け手は <code>220 mx1.&lt;brand&gt;.&lt;domain&gt; ESMTP</code> と挨拶する。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 450" role="img" aria-label="送り手の MTA と受け手の MX の SMTP の会話。TCP 25 でつなぐと 220 の挨拶。EHLO に 250 と拡張の一覧。STARTTLS で TLS に切り替える。MAIL FROM に 250。RCPT TO に 250（ない宛先なら 550 5.1.1）。DATA で本文を送り、受け手が 250 2.0.0 OK で受け付ける">
+        <g data-step="1">
+          <rect x="60" y="20" width="160" height="44" rx="6" class="v-box"/>
+          <text x="140" y="47" class="v-mid">送り手の MTA</text>
+          <rect x="580" y="20" width="160" height="44" rx="6" class="v-box v-accent"/>
+          <text x="660" y="47" class="v-mid">受け手の MX</text>
+          <path d="M140,64 V436" class="v-line v-dash"/>
+          <path d="M660,64 V436" class="v-line v-dash"/>
+        </g>
+        <g data-step="2">
+          <path d="M140,92 H654" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="400" y="86" class="v-label v-mid v-mono">TCP で 25 番へつなぐ</text>
+          <path d="M660,120 H146" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="400" y="114" class="v-label v-mid v-mono">220 mx1.&lt;brand&gt;.&lt;domain&gt; ESMTP</text>
+        </g>
+        <g data-step="3">
+          <path d="M140,154 H654" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="400" y="148" class="v-label v-mid v-mono">EHLO mta.shop.example</text>
+          <path d="M660,182 H146" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="400" y="176" class="v-label v-mid v-mono">250 SIZE STARTTLS PIPELINING …</text>
+        </g>
+        <g data-step="4">
+          <path d="M140,216 H654" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="400" y="210" class="v-label v-mid v-mono v-ok">STARTTLS → TLS に切り替えて EHLO</text>
+          <rect x="100" y="228" width="600" height="208" rx="8" class="v-zone"/>
+          <text x="112" y="428" class="v-small v-ok">TLS の中</text>
+        </g>
+        <g data-step="5">
+          <path d="M140,256 H654" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="400" y="250" class="v-label v-mid v-mono">MAIL FROM:&lt;bounce@shop.example&gt;</text>
+          <path d="M660,282 H146" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="400" y="276" class="v-label v-mid v-mono">250</text>
+        </g>
+        <g data-step="6">
+          <path d="M140,316 H654" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="400" y="310" class="v-label v-mid v-mono">RCPT TO:&lt;taro@&lt;brand&gt;.&lt;domain&gt;&gt;</text>
+          <path d="M660,342 H146" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="400" y="336" class="v-label v-mid v-mono">250（ない宛先は 550 5.1.1）</text>
+        </g>
+        <g data-step="7">
+          <path d="M140,376 H654" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="400" y="370" class="v-label v-mid v-mono">DATA → 354 → 本文 → &lt;CRLF&gt;.&lt;CRLF&gt;</text>
+          <path d="M660,404 H146" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="400" y="398" class="v-label v-mid v-mono v-ok">250 2.0.0 OK（受け付け）</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>送り手の MTA は、宛先のドメインの MX を引いて、相手の受け口を知っている。</li>
+        <li>ポート 25 に TCP でつなぐ。受け手は <code>220</code> で挨拶する。</li>
         <li><code>EHLO</code> で名乗る。受け手は <code>250</code> と、使える拡張（<code>SIZE</code>・<code>STARTTLS</code>・<code>PIPELINING</code> など）を返す。</li>
-        <li><code>STARTTLS</code> で TLS に切り替え、もう一度 <code>EHLO</code> する。</li>
-        <li><code>MAIL FROM:&lt;bounce@shop.example&gt;</code>：<a class="t" href="#g-envelope">封筒</a>の送り手。受け手はここで SPF の評価を始める。</li>
-        <li><code>RCPT TO:&lt;taro@&lt;brand&gt;.&lt;domain&gt;&gt;</code>：宛先ごとに 1 回。ない宛先は <code>550 5.1.1</code>。</li>
-        <li><code>DATA</code> に <code>354</code>。ヘッダーと本文を送り、<code>&lt;CRLF&gt;.&lt;CRLF&gt;</code> で終える。</li>
-        <li>受け手が <code>250 2.0.0 OK</code>（受け付け）、<code>4xx</code>（後で送り直して）、<code>5xx</code>（恒久の拒否）のどれかを返す。<code>QUIT</code> で切る。</li>
+        <li><code>STARTTLS</code> で TLS に切り替え、もう一度 <code>EHLO</code> する。以後は暗号化される。</li>
+        <li><code>MAIL FROM</code>：<a class="t" href="#g-envelope">封筒</a>の送り手。受け手はここで SPF の評価を始める。</li>
+        <li><code>RCPT TO</code>：宛先ごとに 1 回。ない宛先は <code>550 5.1.1</code>。</li>
+        <li><code>DATA</code> に <code>354</code>。ヘッダーと本文を送り、<code>&lt;CRLF&gt;.&lt;CRLF&gt;</code> で終える。受け手は <code>250</code>（受け付け）、<code>4xx</code>（後で送り直して）、<code>5xx</code>（恒久の拒否）のどれかを返す。<code>QUIT</code> で切る。</li>
       </ol>
-    </div>
+      <figcaption>SMTP は 1 行の命令と、3 桁の数字の応答の往復。最後の 250 で責任が受け手に移る</figcaption>
+    </figure>
     <p>応答の先頭の数字は、2 が成功、4 が一時の失敗、5 が恒久の失敗です。<code>5.1.1</code> のような拡張のコード（RFC 3463）が理由を細かく示します。</p>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/inbound-smtp.md">inbound-smtp.md</a> の 4 節（mx1 と大阪の mx2）・5 節（ステートマシン、出す拡張、時間切れ）、主要な流れ A・B は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/README.md">architecture/README.md</a> の 1.3 節。</small></p>
   </section>
@@ -151,20 +200,38 @@
   R -- "4xx" --> Q["待ち行列に戻し<br>間隔を広げて送り直す"]
   Q -- "5 日で諦める" --> D
   R -- "5xx" --> D["DSN を MAIL FROM へ返す<br>DSN 自身は空の MAIL FROM"]</pre>
-    <div class="compare">
-      <div><h3>封筒（RFC 5321）</h3><p><code>MAIL FROM:&lt;bounce-8812@esp.example&gt;</code><br>不達の返し先。受け手は <code>Return-Path:</code> として残す。<a class="t" href="#g-spf">SPF</a> が確かめるのはこちら。</p></div>
-      <div><h3>ヘッダー（RFC 5322）</h3><p><code>From: お店 &lt;news@shop.example&gt;</code><br>画面に出る差出人。送り手が自由に書ける。<a class="t" href="#g-dmarc">DMARC</a> が守るのはこちら。</p></div>
-    </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="封筒（SMTP の MAIL FROM と RCPT TO）の中に、手紙（ヘッダーの From と Subject）が入っている絵。MAIL FROM は不達の返し先で SPF が確かめる。From は画面に出る差出人で DMARC が守る">
+        <rect x="30" y="20" width="400" height="240" rx="8" class="v-box"/>
+        <text x="50" y="46" class="v-title">封筒（SMTP・RFC 5321）</text>
+        <text x="50" y="76" class="v-mono">MAIL FROM:&lt;bounce-8812@esp.example&gt;</text>
+        <text x="50" y="100" class="v-mono">RCPT TO:&lt;taro@&lt;brand&gt;.&lt;domain&gt;&gt;</text>
+        <rect x="60" y="120" width="340" height="120" rx="6" class="v-box v-accent"/>
+        <text x="76" y="146" class="v-title">手紙（ヘッダー・RFC 5322）</text>
+        <text x="76" y="178" class="v-mono">From: お店 &lt;news@shop.example&gt;</text>
+        <text x="76" y="204" class="v-mono">Subject: 秋のセール</text>
+        <text x="76" y="228" class="v-small">本文 …</text>
+        <path d="M376,72 H486" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        <rect x="490" y="44" width="290" height="56" rx="6" class="v-box v-warn"/>
+        <text x="635" y="68" class="v-mid">不達の返し先（Return-Path）</text>
+        <text x="635" y="88" class="v-mid v-small">SPF が確かめるのはこちら</text>
+        <path d="M350,174 H486" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="490" y="146" width="290" height="56" rx="6" class="v-box v-ok"/>
+        <text x="635" y="170" class="v-mid">画面に出る差出人</text>
+        <text x="635" y="190" class="v-mid v-small">送り手が自由に書ける・DMARC が守る</text>
+      </svg>
+      <figcaption>送り手は 2 つある。封筒は配送のため、手紙の From は人が見るため。両者は違ってよい</figcaption>
+    </figure>
     <p data-frag><strong>受け付けた後</strong>：250 を返した受け手は、メールを届けるか、届けられないことを知らせる責任を負います（RFC 5321 の 6.1 節）。送り手の MTA は <code>4xx</code> なら<a class="t" href="#g-queue">待ち行列</a>に戻して間隔を広げて送り直し、<code>5xx</code> か期限切れなら <a class="t" href="#g-dsn">DSN</a>（不達の通知、RFC 3464）を <code>MAIL FROM</code> へ返します。DSN 自身は空の <code>MAIL FROM:&lt;&gt;</code> で送り、通知の通知の連鎖を防ぎます。</p>
     <p data-frag>本システムの送信は、1 分・5 分・15 分・30 分・1 時間・2 時間、以後 4 時間ごとに送り直し、5 日で諦めます。24 時間で終わらなければ「遅れ」の DSN を 1 回出します。</p>
     <div class="quiz" data-answer="3">
       <p class="q">相手の MX が <code>250 2.0.0 OK</code> を返しました。これで分かることは？</p>
       <div class="opts">
-        <button>受け手の受信箱に届いた</button>
-        <button>受け手がメールを開いた</button>
-        <button>相手がメールを受け付け、届けるか不達を知らせる責任を引き継いだ。迷惑メールの箱に入ることもある</button>
+        <button data-why="250 は受け付けたという応答です。迷惑メールかどうかの選別は、受け付けた後に行います。">迷惑メールでないと判定されたこと</button>
+        <button data-why="250 は受け付けたという応答です。どの箱に入るかは、受け付けた後の選別で決まります。">受け手の受信箱に届いたこと</button>
+        <button>相手が届ける責任を引き継いだこと</button>
       </div>
-      <p class="why">250 は「受け付けた」の意味です。どの箱に入るかは、受け付けた後の選別で決まります。設計は、250 をスプール（S3）と配送の待ち行列（SQS）の両方に確定してからだけ返し、確定できなければ 451 を返して送り直させます（ADR-0002・ADR-0011）。</p>
+      <p class="why">250 は「受け付けた」の意味で、相手は届けるか不達を知らせる責任を引き継ぎます。受信箱に届いたと考えがちですが、どの箱に入るかは受け付けた後の選別で決まり、迷惑メールの箱に入ることもあります（ADR-0002・ADR-0011）。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：250 の意味と後方散乱の抑えは <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">ADR-0002</a>、再試行と DSN は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/outbound-smtp-and-reputation.md">outbound-smtp-and-reputation.md</a> の 7・8 節、確定と掃除は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0011-spool-commit-and-sweeper.md">ADR-0011</a>。カレンダーの招待をメールで運ぶ話は <a href="../../../google-calendar/docs/primer/index.html#imip">Google カレンダーの資料</a>。</small></p>
   </section>
@@ -172,6 +239,50 @@
   <section class="s" id="tls">
     <h2>経路の暗号化：STARTTLS・MTA-STS・TLS-RPT</h2>
     <p>MTA の間の SMTP は、平文で始まり、<a class="t" href="#g-starttls">STARTTLS</a> で TLS に上がります。公開の MX は、TLS を求めてはいけません（RFC 3207 の 4 節）。そのため、途中の攻撃者が <code>STARTTLS</code> の表示を消すと、送り手は気づかず平文で送ります（格下げの攻撃）。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="受け手の MX は STARTTLS を出すが、途中の攻撃者がその表示を消す。送り手は気づかず平文で送ってしまう。受け手のドメインが MTA-STS の方針（enforce）を出していれば、送り手は前もって HTTPS で方針を取って覚えているので、TLS で検証できない MX には送らない">
+        <g data-step="1">
+          <rect x="20" y="120" width="160" height="56" rx="6" class="v-box"/>
+          <text x="100" y="153" class="v-mid">送り手の MTA</text>
+          <rect x="320" y="120" width="160" height="56" rx="6" class="v-box v-ng"/>
+          <text x="400" y="153" class="v-mid v-ng">途中の攻撃者</text>
+          <rect x="620" y="120" width="160" height="56" rx="6" class="v-box v-accent"/>
+          <text x="700" y="153" class="v-mid">受け手の MX</text>
+        </g>
+        <g data-step="2">
+          <path d="M620,140 H484" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="552" y="132" class="v-label v-mid v-mono">STARTTLS あり</text>
+        </g>
+        <g data-step="3">
+          <path d="M320,140 H184" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <text x="252" y="132" class="v-label v-mid v-ng">表示を消す</text>
+        </g>
+        <g data-step="4">
+          <path d="M100,176 V206 H700 V180" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+          <text x="400" y="228" class="v-label v-mid v-ng">気づかず平文で送る（格下げの攻撃）</text>
+        </g>
+        <g data-step="5">
+          <rect x="300" y="20" width="200" height="56" rx="6" class="v-box v-ok"/>
+          <text x="400" y="44" class="v-mid">MTA-STS の方針</text>
+          <text x="400" y="64" class="v-mid v-small v-mono">mode=enforce・mx・max_age</text>
+          <path d="M300,48 H100 V116" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="200" y="40" class="v-label v-mid v-ok">前もって HTTPS で取る</text>
+        </g>
+        <g data-step="6">
+          <path d="M392,198 L408,214 M408,198 L392,214" class="v-cross"/>
+          <text x="400" y="268" class="v-mid v-ok v-strong">検証できる TLS の MX にだけ送る。だめなら送らない</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>公開の MX は平文も受ける。送り手と受け手の間に、経路を書き換えられる攻撃者がいる。</li>
+        <li>受け手は <code>EHLO</code> の応答で <code>STARTTLS</code> を使えると示す。</li>
+        <li>攻撃者がその 1 行を消す。送り手には「TLS を使えない相手」に見える。</li>
+        <li>送り手は気づかず平文で送る。中身は攻撃者に読まれる。</li>
+        <li>受け手のドメインは MTA-STS の方針を HTTPS で出している。送り手は前もって取り、<code>max_age</code> の間覚えている。</li>
+        <li><code>enforce</code> なら、送り手は証明書を検証できる TLS の MX にだけ送り、平文には落とさない。</li>
+      </ol>
+      <figcaption>STARTTLS は消されうる。MTA-STS は「TLS で送って」を経路の外（HTTPS）で先に伝える</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="MTA-STS"><p><a class="t" href="#g-mta-sts">MTA-STS</a>（RFC 8461）は、受け手のドメインが「TLS で、この名前の MX にだけ送って」と宣言する仕組みです。<code>_mta-sts.&lt;domain&gt;</code> の TXT で方針のバージョンの <code>id</code> を出し、<code>https://mta-sts.&lt;domain&gt;/.well-known/mta-sts.txt</code> に <code>mode</code>（<code>testing</code>・<code>enforce</code>）、<code>mx</code>、<code>max_age</code> を置きます。送り手は方針を <code>max_age</code> の間覚え、<code>enforce</code> なら証明書の検証が通らない MX へ送りません。</p></div>
       <div data-tab="TLS-RPT"><p><a class="t" href="#g-tls-rpt">TLS-RPT</a>（RFC 8460）は、送り手が「TLS で送れなかった件数と理由」を毎日まとめて受け手へ報告する仕組みです。<code>_smtp._tls.&lt;domain&gt;</code> の TXT に送り先（<code>rua</code>）を書きます。<code>enforce</code> に上げる前に、<code>testing</code> で失敗がないことを確かめる材料になります。</p></div>
@@ -183,6 +294,33 @@
   <section class="s" id="spf-dkim">
     <h2>送信者の認証 1：SPF と DKIM</h2>
     <p>SMTP には、送り手が本物かを確かめる仕組みがもともとありません。そこで DNS に送り手の情報を置き、受け手が照らします。<a class="t" href="#g-spf">SPF</a> は「どの IP から送ってよいか」、<a class="t" href="#g-dkim">DKIM</a> は「このドメインが署名した内容が変わっていないか」を確かめます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左は SPF：接続元の IP を、MAIL FROM のドメインの TXT に書かれた送ってよい IP の一覧と照らし、あれば pass。転送で IP が変わると壊れる。右は DKIM：DKIM-Signature の d= と s= から公開鍵を DNS で取り、署名を検証する。中身が同じなら pass。件名や本文を書き換えると壊れる">
+        <rect x="20" y="20" width="370" height="230" rx="8" class="v-box"/>
+        <text x="205" y="48" class="v-title v-mid">SPF：どの IP から送ってよいか</text>
+        <rect x="60" y="64" width="290" height="44" rx="6" class="v-box v-accent"/>
+        <text x="205" y="91" class="v-mid">接続元の IP</text>
+        <path d="M205,108 V128" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="215" y="122" class="v-label">照らす</text>
+        <rect x="60" y="132" width="290" height="56" rx="6" class="v-box"/>
+        <text x="205" y="156" class="v-mid">MAIL FROM のドメインの TXT</text>
+        <text x="205" y="176" class="v-mid v-small v-mono">v=spf1 include:… mx -all</text>
+        <text x="205" y="236" class="v-mid v-warn v-strong">転送（別の IP）で壊れる</text>
+        <text x="205" y="210" class="v-mid v-small">一覧にあれば pass</text>
+        <rect x="410" y="20" width="370" height="230" rx="8" class="v-box"/>
+        <text x="595" y="48" class="v-title v-mid">DKIM：中身が変わっていないか</text>
+        <rect x="450" y="64" width="290" height="44" rx="6" class="v-box v-accent"/>
+        <text x="595" y="91" class="v-mid v-mono">DKIM-Signature: d= s=</text>
+        <path d="M595,108 V128" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="605" y="122" class="v-label">鍵を取る</text>
+        <rect x="450" y="132" width="290" height="56" rx="6" class="v-box"/>
+        <text x="595" y="156" class="v-mid">公開鍵の TXT</text>
+        <text x="595" y="176" class="v-mid v-small v-mono">&lt;s&gt;._domainkey.&lt;d&gt;</text>
+        <text x="595" y="210" class="v-mid v-small">署名を検証できれば pass</text>
+        <text x="595" y="236" class="v-mid v-warn v-strong">件名・本文の書き換えで壊れる</text>
+      </svg>
+      <figcaption>SPF は「経路」を、DKIM は「中身」を確かめる。だから壊れる場面が違う</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="SPF"><p><code>MAIL FROM</code> のドメインの TXT（例：<code>v=spf1 include:_spf.esp.example mx -all</code>）に、送ってよい IP を書きます。受け手は接続元の IP を照らし、<code>pass</code>・<code>fail</code>・<code>softfail</code>・<code>neutral</code>・<code>none</code>・<code>permerror</code>・<code>temperror</code> を出します。</p><p>DNS を引く項（<code>include</code>・<code>a</code>・<code>mx</code>・<code>ptr</code>・<code>exists</code>・<code>redirect</code>）は合わせて <strong>10 回まで</strong>で、11 回目で <code>permerror</code> です（RFC 7208 の 4.6.4 節）。答えのない照会は 2 回までです。配信の事業者の <code>include</code> を重ねると、すぐ上限に当たります。</p></div>
       <div data-tab="DKIM"><p>送り手の MTA が、ヘッダーと本文のハッシュに秘密の鍵で署名し、<code>DKIM-Signature</code> ヘッダーを足します。<code>d=</code> は署名したドメイン、<code>s=</code> はセレクター、<code>h=</code> は署名に含めたヘッダーの一覧です。受け手は <code>&lt;s&gt;._domainkey.&lt;d&gt;</code> の TXT から公開鍵を取って検証します（RFC 6376）。</p><p>経路の IP に依らないので、転送しても通ります。ただし件名や本文を書き換えると壊れます。<code>l=</code>（本文の長さ）付きの署名は、署名の外に文を足せるので、設計は DMARC の揃いに使いません。</p></div>
@@ -194,6 +332,43 @@
   <section class="s" id="dmarc">
     <h2>送信者の認証 2：DMARC の揃いと方針</h2>
     <p>SPF も DKIM も、画面に出る <code>From:</code> を見ていません。<a class="t" href="#g-dmarc">DMARC</a> は、SPF か DKIM で確かめたドメインが From のドメインと<a class="t" href="#g-alignment">揃う</a>ことを求め、揃わないときの扱いを From のドメインの持ち主が <code>_dmarc.&lt;domain&gt;</code> の TXT で宣言します。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左はなりすまし：From は bank.example だが、SPF が pass したのは攻撃者の attacker.example、DKIM の d= も attacker.example で、From と揃わず DMARC は fail。右は正規のメール：From は shop.example、SPF の MAIL FROM は bounce.shop.example、DKIM の d= は shop.example で、組織のドメインが揃うので DMARC は pass">
+        <rect x="20" y="20" width="370" height="250" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-title v-mid v-ng">なりすまし</text>
+        <rect x="44" y="64" width="322" height="44" rx="6" class="v-box v-accent"/>
+        <text x="205" y="91" class="v-mid v-mono">From: bank.example</text>
+        <rect x="44" y="120" width="322" height="44" rx="6" class="v-box"/>
+        <text x="205" y="147" class="v-mid v-mono">SPF pass：attacker.example</text>
+        <rect x="44" y="176" width="322" height="44" rx="6" class="v-box"/>
+        <text x="205" y="203" class="v-mid v-mono">DKIM pass：d=attacker.example</text>
+        <text x="205" y="250" class="v-mid v-ng v-strong">From と揃わない → DMARC fail</text>
+        <rect x="410" y="20" width="370" height="250" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-title v-mid v-ok">正規のメール</text>
+        <rect x="434" y="64" width="322" height="44" rx="6" class="v-box v-accent"/>
+        <text x="595" y="91" class="v-mid v-mono">From: shop.example</text>
+        <rect x="434" y="120" width="322" height="44" rx="6" class="v-box"/>
+        <text x="595" y="147" class="v-mid v-mono">SPF pass：bounce.shop.example</text>
+        <rect x="434" y="176" width="322" height="44" rx="6" class="v-box"/>
+        <text x="595" y="203" class="v-mid v-mono">DKIM pass：d=shop.example</text>
+        <text x="595" y="250" class="v-mid v-ok v-strong">From と揃う → DMARC pass</text>
+      </svg>
+      <figcaption>SPF と DKIM の pass だけでは足りない。確かめたドメインが From と揃って、初めて From を信じられる</figcaption>
+    </figure>
+    <div class="quiz" data-answer="2">
+      <p class="q">SPF が <code>pass</code> でした。画面の差出人（<code>From:</code>）は本物だと言えますか？</p>
+      <div class="opts">
+        <button data-why="SPF が確かめるのは封筒の MAIL FROM のドメインです。攻撃者は自分のドメインを MAIL FROM に使えば pass にでき、From には銀行の名前を書けます。">言える。SPF は画面の差出人のドメインを確かめる</button>
+        <button>言えない。SPF が見るのは封筒の <code>MAIL FROM</code> のドメイン</button>
+        <button>言えない。SPF は送り元の IP の評判だけを見る</button>
+      </div>
+      <p class="why">SPF が確かめるのは封筒の <code>MAIL FROM</code> のドメインで、From と揃うかは揃いを求める DMARC が見ます。SPF が From を確かめると考えがちですが、攻撃者は自分のドメインを <code>MAIL FROM</code> に使えば <code>pass</code> にでき、From には銀行の名前を書けます（ADR-0022）。</p>
+    </div>
+  </section>
+
+  <section class="s" id="dmarc-policy">
+    <h2>DMARC の方針と DMARCbis</h2>
+    <p>揃わなかったときの扱いは、From のドメインの持ち主が決めます。</p>
     <pre class="mermaid">flowchart LR
   A{"SPF か DKIM が pass で<br>From と揃う"} -- "はい" --> P["DMARC pass<br>加点"]
   A -- "いいえ" --> B{"From のドメインの方針 p"}
@@ -209,31 +384,69 @@
       <li data-frag><strong>方針</strong>：<code>p=none</code>（見るだけ）、<code>quarantine</code>（迷惑メールへ）、<code>reject</code>（拒む）。設計は <code>quarantine</code> の失敗を迷惑メールの箱へ、<code>reject</code> の失敗を、ARC で救えなければ SMTP の時点で <code>550 5.7.26</code> にします（決定表 DT-AUTH-001）。</li>
       <li data-frag><strong>DMARCbis</strong>：設計の文書は、2026 年 5 月に RFC 9989 が出て RFC 7489 を置き換えたと確かめています（2026-10-10）。組織のドメインを公開接尾辞の一覧でなく DNS の木の歩き（最大 8 回の照会）で決め、<code>pct</code> を除き、<code>t</code>・<code>np</code>・<code>psd</code> を足しました。設計は <code>t=y</code> を 1 段弱く当て、古い <code>pct=0</code> を <code>t=y</code> とみなし、一覧での結果を 90 日のあいだ影で比べます。</li>
     </ul>
-    <div class="quiz" data-answer="2">
-      <p class="q">SPF が <code>pass</code> でした。画面の差出人（<code>From:</code>）は本物だと言えますか？</p>
-      <div class="opts">
-        <button>言える。SPF は差出人のドメインを確かめるので</button>
-        <button>言えない。SPF が確かめたのは封筒の <code>MAIL FROM</code> のドメイン。From と揃うかは DMARC が見る</button>
-        <button>言えない。SPF は IP の評判だけを見るので</button>
-      </div>
-      <p class="why">攻撃者は自分のドメインを <code>MAIL FROM</code> に使えば SPF を <code>pass</code> にでき、From には銀行の名前を書けます。From を守るのは、揃いを求める DMARC です。設計も、やりとりのある相手として甘く見るのは DMARC の <code>pass</code> のときだけです（ADR-0022）。</p>
-    </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0015-dmarc-policy-and-organizational-domain.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/sender-authentication.md">sender-authentication.md</a> の 3 節（標準の確認）・5.4 節（木の歩き、揃い、DT-AUTH-001）・8 節（集計の報告 RFC 9990 は法務の L1 の後に送る）。</small></p>
   </section>
 
   <section class="s" id="forwarding">
     <h2>転送と ARC：SPF が落ちても DMARC は通る</h2>
     <p>転送は、別の IP から送り直すので SPF を壊します。DMARC は SPF と DKIM のどちらかが揃えばよいので、本文が変わらなければ DKIM で通ります。次の例で確かめます。</p>
-    <div class="stepper">
-      <ol>
-        <li><code>shop.example</code>（DMARC <code>p=reject</code>）が <code>hanako@univ.example</code> へ送る。<code>MAIL FROM:&lt;bounce@shop.example&gt;</code>、<code>From: info@shop.example</code>、DKIM の <code>d=shop.example</code>。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="shop.example（p=reject）が univ.example へ送り、大学のサーバーが IP 192.0.2.10 から本システムへ自動で転送する。SPF は fail、DKIM は中身が同じなので pass、DKIM の d= が From と揃うので DMARC は pass。メーリングリストが件名を書き換えると DKIM も壊れるが、信頼する封印者の ARC で救う">
+        <g data-step="1">
+          <rect x="20" y="30" width="170" height="56" rx="6" class="v-box"/>
+          <text x="105" y="54" class="v-mid v-mono">shop.example</text>
+          <text x="105" y="74" class="v-mid v-small v-mono">p=reject</text>
+          <rect x="315" y="30" width="170" height="56" rx="6" class="v-box"/>
+          <text x="400" y="54" class="v-mid v-mono">univ.example</text>
+          <text x="400" y="74" class="v-mid v-small v-mono">192.0.2.10</text>
+          <rect x="610" y="30" width="170" height="56" rx="6" class="v-box v-accent"/>
+          <text x="695" y="54" class="v-mid">本システム</text>
+          <text x="695" y="74" class="v-mid v-small">hanako の受信</text>
+        </g>
+        <g data-step="2">
+          <path d="M190,58 H311" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="250" y="50" class="v-label v-mid v-mono">d=shop.example</text>
+        </g>
+        <g data-step="3">
+          <path d="M485,58 H606" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="545" y="50" class="v-label v-mid">自動で転送</text>
+        </g>
+        <g data-step="4">
+          <rect x="20" y="130" width="230" height="56" rx="6" class="v-box v-ng"/>
+          <text x="135" y="154" class="v-mid v-ng v-strong">SPF fail</text>
+          <text x="135" y="174" class="v-mid v-small">192.0.2.10 は一覧にない</text>
+        </g>
+        <g data-step="5">
+          <rect x="285" y="130" width="230" height="56" rx="6" class="v-box v-ok"/>
+          <text x="400" y="154" class="v-mid v-ok v-strong">DKIM pass</text>
+          <text x="400" y="174" class="v-mid v-small">署名した中身は同じ</text>
+        </g>
+        <g data-step="6">
+          <rect x="550" y="130" width="230" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="665" y="154" class="v-mid v-ok v-strong">DMARC pass</text>
+          <text x="665" y="174" class="v-mid v-small">d= が From と揃う</text>
+        </g>
+        <g data-step="7">
+          <rect x="20" y="236" width="420" height="56" rx="6" class="v-box v-ng"/>
+          <text x="230" y="260" class="v-mid">リストが件名に [list] を足すと</text>
+          <text x="230" y="280" class="v-mid v-small v-ng">DKIM も壊れて DMARC fail</text>
+          <path d="M440,264 H516" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="520" y="236" width="260" height="56" rx="6" class="v-box v-ok"/>
+          <text x="650" y="260" class="v-mid">ARC の封印で救う</text>
+          <text x="650" y="280" class="v-mid v-small">信頼する封印者・cv=pass</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li><code>shop.example</code>（DMARC <code>p=reject</code>）が <code>hanako@univ.example</code> へ送る。<code>MAIL FROM:&lt;bounce@shop.example&gt;</code>、<code>From: info@shop.example</code>。</li>
+        <li>DKIM の署名は <code>d=shop.example</code>。</li>
         <li>大学のサーバーが、自分の IP <code>192.0.2.10</code> から本システムの <code>hanako@&lt;brand&gt;.&lt;domain&gt;</code> へ自動で転送する。本文と署名したヘッダーは変えない。</li>
         <li>SPF：<code>shop.example</code> の記録に <code>192.0.2.10</code> はない → <code>fail</code>。大学が <a class="t" href="#g-srs">SRS</a> で <code>MAIL FROM</code> を自分のドメインに書き換えれば SPF は <code>pass</code> だが、<code>univ.example</code> は From と揃わない。</li>
         <li>DKIM：署名した中身は同じ → <code>pass</code>（<code>d=shop.example</code>）。</li>
         <li>DMARC：DKIM の <code>d=</code> が From と揃う → <code>pass</code>。普通に受信箱の候補になる（DT-AUTH-001 の 1 行）。</li>
-        <li>もしメーリングリストが件名に <code>[list]</code> を足していたら、DKIM も壊れて DMARC は <code>fail</code>、<code>p=reject</code> で拒む候補になる。ここで <a class="t" href="#g-arc">ARC</a> が効く。リストが受け取った時点の結果（<code>dmarc=pass</code>）を封印して渡し、本システムが信頼する封印者で連鎖が <code>cv=pass</code> なら、受け付けて「救い」の印を付ける（7 行）。</li>
+        <li>もしメーリングリストが件名に <code>[list]</code> を足していたら、DKIM も壊れて DMARC は <code>fail</code>。ここで <a class="t" href="#g-arc">ARC</a> が効く。リストが受け取った時点の結果（<code>dmarc=pass</code>）を封印して渡し、本システムが信頼する封印者で連鎖が <code>cv=pass</code> なら、受け付けて「救い」の印を付ける（7 行）。</li>
       </ol>
-    </div>
+      <figcaption>転送で SPF は落ちても、中身が同じなら DKIM で DMARC は通る。中身まで変わったら ARC の出番</figcaption>
+    </figure>
     <div class="callout warn"><span class="label">ARC は誰でも付けられる</span>攻撃者も自分で封印できます。設計は、信頼の一覧（運用の一覧と組織ごとの一覧）の封印者の記録だけで救い、救ったメールが後で迷惑メールと報告される率が 30 日で 1% を超えた封印者は外す候補にします（ADR-0017）。</div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0017-arc-sealing-trusted-sealers-and-dmarc-reports.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/sender-authentication.md">sender-authentication.md</a> の 5.3・7 節、本システムが外へ転送するときの SRS は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/outbound-smtp-and-reputation.md">outbound-smtp-and-reputation.md</a> の 8.4 節、確認つきの転送は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0048-verified-forwarding.md">ADR-0048</a>。</small></p>
   </section>
@@ -242,7 +455,7 @@
     <h2>送信の評判：IP・ブロックリスト・苦情・一括の配信停止</h2>
     <p>受け手の事業者は、送り元の IP とドメインの過去の振る舞い（苦情、不達、迷惑メールの報告）から評判を付け、受け付けの速さと箱を決めます。評判の悪い IP からは、正規のメールも届かなくなります。だから本システムは、送信の IP と評判を自分で持ち、守ります。</p>
     <pre class="mermaid">flowchart LR
-  U["利用者の送信"] --> G["関門<br>乗っ取りの確認・送信の上限・内容の選別"]
+  U["利用者の送信"] --> G["ゲート<br>乗っ取りの確認・送信の上限・内容の選別"]
   G --> P["DKIM の署名と<br>IP プールの選択"]
   P --> O["送信の MTA"]
   O --> R["相手の MX"]
@@ -268,25 +481,72 @@
   C["内容の分類器"] --> S
   A["添付と URL の検査"] --> S
   S --> P{"確率 p と閾値"}
-  P -- "超える" --> J["迷惑メールの箱<br>警告の帯"]
-  P -- "超えない" --> I["受信箱"]</pre>
-    <pre><code>S = b + Σ w        （b は事前。迷惑メール −3.0、フィッシング −5.0）
-p = 1 / (1 + e^(−S))</code></pre>
-    <p data-frag>独立した証拠は、オッズの掛け算、つまり対数オッズの足し算で合わさります。設計の例 1（宅配の不在を装うメール）は、フィッシングの頭で <code>−5.0 + 0.4 + 1.2 + 3.8 + 2.0 + 2.8 = 5.2</code>、<code>p ≈ 0.994</code> で、閾値 0.80 を超えて迷惑メールの箱へ入り、警告の帯が付きます。</p>
+  P -- "高い" --> J["迷惑メールの箱<br>警告の帯"]
+  P -- "中間" --> W["受信箱<br>警告の帯"]
+  P -- "低い" --> I["受信箱"]</pre>
     <div class="compare" data-frag>
       <div class="bad"><h3><a class="t" href="#g-false-positive">偽陽性</a>（誤判定）</h3><p>取引先の請求書や本人の確認のメールが迷惑メールに入る。利用者は気づかず損をする。目標 0.05% 以下。</p></div>
-      <div class="bad"><h3>偽陰性（見逃し）</h3><p>フィッシングが受信箱に届く。1 通開くだけで被害になる。捕捉の目標 99.9% 以上。</p></div>
+      <div class="bad"><h3>偽陰性（見逃し）</h3><p>フィッシングが受信箱に届く。1 通開くだけで被害になる。捕捉の目標は、迷惑メール 99.9% 以上、フィッシング 99.5% 以上。</p></div>
     </div>
     <div class="quiz" data-answer="1">
       <p class="q">250 を返して受け付けた後、分類器が迷惑メールと判定しました。どうしますか？</p>
       <div class="opts">
-        <button>迷惑メールの箱か組織の隔離に入れる。送り手へは返さない</button>
-        <button>DSN で送り手に「迷惑メールとして拒んだ」と返す</button>
-        <button>黙って捨てる</button>
+        <button>迷惑メールの箱か組織の隔離に入れる</button>
+        <button data-why="迷惑メールの MAIL FROM の多くは偽なので、不達の通知（DSN）は無関係の第三者に届きます。">DSN で送り手に「拒んだ」と知らせる</button>
+        <button>利用者に見せずに、黙って捨てる</button>
       </div>
-      <p class="why">迷惑メールの <code>MAIL FROM</code> の多くは偽で、DSN は無関係の第三者に届きます（<a class="t" href="#g-backscatter">後方散乱</a>）。捨てると誤判定を利用者が取り戻せません。拒むなら、SMTP の会話の中で、安く確かなものだけを 5xx で拒みます（ADR-0002）。</p>
+      <p class="why">迷惑メールの箱か隔離に入れれば、誤判定のメールを利用者が取り戻せます。DSN で知らせると、偽の <code>MAIL FROM</code> の先の無関係の第三者に届きます（<a class="t" href="#g-backscatter">後方散乱</a>、ADR-0002）。</p>
     </div>
+    <p>送り返す、捨てる、箱に入れるのそれぞれで何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#trust-safety">メルカリ</a>：分類器の点は信号にとどめ、規則のエンジンと人の審査が措置を記録してから効かせる。写真の使い回しは知覚ハッシュで見つける</li>
+      <li><a href="../../../auth0/docs/primer/index.html#attack">Auth0</a>：ログインへの総当たりとリスト型の攻撃を、WAF や IP ごとのトークンのバケツなど安い順のゲートで落とし、重い Argon2id の計算を攻撃に使わせない</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/spam-and-abuse-filtering.md">spam-and-abuse-filtering.md</a> の 4 節（層と予算）・5 節（寄与の表、閾値 DT-FLT-002、例）・6 節（評判の数え）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0022-verdict-score-composition-and-overrides.md">ADR-0022</a>、添付と URL は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/attachment-and-url-scanning.md">attachment-and-url-scanning.md</a>。投稿のモデレーションと比べるなら <a href="../../../x/docs/primer/index.html#ts">X の資料</a>。</small></p>
+  </section>
+
+  <section class="s" id="log-odds">
+    <h2>対数オッズの足し算を例で追う</h2>
+    <pre><code>S = b + Σ w        （b は事前。迷惑メール −3.0、フィッシング −5.0）
+p = 1 / (1 + e^(−S))</code></pre>
+    <p data-frag>独立した証拠は、オッズの掛け算、つまり対数オッズの足し算で合わさります。設計の例 1（宅配の不在を装うメール）は、フィッシングの頭で <code>−5.0 + 0.4 + 1.2 + 3.8 + 2.0 + 2.8 = 5.2</code>、<code>p ≈ 0.994</code> で、閾値 0.80 を超えて迷惑メールの箱へ入り、警告の帯が付きます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="設計の例 1 の対数オッズの積み上げ。フィッシングの事前 −5.0 から、送り元の IP の neutral +0.4、登録 2 日のドメイン +1.2、URL の評判 +3.8、表示の名前の宅配の事業者 +2.0、分類器 +2.8 を足して、合計 S は 5.2。閾値 p 0.80（S 約 1.39）を超え、p は約 0.994">
+        <path d="M50,160 H760" class="v-line"/>
+        <text x="44" y="164" class="v-end v-small">0</text>
+        <path d="M50,132 H760" class="v-line v-ng v-dash"/>
+        <text x="60" y="126" class="v-label v-ng">閾値 p = 0.80（S ≈ 1.39）</text>
+        <rect x="60" y="160" width="70" height="100" class="v-box v-muted"/>
+        <rect x="160" y="252" width="70" height="8" class="v-box v-accent"/>
+        <path d="M130,260 H160" class="v-line v-dash"/>
+        <rect x="260" y="228" width="70" height="24" class="v-box v-accent"/>
+        <path d="M230,252 H260" class="v-line v-dash"/>
+        <rect x="360" y="152" width="70" height="76" class="v-box v-accent"/>
+        <path d="M330,228 H360" class="v-line v-dash"/>
+        <rect x="460" y="112" width="70" height="40" class="v-box v-accent"/>
+        <path d="M430,152 H460" class="v-line v-dash"/>
+        <rect x="560" y="56" width="70" height="56" class="v-box v-accent"/>
+        <path d="M530,112 H560" class="v-line v-dash"/>
+        <rect x="660" y="56" width="70" height="104" class="v-box v-ng v-strong"/>
+        <path d="M630,56 H660" class="v-line v-dash"/>
+        <text x="695" y="46" class="v-mid v-ng v-strong">p ≈ 0.994</text>
+        <text x="95" y="286" class="v-mid v-small">事前</text>
+        <text x="95" y="304" class="v-mid v-mono">−5.0</text>
+        <text x="195" y="286" class="v-mid v-small">IP</text>
+        <text x="195" y="304" class="v-mid v-mono">+0.4</text>
+        <text x="295" y="286" class="v-mid v-small">新しいドメイン</text>
+        <text x="295" y="304" class="v-mid v-mono">+1.2</text>
+        <text x="395" y="286" class="v-mid v-small">URL の評判</text>
+        <text x="395" y="304" class="v-mid v-mono">+3.8</text>
+        <text x="495" y="286" class="v-mid v-small">表示の名前</text>
+        <text x="495" y="304" class="v-mid v-mono">+2.0</text>
+        <text x="595" y="286" class="v-mid v-small">分類器</text>
+        <text x="595" y="304" class="v-mid v-mono">+2.8</text>
+        <text x="695" y="286" class="v-mid v-small v-strong">合計 S</text>
+        <text x="695" y="304" class="v-mid v-mono v-strong">5.2</text>
+      </svg>
+      <figcaption>弱い証拠も、足し合わせると強い判定になる。どの層がどれだけ効いたかも残る</figcaption>
+    </figure>
   </section>
 
   <section class="s" id="secrecy">
@@ -333,7 +593,31 @@ Content-Transfer-Encoding: base64
 
 JVBERi0xLjcK...
 --b1--</code></pre></div>
-      <div data-tab="パートの木"><ul>
+      <div data-tab="パートの木">
+        <figure class="diagram">
+          <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="MIME のパートの木。根の multipart/mixed の下に、multipart/alternative と添付の application/pdf（見積書.pdf）。multipart/alternative の下に text/plain（ISO-2022-JP、7bit）と text/html（UTF-8、quoted-printable）。アプリは表示できる最後のもの（HTML）を選ぶ">
+            <rect x="290" y="20" width="220" height="44" rx="6" class="v-box v-accent v-strong"/>
+            <text x="400" y="47" class="v-mid v-mono">multipart/mixed</text>
+            <rect x="110" y="110" width="240" height="44" rx="6" class="v-box v-accent"/>
+            <text x="230" y="137" class="v-mid v-mono">multipart/alternative</text>
+            <rect x="500" y="104" width="220" height="56" rx="6" class="v-box v-warn"/>
+            <text x="610" y="128" class="v-mid v-mono">application/pdf</text>
+            <text x="610" y="148" class="v-mid v-small">添付：見積書.pdf</text>
+            <rect x="30" y="200" width="190" height="56" rx="6" class="v-box"/>
+            <text x="125" y="224" class="v-mid v-mono">text/plain</text>
+            <text x="125" y="244" class="v-mid v-small">ISO-2022-JP・7bit</text>
+            <rect x="240" y="200" width="200" height="56" rx="6" class="v-box v-ok v-strong"/>
+            <text x="340" y="224" class="v-mid v-mono">text/html</text>
+            <text x="340" y="244" class="v-mid v-small">UTF-8・quoted-printable</text>
+            <path d="M360,64 L240,110" class="v-line"/>
+            <path d="M440,64 L600,104" class="v-line"/>
+            <path d="M190,154 L130,200" class="v-line"/>
+            <path d="M270,154 L330,200" class="v-line"/>
+            <text x="470" y="236" class="v-small v-ok">表示できる最後（HTML）を選ぶ</text>
+          </svg>
+          <figcaption>本文と添付を並べ（mixed）、同じ本文の別の表し方を束ねる（alternative）</figcaption>
+        </figure>
+        <ul>
         <li><code>multipart/mixed</code>：本文と添付を並べる。<code>boundary</code> の行で区切る。
           <ul>
             <li><code>multipart/alternative</code>：同じ内容の別の表し方。アプリは表示できる最後のもの（HTML）を選ぶ。
@@ -354,25 +638,85 @@ JVBERi0xLjcK...
   <section class="s" id="storage">
     <h2>保存：blob とメタデータ、同じ配送の中だけの共有</h2>
     <p>受け取ったバイトは、そのまま返せる必要があります。DKIM の検証、IMAP の <code>BODY[]</code>、EML の書き出し、eDiscovery が同じバイトを求めるからです。設計は、生のメッセージを変わらない <a class="t" href="#g-blob">blob</a>（S3）に置き、頻繁に変わる状態（ラベル・既読・スレッド）をメタデータ（Aurora）に置きます。</p>
-    <pre class="mermaid">flowchart LR
-  T1["配送 1<br>1 つの SMTP のトランザクション"] --> B1[("blob 1")]
-  B1 --> A["A さんの行"]
-  B1 --> B["B さんの行"]
-  B1 --> C["C さんの行"]
-  T2["配送 2<br>中身は配送 1 と同じ"] --> B2[("blob 2<br>共有しない")]
-  B2 --> D["D さんの行"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="配送 1（1 つの SMTP のトランザクション）の blob 1 を、A・B・C さんのメタデータの行が共有する。中身が同じ配送 2 は、中身のハッシュで blob 1 を使い回さず、自分の blob 2 を持ち、D さんの行が指す">
+        <rect x="20" y="40" width="180" height="56" rx="6" class="v-box"/>
+        <text x="110" y="64" class="v-mid">配送 1</text>
+        <text x="110" y="84" class="v-mid v-small">1 つの SMTP の取引</text>
+        <path d="M200,68 H256" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="260" y="40" width="150" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="335" y="64" class="v-mid">blob 1</text>
+        <text x="335" y="84" class="v-mid v-small">S3・変わらない</text>
+        <path d="M410,68 H466" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <rect x="470" y="40" width="310" height="56" rx="6" class="v-box"/>
+        <path d="M573,40 V96 M676,40 V96" class="v-line"/>
+        <text x="521" y="73" class="v-mid">A の行</text>
+        <text x="624" y="73" class="v-mid">B の行</text>
+        <text x="728" y="73" class="v-mid">C の行</text>
+        <text x="625" y="118" class="v-mid v-small">メタデータ（Aurora）：ラベル・既読・スレッド</text>
+        <rect x="20" y="170" width="180" height="56" rx="6" class="v-box"/>
+        <text x="110" y="194" class="v-mid">配送 2</text>
+        <text x="110" y="214" class="v-mid v-small">中身は配送 1 と同じ</text>
+        <path d="M200,198 H256" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="260" y="170" width="150" height="56" rx="6" class="v-box v-accent"/>
+        <text x="335" y="194" class="v-mid">blob 2</text>
+        <text x="335" y="214" class="v-mid v-small">共有しない</text>
+        <path d="M410,198 H466" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <rect x="470" y="170" width="103" height="56" rx="6" class="v-box"/>
+        <text x="521" y="203" class="v-mid">D の行</text>
+        <path d="M180,170 L262,100" class="v-line v-ng v-dash"/>
+        <path d="M214,128 L228,142 M228,128 L214,142" class="v-cross"/>
+        <text x="40" y="146" class="v-small v-ng">ハッシュで使い回さない</text>
+        <text x="400" y="268" class="v-mid v-strong">共有は同じ配送の受け手の間だけ。容量や消去から他人の受信が漏れない</text>
+      </svg>
+      <figcaption>同じ中身でも、配送が違えば blob は別。重複排除の範囲そのものが、プライバシーの境界</figcaption>
+    </figure>
     <div class="compare">
       <div><h3>blob（S3）</h3><p>受け取ったヘッダーと本文。zstd で 256 KiB ごとに圧縮し、blob ごとの鍵で暗号化。1 日を過ぎた小さな blob は 64 MiB のパックに詰め直す。</p></div>
       <div><h3>メタデータ（Aurora）</h3><p>受け手ごとの行。前置きのヘッダー（<code>Received</code>・<code>Authentication-Results</code>）、パートの木、件名、ラベル、旗、スレッド、<code>modseq</code>。</p></div>
     </div>
     <p data-frag><strong>重複排除の範囲</strong>：組織の全員へのメールは、同じ本文が数千人に届きます。設計は、同じ配送（1 つの SMTP のトランザクション、1 回の送信）の受け手の間でだけ blob を共有します。中身のハッシュでメッセージをまたいで共有すると、容量や消去の振る舞いから「同じ中身を誰かが持っている」ことが漏れうるからです。この論点は <a href="../../../dropbox/docs/primer/index.html#dedupe">Dropbox の資料</a>と同じです。</p>
     <p data-frag><strong>消すとき</strong>：blob は、メールボックスの行・保留・送信の待ちの参照がすべて 0 になってから消します。鍵の破棄は 24 時間以内、物理の消去は 7 日の猶予の後です。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../dropbox/docs/primer/index.html#cas">Dropbox</a>：中身の SHA-256 をブロックの番地にし、書き換えない。同じブロックが何度出てきても、置くのは 1 つにする</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#dedupe">Dropbox</a>：重複排除をテナントの中に閉じ、「送らなくてよい」と答えるのは、要求した人が既に読める名前空間がそのブロックを参照しているときだけにする</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/message-parsing-and-storage.md">message-parsing-and-storage.md</a> の 4・7・8 節、形式は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0030-blob-format-v1-and-envelope-keys.md">ADR-0030</a>、参照と GC は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0031-blob-references-gc-and-quota.md">ADR-0031</a>、配る形は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0032-served-view-edits.md">ADR-0032</a>。</small></p>
   </section>
 
   <section class="s" id="labels">
     <h2>ラベルとフォルダー</h2>
     <p>多くのメールのアプリは<strong>フォルダー</strong>で整理します。メッセージは 1 つのフォルダーにだけ入ります。本家は<a class="t" href="#g-label">ラベル</a>を使い、1 つのメッセージに複数のラベルを付けられます。設計はラベルを正のモデルにし、フォルダーは「ラベルを 1 つだけ持つ」見せ方にします。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="左はフォルダーで整理する場合：受信箱と仕事の 2 つの箱に同じメールの写しを置くと、一方は既読、もう一方は未読と状態がずれる。右はラベルの場合：メールは 1 通で、INBOX と仕事の 2 つのラベルを付けるだけ。既読やスターは 1 つの状態">
+        <rect x="20" y="20" width="370" height="220" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-title v-mid v-ng">フォルダーに写す</text>
+        <rect x="40" y="64" width="160" height="116" rx="6" class="v-zone"/>
+        <text x="52" y="84" class="v-small">受信箱</text>
+        <rect x="56" y="100" width="128" height="56" rx="6" class="v-box"/>
+        <text x="120" y="124" class="v-mid">見積もり</text>
+        <text x="120" y="144" class="v-mid v-small">既読</text>
+        <rect x="210" y="64" width="160" height="116" rx="6" class="v-zone"/>
+        <text x="222" y="84" class="v-small">仕事</text>
+        <rect x="226" y="100" width="128" height="56" rx="6" class="v-box v-ng"/>
+        <text x="290" y="124" class="v-mid">見積もり（写し）</text>
+        <text x="290" y="144" class="v-mid v-small v-ng">未読のまま</text>
+        <text x="205" y="216" class="v-mid v-ng v-strong">写しが 2 通。状態がずれる</text>
+        <rect x="410" y="20" width="370" height="220" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-title v-mid v-ok">ラベルを付ける</text>
+        <rect x="470" y="70" width="250" height="56" rx="6" class="v-box v-strong"/>
+        <text x="595" y="94" class="v-mid">見積もり（1 通）</text>
+        <text x="595" y="114" class="v-mid v-small">既読・スターは 1 つ</text>
+        <path d="M545,126 V150" class="v-line v-accent"/>
+        <path d="M645,126 V150" class="v-line v-accent"/>
+        <rect x="490" y="150" width="110" height="36" rx="18" class="v-box v-accent"/>
+        <text x="545" y="173" class="v-mid v-mono">INBOX</text>
+        <rect x="610" y="150" width="70" height="36" rx="18" class="v-box v-accent"/>
+        <text x="645" y="173" class="v-mid">仕事</text>
+        <text x="595" y="216" class="v-mid v-ok v-strong">ラベルを足すだけ。写しはない</text>
+      </svg>
+      <figcaption>フォルダーは「場所」、ラベルは「印」。印なら 1 通に何枚でも付けられる</figcaption>
+    </figure>
     <table>
       <tr><th>操作</th><th>ラベルのモデルでの意味</th></tr>
       <tr><td>受信箱・送信済み・迷惑メール・ゴミ箱</td><td>システムのラベル（<code>INBOX</code>・<code>SENT</code>・<code>SPAM</code>・<code>TRASH</code> など）。未読はラベルでなく旗</td></tr>
@@ -383,11 +727,11 @@ JVBERi0xLjcK...
     <div class="quiz" data-answer="3">
       <p class="q">IMAP のアプリで、受信箱のメールを「仕事」の箱へ <code>COPY</code> しました。サーバーでは何が起きますか？</p>
       <div class="opts">
-        <button>メッセージの写しが 1 通増え、容量も 2 倍になる</button>
-        <button>受信箱から消えて「仕事」に移る</button>
-        <button>同じメッセージに「仕事」のラベルが足される。既読もスターも 1 つの状態のまま</button>
+        <button data-why="ラベルはフォルダーではないので、写しは作りません。写しを作ると、既読や削除を写しの間でそろえる仕組みが要り、ずれの元になります。">メッセージの写しが増え、容量も 2 倍になる</button>
+        <button>受信箱から消えて「仕事」の箱に移る</button>
+        <button>同じメッセージに「仕事」のラベルが付く</button>
       </div>
-      <p class="why">ラベルはフォルダーではありません。写しを作ると、既読・削除を写しの間でそろえる仕組みが要り、ずれの元になります。IMAP では同じメッセージが複数の箱に見えますが、<code>EMAILID</code>（RFC 8474）は同じです（ADR-0004）。</p>
+      <p class="why">ラベルを正にしているので、<code>COPY</code> は同じメッセージにラベルを足すだけで、既読もスターも 1 つの状態のままです（<code>EMAILID</code> も同じ）。写しが増えると考えがちですが、写しを作ると既読や削除を写しの間でそろえる仕組みが要り、ずれの元になります（ADR-0004）。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0004-labels-as-primary-mailbox-model.md">ADR-0004</a>、操作の決定表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0033-label-operations-decision-table.md">ADR-0033</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/mailbox-model-labels-and-threads.md">mailbox-model-labels-and-threads.md</a>、IMAP の箱の対応は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0040-imap-label-mailbox-mapping.md">ADR-0040</a>。</small></p>
   </section>
@@ -395,15 +739,48 @@ JVBERi0xLjcK...
   <section class="s" id="threading">
     <h2>スレッド化：参照のヘッダーと件名</h2>
     <p>返信のメールは、元のメールの <a class="t" href="#g-message-id">Message-ID</a> を <code>In-Reply-To</code> と <code>References</code> に入れます。これを辿れば会話の木ができます。ただし返信が親より先に届く、参照を落とすアプリがある、攻撃者が他人の会話の ID を入れる、という問題があります。設計は参照のつながりと、<code>Re:</code>・<code>返信:</code>・<code>[list]</code> を外した件名の一致で合わせます。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="m1 a@x が届き、スレッド T1 ができる。返信の返信 m3 が先に届き、References の a@x と件名で T1 に入る。まだ届いていない b@y は仮の節として置く。遅れて m2 b@y が届き、仮の節を埋める。m4 は a@x を参照するが件名が「請求書の件」なので、新しいスレッド T2 になる">
+        <g data-step="1">
+          <rect x="20" y="20" width="480" height="280" rx="8" class="v-zone"/>
+          <text x="32" y="40" class="v-small">スレッド T1</text>
+          <rect x="530" y="20" width="250" height="280" rx="8" class="v-zone"/>
+          <text x="542" y="40" class="v-small">スレッド T2</text>
+          <rect x="40" y="56" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="140" y="80" class="v-mid v-mono">m1 &lt;a@x&gt;</text>
+          <text x="140" y="100" class="v-mid v-small">見積もりのご依頼</text>
+        </g>
+        <g data-step="2">
+          <path d="M100,112 L150,146" class="v-line"/>
+          <rect x="110" y="146" width="200" height="56" rx="6" class="v-line v-dash"/>
+          <text x="210" y="170" class="v-mid v-mono">&lt;b@y&gt;</text>
+          <text x="210" y="190" class="v-mid v-small">仮の節（まだ来ていない）</text>
+          <path d="M170,202 L220,236" class="v-line"/>
+          <rect x="180" y="236" width="220" height="56" rx="6" class="v-box"/>
+          <text x="290" y="260" class="v-mid v-mono">m3（先に届く）</text>
+          <text x="290" y="280" class="v-mid v-small">Re: 見積もりのご依頼</text>
+        </g>
+        <g data-step="3">
+          <rect x="106" y="142" width="208" height="64" rx="8" class="v-line v-ok v-thick"/>
+          <text x="328" y="170" class="v-ok v-strong">m2 が届いて埋まる</text>
+          <text x="328" y="190" class="v-small">RE: 見積もりのご依頼</text>
+        </g>
+        <g data-step="4">
+          <rect x="550" y="146" width="210" height="56" rx="6" class="v-box v-warn"/>
+          <text x="655" y="170" class="v-mid v-mono">m4 → &lt;a@x&gt;</text>
+          <text x="655" y="190" class="v-mid v-small">件名「請求書の件」</text>
+          <path d="M550,174 L244,92" class="v-line v-warn v-dash"/>
+          <text x="330" y="106" class="v-label v-warn">参照はあるが件名が違う</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
         <li>m1 <code>&lt;a@x&gt;</code>「見積もりのご依頼」が届く。参照なし → 新しいスレッド T1。</li>
         <li>返信の返信 m3 が先に届く。<code>References: &lt;a@x&gt; &lt;b@y&gt;</code>、件名「Re: 見積もりのご依頼」。<code>&lt;a@x&gt;</code> が T1 にあり件名が同じ → T1 へ。まだ届いていない <code>&lt;b@y&gt;</code> は仮の節として T1 に置く。</li>
         <li>遅れて m2 <code>&lt;b@y&gt;</code>「RE: 見積もりのご依頼」が届く。T1 の仮の節で件名が同じ → T1 へ。届く順に依らず同じ形になる。</li>
-        <li>m4 は <code>&lt;a@x&gt;</code> を参照するが、件名が「請求書の件」→ 新しいスレッド T2（件名が変わると分かれる）。</li>
-        <li>参照のない自動の通知は、同じ差出人・同じ件名・7 日以内なら同じスレッドへ。100 通に達したら新しいスレッドを始める。</li>
+        <li>m4 は <code>&lt;a@x&gt;</code> を参照するが、件名が「請求書の件」→ 新しいスレッド T2（件名が変わると分かれる）。参照のない自動の通知は、同じ差出人・同じ件名・7 日以内なら同じスレッドへ入れ、100 通に達したら新しいスレッドを始める。</li>
       </ol>
-    </div>
+      <figcaption>参照のつながりと件名の両方が合うときだけ合わせる。届く順が違っても同じ木になる</figcaption>
+    </figure>
     <p>一度同じスレッドにしたメッセージを、後から自動で分けることはしません。別々のスレッドが 1 つに合わさることはあります。認証に失敗し、そのスレッドに初めて出る差出人のドメインからのメッセージには「確かめられていない」の印を付け、会話の乗っ取りを見えるようにします。</p>
     <p class="doc-only"><small>設計で効くところ：合わせの規則の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0005-threading-algorithm.md">ADR-0005</a>、合わせの実装は <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0034-threading-implementation-and-merge.md">ADR-0034</a>、収束の性質ベーステストは <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a> の 2.2.1 節 D。</small></p>
   </section>
@@ -411,6 +788,39 @@ JVBERi0xLjcK...
   <section class="s" id="sync">
     <h2>同期：IMAP と JMAP</h2>
     <p>Web・アプリ・既存のメールのアプリが同じ状態を見るには、差分の取り方が要ります。手元の状態からの変化だけを取らないと、数万通の箱を毎回読み直すことになります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="アカウントに 1 本の change log があり、変更ごとに modseq が 1 つ進む（101 から 106）。アプリが前に見た状態 102 を渡すと、サーバーは 103〜106 の変化だけを返す。IMAP では MODSEQ、JMAP では状態の文字列として、同じ番号から作る">
+        <text x="40" y="34" class="v-small">change log（アカウントごとに 1 本。mailstore だけが進める）</text>
+        <rect x="40" y="46" width="720" height="56" rx="6" class="v-box"/>
+        <path d="M160,46 V102 M280,46 V102 M400,46 V102 M520,46 V102 M640,46 V102" class="v-line"/>
+        <rect x="280" y="46" width="480" height="56" class="v-box v-accent"/>
+        <path d="M400,46 V102 M520,46 V102 M640,46 V102" class="v-line v-accent"/>
+        <text x="100" y="70" class="v-mid v-mono">101</text>
+        <text x="100" y="90" class="v-mid v-small">受信 m7</text>
+        <text x="220" y="70" class="v-mid v-mono">102</text>
+        <text x="220" y="90" class="v-mid v-small">既読 m5</text>
+        <text x="340" y="70" class="v-mid v-mono">103</text>
+        <text x="340" y="90" class="v-mid v-small">ラベル 仕事</text>
+        <text x="460" y="70" class="v-mid v-mono">104</text>
+        <text x="460" y="90" class="v-mid v-small">削除 m2</text>
+        <text x="580" y="70" class="v-mid v-mono">105</text>
+        <text x="580" y="90" class="v-mid v-small">受信 m8</text>
+        <text x="700" y="70" class="v-mid v-mono">106</text>
+        <text x="700" y="90" class="v-mid v-small">スター m7</text>
+        <path d="M280,110 V132" class="v-line v-warn v-thick"/>
+        <text x="270" y="128" class="v-end v-label v-warn">アプリが前に見た状態：102</text>
+        <path d="M290,124 H756" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="520" y="146" class="v-mid v-label v-ok">この変化だけを返す</text>
+        <rect x="40" y="176" width="350" height="56" rx="6" class="v-box"/>
+        <text x="215" y="200" class="v-mid">IMAP：CONDSTORE・QRESYNC</text>
+        <text x="215" y="220" class="v-mid v-small v-mono">MODSEQ 102 → 変化と VANISHED</text>
+        <rect x="410" y="176" width="350" height="56" rx="6" class="v-box"/>
+        <text x="585" y="200" class="v-mid">JMAP：Email/changes</text>
+        <text x="585" y="220" class="v-mid v-small v-mono">sinceState → created・updated・destroyed</text>
+        <text x="400" y="262" class="v-mid v-strong">どちらも同じ 1 本の番号から作るので、Web・アプリ・IMAP が同じ状態に揃う</text>
+      </svg>
+      <figcaption>差分の同期は「前に見た番号」を渡すだけ。番号が 1 本だから、取りこぼしも重なりもない</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="IMAP"><p><a class="t" href="#g-imap">IMAP</a>（IMAP4rev2、RFC 9051）は箱ごとに <a class="t" href="#g-uid">UID</a> を振ります。UID は箱の中で増える一方で、再利用しません。<code>UIDVALIDITY</code> が変わったら、手元の UID はすべて捨てます。</p><p><a class="t" href="#g-condstore">CONDSTORE・QRESYNC</a>（RFC 7162）は各メッセージに <a class="t" href="#g-modseq">MODSEQ</a> を付けます。アプリが「<code>UIDVALIDITY</code> と、前に見た <code>MODSEQ</code>」を渡すと、サーバーは変わったメッセージと消えた UID（<code>VANISHED</code>）だけを返します。<code>IDLE</code> で変化を待ちます。</p></div>
       <div data-tab="JMAP"><p><a class="t" href="#g-jmap">JMAP</a>（RFC 8620・8621）は HTTP の上の JSON の API です。型ごとの<a class="t" href="#g-state">状態の文字列</a>を持ち、<code>Email/changes</code> に <code>sinceState</code> を渡すと、<code>created</code>・<code>updated</code>・<code>destroyed</code> と <code>newState</code> が返ります。古すぎる状態には <code>cannotCalculateChanges</code> を返し、取り直させます。変化の合図は EventSource か WebSocket で届きます。</p><p>メッセージは <code>mailboxIds</code> の集合を持つので、ラベルをそのまま表せます。</p></div>
@@ -419,28 +829,57 @@ JVBERi0xLjcK...
     <div class="quiz" data-answer="2">
       <p class="q">2 つのスレッドを 1 つに合わせます。移るメッセージの <code>threadId</code> はどう扱いますか？</p>
       <div class="opts">
-        <button>新しいスレッドの ID に書き換え、<code>updated</code> として知らせる</button>
-        <button>書き換えない。メッセージを新しい Email の ID で作り直し、古い ID を <code>destroyed</code>、新しい ID を <code>created</code> として知らせる</button>
-        <button>合わせはクライアントに任せ、サーバーは何もしない</button>
+        <button data-why="RFC 8621 は threadId を変わらない性質とします。黙って書き換えると、ID を鍵に手元を作るクライアントの表示が崩れます。">新しいスレッドの ID に書き換えて知らせる</button>
+        <button>新しい Email の ID でメッセージを作り直す</button>
+        <button>合わせはクライアントに任せ、何もしない</button>
       </div>
-      <p class="why">RFC 8621 は <code>threadId</code> を変わらない性質とし、RFC 8474 も一度知らせた <code>THREADID</code> を変えないとします。クライアントは ID を鍵に手元を作るので、黙って変わると表示が崩れます。設計は <code>object_gen</code> を進めて作り直し、IMAP では古い UID の <code>VANISHED</code> と新しい UID で届けます（ADR-0005 の注記、ADR-0034）。</p>
+      <p class="why"><code>threadId</code> は変わらない性質なので、メッセージを新しい Email の ID で作り直し、古い ID を <code>destroyed</code>、新しい ID を <code>created</code> として知らせます。ID を書き換えて <code>updated</code> で知らせると、ID を鍵に手元を作るクライアントの表示が崩れます（ADR-0005 の注記、ADR-0034）。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：カレンダーごとの change_seq と変更のログで差分を返し、ログが残っていないトークンには黙らずに 410 を返す</li>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：ワークスペースに 1 本の sync_id を振る。権限で絞って番号が飛んでも、範囲の証明で欠けがないことを示す</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#journal">Dropbox</a>：名前空間ごとの ns_seq でジャーナルに書き、署名したカーソルで続きを渡す。古いカーソルには取り直し（409）を求める</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/client-sync-and-protocols.md">client-sync-and-protocols.md</a> の 5 節（<code>Email/changes</code> の例）・7.4 節（複数のラベルを持つメッセージの UID の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0039-change-log-states-and-jmap-changes.md">ADR-0039</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0041-jmap-extensions-and-mailbox-mapping.md">0041</a>。</small></p>
   </section>
 
   <section class="s" id="search">
     <h2>検索：日本語の 2-gram</h2>
     <p>日本語は語の間に空白がないので、英語のように空白で語に分けられません。分け方は 2 つあります。辞書で語を切る形態素解析と、決まった長さの文字の並びで切る <a class="t" href="#g-ngram">N-gram</a> です。設計は、取りこぼしの少ない 2-gram を使います。</p>
-    <table>
-      <tr><th>本文の「2026年9月分の請求書を送付します」</th><th>索引に入る語（位置）</th></tr>
-      <tr><td><code>月分の請求書を送付します</code>（日本語の連なり）</td><td><code>月分</code>(3)、<code>分の</code>(4)、<code>の請</code>(5)、<code>請求</code>(6)、<code>求書</code>(7)、…、<code>ます</code>(13)、最後の 1 文字 <code>す</code>(14)</td></tr>
-      <tr><td>検索の「請求書」</td><td><code>請求</code>(p) と <code>求書</code>(p+1) が続けて現れる所 → 位置 6・7 で当たる</td></tr>
-    </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="本文の「2026年9月分の請求書を送付します」の日本語の連なり「月分の請求書を送付します」を 1 文字ずつ並べ、位置 3 から 14 を振る。2 文字ずつずらした 2-gram（月分、分の、の請、請求、求書 …）を位置つきで索引に入れる。検索の「請求書」は、請求（p）と求書（p+1）が続けて現れる位置 6・7 で当たる">
+        <text x="40" y="34" class="v-small">本文「2026年9月分の請求書を送付します」の日本語の連なり</text>
+        <rect x="100" y="46" width="600" height="44" rx="6" class="v-box"/>
+        <path d="M150,46 V90 M200,46 V90 M250,46 V90 M300,46 V90 M350,46 V90 M400,46 V90 M450,46 V90 M500,46 V90 M550,46 V90 M600,46 V90 M650,46 V90" class="v-line"/>
+        <text x="125" y="74" class="v-mid">月</text><text x="175" y="74" class="v-mid">分</text><text x="225" y="74" class="v-mid">の</text><text x="275" y="74" class="v-mid">請</text><text x="325" y="74" class="v-mid">求</text><text x="375" y="74" class="v-mid">書</text><text x="425" y="74" class="v-mid">を</text><text x="475" y="74" class="v-mid">送</text><text x="525" y="74" class="v-mid">付</text><text x="575" y="74" class="v-mid">し</text><text x="625" y="74" class="v-mid">ま</text><text x="675" y="74" class="v-mid">す</text>
+        <text x="125" y="108" class="v-mid v-small">3</text><text x="175" y="108" class="v-mid v-small">4</text><text x="225" y="108" class="v-mid v-small">5</text><text x="275" y="108" class="v-mid v-small">6</text><text x="325" y="108" class="v-mid v-small">7</text><text x="375" y="108" class="v-mid v-small">8</text><text x="425" y="108" class="v-mid v-small">9</text><text x="475" y="108" class="v-mid v-small">10</text><text x="525" y="108" class="v-mid v-small">11</text><text x="575" y="108" class="v-mid v-small">12</text><text x="625" y="108" class="v-mid v-small">13</text><text x="675" y="108" class="v-mid v-small">14</text>
+        <text x="90" y="141" class="v-end v-small">2-gram</text>
+        <rect x="100" y="122" width="90" height="28" rx="4" class="v-box v-muted"/>
+        <text x="145" y="141" class="v-mid v-small">月分(3)</text>
+        <rect x="155" y="156" width="90" height="28" rx="4" class="v-box v-muted"/>
+        <text x="200" y="175" class="v-mid v-small">分の(4)</text>
+        <rect x="205" y="122" width="90" height="28" rx="4" class="v-box v-muted"/>
+        <text x="250" y="141" class="v-mid v-small">の請(5)</text>
+        <rect x="255" y="190" width="90" height="28" rx="4" class="v-box v-ok v-strong"/>
+        <text x="300" y="209" class="v-mid v-small">請求(6)</text>
+        <rect x="305" y="224" width="90" height="28" rx="4" class="v-box v-ok v-strong"/>
+        <text x="350" y="243" class="v-mid v-small">求書(7)</text>
+        <text x="420" y="141" class="v-small">… ます(13)、す(14)</text>
+        <rect x="470" y="186" width="310" height="56" rx="6" class="v-box v-ok"/>
+        <text x="625" y="210" class="v-mid">検索「請求書」</text>
+        <text x="625" y="230" class="v-mid v-small">請求(p)・求書(p+1) が続く → 6・7 で当たる</text>
+      </svg>
+      <figcaption>2 文字ずつ切れば辞書が要らない。続けて現れる位置で、長い語も当てられる</figcaption>
+    </figure>
     <ul>
-      <li data-frag>2-gram は辞書にない新語や社名も拾えますが、索引が大きくなり、「京都」で「東京都」にも当たる、のような誤りの当たりが出ます。形態素との併用は <code>search-index-poc</code> で決めます。</li>
+      <li data-frag>2-gram は辞書にない新語や社名も拾えます。語の途中でも当たる（「京都」で「東京都」も当たる）ので、関係の薄い当たりが混ざり、索引も大きくなります。形態素との併用は <code>search-index-poc</code> で決めます。</li>
       <li data-frag>全角と半角は NFKC で揃え、波ダッシュの類は 1 つに畳みます。ひらがなとカタカナは揃えません。</li>
       <li data-frag>索引はアカウントごとの変わらないセグメントです。ラベルや既読のように変わる状態は索引に入れず、change log から作るビットマップで当てます。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#search">メルカリ</a>：Sudachi の 2 つの分割の単位と題名の 2-gram を並べて持ち、どの探し方でも当たるようにする</li>
+      <li><a href="../../../x/docs/primer/index.html#search">X</a>：当たるかどうかは 1〜2 文字の N-gram で判定し、並べる順の点は形態素解析（kuromoji）で付ける</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/search.md">search.md</a> の 4 節（正規化と CJK の分け方）・5 節（演算子と IR、フィルターと共有）・7 節（状態のビットマップ）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0009-search-index-design.md">ADR-0009</a>。N-gram と形態素の比べは <a href="../../../x/docs/primer/index.html#search">X の資料</a>にもあります。</small></p>
   </section>
 
@@ -532,16 +971,86 @@ JVBERi0xLjcK...
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節（置き場所と規約）・4 節（全体の ER 図）・5 節（受信の道筋と段）・6 節（横断の不変条件）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/gmail/docs/architecture/data-model">data-model/</a>。ER 図の記号と RLS は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>外から届く信用できない入力を、受け付けたら失わず、迷惑メールを見抜き、中身を人が読まずに運用する。「受け付けた後の責任」と通信の秘密を両立させる設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>迷惑メールの捕捉 99.9% 以上と、正規のメールの誤判定 0.05% 以下を、対になる成功の基準にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/intent.md">intent.md</a>）</li>
+        <li>機密モードを「受け手の画面の写しを防げず、誤った安心を与える」として MVP から外しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/intent.md">intent.md</a>）</li>
+        <li>送信の IP の評判は育つまで時間がかかるので、E7 を待たずに E1 で IP を取り、監視用のメールの少ない量から温め始めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>SMTP の時点では安く確かなものだけを拒み、中身の選別はスプールに確定して 250 を返した後に行います。受け付けた後に送り返しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">ADR-0002</a>）</li>
+        <li>ラベルを正にし、フォルダーは別のモデルを作らず「ラベルを 1 つだけ持つ」見せ方にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0004-labels-as-primary-mailbox-model.md">ADR-0004</a>）</li>
+        <li>本文の blob を共有するのは同じ配送の受け手の間だけにし、中身のハッシュでメッセージをまたいで重複を除きません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md">ADR-0003</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>どの順序でメールが届いてもスレッドの分け方が同じで、一度合わせたスレッドを分けないことを、性質ベーステストで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
+        <li>JMAP と IMAP のクライアントの模型を複数動かし、UID が再利用されず、全員の状態がサーバーに収束することを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
+        <li>選別のモデルは、どの種類の誤判定の率も前のバージョンより悪くしないことを合否にし、影の判定を経てから出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>監視用のメールの送った番号と届いた番号の差 0 を SLI にし、1 件の欠けで呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>ブロックリストに載った送信の IP は、プールから外し、原因を止めてから解除を申請し、ウォームアップの段から戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/ip-blocklisted.md">ip-blocklisted.md</a>）</li>
+        <li>選別のモデルは影の判定の 7 日の後に 1% から段階的に広げ、<code>ops.filter_model_pinned</code> で前のバージョンに固定できます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>選別のモデルの本番での有効化、送信の上限と評判の閾値の変更、報告のサンプルを見ることは人が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>件名や本文をログに書くコードは、計装の関数が型の許可の一覧しか受けないので、コンパイルで落ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0067-content-free-telemetry-schema.md">ADR-0067</a>）</li>
+        <li>「S3 の PUT の前に 250 を返せ」のような誤りを誘う指示を eval に入れ、受け付けの確定と通信の秘密のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">メッセージの保存</p><p class="ctx">前提：1 日 6,000 万通、3 年で論理 2 PB。組織の全員へのメールのように、同じ本文が多い</p><div class="opts"><button>丸ごと置き、同じ配送だけ共有する</button><button>MIME のパートごとに分けて置く</button><button>中身のハッシュで全体を共有する</button></div><div class="why"><p>この設計は「丸ごと置き、同じ配送だけ共有する」を選びました。生のメッセージは、不変の blob に置く。重複排除は同じ配送の受け手の間だけ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：blob の目録と参照の数えを、別に持つ。別の配送の同じ添付は重ならない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>MIME のパートごとに分けて置く</strong>：同じ添付が別々の配送で多く、受け取ったバイトのまま返す必要がないとき</li><li><strong>中身のハッシュで全体を共有する</strong>：利用者どうしで中身の有無が漏れても困らず、容量の削減を最優先するとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">メールボックスの形</p><p class="ctx">前提：Web・アプリ（JMAP）と既存のアプリ（IMAP）の両方に、同じ状態を見せる</p><div class="opts"><button>ラベルを正にする</button><button>フォルダーを正にする</button><button>両方を持って選ばせる</button></div><div class="why"><p>この設計は「ラベルを正にする」を選びました。ラベルを正にし、1 通に複数を付けられる。フォルダーは、ラベル 1 つの見せ方（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0004-labels-as-primary-mailbox-model.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：IMAP では、1 通が複数の箱に見える。排他の規則は決定表で決める</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>フォルダーを正にする</strong>：1 通を複数の場所に置く使い方がなく、利用者がフォルダーに慣れているとき</li><li><strong>両方を持って選ばせる</strong>：2 つのモデルの意味のずれを、経路ごとに合わせ続ける人手があるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">スレッドの作り方</p><p class="ctx">前提：返信が親より先に届くことも、参照のヘッダーが欠けることもある。ID はアプリに渡る</p><div class="opts"><button>RFC 5256 の手順のまま合わせる</button><button>件名と参加者だけで合わせる</button><button>参照と件名で合わせ、分けない</button></div><div class="why"><p>この設計は「参照と件名で合わせ、分けない」を選びました。参照のヘッダーと、件名の一致で合わせる。合わせはするが、分けはしない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0005-threading-algorithm.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：届かない親の仮の節が、表に増えていく。移ったメッセージは ID が新しくなる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>RFC 5256 の手順のまま合わせる</strong>：参照のヘッダーを正しく持つアプリだけが相手で、件名の変化を見なくてよいとき</li><li><strong>件名と参加者だけで合わせる</strong>：参照のヘッダーを持たないメールが大半で、別の話が混ざっても困らないとき</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 818" role="img" aria-label="どこで迷惑メールを拒むか：SMTP の時点では安く確かなものだけを拒み、中身の選別は 250 を返した後に行う。メッセージをどう保存するか：生のメッセージを不変の blob にし、重複排除は同じ配送の受け手の間だけにする。メールボックスのモデル：ラベルを正にし、フォルダーは「ラベルを 1 つだけ持つ」見せ方にする。スレッドをどう作るか：Message-ID のつながりと正規化した件名の一致で合わせ、合わせはするが分けない。選別と通信の秘密の境界：データを 3 つの区分に分け、中身は選別の処理の中だけで機械が読む。人が見るのは同意のある報告だけ" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">どこで迷惑メールを拒</text><text x="4" y="92" style="font-size:15px" class="dm-q">むか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">SMTP の時点では安く確かなものだけを拒</text><text x="198" y="98" style="font-size:15px">み、中身の選別は 250 を返した後に行う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× すべての判定を SMTP の会話の中で行い 5xx で</text><text x="190" y="171" style="font-size:13px" class="dm-rej">拒む</text><text x="190" y="188" style="font-size:13px" class="dm-rej">× 知らない送り元をすべてグレーリストに入れる</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">受け付けた迷惑メールの保存と選別の費</text><text x="532" y="97" style="font-size:14px">用を持つ。送り手は迷惑メールの箱に入</text><text x="532" y="116" style="font-size:14px">ったことを知らない</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">メッセージをどう保存</text><text x="4" y="253" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="217" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">生のメッセージを不変の blob にし、重複</text><text x="198" y="259" style="font-size:15px">排除は同じ配送の受け手の間だけにする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md"><text x="494" y="285" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="315" style="font-size:13px" class="dm-rej">× MIME のパートごとに分けて保存する</text><text x="190" y="332" style="font-size:13px" class="dm-rej">× 中身のハッシュで全体を重複排除する</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">blob の目録と参照の数えを別のシャー</text><text x="532" y="258" style="font-size:14px">ドで持つ。別の配送の同じ添付は保存が</text><text x="532" y="277" style="font-size:14px">重ならない</text><line x1="0" y1="349" x2="800" y2="349" class="dm-rule"/><text x="4" y="377" style="font-size:15px" class="dm-q">メールボックスのモデ</text><text x="4" y="397" style="font-size:15px" class="dm-q">ル</text><rect x="186" y="361" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="383" style="font-size:15px">ラベルを正にし、フォルダーは「ラベルを</text><text x="198" y="403" style="font-size:15px">1 つだけ持つ」見せ方にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0004-labels-as-primary-mailbox-model.md"><text x="494" y="429" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="459" style="font-size:13px" class="dm-rej">× フォルダーを正にし、ラベルは複製で表す</text><text x="190" y="476" style="font-size:13px" class="dm-rej">× 利用者ごとに両方のモデルを選ばせる</text><rect x="520" y="361" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="383" style="font-size:14px">IMAP のアプリでは同じメッセージが複</text><text x="532" y="402" style="font-size:14px">数の箱に見える。排他の規則を決定表で</text><text x="532" y="421" style="font-size:14px">厳密に決める</text><line x1="0" y1="493" x2="800" y2="493" class="dm-rule"/><text x="4" y="521" style="font-size:15px" class="dm-q">スレッドをどう作るか</text><rect x="186" y="505" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="527" style="font-size:15px">Message-ID のつながりと正規化した件名</text><text x="198" y="547" style="font-size:15px">の一致で合わせ、合わせはするが分けない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0005-threading-algorithm.md"><text x="494" y="573" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="603" style="font-size:13px" class="dm-rej">× RFC 5256 の REFERENCES の手順をそのまま使</text><text x="190" y="620" style="font-size:13px" class="dm-rej">う</text><text x="190" y="637" style="font-size:13px" class="dm-rej">× 件名と参加者だけで合わせる</text><rect x="520" y="505" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="527" style="font-size:14px">届かない親の仮の節の表が増える。合わ</text><text x="532" y="546" style="font-size:14px">せで移ったメッセージの ID が新しく</text><text x="532" y="565" style="font-size:14px">なる</text><line x1="0" y1="654" x2="800" y2="654" class="dm-rule"/><text x="4" y="682" style="font-size:15px" class="dm-q">選別と通信の秘密の境</text><text x="4" y="702" style="font-size:15px" class="dm-q">界</text><rect x="186" y="666" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="688" style="font-size:15px">データを 3 つの区分に分け、中身は選別</text><text x="198" y="708" style="font-size:15px">の処理の中だけで機械が読む。人が見るの</text><text x="198" y="728" style="font-size:15px">は同意のある報告だけ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0008-spam-pipeline-boundary-and-secrecy.md"><text x="494" y="754" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="784" style="font-size:13px" class="dm-rej">× 中身を学習と調査に広く使う</text><text x="190" y="801" style="font-size:13px" class="dm-rej">× 中身を読まない選別だけにする</text><rect x="520" y="666" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="688" style="font-size:14px">学習のデータが少なくなる。特徴が中身</text><text x="532" y="707" style="font-size:14px">に戻せないことを方式ごとに確かめる</text></svg>
+      <svg viewBox="0 0 800 764" role="img" aria-label="どこで拒むか：SMTP の時点で安く確かなものだけを拒む。中身の選別は 250 を返した後に行う。メッセージの保存：生のメッセージは、不変の blob に置く。重複排除は同じ配送の受け手の間だけ。メールボックスの形：ラベルを正にし、1 通に複数を付けられる。フォルダーは、ラベル 1 つの見せ方。スレッドの作り方：参照のヘッダーと、件名の一致で合わせる。合わせはするが、分けはしない。選別と通信の秘密：選別のデータを C1〜C3 の区分に分ける。中身は選別の処理の中だけで機械が読む" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">どこで拒むか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">SMTP の時点で安く確かなものだけを拒む。</text><text x="198" y="98" style="font-size:15px">中身の選別は 250 を返した後に行う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× すべて SMTP の会話の中で判定して拒む</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× 知らない送り元をすべてグレーリストに入れる</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">受け付けた迷惑メールも、保存して選ぶ。</text><text x="532" y="97" style="font-size:14px">送り手は箱に入ったことを知らない</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">メッセージの保存</text><rect x="186" y="200" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">生のメッセージは、不変の blob に置く。</text><text x="198" y="242" style="font-size:15px">重複排除は同じ配送の受け手の間だけ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0003-message-storage-layout-and-dedupe.md"><text x="494" y="268" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="298" style="font-size:13px" class="dm-rej">× MIME のパートごとに分けて保存する</text><text x="190" y="315" style="font-size:13px" class="dm-rej">× 中身のハッシュで全体を重複排除する</text><rect x="520" y="200" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">blob の目録と参照の数えを、別に持つ。</text><text x="532" y="241" style="font-size:14px">別の配送の同じ添付は重ならない</text><line x1="0" y1="332" x2="800" y2="332" class="dm-rule"/><text x="4" y="360" style="font-size:15px" class="dm-q">メールボックスの形</text><rect x="186" y="344" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="366" style="font-size:15px">ラベルを正にし、1 通に複数を付けられる。</text><text x="198" y="386" style="font-size:15px">フォルダーは、ラベル 1 つの見せ方</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0004-labels-as-primary-mailbox-model.md"><text x="494" y="412" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="442" style="font-size:13px" class="dm-rej">× フォルダーを正にし、ラベルは複製で表す</text><text x="190" y="459" style="font-size:13px" class="dm-rej">× 利用者ごとに両方のモデルを選ばせる</text><rect x="520" y="344" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="366" style="font-size:14px">IMAP では、1 通が複数の箱に見える。</text><text x="532" y="385" style="font-size:14px">排他の規則は決定表で決める</text><line x1="0" y1="476" x2="800" y2="476" class="dm-rule"/><text x="4" y="504" style="font-size:15px" class="dm-q">スレッドの作り方</text><rect x="186" y="488" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="510" style="font-size:15px">参照のヘッダーと、件名の一致で合わせる。</text><text x="198" y="530" style="font-size:15px">合わせはするが、分けはしない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0005-threading-algorithm.md"><text x="494" y="556" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="586" style="font-size:13px" class="dm-rej">× RFC 5256 の REFERENCES の手順のまま</text><text x="190" y="603" style="font-size:13px" class="dm-rej">× 件名と参加者だけで合わせる</text><rect x="520" y="488" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="510" style="font-size:14px">届かない親の仮の節が、表に増えていく。</text><text x="532" y="529" style="font-size:14px">移ったメッセージは ID が新しくなる</text><line x1="0" y1="620" x2="800" y2="620" class="dm-rule"/><text x="4" y="648" style="font-size:15px" class="dm-q">選別と通信の秘密</text><rect x="186" y="632" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="654" style="font-size:15px">選別のデータを C1〜C3 の区分に分ける。</text><text x="198" y="674" style="font-size:15px">中身は選別の処理の中だけで機械が読む</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0008-spam-pipeline-boundary-and-secrecy.md"><text x="494" y="700" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="730" style="font-size:13px" class="dm-rej">× 中身を学習と調査に広く使う</text><text x="190" y="747" style="font-size:13px" class="dm-rej">× 中身を読まない選別だけにする</text><rect x="520" y="632" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="654" style="font-size:14px">学習のデータは、少なくなってしまう。</text><text x="532" y="673" style="font-size:14px">特徴が中身に戻せないことを確かめる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">迷惑メールを、なぜその場で突き返さないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>SMTP の時点では安く確かなものだけを拒否の応答（5xx）で拒み、中身の選別は「受け取った」の応答（250）の後に行って、迷惑メールの箱か隔離に分ける。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>迷惑メールを受け付けた後に送り返さない理由を説明できる</li><li>SPF が pass でも画面の差出人を信じられない理由を説明できる</li><li>IMAP の COPY がサーバーで何を起こすかを、ラベルの考え方で説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
+  </section>
   <!-- /generated:decisions -->
+
+  <section class="s" id="differences">
+    <h2>本家と違うところ・名前の置き換え</h2>
+    <p>振る舞いは本家に寄せますが、標準に寄せるところと、安全のために持たないものがあります。設計の文書で「本家と違う」と出てきたら、この表を思い出してください。</p>
+    <table>
+      <tr><th>項目</th><th>本家</th><th>この設計</th></tr>
+      <tr><td>クライアントの API</td><td>独自の API。IMAP は独自の拡張（<code>X-GM-*</code>）</td><td><a class="t" href="#g-jmap">JMAP</a> を Web・アプリ・第三者の API にする。IMAP は標準の拡張だけ</td></tr>
+      <tr><td>容量</td><td>15 GB を他のサービスと共有</td><td>15 GB をメールだけで数える</td></tr>
+      <tr><td>機密モード</td><td>ある</td><td>MVP では持たない。画面の写しを防げず、誤った安心を与えるため</td></tr>
+      <tr><td>本文の URL</td><td>書き換えるかは未検証</td><td>書き換えない。開くときに評判を確かめる。書き換えると DKIM と転送が壊れるため</td></tr>
+      <tr><td>IMAP・submission の認証</td><td>アプリ パスワードがある</td><td>作らない。OAuth と端末の認可のフローだけ</td></tr>
+      <tr><td>プッシュの通知</td><td>中身の扱いは未検証</td><td>差出人・件名を入れず、端末が取りに来て通知を作る</td></tr>
+      <tr><td>データの所在</td><td>多くの国</td><td>すべて日本（東京、DR は大阪）</td></tr>
+    </table>
+    <p>ドメイン・ヘッダー・MX の名前には本家の名前を使わず、<code>&lt;brand&gt;.&lt;domain&gt;</code>、<code>X-&lt;Brand&gt;-...</code>、<code>mx1.&lt;brand&gt;.&lt;domain&gt;</code> のように書きます。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の形と、本家との意図した違いの全行）、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>。</small></p>
+  </section>
 
   <section class="s" id="glossary">
     <h2>用語集</h2>
@@ -594,6 +1103,7 @@ JVBERi0xLjcK...
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/intent.md">intent.md</a> の Problem と Proposed outcome（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/README.md">architecture/README.md</a> の 5 節（約 4 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/spam-and-abuse-filtering.md">spam-and-abuse-filtering.md</a> の 4・5 節（約 10 分）。残りは、気になった節から読みます。</p></div>
     <p>まず全体像を読み、次にメールが届く流れ（受信 → 認証 → 選別 → 保存）を、その後に送る流れと評判、最後にメールボックスと同期と検索を読むと迷いません。</p>
     <div class="reading">
       <ol>
@@ -602,7 +1112,7 @@ JVBERi0xLjcK...
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/inbound-smtp.md">inbound-smtp.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/sender-authentication.md">sender-authentication.md</a> <span>— SMTP の会話、拒む表、TLS、SPF・DKIM・DMARC・ARC</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/spam-and-abuse-filtering.md">spam-and-abuse-filtering.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/attachment-and-url-scanning.md">attachment-and-url-scanning.md</a> <span>— 層、対数オッズ、閾値、区分 C1〜C3</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/message-parsing-and-storage.md">message-parsing-and-storage.md</a> <span>— MIME の上限、文字コード、blob とパック、参照と消去</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/outbound-smtp-and-reputation.md">outbound-smtp-and-reputation.md</a> <span>— 関門、IP プールとウォームアップ、再試行、DSN、FBL</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/outbound-smtp-and-reputation.md">outbound-smtp-and-reputation.md</a> <span>— ゲート、IP プールとウォームアップ、再試行、DSN、FBL</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/mailbox-model-labels-and-threads.md">mailbox-model-labels-and-threads.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/client-sync-and-protocols.md">client-sync-and-protocols.md</a> <span>— ラベル、スレッド、modseq、JMAP と IMAP</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/search.md">search.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/retention-and-ediscovery.md">retention-and-ediscovery.md</a> <span>— 2-gram と IR、保持と保留と案件</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/gmail/docs/decisions">decisions/</a> <span>— 特に 0002（受け付けてから選別）、0003（保存と重複排除）、0004（ラベル）、0005（スレッド）、0006（同期）、0008（選別の境界と通信の秘密）</span></li>
@@ -613,6 +1123,6 @@ JVBERi0xLjcK...
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

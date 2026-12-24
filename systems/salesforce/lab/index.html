@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>項目を自由に足しても、なぜ DB の表は増えないのか | rebuilds</title>
+<meta name="description" content="次に起こることを選んで、だれかが困る順番を見つけてください。1,000 の会社が同じ表を使い、項目だけを自由に足せる設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="項目を自由に足しても、なぜ DB の表は増えないのか">
+<meta property="og:description" content="次に起こることを選んで、だれかが困る順番を見つけてください。1,000 の会社が同じ表を使い、項目だけを自由に足せる設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/salesforce/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/salesforce/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+<style>
+  /* The shared table in the first card, and above its places the list that says what each of them is. Only this page has them. */
+  #cards > div { grid-template-columns: 5.8em 1fr; }
+  #cards > div:first-child { display: block; }
+  #cards > div:first-child dl { grid-template-columns: 1fr; }
+  #cards dl .sheet { position: relative; padding: 3px 0 2px; background: none; }
+  .sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.3; }
+  .sheet th, .sheet td { height: 25px; padding: 1px 3px; text-align: center; border: 1px solid #9fb0c6; }
+  .sheet th { width: 3.8em; font-weight: 400; color: var(--muted); }
+  .sheet td { font-weight: 700; }
+  .sheet .head td { height: 21px; font-size: 12px; font-weight: 400; color: var(--muted); background: var(--grid); }
+  .sheet .head th, .sheet .list th, .sheet .list td { border: 0; }
+  .sheet .list th { font-size: 11.5px; }
+  .sheet .list td { height: 33px; vertical-align: bottom; }
+  .sheet .list td:last-child { width: 3.6em; }
+  .sheet .list b::after { content: "▼"; display: block; font-size: 9px; line-height: 1; color: var(--muted); }
+  .sheet .list i { font-size: 12px; font-style: normal; font-weight: 400; color: var(--muted); }
+  .sheet .rest td { height: 20px; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+  .sheet .no { background: repeating-linear-gradient(135deg, var(--grid) 0 3px, #fff 3px 7px); }
+  .sheet .unseen { font-weight: 400; color: var(--muted); }
+  .sheet .typed, .sheet td.added, .sheet span.added { background: var(--new); }
+  .sheet span.added { padding: 1px 6px; border-radius: 3px; }
+  .sheet .bad { color: var(--red); background: var(--red-soft); }
+  .sheet p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; background: rgb(255 255 255 / .6); }
+  .sheet p span { padding: 5px 12px; font-size: 14px; font-weight: 700; color: #fff; background: var(--ink); border-radius: 4px; }
+  #cards small { display: inline-block; margin-left: 3px; padding: 0 3px; font-size: 10px; font-weight: 400; line-height: 1.6; border-radius: 3px; }
+  #cards .use1 { color: #fff; background: #4b5a70; }
+  #cards .use2 { color: #fff; background: #6b3fa0; }
+  #cards .old { color: var(--red); background: var(--red-soft); }
+  @media (min-width: 700px) { #cards { grid-template-columns: 2.1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Salesforce</span></header>
+<main>
+  <h1>項目を自由に足しても、なぜ DB の表は増えないのか</h1>
+  <p class="lead">1,000 の会社が、顧客の記録を同じ 1 つの表に入れ、好きな項目を足しています。<strong>次に起こることを選んで、だれかが困る順番を見つけてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#storage">Salesforce の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <p>項目を足しても表の形が変わらないのは、工夫 1 から先です。増えるのは、表の列ではなく、会社ごとの一覧の行だけです。工夫 2 から先は、その一覧と、表に入れた値がずれないための工夫です。</p>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に、2026 年 12 月 23 日まで書いてあった手順です。</strong>番号を使い回さないことも、保存の前に一覧が新しいかを確かめることも、決めてありました。抜けていたのは、画面を開いてから、保存が届くまでの間です。その間に、管理者が「メモ」という名前を空けて別の項目に付けると、確かめは全部通るのに、値は別の項目に入りました。</p>
+      <p>文書では、保存が届いてから書くまでに一覧が変われば、必ず気づくようにしてありました。届く前に変わることを、見落としていました。穴はほかにもありました。消した項目は、15 日の間なら元に戻せます。けれど、消した時に入れた「15 日後に値を消す」という予定が残っていて、戻した項目の値を、その日に消す手順でした。どちらも、12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/metadata-and-runtime.md">項目の一覧と保存の設計</a>の 4.4 節と 5.3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/ui-layouts-and-list-views.md">画面の設計</a>の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>会社ごとの項目に限りません。タグ、フォルダー、チームのように、人が名前を付けて、後で変えたり消したりする物があれば、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>1 人のお客さんの操作で、ほかのお客さんが待つ所はないか。</strong>同じ表を使っていると、1 社が表の形を変える間、全員が待ちます。お客さんが自由に変えられる物は、表の形にせず、お客さんごとの行に置きます。</li>
+      <li><strong>空いた番号や名前を、すぐ次の物に渡していないか。</strong>前の物の値、古いリンク、途中の仕事が残っていると、次の物に当たります。番号は使い捨てにして、名前は、人に見せるためだけに使います。</li>
+      <li><strong>画面が見せた物と、保存で書く物は、同じか。</strong>画面を開いている間に、名前が別の物に移ることがあります。画面は、見せた物の ID を送ります。サーバーは、それがまだあるかを確かめ、なければ断ります。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>列を足す間、ほかの会社がどのくらい待つか。</strong>ここには時計がありません。文書で使う PostgreSQL では、列を足すこと自体は、たいてい一瞬で終わります。ただし、先に動いている処理があると、それが終わるのを待ち、後から来た人は、その後ろに並びます。1 つの表に作れる列も <a href="https://www.postgresql.org/docs/current/limits.html">1,600 まで</a>なので、1,000 社が 2 つずつ足すだけで、入らなくなります。</li>
+      <li><strong>どのくらい起こるか。</strong>画面を開いている間に、名前が別の項目に移ることが、どのくらいあるかは分かりません。名前が空くのは、管理者が項目を消した時と、名前だけを変えた時です。どちらで空いた時も、工夫 3 は同じように失敗しました（名前だけを変える順番は、別の小さなモデルで試しました）。文書では、12 月 24 日から、空いた名前を 15 日は使えなくしました。それより長く開いたままの画面では、今も起こりえます。</li>
+      <li><strong>名前で送ってくる相手。</strong>画面は、項目の ID を送るように直しました。けれど、外のプログラム、取り込むファイル、Web のフォームは、今も項目の名前で値を送ります。名前が別の項目に移った後に届くと、工夫 4 でも、値は別の項目に入ります。そこで、空いた名前を 15 日は使えなくしました。その間に前の名前で送ると断られるので、値が別の項目に入る前に、送る側の作り手が気づけます。月に 1 回だけ送るような相手は、気づく前に 15 日が過ぎることがあります。</li>
+      <li><strong>A 社の人は、待つことがある。</strong>一覧を変えている間、A 社の保存は待ちます。ほかの会社は待ちません。文書の目標は、止まる時間が、100 回のうち 99 回は 1 秒以内に収まることです。A 社のおおぜいの人が同時に保存している時も守れるかは、まだ測っていません。</li>
+      <li><strong>管理者が 2 人いる時。</strong>文書では、一覧の変更は、会社ごとに 1 つずつ順番に行います。2 人が同じ項目の設定を開き、続けて保存した時は、後の人の保存を断り、違いを見せます。別の小さなモデルで試すと、片方の変更が黙って消えることも、別の項目に当たることもありませんでした。</li>
+      <li><strong>場所の数。</strong>ここでは 3 つだけ描きました。文書では、番号と値の組を、1 つの列にまとめて入れます。1 種類の記録に作れる項目は、もとからある項目と、消している途中の項目も入れて、500 までです。</li>
+      <li><strong>ここに書いていない動き。</strong>項目の型を変えた時に値を入れ直すこと、消した値を後から片付ける仕事、一覧や検索のための索引、だれがどの記録を見てよいかは、入れていません。どれも、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。人の判断を待っているものも、まだあります。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../unix-like/lab/index.html">電源が突然切れても、ファイルはなぜ壊れないのか</a>（UNIX 系 OS）。こちらも、目次が指す場所に、前の中身が残っている時の話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a>（Slack）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k12">古い写しで決める</a>、<a href="../../../docs/breaking/index.html#k14">どれのことかを、言わない</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Salesforce の設計の資料</a>（約 25 分）。営業の記録の種類、保存の時に動く決まりの順番、だれに何を見せるかの決め方、1 社の重い処理からほかの会社を守る上限まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0002-custom-object-storage.md">全部の会社の記録を 1 つの表に入れる決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/decisions/0006-data-dictionary-and-field-lifecycle.md">項目の番号と、消した項目の扱いの決定</a>。文書では、項目の一覧をメタデータ、置き場所の番号を項目の番号（<code>field_no</code>）、サーバーの写しをスナップショット、番号と値の組を入れる列を JSONB の列、並べ替えや検索のために値を写した表をピボットの表と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Salesforce の運営会社とは関係がなく、実際の Salesforce の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

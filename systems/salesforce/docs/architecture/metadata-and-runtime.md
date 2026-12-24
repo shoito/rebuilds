@@ -47,17 +47,18 @@
 | 表 | 主な列 | 備考 |
 | --- | --- | --- |
 | `md_objects` | `object_id`、`api_name`、`label`、`plural_label`、`kind`（`standard`・`custom`）、`owd`、`grant_via_hierarchy`、`name_kind`（`text`・`autonumber`）、`autonumber_format`、`next_field_no`、`field_history_enabled`、`allow_activities`（活動の `what` になれるか。[sales-objects.md](sales-objects.md) の 3.6 節）、`deleted_at` | 標準オブジェクトも行として持つ（組織の作成時に種から入れる） |
-| `md_fields` | `field_id`（UUIDv7）、`object_id`、`field_no`、`api_name`、`label`、`type`、`type_params`（JSONB）、`required`、`is_unique`、`unique_case_sensitive`、`external_id`、`indexed`、`default_expr`、`help_text`、`data_class`（`none`・`personal`・`sensitive`。[ADR-0038](../decisions/0038-sandbox-types-and-masked-copy.md)）、`searchable`（1 オブジェクト 20 まで。[ADR-0031](../decisions/0031-search-index-and-japanese-analysis.md)）、`track_history`（1 オブジェクト 20 まで。[ADR-0047](../decisions/0047-field-history-tracking-and-retention.md)）、`state`（`active`・`converting`・`building`・`deleted`）、`deleted_at` | 3.2 節。`building` は積み上げ集計の作成・変更の間（[automation-flows.md](automation-flows.md) の 7.4 節） |
+| `md_fields` | `field_id`（UUIDv7）、`object_id`、`field_no`、`api_name`、`label`、`type`、`type_params`（JSONB）、`required`、`is_unique`、`unique_case_sensitive`、`external_id`、`indexed`、`pivot_ready`（索引と一意の行が、全てのレコードで揃ったか。5.5 節）、`default_expr`、`help_text`、`data_class`（`none`・`personal`・`sensitive`。[ADR-0038](../decisions/0038-sandbox-types-and-masked-copy.md)）、`searchable`（1 オブジェクト 20 まで。[ADR-0031](../decisions/0031-search-index-and-japanese-analysis.md)）、`track_history`（1 オブジェクト 20 まで。[ADR-0047](../decisions/0047-field-history-tracking-and-retention.md)）、`state`（`active`・`converting`・`building`）、`deleted_at`（削除中かどうか。5.3 節） | 3.2 節。`building` は積み上げ集計の作成・変更の間（[automation-flows.md](automation-flows.md) の 7.4 節） |
 | `md_relationships` | `field_id`、`child_object_id`、`parent_object_id`、`kind`（`lookup`・`master_detail`）、`master_order`（1・2）、`child_relationship_name`、`on_parent_delete`（`set_null`・`restrict`・`cascade`）、`reparentable` | 主従の 1 本目を `records.parent_id` に写す（[data-storage.md](data-storage.md) の 3.1 節） |
 | `md_picklists`、`md_picklist_values` | 選択リストの ID、`restricted`、`global`。値の `value_id`、`api_value`、`label`、`sort`、`active`、`is_default`、`attrs`（JSONB。フェーズ・リードの状態・ToDo の状態の意味。[sales-objects.md](sales-objects.md) の 3.4.1 節） | 値は `value_id` で持つ。ラベルの変更で `records` を書き換えない |
 | `md_record_types`、`md_record_type_values` | `record_type_id`、`object_id`、`api_name`、`active`。レコードタイプごとに使える選択リストの値 | |
 | `md_dependencies` | `from_kind`、`from_id`、`to_field_id` | 数式・入力規則・フロー・レイアウト・リストビュー・共有ルールが参照する項目。コンパイルの時に作る |
+| `md_released_names` | `scope_id`（項目の名前ならオブジェクトの ID、オブジェクトの名前なら `org_id`）、`name_key`（小文字の API の名前）、`entity_id`（最後にその名前だった項目・オブジェクト）、`released_at` | 空いた名前。15 日は別の要素に使えない（5.3 節） |
 | `md_versions` | `version`、`created_at`、`actor_id`、`source`（`setup`・`deploy`・`system`）、`summary` | バージョンごとに 1 行 |
 | `md_changes` | `version`、`entity_kind`、`entity_id`、`op`（`add`・`update`・`delete`・`restore`）、`before`、`after` | バージョンの差分。直前のバージョンへ戻すデプロイは、差分を逆に当てた新しいバージョンとして作る（ADR-0003） |
 
 - 組織の今のバージョンは `orgs.metadata_version` に持つ（ADR-0003）。
 - API の名前は組織の中で一意にする。**標準は接頭辞なしの小文字のスネーク（`account`、`close_date`）、カスタムは `x_` の接頭辞（`x_region`、`x_contract`）** にする。本家の `__c` の接尾辞は使わない（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。接頭辞で分けるので、標準オブジェクトに後から項目を足しても、組織のカスタム項目と名前がぶつからない。
-- 名前の変更はメタデータだけで済む。`records.data` のキーは `field_no` なので、値を書き換えない。
+- 名前の変更はメタデータだけで済む。`records.data` のキーは `field_no` なので、値を書き換えない。空いた前の名前は、15 日は別の項目に使えない（5.3 節）。
 
 ### 3.2 `field_id` と `field_no`
 
@@ -124,6 +125,8 @@
   5. outbox に `metadata.version_changed` を書く。
   6. 確定する。確定の後に、Relay が Valkey の今のバージョンの値と Pub/Sub を更新する。
 - 時間のかかる処理（型の変換、索引の作り直し、共有の再計算、項目の値の消去）は、確定の後に Worker で行う（ADR-0003）。確定の間の書き込みの止まりを p99 1 秒以内にする（NFR-004）。
+- **Worker は、始めた時の定義のままの時だけ、終わりの印を付ける。** 索引の行や積み上げ集計を作る仕事は、終わる時に上の排他のロックを取り、始めた後に同じ項目の定義が変わったり、復元されたりしていないかを `md_changes` で見る。変わっていれば、印を付けずに、初めの範囲からやり直す。
+  > 2026-12-24 の注記：この規則を足した。前は、定義を続けて 2 回変えると、1 回目の仕事が終わった時に、古い定義の値が混ざったまま使えるようになった（使い捨てのモデルで確かめた）。
 
 次の図は、上の手順 1〜6 と、確定の後の処理を、登場する部品ごとに示す。手順は上の箇条書きを正とする。
 
@@ -172,15 +175,19 @@ manifest(org, version)
 | L1（Runtime のプロセスの中の LRU） | 部品：`(org_id, hash)`、manifest：`(org_id, version)` | デシリアライズ済みの部品 | しない（不変）。LRU で追い出す。上限はタスクのメモリーの 25% |
 | L2（Valkey） | `md:{o:<org_id>}:seg:<hash>`、`md:{o:<org_id>}:man:<version>` | シリアライズした部品（MessagePack＋zstd） | しない。7 日使われなければ TTL で消える |
 | L3（Aurora） | メタデータの表 | 正本 | — |
-| 今のバージョン | `md:{o:<org_id>}:cur` | バージョンの番号 | Pub/Sub で配り、プロセスは 5 秒ごとにも読み直す（ADR-0003） |
+| 今のバージョン | `md:{o:<org_id>}:cur` | バージョンの番号 | Pub/Sub で配り、プロセスは 5 秒ごとにも読み直す（ADR-0003）。TTL は 60 秒。値がなければ、writer の `orgs.metadata_version` を読んで入れる |
 
 - 要求の開始時に今のバージョンを読み、manifest を引く。部品は使う時に遅れて読む（1 件の要求は、多くの組織で数個のオブジェクトしか使わない）。
 - L2 にない部品は、L3 から作る。同じ部品を複数のタスクが同時に作らないよう、Valkey の短い鍵（`SET NX`、10 秒）で 1 つだけが作り、他は待つ。待ちきれなければ自分で作る（Valkey の障害時も動く）。
 - Valkey が使えない時は、L1 と L3 だけで動く。今のバージョンは、DB の `orgs.metadata_version` を要求ごとに読む（1 行の主キーの読み）。
 
+> 2026-12-24 の注記：今のバージョンの値は、前は TTL がなく、変更の後に Relay が書くだけだった。Valkey の複製が、最後の書き込みを受け取らないまま主になると、読みは次の変更まで古いバージョンを使った。外した共有ルールで見せ続け、消した項目を返し続ける（使い捨てのモデルで確かめた）。保存は、ロックの下で DB の値と比べるので、これには当たらない。
+
 ### 4.4 要求をバージョンに固定する
 
 - ADR-0003 のとおり、データを書くトランザクションは、メタデータの鍵の共有のロック（`pg_advisory_xact_lock_shared`）を取り、`orgs.metadata_version` が要求の開始時のバージョンと同じかを確かめる。違えば、新しいバージョンでコンパイルし直して 1 回だけやり直す。2 回目も違えば 503 `METADATA_CHANGED` と `Retry-After: 1` を返す。
+- **画面の保存は、項目を名前でなく `field_id` で送る**（[ui-layouts-and-list-views.md](ui-layouts-and-list-views.md) の 6 節）。画面を開いてから保存するまでの間に、管理者が項目の名前を変え、空いた名前で別の項目を作ることがある。`field_id` なら、値は、利用者が見ていた項目に入る。その項目が削除されていれば、400 `INVALID_FIELD` で断る。REST API の `fields` は名前で受け、その時にその名前を持つ項目を指す。空いた名前は 15 日使えないので、その間、前の名前の要求は 400 になる（5.3 節）。
+  > 2026-12-24 の注記：前は、画面も名前で送っていた。画面を開く → 名前が変わる → 同じ名前の項目ができる → 保存、の順で、値が別の項目に入った（使い捨てのモデルで確かめた）。上のバージョンの確かめは、要求の開始から確定までしか見ないので、これを見つけない。
 - 読むだけの要求はロックを取らない。開始時のバージョンで最後まで読む。途中でメタデータが変わっても、古いバージョンのスナップショットで一貫した結果を返す。
 - 共有の世代の番号も `sharing` の部品に入れる（[sharing-and-record-access.md](sharing-and-record-access.md) の 7 節）。1 つの要求は、1 つのバージョンに固定されることで、1 つの世代にも固定される。
 
@@ -218,13 +225,18 @@ manifest(org, version)
 
 1. **下見**：管理者が変換を選ぶと、Worker が変換できない値の件数と例（最大 20 件、読める項目だけ）を数える。依存（数式、入力規則、フロー、共有ルール、リストビュー）のうち、型が合わなくなるものを一覧にする。依存が合わなければ、変換を始められない。
 2. **承認と開始**：管理者は、変換できない値を「空にする」か「中止する」かを選ぶ。1 つのバージョンで、項目を `converting` にし、新しい `field_no` と新しい型を `md_fields.type_params.target` に入れる。
-3. **写す**：Worker が、ID の範囲ごと（1 万件）に、古いキーの値を変換して新しいキーに書き、新しい型のピボットの行を書く。レコードの行ロックを範囲ごとに取る。
+3. **写す**：Worker が、ID の範囲ごと（1 万件）に、古いキーの値を変換して新しいキーに書き、新しい型のピボットの行を書く。レコードの行ロックを範囲ごとに取る。共有ルールの条件がこの項目を使っていれば、変換した値で評価した行も、新しい `rule_id` で作る（[sharing-and-record-access.md](sharing-and-record-access.md) の 7.2 節）。
 4. **変換の間**：
    - 読みは、新しいキーに値があればそれを、なければ古いキーの値を変換関数で変換して返す。どちらの経路も同じ変換関数を使う。
    - その項目の書き込みは 409 `FIELD_CONVERTING` で断る。他の項目の書き込みは止めない。
    - 問い合わせの条件にその項目を使うと、ピボットを使わず、評価器で判定する（[query-language-and-api.md](query-language-and-api.md) の 4 節）。大きなオブジェクトでは選択的でない問い合わせとして断られうる。
-5. **切り替え**：全ての範囲が済んだら、1 つのバージョンで、項目の指す `field_no` を新しいものにし、`active` に戻す。古い `field_no` の値は 15 日残してから消去の予定に入れる（5.4 節）。デプロイの戻しで古い型へ切り替え直せるようにするため（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 6.5 節）。
+5. **切り替え**：全ての範囲が済んだら、1 つのバージョンで、項目の指す `field_no` を新しいものにし、`active` に戻す。共有ルールの新しい `rule_id` も、同じバージョンで有効にする。古い `field_no` の値は 15 日残してから消去の予定に入れる（5.4 節）。デプロイの戻し（7）で使うため。
 6. 中止：変換の間に管理者が中止したら、1 つのバージョンで古い `field_no` に戻し、新しいキーとピボットの行を消去の予定に入れる。
+7. **戻し**：切り替えの後にデプロイを戻す時（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 6.5 節）は、項目を古い `field_no` へ向け直さない。新しい `field_no` をもう 1 つ割り当て、2〜5 と同じ手順で、今の型から元の型へ変換する。
+   - 残してある古い値を変換すると今の値になるレコードには、古い値をそのまま入れる。変換で落ちた書き方（`"00123"` の先頭の 0 など）と、変換できずに空にした値も戻る。それ以外のレコードには、今の値を変換して入れる。
+   - この変換が終わるまで、古い `field_no` の消去を始めない。
+
+> 2026-12-24 の注記：前は、15 日の間なら古い `field_no` へ切り替え直すだけにしていた。切り替えの後に保存した値は古い `field_no` にないので、戻すと消えた。15 日の後には、予定した消去が、また使っている `field_no` の値を全部消した（使い捨てのモデルで確かめた）。
 
 本家も、新しい置き場所を割り当てて写し、メタデータの指す先を切り替える（MT）。本家は変換の間の書き込みを止めるかを資料に書いていない（未検証。E3 の `field-delete-and-conversion` で試用の組織で確かめる）。
 
@@ -232,21 +244,46 @@ manifest(org, version)
 
 | 操作 | バージョンの変更 | データ |
 | --- | --- | --- |
-| 項目の削除 | `state = deleted`、`deleted_at` を入れる。API・画面・問い合わせから消える | `records.data` のキー、ピボットの行はそのまま残す |
-| 項目の復元（15 日以内） | `state = active` に戻す | 残っている値で元どおり。削除の間に作られたレコードは空 |
-| オブジェクトの削除 | `deleted_at` を入れる。関係を持つ子のオブジェクトの項目は、同じバージョンで削除の状態にする | レコードはそのまま残す |
-| オブジェクトの復元（15 日以内） | 元に戻す | そのまま |
-| 削除の確定（15 日の後、または管理者の操作） | 定義の行を消す（`field_no` は欠番にする） | 消去の予定に入れる（5.4 節） |
+| 項目の削除 | `deleted_at` を入れる。`state` は変えない。API・画面・問い合わせから消える | `records.data` のキー、ピボットの行はそのまま残す。ピボットの行は、確定まで作り続ける（下の箇条書き） |
+| 項目の復元（15 日以内） | `deleted_at` を空に戻す。積み上げ集計は、数え直してから見せる（[automation-flows.md](automation-flows.md) の 7.4 節） | 残っている値で元どおり。削除の間に作られたレコードは空 |
+| オブジェクトの削除 | `deleted_at` を入れる。それを指す子のオブジェクトの項目は、行を変えず、オブジェクトが削除中の間は削除中として扱う | レコードはそのまま残す |
+| オブジェクトの復元（15 日以内） | `deleted_at` を空に戻す。子のオブジェクトの項目も、自分の `deleted_at` がなければ戻る | そのまま |
+| 削除の確定（15 日の後の予定の仕事、または管理者の操作） | 定義の行を消す（`field_no` は欠番にする）。オブジェクトなら、それを指す子の項目の定義も消す | 消去の予定に入れる（5.4 節） |
 
 - 依存（`md_dependencies`）のある項目は削除できない。依存の一覧を返す。
-- 削除した項目の名前は、確定までは再利用できない。
+- **空いた名前は、15 日の間、別の項目に使えない**（2026-12-24 の PM の決定）。REST API、一括の取り込み、Web のフォームは、項目を名前で受ける。空いた名前をすぐに使い直すと、前の名前で送り続ける連携の値が、別の項目に入る。
+  - 名前が空くのは、名前を変えた時、削除した時、管理者が 15 日を待たずに確定した時である。`md_released_names` に残し、空いた時から数える。同じ名前がもう一度空いたら、数え直す。
+  - その間、前の名前の要求は 400 `INVALID_FIELD` になる。連携の作り手は、値が別の項目に入る前に気づける。
+  - Setup とデプロイの検証は、別の項目に付けようとすると断り、使えるようになる日を示す。元の項目には、いつでも戻せる。
+  - オブジェクトの名前も同じにする。REST のパスと一括のジョブは、オブジェクトも名前で受ける。
+- **予定の仕事は、今の状態を見てから確定する。** メタデータの鍵の排他のロックの下で、まだ削除中で、今の `deleted_at` から 15 日たった時だけ確定する。復元されていれば、何もしないで終わる。復元の後にもう一度削除され、まだ 15 日たっていなければ、正しい日に予定し直す。オブジェクトも同じ。
+- **削除した項目のピボットの行は、確定まで作り続ける。** スナップショットに「削除中」の項目として残し、`derivePivotRows`（[data-storage.md](data-storage.md) の 3.2 節）に渡す。API・画面・問い合わせには出さない。ごみ箱から戻したレコードにも行を作り、整合の検査が行を消さないようにするため。
+- **削除中かどうかは、`deleted_at` だけで表す。** `state` は、変換と作成の仕事の進みだけを表し、削除と復元では変えない。変換の間に項目を消しても、変換は最後まで進み、項目は削除中のまま残る。変換の間に戻せば、変換が終わるまで書けない。
+- 確定する時は、動いている変換を先に中止する（5.2 節の 6）。残してある古い `field_no` の値も、一緒に消去の予定に入れる。
 - 15 日は、本家のレコードのごみ箱の期間に合わせた（MT、LDV）。本家の項目の削除の保持も 15 日（2 節）。法務の L5 の結論で見直す。
+
+> 2026-12-24 の注記：前は、削除中も `state` の値の 1 つだった。変換の間に消した項目は、変換が終わると `active` になって戻った。変換の間に消して戻すと、書けるようになり、その時に保存した値は、変換の切り替えで消えた。自分で消した項目も、指す先のオブジェクトを消して戻すと、一緒に戻った（どれも使い捨てのモデルで確かめた）。
+
+> 2026-12-24 の注記：予定の仕事が今の状態を見ることと、削除した項目のピボットの行を作り続けることを足した。前は、項目を復元しても、最初の削除の時の予定が残り、その日に値を消した。削除中の項目のピボットの行は、整合の検査が余分な行として消し、ごみ箱から戻したレコードには作らなかった。そのため、項目を復元した後に、一覧がレコードを落とし、同じ一意の値を 2 つ保存できた（どちらも使い捨てのモデルで確かめた）。
 
 ### 5.4 消去
 
 - Worker が、組織の公平な順番（ADR-0005）で、`records.data` からキーを外す `UPDATE` を範囲ごと（1 万件）に行い、ピボット・長いテキストの行を消す。
 - 消去は、確定から 7 日以内に終える。終わったら監査に残す。個人データを含む項目の値を、確定の後に長く残さないため。
-- `field_no` は再利用しないので、消去の途中に残ったキーが、新しい項目の値と取り違えられることはない。
+- `field_no` は再利用しないので、消去の途中に残ったキーが、新しい項目の値と取り違えられることはない。リージョンの切り替えで DB が少し前に戻った時も、同じ番号を 2 回使わない（[infrastructure.md](infrastructure.md) の 7.1 節）。
+
+### 5.5 索引と一意を後から付ける
+
+レコードがもうあるオブジェクトの項目に、`indexed`・`is_unique`・`external_id` を付ける時は、次の順にする。新しい項目に付ける時も同じ。前からあるレコードには、空の値を表す行（`is_null`）がまだないため。
+
+1. 1 つのバージョンで設定を付け、`pivot_ready` を偽にする。このバージョンからの保存は、ピボットの行を書く。
+2. Worker が、ID の範囲ごと（1 万件）に、レコードの行ロックを取り、`derivePivotRows` で行を作る。一意の値が重なったら止め、重なったレコードを管理者に見せる。
+3. 全ての範囲が済み、始めた後に定義が変わっていなければ（4.1 節）、1 つのバージョンで `pivot_ready` を真にする。
+
+- 偽の間は、問い合わせはその項目のピボットを使わない（5.2 節の変換の間と同じ）。一意も、まだ約束しない。upsert のキーと、外部の ID での親の指定には使えず、409 `FIELD_NOT_READY` を返す。
+- レコードが 1 件もなければ、初めから真にする。
+
+> 2026-12-24 の注記：この節を足した。前は、付けた設定をいつから使えるかを書いていなかった。すぐに使うと、まだ行のないレコードが一覧から落ち、外部の ID での upsert が 2 件目を作る（使い捨てのモデルで確かめた）。
 
 ## 6. DML の実行の順序（ADR-0008）
 
@@ -302,6 +339,7 @@ flowchart TD
 
 - **共有の評価を、確定の直前の 1 回にする。** ADR-0003 は「書き込み → 共有の行の更新 → 保存の後のフロー」としたが、保存の後のフローと積み上げ集計が、共有ルールの条件の項目や所有者を変えうる。途中で評価すると、最後の値と合わない共有の行が残る。本家も、条件に基づく共有の評価を確定の直前（18 番目）に置く（Apex Developer Guide）。ADR-0003 は「詳細は metadata-and-runtime で決める」としていたので、ここで決め直す。
 - 手順 12 までの全てが、同じ DB のトランザクションの中で行われる。どこで上限を超えても、全体が巻き戻る（ADR-0005）。
+- **新しく親を指す保存は、手順 10 の前に、その親の行を `FOR KEY SHARE` で読み直す**（2026-12-24）。ごみ箱に入っていたら、そのレコードを 400 `PARENT_DELETED` で失敗にする（6.3 節）。手順 2 で親を確かめた後に、だれかが親を子ごと削除すると、いま保存している子だけが、削除した親の下に残るため（使い捨てのモデルで確かめた）。手順 2 でロックを取らないのは、手順 8 が同じ親を `FOR UPDATE` で取る時に、2 つの保存が互いを待って止まるからである。
 - **手順 3・7 の分け方**（2026-09-28。extensibility の領域の依頼）：同じ手順の中でフローとトリガーを混ぜず、フロー → トリガー（3a → 3b）、トリガー → フロー（7a → 7b）の固定の順にする。本家の順（保存の前のフロー → before トリガー、after トリガー → …… → 保存の後のフロー）に寄せた。MVP ではトリガーがないので、3b・7a は空の手順になる。
 - **手順 9 は最上位で 1 回**（2026-09-28。audit-and-field-history の領域の依頼。ADR-0008 の注記）：手順 10・11 と同じく入れ子の保存では行わない。1 つのトランザクションの中の途中の値を履歴に残さないため。
 - 削除は、手順 2（権限）→ 3b（`before_delete` のトリガー。E13。削除の前のフローは MVP で持たない）→ 7a（`after_delete` のトリガー）→ 7b（削除の後のフロー）→ 8 → 9 → 10 → 11 → 12 の順にする。ごみ箱の扱いは [data-storage.md](data-storage.md) の 5 節。
@@ -392,7 +430,7 @@ literal     = number | string | "TRUE" | "FALSE" | "NULL" ;
 ### 7.5 実体化
 
 - 分類 A の数式項目に `indexed` を付けると、保存の手順 6 で値を計算し、ピボットの表に書く。`records.data` には書かない（正本は式）。
-- 数式を変えたら、その項目のピボットの行を Worker が作り直す。作り直しの間、その項目の条件はピボットを使わない（型の変換と同じ）。
+- 数式を変えたら、その項目のピボットの行を Worker が作り直す。作り直しの間は `pivot_ready` を偽にし、その項目の条件はピボットを使わない（5.5 節）。
 
 ### 7.6 数式の上限
 
@@ -419,7 +457,7 @@ literal     = number | string | "TRUE" | "FALSE" | "NULL" ;
 手順 10 では、共有の領域の関数 `applySharingDelta(txChangedRecords)` を 1 回呼ぶ。中身は [sharing-and-record-access.md](sharing-and-record-access.md) の 6.3 節。この領域が決めるのは、呼ぶ時と、渡す集合だけである。
 
 - 渡すのは、このトランザクションで作った・変えた・消した・戻した全てのレコードの ID と、変わった項目の集合（共有ルールの条件の項目、所有者、親の参照）。
-- 変わった項目が、共有に関わらない項目だけなら、何もしない（スナップショットに、オブジェクトごとの「共有に関わる項目」の集合を持つ）。
+- 変わった項目が、共有に関わらない項目だけなら、何もしない（スナップショットに、オブジェクトごとの「共有に関わる項目」の集合を持つ）。共有ルールの条件が数式を使う時は、展開した数式が参照する項目もこの集合に入れる。
 
 ## 9. 障害のとき
 
@@ -447,10 +485,11 @@ literal     = number | string | "TRUE" | "FALSE" | "NULL" ;
 - 決定表（`DT-MDR-*` の草案）：5.1 節の型の変換の表（元・先・値 → 可否と結果）。6.2 節の再帰の規則。
 - 性質ベーステスト（fast-check）：
   - 任意の数式（文法から生成した AST）と任意のレコードで、生成した SQL の結果と参照の評価器の結果が一致する（ADR-0003）。空・0・負・大きな桁・うるう日・タイムゾーンの境界を多めに出す。
-  - 任意の型の変換の列（途中で中止を含む）で、変換できる値は変換の後に同じ意味の値になり、変換の間の読みは、変換の後の読みと一致する。
+  - 任意の型の変換の列（途中の中止と、切り替えの後の戻しを含む）で、変換できる値は変換の後に同じ意味の値になり、変換の間の読みは、変換の後の読みと一致する。戻した後は、切り替えの後に保存した値も、変換で落ちた値も残っている。
   - 任意のメタデータの変更の列で、部品に分けたスナップショットが、全体を一度にコンパイルしたスナップショットと同じ意味になる（部品の差分のコンパイルの正しさ）。
   - 任意の DML の列（フローが同じレコードと他のレコードを変える）で、共有の行が、確定の時のレコードの値だけから決まる（手順 10 が最後の値を見る）。
-  - 任意の項目の削除・復元・確定の列で、確定の前は値が失われない（ADR-0002）。
+  - 任意の項目・オブジェクトの削除・復元・確定の列と、型の変換、レコードの削除・復元、整合の検査、予定の仕事を混ぜた列で、確定の前は値が失われず、削除した項目は復元するまで出ず、復元した後のピボットの行は `derivePivotRows` の結果と一致する（ADR-0002）。
+  - 任意の名前の変更・戻し・削除・早い確定・作成の列で、1 日に 1 回、前の名前で値を送る連携は、値が別の項目に入る前に、必ず 400 を受ける。
 - 上限の試験：3.4 節と 7.6 節の全ての上限で、ちょうどで通り、1 つ超えたら拒否する。入れ子の深さ 16 で通り、17 で全体が巻き戻る。
 - 結合テスト：カスタム項目の追加から、別の Runtime のタスクで使えるまで 5 秒以内（K2）。Valkey を止めても通る。
 - 結合テスト：変換の間の項目への書き込みが 409 になり、他の項目は書ける。
@@ -527,11 +566,11 @@ literal     = number | string | "TRUE" | "FALSE" | "NULL" ;
 | テーブル | 主な列 | 備考 |
 | --- | --- | --- |
 | `md_objects` | `org_id`、`object_id`、`api_name`、`kind`、`owd`、`grant_via_hierarchy`、`next_field_no`、`field_history_enabled`、`allow_activities`、`deleted_at` | RLS |
-| `md_fields` | `org_id`、`field_id`、`object_id`、`field_no`、`api_name`、`type`、`type_params`、`required`、`is_unique`、`external_id`、`indexed`、`data_class`、`searchable`、`track_history`、`state`、`deleted_at` | `(org_id, object_id, field_no)` は一意。`field_id` は組織の系統の中で一意 |
+| `md_fields` | `org_id`、`field_id`、`object_id`、`field_no`、`api_name`、`type`、`type_params`、`required`、`is_unique`、`external_id`、`indexed`、`pivot_ready`、`data_class`、`searchable`、`track_history`、`state`、`deleted_at` | `(org_id, object_id, field_no)` は一意。`field_id` は組織の系統の中で一意 |
 | `md_relationships` | `org_id`、`field_id`、`child_object_id`、`parent_object_id`、`kind`、`master_order`、`on_parent_delete` | |
 | `md_picklists`、`md_picklist_values` | `org_id`、`picklist_id`、`value_id`、`api_value`、`label`、`active`、`attrs` | |
 | `md_record_types`、`md_record_type_values` | `org_id`、`record_type_id`、`object_id`、`api_name`、`active` | |
 | `md_dependencies` | `org_id`、`from_kind`、`from_id`、`to_field_id` | コンパイルで作る |
 | `md_versions`、`md_changes` | `org_id`、`version`、`actor_id`、`source`、`entity_kind`、`entity_id`、`op`、`before`、`after` | 監査にも使う（audit-and-field-history の領域） |
 | `field_conversions` | `org_id`、`field_id`、`from_field_no`、`to_field_no`、`state`、`policy`、`progress` | 型の変換の進み |
-| `purge_jobs` | `org_id`、`kind`（`field`・`object`）、`target_id`、`confirmed_at`、`progress`、`finished_at` | 消去の進み |
+| `purge_jobs` | `org_id`、`kind`（`field`・`object`・`old_field_no`）、`target_id`、`confirmed_at`、`progress`、`finished_at` | 消去の進み |

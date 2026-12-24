@@ -48,7 +48,7 @@ date: 2026-10-10
   1. 同じ試行の ID の取引があれば、それを返す（冪等）。
   2. Valkey の `SET purchase:{listing_id} <attempt_id> NX PX 15000` を試す。取れなければ、Valkey の出品の写しで状態を見て、すぐに `409 sold_out` か `409 in_progress` を返す。Valkey が使えなければ、出品ごとの同時実行の上限（`transactions` のタスクの中のセマフォ、既定 4）を通して DB へ進む。
   3. 売上金・ポイントで払うときは、`ledger` に買い手の残高の引き当て（冪等キー `(purchase_attempt, <id>, reserve)`）を依頼する。足りなければ 402。
-  4. core の 1 つのトランザクションで、`UPDATE listings SET status = 'trading', version = version + 1 WHERE id = $1 AND status = 'on_sale' AND version = $2 AND price = $3 RETURNING ...`。1 行なら `transactions` を挿入し、`transaction_events` と outbox（`transaction.created`）を書く。
+  4. core の 1 つのトランザクションで、買い手と売り手の `accounts` の行を `FOR SHARE` で取る。どちらかが退会の途中・停止・錠なら断る（2026-12-24 に足した）。続けて、`UPDATE listings SET status = 'trading', version = version + 1 WHERE id = $1 AND status = 'on_sale' AND version = $2 AND price = $3 RETURNING ...`。1 行なら `transactions` を挿入し、`transaction_events` と outbox（`transaction.created`）を書く。
   5. 0 行なら、出品を読み、価格・バージョンの違い（`409 price_changed` と新しい価格）か売り切れを返す。3 の引き当てを戻す。
 - 部分一意の索引：`CREATE UNIQUE INDEX ON transactions (listing_id) WHERE state NOT IN ('cancelled', 'payment_expired')`。条件つきの更新を誤って外しても、二重の取引は挿入できない。
 - Valkey の印は、取引の作成で消さず、期限（15 秒）で消える。印は正しさに関わらない。
@@ -87,7 +87,9 @@ stateDiagram-v2
 ```
 
 - 状態の遷移は `packages/transactions` の 1 つの遷移の関数 `transition(transaction_id, event, actor, expected_version)` だけが書く。行を `SELECT ... FOR UPDATE` で取り、決定表で遷移を決め、`transaction_events` に行（理由のコード、主体）を足し、outbox を書く。
-- `cancelled`・`payment_expired` への遷移は、同じトランザクションで出品を `on_sale` に戻す（出品が `removed` なら戻さない）。`completed` への遷移で出品を `sold` にする。
+- `cancelled`・`payment_expired` への遷移は、同じトランザクションで出品を `on_sale` に戻す（出品が `removed` なら戻さない）。`completed` への遷移で出品を `sold` にする（出品が `removed` なら変えず、取引だけを完了する）。
+
+> 2026-12-23 の注記：`completed` の括弧の部分を足した。取引中に措置で `removed` になった出品には完了の行がなく、出品の遷移が断られると、同じトランザクションの取引の完了も戻り、売り手にお金が渡らなかった（[ADR-0011](0011-listing-state-machine-and-versions.md) の注記）。
 
 > 2026-10-10 の注記：発送の後の取り消し（紛争の運用の判断）では、出品を `on_sale` でなく `paused` に戻す。品が売り手の手元にあるとは限らないため（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md)）。出品の決定表 DT-LST-001 の行 7a で表す（[listings-and-photos.md](../architecture/listings-and-photos.md) の 4.2 節）。決定表 DT-TXN-001 は 38 行で確定した（[ADR-0025](0025-transaction-decision-table-and-deadline-pause.md)）。売り手の評価の期限（3 日 = 72 時間）は本システムの値で、本家は受取評価の翌日以降に自動で完了する（[ヘルプの記事 115](https://help.jp.mercari.com/guide/articles/115/)、2026-10-10 に確認。本家との意図した違い）。
 
@@ -99,11 +101,15 @@ stateDiagram-v2
 | 期限の列 | 設定する時 | 既定値 | 期限で起きること |
 | --- | --- | --- | --- |
 | `payment_due_at` | `created`（コンビニ払い） | 購入日を含む 3 日目の 23:59:59（本家に寄せる） | `payment_expired`。提供者の支払いの番号を取り消す |
-| `payment_due_at` | `created`（カード） | 30 分（本システムの値） | 提供者に照会し、未確定なら `cancelled` |
+| `payment_due_at` | `created`（カード、残高だけ） | 30 分（本システムの値） | 提供者に照会し、未確定なら提供者で支払いを閉じてから `payment_expired` |
 | `ship_due_at` | `paid` | 売り手の選んだ発送までの日数の最終日の翌日の 23:59:59（本システムの値） | 買い手にキャンセルの申し出を許す。自動ではキャンセルしない |
-| `cancel_response_due_at` | `cancel_requested` | 申し出から 2 日（本システムの値） | 発送の期限切れによる申し出なら `cancelled`。それ以外は運用の待ち行列へ |
+| `cancel_response_due_at` | `cancel_requested` | 申し出から 2 日（本システムの値） | 発送の期限切れによる申し出なら、運送会社で受け付けを閉じてから `cancelled`。それ以外は紛争にし、運用が決める（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md)） |
 | `auto_receive_at` | `shipped` | 発送の 9 日後の 13:00（本家に寄せる） | `received`（主体は `system`） |
 | `seller_rating_due_at` | `received` | 受取評価から 3 日（本システムの値） | `completed`（売り手の評価なし） |
+
+> 2026-12-23 の注記：カードの行は「提供者に照会し、未確定なら `cancelled`」、`cancel_response_due_at` の行は「発送の期限切れによる申し出なら `cancelled`」だった。照会や通知を確かめてから取引を終えるまでの間にも、買い手は払え、売り手は荷物を渡せた。すると、買い手は別の人に売れた品の代金を払い、売り手は品を渡したのに代金をもらえなかった。先に相手先で閉じる（[transactions-and-state-machine.md](../architecture/transactions-and-state-machine.md) の 6.4 節。使い捨てのモデルで確かめた）。
+
+> 2026-12-24 の注記：`ship_due_at` の行の「自動ではキャンセルしない」を改めた（PM の決定）。期限を過ぎてすぐには取り消さないが、買い手が何もしなければ、14 日後に知らせ、その 7 日後に自動で取り消す（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md)）。
 
 - 時刻は日本時間（`Asia/Tokyo`）で計算し、UTC で保存する。夏時間はないが、計算は 1 つの関数（`packages/transactions/deadlines`）に置く。
 - `deadline-runner` が 1 分ごとに、`next_deadline_at <= now()` で、`on_hold = false` の取引を、索引で拾う（`FOR UPDATE SKIP LOCKED`、100 件ずつ）。各取引で遷移の関数を呼ぶ。期限の事象も、他の事象と同じ決定表を通る。

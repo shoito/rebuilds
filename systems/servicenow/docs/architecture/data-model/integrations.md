@@ -203,8 +203,8 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `client_id` | `uuid` | NOT NULL | — | 画面の要求は利用者の ID を入れる |
-| `key` | `text` | NOT NULL | — | 255 文字まで |
+| `client_id` | `uuid` | NOT NULL | — | 画面の要求は利用者の ID、`async` のルールはルールの ID を入れる |
+| `key` | `text` | NOT NULL | — | 255 文字まで。`async` のルールは事象の ID（[workflow-engine.md](../workflow-engine.md) の 6.1 節） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（日） |
 | `request_hash` | `bytea` | NOT NULL | — | 本文のハッシュ（違えば 422 `idempotency_key_reused`） |
 | `state` | `text` | NOT NULL | `'in_progress'` | `in_progress`（409 `idempotency_in_progress`）・`completed` |
@@ -351,4 +351,4 @@ erDiagram
 - キー：PK `(id, created_at)`。
 - 索引：`(created_at) WHERE published_at IS NULL` — `relay` の未送信の読み取り（古い順）。
 - RLS：アプリのロールは自分のテナントの行の `INSERT` だけ（`tenant_id` の `WITH CHECK`）。`relay` のロールは全行の `SELECT` と `published_at` の `UPDATE` だけを持つ方針を別に張る（[security.md](../security.md) の 10.4 節）。
-- パーティション：`created_at` の時間。送信の済んだ時間のパーティションを 24 時間後に `DROP`（`maintenance`）。S1 の量：1 時間 約 50 万行（9 時の山）。
+- パーティション：`created_at` の時間。送信の済んだ時間のパーティションを 24 時間後に `DROP`（`maintenance`）。S1 の量：1 時間 約 50 万行（9 時のピーク）。

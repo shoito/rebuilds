@@ -43,7 +43,10 @@ date: 2026-10-09
 - `need` が 1 つでもあれば、`uploads` の行を作り、ブロックごとに `incoming` の署名つきの PUT の URL（SHA-256 と大きさを署名に含む、15 分）を返す。
 - 検証（`packages/blocks` の `verify`）が通ったら、`block_grants(tenant_id, actor_id, upload_id, hash, expires_at=7 日)` を書く。commit は送り直しで `upload_id` を付け、許可で受ける。
 - commit は、許可のまだないブロックが `incoming` にあれば、同じ要求で 8 ブロック・1 秒まで `verify` を呼ぶ。残れば `blocks_pending` で待たせる。
-- 1,024 ブロックを超えるファイルは `upload_session/start`・`blocks`・`status`・`finish` を使う。一覧は `upload_session_entries` に貯め、`finish` で `blocklist_hash` を計算して `blocklists/` に置く。セッションは活動から 7 日、作成から 30 日で切れる。セッションの検証済みのブロックは `pin_until` で GC から守る（[ADR-0019](0019-block-refcount-and-gc-protocol.md)）。
+- 1,024 ブロックを超えるファイルは `upload_session/start`・`blocks`・`status`・`finish` を使う。一覧は `upload_session_entries` に貯め、`finish` で `blocklist_hash` を計算し、一覧をブロックとして `incoming` に置いて `verify` に通す（[ADR-0002](0002-chunking-and-block-addressing.md)）。セッションは活動から 7 日、作成から 30 日で切れる。セッションの検証済みのブロックは `pin_until` で GC から守る（[ADR-0019](0019-block-refcount-and-gc-protocol.md)）。
+
+> 2026-12-24 の注記：最初の起票は、一覧を `blocklists/` に直接置いていた。
+
 - `chunker_version` 0 は「4 MiB の固定、最後だけ短い」。公開 API の利用者が使ってよい。サーバーは、どのバージョンでも境界の正しさを確かめず、大きさの上限と一覧のハッシュだけを確かめる（ADR-0002 と同じ）。
 - ADR-0007 の「一覧のすべてのブロックが索引で `live`」は、「`have`・`copy`・`granted` のどれかで、索引で `live` か `orphaned`（`deleting` でない）」と読み替える。
 
@@ -51,7 +54,7 @@ date: 2026-10-09
 
 - **2（索引で `live` なら受ける）**：ハッシュを知るだけで他人の中身を自分のファイルにできる。ADR-0003 の守りが commit の側で破れる。
 - **3（毎回送らせる）**：自分のファイルの編集・移動・コピーで送る量が減らない。NFR-003 に合わない。
-- **b（一覧を先に S3 へ）**：クライアントに `blocklists` への書き込みを許すことになり、ADR-0007 の「クライアントは `incoming` にだけ書く」に反する。一覧の各ブロックの区分を返す場もない。
+- **b（一覧を先に S3 へ）**：一覧の各ブロックの区分（送るかどうか）を返す場がない。
 - **c（部分のファイル）**：1 つのファイルが複数のリビジョンに分かれ、`content_sha256` とバージョン履歴の意味が崩れる。
 - **y（CDC を必須）**：API の利用者の実装の負担が大きい。CDC で得られるのは重複の率の改善だけで、正しさには関わらない。
 

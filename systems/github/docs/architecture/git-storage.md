@@ -102,9 +102,12 @@ fork は、元のネットワークの 3 つのノードに置く（新しい配
 ### 4.3 ルーティング
 
 - フロントエンドと Web・API は、`network_replicas` を短い TTL（5 秒）でキャッシュする。
-- **読み取り**：`healthy` の複製から、同じ AZ、負荷の低い順に選ぶ。要求時に DB の `repository_checksums.checksum` を渡し、ノードは自分のチェックサムと一致しなければ `NOT_IN_SYNC` を返す。フロントエンドは、バイトを 1 つも返す前なら、別の複製で再試行する。これで、キャッシュが古くても、遅れた複製から読まない（本家の「同期している最も近い複製から読む」）。
+- **読み取り**：`healthy` の複製から、同じ AZ、負荷の低い順に選ぶ。要求のたびに `repository_checksums.checksum` を DB の writer から読んで渡し、ノードは自分のチェックサムと一致しなければ `NOT_IN_SYNC` を返す。フロントエンドは、バイトを 1 つも返す前なら、別の複製で再試行する。これで、複製の一覧のキャッシュが古くても、遅れた複製から読まない（本家の「同期している最も近い複製から読む」）。チェックサムだけは、reader の値もキャッシュした値も使わない。
+- **DB の writer に届かない間の読み取り**：キャッシュした一覧に複製が 3 つあり、3 つとも同じチェックサムを答えたときだけ、そこから読ませる。そろわなければ、再試行を促すエラーを返す。
 - **書き込み**：`healthy` の全複製に対して、5 節の手順を回す。`out_of_sync` の複製は投票に入れない。
 - **失敗の検知**：本家と同じく、実際の要求の失敗で判定する。フロントエンドの各プロセスが、同じノードへの要求が 3 回続けて失敗したら、そのノードを自分の中で `offline` とみなし、30 秒ごとに試し直す。全体の `storage_nodes.state` は、ヘルスチェックと、複数のフロントエンドの判定の多数で、制御の側が更新する。
+
+> 2026-12-23 の注記：以前は、データモデルの文書がチェックサムも reader から読んで 5 秒キャッシュするとし、15 節は DB が落ちている間もその値で読み続けるとしていた。push は 2 つの複製で確定するので、成功を返した直後は、3 つ目の複製がまだ古い。そこへ古いチェックサムを渡すと、遅れた複製だけが一致し、push の前のブランチを返した。
 
 ## 5. ref の更新の合意
 
@@ -139,28 +142,49 @@ sequenceDiagram
     Note over R: commit（ロックを外して反映）、gitd/checksum を更新
     R-->>C: ack
     Note over C: 4. 2 つ以上の ack で
-    C->>DB: tx：checksum・version を更新、ref_transactions を committed、<br/>投票しなかった・失敗した複製を out_of_sync、outbox に repository.refs_updated
+    C->>DB: tx：行がまだ pending で、ack した複製のうち 2 つ以上が今も healthy なら、<br/>checksum・version を更新、ref_transactions を committed、<br/>ack のない healthy の複製を out_of_sync、outbox に repository.refs_updated
     C-->>Cl: 5. 成功を返す
 ```
 
 - 1 の `prepare` は、ref のロックを取り、全ての ref の旧値が期待どおりか確かめる。Git の `update-ref --stdin` の `start`・`prepare`・`commit`・`abort` を使う（[git-update-ref](https://git-scm.com/docs/git-update-ref)）。本家が Git に入れた、トランザクションとしての ref の更新と同じもの（Stretching Spokes）。
 - 2 の `version` の予約は、`UPDATE repository_checksums SET pending_version = version + 1 WHERE repo_id = ? AND version = ? AND pending_version IS NULL` の形の CAS で行う。同じリポジトリの push は、ここで直列になる。予約に失敗したら、全ての複製に `abort` を送り、クライアントに再試行を促すエラーを返す（Git のクライアントには「更新の競合」として見える）。
 - 複製が持つロックは、同じ ref への他の更新を止める。本家が「複製を分散ロックとして使う」と書いている役目。
-- 4 の DB のトランザクションで、outbox の Event（`repository.refs_updated`）を書く。Event の順序は `version` で決まる（ADR-0005 の「リポジトリごとの順序付きの Event」）。
+- 4 の DB のトランザクションは、次の 2 つを確かめてから書く。どちらかが欠けたら、成功を返さず、5.3 節の回収に任せる。
+  - `ref_transactions` の行が、まだ `pending` である（回収が先に決めていない）。
+  - `network_replicas` の行をロックして読み直し、ack を返した複製のうち、今も `healthy` のものが 2 つ以上ある。
+- 同じトランザクションで、`healthy` なのに ack のない複製を `out_of_sync` にする。PREPARE を送った後で `healthy` になった複製も含める。
+- 同じトランザクションで、outbox の Event（`repository.refs_updated`）を書く。写しを持つ受け手は、Event の中身を順に当てるのではなく、Git の今の ref に合わせる（ADR-0005）。
+- **マージによる更新では、PR のマージの記録（`pull_request_merges`）も、この手順の中で決める**（[pull-requests.md](pull-requests.md) の 6.2 節）。
+  - 2 の予約と同じトランザクションで、記録がまだ `started` で、その PR に `succeeded` の記録がないことを確かめ、記録に `txn_id` を書く。1 つでも欠けたら、予約しない。
+  - 確定と同じトランザクションで `succeeded` に、中止と同じトランザクションで `failed` にする。5.3 節の回収が決めるときも同じ。
+  - PR の行は、ここではロックしない。PR の Worker は、その行をロックしたまま `refs/pull/*` を更新するので、互いに待つことになる。
 - 3 で ack が 2 つ未満なら、成功を返さない。4 を書く前に coordinator が落ちた場合は、5.3 節の回収で決着させる。
 
 ### 5.3 途中で止まったときの回収
 
-- `pending` のまま 30 秒を過ぎた `ref_transactions` を、回収のワーカーが拾う。
-- 各複製のチェックサムを読み、予約した `after` に達した複製が 2 つ以上あれば、4 を行って `committed` にする（outbox も書く）。そうでなければ、`after` に達した複製を `out_of_sync` にして `aborted` にし、予約を外す。
-- どちらの場合も、クライアントには成功を返していない。クライアントは「結果が不明」として再試行する。同じ push をもう一度送っても、ref がすでに新しい値なら「最新」として扱われる。
+- `pending` のまま 30 秒を過ぎた `ref_transactions` を、回収のワーカーが拾う。coordinator は、落ちたのではなく、遅いだけのこともある。
+- **聞く前に止める。** `healthy` の全ての複製に、この `txn_id` の `abort` を送る。複製は、`prepare` した更新を捨て、この `txn_id` を覚えて、後から届く PREPARE と COMMIT を断る。そのうえで、ref の一覧から計算し直したチェックサムが、`before` と `after` のどちらかを答える（`gitd/checksum` は、ref を反映した直後に止まると古いままなので使わない）。
+- **答えで決める。** 決めるトランザクションでも `network_replicas` の行をロックし、その時点で `healthy` の複製の答えだけを数える。
+
+| `healthy` の複製の答え | 決め方 |
+| --- | --- |
+| `after` が 2 つ以上 | `committed`。5.2 節の 4 と同じ書き込みをする（outbox も書く） |
+| `after` が 1 つ以下で、`before` がある | `aborted`。予約を外す。マージの記録があれば `failed` にする |
+| `before` がなく、答えない複製がある | 決めずに聞き直す。ノードを失ったと決めたら（6.1 節）、その複製を除いて数える |
+| `after` の 1 つだけ | `committed`。中止すると、`healthy` の複製がなくなる |
+
+- 決めた値と違う複製と、答えなかった複製は、`out_of_sync` にする。
+- 書くのは、`ref_transactions` の行がまだ `pending` のときだけにする。coordinator と回収の、先に書いた方で決まる。
+- 回収が決めたときは、クライアントに成功を返していない。クライアントは「結果が不明」として再試行する。同じ push をもう一度送っても、ref がすでに新しい値なら「最新」として扱われる。
 - `prepare` の途中の `update-ref` の子プロセスは、coordinator との接続が切れると `abort` する。ロックが残り続けない。
+
+> 2026-12-23 の注記：以前は、回収が各複製のチェックサムを読み、`after` が 2 つ未満なら `after` の複製を `out_of_sync` にして中止していた。遅れているだけの coordinator の COMMIT が、聞いた後の複製に届くと、DB は古い値のまま、複製だけが新しくなる。`healthy` の複製がどれも DB と一致せず、読めも書けもしなくなった。coordinator の側も、ack を返した複製がまだ `healthy` かと、回収が先に決めていないかを確かめていなかった。上の規則は、どれを外しても壊れる順番があることを、使い捨てのモデルで確かめた。
 
 ### 5.4 性質
 
 - **失われない**：成功を返した更新は、2 つ以上の複製の ref に反映され、DB の `checksum` と一致している。
 - **一致する**：修復が追いついた後、3 つの複製のチェックサムは DB の `checksum` と等しい。
-- **順序**：outbox の `repository.refs_updated` を `version` の順に適用すると、DB の写しの ref は Git の ref と一致する（ADR-0005）。
+- **写し**：outbox の `repository.refs_updated` が遅れても、二度届いても、入れ替わっても、処理し終えれば、DB の写しの ref は Git の ref と一致する（ADR-0005）。
 
 これらは [quality.md](../quality.md) の性質として、障害注入で検証する（10 節）。
 
@@ -170,7 +194,7 @@ sequenceDiagram
 
 | 状況 | 検知 | 修復の方法 |
 | --- | --- | --- |
-| 投票しなかった・遅れた複製（`out_of_sync`） | 5.2 の 4 で印を付ける | 同期している複製から `git fetch`（objects）してから、ref を `update-ref --stdin` で合わせる。チェックサムが DB と一致したら `healthy` に戻す |
+| 投票しなかった・遅れた複製（`out_of_sync`） | 5.2 の 4 で印を付ける | 同期している複製から `git fetch`（objects）してから、ref を `update-ref --stdin` で合わせる。チェックサムが DB と一致し、比べた後に push が入っていなければ `healthy` に戻す |
 | ノードを失った | ヘルスチェック、4.3 の失敗の検知 | そのノードの全ての複製を、別のノード（別の AZ の条件を保つ）に作り直す |
 | 複製の中身の破損 | 定期の `git fsck`、読み取りの失敗 | 破損した複製を捨て、作り直す |
 | チェックサムの不一致（原因不明） | 定期の照合 | `out_of_sync` にして修復する。3 つとも DB と違えば、ページを出して人が調べる |
@@ -185,14 +209,16 @@ stateDiagram-v2
     state "removing" as removing
 
     [*] --> creating : 複製を作る<br/>（新しい配置・ノードの喪失・破損・再配置の 4 つ目）
-    creating --> healthy : 一括のコピーと git fetch で追いつき、<br/>チェックサムが DB と一致した
-    healthy --> oos : 投票しなかった・失敗した（5.2 節の 4）<br/>回収で after に達していた（5.3 節）<br/>定期の照合で不一致
-    oos --> healthy : 同期している複製から git fetch し、<br/>ref を合わせ、チェックサムが DB と一致した
-    healthy --> removing : 再配置で、新しい複製が healthy になった
+    creating --> healthy : 一括のコピーと git fetch で追いつき、<br/>チェックサムが DB と一致し、<br/>比べた後に push が入っていない
+    healthy --> oos : 確定した更新に ack がない（5.2 節の 4）<br/>回収で決めた値と違う、答えない（5.3 節）<br/>定期の照合で不一致
+    oos --> healthy : 同期している複製から git fetch し、<br/>ref を合わせ、チェックサムが DB と一致し、<br/>比べた後に push が入っていない
+    healthy --> removing : 再配置で、ほかに healthy が 3 つある
     removing --> [*] : ルーティングから外し、<br/>読み取りの静止の後に消す
 ```
 
-- `out_of_sync` の複製は、ref の更新の投票に入れない（4.3 節）。3 つとも DB と違えば、ページを出して人が調べる。
+- `out_of_sync` の複製は、ref の更新の投票に入れない（4.3 節）。3 つとも DB と違うか、`healthy` の複製がなくなれば、ページを出して人が調べる（[disaster-recovery.md](../runbooks/disaster-recovery.md) の C）。
+- **修復・作成の途中の複製は、push を受けない。** 始めるときに、`prepare` した更新と受信の途中の push を捨てる。`healthy` になるまでは、フロントエンドのキャッシュが古くて届いた PREPARE も断る。
+- **`healthy` と書くのは、比べた後に何も変わっていないときだけにする。** 比べたときの `version` を覚えておく。書くトランザクションで、ネットワークのどのリポジトリにも更新の予約（`pending_version`）がなく、`version` も変わっていないことを確かめる。変わっていれば、もう一度合わせて比べ直す。
 - 新しい複製の作成は、まず rsync に相当する一括のコピーでパックファイルを持ってきて、そのあと `git fetch` と ref の合わせで追いつく（本家も Git と rsync を組み合わせる）。コピーの間も元の複製は書き込みを受ける。
 - コピー元は、生き残った 2 つの複製のどちらでもよい。多数のノードから多数のノードへ並列にコピーするので、1 台を失ったときの修復は、ノードの台数に比例して速くなる（Introducing DGit）。
 - 修復の優先順位：`healthy` が 1 つしかないネットワーク → `healthy` が 2 つで 1 つが `out_of_sync` → 容量の平準化。
@@ -207,9 +233,11 @@ stateDiagram-v2
 
 ### 6.3 再配置
 
-- ノードの退避（`draining`）：退役・ハードウェアの保守の予定（EC2 の予定されたイベント）を受けたら、そのノードの複製を 1 つずつ別のノードへ移す。移動は「4 つ目の複製を作る → `healthy` を確認 → 古い複製を `removing` にして消す」の順にし、途中で 3 つを下回らないようにする。
+- ノードの退避（`draining`）：退役・ハードウェアの保守の予定（EC2 の予定されたイベント）を受けたら、そのノードの複製を 1 つずつ別のノードへ移す。移動は「4 つ目の複製を作る → `healthy` を確認 → 古い複製を `removing` にして消す」の順にし、途中で 3 つを下回らないようにする。`removing` と書くトランザクションで、ほかに `healthy` の複製が 3 つあることを、もう一度確かめる。
 - 容量の平準化：ディスクの使用率が 70% を超えたノードから、大きいネットワークを優先して移す。
 - 読み取りの静止（quiesce）：複製を消す前に、ルーティングから外して、進行中の読み取りが終わるのを待つ（本家の clean shutdown と同じ考え方）。
+
+> 2026-12-23 の注記：以前は、チェックサムが一致したことだけで `healthy` と書き、`healthy` を 1 度見てから古い複製を消していた。比べてから書くまでの間に push が成功すると、その push を持たない複製が `healthy` になる。再配置がそれを信じて古い複製を消し、もう 1 台を失うと、成功を返した push がどこにも残らなかった。
 
 ## 7. fork のネットワークと共有のオブジェクト
 
@@ -219,8 +247,11 @@ stateDiagram-v2
 
 - ネットワークごとに `network.git` を 1 つ持ち、ネットワークの全てのリポジトリの objects を集める。各リポジトリは `objects/info/alternates` で `network.git/objects` を参照する（[gitrepository-layout](https://git-scm.com/docs/gitrepository-layout)、本家の Counting objects と同じ）。
 - push で届いた objects は、まずそのリポジトリの `objects/` に入る。保守（8 節）で `network.git` へ移し、各リポジトリには ref だけを残す。
+- **別のリポジトリの ref から指す前に、objects を `network.git` へ移す。** 各リポジトリが参照するのは `network.git` だけなので、ほかのリポジトリの `objects/` は見えない。fork からの PR（`refs/pull/*`）、fork からのマージ、上流との同期、fork の作成では、各複製が `prepare` の中で、元のリポジトリの `objects/` の中身を `network.git` へ移す（同じファイルシステムの中の改名）。そのうえで、指す先に `network.git` と自分の `objects/` だけで到達できることを確かめる。到達できなければ、票を入れない。
 - `network.git` は、各リポジトリの ref を `refs/networks/<repo_id>/...` の形で写して持つ。これが、ネットワーク全体の到達可能性の根になる（保守で objects を消してよいかの判定に使う）。
 - fork の作成は、ネットワークの 3 つのノードで `<repo_id>.git` を作り、元の ref を写すだけで済む。objects のコピーはない。
+
+> 2026-12-23 の注記：別のリポジトリから指す前に移す規則を足した。以前は、移すのは保守のときだけだった。fork に push し、base へ PR を開き、保守の前に fork を消すと、`refs/pull/*` とマージした後の base が指すコミットが、fork のディレクトリと一緒に消えた。
 
 ### 7.2 セキュリティへの影響
 
@@ -231,12 +262,17 @@ objects がネットワークで共有されるので、次のことが起きる
 
 漏れてはいけない境界は守る。
 
-- **公開と非公開をネットワークで混ぜない。** 非公開のリポジトリの fork は非公開で、同じネットワークにある。公開のリポジトリを非公開にしたら、公開の fork は別のネットワークに分ける。非公開を公開にしたら、非公開の fork は別のネットワークに分ける（本家の About forks と同じ）。分けるときは、新しいネットワークに `network.git` を作り、必要な objects をコピーする。コピーが終わるまで、公開の種類の変更を完了にしない。
+- **公開と非公開をネットワークで混ぜない。** 非公開のリポジトリの fork は非公開で、同じネットワークにある。公開のリポジトリを非公開にしたら、公開の fork は別のネットワークに分ける。非公開を公開にしたら、非公開の fork は別のネットワークに分ける（本家の About forks と同じ）。分けるときは、新しいネットワークに `network.git` を作り、必要な objects をコピーする。コピーが終わるまで、公開の種類の変更を完了にしない。リポジトリを新しいネットワークへ切り替えるのは、更新の予約がなく、`version` がコピーを比べたときと同じときだけにする。違えば、足りない分をコピーし直す。確かめないと、比べた後に成功した push を、古いネットワークに置いたまま消す（2026-12-23 に追加）。
 - **非公開のネットワークの中の読み取りは、リポジトリごとに判定する。** 同じネットワークでも、あるリポジトリに読み取りの権限がなければ、そのリポジトリの経路からは何も返さない（ADR-0002）。
 - **`upload-pack` の `want` の検査は、プロトコルのバージョンで違う（2026-09-26 に確認）。** v0・v1 の交渉では、`uploadpack.allowTipSHA1InWant`・`allowReachableSHA1InWant`・`allowAnySHA1InWant` の設定に従って、広告していない `want` を検査する（既定はいずれも無効。[git-config](https://git-scm.com/docs/git-config#Documentation/git-config.txt-uploadpackallowAnySHA1InWant)）。一方、**v2 の `fetch` は、`want` を広告した objects に限らない**（[gitprotocol-v2](https://git-scm.com/docs/gitprotocol-v2) の「Wants can be anything and are not limited to advertised objects」）。Git の本体の `upload-pack.c` の v2 の処理は、objects が object store（alternates の先を含む）にあるかだけを見る（[upload-pack.c](https://github.com/git/git/blob/master/upload-pack.c)）。したがって、**`network.git` を共有する限り、v2 では、ネットワークのどのリポジトリの経路からも、ネットワークの全ての objects を SHA で取得できる。**
   - 本家も「ネットワークのどのリポジトリに push したコミットも、上流を含むネットワークの他のリポジトリから到達できうる」と文書にしている（[About permissions and visibility of forks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks)、2026-09-26 に確認）。
   - **公開のネットワーク**：本家と同じく仕様として受け入れる。Web・API の SHA の参照（LEAK-WEB-02）と同じ扱いにする。
   - **非公開のネットワーク**：到達可能性の検査を既定でかける（2026-09-28 の決定。ADR-0007 の注記）。`gitd` が v2 の `want` を、要求したリポジトリの ref からの到達可能性で検査する（v0 の `allowReachableSHA1InWant` の無効に相当する処理を、v2 に自前で足す。Git の本体の設定だけでは実現できない）。Web・API の SHA の参照も、同じ検査をストレージの読み取りの RPC で行う。到達できなければ、Git は `not our ref`、Web・API は 404 を返す。検査は commit-graph と到達可能性のビットマップで行い、`(repo_id, ref のチェックサム, sha)` で結果をキャッシュする。本家より厳しいので、**本家との違い** として記録する。E1 の `fork-network-want-poc` で v0・v1・v2 の実際の振る舞いを結合テストに固定し、検査の費用を測る。実装は E3 の `fork-network-reachability-check` で行う。
+  - **非公開のネットワークの検査の例外は、1 つだけ：ジョブは、自分の実行の `<BRAND>_SHA` を、ref から到達できなくても取得できる**（2026-12-24 に追加）。待っている間に、base が動いてテストマージを作り直したり、ブランチを消したりすると、対象のコミットはどの ref からも到達できなくなるからである。
+    - フロントエンドが、ジョブの `<BRAND>_TOKEN` から実行を引き、DB にある SHA を 1 つだけ `gitd` に渡す。要求の中の値では決めない。
+    - 返すのは、そのコミットと、そこから到達できる objects だけである。ほかの SHA は、同じリポジトリの別の実行の SHA でも、上の検査を通らなければ返さない。
+    - この結果はキャッシュに入れない。入れると、後で同じ SHA を求めた人にも返してしまう。
+    - API の SHA の参照にも、同じ例外を使う。PAT とデプロイキーでの取得には使わない。
   - alternates の先の `network.git` の ref（`refs/networks/*`）は、そのリポジトリの ref として広告しない（v2 の `ls-refs` はリポジトリ自身の ref だけを返す）。
 - 秘密情報を push してしまった場合の完全な消去は、本家と同じく運用の手順で行う（11.3 節）。
 
@@ -260,6 +296,8 @@ objects がネットワークで共有されるので、次のことが起きる
 | ネットワークへの移動 | 各リポジトリの objects を `network.git` へ移し、`network.git` の `refs/networks/<repo_id>/*` を更新する | fork の間の重複をなくす |
 
 - 猶予（cruft の expiration）は 2 週間から始める。push の途中の objects や、進行中の読み取りが参照する objects を消さないため（Scaling Git's garbage collection の「消す前に push が参照すると壊れる」問題）。値は [capacity.md](capacity.md) のパラメーターにする。
+- **objects を消す直前に、根を読み直す。** `network.git` の `refs/networks/*` は写しなので、遅れていることがある。全体の repack は、古いパックを消す直前に、ネットワークの全てのリポジトリの今の ref を読み、そこから到達できる objects を残す。読み始めてから消し終わるまで、その複製は、このネットワークの `prepare` を待たせる（2026-12-23 に追加。以前は、repack の間に開いた PR の objects を消す順番があった）。
+- **実行の `<BRAND>_SHA` も根に加える。** 上の読み直しのときに、終わっていない実行と、まだやり直せる実行（[actions.md](actions.md) の 4.1 節）の SHA を DB から読む。2 週間の猶予には頼れない。猶予は、到達できなくなった時からではなく、objects を書いた時から数える。ジョブは、承認や待ち時間で 30 日まで待つこともある。Git には `gc.recentObjectsHook` で渡せる（[git-gc](https://git-scm.com/docs/git-gc)、2026-12-24 に確認。2026-12-24 に追加）。
 - 保守は、ref を変えないので、チェックサムに影響しない。各複製で独立に行う。
 - 同じネットワークの 3 つの複製で、同時に全体の repack をしない。常に 2 つ以上が通常の性能で読み取りを返せるようにする。
 - 実行の契機は、push の回数、パックの数、loose objects の数、前回からの経過時間で決める。本家の Git の `git maintenance`（[git-maintenance](https://git-scm.com/docs/git-maintenance)）の各作業を、スケジューラから明示的に呼ぶ（ノードの cron に任せない。負荷とタイミングを全体で制御するため）。
@@ -288,6 +326,10 @@ objects がネットワークで共有されるので、次のことが起きる
 - AZ を 1 つ切り離しても、push と clone が続く。
 - 同じリポジトリへの並行な push で、DB の `version` の順と outbox の順と、複製の ref の最終の状態が一致する。
 - 修復の途中でさらに 1 台を失っても、`healthy` が 1 つになったネットワークの読み取りが続き、push は失敗を返す（成功を返さない）。
+- coordinator を、止めずに 30 秒より長く遅らせ、回収と並べて動かす。COMMIT と PREPARE が、回収の問い合わせの間や後に届いても、DB と一致する `healthy` の複製が残り、次の push が通る。
+- 修復・作成が比べてから `healthy` と書くまでの間に push を確定させ、再配置とノードの喪失を重ねる。成功を返した push が残る。
+- 3 つ目の複製への COMMIT を遅らせ、push の成功の直後に読む。DB のフェイルオーバーの間も、push の前のブランチを返さない。
+- fork からの PR を開いた後に fork を消し、base で全体の repack を回す。repack の途中で PR を開く順番も試す。PR とマージした後のブランチから、全ての objects に到達できる。
 
 ## 11. 削除と復元
 
@@ -295,7 +337,7 @@ objects がネットワークで共有されるので、次のことが起きる
 
 - 削除は、まず DB で `deleted_at` を付け、ルーティングから外す（読み書きを止める）。ディスク上の複製は残す。
 - 本家と同じく、90 日の間は復元できる。ただし、空でないネットワークに属していたリポジトリは、復元できない（[Restoring a deleted repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/restoring-a-deleted-repository)）。ネットワークの objects を、他のリポジトリと共有しているため。
-- fork のリポジトリの削除では、`<repo_id>.git` と `network.git` の `refs/networks/<repo_id>/*` を消す。objects は、他のリポジトリから到達できる限り残る。到達できなくなった objects は、保守の cruft の猶予を経て消える。
+- fork のリポジトリの `<repo_id>.git` と、`network.git` の `refs/networks/<repo_id>/*` も、消去のジョブまで残す（2026-12-23 に修正。以前は、削除のときに消すと書き、90 日残すという上の行と [ADR-0030](../decisions/0030-data-retention-and-deletion.md) に反していた）。消した後の objects は、他のリポジトリから到達できる限り残る。到達できなくなった objects は、保守の cruft の猶予を経て消える。
 - 90 日を過ぎたら、消去のジョブで 3 つの複製を消す（ルーティングの表にある全ての複製と、作り直しの途中の複製を含む）。
 - バックアップは「最新の完全な復元点を常に残す」（9 節）が、**消去したリポジトリはこの例外から外す**。消去から 35 日（Object Lock の期間）が過ぎたら、そのリポジトリの復元点ごとライフサイクルで消す。削除の最終的な期限は、削除から最長 125 日（90 日＋35 日）になる（[ADR-0030](../decisions/0030-data-retention-and-deletion.md)）。fork のネットワークの完全なバンドルは、消去したリポジトリの ref を除いて作り直す。
 
@@ -361,7 +403,7 @@ objects がネットワークで共有されるので、次のことが起きる
 | AZ の障害 | 全てのネットワークで複製が 1 つ使えない | 同上 | 読み書きは続く。AZ が戻らなければ、残りの 2 AZ の中で 3 つ目を作るかは、AZ の分散の条件を一時的に緩めるかの判断（runbook で人が決める） |
 | 2 つの複製を同時に失う | そのネットワークの push が失敗する。読み取りは続く | `healthy` が 1 つのネットワークの数 | 最優先で修復する |
 | coordinator が手順の途中で落ちる | クライアントに結果が返らない | `pending` の `ref_transactions` の経過時間 | 5.3 の回収 |
-| DB（Aurora）のフェイルオーバー | push が失敗する（2・4 で DB に書けない）。読み取りは、キャッシュしたルーティングとチェックサムで続く | DB の接続エラー | クライアントが再試行する |
+| DB（Aurora）のフェイルオーバー | push が失敗する（2・4 で DB に書けない）。読み取りは、3 つの複製のチェックサムがそろうリポジトリで続く（4.3 節）。ノードや AZ の障害と重なったリポジトリは、フェイルオーバーが終わるまで読めない | DB の接続エラー | クライアントが再試行する |
 | 複製の中身の破損 | その複製の読み取りが失敗する | fsck、読み取りの失敗 | 捨てて作り直す |
 | 修復の待ち行列が伸びる | 複製が 2 つの状態が長く続く | 待ち行列の長さと最古の経過時間 | 修復の帯域の上限を上げる、ノードを増やす（runbook） |
 | ディスクの逼迫 | repack と push が失敗しうる | 使用率 | 平準化、ノードの追加 |

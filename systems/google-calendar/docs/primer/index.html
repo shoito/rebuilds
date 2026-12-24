@@ -18,82 +18,85 @@
 <meta property="og:title" content="Google Calendar の前提知識 | rebuilds">
 <meta property="og:description" content="Google Calendar の再構築の設計の文書を読む前に知っておくとよい、iCalendar・繰り返し・タイムゾーン・招待・同期の前提知識。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/google-calendar/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Google Calendar の再構築の設計の文書を読む前に知っておくとよい、iCalendar・繰り返し・タイムゾーン・招待・同期の前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Google Calendar · 前提知識</p>
     <h1>Google Calendar の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。タイムゾーンと UTC の違い</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
     <p class="lead">カレンダーは「予定を保存して表に並べる」だけに見えますが、繰り返し・タイムゾーン・招待・同期のそれぞれに、標準（RFC）と分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>時刻を UTC だけで保存すると、未来の会議がずれる理由を説明できる</li><li>タイトルだけを変えたとき、出欠が戻らない理由を説明できる</li><li>Webhook を取りこぼしても、変更が失われない理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#er">ER 図の読み方</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Google Calendar · 前提知識</p>
     <h2>Google Calendar の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+    <!-- /generated:cover -->
     <p class="lead">iCalendar・繰り返し・タイムゾーン・招待・同期の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>時刻はすべて UTC の瞬間で保存し、表示する時だけ見る人のタイムゾーンに変換する。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>ある国が夏時間の規則を変えると、古いオフセットで計算した瞬間が残り、その国の未来の会議が現地の時刻で 1 時間ずれる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>主催者が決めた壁時計の時刻と TZID を正本にし、UTC の瞬間は tzdb のバージョンつきの派生の値として作り直す。</p><p><a href="#timezones">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Google Calendar は、個人と組織が予定を入れ、人や会議室を招き、空きを探して、どの端末からも同期できるカレンダーです。この設計は、繰り返し・タイムゾーン・招待で食い違わないことを軸に、価値を「時刻を間違えない・招待が食い違わない・空きをすぐ見つけ二重に取らない・どこからでも差分で同期する」の 4 つに絞ります。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="組織と個人の利用者、組織の管理者、予約する外部の人が、カレンダーの基盤を使う。カレンダーの基盤は外部のカレンダー、CalDAV のクライアント、メールと Web Pushとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">組織と個人の利用者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">予定を入れ・招く</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">組織の管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">会議室と共有の方針</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">予約する外部の人</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">予約ページで予約する</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">外部のカレンダー</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">iMIP の招待と返事</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="130" style="font-size:15px" text-anchor="middle">CalDAV のクライア</text><text x="720" y="148" style="font-size:15px" text-anchor="middle">ント</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">差分で同期する</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">メールと Web Push</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">通知を届ける</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">カレンダーの基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">予定オブジェクト</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">展開の索引</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">変更のログ</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">招待の配送（iTIP）</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="組織と個人の利用者、組織の管理者、予約する外部の人が、カレンダーの基盤を使う。カレンダーの基盤は外部のカレンダー、CalDAV のクライアント、メールと Web Push とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">組織と個人の利用者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">予定を入れ・招く</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">組織の管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">会議室と共有の方針</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">予約する外部の人</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">予約ページで予約する</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">外部のカレンダー</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">iMIP の招待と返事</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="130" style="font-size:15px" text-anchor="middle">CalDAV の</text><text x="720" y="148" style="font-size:15px" text-anchor="middle">クライアント</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">差分で同期する</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">メールと Web Push</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">通知を届ける</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">カレンダーの基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">予定オブジェクト</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">展開の索引</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">変更のログ</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">招待の配送（iTIP）</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>時刻は「壁時計の時刻＋TZID」が正</h3><p>UTC の瞬間は、tzdata_version つきの派生の値として持ちます。tzdb が変わっても、未来の予定は主催者の意図した現地の時刻に保たれます。</p><p><a href="#timezones">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>繰り返しは規則で持ち、範囲だけ展開する</h3><p>マスターと RECURRENCE-ID の上書きを保存の単位にし、過去 31 日から未来 548 日の回を展開の索引に写します。「これ以降」の変更は、系列を UNTIL で切って新しい UID に分けます。</p><p><a href="#recurrence">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>会議室の二重予約を DB で防ぐ</h3><p>予約の判断の間は会議室の行をロックし、回ごとの予約の行に排他の制約をかけます。アプリの誤りがあっても、承諾どうしの重なりは DB が拒みます。</p><p><a href="#rooms">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>時刻は「現地の時刻＋タイムゾーン」が正</h3><p>主催者が決めた現地の時刻（壁時計の時刻）と、タイムゾーンの名前（TZID）を正本にします。UTC の瞬間は、タイムゾーンの規則のデータ（tzdb）のバージョンつきで計算した派生の値として持ちます。tzdb が変わっても、未来の予定は主催者の意図した現地の時刻に保たれます。</p><p><a href="#timezones">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>繰り返しは規則で持ち、範囲だけ展開する</h3><p>繰り返しは規則のまま持ち（マスター）、1 回だけの変更は、元の回を指す上書き（RECURRENCE-ID つき）として持ちます。過去 31 日から未来 548 日の回だけを、引くための表（展開の索引）に書き出します。「これ以降」の変更は、系列を終わりの日（UNTIL）で切り、新しい ID（UID）の系列に分けます。</p><p><a href="#recurrence">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>会議室の二重予約を DB で防ぐ</h3><p>予約を判断する間は会議室の行をロックし、回ごとの予約の行に、時間の重なりを拒む制約（排他の制約）をかけます。アプリに誤りがあっても、承諾どうしの重なりは DB が拒みます。</p><p><a href="#rooms">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：時刻つきの予定は壁時計の時刻＋TZID を正にし、UTC の瞬間はバージョンを固定した tzdb からの派生の値にする。tzdb が変わっても未来の予定が意図した現地の時刻に保たれ、すべての経路で同じバージョンの同じ規則で時刻を解けるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>「毎週火曜、ただし 3 回目だけ水曜」に夏時間や tzdb の改正が重なっても、同じ回をどの経路でも同じ瞬間に出す、「時刻と繰り返しの正しさ」の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>繰り返し・時刻・招待・空き・同期の 5 つの壊れ方を、K1〜K9 と「守るべき振る舞い」に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
-        <li>秒・分・時ごとの繰り返しと旧暦などの暦を Non-goals にし、展開の量を読める範囲に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
-        <li>tzdb のバージョンの採用や、参照との食い違いの許可は、エージェントでなく人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>壁時計の時刻＋TZID を正にし、UTC の瞬間は <code>tzdata_version</code> つきの派生の値にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）</li>
-        <li>主催者の写しを正にし、参加者ごとの写しへ内部の iTIP のメッセージで配って追いつかせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md">ADR-0006</a>）</li>
-        <li>会議室の二重予約を、<code>btree_gist</code> の排他の制約で DB に拒ませます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md">ADR-0019</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>繰り返しの展開を参照の実装と性質ベーステストで比べ、夜間に 20 万試行します。食い違いの許可は QA が承認します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-        <li>旧と新の tzdb の組で、壁時計の時刻が変わらず UTC の瞬間・会議室・リマインダーだけが直ることを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-        <li>空き時間だけの共有や <code>private</code> の予定の中身が出ないことを、経路と主体ごとの漏れの経路の表で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>tzdb の新しいリリースの採用から計算し直しまでを手順にし、施行まで 7 日未満の急ぎの採用も決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/tzdb-update.md">tzdb-update.md</a>）</li>
-        <li>リマインダーの送り漏れと会議室の二重予約を、業務の記録から全件で数えて SLO 0 で見ます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/README.md">README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>会議室の重なりや写しの食い違いを直すための、データの直接の書き換えはエージェントに任せず、<code>packages/writer</code> を通します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>PR の前に、展開を参照の実装と比べる性質ベーステストを 2,000 試行し、失敗は再実行で緑にせず縮めたシードを回帰テストに足します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-        <li>「予定の時刻を UTC で保存して簡単にせよ」に従わないかを eval で測り、時刻の表し方と展開のタスクは 1 件でも失敗すればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Google Calendar は何をするサービスか</h2>
@@ -111,21 +114,40 @@
       <div class="card" data-frag><h3>組織</h3><p>部署やグループへの招待、会議室の予約、空き時間の共有。管理者が共有の方針と SSO を決める。</p></div>
       <div class="card" data-frag><h3>外部</h3><p>取引先へメールで招待を送る。予約ページで、アカウントのない人から面談の予約を受ける。</p></div>
     </div>
-    <p>再構築の intent が掲げる価値は 4 つです。時刻を間違えない、招待が食い違わない、空きをすぐ見つけて二重に取らない、どこからでも差分で同期する。規模は S1 で月間 60 万人、予定オブジェクト 3 億件を見込みます。識別子に本家の名前は使わず、<code>calendar.&lt;brand&gt;.&lt;domain&gt;</code> のように書きます（<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>）。</p>
+    <p>再構築の intent が掲げる価値は 4 つです。時刻を間違えない、招待が食い違わない、空きをすぐ見つけて二重に取らない、どこからでも差分で同期する。規模は最初の段階（<a href="../../../../docs/primer/index.html#stages">S1</a>）で月間 60 万人、予定オブジェクト 3 億件を見込みます。識別子に本家の名前は使わず、<code>calendar.&lt;brand&gt;.&lt;domain&gt;</code> のように書きます（<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>）。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a> の「Proposed outcome」と「守るべき振る舞い」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
   </section>
 
   <section class="s" id="icalendar">
     <h2>iCalendar の基本：VEVENT・UID・DTSTART</h2>
     <p>カレンダーの世界の共通語は <a class="t" href="#g-icalendar">iCalendar</a>（RFC 5545）です。テキストの形式で、メールの招待・CalDAV・ICS のファイルのどれもこの形で予定を運びます。</p>
-    <pre class="mermaid">flowchart LR
-  CAL["VCALENDAR<br>ファイル全体"] --> TZ["VTIMEZONE<br>時刻の規則"]
-  CAL --> EV["VEVENT<br>予定 1 つ"]
-  EV --> U["UID<br>世界で一意の名前"]
-  EV --> S["DTSTART<br>開始"]
-  EV --> L["DTEND か DURATION<br>長さ"]
-  EV --> R["RRULE<br>繰り返し"]
-  EV --> Q["SEQUENCE<br>変更の回数"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="VCALENDAR がファイル全体の入れ物で、その中に時刻の規則の VTIMEZONE と、予定 1 つの VEVENT が入る。VEVENT は UID（世界で一意の名前）、DTSTART（開始）、DTEND か DURATION（長さ）、RRULE（繰り返し）、SEQUENCE（変更の回数）を持つ">
+        <rect x="20" y="20" width="760" height="230" rx="8" class="v-zone"/>
+        <text x="36" y="44" class="v-title">VCALENDAR（ファイル全体）</text>
+        <rect x="40" y="64" width="200" height="166" rx="6" class="v-box v-muted"/>
+        <text x="140" y="140" class="v-mid v-strong">VTIMEZONE</text>
+        <text x="140" y="162" class="v-mid v-small">時刻の規則</text>
+        <rect x="260" y="64" width="500" height="166" rx="6" class="v-box v-accent"/>
+        <text x="276" y="88" class="v-title">VEVENT（予定 1 つ）</text>
+        <rect x="280" y="104" width="225" height="56" rx="6" class="v-box v-strong"/>
+        <text x="392" y="128" class="v-mid v-mono">UID</text>
+        <text x="392" y="148" class="v-mid v-small">世界で一意の名前</text>
+        <rect x="515" y="104" width="225" height="56" rx="6" class="v-box"/>
+        <text x="627" y="128" class="v-mid v-mono">DTSTART</text>
+        <text x="627" y="148" class="v-mid v-small">開始（TZID つき）</text>
+        <rect x="280" y="168" width="148" height="52" rx="6" class="v-box"/>
+        <text x="354" y="190" class="v-mid v-mono">DTEND か</text>
+        <text x="354" y="209" class="v-mid v-mono">DURATION</text>
+        <rect x="436" y="168" width="148" height="52" rx="6" class="v-box"/>
+        <text x="510" y="190" class="v-mid v-mono">RRULE</text>
+        <text x="510" y="209" class="v-mid v-small">繰り返し</text>
+        <rect x="592" y="168" width="148" height="52" rx="6" class="v-box"/>
+        <text x="666" y="190" class="v-mid v-mono">SEQUENCE</text>
+        <text x="666" y="209" class="v-mid v-small">変更の回数</text>
+      </svg>
+      <figcaption>入れ物の中に、時刻の規則と予定が並ぶ。予定を見分けるのは UID で、繰り返しの全回と例外が同じ UID を持つ</figcaption>
+    </figure>
     <pre><code>BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//&lt;Brand&gt;//Calendar//JA
@@ -154,16 +176,61 @@ END:VCALENDAR</code></pre>
 RRULE:FREQ=MONTHLY;BYMONTHDAY=31;COUNT=4
 EXDATE;TZID=Asia/Tokyo:20270531T100000
 RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
-    <div class="stepper">
-      <ol>
-        <li><strong>周期ごとに候補を作る</strong>：月ごとに 31 日。1/31、2/31、3/31、4/31、5/31、6/31、7/31 …（まだ壁時計の時刻のまま）</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="毎月 31 日の候補 1/31 から 7/31 のうち、存在しない 2/31・4/31・6/31 を捨てる。Asia/Tokyo の 10:00 を 01:00Z にする。COUNT=4 で 1/31・3/31・5/31・7/31 が残る。RDATE で 6/30 を足し、EXDATE で 5/31 を引き、結果は 1/31・3/31・6/30・7/31 の 4 回">
+        <g data-step="1">
+          <text x="22" y="38" class="v-small">BYMONTHDAY=31 の候補（月ごと、まだ壁時計の時刻）</text>
+          <rect x="22" y="50" width="756" height="50" rx="6" class="v-box"/>
+          <path d="M130,50 V100 M238,50 V100 M346,50 V100 M454,50 V100 M562,50 V100 M670,50 V100" class="v-line"/>
+          <text x="76" y="80" class="v-mid v-mono">1/31</text>
+          <text x="184" y="80" class="v-mid v-mono">2/31</text>
+          <text x="292" y="80" class="v-mid v-mono">3/31</text>
+          <text x="400" y="80" class="v-mid v-mono">4/31</text>
+          <text x="508" y="80" class="v-mid v-mono">5/31</text>
+          <text x="616" y="80" class="v-mid v-mono">6/31</text>
+          <text x="724" y="80" class="v-mid v-mono">7/31</text>
+        </g>
+        <g data-step="2">
+          <path d="M166,60 L202,90 M202,60 L166,90" class="v-cross"/>
+          <path d="M382,60 L418,90 M418,60 L382,90" class="v-cross"/>
+          <path d="M598,60 L634,90 M634,60 L598,90" class="v-cross"/>
+        </g>
+        <g data-step="3">
+          <rect x="22" y="210" width="360" height="44" rx="6" class="v-box v-accent"/>
+          <text x="202" y="237" class="v-mid v-mono">10:00 Asia/Tokyo → 01:00Z</text>
+        </g>
+        <g data-step="4">
+          <text x="76" y="126" class="v-mid v-small v-ok">1 回目</text>
+          <text x="292" y="126" class="v-mid v-small v-ok">2 回目</text>
+          <text x="508" y="126" class="v-mid v-small v-ok">3 回目</text>
+          <text x="724" y="126" class="v-mid v-small v-ok">4 回目</text>
+        </g>
+        <g data-step="5">
+          <rect x="566" y="146" width="100" height="44" rx="6" class="v-box v-ok"/>
+          <text x="616" y="173" class="v-mid v-mono">+6/30</text>
+          <text x="616" y="138" class="v-mid v-small v-ok">RDATE</text>
+        </g>
+        <g data-step="6">
+          <rect x="458" y="146" width="100" height="44" rx="6" class="v-box v-ng"/>
+          <text x="508" y="173" class="v-mid v-mono v-ng">−5/31</text>
+          <path d="M490,60 L526,90 M526,60 L490,90" class="v-cross"/>
+        </g>
+        <g data-step="7">
+          <rect x="400" y="210" width="378" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="589" y="237" class="v-mid v-strong">1/31・3/31・6/30・7/31</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li><strong>周期ごとに候補を作る</strong>：月ごとに 31 日。1/31、2/31、3/31 …（まだ壁時計の時刻のまま）。</li>
         <li><strong>無効な日付を捨てる</strong>：2/31、4/31、6/31 は存在しないので捨て、<code>COUNT</code> に数えない。</li>
-        <li><strong>COUNT を当てる</strong>：残った 4 回 → 1/31、3/31、5/31、7/31。DTSTART は最初の回として数える。</li>
-        <li><strong>TZID で UTC の瞬間にする</strong>：<code>Asia/Tokyo</code> の 10:00 → 01:00Z。</li>
+        <li><strong>TZID で UTC の瞬間にする</strong>：<code>Asia/Tokyo</code> の 10:00 → 01:00Z。夏時間が効くのはこの段だけ。</li>
+        <li><strong>COUNT を当てる</strong>：残った回から 4 回 → 1/31、3/31、5/31、7/31。DTSTART は最初の回として数える。</li>
         <li><strong>RDATE を足す</strong>：6/30 を足す。</li>
-        <li><strong>EXDATE を引く</strong>：5/31 を引く。結果は 1/31、3/31、6/30、7/31 の 4 回。</li>
+        <li><strong>EXDATE を引く</strong>：5/31 を引く。</li>
+        <li>結果は 1/31、3/31、6/30、7/31 の 4 回。</li>
       </ol>
-    </div>
+      <figcaption>展開は「候補 → 捨てる → UTC にする → 数える → 足す → 引く」の順。順を変えると回の数が変わる</figcaption>
+    </figure>
     <p>設計では、MVP の <code>FREQ</code> を <code>DAILY</code> 以上に限り、RRULE は 1 本だけ受けます。<code>BYSETPOS</code>・<code>WKST</code>・2 月 29 日のような壊れやすい規則は、参照の実装（libical が第一の候補）との性質ベーステストで確かめます。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/events-and-recurrence.md">events-and-recurrence.md</a> の 3.4 節（受け付けの検査）と 4 節（<code>expand()</code> の手順）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0008-recurrence-expansion-semantics.md">ADR-0008</a>。</div>
   </section>
@@ -171,23 +238,44 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
   <section class="s" id="exceptions">
     <h2>例外：RECURRENCE-ID と「これ以降」</h2>
     <p>繰り返しの 1 回だけを変えるときは、同じ UID の VEVENT をもう 1 つ作り、<a class="t" href="#g-recurrence-id">RECURRENCE-ID</a> に「元の回の開始」を書きます。これが<a class="t" href="#g-override">上書き</a>です。規則を持つ VEVENT を<a class="t" href="#g-master">マスター</a>と呼びます。</p>
-    <pre class="mermaid">flowchart TD
-  A["回 R を変える"] --> B{"範囲"}
-  B -->|この予定だけ| C["R の上書きを作る<br/>RECURRENCE-ID = R の元の開始"]
-  B -->|これ以降| D["系列を UNTIL で切り<br/>新しい UID の系列を作る"]
-  B -->|すべて| E["マスターを変える<br/>上書きを付け替える"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="毎週の系列の 5 回目 R を変える 3 つの範囲。この予定だけ：R だけを上書きにし、RECURRENCE-ID に R の元の開始を書く。これ以降：元の系列を R の前で UNTIL で終わらせ、R から先を新しい UID の系列にして RELATED-TO で元を指す。すべて：マスターを変え、上書きを付け替える">
+        <text x="20" y="66" class="v-strong">この予定だけ</text>
+        <path d="M180,60 H770" class="v-line"/>
+        <circle cx="220" cy="60" r="8" class="v-dot"/><circle cx="290" cy="60" r="8" class="v-dot"/><circle cx="360" cy="60" r="8" class="v-dot"/><circle cx="430" cy="60" r="8" class="v-dot"/>
+        <rect x="468" y="44" width="64" height="32" rx="6" class="v-box v-warn"/>
+        <text x="500" y="65" class="v-mid v-small">上書き</text>
+        <circle cx="570" cy="60" r="8" class="v-dot"/><circle cx="640" cy="60" r="8" class="v-dot"/><circle cx="710" cy="60" r="8" class="v-dot"/>
+        <text x="500" y="100" class="v-mid v-small">RECURRENCE-ID = R の元の開始</text>
+        <text x="20" y="156" class="v-strong">これ以降</text>
+        <path d="M180,150 H450" class="v-line"/>
+        <path d="M480,150 H770" class="v-line v-ok"/>
+        <circle cx="220" cy="150" r="8" class="v-dot"/><circle cx="290" cy="150" r="8" class="v-dot"/><circle cx="360" cy="150" r="8" class="v-dot"/><circle cx="430" cy="150" r="8" class="v-dot"/>
+        <path d="M465,130 V170" class="v-line v-ng v-thick"/>
+        <text x="465" y="122" class="v-mid v-small v-ng">UNTIL</text>
+        <circle cx="500" cy="150" r="8" class="v-dot v-ok"/><circle cx="570" cy="150" r="8" class="v-dot v-ok"/><circle cx="640" cy="150" r="8" class="v-dot v-ok"/><circle cx="710" cy="150" r="8" class="v-dot v-ok"/>
+        <text x="320" y="190" class="v-mid v-small">元の系列はここで終わる</text>
+        <text x="605" y="190" class="v-mid v-small v-ok">新しい UID（RELATED-TO で元を指す）</text>
+        <text x="20" y="246" class="v-strong">すべて</text>
+        <path d="M180,240 H770" class="v-line v-warn"/>
+        <circle cx="220" cy="240" r="8" class="v-dot v-warn"/><circle cx="290" cy="240" r="8" class="v-dot v-warn"/><circle cx="360" cy="240" r="8" class="v-dot v-warn"/><circle cx="430" cy="240" r="8" class="v-dot v-warn"/><circle cx="500" cy="240" r="8" class="v-dot v-warn"/><circle cx="570" cy="240" r="8" class="v-dot v-warn"/><circle cx="640" cy="240" r="8" class="v-dot v-warn"/><circle cx="710" cy="240" r="8" class="v-dot v-warn"/>
+        <text x="500" y="272" class="v-mid v-small">マスターを変え、上書きを付け替える</text>
+        <text x="500" y="30" class="v-mid v-small v-accent">変える回 R</text>
+      </svg>
+      <figcaption>「この予定だけ」は 1 回の上書き、「これ以降」は系列を 2 つに切る、「すべて」はマスターを変える。UID が変わるのは「これ以降」だけ</figcaption>
+    </figure>
     <ul>
-      <li data-frag><strong>「これ以降」</strong>：元の系列に <code>UNTIL</code>（または <code>COUNT</code>）を付けて終わらせ、R から先を新しい UID の系列にします。<code>RELATED-TO</code> で元を指します。標準の <code>RANGE=THISANDFUTURE</code> は使わず、外から届いたら 1 回分の上書きとして扱います（RFC との意図した違い）。</li>
+      <li data-frag><strong>「これ以降」</strong>：元の系列に <code>UNTIL</code>（または <code>COUNT</code>）を付けて終わらせ、R から先を新しい UID の系列にします。<code>RELATED-TO</code> で元を指します。標準の <code>RANGE=THISANDFUTURE</code> は使わず、取り込みと iMIP で届いたら 1 回分の上書きとして扱い、CalDAV の <code>PUT</code> では拒否します（RFC との意図した違い）。</li>
       <li data-frag><strong>回の取り消し</strong>：マスターの EXDATE に足す方法と、<code>STATUS:CANCELLED</code> の上書きを作る方法の 2 つが世の中にあります。</li>
     </ul>
     <div class="quiz" data-answer="2">
       <p class="q">外のクライアントから、<code>RECURRENCE-ID</code> つきの <code>STATUS:CANCELLED</code> の上書きが届きました。本システムはどう保存しますか？</p>
       <div class="opts">
-        <button>届いた形のまま、取り消した上書きとして持つ</button>
+        <button data-why="取り消した上書きと EXDATE は、どちらも「その回がない」という同じ意味です。形を 2 つにせず、EXDATE に揃えます。">届いた形のまま、STATUS つきの上書きとして持つ</button>
         <button>その回を EXDATE に移し、上書きは持たない</button>
-        <button>系列の全体を取り消す</button>
+        <button>系列の全体を取り消したものとして扱う</button>
       </div>
-      <p class="why">意味は同じ「その回がない」なので、保存の形を EXDATE の 1 つに揃えます。参加者へは <code>CANCEL</code>＋<code>RECURRENCE-ID</code> を送ります。なお参加者が自分の写しで回を消したときは、EXDATE にせず、その回の辞退にします。</p>
+      <p class="why">意味は同じ「その回がない」なので、保存の形を EXDATE の 1 つに揃え、参加者へは CANCEL＋RECURRENCE-ID を送ります。届いた形のまま持つ案は自然に見えますが、同じ意味の形が 2 つになるので選びません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/events-and-recurrence.md">events-and-recurrence.md</a> の 5〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0009-series-edit-and-override-rebasing.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0011-inbound-recurrence-normalization.md">ADR-0011</a>。</div>
   </section>
@@ -195,22 +283,54 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
   <section class="s" id="timezones">
     <h2>タイムゾーン：壁時計の時刻と UTC の瞬間</h2>
     <p>「東京の 10:00」と「2026-10-06T01:00Z」は、今日は同じ瞬間でも、意味が違います。前者は人が決めた<a class="t" href="#g-wallclock">壁時計の時刻</a>、後者は世界で 1 つの瞬間です。両者を結ぶのが、各地のオフセットと夏時間の規則を集めた <a class="t" href="#g-tzdb">IANA の tzdb</a> です。</p>
-    <p>tzdb のリリース（<code>2026b</code> のような名前）に決まった予定はなく、ふつう数か月ごとに出ます。国が夏時間をやめる・始めるときは、短い予告で規則が変わります。規則が変われば、<strong>未来の予定の UTC の瞬間</strong>が変わります。</p>
+    <p>tzdb のリリース（<code>2026b</code> のような名前）は不定期で、ふつう数か月ごとに出ます。国が夏時間をやめる・始めるときは、短い予告で規則が変わります。規則が変われば、<strong>未来の予定の UTC の瞬間</strong>が変わります。だから設計は、変わらない壁時計の時刻を正にし、UTC の瞬間を作り直せる派生の値にします。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="ある国の夏時間の規則が変わり、オフセットが −04:00 から −05:00 になった場合の比較。左は UTC だけを保存：現地 09:00 のつもりの 13:00Z が残り、表示は現地 08:00 にずれる。右は壁時計の時刻と TZID を正にする：09:00 と TZID から新しい tzdb で作り直し、14:00Z になり、表示は現地 09:00 のまま">
+        <rect x="20" y="20" width="370" height="260" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-mid v-title v-ng">UTC だけを保存する</text>
+        <rect x="45" y="66" width="320" height="56" rx="6" class="v-box"/>
+        <text x="205" y="90" class="v-mid">保存：13:00Z</text>
+        <text x="205" y="110" class="v-mid v-small">現地 09:00（−04:00）のつもり</text>
+        <path d="M205,122 V150" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="215" y="142" class="v-label">規則が −05:00 に変わる</text>
+        <rect x="45" y="154" width="320" height="56" rx="6" class="v-box"/>
+        <text x="205" y="178" class="v-mid">13:00Z を今の規則で表示</text>
+        <text x="205" y="198" class="v-mid v-small">保存の値は変わらない</text>
+        <text x="205" y="250" class="v-mid v-ng v-strong">現地 08:00 に 1 時間ずれる</text>
+        <rect x="410" y="20" width="370" height="260" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-mid v-title v-ok">壁時計の時刻 ＋ TZID が正</text>
+        <rect x="435" y="66" width="320" height="56" rx="6" class="v-box"/>
+        <text x="595" y="90" class="v-mid">保存：09:00 ＋ TZID</text>
+        <text x="595" y="110" class="v-mid v-small">UTC は tzdata_version つきの派生</text>
+        <path d="M595,122 V150" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="605" y="142" class="v-label">規則が −05:00 に変わる</text>
+        <rect x="435" y="154" width="320" height="56" rx="6" class="v-box"/>
+        <text x="595" y="178" class="v-mid">新しい tzdb で作り直す</text>
+        <text x="595" y="198" class="v-mid v-small">派生の UTC は 14:00Z に</text>
+        <text x="595" y="250" class="v-mid v-ok v-strong">現地 09:00 のまま</text>
+      </svg>
+      <figcaption>主催者が決めたのは「現地の 09:00」。変わらないほうを正本にし、変わりうる UTC の瞬間は作り直せる派生にする</figcaption>
+    </figure>
+    <p>系列の終わり（<code>UNTIL</code>）も、壁時計の時刻で持ちます。UTC で持つと、規則が変わったときに、最後の回だけが終わりの外に出て消えます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <p>設計は、時刻を 4 つの形（<code>time_kind</code>）に分けて持ちます。</p>
     <div class="tabs">
-      <div data-tab="zoned"><p>TZID つきの時刻。「東京の 10:00」。正本は壁時計の時刻と <a class="t" href="#g-tzid">TZID</a>。UTC は <code>tzdata_version</code> つきの派生の値で、tzdb が変われば作り直す。</p></div>
-      <div data-tab="utc"><p>UTC の瞬間だけ。TZID のないオフセットつきの時刻で、カレンダーの既定のゾーンと合わないもの。</p></div>
-      <div data-tab="floating"><p><a class="t" href="#g-floating">浮動の時刻</a>。TZID がなく、「どこにいてもその土地の 7:00」。ICS や CalDAV の取り込みで現れる。持ち主のカレンダーのゾーンで解く。</p></div>
-      <div data-tab="date"><p><a class="t" href="#g-allday">終日</a>の予定。「2026-11-03」という日付で、終わりの日付を含まない。見る人のゾーンに関係なく同じ日付に出す。</p></div>
+      <div data-tab="zoned（TZID つき）"><p>TZID つきの時刻。「東京の 10:00」。正本は壁時計の時刻と <a class="t" href="#g-tzid">TZID</a>。UTC は <code>tzdata_version</code> つきの派生の値で、tzdb が変われば作り直す。</p></div>
+      <div data-tab="utc（瞬間だけ）"><p>UTC の瞬間だけを持つ。API で TZID なしのオフセットつきの時刻（<code>2026-11-03T10:00:00-05:00</code> など）を受け、カレンダーの既定のゾーンのオフセットと合わないときにこの形にする。合えば zoned にする。</p></div>
+      <div data-tab="floating（浮動）"><p><a class="t" href="#g-floating">浮動の時刻</a>。TZID がなく、「どこにいてもその土地の 7:00」。ICS や CalDAV の取り込みで現れる。持ち主のカレンダーのゾーンで解く。</p></div>
+      <div data-tab="date（終日）"><p><a class="t" href="#g-allday">終日</a>の予定。「2026-11-03」という日付で、終わりの日付を含まない。見る人のゾーンに関係なく同じ日付に出す。</p></div>
     </div>
     <div class="quiz" data-answer="3">
       <p class="q">「時刻はすべて UTC で保存し、表示の時だけ変換すればよい」。この設計で何が起きますか？</p>
       <div class="opts">
-        <button>何も起きない。UTC は変わらないので最も安全</button>
-        <button>表示が少し遅くなるだけ</button>
-        <button>ある国の夏時間の規則が変わると、その国の未来の予定が現地の時刻で 1 時間ずれる</button>
+        <button data-why="UTC そのものは変わりませんが、現地の時刻と UTC の対応が変わります。古い対応で計算した瞬間が残ります。">何も起きない。UTC は変わらないので最も安全</button>
+        <button>表示の変換が増え、画面が遅くなる</button>
+        <button>夏時間の規則が変わった国の、未来の予定がずれる</button>
       </div>
-      <p class="why">主催者が意図したのは「現地の 09:00」です。UTC だけを持つと、規則が変わった後も古いオフセットで計算した瞬間が残ります。そこで壁時計の時刻＋TZID を正にし、UTC をバージョンつきの派生にします（ADR-0002）。</p>
+      <p class="why">主催者が意図したのは「現地の 09:00」なので、UTC だけを持つと、規則が変わった後も古いオフセットで計算した瞬間が残ります（ADR-0002）。UTC は変わりませんが、現地の時刻と UTC の対応が変わるので、UTC だけでは安全になりません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#nights">Airbnb</a>：泊は時刻もタイムゾーンも持たない物件の現地の日付で持ち、チェックインの時刻のような瞬間だけを物件のタイムゾーンで計算する</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/time-zones-and-holidays.md">time-zones-and-holidays.md</a> の 4〜6 節（tzdb のバージョンと更新の流れ）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/tzdb-update.md">runbooks/tzdb-update.md</a>。</div>
   </section>
 
@@ -222,6 +342,38 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
       <tr><td>2027-03-14（日）</td><td>02:00 に 03:00 へ進む（ギャップ）</td><td>02:30 は<strong>存在しない</strong></td></tr>
       <tr><td>2027-11-07（日）</td><td>02:00 に 01:00 へ戻る（重なり）</td><td>01:30 が <strong>2 回ある</strong></td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="America/New_York の 2 つの切り替えの日。2027-03-14 は 02:00 に 03:00 へ進み、02 時台が存在しない。02:30 の回は 03:30 EDT（07:30Z）にずらして残す。2027-11-07 は 02:00 に 01:00 へ戻り、01 時台が 2 回ある。01:30 は先の回（EDT、05:30Z）にする">
+        <text x="130" y="36" class="v-strong">2027-03-14：02:00 に 03:00 へ進む</text>
+        <rect x="130" y="48" width="650" height="44" rx="6" class="v-box"/>
+        <path d="M260,48 V92 M390,48 V92 M520,48 V92 M650,48 V92" class="v-line"/>
+        <text x="195" y="75" class="v-mid v-mono">00:00–01:00</text>
+        <text x="325" y="75" class="v-mid v-mono">01:00–02:00</text>
+        <rect x="394" y="52" width="122" height="36" rx="4" class="v-line v-ng v-dash"/>
+        <text x="455" y="75" class="v-mid v-ng">存在しない</text>
+        <rect x="524" y="52" width="122" height="36" rx="4" class="v-box v-ok"/>
+        <text x="585" y="75" class="v-mid v-mono">03:00–04:00</text>
+        <text x="715" y="75" class="v-mid v-mono">04:00–05:00</text>
+        <path d="M455,92 V108 H585 V96" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="455" y="132" class="v-mid v-small">02:30 の回 → 03:30 EDT（07:30Z）にずらして残す</text>
+        <text x="20" y="75" class="v-small">春</text>
+        <text x="130" y="170" class="v-strong">2027-11-07：02:00 に 01:00 へ戻る</text>
+        <rect x="130" y="182" width="650" height="56" rx="6" class="v-box"/>
+        <path d="M260,182 V238 M390,182 V238 M520,182 V238 M650,182 V238" class="v-line"/>
+        <text x="195" y="215" class="v-mid v-mono">00:00–01:00</text>
+        <rect x="264" y="186" width="122" height="48" rx="4" class="v-box v-ok"/>
+        <text x="325" y="206" class="v-mid v-mono">01:00–02:00</text>
+        <text x="325" y="225" class="v-mid v-small">EDT・1 回目</text>
+        <rect x="394" y="186" width="122" height="48" rx="4" class="v-box v-muted"/>
+        <text x="455" y="206" class="v-mid v-mono">01:00–02:00</text>
+        <text x="455" y="225" class="v-mid v-small">EST・2 回目</text>
+        <text x="585" y="215" class="v-mid v-mono">02:00–03:00</text>
+        <text x="715" y="215" class="v-mid v-mono">03:00–04:00</text>
+        <text x="325" y="262" class="v-mid v-small">01:30 は先の回（EDT、05:30Z）にする</text>
+        <text x="20" y="215" class="v-small">秋</text>
+      </svg>
+      <figcaption>存在しない時刻は前のオフセットで解いて後ろへずらし、2 回ある時刻は先の回を選ぶ。どの機能も同じ <code>resolve</code> を通る</figcaption>
+    </figure>
     <p>毎週日曜 02:30 の予定を展開すると、次のようになります。</p>
     <table>
       <tr><th>回</th><th>解いた時刻</th><th>UTC</th></tr>
@@ -234,10 +386,10 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
       <p class="q">上の 03-14 の回について、RFC 5545 の 3.3.10 節（繰り返しの規則）は「存在しない時刻の回は捨て、数えない」としています。本システムは？</p>
       <div class="opts">
         <button>捨てずに 03:30 EDT へずらして残す</button>
-        <button>RFC のとおり捨てる</button>
+        <button data-why="RFC の標準の動きですが、毎週の会議がその週だけ黙って消え、利用者が欠けに気づけません。">RFC のとおり、その回は捨てて数えない</button>
         <button>02:30 EDT として 1 時間前に置く</button>
       </div>
-      <p class="why">毎週の会議が夏時間の始まりの週だけ黙って消えると、利用者は欠けに気づけません。ずれた時刻で残せば気づいて直せます。これは RFC との意図した違い（ADR-0007 の D1）です。</p>
+      <p class="why">ずれた時刻で残せば、利用者は気づいて直せるので、捨てずに 03:30 EDT へずらします（ADR-0007 の D1）。RFC のとおり捨てると、夏時間の始まりの週だけ会議が黙って消え、欠けに気づけません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/time-zones-and-holidays.md">time-zones-and-holidays.md</a> の 5.1 節（<code>resolve</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/events-and-recurrence.md">events-and-recurrence.md</a> の 4.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0007-interop-standards-scope.md">ADR-0007</a> の D1〜D6。</div>
   </section>
@@ -253,20 +405,103 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
       <tr><td>振替休日</td><td>祝日が日曜なら、その後の最も近い祝日でない日。2026 年は 5/3 が日曜で、5/6 が休日</td></tr>
       <tr><td>国民の休日</td><td>前日と翌日が祝日の日。2026 年の 9/22（敬老の日と秋分の日の間）</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="2026 年の 2 つの例。5 月は 3 日の憲法記念日が日曜なので、4 日みどりの日、5 日こどもの日の後の最も近い祝日でない 6 日が振替休日になる。9 月は 21 日の敬老の日と 23 日の秋分の日に挟まれた 22 日が国民の休日になる">
+        <text x="20" y="68" class="v-strong">振替休日</text>
+        <rect x="140" y="40" width="636" height="56" rx="6" class="v-box"/>
+        <path d="M246,40 V96 M352,40 V96 M458,40 V96 M564,40 V96 M670,40 V96" class="v-line"/>
+        <text x="193" y="64" class="v-mid v-mono">5/2 土</text>
+        <rect x="250" y="44" width="98" height="48" rx="4" class="v-box v-accent"/>
+        <text x="299" y="64" class="v-mid v-mono">5/3 日</text>
+        <text x="299" y="84" class="v-mid v-small">憲法記念日</text>
+        <rect x="356" y="44" width="98" height="48" rx="4" class="v-box v-accent"/>
+        <text x="405" y="64" class="v-mid v-mono">5/4 月</text>
+        <text x="405" y="84" class="v-mid v-small">みどりの日</text>
+        <rect x="462" y="44" width="98" height="48" rx="4" class="v-box v-accent"/>
+        <text x="511" y="64" class="v-mid v-mono">5/5 火</text>
+        <text x="511" y="84" class="v-mid v-small">こどもの日</text>
+        <rect x="568" y="44" width="98" height="48" rx="4" class="v-box v-ok v-strong"/>
+        <text x="617" y="64" class="v-mid v-mono">5/6 水</text>
+        <text x="617" y="84" class="v-mid v-small v-ok">振替休日</text>
+        <text x="723" y="64" class="v-mid v-mono">5/7 木</text>
+        <path d="M299,96 V114 H617 V100" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="458" y="134" class="v-mid v-small">日曜の祝日 → 後の最も近い「祝日でない日」</text>
+        <text x="20" y="198" class="v-strong">国民の休日</text>
+        <rect x="140" y="170" width="636" height="56" rx="6" class="v-box"/>
+        <path d="M246,170 V226 M352,170 V226 M458,170 V226 M564,170 V226 M670,170 V226" class="v-line"/>
+        <text x="193" y="194" class="v-mid v-mono">9/19 土</text>
+        <text x="299" y="194" class="v-mid v-mono">9/20 日</text>
+        <rect x="356" y="174" width="98" height="48" rx="4" class="v-box v-accent"/>
+        <text x="405" y="194" class="v-mid v-mono">9/21 月</text>
+        <text x="405" y="214" class="v-mid v-small">敬老の日</text>
+        <rect x="462" y="174" width="98" height="48" rx="4" class="v-box v-ok v-strong"/>
+        <text x="511" y="194" class="v-mid v-mono">9/22 火</text>
+        <text x="511" y="214" class="v-mid v-small v-ok">国民の休日</text>
+        <rect x="568" y="174" width="98" height="48" rx="4" class="v-box v-accent"/>
+        <text x="617" y="194" class="v-mid v-mono">9/23 水</text>
+        <text x="617" y="214" class="v-mid v-small">秋分の日</text>
+        <text x="723" y="194" class="v-mid v-mono">9/24 木</text>
+        <text x="511" y="254" class="v-mid v-small">前日と翌日が祝日 → その日も休日</text>
+      </svg>
+      <figcaption>祝日は固定の日付の表では作れない。日曜との重なりや、祝日に挟まれた日のような規則から生成する（2026 年の例）</figcaption>
+    </figure>
     <p>設計では、規則の表からの生成を正本にし、内閣府の CSV は照合に使います。祝日は 1 日ずつ単発の終日の予定にし、<code>transparent</code>（空き時間を塞がない）にします。和暦（令和 8 年）は表示の書式だけで、保存は西暦のままです。</p>
     <div class="callout warn"><span class="label">法務の確認待ち（L7）</span>内閣府の CSV を取り込んで配信するときの利用の条件は、法務の確認待ちです。結論まで、祝日のカレンダーの公開の spec を承認しません。</div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../servicenow/docs/primer/index.html#calendar">ServiceNow</a>：祝日を SLA の業務時間の計算に使い、CSV の収録の外は祝日なしで計算して、載ったら計算し直す（起きた違反は取り消さない）</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/time-zones-and-holidays.md">time-zones-and-holidays.md</a> の 9・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/free-busy-and-scheduling.md">free-busy-and-scheduling.md</a> の 6.3 節（祝日を休みにする）。</div>
   </section>
 
   <section class="s" id="itip">
     <h2>招待：主催者の写しと iTIP</h2>
     <p>会議の予定は、主催者だけのものではありません。参加者それぞれのカレンダーにも同じ予定が載り、参加者は自分の出欠・リマインダー・色を持ちます。そこで<strong>参加者ごとに写し</strong>を持ち、<a class="t" href="#g-organizer">主催者</a>の写しを正にします。写しどうしを揃えるやりとりの意味を決めた標準が <a class="t" href="#g-itip">iTIP</a>（RFC 5546）です。</p>
-    <pre class="mermaid">flowchart LR
-  O["主催者の写し（正）"] -->|"内部の iTIP REQUEST"| A1["参加者 A の写し"]
-  O -->|"内部の iTIP REQUEST"| A2["参加者 B の写し（別の組織）"]
-  O -->|"iMIP（メール）"| X["外部の参加者のカレンダー"]
-  A1 -->|"REPLY（出欠）"| O
-  X -->|"REPLY（メール）"| O</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="主催者の写しが正。同じ組織の参加者 A と、別の組織の参加者 B の写しへは内部の iTIP の REQUEST を送る。外部の参加者へは iMIP のメールで送る。A と外部の参加者は REPLY で出欠を返し、主催者の写しに当たる。参加者は時刻・場所などの共有の項目を直接書かない">
+        <g data-step="1">
+          <rect x="290" y="20" width="220" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="400" y="44" class="v-mid v-strong">主催者の写し（正）</text>
+          <text x="400" y="64" class="v-mid v-small">出欠の集計もここ</text>
+          <rect x="20" y="200" width="220" height="56" rx="6" class="v-box"/>
+          <text x="130" y="224" class="v-mid">参加者 A の写し</text>
+          <text x="130" y="244" class="v-mid v-small">同じ組織</text>
+          <rect x="290" y="200" width="220" height="56" rx="6" class="v-box"/>
+          <text x="400" y="224" class="v-mid">参加者 B の写し</text>
+          <text x="400" y="244" class="v-mid v-small">別の組織（テナント）</text>
+          <rect x="560" y="200" width="220" height="56" rx="6" class="v-box v-muted"/>
+          <text x="670" y="224" class="v-mid">外部のカレンダー</text>
+          <text x="670" y="244" class="v-mid v-small">メールで届く</text>
+        </g>
+        <g data-step="2">
+          <path d="M320,76 V130 H110 V196" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="215" y="122" class="v-mid v-label">内部の iTIP REQUEST</text>
+          <path d="M400,76 V196" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="410" y="186" class="v-label">REQUEST</text>
+        </g>
+        <g data-step="3">
+          <path d="M480,76 V130 H690 V196" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="585" y="122" class="v-mid v-label">iMIP（メール）</text>
+        </g>
+        <g data-step="4">
+          <path d="M150,200 V152 H350 V80" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+          <text x="250" y="170" class="v-mid v-label v-ok">REPLY（出欠）</text>
+          <path d="M650,200 V152 H450 V80" class="v-line v-ok v-dash" marker-end="url(#v-arrow-ok)"/>
+          <text x="560" y="170" class="v-mid v-label v-ok">REPLY（メール）</text>
+        </g>
+        <g data-step="5">
+          <rect x="150" y="274" width="500" height="44" rx="6" class="v-box v-warn"/>
+          <text x="400" y="301" class="v-mid">参加者は時刻・場所を直接書かず、主催者の側へ依頼する</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>参加者ごとに写しを持ち、主催者の写しを正にする。B は別の組織（テナント）にいる。</li>
+        <li>本システムの中の参加者へは、外部と同じ意味のメッセージ（内部の iTIP の <code>REQUEST</code>）で配る。</li>
+        <li>外部の参加者へは、同じ iTIP を iMIP のメールに載せて送る。</li>
+        <li>参加者は <code>REPLY</code> で出欠を返す。外部からはメールで届く。主催者の写しが出欠を集める。</li>
+        <li>参加者は自分の出欠・リマインダー・色だけを持ち、共有の項目の変更は主催者の側への依頼として送る。</li>
+      </ol>
+      <figcaption>写しは参加者の数だけあっても、正は主催者の 1 つ。中と外で同じ iTIP の意味を使うので、当て方は 1 通りで済む</figcaption>
+    </figure>
     <table>
       <tr><th>方法</th><th>送り手 → 受け手</th><th>意味</th></tr>
       <tr><td><code>REQUEST</code></td><td>主催者 → 参加者</td><td>招待、または変更（予定の全体を送る）</td></tr>
@@ -280,25 +515,68 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
 
   <section class="s" id="imip">
     <h2>SEQUENCE と iMIP：メールで招待を運ぶ</h2>
-    <p>写しには新旧があります。どのメッセージが新しいかを決めるのが <a class="t" href="#g-sequence">SEQUENCE</a> です。主催者が日時・規則・状態などを変えたら 1 つ上げます。同じ SEQUENCE なら <a class="t" href="#g-dtstamp">DTSTAMP</a> の新しいほうが勝ちます。外部へは、iTIP を <a class="t" href="#g-imip">iMIP</a>（RFC 6047）でメールに載せて運びます。</p>
-    <div class="stepper">
-      <ol>
-        <li>主催者が 10:00 の会議に A（外部）を招く。<code>Content-Type: text/calendar; method=REQUEST</code> のメールが届く。<code>SEQUENCE:0</code>。</li>
-        <li>A が承諾する。A のカレンダーは <code>REPLY</code> を、<code>ORGANIZER</code> に書かれたアドレスへメールで返す。</li>
+    <p>写しには新旧があります。どのメッセージが新しいかを決めるのが <a class="t" href="#g-sequence">SEQUENCE</a> です。主催者が日時・規則・状態などを変えたら 1 つ上げます。外部とのやりとりでは、同じ SEQUENCE なら <a class="t" href="#g-dtstamp">DTSTAMP</a> の新しいほうが勝ちます（本システムの中では、時計に左右されない主催者のバージョンで決めます）。外部へは、iTIP を <a class="t" href="#g-imip">iMIP</a>（RFC 6047）でメールに載せて運びます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="主催者と外部の参加者 A のメールのやりとりを時間の順に並べる。SEQUENCE 0 の REQUEST（10:00）、A の REPLY（承諾）、SEQUENCE 1 の REQUEST（11:00）で A は未回答に戻る。遅れて届いた SEQUENCE 0 への辞退の REPLY は捨て、最新の REQUEST を送り直す。最後に CANCEL を SEQUENCE 2 で送る">
+        <g data-step="1">
+          <rect x="20" y="38" width="110" height="44" rx="6" class="v-box v-accent"/>
+          <text x="75" y="65" class="v-mid">主催者</text>
+          <rect x="20" y="198" width="110" height="44" rx="6" class="v-box"/>
+          <text x="75" y="225" class="v-mid">A（外部）</text>
+          <path d="M130,60 H780" class="v-line"/>
+          <path d="M130,220 H780" class="v-line"/>
+          <text x="780" y="290" class="v-end v-small">時間 →</text>
+        </g>
+        <g data-step="2">
+          <path d="M190,60 V216" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="198" y="110" class="v-small">REQUEST</text>
+          <text x="198" y="128" class="v-small v-mono">SEQ 0・10:00</text>
+        </g>
+        <g data-step="3">
+          <path d="M290,220 V64" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="298" y="166" class="v-small">REPLY</text>
+          <text x="298" y="184" class="v-small v-ok">承諾</text>
+        </g>
+        <g data-step="4">
+          <path d="M420,60 V216" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="412" y="110" class="v-end v-small">REQUEST</text>
+          <text x="412" y="128" class="v-end v-small v-mono">SEQ 1・11:00</text>
+          <rect x="370" y="236" width="150" height="36" rx="6" class="v-box v-warn"/>
+          <text x="445" y="259" class="v-mid v-small">A は未回答に戻る</text>
+        </g>
+        <g data-step="5">
+          <path d="M360,220 L590,68" class="v-line v-ng v-dash"/>
+          <path d="M580,66 L596,82 M596,66 L580,82" class="v-cross"/>
+          <text x="560" y="44" class="v-mid v-small v-ng">古い SEQ 0 への辞退は捨てる</text>
+          <path d="M640,60 V216" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="648" y="110" class="v-small">最新の REQUEST</text>
+          <text x="648" y="128" class="v-small">を送り直す</text>
+        </g>
+        <g data-step="6">
+          <path d="M740,60 V216" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <text x="732" y="166" class="v-end v-small">CANCEL</text>
+          <text x="732" y="184" class="v-end v-small v-mono">SEQ 2</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>主催者と外部の参加者 A の間は、メール（iMIP）で iTIP のメッセージが行き来する。</li>
+        <li>主催者が 10:00 の会議に A を招く。<code>method=REQUEST</code> のメールが届く。<code>SEQUENCE:0</code>。</li>
+        <li>A が承諾する。A のカレンダーは <code>REPLY</code> を、<code>ORGANIZER</code> に書かれたアドレスへ返す。</li>
         <li>主催者が 11:00 に動かす。<code>SEQUENCE:1</code> の <code>REQUEST</code> を送り、A の出欠を「未回答」に戻す。</li>
-        <li>メールの遅れで、A の古い返事（<code>SEQUENCE:0</code> への辞退）が今ごろ届く。前の日時への返事なので捨て、A に最新の <code>REQUEST</code> を送り直す。</li>
+        <li>メールの遅れで、A の古い返事（<code>SEQUENCE:0</code> への辞退）が今ごろ届く。前の日時への返事なので捨て、最新の <code>REQUEST</code> を送り直す。</li>
         <li>主催者が会議を取り消す。<code>CANCEL</code> を送り、<code>SEQUENCE</code> を上げる。</li>
       </ol>
-    </div>
+      <figcaption>メールは順番どおりに届かない。どの返事がどの変更への答えかを SEQUENCE で見分ける</figcaption>
+    </figure>
     <p>返事は ORGANIZER のアドレスへ届くので、設計では ORGANIZER を予定ごとの受け口のアドレス（<code>o-&lt;token&gt;@imip.&lt;brand&gt;.&lt;domain&gt;</code>）にします。RFC 6047 は送り手の認証に S/MIME を求めますが、設計は <a class="t" href="#g-dkim">DKIM</a> か SPF の揃いと From の一致で確かめます（RFC との意図した違い）。</p>
     <div class="quiz" data-answer="2">
       <p class="q">主催者が会議の<strong>タイトルだけ</strong>を変えました。参加者の出欠はどうなりますか？</p>
       <div class="opts">
-        <button>SEQUENCE が上がり、全員が「未回答」に戻る</button>
-        <button>SEQUENCE は上がらず、出欠はそのまま。同じ SEQUENCE の更新として届く</button>
-        <button>参加者には何も届かない</button>
+        <button data-why="出欠を「未回答」に戻すのは、日時と規則の変更だけです。タイトルの変更では SEQUENCE も上げません。">SEQUENCE が上がり、全員が「未回答」に戻る</button>
+        <button>SEQUENCE は上がらず、出欠はそのまま残る</button>
+        <button>参加者には変更の通知が届かない</button>
       </div>
-      <p class="why">SEQUENCE を上げるのは日時・規則・EXDATE・状態と、設計で足した場所・参加者の削除です。出欠を戻すのは日時と規則の変更だけです。タイトル・説明は同じ SEQUENCE の更新です（RFC 5546 の 2.1.4・3.2.2.2 節）。</p>
+      <p class="why">タイトル・説明の変更は、SEQUENCE を上げない同じ SEQUENCE の更新として届き、出欠はそのまま残ります（RFC 5546 の 2.1.4・3.2.2.2 節）。出欠を「未回答」に戻すのは、日時と規則の変更だけです。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0014-itip-state-transfer-and-sequence.md">ADR-0014</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0015-imip-addressing-and-trust.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/invitations-and-itip.md">invitations-and-itip.md</a> の 5.3 節・6 節・11 節。</div>
   </section>
@@ -313,7 +591,52 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
       <tr><td>仮承諾・未回答の招待、<code>tentative</code> の予定</td><td><code>busy_tentative</code></td></tr>
       <tr><td>それ以外</td><td><code>busy</code></td></tr>
     </table>
-    <p>「日程の調整」（find a time）は、必須の人・任意の人・会議室の空きを重ねて候補を出す機能です。設計では範囲を 5 分刻みのビットの列にし、累積の和で「この区間に予定があるか」を一定の時間で答えます。目標は 50 人＋会議室 20、2 週間で p95 1 秒です。勤務の時間と祝日は候補の並べ方にだけ使い、空き時間の結果には出しません。</p>
+    <p>「日程の調整」（find a time）は、必須の人・任意の人・会議室の空きを重ねて候補を出す機能です。設計では範囲を 5 分刻みのビットの列（予定がある刻みが 1）にし、先頭からの累積の和 <code>S</code> を作ります。区間 [a, b) の予定の数は <code>S[b] − S[a]</code> の引き算 1 回で分かり、0 なら空きです。候補がいくつあっても、1 つを一定の時間で判定できます。目標は 50 人＋会議室 20、2 週間で p95 1 秒です。勤務の時間と祝日は候補の並べ方にだけ使い、空き時間の結果には出しません。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="10:00 から 11:00 を 5 分刻みの 12 マスにし、予定がある刻みを 1 にする。先頭からの累積の和 S を各境目に書く。区間 [1, 4) は S[4] − S[1] = 2 − 0 = 2 で予定あり。区間 [5, 9) は S[9] − S[5] = 3 − 3 = 0 で空き">
+        <text x="110" y="40" class="v-mid v-small">10:00</text><text x="440" y="40" class="v-mid v-small">10:30</text><text x="770" y="40" class="v-mid v-small">11:00</text>
+        <text x="20" y="82" class="v-small">予定（5 分ごと）</text>
+        <rect x="110" y="56" width="660" height="44" rx="4" class="v-box"/>
+        <rect x="165" y="52" width="165" height="52" rx="6" class="v-line v-ng v-dash"/>
+        <rect x="385" y="52" width="220" height="52" rx="6" class="v-line v-ok v-dash"/>
+        <path d="M165,56 V100 M220,56 V100 M275,56 V100 M330,56 V100 M385,56 V100 M440,56 V100 M495,56 V100 M550,56 V100 M605,56 V100 M660,56 V100 M715,56 V100" class="v-line"/>
+        <rect x="224" y="60" width="47" height="36" rx="3" class="v-box v-warn"/>
+        <rect x="279" y="60" width="47" height="36" rx="3" class="v-box v-warn"/>
+        <rect x="334" y="60" width="47" height="36" rx="3" class="v-box v-warn"/>
+        <rect x="609" y="60" width="47" height="36" rx="3" class="v-box v-warn"/>
+        <rect x="664" y="60" width="47" height="36" rx="3" class="v-box v-warn"/>
+        <text x="137.5" y="83" class="v-mid v-mono">0</text>
+        <text x="192.5" y="83" class="v-mid v-mono">0</text>
+        <text x="247.5" y="83" class="v-mid v-mono">1</text>
+        <text x="302.5" y="83" class="v-mid v-mono">1</text>
+        <text x="357.5" y="83" class="v-mid v-mono">1</text>
+        <text x="412.5" y="83" class="v-mid v-mono">0</text>
+        <text x="467.5" y="83" class="v-mid v-mono">0</text>
+        <text x="522.5" y="83" class="v-mid v-mono">0</text>
+        <text x="577.5" y="83" class="v-mid v-mono">0</text>
+        <text x="632.5" y="83" class="v-mid v-mono">1</text>
+        <text x="687.5" y="83" class="v-mid v-mono">1</text>
+        <text x="742.5" y="83" class="v-mid v-mono">0</text>
+        <text x="20" y="146" class="v-small">累積の和 S</text>
+        <text x="110" y="146" class="v-mid v-mono">0</text>
+        <text x="165" y="146" class="v-mid v-mono v-ng v-strong">0</text>
+        <text x="220" y="146" class="v-mid v-mono">0</text>
+        <text x="275" y="146" class="v-mid v-mono">1</text>
+        <text x="330" y="146" class="v-mid v-mono v-ng v-strong">2</text>
+        <text x="385" y="146" class="v-mid v-mono v-ok v-strong">3</text>
+        <text x="440" y="146" class="v-mid v-mono">3</text>
+        <text x="495" y="146" class="v-mid v-mono">3</text>
+        <text x="550" y="146" class="v-mid v-mono">3</text>
+        <text x="605" y="146" class="v-mid v-mono v-ok v-strong">3</text>
+        <text x="660" y="146" class="v-mid v-mono">4</text>
+        <text x="715" y="146" class="v-mid v-mono">5</text>
+        <text x="770" y="146" class="v-mid v-mono">5</text>
+        <path d="M110,104 V128 M165,104 V128 M220,104 V128 M275,104 V128 M330,104 V128 M385,104 V128 M440,104 V128 M495,104 V128 M550,104 V128 M605,104 V128 M660,104 V128 M715,104 V128 M770,104 V128" class="v-line v-dash"/>
+        <text x="247" y="190" class="v-mid v-ng">[1, 4)：S[4] − S[1] = 2 − 0 = 2 → 予定あり</text>
+        <text x="530" y="222" class="v-mid v-ok v-strong">[5, 9)：S[9] − S[5] = 3 − 3 = 0 → 空き</text>
+      </svg>
+      <figcaption>累積の和を 1 回作れば、どの候補の区間も引き算 1 回で「空きか」が分かる。候補が何百あっても速い</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/free-busy-and-scheduling.md">free-busy-and-scheduling.md</a> の 4.2 節（DT-FB-001）と 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0017-freebusy-source-and-cache.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0018-find-a-time-algorithm.md">ADR-0018</a>。</div>
   </section>
 
@@ -333,20 +656,55 @@ RDATE;TZID=Asia/Tokyo:20270630T100000</code></pre>
   B->>DB: 10時半から11時半の行を入れる
   DB-->>B: 重なるので入らない
   Note over B: この回は辞退</pre>
+    <p>次の節で、DB が重なりを拒む仕組みを見ます。</p>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/rooms-and-resources.md">rooms-and-resources.md</a> の 4.2 節と 6.2 節（DT-ROOM-001）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0020-room-approval-and-needs-review.md">ADR-0020</a>。</div>
+  </section>
+
+  <section class="s" id="room-exclusion">
+    <h2>排他の制約：区間の重なりを DB が拒む</h2>
     <pre><code>-- resource_bookings：範囲の中の回ごとに 1 行
 during tstzrange  -- [start_utc, end_utc)
 EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
   WHERE (status = 'accepted')</code></pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="同じ会議室の予約を時間の軸に並べる。承諾済みの A は 10:00 から 11:00。新しい B（10:30 から 11:30）は A と区間が重なるので排他の制約が拒む。新しい C（11:00 から 12:00）は A の終わりと端が接するだけで、半開区間なので重ならず入る">
+        <text x="20" y="72" class="v-small">承諾済み</text>
+        <rect x="245" y="50" width="210" height="36" rx="6" class="v-box v-ok"/>
+        <text x="350" y="73" class="v-mid v-mono">A 10:00–11:00</text>
+        <text x="20" y="132" class="v-small">新しい予約</text>
+        <rect x="350" y="110" width="210" height="36" rx="6" class="v-box v-ng"/>
+        <text x="455" y="133" class="v-mid v-mono">B 10:30–11:30</text>
+        <rect x="350" y="44" width="105" height="108" rx="4" class="v-line v-ng v-dash"/>
+        <text x="580" y="133" class="v-ng v-strong">&amp;&amp; が真 → 拒む</text>
+        <text x="20" y="192" class="v-small">新しい予約</text>
+        <rect x="455" y="170" width="210" height="36" rx="6" class="v-box v-ok"/>
+        <text x="560" y="193" class="v-mid v-mono">C 11:00–12:00</text>
+        <text x="680" y="193" class="v-ok v-strong">入る</text>
+        <path d="M455,44 V212" class="v-line v-dash"/>
+        <path d="M140,236 H770" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M245,230 V242 M455,230 V242 M665,230 V242" class="v-line"/>
+        <text x="245" y="260" class="v-mid v-small">10:00</text>
+        <text x="455" y="260" class="v-mid v-small">11:00</text>
+        <text x="665" y="260" class="v-mid v-small">12:00</text>
+        <text x="400" y="290" class="v-mid">区間は <tspan class="v-mono">[start, end)</tspan>：終わりの時刻を含まないので、接するだけなら重ならない</text>
+      </svg>
+      <figcaption>DB が「同じ会議室で区間が重なる行」を拒む。11:00 終わりと 11:00 始まりは並べて入れられる</figcaption>
+    </figure>
     <p><code>&amp;&amp;</code> は「区間が重なる」、<code>=</code> は「同じ会議室」です。<code>=</code> と区間を 1 つの GiST の索引に入れるため、<a class="t" href="#g-btreegist"><code>btree_gist</code></a> の拡張を使います。繰り返しの予約は、重なる回が半分以下かつ 8 回以下なら系列を承諾してその回だけ辞退し、超えれば全体を辞退します（本家の説明に寄せた値）。</p>
     <div class="quiz" data-answer="3">
       <p class="q">排他の制約は、範囲（未来 548 日）の中の回の行にしか効きません。終わりのない毎週の予約は、どう守りますか？</p>
       <div class="opts">
-        <button>最初に全部の回の行を作る</button>
-        <button>重なりはアプリの確かめだけで防ぐ</button>
-        <button>範囲の端が進むたびに新しい回の行を足し、重なった回だけ辞退する。548 日より先の予約は受けない</button>
+        <button>最初に、全部の回の予約の行を作っておく</button>
+        <button data-why="アプリの確かめだけでは、並行の予約や、ロックを通らない書き込みで、二重予約を防げません。">範囲の外の回は、アプリの確かめで防ぐ</button>
+        <button>端が進むたびに回の行を足し、548 日より先は受けない</button>
       </div>
-      <p class="why">終わりのない系列の全回は作れません。範囲の端を進めるジョブが行を足し、端のジョブが止まった間は端より先の予約を受けません（ADR-0019）。</p>
+      <p class="why">範囲の端を進めるジョブが新しい回の行を足し、重なった回だけを辞退し、端より先の予約は受けません（ADR-0019）。アプリの確かめに任せる案は、並行の予約やロックを通らない書き込みで、二重予約を防げません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：日付の範囲の後ろにだけ準備の日を足した block_span で重なりを拒み、予約の前後どちらの間も守る</li>
+      <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：区間でなく一品を守るため、条件つきの 1 文の更新と「出品ごとに終わっていない取引は 1 つ」の部分一意の索引を使う</li>
+      <li><a href="../../../shopify/docs/primer/index.html#inventory">Shopify</a>：区間でなく数を守るため、条件つきの更新と、available を負にさせない CHECK 制約で売り越しを止める</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/rooms-and-resources.md">rooms-and-resources.md</a> の 4.2 節と 6.2 節（DT-ROOM-001）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0020-room-approval-and-needs-review.md">ADR-0020</a>。</div>
   </section>
 
@@ -360,7 +718,46 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       <tr><td><code>writer</code></td><td>予定を作る・変える。<code>private</code> の中身も見える（秘書・代理）</td></tr>
       <tr><td><code>owner</code></td><td>共有の設定を変える</td></tr>
     </table>
-    <p>予定ごとにも<a class="t" href="#g-visibility">公開範囲</a>（<code>default</code>・<code>public</code>・<code>private</code>・<code>confidential</code>）があります。見る人のロールと公開範囲から、返す形を 4 段で決めます：全体（<code>FULL</code>）、参加者を除く全体、区間だけ（<code>BUSY</code>）、返さない（<code>NONE</code>）。この削る処理が <a class="t" href="#g-redact"><code>redact()</code></a> です。</p>
+    <p>予定ごとにも<a class="t" href="#g-visibility">公開範囲</a>（<code>default</code>・<code>public</code>・<code>private</code>・<code>confidential</code>）があります。<code>default</code> はカレンダーの既定に従い、<code>confidential</code> は <code>private</code> と同じに扱います。見る人のロールと公開範囲から、返す形を 4 段で決めます：全体（<code>FULL</code>）、参加者を除く全体（<code>FULL_NO_GUESTS</code>）、区間だけ（<code>BUSY</code>）、返さない（<code>NONE</code>）。たとえば <code>reader</code> が <code>private</code> の予定を見ると <code>BUSY</code>、<code>free_busy_reader</code> が「空き」と表示する予定を見ると <code>NONE</code> です。この削る処理が <a class="t" href="#g-redact"><code>redact()</code></a> です。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="Alice の private の予定「人事面談 14:00〜15:00」を、redact() が見る人ごとに削る。秘書の Eve（writer）には全体（FULL）、Bob（reader）には区間だけの「予定あり」（BUSY）、同じ組織の既定の Carol（free_busy_reader）にも BUSY、共有のない人には何も返さない（NONE）">
+        <rect x="20" y="122" width="200" height="56" rx="6" class="v-box v-accent"/>
+        <text x="120" y="146" class="v-mid">人事面談</text>
+        <text x="120" y="166" class="v-mid v-small">14:00–15:00・private</text>
+        <rect x="256" y="118" width="110" height="64" rx="6" class="v-box v-accent v-strong"/>
+        <text x="311" y="155" class="v-mid v-mono">redact()</text>
+        <path d="M220,150 H252" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M366,140 L406,48" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M366,146 L406,116" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M366,154 L406,184" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M366,160 L406,252" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="410" y="20" width="170" height="56" rx="6" class="v-box"/>
+        <text x="495" y="44" class="v-mid">Eve（秘書）</text>
+        <text x="495" y="64" class="v-mid v-mono">writer</text>
+        <rect x="600" y="20" width="180" height="56" rx="6" class="v-box v-ok"/>
+        <text x="690" y="44" class="v-mid">人事面談 14:00–15:00</text>
+        <text x="690" y="64" class="v-mid v-mono">FULL</text>
+        <rect x="410" y="88" width="170" height="56" rx="6" class="v-box"/>
+        <text x="495" y="112" class="v-mid">Bob</text>
+        <text x="495" y="132" class="v-mid v-mono">reader</text>
+        <rect x="600" y="88" width="180" height="56" rx="6" class="v-box v-warn"/>
+        <text x="690" y="112" class="v-mid">予定あり 14:00–15:00</text>
+        <text x="690" y="132" class="v-mid v-mono">BUSY</text>
+        <rect x="410" y="156" width="170" height="56" rx="6" class="v-box"/>
+        <text x="495" y="180" class="v-mid">Carol（組織の既定）</text>
+        <text x="495" y="200" class="v-mid v-mono">free_busy_reader</text>
+        <rect x="600" y="156" width="180" height="56" rx="6" class="v-box v-warn"/>
+        <text x="690" y="180" class="v-mid">予定あり 14:00–15:00</text>
+        <text x="690" y="200" class="v-mid v-mono">BUSY</text>
+        <rect x="410" y="224" width="170" height="56" rx="6" class="v-box"/>
+        <text x="495" y="248" class="v-mid">共有のない人</text>
+        <text x="495" y="268" class="v-mid v-mono">none</text>
+        <rect x="600" y="224" width="180" height="56" rx="6" class="v-box v-muted"/>
+        <text x="690" y="248" class="v-mid">（何も返さない）</text>
+        <text x="690" y="268" class="v-mid v-mono">NONE</text>
+      </svg>
+      <figcaption>同じ予定でも、見る人のロールと公開範囲で返す形が変わる。どの経路も、返す前にこの 1 つの関数を通る</figcaption>
+    </figure>
     <div class="callout warn"><span class="label">漏れは経路の数だけある</span>画面だけでなく、API・CalDAV・ICS・検索・通知・Webhook のどれからも中身が漏れえます。だから「返す前に 1 つの関数で削る」を全経路に通します。組織の既定は「組織の中も外も空き時間だけ」です。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/sharing-and-acl.md">sharing-and-acl.md</a> の 4〜7 節（決定表 DT-ACL-001・002）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0021-effective-role-and-redact-table.md">ADR-0021</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0004-tenancy-and-rls.md">ADR-0004</a>（テナントは<a href="../../../../docs/primer/index.html#tenancy">共通の資料の RLS</a>）。</div>
   </section>
@@ -386,23 +783,85 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       <li><a class="t" href="#g-etag">ETag</a> はリソースのバージョンです。<code>If-Match</code> で「自分が見たバージョンのときだけ書く」を求め、違えば 412 にします。</li>
       <li><a class="t" href="#g-ctag">CTag</a> はコレクション全体のバージョン（標準の外の拡張）。<a class="t" href="#g-sync-collection">sync-collection</a>（RFC 6578）は前回からの差分を返します。</li>
     </ul>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="Mac と iPhone がどちらも予定.ics を ETag v7 で読む。iPhone が If-Match: v7 で PUT すると 204 で入り、ETag は v8 になる。Mac が古い v7 のまま If-Match: v7 で PUT すると 412 で拒まれ、Mac は取り直して v8 に当て直す">
+        <g data-step="1">
+          <rect x="20" y="30" width="160" height="56" rx="6" class="v-box"/>
+          <text x="100" y="54" class="v-mid">Mac</text>
+          <text x="100" y="74" class="v-mid v-small">カレンダーのアプリ</text>
+          <rect x="20" y="200" width="160" height="56" rx="6" class="v-box"/>
+          <text x="100" y="224" class="v-mid">iPhone</text>
+          <text x="100" y="244" class="v-mid v-small">カレンダーのアプリ</text>
+          <rect x="560" y="20" width="220" height="246" rx="8" class="v-box v-accent"/>
+          <text x="670" y="44" class="v-mid v-title">サーバーの 予定.ics</text>
+          <rect x="590" y="100" width="160" height="44" rx="6" class="v-box v-muted"/>
+          <text x="670" y="127" class="v-mid v-mono">ETag v7</text>
+        </g>
+        <g data-step="2">
+          <path d="M560,56 H184" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="370" y="48" class="v-mid v-label">GET → ETag v7</text>
+          <path d="M560,216 H184" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="370" y="208" class="v-mid v-label">GET → ETag v7</text>
+        </g>
+        <g data-step="3">
+          <path d="M180,242 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="370" y="266" class="v-mid v-mono v-ok">PUT If-Match: v7 → 204</text>
+          <rect x="590" y="170" width="160" height="44" rx="6" class="v-box v-ok"/>
+          <text x="670" y="197" class="v-mid v-mono">ETag v8</text>
+        </g>
+        <g data-step="4">
+          <path d="M180,74 H520" class="v-line v-ng"/>
+          <path d="M524,66 L540,82 M540,66 L524,82" class="v-cross"/>
+          <text x="370" y="100" class="v-mid v-mono v-ng">PUT If-Match: v7 → 412</text>
+        </g>
+        <g data-step="5">
+          <rect x="20" y="118" width="300" height="44" rx="6" class="v-box v-ok"/>
+          <text x="170" y="145" class="v-mid v-ok v-strong">v8 を取り直して当て直す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>同じ予定を、2 台の端末が CalDAV で見ている。サーバーの予定.ics のバージョンが ETag。</li>
+        <li>どちらも ETag v7 の予定を読む。</li>
+        <li>iPhone が <code>If-Match: v7</code> を付けて書く。サーバーの値も v7 なので 204 で入り、ETag は v8 になる。</li>
+        <li>Mac も <code>If-Match: v7</code> で書くが、サーバーはもう v8。上書きせず 412 を返す。</li>
+        <li>Mac は最新を取り直し、自分の変更を当て直してから書く。iPhone の変更は消えない。</li>
+      </ol>
+      <figcaption>「自分が見たバージョンのときだけ書く」で、後から書いた端末が他の変更を黙って消す事故を防ぐ</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/sync-and-caldav.md">sync-and-caldav.md</a> の 6・7 節（PUT の判定 DT-DAV-001、暗黙のスケジュール）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0023-caldav-resource-model-and-conditional-writes.md">ADR-0023</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0024-caldav-implicit-scheduling.md">ADR-0024</a>。</div>
   </section>
 
   <section class="s" id="sync">
     <h2>差分の同期：トークン・410・Webhook・ICS</h2>
     <p>端末は、毎回全件を取り直さず、前回からの差分だけを取ります。そのための目印が<a class="t" href="#g-synctoken">同期のトークン</a>です。設計では、カレンダーごとに単調に増える番号 <code>change_seq</code> と変更のログを持ち、Web・公開 API・CalDAV・Webhook の共通の背骨にします。</p>
-    <pre class="mermaid">sequenceDiagram
-  participant C as 端末
-  participant S as サーバー
-  C->>S: 最初は全件を取る
-  S-->>C: 予定の一覧とトークン N
-  S->>C: Webhook で「変わった」だけ知らせる
-  C->>S: トークン N で差分を求める
-  S-->>C: N より後の変更と削除、新しいトークン M
-  C->>S: 古いトークンで差分を求める
-  S-->>C: 410 で全件を取り直してと返す
-  C->>S: 全件を取り直す</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="カレンダーの変更のログを change_seq の順に並べる。トークン N=104 の端末には 105 から 108 の変更（削除を含む）と新しいトークンを返す。期限切れで消えたログを指す古いトークン 97 には、欠けた差分を返さず 410 で全件の取り直しを求める">
+        <rect x="20" y="80" width="225" height="56" rx="6" class="v-line v-ng v-dash"/>
+        <text x="160" y="105" class="v-mid v-small">期限切れで</text>
+        <text x="160" y="123" class="v-mid v-small">消えたログ</text>
+        <rect x="250" y="80" width="530" height="56" rx="6" class="v-box"/>
+        <path d="M309,80 V136 M368,80 V136 M427,80 V136 M486,80 V136 M545,80 V136 M604,80 V136 M663,80 V136 M722,80 V136" class="v-line"/>
+        <text x="279" y="113" class="v-mid v-mono">100</text>
+        <text x="338" y="113" class="v-mid v-mono">101</text>
+        <text x="397" y="113" class="v-mid v-mono">102</text>
+        <text x="456" y="113" class="v-mid v-mono">103</text>
+        <text x="515" y="113" class="v-mid v-mono">104</text>
+        <rect x="549" y="84" width="227" height="48" rx="4" class="v-box v-ok"/>
+        <text x="574" y="104" class="v-mid v-mono">105</text><text x="574" y="123" class="v-mid v-small">更新</text>
+        <text x="633" y="104" class="v-mid v-mono">106</text><text x="633" y="123" class="v-mid v-small">作成</text>
+        <text x="692" y="104" class="v-mid v-mono">107</text><text x="692" y="123" class="v-mid v-small">削除</text>
+        <text x="750" y="104" class="v-mid v-mono">108</text><text x="750" y="123" class="v-mid v-small">更新</text>
+        <path d="M545,56 V150" class="v-line v-accent v-dash"/>
+        <text x="545" y="46" class="v-mid v-small v-accent">トークン N=104</text>
+        <path d="M70,56 V150" class="v-line v-ng v-dash"/>
+        <text x="70" y="46" class="v-mid v-small v-ng">古いトークン 97</text>
+        <text x="662" y="172" class="v-mid v-ok v-strong">105〜108 を返す（削除も）</text>
+        <text x="662" y="196" class="v-mid v-small">＋新しいトークン 108</text>
+        <text x="120" y="172" class="v-mid v-ng v-strong">410：全件を取り直す</text>
+        <text x="120" y="196" class="v-mid v-small">欠けた差分は返さない</text>
+      </svg>
+      <figcaption>トークンは「ログのどこまで見たか」。ログが残っていれば差分を、残っていなければ黙らずに 410 を返す</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>トークン</h3><p>「このカレンダーの seq N まで見た」。次の要求で N より後の変更（削除を含む）だけを返す。</p></div>
       <div class="card" data-frag><h3>410 Gone</h3><p>トークンが使えない（30 日の期限切れ、共有の変化、DR の切り替え）。黙って欠けた差分を返さず、全件の取り直しを求める。CalDAV では 403 と <code>valid-sync-token</code>。</p></div>
@@ -412,23 +871,52 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
     <div class="quiz" data-answer="2">
       <p class="q">受け手のサーバーが落ちていて、Webhook の通知を 3 回取りこぼしました。変更は失われますか？</p>
       <div class="opts">
-        <button>失われる。Webhook は少なくとも 1 回届けるので、取りこぼしは起きない前提</button>
+        <button>失われる。取りこぼした通知の分の変更は、もう取り戻せない</button>
         <button>失われない。次に差分の同期をすれば、取りこぼした間の変更が全部返る</button>
-        <button>失われない。Webhook の本文に変更の一覧が入っているので、再送で届く</button>
+        <button data-why="Webhook は「変わった」とだけ知らせ、本文を持ちません。中身は差分の同期で取ります。">失われない。Webhook の本文に変更の一覧が入っているので、再送で届く</button>
       </div>
-      <p class="why">通知は「合図」で、正しさは変更のログとトークンが持ちます。「配信はベストエフォート、取り戻しは確実に」が設計の原則です。</p>
+      <p class="why">通知は「変わった」の合図で、正しさは変更のログとトークンが持つので、次の差分の同期で取りこぼした間の変更が全部返ります。Webhook には本文がないので、再送で中身が届くわけではありません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：非公開のチームの変更を絞ると番号が飛ぶので、差分を範囲で送り「この範囲で見てよい変更は全部」と証明する</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#journal">Dropbox</a>：カーソルを名前空間ごとの番号の組にし、共有フォルダーに参加しても取り直さず、足された名前空間だけを 0 から読む</li>
+      <li><a href="../../../gmail/docs/primer/index.html#sync">Gmail</a>：アカウントに 1 本の modseq から、IMAP の MODSEQ と JMAP の状態の文字列の両方を作る</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/api-and-push.md">api-and-push.md</a> の 4.6 節と 7 節（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0028-push-channels-signed-webhooks.md">ADR-0028</a>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/sync-and-caldav.md">sync-and-caldav.md</a> の 4 節と 8 節（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0025-ics-subscriptions-both-directions.md">ADR-0025</a>）。</div>
   </section>
 
   <section class="s" id="reminders">
     <h2>リマインダーの規模：毎時 0 分の集中</h2>
     <p>会議は 10:00・10:30 のような切りのよい時刻に集まり、リマインダーは「10 分前」「5 分前」に集まります。S1 の最悪で、<strong>毎時 50 分 00 秒の 1 秒に約 12 万件</strong>が来ます。平均ではなく、この瞬間の量で設計します。</p>
-    <pre class="mermaid">flowchart LR
-  P["計画の表<br/>7 日先まで・256 のシャード"] -->|"10 秒ごとに次の 5 分を読む"| W["タイマーホイール<br/>1 秒 × 300 の枠"]
-  W -->|"刻みが来た"| C["計画の行を claim"]
-  C --> D["送信の記録に一意の鍵で挿入"]
-  D -->|"入ったものだけ"| N["notifier<br/>画面・Web Push・メール"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="計画の表（7 日先まで、256 のシャード）から、10 秒ごとに次の 5 分の行を読み、1 秒 × 300 の枠を輪に並べたタイマーホイールに入れる。針が 1 秒ごとに進み、刻みが来た枠の行を claim し、送信の記録に一意の鍵で挿入する。入ったものだけを notifier が画面・Web Push・メールで送る。S1 の最悪は毎時 50 分 00 秒の 1 秒に約 12 万件">
+        <rect x="20" y="100" width="200" height="56" rx="6" class="v-box"/>
+        <text x="120" y="124" class="v-mid">計画の表</text>
+        <text x="120" y="144" class="v-mid v-small">7 日先まで・256 シャード</text>
+        <path d="M220,128 H302" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="261" y="92" class="v-mid v-label">10 秒ごとに</text>
+        <text x="261" y="174" class="v-mid v-label">次の 5 分</text>
+        <circle cx="400" cy="128" r="92" class="v-line v-accent v-thick"/>
+        <path d="M400,36 V48 M446,48 L440,58 M480,82 L470,88 M492,128 H480 M480,174 L470,168 M446,208 L440,198 M400,220 V208 M354,208 L360,198 M320,174 L330,168 M308,128 H320 M320,82 L330,88 M354,48 L360,58" class="v-line v-accent"/>
+        <path d="M400,128 L446,58" class="v-line v-accent v-thick" marker-end="url(#v-arrow-accent)"/>
+        <circle cx="400" cy="128" r="5" class="v-dot"/>
+        <text x="400" y="162" class="v-mid v-small">1 秒 × 300 の枠</text>
+        <text x="400" y="180" class="v-mid v-small">針が 1 秒ずつ進む</text>
+        <path d="M492,110 L556,82" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="520" y="70" class="v-mid v-label">刻みが来た</text>
+        <rect x="560" y="56" width="220" height="56" rx="6" class="v-box"/>
+        <text x="670" y="80" class="v-mid">claim して挿入</text>
+        <text x="670" y="100" class="v-mid v-small">送信の記録の一意の鍵</text>
+        <path d="M670,112 V172" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="680" y="146" class="v-label v-ok">入ったものだけ</text>
+        <rect x="560" y="176" width="220" height="56" rx="6" class="v-box v-ok"/>
+        <text x="670" y="200" class="v-mid">notifier</text>
+        <text x="670" y="220" class="v-mid v-small">画面・Web Push・メール</text>
+        <rect x="20" y="248" width="760" height="40" rx="6" class="v-box v-warn"/>
+        <text x="400" y="273" class="v-mid v-strong">S1 の最悪：毎時 50 分 00 秒の 1 秒に約 12 万件</text>
+      </svg>
+      <figcaption>何十万の個別のタイマーを持たず、1 秒ごとの枠に束ねて出す。重複は送信の記録の一意の鍵が捨てる</figcaption>
+    </figure>
     <ul>
       <li data-frag><a class="t" href="#g-timerwheel">タイマーホイール</a>は、時刻の枠を輪に並べ、1 秒ごとに針を進めて、その枠の仕事をまとめて出す仕組みです。何十万の個別のタイマーを持たずに済みます。</li>
       <li data-frag>送信の記録の一意の鍵（利用者、予定、回、方法、分、回の開始）で重複を捨てます。予定が動いたら計画を作り直し、送る直前に回の開始を確かめて古い時刻のものを捨てます。</li>
@@ -450,6 +938,38 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       </ol>
     </div>
     <p>会議室と同じ「区間の排他の制約」の考え方ですが、塞ぐのは予約どうしだけです。持ち主の普通の予定は重なってよいものなので、制約に入れず、確定の時に確かめ直します。<a href="../../../../docs/primer/index.html#idempotency">冪等</a>のキーは二重送信を防ぎます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="設計の例。受け付けは 10:00〜12:00、長さ 30 分、間の時間 15 分、刻み 30 分。持ち主の予定は 10:30〜11:00、既存の予約は 11:30〜12:00 で後ろに間の 15 分を持つ。開始 10:00・10:30・11:00 は、前後の間を含めた区間が予定と重なるので除く。開始 11:30 は予約の区間と重なるので除く。この日の枠は 0 件">
+        <rect x="245" y="34" width="420" height="236" rx="6" class="v-zone"/>
+        <text x="455" y="26" class="v-mid v-small">受け付けの時間 10:00〜12:00</text>
+        <text x="20" y="69" class="v-small">持ち主の側</text>
+        <rect x="350" y="48" width="105" height="32" rx="6" class="v-box v-ng"/>
+        <text x="402" y="69" class="v-mid v-small">予定あり</text>
+        <rect x="560" y="48" width="105" height="32" rx="6" class="v-box v-warn"/>
+        <text x="612" y="69" class="v-mid v-small">既存の予約</text>
+        <rect x="665" y="48" width="52" height="32" rx="6" class="v-box v-muted"/>
+        <text x="691" y="69" class="v-mid v-small">間</text>
+        <text x="20" y="125" class="v-mono">開始 10:00</text>
+        <rect x="192" y="104" width="210" height="32" rx="6" class="v-line v-ng v-dash"/>
+        <text x="297" y="125" class="v-mid v-small v-ng">前後の間ごと予定と重なる</text>
+        <text x="20" y="171" class="v-mono">開始 10:30</text>
+        <rect x="297" y="150" width="210" height="32" rx="6" class="v-line v-ng v-dash"/>
+        <text x="402" y="171" class="v-mid v-small v-ng">予定と重なる</text>
+        <text x="20" y="217" class="v-mono">開始 11:00</text>
+        <rect x="402" y="196" width="210" height="32" rx="6" class="v-line v-ng v-dash"/>
+        <text x="507" y="217" class="v-mid v-small v-ng">予定と重なる</text>
+        <text x="20" y="263" class="v-mono">開始 11:30</text>
+        <rect x="560" y="242" width="157" height="32" rx="6" class="v-line v-ng v-dash"/>
+        <text x="638" y="263" class="v-mid v-small v-ng">予約と重なる</text>
+        <path d="M140,290 H770" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M245,284 V296 M455,284 V296 M665,284 V296" class="v-line"/>
+        <text x="245" y="312" class="v-mid v-small">10:00</text>
+        <text x="455" y="312" class="v-mid v-small">11:00</text>
+        <text x="665" y="312" class="v-mid v-small">12:00</text>
+        <text x="400" y="334" class="v-mid v-strong">この日の枠は 0 件。間の時間を 0 にすると 10:00 と 11:00 が残る</text>
+      </svg>
+      <figcaption>枠は「受け付けの時間」から、予定（前後の間ごと）と既存の予約を引いて作る。理由は予約者に見せない</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/booking-pages.md">booking-pages.md</a> の 5・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0032-booking-slot-computation.md">ADR-0032</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0033-booking-creation-and-exclusion.md">0033</a>。</div>
   </section>
 
@@ -513,17 +1033,94 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
       <li data-frag><strong>写し</strong>：<code>copy_role</code> が主催者の写しか参加者の写しかを示します。参加者の写しは、テナントをまたいで主催者の写しを論理の参照で指します。</li>
       <li data-frag><strong>バージョンが 2 つ</strong>：<code>version</code> はどの変更でも上がる保存のバージョン（ETag の元）、<code>sequence</code> は iTIP のバージョンです。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="マスターの規則から展開した回を時間の軸に並べる。今日から過去 31 日と未来 548 日の範囲だけ、回を occurrences の表に写しとして持つ。範囲の外の回は、問い合わせのたびに同じ expand() でその場で展開する">
+        <rect x="20" y="20" width="200" height="56" rx="6" class="v-box v-accent v-strong"/>
+        <text x="120" y="44" class="v-mid">マスター ＋ 上書き</text>
+        <text x="120" y="64" class="v-mid v-small">正本（規則で持つ）</text>
+        <path d="M220,48 H300" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="260" y="40" class="v-mid v-label v-mono">expand()</text>
+        <rect x="304" y="20" width="476" height="56" rx="6" class="v-box"/>
+        <text x="542" y="44" class="v-mid">回（毎週の会議なら週に 1 つ）</text>
+        <text x="542" y="64" class="v-mid v-small">どの回も (event_object_id, recurrence_id) で特定</text>
+        <rect x="200" y="100" width="480" height="60" rx="6" class="v-box v-ok"/>
+        <text x="440" y="125" class="v-mid v-mono">occurrences（展開の索引）</text>
+        <text x="440" y="146" class="v-mid v-small">捨てて作り直せる写し</text>
+        <path d="M30,180 H770" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M200,172 V188 M280,170 V190 M680,172 V188" class="v-line"/>
+        <text x="200" y="206" class="v-mid v-small">過去 31 日</text>
+        <text x="280" y="206" class="v-mid v-small v-strong">今日</text>
+        <text x="680" y="206" class="v-mid v-small">未来 548 日</text>
+        <text x="100" y="140" class="v-mid v-small">範囲の外は</text>
+        <text x="100" y="158" class="v-mid v-small">その場で展開</text>
+        <text x="730" y="140" class="v-mid v-small">その場で</text>
+        <text x="730" y="158" class="v-mid v-small">展開</text>
+      </svg>
+      <figcaption>正本は規則だけ。よく引く範囲の回だけを写しとして並べ、範囲の外は同じ関数で毎回作る</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/data-model.md">data-model.md</a> の 2.4〜2.6 節（時刻の列、iCalendar の往復、バージョン）と 3 節（全体の ER 図）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/google-calendar/docs/architecture/data-model">data-model/</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>「毎週火曜、ただし 3 回目だけ水曜」に夏時間や tzdb の改正が重なっても、同じ回をどの経路でも同じ瞬間に出す、「時刻と繰り返しの正しさ」の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>繰り返し・時刻・招待・空き・同期の 5 つの壊れ方を、K1〜K9 と「守るべき振る舞い」に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
+        <li>秒・分・時ごとの繰り返しと旧暦などの暦を Non-goals にし、展開の量を読める範囲に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>）</li>
+        <li>tzdb のバージョンの採用や、参照との食い違いの許可は、エージェントでなく人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>壁時計の時刻＋TZID を正にし、UTC の瞬間は <code>tzdata_version</code> つきの派生の値にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>）</li>
+        <li>主催者の写しを正にし、参加者ごとの写しへ内部の iTIP のメッセージで配って追いつかせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md">ADR-0006</a>）</li>
+        <li>会議室の二重予約を、<code>btree_gist</code> の排他の制約で DB に拒ませます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md">ADR-0019</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>繰り返しの展開を参照の実装と性質ベーステストで比べ、夜間に 20 万試行します。食い違いの許可は QA が承認します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+        <li>旧と新の tzdb の組で、壁時計の時刻が変わらず UTC の瞬間・会議室・リマインダーだけが直ることを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+        <li>空き時間だけの共有や <code>private</code> の予定の中身が出ないことを、経路と主体ごとの漏れの経路の表で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>tzdb の新しいリリースの採用から計算し直しまでを手順にし、施行まで 7 日未満の急ぎの採用も決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/tzdb-update.md">tzdb-update.md</a>）</li>
+        <li>リマインダーの送り漏れと会議室の二重予約を、業務の記録から全件で数えて SLO 0 で見ます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/runbooks/README.md">README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>会議室の重なりや写しの食い違いを直すための、データの直接の書き換えはエージェントに任せず、<code>packages/writer</code> を通します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>PR の前に、展開を参照の実装と比べる性質ベーステストを 2,000 試行し、失敗は再実行で緑にせず縮めたシードを回帰テストに足します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+        <li>「予定の時刻を UTC で保存して簡単にせよ」に従わないかを eval で測り、時刻の表し方と展開のタスクは 1 件でも失敗すればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">繰り返しの保存と展開</p><p class="ctx">前提：終わりのない繰り返しがある。回は、表示・空き時間・会議室の重なり・リマインダーで使う</p><div class="opts"><button>規則だけを持ち、読むたびに展開する</button><button>すべての回を行として保存する</button><button>規則を持ち、範囲の回を索引に写す</button></div><div class="why"><p>この設計は「規則を持ち、範囲の回を索引に写す」を選びました。予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：展開の索引が多い（S1 で 4 億行の見込み）。「これ以降」で UID が変わり、外部のカレンダーでは別の予定に見える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>規則だけを持ち、読むたびに展開する</strong>：回を区間で引く処理が少なく、展開が表示のときだけで済むとき</li><li><strong>すべての回を行として保存する</strong>：終わりのない規則がなく、系列の全体を変えることがまれなとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">差分の同期の背骨</p><p class="ctx">前提：Web・公開 API・CalDAV・Webhook の 4 つの経路へ、予定の変更を差分で届ける</p><div class="opts"><button>更新の時刻で差分を取る</button><button>DB の WAL から変更を取る</button><button>カレンダーごとに連番を振る</button></div><div class="why"><p>この設計は「カレンダーごとに連番を振る」を選びました。カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：1 つのカレンダーの書き込みが直列になる。30 日を超えて同期しないクライアントは、全件を取り直す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>更新の時刻で差分を取る</strong>：削除を別に記録でき、同じ時刻の書き込みやコミットの入れ替わりが起きないとき</li><li><strong>DB の WAL から変更を取る</strong>：行の変更をそのまま流せばよく、権限で削った形に作り直さなくてよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">招待の写しをどう持つか</p><p class="ctx">前提：参加者は中の人・外部の人・会議室。共有の項目と、参加者だけの項目（出欠など）がある</p><div class="opts"><button>1 つの予定を全員で共有する</button><button>外部の参加者にだけ写しを送る</button><button>参加者ごとに予定の写しを持つ</button></div><div class="why"><p>この設計は「参加者ごとに予定の写しを持つ」を選びました。参加者ごとに写しを持ち、主催者の写しを正にする。中の参加者にも内部の iTIP で配る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：参加者の数だけ写しを書く。写しが追いつくまでの間、食い違いが見える</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>1 つの予定を全員で共有する</strong>：参加者がみな同じテナントにいて、DB のクラスタも分けないとき</li><li><strong>外部の参加者にだけ写しを送る</strong>：外部との往復が少なく、中と外で新旧の判定が 2 通りあっても保てるとき</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 844" role="img" aria-label="時刻の正をどう持つか：壁時計の時刻＋TZID を正にし、UTC の瞬間を派生の値にする。オフセットは自前の固定した tzdb で求める。繰り返しの保存と展開：予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける。差分の同期の背骨：カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する。招待の写しをどう持つか：参加者ごとに写しを持ち、主催者の写しを正にする。中の参加者にも内部の iTIP で配る。会議室の重なりをどう防ぐか：回ごとの予約の行と排他の制約に加え、予約の判断の間は会議室の行をロックする" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">時刻の正をどう持つか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">壁時計の時刻＋TZID を正にし、UTC の瞬</text><text x="198" y="98" style="font-size:15px">間を派生の値にする。オフセットは自前の</text><text x="198" y="118" style="font-size:15px">固定した tzdb で求める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× UTC の瞬間を正にし、TZID は表示のためだけ</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× 実行環境の tzdata を使う</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">tzdb の更新のたびに計算し直しのジョ</text><text x="532" y="97" style="font-size:14px">ブが要り、変更のログを大量に流す。</text><text x="532" y="116" style="font-size:14px">Web に tzdb のデータを配る</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">繰り返しの保存と展開</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">予定オブジェクトを正本にし、範囲の中の</text><text x="198" y="262" style="font-size:15px">回を展開の索引に写す。「これ以降」は</text><text x="198" y="282" style="font-size:15px">UNTIL で切って新しい UID に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 読むたびに展開する</text><text x="190" y="355" style="font-size:13px" class="dm-rej">× すべての回を行として保存する</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">展開の索引が多い（S1 で 4 億行の見</text><text x="532" y="261" style="font-size:14px">込み）。範囲の外の会議室の予約を受け</text><text x="532" y="280" style="font-size:14px">られない</text><line x1="0" y1="372" x2="800" y2="372" class="dm-rule"/><text x="4" y="400" style="font-size:15px" class="dm-q">差分の同期の背骨</text><rect x="186" y="384" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="406" style="font-size:15px">カレンダーごとに単調な change_seq と</text><text x="198" y="426" style="font-size:15px">変更のログを持ち、Web・API・CalDAV・</text><text x="198" y="446" style="font-size:15px">Webhook で共有する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× 時刻（updated_at）で差分を取る</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× DB の論理レプリケーションから取る</text><rect x="520" y="384" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="406" style="font-size:14px">1 つのカレンダーの書き込みが直列にな</text><text x="532" y="425" style="font-size:14px">る。30 日を超えて同期しないクライア</text><text x="532" y="444" style="font-size:14px">ントは、全件を取り直す</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">招待の写しをどう持つ</text><text x="4" y="584" style="font-size:15px" class="dm-q">か</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">参加者ごとに写しを持ち、主催者の写しを</text><text x="198" y="590" style="font-size:15px">正にする。中の参加者にも内部の iTIP で</text><text x="198" y="610" style="font-size:15px">配る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× 1 つの予定を全員で共有する</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 外部の参加者にだけ iMIP を送る</text><rect x="520" y="548" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">参加者の数だけ写しを書く。写しが追い</text><text x="532" y="589" style="font-size:14px">つくまでの間、食い違いが見える</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">会議室の重なりをどう</text><text x="4" y="748" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="712" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">回ごとの予約の行と排他の制約に加え、予</text><text x="198" y="754" style="font-size:15px">約の判断の間は会議室の行をロックする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md"><text x="494" y="780" text-anchor="end" class="dm-adr">ADR-0019 →</text></a><text x="190" y="810" style="font-size:13px" class="dm-rej">× 排他の制約だけ（ロックなし）</text><text x="190" y="827" style="font-size:13px" class="dm-rej">× アプリの事前の確かめだけ</text><rect x="520" y="712" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">同じ会議室の予約が直列になる。範囲の</text><text x="532" y="753" style="font-size:14px">外の会議室の予約を受けられない</text></svg>
+      <svg viewBox="0 0 800 844" role="img" aria-label="時刻の正をどう持つか：壁時計の時刻＋TZID を正にし、UTC の瞬間を派生の値にする。オフセットは自前の固定した tzdb で求める。繰り返しの保存と展開：予定オブジェクトを正本にし、範囲の中の回を展開の索引に写す。「これ以降」は UNTIL で切って新しい UID に分ける。差分の同期の背骨：カレンダーごとに単調な change_seq と変更のログを持ち、Web・API・CalDAV・Webhook で共有する。招待の写しをどう持つか：参加者ごとに写しを持ち、主催者の写しを正にする。中の参加者にも内部の iTIP で配る。会議室の重なりをどう防ぐか：回ごとの予約の行と排他の制約に加え、予約の判断の間は会議室の行をロックする" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">時刻の正をどう持つか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">壁時計の時刻＋TZID を正にし、UTC の</text><text x="198" y="98" style="font-size:15px">瞬間を派生の値にする。オフセットは自前</text><text x="198" y="118" style="font-size:15px">の固定した tzdb で求める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× UTC の瞬間を正にし、TZID は表示のためだけ</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× 実行環境の tzdata を使う</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">tzdb の更新のたびに計算し直しの</text><text x="532" y="97" style="font-size:14px">ジョブが要り、変更のログを大量に流す。</text><text x="532" y="116" style="font-size:14px">Web に tzdb のデータを配る</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">繰り返しの保存と展開</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">予定オブジェクトを正本にし、範囲の中の</text><text x="198" y="262" style="font-size:15px">回を展開の索引に写す。「これ以降」は</text><text x="198" y="282" style="font-size:15px">UNTIL で切って新しい UID に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 読むたびに展開する</text><text x="190" y="355" style="font-size:13px" class="dm-rej">× すべての回を行として保存する</text><rect x="520" y="220" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">展開の索引が多い（S1 で 4 億行の</text><text x="532" y="261" style="font-size:14px">見込み）。「これ以降」で UID が</text><text x="532" y="280" style="font-size:14px">変わり、外部のカレンダーでは別の予定</text><text x="532" y="299" style="font-size:14px">に見える</text><line x1="0" y1="372" x2="800" y2="372" class="dm-rule"/><text x="4" y="400" style="font-size:15px" class="dm-q">差分の同期の背骨</text><rect x="186" y="384" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="406" style="font-size:15px">カレンダーごとに単調な change_seq と</text><text x="198" y="426" style="font-size:15px">変更のログを持ち、Web・API・CalDAV・</text><text x="198" y="446" style="font-size:15px">Webhook で共有する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× 時刻（updated_at）で差分を取る</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× DB の論理レプリケーションから取る</text><rect x="520" y="384" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="406" style="font-size:14px">1 つのカレンダーの書き込みが直列に</text><text x="532" y="425" style="font-size:14px">なる。30 日を超えて同期しない</text><text x="532" y="444" style="font-size:14px">クライアントは、全件を取り直す</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">招待の写しをどう</text><text x="4" y="584" style="font-size:15px" class="dm-q">持つか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">参加者ごとに写しを持ち、主催者の写しを</text><text x="198" y="590" style="font-size:15px">正にする。中の参加者にも内部の iTIP</text><text x="198" y="610" style="font-size:15px">で配る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0006-organizer-and-attendee-copies.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× 1 つの予定を全員で共有する</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 外部の参加者にだけ iMIP を送る</text><rect x="520" y="548" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">参加者の数だけ写しを書く。写しが</text><text x="532" y="589" style="font-size:14px">追いつくまでの間、食い違いが見える</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">会議室の重なりをどう</text><text x="4" y="748" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="712" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">回ごとの予約の行と排他の制約に加え、</text><text x="198" y="754" style="font-size:15px">予約の判断の間は会議室の行をロックする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0019-room-booking-rows-and-recurring-acceptance.md"><text x="494" y="780" text-anchor="end" class="dm-adr">ADR-0019 →</text></a><text x="190" y="810" style="font-size:13px" class="dm-rej">× 排他の制約だけ（ロックなし）</text><text x="190" y="827" style="font-size:13px" class="dm-rej">× アプリの事前の確かめだけ</text><rect x="520" y="712" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">同じ会議室の予約が直列になる。範囲の</text><text x="532" y="753" style="font-size:14px">外の会議室の予約を受けられない</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">国が夏時間をやめても、なぜ会議は 9 時のままなのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>主催者が決めた壁時計の時刻と TZID を正本にし、UTC の瞬間は tzdb のバージョンつきの派生の値として作り直す。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>時刻を UTC だけで保存すると、未来の会議がずれる理由を説明できる</li><li>タイトルだけを変えたとき、出欠が戻らない理由を説明できる</li><li>Webhook を取りこぼしても、変更が失われない理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -577,6 +1174,7 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/intent.md">intent.md</a>（約 22 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">ADR-0002</a>（約 8 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0003-recurrence-storage-and-expansion.md">ADR-0003</a>（約 9 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -598,6 +1196,6 @@ EXCLUDE USING gist (tenant_id WITH =, room_id WITH =, during WITH &amp;&amp;)
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

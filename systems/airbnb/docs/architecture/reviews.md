@@ -176,7 +176,7 @@ $$ LANGUAGE sql;
 | `conflict_of_interest` | 自分・身内・競合のリスティングのレビュー（`self_booking` の確認を含む） |
 | `legal_request` | 裁判所の命令、法令による削除の要請（L13・L14） |
 
-- 削除は、T&S の審査が基準のコードと根拠を `moderation_actions` に書いた後に、`removeReview(review_id, action_id)` だけが行う。本文と点を `reviews_public` から外し、集計から引き（`review.removed`）、行は残す（監査と異議）。
+- 削除は、T&S の審査が基準のコードと根拠を `moderation_actions` に書いた後に、`removeReview(review_id, action_id)` だけが行う。本文と点を `reviews_public` から外し、集計から引き（`review.removed`）、行は残す（監査と異議）。同じレビューに生きている `review_remove` が 2 件あれば、1 件が取り消されても戻さず、`removal_action_id` を残っている措置に付け替える。措置もレビューも content にあるので、同じトランザクションで見る（2026-12-24 に足した）。
 - 書き手と相手に削除を知らせる（基準のコードの説明。審査の規則そのものは示さない）。異議の手順は [trust-and-safety.md](trust-and-safety.md) の 5.5 節。
 - ホストが低い点を理由に削除を求めても、基準に当たらなければ消さない。
 - 削除の申し出への応答の期限（情報流通プラットフォーム対処法の手続き）は法務の確認待ち（L13）。
@@ -189,7 +189,7 @@ $$ LANGUAGE sql;
 | `reservation.completed` の事象の欠け | 組がない | 日次の照合：`completed` の予約で組のないものを作る（期限は元の期間の始まりから計算する。過ぎていれば `closed_empty` にし、運用に知らせる） |
 | 集計の食い違い | 表示の点が違う | 日次の数え直しで直す |
 | tz データベースの更新 | 未来の `deadline_at` が変わりうる | 未来の期限の列を計算し直す（[ADR-0002](../decisions/0002-availability-representation-and-double-booking.md)） |
-| 誤った削除 | 正しいレビューが消えた | 異議の認容で措置を取り消し、`reviews_public` に戻して集計に足す |
+| 誤った削除 | 正しいレビューが消えた | 異議の認容で措置を取り消す。ほかに生きている `review_remove` がなければ、`reviews_public` に戻して集計に足す |
 
 ## 9. 上限
 

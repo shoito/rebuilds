@@ -20,15 +20,12 @@
 | `cwlat:<calendar_id>` | 数 | 30 秒 | 直近 10 秒のロックの待ちの p99 | `packages/writer` | 同上 |
 | `rl:app_user:<client_id>:<user_id>`、`rl:app_tenant:<client_id>:<tenant_id>`、`rl:user_write:<user_id>`、`rl:tenant:<tenant_id>` | トークンバケット | — | 公開 API のレート制限（1 分 600・10,000・120・30,000） | `api` | [api-and-push.md](../api-and-push.md) の 5 節（名前はこの文書） |
 | `rl:ip:<用途>:<ip>` | 数 | 1 分〜1 時間 | 予約ページの枠（1 分 60）、ログインの失敗、ICS の公開（アドレスごとは `rl:ics:<token_hash>`） | `booking`・`auth`・`api` | 各領域（名前はこの文書） |
-| `cred:<sha256(token)>` | 文字列（JSON） | 60 秒 | OAuth のトークン・アプリ用のパスワードの照合の結果 `{tenant_id, account_id, user_id, scopes, kind}` | `api`・`caldav` | [ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)（名前はこの文書） |
-| `revoked:session:<session_id>`、`revoked:account:<account_id>` | 文字列 | 30 日 | 取り消し・停止の一覧 | `auth` → 全サービス | [accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節（名前はこの文書） |
+| `cred:<sha256(token)>` | 文字列（JSON） | 60 秒 | セッション・OAuth のトークン・アプリ用のパスワードの照合の結果 `{tenant_id, account_id, user_id, scopes, kind}` | `api`・`caldav` | [ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)（名前はこの文書） |
+| `revoked:session:<session_id>`、`revoked:account:<account_id>` | 文字列 | 30 日 | 取り消し・停止の一覧。早く効かせるためのもので、正本は資格の行 | `auth` → 全サービス | [accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節（名前はこの文書） |
 | `revoked` | pub/sub | — | `{session_id}` か `{account_id}`（`realtime` は 5 秒以内に切る） | `auth` → `realtime` | 同上 |
 | `cdf:ap:<app_password_id>`、`cdf:ipacct:<ip_or_/64>:<account_id>`、`cdf:ip:<ip_or_/64>` | 数 | 10 分（超えたら 15 分の止め） | CalDAV の認証の失敗の数 | `caldav` | [sync-and-caldav.md](../sync-and-caldav.md) の 6.7 節（名前はこの文書） |
-| `push:cal:<calendar_id>` | 集合 | — | 経路のあるカレンダー（その経路の ID） | `api` が作る、Relay が読む | [api-and-push.md](../api-and-push.md) の 7.3 節 |
-| `push:pending:<channel_id>` | 文字列 | 1 時間 | 送りの待ち（1 つの経路に高々 1 つ） | `push-sender` | 同上 |
 | `imipq:user:<user_id>`、`imipq:tenant:<tenant_id>`、`imipq:pair:<event_object_id>:<recipient_hash>` | 時刻の窓つきの数 | 24 時間・1 時間 | iMIP の送信の上限の数え | `itip-delivery` | [invitations-and-itip.md](../invitations-and-itip.md) の 11.2 節（名前はこの文書） |
-| `nmerge:<user_id>:<event_object_id>` | 文字列（JSON） | 2 分 | 通知のまとめの待ち（変わった項目の群） | notifier | [reminders-and-notifications.md](../reminders-and-notifications.md) の 8 節（名前はこの文書） |
-| `pol:<tenant_id>:<calendar_id>:<account_id>` | 文字列 | 60 秒 | 実際のロールと `view_hash` の写し（Webhook の送る前の確かめ） | `push-sender`・`api` | [api-and-push.md](../api-and-push.md) の 7.5 節（名前はこの文書） |
+| `pol:<tenant_id>:<calendar_id>:<account_id>` | 文字列 | 60 秒 | 実際のロールと `view_hash` の写し（Webhook の送る前の確かめ） | `worker-push`・`api` | [api-and-push.md](../api-and-push.md) の 7.5 節（名前はこの文書） |
 
 - 秘密・トークンは、平文を鍵にも値にも入れない。
 - `fb:*` は、書き込みの側で消さない。読む時に `seq` と `tzv` を今の値と比べる（[ADR-0017](../../decisions/0017-freebusy-source-and-cache.md)）。
@@ -63,7 +60,7 @@ Relay が `outbox` の行を読み、`topic` ごとに送る。メッセージ�
 | `imip.send` | SQS `imip-outbound` | `{msg_id, event_object_id, recipients[], method}` | `worker-itip-delivery`（iMIP の送信） | `imip_outbound_log` |
 | `reminder.replan` | SQS `reminder-replan` | `{tenant_id, user_id?, booking_id?, calendar_id, event_object_id, version}` | `reminder-planner` | `reminder_plan_heads.version` |
 | `search.upsert`・`search.delete` | SQS `search-index` | `{tenant_id, event_object_id, version}` | `indexer` | `event_search_docs.object_version` |
-| `push.fanout` | SQS `push-fanout`（経路のあるカレンダーだけ） | `{tenant_id, calendar_id, seq, kind}` | `push-sender` | 経路ごとのまとめ |
+| `push.fanout` | SQS `push-fanout`（全部の変更。経路があるかは振り分けが DB で見る） | `{tenant_id, calendar_id, seq, kind}` | `worker-push` | 経路ごとのまとめ |
 | `notify.event` | SQS `notify-events` | `{kind, recipient_tenant_id, user_id, event_object_id, recurrence_id?, change_codes[]}` | notifier | `notifications.merge_key` |
 | `booking.mail` | SQS `booking-mail` | `{tenant_id, booking_id, kind: code\|confirmed\|changed\|cancelled}` | notifier | 予約の状態 |
 | `ics.export`・`ics.import` | SQS `ics-jobs` | `{tenant_id, job_id}` | `worker-ics-apply` | ジョブの状態 |
@@ -78,8 +75,11 @@ Relay を通らないキュー：
 | `itip-apply` | `worker-imip-inbound` | `{s3_key, received_at, dest_kind, token_hash, verdict, reason_code, normalized_ical_s3_key}` | `worker-itip-apply` |
 | `imip-events` | SES の構成セット（SNS） | SES の事象（Send・Delivery・Bounce・Complaint、タグ `msg_id`） | `worker-imip-events` |
 | `ics-fetch`・`ics-apply` | 取得の予定のジョブ、`ics-fetcher` | `{tenant_id, subscription_id}`、`{tenant_id, subscription_id, body_s3_key, content_hash}` | `ics-fetcher`、`worker-ics-apply` |
+| `push-send`・`push-result` | `worker-push`、`push-sender` | `{tenant_id, channel_id, message_number, address, headers, signed_at}`（秘密を持たない）、`{tenant_id, channel_id, message_number, http_status, latency_ms}` | `push-sender`、`worker-push` |
+| `notify-send` | notifier（2 分遅らせて受ける） | `{tenant_id, user_id, notification_id}` | notifier（予定の事象の通知を締めて送る） |
 
 - どのキューも DLQ を持ち、最大の受信の回数は 5（`notify` は 3）。DLQ の深さを監視する。
+- `imip.send` と `booking.mail` は本文を持たない。Worker が今の行から本文を作り、その予定オブジェクトの `version` が大阪の reader で読めてから送る（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。まだ読めなければ、同じメッセージを遅らせて入れ直してから、元のメッセージを消す。受信の回数が増えないので、複製が長く止まっても DLQ に落ちない。
 - 大阪のキューは空で待つ。DR の後は outbox と各表から作り直す（[infrastructure.md](../infrastructure.md) の 4 節）。
 
 ## 4. Webhook の通知
@@ -144,7 +144,7 @@ mac     = HMAC-SHA256(鍵 k, payload) の先頭 16 バイト
 | ホーム | `/dav/calendars/<user_id>/` | 利用者の `calendar_list_entries`（`free_busy_reader` のカレンダーは出さない） |
 | コレクション | `/dav/calendars/<user_id>/<calendar_id>/` | `calendars.id`（共有されたカレンダーも持ち主と同じ ID） |
 | リソースの名前 | クライアントが付けた名前、`<UID>.ics`（UID が `[A-Za-z0-9._@-]` で 200 文字以下）、`<event_object_id>.ics`、`BUSY` の見る人には `<opaque_id>.ics` | `caldav_hrefs.href_name`、`event_objects.uid`・`id` |
-| ETag | 強い ETag `"<version>-<f\|g\|b>"`（`f`：`FULL`、`g`：`FULL_NO_GUESTS`、`b`：`BUSY`） | `event_objects.version` と `redact()` の段 |
+| ETag | 強い ETag `"<version>-<f\|g\|b>"`（`f`：`FULL`、`g`：`FULL_NO_GUESTS`、`b`：`BUSY`） | `event_objects.version` と `redact()` の段。前に出した値と重ならない（I-27） |
 | CTag（`CS:getctag`） | `"<change_seq>-<記号>"` | `calendars.change_seq` |
 | `Schedule-Tag` | `"<organizer_version>"`（参加者の写しだけ） | `event_objects.organizer_version` |
 | `getlastmodified` | `updated_at` | `event_objects.updated_at` |
@@ -199,7 +199,7 @@ mac     = HMAC-SHA256(鍵 k, payload) の先頭 16 バイト
 | `msg_id` | `itip_dedupe`・`itip_deliveries`・`calendar_changes.origin_msg_id`・`imip_outbound_log` |
 | `sequence`・`organizer_version` | 新旧の判定 `(sequence, organizer_version)` と参加者の写しの `organizer_sequence`・`organizer_version`（I-11） |
 | `recurrence_id` | 内部の `REQUEST`・`CANCEL` は系列の全体（`''`）。回だけの参加者にはその回 |
-| `payload` | 受け手に見せてよい形の予定オブジェクトの全体（`can_see_other_guests = false` なら参加者は主催者と受け手だけ）。256 KiB を超えたら `payload_s3_key`（2 節） |
+| `payload` | 受け手に見せてよい形の予定オブジェクトの全体（`can_see_other_guests = false` なら参加者は主催者と受け手だけ）。`attendees` の受け手の行に `reset_sequence` を入れる（系列と回ごと）。256 KiB を超えたら `payload_s3_key`（2 節） |
 | `reply` | `REPLY` だけ |
 | `base_organizer_version` | `X-MODIFY` の基のバージョン（違えば拒否。DT-ITIP-001 の行 13） |
 | `recipients` | バッチ（20 人、`itip-bulk` は 100 人）。`committed_at` は SLI の `organizer_committed_at` |

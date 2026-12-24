@@ -25,7 +25,7 @@ Management API の形（リソース、ページング、エラー、バージ�
 | 相関 ID | `X-Correlation-ID`（64 文字まで）を書き込みの要求で受け、ログの `references.correlation_id` に残す | 同上 |
 | オフセットのページング | `page`（0 始まり）、`per_page`。`include_totals` で総数を含む形にする。取り出せるのは約 1,000 件まで | 同上、[Retrieve Logs](https://auth0.com/docs/deploy-monitor/logs/retrieve-log-events-using-mgmt-api) |
 | チェックポイントのページング | `from`（前の応答の `next`、不透明）と `take`。前へだけ進む。`next` は 24 時間有効。ログでは件数の上限がなく、`from` と `take` 以外の引数を無視する。ログは生成の時刻ではなく `log_id` の順 | 同上 |
-| 1 ページの上限 | 概要の頁は「公開クラウドは最大 50」、OpenAPI とログの頁は「最大 100」。**本家の資料の間で食い違う** | 同上 |
+| 1 ページの上限 | 概要のページは「公開クラウドは最大 50」、OpenAPI とログのページは「最大 100」。**本家の資料の間で食い違う** | 同上 |
 | 検索 | ログ・ユーザーは Lucene の部分集合（`q`） | [Log Search Query Syntax](https://auth0.com/docs/deploy-monitor/logs/log-search-query-syntax) |
 | レート制限の方式 | トークンバケット（バケットの大きさ ＝ バースト、補充の速さ ＝ 持続の速さ）。単位は API とエンドポイント、テナントの種類（本番・本番以外）、場合により IP・ユーザー | [Rate Limit Policy](https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy) |
 | 見出し | `x-ratelimit-limit`、`x-ratelimit-remaining`、`x-ratelimit-reset`（UNIX 秒）。超えると 429。テナントのログに `api_limit` が出る | [Rate Limit Use Cases](https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy/rate-limit-use-cases) |
@@ -33,8 +33,8 @@ Management API の形（リソース、ページング、エラー、バージ�
 | Management API（Enterprise） | テナント：本番 バースト 50・1 秒 16、本番以外 バースト 10・1 秒 2 | 同上 |
 | Management API（Essentials・Professional） | ユーザーの読み取り バースト 40・1 分 500、書き込み バースト 20・1 分 200、ログの読み取り バースト 10・1 分 100、アプリの読み取り バースト 5・1 分 100、署名鍵の書き込み 1 日 5 | [Essentials and Professional](https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy/rate-limit-configurations/essentials-professional-b2b) |
 | 無料 | 認証 API：1 分 300、`/oauth/token` 1 秒 30。Management API 1 秒 2 | [Free](https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy/rate-limit-configurations/free-public) |
-| Universal Login の画面 | IP ごとに 1 分 500（全体）、画面ごと・IP × `state` で GET 1 分 10 | Enterprise の頁 |
-| プラン | プランで値が変わる | 上の各頁 |
+| Universal Login の画面 | IP ごとに 1 分 500（全体）、画面ごと・IP × `state` で GET 1 分 10 | Enterprise のページ |
+| プラン | プランで値が変わる | 上の各ページ |
 | エラーの本文 | `{statusCode, error, message}`（`errorCode` は OpenAPI にない。広く観察されているが**未検証**） | Management API の OpenAPI の `BadRequestSchema`・`TooManyRequests` など |
 
 ## 3. Management API の形
@@ -80,7 +80,7 @@ MVP のリソース：
 | オフセット | `page`（0 始まり）、`per_page`、`include_totals` | `per_page` 最大 100、既定 50。`page × per_page + per_page` が 1,000 を超えると 400 | 全一覧 |
 | チェックポイント | `from`、`take` | `take` 最大 100、既定 50 | ログ、ユーザー、アプリ、接続、client grant、メンバー |
 
-- **1 ページの最大は 100 にする。** 本家の資料の食い違い（2 節）は、OpenAPI とログの頁の値に合わせる。
+- **1 ページの最大は 100 にする。** 本家の資料の食い違い（2 節）は、OpenAPI とログのページの値に合わせる。
 - `include_totals=true` の応答は `{ "<resource>": [...], "start", "limit", "total" }`。総数は 1,000 で打ち切り、`total_capped: true` を付ける（本家は、ページングで読めるのを 1,000 件までとする（OpenAPI の `GET /users` の `per_page` の説明、2026-09-27 に確認）が、`total` の打ち切りの扱いは未検証）。
 - **チェックポイント**：
   - `next` は不透明な文字列。中身は `{v:1, tenant_id, resource, sort_key, filter_hash, issued_at}` を、Management API の専用の鍵（KMS のデータキー）で AES-256-GCM で暗号化したもの。改ざん・他テナントへの流用・別のフィルターでの流用を拒否する（400 `invalid_checkpoint`）。

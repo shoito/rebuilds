@@ -1,0 +1,254 @@
+# Design log: Browser Run
+
+設計の工程ごとに決めたことの記録。今の結論は [README.md](README.md) と各領域の文書と ADR にあり、ここはその経緯を残す。新しい記録は末尾に足す。
+
+## 2026-12-23：統合
+
+18 の領域の文書を 5 つに分けて並行で書き、突き合わせた。解いたものと、判断に回したものを残す。ADR はどれも `proposed` のままで、決定の意味が変わる ADR には `2026-12-23 の注記` を足した。PoC・外部のレビュー・承認は、まだ 1 つも行っていない。
+
+### 解いたもの
+
+| 食い違い | 結論 | 直した文書 |
+| --- | --- | --- |
+| README の最大 1,450 に、壊している途中の約 72 が入っていなかった。AZ を失ったときの空きが 13%（ADR-0022）と 8.5%（計測の文書）に分かれていた | 最大は 1,300 ＋ 72 ＋ 150 ＝ 1,522。AZ を失うと枠は 1,500 で、22 足りない。空きは、クロールが上限なら 8.5%（段 2）、平均なら 12.1%、抜ければ 15.2%（段 1）。先に細るのは温める分で、次にクロール、1 回だけの操作、保証を超えるセッションの順 | [README.md](README.md) の 2 節、[ADR-0022](../decisions/0022-count-destroying-vms-in-capacity.md)、[pool-and-capacity.md](pool-and-capacity.md) の 4.5 節、[disaster-recovery.md](../runbooks/disaster-recovery.md)、[quality.md](../quality.md) |
+| 費用のモデルに、ホストの EBS（1 台 600 GiB）、入れ替えの重なり、抽出のモデルの費用が見えていなかった | EBS は月 約 864 USD、重なりは最大 約 2,800 USD で、「その他」10,000 USD の内訳に入れた。抽出の費用は入れず、P23 にした | [README.md](README.md) の 2.1 節、[infrastructure.md](infrastructure.md) の 5.4 節 |
+| 補充が 2 秒か 3 秒かで p95 が変わるのに、ADR-0003 の見直しは「5 秒を超えたら」だった | 2 秒で目標を見直し、3 秒で NFR-002 を守れない見込みとして扱う。温める VM の寿命は 45〜60 分にばらす | [ADR-0003](../decisions/0003-single-use-vms-and-warm-pool.md)、[pool-and-capacity.md](pool-and-capacity.md) の 5 節 |
+| ADR-0012 の「契約の半分を保証」が、実際の容量を超えうる | 保証は、容量から出す目安とする。式は ADR-0087 が正本。同時の数は種類ごとに数える | [ADR-0012](../decisions/0012-metering-quotas-and-fairness.md) |
+| README の図では、心拍がホストから `usage-service` へ直接に届いていた | ホストの報告の入り口は `fleet-api` だけ | [README.md](README.md) の 1.2 節 |
+| 隔離の手順が、ホストを止めてからメモリの写しを取る順だった | 先にネットワークを切り（3 つの相手が拒み、開いている接続も切る）、動かしたままメモリ、ディスクの順に写し、最後に人が消す。セキュリティグループの変更だけでは、開いている接続がすぐには切れないことも書いた | [vm-escape-suspicion.md](../runbooks/vm-escape-suspicion.md)、[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)、[isolation.md](isolation.md) の 4.6 節、[infrastructure.md](infrastructure.md) の 5.1 節 |
+| メモリの写しを「取らない」（ADR-0007）と「取る」（手順）がぶつかっていた | 例外は、隔離の破れの調べだけ。照会のためには取らない | [ADR-0007](../decisions/0007-secrets-out-of-context-logs-and-recordings.md)、[secrets.md](secrets.md)、[abuse-and-legal.md](abuse-and-legal.md) |
+| 許可の一覧は「途中で広げられない」（ADR-0006）のに、新しいホストを承認できる（ADR-0010） | 一覧は途中で広がらない。人の承認で、別に 10 分の許しを足す。許しは一覧を変えない | [ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md)、[ADR-0010](../decisions/0010-prompt-injection-and-approval-gates.md)、[ADR-0043](../decisions/0043-forced-approval-flow-and-grants.md)、[ADR-0052](../decisions/0052-allowlist-patterns-and-exceptions.md) |
+| 見えない引き渡しで「記録も止まる」と、「操作の記録はいつも書く」 | 止まるのは画面の記録と、人の入力の中身。操作の記録は書き続ける | [ADR-0008](../decisions/0008-live-view-and-control-lock.md)、[ADR-0009](../decisions/0009-recording-format-masking-retention.md)、[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md) |
+| 画面の記録の秘密の検査が、全部の秘密を見つけるように読めた | 指紋で見つけるのは、本システムが差し込んだ秘密だけ。人が打った値、変形された値、画像の中の文字は見つからないと書いた | [ADR-0009](../decisions/0009-recording-format-masking-retention.md) |
+| 送り先の判定の順が、ADR-0006 と DT-EGR-001 で違った | DT-EGR-001 を正本にし、速さの判定はつなぐ前に置いた | [ADR-0006](../decisions/0006-egress-proxy-and-ssrf.md) |
+| CDP の表に、クライアントが必ず送る命令の扱いがなかった。未分類の命令があるとブラウザを更新できないと読めた | `Browser.setDownloadBehavior` などは直して受ける（ADR-0038）。新しい命令は `unreviewed` の行として止めたまま、更新は進める（ADR-0035） | [ADR-0005](../decisions/0005-cdp-gateway-and-command-allowlist.md)、[README.md](README.md) の 6 節 |
+| `file-service`・`file-scanner`・`extract-worker`・`robots-fetcher` が README とネットワークの設計になかった | 部品の表と図に足した。検査と変換は、権限のないプロセスを 1 件ごとに作って捨てる | [README.md](README.md) の 1.2 節、[infrastructure.md](infrastructure.md) の 4.2 節 |
+| ADR-0004 の図に、`allocating` からの終わりと、`idle` からの drain がなかった。PROP-SES-001 は、壊せないホストがあると満たせない | 図に足し、正本は DT-SES-001 とした。PROP-SES-001 は、隔離したホストのものを除く | [ADR-0004](../decisions/0004-session-lifecycle-drain-and-patching.md)、[session-lifecycle.md](session-lifecycle.md) |
+| 秘密の承認を `cdp-gateway` の申告で通す形に読めた | 台帳で承認を確かめた `api` が許しに署名し、`secret-vault` が自分で確かめて使い切る | [secrets.md](secrets.md) の S10、[mcp-and-agent-safety.md](mcp-and-agent-safety.md) の 7 節 |
+| `secret-vault` への登録と終わりの知らせを、どの領域も持っていなかった | `session-service` が、割り当ての前に登録し、終わりを outbox で知らせる。登録できなければ、秘密を宣言したセッションを作らない | [session-lifecycle.md](session-lifecycle.md) の 4.3 節 |
+| 承認の知らせに秘密の名前を入れてよいか（K10 と K11） | 画面には出す。Webhook・メールには出さない | [secrets.md](secrets.md) の DT-LEAK-001 |
+| 拒むホストの証明書の一覧を、`cdp-gateway` が受けていなかった | `egress-proxy` と同じ署名した一覧を受け、5 秒で新旧の接続を切る | [cdp-gateway.md](cdp-gateway.md) の 7 節 |
+| 速さを数える単位が、オリジンとホストに分かれていた。「IP で毎秒 10」の意味がなかった | ホストごとに数える（`http` と `https` を合わせる）。IP の上限は、クロールの新しい接続の、全テナントの合計 | [ADR-0011](../decisions/0011-crawler-identity-and-politeness.md) ほか |
+| 1 回だけの操作も署名が要るのに、`bot-signer` が E11 にあった | E6-S4 に移した。`legal.*` の一覧を作る Story も E1-S9 に足した | [roadmap.md](../roadmap.md) |
+| ホストの状態の名前が 3 通りあった | [infrastructure.md](infrastructure.md) の 5.1 節の名前（`joining`・`accepting`・`draining`・`suspect`・`quarantined`・`gone`）に揃えた | [pool-and-capacity.md](pool-and-capacity.md) |
+| クロールのセッションの待つ時間が 30 秒と 10 秒 | 10 秒 | [session-lifecycle.md](session-lifecycle.md) の 4.1 節 |
+| 接続の設定の呼び方（「接続の型」）と、許しとの組の表が 2 か所 | 「接続の設定（`access_profile`）」に揃え、組は `mcp_grants` に持つ | [secrets.md](secrets.md)、[mcp-and-agent-safety.md](mcp-and-agent-safety.md) |
+
+領域の文書の「quality.md・runbooks への項目」と「Story の候補」は、[quality.md](../quality.md)（2.2.1 節・2.2.2 節・3 節・4 節・5 節）、[runbooks/README.md](../runbooks/README.md)（1 節・2 節・4 節の計画の手順 16 本）、[roadmap.md](../roadmap.md) に入れた。
+
+### 判断に回したもの
+
+| 相手 | 項目 |
+| --- | --- |
+| PM | P19（MCP の秘密の差し込みの承認の既定。セキュリティと）、P20（SSO を S1 に入れるか）、P21（同時の数の値）、P22（請求と支払いの手段）、P23（抽出の費用）。[intent.md](../intent.md) |
+| 法務 | L11（使用量と請求の行の保持）を足した。L1・L6・L8・L9・L10 に材料を足した |
+| Dev・Ops | 操作の記録が 5 分か 4 MiB 書けないとき、自動の書き込みを止めてよいか（[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)）。止めれば仕事が止まり、続ければ記録に穴があく。**結果（2026-12-23）**：止めると決めた。対象は自動の `write` と `secret_read`（DOC-068） |
+| Dev | 「IP ごとに毎秒 10」を、クロールの新しい接続の全テナントの合計と読んだこと（[ADR-0011](../decisions/0011-crawler-identity-and-politeness.md)）。**結果（2026-12-23）**：この読みで決めた（DOC-069） |
+| QA | 引き渡しの期限を始めから 10 分より長くしたとき、WCAG 2.2.1 の「10 回以上延ばせる」を満たせるか（[live-view-and-handoff.md](live-view-and-handoff.md) の 4.7 節）。**仮の扱い（2026-12-23）**：始めの期限を 1〜10 分に絞る。QA の確認待ち（DOC-070） |
+| セキュリティ | CDP の命令 682 個の分類（[cdp-gateway.md](cdp-gateway.md) の DT-CDP-001）。**仮の扱い（2026-12-23）**：危険が大きい 5 つを狭い側に倒し、見直しの順番を 4.3.1 節に書いた。セキュリティと Dev の確認待ち（DOC-071） |
+| セキュリティ | RLS の外に置く表の一覧（[tenancy-and-access.md](tenancy-and-access.md) の 6 節）。**仮の扱い（2026-12-23）**：抜けていた `price_book` を足し、承認まで表を増やさない（DOC-072） |
+| 法務・PM | 期間の決まっていなかった行の保持（[ADR-0083](../decisions/0083-row-retention-where-undecided.md)）。**仮の扱い（2026-12-23）**：案の値のまま持ち、本番では有効にしない（DOC-073） |
+| Dev・法務 | 保全の写しを大阪にも置くか。**結果（2026-12-23）**：置くと決めた（[ADR-0095](../decisions/0095-osaka-standby-without-browser-hosts.md)）。保全の範囲と期間は L9 の確認待ち（DOC-074） |
+
+### 事実の確認（2026-12-23）
+
+| 項目 | 結果 |
+| --- | --- |
+| 上限（同時の数、作る速さ、待つ時間）、価格、許可の一覧、ライブビュー、引き渡し、記録、クロール、終わりの理由、監査ログの保持 | 本家の公開の文書と一致した。出典は [README.md](README.md) の 1.4 節 |
+| WebGL | 「未検証」を直した。本家は、普通のセッションと 1 回だけの操作では使えず、試験用のセッションだけで使える（2026-12-14 の変更の記録）。[ADR-0032](../decisions/0032-browser-launch-configuration.md) |
+| Web Bot Auth の下書き | 個人の下書きから、IETF の作業部会の文書（draft-ietf-webbotauth-httpsig-protocol-01、2026-10-29）に直した。[ADR-0076](../decisions/0076-bot-signature-scope-and-key-directories.md) |
+| 総務省の参入マニュアル［追補版］ | 2023-01-30 改定のものが今も案内されている。「より新しい改定の有無は未検証」を消した |
+| Noto CJK のフォント | SIL Open Font License 1.1。貸す用途での扱いは L10 |
+| EC2 の停止とメモリ、セキュリティグループの接続の追跡 | 止めるとメモリの中身がなくなる。規則を替えても、追跡している接続はすぐには切れないことがある |
+
+**未検証のまま残したもの**：
+
+- 本家：ブラウザの捨て方と使い回し、隔離の作り、止めている CDP の命令の一覧、WebRTC・QUIC・内部の IP の扱い、引き渡しの間の自動の操作、アカウントをまたぐ速さの上限、ダウンロード、使ってはいけない用途、監査ログに出る操作、トークンの範囲、リリースで閉じる頻度。
+- 本システムの前提：東京と大阪でのベアメタルの確保、動いているベアメタルのメモリの写し、NAT の料金、Chromium のビルドの時間、長期の契約の割引。
+
+### データモデルに渡す項目
+
+列の案は、持ち主の文書の「data-model」の項目が持つ。ここは、数え落としを防ぐための一覧である。
+
+| 置き場 | 表 | 持ち主 |
+| --- | --- | --- |
+| Aurora（`prod`） | `tenants`、`members`、`invitations`、`api_keys`、`mcp_grants`、`audit_events`、`platform_audit_events` | [tenancy-and-access.md](tenancy-and-access.md) |
+| 同上 | `sessions`、`session_events` | [session-lifecycle.md](session-lifecycle.md) |
+| 同上 | `hosts`、`host_events`、`host_images`、`region_authority` | [infrastructure.md](infrastructure.md) |
+| 同上 | `revoked_host_certs` | [isolation.md](isolation.md) |
+| 同上 | `guest_generations`、`patch_clocks` | [browser-supply-and-patching.md](browser-supply-and-patching.md) |
+| 同上 | `host_lists`、`session_policies`、`egress_grants` | [egress-control.md](egress-control.md) |
+| 同上 | `access_profiles`、`approvals` | [mcp-and-agent-safety.md](mcp-and-agent-safety.md) |
+| 同上 | `quick_actions`、`extraction_calls` | [quick-actions.md](quick-actions.md) |
+| 同上 | `files`、`session_files`、`file_deliveries` | [files.md](files.md) |
+| 同上 | `live_tickets`、`viewer_sessions`、`handoffs` | [live-view-and-handoff.md](live-view-and-handoff.md) |
+| 同上 | `recordings`、`recording_chunks`、`recording_settings` | [recording.md](recording.md) |
+| 同上 | `crawl_jobs`、`crawl_urls`、`crawl_results`、`crawl_host_lanes`、`crawl_host_turns`、`robots_cache`、`site_verifications` | [crawler.md](crawler.md) |
+| 同上 | `usage_meters`、`usage_records`、`usage_periods`、`invoice_lines`、`price_book`、`tenant_slots`、`tenant_limits`、`spend_limits` | [metering-and-billing.md](metering-and-billing.md) |
+| 同上 | `tenant_restrictions`、`restriction_appeals`、`tenant_destination_hourly`、`site_requests`、`global_denylist`、`legal_cases`、`legal_holds`、`legal_exports`、`legal_config_versions`、`legal_config_changes` | [abuse-and-legal.md](abuse-and-legal.md) |
+| 同上 | `rollouts`、`rollout_decisions`、`rule_changes`、`ops_flag_events` | [observability-and-release.md](observability-and-release.md) |
+| `vault-prod` の DB | `secrets`、`secret_values`、`session_registrations`、`secret_releases`、`totp_uses` | [secrets.md](secrets.md) |
+| 同上 | `bot_keys` | [crawler.md](crawler.md) |
+| 見張りの DB（大阪） | `probe_runs` | [observability-and-release.md](observability-and-release.md) |
+| Valkey | 作る速さの数、1 回だけの操作の結果の写し、冪等の鍵の状態 | [metering-and-billing.md](metering-and-billing.md)、[quick-actions.md](quick-actions.md) |
+| ホストの手元 | `vm_table`、`close_journal`、最後の心拍の番号、見た最大の地域の番号、接続トークンの今の番号、操作権の番号と持ち主と引き渡しの種類、渡した命令の数 | [isolation.md](isolation.md)、[session-lifecycle.md](session-lifecycle.md) |
+| `cdp-gateway` のメモリ | 仮の番号の表、操作の行の番号と送り待ち（4 MiB）、差し込んだ秘密の指紋、主な文書の要求の方式 | [cdp-gateway.md](cdp-gateway.md)、[secrets.md](secrets.md) |
+| `egress-proxy` の手元 | 見た方針の最大の番号、名前の写し、送り先ごとの数、送る前の記録（1 GiB） | [egress-control.md](egress-control.md) |
+
+データモデルで揃えること：
+
+- `hosts` には、4 つの領域が列を足す。`pool_target`・`ready_net`・`used`・`cpu_pressure`・`reported_at`（容量）、`boot_id`・`cert_serial`・`guest_generation`・`quarantined_at`・`quarantine_reason`（隔離）。時刻の列は `last_report_at` と `reported_at` が重なるので、1 つにする。
+- `sessions` の `connect_epoch`・`created_by_kind`・`created_by_id` は、session-lifecycle の列として持つ。
+- 許しの署名は `api` が行う。`approvals` の「使った」印と、`vault-prod` の `secret_releases.approval_id` の一意の制約の、どちらも持つ。
+- 保全をかける側（仮の印を含む）も、消去の仕事と同じく `recordings`・`files` の行に鍵をかけてから書く。
+- 消去の仕事は、`legal_holds`（仮の印を含む）を先に読む。対象は、記録、ファイル、クロールの結果、監査ログ、使用量である。
+- テナントの列を持たない表（`hosts`、`crawl_host_lanes`、`robots_cache`、`global_denylist`、`site_requests` など）を、RLS の例外の一覧に載せる。
+
+## 2026-12-23：データモデル
+
+[data-model.md](data-model.md) と [data-model/](data-model/) の 14 のファイルを作った。物理の表は 84（`prod` の Aurora に 76、`vault-prod` に 7、`watch` に 1）。表でない置き場は [data-model/stores.md](data-model/stores.md) に集め、破られた VM とホストが動かせるもの、動かせないものと理由を書いた。どれも Dev（テックリード）とセキュリティの確認を待つ。
+
+### 「データモデルで揃えること」への答え
+
+| 項目 | 答え |
+| --- | --- |
+| `hosts` の列の重なり | 1 つの表に合わせた。報告の時刻は `last_report_at` だけにした |
+| `sessions` の `connect_epoch`・`created_by_kind`・`created_by_id` | 台帳の列にした |
+| 承認の「使った」印と `secret_releases.approval_id` | 両方を持つ。正は `vault-prod` の一意の制約で、`approvals.used_at` は写し |
+| 保全をかける側の鍵 | `recordings`・`files`・`crawl_results` の行に鍵をかけてから書く |
+| 消去の仕事が先に読むもの | `legal_holds` の 1 つの表。仮の印も同じ表に置いた |
+| RLS の例外の一覧 | [tenancy-and-access.md](tenancy-and-access.md) の 6 節に足した。セキュリティの承認が要る |
+
+### 名前を揃えたもの
+
+- `hosts.reported_at` → `last_report_at`。`revoked_host_certs` → `host_certs`（出した証明書の全部を持つ形に広げた）。`hosts.cert_serial` は、更新の間に 2 枚あるので `host_certs` に移した。
+- `revoked_generations` → `guest_generations.status = 'revoked'`（ADR-0033）。
+- `daily_closed`・`month_closed` → `usage_periods` の `period_kind` と `status = 'closed'`（ADR-0085）。
+- 台帳の `destroyed` → `closed`（ADR-0003）。
+- `region_authority.epoch` → `region_epoch`。`epoch` とだけ書く名前をやめ、`region_epoch`・`connect_epoch`・`control_epoch`・`lease_epoch` に分けた。
+- `id` だけの主キー → `<もの>_id`。`state` → `status`。`at` → `occurred_at`。`from`・`to` → `from_status`・`to_status`。
+- `files.wrapped_key_id` → `wrapped_key` と `key_version`。
+
+どれも名前と形の変更で、決定は変えていない。領域の文書の「data-model」の項目のうち、短い名前のまま残したものは、提案の記録として読む。
+
+### 新しく決めたこと
+
+- [ADR-0028](../decisions/0028-session-keyed-partitions-and-durable-idempotency.md)：台帳を `session_id` の範囲で日ごとに分け、冪等の鍵を枠と同じトランザクションで書く。
+- [ADR-0083](../decisions/0083-row-retention-where-undecided.md)：期間の決まっていなかった行の保持。証は 1 年、使い終わった印は 90 日。L5・L8・L9 の後に確定する。
+- `tenant_slots` の `used <= cap` の制約を外した。契約を減らした時に、走っている数が上限を超えるためである。
+
+### 持ち越し
+
+[data-model.md](data-model.md) の 9 節にある。
+
+## 2026-12-23：待ちの項目を推奨で進める
+
+PM が、待ちの項目をいったん推奨どおりに進めると決めた。検証や法務の結論で前提が変われば見直す。ADR は `proposed` のままである。
+
+- **決めたもの**：DOC-070（引き渡しの始めの期限は 1〜10 分。WCAG 2.2.1 を満たすとは書かない）、DOC-072（RLS の外の表は、セキュリティの承認なしに増やさない）、DOC-094（`User-Agent` などは、今の値と同じ時だけ通す）。
+- **待ちのまま**：DOC-071（682 個の分類の見直しが要る）、DOC-073（法務の結論が要る）、P24（請求の通貨。推奨がない。→ 下の節で決めた）。
+
+## 2026-12-23：請求の通貨（P24）
+
+PM が、推奨の案のとおりに決めた。円で請求する。S1 は 1 ブラウザ時間 50 円（税抜）で始める。為替の差は本システムが持つ。半年ごとに見直し、月の平均が 1 ドル 175 円を超えたら臨時に見直す。根拠と計算は [metering-and-billing.md](metering-and-billing.md) にある。
+
+## 2026-12-24：壊れる順番を探す見直し
+
+芯の約束は「AI に渡したブラウザが悪いページに乗っ取られても、被害はその 1 つのセッションで止まる。ほかの顧客にも、許していない送り先にも届かず、パスワードは記録に残らない。人が承認したことは、そのとおりに 1 回だけ行われる。人が引き取ったら、返すまで自動の操作は届かない。終えたセッションは終わり、払うのは動いた時間だけである。記録には、したことが残り、欠けた所には欠けと書いてある」である。この約束がどの順番で壊れるかだけを探して、貸し出し、一生、中継、送り先、秘密、引き取り、記録、キー、クロール、フラグ、大阪への切り替えの文書を読み直した。「乗っ取られる」は、いつ起きてもよい 1 つの出来事として扱い、どう乗っ取るかは調べていない。見つけた候補は小さなモデルに書き、起こりうる順番を全部試した（リポジトリ共通の [ADR-0012](../../../../docs/decisions/0012-runnable-models-of-core-claims.md)）。読み直しもモデルも AI エージェントによるもので、人のレビューは受けていない。
+
+確かめをブラウザの外に置くこと、VM を 1 回で捨てること、承認を 1 つの対象に結びつけることは、正しかった。ブラウザ自身に送り先を守らせる案、1 台を洗って貸し直す案、「次の操作」を承認する案は、どれも約束を破った。穴は、乗っ取られたブラウザの側ではなく、それを囲む部品が止まった時と、部品の間の線が切れた時にあった。多くは、次の 4 つの形をしていた。
+
+- **控える前に、渡したり、答えたりした**（下の表の 1・4・5 行目）。
+- **届いていないのに、終わったことにした**（2・3 行目）。
+- **失ったことを、「ない」と読んだ**（5・6 行目）。
+- **2 つの理由を、1 つの欄に書いた**（7 行目）。
+
+文書のままだと、次の 8 つが壊れた。
+
+| 何が起きるか | 壊れる順番 | 直し方 |
+| --- | --- | --- |
+| 前の顧客が使っている VM が、次の顧客にも渡る（DOC-512） | A が借りる → VM を渡した直後に、ホストの `host-agent` だけが止まる：VM は動き続けるが、「貸した」とはまだ書いていない → 起動し直して、手元の表を読む：その VM が `warm` に見える → B が借りる。取り消した接続トークンの番号も、同じ形で古い値に戻る | 「貸した」とセッションの ID を、VM の口を開く前に書く。番号、方針、操作権の控えも、書いてから答える（[isolation.md](isolation.md) の 4.5 節、[pool-and-capacity.md](pool-and-capacity.md) の 4.4 節、[stores.md](data-model/stores.md) の 2 節、[ADR-0027](../decisions/0027-fleet-api-direction-and-host-loss.md)） |
+| 終えたセッションが動き続ける。拒否に足した送り先と、まだつながっている（DOC-513） | 利用者がセッションを終える（送り先を拒否に足す、接続トークンを取り消す、も同じ）→ 制御の面とホストの間だけが切れる：台帳では終わりだが、ブラウザは寿命まで動き、外へもつながる。線が切れていなくても、ページが新しい接続を開かなければ、開いていた接続が残る。または、X を拒否に足す（番号 2）→ 大阪へ写る前に、東京の制御の面を失う → 大阪で Y を拒否に足す：これも番号 2 なので、ホストは「もう持っている」と答える | ホストの返事を待っていることを、台帳の列に残す。5 秒で返事がなければ、署名した拒む一覧に載せ、`egress-proxy` と `cdp-gateway` が切る。ホストは、狭めた方針を次の接続を待たずに送る。大阪へ移った後は、東京に残るセッションを狭めずに閉じる（[session-lifecycle.md](session-lifecycle.md) の 4.4 節、[ADR-0017](../decisions/0017-host-identity-and-quarantine.md)、[ADR-0050](../decisions/0050-egress-channel-and-signed-session-policy.md)、[ADR-0051](../decisions/0051-egress-proxy-process-split-and-resolver.md)、[ADR-0095](../decisions/0095-osaka-standby-without-browser-hosts.md)） |
+| 漏れたキーを失効し、そのセッションを閉じ終えた後に、新しいブラウザが 1 つ動き出す（DOC-514） | 漏れたキーの「作る」要求が、`api` の確かめを通る → 利用者がキーを失効する → そのキーのセッションを全部閉じ終える → 要求が台帳に書く：寿命まで動く。処置（R2〜R5）、解約、一覧を狭めることも、同じ順で抜ける | 作るトランザクションは、テナントのロックを取ってから、失効と処置を読み直す。止める側も同じロックで書き、コミットの後にセッションを集める（[data-model.md](data-model.md) の 5.1 節、[tenancy-and-access.md](tenancy-and-access.md) の 4.3 節、[ADR-0080](../decisions/0080-restricted-keys-with-ceilings.md)） |
+| 人が引き取った画面を、エージェントがクリックする（DOC-515） | 人が引き取る → 画面に「引き取った」と出る → ホストが控える前に、中継（`cdp-gateway`）が落ちる → 新しい中継が、控えに残った「自動」を読む → エージェントのクリックが届く | 番号・持ち主・期限をホストが控えてから、人に知らせる。自動の側を止めることだけは、控えを待たない（[live-view-and-handoff.md](live-view-and-handoff.md) の 4.3 節、[ADR-0065](../decisions/0065-control-transfer-barrier.md)） |
+| 人が打ったパスワードや、差し込んだ秘密を、エージェントが読める（DOC-516） | 人が、見えない引き渡しでパスワードを入れる → 中継が落ちる → 新しい中継がつなぐ：「人が入れた欄」の一覧は空である → 人が返す：値が欄に残っている。または、秘密を差し込む → 中継が落ちる → 新しい中継がつなぐ：伏せるための指紋がない → エージェントが `snapshot` を頼む：ページが文字として出した値が、そのまま返る | 空の一覧を「ない」と読まない。人が入れた欄が分からなければ、入力欄を全部消す。指紋は、値を入れる前に写しを渡し、新しい中継は、受け取るまで `snapshot` と `screenshot` に答えない（[secrets.md](secrets.md) の 4.4 節、[ADR-0062](../decisions/0062-secret-fingerprints-for-scrubbing.md)、[ADR-0066](../decisions/0066-invisible-handoff-cleaning-and-return.md)） |
+| 記録が欠けているのに、欠けと書かれない（DOC-517） | 命令を VM に渡す → その行を送る前に、中継が落ちる → 誰もつなぎ直さないまま、セッションが終わる：欠けを書くのは次の中継だけなので、欠けのない記録に見える。または、`egress-proxy` の台をディスクごと失う：接続の行が消えたことに、誰も気づかない | 渡した命令と、外へ開いた道の数を、ホストが先に数え、終わりの報告に載せる。`recording-writer` が、仕上げで必ず比べる。数が来なければ「数は不明」と書く（[recording.md](recording.md) の 4.1・4.7 節、[ADR-0069](../decisions/0069-operation-record-writing-and-gaps.md)） |
+| 2 つの理由で止めたものが、1 つを解くと開く（DOC-518） | 障害 1 で、秘密の差し込みを止める → 障害 2 でも止める：もう止まっているので、何も残らない → 障害 1 が終わり、2 人で開ける：障害 2 の間に差し込める。同じ形で、規則の食い違ったホストが貸し出しに戻り、R3 で止めたクロールが動き出し、契約を終えたテナントが、解約の取り消しで戻った | フラグの値を、止めている理由の一覧にする。外すのは自分の理由だけで、空の時だけ開く。外すと決めたホストは `draining` にし、戻さない。クロールとテナントは、1 つの欄ではなく、残っている理由を全部見る（[observability-and-release.md](observability-and-release.md) の 7 節、[infrastructure.md](infrastructure.md) の 5.1 節、[crawler.md](crawler.md) の 4.2 節、[tenancy-and-access.md](tenancy-and-access.md) の 4.4 節） |
+| 「送信」が 2 回押される（DOC-519） | エージェントが `click` を呼ぶ → 「送信」が押される → 返事の前に `mcp-server` が落ちる → 文書のとおりに、同じ呼び出しをやり直す | 「結果が分からない」として扱う。やり直す前に、`snapshot` で済んだかを見る（[mcp-and-agent-safety.md](mcp-and-agent-safety.md) の 5 節） |
+
+- **直し方が 2 つ以上の条件を持つものは、1 つずつ外して試した。** どれも、外すと壊れる順番があった。
+- **採らなかった案**：
+  - `host-agent` が起動し直した後に、知らない VM か、温めた VM を全部壊す。二重には貸さなくなるが、借りている顧客のブラウザもなくなった。
+  - 返事のないホストを、丸ごと隔離する。終えていないほかのセッションも切れる。
+  - 終えたセッションを、全部、拒む一覧に載せる。1 日に約 149 万件になる。`egress-proxy` か `cdp-gateway` の片方だけに配ると、もう片方の道が残った。
+  - 返事を待っていることを、`session-service` のメモリーだけに持つ。入れ替わると忘れた。
+  - キーの失効から決めた時間の後に、もう一度閉じる。どれだけ待てばよいかが決まらない。ロックだけ、読み直すだけの案は、どちらも抜ける順番があった。
+  - 数を比べるだけで、「数は不明」を書かない。ホストも失うと、欠けのない記録に見えた。
+  - 止める理由を 1 つだけ覚える。最後に書いた理由を残しても、先に書いた理由を残しても、もう 1 つが残っている間に開いた。
+- **あわせて直した食い違い**：
+  - 引き渡しの間に中継が落ちた時、ADR-0026 の文は「接続を 0 と見なす」、表は「数える」だった。期限をホストにも控え、期限まで数える（[ADR-0026](../decisions/0026-timers-run-on-host.md)、[session-lifecycle.md](session-lifecycle.md) の S8）。
+  - 送り先の承認を受けて署名する部品が、[egress-control.md](egress-control.md) の 4.7 節の図だけ、`cdp-gateway` だった。ほかの文書のとおり、`api` に揃えた。
+  - 秘密の監査に `resume` があった。止めた秘密を使えるようにする道は、新しい値だけなので、除いた（[data-model/secrets-vault.md](data-model/secrets-vault.md)）。
+  - 東京を失って大阪へ移ると、最後の数分の失効・停止・解約が消える。その時刻を、貸し出しを開ける前に知らせる手順を足した（[disaster-recovery.md](../runbooks/disaster-recovery.md)）。
+- **メモリーの上の写し**：Valkey に置くのは、速さの数、結果の写し、1 回だけの操作の冪等の鍵だけである。空になっても、同じページをもう一度読むだけで済む（[ADR-0028](../decisions/0028-session-keyed-partitions-and-durable-idempotency.md)）。壊れたのは、部品が自分のメモリーに持つ写しのほうだった（1・3・5・6 行目）。
+- **決めずに残したもの**：
+  - 大阪を主にした後も、切り離されただけで動き続けている東京を、どう止めるか。主かどうかを確かめるのは、起動の時だけである。
+  - ほかの 2 つ（大阪へ移った後に消えた失効、退職した人が許したエージェント）は、2026-12-24 に PM が決めた（この文書の最後の節）。
+- **残る制限**：
+  - 乗っ取られたブラウザは、許した送り先へは、見えているものを送れる。どの案でも同じである（[mcp-and-agent-safety.md](mcp-and-agent-safety.md) の 4.1 節）。
+  - 乗っ取られたホストは、「済んだ」と嘘の返事ができる。急いで止める時は、ホストを外すか、全体の禁止の一覧を使う（ADR-0050）。
+  - 拒む一覧の配布そのものが止まると、`egress-proxy` は前の一覧で続ける。古さが 10 分になると、当番に知らせる。
+  - 中継と `recording-writer` の両方が指紋を失うと、そのセッションでは、終わるまで `snapshot` と `screenshot` を断る。
+
+「AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか」のモデルは [lab/model.js](../../lab/model.js) に残し、`npm run check` で動かし続ける。ほかは使い捨てのモデルで確かめた。モデルに入れていないのは、時間と量（5 秒、10 秒、4 MiB）、嘘を答えるホスト、一覧の配布が止まること、3 つ以上の部品が同時に止まること、画面の記録の中身、ファイルの受け渡し、1 つのセッションに 2 人がつなぐこと、東京へ戻す作業である。
+
+## 2026-12-24：外した人が、古い招待で戻る穴の見直し
+
+テナントのメンバーは、招待でだけ入る。外したメンバーが、別の招待で戻らないかを見た。
+
+| 何が起きるか | 壊れる順番 | 直し方 |
+| --- | --- | --- |
+| 外したメンバーが、戻ってくる（DOC-580） | 招待が 2 通出る（管理者が 2 人いる）→ 1 通で入る → 管理者が外す → 残りの 1 通を開く | 外した時刻より前に作った招待では、戻れないようにする（[tenancy-and-access.md](tenancy-and-access.md) の 4.2 節） |
+
+- **比べるのは、行を書く文の中でする。** 先に見てから書くと、見た後に外された人が戻った。
+- **引き受けるもの**：外した人を戻すには、新しい招待が要る。
+
+起こりうる順番は、使い捨てのモデルで全部試した。見直しもモデルも AI エージェントによるもので、人のレビューは受けていない。
+
+## 2026-12-24：消えた失効と、辞めた人のエージェント
+
+人の判断を待っていた 2 件を、PM が決めた。
+
+| 何が起きるか | 決めたこと |
+| --- | --- |
+| 東京を失って大阪へ移ると、最後の数分の失効が消える。「失効した」と答えたキーが、また使える（DOC-521） | 所有者が確かめるまで、移る前のキーを止める（[tenancy-and-access.md](tenancy-and-access.md) の 4.5 節） |
+| 会社の IdP で止めた人が、前に許したエージェントは、管理者がその人を外すまで動き続ける（DOC-522） | 許しの更新に、7 日以内の本人のサインインを求める（同 4.1 節） |
+
+- **案に足したこと**：
+  - キーだけでなく、MCP の許しと、待っているクロールも止める。どれも、失効が残っていないことがある。
+  - 移った後に作ったキーは、止めない。全部止めると、作ったばかりのキーが動かず、壊れているように見えた。
+  - 東京へ戻す時は、失うものがないので、確かめを求めない。
+  - サインインは、会社の IdP を通ったものだけを数える。本システムが覚えているサインインの続きや、許しの更新そのものを数えると、辞めた人のエージェントが動き続けた。
+  - 日数は、案になかった。7 日を仮の値にした。
+- **残る制限**：
+  - 最後の数分に外した所有者も、「確かめた」を押せる。
+  - 辞めた人のエージェントは、最後のサインインから 7 日と、最後のトークンの 1 時間、走っているセッションの 6 時間までは動く。すぐに止めるには、管理者がその人を外す。
+- **引き受けるもの**：所有者が確かめるまで、仕事が止まる。週に 1 回もサインインしない人のエージェントは止まるので、人がいない間も動かす仕事には、API キーを使う。
+
+起こりうる順番は、使い捨てのモデルで全部試した。キーは、知らせるだけだと 43 通りのうち 9 で壊れ、今の形は 211 通りで壊れなかった。許しは、前の形だと 25,935 通りのうち 636 で壊れ、今の形は壊れなかった。モデルは AI エージェントが書いたもので、人のレビューは受けていない。
+
+## 2026-12-24：切り替えの直前に押された、取り消しと停止
+
+東京が急に止まると、最後の数秒から 1 分の書き込みは、大阪に届かない。その中に「やめる」「止める」が入っていると、だれも気づかないまま、続きが進む（DOC-589）。
+
+| 何が起きるか | 壊れる順番 | 直し方 |
+| --- | --- | --- |
+| 取り消したテナントの削除が、そのまま行われる | 30 日の終わりが近い → 所有者が取り消す → 東京が止まり、取り消しは大阪に届かない → だれも見ないうちに期限が来て、消える | 所有者へもう一度知らせ、7 日たつまで、消す仕事を動かさない |
+
+- **待ちの間は閉じているものでも、安全ではなかった。** だれかが見れば気づくが、猶予の最後に取り消した時は、見る前に消える。
+- **もう一度知らせるだけでは、足りなかった。** 知らせを読む前に、消す仕事が動く。
+- 所有者は、もともと、大阪へ移った後にキーを確かめる。ただ、確かめる前に期限が来れば消えるので、消す仕事は別に止める。
+- **残る制限**：知らせを 7 日の間にだれも読まなければ、消える。7 日は、この見直しで置いた値である。
+- **引き受けるもの**：計画外の切り替えの後、テナントの消去が、最長 7 日延びる。
+
+起こりうる順番は、題材に共通の使い捨てのモデルで全部試した。猶予の最後の取り消しは、前の形で 17 通りのうち 3、知らせるだけで 53 通りのうち 7 で壊れ、直した形は 45 通りで壊れなかった。見直しもモデルも AI エージェントによるもので、人のレビューは受けていない。

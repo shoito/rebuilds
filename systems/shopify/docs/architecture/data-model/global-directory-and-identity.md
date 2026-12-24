@@ -4,13 +4,13 @@
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_deletion_jobs`、`hotset_stats` | 全体 `directory` | `shop-directory`（P1 の正本） |
+| `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_freeze_causes`、`shop_deletion_jobs`、`hotset_stats` | 全体 `directory` | `shop-directory`（P1 の正本） |
 | `accounts`、`account_credentials`、`admin_sessions`、`account_shops`、`identity_audit_events` | 全体 `identity` | `identity`。`account_shops` は P4 の写し |
 | `organizations`、`organization_domains`、`organization_shops`、`sso_connections` | 全体 `identity` | `identity` |
 | `partner_orgs`、`partner_members` | 全体 `identity` | `identity` |
 | `signing_keys` | 全体 `identity` | `identity`（鍵の入れ替えの作業） |
 | `domains` | ポッド `public`（RLS） | `workers`（`shop-directory` の事象を当てる） |
-| `signing_keys_replica` | ポッド `sys`（RLS の外、P5） | `workers`（P5 の当て） |
+| `signing_keys_replica`、`ended_admin_sessions_replica` | ポッド `sys`（RLS の外、P5） | `workers`（P5 の当て） |
 
 - 全体の表はショップのデータ（商品・注文・買い手の値）を持たない。持つのはショップの ID・ハンドル・ホスト・状態と、スタッフのアカウント（事業者の人の値）だけ（[ADR-0002](../../decisions/0002-pods-and-shop-placement.md)）。
 - スタッフのメールアドレスは全体の `identity` に置く。これは買い手の個人のデータ（D1）でなく、認証の情報（D3）とアカウントの連絡先として扱う（[security.md](../security.md) の 6.1 節）。
@@ -21,6 +21,7 @@
 erDiagram
     shops ||--|{ shop_hosts : "served at"
     shops ||--o{ shop_lifecycle_events : "transitions"
+    shops ||--o{ shop_freeze_causes : "frozen by"
     shops ||--o{ shop_deletion_jobs : "deleted by steps"
     shop_hosts ||--o| hotset_stats : "counted"
     accounts ||--o{ shops : "owns"
@@ -37,6 +38,7 @@ erDiagram
     accounts ||--o{ identity_audit_events : "audited"
     shops ||--o{ domains : "pod side copy"
     signing_keys ||--o| signing_keys_replica : "replicated (P5)"
+    admin_sessions ||--o| ended_admin_sessions_replica : "ended (P5)"
 
     shops {
         uuid shop_id PK
@@ -62,6 +64,12 @@ erDiagram
         text to_state
         text reason_code
     }
+    shop_freeze_causes {
+        uuid shop_id PK
+        uuid cause_id PK
+        text reason_code
+        timestamptz ended_at
+    }
     shop_deletion_jobs {
         uuid shop_id PK
         smallint step PK
@@ -86,6 +94,10 @@ erDiagram
         uuid session_id PK
         bytea session_hash UK
         uuid account_id FK
+    }
+    ended_admin_sessions_replica {
+        uuid session_id PK
+        timestamptz revoked_at
     }
     account_shops {
         uuid account_id PK
@@ -143,7 +155,7 @@ erDiagram
 
 - `shops` → `domains` は全体からポッドへの写しで、DB の外部キーは張らない（別の DB）。`accounts` → `shops`（所有者）、`account_shops`・`organization_shops` の `shop_id` も同じ全体の DB の中の参照で、外部キーを張る。
 - `organization_shops` は 1 つのショップを 0 か 1 つの組織に結ぶ（`shop_id` が主キー）。
-- `signing_keys` → `signing_keys_replica` は P5 の写し（別の DB）。
+- `signing_keys` → `signing_keys_replica`、`admin_sessions` → `ended_admin_sessions_replica` は P5 の写し（別の DB）。
 
 ## 2. 表
 
@@ -160,10 +172,9 @@ erDiagram
 | `provisioning_state` | `text` | NOT NULL | `'provisioning'` | `provisioning`・`ready`・`failed`（7.1 節の `provisioning_failed`） |
 | `plan` | `text` | NOT NULL | `'basic'` | `basic`・`advanced`・`plus`（正本は `billing.merchant_subscriptions`。写し） |
 | `owner_account_id` | `uuid` | NOT NULL | — | 所有者（`accounts`） |
-| `freeze_reason_code` | `text` | NULL | — | `unpaid`・`terms_violation`・`legal_request`（後の 2 つの判断は L8・L10） |
 | `is_canary` | `boolean` | NOT NULL | `false` | 見張りのショップ。課金・SLO から除く |
 | `trial_ends_at` | `timestamptz` | NULL | — | 開設から 14 日 |
-| `frozen_at`・`closed_at`・`deleted_at` | `timestamptz` | NULL | — | 状態に入った時刻。削除の期限の起点 |
+| `frozen_at`・`closed_at`・`deleted_at` | `timestamptz` | NULL | — | 状態に入った時刻。削除の期限の起点。`frozen_at` は、残っている凍結の理由（2.3 節）のうち、いちばん古い始まり |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `shop_id`。UK `handle`（墓標の行を含む。削除の後 1 年は再利用しない）。FK `pod_id` → `pods`、`owner_account_id` → `accounts`。
@@ -220,6 +231,22 @@ erDiagram
 - キー：PK `(shop_id, at)`。FK `shop_id` → `shops`。UPDATE・DELETE をロールに与えない。
 - 保持：ショップの墓標と同じ（L3 の確認待ち）。S1 の量：約 30 万行/年。
 
+**`shop_freeze_causes`（全体 `directory`）**：凍結の理由。1 件 1 行で、終わっても行は残す。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `shop_id` | `uuid` | NOT NULL | — | |
+| `cause_id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `reason_code` | `text` | NOT NULL | — | `unpaid`・`terms_violation`・`legal_request`（後の 2 つの判断は L8・L10） |
+| `source_ref` | `text` | NOT NULL | — | もとになった請求書か案件の ID |
+| `started_at` | `timestamptz` | NOT NULL | `now()` | |
+| `ended_at` | `timestamptz` | NULL | — | 付けた処理・担当だけが入れる |
+| `ended_by_type`・`ended_by_id` | `text` | NULL | — | `system`・`operator`・`legal` と、運用者の ID |
+
+- キー：PK `(shop_id, cause_id)`。FK `shop_id` → `shops`。部分 UK `(shop_id, reason_code, source_ref) WHERE ended_at IS NULL`。
+- 書くのは `directory.transition_shop()` だけ。`shops` の行をロックし、この表を書き、残っている行から `lifecycle_state` と `frozen_at` を求める。閉店の間に理由が終わったり増えたりしたときは、行だけを書き、`closed` のままにする。
+- 保持：上と同じ。S1 の量：上の表より少ない（凍結の回数）。
+
 ### 2.4 `shop_deletion_jobs`（全体 `directory`）
 
 削除の作業の段ごとの進み具合。定義元：[shops-and-pods.md](../shops-and-pods.md) の 9.1 節。
@@ -262,7 +289,7 @@ erDiagram
 | `email_normalized` | `text` | NOT NULL | — | 小文字・NFKC。ログインの引き |
 | `display_name` | `text` | NULL | — | |
 | `password_hash` | `text` | NULL | — | Argon2id。パスキーと SSO だけの人は NULL |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`locked`・`disabled` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`locked`（乗っ取りの疑い）・`disabled`。`active` でない間は、管理のセッションを作らない |
 | `locale` | `text` | NOT NULL | `'ja'` | |
 | `created_at`・`last_login_at` | `timestamptz` | — | — | |
 
@@ -308,7 +335,8 @@ erDiagram
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `session_id`。UK `session_hash`。FK `account_id` → `accounts`。索引：`(account_id) WHERE revoked_at IS NULL` — 一斉の取り消し。`(absolute_expires_at)` — 掃除。
-- 期限か取り消しの 1 日後に消す。S1 の量：約 10 万行。読み出しは Valkey の写し（`id:sess:<session_hash>`、60 秒）を先に見る。
+- 期限か取り消しの 1 日後に消す。S1 の量：約 10 万行。読み出しは Valkey の写し（`id:sess:<session_hash>`、60 秒）を先に見る。取り消しでは、この写しも消す（作り方と消し方は [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節と同じ）。
+- **`ended_admin_sessions_replica`（ポッド `sys`）**：取り消したセッションの写し（P5）。列は `session_id`（PK）、`revoked_at`、`replicated_at`。ポッドは、トークンの写しを作る時にここを見る（[merchant-admin-and-staff.md](../merchant-admin-and-staff.md) の 4.2 節）。15 分のトークンより長い 1 日を過ぎたら消す。S1 の量：数千行。
 
 ### 2.9 `account_shops`（全体 `identity`、P4 の写し）
 

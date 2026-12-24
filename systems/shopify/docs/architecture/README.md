@@ -101,7 +101,7 @@ flowchart TB
 - **在庫と注文の正本は 1 つの DB のトランザクション。** 引き当て・確定・注文の作成・outbox は、ポッドの Aurora の同じトランザクションで書く。Valkey と待合室は流量を絞るだけで、正しさを担わない（[ADR-0004](../decisions/0004-inventory-reservation-model.md)、[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）。
 - **流量はエッジで絞る。** フラッシュセールの急増は、WAF・待合室・許可証で、ポッドが受けられる速さに絞ってから入れる。ポッドの中で無制限に受けて落ちる形にしない。
 - **ストアフロントはキャッシュが先。** ページはショップごとの世代の番号を鍵に入れてエッジに置き、変更は世代を上げて無効にする。在庫の数や価格のような速く変わる値は、キャッシュしたページに焼き込まず、チェックアウトで必ず計算し直す。
-- **拡張は砂場の中だけ。** テーマは副作用のない言語、アプリのロジックは WebAssembly の関数で、どちらも上限つき。アプリのサーバーとは API と Webhook でだけつながる（[ADR-0007](../decisions/0007-theme-language-design.md)、[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）。
+- **拡張はサンドボックスの中だけ。** テーマは副作用のない言語、アプリのロジックは WebAssembly の関数で、どちらも上限つき。アプリのサーバーとは API と Webhook でだけつながる（[ADR-0007](../decisions/0007-theme-language-design.md)、[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）。
 - **カード処理は提供者に任せる。** 本システムはカード番号に触れない。提供者とは冪等キーと Webhook の inbox で、ちょうど 1 回の効果にする（[ADR-0006](../decisions/0006-payments-via-providers.md)）。
 
 ### 1.3 主要な流れ
@@ -126,7 +126,7 @@ flowchart TB
 
 1. `checkout` は提供者の決済のセッションを、冪等キー `<checkout_id>:<attempt>:<op>`（ここでは `op` は `session`）で作り、買い手をリダイレクトする（またはホストした入力部品で確定する）。
 2. 結果は 2 つの経路で届く：買い手のリダイレクトの戻りと、提供者の Webhook。Webhook は inbox の表に提供者のイベント ID で一度だけ入る。
-3. どちらの経路も `completeCheckout(checkout_id)` を呼ぶ。チェックアウトの行を `SELECT ... FOR UPDATE` で取り、状態が `completed` ならその注文を返す。そうでなければ、提供者に結果を照会して確かめ、注文を挿入し（`checkout_id` は一意）、引き当てを確定に変え、outbox（`orders/create`）を書き、状態を `completed` にする。全部が 1 つのトランザクション（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）。
+3. どちらの経路も `completeCheckout(checkout_id, attempt)` を呼ぶ。チェックアウトの行を `SELECT ... FOR UPDATE` で取る。前の試行の結果なら、チェックアウトは変えず、成功した決済だけを取り消すか返金する。今の試行で、状態が `completed` ならその注文を返す。そうでなければ、提供者に結果を照会して確かめ、注文を挿入し（`checkout_id` は一意）、引き当てを確定に変え、outbox（`orders/create`）を書き、状態を `completed` にする。全部が 1 つのトランザクション（[ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)）。
 4. 引き当ての期限が切れていて在庫を取り直せないときは、注文を作らず、オーソリを取り消すか返金する（決定表は cart-and-checkout の領域）。
 5. 照合の処理 `checkout-reconciler` が 1 分ごとに、送信から 5 分を超えて `payment_pending` のままのチェックアウトを探し、3 と同じ関数を呼ぶ。60 分を超えて提供者に支払いがなければ `expired` にする（[cart-and-checkout.md](cart-and-checkout.md) の 8 節、[ADR-0029](../decisions/0029-checkout-completion-decision-table.md)）。
 
@@ -242,7 +242,7 @@ flowchart TB
 | 層 | 選定 | 理由 | エージェントにとっての理由 |
 | --- | --- | --- | --- |
 | 言語（サービス） | TypeScript（Hono＋Zod）。ドメインごとのパッケージを持つ 1 つのコードベースを、入口ごとに別のサービス（`storefront-renderer`、`storefront-api`、`checkout`、`admin-api`、`workers`）として出す | 他の題材と同じ（[ADR-0001](../decisions/0001-platform-and-stack.md)） | 題材をまたいで、エージェントと人が同じ道具で検証できる。ドメインごとのマイクロサービスは、小さなチームとエージェントには重い（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
-| 関数の砂場のホスト | Rust と Wasmtime（燃料、メモリーの上限、Cranelift の事前の翻訳） | [ADR-0008](../decisions/0008-extension-sandbox-wasm.md)。共通の基盤からの外れ | Rust を持つ分、エージェントの eval に Rust のタスクを入れる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| 関数のサンドボックスのホスト | Rust と Wasmtime（燃料、メモリーの上限、Cranelift の事前の翻訳） | [ADR-0008](../decisions/0008-extension-sandbox-wasm.md)。共通の基盤からの外れ | Rust を持つ分、エージェントの eval に Rust のタスクを入れる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | テーマの言語 | 自前の字句解析・構文解析・中間表現・インタープリター（TypeScript）。`eval` を使わない | [ADR-0007](../decisions/0007-theme-language-design.md) | — |
 | GraphQL | graphql-js（GraphQL の参照の実装）で構文解析と検証。費用の計算と実行の計画は自前 | [ADR-0009](../decisions/0009-admin-api-graphql-and-cost-limits.md) | — |
 | DB | Aurora PostgreSQL 18。ポッドごとのクラスタと全体のクラスタ。FORCE RLS と `SET LOCAL`、ID は UUIDv7、transactional outbox | [ADR-0002](../decisions/0002-pods-and-shop-placement.md)、[ADR-0003](../decisions/0003-tenancy-and-rls.md) | 規則をアプリの条件でなく DB で止める。エージェントが書くコードの量では、条件の書き忘れが出る（[ADR-0003](../decisions/0003-tenancy-and-rls.md)） |
@@ -264,7 +264,7 @@ flowchart TB
 
 | ADR | 決定 |
 | --- | --- |
-| [0001](../decisions/0001-platform-and-stack.md) | 共通の基盤（TypeScript・Hono、Aurora、Fargate、Valkey、SQS・SNS）を引き継ぎ、ドメインごとのパッケージを持つ 1 つのコードベースを入口ごとのサービスで出す。関数の砂場のホストだけ Rust。検索は OpenSearch、GraphQL の構文解析は graphql-js を汎用の部品として使う |
+| [0001](../decisions/0001-platform-and-stack.md) | 共通の基盤（TypeScript・Hono、Aurora、Fargate、Valkey、SQS・SNS）を引き継ぎ、ドメインごとのパッケージを持つ 1 つのコードベースを入口ごとのサービスで出す。関数のサンドボックスのホストだけ Rust。検索は OpenSearch、GraphQL の構文解析は graphql-js を汎用の部品として使う |
 | [0002](../decisions/0002-pods-and-shop-placement.md) | ショップを単位に、Aurora・Valkey・SQS・アプリのサービスを持つポッド（完全なセル）へ置く。エッジが KeyValueStore でショップ → ポッドを引く。ショップの移し替えは、コピー・論理デコードでの追いかけ・10 秒以内の書き込みの停止・ディレクトリの切り替えで行う。ポッドをまたぐ経路は P1〜P5 だけ（統合の工程で、熱い集まりと `edge-router`、P5、15 分の中継の窓を注記した） |
 | [0003](../decisions/0003-tenancy-and-rls.md) | ショップをテナントにし、ポッドの DB の全表に `shop_id` と FORCE RLS を置く。`shop_id` はホスト名・トークン・セッションからだけ決める。ポッドの中で、ショップごとの同時実行と速さの上限を置く |
 | [0004](../decisions/0004-inventory-reservation-model.md) | 在庫は拠点ごとの行を Aurora の正本にし、支払いの開始で期限つきの引き当て、注文の作成で確定にする。「売り越さない」品目は CHECK 制約で守る。熱い品目は在庫を複数の枠の行に分ける（`available`・`reserved`・`committed` は枠の行。ADR-0020 で具体にした） |
@@ -287,7 +287,7 @@ flowchart TB
 - **ボット**：許可証の使い回し、多数の端末と IP アドレス。許可証は 1 回だけ・買い手のセッションに結び付け、WAF の Bot Control とチャレンジ、1 人あたりの数の上限、配送先・決済の手段の重複の検出で抑える（flash-sales-and-queueing の領域）。
 - **キャッシュの漏れと古さ**：鍵にショップ・通貨・言語のどれかが抜けると、他のショップ・他の通貨のページが出る。ログインした買い手の個人の情報をキャッシュする事故。鍵の組み立てを 1 つの関数にし、個人の値をキャッシュするページに入れない規則と検査で抑える（storefront-api-and-caching の領域）。
 - **テーマの言語の悪用**：無限のループ、巨大な出力、深い入れ子、データの読み出しの嵐、XSS。言語の意味の上限、既定のエスケープ、ファジングで抑える（[ADR-0007](../decisions/0007-theme-language-design.md)）。
-- **砂場の脱出と遅さ**：Wasmtime の不具合、ホストの関数の誤り、燃料の上限の誤り。WASI なし、ホストの関数を持たない形、別のプロセスと権限のない IAM、脱出の試験、Wasmtime の更新の流れで抑える（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）。
+- **サンドボックスの脱出と遅さ**：Wasmtime の不具合、ホストの関数の誤り、燃料の上限の誤り。WASI なし、ホストの関数を持たない形、別のプロセスと権限のない IAM、脱出の試験、Wasmtime の更新の流れで抑える（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）。
 - **ショップの移し替えの誤り**：変更の取りこぼし、切り替えの間の二重の書き込み。書き込みの停止の印をポッドの DB に置き、行の数とチェックサムの照合の後にだけ切り替える（[ADR-0002](../decisions/0002-pods-and-shop-placement.md)）。
 - **税と割引の端数**：税率の混ざる注文の割引の按分、返品の税の戻し、通貨の換算と丸め。参照の計算との性質ベーステストで抑える（taxes-and-invoices、discounts-engine の各領域）。
 - **法令**：法務の確認待ちの事項がある（[intent.md](../intent.md) の「法務の確認待ち」の L1〜L11）。結論が出るまで、そこに挙げた Epic の spec を承認しない。
@@ -364,7 +364,7 @@ Epic と Story の計画は [roadmap.md](../roadmap.md) にある（PM が持つ
 | E12 | Storefront API とキャッシュ、SEO |
 | E13 | フラッシュセール：待合室、許可証、ボット対策、隔離のポッド |
 | E14 | アプリの基盤：OAuth、Admin API、Webhook、アプリの課金 |
-| E15 | 関数の砂場 |
+| E15 | 関数のサンドボックス |
 | E16 | 検索とおすすめ |
 | E17 | 管理画面・スタッフ・権限・監査 |
 | E18 | 本番の準備と GA の判定：負荷試験、フラッシュセールの試験、DR の訓練、外部のペンテスト |

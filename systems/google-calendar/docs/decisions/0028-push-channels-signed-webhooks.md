@@ -41,11 +41,13 @@ date: 2026-10-04
 - 上限：（アプリ, 利用者）100、1 カレンダー 50、テナント 10,000。
 - 通知：本文なしの `POST`。`<Brand>-Channel-Id`、`<Brand>-Channel-Token`、`<Brand>-Channel-Expiration`、`<Brand>-Resource-Id`、`<Brand>-Resource-Uri`、`<Brand>-Resource-State`、`<Brand>-Message-Number`、`<Brand>-Signature: t=<UNIX 秒>,v1=<hex>`。
 - 署名：`HMAC-SHA256(signingSecret, t + "." + Channel-Id + "." + Resource-Id + "." + Resource-State + "." + Message-Number)`。受け手は `t` が 5 分以内かを確かめる。秘密の入れ替えは経路の作り直しで行う。
-- まとめ：経路ごとに待ちの送りは 1 つ。1 秒に 1 回まで。番号は送りごとに 1 増え、再試行では変わらない。
+- まとめ：経路ごとに待ちの送りは 1 つ（経路の行の `pending_seq` と `sent_seq` で表す）。1 秒に 1 回まで。番号は送りごとに 1 増え、再試行では変わらない。
 - 成功は本家と同じ 5 つの状態。`429`・`5xx`・時間切れ・接続の失敗・`3xx`・他の `4xx` は再試行：10 秒、30 秒、2 分、10 分、30 分、以後 1 時間ごと（±10%）。`Retry-After` は 1 時間まで従う。24 時間失敗し続けたら `stopped_failing` にし、アプリの登録者に知らせる。
 - 送る直前に `can(user, read, 対象)`、アプリの認可と範囲、組織の方針を確かめる（60 秒の写し）。外れたら `not_exists` を 1 回送って `stopped_revoked`。
 - 送りは egress の経路から。リダイレクトを追わない。接続 3 秒・全体 10 秒で切る。
 - 最初の送りは変更から p95 30 秒（NFR-012）。
+
+> 2026-12-24 の注記：経路のあるカレンダーの集合と、送りの待ちを、Valkey に置いていた。同じ日に「集合がそろっている印」を足したが、Valkey の 1 台だけが替わって最後の書き込みが消えると、印が残ったまま集合だけが欠け、通知が黙って止まった。どちらも DB の経路の行で見る形に改めた（[api-and-push.md](../architecture/api-and-push.md) の 7.3 節）。 あわせて、DB を読み書きする係（`worker-push`）と、外へ送る係（`push-sender`）を分けた。前は、DB に触れない場所にいる送り係が、経路の行を読み書きすることになっていた。
 
 ### 他の案を選ばなかった理由
 

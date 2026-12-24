@@ -5,7 +5,7 @@
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
 | `oauth_apps` | `public`、RLS の外 | 開発者の画面（`auth`）、`webhook-sender`（`webhook_state`） |
-| `oauth_grants`・`oauth_tokens`・`oauth_codes` | `public`、RLS の外 | `auth`（OAuth の認可サーバー） |
+| `oauth_grants`・`oauth_tokens`・`oauth_codes` | `public`、RLS の外 | `auth`（OAuth の認可サーバー）。`oauth_grants` の `hook_*` の 2 列だけは `webhook-fanout`・`webhook-sender` |
 | `team_app_policies` | テナントの表 | 管理の API |
 | `webhook_deliveries` | `public`、RLS の外 | `webhook-sender` |
 | `export_jobs` | テナントの表 | `api`・`link`（作成）、`api`（`export-results` を受けて状態） |
@@ -57,6 +57,8 @@ erDiagram
         uuid app_id PK
         text scopes
         uuid app_folder_ns_id
+        bigint hook_seq
+        bigint hook_sent_seq
         timestamptz created_at
         timestamptz revoked_at
     }
@@ -151,9 +153,11 @@ erDiagram
 | `app_folder_ns_id` | `uuid` | NULL | — | アプリのフォルダーの名前空間（`kind = 'app_folder'`。トークンの `root_ns` をここに固定） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | 取り消しで、すべてのトークンを無効にし、Webhook の対象から外す |
+| `hook_seq` | `bigint` | NOT NULL | `0` | このアカウントに変更があるたびに 1 上げる（1 秒の窓。Webhook を持つアプリだけ） |
+| `hook_sent_seq` | `bigint` | NOT NULL | `0` | アプリに知らせ終えた `hook_seq`。小さい間は「未送」 |
 
 - キー：PK `(account_id, app_id)`。FK `app_id` → `oauth_apps`。
-- 索引：`(app_id, account_id) WHERE revoked_at IS NULL` — Webhook の扇（名前空間を読める主体 ∩ Webhook を持つアプリの認可）。
+- 索引：`(app_id, account_id) WHERE revoked_at IS NULL` — Webhook の扇（名前空間を読める主体 ∩ Webhook を持つアプリの認可）。`(app_id, account_id) WHERE hook_seq > hook_sent_seq` — 未送のアカウント。
 - 保持：取り消しから 1 年（この文書で決めた）。S1 の量：約 50 万行。
 
 ### 2.3 `oauth_tokens`
@@ -191,6 +195,7 @@ erDiagram
 | `scopes` | `text[]` | NOT NULL | — | |
 | `code_challenge` | `text` | NOT NULL | — | PKCE の `S256` の値（`plain` を受けない） |
 | `redirect_uri` | `text` | NOT NULL | — | |
+| `auth_epoch` | `bigint` | NOT NULL | — | ログインの手段を確かめた時の `accounts.auth_epoch`。交換の時に、今の値と違えば拒む（[accounts-and-teams.md](../accounts-and-teams.md) の 5.4 節） |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 10 min` | |
 | `used_at` | `timestamptz` | NULL | — | 2 回目の使用で、そのコードから出したトークンを無効にする |
 
@@ -232,7 +237,7 @@ Webhook の送りの記録（[ADR-0040](../../decisions/0040-signed-webhooks-del
 
 - キー：PK `delivery_id`。FK `app_id` → `oauth_apps`。
 - 索引：`(app_id, created_at)` — 開発者の画面、送りの失敗の続き。`(next_attempt_at) WHERE result = 'retrying'` — 再試行。
-- 未送のアカウントの集合そのものは Valkey の `wh:pending:<app_id>`（[stores.md](stores.md) の 2 節）。
+- 未送のアカウントは、`oauth_grants` の `hook_seq > hook_sent_seq` の行（2.2 節）。
 - 保持：30 日。S1 の量：約 3,000 万行。
 
 ### 2.7 `export_jobs`

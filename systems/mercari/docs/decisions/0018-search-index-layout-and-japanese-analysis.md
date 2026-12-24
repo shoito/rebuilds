@@ -3,7 +3,7 @@ status: accepted
 date: 2026-10-10
 ---
 
-# ADR-0018: 索引 `listings_v<n>` は S1 で主シャード 8・写し 1。題名は Sudachi の C の単位・B の単位・2-gram の欄を持ち、かなの揃えは 2-gram の欄だけ。ブランドは別名を展開して持つ。書き込みは `external_gte` と出品の `version`。売れた品は 365 日で消す。一致の定義 `match_v1` を検索と保存した検索で共有する
+# ADR-0018: 索引 `listings_v<n>` は S1 で主シャード 8・写し 1。題名は Sudachi の C の単位・B の単位・2-gram の欄を持ち、かなの揃えは 2-gram の欄だけ。ブランドは別名を展開して持つ。書き込みは `external_gte` と、出品と売り手の状態の番号の和。売れた品は 365 日で消す。一致の定義 `match_v1` を検索と保存した検索で共有する
 
 詳細は [search-and-discovery.md](../architecture/search-and-discovery.md) の 4・5 節。
 
@@ -38,10 +38,13 @@ date: 2026-10-10
 
 - 欄：`title`（`ja_c`）、`title.b`（`ja_b`）、`title.bigram`、`description`（`ja_c`、`_source` に持たない）、`brand_text`（正規化した keyword と `ja_c`）、`category_path`、`category_names`、`price`、`condition`、配送の欄、`published_at`、`sold_at`、`like_count`、`seller_tier`、`photo_quality`、`vis`、`mod_flags`、`version`。
 - S1 は主シャード 8・写し 1。`_routing` なし。S2 で販売中と売れた品の索引に分ける（ADR-0008）。
-- `search-indexer` は事象を受けたら出品を読み直して書く。措置・売り切れ・停止・削除・取引中は優先の待ち行列で流し、`vis` の写しを先に書く。
+- 外部のバージョンは、`listings.version` と、売り手の `accounts.status_version` の和にする。
+- `search-indexer` は事象を受けたら、出品と売り手の状態を 1 つの写しで読み直して書く。措置・売り切れ・停止・削除・取引中は優先の待ち行列で流し、`vis` の写しを先に書く。
 - 売れた品は `sold_at` から 365 日で消す（`search.sold_retention_days`）。
 - 辞書の更新は新しい索引への作り直しと別名の付け替えで行い、四半期に 1 回まで。
 - `match_v1`：問い合わせの C の単位の語のどれも、出品の全欄の C の単位の語にあるか、その語の B の単位の語がすべて題名・ブランドの B の単位の語にある（語の一致）。検索は語の一致か 2-gram の一致、保存した検索は語の一致だけ。
+
+> 2026-12-24 の注記：a の番号を、出品の `version` だけから、売り手の状態の番号を足した値に改めた。売り手の停止は出品の `version` を上げないので、停止の前に読んだ文書が同じ番号で後から届くと、停止した売り手の出品が検索に戻る順番があった（使い捨てのモデルで確かめた。[design-log.md](../architecture/design-log.md)）。
 
 ### 他の案を選ばなかった理由
 

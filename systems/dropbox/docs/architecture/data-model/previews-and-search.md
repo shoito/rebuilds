@@ -77,7 +77,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `ns_id` | `uuid` | NOT NULL | — | |
 | `rev_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | 大きさ・頁：`thumb64`・`thumb256`・`thumb1024`・`preview2048`・`page0001`〜`page0300`・`text` |
+| `kind` | `text` | NOT NULL | — | 大きさ・ページ：`thumb64`・`thumb256`・`thumb1024`・`preview2048`・`page0001`〜`page0300`・`text` |
 | `renderer_version` | `integer` | NOT NULL | — | 変換器を直したら上げる |
 | `state` | `text` | NOT NULL | `'queued'` | `queued`・`rendering`・`ready`・`failed` |
 | `reason` | `text` | NULL | — | `too_large`・`too_many_pixels`・`timeout`・`oom`・`output_too_large`・`bomb`・`unsupported`・`input_mismatch`・`crash` |

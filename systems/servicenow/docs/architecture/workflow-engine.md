@@ -127,7 +127,10 @@ Node = { type, next?: <node_id>, ...type ごとの設定 }
 - **レコードのトリガーは、保存のトランザクションの中で評価する**（[data-dictionary-and-tables.md](data-dictionary-and-tables.md) の 5 節の 9 段）。有効なフローのうち、テーブル（祖先を含む）と操作が合うものの条件を、保存の前後の値で評価し、合えば `flow_run`（`state = pending`）と、今すぐのタイマー（`kind = run_step`）を同じトランザクションで作る。保存がコミットされれば実行はちょうど 1 つでき、巻き戻れば実行もない。
 - トリガーの評価は式の評価だけで、DB を読まない（保存の値と主体の属性だけを使う）。1 回の保存で評価するトリガーは 50 まで（テーブルごとの有効なトリガーの上限。8 節）。
 - **条件の待ちの照合も、保存のトランザクションの中で行う。** `wait_condition` のステップは、`flow_wait(tenant_id, table_id, record_id, run_id, node_id)` の行を持つ。保存のとき、そのレコードの `flow_wait` の行を索引で引き、条件を評価し、真なら今すぐのタイマーを作る。待ちのために定期的にレコードを読み直さない。
+- **待ち始めるときは、先に対象のレコードの行を `FOR SHARE` でロックし、条件を評価する。** すでに真なら、待たずに次へ進む。偽なら、同じトランザクションで `flow_wait` の行を書く。
 - 原因の連鎖：保存が別のフロー・ルールから来たとき、`cause_depth`（原因の深さ）と `cause_chain`（原因のフローの ID の集合）を受け継ぐ。`cause_depth` が 5 を超えるか、同じフローが `cause_chain` にあれば、そのトリガーは実行を作らず、`flow_trigger_suppressed` を記録する（無限の連鎖を防ぐ。8 節）。
+
+> 2026-12-24 の注記：前は、待ち始めるときにレコードを見なかった。すでに真になっていた条件は、次の保存か期限まで気付かれなかった。
 
 ## 5. 実行とタイマー（[ADR-0015](../decisions/0015-flow-execution-and-timers.md)）
 
@@ -143,6 +146,7 @@ Node = { type, next?: <node_id>, ...type ごとの設定 }
 - `timer` は [ADR-0004](../decisions/0004-workflow-and-sla-engine.md) の 1 つの表で、フロー・承認・SLA・当番の呼び出しが共有する。索引は `(shard, due_at)` と `(tenant_id, target_id)`。
 - 種類の追加（統合で決めた）：`page_escalation` は当番の呼び出しの段の進み（[assignment-and-on-call.md](assignment-and-on-call.md) の 6.3 節。優先度 0）、`bulk_step` は `bulk_job` の次の 100 件の処理（5.3 節。優先度 3）。種類を足すときは、8.2 節の表と観測のヒストグラムの種類のラベル（[observability.md](observability.md) の 3.3 節）を同じ PR で足す。
 - `target_version`：タイマーを作ったときの対象（実行・承認・SLA の計時）のバージョン。発火のときに対象のバージョンと違えば、何もせず消す（古いタイマー）。
+- 対象の遷移でタイマーを消すときは、ロックの取れた行だけを消す（`FOR UPDATE SKIP LOCKED`）。発火はタイマー、対象の順にロックを取り（5.3 節）、遷移はその逆の順に取るので、待つと互いに止まる。残ったタイマーは、バージョンが違うので捨てられる（2026-12-24 に追加）。
 
 ### 5.2 実行のステートマシン
 
@@ -178,7 +182,7 @@ DT-FLOW-002（実行の遷移）：
 | # | 今の状態 | 事象 | 次の状態 | 同じトランザクションで書くもの |
 | --- | --- | --- | --- | --- |
 | 1 | `pending`・`running` | `run_step` のタイマーの発火、次のノードが待たない | `running` | ノードの効果、`flow_step`、次の `run_step` のタイマー |
-| 2 | `pending`・`running` | 同上、次のノードが待つ | `waiting` | 待ちの行・タイマー、`flow_step`（`waiting`） |
+| 2 | `pending`・`running` | 同上、次のノードが待つ（`wait_condition` は、条件がまだ偽のとき。4 節） | `waiting` | 待ちの行・タイマー、`flow_step`（`waiting`） |
 | 3 | `pending`・`running` | 同上、次がない・`end` | `completed` | 出力、親の実行への通知のタイマー |
 | 4 | `pending`・`running` | ノードの失敗、`error_handler` あり | `running` | `flow_step`（`failed`）、`error_handler` への `run_step` |
 | 5 | `pending`・`running` | ノードの失敗、`error_handler` なし | `failed` | `flow_step`（`failed`）、失敗の通知 |
@@ -250,6 +254,7 @@ worker loop（shard ごと）:
 - 親のクラスのルールは子のクラスにも効く。順序は `order` の昇順、同じなら親のクラスのルールが先、さらに同じなら `stable_key` の順。
 - 条件と値は式の言語で書く。`before_save` の条件は、変わったフィールド（`changes.<field>`）と前の値（`previous.<field>`）を読める。
 - 組み込みのルール（例：状態が「解決」になったら `resolved_at` を入れる）も同じ仕組みで持つ（コードのバージョンに含む）。
+- **`async` のルールは、事象とルールの組ごとに 1 回だけ行う。** 効果と同じトランザクションで `idempotency_key` の行（`client_id` はルールの ID、`key` は事象の ID）を書き、すでにあれば何もしない。SQS は同じ事象を 2 回届けうる。前は決めておらず、2 回目の配送で同じインシデントが 2 つできた（2026-12-24 に追加）。
 
 ### 6.2 連鎖と上限
 
@@ -374,7 +379,7 @@ DT-APR-001（回答できるか）：
 - この問い合わせはテナントをまたいで `timer` を読むので、`engine_scheduler` のロールの `SECURITY DEFINER` の関数 `claim_due_timers` の中だけで行い、`(timer_id, tenant_id)` だけを返す（5.3 節、[ADR-0054](../decisions/0054-shared-reference-rows-and-cross-tenant-roles.md)）。関数はアプリのロールから直接呼べず、engine のワーカーの接続だけが使う。
 
 ```sql
-CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int)
+CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int, p_skip uuid[] DEFAULT '{}')
   RETURNS TABLE (timer_id uuid, tenant_id uuid)
   LANGUAGE sql STABLE SECURITY DEFINER AS $$
   SELECT id, tenant_id FROM (
@@ -382,6 +387,7 @@ CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int)
            row_number() OVER (PARTITION BY tenant_id ORDER BY priority, due_at) AS rn
     FROM timer
     WHERE shard = ANY(p_shards) AND due_at <= now()
+      AND tenant_id <> ALL(p_skip)               -- この回で 20 件に達したテナント
     ORDER BY priority, due_at
     LIMIT 2000                                   -- 候補の窓
   ) c
@@ -391,8 +397,10 @@ CREATE FUNCTION claim_due_timers(p_shards int[], p_limit int)
 $$;
 ```
 
-- 大きなテナントの大量のタイマー（月末の一括の処理）が、小さなテナントの発火を待たせない。窓（2,000 件）の外のテナントは、次の回に取られる。窓の大きさと取り分は E4 の計測で決める。
-- `shard` は `hash(tenant_id, target_id) mod 64`。ワーカーの数に応じて、担当の `shard` を分ける（担当はワーカーの起動のときに Valkey のリースで決め、リースが切れたら他のワーカーが引き継ぐ。取得は `SKIP LOCKED` なので、担当が重なっても二重の処理にはならない）。
+- 大きなテナントの大量のタイマー（月末の一括の処理）が、小さなテナントの発火を待たせない。**100 件に満たなければ、取った分を処理した後、20 件に達したテナントを `p_skip` に足して、同じ回の中でもう一度呼ぶ。** 合わせて 100 件になるか、20 件に達したテナントが出なくなったら、その回を終える（次の回は `p_skip` を空にする）。窓の大きさと取り分は E4 の計測で決める。
+- `shard` は `hash(tenant_id, target_id) mod 64`。ワーカーの数に応じて、担当の `shard` を分ける（担当はワーカーの起動のときに Valkey のリースで決め、リースが切れたら他のワーカーが引き継ぐ。取得は `SKIP LOCKED` なので、担当が重なっても二重の処理にはならない）。**Valkey に届かないワーカーは、すべての `shard` を担当する。**
+
+> 2026-12-24 の注記：前は、窓の外のテナントは「次の回に取られる」と書いていた。窓は取り分より先に切るので、1 つのテナントの期限の来たタイマーが 2,000 件を超えると、その分がなくなるまで（1 万件なら約 400 回）ほかのテナントが取られなかった。Valkey が落ちたときの担当も書いておらず、リースが切れると誰もタイマーを取らなかった。
 
 ## 9. 完了した実行の保持
 
@@ -435,7 +443,7 @@ $$;
 - **PROP-FLOW-004（バージョンの固定）**：任意の実行の途中で任意の回数だけ新しいバージョンを公開しても、その実行が動かすノードは、開始したときのバージョンのノードだけ。
 - **PROP-FLOW-005（止まらない）**：任意の事象の列の後で、INV-FLOW-001 が成り立つ。
 - **PROP-FLOW-006（停止）**：任意の公開できたフローの文書で、実行が動かすノードの数は、ノードの数と `for_each` の上限から決まる有限の値を超えない。
-- **PROP-FLOW-007（公平）**：任意のテナントごとのタイマーの数の偏りで、1 回の取得に 1 つのテナントのタイマーは 20 件を超えず、期限の来たタイマーを持つテナントは有限の回の取得で必ず取られる。
+- **PROP-FLOW-007（公平）**：任意のテナントごとのタイマーの数の偏りで、1 回の取得に 1 つのテナントのタイマーは 20 件を超えず、期限の来たタイマーを持つテナントは有限の回の取得で必ず取られる。1 つのテナントの期限の来たタイマーがどれだけ多くても、ほかのテナントのタイマーは同じ回で取られる（その回が 100 件に達したときを除く）。
 
 ### 12.3 障害注入（E4 の必須のチェック。E12 で本番の構成でも行う）
 
@@ -504,7 +512,7 @@ $$;
 ### quality.md
 
 - 障害注入の試験の結果：遷移の欠落・二重の反映 0 件（K3、NFR-004）。
-- タイマーの遅れの p50・p99（種類別・優先度別）。平日 9 時の山の値。
+- タイマーの遅れの p50・p99（種類別・優先度別）。平日 9 時のピークの値。
 - 止まった実行の回収の件数（常に 0 が目標）。
 - 実行の失敗の割合（理由別：式、上限、外の呼び出し）。
 - トリガーの抑えの件数（連鎖の深さ、同じフローの再起動、実行の数の上限）。

@@ -14,8 +14,8 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | --- | --- | --- | --- | --- | --- |
 | `listing:{listing_id}:snap` | HASH（`status`、`version`、`price`） | 1 日（事象で上書き） | 出品の写し（購入の前の確かめ） | outbox の消費者・購入のコミットの後に `transactions` が書く。`transactions` が読む | [ADR-0026](../../decisions/0026-hot-listing-purchase-admission.md) |
 | `purchase:{listing_id}` | 文字列（勝った購入の試行の ID） | 15 秒 | 先着の印。`SET NX PX 15000`。取り消しのコミットの後に、値が自分の ID のときだけ消す（Lua） | `transactions` | [ADR-0002](../../decisions/0002-transaction-state-machine-and-single-purchase.md)、ADR-0026 |
-| `vis:{listing_id}` | HASH（`status`、`mod`、`seller_state`、`version`、`sentinel`） | 7 日（事象で上書き） | `listingVisible()` の写し | `search-indexer`（優先）が書く。`search-api`・`notifier-decide`・`alert-digester`・`transactions` が読む | [ADR-0007](../../decisions/0007-single-tenant-and-party-visibility.md) |
-| `sess:{token_hash}` | HASH（`user_id`、`device_id`、`strength`、`signed_in_at`、`session_id`） | 15 分 | `sessions` の写し | `identity` が書いて消す。`app-api` が読む | [ADR-0066](../../decisions/0066-sign-in-sessions-and-devices.md) |
+| `vis:{listing_id}` | HASH（`status`、`mod`、`seller_state`、`version`、`sentinel`） | 7 日（事象で上書き） | `listingVisible()` の写し。`version` は検索の文書と同じ番号で、小さい番号では上書きしない | `search-indexer`（優先）が書く。`search-api`・`notifier-decide`・`alert-digester`・`transactions` が読む | [ADR-0007](../../decisions/0007-single-tenant-and-party-visibility.md) |
+| `sess:{token_hash}` | HASH（`user_id`、`device_id`、`strength`、`signed_in_at`、`session_id`） | 15 分 | `sessions` の写し。作る間は「作りかけ」の印（5 秒。[accounts-and-devices.md](../accounts-and-devices.md) の 5.2 節） | `identity` が書いて消す。`app-api` が読む | [ADR-0066](../../decisions/0066-sign-in-sessions-and-devices.md) |
 | `sms:rl:phone:{phone_hmac}:{yyyymmdd}`・`sms:rl:ip:{ip_hmac}:{yyyymmddhh}`・`sms:rl:dev:{device_id}:{yyyymmdd}` | 数 | 窓の終わり ＋ 1 時間 | SMS の上限（1 番号 1 日 5、1 IP 1 時間 10、1 端末 1 日 10） | `identity` | この文書 |
 | `rl:{action}:{subject_hash}:{window}` | 数 | 窓 ＋ 1 分 | 速さの上限（検索 1 人 1 分 120、写真 1 人 1 時間 300、通報 1 人 1 日 50、保存した検索の変更 1 人 1 分 10 など） | `app-api` | この文書 |
 | `price:current` | 文字列（`{stats_version}:{date}`） | なし | 今の価格の提案の名前空間 | `ml-inference` が付け替える | [ADR-0016](../../decisions/0016-price-suggestion-from-sold-percentiles.md) |
@@ -31,10 +31,10 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | `ntf:digest:{user_id}` | LIST（通知の ID） | 24 時間 | 静かな時間・窓で止めた通知 | `notifier-decide` | ADR-0064 |
 | `ntf:win:{user_id}:{collapse_hmac6}` | 文字列 | 窓の長さ（1 分・5 分・1 時間） | 同じまとめの鍵の窓の印 | `notifier-decide` | この文書 |
 | `ntf:dev:{device_id}:{yyyymmddhhmm}` | 数 | 2 分 | 1 端末 1 分 20 通 | `notifier-send` | この文書 |
-| `psp:cb:{provider}:{method}` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済の遮断器（1 分で 20% 超、30 秒止める） | `payments` | この文書（[payments-and-escrow.md](../payments-and-escrow.md) の 6.2 節） |
+| `psp:cb:{provider}:{method}` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済のサーキットブレーカー（1 分で 20% 超、30 秒止める） | `payments` | この文書（[payments-and-escrow.md](../payments-and-escrow.md) の 6.2 節） |
 
 - Valkey が使えないとき：購入はタスクの中のセマフォ（4）と `lock_timeout` 200ms、セッションは core の読み出しの写し、`vis` は索引の `vis` と core、保存した検索は照合を止めて SQS に溜める、通知の `engagement` は後で再試行（[infrastructure.md](../infrastructure.md) の 7.4 節）。
-- 大阪：平常は空。切り替えで core から作り直す（`sess`、`vis`、`listing:*:snap`、`ss:*`）。
+- 大阪：平常は空。切り替えで core から作り直す（`sess`、`vis`、`listing:*:snap`、`ss:*`）。東京へ戻す時も、東京に残った中身は使わず、空にして作り直す。
 
 ## 2. 写真の配信の URL
 
@@ -58,7 +58,7 @@ ElastiCache（Valkey）のクラスタモード。S1 は 2 シャード（[infra
 | `exports` | `{request_id}/…` | 法令の照会への回答などの書き出し | `kms-ops-exports` | 90 日 | 写さない |
 | `opensearch-snapshots` | ドメインのスナップショット | 索引の写し | SSE-KMS | 14 日 | CRR |
 | `ml-models` | `{model}/{version}/…` | 署名つきのモデル | SSE-KMS | 残す | CRR |
-| log-archive の `audit` | `audit/<cluster>/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | 監査の事象の鎖つきの束（各行に `prev_hash`） | `kms-audit` | 7 年（Object Lock のコンプライアンスのモード） | CRR |
+| log-archive の `audit` | `audit/<cluster>/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | 監査の事象の鎖つきのまとまり（各行に `prev_hash`） | `kms-audit` | 7 年（Object Lock のコンプライアンスのモード） | CRR |
 
 - `records` は、領域の文書の `payments/inbox/`・`shipping/inbox/`・`ledger/statements/`・`payouts/zengin/` の置き場所を 1 つのバケットにまとめたもの（D-25）。接頭辞ごとに KMS の鍵と書ける役割を分ける（バケットの政策）。
 - `photos-incoming` の元の写真は、変換の後 24 時間で消す。審査で元が要るときは `large` を使う（[ADR-0012](../../decisions/0012-photo-pipeline-and-perceptual-hashes.md)）。
@@ -78,12 +78,12 @@ outbox の行（[ops.md](ops.md) の 2.1 節）を `relay` が次の JSON にし
   "aggregate": { "type": "transaction", "id": "0192…", "version": 7 },
   "occurred_at": "2026-10-24T08:00:00.123Z",
   "trace_parent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
-  "payload": { "listing_id": "0192…", "seller_id": "0192…", "buyer_id": "0192…", "price": 3000, "fee_table_version": 7, "shipping_rate_table_version": 3 }
+  "payload": { "listing_id": "0192…", "seller_id": "0192…", "buyer_id": "0192…", "price": 3000, "psp_amount": 3000, "fee_table_version": 7, "shipping_rate_table_version": 3 }
 }
 ```
 
 - SNS の話題はクラスタごとに 1 つ（`core-events`・`ledger-events`・`content-events`）。メッセージの属性 `topic` で、消費者のキューの購読が絞る（フィルターの政策）。
-- 標準の SNS・SQS（少なくとも 1 回、順序の保証なし）。消費者は `id` で冪等にし、`aggregate.version` で古い事象を捨てる。
+- 標準の SNS・SQS（少なくとも 1 回、順序の保証なし）。消費者は `id` で冪等にし、`aggregate.version` で古い事象を捨てる。お金の事象を読む `ledger-in` だけは古い事象を捨てず、仕訳の冪等キーで 1 回に保つ（[ledger-and-proceeds.md](../ledger-and-proceeds.md) の 5.4 節）。
 - 互換：欄を足すのは互換。欄の削除・意味の変更は新しい `schema_version` を両方出す（[delivery.md](../delivery.md) の 5.3 節）。
 
 ### 4.2 話題
@@ -102,15 +102,17 @@ outbox の行（[ops.md](ops.md) の 2.1 節）を `relay` が次の JSON にし
 | --- | --- | --- | --- |
 | `media-process` | S3 の `photos-incoming` の作成の通知 | `media-processor` | — |
 | `search-index` | `listing.*`（下を除く）、`reputation.tier_changed`、`catalog.published` | `search-indexer` | 最古の年齢 5 秒で警告 |
-| `search-index-priority` | `listing.status_changed`（措置・売り切れ・停止・削除・取引中）、`moderation.action_applied` | `search-indexer`（優先のタスク） | `vis:*` を先に書く |
+| `search-index-priority` | `listing.status_changed`（措置・売り切れ・停止・削除・取引中）、`account.status_changed`（売り手の全出品を書き直す） | `search-indexer`（優先のタスク） | `vis:*` を先に書く |
 | `saved-search-match` | `listing.published`、`listing.price_dropped` | `saved-search-matcher` | — |
 | `ts-screen` | `listing.published`・`listing.updated`、`photo.ready`、`comment.created`、`rating.published`、`abuse_filter.signal`、`chargeback.opened` | `trust-safety`（非同期の段） | — |
 | `ts-actions` | `moderation.action_applied`・`reversed` | `listings`・`identity`・`messaging`・`ratings`・`ledger`（保留の依頼）・`transactions`（取り消しの依頼）の適用の消費者 | 消費者ごとに別のキュー（`ts-actions-<service>`） |
-| `ledger-in` | `transaction.created`・`paid`・`completed`・`cancelled`・`dispute_resolved`、`chargeback.*`、`payment.orphan_received` | `ledger` | 仕訳の冪等キーで 1 回 |
+| `ledger-in` | `transaction.paid`・`completed`・`cancelled`・`payment_expired`・`dispute_resolved`、`chargeback.*`、`payment.orphan_received` | `ledger` | 仕訳の冪等キーで 1 回。払ったお金がそろうまで、取引を終える事象は処理済みにしない。残高の `hold_balance` は、事象でなく同期の呼び出しで書く |
 | `payments-in` | `ledger.refund_due` | `payments` | — |
-| `shipping-in` | `transaction.created`・`cancelled`・`dispute_resolved`、`legal_hold.*` | `shipping` | 住所の写し、受け付けの取り消し |
+| `shipping-in` | `transaction.created`・`cancelled`・`dispute_resolved`、`legal_hold.*` | `shipping` | 住所の写し。取り消した取引に受け付けが残っていれば閉じる（ふつうは、取り消す前に閉じてある。[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 6.4 節） |
 | `ntf-security`・`ntf-transactional`・`ntf-engagement`・`ntf-announcement` | 通知の種類の一覧（[notifications.md](../notifications.md) の 4.2 節） | `notifier-decide` | 級ごとに消費者のプールを分ける |
 | `kyc-inbox` | eKYC の Webhook の受け口 | `identity` | 9 節 |
+| `session-cache` | `session.revoked`、`account.status_changed` | `identity` | 取り消したトークンの鍵（`sess:`）を、もう一度消す |
+| `payouts-in` | `account.status_changed`（`locked` が真のものだけ） | `payouts` | まだまとめていない振込の申請を取り消す（[payouts-and-points.md](../payouts-and-points.md) の 4.2 節） |
 | `payment-inbox`・`carrier-inbox` | 各受け口 | `payments`・`shipping` | inbox の表の行の ID だけを運ぶ |
 | 各 `*-dlq` | — | 運用 | 4 日（SQS の保持の最大は 14 日。DLQ は 14 日） |
 

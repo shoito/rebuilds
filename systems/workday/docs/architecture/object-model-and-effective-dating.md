@@ -74,7 +74,7 @@ interface FacetSpec<F> {
 | 1 つの差分の項目の数 | facet の項目の数まで | 差分は facet を越えない |
 | 1 つの業務プロセスの案件が書く差分 | 200 件まで | 一括の変更は親子の案件に分ける（[business-process-engine.md](business-process-engine.md) の 9 節） |
 | 1 つの主体・facet の差分の件数 | 警告 2,000 件、拒否 10,000 件 | 畳み込みの時間を抑える。超えたら運用で確かめる |
-| 遡及の警告の窓 | 確定した給与の期間にかかるすべて | 給与の遡及の候補（[payroll-engine.md](payroll-engine.md)） |
+| 遡及の警告の窓 | もう始まった給与の期間にかかるすべて | 給与の遡及の候補（[payroll-engine.md](payroll-engine.md)） |
 | 過去日付の変更の上限（業務プロセスの権限なし） | 90 日前まで | それより前は `retro_override` の権限を要する（[security-model.md](security-model.md) の 4.3 節） |
 
 ## 4. テーブルの形（[ADR-0006](../decisions/0006-temporal-table-triplet-and-fold.md)）
@@ -348,7 +348,7 @@ gantt
 ### 6.4 遡及の検知
 
 - 影響の範囲が今日以前にかかる畳み込みは、outbox に `temporal.retro_detected`（主体、facet、`[D, today]`、`kind`、`case_id`）を書く。
-- 給与の領域は、この事象と確定した給与の期間を突き合わせ、遡及の候補を作る（[payroll-engine.md](payroll-engine.md)）。この領域は給与の期間を知らない。
+- 給与の領域は、この事象と、もう始まった給与の期間を突き合わせ、遡及の候補を作る（[payroll-engine.md](payroll-engine.md) の 7.1 節）。この領域は給与の期間を知らない。
 - 休暇の付与、社会保険の等級、36 協定の集計も同じ事象を購読する。
 
 ## 7. 時点の問い合わせ（[ADR-0008](../decisions/0008-point-in-time-queries-and-activation-timers.md)）

@@ -33,7 +33,7 @@ Workday の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0026](0026-payroll-run-stages-and-input-snapshot.md) | 給与の実行をステートマシンにし、入力を RFC 8785 の正規の形と SHA-256 で固定して内容のアドレスで置く | accepted |
 | [0027](0027-pay-item-graph-and-formula-language.md) | 項目を段つきの依存のグラフにし、テナントの式は円・10 進・分の型を分けた式の木で書く | accepted |
 | [0028](0028-retro-deltas-and-bonus-runs.md) | 遡及は確定した期間の計算し直しとの差を当期の行にし、エンジンの違いによる差は止め、賞与は前月の確定を前提にする | accepted |
-| [0029](0029-parallel-run-and-compute-partitioning.md) | 計算を決まった束ごとに ECS のタスクで行い、並行稼働は許容の幅なしで差を分類して切り替えを判定する | accepted |
+| [0029](0029-parallel-run-and-compute-partitioning.md) | 計算を決まったバッチごとに ECS のタスクで行い、並行稼働は許容の幅なしで差を分類して切り替えを判定する | accepted |
 | [0030](0030-rule-table-ingestion-and-verification.md) | 規則表を適用の鍵つきのバージョンで持ち、元のファイルのハッシュと 2 人の独立の照合を経て公開する | accepted |
 | [0031](0031-income-tax-withholding.md) | 源泉所得税の欄と表を決定表で選び、甲欄の月額表は表引きと電算機特例を会社の設定で選ぶ | accepted |
 | [0032](0032-social-insurance-premiums-and-standard-remuneration.md) | 社会保険料は健康保険の側と厚生年金をそれぞれ 1 回だけ丸め、控除の月は前月分を既定にし、等級の改定は候補だけを示す | accepted |
@@ -41,7 +41,7 @@ Workday の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0034](0034-overtime-premiums-and-proration.md) | 割増賃金は法定の最低の倍率を下限にし、端数の処理は通達の形の中からテナントが選び、欠勤控除は切り捨てる | accepted |
 | [0035](0035-bank-transfer-files.md) | 振込は支払の指示から決定的に作る全銀協の形式のファイルにし、承認はファイルのハッシュに結ぶ | accepted |
 | [0036](0036-payslips-wage-ledger-and-e-delivery-consent.md) | 明細は確定の結果から作る変わらない文書にし、電子交付は承諾の台帳で持ち、賃金台帳は射影にする | accepted |
-| [0037](0037-payroll-journal-export.md) | 給与の仕訳を実行の段ごとに釣り合う追記のみの記録にし、部門と勘定に集計して連番の束で出力する | accepted |
+| [0037](0037-payroll-journal-export.md) | 給与の仕訳を実行の段ごとに釣り合う追記のみの記録にし、部門と勘定に集計して連番のバッチで出力する | accepted |
 | [0038](0038-single-responsive-spa-and-offline-clock.md) | 画面を 1 つのレスポンシブな SPA にし、打刻の画面だけをオフラインの待ち行列で持つ | accepted |
 | [0039](0039-effective-dated-views-and-change-requests.md) | 画面は時点を URL に持ち、将来の変更と保留中の案件を重ねて示し、変更の申請は有効日を必須にする | accepted |
 | [0040](0040-declarative-reports-and-analytics-store.md) | レポートを宣言の定義で持ち、同じ権限の判定を通して時点を固定して実行し、S2 は S3 の Iceberg と Athena に移す | accepted |
@@ -66,7 +66,7 @@ Workday の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0059](0059-payroll-run-slo-and-synthetic-run.md) | 給与の実行を支給日から逆算した里程標の遅れで監視し、本番の監視用のテナントで合成の給与を毎日計算して期待値と比べる | accepted |
 | [0060](0060-scheduled-peak-capacity.md) | 前もって分かる集中は暦と予定から先に広げ、給与計算とレポートにテナントの同時の上限と支給日の近さの優先を置く | accepted |
 | [0061](0061-golden-dataset-ci.md) | ゴールデンデータセットを事例ごとの入力・規則表のバージョン・期待値・確認の出所で持ち、分類の網羅を検査し、期待値の変更とコードの変更を別の PR にする | accepted |
-| [0062](0062-rule-table-release-calendar.md) | 規則表を署名した束でコードと別に出し、改正の暦で監視して適用の 5 営業日前までに公開する | accepted |
+| [0062](0062-rule-table-release-calendar.md) | 規則表を署名したバンドルでコードと別に出し、改正の暦で監視して適用の 5 営業日前までに公開する | accepted |
 | [0063](0063-payroll-flags-pinning-and-freeze-windows.md) | 給与に効くフラグとエンジンのイメージを実行ごとに固定し、テナントには影の比較の後に期間の境目で広げ、支給日の前は給与の経路のデプロイを凍結する | accepted |
 <!-- adr-index:end -->
 

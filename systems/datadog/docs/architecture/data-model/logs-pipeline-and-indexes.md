@@ -2,11 +2,11 @@
 
 [data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [logs-pipeline.md](../logs-pipeline.md)（6〜11 節）と [log-storage-and-search.md](../log-storage-and-search.md)（4.2・7 節）を正とする。決定は [ADR-0030](../../decisions/0030-log-pipeline-execution-model.md)〜[ADR-0032](../../decisions/0032-index-routing-and-derived-metrics.md)、[ADR-0033](../../decisions/0033-log-segment-format-and-tokenizer.md)。`logs-raw`・`logs`・`derived-partials` のメッセージの形は [stores.md](stores.md) の 1 節。
 
-**編集の正本と実行の形を分ける。** 組織が画面・API・Terraform で直すのは 2〜8 節の表（編集の正本）。`api` は変更のたびに、パイプライン・処理器・マスクの規則・索引・除外・ログから作るメトリクス・引きの表を 1 つの設定の束にまとめ、バージョン `N` を上げて `pipeline_config_versions` に書き、コンパイルの結果を S3 に置く。`log-processor` は束だけを読み、編集の表を読まない（[ADR-0030](../../decisions/0030-log-pipeline-execution-model.md)）。
+**編集の正本と実行の形を分ける。** 組織が画面・API・Terraform で直すのは 2〜8 節の表（編集の正本）。`api` は変更のたびに、パイプライン・処理器・マスクの規則・索引・除外・ログから作るメトリクス・引きの表を 1 つの設定のバンドルにまとめ、バージョン `N` を上げて `pipeline_config_versions` に書き、コンパイルの結果を S3 に置く。`log-processor` はバンドルだけを読み、編集の表を読まない（[ADR-0030](../../decisions/0030-log-pipeline-execution-model.md)）。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `pipeline_config_versions` | テナントの表 | `api`（束の検証とコンパイルの後） |
+| `pipeline_config_versions` | テナントの表 | `api`（バンドルの検証とコンパイルの後） |
 | `log_pipelines`、`log_processors`、`log_lookup_tables` | テナントの表 | `api` |
 | `scrub_rules` | テナントの表 | `api` |
 | `log_indexes`、`log_exclusion_filters` | テナントの表 | `api`、`rehydrator`（履歴の索引） |
@@ -118,13 +118,13 @@ erDiagram
 
 ### 2.1 `pipeline_config_versions`
 
-設定の束のバージョン（[logs-pipeline.md](../logs-pipeline.md) の 7.4 節）。行は不変。
+設定のバンドルのバージョン（[logs-pipeline.md](../logs-pipeline.md) の 7.4 節）。行は不変。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `version` | `bigint` | NOT NULL | — | 組織の中で単調に増える `N` |
-| `bundle` | `jsonb` | NOT NULL | — | 束の全体（パイプライン、処理器、マスクの規則、索引、除外、ログから作るメトリクス、引きの表の参照、`tenant_settings` のマスクの列） |
+| `bundle` | `jsonb` | NOT NULL | — | バンドルの全体（パイプライン、処理器、マスクの規則、索引、除外、ログから作るメトリクス、引きの表の参照、`tenant_settings` のマスクの列） |
 | `compiled_s3_key` | `text` | NOT NULL | — | `<cell>/<tenant_id>/config/pipelines/v<N>.bin` |
 | `compiled_xxh3` | `bytea` | NOT NULL | — | コンパイルの結果の xxh3_128（`log-processor` が読んで確かめる） |
 | `compiler_version` | `text` | NOT NULL | — | `log-pipeline` の crate のバージョン |
@@ -163,7 +163,7 @@ erDiagram
 
 - キー：`log_pipelines` PK `(tenant_id, pipeline_id)`、UK `(tenant_id, parent_pipeline_id, position)`（`NULLS NOT DISTINCT`）、FK `(tenant_id, parent_pipeline_id)` → `log_pipelines`。`log_processors` PK `(tenant_id, pipeline_id, position)`、UK `(tenant_id, processor_id)`、FK → `log_pipelines`（`ON DELETE CASCADE`）、FK `(tenant_id, lookup_table_id)` → `log_lookup_tables`。
 - トリガー：親が親を持つ行を拒む（1 段）。入れ子のパイプラインは処理器だけを持つ。
-- 並びの変更は束の全体の置き換え（`PUT pipelines`）で行い、`position` の一意は遅延の制約（`DEFERRABLE INITIALLY DEFERRED`）にする。
+- 並びの変更はバンドルの全体の置き換え（`PUT pipelines`）で行い、`position` の一意は遅延の制約（`DEFERRABLE INITIALLY DEFERRED`）にする。
 - RLS：テナントの表。S1 の量：パイプライン 約 2 万行、処理器 約 15 万行。
 
 ### 2.3 `log_lookup_tables`
@@ -199,7 +199,7 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 
 - キー：PK `(tenant_id, rule_id)`。UK `(tenant_id, position)`。
 - CHECK：`kind IN (…)`、`action IN (…)`、`(kind = 'custom') = (custom_regex IS NOT NULL)`。
-- 変更は次の束のバージョンからだけ効き、過去のログに遡らない（画面で示す）。
+- 変更は次のバンドルのバージョンからだけ効き、過去のログに遡らない（画面で示す）。
 - RLS：テナントの表。S1 の量：約 1 万行。
 
 ### 2.5 `log_indexes`
@@ -273,7 +273,7 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 
 ### 2.8 `log_facets`・`log_id_attributes`
 
-ファセット（組織あたり 1,000）と ID の属性（20 まで。`trace_id`・`span_id` は組み込み）。どちらも束に入り、セグメントの列の作り方と語の分け方に効く（[log-storage-and-search.md](../log-storage-and-search.md) の 4.1・4.2・7 節）。
+ファセット（組織あたり 1,000）と ID の属性（20 まで。`trace_id`・`span_id` は組み込み）。どちらもバンドルに入り、セグメントの列の作り方と語の分け方に効く（[log-storage-and-search.md](../log-storage-and-search.md) の 4.1・4.2・7 節）。
 
 | `log_facets` の列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

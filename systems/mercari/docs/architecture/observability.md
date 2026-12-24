@@ -60,7 +60,7 @@ runbooks の 1 節の SLI ごとの、指標と数える場所。
 
 | SLI（runbooks） | 指標 | 数える場所と方法 |
 | --- | --- | --- |
-| 購入と取引の可用性 | `purchase_requests_total{outcome}`、`txn_ops_requests_total{op,outcome}` | `transactions` の入口。`outcome` は `created`・`sold_out`・`in_progress`・`price_changed`・`insufficient_balance`・`rejected_bot`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`sold_out`〜`rejected_bot` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
+| 購入と取引の可用性 | `purchase_requests_total{outcome}`、`txn_ops_requests_total{op,outcome}` | `transactions` の入口。`outcome` は `created`・`sold_out`・`unavailable`・`in_progress`・`price_changed`・`insufficient_balance`・`rejected_bot`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`sold_out`〜`rejected_bot` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
 | 購入の速さ | `purchase_duration_seconds`（提供者の時間を除く） | `purchaseListing` の始まりから応答まで。提供者のスパンの時間を引く |
 | 負けの応答の速さ | `purchase_duration_seconds{outcome=sold_out\|in_progress}` | 同上 |
 | 検索と出品の可用性、検索の速さ | `search_requests_total{outcome}`、`search_duration_seconds`、`listing_write_requests_total{outcome}` | `search-api`、`listings` の入口 |
@@ -109,7 +109,7 @@ canary のアカウント（本番と別の資格情報）から、見張りの�
 | DB | core の書き込みの CPU、接続の使用率（70% の線）、行のロックの待ち、ledger の commit の待ち（`rds.global_db_rpo` によるもの。[infrastructure.md](infrastructure.md) の 7.2 節） |
 | 正しさ | 出品と取引、取引と台帳の照合の不一致と最後の成功からの時間（企画の日は 1 分ごと） |
 | 検索 | `search_duration_seconds`、OpenSearch の CPU とキューの拒否 |
-| 通知 | 級ごとの `notification_delay_seconds`、レーンの溜まり、静かな時間の後の散らしの山 |
+| 通知 | 級ごとの `notification_delay_seconds`、レーンの溜まり、静かな時間の後の散らしのピーク |
 | エッジ | WAF の拒否とボットのラベル、CloudFront の 5xx |
 
 - 企画の日は、このダッシュボードを開始の 1 時間前から当番が見る（[runbooks/](../runbooks/README.md) の 5.2 節）。

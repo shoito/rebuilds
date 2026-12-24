@@ -126,7 +126,7 @@ flowchart TB
                        ＋ OpenSearch（全文検索の索引）
                        ＋ ECS Fargate（Runtime、Metadata、Bulk、Worker、Relay、sender）
                        ＋ ElastiCache（コンパイル済みのメタデータ、上限・割り当ての数）
-                       ＋ 網と入口（CloudFront、WAF、ALB、NAT、Network Firewall）
+                       ＋ ネットワークと入口（CloudFront、WAF、ALB、NAT、Network Firewall）
                        ＋ SES、S3、可観測性、セキュリティの監視、鍵と秘密）
                        ÷ 利用者
 ```
@@ -189,7 +189,7 @@ flowchart TB
 | [0008](../decisions/0008-dml-order-of-execution.md) | DML は 200 件の塊で決まった手順で処理し、共有の評価と outbox は確定の直前に 1 回だけ行う |
 | [0009](../decisions/0009-formula-language-and-evaluator.md) | 数式は表計算に寄せた独自の言語にし、決定性で 4 つに分け、値は参照先を全て読める人にだけ返す |
 | [0010](../decisions/0010-record-tables-partitioning-and-pivots.md) | records とピボットを shard_no で LIST 分割し、ピボットの索引は指定のある項目に空の値も含めて書く |
-| [0011](../decisions/0011-recycle-bin-and-purge.md) | 削除は印と削除の束で表し、15 日で確定して 24 時間以内に消す。ごみ箱の間は索引と一意の行を外す |
+| [0011](../decisions/0011-recycle-bin-and-purge.md) | 削除は印と削除のバッチで表し、15 日で確定して 24 時間以内に消す。ごみ箱の間は索引と一意の行を外す |
 | [0012](../decisions/0012-derived-copies-consistency-and-projections.md) | ピボットと射影は正本の写しとして同じトランザクションで書き、整合の検査で差を 0 に保つ。射影は S2 以降に大口の組織にだけ作る |
 | [0013](../decisions/0013-permission-sets-and-field-level-security.md) | 権限は権限セットで与えて和で合わせ、プロファイルは既定値と基本の権限セットの入れ物にする。読めない項目は存在しない項目と同じに扱う |
 | [0014](../decisions/0014-owd-roles-groups-and-closure.md) | OWD の変更は述語の切り替えだけにし、利用者本人とキューもグループとして、ロール階層を含む閉包を 1 つの表にまとめる |
@@ -210,10 +210,10 @@ flowchart TB
 | [0029](../decisions/0029-report-execution-on-reader-per-viewer.md) | レポートは見る人の権限で毎回コンパイルし、結ぶ全てのオブジェクトに共有の条件と FLS をかけて reader で集計する。見る人をまたぐ事前の集計を持たない |
 | [0030](../decisions/0030-dashboards-viewer-intersection-and-subscriptions.md) | ダッシュボードは見る人の権限で集計し、部下の視点は部下と見る人の権限の共通部分にする。指定した実行ユーザーの形は持たず、定期の配信は受け取る人ごとに実行する |
 | [0031](../decisions/0031-search-index-and-japanese-analysis.md) | 検索の索引は共有の 16 個の索引に組織で振り分け、日本語は形態素と 2-gram の 2 つで持ち、outbox から row_version を外部のバージョンにして作る |
-| [0032](../decisions/0032-search-permission-post-filter.md) | 検索の結果は候補とし、オブジェクトの権限と FLS は前に絞り、レコードの共有はデータ層の問い合わせで後に確かめる。件数の合計を返さず、応答の時間を固定の束と下限の時間でそろえる |
+| [0032](../decisions/0032-search-permission-post-filter.md) | 検索の結果は候補とし、オブジェクトの権限と FLS は前に絞り、レコードの共有はデータ層の問い合わせで後に確かめる。件数の合計を返さず、応答の時間を固定のバッチと下限の時間でそろえる |
 | [0033](../decisions/0033-change-event-log-and-replay.md) | 変更のイベントは outbox からイベントの専用の Aurora に書き、論理シャードの唯一の書き手が確定の順の replay_id を付けて 3 日保つ |
 | [0034](../decisions/0034-event-subscription-access-and-org-events.md) | 変更のイベントの購読はオブジェクトの view_all を要し、共有で絞らず FLS を配信の時にかける。組織が定義するイベントは型の権限で守り、既定で確定の後に発行する |
-| [0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) | Webhook はイベントのログの上の宛先ごとのカーソルで送って <Brand>-Signature で署名し、外向きの呼び出しは登録した宛先だけにし、どちらも宛先を検査して内部に経路のない送信の網から送る |
+| [0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) | Webhook はイベントのログの上の宛先ごとのカーソルで送って <Brand>-Signature で署名し、外向きの呼び出しは登録した宛先だけにし、どちらも宛先を検査して内部に経路のない送信のネットワークから送る |
 | [0036](../decisions/0036-bulk-jobs-chunking-and-partial-success.md) | 一括の取り込みは 1 万行の部分を公平な順番に入れ、200 行ずつの非同期のトランザクションで行ごとに結果を返し、失敗は原因ごとにやり直す |
 | [0037](../decisions/0037-import-wizard-upsert-and-duplicate-matching.md) | インポートのウィザードは一括のジョブの上の画面にし、upsert と照合での既存の更新は同じ鍵の行を同じ部分に集めて順に処理し、見えない一致は無いものとして扱う |
 | [0038](../decisions/0038-sandbox-types-and-masked-copy.md) | Sandbox は 4 種類にし、ID をそのまま新しい org_id へ写し、個人データは複製の経路の中で Sandbox ごとの鍵の偽の値に置き換える |
@@ -223,12 +223,12 @@ flowchart TB
 | [0042](../decisions/0042-org-allocations-fair-queuing-and-limit-info.md) | 割り当ては 24 時間の移動の窓で数えて有料の本番だけ 110% まで通し、Worker は組織の仮想時刻で公平に回し、上限の情報は見出しと /limits で返す |
 | [0043](../decisions/0043-orgs-editions-licenses-and-users.md) | 組織は種類と状態を持って 30 日の猶予の後に消し、エディションは割り当てと機能だけを変え、ライセンスを権限の上限にし、利用者は消さずに無効にする |
 | [0044](../decisions/0044-authentication-better-auth-sso-and-mfa.md) | ログインは自前でホストする Better Auth にし、組織ごとの SAML・OIDC の SSO を持ち、Auth0 の題材を IdP にしない。SSO を含む全てのログインで MFA を確かめ、特権を持つ利用者はパスキーだけにし、画面の API はセッションの Cookie だけで通す |
-| [0045](../decisions/0045-system-permissions-and-delegation.md) | システムの権限を 25 にして依存を決め、権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できず、最後の管理者を無くせない |
+| [0045](../decisions/0045-system-permissions-and-delegation.md) | システムの権限の一覧と依存を決め、権限を渡す人は自分の権限の部分集合しか渡せず、自分より強い利用者を操作できず、最後の管理者を無くせない |
 | [0046](../decisions/0046-setup-audit-trail-and-login-history.md) | 監査のイベントは変更と同じトランザクションで追記だけの表に書き、組織ごとのハッシュの鎖と毎日の Object Lock の錨で改ざんを見つける。画面は 180 日、ログインの履歴は 180 日 |
 | [0047](../decisions/0047-field-history-tracking-and-retention.md) | 項目の変更の履歴は 1 オブジェクト 20 項目まで、最上位の最後の値との差を同じトランザクションの outbox に書き、別のクラスタの月ごとの分割に写して 18 か月保ち、読みは見る人の共有と FLS で絞る |
 | [0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md) | 利用者のコードは QuickJS-ng を WASM にしたものを、Runtime の隣の別のプロセスの Wasmtime で燃料とメモリーの上限を付けて動かす |
 | [0049](../decisions/0049-triggers-in-dml-order-and-platform-api.md) | トリガーは DML の手順 3b・7a・13 にフローと並べて置き、塊ごとに 1 回呼ぶ。ホストの API はデータ層の AST だけにし、既定は実行する利用者の権限で動かす |
-| [0050](../decisions/0050-packages-namespaces-and-code-isolation.md) | パッケージは名前空間の接頭辞と署名を持つメタデータの束にし、上限は組織と共有して名前空間ごとに計測する。コードの秘密は宛先の登録だけで渡す |
+| [0050](../decisions/0050-packages-namespaces-and-code-isolation.md) | パッケージは名前空間の接頭辞と署名を持つメタデータのバンドルにし、上限は組織と共有して名前空間ごとに計測する。コードの秘密は宛先の登録だけで渡す |
 | [0051](../decisions/0051-leak-path-register-and-threat-model.md) | 組織をまたぐ漏えいと、見えないデータの漏えいの経路を 1 つの登録簿にし、経路ごとに否定側のテストと本番の検査を必須にする |
 | [0052](../decisions/0052-key-hierarchy-and-per-org-data-keys.md) | KMS の鍵はセルと用途ごとに持ち、組織ごとのデータキーで S3 の組織のファイルとアプリの秘密を暗号化する。レコードは DB の保存時の暗号化だけにし、組織の削除は鍵の破棄で仕上げる |
 | [0053](../decisions/0053-operator-access-and-data-lifecycle.md) | 運用者は組織の管理者の許可と期限つきの権限でだけ組織のデータに触れ、全ての操作を組織の監査に残す。データの種類ごとに保持と消去の期限を 1 つの表で持つ |
@@ -259,8 +259,8 @@ flowchart TB
 - **保存の量**：項目の変更の履歴は 18 か月で約 3.5TB になり、主のクラスタの残りの全てより大きい。S1 から `history` のクラスタに分けた（[design-log.md](design-log.md) の 2026-09-28 の決定）。S2 で主のクラスタは約 22TB になり、論理シャードの単位で分ける（[ADR-0055](../decisions/0055-shard-placement-and-stage-criteria.md)）。
 - **メタデータのキャッシュの規模**：S3 で 50 万の組織のコンパイル済みのメタデータを、すべてプロセスに載せられない。内容で番地を決めた部品と 3 層のキャッシュで持つ（[ADR-0007](../decisions/0007-segmented-metadata-snapshots.md)）。
 - **Sandbox への個人データの流出**：複製の経路の中で伏せ、伏せる前の値を Sandbox の DB に書かない（[ADR-0038](../decisions/0038-sandbox-types-and-masked-copy.md)）。カスタム項目の分類の漏れは検出して警告する。法務の L3 の結論まで、伏せを外す設定を持たない。
-- **外への持ち出し・SSRF**：乗っ取られた管理者・連携のトークンによる Webhook・一括の問い合わせ・エクスポートでの持ち出しと、宛先の検査の漏れ。宛先の変更の監査と管理者全員への知らせ、別のアカウントの送信の網と宛先の検査で抑える（[ADR-0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md)、[ADR-0054](../decisions/0054-accounts-network-and-service-separation.md)）。
-- **利用者のコードの隔離（E13）**：砂場の脱出と、組織をまたぐ状態の残り。WASM の境界、WASI なし、呼び出しごとの新しい実体、資格情報のない別のコンテナ（[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)）と、E13 の外部のペンテストで確かめる。
+- **外への持ち出し・SSRF**：乗っ取られた管理者・連携のトークンによる Webhook・一括の問い合わせ・エクスポートでの持ち出しと、宛先の検査の漏れ。宛先の変更の監査と管理者全員への知らせ、別のアカウントの送信のネットワークと宛先の検査で抑える（[ADR-0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md)、[ADR-0054](../decisions/0054-accounts-network-and-service-separation.md)）。
+- **利用者のコードの隔離（E13）**：サンドボックスの脱出と、組織をまたぐ状態の残り。WASM の境界、WASI なし、呼び出しごとの新しい実体、資格情報のない別のコンテナ（[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)）と、E13 の外部のペンテストで確かめる。
 - **本家との差**：数式の FLS、活動の見え方、指定した実行ユーザーのダッシュボードを持たないこと、フローの要素の数え方、組織が定義するイベントの既定の発行の時点などが本家と違う。移行の文書に書く（各領域の文書の「決定」）。移行の文書の正本は [bulk-and-import.md](bulk-and-import.md) の 15.4 節の表に集めた（[ADR-0065](../decisions/0065-migration-path-from-original.md)）。
 - **法令**：法務の確認待ちの事項がある（[intent.md](../intent.md) の「法務の確認待ち」の L1〜L13）。結論が出るまで、そこに挙げた Epic の spec を承認しない。
 
@@ -278,7 +278,7 @@ flowchart TB
 | `history` のクラスタの Aurora の種類（Standard か I/O-Optimized）と台数 | 計測 | E11 で I/O を測る |
 | 利用者のコードの燃料と CPU 時間の換算の係数、実体化の時間 | PoC | E13 の前の PoC（[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)） |
 | IdP ごとの `amr`・`AuthnContextClassRef` の受け入れの一覧の既定値（特に、フィッシングに強いとみなす SAML のクラス） | 選定 | E2 の `org-sso-saml-oidc` で主な IdP の返す値を確かめて決める（[orgs-users-and-auth.md](orgs-users-and-auth.md) の 6.4 節） |
-| 検索の 1 ページの下限の時間（600ms）と固定の候補の束（3,000）の値 | 計測 | E5 の `search-api-post-filter` で、固定の束の後の確かめの p95 を測って決め直す（[search.md](search.md) の 6.4 節） |
+| 検索の 1 ページの下限の時間（600ms）と固定の候補のバッチ（3,000）の値 | 計測 | E5 の `search-api-post-filter` で、固定のバッチの後の確かめの p95 を測って決め直す（[search.md](search.md) の 6.4 節） |
 | 分析用の写し（レポート）の置き場所 | PoC | S2 の前に別の ADR |
 | S3 の最大の組織（50 億件）の置き方と共有の再計算 | 設計 | S3 の前に別の ADR（ADR-0005 の持ち越し） |
 | 本家の振る舞いで未確認のもの（フローの再帰の回数、承認者のアクセスとロックを越える自動化、活動の見え方、レポートの集計が見えない行を数えないか、数式・積み上げ集計の FLS、レイアウトの必須が API に効くか、リストビューの上限、Partial Copy の件数） | 確かめるだけ | 2026-09-28 に公開の資料で確かめられるものは確かめた（項目の数、Sandbox の種類と容量、承認の数、入力規則の数など）。残りは各文書の「未検証」に添えた Story で、試用の組織で確かめる |
@@ -306,7 +306,7 @@ flowchart TB
 | [governor-limits.md](governor-limits.md) | 全ての上限の一覧と値（正本）、計測の方法、組織ごとの割り当て（API、一括、イベント、ストレージ）、長い要求の同時実行、公平な順番、上限の情報の返し方 | 0041–0042 | QA、Ops | E3、E12 |
 | [orgs-users-and-auth.md](orgs-users-and-auth.md) | 組織の作成と削除、エディションとライセンス、利用者、ログイン（SSO、MFA）、セッション、API の認証、組織のドメイン、システムの権限の一覧と渡す規則 | 0043–0045 | セキュリティ | E2 |
 | [audit-and-field-history.md](audit-and-field-history.md) | 設定の変更の履歴、項目の変更の履歴、ログインの履歴、保持と削除、改ざんの防止 | 0046–0047 | セキュリティ、Ops | E11 |
-| [extensibility.md](extensibility.md)（MVP の後） | 利用者のコード（TypeScript、QuickJS-ng と Wasmtime の砂場）、トリガー、上限と計測、パッケージと名前空間 | 0048–0050 | セキュリティ、Ops | E13、E14 |
+| [extensibility.md](extensibility.md)（MVP の後） | 利用者のコード（TypeScript、QuickJS-ng と Wasmtime のサンドボックス）、トリガー、上限と計測、パッケージと名前空間 | 0048–0050 | セキュリティ、Ops | E13、E14 |
 | [security.md](security.md) | 信頼境界、脅威モデル、漏えいの経路の登録簿、暗号化と鍵、運用者のアクセス、データのライフサイクル、脆弱性の対応、法務の論点の整理 | 0051–0053 | セキュリティ | E1、E12 |
 | [data-model.md](data-model.md)、[data-model/](data-model/) | データモデルの正本（規約、列・制約・索引、ER 図、DB 以外の置き場所、横断の不変条件） | なし（各領域の ADR を参照する） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計の工程ごとに決めたことの経緯（今の結論は本書・各領域の文書・ADR にある） | なし | なし | なし |

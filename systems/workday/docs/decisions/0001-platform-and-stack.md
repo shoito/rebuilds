@@ -49,7 +49,7 @@ rebuilds の他の題材（Slack、Stripe、Auth0 など）で、次の基盤を
 ### 実行基盤
 
 - 実行基盤・言語・IaC・可観測性・フラグは、他の題材と同じにする。題材をまたいで、エージェントと人が同じ道具で検証できる。
-- API、BP Worker、Payroll Compute、Worker を別の ECS のサービスにする。Payroll Compute は、給与計算の実行ごとに ECS のタスクを起こし、従業員の束ごとに並列に計算する。
+- API、BP Worker、Payroll Compute、Worker を別の ECS のサービスにする。Payroll Compute は、給与計算の実行ごとに ECS のタスクを起こし、従業員のバッチごとに並列に計算する。
 - マイナンバーの保管庫（Vault）は、別の AWS アカウントに置く（[ADR-0005](0005-security-and-my-number.md)）。
 - DB は Aurora PostgreSQL 18。有効日付は、範囲型と PostgreSQL 18 の時間の制約で守る（[ADR-0002](0002-effective-dated-data-model.md)）。Aurora で使えるかは E1 の PoC で確かめる。
 

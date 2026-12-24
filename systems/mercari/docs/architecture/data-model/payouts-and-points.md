@@ -125,13 +125,13 @@ erDiagram
 | `aad_version` | `smallint` | NOT NULL | `1` | 追加の認証データの列の組のバージョン |
 | `last4` | `char(4)` | NOT NULL | — | 画面の表示 |
 | `bank_account_hmac` | `bytea` | NOT NULL | — | 金融機関・支店・番号の HMAC（同じ口座の多くのアカウント） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`unusable`・`replaced` |
+| `status` | `text` | NOT NULL | `'pending'` | `pending`（まだ使わない）・`active`・`unusable`・`replaced`。`active` にする前に、セッションを見て、待ちを書く（同 4.2 節） |
 | `unusable_reason` | `text` | NULL | — | `account_closed`・`no_account`・`invalid_account_number`・`name_mismatch`・`invalid_account_type` |
 | `registered_at` | `timestamptz` | NOT NULL | `now()` | 72 時間の待ちの起点（`account_holds` は core） |
 | `replaced_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。部分 UK `(owner_id) WHERE status = 'active'` — 1 人 1 口座（MVP）。
-- 索引：`(owner_id, id)`。`(bank_account_hmac)` — 同じ口座の数え（T&S の兆し）。
+- 索引：`(owner_id, id)`。`(bank_account_hmac)` — 同じ口座の数え（T&S の兆し）。`(registered_at) WHERE status = 'pending'` — 1 時間たったものを消す。
 - CHECK：`bank_code ~ '^[0-9]{4}$'`。`branch_code ~ '^[0-9]{3}$'`。`(status = 'unusable') = (unusable_reason IS NOT NULL)`。
 - RLS：本人（読みは下 4 桁と金融機関だけを返す API を通す）。全桁は `vault.reveal_bank`（2 人目の承認）だけ。
 - 区分：V。保持：口座の削除・退会まで。退会で鍵（`vault_keys`）を破棄。S1 の量：300 万行。
@@ -181,11 +181,11 @@ erDiagram
 | `status` | `text` | NOT NULL | `'requested'` | `requested`・`cancelled`・`batched`・`submitted`・`unknown`・`accepted`・`settled`・`failed`・`returned` |
 | `payout_ref` | `char(20)` | NOT NULL | — | `PO` ＋ 日付 6 桁 ＋ 連番 12 桁（EDI 情報） |
 | `batch_id` | `uuid` | NULL | — | |
-| `failure_code` | `text` | NULL | — | 銀行の不能の理由のコード |
+| `failure_code` | `text` | NULL | — | 銀行の不能の理由のコード。錠のために取り消したときは `account_locked` |
 | `returned_amount` | `bigint` | NULL | — | 組戻し・資金返却の額 |
 | `request_journal_id` | `uuid` | NOT NULL | — | `payout_request` |
 | `final_journal_id` | `uuid` | NULL | — | `payout_settled`・`payout_failed`・`payout_returned` |
-| `requested_at` | `timestamptz` | NOT NULL | `now()` | |
+| `requested_at` | `timestamptz` | NOT NULL | — | `identity` がセッションを確かめた時刻（書いた時刻ではない）。自動の振込は `now()`。錠を解いた時刻と比べる（同 4.2 節） |
 | `batched_at` | `timestamptz` | NULL | — | |
 | `settled_at` | `timestamptz` | NULL | — | |
 | `failed_at` | `timestamptz` | NULL | — | |
@@ -220,7 +220,7 @@ erDiagram
 | `submitted_at` | `timestamptz` | NULL | — | |
 | `last_inquiry_at` | `timestamptz` | NULL | — | 30 分ごとの結果の照会 |
 
-- キー：PK `(id)`。UK `(bank_request_ref)`。索引：`(status, created_at) WHERE status IN ('submitted','unknown','accepted')` — 結果の照会。
+- キー：PK `(id)`。UK `(bank_request_ref)`。索引：`(status, created_at) WHERE status IN ('created','submitted','unknown','accepted')` — 30 分ごとの照会。依頼の前に止まった `created` も拾う。
 - CHECK：`item_count BETWEEN 1 AND 1000`。`method <> 'zengin_file' OR approved_by IS NOT NULL`。`(method = 'zengin_file') = (file_s3_key IS NOT NULL)`（ファイルを書いた後）。
 - RLS：なし（`payouts` の役割、財務）。区分：F。保持：10 年。S1 の量：1 日 30 行。
 
@@ -327,7 +327,8 @@ T&S・運用の判断による振込の止め（ADR-0067 の決まった待ち�
 
 - キー：PK `(purchase_attempt_id)`。部分 UK `(transaction_id) WHERE transaction_id IS NOT NULL`。
 - 索引：`(created_at) WHERE state = 'reserved'` — 照合 T5（15 分の孤立を `reserve_release` で戻す）。
-- CHECK：`amount = points_amount + proceeds_amount + balance_amount`。`amount > 0`。`(state = 'held') = (hold_journal_id IS NOT NULL)`。`(state = 'released') = (release_journal_id IS NOT NULL)`。
+- CHECK：`amount = points_amount + proceeds_amount + balance_amount`。`amount > 0`。`state <> 'reserved' OR hold_journal_id IS NULL`。`state <> 'held' OR hold_journal_id IS NOT NULL`。`(state = 'released') = (release_journal_id IS NOT NULL)`。
+- 状態：`reserved` → `held`（預かりへ移した）、`reserved` → `released`（購入の失敗、T5、預かりへ移す前に終わった取引）、`held` → `released`（refund）だけ。`released` からは動かない。この行を `FOR UPDATE` で取ってから仕訳を書くので、移すことと戻すことの両方は起きない。
 - 引き当ての中身（どのロット・口座から幾ら）は `reserve` の仕訳の行と `proceeds_lot_consumptions` が正本。
 - RLS：なし（`ledger` の役割）。区分：F。保持：10 年。S1 の量：1 日 2 万行（見込み）。
 

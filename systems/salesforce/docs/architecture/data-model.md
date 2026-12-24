@@ -12,7 +12,7 @@
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
 | [data-model/orgs-users-and-auth.md](data-model/orgs-users-and-auth.md) | 組織、機能とライセンス、利用者、認証（`identity`）、OAuth、組織の解決 | 16 |
-| [data-model/metadata.md](data-model/metadata.md) | データ辞書（`md_*`）、バージョンと差分、翻訳、自動採番、型の変換、消去 | 14 |
+| [data-model/metadata.md](data-model/metadata.md) | データ辞書（`md_*`）、バージョンと差分、空いた名前、翻訳、自動採番、型の変換、消去 | 15 |
 | [data-model/records-and-storage.md](data-model/records-and-storage.md) | `records`、ピボット、長いテキスト、ごみ箱、outbox、射影、整合の検査、問い合わせの統計 | 16 |
 | [data-model/access-and-sharing.md](data-model/access-and-sharing.md) | 権限セット、プロファイル、ロール、グループと閉包、共有ルール、`record_shares`、共有のジョブ | 21 |
 | [data-model/sales-objects.md](data-model/sales-objects.md) | 標準オブジェクトの項目、商談の履歴、活動の関係者、リードの変換、重複の規則と照合の鍵、メールの記録 | 15 |
@@ -29,7 +29,7 @@
 | [data-model/platform-and-operations.md](data-model/platform-and-operations.md) | 論理シャードと置き場所、クラスタ、組織の移動、組織の DEK、運用者のアクセス、API のバージョン、影の実行 | 9 |
 | [data-model/stores.md](data-model/stores.md) | DB 以外：Valkey のキー、S3 の配置、OpenSearch の索引、outbox・イベント・Webhook・SQS の本文、一括のファイル、メタデータのパッケージの形式 | — |
 
-合計 171 表（`proj_<projection_id>` は 1 つの型として数える）。ER 図は、全体 1、組織の定義したオブジェクトの写し方 1、領域ごとに 17（共有は 2 つ）の、合わせて 19。
+合計 172 表（`proj_<projection_id>` は 1 つの型として数える）。ER 図は、全体 1、組織の定義したオブジェクトの写し方 1、領域ごとに 17（共有は 2 つ）の、合わせて 19。
 
 置き場所ごとの数：
 
@@ -69,7 +69,7 @@
 - **利用者のグループの ID は利用者の ID と同じ、キューのグループの ID はキューの ID と同じ**（[ADR-0014](../decisions/0014-owd-roles-groups-and-closure.md)）。`records.owner_id` をそのまま閉包の `group_id` と結べる。
 - `replay_id` は `bigint`（確定の時刻のミリ秒 48 ビット ｜ 論理シャードの中の連番 16 ビット）。API では 16 進 16 文字で返す（[ADR-0033](../decisions/0033-change-event-log-and-replay.md)）。
 - 秘密とトークンだけが接頭辞を持つ：`<brand>_at_`・`<brand>_rt_`（OAuth のトークン）、`<brand>_whsec_`（Webhook の署名の秘密）。DB にはハッシュか暗号文だけを置く（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
-- 内部の連番（`audit_events.seq`、`bulk_parts.part_no`、`md_versions.version`）は、組織・親の中の欠番のない整数。
+- 内部の連番（`audit_events.seq`、`bulk_parts.part_no`、`md_versions.version`）は、組織・親の中の欠番のない整数。`md_versions.version` だけは、リージョンの計画外の切り替えの後に 1,000 飛ぶ（[infrastructure.md](infrastructure.md) の 7.1 節）。
 
 ### 3.2 組織と RLS
 
@@ -149,13 +149,13 @@ RLS をかけない表は次の 20 だけ。**この表が一覧の正本**で�
 
 | 対象 | 持ち方 | 確定と消去 |
 | --- | --- | --- |
-| レコード | `records.deleted_at`・`delete_batch_id`。束は `recycle_bin_batches` | 15 日で確定し、24 時間以内に全ての表から消す（[ADR-0011](../decisions/0011-recycle-bin-and-purge.md)） |
-| 項目・オブジェクト | `md_fields.state = deleted`・`deleted_at`、`md_objects.deleted_at` | 15 日で確定し、7 日以内に値を消す（`purge_jobs`。[ADR-0006](../decisions/0006-data-dictionary-and-field-lifecycle.md)） |
+| レコード | `records.deleted_at`・`delete_batch_id`。バッチは `recycle_bin_batches` | 15 日で確定し、24 時間以内に全ての表から消す（[ADR-0011](../decisions/0011-recycle-bin-and-purge.md)） |
+| 項目・オブジェクト | `md_fields.deleted_at`、`md_objects.deleted_at` | 15 日で確定し、7 日以内に値を消す（`purge_jobs`。[ADR-0006](../decisions/0006-data-dictionary-and-field-lifecycle.md)） |
 | 利用者 | 消さない。`users.status = deactivated`、匿名化は `anonymized_at` | — |
 | 組織 | `orgs.status = deleting`・`purge_after` | 30 日の猶予の後、7 日以内に全て消し、最後に DEK を破棄（[ADR-0043](../decisions/0043-orgs-editions-licenses-and-users.md)、[ADR-0052](../decisions/0052-key-hierarchy-and-per-org-data-keys.md)） |
 | その他（設定・ジョブ・ログ） | 物理の削除、または期限で `DROP` | 3.9 節 |
 
-- ごみ箱の間は、`record_index_values`・`record_unique_values`・`record_match_keys` の行を消す（一意の値を放す）。`record_relationships`・`record_long_texts`・`record_shares`・`implicit_parent_grants`・`activity_relations` は残す。戻す時にピボットと照合の鍵を作り直す（[data-storage.md](data-storage.md) の 5 節）。
+- ごみ箱の間は、`record_index_values`・`record_unique_values`・`record_match_keys` の行を消す（一意の値を放す）。`implicit_parent_grants` の、そのレコードを子とする行も消す（2026-12-24 に「残す」から改めた）。`record_relationships`・`record_long_texts`・`record_shares`・`activity_relations` は残す。戻す時にピボットと照合の鍵を作り直し、共有を評価し直す（[data-storage.md](data-storage.md) の 5 節）。
 - 全ての問い合わせは `deleted_at IS NULL` を付ける。`records` の索引は `WHERE deleted_at IS NULL` の部分索引。
 
 ### 3.7 命名と型
@@ -219,7 +219,7 @@ RLS をかけない表は次の 20 だけ。**この表が一覧の正本**で�
 | `control`（S1・S2 は `main` の別のスキーマ） | 3.3 節 | 管理のサービス、`cross-org-worker` | 入口の組織の解決 |
 
 - `events`・`history` への書き込みは、同じトランザクションの `outbox` に書き、確定の後に Relay（論理シャードごとの唯一の書き手）が写す。outbox の行の ID から作る一意の鍵で二重を捨てる（[ADR-0033](../decisions/0033-change-event-log-and-replay.md)、[ADR-0047](../decisions/0047-field-history-tracking-and-retention.md) の注記）。
-- クラスタをまたぐ結合は持たない。`history` の行を主のレコードの条件で絞る時は、主の reader で ID の束を作ってから引く（[audit-and-field-history.md](audit-and-field-history.md) の 5.3 節）。
+- クラスタをまたぐ結合は持たない。`history` の行を主のレコードの条件で絞る時は、主の reader で ID のまとまりを作ってから引く（[audit-and-field-history.md](audit-and-field-history.md) の 5.3 節）。
 
 ### 3.11 メタデータのバージョン
 
@@ -227,6 +227,15 @@ RLS をかけない表は次の 20 だけ。**この表が一覧の正本**で�
 - メタデータの行は `created_version`・`updated_version`（`bigint`）を持つ。Setup の同時編集の楽観の鍵は要素の `updated_version`（[ui-layouts-and-list-views.md](ui-layouts-and-list-views.md) の 7.2 節）。
 - データを書くトランザクションは、メタデータの鍵の共有のロックを取り、`orgs.metadata_version` が要求の開始時のバージョンと同じかを確かめる。
 - 各表の「種類」：`meta`＝メタデータ（バージョンを上げる）、`data`＝データ、`copy`＝正本の写し（純粋な関数で作り、整合の検査で差を 0 に保つ）、`ops`＝運用、`log`＝追記だけで期限で消す。
+
+### 3.12 止める理由
+
+- `status` には、その行の段だけを書く。組織なら、作成中・利用中・削除の猶予。利用者なら、招待・有効・無効。Webhook と外向きの呼び出しの宛先なら、管理者が使うか、使わないか。
+- 途中で止める理由は、`stops`（`jsonb`、既定 `[]`）に、理由ごとに 1 件を置く。1 件は `id`・`effect`・`cause`・`by`・`at` を持つ。もう止まっていても、必ず足す。解く時は、その理由の 1 件だけを消す（どちらも、配列の全体は書き直さない）。運用者が置いた 1 件は、運用者だけが消せる。
+- 使えるかは、`status` と、`stops` に残る全部から、毎回決める。管理者の画面と API には、いちばん強い状態と、残っている理由を返す。
+- 対象は `orgs`、`users`、`webhook_endpoints`、`outbound_endpoints`。同じ考えで、承認のロックは申請ごとに 1 行を持ち（[automation-flows.md](automation-flows.md) の 8.4 節）、項目の削除中は `state` と別の列で持つ（[metadata-and-runtime.md](metadata-and-runtime.md) の 5.3 節）。
+
+> 2026-12-24 の注記：前は、複数の理由を `status` の 1 つの値にまとめていた。未払いと容量の超過で止まった組織は、支払うだけで書けるようになった。利用者を凍結し、無効にしてから有効に戻すと、凍結が消えた。種類ごとに 1 件だけを持つ形でも、同じ種類の理由が 2 つあると、片方を解いた時に開いた（使い捨てのモデルで確かめた）。
 
 ## 4. 全体の ER 図
 
@@ -531,7 +540,7 @@ erDiagram
 | **メタデータの変更はバージョンを 1 つ上げる 1 つのトランザクション**。コンパイル済みの部品はバージョンと内容のハッシュを鍵にして不変 | Metadata のサービスだけが `md_*` を書く。`md_versions` の `(org_id, version)` の一意 | [ADR-0003](../decisions/0003-metadata-driven-runtime.md)、[ADR-0007](../decisions/0007-segmented-metadata-snapshots.md) |
 | **別のクラスタへの写しはちょうど 1 回の効果** | 同じトランザクションの outbox。`change_events`・`org_events` は `event_id`（＝outbox の行の ID）の一意、`field_history` は `source_id`（＝outbox の行の ID）を含む主キーで二重を捨てる | [ADR-0033](../decisions/0033-change-event-log-and-replay.md)、[ADR-0047](../decisions/0047-field-history-tracking-and-retention.md) |
 | **レコードごとの変更のイベントの順** | 同じレコードの保存は行ロックで順番になり、Relay は論理シャードごとに 1 つで outbox を `id` の順に送る | ADR-0033 |
-| **ごみ箱の戻しは束の単位で全部か無しか**。ごみ箱の間は一意の値を放す | `recycle_bin_batches`。戻す時に `derivePivotRows` で作り直し、一意の違反は `DUPLICATE_VALUE` | [ADR-0011](../decisions/0011-recycle-bin-and-purge.md) |
+| **ごみ箱の戻しはバッチの単位で全部か無しか**。ごみ箱の間は一意の値を放す | `recycle_bin_batches`。戻す時に `derivePivotRows` で作り直し、一意の違反は `DUPLICATE_VALUE` | [ADR-0011](../decisions/0011-recycle-bin-and-purge.md) |
 | **1 つのレコードで `pending` の承認は 1 つ** | `approval_instances` の部分一意索引 `(org_id, record_id) WHERE state = 'pending'` | [ADR-0028](../decisions/0028-approval-processes-and-record-locks.md) |
 | **監査は追記だけで、組織ごとの鎖** | アプリのロールは `INSERT`・`SELECT` だけ。`seq` は `audit_heads` の行ロックで欠番なく採番。`hash = SHA-256(prev_hash ‖ 行)`。毎日の錨を Object Lock に | [ADR-0046](../decisions/0046-setup-audit-trail-and-login-history.md) |
 | **検索の索引は写し**：値を `_source` に持たず、判定に使わない。共有は後で DB で確かめる | 索引の文書は ID・バージョンだけ。検索の後の確かめはデータ層の問い合わせ | [ADR-0031](../decisions/0031-search-index-and-japanese-analysis.md)、[ADR-0032](../decisions/0032-search-permission-post-filter.md) |
@@ -544,7 +553,7 @@ erDiagram
 | 段階 | 変化 |
 | --- | --- |
 | S1 | 1 つのセル。主のクラスタ 1、`events` 1、`history` 1。`control`・`identity` は主のクラスタの別のスキーマ。全ての論理シャードが 1 つのクラスタ |
-| S2 | 主のクラスタを論理シャードの単位で複数に分け、Sandbox と試用を別のクラスタへ。大口の組織を予約の `shard_no`（240〜255）と専用のクラスタへ。射影の表（`proj_*`）と専用の検索の索引。`history` を論理シャードで分ける |
+| S2 | 主のクラスタを論理シャードの単位で複数に分け、Sandbox と試用を別のクラスタへ。大口の組織を予約の `shard_no`（240〜255）と専用のクラスタへ。`orgs` の `metadata_version`・`migrating` を、組織のレコードと同じクラスタへ移す（保存のトランザクションが同じ DB で見るため。[ADR-0056](../decisions/0056-org-migration-by-row-filtered-logical-replication.md) の 2026-12-24 の注記）。射影の表（`proj_*`）と専用の検索の索引。`history` を論理シャードで分ける |
 | S3 | セルを増やし、`control` を東京の小さな Aurora に分けて Global Database で大阪へ写す（[infrastructure.md](infrastructure.md) の 13 節）。大口の組織の専用のセル。最大の組織（50 億件）の中の分け方は S3 の前に別の ADR |
 
 ## 8. 統合で決めたこと（2026-09-28）

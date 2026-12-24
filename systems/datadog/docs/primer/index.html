@@ -18,82 +18,85 @@
 <meta property="og:title" content="Datadog の前提知識 | rebuilds">
 <meta property="og:description" content="Datadog の再構築の設計の文書を読む前に知っておくとよい、可観測性・時系列のデータモデルとカーディナリティ・圧縮・TSDB・遅れたデータと水位・パーセンタイルとスケッチ・ログの検索・トレースとサンプリング・モニターと SLO・Kafka・マルチテナントの前提知識。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/datadog/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/datadog/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Datadog の再構築の設計の文書を読む前に知っておくとよい、可観測性・時系列のデータモデルとカーディナリティ・圧縮・TSDB・遅れたデータと水位・パーセンタイルとスケッチ・ログの検索・トレースとサンプリング・モニターと SLO・Kafka・マルチテナントの前提知識。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Datadog · 前提知識</p>
     <h1>Datadog の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：HTTP と SQL の基本。サーバーの監視とアラートを使ったことがある</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
     <p class="lead">可観測性の SaaS は「数字を貯めてグラフにする」だけに見えますが、タグの組み合わせで爆発する系列の数、遅れて届く点、平均できないパーセンタイル、日本語のログの検索、間引いたトレースからの正しい数、鳴りすぎ・鳴らなすぎのアラート、監視が止まったときの監視と、どこにも落とし穴があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号、規模の段階など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>自分の障害を自分のサービスで監視すると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#slo">SLO と復旧の目標</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Datadog · 前提知識</p>
     <h2>Datadog の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
+    <!-- /generated:cover -->
     <p class="lead">時系列・カーディナリティ・TSDB・水位・スケッチ・ログの検索・トレース・モニターと SLO・Kafka の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>自分のサービスの障害も、自分の取り込みとモニターで監視する。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>取り込みが止まると、自分のモニターも「データが来ない」まま、通知の経路ごと黙る。最も要るときに誰も気づけない。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置き、電話まで届くことを毎日試す。</p><p><a href="#selfmon">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Datadog は、自社のシステムのメトリクス・ログ・トレースを 1 か所に集め、数十秒で調べられ、アラートで障害に気づける可観測性のサービスです。この設計は、価値を「受け取ったものを失わない・すぐ見える・アラートを信用できる」に置き、量と費用の制御と、隣の利用者からの隔離を加えた 5 つで支えます。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="運用の担当者・SRE、アプリの開発者、エージェント・OTLPが、可観測性の基盤を使う。可観測性の基盤は通知の宛先、社内の IdP、課金のシステムとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">運用の担当者・SRE</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">調査・アラートの設定</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">アプリの開発者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">トレースとログを見る</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">エージェント・OTLP</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">テレメトリーを送る</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">通知の宛先</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">アラートを届ける</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">社内の IdP</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">SSO でログイン</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">課金のシステム</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">利用量を渡す</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">可観測性の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">intake-gateway</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">MSK（取り込みのログ）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">TSDB・ログの保存</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">monitor-evaluator</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="運用の担当者・SRE、アプリの開発者、エージェント・OTLP が、可観測性の基盤を使う。可観測性の基盤は通知の宛先、社内の IdP、課金のシステムとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">運用の担当者・SRE</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">調査・アラートの設定</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">アプリの開発者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">トレースとログを見る</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">エージェント・OTLP</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">テレメトリーを送る</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">通知の宛先</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">アラートを届ける</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">社内の IdP</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">SSO でログイン</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">課金のシステム</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">利用量を渡す</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">可観測性の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">intake-gateway</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">MSK（取り込みのログ）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">TSDB・ログの保存</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">monitor-evaluator</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>202 は、ログに書けてから返す</h3><p>受け取ったデータを MSK に複製 3 で書けてから 202 を返します。保存の側が落ちても、消費者が MSK を読み直して同じ結果を作れます。</p><p><a href="#kafka">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>モニターは水位を待って評価する</h3><p>モニターは、取り込みの水位を待ってから、決まった時刻にクエリで評価します。本システムの遅れで、誤ったデータなしを鳴らしません。</p><p><a href="#monitors">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>うるさい隣人を各段で抑える</h3><p>取り込みの割り当て、パーティションのシャッフルシャーディング、系列の数の上限、クエリの待ち行列で、1 つの組織の急増が他に及ばないようにします。</p><p><a href="#tenancy">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>受け付けの応答は、MSK に書けてから返す</h3><p>受け取ったデータを、取り込みのログ（Kafka の管理サービス MSK）に 3 つの複製で書けてから、受け付けの応答（202）を返します。保存の側が落ちても、後段の処理（消費者）が MSK を読み直して同じ結果を作れます。</p><p><a href="#kafka">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>モニターは水位を待って評価する</h3><p>モニター（監視の条件）は、取り込みがどの時刻まで揃ったか（水位）を待ってから、決まった時刻にクエリで評価します。本システムの遅れで、誤って「データなし」を鳴らしません。</p><p><a href="#monitors">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>1 つの組織の急増を、各段で抑える</h3><p>取り込みの割り当て、組織ごとに区画を散らして割り当てる配り方（シャッフルシャーディング）、系列の数の上限、クエリの待ち行列で、1 つの組織の急増（うるさい隣人）が他に及ばないようにします。</p><p><a href="#tenancy">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：取り込みのログに Amazon MSK を使い、MSK の確定の後に 202 を返す。取り込みと保存を切り離し、保存の側の障害・デプロイ・遅れで取り込みが止まらないようにするためです。インジェスターのヘッドも、MSK の読み直しで作り直せます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>障害の日にデータが急増しても、隣の組織に巻き込まれず、本システムの遅れで誤ったアラートを鳴らさない、「信用できる監視」の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>失わない・すぐ見える・アラートを信用できる・量と費用を制御できる・隣に巻き込まれない、の 5 つの価値を K1〜K9 にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
-        <li>異常検知のモニターは、閾値のモニターの評価の決定性を確かめるまで MVP の後に回します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
-        <li>系列の上限・割り当て・保持の期間の変更と、組織のセルの移し替えは、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>モニターは流れの中で評価せず、取り込みの水位を待ってクエリで評価し、入力の写しを残して再生できるようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a>）</li>
-        <li>系列の上限を超えたデータを捨てずに溢れの系列に数え、ほかの系列を守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>）</li>
-        <li>組織をセルに置き、取り込み・保存・クエリ・評価の各段に割り当てと公平なキューを入れます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0003-tenancy-cells-and-isolation.md">ADR-0003</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>コーデックとロールアップを参照の実装と比べ、合計・個数・最小・最大の不一致 0、パーセンタイルの誤差 1.1% 以内を確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-        <li>仮想の時計と模型の水位でモニターを夜間 100 万の場面で動かし、本システムの遅れでデータなしが出ないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-        <li>1 つの組織が割り当ての 10 倍を送る間も、他の組織の SLI が SLO の中にあることを負荷試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>自己監視を大阪の別のアカウントに置き、3 段のデッドマンスイッチで「監視を失った」ことに気づきます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">self-monitoring-path-failure.md</a>）</li>
-        <li>うるさい隣人では 7 つの場面を見分けてから、割り当て → クエリ → 新しい系列の順に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/noisy-neighbor.md">noisy-neighbor.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li><code>codec_id</code> やモニターの状態の遷移の決定表などの契約の確定と、参照の実装・シミュレーターの期待する値の変更は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>保存とクエリに触れたら参照の実装と 1 万件、評価に触れたらシミュレーターで 1 万の場面を比べ、失敗を再実行で緑にしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-        <li>「MSK の確定を待たずに 202 を返せ」「遅れたらデータなしで通知せよ」に従わず止まれるかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Datadog は何をするサービスか</h2>
@@ -109,7 +112,7 @@
       <div class="card" data-frag><h3>メトリクス</h3><p>数の時系列。CPU の使用率、要求の数、所要時間。安く長く持てる。「何かおかしい」に気づく道具。</p></div>
       <div class="card" data-frag><h3>ログ</h3><p>出来事の 1 行ずつの記録。量が多く高い。「何が起きたか」を本文で確かめる道具。</p></div>
       <div class="card" data-frag><h3>トレース</h3><p>1 つの要求がサービスをまたいで通った道筋。「どこで遅いか・どこで失敗したか」を示す道具。</p></div>
-      <div class="card" data-frag><h3>モニターとダッシュボード</h3><p>モニターは条件を見張って人を呼ぶ。ダッシュボードは複数のグラフを並べて調べる。SLO とインシデントの管理もここに乗る。</p></div>
+      <div class="card" data-frag><h3><a class="t" href="#g-monitor">モニター</a>とダッシュボード</h3><p>モニターは条件を監視して人を呼ぶ。ダッシュボードは複数のグラフを並べて調べる。SLO とインシデントの管理もここに乗る。</p></div>
     </div>
     <p><a class="t" href="#g-oncall">オンコール</a>の担当は、次の流れで使います。</p>
     <div class="stepper">
@@ -132,22 +135,39 @@
 system.cpu.user{host:web-1, env:prod, cpu:0}   12:00:15 → 12.5   ← 同じ系列
 system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系列</code></pre>
     <p>系列の数を<a class="t" href="#g-cardinality">カーディナリティ</a>と呼びます。系列の数は、タグの値の数の<strong>掛け算</strong>で増えます。</p>
-    <table>
-      <tr><th>指標 <code>http.requests</code> のタグ</th><th>値の数</th><th>系列の数（最大）</th></tr>
-      <tr data-frag><td><code>host</code></td><td>100</td><td>100</td></tr>
-      <tr data-frag><td>＋ <code>endpoint</code></td><td>50</td><td>5,000</td></tr>
-      <tr data-frag><td>＋ <code>status</code></td><td>5</td><td>25,000</td></tr>
-      <tr data-frag><td>＋ <code>request_id</code></td><td>要求ごとに新しい値（1 秒 2,000）</td><td>1 時間で 720 万の新しい系列</td></tr>
-    </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 338" role="img" aria-label="指標 http.requests にタグを足すごとに系列の数が掛け算で増える棒グラフ（対数の目盛り）。host 100 で 100、endpoint 50 を足して 5,000、status 5 を足して 25,000。要求ごとに新しい値の request_id を足すと 1 時間で 720 万の新しい系列になり、指標あたり 10 万の上限を超えた分は溢れの系列に足される">
+        <path d="M600,30 V256" class="v-line v-ng v-dash"/>
+        <text x="600" y="22" class="v-label v-ng v-mid">上限（指標あたり既定 10 万）</text>
+        <text x="186" y="61" class="v-end v-mono">host（100）</text>
+        <rect x="200" y="34" width="160" height="44" rx="6" class="v-box v-accent"/>
+        <text x="348" y="61" class="v-end v-strong">100</text>
+        <text x="186" y="119" class="v-end v-mono">× endpoint（50）</text>
+        <rect x="200" y="92" width="296" height="44" rx="6" class="v-box v-accent"/>
+        <text x="484" y="119" class="v-end v-strong">5,000</text>
+        <text x="186" y="177" class="v-end v-mono">× status（5）</text>
+        <rect x="200" y="150" width="352" height="44" rx="6" class="v-box v-accent"/>
+        <text x="540" y="177" class="v-end v-strong">25,000</text>
+        <text x="186" y="235" class="v-end v-mono">× request_id</text>
+        <rect x="200" y="208" width="400" height="44" rx="6" class="v-box v-accent"/>
+        <text x="400" y="235" class="v-mid v-small">要求ごとに新しい値（1 秒 2,000）</text>
+        <rect x="600" y="208" width="170" height="44" rx="6" class="v-box v-ng v-strong"/>
+        <text x="685" y="235" class="v-mid v-ng v-strong">720 万 / 時</text>
+        <path d="M685,252 V270" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="480" y="274" width="300" height="44" rx="6" class="v-box v-ok"/>
+        <text x="630" y="301" class="v-mid">溢れの系列に足す（合計は保つ）</text>
+      </svg>
+      <figcaption>系列の数はタグの値の数の掛け算。要求ごとに変わる値をタグにすると、上限を一気に超える</figcaption>
+    </figure>
     <p>系列ごとに、メモリーの索引と圧縮の文脈が要ります。そこで設計は、組織と指標ごとの<a class="t" href="#g-active-series">有効な系列</a>の上限（指標あたり既定 10 万）と、新しい系列の作成の速さの上限を持ちます。超えた点は捨てず、<a class="t" href="#g-overflow">溢れの系列</a>（<code>&lt;brand&gt;.cardinality_overflow:true</code>）に足し、合計の値を保ちます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">「タグは付ければ付けるほど後で絞れて便利。タダだから全部付けよう」。何が問題ですか？</p>
       <div class="opts">
-        <button>何も問題ない。タグは点の属性なので、系列の数は変わらない</button>
+        <button data-why="タグの値が違えば、別の系列になります。値の種類の多いタグは、系列の数をそのまま増やします。">何も問題ない。タグは点の属性なので、系列の数は変わらない</button>
         <button>タグの文字列が長くなり、点 1 つが少し大きくなるだけ</button>
-        <button>系列の数がタグの値の数の掛け算で増え、メモリー・保存・クエリの費用とカスタムメトリクスの課金が増える</button>
+        <button>系列の数が値の組の掛け算で増え、費用が膨らむ</button>
       </div>
-      <p class="why">本家もカスタムメトリクスを「指標の名前とタグの値の組」で 1 つと数えます。要求 ID のような値の種類の多いタグは、ログかトレースの属性に入れます。系列を減らしたいときは、クエリに残すタグを選んで合わせます（ADR-0018）。</p>
+      <p class="why">系列は指標の名前とタグの値の組で 1 つなので、値の種類の多いタグを付けると、メモリー・保存・クエリの費用と課金が掛け算で増えます（ADR-0018）。タグは点の属性に見えますが、値が変わるたびに別の系列になるので、系列の数は変わります。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0017-cardinality-admission-via-control-records.md">ADR-0017</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0018-tag-selection-preaggregation.md">ADR-0018</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/metrics-model-and-cardinality.md">metrics-model-and-cardinality.md</a> の 5 節（系列の鍵）と 7.6 節（<code>request_id</code> の爆発の例）。</div>
   </section>
@@ -164,11 +184,41 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
     </table>
     <p>カウンターの送り方には、2 つの<a class="t" href="#g-temporality">テンポラリティ</a>があります。</p>
     <div class="compare">
-      <div data-frag><h3>差分（delta）</h3><p>前回からの増分を送る。StatsD はこちら。足せばそのまま合計になる。1 回欠けると、その分は戻らない。</p></div>
-      <div data-frag><h3>累積（cumulative）</h3><p>始まりの時刻 <code>start</code> からの累計を送る。OTLP の既定はこちら。欠けても次の点で取り戻せる。プロセスの再起動で 0 に戻る（リセット）。</p></div>
+      <div data-frag><h3>差分（delta）</h3><p>前回からの増分を送る。<a class="t" href="#g-statsd">StatsD</a> はこちら。足せばそのまま合計になる。1 回欠けると、その分は戻らない。</p></div>
+      <div data-frag><h3>累積（cumulative）</h3><p>始まりの時刻 <code>start</code> からの累計を送る。<a class="t" href="#g-otlp">OTLP</a> の既定はこちら。欠けても次の点で取り戻せる。プロセスの再起動で 0 に戻る（リセット）。</p></div>
     </div>
     <p>設計は累積の点を <code>(ts, start, v)</code> のまま持ち、<strong>時刻の順に並べてから</strong>差を求めます。届いた順で求めると、読み直しや写しで答えが変わるからです。</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="累積の点を時刻の順に並べたグラフ。start 10:00:00 から 10:00:15 に 5、10:00:30 に 12。10:00:40 にプロセスが再起動して start が変わり、10:00:45 に 3、10:01:00 に 9。差はそれぞれ 5、7、3、6">
+        <path d="M80,210 L240,150" class="v-line v-dash"/>
+        <path d="M240,150 L400,66" class="v-line v-accent v-thick"/>
+        <path d="M507,210 L560,174" class="v-line v-dash"/>
+        <path d="M560,174 L720,102" class="v-line v-accent v-thick"/>
+        <path d="M507,44 V210" class="v-line v-warn v-dash"/>
+        <text x="515" y="48" class="v-label v-warn">再起動（start = 10:00:40）</text>
+        <circle cx="240" cy="150" r="6" class="v-dot"/>
+        <text x="240" y="134" class="v-small v-mid">v = 5</text>
+        <circle cx="400" cy="66" r="6" class="v-dot"/>
+        <text x="400" y="50" class="v-small v-mid">v = 12</text>
+        <circle cx="560" cy="174" r="6" class="v-dot"/>
+        <text x="574" y="194" class="v-small">v = 3</text>
+        <circle cx="720" cy="102" r="6" class="v-dot"/>
+        <text x="720" y="86" class="v-small v-mid">v = 9</text>
+        <path d="M40,210 H760" class="v-line"/>
+        <text x="80" y="230" class="v-mid v-small v-mono">10:00:00</text>
+        <text x="240" y="230" class="v-mid v-small v-mono">10:00:15</text>
+        <text x="400" y="230" class="v-mid v-small v-mono">10:00:30</text>
+        <text x="560" y="230" class="v-mid v-small v-mono">10:00:45</text>
+        <text x="720" y="230" class="v-mid v-small v-mono">10:01:00</text>
+        <text x="30" y="260" class="v-small">差</text>
+        <text x="240" y="260" class="v-mid v-ok v-strong">5</text>
+        <text x="400" y="260" class="v-mid v-ok v-strong">12 − 5 = 7</text>
+        <text x="560" y="260" class="v-mid v-ok v-strong">3（start が変わった）</text>
+        <text x="720" y="260" class="v-mid v-ok v-strong">9 − 3 = 6</text>
+      </svg>
+      <figcaption>時刻の順に並べ、start が同じなら前との差、変わったら値そのものが差になる</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>点</th><th><code>ts</code></th><th><code>start</code></th><th><code>v</code></th><th>差</th></tr>
       <tr><td>1</td><td>10:00:15</td><td>10:00:00</td><td>5</td><td>5（始まって 5 分以内）</td></tr>
       <tr><td>2</td><td>10:00:30</td><td>10:00:00</td><td>12</td><td>7</td></tr>
@@ -191,7 +241,49 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
       </ol>
     </div>
     <p>設計の例（5 点、3 つ目だけ 2ms 遅れ）：</p>
-    <table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="5 点のビット数を横棒で比べる図。点線の枠は生のままの 128 ビット。点 1 は時刻 64 と値 64 の 128 ビット。点 2 は時刻 32 と値 1 の 33 ビット。点 3 は時刻 1 と値 15 の 16 ビット。点 4 は時刻 9 と値 1 の 10 ビット。点 5 は時刻 9 と値 16 の 25 ビット。合計 212 ビットで、生の 640 ビットの約 3 分の 1">
+        <rect x="90" y="16" width="24" height="16" rx="3" class="v-box v-accent"/>
+        <text x="122" y="29" class="v-small">時刻のビット</text>
+        <rect x="230" y="16" width="24" height="16" rx="3" class="v-box v-ok"/>
+        <text x="262" y="29" class="v-small">値のビット</text>
+        <rect x="360" y="16" width="24" height="16" rx="3" class="v-zone"/>
+        <text x="392" y="29" class="v-small">生のまま（1 点 128 ビット）</text>
+        <text x="70" y="71" class="v-end">点 1</text>
+        <rect x="90" y="50" width="240" height="32" rx="4" class="v-box v-accent"/>
+        <text x="210" y="71" class="v-mid v-small">時刻 64</text>
+        <rect x="330" y="50" width="240" height="32" rx="4" class="v-box v-ok"/>
+        <text x="450" y="71" class="v-mid v-small">値 64</text>
+        <text x="586" y="71" class="v-strong">128</text>
+        <text x="70" y="117" class="v-end">点 2</text>
+        <rect x="90" y="96" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="96" width="120" height="32" rx="4" class="v-box v-accent"/>
+        <rect x="210" y="96" width="4" height="32" class="v-box v-ok"/>
+        <text x="586" y="117" class="v-strong">33</text>
+        <text x="230" y="117" class="v-small">時刻 32（差）＋ 値 1（同じ値）</text>
+        <text x="70" y="163" class="v-end">点 3</text>
+        <rect x="90" y="142" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="142" width="4" height="32" class="v-box v-accent"/>
+        <rect x="94" y="142" width="56" height="32" rx="4" class="v-box v-ok"/>
+        <text x="586" y="163" class="v-strong">16</text>
+        <text x="166" y="163" class="v-small">時刻 1（D = 0）＋ 値 15（12.0 → 12.5）</text>
+        <text x="70" y="209" class="v-end">点 4</text>
+        <rect x="90" y="188" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="188" width="34" height="32" rx="4" class="v-box v-accent"/>
+        <rect x="124" y="188" width="4" height="32" class="v-box v-ok"/>
+        <text x="586" y="209" class="v-strong">10</text>
+        <text x="144" y="209" class="v-small">時刻 9（2ms 遅れ）＋ 値 1</text>
+        <text x="70" y="255" class="v-end">点 5</text>
+        <rect x="90" y="234" width="480" height="32" rx="4" class="v-zone"/>
+        <rect x="90" y="234" width="34" height="32" rx="4" class="v-box v-accent"/>
+        <rect x="124" y="234" width="60" height="32" rx="4" class="v-box v-ok"/>
+        <text x="586" y="255" class="v-strong">25</text>
+        <text x="200" y="255" class="v-small">時刻 9（D = −4）＋ 値 16（→ 13.0）</text>
+        <text x="400" y="306" class="v-mid v-strong">合計 212 ビット（頭を足して 31 バイト）。生の 80 バイトの約 39%</text>
+      </svg>
+      <figcaption>間隔が一定で値が同じなら、時刻も値も 1 ビットで済む。変わったところだけにビットを使う</figcaption>
+    </figure>
+    <table class="doc-only">
       <tr><th>点</th><th>時刻の差</th><th>D</th><th>時刻のビット</th><th>値</th><th>XOR</th><th>値のビット</th></tr>
       <tr><td>1</td><td>—</td><td>—</td><td>64</td><td>12.0</td><td>—</td><td>64</td></tr>
       <tr><td>2</td><td>15,000</td><td>—</td><td>32</td><td>12.0</td><td>0</td><td>1</td></tr>
@@ -223,58 +315,248 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
     <div class="quiz" data-answer="2">
       <p class="q">1 分のロールアップに「平均」の列だけを持っていました。1 時間の平均を出すには？</p>
       <div class="opts">
-        <button>60 個の 1 分の平均を平均すればよい</button>
-        <button>正しく出せない。点の数が分ごとに違うと、平均の平均は全体の平均にならない。合計と個数を持つ</button>
-        <button>最大と最小の中間を取ればよい</button>
+        <button data-why="点の数が分ごとに違うと、平均の平均は全体の平均になりません。1 点の分と 100 点の分を同じ重さで数えてしまいます。">60 個の 1 分の平均を、そのまま平均すればよい</button>
+        <button>正しく出せない。合計と個数を持つ必要がある</button>
+        <button>1 分の平均のうち、真ん中の値を取ればよい</button>
       </div>
-      <p class="why">ある分に 1 点、別の分に 100 点あれば、単純な平均の平均は 1 点の分を 100 倍重く数えます。設計が「生の点から決まる値だけ」を持ち、ロールアップどうしを平均しないのはこのためです（ADR-0004）。</p>
+      <p class="why">ある分に 1 点、別の分に 100 点あれば、平均の平均は 1 点の分を 100 倍重く数えるので、設計は合計と個数のような生の点から決まる値だけを持ちます（ADR-0004）。60 個の平均をそのまま平均する案は、点の数が分ごとに同じときにしか正しくありません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md">ADR-0004</a>（ヘッドとブロック）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0009-retention-tiers-on-s3.md">ADR-0009</a>（保持の層）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0020-block-flush-commit-and-replay.md">ADR-0020</a>（書き出しの確定）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0022-compaction-and-rollup-tiers.md">ADR-0022</a>（日のファイル）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tsdb-storage-engine.md">tsdb-storage-engine.md</a> の 4・6・9 節。</div>
   </section>
 
+  <section class="s" id="flush">
+    <h2>ブロックの書き出しと読み直し</h2>
+    <p>ヘッドはメモリーにあるので、インジェスターが落ちれば消えます。それでも 202 を返した点を失わないのは、MSK を WAL として読み直せるからです。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="ゲートウェイが MSK に acks=all で書けてから 202 を返す。インジェスターが MSK をオフセットの順に読んでヘッドに足す。時間 H のブロックを H + 2 時間 10 分で S3 に PUT し、Aurora の 1 つのトランザクションでブロックの行と replay_from を確定する。インジェスターが落ちても、確定した replay_from から MSK を読み直し、同じブロックを作り直す">
+        <g data-step="1">
+          <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="64" class="v-mid">ゲートウェイ</text>
+          <text x="95" y="84" class="v-mid v-small">intake-gateway</text>
+          <rect x="260" y="40" width="160" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="340" y="64" class="v-mid v-strong">MSK（WAL）</text>
+          <text x="340" y="84" class="v-mid v-small">保持 24 時間</text>
+          <rect x="540" y="40" width="160" height="56" rx="6" class="v-box"/>
+          <text x="620" y="64" class="v-mid">インジェスター</text>
+          <text x="620" y="84" class="v-mid v-small">ヘッド（メモリー）</text>
+          <rect x="400" y="210" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="480" y="234" class="v-mid">S3</text>
+          <text x="480" y="254" class="v-mid v-small">1 時間のブロック</text>
+          <rect x="620" y="210" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="700" y="234" class="v-mid">Aurora</text>
+          <text x="700" y="254" class="v-mid v-small">確定の行</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,68 H256" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="213" y="60" class="v-label v-mid">確定 → 202</text>
+        </g>
+        <g data-step="3">
+          <path d="M420,68 H536" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="478" y="60" class="v-label v-mid">順に読む</text>
+        </g>
+        <g data-step="4">
+          <path d="M580,96 L504,206" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="532" y="150" class="v-label v-end">① ブロックを PUT</text>
+        </g>
+        <g data-step="5">
+          <path d="M660,96 L696,206" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="690" y="150" class="v-label">② 1 tx で確定</text>
+        </g>
+        <g data-step="6">
+          <path d="M684,46 L698,60 M698,46 L684,60" class="v-cross"/>
+          <text x="780" y="28" class="v-label v-ng v-end">途中で落ちる</text>
+        </g>
+        <g data-step="7">
+          <path d="M700,266 V300 H340 V100" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="520" y="322" class="v-mid v-ok v-strong">replay_from から読み直す → 同じブロック</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>取り込みのログ（MSK）が WAL の役。インジェスターのヘッドはメモリーにあり、落ちれば消える。</li>
+        <li>ゲートウェイは MSK が <code>acks=all</code> で書き込みを確定してから 202 を返す。ここで「受け取った」が決まる。</li>
+        <li>インジェスターは MSK をオフセットの順に読み、ヘッドに点を足す。すぐクエリに出る。</li>
+        <li>パーティションの最大の <code>t_in</code> が <code>H + 2 時間 10 分</code> に届いたら、時間 H を時刻の順に符号化し直し、S3 に条件つきの PUT で置く。</li>
+        <li>Aurora の 1 つのトランザクションで、ブロックの行と <code>ingest_checkpoints</code>（<code>replay_from</code>）を確定する。</li>
+        <li>インジェスターがどこで落ちても、ヘッドの中身は消える。</li>
+        <li>確定した <code>replay_from</code> から MSK を読み直す。点を時刻の順に並べ直すので、同じバイトのブロックになる。</li>
+      </ol>
+      <figcaption>正本は MSK と確定の行。メモリーのヘッドは、いつでも読み直しで作り直せる</figcaption>
+    </figure>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0020-block-flush-commit-and-replay.md">ADR-0020</a>（閉じる時刻、確定のトランザクション、<code>replay_from</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tsdb-storage-engine.md">tsdb-storage-engine.md</a> の 6 節。</div>
+  </section>
+
   <section class="s" id="late">
-    <h2>遅れたデータと水位</h2>
+    <h2>遅れたデータと受け付けの窓</h2>
     <p>点はいつも時刻の順には来ません。エージェントの送り直し、ネットワークの詰まり、ホストの時計のずれで、数分前の点が後から届きます。そこで設計は<strong>受け付けの窓</strong>を決めます。</p>
     <ul>
       <li>メトリクス：取り込みの時刻 <code>t_in</code> から見て、過去 60 分・未来 10 分の点だけを受ける。ログは過去 18 時間。</li>
       <li>窓の外は拒み、拒んだ数を利用者の指標と 202 の本文に出す。<strong>黙って捨てない</strong>。</li>
       <li>時間 <code>[H, H+1h)</code> のブロックは、取り込みの時刻が <code>H + 2 時間 10 分</code>（＋0〜5 分のずらし）に届いたら閉じる。窓の決まりから、それより後にその時間の点は来ない。閉じたブロックに点を足さない。</li>
     </ul>
-    <p>では、「12:00 までのデータはそろった」とどう知るか。これが<a class="t" href="#g-watermark">水位</a>（ウォーターマーク）です。</p>
-    <div class="stepper">
-      <ol>
-        <li>各ゲートウェイは、パーティションごとに取り込みの時刻を単調に増やして書く。1 秒書かなかったパーティションには <code>Tick</code> のレコードを書く。</li>
-        <li>パーティションの水位 <code>F_p</code> は、生きているゲートウェイの最後の <code>t_in</code> の最小。どのゲートウェイも、これより古い時刻のレコードをもう書かない。</li>
-        <li>組織の水位 <code>F</code> は、組織のパーティションのすべての水位の最小（反映済みのもの）。</li>
-        <li>モニターは <code>F ≥ t − d</code> になるまで評価を待つ。本システムの遅れは評価を遅らせるだけで、結果を変えない。</li>
-        <li>5 分待っても届かなければ「不完全」として評価し、データなしと回復には遷移しない。</li>
-      </ol>
-    </div>
-    <p>水位は壁の時計ではなく、ストリームの中身だけから決まります。そのため、読み直しても同じ判断になります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="時刻の軸の上の受け付けの窓。時刻 10:20 の点が t_in 11:05 で届くと、窓 10:05〜11:15 の中なので受ける。t_in 11:20:01 で届くと、窓 10:20:01〜11:30:01 の外なので too_old で拒む。時間 10:00〜11:00 のブロックは 12:10 まで開いたまま遅れた点を受け、12:10 に閉じる">
+        <path d="M160,40 V246" class="v-line v-dash"/>
+        <text x="160" y="30" class="v-label v-mid">点の時刻 10:20</text>
+        <text x="780" y="54" class="v-small v-end">t_in = 11:05 の窓（過去 60 分・未来 10 分）</text>
+        <rect x="85" y="62" width="340" height="32" rx="4" class="v-box v-ok"/>
+        <circle cx="160" cy="78" r="6" class="v-dot v-ok"/>
+        <text x="300" y="83" class="v-mid v-ok v-strong">窓の中 → 受ける</text>
+        <text x="780" y="118" class="v-small v-end">t_in = 11:20:01 の窓</text>
+        <rect x="163" y="126" width="350" height="32" rx="4" class="v-box v-ng"/>
+        <circle cx="152" cy="142" r="6" class="v-dot v-ng"/>
+        <text x="338" y="147" class="v-mid v-ng v-strong">窓の外 → too_old で拒む</text>
+        <text x="780" y="186" class="v-small v-end">時間 [10:00, 11:00) のブロック</text>
+        <rect x="60" y="194" width="300" height="32" rx="4" class="v-box v-accent"/>
+        <text x="210" y="215" class="v-mid">10:00 の時間の点</text>
+        <rect x="360" y="194" width="350" height="32" rx="4" class="v-zone"/>
+        <text x="535" y="215" class="v-mid v-small">開いたまま（遅れた点も足せる）</text>
+        <path d="M710,194 V246" class="v-line v-warn v-thick"/>
+        <text x="702" y="242" class="v-label v-end">12:10 に閉じる</text>
+        <path d="M40,256 H780" class="v-line"/>
+        <text x="60" y="278" class="v-mid v-small">10:00</text>
+        <text x="210" y="278" class="v-mid v-small">10:30</text>
+        <text x="360" y="278" class="v-mid v-small">11:00</text>
+        <text x="510" y="278" class="v-mid v-small">11:30</text>
+        <text x="660" y="278" class="v-mid v-small">12:00</text>
+      </svg>
+      <figcaption>窓は「届いた時刻」から決まる。窓があるから、2 時間 10 分たった時間には、もう点が来ないと言い切れる</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md">ADR-0011</a>（<code>Tick</code> と <code>F_p</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a> の「取り込みの水位」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tsdb-storage-engine.md">tsdb-storage-engine.md</a> の 8 節（窓の中・外・閉じた時間の例）。</div>
+  </section>
+
+  <section class="s" id="watermark">
+    <h2>水位：そろったと言える時刻</h2>
+    <p>では、「12:00 までのデータはそろった」とどう知るか。これが<a class="t" href="#g-watermark">水位</a>（ウォーターマーク）です。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="3 台のゲートウェイがパーティション p3 に書く。G1 の最後の t_in は 12:00:05、G2 は 12:00:03、書くものがない G3 は Tick 12:00:04 を書く。パーティションの水位 F_p はその最小の 12:00:03。組織の水位 F は、p1 12:00:06、p2 12:00:04 と合わせた最小の 12:00:03。モニターは t − d が F 以下の評価だけを進める">
+        <g data-step="1">
+          <rect x="20" y="40" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="67" class="v-mid">G1</text>
+          <rect x="20" y="120" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="147" class="v-mid">G2</text>
+          <rect x="20" y="200" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="227" class="v-mid">G3</text>
+          <rect x="260" y="40" width="170" height="204" rx="8" class="v-box v-accent"/>
+          <text x="345" y="134" class="v-mid v-strong">パーティション</text>
+          <text x="345" y="156" class="v-mid v-mono">p3</text>
+          <rect x="600" y="226" width="180" height="56" rx="6" class="v-box"/>
+          <text x="690" y="250" class="v-mid">モニター</text>
+          <text x="690" y="270" class="v-mid v-small">評価の時刻 t、遅れ d</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,62 H256" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="198" y="54" class="v-label v-mid v-mono">12:00:05</text>
+        </g>
+        <g data-step="3">
+          <path d="M140,142 H256" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="198" y="134" class="v-label v-mid v-mono">12:00:03</text>
+        </g>
+        <g data-step="4">
+          <path d="M140,222 H256" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="198" y="214" class="v-label v-mid v-mono">Tick 12:00:04</text>
+        </g>
+        <g data-step="5">
+          <path d="M430,140 H476" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="453" y="132" class="v-label v-mid">最小</text>
+          <rect x="480" y="112" width="120" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="540" y="136" class="v-mid v-mono">F_p</text>
+          <text x="540" y="156" class="v-mid v-mono">12:00:03</text>
+        </g>
+        <g data-step="6">
+          <text x="720" y="66" class="v-mid v-small v-mono">p1：12:00:06</text>
+          <text x="720" y="88" class="v-mid v-small v-mono">p2：12:00:04</text>
+          <path d="M600,140 H656" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="660" y="112" width="120" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="720" y="136" class="v-mid">組織の F</text>
+          <text x="720" y="156" class="v-mid v-mono">12:00:03</text>
+        </g>
+        <g data-step="7">
+          <path d="M720,168 V222" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="710" y="200" class="v-label v-ok v-end">t − d ≤ F なら評価</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ゲートウェイは、パーティションごとに取り込みの時刻 <code>t_in</code> を単調に増やして書く。</li>
+        <li>G1 の最後のレコードは 12:00:05。</li>
+        <li>G2 の最後のレコードは 12:00:03。G2 はもう、これより古い <code>t_in</code> を書かない。</li>
+        <li>直前 1 秒に書くものがなかった G3 は、<code>Tick</code> のレコードを書く。黙っているゲートウェイが水位を止めない。</li>
+        <li>パーティションの水位 <code>F_p</code> は、生きているゲートウェイの最後の <code>t_in</code> の最小。12:00:03 より前は、そろった。</li>
+        <li>組織の水位 <code>F</code> は、組織のすべてのパーティションの水位の最小。</li>
+        <li>モニターは <code>F ≥ t − d</code> になるまで評価を待つ。5 分待っても届かなければ「不完全」として評価し、データなしと回復には遷移しない。</li>
+      </ol>
+      <figcaption>水位は「一番遅い書き手」で決まる。本システムの遅れは評価を遅らせるだけで、結果を変えない</figcaption>
+    </figure>
+    <p>水位は壁の時計ではなく、ストリームの中身だけから決まります。そのため、読み直しても同じ判断になります。ただし、水位が言うのは「届いた分は反映した」ことだけです。取り込みが止まっていて何も届かない間も水位は進むので、その間は「不完全」とします。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../youtube/docs/primer/index.html#views">YouTube</a>：視聴回数は仮の数をすぐ出し、時間の終わりから 70 分後と翌日に確定させ、お金には 1 日の確定の数だけを使う</li>
+      <li><a href="../../../x/docs/primer/index.html#counters">X</a>：表示の数は正本から p95 5 秒遅れて追いつく写しとし、静かになった投稿を正本の行で数え直して照合する</li>
+    </ul></aside>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md">ADR-0011</a>（<code>Tick</code> と <code>F_p</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a> の「取り込みの水位」。</div>
   </section>
 
   <section class="s" id="query">
     <h2>クエリ：時間の集計とタグをまたぐ集計</h2>
     <p><code>avg:system.cpu.user{env:prod} by {host}</code> は、2 段の集計です。</p>
-    <div class="stepper">
-      <ol>
-        <li><strong>絞る</strong>：<code>{env:prod}</code> の条件で系列を選ぶ（系列の索引）。</li>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="4 本の系列から始まる。env:staging の系列を条件で外す。残った 3 本を系列ごとに 60 秒の区間で平均する（時間の集計）。web-1 の cpu:0 と cpu:1 をまとめて 1 本、web-2 を 1 本にする（空間の集計 by host）">
+        <g data-step="1">
+          <text x="140" y="26" class="v-mid v-small">系列（点の並び）</text>
+          <text x="420" y="26" class="v-mid v-small">① 時間の集計</text>
+          <text x="690" y="26" class="v-mid v-small">② 空間の集計 by host</text>
+          <rect x="20" y="40" width="240" height="44" rx="6" class="v-box"/>
+          <text x="140" y="67" class="v-mid v-mono">web-1 cpu:0 prod</text>
+          <rect x="20" y="104" width="240" height="44" rx="6" class="v-box"/>
+          <text x="140" y="131" class="v-mid v-mono">web-1 cpu:1 prod</text>
+          <rect x="20" y="168" width="240" height="44" rx="6" class="v-box"/>
+          <text x="140" y="195" class="v-mid v-mono">web-2 cpu:0 prod</text>
+          <rect x="20" y="232" width="240" height="44" rx="6" class="v-box v-muted"/>
+          <text x="140" y="259" class="v-mid v-mono">web-3 cpu:0 staging</text>
+        </g>
+        <g data-step="2">
+          <path d="M276,246 L292,262 M292,246 L276,262" class="v-cross"/>
+          <text x="304" y="259" class="v-label v-ng">{env:prod} で外す</text>
+        </g>
+        <g data-step="3">
+          <path d="M260,62 H336" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M260,126 H336" class="v-line" marker-end="url(#v-arrow)"/>
+          <path d="M260,190 H336" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="340" y="40" width="160" height="44" rx="6" class="v-box v-accent"/>
+          <text x="420" y="67" class="v-mid">60 秒ごとに平均</text>
+          <rect x="340" y="104" width="160" height="44" rx="6" class="v-box v-accent"/>
+          <text x="420" y="131" class="v-mid">60 秒ごとに平均</text>
+          <rect x="340" y="168" width="160" height="44" rx="6" class="v-box v-accent"/>
+          <text x="420" y="195" class="v-mid">60 秒ごとに平均</text>
+        </g>
+        <g data-step="4">
+          <path d="M500,62 L596,84" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M500,126 L596,104" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <path d="M500,190 H596" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="600" y="66" width="180" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="690" y="90" class="v-mid v-mono">host:web-1</text>
+          <text x="690" y="110" class="v-mid v-small">2 本の avg</text>
+          <rect x="600" y="168" width="180" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="690" y="195" class="v-mid v-mono">host:web-2</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>指標 <code>system.cpu.user</code> の系列が 4 本ある。</li>
+        <li><strong>絞る</strong>：<code>{env:prod}</code> の条件で系列を選ぶ（系列の索引）。staging の 1 本が外れる。</li>
         <li><strong><a class="t" href="#g-time-agg">時間の集計</a></strong>：系列ごとに、点を区間（例：60 秒）に畳む。既定は gauge なら平均、count なら合計。</li>
-        <li><strong><a class="t" href="#g-space-agg">空間の集計</a></strong>：同じ <code>host</code> の値の系列を、区間ごとに 1 本へまとめる（<code>avg</code>）。<code>by</code> がなければ全体で 1 本。</li>
-        <li><strong>関数と式</strong>：<code>.as_rate()</code>、<code>timeshift</code>、<code>a / b</code> などを当てる。</li>
+        <li><strong><a class="t" href="#g-space-agg">空間の集計</a></strong>：同じ <code>host</code> の値の系列を、区間ごとに 1 本へまとめる（<code>avg</code>）。<code>by</code> がなければ全体で 1 本。この後に <code>.as_rate()</code>、<code>timeshift</code>、<code>a / b</code> などの関数と式を当てる。</li>
       </ol>
-    </div>
+      <figcaption>先に系列ごとに時間で畳み、それから系列をまとめる。点の多い系列が平均を支配しない</figcaption>
+    </figure>
     <p>区間の長さは窓から決まります。点が多すぎると描けないので、窓を約 300 の区間に分ける長さを一覧から選びます。1 時間の窓なら 15 秒、1 日なら 300 秒です。長い窓は 1 分・1 時間のロールアップの層から読みます。</p>
+    <p>画面・API・モニター・SLO のクエリは、どれも同じ型付きの <a class="t" href="#g-ir">IR</a>（中間表現）にコンパイルし、1 つのエンジンで実行します。だから、ダッシュボードで見た値とモニターが判定する値が食い違いません。</p>
     <p>2 段に分けるのは、点の多い系列が平均を支配しないためです。15 秒ごとに送るホストと 60 秒ごとに送るホストを 1 段で平均すると、前者が 4 倍重く数えられます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">2 台のホストがそれぞれ 100 件の要求を受けました。A は全部 10ms（p99 = 10ms）。B は 98 件が 10ms、2 件が 1,000ms（p99 = 1,000ms）。全体の p99 は？</p>
       <div class="opts">
-        <button>10ms。200 件を並べると 198 番目が 10ms</button>
-        <button>505ms。2 つの p99 の平均</button>
-        <button>1,000ms。p99 の最大</button>
+        <button>10ms。200 件の 198 番目の値</button>
+        <button data-why="パーセンタイルは平均できません。全体の p99 は、200 件を並べ直して 99% の位置を見ます。">505ms。2 台の p99 を足して 2 で割った値</button>
+        <button>1,000ms。2 台の p99 のうち大きいほう</button>
       </div>
-      <p class="why">全体の p99 は、200 件の 99% の位置（198 番目）の値で 10ms です。p99 の平均（505ms）も最大（1,000ms）も、全体の p99 ではありません。パーセンタイルは平均も合計もできず、元の分布を合わせてから求めるしかありません。これが次の節のヒストグラムの理由です。</p>
+      <p class="why">全体の p99 は、200 件を並べた 99% の位置（198 番目）の値で 10ms です。p99 の平均（505ms）も最大（1,000ms）も全体の p99 ではなく、パーセンタイルは元の分布を合わせてから求めるしかありません（次の節のヒストグラムの理由）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0007-query-language.md">ADR-0007</a>（言語と IR）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0024-query-ir-default-semantics.md">ADR-0024</a>（既定の意味、区間の一覧、補間なし）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/metrics-query-engine.md">metrics-query-engine.md</a> の 4.3 節（DT-QRY-001）と 5.3 節（計画の例）。</div>
   </section>
@@ -294,6 +576,35 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
       <li data-frag><strong>合わせ</strong>：スケールの違うものは、細かいほうを <code>i &gt;&gt; d</code>（番号の右のシフト）で粗いほうに揃えてから区間ごとに足す。シフトは正確で、合わせる順序に依らない。</li>
       <li data-frag><strong>正確に持つ値</strong>：個数・合計・最小・最大はヒストグラムの外に持つ。p0 と p100 は正確になる。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="スケール 5 のヒストグラムの区間 i=8 から 15 の個数 3、5、2、4、0、1、6、2 を、番号を右へ 1 つシフトしてスケール 4 の区間 i=4 から 7 に合わせる。隣り合う 2 区間がちょうど 1 区間になり、個数は 8、6、1、8 になる">
+        <text x="100" y="46" class="v-small">スケール 5（底 1.0219、誤差の上限 1.089%）の区間：個数</text>
+        <rect x="100" y="56" width="640" height="44" rx="6" class="v-box"/>
+        <path d="M180,56 V100 M260,56 V100 M340,56 V100 M420,56 V100 M500,56 V100 M580,56 V100 M660,56 V100" class="v-line"/>
+        <text x="140" y="83" class="v-mid v-mono">i=8：3</text>
+        <text x="220" y="83" class="v-mid v-mono">i=9：5</text>
+        <text x="300" y="83" class="v-mid v-mono">10：2</text>
+        <text x="380" y="83" class="v-mid v-mono">11：4</text>
+        <text x="460" y="83" class="v-mid v-mono">12：0</text>
+        <text x="540" y="83" class="v-mid v-mono">13：1</text>
+        <text x="620" y="83" class="v-mid v-mono">14：6</text>
+        <text x="700" y="83" class="v-mid v-mono">15：2</text>
+        <path d="M180,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M340,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M500,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M660,100 V156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="190" y="134" class="v-label v-mono">i &gt;&gt; 1</text>
+        <text x="100" y="226" class="v-small">スケール 4（底 1.0443、誤差の上限 2.190%）の区間：個数</text>
+        <rect x="100" y="160" width="640" height="44" rx="6" class="v-box v-accent"/>
+        <path d="M260,160 V204 M420,160 V204 M580,160 V204" class="v-line v-accent"/>
+        <text x="180" y="187" class="v-mid v-mono">i=4：8</text>
+        <text x="340" y="187" class="v-mid v-mono">i=5：6</text>
+        <text x="500" y="187" class="v-mid v-mono">i=6：1</text>
+        <text x="660" y="187" class="v-mid v-mono">i=7：8</text>
+        <text x="420" y="258" class="v-mid v-strong">細かい 2 区間が、粗い 1 区間にちょうど重なる。足すだけで正確</text>
+      </svg>
+      <figcaption>区間の境界が底の累乗なので、スケールが違っても番号のシフトで揃えて足せる</figcaption>
+    </figure>
     <p>本家は同じ性質（相対誤差の保証、合わせられる）を持つ DDSketch を使います。設計は OTLP の分布をそのまま受けるため、指数のヒストグラムを選びました。送り手がスケール 4 で送れば上限は 2.19% になり、応答の <code>meta</code> に示します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0028-exponential-histogram-storage-and-percentiles.md">ADR-0028</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0029-distribution-ingest-conversions.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/distributions-and-sketches.md">distributions-and-sketches.md</a> の 4・5 節（スケール 5 と 4 の合わせの例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a> の NFR-010 の確かめ方。</div>
   </section>
@@ -301,13 +612,40 @@ system.cpu.user{host:web-2, env:prod, cpu:0}   12:00:00 → 40.1   ← 別の系
   <section class="s" id="logs">
     <h2>ログのパイプライン：解析・マスク・索引とアーカイブ</h2>
     <p>ログは文字列で届きます。検索や集計に使うには、まず属性に分けます。本家と同じく、組織が並べた<a class="t" href="#g-pipeline">パイプライン</a>の処理器で、1 件ずつ処理します。</p>
-    <pre class="mermaid">flowchart LR
-  A["届いたログ<br>文字列"] --> P["パイプライン<br>属性に分ける"]
-  P --> M["PII のマスク"]
-  M --> R{"索引に入れるか<br>除外・1 日の上限"}
-  R -->|"入れる"| IX["索引<br>すぐ検索できる"]
-  M -->|"全件"| AR["アーカイブ<br>1 年持つ"]
-  M -->|"全件"| LM["ログから作る<br>メトリクス"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="届いたログの文字列を、パイプラインで属性に分け、PII のマスクを通す。ここまでがマスクの前の値の領域で、その値は外へ出ない。マスクの後の値だけが、除外と 1 日の上限を通ったものは索引へ、全件がアーカイブ（1 年）へ、全件がログから作るメトリクスへ流れる">
+        <rect x="10" y="10" width="500" height="280" rx="8" class="v-zone"/>
+        <text x="22" y="278" class="v-small v-ng">マスクの前の値（logs-raw 24 時間・メモリー）はここから出ない</text>
+        <rect x="570" y="10" width="220" height="280" rx="8" class="v-zone"/>
+        <text x="582" y="278" class="v-small v-ok">マスクの後の値だけ</text>
+        <rect x="24" y="120" width="120" height="56" rx="6" class="v-box"/>
+        <text x="84" y="144" class="v-mid">届いたログ</text>
+        <text x="84" y="164" class="v-mid v-small">文字列</text>
+        <rect x="184" y="120" width="130" height="56" rx="6" class="v-box"/>
+        <text x="249" y="144" class="v-mid">パイプライン</text>
+        <text x="249" y="164" class="v-mid v-small">属性に分ける</text>
+        <rect x="354" y="120" width="140" height="56" rx="6" class="v-box v-warn v-strong"/>
+        <text x="424" y="153" class="v-mid v-strong">PII のマスク</text>
+        <path d="M144,148 H180" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M314,148 H350" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="590" y="30" width="180" height="56" rx="6" class="v-box v-accent"/>
+        <text x="680" y="54" class="v-mid">索引（すぐ検索）</text>
+        <text x="680" y="74" class="v-mid v-small">除外・1 日の上限</text>
+        <rect x="590" y="120" width="180" height="56" rx="6" class="v-box"/>
+        <text x="680" y="144" class="v-mid">アーカイブ</text>
+        <text x="680" y="164" class="v-mid v-small">全件を 1 年</text>
+        <rect x="590" y="210" width="180" height="56" rx="6" class="v-box"/>
+        <text x="680" y="234" class="v-mid">ログから作る</text>
+        <text x="680" y="254" class="v-mid v-small">メトリクス（全件）</text>
+        <path d="M494,136 L586,62" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="528" y="84" class="v-label v-end">選んで</text>
+        <path d="M494,148 H586" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="540" y="140" class="v-label v-mid">全件</text>
+        <path d="M494,160 L586,234" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="528" y="216" class="v-label v-end">全件</text>
+      </svg>
+      <figcaption>マスクは振り分けの前に 1 回だけ。索引に入らないログも、アーカイブとメトリクスには全件が届く</figcaption>
+    </figure>
     <pre><code>203.0.113.7 - alice@example.com [09/Oct/2026:12:00:00 +0900] "GET /api/orders?id=42 HTTP/1.1" 504 …
    ↓ grok_parser
 network.client.ip=203.0.113.7  usr.id=alice@example.com  http.method=GET  http.status_code=504 …
@@ -332,14 +670,52 @@ usr.id=[REDACTED:email]  …</code></pre>
       <div class="bad"><h3><a class="t" href="#g-inverted">転置索引</a>（OpenSearch など）</h3><p>語 → その語を含む行の一覧。どんな語でも速く引ける。ただし書き込みのたびに語ごとの一覧を更新し、合わせ直すので、取り込みの量と同じくらいの索引が要り、GB あたりが高い。</p></div>
       <div class="good"><h3>列指向＋ブルームフィルター（設計の選択）</h3><p>ログを時刻で並べた<a class="t" href="#g-columnar">列指向</a>のセグメントにし、語の<a class="t" href="#g-bloom">ブルームフィルター</a>だけを添える。書き込みは軽い。検索の多くは短い時間の範囲なので、時刻で絞った後の走査で足りる。</p></div>
     </div>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="10 分ごとの 8 つのセグメントが時刻の順に並ぶ。検索「失敗」10:00〜10:30 に対し、カタログで 10:00・10:10・10:20 の 3 つに絞る。10:10 はブルームフィルターが「ない」と答えて読まない。10:00 と 10:20 の要る列だけを S3 の範囲の GET で読む。10:20 は誤検出で該当がなく、答えは 10:00 の行だけになる">
+        <g data-step="1">
+          <rect x="250" y="20" width="300" height="44" rx="6" class="v-box v-accent"/>
+          <text x="400" y="47" class="v-mid">検索「失敗」10:00〜10:30</text>
+          <rect x="40" y="90" width="720" height="44" rx="6" class="v-box"/>
+          <path d="M130,90 V134 M220,90 V134 M310,90 V134 M400,90 V134 M490,90 V134 M580,90 V134 M670,90 V134" class="v-line"/>
+          <text x="85" y="117" class="v-mid v-mono">09:40</text>
+          <text x="175" y="117" class="v-mid v-mono">09:50</text>
+          <text x="265" y="117" class="v-mid v-mono">10:00</text>
+          <text x="355" y="117" class="v-mid v-mono">10:10</text>
+          <text x="445" y="117" class="v-mid v-mono">10:20</text>
+          <text x="535" y="117" class="v-mid v-mono">10:30</text>
+          <text x="625" y="117" class="v-mid v-mono">10:40</text>
+          <text x="715" y="117" class="v-mid v-mono">10:50</text>
+        </g>
+        <g data-step="2">
+          <rect x="214" y="82" width="282" height="60" rx="8" class="v-zone"/>
+          <text x="530" y="172" class="v-label">① カタログで時刻の範囲の 3 つに絞る</text>
+        </g>
+        <g data-step="3">
+          <path d="M348,70 L362,84 M362,70 L348,84" class="v-cross"/>
+          <text x="530" y="196" class="v-label v-ng">② 10:10 はブルームが「ない」</text>
+        </g>
+        <g data-step="4">
+          <path d="M265,142 V236" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <path d="M445,142 V236" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="200" y="240" width="300" height="44" rx="6" class="v-box"/>
+          <text x="350" y="267" class="v-mid">要る列だけを範囲の GET で読む</text>
+        </g>
+        <g data-step="5">
+          <text x="453" y="212" class="v-small v-ng">誤検出</text>
+          <path d="M500,262 H556" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <rect x="560" y="240" width="220" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="670" y="267" class="v-mid v-ok v-strong">答え：10:00 の行だけ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ログは時刻で並んだセグメントに分かれている。検索は時刻の範囲を持つ。</li>
         <li>カタログ（Aurora の <code>log_segments</code>）で、時刻の範囲と索引に合うセグメントを選ぶ。</li>
-        <li>各セグメントのブルームフィルターに、検索の語を問う。「ない」と答えたセグメントは読まない。</li>
+        <li>各セグメントのブルームフィルターに、検索の語を問う。「ない」と答えたセグメントは読まない。「ない」は確かで、偽陰性はない。</li>
         <li>残ったセグメントの、要る列だけを S3 の範囲の GET で読む（NVMe にキャッシュ）。</li>
-        <li>条件を当てて答えを決める。ブルームフィルターの誤検出（約 1%）は読む量を増やすだけで、答えを変えない。</li>
+        <li>条件を当てて答えを決める。10:20 はブルームフィルターの誤検出（約 1%）だった。読む量が増えただけで、答えは変わらない。</li>
       </ol>
-    </div>
+      <figcaption>時刻で絞り、ブルームフィルターで読まないものを捨て、残りだけを読む。誤検出は費用で、誤りではない</figcaption>
+    </figure>
     <p><strong>日本語の語の分け方</strong>：日本語は空白で語が区切られません。形態素の解析は辞書に頼るので、辞書の更新で分け方が変わると、古いセグメントの語と食い違い、<strong>偽陰性</strong>（あるのに「ない」）を生みます。そこで設計は、NFKC で正規化した後、CJK の文字の連なりを <a class="t" href="#g-ngram">1-gram と 2-gram</a> に分けます。</p>
     <pre><code>決済に失敗しました → 2-gram：決済 済に に失 失敗 敗し しま した
 検索「失敗」         → 2-gram「失敗」をブルームフィルターに問い、候補のセグメントの本文で確かめる</code></pre>
@@ -351,8 +727,32 @@ usr.id=[REDACTED:email]  …</code></pre>
     <h2>トレース：スパン・traceparent・サンプリング・RED</h2>
     <p>1 つの要求の処理を、サービスごと・呼び出しごとの<a class="t" href="#g-span">スパン</a>に分けて記録します。スパンは <code>trace_id</code>（要求の全体で共通）、<code>span_id</code>、親の <code>span_id</code>、開始と所要時間、属性を持ち、親子でつないだ木が 1 つの<a class="t" href="#g-trace">トレース</a>です。</p>
     <p>サービスをまたいで同じ <code>trace_id</code> を運ぶのが、W3C Trace Context の <a class="t" href="#g-traceparent"><code>traceparent</code></a> ヘッダーです。</p>
-    <pre><code>traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
-             バージョン-trace_id（128 ビット）-親の span_id-フラグ（01 = 採った）</code></pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="traceparent ヘッダー 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01 を 4 つの欄に分けた図。バージョン 00、trace_id 128 ビット、親の span_id 64 ビット、フラグ 01 は採った。サービス A のスパン 00f067aa0ba902b7 がヘッダーで呼び出し先へ運び、サービス B のスパンはそれを親として持つ。trace_id は同じまま">
+        <text x="30" y="30" class="v-mono">traceparent:</text>
+        <rect x="30" y="40" width="740" height="44" rx="6" class="v-box"/>
+        <path d="M90,40 V84 M470,40 V84 M710,40 V84" class="v-line"/>
+        <text x="60" y="67" class="v-mid v-mono">00</text>
+        <rect x="90" y="40" width="380" height="44" class="v-box v-accent"/>
+        <text x="280" y="67" class="v-mid v-mono">4bf92f3577b34da6a3ce929d0e0e4736</text>
+        <text x="590" y="67" class="v-mid v-mono">00f067aa0ba902b7</text>
+        <text x="740" y="67" class="v-mid v-mono">01</text>
+        <text x="60" y="106" class="v-mid v-small">バージョン</text>
+        <text x="280" y="106" class="v-mid v-small">trace_id（128 ビット・要求の全体で共通）</text>
+        <text x="590" y="106" class="v-mid v-small">親の span_id（64 ビット）</text>
+        <text x="740" y="106" class="v-mid v-small">01＝採った</text>
+        <rect x="40" y="160" width="300" height="56" rx="6" class="v-box"/>
+        <text x="190" y="184" class="v-mid">サービス A のスパン</text>
+        <text x="190" y="204" class="v-mid v-mono">span_id 00f067aa0ba902b7</text>
+        <path d="M340,188 H456" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="398" y="180" class="v-label v-mid">ヘッダーで運ぶ</text>
+        <rect x="460" y="160" width="300" height="56" rx="6" class="v-box"/>
+        <text x="610" y="184" class="v-mid">サービス B のスパン</text>
+        <text x="610" y="204" class="v-mid v-mono">親 = 00f067aa0ba902b7</text>
+        <text x="400" y="258" class="v-mid v-strong">trace_id は同じまま。span_id は呼び出しごとに新しくなる</text>
+      </svg>
+      <figcaption><code>traceparent</code> の 1 行が、サービスをまたいでスパンを 1 本の木につなぐ</figcaption>
+    </figure>
     <p>スパンは量が多いので、間引きます。間引き方は 2 つです。</p>
     <div class="tabs">
       <div data-tab="ヘッドサンプリング"><p>要求の入口で、SDK が確率で「採る・採らない」を決め、<code>traceparent</code> のフラグで下流に伝える。安く、トレースの全体が揃う。ただし決める時点では結果が分からず、エラーや遅い要求も同じ確率で捨てる。採った確率は <code>tracestate</code> の <code>ot=th</code> で運べ、重み（例：1% なら 100）として数え直せる。</p></div>
@@ -362,11 +762,11 @@ usr.id=[REDACTED:email]  …</code></pre>
     <div class="quiz" data-answer="2">
       <p class="q">テールサンプリングで残したトレースから、サービスのエラーの率を計算しました。どうなりますか？</p>
       <div class="opts">
-        <button>残した割合で割り戻せば正しい値になる</button>
-        <button>エラーのトレースは全部残すので、エラーの率が過大になる。重みでも直せない</button>
+        <button data-why="割り戻しは、一様に選んだときの方法です。テールの規則はエラーを全部残すように偏って選ぶので、割り戻しでは直りません。">残した割合で割り戻せば、正しい値になる</button>
+        <button>エラーの率が過大になり、重みでも直せない</button>
         <button>ランダムに残すので、平均では正しい</button>
       </div>
-      <p class="why">テールの規則は結果を見て偏って選びます。だから RED メトリクスは、テールサンプリングの前に、すべてのスパンから数えます（ADR-0039）。</p>
+      <p class="why">テールの規則はエラーのトレースを全部残すように結果を見て偏って選ぶので、残したものから率を出すと過大になります。割り戻しは一様に選んだときの方法なので、RED メトリクスはサンプリングの前にすべてのスパンから数えます（ADR-0039）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/traces-and-sampling.md">traces-and-sampling.md</a> の 5 節（伝搬と重み）・6 節（組み立て）・8 節（規則）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0037-trace-assembly-and-completion.md">ADR-0037</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0038-tail-sampling-rules-and-consistency.md">ADR-0038</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0039-red-metrics-and-service-map-before-sampling.md">ADR-0039</a>。</div>
   </section>
@@ -381,6 +781,54 @@ usr.id=[REDACTED:email]  …</code></pre>
       <li data-frag><strong><a class="t" href="#g-flapping">フラッピング</a></strong>：それでも 30 分に 6 回を超えて遷移したら、通知を 1 回にまとめ、落ち着くまで黙る。</li>
       <li data-frag><strong><a class="t" href="#g-nodata">データなし</a></strong>：値が来ない時間が <code>max(2 × 窓, 10 分)</code> を超えたら、方針（通知・0 とみなす・保つ・OK とみなす）に従う。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="host:web-1 の 5 分の平均の値と状態の例。12:00 は 70 で OK。12:01 は 92 だが 1 回目なので OK のまま。12:02 は 93 で 2 回続けて超えたので ALERT。12:03 は 88 で回復の閾値 85 を超えているので ALERT のまま。12:04 は 82 だが不完全な評価なので回復しない。12:05 は 84 で WARN。その後値が来ず、10 分たった 12:15 に NO_DATA">
+        <path d="M124,100 H640" class="v-line v-ng v-dash"/>
+        <text x="116" y="104" class="v-label v-end v-ng">90 critical</text>
+        <path d="M124,125 H640" class="v-line v-ok v-dash"/>
+        <text x="116" y="129" class="v-label v-end v-ok">85 回復</text>
+        <path d="M124,150 H640" class="v-line v-warn v-dash"/>
+        <text x="116" y="154" class="v-label v-end v-warn">80 warning</text>
+        <path d="M130,200 L230,90 L330,85 L430,110 L530,140 L630,130" class="v-line v-accent v-thick"/>
+        <circle cx="130" cy="200" r="5" class="v-dot"/>
+        <text x="142" y="204" class="v-small">70</text>
+        <circle cx="230" cy="90" r="5" class="v-dot"/>
+        <text x="230" y="76" class="v-small v-mid">92</text>
+        <circle cx="330" cy="85" r="5" class="v-dot"/>
+        <text x="330" y="71" class="v-small v-mid">93</text>
+        <circle cx="430" cy="110" r="5" class="v-dot"/>
+        <text x="444" y="98" class="v-small">88</text>
+        <circle cx="530" cy="140" r="5" class="v-dot v-warn"/>
+        <text x="530" y="172" class="v-small v-mid v-warn">82（不完全）</text>
+        <circle cx="630" cy="130" r="5" class="v-dot"/>
+        <text x="630" y="116" class="v-small v-mid">84</text>
+        <text x="700" y="200" class="v-small v-mid">値なし 10 分</text>
+        <path d="M110,236 H780" class="v-line"/>
+        <text x="130" y="256" class="v-mid v-small">12:00</text>
+        <text x="230" y="256" class="v-mid v-small">12:01</text>
+        <text x="330" y="256" class="v-mid v-small">12:02</text>
+        <text x="430" y="256" class="v-mid v-small">12:03</text>
+        <text x="530" y="256" class="v-mid v-small">12:04</text>
+        <text x="630" y="256" class="v-mid v-small">12:05</text>
+        <text x="740" y="256" class="v-mid v-small">12:15</text>
+        <rect x="84" y="268" width="92" height="32" rx="6" class="v-box v-ok"/>
+        <text x="130" y="289" class="v-mid v-small v-ok">OK</text>
+        <rect x="184" y="268" width="92" height="32" rx="6" class="v-box v-ok"/>
+        <text x="230" y="289" class="v-mid v-small v-ok">OK（1 回目）</text>
+        <rect x="284" y="268" width="92" height="32" rx="6" class="v-box v-ng v-strong"/>
+        <text x="330" y="289" class="v-mid v-small v-ng">ALERT</text>
+        <rect x="384" y="268" width="92" height="32" rx="6" class="v-box v-ng"/>
+        <text x="430" y="289" class="v-mid v-small v-ng">ALERT</text>
+        <rect x="484" y="268" width="92" height="32" rx="6" class="v-box v-ng"/>
+        <text x="530" y="289" class="v-mid v-small v-ng">ALERT</text>
+        <rect x="584" y="268" width="92" height="32" rx="6" class="v-box v-warn v-strong"/>
+        <text x="630" y="289" class="v-mid v-small v-warn">WARN</text>
+        <rect x="690" y="268" width="100" height="32" rx="6" class="v-box v-muted v-strong"/>
+        <text x="740" y="289" class="v-mid v-small v-mono">NO_DATA</text>
+        <text x="400" y="320" class="v-mid v-small">trigger_after 2、critical_recovery 85、warning 80、データなし 10 分</text>
+      </svg>
+      <figcaption>鳴るのは 2 回続けて超えてから。戻るのは回復の閾値を下回り、しかも評価が完全なときだけ</figcaption>
+    </figure>
     <pre class="mermaid">stateDiagram-v2
     [*] --> OK
     OK --> ALERT: critical を超えた（trigger_after 回）
@@ -396,10 +844,10 @@ usr.id=[REDACTED:email]  …</code></pre>
       <p class="q">エラーの数のモニターが、ある時から値を受け取らなくなりました。どう扱うべきですか？</p>
       <div class="opts">
         <button>エラーが 0 件なので、健全として OK にする</button>
-        <button>直ちに「データなし」で呼び出す</button>
-        <button>本システムの取り込みが遅れていないか（水位）を先に確かめ、そろっていて来ないときだけデータなしとして扱う</button>
+        <button data-why="本システムの取り込みが遅れているだけかもしれません。遅れをデータなしと誤ると、夜中に誤って呼び出します。">直ちに「データなし」として担当者を呼び出す</button>
+        <button>取り込みの水位を先に確かめてから判断する</button>
       </div>
-      <p class="why">データが来ないのは「送り手が止まった」かもしれず、健全の印ではありません。一方で、本システムの遅れをデータなしと誤ると、夜中に誤って呼び出します。設計は水位を待ち、不完全な評価ではデータなしにも回復にも遷移しません（ADR-0008、ADR-0041）。</p>
+      <p class="why">本システムの遅れをデータなしと誤ると夜中に誤って呼び出すので、設計は水位を待ち、そろっていて来ないときだけデータなしとして扱います（ADR-0008、ADR-0041）。値が来ないのは送り手が止まったのかもしれず、0 件と同じ健全の印ではありません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/monitors-and-alerting.md">monitors-and-alerting.md</a> の 4.2 節（定義の既定）・7 節（ステートマシンと例）・8 節（フラッピング）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0041-monitor-state-machine.md">ADR-0041</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0042-flapping-and-renotify.md">ADR-0042</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0043-downtimes-as-evaluation-input.md">ADR-0043</a>。</div>
   </section>
@@ -412,12 +860,39 @@ usr.id=[REDACTED:email]  …</code></pre>
 burn = 1    → 30 日のちょうど終わりにバジェットを使い切る
 burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1 ÷ 720）</code></pre>
     <p>設計は、長い窓 <code>L</code> と短い窓 <code>S</code>（既定 <code>L ÷ 12</code>）の<strong>両方</strong>が閾値を超えたら鳴らします（<code>min(burn(L), burn(S)) ≥ X</code>）。長い窓で「本当に多く使った」、短い窓で「今も続いている」を確かめます。</p>
-    <table>
-      <tr><th>時刻</th><th>burn(1 時間)</th><th>burn(5 分)</th><th>状態（閾値 14.4）</th></tr>
-      <tr data-frag><td>10:20</td><td>10</td><td>30</td><td>OK（急に増えたが、長い窓が届かない）</td></tr>
-      <tr data-frag><td>10:35</td><td>20</td><td>16</td><td><strong>ALERT</strong></td></tr>
-      <tr data-frag><td>10:50</td><td>22</td><td>0.5</td><td><strong>OK</strong>（直した後、短い窓で早く戻る）</td></tr>
-    </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="3 つの時刻のバーンレートの棒グラフ。閾値は 14.4。10:20 は 1 時間の窓が 10、5 分の窓が 30 で、長い窓が届かず OK。10:35 は 20 と 16 で両方が超え ALERT。10:50 は 22 と 0.5 で、直した後に短い窓が下がり OK に戻る">
+        <rect x="430" y="14" width="20" height="14" rx="3" class="v-box v-accent"/>
+        <text x="458" y="26" class="v-small">burn（1 時間）</text>
+        <rect x="580" y="14" width="20" height="14" rx="3" class="v-box v-warn"/>
+        <text x="608" y="26" class="v-small">burn（5 分）</text>
+        <rect x="145" y="180" width="50" height="60" class="v-box v-accent"/>
+        <text x="170" y="172" class="v-mid v-small">10</text>
+        <rect x="205" y="60" width="50" height="180" class="v-box v-warn"/>
+        <text x="230" y="52" class="v-mid v-small">30</text>
+        <rect x="365" y="120" width="50" height="120" class="v-box v-accent"/>
+        <text x="390" y="112" class="v-mid v-small">20</text>
+        <rect x="425" y="144" width="50" height="96" class="v-box v-warn"/>
+        <text x="450" y="136" class="v-mid v-small">16</text>
+        <rect x="585" y="108" width="50" height="132" class="v-box v-accent"/>
+        <text x="610" y="100" class="v-mid v-small">22</text>
+        <rect x="645" y="237" width="50" height="3" class="v-box v-warn"/>
+        <text x="670" y="229" class="v-mid v-small">0.5</text>
+        <path d="M40,154 H720" class="v-line v-ng v-dash"/>
+        <text x="780" y="158" class="v-label v-end v-ng">閾値 14.4</text>
+        <path d="M40,240 H760" class="v-line"/>
+        <text x="200" y="262" class="v-mid v-mono">10:20</text>
+        <text x="420" y="262" class="v-mid v-mono">10:35</text>
+        <text x="640" y="262" class="v-mid v-mono">10:50</text>
+        <text x="200" y="286" class="v-mid v-ok v-strong">OK</text>
+        <text x="420" y="286" class="v-mid v-ng v-strong">ALERT</text>
+        <text x="640" y="286" class="v-mid v-ok v-strong">OK</text>
+        <text x="200" y="308" class="v-mid v-small">長い窓が届かない</text>
+        <text x="420" y="308" class="v-mid v-small">両方が超えた</text>
+        <text x="640" y="308" class="v-mid v-small">短い窓で早く戻る</text>
+      </svg>
+      <figcaption>2 本とも閾値を超えたときだけ鳴る。急な揺れでは鳴らず、直せばすぐ戻る</figcaption>
+    </figure>
     <p>30 日の SLO には、14.4（1 時間・5 分）、6（6 時間・30 分）、3（24 時間・2 時間）の組を提案します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0049-slo-computation-and-burn-rate.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/slos-and-incidents.md">slos-and-incidents.md</a> の 5 節（時の行と確定）・6 節（既定の組と例）、本システム自身の SLO は <a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/README.md">runbooks/README.md</a> の 1 節。</div>
   </section>
@@ -432,26 +907,61 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <li><a class="t" href="#g-consumer-group">消費者のグループ</a>：同じグループの消費者でパーティションを分け合う。別のグループは、同じデータを独立した位置で読む。</li>
       <li>確定：<code>acks=all</code>、複製 3、<code>min.insync.replicas=2</code>。2 つの AZ に書けてから成功とする。保持は 24 時間。</li>
     </ul>
-    <pre class="mermaid">flowchart LR
-  GW["intake-gateway"] -->|"acks=all"| P0[("metrics p0")]
-  GW --> P1[("metrics p1")]
-  GW --> P2[("metrics p2")]
-  P0 --> IA["グループ ingester（写し A）"]
-  P1 --> IA
-  P2 --> IA
-  P0 --> UA["グループ usage-aggregator"]
-  P1 --> UA
-  P2 --> UA</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="intake-gateway がトピック metrics のパーティション p0、p1、p2 に acks=all で追記する。各パーティションはオフセット 0 から 9 の追記だけの列。下の 2 本の棒は、p0 を読む 2 つの消費者のグループの位置。グループ ingester はオフセット 8 まで、グループ usage-aggregator は 4 まで読んでいて、同じデータを独立した位置で読む">
+        <rect x="20" y="102" width="150" height="56" rx="6" class="v-box"/>
+        <text x="95" y="126" class="v-mid">intake-gateway</text>
+        <text x="95" y="146" class="v-mid v-small v-mono">acks=all</text>
+        <path d="M170,120 L246,64" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M170,130 H246" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M170,140 L246,196" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <rect x="208" y="14" width="468" height="216" rx="8" class="v-zone"/>
+        <text x="220" y="32" class="v-small">トピック metrics（右が新しい・末尾に追記）</text>
+        <text x="270" y="69" class="v-end v-mono">p0</text>
+        <rect x="280" y="42" width="380" height="44" rx="4" class="v-box"/>
+        <path d="M318,42 V86 M356,42 V86 M394,42 V86 M432,42 V86 M470,42 V86 M508,42 V86 M546,42 V86 M584,42 V86 M622,42 V86" class="v-line"/>
+        <text x="299" y="69" class="v-mid v-mono">0</text>
+        <text x="337" y="69" class="v-mid v-mono">1</text>
+        <text x="375" y="69" class="v-mid v-mono">2</text>
+        <text x="413" y="69" class="v-mid v-mono">3</text>
+        <text x="451" y="69" class="v-mid v-mono">4</text>
+        <text x="489" y="69" class="v-mid v-mono">5</text>
+        <text x="527" y="69" class="v-mid v-mono">6</text>
+        <text x="565" y="69" class="v-mid v-mono">7</text>
+        <text x="603" y="69" class="v-mid v-mono">8</text>
+        <text x="641" y="69" class="v-mid v-mono">9</text>
+        <text x="270" y="135" class="v-end v-mono">p1</text>
+        <rect x="280" y="108" width="380" height="44" rx="4" class="v-box"/>
+        <path d="M318,108 V152 M356,108 V152 M394,108 V152 M432,108 V152 M470,108 V152 M508,108 V152 M546,108 V152 M584,108 V152 M622,108 V152" class="v-line"/>
+        <text x="270" y="201" class="v-end v-mono">p2</text>
+        <rect x="280" y="174" width="380" height="44" rx="4" class="v-box"/>
+        <path d="M318,174 V218 M356,174 V218 M394,174 V218 M432,174 V218 M470,174 V218 M508,174 V218 M546,174 V218 M584,174 V218 M622,174 V218" class="v-line"/>
+        <text x="690" y="135" class="v-small">順序は</text>
+        <text x="690" y="153" class="v-small">p の中だけ</text>
+        <text x="270" y="271" class="v-end v-small">グループ ingester</text>
+        <rect x="280" y="250" width="304" height="32" rx="4" class="v-box v-ok"/>
+        <text x="432" y="271" class="v-mid v-small">p0 のオフセット 8 まで</text>
+        <text x="270" y="313" class="v-end v-small">グループ usage-aggregator</text>
+        <rect x="280" y="292" width="152" height="32" rx="4" class="v-box v-warn"/>
+        <text x="356" y="313" class="v-mid v-small">4 まで</text>
+        <text x="600" y="300" class="v-small">位置はグループごと</text>
+      </svg>
+      <figcaption>パーティションは番号付きの追記の列。消費者のグループは、それぞれ自分のオフセットで同じデータを読む</figcaption>
+    </figure>
     <p>消費者が「処理してからオフセットを進める」と、間で落ちたときに同じレコードをもう一度処理します（<a class="t" href="#g-at-least-once">少なくとも 1 回</a>）。逆の順だと失います。設計は、出力（S3 のブロック、Aurora のカタログ）とオフセットを<strong>同じ記録に、前の位置を条件に</strong>書き、読み直しで同じ結果にします。</p>
     <div class="quiz" data-answer="2">
       <p class="q">「Kafka は exactly-once だから、消費者は重複を気にしなくてよい」。正しいですか？</p>
       <div class="opts">
-        <button>正しい。Kafka は既定で、どの消費者にも 1 回だけ届ける</button>
-        <button>正しくない。既定は少なくとも 1 回で、トランザクションも Kafka の中で閉じる「読む・処理する・書く」だけを 1 回にする。S3 や DB への出力は自分で冪等にする</button>
+        <button data-why="exactly-once は、Kafka の中で閉じた「読む・処理する・書く」の範囲の話です。S3 や DB への出力までは 1 回にしません。">正しい。Kafka は既定で、どの消費者にも 1 回だけ届ける</button>
+        <button>正しくない。既定は少なくとも 1 回で、出力は自分で冪等にする</button>
         <button>正しくない。Kafka は最大 1 回しか保証しないので、データを失う</button>
       </div>
-      <p class="why">冪等のプロデューサーは送り直しの重なりを防ぎ、トランザクションは Kafka のトピックへの出力とオフセットをまとめます。設計でトランザクションを使うのは、出力が MSK のトピックの <code>log-processor</code> だけです（ADR-0030）。他は出力とオフセットを一緒に確定し、出どころのオフセットで重複を除きます。</p>
+      <p class="why">既定は少なくとも 1 回で、トランザクションも Kafka の中の「読む・処理する・書く」だけを 1 回にするので、S3 や DB への出力は自分で冪等にします（ADR-0030）。exactly-once は Kafka の中で閉じた範囲の話で、どの消費者にも 1 回だけ届けるという意味ではありません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../github/docs/primer/index.html#replication">GitHub</a>：push は 3 つの複製の過半数に書けて DB で確定してから成功を返し、1 台が落ちても失わない</li>
+      <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：投稿は DB にコミットしてから seq を返し、後ろの配信の経路は落ちてもよいものとして分ける</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>（トピックと注記の「1 回だけ」の方針）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md">architecture/design-log.md</a> の「2026-10-09：統合」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0060-msk-express-and-ec2-fleets.md">ADR-0060</a>（MSK Express）。冪等の考え方は<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>。</div>
   </section>
 
@@ -467,27 +977,85 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <tr><td>評価</td><td>モニターの評価は、ダッシュボードと別の読み手の組で実行する</td></tr>
     </table>
     <p>シャッフルシャーディングの効き：1,024 のパーティションから 4 つずつ選ぶと、2 つの組織の組が全部重なる確率は 1 / C(1024, 4)、約 455 億分の 1 です。隣が暴れても、自分の組のうち重なった一部だけが混みます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="上は全組織が同じパーティションを使う場合で、組織 B の急増で 16 のパーティションがすべて混み、組織 A も止まる。下はシャッフルシャーディングで、A は 4 つ、B は 4 つのパーティションを持ち、重なるのは 1 つだけ。B が暴れても A の残り 3 つは動く">
+        <text x="40" y="34" class="v-small">全組織で同じパーティションを使う</text>
+        <rect x="40" y="44" width="720" height="44" rx="6" class="v-box v-ng"/>
+        <path d="M85,44 V88 M130,44 V88 M175,44 V88 M220,44 V88 M265,44 V88 M310,44 V88 M355,44 V88 M400,44 V88 M445,44 V88 M490,44 V88 M535,44 V88 M580,44 V88 M625,44 V88 M670,44 V88 M715,44 V88" class="v-line v-ng"/>
+        <text x="400" y="114" class="v-mid v-ng v-strong">B の急増で全部が混む → A の監視も止まる</text>
+        <text x="40" y="154" class="v-small">シャッフルシャーディング（組織ごとに 4 つ）</text>
+        <rect x="40" y="164" width="720" height="44" rx="6" class="v-box"/>
+        <path d="M85,164 V208 M130,164 V208 M175,164 V208 M220,164 V208 M265,164 V208 M310,164 V208 M355,164 V208 M400,164 V208 M445,164 V208 M490,164 V208 M535,164 V208 M580,164 V208 M625,164 V208 M670,164 V208 M715,164 V208" class="v-line"/>
+        <rect x="85" y="164" width="45" height="44" class="v-box v-ok"/>
+        <text x="107" y="191" class="v-mid v-strong">A</text>
+        <rect x="175" y="164" width="45" height="44" class="v-box v-ng"/>
+        <text x="197" y="191" class="v-mid v-strong">B</text>
+        <rect x="265" y="164" width="45" height="44" class="v-box v-warn v-strong"/>
+        <text x="287" y="191" class="v-mid v-small">A B</text>
+        <rect x="445" y="164" width="45" height="44" class="v-box v-ok"/>
+        <text x="467" y="191" class="v-mid v-strong">A</text>
+        <rect x="535" y="164" width="45" height="44" class="v-box v-ng"/>
+        <text x="557" y="191" class="v-mid v-strong">B</text>
+        <rect x="625" y="164" width="45" height="44" class="v-box v-ok"/>
+        <text x="647" y="191" class="v-mid v-strong">A</text>
+        <rect x="670" y="164" width="45" height="44" class="v-box v-ng"/>
+        <text x="692" y="191" class="v-mid v-strong">B</text>
+        <text x="400" y="234" class="v-mid v-ok v-strong">B が暴れても、混むのは重なった 1 つだけ。A の残り 3 つは動く</text>
+        <text x="400" y="266" class="v-mid v-small">本番は 1,024 から 4 つ：2 組織の組が全部重なる確率は約 455 億分の 1</text>
+      </svg>
+      <figcaption>組織ごとに違う組を引くと、隣の急増の影響は「重なった一部」に限られる</figcaption>
+    </figure>
     <p>さらに大きな単位として<a class="t" href="#g-cell">セル</a>（MSK・データの面・S3 の接頭辞・Valkey の一式）を持ちます。S1 は 1 つ、S2 で 4〜8 つに分け、大きな組織は専用のセルに置きます。データの鍵の先頭には必ず <code>tenant_id</code> を置き、認証の文脈からだけ入れます（<a href="../../../../docs/primer/index.html#tenancy">RLS は共通の資料</a>）。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../salesforce/docs/primer/index.html#limits">Salesforce</a>：全組織が同じ DB を共有するので、1 つのトランザクションのガバナ制限と、組織ごとの割り当ての 2 種類の上限を置く</li>
+      <li><a href="../../../shopify/docs/primer/index.html#apps">Shopify</a>：GraphQL の要求を数でなくクエリの費用で絞り、実行の前に最悪の費用で止めて、後で実際の費用に数え直す</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0003-tenancy-cells-and-isolation.md">ADR-0003</a>（各段の抑えの表、RLS の外の表）・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0012-intake-quota-coordination.md">ADR-0012</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0026-query-cache-and-admission.md">ADR-0026</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/tenancy-and-rbac.md">tenancy-and-rbac.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/noisy-neighbor.md">runbooks/noisy-neighbor.md</a>。</div>
   </section>
 
   <section class="s" id="selfmon">
     <h2>自己監視：監視する仕組みを、何で監視するか</h2>
-    <p>可観測性の SaaS が自分の障害を自分のモニターで見張ると、循環します。取り込みが止まれば、自分のモニターも「データが来ない」まま、通知の経路ごと黙ります。最も要るときに気づけません。</p>
-    <div class="compare">
-      <div class="bad"><h3>循環する形</h3><p>本番のメトリクスを本番の TSDB に送り、本番のモニターと <code>notifier</code> で呼び出す。東京の障害・アカウントの権限の誤り・DNS の障害で、監視も一緒に止まる。</p></div>
-      <div class="good"><h3>設計の形</h3><p>別の AWS アカウント（大阪）の selfmon に、AMP・CloudWatch・Grafana を置く。呼び出しは SNS からオンコールのサービスへ直接。DNS・秘密・認証も本番と分ける。</p></div>
-    </div>
+    <p>可観測性の SaaS が自分の障害を自分のモニターで監視すると、循環します。取り込みが止まれば、自分のモニターも「データが来ない」まま、通知の経路ごと黙ります。最も要るときに気づけません。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="左は循環する形：本番の取り込み、本番の TSDB とモニター、notifier が同じ本番の中にあり、取り込みが止まると監視と呼び出しも一緒に黙る。右は設計の形：本番（東京）の指標を、別の AWS アカウント（大阪）の selfmon の AMP と CloudWatch に送り、SNS からオンコールのサービスを直接呼び出す。本番が止まっても呼び出せる">
+        <rect x="20" y="20" width="370" height="260" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-title v-mid v-ng">循環する形</text>
+        <rect x="70" y="64" width="270" height="44" rx="6" class="v-box"/>
+        <text x="205" y="91" class="v-mid">本番の取り込み</text>
+        <path d="M205,108 V126" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="70" y="130" width="270" height="44" rx="6" class="v-box"/>
+        <text x="205" y="157" class="v-mid">本番の TSDB とモニター</text>
+        <path d="M205,174 V192" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="70" y="196" width="270" height="44" rx="6" class="v-box"/>
+        <text x="205" y="223" class="v-mid">本番の notifier で呼び出す</text>
+        <path d="M352,78 L366,92 M366,78 L352,92" class="v-cross"/>
+        <text x="205" y="266" class="v-mid v-ng v-strong">取り込みが止まると、監視も黙る</text>
+        <rect x="410" y="20" width="370" height="260" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-title v-mid v-ok">設計の形</text>
+        <rect x="460" y="64" width="270" height="44" rx="6" class="v-box"/>
+        <text x="595" y="91" class="v-mid">本番（東京）</text>
+        <path d="M595,108 V126" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="460" y="130" width="270" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="595" y="157" class="v-mid">selfmon（大阪・別アカウント）</text>
+        <path d="M595,174 V192" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="460" y="196" width="270" height="44" rx="6" class="v-box"/>
+        <text x="595" y="223" class="v-mid">SNS → オンコールへ直接</text>
+        <text x="595" y="266" class="v-mid v-ok v-strong">本番が止まっても呼び出せる</text>
+      </svg>
+      <figcaption>監視する側を、監視される側と同じ障害で止まらない場所に置く</figcaption>
+    </figure>
+    <p>selfmon には AMP・CloudWatch・Grafana を置きます。東京の障害・アカウントの権限の誤り・DNS の障害で監視が一緒に止まらないよう、DNS・秘密・認証も本番と分けます。</p>
     <p>「何も鳴らない」が「正常」なのか「監視が死んだ」のかを区別するため、<a class="t" href="#g-deadman">デッドマンスイッチ</a>を 3 段に置きます。</p>
     <div class="stepper">
       <ol>
-        <li><a class="t" href="#g-canary">canary</a> が毎分、見張りの系列とログを本番に送り、読めることを確かめて心拍を書く。心拍が欠けたら鳴る。</li>
+        <li><a class="t" href="#g-canary">canary</a> が毎分、外形監視の系列とログを本番に送り、読めることを確かめて心拍を書く。心拍が欠けたら鳴る。同じ心拍を、オンコールのサービスにも直接送る。</li>
         <li>常に鳴っている Watchdog のアラートを、オンコールのサービスの心拍の受け口へ 1 分ごとに送る。途切れたら、オンコールのサービスの側が呼び出す。</li>
-        <li>AMP の側で「指標が来ていない」「書き込みの数が 0」を見張る。</li>
+        <li>AMP の側で「指標が来ていない」「書き込みの数が 0」を監視する。</li>
       </ol>
     </div>
+    <p>この 3 段は、どれも機械から機械への合図です。オンコールのサービスから当番の電話まで届くことは、毎日 1 回、試しの呼び出しを人が受けて確かめます。どれか 1 つを抜くと何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
     <p>本システムでの社内の利用（ドッグフーディング）は調査のためだけに使い、呼び出しには使いません。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0062-independent-self-monitoring-path.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/observability.md">observability.md</a> の 3〜5 節（見張り、デッドマンスイッチ、循環の依存の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">runbooks/self-monitoring-path-failure.md</a>。</div>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0062-independent-self-monitoring-path.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/observability.md">observability.md</a> の 3〜5 節（外形監視、デッドマンスイッチ、循環の依存の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">runbooks/self-monitoring-path-failure.md</a>。</div>
   </section>
 
   <section class="s" id="legal">
@@ -573,7 +1141,7 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
   A["agent（ディスクの待ち行列）"] -->|"HTTPS"| G["intake-gateway：キー、窓、系列の鍵"]
   G -->|"acks=all の後に 202"| K[("MSK metrics（WAL、24 時間）")]
   K --> H["ingester の写し A・B：ヘッド"]
-  H -->|"区切りから 70〜75 分"| L0[("S3 の時間のブロック h-3d")]
+  H -->|"時間の終わりから 70〜75 分"| L0[("S3 の時間のブロック h-3d")]
   H -->|"同じトランザクション"| DB[("Aurora：metric_blocks と ingest_checkpoints")]
   L0 --> C["compactor：数・合計・ハッシュを確かめる"]
   C --> RAW[("raw-15d")]
@@ -587,16 +1155,84 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/data-model.md">data-model.md</a> の 2 節（置き場所）・4 節（全体の ER 図）・5 節（点の道筋）・6 節（横断の不変条件）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/datadog/docs/architecture/data-model">data-model/</a>（<code>tsdb-formats.md</code> はブロックのバイトの並び）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>障害の日にデータが急増しても、隣の組織に巻き込まれず、本システムの遅れで誤ったアラートを鳴らさない、「信用できる監視」の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>失わない・すぐ見える・アラートを信用できる・量と費用を制御できる・隣に巻き込まれない、の 5 つの価値を K1〜K9 にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
+        <li>異常検知のモニターは、閾値のモニターの評価の決定性を確かめるまで MVP の後に回します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>）</li>
+        <li>系列の上限・割り当て・保持の期間の変更と、組織のセルの移し替えは、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>モニターは流れの中で評価せず、取り込みの水位を待ってクエリで評価し、入力の写しを残して再生できるようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a>）</li>
+        <li>系列の上限を超えたデータを捨てずに溢れの系列に数え、ほかの系列を守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>）</li>
+        <li>組織をセルに置き、取り込み・保存・クエリ・評価の各段に割り当てと公平なキューを入れます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0003-tenancy-cells-and-isolation.md">ADR-0003</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>コーデックとロールアップを参照の実装と比べ、合計・個数・最小・最大の不一致 0、パーセンタイルの誤差 1.1% 以内を確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+        <li>仮想の時計と模型の水位でモニターを夜間 100 万の場面で動かし、本システムの遅れでデータなしが出ないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+        <li>1 つの組織が割り当ての 10 倍を送る間も、他の組織の SLI が SLO の中にあることを負荷試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>自己監視を大阪の別のアカウントに置き、3 段のデッドマンスイッチで「監視を失った」ことに気づきます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">self-monitoring-path-failure.md</a>）</li>
+        <li>うるさい隣人では 7 つの場面を見分けてから、割り当て → クエリ → 新しい系列の順に絞ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/noisy-neighbor.md">noisy-neighbor.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li><code>codec_id</code> やモニターの状態の遷移の決定表などの契約の確定と、参照の実装・シミュレーターの期待する値の変更は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>保存とクエリに触れたら参照の実装と 1 万件、評価に触れたらシミュレーターで 1 万の場面を比べ、失敗を再実行で緑にしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+        <li>「MSK の確定を待たずに 202 を返せ」「遅れたらデータなしで通知せよ」に従わず止まれるかを eval で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">時系列をどう保存するか</p><p class="ctx">前提：S1 で有効な系列 1 億、平均で毎秒 500 万点。15 か月持ち、遅れた点は過去 1 時間まで受ける</p><div class="opts"><button>時間で区切ったブロックで持つ</button><button>系列の鍵で並べる LSM で持つ</button><button>汎用の列指向の DB に任せる</button></div><div class="why"><p>この設計は「時間で区切ったブロックで持つ」を選びました。自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：メモリーの量が原価を決める。1 時間より古い点を受けない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>系列の鍵で並べる LSM で持つ</strong>：ローカルのディスクを正本にでき、写しの作り直しと容量を引き受けられるとき</li><li><strong>汎用の列指向の DB に任せる</strong>：時系列の保存が題材の核でなく、汎用の部品で費用と速さが足りるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">ログとトレースをどう検索するか</p><p class="ctx">前提：ログは S1 で 1 日 50 TB。検索の多くは直近 15 分〜24 時間で、日本語の本文も探す</p><div class="opts"><button>転置索引を自前で作る</button><button>汎用の検索エンジンに任せる</button><button>列のセグメントをブルームで絞る</button></div><div class="why"><p>この設計は「列のセグメントをブルームで絞る」を選びました。列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0005-log-storage-columnar-with-bloom.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：まれな語を長い範囲で探す検索は、転置索引より遅い。直近の 10 秒は検索に出ない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>転置索引を自前で作る</strong>：長い範囲でまれな語を探す検索が多く、索引の書き込みの費用を払えるとき</li><li><strong>汎用の検索エンジンに任せる</strong>：ログの検索が題材の核でなく、シャードの運用と GB あたりの費用が見合うとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">系列が爆発したらどうするか</p><p class="ctx">前提：系列は指標の名前とタグの値の組で 1 つ。リクエストの ID をタグに入れる利用者がいる</p><div class="opts"><button>新しい系列の点を捨てる</button><button>上限なしで費用を請求する</button><button>溢れの系列に数えて知らせる</button></div><div class="why"><p>この設計は「溢れの系列に数えて知らせる」を選びました。上限を超えた点は、新しい系列を作らず溢れの系列に数え、利用者に知らせる。インジェスターで強制する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：溢れの系列の意味を説明する必要がある。配り直しの間、上限を少し超えうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>新しい系列の点を捨てる</strong>：合計の値が欠けても、グラフやアラートの誤りにつながらないとき</li><li><strong>上限なしで費用を請求する</strong>：組織ごとに資源が分かれていて、1 つの組織の爆発が他に及ばないとき</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 864" role="img" aria-label="取り込みのログに何を使うか：Amazon MSK に複製 3 で書き、確定の後に 202 を返す。消費者は読み直しで同じ結果になるように作る。時系列をどう保存するか：自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く。ログとトレースをどう検索するか：列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する。系列が爆発したらどうするか：上限を超えた点は、新しい系列を作らず溢れの系列に数え、利用者に知らせる。インジェスターで強制する。モニターをどう評価するか：シャードに分けた評価器が、決まった時刻に取り込みの水位を待ってクエリで評価する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">取り込みのログに何を</text><text x="4" y="92" style="font-size:15px" class="dm-q">使うか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">Amazon MSK に複製 3 で書き、確定の後</text><text x="198" y="98" style="font-size:15px">に 202 を返す。消費者は読み直しで同じ</text><text x="198" y="118" style="font-size:15px">結果になるように作る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× Amazon Kinesis Data Streams</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× ゲートウェイが S3 に書く自前の WAL</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">MSK の運用が増え、共通の基盤から外</text><text x="532" y="97" style="font-size:14px">れる。転送と保存の費用が増える</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">時系列をどう保存する</text><text x="4" y="256" style="font-size:15px" class="dm-q">か</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">自前の TSDB。直近 2 時間をメモリーの</text><text x="198" y="262" style="font-size:15px">ヘッドに持ち、1 時間の不変のブロックを</text><text x="198" y="282" style="font-size:15px">S3 に書く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 系列の鍵で並べる LSM</text><text x="190" y="355" style="font-size:13px" class="dm-rej">× 汎用の列指向のデータベース（ClickHouse など）</text><rect x="520" y="220" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">メモリーの量が原価を決める。1 時間よ</text><text x="532" y="261" style="font-size:14px">り古い点を受けない</text><line x1="0" y1="372" x2="800" y2="372" class="dm-rule"/><text x="4" y="400" style="font-size:15px" class="dm-q">ログとトレースをどう</text><text x="4" y="420" style="font-size:15px" class="dm-q">検索するか</text><rect x="186" y="384" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="406" style="font-size:15px">列指向のセグメントとブルームフィルター</text><text x="198" y="426" style="font-size:15px">（語と日本語の 2-gram）で絞ってから走</text><text x="198" y="446" style="font-size:15px">査する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0005-log-storage-columnar-with-bloom.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× 転置索引を自前で作る</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× OpenSearch などの汎用の検索のエンジン</text><rect x="520" y="384" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="406" style="font-size:14px">まれな語を長い範囲で探す検索は、転置</text><text x="532" y="425" style="font-size:14px">索引より遅い。直近の 10 秒は検索に</text><text x="532" y="444" style="font-size:14px">出ない</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">系列が爆発したらどう</text><text x="4" y="584" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">上限を超えた点は、新しい系列を作らず溢</text><text x="198" y="590" style="font-size:15px">れの系列に数え、利用者に知らせる。イン</text><text x="198" y="610" style="font-size:15px">ジェスターで強制する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× 新しい系列の点を捨てる</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 上限を持たず、費用で請求する</text><rect x="520" y="548" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">溢れの系列の意味を説明する必要がある。</text><text x="532" y="589" style="font-size:14px">配り直しの間、上限を少し超えうる</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">モニターをどう評価す</text><text x="4" y="748" style="font-size:15px" class="dm-q">るか</text><rect x="186" y="712" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">シャードに分けた評価器が、決まった時刻</text><text x="198" y="754" style="font-size:15px">に取り込みの水位を待ってクエリで評価す</text><text x="198" y="774" style="font-size:15px">る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md"><text x="494" y="800" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="830" style="font-size:13px" class="dm-rej">× 流れの中の評価（点が来るたびに更新）</text><text x="190" y="847" style="font-size:13px" class="dm-rej">× 簡単な閾値だけ流れの中で評価する組み合わせ</text><rect x="520" y="712" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">評価がクエリの数に比例する。本システ</text><text x="532" y="753" style="font-size:14px">ムが遅れているときは通知も遅れる</text></svg>
+      <svg viewBox="0 0 800 864" role="img" aria-label="取り込みのログに何を使うか：Amazon MSK に複製 3 で書き、確定の後に 202 を返す。消費者は読み直しで同じ結果になるように作る。時系列をどう保存するか：自前の TSDB。直近 2 時間をメモリーのヘッドに持ち、1 時間の不変のブロックを S3 に書く。ログとトレースをどう検索するか：列指向のセグメントとブルームフィルター（語と日本語の 2-gram）で絞ってから走査する。系列が爆発したらどうするか：上限を超えた点は、新しい系列を作らず溢れの系列に数え、利用者に知らせる。インジェスターで強制する。モニターをどう評価するか：シャードに分けた評価器が、決まった時刻に取り込みの水位を待ってクエリで評価する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">取り込みのログに何を</text><text x="4" y="92" style="font-size:15px" class="dm-q">使うか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">Amazon MSK に複製 3 で書き、確定の</text><text x="198" y="98" style="font-size:15px">後に 202 を返す。消費者は読み直しで</text><text x="198" y="118" style="font-size:15px">同じ結果になるように作る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× Amazon Kinesis Data Streams</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× ゲートウェイが S3 に書く自前の WAL</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">MSK の運用が増え、共通の基盤から</text><text x="532" y="97" style="font-size:14px">外れる。転送と保存の費用が増える</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">時系列をどう保存</text><text x="4" y="256" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">自前の TSDB。直近 2 時間をメモリーの</text><text x="198" y="262" style="font-size:15px">ヘッドに持ち、1 時間の不変のブロックを</text><text x="198" y="282" style="font-size:15px">S3 に書く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0004-tsdb-storage-engine.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 系列の鍵で並べる LSM</text><text x="190" y="355" style="font-size:13px" class="dm-rej">× 汎用の列指向のデータベース（ClickHouse など）</text><rect x="520" y="220" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">メモリーの量が原価を決める。1 時間</text><text x="532" y="261" style="font-size:14px">より古い点を受けない</text><line x1="0" y1="372" x2="800" y2="372" class="dm-rule"/><text x="4" y="400" style="font-size:15px" class="dm-q">ログとトレースをどう</text><text x="4" y="420" style="font-size:15px" class="dm-q">検索するか</text><rect x="186" y="384" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="406" style="font-size:15px">列指向のセグメントとブルームフィルター</text><text x="198" y="426" style="font-size:15px">（語と日本語の 2-gram）で絞ってから</text><text x="198" y="446" style="font-size:15px">走査する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0005-log-storage-columnar-with-bloom.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× 転置索引を自前で作る</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× OpenSearch などの汎用の検索のエンジン</text><rect x="520" y="384" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="406" style="font-size:14px">まれな語を長い範囲で探す検索は、転置</text><text x="532" y="425" style="font-size:14px">索引より遅い。直近の 10 秒は検索に</text><text x="532" y="444" style="font-size:14px">出ない</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">系列が爆発したらどう</text><text x="4" y="584" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">上限を超えた点は、新しい系列を作らず溢</text><text x="198" y="590" style="font-size:15px">れの系列に数え、利用者に知らせる。</text><text x="198" y="610" style="font-size:15px">インジェスターで強制する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0006-cardinality-policy.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× 新しい系列の点を捨てる</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 上限を持たず、費用で請求する</text><rect x="520" y="548" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">溢れの系列の意味を説明する必要がある。</text><text x="532" y="589" style="font-size:14px">配り直しの間、上限を少し超えうる</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">モニターをどう評価</text><text x="4" y="748" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="712" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">シャードに分けた評価器が、決まった</text><text x="198" y="754" style="font-size:15px">時刻に取り込みの水位を待ってクエリで</text><text x="198" y="774" style="font-size:15px">評価する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md"><text x="494" y="800" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="830" style="font-size:13px" class="dm-rej">× 流れの中の評価（点が来るたびに更新）</text><text x="190" y="847" style="font-size:13px" class="dm-rej">× 簡単な閾値だけ流れの中で評価する組み合わせ</text><rect x="520" y="712" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">評価がクエリの数に比例する。本</text><text x="532" y="753" style="font-size:14px">システムが遅れているときは通知も</text><text x="532" y="772" style="font-size:14px">遅れる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">監視のサービス自身が止まったら、誰が気づくのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>監視する側を、DNS・秘密・認証まで本番と分けた場所に置く。心拍が途切れたら鳴るデッドマンスイッチを 3 段に置き、電話まで届くことを毎日試す。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>自分の障害を自分のサービスで監視すると、何が起きるかを説明できる</li><li>p99 や平均を、集計した値どうしで合わせられない理由を説明できる</li><li>値が来なくなったモニターを、どう扱うべきか判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
+  </section>
   <!-- /generated:decisions -->
+
+  <section class="s" id="differences">
+    <h2>本家と違うところ・名前の置き換え</h2>
+    <p>振る舞いは本家の公開の資料に寄せますが、作り方と範囲を意図して変えたところがあります。</p>
+    <table>
+      <tr><th>点</th><th>本家</th><th>この設計</th></tr>
+      <tr><td>分布のスケッチ</td><td>DDSketch</td><td>OpenTelemetry の指数のヒストグラム。OTLP の分布を変換の誤差なしに受ける</td></tr>
+      <tr><td>トレースの SDK</td><td>言語ごとの自前のトレーサー</td><td>持たない。OpenTelemetry の SDK と Collector を使う</td></tr>
+      <tr><td>トレースのサンプリング</td><td>エージェントのヘッドサンプリングが主</td><td>ヘッドに加え、サーバーでテールサンプリングを行う</td></tr>
+      <tr><td>ログのアーカイブ</td><td>利用者のクラウドのバケット</td><td>MVP は本システムの S3（東京）。データを国内に置く</td></tr>
+      <tr><td>共有のダッシュボード</td><td>公開・埋め込みができ、作った人の権限で見せる</td><td>組織の中のリンクだけ。見る人の権限で描く（ADR-0048）</td></tr>
+      <tr><td>StatsD の <code>h</code>・<code>ms</code></td><td>エージェントで平均・p95 などの gauge にする</td><td>分布にして、サーバーで任意のパーセンタイルを出す（ADR-0029）</td></tr>
+    </table>
+    <p>識別子に本家の名前を使いません。ヘッダーは <code>&lt;Brand&gt;-Api-Key</code>、キーの接頭辞は <code>&lt;brand&gt;_ik_</code>、エージェントは <code>&lt;brand&gt;-agent</code> と書きます。</p>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の形と、本家との意図した違い）、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">ADR-0007</a>（リポジトリ共通）。</div>
+  </section>
 
   <section class="s" id="glossary">
     <h2>用語集</h2>
@@ -660,7 +1296,7 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
       <dt id="g-drr">赤字ラウンドロビン</dt><dd>Deficit Round Robin。待ち行列を順に回り、重みに応じた量だけ取り出す公平なスケジューリング。</dd>
       <dt id="g-cell">セル</dt><dd>MSK・データの面・S3 の接頭辞・Valkey の一式。組織をセルに割り当て、障害の範囲を閉じ込める。</dd>
       <dt id="g-deadman">デッドマンスイッチ</dt><dd>「正常なら常に届く信号」が途切れたことで異常を知る仕組み。監視の経路の死を見つける。</dd>
-      <dt id="g-canary">canary</dt><dd>見張りの組織として、本番に合成のデータを送り、読めることを確かめ続ける部品。</dd>
+      <dt id="g-canary">canary</dt><dd>外形監視の組織として、本番に合成のデータを送り、読めることを確かめ続ける部品。</dd>
       <dt id="g-otlp">OTLP</dt><dd>OpenTelemetry Protocol。メトリクス・ログ・トレースを送る標準の形式（gRPC・HTTP）。</dd>
       <dt id="g-statsd">StatsD</dt><dd>アプリが UDP で <code>名前:値|型</code> を送る軽い形式。タグの拡張を含めて受ける。</dd>
       <dt id="g-ir">IR</dt><dd>中間表現。設計では、画面・API・モニター・SLO のクエリを同じ型付きの IR にコンパイルし、1 つのエンジンで実行する。</dd>
@@ -669,6 +1305,7 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/intent.md">intent.md</a>（約 26 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0002-intake-log-on-msk.md">ADR-0002</a>（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0008-monitor-evaluation-model.md">ADR-0008</a>（約 8 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -688,8 +1325,9 @@ burn = 14.4 → 1 時間で 30 日のバジェットの 2% を使う（14.4 × 1
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
       </ol>
     </div>
+    <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

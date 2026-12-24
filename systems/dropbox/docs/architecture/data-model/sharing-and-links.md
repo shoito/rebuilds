@@ -81,6 +81,7 @@ erDiagram
     abuse_reports {
         uuid report_id PK
         uuid link_id FK
+        uuid node_id
         text kind
         text state
         text decision
@@ -107,22 +108,22 @@ erDiagram
 | `password_version` | `integer` | NOT NULL | `0` | パスワードを変えるたびに上げる（`lk_<link_id>` の Cookie） |
 | `expires_at` | `timestamptz` | NULL | — | 1 時間〜方針の上限 |
 | `download_allowed` | `boolean` | NOT NULL | `true` | |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`expired`・`revoked`・`disabled_by_policy`・`suspended`・`removed` |
+| `state` | `text` | NOT NULL | `'active'` | `active`・`expired`・`revoked`・`disabled_by_policy`。通報で止めることは、ここに書かず、`abuse_reports`（2.5 節）から読む |
 | `state_reason` | `text` | NULL | — | 理由のコード |
 | `token_ciphertext` | `bytea` | NOT NULL | — | トークンの平文（`kms-secrets` の封筒の暗号化。持ち主の画面で写すため。D-24） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, ns_id, link_id)`。UK `link_id`。FK `(tenant_id, ns_id, node_id)` → `nodes`。
 - 一意：`UNIQUE (ns_id, node_id, created_by) WHERE state = 'active'`（作った人ごとに有効なリンクは 1 つ）。
-- 索引：`(ns_id, node_id)` — ノードのリンクの一覧（ノードあたり有効 50 まで）、`removed` のノードへの作成の拒否。`(tenant_id, state, expires_at) WHERE state = 'active' AND expires_at IS NOT NULL` — 期限の書き換えの Worker。
+- 索引：`(ns_id, node_id)` — ノードのリンクの一覧（ノードあたり有効 50 まで）。`(tenant_id, state, expires_at) WHERE state = 'active' AND expires_at IS NOT NULL` — 期限の書き換えの Worker。
 - CHECK：
   - `audience IN (…)`、`state IN (…)`
   - `password_hash IS NULL OR password_hash LIKE '$argon2id$%'`
   - `expires_at IS NULL OR expires_at >= created_at + interval '1 hour'`
-- トリガー：`revoked`・`removed`・`disabled_by_policy` から他の状態へ戻る更新を拒む。`suspended` → `active`・`removed` だけを許す。
-- 解決：`link` が `link_resolve(token_hash)`（X2）で `(tenant_id, ns_id, link_id)` を引き、その名前空間の文脈で読む。`can()` に状態・期限・今の方針・見せる相手・パスワード・`scan_state` を渡す。
+- トリガー：`revoked`・`disabled_by_policy` から他の状態へ戻る更新を拒む。
+- 解決：`link` が `link_resolve(token_hash)`（X2）で `(tenant_id, ns_id, link_id)` を引き、その名前空間の文脈で読む。`can()` に状態・期限・止めている通報の有無（`node_link_stopped(node_id)`）・今の方針・見せる相手・パスワード・`scan_state` を渡す。
 - RLS：名前空間の表。
-- 保持：ノードの完全な消去で消す（リンクは削除の後の復元で戻るため、ノードの墓石の間は残す）。`revoked`・`removed` は 1 年で消す（この文書で決めた。監査ログに残る）。
+- 保持：ノードの完全な消去で消す（リンクは削除の後の復元で戻るため、ノードの墓石の間は残す）。`revoked` は 1 年で消す（この文書で決めた。監査ログに残る）。
 - S1 の量：約 2,000 万行。
 
 ### 2.2 `link_tokens`
@@ -189,14 +190,15 @@ erDiagram
 | `report_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `link_id` | `uuid` | NOT NULL | — | |
 | `tenant_id`・`ns_id` | `uuid` | NOT NULL | — | 受付の時の写し（リンクの名前空間の文脈で確かめるため） |
+| `node_id` | `uuid` | NOT NULL | — | 受付の時の写し。止めるのはこの単位。名前空間をまたいで移しても変わらない |
 | `kind` | `text` | NOT NULL | — | `illegal`・`copyright`・`malware`・`phishing`・`other` |
 | `reporter_contact` | `text` | NULL | — | 通報者の連絡先（Aurora の暗号化だけ。保持と暗号化は L2・L3 の持ち越し） |
 | `channel` | `text` | NOT NULL | — | `link_page`・`form`・`email` |
-| `state` | `text` | NOT NULL | `'open'` | `open`・`triaging`・`suspended`・`closed` |
+| `state` | `text` | NOT NULL | `'open'` | `open`・`triaging`・`suspended`（この通報で止めている）・`closed` |
 | `decision` | `text` | NULL | — | `no_action`・`suspend`・`remove`・`restore` |
 | `assignee` | `text` | NULL | — | 担当（運用の人の ID） |
 | `created_at`・`decided_at` | `timestamptz` | — | — | |
 
-- キー：PK `report_id`。索引：`(link_id)`、`(state, created_at) WHERE state IN ('open','triaging')` — 受付の待ち。
-- RLS：なし。`abuse_ops` のロールだけ。判断で `shared_links.state` を変えるのは、リンクの名前空間の文脈の関数。
-- 保持：**L2・L3 の確認待ち**（消さない）。S1 の量：数千行。
+- キー：PK `report_id`。索引：`(link_id)`、`(state, created_at) WHERE state IN ('open','triaging')` — 受付の待ち。`(node_id) WHERE state = 'suspended' OR decision = 'remove'` — 止めている通報。
+- RLS：なし。`abuse_ops` のロールだけ。`link` と `api` には、`node_link_stopped(node_id)`（止めている行があるかだけを返す関数）の実行だけを許す。判断は、この表の自分の行だけを変え、`shared_links` には書かない。
+- 保持：**L2・L3 の確認待ち**（消さない）。期間が決まっても、止めている行（`state = 'suspended'`、`decision = 'remove'`）は、ノードがある間は消さない。消すと、止めたファイルのリンクが開く。S1 の量：数千行。

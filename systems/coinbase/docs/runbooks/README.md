@@ -46,7 +46,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 出金の止めの待ち（BTC の 3〜6 承認の間） | p95 60 分 | チケット | [deposits.md](../architecture/deposits.md) |
 | 合意の頭の遅れ（ブロックの到着から 2 台の合意まで） | 30 秒 | チケット | [chain-nodes-and-confirmations.md](../architecture/chain-nodes-and-confirmations.md) |
 | ノードのディスクの使用率 | 値は `node-ops-poc` で決める | チケット（[node-upgrade.md](node-upgrade.md) の計画作業へ） | 同上 |
-| `compliance_review` の待ち | 営業時間の 4 時間（PM の判断待ち） | 超えた件数でチケット | [aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) |
+| `compliance_review` の待ち | 営業時間の 4 時間（P7） | 超えた件数でチケット | [aml-and-travel-rule.md](../architecture/aml-and-travel-rule.md) |
 | スクリーニングの判定の速さ | p95 10 秒 | チケット。提供者の障害なら [provider-outage.md](provider-outage.md) | 同上 |
 | `waiting_funds` の滞留、`approving` の 3 営業日の期限切れ | 滞留の時間、件数 0 | チケット（[hot-ratio-breach.md](hot-ratio-breach.md)、[cold-ceremony.md](cold-ceremony.md)） | [withdrawals.md](../architecture/withdrawals.md) |
 | 口座の制限の反映 | p99 5 秒 | 呼び出し（制限の後に注文・出金が通りうる） | [kyc-and-accounts.md](../architecture/kyc-and-accounts.md) |
@@ -70,7 +70,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ホットの目標と累計 | 利用者の暗号資産の 1%。自動の署名の 24 時間の累計はホットの目標の 50% | [ADR-0006](../decisions/0006-wallet-tiers-and-cold-ratio.md)、[ADR-0007](../decisions/0007-signing-service-and-key-custody.md) | — （署名の方針。セキュリティと財務の 2 人の承認） |
 | ネットワークにつながる額の上限 | `legal.hot_ratio_max`（本番は法務の L2 の後に有効） | [ADR-0006](../decisions/0006-wallet-tiers-and-cold-ratio.md) | — （`legal.*`。法務・財務の承認） |
 | 出金の承認の段 | 100 万円まで自動、1,000 万円まで 1 人、超えて 2 人 | [ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md) | — （署名の方針） |
-| 宛先の待ち時間 | 24 時間（PM の判断待ち P4）。認証の情報の変更の後 72 時間は出金を受けない | 同上 | — |
+| 宛先の待ち時間 | 24 時間（P4）。認証の情報の変更の後 72 時間は出金を受けない | 同上 | — |
 | 入金の閾値 | BTC 3 承認で記帳・6 承認で出金に使える。ETH は確定 | [ADR-0009](../decisions/0009-deposits-confirmations-and-own-nodes.md) | — （資産の設定。Dev・セキュリティの承認） |
 | 販売所の提示 | 期限 10 秒。中の価格の 2 つの差 2% で止める。受け入れの時の差 1% で拒む | [ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md) | スプレッドの基本の幅（広げるだけ） |
 | 販売所のスプレッドと在庫 | 基本の幅 BTC 100 bp・ETH 150 bp、上限 500 bp。在庫の目標 BTC 5 億円・ETH 2 億円、上限はその 2 倍。評価の損失 24 時間で 3,000 万円で全部の提示を止める | [ADR-0024](../decisions/0024-brokerage-mid-price-and-spread.md)、[ADR-0025](../decisions/0025-brokerage-inventory-target-and-replenishment.md) | 基本の幅（広げるだけ）。在庫の補充と処分は [brokerage-inventory-replenish.md](brokerage-inventory-replenish.md) |
@@ -79,7 +79,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 写しのエンジン | 持ち主の記録の期限 5 秒（更新 1 秒）。切り替えの後の写しの回復 15 分 | [ADR-0015](../decisions/0015-shadow-engine-failover.md)、[ADR-0072](../decisions/0072-matching-placement-across-azs.md) | — |
 | ウォームの目標 | 利用者の暗号資産の 2%。最小の移し替えは目標の 10% | [ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) | — （署名の方針） |
 | 口座の自動の署名の累計 | 24 時間で 300 万円。超えた依頼は承認に回る | [custody-and-keys.md](../architecture/custody-and-keys.md) の 6.2 節 | — （署名の方針） |
-| 承認の期限、緩める変更の待ち | 承認は 30 分（求めてから 3 営業日で `rejected`）。方針を緩める変更は 24 時間後に有効 | [ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)、[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)、[ADR-0042](../decisions/0042-withdrawal-transition-table.md) | — |
+| 承認の期限、緩める変更の待ち | 承認は 30 分（求めてから 3 営業日で `rejected`）。方針を緩める変更は 24 時間待ってから人の操作で有効にする | [ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)、[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)、[ADR-0042](../decisions/0042-withdrawal-transition-table.md) | — |
 | 出金の置き換えと手続き中の数 | 詰まりの判定 BTC 6 ブロック・ETH 25 ブロック、置き換え 5 回まで。1 口座の手続き中の出金は資産ごとに 10 件 | [ADR-0044](../decisions/0044-stuck-transaction-replacement.md)、[withdrawals.md](../architecture/withdrawals.md) | — |
 | CS の参照 | 担当者ごとに 1 日 80 口座、1 時間 30 件で知らせ | [ADR-0065](../decisions/0065-operator-access-and-cs-view-scope.md) | — （実績で見直す） |
 | 本システムの持ち分の精算 | 利用者の財産の不足の向きは 1 時間ごと、累計が円換算 1,000 万円で即時。余りの向きは毎日 | [ADR-0032](../decisions/0032-house-share-settlement.md) | — （法務の L2・L3 の後に見直す） |
@@ -100,7 +100,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - **エンジンの入れ替え**：`engine-core` の変更は、まず写しのエンジンだけに入れ、本番の入力で 24 時間、要約が一致することを確かめる（出力の形を変えない変更に限る）。その後、予定した板の停止の時間（平日の早朝、既定 10 分）に、本番のエンジンを入れ替える。出力の形を変える変更は、記録の形のバージョンを上げ、再生の道具が両方を読めることを先に出す。
   - 入れ替えは、停止の入力の後に sequencer を通した入れ替えの入力（`engine_build_change`、ビルドの ID と記録の形のバージョン）を送って行う。この `seq` から後を新しいビルドで処理し、日次の再生も同じ `seq` でビルドを切り替える（[ADR-0074](../decisions/0074-engine-swap-in-planned-halt-window.md)）。
   - 停止の時間の中で `cancel_only` に入れなければ、板を止めたままにして IC を立てる。取引中にしない。前のビルドで再開してから原因を調べる（[engine-swap.md](engine-swap.md)）。
-- **署名の方針と署名の境界**：方針の新しいバージョンは、2 人の承認の署名つきの束で境界に入れる（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）。切り替えは、ホットの自動の署名を止め、前のバージョンで判定した手続き中の依頼が片付くのを待ってから新しいバージョンを有効にする。新旧を並べて使う猶予の期間は置かない（[signing-policy-rollout.md](signing-policy-rollout.md)）。境界の部品の入れ替えも、ホットの自動の署名を止めてから行い、`custody-nonprod` の試験と、本番の見張りのウォレットへの試験の出金を通してから 2 人の承認で開ける。
+- **署名の方針と署名の境界**：方針の新しいバージョンは、2 人の承認の署名つきのバンドルで境界に入れる（[ADR-0075](../decisions/0075-signed-config-bundles-for-policies-and-rules.md)）。切り替えは、ホットの自動の署名を止め、前のバージョンで判定した手続き中の依頼が片付くのを待ってから新しいバージョンを有効にする。新旧を並べて使う猶予の期間は置かない。緩める変更は、止める前に `pending` で届けて 24 時間待つ（[signing-policy-rollout.md](signing-policy-rollout.md)）。境界の部品の入れ替えも、ホットの自動の署名を止めてから行い、`custody-nonprod` の試験と、本番の見張りのウォレットへの試験の出金を通してから 2 人の承認で開ける。
 - **`legal.*` は別の手順。** `legal.*` の値の変更は、法務・財務の承認の記録を添えて、平日の昼に Ops が適用する。適用の前後で照合とウォレットの割合を回す。
 - **段階のデプロイ**（Fargate のサービス）：検証 → 見張りの口座だけ → 本番の 5% → 25% → 100%。各段で 30 分、自動のロールバックの条件を見る。
 - **自動のロールバックの条件**：受け付けの 5xx と p99、拘束の照合の不一致、約定の記帳の重複と遅れ、使える残高の負、方針の判定の食い違い、入金の記帳の停止、販売所の受け入れの 5xx。
@@ -168,7 +168,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ノードのクライアントの更新、ハードフォークの前の更新（計画作業） | [node-upgrade.md](node-upgrade.md) |
 | ネットワークにつながる額の 80% の警告と超え（page） | [hot-ratio-breach.md](hot-ratio-breach.md) |
 | コールドの儀式（定期・臨時、保持者の交代） | [cold-ceremony.md](cold-ceremony.md) |
-| 署名の方針の束・承認者の一覧・本システムのウォレットの許可の一覧の変更と取り下げ | [signing-policy-rollout.md](signing-policy-rollout.md) |
+| 署名の方針のバンドル・承認者の一覧・本システムのウォレットの許可の一覧の変更と取り下げ | [signing-policy-rollout.md](signing-policy-rollout.md) |
 | 承認者の鍵の紛失・盗難の届け | [approver-key-lost.md](approver-key-lost.md) |
 | 鍵の保管の場所の喪失・侵害の疑い（SEV1） | [key-site-loss.md](key-site-loss.md) |
 | 置き換えの 5 回の超え、詰まりの判定の急増、`signing` の滞留 | [stuck-withdrawals.md](stuck-withdrawals.md) |

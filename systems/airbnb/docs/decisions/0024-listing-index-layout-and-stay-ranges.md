@@ -26,9 +26,12 @@ date: 2026-10-10
 
 - `stay_ranges` の各値は `{gte: a, lte: e}`。`e = b − p`（`b` が行の始まり）か `e = b`（`b` が窓の終わり）。`e − a < min_nights_floor` は捨てる。1 件 200 区間まで。
 - 問い合わせは `{gte: check_in, lte: check_out, relation: contains}`。
-- `search_version` を core の `listings` に置き、リスティング・改訂・状態・`stay_claims`・カレンダーの設定・料金・順位の材料の変化と同じトランザクションで上げる。`search-indexer` は DB から文書の全体を作り、`version_type=external_gte` で書く。
+- `search_version` を core の `listings` に置き、リスティング・改訂・状態・`stay_claims`・カレンダーの設定・料金・順位の材料の変化と、ホストのアカウントの停止と解除、届出の状態の変化と同じトランザクションで上げる。`search-indexer` は DB から文書の全体を作り、`version_type=external_gte` で書く。
 - `month_runs`（nested `{month, max_run}`）を持ち、日付を決めない検索のステージ 1 で使う。
 - 主シャード 2・写し 2、`refresh_interval` 1 秒。状態・措置・届出の事象は優先の待ち行列で流す。
+- 検索に出さない件は、文書を消さず、`hidden: true` だけの文書を同じ番号の決まりで書き、1 日後に消す。
+
+> 2026-12-24 の注記：最初の起票では、ホストの停止と届出の失効が `search_version` を上げず、出さない件の文書は消していた。どちらも、前に読んだ文書が遅れて届くと、停止したホストや届出の切れたリスティングが検索に戻る順番があった（使い捨てのモデルで確かめた。[design-log.md](../architecture/design-log.md)）。
 
 ### 他の案を選ばなかった理由
 

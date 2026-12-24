@@ -70,7 +70,7 @@ flowchart LR
 | コンポーネント | 責務 |
 | --- | --- |
 | API server | 認証・認可、書き込みのすべて、履歴取得。**状態を持たない** |
-| Gateway | WebSocket 接続の保持、購読管理、イベントのファンアウト。書き込みはしない |
+| Gateway | WebSocket 接続の保持、購読管理、イベントのファンアウト。DB に触れない |
 | Relay | outbox テーブルを順に読み、Valkey と各 Worker 向けキューに流す |
 | Workers | 検索インデックス更新、通知（メール / Web Push）、サムネイル生成 |
 | PostgreSQL | 唯一の正本（source of truth） |
@@ -98,7 +98,7 @@ flowchart LR
 | 無料のプラン | 直近 90 日のメッセージとファイルを閲覧・検索できる。アプリは 10 個まで。1 年より古いデータは順に消すことがある（2024-08-26 から） | [Usage limits for free workspaces](https://slack.com/intl/en-gb/help/articles/115002422943-Message-file-and-app-limits-on-the-free-version-of-Slack) |
 | プランの区分と機能 | Free・Pro・Business+・Enterprise。SAML の SSO と SCIM は Business+ から。監査ログ・リーガルホールドは Enterprise だけ。有料プランに人数の上限はない | [ADR-0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md) の References（2026 年 9 月に確認） |
 | ファイル | 1 ファイル 1 GB まで | [Add files to Slack](https://slack.com/help/articles/201330736-Add-files-to-Slack)（ページは取得できず、検索の抜粋で確認） |
-| 対応ブラウザ | モバイルアプリの下限は iOS 17。Web は Safari 26 以降。半年ごと（5 月・11 月）に見直す | [client.md](client.md) の 13 節（2026-09-26 に確認） |
+| 対応ブラウザ | Web（PWA を含む）は Safari 17 以上（macOS・iOS・iPadOS）。Chrome・Edge・Firefox は [client.md](client.md) の 1 節の表。ネイティブアプリは作らない。半年ごと（5 月・11 月）に見直す | [client.md](client.md) の 13 節（2026-09-26 に確認） |
 | 本家の DB・検索の索引・通知の経路の内部、通知の遅延と SLA の数値 | 公式の資料で確かめられなかった | **未検証** |
 
 表の 1〜5 行目と 7・8・10 行目は 2026-10-11 に確認した。この設計は振る舞いを参考にするが、本家の内部実装の再現は目的にしない（[intent.md](../intent.md) の Constraints、[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。

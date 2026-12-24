@@ -4,7 +4,7 @@
 
 | 表 | スキーマ | 書く |
 | --- | --- | --- |
-| `accounts`、`passkeys`、`totp_secrets`、`external_identities`、`sessions`、`refresh_tokens`、`security_events`、`supervision_links` | `identity` | `svc_identity`（`api` の認証の部分） |
+| `accounts`、`passkeys`、`totp_secrets`、`external_identities`、`sessions`、`refresh_tokens`、`security_events`、`supervision_links`、`account_locks` | `identity` | `svc_identity`（`api` の認証の部分） |
 | `phone_verifications`、`id_verifications`、`creator_tiers` | `identity` | `svc_identity` |
 | `channels`、`channel_members`、`handle_history` | `identity` | `svc_api`（`can()` を通した後）、`svc_identity` |
 | `strikes`、`account_standing`、`standing_appeals` | `identity` | `svc_identity` だけ（他の領域は outbox の出来事で頼む。D-14） |
@@ -14,6 +14,9 @@
 - **アカウントは人、チャンネルは公開の主体**（ADR-0059）。本人の表の `user_id` と、この文書の `account_id` は同じ値（`accounts.account_id`）を指す（D-2）。
 - `strikes`・`account_standing` の持ち主はこの領域だけ。照合の領域・モデレーションの領域は `copyright_strike_requested`・`copyright_strike_retracted`・`guideline_violation` を outbox に書き、この領域が `inbox_events` で重複を除いてから書く（[security-audit-and-lifecycle.md](security-audit-and-lifecycle.md) の 4.2 節）。
 - 電話番号・メールは照合用の HMAC（`*_hmac`）と暗号文（`*_enc`）に分け、平文を持たない（[AGENTS.md](../../../AGENTS.md)）。
+- **止める理由は 1 件 1 行で持ち、`state` は残っている行から決め直す**：`accounts.state = 'locked'` は `account_locks`、`account_standing.state` は `strikes` から。決め直すトランザクションは、対象の行（`accounts`・`account_standing`）を `FOR UPDATE` で固定してから理由の行を読む。先に読むと、重なって走った別の変更を見落とす。
+
+> 2026-12-24 の注記：前は、`accounts.state`・`channels.state`・`account_standing.state` が、2 つ以上の理由を 1 つの値で表していた。片方の取り消しで、ほかの理由が残っていても戻った。所有者なしのチャンネルは CHECK のために `terminated` にも `deleting` にもできなかった（使い捨てのモデルで確かめた）。
 
 ## 1. ER 図
 
@@ -26,6 +29,7 @@ erDiagram
     sessions ||--o{ refresh_tokens : "rotates"
     accounts ||--o{ security_events : "notified of"
     accounts ||--o{ supervision_links : "supervises (parent)"
+    accounts ||--o{ account_locks : "locked by"
     accounts ||--o| id_verifications : "verified"
     accounts ||--o{ channel_members : "holds role"
     channels ||--|{ channel_members : "has exactly one owner"
@@ -38,6 +42,7 @@ erDiagram
     strikes ||--o| standing_appeals : "appealed by"
     channels ||--o{ handle_history : "released handles"
     channels ||--o{ safety_holds : "held"
+    account_locks ||--o{ safety_holds : "leads to"
     rights_owner_applications ||--o| rights_owners : "approved into"
     rights_owners ||--|{ rights_owner_members : "has members"
     accounts ||--o{ rights_owner_members : "acts for"
@@ -85,6 +90,13 @@ erDiagram
         uuid account_id FK
         text kind
     }
+    account_locks {
+        uuid lock_id PK
+        uuid account_id FK
+        text cause "takeover media_case"
+        timestamptz suspect_since
+        timestamptz closed_at
+    }
     supervision_links {
         uuid child_account_id PK
         uuid parent_account_id FK
@@ -105,7 +117,7 @@ erDiagram
         uuid channel_id PK
         uuid owner_account_id FK "null while ownerless"
         text kind "personal brand"
-        text state
+        text state "active deleting"
         text handle_norm UK
         bigint subscriber_count
     }
@@ -121,7 +133,7 @@ erDiagram
     strikes {
         uuid strike_id PK
         uuid channel_id FK
-        text kind "guidelines_warning guidelines copyright"
+        text kind "guidelines_warning guidelines copyright severe"
         uuid source_event_id UK
         timestamptz expires_at
     }
@@ -145,6 +157,7 @@ erDiagram
     safety_holds {
         uuid hold_id PK
         uuid channel_id FK
+        uuid lock_id FK
         timestamptz closed_at
     }
     rights_owners {
@@ -165,7 +178,7 @@ erDiagram
 ```
 
 - `accounts ||--o{ channels`：`channels.owner_account_id` は「所有者なし」の 90 日の間だけ NULL（任意の参照。ADR-0059）。所有者は `channel_members` の `role = 'owner'` の行と同じ値で、2 か所はトリガーで揃える。
-- `channels ||--|{ channel_members`：チャンネルは所有者の行を必ず 1 つ持つ（所有者なしの間は `owner` の行がなく、`channels.state = 'ownerless'`。CHECK はトリガー）。
+- `channels ||--|{ channel_members`：チャンネルは所有者の行を必ず 1 つ持つ（所有者なしの間は `owner` の行がなく、`channels.owner_account_id` が NULL。CHECK はトリガー）。
 - `strikes ||--o| standing_appeals`：strike ごとに異議は 1 回（`standing_appeals.strike_id` の一意）。終了への異議は `strike_id` が NULL の行。
 - `rights_owner_applications ||--o| rights_owners`：本承認か見習いで `rights_owners` の行ができる（申し込みの却下では作らない）。
 
@@ -184,19 +197,20 @@ erDiagram
 | `age_band` | `text` | NOT NULL | `'unknown'` | `unknown`・`u13`・`13_17`・`18_plus` |
 | `age_assurance` | `text` | NOT NULL | `'none'` | `none`・`self_declared`・`estimated`・`verified` |
 | `age_checked_at` | `timestamptz` | NULL | — | 年齢の確かめの時刻 |
-| `state` | `text` | NOT NULL | `'normal'` | `normal`・`suspected`・`locked`・`recovering`・`deleted` |
+| `state` | `text` | NOT NULL | `'normal'` | `normal`・`suspected`・`locked`・`recovering`・`deleted`。`locked` は、閉じていない `account_locks`（2.16 節）の行が 1 つ以上ある間 |
 | `mfa_required` | `boolean` | NOT NULL | `false` | 2 要素の必須（ADR-0060 の条件） |
 | `mfa_required_since` | `timestamptz` | NULL | — | 必須になった時刻（14 日の猶予の起点） |
 | `payout_frozen_until` | `timestamptz` | NULL | — | 乗っ取りの疑いで支払いの口座の変更を止める期限（7 日） |
 | `locale` | `text` | NOT NULL | `'ja'` | BCP 47 |
 | `delete_requested_at` | `timestamptz` | NULL | — | 削除の依頼（30 日の猶予の起点） |
+| `delete_reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(account_id)`。UK `(email_hmac)`（NULL は重複を許す）。
 - 索引：`(delete_requested_at) WHERE delete_requested_at IS NOT NULL` — 削除の猶予の作業（1 時間ごと）。
 - CHECK：`state = 'deleted' OR (email_hmac IS NOT NULL AND email_enc IS NOT NULL)`。`age_band <> 'u13' OR state = 'deleted' OR EXISTS (supervision_links)` はトリガー（見守りでない 13 歳未満を作らない）。
-- RLS：本人だけ（`account_id = app.actor_id`）。`svc_identity` に全行のポリシー。
-- 削除：依頼から 30 日の後に `state = 'deleted'` にし、`email_*`・`password_hash` を NULL にする。行は ID として残す（コメントの作者などが指す）。期間は法務の確認待ち（L5）。
+- RLS：本人だけ（`account_id = app.actor_id`）。`svc_identity` に全行のポリシー。`svc_ledger`・`svc_upload`・`svc_retention` は `account_id` と `state` の列だけを全行で読む（支払い・予約の公開・猶予の後の削除の直前の確かめ）。`svc_retention` は `delete_requested_at` と `delete_reminded_at` も読む。
+- 削除：依頼から 30 日の後に（`locked`・`recovering` の間と、`delete_reminded_at` から 3 日たつまでは待つ）`state = 'deleted'` にし、`email_*`・`password_hash` を NULL にする。行は ID として残す（コメントの作者などが指す）。期間は法務の確認待ち（L5）。
 - S1 の量：約 600 万行（ログインする利用者。月の視聴者 1,000 万の 6 割と見込む）。
 
 ### 2.2 `passkeys`・`totp_secrets`・`external_identities`
@@ -230,6 +244,7 @@ erDiagram
 
 - キー：`sessions` PK `(session_id)`。`refresh_tokens` PK `(token_hash)`、FK `session_id → sessions`。
 - 索引：`sessions (account_id) WHERE revoked_at IS NULL` — 全セッションの失効、端末の一覧。`sessions (family_id)`、`refresh_tokens (family_id)` — 再利用の検出で系列を失効する。
+- 作る時は、同じトランザクションで `accounts` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（[accounts-and-safety.md](../accounts-and-safety.md) の 5.3 節）。
 - RLS：本人だけ（`account_id = app.actor_id`。`refresh_tokens` は `sessions` の結合のポリシー）。`svc_identity` に全行。
 - 保持：失効か期限から 30 日で消す。Valkey の写し `sess:{session_id}`（15 分。[stores.md](stores.md) の 1 節）。
 - S1 の量：`sessions` 約 1,500 万、`refresh_tokens` 約 3,000 万（回すたびに 1 行、30 日で消す）。
@@ -242,7 +257,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `event_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `account_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | `new_device`・`step_up`・`stream_key_viewed`・`takeover_suspected`・`password_changed`・`mfa_changed`・`recovery` |
+| `kind` | `text` | NOT NULL | — | `new_device`・`step_up`・`stream_key_viewed`・`takeover_suspected`・`password_changed`・`email_changed`・`mfa_changed`・`recovery`・`deletion_requested`・`deletion_due` |
 | `asn` | `integer` | NULL | — | |
 | `at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -270,7 +285,7 @@ erDiagram
 | `channel_id` | `uuid` | NOT NULL | `uuidv7()` | 公開の形は 22 文字（3.2 節） |
 | `owner_account_id` | `uuid` | NULL | — | 所有者。所有者なしの 90 日だけ NULL |
 | `kind` | `text` | NOT NULL | `'personal'` | `personal`・`brand` |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`ownerless`・`suspended`・`terminated`・`deleting` |
+| `state` | `text` | NOT NULL | `'active'` | `active`・`deleting`。所有者なしは `owner_account_id`、停止と終了は `account_standing`（2.10 節）に持ち、ここには重ねない |
 | `display_name` | `text` | NOT NULL | — | 1〜100 文字 |
 | `handle`・`handle_norm` | `text` | NOT NULL | — | `@` を除いた表示の値と、小文字にした値 |
 | `description` | `text` | NOT NULL | `''` | 5,000 文字まで |
@@ -279,13 +294,14 @@ erDiagram
 | `avatar_key`・`banner_key` | `text` | NULL | — | 画像の S3 のキー |
 | `subscriber_count` | `bigint` | NOT NULL | `0` | Valkey `subc:` から 1 分ごとに書き戻す。確かめの後の値 |
 | `mod_restrictions` | `text[]` | NOT NULL | `'{}'` | 措置の要約：`comment_restrict`・`upload_restrict`・`live_restrict`（[comments-and-moderation.md](../comments-and-moderation.md) の 7.3 節） |
-| `mod_restricted_until` | `timestamptz` | NULL | — | 機能の制限の期限 |
+| `mod_restricted_until` | `timestamptz` | NULL | — | 機能の制限のうち、一番遅い期限（画面に出すだけ）。外すのは `moderation_actions` の行ごとの `expires_at` |
+| `search_version` | `bigint` | NOT NULL | `0` | 検索の文書（`channels-v{n}`）の外部のバージョン。文書に入る値が変わるたびに 1 上げる（トリガー） |
 | `ownerless_since` | `timestamptz` | NULL | — | 所有者なしの起点（90 日） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(channel_id)`。UK `(handle_norm)`。FK `owner_account_id → accounts`。
-- 索引：`(owner_account_id)` — 所有するチャンネルの一覧と 50 の上限（トリガー）。`(ownerless_since) WHERE state = 'ownerless'` — 90 日の作業。
-- CHECK：`handle_norm ~ '^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$'`、`handle_norm = lower(handle)`、`(state = 'ownerless') = (owner_account_id IS NULL)`。予約の語（`<brand>` を含む語）はトリガーで拒む。
+- 索引：`(owner_account_id)` — 所有するチャンネルの一覧と 50 の上限（トリガー）。`(ownerless_since) WHERE owner_account_id IS NULL` — 90 日の作業。
+- CHECK：`handle_norm ~ '^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$'`、`handle_norm = lower(handle)`、`(ownerless_since IS NOT NULL) = (owner_account_id IS NULL)`。予約の語（`<brand>` を含む語）はトリガーで拒む。
 - RLS：なし（公開の情報。許可リスト）。書き込みは `svc_api`（`can()` の後）と `svc_identity`。
 - 削除：チャンネルの削除は `deleting` にし、動画の削除の経路（[videos-and-uploads.md](videos-and-uploads.md) の 2.1 節）を全動画に出してから行を消す。`handle_history` に 14 日の取り置きを書く。
 - S1 の量：約 30 万行。
@@ -332,20 +348,20 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `strike_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `channel_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | `guidelines_warning`・`guidelines`・`copyright` |
+| `kind` | `text` | NOT NULL | — | `guidelines_warning`・`guidelines`・`copyright`・`severe`（即時の終了の理由。失効しない） |
 | `policy` | `text` | NOT NULL | — | 規約の方針のコード（著作権は `copyright`） |
-| `source_kind` | `text` | NOT NULL | — | `moderation_action`・`copyright_case` |
-| `source_id` | `uuid` | NOT NULL | — | `moderation_actions.action_id` か `copyright_cases.case_id` |
+| `source_kind` | `text` | NOT NULL | — | `moderation_action`・`copyright_case`・`quarantined_video` |
+| `source_id` | `uuid` | NOT NULL | — | `moderation_actions.action_id`、`copyright_cases.case_id`、隔離した動画の `video_id` のどれか |
 | `source_event_id` | `uuid` | NOT NULL | — | 元の outbox の出来事の ID（重複を除く） |
 | `issued_at` | `timestamptz` | NOT NULL | `now()` | |
 | `training_completed_at` | `timestamptz` | NULL | — | 研修の完了（警告と著作権の失効の条件） |
-| `expires_at` | `timestamptz` | NULL | — | 発行か研修の完了から 90 日。警告は研修の完了まで NULL |
+| `expires_at` | `timestamptz` | NULL | — | 発行か研修の完了から 90 日。警告は研修の完了まで NULL。`severe` は NULL のまま |
 | `resolved` | `text` | NULL | — | `expired`・`retracted`・`appeal_won`・`counter_notice` |
 | `resolved_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(strike_id)`。UK `(source_event_id)`。UK `(channel_id, source_kind, source_id)`（著作権は動画ごとに 1 つ。同じ措置から 2 つ出さない）。
 - 索引：`(channel_id, kind, issued_at)` — 有効な数の数え。`(expires_at) WHERE resolved IS NULL` — 失効の作業（1 時間ごと）。
-- CHECK：`(resolved IS NULL) = (resolved_at IS NULL)`。`kind <> 'copyright' OR source_kind = 'copyright_case'`（照合の申し立てから出さない。ADR-0049）。
+- CHECK：`(resolved IS NULL) = (resolved_at IS NULL)`。`kind <> 'copyright' OR source_kind = 'copyright_case'`（照合の申し立てから出さない。ADR-0049）。`kind <> 'severe' OR expires_at IS NULL`。
 - RLS：チャンネルの表（読む）。書くのは `svc_identity` だけ（ポリシーの `WITH CHECK` を他のロールに置かない）。
 - 保持：失効の後 3 年（繰り返しの判断と異議の記録。L1 で見直す）。S1 の量：約 5 万行/年。
 
@@ -365,7 +381,7 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(channel_id)`。CHECK：`active_guidelines BETWEEN 0 AND 3`、`active_copyright BETWEEN 0 AND 3`、`state <> 'termination_pending' OR termination_due_at IS NOT NULL`。
-- 遷移は `strikes` の行と同じトランザクションで、条件つきの `UPDATE ... WHERE version = $v`。outbox に `channel_standing_changed`（`playable()` の写し、`delivery-blocker`）。
+- 遷移は `strikes` の行と同じトランザクションで書く。`account_standing` の行を `FOR UPDATE` で固定し、残っている `strikes` の行を全部読んで決め直す（[accounts-and-safety.md](../accounts-and-safety.md) の 9.3 節）。outbox に `channel_standing_changed`（`playable()` の写し、`delivery-blocker`）。
 - RLS：チャンネルの表。書くのは `svc_identity` だけ。S1 の量：約 30 万行（チャンネルの作成で `good` の行を作る）。
 
 ### 2.11 `standing_appeals`
@@ -375,7 +391,7 @@ erDiagram
 | `appeal_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `channel_id` | `uuid` | NOT NULL | — | |
 | `target_kind` | `text` | NOT NULL | — | `strike`・`termination` |
-| `strike_id` | `uuid` | NULL | — | `target_kind = 'strike'` のとき |
+| `strike_id` | `uuid` | NULL | — | `target_kind = 'strike'` のとき。終了の異議を認める時は、取り消す `strikes` の行を担当が選ぶ |
 | `state` | `text` | NOT NULL | `'open'` | `open`・`upheld`・`overturned` |
 | `statement_enc` | `bytea` | NULL | — | 創作者の説明（`kms-pii`） |
 | `filed_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -405,12 +421,13 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `hold_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `channel_id` | `uuid` | NOT NULL | — | |
+| `lock_id` | `uuid` | NOT NULL | — | 元になったアカウントの止め（`account_locks`） |
 | `reason` | `text` | NOT NULL | — | 理由のコード |
 | `restore_snapshot` | `jsonb` | NOT NULL | `'{}'` | 戻すための前の状態（名前、ハンドル、役割、公開の範囲の変更の ID の一覧） |
 | `opened_by`・`opened_at` | `uuid`・`timestamptz` | NOT NULL | — | |
 | `closed_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(hold_id)`。UK `(channel_id) WHERE closed_at IS NULL`。
+- キー：PK `(hold_id)`。UK `(channel_id, lock_id) WHERE closed_at IS NULL`。チャンネルは、開いている行が 1 つでもあれば止まる。
 - RLS：なし（運用の表。`svc_identity` と監査つきの運用の API だけ）。保持：閉じてから 3 年（監査）。S1 の量：数百行/年。
 
 ### 2.14 `rights_owners`・`rights_owner_members`
@@ -441,3 +458,21 @@ erDiagram
 
 - キー：PK `(application_id)`。索引 `(state, created_at)` — 審査の待ち行列。
 - RLS：申し込んだ本人（`applicant_account_id = app.actor_id`）と運用の審査の API。保持：却下から 3 年。S1 の量：約 1,000 行。
+
+### 2.16 `account_locks`
+
+アカウントを止める理由（2026-12-24 に足した表）。1 件 1 行で、その理由を扱う手続きだけが閉じる（[accounts-and-safety.md](../accounts-and-safety.md) の 5.4・10 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `lock_id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `account_id` | `uuid` | NOT NULL | — | |
+| `cause` | `text` | NOT NULL | — | `takeover`・`media_case` |
+| `source_id` | `uuid` | NOT NULL | — | 元の `security_events.event_id` か、隔離した動画の `video_id` |
+| `suspect_since` | `timestamptz` | NULL | — | 知らない変更が始まった時刻（`takeover` だけ）。本人を確かめる手段は、これより前からあるものに限る。早める向きにだけ変えられる |
+| `opened_at` | `timestamptz` | NOT NULL | `now()` | |
+| `closed_at`・`closed_by` | `timestamptz`・`uuid` | NULL | — | 閉じた時刻と主体（本人か担当） |
+
+- キー：PK `(lock_id)`。UK `(cause, source_id)`。索引 `(account_id) WHERE closed_at IS NULL` — `accounts.state` の決め直し。
+- CHECK：`(cause = 'takeover') = (suspect_since IS NOT NULL)`、`(closed_at IS NULL) = (closed_by IS NULL)`。
+- RLS：なし（運用の表。`svc_identity` と監査つきの運用の API だけ。本人には `security_events` で知らせる）。保持：閉じてから 3 年（監査）。S1 の量：数千行/年。

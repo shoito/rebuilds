@@ -23,7 +23,7 @@
 - 扱わない：
   - 決済の提供者・運送会社から本システムが受ける Webhook（[payments-integration.md](payments-integration.md)、[orders-and-fulfillment.md](orders-and-fulfillment.md)）
   - アプリの導入とスコープ（[app-platform-and-apis.md](app-platform-and-apis.md)）
-  - egress の網の全体の構成（`infrastructure.md`）
+  - egress のネットワークの全体の構成（`infrastructure.md`）
 
 ## 2. 本家の形（確かめたこと）
 
@@ -62,7 +62,7 @@
 | `refunds/create`、`returns/request`・`returns/close` | `read_orders` | 返金・返品（[returns-and-refunds.md](returns-and-refunds.md)） |
 | `products/create`・`products/update`・`products/delete` | `read_products` | [catalog-and-pricing.md](catalog-and-pricing.md) の 12 節 |
 | `collections/update` | `read_products` | 同上 |
-| `inventory_levels/update` | `read_inventory` | 在庫の数（拠点 × 品目。[inventory-and-reservations.md](inventory-and-reservations.md)）。1 品目 1 秒 1 回にまとめる |
+| `inventory_levels/update` | `read_inventory` | 在庫の数（拠点 × 品目。[inventory-and-reservations.md](inventory-and-reservations.md)）。同じ拠点の同じ品目は 1 秒 1 回にまとめる（表の下） |
 | `customers/create`・`customers/update` | `read_customers`（項目は保護のデータ） | 顧客 |
 | `themes/publish` | `read_themes` | テーマの公開 |
 | `app/uninstalled` | なし | アプリの削除 |
@@ -70,6 +70,14 @@
 | `bulk_operations/finish` | なし | 一括の操作の完了 |
 | `shop/update` | なし | ショップの設定 |
 | `customers/data_request`・`customers/redact`・`shop/redact` | なし（必須の購読） | 個人のデータの開示・削除の依頼（法務の確認待ち L3） |
+
+**在庫のまとめ**：まとめた 1 秒の、最後の変化を必ず送る。
+
+1. その 1 秒の最初の事象が、印（Valkey の `inv:events:`、1 秒）を置き、1 秒遅れて届く依頼を SQS `webhook-fanout` に入れる。
+2. 印がある間に来た事象は捨てる。
+3. 依頼が届いたら、**先に印を消し、それから在庫を読み**、6.1 節の流れで送る。
+
+最初の事象をすぐ送って後を捨てると、その 1 秒の最後の数が、次に在庫が動くまで外の販売先に伝わらない。読んでから印を消しても、その間の変化が捨てられる。印は拠点ごとに分ける。品目だけで分けると、同じ 1 秒に動いた別の拠点の変化が消える。引き換えに、在庫の通知は最大 1 秒遅れる（NFR-010 の p95 10 秒の中）。
 
 ### 4.2 購読
 
@@ -89,8 +97,11 @@ ADR-0061。
 - 資源の JSON。形は購読の API のバージョンの Admin API の型に合わせる（本家の形との互換は目標にしない）。
 - 本文は、配信の時点でなく**事象の時点**の資源の写し（outbox の事象を受けた `workers` が、事象のトランザクションの直後の状態を読む。より新しい状態を読んだ場合は、`<brand>_version` がそれを示す）。
 - 項目はアプリのスコープと保護のデータの承認で絞る。承認のない保護の項目は除き、`<brand>_redacted_fields` に道を入れる（[ADR-0055](../decisions/0055-scopes-and-protected-customer-data.md)）。
-- `<brand>_version`：資源ごとに単調に増える整数（商品は `catalog_version`、注文は `order_version`、在庫は `inventory_version`）。受け手は、持っている値より小さい本文を捨てればよい。
+- `<brand>_version`：資源ごとに単調に増える整数。`version_epoch × 10^12 ＋ 資源の番号` で作る（資源の番号は、商品が `catalog_version`、注文が `order_version`、在庫が `inventory_version`）。受け手は、持っている値より小さい本文を捨てればよい。番号は飛ぶことがある。
+- `version_epoch` は、変更を失った切り替えの回数（ショップごと、`shop_settings` の列）。大阪への計画外の切り替えのたびに、大阪のサービスを起こす前に 1 上げる（[disaster-recovery.md](../runbooks/disaster-recovery.md) の手順 4）。事象の一覧（7 節）と Admin API が見せる番号、更新で比べる番号も、同じ形にする。
 - 本文の大きさ：256 KiB まで。超えたら、`id`・`<brand>_version`・`updated_at` と `<brand>_truncated: true` だけの本文にし、受け手は Admin API で読み直す。
+
+> 2026-12-23 の注記：`version_epoch` を足した。以前は、資源の番号をそのまま送っていた。大阪へ切り替えると、届いていなかった変更の分だけ番号が戻る。新しい本文が「古い」と捨てられるか、同じ番号の古い本文が後から勝ち、外の販売先に古い在庫の数が残った（[design-log.md](design-log.md) の「2026-12-23」）。
 
 ### 5.2 ヘッダー
 
@@ -171,11 +182,11 @@ ADR-0062。
 | --- | --- |
 | スキームとポート | `https` だけ、443 だけ |
 | 証明書 | 公開の CA の正しい証明書、TLS 1.2 以上、名前の一致 |
-| 名前の解決 | 送るたびに解決し、得た全部の IP が公開の範囲（私的、ループバック、リンクローカル、CGNAT、メタデータ `169.254.169.254`、IPv6 の ULA・リンクローカル、本システムの範囲を拒む）か確かめ、その IP に固定して接続する（DNS の再束縛を防ぐ） |
+| 名前の解決 | 送るたびに解決し、得た全部の IP が公開の範囲（私的、ループバック、リンクローカル、CGNAT、メタデータ `169.254.169.254`、IPv6 の ULA・リンクローカル、本システムの範囲を拒む）か確かめ、その IP に固定して接続する（DNS リバインディングを防ぐ） |
 | リダイレクト | 追わない（失敗） |
 | 応答 | 本文は 64 KiB まで読んで捨てる |
 | egress | 固定の IP の NAT（東京、AZ ごと）。IP の一覧を開発者の文書に公開し、変えるときは 30 日前に知らせる |
-| 網 | dispatcher のタスクは、ポッドと全体の面の内部の網へ届かないサブネットに置く |
+| ネットワーク | dispatcher のタスクは、ポッドと全体の面の内部のネットワークへ届かないサブネットに置く |
 
 ## 7. 照合の一覧
 
@@ -206,7 +217,7 @@ ADR-0062。
 | 送り直し | 8 回、4 時間 |
 | 停止 | 48 時間の連続の失敗、10 件以上 |
 | 速さ | （ショップ、アプリ）1 秒 50、アプリの同時の送り 50 |
-| 在庫の話題のまとめ | 1 品目 1 秒 1 回 |
+| 在庫の話題のまとめ | 1 拠点の 1 品目につき 1 秒 1 回 |
 
 ## 10. data-model への項目
 
@@ -220,13 +231,13 @@ ADR-0062。
 
 ## 11. テストと性質
 
-- **PROP-HOOK-001（少なくとも 1 回）**：任意の事象の列と、受け口の失敗の列（4 時間の中で 1 回は成功する）で、各（購読、事象）が少なくとも 1 回届き、配信の ID が（購読、事象）ごとに一意で、送り直しで変わらない（[quality.md](../quality.md) の 2.2.1 節 L）。
-- **PROP-HOOK-002（バージョンの単調）**：同じ資源の事象の列の本文の `<brand>_version` は、事象の順に増える。受け手が最大の `<brand>_version` を残すと、届く順に依らず最後の状態になる。
+- **PROP-HOOK-001（少なくとも 1 回）**：任意の事象の列と、受け口の失敗の列（4 時間の中で 1 回は成功する）で、各（購読、事象）が少なくとも 1 回届き、配信の ID が（購読、事象）ごとに一意で、送り直しで変わらない（[quality.md](../quality.md) の 2.2.1 節 L）。在庫の話題は、まとめた 1 回を 1 つの事象とみなす。受け手が最後に受けた在庫の数は、最後の変化の後の数と一致する。
+- **PROP-HOOK-002（バージョンの単調）**：同じ資源の事象の列の本文の `<brand>_version` は、事象の順に増える。受け手が最大の `<brand>_version` を残すと、届く順に依らず最後の状態になる。大阪への切り替えで変更を失った後の事象も含める。
 - **PROP-HOOK-003（署名）**：任意の本文と秘密で、受け手の確かめの関数が、送り手の署名だけを受け入れる。入れ替えの 24 時間は両方の秘密で通る。
 - **PROP-HOOK-004（分離とスコープ）**：任意の購読・スコープ・承認で、本文にスコープの外の項目と未承認の保護の項目が出ない。他のショップ・他のアプリの事象が配信されない。
 - **PROP-HOOK-005（送り直しの時刻）**：仮想の時計で、試みの時刻が 6.2 節の表の範囲（±10%）にあり、累計が 4 時間を超えない。
 - **DT-HOOK-001**：応答（2xx、3xx、4xx、429、5xx、時間切れ、TLS の誤り、拒否の IP）→ 成功・送り直し・`Retry-After` の扱いの表。
-- 結合：SSRF の宛先（私的な IP、DNS の再束縛、リダイレクト）、証明書の検査、停止と再開、遅い受け口のアプリが他のアプリを遅らせないこと（負荷）。
+- 結合：SSRF の宛先（私的な IP、DNS リバインディング、リダイレクト）、証明書の検査、停止と再開、遅い受け口のアプリが他のアプリを遅らせないこと（負荷）。
 - 負荷（E14）：1 秒 2,000 件の事象、受け口の 10% が遅い（4 秒）場面で、他の受け口の p95 10 秒。
 
 ## 12. Story の候補
@@ -234,7 +245,7 @@ ADR-0062。
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E14 | `webhook-subscriptions-and-delivery` | 4〜7 節（ADR-0061・0062。PROP-HOOK-001〜005、DT-HOOK-001） |
-| E14 | `webhook-egress` | 6.3 節の網と固定の IP（`infrastructure.md` と共同） |
+| E14 | `webhook-egress` | 6.3 節のネットワークと固定の IP（`infrastructure.md` と共同） |
 | E14 | `compliance-webhooks` | 4.1 節の削除の依頼の話題。法務：L3 |
 
 ## 13. 未解決の問い

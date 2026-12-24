@@ -61,7 +61,7 @@ rebuilds の他の題材（Slack・Stripe・GitHub・Notion）で、次の基盤
 - 3 は、乗車のステートマシンと通信のプロトコルを共有できる利点がある。ただし MVP では、共有するものを Protocol Buffers から生成するモデルと、Trips が出す状態遷移の表（テストのベクター）に留め、ビルドの仕組みを 1 つ増やさない。共有のコアは、S2 で 2 つのアプリの食い違いの不具合が多ければ見直す。
 - 事業者の管理画面とサポートのツールは Web（TypeScript）にする。
 
-> 2026-09-28 の注記：地理の格子を H3 の束縛（h3-go、cgo と C の実装の同梱が要る）から、自前の `geogrid` に改めた（ADR-0002 の同じ日の注記、リポジトリ共通の [ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。Go を選ぶ理由から h3-go を外し、cgo の懸念を消した。
+> 2026-09-28 の注記：地理の格子を H3 のバインディング（h3-go、cgo と C の実装の同梱が要る）から、自前の `geogrid` に改めた（ADR-0002 の同じ日の注記、リポジトリ共通の [ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。Go を選ぶ理由から h3-go を外し、cgo の懸念を消した。
 
 > 2026-09-27 の注記：`eta-service` は、独自の API を持ち、ECS のサービスとして別に配備し（3 タスク、ローリング。[infrastructure.md](../architecture/infrastructure.md) の 3 節、[delivery.md](../architecture/delivery.md) の 4 節）、配車・乗客の API・Trips から呼ばれる。付随の役ではなく、Go のサービスに数える。付随の役は、同じ領域の部品として別の ADR が認めた `trail-builder`（ADR-0010）と `dispatch-shadow`（ADR-0042）の 2 つだけにする。
 

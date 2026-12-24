@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrowdStrike の前提知識 | rebuilds</title>
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CrowdStrike の前提知識 | rebuilds">
+<meta property="og:description" content="CrowdStrike の再構築の設計の文書を読む前に知っておくとよい、端末のセンサー、カーネルの中と外、ウイルス対策だけでは足りない理由、データとしての検知の規則、輪の配布と沈黙という信号、自力の復旧、障害の時の決定表、端末の隔離の上限、署名した命令、記録と日本の法令の枠組み。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="CrowdStrike の再構築の設計の文書を読む前に知っておくとよい、端末のセンサー、カーネルの中と外、ウイルス対策だけでは足りない理由、データとしての検知の規則、輪の配布と沈黙という信号、自力の復旧、障害の時の決定表、端末の隔離の上限、署名した命令、記録と日本の法令の枠組み。">
+<meta name="primer-home" content="../../../../index.html">
+<link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <p class="kicker">rebuilds · CrowdStrike · 前提知識</p>
+    <h1>会社の端末を守るセンサーの設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">守る道具の更新で、全社の PC を止めないためには</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と SQL の基本、サーバーへのデプロイと戻しの経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
+    <p class="lead">センサーとは何か、カーネルの中と外、ウイルス対策だけでは足りない理由、データとしての検知の規則、輪の配布、「沈黙」という信号、自力の復旧、端末の隔離、署名した命令を、設計の文書の読み方とつなげて説明します。守る側の仕組みだけを扱い、攻撃の手順は書きません。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>誤りの報告が 0 件でも、更新が順調とは言えない理由を説明できる</li><li>当てた端末と比べの組の沈黙から、進む・待つ・止めるを判断できる</li><li>試す前に印を書くと、端末が自分で戻れる理由を説明できる</li></ul></div>
+    <nav class="audience" aria-label="読み方を選ぶ">
+      <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
+      <a href="#what"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+    </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#vault">鍵・金庫・監査ログ</a></p>
+    </details>
+    <!-- /generated:audience -->
+  </header>
+
+  <section class="s cover">
+    <p class="kicker">rebuilds · CrowdStrike · 前提知識</p>
+    <h2>会社の端末を守るセンサーの設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">守る道具の更新で、全社の PC を止めないためには</p>
+    <!-- /generated:cover -->
+    <p class="lead">守る道具が業務を止めないように、少しずつ広げ、沈黙に気づき、端末が自分で戻るための基礎</p>
+    <p class="hint">→ キーで進む · Esc で資料表示</p>
+  </section>
+
+  <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>検知の規則は設定のファイルなので、試験を通ったら全端末へ一度に配る。端末から届く誤りの報告を数え、増えたら前の規則に戻す。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>ある組み合わせの端末だけが、新しい規則で固まる。固まった端末は誤りを報告できないので、画面の誤りは 0 件のままで、順調に見える。気づくのは顧客の電話が鳴ってからで、止まった端末には戻す命令も届かない。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>少ない端末から輪で広げ、当てた後に「元気だ」と報告が来た時だけ次へ進む。報告が来ない端末は「沈黙」と数え、まだ当てていない端末と比べて多ければ止める。端末は、試す前にディスクへ印を書いておき、失敗したら自分で前の正しい状態に戻る。</p><p><a href="#silence">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
+  <section class="s" id="summary">
+    <h2>5 分で読む要点</h2>
+    <p>CrowdStrike は、会社の端末に小さなソフト（センサー）を入れ、端末の動きを記録し、攻撃を見つけて止める EDR です。センサーは端末の深いところで動くので、更新を誤ると、守る道具が業務を止めます。この設計は「端末を壊さない・壊れても自分で戻る・止めすぎない」を中心に置きます。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 268" role="img" aria-label="顧客の社員の端末、顧客のセキュリティの担当、本システムの運用者が、EDR を使う。EDR は OS の提供者、評判の提供者、テナントの SIEM とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">顧客の社員の端末</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">記録と規則</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="130" style="font-size:15px" text-anchor="middle">顧客のセキュリティ</text><text x="80" y="148" style="font-size:15px" text-anchor="middle">の担当</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">調査と承認</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">本システムの運用者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">規則と配布</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">OS の提供者</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">署名と権利の審査</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">評判の提供者</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">ハッシュだけ</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">テナントの SIEM</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">検知と監査</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">EDR</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">端末のセンサー</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">6 つの輪の配布</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">つなげる検知</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">署名の境界</text></svg>
+      <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
+    </figure>
+    <div class="cards summary-points">
+      <div class="card"><p class="point-n">1</p><h3>落ちた端末は、「落ちた」と言えない</h3><p>更新は R0 から R5 の 6 つの輪で広げます。誤りの報告が少ないことではなく、当てた端末から「元気だ」という報告がそろったことで進みます。1% 以上の端末で起き、失敗の報告を残せる不具合は、約 98% の見込みで R2（600 台）までに止まります。0.1% の不具合が R2 で止まるのは 12% です。</p><p><a href="#silence">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>試す前に書くから、自分で戻れる</h3><p>端末は、新しいものを読み込む前に「これから試す」とディスクに書きます。次の起動でその印が残っていれば、前の回は途中で終わったと分かります。2 回続けて失敗したら、クラウドも人の手もなしで前の正しい組に戻ります。</p><p><a href="#recover">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>強い力には、外せない上限を付ける</h3><p>端末をネットワークから切り離す自動の隔離は、1 時間に端末の 1% か 5 台の多いほうまでです。遠隔の操作は、署名した型の決まった命令だけです。上限と承認は、管理画面と別のアカウントにある署名の境界が確かめます。</p><p><a href="#isolate">詳しく →</a></p></div>
+    </div>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：更新を 6 つの輪で広げ、「元気だ」という報告が来た時だけ次へ進む。落ちた端末は「落ちた」と言えないので、誤りの報告が 0 件であることを、順調の証拠にできないためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md">ADR-0004</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+  </section>
+  <!-- /generated:summary -->
+  <section class="s" id="what">
+    <h2>CrowdStrike は何をするサービスか</h2>
+    <p>CrowdStrike は、会社の PC に<a class="t" href="#g-sensor">センサー</a>という小さなソフトを入れます。センサーは、どのソフトが起動し、どこへ通信したかを記録し、攻撃らしい動きを見つけたら止めます。この種類の製品を <a class="t" href="#g-edr">EDR</a>（端末の検知と対応）と呼びます。</p>
+    <p>建物に例えると、入口の鍵ではなく、中の見回りと防犯カメラです。入られることもあると考え、早く気づき、広がる前に止め、後から何が起きたかを調べられるようにします。</p>
+    <pre class="mermaid">flowchart LR
+  E["顧客の社員の端末<br>Windows・macOS"] -->|"記録と検知"| S["このシステム<br>クラウド"]
+  S -->|"規則・更新・命令"| E
+  H["顧客のセキュリティの担当"] -->|"調査と承認"| S
+  O["本システムの運用者<br>検知の担当"] -->|"規則と配布"| S
+  S -->|"ハッシュだけ"| R["評判の提供者"]
+  S -->|"検知と監査"| L["テナントの SIEM"]</pre>
+    <table>
+      <tr><th>S1（MVP）の規模と目標</th><th>値</th></tr>
+      <tr><td>テナント・端末</td><td>30 社・6 万台（Windows 5 万、macOS 1 万）</td></tr>
+      <tr><td>出来事の記録</td><td>1 日 12 億件。平均 3 万件/秒（業務時間）、最大 9 万件/秒</td></tr>
+      <tr><td>見つける速さ</td><td>端末の中 p99 1 秒、クラウド p95 60 秒（NFR-006）</td></tr>
+      <tr><td>端末の重さ</td><td>CPU の平均 1% 以下、メモリ 200 MB 以下（NFR-002）</td></tr>
+      <tr><td>端末の安定</td><td>センサーが原因の OS の停止 0（NFR-003）</td></tr>
+    </table>
+    <p>数値は本システムの想定と目標です。1 台が 1 日に 2 万件、1 件 500 バイトを送ると置いています。</p>
+    <p class="doc-only"><small>設計で効くところ：6 つの価値と成功の基準 K1〜K10 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/intent.md">intent.md</a>、規模と非機能要件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/README.md">architecture/README.md</a> の 2 節と 3 節。</small></p>
+  </section>
+
+  <section class="s" id="antivirus">
+    <h2>ウイルス対策だけでは、なぜ足りないのか</h2>
+    <p>昔ながらのウイルス対策は、<strong>ファイル</strong>を調べます。知られている悪いファイルと同じか、似ているかを見ます。空港の手荷物検査のようなものです。ところが、盗んだ ID やパスワードを使う攻撃や、OS に元からある道具を使う攻撃では、怪しいファイルが残らないことがあります。</p>
+    <div class="compare">
+      <div class="bad"><h3>ファイルだけを見る</h3><p>1 つずつは正しいソフトなので、どれも通ります。後から「何が起きたか」を聞かれても、記録がありません。</p></div>
+      <div class="good"><h3>動きの順番を見る</h3><p>「何が、何を起動し、その後どこへ通信したか」のつながりで見ます。記録が残るので、始まりと広がりを後から追えます。</p></div>
+    </div>
+    <p>だからといって、ウイルス対策が要らないわけではありません。この設計は、ファイルの検査を OS に元からあるもの（Windows の Microsoft Defender ウイルス対策、macOS の XProtect）に任せ、並べて使います。自分は、動きの検知・調査・対応に集中します。2 つのエンジンが同じファイルを奪い合うと、遅くなるからです。</p>
+    <div class="callout warn"><p>EDR も、すべての攻撃を止める約束はできません。端末の外だけで進む攻撃や、センサーの入っていない端末は守れません。できないことの種類は、前もって顧客に説明します。</p></div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0012-coexist-with-os-antivirus-and-intel-boundary.md">ADR-0012</a>（並べて使う）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/intent.md">intent.md</a> の Problem と Non-goals、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/README.md">architecture/README.md</a> の 6 節（守れない種類）。</small></p>
+  </section>
+
+  <section class="s" id="kernel">
+    <h2>カーネルの中と外：誤りが、どこまで広がるか</h2>
+    <p>OS の中心の部分を<a class="t" href="#g-kernel">カーネル</a>と呼びます。メモリや装置をじかに扱う、いちばん強い場所です。ふだんのアプリは、その外の<a class="t" href="#g-user-space">利用者の空間</a>で動きます。アプリが落ちても OS は動き続けますが、カーネルの中のコードが 1 つ誤ると、<strong>OS 全体が止まります</strong>。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="左は、カーネルの中のコードが誤った場合。OS 全体が止まり、社員は何もできない。右は、利用者の空間のセンサーが誤った場合。センサーのプロセスだけが落ち、OS とほかのアプリは動き続ける">
+        <rect x="20" y="16" width="370" height="158" rx="8" class="v-zone"/>
+        <text x="205" y="42" class="v-mid v-strong">カーネルの中で誤る</text>
+        <rect x="40" y="58" width="330" height="44" rx="6" class="v-box v-ng"/>
+        <text x="205" y="85" class="v-mid">ドライバーの処理が誤る</text>
+        <rect x="40" y="116" width="330" height="44" rx="6" class="v-box v-ng"/>
+        <text x="205" y="143" class="v-mid">OS 全体が止まる</text>
+        <rect x="410" y="16" width="370" height="158" rx="8" class="v-zone"/>
+        <text x="595" y="42" class="v-mid v-strong">利用者の空間で誤る</text>
+        <rect x="430" y="58" width="330" height="44" rx="6" class="v-box v-warn"/>
+        <text x="595" y="85" class="v-mid">センサーのプロセスが落ちる</text>
+        <rect x="430" y="116" width="330" height="44" rx="6" class="v-box v-ok"/>
+        <text x="595" y="143" class="v-mid">OS とほかのアプリは動く</text>
+        <text x="400" y="210" class="v-mid">この設計は右を選び、カーネルのドライバーを作らない</text>
+      </svg>
+      <figcaption>同じ誤りでも、置いた場所で被害の広がりが変わる</figcaption>
+    </figure>
+    <p>この設計は、OS が外向きに用意した仕組みだけを使います。Windows では Windows endpoint security platform、macOS では Endpoint Security です。代わりに、OS が見せないものは見えません。</p>
+    <div class="callout warn"><p><strong>まだ解けていない、いちばん大きなリスク</strong>：Windows の仕組みに登録できるのは、最初のリリースでは Microsoft Virus Initiative の会員だけです。条件には、市販の製品が実時間の防御を持つことと、12 か月以内の第三者の試験の認定があります。まだ製品のない会社が、OS のウイルス対策と並べて使う製品で満たせるかは<strong>分かっていません</strong>。6 万台のうち 5 万台がこの条件にかかっています。だから、Windows のセンサーを作る前に答えを得ます。入れない時は macOS を先に出し、近道としてドライバーを作ることはしません（P9）。</p></div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0002-sensor-in-user-space-with-rust.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0017-windows-protected-service-and-membership.md">ADR-0017</a>（会員の条件と、作り始める前の関門）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-windows.md">sensor-windows.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-macos.md">sensor-macos.md</a>。</small></p>
+  </section>
+
+  <section class="s" id="rules">
+    <h2>検知の規則はデータ。でも、コードと同じくらい危ない</h2>
+    <p>新しい攻撃に追いつくには、センサーの本体より速く、見分け方だけを配りたくなります。そこで見分け方を<a class="t" href="#g-rule">検知の規則</a>というデータにして配ります。「設定ファイルだから安全」と思いたくなりますが、そうではありません。</p>
+    <p>2024 年 7 月 19 日 04:09（UTC）、本家が Windows 向けの検知の設定を更新し、端末が青い画面で止まりました。更新は 05:27 に取り消されました。78 分の間のことです。Microsoft の推定で、約 850 万台が影響を受けました。本家の報告は、検証の仕組みの欠陥を通った設定を、センサーが範囲の外まで読んだことを原因に挙げています。</p>
+    <p>この設計は、確かめる場所を 3 つに分けます。</p>
+    <div class="stepper"><ol>
+      <li><strong>公開の前</strong>：規則が使う項目が、対象のセンサーのすべてにあるかを確かめます。項目の名前・型・数は<a class="t" href="#g-contract">契約</a>という 1 つのファイルに書きます。さらに、実際に出荷したセンサーに読み込ませます。</li>
+      <li><strong>読み込む時</strong>：センサーが、署名・契約のバージョン・項目の数と型・大きさを確かめます。1 つでも合わなければ、<a class="t" href="#g-bundle">バンドル</a>の全部を拒みます。</li>
+      <li><strong>読む時</strong>：項目がなければ「不明」とし、その規則は当たりません。範囲の外は読みません。時間の上限（1 つの出来事に 200 マイクロ秒か 5 万段）を超えたら打ち切ります。</li>
+    </ol></div>
+    <div class="quiz" data-answer="2">
+      <p class="q">届いた規則のバンドルは、項目が 21 個ある前提で作られていました。この端末のセンサーが渡せる項目は 20 個です。読み込む時、センサーはどうするか。</p>
+      <div class="opts">
+        <button data-why="一部だけ使うと、どの規則が効いているかを誰も説明できなくなります。">合わない規則だけを外し、残りの規則を読み込む</button>
+        <button>バンドルの全部を拒み、今の規則で動き続ける</button>
+        <button>足りない項目を空の値で埋めて、全部を読み込む</button>
+      </div>
+      <p class="why">1 つでも合わなければ全部を拒み、今の正しい規則で守りを続けます。一部だけ使うほうが守りが厚く見えますが、端末ごとに効く規則が変わり、試した組と違うものが動いてしまいます（ADR-0003）。</p>
+    </div>
+    <p>ただし、業務のソフトに当たってしまうような<strong>意味の誤り</strong>は、この確かめでは防げません。だから、どの規則も「数えるだけ（<code>observe</code>）」から始め、「知らせる（<code>detect</code>）」「止める（<code>prevent</code>）」へ順に上げます。そして、次の節の輪で広げます。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0003-detection-content-as-typed-data.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/detection-content.md">detection-content.md</a> の 4 節（関門と DT-CNT-002）。2024 年の事実の出典は、<a href="https://www.crowdstrike.com/blog/falcon-update-for-windows-hosts-technical-details/">本家の Technical Details</a>、<a href="https://www.crowdstrike.com/blog/falcon-content-update-preliminary-post-incident-report/">Preliminary Post Incident Report</a>、<a href="https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/">Microsoft の記事</a>（2026-12-23 に確認）。</small></p>
+  </section>
+
+  <section class="s" id="rings">
+    <h2>輪：少ない端末から、少しずつ広げる</h2>
+    <p>どれだけ試しても、顧客の端末の組み合わせ（機種、OS、ほかのソフト）は再現しきれません。最後の守りは、少ない端末から配り、悪ければ止めることです。この段を<a class="t" href="#g-ring">輪</a>（リング）と呼びます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 170" role="img" aria-label="6 つの輪。R0 は検証の部屋の 60 台、R1 は自社の社員の 150 台、R2 は顧客の 1% で 600 台、R3 は 10% で 6,000 台、R4 は 50% で 3 万台、R5 は全体の 6 万台。普段の待ちは R0 が 1 時間、R1 が 2 時間、R2 が 4 時間、R3 と R4 が 8 時間">
+        <rect x="20" y="20" width="110" height="60" rx="6" class="v-box"/><text x="75" y="45" class="v-mid v-strong">R0</text><text x="75" y="67" class="v-mid">60 台</text>
+        <rect x="150" y="20" width="110" height="60" rx="6" class="v-box"/><text x="205" y="45" class="v-mid v-strong">R1</text><text x="205" y="67" class="v-mid">150 台</text>
+        <rect x="280" y="20" width="110" height="60" rx="6" class="v-box v-accent v-strong"/><text x="335" y="45" class="v-mid v-strong">R2</text><text x="335" y="67" class="v-mid">600 台</text>
+        <rect x="410" y="20" width="110" height="60" rx="6" class="v-box"/><text x="465" y="45" class="v-mid v-strong">R3</text><text x="465" y="67" class="v-mid">6,000 台</text>
+        <rect x="540" y="20" width="110" height="60" rx="6" class="v-box"/><text x="595" y="45" class="v-mid v-strong">R4</text><text x="595" y="67" class="v-mid">3 万台</text>
+        <rect x="670" y="20" width="110" height="60" rx="6" class="v-box"/><text x="725" y="45" class="v-mid v-strong">R5</text><text x="725" y="67" class="v-mid">6 万台</text>
+        <line x1="131" y1="50" x2="147" y2="50" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="261" y1="50" x2="277" y2="50" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="391" y1="50" x2="407" y2="50" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="521" y1="50" x2="537" y2="50" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="651" y1="50" x2="667" y2="50" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="75" y="104" class="v-mid v-small">検証の部屋</text><text x="205" y="104" class="v-mid v-small">自社の社員</text><text x="335" y="104" class="v-mid v-small">顧客の 1%</text><text x="465" y="104" class="v-mid v-small">顧客の 10%</text><text x="595" y="104" class="v-mid v-small">顧客の 50%</text><text x="725" y="104" class="v-mid v-small">全体</text>
+        <text x="75" y="126" class="v-mid v-small">待ち 1 時間</text><text x="205" y="126" class="v-mid v-small">待ち 2 時間</text><text x="335" y="126" class="v-mid v-small">待ち 4 時間</text><text x="465" y="126" class="v-mid v-small">待ち 8 時間</text><text x="595" y="126" class="v-mid v-small">待ち 8 時間</text>
+        <text x="400" y="156" class="v-mid v-small">台数は前の輪を含む合計。待ちは普段の規則の、業務時間だけの長さ</text>
+      </svg>
+      <figcaption>悪い更新は、できるだけ左で止めたい。R2 までなら 600 台で済む</figcaption>
+    </figure>
+    <p>普段の規則が全体に届くまで、約 3 営業日かかります。急ぐ時も<strong>輪は飛ばしません</strong>。待つ時間を縮めて、起きている端末の全体に約 2 時間 30 分で届けます。安全に配るほど、新しい攻撃への守りは遅れます。この引き合いは消せないので、値を決めて引き受けます。</p>
+    <h3>少ない台数で、何が見えるか</h3>
+    <p>失敗の報告を残せる壊れ方は、2 台見つかれば止まります。では、2 台見つかる見込みはどれくらいでしょうか。</p>
+    <table>
+      <tr><th>不具合が起きる端末の率</th><th>R2（600 台）で止まる見込み</th><th>R3（6,000 台）で止まる見込み</th></tr>
+      <tr><td>1%</td><td>約 98%</td><td>ほぼ 100%</td></tr>
+      <tr><td>0.5%</td><td>約 80%</td><td>ほぼ 100%</td></tr>
+      <tr><td>0.1%</td><td>12%</td><td>約 98%</td></tr>
+    </table>
+    <p>約束できるのは「1% 以上の端末で起き、失敗の報告を残せる不具合は、約 98% の見込みで R2 までに止まる」までです。0.1% の不具合の多くは R3 まで届きます。その時に壊れるのは約 6 台（6,000 × 0.1%）で、後で説明する自力の復旧で戻します。「R2 を通ったから安全」とは言えません。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../vscode/docs/primer/index.html#small-sample">VS Code</a>：10% の段階でも、異常終了が 1.5 倍になったかは半分しか見つけられない。「問題なし」と言わず「判定できない」と出し、進めるのは人が決める</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md">content-and-sensor-rollout.md</a> の 4.1 節（輪と席）と 4.3 節（見込みの表の正本）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0031-ring-seats-and-stratified-selection.md">ADR-0031</a>（端末の選び方）。</small></p>
+  </section>
+
+  <section class="s" id="silence">
+    <h2>一番大きな決定：落ちた端末は、「落ちた」と言えない</h2>
+    <p>サーバーのデプロイなら、エラーの率を見て「増えていないから順調」と判断します。端末では、これが通用しません。<strong>固まった端末は、誤りの報告を送れない</strong>からです。いちばんひどく壊れた時に、誤りの数は 0 件になります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 244" role="img" aria-label="同じ更新を 2 つの見方で見る。誤りの報告を数えると、固まった端末は報告できないので 0 件となり、順調に見えて次の輪へ進んでしまう。元気の報告を数えると、100 台のうち約 7 台から来ないことが分かり、止められる">
+        <rect x="20" y="16" width="370" height="166" rx="8" class="v-zone"/>
+        <text x="205" y="42" class="v-mid v-strong">誤りの報告を数える</text>
+        <rect x="40" y="58" width="330" height="48" rx="6" class="v-box v-ng"/>
+        <text x="205" y="87" class="v-mid">届いた誤りの報告：0 件</text>
+        <rect x="40" y="120" width="330" height="48" rx="6" class="v-box v-ng"/>
+        <text x="205" y="149" class="v-mid">順調に見えて、次の輪へ進む</text>
+        <rect x="410" y="16" width="370" height="166" rx="8" class="v-zone"/>
+        <text x="595" y="42" class="v-mid v-strong">元気の報告を数える</text>
+        <rect x="430" y="58" width="330" height="48" rx="6" class="v-box v-ok"/>
+        <text x="595" y="87" class="v-mid">100 台のうち約 7 台から来ない</text>
+        <rect x="430" y="120" width="330" height="48" rx="6" class="v-box v-ok"/>
+        <text x="595" y="149" class="v-mid">おかしいと分かり、止める</text>
+        <text x="400" y="218" class="v-mid">起きたことは同じ。数えるものを変えると、見えるものが変わる</text>
+      </svg>
+      <figcaption>「悪い知らせがない」と「良い知らせが来た」は、同じではない</figcaption>
+    </figure>
+    <p>そこで、数えるものを逆にします。雪山の登山隊が、決めた時刻に無線で「無事です」と伝えるのと同じです。連絡がなければ、それだけで異常とみなします。</p>
+    <div class="stepper"><ol>
+      <li>端末は、更新を読み込む直前に「今から読んでよいか」（<code>apply_intent</code>）と聞き、「よい」と返ってから読み込みます。受け取った後に電源が切れ、その間に更新が止まることがあるからです。</li>
+      <li>10 分動いたら「元気だ」（<code>apply_healthy</code>）と送ります。</li>
+      <li>聞いた後 15 分たっても「元気だ」が来なければ、<a class="t" href="#g-silence">沈黙</a>と数えます。</li>
+      <li>元気の報告がそろい、沈黙も多くない時だけ、次の輪を開けます。</li>
+    </ol></div>
+    <p>誤りの報告を待つ場合と、元気の報告を待つ場合に何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
+    <h3>電源を切っただけの端末と、どう見分けるか</h3>
+    <p>社員が PC を閉じただけでも、報告は来ません。1 台を見ても区別はつきません。そこで、まだ当てていない端末にも同じ間隔で報告だけを送ってもらいます。これを<a class="t" href="#g-control">比べの組</a>と呼びます。電源を切る人は、どちらの組にも同じくらいいます。だから、<strong>差</strong>を見れば、更新のせいで増えた分が残ります。</p>
+    <div class="quiz" data-answer="3">
+      <p class="q">R2 に配っている途中で、当てた端末の 30% が沈黙しました。同じ時刻に、比べの組も 30% が沈黙しています。誤りの報告は 0 件です。配布の仕組みはどうするのがよいか。</p>
+      <div class="opts">
+        <button data-why="差がないことは、更新が無実だという証拠にはなりません。元気の報告もそろっていません。">差がないので問題なしとみなし、次の輪を開ける</button>
+        <button>沈黙が 3 割もあるので、更新が悪いと決めて戻す</button>
+        <button>結果がそろうまで次の輪を開けず、待って調べる</button>
+      </div>
+      <p class="why">両方が同時に黙ったなら、まず受け口の障害を疑います。更新が悪いとは言えませんが、元気の報告がそろわない以上、進む根拠もありません。「差がないから進む」は、悪い知らせがないことを良い知らせと取り違えています（DT-ROL-001 の 11・12 行目）。</p>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0032-silence-statistics-and-control-group.md">ADR-0032</a>（比べの組と判定）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md">content-and-sensor-rollout.md</a> の 4.2 節・4.4 節・4.5 節（DT-ROL-001）。普段の沈黙の率は 0.4% などと置いた仮の値で、<code>rollout-baseline-poc</code> で測る予定です。</small></p>
+  </section>
+
+  <section class="s" id="silence-example">
+    <h2>例：600 台のうち 40 台が固まる規則を、R2 で止める</h2>
+    <p>業務でよく使うソフトの、ある組み合わせの端末でだけ、新しい規則が悪さをするとします。R2 の 600 台のうち 40 台（6.7%）が、その端末です。12:00 に R2 を開け、1 分に 10 台が当てます。端末は<strong>固まり、何も報告できません</strong>。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="時間の流れ。12:00 に R2 を開け、1 分に 10 台が当てる。12:15 に最初の端末の 15 分が過ぎ、沈黙を数え始める。12:25 に 100 台分の結果がそろい、沈黙は約 7%、比べの組は 0.4% で、差が 6.6 ポイントなので止める。当てたのは約 250 台、固まったのは約 17 台で、残りの約 350 席には渡さない">
+        <g data-step="1">
+          <line x1="30" y1="44" x2="770" y2="44" class="v-line"/>
+          <circle cx="125" cy="44" r="6" class="v-dot"/>
+          <text x="125" y="28" class="v-mid v-strong">12:00</text>
+          <rect x="20" y="64" width="210" height="56" rx="6" class="v-box v-accent"/>
+          <text x="125" y="88" class="v-mid">R2 を開ける</text>
+          <text x="125" y="108" class="v-mid v-small">1 分に 10 台が当てる</text>
+          <text x="20" y="160" class="v-strong">R2 の 600 席</text>
+          <rect x="20" y="172" width="760" height="56" rx="6" class="v-box v-muted"/>
+        </g>
+        <g data-step="2">
+          <circle cx="385" cy="44" r="6" class="v-dot"/>
+          <text x="385" y="28" class="v-mid v-strong">12:15</text>
+          <rect x="270" y="64" width="230" height="56" rx="6" class="v-box v-warn"/>
+          <text x="385" y="88" class="v-mid">最初の端末の 15 分が過ぎる</text>
+          <text x="385" y="108" class="v-mid v-small">沈黙を数え始める</text>
+        </g>
+        <g data-step="3">
+          <circle cx="660" cy="44" r="6" class="v-dot"/>
+          <text x="660" y="28" class="v-mid v-strong">12:25</text>
+          <rect x="540" y="64" width="240" height="56" rx="6" class="v-box v-ng"/>
+          <text x="660" y="88" class="v-mid">沈黙 約 7%、比べの組 0.4%</text>
+          <text x="660" y="108" class="v-mid v-small">差は 6.6 ポイント。止める</text>
+        </g>
+        <g data-step="4">
+          <rect x="20" y="172" width="317" height="56" rx="6" class="v-box v-warn"/>
+          <text x="178" y="196" class="v-mid">当てた 約 250 台</text>
+          <text x="178" y="216" class="v-mid v-small">固まったのは約 17 台</text>
+          <rect x="337" y="172" width="443" height="56" rx="6" class="v-box v-ok"/>
+          <text x="558" y="196" class="v-mid">渡さなかった 約 350 席</text>
+          <text x="558" y="216" class="v-mid v-small">悪い規則は届かない</text>
+          <text x="400" y="260" class="v-mid v-small">R3 より先の 59,400 台にも届かない</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>12:00、R2 の 600 席を開ける。R0 と R1 では、元気の報告がそろっていた。悪い組み合わせの端末が、なかったためである。</li>
+        <li>12:15、最初に当てた端末の 15 分が過ぎる。「元気だ」が来ない端末を数え始める。誤りの報告は、ずっと 0 件のまま。</li>
+        <li>12:25、100 台分の結果がそろう。沈黙は約 7 台。比べの組の 0.4% との差は 6.6 ポイントで、途中で止める条件（5 台以上、かつ差が 3 ポイント以上）に当たる。</li>
+        <li>自動で止まる。当てたのは約 250 台で、残りの席は渡さない。当てた端末には、前もって署名してある「戻し」を案内する。</li>
+      </ol>
+    </figure>
+    <p>誤りの報告だけを見ていたら、12:25 の画面は「誤り 0 件」です。同じ割合で全体に届くと、単純な掛け算で 6 万台のうち約 4,000 台が固まります。</p>
+    <h3>報告を残せる壊れ方なら、もっと早い</h3>
+    <p>同じ 40 台でも、センサーが落ちるだけで OS が動いていれば、端末は自分で前の規則に戻り、「失敗したので戻った」（<code>trial_failed</code>）と送れます。この報告は 2 台で止めます。例では 12:07、当てた端末 約 70 台、壊れた端末 約 5 台で止まります。</p>
+    <div class="callout"><p>沈黙で見つける道は、もっと鈍い守りです。R2 で確かに止まると言えるのは、沈黙が 2 ポイント以上増える時です。報告も残せず、めったに起きない壊れ方は、どの輪の沈黙の判定でも見つからないことがあります。だから、次の節の「自分で戻る力」が要ります。</p></div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md">content-and-sensor-rollout.md</a> の 4.10 節（この例の時刻の正本）と 4.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0033-overlapping-releases-and-presigned-reverts.md">ADR-0033</a>（署名済みの戻し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/runbooks/bad-update-on-endpoints.md">bad-update-on-endpoints.md</a>。</small></p>
+  </section>
+
+  <section class="s" id="recover">
+    <h2>試す前に書く：端末が、自分で前に戻る</h2>
+    <p>輪は広がりを止めますが、先に当てた端末は壊れます。起動の途中で止まる端末には、クラウドからの「戻れ」も届きません。だから、戻る力を端末の中に置きます。</p>
+    <p>難しいのは、再起動した端末が「前の回に何があったか」を覚えていないことです。落ちた瞬間には、もう何も書けません。そこで、<strong>落ちる前、試す前に書いておきます</strong>。山に入る前に、行き先を書いた紙を残すのと同じです。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="自力の復旧。正しい組で動いている端末が、これから試すという印をディスクに書き、その後で新しい組を読み込む。10 分動き、元気の報告に返事が来れば、それを正しい組にする。途中で終わると次の起動で印が残っているので、更新が止まっていないかを聞いてから 2 回目を試す。また失敗したら前の正しい組に戻る">
+        <g data-step="1">
+          <rect x="20" y="24" width="210" height="56" rx="6" class="v-box v-ok"/>
+          <text x="125" y="48" class="v-mid">前の正しい組で動く</text>
+          <text x="125" y="68" class="v-mid v-small v-mono">last_known_good</text>
+        </g>
+        <g data-step="2">
+          <rect x="290" y="24" width="210" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="395" y="48" class="v-mid">先にディスクへ印を書く</text>
+          <text x="395" y="68" class="v-mid v-small">「試す。1 回目」</text>
+          <line x1="232" y1="52" x2="286" y2="52" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="3">
+          <rect x="560" y="24" width="220" height="56" rx="6" class="v-box v-warn"/>
+          <text x="670" y="48" class="v-mid">新しい組を読み込む</text>
+          <text x="670" y="68" class="v-mid v-small v-mono">trial</text>
+          <line x1="502" y1="52" x2="556" y2="52" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="4">
+          <rect x="560" y="130" width="220" height="56" rx="6" class="v-box v-ok"/>
+          <text x="670" y="154" class="v-mid">10 分動き、返事が来た</text>
+          <text x="670" y="174" class="v-mid v-small">これを正しい組にする</text>
+          <line x1="670" y1="82" x2="670" y2="126" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        </g>
+        <g data-step="5">
+          <rect x="290" y="130" width="210" height="56" rx="6" class="v-box v-warn"/>
+          <text x="395" y="154" class="v-mid">途中で終わった</text>
+          <text x="395" y="174" class="v-mid v-small">印が残る。聞いて、2 回目</text>
+          <line x1="572" y1="82" x2="504" y2="128" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+        </g>
+        <g data-step="6">
+          <rect x="20" y="130" width="210" height="56" rx="6" class="v-box v-ng"/>
+          <text x="125" y="154" class="v-mid">また失敗した</text>
+          <text x="125" y="174" class="v-mid v-small">その組を捨て、前に戻る</text>
+          <line x1="288" y1="158" x2="234" y2="158" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <line x1="125" y1="128" x2="125" y2="84" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>端末は、最後に正しく動いた組（センサー本体と規則のバンドル）で動いている。</li>
+        <li>新しい組が届いたら、今から読んでよいかをクラウドに聞く。「よい」と返ったら、読み込む前に「これから試す、1 回目」と書く。ディスクの奥まで書き終えるのを待つ。</li>
+        <li>それから読み込む。ここから先は、いつ落ちてもよい。</li>
+        <li>10 分動いたら「元気だ」と送り、返事が来たら、新しい組を「正しい組」にする。返事がなければ、前の組に戻る。更新で通信が切れた端末が、それを正しいと決めないためである。</li>
+        <li>落ちたり、電源が切れたりすると、印だけが残る。次の起動で「前の回は途中で終わった」と分かる。電源が切れただけかもしれないので、もう 1 回試す。その前に、前の組で動きながら、更新が止まっていないかを、もう一度聞く。</li>
+        <li>2 回続けて失敗したら、前の正しい組に戻る。捨てた組は、二度と試さない。</li>
+      </ol>
+    </figure>
+    <p>印を読んで決めるのは、<code>sensor-guard</code> という小さな別のプロセスです。規則を読まないので、悪い規則に巻き込まれません。前の正しい組でも、10 分動く前に 3 回続けて落ちるなら、<a class="t" href="#g-safe-mode"><code>safe_mode</code></a> に入り、規則を読まずに、クラウドとのつながりと新しい組の受け取りだけを続けます。目標は、99.9% の端末が起動から 5 分以内に人の手なしで戻ることです（NFR-005）。</p>
+    <div class="quiz" data-answer="1">
+      <p class="q">新しい規則を読み込んでいる途中で、ノート PC の電池が切れました。印には「試す、1 回目」とあります。充電して起動すると、どうなるか。</p>
+      <div class="opts">
+        <button>前の規則で動き、更新が止まっていないかを聞いてから、もう一度試す</button>
+        <button data-why="1 回の失敗では、電源が切れたのか、規則が悪いのかを区別できません。">規則が悪いとみなし、前の正しい規則に戻して、もう試さない</button>
+        <button>どちらの規則も読まずに、クラウドの指示を待つ</button>
+      </div>
+      <p class="why">印を「2 回目」に書き換えます。1 回目の失敗は電源のせいかもしれないので、もう一度試します。1 回で捨てると、正しい規則まで捨ててしまいます。ただし、電源が切れていた間に更新が止まったかもしれないので、先に聞きます。何も読まずに待つ作りでは、つながらない端末が守られません（ADR-0005、DT-FAIL-002 の S04）。</p>
+    </div>
+    <p>限りもあります。OS の起動そのものを壊す誤りからは戻れません。固まった端末は、誰かが電源を入れ直す必要があります。電源断が 2 回続くと、正しい規則も捨ててしまいます。この誤りは引き受け、次の公開を待ちます。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../unix-like/docs/primer/index.html#journal">UNIX 系 OS</a>：本来の場所に書く前に、変更をジャーナルに書く。電源が切れても、残った記録から正しい状態に戻せる。「先に書く」は同じ考え方</li>
+      <li><a href="../../../vscode/docs/primer/index.html#update">VS Code</a>：新しいバージョンを今のものと並べて置き、小さな launcher が 2 回の失敗を見て、拡張を止めてもだめなら前へ戻す</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0022-recovery-state-record.md">ADR-0022</a>（印の形と数え方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-core-and-resilience.md">sensor-core-and-resilience.md</a> の 5 節（15 行の遷移の表と、電源が切れる例）。</small></p>
+  </section>
+
+  <section class="s" id="fail">
+    <h2>困った時は、通すか止めるか</h2>
+    <p>センサー自身が遅れたり、落ちたりした時、社員の操作を通すべきでしょうか、止めるべきでしょうか。通せば、その間は守りが薄くなります。止めれば、センサーの故障がそのまま業務の停止になります。</p>
+    <p>この設計の既定は<strong>通す</strong>です。センサーの障害は、攻撃よりずっと多く起きると見込むからです。ただし、場面ごとに決定表で決め、通したことを必ず記録します。</p>
+    <table>
+      <tr><th>起きたこと</th><th>既定</th></tr>
+      <tr><td>プロセスの起動の評価が 100ms を超えた</td><td>通し、後から調べて悪ければ止める</td></tr>
+      <tr><td>センサーが落ちて、再起動の途中</td><td>通す</td></tr>
+      <tr><td>規則のバンドルが読めない</td><td>前の正しい規則で判定する</td></tr>
+      <tr><td>クラウドに届かない</td><td>端末の中の規則で判定する</td></tr>
+      <tr><td><code>safe_mode</code></td><td>通す。守りが弱まった端末として知らせる</td></tr>
+    </table>
+    <p>表を読むのは <code>sensor-failure</code> の 1 つの関数だけです。部品ごとに「困ったら通す」を書くと、どこで守りが抜けたのかを、誰も説明できなくなるからです。通した時は <code>enforcement_skipped</code> と理由のコードを残します。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../netskope/docs/primer/index.html#fail-table">Netskope</a>：通信を調べる仕組みが止まった時を、部品 × 通信の種類 × 顧客の型の決定表で決める。守る道具が通り道にいると、同じ問いが必ず出る</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0006-sensor-failure-decision-table.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-core-and-resilience.md">sensor-core-and-resilience.md</a> の 6 節（DT-FAIL-001 の全 12 行）。決定表の読み方は<a href="../../../../docs/primer/index.html#states">共通の資料</a>へ。</small></p>
+  </section>
+
+  <section class="s" id="two-places">
+    <h2>端末で止め、クラウドでつなげる</h2>
+    <p>検知の場所は 2 つあります。端末は速いけれど、自分のことしか見えません。クラウドは遅いけれど、全端末が見えます。交番の警察官と、本部の指令室のような分担です。</p>
+    <table>
+      <tr><th></th><th>端末</th><th>クラウド</th></tr>
+      <tr><td>見る範囲</td><td>1 台、直近 10 分</td><td>テナントの全端末、30 日</td></tr>
+      <tr><td>速さ</td><td>p99 1 秒</td><td>p95 60 秒</td></tr>
+      <tr><td>できること</td><td>プロセスの停止、ファイルの隔離</td><td>つなげてまとめる、端末の隔離を求める</td></tr>
+      <tr><td>つながらない時</td><td>動き続ける</td><td>届いてから調べる</td></tr>
+    </table>
+    <p>クラウドは、同じプロセスの親子や、端末から端末への接続などで検知をつなぎ、1 つの攻撃を 1 件の<a class="t" href="#g-incident">インシデント</a>にまとめます。警告が 100 件並ぶより、「この端末から始まり、2 台に広がった」と 1 件で見えるほうが、少ない担当者でも動けます。つないだ理由は、画面に出します。</p>
+    <p>端末の記録は遅れて届きます。20 時間の出張から戻った端末が、昨日の記録を送ることもあります。だから、<strong>届いた順ではなく、起きた時刻</strong>で並べ、72 時間の遅れまで判定をやり直します。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0007-split-detection-between-sensor-and-cloud.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/cloud-detection-and-incidents.md">cloud-detection-and-incidents.md</a> の 4.2 節と 4.4 節（つなぎ方の表と例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/telemetry-pipeline-and-search.md">telemetry-pipeline-and-search.md</a>（記録の流れ）。</small></p>
+  </section>
+
+  <section class="s" id="isolate">
+    <h2>隔離：強い力に、台数の上限を付ける</h2>
+    <p>攻撃が広がりそうな端末は、ネットワークから切り離します。これが<a class="t" href="#g-isolation">隔離</a>です。端末は動きますが、本システムのクラウドや、テナントが決めた少ない宛先のほかとは通信できません。クラウドとの道を残すのは、解除の命令を届けるためです。</p>
+    <p>隔離は強い守りですが、誤って全社の端末を隔離すれば、攻撃と同じ被害になります。そこで、自動でできる台数に上限を置きます。</p>
+    <table>
+      <tr><th>場面</th><th>決まり</th></tr>
+      <tr><td>自動の隔離</td><td>確からしさ 90 以上、被害が最大の段、テナントが有効にした端末の組だけ（既定は切り）</td></tr>
+      <tr><td>自動の上限</td><td>1 時間に端末の 1% か 5 台の多いほう。24 時間に 3% か 10 台の多いほう</td></tr>
+      <tr><td>重要な端末</td><td>自動ではしない。人が 2 人で承認する</td></tr>
+      <tr><td>つながらない端末を戻す</td><td>1 台・24 時間・1 回だけ使える解除コード</td></tr>
+    </table>
+    <p>上限を数えるのは、管理画面ではなく、別のアカウントにある<a class="t" href="#g-signing">署名の境界</a>です。画面や検知の部品に誤りがあっても、乗っ取られても、上限は外れません。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">端末 1,000 台の会社で、自動の隔離を全端末で有効にしています。誤った規則が、10 分の間に 300 台の普通の端末に当たりました。どの検知も確からしさは 95、被害は最大の段です。どうなるか。</p>
+      <div class="opts">
+        <button>確からしさが高いので、300 台すべてが隔離される</button>
+        <button>10 台で止まり、残りは至急の知らせになる</button>
+        <button data-why="自動の仕組みは、その場では誤りだと分かりません。分からないまま動くので、上限が要ります。">誤りだと分かるので、1 台も隔離されない</button>
+      </div>
+      <p class="why">1 時間の上限は 1,000 台の 1% で 10 台です。残りの 290 台は、人が決めます。「確からしければ全部」と考えがちですが、規則が誤っている時は、確からしさの数字も一緒に誤っています（ADR-0008）。</p>
+    </div>
+    <p>本物の広い攻撃では、この上限が守りの足を引きます。どちらの被害も 0 にはできないので、上限に達したことをすぐ人に知らせ、人が続きを決めます。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../app-store/docs/primer/index.html#stop-levels">App Store</a>：配った後のアプリを止める力を A0 から A6 の段に分け、害を止められる最も軽い段を選ぶ。端末で起動を止める段には、2〜3 人の承認が要る</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0008-response-automation-and-blast-limits.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0046-blast-limit-ledger-in-command-signer.md">ADR-0046</a>（台数の数え方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/response-and-isolation.md">response-and-isolation.md</a> の 4 節と 6.2 節（1,000 台の会社の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/runbooks/mass-false-positive.md">mass-false-positive.md</a>。</small></p>
+  </section>
+
+  <section class="s" id="commands">
+    <h2>署名した命令：管理画面が乗っ取られても</h2>
+    <p>調査のために、離れた端末を操作したいことがあります。何でも打てる遠隔のシェルは便利ですが、管理画面を奪った者が、全端末で好きなことをできる道にもなります。この設計は、S1 では自由なシェルを出しません。</p>
+    <p>代わりに、注文票のように<strong>種類の決まった命令</strong>だけを送ります。「一覧を取る」「プロセスを止める」「端末を隔離する」などです。命令には、宛先のテナントと端末、連番、10 分の期限が入り、署名が付きます。</p>
+    <pre class="mermaid">sequenceDiagram
+  participant H as 担当者
+  participant A as 管理画面
+  participant K as 署名の境界
+  participant S as センサー
+  H->>A: 端末の隔離を頼む
+  A->>H: 何に署名するかを見せ、再認証を求める
+  H->>A: 承認する
+  A->>K: 依頼と承認の応答
+  K->>K: 承認・人数・台数の上限を確かめて署名する
+  K-->>S: 署名した命令
+  S->>S: 署名・テナント・自分宛てか・期限・連番を確かめる
+  S-->>A: 結果</pre>
+    <ul>
+      <li data-frag><strong>承認は、中身に結び付きます。</strong> 「1 台を隔離」と承認した応答を、別の命令に使い回せません。</li>
+      <li data-frag><strong>センサーも確かめます。</strong> 別のテナント宛て、期限切れ、古い連番の命令は、署名が正しくても実行しません。</li>
+      <li data-frag><strong>本システムの運用者も、命令を出せません。</strong> できるのは、止めることと、前の正しいものへ戻すことです。</li>
+      <li data-frag><strong>AI は、要約と下書きだけです。</strong> 端末の記録には、攻撃者の選んだ文字が入ります。AI がだまされても、命令や承認にはつながりません。</li>
+    </ul>
+    <p>命令の種類にないことは、その場ではできません。足す時は、型を 1 つ足し、センサーを更新します。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0009-typed-signed-remote-commands.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0060-operators-have-no-device-command-path.md">ADR-0060</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0013-agent-boundaries-and-defensive-only.md">ADR-0013</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/response-and-isolation.md">response-and-isolation.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/security.md">security.md</a>。署名と鍵の考え方は<a href="../../../../docs/primer/index.html#vault">共通の資料</a>へ。</small></p>
+  </section>
+
+  <section class="s" id="privacy">
+    <h2>守るための記録は、社員の行動の記録でもある</h2>
+    <p>端末の記録は、攻撃の調べに要ります。同時に、社員が何をしたかの記録でもあります。そこで、集めるものを種類ごとに決め、送る前に端末の中で伏せます。</p>
+    <div class="compare">
+      <div class="good"><h3>集める</h3><p>プロセスの起動と終了、実行できるファイルの変更、通信の宛先と量、ログオンの成功と失敗。</p></div>
+      <div class="bad"><h3>集めない</h3><p>キーの入力、画面、ファイルの中身、メールと Web の本文、見たページの URL の全体。</p></div>
+    </div>
+    <ul>
+      <li data-frag>コマンドの引数の、パスワードらしい値は <code>***</code> に置き換えます。形の決まらないものは、伏せきれないことがあります。</li>
+      <li data-frag>記録には名前でなく <code>user_ref</code> を書きます。名前を見られるのは、権限のある画面だけです。</li>
+      <li data-frag>記録は 30 日、検知とインシデントは 1 年残す案です。</li>
+    </ul>
+    <p>日本の法令では、社員のモニタリング（L1）、個人情報（L2）、越境（L3）、通信の秘密（L7）などの問いがあります。どれも<strong>法務の確認待ち</strong>で、この資料も結論を書きません。設計は、結論が出るまで「集めない・送らない」側に倒し、人の使う端末を登録しない関門を置きます。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0010-telemetry-minimization-and-retention.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/regulatory-and-privacy-japan.md">regulatory-and-privacy-japan.md</a>（L1〜L9 と、決まるまでの既定）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/admin-console-and-investigation.md">admin-console-and-investigation.md</a> の 9 節（社員への知らせの文の案）。</small></p>
+  </section>
+
+  <section class="s" id="data-model">
+    <h2>データモデルの読み方</h2>
+    <p>この題材の表は、2 つの問いで読むと分かりやすくなります。「どの更新が、どの端末に、どこまで届いたか」と「どの端末を、誰の判断で、どうしたか」です。</p>
+    <pre class="mermaid">erDiagram
+  rollouts ||--o{ rollout_rings : "opens"
+  rollouts ||--o{ rollout_seats : "grants"
+  rollouts ||--o{ rollout_judgements : "judged by"
+  devices ||--o{ rollout_seats : "takes"
+  devices ||--|| device_isolation : "has"
+  devices ||--o{ commands : "receives"
+  incidents ||--o{ response_requests : "asks"
+  devices ||--o{ response_requests : "targets"
+  rollouts {
+    uuid rollout_id PK
+    text state "signed to complete"
+    text ring
+    text halt_reason
+  }
+  rollout_seats {
+    uuid rollout_id
+    uuid device_id
+    timestamp intent_at
+    timestamp healthy_at "null means not yet"
+  }
+  device_isolation {
+    uuid device_id PK
+    text state
+    bigint isolation_gen
+  }</pre>
+    <ul>
+      <li><code>rollout_seats</code> の <code>intent_at</code> があって <code>healthy_at</code> が空のまま 15 分たった行が、「沈黙」です。いちばん大きな決定が、2 つの列に表れています。</li>
+      <li>隔離は「命令を送った」ではなく「望む状態」で持ちます。<code>isolation_gen</code> は世代の番号で、解除の後に古い隔離の依頼が来ても、世代が違うので拒めます。</li>
+      <li>出来事の記録（1 日 12 億件）は DB に入れず、S3 の列の形で 30 日持ちます。</li>
+    </ul>
+    <p class="doc-only"><small>設計で効くところ：表の目録と列の正本は <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/data-model.md">data-model.md</a>。動きは、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md">content-and-sensor-rollout.md</a> の 11 節と、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/response-and-isolation.md">response-and-isolation.md</a> の 7 節・14 節。図は主な表と列だけです。</small></p>
+  </section>
+
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>守る道具が、いちばん大きな事故を起こしうる題材です。壊れたものは自分から知らせてくれない、という前提で、配る・気づく・戻るを組み立てる手本になります。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>約束の範囲を「1% 以上で起き、報告を残せる不具合は約 98%」と条件つきで書き、言えないことも並べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/intent.md">intent.md</a>）</li>
+        <li>会員になれない時に Windows をどうするか（P9）を、作り始める前の判断として置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0017-windows-protected-service-and-membership.md">ADR-0017</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>危ない処理の前に印を書き、落ちた後の自分が読めるようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0022-recovery-state-record.md">ADR-0022</a>）</li>
+        <li>壊れやすいセンサーと、復旧を決める <code>sensor-guard</code> を別のプロセスに分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0021-guard-starts-sensor-with-plan.md">ADR-0021</a>）</li>
+        <li>「データだから安全」と考えず、契約・読み込み・評価の 3 か所で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0003-detection-content-as-typed-data.md">ADR-0003</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>印を書く前後と途中のすべての点で電源を切り、必ず決まった状態に着くことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/quality.md">quality.md</a>）</li>
+        <li>四半期ごとに、元気の報告を返さない無害なバンドルを流し、R2 で止まることを訓練で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md">content-and-sensor-rollout.md</a> の 8 節）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>更新を疑ったら、原因を調べる前に先に止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/runbooks/bad-update-on-endpoints.md">bad-update-on-endpoints.md</a>）</li>
+        <li>多くの端末が一度に静かになったら、まず自分の受け口を疑います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0066-silence-classified-from-heartbeats.md">ADR-0066</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/runbooks/device-silence.md">device-silence.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>規則の草案と、合成の出来事での試験まで行います。公開、輪の昇格、署名、端末への命令は任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0013-agent-boundaries-and-defensive-only.md">ADR-0013</a>）</li>
+        <li>決定表と性質のテストの期待する値は、人の承認なしに変えられません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0013-agent-boundaries-and-defensive-only.md">ADR-0013</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">センサーを OS のどこで動かすか</p><p class="ctx">前提：カーネルの中の誤りは OS 全体を止める。OS は外から使う仕組みを用意し始めた</p><div class="opts"><button>カーネルのドライバーを作る</button><button>カーネルの外だけで動かす</button><button>小さなドライバーと分ける</button></div><div class="why"><p>この設計は「カーネルの外だけで動かす」を選びました。利用者の空間で動かし、OS の用意した仕組みだけを使う。カーネルのドライバーは作らない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0002-sensor-in-user-space-with-rust.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：OS が見せないものは見えない。Windows では、仕組みを使うための会員の条件に、6 万台のうち 5 万台がかかる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>カーネルのドライバーを作る</strong>：OS の仕組みでは見えない出来事が必須で、誤りで OS が止まる危険を引き受けるとき</li><li><strong>小さなドライバーと分ける</strong>：OS の仕組みに足りない所が少しだけあり、その部分を小さく保てるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">更新で壊れた端末を、誰が戻すか</p><p class="ctx">前提：起動の途中で止まる端末には、クラウドの命令が届かない。人が 1 台ずつ直すと数日かかる</p><div class="opts"><button>クラウドから戻す命令を送る</button><button>端末が印を見て自分で戻る</button><button>OS の復旧の仕組みに任せる</button></div><div class="why"><p>この設計は「端末が印を見て自分で戻る」を選びました。センサーが試す前に印を書き、2 回続けて失敗したら前の正しい組に自分で戻る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：2 つの組を持つ分、ディスクを約 300 MB 使う。OS の起動そのものを壊す誤りからは戻れない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>クラウドから戻す命令を送る</strong>：壊れても通信は必ず残る、サーバーの群れのような環境のとき</li><li><strong>OS の復旧の仕組みに任せる</strong>：その仕組みが自分の製品に効くと確かめられ、全端末で有効なとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">攻撃を見つけたら、どこまで自動で行うか</p><p class="ctx">前提：攻撃は人の判断より速い。しかし誤った規則が、全社の端末を一度に切り離すこともある</p><div class="opts"><button>すべて人が確かめてから行う</button><button>確からしければ全部自動にする</button><button>自動にして、台数に上限を置く</button></div><div class="why"><p>この設計は「自動にして、台数に上限を置く」を選びました。対応 × 確からしさ × 端末の種類の決定表で決め、自動の隔離の台数の上限を署名の境界で守る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0008-response-automation-and-blast-limits.md">ADR-0008</a>）</p><p class="cost">引き受けたコスト：広い攻撃では、上限が守りの足を引く。上限に達したことをすぐ人に知らせる。承認が夜間の対応を遅らせる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>すべて人が確かめてから行う</strong>：24 時間見ている担当者がいて、数分の遅れを受け入れられるとき</li><li><strong>確からしければ全部自動にする</strong>：切り離しても業務が止まらない端末だけを対象にするとき</li></ul></div></div>
+  </section>
+  
+  <section class="s" id="decisions">
+    <h2>設計の判断の地図</h2>
+    <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。どの ADR もまだ提案の段階で、PoC は行っていません。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 1149" role="img" aria-label="センサーを OS のどこで動かすか：利用者の空間で動かし、OS の用意した仕組みだけを使う。カーネルのドライバーは作らない。検知の規則を、どんな形で配るか：型と上限のあるデータにし、どんな入力でも止まらない解釈器で読む。更新を、何を見て広げるか：6 つの輪で広げ、当てた端末から「元気だ」という報告がそろった時だけ進む。緊急でも輪を飛ばさない。更新で壊れた端末を、誰が戻すか：センサーが試す前に印を書き、2 回続けて失敗したら前の正しい組に自分で戻る。センサーが間に合わない時、操作を通すか止めるか：障害の種類 × 操作の種類の決定表で決める。既定は通し、通したことを記録する。攻撃を見つけたら、どこまで自動で行うか：対応 × 確からしさ × 端末の種類の決定表で決め、自動の隔離の台数の上限を署名の境界で守る。遠隔の操作を、どこまで許すか：決まった種類の命令だけを、承認と署名つきで送る。自由なシェルは出さない" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">センサーを OS のどこ</text><text x="4" y="92" style="font-size:15px" class="dm-q">で動かすか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">利用者の空間で動かし、OS の用意した</text><text x="198" y="98" style="font-size:15px">仕組みだけを使う。カーネルのドライバー</text><text x="198" y="118" style="font-size:15px">は作らない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0002-sensor-in-user-space-with-rust.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× カーネルのドライバーで深く見る</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× 小さなドライバーと、利用者の空間の処理に</text><text x="190" y="208" style="font-size:13px" class="dm-rej">分ける</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">OS が見せないものは見えない。</text><text x="532" y="97" style="font-size:14px">Windows では、仕組みを使うための</text><text x="532" y="116" style="font-size:14px">会員の条件に、6 万台のうち 5 万台が</text><text x="532" y="135" style="font-size:14px">かかる</text><line x1="0" y1="225" x2="800" y2="225" class="dm-rule"/><text x="4" y="253" style="font-size:15px" class="dm-q">検知の規則を、どんな</text><text x="4" y="273" style="font-size:15px" class="dm-q">形で配るか</text><rect x="186" y="237" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="259" style="font-size:15px">型と上限のあるデータにし、どんな入力</text><text x="198" y="279" style="font-size:15px">でも止まらない解釈器で読む</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0003-detection-content-as-typed-data.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× センサーのコードの一部としてだけ出す</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 小さなプログラムとして配る</text><rect x="520" y="237" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="259" style="font-size:14px">書けない規則がある。項目を足すには</text><text x="532" y="278" style="font-size:14px">センサーの更新が要る。規則の意味の</text><text x="532" y="297" style="font-size:14px">誤りは、この仕組みでは防げない</text><line x1="0" y1="369" x2="800" y2="369" class="dm-rule"/><text x="4" y="397" style="font-size:15px" class="dm-q">更新を、何を見て</text><text x="4" y="417" style="font-size:15px" class="dm-q">広げるか</text><rect x="186" y="381" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="403" style="font-size:15px">6 つの輪で広げ、当てた端末から「元気だ」</text><text x="198" y="423" style="font-size:15px">という報告がそろった時だけ進む。緊急</text><text x="198" y="443" style="font-size:15px">でも輪を飛ばさない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md"><text x="494" y="469" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="499" style="font-size:13px" class="dm-rej">× 全端末に同時に配り、誤りの報告で戻す</text><text x="190" y="516" style="font-size:13px" class="dm-rej">× 段階で配り、誤りの率が上がったら止める</text><rect x="520" y="381" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="403" style="font-size:14px">全体に届くまで、普段は約 3 営業日、</text><text x="532" y="422" style="font-size:14px">緊急でも約 2 時間 30 分かかる。</text><text x="532" y="441" style="font-size:14px">めったに起きない不具合は R2 では</text><text x="532" y="460" style="font-size:14px">見えにくい</text><line x1="0" y1="533" x2="800" y2="533" class="dm-rule"/><text x="4" y="561" style="font-size:15px" class="dm-q">更新で壊れた端末を、</text><text x="4" y="581" style="font-size:15px" class="dm-q">誰が戻すか</text><rect x="186" y="545" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="567" style="font-size:15px">センサーが試す前に印を書き、2 回続けて</text><text x="198" y="587" style="font-size:15px">失敗したら前の正しい組に自分で戻る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md"><text x="494" y="613" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="643" style="font-size:13px" class="dm-rej">× クラウドから戻す命令を送る</text><text x="190" y="660" style="font-size:13px" class="dm-rej">× OS の復旧の仕組みに任せる</text><rect x="520" y="545" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="567" style="font-size:14px">2 つの組を持つ分、ディスクを約 300</text><text x="532" y="586" style="font-size:14px">MB 使う。OS の起動そのものを壊す</text><text x="532" y="605" style="font-size:14px">誤りからは戻れない</text><line x1="0" y1="677" x2="800" y2="677" class="dm-rule"/><text x="4" y="705" style="font-size:15px" class="dm-q">センサーが間に合わ</text><text x="4" y="725" style="font-size:15px" class="dm-q">ない時、操作を通すか</text><text x="4" y="745" style="font-size:15px" class="dm-q">止めるか</text><rect x="186" y="689" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="711" style="font-size:15px">障害の種類 × 操作の種類の決定表で</text><text x="198" y="731" style="font-size:15px">決める。既定は通し、通したことを</text><text x="198" y="751" style="font-size:15px">記録する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0006-sensor-failure-decision-table.md"><text x="494" y="777" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="807" style="font-size:13px" class="dm-rej">× いつも止める</text><text x="190" y="824" style="font-size:13px" class="dm-rej">× いつも通す</text><rect x="520" y="689" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="711" style="font-size:14px">センサーが遅い間は、停止を受けない</text><text x="532" y="730" style="font-size:14px">操作が出る。後からの調べと、急な増え</text><text x="532" y="749" style="font-size:14px">の警告で補う</text><line x1="0" y1="841" x2="800" y2="841" class="dm-rule"/><text x="4" y="869" style="font-size:15px" class="dm-q">攻撃を見つけたら、</text><text x="4" y="889" style="font-size:15px" class="dm-q">どこまで自動で行うか</text><rect x="186" y="853" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="875" style="font-size:15px">対応 × 確からしさ × 端末の種類の決定表</text><text x="198" y="895" style="font-size:15px">で決め、自動の隔離の台数の上限を署名の</text><text x="198" y="915" style="font-size:15px">境界で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0008-response-automation-and-blast-limits.md"><text x="494" y="941" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="971" style="font-size:13px" class="dm-rej">× 対応はすべて人が行う</text><text x="190" y="988" style="font-size:13px" class="dm-rej">× 確からしければすべて自動で行う</text><rect x="520" y="853" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="875" style="font-size:14px">広い攻撃では、上限が守りの足を引く。</text><text x="532" y="894" style="font-size:14px">上限に達したことをすぐ人に知らせる。</text><text x="532" y="913" style="font-size:14px">承認が夜間の対応を遅らせる</text><line x1="0" y1="1005" x2="800" y2="1005" class="dm-rule"/><text x="4" y="1033" style="font-size:15px" class="dm-q">遠隔の操作を、どこ</text><text x="4" y="1053" style="font-size:15px" class="dm-q">まで許すか</text><rect x="186" y="1017" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="1039" style="font-size:15px">決まった種類の命令だけを、承認と署名</text><text x="198" y="1059" style="font-size:15px">つきで送る。自由なシェルは出さない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0009-typed-signed-remote-commands.md"><text x="494" y="1085" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="1115" style="font-size:13px" class="dm-rej">× 自由に打てる遠隔のシェルを出す</text><text x="190" y="1132" style="font-size:13px" class="dm-rej">× シェルを出し、録画と承認で守る</text><rect x="520" y="1017" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="1039" style="font-size:14px">その場で工夫した調査はできない。命令</text><text x="532" y="1058" style="font-size:14px">を足すたびに、センサーの更新が要る</text></svg>
+      <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
+    </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">守る道具の更新で、全社の PC を止めないためには</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>少ない端末から輪で広げ、当てた後に「元気だ」と報告が来た時だけ次へ進む。報告が来ない端末は「沈黙」と数え、まだ当てていない端末と比べて多ければ止める。端末は、試す前にディスクへ印を書いておき、失敗したら自分で前の正しい状態に戻る。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>誤りの報告が 0 件でも、更新が順調とは言えない理由を説明できる</li><li>当てた端末と比べの組の沈黙から、進む・待つ・止めるを判断できる</li><li>試す前に印を書くと、端末が自分で戻れる理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
+  </section>
+  <!-- /generated:decisions -->
+  <section class="s" id="naming">
+    <h2>本家と違うところ・名前の置き換え</h2>
+    <p>端末のセンサーとクラウドで見つけて止める形、端末の隔離、規則を本体と別に配る形は、本家に寄せます。本家のコード・規則・脅威の情報は使いません（リポジトリ共通の ADR-0007）。</p>
+    <table>
+      <tr><th>項目</th><th>本家（2026-12-23 に確認）</th><th>この設計</th></tr>
+      <tr><td>対象の OS</td><td>Windows、macOS、Linux</td><td>S1 は Windows 11 と macOS</td></tr>
+      <tr><td>Windows のカーネル</td><td>カーネルの部分を持つ（2024 年の説明による。今の構成は未検証）</td><td>ドライバーを作らない</td></tr>
+      <tr><td>規則の配布</td><td>2024 年 7 月の当時は一度に配った。段階の配布を対策に示した</td><td>緊急でも 6 つの輪を通す</td></tr>
+      <tr><td>規則を遅らせる幅</td><td>最大 72 時間。止める・固定するも選べる</td><td>最大 48 時間。止める・固定するはない</td></tr>
+      <tr><td>ウイルス対策</td><td>自社の防御を持つ</td><td>OS のものと並べて使う</td></tr>
+      <tr><td>遠隔の操作</td><td>スクリプトを動かせる段がある</td><td>型の決まった命令だけ</td></tr>
+      <tr><td>名前</td><td>本家の名前</td><td>識別子は <code>&lt;Brand&gt;</code>・<code>&lt;brand&gt;</code> と書く</td></tr>
+    </table>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（出典と、意図した違い）、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">リポジトリ共通の ADR-0007</a>。</small></p>
+  </section>
+
+  <section class="s" id="glossary">
+    <h2>用語集</h2>
+    <dl class="glossary">
+      <dt id="g-edr">EDR</dt><dd>Endpoint Detection and Response。端末の動きを記録し、攻撃を見つけて止め、後から調べられるようにする製品の種類。</dd>
+      <dt id="g-sensor">センサー</dt><dd>端末に入れる小さなソフト（sensor）。出来事を記録し、規則で判定し、悪いものを止める。</dd>
+      <dt id="g-kernel">カーネル</dt><dd>OS の中心の部分（kernel）。メモリや装置をじかに扱う。ここでの誤りは OS 全体を止める。</dd>
+      <dt id="g-user-space">利用者の空間</dt><dd>ふだんのアプリが動く、カーネルの外の場所（user space）。1 つのアプリが落ちても OS は動き続ける。</dd>
+      <dt id="g-driver">ドライバー</dt><dd>カーネルの中で動く追加の部品（driver）。この設計のセンサーは作らない。</dd>
+      <dt id="g-rule">検知の規則</dt><dd>どんな動きを怪しいとみなすかを書いたデータ（detection rule）。センサーの本体と別に配る。</dd>
+      <dt id="g-contract">契約</dt><dd>出来事の種類ごとの項目の名前・型・数を決めた 1 つのファイル（<code>event-contract</code>）。センサーと規則の食い違いを防ぐ。</dd>
+      <dt id="g-bundle">バンドル</dt><dd>規則などをまとめ、署名を付けて端末に配るファイル（bundle）。</dd>
+      <dt id="g-ring">輪</dt><dd>更新を広げる段（ring）。R0 の 60 台から R5 の 6 万台まで 6 つある。</dd>
+      <dt id="g-silence">沈黙</dt><dd>更新を当て始めた端末から、15 分以内に「元気だ」という報告が来ないこと。異常の信号として数える。</dd>
+      <dt id="g-control">比べの組</dt><dd>まだ更新を当てていない端末の組（control group）。普段の沈黙の率を知るために、同じ間隔で報告だけを送る。</dd>
+      <dt id="g-lkg">前の正しい組</dt><dd>最後に正しく動いた、センサー本体と規則のバンドルの組（<code>last_known_good</code>）。失敗した時に戻る先。</dd>
+      <dt id="g-safe-mode">safe_mode</dt><dd>前の正しい組でも落ち続ける時の、最小の動き。規則を読まず、クラウドとのつながりと新しい組の受け取りを続ける。守りが弱まるので、知らせを出す。</dd>
+      <dt id="g-incident">インシデント</dt><dd>つながりのある検知を、1 つの攻撃として 1 件にまとめたもの（incident）。</dd>
+      <dt id="g-isolation">隔離</dt><dd>端末を、決めた少ない宛先のほかのネットワークから切り離すこと（isolation）。解除できる。</dd>
+      <dt id="g-signing">署名の境界</dt><dd>署名の鍵を持つ、別の AWS アカウント。承認と上限を自分で確かめ直してから署名する。</dd>
+      <dt id="g-mvi">Microsoft Virus Initiative</dt><dd>Microsoft の、端末を守る製品の提供者向けの会員の制度（MVI）。Windows の新しい仕組みを使う条件になっている。</dd>
+      <dt id="g-hash">ハッシュ</dt><dd>ファイルの中身から計算する短い値（hash）。中身が同じなら同じ値になるので、ファイルを渡さずに評判を調べられる。</dd>
+    </dl>
+  </section>
+
+  <section class="s" id="reading">
+    <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/intent.md">intent.md</a> の Problem と Proposed outcome（約 8 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0004-ring-rollout-with-positive-health.md">ADR-0004</a>（約 6 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md">ADR-0005</a>（約 5 分）。</p></div>
+    <p>この 3 本で「気づく」と「戻る」の柱が分かります。次に全体像、その後に興味のある領域へ進みます。</p>
+    <div class="reading">
+      <ol>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、6 つの原則、主要な流れ、本家との違い、リスク</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/content-and-sensor-rollout.md">content-and-sensor-rollout.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-core-and-resilience.md">sensor-core-and-resilience.md</a> <span>— 輪と沈黙の判定、自力の復旧と障害の決定表</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/detection-content.md">detection-content.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/cloud-detection-and-incidents.md">cloud-detection-and-incidents.md</a> <span>— 規則の形と関門、つなげてまとめる検知</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/response-and-isolation.md">response-and-isolation.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/security.md">security.md</a> <span>— 対応の決定表、上限、命令、鍵</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-windows.md">sensor-windows.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/sensor-macos.md">sensor-macos.md</a> <span>— OS ごとの仕組みと、会員・権利の条件</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/telemetry-pipeline-and-search.md">telemetry-pipeline-and-search.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/regulatory-and-privacy-japan.md">regulatory-and-privacy-japan.md</a> <span>— 記録の流れ、日本の法令の枠組み</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/data-model.md">data-model.md</a> <span>— 表の目録、全体の ER 図、主な道筋、守る不変条件</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/crowdstrike/docs/decisions">decisions/</a> <span>— 特に 0003（規則の形）、0006（障害の時）、0008（対応の上限）、0009（命令）、0017（Windows の会員）</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/runbooks/README.md">runbooks/</a> <span>— 品質の戦略、作る順、更新が端末を壊している時の手順</span></li>
+      </ol>
+    </div>
+    <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
+  </section>
+</main>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
+</body>
+</html>

@@ -48,7 +48,7 @@ flowchart TB
   RELAY["Relay"]
   SQS["SQS"]
   WK["Worker（通知、帳票・明細の PDF、全銀ファイル、仕訳の出力、一括の取り込み・出力、レポートの出力）"]
-  PC["Payroll Compute（ECS のタスク。給与計算を従業員の束ごとに並列に実行）"]
+  PC["Payroll Compute（ECS のタスク。給与計算を従業員のバッチごとに並列に実行）"]
   subgraph VACC["別の AWS アカウント"]
     VAULT["Vault（マイナンバーの保管庫）<br/>専用の Aurora、専用の KMS の鍵<br/>法定の書類の生成は、この中で行う"]
   end
@@ -134,7 +134,7 @@ flowchart TB
                        ＋ 保管庫の Aurora
                        ＋ ECS Fargate（API、BP Worker、Worker、Payroll Compute、保管庫）
                        ＋ ElastiCache
-                       ＋ 網と入口（CloudFront、ALB、WAF、NAT、Network Firewall）
+                       ＋ ネットワークと入口（CloudFront、ALB、WAF、NAT、Network Firewall）
                        ＋ KMS（テナントの鍵）、Secrets Manager、Private CA
                        ＋ 可観測性、セキュリティの監視、S3（明細、入力の文書）、バックアップ）
                        ÷ 従業員
@@ -215,7 +215,7 @@ flowchart TB
 | [0026](../decisions/0026-payroll-run-stages-and-input-snapshot.md) | 給与の実行をステートマシンにし、入力を RFC 8785 の正規の形と SHA-256 で固定して内容のアドレスで置く |
 | [0027](../decisions/0027-pay-item-graph-and-formula-language.md) | 項目を段つきの依存のグラフにし、テナントの式は円・10 進・分の型を分けた式の木で書く |
 | [0028](../decisions/0028-retro-deltas-and-bonus-runs.md) | 遡及は確定した期間の計算し直しとの差を当期の行にし、エンジンの違いによる差は止め、賞与は前月の確定を前提にする |
-| [0029](../decisions/0029-parallel-run-and-compute-partitioning.md) | 計算を決まった束ごとに ECS のタスクで行い、並行稼働は許容の幅なしで差を分類して切り替えを判定する |
+| [0029](../decisions/0029-parallel-run-and-compute-partitioning.md) | 計算を決まったバッチごとに ECS のタスクで行い、並行稼働は許容の幅なしで差を分類して切り替えを判定する |
 | [0030](../decisions/0030-rule-table-ingestion-and-verification.md) | 規則表を適用の鍵つきのバージョンで持ち、元のファイルのハッシュと 2 人の独立の照合を経て公開する |
 | [0031](../decisions/0031-income-tax-withholding.md) | 源泉所得税の欄と表を決定表で選び、甲欄の月額表は表引きと電算機特例を会社の設定で選ぶ |
 | [0032](../decisions/0032-social-insurance-premiums-and-standard-remuneration.md) | 社会保険料は健康保険の側と厚生年金をそれぞれ 1 回だけ丸め、控除の月は前月分を既定にし、等級の改定は候補だけを示す |
@@ -223,7 +223,7 @@ flowchart TB
 | [0034](../decisions/0034-overtime-premiums-and-proration.md) | 割増賃金は法定の最低の倍率を下限にし、端数の処理は通達の形の中からテナントが選び、欠勤控除は切り捨てる |
 | [0035](../decisions/0035-bank-transfer-files.md) | 振込は支払の指示から決定的に作る全銀協の形式のファイルにし、承認はファイルのハッシュに結ぶ |
 | [0036](../decisions/0036-payslips-wage-ledger-and-e-delivery-consent.md) | 明細は確定の結果から作る変わらない文書にし、電子交付は承諾の台帳で持ち、賃金台帳は射影にする |
-| [0037](../decisions/0037-payroll-journal-export.md) | 給与の仕訳を実行の段ごとに釣り合う追記のみの記録にし、部門と勘定に集計して連番の束で出力する |
+| [0037](../decisions/0037-payroll-journal-export.md) | 給与の仕訳を実行の段ごとに釣り合う追記のみの記録にし、部門と勘定に集計して連番のバッチで出力する |
 | [0038](../decisions/0038-single-responsive-spa-and-offline-clock.md) | 画面を 1 つのレスポンシブな SPA にし、打刻の画面だけをオフラインの待ち行列で持つ |
 | [0039](../decisions/0039-effective-dated-views-and-change-requests.md) | 画面は時点を URL に持ち、将来の変更と保留中の案件を重ねて示し、変更の申請は有効日を必須にする |
 | [0040](../decisions/0040-declarative-reports-and-analytics-store.md) | レポートを宣言の定義で持ち、同じ権限の判定を通して時点を固定して実行し、S2 は S3 の Iceberg と Athena に移す |
@@ -248,7 +248,7 @@ flowchart TB
 | [0059](../decisions/0059-payroll-run-slo-and-synthetic-run.md) | 給与の実行を支給日から逆算した里程標の遅れで監視し、本番の監視用のテナントで合成の給与を毎日計算して期待値と比べる |
 | [0060](../decisions/0060-scheduled-peak-capacity.md) | 前もって分かる集中は暦と予定から先に広げ、給与計算とレポートにテナントの同時の上限と支給日の近さの優先を置く |
 | [0061](../decisions/0061-golden-dataset-ci.md) | ゴールデンデータセットを事例ごとの入力・規則表のバージョン・期待値・確認の出所で持ち、分類の網羅を検査し、期待値の変更とコードの変更を別の PR にする |
-| [0062](../decisions/0062-rule-table-release-calendar.md) | 規則表を署名した束でコードと別に出し、改正の暦で監視して適用の 5 営業日前までに公開する |
+| [0062](../decisions/0062-rule-table-release-calendar.md) | 規則表を署名したバンドルでコードと別に出し、改正の暦で監視して適用の 5 営業日前までに公開する |
 | [0063](../decisions/0063-payroll-flags-pinning-and-freeze-windows.md) | 給与に効くフラグとエンジンのイメージを実行ごとに固定し、テナントには影の比較の後に期間の境目で広げ、支給日の前は給与の経路のデプロイを凍結する |
 
 領域ごとの ADR は、7 節の番号の範囲で起票する。リポジトリ共通の決定（開発プロセス、本家の名前を使わない [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)、本家の実装を使わない [ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）は、ルートの [docs/decisions/](../../../../docs/decisions/README.md) にある。
@@ -258,7 +258,7 @@ flowchart TB
 品質の面のリスクの順位と対策は [quality.md](../quality.md) の 1 節にある。ここは設計の面のリスクを書く。
 
 - **給与の計算の誤り**：1 円の誤りでも、従業員の信頼と、税・保険の届出の誤りにつながる。しかもエラーにならない。純粋な計算と入力のスナップショット（[ADR-0004](../decisions/0004-payroll-engine.md)、[ADR-0026](../decisions/0026-payroll-run-stages-and-input-snapshot.md)）、ゴールデンデータセットの CI（[ADR-0061](../decisions/0061-golden-dataset-ci.md)）、決定表の表駆動テスト、並行稼働（[ADR-0029](../decisions/0029-parallel-run-and-compute-partitioning.md)）、夜間の再現の抜き取りと毎日の合成の給与の実行（[ADR-0059](../decisions/0059-payroll-run-slo-and-synthetic-run.md)）、社労士・税理士の確認で抑える。
-- **法令と料率の改正の追従**：改正の時期が項目ごとに違い（1 月、3 月分、4 月分、4 月、9 月分、2027 年 9 月からの厚生年金の上限）、公表から適用までが短いものがある。規則表をコードと別の署名した束で出し、改正の暦で監視して、適用の 5 営業日前までに公開する（[ADR-0030](../decisions/0030-rule-table-ingestion-and-verification.md)、[ADR-0062](../decisions/0062-rule-table-release-calendar.md)）。取り込みと照合は別の人（[security-model.md](security-model.md) の S8）。
+- **法令と料率の改正の追従**：改正の時期が項目ごとに違い（1 月、3 月分、4 月分、4 月、9 月分、2027 年 9 月からの厚生年金の上限）、公表から適用までが短いものがある。規則表をコードと別の署名したバンドルで出し、改正の暦で監視して、適用の 5 営業日前までに公開する（[ADR-0030](../decisions/0030-rule-table-ingestion-and-verification.md)、[ADR-0062](../decisions/0062-rule-table-release-calendar.md)）。取り込みと照合は別の人（[security-model.md](security-model.md) の S8）。
 - **有効日付の複雑さ**：将来日付の変更の後に、それより前の日付の変更や訂正が入ると、期間の分割と、後の変更への影響が難しい。差分の畳み込み、同じ日の順序の `seq`、取消の依存の決定表、参照のモデルとのモデルベーステストで確かめる（[ADR-0006](../decisions/0006-temporal-table-triplet-and-fold.md)〜[ADR-0009](../decisions/0009-temporal-reference-model-testing.md)）。PostgreSQL 18 の時間の制約を Aurora で使えるかは E1 の PoC で確かめる。
 - **遡及の連鎖**：過去の訂正が、確定した給与・社会保険の等級・年休の付与に波及する。遡及は差額の行にし、窓は 24 か月（権限で 36 か月）、エンジンの違いによる差は `ENGINE_DRIFT` で止める（[ADR-0028](../decisions/0028-retro-deltas-and-bonus-runs.md)）。自動では直さず担当者に示す。
 - **業務プロセスの定義の誤り**：テナントの設定の誤りで、承認者がいない、職務分掌が崩れる。静的な検査・模擬の実行・編集と有効化の分離で抑える（[ADR-0016](../decisions/0016-bp-definition-validation-and-activation.md)）。
@@ -276,7 +276,7 @@ flowchart TB
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | PostgreSQL 18 の時間の制約（`WITHOUT OVERLAPS`、`PERIOD`）を Aurora で使ったときの RLS・`btree_gist` との組み合わせと性能。有効日付の書き込みを関数だけに限る方式（Aurora PostgreSQL は 18.3 が 2026-06-11 に出て、2026-09-28 の時点の最新は 18.4.2。[Aurora PostgreSQL の更新](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraPostgreSQLReleaseNotes/AuroraPostgreSQL.Updates.html)、2026-09-28 に確認。構文は [PostgreSQL 18 の CREATE TABLE](https://www.postgresql.org/docs/18/sql-createtable.html) で確かめた） | E1 の `temporal-constraints-poc`。使えなければ `EXCLUDE USING gist` で代える（[ADR-0002](../decisions/0002-effective-dated-data-model.md)） |
-| Payroll Compute のタスクの数と、従業員の束の大きさ、入力の固定の並列の度合い | E12 の負荷試験（[capacity.md](capacity.md) の 7 節） |
+| Payroll Compute のタスクの数と、従業員のバッチの大きさ、入力の固定の並列の度合い | E12 の負荷試験（[capacity.md](capacity.md) の 7 節） |
 | PDF のライブラリ | E10 の `payslip-pdf` の PoC |
 | 監査の連鎖の単位（1 分か 1 時間か）と、`bp_events`・差分を本体ごと連鎖にするか | E11 で量を測って（[audit-and-retention.md](audit-and-retention.md) の 13 節） |
 | 一次の資料で確かめられなかった値（子ども・子育て支援金の丸めの Q&A の原本、雇用保険の料率の適用の区切り） | E8 の `social-insurance-premiums`・`employment-insurance` の spec の前に、L32・L37 の確認で（[payroll-jp-rules.md](payroll-jp-rules.md) の 15 節）。他の値（等級表、介護保険の到達の月、標準賞与額の上限、通勤手当の非課税の限度、祝日の取り込みの元、拠出金の率）は 2026-09-28 に確かめた |

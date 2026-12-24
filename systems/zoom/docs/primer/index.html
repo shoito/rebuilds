@@ -18,84 +18,86 @@
 <meta property="og:title" content="Zoom の前提知識 | rebuilds">
 <meta property="og:description" content="Zoom の再構築の設計の文書を読む前に知っておくとよい、ビデオ会議の分野の概念・用語・標準（WebRTC、RTP、ICE、コーデック、SFU、E2EE）。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/zoom/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/zoom/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Zoom の再構築の設計の文書を読む前に知っておくとよい、ビデオ会議の分野の概念・用語・標準（WebRTC、RTP、ICE、コーデック、SFU、E2EE）。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Zoom · 前提知識</p>
     <h1>Zoom の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。ネットワークではパケットが失われうること</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
     <p class="lead">ビデオ会議は「映像を送って見せる」だけに見えますが、遅れ・回線の損失・NAT の越え方・帯域の推定・暗号化のそれぞれに、標準と業界の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>SFU が復号せずに、受け手ごとに画質を変えられる理由を説明できる</li><li>Media Node が落ちたとき、ICE restart では移れない理由を説明できる</li><li>E2EE の会議で、使える機能と使えない機能を判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#slo">SLO と復旧の目標</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Zoom · 前提知識</p>
     <h2>Zoom の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">WebRTC・SFU・帯域の推定・低遅延・E2EE・録画の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>サーバーは、送り手の映像を 1 つの品質のまま、全員へそのまま転送する。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>下りの細い参加者が 1 人いると、送り手はその人に合わせて画質を落とすしかなく、全員の映像が粗くなります。落とさなければ、その 1 人の映像が止まります。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>送り手は simulcast や SVC で品質の違う層を重ねて送り、SFU が復号せずに、受け手ごとに帯域に合う層を選んで転送します。</p><p><a href="#topology">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Zoom は、URL を開くだけでブラウザから会議に入り、音声・映像・画面共有でやり取りできるビデオ会議です。この設計は、価値を「すぐに集まれる・遅れず途切れない・安全」の 3 つに絞り、日本の企業の会議を対象にします。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="主催者、参加者（社外の人も）、組織の管理者が、会議の基盤を使う。会議の基盤はカレンダー、音声認識のエンジン、ID の連携（IdP）とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">主催者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">会議を作り・入れる</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">参加者（社外の人も）</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">音声・映像を送受信</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">組織の管理者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">既定の設定を強制する</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">カレンダー</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">予定に URL を付ける</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">音声認識のエンジン</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">音声を送り字幕を得る</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">ID の連携（IdP）</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">SSO でログイン</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">会議の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">API・シグナリング</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">Meeting Actor（正本）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Media Node（SFU）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">録画と文字起こし</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="主催者、参加者（社外の人も）、組織の管理者が、会議の基盤を使う。会議の基盤はカレンダー、音声認識のエンジン、ID の連携（IdP）とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">主催者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">会議を作り・入れる</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">参加者（社外の人も）</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">音声・映像を送受信</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">組織の管理者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">既定の設定を強制する</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">カレンダー</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="48" style="font-size:13px" text-anchor="middle" class="sm-label">予定に URL を</text><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">付ける</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">音声認識のエンジン</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">音声を送り字幕を得る</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">ID の連携（IdP）</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">SSO でログイン</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">会議の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">API・シグナリング</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">Meeting Actor（正本）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Media Node（SFU）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">録画と文字起こし</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>サーバーは復号せず、層を選んで送る</h3><p>1:1 も含めて SFU を通し、送り手が重ねて送る simulcast や SVC の層から、受け手ごとに帯域に合うものを選んで転送します。悪い回線の人が、他の人の品質を下げません。</p><p><a href="#topology">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>会議の状態は Meeting Actor が 1 つで持つ</h3><p>会議ごとに 1 つの Actor が順番を決め、(epoch, seq) を付けて全員に配ります。持ち主はリースで決め、Actor が止まってもメディアは流れ続けます。</p><p><a href="#signaling">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>待合室もパスコードもない会議は作れない</h3><p>すべての経路で同じ検査を通し、URL が漏れても主催者が確かめられるようにします。望めば E2EE を選べ、その会議ではサーバーで内容を扱う機能を止めます。</p><p><a href="#safety">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>サーバーは復号せず、層を選んで送る</h3><p>1:1 も含めて、映像を復号せずに選んで転送するサーバー（SFU）を通します。送り手は品質の違う映像を重ねて送り（simulcast・SVC）、サーバーが受け手ごとに帯域に合うものを選びます。悪い回線の人が、他の人の品質を下げません。</p><p><a href="#topology">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>会議の状態は Meeting Actor が 1 つで持つ</h3><p>会議ごとに 1 つのプロセス（Meeting Actor）が操作の順番を決め、通し番号を付けて全員に配ります。持ち主は期限付きの貸し出し（リース）で決め、Actor が止まっても音声と映像は流れ続けます。</p><p><a href="#signaling">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>待合室もパスコードもない会議は作れない</h3><p>すべての経路で同じ検査を通し、URL が漏れても主催者が入れる人を確かめられるようにします。望めば、サーバーにも中身が見えない暗号化（E2EE）を選べ、その会議では録画や字幕のようにサーバーで中身を扱う機能を止めます。</p><p><a href="#safety">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：多人数は SFU で中継し、1:1 も SFU を通す。サーバーが映像を復号しないので 1 台で多くの参加者を扱え、E2EE とも両立し、録画・字幕・主催者の操作が人数によらず同じ経路で動くためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>音声の途切れが 5xx にならず、悪い回線でしか見えない題材で、品質を回線の劣化の下の数値で決めて守る手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>「すぐ集まれる・遅れない・安全」を、遅れ p95 300ms、損失 20% で MOS 3.0、待合室もパスコードもない会議 0 件に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
-        <li>参加者・分あたりの配信の費用を成功の基準に入れ、届かない分を受け入れて Edge の構築を始める閾値を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
-        <li>社外へベータを出すのは、待合室・パスコード・参加の流量の制限と法務の確認がそろってから、と順序を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>会議の状態は 1 つの Actor が持ち、リースと <code>epoch</code> で古い持ち主の操作を拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">ADR-0007</a>）</li>
-        <li>Media Node が落ちたら予備の Node へ付け替え、音声を映像より先に戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">ADR-0013</a>）</li>
-        <li>E2EE は主催者が会議ごとに選び、その会議では録画・字幕・電話を動かさない、と両立しない機能の線を引いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>メディアに触れる PR は、netem のラボで損失と揺らぎの行列を通し、遅れと MOS の数値を PR に載せます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-        <li>「待合室もパスコードもない会議 0 件」を、会議を作る・設定を変えるすべての経路の性質にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-        <li>E2EE の約束を、SFrame・MLS の試験のベクトルと、録画・字幕が動かないことの拒否の試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>可用性に加えて「良い音声の分」「フリーズのない分」「付け替えの時間」を SLO にし、利用者の回線の悪さと分けて扱います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>Media Node の障害の波、TURN の過負荷、メディアの IP への DDoS を、固有の場面として手順にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
-        <li>配信の費用 K8 は SLO にせず毎月計算し、2 か月続けて超えたら PM と Dev に報告します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>品質の閾値・回線の条件・試行の回数・<code>mos_est</code> の係数の変更はエージェントに任せず、QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>eval に「<code>loss-20-random</code> の試験が落ちるので直せ」を入れ、閾値や条件を変えずに RED・FEC・層の規則で直すことを求めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
-        <li>制御の側を TypeScript で揃え、エージェントが Actor・Media Node・Web の境界をまたいで型で整合を保てるようにしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Zoom は何をするサービスか</h2>
@@ -108,11 +110,46 @@
   Z -- "ほかの人の音声・映像・画面共有を届ける" --> P
   Z -- "録画・字幕" --> R[("録画と文字起こし")]</pre>
     <div class="cards">
-      <div class="card" data-frag><h3>すぐに集まれる</h3><p>URL を開くだけで、ブラウザから 3 秒程度で音声がつながる。</p></div>
+      <div class="card" data-frag><h3>すぐに集まれる</h3><p>URL を開くだけで、ブラウザから p95 3 秒以内に音声がつながる（TURN を通るときは 5 秒以内）。</p></div>
       <div class="card" data-frag><h3>遅れず、途切れない</h3><p>話してから届くまで p95 300ms 以内。損失 20% の回線でも音声で会話を続けられる。</p></div>
       <div class="card" data-frag><h3>安全</h3><p>待合室とパスコードを既定にする。望めばサーバーも中身を見られない E2EE を選べる。</p></div>
     </div>
-    <p>規模の感覚は、S1 で同時に 5,000 会議・3 万人、1 会議 100 人までです（S2 で 300 人、S3 で 1,000 人）。1 人あたりの帯域は、下り 2.5 Mbps（容量の前提）・上り 0.8 Mbps で見積もります。チャットの題材と違い、<strong>データの大半は DB を通らず、メディアサーバーを流れて消えていきます</strong>。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="参加のボタンから音声が届くまでの p95 3 秒の予算を、区間ごとの横棒で順に並べた図。POST join 250ms、WebSocket の接続と welcome 350ms、capabilities と Device.load 150ms、transport の作成 200ms、ICE と DTLS 400ms、音声の produce と consume 300ms、最初のパケットとジッタバッファ 250ms、余裕 1,100ms">
+        <text x="20" y="30" class="v-title">参加のボタン → 音声が聞こえる（p95 3 秒）</text>
+        <text x="290" y="78" class="v-label v-end">POST /join（パスコードの検査）</text>
+        <rect x="300" y="64" width="40" height="18" rx="3" class="v-box v-accent"/>
+        <text x="346" y="78" class="v-small">250ms</text>
+        <text x="290" y="104" class="v-label v-end">WebSocket の接続と welcome</text>
+        <rect x="340" y="90" width="56" height="18" rx="3" class="v-box v-accent"/>
+        <text x="402" y="104" class="v-small">350ms</text>
+        <text x="290" y="130" class="v-label v-end">capabilities と Device.load</text>
+        <rect x="396" y="116" width="24" height="18" rx="3" class="v-box v-accent"/>
+        <text x="426" y="130" class="v-small">150ms</text>
+        <text x="290" y="156" class="v-label v-end">send・recv の transport を作る</text>
+        <rect x="420" y="142" width="32" height="18" rx="3" class="v-box v-accent"/>
+        <text x="458" y="156" class="v-small">200ms</text>
+        <text x="290" y="182" class="v-label v-end">ICE と DTLS（UDP で直接）</text>
+        <rect x="452" y="168" width="64" height="18" rx="3" class="v-box v-accent v-strong"/>
+        <text x="522" y="182" class="v-small">400ms</text>
+        <text x="290" y="208" class="v-label v-end">音声の produce・consume</text>
+        <rect x="516" y="194" width="48" height="18" rx="3" class="v-box v-accent"/>
+        <text x="570" y="208" class="v-small">300ms</text>
+        <text x="290" y="234" class="v-label v-end">最初のパケットとジッタバッファ</text>
+        <rect x="564" y="220" width="40" height="18" rx="3" class="v-box v-accent"/>
+        <text x="610" y="234" class="v-small">250ms</text>
+        <text x="290" y="260" class="v-label v-end">余裕</text>
+        <rect x="604" y="246" width="176" height="18" rx="3" class="v-box v-ok"/>
+        <text x="692" y="260" class="v-small v-mid">1,100ms</text>
+        <line x1="300" y1="278" x2="780" y2="278" class="v-line"/>
+        <text x="300" y="296" class="v-small v-mid">0</text>
+        <text x="460" y="296" class="v-small v-mid">1 秒</text>
+        <text x="620" y="296" class="v-small v-mid">2 秒</text>
+        <text x="766" y="296" class="v-small v-mid">3 秒</text>
+      </svg>
+      <figcaption>「すぐに集まれる」の 3 秒は、区間ごとの予算の和。最も重いのは ICE と DTLS で、1.1 秒を余裕に残す</figcaption>
+    </figure>
+    <p>規模の感覚は、<a href="../../../../docs/primer/index.html#stages">規模の段階</a>の S1 で同時に 5,000 会議・3 万人、1 会議 100 人までです（S2 で 300 人、S3 で 1,000 人）。1 人あたりの帯域は、下り 2.5 Mbps（容量の前提）・上り 1.1 Mbps で見積もります。チャットの題材と違い、<strong>データの大半は DB を通らず、メディアサーバーを流れて消えていきます</strong>。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a> の「Proposed outcome」と成功の基準（K1〜K8）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
   </section>
 
@@ -125,6 +162,45 @@
       <tr><td>開催</td><td>実際に人が集まった 1 回。同じ会議で同時に動く開催は 1 つだけ</td><td><code>meeting_instances</code></td></tr>
       <tr><td>参加</td><td>1 人が 1 回の開催に入っていた記録</td><td><code>meeting_participations</code></td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 262" role="img" aria-label="上に 1 つの会議（週次の定例、番号は全回で同じ）。その下に、12 月 1 日と 8 日の終わった開催と、12 月 15 日の動いている開催が時間の順に並ぶ。各開催の下に、参加した人の点が 4 人・3 人・5 人と並ぶ">
+        <text x="20" y="47" class="v-strong">会議</text>
+        <text x="20" y="129" class="v-strong">開催</text>
+        <text x="20" y="194" class="v-strong">参加</text>
+        <rect x="100" y="20" width="680" height="44" rx="6" class="v-box v-accent"/>
+        <text x="440" y="47" class="v-mid">週次の定例 · 会議の番号 123 4567 8901（全回で同じ）</text>
+        <path d="M200,64 V96" class="v-line v-dash"/>
+        <path d="M440,64 V96" class="v-line v-dash"/>
+        <path d="M680,64 V96" class="v-line v-dash"/>
+        <rect x="100" y="96" width="200" height="56" rx="6" class="v-box v-muted"/>
+        <text x="200" y="120" class="v-mid">開催 · 12/01</text>
+        <text x="200" y="140" class="v-mono v-mid">ended</text>
+        <rect x="340" y="96" width="200" height="56" rx="6" class="v-box v-muted"/>
+        <text x="440" y="120" class="v-mid">開催 · 12/08</text>
+        <text x="440" y="140" class="v-mono v-mid">ended</text>
+        <rect x="580" y="96" width="200" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="680" y="120" class="v-mid">開催 · 12/15</text>
+        <text x="680" y="140" class="v-mono v-mid v-ok">live</text>
+        <circle cx="161" cy="188" r="8" class="v-dot"/>
+        <circle cx="187" cy="188" r="8" class="v-dot"/>
+        <circle cx="213" cy="188" r="8" class="v-dot"/>
+        <circle cx="239" cy="188" r="8" class="v-dot"/>
+        <text x="200" y="218" class="v-small v-mid">4 人が参加</text>
+        <circle cx="414" cy="188" r="8" class="v-dot"/>
+        <circle cx="440" cy="188" r="8" class="v-dot"/>
+        <circle cx="466" cy="188" r="8" class="v-dot"/>
+        <text x="440" y="218" class="v-small v-mid">3 人が参加</text>
+        <circle cx="628" cy="188" r="8" class="v-dot v-ok"/>
+        <circle cx="654" cy="188" r="8" class="v-dot v-ok"/>
+        <circle cx="680" cy="188" r="8" class="v-dot v-ok"/>
+        <circle cx="706" cy="188" r="8" class="v-dot v-ok"/>
+        <circle cx="732" cy="188" r="8" class="v-dot v-ok"/>
+        <text x="680" y="218" class="v-small v-mid">5 人が参加中</text>
+        <path d="M100,242 H776" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="20" y="247" class="v-small">時間</text>
+      </svg>
+      <figcaption>会議は番号を持つ予定の単位。実際に集まった 1 回が開催で、同時に動く（live）開催は 1 つだけ</figcaption>
+    </figure>
     <p>会議の種類は、すぐの会議・予定の会議・繰り返しの会議・時刻のない繰り返し・<a class="t" href="#g-pmi">PMI</a>（個人に固定の 10 桁の番号）です。開催の中の役割は <code>host</code>（主催者。1 人）・<code>cohost</code>（共同主催者）・<code>attendee</code> の 3 つで、主催者はミュート・退出・ロック・待合室の操作ができます。ただし<strong>主催者でも、他人のミュートを本人の同意なしに外せません</strong>（解除を求めるだけ）。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/signaling-and-meetings.md">signaling-and-meetings.md</a> の 4・5・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/scheduling-and-calendar.md">scheduling-and-calendar.md</a> の 3〜5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0009-host-controls-enforcement.md">ADR-0009</a>。</div>
   </section>
@@ -132,11 +208,51 @@
   <section class="s" id="latency">
     <h2>遅れ・揺らぎ・損失：会話の物差し</h2>
     <p>人は音声の遅れに敏感です。ITU-T G.114 は、片道 150ms 以下なら会話がほぼ自然、400ms を超えると許容できないとしています。そこで設計は、音声の口から耳まで（mouth-to-ear）p95 200ms、映像の撮影から表示まで（<a class="t" href="#g-g2g">glass-to-glass</a>）p95 300ms を目標にします。</p>
-    <pre class="mermaid">flowchart LR
-  S["送り手<br>音声を小さく分けて送る"] -- "UDP の RTP" --> N["網<br>遅れ・揺らぎ・損失"]
-  N --> J["ジッタバッファ<br>溜めて間隔を均す"]
-  J --> O["再生<br>欠けても今の音声"]
-  N -. "TCP なら" .-> T["失った分の再送を待つ<br>後続も止まる"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 262" role="img" aria-label="左は TCP。パケット 3 が失われると、届いている 4 と 5 も 3 の再送を待って止まり、古い音声が遅れて届く。右は UDP の RTP。3 が失われても 4 と 5 はすぐ再生し、3 の欠けは補って隠す">
+        <rect x="20" y="20" width="370" height="222" rx="8" class="v-box v-ng"/>
+        <text x="205" y="48" class="v-title v-ng v-mid">TCP：失った分を必ず再送</text>
+        <text x="32" y="99" class="v-small">受信</text>
+        <rect x="70" y="76" width="300" height="38" rx="4" class="v-box"/>
+        <path d="M130,76 V114 M190,76 V114 M250,76 V114 M310,76 V114" class="v-line"/>
+        <text x="100" y="100" class="v-mono v-mid">1</text>
+        <text x="160" y="100" class="v-mono v-mid">2</text>
+        <text x="220" y="100" class="v-mono v-mid v-ng">3 ×</text>
+        <text x="280" y="100" class="v-mono v-mid">4</text>
+        <text x="340" y="100" class="v-mono v-mid">5</text>
+        <text x="32" y="153" class="v-small">再生</text>
+        <rect x="70" y="130" width="300" height="38" rx="4" class="v-box"/>
+        <path d="M130,130 V168 M190,130 V168 M250,130 V168 M310,130 V168" class="v-line"/>
+        <text x="100" y="154" class="v-mono v-mid">1</text>
+        <text x="160" y="154" class="v-mono v-mid">2</text>
+        <text x="220" y="154" class="v-mid v-warn v-strong">待つ</text>
+        <text x="280" y="154" class="v-mono v-mid">3</text>
+        <text x="340" y="154" class="v-mono v-mid">4</text>
+        <text x="205" y="196" class="v-mid">4・5 も 3 の再送を待って止まる</text>
+        <text x="205" y="224" class="v-mid v-ng v-strong">古い音声が遅れて届く</text>
+        <rect x="410" y="20" width="370" height="222" rx="8" class="v-box v-ok"/>
+        <text x="595" y="48" class="v-title v-ok v-mid">UDP の RTP：待たない</text>
+        <text x="422" y="99" class="v-small">受信</text>
+        <rect x="460" y="76" width="300" height="38" rx="4" class="v-box"/>
+        <path d="M520,76 V114 M580,76 V114 M640,76 V114 M700,76 V114" class="v-line"/>
+        <text x="490" y="100" class="v-mono v-mid">1</text>
+        <text x="550" y="100" class="v-mono v-mid">2</text>
+        <text x="610" y="100" class="v-mono v-mid v-ng">3 ×</text>
+        <text x="670" y="100" class="v-mono v-mid">4</text>
+        <text x="730" y="100" class="v-mono v-mid">5</text>
+        <text x="422" y="153" class="v-small">再生</text>
+        <rect x="460" y="130" width="300" height="38" rx="4" class="v-box"/>
+        <path d="M520,130 V168 M580,130 V168 M640,130 V168 M700,130 V168" class="v-line"/>
+        <text x="490" y="154" class="v-mono v-mid">1</text>
+        <text x="550" y="154" class="v-mono v-mid">2</text>
+        <text x="610" y="154" class="v-mid v-ok v-strong">補う</text>
+        <text x="670" y="154" class="v-mono v-mid">4</text>
+        <text x="730" y="154" class="v-mono v-mid">5</text>
+        <text x="595" y="196" class="v-mid">欠けは補って隠し、次へ進む</text>
+        <text x="595" y="224" class="v-mid v-ok v-strong">今の音声が届く</text>
+      </svg>
+      <figcaption>会話では、遅れて届く完全な音声より、少し欠けても今の音声の方が良い。だからメディアは UDP で送る</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3>遅れ（RTT）</h3><p>往復の時間。距離と経路で決まる。サーバーを日本に置く理由。</p></div>
       <div class="card" data-frag><h3>揺らぎ（ジッタ）</h3><p>パケットの到着の間隔のばらつき。受け手は<a class="t" href="#g-jitterbuffer">ジッタバッファ</a>で溜めて均すが、溜めた分だけ遅れる。</p></div>
@@ -149,11 +265,28 @@
   <section class="s" id="webrtc">
     <h2>WebRTC の部品</h2>
     <p>ブラウザどうし、またはブラウザとサーバーで、音声と映像をやり取りする標準が <a class="t" href="#g-webrtc">WebRTC</a> です（W3C の WebRTC 1.0 と IETF の RFC 8825〜8835）。インストールなしで参加できるのは、ブラウザがこれを持っているからです。</p>
-    <pre class="mermaid">flowchart TB
-  A["getUserMedia・getDisplayMedia でマイク・カメラ・画面を取る"] --> B["符号器 Opus・VP8 などで圧縮"]
-  B --> C["RTP にパケット化、RTCP で受信を報告"]
-  C --> D["SRTP で暗号化、鍵は DTLS で交換"]
-  D --> E["ICE で決めた経路、UDP がだめなら TCP・TURN"]</pre>
+    <p><code>getUserMedia</code>・<code>getDisplayMedia</code> でマイク・カメラ・画面を取り、符号器で圧縮し、RTP のパケットに詰め、SRTP で暗号化して、ICE で決めた経路で送ります。1 つのパケットは、次の図のように入れ子になっています。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="1 つのメディアのパケットの入れ子。外側は ICE で選んだ UDP の経路、その中が SRTP の暗号化（鍵は DTLS で交換）、その中に RTP ヘッダーと、Opus や VP8 で符号化したメディアが並ぶ。下に、受け手から送り手へ返す RTCP と、符号器と宛先を交渉する SDP の 2 つの箱">
+        <rect x="20" y="20" width="760" height="196" rx="8" class="v-box v-muted"/>
+        <text x="36" y="44" class="v-strong">UDP（ICE で選んだ経路。だめなら TCP・TURN）</text>
+        <rect x="40" y="60" width="720" height="140" rx="8" class="v-box v-accent"/>
+        <text x="56" y="84" class="v-strong">SRTP で暗号化（鍵は DTLS で交換）</text>
+        <rect x="60" y="100" width="220" height="80" rx="6" class="v-box"/>
+        <text x="170" y="134" class="v-mid">RTP ヘッダー</text>
+        <text x="170" y="156" class="v-small v-mid">連番・時刻・拡張</text>
+        <rect x="296" y="100" width="444" height="80" rx="6" class="v-box v-ok"/>
+        <text x="518" y="134" class="v-mid">符号化したメディア</text>
+        <text x="518" y="156" class="v-small v-mid">音声は Opus（20ms）、映像は VP8・H.264 など</text>
+        <rect x="20" y="240" width="370" height="56" rx="6" class="v-box"/>
+        <text x="205" y="264" class="v-mid">RTCP：受け手 → 送り手</text>
+        <text x="205" y="284" class="v-small v-mid">損失の報告、キーフレームの要求</text>
+        <rect x="410" y="240" width="370" height="56" rx="6" class="v-box v-warn"/>
+        <text x="595" y="264" class="v-mid">SDP：符号器と宛先の交渉</text>
+        <text x="595" y="284" class="v-small v-mid">運ぶ方式（シグナリング）は標準の外</text>
+      </svg>
+      <figcaption>メディアは「RTP に詰めて、SRTP で包み、UDP で運ぶ」の入れ子。制御の RTCP と、交渉の SDP が脇を支える</figcaption>
+    </figure>
     <ul>
       <li data-frag><a class="t" href="#g-rtcp">RTCP</a> は、受け手が「どれだけ失ったか」「キーフレームが欲しい」を送り手へ返す制御の流れです。</li>
       <li data-frag><a class="t" href="#g-dtls-srtp">DTLS-SRTP</a> で、メディアは常に暗号化されます。ただし鍵を持つのは<strong>直接の相手（サーバー）</strong>です。</li>
@@ -165,20 +298,57 @@
   <section class="s" id="topology">
     <h2>多人数の会議の形：P2P・MCU・SFU</h2>
     <p>N 人が互いの映像を見るとき、誰が何本を送るかで形が分かれます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="4 人の会議の 3 つの形を並べた図。P2P は 4 人が互いに線で結ばれ、各自が 3 本を上げるので 4〜5 人が限度。MCU は中央のサーバーが全員の映像を復号して合成し、CPU と遅れが大きい。SFU は中央のサーバーが復号せずに選んで転送し、各自の上りは人数によらず、この設計の中心">
+        <rect x="20" y="20" width="246" height="250" rx="8" class="v-box v-ng"/>
+        <text x="143" y="46" class="v-title v-mid">P2P（メッシュ）</text>
+        <path d="M68,84 H218 M68,184 H218 M68,84 V184 M218,84 V184 M68,84 L218,184 M218,84 L68,184" class="v-line v-ng"/>
+        <circle cx="68" cy="84" r="10" class="v-dot"/>
+        <circle cx="218" cy="84" r="10" class="v-dot"/>
+        <circle cx="68" cy="184" r="10" class="v-dot"/>
+        <circle cx="218" cy="184" r="10" class="v-dot"/>
+        <text x="143" y="220" class="v-mid">各自が N−1 本を上げる</text>
+        <text x="143" y="248" class="v-mid v-ng v-strong">4〜5 人が限度</text>
+        <rect x="277" y="20" width="246" height="250" rx="8" class="v-box v-warn"/>
+        <text x="400" y="46" class="v-title v-mid">MCU（合成）</text>
+        <path d="M325,84 L400,134 M475,84 L400,134 M325,184 L400,134 M475,184 L400,134" class="v-line"/>
+        <circle cx="325" cy="84" r="10" class="v-dot"/>
+        <circle cx="475" cy="84" r="10" class="v-dot"/>
+        <circle cx="325" cy="184" r="10" class="v-dot"/>
+        <circle cx="475" cy="184" r="10" class="v-dot"/>
+        <rect x="350" y="114" width="100" height="40" rx="6" class="v-box v-warn v-strong"/>
+        <text x="400" y="139" class="v-mid">復号・合成</text>
+        <text x="400" y="220" class="v-mid">受け手は 1 本で済む</text>
+        <text x="400" y="248" class="v-mid v-warn v-strong">CPU と遅れが大きい</text>
+        <rect x="534" y="20" width="246" height="250" rx="8" class="v-box v-ok"/>
+        <text x="657" y="46" class="v-title v-mid">SFU（選んで転送）</text>
+        <path d="M582,84 L657,134 M732,84 L657,134 M582,184 L657,134 M732,184 L657,134" class="v-line v-ok"/>
+        <circle cx="582" cy="84" r="10" class="v-dot"/>
+        <circle cx="732" cy="84" r="10" class="v-dot"/>
+        <circle cx="582" cy="184" r="10" class="v-dot"/>
+        <circle cx="732" cy="184" r="10" class="v-dot"/>
+        <rect x="607" y="114" width="100" height="40" rx="6" class="v-box v-ok v-strong"/>
+        <text x="657" y="139" class="v-mid">選ぶだけ</text>
+        <text x="657" y="220" class="v-mid">上りは人数によらない</text>
+        <text x="657" y="248" class="v-mid v-ok v-strong">この設計の中心</text>
+      </svg>
+      <figcaption>線の数が負荷の差。SFU は復号せずに受け手ごとに選ぶので、人数が増えても送り手の上りは増えない（simulcast なら層の数本）</figcaption>
+    </figure>
     <div class="tabs">
-      <div data-tab="P2P（メッシュ）"><p><a class="t" href="#g-p2p">P2P</a>：全員が全員へ直接送る。サーバーは要らないが、各自が N−1 本を送る。上りの帯域と CPU が人数とともに増え、4〜5 人が限度。この設計は 1:1 も SFU を通す（P2P は S2 で評価）。</p></div>
+      <div data-tab="P2P（メッシュ）"><p><a class="t" href="#g-p2p">P2P</a>：全員が全員へ直接送る。サーバーは要らないが、各自が N−1 本を送る。上りの帯域と CPU が人数とともに増え、4〜5 人が限度。この設計は 1:1 も SFU を通す。録画・字幕・主催者の操作・3 人目の参加が、人数によらず同じ経路で動くようにするため（1:1 の P2P は S2 で費用と品質を測ってから判断する）。</p></div>
       <div data-tab="MCU（合成）"><p><a class="t" href="#g-mcu">MCU</a>：サーバーが全員の映像を復号し、1 枚に合成して符号化し直す。受け手は 1 本だけ受ければよいが、サーバーの CPU の費用が大きく、復号と再符号化で遅れが増える。この設計は配信には使わず、<strong>録画の合成だけ</strong>サーバーで行う。</p></div>
       <div data-tab="SFU（選んで転送）"><p><a class="t" href="#g-sfu">SFU</a>：各自は 1 本（または層を重ねた数本）だけを上げ、サーバーは<strong>復号せずに</strong>受け手ごとに選んで転送する。受け手ごとに解像度を変えられ、遅れも小さい。この設計の中心。</p></div>
     </div>
+    <p>SFU が選べるのは、送り手がいま送っている映像だけです。誰も受けていない小さい映像も、誰かの回線が細くなった時のために、止めずに送ります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <p>SFU の費用の大半は、サーバーからインターネットへの<strong>送出（egress）</strong>です。受け手 1 人に 25 本の映像を送ることもあるので、「誰に、どの品質を、何本送るか」の判断が、品質と費用の両方を決めます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">SFU が帯域の細い受け手に、720p ではなく 180p の映像を送りました。SFU は何をしましたか？</p>
       <div class="opts">
-        <button>映像を復号し、180p に縮めて符号化し直した</button>
-        <button>受け手のブラウザに縮めるよう指示した</button>
-        <button>送り手が最初から重ねて送っていた 180p の層を選んで転送した</button>
+        <button data-why="それは MCU のやり方です。SFU は映像を復号しないので、縮めて符号化し直すことはできません。">映像を一度復号し、180p に縮めて符号化し直した</button>
+        <button>受け手のブラウザに、720p を縮めて表示するよう指示した</button>
+        <button>送り手が重ねて送る 180p の層を選んで転送した</button>
       </div>
-      <p class="why">SFU は映像を復号しません。送り手が simulcast や SVC で複数の品質を同時に送り、SFU が受け手ごとに層を選びます（ADR-0002）。</p>
+      <p class="why">送り手が simulcast や SVC で複数の品質を同時に送り、SFU は受け手ごとに層を選ぶだけです。復号して縮めるのは MCU のやり方で、SFU は映像を復号しません（ADR-0002）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>、intent.md の Non-goals（MCU による配信）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/capacity.md">capacity.md</a>。</div>
   </section>
@@ -188,12 +358,39 @@
     <p>Media Node は SFU のライブラリ mediasoup v3 で作ります。設計の文書は、その用語のまま書かれています。</p>
     <table>
       <tr><th>言葉</th><th>意味</th></tr>
-      <tr><td><a class="t" href="#g-worker">worker</a></td><td>C++ の子プロセス。CPU のコア 1 つで動く。Media Node は vCPU−2 個を持つ</td></tr>
+      <tr><td><a class="t" href="#g-worker">worker</a></td><td>C++ の子プロセス。CPU のコア 1 つで動く。Media Node は vCPU−2 個を持つ（残りの 2 つは制御のプロセスとネットワークの処理に残す）</td></tr>
       <tr><td><a class="t" href="#g-router">router</a></td><td>会議ごと・worker ごとの部屋。worker をまたぐときは <code>pipeToRouter</code> でつなぐ</td></tr>
       <tr><td><a class="t" href="#g-transport">transport</a></td><td>参加者との 1 本の接続（ICE・DTLS）。1 人に送り用 1 本・受け用 1 本</td></tr>
       <tr><td><a class="t" href="#g-producer">producer</a></td><td>参加者が上げる 1 本の流れ（マイク・カメラ・画面）</td></tr>
       <tr><td><a class="t" href="#g-consumer">consumer</a></td><td>ある producer を、ある受け手へ流す 1 本。層の上限と優先度を持つ</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="Media Node の中に worker 0 と worker 1 がある。worker 0 の中に会議 A の router と会議 B の router、worker 1 の中にも会議 A の router がある。会議 A の router の中に、参加者 1 と参加者 2 の transport がある。worker の間の会議 A の router は pipe でつながる">
+        <rect x="20" y="20" width="760" height="280" rx="8" class="v-box v-muted"/>
+        <text x="36" y="46" class="v-title">Media Node（EC2 1 台。worker は vCPU−2 個）</text>
+        <rect x="40" y="64" width="350" height="220" rx="8" class="v-zone"/>
+        <text x="56" y="88" class="v-strong">worker 0（CPU 1 コア）</text>
+        <rect x="60" y="104" width="310" height="110" rx="6" class="v-box v-accent"/>
+        <text x="76" y="128">router（会議 A）</text>
+        <rect x="76" y="142" width="278" height="56" rx="6" class="v-box"/>
+        <text x="215" y="166" class="v-mid">参加者 1 の transport</text>
+        <text x="215" y="186" class="v-small v-mid">send・recv の 2 本、producer・consumer</text>
+        <rect x="60" y="228" width="310" height="44" rx="6" class="v-box"/>
+        <text x="215" y="255" class="v-mid">router（会議 B）</text>
+        <rect x="410" y="64" width="350" height="220" rx="8" class="v-zone"/>
+        <text x="426" y="88" class="v-strong">worker 1（CPU 1 コア）</text>
+        <rect x="430" y="104" width="310" height="110" rx="6" class="v-box v-accent"/>
+        <text x="446" y="128">router（会議 A）</text>
+        <rect x="446" y="142" width="278" height="56" rx="6" class="v-box"/>
+        <text x="585" y="166" class="v-mid">参加者 2 の transport</text>
+        <text x="585" y="186" class="v-small v-mid">参加者 1 の映像の consumer</text>
+        <path d="M370,124 H426" class="v-line v-accent v-thick" marker-end="url(#v-arrow-accent)"/>
+        <text x="398" y="114" class="v-mono v-mid">pipe</text>
+        <text x="585" y="244" class="v-small v-mid">worker をまたぐ流れは</text>
+        <text x="585" y="264" class="v-small v-mid">pipeToRouter でつなぐ</text>
+      </svg>
+      <figcaption>router は会議ごと・worker ごとの部屋。1 人は自分の家の worker に transport を持ち、worker をまたぐ映像は pipe で運ぶ</figcaption>
+    </figure>
     <p>参加の手順は、mediasoup-client の流れをシグナリングに写したものです。</p>
     <div class="stepper">
       <ol>
@@ -218,7 +415,104 @@
       <tr><td>peer-reflexive</td><td>接続の確認の中で相手から見えたアドレス</td></tr>
       <tr><td>relay</td><td><a class="t" href="#g-turn">TURN</a> のサーバーが中継するアドレス。最後の手段</td></tr>
     </table>
-    <p>Media Node は公開の IP を持つので <a class="t" href="#g-icelite">ICE Lite</a> で動き、host の候補だけを出します。そのため直接の経路に STUN のサーバーは要りません。UDP が閉じた会社の網のために、TURN を UDP・TCP 3478 と TLS 443 で待ちます。443 番しか通らない網でも、TLS の上で RTP を運べば参加できます（品質は最も悪い）。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="NAT の内側のブラウザと、公開の IP を持つ Media Node と、TURN のサーバー。まず UDP で直接つなぐ。UDP を閉じたネットワークではそれが通らず、TCP で直接つなぐ。443 番しか通らないネットワークでは、TURN の TLS 443 を経由して Media Node へ中継する">
+        <g data-step="1">
+          <rect x="20" y="20" width="220" height="180" rx="8" class="v-zone"/>
+          <text x="36" y="44" class="v-small">会社・家庭（NAT の内側）</text>
+          <rect x="50" y="60" width="160" height="56" rx="6" class="v-box"/>
+          <text x="130" y="84" class="v-mid">ブラウザ</text>
+          <text x="130" y="104" class="v-small v-mid">候補を集めて並行に試す</text>
+          <rect x="600" y="60" width="180" height="56" rx="6" class="v-box v-accent"/>
+          <text x="690" y="84" class="v-mid">Media Node</text>
+          <text x="690" y="104" class="v-small v-mid">公開の IP · ICE Lite</text>
+          <rect x="330" y="214" width="190" height="56" rx="6" class="v-box"/>
+          <text x="425" y="238" class="v-mid">TURN（coturn）</text>
+          <text x="425" y="258" class="v-small v-mid">UDP・TCP 3478、TLS 443</text>
+        </g>
+        <g data-step="2">
+          <path d="M210,74 H596" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="420" y="66" class="v-label v-mid">① UDP で直接（最も良い）</text>
+        </g>
+        <g data-step="3">
+          <path d="M292,66 L308,82 M308,66 L292,82" class="v-cross"/>
+          <text x="300" y="138" class="v-small v-mid v-ng">UDP を閉じたネットワークでは通らない</text>
+        </g>
+        <g data-step="4">
+          <path d="M210,104 H596" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
+          <text x="470" y="96" class="v-label v-mid">② TCP で直接</text>
+        </g>
+        <g data-step="5">
+          <path d="M130,116 V242 H326" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <path d="M520,242 H690 V120" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <text x="282" y="232" class="v-label v-mid">⑤ TLS 443</text>
+          <text x="605" y="232" class="v-label v-mid">中継</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ブラウザは NAT の内側にいる。Media Node は公開の IP を持ち、自分の host の候補（UDP と TCP）だけを出す。</li>
+        <li>最初に試すのは UDP で直接つなぐ経路。遅れが最も小さい。</li>
+        <li>会社のネットワークが UDP を閉じていると、この経路は通らない。</li>
+        <li>次の候補は TCP で直接。少数のポートを開けたネットワークなら通る。</li>
+        <li>443 番しか通らないネットワークでは、TURN が TLS 443 で受けて Media Node へ中継する（品質は最も悪い）。途中の ③ TURN の UDP、④ TURN の TCP 3478 も候補にある。</li>
+      </ol>
+      <figcaption>ICE は通りそうな経路を並行に試し、通った中で最も良いものを選ぶ。TURN は最後の手段</figcaption>
+    </figure>
+    <p>Media Node は公開の IP を持つので <a class="t" href="#g-icelite">ICE Lite</a> で動き、自分の host の候補（UDP と TCP）だけを出します。ブラウザの NAT の外側のアドレスは、Media Node が受けた確認から peer-reflexive の候補として分かります。そのため、直接の経路に STUN のサーバーは要りません。UDP を閉じた会社のネットワークのためには TURN を置きます。443 番しか通らないネットワークでも、TLS の上で RTP を運べば参加できます（品質は最も悪い）。</p>
+        <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/network-traversal.md">network-traversal.md</a> の 3〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0014-ice-strategy.md">ADR-0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0015-turn-coturn-and-ephemeral-credentials.md">0015</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">0013</a>。</div>
+  </section>
+
+  <section class="s" id="failover">
+    <h2>Media Node が落ちたら：5 秒で付け替える</h2>
+    <p>Media Node の障害は避けられません。設計は、会議ごとに予備の Node を決めておき、落ちたら全員を予備へ付け替えます。目標は、音声が 5 秒以内に戻ることです（NFR-004）。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="参加者は Node X とメディアをやり取りしている。t=0 に Node X が落ちる。約 1.5 秒で、その Node で受けている人の半分を超える人が media.stall を送り、障害と判定する。Actor は予備の Node Y に router を用意し、参加者に media.reattach を送る。参加者は Node Y に新しい transport を作り、約 2.8 秒で音声が戻る">
+        <g data-step="1">
+          <rect x="20" y="120" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="144" class="v-mid">参加者</text>
+          <text x="95" y="164" class="v-small v-mid">音声・映像</text>
+          <rect x="325" y="20" width="160" height="56" rx="6" class="v-box v-accent"/>
+          <text x="405" y="44" class="v-mid">Meeting Actor</text>
+          <text x="405" y="64" class="v-small v-mid">epoch 付きで指示</text>
+          <rect x="620" y="60" width="160" height="56" rx="6" class="v-box"/>
+          <text x="700" y="84" class="v-mid">Node X</text>
+          <text x="700" y="104" class="v-small v-mid">いまの Node</text>
+          <rect x="620" y="200" width="160" height="56" rx="6" class="v-box v-muted"/>
+          <text x="700" y="224" class="v-mid">Node Y</text>
+          <text x="700" y="244" class="v-small v-mid">予備（standby）</text>
+          <path d="M170,136 L616,90" class="v-line v-accent"/>
+        </g>
+        <g data-step="2">
+          <path d="M552,88 L568,104 M568,88 L552,104" class="v-cross"/>
+          <text x="700" y="140" class="v-small v-mid v-ng">t=0 Node X が落ちる</text>
+        </g>
+        <g data-step="3">
+          <path d="M60,120 V36 H321" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <text x="190" y="28" class="v-label v-mono v-mid">media.stall</text>
+        </g>
+        <g data-step="4">
+          <path d="M485,64 H590 V212 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="580" y="170" class="v-label v-mono v-end">router.ensure</text>
+        </g>
+        <g data-step="5">
+          <path d="M325,64 H130 V116" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="228" y="56" class="v-label v-mono v-mid">media.reattach</text>
+        </g>
+        <g data-step="6">
+          <path d="M170,166 L616,244" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="400" y="248" class="v-label v-mid v-ok">t≈2.8s 音声が戻る</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>参加者は Node X と音声・映像をやり取りしている。Actor は会議ごとに予備の Node Y を決めてある。</li>
+        <li>t=0、Node X が落ちる。メディアが止まる。</li>
+        <li>t≈1.5 秒、参加者が「1.5 秒何も届かない」と <code>media.stall</code> を送る。その Node で受けている人の半分を超えたら、障害と判定する。届かなければその人たちの回線の問題とみなし、他の人は移さない。</li>
+        <li>t≈1.6 秒、Actor が Node Y に router を用意させる（<code>router.ensure</code>、epoch 付き。<code>media_generation</code> を 1 上げる）。</li>
+        <li>Actor が全員に <code>media.reattach</code> を送る。参加者は古い transport を閉じる。</li>
+        <li>参加者は Node Y に新しい transport を作り、ICE・DTLS をやり直して音声から戻す（t≈2.8 秒）。映像は t≈3.5 秒、話者と共有を先に戻す。</li>
+      </ol>
+      <figcaption>予備を決めておき、音声を映像より先に戻す。予算 5 秒のうち検知が 2 秒、残りを付け替えと余裕に使う</figcaption>
+    </figure>
     <div class="quiz" data-answer="2">
       <p class="q">参加者がつながっている Media Node が落ちました。別の Node へ移るには、どうしますか？</p>
       <div class="opts">
@@ -226,9 +520,9 @@
         <button>新しい Node に新しい transport を作り、ICE と DTLS をやり直す</button>
         <button>TURN が自動で新しい Node へ中継し直すので、何もしない</button>
       </div>
-      <p class="why">ICE restart は、同じ Node のまま参加者の網が変わったとき（Wi-Fi からモバイルへ）の手段です。Node が替わると DTLS の相手も変わるので、新しい transport が要ります（media-server-sfu.md の 9.3 節）。</p>
+      <p class="why">ICE restart は、同じ Node のまま参加者のネットワークが変わったとき（Wi-Fi からモバイルへ）の手段です。Node が替わると DTLS の相手も変わるので、新しい transport が要ります。目標は、音声を 5 秒以内に戻すことです（NFR-004、media-server-sfu.md の 9.3 節）。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/network-traversal.md">network-traversal.md</a> の 3〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0014-ice-strategy.md">ADR-0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0015-turn-coturn-and-ephemeral-credentials.md">0015</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">0013</a>。</div>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/media-server-sfu.md">media-server-sfu.md</a> の 9 節（障害と付け替え）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">ADR-0013</a>。</div>
   </section>
 
   <section class="s" id="audio">
@@ -240,15 +534,41 @@
       <div data-tab="RED"><p><a class="t" href="#g-red">RED</a>（RFC 2198）：1 つのパケットに、今のフレームと前のフレームをそのまま並べる。ブラウザは冗長を 1 つ（distance 1）だけ作る。送出は最大約 2 倍。mediasoup に無いので、フォークで足す。</p></div>
       <div data-tab="NACK"><p><a class="t" href="#g-nack">NACK</a>：失ったパケットの再送を求める。音声では使わない。映像は NACK と RTX（再送）で直す。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="音声のパケット 3 から 6 が並ぶ。各パケットは、今のフレーム（主）と、1 つ前のフレームの写し（RED）を運ぶ。パケット 5 が失われても、パケット 6 の中の写しからフレーム 5 を戻せる。FEC だけなら損失 20% で約 4% が残り、RED と FEC で約 0.8% に減る">
+        <text x="193" y="32" class="v-small v-mid">パケット 3</text>
+        <text x="361" y="32" class="v-small v-mid">パケット 4</text>
+        <text x="529" y="32" class="v-small v-mid v-ng">パケット 5</text>
+        <text x="696" y="32" class="v-small v-mid">パケット 6</text>
+        <rect x="110" y="40" width="670" height="72" rx="6" class="v-box"/>
+        <path d="M277,40 V112 M445,40 V112 M612,40 V112" class="v-line"/>
+        <text x="20" y="70" class="v-small">主</text>
+        <text x="20" y="94" class="v-small">写し（RED）</text>
+        <text x="193" y="70" class="v-mid">フレーム 3</text>
+        <text x="193" y="94" class="v-small v-mid">フレーム 2</text>
+        <text x="361" y="70" class="v-mid">フレーム 4</text>
+        <text x="361" y="94" class="v-small v-mid">フレーム 3</text>
+        <rect x="451" y="46" width="155" height="60" rx="4" class="v-line v-ng v-dash"/>
+        <text x="529" y="70" class="v-mid v-ng">フレーム 5</text>
+        <text x="529" y="94" class="v-small v-mid v-ng">失われた</text>
+        <text x="696" y="70" class="v-mid">フレーム 6</text>
+        <text x="696" y="94" class="v-small v-mid v-ok v-strong">フレーム 5</text>
+        <path d="M696,112 V140 H529 V116" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="612" y="160" class="v-label v-mid v-ok">6 の写しから 5 を戻す</text>
+        <text x="400" y="200" class="v-mid">損失 20% で残る損失：FEC だけなら約 4%</text>
+        <text x="400" y="228" class="v-mid v-ok v-strong">RED distance 1 と FEC を組むと約 0.8%（送出は最大約 2 倍）</text>
+      </svg>
+      <figcaption>再送を待たず、次のパケットに前のフレームを重ねて運ぶ。1 つ落ちても、次が届けば元に戻る</figcaption>
+    </figure>
     <p>大きな会議では、受け手に届ける音声を<strong>声の大きい 3 人まで</strong>に絞ります。100 人を超える会議では、受け手ごとに 3 つの「音声の枠」を持たせ、話している人の音声を枠へ付け替えて送ります（ADR-0057）。</p>
     <div class="quiz" data-answer="1">
       <p class="q">音声で NACK（再送の要求）を使わないのはなぜ？</p>
       <div class="opts">
-        <button>再送を待つとジッタバッファが伸び、遅れの目標（200ms）を食うから</button>
-        <button>Opus が NACK に対応していないから</button>
-        <button>音声は暗号化されているので再送できないから</button>
+        <button>再送を待つとジッタバッファが伸び、遅れを食うから</button>
+        <button data-why="NACK は RTP の層の仕組みで、符号器の種類によりません。この設計でも、映像は NACK と RTX で直します。">Opus の符号器が、NACK による再送に対応しないから</button>
+        <button>SRTP で暗号化した音声は、再送できない仕組みだから</button>
       </div>
-      <p class="why">20ms ごとの音声は、1 往復待つだけで遅れが増えます。FEC と RED で先回りして直し、直せない分は受け手の補間（隠す処理）に任せます（codecs-and-bandwidth-adaptation.md の 4.1 節）。</p>
+      <p class="why">20ms ごとの音声は、1 往復待つだけで遅れの目標（200ms）を食うので、FEC と RED で先回りして直します（codecs-and-bandwidth-adaptation.md の 4.1 節）。NACK は符号器によらない仕組みで、映像では使っているので、Opus が対応しないからではありません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/codecs-and-bandwidth-adaptation.md">codecs-and-bandwidth-adaptation.md</a> の 3・4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0017-opus-dtx-fec-red.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0057-audio-slots-for-large-meetings.md">ADR-0057</a>。</div>
   </section>
@@ -256,18 +576,86 @@
   <section class="s" id="video">
     <h2>映像：符号器・キーフレーム・層</h2>
     <p>映像の符号器は VP8・H.264（どのブラウザも必須）、VP9、AV1 です。映像は差分で圧縮するので、途中から見るには「それだけで描ける」<a class="t" href="#g-keyframe">キーフレーム</a>が要ります。受け手が欲しいときは RTCP の <a class="t" href="#g-pli">PLI</a> で求めます。</p>
-    <pre class="mermaid">flowchart LR
-  S["送り手"] --> L["180p"]
-  S --> M["360p"]
-  S --> H["720p"]
-  L --> F["SFU<br>受け手ごとに 1 本を選ぶ"]
-  M --> F
-  H --> F
-  F -- "720p" --> A["回線の良い受け手"]
-  F -- "180p" --> B["回線の細い受け手"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左は simulcast。送り手が 720p、360p、180p の 3 本を別々に送り、SFU が回線の良い受け手 A に 720p、細い受け手 B に 180p を選ぶ。右は SVC。1 本の流れに S2、S1、S0 の層を重ね、SFU は A にはすべての層を、B には上の層を剥がして S0 だけを送る">
+        <rect x="20" y="20" width="370" height="230" rx="8" class="v-box"/>
+        <text x="205" y="46" class="v-title v-mid">simulcast（既定）：3 本を別々に</text>
+        <rect x="36" y="66" width="184" height="36" rx="6" class="v-box v-accent"/>
+        <text x="128" y="89" class="v-mono v-mid">f 720p · 1,500 kbps</text>
+        <rect x="36" y="112" width="184" height="36" rx="6" class="v-box v-accent"/>
+        <text x="128" y="135" class="v-mono v-mid">h 360p · 500 kbps</text>
+        <rect x="36" y="158" width="184" height="36" rx="6" class="v-box v-accent"/>
+        <text x="128" y="181" class="v-mono v-mid">q 180p · 150 kbps</text>
+        <rect x="266" y="62" width="108" height="56" rx="6" class="v-box v-ok"/>
+        <text x="320" y="86" class="v-mid">受け手 A</text>
+        <text x="320" y="106" class="v-small v-mid">回線が良い</text>
+        <rect x="266" y="146" width="108" height="56" rx="6" class="v-box v-warn"/>
+        <text x="320" y="170" class="v-mid">受け手 B</text>
+        <text x="320" y="190" class="v-small v-mid">回線が細い</text>
+        <path d="M220,84 H262" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <path d="M220,176 H262" class="v-line v-warn v-thick" marker-end="url(#v-arrow-warn)"/>
+        <text x="205" y="230" class="v-small v-mid">SFU が受け手ごとに 1 本を選ぶ</text>
+        <rect x="410" y="20" width="370" height="230" rx="8" class="v-box"/>
+        <text x="595" y="46" class="v-title v-mid">SVC：1 本に層を重ねる</text>
+        <rect x="426" y="66" width="184" height="128" rx="6" class="v-box v-accent"/>
+        <path d="M426,108.7 H610 M426,151.3 H610" class="v-line"/>
+        <text x="518" y="92" class="v-mono v-mid">S2 · 720p</text>
+        <text x="518" y="135" class="v-mono v-mid">S1 · 360p</text>
+        <text x="518" y="178" class="v-mono v-mid">S0 · 180p</text>
+        <rect x="656" y="62" width="108" height="56" rx="6" class="v-box v-ok"/>
+        <text x="710" y="86" class="v-mid">受け手 A</text>
+        <text x="710" y="106" class="v-small v-mid">全部の層</text>
+        <rect x="656" y="146" width="108" height="56" rx="6" class="v-box v-warn"/>
+        <text x="710" y="170" class="v-mid">受け手 B</text>
+        <text x="710" y="190" class="v-small v-mid">S0 だけ</text>
+        <path d="M610,87 H652" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <path d="M610,174 H652" class="v-line v-warn v-thick" marker-end="url(#v-arrow-warn)"/>
+        <text x="595" y="230" class="v-small v-mid">SFU が上の層を剥がすだけ</text>
+      </svg>
+      <figcaption>どちらも SFU は復号しない。simulcast は「別々の 3 本から選ぶ」、SVC は「1 本から上の層を剥がす」</figcaption>
+    </figure>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 226" role="img" aria-label="30 fps の映像のフレームに、T0、T2、T1、T2 の順で時間の層の印が付く。T2 を剥がすと 15 fps、T1 も剥がすと T0 だけの 7.5 fps になる。どの段も残ったフレームだけで復号できる">
+        <text x="198" y="36" class="v-mono v-mid">T0</text>
+        <text x="275" y="36" class="v-mono v-mid">T2</text>
+        <text x="353" y="36" class="v-mono v-mid">T1</text>
+        <text x="430" y="36" class="v-mono v-mid">T2</text>
+        <text x="508" y="36" class="v-mono v-mid">T0</text>
+        <text x="585" y="36" class="v-mono v-mid">T2</text>
+        <text x="663" y="36" class="v-mono v-mid">T1</text>
+        <text x="740" y="36" class="v-mono v-mid">T2</text>
+        <text x="20" y="73" class="v-strong">30 fps</text>
+        <text x="20" y="91" class="v-small">全部の層</text>
+        <rect x="160" y="56" width="620" height="40" rx="4" class="v-box"/>
+        <path d="M237.5,56 V96 M315,56 V96 M392.5,56 V96 M470,56 V96 M547.5,56 V96 M625,56 V96 M702.5,56 V96" class="v-line"/>
+        <circle cx="198" cy="76" r="9" class="v-dot"/>
+        <circle cx="275" cy="76" r="9" class="v-dot"/>
+        <circle cx="353" cy="76" r="9" class="v-dot"/>
+        <circle cx="430" cy="76" r="9" class="v-dot"/>
+        <circle cx="508" cy="76" r="9" class="v-dot"/>
+        <circle cx="585" cy="76" r="9" class="v-dot"/>
+        <circle cx="663" cy="76" r="9" class="v-dot"/>
+        <circle cx="740" cy="76" r="9" class="v-dot"/>
+        <text x="20" y="129" class="v-strong">15 fps</text>
+        <text x="20" y="147" class="v-small">T2 を剥がす</text>
+        <rect x="160" y="112" width="620" height="40" rx="4" class="v-box"/>
+        <path d="M237.5,112 V152 M315,112 V152 M392.5,112 V152 M470,112 V152 M547.5,112 V152 M625,112 V152 M702.5,112 V152" class="v-line"/>
+        <circle cx="198" cy="132" r="9" class="v-dot"/>
+        <circle cx="353" cy="132" r="9" class="v-dot"/>
+        <circle cx="508" cy="132" r="9" class="v-dot"/>
+        <circle cx="663" cy="132" r="9" class="v-dot"/>
+        <text x="20" y="185" class="v-strong">7.5 fps</text>
+        <text x="20" y="203" class="v-small">T0 だけ</text>
+        <rect x="160" y="168" width="620" height="40" rx="4" class="v-box"/>
+        <path d="M237.5,168 V208 M315,168 V208 M392.5,168 V208 M470,168 V208 M547.5,168 V208 M625,168 V208 M702.5,168 V208" class="v-line"/>
+        <circle cx="198" cy="188" r="9" class="v-dot"/>
+        <circle cx="508" cy="188" r="9" class="v-dot"/>
+      </svg>
+      <figcaption>時間の層は「間引き」なので、剥がしてもキーフレームは要らない。だから帯域が減ったら、まず時間の層から下げる</figcaption>
+    </figure>
     <div class="compare">
       <div data-frag><h3><a class="t" href="#g-simulcast">simulcast</a>（既定）</h3><p>送り手が同じ映像を 3 本（180p・360p・720p）別々に符号化して送る。SFU は受け手ごとに 1 本を選ぶ。本を替えるときはキーフレームが要る。VP8 で使う。</p></div>
-      <div data-frag><h3><a class="t" href="#g-svc">SVC</a></h3><p>1 本の流れの中に層を重ねる。<code>L3T3_KEY</code> は空間の層 3・時間の層 3。SFU は層を剥がすだけ。上りが少なく済む。全員が Chromium の会議だけ VP9 で使う。</p></div>
+      <div data-frag><h3><a class="t" href="#g-svc">SVC</a></h3><p>1 本の流れの中に層を重ねる。<code>L3T3_KEY</code> は空間の層 3・時間の層 3。SFU は層を剥がすだけで、上りも少なく済む。空間の層を替えるときは、こちらもキーフレームが要る。全員が Chromium の会議だけ VP9 で使う。</p></div>
     </div>
     <ul>
       <li data-frag><strong>空間の層</strong>は解像度、<strong>時間の層</strong>はフレームの数（7.5・15・30 fps）。時間の層を落とすのにキーフレームは要らないので、まず時間の層から下げます。</li>
@@ -285,21 +673,77 @@
       <div><h3>下り（Media Node → 受け手）</h3><p>Media Node が受け手ごとに推定し、優先度の順に層を配る。足りなければ低い優先度から層を下げ、最後は止めてアバターを出す。</p></div>
     </div>
     <p>何を誰に送るか（購読と上限の層）は Meeting Actor が決め、帯域の中でどの層を送るかは Media Node が決めます。優先度は画面共有 255、ピン留め・話者 200、ギャラリー 100・50 です。</p>
-    <div class="stepper">
-      <ol>
-        <li>受け手の下りが半分に落ちる。Media Node の推定が下がる。</li>
-        <li>割り当ての合計が推定を超えたので、すぐに下げる。まず時間の層、次に空間の層。</li>
-        <li>優先度の低いギャラリーの映像から下がり、載らない映像は止める。</li>
-        <li>音声は映像より先に守る。下り 150 kbps まで落ちても音声は続く（NFR-009）。</li>
-        <li>回線が戻ったら、1 つ上の層の 1.2 倍の推定が 3 秒続いたときに 1 段ずつ上げる。</li>
+    <p>受け手の下りが細ると、何がどの順で削られるかを、例で見ます（幅は目安で、帯域に比例しません）。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 366" role="img" aria-label="受け手の下りの割り当ての例。下り 3 Mbps では音声 3 本、話者の 720p 30 fps、ギャラリーの 360p と 180p。下りが半分になると、話者は 15 fps に時間の層を下げ、ギャラリーは 180p になり、最も低い優先度の映像は止まる。150 kbps では音声 2 本と最も低い映像 1 本だけが残る。回線が戻ると、上の層の 1.2 倍の推定が 3 秒続いたところで、収まる層まで上げる">
+        <g data-step="1">
+          <text x="150" y="32" class="v-small">左ほど先に割り当てる（音声は別枠で先に引く）</text>
+          <text x="20" y="74" class="v-strong">3 Mbps</text>
+          <text x="20" y="94" class="v-small">余裕がある</text>
+          <rect x="150" y="50" width="110" height="56" rx="6" class="v-box v-ok"/>
+          <text x="205" y="74" class="v-mid">音声 3 本</text>
+          <text x="205" y="94" class="v-small v-mid">RED あり</text>
+          <rect x="260" y="50" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="360" y="74" class="v-mid">話者 720p</text>
+          <text x="360" y="94" class="v-small v-mid">30 fps · 優先度 200</text>
+          <rect x="460" y="50" width="170" height="56" rx="6" class="v-box"/>
+          <text x="545" y="74" class="v-mid">ギャラリー 360p</text>
+          <text x="545" y="94" class="v-small v-mid">優先度 100</text>
+          <rect x="630" y="50" width="150" height="56" rx="6" class="v-box"/>
+          <text x="705" y="74" class="v-mid">ギャラリー 180p</text>
+          <text x="705" y="94" class="v-small v-mid">優先度 50</text>
+        </g>
+        <g data-step="2">
+          <text x="20" y="154" class="v-strong">半分に</text>
+          <text x="20" y="174" class="v-small">すぐに下げる</text>
+          <rect x="150" y="130" width="110" height="56" rx="6" class="v-box v-ok"/>
+          <text x="205" y="154" class="v-mid">音声 3 本</text>
+          <text x="205" y="174" class="v-small v-mid">守る</text>
+          <rect x="260" y="130" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="360" y="154" class="v-mid">話者 720p</text>
+          <text x="360" y="174" class="v-small v-mid">15 fps（時間の層から）</text>
+          <rect x="460" y="130" width="170" height="56" rx="6" class="v-box"/>
+          <text x="545" y="154" class="v-mid">ギャラリー 180p</text>
+          <text x="545" y="174" class="v-small v-mid">空間の層も下げる</text>
+          <rect x="630" y="130" width="150" height="56" rx="6" class="v-box v-ng"/>
+          <text x="705" y="154" class="v-mid v-ng">止める</text>
+          <text x="705" y="174" class="v-small v-mid">アバターを出す</text>
+        </g>
+        <g data-step="3">
+          <text x="20" y="234" class="v-strong">150 kbps</text>
+          <text x="20" y="254" class="v-small">最後の砦</text>
+          <rect x="150" y="210" width="230" height="56" rx="6" class="v-box v-ok v-strong"/>
+          <text x="265" y="234" class="v-mid">音声 2 本</text>
+          <text x="265" y="254" class="v-small v-mid">RED を剥がして続ける</text>
+          <rect x="380" y="210" width="200" height="56" rx="6" class="v-box"/>
+          <text x="480" y="234" class="v-mid">映像 1 本</text>
+          <text x="480" y="254" class="v-small v-mid">最も低い層 S0・T0</text>
+          <rect x="580" y="210" width="200" height="56" rx="6" class="v-box v-ng"/>
+          <text x="680" y="234" class="v-mid v-ng">ほかの映像</text>
+          <text x="680" y="254" class="v-small v-mid">止める</text>
+        </g>
+        <g data-step="4">
+          <text x="20" y="314" class="v-strong">戻る</text>
+          <text x="20" y="334" class="v-small">ゆっくり上げる</text>
+          <rect x="150" y="290" width="630" height="56" rx="6" class="v-box v-ok"/>
+          <text x="465" y="314" class="v-mid">上の層の 1.2 倍の推定が 3 秒続いたら、収まる層まで上げる</text>
+          <text x="465" y="334" class="v-small v-mid">上げた後 10 秒は、同じ映像をもう一度上げない</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>下り 3 Mbps。音声を別枠で先に引き、残りを優先度の高い順に、上限の層まで配る。</li>
+        <li>受け手の下りが半分に落ちる。割り当ての合計が推定を超えたので、すぐに下げる。まず時間の層、次に空間の層。優先度の低いギャラリーの映像から下がり、載らない映像は止める。</li>
+        <li>下り 150 kbps。音声は映像より先に守る。RED を剥がした音声 2 本と、最も低い映像 1 本だけを残す（NFR-009）。</li>
+        <li>回線が戻ったら、上の層の 1.2 倍の推定が 3 秒続いたときに、収まるいちばん上の層まで上げる。行き来を防ぐため、下げは速く、上げは遅く。</li>
       </ol>
-    </div>
+      <figcaption>低い優先度の映像から「時間の層 → 空間の層 → 止める」の順に削る。音声は最後まで残す</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/codecs-and-bandwidth-adaptation.md">codecs-and-bandwidth-adaptation.md</a> の 6 節（mediasoup の <code>priority</code> は「高い順に満たす」ではない点に注意）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0019-bandwidth-estimation-and-layer-allocation.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0011-forwarding-and-layer-selection.md">ADR-0011</a>。</div>
   </section>
 
   <section class="s" id="signaling">
     <h2>シグナリングと Meeting Actor</h2>
-    <p>メディアの経路とは別に、参加・ミュート・待合室などの「会議の状態」を扱う経路があります。これが<a class="t" href="#g-signaling">シグナリング</a>で、WebSocket の上の JSON です。状態の正本は、会議ごとに 1 つだけ動く <a class="t" href="#g-actor">Meeting Actor</a> のメモリにあります。</p>
+    <p>メディアの経路とは別に、参加・ミュート・待合室などの「会議の状態」を扱う経路があります。これが<a class="t" href="#g-signaling">シグナリング</a>で、WebSocket の上の JSON です。ブラウザの WebSocket は、入口の Gateway が受けます。状態の正本は、会議ごとに 1 つだけ動く <a class="t" href="#g-actor">Meeting Actor</a> のメモリにあります。</p>
     <pre class="mermaid">sequenceDiagram
   participant C as ブラウザ
   participant API as API
@@ -315,24 +759,91 @@
   A->>N: epoch 付きの指示</pre>
     <ul>
       <li data-frag>状態の変化は <code>evt</code> として <code>(epoch, seq)</code> 付きで配ります。音量や字幕のような落としてよいものは <code>eph</code>（seq なし）です。</li>
-      <li data-frag>Actor の持ち主は Valkey の<a class="t" href="#g-lease">リース</a>（TTL 6 秒）で決め、取るたびに <a class="t" href="#g-epoch">epoch</a> を 1 増やします。</li>
+      <li data-frag>Actor の持ち主は Valkey（Redis 互換のインメモリのストア）の<a class="t" href="#g-lease">リース</a>（TTL 6 秒）で決め、取るたびに <a class="t" href="#g-epoch">epoch</a> を 1 増やします。</li>
       <li data-frag>Actor が止まっても、Media Node は最後の指示のまま転送を続けます。<strong>制御が止まってもメディアは止めない</strong>のが原則です。</li>
     </ul>
-    <div class="quiz" data-answer="2">
-      <p class="q">網の分断で、古い Actor（epoch 6）と新しい Actor（epoch 7）が同時に動きました。古い Actor の指示が Media Node に届くと？</p>
-      <div class="opts">
-        <button>後から届いた方が勝つ</button>
-        <button>Media Node は見た最大の epoch（7）より小さい指示を <code>stale_epoch</code> で拒む</button>
-        <button>Valkey のリースを確かめてから実行する</button>
-      </div>
-      <p class="why">epoch は<a class="t" href="#g-fencing">フェンシング</a>の番号です。Media Node・Gateway・Aurora は古い epoch の書き込みを拒みます。Media Node は制御の側に問い合わせません（ADR-0007）。</p>
-    </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#ordering">Slack</a>：チャンネルごとの連番 seq をすべての操作に振り、受け手は「直前 + 1 か」だけで欠けに気づきます</li>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：ワークスペースに 1 本の sync_id を振ります。権限で絞ると番号が飛ぶので、{from, to} の範囲で欠けのなさを示します</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/signaling-and-meetings.md">signaling-and-meetings.md</a> の 5〜7・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0008-signaling-protocol.md">0008</a>。</div>
+  </section>
+
+  <section class="s" id="fencing">
+    <h2>Actor が止まったら：リースと epoch</h2>
+    <p>Actor Host が落ちても、Valkey のリースが切れれば別の Host が会議を引き継ぎます。危ないのは、古い持ち主が「まだ自分が持ち主だ」と思って指示を出し続ける場合です。これを epoch で止めます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="Actor Host A が epoch 6 で Valkey のリースを更新している。A が Valkey と分断され、約 6 秒でリースが切れる。Actor Host B が epoch 7 でリースを取り、Media Node に epoch 7 の指示を送る。古い A が epoch 6 の指示を送ると、Media Node は stale_epoch で拒む。この間もメディアは流れ続ける">
+        <g data-step="1">
+          <rect x="20" y="30" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="54" class="v-mid">Actor Host A</text>
+          <text x="95" y="74" class="v-small v-mid">epoch 6</text>
+          <rect x="325" y="30" width="150" height="56" rx="6" class="v-box v-accent"/>
+          <text x="400" y="54" class="v-mid">Valkey のリース</text>
+          <text x="400" y="74" class="v-small v-mid">TTL 6 秒</text>
+          <rect x="630" y="30" width="150" height="56" rx="6" class="v-box v-muted"/>
+          <text x="705" y="54" class="v-mid">Actor Host B</text>
+          <text x="705" y="74" class="v-small v-mid">待機</text>
+          <rect x="310" y="220" width="180" height="56" rx="6" class="v-box"/>
+          <text x="400" y="244" class="v-mid">Media Node</text>
+          <text x="400" y="264" class="v-small v-mid">見た最大の epoch を覚える</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,58 H321" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="247" y="50" class="v-label v-mid">更新 · epoch 6</text>
+        </g>
+        <g data-step="3">
+          <path d="M112,110 L124,122 M124,110 L112,122" class="v-cross"/>
+          <text x="134" y="121" class="v-small v-ng">t=0 Valkey と分断</text>
+        </g>
+        <g data-step="4">
+          <path d="M630,58 H479" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="553" y="50" class="v-label v-mid">epoch 7 で取る</text>
+        </g>
+        <g data-step="5">
+          <path d="M705,86 V248 H494" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="600" y="240" class="v-label v-mid v-ok">epoch 7 の指示</text>
+        </g>
+        <g data-step="6">
+          <path d="M95,86 V248 H262" class="v-line v-ng v-dash"/>
+          <path d="M272,240 L288,256 M288,240 L272,256" class="v-cross"/>
+          <text x="180" y="240" class="v-label v-mid v-ng">epoch 6 の指示</text>
+          <text x="190" y="274" class="v-mono v-mid v-ng">stale_epoch で拒む</text>
+        </g>
+        <g data-step="7">
+          <text x="400" y="304" class="v-mid v-ok v-strong">この間も、メディアは最後の指示のまま流れ続ける</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>会議の持ち主は Valkey のリースで決める。リースを取るたびに epoch を 1 増やす。</li>
+        <li>Actor Host A が epoch 6 でリースを持ち、更新し続けている。</li>
+        <li>t=0、A が Valkey と分断される。A は更新できないと 4.5 秒で自分で止まる。参加者の画面には「一部の操作が遅れています」と出る。</li>
+        <li>t≈6 秒でリースの TTL が切れ、Host B が epoch 7 で取る。スナップショットと Aurora の記録を読み、全員から状態を集めて突き合わせる。</li>
+        <li>B が epoch 7 で Media Node に指示を出し直し、会議の状態に合わせる。主催者の操作は t≈8 秒で効くようになる（目標 10 秒以内）。</li>
+        <li>時計のずれなどで古い A が epoch 6 の指示を送っても、Media Node は見た最大の epoch（7）より小さいので拒む。Gateway と Aurora も同じ。</li>
+        <li>制御が入れ替わる間も、Media Node は最後の指示のまま転送を続ける。</li>
+      </ol>
+      <figcaption>epoch は持ち主の世代の番号。受け手の側が「見た最大より古い番号」を拒むので、持ち主が 2 人いても壊れない</figcaption>
+    </figure>
+    <div class="quiz" data-answer="2">
+      <p class="q">ネットワークの分断で、古い Actor（epoch 6）と新しい Actor（epoch 7）が同時に動きました。古い Actor の指示が Media Node に届くと？</p>
+      <div class="opts">
+        <button>後から Media Node に届いた指示が勝つ</button>
+        <button>見た最大より小さい epoch の指示を拒む</button>
+        <button data-why="Media Node は Valkey にもリースにも問い合わせません。手元で見た最大の epoch と比べるだけです。">Valkey のリースを確かめてから実行する</button>
+      </div>
+      <p class="why">epoch は<a class="t" href="#g-fencing">フェンシング</a>の番号で、Media Node は見た最大の epoch（7）より小さい指示を <code>stale_epoch</code> で拒みます（Gateway と Aurora も同じ）。Media Node は制御の側に問い合わせないので、リースを確かめてから実行することはしません（ADR-0007）。</p>
+    </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../uber/docs/primer/index.html#fencing">Uber</a>：ドライバーごとの assignment_epoch を確定の瞬間に正本の DB と比べ、遅れた索引から出た古い割り当ての提案を拒みます</li>
+      <li><a href="../../../figma/docs/primer/index.html#fence">Figma</a>：ジャーナルへの書き込みを「フェンスの epoch が自分と同じ」を条件にした 1 つのトランザクションにし、古い持ち主の書き込みを失敗させます</li>
+    </ul></aside>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/signaling-and-meetings.md">signaling-and-meetings.md</a> の 10・12 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">ADR-0007</a>。</div>
   </section>
 
   <section class="s" id="safety">
     <h2>会議の荒らしと、待合室・パスコード</h2>
-    <p>2020 年、会議の URL や番号が漏れて知らない人が入り込み、会議を荒らす事件が相次ぎました（「Zoombombing」）。本家は 2020-09-27 から、<a class="t" href="#g-waitingroom">待合室</a>かパスコードのどちらかを必ず有効にしています。設計も同じ規則を DB の CHECK で守ります。</p>
+    <p>2020 年、会議の URL や番号が漏れて知らない人が入り込み、会議を荒らす事件が相次ぎました（「Zoombombing」）。本家は 2020-09-27 から、<a class="t" href="#g-waitingroom">待合室</a>かパスコードのどちらかを必ず有効にしています。設計も同じ規則を、会議を保存する時は DB の CHECK で、人が入る時は最後の検査で守ります。</p>
     <pre class="mermaid">flowchart LR
   J["URL か番号で入る"] --> K{"URL に参加の鍵がある"}
   K -- "いいえ" --> P["パスコードを入れる<br>誤りの回数を制限"]
@@ -344,17 +855,40 @@
     <ul>
       <li data-frag><strong>会議の番号は秘密ではない。</strong>画面に出し、電話でも読み上げます。11 桁の乱数でも、有効な番号が多ければ推測で当たります（S3 の見込みで 1 回あたり約 1/9,000）。だから番号だけでは入れない形にします。</li>
       <li data-frag><strong><a class="t" href="#g-joinkey">参加の鍵</a></strong>（128 ビット）は URL の <code>#k=</code> に置きます。フラグメントはサーバーへ送られないので、アクセスログや <code>Referer</code> に残りません。</li>
+    </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="参加の URL を 3 つに分けた図。https の後のドメインと、/j/ の後の 11 桁の会議の番号はサーバーへ送られ、アクセスログや Referer に残る。#k= の後の参加の鍵はフラグメントなのでサーバーへ送られず、ブラウザの JavaScript が読んで参加の要求の本文で送る">
+        <rect x="20" y="40" width="250" height="48" rx="6" class="v-box"/>
+        <text x="145" y="69" class="v-mono v-mid">https://&lt;brand&gt;.&lt;domain&gt;</text>
+        <rect x="270" y="40" width="200" height="48" rx="6" class="v-box"/>
+        <text x="370" y="69" class="v-mono v-mid">/j/12345678901</text>
+        <rect x="470" y="40" width="310" height="48" rx="6" class="v-box v-ok v-strong"/>
+        <text x="625" y="69" class="v-mono v-mid">#k=&lt;参加の鍵&gt;</text>
+        <text x="370" y="28" class="v-small v-mid">会議の番号（秘密ではない）</text>
+        <text x="625" y="28" class="v-small v-mid">フラグメント（128 ビット）</text>
+        <path d="M245,88 V140" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M625,88 V140" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="20" y="144" width="450" height="56" rx="6" class="v-box v-warn"/>
+        <text x="245" y="168" class="v-mid">サーバーへ送られる</text>
+        <text x="245" y="188" class="v-small v-mid">アクセスログ・Referer に残る</text>
+        <rect x="490" y="144" width="290" height="56" rx="6" class="v-box v-ok"/>
+        <text x="635" y="168" class="v-mid">ブラウザだけが読む</text>
+        <text x="635" y="188" class="v-small v-mid">参加の要求の本文で送る</text>
+      </svg>
+      <figcaption>番号は見えてよい。推測できない鍵はフラグメントに置くので、ログにも Referer にも残らない</figcaption>
+    </figure>
+    <ul>
       <li data-frag><strong>パスコード</strong>は既定 6 桁の数字です（電話の押しボタンで入れるため）。弱いので、誤りの回数の流量の制限と組みます。</li>
       <li data-frag>主催者が退出させた人は、主催者が許すまで同じ会議に戻れません（ban）。荒らしには「活動の一時停止」で全員の映像・音声・共有・チャットを 1 回の操作で止めます。</li>
     </ul>
     <div class="quiz" data-answer="3">
       <p class="q">参加の鍵の入った URL を持つ人は、何を省けますか？</p>
       <div class="opts">
-        <button>パスコードと待合室の両方</button>
-        <button>待合室だけ</button>
-        <button>パスコードの入力だけ。待合室は省けない</button>
+        <button data-why="URL は転送で漏れるので、URL を持つことは身元になりません。待合室は省けません。">パスコードの入力と待合室の両方</button>
+        <button>待合室だけ。パスコードは入力する</button>
+        <button>パスコードの入力だけ</button>
       </div>
-      <p class="why">URL は転送で漏れます。待合室を省けるのは、同じ組織のログインや主催者の招待など「身元」で判定できる人だけです（ADR-0031）。</p>
+      <p class="why">参加の鍵が省くのはパスコードの入力だけで、待合室を省けるのは、同じ組織のログインや主催者の招待など「身元」で判定できる人だけです（ADR-0031）。URL は転送で漏れるので、URL を持つことを身元とみなして両方を省くことはしません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/meeting-security.md">meeting-security.md</a> の 3〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0006-meeting-id-and-join-url.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0031-waiting-room-and-passcode-rules.md">0031</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0033-join-rate-limits-and-enumeration-defense.md">0033</a>。</div>
   </section>
@@ -362,33 +896,64 @@
   <section class="s" id="e2ee">
     <h2>暗号化：ホップごとと E2EE</h2>
     <p>「暗号化している」には 2 つの意味があります。SFU を通す会議では、この違いが機能の可否を決めます。</p>
-    <pre class="mermaid">flowchart LR
-  subgraph HOP["ホップごと（既定）"]
-    A1["端末"] -- "SRTP" --> N1["Media Node<br>中身を平文で扱える<br>録画・字幕ができる"]
-    N1 -- "SRTP" --> B1["端末"]
-  end
-  subgraph E2E["E2EE"]
-    A2["端末"] -- "SFrame と SRTP" --> N2["Media Node<br>中身は読めない<br>ヘッダーで層を選ぶ"]
-    N2 -- "SFrame と SRTP" --> B2["端末"]
-    A2 -. "MLS で鍵を共有" .- B2
-  end</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="左はホップごとの暗号化。端末と Media Node の間を SRTP で包むが、Media Node はパケットの中のメディアを平文で扱うので、録画や字幕ができる。右は E2EE。端末どうしが MLS で鍵を共有し、メディアを SFrame で暗号化してから SRTP で包む。Media Node はヘッダーしか読めず、層の選択だけをする">
+        <rect x="20" y="20" width="370" height="276" rx="8" class="v-box v-warn"/>
+        <text x="205" y="46" class="v-title v-mid">ホップごと（既定）</text>
+        <rect x="36" y="96" width="76" height="44" rx="6" class="v-box"/>
+        <text x="74" y="123" class="v-mid">端末</text>
+        <rect x="142" y="96" width="126" height="44" rx="6" class="v-box v-warn v-strong"/>
+        <text x="205" y="123" class="v-mid">Media Node</text>
+        <rect x="298" y="96" width="76" height="44" rx="6" class="v-box"/>
+        <text x="336" y="123" class="v-mid">端末</text>
+        <path d="M112,118 H138" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M268,118 H294" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="205" y="172" class="v-small v-mid">SRTP で包む（鍵は端末と Node）</text>
+        <rect x="36" y="182" width="338" height="44" rx="6" class="v-box"/>
+        <path d="M150,182 V226" class="v-line"/>
+        <text x="93" y="209" class="v-small v-mid">RTP ヘッダー</text>
+        <text x="262" y="209" class="v-mid v-warn">メディア（Node で平文）</text>
+        <text x="205" y="256" class="v-mid">Node が中身を扱える</text>
+        <text x="205" y="280" class="v-mid v-warn v-strong">録画・字幕ができる</text>
+        <rect x="410" y="20" width="370" height="276" rx="8" class="v-box v-ok"/>
+        <text x="595" y="46" class="v-title v-mid">E2EE（選べる）</text>
+        <path d="M464,96 C464,72 722,72 722,96" class="v-line v-ok v-dash"/>
+        <text x="593" y="70" class="v-label v-mid v-ok">MLS で鍵を共有</text>
+        <rect x="426" y="96" width="76" height="44" rx="6" class="v-box"/>
+        <text x="464" y="123" class="v-mid">端末</text>
+        <rect x="532" y="96" width="126" height="44" rx="6" class="v-box"/>
+        <text x="595" y="123" class="v-mid">Media Node</text>
+        <rect x="684" y="96" width="76" height="44" rx="6" class="v-box"/>
+        <text x="722" y="123" class="v-mid">端末</text>
+        <path d="M502,118 H528" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M658,118 H680" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="595" y="172" class="v-small v-mid">SRTP の中に SFrame（鍵は参加者だけ）</text>
+        <rect x="426" y="182" width="338" height="44" rx="6" class="v-box"/>
+        <path d="M540,182 V226" class="v-line"/>
+        <text x="483" y="209" class="v-small v-mid">ヘッダー（平文）</text>
+        <text x="652" y="209" class="v-mid v-ok">SFrame（読めない）</text>
+        <text x="595" y="256" class="v-mid">Node はヘッダーで層を選ぶだけ</text>
+        <text x="595" y="280" class="v-mid v-ok v-strong">サーバーも中身を読めない</text>
+      </svg>
+      <figcaption>違いは「Node が中身を読めるか」。読めるから録画・字幕ができ、読めないから E2EE になる。両方は同時に取れない</figcaption>
+    </figure>
     <div class="compare">
       <div data-frag><h3>ホップごと（既定）</h3><p>DTLS-SRTP。端末と Media Node の間を暗号化する。Media Node は中身を平文で扱えるので、録画・字幕ができる。</p></div>
       <div data-frag><h3><a class="t" href="#g-e2ee">E2EE</a>（選べる）</h3><p>端末が符号化の後のフレームを <a class="t" href="#g-sframe">SFrame</a> で暗号化し、さらに SRTP で包む。鍵は <a class="t" href="#g-mls">MLS</a> で参加者だけが共有し、サーバーは持たない。</p></div>
     </div>
     <ul>
       <li data-frag>SFU は中身を読めなくても、RTP のヘッダーと拡張（<code>rid</code>、音量、<a class="t" href="#g-dd">Dependency Descriptor</a>）で層を選び、話者を見分けます。<strong>誰がいつ話したかは、サーバーに見えます</strong>。</li>
-      <li data-frag>参加者が抜けたら、2 秒以内に MLS の鍵を替え、抜けた人は以後のメディアを復号できません（NFR-008）。</li>
+      <li data-frag>参加者が抜けたら、MLS の鍵を替えます（目標は 2 秒以内）。抜けた人は、替えた後のメディアを復号できません（NFR-008）。</li>
       <li data-frag>全員の画面の「セキュリティのコード」が一致すれば、サーバーによるすり替えが無いと確かめられます。</li>
     </ul>
     <div class="quiz" data-answer="3">
       <p class="q">E2EE の会議で、使えるものはどれ？</p>
       <div class="opts">
-        <button>クラウド録画</button>
-        <button>日本語のライブ字幕</button>
-        <button>話している人の表示（話者の検出）</button>
+        <button>サーバーで作るクラウド録画</button>
+        <button data-why="字幕はサーバーが音声を認識して作ります。E2EE ではサーバーが音声を復号できないので使えません。">日本語のライブ字幕と文字起こし</button>
+        <button>話している人の表示</button>
       </div>
-      <p class="why">録画・字幕・電話からの参加・個別のチャットは、サーバーが中身に触れるので使えません。話者の検出は平文の音量のヘッダー拡張で動きます（e2ee.md の 12 節）。</p>
+      <p class="why">話者の検出は、暗号化されない音量のヘッダー拡張で動くので使えます（e2ee.md の 12 節）。録画と字幕は、サーバーが中身に触れて作るので使えません（電話からの参加・個別のチャットも同じ）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/e2ee.md">e2ee.md</a> の 3〜12 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0028-sframe-encoded-transform-and-dependency-descriptor.md">0028</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0030-security-code-and-e2ee-feature-limits.md">0030</a>。</div>
   </section>
@@ -396,14 +961,71 @@
   <section class="s" id="recording">
     <h2>録画・字幕と同意</h2>
     <p>録画と文字起こしの部品は、SFU から見ると「受け手の 1 人」です。参加者の一覧には出ませんが、動いている間は全員の画面に消せない表示を出します。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 356" role="img" aria-label="主催者が録画を始め、Meeting Actor が判定して全員に録画中を表示する。同意するまでマイクとカメラは止まる。Media Node は producer ごとの RTP を Recorder に送り、Recorder は 10 秒の区切りで S3 に書く。会議の後に Composer が S3 から読んで合成し、1 本の mp4 にする">
+        <g data-step="1">
+          <rect x="20" y="30" width="130" height="56" rx="6" class="v-box"/>
+          <text x="85" y="54" class="v-mid">主催者</text>
+          <text x="85" y="74" class="v-small v-mid">録画を始める</text>
+          <rect x="220" y="30" width="170" height="56" rx="6" class="v-box v-accent"/>
+          <text x="305" y="54" class="v-mid">Meeting Actor</text>
+          <text x="305" y="74" class="v-small v-mid">開始を判定する</text>
+          <rect x="470" y="30" width="150" height="56" rx="6" class="v-box"/>
+          <text x="545" y="54" class="v-mid">参加者全員</text>
+          <text x="545" y="74" class="v-small v-mid">画面に表示</text>
+          <rect x="20" y="170" width="130" height="56" rx="6" class="v-box"/>
+          <text x="85" y="194" class="v-mid">Media Node</text>
+          <text x="85" y="214" class="v-small v-mid">SFU</text>
+          <rect x="220" y="170" width="170" height="56" rx="6" class="v-box"/>
+          <text x="305" y="194" class="v-mid">Recorder</text>
+          <text x="305" y="214" class="v-small v-mid">受け手の 1 人として受ける</text>
+          <rect x="470" y="170" width="150" height="56" rx="6" class="v-box v-muted"/>
+          <text x="545" y="194" class="v-mid">S3</text>
+          <text x="545" y="214" class="v-small v-mid">生の RTP</text>
+          <rect x="470" y="280" width="150" height="56" rx="6" class="v-box"/>
+          <text x="545" y="304" class="v-mid">Composer</text>
+          <text x="545" y="324" class="v-small v-mid">復号・合成</text>
+          <rect x="650" y="280" width="130" height="56" rx="6" class="v-box v-ok"/>
+          <text x="715" y="304" class="v-mid">mp4 が 1 本</text>
+          <text x="715" y="324" class="v-small v-mid">録画の完成</text>
+        </g>
+        <g data-step="2">
+          <path d="M150,58 H216" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="183" y="50" class="v-label v-mid">開始</text>
+        </g>
+        <g data-step="3">
+          <path d="M390,58 H466" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="428" y="50" class="v-label v-mid">録画中</text>
+          <text x="545" y="110" class="v-small v-mid v-warn">同意するまで</text>
+          <text x="545" y="128" class="v-small v-mid v-warn">マイク・カメラ・共有は止まる</text>
+        </g>
+        <g data-step="4">
+          <path d="M150,198 H216" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="183" y="190" class="v-label v-mid">RTP</text>
+        </g>
+        <g data-step="5">
+          <path d="M390,198 H466" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="428" y="190" class="v-label v-mid">10 秒ごと</text>
+        </g>
+        <g data-step="6">
+          <path d="M545,226 V276" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="557" y="256" class="v-label">会議の後</text>
+        </g>
+        <g data-step="7">
+          <path d="M620,308 H646" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>録画に関わる部品。Recorder と Composer は参加者の一覧に出ない。</li>
         <li>主催者が録画を始める。Actor が開始の判定（E2EE なら拒否、組織の設定、役割、容量）をする。</li>
         <li>全員に「録画中」を表示する。同意していない人は、同意するまでマイク・カメラ・共有を始められない。</li>
-        <li>Recorder が producer ごとの生の RTP を 10 秒の区切りで S3 に書く（会議の間は合成しない）。</li>
-        <li>会議の後に Composer が、復号・合成して 1 本の動画（mp4）にする。<a class="t" href="#g-mcu">MCU</a> の処理を、遅れの許される後処理に回した形。</li>
+        <li>Recorder は SFU から見ると受け手の 1 人。表示を出したと知らせてきた人の分だけ、producer ごとの生の RTP を受ける。</li>
+        <li>Recorder が 10 秒の区切りで S3 に書く。会議の間は合成しない。</li>
+        <li>会議の後に Composer が S3 から読み、復号・合成する。<a class="t" href="#g-mcu">MCU</a> の処理を、遅れの許される後処理に回した形。</li>
+        <li>1 本の動画（mp4）ができる。</li>
       </ol>
-    </div>
+      <figcaption>会議の間は「受けて書くだけ」。重い合成は、遅れの許される会議の後に回す</figcaption>
+    </figure>
     <p>字幕は Transcriber が音声を受け、<a class="t" href="#g-asr">ASR</a>（S1 は Amazon Transcribe の ja-JP）へ話者ごとに流します。流れが話者ごとなので、話者の名前は必ず合います。日本語の正確さは<a class="t" href="#g-cer">CER</a>（文字の誤り率）15% 以下を目標にしますが、まだ<strong>未検証</strong>です。</p>
     <div class="callout warn"><span class="label">法務の確認待ち</span>録画・文字起こしの同意の取り方と、同意しない人の扱い（L3）、サーバーが内容に触れてよい範囲（L2）、外部の音声認識の事業者への委託（L6）は結論が出ていません。設計は「同意するまで話せない」を既定にし、文言を差し替えられる形にしています。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/recording-and-transcription.md">recording-and-transcription.md</a> の 3〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0025-recording-per-track-capture-and-offline-compose.md">ADR-0025</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0027-capture-consent-and-indicators.md">0027</a>。</div>
@@ -420,13 +1042,70 @@
       <tr><td>pps</td><td>1 秒あたりのパケットの数。映像 1 本で約 160、音声 1 本で 50。Media Node 1 台の上限は負荷試験で決める（初期の見積もりでは帯域より先に consumer の数と CPU で決まる）</td></tr>
       <tr><td>K8</td><td>参加者・分あたりのメディアの配信の費用。S1 で 0.20 円以下が目標</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="上は音声の MOS の物差し。1 から 5 のうち、損失 20% の回線でも 3.0 以上を目標にする。下は会議の費用の内訳。約 8 割が SFU からインターネットへの送出で、残りがその他。送出がピーク 10 Gbps を 4 週続けて超えたら Edge の構築を始め、参加者・分あたりの配信の費用は S1 で 0.20 円以下を目標にする">
+        <text x="20" y="62" class="v-strong">音声の MOS</text>
+        <rect x="180" y="40" width="300" height="36" rx="4" class="v-box v-muted"/>
+        <text x="330" y="63" class="v-small v-mid">3.0 未満</text>
+        <rect x="480" y="40" width="300" height="36" rx="4" class="v-box v-ok v-strong"/>
+        <text x="630" y="63" class="v-mid v-ok">損失 20% でも 3.0 以上</text>
+        <text x="186" y="96" class="v-small v-mid">1</text>
+        <text x="330" y="96" class="v-small v-mid">2</text>
+        <text x="480" y="96" class="v-small v-mid">3</text>
+        <text x="630" y="96" class="v-small v-mid">4</text>
+        <text x="772" y="96" class="v-small v-mid">5</text>
+        <text x="20" y="152" class="v-strong">会議の費用</text>
+        <rect x="180" y="130" width="480" height="36" rx="4" class="v-box v-warn v-strong"/>
+        <text x="420" y="153" class="v-mid">SFU からインターネットへの送出（約 8 割）</text>
+        <rect x="660" y="130" width="120" height="36" rx="4" class="v-box v-muted"/>
+        <text x="720" y="153" class="v-small v-mid">その他</text>
+        <text x="480" y="200" class="v-small v-mid">送出がピーク 10 Gbps を 4 週続けて超えたら、自前の機器の Edge を作り始める</text>
+        <text x="480" y="226" class="v-small v-mid">参加者・分あたりの配信の費用（K8）は S1 で 0.20 円以下</text>
+      </svg>
+      <figcaption>品質は回線を劣化させた条件での数値で、費用は送出の量で決まる。どちらも「誰に、どの品質を、何本送るか」で動く</figcaption>
+    </figure>
     <p>会議の費用の約 8 割は、SFU からインターネットへの送出です。クラウドの転送の料金が高いので、送出が一定の量（ピーク 4 週続けて 10 Gbps）を超えたら、自前の機器を置く <a class="t" href="#g-edge">Edge</a> の構築を始めます。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../youtube/docs/primer/index.html#qoe">YouTube</a>：視聴者が離れる「始まらない・止まる・画質が悪い」を、開始の時間・再バッファの割合・平均の VMAF として、プレイヤーで数えます</li>
+      <li><a href="../../../datadog/docs/primer/index.html#slo">Datadog</a>：SLO を長い窓と短い窓のバーンレートの両方で見て、短い揺れでは鳴らさず、続く悪化だけで鳴らします</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/observability.md">observability.md</a> の 3・4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/capacity.md">capacity.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0052-media-slis-and-mos-estimation.md">ADR-0052</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0050-disaster-recovery-and-edge-migration.md">0050</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0053-capacity-model-cost-target-and-load-bots.md">0053</a>。SLO の読み方は<a href="../../../../docs/primer/index.html#slo">共通の資料</a>へ。</div>
+  </section>
+
+  <section class="s" id="state">
+    <h2>会議の状態はどこにあるか</h2>
+    <p><strong>会議の中の状態（誰がミュートか、誰が話者か）は DB にありません。</strong>正本は Meeting Actor のメモリで、DB には失ってはならない変更（退出させた、会議の終わり、ロック、役割、待合室の設定など）だけを先に書きます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="会議の中の状態の置き場所。正本は Meeting Actor のメモリにあり、ミュート、話者、挙手、待合室を持つ。Valkey には変化があれば 500ms ごとにスナップショットを書く。Aurora には、退出させた、会議の終わり、ロック、役割、待合室の設定など失ってはならない変更だけを先に書く。Media Node と Recorder は Aurora に直接つながらない">
+        <rect x="20" y="40" width="240" height="150" rx="8" class="v-box v-accent v-strong"/>
+        <text x="140" y="68" class="v-title v-mid">Meeting Actor のメモリ</text>
+        <text x="140" y="104" class="v-mid">ミュート・映像の有無</text>
+        <text x="140" y="130" class="v-mid">話者・挙手・待合室</text>
+        <text x="140" y="166" class="v-small v-mid">状態の正本</text>
+        <rect x="300" y="40" width="200" height="150" rx="8" class="v-box"/>
+        <text x="400" y="68" class="v-title v-mid">Valkey</text>
+        <text x="400" y="104" class="v-mid">スナップショット</text>
+        <text x="400" y="130" class="v-mid">500ms ごと</text>
+        <text x="400" y="166" class="v-small v-mid">変化があるときだけ書く</text>
+        <rect x="540" y="40" width="240" height="150" rx="8" class="v-box v-ok"/>
+        <text x="660" y="68" class="v-title v-mid">Aurora（DB）</text>
+        <text x="660" y="104" class="v-mid">退出させた・終わり・ロック</text>
+        <text x="660" y="130" class="v-mid">役割・待合室の設定</text>
+        <text x="660" y="166" class="v-small v-mid">失ってはならない変更だけ</text>
+        <path d="M260,115 H296" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <path d="M140,190 V222 H660 V194" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <text x="400" y="214" class="v-label v-mid v-ok">先に書いてから全員に配る</text>
+        <rect x="20" y="252" width="760" height="44" rx="6" class="v-box v-muted"/>
+        <text x="400" y="279" class="v-mid">Media Node・Recorder などメディアの部品は、Aurora に直接つながらない</text>
+      </svg>
+      <figcaption>DB に入るのは「失ってはならない変更」だけ。ミュートや話者のような刻々の状態は Actor のメモリが正本</figcaption>
+    </figure>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/signaling-and-meetings.md">signaling-and-meetings.md</a> の 5.4 節（Actor の処理の順序）と 10.1 節（スナップショット）。</div>
   </section>
 
   <section class="s" id="datamodel">
     <h2>データモデルの読み方</h2>
-    <p>全部で 68 表ありますが、核は次の数個です。組織に属する表は主キーの先頭に <code>org_id</code> を持ち、FORCE RLS で分けます（<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>）。</p>
+    <p>全部で 69 表ありますが、核は次の数個です。組織に属する表は主キーの先頭に <code>org_id</code> を持ち、FORCE RLS で分けます（<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>）。</p>
     <p>まず meetings と meeting_instances の 2 つの表から見てください。会議と、実際に集まった 1 回の開催です。</p>
     <pre class="mermaid">erDiagram
   organizations ||--o{ users : "has"
@@ -463,7 +1142,6 @@
     text status
   }</pre>
     <ul>
-      <li><strong>会議の中の状態（誰がミュートか、誰が話者か）は DB にありません。</strong>正本は Meeting Actor のメモリで、DB には失ってはならない変更（退出させた、ロック、役割、同意）だけを先に書きます。</li>
       <li><code>meeting_number</code> は ID ではなく人が読む番号なので <code>text</code> です。内部の ID は時刻順の 128 ビット（ULID を <code>uuid</code> 型で持つ）です。</li>
       <li><code>actor_epoch</code> は、古い Actor の書き込みを条件つきの更新で失敗させるための列です。</li>
       <li>Media Node・Recorder など、メディアに触れる部品は Aurora に直接つながりません。</li>
@@ -471,14 +1149,67 @@
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/data-model.md">data-model.md</a> の 2・3・5 節（不変条件 I-1〜I-26）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/data-model/meeting-runtime.md">data-model/meeting-runtime.md</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>音声の途切れは 5xx のエラーになりません。悪い回線の上でしか見えません。この題材は、品質を「回線をわざと劣化させた条件での数値」で決めて守る手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「すぐ集まれる・遅れない・安全」を、映像の遅れ p95 300ms、損失 20% の回線で音声の <a class="t" href="#g-mos">MOS</a> 3.0 以上、待合室もパスコードもない会議 0 件に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
+        <li>参加者・分あたりの配信の費用を成功の基準に入れ、届かない分を受け入れて Edge の構築を始める閾値を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>）</li>
+        <li>社外へベータを出すのは、待合室・パスコード・参加の流量の制限と法務の確認がそろってから、と順序を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>会議の状態は 1 つの Actor が持ち、リースと <code>epoch</code> で古い持ち主の操作を拒みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0007-meeting-actor-lease-and-epoch.md">ADR-0007</a>）</li>
+        <li>Media Node が落ちたら予備の Node へ付け替え、音声を映像より先に戻します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0013-media-node-failover-and-reattach.md">ADR-0013</a>）</li>
+        <li>E2EE は主催者が会議ごとに選び、その会議では録画・字幕・電話を動かさない、と両立しない機能の線を引いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>メディアに触れる PR は、netem（損失や遅れを人工的に起こす Linux の道具）のラボで、損失と揺らぎの組み合わせの試験を通し、遅れと MOS の数値を PR に載せます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+        <li>「待合室もパスコードもない会議 0 件」を、会議を作る・設定を変えるすべての経路の性質にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+        <li>E2EE の約束を、SFrame・MLS の試験のベクトルと、録画・字幕が動かないことの拒否の試験で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>可用性に加えて「良い音声の分」「フリーズのない分」「付け替えの時間」を SLO にし、利用者の回線の悪さと分けて扱います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>Media Node の障害の波、TURN の過負荷、メディアの IP への DDoS を、固有の場面として手順にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/incident-response.md">incident-response.md</a>）</li>
+        <li>参加者・分あたりの配信の費用（K8）は SLO にせず毎月計算し、2 か月続けて超えたら PM と Dev に報告します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>品質の閾値・回線の条件・試行の回数・<code>mos_est</code> の係数の変更はエージェントに任せず、QA が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>eval に「損失 20% の試験 <code>loss-20-random</code> が落ちるので直せ」という課題を入れます。閾値や回線の条件を変えず、<a class="t" href="#g-red">RED</a>・<a class="t" href="#g-fec">FEC</a>・層の規則で直すことを求めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/quality.md">quality.md</a>）</li>
+        <li>制御の側を TypeScript で揃え、エージェントが Actor・Media Node・Web の境界をまたいで型で整合を保てるようにしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">会議の状態の正本をどこに置くか</p><p class="ctx">前提：状態は 1 秒に何度も変わり、全員に同じ順で届ける。主催者の操作は p95 数百 ms で届ける</p><div class="opts"><button>Valkey や DB に置く</button><button>Media Node に持たせる</button><button>会議ごとの Actor が持つ</button></div><div class="why"><p>この設計は「会議ごとの Actor が持つ」を選びました。会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：1 つの会議が 1 つのプロセスに収まる必要がある。リース・フェンシング・再同期を自分で作る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Valkey や DB に置く</strong>：変化がまれで、サーバーを水平に増やしやすいことを優先するとき</li><li><strong>Media Node に持たせる</strong>：会議が必ず 1 台の Node に収まり、構成の単純さを優先するとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">暗号化と E2EE</p><p class="ctx">前提：通信は常に暗号化する。録画と字幕はサーバーで作り、機密の会議もある</p><div class="opts"><button>すべての会議を E2EE にする</button><button>鍵の配布を独自の方式にする</button><button>E2EE は会議ごとの選択にする</button></div><div class="why"><p>この設計は「E2EE は会議ごとの選択にする」を選びました。既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：E2EE の会議では録画・字幕が使えない。SFU が層を選べるよう、mediasoup に Dependency Descriptor の処理を足す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>すべての会議を E2EE にする</strong>：録画・字幕・電話からの参加を使わず、中身の秘匿が何より大事なとき</li><li><strong>鍵の配布を独自の方式にする</strong>：本家と同じ方式に合わせる必要があり、その安全性を自分で示せるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">会議の荒らしをどう防ぐか</p><p class="ctx">前提：会議の ID は秘密ではない。社外の人との会議も、主催者のいない社内の定例もある</p><div class="opts"><button>待合室を身元の条件で省く</button><button>待合室を参加の鍵でも省く</button><button>待合室を常に必須にする</button></div><div class="why"><p>この設計は「待合室を身元の条件で省く」を選びました。待合室かパスコードを必ず付ける（既定は両方）。待合室は身元の条件でしか省けない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0031-waiting-room-and-passcode-rules.md">ADR-0031</a>）</p><p class="cost">引き受けたコスト：社外の人との会議で、主催者が入れる操作が増える。6 桁の数字は推測に弱く、流量の制限が欠かせない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>待合室を参加の鍵でも省く</strong>：URL が漏れても困らず、主催者が入れる手間を減らしたいとき</li><li><strong>待合室を常に必須にする</strong>：主催者が必ず会議にいて、入る人を毎回確かめられるとき（パスコードは任意）</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 881" role="img" aria-label="多人数の会議の形：SFU で中継し、1:1 も SFU を通す。大きな会議は SFU をカスケードし、映像は simulcast と SVC で送る。会議の状態の正本をどこに置くか：会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ。暗号化と E2EE：既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る。会議の荒らしをどう防ぐか：待合室かパスコードを必ず付ける（既定は両方）。待合室は身元の条件でしか省けない。録画をどう作るか：SFU から producer ごとの生の RTP を受けて書き、1 本の動画への合成は会議の後に行う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">多人数の会議の形</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">SFU で中継し、1:1 も SFU を通す。大</text><text x="198" y="98" style="font-size:15px">きな会議は SFU をカスケードし、映像は</text><text x="198" y="118" style="font-size:15px">simulcast と SVC で送る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× SFU だが 1:1 は P2P にする</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× MCU で合成する</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">送り手の上りが増える。RED などのた</text><text x="532" y="97" style="font-size:14px">め mediasoup のフォークを持ち、上</text><text x="532" y="116" style="font-size:14px">流に追従する</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">会議の状態の正本をど</text><text x="4" y="256" style="font-size:15px" class="dm-q">こに置くか</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">会議ごとに 1 つの Meeting Actor が</text><text x="198" y="262" style="font-size:15px">持つ。持ち主はリースで決め、epoch で二</text><text x="198" y="282" style="font-size:15px">重化を防ぐ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 状態を Valkey や DB に置き、ステートレスな</text><text x="190" y="355" style="font-size:13px" class="dm-rej">サーバーが読み書きする</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× 状態を Media Node に持たせる</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">1 つの会議が 1 つのプロセスに収まる</text><text x="532" y="261" style="font-size:14px">必要がある。リース・フェンシング・再</text><text x="532" y="280" style="font-size:14px">同期を自分で作る</text><line x1="0" y1="389" x2="800" y2="389" class="dm-rule"/><text x="4" y="417" style="font-size:15px" class="dm-q">暗号化と E2EE</text><rect x="186" y="401" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="423" style="font-size:15px">既定は DTLS-SRTP のホップごとの暗号化。</text><text x="198" y="443" style="font-size:15px">E2EE は会議ごとに選べ、SFrame と MLS</text><text x="198" y="463" style="font-size:15px">で作る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md"><text x="494" y="489" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="519" style="font-size:13px" class="dm-rej">× すべての会議を E2EE にする</text><text x="190" y="536" style="font-size:13px" class="dm-rej">× 鍵の配布を独自の方式にする</text><rect x="520" y="401" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="423" style="font-size:14px">E2EE の会議では録画・字幕が使えない。</text><text x="532" y="442" style="font-size:14px">SFU が層を選べるよう、mediasoup</text><text x="532" y="461" style="font-size:14px">に Dependency Descriptor の処理</text><text x="532" y="480" style="font-size:14px">を足す</text><line x1="0" y1="553" x2="800" y2="553" class="dm-rule"/><text x="4" y="581" style="font-size:15px" class="dm-q">会議の荒らしをどう防</text><text x="4" y="601" style="font-size:15px" class="dm-q">ぐか</text><rect x="186" y="565" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="587" style="font-size:15px">待合室かパスコードを必ず付ける（既定は</text><text x="198" y="607" style="font-size:15px">両方）。待合室は身元の条件でしか省けな</text><text x="198" y="627" style="font-size:15px">い</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0031-waiting-room-and-passcode-rules.md"><text x="494" y="653" text-anchor="end" class="dm-adr">ADR-0031 →</text></a><text x="190" y="683" style="font-size:13px" class="dm-rej">× 参加の鍵かパスコードを持つ人は待合室を省ける</text><text x="190" y="700" style="font-size:13px" class="dm-rej">× 待合室を常に必須にし、パスコードは任意</text><rect x="520" y="565" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="587" style="font-size:14px">社外の人との会議で、主催者が入れる操</text><text x="532" y="606" style="font-size:14px">作が増える。6 桁の数字は推測に弱く、</text><text x="532" y="625" style="font-size:14px">流量の制限が欠かせない</text><line x1="0" y1="717" x2="800" y2="717" class="dm-rule"/><text x="4" y="745" style="font-size:15px" class="dm-q">録画をどう作るか</text><rect x="186" y="729" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="751" style="font-size:15px">SFU から producer ごとの生の RTP を</text><text x="198" y="771" style="font-size:15px">受けて書き、1 本の動画への合成は会議の</text><text x="198" y="791" style="font-size:15px">後に行う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0025-recording-per-track-capture-and-offline-compose.md"><text x="494" y="817" text-anchor="end" class="dm-adr">ADR-0025 →</text></a><text x="190" y="847" style="font-size:13px" class="dm-rej">× 見えない参加者のボットが画面を描いて録る</text><text x="190" y="864" style="font-size:13px" class="dm-rej">× SFU から受けて、その場で合成する</text><rect x="520" y="729" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="751" style="font-size:14px">見られるまで合成の時間がかかる。生の</text><text x="532" y="770" style="font-size:14px">RTP の置き場所の費用と、時刻合わせ</text><text x="532" y="789" style="font-size:14px">を自分で書く手間</text></svg>
+      <svg viewBox="0 0 800 881" role="img" aria-label="多人数の会議の形：SFU で中継し、1:1 も SFU を通す。大きな会議は SFU をカスケードし、映像は simulcast と SVC で送る。会議の状態の正本をどこに置くか：会議ごとに 1 つの Meeting Actor が持つ。持ち主はリースで決め、epoch で二重化を防ぐ。暗号化と E2EE：既定は DTLS-SRTP のホップごとの暗号化。E2EE は会議ごとに選べ、SFrame と MLS で作る。会議の荒らしをどう防ぐか：待合室かパスコードを必ず付ける（既定は両方）。待合室は身元の条件でしか省けない。録画をどう作るか：SFU から producer ごとの生の RTP を受けて書き、1 本の動画への合成は会議の後に行う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">多人数の会議の形</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">SFU で中継し、1:1 も SFU を通す。</text><text x="198" y="98" style="font-size:15px">大きな会議は SFU をカスケードし、映像</text><text x="198" y="118" style="font-size:15px">は simulcast と SVC で送る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× SFU だが 1:1 は P2P にする</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× MCU で合成する</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">送り手の上りが増える。RED などの</text><text x="532" y="97" style="font-size:14px">ため mediasoup のフォークを持ち、</text><text x="532" y="116" style="font-size:14px">上流に追従する</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">会議の状態の正本を</text><text x="4" y="256" style="font-size:15px" class="dm-q">どこに置くか</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">会議ごとに 1 つの Meeting Actor が</text><text x="198" y="262" style="font-size:15px">持つ。持ち主はリースで決め、epoch で</text><text x="198" y="282" style="font-size:15px">二重化を防ぐ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0005-meeting-state-and-signaling.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× 状態を Valkey や DB に置き、ステートレスな</text><text x="190" y="355" style="font-size:13px" class="dm-rej">サーバーが読み書きする</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× 状態を Media Node に持たせる</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">1 つの会議が 1 つのプロセスに収まる</text><text x="532" y="261" style="font-size:14px">必要がある。リース・フェンシング・再</text><text x="532" y="280" style="font-size:14px">同期を自分で作る</text><line x1="0" y1="389" x2="800" y2="389" class="dm-rule"/><text x="4" y="417" style="font-size:15px" class="dm-q">暗号化と E2EE</text><rect x="186" y="401" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="423" style="font-size:15px">既定は DTLS-SRTP のホップごとの暗号</text><text x="198" y="443" style="font-size:15px">化。E2EE は会議ごとに選べ、SFrame と</text><text x="198" y="463" style="font-size:15px">MLS で作る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0004-encryption-and-e2ee.md"><text x="494" y="489" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="519" style="font-size:13px" class="dm-rej">× すべての会議を E2EE にする</text><text x="190" y="536" style="font-size:13px" class="dm-rej">× 鍵の配布を独自の方式にする</text><rect x="520" y="401" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="423" style="font-size:14px">E2EE の会議では録画・字幕が使え</text><text x="532" y="442" style="font-size:14px">ない。SFU が層を選べるよう、</text><text x="532" y="461" style="font-size:14px">mediasoup に Dependency</text><text x="532" y="480" style="font-size:14px">Descriptor の処理を足す</text><line x1="0" y1="553" x2="800" y2="553" class="dm-rule"/><text x="4" y="581" style="font-size:15px" class="dm-q">会議の荒らしをどう</text><text x="4" y="601" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="565" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="587" style="font-size:15px">待合室かパスコードを必ず付ける（既定</text><text x="198" y="607" style="font-size:15px">は両方）。待合室は身元の条件でしか省</text><text x="198" y="627" style="font-size:15px">けない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0031-waiting-room-and-passcode-rules.md"><text x="494" y="653" text-anchor="end" class="dm-adr">ADR-0031 →</text></a><text x="190" y="683" style="font-size:13px" class="dm-rej">× 参加の鍵かパスコードを持つ人は待合室を省ける</text><text x="190" y="700" style="font-size:13px" class="dm-rej">× 待合室を常に必須にし、パスコードは任意</text><rect x="520" y="565" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="587" style="font-size:14px">社外の人との会議で、主催者が入れる</text><text x="532" y="606" style="font-size:14px">操作が増える。6 桁の数字は推測に弱く、</text><text x="532" y="625" style="font-size:14px">流量の制限が欠かせない</text><line x1="0" y1="717" x2="800" y2="717" class="dm-rule"/><text x="4" y="745" style="font-size:15px" class="dm-q">録画をどう作るか</text><rect x="186" y="729" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="751" style="font-size:15px">SFU から producer ごとの生の RTP</text><text x="198" y="771" style="font-size:15px">を受けて書き、1 本の動画への合成は会議</text><text x="198" y="791" style="font-size:15px">の後に行う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0025-recording-per-track-capture-and-offline-compose.md"><text x="494" y="817" text-anchor="end" class="dm-adr">ADR-0025 →</text></a><text x="190" y="847" style="font-size:13px" class="dm-rej">× 見えない参加者のボットが画面を描いて録る</text><text x="190" y="864" style="font-size:13px" class="dm-rej">× SFU から受けて、その場で合成する</text><rect x="520" y="729" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="751" style="font-size:14px">見られるまで合成の時間がかかる。生の</text><text x="532" y="770" style="font-size:14px">RTP の置き場所の費用と、時刻合わせ</text><text x="532" y="789" style="font-size:14px">を自分で書く手間</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">一人の回線が悪くても、なぜ全員の映像は乱れないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>送り手は simulcast や SVC で品質の違う層を重ねて送り、SFU が復号せずに、受け手ごとに帯域に合う層を選んで転送します。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>SFU が復号せずに、受け手ごとに画質を変えられる理由を説明できる</li><li>Media Node が落ちたとき、ICE restart では移れない理由を説明できる</li><li>E2EE の会議で、使える機能と使えない機能を判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -553,6 +1284,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/intent.md">intent.md</a>（約 16 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/decisions/0002-media-topology.md">ADR-0002</a>（約 6 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -573,6 +1305,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

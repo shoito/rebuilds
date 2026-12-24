@@ -43,12 +43,12 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- | --- |
 | 常に持つ量 | 平常のピークの 2 倍（位置 5,000 件/秒、依頼の受け付け 60 件/秒、接続 6 万）を 1 AZ を失っても | [capacity.md](../architecture/capacity.md) の 8 節（ADR-0041） | 最小のタスク数 |
 | 都市の未割り当ての依頼の上限 | オンラインの空車 × 0.5（最低 200、最大 5,000） | capacity の 4 節 | 係数の一時の変更（`intake-admission-tuning.md`） |
-| バッチの依頼の上限 | `min(未割り当て, 空車 × 2, 500)` | capacity の 4 節 | — |
+| バッチの依頼の上限 | 500 件。決まらなかった依頼は列の最後へ | capacity の 4 節 | — |
 | 見積もり | 同じ乗客・同じ乗降で 60 秒のキャッシュ、1 分 10 回 | capacity の 4 節 | — |
 | 推計走行距離の呼び出し | 都市ごと毎秒 100 | capacity の 4 節 | 契約の上限に合わせた引き上げ |
-| バッチの周期 | 2 秒（1〜5 秒）。1 件だけなら 500 ms で即時 | [dispatch-and-matching.md](../architecture/dispatch-and-matching.md) の 14 節（ADR-0004・0013） | AppConfig `dispatch/<zone>`（変更の要求と再生の結果を添える） |
+| バッチの周期 | 2 秒（1〜5 秒）。1 件だけでも締めまで待つ | [dispatch-and-matching.md](../architecture/dispatch-and-matching.md) の 14 節（ADR-0004・0013） | AppConfig `dispatch/<zone>`（変更の要求と再生の結果を添える） |
 | 最適化の上限 | 300 ms で貪欲法 | ADR-0013 | — |
-| オファー | 表示 15 秒、サーバーの期限 16.5 秒、受信の確認 5 秒、時間切れ 2 回で自動の休憩、3 分か 10 回で `no_driver_found` | [ADR-0015](../decisions/0015-offer-protocol-decision-log-and-replay.md) | — |
+| オファー | 表示 15 秒、サーバーの期限 16.5 秒、受信の確認 5 秒、時間切れ 2 回で自動の休憩、探し始めてから 3 分か 10 回で `no_driver_found` | [ADR-0015](../decisions/0015-offer-protocol-decision-log-and-replay.md) | — |
 | 候補の鮮度 | 位置 15 秒以内 | NFR-002 | — |
 | 索引のリース | 期限 5 秒、1 秒ごとの更新、4 秒で降りる、引き継ぎ 約 6.5 秒、再構築 15 秒（目標） | [ADR-0011](../decisions/0011-geo-index-sharding-lease-and-rebuild.md) | — |
 | 位置の送信の間隔 | 4 秒（2〜10 秒） | [ADR-0009](../decisions/0009-location-upload-and-validation.md) | `ops.loc.interval_ms`（`location-ingest-lag.md`） |

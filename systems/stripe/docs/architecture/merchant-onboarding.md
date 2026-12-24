@@ -105,6 +105,8 @@ payouts_enabled = true（口座の確認が済んでいれば）
 | `payouts_enabled` | 入金先の口座の名義が照合済みで、入金の停止の理由がない | 口座の変更の直後（下の注）、`past_due`、リザーブの設定による全額の留保、`rejected.*` |
 
 - **入金先の口座の変更**は、再認証と MFA を求め、登録済みのメールに知らせる。変更から一定の期間（初期値 3 日）は入金を止める。口座の乗っ取りによる送金先の書き換えへの対策。
+  - 計画外のリージョンの切り替えの後は、直近 30 日の変更を、もう一度知らせ、3 日を数え直す。直前に元へ戻した口座が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 4。2026-12-24 に足した）。
+- 入金を止めたら、まだ銀行に依頼していない入金も送らない。依頼の直前に取り消し、残高に戻す（[payouts-and-reconciliation.md](payouts-and-reconciliation.md) の 4.2 節）。
 - `current_deadline` までに `currently_due` を満たさなければ、まず入金を止め、さらに応答がなければ決済も止める（本家と同じ順）。
 - 判定は 1 つの関数（`evaluateAccountCapabilities`）にまとめ、表駆動で試験する。
 
@@ -121,7 +123,7 @@ account_persons          (account_id, id, relationship, name_kanji, name_kana, d
 verification_checks      (account_id, id, subject_type, subject_id, kind, provider, provider_ref,
                           result, reason_code, checked_at)                     -- eKYC・照合の結果
 verification_documents   (account_id, id, person_id NULL, kind, s3_key, sha256, uploaded_at, purge_after)
-risk_reviews             (account_id, id, trigger, decision, reason, reviewer_operator_id, decided_at)
+risk_reviews             (account_id, id, trigger, appeal_of NULL, decision, reason, reviewer_operator_id, decided_at)
 account_reserves         (account_id, id, kind, percent, window_days, fixed_amount, release_at,
                           status, reason)
 ```
@@ -181,6 +183,10 @@ account_reserves         (account_id, id, kind, percent, window_days, fixed_amou
 - 割賦販売法の上で、契約の解除の情報を加盟店情報交換制度へ登録する義務があるかは法務の確認事項。
 - **加盟店からの解約**：新しい決済を止め、残高の留保と入金は拒否と同じ流れ。データの保持は ADR-0024 に従う。
 - 異議の申し立て（本家の `rejection_appeal`）を受け付け、別の審査担当が見直す。
+- **`disabled_reason` は、覚えておく値ではなく、毎回求める値である。** `evaluateAccountCapabilities` が、残っている理由（期限を過ぎた要件、開いている審査、拒否で終わった審査）を全部見て、いちばん重いものを 1 つ出す。重い順に、`rejected.*`、`listed`、`under_review`、`requirements.past_due`、`requirements.pending_verification`。別の審査が「問題なし」で終わっても、拒否はなくならない。拒否をなくせるのは、その審査への異議だけである（`risk_reviews.appeal_of`）。
+- **求める前に、`accounts` の行を `FOR UPDATE` で取る。** それから理由を全部読み、同じトランザクションで書く。先に読むと、同時に終わった別の審査の結果を見落とし、後から書いた方の値だけが残る。
+
+> 2026-12-24 の注記：最後の 2 項目を足した。前は、どの理由がいつ消えるかも、読む順も書いていなかった。値は 1 つしか持てないので、拒否の後に別の審査が「問題なし」で終わると、拒否も一緒に消えうる（使い捨てのモデルで確かめた）。
 
 ## 9. Epic との対応
 

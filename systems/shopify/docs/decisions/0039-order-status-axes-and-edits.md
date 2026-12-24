@@ -27,6 +27,9 @@ date: 2026-10-10
 - 軸ごとに `packages/orders` の遷移の関数だけが書き、遷移ごとに `order_events` に行を足す。
 - 編集：
   - 行の数を減らす・取り消す（未配送の分だけ）：在庫の `committed` を戻し、返金か取り消しの額を [ADR-0043](0043-refund-calculation-from-unit-allocations.md) の単位の額で計算する。
+
+  > 2026-12-23 の注記：`committed` を `available` へ戻すのは、品物が棚にあると言えるときだけにした。欠品なら `on_hand` も減らし、送り状を書き出した後（`in_progress`）なら、棚を確かめるまで `unavailable_qc` に置く（[orders-and-fulfillment.md](../architecture/orders-and-fulfillment.md) の DT-ORD-001 の行 9・10）。以前はどちらも `available` へ戻り、棚にない品物がもう一度売れた。
+
   - 配送先の変更（最初の配送の前だけ）：送料と税の区分は変えない（送料の差は事業者の判断で返金）。
 - 編集のバージョン（`order_version`）を持ち、Admin API の更新はバージョンの比べで行う。
 - 注文の番号（`#1001` の形の表示の番号）：ショップごとの `order_number_counters` の行から取る。通常は 1 つずつ、`completeCheckout` のトランザクションの中で取る。フラッシュセールの `open` の間は、`checkout` のタスクが 20 ずつの塊を別のトランザクションで取り、タスクの中で配る。番号は時刻の順にならないことがあり、欠番（タスクの終了で使わなかった番号）を許す。注文の識別は `order_id`（UUIDv7）で、表示の番号に一意の制約を置く。

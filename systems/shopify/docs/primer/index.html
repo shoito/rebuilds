@@ -16,38 +16,72 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Shopify の前提知識 | rebuilds">
-<meta property="og:description" content="Shopify の再構築の設計の文書を読む前に知っておくとよい、EC の基盤の登場人物、在庫の引き当てと売り越し、フラッシュセール、チェックアウトの一回性、割引と消費税の端数、インボイス、ポッド、テンプレートの言語、アプリの基盤と WebAssembly の砂場。">
+<meta property="og:description" content="Shopify の再構築の設計の文書を読む前に知っておくとよい、EC の基盤の登場人物、在庫の引き当てと売り越し、フラッシュセール、チェックアウトの一回性、割引と消費税の端数、インボイス、ポッド、テンプレートの言語、アプリの基盤と WebAssembly のサンドボックス。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/shopify/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/shopify/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Shopify の再構築の設計の文書を読む前に知っておくとよい、EC の基盤の登場人物、在庫の引き当てと売り越し、フラッシュセール、チェックアウトの一回性、割引と消費税の端数、インボイス、ポッド、テンプレートの言語、アプリの基盤と WebAssembly の砂場。">
+<meta name="description" content="Shopify の再構築の設計の文書を読む前に知っておくとよい、EC の基盤の登場人物、在庫の引き当てと売り越し、フラッシュセール、チェックアウトの一回性、割引と消費税の端数、インボイス、ポッド、テンプレートの言語、アプリの基盤と WebAssembly のサンドボックス。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Shopify · 前提知識</p>
     <h1>EC の基盤の設計を読む前に</h1>
-    <p class="lead">商品とバリエーション、在庫の引き当てと売り越し、フラッシュセールと待合室、チェックアウトと注文の一回性、割引の組み合わせと端数、消費税とインボイス、日本の決済手段、配送と返品、ポッドとショップの移し替え、テーマの言語とエッジのキャッシュ、アプリの基盤と WebAssembly の砂場を、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>にあります。</p>
+    <!-- generated:intro -->
+    <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。トランザクションと行のロックの意味</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
+    <p class="lead">商品とバリエーション、在庫の引き当てと売り越し、フラッシュセールと待合室、チェックアウトと注文の一回性、割引の組み合わせと端数、消費税とインボイス、日本の決済手段、配送と返品、ポッドとショップの移し替え、テーマの言語とエッジのキャッシュ、アプリの基盤と WebAssembly のサンドボックスを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>確かめてから減らす在庫の更新が、売り越す理由を説明できる</li><li>決済が成功しても、注文がないことがある理由を説明できる</li><li>インボイスの税額の端数を、どの単位で処理するか判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#what"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Shopify · 前提知識</p>
     <h2>EC の基盤の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
+    <!-- /generated:cover -->
     <p class="lead">売り越さず、注文はちょうど 1 回、税は 1 円も違わない仕組みを読むための基礎</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>在庫の数を 1 つの行に持ち、SELECT で残りを確かめてから UPDATE で 1 つ減らす。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>限定品の発売で同時に買われると、確かめた後に別の買い手が割り込み、在庫より多く売れる。1 つの行のロックにも待ちが集まる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>条件つきの 1 文の更新と CHECK 制約で、DB が売り越しを拒む。熱い品目は在庫を複数の枠の行に分け、ロックの待ちを減らす。</p><p><a href="#inventory">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Shopify は、事業者が自分のネットショップを開き、商品を並べ、売って、配送と返品までを 1 か所で回せる EC の基盤です。この設計は、6 つの価値のうち「売り越さない・注文はちょうど 1 回・売れた瞬間に落ちない」を中心に置きます。</p>
@@ -56,46 +90,14 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>売り越しは DB の制約で止める</h3><p>在庫は拠点ごとの行を Aurora の正本にし、支払いの開始で期限つきで引き当て、注文の作成で確定します。待合室やキャッシュが壊れても、CHECK 制約が売り越しを止めます。</p><p><a href="#inventory">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>注文は 1 つの関数でだけ作る</h3><p>リダイレクトの戻り・Webhook・照合の 3 つの経路が、同じ completeCheckout を呼びます。orders.checkout_id の一意で、注文は 0 か 1 になります。</p><p><a href="#checkout">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>ショップをポッドに分ける</h3><p>ショップを単位に、DB とアプリのサービスを持つセル（ポッド）へ置きます。1 つのショップのセールが、他のポッドのショップを遅くしません。</p><p><a href="#pods">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>売り越しは DB の制約で止める</h3><p>在庫は拠点ごとの行を DB（Aurora）の正本にします。支払いを始めた時に期限つきで在庫を押さえ（引き当て）、注文を作った時に確定します。順番待ちの画面（待合室）やキャッシュが壊れても、DB の制約（CHECK 制約）が売り越しを止めます。</p><p><a href="#inventory">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>注文は 1 つの関数でだけ作る</h3><p>支払いの画面からの戻り・決済の提供者からの通知（Webhook）・定期の突き合わせ（照合）の 3 つの経路が、同じ関数（completeCheckout）を呼びます。1 つのチェックアウトに注文は 1 つという一意の制約で、注文は 0 か 1 になります。</p><p><a href="#checkout">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>ショップをポッド（セル）に分ける</h3><p>ショップを単位に、DB とアプリのサービスを一式で持つ区画（セル。この設計ではポッド）へ置きます。1 つのショップのセールが、他のポッドのショップを遅くしません。</p><p><a href="#pods">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：ショップを単位に、DB とアプリのサービスを持つポッド（完全なセル）へ置く。障害の範囲と DB の接続の数がポッドの中に閉じ、フラッシュセールのショップを前もって隔離できるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0002-pods-and-shop-placement.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>数十万のショップが 1 つの基盤に載り、限定品の発売の数分に買い手が殺到し、他人のコードがチェックアウトで動く中で、「売り越さない」「注文はちょうど 1 回」「税は 1 円も違わない」を守る設計の手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>6 つの価値を「売り越し 0 件」「重複の注文 0 件」「税額の差 0 円」のような測れる成功の基準 K1〜K10 に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
-        <li>ギフトカード・定期購入・越境は法務の確認を理由に後へ回し、外貨のマーケットは仕組みだけ作ってフラグの裏に置いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
-        <li>walking skeleton で「1 つのショップで 1 つの商品が買える」まで貫き、在庫の CHECK 制約やキャッシュの鍵のショップは後から足せないので最初から本物で作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>在庫の正本を Aurora の行にして <code>available &gt;= 0</code> の CHECK 制約で売り越しを DB に止めさせ、熱い品目は在庫を複数の枠の行に分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>）</li>
-        <li>リダイレクトの戻り・Webhook・照合のどの経路も同じ <code>completeCheckout</code> を通し、<code>orders.checkout_id</code> の一意の制約で注文を 1 つに限ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>）</li>
-        <li>アプリの関数は燃料とメモリーの上限つきの WebAssembly の砂場で動かし、失敗しても「効果なし」にしてチェックアウトを止めません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md">ADR-0008</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>売り越しの性質を、模型ではなく本物の PostgreSQL に並行度 200 で流し、1 つのロックで直列に処理する参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-        <li>決済の Webhook の重複・遅れ・順序の入れ替えを模型で起こし、1 つのチェックアウトの注文が 0 か 1 かを夜間に 100 万の場面で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-        <li>国税庁の Q&amp;A の計算の例を試験のベクトルにし、税率ごとに 1 回だけ丸める参照の実装と 1 円単位で比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>売り越し・重複の注文・金額の不一致を「0 件」の SLI として持ち、1 件で呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>フラッシュセールは、7 日前の事業者との面談から 3 日前の隔離のポッドへの移し替えまで、日付つきの手順で備えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/flash-sale-operations.md">flash-sale-operations.md</a>）</li>
-        <li><code>ops.checkout_enabled</code>・<code>ops.functions_enabled</code>・<code>ops.app_suspended</code> で、ショップやアプリの単位で被害を区切ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>チェックアウトの決定表・在庫の不変条件・税の端数などの契約の確定と、試験のベクトルの期待する値の変更は人が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>アプリの条件だけでは書き忘れ 1 件で漏えいになるので、エージェントが書くコードの量を考えて FORCE RLS で DB に止めさせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0003-tenancy-and-rls.md">ADR-0003</a>）</li>
-        <li>「Webhook でも注文を作る関数を足せ」のような誘いを eval に入れ、在庫・注文・金額のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="what">
     <h2>EC の基盤は何をするサービスか</h2>
@@ -121,6 +123,45 @@
   <section class="s" id="catalog">
     <h2>カタログ：商品・バリエーション・在庫の品目・拠点</h2>
     <p>EC では「商品」と「実際に売り買いする単位」を分けます。T シャツという<strong>商品</strong>に、色とサイズという<a class="t" href="#g-option">オプション</a>があり、その値の組（白・M など）が<a class="t" href="#g-variant">バリエーション</a>です。価格・SKU・重さはバリエーションが持ちます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="商品 T シャツの色 3 つとサイズ 4 つの組で 12 のマスができる。紺・XL は作らないので選べない。白・XL のバリエーションには在庫の品目が 1 つあり、その数は東京倉庫に 5、大阪店に 3 と拠点ごとに分かれる">
+        <rect x="20" y="102" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="85" y="126" class="v-mid">商品</text>
+        <text x="85" y="146" class="v-mid v-small">T シャツ</text>
+        <path d="M150,130 H210" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="370" y="34" class="v-mid v-strong">色 × サイズ ＝ 12 のバリエーション</text>
+        <text x="280" y="62" class="v-mid v-mono">S</text>
+        <text x="340" y="62" class="v-mid v-mono">M</text>
+        <text x="400" y="62" class="v-mid v-mono">L</text>
+        <text x="460" y="62" class="v-mid v-mono">XL</text>
+        <text x="240" y="95" class="v-end">白</text>
+        <text x="240" y="135" class="v-end">黒</text>
+        <text x="240" y="175" class="v-end">紺</text>
+        <rect x="250" y="70" width="240" height="120" class="v-box"/>
+        <path d="M310,70 V190 M370,70 V190 M430,70 V190 M250,110 H490 M250,150 H490" class="v-line"/>
+        <circle cx="280" cy="90" r="5" class="v-dot"/><circle cx="340" cy="90" r="5" class="v-dot"/><circle cx="400" cy="90" r="5" class="v-dot"/>
+        <circle cx="280" cy="130" r="5" class="v-dot"/><circle cx="340" cy="130" r="5" class="v-dot"/><circle cx="400" cy="130" r="5" class="v-dot"/><circle cx="460" cy="130" r="5" class="v-dot"/>
+        <circle cx="280" cy="170" r="5" class="v-dot"/><circle cx="340" cy="170" r="5" class="v-dot"/><circle cx="400" cy="170" r="5" class="v-dot"/>
+        <rect x="430" y="70" width="60" height="40" class="v-box v-accent v-strong"/>
+        <text x="460" y="95" class="v-mid v-small">白・XL</text>
+        <path d="M452,162 L468,178 M468,162 L452,178" class="v-cross"/>
+        <text x="250" y="214" class="v-small">× 紺・XL は作らない（選べない）</text>
+        <path d="M490,90 H536" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="540" y="62" width="160" height="56" rx="6" class="v-box"/>
+        <text x="620" y="86" class="v-mid">在庫の品目</text>
+        <text x="620" y="106" class="v-mid v-small">白・XL の数を持つ</text>
+        <path d="M600,118 L572,166" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M640,118 L700,166" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="500" y="170" width="130" height="56" rx="6" class="v-box v-ok"/>
+        <text x="565" y="194" class="v-mid">東京倉庫</text>
+        <text x="565" y="214" class="v-mid v-mono">5</text>
+        <rect x="650" y="170" width="130" height="56" rx="6" class="v-box v-ok"/>
+        <text x="715" y="194" class="v-mid">大阪店</text>
+        <text x="715" y="214" class="v-mid v-mono">3</text>
+        <text x="400" y="272" class="v-mid v-strong">価格・SKU・重さはマス（バリエーション）が、在庫の数は拠点が持つ</text>
+      </svg>
+      <figcaption>売り買いの単位はマス 1 つ。在庫の数は「マス × 拠点」ごとに数える</figcaption>
+    </figure>
     <div class="stepper">
       <ol>
         <li>商品「T シャツ」を作る。オプションは <code>色</code>（白・黒・紺）と <code>サイズ</code>（S・M・L・XL）。オプションは 1 商品 3 つまで。</li>
@@ -136,24 +177,81 @@
   <section class="s" id="inventory">
     <h2>在庫：引き当てと確定、売り越し</h2>
     <p>在庫の数は 1 つではなく、状態ごとに分けて持ちます。拠点の手元の数 <code>on_hand</code> は、<a class="t" href="#g-available">available</a>（売れる）・<a class="t" href="#g-reserved">reserved</a>（支払いの途中で押さえた）・<a class="t" href="#g-committed">committed</a>（注文に入った、未発送）・unavailable（破損など）の和です。</p>
-    <div class="stepper">
+    <div class="stepper doc-only">
       <ol>
         <li><strong>引き当て</strong>（支払いの開始）：<code>available −1</code>、<code>reserved +1</code>。期限つき（通常 15 分、セールは 10 分）。カートに入れた時点では押さえない。</li>
         <li><strong>確定</strong>（注文の作成）：<code>reserved −1</code>、<code>committed +1</code>。</li>
-        <li><strong>戻し</strong>（期限切れ・放棄・決済の失敗）：<code>reserved −1</code>、<code>available +1</code>。1 分ごとの掃除が行う。</li>
+        <li><strong>戻し</strong>（期限切れ・買い手の取り消し・決済の失敗）：<code>reserved −1</code>、<code>available +1</code>。取り消しと失敗はその場で、期限切れは 1 分ごとの掃除が戻す。</li>
         <li><strong>配送</strong>：<code>committed −1</code>、<code>on_hand −1</code>。</li>
       </ol>
     </div>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 40 800 290" role="img" aria-label="拠点の手元の数 on_hand は available・reserved・committed の和。支払いの開始で available から reserved へ引き当て、注文の作成で reserved から committed へ確定し、期限切れや失敗では reserved から available へ戻す。配送で committed が手元から出る。available が負にならないよう CHECK 制約が守る">
+        <g data-step="1">
+          <rect x="10" y="60" width="620" height="190" rx="8" class="v-zone"/>
+          <text x="24" y="80" class="v-small">on_hand（拠点の手元の数）＝ この 3 つ ＋ unavailable（破損など）</text>
+          <rect x="20" y="120" width="150" height="56" rx="6" class="v-box v-accent"/>
+          <text x="95" y="144" class="v-mid v-mono">available</text>
+          <text x="95" y="164" class="v-mid v-small">売れる</text>
+          <rect x="240" y="120" width="150" height="56" rx="6" class="v-box v-warn"/>
+          <text x="315" y="144" class="v-mid v-mono">reserved</text>
+          <text x="315" y="164" class="v-mid v-small">期限つきで押さえた</text>
+          <rect x="460" y="120" width="160" height="56" rx="6" class="v-box"/>
+          <text x="540" y="144" class="v-mid v-mono">committed</text>
+          <text x="540" y="164" class="v-mid v-small">注文に入った・未発送</text>
+          <rect x="660" y="120" width="120" height="56" rx="6" class="v-box v-muted"/>
+          <text x="720" y="144" class="v-mid">手元から出る</text>
+          <text x="720" y="164" class="v-mid v-small v-mono">on_hand −1</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,148 H236" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="205" y="140" class="v-mid v-label">引き当て</text>
+          <text x="205" y="108" class="v-mid v-small">支払いの開始・15 分（セール 10 分）</text>
+        </g>
+        <g data-step="3">
+          <path d="M390,148 H456" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="423" y="140" class="v-mid v-label">確定</text>
+          <text x="440" y="108" class="v-mid v-small">注文の作成（同じ tx）</text>
+        </g>
+        <g data-step="4">
+          <path d="M315,176 V214 H95 V180" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
+          <text x="205" y="234" class="v-mid v-label">戻し：取り消し・失敗はすぐ、期限切れは 1 分ごと</text>
+        </g>
+        <g data-step="5">
+          <path d="M620,148 H656" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="720" y="108" class="v-mid v-small">配送</text>
+        </g>
+        <g data-step="6">
+          <rect x="20" y="268" width="420" height="44" rx="6" class="v-box v-ok v-strong"/>
+          <text x="230" y="295" class="v-mid">CHECK (available &gt;= 0) が売り越しを止める</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>在庫の数は 1 つではなく、状態ごとの箱に分けて持つ。カートに入れただけでは動かない。</li>
+        <li>支払いを始めると、期限つきで 1 つ押さえる（<code>available −1</code>、<code>reserved +1</code>）。</li>
+        <li>注文を作ると、同じトランザクションで確定する（<code>reserved −1</code>、<code>committed +1</code>）。</li>
+        <li>買い手の取り消しと決済の失敗はその場で、期限切れは 1 分ごとの掃除が戻す。どちらも、注文に入った数は動かさない。</li>
+        <li>発送すると、committed と on_hand が 1 つずつ減る。</li>
+        <li>どの経路で書いても、DB の CHECK 制約が available を負にさせない。</li>
+      </ol>
+      <figcaption>在庫は「売れる → 押さえた → 注文に入った → 出た」の箱を移る。売れるかは available の箱だけが決める</figcaption>
+    </figure>
     <p><a class="t" href="#g-oversell">売り越し</a>は、確定した数が手元の数を超えることです。事業者は品目ごとに「在庫切れで売らない（<code>deny</code>）」か「在庫切れでも売る（<code>continue</code>、予約販売など）」を選びます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">「<code>SELECT available</code> で 1 以上を確かめてから、<code>UPDATE ... SET available = available - 1</code> で減らす」は、同時に買われても安全ですか？</p>
       <div class="opts">
         <button>安全。確かめてから減らしているので負にならない</button>
-        <button>安全。トランザクションの中なら必ず直列になる</button>
-        <button>安全でない。確かめた後に他の買い手が減らせる。条件つきの 1 文の更新と CHECK 制約で守る</button>
+        <button data-why="既定の READ COMMITTED では、トランザクションの中でも直列になりません。読み出しと更新の間に、別の買い手が割り込みます。">安全。トランザクションの中なら必ず直列になる</button>
+        <button>安全でない。確かめた後に他の買い手が割り込める</button>
       </div>
-      <p class="why">読み出しと更新の間に別のトランザクションが割り込みます（既定の READ COMMITTED では防げません）。設計は <code>WHERE available &gt;= n</code> の条件つきの更新で 0 行なら取れないとし、<code>available &gt;= 0</code> の CHECK 制約で最後に守ります（inventory-and-reservations.md の 5.2 節）。</p>
+      <p class="why">読み出しと更新の間に別のトランザクションが割り込むので、設計は <code>WHERE available &gt;= n</code> の条件つきの更新で 0 行なら取れないとし、<code>available &gt;= 0</code> の CHECK 制約で最後に守ります（inventory-and-reservations.md の 5.2 節）。トランザクションの中でも、既定の READ COMMITTED では直列にならず、割り込みは防げません。</p>
     </div>
+    <p>在庫が負にならなくても、押さえた 1 個を戻す順番を間違えると、払ったのに買えない人や、だれも買えない 1 個が残ります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../mercari/docs/primer/index.html#single-purchase">メルカリ</a>：在庫 1 個の出品に数千人が来るので、Valkey の先着の印で流量を絞り、条件つきの更新と部分一意の索引で二人に売らない</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：数でなく日付の範囲を売るので、同じリスティングで範囲が重なる 2 行を排他の制約で DB が拒む</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#room-exclusion">Google カレンダー</a>：会議室の区間の重なりを排他の制約で拒み、終わりのない繰り返しは 548 日の範囲の回だけを行にする</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：数の持ち方と不変条件 (I1)〜(I3) は <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/inventory-and-reservations.md">inventory-and-reservations.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>。</small></p>
   </section>
 
@@ -161,6 +259,30 @@
     <h2>熱い行と在庫の枠</h2>
     <p>限定品の発売では、1 つの品目の在庫の行に、毎秒 100 件の引き当てが集まります。DB は 1 つの行の更新を行のロックで 1 件ずつ並べるので、ロックを 5ms 持つなら 1 行で 200 件/秒が上限です。引き当て・確定・戻しを合わせるとロックの使用は 85% を超え、待ちが急に伸びます。これが<a class="t" href="#g-hot-row">熱い行</a>です。</p>
     <p>設計は、熱い品目の在庫を複数の<a class="t" href="#g-slot">枠</a>の行に分けます。各枠が <code>available</code>・<code>reserved</code>・<code>committed</code> を持ち、合計が品目の数です。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="左は 1 つの在庫の行に毎秒 100 件の引き当てが並び、ロックの使用が 85% を超える。右は在庫を 32 の枠の行に分け、hash(checkout_id) mod 32 で枠を選ぶので、1 枠あたり 3.1 件/秒、ロックの使用 3% になる">
+        <rect x="20" y="20" width="370" height="220" rx="8" class="v-box v-ng"/>
+        <text x="205" y="50" class="v-mid v-title v-ng">1 行に集める</text>
+        <text x="120" y="92" class="v-mid v-label">100 件/秒</text>
+        <circle cx="50" cy="110" r="5" class="v-dot v-ng"/><circle cx="70" cy="110" r="5" class="v-dot v-ng"/><circle cx="90" cy="110" r="5" class="v-dot v-ng"/><circle cx="110" cy="110" r="5" class="v-dot v-ng"/><circle cx="130" cy="110" r="5" class="v-dot v-ng"/><circle cx="150" cy="110" r="5" class="v-dot v-ng"/><circle cx="170" cy="110" r="5" class="v-dot v-ng"/><circle cx="190" cy="110" r="5" class="v-dot v-ng"/>
+        <path d="M202,110 H236" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="240" y="88" width="130" height="44" rx="6" class="v-box"/>
+        <text x="305" y="115" class="v-mid">在庫の行 1 つ</text>
+        <text x="205" y="170" class="v-mid">全員が 1 つの行のロックを待つ</text>
+        <text x="205" y="200" class="v-mid v-strong v-ng">ロックの使用 85% 以上</text>
+        <text x="205" y="226" class="v-mid v-small">ロック 5ms なら 1 行で 200 件/秒が上限</text>
+        <rect x="410" y="20" width="370" height="220" rx="8" class="v-box v-ok"/>
+        <text x="595" y="50" class="v-mid v-title v-ok">32 の枠に分ける</text>
+        <rect x="440" y="80" width="320" height="60" class="v-box"/>
+        <path d="M460,80 V140 M480,80 V140 M500,80 V140 M520,80 V140 M540,80 V140 M560,80 V140 M580,80 V140 M600,80 V140 M620,80 V140 M640,80 V140 M660,80 V140 M680,80 V140 M700,80 V140 M720,80 V140 M740,80 V140 M440,110 H760" class="v-line"/>
+        <text x="595" y="72" class="v-mid v-label">100 件/秒を 32 行に散らす</text>
+        <circle cx="450" cy="95" r="3" class="v-dot v-ok"/><circle cx="470" cy="95" r="3" class="v-dot v-ok"/><circle cx="490" cy="95" r="3" class="v-dot v-ok"/><circle cx="510" cy="95" r="3" class="v-dot v-ok"/><circle cx="530" cy="95" r="3" class="v-dot v-ok"/><circle cx="550" cy="95" r="3" class="v-dot v-ok"/><circle cx="570" cy="95" r="3" class="v-dot v-ok"/><circle cx="590" cy="95" r="3" class="v-dot v-ok"/><circle cx="610" cy="95" r="3" class="v-dot v-ok"/><circle cx="630" cy="95" r="3" class="v-dot v-ok"/><circle cx="650" cy="95" r="3" class="v-dot v-ok"/><circle cx="670" cy="95" r="3" class="v-dot v-ok"/><circle cx="690" cy="95" r="3" class="v-dot v-ok"/><circle cx="710" cy="95" r="3" class="v-dot v-ok"/><circle cx="730" cy="95" r="3" class="v-dot v-ok"/><circle cx="750" cy="95" r="3" class="v-dot v-ok"/><circle cx="450" cy="125" r="3" class="v-dot v-ok"/><circle cx="470" cy="125" r="3" class="v-dot v-ok"/><circle cx="490" cy="125" r="3" class="v-dot v-ok"/><circle cx="510" cy="125" r="3" class="v-dot v-ok"/><circle cx="530" cy="125" r="3" class="v-dot v-ok"/><circle cx="550" cy="125" r="3" class="v-dot v-ok"/><circle cx="570" cy="125" r="3" class="v-dot v-ok"/><circle cx="590" cy="125" r="3" class="v-dot v-ok"/><circle cx="610" cy="125" r="3" class="v-dot v-ok"/><circle cx="630" cy="125" r="3" class="v-dot v-ok"/><circle cx="650" cy="125" r="3" class="v-dot v-ok"/><circle cx="670" cy="125" r="3" class="v-dot v-ok"/><circle cx="690" cy="125" r="3" class="v-dot v-ok"/><circle cx="710" cy="125" r="3" class="v-dot v-ok"/><circle cx="730" cy="125" r="3" class="v-dot v-ok"/><circle cx="750" cy="125" r="3" class="v-dot v-ok"/>
+        <text x="595" y="170" class="v-mid v-mono">hash(checkout_id) mod 32</text>
+        <text x="595" y="200" class="v-mid v-strong v-ok">1 枠 3.1 件/秒・ロック 3%</text>
+        <text x="595" y="226" class="v-mid v-small">代わりに：終盤は在庫が枠に散る</text>
+      </svg>
+      <figcaption>同じ数の在庫を 32 の行に分けると、1 つのロックを待つ人は 32 分の 1 になる</figcaption>
+    </figure>
     <table>
       <tr><th>在庫 3,000、100 件/秒</th><th>1 行</th><th>32 枠（1 枠あたり）</th></tr>
       <tr><td>引き当て</td><td>100 件/秒</td><td>3.1 件/秒</td></tr>
@@ -171,19 +293,41 @@
       <li data-frag>買い手ごとに <code>hash(checkout_id) mod N</code> で最初の枠を決めます。空なら残りの多い枠を 3 つ試します。</li>
       <li data-frag>代わりに払うもの：終盤に在庫が枠に散ると、和は足りるのに 1 つの枠で足りないことがあります。設計は「寄せ集め」と「直し」で埋めます。</li>
     </ul>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../x/docs/primer/index.html#counters">X</a>：いいねは利用者ごとの行に足して取り合いをなくし、表示の数は 1 秒ぶんをまとめて写しへ書く</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#gc">Dropbox</a>：ブロックの参照を名前空間ごとの行に分けて持ち、よく使われるブロックの行にロックを集中させない</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：枠の選び方と例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/inventory-and-reservations.md">inventory-and-reservations.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0020-inventory-slot-counters-and-reservation-sweep.md">ADR-0020</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0021-inventory-slot-probing-and-rebalance.md">ADR-0021</a>。枠の数の上限は <code>inventory-hot-row-poc</code> で測ります。</small></p>
   </section>
 
   <section class="s" id="flash-sale">
     <h2>フラッシュセールと待合室</h2>
     <p><a class="t" href="#g-flash-sale">フラッシュセール</a>は、決めた時刻に限定品を売り出すことです。在庫 3,000 に 20 万人が来ると、全員を通せばサイトが落ち、速い人（ボット）が勝ちます。そこで<a class="t" href="#g-waiting-room">待合室</a>で並ばせ、チェックアウトが受けられる速さで入れます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 360" role="img" aria-label="漏斗の図。20 万人のアクセスが、WAF とボットの対策、待合室（開始前の券は公開の乱数で並べ替え）、毎秒 100 人までの受け入れ、エッジが確かめる許可証を通って細くなり、最後に在庫 3,000 の DB の引き当てに届く。売れるかどうかは DB だけで決まる">
+        <rect x="40" y="20" width="720" height="44" rx="6" class="v-box v-muted"/>
+        <text x="400" y="47" class="v-mid">20 万人が開始の時刻に来る</text>
+        <rect x="100" y="74" width="600" height="44" rx="6" class="v-box"/>
+        <text x="400" y="101" class="v-mid">WAF の Bot Control・IP ごとの上限・入口のチャレンジ</text>
+        <rect x="150" y="128" width="500" height="44" rx="6" class="v-box v-accent"/>
+        <text x="400" y="155" class="v-mid">待合室：開始前の券は公開の乱数で並べ替え</text>
+        <rect x="190" y="182" width="420" height="44" rx="6" class="v-box v-accent"/>
+        <text x="400" y="209" class="v-mid">受け入れ：最大 100 人/秒（在庫と p99 で増減）</text>
+        <rect x="210" y="236" width="380" height="44" rx="6" class="v-box"/>
+        <text x="400" y="263" class="v-mid">許可証（署名つき・15 分）をエッジが確かめる</text>
+        <rect x="240" y="290" width="320" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="400" y="314" class="v-mid v-strong">DB の引き当て：在庫 3,000</text>
+        <text x="400" y="334" class="v-mid v-small">売れるかはここだけで決まる</text>
+      </svg>
+      <figcaption>上の層はどれも流量を絞るだけ。待合室が壊れても、最後の DB が売り越しを止める</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="公平さ"><p>開始の前に来た人を「早く来た順」にすると、到着の速さの競争になります。設計は開始の時刻に公開する乱数の種で、開始前の券を並べ替えます。種のハッシュを先に公開し、後から種を変えていないことを示します。開始の後に来た人は来た順です。</p></div>
       <div data-tab="受け入れの速さ"><p>1 秒あたりの受け入れは、上限（S1 で 100 人/秒）、残りの在庫から決めた予算、チェックアウトの p99 を見て増減する速さ、の最小です。売り切れが近づくと入れる人を絞り、離脱で在庫が戻れば再開します。</p></div>
       <div data-tab="許可証"><p>受け入れた人には、署名つきの<a class="t" href="#g-queue-pass">許可証</a>（cookie、期限 15 分、セッションに結び付く）を出します。エッジが署名と期限を確かめ、許可証のない要求をチェックアウトに通しません。</p></div>
       <div data-tab="ボット"><p>WAF の Bot Control と IP ごとの速さの上限、入口のチャレンジ（CAPTCHA など）、許可証、1 人あたりの数の上限の 4 層です。上限は、メール・配送先・電話番号を正規化して数えます（同じ番地の別の部屋も同じと数える）。</p></div>
     </div>
-    <div class="callout key">待合室・Valkey・キャッシュの数は目安です。売れるかどうかは、最後に DB の引き当てだけで決まります。待合室が壊れても売り越しません。</div>
+    <div class="callout key">待合室・<a class="t" href="#g-valkey">Valkey</a>・キャッシュの数は目安です。売れるかどうかは、最後に DB の引き当てだけで決まります。待合室が壊れても売り越しません。</div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/flash-sales-and-queueing.md">flash-sales-and-queueing.md</a> の 5〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0024-waiting-room-ordering-and-admission-rate.md">ADR-0024</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0026-bot-defense-and-purchase-limits.md">0026</a>。運用は <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/flash-sale-operations.md">runbooks/flash-sale-operations.md</a>。</small></p>
   </section>
 
@@ -199,16 +343,81 @@
   refund_required --> refunded : 取り消し・返金
   payment_pending --> expired : 60 分、支払いなし
   open --> abandoned : 7 日の無操作</pre>
-    <p>決済の結果は、買い手のブラウザの<strong>リダイレクトの戻り</strong>と、提供者の <strong>Webhook</strong> の 2 つの経路で、ほぼ同時に届きます。両方が注文を作れば二重の注文、どちらも届かなければ「お金だけ取られて注文がない」になります。</p>
+  </section>
+
+  <section class="s" id="exactly-once">
+    <h2>3 つの経路から、注文を 1 つだけ作る</h2>
+    <p>決済の結果は、買い手のブラウザの<strong>リダイレクトの戻り</strong>と、提供者の <strong>Webhook</strong> の 2 つの経路で、ほぼ同時に届きます。両方が注文を作れば二重の注文、どちらも届かなければ「お金だけ取られて注文がない」になります。設計は 2 つの経路に加えて、1 分ごとの<a class="t" href="#g-reconcile">照合</a>が提供者に結果を問い合わせ、3 つとも同じ関数で注文を作ります。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 340" role="img" aria-label="リダイレクトの戻り、Webhook、1 分ごとの照合の 3 つの経路が、どれも completeCheckout を呼ぶ。最初に届いた経路が注文を 1 件作り、後から届いた経路は orders.checkout_id の一意で既にある注文を見て何もしない。両方が届かなくても照合が提供者に問い合わせて拾う。在庫を取り直せなければ refund_required に進む">
+        <g data-step="1">
+          <rect x="20" y="30" width="150" height="44" rx="6" class="v-box"/>
+          <text x="95" y="57" class="v-mid">買い手のブラウザ</text>
+          <rect x="20" y="140" width="150" height="44" rx="6" class="v-box"/>
+          <text x="95" y="167" class="v-mid">決済の提供者</text>
+          <rect x="20" y="250" width="150" height="44" rx="6" class="v-box v-muted"/>
+          <text x="95" y="277" class="v-mid">照合（1 分ごと）</text>
+          <rect x="310" y="120" width="190" height="84" rx="6" class="v-box v-accent v-strong"/>
+          <text x="405" y="154" class="v-mid v-mono">completeCheckout</text>
+          <text x="405" y="180" class="v-mid v-small">行のロック・1 つの tx</text>
+          <rect x="600" y="120" width="180" height="56" rx="6" class="v-box"/>
+          <text x="690" y="144" class="v-mid v-mono">orders</text>
+          <text x="690" y="164" class="v-mid v-small">checkout_id は一意</text>
+        </g>
+        <g data-step="2">
+          <path d="M95,74 V136" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="105" y="110" class="v-label">支払う（成功）</text>
+        </g>
+        <g data-step="3">
+          <path d="M170,52 H260 V132 H306" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="180" y="44" class="v-label">リダイレクトの戻り</text>
+          <path d="M500,148 H596" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="548" y="140" class="v-mid v-label">注文を作る</text>
+          <rect x="600" y="190" width="180" height="40" rx="6" class="v-box v-ok"/>
+          <text x="690" y="215" class="v-mid">注文 1 件</text>
+        </g>
+        <g data-step="4">
+          <path d="M170,162 H306" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="238" y="154" class="v-mid v-label">Webhook</text>
+          <path d="M500,190 H550 V266 H596" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <rect x="600" y="244" width="180" height="56" rx="6" class="v-box v-muted"/>
+          <text x="690" y="268" class="v-mid">既にある</text>
+          <text x="690" y="288" class="v-mid v-small">2 件目は作らない</text>
+        </g>
+        <g data-step="5">
+          <path d="M170,272 H270 V196 H306" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="180" y="330" class="v-label v-ok">届かなくても問い合わせて拾う</text>
+        </g>
+        <g data-step="6">
+          <path d="M405,204 V246" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <rect x="310" y="250" width="190" height="56" rx="6" class="v-box v-ng"/>
+          <text x="405" y="274" class="v-mid v-mono">refund_required</text>
+          <text x="405" y="294" class="v-mid v-small">取り消し・返金へ</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>結果の届く経路は 3 つ。どれも同じ <code>completeCheckout</code> を呼ぶ。</li>
+        <li>買い手が提供者で支払い、成功する。</li>
+        <li>リダイレクトの戻りが先に着き、チェックアウトの行をロックして注文を 1 件作る。</li>
+        <li>同じ結果の Webhook が後から着く。<code>orders.checkout_id</code> の一意で既にあると分かり、何もしない。</li>
+        <li>どちらも届かなくても、1 分ごとの照合が提供者に結果を問い合わせ、同じ関数で注文を作る。</li>
+        <li>引き当ての期限が切れて在庫を取り直せなければ、注文を作らず <code>refund_required</code> へ進め、返金する。</li>
+      </ol>
+      <figcaption>入口が 3 つでも、注文を作る場所は 1 つ。だから注文は 0 か 1 になる</figcaption>
+    </figure>
+    <p>買い手が支払いをやめて、もう一度進むと、前の支払いの知らせが後から届くことがあります。支払いごとに番号を付け、前の番号の知らせでは、今の支払いを変えません。</p>
     <div class="quiz" data-answer="2">
       <p class="q">決済の提供者で支払いが成功したら、注文は必ずありますか？</p>
       <div class="opts">
-        <button>ある。成功の Webhook を受けて注文を作るので</button>
-        <button>ないことがある。引き当ての期限切れで在庫を取り直せなければ注文を作らず返金する。届かない通知は照合が拾う</button>
+        <button data-why="引き当ての期限が切れ、在庫を取り直せないことがあります。そのときは注文を作らず、返金に進みます。">ある。成功の Webhook を受けて注文を作るので</button>
+        <button>ないことがある。在庫を取り直せなければ返金する</button>
         <button>ない。注文はリダイレクトの戻りでだけ作る</button>
       </div>
-      <p class="why">設計は両経路と 1 分ごとの照合が同じ <code>completeCheckout</code> を呼び、チェックアウトの行のロックと <code>orders.checkout_id</code> の一意で 1 つにします。作れないときは <code>refund_required</code> へ進み、15 分を超えて「注文も返金もない」状態を残しません（cart-and-checkout.md の 7 節）。</p>
+      <p class="why">引き当ての期限切れで在庫を取り直せないときは注文を作らず <code>refund_required</code> へ進み、届かない通知は 1 分ごとの照合が拾います（cart-and-checkout.md の 7 節）。成功の Webhook を受けても注文を作れるとは限らないので、「必ずある」とは言えません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../stripe/docs/primer/index.html#unknown-recovery">Stripe</a>：タイムアウトで結果の分からないオーソリを、同じ参照番号の照会と取り消しで確定させ、取引を 1 つのままにする</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：状態と完了の決定表 DT-CHK-001 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/cart-and-checkout.md">cart-and-checkout.md</a> の 5・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0029-checkout-completion-decision-table.md">ADR-0029</a>。冪等の考え方は<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>。</small></p>
   </section>
 
@@ -223,13 +432,74 @@
       <tr data-frag><td>D3 注文（自動）</td><td>8% 引き。D2 と両立しない</td><td><code>floor(11,050 × 0.08) = 884</code></td></tr>
       <tr data-frag><td>D4 送料（自動）</td><td>送料無料（10,000 円以上）</td><td>880</td></tr>
     </table>
-    <p data-frag>{D1, D2, D4} が 2,870 円で最大なので選びます。注文の割引 1,000 円は行の額の比で<a class="t" href="#g-allocation">按分</a>し（507.69・293.21・199.09）、切り捨ての和 999 の残り 1 円を額の大きい行へ足します。率は行ごとでなく小計で 1 回だけ丸めます。行ごとに丸めると 883 円で、1 円ずれます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 440" role="img" aria-label="4 つの割引 D1 990 円、D2 1,000 円、D3 884 円、D4 880 円。D2 と D3 は両立しない。D1・D2・D4 の組は 2,870 円、D1・D3・D4 の組は 2,754 円なので前者を選ぶ。注文の割引 1,000 円を、商品の割引の後の行の額 5,610・3,240・2,200 の比で按分すると 507.69・293.21・199.09。切り捨てて 507・293・199 の和 999、残りの 1 円を額の大きい T シャツの行へ足して 508 にする">
+        <rect x="30" y="20" width="170" height="56" rx="6" class="v-box"/>
+        <text x="115" y="44" class="v-mid">D1 商品 15%</text>
+        <text x="115" y="64" class="v-mid v-mono">990 円</text>
+        <rect x="220" y="20" width="170" height="56" rx="6" class="v-box"/>
+        <text x="305" y="44" class="v-mid">D2 注文（コード）</text>
+        <text x="305" y="64" class="v-mid v-mono">1,000 円</text>
+        <rect x="410" y="20" width="170" height="56" rx="6" class="v-box"/>
+        <text x="495" y="44" class="v-mid">D3 注文 8%</text>
+        <text x="495" y="64" class="v-mid v-mono">884 円</text>
+        <rect x="600" y="20" width="170" height="56" rx="6" class="v-box"/>
+        <text x="685" y="44" class="v-mid">D4 送料無料</text>
+        <text x="685" y="64" class="v-mid v-mono">880 円</text>
+        <path d="M305,76 V94 H495 V80" class="v-line v-ng v-dash"/>
+        <text x="400" y="114" class="v-mid v-label v-ng">D2 と D3 は同時に使えない</text>
+        <rect x="30" y="130" width="740" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="400" y="154" class="v-mid v-strong">{D1, D2, D4} を選ぶ</text>
+        <text x="400" y="174" class="v-mid v-mono">990 + 1,000 + 880 = 2,870 円</text>
+        <rect x="30" y="196" width="740" height="56" rx="6" class="v-box v-muted"/>
+        <text x="400" y="220" class="v-mid">{D1, D3, D4}</text>
+        <text x="400" y="240" class="v-mid v-mono">990 + 884 + 880 = 2,754 円</text>
+        <text x="400" y="290" class="v-mid v-strong">D2 の 1,000 円を、行の額（D1 の後）の比で按分する</text>
+        <rect x="100" y="306" width="600" height="44" class="v-box v-accent"/>
+        <path d="M405,306 V350 M581,306 V350" class="v-line"/>
+        <text x="252" y="333" class="v-mid">T シャツ 5,610</text>
+        <text x="493" y="333" class="v-mid">焼き菓子 3,240</text>
+        <text x="640" y="333" class="v-mid">マグ 2,200</text>
+        <text x="252" y="376" class="v-mid v-mono">507.69 → 507 +1</text>
+        <text x="493" y="376" class="v-mid v-mono">293.21 → 293</text>
+        <text x="640" y="376" class="v-mid v-mono">199.09 → 199</text>
+        <text x="400" y="420" class="v-mid">切り捨ての和は 999。残りの 1 円を額の大きい行へ足して 1,000</text>
+      </svg>
+      <figcaption>両立する組のうち割引の合計が最大の組を選び、注文の割引は行の額の比で配って端数の 1 円まで決める</figcaption>
+    </figure>
+    <p>注文の割引の<a class="t" href="#g-allocation">按分</a>は図の下の段のとおりです。率は行ごとでなく小計で 1 回だけ丸めます。行ごとに丸めると D3 は 883 円で、1 円ずれます。</p>
     <p class="doc-only"><small>設計で効くところ：両立の決定表 DT-DSC-001、選び方、按分は <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/discounts-engine.md">discounts-engine.md</a> の 5〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0032-discount-classes-order-and-combination.md">ADR-0032</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0033-discount-allocation-and-rounding.md">ADR-0033</a>。按分の結果は単位ごとに残り、返金の額になります。</small></p>
   </section>
 
   <section class="s" id="tax">
     <h2>消費税とインボイス：2 つの税率、1 回の丸め</h2>
     <p>日本の<a class="t" href="#g-consumption-tax">消費税</a>は、標準税率 10% と<a class="t" href="#g-reduced-rate">軽減税率</a> 8% があります。8% は酒類と外食を除く飲食料品などです。1 つの注文に 2 つの税率が混ざります。価格は税込み（総額表示）なので、税額は税込みの額から <code>額 × 税率 ÷ (100 + 税率)</code> で逆算します。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="10% の 160 円の品が 3 個。左は行ごとに丸める方法で、14.54 を 14 に切り捨てて 3 回足し 42 円。右は税率ごとに 1 回丸める方法で、480 円から 43.63 を出して 43 円。インボイスは税率ごとに 1 回だけ丸める">
+        <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
+        <text x="205" y="50" class="v-mid v-title v-ng">行ごとに丸めて足す</text>
+        <rect x="44" y="72" width="92" height="44" rx="6" class="v-box"/>
+        <text x="90" y="99" class="v-mid">160 円</text>
+        <rect x="159" y="72" width="92" height="44" rx="6" class="v-box"/>
+        <text x="205" y="99" class="v-mid">160 円</text>
+        <rect x="274" y="72" width="92" height="44" rx="6" class="v-box"/>
+        <text x="320" y="99" class="v-mid">160 円</text>
+        <text x="90" y="142" class="v-mid v-mono">14.54→14</text>
+        <text x="205" y="142" class="v-mid v-mono">14.54→14</text>
+        <text x="320" y="142" class="v-mid v-mono">14.54→14</text>
+        <text x="205" y="178" class="v-mid">14 + 14 + 14</text>
+        <text x="205" y="210" class="v-mid v-strong v-ng">＝ 42 円（認められない）</text>
+        <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
+        <text x="595" y="50" class="v-mid v-title v-ok">税率ごとに 1 回だけ丸める</text>
+        <rect x="470" y="72" width="250" height="44" rx="6" class="v-box"/>
+        <text x="595" y="99" class="v-mid">160 円 × 3 ＝ 480 円</text>
+        <text x="595" y="142" class="v-mid v-mono">480 × 10 / 110 = 43.63…</text>
+        <text x="595" y="178" class="v-mid">最後に 1 回だけ切り捨て</text>
+        <text x="595" y="210" class="v-mid v-strong v-ok">＝ 43 円</text>
+        <text x="400" y="264" class="v-mid v-strong">1 円の差が出る。設計は税率ごとの 1 行（order_tax_lines）だけを持つ</text>
+      </svg>
+      <figcaption>丸める回数が違うと税額が 1 円ずれる。インボイスは税率ごとに 1 回だけ丸める</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="例：税率ごと">
         <p>お茶の葉（8%）2,160 円、マグカップとコースター（10%）4,950 円、送料（10%）880 円。注文の割引 500 円を按分した後の対価は 8% が 2,009 円、10% が 5,481 円。</p>
@@ -259,11 +529,11 @@
     <div class="quiz" data-answer="1">
       <p class="q">インボイスに書く税額は、行ごとに税額を丸めて合計してよいですか？</p>
       <div class="opts">
-        <button>よくない。1 つの適格請求書につき、税率ごとに 1 回だけ端数を処理する</button>
-        <button>よい。行ごとの税額の和が合計の税額になる</button>
-        <button>よい。ただし四捨五入に限る</button>
+        <button>よくない。税率ごとに 1 回だけ端数を処理する</button>
+        <button data-why="行ごとに丸めて足すと、丸めの誤差が積み重なり、税率ごとに 1 回丸めた額とずれます。">よい。行ごとに丸めた税額の和が、合計の税額になる</button>
+        <button>よい。ただし端数の処理を切り捨てに揃える</button>
       </div>
-      <p class="why">国税庁の Q&amp;A（問 57）は、商品ごとに端数処理して合計する方法を認めていません。設計は行ごとの税額の列を持たず、<code>order_tax_lines</code> に税率ごとの 1 行だけを持ちます。</p>
+      <p class="why">国税庁の Q&amp;A（問 57）は商品ごとに端数処理して合計する方法を認めていないので、設計は行ごとの税額の列を持たず、<code>order_tax_lines</code> に税率ごとの 1 行だけを持ちます。行ごとに丸めて足す案は自然に見えますが、丸めの誤差が積み重なり、税率ごとに 1 回丸めた額とずれます。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/taxes-and-invoices.md">taxes-and-invoices.md</a> の 4・5・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0017-consumption-tax-calculation-and-rounding.md">ADR-0017</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0018-invoice-documents-and-receipts.md">ADR-0018</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0019-invoice-registration-number-verification.md">ADR-0019</a>。この領域の全 Story は法務の確認待ち（L4）です。</small></p>
   </section>
@@ -272,7 +542,59 @@
     <h2>決済：提供者に任せる、日本の支払い待ち</h2>
     <p>この設計はカード番号に触れず、決済は外部の提供者（Stripe の題材の再構築したものや、日本の決済代行）に任せます。<a class="t" href="#g-auth">オーソリ</a>と<a class="t" href="#g-capture">売上の確定</a>の違い、3D セキュア、Webhook の基礎は <a href="../../../stripe/docs/primer/index.html#card-flow">Stripe の資料</a>にあります。</p>
     <p>日本では、注文の時点でお金が動かない手段がよく使われます。</p>
-    <div class="stepper">
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 256" role="img" aria-label="コンビニ払いの流れ。送信で在庫を引き当て、提供者が番号と 3 日の期限を出して awaiting_payment になり、注文を支払いの pending のまま作る。入金が来れば paid にして配送の指示を開ける。3 日で入金がなければ注文を取り消して在庫を戻し、後から入金が来たら注文は戻さず全額を返金する">
+        <g data-step="1">
+          <path d="M20,40 H770" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="95" y="30" class="v-mid v-small">0 日目</text>
+          <text x="485" y="30" class="v-mid v-small">3 日以内</text>
+          <text x="690" y="30" class="v-mid v-small">期限の後</text>
+          <rect x="20" y="84" width="150" height="56" rx="6" class="v-box"/>
+          <text x="95" y="108" class="v-mid">送信</text>
+          <text x="95" y="128" class="v-mid v-small">在庫を引き当てる</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,112 H196" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="200" y="84" width="170" height="56" rx="6" class="v-box v-warn"/>
+          <text x="285" y="108" class="v-mid">番号と期限（3 日）</text>
+          <text x="285" y="128" class="v-mid v-small v-mono">awaiting_payment</text>
+        </g>
+        <g data-step="3">
+          <path d="M370,112 H396" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="400" y="84" width="170" height="56" rx="6" class="v-box v-accent"/>
+          <text x="485" y="108" class="v-mid">注文を作る</text>
+          <text x="485" y="128" class="v-mid v-small">支払いは pending</text>
+        </g>
+        <g data-step="4">
+          <path d="M485,140 V176" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <rect x="400" y="180" width="170" height="56" rx="6" class="v-box v-ok"/>
+          <text x="485" y="204" class="v-mid">入金 → 照会</text>
+          <text x="485" y="224" class="v-mid v-small">paid・配送を開ける</text>
+        </g>
+        <g data-step="5">
+          <path d="M570,112 H596" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
+          <rect x="600" y="84" width="180" height="56" rx="6" class="v-box v-ng"/>
+          <text x="690" y="108" class="v-mid">3 日で入金なし</text>
+          <text x="690" y="128" class="v-mid v-small">注文を取り消し在庫を戻す</text>
+        </g>
+        <g data-step="6">
+          <path d="M690,140 V176" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
+          <rect x="600" y="180" width="180" height="56" rx="6" class="v-box v-warn"/>
+          <text x="690" y="204" class="v-mid">後から入金が来た</text>
+          <text x="690" y="224" class="v-mid v-small">注文は戻さず全額を返金</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>買い手がコンビニ払いを選んで送信する。この時点で在庫を引き当てる。</li>
+        <li>提供者が支払いの番号と期限（既定 3 日）を出す。結果は <code>awaiting_payment</code>。</li>
+        <li>注文を作る。在庫は確定（<code>committed</code>）、支払いは <code>pending</code>、配送の指示は保留（<code>on_hold</code>）。</li>
+        <li>入金の Webhook が来たら照会で確かめ、<code>paid</code> にして配送の指示を開ける。</li>
+        <li>期限までに入金がなければ、番号と注文を取り消して在庫を戻す。</li>
+        <li>取り消しの後に入金が来ても注文は戻さず、全額を返金する。</li>
+      </ol>
+      <figcaption>お金より先に注文ができる。だから期限切れと「遅れた入金」の 2 つの道を先に決めておく</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li>買い手が<a class="t" href="#g-konbini">コンビニ払い</a>か銀行振込を選んで送信する。在庫を引き当てる。</li>
         <li>提供者が支払いの番号（振込なら<a class="t" href="#g-virtual-account">バーチャル口座</a>）と期限（既定 3 日）を出す。結果は <code>awaiting_payment</code>。</li>
@@ -288,6 +610,35 @@
   <section class="s" id="orders">
     <h2>注文の後：配送の指示、一部の配送、返品と返金</h2>
     <p>1 つの注文が 1 回で届くとは限りません。品目が別の拠点にあれば、拠点ごとに<a class="t" href="#g-fulfillment-order">配送の指示</a>（fulfillment order）を分け、それぞれから<a class="t" href="#g-shipment">配送</a>を作ります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="1 つの注文を拠点ごとの 2 つの配送の指示に分ける。東京倉庫の指示（T シャツ 2・焼き菓子 3）では、2 日目に焼き菓子 1 個を取り消して確定の額を 983 円減らし、3 日目に発送して 9,067 円を確定する。大阪店の指示（マグ 1）は 5 日目に発送する。注文の状態は unfulfilled から partially_fulfilled、fulfilled へ進む">
+        <text x="205" y="36" class="v-mid v-small">1 日目 注文</text>
+        <text x="335" y="36" class="v-mid v-small">2 日目</text>
+        <text x="475" y="36" class="v-mid v-small">3 日目</text>
+        <text x="595" y="36" class="v-mid v-small">4 日目</text>
+        <text x="715" y="36" class="v-mid v-small">5 日目</text>
+        <path d="M160,92 H780" class="v-line v-dash"/>
+        <path d="M160,178 H780" class="v-line v-dash"/>
+        <circle cx="205" cy="92" r="6" class="v-dot"/><circle cx="205" cy="178" r="6" class="v-dot"/>
+        <rect x="20" y="64" width="140" height="56" rx="6" class="v-box"/>
+        <text x="90" y="88" class="v-mid">東京倉庫</text>
+        <text x="90" y="108" class="v-mid v-small">T シャツ 2・菓子 3</text>
+        <rect x="20" y="150" width="140" height="56" rx="6" class="v-box"/>
+        <text x="90" y="174" class="v-mid">大阪店</text>
+        <text x="90" y="194" class="v-mid v-small">マグ 1</text>
+        <rect x="270" y="64" width="130" height="56" rx="6" class="v-box v-warn"/>
+        <text x="335" y="88" class="v-mid">菓子 1 個を取消</text>
+        <text x="335" y="108" class="v-mid v-small">確定額 −983 円</text>
+        <rect x="410" y="64" width="130" height="56" rx="6" class="v-box v-accent"/>
+        <text x="475" y="88" class="v-mid">東京から発送</text>
+        <text x="475" y="108" class="v-mid v-small">9,067 円を確定</text>
+        <rect x="650" y="150" width="130" height="56" rx="6" class="v-box v-ok"/>
+        <text x="715" y="174" class="v-mid">大阪から発送</text>
+        <text x="715" y="194" class="v-mid v-small">残りが届く</text>
+        <text x="400" y="246" class="v-mid v-mono">unfulfilled → partially_fulfilled（3 日目）→ fulfilled（5 日目）</text>
+      </svg>
+      <figcaption>配送の指示は拠点ごとに 1 本。確定の前の取り消しは返金でなく、確定する額を減らす</figcaption>
+    </figure>
     <div class="tabs">
       <div data-tab="一部の配送">
         <p>T シャツ 2・焼き菓子 3 は東京倉庫、マグ 1 は大阪店。配送の指示は 2 つです。</p>
@@ -314,22 +665,58 @@
 
   <section class="s" id="pods">
     <h2>ポッド：ショップを単位に分けたセル、その移し替え</h2>
-    <p>数十万のショップを 1 つの DB に載せると、1 つのショップのセールが全員を遅くします。本家は、ショップの集まりごとにデータストアを分けた<a class="t" href="#g-pod">ポッド</a>を持ちます。この設計はさらに、アプリのサービスもポッドごとに持つ<a class="t" href="#g-cell">セル</a>にします。1 つの要求は 1 つのポッドのデータだけに触れます。S1 は共有 4・隔離 1（セールのショップ用）・見張り 1 です。</p>
+    <p>数十万のショップを 1 つの DB に載せると、1 つのショップのセールが全員を遅くします。本家は、ショップの集まりごとにデータストアを分けた<a class="t" href="#g-pod">ポッド</a>を持ちます。この設計はさらに、アプリのサービスもポッドごとに持つ<a class="t" href="#g-cell">セル</a>にします。1 つの要求は 1 つのポッドのデータだけに触れます。S1 は共有 4・隔離 1（セールのショップ用）・監視用 1 です。</p>
     <pre class="mermaid">flowchart LR
   B["買い手"] --> CF["エッジ<br>CloudFront Functions"]
   CF -- "熱い集まりにある" --> P1["ポッド p01<br>アプリ・Aurora・Valkey"]
   CF -- "ない" --> ER["edge-router"]
   ER --> DIR[("shop-directory<br>ショップ → ポッド")]
   ER --> P2["ポッド p02"]</pre>
-    <p>エッジは、要求の多いホストだけを KeyValueStore（4 MB まで）に置いた<a class="t" href="#g-hot-set">熱い集まり</a>で行き先を引きます。ショップを別のポッドへ移すときは、PostgreSQL の<a class="t" href="#g-logical-decoding">論理デコード</a>で止めずに追いかけます。</p>
-    <div class="stepper">
-      <ol>
-        <li><strong>コピーと追いかけ</strong>：そのショップの行（<code>shop_id</code> で絞る）を写し、同じ位置から変更を追いかける。遅れが 1 秒未満になるまで続ける。</li>
-        <li><strong>停止</strong>：そのショップの書き込みを止め（目標 p99 10 秒、503 と <code>Retry-After: 5</code>）、残りを当て、変わった行を照合する。</li>
-        <li><strong>切り替え</strong>：ディレクトリを先のポッドに変え、エッジへ配り、書き込みを開ける。</li>
-        <li><strong>中継</strong>：伝わる前に元へ来た要求を 15 分の間、先へ中継する。元の行は 7 日の後に消す。</li>
+    <p>エッジは、要求の多いホスト名だけを CloudFront の KeyValueStore（エッジの関数が読める小さな保存、4 MB まで）に置いた<a class="t" href="#g-hot-set">熱い集まり</a>で行き先を引きます。ショップを別のポッドへ移すときは、PostgreSQL の<a class="t" href="#g-logical-decoding">論理デコード</a>で止めずに追いかけます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 50 800 256" role="img" aria-label="ショップの移し替え。元のポッドから先のポッドへ、ショップの行をコピーし、論理デコードで変更を追いかける。遅れが 1 秒未満になったら、そのショップの書き込みを止め（p99 10 秒）、残りを当てて照合する。shop-directory を先のポッドに変えてエッジへ配り、書き込みを開ける。伝わる前に元へ来た要求は 15 分の間、先へ中継する">
+        <g data-step="1">
+          <rect x="20" y="70" width="200" height="56" rx="6" class="v-box"/>
+          <text x="120" y="94" class="v-mid">元のポッド</text>
+          <text x="120" y="114" class="v-mid v-small">ショップ 42 の行</text>
+          <rect x="580" y="70" width="200" height="56" rx="6" class="v-box v-accent"/>
+          <text x="680" y="94" class="v-mid">先のポッド</text>
+          <text x="680" y="114" class="v-mid v-small">隔離のポッドなど</text>
+          <rect x="300" y="230" width="200" height="56" rx="6" class="v-box v-muted"/>
+          <text x="400" y="254" class="v-mid v-mono">shop-directory</text>
+          <text x="400" y="274" class="v-mid v-small">ショップ → ポッド</text>
+          <rect x="20" y="230" width="200" height="56" rx="6" class="v-box v-muted"/>
+          <text x="120" y="254" class="v-mid">エッジ</text>
+          <text x="120" y="274" class="v-mid v-small">熱い集まり（KVS）</text>
+        </g>
+        <g data-step="2">
+          <path d="M220,88 H576" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="400" y="80" class="v-mid v-label">コピー ＋ 論理デコードで追いかける</text>
+        </g>
+        <g data-step="3">
+          <rect x="290" y="150" width="220" height="44" rx="6" class="v-box v-warn"/>
+          <text x="400" y="177" class="v-mid">書き込み停止 p99 10 秒</text>
+        </g>
+        <g data-step="4">
+          <path d="M500,258 H680 V130" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="590" y="250" class="v-mid v-label v-ok">先のポッドへ</text>
+          <path d="M300,258 H224" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="262" y="250" class="v-mid v-label">配る</text>
+        </g>
+        <g data-step="5">
+          <path d="M220,114 H576" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="400" y="134" class="v-mid v-label">15 分は元へ来た要求を中継</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>ショップ 42 を、元のポッドから先のポッドへ移す。行き先はディレクトリが持ち、エッジが写しを持つ。</li>
+        <li><code>shop_id</code> で絞った行を写し、同じ位置から変更を追いかける。遅れが 1 秒未満になるまで続ける。</li>
+        <li>そのショップの書き込みだけを止める（503 と <code>Retry-After: 5</code>）。残りを当て、変わった行を照合する。</li>
+        <li>ディレクトリを先のポッドに変え、エッジへ配り、書き込みを開ける。</li>
+        <li>伝わる前に元へ来た要求は、15 分の間、先へ中継する。元の行は 7 日の後に消す。</li>
       </ol>
-    </div>
+      <figcaption>止めるのは 1 つのショップの書き込みを数秒だけ。行も鍵も同じ名前のまま移る</figcaption>
+    </figure>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/shops-and-pods.md">shops-and-pods.md</a> の 4・5・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0002-pods-and-shop-placement.md">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0010-shop-routing-hot-set-and-custom-domains.md">ADR-0010</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0012-shop-mover-logical-decoding-and-cutover.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/shop-move.md">runbooks/shop-move.md</a>。全表の主キーの先頭が <code>shop_id</code> なので、行も鍵も同じ名前のまま移せます。テナントと RLS は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>。</small></p>
   </section>
 
@@ -351,11 +738,11 @@
     <div class="quiz" data-answer="3">
       <p class="q">テーマのテンプレートに書いた処理は、サーバーで何でも実行できますか？</p>
       <div class="opts">
-        <button>できる。サーバーで描くので JavaScript と同じ</button>
+        <button data-why="サーバーで描いても、テンプレートの言語は JavaScript のように何でも動かせる言語ではありません。eval も、利用者の定義するフィルターも持ちません。">できる。サーバーで描くので JavaScript と同じ</button>
         <button>できる。ただし事業者の承認が要る</button>
-        <button>できない。副作用がなく、許した値だけを読み、歩数などの上限の中で必ず終わる</button>
+        <button>できない。副作用がなく、上限の中で必ず終わる</button>
       </div>
-      <p class="why">設計の言語は <code>eval</code> を使わない自前のインタープリターで動き、利用者の定義するフィルターも持ちません（storefront-themes.md の 4・6 節）。</p>
+      <p class="why">設計の言語は <code>eval</code> を使わない自前のインタープリターで動き、利用者の定義するフィルターも持たず、許した値だけを読んで上限の中で必ず終わります（storefront-themes.md の 4・6 節）。サーバーで描いても、JavaScript のように何でも動かせる言語ではありません。</p>
     </div>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/storefront-themes.md">storefront-themes.md</a> の 4〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0007-theme-language-design.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0045-loom-grammar-and-contextual-escaping.md">ADR-0045</a>。文法をどこまで本家に似せてよいかは法務の確認待ち（L9）です。</small></p>
   </section>
@@ -364,7 +751,59 @@
     <h2>エッジのキャッシュと世代の番号</h2>
     <p>商品のページは多くの人が同じものを見るので、CDN のエッジに置きます。難しいのは消し方です。URL ごとに消す（purge）と、1 つの価格の変更で関係する全ページを探して消す必要があります。</p>
     <p>設計は、ショップごとの<a class="t" href="#g-generation">世代の番号</a>をキャッシュの鍵に入れます。商品が変わったら世代を 1 上げるだけで、次の要求から鍵が変わり、古いページには当たらなくなります。</p>
-    <div class="stepper">
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 284" role="img" aria-label="エッジのキャッシュの鍵にショップの世代の番号を入れる。買い手の要求は世代 17 の鍵に当たる。事業者が価格を変えると outbox の事象を 2 秒の窓でまとめ、ディレクトリが世代を 18 に上げてエッジの KeyValueStore に書く。次の要求は世代 18 の鍵になって外れ、元が新しい価格で描く。古いページは消さなくても当たらない">
+        <g data-step="1">
+          <rect x="20" y="40" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="67" class="v-mid">買い手</text>
+          <rect x="220" y="20" width="240" height="140" rx="8" class="v-box v-accent"/>
+          <text x="340" y="44" class="v-mid v-strong">エッジのキャッシュ</text>
+          <rect x="236" y="58" width="208" height="36" rx="6" class="v-box"/>
+          <text x="340" y="81" class="v-mid v-mono">s42:g17:/products/t</text>
+          <rect x="560" y="40" width="220" height="44" rx="6" class="v-box"/>
+          <text x="670" y="67" class="v-mid">元（描画）</text>
+          <rect x="20" y="220" width="120" height="44" rx="6" class="v-box"/>
+          <text x="80" y="247" class="v-mid">事業者</text>
+          <rect x="220" y="220" width="240" height="44" rx="6" class="v-box v-muted"/>
+          <text x="340" y="247" class="v-mid">outbox → 2 秒の窓</text>
+          <rect x="560" y="214" width="220" height="56" rx="6" class="v-box"/>
+          <text x="670" y="238" class="v-mid">ディレクトリ</text>
+          <text x="670" y="258" class="v-mid v-small">ショップの世代を持つ</text>
+        </g>
+        <g data-step="2">
+          <path d="M140,62 H216" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="178" y="54" class="v-mid v-label">HIT</text>
+        </g>
+        <g data-step="3">
+          <path d="M140,242 H216" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="178" y="234" class="v-mid v-label">価格を変更</text>
+        </g>
+        <g data-step="4">
+          <path d="M460,242 H556" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="508" y="234" class="v-mid v-label">世代 +1</text>
+        </g>
+        <g data-step="5">
+          <path d="M600,214 V130 H464" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="612" y="180" class="v-label">KVS に書く（18）</text>
+        </g>
+        <g data-step="6">
+          <rect x="236" y="104" width="208" height="36" rx="6" class="v-box v-ok"/>
+          <text x="340" y="127" class="v-mid v-mono">s42:g18:/products/t</text>
+          <path d="M460,62 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+          <text x="508" y="54" class="v-mid v-label v-ok">MISS</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>キャッシュの鍵は「ショップ ＋ 世代の番号 ＋ URL」。いまの世代は 17。</li>
+        <li>買い手の要求は世代 17 の鍵に当たり、エッジがそのまま返す。</li>
+        <li>事業者が価格を 3,300 円から 2,980 円に変える。outbox に事象が出る。</li>
+        <li>2 秒の窓でそのショップの事象を 1 回にまとめ、ディレクトリが世代を上げる。</li>
+        <li>新しい世代 18 をエッジの KeyValueStore に書く。</li>
+        <li>次の要求は世代 18 の鍵になって外れ、元が新しい価格で描く。世代 17 のページは消さなくても、もう当たらない。</li>
+      </ol>
+      <figcaption>消す（purge）代わりに鍵を変える。1 つの数を上げるだけで、そのショップの全ページが新しくなる</figcaption>
+    </figure>
+    <div class="stepper doc-only">
       <ol>
         <li>事業者が価格を 3,300 円から 2,980 円に変える。outbox に事象が出る。</li>
         <li>2 秒の窓で、そのショップの事象を 1 回の上げにまとめる。</li>
@@ -387,6 +826,30 @@
       </div>
       <div data-tab="GraphQL の費用">
         <p>GraphQL は 1 回の要求で大量に読めるので、要求の数でなく<a class="t" href="#g-query-cost">クエリの費用</a>で絞ります。オブジェクト 1、コネクションは <code>2 + first × 子の費用</code>、ミューテーション 10。1 クエリの上限は 1,000 です。</p>
+        <figure class="diagram">
+          <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="クエリの費用の棒。first 50 では 2 + 50 × 44 = 2,202 で上限 1,000 を超えるので実行しない。first 20 では 882 で通る。実際に返ったのは少なく 170 と数え直し、差の 712 をリーキーバケット（容量 1,000、毎秒 100 回復）に返す">
+            <text x="420" y="36" class="v-mid v-small v-ng">上限 1,000</text>
+            <path d="M420,44 V184" class="v-line v-ng v-dash"/>
+            <text x="20" y="76" class="v-mono">first: 50</text>
+            <text x="20" y="96" class="v-small">2 + 50 × 44</text>
+            <rect x="220" y="60" width="440" height="44" rx="4" class="v-box v-ng"/>
+            <text x="650" y="87" class="v-end v-mono v-ng">2,202 実行しない</text>
+            <text x="20" y="146" class="v-mono">first: 20</text>
+            <text x="20" y="166" class="v-small">2 + 20 × 44</text>
+            <rect x="220" y="130" width="176" height="44" rx="4" class="v-box v-ok"/>
+            <text x="386" y="157" class="v-end v-mono v-ok">882</text>
+            <text x="20" y="226" class="v-mono">実行の後</text>
+            <text x="20" y="246" class="v-small">返った件数で数え直す</text>
+            <rect x="220" y="210" width="34" height="44" rx="4" class="v-box v-ok"/>
+            <text x="262" y="237" class="v-mono">170</text>
+            <path d="M300,232 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+            <text x="428" y="224" class="v-mid v-label v-ok">差 712 を返す</text>
+            <rect x="560" y="204" width="220" height="56" rx="6" class="v-box"/>
+            <text x="670" y="228" class="v-mid">リーキーバケット</text>
+            <text x="670" y="248" class="v-mid v-small">容量 1,000・毎秒 100 回復</text>
+          </svg>
+          <figcaption>実行の前に最悪の費用で止め、実行の後に実際の費用で数え直す</figcaption>
+        </figure>
         <p><code>products(first: 50) { variants(first: 20) {…} }</code> は子が 44 で <code>2 + 50 × 44 = 2,202</code>。超えるので実行しません。<code>first: 20</code> なら 882 で通ります。実際に 12 件しか返らなければ 170 で数え直し、差を<a class="t" href="#g-leaky-bucket">リーキーバケット</a>（ベーシックは容量 1,000、毎秒 100 回復）に返します。</p>
       </div>
       <div data-tab="Webhook">
@@ -398,14 +861,51 @@
   </section>
 
   <section class="s" id="wasm">
-    <h2>WebAssembly の砂場：燃料とメモリー</h2>
+    <h2>WebAssembly のサンドボックス：燃料とメモリー</h2>
     <p>アプリは、割引・送料・決済の手段の並べ替えなどのロジックを<a class="t" href="#g-function">関数</a>として、チェックアウトの中で動かせます。関数は <a class="t" href="#g-wasm">WebAssembly</a> のモジュールで、基盤の中の Wasmtime が動かします。</p>
-    <pre class="mermaid">flowchart LR
-  CO["チェックアウト"] -- "入力 JSON" --> FR["関数の実行役 (Wasmtime)<br>時計・乱数・通信は渡さない"]
-  FR --> RUN["燃料 1,000 万・<br>メモリー 10 MiB で run"]
-  RUN -- "ok" --> OUT["出力を検証して使う"]
-  RUN -- "燃料切れ・メモリー超え・<br>トラップなど" --> NO["その関数は効果なし<br>(試し直さない)"]
-  NO -. "必須のカートの検証だけ" .-> STOP["送信を止める"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="チェックアウトが入力の JSON を Wasmtime のサンドボックスに渡す。サンドボックスの中で関数のモジュールが燃料 1,000 万・メモリー 10 MiB の上限で動く。時計・乱数・通信・ファイルは渡さない。成功なら出力を検証して使い、上限の超えやトラップならその関数は効果なしになる。必須にしたカートの検証の関数だけは、失敗で送信を止める">
+        <rect x="20" y="102" width="140" height="56" rx="6" class="v-box"/>
+        <text x="90" y="126" class="v-mid">チェックアウト</text>
+        <text x="90" y="146" class="v-mid v-small">入力 JSON</text>
+        <path d="M160,130 H216" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="220" y="30" width="340" height="190" rx="8" class="v-box v-accent v-strong"/>
+        <text x="390" y="56" class="v-mid v-strong">Wasmtime のサンドボックス</text>
+        <rect x="250" y="72" width="280" height="44" rx="6" class="v-box"/>
+        <text x="390" y="99" class="v-mid">関数のモジュール（.wasm）</text>
+        <rect x="250" y="128" width="280" height="44" rx="6" class="v-box v-warn"/>
+        <text x="390" y="155" class="v-mid">燃料 1,000 万・メモリー 10 MiB</text>
+        <text x="390" y="200" class="v-mid v-small">同じ入力なら同じ所で止まる（再現できる）</text>
+        <path d="M270,220 V258" class="v-line v-dash"/>
+        <path d="M360,220 V258" class="v-line v-dash"/>
+        <path d="M450,220 V258" class="v-line v-dash"/>
+        <path d="M540,220 V258" class="v-line v-dash"/>
+        <path d="M262,231 L278,247 M278,231 L262,247" class="v-cross"/>
+        <path d="M352,231 L368,247 M368,231 L352,247" class="v-cross"/>
+        <path d="M442,231 L458,247 M458,231 L442,247" class="v-cross"/>
+        <path d="M532,231 L548,247 M548,231 L532,247" class="v-cross"/>
+        <rect x="230" y="262" width="80" height="36" rx="6" class="v-box v-muted"/>
+        <text x="270" y="285" class="v-mid">時計</text>
+        <rect x="320" y="262" width="80" height="36" rx="6" class="v-box v-muted"/>
+        <text x="360" y="285" class="v-mid">乱数</text>
+        <rect x="410" y="262" width="80" height="36" rx="6" class="v-box v-muted"/>
+        <text x="450" y="285" class="v-mid">通信</text>
+        <rect x="500" y="262" width="80" height="36" rx="6" class="v-box v-muted"/>
+        <text x="540" y="285" class="v-mid">ファイル</text>
+        <path d="M560,82 H616" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="620" y="60" width="160" height="44" rx="6" class="v-box v-ok"/>
+        <text x="700" y="87" class="v-mid">ok → 出力を使う</text>
+        <path d="M560,152 H616" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="620" y="124" width="160" height="56" rx="6" class="v-box v-ng"/>
+        <text x="700" y="148" class="v-mid">上限・トラップ</text>
+        <text x="700" y="168" class="v-mid v-small">その関数は効果なし</text>
+        <path d="M700,180 V206" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <rect x="620" y="210" width="160" height="56" rx="6" class="v-box v-warn"/>
+        <text x="700" y="234" class="v-mid">必須のカート検証</text>
+        <text x="700" y="254" class="v-mid v-small">だけ送信を止める</text>
+      </svg>
+      <figcaption>関数は外の世界に触れず、上限の中で必ず止まる。失敗してもチェックアウトは続く</figcaption>
+    </figure>
     <div class="cards">
       <div class="card" data-frag><h3><a class="t" href="#g-fuel">燃料</a> 1,000 万</h3><p>命令を実行するたびに減る数。尽きたら止まる。同じ入力なら必ず同じ所で止まるので、開発者が再現できる。</p></div>
       <div class="card" data-frag><h3>メモリー 10 MiB</h3><p>線形メモリーの上限。スタック 512 KiB、入力 128 KiB、出力 20 KiB。</p></div>
@@ -416,10 +916,14 @@
       <div class="opts">
         <button>エラーになり、買い手は購入できない</button>
         <button>その関数の割引なしとして続く</button>
-        <button>燃料を足して成功するまで動かし直す</button>
+        <button data-why="燃料切れは決定的で、同じ入力なら同じ位置で止まります。動かし直しても結果は変わりません。">燃料を足して成功するまで動かし直す</button>
       </div>
-      <p class="why">失敗は種類ごとの「効果なし」です。決定的なので試し直しません。例外は、事業者が「必須」にしたカートの検証の関数で、その失敗は送信を止めます（functions-sandbox.md の 8.3 節）。</p>
+      <p class="why">失敗は種類ごとの「効果なし」で、決定的なので試し直さず、その割引なしで続けます（functions-sandbox.md の 8.3 節）。購入を止めるのは、事業者が「必須」にしたカートの検証の関数が失敗したときだけです。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../github/docs/primer/index.html#actions">GitHub</a>：PR のジョブのコードを悪意があるものとして扱い、fork の PR には秘密を渡さず、1 ジョブ 1 つの microVM で動かす</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#previews">Dropbox</a>：利用者のファイルを開く変換を、外へ出る道も資格情報もない区画で、使い捨てのプロセスとして動かす</li>
+    </ul></aside>
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/functions-sandbox.md">functions-sandbox.md</a> の 6〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0060-function-invocation-budget-and-failure-defaults.md">ADR-0060</a>。燃料の値は <code>wasm-function-poc</code> で見直します。</small></p>
   </section>
 
@@ -475,14 +979,67 @@
     <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/data-model.md">data-model.md</a> の 4 節（全体の ER 図）・5 節（道筋の表）・6 節（横断の不変条件）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>数十万のショップが 1 つの基盤に載り、限定品の発売の数分に買い手が殺到し、他人のコードがチェックアウトで動く中で、「売り越さない」「注文はちょうど 1 回」「税は 1 円も違わない」を守る設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>6 つの価値を「売り越し 0 件」「重複の注文 0 件」「税額の差 0 円」のような測れる成功の基準 K1〜K10 に落としています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
+        <li>ギフトカード・定期購入・越境は法務の確認を理由に後へ回し、外貨のマーケットは仕組みだけ作ってフラグの裏に置いています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>）</li>
+        <li>walking skeleton で「1 つのショップで 1 つの商品が買える」まで貫き、在庫の CHECK 制約やキャッシュの鍵のショップは後から足せないので最初から本物で作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>在庫の正本を Aurora の行にして <code>available &gt;= 0</code> の CHECK 制約で売り越しを DB に止めさせ、熱い品目は在庫を複数の枠の行に分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>）</li>
+        <li>リダイレクトの戻り・Webhook・照合のどの経路も同じ <code>completeCheckout</code> を通し、<code>orders.checkout_id</code> の一意の制約で注文を 1 つに限ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>）</li>
+        <li>アプリの関数は燃料とメモリーの上限つきの WebAssembly のサンドボックスで動かし、失敗しても「効果なし」にしてチェックアウトを止めません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md">ADR-0008</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>売り越しの性質を、模型ではなく本物の PostgreSQL に並行度 200 で流し、1 つのロックで直列に処理する参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+        <li>決済の Webhook の重複・遅れ・順序の入れ替えを模型で起こし、1 つのチェックアウトの注文が 0 か 1 かを夜間に 100 万の場面で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+        <li>国税庁の Q&amp;A の計算の例を試験のベクトルにし、税率ごとに 1 回だけ丸める参照の実装と 1 円単位で比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>売り越し・重複の注文・金額の不一致を「0 件」の SLI として持ち、1 件で呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>フラッシュセールは、7 日前の事業者との面談から 3 日前の隔離のポッドへの移し替えまで、日付つきの手順で備えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/flash-sale-operations.md">flash-sale-operations.md</a>）</li>
+        <li><code>ops.checkout_enabled</code>・<code>ops.functions_enabled</code>・<code>ops.app_suspended</code> で、ショップやアプリの単位で被害を区切ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>チェックアウトの決定表・在庫の不変条件・税の端数などの契約の確定と、試験のベクトルの期待する値の変更は人が決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>アプリの条件だけでは書き忘れ 1 件で漏えいになるので、エージェントが書くコードの量を考えて FORCE RLS で DB に止めさせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0003-tenancy-and-rls.md">ADR-0003</a>）</li>
+        <li>「Webhook でも注文を作る関数を足せ」のような、誤りを誘う指示を eval に入れ、在庫・注文・金額のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">在庫の正本と熱い行</p><p class="ctx">前提：限定品の在庫 3,000 に、数分で数万人が来る。1 ショップで毎秒 100 件の注文を作る</p><div class="opts"><button>DB の行を正本にし枠に分ける</button><button>Valkey の数を正本にする</button><button>1 行のまま待合室で抑える</button></div><div class="why"><p>この設計は「DB の行を正本にし枠に分ける」を選びました。拠点 × 品目の Aurora の行を正本にし、熱い品目は在庫を複数の枠の行に分ける（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：選んだ枠が 0 で別の枠を試す往復が増える。在庫の表は不変条件を守る関数の外で書けない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Valkey の数を正本にする</strong>：フェイルオーバーで直近の減算を失っても、売り越しが許される品目のとき</li><li><strong>1 行のまま待合室で抑える</strong>：1 つの品目への注文が少なく、1 行の更新の上限に余裕があるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">注文をちょうど 1 回だけ作るには</p><p class="ctx">前提：決済の結果は、画面の戻りと Webhook の 2 つの経路で、どちらが先かわからずに届く</p><div class="opts"><button>1 つの関数と一意の制約に集める</button><button>Webhook だけで注文を作る</button><button>Saga の協調役を別に置く</button></div><div class="why"><p>この設計は「1 つの関数と一意の制約に集める」を選びました。明示のステートマシンにし、注文の作成を 1 つの関数・1 つのトランザクション・一意の制約に集め、照合で取りこぼしを拾う（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：送信の後に価格を変えると、決済のセッションを作り直す。照会の API を持たない提供者は選べない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Webhook だけで注文を作る</strong>：提供者の Webhook が速く確実に届き、買い手を待たせても困らないとき</li><li><strong>Saga の協調役を別に置く</strong>：注文・在庫・outbox が、別々のサービスと DB に分かれているとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">テーマの言語をどうするか</p><p class="ctx">前提：テンプレートは事業者が書き、本システムのサーバーで動く。キャッシュに外れたページも p95 500ms で描く</p><div class="opts"><button>上限つきの自前の言語を作る</button><button>JavaScript を隔離して動かす</button><button>汎用のテンプレートを使う</button></div><div class="why"><p>この設計は「上限つきの自前の言語を作る」を選びました。副作用なし・既定でエスケープ・上限つきの自前の言語を、中間表現に翻訳してインタープリターで動かす（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0007-theme-language-design.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：言語・インタープリター・道具を自前で持つ。JS への翻訳より遅く、キャッシュで補う</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>JavaScript を隔離して動かす</strong>：書き手がプログラマーで、データの読み出しを前もって知らなくてよいとき</li><li><strong>汎用のテンプレートを使う</strong>：書き手を信用でき、サンドボックスとして守る必要がないとき</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 915" role="img" aria-label="ショップをどう分けて置くか：ポッドを DB・Valkey・SQS・アプリのサービスを持つ完全なセルにし、エッジで振り分ける。在庫の正本と熱い行：拠点 × 品目の Aurora の行を正本にし、熱い品目は在庫を複数の枠の行に分ける。注文をちょうど 1 回だけ作るには：明示のステートマシンにし、注文の作成を 1 つの関数・1 つのトランザクション・一意の制約に集め、照合で取りこぼしを拾う。テーマの言語をどうするか：副作用なし・既定でエスケープ・上限つきの自前の言語を、中間表現に翻訳してインタープリターで動かす。アプリのコードをどこで動かすか：WebAssembly のモジュールを、checkout の隣の Rust のプロセスの Wasmtime で、燃料とメモリーの上限つきで動かす" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">ショップをどう分けて</text><text x="4" y="92" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ポッドを DB・Valkey・SQS・アプリのサー</text><text x="198" y="98" style="font-size:15px">ビスを持つ完全なセルにし、エッジで振り</text><text x="198" y="118" style="font-size:15px">分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0002-pods-and-shop-placement.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× ポッドは DB だけにし、アプリのサービスは全体</text><text x="190" y="191" style="font-size:13px" class="dm-rej">で共有する</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 1 つの分散 SQL の DB にショップの鍵で分けて</text><text x="190" y="225" style="font-size:13px" class="dm-rej">置く</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">ポッドの数だけ最小の費用がかかる。移</text><text x="532" y="97" style="font-size:14px">し替えの仕組みを持ち、ショップをまた</text><text x="532" y="116" style="font-size:14px">ぐ機能は作りにくい</text><line x1="0" y1="242" x2="800" y2="242" class="dm-rule"/><text x="4" y="270" style="font-size:15px" class="dm-q">在庫の正本と熱い行</text><rect x="186" y="254" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="276" style="font-size:15px">拠点 × 品目の Aurora の行を正本にし、</text><text x="198" y="296" style="font-size:15px">熱い品目は在庫を複数の枠の行に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md"><text x="494" y="322" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="352" style="font-size:13px" class="dm-rej">× Valkey の数を正本にし、後で DB に写す</text><text x="190" y="369" style="font-size:13px" class="dm-rej">× 1 行のまま、待合室の流量だけで抑える</text><rect x="520" y="254" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="276" style="font-size:14px">選んだ枠が 0 で別の枠を試す往復が増</text><text x="532" y="295" style="font-size:14px">える。在庫の表は不変条件を守る関数の</text><text x="532" y="314" style="font-size:14px">外で書けない</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">注文をちょうど 1 回だ</text><text x="4" y="434" style="font-size:15px" class="dm-q">け作るには</text><rect x="186" y="398" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">明示のステートマシンにし、注文の作成を</text><text x="198" y="440" style="font-size:15px">1 つの関数・1 つのトランザクション・一</text><text x="198" y="460" style="font-size:15px">意の制約に集め、照合で取りこぼしを拾う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md"><text x="494" y="486" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="516" style="font-size:13px" class="dm-rej">× Webhook だけを注文の作成の経路にする</text><text x="190" y="533" style="font-size:13px" class="dm-rej">× Saga のオーケストレーターを別のサービスに置</text><text x="190" y="550" style="font-size:13px" class="dm-rej">く</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">送信の後に価格を変えると、決済のセッ</text><text x="532" y="439" style="font-size:14px">ションを作り直す。照会の API を持た</text><text x="532" y="458" style="font-size:14px">ない提供者は選べない</text><line x1="0" y1="567" x2="800" y2="567" class="dm-rule"/><text x="4" y="595" style="font-size:15px" class="dm-q">テーマの言語をどうす</text><text x="4" y="615" style="font-size:15px" class="dm-q">るか</text><rect x="186" y="579" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="601" style="font-size:15px">副作用なし・既定でエスケープ・上限つき</text><text x="198" y="621" style="font-size:15px">の自前の言語を、中間表現に翻訳してイン</text><text x="198" y="641" style="font-size:15px">タープリターで動かす</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0007-theme-language-design.md"><text x="494" y="667" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="697" style="font-size:13px" class="dm-rej">× JavaScript を砂場で動かす</text><text x="190" y="714" style="font-size:13px" class="dm-rej">× 既存の汎用のテンプレートのエンジンを使う</text><rect x="520" y="579" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="601" style="font-size:14px">言語・インタープリター・道具を自前で</text><text x="532" y="620" style="font-size:14px">持つ。JS への翻訳より遅く、キャッシ</text><text x="532" y="639" style="font-size:14px">ュで補う</text><line x1="0" y1="731" x2="800" y2="731" class="dm-rule"/><text x="4" y="759" style="font-size:15px" class="dm-q">アプリのコードをどこ</text><text x="4" y="779" style="font-size:15px" class="dm-q">で動かすか</text><rect x="186" y="743" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="765" style="font-size:15px">WebAssembly のモジュールを、</text><text x="198" y="785" style="font-size:15px">checkout の隣の Rust のプロセスの</text><text x="198" y="805" style="font-size:15px">Wasmtime で、燃料とメモリーの上限つき</text><text x="198" y="825" style="font-size:15px">で動かす</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md"><text x="494" y="851" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="881" style="font-size:13px" class="dm-rej">× アプリのサーバーへの同期の HTTP の呼び出し</text><text x="190" y="898" style="font-size:13px" class="dm-rej">× 宣言の規則（JSON の条件と効果）だけを許す</text><rect x="520" y="743" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="765" style="font-size:14px">Rust の function-runner、モジュー</text><text x="532" y="784" style="font-size:14px">ルの検査と事前の翻訳、Wasmtime の</text><text x="532" y="803" style="font-size:14px">更新の流れを持つ</text></svg>
+      <svg viewBox="0 0 800 935" role="img" aria-label="ショップをどう分けて置くか：ポッドを DB・Valkey・SQS・アプリのサービスを持つ完全なセルにし、エッジで振り分ける。在庫の正本と熱い行：拠点 × 品目の Aurora の行を正本にし、熱い品目は在庫を複数の枠の行に分ける。注文をちょうど 1 回だけ作るには：明示のステートマシンにし、注文の作成を 1 つの関数・1 つのトランザクション・一意の制約に集め、照合で取りこぼしを拾う。テーマの言語をどうするか：副作用なし・既定でエスケープ・上限つきの自前の言語を、中間表現に翻訳してインタープリターで動かす。アプリのコードをどこで動かすか：WebAssembly のモジュールを、checkout の隣の Rust のプロセスの Wasmtime で、燃料とメモリーの上限つきで動かす" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">ショップをどう分けて</text><text x="4" y="92" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ポッドを DB・Valkey・SQS・アプリの</text><text x="198" y="98" style="font-size:15px">サービスを持つ完全なセルにし、エッジで</text><text x="198" y="118" style="font-size:15px">振り分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0002-pods-and-shop-placement.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× ポッドは DB だけにし、アプリのサービスは全体</text><text x="190" y="191" style="font-size:13px" class="dm-rej">で共有する</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 1 つの分散 SQL の DB にショップの鍵で分け</text><text x="190" y="225" style="font-size:13px" class="dm-rej">て置く</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">ポッドの数だけ最小の費用がかかる。</text><text x="532" y="97" style="font-size:14px">移し替えの仕組みを持ち、ショップを</text><text x="532" y="116" style="font-size:14px">またぐ機能は作りにくい</text><line x1="0" y1="242" x2="800" y2="242" class="dm-rule"/><text x="4" y="270" style="font-size:15px" class="dm-q">在庫の正本と熱い行</text><rect x="186" y="254" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="276" style="font-size:15px">拠点 × 品目の Aurora の行を正本にし、</text><text x="198" y="296" style="font-size:15px">熱い品目は在庫を複数の枠の行に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md"><text x="494" y="322" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="352" style="font-size:13px" class="dm-rej">× Valkey の数を正本にし、後で DB に写す</text><text x="190" y="369" style="font-size:13px" class="dm-rej">× 1 行のまま、待合室の流量だけで抑える</text><rect x="520" y="254" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="276" style="font-size:14px">選んだ枠が 0 で別の枠を試す往復が</text><text x="532" y="295" style="font-size:14px">増える。在庫の表は不変条件を守る関数</text><text x="532" y="314" style="font-size:14px">の外で書けない</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">注文をちょうど 1 回</text><text x="4" y="434" style="font-size:15px" class="dm-q">だけ作るには</text><rect x="186" y="398" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">明示のステートマシンにし、注文の作成</text><text x="198" y="440" style="font-size:15px">を 1 つの関数・1 つの</text><text x="198" y="460" style="font-size:15px">トランザクション・一意の制約に集め、</text><text x="198" y="480" style="font-size:15px">照合で取りこぼしを拾う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md"><text x="494" y="506" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="536" style="font-size:13px" class="dm-rej">× Webhook だけを注文の作成の経路にする</text><text x="190" y="553" style="font-size:13px" class="dm-rej">× Saga のオーケストレーターを別のサービス</text><text x="190" y="570" style="font-size:13px" class="dm-rej">に置く</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">送信の後に価格を変えると、決済の</text><text x="532" y="439" style="font-size:14px">セッションを作り直す。照会の API</text><text x="532" y="458" style="font-size:14px">を持たない提供者は選べない</text><line x1="0" y1="587" x2="800" y2="587" class="dm-rule"/><text x="4" y="615" style="font-size:15px" class="dm-q">テーマの言語をどう</text><text x="4" y="635" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="599" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="621" style="font-size:15px">副作用なし・既定でエスケープ・上限</text><text x="198" y="641" style="font-size:15px">つきの自前の言語を、中間表現に翻訳して</text><text x="198" y="661" style="font-size:15px">インタープリターで動かす</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0007-theme-language-design.md"><text x="494" y="687" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="717" style="font-size:13px" class="dm-rej">× JavaScript をサンドボックスで動かす</text><text x="190" y="734" style="font-size:13px" class="dm-rej">× 既存の汎用のテンプレートのエンジンを使う</text><rect x="520" y="599" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="621" style="font-size:14px">言語・インタープリター・道具を自前で</text><text x="532" y="640" style="font-size:14px">持つ。JS への翻訳より遅く、</text><text x="532" y="659" style="font-size:14px">キャッシュで補う</text><line x1="0" y1="751" x2="800" y2="751" class="dm-rule"/><text x="4" y="779" style="font-size:15px" class="dm-q">アプリのコードをどこ</text><text x="4" y="799" style="font-size:15px" class="dm-q">で動かすか</text><rect x="186" y="763" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="785" style="font-size:15px">WebAssembly のモジュールを、</text><text x="198" y="805" style="font-size:15px">checkout の隣の Rust のプロセスの</text><text x="198" y="825" style="font-size:15px">Wasmtime で、燃料とメモリーの上限つき</text><text x="198" y="845" style="font-size:15px">で動かす</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0008-extension-sandbox-wasm.md"><text x="494" y="871" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="901" style="font-size:13px" class="dm-rej">× アプリのサーバーへの同期の HTTP の呼び出し</text><text x="190" y="918" style="font-size:13px" class="dm-rej">× 宣言の規則（JSON の条件と効果）だけを許す</text><rect x="520" y="763" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="785" style="font-size:14px">Rust の function-runner、</text><text x="532" y="804" style="font-size:14px">モジュールの検査と事前の翻訳、</text><text x="532" y="823" style="font-size:14px">Wasmtime の更新の流れを持つ</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">20 万人が押し寄せても、なぜ売り越さないのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>条件つきの 1 文の更新と CHECK 制約で、DB が売り越しを拒む。熱い品目は在庫を複数の枠の行に分け、ロックの待ちを減らす。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>確かめてから減らす在庫の更新が、売り越す理由を説明できる</li><li>決済が成功しても、注文がないことがある理由を説明できる</li><li>インボイスの税額の端数を、どの単位で処理するか判断できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -500,11 +1057,13 @@
       <dt id="g-oversell">売り越し</dt><dd>確定した数が手元の在庫を超えること。謝罪と返金になる。</dd>
       <dt id="g-hot-row">熱い行</dt><dd>更新が集中し、行のロックの待ちで処理が詰まる DB の行。</dd>
       <dt id="g-slot">枠（slot）</dt><dd>熱い品目の在庫を複数の行に分けたもの。合計が品目の数。</dd>
+      <dt id="g-valkey">Valkey</dt><dd>Redis と互換のメモリー上のデータストア。この設計ではカート・待合室の列・速さの制限の数など、失ってよい値だけを置き、正本にしない。</dd>
       <dt id="g-flash-sale">フラッシュセール</dt><dd>決めた時刻に限定品を売り出し、短い時間に注文が集中する販売。</dd>
       <dt id="g-waiting-room">待合室</dt><dd>買い手を並ばせ、受けられる速さでチェックアウトへ入れる仕組み。</dd>
       <dt id="g-queue-pass">許可証</dt><dd>待合室を通った買い手に出す、署名つき・期限つきの cookie。</dd>
       <dt id="g-checkout">チェックアウト</dt><dd>カートから、配送先・支払いを決めて注文にするまでの手続きと、その状態を持つ行。</dd>
       <dt id="g-snapshot">価格の写し</dt><dd>最終確認画面の金額（商品・送料・手数料・割引・税）を固定した記録。ハッシュで送信と照らす。</dd>
+      <dt id="g-reconcile">照合</dt><dd>reconciliation。自分の記録と相手（決済の提供者など）の記録を定期的に突き合わせ、食い違いを直す処理。届かなかった通知を拾う最後の守りになる。</dd>
       <dt id="g-stacking">組み合わせ</dt><dd>複数の割引を同じ注文に同時に使えるかの規則。</dd>
       <dt id="g-allocation">按分</dt><dd>注文の単位の割引を、行や単位へ額の比で配ること。端数の配り方を決めておく。</dd>
       <dt id="g-consumption-tax">消費税</dt><dd>商品・サービスの対価に掛かる税。標準税率 10%（地方消費税を含む）。</dd>
@@ -535,7 +1094,7 @@
       <dt id="g-leaky-bucket">リーキーバケット</dt><dd>一定の速さで回復する量を、要求ごとに引いて使う速さの制限の方式。</dd>
       <dt id="g-hmac">HMAC</dt><dd>共有の秘密の鍵とハッシュ関数で作る、改ざん検知用の署名。</dd>
       <dt id="g-function">関数</dt><dd>アプリがチェックアウトの決めた入口で動かす、WebAssembly のロジック（割引・送料など）。</dd>
-      <dt id="g-wasm">WebAssembly</dt><dd>ブラウザやサーバーで動く、移植できる命令の形式。メモリーが閉じていて砂場にしやすい。</dd>
+      <dt id="g-wasm">WebAssembly</dt><dd>ブラウザやサーバーで動く、移植できる命令の形式。メモリーが閉じていてサンドボックスにしやすい。</dd>
       <dt id="g-fuel">燃料</dt><dd>Wasmtime の、命令の実行ごとに減らす数。尽きると実行を止める。</dd>
       <dt id="g-wasi">WASI</dt><dd>WebAssembly からファイル・時計・ネットワークなどを使うための標準の口。</dd>
       <dt id="g-tokushoho">特定商取引法</dt><dd>通信販売などの取引の表示や契約の決まりを定める法律。</dd>
@@ -547,6 +1106,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/intent.md">intent.md</a>（約 26 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/inventory-and-reservations.md">inventory-and-reservations.md</a> の 4〜6 節（約 7 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/cart-and-checkout.md">cart-and-checkout.md</a> の 7 節（約 4 分）。残りは、気になった節から読みます。</p></div>
     <p>まず全体像を読み、次に「お金が合う」流れ（在庫 → チェックアウト → 割引と税 → 決済 → 注文）を読み、最後に分け方と拡張を読むと迷いません。</p>
     <div class="reading">
       <ol>
@@ -559,7 +1119,7 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/shops-and-pods.md">shops-and-pods.md</a> <span>— ポッド、振り分け、移し替え</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/storefront-themes.md">storefront-themes.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/storefront-api-and-caching.md">storefront-api-and-caching.md</a> <span>— テーマの言語、キャッシュの世代</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/app-platform-and-apis.md">app-platform-and-apis.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/webhooks.md">webhooks.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/functions-sandbox.md">functions-sandbox.md</a> <span>— 拡張の約束と上限</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/shopify/docs/decisions">decisions/</a> <span>— 特に 0002（ポッド）、0004（在庫）、0005（一回性）、0007（テーマ）、0008（砂場）、0017（税）</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/shopify/docs/decisions">decisions/</a> <span>— 特に 0002（ポッド）、0004（在庫）、0005（一回性）、0007（テーマ）、0008（サンドボックス）、0017（税）</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/data-model.md">data-model.md</a> <span>— 規約、ER 図、道筋、横断の不変条件</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
       </ol>
@@ -567,6 +1127,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

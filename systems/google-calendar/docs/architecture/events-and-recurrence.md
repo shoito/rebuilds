@@ -52,7 +52,7 @@
 | 節 | 内容 | 本システム |
 | --- | --- | --- |
 | 3.3.10 | 規則が無効な日付（2 月 30 日）や存在しない現地の時刻を生んだら、その回は捨て、数えない | 無効な日付は捨てる。存在しない時刻は捨てずにずらす（4.4 節。ADR-0008） |
-| 3.3.10 | `UNTIL` の値の型は DTSTART と同じ。DTSTART が TZID つきか UTC なら、`UNTIL` は UTC で書く | 受け付けの検査で確かめる（3.4 節） |
+| 3.3.10 | `UNTIL` の値の型は DTSTART と同じ。DTSTART が TZID つきか UTC なら、`UNTIL` は UTC で書く | 受け付けの検査で確かめる（3.4 節）。保存は壁時計の時刻にし、書き出す時だけ UTC にする（3.3 節） |
 | 3.3.10 | `BYSETPOS` は他の BYxxx と一緒にだけ使う | 同上 |
 | 3.3.5 | 2 回ある時刻は先の回。存在しない時刻は、切り替えの前のオフセットで解く | `resolve` の規則（[ADR-0002](../decisions/0002-time-representation.md)） |
 | 3.8.5.3 | DTSTART は最初の回で、`COUNT` に数える。DTSTART が規則に合わないときの回の集合は未定義 | DTSTART を最初の回とする（4.3 節） |
@@ -86,9 +86,9 @@ flowchart LR
 | `start_date`・`end_date` | 終日の正本（終わりを含まない） | 長さ 1〜366 日 |
 | `duration_kind`・`duration_exact_s`・`duration_nominal` | 回の長さ（4.5 節） | 1 回の長さは 0 秒〜366 日 |
 | `start_utc`・`end_utc`・`tzdata_version` | 派生（マスターの最初の回） | — |
-| `rrule` | 正規化した RRULE の文字列と、解析した JSON | 1 本だけ（3.4 節） |
+| `rrule` | 正規化した RRULE の文字列と、解析した JSON | 1 本だけ（3.4 節）。`zoned` の `UNTIL` は、マスターの TZID の壁時計の時刻で持つ（3.3 節） |
 | `rdates`・`exdates` | `recurrence_id` の形の配列。RDATE は PERIOD（終わりつき）を持てる | 1,000 件・5,000 件 |
-| `series_end_utc` | 規則の最後の回の終わり。終わりなしなら NULL | 範囲の外の展開の候補を探す索引に使う |
+| `series_end_utc` | いちばん遅い回の終わり（規則の回、RDATE の回、動かした上書き）。終わりなしなら NULL | 範囲の外の展開の候補と、tzdb の計算し直しの対象を探すのに使う |
 | `status` | `confirmed`・`tentative`・`cancelled` | `cancelled` は主催者の取り消し。墓標として残す（sync-and-caldav.md） |
 | `transparency` | `opaque`・`transparent` | 予定の種類の既定（3.2 節） |
 | `event_type` | `default`・`out_of_office`・`focus_time` | 3.2 節 |
@@ -118,7 +118,11 @@ flowchart LR
 
 - 回の識別子は `(event_object_id, recurrence_id)`。`recurrence_id` は回の元の開始の壁時計の時刻と TZID（`zoned`）、壁時計の時刻（`floating`）、日付（`date`）で、UTC ではない（[ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md)）。
 - 存在しない時刻の回（4.4 節）も、`recurrence_id` は規則の名目の時刻（例：`20270314T023000`）のままにする。ずれは派生の `start_utc` だけに出る。
-- 外から来た `RECURRENCE-ID`（UTC、または別の TZID）は、受け付けの時に、マスターの TZID の壁時計の時刻へ直して照合する。照合は、規則の回の UTC の瞬間との一致で行い、一致したら規則の名目の時刻を `recurrence_id` にする（5.4 節）。
+- 系列の終わり（`UNTIL`）も同じ形で持つ。UTC で持つと、国が規則を変えたときに回の瞬間だけが動き、最後の回が終わりの外へ出て消える。
+- 外から来た UTC か別の TZID の値（`RECURRENCE-ID`・`UNTIL`・`EXDATE`・`RDATE`）は、受け付けの時に、マスターの TZID の壁時計の時刻へ直す。
+  1. 系列の回（規則と RDATE）を UTC に解き、届いた値と同じ瞬間になる回を探す。あれば、その回の名目の時刻にする。解く規則は、**一緒に届いた VTIMEZONE、今のバージョン、イメージにあるほかのバージョン**の順に試す。送り手の規則が本システムと違うと、今のバージョンだけでは見つからず、動かした回が、元の回と孤立した上書き（5.4 節）の 2 つに見える。
+  2. どの回とも同じにならない `UNTIL`（その日の 23:59 など）は、保存してある `UNTIL` をイメージにあるどれかのバージョンで解いた瞬間と同じなら、保存してある値のままにする（本システムが書き出した値が戻ってきただけである）。違えば、一緒に届いた VTIMEZONE で壁時計の時刻に直す。VTIMEZONE がなければ、今のバージョンで直す。
+- 書き出す時（CalDAV・ICS・iMIP・公開 API）は、`UNTIL` を UTC にする（RFC 5545 の 3.3.10 節）。同じ出力に書くバージョン（VTIMEZONE、API の `tzdataVersion`）で解く。
 
 ### 3.4 規則の受け付けの検査
 
@@ -128,7 +132,7 @@ flowchart LR
 | --- | --- | --- |
 | 1 | `FREQ` は `DAILY`・`WEEKLY`・`MONTHLY`・`YEARLY` | [ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md) |
 | 2 | `COUNT` と `UNTIL` を同時に持たない | RFC 5545 の 3.3.10 節 |
-| 3 | `UNTIL` の型が DTSTART に合う（日付なら日付、TZID つき・UTC なら UTC。浮動なら浮動） | 同上 |
+| 3 | `UNTIL` の型が DTSTART に合う（日付なら日付、TZID つき・UTC なら UTC。浮動なら浮動）。これは入力の形で、保存の形は 3.3 節 | 同上 |
 | 4 | `BYSETPOS` は他の BYxxx と一緒。値は 1〜366 と −366〜−1 | 同上 |
 | 5 | `BYWEEKNO` は `YEARLY` だけ | 同上 |
 | 6 | `BYYEARDAY` は `DAILY`・`WEEKLY`・`MONTHLY` で使わない | 同上 |
@@ -170,7 +174,7 @@ expand(object: EventObject, window: UtcInterval, tz: TzData): Occurrence[]
 3. **無効な日付を捨てる。** 存在しない日付（2 月 30 日、4 月 31 日）は捨て、`COUNT` に数えない（RFC 5545 の 3.3.10 節）。
 4. **DTSTART より前を捨てる。** DTSTART は、規則に合わなくても最初の回として足す（4.3 節）。
 5. **`resolve` で UTC にする。** `zoned` は `resolve(local, tzid, tz)`（[ADR-0002](../decisions/0002-time-representation.md)）。存在しない時刻はずらす（4.4 節）。`floating`・`date` は写しの持ち主のカレンダーのタイムゾーンで解く。
-6. **`UNTIL`・`COUNT` を当てる。** `UNTIL` は解いた UTC と比べ、等しい回を含める。`COUNT` は 3 で捨てた後の回を数える。
+6. **`UNTIL`・`COUNT` を当てる。** `UNTIL` は、回の名目の壁時計の時刻（`recurrence_id`）と比べ、等しい回を含める。解いた UTC とは比べない（3.3 節）。`COUNT` は 3 で捨てた後の回を数える。
 7. **RDATE を足す。** 規則の回と同じ `recurrence_id` は 1 回にまとめる。
 8. **EXDATE を引く。** `recurrence_id` の一致で引く。RDATE と EXDATE が同じなら、引く。
 9. **上書きを当てる。** 同じ `recurrence_id` の回を上書きで置き換える。上書きで時刻を動かした回は、動いた後の区間で範囲を判定する（[ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md)）。規則の回にない上書き（孤立した上書き）は 5.4 節。
@@ -366,7 +370,7 @@ sequenceDiagram
 
 | 元の規則 | 元の系列に付けるもの |
 | --- | --- |
-| 終わりなし、または `UNTIL` | `UNTIL` = R の直前の回の開始。`zoned` は UTC で、`date` は日付で、`floating` は浮動で書く（3.4 節の #3） |
+| 終わりなし、または `UNTIL` | `UNTIL` = R の直前の回の `recurrence_id`（`zoned`・`floating` は壁時計の時刻、`date` は日付）。UTC にするのは書き出す時だけ（3.3 節） |
 | `COUNT=n` | `COUNT` = R より前の回の数（無効な日付を除き、DTSTART を含めて数える）。新しい系列の `COUNT` = n − その数（新しい規則で数え直さない。新しい規則に `COUNT` を変える指示があればそれに従う） |
 
 - 「R の直前の回」は、EXDATE で消した回を含めた規則の回で数える。消した回の後で終わってもよい（EXDATE を元の系列に残す）。
@@ -521,7 +525,8 @@ flowchart LR
 
 - 毎時、予定オブジェクトを 10,000 件抜き取り（最近 24 時間に書いたものと、繰り返しのものを重く）、その場の `expand()` と索引の行を比べる（[quality.md](../quality.md) の 4.2 節）。
 - 不一致は警報を出し、その予定オブジェクトの索引の行だけを作り直す。予定オブジェクトは変えないので、変更のログに載せない。
-- 不一致の理由のコード（`missing_row`・`extra_row`・`time_mismatch`・`stale_tzdata`）を記録する。中身は記録しない。
+- 不一致の理由のコード（`missing_row`・`extra_row`・`time_mismatch`・`stale_tzdata`）を記録する。中身は記録しない。`stale_tzdata` は、時刻が違い、行の `tzdata_version` も古いものに付ける。時刻が同じなら、バージョンが古くても不一致にしない（9.2 節で書き直さない行だからである）。
+- tzdb の計算し直しの対象（[time-zones-and-holidays.md](time-zones-and-holidays.md) の 6.3 節）から漏れた回も、ここで見つかる。対象の条件を使わずに比べるためである。
 
 ## 10. 障害のときの振る舞い
 
@@ -557,6 +562,7 @@ flowchart LR
 - **PROP-REC-006（付け替え）**：任意の系列の全体の変更で、切り離した項目を持つ上書きは、行き先があれば切り離した項目の値を保つ。切り離していない項目はマスターの新しい値に等しい。
 - **PROP-REC-007（往復）**：任意の予定オブジェクトを iCalendar に書き出して読み戻すと、同じ予定オブジェクトになる（`detached_fields` を含む。[ADR-0007](../decisions/0007-interop-standards-scope.md)）。
 - **PROP-REC-008（計算の量）**：任意の受け付けた規則で、`expand` は候補の上限の中で終わる。
+- **PROP-REC-009（規則の変更と系列の終わり）**：任意の系列で、「これ以降」、1 回分の変更、tzdb のバージョンの切り替え、違う規則を持つクライアントの書き込みを任意の順に混ぜても、最後の回が消えず、同じ回が 2 つにならない（3.3 節）。次の 2 つの順は固定の例にも入れる：「これ以降」で分けてから規則が変わる。端末が古い規則で 1 回を動かし、それが届く前にサーバーが新しい規則に切り替わる。
 
 例示テスト：4.7 節の表、4.4・4.5 節の例、6.5 節の例、RFC 5545 の 3.8.5.3 節の例（固定の回帰の集まり）。
 
@@ -572,7 +578,7 @@ flowchart LR
 | E2 | `recurrence-reference-prop-tests` | PROP-REC-001・005・008、許可リストの形 |
 | E2 | `occurrence-index` | 9 節の行、差分の書き込み、範囲の端、照合（ADR-0010。PROP-REC-002） |
 | E2 | `single-instance-exceptions` | 5 節（PROP-REC-004） |
-| E2 | `this-and-following-split` | 6 節（PROP-REC-003） |
+| E2 | `this-and-following-split` | 6 節（PROP-REC-003・009） |
 | E2 | `series-edit-rebasing` | 7 節（ADR-0009。DT-REC-002、PROP-REC-006） |
 | E2 | `inbound-recurrence-normalization` | 8 節（ADR-0011。DT-REC-003）。sync-and-caldav・invitations-and-itip と共同 |
 | E2 | `events-rest-basic` | 予定の作成・取得・変更・削除・範囲の一覧（api-and-push と共同） |
@@ -606,7 +612,7 @@ flowchart LR
 
 ### quality.md
 
-- DT-REC-001〜003 の表駆動テストと PROP-REC-001〜008 を E2 のリリースの基準にする。
+- DT-REC-001〜003 の表駆動テストと PROP-REC-001〜009 を E2 のリリースの基準にする。
 - 許可リストの最初の理由を 2 つ（4.3・4.4 節）に限り、それ以外の追加は QA の承認を要する。
 - 本番：展開の索引の照合の不一致 0 件（理由のコードごとに数える）、`expansion_budget_exceeded` 0 件、`orphan` と `range_ignored` と `rdate_materialized` の件数の推移。
 

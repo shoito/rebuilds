@@ -140,7 +140,7 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(account_id)`。CHECK：`tier IN ('api_standard','api_mm')`。`(override IS NULL) = (expires_at IS NULL)`。`override IS NULL OR approval_id IS NOT NULL`。
-- 行のない口座は `api_standard`（API）か `app`（画面）。`api_mm` は PM の判断待ち P1 の後。
+- 行のない口座は `api_standard`（API）か `app`（画面）。`api_mm` はマーケットメイカーの口座（P1）。
 - RLS：なし（`order-gateway`・`ops-api`）。区分：M。保持：置き換え。S1 の量：数百行（API を使う口座とマーケットメイカー）。
 
 ## 3. 段階ごとの変化

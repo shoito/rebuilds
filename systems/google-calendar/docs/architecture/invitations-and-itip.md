@@ -85,7 +85,7 @@ RFC の要点：
 | `cutype`・`role` | RFC 5545 の `CUTYPE`（3.2.3 節）・`ROLE`（3.2.16 節）。任意の参加は `OPT-PARTICIPANT` |
 | `partstat` | `needs_action`・`accepted`・`tentative`・`declined`・`delegated` |
 | `comment`・`additional_guests` | 返事のコメント（1,024 文字）、同行者の数（0〜10） |
-| `reply_sequence`・`reply_dtstamp` | 最後に当てた返事のバージョン（5.4 節） |
+| `reply_sequence`・`reply_dtstamp` | 最後に当てた返事のバージョン（5.4 節）。参加者の写しの自分の行では、自分が最後に返事をした時に写しが持っていた `SEQUENCE` と、その時刻 |
 | `reset_sequence` | 出欠を最後に `needs_action` に戻した時の `SEQUENCE` |
 | `delegated_to`・`delegated_from`・`sent_by` | 委任と代理 |
 | `via_group_id` | グループの展開で入った人（10 節） |
@@ -125,7 +125,7 @@ RFC の要点：
 | `sequence`・`organizer_version`・`dtstamp` | 新旧の判定（5.2 節） |
 | `organizer_ref`・`sender`・`sent_by` | 主催者、送った人、代理 |
 | `recipient` | 受け手のテナントとアカウント |
-| `payload` | 受け手に見せてよい形の予定オブジェクトの全体（マスター、上書き、EXDATE、参加者の一覧）。`can_see_other_guests=false` なら、参加者の一覧は主催者と受け手だけにする。256 KiB を超えたら S3 に置き、鍵だけを運ぶ |
+| `payload` | 受け手に見せてよい形の予定オブジェクトの全体（マスター、上書き、EXDATE、参加者の一覧）。`can_see_other_guests=false` なら、参加者の一覧は主催者と受け手だけにする。受け手の行には、系列と回ごとの `reset_sequence` を入れる（6.3 節）。256 KiB を超えたら S3 に置き、鍵だけを運ぶ |
 
 **状態の転送**（ADR-0014）：内部の `REQUEST` は差分ではなく全体を運ぶ。受け手は、届いたものが手元より新しければ、共有の項目をすべて置き換える。重複・入れ替わり・欠けがあっても、最後に届いた新しいものに収束する。
 
@@ -135,7 +135,7 @@ RFC の要点：
 | --- | --- | --- |
 | 内部の `REQUEST`・`CANCEL` | `(sequence, organizer_version)` | 写しの `(organizer_sequence, organizer_version)` より大きければ当てる。同じか小さければ捨てる |
 | 外部の主催者の `REQUEST`・`CANCEL` | `recurrence_id` ごとの `(SEQUENCE, DTSTAMP)` | RFC 5546 の 2.1.5 節。加えて、回のメッセージは、系列の鍵の `SEQUENCE` より小さければ捨てる |
-| 返事（内部・外部） | 参加者と `recurrence_id` ごとの `(reply_sequence, reply_dtstamp)` | 新しいものが勝つ。`reply_sequence < reset_sequence` なら捨てる（6.3 節） |
+| 返事（内部・外部） | 参加者と `recurrence_id` ごとの `(reply_sequence, reply_dtstamp)` | 新しいものが勝つ。`reply_sequence < reset_sequence` なら捨てる（6.3 節。回の行がなければ系列の行の値と比べる）。回の返事は、系列の行の返事より古ければ捨てる（6.2 節） |
 
 - 内部では、`DTSTAMP` の代わりに主催者のバージョンで同点を破る。バージョンは主催者の写しの変更ごとに 1 ずつ増え、時計のずれに左右されない。[ADR-0006](../decisions/0006-organizer-and-attendee-copies.md) の `(SEQUENCE, DTSTAMP)` の判定と同じ順になる。
 - 外部へ送る iMIP の `DTSTAMP` は、主催者の写しのコミットの時刻にする。
@@ -165,18 +165,19 @@ DT-ITIP-001。`itip-delivery` が受け手のテナントのコンテキスト�
 | # | 受けたもの | 受け手の状態 | 新旧（5.2 節） | → 動作 |
 | --- | --- | --- | --- | --- |
 | 1 | `REQUEST` | 写しがない | — | 受け手の取り込みの方針（11.5 節）で、写しを作るか保留にする。`partstat=needs_action` |
-| 2 | `REQUEST` | `active`・`hidden` | 新しい | 共有の項目を置き換え、`organizer_*` を更新。自分の項目は保つ。出欠を戻す変更なら、自分の出欠を `needs_action` に |
+| 2 | `REQUEST` | `active`・`hidden` | 新しい | 共有の項目を置き換え、`organizer_*` を更新。自分の項目は保つ。自分の返事（系列・回ごと）のうち、届いた `reset_sequence` より小さい `SEQUENCE` へのものを `needs_action` に戻す（6.3 節） |
 | 3 | `REQUEST` | `cancelled` | 新しい | `active` に戻し、2 と同じ |
 | 4 | 何でも | 何でも | 古い・同じ | 捨てる（重複を含む）。数える |
 | 5 | `CANCEL`（系列） | `active`・`hidden` | 新しい | `cancelled` にする。回は出さない |
 | 6 | `CANCEL`（回） | `active`・`hidden` | 新しい | その回を EXDATE に足す |
 | 7 | `CANCEL` | 写しがない | — | 捨てる |
-| 8 | `REPLY` | 主催者の写し | 新しい | その参加者・回の `partstat`・`comment` だけを変える。主催者の写しのバージョンを上げ、`SEQUENCE` は上げない |
+| 8 | `REPLY` | 主催者の写し。回の返事なら、その回がある | 新しい | その参加者・回の `partstat`・`comment` だけを変える。主催者の写しのバージョンを上げ、`SEQUENCE` は上げない |
 | 9 | `REPLY` | 主催者の写し | `reply_sequence < reset_sequence` | 捨てる。参加者に最新の `REQUEST` を送り直す |
 | 10 | `REPLY` | 主催者の写しに、その参加者がいない | — | 10.4 節（招待していない人の返事） |
 | 11 | `REFRESH` | 主催者の写し | — | その参加者に最新の `REQUEST` を送る（1 時間に 1 回まで） |
 | 12 | `X-MODIFY` | 主催者の写し | 基のバージョンが今のバージョンと同じ | `can()` を確かめ、主催者の写しを変えて全員に配る（8.2 節） |
 | 13 | `X-MODIFY` | 主催者の写し | 基のバージョンが古い | 拒否し、依頼した参加者に知らせる |
+| 14 | `REPLY`（回） | 主催者の写しに、その回がない（EXDATE にある、規則・RDATE・上書きのどれにもない） | — | 捨てる。上書きを作らない。参加者に最新の `REQUEST` を送り直す |
 
 ### 5.5 配送の流れ
 
@@ -244,14 +245,21 @@ stateDiagram-v2
 ### 6.2 回ごとの出欠
 
 - 参加者が 1 回だけに返事をしたら、主催者の写しのその回の上書きに参加者の行を作る（上書きがなければ、時刻と中身をマスターから写した上書きを作り、`detached_fields` は `attendees` だけにする）。
+- その回がもうなければ、返事を捨てる（決定表の行 14）。主催者が回を取り消したのと入れ違いに届いた返事で上書きを作ると、規則の回にない上書きは単発の回として出るので（[events-and-recurrence.md](events-and-recurrence.md) の 5.4 節）、取り消した回がよみがえり、次の `REQUEST` で全員に広がる。
 - 系列の返事は、系列の行を変え、`(reply_sequence, reply_dtstamp)` がそれより古い回ごとの行を消す（系列の返事で上書きする）。
+  - `reset_sequence` がその返事の `SEQUENCE` より大きい回の行は消さない。その回が動いたことを知らずに返事をしたからである。消すと、その回の新しい日時にも承諾したことになる。
+  - 後から届いた、系列の返事より古い回の返事は捨てる。
 - 「これ以降」の分割の後は、新しい系列へ出欠を引き継ぐ（[events-and-recurrence.md](events-and-recurrence.md) の 6.4 節）。
 
 ### 6.3 出欠を戻す
 
-- 5.3 節で「戻す」とした変更で、主催者以外の人の参加者（`internal`・`external`）の `partstat` を `needs_action` にし、`reset_sequence` を新しい `SEQUENCE` にする。回だけの変更なら、その回の行だけを戻す。
+- 5.3 節で「戻す」とした変更で、主催者以外の人の参加者（`internal`・`external`）の `partstat` を `needs_action` にし、`reset_sequence` を新しい `SEQUENCE` にする。系列の変更なら、系列の行と回ごとの行をすべて戻す。回だけの変更なら、その回の行だけを戻す。
 - 会議室・設備の出欠は戻さず、排他の制約で決め直す（[rooms-and-resources.md](rooms-and-resources.md)）。
 - 戻した後に、前の `SEQUENCE` に対する返事が届いたら捨てる（決定表の行 9）。参加者は前の日時に返事をしたからである。
+- 受け手の写しは、届いた `REQUEST` が何を変えたかではなく、`reset_sequence` で戻す（決定表の行 2）。日時を変えた `REQUEST` を、その後のタイトルだけの `REQUEST` が追い越すことがある。変えたものだけを見ると、参加者は返事を求められず、前の日時への承諾が残る。
+  - 系列の返事：`SEQUENCE` が系列の値より小さければ、`needs_action` にする。
+  - 回の返事：`SEQUENCE` が、系列の値と回の値のどちらかより小さければ、`needs_action` にする。系列を動かすと、回の返事も前の日時への答えになる。
+  - 回の返事がない回：系列の返事の `SEQUENCE` が回の値より小さければ、その回だけを `needs_action` にする。
 
 **例**：参加者 A が 10:00 の会議を承諾（`SEQUENCE` 0）。主催者が 11:00 に動かす（`SEQUENCE` 1、A は `needs_action`）。メールの遅れで、A の「`SEQUENCE` 0 で辞退」が後から届く。`0 < reset_sequence(1)` なので捨て、A に `SEQUENCE` 1 の `REQUEST` を送り直す。
 
@@ -379,6 +387,7 @@ sequenceDiagram
   D->>L: 主催者・テナントの枠を確かめる
   alt 枠がある
     D->>D: ICS を作る（METHOD:REQUEST、VTIMEZONE、ORGANIZER の受け口）
+    D->>D: 元にしたバージョンが大阪の reader で読めるまで待つ
     D->>S: SendRawEmail（text/calendar、method=REQUEST）
     S-->>D: MessageId
     D->>W: delivery_status = sent
@@ -392,6 +401,7 @@ sequenceDiagram
 - 本文：`multipart/alternative`（`text/plain`、`text/html`、`text/calendar; method=REQUEST; charset=UTF-8`）と、添付の `invite.ics`（`application/ics`）。`method` の引数は METHOD と同じ（RFC 6047 の 2.4 節）。
 - 本文の中身は、受け手が参加者として見てよい形（`can_see_other_guests` を当てたもの）にする。
 - `PRODID` は `-//<Brand>//Calendar//JA`。
+- **大阪に届いてから送る**：`REQUEST`・`CANCEL`・`REPLY` のどれも、本文の元にした予定オブジェクトが、大阪の reader で同じ `version` 以上で読めてから SES へ渡す。すぐに送ると、直後に東京を失った時、外部の参加者だけが、消えた時刻を持ち続ける。待ち方は [data-model/stores.md](data-model/stores.md) の 3 節、理由は [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)。
 - 送信の上限（迷惑な送信の対策。法務の L3 の枠の中で、値は本システムの既定）：
 
 | 単位 | 上限 | 根拠 |
@@ -463,6 +473,7 @@ RFC 6047 の 2.2.2 節は S/MIME での認証を求める（MUST）。本シス�
 | メッセージの欠け（処理の誤りで消えた） | 写しが古いまま | 毎日の照合のジョブ（[ADR-0006](../decisions/0006-organizer-and-attendee-copies.md)）が `REQUEST` を送り直す |
 | 受け手のテナントが消えた・停止 | 当てられない | 主催者の参加者の行を `failed` にし、主催者に示す |
 | SES の送信の失敗 | 外部へ届かない | 指数の後退で 24 時間まで再試行。最後に `failed` |
+| 大阪への複製が遅れる・止まる | 外部へのメールが待つ。本システムの中の写しは遅れない | `AuroraGlobalDBRPOLag` で呼び出す。待たずに送るかは Ops が決める（[disaster-recovery.md](../runbooks/disaster-recovery.md)） |
 | SES の受信の遅れ | 外部の返事が遅れる | NFR-011 の p95 2 分を監視。S3 に残るので、再処理できる |
 | 偽の返事の大量の送信 | 未確認の返事が増える | `o-token` ごと・送信元のドメインごとの受信の上限（1 時間に 100 通）。超えたら捨てて数える |
 | 受け口のアドレスの漏えい | 偽の返事が来やすくなる | 段 3・4 で防ぐ。主催者が受け口を作り直せる（全員に新しい ORGANIZER の `REQUEST` を送る） |
@@ -482,7 +493,7 @@ RFC 6047 の 2.2.2 節は S/MIME での認証を求める（MUST）。本シス�
 
 決定表：
 
-- **DT-ITIP-001（当て方）**：5.4 節の 13 行。
+- **DT-ITIP-001（当て方）**：5.4 節の 14 行。
 - **DT-ITIP-002（`SEQUENCE` と出欠を戻す）**：5.3 節の表。
 - **DT-ITIP-003（送信元の確かめ方）**：11.4 節の段 × 通る・通らない × 返事・招待・取り消し。
 - **DT-ITIP-004（取り込みの方針）**：11.5 節の 3 方針 × 送信元の種類。
@@ -495,6 +506,7 @@ RFC 6047 の 2.2.2 節は S/MIME での認証を求める（MUST）。本シス�
 - **PROP-ITIP-004（外部の往復）**：外部の参加者を模した iMIP の相手（遅延・重複・欠け）で、PROP-ITIP-001・002 が成り立つ。
 - **PROP-ITIP-005（見せない参加者）**：`can_see_other_guests=false` のとき、受け手の写し・iMIP の本文・通知に、主催者と受け手以外の参加者が現れない。
 - **PROP-ITIP-006（偽の返事）**：段 3・4 を通らない任意の返事は、主催者の写しを変えない。
+- **PROP-ITIP-007（返事と変更の行き違い）**：1 回分の移動・取り消し、系列の変更、タイトルの変更と、系列・回への返事を、両方の向きで任意に遅らせ、入れ替えて配る。静かになった後、取り消した回が主催者の写しにも参加者の写しにもない。参加者が見ていない日時に、`needs_action` 以外の出欠がつかない。主催者の写しと参加者の写しで、その参加者の出欠が一致する。
 
 結合テスト：参加者の写しの共有の項目を書き換える API・CalDAV の要求が拒否される。SES の通知（Bounce・Complaint）から抑止の一覧。
 
@@ -506,13 +518,13 @@ RFC 6047 の 2.2.2 節は S/MIME での認証を求める（MUST）。本シス�
 | --- | --- | --- |
 | E5 | `attendee-copies` | 4 節、7 節の状態 |
 | E5 | `itip-internal-delivery` | 5 節（ADR-0014。DT-ITIP-001・002、PROP-ITIP-001・003） |
-| E5 | `rsvp-and-replies` | 6 節（PROP-ITIP-002） |
+| E5 | `rsvp-and-replies` | 6 節（PROP-ITIP-002・007） |
 | E5 | `guest-permissions` | 8 節（PROP-ITIP-005） |
 | E5 | `group-invites` | 10 節（ADR-0016） |
 | E5 | `organizer-change` | 9 節 |
 | E5 | `copy-reconciliation` | 毎日の照合のジョブ |
-| E5 | `itip-delivery-simulator` | PROP-ITIP-001〜004 のシミュレーター |
-| E5 | `imip-outbound` | 11.1・11.2 節（ADR-0015）。法務：L1・L2・L3 |
+| E5 | `itip-delivery-simulator` | PROP-ITIP-001〜004・007 のシミュレーター |
+| E5 | `imip-outbound` | 11.1・11.2 節（ADR-0015、ADR-0044）。法務：L1・L2・L3 |
 | E5 | `imip-inbound` | 11.3・11.4 節（DT-ITIP-003、PROP-ITIP-006） |
 | E5 | `invite-intake-policy` | 4.3・11.5 節（DT-ITIP-004） |
 | E5 | `invite-spam-controls` | 11.2 節の上限と抑止の一覧、12 節の受信の上限 |
@@ -548,7 +560,7 @@ RFC 6047 の 2.2.2 節は S/MIME での認証を求める（MUST）。本シス�
 
 ### quality.md
 
-- DT-ITIP-001〜004 と PROP-ITIP-001〜006 を E5 のリリースの基準にする。
+- DT-ITIP-001〜004 と PROP-ITIP-001〜007 を E5 のリリースの基準にする。
 - 漏れの経路の表に「iMIP の本文（参加者の一覧）」「保留の招待の通知」の行を足す。
 - 本番：伝播の p99（200 人まで・超え）、照合のジョブが直した数、未確認の返事の数、`throttled`・`bounced` の数、捨てた古いメッセージの数。
 

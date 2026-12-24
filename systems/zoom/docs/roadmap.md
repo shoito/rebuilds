@@ -17,7 +17,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 
 | Epic | 目的 | 状態 |
 | --- | --- | --- |
-| E1 基盤と品質の計測 | AWS のアカウントと網（`media-prod`、BYOIP、追跡しないセキュリティグループ）、制御の側の基盤、RLS、KMS、監査ログ、CI とメディアのパス、netem のラボと PR の品質の報告、品質の報告の経路、フラグと Web の段階的な配信 | 設計中 |
+| E1 基盤と品質の計測 | AWS のアカウントとネットワーク（`media-prod`、BYOIP、追跡しないセキュリティグループ）、制御の側の基盤、RLS、KMS、監査ログ、CI とメディアのパス、netem のラボと PR の品質の報告、品質の報告の経路、フラグと Web の段階的な配信 | 設計中 |
 | E2 会議の骨格と Web クライアント（ベータ） | 会議の作成と参加、Meeting Actor、シグナリング、Media Node と割り当て、ICE・TURN、音声と映像の基本、Web クライアント、主催者のログイン、AMI と ASG | 未着手（社外の公開は E3 の守りと法務：L1・L5 の後） |
 | E3 会議の安全と主催者の操作 | 待合室とパスコードの不変条件、主催者の操作、ban、一時停止、報告、流量の制限と推測の防御 | 未着手（報告の添付は法務：L2） |
 | E4 メディアの品質と帯域の適応 | RED、下りの割り当て、音声の絞り込み、キーフレーム、話者、SVC、`mos_est` の係数、フリーズの SLI | 未着手 |
@@ -83,7 +83,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `join-token-issue` | Ed25519 のトークン、`jti`（4.3 節） |
 | `signaling-gateway-connect` | サブプロトコル、`Origin`、`hello`・`welcome` |
 | `meeting-actor-core` | 待ち行列、`seq`、差分の配信 |
-| `actor-lease-epoch` | Lua のスクリプト、自分で止まる、フェンシング |
+| `actor-lease-epoch` | Lua のスクリプト、自分で止まる、フェンシング、持ち主のいない開催を探すジョブ |
 | `reconnect-resume` | 再接続用の秘密、差分とスナップショット |
 | `media-node-ami-pipeline` | Image Builder、arm64 の mediasoup（infrastructure の 3.2 節） |
 | `media-node-agent-skeleton` | worker の起動、コアへの固定、WebRtcServer、router |
@@ -106,7 +106,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `prejoin-preview` | プレビュー、端末の選択、前回の設定 |
 | `device-switching` | 端末の切り替え |
 | `gallery-view-hints` | 表示の大きさの送信、タブが隠れたときの停止 |
-| `network-path-matrix-tests` | 網の条件ごとの経路の試験を CI で |
+| `network-path-matrix-tests` | ネットワークの条件ごとの経路の試験を CI で |
 | `preflight-network-check` | 「回線を確かめる」 |
 | `customer-firewall-doc` | 規則の公開と `ip-ranges.json` |
 | `cross-org-read-denial-suite` | 組織をまたぐ読み取りの拒否の試験 |
@@ -143,7 +143,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `sfu-netem-suite` | sfu の回線の劣化の試験を CI で（行列の全部を夜間に） |
 | `red-forwarding` | mediasoup の RED の転送と剥がし、試験のベクトル、上流への提案 |
 | `downlink-allocation` | 優先度、上限の層、上げ下げの規則、音声の枠 |
-| `sender-layer-hint` | 使われない層を送り手に止めさせる（codecs の `unused-layer-pause` と 1 つにした） |
+| `sender-layer-hint` | 要らない上の層を送り手に止めさせる（codecs の `unused-layer-pause` と 1 つにした） |
 | `audio-top-n` | 受け手ごとに最大 3 本の音声 |
 | `keyframe-control` | キーフレームの要求の間隔 |
 | `active-speaker` | 話者の検出 |
@@ -276,7 +276,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `audio-slot-forwarder` | 100 人を超える会議の音声の枠（capacity の `audio-slot-consumers` と 1 つにした。前に E7 の PoC） |
 | `intra-region-cascade` | 台の間の PipeTransport、1 ホップのつなぎ（S2 の準備） |
 | `osaka-media-standby` | 大阪の最小の構成と、月次の確認 |
-| `dr-drill-region` | DR の訓練 |
+| `dr-drill-region` | DR の訓練。切り替えの後に、開いたままの開催を閉じる命令（録っていた録画を合成待ちにする）と、東京へ戻した後に合成を頼み直す命令を含む。計画した切り替えの告知と、入り直しの画面（PROP-SIG-009） |
 | `retention-jobs` | 保持の期限の削除のジョブ（1 つのジョブ）と毎日の監査 |
 
 ### E11 公開 API と Webhook

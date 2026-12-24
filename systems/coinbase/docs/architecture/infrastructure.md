@@ -188,7 +188,7 @@ flowchart TB
 | BTC のノード | 2 台（別の AZ） | 待機 1 台 | RPC は `deposit-watcher`・`wallet-orchestrator` だけ。P2P は P2P の出口 |
 | ETH のノード（実行と合意の組） | 2 組（別の AZ） | 待機 1 組 | 同上 |
 | 外部の見張りのノード | 提供者の API | 同じ | 提供者の出口。見張りだけ（ADR-0009） |
-| `custody-prod` | `policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、`signer`（2 AZ） | 待機 | `prod` からの PrivateLink だけ。外への経路は MPC の提供者のときだけ（ADR-0071） |
+| `custody-prod` | `policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、`signer`（2 AZ） | 待機。境界の記録は東京と同時に書く（[ADR-0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md)） | `prod` からの PrivateLink だけ。外への経路は MPC の提供者のときだけ（ADR-0071） |
 
 - ノードのディスクは大きな NVMe の EC2 にし、同期の時間とディスクの大きさは `node-ops-poc` で決める。待機のノードは同期を続ける（入金の 2 台の比べの相手に入れられる。[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。
 - `custody-prod` の中の構成（HSM・MPC）は `custody-signing-poc` の後に custody-and-keys の領域で描く。
@@ -217,7 +217,7 @@ sequenceDiagram
     participant LP as ledger-poster（大阪）
     participant F as 財務（2 人）
 
-    IC->>AC: ops.* を止める
+    IC->>AC: ops.* を止める（署名の境界は大阪を主にし、東京からの書き込みを断る）
     IC->>DB: 昇格する
     IC->>M: 追った最後の seq（S_r）を確定する
     M->>M: 新しい epoch で sequencer を起こす（S_r＋1 から）
@@ -226,6 +226,7 @@ sequenceDiagram
     IC->>F: 台帳にあって再生にない約定の一覧
     F-->>DB: 打ち消しの仕訳を承認する
     IC->>DB: S_r の後の注文を取り消し、拘束を戻す
+    IC->>DB: 境界の記録にある出金を broadcast にする（行と拘束がなければ書く）
     IC->>AC: 取り消しだけで開ける（2 人の承認）
 ```
 
@@ -249,7 +250,7 @@ gantt
 ```
 
 - 判断の 60 分は、runbook の「東京の回復の見込みが 1 時間を超えるとき」に合わせる。取引の再開までで 3 時間 10 分になり、40 分を余裕にする。
-- 入出金は、照合が 0 になり、ノードと `custody-prod` の大阪の待機を確かめてから開ける。取引の再開より後になりうる。
+- 入出金は、照合が 0 になり、「境界の記録にあって `broadcast` より前の出金」が 0 件になり、ノードと `custody-prod` の大阪の待機を確かめてから開ける。取引の再開より後になりうる。
 - 東京へ戻すのは、計画した板の停止の時間に、同じ確かめで行う。
 
 ### 4.8 例：リージョンの障害で失った入力
@@ -331,9 +332,9 @@ gantt
 
 | ID | 種類 | 中身 |
 | --- | --- | --- |
-| PROP-INF-1 | 性質 | 任意の写しの遅れ（入力の記録と台帳で別々）と切り替えの時刻で、ADR-0073 の手順の後、台帳の約定の記帳の集合と `S_r` までの再生の約定の集合が一致し、拘束の和が `S_r` までの未約定の注文の必要額と一致する |
-| PROP-INF-2 | 性質 | 任意の AZ の停止の列で、同じ板の本番と写しが同じ AZ に置かれず、写しのない時間が 15 分を超えたら SLI に出る |
-| DT-INF-1 | 決定表 | 外への経路の表（サブネット × 宛先の種類 → 許す・拒む）。Terraform の計画と Network Firewall の規則から生成した表と突き合わせる |
+| PROP-INF-001 | 性質 | 任意の写しの遅れ（入力の記録と台帳で別々）と切り替えの時刻で、ADR-0073 の手順の後、台帳の約定の記帳の集合と `S_r` までの再生の約定の集合が一致し、拘束の和が `S_r` までの未約定の注文の必要額と一致する |
+| PROP-INF-002 | 性質 | 任意の AZ の停止の列で、同じ板の本番と写しが同じ AZ に置かれず、写しのない時間が 15 分を超えたら SLI に出る |
+| DT-INF-001 | 決定表 | 外への経路の表（サブネット × 宛先の種類 → 許す・拒む）。Terraform の計画と Network Firewall の規則から生成した表と突き合わせる |
 | — | 障害の注入 | AZ の停止、Aurora core のフェイルオーバー（sequencer が止まらない）、MSK のブローカーの停止、P2P の出口の停止（夜間、staging） |
 | — | DR の訓練 | 半年ごと、staging で 4.7 節を回し、RTO を測る（`dr-drill-market-restart`） |
 

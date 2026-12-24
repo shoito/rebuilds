@@ -70,7 +70,7 @@ erDiagram
 - 目的：すべてのブロック。ページ、データベースの行、`database` ブロックを含む（[ADR-0002](../../decisions/0002-everything-is-a-block.md)）。
 - 正：[block-model.md](../block-model.md) の 2・3・5・11 節、[databases.md](../databases.md) の 2 節
 - テナント・RLS：`workspace_id` のポリシー（1 節）。
-- 保持・削除：ページ以外の削除は `alive = false`。ページはゴミ箱（`trashed_at`）→ 完全に削除（`purged_at`）→ 物理削除（`deletion_jobs` の `page_purge`）。ページ以外の削除済みの行は、履歴の保持期間の後に日次の Worker が消す（[block-model.md](../block-model.md) の 9 節、[ADR-0022](../../decisions/0022-trash-history-and-deletion-retention.md)）。
+- 保持・削除：ページ、`database`、それらを中に含むブロックは、ゴミ箱（`trashed_at`）→ 完全に削除（`purged_at`）→ 物理削除（`deletion_jobs` の `page_purge`）。それ以外の削除は `alive = false` で、削除済みの行は、履歴の保持期間の後に日次の Worker が消す（[block-model.md](../block-model.md) の 9 節、[ADR-0022](../../decisions/0022-trash-history-and-deletion-retention.md)）。
 - 保存の設定：`fillfactor = 80`（[capacity.md](../capacity.md) の 3.1 節）。
 - 規模（S1）：10 億行、索引込みで約 1 TB（1 行 約 1 KB の見積もり。未計測）
 
@@ -104,7 +104,6 @@ erDiagram
   - `parent_type NOT IN ('teamspace','member') OR type = 'page'`（最上位はページだけ）
   - `synced_from IS NULL OR type = 'synced_block'`
   - `purged_at IS NULL OR trashed_at IS NOT NULL`
-  - `trashed_at IS NULL OR type = 'page'`
   - `trashed_at IS NULL OR trashed_by IS NOT NULL`
   - `cardinality(content) <= 10000`（[block-model.md](../block-model.md) の 10 節）
 

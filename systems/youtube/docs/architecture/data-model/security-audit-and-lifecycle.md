@@ -285,7 +285,7 @@ erDiagram
 | `relayed_at` | `timestamptz` | NULL | — | `relay` が SNS・SQS に送った時刻 |
 | `attempts` | `smallint` | NOT NULL | `0` | |
 
-- キー：PK `(created_at, event_id)`。索引 `(created_at) WHERE relayed_at IS NULL` — `relay` の読み出し（1 秒以内に送る。措置は 60 秒の予算の一部）。
+- キー：PK `(created_at, event_id)`。索引 `(created_at) WHERE relayed_at IS NULL` — `relay` の読み出し（1 秒以内に送る。措置は 60 秒の予算の一部）。計画外のリージョンの切り替えの後は、`relayed_at` のある行も、前の 1 日分を送り直す（2026-12-24 に追記。東京のキューに残っていた出来事は大阪にない。[infrastructure.md](../infrastructure.md) の 7.3 節）。
 - 書くのは業務の変更と同じトランザクションだけ（全ロールに INSERT）。`svc_relay` だけが SELECT と `UPDATE (relayed_at, attempts)`。
 - 分割：`created_at` の日。保持：全部送って 7 日（分割を `DROP`）。RLS：なし。S1 の量：1 日 約 500 万行。
 

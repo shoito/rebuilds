@@ -92,7 +92,7 @@ P = max(回線の希望, 下限)
 | `POST /v1/uploads/{upload_id}/part-urls` | 部分の番号と、各部分の `md5`・`crc64nvme`（最大 100 部分） | 部分ごとの署名つきの URL（15 分）。署名に `content-length`・`content-md5`・`x-amz-checksum-crc64nvme` を含める |
 | （S3 へ直接）`PUT` | 部分の本体 | S3 の `ETag` |
 | `PUT /v1/uploads/{upload_id}/parts/{n}` | `etag` | 202。`upload_parts` の行を `received` にする。S3 を呼ばない（NFR-001 の p99 2 秒） |
-| `GET /v1/uploads/{upload_id}` | `reconcile=1`（再開の時） | 状態、受け取り済みの部分（連続の範囲の列）、次に送る番号、期限。`reconcile=1` なら S3 の `ListParts`（1,000 部分ごとに頁）と記録を突き合わせる |
+| `GET /v1/uploads/{upload_id}` | `reconcile=1`（再開の時） | 状態、受け取り済みの部分（連続の範囲の列）、次に送る番号、期限。`reconcile=1` なら S3 の `ListParts`（1,000 部分ごとにページ）と記録を突き合わせる |
 | `POST /v1/uploads/{upload_id}/complete` | 全体の `crc64nvme` | 下の 4.3 節 |
 | `DELETE /v1/uploads/{upload_id}` | — | 中止。S3 の `AbortMultipartUpload` |
 
@@ -109,7 +109,7 @@ sequenceDiagram
     participant DB as Aurora
     C->>U: POST complete（crc64nvme、任意の sha256 は作成の時に渡す）
     U->>DB: セッションを completing に（条件：uploading）
-    U->>S: ListParts（全頁）
+    U->>S: ListParts（全ページ）
     U->>U: 番号 1..N が揃い、大きさとチェックサムが記録と合う
     U->>S: CompleteMultipartUpload（FULL_OBJECT、crc64nvme）
     S-->>U: 200、または BadDigest
@@ -128,6 +128,7 @@ sequenceDiagram
 - `CompleteMultipartUpload` が `BadDigest` を返したら、どこかの部分が壊れている。部分ごとの値は S3 が確かめ済みなので、ふつうは起きない（クライアントの全体の値の計算の誤り）。`rejected_checksum` にし、クライアントには全体を送り直させず、全部分の `reconcile` からやり直させる。3 回続いたら `rejected` にする。
 - `CompleteMultipartUpload` は大きなオブジェクトで時間がかかることがある。25 秒で終わらなければ 202 `completing` を返し、クライアントは `GET` で待つ。
 - SHA-256 の読み直しは、8 本の範囲の GET（各 64 MiB）を先読みし、順に計算する。1 GB/秒を見込み、256 GB で約 4 分 20 秒、1 GB で約 1 秒。
+- `CreateMultipartUpload` の時に、オブジェクトのメタデータへ `video_id`・`channel_id`・`upload_id` を入れる（ID だけ）。DB の行を失っても、オブジェクトから、だれのどの動画かが分かる。
 - **完了**は、セッションが `completed` になった時をいう。outbox の `video_upload_completed` は、この遷移と同じトランザクションで書く。パイプラインはこれで始まる（[transcoding-pipeline.md](transcoding-pipeline.md)）。
 
 ### 4.4 セッションの状態
@@ -137,7 +138,7 @@ stateDiagram-v2
     [*] --> created: POST uploads
     created --> uploading: 最初の部分の確定
     uploading --> uploading: 部分の確定・reconcile
-    uploading --> completing: POST complete
+    uploading --> completing: POST complete。または期限の掃除が S3 に元のファイルを見つけた
     completing --> uploading: 部分の欠け・不一致（409）
     completing --> completed: S3 の完了の成功（sha256 なし）
     completing --> verifying: S3 の完了の成功（sha256 あり）
@@ -156,7 +157,9 @@ stateDiagram-v2
 
 - 遷移は条件つきの `UPDATE ... WHERE state = 前の状態` で行う。2 つの `complete` が同時に来ても、一方だけが `completing` に進む。他方は 409 `in_progress`。
 - `rejected` の SHA-256 の不一致では、S3 にできたオブジェクトを `original-deleter` が消す（[ADR-0013](../decisions/0013-original-retention-and-deletion-paths.md) の「完了の前の不良」。元のファイルの消去の 3 つの経路の外ではない。完了を返していないため）。
-- 期限：作成から 7 日（ADR-0002）。期限の掃除は 1 時間ごとに `expires_at < now()` のセッションを `expired` にし、`AbortMultipartUpload` を呼ぶ。保険として、S3 のライフサイクルの `AbortIncompleteMultipartUpload` を 8 日に置く。
+- 期限：作成から 7 日（ADR-0002）。期限の掃除は 1 時間ごとに `expires_at < now()` のセッションを見る。**先に `HeadObject` で `orig/{video_id}/source` を見る。** あれば、S3 が組み立てとチェックサムの照合を終えているので、`completing` に進め、5 分ごとの見直し（8 節）に任せる。404 の時だけ `expired` にし、`AbortMultipartUpload` を呼ぶ。S3 に届かない時は「ない」とみなさず、次の回に回す。保険として、S3 のライフサイクルの `AbortIncompleteMultipartUpload` を 8 日に置く。
+
+> 2026-12-24 の注記：前は、期限の掃除が DB の行だけを見ていた。計画外のリージョンの切り替えで最後の 1 分の書き込みを失うと、完了を返したアップロードの行が `uploading` に戻る。その動画は、7 日後に期限切れになり、その 30 日後に元のファイルが消えた（使い捨てのモデルで確かめた）。
 
 ### 4.5 クライアントの送り方
 
@@ -220,23 +223,27 @@ stateDiagram-v2
     uploaded --> processing: パイプラインの開始
     processing --> failed: probe の失敗
     processing --> quarantined: 既知の違法なメディア
+    quarantined --> processing: 2 人の確認で違うと分かった
     processing --> ready: publish_gate が公開を許す
     processing --> blocked: 照合のブロック
     ready --> scheduled: publish_at が未来
     scheduled --> published: publish_at に達した
     ready --> published: 公開の範囲が公開・限定公開・メンバー限定
-    published --> removed: 措置・削除
+    published --> removed: 削除の依頼から 30 日
     blocked --> processing: 異議で一致が外れた
     removed --> [*]
 ```
 
 - `ready` は「公開してよい」が決まった状態である。公開の範囲が非公開なら `ready` のまま止まる。
 - `publish_gate` の条件は、`fast_encode` の成功、`match` の結果（一致なし、またはブロック以外の方針の適用）、`probe` の成功（[transcoding-pipeline.md](transcoding-pipeline.md) の 3 節）。
+- **公開した動画を止める理由は、`state` に重ねない。** 措置は `moderation_actions` と要約の `mod_flags`、照合のブロックは `claim_effects`、削除の依頼は `delete_requested_at`、チャンネルの終了は `account_standing` に、別々に持つ。`playable()` は、どれか 1 つでも残っていれば止める。取り消しは自分の分だけを外すので、最後の 1 つが外れた時に、また再生できる。`removed` は、削除の依頼から 30 日の後に中身を消した動画だけに付ける。
 - 状態の遷移と outbox の `video_state_changed` は同じトランザクションで書く。`playable()` の写し（Valkey）は outbox から 60 秒以内に更新される（[ADR-0009](../decisions/0009-single-tenant-and-playable.md)）。
+
+> 2026-12-24 の注記：前の図では、措置でも `removed` になり、そこから出る矢印がなかった。異議が通って `mod_flags` から外れても、`state` が `removed` のままなので、許した動画が再生できなかった（使い捨てのモデルで確かめた）。
 
 ### 6.2 予約の公開
 
-- `publish_at` を持つ動画は、`ready` になった後に `scheduled` で待つ。予約の実行は 10 秒ごとに `scheduled` かつ `publish_at ≤ now()` の行を `published` にする（`FOR UPDATE SKIP LOCKED`、1 回 500 行）。
+- `publish_at` を持つ動画は、`ready` になった後に `scheduled` で待つ。予約の実行は 10 秒ごとに `scheduled` かつ `publish_at ≤ now()` の行を `published` にする（`FOR UPDATE SKIP LOCKED`、1 回 500 行）。所有者のアカウントが `locked`・`recovering` なら、`scheduled` のまま飛ばす（[accounts-and-safety.md](accounts-and-safety.md) の 5.4 節）。
 - `publish_at` に達しても `publish_gate` を通っていなければ、`processing` のまま待ち、通ったときに公開する。時間で公開に倒さない（[ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md)）。創作者には「予約の時刻を過ぎたが確認中」と見せる。
 - 予約の公開から 5 分前に、AV1 の作成の対象（登録者 10 万以上のチャンネル）と、急な人気の事前の配置（[cdn-and-delivery.md](cdn-and-delivery.md) の 8 節）を始める。
 - プレミア公開（予約の公開を配信のように見せる）は [live-streaming.md](live-streaming.md) の 9 節で扱う。
@@ -265,7 +272,7 @@ stateDiagram-v2
 
 - `original-deleter` 以外の役割は、`orig/` の接頭辞への `DeleteObject`・`DeleteObjectVersion`・ライフサイクルの規則の変更を IAM で拒む。作業者・`upload-service`・運用者の通常の役割も含む。
 - バケットはバージョンの管理を有効にし、古いバージョンは 30 日で消える。誤った上書きと削除のマーカーを 30 日戻せる。
-- 消去は `original_deletions`（`video_id`、経路、承認、実行の時刻、S3 のバージョンの一覧）に記録してから行う。保全（legal hold）のある動画は、どの経路でも消さない（保全の表は security の領域）。
+- 消去は `original_deletions`（`video_id`、経路、承認、実行の時刻、S3 のバージョンの一覧）に記録してから行う。創作者の削除では、記録を書くトランザクションで `videos` の行を固定し、依頼がまだ残っていることと、所有者のアカウントが `locked`・`recovering` でないことを確かめる。記録した後は、依頼を戻せない。保全（legal hold）のある動画は、どの経路でも消さない（保全の表は security の領域）。
 - 完了の前の不良（4.4 節の `rejected`）と期限切れの未完了のマルチパートは「元のファイル」ではない。完了を返していないため、3 つの経路の外で消してよい。
 
 ## 8. 失敗と回復
@@ -278,6 +285,7 @@ stateDiagram-v2
 | URL の期限切れ | 403 | URL を取り直す |
 | `upload-service` の停止 | 確定と完了が失敗する | 状態は Aurora にある。別のタスクが続ける。`completing` で止まった行は、5 分ごとの見直しで `ListParts` と S3 の状態から進めるか戻す |
 | S3 の完了の後、記録の前に落ちる | オブジェクトはあるが `completing` | 見直しが `HeadObject` で完成を確かめ、`completed` と outbox を書く |
+| リージョンの切り替えで、最後の 1 分の行を失う | 完了を返した動画の行が `uploading` に戻るか、なくなる | S3 とカタログの突き合わせで行を直す（[infrastructure.md](infrastructure.md) の 7.3 節）。終わるまで、期限の掃除と `original-deleter` を動かさない |
 | `verifying` の作業者の停止 | 読み直しが止まる | 作業は SQS の貸し出しで、別の作業者が最初から読み直す |
 | 検査の作業者の停止・Spot の中断 | `probe` の作業が戻る | 冪等なので最初からやり直す |
 | `HashMatcher` の提供者の停止 | 検査が止まる | 公開に倒さない。30 分で Ops を呼ぶ |
@@ -323,6 +331,7 @@ stateDiagram-v2
 | PROP-UPL-003 | 任意のファイルの大きさ（1 B〜256 GB）で、`part_count ≤ 10,000` かつ `part_size ∈ {8,16,32,64} MiB` |
 | PROP-UPL-004 | 任意の再開の列で、`received` の部分を 2 回 PUT しない |
 | PROP-UPL-005 | 任意の状態の列で、`publish_gate` を通っていない動画は `published` にならない。`publish_at` を過ぎても同じ |
+| PROP-UPL-006 | 任意の位置で DB の最後の 1 分の書き込みを失っても、完了を返した動画は、突き合わせの後に `completed` の行と元のファイルを持つ。S3 に届かない間は、どのセッションも `expired` にならない |
 | DT-UPL-001 | 完了の決定表：部分の揃い × 部分の値の一致 × 全体の CRC の一致 × `sha256` の有無と一致 × 同時の `complete` |
 | DT-UPL-002 | 動画の状態の遷移表（6.1 節）の全行 |
 | 結合 | LocalStack と実の S3：署名に含めたチェックサムと違う本体の PUT が拒まれる。`FULL_OBJECT` の CRC64NVME の照合 |
@@ -337,7 +346,7 @@ stateDiagram-v2
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E2 | `presigned-part-checksum-poc` | 署名に `Content-MD5` と CRC64NVME を含めた部分の PUT、`FULL_OBJECT` の完了、SSE-KMS での振る舞い、背景の転送での URL の期限切れの頻度 |
-| E2 | `upload-sessions` | 4 節（ADR-0011、PROP-UPL-001〜004、DT-UPL-001） |
+| E2 | `upload-sessions` | 4 節（ADR-0011、PROP-UPL-001〜004・006、DT-UPL-001） |
 | E2 | `upload-clients` | 4.5 節 |
 | E2 | `media-probe` | 5.1・5.2 節（ADR-0012） |
 | E2 | `known-illegal-media-hash` | 5.3 節（**法務の確認待ち：L3**） |

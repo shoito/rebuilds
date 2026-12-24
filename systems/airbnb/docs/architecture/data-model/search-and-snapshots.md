@@ -129,7 +129,7 @@ erDiagram
 - 検索の語・閲覧者の ID を持たない。
 - RLS：サービス（`search-sampler`、`observability`）。区分：M。
 - 分割：`sampled_at` の日。30 日で区切りを落とす。
-- S1 の量：1 日 30 万行（夕方の山で 1 時間に約 1 万件。初期見積もり）。
+- S1 の量：1 日 30 万行（夕方のピークで 1 時間に約 1 万件。初期見積もり）。
 
 ### 3.4 `saved_searches`（content）
 

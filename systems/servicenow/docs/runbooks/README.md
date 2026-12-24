@@ -17,13 +17,13 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | フォームを開くまで（RUM） | **p95 1 秒**（NFR-001、K1） | 1 日続いたらチケット | ○ |
 | リストの 1 ページ（索引のある条件、50 行まで） | **p99 500ms**（NFR-001） | 15 分続いたらチケット。1 時間で呼び出し | |
 | 保存（Record Service の `save`） | **p99 700ms**（NFR-002） | 15 分続いたらチケット | |
-| タイマーの遅れ（発火のコミットの時刻 − `due_at`） | **優先度 0・1：p99 60 秒。優先度 2・3：9 時の山の間 p99 5 分**（NFR-003・004、[ADR-0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md)） | 優先度 0 の p99 60 秒超が 5 分で呼び出し（SEV2） | ○ |
+| タイマーの遅れ（発火のコミットの時刻 − `due_at`） | **優先度 0・1：p99 60 秒。優先度 2・3：9 時のピークの間 p99 5 分**（NFR-003・004、[ADR-0061](../decisions/0061-load-model-cell-sizing-and-timer-bursts.md)） | 優先度 0 の p99 60 秒超が 5 分で呼び出し（SEV2） | ○ |
 | SLA の違反の発火の遅れ（`sla.breached` のコミット − `planned_end`） | **p99 60 秒**（NFR-003、K2） | 同上 | ○ |
-| 期限を過ぎた未発火の違反 | **0 件**（9 時の山でも） | 1 件以上が 5 分で呼び出し（SEV2） | ○ |
+| 期限を過ぎた未発火の違反 | **0 件**（9 時のピークでも） | 1 件以上が 5 分で呼び出し（SEV2） | ○ |
 | 止まった実行（INV-FLOW-001） | **0 件** | 1 件でチケット（SEV3）、1 時間に 10 件で呼び出し | ○ |
 | 索引の遅れ（コミットから検索できるまで） | **p95 5 秒、p99 30 秒** | p99 30 秒超が 15 分でチケット、5 分超で呼び出し | |
 | メールの取り込みの遅れ（SES の受信から `processed` まで） | **p99 2 分**（K7） | p99 10 分、または DLQ 1 件で呼び出し | ○ |
-| 通知の送信の遅れ（事象のコミットから SES の受け付け） | **p99 2 分** | 1 時間続いたらチケット | |
+| 通知の送信の遅れ（事象のコミットから SES の受け付け） | **p99 2 分** | 1 時間続いたらチケット。最も古い未送信が 5 分、または DLQ 1 件で呼び出し | |
 | Webhook の配達の遅れ（受け手の失敗を除く） | **p99 1 分** | 最古の配達が 30 分でチケット | |
 | CMDB の取り込みの速さ | **1 セル 1,000 CI/秒を保てる**（NFR-005） | 夜間の取り込みが 1 時間で終わらなければチケット | |
 | DR の複製の遅延（`AuroraGlobalDBRPOLag`） | **10 秒以内**（NFR-008） | 10 秒超が 5 分で呼び出し | |
@@ -56,7 +56,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 | 対象 | 時間帯 | 凍結（修正だけ） |
 | --- | --- | --- |
-| アプリ（全サービス） | 平日 13〜17 時 | 平日 8:30〜10:30（9 時の山）、月末の最後の 2 営業日、期末（3 月 25 日〜4 月 5 日、9 月 25 日〜10 月 5 日）、年末年始、エラーバジェットを使い切っている間、夜間の CI が 2 日続けて失敗している間（フラグの拡大も止める）、専用のセルの顧客が知らせた繁忙の時間帯 |
+| アプリ（全サービス） | 平日 13〜17 時 | 平日 8:30〜10:30（9 時のピーク）、月末の最後の 2 営業日、期末（3 月 25 日〜4 月 5 日、9 月 25 日〜10 月 5 日）、年末年始、エラーバジェットを使い切っている間、夜間の CI が 2 日続けて失敗している間（フラグの拡大も止める）、専用のセルの顧客が知らせた繁忙の時間帯 |
 | Terraform（`cell/*`、`global/edge`、KMS・IAM・WAF・ルーターの関数） | 平日 10〜16 時。WAF の新しい Block は Count で 24 時間出してから | アプリと同じ |
 | DR のフェイルバック（東京へ戻す switchover） | 計画作業として、業務の少ない休日 | 期末・年末年始を避ける |
 
@@ -109,6 +109,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 429 の急増 | チケット | `api-rate-limit-storm.md` | E11 で作成 | E11 `tenant-rate-limits` |
 | 取り込みの変換の停止・失敗 | チケット | `import-run-stuck-or-failed.md` | E11 で作成 | E11 `import-runs-and-transform-maps` |
 | outbox の遅れ（最古の行が 30 秒） | 呼び出し | `outbox-lag.md`（それまでは [incident-response.md](incident-response.md) の共通の進め方） | E1 で作成 | E1 `outbox-and-relay` |
+| 通知と `async` のルールの滞留（最も古い事象が 5 分）・DLQ（1 件） | 呼び出し | `event-queue-backlog.md`（それまでは [incident-response.md](incident-response.md) の共通の進め方） | E1 で作成 | E1 `outbox-and-relay` |
 | 当番の呼び出しの未達（`page_attempt` の失敗が経路で 10%） | 呼び出し | `paging-not-delivered.md` | E5 で作成 | E5 `pager-channel-interface` |
 | 呼び出しの洪水、当番の空き、未割り当ての滞留 | チケット | `paging-storm.md`、`on-call-gap.md`、`unassigned-queue-growth.md` | E5 で作成 | E5 `escalation-policies-and-paging`、`on-call-schedules`、`assignment-rules` |
 | 祝日の取り込みの失敗、収録の残り 10 か月 | チケット | `holiday-import.md` | E5 で作成 | E5 `jp-holiday-import` |
@@ -135,14 +136,14 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- |
 | 計画外のフェイルオーバーと失った範囲の取り込み直し（staging） | 四半期 | [disaster-recovery.md](disaster-recovery.md) の E（合格基準は [quality.md](../quality.md) の 2.4 節） |
 | 本番の switchover（1 つのセル。東京 → 大阪 → 東京） | 年 1 回 | [disaster-recovery.md](disaster-recovery.md) の E |
-| AZ の障害（9 時の山の負荷の中、staging） | 四半期 | [disaster-recovery.md](disaster-recovery.md) の E |
+| AZ の障害（9 時のピークの負荷の中、staging） | 四半期 | [disaster-recovery.md](disaster-recovery.md) の E |
 | PITR からの隔離した復元（staging） | 四半期 | [disaster-recovery.md](disaster-recovery.md) の D |
 | 大阪での索引の作り直しの時間 | 四半期（DR の訓練と一緒に） | [search.md](../architecture/search.md) の 9 節 |
 | セルの間のテナントの移動 | E12 の前、その後は年 1 回（staging） | `tenant-cell-move.md`（[infrastructure.md](../architecture/infrastructure.md) の 4.2 節） |
 | 大阪の待機の構成の確認 | 合成監視は 1 分、plan の差分・KMS のレプリカは日次、クォータは月次 | [infrastructure.md](../architecture/infrastructure.md) の 6.5 節 |
 | Aurora の実際のフェイルオーバー（staging） | 週 1 回 | [delivery.md](../architecture/delivery.md) の 2.3 節 |
 | 負荷試験（`timer-burst-load-test` ほか。大きな変更の後も） | 半年ごと、リリース前 | [capacity.md](../architecture/capacity.md) の 5 節 |
-| キャパシティの見直し（writer の CPU、9 時の山の遅れ、テナントの占有） | 週次 | `capacity-review.md`（[capacity.md](../architecture/capacity.md) の 6 節） |
+| キャパシティの見直し（writer の CPU、9 時のピークの遅れ、テナントの占有） | 週次 | `capacity-review.md`（[capacity.md](../architecture/capacity.md) の 6 節） |
 | 国民の祝日の取り込みの承認 | 取り込みの草案ができたとき（2 月は毎週の取得） | `holiday-import.md`（[ADR-0020](../decisions/0020-japanese-holiday-data.md)） |
 | 年末年始・期末の凍結期間の登録 | 四半期 | `freeze-window-setup.md` |
 | 正しさの監視・監査のハッシュの鎖の検証 | 毎分・日次（自動） | [observability.md](../architecture/observability.md) の 5 節 |

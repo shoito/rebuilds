@@ -38,12 +38,14 @@ date: 2026-10-10
 | 操作 | 内容 |
 | --- | --- |
 | `createShipment` | 匿名の配送の受け付け。配送先・差出人（金庫から）、サイズ、取引の参照の番号を渡し、受け付けの番号と QR（または番号）を受け取る。冪等キー `<transaction_id>:ship:<attempt>` |
-| `cancelShipment` | 引き受けの前の取り消し |
+| `cancelShipment` | 引き受けの前の取り消し。答えは「取り消せた」「もう引き受けた」「不明」。取り消した QR は引き受けられない |
 | `getTracking` | 追跡の状態の照会 |
 | `parseWebhook` | 運送会社の通知の検証（署名・送り元）と、正規の事象への写し |
 
+> 2026-12-23 の注記：`cancelShipment` の説明は「引き受けの前の取り消し」だけで、取引を取り消した後に呼んでいた。取り消しと持ち込みが競合すると、渡した荷物の代金が返金された。発送の前の取引は、この答えを得てから取り消す（[ADR-0027](0027-cancellation-rules-and-listing-restoration.md) の注記）。
+
 - 正規の事象と順位：`label_created`（0）< `accepted`（引き受け、1）< `in_transit`（2）< `out_for_delivery`（3）< `delivered`（4）。例外の事象：`returned_to_sender`、`lost`、`damaged`、`held_at_office`（順位の外で、運用の待ち行列へ）。
-- 運送会社の Webhook は、inbox の表に（運送会社、事象の ID か追跡の番号＋状態＋時刻）で一度だけ入れる。処理は、配送の行の `max_rank` より高い順位の事象だけで状態を進める。低い・同じ順位は記録だけして捨てる。
+- 運送会社の Webhook は、inbox の表に（運送会社、事象の ID か追跡の番号＋状態＋時刻）で一度だけ入れる。処理は、配送の行の `max_rank` より高い順位の事象だけで状態を進める。低い・同じ順位は記録だけして捨てる。取引への事象は、取引の答えを得るまで渡し続ける（[ADR-0042](0042-carrier-event-ranking-and-implied-acceptance.md) の注記）。
 - 取引の遷移：`accepted` で取引を `shipped`（`auto_receive_at` を設定）、`delivered` で `delivered`。どちらも遷移の関数を通す（[ADR-0002](0002-transaction-state-machine-and-single-purchase.md)）。
 - Webhook がないか遅いときは、照会のジョブが、受け付けの後 6 時間ごと、引き受けの後 6 時間ごとに `getTracking` を呼び、同じ処理に入れる。
 - **偽の発送の防止**：匿名の配送では、売り手の「発送の通知」だけでは `shipped` にしない。運送会社の `accepted` を条件にする。匿名でない配送では、追跡の番号の形の検査と照会で `accepted` を確かめられたら `shipped`、確かめられなければ `shipped` にして信用の印を付け、T&S の規則の入力にする。

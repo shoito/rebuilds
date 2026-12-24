@@ -252,7 +252,7 @@ erDiagram
 
 - キー：PK `(shop_id, installation_id)`。UK `(shop_id, app_id)`。
 - CHECK：`state IN (…)`、`state <> 'uninstalled' OR uninstalled_at IS NOT NULL`。
-- 削除の 1 つのトランザクション：導入を `uninstalled`、トークンを全部取り消し、購読を消し、関数の設定を外し、outbox に `app/uninstalled`（Valkey の写しは 5 秒以内に消す）。
+- 削除の 1 つのトランザクション：導入を `uninstalled`、トークンを全部取り消し、購読を消し、関数の設定を外し、outbox に `app/uninstalled`（Valkey の写しは、コミットの後と、事象を受けた時の 2 回消す）。
 - 保持：`redacted` の 30 日後に消す。S1 の量：約 30 万行。
 
 ### 2.8 `app_tokens`（ポッド）
@@ -265,6 +265,7 @@ erDiagram
 | `token_hash` | `bytea` | NOT NULL | — | SHA-256 |
 | `family_id` | `uuid` | NOT NULL | — | 同じ導入の一式（再利用の検出で一式を取り消す） |
 | `staff_account_id` | `uuid` | NULL | — | オンラインのトークン |
+| `admin_session_id` | `uuid` | NULL | — | `admin_ui` のトークンの元の管理のセッション（入場の主張の `sid`） |
 | `scopes` | `text[]` | NOT NULL | — | 発行の時の効く範囲（オンラインはスコープと権限の交わりを実行の時に計算） |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
 | `rotated_from` | `uuid` | NULL | — | 入れ替えの元のリフレッシュトークン |
@@ -274,9 +275,9 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, token_id)`。UK `token_hash`（ショップをまたいで一意）。要求は URL のホストのショップで `SET LOCAL app.shop_id` してからハッシュで引く。別のショップのトークンは RLS で見えず 0 行になり 401（[ADR-0003](../../decisions/0003-tenancy-and-rls.md) の「URL のショップと一致しなければ 401」と同じ結果）。FK → `app_installations`（`ON DELETE CASCADE`）。
-- 索引：`(shop_id, family_id) WHERE revoked_at IS NULL` — 一式の取り消し。`(expires_at)` — 掃除。
-- CHECK：`kind IN (…)`、`octet_length(token_hash) = 32`、`kind NOT IN ('online_access','admin_ui') OR staff_account_id IS NOT NULL`。
-- 読み出しは Valkey の写し（`{<shop_id>}:tok:<hash>`、60 秒）を先に見る。保持：期限か取り消しの 1 日後に消す。S1 の量：約 300 万行。
+- 索引：`(shop_id, family_id) WHERE revoked_at IS NULL` — 一式の取り消し。`(admin_session_id) WHERE admin_session_id IS NOT NULL` — 終わった管理のセッションの写しを消す（`sys` の関数が、ショップの ID とハッシュだけを返す）。`(expires_at)` — 掃除。
+- CHECK：`kind IN (…)`、`(kind = 'admin_ui') = (admin_session_id IS NOT NULL)`、`octet_length(token_hash) = 32`、`kind NOT IN ('online_access','admin_ui') OR staff_account_id IS NOT NULL`。
+- 読み出しは Valkey の写し（`{<shop_id>}:tok:<hash>`、60 秒）を先に見る。写しの作り方は [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節。保持：期限か取り消しの 1 日後に消す。S1 の量：約 300 万行。
 
 ### 2.9 `oauth_codes`（ポッド）
 
@@ -296,7 +297,7 @@ erDiagram
 
 ### 2.10 `api_idempotency`（ポッド）
 
-Admin API のミューテーションの `Idempotency-Key`（24 時間）。
+Admin API のミューテーションの `Idempotency-Key`（24 時間）。行は、ミューテーションの変更と同じトランザクションで書く。一括の書き込みの行（鍵 `<bulk_operation_id>:<行の番号>`）と、在庫の CSV のまとまり（鍵 `<import_id>:<まとまりの番号>`）も、ここに持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -307,7 +308,7 @@ Admin API のミューテーションの `Idempotency-Key`（24 時間）。
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '24 hours'` | |
 
-- キー：PK `(shop_id, installation_id, idem_key)`。索引：`(expires_at)` — 掃除。保持：24 時間。S1 の量：約 1,000 万行（24 時間分）。
+- キー：PK `(shop_id, installation_id, idem_key)`。索引：`(expires_at)` — 掃除。保持：24 時間。S1 の量：約 1,000 万行（24 時間分。一括の書き込みの行を除く）。
 
 ### 2.11 `bulk_operations`（ポッド）
 
@@ -322,7 +323,7 @@ Admin API のミューテーションの `Idempotency-Key`（24 時間）。
 | `query` | `text` | NOT NULL | — | |
 | `input_s3_key` | `text` | NULL | — | 書き込みの JSONL |
 | `s3_key` | `text` | NULL | — | 結果 `shops/<shop_id>/bulk/<id>.jsonl` |
-| `cursor` | `jsonb` | NULL | — | 再開の位置 |
+| `cursor` | `jsonb` | NULL | — | 再開の位置。書き込みでは、結果を書き終えた行の番号 |
 | `row_count` | `bigint` | NOT NULL | `0` | |
 | `error_code` | `text` | NULL | — | `TIMEOUT` など |
 | `created_at`・`started_at`・`completed_at` | `timestamptz` | — | — | |

@@ -34,7 +34,7 @@
 | 置き場所 | 中身 | 詳細 |
 | --- | --- | --- |
 | Aurora PostgreSQL 18（S1 は `main` の 1 クラスタ） | メタデータの唯一の正本。スキーマは `public`・`auth`・`maint`（3.1 節） | 3.12 節、[infrastructure.md](infrastructure.md) の 4 節 |
-| S3 `incoming`・`blocks`・`blocklists` | ブロックの中身の正本、大きなファイルのブロックの一覧、S2 のパック | [data-model/stores.md](data-model/stores.md) の 1 節 |
+| S3 `incoming`・`blocks` | ブロックの中身の正本、大きなファイルのブロックの一覧、S2 のパック | [data-model/stores.md](data-model/stores.md) の 1 節 |
 | S3 `previews`・`exports`・`audit` | プレビューと抽出したテキスト（作り直せる）、組み立てたダウンロード（1 日）、監査の写しと活動の事象 | 同 1 節 |
 | ElastiCache（Valkey） | 合図の pub/sub、ジャーナルの末尾、パスの解決、レート制限、取り消しの一覧、キャッシュ。失ってよい | 同 2 節 |
 | SNS・SQS | outbox から流す仕事、S3 のイベント、sandbox のジョブと結果 | 同 3 節 |
@@ -127,7 +127,7 @@ CREATE POLICY ns_scope ON <t>
 | 経路 | 中身 | DB のロール・関数 | 触れる表 |
 | --- | --- | --- | --- |
 | X1 | 重複排除の写し：読める他のテナントの名前空間のブロックを、書き込み先のテナントへ S3 の中で写す | `x1_copy`。元のテナントの `ns_block_refs` を `app.ns_ids` の中で読み、先のテナントの文脈で `blocks` を書く | `ns_block_refs`、`blocks` |
-| X2 | 共有リンクの解決 | `link`。`link_resolve(token_hash)` が `link_tokens` から `(tenant_id, ns_id, link_id)` を返し、その名前空間の文脈で読む | `link_tokens`、`shared_links`、`nodes`、`revisions` |
+| X2 | 共有リンクの解決 | `link`。`link_resolve(token_hash)` が `link_tokens` から `(tenant_id, ns_id, link_id)` を返し、その名前空間の文脈で読む。通報で止めているかは、`node_link_stopped(node_id)` が、はい・いいえだけを返す | `link_tokens`、`shared_links`、`nodes`、`revisions`、`abuse_reports` |
 | X3 | システムの作業（GC、照合、容量の集計、保持の期限、テナントの消去、通知の行の作成） | `gc`・`lifecycle`・`quota`・`scrubber`・`purge`・`notifier`。テナントを 1 つずつ `app.tenant_id` に設定し、名前空間は `app.ns_ids` に 1,000 ずつ入れる | 各表 |
 | X4 | Relay の outbox の読み出し、SLI の集計 | `relay`（`outbox` の `SELECT` と `sent_at` の `UPDATE` だけ、`BYPASSRLS`）、`slo` | `outbox`、`ns_journal`（集計の読み取りだけ）、`maint.*` |
 | X5 | 共有の参加と退出の反映 | `access`。外したメンバーのルートに `unmount` を書く。参加は招かれた人のテナントの文脈で、招待を `ns_invite_resolve()` で引く（D-21） | `ns_grants`、`ns_access`、`ns_invites`、`nodes`、`ns_journal` |
@@ -142,18 +142,18 @@ CREATE POLICY ns_scope ON <t>
 | ロール | 使う | 主な権限 |
 | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。DDL |
-| `committer` | `packages/committer`（`api`・`restore-runner`・`lifecycle`・`tenant-purge`・`batch-runner`） | `namespaces`（`ns_seq`・`floor_seq`・`logical_bytes`・`share_state`）、`nodes`・`revisions`・`node_versions`・`ns_journal`・`ns_block_refs`・`locked_subtrees`・`ns_batches` の書き込み。`blocks` の `ns_ref_count`・`state`（`live`↔`orphaned`）。`outbox` の `INSERT`。**ノードとジャーナルを書けるのはこのロールだけ**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
+| `committer` | `packages/committer`（`api`・`restore-runner`・`lifecycle`・`tenant-purge`・`batch-runner`） | `namespaces`（`ns_seq`・`floor_seq`・`logical_bytes`・`share_state`）、`nodes`・`revisions`・`node_versions`・`ns_journal`・`ns_block_refs`・`locked_subtrees`・`ns_batches` の書き込み。`blocks` の `ns_ref_count`・`state`（`live`↔`orphaned`）。`outbox` の `INSERT`。`pending_purges` の取り消し（復元と同じトランザクション）。**ノードとジャーナルを書けるのはこのロールだけ**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
 | `committer_maint` | 保守の経路の埋め | `nodes.name_key_next` の `UPDATE` だけ（D-4） |
 | `api` | `api`・`notify` | 名前空間の表とテナントの表の `SELECT`。`uploads`・`upload_blocks`・`upload_session_entries`・`export_jobs`・`shared_links`（作成の関数）・`pending_purges`・`rewind_jobs` の書き込み |
 | `access` | `packages/access`、X5 | `ns_grants`・`ns_access`・`ns_invites`・`ns_directory`、`accounts.access_version` |
 | `verifier` | `block-verifier` | `blocks`（作成、`pin_until`）、`block_grants` の `INSERT`、`upload_blocks.state` |
 | `gc` | `block-gc` | `blocks` の `deleting` と削除、`block_gc_log` の `INSERT` |
 | `x1_copy` | X1 | 3.3 節 |
-| `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()` |
+| `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()`、`node_link_stopped()` |
 | `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans` の書き込み、`auth_resolve_domain()` |
 | `webhook` | `webhook-fanout`・`webhook-sender` | `oauth_apps`・`oauth_grants` の読み出し、`webhook_deliveries`、`ns_access` の読み出し |
 | `relay` | `relay` | 3.3 節の X4 |
-| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs`、`notifier` は `notification_events` |
+| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs` と `begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
 | `audit_writer` | すべての書き込みのサービス | `tenant_audit_events` の `INSERT` だけ |
 | `auditor` | 監査の画面と書き出し | `tenant_audit_events` の `SELECT`（RLS の中）、名前の列を持たないビュー |
 | `abuse_ops` | 通報の受付 | `abuse_reports` |
@@ -183,7 +183,7 @@ CREATE POLICY ns_scope ON <t>
 | --- | --- | --- | --- | --- |
 | `hash`（ブロック） | 平文のブロックの SHA-256 | クライアントが計算し、S3 のチェックサムと `block-verifier` が確かめる | 信用できる | `blocks`、`ns_block_refs`、`block_grants`、`revisions.blocklist`、S3 のキー |
 | `content_sha256` | ファイル全体の SHA-256 | クライアントの申告。サーバーは commit で確かめない（抜き取りだけ） | **信用しない**（表示・同一性の比べ・重複の防止にだけ使う） | `revisions`、`nodes`（写し）、`ns_journal`、`camera_upload_index`、API |
-| `blocklist_hash` | `SHA-256("<brand>-blocklist-v1" ‖ chunker_version ‖ 各ブロックの（大きさ u32 BE ‖ SHA-256）)` | クライアントが計算し、サーバーが一覧から計算し直して確かめる | 信用できる | `revisions`、S3 `blocklists` のキー、端末のアップロードの再開 |
+| `blocklist_hash` | `SHA-256("<brand>-blocklist-v1" ‖ chunker_version ‖ 各ブロックの（大きさ u32 BE ‖ SHA-256）)` | クライアントが計算し、サーバーが一覧から計算し直して確かめる | 信用できる | `revisions`、端末のアップロードの再開 |
 | `verified_sha256` | ファイル全体の SHA-256 | `content-scanner` が sandbox の中で検証済みのブロックをつないで計算する | 信用できる | `revisions`。違法なコンテンツのハッシュの照合はこれだけを使う |
 
 - `chunker_version`：`0`（4 MiB の固定。公開 API）・`1`（CDC）。`smallint`。サーバーは境界の正しさを確かめず、大きさの上限と `blocklist_hash` だけを確かめる（[ADR-0018](../decisions/0018-upload-sessions-and-block-grants.md)）。
@@ -196,7 +196,7 @@ CREATE POLICY ns_scope ON <t>
 | --- | --- | --- | --- |
 | `ns_seq` | `namespaces.ns_seq` | `packages/committer` が commit の最初に `UPDATE … SET ns_seq = ns_seq + n RETURNING`（行のロック） | 名前空間の中の操作の順。単調、欠けなし（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
 | `floor_seq` | `namespaces.floor_seq` | 特別な場合（テナントの削除、名前空間の作り直し、手での修復）だけ上げる | これより古い位置のカーソルは取り直し（`truncated`） |
-| `epoch` | `maint.platform_state.epoch` | DR の切り替えと、運用者の DB の時点への戻しでだけ上げる | 違うカーソルは取り直し（`epoch`）。利用者の復元・巻き戻しでは上げない |
+| `epoch` | `maint.platform_state.epoch` | DR の切り替えと、運用者の DB の時点への戻しでだけ上げる | 違うカーソルは取り直し（`epoch`）。`move`・`delete`・`undelete` の commit は、違えば 409。利用者の復元・巻き戻しでは上げない |
 | `rev_id` | `revisions`、`nodes.rev_id` | 中身が変わるたびに新しい行 | 中身の条件（`base_rev`） |
 | `node_ver` | `nodes.node_ver` | 親・名前・削除の状態が変わるたびに 1 上げる | 置き場所の条件（`base_node_ver`） |
 | `access_version` | `auth.accounts.access_version` | 主体に関わる付与・グループ・方針・端末の変更で上げる | `acc:` のキャッシュの鍵 |
@@ -205,7 +205,7 @@ CREATE POLICY ns_scope ON <t>
 | `renderer_version`・`extractor_version`・`index_version`・`chunker_version`・`names_version` | 各表 | コードのバージョンで決める（フラグにしない） | 作り直しの判定 |
 
 - トリガーで、`ns_seq`・`node_ver`・`access_version`・`auth_epoch` を下げる更新を拒む。
-- OpenSearch の文書のバージョンは `ns_seq`（`version_type=external`。[search.md](search.md) の 6 節）。
+- OpenSearch の文書のバージョンは、中身と同じスナップショットで読んだ、その名前空間の `ns_seq`（`version_type=external`。[search.md](search.md) の 6 節）。名前空間ごとに数えるので、文書の ID に `ns_id` を入れる。
 
 ### 3.8 時刻
 
@@ -216,7 +216,7 @@ CREATE POLICY ns_scope ON <t>
 
 ### 3.9 削除・墓石・消去
 
-- **ノードは墓石にする。** `nodes.deleted_at`・`deleted_reason`（`user`・`moved`・`rewind`・`restore_replaced`）。フォルダーの削除は根の 1 行だけを変え、子孫は祖先の削除で見えなくなる（[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)）。
+- **ノードは墓石にする。** `nodes.deleted_at`・`deleted_reason`（`user`・`moved`・`rewind`・`restore_replaced`・`expired`）。フォルダーの削除は根の 1 行だけを変え、子孫は祖先の削除で見えなくなる（[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)）。
 - **古いリビジョン**は `revisions.superseded_at` を持ち、保持の期間（プラン）の間は残る。今のリビジョンは期限で消さない（[ADR-0029](../decisions/0029-revision-and-placement-retention.md)）。
 - **消去（purge）**は `lifecycle` が `packages/committer` で行う。行を消し、`ns_block_refs` を減らし、`ns_journal` に `purge` の 1 行を書く（利用者に返さない）。ジャーナルを通らない削除を作らない。
 - **ブロック**は `live` → `orphaned` → `deleting` → 行の削除。S3 は削除のマーカーの後 30 日で消える（[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)）。
@@ -260,7 +260,7 @@ CREATE POLICY ns_scope ON <t>
 | 鍵 | 使う場所 |
 | --- | --- |
 | `kms-aurora` | Aurora のクラスタとスナップショット（大阪は大阪の鍵） |
-| `kms-blocks` | S3 `incoming`・`blocks`・`blocklists`・`exports` |
+| `kms-blocks` | S3 `incoming`・`blocks`・`exports` |
 | `kms-previews` | S3 `previews` |
 | `kms-audit` | S3 `audit`、活動の事象 |
 | `kms-search`・`kms-cache` | OpenSearch、Valkey |
@@ -484,9 +484,10 @@ flowchart TB
   N -.->|"older revisions (superseded_at)"| R0["revisions rows kept for plan retention"]
   R --> L{"blocks in list?"}
   L -->|"up to 1024"| BL["revisions.blocklist<br/>(size u32 + sha256) x n"]
-  L -->|"more than 1024"| S3L["S3 blocklists<br/>bl/h4/tenant/blocklist_hash"]
+  L -->|"more than 1024"| LB["list blocks, up to 8<br/>(the same pairs, cut into blocks)"]
   BL --> H["block hash h"]
-  S3L --> H
+  LB --> H
+  LB -.->|"stored and counted<br/>like any block"| B
   H --> B["blocks row (tenant_id, h)<br/>state, ns_ref_count"]
   B --> O["S3 blocks<br/>b/sc/h4/tenant/h"]
   R --> RF["ns_block_refs (tenant_id, ns_id, h)<br/>ref_count = revisions in ns using h"]
@@ -539,7 +540,7 @@ erDiagram
         uuid ns_id PK
         uuid rev_id PK
         smallint chunker_version
-        bytea blocklist "packed, up to 1024"
+        bytea blocklist "content blocks, or list blocks"
         boolean blocklist_external
         bytea blocklist_hash
         bytea content_sha256 "declared"
@@ -585,33 +586,33 @@ erDiagram
     }
 ```
 
-- `revision_block_entries` は表ではない。`revisions.blocklist` の 36 バイトの組（大きさ u32 ＋ SHA-256）か、S3 の `blocklists` のオブジェクトの中の 1 項目を表す（D-7）。
+- `revision_block_entries` は表ではない。`revisions.blocklist` の 36 バイトの組（大きさ u32 ＋ SHA-256）か、一覧のブロック（[block-storage.md](block-storage.md) の 4.4 節）の中の 1 項目を表す（D-7）。
 
 ## 6. 横断の不変条件
 
 | 不変条件 | 守り方（DB・ジョブ・試験） | 根拠 |
 | --- | --- | --- |
-| **参照のあるブロックを消さない**：保持の期間の中のリビジョン（今のものを含む）の一覧のすべてのブロックは `live` で、S3 にある | `ns_block_refs` を `packages/committer` が同じトランザクションで増減。`blocks.ns_ref_count` は 0↔1 のときだけ。GC は `orphaned` から 7 日・ピンなし・行のロックの下で 0 を確かめ直してから `deleting` を確定し、S3 の削除の後に行を消す。毎日の参照の監査、毎週の数え直し。S3 のバージョニング 30 日 | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)、PROP-BLK-001・002 |
-| **commit は `have`・`copy`・`granted` のブロックだけを受ける**：索引にあるだけでは受けない。`deleting` のブロックは `need` | `classify()` は `ns_block_refs` の `(tenant_id, hash, ns_id)` の索引（`app.ns_ids` の中）と `block_grants` だけを引く。commit の同じトランザクションで `blocks.state <> 'deleting'` を確かめる | [ADR-0018](../decisions/0018-upload-sessions-and-block-grants.md)、PROP-BLK-003 |
+| **参照のあるブロックを消さない**：保持の期間の中のリビジョン（今のものを含む）の一覧のすべてのブロックと、大きな一覧そのもののブロックは `live` で、S3 にある | `ns_block_refs` を `packages/committer` が同じトランザクションで増減。`blocks.ns_ref_count` は 0↔1 のときだけ。GC は `orphaned` から 7 日・ピンなし・行のロックの下で 0 を確かめ直してから `deleting` を確定し、S3 の削除の後に行を消す。`verifier` は、S3 を確かめる前に `pin_until` を延ばす。毎日の参照の監査、毎週の数え直し。S3 のバージョニング 30 日 | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[ADR-0019](../decisions/0019-block-refcount-and-gc-protocol.md)、PROP-BLK-001・002 |
+| **commit は `have`・`copy`・`granted` のブロックだけを受ける**：索引にあるだけでは受けない。`deleting` と、中身の待ち（`pending`・`lost`）のブロックは `need` | `classify()` は `ns_block_refs` の `(tenant_id, hash, ns_id)` の索引（`app.ns_ids` の中）と `block_grants` だけを引く。commit の同じトランザクションで `blocks.state <> 'deleting'` を確かめる | [ADR-0018](../decisions/0018-upload-sessions-and-block-grants.md)、PROP-BLK-003 |
 | **重複排除で他人の有無を漏らさない**：`need` の判定に書き込み先のテナントの索引の有無を使わない。URL・エラー・時間の形を揃える。容量は論理の大きさ | 上の索引の使い方。`incoming` への PUT をいつも求める。`logical_bytes`・`tenant_usage` は論理の大きさだけ。テナントをまたいで保存を重ねない（`blocks` の主キーに `tenant_id`、S3 のキーにテナント） | [ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md)、PROP-BLK-004、NFR-007 |
-| **ブロックは検証してから索引に入れる** | `blocks` の行は `verifier` のロールだけが作る。S3 の SHA-256 と大きさを `upload_blocks` と比べてから | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) |
+| **ブロックは検証してから索引に入れる** | `live` の行は `verifier` のロールだけが作る。S3 の SHA-256 と大きさを `upload_blocks` と比べてから。`scrubber` は、行のないオブジェクトに `orphaned` の行を作るだけ | [ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) |
 | **`ns_seq` は名前空間ごとに単調で、欠けも重なりもない** | `namespaces` の行のロックの下で振る。ロールバックした番号を使い回さない（同じトランザクションの中で振る）。下げる更新をトリガーで拒む。`slo-aggregator` が 1 分ごとに連続を確かめる | [ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)、[observability.md](observability.md) の 3.4 節 |
 | **ジャーナルを通らない書き込みがない**：ノード・リビジョン・置き場所の変更は、同じトランザクションで `ns_journal` と `outbox` に載る | `committer` のロールだけが書ける。復元・巻き戻し・保持の期限・管理者の操作も同じ経路。例外は影の列 `name_key_next` の埋めだけ（見え方を変えない。D-4） | [ADR-0005](../decisions/0005-namespace-journal-and-cursors.md) |
 | **名前は親ごとに `name_key` で一意** | `UNIQUE (ns_id, parent_id, name_key) WHERE deleted_at IS NULL`。2 段の置き場所で、どの時点でも満たす。マウントのノードも入る | [ADR-0008](../decisions/0008-node-identity-and-names.md)、[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-003 |
-| **黙って上書きしない**：書き込みはすべて条件つきで、ぶつかれば 409。同期の衝突は競合のコピーで残す | `create` は `name_key` の一意、`update` は `rev_id = base_rev`、`move`・`delete` は `node_ver = base_node_ver`、ファイルの `delete` は `base_rev` も、フォルダーの `delete` は `base_seq`。条件なしの上書きの操作を持たない（API の `overwrite` もサーバーが今の `rev` を `base_rev` にし、前の中身は履歴に残る） | [ADR-0006](../decisions/0006-sync-conflict-model.md)、[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-004 |
+| **黙って上書きしない**：書き込みはすべて条件つきで、ぶつかれば 409。同期の衝突は競合のコピーで残す | `create` は `name_key` の一意、`update` は `rev_id = base_rev`、`move`・`delete` は `node_ver = base_node_ver`、ファイルの `delete` は `base_rev` も、フォルダーの `delete` は `base_seq`。`move`・`delete`・`undelete` は `epoch` も。条件なしの上書きの操作を持たない（API の `overwrite` もサーバーが今の `rev` を `base_rev` にし、前の中身は履歴に残る） | [ADR-0006](../decisions/0006-sync-conflict-model.md)、[ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-004 |
 | **循環しない、深さ 256 段まで** | `move` の 2 段目の後に祖先をたどって確かめる | [ADR-0021](../decisions/0021-committer-operations-and-conditions.md)、PROP-META-006 |
 | **名前空間をまたぐ移動の途中を見せない** | 隠した入れ物（`hidden_batch_id`）の行は一覧と差分から外す。`batch_id` の行は返さない。出すのは 1 トランザクション | [ADR-0022](../decisions/0022-cross-namespace-batch-move-and-copy.md)、PROP-META-005 |
 | **読めない名前空間の行は読めない** | 名前空間の表は FORCE RLS（`app.ns_ids`）、テナントの表は FORCE RLS（`app.tenant_id`）。CI のスキーマの検査（3.3 節の一覧）。返す前に `can()` | [ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)、NFR-007 |
 | **RLS の外の表はファイルの名前・パス・中身を持たない** | スキーマの lint（列の名前の一覧）。3.3 節の一覧を CI が照らす | [ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) |
 | **カーソルの続きはジャーナルの保持の中にある** | `list/continue` のたびに位置を今の `ns_seq` まで進めて出し直す。最後の利用から 90 日で取り直し、分割は 92 日 | [ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)、[ADR-0023](../decisions/0023-tree-listing-snapshot-and-journal-retention.md) |
-| **今のリビジョンと見えているノードの今のバージョンは期限で消さない** | `packages/committer` が今のリビジョンの `purge` を拒む。`nodes.rev_id` → `revisions` の外部キー | [ADR-0029](../decisions/0029-revision-and-placement-retention.md) |
-| **復元・巻き戻しは途中の変更を上書きしない** | 計画の時の `rev_id`・`node_ver` を条件にし、409 は `rewind_skips` に記録 | [ADR-0030](../decisions/0030-restore-and-rewind-as-journaled-batches.md)、PROP-VER-003 |
+| **今のリビジョンと見えているノードの今のバージョンは期限で消さない** | `packages/committer` が今のリビジョンの `purge` を拒む。`nodes.rev_id` → `revisions` の外部キー。削除したものは、根を `expired` にして戻せなくしてから消す | [ADR-0029](../decisions/0029-revision-and-placement-retention.md) |
+| **復元・巻き戻しは途中の変更を上書きしない** | 始まり（`before_seq`）の後の変更を `node_versions` で見分けて外す。計画の時の `rev_id`・`node_ver` を条件にし、外したものと 409 は `rewind_skips` に記録 | [ADR-0030](../decisions/0030-restore-and-rewind-as-journaled-batches.md)、PROP-VER-003 |
 | **容量の超過とプランの変更で中身を消さない** | 容量は commit の判定にだけ使い、削除のジョブに入れない | [ADR-0026](../decisions/0026-membership-lifecycle-and-quota.md)、[ADR-0042](../decisions/0042-teams-sso-scim-and-plans.md) |
 | **ハッシュの照合はサーバーが計算した値だけを使う** | 照合の入力は `verified_sha256`。`content_sha256` と違えば `integrity_mismatch` | [ADR-0046](../decisions/0046-content-scanning-framework.md) |
 | **プレビューを使い回さない**：リビジョンごとに作る | `preview_entries` の主キーに `rev_id`。同じ `content_sha256` の別のリビジョンでも作り直す | [ADR-0033](../decisions/0033-preview-cache-and-delivery.md) |
 | **監査は追記だけで、連鎖が切れない** | `UPDATE`・`DELETE` をトリガーで拒む（分割の `DROP` を除く）。`row_hash = SHA-256(prev_hash ‖ 行)`。日の終わりの値を Object Lock へ | [ADR-0045](../decisions/0045-audit-log-and-data-lifecycle.md) |
 | **端末の意図の記録**：手元の操作は「意図 → 操作 → 結果」の順で、二重に消す・作ることがない | `intents` の `prepared` を `synchronous=FULL` で書く。再起動で観測と期待で解く | [ADR-0010](../decisions/0010-local-state-db-and-intent-log.md)、PROP-SYNC-007 |
-| **Synced は確かめた結果でしか進まない** | 端末の `synced_nodes` は、commit の成功か手元の操作の完了の後にだけ書く | [ADR-0006](../decisions/0006-sync-conflict-model.md)、PROP-SYNC-006 |
+| **Synced は確かめた結果でしか進まない** | 端末の `synced_nodes` は、commit の成功か手元の操作の完了の後にだけ書く。例外は、大阪への切り替えの後に、サーバーが失った行を直すとき（[sync-engine.md](sync-engine.md) の 7.4 節） | [ADR-0006](../decisions/0006-sync-conflict-model.md)、PROP-SYNC-006 |
 
 ## 7. この工程で決めたこと（2026-10-09）
 
@@ -625,7 +626,7 @@ erDiagram
 | D-4 | `names_version` の影の列 `name_key_next` の埋めは、ジャーナルに載せない。`committer_maint` のロールがこの列だけを書ける。新しい鍵でぶつかる名前の解き方（名前の変更）は普通の commit でジャーナルに載せる | 見え方が変わらない埋めを 25 億行のジャーナルに載せると、保持の 92 日の容量を超える |
 | D-5 | `node_versions` は月ではなく `ns_id` のハッシュで 64 に分ける | 今のバージョンの行は期限で消えず、月の分割を落とせない。時点の木の問い合わせは名前空間ごと |
 | D-6 | 分割した表の主キーは分割の鍵を含める（`ns_journal` は `(tenant_id, ns_id, seq, committed_at)`）。`(ns_id, seq)` の一意は行のロックと連続の監視で守る | PostgreSQL の分割の制約 |
-| D-7 | `revisions.blocklist` は 1 項目 36 バイト（大きさ u32 BE ＋ SHA-256）を並べた `bytea`。1,024 を超えたら `blocklist_external = true` にし、S3 のキーは `tenant_id` と `blocklist_hash` から作る | 列を 1 つにし、S3 の番地を別の列に持たない |
+| D-7 | `revisions.blocklist` は 1 項目 36 バイト（大きさ u32 BE ＋ SHA-256）を並べた `bytea`。1,024 を超えたら `blocklist_external = true` にし、一覧のブロックを同じ形で並べる（2026-12-24 に改めた。前は、専用のバケットのキーを `blocklist_hash` から作った） | 列を 1 つにし、S3 の番地を別の列に持たない。一覧の数え方と消し方を、ブロックと同じにする |
 | D-8 | `rev_id` は名前空間をまたぐ移動で引き継ぎ、`revisions` の一意は `(ns_id, rev_id)` で守る | バージョン履歴がファイルに付いていく（ADR-0022）。端末の Synced の `rev_id` を変えない |
 | D-9 | `ns_journal` に `on_behalf_of` を足す | 管理者のアクセスの書き込みを、ジャーナルと監査ログに載せる（ADR-0043） |
 | D-10 | `outbox` の表を決める。書き込みはテナントの文脈（`WITH CHECK (tenant_id = app.tenant_id)`）、読み出しは Relay の X4 | ADR-0005 の outbox の形が決まっていなかった |
@@ -644,7 +645,7 @@ erDiagram
 | D-23 | S2 のディレクトリのクラスタに、`oauth_*`・`webhook_deliveries`・`abuse_reports`・`plan_features`・`retention_policies`・`tenants` も置く | どれもアカウントかアプリで引き、テナントのクラスタに属さない |
 | D-24 | 封筒の暗号化の列は `*_ciphertext`。`shared_links.token_ciphertext` の鍵は `kms-secrets` | ADR-0044 の Webhook の秘密と同じ扱い |
 | D-25 | `blocks.block_id` は UUIDv7 で一意 | ログと照合でハッシュを出さない（observability の 2.1 節） |
-| D-26 | `ns_block_refs.ref_count` は、そのハッシュを一覧に持つリビジョンの数（1 つのリビジョンに同じハッシュが 2 回あっても 1） | 増減をリビジョンの作成と消去に 1 対 1 で結ぶ |
+| D-26 | `ns_block_refs.ref_count` は、そのハッシュを、中身か一覧のブロックとして使うリビジョンの数（1 つのリビジョンに同じハッシュが 2 回あっても 1。一覧のブロックは 2026-12-24 に足した） | 増減をリビジョンの作成と消去に 1 対 1 で結ぶ |
 | D-27 | `preview_entries`・`extracted_texts` の行は、S3 の 90 日のライフサイクルより前（89 日）に消す | 行があるのにオブジェクトがない状態を作らない |
 
 領域の文書の直し（この工程）：
@@ -674,7 +675,7 @@ erDiagram
 | 保持の期間（ジャーナル、リビジョン、アクセスの記録、監査、IP アドレス、カメラの索引） | 法務の L3・L6・L8。結論まで既定の値（3.10 節） |
 | `node_versions` の行の数（S1 で約 75 億と見込んだ）と大きさ | E8 の前に、バージョンの数の分布を合成で測る（Dev） |
 | `delivery_samples` の抜き取りの率（すべてを数えると 1 日 最大 8 億行） | E13 の `slo-aggregator`（Ops） |
-| 抽出したテキストを 90 日で消した後の本文の索引の作り直しと抜粋（抽出し直しの費用） | E9 の `search-sizing-poc` |
+| 抽出したテキストを 90 日で消した後の本文の索引の作り直し、フォルダーの移動と復元での書き直し、抜粋（抽出し直しの費用） | E9 の `search-sizing-poc` |
 | `abuse_reports` の通報者の連絡先の保持と暗号化 | 法務の L2・L3 |
 | 端末の SQLite のスキーマのバージョンの上げ方（1 リリースは広げるだけ） | [delivery.md](delivery.md) の 7.3 節のとおり。E4 で確かめる |
 | 本家の内部のメタデータの形 | 公開の資料にない（**未検証**のまま） |

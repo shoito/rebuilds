@@ -18,7 +18,7 @@
 | [data-model/security.md](data-model/security.md) | 権限の方針のバージョン、セキュリティグループ、所属、利用者ごとの権限の表、職務分掌の違反、代理のログイン、サポートの参照の許可 | 8 |
 | [data-model/time.md](data-model/time.md) | 打刻、訂正、客観的な記録、勤務の規則とシフト、日の結果、36 協定、締めの期間と集計、打刻機 | 15 ＋ facet 1 |
 | [data-model/absence.md](data-model/absence.md) | 休暇の種類、付与の方針、付与と台帳、残り、年 5 日の義務、休暇の申請、管理簿 | 7 ＋ ビュー 1 |
-| [data-model/payroll.md](data-model/payroll.md) | 給与のグループと期間、営業日の暦、実行と里程標、入力の固定、束、項目、個別の調整、結果、遡及、並行稼働、移行の期首の値 | 23 ＋ facet 1 |
+| [data-model/payroll.md](data-model/payroll.md) | 給与のグループと期間、営業日の暦、実行と里程標、入力の固定、バッチ、項目、個別の調整、結果、遡及、並行稼働、移行の期首の値 | 23 ＋ facet 1 |
 | [data-model/payroll-jp.md](data-model/payroll-jp.md) | 規則表と行、テナントの規則表、会社の給与の設定、保険者と適用事業所、税・社会保険・雇用保険の facet、住民税の通知、随時改定と定時決定 | 21 ＋ facet 3 |
 | [data-model/payments.md](data-model/payments.md) | 支払元の口座、同意、支払の指示、振込ファイル、振込以外の支払い、明細と電子交付、仕訳と出力、納入告知、賃金台帳 | 14 ＋ ビュー 1 |
 | [data-model/reporting.md](data-model/reporting.md) | レポートのデータの元・定義・実行・予約、分析用の基盤（S2） | 4 |
@@ -36,11 +36,11 @@
 | Aurora PostgreSQL 18（人事。prod。東京が主、大阪は Global Database の二次） | 唯一の正本。facet、業務プロセス、権限、勤怠、休暇、給与の実行と結果、支払、仕訳、レポートの定義、連携、監査（13 か月）、規則表、outbox | テナントは RLS。S2 はテナントの対応表でクラスタを分ける（3.13 節） |
 | Aurora PostgreSQL 18（保管庫。vault-prod） | マイナンバーの本体、本人確認、担当者、書類の索引、アクセスの記録、削除の記録（[data-model/vault.md](data-model/vault.md)） | 別の AWS アカウント（[ADR-0054](../decisions/0054-accounts-network-and-vault-boundary.md)）。テナントは RLS |
 | ElastiCache（Valkey） | 権限の表のキャッシュ、セッションのキャッシュ、レート制限、1 回限りの取り出しの URL、差分の攻撃の検知の集合、API のアクセストークン。**正本を置かない**（失ってよい） | キーにテナントを含める |
-| S3（prod） | 給与の入力の文書・結果の束、明細、振込ファイル（専用の鍵）、レポートの出力、取り込み・出力のファイル、仕訳の出力、添付、SPA の資産 | バケットと接頭辞。テナントの鍵 |
+| S3（prod） | 給与の入力の文書・結果のバッチ、明細、振込ファイル（専用の鍵）、レポートの出力、取り込み・出力のファイル、仕訳の出力、添付、SPA の資産 | バケットと接頭辞。テナントの鍵 |
 | S3（vault-prod） | 保管庫の書類、本人確認の画像、移行のファイル（Object Lock なし） | `vault-docs` の鍵 |
 | S3（log-archive、Object Lock） | 監査のセグメントと日の署名、保管庫の記録、規則表の元のファイル、CloudTrail・Config・アプリのログ | 接頭辞 |
 | S3（S2。分析用の基盤） | Apache Iceberg の表（[reporting.md](reporting.md) の 6.2 節） | `tenant_id` でパーティション |
-| SQS | outbox の中継、業務プロセスのステップ、一括の子の案件の束、給与の束、結果の取り込み、通知、Webhook の送信、レポートの非同期の実行 | キューを用途ごとに分ける |
+| SQS | outbox の中継、業務プロセスのステップ、一括の子の案件のバッチ、給与のバッチ、結果の取り込み、通知、Webhook の送信、レポートの非同期の実行 | キューを用途ごとに分ける |
 | ECR | Payroll Compute のエンジンのイメージ（給与の保存の期間の間消さない） | — |
 | ブラウザ IndexedDB | 未送信の打刻（`pending_clock_events`） | 利用者の端末 |
 
@@ -71,7 +71,7 @@ CREATE POLICY tenant_isolation ON <t>
   WITH CHECK (tenant_id = current_setting('app.tenant_id')::uuid);
 ```
 
-- トランザクションごとに `SET LOCAL app.tenant_id` を設定する。値はホスト名から解決したテナントと、セッションのテナントが一致したときだけ設定する（[security.md](security.md) の THR-002）。Payroll Compute は DB に経路がないので設定しない。Loader・Worker は束・メッセージのテナントで設定する。
+- トランザクションごとに `SET LOCAL app.tenant_id` を設定する。値はホスト名から解決したテナントと、セッションのテナントが一致したときだけ設定する（[security.md](security.md) の THR-002）。Payroll Compute は DB に経路がないので設定しない。Loader・Worker はバッチ・メッセージのテナントで設定する。
 - 子の表（`bp_steps`、`payroll_result_lines` など）も `tenant_id` を持ち、同じ方針を張る。親を結合しないと絞れない RLS は作らない。
 - 保管庫の Aurora も同じ規則（`vault_app` のロール）。
 
@@ -259,7 +259,7 @@ erDiagram
 | 終わり | `kind = 'end'` の差分（gapped の facet だけ） | 退職、組織の廃止など | — |
 
 - どの操作も、バージョンの `superseded_at` を埋めるのと追記だけで行うので、過去の知識は変わらない（PROP-TEMP-003）。
-- **確定した給与は書き換えない。** 誤りは次の実行の遡及の差額（`retro_period` つきの行）か、支払の前なら `payroll_cancel` で直す（[ADR-0004](../decisions/0004-payroll-engine.md)）。
+- **確定した給与は書き換えない。** 誤りは次の実行の遡及の差額（`retro_period` つきの行）か、支払の前か振込が全部戻った時なら `payroll_cancel` で直す（[ADR-0004](../decisions/0004-payroll-engine.md)）。
 
 ### 3.8 命名と型
 
@@ -280,7 +280,7 @@ erDiagram
 | 対象 | 方式 | 鍵（[security.md](security.md) の 5.2 節） |
 | --- | --- | --- |
 | Aurora（人事）、スナップショット、SQS、テナントの外の S3 | 保存時の暗号化 | `<brand>-platform-data` |
-| テナントの S3 の物体（入力の文書、結果の束、明細、レポート、取り込み・出力、仕訳の出力、添付） | SSE-KMS（バケットキー）。暗号の文脈に `tenant_id` | `<brand>-tenant-<tenant_id>`（S1）。S2 からはセルの鍵とテナントの DEK（[security.md](security.md) の 5.3 節） |
+| テナントの S3 の物体（入力の文書、結果のバッチ、明細、レポート、取り込み・出力、仕訳の出力、添付） | SSE-KMS（バケットキー）。暗号の文脈に `tenant_id` | `<brand>-tenant-<tenant_id>`（S1）。S2 からはセルの鍵とテナントの DEK（[security.md](security.md) の 5.3 節） |
 | 口座番号の列（`worker_payment_election` の 3 つの表の `account_number_ct`、`payment_instructions.account_number_ct`） | アプリの側のエンベロープ暗号化（AWS Encryption SDK のメッセージの形の `bytea`）。暗号の文脈に `tenant_id` と行の主体の ID | テナントの鍵 |
 | 口座の重複の検知（`account_hmac`）、並行稼働の仮の ID | HMAC-SHA256。鍵は 32 バイトの乱数で、テナントの鍵で包んで `tenant_keys.hmac_key_ct` に置く | テナントの鍵（6 節の DM-12） |
 | SSO の接続の秘密（`sso_providers.config_ct`）、Webhook の署名の秘密（`webhook_endpoints.secret_ct`） | エンベロープ暗号化 | テナントの鍵 |
@@ -306,7 +306,7 @@ erDiagram
 | `bp_events` | `recorded_at` の月 | 案件の対象のデータの種類の期間 | 期限の後に `DROP`（セグメントの扱いは E11 で決める） |
 | `time_clock_events` | `occurred_at` の月 | 賃金その他労働関係に関する重要な書類（既定 5 年） | `DROP` |
 | `work_day_results` | `work_date` の月 | 同上 | `DROP` |
-| `payroll_results`、`payroll_result_lines` | `pay_date` の月 | 給与の入力・結果（既定 7 年） | `DROP`（入力の文書・結果の束は S3 に同じ期間） |
+| `payroll_results`、`payroll_result_lines` | `pay_date` の月 | 給与の入力・結果（既定 7 年） | `DROP`（入力の文書・結果のバッチは S3 に同じ期間） |
 | `webhook_deliveries` | `created_at` の月 | 3 か月 | `DROP` |
 | `outbox` | `created_at` の日 | 中継の済んだ日のパーティションを 2 日後に `DROP` | — |
 | facet の `_changes`・`_versions` | S1 はなし。S2 で `recorded_at` の月（現在の表は分けない） | 主体のデータの種類 | 退職者の主体ごとに `retention_purger` |
@@ -579,6 +579,8 @@ erDiagram
 | **仕訳は実行の段ごとに釣り合う**：行の合計が 0、2 行以上、0 の行はない | 遅延制約のトリガー。`CHECK (amount <> 0)`。追記のみ。冪等のキー | [ADR-0037](../decisions/0037-payroll-journal-export.md) |
 | **振込ファイルの承認はファイルのバイト列に結ぶ** | `bank_files.file_sha256` と承認の案件。取り出しのときにハッシュを確かめる | [ADR-0035](../decisions/0035-bank-transfer-files.md) |
 | **1 つの実行（`regular`）は給与のグループ・期間ごとに 1 つ** | `payroll_runs` の部分一意 `(tenant_id, pay_group_id, pay_period_id) WHERE run_type = 'regular' AND state <> 'cancelled'` | ADR-0026 |
+| **同じ差額を 2 回払わない**：実行を確定するのは、固定の時に見た確定の結果が、まだ同じ時だけ | 確定と取消は会社の行をロックして 1 つずつ。`payroll_inputs.read_result_ids` を引き直して比べる。遡及の候補を閉じるのは確定の時だけ | [ADR-0026](../decisions/0026-payroll-run-stages-and-input-snapshot.md)、[ADR-0028](../decisions/0028-retro-deltas-and-bonus-runs.md)、PROP-PAY-008 |
+| **1 つの支払の指示を払い直すのは 1 回だけ** | `payment_instructions.state` の条件つきの更新。`manual_payments` の部分一意 | [ADR-0035](../decisions/0035-bank-transfer-files.md)、PROP-PMT-007 |
 | **規則表の公開したバージョンの有効期間は、種類ごとに重ならない**。取り込んだ人と照合した人は違う | `rule_tables` の排他制約（`status = 'published'`）。`CHECK (verified_by IS NULL OR verified_by <> imported_by)` | [ADR-0030](../decisions/0030-rule-table-ingestion-and-verification.md)、[ADR-0062](../decisions/0062-rule-table-release-calendar.md) |
 | **打刻は消えない**。同じ打刻は 1 回だけ | `time_clock_events` は追記のみ。`client_event_id` の一意 | [ADR-0021](../decisions/0021-clock-events-corrections-and-objective-records.md) |
 | **年休の付与ごとの残りは負にならない** | 台帳の行の追記の後に動く遅延制約のトリガーで、付与ごとの合計を確かめる。`leave_balances` は台帳の増分 | [ADR-0024](../decisions/0024-annual-leave-grant-ledger.md) |

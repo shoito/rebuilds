@@ -29,6 +29,7 @@ erDiagram
     accounts {
         uuid id PK
         text status
+        bigint status_version
         bytea phone_hmac UK "partial on live states"
         bytea phone_ct
         bytea email_hmac
@@ -131,7 +132,8 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | 利用者の ID |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`restricted`・`locked`・`suspended`・`phone_unbound`・`deleting`・`deleted` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`restricted`・`locked`・`suspended`・`phone_unbound`・`deleting`・`deleted`。残っている理由から求める（[accounts-and-devices.md](../accounts-and-devices.md) の 9.2 節） |
+| `status_version` | `bigint` | NOT NULL | `0` | `status` を変えるたびに、同じ更新で 1 上げる。検索の文書の番号に足す（[search-and-discovery.md](../search-and-discovery.md) の 4.4 節） |
 | `phone_hmac` | `bytea` | NULL | — | E.164 に正規化した番号の HMAC。`deleted` の後も 1 年残す |
 | `phone_ct` | `bytea` | NULL | — | 番号の暗号文。`deleted` で NULL |
 | `phone_last_verified_at` | `timestamptz` | NULL | — | 最後に SMS のコードを確かめた時刻（番号の再利用の判定） |
@@ -146,12 +148,15 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deleting_until` | `timestamptz` | NULL | — | 退会の取り消しの期限（申請 ＋ 30 日） |
+| `locked_at` | `timestamptz` | NULL | — | 錠がかかった時刻。解くと NULL |
+| `phone_unbound_at` | `timestamptz` | NULL | — | 番号が別の人のものになった時刻。新しい番号を足すと NULL |
+| `lock_released_at` | `timestamptz` | NULL | — | 最後に `locked` を解いた時刻。これより前に頼まれた振込は送らない（[payouts-and-points.md](../payouts-and-points.md) の 4.2 節） |
 | `deleted_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(id)`。部分 UK `(phone_hmac) WHERE status IN ('active','restricted','locked')` — 1 番号に有効なアカウントは 1 つ（PROP-ACC-001）。
-- 索引：`(email_hmac) WHERE email_hmac IS NOT NULL` — 重複の検査と `email_suppressions` の照合。`(phone_hmac) WHERE status IN ('phone_unbound','deleted','suspended')` — 再登録の制限。`(deleting_until) WHERE status = 'deleting'` — `account-eraser` の拾い。`(id) WHERE sentinel` — 見張りの一覧。
-- CHECK：`status IN (...)`。`status <> 'deleting' OR deleting_until IS NOT NULL`。`status <> 'deleted' OR (phone_ct IS NULL AND email_ct IS NULL AND birth_date_ct IS NULL)`。`(minor_consent_at IS NULL) = (minor_consent_version IS NULL)`。
-- RLS：本人（`id = app.actor_id`）。サービスの役割は `identity`・`account-eraser`・`visibility`（状態の列だけ）。
+- キー：PK `(id)`。部分 UK `(phone_hmac) WHERE status NOT IN ('deleted','phone_unbound')` — 1 番号に 1 つ。停止の間と退会の猶予の間も押さえる（PROP-ACC-001）。
+- 索引：`(email_hmac) WHERE email_hmac IS NOT NULL` — 重複の検査と `email_suppressions` の照合。`(phone_hmac) WHERE status IN ('phone_unbound','deleted')` — 再登録の制限（停止の措置が残ったまま退会したかは、`applied_measures` で見る）。`(deleting_until) WHERE deleting_until IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL` — `account-eraser` の拾い（錠がある間は消さない）。`(id) WHERE sentinel` — 見張りの一覧。
+- CHECK：`status IN (...)`。`status <> 'deleting' OR deleting_until IS NOT NULL`。`status NOT IN ('active','restricted') OR (deleting_until IS NULL AND deleted_at IS NULL AND locked_at IS NULL AND phone_unbound_at IS NULL)`（`active` を直接書くと失敗する）。`status <> 'deleted' OR (phone_ct IS NULL AND email_ct IS NULL AND birth_date_ct IS NULL)`。`(minor_consent_at IS NULL) = (minor_consent_version IS NULL)`。
+- RLS：本人（`id = app.actor_id`）。サービスの役割は `identity`・`account-eraser`・`visibility`（`status` と `status_version` の列だけ）。`transactions` は、関数 `lock_parties(buyer_id, seller_id)` だけを呼べる（持ち主は `identity`、`SECURITY DEFINER`。2 人の行を `FOR SHARE` で取り、状態だけを返す。[transactions-and-state-machine.md](../transactions-and-state-machine.md) の 5.1 節）。
 - 区分：O（状態）・V（`*_ct`）。
 - 保持と削除：行は消さない。`deleted` で暗号の列を NULL にし、`phone_hmac` は 1 年（`suspended` のまま退会したものは T&S の規則の期間）で NULL にする（L5）。
 - S1 の量：登録 900 万（MAU 300 万の 3 倍と置いた見込み）。
@@ -220,6 +225,7 @@ WebAuthn の資格情報。定義元：[accounts-and-devices.md](../accounts-and
 - キー：PK `(id)`。部分 UK `(access_token_hash) WHERE access_token_hash IS NOT NULL`。
 - 索引：`(user_id) WHERE revoked_at IS NULL` — セッションの一覧と全取り消し。`(device_id)` — 端末の取り消し。
 - CHECK：`kind IN ('app','web')`。`kind <> 'app' OR device_id IS NOT NULL`。`(revoked_at IS NULL) = (revoke_reason IS NULL)`。
+- 作る時は、同じトランザクションで `accounts` の行を `FOR SHARE` で取り、錠がないことと、使った手段がまだあることを見る（[accounts-and-devices.md](../accounts-and-devices.md) の 5.2 節）。
 - RLS：本人。`app-api` のトークンの確かめは `identity` の役割で読む（Valkey の `sess:{token_hash}` がなければ）。
 - 区分：O。保持：失効・取り消しから 1 年で消す（[security.md](../security.md) の 7.1 節）。
 - S1 の量：生きている行 600 万、1 年で 2,000 万行（見込み）。
@@ -302,7 +308,7 @@ SMS の 6 桁のコード。定義元：[accounts-and-devices.md](../accounts-an
 | `session_id` | `uuid` | NULL | — | きっかけのセッション |
 | `cancelled_at` | `timestamptz` | NULL | — | 「これは私ではない」の後の CS の判断だけ |
 
-- キー：PK `(id)`。索引：`(user_id, ends_at)` — `payoutHoldUntil` は `max(ends_at) WHERE cancelled_at IS NULL`。
+- キー：PK `(id)`。索引：`(user_id, ends_at)` — `payoutHoldUntil` は `max(ends_at) WHERE cancelled_at IS NULL`。`accounts.locked_at` がある間は、終わりのない待ちを返す。どちらのときも `accounts.lock_released_at` を一緒に返す。
 - CHECK：`ends_at > starts_at`。`reason IN (...)`。
 - RLS：本人は読みだけ。区分：O。保持：`ends_at` から 1 年。S1 の量：1 日 2 万行。
 
@@ -348,11 +354,14 @@ SMS の 6 桁のコード。定義元：[accounts-and-devices.md](../accounts-an
 | `step` | `smallint` | NOT NULL | `0` | 済んだ段（[accounts-and-devices.md](../accounts-and-devices.md) の 9.2 節の 1〜7） |
 | `step_results` | `jsonb` | NOT NULL | `'{}'` | 段ごとの件数と時刻 |
 | `erase_after` | `timestamptz` | NOT NULL | — | `accounts.deleting_until` と同じ |
+| `reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の知らせを、送信の提供者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `last_error_code` | `text` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `completed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(user_id)`。索引：`(state, erase_after)`。
+- CHECK：`state IN ('waiting','cancelled') OR reminded_at IS NOT NULL`（知らせずに消し始めない）。
+- 消し始める前に `accounts` の行をロックし、`locked_at` がないこと、`deleting_until` が過ぎたこと、`reminded_at` から 3 日たったこと、受け付けの条件（[accounts-and-devices.md](../accounts-and-devices.md) の 9.1 節）に当たらないことを見る。
 - RLS：なし（`account-eraser` の役割）。区分：M。保持：`done` から 1 年。S1 の量：1 日 3,000 行（見込み）。
 
 ### 2.12 `kyc_sessions`

@@ -201,11 +201,11 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `rrule` | `text` | NULL | — | 正規化した RRULE（1 本だけ）。単発は NULL |
+| `rrule` | `text` | NULL | — | 正規化した RRULE（1 本だけ）。`zoned` の `UNTIL` は `recurrence_id` と同じ壁時計の形（UTC にするのは書き出す時だけ）。単発は NULL |
 | `rrule_json` | `jsonb` | NULL | — | 解析した形（`packages/recurrence` の型） |
 | `rdates` | `text[]` | NOT NULL | `'{}'` | `recurrence_id` の形。PERIOD は `<recurrence_id>/<長さ>`（1,000 件） |
 | `exdates` | `text[]` | NOT NULL | `'{}'` | `recurrence_id` の形（5,000 件）。EXRULE は展開して入れる |
-| `series_end_utc` | `timestamptz` | NULL | — | 最後の回の終わり。終わりのない系列は NULL。単発は `end_utc` |
+| `series_end_utc` | `timestamptz` | NULL | — | いちばん遅い回の終わり（規則の回、RDATE の回、動かした上書き）。終わりのない系列は NULL。単発は `end_utc` |
 | `indexed_through` | `date` | NULL | — | 展開の索引をどこまで作ったか（UTC の日。[ADR-0010](../../decisions/0010-occurrence-index-maintenance.md)）。索引の対象でない（D-4）なら NULL |
 | `recurrence_flags` | `text[]` | NOT NULL | `'{}'` | `rdate_materialized`・`range_ignored`・`tz_approximated`・`expansion_truncated` |
 | `split_from` | `uuid` | NULL | — | 「これ以降」の元の系列（同じテナント） |
@@ -284,7 +284,7 @@ erDiagram
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, event_object_id, recurrence_id)`。FK `(tenant_id, event_object_id)` → `event_objects ON DELETE CASCADE`。
-- 索引：PK — 予定オブジェクトの全体を読む（API・CalDAV・iTIP の本文）。
+- 索引：PK — 予定オブジェクトの全体を読む（API・CalDAV・iTIP の本文）。`(tenant_id, start_tzid) WHERE time_kind = 'zoned'`、`(tenant_id, end_tzid) WHERE end_tzid <> start_tzid`、`(tenant_id, event_object_id) WHERE time_kind IN ('floating','date')` — マスターと別のゾーン・種類に変えた回を、tzdb の再計算とカレンダーのタイムゾーンの変更の対象にする。
 - CHECK：時刻（マスターと同じ）、`status IN ('confirmed','tentative')`、`detached_fields <@ '{time,title,location,description,conference,attachments,color,transparency,attendees,reminders}'`、中身の長さ。`visibility` の列を持たない（I-16）。
 - RLS：テナント。保持：マスターと同じ。S1 の量：約 3,000 万行（仮定：予定オブジェクトの 10%）。
 
@@ -306,14 +306,14 @@ erDiagram
 | `partstat` | `text` | NOT NULL | `'needs_action'` | `needs_action`・`accepted`・`tentative`・`declined`・`delegated` |
 | `comment` | `text` | NULL | — | 返事のコメント（1,024 文字） |
 | `additional_guests` | `smallint` | NOT NULL | `0` | 0〜10 |
-| `reply_sequence` | `integer` | NULL | — | 最後に当てた返事の `SEQUENCE` |
+| `reply_sequence` | `integer` | NULL | — | 最後に当てた返事の `SEQUENCE`。参加者の写しの自分の行では、返事をした時の `organizer_sequence` |
 | `reply_dtstamp` | `timestamptz` | NULL | — | 最後に当てた返事の `DTSTAMP` |
-| `reset_sequence` | `integer` | NULL | — | 出欠を最後に `needs_action` に戻した時の `SEQUENCE` |
+| `reset_sequence` | `integer` | NULL | — | 出欠を最後に `needs_action` に戻した時の `SEQUENCE`。参加者の写しの自分の行では、`REQUEST` で届いた値 |
 | `delegated_to`・`delegated_from` | `text` | NULL | — | 委任（メールアドレス） |
 | `sent_by` | `text` | NULL | — | 代理で返事をした人 |
 | `via_group_id` | `uuid` | NULL | — | グループの展開で入った人（[ADR-0016](../../decisions/0016-group-invitation-expansion.md)） |
 | `delivery_status` | `text` | NULL | — | `external` の iMIP：`pending`・`delivered`・`sent`・`throttled`・`bounced`・`failed` |
-| `decline_reason` | `text` | NULL | — | 会議室の辞退の理由：`not_allowed`・`too_long`・`outside_booking_horizon`・`in_the_past`・`conflict`・`too_many_conflicts`・`conflict_tz_pending`・`no_approver`・`declined_by_manager` |
+| `decline_reason` | `text` | NULL | — | 会議室の辞退の理由：`not_allowed`・`too_long`・`outside_booking_horizon`・`in_the_past`・`conflict`・`too_many_conflicts`・`no_approver`・`declined_by_manager` |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, event_object_id, recurrence_id, attendee_key)`。FK `(tenant_id, event_object_id)` → `event_objects ON DELETE CASCADE`。
@@ -349,7 +349,7 @@ erDiagram
 | PK | 範囲の表示・空き時間・候補の計算：`tenant_id = $1 AND calendar_id = ANY($2) AND start_utc < $to AND start_utc >= $from − 366 日 AND end_utc > $from`（1 人の範囲の行は少ないので、長さの上限で下を切る） |
 | `(tenant_id, event_object_id)` | 書き込みの差分（予定オブジェクトの範囲の中の回の今の行）、照合 |
 
-- 古い `tzdata_version` の行の数（[observability.md](../observability.md) の 4 節）は、バージョンの索引を作らず、影響するゾーンの予定オブジェクトから分割ごとに数える。
+- 古い `tzdata_version` の行の数（[observability.md](../observability.md) の 4 節）は、この表では数えない。値の変わらない回の行は書かないので、前のバージョンが残る。`event_objects` と `event_overrides` で、再計算の対象だけを数える（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 6.3 節）。
 - CHECK：`status IN ('confirmed','tentative')`、`end_utc >= start_utc`、`attendee_partstat IS NULL OR attendee_partstat IN ('needs_action','accepted','tentative','declined','delegated')`。
 - 分割：`RANGE (start_utc)`、1 か月（`pg_partman`）。`expander` が毎日、終わりが 31 日より前の月の分割を落とす。形の変更は影の表 `occurrences_v<N>` を作って入れ替える（[ADR-0049](../../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
 - 行を持つ予定：`copy_state = 'active'` で `status <> 'cancelled'` で `trashed_at IS NULL` のもの（D-4）。写しを `hidden`・`cancelled` にしたら、同じトランザクションで行を消す。

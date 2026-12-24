@@ -24,7 +24,7 @@
   - 口座の開設の流れ、利用者の申告（適合性の項目を含む）
   - 確認の水準と方式、eKYC の提供者の結果の当て方、再確認（法務の L4）
   - 口座の状態と制限、使える機能の決定表（`DT-KYC-001`）
-  - 法人の口座と取引の担当者（PM の判断待ち P1。法務の L4）
+  - 法人の口座と取引の担当者（P1。法務の L4）
   - ログイン、セッション、端末、パスキー、TOTP、アカウントの回復
   - 重要な操作の強い確かめ（step-up）と、出金の待ち（cooldown）
   - 取引の API キー（権限、署名、上限）
@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | 書類・口座の番号の漏れ | 金庫の外（ログ、CS の画面、分析の基盤）に出た事象 0。運用者の参照は全件が監査の行を持つ | NFR-016 |
 | 確認のない取引 | 水準が `verified` でない口座の、注文・販売所の受け入れ・暗号資産の出金 0 | intent の「守るべき振る舞い」、[ADR-0011](../decisions/0011-external-providers-boundary.md) |
-| 1 人で資産を動かせない | 認証の情報の変更の後 72 時間の出金 0。API キーでの出金 0 | [ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)、PM の判断待ち P2 |
+| 1 人で資産を動かせない | 認証の情報の変更の後 72 時間の出金 0。API キーでの出金 0 | [ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)、P2 |
 | 制限の反映 | 制限の行を書いてから、`order-gateway` と `wallet-orchestrator` と `funding` の判定に効くまで p99 5 秒 | 本システムの値 |
 | 確認の速さ | 提供者の結果を受けてから、水準に効くまで p95 10 秒 | 本システムの値 |
 | 可用性 | ログインは取引所と同じ月間 99.95%（ログインできなければ取引できない）。口座の開設は提供者に依るので数えない | NFR-010 の取引所の値を当てた本システムの値 |
@@ -129,17 +129,20 @@ stateDiagram-v2
 
 `identity.capabilities(account_id)` が、この表だけで答える。各サービスは結果の真偽だけを見る。
 
-| 条件 | ログイン | 日本円の入金 | 買い（販売所・取引所） | 売り・取り消し | 暗号資産の入金の記帳 | 暗号資産の出金 | 日本円の出金 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `applying`・`verifying`・`review` | ○ | × | × | × | × | × | × |
-| `active`・`verified`・制限なし | ○ | ○ | ○ | ○ | ○ | ○（cooldown の外） | ○（cooldown の外） |
-| `active`・`restricted` | ○ | ○ | × | ○ | ○ | × | ○（本人の名義の口座だけ） |
-| `active`・`frozen` | ○（照会だけ） | ×（着金は記帳し拘束） | × | ×（止める時に未約定を取り消す） | ×（検出と追跡は続ける） | × | × |
-| `closing`・`closed`・`rejected` | × | × | × | × | × | × | × |
+| 条件 | ログイン | 日本円の入金 | 買い（販売所・取引所） | 売り | 取り消し | 暗号資産の入金の記帳 | 暗号資産の出金 | 日本円の出金 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `applying`・`verifying`・`review` | ○ | × | × | × | × | × | × | × |
+| `active`・`verified`・制限なし | ○ | ○ | ○ | ○ | ○ | ○ | ○（cooldown の外） | ○（cooldown の外） |
+| `active`・`restricted`（`trading_suspended` を除く） | ○ | ○ | × | ○ | ○ | ○ | × | ○（本人の名義の口座だけ） |
+| `active`・`restricted`（`trading_suspended` が 1 つでもある） | ○ | ○ | × | × | ○（止める時に板の注文を全部取り消す） | ○ | × | ○（本人の名義の口座だけ） |
+| `active`・`frozen` | ○（照会だけ） | ×（着金は記帳し拘束） | × | × | 止める時に本システムが未約定を取り消す | ×（検出と追跡は続ける） | × | × |
+| `closing`・`closed`・`rejected` | × | × | × | × | × | × | × | × |
 
+- 仮の扱い（2026-12-23）：`trading_suspended`（コンプライアンスの調べの間の取引の停止）は、売りの新しい注文も止め、板の注文を取り消し、本人の取り消しは通す。売りを通すと、調べの間に売り抜けられ、約定は戻せないためである。売りを止めなくてよい場合は `compliance_hold` を使う。確認：法務（L7）・コンプライアンス（DOC-027）。
 - `frozen` に入るとき、`identity` は未約定の注文の取り消しを `order-gateway` に依頼する（[ADR-0004](../decisions/0004-order-entry-holds-and-idempotency.md) の取り消しの入力）。取り消しで戻る拘束は `available` に戻るが、出金も注文もできない。
+- `frozen` に入ると、まだ署名を頼んでいない暗号資産の出金と、まだ銀行に送っていない日本円の出金も取り消す（[withdrawals.md](withdrawals.md) の W28、[fiat-and-banking.md](fiat-and-banking.md) の 6.3 節）。
 - `frozen` の間に届いた日本円の着金は、記帳してから拘束の口座に移す（返却は組戻しの手順。fiat-and-banking の領域）。暗号資産の入金の記帳を止める理由は、制裁の対象の疑いの間に残高に入れないためである（法務の L6）。
-- `restricted` の理由のコードの例：`reverify_due`（再確認の期限切れ）、`suitability_limit`（適合性の上限。4.6 節）、`surveillance_hold`（market-surveillance の措置）、`compliance_hold`。
+- `restricted` の理由のコードの例：`reverify_due`（再確認の期限切れ）、`suitability_limit`（適合性の上限。4.6 節）、`surveillance_hold`（market-surveillance の措置）、`compliance_hold`、`trading_suspended`（売りも止める）。
 - `frozen` の理由のコードの例：`takeover_lock`（本人の「これは私ではない」）、`sanctions_match`、`legal_order`（差押え・凍結の要請。法務の L6・L14）、`deceased`（法務の L14）、`surveillance_suspension`（market-surveillance の取引の停止。[market-surveillance.md](market-surveillance.md) の 5.2 節）。
 
 ### 4.5 制限の反映の速さ
@@ -148,7 +151,7 @@ stateDiagram-v2
 
 - `identity` は制限と水準の変化を、同じトランザクションで outbox（`account.capabilities_changed`）に書く。`order-gateway`・`wallet-orchestrator`・`funding`・`brokerage` は、口座ごとの使える機能の写しを持ち、事象で更新する。
 - 写しは 5 秒で期限が切れ、切れたら `identity` に問い合わせる。`frozen` への変化は、写しを消す依頼を直接にも送る（事象の遅れを待たない）。
-- 出金と日本円の出金は、写しではなく、拘束を書く前に `identity` の関数で確かめ直す（遅れの余裕がある経路では、正本を見る）。
+- 出金と日本円の出金は、写しではなく、拘束を書く前に `identity` の関数で確かめ直す（遅れの余裕がある経路では、正本を見る）。署名を頼む直前と、銀行に送る直前にも、もう一度見る。依頼から送るまでに、承認の待ちなどで数日かかることがあり、その間に口座が止まるからである。
 
 ### 4.6 申告と適合性
 
@@ -162,11 +165,11 @@ stateDiagram-v2
 - 再確認を求めたら、口座に期限（既定 30 日）を付けて知らせる。期限を過ぎたら `restricted`（`reverify_due`）を立てる。確認が済んだら外す。
 - 氏名・住所の変更は、再確認の結果で `kyc-vault` の値を差し替える。古い値は保持の期限まで履歴として残す（7 節）。
 
-### 4.8 法人の口座（PM の判断待ち P1）
+### 4.8 法人の口座（P1）
 
 - 法人は `organizations`（法人番号、名称、所在地）と、実質的支配者の行、代表者と取引の担当者（それぞれ個人として `verified`）で持つ。法人の口座の確認の水準は、法人の書類と、担当者と実質的支配者の確認がすべて済んだときに `verified` にする（確認の範囲は法務の L4）。
 - 法人の取引の口座は複数持て、同じ法人の口座の全部が 1 つの自己約定の組になる（[ADR-0003](../decisions/0003-matching-rules-and-self-trade-prevention.md)）。`self_trade_group_id` は `identity` が決め、注文の受け付けで注文に付ける。
-- P1 が「入れない」なら、表と型はそのまま持ち、`release.corporate-accounts` の裏に置く。
+- 未完成の間は `release.corporate-accounts` の裏に置く。
 
 ## 5. ログイン、端末、重要な操作（ADR-0053）
 
@@ -180,6 +183,7 @@ stateDiagram-v2
 
 - パスワードは持たない。SMS の一時コードはログインに使わない（電話番号の乗っ取りでログインされない）。電話番号は確認の水準と連絡にだけ使う。
 - セッション：アプリは端末の鍵で署名する更新のトークン（30 日、使うたびに回す）と 15 分のアクセスのトークン。Web は HttpOnly の cookie で、操作がなければ 30 分、最長 12 時間。形は Mercari の題材の [ADR-0066](../../../mercari/docs/decisions/0066-sign-in-sessions-and-devices.md) を引き継ぐ。
+- **セッションを作る時は、同じトランザクションで、使った手段を見直す。** 口座の行（`accounts`）を `FOR SHARE` で取り、使ったパスキー・TOTP・メールアドレスが今もこの口座のものであることを見てから書く。手段を確かめた後に、5.4 節の見直しで、その手段が取り消されることがある。`takeover_lock` の側は、口座の行をロックして制限の行を書き、その後の文でセッションを終える（2026-12-24 に足した）。
 - 端末の一覧は、端末の名前、最後に使った時刻、登録の時刻を出し、本人が取り消せる。取り消すとその端末のセッションとパスキーを無効にする。
 
 ### 5.2 重要な操作と出金の待ち
@@ -189,7 +193,7 @@ stateDiagram-v2
 | 重要な操作 | 確かめ | 出金の待ち（cooldown） | 知らせ |
 | --- | --- | --- | --- |
 | 出金の依頼（暗号資産・日本円） | 直近 5 分のパスキー | - | プッシュ、メール |
-| 出金の宛先の登録・変更 | 同上 | 宛先の待ち 24 時間（withdrawals の領域。PM の判断待ち P4） | 同上 |
+| 出金の宛先の登録・変更 | 同上 | 宛先の待ち 24 時間（withdrawals の領域。P4） | 同上 |
 | パスキーの追加（新しい端末） | 既存の端末のパスキー、または回復 | **72 時間** | 既存の全端末とメール |
 | TOTP の再設定 | 直近 5 分のパスキー | **72 時間** | 同上 |
 | メールアドレス・電話番号の変更 | 同上。新旧の両方の確認 | **72 時間** | 旧と新の両方 |
@@ -199,16 +203,33 @@ stateDiagram-v2
 
 - 待ちの間は、暗号資産と日本円の出金の依頼を受けない。売買と入金は止めない（資産は口座の中にとどまる）。
 - 待ちの終わりの時刻は `cooldowns` の行（口座、理由、終わり）で持ち、出金の依頼のたびに `identity.withdrawalAllowedAt(account_id)` で確かめる。
-- 知らせから「これは私ではない」を押すと、`frozen`（`takeover_lock`）を立て、全セッションを消す。外すのは CS の担当の確かめと 2 人目の承認（[runbooks/README.md](../runbooks/README.md) の計画の `account-takeover.md`）。
+- 知らせから「これは私ではない」を押すと、`frozen`（`takeover_lock`）を立て、全セッションを消す。口座を本人に返す手順は 5.4 節。
+- **計画外のリージョンの切り替えの後は、待ちを知らせからやり直す。** 直近 30 日の待ちが対象で、もう終わったものも含める。直前に押された「これは私ではない」が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の 8。2026-12-24 に足した）。
+- **手段や宛先を足す時も、見直す。** パスキー、TOTP、連絡先、API キー、出金の宛先、出金の口座、出金の依頼を書くトランザクションは、口座の行、使っているセッションの行の順に `FOR SHARE` で取り、`frozen` でないことと、セッションが生きていることを見てから書く。`frozen` だけを見ると、外れた後に届いた書き込みを通す（2026-12-24 に足した）。
 - 形は Mercari の題材の [ADR-0067](../../../mercari/docs/decisions/0067-account-takeover-step-up-and-payout-holds.md) を引き継ぎ、待ちの値と契機をこの題材の値にする。
 
 ### 5.3 取引の API キー
 
 - 利用者が端末で Ed25519 の鍵の組を作り、公開鍵だけを登録する。本システムは秘密の値を持たない。キーの ID は `<brand>_live_<26 文字>`（秘密でない識別子）。
-- 権限は `read`（残高、注文、約定の照会）と `trade`（注文と取り消し）だけ。出金、宛先、API キーの管理の権限は持たない（PM の判断待ち P2。推奨：MVP では持たせない）。`trading-api` は出金の経路を持たず、`app-api` は API キーの署名を受けない。
+- 権限は `read`（残高、注文、約定の照会）と `trade`（注文と取り消し）だけ。出金、宛先、API キーの管理の権限は持たない（P2。2026-12-23 に PM が決定）。`trading-api` は出金の経路を持たず、`app-api` は API キーの署名を受けない。
 - 要求の署名：`<Brand>-Key`（キーの ID）、`<Brand>-Timestamp`（UNIX 秒）、`<Brand>-Signature`（`timestamp ＋ method ＋ path ＋ 本文の SHA-256` への署名の Base64）。時刻の差 30 秒を超える要求は拒む。注文の重複は `client_order_id` で止める（[ADR-0004](../decisions/0004-order-entry-holds-and-idempotency.md)）。
 - 任意で IP の許可の一覧（最大 10 件）を付けられる。キーの期限は既定 365 日、口座ごとに 10 本まで。
 - 速さの上限の段は order-entry-and-risk の領域で決める。キーの段の属性（個人、マーケットメイカー）はこの領域が持つ。
+
+### 5.4 乗っ取られた口座を、本人に返す
+
+`takeover_lock` は、次の順に進めて、最後に外す。進めるのは CS の担当で、外す時に 2 人目が承認する（[runbooks/account-takeover.md](../runbooks/account-takeover.md)）。
+
+1. **本人を確かめる。** 5.1 節の回復と同じ eKYC をやり直し、`person_key` が口座のものと一致することを見る。できない人は、CS の手順で人が確かめる。口座のパスキーやメールを使えることは、本人の証拠にしない。乗っ取った者が足したものかもしれない。
+2. **本人の端末で、パスキーに署名してもらう。** 前からのパスキーが手元になければ、その場で新しく登録する。
+3. **生きているものを全部見せ、本人が「自分のもの」と言ったものだけを残す。** パスキー、端末、TOTP、メールアドレス、電話番号、API キー、出金の宛先、日本円の出金の口座である。足した時刻を並べるが、最近のものだけに絞らない。前から入られていることがある。パスキーと TOTP は、その場で使えたものだけを残す。メールと電話番号は、その場で番号を受け取れたものだけを残す。
+4. **残さなかったものを取り消す。** パスキーと宛先の取り消しは、署名の境界にも送る（[ADR-0045](../decisions/0045-allowlist-registration-recorded-in-boundary.md)）。
+5. **`takeover_lock` を外す。** 外す関数は、残すと決めたものの一覧（`account_restrictions.kept_items`）にないものが 1 つでも生きていれば、拒む。同じトランザクションで、本人が手順 2 で使った 1 つを除いて、全セッションを終える。`frozen` の間もログインはできる（照会だけ。4.4 節）ので、乗っ取った者がその間に作ったセッションが残っている。終えないと、外した時に、取引のできるセッションになる（2026-12-24 に足した）。外した時から、72 時間の待ちを数え直す（`takeover_lock_released`）。
+
+- 先に外してから見直すと、見直しが終わるまでの間に、残っている鍵で入られる。
+- 止める前に頼まれた出金は、外した後も送らない（[withdrawals.md](withdrawals.md) の W28）。
+
+> 2026-12-24 の注記：前は、外す条件が「本人の確かめ」だけだった。足されたパスキーと、365 日使える API キーが残り、返した口座にもう一度入れた（使い捨てのモデルで確かめた）。
 
 ## 6. `kyc-vault`（ADR-0054）
 
@@ -242,7 +263,12 @@ stateDiagram-v2
 ## 7. 退会と保持（ADR-0054）
 
 - 退会の条件：未約定の注文 0、拘束 0、手続き中の入出金 0、全資産の残高 0、制限の行のうち `frozen` 0、開いたコンプライアンスと監視の案件 0。
-- 残高が残っていれば、画面は「販売所で売る」「日本円を出金する」「暗号資産を出金する」を案内する。最小の出金の額に届かない暗号資産の端数の扱いは PM の判断待ち（P9 の候補）と法務の L12・L14。
+- 残高が残っていれば、画面は「販売所で売る」「日本円を出金する」「暗号資産を出金する」を案内する。
+- **端数の扱い**（P9。2026-12-23 に PM が決定）：最小の出金の額にも、販売所の最小の額（500 円）にも届かない暗号資産は、退会の手続きの中でだけ売れる。
+  - 売るのは、その資産の残り全部だけ。1 回の額の下限だけを外し、価格の式、提示の期限、止める条件は普段と同じにする（[brokerage-quotes.md](brokerage-quotes.md) の 4.4 節）。提示が止まっている間は待つ。
+  - 売った後の日本円は、登録した本人の口座へ手数料なしで送る。銀行の振込の手数料は本システムが持つ（`bank_fee_expense:JPY`）。手数料なしは 1 口座に 1 回だけ。
+  - 振込の完了を確かめ、全部の残高が 0 になってから `closing` にする。
+  - 受け取る額が 1 円に満たない分は売れない。扱いは法務の L12・L14 の結論で決め、それまでは退会を受けず、CS が残りを説明する。
 - 受け付けたら `closing` にし、ログインと全 API キーを止める。台帳と取引の記録は消さない（追記だけ）。
 - 保持の期限：本人確認の記録と取引の記録を、取引の終了（退会）から `legal.kyc_record_retention_days`・`legal.transaction_record_retention_days` の日数持つ。開発と検証の既定はどちらも 2,555 日（7 年。本システムの仮の値）。本番の値は法務の L4・L11。法令の照会や差押えの間は保持の延長（legal hold）をかける（[Workday の ADR-0049](../../../workday/docs/decisions/0049-retention-rules-table-and-legal-hold.md)）。
 - 期限の後、`kyc-vault` の人ごとの鍵を破棄し、`closed` にする。台帳と core には口座の ID と `person_key` だけが残る（`person_key` も鍵の破棄の後は照合に使えなくなる）。
@@ -251,7 +277,7 @@ stateDiagram-v2
 ### 7.1 未成年（法務の L12）
 
 - 確かめた生年月日から `ageOf()` の 1 つの関数で年齢を出す（形は Mercari の題材の [ADR-0068](../../../mercari/docs/decisions/0068-account-deletion-and-minors.md)）。
-- `legal.minimum_age` より若い申込みは `rejected` にする。開発と検証の既定は 18。保護者の同意で未成年を受けるかは PM の判断待ち（P10 の候補。推奨：MVP では受けない）と法務の L12。
+- `legal.minimum_age` より若い申込みは `rejected` にする。開発と検証の既定は 18。保護者の同意でも、MVP では未成年を受けない（P10。2026-12-23 に PM が決定。法務の L12 の結論で見直す）。
 
 ## 8. 例：口座の開設から出金の待ちまで
 
@@ -270,7 +296,7 @@ stateDiagram-v2
 | 2027-05-13 09:05 | 取引所で 0.005 BTC を売る | 売買は止めない |
 | 2027-05-15 21:00 以降 | 出金の依頼 | 受ける（宛先の待ちは withdrawals の領域） |
 
-- 05-12 の追加を本人がしていなければ、知らせの「これは私ではない」で `frozen`（`takeover_lock`）が立ち、未約定の注文を取り消し、全セッションを消す。
+- 05-12 の追加を本人がしていなければ、知らせの「これは私ではない」で `frozen`（`takeover_lock`）が立ち、未約定の注文と、署名の前の出金を取り消し、全セッションを消す。足されたパスキーは、口座を返す前に外す（5.4 節）。
 
 ## 9. 障害のときの振る舞い
 
@@ -317,6 +343,7 @@ stateDiagram-v2
 | PROP-KYC-004 | 性質 | `kyc-vault` の読み出しは全件、同じトランザクションの監査の行を持つ |
 | PROP-KYC-005 | 性質 | 退会は残高・拘束・手続き中の入出金が 0 のときだけ受ける |
 | PROP-KYC-006 | 性質 | API キーの署名の要求で、出金・宛先・キーの管理の経路に届くもの 0 |
+| PROP-KYC-007 | 性質 | 本人と、入り込んだ者の任意の操作の列（ログインと手段の追加が、`takeover_lock` と同時に走る場合を含む）で、`takeover_lock` を外した後に、本人が残すと言っていないパスキー・TOTP・連絡先・API キー・宛先・出金の口座・セッションを使えるもの 0 |
 
 - 障害の注入：`kyc-sim` の時間切れ・重複の Webhook・照会との食い違い、`relay` の停止（写しの期限で止まる）。
 - E2E：口座の開設（`kyc-sim`）→ パスキーの追加 → 出金が 72 時間拒まれる → 時刻を進めて受ける。
@@ -332,7 +359,7 @@ stateDiagram-v2
 | `reverification` | 新規。再確認の契機と期限 |
 | `kyc-vault` | 既存。目的の関数、監査の鎖 |
 | `sign-in-and-devices` | 既存。パスキー、メールと TOTP、回復、端末の一覧 |
-| `step-up-and-cooldowns` | 新規。重要な操作、72 時間の待ち、「これは私ではない」 |
+| `step-up-and-cooldowns` | 新規。重要な操作、72 時間の待ち、「これは私ではない」と、口座を返す手順（5.4 節、PROP-KYC-007） |
 | `api-keys` | 既存。Ed25519 の公開鍵、署名の検査、権限 |
 | `corporate-accounts` | 既存（P1） |
 | `account-closure` | 既存。退会の条件、保持、鍵の破棄 |
@@ -342,15 +369,14 @@ stateDiagram-v2
 - 方式ごとの扱いと、本番で使える方式（法務の L4）。`document_face` の終わりの日の扱い。
 - 確認の記録に書類の番号を残すか、保持の期間（法務の L4・L11）。
 - 適合性の確認と取引の上限が求められるか、その段と値（法務の L12。L18 の候補）。
-- 未成年を受けるか（PM の判断待ち P10 の候補、法務の L12）。
-- 退会の時の端数の扱い（PM の判断待ち P9 の候補、法務の L12・L14）。
+- 退会の時に残る、1 円に満たない端数の扱い（法務の L12・L14）。
 - 税の報告で個人番号を集めるか（法務の L10）。集めるなら Workday の保管庫を使う ADR を起票する。
 
 ## 15. quality.md・runbooks・data-model への項目
 
 **quality.md**
 
-- 2.2.2 節の `PROP-KYC`・`DT-KYC` の行に、DT-KYC-001〜003、PROP-KYC-001〜006 を当てる。
+- 2.2.2 節の `PROP-KYC`・`DT-KYC` の行に、DT-KYC-001〜003、PROP-KYC-001〜007 を当てる。
 - 5 節の E2 の合否に、DT-KYC-003 と PROP-KYC-002（待ちの間の出金 0）を足す。
 - 2.2.1 節 I の漏れの経路の表に、提供者の部品の画面、Webhook の本文、照会の応答、CS の画面の氏名の出し方を足す。
 
@@ -365,7 +391,7 @@ stateDiagram-v2
 | 表 | 置き場所 | 主な列 |
 | --- | --- | --- |
 | `accounts` | core | `account_id`、`account_type`（individual・corporate）、`lifecycle`、`kyc_level`、`suitability_tier`、`person_key`、`organization_id`、`self_trade_group_id`、`created_at` |
-| `account_restrictions` | core | `restriction_id`、`account_id`、`kind`（restricted・frozen）、`reason_code`、`set_by_kind`、`set_by`、`case_id`、`set_at`、`released_at`、`released_by` |
+| `account_restrictions` | core | `restriction_id`、`account_id`、`kind`（restricted・frozen）、`reason_code`、`set_by_kind`、`set_by`、`case_id`、`set_at`、`released_at`、`released_by`、`kept_items` |
 | `kyc_checks` | kyc-vault | `check_id`、`account_id`、`method`、`provider`、`provider_ref`、`result`、`document_kind`、`checked_at`、`legal_config_version` |
 | `persons` | kyc-vault | `person_id`、`account_id`、`name`、`name_kana`、`birth_date`、`address`、`nationality`、`key_id`（人ごとの鍵）、`valid_from`、`valid_to` |
 | `person_declarations` | kyc-vault | `account_id`、`occupation`、`purpose`、`experience`、`asset_band`、`income_band`、`declared_at` |

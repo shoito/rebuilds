@@ -7,6 +7,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { adrIndexProblems } from './adr-index.mjs';
 import { openDecisionsProblems } from './open-decisions.mjs';
+import { labProblems } from './lab.mjs';
+import { ogProblems, ogUrl } from './og.mjs';
 import { pagesProblems } from './pages.mjs';
 import { sitemapProblems } from './sitemap.mjs';
 import { ADR_FILE, adrTitle, frontmatter, lineOf, listFiles, read, root } from './lib.mjs';
@@ -86,8 +88,42 @@ for (const f of html) {
     for (const role of ['PM', 'Dev', 'QA', 'Ops', 'AI エージェント']) {
       if (learn && !learn[1].includes(`<h3>${role}</h3>`)) problems.push(`${f}:1: 「この題材から学べること」has no ${role} card`);
     }
+    // Each primer shares its own image (scripts/og.mjs, ADR-0011).
+    const id = f.split('/')[1];
+    if (!text.includes(`<meta property="og:image" content="${ogUrl(id)}">`)) problems.push(`${f}:1: og:image should be ${ogUrl(id)} (scripts/og.mjs)`);
+    // Cross-subject links point at a section that exists (ADR-0011).
+    for (const aside of text.matchAll(/<aside class="crosslink[^"]*">([\s\S]*?)<\/aside>/g)) {
+      for (const m of aside[1].matchAll(/href="([^"]+)"/g)) {
+        const [p, hash] = m[1].split('#');
+        const target = path.join(path.dirname(f), p);
+        const line = lineOf(text, aside.index);
+        if (!existsSync(path.join(root, target))) problems.push(`${f}:${line}: broken cross-subject link ${m[1]}`);
+        else if (hash && !read(target).includes(`id="${hash}"`)) problems.push(`${f}:${line}: cross-subject link ${m[1]} has no id="${hash}" in ${target}`);
+      }
+    }
   }
 }
+
+// 4a'. Quiz options give no hint by their length (docs/primer/AUTHORING.md「確認の問い」).
+for (const f of html.filter((x) => /(^|\/)docs\/primer\/index\.html$/.test(x))) {
+  const text = read(f);
+  let n = 0;
+  let longest = 0;
+  for (const m of text.matchAll(/<div class="quiz" data-answer="(\d)">([\s\S]*?)<\/div>\s*<(?:p|div) class="why">/g)) {
+    const opts = [...m[2].matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((x) => [...x[1].replace(/<[^>]+>/g, '').trim()].length);
+    if (!opts.length) continue;
+    n++;
+    const max = Math.max(...opts);
+    const ratio = max / Math.min(...opts);
+    if (ratio > 2) problems.push(`${f}:${lineOf(text, m.index)}: quiz options differ too much in length (x${ratio.toFixed(1)}, max 2)`);
+    const a = Number(m[1]) - 1;
+    if (opts[a] === max && opts.filter((o) => o === max).length === 1) longest++;
+  }
+  if (n >= 3 && longest > Math.ceil(n / 2)) problems.push(`${f}:1: the right answer is the longest option in ${longest} of ${n} quizzes (at most half)`);
+}
+
+// 4a. Share images of the primers follow their inputs (scripts/og.mjs).
+if (!only || html.length) problems.push(...ogProblems());
 
 // 4b. sitemap.xml lists every published page (scripts/sitemap.mjs).
 if (!only || html.length) problems.push(...sitemapProblems());
@@ -95,14 +131,29 @@ if (!only || html.length) problems.push(...sitemapProblems());
 // 4c. Generated pages follow their sources (scripts/pages.mjs).
 if (!only || md.length || html.length) problems.push(...pagesProblems());
 
+// 4d. The models behind the lab pages still say what their pages claim (scripts/lab.mjs, ADR-0012).
+if (!only || html.some((f) => f.includes('/lab/'))) problems.push(...(await labProblems()));
+
 // 5. Wording rules that can be checked mechanically (AGENTS.md「言語」).
+const WORDING = {
+  状態機械: 'ステートマシン',
+  状態の機械: 'ステートマシン',
+  砂場: 'サンドボックス',
+  頁: 'ページ',
+  遮断器: 'サーキットブレーカー',
+  作業の木: '作業ツリー',
+  仮想の機械: '仮想マシン',
+  捕らわれのポータル: 'キャプティブポータル',
+  鍵の部屋: '署名用の部屋',
+};
+const wordingRe = new RegExp(Object.keys(WORDING).join('|'), 'g');
 for (const f of [...md, ...html]) {
   const text = read(f);
-  for (const m of text.matchAll(/状態機械|状態の機械/g)) {
+  for (const m of text.matchAll(wordingRe)) {
     // Lines that state the rule itself mention both words.
     const line = text.split('\n')[lineOf(text, m.index) - 1];
-    if (line.includes('ステートマシン')) continue;
-    problems.push(`${f}:${lineOf(text, m.index)}: write「ステートマシン」, not「${m[0]}」`);
+    if (line.includes(WORDING[m[0]])) continue;
+    problems.push(`${f}:${lineOf(text, m.index)}: write「${WORDING[m[0]]}」, not「${m[0]}」`);
   }
 }
 
@@ -111,6 +162,12 @@ for (const f of [...md, ...html]) {
 if (!noMermaid) {
   const { mermaidProblems } = await import('./mermaid.mjs');
   problems.push(...(await mermaidProblems([...md, ...html])));
+}
+
+// 7. Layout of inline SVG figures: text inside its box and the viewBox, no overlaps (scripts/svg.mjs).
+if (!noMermaid) {
+  const { svgProblems } = await import('./svg.mjs');
+  problems.push(...(await svgProblems(html)));
 }
 
 for (const p of problems) console.error(p);

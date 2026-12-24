@@ -13,13 +13,14 @@
 
 | 鍵 | 型 | TTL | 中身 | 書く・読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
-| `tl:{viewer_id}` | 文字列 | 最後の読み出しから 30 日 | 頭 16 バイト ＋ 項目 32 バイト × 最大 800（ID の降順） | `fanout-worker`・`timeline` | [ADR-0014](../../decisions/0014-home-timeline-replica-format.md) |
-| `ar:{author_id}` | 文字列 | 最後の投稿から 7 日 | 同じ項目の形。直近 7 日・最大 200 件（返信・リポストを含む） | `author-recent`・`timeline` | [ADR-0015](../../decisions/0015-fanout-pipeline-and-burst-control.md) |
-| `pl:{viewer_id}` | Set | 10 分 | フォロー先のうちフォロワー 1,000 人以上の作者 | `timeline` | [timeline-fanout.md](../timeline-fanout.md) の 4 節 |
-| `fanout:pull_any` | Sorted Set | なし | 作者の ID → いつまで（ミリ秒。今プルの作者は `+inf`） | `fanout-router` → `timeline`（手元に 1 秒ごとに読み直す） | 同上 |
+| `tl:{viewer_id}` | 文字列 | 最後の読み出しから 30 日 | 頭 16 バイト ＋ 項目 32 バイト × 最大 800（ID の降順） | `fanout-worker`・`timeline`・`timeline-maint` | [ADR-0014](../../decisions/0014-home-timeline-replica-format.md) |
+| `ar:{author_id}` | 文字列 | 最後の書き込みから 7 日 | 同じ項目の形。直近 7 日・最大 200 件（返信・リポストを含む） | `fanout-router`（新しい投稿）・`timeline-maint`（削除、補充）・`timeline`（Aurora から読んだ分） | [ADR-0015](../../decisions/0015-fanout-pipeline-and-burst-control.md) |
+| `pl:{viewer_id}` | Set | 10 分 | フォロー先のうちフォロワー 1,000 人以上の作者 | `timeline`（ないときだけ）・`timeline-maint` | [timeline-fanout.md](../timeline-fanout.md) の 4 節 |
+| `fanout:pull_any` | Sorted Set | なし | 作者の ID → いつまで（ミリ秒。今プルの作者は `+inf`）と、全部入れ終えた印の要素 `0` | `fanout-router`・`timeline-maint`・`timeline`（作り直し）→ `timeline`（手元に 1 秒ごとに読み直す） | 同 5.5 節 |
 | `fanout:pull_any:v` | 文字列 | なし | `fanout:pull_any` のバージョン（変えるたびに `INCR`） | 同上 | この文書 |
 | `tlb:{viewer_id}` | 文字列 | 5 秒 | 作り直しの single flight（`SET NX`） | `timeline` | [ADR-0016](../../decisions/0016-timeline-rebuild-single-flight.md) |
 | `cv:{post_id}` | Sorted Set | 10 分（30 秒ごとに作り直す） | 直接の返信が 1,000 件を超えた会話の上位 200 件の返信の ID → 点 | `timeline` | [ADR-0017](../../decisions/0017-profile-and-conversation-reads.md)（TTL はこの文書） |
+| `pri:{n}` | 文字列 | なし | 前に確かめた primary のノードの ID。シャードごとに 1 つ（`n` は、そのシャードのスロットに入る番号）。`vk-cache` にも置く | `timeline-maint` | [infrastructure.md](../infrastructure.md) の 7.2 節 |
 
 **項目の形**（32 バイト、4 つの 64 ビットの符号なし整数、ビッグエンディアン。[ADR-0014](../../decisions/0014-home-timeline-replica-format.md)）：
 
@@ -30,7 +31,7 @@
 | 16〜23 | `ref_id` | リポストなら元の投稿の ID、返信なら返信先の利用者の ID、それ以外は 0 |
 | 24〜31 | `flags` | ビット 0 `REPOST`、1 `REPLY`、2 `QUOTE`、3 `HAS_MEDIA`、4 `SELF_THREAD`、5〜63 予備 |
 
-**頭**（16 バイト）：形のバージョン（1 バイト、今は `1`）、状態（1 バイト：`0 ready`・`1 building`・`2 partial`）、項目の数（2 バイト）、作った時刻（6 バイト、ミリ秒）、予備（6 バイト）。
+**頭**（16 バイト）：形のバージョン（1 バイト、今は `1`）、状態（1 バイト：`0 ready`・`1 building`・`2 partial`）、項目の数（2 バイト）、作った時刻（6 バイト、ミリ秒）、`complete_from`（6 バイト、ミリ秒。これより新しい投稿は全部入っている。[timeline-fanout.md](../timeline-fanout.md) の 4.2 節）。
 
 Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_author`・`tl_read`（[timeline-fanout.md](../timeline-fanout.md) の 4.1 節）。
 
@@ -45,7 +46,7 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `vm:{viewer_id}` | Sorted Set | 1 時間 | ミュートの相手 → 期限（ミリ秒。なしは `+inf`） | 同上 | 同上（型はこの文書） |
 | `vp:{viewer_id}` | Set | 1 時間 | `active` でフォローしている鍵アカウント | 同上 | 同上 |
 | `vw:{viewer_id}` | 文字列 | 1 時間 | 組み立てたミュートの語の照合器（直列化。範囲ごと） | 同上 | 同上 |
-| `vv:{viewer_id}` | 文字列 | 1 時間 | 上の 4 つのバージョン（`users.graph_version`） | 同上 | 同上 |
+| `vv:{viewer_id}` | 文字列 | 最後に書いた時から 1 時間 | 上の 4 つのバージョン（`users.graph_version`）。4 つの写しがない間も書く | 同上 | 同上 |
 | `vl:{viewer_id}` | 文字列 | 5 秒 | 読み込みの single flight（`SET NX`） | 同上 | 同上 |
 | `pf:{post_id}` | ハッシュ | 48 時間 | 投稿の特徴（数、率、速さ、メディア、言語） | ランキングの特徴の集計 | [ranking-and-recommendation.md](../ranking-and-recommendation.md) の 7.1 節 |
 | `af:{author_id}` | ハッシュ | 7 日 | 作者の特徴（フォロワーの対数、経過日数、平均の率、スパムの点） | 同上 | 同上 |
@@ -65,15 +66,15 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `trends:{region}` | 文字列（JSON） | 15 分 | 表示用の最新の結果 | `trends` → `search-api` | 同 9.6 節 |
 
 - `ps:`・`as:` はバージョンの新しいものだけを書く（Function が今の `v` と比べる）。消さずに `deleted` の状態を書く。
-- `vb:`・`vm:`・`vp:`・`vw:`・`vv:` は `{viewer_id}` のハッシュタグで同じスロット。1 回の Function で読む。
+- `vb:`・`vm:`・`vp:`・`vw:`・`vv:` は `{viewer_id}` のハッシュタグで同じスロット。1 回の Function で読む。`vb:`・`vm:`・`vp:` は、中身がなくても印の要素 `0` を持つ（`vw:` は空の照合器）。
 
 ### 1.3 `vk-counters`
 
 | 鍵 | 型 | TTL | 中身 | 書く・読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
-| `pc:{post_id}` | ハッシュ | 最後の更新から 30 日 | `like`・`repost`・`reply`・`quote`・`bookmark`・`view`、`l0`〜`l7`（`sub` ごとの最後の連番）、`s0`〜`s7`（シャードの ID）、`t`（最後の更新、ミリ秒） | `cnt_apply`・`cnt_set`・`HINCRBY`（閲覧だけ） | [ADR-0023](../../decisions/0023-counter-aggregation-and-reconciliation.md)（TTL はこの文書） |
+| `pc:{post_id}` | ハッシュ | 最後の更新から 30 日 | `like`・`repost`・`reply`・`quote`・`bookmark`・`view`、`l0`〜`l7`（`sub` ごとの最後の連番）、`s0`〜`s7`（リージョンつきのシャードの ID）、`t`（最後の更新、ミリ秒） | `cnt_apply`・`cnt_set`・`HINCRBY`（閲覧だけ） | [ADR-0023](../../decisions/0023-counter-aggregation-and-reconciliation.md)（TTL はこの文書） |
 | `uc:{user_id}` | ハッシュ | 同上 | `followers`・`following`・`posts`、`l0`〜`l7`・`s0`〜`s7`・`t` | 同上 | 同上 |
-| `pcd:{aggregator_id}` | Set | なし | 書き戻しの対象（変わった投稿・利用者の ID。`p:` か `u:` の前置き） | `counter-aggregator` | [engagement-and-counters.md](../engagement-and-counters.md) の 4.3 節 |
+| `pcd:{aggregator_id}`・`pcd:{aggregator_id}:work` | Set | なし | 書き戻しの対象（変わった投稿・利用者の ID。`p:` か `u:` の前置き）。`work` は、今書いている分 | `counter-aggregator` | [engagement-and-counters.md](../engagement-and-counters.md) の 4.3 節 |
 
 - `vk-counters` は数と連番だけを持つ。シャードの読み終わりの位置は Aurora の `stream_checkpoints`（[design-log.md](../design-log.md) の「2026-10-04：統合」）。
 - `pc:` がない投稿の読み出しは `post_counters` から入れる（連番を含む）。
@@ -82,14 +83,15 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 
 | 鍵・チャンネル | 型 | TTL | 中身 | 書く・読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
-| `sess:{sha256(token)}` | 文字列（JSON） | 10 分 | `{user_id, session_id, state, age_band, flags, rate_multiplier}` | `auth` → 入口のサービス | [accounts-and-auth.md](../accounts-and-auth.md) の 6.2 節 |
+| `sess:{sha256(token)}` | 文字列（JSON） | 10 分 | `{user_id, session_id, state, age_band, flags, rate_multiplier}`。作る間は「作りかけ」の印（5 秒） | `auth` → 入口のサービス。`timeline-maint` は消すだけ | [accounts-and-auth.md](../accounts-and-auth.md) の 6.2 節 |
 | `sess:revoked` | sharded pub/sub | — | 取り消した `session_id` | `auth` → `gateway`・入口 | 同 6.3 節 |
-| `tok:{sha256(token)}` | 文字列（JSON） | 5 分 | `{user_id?, app_id, scopes, kind, expires_at}` | `public-api` | [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節 |
+| `tok:{sha256(token)}` | 文字列（JSON） | 5 分 | `{user_id?, app_id, scopes, kind, expires_at}`。作り方と消し方は `sess:` と同じ | `public-api` | [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節 |
 | `oac:{sha256(code)}` | 文字列（JSON） | 60 秒 | 認可コード → `{app_id, user_id, scopes, redirect_uri, code_challenge}`。`GETDEL` で 1 回だけ | `app-api`（認可の画面）→ `public-api` | この文書 |
 | `rl:{u:<id>}:<action>:<window>` | ハッシュ | 満杯に戻るまで | トークンバケット `(tokens, updated_at_ms)`。利用者の行動 | `rl_take` | [ADR-0047](../../decisions/0047-rate-limit-token-buckets.md)（鍵の形はこの文書） |
 | `rl:{u:<id>}:app:<app_id>:<group>`・`rl:{a:<app_id>}:<group>`・`rl:ip:<prefix>:<group>`・`rl:global:<group>` | ハッシュ | 同上 | 利用者×アプリ、アプリ、IP、全体の桶 | 同上 | 同上 |
 | `usage:{app_id}:{yyyymm}:{unit}` | 数 | 62 日 | 月の計量 | `public-api` | [ADR-0048](../../decisions/0048-usage-plans-and-metering.md) |
-| `vbatch:{batch_id}` | 文字列 | 10 分 | 閲覧の束の重複の印（`SET NX`） | `ingest` | [ADR-0024](../../decisions/0024-view-counts-ingest-and-approximation.md) |
+| `usage_seen:{app_id}:{user_id}:{list}` | 文字列 | 24 時間 | 前に返した範囲（古い ID、新しい ID）。`since_id` の重なりを数えないため | `public-api` | [api-and-rate-limits.md](../api-and-rate-limits.md) の 6.1 節 |
+| `vbatch:{batch_id}` | 文字列 | 10 分 | 閲覧のバッチの重複の印（`SET NX`） | `ingest` | [ADR-0024](../../decisions/0024-view-counts-ingest-and-approximation.md) |
 | `nu:{owner_id}` | 数 | 30 日 | 未読の数の写し | `notification-builder` | [ADR-0031](../../decisions/0031-read-state-and-visibility-rechecks.md) |
 | `nc:{owner_id}` | pub/sub | — | 未読の数の変化 | `notification-builder` → `gateway` | この文書 |
 | `nh:{owner_id}` | 文字列 | 30 分（超え続ける間は延ばす） | 殺到の状態の印 | `notification-builder` | [ADR-0029](../../decisions/0029-notification-rows-and-grouping.md) |
@@ -112,8 +114,8 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `graph` | フォローする側の ID（`src_id`） | `follow.created`・`follow.requested`・`follow.approved`・`follow.deleted`・`block.created`・`block.deleted`・`mute.created`・`mute.deleted`・`author.fanout_mode_changed` | `graph`・数の消費者 | 写す（ミュートは本人だけの出来事として仮名にする） |
 | `engagement` | `"{post_id}:{sub}"`、`sub = user_id mod 8` | `like.created`・`like.deleted`・`repost.created`・`repost.deleted`・`reply.added`・`reply.removed`・`quote.added`・`quote.removed`・`bookmark.created`・`bookmark.deleted` | `engagement`・`post` | 写す（`bookmark.*` は数だけ） |
 | `moderation` | 対象の ID | `moderation.action_applied`・`moderation.action_reversed`・`moderation.action_expired`・`moderation.action_superseded`・`moderation.appeal_decided` | `ts` | 写す（`ts_*_daily` の元） |
-| `accounts` | 利用者の ID | `accounts.registered`・`accounts.protected_changed`・`accounts.state_changed`・`accounts.profile_changed`・`accounts.age_band_changed`・`accounts.risk_changed` | `accounts`・`ts` | 写す |
-| `views` | 閲覧者のセッションのハッシュ | 閲覧の束（2.3 節） | `ingest`（outbox を通らない） | 写す |
+| `accounts` | 利用者の ID | `accounts.registered`・`accounts.protected_changed`・`accounts.state_changed`・`accounts.profile_changed`・`accounts.age_band_changed`・`accounts.risk_changed`・`accounts.sessions_revoked` | `accounts`・`auth`・`ts` | 写す（`accounts.sessions_revoked` は除く） |
+| `views` | 閲覧者のセッションのハッシュ | 閲覧のバッチ（2.3 節） | `ingest`（outbox を通らない） | 写す |
 | `dm` | 会話の ID | `dm.message_created`・`dm.request_created`・`dm.request_accepted` | `dm` | **写さない** |
 | `audit` | 対象の ID | `audit.recorded` | 全部の書き込みのサービス | `audit-sink` が log-archive へ |
 
@@ -158,9 +160,9 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `dm.*` | `conversation_id`、`message_id`、`seq`、`sender_id`、`recipient_ids[]`、`kind`。本文・題名を含まない |
 | `audit.recorded` | `audit_events` の行と同じ列 |
 
-### 2.3 閲覧の束（`views`）
+### 2.3 閲覧のバッチ（`views`）
 
-Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 節の頭を持たない）。
+Ingest が 1 バッチを 1 レコードで書く（outbox を通らないので 2.2 節の頭を持たない）。
 
 ```json
 { "bv": 1, "batch_id": "<UUIDv7>", "session_hash": "<base64url>", "viewer_id": "1844…",
@@ -168,7 +170,7 @@ Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 �
   "items": [ { "post_id": "1844…", "surface": "home", "shown_at": "2026-10-04T01:02:01.123Z" } ] }
 ```
 
-- 1 束 50 件まで、平均 25 件・2 KB（[capacity.md](../capacity.md) の 5.3 節）。
+- 1 バッチ 50 件まで、平均 25 件・2 KB（[capacity.md](../capacity.md) の 5.3 節）。
 
 ## 3. Firehose（データレイクへの直接の記録）
 
@@ -194,10 +196,10 @@ Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 �
 | `media-quarantine` | `q/{media_id}/{元のキー}` | 隔離（措置・照合の一致）。T&S と法務のロールだけ | `ts-evidence` | 法務の L7・L8 | [media.md](../media.md) の 8.4 節 |
 | `lake` | `iceberg/{table}/…` | データレイクの表（`events_posts`・`events_graph`・`events_engagement`・`events_moderation`・`events_accounts`・`views_raw`・`ranking_served`・`ranking_training_sets`・`ranking_eval_reports`・`api_usage`・`visibility_audit`・`rum`・`ts_actions_daily`・`ts_reports_daily`・`ts_legal_daily`） | `lake` | 法務の L4・L8 | 各領域 |
 | `exports` | `x/{owner_id}/{request_id}.zip` | 本人のデータの書き出し | `pii` | 7 日 | この文書 |
-| `disclosures` | `d/{case_id}/{export_id}.enc` | 開示の取り出し（暗号化した束） | `ts-evidence` | 法務の L2 | この文書 |
+| `disclosures` | `d/{case_id}/{export_id}.enc` | 開示の取り出し（暗号化した一式） | `ts-evidence` | 法務の L2 | この文書 |
 | log-archive の `audit` | `audit/yyyy=YYYY/mm=MM/dd=DD/` | 監査の写し（Object Lock のコンプライアンス） | `audit` | 法務の L8（決まるまで 1 年） | [security.md](../security.md) の 6.1 節 |
 | log-archive の `edge-logs` | `edge-logs/{cloudfront\|waf\|alb}/…` | IP を含むエッジのログ | `audit` | 法務の L2・L8（仮に 90 日） | [security.md](../security.md) の 7.1 節 |
-| `ota` | `bundles/{runtime_version}/{update_id}/…` | アプリの JS の束（署名つき） | `media` | 12 週 | [delivery.md](../delivery.md) |
+| `ota` | `bundles/{runtime_version}/{update_id}/…` | アプリの JS のバンドル（署名つき） | `media` | 12 週 | [delivery.md](../delivery.md) |
 
 - CloudFront KeyValueStore `media-deny`：鍵 `m:{media_key}`、値 `{"kind":"removed"|"legal","regions":["JP",…]}`（`regions` が空なら全部）。5 MB の上限を監視する（[media.md](../media.md) の 8.4 節）。
 
@@ -206,19 +208,20 @@ Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 �
 | 待ち行列 | 仕事の形 | 書く → 読む | DLQ |
 | --- | --- | --- | --- |
 | `fanout-small`・`fanout-large` | `{post_id, item: <32 バイトの base64>, after_src_id}`。冪等の鍵は `(post_id, after_src_id)` | `fanout-router`・`fanout-worker` → `fanout-worker` | あり（5 回） |
+| `timeline-replay-posts`・`timeline-replay-graph` | `{shard_id, from, to}`。その範囲の出来事をもう一度処理する | `timeline-maint` → `fanout-router`・`timeline-maint`（それぞれ） | あり |
 | `push-send` | `{owner_id, kind: notification\|dm\|dm_request, notification_id?, conversation_id?, collapse_key}` | `notification-builder` → `push-sender` | あり |
 | `notification-retry` | 元の出来事（遅延 5 秒、3 回） | `notification-builder` | なし（捨てる） |
 | `email-digest` | `{owner_id, day}` | `scheduler` → `mailer` | あり |
 | `media-jobs` | `{media_id, step: scan\|image\|video\|takedown\|rekey}` | `media` → `media-worker` | あり |
-| `graph-cache-repair` | `{viewer_id, version}` | `graph` → `timeline-maint` | あり |
+| `graph-cache-repair` | `{viewer_id, version}`（`vv:` がこれより古ければ、集合を消して読み込み直させる） | `graph` → `timeline-maint` | あり |
 | `search-retry` | `{post_id, state_version}` | `search-indexer` | あり（5 回でアラート） |
 | `ts-signals` | `{user_id, signal, value, window_end}`（大量のフォローなど） | `graph` の流れの消費者 → `ts-stream` | あり |
 
-`notification-retry`・`search-retry`・`ts-signals` の名前はこの文書で決めた。
+`notification-retry`・`search-retry`・`ts-signals` の名前はこの文書で決めた。`timeline-replay-*` は、Valkey の primary が変わった後の読み直し（[infrastructure.md](../infrastructure.md) の 7.2 節）。
 
 ## 6. OpenSearch
 
-[ADR-0025](../../decisions/0025-search-engine-and-japanese-analysis.md)・[ADR-0026](../../decisions/0026-search-index-layout-and-visibility.md)。外部のバージョン（`version_type = external_gte`）に `state_version` を使う。
+[ADR-0025](../../decisions/0025-search-engine-and-japanese-analysis.md)・[ADR-0026](../../decisions/0026-search-index-layout-and-visibility.md)。`posts-YYYYMM` は、投稿の分と作者の分の番号を文書の中に持って比べる（[search-and-trends.md](../search-and-trends.md) の 7.2 節）。全体を書くだけの `users-v1` は、外部のバージョン（`version_type = external_gte`）に `users.state_version` を使う。
 
 ### 6.1 `posts-YYYYMM`（別名 `posts-read`）
 
@@ -234,7 +237,8 @@ Ingest が 1 束を 1 レコードで書く（outbox を通らないので 2.2 �
 | `mod_regions` | `keyword` | `mod_geo` |
 | `author_protected`・`author_suspended` | `boolean` | `users` |
 | `likes`・`reposts`・`replies` | `integer` | `post_counters`（概算、10 分ごと） |
-| `state_version`・`norm_version` | `long`・`integer` | |
+| `post_version`・`author_version` | `long` | `posts.state_version`・`users.state_version` |
+| `norm_version` | `integer` | |
 
 - リポストは文書にしない。墓石（`deleted` か `mod_hidden`、本文を空）は 7 日後に消す。
 

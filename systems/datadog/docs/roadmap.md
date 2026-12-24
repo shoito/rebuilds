@@ -72,7 +72,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `intake-gateway-metrics` | メトリクスの API（JSON）、タグの正規化、系列の鍵、受け付けの窓、MSK の確定の後の 202（ADR-0002） |
 | `otlp-receiver` | OTLP の gRPC・HTTP（メトリクス・ログ・トレース）、資源の属性とタグの対応 |
 | `statsd-wire-format` | StatsD（タグの拡張）の解析（エージェントの中） |
-| `tenant-quotas-and-backpressure` | 組織ごとのトークンバケット、割り当ての配り直し、429・503 と `Retry-After`、全体の溢れでの優先（ADR-0003） |
+| `tenant-quotas-and-backpressure` | 組織ごとのトークンバケット、割り当ての配り直し、429・503 と `Retry-After`、全体の溢れでの優先（ADR-0003）、断ったことの記録 |
 | `agent-core` | エージェントの骨格（設定、送信、ディスクの待ち行列、送り直し）、ホストのメトリクス |
 | `agent-containers-and-k8s` | Docker・containerd・kubelet のメトリクス、DaemonSet、タグの自動の付与 |
 | `agent-log-tailing` | ファイルとコンテナのログの追跡、位置の記録、複数行 |
@@ -161,6 +161,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `chat-webhooks` | Slack・Microsoft Teams の受信の Webhook |
 | `generic-webhooks` | 汎用の Webhook、`<Brand>-Signature`（HMAC-SHA256） |
 | `oncall-integrations` | オンコールのサービス（PagerDuty・Opsgenie など）への発報と解決の同期 |
+| `customer-heartbeat` | 本システムの取り込み・評価・通知が動いている間だけ、利用者のオンコールへ送る心拍 |
 
 ### E9 ダッシュボード
 
@@ -189,7 +190,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `orgs-users-teams` | 組織、利用者、チーム、招待 |
 | `roles-and-permissions` | 役割（管理者・標準・読み取り）と独自の役割 |
 | `sso-saml-oidc` | SAML・OIDC の SSO |
-| `scim-provisioning` | SCIM の利用者とチームの同期 |
+| `scim-provisioning` | SCIM の利用者とチームの同期、停止の重なり（`PROP-RBAC-005`） |
 | `data-access-restrictions` | タグによるデータのアクセスの制限と、IR への付加 |
 | `application-keys-and-service-accounts` | アプリケーションキー（`<brand>_ak_`、スコープ）、サービスのアカウント |
 | `audit-trail` | 監査ログの画面と書き出し。保持は法務：L6 |
@@ -217,7 +218,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `pentest-external` | 外部のペンテスト（取り込み、API、画面、データのアクセスの制限） |
 | `slo-dashboards-alerts` | SLO とアラート（[runbooks/README.md](runbooks/README.md)） |
 | `runbooks-e13` | 個別の手順の作成と確認 |
-| `org-data-export` | 組織の設定の束とテレメトリーの書き出し（[security.md](architecture/security.md) の 5.6 節、[ADR-0067](decisions/0067-org-data-export.md)）。設定とテレメトリーの両方を MVP に入れる（2026-10-25 の PM の判断）。猶予の約束は法務：L5・L7 |
+| `org-data-export` | 組織の設定のバンドルとテレメトリーの書き出し（[security.md](architecture/security.md) の 5.6 節、[ADR-0067](decisions/0067-org-data-export.md)）。設定とテレメトリーの両方を MVP に入れる（2026-10-25 の PM の判断）。猶予の約束は法務：L5・L7 |
 | `ga-readiness` | GA の判定。法務：L1・L2・L5・L6・L7 |
 
 ## エージェントに任せないこと

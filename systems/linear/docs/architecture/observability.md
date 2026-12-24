@@ -102,6 +102,8 @@ ADR-0053。NFR-005・K5：本番の抜き取りの検査で、説明のつかな
 ### 4.2 サーバーの突き合わせ
 
 - 報告を SQS に入れ、`audit-worker` が reader で行う。
+- **まず、端末が遅れていないかを見る。** `sync_epoch` が同じで、報告の時刻より 1 分以上前に確定した変更が `L` より後にあれば、`behind` とし、行は比べない。つながっている端末の `L` は、見てよい変更がなくても、1 秒に 1 回までの空のパケットで進む（[sync-engine.md](sync-engine.md) の 7.4 節）。1 分も遅れているのは、知らせを取りこぼしたまま気づいていない端末である。
+  > 2026-12-23 の注記：`behind` を足した。`L` の時点どうしを比べるだけだと、古いまま止まった端末も「一致」になった。
 - 比べる状態は「`L` の時点の、その端末の購読で見てよい行」である。
   1. `L < floor`、`head − L > 50,000`、`sync_epoch` が違う、`L` の後にその利用者の `SyncSubscription` が変わった、のどれかなら、比べずに `skipped` とする（説明のつく理由）。
   2. 今の行のうち、`sync_groups` がその端末の `groups` と交わり、`updated_sync_id ≤ L` のものは、今の行をそのまま使う。
@@ -118,12 +120,13 @@ ADR-0053。NFR-005・K5：本番の抜き取りの検査で、説明のつかな
 | --- | --- | --- |
 | `match` | 一致 | — |
 | `skipped` | 4.2 節の 1 | 数えない |
+| `behind` | 4.2 節の最初の確かめ。端末が 1 分以上遅れている | **数える** |
 | `evicted` | 端末が保存の上限で退かした（`evicted_keys_hash` で分かる）行だけが違う | 数えない |
 | `retention` | 作り直しが保持の外 | 数えない |
 | `stale_build` | 端末の `schema_hash` が互換の一覧の外れる直前で、正準形の違い | 数えない（別に数える） |
 | `unexplained` | それ以外 | **数える** |
 
-- `convergence_mismatches` に、ワークスペース・モデル・行の ID・端末のバージョン・`L`・分類を残す（中身は残さない）。`unexplained` が 1 件でも出たら呼び出し（5 節）、[runbooks/incident-response.md](../runbooks/incident-response.md) の「収束の不一致」に従う。端末に `resync_required` を送り、その端末を正す。
+- `convergence_mismatches` に、ワークスペース・モデル・行の ID・端末のバージョン・`L`・分類を残す（中身は残さない）。`unexplained` か `behind` が 1 件でも出たら呼び出し（5 節）、[runbooks/incident-response.md](../runbooks/incident-response.md) の「収束の不一致」に従う。端末に `resync_required` を送り、その端末を正す。
 
 ### 4.4 配信の監査（NFR-008）
 
@@ -151,7 +154,7 @@ ADR-0053。NFR-005・K5：本番の抜き取りの検査で、説明のつかな
 | 伝播（NFR-002） | 確定から他のオンラインのクライアントの適用 | RUM（3.3 節）、合成監視 | p99 1 秒、p50 200ms |
 | 起動（NFR-003） | 経路ごとの操作できるまで | RUM | 手元 p95 1.5 秒、全体（小）p95 3 秒、部分（最大）p95 10 秒 |
 | outbox の耐久（NFR-004） | 失った未送信の件数（`lost_local` の報告、移行で失ったもの） | RUM、`client_devices` | 0（ブラウザの消去を除き、別に数える） |
-| 収束（NFR-005） | 収束の監査の `unexplained` | 4 節 | 0 |
+| 収束（NFR-005） | 収束の監査の `unexplained` と `behind` | 4 節 | 0 |
 | 書き込みの経路の可用性（NFR-006） | `submit` のトランザクションのうち、`ok` か `reject`（検証の拒否）で答えたものの割合。`retry` のうち 60 秒以内に確定しなかったもの、5xx、Gateway の受け付けの失敗を失敗に数える | Gateway、Writer | 99.9%（30 日） |
 | 差分の配信の可用性（NFR-006） | 合成監視の伝播の確かめのうち、10 秒以内に届いたものの割合 | 合成監視 | 99.9%（30 日） |
 | ブートストラップの可用性（NFR-006） | ブートストラップの要求のうち、完了したものの割合（`429` は再試行で完了すれば成功） | Sync API、RUM | 99.9%（30 日） |
@@ -184,7 +187,7 @@ ADR-0053。NFR-005・K5：本番の抜き取りの検査で、説明のつかな
 | 送信から ack の遅れ | p99 が 1 秒を 10 分超える | 呼び出し | [incident-response.md](../runbooks/incident-response.md)、`writer-lock-contention.md` |
 | **伝播の遅れ** | 合成監視の伝播 p99 が 3 秒を 10 分超える、または RUM の確定から適用の p99 が 2 秒を 30 分超える | 呼び出し | [incident-response.md](../runbooks/incident-response.md) の「伝播の遅れ」、`sync-propagation-lag.md` |
 | 差分の配信の停止 | 合成監視の伝播の確かめが 3 回続けて 10 秒を超える | 呼び出し（SEV1 の候補） | [incident-response.md](../runbooks/incident-response.md) の「伝播の遅れ」 |
-| **収束の不一致** | `unexplained` が 1 件 | 呼び出し（SEV2 から） | [incident-response.md](../runbooks/incident-response.md) の「収束の不一致」、`convergence-mismatch.md` |
+| **収束の不一致** | `unexplained` か `behind` が 1 件 | 呼び出し（SEV2 から） | [incident-response.md](../runbooks/incident-response.md) の「収束の不一致」、`convergence-mismatch.md` |
 | **非公開のチームの漏えいの疑い** | 4.4 節の配信の監査の不一致、`orphan_rows`、`subscription_drift` の見てよくない方向のずれ | 呼び出し（SEV1 の候補） | [incident-response.md](../runbooks/incident-response.md) の「非公開のチームの漏えいの疑い」、`private-team-leak-response.md` |
 | **端末の保存の消去の増加** | `lost_local`・`corrupt` のやり直しが平常の 3 倍を 1 時間 | チケット（10 倍で呼び出し） | [incident-response.md](../runbooks/incident-response.md) の「端末の保存の消去」、`client-storage-eviction.md` |
 | 操作の遅延の後退 | 主要な Action の RUM の p99 が 50ms を 2 日続けて超える | チケット | `latency-regression.md` |
@@ -247,7 +250,7 @@ ADR-0053。NFR-005・K5：本番の抜き取りの検査で、説明のつかな
 - 計装の例示テスト：ログ・スパン・メトリクスの出力に、テストのデータの中身（タイトルの目印の文字）が現れない（CI で出力を走査する）。
 - 正準形のハッシュ：クライアントとサーバーで同じ `packages/model` の関数を使い、任意の行で同じハッシュになることを性質ベーステストで確かめる（PROP-OBS-001）。
 - 監査の作り直し：シミュレーター（[ADR-0010](../decisions/0010-deterministic-sync-simulator.md)）の任意の出来事の列の後、任意の `L` について、4.2 節の作り直しがその時点のサーバーの状態と一致する（PROP-OBS-002）。
-- 不一致の検出：シミュレーターでわざと 1 行を壊したクライアントの報告から、監査が `unexplained` とその行の ID を出す（PROP-OBS-003）。
+- 不一致の検出：シミュレーターでわざと 1 行を壊したクライアントの報告から、監査が `unexplained` とその行の ID を出す（PROP-OBS-003）。最後の知らせを落とし、5 秒ごとの番号の確かめも止めた端末の報告からは、`behind` を出す。
 - 伝播の計測：仮想の時計で時計の差と揺らぎを与え、見積もりの誤差が RTT/2 以内（例示テスト）。
 
 ## 10. Story の候補
@@ -287,7 +290,7 @@ ADR-0053。NFR-005・K5：本番の抜き取りの検査で、説明のつかな
 
 ### quality.md
 
-- 収束の監査の `unexplained` 0 件を K5 の判定にする（E12 の GA の判定の基準）。
+- 収束の監査の `unexplained` と `behind` の 0 件を K5 の判定にする（E12 の GA の判定の基準）。
 - 配信の監査の不一致 0 件を K7 の判定にする。
 - PROP-OBS-001〜003 を E12 のリリースの基準にする。
 

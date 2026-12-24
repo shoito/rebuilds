@@ -115,7 +115,7 @@ flowchart LR
 ```
 
 - 署名の鍵は `release` のアカウントの HSM か、鍵を書き出せない署名のサービスに置く（[security.md](security.md) の 3.9 節）。CI の資格情報からは署名を呼べず、署名のジョブは 2 人の承認で動く。
-- macOS の配布は Developer ID の署名と Apple の公証を通す。公証が hardened runtime と安全な時刻の印を求めることは、Apple の資料の頁の本文を取得できず確かめていない（**未検証**。E5 の `desktop-distribution` で確かめる）。
+- macOS の配布は Developer ID の署名と Apple の公証を通す。公証が hardened runtime と安全な時刻の印を求めることは、Apple の資料のページの本文を取得できず確かめていない（**未検証**。E5 の `desktop-distribution` で確かめる）。
 - 更新の目録の形と、クライアントの受け取り（6 時間ごと、目録の Ed25519 の署名の確かめ、静かなときの入れ替え）は [desktop-client.md](desktop-client.md) の 9 節。クライアントは成果物の SHA-256 と、OS のコード署名の両方を確かめてから入れ替える。
 - Tauri の updater の部品を使うなら、その署名の確かめは外せない（[Tauri の Updater](https://v2.tauri.app/plugin/updater/)、2026-10-09 に確認）。部品を使うかは E5 で決めるが、どちらでも目録の Ed25519 の署名を確かめる。
 
@@ -298,7 +298,7 @@ ADR-0053。
 | AppConfig | `client.min_supported_version`、`client.blocked_versions`、`client.rollout` | 3、5 |
 | S3（release）の目録 | プラットフォームとアーキテクチャごとの目録（Ed25519 の署名つき） | 5.1 |
 | `nodes` の影の列 `name_key_next`（移行の間だけ） | 新しい `names_version` の鍵 | 6.3 |
-| `GET /v1/config` の応答 | 受ける `chunker_version` の一覧、今の `names_version`、最低のバージョン | 6.2、6.3 |
+| `GET /v1/config` の応答 | 受ける `chunker_version` の一覧、今の `names_version`、最低のバージョン。`platform_state` の `epoch` と `losses`（切り替えごとの `lost_since`。[mobile-and-camera-upload.md](mobile-and-camera-upload.md) の 6 節） | 6.2、6.3 |
 
 ## 出典
 
@@ -308,4 +308,4 @@ ADR-0053。
 - Google, [Release app updates with staged rollouts](https://support.google.com/googleplay/android-developer/answer/6346149)：割合を選び、手で上げる。止めて、再開すると同じ利用者に配る
 - Tauri, [Updater](https://v2.tauri.app/plugin/updater/)：更新の署名は外せない。公開鍵を設定に入れ、秘密鍵はビルドの時に環境の変数で渡す
 - Dropbox Help Center, [Dropbox no longer supports my operating system](https://help.dropbox.com/installs/computer-os-not-supported)：サポートの外の OS では同期を止め、ログアウトさせる
-- Apple, [Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)：頁の本文を取得できず、要件の細部は**未検証**
+- Apple, [Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)：ページの本文を取得できず、要件の細部は**未検証**

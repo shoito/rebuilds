@@ -105,7 +105,7 @@ Kinesis のシャードの担当（[infrastructure.md](../infrastructure.md) の
 | --- | --- | --- | --- | --- |
 | `stream` | `text` | NOT NULL | — | |
 | `consumer` | `text` | NOT NULL | — | `fanout-router` など |
-| `shard_id` | `text` | NOT NULL | — | |
+| `shard_id` | `text` | NOT NULL | — | リージョンつきのシャードの ID（`ap-northeast-1/shardId-000000000000`）。表は大阪へ複製されるが、流れは複製されないため |
 | `parent_shard_ids` | `text[]` | NOT NULL | `'{}'` | 親を読み終えるまで子を読まない |
 | `owner` | `text` | NULL | — | タスクの ID |
 | `expires_at` | `timestamptz` | NOT NULL | `'-infinity'` | 20 秒。5 秒ごとに延ばす |
@@ -122,13 +122,13 @@ Kinesis のシャードの担当（[infrastructure.md](../infrastructure.md) の
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `stream`・`consumer`・`shard_id` | `text` | NOT NULL | — | |
+| `stream`・`consumer`・`shard_id` | `text` | NOT NULL | — | `shard_id` は 2.2 節と同じ、リージョンつき |
 | `sequence_number` | `numeric(40,0)` | NOT NULL | — | Kinesis の連番（128 ビットまで） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(stream, consumer, shard_id)`。
 - 書く順：DB に結果を書く消費者は結果と同じトランザクション。`counter-aggregator` は Valkey に足し終えた後。閲覧の数だけは先に書く。SQS に仕事を作る消費者は作った後。
-- 更新は `sequence_number` を下げない（`WHERE stream_checkpoints.sequence_number < EXCLUDED.sequence_number`）。
+- 更新は `sequence_number` を下げない（`WHERE stream_checkpoints.sequence_number < EXCLUDED.sequence_number`）。範囲を決めた読み直し（[infrastructure.md](../infrastructure.md) の 6.4 節）は、この表に触れない。
 - S1 の量：数千行。
 
 ### 2.4 `processed_events`

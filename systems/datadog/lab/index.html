@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>監視のサービス自身が止まったら、誰が気づくのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、当番の人に気づかれずに監視を止めてください。監視のサービス自身が止まったときに、必ずだれかが気づく設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="監視のサービス自身が止まったら、誰が気づくのか">
+<meta property="og:description" content="起こる順番を選んで、当番の人に気づかれずに監視を止めてください。監視のサービス自身が止まったときに、必ずだれかが気づく設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/datadog/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/datadog/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Datadog</span></header>
+<main>
+  <h1>監視のサービス自身が止まったら、誰が気づくのか</h1>
+  <p class="lead">お客さんのサーバーの異常を知らせるサービスです。自分が止まったら、社内の当番が直します。<strong>次に起こることを選んで、当番に気づかれずに、このサービスを止めてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#selfmon">Datadog の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で止まるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 2 は、この題材の設計の文書に書いてあった手順です。</strong>電話のサービスに合図を待たせる仕組みも、文書にはありました。けれど、待っていたのは別の合図でした。外の見張りの合図は、1 本の道だけを通っていて、その道はだれも見ていませんでした。</p>
+      <p>見張りが 3 つ重なっていたので、足りているように見えました。どれがどの道を見ているかを並べると、1 本だけ空いていました。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/observability.md">自己監視の設計</a>の 4 節）。穴はほかにもありました。たとえば、見張りは毎分わざと知らせを鳴らしますが、「鳴りすぎたら黙る」という自分の規則に当たって、7 分後から何も届かなくなる手順でした（<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>監視に限りません。毎晩のバックアップや、毎月の請求のように、静かに動いているはずの物なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>何も届かないとき、それを異常と見るか。</strong>「異常があれば知らせる」だけでは、知らせる側が止まったときも静かです。無事なら合図を送り、途切れたら鳴らします。</li>
+      <li><strong>届いたことを、道の先で確かめているか。</strong>「送りました」は、送った側にしか分からないことです。途中で切れても、送った側からは見えません。</li>
+      <li><strong>最後の 1 つを、だれが見ているか。</strong>見張る機械を足すと、見られていない機械も 1 つ増えます。最後は、鳴るはずの時刻を知っている人が待ちます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>2 つが続けて止まったときだけ、だれも気づきません。めったに起きませんが、止まった見張りや切れた道は、気づかれないまま残ります。次に本体が止まるまで、何か月でもそのままです。</li>
+      <li><strong>どのくらい早く気づくか。</strong>このプログラムには、時計がありません。毎朝の電話だけを工夫 2 に足しても、だれも気づかない順番はなくなります。工夫 3 が要るのは、気づくまでを、次の朝から数分に縮めるためです。</li>
+      <li><strong>1 つの原因で、いくつも止まること。</strong>ここでは、1 つずつ止まります。見張りが本体と同じ場所や同じ鍵に頼っていると、一緒に止まります。文書では、場所も鍵も分けています。</li>
+      <li><strong>人の側の抜け。</strong>当番の人が寝過ごすことや、直したつもりで直っていないことは、入れていません。監視が止まっていることに、お客さんが自分で気づけるように、文書では、選んだ会社へ 1 分ごとに合図を送ることにしました（12 月 24 日）。合図が途切れたら、お客さんの側で鳴ります。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe）。返事が来ないときに、何が分かって、何が分からないのかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../netskope/lab/index.html">社員の通信を全部調べる仕組みが落ちたら、通すか止めるか</a>（Netskope）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k7">分からないことを、「ない」と読む</a>、<a href="../../../docs/breaking/index.html#k11">見張りが、一緒に止まる</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Datadog の設計の資料</a>（約 30 分）。大量のデータの受け取り方と圧縮、アラートの判定、費用の抑え方まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 60 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0062-independent-self-monitoring-path.md">監視する側を分けて置くという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/runbooks/self-monitoring-path-failure.md">見張りの側が止まったときの手順</a>。文書では、外の見張りを canary、合図を心拍、途切れたら鳴る仕組みをデッドマンスイッチと呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Datadog の運営会社とは関係がなく、実際の Datadog の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

@@ -32,7 +32,10 @@ date: 2026-11-15
 | 待ちの置き場から消えた | 同じ署名済みの取引（か最後の置き換え）を流し直す。作り直さない | 同じ |
 | 作り直してよい条件 | この出金のどの取引（元と置き換え）の入力も、この出金のものでない取引に使われ、その取引が 6 承認に届いた | この出金の nonce が、この出金のものでない取引で使われ、その取引が確定した |
 
-- 作り直しは `broadcast` → `signing` の遷移（[ADR-0042](0042-withdrawal-transition-table.md)）で、新しい取引の署名には、前の取引の確かめの記録（使った取引の ID、承認の数）を依頼に添える。`nonce-and-utxo-guard` は自分でノードに照会して同じ条件を確かめる（[ADR-0007](0007-signing-service-and-key-custody.md)）。
+- 作り直しは `broadcast` → `signing` の遷移（[ADR-0042](0042-withdrawal-transition-table.md)）で、新しい取引の署名には、前の取引の確かめの記録（使った取引の ID、承認の数）を依頼に添え、セキュリティと財務の 2 人の承認を要する（[custody-and-keys.md](../architecture/custody-and-keys.md) の DT-POL の P14）。承認する人は、自前のノードと外部の見張りの両方で、条件を自分で確かめる。`nonce-and-utxo-guard` は、承認が揃い、前の取引が境界の記録にある依頼だけを通す。
+
+> 2026-12-23 の注記：もとは「`nonce-and-utxo-guard` は自分でノードに照会して同じ条件を確かめる」とした。署名の境界はノードへの経路を持たない（[ADR-0071](0071-aws-accounts-network-and-egress.md)）ので、照会できない。オンラインの側の「確かめた」だけで通すと、その 1 つの誤りで二重に送る。作り直しは、本システムの鍵で別の署名がされたときにしか起こらず、自動の停止（[ADR-0066](0066-automatic-withdrawal-tripwires.md)）で人が調べているところなので、人の承認にした。
+
 - 本システムの出金の入力が他の取引に使われるのは、本システムの鍵での別の署名しかない。作り直しの条件に当たったら、その事実を侵害の兆しとしてセキュリティに知らせる（[security.md](../architecture/security.md)）。
 - ETH のレーン（[ADR-0043](0043-one-transaction-per-withdrawal-and-fee-table.md)）で前の nonce が詰まると後の取引も止まる。詰まりの判定はレーンの最も古い取引から当てる。
 

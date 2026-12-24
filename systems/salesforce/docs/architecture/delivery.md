@@ -47,7 +47,7 @@ merge queue（夜間の重い組の結果も必須）─▶ squash で main へ
 | `packages/limits/` | 上限の登録簿（`registry.ts`）と計測器 | Dev のテックリード＋QA（計測器の差し込み口はセキュリティの担当も） |
 | `packages/audit/`、`packages/auth/`、`packages/crypto/` | 監査、認証、暗号 | テックリード＋セキュリティの担当 |
 | `services/worker/cross-org/` | 組織の作成、Sandbox の複製、組織の移動、消去 | 同上 |
-| `services/code-runner/`（E13） | 利用者のコードの砂場 | 同上 |
+| `services/code-runner/`（E13） | 利用者のコードのサンドボックス | 同上 |
 | `services/*`（その他）、`packages/*`（その他） | 各領域 | 領域のオーナー |
 | `migrations/` | DB のマイグレーション | Dev のテックリード（RLS の方針はセキュリティの担当も） |
 | `infra/` | IaC | Ops（IAM・KMS・SCP・ネットワークはセキュリティの担当も） |

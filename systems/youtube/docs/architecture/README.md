@@ -147,7 +147,7 @@ flowchart TB
 **E. 著作権の照合**
 
 1. 権利者が参照のファイルを上げる。同じパイプラインで指紋を作り、参照の索引に入れる。他の参照との重なり（所有の衝突）を確かめる。
-2. 動画の指紋（音声は山の組のハッシュ、映像はフレームの知覚ハッシュ）で、参照の索引を引き、時刻のずれの揃いで候補を絞り、区間ごとに確かめる（[ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md)）。
+2. 動画の指紋（音声はピークの組のハッシュ、映像はフレームの知覚ハッシュ）で、参照の索引を引き、時刻のずれの揃いで候補を絞り、区間ごとに確かめる（[ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md)）。
 3. 一致ごとに、参照の方針（地域ごとのブロック・収益化・追跡）を当て、複数の一致を決定表で 1 つの結果にまとめる（ブロックが最も強い）。
 4. 創作者は一致を見て、異議を申し立てられる。権利者が応じなければ一致を外す。権利者は削除の申出に進められる（copyright-claims-and-disputes の領域。法務の L1・L2）。
 
@@ -197,7 +197,7 @@ flowchart TB
 | メンバーシップの販売 | アプリでも買える（範囲は未検証） | MVP は Web だけで売る | アプリの店の規則と法務の L7（[ADR-0056](../decisions/0056-channel-memberships-via-payment-provider.md)） |
 | 反論の通知 | 米国の 10 営業日の手続き | 枠組みだけを作り、既定は無効（`legal.copyright.counter.enabled`） | 日本で持つかは法務の L2（[ADR-0049](../decisions/0049-takedown-cases-counter-notice-and-strikes.md)） |
 | 著作権の strike の再審査の条件 | 未検証 | 再審査は上級の機能の段のチャンネルだけ、開いている再審査 3 件まで | 本システムの値（[ADR-0048](../decisions/0048-claim-dispute-appeal-state-machine-and-deadlines.md)） |
-| 視聴回数の数え方の細部 | エンゲージ ビューのしきい値は非公開 | エンゲージ ビューは 30 秒（30 秒未満の動画は 90%）。同じ組は 24 時間に 4 回まで | 本システムの値（[ADR-0007](../decisions/0007-two-phase-view-counting.md)、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md)） |
+| 視聴回数の数え方の細部 | エンゲージ ビューのしきい値は非公開 | エンゲージ ビューは 30 秒（30 秒未満の動画は 90%）。同じ人の繰り返しには上限を置く（値は公開しない） | 本システムの値（[ADR-0007](../decisions/0007-two-phase-view-counting.md)、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md)） |
 | ヘッダー・キー・ドメイン | 本家の名前を含む | `<Brand>`・`<brand>` | リポジトリ共通の ADR-0006 |
 
 ## 2. 規模の段階
@@ -212,7 +212,7 @@ flowchart TB
 - 配信の量は、平均の配信のビットレートを 2 Mbps（S1。スマートフォンの多い日本の視聴を見込む）、2.2 Mbps（S2）、2.5 Mbps（S3）とし、1 時間の視聴で 0.9〜1.1 GB と見込んだ。同時の視聴のピークは平均の 3.5 倍（S1）、3 倍（S2）、2.5 倍（S3）と見込んだ。
 - 保存は、アップロードの 1 時間あたり平均 6.5 GB（元のファイル 3 GB、H.264 のレンディション 3.2 GB、AV1 は時間の 10% に 2.5 GB）。
 - 視聴の出来事は、1 時間の視聴あたり約 120 件（開始、心拍、切り替え、終了）。
-- **大きな催しは上乗せの山として扱う**（2026-10-10 の統合）。「1 配信の最大 20 万人」の LL-HLS の配信は、20 万 × 3 Mbps ＝ 0.6 Tbps で、平常のピーク 0.3 Tbps に重なる。催しの日の全体のピークを 0.9 Tbps と見込み、CDN の上限と部品の台数はこの値で決める（[capacity.md](capacity.md) の 2.1 節、[ADR-0069](../decisions/0069-load-model-headroom-and-load-tests.md)）。
+- **大きな催しは上乗せのピークとして扱う**（2026-10-10 の統合）。「1 配信の最大 20 万人」の LL-HLS の配信は、20 万 × 3 Mbps ＝ 0.6 Tbps で、平常のピーク 0.3 Tbps に重なる。催しの日の全体のピークを 0.9 Tbps と見込み、CDN の上限と部品の台数はこの値で決める（[capacity.md](capacity.md) の 2.1 節、[ADR-0069](../decisions/0069-load-model-headroom-and-load-tests.md)）。
 - **LL-HLS の要求の量**：低遅延のモードの視聴者 1 人は 0.5 秒ごとにプレイリストの保留・映像の部分・音声の部分の 3 つを取り、6 件/秒になる。20 万人の配信で 120 万件/秒。CloudFront の既定の上限（ディストリビューションごとに 150 Gbps・25 万件/秒）を超えるので、VOD・ライブ・画面と API の 3 つのディストリビューションに分け、上限をそれぞれ申請する（`vod` 0.6 Tbps・50 万件/秒、`live` 1.2 Tbps・250 万件/秒。[ADR-0064](../decisions/0064-accounts-network-and-edge-distributions.md)）。
 - **ライブの平均の配信の数**：S1 のピーク 2,000 配信に対し、平均 400 配信（ピークの 20%）と仮定する（本システムの仮定）。ライブの GPU、アーカイブの保存と変換はこの値に比例する（[capacity.md](capacity.md) の 2.3 節）。
 - 保存の「ライブのアーカイブ 約 7 PB」は、アーカイブの作り直しを条件つきにした後の値である（2.1 節、[ADR-0031](../decisions/0031-dvr-storage-and-live-to-vod.md) の注記）。全部を作り直すと約 21 PB になる。
@@ -322,7 +322,7 @@ CloudFront の公開の価格（月 27 PB で約 0.064 USD/GB）は予算 0.02 U
 | [0005](../decisions/0005-cdn-and-origin-strategy.md) | S1 は CloudFront と Origin Shield と自前の中間のキャッシュ。S2 から複数の CDN と計測による振り分け。S3 で ISP の中のキャッシュを検討。配信の停止は拒否の一覧で 60 秒以内 |
 | [0006](../decisions/0006-live-ingest-and-latency.md) | ライブの取り込みは RTMPS と SRT。GPU で H.264 のラダー。低遅延は LL-HLS（部分 0.5 秒、p95 6 秒）、通常は 2 秒のセグメント。DVR 12 時間。同じセグメントから VOD を作る |
 | [0007](../decisions/0007-two-phase-view-counting.md) | 視聴回数は流れの中の仮の数と、Parquet のバッチの確定の数の 2 段。規則は 1 つのクレート。公開の数は再生の開始で数え、収益はエンゲージ ビュー（30 秒）で数える |
-| [0008](../decisions/0008-fingerprinting-and-match-engine.md) | 音声は対数周波数の山の組のハッシュ、映像は 1 秒 2 枚のフレームの知覚ハッシュ。転置の索引と時刻のずれの投票で照合する。照合の結果が出るまで公開しない |
+| [0008](../decisions/0008-fingerprinting-and-match-engine.md) | 音声は対数周波数のピークの組のハッシュ、映像は 1 秒 2 枚のフレームの知覚ハッシュ。転置の索引と時刻のずれの投票で照合する。照合の結果が出るまで公開しない |
 | [0009](../decisions/0009-single-tenant-and-playable.md) | テナントは 1 つ。本人だけの表は FORCE RLS、チャンネル・権利者の表は持ち主の RLS。見える範囲は `playable()` の 1 つの関数で決める |
 | [0010](../decisions/0010-recommendation-boundary.md) | おすすめは自前の段のパイプライン。ML は取り出しとスコアだけ。安全・年齢・子ども向け・照合・措置の判定を上書きしない |
 
@@ -390,7 +390,7 @@ CloudFront の公開の価格（月 27 PB で約 0.064 USD/GB）は予算 0.02 U
 | [monetization-and-payouts.md](monetization-and-payouts.md) | 収益化の条件、広告の枠と外部の広告サーバー、メンバーシップ、メンバー限定、台帳と分配、照合の収益の分け方、支払い（法務の L7） | 0055、0056、0057、0058 | QA、PM | E14 |
 | [accounts-and-safety.md](accounts-and-safety.md) | アカウント、認証、年齢、創作者の確認（長い動画のアップロード）、権利者の審査、不正なアカウント、侵害の繰り返しの措置（法務の L1・L3・L10） | 0059、0060、0061 | セキュリティ | E6、E9 |
 | [security.md](security.md) | 脅威モデル、ストリームキーと署名、暗号化と鍵、運用者の参照、開示の請求の手順（法務の L10）、外への送信 | 0062、0063 | セキュリティ | E1、E15 |
-| [data-model.md](data-model.md) | データモデルの正本：規約（ID、RLS、金額、バージョン、分割と保持、暗号化）、141 表の目録と ER 図（[data-model/](data-model/) の 14 本）、Aurora の外の置き場所と形式（[stores.md](data-model/stores.md)・[formats.md](data-model/formats.md)）、横断の不変条件 | なし（各領域の ADR を参照する） | QA | 全 Epic |
+| [data-model.md](data-model.md) | データモデルの正本：規約（ID、RLS、金額、バージョン、分割と保持、暗号化）、142 表の目録と ER 図（[data-model/](data-model/) の 14 本）、Aurora の外の置き場所と形式（[stores.md](data-model/stores.md)・[formats.md](data-model/formats.md)）、横断の不変条件 | なし（各領域の ADR を参照する） | QA | 全 Epic |
 | [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、メディアの面のプール（CPU の Spot、GPU、NVMe）、MSK、CDN の構成、DR（大阪）、段階を上げる基準 | 0064、0065、0066 | Ops | E1、E15 |
 | [observability.md](observability.md) | 自己監視、QoE と CDN の指標、パイプラインの段の時刻、見張りの動画と見張りのライブ、SLI | 0067、0068 | Ops | E1、E15 |
 | [capacity.md](capacity.md) | 負荷のモデル（アップロード、符号化、配信、ライブ、出来事、照合）、部品ごとの必要量、費用のモデルの単価、負荷試験、急な人気の模型 | 0069 | Ops | E15 |

@@ -1,13 +1,13 @@
 # Security: Shopify
 
-脅威モデル（テーマとアプリによるチェックアウトのスキミング、悪意のあるアプリ、クレデンシャルスタッフィング、チェックアウトでのカードテスト、ボットの購入、砂場の脱出、Webhook などからの SSRF、Admin API でのデータの持ち出し）、ストアフロント・チェックアウト・管理画面の CSP、暗号化と鍵の配置、データの区分と保持と削除（法務の確認待ち L3 の枠）、PCI DSS の範囲の境界、社内の運用者のアクセス、脆弱性の管理とインシデントへの対応を決める。
+脅威モデル（テーマとアプリによるチェックアウトのスキミング、悪意のあるアプリ、クレデンシャルスタッフィング、チェックアウトでのカードテスト、ボットの購入、サンドボックスの脱出、Webhook などからの SSRF、Admin API でのデータの持ち出し）、ストアフロント・チェックアウト・管理画面の CSP、暗号化と鍵の配置、データの区分と保持と削除（法務の確認待ち L3 の枠）、PCI DSS の範囲の境界、社内の運用者のアクセス、脆弱性の管理とインシデントへの対応を決める。
 
-前提となる決定は、カード番号に触れないこと（[ADR-0006](../decisions/0006-payments-via-providers.md)）、ショップの分離（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）、テーマの言語の安全（[ADR-0007](../decisions/0007-theme-language-design.md)）、関数の砂場（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）、Admin API の費用の上限（[ADR-0009](../decisions/0009-admin-api-graphql-and-cost-limits.md)）、スコープと保護のデータ（[ADR-0055](../decisions/0055-scopes-and-protected-customer-data.md)）、ストアフロントのスクリプトと CSP（[ADR-0048](../decisions/0048-storefront-scripts-csp-and-external-transmission.md)）、Webhook の egress（[ADR-0062](../decisions/0062-webhook-egress-and-payload-custody.md)）、ボット対策（[ADR-0026](../decisions/0026-bot-defense-and-purchase-limits.md)）。この文書で決めたことは次の ADR にある。
+前提となる決定は、カード番号に触れないこと（[ADR-0006](../decisions/0006-payments-via-providers.md)）、ショップの分離（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）、テーマの言語の安全（[ADR-0007](../decisions/0007-theme-language-design.md)）、関数のサンドボックス（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）、Admin API の費用の上限（[ADR-0009](../decisions/0009-admin-api-graphql-and-cost-limits.md)）、スコープと保護のデータ（[ADR-0055](../decisions/0055-scopes-and-protected-customer-data.md)）、ストアフロントのスクリプトと CSP（[ADR-0048](../decisions/0048-storefront-scripts-csp-and-external-transmission.md)）、Webhook の egress（[ADR-0062](../decisions/0062-webhook-egress-and-payload-custody.md)）、ボット対策（[ADR-0026](../decisions/0026-bot-defense-and-purchase-limits.md)）。この文書で決めたことは次の ADR にある。
 
 | ADR | 決定 |
 | --- | --- |
 | [0066](../decisions/0066-encryption-and-key-layout.md) | 鍵はポッドごと・用途ごとの KMS の鍵に分ける。買い手の個人のデータの列と、事業者の決済の提供者の認証の情報は、ポッドの DB に KMS の封筒の暗号（AES-256-GCM、データの鍵はポッド・月ごと）で置き、Secrets Manager はシステムの秘密だけに使う。完全一致の検索は、ショップごとに派生した鍵の HMAC の索引で行う。少ない回数の署名は KMS の非対称の鍵、多い回数の HMAC はメモリーに置く鍵（7 日で入れ替え）にする |
-| [0067](../decisions/0067-checkout-script-integrity-and-card-testing.md) | チェックアウトのページはテーマで描かず、テーマ・アプリ・事業者のスクリプトを載せない。CSP は応答ごとの `nonce` と `strict-dynamic` なしの配信元の一覧（本システムの資産と、選んだ決済の提供者だけ）で強制する。アプリの計測は、DOM に触れない砂場の iframe へ事象だけを渡す。スクリプトの目録と変化の検出を見張りで回す。カードテストは、チェックアウト・IP・ショップの単位の支払いの試みの上限と、拒否の率の急増での自動のチャレンジで抑え、提供者の不正の検出と重ねる |
+| [0067](../decisions/0067-checkout-script-integrity-and-card-testing.md) | チェックアウトのページはテーマで描かず、テーマ・アプリ・事業者のスクリプトを載せない。CSP は応答ごとの `nonce` と `strict-dynamic` なしの配信元の一覧（本システムの資産と、選んだ決済の提供者だけ）で強制する。アプリの計測は、DOM に触れないサンドボックスの iframe へ事象だけを渡す。スクリプトの目録と変化の検出を見張りで回す。カードテストは、チェックアウト・IP・ショップの単位の支払いの試みの上限と、拒否の率の急増での自動のチャレンジで抑え、提供者の不正の検出と重ねる |
 | [0068](../decisions/0068-data-classes-retention-and-operator-access.md) | データを 5 つの区分（カード・買い手の個人・事業者の業務・認証の情報・運用の計測）に分け、区分ごとに置き場所・暗号・ログへの出し方・保持の既定を決める。保持の期限は表（`retention_policies`）で持ち、法務の結論で表を変える。社内の運用者は、ショップのデータへの常のアクセスを持たず、2 人の承認の時間つきの入口と、事業者の許可したサポートのアクセスだけを使う |
 
 アカウントとネットワークは [infrastructure.md](infrastructure.md)、スタッフの認証と監査ログは [merchant-admin-and-staff.md](merchant-admin-and-staff.md)、セキュリティの事象の計測は [observability.md](observability.md) にある。
@@ -19,7 +19,7 @@
 | カード番号が本システムに入らない | サーバー・ログ・DB・トレースの走査で、Luhn を通る 13〜19 桁の値 0（[ADR-0006](../decisions/0006-payments-via-providers.md)） |
 | チェックアウトのページに、許可していないスクリプトが載らない | 見張りのスクリプトの目録の不一致 0、CSP の違反の報告の急増の検出 |
 | 他のショップのデータが出ない | NFR-008、K8 |
-| 砂場の外への到達 0 | K9、[quality.md](../quality.md) の 2.2.1 節 F |
+| サンドボックスの外への到達 0 | K9、[quality.md](../quality.md) の 2.2.1 節 F |
 | 外部のペンテストの High 以上 0 | E18 の合否 |
 | 個人のデータのログへの混入 0 | ログの走査（[observability.md](observability.md) の 2 節） |
 
@@ -40,9 +40,9 @@ flowchart TB
         waf["WAF・Bot Control・CloudFront Functions"]
     end
     subgraph pod["ポッド"]
-        sf["storefront-renderer<br/>（Loom の砂場）"]
+        sf["storefront-renderer<br/>（Loom のサンドボックス）"]
         co["checkout"]
-        fr["function-runner<br/>（Wasmtime の砂場、別のコンテナ）"]
+        fr["function-runner<br/>（Wasmtime のサンドボックス、別のコンテナ）"]
         api["admin-api（スコープ・権限・費用）"]
         db[("Aurora（FORCE RLS、暗号化した列）")]
     end
@@ -84,7 +84,7 @@ flowchart TB
   - チェックアウトのページ（`/checkouts/…`）はテーマで描かない。テーマ・アプリの埋め込み・事業者の追加の配信元のスクリプトを載せない。見た目の変更は、ショップの設定（色、ロゴ、文言）と関数（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)）だけ。
   - CSP は応答ごとの `nonce`（チェックアウトはキャッシュしない）と配信元の一覧（本システムの資産の CDN、選んだ提供者のドメイン）で強制する（4 節）。
   - カードの入力は提供者の iframe だけ（[ADR-0006](../decisions/0006-payments-via-providers.md)）。同じ起点の制約で、ページのスクリプトは iframe の中を読めない。
-  - アプリの計測（購入の完了の事象など）は、チェックアウトのページの砂場の iframe（`sandbox="allow-scripts"`、別の起点、`connect-src` はアプリの登録した送信先だけ）に、事象のデータ（スコープと保護のデータの範囲）を `postMessage` で渡す。iframe の中のスクリプトはページの DOM に触れない。外部送信の公表の扱いは法務の確認待ち（L6）。
+  - アプリの計測（購入の完了の事象など）は、チェックアウトのページのサンドボックスの iframe（`sandbox="allow-scripts"`、別の起点、`connect-src` はアプリの登録した送信先だけ）に、事象のデータ（スコープと保護のデータの範囲）を `postMessage` で渡す。iframe の中のスクリプトはページの DOM に触れない。外部送信の公表の扱いは法務の確認待ち（L6）。
   - 見張り（`canary`）が 5 分ごとにチェックアウトのページを描き、読み込んだスクリプトの URL とハッシュの目録を、リリースの目録と比べる（[observability.md](observability.md) の 5 節）。
 - **ストアフロント**は事業者の自由度を残す。ADR-0048 の CSP（配信元の一覧とインラインのハッシュ）で、許可していない配信元を止める。ストアフロントにカードの入力はない。
 
@@ -95,7 +95,7 @@ flowchart TB
 | 必要以上のスコープを取る | 公開のアプリの審査（スコープの最小、保護のデータの理由）。導入の画面でスコープと保護のデータを項目ごとに示す（[ADR-0055](../decisions/0055-scopes-and-protected-customer-data.md)） |
 | 顧客のデータを大量に読む | 費用の上限、一括の操作は同時に 1 つ、保護のデータの読み出しの量の見張り（3.8 節） |
 | トークンの盗難・流出 | 1 時間のアクセストークン、入れ替えるリフレッシュトークンと再利用の検出（[ADR-0054](../decisions/0054-oauth-install-and-expiring-tokens.md)）、公開のリポジトリの走査の通報の口 |
-| 関数で悪さをする | 砂場（3.6 節） |
+| 関数で悪さをする | サンドボックス（3.6 節） |
 | アプリの埋め込みで管理画面を騙す | iframe と定めたブリッジだけ、承認の画面は本システムが描く（[ADR-0056](../decisions/0056-admin-embedding-and-session-tokens.md)） |
 | 発覚した後の止め方 | `ops.app_suspended`（アプリごと）で、トークン・Webhook・関数・埋め込みを全ショップで止める（`app-registry` から P5 で配る、5 分以内）。導入したショップに知らせる |
 
@@ -127,9 +127,9 @@ flowchart TB
 - [flash-sales-and-queueing.md](flash-sales-and-queueing.md) と [ADR-0026](../decisions/0026-bot-defense-and-purchase-limits.md)（WAF・入口のチャレンジ・許可証・1 人あたりの上限の 4 層）。この文書は WAF の配置だけを持つ（[infrastructure.md](infrastructure.md) の 3 節）。
 - WAF の Bot Control は、費用（要求あたりの課金）を抑えるため、キャッシュに当たる経路でなく、チェックアウト・カート・待合室の入口・ログインの経路に絞る（範囲を絞る文。[capacity.md](capacity.md) の 6 節）。
 
-### 3.6 砂場の脱出
+### 3.6 サンドボックスの脱出
 
-| 砂場 | 守り | 脱出したときの影響を小さくする |
+| サンドボックス | 守り | 脱出したときの影響を小さくする |
 | --- | --- | --- |
 | テーマ（Loom） | 副作用のない IR、上限、`eval` の禁止（[ADR-0007](../decisions/0007-theme-language-design.md)） | レンダラーはポッドの読み出しの写しだけを読む DB のロール（RLS の中）。秘密を持たない |
 | 関数（Wasmtime） | WASI なし、殻の輸入だけ、燃料とメモリーの上限、署名した機械語（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)） | `function-runner` のコンテナは root でない利用者、読み出しだけのルートのファイルシステム、Linux の権能をすべて落とす、IAM はモジュールの S3 の読み出しだけ、環境変数に秘密なし。同じタスクの `checkout` とはネットワークの名前空間を共有する（Fargate の awsvpc）ので、`checkout` の DB の資格情報はコンテナの環境でなく、`checkout` のプロセスだけが Secrets Manager から読む |
@@ -163,7 +163,7 @@ flowchart TB
 
 - [ADR-0003](../decisions/0003-tenancy-and-rls.md) の RLS、キャッシュの鍵（[ADR-0050](../decisions/0050-edge-cache-keys-and-generations.md)）、漏れの経路の表（[quality.md](../quality.md) の 2.2.1 節 G）。この文書は、漏れの疑いへの対応（10 節）を持つ。
 
-### 3.10 社内の運用者と供給網
+### 3.10 社内の運用者とサプライチェーン
 
 - 運用者は 8 節の入口だけを使う。
 - 依存の検査（ライセンス、既知の脆弱性、本家の実装の禁止。[delivery.md](delivery.md) の 2 節）、コンテナのイメージの署名と ECR の走査（Amazon Inspector）、CI の OIDC の短い資格情報（長い鍵を持たない）。
@@ -176,8 +176,8 @@ ADR-0067、[ADR-0048](../decisions/0048-storefront-scripts-csp-and-external-tran
 | ページ | `script-src` | `frame-src` | `connect-src` | `frame-ancestors` | その他 |
 | --- | --- | --- | --- | --- | --- |
 | ストアフロント（キャッシュする） | `'self'`、資産の CDN、アプリの埋め込みの配信元、事業者の許可の一覧、インラインのハッシュ（ADR-0048） | 動画の配信元の許可の一覧 | 島の経路、許可の一覧 | `'self'` | `nonce` を使わない |
-| チェックアウト（キャッシュしない） | `'nonce-<応答ごと>'`、資産の CDN、選んだ提供者のスクリプトの配信元 | 選んだ提供者、アプリの計測の砂場の起点 | `'self'`、提供者の API | `'none'` | `form-action 'self'` と提供者、`base-uri 'none'`、`require-trusted-types-for 'script'` |
-| アプリの計測の砂場 | 砂場の起点の資産、アプリの登録した計測の配信元 | なし | アプリの登録した送信先 | チェックアウトの起点だけ | `sandbox allow-scripts` |
+| チェックアウト（キャッシュしない） | `'nonce-<応答ごと>'`、資産の CDN、選んだ提供者のスクリプトの配信元 | 選んだ提供者、アプリの計測のサンドボックスの起点 | `'self'`、提供者の API | `'none'` | `form-action 'self'` と提供者、`base-uri 'none'`、`require-trusted-types-for 'script'` |
+| アプリの計測のサンドボックス | サンドボックスの起点の資産、アプリの登録した計測の配信元 | なし | アプリの登録した送信先 | チェックアウトの起点だけ | `sandbox allow-scripts` |
 | 管理画面 | `'self'` | 導入したアプリの起点（[ADR-0056](../decisions/0056-admin-embedding-and-session-tokens.md)） | `https://*.<brand>.<domain>` | `'none'` | — |
 
 - 違反の報告は `report-to` で受け、ショップ・ページの種類ごとに数える（報告の本文は保存しない）。チェックアウトの違反は 1 件から Ops に知らせる。
@@ -308,7 +308,7 @@ ADR-0068。
 | コンテナのイメージの走査（Inspector） | push と日次 |
 | Wasmtime のセキュリティの更新 | 7 日以内（[ADR-0008](../decisions/0008-extension-sandbox-wasm.md)） |
 | 外部のペンテスト（テーマ、関数、API、チェックアウト、管理画面） | E18 と年 1 回。High 以上 0 で GA |
-| 砂場の脱出の試験、テーマのファジング | PR・夜間（[quality.md](../quality.md) の 2.2.1 節 E・F） |
+| サンドボックスの脱出の試験、テーマのファジング | PR・夜間（[quality.md](../quality.md) の 2.2.1 節 E・F） |
 | 脆弱性の報告の窓口 | GA の時に公開（`security.txt`）。報奨の制度は GA の後に検討 |
 
 ## 10. インシデントへの対応
@@ -318,10 +318,11 @@ ADR-0068。
 | 他のショップのデータの露出の疑い | エッジのキャッシュの全消去（世代の全上げ）、該当の経路のフラグの停止、`tenant-leak-response.md` |
 | チェックアウトのスクリプトの目録の不一致 | 該当のショップのチェックアウトを止める（`ops.checkout_enabled`）、変更の出どころ（監査ログ）を調べる |
 | アプリの悪用 | `ops.app_suspended`、トークンの全取り消し |
-| スタッフのアカウントの乗っ取り | セッションとトークンの取り消し、所有者への連絡、監査ログの抽出 |
+| スタッフのアカウントの乗っ取り | アカウントを `locked` にし、ショップへの入場を止め、セッションとトークンを取り消し、所有者に連絡する。監査ログで、その人が足したもの（パスキー、招待したスタッフと協力者、入れたアプリ、Webhook、決済の設定の変更）を抜き出し、所有者が残すと言ったものだけを残してから、最後に `active` と入場を戻す |
 | カードテストの急増 | チャレンジの延長、提供者への連絡、事業者への連絡 |
 | 鍵の漏えいの疑い | 鍵の入れ替え（許可証の鍵、Webhook の秘密、署名の鍵の順）、影響の範囲の抽出 |
 
+- スタッフのアカウントの乗っ取りの行は、2026-12-24 に、見直しと再開の順を足した。前は、セッションとトークンの取り消しと、監査ログの抽出だけだった。足されたパスキーや、招待されたスタッフが残り、また入られた（使い捨てのモデルで確かめた）。
 - 漏えいの報告（個人情報保護委員会・本人への通知）の要否の判断と期限は法務の確認待ち（L3）。対応の中で、影響を受けたショップ・買い手の ID の一覧を、ID と数だけで作る手順を持つ。
 
 ## 11. テストと性質
@@ -354,7 +355,7 @@ ADR-0068。
 ### 決定（2026-10-10、既定案）
 
 - **鍵**：ポッド・用途ごとの KMS の鍵、列の封筒の暗号、事業者の認証の情報も DB の封筒の暗号（ADR-0066）。
-- **チェックアウト**：テーマとアプリのスクリプトを載せない、`nonce` の CSP、計測は砂場の iframe（ADR-0067）。
+- **チェックアウト**：テーマとアプリのスクリプトを載せない、`nonce` の CSP、計測はサンドボックスの iframe（ADR-0067）。
 - **カードテスト**：チェックアウト・セッション・IP・ショップの 4 つの上限と自動のチャレンジ（ADR-0067）。
 - **データ**：5 つの区分、保持は表で持つ（ADR-0068）。
 - **運用者**：常のアクセスなし、2 人の承認の break-glass、事業者の許可のサポートのアクセス（ADR-0068）。

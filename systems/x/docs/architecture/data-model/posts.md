@@ -146,6 +146,7 @@ erDiagram
   - `(in_reply_to_post_id, author_id)` — 会話の段 2・3（閲覧者とフォロー中の人の返信）。
   - `(quoted_post_id, id) WHERE quoted_post_id IS NOT NULL` — 引用の一覧と数の照合。
   - `(state, deleted_at) WHERE state = 'deleted'` — 保持の後の物理の削除のジョブ。
+  - `(updated_at) WHERE state_version > 1` — 作った後に状態が変わった投稿。検索の索引をスナップショットから戻す時に、その後の変更を引く（[infrastructure.md](../infrastructure.md) の 7.5 節）。`updated_at` は下のトリガーが入れる。
 - CHECK：
   - `kind IN ('post','reply','quote','repost')`、`state IN ('active','deleted','purged')`、`reply_policy IN ('everyone','following','mentioned')`
   - `(kind = 'reply') = (in_reply_to_post_id IS NOT NULL)`、`(kind = 'reply') = (in_reply_to_user_id IS NOT NULL)`
@@ -155,7 +156,7 @@ erDiagram
   - `text IS NOT NULL OR kind = 'repost' OR state = 'purged'`、`octet_length(text) <= 4096`
   - `state <> 'deleted' OR deleted_at IS NOT NULL`、`(state = 'purged') = (purged_at IS NOT NULL)`
   - `cardinality(mod_geo) = 0 OR mod_flags & 16 <> 0`
-- トリガー：`state`・`mod_flags`・`mod_geo` を変えて `state_version` を上げない更新を拒む。`state_version` を下げる更新を拒む（[ADR-0009](../../decisions/0009-post-state-tombstones-and-state-cache.md)）。`purged` から他への遷移を拒む。
+- トリガー：更新のたびに `updated_at` を入れる。`state`・`mod_flags`・`mod_geo` を変えて `state_version` を上げない更新を拒む。`state_version` を下げる更新を拒む（[ADR-0009](../../decisions/0009-post-state-tombstones-and-state-cache.md)）。`purged` から他への遷移を拒む。
 - 更新の権限：`post` は `state`・`deleted_at`・`state_version`・`has_media` だけ、`ts` は `mod_flags`・`mod_geo`・`state_version` だけ、`retention` は `purged` への遷移と中身の列を NULL にすることだけ。
 - 分割：S1 は `id` の範囲で月ごと（月の初めの時刻から境の `tid` を計算する。`tid_month_start(ts)`）。pg_partman で 3 か月先まで作る。S2 は 1,024 の論理の分割（`xxHash64(id) mod 1024`）を `post_shard_map` で物理のクラスタへ（[ADR-0010](../../decisions/0010-post-table-partitioning-s2.md)）。
 - 保持：作者の削除・`removed` の後は墓石。`purged` にする時期は **法務の L8 の確認待ち**（既定 30 日を仮に置き、ジョブは止めておく）。`legal_holds` の対象は `purged` にしない。`purged` は本文・抜き出し・メディアの参照を消し、`id`・`author_id`・`kind`・`state`・時刻を残す。

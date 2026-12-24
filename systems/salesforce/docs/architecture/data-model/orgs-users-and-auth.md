@@ -28,6 +28,7 @@ erDiagram
         text kind "production sandbox trial developer"
         text edition
         text status
+        jsonb stops "one entry per cause"
         boolean migrating
         smallint shard_no
         text my_domain UK
@@ -62,6 +63,7 @@ erDiagram
         uuid manager_id FK
         text license
         text status
+        jsonb stops "one entry per cause"
         boolean sso_bypass
     }
     auth_users {
@@ -141,8 +143,9 @@ erDiagram
 | `name` | `text` | NOT NULL | — | 組織の表示の名前 |
 | `kind` | `text` | NOT NULL | — | `production`・`sandbox`・`trial`・`developer` |
 | `edition` | `text` | NOT NULL | — | `starter`・`pro`・`enterprise`・`unlimited`・`developer`（4 節） |
-| `status` | `text` | NOT NULL | `'provisioning'` | `provisioning`・`active`・`read_only`・`suspended`・`deleting` |
-| `migrating` | `boolean` | NOT NULL | `false` | 組織の移動の書き込みの止めの間だけ真（503 `ORG_MIGRATING`。[ADR-0056](../../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
+| `status` | `text` | NOT NULL | `'provisioning'` | `provisioning`・`active`・`deleting` |
+| `stops` | `jsonb` | NOT NULL | `'[]'` | 止める理由を 1 件ずつ（`effect` は `read_only`・`suspended`。[data-model.md](../data-model.md) の 3.12 節） |
+| `migrating` | `boolean` | NOT NULL | `false` | 組織の移動の書き込みの止めの間だけ真。移動の後、元のクラスタでは真のまま（503 `ORG_MIGRATING`。[ADR-0056](../../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
 | `shard_no` | `smallint` | NOT NULL | — | 作成時に決め、変えない（[ADR-0010](../../decisions/0010-record-tables-partitioning-and-pivots.md)） |
 | `region` | `text` | NOT NULL | `'ap-northeast-1'` | |
 | `my_domain` | `text` | NOT NULL | — | `<org>.my.<brand>.<domain>` の `<org>`（3〜40 文字）。Sandbox は `<org>--<sandbox>` |
@@ -226,7 +229,8 @@ erDiagram
 | `role_id` | `uuid` | NULL | — | → `roles`。空なら階層の外 |
 | `manager_id` | `uuid` | NULL | — | → `users`。承認の `manager_of_submitter` |
 | `license` | `text` | NOT NULL | — | `full`・`platform`・`integration` |
-| `status` | `text` | NOT NULL | `'invited'` | `invited`・`active`・`frozen`・`deactivated` |
+| `status` | `text` | NOT NULL | `'invited'` | `invited`・`active`・`deactivated` |
+| `stops` | `jsonb` | NOT NULL | `'[]'` | 凍結の理由を 1 件ずつ（`effect` は `frozen`。[data-model.md](../data-model.md) の 3.12 節） |
 | `locale`・`timezone` | `text` | NULL | — | 空なら組織の既定 |
 | `federation_id` | `text` | NULL | — | IdP の `NameID`・`sub` |
 | `is_integration` | `boolean` | NOT NULL | `false` | 連携の利用者（`license = integration` の時だけ真） |

@@ -4,7 +4,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 
 ## 1. Valkey の鍵
 
-クラスタモード。S1 は 2 シャード × 主 1・写し 1。鍵のハッシュの札 `{…}` でシャードを決める。どの鍵も失ってよい（正本にしない）。名前の正本はこの表（[design-log.md](../design-log.md) の「2026-10-10：統合」の「名前の揃え」）。
+クラスタモード。S1 は 2 シャード × 主 1・写し 1。鍵のハッシュタグ `{…}` でシャードを決める。どの鍵も失ってよい（正本にしない）。名前の正本はこの表（[design-log.md](../design-log.md) の「2026-10-10：統合」の「名前の揃え」）。
 
 | 鍵 | 中身 | 期限 | 書き手 | 失ったとき |
 | --- | --- | --- | --- | --- |
@@ -15,8 +15,8 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | `quote:{quote_id}` | 見積もりの写し（正本は `quotes`） | 15 分 | `pricing` | core から読む |
 | `claim:{listing_id}:{check_in}` | 熱い日付の先着の印（値は試みの ID） | 15 秒（`SET NX PX 15000`） | `booking` | リスティングごとの同時実行の上限 4 で DB へ |
 | `idem:{guest_id}:{key}` | 同じ冪等キーの合流 | 60 秒 | `booking` | DB の一意で 1 回に収まる |
-| `sess:{token_hash}` | セッションの写し（利用者、端末、強さ、ログインの時刻、ホストのアカウントの成員の一覧） | 15 分 | `identity` | core の読み出しの写し |
-| `pmstok:{hash}` | PMS のトークンの写し（同意、範囲、リスティングの集合） | 60 秒 | `partner-api` | core の読み出しの写し |
+| `sess:{token_hash}` | セッションの写し（利用者、端末、強さ、ログインの時刻、ホストのアカウントの成員の一覧）。作る間は「作りかけ」の印（5 秒。[accounts.md](../accounts.md) の 5.2 節） | 15 分 | `identity` | 作り直す。Valkey が使えない間は core の読み出しの写し |
+| `pmstok:{hash}` | PMS のトークンの写し（同意、範囲、リスティングの集合）。作り方は `sess:` と同じ | 60 秒 | `partner-api` | 同上 |
 | `vel:{kind}:{key}` | T&S の速さの数（端末、支払いの手段、IP の帯ごとの仮押さえ・見積もり・失敗） | 窓の長さ | `trust-safety`、`booking` | 数え直す（信号が一時に弱まる） |
 | `rl:api:{actor}`、`rl:pms:{app_id}:{host_account_id}`、`rl:pms:{app_id}`、`rl:otp:{target_hmac}`、`rl:otp_ip:{ip_prefix}` | 速さの上限のトークンバケット | 窓の長さ | 各入口 | タスクごとの上限で絞る（緩めない） |
 | `thread:{thread_id}`（pub/sub） | メッセージの更新の合図 | — | `messaging` | 端末が引き直す |
@@ -90,7 +90,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | `records` | `payments/inbox/<provider>/<yyyy>/<mm>/<dd>/<event_id>.json`、`statements/<source>/<statement_date>/<file_id>`、`bank/zengin/<business_day>/<batch_id>.txt`、`partitions/<cluster>/<table>/<yyyy-mm>.parquet` | 接頭辞ごとの SSE-KMS（`kms-core`・`kms-ledger`） | 10 年 | inbox の本文、外部の明細、全銀の形式のファイル、古い区切りの写し |
 | `opensearch-snapshots` | OpenSearch の形 | SSE-KMS | 1 時間ごと、14 日。大阪へ写す | 索引のスナップショット |
 | `ml-models` | `<model>/<version>/…` | SSE-KMS | モデルの登録簿の規則 | 推論のモデル |
-| log-archive の `audit` | `audit/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | SSE-KMS（`kms-audit`）、Object Lock（コンプライアンスのモード） | 7 年 | 鎖つきの監査の束 |
+| log-archive の `audit` | `audit/<stream>/<yyyy>/<mm>/<dd>/<batch>.jsonl.gz` | SSE-KMS（`kms-audit`）、Object Lock（コンプライアンスのモード） | 7 年 | 鎖つきの監査のまとまり |
 
 - バケットの名前は D-10 で揃えた（領域の文書の `listing-uploads`・`listing-photos`・`ical-export` を直した）。
 - 個人のデータを含むバケット（`message-attachments`・`registry`・`claims`・`exports`・`records`）は、バケットの政策で持ち主のサービスの役割だけに読み書きを許す。
@@ -99,7 +99,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 
 ### 4.1 `listings_v<n>`（別名 `listings`）
 
-文書はリスティングごとに 1 つ、ID は `listing_id`。`version_type=external_gte`、`version=search_version` で書く。`listingVisible()` の行 3〜9 で `hidden` の件は入れない。正確な位置を入れない。
+文書はリスティングごとに 1 つ、ID は `listing_id`。`version_type=external_gte`、`version=search_version` で書く。検索に出さない件（`listingVisible()` の行 3・6・7・8・10）は、`search_version` と `hidden: true` だけの文書にし、1 日後に消す（[search-and-ranking.md](../search-and-ranking.md) の 4.4 節）。正確な位置を入れない。
 
 ```json
 {
@@ -107,6 +107,7 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
     "dynamic": "strict",
     "properties": {
       "search_version":   { "type": "long" },
+      "hidden":           { "type": "boolean" },
       "calendar_version": { "type": "long" },
       "approx_point":     { "type": "geo_point" },
       "municipality_code":{ "type": "keyword" },
@@ -215,9 +216,12 @@ Valkey の鍵、空室の写しと料金の写しの二進の形、S3 のバケ�
 | キュー | 種類 | 作る側（話題 × 種類） | 消費者 | 備考 |
 | --- | --- | --- | --- | --- |
 | `ledger-events.fifo` | FIFO（グループ = 予約の ID か送金・請求の ID） | `reservation.confirmed`・`cancelled`・`altered`・`payout_release_due`、`payment.succeeded`・`refund.succeeded`、`chargeback.*`、`claim.*` | `ledger` | 予約ごとの順序。遅れた 2 つ目の決着は主キーで拒む |
+| `booking-events` | 標準 | `payment.succeeded`・`payment.failed`・`payment.action_required` | `booking` | 予約・変更・損害の請求の遷移の関数に渡す。重なっても、順番が入れ替わっても、決定表が同じ結果にする |
+| `payments-events` | 標準 | `ledger.refund_due`、`reservation.payment_unapplied` | `payments` | 返金の依頼。冪等キーは決着の番号ごと・試行ごと |
 | `search-index` | 標準 | `listing.*`、`listing.calendar_changed`、料金、順位の材料 | `search-indexer` | 500ms まとめて書く |
-| `search-index-priority` | 標準 | `listing.state_changed`、措置、届出の失効 | `search-indexer` | `hidden` を p99 60 秒で消す |
+| `search-index-priority` | 標準 | `listing.state_changed`（ホストの停止と解除、届出の変化では、対象の全リスティングに 1 つずつ） | `search-indexer` | 出さない件に p99 60 秒で印を付ける |
 | `availability-cache` | 標準 | `listing.calendar_changed`、料金 | `availability-cache-writer` | |
+| `identity-events`・`partner-events` | 標準 | `session.revoked`・`account.locked`、`grant.revoked` | `identity`・`partner-api` | 取り消したトークンの鍵（`sess:`・`pmstok:`）を、もう一度消す |
 | `ical-fetch` | 標準 | `ical-scheduler` | `ical-fetcher`（`untrusted-egress`） | 本文にアドレスの暗号文（D-30） |
 | `ical-apply.fifo` | FIFO（グループ = `listing_id`） | `ical-fetcher` | `ical-sync` | 泊の区間と予定の鍵のハッシュ |
 | `media-processing` | 標準 | S3 の `photos-incoming` の作成の事象 | `media-processor` | |

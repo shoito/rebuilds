@@ -25,6 +25,9 @@ date: 2026-10-10
 - 挿入が排他の制約に当たったら、区間から重なる行の `block_span` を引いた片を `ical_block` で入れ、重なりごとに `calendar_conflicts` に 1 行を書く。
 - DT-ICS-001：`reservation` → `double_booking`（ホストへプッシュとメール、運用の待ち行列）。ただし予約の泊とちょうど同じで書き出していた予約なら `possible_echo`。`hold` → `pending`（知らせない）。`request` → `request_overlap`（ホストに断れることを知らせる）。ブロック → `covered`。他の取り込み → 両方が外部の予約なら `external_double_booking`、他は `covered`。
 - 相手の行が外れた事象と、同じ取り込みの次の書き込みで、区間の欠けを埋め直し、埋まった重なりを閉じる。相手が `hold` から `reservation` になったら深刻さを上げる。
+- 相手の行が外れてから埋め直すまでの間、開いた食い違いのある夜の予約を `claimStay` が断る（`overlap_ical`）。
+> 2026-12-23 の注記：上の行を足した。埋め直しは outbox の後なので、それまでの間、外で売れたと知っている夜が空いて見え、次のゲストに売れた（[calendar-sync.md](../architecture/calendar-sync.md) の 6.4 節）。
+
 - 取り込みは本システムの行を外さない。
 
 ### 他の案を選ばなかった理由

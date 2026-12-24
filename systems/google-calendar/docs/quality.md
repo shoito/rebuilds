@@ -75,7 +75,7 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 **B. tzdb の更新の試験**
 
-- **バージョンの差分の試験**：2 つの tzdb のバージョン（旧・新）の組を固定して持つ。合成の予定（`zoned`・`floating`・`date`、繰り返しと単発、会議室の予約とリマインダーつき）を旧のバージョンで作り、新のバージョンに上げて再計算のジョブを動かし、次を確かめる。
+- **バージョンの差分の試験**：2 つの tzdb のバージョン（旧・新）の組を固定して持つ。合成の予定（`zoned`・`floating`・`date`、繰り返しと単発、別のゾーンへ動かした 1 回、系列の終わりより後ろへ動かした 1 回、会議室の予約とリマインダーつき）を旧のバージョンで作り、新のバージョンに上げて再計算のジョブを動かし、次を確かめる。
   - 壁時計の時刻と TZID が変わらない。
   - 派生の UTC の瞬間が新のバージョンの規則に合い、`tzdata_version` が新のバージョンになる。
   - 展開の索引、会議室の予約の行、リマインダーの桶が直っている。
@@ -84,14 +84,25 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 - **過去の改正の集まり**：tzdb の NEWS に記録された過去の改正の種類（夏時間の廃止、恒久的なオフセットの変更、日付の飛び越し、宗教の行事の期間の夏時間の停止など）を、旧・新のバージョンの組として集める。使う前に、各改正を tzdb の NEWS で確かめ、バージョンの番号を記録する。
 - **合成の改正**：tzdb のソースを試験のために書き換えたバージョン（「来週から夏時間を廃止」「施行の 2 日前に公表」）を作り、施行の直前の更新、再計算の途中の施行の場面を確かめる。
 - **バージョンの混在**：サーバーが新のバージョン、Web のクライアントが旧のバージョンのとき、クライアントがサーバーの派生の値で表示し、自分で計算し直さないことを確かめる（[ADR-0002](decisions/0002-time-representation.md)）。AppConfig の `tzdata.active_version` の切り替えで、全サービスの `resolve` と API の `tzdata_version` が 15 秒以内に揃い、`expander` が切り替えの完了の後にだけ始めることを確かめる（[ADR-0049](decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
-- **切り替えの窓**：会議室の予約の行が旧のバージョンのまま、新のバージョンで新しい予約を入れる場面で、(1) 新のバージョンで重なる 2 つは計算し直しで後から承諾したほうが要確認になる、(2) 旧のバージョンの区間とだけ重なって辞退した予約（`conflict_tz_pending`）は窓の終わりに判定し直されて承諾に戻る、(3) 承諾どうしの重なりは常に 0、を確かめる（[ADR-0012](decisions/0012-tzdb-update-recompute-and-propagation.md)）。
-- **戻し**：バージョンの採用と戻しを任意の順に繰り返した後、すべての行が最後のバージョンの値になる（PROP-TZ-004）。
+- **切り替えの窓**：次を確かめる（[ADR-0012](decisions/0012-tzdb-update-recompute-and-propagation.md)、PROP-ROOM-005、PROP-BOOK-006）。
+  - 続けて並んだ 2 つの予約が一緒に動く会議室で、どちらも承諾のまま残る。予約ページの連続した 2 件も同じ。
+  - 新のバージョンで本当に重なる 2 つは、後から承諾したほうが要確認になる。相手を取り消すと、承諾に戻る。
+  - `expander` が置き直す前に予約が来ると、その予約が先に置き直し、空いている時間なら承諾される。
+  - 要確認の予約の時間を、後から来た予約が取らない。承諾どうしの重なりは常に 0。
+- **系列の終わり**：「これ以降」で分けた系列（終わりが最後の回の開始と同じ）と、古い規則の端末から UTC で届く値（`UNTIL`・`RECURRENCE-ID`）が、切り替えの前後のどの順でも同じ回を指す（PROP-REC-009）。
+- **切り替えの繰り返しと戻し**：採用と戻しを任意の順に繰り返した後、すべての行が最後のバージョンの値になる（PROP-TZ-004）。同じ組での 2 回目の切り替え、1 つ飛ばした採用、最初の切り替えが完了する前の戻し、値を変えた直後に東京を失う順を、固定の例にも入れる。
 - **差分の報告**：`packages/tzdata` を変える PR で、CI が差分の報告（変わるゾーンと区間、影響する予定の見積もり）を出すことを確かめる。
 
 **C. 招待の配送のシミュレーター**
 
 - 主催者の変更・参加者の返事・「これ以降」・グループのメンバーの変更・主催者の写しの削除の列を、配送の遅延・入れ替わり・重複・欠け（照合のジョブで埋まるもの）で、決定的に（シードから再現して）流す。
-- 性質：静かになった後、本システムの中の参加者の写しの共有の項目が主催者の写しと一致する。主催者の写しの各参加者の `PARTSTAT` が、その参加者の最後の返事と一致する。古い `SEQUENCE` のメッセージが効かない（[ADR-0006](decisions/0006-organizer-and-attendee-copies.md)）。
+- 性質：静かになった後、本システムの中の参加者の写しの共有の項目が主催者の写しと一致する。主催者の写しの各参加者の `PARTSTAT` が、その参加者の最後の返事と一致する（その後に日時が変わり、`needs_action` に戻したものを除く）。古い `SEQUENCE` のメッセージが効かない（[ADR-0006](decisions/0006-organizer-and-attendee-copies.md)）。
+- 返事と変更の行き違い（PROP-ITIP-007）。次の順を固定の例にも入れる。
+  - 主催者が 1 回を取り消し、知らせが届く前に参加者がその回を承諾する。取り消した回が戻らない。
+  - 主催者が 1 回を動かし、知らせが届く前に参加者が系列を承諾する。動いた回は `needs_action` のまま残る。
+  - 上の順の後、タイトルだけの `REQUEST` が、日時を変えた `REQUEST` を追い越す。参加者に、動いた回の返事を求める。
+  - 主催者が系列を動かし、知らせが届く前に参加者が 1 回だけを承諾する。その回も `needs_action` に戻る。
+- 外部へのメールとリージョンの切り替え：予定を動かし、その変更が大阪の reader で読める前に東京を失う。外部の参加者に、失った変更のメールが届いていない（[ADR-0044](decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。
 - 外部の参加者は、iMIP の往復を模した相手（メールの遅延・重複）で同じ性質を確かめる。
 
 **D. 権限の漏れの経路の表**
@@ -122,18 +133,20 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 - 同じ会議室の同じ時間帯に、単発と繰り返しの予約を並行に（100 並行）送り、承諾された予約が重ならないこと、辞退された予約の主催者に理由が届くことを確かめる。
 - 繰り返しの予約の一部の回だけが重なる場合の扱い（その回だけ辞退、重なりが多ければ全体を辞退）を、rooms-and-resources の領域の決定表で確かめる。
-- tzdb の計算し直しで重なった予約が「要確認」になることを確かめる。
+- tzdb の計算し直しで重なった予約だけが「要確認」になり、重なりがなくなれば承諾に戻ることを確かめる（PROP-ROOM-004・005）。
 
 **F. リマインダー**
 
 - 時計を差し替えられる試験の枠で、予定の作成・移動・削除・リマインダーの変更・参加者の写しの更新と、時刻の経過を混ぜて流す。
 - 障害の注入：送信の記録を書いた後・送る前の停止、送った後・完了の記録の前の停止、scheduler の交代、SQS の重複。
 - 性質：予定の回・方法ごとに、送信は高々 1 回（重複は記録の鍵で消える）。予定が動いた後に、古い時刻の送信がない。範囲の中の回は送り漏れがない（停止から回復した後に送る。遅れすぎたもの（既定 15 分）は送らずに数える）。
+- 計画の端：毎時の `advance` の後に予定が動き（または tzdb の再計算が動かし）、送る時刻が 7 日先の端の 1 時間に入る順と、`advance` が遅れる・途中で止まる・飛ぶ順で、計画の行が欠けない（PROP-REM-006）。
 
 **G. 差分の同期**
 
 - 任意の書き込みの列（並行、ACL の変更、tzdb の再計算を含む）と、任意の時点のトークンで、差分を順に当てた結果が、全件を取り直した結果と一致する（[ADR-0005](decisions/0005-change-log-and-sync-tokens.md)）。
 - `view_hash` が変わる変更の後の古いトークンは 410 になる。条件の違うトークンは 400 になる。
+- リージョンの切り替え（PROP-SYNC-003）：予定を動かし、端末がそれを見て、その変更が大阪に届く前に東京を失い、別の人が同じ予定のタイトルを変える。端末は、動かす前の時刻に戻った予定を取り直す。失った変更の ETag での上書きは 412 になる。
 - 結合テスト：`packages/writer` を通らない書き込みは DB の権限で拒否される。
 
 **H. 相互運用**
@@ -155,15 +168,15 @@ Design 段で、QA は `spec.md` について次を確かめる。満たさな�
 
 | Epic | 決定表 | 性質 | 文書 |
 | --- | --- | --- | --- |
-| E2 | DT-REC-001〜003、DT-SEC-001 | PROP-REC-001〜008、PROP-SEC-001・002 | [events-and-recurrence.md](architecture/events-and-recurrence.md)、[ADR-0040](decisions/0040-untrusted-calendar-input-gate.md) |
-| E3 | DT-TZ-001・002 | PROP-TZ-001〜006、PROP-ROOM-004 | [time-zones-and-holidays.md](architecture/time-zones-and-holidays.md) |
-| E4 | DT-ACL-001〜003、DT-ACCT-001・004 | PROP-ACL-001〜005、PROP-ACCT-001・002 | [sharing-and-acl.md](architecture/sharing-and-acl.md)、[accounts-and-orgs.md](architecture/accounts-and-orgs.md) |
-| E5 | DT-ITIP-001〜004 | PROP-ITIP-001〜006 | [invitations-and-itip.md](architecture/invitations-and-itip.md) |
+| E2 | DT-REC-001〜003、DT-SEC-001 | PROP-REC-001〜009、PROP-SEC-001・002 | [events-and-recurrence.md](architecture/events-and-recurrence.md)、[ADR-0040](decisions/0040-untrusted-calendar-input-gate.md) |
+| E3 | DT-TZ-001・002 | PROP-TZ-001〜007、PROP-ROOM-004・005 | [time-zones-and-holidays.md](architecture/time-zones-and-holidays.md) |
+| E4 | DT-ACL-001〜003、DT-ACCT-001・004 | PROP-ACL-001〜005、PROP-ACCT-001・002・005 | [sharing-and-acl.md](architecture/sharing-and-acl.md)、[accounts-and-orgs.md](architecture/accounts-and-orgs.md) |
+| E5 | DT-ITIP-001〜004 | PROP-ITIP-001〜007 | [invitations-and-itip.md](architecture/invitations-and-itip.md) |
 | E6 | DT-FB-001・002、DT-ROOM-001〜003 | PROP-FB-001〜005、PROP-ROOM-001〜003 | [free-busy-and-scheduling.md](architecture/free-busy-and-scheduling.md)、[rooms-and-resources.md](architecture/rooms-and-resources.md) |
 | E7 | DT-CLI-001 | PROP-CLI-001〜004 | [clients.md](architecture/clients.md) |
-| E8 | DT-DAV-001〜003、DT-SYNC-001、DT-ICS-001、DT-API-001〜003、DT-HOOK-001 | PROP-SYNC-001・002、PROP-DAV-001〜003、PROP-ICS-001、PROP-API-001〜003、PROP-HOOK-001〜003 | [sync-and-caldav.md](architecture/sync-and-caldav.md)、[api-and-push.md](architecture/api-and-push.md) |
-| E9 | DT-REM-001〜003、DT-NOTIF-001 | PROP-REM-001〜005 | [reminders-and-notifications.md](architecture/reminders-and-notifications.md) |
-| E10 | DT-BOOK-001〜003 | PROP-BOOK-001〜005 | [booking-pages.md](architecture/booking-pages.md) |
+| E8 | DT-DAV-001〜003、DT-SYNC-001、DT-ICS-001、DT-API-001〜003、DT-HOOK-001 | PROP-SYNC-001〜003、PROP-DAV-001〜003、PROP-ICS-001、PROP-API-001〜003、PROP-HOOK-001〜003 | [sync-and-caldav.md](architecture/sync-and-caldav.md)、[api-and-push.md](architecture/api-and-push.md) |
+| E9 | DT-REM-001〜003、DT-NOTIF-001 | PROP-REM-001〜007 | [reminders-and-notifications.md](architecture/reminders-and-notifications.md) |
+| E10 | DT-BOOK-001〜003 | PROP-BOOK-001〜006 | [booking-pages.md](architecture/booking-pages.md) |
 | E11 | DT-SRCH-001・002、DT-ACCT-002・003 | PROP-SRCH-001〜004、PROP-ACCT-003・004 | [search.md](architecture/search.md)、[accounts-and-orgs.md](architecture/accounts-and-orgs.md) |
 
 - 参照との食い違いの許可リストの最初の理由は 2 つ（存在しない時刻の 3.3.10 節と 3.3.5 節の違い、DTSTART が規則に合わない）に限る。それ以外の追加は QA の承認を要する（[ADR-0008](decisions/0008-recurrence-expansion-semantics.md)）。
@@ -191,8 +204,8 @@ pnpm test:interop --replay             # CalDAV・iMIP に触れたときだけ
 - **tzdb のバージョン**：試験に使うバージョンの組を `packages/tzdata/fixtures/` に固定する。
 - **合成のデータ**：テナント、利用者、グループ、会議室、予定は生成する。実在の人のメールアドレス・予定、本家から書き出した ICS を使わない。メールアドレスは予約済みのドメイン（`example.com` など）にする。
 - **負荷のデータ**：S1 の想定（利用者 60 万、予定オブジェクト 3 億、展開の索引 4 億）を、生成器で作る。リマインダーの集中の試験は、毎時 0 分の会議の割合を変えて作る。負荷試験の場面と合格の基準は [capacity.md](architecture/capacity.md) の 7 節（L1〜L10）。
-- **DR の訓練の合格基準**（staging、四半期）：RPO 1 分以内、RTO 1 時間以内。切り替えの後、合成監視のクライアント（Web の API と CalDAV）が 410 から取り直して全件と一致する。外部への次の iMIP の `SEQUENCE` に余白が 1 つ付く。リマインダーの重複は `dr_window` に数えられ、送り漏れ 0（[runbooks/disaster-recovery.md](runbooks/disaster-recovery.md)）。
-- **tzdb の更新の訓練の合格基準**（E12、その後は半年 1 回）：`Asia/Tokyo` の合成の改正で、採用から 24 時間以内に古いバージョンの行が 0 になり、切り替えの窓の長さを記録し、承諾どうしの会議室の重なり 0（[runbooks/tzdb-update.md](runbooks/tzdb-update.md)）。
+- **DR の訓練の合格基準**（staging、四半期）：RPO 1 分以内、RTO 1 時間以内。切り替えの後、合成監視のクライアント（Web の API と CalDAV）が 410 から取り直して全件と一致する。失った変更の ETag を持つ端末も、その予定を取り直す。失った変更のメールが外部に出ていない。外部への次の iMIP の `SEQUENCE` に余白が 1 つ付く。リマインダーの重複は `dr_window` に数えられ、送り漏れ 0（[runbooks/disaster-recovery.md](runbooks/disaster-recovery.md)）。
+- **tzdb の更新の訓練の合格基準**（E12、その後は半年 1 回）：`Asia/Tokyo` の合成の改正で、採用から 24 時間以内に古いバージョンの予定オブジェクトが 0 になり、切り替えの窓の長さを記録し、承諾どうしの会議室の重なり 0（[runbooks/tzdb-update.md](runbooks/tzdb-update.md)）。
 
 ## 3. AI 自体の品質
 
@@ -225,7 +238,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | 指標（runbooks の SLI） | 判定基準 | 外れたとき |
 | --- | --- | --- |
 | 展開の索引の照合の不一致 | 0 件 | リリースを止め、Intent を起票する |
-| 古い `tzdata_version` の行（採用から 24 時間の後） | 0 行 | 再計算のジョブを調べる。施行の日が近ければ SEV2 |
+| 古い `tzdata_version` の予定オブジェクト（計算し直しの対象。採用から 24 時間の後） | 0 件 | 再計算のジョブを調べる。施行の日が近ければ SEV2 |
 | 写しの照合の食い違い（照合のジョブが直した数） | 直した数が 1 日 0.01% 未満（写しの数に対して） | 配送の不具合として Intent を起票する |
 | 応答の監査の不一致 | 0 件 | SEV1 の候補 |
 | 会議室の重なりの検査 | 0 件 | SEV2 |
@@ -261,7 +274,7 @@ SLO・アラート・リリース・ロールバックは Ops の [runbooks/](ru
 | E1 基盤 | RLS の検査、`packages/writer` の骨格、変更のログを通らない書き込みの禁止、テストの実行環境の 3 つの `TZ` | RLS の性質ベーステスト、CI の検査が動く |
 | E2 予定と繰り返しの核 | 参照との性質ベーステスト（A）、索引との一致、「これ以降」、iCalendar の往復 | 夜間 200,000 試行が 7 日続けて緑。許可リストの全件に QA の承認 |
 | E3 タイムゾーンと祝日 | tzdb のバージョンの差分の試験（B）、存在しない時刻・2 回ある時刻、終日・浮動、祝日の生成と内閣府の CSV の照合 | 過去の改正の集まりと合成の改正がすべて通る。祝日の生成が CSV の全年と一致する（法務の L7 の後に公開） |
-| E4 アカウント・組織・共有 | `redact()`・`can()` の決定表、漏れの経路の表（D）、方針の変更、個人から組織への移り、SCIM（E4 の最後） | 決定表の全行、経路の表の全行が緑。PROP-ACCT-002 が夜間 7 日続けて緑 |
+| E4 アカウント・組織・共有 | `redact()`・`can()` の決定表、漏れの経路の表（D）、方針の変更、個人から組織への移り、SCIM（E4 の最後） | 決定表の全行、経路の表の全行が緑。PROP-ACCT-002 が夜間 7 日続けて緑。PROP-ACCT-005（停止の重なり）が緑 |
 | E5 招待と出欠 | 配送のシミュレーター（C）、iMIP の相互運用（H）、偽の返事（I） | 夜間のシミュレーターが 7 日続けて緑。外部の 3 つのカレンダーとの往復の場面が 100% |
 | E6 空き時間と会議室 | 並行の予約（E）、空き時間の探索の速さ、空き時間だけの共有の漏れ | 重なり 0、NFR-004 を負荷試験で満たす |
 | E7 Web の画面 | 3 つの `TZ` での表示、ドラッグ、IME、オフラインの閲覧 | 主な流れの E2E が緑、IME の手動の確認の表が全部通る |

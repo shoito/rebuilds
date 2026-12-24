@@ -5,22 +5,27 @@
 ## 1. 既読と未読数
 
 - 未読数は `channels.last_seq - channel_members.last_read_seq` を基本とする。自分の投稿やスレッド返信など、本来は数えないものが含まれても近似として許容する（正確な数よりもバッジの有無が重要なため）。
-- 既読更新は `POST /workspaces/{ws}/channels/{id}/read {seq}` で行い、`GREATEST(last_read_seq, :seq)` で後退しないようにする。
+- 既読更新は `POST /workspaces/{ws}/channels/{id}/read {seq, seq_epoch}` で行い、`GREATEST(last_read_seq, LEAST(:seq, last_seq))` で後退しないようにする。
+  - `seq_epoch` がいまの世代と違えば、何も書かない。番号が戻った後（[realtime.md](realtime.md) の 6 節の「DB の世代」）に、古い画面から届いた番号で、まだ見ていない新しい投稿を既読にしないためである。
+  - 上限をチャンネルの `last_seq` にするのは、まだない番号を既読にしないためである。番号が戻ったときの守りとしては足りない。新しい投稿が古い番号に追いつくと、効かなくなる。
 - 既読イベントは、同じメンバーの他端末にだけ配信する。
 
 ### 補足
 
 - **既読の送り方**：クライアントは、表示中のチャンネルの最新の `seq` を、1 秒の間引き（debounce）と、タブが背面に回ったときに送る。スクロールのたびに送らない。
 - **他端末への配信**：API は既読を更新したトランザクションで outbox に `read.updated { channel_id, last_read_seq }` を積み、Relay がメンバーのストリーム（`ws:{w}:m:{member_id}`）に流す。チャンネルの `seq` は消費しない。
-- **未読の要約**：`GET /workspaces/{ws}/unreads` が、参加しているチャンネルごとの `last_seq`・`last_read_seq`・メンション数と、未読のスレッド数を返す。クライアントは起動時・再接続時・タブが前面に戻ったときにこれを取り、それ以外はイベントで更新する。
+- **未読の要約**：`GET /workspaces/{ws}/unreads` が、参加しているチャンネルごとの `last_seq`・`last_read_seq`・メンション数と、未読のスレッド数、DB の世代（`seq_epoch`）を返す。参加せずに表示しているチャンネルの ID を付けると、読めるかを ADR-0005 の判定関数で確かめ、その `last_seq` も返す。クライアントは起動時・再接続時・タブが前面に戻ったときと、**つながっている間も 60 秒ごと**に取り、それ以外はイベントで更新する。
+  - 60 秒ごとに取るのは、配信の途中で落ちた最後の 1 件に気づくためである（[realtime.md](realtime.md) の 6 節の「照合」）。
+  - reader から読む。値は 1 つずつ比べ、手元より小さい値だけを、reader の遅れとみなして使わない（`seq_epoch` が違うときを除く）。メンションの数は、`last_seq` と `last_read_seq` の両方が手元以上のときだけ使う。
+  - メンションの数もこの値で直す。編集でメンションが減ったときなど、イベントだけでは引けない分が直る。
 - **ミュート**したチャンネルは、未読があっても強調しない。メンションのバッジだけは出す。
 
 ## 2. スレッドの既読
 
 スレッドの返信はチャンネルのメッセージとして `seq` を持つ。スレッドの既読は、[messaging.md](messaging.md) の `thread_subscriptions`（`subscribed`、`last_read_seq`）で持つ。自動で購読する条件もそちらにある（親の投稿者、返信した人、スレッドでメンションされた人）。
 
-- **未読の判定**：親メッセージの最後の返信の `seq`（`messages.last_reply_seq`。親に非正規化する。[data-model/conversations.md](data-model/conversations.md) に反映済み）が `last_read_seq` より大きく、`subscribed` が真なら未読。
-- **既読の更新**：`POST /workspaces/{ws}/threads/{root_id}/read {seq}`。チャンネルと同じく後退させない。他の端末へは `thread_subscription.updated` で知らせる（チャンネルの `seq` は消費しない）。
+- **未読の判定**：親メッセージの最後の返信の `seq`（`messages.last_reply_seq`。親に非正規化する。[data-model/conversations.md](data-model/conversations.md) に反映済み）が `last_read_seq` より大きく、`subscribed` が真なら未読。最後の返信が削除されたら、`last_reply_seq` を残りの最大の値に戻す（[messaging.md](messaging.md) の「返信数」）。戻さないと、読む返信がないのに未読が消えない。
+- **既読の更新**：`POST /workspaces/{ws}/threads/{root_id}/read {seq, seq_epoch}`。チャンネルと同じ規則にする（後退させない、チャンネルの `last_seq` を超えない、世代が違えば書かない）。他の端末へは `thread_subscription.updated` で知らせる（チャンネルの `seq` は消費しない）。
 - **未読の一覧**：「スレッド」画面は、購読中で未読のスレッドを最後の返信の新しい順に並べる。`(workspace_id, member_id, subscribed)` で絞れるインデックスを持つ。
 - チャンネルの未読数には、スレッドの返信を数えない形を目指すが、MVP では 1 節の近似のままにする。「チャンネルにも送信」した返信は、チャンネルのメッセージとしても数える。
 
@@ -35,10 +40,10 @@
 | DM・グループ DM | 記録しない | すべての未読のメッセージをメンションとして数える |
 | キーワード | 記録しない | バッジの対象にしない（通知だけ） |
 
-- **数え方**：`last_read_seq` より大きい `seq` を持つ、自分へのメンションと @channel / @here のメッセージの数。`mentions` に `seq` を持たせ、`(workspace_id, member_id, channel_id, seq)` のインデックスで数える（[data-model/conversations.md](data-model/conversations.md) に反映済み）。
+- **数え方**：`last_read_seq` より大きい `seq` を持つ、自分へのメンション（`mentions`）と @channel / @here のメッセージの数。削除されたメッセージは数えない。`mentions` に `seq` を持たせ、`(workspace_id, member_id, channel_id, seq)` のインデックスで数える（[data-model/conversations.md](data-model/conversations.md) に反映済み）。
 - **リアルタイムの更新**：`message.created` の本体にはメンションの一覧（メンバー ID と @channel / @here）が入っている。クライアントは、自分が含まれていて、投稿者が自分でなければバッジを増やす。大規模チャンネルで本体を受け取らない接続には、`channel.head` の `has_mention_for_you` で知らせる（[realtime.md](realtime.md) の 5.3 節）。
-- **編集・削除**：編集でメンションが増えたらバッジは増やすが、通知はしない（[messaging.md](messaging.md)）。メッセージが削除されたら、そのメンションは数えない。
-- **正本との突合**：クライアントが数えた値と、未読の要約 API の値を再接続時に比べ、ずれを不一致率の指標として送る（[runbooks](../runbooks/README.md) の SLI）。
+- **編集・削除**：編集でメンションが増えたらバッジは増やすが、通知はしない（[messaging.md](messaging.md)）。増えた行の `seq` には、編集のイベントの `seq` を入れる。元の投稿の `seq` のままだと、既読の位置より前の投稿では数に入らず、つながっている端末と、要約を取り直した端末で数が変わる。クライアントは `message.edited` の `mentions_added` に自分がいればバッジを増やす。@channel / @here は投稿の時にだけ数え、編集で足しても増やさない。メッセージが削除されたら、そのメンションは数えない。
+- **正本との突合**：クライアントが数えた値と、未読の要約 API の値を、要約を取るたびに比べ、ずれを不一致率の指標として送る（[runbooks](../runbooks/README.md) の SLI）。
 
 ## 4. 通知のパイプライン
 
@@ -93,7 +98,7 @@ flowchart LR
 | 5 | @here | チャンネルの参加者のうち、その時点で在席が `active` の人（[realtime.md](realtime.md) の 9 節） |
 | 6 | すべてのメッセージ | 通知レベルが「すべて」の参加者 |
 
-- 候補の全員について、**送る直前に ADR-0005 の判定関数で、チャンネルを読めるかを確かめ直す。** 投稿から処理までの間に外された人や、無効化されたメンバーには送らない。投稿者本人にも送らない。
+- 候補の全員について、**送る直前に ADR-0005 の判定関数で、チャンネルを読めるかを確かめ直す。** 投稿から処理までの間に外された人、無効化されたメンバー、ログインを止められた人（[identity-and-access.md](identity-and-access.md) の 12.1 節）には送らない。投稿者本人にも送らない。
 - キーワードは、本文の AST から作ったテキスト（ADR-0006）を NFKC で正規化し、大文字・小文字を区別せずに部分一致で探す。1 人 50 語まで。ワークスペースごとに全員のキーワードから照合器（Aho-Corasick）を作ってキャッシュし、設定の変更で作り直す。
 - @channel / @here を使える条件は、本家に寄せて決めた（[messaging.md](messaging.md) の「誰が使えるか」）。スレッドの返信の中の @channel / @here / @everyone は、理由 5 にしない（通知しない）。
 
@@ -155,7 +160,7 @@ flowchart LR
 
 1. planner は、メールの対象になった通知を `notification_pending_emails (workspace_id, member_id, message_id, channel_id, seq, reason, due_at)` に積む。`due_at` は本人の設定（15 分後 / 1 時間後）。DND の間なら、DND の終了時刻以降にする。
 2. メールの送信 Worker は 1 分ごとに（advisory lock で 1 台だけが）`due_at` を過ぎた行をメンバーごとにまとめて取り出す。
-3. 送る直前に、行ごとに確かめる：まだ未読か（`seq > last_read_seq`。スレッドなら `thread_subscriptions` の `last_read_seq`）、メッセージが削除されていないか、チャンネルを読めるか。どれかに外れた行は捨てる。
+3. 送る直前に、行ごとに確かめる：まだ未読か（`seq > last_read_seq`。スレッドなら `thread_subscriptions` の `last_read_seq`）、メッセージが削除されていないか、チャンネルを読めるか、本人のログインが止められていないか。どれかに外れた行は捨てる。
 4. 残った行を 1 通のメールにまとめる（最大 20 件。超えた分は件数だけ書く）。1 人に送るメールは、設定した遅延の間に 1 通まで。
 5. SES で送り、行を消す。
 

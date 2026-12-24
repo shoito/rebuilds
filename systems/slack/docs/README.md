@@ -2,6 +2,8 @@
 
 入口。このリポジトリには設計の文書だけを置き、実装は Slack の開発リポジトリで行う（[ADR-0005](../../../docs/decisions/0005-design-record-repository.md)）。何を作るかは intent、どう作るかは architecture、何をもって正しいとするかは quality と specs・changes、どう運用するかは runbooks にある。
 
+> 初めて読むときは、先に[前提知識の資料](https://shoito.github.io/rebuilds/systems/slack/docs/primer/index.html)（図解つき）を読むと入りやすい。用語は資料の用語集で引ける。読み手の順は、intent.md → architecture/README.md → 主な ADR → 気になる領域の文書。
+
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
 | [intent.md](intent.md) | 本質、MVP の範囲、守るべき振る舞い、やらないこと | PM |

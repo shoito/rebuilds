@@ -51,6 +51,7 @@
 | REC-HOLD | 拘束と注文 | `holds`（`order`） | エンジンの未約定の注文の写し | 口座、資産 | 5 分 | 仮勘定にしない（送り直しと取り消し。ADR-0004） |
 | REC-TRADE | 約定の記帳 | `trade` の仕訳 | 出力の記録の `trade_seq` | 板、`trade_seq` | 1 分 | 仮勘定にしない（読み直し） |
 | REC-CHAIN-HOT | ホット・ウォーム | `wallet:hot`・`wallet:warm` | 自前のノードの残高（高さ h） | アドレスの組、資産、h | 1 時間 | `suspense:chain` |
+| REC-CHAIN-DEPOSIT（DOC-029） | ETH の入金のアドレス | `wallet:deposit:ETH` | 同上 | 同上 | 1 時間 | `suspense:chain` |
 | REC-CHAIN-COLD | コールド | `wallet:cold` | 同上 | 同上 | 毎日 | `suspense:chain` |
 | REC-HOUSE | 本システムのウォレット | `house_wallet` | 同上 | 同上 | 毎日 | `suspense:chain` |
 | REC-BANK | 銀行 | `bank:*`、`fiat_in_transit` | 銀行の入出金の明細と残高 | 銀行の取引の番号、依頼の番号 | 毎営業日 | `suspense:bank` |
@@ -114,7 +115,7 @@ sequenceDiagram
 
 ```
 暗号資産：Σ 利用者の口座（user_available ＋ user_hold）
-         ＝ Σ 利用者用のウォレットの口座（wallet:hot ＋ wallet:warm ＋ wallet:cold）
+         ＝ Σ 利用者用のウォレットの口座（wallet:hot ＋ wallet:warm ＋ wallet:cold ＋ wallet:deposit）
            − 本システムの持ち分のうち利用者用のウォレットにあるもの
            ＋ 利用者の財産のうち本システムのウォレットにあるもの
 日本円：  Σ 利用者の口座 ＝ Σ 利用者の金銭の口座（bank:user_* ＋ trust:*）＋ fiat_in_transit
@@ -122,9 +123,10 @@ sequenceDiagram
            ＋ 利用者の財産のうち本システムの口座にあるもの
 ```
 
+- 決定（2026-12-23）：`wallet:deposit` は ETH の入金のアドレスの集め直しの前の残高で、ホットと分けて照合する（DOC-029）。
 - 「本システムの持ち分のうち利用者用のウォレットにあるもの」は、手数料の収益と、販売所で利用者から受けた資産のうち、まだ本システムのウォレットへ移していないもの（チェーンの手数料を引く）である。
 - 「利用者の財産のうち本システムのウォレットにあるもの」は、販売所で利用者に渡した資産のうち、まだ利用者用のウォレットへ移していないものである。これは利用者の財産の置き場所の不足で、最も短く精算する（7 節）。
-- 2 つの項は、仕訳の行の `settlement_batch_id` が空のものの和で出す。精算の仕訳を書くと、その行に精算の束の ID を付ける（[ADR-0032](../decisions/0032-house-share-settlement.md)）。
+- 2 つの項は、仕訳の行の `settlement_batch_id` が空のものの和で出す。精算の仕訳を書くと、その行に精算のバッチの ID を付ける（[ADR-0032](../decisions/0032-house-share-settlement.md)）。
 
 ## 7. 本システムの持ち分の精算
 
@@ -136,6 +138,7 @@ sequenceDiagram
 | 本システムの持ち分が余る（利用者の置き場所にある） | 手数料の収益、販売所の売り：利用者から受けた BTC は利用者用のウォレットにある | 毎日 | 同上 |
 
 - 暗号資産の精算は、`house_wallet` と利用者用のホットのウォレットの間の移し替えで、宛先は互いの許可の一覧のアドレスに限る（[ADR-0007](../decisions/0007-signing-service-and-key-custody.md)）。両方向を差し引いて、1 回の取引にする。
+- 仮の扱い（2026-12-23）：暗号資産の不足の向き（`house_wallet` → 利用者用のホット）は、[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) と DT-POL が拒んだままにし、自動の精算を動かさない。経路が決まるまで販売所の買いを公開しない。確認：セキュリティ・財務・法務（L2・L3・L16）（DOC-026）。
 - 日本円の精算は、本システムの口座と利用者の金銭の口座の間の振替で行う（[fiat-and-banking.md](fiat-and-banking.md)）。
 - 利用者の財産の置き場所の不足を、どれだけの時間・額まで許すかは、法務の確認待ち（L2・L3）である。結論までは、上の既定で運用し、不足の額と時間を日次の報告に出す。
 

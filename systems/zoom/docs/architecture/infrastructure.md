@@ -104,7 +104,7 @@ AWS の上の構成。アカウントとネットワーク、メディアのリ�
 仕様は [コンピューティング最適化のネットワークの仕様](https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html)、料金は [料金のデータ（東京）](https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/Asia%20Pacific%20(Tokyo)/Linux/index.json)・[同（大阪）](https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/Asia%20Pacific%20(Osaka)/Linux/index.json)、いずれも 2026-09-27 に確認。インターネットへの上限は [EC2 のネットワークの帯域](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-network-bandwidth.html)（同日に確認）。
 
 - 大阪には c7gn・c8gn がない。大阪で提供されるのは c6gn・c6in・c8g で、東京は c6gn・c7gn・c8gn・c8g のすべてを 3 つの AZ（apne1-az1・az2・az4）で提供する（`DescribeInstanceTypeOfferings`、2026-09-27 に確認）。大阪の 1 台の上限は、東京と別に負荷試験で求める。
-- **網の性能を使い切らない見込み。** [capacity.md](capacity.md) の 3 節の見積もりでは、S1 の会議の組み合わせで 1 台の送出は 3〜4 Gbps のうちに consumer と CPU が上限に来る。その場合、c8g.16xlarge（30 Gbps、インターネットへは 15 Gbps、3.2019 USD/時）で足り、約 3 割安い。E7 で両方を測って決める（ADR-0049）。
+- **ネットワークの性能を使い切らない見込み。** [capacity.md](capacity.md) の 3 節の見積もりでは、S1 の会議の組み合わせで 1 台の送出は 3〜4 Gbps のうちに consumer と CPU が上限に来る。その場合、c8g.16xlarge（30 Gbps、インターネットへは 15 Gbps、3.2019 USD/時）で足り、約 3 割安い。E7 で両方を測って決める（ADR-0049）。
 
 ### 3.2 AMI
 
@@ -143,10 +143,10 @@ AWS の上の構成。アカウントとネットワーク、メディアのリ�
 | 状態 | 意味 | 新しい会議 |
 | --- | --- | --- |
 | `booting` | EIP の確認、worker の起動、自己診断（ループバックでの転送） | 置かない |
-| `active` | 健全 | 置く |
+| `active` | 健全 | 置く（心拍が 3 回欠けている間は置かない） |
 | `draining` | 計画した停止、入れ替え、攻撃を受けている | 置かない。既存の会議は続く |
 | `under_attack` | 防御のモード（[ADR-0045](../decisions/0045-ddos-defense-for-media-edge.md)） | 置かない |
-| `dead` | 心拍の欠落か、クライアントの途絶の報告（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） | 置かない。Auto Scaling のヘルスチェックを不健全にして入れ替える |
+| `dead` | 受けている人の半分を超える人の途絶の報告。受けている人がいない台では、心拍の欠落（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） | 置かない。Auto Scaling のヘルスチェックを不健全にして入れ替える |
 
 ## 4. メディアのリージョンと Edge
 
@@ -230,9 +230,11 @@ AWS の上の構成。アカウントとネットワーク、メディアのリ�
 ### 8.3 リージョンの障害（東京）
 
 - 目標：新しい会議の開始と参加を、切り替えの判断から 1 時間以内に大阪で受ける（RTO 1 時間）。Aurora の RPO 1 分（2026-09-27 に推奨案で確定）。
+- 計画した切り替え（東京へ戻す時と、年 1 回の本番の切り替え）でも、会議を閉じ、移った先で入り直してもらう（2026-12-24 の PM の決定。[disaster-recovery.md](../runbooks/disaster-recovery.md) の G）。
 - 進行中の会議は守らない。東京の Media Node が生きていればメディアは続くが、制御は戻らない。クライアントは 60 秒でシグナリングが戻らなければ、入り直しの画面を出す。
 - 大阪の Media Node は平時 3 台。切り替えで最大を上げる。大阪の EC2 の在庫は保証されないので、受けられる同時の参加者の数を訓練で測り、運用の上限にする。
-- 大阪で使えない・劣るもの：c7gn・c8gn（c6gn で代える）、Amazon Transcribe（大阪には batch・streaming のどちらの受け口もない。[Amazon Transcribe endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/transcribe.html)、2026-09-27 に確認。大阪で受けている間は、ライブ字幕と会議の後の文字起こしを止める。東京の外の別のリージョン（ソウルなど）へ音声を送る代わりの経路は、外国にある第三者への提供（intent.md の L6）の結論まで作らない）、進行中の録画の未合成の区切り。
+- 大阪で使えない・劣るもの：c7gn・c8gn（c6gn で代える）、Amazon Transcribe（大阪には batch・streaming のどちらの受け口もない。[Amazon Transcribe endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/transcribe.html)、2026-09-27 に確認。大阪で受けている間は、ライブ字幕と会議の後の文字起こしを止める。東京の外の別のリージョン（ソウルなど）へ音声を送る代わりの経路は、外国にある第三者への提供（intent.md の L6）の結論まで作らない）。
+- **大阪で受けている間は、クラウド録画も使えない**（2026-12-24 の PM の決定）。Recorder・Composer とバケットが東京にしかないためである。会議の画面でも始められなくする（[recording-and-transcription.md](recording-and-transcription.md) の 4.2・6.1 節）。止まった録画は、東京へ戻した後に合成する。
 
 ### 8.4 大阪の待機の構成の確認（月次）
 
@@ -267,7 +269,7 @@ Web クライアント：main → ビルド → staging → prod（割合で広�
 | `media/network` | media-prod の VPC、ピアリング、セキュリティグループ、ネットワーク ACL | `security:sensitive` |
 | `media/fleet` | Image Builder のパイプライン、起動テンプレート、Auto Scaling グループ、ライフサイクルフックの Lambda、ウォームプール | Ops（AMI の切り替えは [delivery.md](delivery.md) の手順） |
 | `media/turn` | TURN の Auto Scaling グループ、証明書の更新 | Ops |
-| `media/recording` | Recorder・Transcriber・Composer の ECS、録画のバケット | Ops |
+| `media/recording` | Recorder・Transcriber・Composer の ECS、録画のバケット。作ったリージョンを、Actor Host と Worker の設定に渡す | Ops |
 | `lab/` | media-lab のランナー、ボット、mac のインスタンス | Dev |
 
 plan のポリシー検査（OPA・Checkov）で、次を拒否する。
@@ -328,7 +330,7 @@ plan のポリシー検査（OPA・Checkov）で、次を拒否する。
 | Media Node（東京、c8gn.16xlarge、平均 12 台） | 約 42,000 | 約 42,000 | 4.775 USD/時 × 12 × 730。台数は consumer で決まり、帯域に依らない（[capacity.md](capacity.md) の 3 節） |
 | Media Node（大阪、c6gn.16xlarge × 3） | 約 7,700 | 約 7,700 | 3.495 USD/時 |
 | TURN（東京 6 台、大阪 2 台） | 約 13,000 | 約 13,000 | 東京は c8gn.8xlarge 2.3875 USD/時。大阪には c8gn がないので c6gn.8xlarge 1.7475 USD/時（[AWS Price List API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html) の `GetProducts`、2026-09-27 に確認）。小計は丸めの範囲で変わらない |
-| TURN と Media Node の間（向きごと 0.01 USD/GB） | 約 11,400（0.57 PB） | 約 16,400（0.82 PB） | 2.4 節 |
+| TURN と Media Node の間（向きごと 0.01 USD/GB） | 約 12,800（0.64 PB） | 約 17,700（0.89 PB） | 2.4 節 |
 | Shield Advanced（月額と入口の転送） | 約 3,500 | 約 3,500 | [ADR-0045](../decisions/0045-ddos-defense-for-media-edge.md) |
 | **メディアの配信の小計（K8 の分子）** | **約 390,000** | **約 605,000** | |
 | 制御の側（Fargate、Aurora、Valkey、CloudFront・ALB・WAF、NAT、観測、セキュリティのサービス） | 約 30,000 | 約 30,000 | Fargate の単価のほかは**未検証**（E1 の `cost-dashboard-k8` で請求から直す） |
@@ -353,7 +355,7 @@ Media Node と TURN だけを国内の Edge（東京と大阪のコロケーシ�
 | サーバー（40 台、100GbE × 2） | 約 16,700 | 1 台 2 万 USD、4 年で償却 |
 | ルーターとスイッチ | 約 6,300 | 30 万 USD、4 年で償却 |
 | Direct Connect（東京 10G × 2。制御の API と Recorder への RTP） | 約 3,100 | 2.142 USD/時（2.4 節の料金のデータ。Equinix TY2 などの専用の 10G のポート。AWS Price List API で 2026-09-27 に確認） |
-| 運用の人（網とデータセンター、24 時間の当番、自社の AS と BGP、3 人） | 約 25,000 | — 。体制を持つかは 11 節の判断の点で決める |
+| 運用の人（ネットワークとデータセンター、24 時間の当番、自社の AS と BGP、3 人） | 約 25,000 | — 。体制を持つかは 11 節の判断の点で決める |
 | **小計（AWS の 390,000 USD に当たるもの）** | **約 109,000** | |
 
 - K8 は約 0.05 円。AWS の約 3 分の 1〜4 分の 1。
@@ -383,7 +385,7 @@ Media Node と TURN だけを国内の Edge（東京と大阪のコロケーシ�
 | E2 | `signaling-via-cloudfront` | 2.1 節。WebSocket を CloudFront に通し、長い接続を試す |
 | E7 | `predictive-scaling` | 3.4 節の予定の会議からの予測と、スケジュールのアクション |
 | E10 | `osaka-media-standby` | 8.3 節の大阪の最小の構成と、月次の確認 |
-| E10 | `dr-drill-region` | 8.3 節の訓練 |
+| E10 | `dr-drill-region` | 8.3 節の訓練と、計画した切り替えの道具（告知、閉じる命令、残りの確かめ） |
 | E12 | `edge-evaluation` | 12.3 節の比較を、見積もりの取得と PoC で確かめる |
 
 ## 14. 未解決の問い

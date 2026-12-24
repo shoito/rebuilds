@@ -218,6 +218,7 @@ erDiagram
 | `additional_charged_yen` | `bigint` | NOT NULL | `0` | 追加の請求の成功の合計 |
 | `overcapture_max_yen` | `bigint` | NULL | — | PSP が示したときだけ |
 | `auth_expires_at` | `timestamptz` | NULL | — | |
+| `release_requested_at` | `timestamptz` | NULL | — | 与信の結果が分かる前に、取り消しを頼まれた時刻。与信が取れていたと分かったら、同じトランザクションで `cancel` の操作を書く（payments の 5.4 節） |
 | `version` | `bigint` | NOT NULL | `1` | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -419,10 +420,11 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 | `account_number_enc` | `bytea` | NOT NULL | — | 列の暗号化（`money`） |
 | `account_number_last4` | `text` | NOT NULL | — | 表示用 |
 | `holder_name_kana_enc` | `bytea` | NOT NULL | — | 名義（カナ）。列の暗号化（`money`） |
-| `status` | `text` | NOT NULL | `'pending_approval'` | `pending_approval`・`active`・`superseded`・`rejected` |
+| `status` | `text` | NOT NULL | `'pending_approval'` | `pending_approval`・`active`・`disputed`（変更への異議。`finance_ops` の 1 人が付ける。振り込まない）・`superseded`・`rejected` |
 | `change_request_id` | `uuid` | NOT NULL | — | `core` の `change_requests` |
 | `approved_by` | `uuid` | NULL | — | `finance_ops` |
 | `contact_notified_at` | `timestamptz` | NULL | — | 登録済みの連絡先への通知（変更の後の最初の振込の前に必須） |
+| `payable_from` | `timestamptz` | NULL | — | この時刻から振り込める。変更の知らせが届いてから 3 営業日（payments の 14 節）。最初の登録と、前に振り込んだ口座へ戻すときは `activated_at` と同じ |
 | `activated_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -467,7 +469,7 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 | `amount_yen` | `bigint` | NOT NULL | — | |
 | `status` | `text` | NOT NULL | `'created'` | `created`・`submitted`・`paid`・`returned`・`canceled` |
 | `bank_ref` | `text` | NULL | — | 銀行の参照番号 |
-| `idempotency_key` | `text` | NOT NULL | — | `payout:{settlement_period_id}` |
+| `idempotency_key` | `text` | NOT NULL | — | `payout:{settlement_period_id}:{attempt}`。`attempt` は、組戻しや取り消しの後の作り直しで進める |
 | `retry_of` | `uuid` | NULL | — | 組戻しの後の送り直しの元 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `submitted_at`・`paid_at`・`returned_at` | `timestamptz` | NULL | — | |

@@ -34,7 +34,7 @@ mediasoup の資料で確かめたこと（いずれも 2026-09-27 に確認）�
 
 1 と a を採用する。詳細は [media-server-sfu.md](../architecture/media-server-sfu.md) の 3・4 節。
 
-- 1 台に 1 つの Node Agent（Node.js、TypeScript）と、vCPU−2 個の worker を置く。worker は CPU のコアに固定する。残りの 2 は Node Agent とカーネルの網の処理に残す。
+- 1 台に 1 つの Node Agent（Node.js、TypeScript）と、vCPU−2 個の worker を置く。worker は CPU のコアに固定する。残りの 2 は Node Agent とカーネルのネットワークの処理に残す。
 - worker ごとに WebRtcServer を 1 つ置き、UDP と TCP の 20000＋worker の番号で待つ。台の中のメディアのポートは 20000〜20255 に収まる。
 - 会議は worker ごとに router を持つ。router の `mediaCodecs` は、全 Node で同じにする。
   - > 2026-09-27 の注記：100 人を超える会議では、音声の consumer を送り手ごとに作らず、受け手ごとに 3 つの音声の枠の consumer だけを持つ（[ADR-0057](0057-audio-slots-for-large-meetings.md)）。worker あたりの consumer の上限（400）の見積もりは、100 人以下の会議では変わらない。

@@ -48,7 +48,7 @@ Linear の再構築に関する決定。リポジトリ共通の決定は [docs/
 | [0041](0041-public-graphql-generated-schema-and-writer-mutations.md) | 公開の GraphQL は型を生成し、入口と mutation を手で書く。読み出しは同期グループの重なりで SQL で絞り、mutation は 1 つずつ Writer のトランザクションにする。複雑さは実行の前に数え、主体ごとの 1 時間の枠を超えたら 429 を返す | accepted |
 | [0042](0042-api-keys-oauth-apps-and-token-format.md) | API キーは 1 人の利用者に結び、範囲とチームで絞り、期限を 1 年までにする。OAuth のアプリは PKCE（S256）を必須にし、アクセストークン 24 時間、リフレッシュトークンは入れ替えと再利用の検出。トークンは `<brand>_` の接頭辞とチェックサムの形で、ハッシュだけを保存する | accepted |
 | [0043](0043-signed-webhooks-from-sync-log.md) | Webhook は `sync_actions` から作り、作った管理者の権限で送る時にも絞る。署名は時刻を含む `<Brand>-Signature`、5 秒で時間切れ、1 分・1 時間・6 時間で再試行し、24 時間失敗し続けたら止める。送信は egress の経路から | accepted |
-| [0044](0044-import-pipeline-staging-and-throttled-writer-commits.md) | 取り込みは段置きと対応付けと試しの実行の後に、Writer（`origin = import`）へ 200 変更の束で、ワークスペースの枠（1 秒 100 変更、ロックの待ちで半分）で書く。ID は元の記録から決まる UUIDv7 にし、やり直しを冪等にする。取り消しは 7 日、人が触れていない行だけ | accepted |
+| [0044](0044-import-pipeline-staging-and-throttled-writer-commits.md) | 取り込みは段置きと対応付けと試しの実行の後に、Writer（`origin = import`）へ 200 変更のバッチで、ワークスペースの枠（1 秒 100 変更、ロックの待ちで半分）で書く。ID は元の記録から決まる UUIDv7 にし、やり直しを冪等にする。取り消しは 7 日、人が触れていない行だけ | accepted |
 | [0045](0045-export-by-permission-to-private-download.md) | 書き出しは頼んだ人の同期グループで絞って Worker が作り、S3 の非公開の場所に 24 時間置く。取り出しはセッションで本人を確かめてから 5 分の署名付きの URL へ転送し、メールには署名付きの URL を入れない | accepted |
 | [0046](0046-device-data-no-app-encryption-and-remote-wipe.md) | 手元の DB はアプリの層で暗号化せず、OS のディスクの暗号化に任せる。ログアウト・除外・遠隔の消去の指示で手元を消し、共有の端末には「この端末に保存しない」の入り方を置く。Electron のミニダンプを外へ送らない | accepted |
 | [0047](0047-audit-log.md) | 監査ログは、ワークスペースの監査（Aurora、1 年）とプラットフォームの監査に分け、Writer が対象の操作と同じ DB のトランザクションで書く。どちらも log-archive へハッシュの連鎖つきで写し、`sync_actions` を監査ログの代わりにしない | accepted |

@@ -79,7 +79,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 0 | 4 | `magic` | `"FPA1"` |
 | 4 | 2 | `fp_version` | 1 |
-| 6 | 2 | `flags` | bit0 問い合わせの側（山 1 秒 15 個。0 は参照の側の 10 個） |
+| 6 | 2 | `flags` | bit0 問い合わせの側（ピーク 1 秒 15 個。0 は参照の側の 10 個） |
 | 8 | 1 | `subject_kind` | 1 動画、2 参照、3 ライブの窓 |
 | 9 | 3 | `reserved` | 0 |
 | 12 | 16 | `subject_id` | UUID の 16 バイト（RFC 9562 のバイトの順） |
@@ -204,7 +204,7 @@ v1.{kid}.{payload}.{sig}
 | `iat`・`exp` | 整数 | UNIX 秒。`exp = iat + 36,000`（10 時間） |
 | `cn` | 整数 | 見張りの印（1 は `canary`。B08） |
 
-- 確かめる側：`event-collector`（`v` と `sid` を出来事と照らす）、`license-proxy`、`api`。大きさは約 330 バイト。
+- 確かめる側：`event-collector`（`v` と `sid` を出来事と照らす。送り直しを受けるため、`exp` でなく `sid` の作成から 30 時間で締め切る）、`license-proxy`、`api`。大きさは約 330 バイト。
 - 鍵は 2 つを並べ 30 日で回す（Secrets Manager `playback-token/{kid}`）。
 
 ### 5.2 エッジのトークン（パスの頭）

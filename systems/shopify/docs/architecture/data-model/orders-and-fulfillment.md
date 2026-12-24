@@ -5,7 +5,7 @@
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
 | `orders`、`order_lines`、`order_events`、`order_number_counters` | ポッド `public` | `checkout`（`completeCheckout`）、`admin-api`（`packages/orders` の遷移の関数） |
-| `fulfillment_orders`、`fulfillment_order_lines`、`shipments`、`shipment_lines` | ポッド `public` | `checkout`（作成）、`admin-api`（`fulfillment_write`）、`workers`（追跡の取り込み、運送会社の API） |
+| `fulfillment_orders`、`fulfillment_holds`、`fulfillment_order_lines`、`shipments`、`shipment_lines` | ポッド `public` | `checkout`（作成）、`admin-api`（`fulfillment_write`）、`workers`（追跡の取り込み、運送会社の API） |
 | `shipping_profiles`、`shipping_profile_members`、`shipping_zones`、`shipping_zone_prefectures`、`shipping_rates`、`shipping_surcharges`、`delivery_settings` | ポッド `public` | `admin-api` |
 | `carrier_exports`、`carrier_imports`、`shop_carrier_accounts` | ポッド `public` | `admin-api`、`workers` |
 | `carrier_profiles` | 全体 `ref`、ポッド `sys`（P5 の参照のデータの写し） | 本システムの運用 |
@@ -28,6 +28,7 @@ erDiagram
     orders ||--|{ order_events : "transitions"
     orders ||--|{ order_tax_lines : "taxed per rate"
     orders ||--o{ fulfillment_orders : "fulfilled from location"
+    fulfillment_orders ||--o{ fulfillment_holds : "held by"
     fulfillment_orders ||--|{ fulfillment_order_lines : "includes"
     order_lines ||--o{ fulfillment_order_lines : "assigned"
     fulfillment_orders ||--o{ shipments : "shipped as"
@@ -79,6 +80,13 @@ erDiagram
         uuid order_id FK
         uuid location_id FK
         text status
+    }
+    fulfillment_holds {
+        uuid shop_id PK
+        uuid hold_id PK
+        uuid fulfillment_order_id FK
+        text reason
+        timestamptz ended_at
     }
     fulfillment_order_lines {
         uuid shop_id PK
@@ -343,8 +351,7 @@ erDiagram
 | `order_id` | `uuid` | NOT NULL | — | |
 | `location_id` | `uuid` | NOT NULL | — | |
 | `number` | `text` | NOT NULL | — | `<order_number>-<n>`（送り状の CSV と追跡の番号の取り込みの照合の鍵） |
-| `status` | `text` | NOT NULL | — | 支払いが `pending` の注文は `on_hold` で作る |
-| `hold_reason` | `text` | NULL | — | `awaiting_payment`・`merchant` |
+| `status` | `text` | NOT NULL | — | 終わっていない保留（下の `fulfillment_holds`）がある間は `on_hold`。支払いが `pending` の注文は、支払い待ちの保留と一緒に作る |
 | `shipping_address_ciphertext` | `text` | NULL | — | 写し（配送先の変更は最初の配送の前だけ） |
 | `shipping_prefecture_code` | `text` | NULL | — | |
 | `delivery_date`・`delivery_time_slot` | `date`・`text` | NULL | — | |
@@ -352,7 +359,21 @@ erDiagram
 
 - キー：PK `(shop_id, fulfillment_order_id)`。UK `(shop_id, number)`。FK → `orders`（`ON DELETE CASCADE`）、`locations`。
 - 索引：`(shop_id, order_id)`、`(shop_id, location_id, status)` — 拠点の作業の一覧（領域の文書の索引）。
-- CHECK：`status IN (…)`、`status <> 'on_hold' OR hold_reason IS NOT NULL`。S1 の量：約 120 万行/月。
+- CHECK：`status IN (…)`。S1 の量：約 120 万行/月。
+
+**`fulfillment_holds`**：配送の指示の保留。1 件 1 行で、終わっても行は残す。定義元：[orders-and-fulfillment.md](../orders-and-fulfillment.md) の 5.1 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `shop_id`・`hold_id` | `uuid` | NOT NULL | `hold_id` は `uuidv7()` | |
+| `fulfillment_order_id` | `uuid` | NOT NULL | — | |
+| `reason` | `text` | NOT NULL | — | `awaiting_payment`・`merchant` |
+| `placed_by` | `text` | NOT NULL | — | `system`、スタッフかアプリの ID |
+| `started_at` | `timestamptz` | NOT NULL | `now()` | |
+| `ended_at` | `timestamptz` | NULL | — | |
+
+- キー：PK `(shop_id, hold_id)`。FK → `fulfillment_orders`（`ON DELETE CASCADE`）。部分 UK `(shop_id, fulfillment_order_id, reason, placed_by) WHERE ended_at IS NULL`。
+- 書くトランザクションは、配送の指示の行を `FOR UPDATE` でロックし、残っている保留から `status` を求める。S1 の量：後で払う注文（コンビニ払いと銀行振込）と、事業者の保留の数。
 
 ### 2.6 `fulfillment_order_lines`
 

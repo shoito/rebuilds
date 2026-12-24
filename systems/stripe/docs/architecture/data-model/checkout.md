@@ -26,7 +26,6 @@ erDiagram
         uuid customer_id FK
         bigint amount_total
         timestamptz expires_at
-        text client_secret_hash
     }
     checkout_branding {
         uuid account_id PK, FK
@@ -90,7 +89,6 @@ Checkout Session。定義元：[checkout.md](../checkout.md) の 3.1・15 節。
 | `locale` | `text` | NOT NULL | `'auto'` | `ja`・`en`・`auto` |
 | `success_url`・`cancel_url` | `text` | NULL | — | `hosted_page` |
 | `return_url` | `text` | NULL | — | `embedded_page`。オリジンを埋め込みの許可に使う |
-| `client_secret_hash` | `bytea` | NOT NULL | — | |
 | `url_token_hash` | `bytea` | NULL | — | ホスト型の URL の秘密の断片のハッシュ（Session の表示用の情報の認可） |
 | `expires_at` | `timestamptz` | NOT NULL | — | 作成から 30 分〜24 時間（既定 24 時間） |
 | `completed_at` | `timestamptz` | NULL | — | |
@@ -99,9 +97,9 @@ Checkout Session。定義元：[checkout.md](../checkout.md) の 3.1・15 節。
 | `redacted_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(account_id, id)`。FK `(account_id, payment_intent_id)` → `payment_intents`、`(account_id, setup_intent_id)` → `setup_intents`、`(account_id, customer_id)` → `customers`。UK `(account_id, payment_intent_id)`（1 つの PaymentIntent は 1 つの Session だけ）。
-- 索引：`(account_id, id DESC)` — 一覧。`(expires_at) WHERE status = 'open'` — 期限切れのジョブ（`sweeper`。`checkout.session.expired` を出す）。
+- 索引：`(account_id, id DESC)` — 一覧。`(expires_at) WHERE status = 'open'` — 期限切れのジョブ（`sweeper`。PaymentIntent・SetupIntent と一緒に取り消し、`checkout.session.expired` を出す。`processing` の間は次の回に見直す）。
 - CHECK：`(mode = 'payment') = (payment_intent_id IS NOT NULL)`、`(mode = 'setup') = (setup_intent_id IS NOT NULL)`、`expires_at BETWEEN created_at + interval '30 minutes' AND created_at + interval '24 hours'`。
-- 公開可能キーでの読み取り（決済ページ）は、`client_secret` か URL の秘密の断片のハッシュが一致したときだけ許す。
+- 公開可能キーでの読み取り（決済ページ）は、`client_secret`（ID から計算した値。[api.md](../api.md) の 3.4 節）か、URL の秘密の断片のハッシュが一致したときだけ許す。
 - 保持：7 年。S1 の量：1 日 約 500 万行（決済ページの表示は確定の 1.5 倍程度で、その一部が Session を作る）。
 
 ### 2.2 `checkout_branding`

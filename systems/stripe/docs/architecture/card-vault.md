@@ -63,7 +63,7 @@
 
   | 向き | 方式 | API・運ぶもの |
   | --- | --- | --- |
-  | 本体 → CDE | PrivateLink（CDE の NLB のエンドポイントサービス）＋mTLS（AWS Private CA の証明書）。許可するのは prod のアカウントだけ | vault-core の `bind_card_input`・`get_card`・`set_card_attached`・`delete_card`・`sync_publishable_key`、connector-gateway の `authorize` / `capture` / `refund` / `void` / `inquire` / `authenticate_*`。渡すのは `pm_`、`account_id`、金額、参照番号（紐づけのときだけ使い捨ての `card_input`）。応答は表示用の情報と結果だけで、カード番号を含めない |
+  | 本体 → CDE | PrivateLink（CDE の NLB のエンドポイントサービス）＋mTLS（AWS Private CA の証明書）。許可するのは prod のアカウントだけ | vault-core の `bind_card_input`・`get_card`・`set_card_attached`・`delete_card`・`sync_publishable_key`、connector-gateway の `authorize` / `capture` / `refund` / `void` / `inquire` / `verify` / `authenticate_*`。渡すのは `pm_`、`account_id`、金額、参照番号（紐づけのときだけ使い捨ての `card_input`）。応答は表示用の情報と結果だけで、カード番号を含めない |
   | CDE → 本体 | prod の SQS キュー `connector-results`（キューのポリシーで cde-live・cde-test のロールだけを許す） | コネクタの結果と、カード番号を除いたアクワイアラの通知（[ADR-0014](../decisions/0014-connector-inbox.md)）。CDE から本体へ HTTP で呼ぶ経路は作らない |
 
 - **境界を越える識別子は `pm_` だけ。唯一の例外が `card_input`** で、PaymentMethod の紐づけ（3.1 節の手順 8）の 1 回だけ本体を通る。Vault の内部の `card_ref` は CDE の外に出さない。

@@ -2,7 +2,7 @@
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [realtime.md](../realtime.md)、[read-state-and-notifications.md](../read-state-and-notifications.md)、[ADR-0002](../../decisions/0002-db-as-source-of-truth-with-outbox.md)、[ADR-0014](../../decisions/0014-sqs-worker-queues-and-notification-delivery.md) を正とする。ペイロードの形は [stores.md](stores.md) の 4 節にある。
 
-すべてテナントテーブル。`outbox` と `outbox_dead` は、`relay` ロールに全行を読む別のポリシーを持つ。
+`seq_epochs` を除き、すべてテナントテーブル。`outbox` と `outbox_dead` は、`relay` ロールに全行を読む別のポリシーを持つ。
 
 ## 1. ER 図
 
@@ -101,6 +101,8 @@ erDiagram
     }
 ```
 
+`seq_epochs` は、他の表と関係を持たないので図から省いた。
+
 ## 2. イベント
 
 ### outbox
@@ -143,7 +145,7 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 | `original_created_at` | `timestamptz` | NO | | |
 | `error` | `text` | NO | | |
 | `moved_at` | `timestamptz` | NO | `now()` | |
-| `resolved_at` | `timestamptz` | YES | | 調べて再投入・破棄した時刻 |
+| `resolved_at` | `timestamptz` | YES | | 調べて再投入・破棄した時刻。同じトランザクションで `payload` を `{}` にする（本文を残さない） |
 
 - 主キー：`(workspace_id, id)`。
 - RLS：`tenant_isolation` と、`relay` の INSERT のポリシー。
@@ -161,15 +163,31 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 | `event_id` | `uuid` | NO | | `outbox.event_id` と同じ。分割キー |
 | `type` | `text` | NO | | |
 | `payload_v` | `smallint` | NO | | |
-| `payload` | `jsonb` | NO | | そのチャンネルを読める人に見せてよい内容だけ |
+| `payload` | `jsonb` | NO | | ID・種類・件数・絵文字だけ。本文・メンション・添付・プレビューは入れず、返すときに今の行から埋める（[realtime.md](../realtime.md) の 6 節）。そのチャンネルを読める人に見せてよい内容に限る |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, channel_id, seq, event_id)`。`seq` の一意性は採番で守る（[data-model.md](../data-model.md) の 2.8 節、I-2）。
 - 外部キー：`(workspace_id, channel_id)` → `channels`。分割した表から張る。
 - 索引：主キー（`seq > N ORDER BY seq LIMIT 1000` の範囲読み）。
-- 分割：`RANGE (event_id)`、1 か月。30 日を過ぎたパーティションを落とす。古い位置から追いつくクライアントは、最新ページを取り直す。
+- 分割：`RANGE (event_id)`、1 か月。30 日を過ぎたパーティションを落とす。古い位置から追いつくクライアントには、API が番号の途切れを見つけて `reset` を返す（[realtime.md](../realtime.md) の 6 節）。
 - 読む側で ADR-0005 の判定を通す。
 - S1 の規模：1 日約 750 万行、常に約 2〜4 億行。
+
+### seq_epochs
+
+DB の世代。データを失う切り替え（計画外のリージョンの切り替え、復元したクラスタへの切り替え）のたびに 1 行足す。復元したクラスタから行だけを戻したときも足す。`seq` が戻ったことを、クライアントに知らせるために使う（[realtime.md](../realtime.md) の 6 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `id` | `uuid` | NO | `uuidv7()` | 世代の ID。最も新しい行の値を、`ready` と未読の要約で `seq_epoch` として返す |
+| `reason` | `text` | NO | | `initial` / `failover` / `restore` |
+| `created_at` | `timestamptz` | NO | `now()` | |
+
+- 主キー：`id`。最も新しい行は `ORDER BY id DESC LIMIT 1` で引く。
+- テナントの外の表。`app` は読むだけにする。行を足すのは、切り替えの手順（[disaster-recovery.md](../../runbooks/disaster-recovery.md)）と、最初のマイグレーションだけ。
+- CHECK：`reason IN ('initial','failover','restore')`。
+- 要約や heads を読むクエリに含めて読む。別に読むと、切り替えの前後で、番号と世代の組み合わせが食い違いうる。
+- 保持：消さない。S1 の規模：数行。
 
 ## 3. 通知
 
@@ -287,7 +305,7 @@ Web Push の購読（端末）。
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。
-- 外部キー：`(workspace_id, member_id)` → `members`、`(workspace_id, message_id)` → `messages`。
+- 外部キー：`(workspace_id, member_id)` → `members`。`message_id` には張らない。保持の Worker が、期限を過ぎた投稿を消せなくなるためである。投稿がなくなっていれば、リマインダーには「元のメッセージは削除されました」と出す。
 - 索引：`(remind_at) WHERE state = 'pending'`（`scheduler_due_items`）、`(workspace_id, member_id, remind_at)`（本人の一覧）。
 - 保持：`completed` / `canceled` を 90 日で消す。
 - S1 の規模：数百万行。

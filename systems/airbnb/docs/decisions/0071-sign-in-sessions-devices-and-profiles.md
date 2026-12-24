@@ -42,6 +42,8 @@ date: 2026-10-10
 - **プロフィール**：予約の前のホストには、本人確認の印・登録の年・レビュー・話す言語だけを見せ、名前と顔の写真は `legal.prebooking_guest_identity_display`（既定 `none`。法務の確認待ち：L11）に従う。
 - **アプリ**：iOS・Android は React Native（TypeScript）、Web は React（[architecture/README.md](../architecture/README.md) の 4 節の「accounts の領域で ADR にする」）。全要求に `X-<Brand>-Client` を付ける。
 
+> 2026-12-24 の注記：取り消しで写しを消すだけだと、その前に行を読んでいた要求が古い写しを書き、最長 15 分使えた。写しは、先に「作りかけ」の印を置いて書き込みの主から作り、印が消えていたら作らない。消す処理は、outbox の事象でもう一度行う（[accounts.md](../architecture/accounts.md) の 5.2 節）。
+
 ### 他の案を選ばなかった理由
 
 - **2（パスワード）**：使い回しと詐取の入口が増え、漏れの対応（ハッシュの守り、総当たりの絞り）が要る。パスキーと一時コードで足りる。

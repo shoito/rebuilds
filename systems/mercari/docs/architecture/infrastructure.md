@@ -14,7 +14,7 @@ AWS のアカウントとネットワーク、エッジ、3 つの Aurora（core
 
 | ADR | 決定 |
 | --- | --- |
-| [0072](../decisions/0072-accounts-network-and-egress.md) | 本番の作業負荷は 1 つの本番のアカウントの 1 つの VPC（3 AZ）に置き、サブネットを `lb`・`app`・`ml`・`data`・`egress` に分ける。データレイクと学習は別の `data` のアカウント。外への送信は、決済の提供者・銀行・運送会社・eKYC・SMS・APNs・FCM を送るサービスだけに許し、Network Firewall の宛先の名前の許可の一覧と、AZ ごとの固定の IP の NAT を通す。銀行が閉じた網を求めたら、shared のアカウントの Site-to-Site VPN で受ける。Webhook は `hooks.<brand>.<domain>` の別の配信と WAF で受ける。`ml-inference` は `ml` のサブネットに置き、Aurora と金庫と外へ出る経路を持たない |
+| [0072](../decisions/0072-accounts-network-and-egress.md) | 本番の作業負荷は 1 つの本番のアカウントの 1 つの VPC（3 AZ）に置き、サブネットを `lb`・`app`・`ml`・`data`・`egress` に分ける。データレイクと学習は別の `data` のアカウント。外への送信は、決済の提供者・銀行・運送会社・eKYC・SMS・APNs・FCM を送るサービスだけに許し、Network Firewall の宛先の名前の許可の一覧と、AZ ごとの固定の IP の NAT を通す。銀行が閉域ネットワークを求めたら、shared のアカウントの Site-to-Site VPN で受ける。Webhook は `hooks.<brand>.<domain>` の別の配信と WAF で受ける。`ml-inference` は `ml` のサブネットに置き、Aurora と金庫と外へ出る経路を持たない |
 | [0073](../decisions/0073-aurora-layout-osaka-dr-and-ledger-rpo.md) | Aurora は 3 クラスタとも I/O-Optimized、書き込み 1 と別の AZ の読み出し、自動のバックアップ 35 日、Global Database で大阪へ。AZ の障害の RPO 0 は Aurora の共有のストレージ（3 AZ）による。ledger だけ主のクラスタに `rds.global_db_rpo = 60` を置き、大阪への遅れが 60 秒を超えたら commit を待たせて、リージョンの障害でも失う仕訳を 60 秒以内に限る。大阪は各クラスタの二次（読み出し 1）、ECS の定義（タスク 0）、空の Valkey、S3 の写し、複数のリージョンの鍵を持つウォームスタンバイ。OpenSearch は持たず、スナップショットから戻す。切り替えは、購入・振込・配送の受け付けを止める → 3 クラスタを昇格 → 広げる → 照合 → 振込を最後に開ける順で、IC と Ops の責任者が決める |
 | [0074](../decisions/0074-stage-up-criteria-and-split-plan.md) | 段階を上げる基準を 8 つの指標で見て、各指標の上限の 60% で準備を始める。分ける順は、S2 で content を種類ごとのクラスタに分け、OpenSearch を販売中と売れた品の索引に分け、ledger の熱い口座をスロットに分ける。S3 で core を `core-accounts`（利用者ごと）と `core-market`（`listing_id` のハッシュで 16 に分ける。出品・取引・配送を同じ分け先）に分け、ledger を口座の持ち主のハッシュで分ける。まず大きい型へ上げ、上げきる前に分ける準備を終える |
 
@@ -101,7 +101,7 @@ flowchart TB
 | 宛先 | 送るサービス | 経路 | 備考 |
 | --- | --- | --- | --- |
 | 決済の提供者の API | `payments` | Network Firewall（SNI の許可の一覧）→ NAT（AZ ごとの固定の IP） | 提供者が IP の登録を求めれば固定の IP を渡す |
-| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉じた網を求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E10 の `bank-partner-selection`） |
+| 提携銀行の API・全銀の形式のファイル | `payouts` | 同上＋mTLS。閉域ネットワークを求められたら shared の Site-to-Site VPN | 銀行の接続の方式は**未検証**（E10 の `bank-partner-selection`） |
 | 運送会社の API | `shipping` | 同上 | IP の登録の要否は**未検証**（E11 の `carrier-selection`） |
 | eKYC の提供者 | `identity` | 同上 | |
 | SMS の提供者 | `identity` | 同上 | |
@@ -205,7 +205,7 @@ ADR-0073。
 - リージョンの障害：Global Database の複製の遅れは通常 1 秒未満（出典）。core と content は遅れの上限を置かない（可用性を先にする）。
 - ledger は、主のクラスタのパラメーターに `rds.global_db_rpo = 60` を置く。Aurora は、二次の遅れが 60 秒を超えると、主の commit を止め、追いつくと再開する（出典。値は 20 秒以上）。お金の仕訳の失う範囲を 60 秒以内に限る代わりに、大阪への複製が遅れた間は ledger の書き込みが止まる。止まった間は、core の outbox が仕訳の事象を溜め、残高での購入の引き当ては 503 で断る（その支払い方法だけ）。
 - AWS は、2 つのリージョンだけのとき、二次のリージョンのパラメーターのグループは既定のままにするよう勧める（出典）。大阪の ledger のパラメーターは既定にし、切り替えの後の大阪の主が commit を止めないようにする。
-- 失った 60 秒以内の仕訳は、core の outbox の事象（冪等キーつき）の出し直しと、提供者の照会で作り直す。core の側も失った事象は、日次の 3 者の照合で仮勘定に入れて人が確かめる（[ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md)）。
+- 失った 60 秒以内の仕訳は、core の outbox の事象（冪等キーつき）の出し直しと、提供者の照会で作り直す。残高の引き当てと預かりは事象で書かないので、取引の行から書き直す（7.3 節）。core の側も失った事象は、日次の 3 者の照合で仮勘定に入れて人が確かめる（[ADR-0003](../decisions/0003-escrow-and-double-entry-ledger.md)）。
 
 ### 7.3 リージョンの障害
 
@@ -220,23 +220,26 @@ sequenceDiagram
     WF->>OS: ledger・core・content の二次を昇格（管理されたフェイルオーバー、並行）
     WF->>OS: ECS を広げる（identity・app-api・transactions → 他のサービス → Worker）、Valkey を広げる
     WF->>E: 元を大阪の ALB へ
-    WF->>OS: OpenSearch のドメインを作り、スナップショットから戻す（並行。数時間）
+    WF->>OS: OpenSearch のドメインを作り、失った範囲の前のスナップショットから戻し、全件を core と比べて書き直す（並行。数時間）
     WF->>OS: 照合：出品と取引、取引と台帳、直近 10 分の支払いの試行の提供者への照会、配送の照会
+    WF->>OS: 失った購入のお金：提供者の一覧と台帳を core と比べ、返す・閉じる・書き直す
+    WF->>OS: 失った配送の受け付け：運送会社に聞き、行を書き直す
     WF->>WF: 購入と配送の受け付けを開ける
-    WF->>WF: 取引と台帳の照合が 0 になってから振込を開ける
+    WF->>WF: 取引と台帳の照合が 0 になり、銀行の明細を確かめてから振込を開ける
     OS-->>IC: 失った範囲の報告（クラスタごとの時刻の範囲）
 ```
 
 - **RTO 1 時間**：昇格（数分）、ECS の拡大（S1 で 200 前後のタスク。大阪の Fargate で起こせる量と時間は**未検証**。半年ごとの DR の訓練で測る）、照合。OpenSearch の戻しは待たない。
 - **検索の落ちた形**：OpenSearch を戻す間、検索は core の読み出しの写しからの「カテゴリの新着」だけを返す（[search-and-discovery.md](search-and-discovery.md) と合意する）。保存した検索の照合は OpenSearch を使わないので続く。
+- **失った購入と振込のお金**：core と台帳は別々の時刻まで戻り、提供者と銀行は戻らない。core の最後の数秒の購入は、取引も支払いの試行も失うが、提供者の支払いと台帳の預かりは残る。台帳だけが預かりを失うこともある。購入を開ける前に、提供者の一覧（`listPayments`）と台帳を core と比べ、片付ける（[disaster-recovery.md](../runbooks/disaster-recovery.md) の 7）。片付けずに開けると、同じ品を別の人が買え、払った買い手のお金は、翌日の照合で人が見つけるまで残る。振込は、失った時刻の範囲の銀行の明細がそろうまで開けない。配送の受け付けの行も同じで、失った行は運送会社に聞いて書き直す。書き直さないと、売り手が渡した荷物の通知に合う行がなく、代金が買い手に返金されうる。
 - **期限**：切り替えの間、`deadline-runner` は止めたままにする。再開の前に、終わっていない取引の生きている期限を、止まった時間だけ後ろへずらす（利用者の責任でない期限切れを作らない。統合の工程で採った。[transactions-and-state-machine.md](transactions-and-state-machine.md) の 7.3 節、[ADR-0025](../decisions/0025-transaction-decision-table-and-deadline-pause.md) の注記）。止めた時刻と戻した時刻は `dr_events` に書く。
-- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。
+- 東京へ戻すのは計画作業で、Global Database の管理された切り替え（switchover。RPO 0）で行う（出典）。東京に残った検索の索引と Valkey の中身は使わず、core から作り直す。
 
 ### 7.4 部品の障害
 
 | 障害 | 影響 | 扱い |
 | --- | --- | --- |
-| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常の山を受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
+| 1 つの AZ | 容量の 1/3 | 各サービスは 2 AZ で平常のピークを受けられる最小のタスクの数を持つ（[capacity.md](capacity.md) の 4.2 節）。Aurora は別の AZ へ |
 | Valkey | 先着の印、セッションの写し、`listingVisible()` の写しがない | 購入は出品ごと・タスクごとの同時実行 4 と `lock_timeout` 200ms で DB へ。`transactions` のタスクは最大 12 なので、1 出品の DB に同時に届く購入は 48 件まで（[ADR-0026](../decisions/0026-hot-listing-purchase-admission.md)、[capacity.md](capacity.md) の 4.2 節）。セッションは core の読み出しの写し |
 | OpenSearch | 検索ができない | 7.3 節の落ちた形。購入と取引は影響なし |
 | ledger の書き込み | 仕訳が書けない | 取引は進む（outbox に溜まる）。残高での購入と振込は止まる。売上金の反映が遅れる（NFR-006） |
@@ -313,7 +316,7 @@ ADR-0074。月次のキャパシティのレビュー（[capacity.md](capacity.m
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| 銀行・運送会社の接続の方式（閉じた網、IP の登録） | E10・E11 の選定（**未検証**） |
+| 銀行・運送会社の接続の方式（閉域ネットワーク、IP の登録） | E10・E11 の選定（**未検証**） |
 | Network Firewall の料金と SNI の振る舞い | E1 の `aws-accounts-and-network`（**未検証**） |
 | 大阪で ECS のタスクを起こせる量と時間、OpenSearch の戻しの時間 | `dr-failover-drill`（**未検証**） |
 | `rds.global_db_rpo` の 60 秒で、平常の commit が止まる頻度 | E1 の後の計測。止まりが多ければ値を広げる（NFR-011 の 1 分との兼ね合いを PM・財務と決める） |

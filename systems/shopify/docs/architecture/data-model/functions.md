@@ -1,6 +1,6 @@
 # Data model: 関数
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [functions-sandbox.md](../functions-sandbox.md)（4〜10 節）を正とする。決定は [ADR-0008](../../decisions/0008-extension-sandbox-wasm.md)（砂場）、[ADR-0058](../../decisions/0058-function-io-contract.md)（入出力の約束）、[ADR-0059](../../decisions/0059-function-publish-compile-and-distribution.md)（公開・翻訳・配り）、[ADR-0060](../../decisions/0060-function-invocation-budget-and-failure-defaults.md)（予算と失敗）。`checkout` と `function-runner` の間の枠、入出力の JSON、S3 の機械語の置き場所は [stores.md](stores.md) の 8 節。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [functions-sandbox.md](../functions-sandbox.md)（4〜10 節）を正とする。決定は [ADR-0008](../../decisions/0008-extension-sandbox-wasm.md)（サンドボックス）、[ADR-0058](../../decisions/0058-function-io-contract.md)（入出力の約束）、[ADR-0059](../../decisions/0059-function-publish-compile-and-distribution.md)（公開・翻訳・配り）、[ADR-0060](../../decisions/0060-function-invocation-budget-and-failure-defaults.md)（予算と失敗）。`checkout` と `function-runner` の間の枠、入出力の JSON、S3 の機械語の置き場所は [stores.md](stores.md) の 8 節。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |

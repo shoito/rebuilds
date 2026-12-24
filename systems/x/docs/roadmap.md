@@ -129,7 +129,7 @@ E1〜E14 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `fanout-worker` | 振り分け役、フォロワーのページ、SQS、アクティブな利用者だけへの書き込み |
 | `author-recent-cache` | 作者の最近の投稿、プルの作者の一覧 |
 | `home-following-read` | 写しとプルの合わせ、`visible()`、ページング、新着の窓 |
-| `timeline-rebuild` | 作り直し、single flight |
+| `timeline-rebuild` | 作り直し、single flight、Valkey の喪失と昇格の後の直近 5 分の読み直し |
 | `timeline-cleanup` | 削除・解除・ブロックの後始末、新しいフォローの補充 |
 | `profile-timeline` | プロフィールの投稿の一覧 |
 | `conversation-view` | 会話の表示、返信の並べ方 |
@@ -252,6 +252,7 @@ E1〜E14 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `load-tests` | 投稿・読み出し・fan-out・閲覧・瞬間のピーク |
 | `fault-injection` | Valkey・Kinesis・Aurora・Fanout Worker |
 | `dr-drill` | DR の訓練（[quality.md](quality.md) の 2.4 節） |
+| `region-switch-replay` | 切り替えで失った削除・ブロック・鍵を、端末から送り直す（[clients.md](architecture/clients.md) の 4.5 節） |
 | `visibility-audit` | 見える範囲の抜き取りの監査 |
 | `slo-dashboards-alerts` | SLI、ダッシュボード、アラート、runbook の URL の検査 |
 | `runbooks-e14` | [runbooks/README.md](runbooks/README.md) の 4 節の手順がそろっていることの確かめ |
@@ -262,7 +263,7 @@ E1〜E14 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `load-shedding-controls` | 7 節の削る順の仕組みと自動の規則（[capacity.md](architecture/capacity.md)） |
 | `accessibility-audit` | 10 節の手動の確かめ（[clients.md](architecture/clients.md)） |
 | `compat-nightly` | 2.2 節の 12 週前のバージョンとの互換（[delivery.md](architecture/delivery.md)） |
-| `dr-failover-workflow` | 7.3 節のワークフロー、outbox の送り直し、`ar:` の先の作成（[infrastructure.md](architecture/infrastructure.md)） |
+| `dr-failover-workflow` | 7.3・7.6 節のワークフロー（Valkey を空にする、消費者の読み始め、`fanout:pull_any` と `ar:` の先の作成、outbox の送り直し、検索の戻し）（[infrastructure.md](architecture/infrastructure.md)） |
 | `cost-baseline` | 13 節の確定（[infrastructure.md](architecture/infrastructure.md)） |
 | `account-takeover-response` | 8 節（accounts-and-auth の `contact-change-hold` の後）（[security.md](architecture/security.md)） |
 | `data-export` | 本人のデータの書き出しの目録・ジョブ・渡し方（[security.md](architecture/security.md) の 7.5 節、[ADR-0064](decisions/0064-personal-data-export-scope-and-format.md)）。MVP（E14）に入れる（2026-10-25 の PM の判断）。法務：L12 |

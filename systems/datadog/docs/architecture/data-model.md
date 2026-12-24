@@ -12,12 +12,12 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [data-model/orgs-users-and-rbac.md](data-model/orgs-users-and-rbac.md) | 組織、利用者、セッション、所属、チーム、役割と権限、サービスのアカウント、データのアクセスの制限、SSO・SCIM、組織の設定、セルへの置き方と移し替え | 20 |
+| [data-model/orgs-users-and-rbac.md](data-model/orgs-users-and-rbac.md) | 組織、利用者、セッション、所属、チーム、役割と権限、サービスのアカウント、データのアクセスの制限、SSO・SCIM、組織の設定、セルへの置き方と移し替え、組織を止めている理由 | 21 |
 | [data-model/keys-and-intake.md](data-model/keys-and-intake.md) | 取り込みのキーとその索引、アプリケーションキー、OTLP の資源の属性、取り込みの割り当て、パーティションの組、エージェントの待ち行列 | 6 |
 | [data-model/metrics-catalog-and-cardinality.md](data-model/metrics-catalog-and-cardinality.md) | 指標の情報、カーディナリティの上限と溢れ、クエリに残すタグの選択、系列の数の見積もり | 5 |
 | [data-model/tsdb-formats.md](data-model/tsdb-formats.md) | 系列の鍵、ブロックのカタログ、確定の位置・貸し出し・写しの比べ、`TSB1`、`codec_id` 1・16、ロールアップ、ヘッド、`TSC1`、ヘッドの要約、照合 | 4 |
 | [data-model/query-and-cache.md](data-model/query-and-cache.md) | クエリの受け付け、`RestrictedIr`、キャッシュの鍵、水位 | 1 |
-| [data-model/logs-pipeline-and-indexes.md](data-model/logs-pipeline-and-indexes.md) | 設定の束のバージョン、パイプライン・処理器・引きの表、マスクの規則、索引・除外、ログから作るメトリクス、ファセット・ID の属性 | 10 |
+| [data-model/logs-pipeline-and-indexes.md](data-model/logs-pipeline-and-indexes.md) | 設定のバンドルのバージョン、パイプライン・処理器・引きの表、マスクの規則、索引・除外、ログから作るメトリクス、ファセット・ID の属性 | 10 |
 | [data-model/log-segment-format.md](data-model/log-segment-format.md) | セグメント・アーカイブのカタログ、インデクサーの位置、再水和、削除の請求、`LSEG` 1、ブルームフィルター、墓標 | 6 |
 | [data-model/traces.md](data-model/traces.md) | スパンのセグメント、時ごとの ID の索引、組み立ての位置、テールサンプリングの規則、`tidx` | 4 |
 | [data-model/monitors-and-notifications.md](data-model/monitors-and-notifications.md) | モニター・バージョン・複合の子、遷移の記録、ダウンタイム、評価のシャード、通知の依頼・送信・試行・宛先・抑止、評価の記録 | 12 |
@@ -27,7 +27,7 @@
 | [data-model/ops-and-cells.md](data-model/ops-and-cells.md) | セル、DR の記録、入れ替え、形式の書く側の番号、キャパシティのレビュー（`maint`） | 5 |
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：MSK のトピックとメッセージ（制御のレコードと `Tick` を含む）、S3 のバケット・キー・タグ、Valkey、SNS・SQS、AppConfig、自己監視、NVMe | — |
 
-合計：Aurora の 99 表（テナントの表 79、RLS の外の表 20：`public` 5・`maint` 15）。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。構造の図は 3 個（[`TSB1`](data-model/tsdb-formats.md)、[`LSEG`](data-model/log-segment-format.md)、5 節のデータの点の道筋）。バイトの並びを決めたファイルの形式は 9 個（`TSB1`、`codec_id` 1、`codec_id` 16、`TSC1`、`LSEG`、墓標 `LTMB`、`tidx`、`THBF`、`EVR1`）。
+合計：Aurora の 100 表（テナントの表 80、RLS の外の表 20：`public` 5・`maint` 15）。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。構造の図は 3 個（[`TSB1`](data-model/tsdb-formats.md)、[`LSEG`](data-model/log-segment-format.md)、5 節のデータの点の道筋）。バイトの並びを決めたファイルの形式は 9 個（`TSB1`、`codec_id` 1、`codec_id` 16、`TSC1`、`LSEG`、墓標 `LTMB`、`tidx`、`THBF`、`EVR1`）。
 
 ## 2. 置き場所
 
@@ -36,7 +36,7 @@
 | Aurora PostgreSQL 18（リージョンに 1 つ。大阪に Global Database） | 管理の正本、カタログ、状態の遷移、outbox、利用量 | FORCE RLS と `SET LOCAL app.tenant_id`。RLS の外は 3.3 節の一覧だけ | 3 節、各 `data-model/` |
 | MSK（セルごと） | 取り込みのログ（WAL）、制御のレコード、`Tick`、監査の事象 | メッセージの頭の先頭に `tenant_id`（認証の文脈から）。パーティションは組織の組 | [stores.md](data-model/stores.md) の 1 節 |
 | インジェスターのメモリー（ヘッド） | 直近 約 2 時間 15 分の点、系列の索引 | 系列の鍵の入力の先頭に `tenant_id`。読み出しは `RestrictedIr` だけ | [tsdb-formats.md](data-model/tsdb-formats.md) の 5 節 |
-| S3（リージョンにバケット 2＋log-archive、大阪に写し） | ブロック、チェックポイント、セグメント、アーカイブ、トレース、評価の記録、設定の束 | キーは `<cell>/<tenant_id>/…`。1 つのファイルに 1 つの組織。頭に `tenant_id` を持ち、読み手が確かめる | [stores.md](data-model/stores.md) の 2 節 |
+| S3（リージョンにバケット 2＋log-archive、大阪に写し） | ブロック、チェックポイント、セグメント、アーカイブ、トレース、評価の記録、設定のバンドル | キーは `<cell>/<tenant_id>/…`。1 つのファイルに 1 つの組織。頭に `tenant_id` を持ち、読み手が確かめる | [stores.md](data-model/stores.md) の 2 節 |
 | Valkey（セルごと） | 結果のキャッシュ、キーと権限のキャッシュ、割り当て、水位 | 鍵の先頭に組織、制限のハッシュと世代を含める。失ってよい | [stores.md](data-model/stores.md) の 3 節 |
 | SNS・SQS | 通知の依頼、outbox の事象 | ID だけを運び、本文は組織の文脈で Aurora から読む | [stores.md](data-model/stores.md) の 4 節 |
 | インスタンスの NVMe | 読み手のキャッシュ、チェックポイントの一時の置き場 | キャッシュの鍵の先頭に `tenant_id`。失ってよい | [stores.md](data-model/stores.md) の 7 節 |
@@ -50,7 +50,7 @@
 
 | スキーマ | 中身 | RLS |
 | --- | --- | --- |
-| `public` | テナントの表（79）と、RLS の外の登録簿 `users`・`user_mfa_factors`・`sessions`・`tenant_cells`・`intake_keys_index` | テナントの表は FORCE RLS（3.3 節）。登録簿はロールで絞る |
+| `public` | テナントの表（80）と、RLS の外の登録簿 `users`・`user_mfa_factors`・`sessions`・`tenant_cells`・`intake_keys_index` | テナントの表は FORCE RLS（3.3 節）。登録簿はロールで絞る |
 | `maint` | 組織を持たない運用の表（貸し出し、オフセット、照合、セル、入れ替え、形式、キャパシティ、保持の方針、DR、運用者のアクセス、解約の消去） | なし。保守と X2・X3・X4 のロールだけ |
 
 - `maint` の表はテレメトリーの値・タグの値・ログの本文を持たず、組織の ID・オフセット・数・状態だけを持つ（[ADR-0003](../decisions/0003-tenancy-cells-and-isolation.md) の 2026-10-09 の注記）。
@@ -181,8 +181,8 @@ CREATE POLICY tenant_scope ON <t>
 | 書く側の番号 | `maint.format_versions` | 読む側が全セルに行き渡ってから、計画作業で上げる | [ADR-0066](../decisions/0066-format-versioning-and-compatibility-windows.md) |
 | `pipeline_config_version`・`scrub_rules_version` | `pipeline_config_versions`、`logs` の各ログ | 変更のたびに上げる | [ADR-0030](../decisions/0030-log-pipeline-execution-model.md) |
 | `downtime_set_version` | `downtime_set_versions`、遷移の記録 | 変更のたびに上げる | [ADR-0043](../decisions/0043-downtimes-as-evaluation-input.md) |
-| `authz_version` | `tenants` | 役割・所属・データセット・チームの変更で上げる | [ADR-0051](../decisions/0051-roles-permissions-and-data-access-restrictions.md) |
-| `query_cache_generation` | `tenants`、Valkey `qgen:` | 削除の請求・保持・タグの選択・制限の定義の変更で上げる | [ADR-0026](../decisions/0026-query-cache-and-admission.md) |
+| `authz_version` | `tenants`、Valkey `tver:`（60 秒） | 役割・所属・データセット・チームの変更で上げる | [ADR-0051](../decisions/0051-roles-permissions-and-data-access-restrictions.md) |
+| `query_cache_generation` | `tenants`、Valkey `tver:`（60 秒） | 削除の請求・保持・タグの選択・制限の定義の変更で上げる | [ADR-0026](../decisions/0026-query-cache-and-admission.md) |
 | `tombstone_gen` | カタログ、墓標のファイルの名前 | 墓標を書くたびに上げる（累積） | [ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md) |
 | `epoch` | 貸し出し、`LimitUpdate`、`cardinality_limits` | 持ち主・上限が変わるたびに上げる。古い `epoch` を拒む | [ADR-0017](../decisions/0017-cardinality-admission-via-control-records.md)、[ADR-0020](../decisions/0020-block-flush-commit-and-replay.md) |
 
@@ -233,7 +233,7 @@ CREATE POLICY tenant_scope ON <t>
 
 | 鍵 | 使う場所 |
 | --- | --- |
-| `kms-telemetry` | S3 のブロック・セグメント・トレース・評価の記録・チェックポイント・設定の束 |
+| `kms-telemetry` | S3 のブロック・セグメント・トレース・評価の記録・チェックポイント・設定のバンドル |
 | `kms-archive` | S3 のアーカイブ（再水和の読み出しの権限を別のロールに絞る） |
 | `kms-msk` | MSK の保存時 |
 | `kms-aurora` | Aurora（大阪の二次は大阪の鍵） |
@@ -258,7 +258,7 @@ CREATE POLICY tenant_scope ON <t>
 | ブロック・セグメント（保持の期限、合わせの後） | カタログを `deleting` → 東京と大阪のオブジェクトを消す → `deleted` → 14 日で行を消す | [ADR-0009](../decisions/0009-retention-tiers-on-s3.md)、[ADR-0022](../decisions/0022-compaction-and-rollup-tiers.md) |
 | ログ・スパンの個人のデータ | 墓標（`.tomb-<gen>`、カタログの `tombstone_gen`）で隠し、`compactor` の書き直しで消す。法的な保全の間は書き直しを止める | [ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md)（期限は **L5**） |
 | メトリクスのタグの個人のデータ | 系列ごとブロックを書き直して点を落とす。系列の表の墓標の欄は予約（L5 の結論まで 0） | [ADR-0021](../decisions/0021-block-format-v1.md)、[ADR-0057](../decisions/0057-data-lifecycle-and-deletion-framework.md) |
-| 組織の解約 | `tenants.lifecycle_state`：`active → suspended → purging → purged`。`maint.tenant_purge_runs` で置き場所ごとに消して確かめる | [security.md](security.md) の 5.3 節（猶予は **L5・L7**） |
+| 組織の解約 | `tenants.lifecycle_state`：`active → suspended → purging → purged`。止める理由は `tenant_suspensions` に 1 件 1 行。`maint.tenant_purge_runs` で置き場所ごとに消して確かめる | [security.md](security.md) の 5.3 節（猶予は **L5・L7**） |
 | 結果のキャッシュ | `tenants.query_cache_generation` を上げる | [ADR-0026](../decisions/0026-query-cache-and-admission.md) |
 | 辺の表 | `role_assignments`・`dataset_grants`・`team_members` は取り消しで行を消す（履歴は監査ログ） | [ADR-0052](../decisions/0052-identity-sso-scim-keys-and-audit-trail.md) |
 | 追記だけの表 | 更新しない。保持のジョブが分割を落とす | 3.4 節 |
@@ -535,7 +535,7 @@ flowchart TB
 | **2 つの写しはバイトまで同じブロックを作る** | 正規のチャンク、決定的な並べ方、汎用の圧縮を中に使わない（[tsdb-formats.md](data-model/tsdb-formats.md) の 3.1 節）。`metric_block_verifications`、ヘッドの要約、食い違いで `halted` | [ADR-0004](../decisions/0004-tsdb-storage-engine.md)、[ADR-0020](../decisions/0020-block-flush-commit-and-replay.md)、[ADR-0021](../decisions/0021-block-format-v1.md)、[ADR-0065](../decisions/0065-stateful-rollout-with-replica-handoff.md) |
 | **遅れの窓は区切りから 70 分（＋0〜5 分）で閉じ、閉じた時間に点を足さない** | ゲートウェイの窓、閉じる条件 `H + 2h10m + s_p`、`ingest_checkpoints.flushed_hour` の条件つきの更新、`late_after_flush` の 1 件で呼び出し | [ADR-0004](../decisions/0004-tsdb-storage-engine.md)、[ADR-0020](../decisions/0020-block-flush-commit-and-replay.md) |
 | **同じ系列・同じ時刻は後に取り込んだものが勝つ** | 同じ系列は 1 つのパーティション（[ADR-0019](../decisions/0019-partition-mapping-and-head-layout.md)）、オフセットの順。読み直しでも同じ | [ADR-0004](../decisions/0004-tsdb-storage-engine.md) |
-| **水位はストリームだけから決まる** | `Tick` と生きているゲートウェイの最後の `t_in` の最小（`F_p`）。壁の時計を使わない（組み立ての 60 秒の例外は記録） | [ADR-0011](../decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md)、[ADR-0008](../decisions/0008-monitor-evaluation-model.md)、[ADR-0037](../decisions/0037-trace-assembly-and-completion.md) |
+| **水位はストリームだけから決まる** | `Tick` と生きているゲートウェイの最後の `t_in` の最小（`F_p`）。受け付けの空白（202 のない時間）も同じ `Tick` から決まる。壁の時計を使わない（組み立ての 60 秒の例外は記録） | [ADR-0011](../decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md)、[ADR-0008](../decisions/0008-monitor-evaluation-model.md)、[ADR-0037](../decisions/0037-trace-assembly-and-completion.md) |
 | **圧縮は可逆、`codec_id` は使い回さない** | `codec_id` 1 はビットのまま XOR、16 は汎用の圧縮なし。新しい ID を足し、古い読み出しを消さない。`maint.format_versions` | [ADR-0004](../decisions/0004-tsdb-storage-engine.md)、[ADR-0021](../decisions/0021-block-format-v1.md)、[ADR-0066](../decisions/0066-format-versioning-and-compatibility-windows.md) |
 | **ロールアップは生の点から決まる値だけ** | 合計・個数・最小・最大・最後、分布はヒストグラム。平均は持たない。1 時間を 1 分から作らない | [ADR-0004](../decisions/0004-tsdb-storage-engine.md)、[ADR-0022](../decisions/0022-compaction-and-rollup-tiers.md) |
 | **確かめてから消す** | 合わせは統計の区画の `point_count`・`raw_sum`・`canonical_xxh3_64` が一致してからカタログを入れ替え、10 分の後に消す。保持の削除はカタログが先 | [ADR-0022](../decisions/0022-compaction-and-rollup-tiers.md)、[ADR-0009](../decisions/0009-retention-tiers-on-s3.md) |
@@ -543,8 +543,8 @@ flowchart TB
 | **利用量は 1 回だけ数える** | `usage_offsets` の条件つきの更新と `usage_hourly` の加算を 1 トランザクション。カタログの行は `usage_ingested_objects` の一意。`logs` は `src_positions` でも除く | [ADR-0055](../decisions/0055-exactly-once-usage-aggregation-and-overage.md) |
 | **クエリのエンジンは組織をまたいで読まない（`RestrictedIr`）** | `query-frontend` は `RestrictedIr` だけを受ける（型と lint）。述語は葉のすべてに AND。キャッシュの鍵に制限のハッシュと世代 | [ADR-0051](../decisions/0051-roles-permissions-and-data-access-restrictions.md)、[ADR-0007](../decisions/0007-query-language.md)、[ADR-0026](../decisions/0026-query-cache-and-admission.md) |
 | **モニターの `step()` は決定的** | 入力は `monitor_versions`・前の状態・値と完全さ・`t`。グループは鍵の順。遷移の記録にバージョン・`downtime_set_version`・`authz_version`・`eval_code_version`・入力の写しの位置。再生で同じ遷移 | [ADR-0041](../decisions/0041-monitor-state-machine.md)、[ADR-0008](../decisions/0008-monitor-evaluation-model.md)、[ADR-0043](../decisions/0043-downtimes-as-evaluation-input.md) |
-| **不完全の評価でデータなし・回復に遷移しない** | `monitor_transitions.complete`。水位の待ちの上限 5 分。DR の失った範囲（`maint.dr_events.loss_ranges`） | [ADR-0008](../decisions/0008-monitor-evaluation-model.md)、[ADR-0061](../decisions/0061-dr-stage-up-and-cell-expansion.md) |
-| **通知を重ねない** | `notification_requests.dedup_key` の一意、送信の行の `(request_id, target_id, unit)` の一意、`<Brand>-Delivery-Id` | [ADR-0045](../decisions/0045-notification-delivery-model.md) |
+| **不完全の評価でデータなし・回復に遷移しない** | `monitor_transitions.complete`。水位の待ちの上限 5 分、受け付けの空白、DR の失った範囲（`maint.dr_events.loss_ranges`）。悪くなる向きは、残りのデータで変わらないときだけ当てる | [ADR-0008](../decisions/0008-monitor-evaluation-model.md)、[ADR-0061](../decisions/0061-dr-stage-up-and-cell-expansion.md) |
+| **通知を重ねない** | `notification_requests.dedup_key` の一意、送信の行の `(request_id, target_id, unit)` の一意、`<Brand>-Delivery-Id`。遷移は、貸し出しの `epoch` を確かめて書く。オンコールは `oncall_seq` の順に 1 件ずつ | [ADR-0045](../decisions/0045-notification-delivery-model.md) |
 | **マスクの前の値を索引・保存に入れない** | `logs-raw`（24 時間）と `log-processor` のメモリーだけ。`logs` と `derived-partials` にはマスクの後だけ。`scrub_rules_version` | [ADR-0031](../decisions/0031-pii-scrubbing-before-routing.md) |
 | **ブルームフィルターに偽陰性がない** | 作る側と引く側で同じ `tokenizer_version` の関数。セグメントがバージョンを持つ | [ADR-0033](../decisions/0033-log-segment-format-and-tokenizer.md) |
 | **墓標の行は返さない** | 読み手は条件の前に墓標を当てる。墓標のあるセグメントで辞書の近道を使わない。キャッシュの世代を上げる | [ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md) |
@@ -596,7 +596,7 @@ flowchart TB
 | D-37 | `log_lookup_tables` を足した | `lookup` の処理器の表の置き場所がなかった |
 | D-38 | `metric_blocks` に系列の種類ごとの数（標準・カスタム・分布）と `origin` を持つ | usage-and-billing の提案を採った |
 | D-39 | 組織のデータを持つ S3 のオブジェクトは `<cell>/<tenant_id>/` の下だけ。評価のスナップショット、集め直しの段のチェックポイント、写しの食い違いの調べのキーを直した | ADR-0003 の「1 つのファイルに 1 つの組織」。スナップショットはグループのタグの値を持つ |
-| D-40 | S3 の区分に `config`（設定の束。消さない）を足す（ADR-0009 に注記） | タグのない PUT は拒むので区分が要る |
+| D-40 | S3 の区分に `config`（設定のバンドル。消さない）を足す（ADR-0009 に注記） | タグのない PUT は拒むので区分が要る |
 | D-41 | エージェントのディスクの待ち行列のレコードに `request_id` を持つ | 送り直しで同じ `<Brand>-Request-Id` を送るため |
 
 領域の文書の直し（この工程）：

@@ -14,7 +14,7 @@
 
 | ADR | 決定 |
 | --- | --- |
-| [0051](../decisions/0051-rules-engine-declarative-tables.md) | 規則は、開発リポジトリの `ts-rules/` に置く YAML の宣言（条件は比べ・and・or・not・in だけの小さな式）で書き、`rules_version` の束として出す。全部の有効な規則を評価し、結果は `block` > `hold` > `review` > `allow` の重い順で 1 つにまとめる。`block` を返せるのは、条件が完全な一致の事実（ハッシュの距離 0、禁止の語の完全な一致、禁止のカテゴリ）だけでできた規則に限り、束を作る時に検査する。新しい・変えた規則は 7 日の影の評価と、審査の判定との一致の確かめと、T&S の責任者の承認の後に有効にする。評価に使った事実の写し（ID と数だけ）を残す |
+| [0051](../decisions/0051-rules-engine-declarative-tables.md) | 規則は、開発リポジトリの `ts-rules/` に置く YAML の宣言（条件は比べ・and・or・not・in だけの小さな式）で書き、`rules_version` のバンドルとして出す。全部の有効な規則を評価し、結果は `block` > `hold` > `review` > `allow` の重い順で 1 つにまとめる。`block` を返せるのは、条件が完全な一致の事実（ハッシュの距離 0、禁止の語の完全な一致、禁止のカテゴリ）だけでできた規則に限り、バンドルを作る時に検査する。新しい・変えた規則は 7 日の影の評価と、審査の判定との一致の確かめと、T&S の責任者の承認の後に有効にする。評価に使った事実の写し（ID と数だけ）を残す |
 | [0052](../decisions/0052-review-cases-queues-and-appeals.md) | 通報・規則の `review`・`hold` は、対象と方針のコードの組ごとに 1 つの案件にまとめる。優先度は重さ × 露出 × 確かさ × 待ち時間の積で、待ち行列は偽ブランドの疑いの高い `hold`（p95 4 時間）、その他の `hold` と通報（p95 24 時間）、法令の案件（期限は `legal.*`）に分ける。アカウントの停止・売上金の保留・取引の取り消しの措置は 2 人の承認。異議は措置から 30 日以内に出せ、元の判断者と別の審査員が p95 7 日で判定する |
 | [0053](../decisions/0053-counterfeit-detection-signals-and-brand-profiles.md) | 偽ブランドは、ブランドごとの危険の段（`counterfeit_risk`）と、文字の点・画像の点・価格の比（出品の価格 ÷ 売れた品の中央の値）・写真の使い回し・売り手の履歴の組み合わせを規則で判定する。危険の高いブランドの新しいアカウントの高額の出品は公開の前に分類器を待つ。権利者は確かめた窓口から通報と見分け方の資料を出せるが、措置は審査員が決める。閾値は評価の集まりで保留の判定の再現率 90%・適合率 80% を満たすように決め、満たさないモデル・規則は出さない |
 | [0054](../decisions/0054-photo-hash-block-list.md) | 禁止のハッシュの一覧は、審査員が措置で確かめた写真の pHash と dHash を、範囲（全体・ブランド）と `block` の可否つきで登録する。同期の検査は一覧をメモリーに持ち、8 ビットずつ 8 つの帯の索引で距離 7 以下を必ず引く。両方の距離 0 かつ `block` 可の登録だけが `block`、pHash の距離 1〜6 は `hold` の信号にする。一覧の追加・取り消しも措置の記録に結ぶ |
@@ -197,8 +197,8 @@ then:
 - `when` は、事実の名前（`listing.*`、`seller.*`、`brand.*`、`signal.*`、`event.*`）と定数の比べ（`==`・`!=`・`<`・`<=`・`>`・`>=`・`in`・`exists`）と `all`・`any`・`not` だけ。繰り返し・関数の定義・外部の呼び出しを持たない（評価の時間を一定にし、結果を説明できるようにする）。
 - `then.outcome` は `allow`・`review`・`hold`・`block`・`wait_for_async`（同期の段だけ）。アカウントへの措置は `suggest`（審査員への提案）としてだけ書け、自動では効かない。
 - `applies_to`：`listing_sync`、`listing_async`、`report`、`txn_event`、`rating_published`、`payout_request`、`login`、`message_signal`。
-- **束を作る時の検査**：
-  - `outcome: block` の規則は、`when` の事実が完全な一致の事実（`signal.photo_blocklist_exact`、`signal.term_exact_block`、`listing.category_prohibited`）だけでできていなければならない。違えば束を作れない。
+- **バンドルを作る時の検査**：
+  - `outcome: block` の規則は、`when` の事実が完全な一致の事実（`signal.photo_blocklist_exact`、`signal.term_exact_block`、`listing.category_prohibited`）だけでできていなければならない。違えばバンドルを作れない。
   - 規則の ID とバージョンは重ならない。消した規則は `retired` で残す。
   - 全部の規則に、表駆動テストの行（当たる例と当たらない例）が 1 つ以上ある。
 
@@ -210,7 +210,7 @@ then:
 - 記録：`rule_evaluations` に、評価の ID、対象、`rules_version`、当たった規則と結果、使った事実の写し（ID、点、数。本文と住所を含まない）。同じ事実と同じ `rules_version` なら同じ結果になる（再現できる）。
 - 評価は p95 1 秒（ADR-0009）。規則 500 本で 1ms 前後の見込み。
 
-### 7.3 規則の例（`rules_version` の最初の束の草案）
+### 7.3 規則の例（`rules_version` の最初のバンドルの草案）
 
 | ID | 段 | 条件 | 結果 |
 | --- | --- | --- | --- |
@@ -235,7 +235,7 @@ then:
 ### 7.4 影の評価と承認
 
 1. 規則の変更は開発リポジトリの PR で出す（YAML と表駆動テストの行）。
-2. 束を作り、`shadow` で本番に出す。7 日の間、結果だけを記録する。
+2. バンドルを作り、`shadow` で本番に出す。7 日の間、結果だけを記録する。
 3. 確かめ：結果の量（`hold`・`review` の増減）、無作為の 200 件の抜き取りを審査員が判定し、規則の結果との一致の率（`hold` の適合率 80% 以上を目安）、待ち行列の量の増え（1.5 倍を超えるなら Ops と合意。[quality.md](../quality.md) の 2.2.1 節 F）。
 4. T&S の責任者（人）が承認し、`active` にする。承認の記録（誰が、いつ、どの確かめで）を `ts_rule_approvals` に残す。エージェントは草案を作るが承認しない。
 5. 緊急（新しい手口の偽ブランドの急増）では、`review` を返す規則に限り、影の評価を 24 時間に縮めてよい。`hold` は縮めない。
@@ -295,7 +295,7 @@ age        = 1 + 待った時間（時間）/ 24
 | --- | --- | --- | --- |
 | `listing_hold` | 出品 | `under_review` | 規則・審査員 |
 | `listing_remove` | 出品 | `removed`、写真の配信の停止 | 審査員。規則は完全な一致の `block` だけ |
-| `listing_restore` | 出品 | `resume_to`・`paused` に戻す | 審査員 |
+| `listing_restore` | 出品 | `resume_to`・`paused` に戻す。取引があれば取引に合わせる（DT-LST-001 の行 17）。ほかに生きている措置があれば戻さない（行 17a） | 審査員 |
 | `comment_remove`・`message_remove` | コメント・メッセージ | `removed`（本文を見せない） | 審査員 |
 | `rating_exclude` | 評価の一覧 | 集計と一覧から外す | 審査員 |
 | `account_listing_limit` | アカウント | 公開中の出品の上限（例 10） | 審査員 |
@@ -325,8 +325,13 @@ sequenceDiagram
 ```
 
 - 措置の記録は content、出品の状態は core にあり、別のクラスタなので 1 つのトランザクションにできない。ADR-0009 のとおり、措置の記録と outbox を 1 つのトランザクションで書き、その後に各サービスの適用の消費者が、自分のクラスタの 1 つのトランザクションで状態の変更・記録・outbox を書く。適用は `moderation_action_id` で冪等。
+- **措置は、対象ごとではなく、1 件ずつ別の行で持つ。** 適用の消費者は、core の `applied_measures` に措置ごとの行を持ち、最後に当てた `moderation_action_events.seq` を書く。それより新しい知らせだけを当てる。SQS は順番を守らないので、取り消しが措置より先に届くことがある。
+- 取り消しは、自分の行だけを終わらせる。出品とアカウントの状態は、残っている行から求める（出品は DT-LST-001、アカウントは [accounts-and-devices.md](accounts-and-devices.md) の 9.2 節）。
+- アカウントの措置（`account_suspend` とその解除）は `identity` が適用し、`accounts.status` と `status_version` を同じトランザクションで変えて `account.status_changed` を出す。売り手の出品は、この事象で検索から外れ、また戻る（[search-and-discovery.md](search-and-discovery.md) の 4.4 節）。
 - 状態の変更の行には必ず `moderation_action_id` があり、T&S の理由の状態の変更で行のないものは起きない（PROP-TS-001）。
-- 適用の消費者が 30 秒で適用しなければ警告し、照合（5 分ごと：効いているはずの措置と、出品・アカウントの状態の比べ）で直す。
+- 適用の消費者が 30 秒で適用しなければ警告し、照合（5 分ごと：効いているはずの措置と、`applied_measures` の行、出品・アカウントの状態の比べ）で直す。
+
+> 2026-12-24 の注記：前は、出品とアカウントの状態だけで措置を表していた。同じ出品に 2 つの措置が付くと、片方の異議が通った時に、もう片方が効いているのに販売中へ戻せた。もう一度当てようとしても、「その措置は当てた」として捨てられた（使い捨てのモデルで確かめた）。
 
 **反映の時間の予算（p99）**
 
@@ -389,8 +394,8 @@ sequenceDiagram
 | `photo-distort` | 1,000 枚の生成した写真の歪み（品質、縮小、切り抜き、明るさ）の組 | 生成した写真だけ |
 | `fairness` | 売り手の段（新しいアカウント、本人確認の有無）ごとの負の出品 | 生成した素材 |
 
-- **測り方**：規則の束と分類器を合わせた `hold` の判定で、再現率・適合率を出す。正 1 万件で再現率 90% の 95% 信頼区間は ±0.6 ポイント、ブランドごと（正 200）では ±4.2 ポイント。ブランドごとの基準（再現率 80% 以上）は区間の下限で判定する。
-- **出す前の門**：新しいモデル・規則の束は、NFR-009 の基準を全部満たし、前のバージョンの集まりでも後退しないこと（`evalset_version` の古いバージョンも測り続ける）。影の評価 7 日（7.4 節）。満たさないものは出さない。
+- **測り方**：規則のバンドルと分類器を合わせた `hold` の判定で、再現率・適合率を出す。正 1 万件で再現率 90% の 95% 信頼区間は ±0.6 ポイント、ブランドごと（正 200）では ±4.2 ポイント。ブランドごとの基準（再現率 80% 以上）は区間の下限で判定する。
+- **出す前の門**：新しいモデル・規則のバンドルは、NFR-009 の基準を全部満たし、前のバージョンの集まりでも後退しないこと（`evalset_version` の古いバージョンも測り続ける）。影の評価 7 日（7.4 節）。満たさないものは出さない。
 - **公平さ**：売り手の段ごとの誤った `hold` の率の比が 1.5 を超えたら出さない（新しいアカウントを不当に止めない）。
 - 集まりの素材に、本家・他のサービスから取り出したもの、実在の利用者の出品（同意の外）、実在のブランドの偽物の写真（権利者と合意したものを除く）を入れない。
 
@@ -449,6 +454,7 @@ sequenceDiagram
 | --- | --- | --- |
 | Aurora content `moderation_actions`（`action_id`（UUIDv7）、`target_kind`（`listing`・`comment`・`message`・`rating`・`account`・`photo_hash`）、`target_id`、`kind`、`params`（JSON）、`policy_code`、`basis_kind`（`rule`・`review`・`legal_case`・`appeal`）、`basis_ref`、`decided_by_kind`（`rule`・`human`）、`decided_by`、`approved_by`、`rules_version`、`evaluation_id`、`case_id`、`state`、`created_at`）。追記だけ | 措置の正本 | 9 |
 | Aurora content `moderation_action_events`（`action_id`、`seq`、`event`（`applied`・`approved`・`reversed`）、`actor`、`reason_code`、`created_at`） | 措置の状態 | 9、10 |
+| Aurora core `applied_measures`（`action_id`、`target_kind`、`target_id`、`kind`、`last_seq`、`active`、`applied_at`、`ended_at`） | core に届いた措置。1 件 1 行 | 9.2 |
 | Aurora content `rule_evaluations`（`evaluation_id`、`target_kind`、`target_id`、`applies_to`、`rules_version`、`matched`（JSON：規則の ID・バージョン・結果、影かどうか）、`facts`（JSON：ID・点・数）、`outcome`、`created_at`）。90 日 | 規則の評価 | 7.2 |
 | Aurora content `ts_signals`（`target_kind`、`target_id`、`signal`、`value`、`reason_codes`、`model_version`、`created_at`） | 信号 | 6 |
 | Aurora content `ts_rule_bundles`（`rules_version`、`git_sha`、`state`、`created_at`）、`ts_rule_approvals`（`rule_id`、`version`、`approved_by`、`shadow_from`、`shadow_to`、`sample_agreement`、`queue_delta`、`approved_at`） | 規則のバージョンと承認 | 7.4 |
@@ -467,13 +473,14 @@ sequenceDiagram
 | ID | 性質・試験 |
 | --- | --- |
 | PROP-TS-001 | 任意の措置・取り消しの列で、T&S の理由の出品・アカウントの状態の変更には、必ず効いている `moderation_actions` の行がある。行のない変更は起きない（ADR-0009） |
-| PROP-TS-002 | 規則の主体の措置は `listing_hold` と、完全な一致の `listing_remove` だけ。束の検査が、完全な一致でない条件の `block` を拒む |
+| PROP-TS-002 | 規則の主体の措置は `listing_hold` と、完全な一致の `listing_remove` だけ。バンドルの検査が、完全な一致でない条件の `block` を拒む |
 | PROP-TS-003 | 同じ事実と同じ `rules_version` の評価は、同じ結果を返す（記録した事実で再評価して一致） |
 | PROP-TS-004 | `shadow` の規則は、どんな事実でも結果のまとめを変えない |
 | PROP-TS-005 | 措置の後、仮想の時計で 60 秒以内に、検索・おすすめ・通知の候補から消え、購入が拒まれる（NFR-016、[quality.md](../quality.md) の 2.2.1 節 E・G） |
 | PROP-TS-006 | 異議の担当は、元の判断者と同じでない。2 人の承認の措置は、承認者が判断者と別 |
 | PROP-TS-007 | 禁止のハッシュの一覧で、距離 6 以下の項目は帯の索引で必ず引ける（全件の比べとの一致） |
-| PROP-TS-008 | 措置の適用は冪等。同じ `moderation_action_id` の事象を何度受けても、出品の状態の変更は 1 回 |
+| PROP-TS-008 | 措置の適用は冪等。同じ `moderation_action_id` の事象を何度受けても、出品の状態の変更は 1 回。知らせの順番が入れ替わっても、最後の状態は同じ |
+| PROP-TS-009 | 任意の措置（同じ対象に 2 件まで）・取り消し・購入・取引の取り消し・再開の列で、生きている措置がある出品は `on_sale` にならず、1 件もない出品は `under_review`・`removed` のままにならない |
 | 評価の集まり | 12 節の門（NFR-009）。モデル・規則の変更の PR と週次 |
 | 表駆動 | 7.3 節の全規則の当たる例・当たらない例。8.2 節の優先度の例 |
 | 影の評価 | 7.4 節の手順の結合の試験（記録だけで措置が出ないこと） |
@@ -485,7 +492,7 @@ sequenceDiagram
 | --- | --- | --- |
 | E14 | `counterfeit-classifier-poc` | 最初の分類器、評価の集まりの最初のバージョン、閾値、写真のハッシュの閾値（12 節、7.3 節） |
 | E14 | `sync-screening` | `screenListing`、禁止の語、禁止のハッシュの一覧、公開の前に待つ（5 節） |
-| E14 | `rules-engine` | 規則の言語、束の検査、評価とまとめ、記録、影の評価、承認（7 節） |
+| E14 | `rules-engine` | 規則の言語、バンドルの検査、評価とまとめ、記録、影の評価、承認（7 節） |
 | E14 | `moderation-actions` | 措置の種類、記録、適用の消費者、照合、利用者への知らせ（9 節） |
 | E14 | `review-queues-and-console` | 案件、優先度、待ち行列、審査の画面、2 人の承認（8 節） |
 | E14 | `appeals` | 異議（10 節） |
@@ -502,7 +509,7 @@ sequenceDiagram
 
 ### 決定（2026-10-10、既定案）
 
-- **規則の言語**：YAML の宣言、小さな式、束の検査、重い順のまとめ、7 日の影の評価、T&S の責任者の承認（ADR-0051）。
+- **規則の言語**：YAML の宣言、小さな式、バンドルの検査、重い順のまとめ、7 日の影の評価、T&S の責任者の承認（ADR-0051）。
 - **案件と待ち行列**：対象と方針の組で 1 案件、優先度の積、4 時間と 24 時間の待ち行列、2 人の承認、異議 30 日・p95 7 日（ADR-0052）。
 - **偽ブランド**：ブランドの危険の段と信号の組み合わせ、公開の前に待つ規則、権利者は通報と資料だけ（ADR-0053）。
 - **禁止のハッシュ**：審査員が登録、両方の距離 0 で `block`、距離 1〜6 で `hold` の信号、8 つの帯の索引（ADR-0054）。

@@ -37,12 +37,14 @@ Auth0 の題材は、失った範囲のセキュリティを強める操作を�
 | `role_downgrade` | ロールの引き下げ（`owner`・`admin` → `member`、`member` → `guest`） |
 | `team_private` | 公開のチームを非公開にする |
 | `team_leave` | チームのメンバーシップの削除（非公開のチーム、ゲストの公開のチーム） |
-| `session_revoke` | セッションの取り消し、全部の端末からのログアウト、遠隔の消去（`wipe_requested`） |
+| `session_revoke` | セッションの取り消し、全部の端末からのログアウト、遠隔の消去（`wipe_requested`）、ログインの停止（`loginLockedAt`）、ログインの手段（パスキー、外部のアカウント）の取り外し |
 | `credential_revoke` | API キーの取り消し、OAuth の認可・トークンの取り消し、OAuth のアプリの削除、Webhook の停止・削除、連携のインストールの削除 |
 | `access_restrict` | ログインの手段の制限を狭める、許可したドメインの削除、招待・招待のリンクの取り消し、ワークスペースの削除の依頼（`pending_deletion`） |
 
 - どれが対象かは、`packages/policy` の中の 1 つの一覧で決める（[ADR-0032](0032-single-policy-module-and-group-mapping.md)）。Writer と認証のサービスは、その一覧に当たる操作を確定したときに記録を書く。
 - 権限を広げる操作（参加、戻し、公開への切り替え）は記録しない。失った範囲の広げる操作は失われたままにする（安全側）。
+
+> 2026-12-24 の注記：`session_revoke` に、ログインの停止と、手段の取り外しを足した。前は入っていなかった。乗っ取りの疑いで止めた直後に東京が止まると、大阪でログインが開き、外したパスキーも戻った（使い捨てのモデルで確かめた）。ログインを開けたことは、広げる操作なので記録しない。やり直すと、開けたアカウントもまた止まるので、もう一度見直してから開ける。
 
 ### 記録
 
@@ -52,15 +54,18 @@ Auth0 の題材は、失った範囲のセキュリティを強める操作を�
 - 書く順：Writer は、対象の操作を含むトランザクションで、サーバーだけの表 `narrowing_outbox` に同じ内容の行を書いてコミットする。コミットの後、ack を返す前に `narrowing_journal` へ書き、`narrowing_outbox.shipped_at` を埋める。書けなければ ack はそのまま返し、Relay が 1 秒ごとに残りを送る。認証のサービスのセッションの取り消しも、同じ 2 段で書く。
 - 東京の中の複製：DynamoDB は、200 の応答の時点で書き込みを永続化しており、リージョンの中の 3 つの AZ に複製する（[DynamoDB read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)、[Resilience and disaster recovery in Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/disaster-recovery-resiliency.html)、2026-09-28 に確認）。大阪への複製は非同期（既定の MREC）で、ふつう 1 秒以内に届く（同じ文書）。遅延を `ReplicationLatency` で見る。
 
+> 2026-12-24 の注記：`narrowing_outbox.shipped_at` は、セッションとトークンの取り消しでは、Valkey の写しを消して知らせを流し終えてから埋める。同じ行を、写しを消す処理のやり直しにも使うため（[accounts-and-auth.md](../architecture/accounts-and-auth.md) の 6.4 節）。
+
 ### やり直し
 
 - 大阪への昇格のワークフロー（ADR-0050）の順を、次のようにする。
   1. 東京の書き込みを止める。2. 大阪の二次を昇格する。3. 古い一次のスナップショットを保全する。4. 全ワークスペースの `sync_epoch` を上げる。**5. 失った範囲の記録をやり直す。** 6. 大阪の Sync API と reader を広げる。7. 入口を大阪へ。8. `ops.writes_enabled` を開く。
 - 5 の範囲：大阪の `narrowing_journal` のうち、`committed_at` が「東京が応答しなくなった時刻 − 直近の `AuroraGlobalDBRPOLag` − 5 分」より後のもの。
-- 各項目について、大阪の `tx_results` にその `client_tx_id` があれば済み（複製で届いていた）とし、なければ `ops` を Writer のシステムのトランザクション（`actor = system`、`origin = worker`、履歴に `{k: "auto", rule: "dr_replay"}`）で当てる。セッション・トークンの取り消しは、`platform` のロールで該当の表に当てる。`committed_at` の順に当て、何度走らせても同じ結果になる。
+- 各項目について、大阪の `tx_results` にその `client_tx_id` があれば済み（複製で届いていた）とし、なければ `ops` を Writer のシステムのトランザクション（`actor = system`、`origin = worker`、履歴に `{k: "auto", rule: "dr_replay"}`）で当てる。セッション・トークンの取り消しと、ログインの停止・手段の取り外しは、`platform` のロールで該当の表に当てる。`committed_at` の順に当て、何度走らせても同じ結果になる。
 - やり直しのジョブは `ops.writes_enabled = false` の間に、専用の許可（`ops.dr_replay_mode`）で Writer を通す。利用者の書き込みはまだ受けない。
 - やり直した件数と、やり直せなかった件数（参照先が大阪にない、など）をプラットフォームの監査に残し、該当のワークスペースの管理者に知らせる。
-- 同じやり直しを、1 つのワークスペースを時点へ戻す差し替え（disaster-recovery.md の D）でも行う。戻す時点より後の、そのワークスペースの記録が対象になる。
+- 同じやり直しを、1 つのワークスペースを時点へ戻す差し替え（disaster-recovery.md の D）でも行う。戻す時点より後の、そのワークスペースの記録が対象になる。ワークスペースの削除の依頼は除く（2026-12-24 に足した。差し替えは、依頼を取り消した後にだけ始めるため）。
+- **切り替えの後のやり直しでも、ワークスペースの削除の依頼は当てない**（2026-12-24 に足した）。取り消しは権限を広げる操作なので、記録に残らない。当てると、取り消した依頼が生き返る（使い捨てのモデルで確かめた）。記録は、オーナーへ「依頼が失われたかもしれない」と知らせるために使う。
 
 - 2 を採らない理由：監査ログは 1 時間ごとに log-archive へ写し、S3 のレプリケーションも非同期なので、直近の 1 分を取り出せない。監査ログを同期で写すと、全部の監査の書き込みが遅くなる。
 - 3 を採らない理由：大阪の複製の位置（`highest_lsn_written`）は `aurora_global_db_status()` で読めるが（[aurora_global_db_status](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora_global_db_status.html)、2026-09-28 に確認）、トランザクションのコミットの LSN をそれと比べられるかは**未検証**で（Auth0 の ADR-0060 と同じ問題）、複製が遅れている間、停止・取り消しが終わらない。停止は急ぐ操作なので、完了を遅らせたくない。

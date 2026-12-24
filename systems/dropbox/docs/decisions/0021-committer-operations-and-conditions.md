@@ -39,8 +39,12 @@ date: 2026-10-09
 1・a・x を採用する。詳細は [metadata-and-journal.md](../architecture/metadata-and-journal.md) の 4・5 節。
 
 - 操作は `create`・`update`・`move`・`delete`・`undelete`（ファイルだけ）。
-- 条件と 409 の理由は、[metadata-and-journal.md](../architecture/metadata-and-journal.md) の 4.2 節の表のとおり。フォルダーの削除は、その名前空間の `seq > base_seq` の行の `node_id` の祖先をたどり、削除するフォルダーに当たれば `subtree_changed`。10,000 行を超えたら `subtree_changed` として読み直させる。
-- フォルダーの削除と復元の `undelete` は根の 1 行の `deleted_at`・`node_ver`・`deleted_reason` だけを変え、ジャーナルに根の 1 行を書く。子孫が見えるかは、祖先の削除で決まる。読む側は根の `delete` で子孫も消えたとみなす。フォルダーの `undelete` は公開の commit に出さず、復元の操作だけが使う。
+- 条件と 409 の理由は、[metadata-and-journal.md](../architecture/metadata-and-journal.md) の 4.2 節の表のとおり。フォルダーの削除は、その名前空間の `seq > base_seq` の行の `node_id` の祖先をたどり、削除するフォルダーに当たれば `subtree_changed`。10,000 行を超えたら `subtree_changed` として読み直させる。`base_seq` は、クライアントが計画を作った時の番号で、送る時に新しくしない。
+- フォルダーの削除と復元の `undelete` は根の 1 行の `deleted_at`・`node_ver`・`deleted_reason` だけを変え、ジャーナルに根の 1 行を書く。子孫が見えるかは、祖先の削除で決まる。読む側は根の `delete` で子孫も消えたとみなす。フォルダーの `undelete` は公開の commit に出さず、復元の操作と巻き戻しだけが使う。この内部の `undelete` は、戻す先の親と名前を指定できる。
+- `move`・`delete`・`undelete` は `epoch` を持つ。同じトランザクションで読んだ `platform_state` の値と違えば 409 `reset`。行がもうない（保持の期限で消えた、消している途中）`undelete` は 409 `gone`。
+
+> 2026-12-23 の注記：最初の起票の条件は番号だけだった。大阪への切り替えの後は、失われた `node_ver` と `ns_seq` が別の書き込みに使い直される。前の番号を持つ端末のフォルダーの削除が条件を満たし、見ていないファイルを巻き込んだ。`create` は名前だけを、`update` は使い直されない `rev_id` を条件にするので、`epoch` を求めない。
+
 - 1 つの commit の中で動くノードは、1 段目で `name_key` を `'\x00' || node_id` にし、2 段目で最後の値にする。循環の検査は 2 段目の後に行う。
 - ジャーナルの `op` に `purge` を足す。保持の期限・名前空間をまたぐ移動の後始末で行を消したことを表し、`list/continue` は返さない。これは [ADR-0005](0005-namespace-journal-and-cursors.md) の `op` の一覧への追加である。
 - commit に冪等のキーを持たせない（[ADR-0010](0010-local-state-db-and-intent-log.md)）。

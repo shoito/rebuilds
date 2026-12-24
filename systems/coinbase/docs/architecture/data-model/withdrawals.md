@@ -86,12 +86,12 @@ erDiagram
 | `destination_id` | `uuid` | NOT NULL | |
 | `passkey_assertion_ref` | `text` | NOT NULL | 出金の内容への利用者のパスキーの署名（境界が確かめる） |
 | `state` | `text` | NOT NULL | `requested`・`held`・`screening`・`compliance_review`・`policy`・`approving`・`waiting_funds`・`signing`・`broadcast`・`replacing`・`confirming`・`completed`・`rejected` |
-| `reason_code` | `text` | NULL | `insufficient_funds`・`compliance_rejected`・`policy_denied`・`approver_rejected`・`approval_expired`・`user_cancelled` と、待ちの理由（`deposit_maturity`・`provider_outage`） |
+| `reason_code` | `text` | NULL | `insufficient_funds`・`compliance_rejected`・`policy_denied`・`approver_rejected`・`approval_expired`・`user_cancelled`・`account_frozen` と、待ちの理由（`deposit_maturity`・`provider_outage`・`account_restricted`） |
 | `hold_id` | `uuid` | NULL | |
 | `screening_result_id` | `uuid` | NULL | |
 | `travel_rule_message_id` | `uuid` | NULL | |
 | `policy_rule_no` | `text` | NULL | DT-POL の最初に当たった行（P02〜P05） |
-| `policy_bundle_id` | `bytea` | NULL | 判定に使った方針の束 |
+| `policy_bundle_id` | `bytea` | NULL | 判定に使った方針のバンドル |
 | `tier` | `text` | NULL | 署名した段（`hot`・`warm`。`waiting_funds` から `cold` の儀式を待つこともある） |
 | `lane` | `smallint` | NULL | ETH のホットのレーン |
 | `journal_id` | `uuid` | NULL | 完了の `crypto_withdrawal` |
@@ -114,7 +114,7 @@ erDiagram
 | `withdrawal_id` | `uuid` | NOT NULL | |
 | `seq` | `integer` | NOT NULL | |
 | `from_state`・`to_state` | `text` | — | |
-| `rule_id` | `text` | NOT NULL | DT-WD の行（W01〜W26） |
+| `rule_id` | `text` | NOT NULL | DT-WD の行（W01〜W28） |
 | `reason_code` | `text` | NULL | |
 | `actor` | `text` | NOT NULL | 部品の名前か人の ID |
 | `at` | `timestamptz` | NOT NULL | |
@@ -132,9 +132,10 @@ erDiagram
 | `attempt` | `smallint` | NOT NULL | 1 から |
 | `kind` | `text` | NOT NULL | `original`・`replacement`・`recreation` |
 | `txid` | `text` | NOT NULL | |
+| `signed_tx` | `bytea` | NOT NULL | 署名した取引そのもの。流し直しは、このバイト列をそのまま送る |
 | `inputs_or_nonce` | `text` | NOT NULL | BTC は使った出力の一覧の正規の形、ETH は送り元のアドレスと nonce |
 | `fee_paid` | `numeric(38,0)` | NULL | 確定した取引のチェーンの手数料（`network_fee_expense`） |
-| `policy_rule_no` | `text` | NULL | 置き換えの行（P06・P07） |
+| `policy_rule_no` | `text` | NULL | 置き換えと作り直しの行（P06・P07・P14） |
 | `recreation_evidence_ref` | `text` | NULL | 作り直しの条件の確かめの記録 |
 | `broadcast_at` | `timestamptz` | NULL | |
 | `block_hash` | `text` | NULL | |
@@ -148,7 +149,7 @@ erDiagram
 
 ### 2.4 `withdrawal_approvals`
 
-額による承認。承認の内容（出金の ID、資産、額、宛先、束の ID）のハッシュに、承認者の鍵で署名する。定義元：同 15 節、[ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md)。
+額による承認。承認の内容（出金の ID、資産、額、宛先、バンドルの ID）のハッシュに、承認者の鍵で署名する。定義元：同 15 節、[ADR-0036](../../decisions/0036-approver-keys-and-approval-payload.md)。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

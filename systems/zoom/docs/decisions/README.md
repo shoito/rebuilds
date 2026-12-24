@@ -17,7 +17,7 @@ Zoom の再構築に関する決定。リポジトリ共通の決定は [docs/de
 | [0010](0010-media-node-process-layout.md) | Media Node は vCPU−2 個の mediasoup の worker を持ち、worker ごとの WebRtcServer で固定のポートを共有し、会議を worker の間で pipeToRouter でつなぐ | accepted |
 | [0011](0011-forwarding-and-layer-selection.md) | 何を誰に送るかは Meeting Actor が決め、帯域の中での層は Media Node が選ぶ。音声は受け手ごとに最大 3 本にし、キーフレームの要求はまとめる | accepted |
 | [0012](0012-media-assignment-and-cascading.md) | Media Assignment Service は資源の使用率の最大で点を付けて無作為の 2 台から選び、1 台に収まらない会議は PipeTransport で 1 ホップにつなぐ | accepted |
-| [0013](0013-media-node-failover-and-reattach.md) | Media Node の障害は心拍とクライアントの途絶の報告で判定し、予備の Node へ新しい transport でつなぎ直し、音声を先に戻す | accepted |
+| [0013](0013-media-node-failover-and-reattach.md) | Media Node の障害は受けている人の途絶の報告で判定し、予備の Node へ新しい transport でつなぎ直し、音声を先に戻す | accepted |
 | [0014](0014-ice-strategy.md) | Media Node は ICE Lite で公開の host の候補（UDP と ICE-TCP）だけを出し、単独の STUN のサーバーを置かない | accepted |
 | [0015](0015-turn-coturn-and-ephemeral-credentials.md) | TURN は coturn を自前で動かし、UDP・TCP 3478 と TLS 443 で待ち、一時的な資格情報を使い、中継の相手を Media Node に限る | accepted |
 | [0016](0016-media-edge-addressing-and-security-groups.md) | Media Node と TURN は公開する範囲の Elastic IP と IPv6 を持ち、メディアのポートだけを全開の規則にして接続の追跡を外す | accepted |
@@ -44,8 +44,8 @@ Zoom の再構築に関する決定。リポジトリ共通の決定は [docs/de
 | [0037](0037-chat-files-reactions-and-raise-hand.md) | チャットのファイルは検査を通したものだけを別のドメインから配り、リアクションは一時的なイベント、挙手は参加者の状態にする | accepted |
 | [0038](0038-organizations-users-roles-and-sso.md) | ユーザーは 1 つの組織に属し、ロールは 3 つに固定する。ログインと SSO は Better Auth を自前でホストし、ID の基盤を替えられる境界を保つ | accepted |
 | [0039](0039-settings-hierarchy-and-locks.md) | 設定は組織・グループ・ユーザー・会議の順に 1 つの関数で解決し、上の鍵は下で変えられない。安全の項目は開催の開始で解決し直す | accepted |
-| [0040](0040-usage-reports.md) | 利用状況のレポートは Aurora の参加の記録と毎日の集計の表から作り、S1 ではデータの倉庫を持たない | accepted |
-| [0041](0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話の網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ | accepted |
+| [0040](0040-usage-reports.md) | 利用状況のレポートは Aurora の参加の記録と毎日の集計の表から作り、S1 ではデータウェアハウスを持たない | accepted |
+| [0041](0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ | accepted |
 | [0042](0042-dial-in-numbers-ivr-and-dial-out-limits.md) | ダイヤルインは共用の 050 の番号と IVR で受け、発信者の番号は下 4 桁だけを見せる。ダイヤルアウトは既定で無効にし、宛先と量を絞る | accepted |
 | [0043](0043-public-api-oauth-apps-and-rate-limits.md) | 公開 API は別のサービスにし、アプリは OAuth（PKCE 必須）とサーバー間の 2 種類、レート制限は重さで分けた 4 つの分類にする | accepted |
 | [0044](0044-signed-webhooks-standard-webhooks.md) | Webhook は Standard Webhooks の形で署名し、URL を確かめてから送り、会議の内容を載せずに少なくとも 1 回届ける | accepted |

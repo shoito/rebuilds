@@ -16,8 +16,8 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | クエリの可用性 | クエリの要求のうち、5xx・時間切れでないもの（受け付けの拒否は除く） | **月間 99.9%**（NFR-006） | 取り込みと同じバーンレート | |
 | メトリクスのクエリの速さ | 1 時間の窓・結果 1,000 系列以下のクエリが 1 秒以内 | **p99 1 秒**（NFR-003） | 1 時間続けて超えたらチケット | |
 | ログの検索の速さ | 15 分の検索が 1 秒以内 | **p95 1 秒**（NFR-003） | 1 時間続けて超えたらチケット | |
-| モニターの評価の遅れ | 評価の予定の時刻（＋遅らせ）から完了まで 30 秒以内 | **p99 30 秒**（NFR-004） | p99 が 2 分を 5 分超えたら呼び出し | ○ |
-| 評価と通知の可用性 | 予定した評価のうち、抜け（10 分を超えて追わなかったもの）でないもの。遷移のうち、10 秒以内に送信したもの | **月間 99.95%**（NFR-006） | バーンレート。抜けは 1 件でチケット | ○ |
+| モニターの評価の遅れ | 評価の予定の時刻（＋遅らせ）から完了まで 30 秒以内 | **p99 30 秒**（NFR-004） | p99 が 2 分を 5 分超えたら呼び出し。終わっていない評価が 7 分を超えたシャードが 1 つでもあれば呼び出し（[observability.md](../architecture/observability.md) の 6.2 節） | ○ |
+| 評価と通知の可用性 | 予定した評価のうち、抜け（10 分を超えて追わなかったもの）でないもの。遷移のうち、10 秒以内に送信したもの | **月間 99.95%**（NFR-006） | バーンレート。抜けは 1 件でチケット。送っていない通知が 2 分を超えたら呼び出し（同 6.2 節） | ○ |
 | 不完全の評価 | 評価のうち、水位の待ちの上限を超えて不完全で評価したもの | **0.1% 未満** | 1 時間で 1% を超えたら呼び出し | ○ |
 | 見張りの照合 | 見張りの系列・ログの、書いた値と読んだ値の不一致 | **0**（NFR-005、K1） | 1 件で呼び出し（SEV1 の候補）。合わせと保持の削除を `ops.compaction_enabled` で止める | ○ |
 | ブロックの写しの一致 | 2 つの写しのブロックのチェックサムの不一致 | **0** | 1 件で呼び出し（SEV2 から）。そのシャードの書き出しを止める | ○ |
@@ -27,7 +27,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 利用量の遅れ | 時間の区切りから、利用量が画面に出るまで | **2 時間以内**（NFR-012） | 4 時間を超えたらチケット | |
 | ヘッドの要約の一致 | 2 つの写しの 5 分ごとのヘッドの要約の食い違い（[tsdb-storage-engine.md](../architecture/tsdb-storage-engine.md) の 6.7 節） | **0** | 1 件で呼び出し（SEV2 から）。ブロックの写しの一致と同じ扱い | ○ |
 | 監査の読み出しの記録の欠け | 返したクエリの数と、`audit` の読み出しの事象の数の差（組織・時間ごと。[tenancy-and-rbac.md](../architecture/tenancy-and-rbac.md) の 8.3 節） | **差 0** | 1 時間で 0.01% を超えたらチケット | ○ |
-| 自己監視の経路の健全 | デッドマンスイッチの 3 段（[observability.md](../architecture/observability.md) の 4 節）のどれかが鳴った回数 | **0** | 鳴ったら呼び出し（[self-monitoring-path-failure.md](self-monitoring-path-failure.md)） | |
+| 自己監視の経路の健全 | デッドマンスイッチの 3 段（[observability.md](../architecture/observability.md) の 4 節）のどれかが鳴った回数と、毎日の試しの呼び出しが電話に届かなかった回数 | **0** | 鳴ったら呼び出し（[self-monitoring-path-failure.md](self-monitoring-path-failure.md)） | |
 
 - SLO の窓は 30 日の移動の窓（報告は暦の月）。エラーバジェットを使い切ったら、信頼性の作業を機能より先にする。デプロイの前に残りを確かめる。
 - **数えないもの**：割り当ての超過の 429、受け付けの窓の外の拒否、クエリの受け付けの拒否（費用の上限）。ただし率の急な上がりは、エージェント・ゲートウェイの食い違いの兆候として見る。社内の見張りの組織は SLO の計算から除き、別に見る。
@@ -93,7 +93,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | [incident-response.md](incident-response.md) | 共通の進め方、重さ、最初の切り分け（取り込み、照合の不一致、分離の疑い、評価の遅れ） |
 | [deploy-and-rollback.md](deploy-and-rollback.md) | デプロイの止め方と戻し方（管理の面、状態を持つ部品、形式の書く側、エージェントの配布） |
 | [disaster-recovery.md](disaster-recovery.md) | 大阪への切り替え、失った範囲の記録、東京へ戻す |
-| [self-monitoring-path-failure.md](self-monitoring-path-failure.md) | デッドマンスイッチの段ごとの見分け方、監視を失ったときの当面の見方 |
+| [self-monitoring-path-failure.md](self-monitoring-path-failure.md) | デッドマンスイッチの段ごとの見分け方、監視を失ったときの当面の見方、試しの呼び出しが鳴らないとき |
 | [noisy-neighbor.md](noisy-neighbor.md) | うるさい隣人の場面の見分け方、割り当ての引き下げ、クエリの絞り、パーティションの組の拡大 |
 
 **すべてのアラートは、5 節の独立した経路で鳴らす。**
@@ -106,14 +106,14 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | インジェスターのメモリーの上限への接近、系列の急増（page） | `ingester-memory-pressure.md`（予定。割り当ての超過の組織の新しい系列の停止を含む）。組織の急増は [noisy-neighbor.md](noisy-neighbor.md) | `cardinality-limits-and-overflow` |
 | 写しのブロックの不一致、ヘッドの要約の食い違い（page） | `block-replica-mismatch.md`（予定） | `block-writer-and-manifest` |
 | 見張りの照合の不一致、ストレージの突き合わせの不一致、`late_after_flush`（page、SEV1 の候補） | [incident-response.md](incident-response.md) の場面 2。詳しい手順は `data-integrity-incident.md`（予定。合わせと保持の削除の停止、S3 の古いバージョンからの戻しを含む） | `tsdb-reference-compare`、`block-compaction-and-tiers` |
-| 評価の遅れ、評価の抜け、不完全の評価の急増（page） | [incident-response.md](incident-response.md) の場面 4。詳しい手順は `monitor-evaluation-lag.md`（予定） | `evaluator-sharding`、`evaluation-records-and-replay` |
-| 通知の送信の失敗の増加、チャネルの停止（page） | `notification-delivery.md`（予定） | `notifier-core` |
+| 評価の遅れ、評価の抜け、不完全の評価の急増、評価のシャードの止まり（page） | [incident-response.md](incident-response.md) の場面 4。詳しい手順は `monitor-evaluation-lag.md`（予定） | `evaluator-sharding`、`evaluation-records-and-replay` |
+| 通知の送信の失敗の増加、チャネルの停止、通知の止まり（page） | `notification-delivery.md`（予定） | `notifier-core` |
 | クエリの遅れ、受け付けの拒否の急増 | `query-degraded.md`（予定） | `query-admission-and-fairness` |
 | 隣人の影響（割り当ての中の組織の遅れ） | [noisy-neighbor.md](noisy-neighbor.md) | `noisy-neighbor-tests` |
 | 分離の疑い（応答の監査。page、SEV1 の候補） | [incident-response.md](incident-response.md) の場面 3。詳しい手順は `access-leak-response.md`（予定） | `leak-path-tests` |
 | PII の走査での漏れ、本システムのログの秘密の漏れ（page） | `pii-leak-response.md`（予定。法務の L1 の後に確定） | `pii-scrubbing`、`instrumentation-guidelines` |
 | エージェントの送信の失敗の急増（配布の後） | [deploy-and-rollback.md](deploy-and-rollback.md)。詳しい手順は `agent-regression.md`（予定） | `agent-distribution` |
-| 自己監視の経路の停止、送り手の沈黙（page） | [self-monitoring-path-failure.md](self-monitoring-path-failure.md) | `self-monitoring-baseline`、`dead-man-switch` |
+| 自己監視の経路の停止、送り手の沈黙（page）、試しの呼び出しが電話に届かない | [self-monitoring-path-failure.md](self-monitoring-path-failure.md) | `self-monitoring-baseline`、`dead-man-switch` |
 | CRR の遅れ（15 分を超える。page）、Aurora Global Database の遅延（`AuroraGlobalDBRPOLag` 10 秒が 5 分。page）、リージョンの障害 | [disaster-recovery.md](disaster-recovery.md) | `osaka-warm-standby`、`dr-failover-drill` |
 | デプロイ中の自動ロールバック、影の比べの失敗 | [deploy-and-rollback.md](deploy-and-rollback.md) | `ci-pipeline-baseline`、`ingester-rolling-replace` |
 | 監査の読み出しの記録の欠け（ticket） | `audit-gap.md`（予定） | `audit-trail` |
@@ -143,39 +143,46 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 flowchart LR
     subgraph prod["本番のアカウント（セル）"]
         svc["データの面・管理の面のサービス"]
-        canaryrx["見張りの受け口"]
+        adot["ADOT の収集"]
     end
 
     subgraph selfmon["自己監視のアカウント（別の AWS アカウント）"]
-        adot["ADOT の収集"]
-        amp[("AMP")]
+        amp[("AMP のルールと Alertmanager")]
         cw["CloudWatch のアラーム"]
+        sns["SNS"]
+        canaryrx["見張りの受け口"]
         graf["Grafana（selfmon の Fargate）"]
         canary["canary（外からの見張り）"]
     end
 
     pager["オンコールのサービス<br/>（直接の連携）"]
+    duty["当番の電話"]
     dog["社内の利用の組織<br/>（調査のためだけ）"]
 
     svc -->|"OTLP の写し"| adot
     adot --> amp
-    amp --> cw
-    cw --> pager
+    amp --> sns
+    cw --> sns
+    sns --> pager
+    amp -->|"常に鳴る Watchdog（心拍）"| pager
+    pager -->|"毎日 10 時に試す"| duty
     canary -->|"見張りの系列・ログ・トレースを送る"| svc
     canary -->|"クエリで読み、照合する"| svc
     svc -->|"見張りのモニターの通知"| canaryrx
     canaryrx -->|"到着の記録"| canary
-    canary --> cw
+    canary -->|"心拍"| cw
+    canary -->|"心拍（直接）"| pager
     svc -.->|"任意。呼び出しには使わない"| dog
 ```
 
-- **独立した経路**：本番のサービスの自己の計測（OpenTelemetry）は、別の AWS アカウントの AMP と CloudWatch に送る。アラートは CloudWatch のアラーム（AMP のルールの結果を含む）から、オンコールのサービスへ直接送る。本システムの MSK・TSDB・クエリ・モニター・通知の経路を通らない。
-- **外からの見張り**：別のアカウントの `canary` が、セルごとに、(1) 見張りの系列・ログ・トレースを本番の取り込みに送り、(2) 本番のクエリで読んで値と到着の時間を比べ、(3) 見張りのモニター（1 分ごとに必ず鳴る閾値）の通知が、見張りの受け口に届くことを確かめる。どれかが決まった時間（取り込み 2 分、通知 3 分）を超えたら、CloudWatch のアラームで呼び出す（デッドマンスイッチ）。
+- **独立した経路**：本番のサービスの自己の計測（OpenTelemetry）は、別の AWS アカウントの AMP と CloudWatch に送る。アラートは、AMP のルール（Alertmanager）と CloudWatch のアラームから、SNS を経てオンコールのサービスへ送る。本システムの MSK・TSDB・クエリ・モニター・通知の経路を通らない。
+- **外からの見張り**：別のアカウントの `canary` が、セルごとに、(1) 見張りの系列・ログ・トレースを本番の取り込みに送り、(2) 本番のクエリで読んで値と到着の時間を比べ、(3) 見張りのモニター（10 個。毎分どれか 1 つの状態が変わる）の通知が、見張りの受け口に届くことを確かめる。どれかが決まった時間（取り込み 2 分、通知 3 分）を超えたら、CloudWatch のアラームで呼び出す（デッドマンスイッチ）。同じ心拍をオンコールのサービスにも直接送るので、CloudWatch や SNS が止まっていても呼び出しが届く。
 - **自己監視の経路の監視**：自己監視のアカウントの部品（AMP の書き込み、アラームの評価）の心拍を、オンコールのサービスの心拍の機能で見る。心拍が途切れたら、オンコールのサービスが呼び出す。
+- **電話までの道**：毎日 10 時に、試しの事案を 2 件（CloudWatch の道と AMP の道）出し、当番が電話で受ける。鳴らなければ、当番が [self-monitoring-path-failure.md](self-monitoring-path-failure.md) の場面 4 を始める。オンコールのサービス自身が止まったことは、機械の合図では分からない。
 - **社内の利用（ドッグフーディング）**：本システムの指標を、本番の別のセルの社内の組織にも写してよい。ダッシュボードとトレースでの調査に使うが、呼び出しと SLO の判定には使わない。同じセルの社内の組織には写さない（そのセルの障害で同時に止まる）。
 - **Grafana**：Amazon Managed Grafana は大阪のリージョンで提供されていない（[Supported Regions](https://docs.aws.amazon.com/grafana/latest/userguide/what-is-Amazon-Managed-Service-Grafana.html)、2026-10-09 に確認）。selfmon を東京に依存させないため、Grafana（OSS）を selfmon の大阪の Fargate で動かす。AMP（大阪で提供）と CloudWatch を読む。
 - **依存の向き**：自己監視のアカウントは、本番のアカウントのどの部品にも依存しない（DNS・IdP・秘密の置き場所を分ける）。本番の障害の調査の手順は、自己監視のアカウントの Grafana から始める。
-- **訓練**：四半期ごとに、検証のセルで本システムのモニターの評価と通知を止め、外からの見張りの呼び出しが届くことを確かめる（E13 の `self-monitoring-drill`）。
+- **訓練**：四半期ごとに、検証のセルで本システムのモニターの評価と通知を止め、外からの見張りの呼び出しが届くことと、見張りの組織への心拍が途切れることを確かめる（E13 の `self-monitoring-drill`）。
 
 ## 6. 定期作業
 
@@ -183,6 +190,7 @@ flowchart LR
 | --- | --- | --- |
 | S3 Inventory とカタログの突き合わせの結果の確認 | 毎週 | Ops |
 | 評価の再生の抜き取りの結果の確認 | 毎日（自動）、毎週の確認 | QA、Ops |
+| 10 時の試しの呼び出しを電話で受ける。鳴らなければ手順を始める | 毎日 | 当番 |
 | 自己監視の訓練（独立した経路からの呼び出し） | 四半期ごと | Ops |
 | DR の訓練（大阪への切り替え） | 半年ごと | Ops |
 | カーディナリティの上位の組織と、溢れの通知の確認 | 毎週 | Ops、PM |

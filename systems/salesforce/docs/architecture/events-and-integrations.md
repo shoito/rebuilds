@@ -4,7 +4,7 @@
 
 - 変更のイベントは、outbox から Relay が、イベントの専用の Aurora のクラスタの日ごとの分割の表に書く。組織ごとに確定の順に増える `replay_id` を、論理シャードの唯一の書き手が付ける。保持は 3 日で、購読者は `replay_id` から再生できる。読みは SSE の流れと、取り出しの API の 2 つ（[ADR-0033](../decisions/0033-change-event-log-and-replay.md)）。
 - 変更のイベントの購読は、そのオブジェクトの `view_all`（全てのオブジェクトなら `view_all_data`）を要し、レコードの単位の共有では絞らない。項目は配信の時に購読者の FLS で落とす。組織が定義するイベントは、イベントの型の `read`（購読）と `create`（発行）の権限で守り、既定で確定の後に発行する（[ADR-0034](../decisions/0034-event-subscription-access-and-org-events.md)）。
-- Webhook は、同じイベントのログの上の「宛先ごとのカーソル」で押し出す購読にする。本文に `<Brand>-Signature` を付け、宛先の検査（SSRF の守り）を通した専用の送信の網（本番と別の prod-egress のアカウント、固定の IP）から送る。本番からは SQS で受け渡す。フローの外向きの呼び出しも、登録した宛先だけに、同じ送信の網から、応答を待たずに送る（[ADR-0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md)）。
+- Webhook は、同じイベントのログの上の「宛先ごとのカーソル」で押し出す購読にする。本文に `<Brand>-Signature` を付け、宛先の検査（SSRF の守り）を通した専用の送信のネットワーク（本番と別の prod-egress のアカウント、固定の IP）から送る。本番からは SQS で受け渡す。フローの外向きの呼び出しも、登録した宛先だけに、同じ送信のネットワークから、応答を待たずに送る（[ADR-0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md)）。
 
 本家の振る舞いは、2026-09-28 に次の資料で確かめた。確かめられなかったものは「未検証」と書く。本家のイベントの基盤・Pub/Sub API・CometD との互換は持たない（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
 
@@ -15,9 +15,9 @@
 | 変更のイベントの形、ログ、順序、再生、チャンネル、購読の API | 保存の手順と outbox に書く時点（[metadata-and-runtime.md](metadata-and-runtime.md) の 6 節） |
 | 変更のイベントの購読の権限、FLS | 共有の判定の本体（[sharing-and-record-access.md](sharing-and-record-access.md)） |
 | 組織が定義するイベントの型、発行、購読、保持 | フローの要素の定義と解釈器（[automation-flows.md](automation-flows.md)） |
-| Webhook の宛先、署名、配信、再送、止めと再開 | 外向きの網の構成の詳細（infrastructure の領域） |
+| Webhook の宛先、署名、配信、再送、止めと再開 | 外向きのネットワークの構成の詳細（infrastructure の領域） |
 | 外向きの呼び出しの宛先、認証の秘密、送信 | 秘密の鍵の階層（security の領域） |
-| メールの送信（1 通ずつ、フローの `send_email`、通知）の送信事業者と送信の網 | メールの記録（BCC）と送信の画面（[sales-objects.md](sales-objects.md) の 8 節） |
+| メールの送信（1 通ずつ、フローの `send_email`、通知）の送信事業者と送信のネットワーク | メールの記録（BCC）と送信の画面（[sales-objects.md](sales-objects.md) の 8 節） |
 | 割り当て（発行・配信）の使い方 | 割り当ての値の正本（[governor-limits.md](governor-limits.md)） |
 
 ## 2. 本家の仕組み（確かめたこと）
@@ -111,7 +111,7 @@ sequenceDiagram
 - **`replay_id` は、組織の中で確定の順に単調に増える。** 論理シャードごとに書き手は 1 つで、組織は 1 つの論理シャードに属するため（[ADR-0010](../decisions/0010-record-tables-partitioning-and-pivots.md)）。形は `commit_ms`（48 ビット）｜シャードの中の連番（16 ビット）の 16 進 16 文字。Auth0 の再構築のログの `log_id` と同じ考え方（[auth0 の ADR-0042](../../../auth0/docs/decisions/0042-log-event-model-and-type-codes.md)）。
 - **レコードごとの順序が守られる理由**：同じレコードの 2 つの保存は、行ロック（手順 1 の `FOR UPDATE`）で順番になる。後の保存の outbox の行は、前の保存の確定の後に入れられるので、`id` が大きく、Relay が前の行と同じか後の読みで見る。Relay は `id` の順に送るので、後の変更が前の変更より小さい `replay_id` を持つことはない。`record_version`（`row_version`）でも確かめられる。
 - **トランザクションの境目**：同じ `tx_key` のイベントは、`tx_seq` の順に並び、連続した `replay_id` を持つ（Relay は 1 つのトランザクションの行を分けずに送る）。
-- 隙間のイベント：型の変換（[metadata-and-runtime.md](metadata-and-runtime.md) の 5 節）、整合の検査での直し、消去、組織の移動の中のデータの直しは、保存の手順を通らない。これらの仕事は、変えたレコードの ID を 200 件ずつ `GAP_UPDATE` として outbox に書く。
+- 隙間のイベント：型の変換（[metadata-and-runtime.md](metadata-and-runtime.md) の 5 節）、整合の検査での直し、消去、組織の移動の中のデータの直し、計画外のリージョンの切り替えで失った保存（[disaster-recovery.md](../runbooks/disaster-recovery.md) の「失った範囲の取り出し」）は、保存の手順を通らない。これらの仕事は、変えたレコードの ID を 200 件ずつ `GAP_UPDATE` として outbox に書く。
 - あふれ：1 つのトランザクションの DML の行は 1 万まで（[governor-limits.md](governor-limits.md)）なので、本家の 10 万のあふれは起きない。あふれのイベントは持たない。
 - 変更のイベントは、対象のオブジェクト（3.3 節）の変更だけを outbox に書く。対象でないオブジェクトは書かない（outbox の量を抑える）。ただし、Webhook と組織の検索の索引と統計は別の outbox の種類で扱う。
 
@@ -210,14 +210,14 @@ fields:
 | `alloc.cdc_objects` | 20 | 変更のイベントの対象のオブジェクト |
 | `tx.events_published` | 1 トランザクション 150 | 発行の呼び出しの回数（[governor-limits.md](governor-limits.md) の 4.1 節） |
 
-- 配信の割り当てを超えたら、SSE を 429 で閉じ、取り出しは 429 と `Retry-After`、Webhook は `paused_quota` にして送らない（ログは 3 日残るので、窓が空けば続きから送る）。
+- 配信の割り当てを超えたら、SSE を 429 で閉じ、取り出しは 429 と `Retry-After`、Webhook は、窓が空く時刻まで次の送信（`next_attempt_at`）を遅らせる。宛先の状態は変えない。ログは 3 日残るので、続きから送る。
 
 ## 5. Webhook（ADR-0035）
 
 ### 5.1 登録
 
 ```
-webhook_endpoints(org_id, id, name, url, status, sources[], run_as_user_id,
+webhook_endpoints(org_id, id, name, url, status, stops, sources[], run_as_user_id,
                   secret_enc, secret_prev_enc, secret_prev_expires_at,
                   cursor_replay_id, first_failure_at, last_success_at, created_by)
 ```
@@ -238,7 +238,7 @@ webhook-sender（Worker、class delivery）
   1. 宛先のリース（DB の行ロック、30 秒）を取る。1 つの宛先は同時に 1 つの送り手
   2. events から sources に合う replay_id > cursor を最大 100 件（1MB）読む
   3. run_as_user の権限で DT-EVT-001 と FLS をかける（落ちたイベントは送らず、カーソルは進める）
-  4. 本文を作って署名し、送信の網（6.3 節）へ渡す
+  4. 本文を作って署名し、送信のネットワーク（6.3 節）へ渡す
   5. 2xx でカーソルを最後の replay_id に進める。それ以外は進めず、再試行を予定する
 ```
 
@@ -254,8 +254,9 @@ Content-Type: application/json
 
 - **署名**：`v1 = hex(HMAC-SHA256(秘密, "{t}.{本文}"))`。Stripe の再構築の形と同じにする（[stripe の ADR-0025](../../../stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md)）。受け手は、`t` が 5 分以内であることと、`v1` を定数時間で比べることを確かめる。秘密の入れ替えでは、古い秘密を最大 24 時間残し、その間は `v1=` を 2 つ並べる。再試行のたびに `t` と署名を作り直す。
 - **少なくとも 1 回**。受け手は `event_id` で重複を捨てる。順序は宛先ごとの `replay_id` の順で送るので、レコードごとの順序も守られる（1 つの宛先の送り手は 1 つ）。
-- **再試行**：同じまとまりを 1 秒・5 秒・30 秒で 3 回。その後は 1 分・5 分・15 分・1 時間ごと。宛先の 410 は、すぐに `disabled`。
-- **止める**：最初の失敗から 72 時間成功しなければ `disabled` にし、組織の管理者に知らせる。ログの保持（3 日）を過ぎると続きから送れないため。再開の時にカーソルが保持の外なら、残る最も古いイベントから再開し、「欠け」を知らせる（`gap_notified`）。
+- **再試行**：同じまとまりを 1 秒・5 秒・30 秒で 3 回。その後は 1 分・5 分・15 分・1 時間ごと。宛先の 410 は、すぐに止める。
+- **止める**：最初の失敗から 72 時間成功しなければ、`stops`（[data-model.md](data-model.md) の 3.12 節）に 1 件を足して止め、組織の管理者に知らせる。再開は、その 1 件だけを消す。管理者が使わないと決めた宛先（`status = disabled`）には、再開しても送らない。ログの保持（3 日）を過ぎると続きから送れないため。再開の時にカーソルが保持の外なら、残る最も古いイベントから再開し、「欠け」を知らせる（`gap_notified`）。
+  > 2026-12-24 の注記：前は、割り当ての超過、失敗の続き、管理者の判断を、`status` の 1 つの値で持っていた。失敗で止まった宛先に、管理者が「もう送らない」と決めても書く所がなく、別の人が再開すると、送らないはずの相手に届いた（使い捨てのモデルで確かめた）。
 - 1 つの不正なイベントで宛先の全体が止まるのを避けるため、同じまとまりへの 4xx が 24 時間続いたら、1 件ずつに分けて送り、それでも拒否される 1 件を飛ばして記録する（Auth0 の再構築の ADR-0044 と同じ）。
 - 配信は `alloc.events_delivered` に数える（件数）。
 - 配信の記録（`webhook_deliveries`）は、まとまりごとに 1 行（状態、HTTP の状態、所要時間、最初と最後の `replay_id`）を 7 日持つ。本文は持たない。Setup で直近の 100 件を見られる。
@@ -264,12 +265,12 @@ Content-Type: application/json
 
 - 管理者は、宛先のカーソルを 3 日の中の任意の `replay_id` か時刻に戻せる（`manage_integrations`、監査に残す）。
 
-## 6. 外向きの呼び出しと送信の網（ADR-0035）
+## 6. 外向きの呼び出しと送信のネットワーク（ADR-0035）
 
 ### 6.1 外向きの呼び出し（`call_webhook`）
 
 ```
-outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, headers, timeout_ms, status)
+outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, headers, timeout_ms, status, stops)
   auth_kind: none | bearer | basic | hmac（<Brand>-Signature と同じ形）
 ```
 
@@ -291,9 +292,9 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 | 応答 | 状態だけを使い、本文は最初の 64KB だけ読んで捨てる |
 | 証明書 | 公開の CA の検証を必須にする。自己署名は不可 |
 
-### 6.3 送信の網
+### 6.3 送信のネットワーク
 
-- Webhook・外向きの呼び出しは、**本番と別の AWS アカウント（prod-egress）の送信の VPC** の送り手（`sender`）から送る（2026-09-28。infrastructure の領域の依頼、[ADR-0054](../decisions/0054-accounts-network-and-service-separation.md)、ADR-0035 の注記）。prod-egress の VPC は、本番の VPC・DB・VPC エンドポイントへの経路（ピアリング、Transit Gateway）を持たず、外へは Elastic IP 付きの NAT だけで出る。Stripe の再構築の ADR-0025 の送信の網を、アカウントの境界で強めた形にする。
+- Webhook・外向きの呼び出しは、**本番と別の AWS アカウント（prod-egress）の送信の VPC** の送り手（`sender`）から送る（2026-09-28。infrastructure の領域の依頼、[ADR-0054](../decisions/0054-accounts-network-and-service-separation.md)、ADR-0035 の注記）。prod-egress の VPC は、本番の VPC・DB・VPC エンドポイントへの経路（ピアリング、Transit Gateway）を持たず、外へは Elastic IP 付きの NAT だけで出る。Stripe の再構築の ADR-0025 の送信のネットワークを、アカウントの境界で強めた形にする。
 - **受け渡しは SQS。** 本番の Worker（webhook-sender、class `delivery`）が署名を付け、署名済みの要求（宛先、見出し、本文、`<Brand>-Delivery-Id`）を prod-egress のアカウントの SQS に入れる。本番の Worker のロールには、そのキューへの `SendMessage` だけを許す。送り手は SQS から取り出し、宛先の検査（6.2 節）をしてから送り、結果（状態、HTTP の状態、時間）を別の SQS で本番へ戻す。本番の Worker が結果でカーソルを進め、再試行を予定する。
 - 署名は本番の Worker で行う。送り手は秘密を持たず、本番の DB も読めない。
 - メールは SES の API（本番の VPC エンドポイント）で渡すので、この経路を通らない。
@@ -318,8 +319,8 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 | `events` のクラスタの障害 | Relay は outbox に残して待つ。保存は止めない（outbox は主の Aurora）。購読者は 503 で待つ |
 | 購読者が 3 日より長く止まる | 410 `REPLAY_ID_EXPIRED`。一括の問い合わせで取り直す |
 | 購読者の権限が外れる | 60 秒以内に 403 で閉じる |
-| Webhook の宛先が落ちている | 再試行、72 時間で `disabled`、管理者に知らせる |
-| 1 つの宛先が遅い | 宛先ごとの送り手なので、他の宛先を待たせない。送信の網の同時の送信は組織 20（`org_cap`） |
+| Webhook の宛先が落ちている | 再試行、72 時間で止める、管理者に知らせる |
+| 1 つの宛先が遅い | 宛先ごとの送り手なので、他の宛先を待たせない。送信のネットワークの同時の送信は組織 20（`org_cap`） |
 | 宛先の検査で拒否 | 送らず、`blocked_destination` として記録し、管理者に知らせる。セキュリティの計測（`ssrf_blocked_total`）に数える |
 | SES の送信の拒否・割り当て | outbox に残して再試行。1 時間を超えたら警告 |
 | 配信の割り当ての超過 | 4.3 節 |
@@ -329,10 +330,10 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 - 変更のイベントは `view_all` の人にだけ届け、FLS を配信の時にかける（4.1 節）。組織が定義するイベントは型の権限で守り、`system` のフローの写しを警告する（4.2 節）。
 - Webhook は、登録した利用者の権限で配信を決める。管理者の広い権限で全ての項目を外へ出さない。
 - 本文の署名、秘密の暗号化、読みの API で秘密を返さない、入れ替えの重なり（5.2 節）。
-- 宛先の検査と、本番への経路のない prod-egress のアカウントの送信の網（6.2 節・6.3 節）。本番から prod-egress へは SQS の `SendMessage` だけ。
+- 宛先の検査と、本番への経路のない prod-egress のアカウントの送信のネットワーク（6.2 節・6.3 節）。本番から prod-egress へは SQS の `SendMessage` だけ。
 - Webhook・外向きの呼び出しの宛先の作成・変更は、監査に残し、組織の管理者全員に知らせる（乗っ取られた管理者が宛先を変えて全てのデータを外へ出すことを警戒する）。
 - `events` のクラスタは RLS をかけ、組織の ID は購読のトークンから決める（ADR-0005）。
-- `security:sensitive` の対象：DT-EVT-001、配信の FLS、Webhook の `run_as`、署名、宛先の検査、送信の網。
+- `security:sensitive` の対象：DT-EVT-001、配信の FLS、Webhook の `run_as`、署名、宛先の検査、送信のネットワーク。
 
 ## 10. テスト
 
@@ -354,7 +355,7 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 | --- | --- |
 | [0033](../decisions/0033-change-event-log-and-replay.md) | 変更のイベントは outbox から Relay がイベントの専用の Aurora の日ごとの分割の表に書き、論理シャードの唯一の書き手が組織の中で確定の順に増える `replay_id` を付ける。保持は 3 日。SSE と取り出しの API で再生する |
 | [0034](../decisions/0034-event-subscription-access-and-org-events.md) | 変更のイベントの購読はオブジェクトの `view_all` を要し、共有で絞らず、FLS を配信の時にかける。組織が定義するイベントは型の権限で守り、既定で確定の後に発行する |
-| [0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) | Webhook はイベントのログの上の宛先ごとのカーソルで送り、`<Brand>-Signature` で署名する。外向きの呼び出しは登録した宛先だけ。どちらも宛先の検査を通し、内部に経路のない送信の網から送る |
+| [0035](../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) | Webhook はイベントのログの上の宛先ごとのカーソルで送り、`<Brand>-Signature` で署名する。外向きの呼び出しは登録した宛先だけ。どちらも宛先の検査を通し、内部に経路のない送信のネットワークから送る |
 
 他の領域への依頼：
 
@@ -378,7 +379,7 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 | E8 | 組織が定義するイベントの型、発行の API、`after_commit`・`immediate` |
 | E8 | Webhook の宛先の登録、署名、宛先ごとのカーソルの配信、再試行、`disabled`、再送 |
 | E8 | 外向きの呼び出しの宛先と、`call_webhook` の送信 |
-| E8 | 宛先の検査と、送信の網での送信 |
+| E8 | 宛先の検査と、送信のネットワークでの送信 |
 | E8 | 割り当て（発行・配信・対象のオブジェクト） |
 | E5 | メールの送信（SES、送信のドメインの確認、bounce と苦情） |
 | E6 | `event_triggered` のフローと、フローの購読者のカーソル |
@@ -422,7 +423,7 @@ outbound_endpoints(org_id, id, api_name, base_url, auth_kind, auth_secret_enc, h
 - `outbound-ssrf-blocked-spike`：宛先の検査の拒否が急に増えた（攻撃の試み、または設定の誤り）。
 - `egress-ip-change`：送信元の IP を変える時の 30 日前の知らせの手順。
 - `ses-bounce-rate-high`：bounce の率が上がった組織の送信を止める判断。
-- SLI の追加の依頼（Ops へ）：確定から `events` までの遅れ、購読者への配信の遅れ、Webhook の成功率と遅れ、`disabled` の宛先の数、`ssrf_blocked_total`、SES の bounce と苦情の率。
+- SLI の追加の依頼（Ops へ）：確定から `events` までの遅れ、購読者への配信の遅れ、Webhook の成功率と遅れ、止まっている宛先の数、`ssrf_blocked_total`、SES の bounce と苦情の率。
 
 **data-model**
 

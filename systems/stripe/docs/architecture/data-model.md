@@ -16,7 +16,7 @@
 | [data-model/payment-methods.md](data-model/payment-methods.md) | Customer、PaymentMethod、銀行振込の口座と現金残高、返金先の口座 | 5 |
 | [data-model/disputes.md](data-model/disputes.md) | Dispute、証拠、早期の不正警告、File | 4 |
 | [data-model/ledger.md](data-model/ledger.md) | 台帳、残高、BalanceTransaction、手数料、リザーブ | 13 |
-| [data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md) | 入金、入金先、銀行への依頼、精算・明細、照合、会計への出力 | 11 |
+| [data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md) | 入金、入金を止めている理由、入金先、銀行への依頼、精算・明細、照合、会計への出力 | 12 |
 | [data-model/card-vault.md](data-model/card-vault.md) | CDE の Vault DB | 4 |
 | [data-model/events-and-webhooks.md](data-model/events-and-webhooks.md) | outbox、Event、Webhook | 7 |
 | [data-model/checkout.md](data-model/checkout.md) | Checkout Session、ブランディング、コンビニの払込票 | 3 |
@@ -25,7 +25,7 @@
 | [data-model/audit-and-operations.md](data-model/audit-and-operations.md) | 公開 API の冪等キー、監査、要求のログ、レート制限の上書き、影の実行、レポート、ダッシュボードの設定 | 8 |
 | [data-model/stores.md](data-model/stores.md) | DB 以外の置き場所：Valkey のキー、S3 の配置、outbox・Event・Webhook・SQS の本文、仕訳の種類と冪等キー | — |
 
-合計 89 テーブル。ER 図は領域ごとに 12 個と、下の 4 節の全体図 1 個。
+合計 90 テーブル。ER 図は領域ごとに 12 個と、下の 4 節の全体図 1 個。
 
 ## 2. 置き場所
 
@@ -49,8 +49,12 @@
 ### 3.1 ID と接頭辞
 
 - DB の ID は `uuid` 型の **UUIDv7**。PostgreSQL 18 の組み込みの `uuidv7()` で作る。文字列の ID を列に持たない（[api.md](api.md) の 3.3 節）。
+- **例外は、作成と確定を 1 回で送る PaymentIntent と、返金。** `Idempotency-Key` があれば、アカウント・環境・種類（PaymentIntent か返金か）・キーの SHA-256 から ID を決める（UUIDv8。[RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) の 5.8 節）。計画外のリージョンの切り替えで記録を失っても、再送が同じ ID と同じ参照番号になり、二重の請求と二重の返金を防げる（[ADR-0030](../decisions/0030-payments-disaster-recovery.md)）。その ID の行がもうあるときは、次のようにする。
+  - 作成から 24 時間以内なら、同じ要求の再送とみなし、続きから進める（[api.md](api.md) の 7.3 節）。
+  - それより古ければ、保存の切れたキーの使い回しなので、ふつうの UUIDv7 を使う。
+- **Charge の ID も例外で、いつも PaymentIntent の ID と試行の番号（`attempt_no`）から決める**（同じ UUIDv8）。アクワイアラへ送る参照番号と材料が同じなので、記録を失っても、照会の答えから同じ ID で作り直せる（[infrastructure.md](infrastructure.md) の 5.4 節）。
 - API の ID は `<接頭辞>_<UUID の base62、22 文字>`。接頭辞はテーブルから決まる。接頭辞が違う ID は、DB を引かずに 404 を返す。
-- **`created_at` は ID の時刻と同じ値にする。** 挿入のトリガー `set_created_at_from_id()` が `uuid_extract_timestamp(id)` を入れる。ID だけから日ごと・月ごとのパーティションを絞れる。例外は `ledger_postings`（仕訳と同じ `created_at`。[data-model/ledger.md](data-model/ledger.md)）と `settlement_lines`（ファイルの取り込みの時刻。[data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md)）。
+- **`created_at` は ID の時刻と同じ値にする。** 挿入のトリガー `set_created_at_from_id()` が `uuid_extract_timestamp(id)` を入れる。時刻を持たない ID（上の例外）では、渡された時刻か、なければ挿入の時刻を入れる。ID だけから日ごと・月ごとのパーティションを絞れる。例外は `ledger_postings`（仕訳と同じ `created_at`。[data-model/ledger.md](data-model/ledger.md)）と `settlement_lines`（ファイルの取り込みの時刻。[data-model/payouts-and-reconciliation.md](data-model/payouts-and-reconciliation.md)）。
 - オブジェクトの接頭辞は本家に合わせる（秘密ではないため。[design-log.md](design-log.md) の決定）。キー・秘密の接頭辞だけを `<brand>_` 付きにする（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
 
 | 接頭辞 | 種類 | テーブル | 接頭辞 | 種類 | テーブル |
@@ -72,7 +76,7 @@
 | --- | --- |
 | `<brand>_{pk\|sk\|rk}_{live\|test}_{本体}` | API キー（[auth-and-keys.md](auth-and-keys.md) の 5.2 節） |
 | `<brand>_whsec_{32 バイト}` | Webhook の署名の秘密 |
-| `pi_..._secret_...`、`cs_..._secret_...`、`seti_..._secret_...` | `client_secret`（DB にはハッシュだけ） |
+| `pi_..._secret_...`、`cs_..._secret_...`、`seti_..._secret_...` | `client_secret`（ID から計算する。DB に置かない。[api.md](api.md) の 3.4 節） |
 | `vc_` ＋ 128 bit | Vault の `card_ref`。**CDE の外に出さない** |
 
 - 公開しない内部の行（仕訳、口座、照合など）は接頭辞を持たない。ログと画面には UUID をそのまま出す。
@@ -81,7 +85,7 @@
 
 - **テナントは加盟店のアカウント。** テナントテーブルは先頭の列に `account_id uuid NOT NULL` を持ち、主キーを `(account_id, id)` にする（[ADR-0002](../decisions/0002-account-tenancy.md)）。
 - **外部キーは `account_id` を含む複合キーにする。** 別の加盟店の行を指す行を DB が拒否する。
-- **索引は `account_id` を先頭に置く。** `(account_id, id DESC)` がそのまま一覧のカーソルになる（[api.md](api.md) の 5.1 節）。
+- **索引は `account_id` を先頭に置く。** `(account_id, id DESC)` がそのまま一覧のカーソルになる（[api.md](api.md) の 5.1 節。PaymentIntent と返金だけは `created_at` も入れる）。
 - 全テナントテーブルに次の方針を張る。`current_setting` の `missing_ok` を使わないので、コンテキストがなければ問い合わせ自体が失敗する（安全側）。
 
 ```sql
@@ -102,7 +106,7 @@ DB ロール：
 | `migrator` | 所有者。DDL | マイグレーション |
 | `app` | テナントテーブルの読み書き（RLS の対象。`BYPASSRLS` なし）。台帳・監査の表は `INSERT`・`SELECT` だけ | api、dashboard、checkout、workers |
 | `relay` | `BYPASSRLS`。ただし権限は `outbox` の `SELECT`・`DELETE` だけ | outbox の中継 |
-| `sweeper` | `BYPASSRLS`。期限の掃除の対象の表の `account_id`・`id`・状態・期限の列の `SELECT` だけ。見つけた `(account_id, id)` を SQS に積み、処理は `app` で行う | オーソリの失効、3DS の放棄、コンビニ・Session の期限、結果不明の照会、保留した返金、リザーブの解放、Webhook の再試行の予定 |
+| `sweeper` | `BYPASSRLS`。期限の掃除の対象の表の `account_id`・`id`・状態・時刻（期限、更新、処理を始めた時刻）の列の `SELECT` だけ。見つけた `(account_id, id)` を SQS に積み、処理は `app` で行う | オーソリの失効、3DS の放棄、コンビニ・Session の期限、結果不明の照会、途中で止まった試行・キャプチャ・返金・カードの有効性の確認、保留した返金、リザーブの解放、Webhook の再試行の予定 |
 | `payout` | `app` と同じ RLS の対象。加えて `payout_batches` の読み書き | 入金の締めと依頼 |
 | `recon` | `BYPASSRLS`。照合・会計の表と台帳の読み取り、照合の仕訳の追記。操作は `platform_audit_events` に残す | 照合、会計への出力、日次の検査 |
 | `auth` | `auth` スキーマの読み書き。`SECURITY DEFINER` の `auth_resolve_api_key()` の実行 | 認証のミドルウェア |
@@ -183,7 +187,7 @@ RLS を掛けない（テナントの外の）テーブルは次だけ。**こ�
 | サンドボックスの API キーの秘密（`api_keys.secret_ciphertext`） | 列の暗号化 | `secrets` |
 | 銀行の口座番号・名義（`bank_accounts`、`refund_bank_details`） | 列の暗号化。検索は下 4 桁と HMAC で行う | `bank-accounts`（2026-09-28 に追加） |
 | 本番の API キーの秘密 | SHA-256 のハッシュだけ（復号できる形で持たない） | — |
-| `client_secret` | SHA-256 のハッシュだけ | — |
+| `client_secret` | DB に置かない。ID から HMAC で計算する（[api.md](api.md) の 3.4 節） | `client-secret`（Secrets Manager。大阪にもレプリカ） |
 | PAN（Vault DB） | AWS Encryption SDK でエンベロープ暗号化（AES-256-GCM） | `cde-pan`（[ADR-0019](../decisions/0019-vault-encryption-and-key-hierarchy.md)） |
 | CVC（CDE の ElastiCache） | 列の暗号化、TTL 30 分 | `cde-sad` |
 | 指紋 | KMS の HMAC | `cde-fp` |
@@ -377,11 +381,11 @@ erDiagram
 | **残高は仕訳から求める**：集計（スロット・スナップショット・日次の集計）は仕訳と同じトランザクションか日次のジョブで作り、日次で再計算と突き合わせる | 日次の検査（[ledger.md](ledger.md) の 4.2 節） | ADR-0003、ADR-0016 |
 | **BalanceTransaction は仕訳の射影**：`status`・`availability_entry_id`・`payout_id` 以外を変えない。加盟店・通貨ごとの `net` の合計 ＝ `merchant_*` の残高（符号反転） | 列ごとの `UPDATE` の権限。日次の検査 | ADR-0015 |
 | **3 層の冪等**：同じ要求・操作・参照番号で、お金は 1 回しか動かない | 3.7 節の一意制約と advisory lock | [ADR-0004](../decisions/0004-idempotency.md) |
-| **成功するオーソリは 1 つの PaymentIntent に高々 1 回** | `charges` の部分一意索引 2 つ：`internal_status IN ('authorized','captured','partially_refunded','refunded')` と `internal_status IN ('pending_send','sent','unknown')` をそれぞれ `(account_id, payment_intent_id)` で一意 | ADR-0010、[ADR-0011](../decisions/0011-connector-abstraction-and-unknown-outcome.md) |
+| **成功するオーソリは 1 つの PaymentIntent に高々 1 回** | `charges` の部分一意索引 2 つ：`internal_status IN ('authorized','captured','partially_refunded','refunded')`（取り消しを始めたものを除く）と `internal_status IN ('pending_send','sent','unknown')` をそれぞれ `(account_id, payment_intent_id)` で一意 | ADR-0010、[ADR-0011](../decisions/0011-connector-abstraction-and-unknown-outcome.md) |
 | **キャプチャは 1 回だけ**：1 つの Charge にキャプチャの仕訳はちょうど 1 つ | 仕訳の冪等キー `capture:{charge_id}`（`ledger_entry_keys` の主キー）。`charges.captured_at` は 1 回だけ設定（トリガーで `NULL` 以外への上書きを拒否） | ADR-0010、[payments.md](payments.md) の 3.2 節 |
 | **返金の合計 ≦ キャプチャ済みの額** | Charge の行を `FOR UPDATE` で取ってから比べる。`charges.amount_refunded <= amount_captured` の CHECK | [payments.md](payments.md) の 10.1 節 |
 | **入金は同じ残高を 2 回使わない** | 入金の作成と同じトランザクションで `merchant_available` から引く。自動入金の BT は `payout_id` を 1 回だけ設定 | [ADR-0018](../decisions/0018-payout-execution-via-banking-partner.md) |
-| **Event は遷移 1 つにちょうど 1 つ** | 同じトランザクションで書く。`events` の `(account_id, idempotency_source, created_on)` の一意（同じ日の中）と、遷移関数の冪等 | [ADR-0026](../decisions/0026-snapshot-event-model.md) |
+| **Event は遷移 1 つにちょうど 1 つ**（出さないと決めた遷移を除く。[events-and-webhooks.md](events-and-webhooks.md) の 3.2 節） | 同じトランザクションで書く。`events` の `(account_id, idempotency_source, created_on)` の一意（同じ日の中）と、遷移関数の冪等 | [ADR-0026](../decisions/0026-snapshot-event-model.md) |
 | **テナントの分離** | 3.2 節の RLS と複合の外部キー | ADR-0002 |
 | **CDE の境界**：本体に PAN・CVC・`card_ref` の列を作らない。境界を越える識別子は `pm_` だけ（例外は `card_input`） | 本体のスキーマの lint（列名と型の許可リスト）、PAN の形の走査 | [ADR-0005](../decisions/0005-pci-scope-segmentation.md)、[ADR-0029](../decisions/0029-multi-account-and-cde-layout.md) |
 | **監査は追記のみ** | `audit_events`・`platform_audit_events` に `app` は `INSERT`・`SELECT` だけ | [ADR-0023](../decisions/0023-audit-log.md) |

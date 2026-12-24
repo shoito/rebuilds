@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数千人が同時に押しても、なぜ一人にだけ売れるのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、1 つしかない品を 2 人に売ってください。フリマの購入の設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数千人が同時に押しても、なぜ一人にだけ売れるのか">
+<meta property="og:description" content="起こる順番を選んで、1 つしかない品を 2 人に売ってください。フリマの購入の設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/mercari/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/mercari/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>メルカリ</span></header>
+<main>
+  <h1>数千人が同時に押しても、なぜ一人にだけ売れるのか</h1>
+  <p class="lead">品は 1 つです。数千人の代わりに、A と B の 2 人が買おうとしています。<strong>次に起こることを選んで、同じ品を 2 人に売ってください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#single-purchase">メルカリの設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 2 は、この題材の設計の文書に書いてあった手順です。</strong>「1 人にだけ売る」は、どの順番でも守れていました。見落としたのは、その後です。30 分で取引を終える時、払ったかを聞くだけで、支払いを閉じていませんでした。終わった取引に届いたお金をすぐに返す決まりも、コンビニ払いにしかありませんでした。</p>
+      <p>翌日に帳簿を突き合わせるので、お金はいずれ見つかります。それでも A は、その間お金を失ったままです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">取引の 6.4 節</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/payments-and-escrow.md">支払いの 7・8.3 節</a>）。渡した荷物の代金が買い手に返金されるなど、ほかにも 7 つの穴がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>フリマに限りません。よその会社に支払いや配送を頼む作りなら、同じことが起きます。</p>
+    <ul class="plain">
+      <li><strong>終える前に、相手先でも閉じているか。</strong>自分の側で終わりにしても、相手先の画面は開いたままです。聞くだけでは、聞いた後に変わります。</li>
+      <li><strong>それでも後から届いたものを、だれが返すか。</strong>お金でも荷物でも、「もう終わった」で捨てると、だれかが損をします。</li>
+      <li><strong>速さのための置き場所が消えても、守れるか。</strong>印やキャッシュは、待つ人を減らすために使います。最後に守るのは、データベースです。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>払うのと、30 分の期限が重なったときだけです。ここでは、いつでも重ねられます。</li>
+      <li><strong>速さ。</strong>何人で押しても、品の行を書き換えられるのは 1 人です。でも、数千人がどれだけ待つかは、実物で測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>コンビニ払い、ポイントとの組み合わせ、発送と受け取り、翌日の突き合わせは入れていません。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../airbnb/lab/index.html">同じ夜の部屋が、なぜ二重に予約されないのか</a>（Airbnb）。返金を決める係が 2 人いると、どうなるかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../shopify/lab/index.html">20 万人が押し寄せても、なぜ売り越さないのか</a>（Shopify）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に、変わる</a>、<a href="../../../docs/breaking/index.html#k2">決める係が、2 つある</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">メルカリの設計の資料</a>（約 25 分）。代金の預かり、匿名の配送、売上金の振込まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 70 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">1 つの品を 1 人にだけ売る方法</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0031-konbini-pending-payments-and-late-payments.md">遅れて届いたお金の扱い</a></li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、メルカリの運営会社とは関係がなく、実際のメルカリの作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

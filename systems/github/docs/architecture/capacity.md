@@ -85,7 +85,7 @@
 | --- | --- | --- | --- |
 | Web・API | 15 | 40 | 600 |
 | Worker | 5 | 60 | 300 |
-| Git フロントエンド（ルーティング・権限。キャッシュが外れたとき） | 5 | 40 | 200 |
+| Git フロントエンド（チェックサムは要求のたび。ルーティング・権限はキャッシュが外れたとき） | 5 | 40 | 200 |
 | ストレージの制御（配置、修復の管理） | 5 | 3 | 15 |
 | migrator、運用 | — | — | 20 |
 | **合計** | | | **約 1,140** |
@@ -180,7 +180,7 @@
 | 停止の猶予（`stopTimeout`） | 900 秒（[infrastructure.md](infrastructure.md) の 3 節。EC2 起動タイプでは文書上の上限がない。[git-protocols.md](git-protocols.md) の 9 節、2026-09-26 に確認） |
 | NLB・ALB の登録解除の遅延 | 900 秒 |
 | ALB のアイドルタイムアウト（Git の HTTPS） | 600 秒（[git-protocols.md](git-protocols.md) の 9 節） |
-| ルーティングのキャッシュ | TTL 5 秒（[git-storage.md](git-storage.md) の 4.3 節。遅れた複製はチェックサムの照合で弾く。ノードの喪失は、ストレージの制御から即時に通知して消す） |
+| ルーティングのキャッシュ | TTL 5 秒（[git-storage.md](git-storage.md) の 4.3 節。遅れた複製はチェックサムの照合で弾く。チェックサムはキャッシュしない。ノードの喪失は、ストレージの制御から即時に通知して消す） |
 
 ### 3.4 Aurora PostgreSQL
 
@@ -191,6 +191,7 @@ Slack の設定（`statement_timeout`、`lock_timeout`、`idle_in_transaction_se
 | ref の写しのテーブル | `fillfactor = 70` | push のたびに更新する。HOT 更新にする |
 | Webhook の配信の記録 | 日でパーティションを切り、古いものを `DROP` | 大量の挿入と削除を VACUUM に任せない |
 | ルーティングの表 | reader から読む。変更（配置の変更）だけ writer | 読み取りが非常に多い |
+| `repository_checksums` | 読み取りの要求のたびに writer から主キーで 1 行読む。ピークで毎秒約 6,000 回（1 節の Git の要求 2,000 と読み取りの RPC 4,000） | reader やキャッシュの値は、成功を返した push の前のものでありうる（2026-12-23 に追加） |
 
 ### 3.5 SQS
 

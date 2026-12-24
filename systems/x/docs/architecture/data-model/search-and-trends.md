@@ -59,7 +59,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `job_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `kind` | `text` | NOT NULL | — | `author_state`・`mapping`・`backfill` |
-| `target` | `text` | NOT NULL | — | `author_state` は作者の `tid`、`mapping` は新しい索引の組（`posts-v2`）、`backfill` は月（`202610`） |
+| `target` | `text` | NOT NULL | — | `author_state` は作者の `tid` と `users.state_version`（`1844…:7`）、`mapping` は新しい索引の組（`posts-v2`）、`backfill` は月（`202610`） |
 | `checkpoint` | `jsonb` | NOT NULL | `'{}'` | 最後に済んだ `post_id` など |
 | `status` | `text` | NOT NULL | `'queued'` | `queued`・`running`・`done`・`failed` |
 | `attempts` | `smallint` | NOT NULL | `0` | |
@@ -67,7 +67,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `job_id`。
-- 一意：`UNIQUE (kind, target) WHERE status IN ('queued','running')`（作者ごとに 1 つ。途中で失敗したら最初からやり直す）。
+- 一意：`UNIQUE (kind, target) WHERE status IN ('queued','running')`（`author_state` は作者と番号ごとに 1 つ。作者ごとに 1 つに絞ると、作業の間の次の切り替えが入らない。途中で失敗したら最初からやり直す）。
 - 索引：`(status, created_at)` — 作業の取り出し。
 - 保持：`done`・`failed` は 30 日（この文書で決めた）。S1 の量：1 日 数千行（鍵の切り替え・凍結の数）。
 

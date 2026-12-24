@@ -30,6 +30,8 @@ date: 2026-09-27
 
 - **状態**：録画（`off`・`starting`・`on`・`paused`・`stopping`・`failed`）と文字起こし（`off`・`on`）は Actor の状態に入れ、全員に配る。待合室の人にも録画中であることだけを示す。
 - **表示**：クライアントは `hello` で `capture_indicator.v1` を申告する。申告しないバージョンは、録画か文字起こしが動いている会議に入れない。入った後に動き出したら、その接続を閉じる（ban にはしない）。
+  - 録るより先に表示を点け、録るのをやめた後に消す。始める・再開する時は、表示を出したと知らせてきた人（`capture.shown`）の音声・映像だけを録る。一時停止・停止の時は、Recorder・Transcriber が止めたと答えてから配る。持ち主が替わったら、新しい Actor は、配る前に今の動きを尋ねる。
+  - > 2026-12-24 の注記：以前は、状態を配ってから Recorder への指示を 1 回だけ出していた。一時停止を配った直後に Actor Host が止まるか、指示が失われると、画面は「一時停止中」なのに録り続けた。前に同意した人の WebSocket だけが切れている間に再開すると、その人は表示が出ないまま録られた（使い捨てのモデルで確かめた）。
 - **同意**：
   - 動いている種類（`recording`・`transcription`）ごとに、本人の同意の記録が要る。記録は Aurora に書いてから配る。表示した文言のバージョンも残す。
   - 記録がない人の `self.update{muted:false}`・`video:true`・`share.request` を、Actor が `consent_required` で拒否する。Media Node の producer は `paused` のままにする。
@@ -51,7 +53,7 @@ date: 2026-09-27
 
 ## Confirmation
 
-- 性質ベーステスト：Recorder・Transcriber の購読に入る producer は、すべて同意の記録を持つ人のもの（PROP-REC-002）。録画が動いている間、Admitted の人のクライアントは録画の状態を持つ（PROP-REC-001）。
+- 性質ベーステスト：Recorder・Transcriber の購読に入る producer は、すべて同意の記録を持つ人のもの（PROP-REC-002）。録画が動いている間、Admitted の人のクライアントは録画の状態を持つ（PROP-REC-001）。書かれている人の画面には、どの時点でも表示が出ている（PROP-REC-005）。
 - 結合試験：同意しない人が改造したクライアントで音声を送り続けても、他の参加者と録画に届かない。
 - 結合試験：E2EE の会議で、API・Actor・Media Node のそれぞれに直接の開始の要求を送り、すべて拒否される（PROP-REC-003）。
 - 契約の試験：`capture_indicator.v1` を申告しないクライアントが、録画中の会議に入れない。

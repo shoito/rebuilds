@@ -17,7 +17,7 @@ date: 2026-09-27
 
 ヘッダーの名前は本家のものを使えない（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。Slack の題材は、Standard Webhooks の仕様の形（`webhook-id`・`webhook-timestamp`・`webhook-signature`、`v1,` ＋ `{id}.{timestamp}.{body}` の HMAC-SHA256 の base64、秘密は `whsec_`）に合わせている（Slack の [apps.md](../../../slack/docs/architecture/apps.md) の 8 節）。多くの言語に検証の実装がある。
 
-会議の内容（チャット、字幕、録画）は通信の秘密に当たる（intent.md の L2）。受け手の URL は組織が決めるので、本システムから私的な網へ要求を出させる攻撃（SSRF）の経路になりうる。
+会議の内容（チャット、字幕、録画）は通信の秘密に当たる（intent.md の L2）。受け手の URL は組織が決めるので、本システムから私的なネットワークへ要求を出させる攻撃（SSRF）の経路になりうる。
 
 ## Options
 

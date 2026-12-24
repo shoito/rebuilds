@@ -284,7 +284,7 @@ erDiagram
 | `maintenance_since` | `timestamptz` | YES | | file-storage | |
 | `trashed_at`・`trashed_by` | `timestamptz`・`uuid` | YES | | file-storage | ゴミ箱 |
 | `purged_at` | `timestamptz` | YES | | file-storage | 完全な削除の完了 |
-| `checkpoint_seq` | `bigint` | NO | `0` | file-storage | 最新のチェックポイントの `seq`。後退しない |
+| `checkpoint_seq` | `bigint` | NO | `0` | file-storage | 最新のチェックポイントの `seq`。`checkpoint_gen` との組が後退しない |
 | `checkpoint_key` | `text` | YES | | file-storage | マニフェストのキー（世代を含む。[file-storage.md](file-storage.md) の 5 節）。最初のチェックポイントまで NULL |
 | `checkpoint_gen` | `integer` | NO | `1` | file-storage | `checkpoint_key` の世代（ADR-0048） |
 | `node_count` | `integer` | NO | `0` | file-storage | 最新のチェックポイントのノードの数 |
@@ -312,8 +312,8 @@ erDiagram
   - `(org_id, team_id) WHERE state = 'active'`：名前の検索の候補の段。
   - `(org_id, owner_account_id, trashed_at DESC) WHERE state = 'trashed'`：ゴミ箱の一覧。
   - `(org_id, state) WHERE state IN ('creating','maintenance','purging')`：見回り（止まった複製・削除、`maintenance` の数）。
-- 状態の遷移：`creating → active`（作成・複製の完了）、`active ⇄ maintenance`（運用者、ジャーナルの飛び、不変条件の破れ）、`active ⇄ trashed`（`owner`）、`trashed → purging → purged`（完全な削除のジョブ）。`maintenance` の間、API は閲覧のチケットだけを出す。出入りは `acl_version` を上げる。`journal_gap` のときは Document Server も読み込まない（[runbooks/incident-response.md](../../runbooks/incident-response.md)）。
-- チェックポイントの更新：`UPDATE files SET checkpoint_seq = :s, checkpoint_key = :k, checkpoint_gen = :g, node_count = :n, size_bytes = :b, last_edited_at = now() WHERE org_id = :org AND id = :file AND checkpoint_seq < :s AND state <> 'purging'`（[file-storage-and-history.md](../file-storage-and-history.md) の 5.2 節）。Document Server は、`file_leases.org_id`（[file-storage.md](file-storage.md) の 3.3 節）で組織の文脈を設定する。
+- 状態の遷移：`creating → active`（作成・複製の完了）、`active ⇄ maintenance`（運用者、ジャーナルの飛び、不変条件の破れ）、`active ⇄ trashed`（`owner`）、`trashed → purging → purged`（完全な削除のジョブ）。`maintenance` の間、API は閲覧のチケットだけを出す（止まっていることを示す `stopped` を付ける）。出入りは `acl_version` を上げる。`journal_gap` のときは Document Server も読み込まない（[runbooks/incident-response.md](../../runbooks/incident-response.md)）。
+- チェックポイントの更新：`UPDATE files SET checkpoint_seq = :s, checkpoint_key = :k, checkpoint_gen = :g, node_count = :n, size_bytes = :b, last_edited_at = now() WHERE org_id = :org AND id = :file AND (checkpoint_gen, checkpoint_seq) < (:g, :s) AND state <> 'purging'`（[file-storage-and-history.md](../file-storage-and-history.md) の 5.2 節）。Document Server は、`file_leases.org_id`（[file-storage.md](file-storage.md) の 3.3 節）で組織の文脈を設定する。
 - 移動：`project_id`・`team_id` を、`acl_version` と同じトランザクションで書く（[permissions-and-sharing.md](../permissions-and-sharing.md) の 9.3 節）。見張り：毎日 `files.team_id IS DISTINCT FROM projects.team_id` の行を数える。
 - 完全な削除：`purged` の行は `id`・`org_id`・`state`・`purged_at` と既定値の列だけを残し、他の列を NULL にする（監査のため）。
 - 格納：`fillfactor = 80`。チェックポイントの更新（編集中のファイル 3,000 で毎秒約 50 行）は、索引の列 `last_edited_at` を変えるので HOT にならない。S2 で重ければ、`last_edited_at` の更新を 5 分に 1 回へ間引く。

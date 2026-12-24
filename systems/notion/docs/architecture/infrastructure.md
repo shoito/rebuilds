@@ -158,7 +158,7 @@ staging は同じ構成を最小の台数で持ち、論理シャードは本番
 | Aurora（大阪へのコピー） | AWS Backup のスナップショットを 1 日 1 回、大阪へ | 35 日 |
 | S3（ファイル） | バージョニング、大阪へのレプリケーション | 削除から 30 日 |
 | Valkey、SQS | バックアップしない | outbox と差分の取得で回復する |
-| 検索の索引 | バックアップしない（再構築できる） | [search.md](search.md) |
+| 検索の索引 | バックアップしない（再構築できる） | [search.md](search.md) の 9.4 節 |
 
 - 保管庫は AWS Backup Vault Lock で削除を防ぐ。KMS はマルチリージョンキー（Slack と同じ）。
 - **1 つのワークスペースだけを戻す**ときは、PITR で隔離した VPC にクラスタを復元し、そのワークスペースの論理シャードのスキーマから、`workspace_id` で絞った行だけを取り出して戻す（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md) の C）。ページ単位の復元は、利用者向けの履歴とゴミ箱で行う（[block-model.md](block-model.md)）。
@@ -170,11 +170,12 @@ staging は同じ構成を最小の台数で持ち、論理シャードは本番
 | 障害 | 仕組み | 目標 |
 | --- | --- | --- |
 | AZ | Aurora のクラスタの中のフェイルオーバー、ECS の再配置、Valkey のフェイルオーバー、クライアントの再接続 | RPO 0、RTO 5 分（NFR-008） |
-| リージョン | 物理クラスタごとの Global Database の二次を昇格。大阪に Terraform でアプリの基盤を作る（パイロットライト） | RPO 15 分、RTO 4 時間（NFR-009） |
+| リージョン | 物理クラスタごとの Global Database の二次を昇格。大阪に Terraform でアプリの基盤を作る（パイロットライト） | RPO 15 分、RTO 4 時間（NFR-009。検索を除く） |
 
 - Global Database の RPO は通常、秒の単位。計画外のフェイルオーバーでは、その時点の複製の遅延ぶんを失いうる。計画的な切り替えは RPO 0（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）。
 - headless の二次は、切り替えの前にインスタンスを足す（同上）。
-- 大阪に常に置くもの：Global Database の二次、ECR のレプリケーション、S3 のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC。ECS・ALB・Valkey・SQS は切り替え時に作る（状態ファイルは大阪のバケット。Slack の ADR-0020）。
+- 大阪に常に置くもの：Global Database の二次、ECR のレプリケーション、S3 のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC、検索の辞書のファイル（大阪のバケット）。ECS・ALB・Valkey・SQS と OpenSearch のドメインは切り替え時に作る（状態ファイルは大阪のバケット。Slack の ADR-0020）。
+- 検索の索引は大阪に写していない。空のドメインに全ページを入れ直すので、検索は、閲覧と編集より遅れて戻る（[search.md](search.md) の 9.4 節）。ドメインを常に置くと、月に約 4,500 USD 増える（13 節）。
 - S2 では物理クラスタが数十になる。昇格とインスタンスの追加を並列に行うワークフローを用意し、RTO を訓練で確かめる。
 - 手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。
 

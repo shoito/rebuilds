@@ -1,6 +1,6 @@
 # Data model: 日本円の入出金と銀行
 
-利用者ごとの振込先の口座番号、日本円の入金、出金の口座、日本円の出金と事象、出金の束、信託の依頼、銀行の営業日。振る舞いは [fiat-and-banking.md](../fiat-and-banking.md)、方針は [ADR-0049](../../decisions/0049-virtual-accounts-and-name-matching.md)・[ADR-0050](../../decisions/0050-fiat-withdrawals-idempotency-and-inquiry.md)・[ADR-0033](../../decisions/0033-trust-amount-method-and-daily-top-up.md)。結果の分からない依頼の扱いは Stripe の [ADR-0018](../../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の形。
+利用者ごとの振込先の口座番号、日本円の入金、出金の口座、日本円の出金と事象、出金のバッチ、信託の依頼、銀行の営業日。振る舞いは [fiat-and-banking.md](../fiat-and-banking.md)、方針は [ADR-0049](../../decisions/0049-virtual-accounts-and-name-matching.md)・[ADR-0050](../../decisions/0050-fiat-withdrawals-idempotency-and-inquiry.md)・[ADR-0033](../../decisions/0033-trust-amount-method-and-daily-top-up.md)。結果の分からない依頼の扱いは Stripe の [ADR-0018](../../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の形。
 
 - どの表も core のクラスタにあり、`funding` が書く。口座番号と名義は `kyc-vault` の `bank_accounts`（[accounts-and-kyc.md](accounts-and-kyc.md) の 3.5 節）にだけ置き、ここは参照（`vault_ref`）だけを持つ。名義の照合は `nameKanaMatches()` の真偽だけを受ける。
 - 領域の文書の `user_id` は `account_id` に揃えた（[data-model.md](../data-model.md) の 7 節の N3）。
@@ -144,11 +144,11 @@ erDiagram
 | `fee` | `numeric(38,0)` | NOT NULL | 表の固定の額 |
 | `fee_schedule_version` | `integer` | NOT NULL | `fee_schedules`（`kind = fiat_withdrawal`） |
 | `status` | `text` | NOT NULL | `requested`・`held`・`submitted`・`unknown`・`accepted`・`completed`・`failed`・`returned`・`rejected` |
-| `reason_code` | `text` | NULL | `insufficient_funds`・`account_restricted`・`deposit_maturity`（待ち）・銀行の拒否の理由 |
+| `reason_code` | `text` | NULL | `insufficient_funds`・`account_restricted`・`account_frozen`（依頼の後に口座が止まった）・`deposit_maturity`（待ち）・銀行の拒否の理由 |
 | `hold_id` | `uuid` | NULL | ledger の `holds`（`fiat_withdrawal`） |
 | `batch_id` | `uuid` | NULL | `fiat_payout_batches` |
 | `bank_request_ref` | `text` | NULL | 依頼の番号。採番して保存してから送る |
-| `journal_ids` | `uuid[]` | NOT NULL | 書いた仕訳（`fiat_withdrawal_request`・`_settle`・`_return`） |
+| `journal_ids` | `uuid[]` | NOT NULL | 書いた仕訳（`fiat_withdrawal_request`・`_settle`・`_return`・`_refund`（DOC-029）） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(fiat_withdrawal_id)`。部分 UK `(bank_request_ref) WHERE bank_request_ref IS NOT NULL`。
@@ -173,7 +173,7 @@ erDiagram
 
 ### 2.6 `fiat_payout_batches`
 
-30 分ごとの出金の束。束の依頼の番号を採番してから送る。定義元：同 6.3・16 節。
+30 分ごとの出金のバッチ。バッチの依頼の番号を採番してから送る。定義元：同 6.3・16 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

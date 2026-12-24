@@ -45,5 +45,5 @@ date: 2026-11-15
 
 ## Confirmation
 
-- 性質（PROP-ORD-3）：任意の点で core・ledger・sequencer の書き込みを止めても、拘束だけの注文 0、拘束のない `accepted` の注文 0。
+- 性質（PROP-ORD-003）：任意の点で core・ledger・sequencer の書き込みを止めても、拘束だけの注文 0、拘束のない `accepted` の注文 0。
 - 照合：5 分ごとの拘束と注文の照合（NFR-004）に、`pending_submit` の行と拘束の組を含める。

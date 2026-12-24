@@ -27,9 +27,9 @@ X の再構築に関する決定。リポジトリ共通の決定は [docs/decis
 | [0020](0020-ranking-evaluation-experiments-and-transparency.md) | ランキングの変更はオフラインの評価と利用者の単位の A/B で判定し、返した投稿の理由を記録して示す。利用者の操作と個人化しない設定を持つ | accepted |
 | [0022](0022-engagement-relations-and-writes.md) | いいねは投稿の側と利用者の側の 2 つの向きの表を正本にし、リポストは `reposts` を正本にする。状態が変わったときだけ出来事を出す。ブックマークは本人だけの表。いいねした人の一覧は投稿の作者だけ、利用者のいいねの一覧は本人だけが見られる | accepted |
 | [0023](0023-counter-aggregation-and-reconciliation.md) | `engagement` の流れの鍵を「投稿の ID と利用者の ID の下 3 ビット」にし、数の写しは Valkey の投稿ごとのハッシュに部分ごとの最後の連番を持って Function で冪等に足す。返信・引用の数も投稿の書き込みが `engagement` の流れへ出す。書き戻しは 60 秒、照合は静かな投稿で数え直す | accepted |
-| [0024](0024-view-counts-ingest-and-approximation.md) | 閲覧は「画面に投稿の 50% 以上が 500ms 以上出た」こと。Ingest はクライアントの束を閲覧者のセッションで分けた鍵で `views` の流れへ入れ、集計は位置を先に記録してから足して数えすぎない。データレイクとの日ごとの補正で上にだけ直し、表示は減らない | accepted |
+| [0024](0024-view-counts-ingest-and-approximation.md) | 閲覧は「画面に投稿の 50% 以上が 500ms 以上出た」こと。Ingest はクライアントのバッチを閲覧者のセッションで分けた鍵で `views` の流れへ入れ、集計は位置を先に記録してから足して数えすぎない。データレイクとの日ごとの補正で上にだけ直し、表示は減らない | accepted |
 | [0025](0025-search-engine-and-japanese-analysis.md) | 検索は OpenSearch で、一致の判定は 1〜2 文字の N-gram、関連度の点は kuromoji で付ける。正規化は 1 つの関数で索引と問い合わせにかける | accepted |
-| [0026](0026-search-index-layout-and-visibility.md) | 投稿の索引は月ごとに分けて `tid` の時刻で書き先を決め、`state_version` を外部のバージョンにする。問い合わせは 1 つの組み立て関数で見える範囲の条件を必ず含め、返す前に `visible()` で判定し直す | accepted |
+| [0026](0026-search-index-layout-and-visibility.md) | 投稿の索引は月ごとに分けて `tid` の時刻で書き先を決め、投稿と作者の `state_version` を別々に比べて古い書き込みを拒む。問い合わせは 1 つの組み立て関数で見える範囲の条件を必ず含め、返す前に `visible()` で判定し直す | accepted |
 | [0027](0027-trends-burst-detection.md) | トレンドは地域ごとに 5 分の区切りで「重み付きの一意の投稿者の数」を数え、基準との差をポアソンの揺れで割った点で急上昇を決める | accepted |
 | [0029](0029-notification-rows-and-grouping.md) | 通知の行は受け手の本人だけの表に書き、いいね・リポスト・フォローは対象ごとに 1 行にまとめて、開いている間は行為者を足す。殺到を受けている受け手は、行為者の集合を Valkey で数えて 60 秒ごとに書き戻す | accepted |
 | [0030](0030-push-and-email-delivery.md) | プッシュは送る直前に見える範囲・設定・送る量の上限を確かめる。本文を載せない形を既定にし、端末が API で中身を取る。まとめの通知は collapse の鍵で上書きする。メールは日ごとの要約だけ | accepted |
@@ -61,7 +61,7 @@ X の再構築に関する決定。リポジトリ共通の決定は [docs/decis
 | [0059](0059-guardrail-and-audit-metrics.md) | ランキングのガードレールは 5 分ごとの近似で自動に止め、データレイクの日ごとの値で広げる判断をする。見える範囲の抜き取りの監査は 5 秒後に正本で判定し直し、説明のつく不一致を除いて数える | accepted |
 | [0060](0060-capacity-headroom-and-load-shedding.md) | 各部品は AZ を 1 つ失っても S1 のピークをさばける大きさにし、fan-out は瞬間のピークの 2/3 を続けて書ける大きさにする。超えるときに削る順を決め、投稿の書き込みと `visible()` は削らない | accepted |
 | [0061](0061-ci-gates.md) | PR の必須の関門に、漏れの経路の表、`visible()` の決定表、fan-out の性質、出来事の再生、本人だけの表の RLS、ランキングのオフラインの評価、本家の実装の検査、契約の互換を入れ、変更のパスで足す。外すラベルを持たない | accepted |
-| [0062](0062-mobile-release-and-min-version.md) | アプリは週 1 回の列車でストアに出し、iOS は 7 日の段階的リリース、Android は段階的公開で広げる。JS だけの修正は自前の Expo Updates の形のサーバーから署名した束で配る。最低のバージョンは `426` で強制し、支えるバージョンは 12 週 | accepted |
+| [0062](0062-mobile-release-and-min-version.md) | アプリは週 1 回の列車でストアに出し、iOS は 7 日の段階的リリース、Android は段階的公開で広げる。JS だけの修正は自前の Expo Updates の形のサーバーから署名したバンドルで配る。最低のバージョンは `426` で強制し、支えるバージョンは 12 週 | accepted |
 | [0063](0063-contract-change-ordering.md) | 契約の変更は、広げる → 読む側を新旧に対応 → 書く側を移す → 縮める、の順にする。DB の縮めは別のリリース、出来事は共通の頭とバージョンを持ち、公開 API は同じバージョンの中で足すだけ、画面の API は 12 週前のアプリが読める形を保つ | accepted |
 | [0064](0064-personal-data-export-scope-and-format.md) | 本人のデータの書き出しの範囲と形 | accepted |
 <!-- adr-index:end -->

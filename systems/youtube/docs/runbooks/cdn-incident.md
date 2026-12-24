@@ -2,7 +2,7 @@
 
 - Owner: Ops
 - 対応するアラート: 配信の可用性のバーンレート、CDN のエッジの 5xx・時間切れの急増（page）、CloudFront の上限の使用の割合 80%（page）
-- 最終確認日: 2026-10-10
+- 最終確認日: 2026-12-24
 
 設計は [cdn-and-delivery.md](../architecture/cdn-and-delivery.md)、[infrastructure.md](../architecture/infrastructure.md) の 3 節、[ADR-0005](../decisions/0005-cdn-and-origin-strategy.md)、[ADR-0064](../decisions/0064-accounts-network-and-edge-distributions.md)。
 
@@ -27,7 +27,7 @@
 
 1. **直前の変更を戻す**：キャッシュの規則・エッジの関数は前のバージョンへ（[deploy-and-rollback.md](deploy-and-rollback.md)）。
 2. **署名の問題**：鍵の回しの直後なら、前の鍵を KeyValueStore に戻す（2 つを並べて回すので片方を戻せる）。
-3. **拒否の一覧の誤り**：正しい動画が 403 なら、`b:`・`t:` の直前の更新を確かめる。措置の記録を消さずに、一覧だけを記録（`delivery_blocks`）から作り直す。
+3. **拒否の一覧の誤り**：正しい動画が 403 なら、`b:`・`t:` の直前の更新を確かめる。措置の記録は消さず、一覧も手で直さない。その動画の `delivery-blocker` の作業をもう一度動かし、止める元から作り直す（[cdn-and-delivery.md](../architecture/cdn-and-delivery.md) の 10.1 節）。
 4. **Origin Shield の障害**：Shield を外してエッジから `origin-cache` へ直接に向ける。先に `origin-cache` を増やす。
 5. **上限の絞り**：
    - `live`：大きな配信を通常のモード（要求 1.5 件/秒）へ切り替える。上限の引き上げを AWS に至急で頼む。承認が足りなければ `live` を分ける手順（`live-a`・`live-b`、配信の ID のハッシュで振る）を使う。1 つの配信の視聴者は 1 つのディストリビューションに乗るので、1 配信の上限は分けても上がらない。

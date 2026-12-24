@@ -41,12 +41,12 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 | 対象 | 値 | 正本 | 運用で変えるもの |
 | --- | --- | --- | --- |
-| 給与計算の束 | 雇用の ID の順に 250 人 | [ADR-0029](../decisions/0029-parallel-run-and-compute-partitioning.md) | —（E12 の負荷試験で決め直す） |
+| 給与計算のバッチ | 雇用の ID の順に 250 人 | [ADR-0029](../decisions/0029-parallel-run-and-compute-partitioning.md) | —（E12 の負荷試験で決め直す） |
 | Payroll Compute の同時のタスク | テナントごと 20、全体 200。支給日の近い実行を先に、`parallel` を最後に | [capacity.md](../architecture/capacity.md) の 3.1 節（[ADR-0060](../decisions/0060-scheduled-peak-capacity.md)） | 全体の上限（AppConfig） |
-| 入力の固定の同時の束 | テナントごと 20 | 同上 | 同上 |
+| 入力の固定の同時のバッチ | テナントごと 20 | 同上 | 同上 |
 | レポートの非同期 | テナントごと 5、利用者ごと 2。同期は 1,000 行・10 秒 | [reporting.md](../architecture/reporting.md) の 4.3 節 | 同時の上限の引き下げ（`report-reader-saturation.md`） |
 | 一括の取り込み | 1 ファイル 5 万行、テナントごと同時 1 ファイル | [integrations-and-bulk.md](../architecture/integrations-and-bulk.md) の 3.2 節 | — |
-| 打刻のレート制限 | 1 テナント 200 件/秒。端末の送信の束 50 件、打刻機の束 500 件 | [capacity.md](../architecture/capacity.md) の 2.1・5 節 | 回復の集中のときの引き下げ（`clock-ingest-backlog.md`） |
+| 打刻のレート制限 | 1 テナント 200 件/秒。端末の送信のバッチ 50 件、打刻機のバッチ 500 件 | [capacity.md](../architecture/capacity.md) の 2.1・5 節 | 回復の集中のときの引き下げ（`clock-ingest-backlog.md`） |
 | 有効日付の書き込み | `transaction_timeout = 5s`、1 案件の差分 200 件、将来日付は今日＋3 年 | [object-model-and-effective-dating.md](../architecture/object-model-and-effective-dating.md) の 3.1 節 | — |
 | 発効の追いつき | 1 テナント 1 分に 5,000 件 | 同 8 節 | — |
 | 遡及の窓 | 24 か月（`payroll.retro_override` で 36 か月） | [ADR-0028](../decisions/0028-retro-deltas-and-bonus-runs.md) | — |
@@ -60,7 +60,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 流れの正本は [delivery.md](../architecture/delivery.md)、手順は [deploy-and-rollback.md](deploy-and-rollback.md)。
 
 - **デプロイとリリースを分ける。** デプロイは Ops が承認し、リリース（フラグを広げる）は PM が判断する。すべての新しい振る舞いは release フラグの裏に置く。
-- **フラグは 4 種類**（[ADR-0063](../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)）：release（PM）、payroll（PM と QA。影の比較の後、テナントの給与の期間の境目で）、ops（縮退。`ops.read_only_mode`・`ops.payroll_finalize_hold`・`ops.payroll_first`。給与の確定の保留は IC）、permission（契約の機能の有効化）。**給与に効くフラグとエンジンのイメージは、入力の固定のときに実行に固定する。**
+- **フラグは 4 種類**（[ADR-0063](../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)）：release（PM）、payroll（PM と QA。影の比較の後、テナントの給与の期間の境目で）、ops（縮退。`ops.read_only_mode`・`ops.payroll_finalize_hold`・`ops.payroll_first`・`ops.bank_file_confirm`。給与の確定の保留は IC）、permission（契約の機能の有効化）。**給与に効くフラグとエンジンのイメージは、入力の固定のときに実行に固定する。**
 - **デプロイの順**：マイグレーション（expand）→ relay・worker・loader・egress-worker・audit-archiver → bp-worker → api（blue/green のカナリア 10% → 100%）→ Payroll Compute のイメージの登録（次に入力を固定する実行から）。直後に合成の給与の実行。
 - **ロールバック**：まずフラグで戻す（給与に効くフラグは次の実行から）。次に 1 つ前のイメージ。Payroll Compute は「現在のエンジンのダイジェスト」を前に戻す。**マイグレーションは戻さない。確定した給与の結果と公開した規則表は戻さない**（訂正のバージョンと遡及で直す）。
 - **保管庫**は別のパイプライン・別の承認者（セキュリティの担当と Ops の責任者）で、人事の側と別の日に出す（[ADR-0057](../decisions/0057-vault-delivery-separation.md)）。
@@ -84,7 +84,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 ### 3.2 規則表のリリースの暦
 
-規則表は、コードのリリースと別の署名した束で出す（[ADR-0062](../decisions/0062-rule-table-release-calendar.md)、[delivery.md](../architecture/delivery.md) の 6 節）。**公開の期限は、適用の最初の支払日の 5 営業日前**。その時点で `published` でなければチケット、2 営業日前で呼び出す。暦の手順の正本は `statutory-rate-calendar.md`（E8 で作成）。
+規則表は、コードのリリースと別の署名したバンドルで出す（[ADR-0062](../decisions/0062-rule-table-release-calendar.md)、[delivery.md](../architecture/delivery.md) の 6 節）。**公開の期限は、適用の最初の支払日の 5 営業日前**。その時点で `published` でなければチケット、2 営業日前で呼び出す。暦の手順の正本は `statutory-rate-calendar.md`（E8 で作成）。
 
 | 規則表 | 適用の鍵 | ふだんの改正の時期 | 監視の開始 |
 | --- | --- | --- | --- |
@@ -113,6 +113,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 給与の経路の SLO（支給日の前。5 分の失敗の率 0.5% 超。page） | [incident-response.md](incident-response.md) | 作成済み | `edge-sli-and-alert-annotations` |
 | 合成監視の連続失敗（2 回。page） | [incident-response.md](incident-response.md) | 作成済み | `synthetic-canaries` |
 | outbox の遅れ（最古の行が 60 秒。page） | [incident-response.md](incident-response.md) の「依存先の障害」 | 作成済み | `ecs-services-baseline` |
+| DLQ に入ったメッセージ（1 件。`temporal-effects-payroll`・`payroll-docs` は page、ほかはチケット） | [incident-response.md](incident-response.md) の「依存先の障害」 | 作成済み | `ecs-services-baseline` |
 | 合成の給与の実行の不一致（1 件。SEV2） | [incident-response.md](incident-response.md) の「給与の計算の誤り」 | 作成済み | `payroll-milestones-and-synthetic-run` |
 | 個人番号の形の検出（SEV2）、保管庫の鍵・主張の署名の鍵の想定外の使用（SEV2 から） | [incident-response.md](incident-response.md) の「マイナンバーの漏えいの疑い」 | 作成済み | `pii-and-mn-scanners`、`kms-keys-and-policies`、`vault-telemetry` |
 | 個人情報の形の検出（SEV3 から）、走査の停止（合成の番号が検出されない。page） | [incident-response.md](incident-response.md) の「個人情報の出力」 | 作成済み | `pii-and-mn-scanners` |
@@ -130,7 +131,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 打刻機からの受信が 1 時間ない（チケット） | `clock-terminal-silent.md`（[integrations-and-bulk.md](../architecture/integrations-and-bulk.md) の 15 節） | E6 で作成 | `clock-terminal-integration` |
 | 客観的な記録の取り込みの停止（チケット） | `objective-log-import-failure.md`（[time-and-attendance.md](../architecture/time-and-attendance.md) の 14 節） | E6 で作成 | `objective-records-divergence` |
 | 年休の残りの集計と台帳の食い違い（SEV3）、付与・失効の実行の遅れ | `leave-balance-rebuild.md`、`leave-grant-job-catchup.md`（[absence-and-leave.md](../architecture/absence-and-leave.md) の 16 節） | E7 で作成 | `annual-leave-ledger`、`annual-leave-grant-rules` |
-| 給与の実行の里程標の遅れ（`system`。支給日の 3 営業日前以降は page）、束の失敗の率（1% 超。page） | `payroll-run-stuck.md`（[payroll-engine.md](../architecture/payroll-engine.md) の 18 節） | E8 で作成 | `payroll-compute-chunks`、`payroll-milestones-and-synthetic-run` |
+| 給与の実行の里程標の遅れ（`system`。支給日の 3 営業日前以降は page）、バッチの失敗の率（1% 超。page） | `payroll-run-stuck.md`（[payroll-engine.md](../architecture/payroll-engine.md) の 18 節） | E8 で作成 | `payroll-compute-chunks`、`payroll-milestones-and-synthetic-run` |
 | 再現の抜き取りの不一致、`ENGINE_DRIFT`（1 件。SEV1） | `payroll-reproducibility-mismatch.md`（同上） | E8 で作成 | `reproducibility-sampler` |
 | 規則表の公開の遅れ（5 営業日前にチケット、2 営業日前に page） | `statutory-rate-calendar.md`（[payroll-jp-rules.md](../architecture/payroll-jp-rules.md) の 16 節） | E8 で作成 | `rule-table-release-pipeline` |
 | 住民税の通知のない特別徴収の対象（6 月の実行の確認の検査。チケット） | `resident-tax-notice-import.md`（同上） | E8 で作成 | `resident-tax-withholding` |
@@ -165,7 +166,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | `rule-table-import-and-verify.md`、`rule-table-correction.md` | 規則表の取り込み・照合・公開と、公開の後の訂正 | E8 で作成 | `rule-table-ingestion` |
 | `parallel-run-monthly-review.md` | 並行稼働の月次の差の確認と承認 | E9 で作成 | `parallel-run-compare` |
 | `payment-return-handling.md` | 振込の不能・組戻しと再支払い | E10 で作成 | `payment-returns-and-reissue` |
-| `gl-export-rejected.md` | 会計システムが束を拒んだとき | E10 で作成 | `gl-export` |
+| `gl-export-rejected.md` | 会計システムがバッチを拒んだとき | E10 で作成 | `gl-export` |
 | `employer-si-notice-adjustment.md` | 納入告知の取り込みと調整の仕訳 | E10 で作成 | `employer-si-adjustment` |
 | `proxy-login-review.md` | 本番の代理のログインの記録の定期の確認 | E11 で作成 | `proxy-login` |
 | `vault-break-glass.md` | 保管庫の緊急の操作（3 者） | E11 で作成 | `vault-break-glass-procedure` |
@@ -218,7 +219,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 走査の生存の確認（合成の番号） | 日次（自動） | [observability.md](../architecture/observability.md) の 4.3 節 |
 | S3 の抜き取りの走査（入力の文書、レポートの出力、取り込みのファイル） | 四半期 | 同上 |
 | 職務分掌の夜間の走査、有効日付の夜間の検査、再現の抜き取り、合成の給与の実行（毎日 6 時） | 日次（自動） | [quality.md](../quality.md) の 4.2 節 |
-| 規則表の改正の暦の監視（公的な資料の頁の変化） | 週 1 回と、監視の開始の日の手の確認 | `statutory-rate-calendar.md`（3.2 節） |
+| 規則表の改正の暦の監視（公的な資料のページの変化） | 週 1 回と、監視の開始の日の手の確認 | `statutory-rate-calendar.md`（3.2 節） |
 | 住民税の通知の取り込みと 6 月の実行の前の検査 | 毎年 5 月 | `resident-tax-notice-import.md` |
 | 4 月 1 日の発効と定期の異動の準備（予定の件数の監視、bp-worker の予定のスケール） | 毎年 3 月 | `april-mass-transfer.md` |
 | 支給日の前の容量の準備（給与の用の reader、Payroll Compute の上限） | 毎月（支給日の 5 営業日前） | `payday-peak-capacity.md` |

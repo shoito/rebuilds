@@ -81,6 +81,7 @@ JournalBatch {
     server_ops: Vec<Op>,
   } ],
   session_opens: [ { session_id, user_id, seq } ],   // ADR-0007
+  feature_changes: [ { seq, features } ],            // 文書のフラグの切り替え（ADR-0055）
 }
 ```
 
@@ -108,14 +109,15 @@ TransactWriteItems(
 | `TransactionCanceled`：フェンスの `ConditionalCheckFailed` | 持ち主が変わった。状態を捨て、`Kick(owner_changed)`、ファイルを手放す |
 | `TransactionCanceled`：`Put` の `ConditionalCheckFailed` | 同じ `seq` を別の持ち主が書いた（フェンスの前の古い持ち主との競合）。同上 |
 | `TransactionConflict`・スロットリング・タイムアウト・5xx | 同じ `ClientRequestToken` と同じ中身で再試行する（指数の待ち、最大 10 秒）。トークンは最初の完了から 10 分間冪等である（[TransactWriteItems](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html)、2026-09-27 に確認）。前の試行が実は成功していても、二重に書かれない |
-| 10 秒たっても書けない | 確定できないまま持ち続けない。`Kick(owner_changed)` を送り、ファイルを手放す。新しい持ち主が回復し、クライアントが送り直す。書けていたかどうかは、新しい持ち主のジャーナルの読み取りで決まる |
+| 10 秒たっても書けない | 確定できないまま持ち続けない。`Kick(owner_changed)` を送り、ファイルを手放す。割り当ての記録は `owned` のまま残るが、次に開く要求で Router が `epoch` を上げて割り当て直し（[infrastructure.md](infrastructure.md) の 5.2 節）、新しい持ち主が回復し、クライアントが送り直す。書けていたかどうかは、新しい持ち主のジャーナルの読み取りで決まる |
 
 - フェンスの項目を割り当ての項目（`file_leases`）と分けるのは、ADR-0024 の時点では、ファイルごとのリースの延長とジャーナルの書き込みが同じ項目に当たるのを避けるためだった。ADR-0047 で延長はタスクの生存の表へ移ったが、フェンスをジャーナルと同じパーティションに置くことで、世代ごとの回復（ADR-0048）がジャーナルの表の中で閉じる。フェンスの項目は、持ち主が変わるときだけ書く。
 - トランザクションの書き込みは、通常の 2 倍の単位を使う（[Constraints in Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html)）。1 ファイルの書き込みの上限は [multiplayer.md](multiplayer.md) の 12.3 節。
 
 ### 4.3 まとめと大きな変更
 
-- **まとめ**：1 つのまとまりの中で、後の変更が同じ `(ノード, プロパティ)` を書くなら、前の変更からその操作を除く。ただし、その間にそのノードの `Create`・`Delete` があるときは除かない。各変更の見出し（`seq`・`session_id`・`client_seq`）は残す。まとまりの終わりの状態は、除く前と同じになる（PROP-FS-005）。ドラッグのような連続の操作で、書き込みの量を抑える。
+- **まとめ**：1 つのまとまりの中で、後の変更が同じ鍵（`scalar` は `(ノード, プロパティ)`、`map` は `(ノード, プロパティ, 要素)`）を書くなら、前の変更からその操作を除く。ただし、その間にそのノードの `Create`・`Delete` があるときと、`parent_index` を書く操作は除かない。各変更の見出し（`seq`・`session_id`・`client_seq`）は残す。まとまりの終わりの状態は、除く前と同じになる（PROP-FS-005）。ドラッグのような連続の操作で、書き込みの量を抑える。`parent_index` の操作は、ドラッグの途中でも親か並びが変わった時にしか出ないので（[editor-and-tools.md](editor-and-tools.md) の 5.1 節）、残しても量はほとんど増えない。
+  > 2026-12-23 の注記：前は、`parent_index` も除き、`map` の要素を分けていなかった。最後の子 Y をグループの外へ出し（サーバーが空のグループを消す）、同じまとまりの中で Y をもう一度動かすと、1 回目の移動が除かれる。ジャーナルから作り直すと、グループの削除で Y も消える。持ち主はデプロイのたびに変わるので、落ちなくても起きる。`map` の別の要素への変更も、後の変更で消えていた。
 - **大きな変更**：圧縮した本体が 350 KiB を超えるまとまりは、先に S3 の `files/{file_id}/journal-blobs/{start_seq}-{epoch}`（世代 2 以降は `journal-blobs/g{g}/{start_seq}-{epoch}`）へ置き、項目には `blob_key` と `body_sha256` だけを書く。S3 の書き込みの分、確定が遅れる（大きな貼り付けだけ）。
 - まとめる前の 1 つの `ChangeSet` は 4 MiB まで（[multiplayer.md](multiplayer.md) の 4.6 節）。
 
@@ -123,11 +125,11 @@ TransactWriteItems(
 
 新しい持ち主は、Router から割り当て（`file_leases`、`epoch = E`。ADR-0047）を受けた後、次の順に進む。大阪への切り替えの後の世代をまたぐ回復は ADR-0048 の手順（元の世代のチャンクがそろった最新のマニフェストから、飛びの手前まで当てる）に広げる。
 
-1. `UpdateItem journal[file_id, 0] SET epoch = :E, owner = :me  IF attribute_not_exists(epoch) OR epoch < :E`。失敗したら、より新しい持ち主がいるので手を引く。
-2. Aurora の `files.checkpoint_seq` と `checkpoint_key` を読み、マニフェストとチャンクを読む（5 節）。
+1. `UpdateItem journal[file_id, 0] SET epoch = :E, owner = :me  IF attribute_not_exists(epoch) OR epoch < :E`。失敗したら手を引く（より新しい持ち主がいるか、前の試行が成功していて返事だけを失った）。同じ `epoch` では持ち直さない。手放す前の書き込みが後から届いても、フェンスで止められないためである。次に開く要求で、Router が `epoch` を上げて割り当て直す。
+2. Aurora の `files.checkpoint_seq`・`checkpoint_key`・`checkpoint_gen` を読み、マニフェストとチャンクを読む（5 節）。`checkpoint_gen` が今の世代でなければ使わず、ADR-0048 の手順でマニフェストを選ぶ。
 3. `Query journal  file_id = :f AND seq > :checkpoint_seq`（強い整合性の読み取り、1 MB ごとに続きを読む）。
-4. 項目の範囲が続いているか（`次の seq = 前の end_seq + 1`）を確かめる。飛びがあれば読み込みを止め、ファイルを `maintenance`（理由 `journal_gap`。`files.state`、[data-model/organization.md](data-model/organization.md) の `files`）にしてアラームを出す（12 節）。
-5. `seq` の順に当てる。`session_opens` と各変更の `(session_id, client_seq)` から、セッションの表を戻す。
+4. 項目の範囲が続いているか（`次の seq = 前の end_seq + 1`）を確かめる。`blob_key` の本体がない項目も、飛びとみなす。飛びがあれば読み込みを止め、ファイルを `maintenance`（理由 `journal_gap`。`files.state`、[data-model/organization.md](data-model/organization.md) の `files`）にしてアラームを出す（12 節）。
+5. `seq` の順に、その時点の文書のフラグの規則で当てる（マニフェストの `features` から始め、`feature_changes` の所で変える。ADR-0055）。`session_opens` と各変更の `(session_id, client_seq)` から、セッションの表を戻す。
 6. 受け付けを始める。
 
 - 1 のフェンスの後は、古い持ち主の書き込みはすべてフェンスの `ConditionCheck` で失敗する。3 の読み取りより後に古い持ち主が書き足すことはない。
@@ -164,10 +166,12 @@ ADR-0025。形は [document-model.md](document-model.md) の 8.2 節。
 3. 新しいチャンクを `files/{file_id}/chunks/{sha256}` に PUT する（同じハッシュなら中身も同じなので、上書きしても害がない）。
 4. `durable_seq ≥ S` になるまで待つ（写しには、まだジャーナルに書けていない変更が含まれうる）。その前に持ち主でなくなったら、ここで捨てる。
 5. マニフェストを `files/{file_id}/checkpoints/{S:020}`（世代 2 以降は `checkpoints/g{g}/{S:020}`。ADR-0048）に PUT する。
-6. Aurora：`UPDATE files SET checkpoint_seq = S, checkpoint_key = ..., node_count = ..., size_bytes = ... WHERE id = :file AND checkpoint_seq < S AND state <> 'purging'`。
-7. バージョンの条件（8.2 節）に当たれば、同じトランザクションで `file_versions` に行を足す。
+6. Aurora：`UPDATE files SET checkpoint_seq = S, checkpoint_key = ..., checkpoint_gen = :gen, node_count = ..., size_bytes = ... WHERE id = :file AND (checkpoint_gen, checkpoint_seq) < (:gen, S) AND state <> 'purging'`。
+7. バージョンにするとき（自動の条件に当たった、利用者が名前を付けた、復元の前と後）は、同じトランザクションで `file_versions` に行を足す。6 の更新が 0 行でも、`purging` でなければ足す（前のチェックポイントから変更がなければ、行は今のチェックポイントを指す）。行の ID は、バージョン 1 つにつき 1 回だけ決め、やり直しでも同じ ID を使う。同じ ID の行があれば足さない。
 
-- 6 が失敗しても、ジャーナルが残っているので、回復は古いチェックポイントから進むだけで、正しさは変わらない。
+> 2026-12-23 の注記：前は、6 の条件が `checkpoint_seq < S` で、7 の行も 6 と同じ条件で足していた。編集を止めて 60 秒たつとチェックポイントが書かれているので、その後に名前を付けても、`restore_before` を残そうとしても、行が足されない。名前付きのバージョンが一覧に出ず、復元の前の状態に戻れなくなる。大阪への切り替えの後は、東京の `checkpoint_seq` が大阪の `seq` より先に進んでいることがあり、その間のチェックポイントが記録されないまま、ジャーナルが TTL で消える。
+
+- 6 と 7 のトランザクションが失敗しても、ジャーナルが残っているので、回復は古いチェックポイントから進むだけで、正しさは変わらない。
 - 5 の後・6 の前に落ちると、どこからも指されないマニフェストが残る。掃除（5.4 節）で消す。
 
 ### 5.3 チェックポイントの保持
@@ -228,7 +232,7 @@ LoadPlan {
 
 - `url` は `files.<brand>usercontent.<domain>` の CloudFront の署名付き URL（期限 5 分、パスは `files/{file_id}/chunks/{sha256}`）。Document Server が、接続の判定を通ったセッションにだけ出す。署名はキャッシュの鍵に含めない（[permissions-and-sharing.md](permissions-and-sharing.md) の 11 節）。ブラウザは S3 を直接読まない（ADR-0005）。
 - `tail` は、最大でチェックポイントの間隔（60 秒か 5,000 件）ぶん。Document Server がメモリに持つ直近の確定した変更から作る。
-- 期限が切れたら、`LoadPage` で新しい URL を求める。
+- 期限が切れたら、`LoadPage` で、そのページの今の状態と新しい URL を求める（[multiplayer.md](multiplayer.md) の 6.3 節）。
 - 1 つの大きなファイルを数百人が同時に開いても（会議の始まり）、チャンクは CloudFront から配られ、Document Server の送信は `tail` だけになる。
 
 ### 6.2 ページの遅延の読み込み
@@ -289,6 +293,7 @@ ADR-0026。
 | `POST /files/{id}/versions` `{ name, description }` | 名前付きのバージョンを作る。Document Server にチェックポイントを求める（ファイルが開かれていなければ、Router が割り当てる）。`edit` 以上 |
 | `PATCH /files/{id}/versions/{vid}` `{ name, description }` | 名前と説明を変える。`edit` 以上 |
 | `GET /files/{id}/versions/{vid}/view` | そのバージョンを閲覧するための `LoadPlan`（`tail` は空）。Document Server を通さず、API が判定してチャンクの署名付き URL を出す。閲覧だけで、編集できない。`view` 以上 |
+| `GET /files/{id}/view` | 最後のチェックポイント（`files.checkpoint_key`）を閲覧するための `LoadPlan`（`tail` は空）と、その時刻。上の行と同じに、Document Server を通さない。参加の上限を超えた人と、全体の編集を止めている間に開いた人が使う（[multiplayer.md](multiplayer.md) の 12.3・13 節）。`ops.static_view_enabled` が切れていれば 503。`view` 以上 |
 | `POST /files/{id}/versions/{vid}/restore` | 9 節。`edit` 以上 |
 | `POST /files/{id}/duplicate` `{ version_id?, project_id }` | 10 節。`edit` 以上、または `view` で「閲覧者に複製を許す」がオン（permissions-and-sharing.md の 4.2 節） |
 
@@ -398,19 +403,24 @@ stateDiagram-v2
 
 - **PROP-FS-001（耐久性）**：任意の変更の列・チェックポイントの位置・落ちる位置で、回復した状態が「確定した最後の `seq`」の状態と一致し、`Ack` を返した変更をすべて含む。
 - **PROP-FS-002（作り直しの一致）**：任意のチェックポイント A・B（A < B）で、A と `(A, B]` のジャーナルから作った状態の正準形が、B と同じバイト列。
-- **PROP-FS-003（復元）**：任意のバージョン V への復元の後、状態が V と一致し、それまでのバージョンがすべて残る。
+- **PROP-FS-003（復元）**：任意のバージョン V への復元の後、状態が V と一致し、それまでのバージョンと、復元の直前の状態がすべて残る。
 - **PROP-FS-004（掃除）**：任意のチェックポイント・バージョン・掃除の列で、残すマニフェストが参照するチャンクは消えない。
-- **PROP-FS-005（まとめ）**：任意のまとまりで、4.3 節のまとめの前と後で、まとまりの終わりの状態が一致する。
+- **PROP-FS-005（まとめ）**：任意のまとまりで、4.3 節のまとめの前と後で、まとまりの終わりの状態が一致する。生成器は、`parent_index` の変更・`Delete`・空になったグループの削除（T8）・Undo の `Create` の交ざりと、`map` の別の要素への変更を必ず含む。
 - **PROP-FS-006（複製）**：複製したファイルの状態が、元のバージョンの状態と一致する（ノードの ID を含む）。
 - **PROP-FS-007（フェンス）**：任意の 2 つの持ち主の書き込みの交ざりで、ジャーナルの項目の範囲が続き、1 つの `epoch` の列に分かれない。
+- **PROP-FS-008（バージョンの記録）**：任意の編集・チェックポイント・再試行・世代の切り替えの列で、利用者が名前を付けたバージョンは、一覧にちょうど 1 つある。
 
 ### 14.2 障害注入（E7・E12）
 
 - Document Server を、ジャーナルの書き込みの前・中・後、チェックポイントの各手順（5.2 節の 1〜7）の間で強制終了する。PROP-FS-001 を確かめる。
 - DynamoDB への呼び出しに、遅延・スロットリング・タイムアウト（実際は成功）・`TransactionConflict` を注入する（テスト用の中継）。二重に書かれず、`Ack` の欠落もない。
 - 同じファイルを 2 つの Document Server に持たせ（生存の期限を短くし、古い持ち主の停止を注入）、片方だけが確定する。
+- フェンスを上げた返事だけを失わせる。ジャーナルを 10 秒書けなくする。生存の延長を 8 秒止める。どの場合も、次に開く要求でファイルが開き、送っていなかった編集が確定する。
 - チャンクの中身を壊し、1 つ前のチェックポイントからの作り直しを確かめる。
 - ジャーナルの項目を 1 つ消し、飛びの検知とアラームを確かめる。
+- Aurora の行と東京のマニフェストが、大阪のジャーナルより先に進んだ状態で大阪へ切り替える。大阪で確定した変更が、持ち主の交代の後も、大阪のジャーナルを TTL で消した後も残る。東京の最後の変更を見ていた接続は、読み込み直して全員と同じ状態になる。
+- 大きな変更の本体だけが大阪に届いていない状態で切り替える。ファイルが開き、東京が戻った後に、その変更がバージョンとして戻る。
+- 東京で `session_id` を受け取り、それが大阪に届かなかった接続が、大阪で未確定の変更を送り直す。その間に大阪で作られたノードと、ID が重ならない。
 - 大阪への複製の遅れ（グローバルテーブルの複製の一時停止。AWS FIS の操作がある。[What is Amazon DynamoDB?](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html)）の中でリージョンを切り替え、損失が 1 分以内に収まる（E12 の DR 訓練）。
 
 ### 14.3 本番での検証（本家に倣う）
@@ -432,7 +442,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) のとおり。
 | E7 | `load-plan-and-chunk-cache` | 6 節。`LoadPlan`、署名付き URL、IndexedDB のキャッシュ、ページの遅延の読み込み |
 | E7 | `orphan-recovery-job` | 4.5 節の回復のジョブと見張り |
 | E7 | `storage-gc` | 5.3・5.4 節 |
-| E7 | `version-history-api` | 8 節。一覧、名前付き、バージョンの閲覧 |
+| E7 | `version-history-api` | 8 節。一覧、名前付き、バージョンの閲覧、最後のチェックポイントの閲覧 |
 | E7 | `version-restore` | 9 節 |
 | E7 | `file-duplicate` | 10 節 |
 | E7 | `trash-and-purge` | 11 節（東京と大阪の両方のバケット。security.md の `purge-both-regions` と 1 つにする） |

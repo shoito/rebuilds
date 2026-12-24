@@ -105,7 +105,7 @@ flowchart LR
 ### 2.4 視聴回数の遅れ
 
 - `canary` が見張りの動画（非公開ではなく限定公開、見張りのチャンネル）を 1 分ごとに再生し、公開の数の API を 5 秒ごとに読んで、増えるまでの時間を測る。
-- 見張りの再生は `view-rules` の「同じ組の 24 時間 4 回」に当たるので、見張りの端末の識別子を回す（`canary` の印は `view-rules` の正しさの判定から除く。数には入れて遅れを測り、確定の段で見張りの印で除く）。統合の工程で採り、規則 B08 を足した（[view-counting-and-analytics.md](view-counting-and-analytics.md) の 5.1 節、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) の注記）。
+- 見張りの再生は `view-rules` の繰り返しの上限（S04）に当たるので、見張りの端末の識別子を回す（`canary` の印は `view-rules` の正しさの判定から除く。数には入れて遅れを測り、確定の段で見張りの印で除く）。統合の工程で採り、規則 B08 を足した（[view-counting-and-analytics.md](view-counting-and-analytics.md) の 5.1 節、[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md) の注記）。
 
 ### 2.5 措置の停止
 
@@ -226,7 +226,7 @@ ADR-0068。プレイヤーの出来事は [playback-and-abr.md](playback-and-abr
 | --- | --- | --- |
 | リアルタイムのログの欠け・Kinesis の絞り | 配信の警報が鈍る | CloudFront の `5xxErrorRate`（1 分）と QoE の開始の失敗を並べて見る。シャードを足す |
 | 標準のログの遅れ | 月の報告が遅れる | `cdn-log-delay` で見る。報告は遅れても SLO の判定は後から作る |
-| `qoe-aggregator` の停止 | QoE の警報が止まる | デッドマンスイッチで呼ぶ。`watch-events`（7 日）から読み直して桶を作り直す |
+| `qoe-aggregator` の停止 | QoE の警報が止まる | デッドマンスイッチで呼ぶ。`watch-events`（3 日）から読み直して桶を作り直す |
 | 東京のリージョンの障害 | 本番の計測が止まる | 自己監視は大阪で動く。`canary` が外からの失敗を見せる |
 | 見張りの端末の故障 | ISP の見張りが欠ける | 拠点ごとの心拍。欠けた拠点を除いて判定し、チケット |
 | AMP の系列の急増 | 費用と遅れ | サービスごとの系列の予算（4 節）を超えたら CI で落とす |

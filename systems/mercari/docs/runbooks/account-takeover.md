@@ -2,7 +2,7 @@
 
 - Owner: Ops（当番）、T&S、セキュリティ
 - 対応するアラート: 新しい端末の SMS のログインと口座の変更の急増、`account_holds` の始まりの急増、「これは私ではない」の急増、同じ口座の HMAC が多くのアカウントに登録された（page）
-- 最終確認日: 2026-10-10
+- 最終確認日: 2026-12-24
 
 守りの設計は [accounts-and-devices.md](../architecture/accounts-and-devices.md) の 7 節（[ADR-0066](../decisions/0066-sign-in-sessions-and-devices.md)、[ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)）、脅威は [security.md](../architecture/security.md) の 3.1 節、不正の規則は [trust-and-safety.md](../architecture/trust-and-safety.md) の 13 節、ダッシュボードは [observability.md](../architecture/observability.md) の 6 節。
 
@@ -25,8 +25,8 @@
 
 ## 対処
 
-1. **個別のアカウント**：本人が「これは私ではない」を押すと、`locked`（全セッションの取り消し、振込の停止、口座と電話番号の変更を元に戻す依頼の CS の案件）になる（自動）。進行中の取引は続け、発送の画面と受取評価は CS が代わりに進められる。
-2. **錠を解く**：パスキー＋CS の確認、または本人確認（eKYC）＋CS の確認。口座の番号の全桁を見るのは `vault.reveal_bank`（2 人目の承認）だけ。
+1. **個別のアカウント**：本人が「これは私ではない」を押すと、`locked`（全セッションの取り消し、振込の停止、まだまとめていない振込の申請の取り消し、CS の案件）になる（自動）。もう銀行に頼んだ振込（`batched` から先）は止められない。一覧にして、エスカレーションに回す。進行中の取引は続け、発送の画面と受取評価は CS が代わりに進められる。
+2. **錠を解く**：[accounts-and-devices.md](../architecture/accounts-and-devices.md) の 7.3 節の順に進める。本人を確かめ（最初の変更より前からあるパスキーか、本人確認（eKYC））、生きているパスキー・電話番号・メールアドレス・口座・配送先と、退会の申請を全部見せ、残すと言わなかったものを外す。**最後に**錠を解く。先に解かない。解く前に頼まれた振込は送らないので、本人の申請だったら出し直してもらう。口座の番号の全桁を見るのは `vault.reveal_bank`（2 人目の承認）だけ。
 3. **大規模**：
    - 72 時間の待ちは全員に効いているので、待ちを延ばす・自動で `locked` にする操作はしない（危険の点だけで錠をかけない。[ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)）。
    - T&S の規則（`payout_request` の `review`、4 時間）で、待ちの終わる前に人が審査する。売上金の保留と `locked` は審査員の判定（保留は 2 人の承認）。

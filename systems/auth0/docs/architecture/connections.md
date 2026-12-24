@@ -220,7 +220,7 @@ interface RedirectStrategy {
 
 - 識別子の画面の後、アカウントの有無によらずパスワードの画面へ進む（Identifier First）。
 - パスワードの照合：攻撃の防御の判定 → `database_identifiers` で引く → ある：Argon2id（＋pepper）で照合／ない：ダミーのハッシュで同じ計算 → 結果。
-- 照合に成功したら：古いパラメーター・bcrypt・古い pepper のバージョンなら作り直す（[ADR-0004](../decisions/0004-credential-storage.md)）。漏えいの照合をログインの後に行い、該当ならテナントの設定（再設定を求める・通知する）に従う。
+- 照合に成功したら：古いパラメーター・bcrypt・古い pepper のバージョンなら作り直す（[ADR-0004](../decisions/0004-credential-storage.md)）。書くのは、行のハッシュが照合したものと同じときだけにする（`UPDATE ... WHERE password_hash = <照合した値>`）。条件がないと、照合の後に変わった新しいパスワードを、古いパスワードのハッシュで上書きしてしまう。漏えいの照合をログインの後に行い、該当ならテナントの設定（再設定を求める・通知する）に従う。
 - `email_verified=false` のユーザーのログインを許すかは、テナントの設定（既定は許す。アプリはトークンの `email_verified` で判断する。本家と同じ）。
 
 ### 4.5 パスワードの再設定
@@ -231,11 +231,14 @@ POST /u/reset-password/request（識別子）
 メールのリンク https://<登録したホスト名>/u/reset-password/change?ticket=<256bit>
   → GET：ticket を確かめ、トランザクションに移し、303 で ticket のない URL へ
   → POST 新しいパスワード：ポリシー（4.2）→ Argon2id → 1 トランザクションで
-      password_credentials を更新、ticket を消費、他の未使用の ticket を無効化、
-      email_verified=true、outbox（パスワードが変わりました、セッションの失効の要求）
-  → sessions-and-sso の失効の操作（すべてのセッションとリフレッシュトークンの系列。`end_reason=password_changed`）
+      ユーザーの行を取り（auth_epoch に 1 を足す）、ticket の宛先が今のアドレスと同じことを確かめ、
+      password_credentials を更新、ticket を消費、他の未使用の再設定の ticket を無効化、email_verified=true、
+      すべてのセッションとリフレッシュトークンの系列を終える（end_reason=password_changed）、
+      outbox（パスワードが変わりました）
 ```
 
+- セッションと系列を終えるのは、パスワードを変えるのと同じトランザクションで、順は [sessions-and-sso.md](sessions-and-sso.md) の 5.1 節に従う。
+- **再設定と確認のリンクは、送ったアドレスが今もその ID のアドレスであるときだけ使える。** `POST` のトランザクションで、ユーザーの行を取った後に、チケットの `email_norm` と `user_identities.email_normalized` を比べる。違えば、無効なリンクと同じ画面を出す。前のアドレスに届いたリンクで、パスワードを決めたり、新しいアドレスを確認済みにしたりできないようにする。
 - リンクの有効期間は既定 60 分（テナントが 10 分〜24 時間）。NIST の「メールで送る回復のコードは 24 時間以内」に合わせる。
 - ログインの途中（トランザクションあり）で要求したときは、再設定の後に同じトランザクションへ戻る（別の端末でリンクを開いたときは、ログインの開始の URL へ）。
 - 管理者が Management API で作る再設定のチケット（本家の password-change ticket に相当）も、同じ `credential_tickets` を使い、上限 24 時間にする（本家の既定 5 日との違い）。
@@ -243,11 +246,12 @@ POST /u/reset-password/request（識別子）
 ### 4.6 メールアドレスの確認
 
 - 即時のサインアップ、Management API での作成（`verify_email: true`）、メールアドレスの変更で、確認のリンクを送る。既定 5 日（テナントが 1 時間〜7 日）。
-- リンクの `GET` は、確認の画面（「確認する」のボタン）を出し、`POST` で確定する。メールのセキュリティの製品のリンクの事前の取得で、意図せず確認が済むことを避ける。
+- リンクの `GET` は、確認の画面（「確認する」のボタン）を出し、`POST` で確定する。確定の前に、4.5 節と同じく宛先のアドレスを比べる。メールのセキュリティの製品のリンクの事前の取得で、意図せず確認が済むことを避ける。
 
 ### 4.7 パスワードの変更（ログイン中）
 
 - 今のパスワード（か、直近 5 分以内の再認証）を求める。変更の後の他のセッションの扱いは、再設定と同じく既定で失効させる（今のセッションは残す）。
+- 変更と同じトランザクションで、未使用の再設定の ticket も無効にする。変更の前に送ったリンクで、変えたばかりのパスワードを上書きできないようにする。
 
 ## 5. ソーシャル接続
 
@@ -291,7 +295,7 @@ IdP → GET または POST /login/callback?code=&state=
 
 - 受け口：`POST https://<標準のホスト名>/login/callback/apple/notifications`。Apple の登録は Services ID ごとに 1 つの URL なので、テナントの標準のホスト名を使う。
 - 本文の JWS を Apple の JWKS で確かめ、`aud`（テナントの Services ID）と `iat` を確かめる。
-- 処理は outbox を経て Worker で行う：`consent-revoked`・`account-deleted` はその ID のセッションとリフレッシュトークンを失効させ、`idp_tokens` を消す。`email-disabled`・`email-enabled` は送信の停止の印（[email-delivery.md](email-delivery.md)）。
+- 処理は outbox を経て Worker で行う：`consent-revoked`・`account-deleted` はその ID のセッションとリフレッシュトークンを失効させ、`idp_tokens` を消す。通知の `iat` より後に作られたセッションと系列は終えない（通知が届くまでに、本人がもう一度許してログインしたもの）。`email-disabled`・`email-enabled` は送信の停止の印（[email-delivery.md](email-delivery.md)）。
 
 ### 5.5 IdP のトークン
 
@@ -373,7 +377,9 @@ IdP → GET または POST /login/callback?code=&state=
 
 - 任意のサインアップ・ログイン・再設定の要求の列で、アカウントのある・ないの対の応答（本文、状態コード、ヘッダー、Cookie の名前）が同じ。
 - 任意の再設定・確認のチケットは、使用・期限・再設定の完了のどれかの後に、必ず無効。
+- 任意のアドレスの変更・パスワードの変更・チケットの発行と使用の列（並行を含む）で、アドレスを変えた後は前のアドレスへのチケットが、パスワードを変えた後はその前に発行した再設定のチケットが、必ず無効。
 - 任意の再設定の完了の後、そのユーザーのリフレッシュトークンの系列はすべて失効している。
+- 任意のログイン（ハッシュの作り直しを含む）とパスワードの変更の並行で、変更の後は古いパスワードが照合に通らない。
 - 任意の IdP の応答（`state`・`nonce`・`aud`・`alg`・`exp` を任意に変えたもの）で、1 つでも不正なら `VerifiedIdentity` にならない。
 - 任意の接続・アプリの組で、`connection_clients` にない組は使えない（[ADR-0014](../decisions/0014-connection-abstraction.md)）。
 - 任意の NFC で等しい 2 つの文字列は、同じパスワードとして照合され、長さの判定も同じ。

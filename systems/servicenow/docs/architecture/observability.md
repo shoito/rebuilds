@@ -57,9 +57,9 @@
 | フォームを開くまで（RUM） | 画面の遷移の開始から、フォームの描画の完了の印まで | RUM | p95 1 秒 | NFR-001、K1 |
 | リストの 1 ページ | リストの出口の処理（索引のある条件、50 行まで） | app | p99 500ms | NFR-001、K1 |
 | 保存 | Record Service の `save` の処理 | app・engine | p99 700ms | NFR-002 |
-| タイマーの遅れ | 発火のトランザクションのコミットの時刻 − `due_at`（優先度・種類別） | engine | 優先度 0・1：p99 60 秒。優先度 2・3：p99 5 分（案。9 時の山の間。[capacity.md](capacity.md) の 3 節） | NFR-003、NFR-004 |
+| タイマーの遅れ | 発火のトランザクションのコミットの時刻 − `due_at`（優先度・種類別） | engine | 優先度 0・1：p99 60 秒。優先度 2・3：p99 5 分（案。9 時のピークの間。[capacity.md](capacity.md) の 3 節） | NFR-003、NFR-004 |
 | SLA の違反の発火の遅れ | `sla.breached` を書いたコミットの時刻 − `planned_end` | engine | p99 60 秒 | NFR-003、K2 |
-| 期限を過ぎた未発火の違反 | `stage = in_progress` かつ `breached = false` かつ `planned_end < now() − 60 秒` の計時の行の数 | 毎分の突き合わせ（reader） | 0（9 時の山でも） | NFR-003 |
+| 期限を過ぎた未発火の違反 | `stage = in_progress` かつ `breached = false` かつ `planned_end < now() − 60 秒` の計時の行の数 | 毎分の突き合わせ（reader） | 0（9 時のピークでも） | NFR-003 |
 | 止まった実行 | INV-FLOW-001 に反する実行の数（回収した数） | 毎分の検査 | 0 | NFR-004、K3 |
 | 索引の遅れ | コミットから検索できるまで | indexer | p95 5 秒、p99 30 秒 | [search.md](search.md) の 7.2 節 |
 | メールの取り込みの遅れ | SES の受信の時刻から `inbound_email.status = processed` まで | ingest | p99 2 分（案） | K7 |
@@ -91,7 +91,7 @@
 - 遅れは、発火の**コミットの時刻**（DB の `now()` を、同じトランザクションで記録）と `due_at` の差で数える。ワーカーが取った時刻ではない。取った後にトランザクションが失敗・再試行した分も遅れに含めるためである。
 - ヒストグラムは優先度（0〜3）と種類（`sla_breach`、`sla_warning`、`approval_due`、`run_step`、`wait_timeout`、`schedule_trigger`、`page_escalation`、`bulk_step`）で分け、テナントのラベルは付けない（4 節）。テナント別の遅れは、毎分の突き合わせで「期限を過ぎた未発火」をテナント別に数える。
 - **遅れのヒストグラムだけでは足りない。** 発火しないタイマー（取得の抜け、ワーカーの停止）は、ヒストグラムに現れない。そこで、毎分の突き合わせで「期限を 60 秒過ぎても残っているタイマーの数」（優先度別）と、「期限を過ぎた未発火の違反」（3.1 節）を数える。どちらも 0 が正常である。
-- 9 時の山：平日 8:55〜9:15 の遅れの p99 を別の系列にし、日ごとに記録する（[capacity.md](capacity.md) の 3 節の見直しの材料）。
+- 9 時のピーク：平日 8:55〜9:15 の遅れの p99 を別の系列にし、日ごとに記録する（[capacity.md](capacity.md) の 3 節の見直しの材料）。
 
 ### 3.4 RUM
 
@@ -181,6 +181,7 @@ CloudWatch Synthetics のカナリアを、大阪から東京の各セルへ実�
 | CI の保留の急増 | 平常の 5 倍 | チケット | `cmdb-hold-surge.md`（E10） |
 | 索引の遅れ | p99 30 秒を 15 分超える、または 5 分を超える | チケット（5 分超は呼び出し） | `search-index-lag.md`（E9） |
 | 検索のドメインの赤の状態 | クラスタの状態が赤 | 呼び出し | `opensearch-domain-degraded.md`（E9） |
+| **通知と `async` のルールの滞留・DLQ**（2026-12-24 に追加） | `notifier`・`engine-async` のキューの最も古い事象が 5 分を超える、または DLQ が 1 件以上。送れたものの遅れ（3.1 節）には、送れていないものが現れないため | 呼び出し | `event-queue-backlog.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
 | Webhook の配達の滞留 | 最古の配達が 30 分を超える（受け手の失敗を除く） | チケット | `webhook-delivery-backlog.md`（E11） |
 | outbox の遅れ | 最古の行が 30 秒を超える | 呼び出し | `outbox-lag.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
 | レポートの reader の飽和 | reader B の CPU 90% が 15 分 | チケット | `report-reader-saturation.md`（E11） |
@@ -221,7 +222,7 @@ CloudWatch Synthetics のカナリアを、大阪から東京の各セルへ実�
 | ダッシュボード | 主な中身 | 見る人 |
 | --- | --- | --- |
 | SLO | 3.1 節の SLI（セル別）、バジェットの残り、バーンレート | 全員 |
-| タイマー | 遅れのヒストグラム（優先度・種類別）、9 時の山、期限を過ぎた未発火、取得の件数と取り分、engine の台数 | Ops、Dev |
+| タイマー | 遅れのヒストグラム（優先度・種類別）、9 時のピーク、期限を過ぎた未発火、取得の件数と取り分、engine の台数 | Ops、Dev |
 | 正しさ | 5 節の監視の値の推移 | Ops、QA |
 | 画面 | フォーム・リスト・保存の時間、RUM、409 の件数 | Ops、Dev |
 | メールと通知 | 受信の分類、保留、ループの兆し、送信の遅れ、バウンス・苦情 | Ops |
@@ -242,14 +243,14 @@ CloudWatch Synthetics のカナリアを、大阪から東京の各セルへ実�
 | E6 | メールの取り込みの SLI、メールの合成監視、ループの兆し |
 | E8 | RUM の送信（ポータル） |
 | E9・E10・E11 | 索引・CMDB・レポート・Webhook の SLI |
-| E12 | SLO の確定、アラートの値の調整、9 時の山の系列 |
+| E12 | SLO の確定、アラートの値の調整、9 時のピークの系列 |
 
 ## 11. quality.md・runbooks・data-model への項目
 
 ### quality.md
 
 - 5 節の正しさの監視の値（すべて 0 が目標）を、QA の本番での品質検証（シフトライト）の指標にする。
-- 9 時の山のタイマーの遅れの p99 の日ごとの推移。
+- 9 時のピークのタイマーの遅れの p99 の日ごとの推移。
 - RUM のフォームを開く p95（K1）。
 
 ### runbooks

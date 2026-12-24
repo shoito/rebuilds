@@ -110,17 +110,19 @@ stateDiagram-v2
 | `accepted` | 銀行が受け付けた | `completed`、`failed` | — |
 | `completed` | 結果の照会で振込の完了を確かめた | `returned` | `fiat_withdrawal_settle`（`fiat_in_transit` から `bank:user_payout`、銀行の振込の手数料） |
 | `failed` | 銀行が拒否した、振込が不能だった | — | `fiat_withdrawal_return`（`fiat_in_transit` から `user_available`、手数料を返す） |
-| `returned` | 完了の後に組戻し・資金の返却が着金した | — | 返却の着金を `bank:user_payout` から `user_available` へ |
+| `returned` | 完了の後に組戻し・資金の返却が着金した | — | `fiat_withdrawal_refund`（戻ってきた額だけを `bank:user_payout` から `user_available` へ。仮） |
 | `rejected` | 送らずに終えた（拘束の不足、口座の止め、制限） | — | `hold_release` |
 
 - 遷移は 1 つの関数だけが書き、遷移ごとに `fiat_withdrawal_events` に行を足す。`submitted` 以降は `rejected` に進めない。
+- 決定（2026-12-23）：`returned` の仕訳は `fiat_withdrawal_refund` にし、失敗の `fiat_withdrawal_return` と分ける（[ledger-and-balances.md](ledger-and-balances.md) の 5 節）。同じ着金を `fiat_deposit` として二重に記帳しない。口座が `frozen` なら、記帳してすぐ拘束に移す。出金の手数料を返すか、組戻しの手数料を誰が持つか、銀行が手数料を引いて戻した時の差額の扱いは財務が決める（DOC-029）。
 - `unknown` では依頼し直さない。結果の照会で依頼の番号の状態を確かめ、照会しても分からなければ Ops の確認に回す（Stripe の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の形）。
 - 同じ口座に、解けていない出金の制限（`withdrawal_restrictions`、`scope = account`、理由 `deposit_maturity`。6 承認の前の BTC の入金）があれば、日本円の出金を `held` の前で待たせる（[ADR-0039](../decisions/0039-deposit-state-machine-and-withdrawal-lock.md)。[ADR-0029](../decisions/0029-hold-kinds-and-withdrawal-restrictions.md) の残した経路を閉じる）。円換算の額を引く式は使わない（ADR-0050 の 2026-11-15 の注記）。参照の価格に依らない。
-- 出金の手数料は表の固定の額（[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)）。`ops.fiat_withdrawals_enabled` を切ると、`submitted` の前の出金を止める（[runbooks/README.md](../runbooks/README.md) の 2 節）。
+- 出金の手数料は表の固定の額（[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)）。退会の手続きの最後の出金だけは、1 口座に 1 回、0 円にする（[kyc-and-accounts.md](kyc-and-accounts.md) の 7 節）。`ops.fiat_withdrawals_enabled` を切ると、`submitted` の前の出金を止める（[runbooks/README.md](../runbooks/README.md) の 2 節）。
 
 ### 6.3 締めと束ね
 
-- 出金は、30 分ごとに `held` のものを束ね、銀行の 1 回の依頼の件数の上限（**未検証**）に合わせて送る。束ねの単位は `fiat_payout_batches` に持ち、束の依頼の番号を採番してから送る。
+- 出金は、30 分ごとに `held` のものを束ね、銀行の 1 回の依頼の件数の上限（**未検証**）に合わせて送る。束ねの単位は `fiat_payout_batches` に持ち、バッチの依頼の番号を採番してから送る。
+- 束ねる時に、出金ごとに口座の行をロックし、`account_restrictions` を見る。依頼の後に `frozen` の行が立っていれば、もう外れていても送らず、`rejected`（`account_frozen`）にして拘束を戻す（暗号資産の出金の W28 と同じ。[withdrawals.md](withdrawals.md) の 4.1 節）。`frozen` の事象を受けた時にも、`held` までの出金を同じように取り消す。`restricted` では止めない。本人の名義の口座にだけ送るためである。
 - 出金の口座の残高が、その回の合計に足りなければ送らず、財務に補充を依頼する（補充は人が行う）。
 
 ## 7. 信託の依頼
@@ -185,6 +187,7 @@ stateDiagram-v2
 - **PROP-FIAT-001**：`bank-sim` の任意の通知の重複・遅れ・取りこぼしと照会の列で、着金ごとの記帳は 0 か 1。名義が一致しない着金の記帳 0（`review` の承認を除く）。
 - **PROP-FIAT-002**：任意の時間切れ・誤り・照会の列で、1 つの出金の依頼の番号から完了する振込は 0 か 1。`unknown` からの依頼のし直し 0。
 - **PROP-FIAT-003**：6 承認の前の BTC の入金がある口座の、日本円の出金の `held` 0。
+- **PROP-FIAT-004**：口座に `frozen` が立った後に `submitted` に入る日本円の出金 0（依頼の後に立って、もう外れた場合を含む）。
 - **DT-FIAT-001**：名義の正規化の決定表（全角・半角、小書き、空白、長音、法人格の略語）。期待する値は QA の正解のファイル。
 - **DT-FIAT-002**：出金の遷移の決定表（6.2 節）。
 

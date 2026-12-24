@@ -4,7 +4,7 @@
 
 - 別名 `pages` の裏に `pages-v{N}` を置く。マッピングを変えるときは、新しい索引を作って別名を切り替える。
 - ルーティングは `workspace_id`。`index.routing_partition_size` で大きいワークスペースの偏りを抑える（値は負荷試験で決める）。
-- 文書の ID は `page_id`。書き込みは `index_version`（ページの `seq`）を外部バージョンにし、古いバージョンで上書きしない。
+- 文書の ID は `page_id`。書き込みは `index_version`（ページの `seq` と、ワークスペースの `acl_version` の和）を外部バージョンにし、古いバージョンで上書きしない（[search.md](../search.md) の 8 節）。
 - 検索の応答に、索引の `title`・`body` を使わない。`page_id` の一覧を得るためだけに使い、DB で読み直す（[search.md](../search.md) の 5.2 節）。
 
 ## ER 図
@@ -32,7 +32,7 @@ erDiagram
     boolean is_database_row "行か"
     text title "タイトル"
     text body "本文 1MB まで"
-    long index_version "ページの seq"
+    long index_version "seq と acl_version の和"
     long acl_version "権限のバージョン"
   }
   blocks {
@@ -114,10 +114,10 @@ erDiagram
 | `title`、`body` | `blocks.properties` のテキスト（`normalizeForSearch` の後。メンションと数式は空。同期ブロックは元のページだけ） | `search-index` のキュー（5 秒の窓でまとめる） |
 | `teamspace_id`、`ancestor_ids` | `blocks.parent_id` の鎖 | 移動で部分木を再索引（`search-acl`） |
 | `acl_source_id` | 最も近い `page_acls` を持つ祖先（自身を含む）。なければ空（最上位の暗黙の ACL） | ACL の作成・削除、移動 |
-| `access_keys` | 下の表 | `search-acl`：`acl_source_id` での `update_by_query` |
+| `access_keys` | 下の表 | `search-acl`：`acl_source_id` が同じページを再索引 |
 | `in_trash` | 祖先の鎖の `trashed_at` | ゴミ箱へ・戻す |
-| `index_version` | `page_seqs.last_seq` | 本文の更新ごと |
-| `acl_version` | `workspace_acl_versions.acl_version` | 権限キーを計算したとき。1 時間ごとの突き合わせで古い文書を再計算 |
+| `index_version` | `page_seqs.last_seq` と `workspace_acl_versions.acl_version` の和 | 文書を書くたび |
+| `acl_version` | `workspace_acl_versions.acl_version` | 文書を書くたび（権限キーも、そのたびに計算する）。夜間の突き合わせは、この番号ではなく値を比べる（[search.md](../search.md) の 5.3 節） |
 
 ## 権限キー（`access_keys`）
 

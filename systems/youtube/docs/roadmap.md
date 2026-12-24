@@ -171,7 +171,7 @@ E1〜E15 が MVP（S1）。領域の文書の「Story の候補」は、この�
 
 | Story | 内容 |
 | --- | --- |
-| `fingerprint-poc` | PoC：音声の山の密度、映像のハッシュの間隔、索引のメモリー、歪めた参照での再現率 |
+| `fingerprint-poc` | PoC：音声のピークの密度、映像のハッシュの間隔、索引のメモリー、歪めた参照での再現率 |
 | `rights-owner-onboarding` | 権利者の審査と登録、権利者の RLS |
 | `reference-ingest` | 参照のアップロード、指紋、索引への追加、所有の衝突 |
 | `audio-fingerprint-v1` | 音声の指紋（ADR-0008） |
@@ -284,6 +284,7 @@ E1〜E15 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `ga-readiness` | GA の判定。法務：L1・L3・L5・L10 |
 | `event-capacity-plan` | 大きな催しの 2 週間前の確認（ADR-0069） |
 | `dr-hot-set` | 熱い集まりの選び方と大阪への写し（ADR-0066） |
+| `dr-watch-events` | 視聴の出来事の大阪への写し（5 日分）と書き出しの一覧、大阪での 1 日の確定、数に入っていない時間の記録と表示（PROP-VIEW-009。文言は法務の L7） |
 | `legal-request-workflow` | 開示の請求と照会の手順。法務：L10 |
 
 ### S2 の前の PoC

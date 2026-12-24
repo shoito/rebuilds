@@ -71,9 +71,9 @@
 
 | 区分 | 条件（[ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md) の表） | commit での扱い |
 | --- | --- | --- |
-| `have` | 書き込み先のテナント T の索引で `live` か `orphaned`、かつ主体の読める T の名前空間が参照している | そのまま受ける |
-| `copy` | 主体の読める他のテナント T2 の名前空間が参照している | X1 の写し（S3 の中の CopyObject）を同期で行い、T の索引に入れてから受ける |
-| `granted` | この主体の、期限の中の許可（`block_grants`）がある | そのまま受ける |
+| `have` | 書き込み先のテナント T の索引で `live` か `orphaned`、かつ主体の読める T の名前空間が参照している。大阪への切り替えの後の「中身の待ち」（`content_pending_blocks` の `pending`・`lost`）でない | そのまま受ける |
+| `copy` | 主体の読める他のテナント T2 の名前空間が参照している | X1 の写し（S3 の中の CopyObject）を同期で行い、T の索引に入れてから受ける。T に行があれば、4.2 節の 5 と同じに、写す前にピンを付ける |
+| `granted` | この主体の、期限の中の許可（`block_grants`）がある。「中身の待ち」でない | そのまま受ける |
 | `need` | それ以外。T の索引にあっても、主体から届かないものを含む | 確定しない。アップロードを作って URL を返す |
 
 - `need` が 1 つでもあれば、commit は確定せず `200 { status: "need_blocks", upload_id, blocks: [{index, url, expires_at}] }` を返す。名前空間のロックは取らない。
@@ -100,8 +100,9 @@ sequenceDiagram
     I-)V: ObjectCreated event via SQS
     V->>I: HeadObject (ChecksumMode=ENABLED)
     V->>V: compare SHA-256 and size with upload_blocks row
+    V->>V: if a blocks row exists, lock it and extend pin_until (wait if deleting)
     V->>B: CopyObject to b/<sc>/<h4>/<tenant>/<hash> if absent
-    V->>V: blocks row live or orphaned with pin, block_grants row
+    V->>V: blocks row (orphaned if new) with pin, block_grants row
     V->>I: DeleteObject
     C->>A: commit(..., upload_id)
     A->>A: classify(): all have or granted
@@ -113,11 +114,14 @@ sequenceDiagram
 2. クライアントはブロックを並行に PUT する。既定は 8 本で、`ops.client_upload_concurrency` で配る。回線の速さを測り、1 本あたり 50 Mbps に満たなければ 16 本まで広げる。
 3. S3 のイベント（`incoming` の ObjectCreated）を SQS に流し、`block-verifier` が受ける。`block-verifier` の処理は `packages/blocks` の `verify(upload_id, n)` にあり、commit も呼べる（4.3 節）。
 4. `verify` は、HeadObject で S3 の持つ SHA-256 と大きさを読み、`upload_blocks` の値と比べる。合わなければ `incoming` を消し、`upload_blocks.state=rejected`（理由のコード `checksum_mismatch`・`size_mismatch`）にする。
-5. 合えば、正規のキーを HeadObject で確かめ、なければ CopyObject で写す（SHA-256 のチェックサムを付け直す）。既にあれば写さない。同じキーへの二重の写しは同じ中身なので害はない。
+5. 合えば、**先にピンを付ける**。`blocks` に行があれば、行をロックして `pin_until` をアップロードの期限まで延ばし、確定する（`deleting` なら待つ。5.2 節）。それから正規のキーを HeadObject で確かめ、なければ CopyObject で写す（SHA-256 のチェックサムを付け直す）。既にあれば写さない。同じキーへの二重の写しは同じ中身なので害はない。
 6. `blocks` の行を作るか更新し（5.1 節）、`block_grants(tenant_id, actor_id, upload_id, hash, expires_at)` を書き、`upload_blocks.state=verified` にする。`incoming` を消す。
 7. クライアントは commit を `upload_id` 付きで送り直す。
 
 - `verify` は冪等にする。同じ `(upload_id, n)` を何度流しても結果は同じ。
+
+> 2026-12-23 の注記：これまでは、オブジェクトを確かめてから行を書き、その時にピンを付けた。参照が 0 になって 7 日を過ぎたブロックでは、「ある」と確かめた直後に GC が動くと、オブジェクトが消えた後に行だけが作り直された。commit は通り、中身のないファイルが残った。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
+
 - CopyObject は 2025-10-29 から `If-None-Match`（写し先がないときだけ書く）を受ける（[Amazon S3 adds conditional write functionality to copy operations](https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-s3-conditional-write-functionality-copy-operations)、2026-10-09 に確認）。これを使い、5 の HeadObject を省く。バケットの方針での強制の振る舞いは `presigned-upload-poc` で確かめる。
 
 ### 4.3 検証の待ちと速い道
@@ -135,10 +139,15 @@ sequenceDiagram
 | `upload_session/start` | `ns_id`、`expected_size`（2 TiB まで）、`chunker_version`。`upload_id` と `session_expires_at` を返す |
 | `upload_session/blocks` | `upload_id`、`first_index`、`blocks: [{size, hash}]`（1 回 1,024 まで、`first_index` は続きの番号）。各ブロックの区分（`have`・`copy`・`granted`・`need`）と、`need` の URL を返す |
 | `upload_session/status` | 検証済みの番号の範囲、受けた一覧の長さ、期限 |
-| `upload_session/finish` | commit の操作（親、名前、`base_rev` など）。一覧の全体が `have`・`granted` なら、一覧を S3 の `blocklists/` に置き、commit を確定する |
+| `upload_session/finish` | commit の操作（親、名前、`base_rev` など）。一覧の全体が `have`・`granted` なら、一覧をブロックとして置き、commit を確定する |
 
-- 一覧の行は `upload_session_entries(upload_id, idx, hash, size)` に貯める。`finish` で順に読み、`blocklist_hash` を計算し、`bl/<h4>/<tenant>/<blocklist_hash>` に置く（既にあれば置かない）。リビジョンの行は番地だけを持つ。
-- 一覧の大きさの検査：ブロックの大きさの和が `expected_size` と一致し、各ブロックが 16 MiB 以下。合わなければ `finish` は 400。
+- 一覧の行は `upload_session_entries(upload_id, idx, hash, size)` に貯める。`finish` で順に読み、`blocklist_hash` を計算する。
+- **一覧そのものも、ブロックとして置く**（[ADR-0002](../decisions/0002-chunking-and-block-addressing.md)）。サーバーが一覧を 262,144 項目（9 MiB）ごとに区切り、`incoming` に置いて、4.2 節の `verify` に通す。リビジョンの行には、できたブロック（以下、**一覧のブロック**。最大 8 つ）の番地を持つ。
+- 一覧のブロックは、ほかのブロックと同じに扱う。参照を数え、ピンで守り、GC で消し、照合し、大阪へ写す。リビジョンを消去するときは、先に一覧を読み、中のブロックと一覧のブロックの参照を一緒に減らす。
+
+> 2026-12-24 の注記：これまでは、一覧を専用のバケット `blocklists` に置き、いつ消すかを書いていなかった。消さなければ、完全に削除したファイルのブロックのハッシュが残り続ける。リビジョンと一緒に消すと、同じ中身の別のファイルが読めなくなる。参照を数えて消しても、ピンがなければ、`finish` が「もうある」と見た直後に消える。使い捨てのモデルで確かめた（[design-log.md](design-log.md)）。
+
+- 一覧の大きさの検査：ブロックの大きさの和が `expected_size` と一致し、各ブロックが 16 MiB 以下で、項目が 2,097,152 以下。合わなければ `finish` は 400。
 - `chunker_version` が 1 のセッションでも、サーバーは境界の正しさを確かめない（中身を読まないため）。確かめるのは大きさの上限と一覧のハッシュだけ（[ADR-0002](../decisions/0002-chunking-and-block-addressing.md)）。
 - セッションの期限は最後の `blocks` か PUT から 7 日、作成から最大 30 日。期限が切れたら、行を消し、ピンを外す（5.3 節）。
 
@@ -189,27 +198,27 @@ stateDiagram-v2
 - 検証したばかりのブロックは参照がないので `orphaned` で入れ、`pin_until` をアップロードの期限にする。commit で最初の参照ができたら `live` にする。
 - `ns_ref_count` は「そのブロックを参照する名前空間の数」。`ns_block_refs(tenant_id, ns_id, hash, ref_count)` の行が作られたとき +1、消えたとき −1 する。行の中の `ref_count` の増減（同じ名前空間の中の参照の数）は `blocks` の行に触れない。よく使われるブロックの行のロックを避けるため。
 - ロックの順：名前空間の行 → `ns_block_refs` → `blocks`（ハッシュの順）。デッドロックを避ける。
-- `ns_block_refs.ref_count` は、そのブロックを一覧に持つ、保持の期間の中のリビジョンの数。リビジョンの作成で +1、保持の期限切れの削除で −1（[versions-and-recovery.md](versions-and-recovery.md)）。名前空間の削除・テナントの削除では、`packages/committer` がまとめて行を消し、`ns_ref_count` を減らす。
+- `ns_block_refs.ref_count` は、そのブロックを使う、保持の期間の中のリビジョンの数。中身のブロックも、一覧のブロック（4.4 節）も数える。リビジョンの作成で +1、保持の期限切れの削除で −1（[versions-and-recovery.md](versions-and-recovery.md)）。名前空間の削除・テナントの削除では、`packages/committer` がまとめて行を消し、`ns_ref_count` を減らす。
 
 ### 5.2 GC
 
 `block-gc`（ADR-0019）。テナントを 1 つずつ文脈に設定して回る（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の X3）。
 
 1. `blocks WHERE state='orphaned' AND orphaned_at < now() - 7 days AND (pin_until IS NULL OR pin_until < now())` を部分索引で 1,000 件ずつ読む。
-2. 1 つのトランザクションで `SELECT … FOR UPDATE`、`ns_ref_count = 0` と条件を確かめ直し、`state='deleting'`、`deleting_at=now()` にして確定する。
+2. 1 つのトランザクションで `SELECT … FOR UPDATE`、`ns_ref_count = 0` と 1 の条件（ピンを含む）を確かめ直し、`state='deleting'`、`deleting_at=now()` にして確定する。
 3. S3 の DeleteObjects（1,000 キーまで）で消す。バージョニングで削除のマーカーが付き、古いバージョンは 30 日残る（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）。
 4. 消せたキーの行を消し、`block_gc_log(tenant_id, hash, deleted_at, s3_version_id)` に書く（戻しの手順で使う。37 日で消す）。
 
 - `deleting` の扱い：
   - commit の `classify()` は `deleting` を「参照なし」として扱い、`need` にする。
-  - `verify` は、正規のキーの行が `deleting` なら写さずに待つ（SQS に 60 秒の遅れで戻す）。GC の 3 と写しが前後すると、新しい写しに削除のマーカーが重なるため。
+  - `verify` は、正規のキーの行が `deleting` なら、オブジェクトを確かめず、写さずに待つ（SQS に 60 秒の遅れで戻す）。GC の 3 と写しが前後すると、新しい写しに削除のマーカーが重なるため。
   - `deleting` のまま 1 時間を過ぎた行は、`block-gc` が 3 からやり直す（冪等）。
 - 速さの上限：テナントごとに 1 秒 1,000 オブジェクト、全体で `ops.block_gc_rate`。止めるのは `ops.block_gc_enabled`。
 - 新しいバージョンの `block-gc` は、参照の監査が 24 時間 0 件のときだけ有効にする（[runbooks](../runbooks/README.md) の 3 節）。
 
 ### 5.3 ピン
 
-- `pin_until` は、アップロードとセッションが生きている間、検証済みのブロックを GC から守る。セッションの活動のたびに、そのセッションのブロックの `pin_until` をまとめて延ばす（1 時間に 1 回まで）。
+- `pin_until` は、アップロードとセッションが生きている間、検証済みのブロックを GC から守る。行のあるブロックには、オブジェクトを確かめる前に付ける（4.2 節の 5）。セッションの活動のたびに、そのセッションのブロックの `pin_until` をまとめて延ばす（1 時間に 1 回まで）。
 - 復元・巻き戻しの作業（[versions-and-recovery.md](versions-and-recovery.md)）で、期限切れの直前のリビジョンを戻すときも、作業の間ピンを付ける。
 
 ### 5.4 失敗と戻し
@@ -228,11 +237,11 @@ stateDiagram-v2
 
 | 作業 | 頻度 | 中身 | 外れたとき |
 | --- | --- | --- | --- |
-| 参照の監査 | 毎日 | その日に作られたリビジョンと、抜き取り 0.1% のリビジョンの全ブロックが `live` で、S3 にある（HeadObject） | SEV1 の候補。`ops.block_gc_enabled` を止める |
+| 参照の監査 | 毎日 | その日に作られたリビジョンと、抜き取り 0.1% のリビジョンの全ブロック（一覧のブロックを含む）が `live` で、S3 にある（HeadObject） | SEV1 の候補。`ops.block_gc_enabled` を止める |
 | 参照の数え直し | 毎週 | 抜き取り 1% の名前空間で、リビジョンから `ns_block_refs` を数え直して比べる。全テナントの `ns_ref_count` を `ns_block_refs` から数え直して比べる | 食い違いを直し、GC を止めて原因を調べる |
 | チェックサムの照合 | 毎日 | 0.1% のブロックの HeadObject の SHA-256 と番地を比べる | SEV2 |
 | 中身の読み直し | 毎月 | 0.001% のブロックを GET して SHA-256 を計算し直す | SEV2 |
-| 在庫の突き合わせ | 毎週 | S3 Inventory と索引。索引にないオブジェクトは GC の候補（7 日の後）、オブジェクトのない索引の行は SEV の候補 | 同上 |
+| 在庫の突き合わせ | 毎週 | S3 Inventory と索引。索引にないオブジェクトは、`orphaned` の行を足して GC に任せる（直接は消さない。写した直後で、行がまだないブロックのことがある）。オブジェクトのない索引の行は SEV の候補 | 同上 |
 | `content_sha256` の抜き取り | 毎日 | 0.01% のリビジョンのブロックを読んで全体の SHA-256 を計算し、リビジョンの値と比べる | クライアントのバージョンごとに数え、チケット |
 
 - `content_sha256` はクライアントの申告である。サーバーは中身を読まないので、commit では確かめない。抜き取りで、誤ったクライアントのバージョンを見つける。各ブロックの SHA-256 は `verify` で確かめているので信用できる。ハッシュの照合（違法なコンテンツ）は申告を使わず、`content-scanner` が計算した `verified_sha256` を使う（[ADR-0046](../decisions/0046-content-scanning-framework.md)）。
@@ -242,7 +251,7 @@ stateDiagram-v2
 
 ### 7.1 計画
 
-- `download_plan { rev_id, first_block?, limit ≤ 1024 }` は、`can(actor, read, rev)` を確かめ、ブロックの一覧と、ブロックごとの CloudFront の署名つき URL（`content.<brand>usercontent.<domain>/b/<sc>/<h4>/<tenant>/<hash>`、期限 1 時間）を返す。一覧が `blocklists/` にあれば、サーバーが読んでページに分ける。
+- `download_plan { rev_id, first_block?, limit ≤ 1024 }` は、`can(actor, read, rev)` を確かめ、ブロックの一覧と、ブロックごとの CloudFront の署名つき URL（`content.<brand>usercontent.<domain>/b/<sc>/<h4>/<tenant>/<hash>`、期限 1 時間）を返す。1,024 ブロックを超えるファイルでは、サーバーが一覧のブロックを読んで、ページに分ける。
 - URL は 1 ブロックずつ署名する。テナントの接頭辞の全体を許す署名（ワイルドカード）は使わない。読めないブロックの有無を確かめられてしまうため。
 - 署名の量：RSA の署名を 1 ブロック 1 回。配信のピーク 4 GB/秒（平均 4 MiB）で 1 秒約 1,000 回で、API の 1 vCPU 程度。同じ `(tenant, hash)` の URL は、期限の残りが 30 分以上なら Valkey のキャッシュから返す。
 - ブロックは不変なので、CloudFront のキャッシュの期間は 1 日（`Cache-Control: max-age=86400, immutable`）。署名の問い合わせの文字列はキャッシュのキーに入れない。1 日にしたのは、GC とテナントの削除の後にエッジに長く残さないため。国外のエッジの扱いは法務の L5。
@@ -310,7 +319,7 @@ ADR-0020。S1 では使わない。S2 の前に `small-block-pack-poc` で、オ
 | `block_grants` | `actor_id`、`upload_id`、`hash`、`expires_at` | `(tenant_id, actor_id, hash, upload_id)` | 4.1 |
 | `block_gc_log` | `hash`、`deleted_at`、`s3_version_id`。37 日で消す | `(tenant_id, deleted_at, hash)` | 5.2 |
 | `integrity_audit_runs`（保守用のスキーマ、集計だけ） | 照合の種類、件数、不一致の数、`block_id` の一覧 | `(run_id)` | 6 |
-| S3 | `incoming`・`blocks`・`blocklists`（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）、S2 で `pk/` | — | 4、8 |
+| S3 | `incoming`・`blocks`（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）、S2 で `pk/` | — | 4、8 |
 | SQS | `block-verify`（`incoming` の ObjectCreated）、遅れの戻しに 60 秒 | — | 4.2 |
 | Valkey | 配信の URL のキャッシュ `dlurl:<tenant>:<hash>` | 期限 30 分 | 7.1 |
 | クライアントの SQLite | `local_blocks`、アップロードの再開の行 | — | 4.7、7.2 |
@@ -321,12 +330,12 @@ ADR-0020。S1 では使わない。S2 の前に `small-block-pack-poc` で、オ
 
 決定表：
 
-- **DT-BLK-001（commit の答え）**：4.1 節の 4 区分 ×（T の索引にある・ない・`orphaned`・`deleting`）×（読める・読めない名前空間）× 許可の有無。[ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md) の表を細かくしたもの。
-- **DT-BLK-002（検証）**：チェックサムの一致・不一致、大きさの一致・不一致、正規のキーがある・ない・`deleting`。
+- **DT-BLK-001（commit の答え）**：4.1 節の 4 区分 ×（T の索引にある・ない・`orphaned`・`deleting`）×（読める・読めない名前空間）× 許可の有無 × 中身の待ちかどうか。[ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md) の表を細かくしたもの。
+- **DT-BLK-002（検証）**：チェックサムの一致・不一致、大きさの一致・不一致、正規のキーがある・ない、行がない・`live`・`orphaned`（7 日の前と後）・`deleting`。
 
 性質ベーステスト：
 
-- **PROP-BLK-001（参照のあるブロックを消さない）**：任意の commit・保持の期限切れ・GC・アップロード・セッションの期限・テナントの削除の列を並行に流し、保持の期間の中のリビジョンのすべてのブロックが `live` で、S3 にある（quality.md の 2.2.1 節 D）。
+- **PROP-BLK-001（参照のあるブロックを消さない）**：任意の commit・保持の期限切れ・GC・アップロード・セッションの期限・テナントの削除の列を並行に流し、保持の期間の中のリビジョンのすべてのブロック（一覧のブロックを含む）が `live` で、S3 にある（quality.md の 2.2.1 節 D）。`verify` は、ピン・確かめ・写し・行の書き込みを別の段にし、GC の各段と任意の順で混ぜる。
 - **PROP-BLK-002（`ns_ref_count` の一致）**：同じ列の後、各ブロックの `ns_ref_count` が `ns_block_refs` の行の数と等しい。
 - **PROP-BLK-003（許可なしでは受けない）**：任意のテナントの状態で、主体が読めない名前空間だけが参照するハッシュを並べた commit は、アップロードと検証を経ずに確定しない。
 - **PROP-BLK-004（2 つの世界）**：主体から読めない名前空間の中身だけが違う 2 つの世界で、`classify()` の答え、URL の形、エラーの種類が一致する（quality.md の 2.2.1 節 G）。
@@ -335,7 +344,8 @@ ADR-0020。S1 では使わない。S2 の前に `small-block-pack-poc` で、オ
 結合テスト：
 
 - LocalStack と実の S3：チェックサムの合わない PUT を S3 が拒む、署名に含めないチェックサムの指定で PUT すると拒まれる（`presigned-upload-poc`）。
-- GC と `verify` の前後：`deleting` の間に置かれたブロックが、GC の後に正しく写され、削除のマーカーの下に埋もれない。
+- GC と `verify` の前後：`deleting` の間に置かれたブロックが、GC の後に正しく写され、削除のマーカーの下に埋もれない。`orphaned` で 7 日を過ぎたブロックを `verify` が確かめた直後に GC が動いても、オブジェクトが残る。
+- 大きなファイルの一覧：同じ中身の 1,024 ブロックを超えるファイルを 2 つ作り、1 つを消去しても、もう 1 つが読める。2 つとも消去すると、7 日の後に一覧のブロックも消える。
 - IAM の方針の検査：クライアントの署名の役割が `incoming` の PUT だけを持つ（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）。
 
 負荷：100 GB のファイルを 1 Gbps で 30 分以内（K4）、検証と写しの p95 1 秒。

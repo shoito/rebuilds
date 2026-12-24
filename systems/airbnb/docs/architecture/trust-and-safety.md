@@ -21,7 +21,7 @@ T&S。判定の点（予約・公開・送金の口座の変更・ログイン�
 
 ## 1. 範囲
 
-- 扱う：判定の点、同期の検査の契約、信号の一覧、規則のエンジンの結果の意味と規則の初めの束、審査の待ち行列と期限、措置の種類と記録、異議、偽のリスティング、決済の不正、乗っ取りの信号の受け方、新しいホストの送金の待ちと報告の後の保留、パーティーの危険の点、安全の事故の案件と窓口、差別の禁止の仕組み、開示の請求と行政の要請の受け付けの枠組み、評価の集まりと公平さの評価の当て方。
+- 扱う：判定の点、同期の検査の契約、信号の一覧、規則のエンジンの結果の意味と規則の初めのバンドル、審査の待ち行列と期限、措置の種類と記録、異議、偽のリスティング、決済の不正、乗っ取りの信号の受け方、新しいホストの送金の待ちと報告の後の保留、パーティーの危険の点、安全の事故の案件と窓口、差別の禁止の仕組み、開示の請求と行政の要請の受け付けの枠組み、評価の集まりと公平さの評価の当て方。
 - 扱わない：
   - 規則の言語の文法と影の評価の手順の細部（Mercari の題材の [ADR-0051](../../../mercari/docs/decisions/0051-rules-engine-declarative-tables.md) を参照し、同じ形を本システムのコードで書く）。
   - メッセージの絞り込み（[messaging.md](messaging.md) の 5 節）。この文書は信号を受ける。
@@ -106,11 +106,11 @@ flowchart TD
 | `hold` | 即時予約のリスティングでも予約のリクエストに回す（予約の `route = 'request_by_ts'`）。T&S の案件を開き、審査の判定を 4 時間以内に出す。審査が断るなら、措置を書いた後に予約の事象 `ts_decline` で `requested → declined`。認めるなら `ts_clear` で、ホストの承認を待つふつうのリクエストに戻す。期限を過ぎたらホストの判定に任せる（[booking-and-holds.md](booking-and-holds.md) の DT-BKG-001 の行 13a・21a・21b・21c） | 同上 | 変更を止めて審査 |
 | `block` | 予約を作らない（既知の盗難のカードの指紋の完全な一致など） | 公開しない（禁止のハッシュの完全な一致） | 変更しない |
 
-- `block` の規則は、`when` が完全な一致の事実（`signal.card_blocklist_exact`、`signal.photo_blocklist_exact`、`signal.term_exact_block`、`signal.registration_revoked`）だけでできていなければ束を作れない（Mercari の題材の束を作る時の検査と同じ）。
+- `block` の規則は、`when` が完全な一致の事実（`signal.card_blocklist_exact`、`signal.photo_blocklist_exact`、`signal.term_exact_block`、`signal.registration_revoked`）だけでできていなければバンドルを作れない（Mercari の題材のバンドルを作る時の検査と同じ）。
 - `hold` の予約は、ゲストに「ホストの確認が要る予約になりました」と出し、理由（T&S の規則）は示さない。リクエストの期限 24 時間の中で、T&S の判定（4 時間）とホストの判定の両方が要る。
 - 予約の時の判定は、確認の画面を開く時（見積もりの時）に 1 回行い、結果を見積もりに結ぶ（`ts_decision_id`）。`reserveStay` の直前には、見積もりからの事実の変化（支払いの手段の変更）があったときだけやり直す。`step_up` の手続きを確認の画面の中で済ませるため。
 
-### 5.3 規則の初めの束（`rules_version` 1 の草案）
+### 5.3 規則の初めのバンドル（`rules_version` 1 の草案）
 
 | ID | 判定の点 | 条件 | 結果 |
 | --- | --- | --- | --- |
@@ -163,9 +163,16 @@ flowchart TD
 | `account_restrict`（予約・公開・メッセージの一部を止める） | アカウント | 人の審査の後 | 異議 |
 | `account_suspend` | アカウント | 人の審査の後 | 異議 |
 
-- 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions`（対象、種類、根拠：規則のバージョン・点・審査の判定・基準のコード、審査員、期限）を書いた後に、対象の持ち主のサービスの関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ。
+- 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions`（対象、種類、根拠：規則のバージョン・点・審査の判定・基準のコード、審査員、期限）を書いた後に、対象の持ち主のサービスの関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ。`account_suspend` とその取り消しでホストのアカウントの状態を変えるトランザクションは、そのホストの全リスティングの `search_version` も上げる（[search-and-ranking.md](search-and-ranking.md) の 4.4 節）。
+- **措置は、対象ごとではなく、1 件ずつ別の行で持つ。** 措置の記録は content、リスティングとアカウントの状態は core にあり、1 つのトランザクションで書けない。`listings` と `identity` は、core の `applied_measures` に措置の ID ごとの行を持ち、付いた時刻と終わった時刻を書く。取り消しが先に届いたら、その行に終わりだけを書く。後から届いた措置は効かない。
+- **取り消し（`revert`）は、自分が取り消す措置の行だけを終わらせる。** 状態は、残っている行から求める。リスティングは [listings-and-content.md](listings-and-content.md) の 4.2 節、アカウントは [accounts.md](accounts.md) の 10.2 節、レビューは [reviews.md](reviews.md) の 7 節。
+- **期限（`expires_at`）のある措置は、期限が来たら `revert` を書いて終わらせる。** `deadline-runner` が 1 分ごとに、期限を過ぎて取り消しのない措置を拾い、`applyModerationAction` で `revert`（自動）を書く。あとは、異議が通った時と同じ道を通る。誤った措置の率（異議で取り消された措置）には数えない（2026-12-24 に足した。前は、期限の欄だけがあり、終わらせる者がいなかった。使い捨てのモデルで確かめた）。
+  - 対象を直接、公開に戻すことはしない。ほかの措置が残っていても、戻ってしまう。
+  - 状態を求める時に期限も見る、だけでは足りない。期限が来ただけでは何も届かず、求め直すきっかけがない。
 - 本人に措置と理由の種類を知らせ（[messaging.md](messaging.md) の 9.1 節の `ts.action_notice`）、異議の操作を出す。
-- 異議は、元の判定と別の審査員が 72 時間以内に判定する。認容なら措置を取り消す措置（`revert`）を書いて戻す。
+- 異議は、元の判定と別の審査員が 72 時間以内に判定する。認容なら措置を取り消す措置（`revert`）を書く。ほかに生きている措置がなければ、対象が戻る。
+
+> 2026-12-24 の注記：前は、措置を対象の状態だけで表していた。同じリスティングに措置が 2 件付くと、1 件の異議が通った時に、もう 1 件が効いているのに公開へ戻った（使い捨てのモデルで確かめた）。
 
 ### 5.6 同期の検査の辞書と一覧
 
@@ -350,7 +357,8 @@ stateDiagram-v2
 | `ml-inference` の停止・遅れ | 点がない | 式の点だけで判定（7.2 節）。偽のリスティングの点は公開の後の審査 |
 | 審査の待ち行列の溢れ（繁忙期、事件） | 期限を超える | 期限の 80% で警告、Ops と応援の手順（runbooks）。`booking_hold` の期限切れの前に、判定が出なければホストの判定に任せる（T&S の断りをしない）ことを既定にする |
 | 安全の窓口の電話の障害 | S1 を受けられない | アプリの緊急のボタンは 110・119 を先に出すので、緊急の番号への案内は止まらない。予備の電話の提供者に切り替える（runbooks） |
-| 規則の誤り（`hold` の急増） | 予約が止まる | 規則を前の `rules_version` に戻す（束のバージョンを切り替える）。影の評価を通していない規則は `active` にできない |
+| 規則の誤り（`hold` の急増） | 予約が止まる | 規則を前の `rules_version` に戻す（バンドルのバージョンを切り替える）。影の評価を通していない規則は `active` にできない |
+| `deadline-runner` の停止 | 期限の来た措置が、終わらない | 再開で拾う。止まっていた時間だけ、措置が長く効く |
 | 誤った措置 | 正しい利用者の停止 | 異議と取り消しの措置。措置の取り消しの率を見張る |
 
 ## 15. 上限
@@ -359,7 +367,7 @@ stateDiagram-v2
 | --- | --- |
 | 予約の時の判定 | 150ms（超えたら決定的な一致だけで判定し、後から評価して `allow` でなければ `review`） |
 | 同時の有効な仮押さえ | 1 ゲスト・1 端末・1 支払いの手段で 2 件 |
-| 規則 | 束に 500 本 |
+| 規則 | バンドルに 500 本 |
 | 通報 | 1 人 1 日 20 件 |
 | 異議 | 1 つの措置に 1 回 |
 | 新しいホストの送金の待ち | 最初の 3 件、各予約のチェックアウトの後 24 時間まで（ledger-and-payouts の領域） |
@@ -372,6 +380,7 @@ stateDiagram-v2
 | Aurora content `rule_evaluations`（`id`、`decision_point`、`subject`、`rules_version`、`matched`、`outcome`、`facts_snapshot`（ID・点・数だけ）、`at`） | 評価の記録 | 5 |
 | Aurora content `ts_cases`（`id`、`queue`、`subject_type`、`subject_id`、`priority`、`due_at`、`assignee`、`state`、`evidence_refs`） | 案件 | 5.4 |
 | Aurora content `moderation_actions`（`id`、`subject`、`kind`、`basis`（規則のバージョン、点、判定、基準のコード）、`reviewer`、`applied_at`、`reverted_by`） | 措置 | 5.5 |
+| Aurora core `applied_measures`（`action_id`、対象、種類、`applied_at`、`ended_at`） | core に当てた措置。1 件 1 行 | 5.5 |
 | Aurora content `appeals`（`action_id` 一意、`body`、`reviewer`、`decision`、`decided_at`） | 異議 | 5.5 |
 | Aurora content `safety_incidents`（`id`、`severity`、`state`、`reservation_id`、`reporter`、`channel`、`acknowledged_at`、`mitigation_started_at`、`resolved_at`、`notes`）、`rebooking_records`。安全の担当の役割だけの RLS | 安全の事故 | 10 |
 | Aurora content `policy_acknowledgements`（`user_id`、`policy`、`policy_version`、`at`） | 方針への同意 | 11 |
@@ -384,7 +393,7 @@ stateDiagram-v2
 
 | ID | 性質・試験 |
 | --- | --- |
-| PROP-TS-001 | 任意の事実と規則の束で、`block` に当たる規則は完全な一致の事実だけでできている（束を作る時の検査が拒む） |
+| PROP-TS-001 | 任意の事実と規則のバンドルで、`block` に当たる規則は完全な一致の事実だけでできている（バンドルを作る時の検査が拒む） |
 | PROP-TS-002 | 予約・リスティング・アカウントの状態の変化のうち T&S が起こしたものは、すべて先に `moderation_actions` の行がある（措置の関数を通らない経路がない） |
 | PROP-TS-003 | 同じ事実と同じ `rules_version` なら、評価の結果は同じ（再現） |
 | PROP-TS-004 | パーティーの危険の点は、許した特徴の一覧の外の入力に依らない（一覧の外の欄を変えても点が変わらない）。点は加点の特徴について単調 |
@@ -392,7 +401,9 @@ stateDiagram-v2
 | PROP-TS-006 | `hold` の予約は即時予約で確定しない（`requested` を経る）。T&S の断りは `moderation_actions` の後にだけ起きる |
 | PROP-TS-007 | 確定の前の予約の画面・API・通知・審査の画面（差別と安全の案件の外）に、ゲストの顔の写真が出ない（[quality.md](../quality.md) の 2.2.1 節 H） |
 | PROP-TS-008 | 安全の事故の S1 の案件は、期限の超過で必ず上げられる（仮想の時計） |
-| 表駆動 | 5.2 節の結果の意味、5.3 節の規則の束（当たる例と当たらない例）、11 節の断りの率の見張りの条件 |
+| PROP-TS-009 | 2 件以上の措置とその取り消しを、任意の順で当てる（取り消しが先に届く場合を含む）。生きている措置が 1 件でもある間、リスティングは `suspended`、アカウントは停止のまま。1 件もなくなったら、リスティングは止まる前の状態に戻る |
+| PROP-TS-010 | 期限のある措置は、期限を過ぎたら必ず終わる（仮想の時計。`deadline-runner` の停止と再開、異議と同時の場合を混ぜる）。ほかの措置が生きている間は、対象は止まったままである |
+| 表駆動 | 5.2 節の結果の意味、5.3 節の規則のバンドル（当たる例と当たらない例）、11 節の断りの率の見張りの条件 |
 | 試験のベクトル | 7.1 節の例（1.00 と 0.05） |
 | 評価の集まり | 3 節の基準、公平さの比（[quality.md](../quality.md) の 2.2.1 節 I） |
 | 演習 | 安全の窓口の S1 の訓練（月 1 回、runbooks） |
@@ -401,9 +412,9 @@ stateDiagram-v2
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E16 | `rules-engine` | 規則の言語（Mercari の題材の形）、束、影の評価、承認、判定の点（5 節） |
+| E16 | `rules-engine` | 規則の言語（Mercari の題材の形）、バンドル、影の評価、承認、判定の点（5 節） |
 | E16 | `risk-scores` | 不正・偽のリスティング・乗っ取りの点（規則の式から）、パーティーの危険の点 v1（6、7 節） |
-| E16 | `review-queues-and-actions` | 待ち行列、期限、`moderation_actions`、異議（5.4、5.5 節） |
+| E16 | `review-queues-and-actions` | 待ち行列、期限、`moderation_actions`、措置の期限（PROP-TS-010）、異議（5.4、5.5 節） |
 | E16 | `booking-hold-routing` | `hold` のリクエストへの回し、`ts_decline`（booking-and-holds の領域と合わせる。5.2 節） |
 | E16 | `fake-listing-detection` | 信号、報告の後の措置の保留（8 節。待ちは E12 の `payout-holds`） |
 | E16 | `party-prevention` | 点 v1、催しの窓、`step_up` の同意（7 節） |

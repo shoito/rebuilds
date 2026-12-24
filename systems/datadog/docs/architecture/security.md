@@ -7,7 +7,7 @@
 | [0056](../decisions/0056-encryption-keys-and-secrets.md) | 転送中は TLS 1.2 以上（取り込みとクエリの内部の経路を含む）。保存時は、データの種類ごと・リージョンごとのカスタマー管理の KMS の鍵（テレメトリー、アーカイブ、MSK、Aurora、監査、秘密、キャッシュ）。S3 はバケットキー。インスタンスの NVMe はハードウェアの暗号化に任せ、ヘッドのチェックポイントは S3 の鍵で守る。組織ごとの鍵（BYOK）は MVP で持たない。アプリの秘密（Webhook の署名、通知の連携の資格、マスクの HMAC の鍵）は、鍵の ID つきで 2 つを並べて回す |
 | [0057](../decisions/0057-data-lifecycle-and-deletion-framework.md) | 保持の期間は `retention_policies` の 1 つの表で持ち、`compactor` がカタログを先に「削除中」にしてから消す。解約は 30 日の猶予の後に `tenant_id` の接頭辞ごと消し、S3 の古いバージョン（7 日）と大阪の写しを含めて消えたことを確かめて記録する。個人のデータの削除の請求は墓標と書き直し（[ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md)）で、期限は法務の L5 の後。法的な保全は組織の単位で削除を止める |
 | [0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md) | 取り込みの送り手（エージェント、OTLP）は信頼しない。取り込みのキーは書き込みだけで読めず、漏れたときの被害を「データの注入と量の消費」に限る。外への送信（通知、Webhook、オンコールの連携）は egress のサブネットの専用の送信の部品だけから出し、SSRF を拒む。社内の運用者は、利用者のテレメトリーを日常の権限で読めず、読むときは組織の許可（サポートの許可）と JIT と監査の 3 つを要る |
-| [0067](../decisions/0067-org-data-export.md) | 組織の設定とテレメトリーの書き出しを 1 つの非同期の作業で持つ。設定は公開 API と同じ JSON の束、テレメトリーは信号・期間・条件を選んで Parquet と JSON Lines で書き、同じクエリの経路とデータのアクセスの制限を通す。権限は管理者だけ、結果は 7 日で消す |
+| [0067](../decisions/0067-org-data-export.md) | 組織の設定とテレメトリーの書き出しを 1 つの非同期の作業で持つ。設定は公開 API と同じ JSON のバンドル、テレメトリーは信号・期間・条件を選んで Parquet と JSON Lines で書き、同じクエリの経路とデータのアクセスの制限を通す。権限は管理者だけ、結果は 7 日で消す |
 
 前提：組織とセルと鍵の先頭の `tenant_id`（[ADR-0003](../decisions/0003-tenancy-cells-and-isolation.md)）、データのアクセスの制限（[ADR-0051](../decisions/0051-roles-permissions-and-data-access-restrictions.md)）、キーの形式と失効（[ADR-0015](../decisions/0015-key-format-validation-and-revocation.md)）、PII のマスク（[ADR-0031](../decisions/0031-pii-scrubbing-before-routing.md)）、保持の層（[ADR-0009](../decisions/0009-retention-tiers-on-s3.md)）。アカウントとネットワークは [infrastructure.md](infrastructure.md)、利用者に見せる監査ログは [tenancy-and-rbac.md](tenancy-and-rbac.md) の 8 節にある。
 
@@ -124,15 +124,15 @@ MVP の連携は、外への通知（メール、チャットの受信の Webhoo
 | 脅威 | 対策 |
 | --- | --- |
 | 通知の先が乗っ取られ、アラートの本文から利用者のデータが漏れる | 本文の既定は、モニターの名前・状態・値・リンク。ログの抜粋を入れるかは**法務の確認待ち：L2**。本文の変数はモニターの評価の主体の制限の中だけ |
-| Webhook の宛先で内部の網を狙う（SSRF） | `notifier` は egress のサブネットだけで動き、VPC エンドポイント・内部への経路を持たない。送信の直前に名前を引き、私的・リンクローカル・メタデータのアドレスへの接続を拒む（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
+| Webhook の宛先で内部のネットワークを狙う（SSRF） | `notifier` は egress のサブネットだけで動き、VPC エンドポイント・内部への経路を持たない。送信の直前に名前を引き、私的・リンクローカル・メタデータのアドレスへの接続を拒む（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
 | 連携の資格（チャットの Webhook の URL、オンコールの連携の鍵）の漏えい | Aurora に、`kms-secrets` での封筒の暗号化で持つ。画面とログに出さない（末尾 4 文字だけ）。`notifier` だけが復号できる |
 | 偽の解決の同期（受信） | オンコールのサービスからの受信は、連携ごとの秘密の署名を確かめる。受けるのはインシデントの状態の変更だけ |
 | Webhook を受ける利用者が、本システムを名乗る偽物を受ける | `<Brand>-Signature`（HMAC-SHA256、時刻つき）で署名する（[notifications-and-integrations.md](notifications-and-integrations.md)） |
 
-### 3.6 社内の運用者と供給網
+### 3.6 社内の運用者とサプライチェーン
 
 - 運用者のアクセスは 8 節。
-- 供給網：依存の固定、SBOM、脆弱性の走査、本家の実装と汎用の時系列・ログのデータベースの依存の禁止（[ADR-0001](../decisions/0001-platform-and-stack.md)）。CI は GitHub Actions の OIDC で長い期限の鍵を持たない。エージェントの署名の鍵は release のアカウントで 2 人の承認（[delivery.md](delivery.md) の 5 節）。
+- サプライチェーン：依存の固定、SBOM、脆弱性の走査、本家の実装と汎用の時系列・ログのデータベースの依存の禁止（[ADR-0001](../decisions/0001-platform-and-stack.md)）。CI は GitHub Actions の OIDC で長い期限の鍵を持たない。エージェントの署名の鍵は release のアカウントで 2 人の承認（[delivery.md](delivery.md) の 5 節）。
 
 ## 4. 暗号化と鍵
 
@@ -209,16 +209,21 @@ ADR-0057。
 stateDiagram-v2
     [*] --> active
     active --> suspended: 解約の申し出・未払い
-    suspended --> active: 取り消し（猶予の中）
-    suspended --> purging: 猶予（30 日、仮）の後
+    suspended --> active: 止める理由が 1 つも残っていない（取り消し・支払い）
+    suspended --> purging: 残っている理由の猶予（30 日、仮）が全部過ぎた
     purging --> purged: すべての置き場所で消えたことを確かめた
     purged --> [*]
 ```
 
 - `suspended`：取り込みを 403 にし、画面は管理者だけが入れる（書き出しのため）。モニターの評価と通知を止める。
+- **止める理由（解約の申し出、未払い）は、1 件ずつ別の行で持つ**（`tenant_suspensions`）。支払いは未払いの行だけを、取り消しは解約の申し出の行だけを終わらせる。残っている行がある間は `active` に戻さない。
+- **猶予は、理由ごとに数える。消し始めるのは、残っている理由の猶予が全部過ぎた後。** 未払いの 29 日目に解約を申し出た組織も、申し出から 30 日は書き出せる。未払いの請求がいくつあっても、未払いの猶予はいちばん古い請求から数える（請求のたびに延びないように）。
+- 計画外のリージョンの切り替えの後は、管理者へもう一度知らせ、7 日は消さない。直前の取り消しが、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の対処 2。2026-12-24 に足した）。
 - `purging`：`tenant-purge` の作業が、置き場所ごとに消す：S3 の `<cell>/<tenant_id>/` の接頭辞（東京・大阪、すべての区分）、Aurora の行（`tenant_id` で）、Valkey の鍵、MSK（24 時間の保持で自然に消えるのを待つ）。キャッシュの世代の番号を上げる。
 - `purged`：S3 の古いバージョンが消える 7 日の後に、接頭辞の一覧が空であること（東京・大阪）、Aurora の行が 0 であることを確かめ、確かめの記録（数だけ）を本システムの監査に残す。
 - 猶予の期間、S3 の古いバージョンを含めた消去の期限の約束は**法務の確認待ち：L5・L7**。
+
+> 2026-12-24 の注記：前は、2 つの理由が 1 つの状態と 1 つの起点（`suspended_at`）を共有していた。未払いの 29 日目に解約を申し出ると、次の日に消し始めた。最後の請求を払うと、解約の申し出も消えた（使い捨てのモデルで確かめた）。
 
 ### 5.4 個人のデータの削除の請求
 
@@ -239,7 +244,7 @@ stateDiagram-v2
 
 | 種類 | 中身 | 形 |
 | --- | --- | --- |
-| 設定の束 | ダッシュボード（今のバージョン）、モニター、ダウンタイム、SLO、ログのパイプライン・索引・ログから作るメトリクス、テールサンプリングの規則、クエリに残すタグ、チーム・役割・データセット、通知の宛先の名前 | 公開 API と同じ JSON（同じ Zod のスキーマ）の ZIP と `manifest.json`。公開 API にそのまま戻せる |
+| 設定のバンドル | ダッシュボード（今のバージョン）、モニター、ダウンタイム、SLO、ログのパイプライン・索引・ログから作るメトリクス、テールサンプリングの規則、クエリに残すタグ、チーム・役割・データセット、通知の宛先の名前 | 公開 API と同じ JSON（同じ Zod のスキーマ）の ZIP と `manifest.json`。公開 API にそのまま戻せる |
 | メトリクス | 選んだ指標・条件・期間・解像度（生・1 分・1 時間のうち保持の層に残るもの） | Parquet（時刻、指標、タグの組、合計・個数・最小・最大・最後、分布は指数のヒストグラムの区間） |
 | ログ・スパン | 選んだ索引・条件・期間（アーカイブを含む） | 検索の API と同じ属性の形の JSON Lines（gzip） |
 
@@ -317,7 +322,8 @@ ADR-0058。
 | 結合 | 取り込みのキーで読み出しの API を呼ぶと 401。シークレットスキャンの通報で、取り込みのキーは 24 時間の後、アプリケーションキーはすぐに失効する | `REQ-SEC-*` |
 | 性質ベース | 任意の組織の列で、読み手がブロックの頭の `tenant_id` と要求の `tenant_id` の違いを必ず拒む | `PROP-SEC-001` |
 | 解約 | 縮めた規模で、組織の解約から `purged` までに、東京・大阪のすべての接頭辞と Aurora の行が 0 になる | `PROP-SEC-002` |
-| 書き出し | 任意の組織・役割の制限・削除の請求の列で、書き出しの中身が、同じ人の同じ条件の検索・クエリの結果と一致し、制限の外・墓標・他の組織の行が入らない。設定の束を空の組織に戻すと同じ定義になり、秘密が入らない（5.6 節） | `PROP-SEC-003` |
+| 性質ベース | 任意の未払い・支払い・解約の申し出・取り消し・日付の進みの列で、理由が残る組織は開かず、残らない組織は閉じたままにならない。残っている理由のどれかの猶予の中では消し始めず、全部過ぎたら消し始める | `PROP-SEC-004` |
+| 書き出し | 任意の組織・役割の制限・削除の請求の列で、書き出しの中身が、同じ人の同じ条件の検索・クエリの結果と一致し、制限の外・墓標・他の組織の行が入らない。設定のバンドルを空の組織に戻すと同じ定義になり、秘密が入らない（5.6 節） | `PROP-SEC-003` |
 | SSRF | 私的・リンクローカル・メタデータのアドレス、DNS の再結合、リダイレクトで内部へ向ける Webhook を拒む（試験のベクトル） | `REQ-SEC-*` |
 
 ## 12. Story の候補
@@ -332,7 +338,7 @@ ADR-0058。
 | E8 | `egress-ssrf-guard` | 3.5 節（notifications-and-integrations と共同） |
 | E11 | `support-access-grants` | 8 節のサポートの許可の画面と監査 |
 | E13 | `tenant-purge` | 5.3 節。猶予と期限は法務：L5・L7 |
-| E13 | `org-data-export` | 5.6 節の設定の束とテレメトリーの書き出し（[ADR-0067](../decisions/0067-org-data-export.md)）。設定とテレメトリーの両方を MVP に入れる（2026-10-25 の PM の判断）。猶予の約束は法務：L5・L7 |
+| E13 | `org-data-export` | 5.6 節の設定のバンドルとテレメトリーの書き出し（[ADR-0067](../decisions/0067-org-data-export.md)）。設定とテレメトリーの両方を MVP に入れる（2026-10-25 の PM の判断）。猶予の約束は法務：L5・L7 |
 | E13 | `legal-hold` | 5.5 節。範囲は法務：L6 |
 | E13 | `pentest-external` | 9 節 |
 
@@ -379,7 +385,8 @@ ADR-0058。
 | 表・置き場所 | 中身 | 節 |
 | --- | --- | --- |
 | `retention_policies`（保守のスキーマ） | データの種類、既定、選べる値、法務の確認の状態 | 5.1 |
-| `tenants` に足す列 | `lifecycle_state`（`active`・`suspended`・`purging`・`purged`）、`suspended_at`、`legal_hold` | 5.3、5.5 |
+| `tenants` に足す列 | `lifecycle_state`（`active`・`suspended`・`purging`・`purged`）、`purge_after`、`legal_hold` | 5.3、5.5 |
+| `tenant_suspensions` | 止める理由。1 件 1 行。種類、始まり、猶予の終わり、終わった時刻 | 5.3 |
 | `tenant_purge_runs` | 置き場所ごとの消去と確かめの結果（数だけ） | 5.3 |
 | `support_access_grants` | 組織、許可した人、期限、範囲 | 8 |
 | `operator_access_log` | 運用者、組織、操作、JIT の ID、理由のコード | 7、8 |

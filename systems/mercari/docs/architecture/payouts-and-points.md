@@ -66,12 +66,19 @@
 
 - 口座の番号と名義は、ledger の `bank_accounts` の表に封筒の暗号化の列で置く。鍵は利用者ごとの口座の金庫の鍵（ledger の `vault_keys`、`kms-vault-bank` で包む）で、復号は `payouts` のサービスの役割だけが、振込の依頼の時に行う（[security.md](security.md) の 5 節、[ADR-0069](../decisions/0069-key-layout-and-vault-envelope-encryption.md)）。行は本人の FORCE RLS。画面には下 4 桁と金融機関の名前だけを出す。同じ口座の多くのアカウントの検出には `bank_account_hmac` を使う。運用者が全桁を見るのは `vault.reveal_bank`（2 人目の承認）だけ（[ADR-0070](../decisions/0070-operator-access-vault-reveal-and-audit.md)）。
 - 提携銀行が口座の名義の照会を API で持つなら、登録の時に照会する（**未検証**。選定で確かめる）。持たなければ、最初の振込の結果（名義の不一致の不能）で確かめる。
-- 1 人の口座は 1 つ（MVP）。変更は新しい口座の登録で、古い口座を `replaced` にする。
+- 1 人の口座は 1 つ（MVP）。変更は新しい口座の登録で、古い口座を `replaced` にする（順は 4.2 節）。
 
 ### 4.2 変更の後の待ち
 
 - 口座の登録・変更と振込の申請は「大事な操作」で、直近 10 分の強い確認を求める。新しい端末での SMS のログイン、回復、電話番号・メール・口座の変更から 72 時間は、振込の申請を受け付けても実行しない（accounts-and-devices の領域の [ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)）。
-- `identity` が `account_holds` を書き、`payouts` はまとめの前に `payoutHoldUntil(user)` を読む。待ちの終わりの前の申請は `requested` のまま次のまとめに回す。
+- `identity` が `account_holds` を書く。`payouts` は、まとめる申請を拾った後に `payoutHoldUntil(user)` を読み、待ちの終わりの前の申請は `requested` のまま次のまとめに回す。先に読むと、読んだ後に替わった口座への申請を拾う。
+- **口座は、次の順に替える。** 口座は ledger、セッションと待ちは core にあり、1 つのトランザクションでは書けない（2026-12-24 に改めた）。
+  1. 新しい口座を `pending` で書く。どこからも使わない。
+  2. `identity` が、core の 1 つのトランザクションで、セッションが生きていることを見て、待ち（`account_holds` の `bank_changed`）を書く。セッションが終わっていれば、口座の行を消して断る。
+  3. まだ `pending` なら、前の口座を `replaced` に、新しい口座を `active` にする。`pending` の行がなければ断る。
+- 途中で止まったら、同じ要求の再送が 2 から続ける。1 時間たった `pending` は消す。この順でないと、待ちのないまま新しい口座へ振り込む順と、錠を解いた後に届いた口座が有効になる順がある（使い捨てのモデルで確かめた）。
+- **錠を解く前に頼まれた申請は、送らない。** アカウントに錠がある間は、待ちに終わりがない。錠を解いた後のまとめでは、最後に解いた時刻（`payoutHoldUntil(user)` が一緒に返す）より前の `requested_at` の申請を `cancelled` にし、額を元のロットへ戻す。`requested_at` には、ledger に書いた時刻ではなく、`identity` がセッションを確かめた時刻を入れる。書いた時刻では、錠を解いた後に届いた申請を、解く前のものと見分けられない（2026-12-24 に足した）。錠がかかった事象（`account.status_changed`）を受けた時にも、`requested` の申請を同じように取り消す。お金を早く戻すためで、事象が遅れても、まとめの前の確かめが止める。
+- まとめの前に確かめた直後に錠がかかると、その回の振込は出る。30 分に 1 回、確かめてから銀行に頼むまでの数十秒である。
 - この待ちは本人の操作に結び付く決まった待ちで、T&S・運用の判断で止める `payout_blocks`（10 節）とは別に持つ。
 
 ### 4.3 使えない状態
@@ -89,7 +96,7 @@
 | 1 人の同時の申請 | 1 件（前の申請が `settled`・`failed` になるまで次を受けない） | 本システムの値 |
 | 申請の取り消し | まとめの前（`requested`）だけ | — |
 | 振り込める額 | `seller_proceeds` ＋ `user_balance` の残高。保留中（`seller_proceeds_held`）と引き当て中は除く | ADR-0003 |
-| 止める条件（申請は受け付けて実行を待つ） | `payoutHoldUntil(user)` の待ち、`chargeback_receivable` の残りがある、`payout_blocks` がある、`ops.payouts_enabled` が偽 | 4.2 節、10 節、ADR-0032、ADR-0067 |
+| 止める条件（申請は受け付けて実行を待つ） | `payoutHoldUntil(user)` の待ち（錠がある間を含む）、`chargeback_receivable` の残りがある、`payout_blocks` がある、`ops.payouts_enabled` が偽 | 4.2 節、10 節、ADR-0032、ADR-0067 |
 | 申請を受け付けない条件 | 口座がない・`unusable`、残高が足りない、強い確認がない | 4 節 |
 | 1 回・1 か月の上限（本人確認の水準ごと） | `legal.payout_limit_yen.{level}`、`legal.payout_monthly_limit_yen.{level}`（[identity-verification.md](identity-verification.md) の 5 節） | **法務の確認待ち（L2）** |
 
@@ -101,7 +108,7 @@
 ```mermaid
 stateDiagram-v2
     [*] --> requested: 申請（payout_request の仕訳）
-    requested --> cancelled: 利用者の取り消し（まとめの前）
+    requested --> cancelled: 利用者の取り消し（まとめの前）か、錠を解く前の申請
     requested --> batched: まとめ
     batched --> submitted: 銀行へ依頼
     submitted --> unknown: 時間切れ・5xx
@@ -158,6 +165,7 @@ sequenceDiagram
 ```
 
 - 依頼の番号（`bank_request_ref`、20 文字）は、まとめの行に先に保存してから依頼する。再送は同じ番号を使う。
+- まとめの行を書いた後、依頼の前に止まったもの（`created` のまま）も、30 分ごとの照会で拾う。銀行が「受け付けていない」と答えたら、同じ依頼の番号で出す。拾わないと、中の申請は `batched` のまま残り、売り手は次の申請もできない（1 人 1 件）。
 - 申請ごとの参照の番号（`payout_ref`、20 文字：`PO` ＋ 日付 6 桁 ＋ 連番 12 桁）を、総合振込のデータの EDI 情報に載せる。銀行の明細の取り込みで、出金と組戻しをこの番号で突き合わせる（[ledger-and-proceeds.md](ledger-and-proceeds.md) の 9.1 節の E3）。
 - **結果が不明なときは再依頼しない**。照会で受付を確かめる。照会でも分からなければ、Ops の確認に回す（二重の振込を防ぐことを優先する）。
 - 振込の依頼人の名前は `<Brand>`（全銀の使用文字に変換）。
@@ -205,16 +213,24 @@ sequenceDiagram
 
 - `purchaseListing` で先着の印を取った試行だけが、DB の前に `reserve`（冪等キー `(purchase_attempt, <id>, reserve)`）を `ledger` に同期で依頼する（[transactions-and-state-machine.md](transactions-and-state-machine.md) の 5.1 節）。足りなければ 402。
 - 購入が失敗（0 行、409）したら、`reserve_release` で戻す。応答を失った場合は、取引に結び付かない引き当てを照合（T5）が 15 分で戻す。
-- 取引の作成（コミット）の後、`ledger` が `transaction.created` を受け、`hold_balance`（`balance_reserved` → `escrow`、冪等キー `(transaction, <id>, hold_balance)`）を書く。
+- 取引を `created` で書いた（コミットした）後、`transactions` が `ledger` に `hold_balance`（`balance_reserved` → `escrow`、冪等キー `(transaction, <id>, hold_balance)`）を同期で依頼する。取引は、答えを得るまで先に進まない。
+
+| `hold_balance` の答え | 取引 |
+| --- | --- |
+| 移した（前に移していた場合を含む） | 全額が残高なら `payment_succeeded`（手段 `balance`）で `paid`。残りがあれば、ここで初めてカード・コンビニ払いを依頼し、その確定で `paid` |
+| 引き当てがない（もう戻した） | `payment_failed` で `cancelled`。出品は販売中に戻り、買い手は買い直す |
+| 答えがない | `created` のまま。支払いの期限（作成から 30 分。コンビニ払いは 3 日目の終わり）の処理が、同じ冪等キーで聞き直す |
+
+- `ledger` は、`balance_reservations` が `reserved` のときだけ預かりへ移す。`released` からは移さない。`reserve` の冪等の答えが「前に引き当てた」でも、その引き当ては購入の失敗や T5 がもう戻しているかもしれない。取引を先に `paid` にすると、預かりが空のまま売り手が発送し、払うお金がない。
+- 支払いの前に取引が終わったら（`transaction.cancelled`・`payment_expired`）、`ledger` は残高の分を買い手に戻す。預かりへ移していれば refund、`reserved` のままなら `reserve_release` を書く。どちらも引き当ての行をロックして書くので、後から `hold_balance` が来ても移らない。
 - 新しい端末の最初の 24 時間の、売上金・残高・ポイントでの 1 万円以上の購入は、強い確認を求める（[ADR-0067](../decisions/0067-account-takeover-step-up-and-payout-holds.md)）。確認は `purchaseListing` の前に app-api が求め、購入の経路は増やさない。
-- 全額が残高で賄えるとき、`purchaseListing` は取引を `created` で挿入し、同じトランザクションで `payment_succeeded`（手段 `balance`）の事象を通して `paid` にする。カードの分があるときは、カードの確定（`hold_psp`）を待って `paid`。
 
 ### 7.3 例：価格 5,000 円、ポイント 800、売上金 3,000、残りをカード
 
 | 段 | 仕訳 | 額 |
 | --- | --- | --- |
 | 引き当て | `reserve`：ポイントのロット L1（期限 11/30）500、L2（期限なし）300、売上金のロット A 3,000 / `balance_reserved` 3,800 | 3,800 |
-| 取引の作成 | `hold_balance`：`balance_reserved` 3,800 / `escrow:T2` 3,800 | 3,800 |
+| 取引の作成の後 | `hold_balance`：`balance_reserved` 3,800 / `escrow:T2` 3,800。移せてからカードを依頼する | 3,800 |
 | カードの確定 | `hold_psp`：`psp_receivable` 1,200 / `escrow:T2` 1,200 | 1,200 |
 | （取り消しの場合）refund | `escrow:T2` 5,000 / `psp_receivable` 1,200、`balance_reserved` 3,800。続けて `reserve_release`：`balance_reserved` 3,800 / L1 500、L2 300、A 3,000 | 5,000 |
 
@@ -248,6 +264,7 @@ sequenceDiagram
 
 - [ledger-and-proceeds.md](ledger-and-proceeds.md) の 6.3 節の `auto_payout` は、5.1 節の申請と同じ関数で、理由 `expiry_auto_payout` の申請を作る。1 人の同時の申請の規則（1 件）は守り、進行中の申請があれば次の日に回す。
 - 4.2 節の待ちと、`payout_blocks` は自動の振込にも効く。止められた自動の振込は、扱いの回数を数えない。
+- アカウントに錠がある間は、自動の振込の申請を作らず、次の日に回す。乗っ取った者が登録した口座を、申請が覚えてしまうためである。
 
 ## 10. 振込の止め方
 
@@ -256,6 +273,7 @@ sequenceDiagram
 | `ops.payouts_enabled` | Ops | 全体のまとめを止める（申請は受け付ける） |
 | `payout_blocks`（利用者ごと、理由、期限） | T&S の規則・運用者 | その利用者の申請とまとめを止める |
 | 口座・電話番号・メールの変更、新しい端末の SMS のログイン、回復の後の待ち | `identity`（`payoutHoldUntil`。ADR-0067） | 72 時間 |
+| アカウントの錠（`locked_at`） | 本人（「これは私ではない」）、T&S の審査員 | 解くまで。解く前の申請は、解いた後も送らない（4.2 節） |
 | `chargeback_receivable` の残り | 自動 | 残りが 0 になるまで |
 | 台帳の不変条件の違反 | 自動（第 2 段の照合） | 全体（[runbooks/](../runbooks/README.md) の `ledger-invariant-breach.md`） |
 
@@ -270,7 +288,7 @@ sequenceDiagram
 | 払出口座の残高の不足 | 依頼できない | まとめずに page。人が資金を移す |
 | 結果の照会の遅れ | `accepted` が長い | 30 分ごとに照会。2 営業日を超えたらチケット |
 | 銀行の明細の取り込みの遅れ | 照合の遅れ | 第 3 段の照合が 2 営業日の猶予の後にチケット |
-| ledger の停止 | 申請・仕訳が書けない | 申請の API は 503（残高を確かめられないので受けない） |
+| ledger の停止 | 申請・仕訳が書けない | 申請の API は 503（残高を確かめられないので受けない）。残高を使う購入も 503。取引を書いた後で止まったものは `created` のままで、期限の処理が聞き直す |
 
 ## 12. 上限
 
@@ -292,7 +310,7 @@ sequenceDiagram
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `bank_accounts`（ledger、本人の RLS） | 金融機関・支店のコード、預金種目、口座番号と名義（封筒の暗号化）、下 4 桁、`bank_account_hmac`、状態（`active`・`unusable`・`replaced`）、登録の時刻 | `(owner_id, id)`、部分一意 `(owner_id) WHERE status = 'active'` | 4 |
+| `bank_accounts`（ledger、本人の RLS） | 金融機関・支店のコード、預金種目、口座番号と名義（封筒の暗号化）、下 4 桁、`bank_account_hmac`、状態（`pending`・`active`・`unusable`・`replaced`）、登録の時刻 | `(owner_id, id)`、部分一意 `(owner_id) WHERE status = 'active'` | 4 |
 | `bank_master`（ledger、設定） | 金融機関・支店のコードと名前 | `(bank_code, branch_code)` | 4.1 |
 | `bank_calendar`（ledger、設定） | 銀行の営業日 | `day` | 6.1 |
 | `payouts`（ledger、本人の RLS） | 利用者、口座、申請の額、振り込む額、手数料、状態、理由（`user`・`expiry_auto_payout`）、`payout_ref`、まとめ、不能の理由のコード | `id`、一意 `payout_ref`、部分一意 `(owner_id) WHERE status IN ('requested','batched','submitted','unknown','accepted')` | 5、6 |
@@ -307,11 +325,12 @@ sequenceDiagram
 
 ## 14. テスト
 
-- **PROP-PAYOUT-001（二重の振込なし）**：任意の銀行の応答（時間切れ、5xx、重複の結果、遅れ）で、1 つの申請の銀行への依頼の成功は 1 回。不明のときに再依頼しない（銀行の模型）。
+- **PROP-PAYOUT-001（二重の振込なし）**：任意の銀行の応答（時間切れ、5xx、重複の結果、遅れ）と、どの段での処理の停止でも、1 つの申請の銀行への依頼の成功は 1 回で、依頼しないまま残るまとめがない。不明のときに再依頼しない（銀行の模型）。
 - **PROP-PAYOUT-002（仕訳と状態の一致）**：振込の状態ごとの仕訳の和が、申請の額・振り込んだ額・手数料と一致する。`failed` は手数料ごと戻し、`returned` は振り込んだ額だけ戻す。
-- **PROP-PAYOUT-003（止める条件）**：保留中、`chargeback_receivable` の残り、`payout_blocks`、`payoutHoldUntil(user)` の待ちの間に、振込の依頼が出ない。
+- **PROP-PAYOUT-003（止める条件）**：保留中、`chargeback_receivable` の残り、`payout_blocks`、`payoutHoldUntil(user)` の待ちの間に、振込の依頼が出ない（口座の変更が途中で止まる場合と、錠と同時に走る場合を含む）。錠の前と錠の間に作られた申請（期限の後の自動の振込を含む）は、錠を解いた後も依頼に出ない。
 - **PROP-PAYOUT-004（使用の順）**：任意の残高の組み合わせで、購入の引き当ては 7.1 節の順で、ロットの期限の近い順に消す。
 - **PROP-PAYOUT-005（ポイント）**：ポイントは振り込めない。戻しは元のロットへ戻り、期限は短くならない。無効の間に `points_expire` が書かれない。
+- **PROP-PAYOUT-006（引き当てと預かり）**：残高だけの購入と、残高とカード・コンビニ払いの購入で、同じ `Idempotency-Key` の再送、購入の失敗、T5、買い手の取り消し、措置、支払いの期限を任意の順に起こし、`ledger` の答えを失わせる。`paid` の取引には使った額の預かりがあり、支払いの前に終わった取引の分は元の口座に戻っている。
 - **表駆動**：5.1 節の規則、4.3 節の不能の理由、まとめの時刻と銀行の営業日。
 - **試験のベクトル**：全銀の形式のファイルのレコード（文字の変換、桁、合計）。
 - **結合**：6.4 節の 1 日を銀行の模型で回し、第 3 段の照合（E3）まで一致する。
@@ -324,7 +343,7 @@ sequenceDiagram
 | E10 | `bank-accounts` | 4 節 |
 | E10 | `payouts` | 5・6 節（ADR-0038。PROP-PAYOUT-001〜003）。上限は法務：L2 |
 | E10 | `points` | 8 節（ADR-0039。PROP-PAYOUT-005）。法務：L1・L4 |
-| E10 | `pay-with-balance` | 7 節（ADR-0040。PROP-PAYOUT-004）。売上金の使用は法務：L1 |
+| E10 | `pay-with-balance` | 7 節（ADR-0040。PROP-PAYOUT-004・006）。売上金の使用は法務：L1 |
 | E10 | `zengin-file-fallback`（新しい Story の提案） | 6.3 節 |
 
 ## 16. 未解決の問い
@@ -339,6 +358,7 @@ sequenceDiagram
 - **口座の変更などの後の待ち**：72 時間（accounts-and-devices の領域の ADR-0067 に従う）。
 - **ポイント**：ロットの口座、本システムの付与だけ、返金の後の最短 30 日（ADR-0039）。
 - **使用の順**：ポイント → 売上金・残高 → カード・コンビニ払い（ADR-0040）。
+- **預かりに移してから進む**（2026-12-23）：残高を使う取引は、`hold_balance` の答えを得てから `paid` か残りの支払いへ進む（7.2 節）。
 
 ### 持ち越し
 

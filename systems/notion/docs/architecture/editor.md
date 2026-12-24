@@ -112,12 +112,13 @@ packages/ui/          # デザインシステム（Slack と同じ作り）
 
 | キー | 動作 | 1 つのトランザクションに含める操作 |
 | --- | --- | --- |
-| `Enter` | ブロックを分割する。後ろ半分を新しいブロックにする | テキストの削除、新しいブロックの作成、親の `content` への挿入 |
-| 行頭の `Backspace` | 前のブロックと結合する。子は前のブロックの子の末尾へ | テキストの挿入、`content` の移動、ブロックの削除 |
+| `Enter` | ブロックを分割する。後ろ半分を新しいブロックにする | `text.split` |
+| 行頭の `Backspace` | 前のブロックと結合する。子は前のブロックの子の末尾へ | `text.join` |
 | `Tab` / `Shift+Tab` | インデント・戻す | 親の変更（移動） |
 | `Cmd/Ctrl+Shift+↑/↓` | ブロックを上下へ動かす | 移動 |
 | `Cmd/Ctrl+D` | 複製 | 部分木の作成（新しい ID） |
 
+- `Enter` と行頭の `Backspace` で、テキストを消して入れ直さない。入れ直した文字は別の文字になり、2 人が同時に結合すると二重に残る。文字の ID を変えずに移す（[collaboration.md](collaboration.md) の 5.3 節）。
 - 空のリストの項目で `Enter` を押すと、リストを抜けて `paragraph` にする。
 - 日本語の変換（IME）の間は、これらを実行しない。`compositionstart`〜`compositionend` の間と、`isComposing` が真または `keyCode === 229` の `keydown` は無視する（Slack の client.md の 5.1 節と同じ判定）。
 - 取り消し（`Cmd/Ctrl+Z`）は、ページごとに自分のトランザクションの逆の操作を積む。他の人の変更は取り消さない。同時編集と重なったときの逆の操作の作り方は [collaboration.md](collaboration.md) で決める。
@@ -129,7 +130,7 @@ NFR-002（1,000 ブロックのページを、キャッシュなしで p75 1.5 �
 ### 4.1 読み込み
 
 - ページを開いたら、まず RecordCache（SQLite）から読んで描く。同時に API の読み込みを始め、バージョンの新しいものだけを差し替える。本家は、遅い端末では SQLite と API の速い方を使う（[How we sped up Notion in the browser with WASM SQLite](https://www.notion.com/blog/how-we-sped-up-notion-in-the-browser-with-wasm-sqlite)）。これに倣う。
-- API は、ページの中のブロックを文書の順（深さ優先）に区切って返す。最初の区切りは、画面の最初の表示に要る 100 ブロック程度にし、残りを続けて取る。本家の `loadPageChunk` にあたる（[The data model behind Notion's flexibility](https://www.notion.com/blog/data-model-behind-notion)、2026-09-27 に確認）。
+- API は、ページの中のブロックを文書の順（深さ優先）に区切って返す。最初の区切りは、画面の最初の表示に要る 100 ブロック程度にし、残りを続けて取る。本家の `loadPageChunk` にあたる（[The data model behind Notion's flexibility](https://www.notion.com/blog/data-model-behind-notion)、2026-09-27 に確認）。区切りごとに読む時点が違うので、ページの `seq` の決め方は [collaboration.md](collaboration.md) の 8 節に従う。
 - 描画は、最初の区切りが届いた時点で始める。読み込み中の後ろの部分は、高さの見積もりの分だけ場所を取っておく。
 
 ### 4.2 描画の段
@@ -290,7 +291,7 @@ Slack の client.md の 10 節の方針を引き継ぐ。エディタに固有�
 - **構造の変更の読み上げ**：種類の変更、移動、インデントを `aria-live` で短く伝える（例：「見出し 2 に変換」「1 つ上へ移動」）。
 - **ドラッグの代替**：7 節のとおり、キー操作とメニューで同じことができる。
 - **補完とメニュー**：スラッシュコマンド・メンションは combobox のパターン（5 節、9 節）。
-- **その他**：`prefers-reduced-motion` でドラッグと強調のアニメーションを止める。他の人のカーソルの色だけで人を区別しない（名前の札を付ける）。
+- **その他**：`prefers-reduced-motion` でドラッグと強調のアニメーションを止める。他の人のカーソルの色だけで人を区別しない（名前のラベルを付ける）。
 - 手動の確認は、VoiceOver（macOS / iOS）と NVDA で、見出し・リスト・ToDo の作成と移動を行う。
 
 ## 13. 国際化（ja / en）

@@ -13,7 +13,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 結果不明の残り（最古の経過時間） | 15 分以内。24 時間を超えるものは 0 件 | 15 分超で呼び出し。24 時間超は SEV2 | ○ |
 | コネクタの通知の反映 p95 | 5 秒以内（ADR-0014） | 保留が 24 時間を超えたら 1 件でもアラート | |
 | Webhook の最初の配信の遅れ p95（コミット → 送信開始） | 10 秒以内（NFR-006） | 15 分超でチケット、30 分で呼び出し | |
-| 照合の不一致（精算・銀行の明細と台帳） | T+2 営業日で 0 件（NFR-005） | T+1 で残ればチケット、T+2 で呼び出し | ○ |
+| 照合の不一致（精算・銀行の明細と台帳） | T+2 営業日で 0 件（NFR-005） | T+1 で残ればチケット、T+2 で呼び出し。台帳にない売上は、見つけた時点で 1 件でも SEV2 | ○ |
 | 台帳の整合（日次の再計算と集計の差、全口座の合計） | 差 0（ADR-0003） | 1 口座でも SEV2 | ○ |
 | 仮勘定（`suspense:*`）の残高 | 5 営業日以内に 0 | 5 営業日続けばチケット | ○ |
 | DR の複製の遅延（`AuroraGlobalDBRPOLag`、live・Vault） | 10 秒以内 | 10 秒超が 5 分続けば呼び出し | |
@@ -73,8 +73,10 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | outbox の最古の行が 30 秒超 | `relay-backlog.md` | E1 で作成 |
 | MFA を失った利用者からの回復の依頼（本人確認の手順） | `mfa-recovery.md` | E2 で作成 |
 | コネクタの技術的な成功率・承認率の低下、接続先の障害 | `connector-outage.md`（コネクタの切り離しと振り分け） | E3 で作成 |
-| 結果不明の滞留（最古 15 分超、24 時間超） | `unknown-outcome-backlog.md`（接続先への参照番号での確認を含む） | E3 で作成 |
-| 照合の不一致（T+1・T+2） | `reconciliation-break.md` | E4 で作成 |
+| キャプチャ・取り消し・返金の滞留（1 時間超、オーソリの期限の 24 時間前） | `connector-outage.md`（接続先の回復の後に、積み直しで減ることの確認を含む） | E3 で作成 |
+| 結果不明の滞留（最古 15 分超、24 時間超）、`sweeper` の停止 | `unknown-outcome-backlog.md`（接続先への参照番号での確認と、`sweeper` を動かし直す手順を含む） | E3 で作成 |
+| `connector-results` の DLQ に 1 件でも入った | `connector-outage.md`（原因を直してから、キューへ戻す） | E3 で作成 |
+| 照合の不一致（T+1・T+2）、台帳にない売上（見つけた時点） | `reconciliation-break.md` | E4 で作成 |
 | 仮勘定の残高が 5 営業日続く | `suspense-balance.md`（2 人の承認での振替・償却） | E4 で作成 |
 | 台帳の整合の検査の失敗 | `balance-drift.md`（集計の修正と自動入金の停止） | E4 で作成 |
 | 入金の失敗・組戻し・資金返却の増加 | `payout-failure.md`（口座の停止と再入金） | E4 で作成 |
@@ -99,7 +101,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- |
 | [api.md](../architecture/api.md)、[rate-limiting.md](../architecture/rate-limiting.md) | SLO の速いバーンレート、5xx の急増、決済の経路の 429（`rate-limit-override.md`） |
 | [auth-and-keys.md](../architecture/auth-and-keys.md) | API キーの漏洩（`api-key-leak.md`）、MFA の回復（`mfa-recovery.md`） |
-| [payments.md](../architecture/payments.md)、[payment-methods.md](../architecture/payment-methods.md) | 技術的な成功率・承認率（`connector-outage.md`）、結果不明の滞留（`unknown-outcome-backlog.md`） |
+| [payments.md](../architecture/payments.md)、[payment-methods.md](../architecture/payment-methods.md) | 技術的な成功率・承認率、キャプチャなどの滞留（`connector-outage.md`）、結果不明の滞留（`unknown-outcome-backlog.md`） |
 | [disputes.md](../architecture/disputes.md) | 証拠を送れないまま期限が近い（`dispute-submission.md`） |
 | [ledger.md](../architecture/ledger.md) | 台帳の整合（`balance-drift.md`）、仮勘定（`suspense-balance.md`） |
 | [payouts-and-reconciliation.md](../architecture/payouts-and-reconciliation.md) | 照合の不一致（`reconciliation-break.md`）、入金の失敗・遅れ（`payout-failure.md`・`payout-in-transit-delay.md`） |

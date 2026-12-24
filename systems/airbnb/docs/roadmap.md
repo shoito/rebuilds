@@ -180,7 +180,7 @@ E1〜E20 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `ledger-core` | 勘定科目、通貨ごとの仕訳、冪等キー、決着の一意（ADR-0005） |
 | `release-after-check-in` | `payout_release_at`、release、保留への振り替え |
-| `payout-accounts-and-execution` | 送金の口座（vault）、提携銀行の選定、送金の束、失敗の戻し |
+| `payout-accounts-and-execution` | 送金の口座（vault）、提携銀行の選定、送金のバッチ、失敗の戻し |
 | `payout-holds` | 送金の保留と解除（不正、本人確認、損害の請求、口座の変更） |
 | `reconciliation` | 予約と台帳、台帳の内部、3 者の照合（`ledger-ref`） |
 | `tax-remittance` | 税の預かりと納付の仕訳。法務：L4 |

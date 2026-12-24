@@ -7,9 +7,10 @@
 | ADR | 決定 |
 | --- | --- |
 | [0034](../decisions/0034-cold-key-quorum-and-locations.md) | コールドの鍵を 3-of-5 にし、東京 2・大阪 2・その他 1 に置く。1 か所の侵害で署名できず、1 か所を失っても署名できる |
-| [0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を表と値の 1 つの束にし、上から最初に当たる行で決め、最後の行で拒む。束はセキュリティと財務の 2 人が署名し、緩める変更は 24 時間後に有効にする |
-| [0036](../decisions/0036-approver-keys-and-approval-payload.md) | 承認者は会社が配る FIDO2 の鍵で、承認の内容（ID、資産、額、宛先、束の ID、期限 30 分）に署名する。境界が取引の中身と照らす |
+| [0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を表と値の 1 つのバンドルにし、上から最初に当たる行で決め、最後の行で拒む。バンドルはセキュリティと財務の 2 人が署名し、緩める変更は 24 時間待ってから人の操作で有効にする |
+| [0036](../decisions/0036-approver-keys-and-approval-payload.md) | 承認者は会社が配る FIDO2 の鍵で、承認の内容（ID、資産、額、宛先、バンドルの ID、期限 30 分）に署名する。境界が取引の中身と照らす |
 | [0037](../decisions/0037-transfer-routes-and-warm-target.md) | 移し替えの経路を 6 本に固定し、宛先は本システムのウォレットの許可の一覧だけ。ウォームの目標は 2%、最小の移し替えは目標の 10% |
+| [0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md) | 署名した取引は、東京と大阪の両方の記録に書けてから渡す。大阪への切り替えでは、東京を締め出し、記録から出金を戻してから動かす（2026-12-23） |
 
 0038 は空けておく（履行保証暗号資産の額の計算の方式を、法務の L2 の結論の後に起票する）。
 
@@ -20,7 +21,7 @@
 | ウォレットの段（ホット・ウォーム・コールド・履行保証）ごとのアドレスと鍵の管理 | 出金のステートマシン、宛先の許可の一覧（[withdrawals.md](withdrawals.md)） |
 | 鍵の作成と儀式、鍵の材料の分け方と場所、保持者 | 入金のアドレスの払い出しの流れ（deposits の領域）。この領域は導出の根の鍵を持つ |
 | 署名の境界の部品（`policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、signer のアダプター） | ノード、手数料の見積もり、放送（chain-nodes-and-confirmations の領域） |
-| 方針の決定表（DT-POL）と束の出し方 | 台帳の口座と仕訳（ledger-and-balances の領域） |
+| 方針の決定表（DT-POL）とバンドルの出し方 | 台帳の口座と仕訳（ledger-and-balances の領域） |
 | 承認者の鍵と一覧 | 台帳とチェーンの照合（segregation-and-reconciliation の領域） |
 | 移し替え（`rebalancer`）の経路と目標 | `custody` のアカウントのネットワーク（infrastructure の領域） |
 | 履行保証暗号資産のウォレット（額の計算は法務の L2） | 運用者の権限の一般、脅威モデルの全体（[security.md](security.md)） |
@@ -42,7 +43,7 @@
 | 項目 | 本家 | 出典（確認日） |
 | --- | --- | --- |
 | 機関向けの出金の承認 | Coinbase Prime の出金は、既定で Prime の画面での合意の承認（consensus approval）を要する。宛先の帳簿（address book）の新しい行も合意の承認を要する | [Prime Withdrawals](https://docs.cdp.coinbase.com/prime/concepts/transactions/withdrawals)（2026-11-15） |
-| コールドの割合 | 利用者の資産の 99% 超をオフラインに置くと本家が述べたと、二次の資料が伝える。本家の公式の頁（coinbase.com/security）は取得できなかった | 二次の資料だけ。**未検証** |
+| コールドの割合 | 利用者の資産の 99% 超をオフラインに置くと本家が述べたと、二次の資料が伝える。本家の公式のページ（coinbase.com/security）は取得できなかった | 二次の資料だけ。**未検証** |
 | 鍵の分け方、場所、方式（HSM・MPC・複数署名） | 地理的に分けた保管と鍵の分割を述べる二次の資料がある。公式の資料で確かめられなかった | **未検証** |
 | ホットの上限、移し替えの頻度、儀式の人数 | 見つからなかった | **未検証** |
 
@@ -67,6 +68,8 @@ S1 の利用者の暗号資産を 1,500 億円として（[README.md](README.md)
 ### 4.1 移し替え
 
 `rebalancer` は 10 分ごとに、段ごとのチェーンの上の残高（自前のノード）と目標を比べ、[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の 6 本の経路のどれかで依頼を作る。次の図は経路を示す。どの経路も宛先は本システムのウォレットの許可の一覧のアドレスだけである。
+
+仮の扱い（2026-12-23）：販売所の精算の「本システムのウォレット → 利用者用のホット」は、経路にも DT-POL にも足さず、P13 で拒んだままにする。経路が決まるまで販売所の買いを公開しない。レビューに出す案は [ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の注記にある。確認：セキュリティ・財務・法務（L2・L3・L16）（DOC-026）。
 
 ```mermaid
 flowchart LR
@@ -105,7 +108,7 @@ flowchart LR
 
 ### 5.2 儀式
 
-コールドからウォームへの補充の儀式の流れ。オンラインとの間は、依頼の束と署名した取引の束（QR か記録媒体）だけでやり取りする。
+コールドからウォームへの補充の儀式の流れ。オンラインとの間は、依頼のバンドルと署名した取引のバンドル（QR か記録媒体）だけでやり取りする。
 
 ```mermaid
 sequenceDiagram
@@ -119,20 +122,20 @@ sequenceDiagram
 
     R->>O: ウォームの不足（資産、額）
     O->>W: 移し替えの依頼（コールド → ウォーム）
-    W->>A: 承認の依頼（ID、額、宛先、束の ID）
+    W->>A: 承認の依頼（ID、額、宛先、バンドルの ID）
     A-->>W: FIDO2 の鍵の署名（2 人）
-    W-->>O: 署名の依頼の束（未署名の取引、承認の署名）
-    O->>K: 束を記録媒体で持ち込む
-    K->>D: 束を読み込む
+    W-->>O: 署名の依頼のバンドル（未署名の取引、承認の署名）
+    O->>K: バンドルを記録媒体で持ち込む
+    K->>D: バンドルを読み込む
     D->>D: 宛先がウォームの許可の一覧か、承認の署名を確かめる
     D-->>K: 宛先・額・手数料を表示する
     K->>D: 読み上げて確かめ、3 つの鍵で署名する
-    D-->>O: 署名した取引の束
-    O->>W: 束を取り込む
+    D-->>O: 署名した取引のバンドル
+    O->>W: バンドルを取り込む
     W->>N: 放送する
 ```
 
-- オフラインの機器は、承認者の公開鍵の一覧と、ウォームの許可の一覧を、儀式のたびに持ち込む署名つきの束で受け、束の署名を確かめる。機器の中の一覧が古いときは署名しない。
+- オフラインの機器は、承認者の公開鍵の一覧と、ウォームの許可の一覧を、儀式のたびに持ち込む署名つきのバンドルで受け、バンドルの署名を確かめる。機器の中の一覧が古いときは署名しない。
 - 儀式の記録（日時、場所、保持者、立会いの者、機器の番号、依頼の ID、取引の ID）は、運用の画面に記録し、録画とともに保存する。記録は外部の監査で年 1 回確かめる（ADR-0006）。
 - 儀式の手順の文書は `cold-ceremony.md`（runbooks の計画）。
 
@@ -154,11 +157,14 @@ sequenceDiagram
 | 順 | 部品 | 確かめること |
 | --- | --- | --- |
 | 1 | 取引の解読 | 未署名の取引を自分で解読し、宛先・額・手数料・入力（BTC）・nonce（ETH）を取り出す。依頼の要約と食い違えば拒む |
-| 2 | `policy-verifier` | 束の ID が有効か。DT-POL の最初に当たる行の結果。額を境界の中の参照の価格で計算し直す（差 2% で拒む）。累計を境界の記録から数える（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)） |
+| 2 | `policy-verifier` | バンドルの ID が有効か。DT-POL の最初に当たる行の結果。額を境界の中の参照の価格で計算し直す（差 2% で拒む）。累計を境界の記録から数える（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)） |
 | 3 | `approval-verifier` | 行が求める役割と数の承認。承認の内容と取引の中身の一致、期限、作成者でないこと、同じ人の 2 度目でないこと（[ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)） |
-| 4 | `nonce-and-utxo-guard` | 同じ依頼の ID、同じ入力、同じ nonce に、別の取引で署名していないか。置き換えなら宛先と額が前と同じか（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)） |
+| 4 | `nonce-and-utxo-guard` | 同じ依頼の ID、同じ入力、同じ nonce に、別の取引で署名していないか。置き換えなら宛先と額が前と同じか（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)）。通したら、依頼の ID と取引の要約を「受け付けた」と書いてから、次へ進む。同じ依頼の ID がまた来たら、受け付けた取引のまま進める |
 | 5 | signer のアダプター | HSM・MPC の提供者に署名を依頼する |
-| 6 | 署名の記録 | 依頼の ID、束の ID、行の番号、承認者、取引の ID を、境界の記録（別のアカウントに写す）に書く |
+| 6 | 署名の記録 | 依頼の ID、バンドルの ID、行の番号、承認者、署名した取引を、東京と大阪の両方の境界の記録に書く。**両方に書けてから**、署名した取引を `wallet-orchestrator` に渡す（[ADR-0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md)）。監査のために、別のアカウントにも写す |
+
+- 署名した取引は、渡した時から、いつブロックに入ってもおかしくない。大阪が知らない取引を渡すと、東京が止まった後に、大阪が同じ出金にもう 1 つの取引を作る。
+- 承認の期限は、受け付けの時（4 の順）にだけ確かめる。受け付けた後に期限が切れても、同じ取引のまま進める。受け付ける前に切れた依頼は「期限切れで、受け付けていない」と断り、断ったことも書く。出金は `approving` に戻る（[withdrawals.md](withdrawals.md) の W27）。
 
 ### 6.2 方針の決定表（DT-POL の候補）
 
@@ -173,6 +179,7 @@ sequenceDiagram
 | P05 | `user_withdrawal` | ウォーム | `user_allowlisted` | 1,000 万円を超える | — | `approve(運用 1、コンプライアンスか財務 1)` |
 | P06 | `replacement` | 前の取引と同じ | 前の取引と同じ宛先と額 | 手数料が出金の手数料の表の値の 10 倍まで | — | `auto` |
 | P07 | `replacement` | 前の取引と同じ | 前の取引と同じ宛先と額 | 10 倍を超える | — | `approve(運用 1)` |
+| P14 | `recreation` | ホット・ウォーム | 前の取引と同じ宛先と額 | — | — | `approve(セキュリティ 1、財務 1)` |
 | P08 | `internal_transfer` | ホット・ウォーム | `house_cold` | — | — | `auto` |
 | P09 | `internal_transfer` | ウォーム | `house_hot` | ホットの目標の 100% まで | — | `approve(運用 1、財務 1)` |
 | P10 | `internal_transfer` | コールド | `house_warm` | — | — | `ceremony`（3-of-5）と `approve(運用 1、財務 1)` |
@@ -183,11 +190,13 @@ sequenceDiagram
 - P03 の口座の 24 時間の累計 300 万円は本システムの値（新しい値。ADR-0008 は「口座の 24 時間の累計」の上限を置くと決め、値を領域に任せた）。超えた依頼は P04 に落ちる。
 - P04 で、ホットの残高が足りないときは、ウォームから署名する（ADR-0008 の表の「足りなければウォーム」）。P05 で、ウォームが足りないときは、出金は `waiting_funds` で儀式を待つ（[withdrawals.md](withdrawals.md)）。
 - 宛先の種類 `user_allowlisted` は、宛先の登録を境界が記録した時刻から待ち時間を過ぎたものである（[ADR-0045](../decisions/0045-allowlist-registration-recorded-in-boundary.md)）。
+- P14（作り直し）は 2026-12-23 に足した。番号は足した順で、当てる順は表の並びである。境界はノードへの経路を持たない（[ADR-0071](../decisions/0071-aws-accounts-network-and-egress.md)）ので、「前の取引が確定しえない」ことを自分では確かめられない。承認する 2 人が、自前のノードと外部の見張りの両方で確かめる（[ADR-0044](../decisions/0044-stuck-transaction-replacement.md)）。
 - 行の番号（`P01` など）は、署名の記録に残す。
+- 本システムのウォレットから利用者用のホットへの依頼は、P13 で拒む（4.1 節の仮の扱い。DOC-026）。
 
-### 6.3 方針の束の出し方
+### 6.3 方針のバンドルの出し方
 
-[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) の束は、次の順で境界に入る。
+[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) のバンドルは、次の順で境界に入る。
 
 ```mermaid
 stateDiagram-v2
@@ -195,15 +204,16 @@ stateDiagram-v2
     drafted --> signed: セキュリティと財務の署名
     signed --> pending: 境界に入れる（緩める変更）
     signed --> active: 境界に入れる（厳しくする変更）
-    pending --> active: 24 時間が過ぎた
+    pending --> active: 24 時間の後に、人の操作で有効にする
     pending --> withdrawn: 取り下げ
-    active --> retired: 次の束が有効になって 1 時間
+    active --> retired: 次のバンドルが有効になった時
     active --> withdrawn: 取り下げ（侵害の疑い）
     retired --> [*]
     withdrawn --> [*]
 ```
 
-- 「緩める」は、額の段の上限を上げる、累計を広げる、`deny` の行を外す、`auto` の行を増やすこと。CI が前の束との差から判定し、`pending` の時間を付ける。判定に迷う差は緩める側に数える。
+- 「緩める」は、額の段の上限を上げる、累計を広げる、`deny` の行を外す、`auto` の行を増やすこと。CI が前のバンドルとの差から判定し、`pending` の時間を付ける。判定に迷う差は緩める側に数える。
+- 有効なバンドルは常に 1 つ。緩めるバンドルは、自動の署名を動かしたまま `pending` で届ける。24 時間が過ぎても自動では切り替わらず、自動の署名を止めてから人の操作で有効にする（[delivery.md](delivery.md) の 4.9 節、[runbooks/signing-policy-rollout.md](../runbooks/signing-policy-rollout.md)）。
 - 承認者の一覧と、本システムのウォレットの許可の一覧も、同じステートマシンで出す（[ADR-0036](../decisions/0036-approver-keys-and-approval-payload.md)、[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md)）。外す変更はすぐに有効にする。
 
 ## 7. 例：ホットの補充からコールドの儀式まで
@@ -231,7 +241,8 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | 障害 | 検知 | 振る舞い | 回復 |
 | --- | --- | --- | --- |
 | 2 か所の方針の判定の食い違い | 境界の拒否のうちオンラインが通した依頼（SLI） | 全資産の自動の署名と出金を止める（[security.md](security.md) の自動の停止） | [runbooks/hot-wallet-compromise.md](../runbooks/hot-wallet-compromise.md) |
-| HSM・MPC の提供者の障害 | signer のアダプターの誤り・時間切れ | 署名しない。出金は `signing` に留まる（作り直さない） | 提供者の回復の後に同じ依頼を流し直す。同じ依頼の ID の 2 度目の署名は guard が同じ取引に限る |
+| HSM・MPC の提供者の障害 | signer のアダプターの誤り・時間切れ | 署名しない。出金は `signing` に留まる（作り直さない） | 提供者の回復の後に同じ依頼を流し直す。受け付けた取引のまま進み、承認の期限が切れていても集め直さない（6.1 節） |
+| 大阪の境界に書けない | 記録の書き込みの失敗・時間切れ | 署名した取引を渡さない。出金は `signing` で待つ（ADR-0076） | 大阪の回復の後に同じ依頼を流し直す |
 | 境界の中の参照の価格が古い、2 つが食い違う | 価格の時刻と差 | 額の計算が要る行（P03〜P05、P09）で拒み、承認の行へも進めない | 価格の提供者の回復（[ADR-0011](../decisions/0011-external-providers-boundary.md)） |
 | ウォームが足りない | `rebalancer` の比べ | 大きな出金は `waiting_funds`。臨時の儀式を予定する | 儀式 |
 | 割合の超え | 10 分ごとの計測（NFR-007） | P01 で、コールドへの移し替え以外を拒む | `hot-ratio-breach.md`（計画） |
@@ -257,9 +268,9 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 
 ## 10. セキュリティ
 
-- 境界は `custody` のアカウントにあり、本体のアカウントからは署名の依頼の 1 つの API だけを通す（ADR-0007）。人の操作（停止、束の読み込み）は break-glass の 2 人の手順だけで、普段の経路を持たない（[security.md](security.md)）。
+- 境界は `custody` のアカウントにあり、本体のアカウントからは署名の依頼の 1 つの API だけを通す（ADR-0007）。人の操作（停止、バンドルの読み込み）は break-glass の 2 人の手順だけで、普段の経路を持たない（[security.md](security.md)）。
 - 境界の中の部品の入れ替えは、ホットの自動の署名を止めてから行う（[runbooks/README.md](../runbooks/README.md) の 3 節）。部品の依存（BTC・ETH の符号化のライブラリ、提供者の SDK）は許可の一覧で固定し、更新はセキュリティのレビューを要する。
-- 鍵の材料、署名の承認の中身、保持者の名前をログに出さない。署名の記録は ID、束の ID、行の番号、役割、取引の ID だけ。
+- 鍵の材料、署名の承認の中身、保持者の名前をログに出さない。署名の記録は ID、バンドルの ID、行の番号、役割、取引の ID だけ。
 - 侵害の形と守りの全体は [security.md](security.md) の 3 節。
 
 ## 11. テスト
@@ -269,8 +280,8 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | 決定表 | DT-POL の全行を、`wallet-orchestrator` と `policy-verifier` に流して一致を見る（[ADR-0035](../decisions/0035-signing-policy-bundle-and-decision-table.md)） |
 | 性質（PROP-CUS） | 任意の依頼の列で方針の外の署名 0。最後の行に当たる依頼の署名 0。承認の内容と中身が違う依頼の署名 0。境界の記録の累計が上限を超える自動の署名 0。表にない経路の移し替えの署名 0。移し替えの後に割合が上限以下に戻る |
 | 性質（鍵の配置） | 任意の 1 か所の鍵で閾値に届かない。任意の 1 か所を除いて閾値に届く |
-| 束の検査 | 最後の行が `deny`。緩める変更に `pending` の時間が付く |
-| 障害の注入 | 提供者の時間切れ、価格の欠け、ウォームの不足、2 つの束の切り替えの途中 |
+| バンドルの検査 | 最後の行が `deny`。緩める変更に `pending` の時間が付く |
+| 障害の注入 | 提供者の時間切れ、受け付けの後の承認の期限切れ、大阪の境界に書けない、署名の直後の東京の停止（ADR-0076）、価格の欠け、ウォームの不足、バンドルの切り替えの途中（境界と `wallet-orchestrator` のバンドルの ID が違う）、`pending` の 24 時間が過ぎても自動で切り替わらないこと |
 | 訓練 | 鍵の復旧（年 1 回、試験の鍵）、儀式の手順（E16 の `ceremony-audit`） |
 
 ## 12. Story の候補
@@ -281,10 +292,10 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | --- | --- |
 | `custody-signing-poc` | 方式と提供者の比べ。ADR-0034 の 3-of-5 と場所の規則を満たせるかを観点に足す |
 | `signing-boundary` | 6.1 節の部品の順、境界の中の参照の価格の写し |
-| `signing-policy-table` | DT-POL、束のステートマシン、緩める変更の 24 時間、CI の検査（ADR-0035） |
+| `signing-policy-table` | DT-POL、バンドルのステートマシン、緩める変更の 24 時間、CI の検査（ADR-0035） |
 | `approver-keys` | FIDO2 の鍵、承認の内容、期限、一覧の変更（ADR-0036） |
 | `wallet-tiers-and-rebalancer` | 経路の表、目標と幅、補充と儀式の予定（ADR-0037） |
-| `cold-ceremony` | 3-of-5 の保持者と場所、儀式の記録、オフラインの機器の束（ADR-0034） |
+| `cold-ceremony` | 3-of-5 の保持者と場所、儀式の記録、オフラインの機器のバンドル（ADR-0034） |
 | `performance-guarantee-assets` | 履行保証のウォレット。額の計算は法務の L2 の後 |
 | 新：`house-wallet-allowlist` | 本システムのウォレットの許可の一覧と、コールドのアドレスの儀式の記録との照らし |
 | 新：`key-recovery-drill` | 鍵の復旧の訓練の手順と、試験の鍵での年 1 回の訓練 |
@@ -316,7 +327,7 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | --- | --- |
 | `cold-ceremony.md`（計画にある） | 定期の儀式、臨時の儀式、保持者の交代 |
 | `hot-ratio-breach.md`（計画にある） | 割合の 80% の警告と超え |
-| 新：[`signing-policy-rollout.md`](../runbooks/signing-policy-rollout.md)（2026-11-15 の統合で delivery の領域の同じ手順と 1 本にした） | 方針の束・承認者の一覧・本システムのウォレットの許可の一覧の変更、取り下げ |
+| 新：[`signing-policy-rollout.md`](../runbooks/signing-policy-rollout.md)（2026-11-15 の統合で delivery の領域の同じ手順と 1 本にした） | 方針のバンドル・承認者の一覧・本システムのウォレットの許可の一覧の変更、取り下げ |
 | 新：`approver-key-lost.md` | 承認者の鍵の紛失・盗難の届け |
 | 新：`key-site-loss.md` | 保管の場所の喪失・侵害の疑い |
 
@@ -331,6 +342,6 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | `internal_transfers`（core） | `transfer_id`、`route`、`asset`、`amount`、`from_wallet_id`、`to_wallet_id`、`state`、`txid`、`requested_by` |
 | `signing_policy_bundles`（custody の記録） | `bundle_id`（内容のハッシュ）、`version`、`kind`（policy・approvers・house_allowlist）、`state`、`signatures`、`effective_at`、`retired_at` |
 | `approvers`（custody の記録） | `approver_id`、`role`、`credential_public_keys`、`valid_from`、`valid_to`、`bundle_id` |
-| `signing_records`（custody の記録） | `request_id`、`bundle_id`、`rule_no`、`approver_ids`、`txid`、`asset`、`amount_jpy`、`signed_at` |
+| `signing_records`（custody の記録。東京と大阪に同時に書く） | `request_id`、`subject_id`、`account_id`、`bundle_id`、`rule_no`、`approver_ids`、`tx_digest`、`accepted_at`、`signed_tx`、`txid`、`asset`、`amount_jpy`、`signed_at`、`epoch` |
 | `ceremonies`（core） | `ceremony_id`、`kind`、`site`、`holder_ids`、`witness_id`、`device_id`、`request_ids`、`recording_ref`、`started_at` |
 | `key_holders`（core） | `holder_id`、`key_slot`（1〜5）、`site`、`primary_or_backup`、`valid_from`、`valid_to` |

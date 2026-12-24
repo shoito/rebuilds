@@ -57,4 +57,6 @@ QoE の出来事の流れ：
 
 - 性質ベーステスト：PROP-QOE-001（出来事の順序によらず集計が同じ）。
 - 表駆動テスト：DT-QOE-001（指標の定義）。
-- 結合テスト：期限切れ・改ざん・別の `video_id` のトークンが、`event-collector`・`license-proxy`・エッジで拒まれる。
+- 結合テスト：改ざん・別の `video_id` のトークンが、`event-collector`・`license-proxy`・エッジで拒まれる。期限切れのトークンが、`license-proxy` とエッジで拒まれる。
+
+> 2026-12-24 の注記：前は、`event-collector` も期限切れのトークンを拒むとしていた。端末が貯めた出来事の送り直しは 30 時間まで受ける（[ADR-0034](0034-watch-event-envelope-and-ingest.md)）ので、`event-collector` だけは、期限でなく `sid` の作成からの時間で締め切る。

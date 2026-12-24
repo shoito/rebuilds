@@ -93,13 +93,13 @@ LogQueryIR { indexes, filter, window, aggregations, group_by, limit, sort }
 | 鍵 | 中身 | 期限 | 正本 |
 | --- | --- | --- | --- |
 | `qc:{tenant_id}:{restriction_hash}:{ir_hash_without_window}:{tier}:{interval}:{segment_start}:{gen}` | 閉じた区切りの形 A の空間の部分の集計（4 MiB まで） | 時間 24 時間、日・月 7 日 | [ADR-0026](../../decisions/0026-query-cache-and-admission.md) |
-| `qgen:{tenant_id}` | `tenants.query_cache_generation` の写し | 7 日 | 同上 |
+| `tver:{tenant_id}` | `tenants` の `query_cache_generation` と `authz_version` の写し、`fetched_at` | `fetched_at` から 60 秒 | 同上、[tenancy-and-rbac.md](../tenancy-and-rbac.md) の 5.3 節 |
 | `dash:{tenant_id}:{restriction_hash}:{gen}:{ir_hash}:{interval}:{chunk_start}` | ダッシュボードの閉じた部分（区間 60 個のかたまり） | 6 時間 | [ADR-0047](../../decisions/0047-dashboard-query-batching-and-caching.md) |
 | `open:{tenant_id}:{restriction_hash}:{gen}:{ir_hash}:{interval}:{cut}` | 開いた部分（singleflight の結果） | 15 秒 | 同上 |
 | `wm:{tenant_id}:{signal}` | 組織・信号ごとの水位 `F`（`metrics`・`logs`・`traces`・`derived-metrics`） | 60 秒 | [ADR-0008](../../decisions/0008-monitor-evaluation-model.md) |
 | `authz:{tenant_id}:{principal}` | 権限の集合と述語、`authz_version` | 10 分 | [tenancy-and-rbac.md](../tenancy-and-rbac.md) の 5.3 節 |
 
-- `gen` は `qgen:{tenant_id}` の値。上げると古い鍵は読まれずに期限で消える。Valkey に届かないときは Aurora の `tenants` から読む。
+- `gen` は `tver:{tenant_id}` の `query_cache_generation`。上げると古い鍵は読まれずに期限で消える。Valkey に届かないときは Aurora の `tenants` から読む。
 - 「不完全」の結果はどの層にも置かない。
 - `restriction_hash` を鍵に入れるので、制限の違う人どうしは結果を共有しない（漏れの経路。[quality.md](../../quality.md) の 2.2.1 節 G）。
 
@@ -110,6 +110,7 @@ LogQueryIR { indexes, filter, window, aggregations, group_by, limit, sort }
 | 段 | 値 | 決め方 |
 | --- | --- | --- |
 | パーティション `F_p` | 消費者（インジェスター、インデクサー、組み立て、`derived-metrics-aggregator`）ごと | 生きているゲートウェイ（最大の `t_in` から 30 秒以内にレコードがある）の最後の `t_in` の最小。`draining` の `Tick` で外す |
+| 受け付けの空白 | 消費者（インジェスター、インデクサー、組み立て）ごと。パーティションの水位と一緒に出す | 全ゲートウェイの最後の受け付け（レコードの `t_in`、`Tick` の `last_accept_ms`）が、水位より 20 秒を超えて古くなったら始まり、次の受け付けから 3 分で終わる。終わりから 60 分は、窓が触れる結果を「不完全」にする |
 | 組織・信号 `F` | `query-frontend` が 1 秒ごと | 組織のパーティションの組の `F_p` の最小。`derived-metrics` は書き手の処理の水位の最小 |
 | 置き場所 | Valkey `wm:{tenant_id}:{signal}` | 失えば `query-frontend` が作り直す。評価器は 1 秒ごとに読む |
 

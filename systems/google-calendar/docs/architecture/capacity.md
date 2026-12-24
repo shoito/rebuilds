@@ -45,7 +45,7 @@ xychart-beta
 ```
 
 - 上の形は火〜金曜の想定。**月曜の 9〜10 時を 100%（ピーク）** とする（週の予定の入れ直し）。年度の始め（4 月の第 1 週）は、ピークの 1.2 倍を見込む（[runbooks/README.md](../runbooks/README.md) の 3.1 節の想定）。どれも本システムの想定で、E12 の後に実績で直す。
-- 読み出しは書き込みと同じ形に、毎時 0・30 分の直前の小さな山（会議に入る前に予定を開く）が重なる。
+- 読み出しは書き込みと同じ形に、毎時 0・30 分の直前の小さなピーク（会議に入る前に予定を開く）が重なる。
 - リマインダーは、業務の時間の毎時 0・30 分の 10 分前・5 分前・0 分に、秒の単位で集中する（3 節）。
 - CalDAV のポーリングは、時刻に関係なく平らに近い（端末が起きている間）。
 
@@ -125,7 +125,7 @@ sequenceDiagram
 
 - 発火は [ADR-0029](../decisions/0029-reminder-clock-buckets-and-timer-wheel.md) のとおり `reminder-scheduler` が行う。claim と送信の記録の鍵の挿入は 1 秒分を 5,000 件ずつの SQL にする（`hh:50:00` の 12.3 万件で約 25 回。シャードを借りた 8 タスクに分かれる）。統合の工程で、notifier が鍵を書くとしていた前の図を ADR-0029 に揃えた（2026-10-04）。
 - Web Push の 1 回の送信は、暗号化（RFC 8291）の CPU が 1 件 0.3ms 前後、配信のサービスの応答が 50〜200ms と見込む（**未検証**。E9 の `reminder-burst-poc` で測る）。4,100 件/秒 × 0.15 秒 ≒ 620 の同時の要求。`notifier` 1 タスク（1 vCPU）で同時 50 として、**13 タスク**（余裕で 16）。
-- 業務の時間は `notifier` をピークの台数のままにする（ADR-0047）。Web Push の本文は通知の ID だけで、Service Worker が表示のときに中身を取る（[ADR-0031](../decisions/0031-notification-channels-and-content.md)）。その取得（`GET /v1/notifications/<id>`）が、送信の速さ（約 4,100 件/秒）と同じ形の山で `api` に来る。`api` の業務の時間の下限に含め、L3 で測る。
+- 業務の時間は `notifier` をピークの台数のままにする（ADR-0047）。Web Push の本文は通知の ID だけで、Service Worker が表示のときに中身を取る（[ADR-0031](../decisions/0031-notification-channels-and-content.md)）。その取得（`GET /v1/notifications/<id>`）が、送信の速さ（約 4,100 件/秒）と同じ形のピークで `api` に来る。`api` の業務の時間の下限に含め、L3 で測る。
 
 ## 4. 大きな会議の空き時間
 
@@ -209,6 +209,7 @@ sequenceDiagram
 | `worker-expander` | 1 vCPU / 2 GB | 2 | — | 20（tzdb の再計算のとき） | 5,000 件/秒 |
 | `worker-reminder-scheduler` | 1 vCPU / 2 GB | 4 | 毎時 55 分・25 分に 8 | 8 | 256 のシャードを借りる（[ADR-0029](../decisions/0029-reminder-clock-buckets-and-timer-wheel.md)） |
 | `worker-notifier` | 1 vCPU / 2 GB | 5 | 16 | 30 | 3.3 節 |
+| `worker-push` | 1 vCPU / 2 GB | 2 | — | 8 | 振り分け 1 秒 750 回（10 件ずつ）、送り 500 件/秒 |
 | `push-sender`（egress） | 0.5 vCPU / 1 GB | 2 | — | 8 | |
 | `ics-fetcher`（egress） | 0.5 vCPU / 1 GB | 2 | — | 4 | |
 | その他の `worker-*` | 0.5 vCPU / 1 GB | 計 8 | — | 計 20 | |

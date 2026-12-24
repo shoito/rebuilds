@@ -87,7 +87,7 @@ if changes に state がある:
 | 効果 | 中身 |
 | --- | --- |
 | `set_resolved` | `resolved_at = now`、`resolved_by = 主体`。解決のコードと解決のメモを `requires` に持つ |
-| `clear_resolved` | 再オープンで `resolved_at`・`resolved_by` を空にし、`reopen_count += 1` |
+| `clear_resolved` | 再オープンで `resolved_at`・`resolved_by`・`auto_close_at` を空にし、`reopen_count += 1` |
 | `set_closed` | `closed_at = now`、`active = false` |
 | `schedule_auto_close` | 自動の完了のタイマー（4.3 節） |
 | `request_approval(policy)` | 承認の方針の組み込みのフローを始める（8.5 節） |
@@ -116,8 +116,8 @@ if changes に state がある:
 | # | 前 | 後 | 操作 | 主体 | 条件・必須 | 効果 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `new` | `in_progress` | `start` | user、rule、flow | `assigned_to` があること | |
-| 2 | `new`・`in_progress` | `on_hold` | `hold` | user、flow | `hold_reason` | |
-| 3 | `on_hold` | `in_progress` | `resume` | user、flow、email、system | - | `hold_reason` を空にする |
+| 2 | `new`・`in_progress` | `on_hold` | `hold` | user、flow | `hold_reason`。`awaiting_requester` なら、依頼者へのコメント（質問）を同じ保存に含める | `hold_since = now` |
+| 3 | `on_hold` | `in_progress` | `resume` | user、flow、email、system | - | `hold_reason`・`hold_since` を空にする |
 | 4 | `new`・`in_progress`・`on_hold` | `resolved` | `resolve` | user、flow、system | `resolution_code`、`resolution_notes`。子のインシデントは親が解決済みでなくてもよい | `set_resolved`、`schedule_auto_close`、メジャーなら `cascade_children(resolve)` |
 | 5 | `resolved` | `in_progress` | `reopen` | user（依頼者・担当者）、email | 解決から `reopen_window`（既定 14 日）の中 | `clear_resolved`、自動の完了のタイマーを消す |
 | 6 | `resolved` | `closed` | `close` | user（依頼者・担当者）、system（自動の完了） | - | `set_closed` |
@@ -146,14 +146,19 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-- `on_hold` で `hold_reason = awaiting_requester` のとき、依頼者のコメント（ポータル・メールの返信）が付くと、組み込みのルールで `resume` を行う（主体は `system`、`cause` はコメントの `journal_entry`）。
+- `on_hold` で `hold_reason = awaiting_requester` のとき、**`hold_since` より後に届いた**依頼者のコメントが付くと、組み込みのルールで `resume` を行う（主体は `system`、`cause` はコメントの `journal_entry`）。届いた時刻は、ポータルでは保存の時刻、メールでは `inbound_email.received_at`。質問より前に届いていたメールは、追記だけにする。
+- `hold_since` は、今の `hold_reason` になった時刻。保留の中で理由を `awaiting_requester` に変える保存も、`hold_since` を入れ直し、質問を含める。
 - 担当のグループが変わっても状態は変えない（本家の「割り当て済み」の状態は持たない。割り当ては `assignment_group_id` と `assigned_to_id` だけで表す）。
+
+> 2026-12-24 の注記：前は、依頼者のコメントが付けば必ず再開した。質問の前に届いて順番を待っていたメールが、質問の後に取り込まれると、返事がないのに計時が動いた。質問と保留を別の保存にできると、その間に届いた返事を見分けられないので、1 つの保存にした。
 
 ### 4.3 自動の完了
 
 - `resolve` の効果で、`auto_close_at = resolved_at + auto_close_days`（既定 7 日、テナントで 0〜30。0 は自動の完了なし）の時刻のタイマー（`kind = run_step`、組み込みのフロー `incident_auto_close`）を登録する。
 - 日数は暦の日で数える。業務カレンダーを使わない（依頼者に示す文言を単純にするため。本家の日数の数え方は未検証で、本家の振る舞いで、設計の前提ではない）。
-- 発火のとき、インシデントの `version` がタイマーの `target_version` と同じで、状態が `resolved` のままなら `close` を行う。再オープン・手での完了の後の発火は何もしない（[workflow-engine.md](workflow-engine.md) の DT-FLOW-002 の 10 行）。
+- 発火のとき、インシデントの行をロックし、状態が `resolved` で `auto_close_at ≤ now` なら `close` を行う。そうでなければ何もしない。再オープンの後にもう一度解決したときは、`auto_close_at` が新しくなっているので、古いタイマーでは完了にならない。
+
+> 2026-12-24 の注記：前は、インシデントの `version` がタイマーの `target_version` と同じことを条件にしていた。解決の後の「ありがとう」のコメントでも `version` は上がるので、そのインシデントは二度と完了にならず、SLA の計時も止まったままで、達成率の母数に入らなかった。
 
 ### 4.4 SLA の一時停止の既定
 
@@ -166,6 +171,7 @@ stateDiagram-v2
 | インシデントの解決の OLA（担当のグループ） | `assignment_group_id` が入った | `state = on_hold AND hold_reason IN (awaiting_requester, awaiting_vendor)` | `state IN (resolved, closed, cancelled)` |
 
 - **依頼者の回答待ちだけで SLA を止める。** ベンダー待ち・問題待ち・変更待ちは IT の側の都合なので、依頼者との約束（SLA）を止めない。担当のグループの OLA は、ベンダー待ちでも止める（グループの責任の外）。
+- SLA の 2 つは、起票の時刻 `opened_at` から数え、さかのぼりの一時停止も入れる。優先度を変えても、使った時間は戻らない（[sla-and-calendars.md](sla-and-calendars.md) の 6.5.2 節。2026-12-24 の PM の決定）。
 - `resolved` で一時停止にするのは、再オープンで計時を続けるためである（停止すると、再オープンで新しい計時が始まる）。テナントは定義を変えられる。
 
 ### 4.5 親子と重複
@@ -210,6 +216,7 @@ DT-PRIO-002（保存の時の優先度）：
 | 6 | - | それ以外 | 変えない |
 
 - 上書きのロールは、組み込みでは `major_incident_manager` と `agent_admin`。上書きは監査の履歴に理由と一緒に残る。
+- 優先度が変わる保存の前に、画面は新しい期限を出す。もう過ぎているときは、そのことも出す。
 - 影響度を CI・サービスの重要度から自動で入れる規則は MVP に入れない（持ち越し）。割り当ての規則（[assignment-and-on-call.md](assignment-and-on-call.md)）で既定値を入れることはできる。
 
 ## 6. メジャーインシデント（[ADR-0023](../decisions/0023-priority-matrix-and-major-incident.md)）
@@ -565,7 +572,7 @@ DT-CONF-001（衝突の種類と重さ）：
 | 障害 | 振る舞い |
 | --- | --- |
 | 同じレコードの並行の遷移 | バージョンの条件で後のほうが 409。効果（承認の依頼・SLA の停止）は 1 回だけ |
-| 自動の完了のタイマーの発火と再オープンが同時 | バージョンの条件で先にコミットしたほうだけが効く |
+| 自動の完了のタイマーの発火と再オープンが同時 | 行のロックで順に並ぶ。後のほうは、変わった状態を見て何もしない（再オープンは 422 か 409） |
 | 子への伝播の `bulk_job` の途中の停止 | `bulk_job` の続きから再開する。子は 1 件ずつのトランザクションなので、半端な子はない |
 | 衝突の非同期の計算し直しの遅れ | `conflict_checked_at` が古い変更は、画面に「確認の時刻」を出す。遷移の時は必ず同期で計算し直すので、遷移の判定は遅れの影響を受けない |
 | CMDB の走査が上限で打ち切られた | 影響の範囲に `truncated` を残し、リスクの規則で「影響の範囲の不明」を高リスクとして扱える |
@@ -601,6 +608,8 @@ DT-CONF-001（衝突の種類と重さ）：
 ### 12.3 結合テスト・障害注入
 
 - 同じインシデントへの並行の `resolve` と `reopen`、自動の完了の発火と再オープン：効果がちょうど 1 回。
+- 解決の後にコメントを足し、それでも期日に完了になる。再オープンしてもう一度解決したら、前のタイマーでは完了にならず、新しい期日に完了になる。
+- 質問の前に届いたメールを、保留の後に取り込む：追記だけで、保留のまま。質問の後に届いたメールなら再開する。
 - 子のインシデント 500 件のメジャーインシデントの解決で、`bulk_job` の途中にプロセスを落とし、すべての子がちょうど 1 回解決される。
 - 緊急の変更で ECAB の承認の回答とコミットの直後にプロセスを落とし、`scheduled` への遷移が 1 回だけ。
 
@@ -683,7 +692,7 @@ DT-CONF-001（衝突の種類と重さ）：
 | 置き場所 | 中身 |
 | --- | --- |
 | コードのバージョン | 状態のモデル（`incident`、`problem`、`change.*`、`generic_task`） |
-| Aurora `task`（型付きの列の追加） | インシデント：`hold_reason`、`resolution_code`、`resolution_notes`、`resolved_by`、`reopen_count`、`auto_close_at`、`priority_computed`、`priority_override`、`priority_override_reason`、`major`、`major_manager_id`、`problem_id`、`duplicate_of_id`、`reopened_from_id`、`cancel_reason`。問題：`known_error`、`workaround`、`cause_notes`、`fix_notes`。変更：8.1 節の列 |
+| Aurora `task`（型付きの列の追加） | インシデント：`hold_reason`、`hold_since`、`resolution_code`、`resolution_notes`、`resolved_by`、`reopen_count`、`auto_close_at`、`priority_computed`、`priority_override`、`priority_override_reason`、`major`、`major_manager_id`、`problem_id`、`duplicate_of_id`、`reopened_from_id`、`cancel_reason`。問題：`known_error`、`workaround`、`cause_notes`、`fix_notes`。変更：8.1 節の列 |
 | Aurora `priority_matrix` | 5.1 節。メタデータ |
 | Aurora `major_incident_candidate`、`major_incident_trigger` | 6.1 節 |
 | Aurora `std_change_template`、`std_change_template_version` | 8.2 節 |

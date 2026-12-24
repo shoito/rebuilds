@@ -35,6 +35,9 @@ date: 2026-10-10
 
 - ヘッダー：`X-<Brand>-Topic`、`X-<Brand>-Shop-Domain`、`X-<Brand>-Api-Version`、`X-<Brand>-Webhook-Id`、`X-<Brand>-Event-Id`、`X-<Brand>-Triggered-At`、`X-<Brand>-Attempt`、`X-<Brand>-Hmac-Sha256`、入れ替えの 24 時間だけ `X-<Brand>-Hmac-Sha256-Previous`。
 - 本文は事象の時点の資源の写し、スコープと保護のデータで項目を除く。256 KiB を超えたら薄い本文（`<brand>_truncated: true`）。
+
+> 2026-12-23 の注記：`<brand>_version` の上の桁に、変更を失った切り替えの回数（`version_epoch`）を入れた。以前は資源の番号だけだったので、大阪へ切り替えると番号が戻り、受け手に古い状態が残った（[webhooks.md](../architecture/webhooks.md) の 5.1 節）。
+
 - 成功は 2xx。3xx・他の状態・時間切れ・TLS の誤りは失敗。
 - 送り直しの間隔：1・4・10・20・30・45・60・70 分（±10%、累計 4 時間以内）。`Retry-After` は 4 時間の中で従う。
 - 48 時間続けて成功がなく、`failed` が 10 件以上の購読は `disabled`。開発者と事業者に知らせる。再開で `active`（止まった間の事象は照合の一覧で取る）。

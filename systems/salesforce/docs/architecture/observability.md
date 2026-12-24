@@ -82,13 +82,13 @@ S1 の本番の組織が対象。Sandbox・試用は SLO の外（計測はす�
 | automation | 保存の後のフローを含む保存の p95、予定の経路の遅れ、`rollup_mismatch_total`、`rollup_parent_lock_wait_seconds`、承認の応答の p95、画面のフローの p95 |
 | reports | 同期の p95・p99、非同期の待ち、reader の遅れ、組織ごとのレポートの DB の時間、ダッシュボードの更新の数、定期の配信の遅れ |
 | search | 検索の p95・p99、参照の候補の p95、索引の遅れ、`degraded` の率、OpenSearch の CPU と JVM のヒープ、後の確かめの時間、`search_floor_exceeded_ratio`（下限の時間を超えた要求の割合。LEAK-012） |
-| events | 確定から `events` までの遅れ、購読者への配信の遅れ、Webhook の成功率と遅れ、`disabled` の宛先の数、`ssrf_blocked_total`、SES の bounce と苦情の率 |
+| events | 確定から `events` までの遅れ、購読者への配信の遅れ、Webhook の成功率と遅れ、止まっている宛先の数、`ssrf_blocked_total`、SES の bounce と苦情の率 |
 | bulk | 取り込みの行の速さ、ジョブの待ち、失敗の行の率、問い合わせのジョブの時間、`bulk_ingest` の待ち |
 | sandboxes | 検証・適用の時間、適用の止まりの p99、戻しの時間、複製の時間と失敗の率、マスキングの警告の件数 |
 | governor-limits | 組織ごとの DB の時間の割合、429 の率、`worker_queue_age_seconds{class}`、`tx_limit_peak_ratio{limit}` の p99、`LIMIT_EXCEEDED` の件数 |
 | orgs-users-and-auth | ログインの p95、ログインの失敗の率、SSO の失敗の率（IdP ごと）、トークンの発行の数、組織の作成の時間 |
 | audit | 監査のイベントの数、`audit_pending` の遅れ、ログインの履歴の書き込みの失敗、履歴の行の数と大きさ、錨の書き込みの成否 |
-| extensibility（E13） | 砂場の呼び出しの p95、実体化の時間、燃料の p99、`code_trigger_errors_total`、`code-runner` の再起動 |
+| extensibility（E13） | サンドボックスの呼び出しの p95、実体化の時間、燃料の p99、`code_trigger_errors_total`、`code-runner` の再起動 |
 | security | 出力の走査の件数、JIT・break-glass の数、全ての `*_overdue`、KMS の `Decrypt` の異常 |
 
 ## 4. 組織ごとの資源の使用量（ADR-0058）

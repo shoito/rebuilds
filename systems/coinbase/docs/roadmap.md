@@ -10,6 +10,7 @@
 - **規則は 1 つのコードに。** 約定の規則は `crates/engine-core`、拘束は `packages/order-entry`、仕訳は `packages/ledger`、署名の方針は `packages/signing-policy`、出金の遷移は `packages/withdrawals`、入金の記帳は `packages/deposits`、販売所の価格は `packages/brokerage`、スクリーニングの規則は `packages/compliance-rules` にだけ書く。
 - **契約を先に固定する。** 板の入力と出力の記録の形、板の状態の決定表、注文の種類、台帳の勘定科目と仕訳の型、署名の方針の決定表、出金と入金の遷移の決定表、提供者のアダプターの契約、`legal.*` の値の一覧は、人間がレビューして確定する。エージェントは勝手に変えない。
 - **法務の確認待ちの Story は、spec を承認しない。** 設計と、法務に依らない Story は進めてよい（[intent.md](intent.md) の「法務の確認待ち」L1〜L14）。下の表で「法務：L*」と書いた Story が当たる。
+- **取引所の公開は、マーケットメイカーとの契約を待つ**（P1。2026-12-23 に PM が決定）。公開までに契約できなければ、販売所から始め、取引所は `release.*` の裏に置いたままにする。
 - **相場の急変を早く試す。** 注文の負荷の生成器を E9 で作り、縮めた規模の相場の急変の場面を、E9 から夜間に流し続ける。
 
 ## Epic
@@ -19,16 +20,16 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | Epic | 目的 | 状態 |
 | --- | --- | --- |
 | E1 基盤 | AWS・Terraform・CI（TypeScript と Rust、参照の実装と再生の枠）、3 つの Aurora と RLS、outbox、フラグ（`release.*`・`ops.*`・`legal.*`）、監査ログ、運用の画面の骨格、署名の境界のアカウント、大阪の骨格 | 未着手 |
-| E2 アカウントと本人確認 | 口座の開設、eKYC、ログイン、端末、API キー、`kyc-vault`、退会 | 未着手（法務：L4・L11・L12。法人の口座は PM の判断待ち P1） |
+| E2 アカウントと本人確認 | 口座の開設、eKYC、ログイン、端末、API キー、`kyc-vault`、退会 | 未着手（法務：L4・L11・L12。P1） |
 | E3 日本円の入出金と信託 | 提携銀行のアダプター、振込先の口座番号、名義の照合、組戻し、出金、信託の依頼 | 未着手（信託は法務：L3） |
 | E4 台帳と残高 | 勘定科目、仕訳、拘束、約定の記帳、手数料、明細、年間の報告書 | 未着手（報告書は法務：L10、相続と差押えは法務：L14） |
 | E5 チェーンのノードと入金 | ノード、入金のアドレス、承認の数と確定、巻き戻り、集め直し、入金のスクリーニング | 未着手（前に `node-ops-poc`・`eth-deposit-sweep-poc`。トラベルルールの受け取りは法務：L5） |
 | E6 保管と署名 | ウォレットの段、署名の境界、方針の決定表、承認者の鍵、鍵の儀式、`rebalancer`、履行保証暗号資産 | 未着手（前に `custody-signing-poc`。法務：L2・L9・L13） |
-| E7 暗号資産の出金 | 宛先の許可の一覧、出金のステートマシン、承認の段、放送と追跡、置き換え、手数料 | 未着手（法務：L5・L12。待ち時間は PM の判断待ち P4） |
+| E7 暗号資産の出金 | 宛先の許可の一覧、出金のステートマシン、承認の段、放送と追跡、置き換え、手数料 | 未着手（法務：L5・L12。P4） |
 | E8 注文の受付とリスクの確認 | 注文の検査、拘束、冪等、送り直し、速さの上限の段 | 未着手 |
 | E9 マッチングエンジンと sequencer | `engine-core`、`engine-ref`、sequencer、MSK の記録、スナップショットと再生、写しのエンジン、板の停止と再開 | 未着手（前に `engine-latency-poc`） |
 | E10 板の配信と API | REST と WebSocket、板の差分と全体、約定、ローソク足、通し番号、API キーの署名 | 未着手（日々の売買高の公表は法務：L1） |
-| E11 販売所 | 価格の提示、受け入れ、在庫の上限、表示 | 未着手（法務：L7・L8。ヘッジは PM の判断待ち P3） |
+| E11 販売所 | 価格の提示、受け入れ、在庫の上限、表示 | 未着手（法務：L7・L8。P3） |
 | E12 AML とトラベルルール | スクリーニング、制裁の照合、取引の監視、届出の案件、トラベルルールの通知 | 未着手（法務：L4・L5・L6・L11） |
 | E13 分別管理と照合 | 台帳とチェーン・銀行・信託の照合、仮勘定、日次の報告 | 未着手（法務：L2・L3） |
 | E14 不公正取引の監視 | 兆しの検出、案件と調べ、役職員の取引の制限 | 未着手（法務：L7） |
@@ -108,13 +109,13 @@ flowchart LR
 | `audit-account-and-hash-chain` | 監査のアカウント、Object Lock、監査の事象のハッシュの鎖（Workday の ADR-0048 の形。[security.md](architecture/security.md)） |
 | `telemetry-baseline` | 計測の部品、項目の許可の一覧と lint、ADOT、AMP・X-Ray・Logs、Grafana（ADR-0069。[observability.md](architecture/observability.md)） |
 | `log-streams-and-archive` | `app`・`chain`・`audit` のログの流れ、`log-archive` の Object Lock、走査の Lambda（[observability.md](architecture/observability.md)） |
-| `alert-annotation-check` | アラートの注釈の CI の検査、DT-OBS-1 との突き合わせ（[observability.md](architecture/observability.md)） |
+| `alert-annotation-check` | アラートの注釈の CI の検査、DT-OBS-001 との突き合わせ（[observability.md](architecture/observability.md)） |
 | `watch-account-and-heartbeats` | `watch` のアカウント、取り込みの口、デッドマンスイッチ、呼び出しの経路（ADR-0068。[observability.md](architecture/observability.md)） |
 | `custody-account-skeleton` | `custody-prod`・`custody-nonprod`、PrivateLink、相互 TLS（ADR-0071。[infrastructure.md](architecture/infrastructure.md)） |
 | `osaka-skeleton` | 大阪の VPC、Aurora の二次、MSK と Replicator、ECR とフラグの写し（ADR-0073。[infrastructure.md](architecture/infrastructure.md)） |
 | `build-provenance` | SBOM、来歴の証明、Rust の再現できるビルド、デプロイの関門（[delivery.md](architecture/delivery.md)） |
 | `deploy-stages-by-account` | Fargate の段階、口座の単位の割り当て、自動のロールバックの条件（[delivery.md](architecture/delivery.md)） |
-| `config-bundles` | 方針と規則の設定の束の作り方、署名、受け手の確かめ（ADR-0075。[delivery.md](architecture/delivery.md)） |
+| `config-bundles` | 方針と規則の設定のバンドルの作り方、署名、受け手の確かめ（ADR-0075。[delivery.md](architecture/delivery.md)） |
 
 ### E2 アカウントと本人確認
 
@@ -129,9 +130,9 @@ flowchart LR
 | `cs-masked-views` | CS の伏せた画面、完全な一致の検索、1 日 80 口座の上限、兆しの知らせ（ADR-0065。[security.md](architecture/security.md)） |
 | `sign-in-and-devices` | パスキー、TOTP、セッション、端末、変更の後の出金の待ち |
 | `step-up-and-cooldowns` | 重要な操作の確かめ直し、認証の変更（パスキーの追加、TOTP の再設定、メール・電話の変更、回復）の後の 72 時間の待ち、「これは私ではない」（ADR-0053。[kyc-and-accounts.md](architecture/kyc-and-accounts.md)） |
-| `api-keys` | 取引の API キー、署名、権限、速さの上限の段（出金の権限は PM の判断待ち P2） |
-| `corporate-accounts` | 法人の口座と実質的支配者（PM の判断待ち P1。法務：L4） |
-| `account-closure` | 退会、残高が 0 でない口座の扱い、保持の期限（法務：L11・L14） |
+| `api-keys` | 取引の API キー、署名、権限、速さの上限の段（P2） |
+| `corporate-accounts` | 法人の口座と実質的支配者（P1。法務：L4） |
+| `account-closure` | 退会、残高が 0 でない口座の扱い、端数の売りと手数料なしの最後の出金（P9）、保持の期限（法務：L11・L14） |
 
 ### E3 日本円の入出金と信託
 
@@ -186,14 +187,14 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `custody-signing-poc` | HSM・MPC・チェーンの上の複数署名と提供者の比べ。ADR-0034 の 3-of-5 と場所の規則を満たせるかも見る。結果で [ADR-0007](decisions/0007-signing-service-and-key-custody.md) を決める（`decide_after`。法務：L13） |
-| `signing-boundary` | `custody` のアカウント、`policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、signer のアダプター（ADR-0007） |
-| `signing-policy-table` | 方針の決定表（DT-POL）、束のステートマシン、緩める変更の 24 時間、バージョンと 2 人の承認、2 か所の判定の一致、CI の検査（ADR-0007、ADR-0035） |
+| `signing-boundary` | `custody` のアカウント、`policy-verifier`、`approval-verifier`、`nonce-and-utxo-guard`、signer のアダプター（ADR-0007）。受け付けと署名を、東京と大阪の両方の記録に書いてから渡す（ADR-0076） |
+| `signing-policy-table` | 方針の決定表（DT-POL）、バンドルのステートマシン、緩める変更の 24 時間、バージョンと 2 人の承認、2 か所の判定の一致、CI の検査（ADR-0007、ADR-0035） |
 | `signing-policy-rollout` | 署名の方針の切り替えの手順（進行中の依頼を待つ、猶予なし）（[delivery.md](architecture/delivery.md)） |
 | `custody-pipeline` | `custody` の分かれたデプロイの経路、2 人の承認、変更の記録（[delivery.md](architecture/delivery.md)） |
 | `approver-keys` | 承認者の FIDO2 の鍵、承認の内容と期限、承認者の一覧の変更の手順（ADR-0036） |
 | `wallet-tiers-and-rebalancer` | ホット・ウォーム・コールド、経路の表、目標と幅、移し替えの依頼（コールドへの移しは自動、ウォームとコールドからの移しは 2 人以上の承認）、補充と儀式の予定（ADR-0006、ADR-0037。法務：L2） |
 | `house-wallet-allowlist` | 本システムのウォレットの許可の一覧と、コールドのアドレスの儀式の記録との照らし（[custody-and-keys.md](architecture/custody-and-keys.md)） |
-| `cold-ceremony` | コールドの鍵の作成と署名の儀式、3-of-5 の保持者と場所、記録、オフラインの機器の束（ADR-0034。法務：L9） |
+| `cold-ceremony` | コールドの鍵の作成と署名の儀式、3-of-5 の保持者と場所、記録、オフラインの機器のバンドル（ADR-0034。法務：L9） |
 | `key-recovery-drill` | 鍵の復旧の訓練の手順と、試験の鍵での年 1 回の訓練（[custody-and-keys.md](architecture/custody-and-keys.md)） |
 | `boundary-tripwires` | 署名の境界の見張りと自動の停止（ADR-0066。[security.md](architecture/security.md)） |
 | `performance-guarantee-assets` | 履行保証暗号資産のウォレットと額の計算（法務：L2） |
@@ -202,7 +203,7 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `address-allowlist` | 宛先の許可の一覧、登録の確認と待ち時間、知らせ、取り消し、境界の記録と時刻（ADR-0045。PM の判断待ち P4。法務：L12） |
+| `address-allowlist` | 宛先の許可の一覧、登録の確認と待ち時間、知らせ、取り消し、境界の記録と時刻（ADR-0045。P4。法務：L12） |
 | `withdrawal-state-machine` | 出金の状態と遷移の決定表（DT-WD）、`transitionWithdrawal()`、`withdrawal_events`（ADR-0008、ADR-0042） |
 | `withdrawal-approvals` | 額の段、承認の画面と期限、累計の上限、3 営業日の期限、集め直し（ADR-0008） |
 | `broadcast-and-replacement` | 出金の放送の依頼と追跡、流し直し、詰まり、手数料の引き上げの置き換え、作り直しの確かめ（ADR-0008、ADR-0044）。放送の部品は E5 の `broadcaster-and-tracking` |
@@ -219,6 +220,7 @@ flowchart LR
 | `order-gateway` | 注文の検査、拘束、`client_order_id` の冪等、注文の行、sequencer への送り（ADR-0004、ADR-0017） |
 | `order-resubmit-and-expire` | `pending_submit` の送り直しと取り消し、拘束なしの行の始末、拘束と注文の照合（ADR-0004、ADR-0017） |
 | `order-cancel` | 1 件と全部の取り消し、先に届いた取り消し、送りの期限（ADR-0018。[order-entry-and-risk.md](architecture/order-entry-and-risk.md)） |
+| `cancel-after` | 応答が途絶えたときに全部の注文を取り消す期限つきの予約（P11。[order-entry-and-risk.md](architecture/order-entry-and-risk.md) の 4.6 節） |
 | `account-trading-restrictions` | E2 の `account_restrictions` を読み、取引の理由の行を同じ表に足す、`AccountBlock`、解除（ADR-0019、ADR-0052。[order-entry-and-risk.md](architecture/order-entry-and-risk.md)） |
 | `rate-limit-tiers` | 個人・API・マーケットメイカーの速さの上限の段、取り消しの別の枠、板ごとの全体の上限、Valkey の障害の時の数え方（ADR-0020） |
 | `order-queries` | 注文・約定の照会、出力の記録からの状態の更新（ADR-0017。[order-entry-and-risk.md](architecture/order-entry-and-risk.md)） |
@@ -229,14 +231,14 @@ flowchart LR
 | --- | --- |
 | `engine-latency-poc` | MSK の `acks=all`、エンジン、写しのエンジンの速さの PoC（ADR-0001、ADR-0002） |
 | `engine-proto-encoding` | エンジンの入力と出力の型、固定の符号化、記録の形のバージョン（ADR-0012。[matching-engine.md](architecture/matching-engine.md)） |
-| `engine-core-and-ref` | `engine-core` の板と約定の規則、自己約定、帯、状態、`engine-ref`、性質ベーステスト（PROP-ME-1〜6）（ADR-0003） |
+| `engine-core-and-ref` | `engine-core` の板と約定の規則、自己約定、帯、状態、`engine-ref`、性質ベーステスト（PROP-ME-001〜006）（ADR-0003） |
 | `sequencer-and-journal` | sequencer、epoch と持ち主の記録、MSK の入力と出力の記録（ADR-0002） |
 | `sequencer-ticks` | sequencer の 1 秒ごとの `Tick` と、時間で進む遷移（ADR-0012。[matching-engine.md](architecture/matching-engine.md)） |
-| `instrument-config` | 銘柄の設定のバージョンと `SetConfig`、DT-ME-4（ADR-0013。[matching-engine.md](architecture/matching-engine.md)） |
+| `instrument-config` | 銘柄の設定のバージョンと `SetConfig`、DT-ME-004（ADR-0013。[matching-engine.md](architecture/matching-engine.md)） |
 | `match-placement` | `match-1`〜`match-3`、CPU の固定、MSK の主の置き方、時計の見張り（ADR-0072。[infrastructure.md](architecture/infrastructure.md)） |
 | `engine-telemetry` | `engine-host` と sequencer の計測、`(pair, seq)` のリンク、比べた最後の `seq`（[observability.md](architecture/observability.md)） |
 | `snapshots-and-replay` | 要約の連鎖、`SnapshotMarker`、S3 へのスナップショット、`engine-replay`、日次の全部の再生（ADR-0002、ADR-0014） |
-| `shadow-engine-and-failover` | 写しのエンジン、要約の比べ、`engine_leases`、出力の fencing、切り替え（PROP-ME-10）（ADR-0002、ADR-0015） |
+| `shadow-engine-and-failover` | 写しのエンジン、要約の比べ、`engine_leases`、出力の fencing、切り替え（PROP-ME-010）（ADR-0002、ADR-0015） |
 | `osaka-follow-engine` | `match-osaka-1`、写しの遅れの SLI、大阪での要約の比べ（ADR-0073。[infrastructure.md](architecture/infrastructure.md)） |
 | `engine-swap-procedure` | `engine_build_change`、`shadow_testing` から `live` までの操作、ビルドを切り替える再生（ADR-0074。[delivery.md](architecture/delivery.md)） |
 | `market-states` | 板の状態（取引中・取り消しだけ・停止）、価格の帯、急変の自動の取り消しだけ（ADR-0003） |
@@ -320,10 +322,10 @@ flowchart LR
 | --- | --- |
 | `load-test-market-spike` | 相場の急変の負荷試験（quality.md の 2.2.1 節 H、LT-1・LT-2） |
 | `load-test-mm-and-reconnect` | マーケットメイカーの負荷と接続の入れ直しの試験（LT-3・LT-4。[capacity.md](architecture/capacity.md)） |
-| `load-test-funding-peak` | 入出金の山の試験（LT-5。[capacity.md](architecture/capacity.md)） |
+| `load-test-funding-peak` | 入出金のピークの試験（LT-5。[capacity.md](architecture/capacity.md)） |
 | `dr-drill-market-restart` | 大阪での板の再開と台帳の切り替えの訓練、台帳と再生の突き合わせ、打ち消しの道具（ADR-0073。[infrastructure.md](architecture/infrastructure.md)） |
 | `canary-trading` | 本番の見張りの口座の注文と取り消し（約定させない）、販売所、配信の購読（法務：L7。[observability.md](architecture/observability.md)） |
-| `canary-chain` | 本番の入出金の見張り。本システムの見張りのウォレットとの間で最小の額を動かす案（PM の判断待ち P13。[observability.md](architecture/observability.md) の 4.5 節） |
+| `canary-chain` | 本番の入出金の見張り。本システムの見張りのウォレットとの間で最小の額を動かす（P13。[observability.md](architecture/observability.md) の 4.5 節） |
 | `ceremony-audit` | 鍵の儀式の外部の監査 |
 | `external-pentest` | 外部のペンテスト（署名の境界、承認者、運用の画面。範囲は [security.md](architecture/security.md) の 10 節） |
 | `vendor-access-drill` | 委託先の権限の一括の停止の訓練（[security.md](architecture/security.md)） |
@@ -346,7 +348,7 @@ flowchart LR
 | スクリーニングの規則と閾値、`compliance_review` の判断、届出の判断 | 法令の責任は人が持つ | 規則の表はコンプライアンスの承認でだけ有効になる |
 | `legal.*` の値の変更 | 法務と財務の結論である | 変更は法務・財務の承認の記録を添えて Ops が適用する |
 | 大阪への切り替えの判断 | 板を止め、利用者の取引を止める判断である | IC と Ops の責任者 |
-| 法務の判断（L1〜L14）と PM の判断（P1〜P4） | 解釈と範囲は人が決める | 法務の確認待ちの Story の spec は承認しない |
+| 法務の判断（L1〜L14）と PM の判断（P1〜P14） | 解釈と範囲は人が決める | 法務の確認待ちの Story の spec は承認しない |
 | 負荷試験・PoC の結果の解釈 | 数字は出せるが、上限・構成・採否は判断である | PoC の結果は Dev・QA・PM がレビューして記録する |
 
 ## 延期の一覧
@@ -358,4 +360,4 @@ MVP の後に検討する。E17〜E20 に入れなかったもの。着手する
 - **逆指値、期限つきの注文、全部か取り消し**（matching-engine の領域）。
 - **入力の記録を自前の複製の記録に替えること（S3）**（[ADR-0002](decisions/0002-sequencer-and-event-journal.md)。段階を上げる基準で起票する）。
 - **ledger の熱い口座のスロット（S2）と持ち主のハッシュでの分割（S3）**（[Stripe の ADR-0016](../../stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md) を引き継ぐ。段階を上げる基準で起票する）。
-- **API キーの出金の権限**（PM の判断待ち P2 の結論が「持たせる」のとき）。
+- **API キーの出金の権限**（MVP では持たせない。P2）。足すなら ADR-0045 を見直す。

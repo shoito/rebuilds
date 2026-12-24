@@ -225,7 +225,7 @@ erDiagram
 | `verified_by` | `uuid` | NULL | — | 運用者（`rules.verify`） |
 | `verification` | `jsonb` | NULL | — | 照合の記録（計算の例、無作為の 30 行、境界の行の一致） |
 | `published_at` | `timestamptz` | NULL | — | 規則表のリリース（`rules.publish`） |
-| `release_bundle_sha256` | `bytea` | NULL | — | 署名した束のハッシュ（[ADR-0062](../../decisions/0062-rule-table-release-calendar.md)） |
+| `release_bundle_sha256` | `bytea` | NULL | — | 署名したバンドルのハッシュ（[ADR-0062](../../decisions/0062-rule-table-release-calendar.md)） |
 | `supersedes_id` | `uuid` | NULL | — | 訂正で置き換えたバージョン（同じ `valid`） |
 | `note` | `text` | NULL | — | |
 

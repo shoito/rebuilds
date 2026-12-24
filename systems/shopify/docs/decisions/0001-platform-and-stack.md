@@ -3,7 +3,7 @@ status: accepted
 date: 2026-10-10
 ---
 
-# ADR-0001: 共通の基盤（TypeScript・Hono、Aurora、Fargate、Valkey、SQS・SNS）を引き継ぎ、ドメインごとのパッケージを持つ 1 つのコードベースを入口ごとのサービスで出す。関数の砂場のホストだけ Rust で書く。検索は OpenSearch、GraphQL の構文解析は graphql-js を汎用の部品として使う
+# ADR-0001: 共通の基盤（TypeScript・Hono、Aurora、Fargate、Valkey、SQS・SNS）を引き継ぎ、ドメインごとのパッケージを持つ 1 つのコードベースを入口ごとのサービスで出す。関数のサンドボックスのホストだけ Rust で書く。検索は OpenSearch、GraphQL の構文解析は graphql-js を汎用の部品として使う
 
 ## Context
 
@@ -14,11 +14,11 @@ rebuilds の他の題材で、次の基盤を決めている。
 - Terraform、OpenTelemetry、AWS AppConfig のフィーチャーフラグ、トランクベース開発
 - FORCE RLS と `SET LOCAL`、UUIDv7、transactional outbox
 
-この題材の主な論点（[README.md](../../README.md)）は、ポッドへの分け方、在庫の引き当て、チェックアウト、テーマの言語、関数の砂場、Admin API である。性質は次のとおり。
+この題材の主な論点（[README.md](../../README.md)）は、ポッドへの分け方、在庫の引き当て、チェックアウト、テーマの言語、関数のサンドボックス、Admin API である。性質は次のとおり。
 
 - ほとんどは業務のアプリケーション（カタログ、注文、管理画面）で、他の題材と同じ形である。
 - 速さが要るのは、ストアフロントの描画とチェックアウトだが、どちらも DB の往復とキャッシュが支配する。CPU の重い計算は少ない。
-- 例外は関数の砂場である。利用者の WebAssembly を、燃料で決定的に止める実行系が要る。Node.js の V8 は WebAssembly を動かせるが、燃料の仕組みを持たない。
+- 例外は関数のサンドボックスである。利用者の WebAssembly を、燃料で決定的に止める実行系が要る。Node.js の V8 は WebAssembly を動かせるが、燃料の仕組みを持たない。
 - 商品の検索は日本語の解析が要る。PostgreSQL の全文検索は日本語の形態素の解析を持たない。
 - 本家の実装を核に使わない（[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。本家の Liquid（Ruby、MIT）は公開されているが、テーマの言語は核なので使わない。
 
@@ -30,11 +30,11 @@ rebuilds の他の題材で、次の基盤を決めている。
 2. ドメインごとのマイクロサービス（別のリポジトリと DB）
 3. 1 つのサービス（すべての入口を 1 つの ECS のサービスで）
 
-関数の砂場の実行系：
+関数のサンドボックスの実行系：
 
 - a. **Rust のプロセスの Wasmtime**
 - b. Node.js の中の V8 の WebAssembly
-- c. 別の ECS のサービス（網を越えて呼ぶ）
+- c. 別の ECS のサービス（ネットワークを越えて呼ぶ）
 
 検索：
 
@@ -71,7 +71,7 @@ rebuilds の他の題材で、次の基盤を決めている。
 | チェックアウトのステートマシンと注文の作成 | `packages/checkout` | 題材の核（[ADR-0005](0005-checkout-state-machine-and-exactly-once-orders.md)） |
 | 税と割引の計算 | `packages/tax`、`packages/discounts` | 題材の核 |
 | テーマの言語 | `packages/loom` | 題材の核（[ADR-0007](0007-theme-language-design.md)） |
-| 関数の砂場のホスト | `crates/function-runner` | 題材の核（[ADR-0008](0008-extension-sandbox-wasm.md)） |
+| 関数のサンドボックスのホスト | `crates/function-runner` | 題材の核（[ADR-0008](0008-extension-sandbox-wasm.md)） |
 | ポッドとショップの移し替え | `packages/pods`、`services/shop-mover` | 題材の核（[ADR-0002](0002-pods-and-shop-placement.md)） |
 | 待合室 | `services/waiting-room`、エッジの関数 | 題材の核（flash-sales-and-queueing の領域） |
 | Admin API の費用の計算 | `packages/graphql-cost` | 題材の核（[ADR-0009](0009-admin-api-graphql-and-cost-limits.md)） |
@@ -84,7 +84,7 @@ rebuilds の他の題材で、次の基盤を決めている。
 - **2（マイクロサービス）**：注文の作成・在庫・outbox が別の DB に分かれ、一回性と売り越しの防止に分散の取引か Saga が要る。小さなチームとエージェントには重い。
 - **3（1 つのサービス）**：ストアフロントの急増とチェックアウトが同じタスクの資源を取り合い、別々に伸び縮みできない。
 - **b（V8）**：燃料の仕組みがなく、止める位置が決定的でない。止めるには時計の割り込みが要り、同じ入力で結果が揺れる。
-- **c（別のサービス）**：チェックアウトの 1 段で関数を何度も呼ぶので、網の往復が p99 を押し上げる。
+- **c（別のサービス）**：チェックアウトの 1 段で関数を何度も呼ぶので、ネットワークの往復が p99 を押し上げる。
 - **y（PostgreSQL）**：日本語の形態素の解析がなく、検索の負荷がポッドの書き込みの DB と同じ資源を取り合う。
 - **z（自前）**：検索は「基本」の論点で、エンジンを自前で作る価値が小さい。順位付けとおすすめの規則は自前で持つ。
 

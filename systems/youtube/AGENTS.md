@@ -54,5 +54,6 @@ YouTube の再構築の設計。リポジトリ共通のルールはルートの
 - ADR を追加・更新したら、`docs/decisions/README.md` の一覧を生成し直す。
 - 領域の文書で ADR を起票するときは、[architecture/README.md](docs/architecture/README.md) の 7 節で領域に割り当てた番号の範囲の中で採番する。
 - 本家の振る舞い・数値を書くときは、出典と確認日を付ける。確かめられないものは「未検証」と書く。本家と違う振る舞いを選んだら、[architecture/README.md](docs/architecture/README.md) の 1.4 節の「本家との意図した違い」に行を足す。
+- 視聴を数えない規則の値（件数・割合・秒）と細かい条件を、このリポジトリに書かない。種類と目的だけを書く（[view-counting-and-analytics.md](docs/architecture/view-counting-and-analytics.md) の 5.1 節）。
 - 標準（HLS、DASH、CMAF、CENC）と本家の振る舞いが違うときは、両方を書き、本システムがどちらに寄せるかを明記する。
 - 法令の判断は書かない。枠組みと問いだけを書き、「法務の確認待ち」にする（[intent.md](docs/intent.md) の L1〜L10）。

@@ -1,6 +1,6 @@
 # Security: Zoom
 
-信頼境界、部品ごとの脅威モデル（STRIDE）、暗号化、鍵と秘密、監査ログ、運用者のアクセス、濫用への対策（会議の荒らし、TURN の悪用、メディアの IP への DDoS）、データのライフサイクル、セキュリティの試験、脆弱性の管理、インシデント、法務の論点。会議に知らない人を入れない仕組みの中身は [meeting-security.md](meeting-security.md)、E2EE の中身は [e2ee.md](e2ee.md)、TURN と網の規則は [network-traversal.md](network-traversal.md) にある。
+信頼境界、部品ごとの脅威モデル（STRIDE）、暗号化、鍵と秘密、監査ログ、運用者のアクセス、濫用への対策（会議の荒らし、TURN の悪用、メディアの IP への DDoS）、データのライフサイクル、セキュリティの試験、脆弱性の管理、インシデント、法務の論点。会議に知らない人を入れない仕組みの中身は [meeting-security.md](meeting-security.md)、E2EE の中身は [e2ee.md](e2ee.md)、TURN とネットワークの規則は [network-traversal.md](network-traversal.md) にある。
 
 前提となる決定は、既定はホップごとの暗号化で E2EE は選べること（[ADR-0004](../decisions/0004-encryption-and-e2ee.md)）、Media Node は公開の IP を持ち接続の追跡を外すこと（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0016](../decisions/0016-media-edge-addressing-and-security-groups.md)）、TURN の中継の相手を Media Node に限ること（[ADR-0015](../decisions/0015-turn-coturn-and-ephemeral-credentials.md)）、待合室かパスコードの不変条件（[ADR-0031](../decisions/0031-waiting-room-and-passcode-rules.md)）。この文書で決めたことは次の ADR にある。
 
@@ -63,7 +63,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | --- | --- | --- |
 | S | 改造したクライアントが、他人の `participant_id` や主催者を名乗る | 役割と身元は、API が署名した参加のトークンと Actor の状態で決める。クライアントの申告の役割を使わない（[signaling-and-meetings.md](signaling-and-meetings.md) の 13 節） |
 | T | 改造したクライアントが、帯域を使い切るほど送る、層の申告を偽る | Media Node の `setMaxIncomingBitrate`、受け手ごとの consumer の上限（[media-server-sfu.md](media-server-sfu.md) の 11 節） |
-| T | 偽の `media.stall` で、Node の付け替えを起こす | 1 人の報告では付け替えない。2 人以上か心拍の欠落（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） |
+| T | 偽の `media.stall` で、Node の付け替えを起こす | その Node で受けている人の半分に届かない報告では付け替えない（[ADR-0013](../decisions/0013-media-node-failover-and-reattach.md)） |
 | T | 偽の品質の数（`qos.report`）で SLI を歪める | SLI を Media Node の側の数と突き合わせる（[ADR-0051](../decisions/0051-qos-telemetry-pipeline.md)） |
 | I | 画面の外への漏えい（XSS で会議の内容や参加のトークンを取る） | CSP（`script-src 'self' 'wasm-unsafe-eval'`）、表示の名前・チャットのエスケープ（[clients.md](clients.md) の 11 節） |
 | I | 参加の鍵が URL から漏れる | 鍵は URL のフラグメントに置き、サーバーのログと `Referer` に残さない（[ADR-0006](../decisions/0006-meeting-id-and-join-url.md)） |
@@ -87,7 +87,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | --- | --- | --- |
 | S | 別のオリジンのページから WebSocket を開く（CSWSH） | `Origin` の検査、参加のトークンの提示が最初のメッセージ |
 | D | 大きなメッセージ、速すぎる送信、読まない接続 | 64 KiB の上限、`cmd` の流量の制限、送信の待ちの上限（[signaling-and-meetings.md](signaling-and-meetings.md) の 6.3 節） |
-| D | 再接続の嵐（Gateway の入れ替え、網の瞬断） | クライアントの指数の待ちとゆらぎ、Gateway の段階的な切断（[runbooks/incident-response.md](../runbooks/incident-response.md) の「シグナリングの再接続の嵐」） |
+| D | 再接続の嵐（Gateway の入れ替え、ネットワークの瞬断） | クライアントの指数の待ちとゆらぎ、Gateway の段階的な切断（[runbooks/incident-response.md](../runbooks/incident-response.md) の「シグナリングの再接続の嵐」） |
 | I | 品質の報告やログに、内容が混ざる | `qos.report` のスキーマに内容の項目を持たない。ログに書く項目の許可リスト（本題材の AGENTS.md） |
 
 ### 3.4 Meeting Actor（と Actor Host）
@@ -138,7 +138,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | --- | --- | --- |
 | I | Aurora のバックアップ・スナップショットの持ち出し | `<brand>-data` の鍵、スナップショットの共有の禁止（SCP） |
 | T | CI/CD・Terraform の改ざんで、セキュリティグループや KMS のポリシーが緩む | plan のポリシー検査（[infrastructure.md](infrastructure.md) の 9 節）、`security:sensitive` の 2 人の承認（他の題材と同じ） |
-| T | 依存（mediasoup、coturn、OpenMLS、npm）への供給網の攻撃 | バージョンの固定、ハッシュの検証、SBOM、依存の更新は 1 PR ずつ |
+| T | 依存（mediasoup、coturn、OpenMLS、npm）へのサプライチェーンの攻撃 | バージョンの固定、ハッシュの検証、SBOM、依存の更新は 1 PR ずつ |
 
 ## 4. 暗号化
 
@@ -225,7 +225,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | 踏み台（任意の相手、VPC の中への中継） | 中継の相手を Media Node の範囲に限る（ADR-0015）。セキュリティの試験で毎日確かめる（10 節） |
 | 資格情報の流出と帯域の盗用 | 12 時間の期限。中継の先は Media Node だけなので、会議の外では使えない。割り当ての数と帯域の上限 |
 | 割り当ての枯渇（1 人が多くの割り当てを作る） | 1 人 4 つ（`--user-quota`）。台ごとの割り当ての数が平常の 3 倍になったら警報 |
-| TURN の過負荷（企業の網の参加者が集中） | 台の追加、ICE のサーバーの一覧の重み。[runbooks/incident-response.md](../runbooks/incident-response.md) の「TURN の過負荷」 |
+| TURN の過負荷（企業のネットワークの参加者が集中） | 台の追加、ICE のサーバーの一覧の重み。[runbooks/incident-response.md](../runbooks/incident-response.md) の「TURN の過負荷」 |
 
 ### 8.3 メディアの IP への DDoS
 
@@ -270,6 +270,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | 録画の削除の記録（`recording_deletions`） | 7 年 | 削除 | 同上 |
 | チャットのファイル（`chat_files`）と報告の添付 | チャットと同じ・報告と同じ | 削除（S3 も） | [data-model/meeting-runtime.md](data-model/meeting-runtime.md)、[data-model/safety.md](data-model/safety.md) |
 | 全体の端末の ban（`global_device_bans`） | 90 日＋ 30 日 | 削除 | [data-model/safety.md](data-model/safety.md) |
+| 運営による停止（`operator_stops`） | 解いた時か期限から 30 日 | 削除 | 同上 |
 | 会議の番号の履歴（`meeting_number_history`） | 再使用の禁止の 2 年の後、1 年ごとに削除 | 削除 | [data-model/scheduling.md](data-model/scheduling.md) |
 | カレンダーの接続（`calendar_connections`） | 取り消しから 30 日 | 削除 | 同上 |
 | 冪等のキー（`api_idempotency_keys`） | 24 時間 | 削除 | 同上 |

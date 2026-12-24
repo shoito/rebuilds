@@ -40,6 +40,9 @@ API の形：
 - 構文解析と検証は graphql-js（GraphQL の参照の実装）を使う。費用の計算、実行の計画（データの先読み）、権限の判定は自前で書く。
 - ID はグローバル ID（`gid://<brand>/<Type>/<uuid>`）。ページングはカーソル（`first`・`last` は 250 まで）。
 - ミューテーションは任意の `Idempotency-Key` のヘッダーを受け、24 時間、同じ結果を返す。
+
+> 2026-12-23 の注記：在庫を ±n で動かすミューテーションと、返金・行の取り消しは、鍵を必須にした。鍵を付けずに繰り返すと、同じ +n を 2 回足すか、もう 1 単位を返すため（[app-platform-and-apis.md](../architecture/app-platform-and-apis.md) の 5.4 節）。
+
 - **スコープ**：`read_products`・`write_products`・`read_orders`・`write_orders`・`read_customers`・`write_inventory` などの形。フィールドごとに要るスコープをスキーマの指示で持ち、実行の前に検査する。顧客の個人のデータのフィールドは、別の保護のスコープを要る（法務の L3。app-platform-and-apis の領域）。
 
 ### 費用

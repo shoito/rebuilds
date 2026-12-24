@@ -56,7 +56,7 @@ erDiagram
         bytea blocklist_hash
         smallint chunker_version
         integer block_count
-        bytea blocklist "inline up to 1024"
+        bytea blocklist "content blocks, or list blocks"
         boolean blocklist_external
         boolean exec_bit
         timestamptz client_modified_at
@@ -127,7 +127,7 @@ erDiagram
 | `content_sha256` | `bytea` | NULL | — | 今のリビジョンの写し（ファイル） |
 | `exec_bit` | `boolean` | NOT NULL | `false` | 実行の属性（[file-system-integration.md](../file-system-integration.md) の 8.4 節） |
 | `deleted_at` | `timestamptz` | NULL | — | 墓石 |
-| `deleted_reason` | `text` | NULL | — | `user`・`moved`・`rewind`・`restore_replaced` |
+| `deleted_reason` | `text` | NULL | — | `user`・`moved`・`rewind`・`restore_replaced`・`expired`（保持の期限で消し始めた印。もう戻せない） |
 | `hidden_batch_id` | `uuid` | NULL | — | 名前空間をまたぐバッチの隠した入れ物（木に出さない。[ADR-0022](../../decisions/0022-cross-namespace-batch-move-and-copy.md)） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -149,7 +149,7 @@ erDiagram
   - `kind = 'file' OR rev_id IS NULL`、`kind <> 'file' OR deleted_at IS NOT NULL OR rev_id IS NOT NULL`（見えているファイルは今のリビジョンを持つ）
   - 名前：`octet_length(name) <= 255`、`name !~ '[\x00-\x1f\x7f/]'`、`name NOT IN ('.','..')`、`parent_id IS NULL OR name <> ''`
   - `name_key` が NUL で始まるなら `name_key = E'\\x00' || node_id::text`（2 段の置き場所の仮の値だけ）
-  - `(deleted_at IS NULL) = (deleted_reason IS NULL)`、`deleted_reason IN ('user','moved','rewind','restore_replaced')`
+  - `(deleted_at IS NULL) = (deleted_reason IS NULL)`、`deleted_reason IN ('user','moved','rewind','restore_replaced','expired')`。`expired` からほかの値へ戻さない（トリガー）
   - `size IS NULL OR size BETWEEN 0 AND 2199023255552`（2 TiB）
 - トリガー：`node_ver` を下げる更新を拒む。`parent_id`・`name`・`deleted_at` が変わって `node_ver` が上がらない更新を拒む。`tenant_id`・`ns_id`・`node_id` の変更を拒む（名前空間をまたぐ移動は別の行を作る）。
 - 循環の検査と深さ（256 段）は `packages/committer` が 2 段目の後に行う（DB の制約にしない）。
@@ -173,8 +173,8 @@ erDiagram
 | `blocklist_hash` | `bytea` | NOT NULL | — | サーバーが一覧から計算し直して確かめた値 |
 | `chunker_version` | `smallint` | NOT NULL | — | `0`・`1` |
 | `block_count` | `integer` | NOT NULL | — | 0（空のファイル）〜約 210 万 |
-| `blocklist` | `bytea` | NULL | — | 1,024 ブロックまで：36 バイトの組（大きさ u32 BE ＋ SHA-256）の並び（D-7） |
-| `blocklist_external` | `boolean` | NOT NULL | `false` | 真なら S3 の `bl/<h4>/<tenant_id>/<blocklist_hash>` にある |
+| `blocklist` | `bytea` | NOT NULL | — | 36 バイトの組（大きさ u32 BE ＋ SHA-256）の並び。1,024 ブロックまでは中身のブロック、超えたら一覧のブロック（8 つまで）を指す（D-7） |
+| `blocklist_external` | `boolean` | NOT NULL | `false` | 真なら、`blocklist` は一覧のブロックを指す（[block-storage.md](../block-storage.md) の 4.4 節） |
 | `exec_bit` | `boolean` | NOT NULL | `false` | |
 | `client_modified_at` | `timestamptz` | NULL | — | 端末の申告（表示だけ） |
 | `actor_id` | `uuid` | NOT NULL | — | 書いた人の `account_id` |
@@ -201,11 +201,11 @@ erDiagram
   - `octet_length(content_sha256) = 32`、`octet_length(blocklist_hash) = 32`、`verified_sha256 IS NULL OR octet_length(verified_sha256) = 32`
   - `chunker_version IN (0,1)`
   - `size BETWEEN 0 AND 2199023255552`
-  - `blocklist_external = (block_count > 1024)`、`blocklist_external OR octet_length(blocklist) = 36 * block_count`、`NOT blocklist_external OR blocklist IS NULL`
+  - `blocklist_external = (block_count > 1024)`、`block_count <= 2097152`、`octet_length(blocklist) = 36 * CASE WHEN blocklist_external THEN (block_count + 262143) / 262144 ELSE block_count END`
   - `content_state IN (…)`、`scan_state IS NULL OR scan_state IN (…)`
 - トリガー：`size`・`content_sha256`・`blocklist_hash`・`blocklist`・`chunker_version`・`node_id`・`created_seq` の更新を拒む（中身は不変）。今のリビジョン（`nodes.rev_id` が指す）の削除を拒む（[ADR-0029](../../decisions/0029-revision-and-placement-retention.md)）。
 - 書く：`committer`（作成、`superseded_at`、消去）、`scan-results` の Worker（`scan_state`・`verified_sha256` の列だけ。`committer` のロールの関数 `set_scan_result()` を通す）、`dr-content-check`（`content_state`）。
-- 作成と同じトランザクションで、一覧の重なりのないハッシュごとに `ns_block_refs.ref_count` を 1 足す（D-26）。消去で 1 減らす。
+- 作成と同じトランザクションで、中身のブロックと一覧のブロックの、重なりのないハッシュごとに `ns_block_refs.ref_count` を 1 足す（D-26）。消去で 1 減らす。
 - RLS：名前空間の表。
 - 保持：今のリビジョンは消さない。古いものは `superseded_at` からプランの保持の期間（30・180・365 日。L6・L8）。
 - S1 の量：60 億行（今のもの 20 億＋保持の中の古いもの）、2.4 TB。1,024 ブロック以下の一覧の平均は 2 ブロックで約 72 バイト。

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>なぜ同じ段落を同時に打っても文字が消えないのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、2 人が同時に打った文字を消してください。同じ段落を何人で書いても文字が消えない設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="なぜ同じ段落を同時に打っても文字が消えないのか">
+<meta property="og:description" content="起こる順番を選んで、2 人が同時に打った文字を消してください。同じ段落を何人で書いても文字が消えない設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/notion/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/notion/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Notion</span></header>
+<main>
+  <h1>なぜ同じ段落を同時に打っても文字が消えないのか</h1>
+  <p class="lead">A と B が、3 行の買い物メモを一緒に開いています。<strong>次に起こることを選んで、打ったはずの文字を消してください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#text-crdt">Notion の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 1 と工夫 2 は、この題材の設計の文書に書いてあった手順です。</strong>行のつなげ方が、2 つの文書で違っていました。1 つの行の中で同時に打つ場面は、細かく決めてありました。決めていなかったのは、つなげる先の行がもうないときと、空の行に打った文字の行き先です。</p>
+      <p>同時に打つ場面は、1 つの行の中で考えがちです。穴は、行と行の境目にありました。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/collaboration.md">同時編集の設計</a>の 5.3 節）。穴はほかにもありました。たとえば、1 人が続けて打った文字でも、後の分が先に届くと、前の分が黙って消える手順でした（<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>文章に限りません。やることの一覧のように、同じ並びを何人かで動かす所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>「消して、作り直す」で、移したことにしていないか。</strong>2 人が同時に移すと、2 つになります。元の物に向けた変更も、行き先を失います。</li>
+      <li><strong>画面で見た行き先が、届いた時にもあるか。</strong>届くまでの間に、だれかが消しているかもしれません。ないときにどうするかを、先に決めます。</li>
+      <li><strong>空のときも、場所を指せるか。</strong>「この次に入れる」と書くには、前に何かが要ります。消えない目印を、最初から 1 つ置いておきます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>相手の変更が届く前に、同じ所を触ったときだけ起きます。つながっていれば一瞬ですが、電波のない所で書いていれば、何時間にもなります。</li>
+      <li><strong>どのくらい重くなるか。</strong>文字ごとに番号を付け、消した文字の番号も残します。どのくらい増えるかは、実物で測るしかありません。</li>
+      <li><strong>意味の通る文になるか。</strong>確かめたのは、文字が消えず、増えもしないことだけです。どちらの文字が先に並ぶかや、2 人の長い文が文字ごとに交ざらないかは、確かめていません。2 人が同じ文を直したときに、読める文にするのは、人の仕事です。</li>
+      <li><strong>ここに書いていない動き。</strong>文字や行を消すこと、行を分けること、行を動かすこと、太字などの飾りは入れていません。つなげる先の行をだれかが消す場面では、工夫 4 があっても、工夫 3 が要ります。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../dropbox/lab/index.html">2 台で同時に直したファイルは、どちらが残るのか</a>（Dropbox）。文字のようには混ぜられない物を、どう失わずに残すかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../linear/lab/index.html">応答を待たずに描いても、なぜ全員の画面がそろうのか</a>（Linear）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k13">長くつながらなかった端末が、戻る</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Notion の設計の資料</a>（約 20 分）。ページの権限の受け継ぎ方、表と数式、オフライン、データの分け方まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 100 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0010-text-crdt-with-server-ordered-structure.md">文字の合わせ方の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0011-structural-and-property-conflict-rules.md">行の移動や削除がぶつかったときの決定</a>。文書では、行をブロック、つなげることを結合、見えない文字を先頭の印と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Notion の運営会社とは関係がなく、実際の Notion の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

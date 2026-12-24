@@ -12,7 +12,7 @@
 
 - **カード番号（PAN）・セキュリティコードを持つ列はない。** 持つのは提供者の参照の ID、正規の結果、理由のコード、提供者が返すブランドと下 4 桁だけ（[ADR-0006](../../decisions/0006-payments-via-providers.md)、[security.md](../security.md) の 7 節）。CI の走査で、どの表・ログにもカード番号の形（Luhn の通る 13〜19 桁）が現れないことを確かめる。
 - 提供者の能力（`provider_capabilities`）はコードの定数で、表に持たない。
-- 遮断器の状態は Valkey の `{<shop_id>}:pcb:<provider>:<method>`（失ってよい。[stores.md](stores.md) の 1.1 節）。
+- サーキットブレーカーの状態は Valkey の `{<shop_id>}:pcb:<provider>:<method>`（失ってよい。[stores.md](stores.md) の 1.1 節）。
 
 ## 1. ER 図
 
@@ -100,21 +100,22 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shop_id`・`attempt_id` | `uuid` | NOT NULL | `attempt_id` は `uuidv7()` | 加盟店の参照の番号（`merchant_ref`）と同じ値 |
-| `checkout_id` | `uuid` | NOT NULL | — | |
-| `attempt` | `integer` | NOT NULL | — | チェックアウトの試行 |
+| `checkout_id` | `uuid` | NOT NULL | — | 切り替えで失い、作り直した行では `attempt_id` と同じ値（[payments-integration.md](../payments-integration.md) の 10 節） |
+| `attempt` | `integer` | NOT NULL | — | チェックアウトの試行。作り直した行では 1 |
 | `provider` | `text` | NOT NULL | — | アダプターの名前 |
 | `method` | `text` | NOT NULL | — | `card`・`konbini`・`bank_transfer`・`carrier`・`bnpl` |
 | `amount` | `bigint` | NOT NULL | — | 価格の写しの合計 |
 | `currency` | `text` | NOT NULL | — | |
-| `snapshot_hash` | `bytea` | NOT NULL | — | 送信で固定した写し（金額の一致の確かめ） |
+| `snapshot_hash` | `bytea` | NULL | — | 送信で固定した写し（金額の一致の確かめ）。作り直した行だけ NULL |
 | `state` | `text` | NOT NULL | `'created'` | |
 | `outcome` | `text` | NULL | — | 最後の正規の結果（`authorized`・`captured`・`awaiting_payment`・`processing`・`failed`・`canceled`・`expired`・`not_found`） |
 | `reason_code` | `text` | NULL | — | 正規化した拒否・失敗の理由 |
-| `provider_failure` | `boolean` | NOT NULL | `false` | 提供者の障害の理由か（遮断器に数える） |
+| `provider_failure` | `boolean` | NOT NULL | `false` | 提供者の障害の理由か（サーキットブレーカーに数える） |
 | `provider_ref` | `text` | NULL | — | 提供者の参照の ID。`createSession` の時間切れでは NULL |
 | `session_payload` | `jsonb` | NULL | — | リダイレクトの URL、入力部品の値、支払いの番号の表示の値（カード番号を含まない） |
 | `authorized_amount`・`captured_amount` | `bigint` | NOT NULL | `0` | |
-| `capture_planned_amount` | `bigint` | NULL | — | 確定の前の行の取り消しで減らした確定の予定の額 |
+| `capture_planned_amount` | `bigint` | NULL | — | 確定の予定の額。行の取り消しで減らす。`capture_requested_at` を書いた後は変えない |
+| `capture_requested_at` | `timestamptz` | NULL | — | 確定を提供者に送る前に書く印。あれば、取り消しは確定済みと同じに扱う（[payments-integration.md](../payments-integration.md) の 8 節） |
 | `authorization_expires_at` | `timestamptz` | NULL | — | オーソリの時刻 ＋ `authorization_ttl` |
 | `payment_due_at` | `timestamptz` | NULL | — | 非同期の手段の支払いの期限 |
 | `card_brand`・`card_last4` | `text` | NULL | — | 提供者が返す値だけ（PAN でない） |
@@ -127,7 +128,9 @@ erDiagram
   - `amount > 0`、`captured_amount <= authorized_amount OR method IN ('konbini','bank_transfer')`、`captured_amount >= 0`
   - `state IN (…)`、`card_last4 IS NULL OR card_last4 ~ '^[0-9]{4}$'`
   - `state NOT IN ('session_open','authorized','captured','awaiting_payment') OR provider_ref IS NOT NULL`
-- トリガー：後戻り（`captured → authorized` など）の更新を拒む（`applyOutcome()` は捨てて警告の指標を数える）。
+  - `capture_requested_at IS NULL OR capture_planned_amount IS NOT NULL`
+  - `snapshot_hash IS NOT NULL OR checkout_id = attempt_id`
+- トリガー：後戻り（`captured → authorized` など）の更新を拒む（`applyOutcome()` は捨てて警告の指標を数える）。`canceled`・`expired` から `authorized`・`captured` への更新は通す（遅れて届いた成功。取り消しか返金へ）。
 - 冪等キー（列に持たない。決まった形から作る）：`<checkout_id>:<attempt>:session`・`:capture`・`:void`。
 - 保持：注文のある試行は注文と同じ。注文のない試行は 1 年（突き合わせと調査。L7 の確認待ち）。S1 の量：約 120 万行/月。
 
@@ -142,7 +145,7 @@ erDiagram
 | `outcome` | `text` | NOT NULL | — | 正規の結果 |
 | `provider_status` | `text` | NULL | — | 提供者の状態の名前（DT-PAY-001 の写しの元） |
 | `dt_row` | `smallint` | NULL | — | 使った DT-PAY-001 の行 |
-| `source` | `text` | NOT NULL | — | `session`・`redirect`・`webhook`・`inquiry`・`reconciler`・`capture`・`void` |
+| `source` | `text` | NOT NULL | — | `session`・`redirect`・`webhook`・`inquiry`・`reconciler`・`capture`・`void`・`recovery`（切り替えで失った行の作り直し） |
 | `applied` | `boolean` | NOT NULL | — | 状態を変えたか（再適用・後戻りは偽） |
 | `from_state`・`to_state` | `text` | NULL | — | |
 | `at` | `timestamptz` | NOT NULL | `now()` | |

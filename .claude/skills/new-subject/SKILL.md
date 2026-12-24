@@ -5,7 +5,7 @@ description: rebuilds に新しい題材（再構築する SaaS）の設計を�
 
 # 新しい題材を立ち上げる
 
-既存の 22 題材は、どれも同じ 5 つの工程で作った。工程ごとにコミットし、工程の終わりに必ず `npm run check` を通す。
+既存の題材は、どれも同じ 5 つの工程で作った。工程ごとにコミットし、工程の終わりに必ず `npm run check` を通す。
 
 ## 始める前に
 
@@ -25,7 +25,7 @@ description: rebuilds に新しい題材（再構築する SaaS）の設計を�
 | 2. 領域の文書 | README の 7 節の全行 | 全領域の文書が揃い、7 節と一致している |
 | 3. 統合と事実の確認 | 食い違いの解消、design-log、本家の値の出典 | 題材の状態を「設計済み」にできる |
 | 4. データモデル | data-model.md と data-model/ | 全表が目録にあり、ER 図と道筋の図がある |
-| 5. 資料と索引 | primer、index.html、README の表、patterns.md | サイトから題材の資料に行ける |
+| 5. 資料と索引 | primer、docs/questions.json（トップページ）、README の表、patterns.md | サイトから題材の資料に行ける |
 
 工程に入ったら、[references/phase-checklist.md](references/phase-checklist.md) のその工程の節を読み、チェックリストを満たす。
 

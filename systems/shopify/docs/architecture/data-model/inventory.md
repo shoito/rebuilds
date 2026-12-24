@@ -9,7 +9,7 @@
 | `inventory_daily_snapshots`、`inventory_reconciliation_runs` | ポッド `public` | `workers`（日次・毎時の照合） |
 
 - 在庫の正本はこの表の行で、Valkey・待合室・キャッシュの数は目安（[ADR-0004](../../decisions/0004-inventory-reservation-model.md)）。
-- 外に見せる数は枠の和で読む。ビュー `inventory_level_totals(shop_id, location_id, inventory_item_id, on_hand, available, reserved, committed, unavailable)` を置く（`security_invoker`、RLS が効く）。
+- 外に見せる数は枠の和で読む。ビュー `inventory_level_totals(shop_id, location_id, inventory_item_id, on_hand, available, reserved, committed, unavailable, pending_decrease)` を置く（`security_invoker`、RLS が効く）。このビューの `on_hand` は、引き残しを引いた手元の数（表の `on_hand − pending_decrease`）である。
 
 ## 1. ER 図
 
@@ -62,6 +62,8 @@ erDiagram
         uuid inventory_item_id PK
         integer on_hand
         integer unavailable_damaged
+        integer pending_decrease "CHECK ge 0"
+        bigint on_hand_version
         bigint version
     }
     inventory_slots {
@@ -183,13 +185,15 @@ erDiagram
 | `unavailable_damaged` | `integer` | NOT NULL | `0` | |
 | `unavailable_qc` | `integer` | NOT NULL | `0` | |
 | `unavailable_safety` | `integer` | NOT NULL | `0` | |
+| `pending_decrease` | `integer` | NOT NULL | `0` | 引き残し。店頭で売れたのに、引き当て中か注文済みで引けなかった数（[inventory-and-reservations.md](../inventory-and-reservations.md) の 4.4 節） |
 | `slot_count` | `smallint` | NOT NULL | `1` | 今の枠の数（1〜64） |
+| `on_hand_version` | `bigint` | NOT NULL | `1` | `on_hand` か `pending_decrease` を変えるたびに 1 上げる。在庫の CSV が、書き出しの後に動いた行を見つけるために使う（同 9.1 節）。`version` は引き当てだけでも上がるので、代わりに使えない |
 | `version` | `bigint` | NOT NULL | `1` | Webhook の `<brand>_version`（在庫） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, location_id, inventory_item_id)`。FK → `locations`、`inventory_items`（`ON DELETE CASCADE`）。
 - 索引：`(shop_id, inventory_item_id)` — 品目の全拠点の和（拠点の選び方の読み出し、照合の R1）。
-- CHECK：`unavailable_* >= 0`、`slot_count BETWEEN 1 AND 64`。`on_hand` は `continue` の品目で負になりうるので CHECK を置かない。
+- CHECK：`unavailable_* >= 0`、`pending_decrease >= 0`、`slot_count BETWEEN 1 AND 64`。`on_hand` は `continue` の品目で負になりうるので CHECK を置かない。
 - 不変条件 (I1)：`on_hand = Σslot(available + reserved + committed) + unavailable`。行をまたぐので CHECK にできず、照合の R1 と性質ベーステストで守る（[inventory-and-reservations.md](../inventory-and-reservations.md) の 4.2 節）。
 - `version` は、拠点の行を書く熱くない操作（配送、入荷、調整、返品の戻し）が 1 上げる。熱い操作（引き当て・確定・戻し）は拠点の行に触れない（[ADR-0020](../../decisions/0020-inventory-slot-counters-and-reservation-sweep.md)）。代わりに、`inventory_levels/update` の事象をまとめる作業（1 品目 1 秒 1 回）が、出す時に `version` を 1 上げてから数を読む（1 秒 1 回なので熱くならない）。
 - S1 の量：約 3,000 万行（品目 × 平均 1.2 拠点）。
@@ -214,7 +218,7 @@ erDiagram
   - `NOT policy_deny OR available >= 0`（I2。売り越さない）
   - `slot_no BETWEEN 0 AND 63`
 - 索引：主キーだけ（枠の選び方の `ORDER BY available DESC LIMIT 3` は 1 品目 64 行までの走査）。
-- 書き方：引き当て `available − n, reserved + n`（`WHERE … AND available >= n`）、確定 `reserved − n, committed + n`、戻し `reserved − n, available + n`。どれも 1 つの枠の行だけ。`lock_timeout = 100ms`。ロックの順は `(location_id, inventory_item_id, slot_no)` の昇順。
+- 書き方：引き当て `available − n, reserved + n`（`WHERE … AND available >= n`）、確定 `reserved − n, committed + n`、戻し `reserved − n, available + n`。どれも 1 つの枠の行だけ（戻しで引き残しがあれば、拠点の行も書く。[inventory-and-reservations.md](../inventory-and-reservations.md) の 4.4 節）。`lock_timeout = 100ms`。ロックの順は `(location_id, inventory_item_id, slot_no)` の昇順。
 - `policy_deny` を `false → true` にする更新は、全枠で `available >= 0` のときだけ通る（CHECK が守る）。
 - 数えない品目（`untracked`）は行を持たない。S1 の量：約 3,000 万行＋セールの品目の枠（1 品目 32）。
 
@@ -262,8 +266,8 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
 | `movement_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `location_id`・`inventory_item_id` | `uuid` | NOT NULL | — | |
-| `reason` | `text` | NOT NULL | — | `order_committed`・`fulfilled`・`order_cancelled`・`damaged_at_pick`・`received`・`adjusted`・`state_changed`・`return_restock`・`return_damaged`・`transfer_out`・`transfer_in`・`reconciliation_fix` |
-| `d_on_hand`・`d_available`・`d_committed`・`d_unavailable` | `integer` | NOT NULL | `0` | 差分 |
+| `reason` | `text` | NOT NULL | — | `order_committed`・`fulfilled`・`order_cancelled`・`damaged_at_pick`・`missing`・`received`・`adjusted`・`state_changed`・`return_restock`・`return_damaged`・`transfer_out`・`transfer_in`・`reconciliation_fix` |
+| `d_on_hand`・`d_available`・`d_committed`・`d_unavailable`・`d_pending` | `integer` | NOT NULL | `0` | 差分。`d_pending` は引き残し（`pending_decrease`） |
 | `ref_type` | `text` | NULL | — | `order`・`shipment`・`return`・`adjustment`・`transfer`・`reconciliation_run` |
 | `ref_id` | `uuid` | NULL | — | |
 | `actor_type` | `text` | NOT NULL | — | `staff`・`app`・`system` |
@@ -271,7 +275,7 @@ erDiagram
 
 - キー：PK `(shop_id, created_at, movement_id)`（分割の鍵を含める）。
 - 索引：`(shop_id, inventory_item_id, created_at)` — 事業者の画面の時刻の順、照合の R3。
-- CHECK：`reason IN (…)`、`NOT (d_on_hand = 0 AND d_available = 0 AND d_committed = 0 AND d_unavailable = 0)`。
+- CHECK：`reason IN (…)`、`NOT (d_on_hand = 0 AND d_available = 0 AND d_committed = 0 AND d_unavailable = 0 AND d_pending = 0)`。
 - 分割：`created_at` の月（`pg_partman`）。UPDATE・DELETE をロールに与えない。
 - 保持：13 か月で分割を `DROP`（L3 の後に見直す）。S1 の量：約 600 万行/月。
 

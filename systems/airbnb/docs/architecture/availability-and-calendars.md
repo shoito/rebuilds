@@ -162,16 +162,18 @@ gantt
 
 | 関数 | 呼ぶ所 | ロック | 中身 |
 | --- | --- | --- | --- |
-| `claimStay(tx, listing, nights, kind, reservation_id, expires_at)` | `reserveStay`・`alterReservation` | 呼び出し側が届出住宅 → リスティングの順に取る | 期限の切れた行を外す → `checkStayRules` → 挿入 |
-| `confirmClaim(tx, reservation_id)` | `transition`（`confirmed`） | 予約の行 | `hold`・`request` → `reservation` |
+| `claimStay(tx, listing, nights, kind, reservation_id, expires_at)` | `reserveStay`・`alterReservation` | 呼び出し側が届出住宅 → リスティングの順に取る | 期限の切れた行を外す → `checkStayRules` → 外で売れたと知っている夜でないか → 挿入 |
+| `confirmClaim(tx, reservation_id)` | `transition`（`confirmed`） | リスティング → 予約 | 組の有効な `hold`・`request` を `reservation` に。行がなければ同じ泊を取り直し、重なれば何も書かずに `dates_lost` を返す |
 | `releaseClaims(tx, reservation_id, reason)` | `transition`（`cancelled`・`declined`・`expired`）、変更の断り | 予約の行 | 組の有効な行を外す |
-| `swapClaims(tx, reservation_id)` | 変更の受諾 | リスティング → 予約 | 古い `reservation` を外し、新しい `hold` を `reservation` に |
+| `swapClaims(tx, reservation_id)` | 変更の受諾 | リスティング → 予約 | 新しい `hold` を `reservation` にし、古い `reservation` を外す。新しい行がなければ取り直し、重なれば何も書かずに `dates_lost` を返す（古い行は外さない） |
 | `blockDates(tx, listing, ranges, kind, actor, source_ref?)` | ホストの画面、PMS の API、運用 | リスティング | 区間ごとに挿入。重なった区間は理由のコードで返す |
 | `unblockDates(tx, listing, ranges, actor)` | 同上 | リスティング | 5 節 |
 | `applyIcalSnapshot(tx, feed, desired)` | `ical-sync` | リスティング | [calendar-sync.md](calendar-sync.md) の 6 節 |
 
 - どの関数も、リスティングの行を `FOR UPDATE` で取ってから書く。同じリスティングの書き込みは、このロックで直列になる。排他の制約は、ロックを通らない書き込み（移行、手の修正）にも効く最後の守りである。
 - 挿入は `INSERT ... ON CONFLICT ON CONSTRAINT stay_claims_no_overlap DO NOTHING RETURNING id` で行い、0 行なら重なった行を `SELECT` して理由のコード（`overlap_reservation`、`overlap_block`、`overlap_ical`、`overlap_prep`）を返す。例外で戻すより、どの行と重なったかを 1 回で返せる。
+- **確定の前に、行がまだあるかを必ず見る。** 仮押さえの行は、期限の後なら、ほかのゲストの `claimStay` や `deadline-runner` が先に外す（4.6 節）。`confirmClaim` と `swapClaims` は、有効な行が見つからなければ、期限の切れた行を外してから同じ泊をもう一度挿入する。滞在の規則は予約の時に確かめてあるので、ここでは見ない。
+- **外で売れたと知っている夜を、新しく売らない。** 外部の予定が本システムの行と重なると、その夜は `stay_claims` に入らず、`calendar_conflicts` にだけ残る（[calendar-sync.md](calendar-sync.md) の 6.3 節）。相手の行が外れてから埋め直すまでの間、排他の制約だけでは、その夜が空いて見える。`claimStay` は、求める泊に `open`・`acknowledged` の食い違いがあれば `overlap_ical` で断る。ただし、相手が自分の組の行である食い違いは除く（もう持っている夜を延ばす変更を断らないため）。
 - 書き込みの最後に、同じトランザクションで `listings.calendar_version` を 1 つ上げ、outbox に `listing.calendar_changed`（`listing_id`、`calendar_version`、変わった範囲）を書く（[ADR-0018](../decisions/0018-calendar-settings-blocks-and-calendar-version.md)）。
 
 ### 4.6 期限の切れた行
@@ -186,7 +188,7 @@ UPDATE stay_claims
 RETURNING id, reservation_id;
 ```
 
-- ここで外した行の予約は、まだ `pending_payment`・`requested` のまま残る。予約の状態は、`deadline-runner` が期限の処理（照会を含む）で決める（[booking-and-holds.md](booking-and-holds.md) の 7 節）。行だけ先に外れても、支払いが後から成功したときは、`confirmed` への遷移が `claimStay` をやり直し、取れなければ `cancelled` にして返金する（DT-BKG-001 の行 9）。
+- ここで外した行の予約は、まだ `pending_payment`・`requested` のまま残る。予約の状態は、`deadline-runner` が期限の処理（照会を含む）で決める（[booking-and-holds.md](booking-and-holds.md) の 7 節）。行だけ先に外れても、支払いが後から成功したときは、`confirmed` への遷移が `confirmClaim` で同じ泊を取り直し、取れなければ `cancelled` にして返金する（DT-BKG-001 の行 10）。成功を知らせるのが、`payment_succeeded` でも、期限の照会でも同じである。
 - `deadline-runner` も 1 分ごとに同じ `UPDATE` を、索引 `stay_claims_expiring` で全リスティングに回す（1 回 500 行、`SKIP LOCKED`）。
 
 ### 4.7 例：即時予約と iCal の取り込みの競合
@@ -422,7 +424,7 @@ checkStayRules(rules, overrides, request, now) -> ok | {reason, detail}
 
 ## 14. テスト
 
-- **PROP-AVL-001（重ならない）**：任意の並行の操作（[quality.md](../quality.md) の 2.2.1 節 A の生成器）で、どの時点でも、同じリスティングの異なる組の有効な `block_span` は重ならない。本物の PostgreSQL 18 で並行度 2〜500。
+- **PROP-AVL-001（重ならない）**：任意の並行の操作（[quality.md](../quality.md) の 2.2.1 節 A の生成器）で、どの時点でも、同じリスティングの異なる組の有効な `block_span` は重ならない。本物の PostgreSQL 18 で並行度 2〜500。期限の切れた行を外す処理と、期限の後に届く支払いの成功を、どの順でも混ぜる。
 - **PROP-AVL-002（参照との一致）**：`avail-ref`（泊ごとの配列に直列に書く）に同じ操作の列を流したとき、成功する書き込みの集合が一致する。
 - **PROP-AVL-003（解除の保存）**：任意のブロックと解除の列で、ホストの有効な行の日の集合 = 閉じた日の集合 − 解除した日の集合。
 - **PROP-AVL-004（規則の一致）**：任意の規則・上書き・要求・`now` で、`checkStayRules` と `avail-ref` の素直な規則の実装が同じ理由のコードを返す。

@@ -34,7 +34,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | E12 Storefront API とキャッシュ | Storefront API、エッジのキャッシュと無効化、在庫の部品、SEO | 未着手（前に世代の番号の PoC） |
 | E13 フラッシュセール | セールの予定、待合室、許可証、ボット対策、隔離のポッド | 未着手 |
 | E14 アプリの基盤 | アプリの登録、OAuth とスコープ、Admin API、一括の操作、Webhook、埋め込み、アプリの課金 | 未着手（顧客のデータのスコープは法務：L3、課金は法務：L5、スキーマは法務：L9） |
-| E15 関数の砂場 | 関数の種類、入力のクエリ、モジュールの検査と翻訳、`function-runner`、失敗の扱い | 未着手（前に関数の PoC） |
+| E15 関数のサンドボックス | 関数の種類、入力のクエリ、モジュールの検査と翻訳、`function-runner`、失敗の扱い | 未着手（前に関数の PoC） |
 | E16 検索とおすすめ | 検索の索引、日本語、絞り込み、予測の検索、関連の商品 | 未着手 |
 | E17 管理画面・スタッフ・監査 | 管理画面、スタッフと権限、SSO、監査ログ、顧客のデータの削除 | 未着手（削除は法務：L3） |
 | E18 本番の準備と GA の判定 | 負荷試験、フラッシュセールの試験、DR の訓練、外部のペンテスト、GA の判定 | 未着手（GA の判定は法務：L1・L3・L4・L7・L8） |
@@ -118,7 +118,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `inventory-hot-row-poc` | PoC：枠 1・8・32・64 の引き当ての速さと p99 |
 | `locations` | 拠点、拠点の優先の順 |
-| `inventory-levels-and-states` | 拠点 × 品目の数と状態、不変条件、調整と移動の履歴（ADR-0004） |
+| `inventory-levels-and-states` | 拠点 × 品目の数と状態、不変条件、調整と移動の履歴、引き残し（ADR-0004） |
 | `reservations-and-commit` | 引き当て・確定・戻し、期限、掃除の処理（ADR-0004） |
 | `inventory-slots` | 枠の行、枠の選び方、枠の直しと統合 |
 | `inventory-reference-and-props` | `inventory-ref` と並行の性質ベーステスト（quality.md の 2.2.1 節 A） |
@@ -126,6 +126,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `load-generator` | 負荷の生成器と、縮めた規模のフラッシュセールの夜間の場面（quality.md の 2.2.1 節 H） |
 | `inventory-location-selection`（統合の工程で足した） | 拠点の選び方とロックの順（ADR-0022） |
 | `inventory-movements`（統合の工程で足した） | 移動の履歴（追記の行）（ADR-0023） |
+| `inventory-csv`（2026-12-24 に足した） | 在庫の CSV の書き出しと取り込み。書き出しの後に動いた行は断る（inventory-and-reservations.md の 9.1 節） |
 
 ### E6 カートとチェックアウト
 
@@ -168,7 +169,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `carrier-billing-and-bnpl` | キャリア決済と後払い |
 | `refunds-and-voids` | 返金と取り消し、`refund_required` の処理 |
 | `payment-reconciliation-daily` | 提供者の取引の一覧との日次の突き合わせ |
-| `payment-inquiry-and-circuit-breaker`（統合の工程で足した） | 照会の予定と、手段ごとの遮断器（ADR-0036） |
+| `payment-inquiry-and-circuit-breaker`（統合の工程で足した） | 照会の予定と、手段ごとのサーキットブレーカー（ADR-0036） |
 | `card-testing-controls`（統合の工程で足した） | カードテストの上限と自動のチャレンジ（ADR-0067） |
 
 ### E9 注文と配送
@@ -253,7 +254,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `api-version-lifecycle`（統合の工程で足した） | API の四半期のバージョンの寿命と繰り上げ（ADR-0076） |
 | `app-abuse-controls`（統合の工程で足した） | 悪意のあるアプリの止め方と、保護のデータの読み出しの量の見張り |
 
-### E15 関数の砂場
+### E15 関数のサンドボックス
 
 | Story | 内容 |
 | --- | --- |

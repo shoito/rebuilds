@@ -52,5 +52,5 @@ date: 2026-10-10
 ## Confirmation
 
 - 静的な検査：セキュリティグループで `mta-out` の外への通信が TCP 25 だけ、他の部品の外への通信が egress の代理だけであること。
-- 試験：egress の代理の SSRF の試験（私的な範囲、DNS の再束縛、転送の先）。
+- 試験：egress の代理の SSRF の試験（私的な範囲、DNS リバインディング、転送の先）。
 - 監視：範囲の広告の状態、各 IP の PTR と正引きの一致（毎日）、ブロックリストの掲載（[runbooks/README.md](../runbooks/README.md) の 5 節）。

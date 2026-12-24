@@ -83,12 +83,18 @@ stateDiagram-v2
     published --> removed: 運営の措置
     published --> deleted: 作者の削除
     held --> removed: 運営の措置
-    removed --> published: 措置への異議が通った
+    removed_by_channel --> removed: 運営の措置
+    removed --> published: 措置への異議が通り、ほかの理由が残らない
+    removed --> removed_by_channel: 異議が通ったが、創作者の削除が残る
+    removed --> deleted: 作者の削除
 ```
 
 - `author_only` は作者にだけ普通のコメントとして見える（非表示の利用者の扱い。スパムの送り手に判定の結果を推測させない。本システムの値）。
 - `held`・`likely_spam` も作者には普通のコメントとして見える（同上）。
-- 削除は行を消さず状態を変える。本文は 30 日の後に消し、ID と状態と理由のコードだけを残す（措置の監査のため）。
+- **状態は、残っている理由のうち一番強いもので決める。** 強い順に、作者の削除、運営の措置、創作者・モデレーターの削除、判定の保留。`removed` の間に届いた創作者の削除は、状態を変えずに `comment_moderation_log` に書く。異議が通った時は、`published` に戻すのでなく、残っている理由から決め直す。
+- 削除は行を消さず状態を変える。本文は 30 日の後に消し（措置への異議が開いている間は待つ）、ID と状態と理由のコードだけを残す（措置の監査のため）。
+
+> 2026-12-24 の注記：前の図では、措置への異議が通ると、いつも `published` に戻った。措置の間に創作者も消していたコメントが、また見えた。1 つの状態で 2 つの理由を表す形が壊れることは、使い捨てのモデルで確かめた。
 
 ### 4.3 保存
 
@@ -236,10 +242,11 @@ flowchart TD
 | 動画 | `age_restrict` | 8.1 節 | `playable()` |
 | 動画 | `limited` | おすすめの登録の源の外から落とす（境界の動画） | [recommendations.md](recommendations.md) の 8 節 |
 | 動画 | `limited_search` | `limited` に加え、検索から落とす | [search.md](search.md) の 6.2 節 |
-| 動画 | `region_block` | その地域で `deny` | `playable()`、拒否の一覧 |
+| 動画 | `region_block` | その地域で `deny`、その地域だけ配信の停止 | `playable()`、拒否の一覧（[cdn-and-delivery.md](cdn-and-delivery.md) の 10 節） |
 | 動画 | `remove` | 全部で `deny`、配信の停止 | `playable()`、拒否の一覧（[cdn-and-delivery.md](cdn-and-delivery.md) の 10 節） |
 | コメント | `remove` | 状態 `removed` | 5.4 節 |
 | チャンネル | `comment_restrict`・`upload_restrict`・`live_restrict` | 機能の停止（期限つき） | 各領域の入口 |
+| チャンネル | `monetize_suspend` | 収益化の停止 | [monetization-and-payouts.md](monetization-and-payouts.md) の 3 節 |
 | チャンネル | `suspend` | [accounts-and-safety.md](accounts-and-safety.md) の 9.3 節へ頼む | — |
 
 ### 7.3 記録と効かせ方
@@ -263,16 +270,20 @@ sequenceDiagram
 
 - `moderation_actions` は追記だけ：`action_id`、対象、種類、範囲（地域）、根拠（規約の条項か法令の案件）、判断した主体（人か規則とバージョン）、期限、`supersedes`。取り消しも新しい行で書く（X の題材の [ADR-0038](../../../x/docs/decisions/0038-moderation-action-model.md) と同じ形）。
 - 要約：`videos.mod_flags`（`interstitial`・`age_restricted`・`limited`・`limited_search`・`removed`）、`videos.mod_blocked_regions`、`comments.state`、`channels.mod_restrictions`。
+- **要約は、残っている行から作り直す値である。** 措置、取り消し、期限の終わりのたびに、対象の行（`videos`・`comments`・`channels`）を `FOR UPDATE` で固定し、それから有効な行を全部読んで作り直す。固定する前に読むと、重なって走った 2 つの措置の片方が要約から消え、`playable()` が通す。
+- 要約の 1 つの列に、措置のほかの理由を重ねない。動画の `state` は措置で変えない（[upload-and-ingest.md](upload-and-ingest.md) の 6.1 節）。
 - 創作者への通知：措置の種類、根拠の条項、対象、異議の方法。
 - ガイドラインの警告と strike：規約の違反を根拠にした動画・コメント・チャンネルの措置は、同じトランザクションで outbox に `guideline_violation`（チャンネル、方針、`action_id`）を書き、[accounts-and-safety.md](accounts-and-safety.md) の 9 節が警告か strike にする。スパムの自動の判定（6 節）は strike にしない。
 - 即時の終了の区分（警告と strike を経ない）：児童の性的な搾取、暴力の扇動・テロの賛美、なりすましの詐欺のチャンネル。一覧は規約の改定とともに PM が持ち、基準の公表は**法務の確認待ち：L1**。
 - 措置への異議：30 日以内に出せる。最初の判断と別の担当が 7 日以内に見る。永久の停止と法令の判断は 2 人の承認。
 
+> 2026-12-24 の注記：要約の 2 項目を足した。前は、要約を何から作り直すかを書いていなかった。重なって走った 2 つの措置の片方が、要約から消える順番があった（使い捨てのモデルで確かめた。[ADR-0052](../decisions/0052-moderation-actions-age-kids-and-promotion.md)）。
+
 ## 8. 年齢の制限・子ども向け・タイアップ（ADR-0052）
 
 ### 8.1 年齢の制限
 
-- 付け方：創作者の申告（アップロードと動画の編集）、運営の措置（`age_restrict`）。
+- 付け方：創作者の申告（アップロードと動画の編集。`videos.age_restricted`）、運営の措置（`age_restrict`。`mod_flags`）。どちらかがあれば効く。創作者が申告を外しても措置は残り、措置を取り消しても申告は残る。
 - `playable()`：ログインして年齢を確かめた 18 歳以上の閲覧者には `allow`、それ以外は `allow_with: age_check`（年齢の確かめへ誘う画面）。埋め込みでは再生しない。
 - 年齢の確かめ方は accounts-and-safety の領域（**法務の確認待ち：L3**）。
 - おすすめは、年齢を確かめていない利用者に出さない（[recommendations.md](recommendations.md) の 8 節）。広告の要求に年齢の制限の印を渡す（[monetization-and-payouts.md](monetization-and-payouts.md) の 4.2 節）。
@@ -353,7 +364,7 @@ sequenceDiagram
 | PROP-CMT-003 | 任意の列で、`held`・`likely_spam` のコメントは 60 日 ＋ 1 日の後に残らない |
 | PROP-CMT-004 | 評価順の点：他を同じにして高評価を増やすと点は下がらない。経過を増やすと点は上がらない |
 | PROP-CMT-005 | 子ども向けの動画で、コメントの投稿は 403、一覧は空 |
-| PROP-MOD-001 | 任意の措置・取り消し・期限の列で、要約の列は `moderation_actions` の有効な行から作り直したものと一致する |
+| PROP-MOD-001 | 任意の措置・取り消し・期限の列で、要約の列は `moderation_actions` の有効な行から作り直したものと一致する。同じ対象への 2 つの変更が重なって走っても同じ。有効な行が 1 つも残らず、ほかの止める理由もない動画は、また `allow` になる |
 | DT-CMT-001 | 投稿の判定（6.4 節）の全行 |
 | DT-CMT-002 | 措置の種類 × 経路（再生、マニフェスト、検索、おすすめ、通知、埋め込み、コメント）の効果（7.2 節） |
 | DT-CMT-003 | 子ども向けの効果（8.2 節） |

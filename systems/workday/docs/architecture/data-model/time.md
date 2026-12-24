@@ -441,7 +441,7 @@ erDiagram
 | `day_result_ids` | `uuid[]` | NOT NULL | — | 使った日の結果のバージョン |
 | `summary_hash` | `bytea` | NOT NULL | — | SHA-256 |
 | `locked_at`・`locked_by` | `timestamptz`・`uuid` | NOT NULL | — | |
-| `superseded_at` | `timestamptz` | NULL | — | 締めた後の訂正で新しいバージョンを作ったとき |
+| `superseded_at` | `timestamptz` | NULL | — | 締めた後に日の結果が変わり、新しいバージョンを作ったとき |
 
 - キー：PK `(tenant_id, period_id, employment_id, version)`。UK `(tenant_id, id)`。
 - 一意：`(tenant_id, period_id, employment_id) WHERE superseded_at IS NULL`。

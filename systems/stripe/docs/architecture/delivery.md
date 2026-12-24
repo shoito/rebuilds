@@ -109,12 +109,12 @@ CDE ：main ─▶ cde-nonprod（自動）─▶ cde-test（CDE の承認）─�
 | 順 | 対象 | 方式 |
 | --- | --- | --- |
 | 1 | マイグレーション（expand） | 1 回だけ実行する ECS タスク（`migrator`）。台帳のテーブルへの変更は、5.3 節の追加の規則に従う |
-| 2 | relay、workers、webhook-router・sender・scheduler、connectors。webhook-egress の Lambda は新しいバージョンを発行して別名を切り替える | ローリング（`minimumHealthyPercent` 100%） |
+| 2 | relay、sweeper、workers、webhook-router・sender・scheduler、connectors。webhook-egress の Lambda は新しいバージョンを発行して別名を切り替える | ローリング（`minimumHealthyPercent` 100%） |
 | 3 | api | ECS のネイティブな blue/green のカナリア（10% → 100%）。アラームで自動ロールバック |
 | 4 | dashboard、checkout | blue/green |
 | 5 | CDE（別の経路。6 節） | vault-core → vault-ingest → connector-gateway。それぞれ blue/green。Elements の iframe の静的ファイルは最後に差し替える |
 
-- **デプロイの切り替えで、処理中の決済を落とさない。** api の登録解除の遅延を 60 秒、`stopTimeout` を 120 秒にし、コネクタを待っている要求を終えてから止める（[capacity.md](capacity.md) の 3.3 節）。それでも途中で止まった試行は、結果不明として照会で片付く。
+- **デプロイの切り替えで、処理中の決済を落とさない。** api の登録解除の遅延を 60 秒、`stopTimeout` を 120 秒にし、コネクタを待っている要求を終えてから止める（[capacity.md](capacity.md) の 3.3 節）。それでも途中で止まった試行は、60 秒後に `sweeper` が拾う。送った後なら結果不明として照会で確かめ、送る前なら失敗として終える（[payments.md](payments.md) の 7.6 節）。
 - api の blue/green の自動ロールバックのアラームには、5xx の率に加えて、**オーソリの技術的な成功率と、結果不明の発生率**を入れる。新しいコードがコネクタとのやり取りを壊したとき、5xx が出なくても止められる。
 
 ## 5. リリース（お金を動かす変更の安全策）

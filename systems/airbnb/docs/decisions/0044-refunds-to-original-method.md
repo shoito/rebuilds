@@ -24,7 +24,9 @@ date: 2026-10-10
 - `ledger.refund_due` を受けて、`refund(capture_ref, amount, currency)` を `<reservation_id>:refund:<settlement_seq>` で依頼する。成功で型 8（`guest_refund_payable` → `psp_receivable`）。
 - 複数の確定のある予約は、新しい確定から順に割り振る。
 - 一時の失敗は 15 分・1 時間・4 時間・24 時間と 30 日まで再試行。恒久の失敗は運用の待ち行列で、銀行での返金（型 27）。
-- 取り消しの後の成功は、型 13 で `unapplied_payments` に受け、`<reservation_id>:refund:orphan` で全額を返し、型 14 で戻す。
+- 予約や変更が終わった後に届いた成功は、型 13 で `unapplied_payments` に受け、`<payment_attempt_id>:refund:orphan` で全額を返し、型 14 で戻す。返すかどうかは、成功を受けた `booking` の遷移の関数が決める。
+> 2026-12-23 の注記：キーを予約ごとから試行ごとに変え、決める所を `settleAttempt` から遷移の関数に移した（[payments-and-fx.md](../architecture/payments-and-fx.md) の 6.4 節）。
+
 
 ### 他の案を選ばなかった理由
 
@@ -40,5 +42,5 @@ date: 2026-10-10
 
 ## Confirmation
 
-- 性質ベーステスト PROP-PAY-003（取り消しの後の成功は全額が返り、`unapplied_payments` は 0 に戻る）。
+- 性質ベーステスト PROP-PAY-003（終わった予約・変更に届いた成功は全額が返り、`unapplied_payments` は 0 に戻る）。
 - 照合 P2・P3。

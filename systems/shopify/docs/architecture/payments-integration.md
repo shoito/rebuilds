@@ -15,7 +15,7 @@
 | ADR | 決定 |
 | --- | --- |
 | [0035](../decisions/0035-payment-attempt-states-and-result-normalization.md) | 試行の行を提供者を呼ぶ前にコミット。試行の ID を加盟店の参照の番号にし、`findByReference` をアダプターの必須に。結果を 8 つの正規の結果に写す |
-| [0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) | inbox は 1 秒ごとと SQS の合図で処理。照会は 5 秒・30 秒・2 分・5 分・10 分・以後 30 分ごとに 24 時間。手段ごとの遮断器 |
+| [0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) | inbox は 1 秒ごとと SQS の合図で処理。照会は 5 秒・30 秒・2 分・5 分・10 分・以後 30 分ごとに 24 時間。手段ごとのサーキットブレーカー |
 | [0037](../decisions/0037-async-payments-pending-orders.md) | コンビニ払い・銀行振込は番号の発行で支払い待ちの注文と確定。期限の 2 時間後に照会して取り消し。後の入金は返金。セールでは既定で出さない |
 | [0038](../decisions/0038-capture-timing-and-authorization-expiry.md) | 確定は注文の作成の後のジョブ（既定）、最初の発送、手動。確定は 1 回。期限の 72・24 時間前に知らせ、24 時間前に自動で確定（既定） |
 
@@ -26,7 +26,7 @@
   - 決済の試行の状態、正規の結果、冪等キー
   - 決済のセッションの作成、リダイレクト、ホストした入力部品
   - Webhook の受け口と inbox、処理のジョブ
-  - 結果の不明と照会の予定、遮断器
+  - 結果の不明と照会の予定、サーキットブレーカー
   - 売上の確定、取り消し、オーソリの期限
   - 日本の決済手段の流れ
   - 提供者との日次の突き合わせ
@@ -90,11 +90,16 @@
 | `authorized` | オーソリ済み、未確定 |
 | `captured` | 売上の確定済み（非同期の手段の入金を含む） |
 | `awaiting_payment` | 番号・振込先を発行、入金待ち |
-| `processing` | 提供者で処理中（3D セキュアの途中、後払いの審査の保留を含む） |
-| `failed` | 拒否・失敗（理由のコードつき） |
+| `processing` | 提供者で処理中（3D セキュアの途中、後払いの審査の保留を含む）。買い手がまだ払っていない間と、カードが断られても同じセッションで支払い直せる間も含む |
+| `failed` | 失敗し、このセッションではもう支払えない（後払いの与信の拒否など。理由のコードつき） |
 | `canceled` | 取り消し済み |
 | `expired` | 支払いなしでセッション・番号の期限切れ |
 | `not_found` | 参照の番号で見つからない |
+
+- `failed`・`canceled`・`expired` を返してよいのは、そのセッションで後から支払いが通らないときだけ。まだ支払えるセッションは、アダプターが閉じてから返す。
+- カードの拒否は、試行を閉じなくても、失敗した試みとして数える（[security.md](security.md) の 3.4 節の上限）。1 つのチェックアウトの上限に達したら、買い手の取り消し（[cart-and-checkout.md](cart-and-checkout.md) の 5.3 節）と同じ手順で試行をやめる。
+
+> 2026-12-23 の注記：以前は、カードが 1 回断られただけで `failed` にし、試行を閉じていた。提供者の画面は開いたままなので、買い手が同じ画面で別のカードを使うと、閉じた試行で決済が通り、注文も返金もなかった（[design-log.md](design-log.md) の「2026-12-23」）。
 
 ### 5.2 写しの表 DT-PAY-001（例：Stripe の題材の PaymentIntent）
 
@@ -106,12 +111,14 @@
 | 2 | `succeeded` | — | `captured` |
 | 3 | `processing` | — | `processing` |
 | 4 | `requires_action` | 次の動作が支払いの番号・振込先の表示 | `awaiting_payment` |
-| 5 | `requires_action` | それ以外（3D セキュアの途中） | `processing` |
-| 6 | `requires_payment_method` | 前の試みが失敗 | `failed` |
-| 7 | `requires_payment_method`・`requires_confirmation` | 試みなし、セッションの期限の後 | `expired` |
+| 5 | `requires_action` | それ以外（3D セキュアの途中）で、セッションの期限の内 | `processing` |
+| 6 | `requires_payment_method`・`requires_confirmation` | セッションの期限の内（前の試みが失敗した後も） | `processing` |
+| 7 | 行 5・6 の状態 | セッションの期限の後で、取り消せた | `expired` |
 | 8 | `canceled` | — | `canceled` |
 | 9 | 照会で見つからない | 窓の内 | `processing`（DT-CHK-001 の行 3） |
 | 10 | 照会で見つからない | 窓の外 | `expired` |
+
+- 行 5〜7 の「セッションの期限」は、送信から 60 分（`payment_pending` の期限と同じ。[cart-and-checkout.md](cart-and-checkout.md) の 12 節）。支払いの番号・振込先の期限（9 節）とは別である。
 
 ### 5.3 試行の状態
 
@@ -128,6 +135,10 @@ stateDiagram-v2
     session_open --> expired: expired
     awaiting_payment --> captured: 入金
     awaiting_payment --> expired: 期限（void）
+    canceled --> authorized: やめる前に通っていた（void へ）
+    canceled --> captured: やめる前に払っていた（返金へ）
+    expired --> authorized: 遅れて届いた成功（void へ）
+    expired --> captured: 遅れて届いた入金（返金へ）
     authorized --> captured: capture
     authorized --> voided: void
     authorized --> auth_expired: 期限
@@ -140,6 +151,10 @@ stateDiagram-v2
 ```
 
 - 遷移は `packages/payments` の `applyOutcome(attempt, outcome)` だけが書く。同じ結果の再適用は何もしない。後戻り（`captured` → `authorized`）の結果は捨てて、警告の指標を数える（提供者の順序の入れ替え）。
+- やめた試行と期限の切れた試行（`canceled`・`expired`）に成功が届いても、後戻りとして捨てない。試行を `authorized` か `captured` に進め、その試行の生きた注文がなければ、全額を取り消すか返金する（DT-CHK-001 の行 0・5・6、9.2 節）。
+
+> 2026-12-23 の注記：上の行と、図の `canceled`・`expired` から出る 4 本の矢印を足した。以前の図は `canceled` と `expired` で終わっていて、遅れて届いた成功を捨てると読めた。取り消しの後に届いた入金を返金する 9.2 節と合わなかった。
+
 - 返金は試行の状態にせず、`refunds` の和で見る（[returns-and-refunds.md](returns-and-refunds.md) の 7 節）。
 
 ## 6. Webhook の inbox（[ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md)）
@@ -167,13 +182,13 @@ sequenceDiagram
 - 受け口の URL のショップの ID と、そのショップの秘密で署名を確かめる（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）。確かめに失敗したら 400。本文は 64 KB まで。
 - 本文は inbox に 30 日残し、個人のデータの列を持たない形で保存する（提供者の本文に買い手のメールアドレスがあれば、保存の前に除く）。
 
-## 7. 照会の予定と遮断器
+## 7. 照会の予定とサーキットブレーカー
 
 - **照会の予定**（`processing`、`not_found` の窓の内、照会の失敗）：5 秒、30 秒、2 分、5 分、10 分、以後 30 分ごと。24 時間で page。予定は `payment_inquiries`（次の時刻）に持ち、`payment-inquirer` が 1 秒ごとに読む。
 - 照会の予定の 5 分・10 分の時点は、照合の処理（[cart-and-checkout.md](cart-and-checkout.md) の 8 節、送信から 5 分）と重なる。重なっても `completeCheckout` は冪等である。
-- **遮断器**：（ショップ、提供者、手段）ごとに、直近 1 分で提供者の障害の失敗（時間切れ、5xx、提供者の障害の理由のコード）が 20 件以上かつ 50% 以上で開く。開いている間は手段を一覧から隠し、確認の段の写しにその手段を出さない。5 分後に半開き（10% を通す）。
-- カードの拒否（残高の不足、不正の疑い）は遮断器で数えない。
-- 遮断器が開いたら `payment-provider-outage` の ticket。全手段が閉じたら page（[runbooks/](../runbooks/README.md) の 4 節）。
+- **サーキットブレーカー**：（ショップ、提供者、手段）ごとに、直近 1 分で提供者の障害の失敗（時間切れ、5xx、提供者の障害の理由のコード）が 20 件以上かつ 50% 以上で開く。開いている間は手段を一覧から隠し、確認の段の写しにその手段を出さない。5 分後に半開き（10% を通す）。
+- カードの拒否（残高の不足、不正の疑い）はサーキットブレーカーで数えない。
+- サーキットブレーカーが開いたら `payment-provider-outage` の ticket。全手段が閉じたら page（[runbooks/](../runbooks/README.md) の 4 節）。
 
 ## 8. 売上の確定とオーソリの期限（[ADR-0038](../decisions/0038-capture-timing-and-authorization-expiry.md)）
 
@@ -184,6 +199,11 @@ sequenceDiagram
 | `manual` | 事業者の操作 | 事業者が入れた額（残り以下） |
 
 - 確定は 1 回だけ。確定の前の行の取り消しは確定の額を減らし、残りは提供者が解放する（一部の確定を持たない提供者は、取り消しの後に新しい額で確定できないので、`void` と、事業者への「決済をやり直す」の知らせ。選定の条件で一部の確定を求める）。
+- **確定の印**：`capture-worker` は、提供者に送る前に、注文の行のロックの中で、確定の額（`capture_planned_amount`）と時刻（`capture_requested_at`）を試行に書いてコミットする。送り直しも、この額で送る。セッションの作成で「オーソリと同時の確定」を指定するときは、作成の前に書く。
+- **印の後の取り消し**：結果がまだ分からなくても、確定済みと同じに扱う（[orders-and-fulfillment.md](orders-and-fulfillment.md) の DT-ORD-001 の行 6）。返金は、確定の結果が分かるまで待ってから送る（[returns-and-refunds.md](returns-and-refunds.md) の DT-RET-001 の行 6）。注文が取り消されても、結果が分かるまで送り直しと照会を続ける。
+
+> 2026-12-23 の注記：上の 2 行を足した。以前は、確定を送った後も、答えを記録するまでは「未確定」とみなし、取り消しを `void` か減額にしていた。答えを待つ間に取り消すと、提供者はもう確定していて、取り消した分まで請求した（[design-log.md](design-log.md) の「2026-12-23」）。
+
 - 期限：注文の `authorization_expires_at = オーソリの時刻 + authorization_ttl`。72 時間前と 24 時間前に事業者に知らせる。24 時間前に未確定で `capture_before_expiry` が有効（既定）なら、残りを確定する。
 - 確定の結果不明は、同じ冪等キーで再送する。照会で確定するまで注文の `financial_status` を変えない（Stripe の題材の 7.5 節と同じ考え）。
 
@@ -194,7 +214,7 @@ sequenceDiagram
 | 日 | 出来事 | 確定 | 注文の `financial_status` |
 | --- | --- | --- | --- |
 | 1 日目 | オーソリ 10,050 円 | — | `authorized` |
-| 2 日目 | 焼き菓子 1 個（983 円）を欠品で取り消し | — | `authorized`（確定の予定の額 9,067 円） |
+| 2 日目 | 焼き菓子 1 個（983 円）を破損で取り消し | — | `authorized`（確定の予定の額 9,067 円） |
 | 3 日目 | 最初の発送（T シャツ 2、焼き菓子 2） | 9,067 円を確定。残り 983 円を解放 | `paid` |
 | 5 日目 | マグを発送 | — | `paid` |
 
@@ -264,12 +284,21 @@ sequenceDiagram
 
 | # | 比べるもの | 不一致の分類 | 動作 |
 | --- | --- | --- | --- |
-| P1 | 提供者の成功の取引（照会の API の一覧か精算のファイル）に対応する試行・注文・返金があるか | 本システムに記録がない成功 | 試行を `findByReference` で引き、`completeCheckout`。試行もなければ page（SEV2 の候補） |
+| P1 | 提供者の成功の取引（照会の API の一覧か精算のファイル）ごとに、その試行の生きた注文か、取り消し・返金があるか | どちらもない成功 | 試行を `findByReference` で引き、`completeCheckout`。試行もなければ、切り替えで失ったものは下の手順で返し、それ以外は page（SEV2 の候補） |
 | P2 | 本システムの `captured` に対応する提供者の取引 | 提供者にない確定 | ticket。提供者に問い合わせ |
 | P3 | 金額の一致（確定、返金） | 金額の差 | page |
 | P4 | 返金の `succeeded` に対応する提供者の返金 | 提供者にない返金 | ticket |
 
 - 結果は `payment_reconciliation_runs` に書き、事業者の画面（入金の確認）には出さない（入金は提供者の画面で見る。[ADR-0006](../decisions/0006-payments-via-providers.md)）。
+
+**切り替えで失った試行**：大阪への切り替えでは、最後の 1 分ほどの試行の行が失われ、決済だけが提供者に残ることがある。P1 は、次の両方に当てはまる決済を返す。
+
+1. 加盟店の参照の番号でも、提供者の参照の ID でも、試行が見つからない。ID でも引くのは、切り替えの後に買い手が送信し直すと、提供者が同じ冪等キーに前のセッションを返し、別の試行がその決済を持つことがあるため。
+2. 加盟店の参照の番号が、失った範囲（`ops.lost_ranges`）に作られた UUIDv7 である。参照の番号は試行の ID なので、作った時刻が分かる。
+
+返すときは、1 つのトランザクションで、試行の行を提供者の値（参照の ID、額、通貨、手段、状態）から作り直し、全額の返金の行（`origin = 'checkout'`）を足す。どのチェックアウトの決済かは分からないので、`checkout_id` には試行の ID を入れ、買い手ではなく事業者に知らせる。範囲の外の決済は、同じ契約を使う別の仕組みのものかもしれないので、返さずに呼び出す。
+
+> 2026-12-23 の注記：この手順を足した。以前の P1 は、試行がなければ呼び出すだけだった。切り替えの手順書は「返金する」としていたが、返金の行を付ける試行がないので、返せなかった（[design-log.md](design-log.md) の「2026-12-23」）。
 
 ## 11. 提供者の選定の条件
 
@@ -294,7 +323,7 @@ sequenceDiagram
 | 照会の API の障害 | 結果が確定しない | 予定どおり照会を続ける。誤って失敗にしない。24 時間で page |
 | Webhook の遅れ・欠け | 完了の遅れ | リダイレクトの戻りと照合の処理で完了 |
 | Webhook の署名の鍵の回しの誤り | 受け口が 400 | 提供者の再送に任せる。照会で閉じる。指標で検出 |
-| 提供者の障害 | 手段が使えない | 遮断器（7 節） |
+| 提供者の障害 | 手段が使えない | サーキットブレーカー（7 節） |
 | 確定の失敗（拒否） | 売上が立たない | `capture_failed`。事業者に知らせる。注文は取り消さない |
 | 返金の結果不明 | 二重の返金の恐れ | 同じキーで照会。別のキーで送り直さない（[returns-and-refunds.md](returns-and-refunds.md) の 7 節） |
 
@@ -306,7 +335,7 @@ sequenceDiagram
 | inbox の保持 | 30 日 |
 | 照会の予定 | 5 秒・30 秒・2 分・5 分・10 分・30 分ごと、24 時間 |
 | `lookup_consistency_window` の既定 | 5 分 |
-| 遮断器 | 1 分に 20 件以上かつ 50% 以上、5 分で半開き |
+| サーキットブレーカー | 1 分に 20 件以上かつ 50% 以上、5 分で半開き |
 | 非同期の支払いの期限の後の猶予 | 2 時間 |
 | オーソリの期限の知らせ | 72 時間前、24 時間前 |
 
@@ -314,7 +343,7 @@ sequenceDiagram
 
 | 表・置き場 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
-| `payment_attempts` | チェックアウト、`attempt`、提供者、手段、金額、通貨、状態、`merchant_ref`、`provider_ref`、正規の結果、理由のコード、`authorization_expires_at` | `(shop_id, attempt_id)`、`(shop_id, checkout_id, attempt)` 一意、`(shop_id, provider, provider_ref)` | 5 |
+| `payment_attempts` | チェックアウト、`attempt`、提供者、手段、金額、通貨、状態、`merchant_ref`、`provider_ref`、正規の結果、理由のコード、確定の額と印、`authorization_expires_at` | `(shop_id, attempt_id)`、`(shop_id, checkout_id, attempt)` 一意、`(shop_id, provider, provider_ref)` | 5 |
 | `payment_attempt_events` | 結果の適用の記録 | `(shop_id, attempt_id, seq)` | 5.3 |
 | `payment_webhook_inbox` | 提供者、イベントの ID、種類、参照、本文（個人のデータを除く）、`processed_at` | `(shop_id, provider, event_id)` 一意、部分索引 `(received_at) WHERE processed_at IS NULL` | 6 |
 | `payment_inquiries` | 試行・返金・確定・取り消し、次の時刻、回数 | `(shop_id, target_type, target_id)`（[data-model.md](data-model.md) の D-18）、`(next_at)` | 7 |
@@ -328,9 +357,9 @@ sequenceDiagram
 ## 15. テスト
 
 - **PROP-PAY-001（試行は閉じる）**：`psp-sim` の任意の場面（セッションの作成の時間切れを含む）で、試行は有限の仮想の時間で終端の状態か `awaiting_payment` に着く。
-- **PROP-PAY-002（Webhook の効果は 1 回）**：重複 0〜5 回、順序の入れ替え、リダイレクトとの競合で、`applyOutcome` と `completeCheckout` の効果が 1 回。
+- **PROP-PAY-002（Webhook の効果は 1 回）**：重複 0〜5 回、順序の入れ替え、リダイレクトとの競合で、`applyOutcome` と `completeCheckout` の効果が 1 回。前の試行の通知は、今の試行も注文も変えない。
 - **PROP-PAY-003（支払い待ち）**：支払い待ちの注文は、期限の後に `paid` か `cancelled` になり、`cancelled` なら在庫が戻る。取り消しの後の入金は返金に行き着く。
-- **PROP-PAY-004（お金の保存）**：任意の取り消し・配送・返品の列で、確定の額 ＋ 解放の額 ＝ オーソリの額、返金の和 ≤ 確定の額。
+- **PROP-PAY-004（お金の保存）**：任意の取り消し・配送・返品の列で、確定の額 ＋ 解放の額 ＝ オーソリの額、返金の和 ≤ 確定の額。確定の答えを待つ間に取り消した単位の額も、確定しないか、全部が返る。
 - **表駆動**：DT-PAY-001（提供者ごと）、5.3 節の遷移、確定の方式 × 事象。
 - **契約の試験**：アダプターごとに、同じ冪等キーの 2 回の `createSession`・`capture`・`refund` が 1 回の効果、`createSession` の時間切れの後の `findByReference`、全結果の `getResult`。
 - **検査**：チェックアウトのページの CSP、ログとサーバーの要求の走査でカード番号の形（Luhn を通る 13〜19 桁）が 0（[ADR-0006](../decisions/0006-payments-via-providers.md)）。
@@ -357,7 +386,7 @@ sequenceDiagram
 2026-10-10 の既定案。
 
 - **試行と正規の結果**：送る前にコミット、`findByReference` を必須、8 つの正規の結果（ADR-0035）。
-- **inbox と照会**：1 秒ごとの処理、段階の照会、手段ごとの遮断器（ADR-0036）。
+- **inbox と照会**：1 秒ごとの処理、段階の照会、手段ごとのサーキットブレーカー（ADR-0036）。
 - **非同期の手段**：番号の発行で注文と確定、期限 ＋ 2 時間、セールでは既定で出さない（ADR-0037）。
 - **確定**：既定は作成の後のジョブ。最初の発送で確定を選べる。期限の 24 時間前の自動の確定（ADR-0038）。
 

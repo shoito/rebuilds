@@ -47,6 +47,7 @@ erDiagram
         text local_canon UK "system domain only"
         text state
         text risk_state
+        bigint lock_epoch
         text quota_state
         text mailbox_shard FK
     }
@@ -121,7 +122,8 @@ erDiagram
 | `erased_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id)`。
-- 索引：`(closing_at) WHERE state = 'closing'` — 解約の期限の作業（X4）。
+- 索引：`(closing_at) WHERE state IN ('closing','erasure_blocked')` — 解約の期限の作業（X4）。`erasure_blocked` も毎日見る。保留が外れたら、消去へ進むためである（[security.md](../security.md) の 5.3 節）。
+- `suspended` を書く操作は、まだない（送信の迷惑や規約の違反で止める範囲は、法務の L2・L7 の後に決める）。決める時は、停止を 1 件 1 行で別に持ち、`state` は残っている理由から求める。解約の取り消しで `active` と書くと、停止まで解けるからである。停止が残っている間は、消去を始めない。
 - CHECK：`kind IN (…)`、`state IN (…)`、`kind = 'org' OR name IS NULL`、`state <> 'closing' OR closing_at IS NOT NULL`。
 - 削除：行を消さない。`erased` の墓標で残す（ID を再利用しない）。
 - S1 の量：約 80.2 万行（個人 80 万、組織 2,000）。
@@ -141,6 +143,8 @@ erDiagram
 | `state` | `text` | NOT NULL | `'provisional'` | `provisional`（2 つ目の要素の登録の前）・`active`・`suspended`・`archived`（退職者）・`deleted` |
 | `risk_state` | `text` | NOT NULL | `'normal'` | `normal`・`at_risk`・`locked`・`recovering`（[ADR-0057](../../decisions/0057-account-takeover-response.md)） |
 | `risk_state_since` | `timestamptz` | NOT NULL | `now()` | |
+| `locked_at` | `timestamptz` | NULL | — | `normal`・`at_risk` から `locked` に入った時刻。`recovering` から `locked` に戻っても変えない。`normal` に戻ると NULL（[accounts-and-security.md](../accounts-and-security.md) の 7.1 節） |
+| `lock_epoch` | `bigint` | NOT NULL | `0` | 錠の回数。`locked` に入るたびに 1 上げ、下げない。シャードを変える要求が持ち回る（[accounts-and-security.md](../accounts-and-security.md) の 5.4 節） |
 | `quota_bytes` | `bigint` | NOT NULL | `16106127360` | 容量（15 GiB。NFR-011） |
 | `quota_state` | `text` | NOT NULL | `'ok'` | `ok`・`over`（[ADR-0031](../../decisions/0031-blob-references-gc-and-quota.md)。シャードの `account_usage` から outbox で写す） |
 | `inbound_rate_multiplier` | `smallint` | NOT NULL | `1` | 宛先ごとの受信の速さの倍率（1〜10） |
@@ -148,9 +152,10 @@ erDiagram
 | `locale` | `text` | NOT NULL | `'ja'` | DSN・知らせの言語 |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deletion_due_at` | `timestamptz` | NULL | — | 個人の消去の 7 日の取り消しの期間の終わり |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを送れた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 
 - キー：PK `(tenant_id, account_id)`。UK `(account_id)`（シャードと Valkey の鍵は `account_id` だけで引くため。UUIDv7 なので衝突しない）。UK `(local_canon) WHERE local_canon IS NOT NULL`（本システムのドメインのアドレスの一意。`retired_locals` とも照らす）。FK `(tenant_id, ou_id)` → `org_units`、`mailbox_shard` → `mailbox_shards`。
-- 索引：`(tenant_id, ou_id, state)` — 組織の利用者の一覧、OU の保留の範囲の解決。`(mailbox_shard)` — シャードの移し替えの計画。`(deletion_due_at) WHERE state = 'active' AND deletion_due_at IS NOT NULL` — 消去の期限（X4）。
+- 索引：`(tenant_id, ou_id, state)` — 組織の利用者の一覧、OU の保留の範囲の解決。`(mailbox_shard)` — シャードの移し替えの計画。`(deletion_due_at) WHERE state = 'active' AND deletion_due_at IS NOT NULL` — 消去の期限（X4）。作業は、`risk_state` が `locked`・`recovering` の行と、`deletion_reminded_at` から 24 時間たっていない行を飛ばし、翌日にまた見る（[accounts-and-security.md](../accounts-and-security.md) の 10 節）。
 - CHECK：`state IN (…)`、`risk_state IN (…)`、`quota_state IN (…)`、`inbound_rate_multiplier BETWEEN 1 AND 10`。
 - RLS：`tenant_id` で FORCE RLS。宛先の解決は `address_index`（RLS の外）で `account_id` と `smtp_policy_class` を得て、状態は Valkey の `rcpt:{hmac}` に写す（[inbound-smtp.md](../inbound-smtp.md) の 8.1 節）。
 - 削除：`deleted` は墓標で残す。行の列は `primary_address`・`display_name_enc` を消す（`primary_address` は `deleted:<account_id>` に置き換える）。期限は法務の L6。
@@ -232,7 +237,7 @@ OU に置いた方針と、継いだ後の効く値（[organizations-domains-and
 | `tenant_id`・`assignment_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `principal_account_id` | `uuid` | NOT NULL | — | |
 | `role` | `text` | NOT NULL | — | `super_admin`・`user_admin`・`domain_admin`・`security_admin`・`quarantine_reviewer`・`helpdesk`・`ediscovery_admin`・`investigator` |
-| `extra_permissions` | `text[]` | NOT NULL | `'{}'` | `quarantine.read_body` など、役割の束の外の権限 |
+| `extra_permissions` | `text[]` | NOT NULL | `'{}'` | `quarantine.read_body` など、役割のまとまりの外の権限 |
 | `scope_ou_id` | `uuid` | NULL | — | NULL は組織全体 |
 | `granted_by` | `uuid` | NOT NULL | — | |
 | `granted_at` | `timestamptz` | NOT NULL | `now()` | |

@@ -90,7 +90,7 @@ Slack の [ADR-0026](../../../slack/docs/decisions/0026-feature-flags.md) を引
 - 広げ方：社内のワークスペース → 5% → 25% → 100%。各段で 24 時間以上、SLI（[observability.md](observability.md) の 2 節）を見る。
 - **新しいブロックの種類・操作の種類のフラグ**は、クライアントの普及を待つ。フラグを広げる前に、その種類を表示できるクライアント（Web と、デスクトップの最小のバージョン）の割合が 99% を超えていることを確かめる。
 - **シャードの群れで広げるフラグ**：DB の負荷の形を変える変更（新しい索引の使い方、書き込みの経路の変更）は、ワークスペースの割合ではなく、マイグレーションの群れ（G0〜G3）で広げてよい。影響を物理クラスタの単位で見られるため。条件は `shard_group(workspace_id)` で評価する。
-- ops フラグの例：`ops.read_only_mode`（全体・シャード単位）、`ops.presence_enabled`、`ops.search_indexing_enabled`、`ops.webhook_delivery_enabled`。
+- ops フラグの例：`ops.read_only_mode`（全体・シャード単位）、`ops.presence_enabled`、`ops.search_indexing_enabled`、`ops.search_rebuilding`（シャード単位）、`ops.webhook_delivery_enabled`。
 - 100% にして 2 週間たったフラグは、コードから消す。
 
 | 判断 | 誰が |

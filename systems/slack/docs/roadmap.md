@@ -97,15 +97,15 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | Story | 内容 |
 | --- | --- |
 | `relay-partitioned-outbox` | outbox のパーティションと、Relay のリース（`trace_context` を含む） |
-| `channel-events-catch-up` | `channel_events` と差分取得、`min_seq` |
-| `realtime-ticket-auth` | WebSocket のチケットと `Origin` の検査 |
-| `gateway-hello-ready` | 接続の確立と再開 |
+| `channel-events-catch-up` | `channel_events` と差分取得（本文は残さず、返すときに埋める）、`min_seq`、取り直しの印（`reset`）。履歴の応答に、時点の `last_seq` を足す（REQ-MSG-004 の MODIFIED） |
+| `realtime-ticket-auth` | WebSocket のチケットと `Origin` の検査。15 分ごとの再検証（セッション、メンバー、購読の表）と、表に足す前の確認 |
+| `gateway-hello-ready` | 接続の確立と再開。チャンネルの一覧と番号は API に聞く（realtime.md の 3.1 節） |
 | `gateway-subscription-aggregation` | ノード単位の購読の集約 |
 | `gateway-backpressure` | 遅い受信者の扱い |
 | `gateway-graceful-drain` | デプロイ時の接続の移し替え |
 | `presence-ttl` | 在席 |
 | `typing-indicator` | 入力中の表示 |
-| `client-sync-engine` | クライアントの同期の状態遷移と差分取得 |
+| `client-sync-engine` | クライアントの同期の状態遷移と差分取得。60 秒ごとの照合と、DB の世代（`seq_epoch`）。照合に使う未読の要約 API は、`last_seq` と `last_read_seq` の部分をここで作る |
 | `sharedworker-multitab` | 接続を SharedWorker に 1 本にまとめる |
 | `send-queue-indexeddb` | 未送信のキューを IndexedDB に持つ |
 | `offline-read-cache` | オフラインで読めるキャッシュ |
@@ -117,7 +117,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `unread-divider-and-read` | 未読の線と既読の更新 |
 | `thread-read-state` | スレッドの既読 |
 | `mention-badges` | メンションのバッジ |
-| `unreads-summary-api` | 表示していないワークスペースの未読の要約 |
+| `unreads-summary-api` | 未読の要約 API に、メンションの数と未読のスレッド数を足す。表示していないワークスペースでも取る |
 | `notification-planner` | 通知の計画と分割 |
 | `notification-prefs-dnd` | 通知の設定とおやすみモード |
 | `web-push-vapid` | Service Worker、Web Push、バッジ |
@@ -143,6 +143,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `security-headers-csp` | CSP と各種ヘッダー |
 | `waf-baseline` | WAF の基本設定 |
 | `operator-jit-access` | 運用者の期限つきの権限（IAM Identity Center、`ops_read` の DB ロール、承認と期限切れの検出。ADR-0035） |
+| `account-takeover-stop` | 乗っ取りの疑いで、1 人のログインを止め、本人と見直してから開ける（[identity-and-access.md](architecture/identity-and-access.md) の 12.1 節） |
 | `security-baseline-guardduty` | GuardDuty・Security Hub・AWS Config の有効化と委任（`terraform-foundation` で後回しにしたもの） |
 | `egress-firewall` | AWS Network Firewall と Route 53 Resolver DNS Firewall による外向き通信の許可リスト |
 | `supply-chain-ci` | SBOM、来歴、Actions の SHA の固定 |
@@ -170,7 +171,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `sso-enforcement-policy` | SSO の強制 |
 | `audit-log-archive` | アーカイブへの送出と改ざんの検知 |
 | `audit-log-admin-view` | 管理者向けの閲覧 |
-| `retention-policies` | 保持ポリシー |
+| `retention-policies` | 保持ポリシー。端末の画面とキャッシュからも消す（client.md の 3.7 節） |
 | `legal-hold` | リーガルホールド |
 | `workspace-export` | ワークスペースのエクスポート。全データ（プライベート・DM を含む）は Business+ 以上で、申請と運用者の承認を経て有効にする（[security.md](architecture/security.md) の 15 節） |
 | `workspace-deletion` | ワークスペースの削除と消去 |

@@ -159,7 +159,7 @@ EventBridge のルールで、スキャン結果を SQS `file-events` に送る�
 | ファイルだけの削除（投稿者、管理者） | `deleted` にし、`file.updated` を積む。メッセージには「ファイルは削除されました」と出す |
 | 投稿されないまま 24 時間 | GC が消す |
 | ワークスペースの削除 | 両バケットの `ws/{workspace_id}/` を一括で消す |
-| 保持期間のポリシー（将来） | 期限を過ぎたファイルに `deleteFile` を呼ぶ |
+| 保持期間のポリシー（E8） | 保持の Worker が、期限を過ぎた投稿に付いたファイルに `deleteFile` を呼ぶ |
 
 `deleted` にしたあと、file Worker が次を行う。
 
@@ -169,7 +169,7 @@ EventBridge のルールで、スキャン結果を SQS `file-events` に送る�
 
 - `deleted` になった時点で、API は URL を発行しない。S3 からの消去が遅れても、新しく配られることはない。
 - バケットのバージョニングを有効にする場合、古いバージョンが残る。ライフサイクルで古いバージョンを 30 日で消し、「削除から 30 日で完全に消える」と定める。
-- リーガルホールドがかかったファイルは、`deleteFile` が消さない（将来。[security.md](security.md)）。
+- リーガルホールドの退避（`held_message_versions.file_ids`）にあるファイルは、API からは `deleted` と同じに見せ、S3 からは消さない（E8。[ADR-0019](../decisions/0019-data-retention-and-deletion.md)）。
 
 ## 9. テスト
 

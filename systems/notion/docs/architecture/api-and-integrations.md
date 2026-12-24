@@ -31,7 +31,7 @@ Aurora（RLS、論理シャード）
 ```
 
 - `api.<domain>` で独立したサービスにする。Cookie を受け付けず、CORS を許さない（Slack の public-api.md と同じ）。外部の呼び出しの急増が、エディタの反映（NFR-001）に響かないようにする。障害時は ops フラグで公開 API だけを止める。
-- 読み取りは Aurora の reader。書いた直後の読み取りは writer。
+- 読み取りは Aurora の reader。書いた直後の読み取りと、`acl_version` は writer（[permissions-and-sharing.md](permissions-and-sharing.md) の 5.1 節）。
 - パスにワークスペースを含めない（本家と同じ）。トークンが 1 つのワークスペースに結び付き、セルへの振り分け（S3）はトークンの `workspace_id` から行う。
 
 ## 3. 連携とトークン
@@ -111,9 +111,10 @@ Aurora（RLS、論理シャード）
 | `POST /v1/file_uploads`、`POST .../{id}/send` | ファイルのアップロード | 挿入 |
 
 - ビューの API（本家は 2026-03 に追加）は、E5 のビューの形が固まってから加える。
-- 検索は本家と同じく**タイトルだけ**を対象にする（[Search](https://developers.notion.com/reference/post-search)）。連携の検索は、`bot:{integration_id}` を主体のキーにして同じ索引を使う（[search.md](search.md)）。全文検索は MCP の `search` で提供する（8 節）。
+- 検索は本家と同じく**タイトルだけ**を対象にする（[Search](https://developers.notion.com/reference/post-search)）。連携の検索は、`bot:{integration_id}` を主体のキーにして同じ索引を使う（[search.md](search.md)）。全文検索は MCP の `search` で提供する（8 節）。索引を空から作り直している間は、どちらも 503（`search_rebuilding`）と `Retry-After` を返す（[search.md](search.md) の 9.4 節）。
 - 本家と同じ JSON の約束に合わせる：`object` の属性、`snake_case`、ISO 8601、空文字列を使わず `null`。ID は UUIDv7（ADR-0002）。本家の ID は UUIDv4 で、形は同じ。
 - 書き込みは、1 リクエストを 1 トランザクション（ADR-0005）にする。1 つのリクエストの中の変更は、全部が反映されるか、何も反映されないか。
+- ゴミ箱のページと、その中のブロックには、読むことと戻すこと（`in_trash` を偽にする）だけができる。ほかの書き込みは、テキストの更新も子の追加も 409（`page_in_trash`）で、`can_edit` に届かない連携には 404 を返す（[permissions-and-sharing.md](permissions-and-sharing.md) の 4.5 節）。先に戻してから書く。エディタだけがテキストを受けるのは、オフラインで書いた分が後から届くためで、API と MCP（8 節）にはその事情がない。
 - 冪等性：`POST` は `Idempotency-Key` ヘッダーを受け付け、24 時間同じ応答を返す。本家には冪等性のキーがなく、書き込みの 503 は `additional_data.retry_guidance` を見て再試行を判断させる（[Request limits](https://developers.notion.com/reference/request-limits)、2026-09-27 に確認）。`Idempotency-Key` は本システムの独自の拡張である。
 
 ### 4.3 ページングと上限
@@ -202,7 +203,7 @@ Aurora（RLS、論理シャード）
 | Word、PDF、他の道具（Confluence、Evernote、Trello など） | — | 後 |
 
 - 流れ：ファイルを S3 に署名付き URL で上げる → Worker が解析し、ブロックの木を組み立てる → 1,000 ブロックずつのトランザクションで書く → 完了を通知する。途中で失敗したら、作ったページをゴミ箱へ移す。
-- 上限：1 ファイル 50 MB、ZIP は 5 GB・1 万ファイル（本家の値に合わせる）。
+- 上限（取り込みだけの値。ページに付けるファイルの `limit.file.bytes` とは別）：1 ファイル 50 MB、ZIP は 5 GB・1 万ファイル（本家の値に合わせる）。
 - 解析は隔離した Worker で行う（HTML・ZIP の解析は信頼できない入力。ZIP の展開後の大きさと、パスの `..` を検査する）。
 - インポートしたページは、インポートした人の権限で、指定した親の下に作る。
 
@@ -215,10 +216,10 @@ Aurora（RLS、論理シャード）
 | Markdown と CSV | ページは Markdown、データベースは CSV と各行の Markdown。子ページはフォルダに | E7 |
 | HTML | 各ページを HTML に。任意でコメントを含める | E7 |
 | PDF | ページを PDF に。用紙と倍率を選ぶ | E7 の後半 |
-| ワークスペースのエクスポート | 所有者だけ。全体を Markdown と CSV、または HTML で ZIP に。完了をメールで知らせ、リンクは 7 日で切れる | E7 |
+| ワークスペースのエクスポート | 所有者だけ。全体を Markdown と CSV、または HTML で ZIP に。完了をメールで知らせ、リンクは 7 日で切れる。運用者がワークスペースを止めている間は、作らず、渡さない（[permissions-and-sharing.md](permissions-and-sharing.md) の 4.5 節） | E7 |
 
 - **エクスポートは、実行した人の権限で行う。** 読めないページは含めない（本家と同じ）。ワークスペースのエクスポートも、所有者が読めるページだけ。読めないページへのメンションは「アクセス権のないページ」として書く。
-- 流れ：API がジョブを作る → Worker が reader から木をたどって書き出す → S3（KMS で暗号化）に ZIP → 署名付き URL（7 日）を通知する。
+- 流れ：API がジョブを作る → Worker が reader から木をたどって書き出す → S3（KMS で暗号化）に ZIP → 取りに行くリンクを通知する。リンクはアプリの経路を指し、開くたびに、依頼者の権限とワークスペースの停止を見てから、短命の署名付き URL を出す。7 日の署名付き URL をそのまま送ると、止めた後も中身を取れる（2026-12-24 に改めた）。
 - PDF は、隔離した Worker のヘッドレスブラウザで HTML から作る。外部への通信を持たせない（画像は事前に取り込む）。
 - 大きなワークスペースは時間がかかる（本家は最大 30 時間）。論理シャードごとの同時実行を 2 に絞り、DB への負荷を抑える。
 - Enterprise では、管理者がエクスポートを無効にできる（本家と同じ。MVP の後）。

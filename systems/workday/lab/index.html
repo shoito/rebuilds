@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1 円もずれない給与をどう計算するのか | rebuilds</title>
+<meta name="description" content="次に起こることを選んで、差額が払われないか、2 回払われる順番を見つけてください。「4 月から 31 万円だった」と後で分かっても、差額を 1 回だけ払う設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="1 円もずれない給与をどう計算するのか">
+<meta property="og:description" content="次に起こることを選んで、差額が払われないか、2 回払われる順番を見つけてください。「4 月から 31 万円だった」と後で分かっても、差額を 1 回だけ払う設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/workday/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/workday/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Workday</span></header>
+<main>
+  <h1>1 円もずれない給与をどう計算するのか</h1>
+  <p class="lead">月 30 万円の給料が、本当は 4 月から 31 万円だったと、後で分かります。<strong>次に起こることを選んで、差額が払われないか、2 回払われる順番を見つけてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#determinism">Workday の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 2 は、この題材の設計の文書に、2026 年 12 月 23 日まで書いてあった手順です。</strong>払った額の記録を書き換えないことも、足りない分を後で払うことも、決めてありました。抜けていたのは、計算してから払うまでの間に入った訂正です。その訂正は、その月の計算にも、次の月の差額にも入りませんでした。</p>
+      <p>文書では、まだ払っていない月の訂正は、その月の給与計算がふつうに拾うので、書き留めない決まりでした。もう計算が済んでいる場合を、見落としていました。工夫 3 の二重払いも、文書のままなら起こりました。ほかにも、振込が戻ってきた人に、担当者の 1 人が現金で渡した後で、それを知らないもう 1 人が振り込み直せました。どれも、12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/payroll-engine.md">給与計算の設計</a>の 7.1 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/payments-and-accounting.md">支払いの設計</a>の 3.6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>給料に限りません。請求書、ポイント、在庫の数のように、前の分を後から直す所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>「増えた分」を、そのまま足していないか。</strong>もう反映されている所に足すと、2 回になります。あるべき額と、これまでに払った額を比べて、足りない分だけを足します。</li>
+      <li><strong>計算した後、使う前に変わったことを、だれが拾うか。</strong>「まだ終わっていないから間に合う」と思っても、計算は済んでいるかもしれません。終わったかどうかで分けずに、変わったことを全部書き留めます。</li>
+      <li><strong>同じ仕事をする係が、2 つないか。</strong>どちらも「まだ済んでいない」と見てから進むと、2 回になります。取り消せないことをする直前に、見た時から変わっていないかを、もう一度確かめます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>1 円に満たない端数。</strong>ここでは、万円の単位でしか数えません。文書では、端数の扱いを、税金や保険の規則ごとに決めます（一部は、社会保険労務士の確認を待っています）。計算に使った数字、税率などの表、プログラムのバージョンを残し、同じものを使えば、いつ計算し直しても 1 円も違わないようにします。</li>
+      <li><strong>見てから払うまでの、わずかな間。</strong>工夫 4 では、見ることと払うことが、一度に起こります。2 つを分けて試すと、その間にもう片方が払い、また 2 回になりました。文書では、払うと決める所を、会社ごとに 1 つずつ順番に進めます。どのくらい待つかは、実物で測るしかありません。</li>
+      <li><strong>どのくらいの頻度で起きるか。</strong>ここでは、いつでも、いちばん悪い瞬間に直せます。計算してから払うまでの間に、実際にどのくらい訂正が入るかは、分かりません。</li>
+      <li><strong>差額にかかる税金と保険料。</strong>どちらも入れていません。差額の分の税金を、いつの給料の分として計算するかは、文書に案がありますが、税理士の確認を待っています。</li>
+      <li><strong>払いすぎていた時。</strong>ここで出る差額は、足りない分だけです。減る差額も、別の小さなモデルで工夫 4 を試すと、忘れることも、2 回引くこともありませんでした。ただし、どんな時に次の給料から引いてよいかは、社会保険労務士の確認を待っています。</li>
+      <li><strong>銀行に渡した後のこと。</strong>実際には、同じ振込のファイルを銀行に 2 回渡すことも、振込が戻ってくることもあります。別の小さなモデルで順番を試し、見つけた穴を文書で直しました。それでも、渡したかどうかが記録から分からない時は、画面で人に聞きます。間違えて「渡していない」と答えると、2 回払うのを止められません。</li>
+      <li><strong>ここに書いていない動き。</strong>計算を取り消してやり直すこと、1 回だけの手当、もう辞めた人への差額、勤怠を締めた後に届いた打刻は、入れていません。どれも、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。人の判断を待っている穴も、まだあります（<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>）。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../coinbase/lab/index.html">取り消せない送金を、どう一度だけ送るのか</a>（Coinbase）。こちらは、払うと決めた後で、送ったかどうかが分からなくなる話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../kindle/lab/index.html">文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか</a>（Kindle）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に、変わる</a>、<a href="../../../docs/breaking/index.html#k2">決める係が、2 つある</a>、<a href="../../../docs/breaking/index.html#k15">締めた後に、前の分が届く</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Workday の設計の資料</a>（約 20 分）。人事の記録の残し方、承認の流れ、残業と休暇、税と保険の計算、マイナンバーの守り方まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0028-retro-deltas-and-bonus-runs.md">後から直った分の差額を払う決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0026-payroll-run-stages-and-input-snapshot.md">給与計算の段と、入力を固める決定</a>。文書では、毎月の給与計算を月次の実行、臨時の給与計算を <code>off_cycle</code> の実行、後から直った分の差額を遡及の差額、書き留めた訂正を遡及の候補、払うと決めることを確定と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Workday の運営会社とは関係がなく、実際の Workday の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

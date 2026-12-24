@@ -64,13 +64,21 @@ push・PR・Issue・schedule・dispatch
 | イベント | ワークフローを読むコミット | `<BRAND>_SHA` / `<BRAND>_REF` | 備考 |
 | --- | --- | --- | --- |
 | `push` | push された ref の新しいコミット | 同じ | ref の更新の Event（ADR-0005）から起動する |
-| `pull_request` | PR のマージコミット（`refs/pull/N/merge`） | マージコミット / `refs/pull/N/merge` | fork からのときは、シークレットなし・読み取りだけの `<BRAND>_TOKEN`（6 節） |
+| `pull_request` | Event が指す head から作ったテストマージのコミット（下の 1 つ目の項目） | そのコミット / `refs/pull/N/merge` | fork からのときは、シークレットなし・読み取りだけの `<BRAND>_TOKEN`（6 節） |
 | `pull_request_target` | ベースのリポジトリのデフォルトブランチ | デフォルトブランチの最新 / デフォルトブランチ | 公開リポジトリでは既定で止める（6.4 節） |
 | `schedule` | デフォルトブランチの最新 | 同じ | 最短 5 分間隔。毎時 0 分は混むので、遅れを許す |
 | `workflow_dispatch`・`repository_dispatch` | 指定の ref / デフォルトブランチ | 同じ | API から起動 |
 | `workflow_run`、`issues`、`issue_comment` など | デフォルトブランチ | 同じ | 秘密を持つ実行なので、PR のコードを取り込むと危ない（6.4 節） |
 
 本家の仕様：[Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)。
+
+- **`pull_request` の実行は、Event が指す head のテストマージができてから始める。** 使うのは、その head と、計算した時の base の組の結果（`pull_request_merge_states` の `test_merge_sha`）である。`refs/pull/N/merge` は、前の head の結果のことがあるので使わない。計算が終わるまで待ち、衝突があるか計算できなければ、実行を作らない（衝突のときは本家も走らせない。2026-12-23 に確認）。
+- **その結果は、PR の head のコミットに付ける。** `workflow_runs.head_sha` は head、`merge_sha` は走らせたテストマージのコミットを持つ。ruleset は head のチェックを見る（[pull-requests.md](pull-requests.md) の 5.4 節）。
+- **ジョブは、待っている間に ref が動いても、自分の `<BRAND>_SHA` を取得できる。** base が動いてテストマージを作り直すか、ブランチが消えると、その SHA はどの ref からも到達できなくなる。非公開のネットワークでも、そのジョブにだけは返す（[git-storage.md](git-storage.md) の 7.2 節）。やり直せる間は、objects も消さない（同 8.1 節）。
+
+> 2026-12-23 の注記：上の 2 つを足した。以前は、Event を受けた時の `refs/pull/N/merge` で走らせていた。計算が終わる前だと、1 つ前の head の中身で走り、新しい head が、確かめられないまま成功になった。チェックを付ける先も「対象のコミット」とだけ書き、テストマージに付けると読むと、head を見る ruleset の必須のチェックがいつまでも揃わなかった。
+>
+> 2026-12-24 の注記：3 つ目の、待っているジョブの項目を足した。以前は、非公開のネットワークで、待っている間に base が動くと、ジョブが対象のコミットを取得できずに失敗した。
 
 - **`<BRAND>_TOKEN` で起こしたイベントからは、原則として実行を作らない。** 本家と同じく、`workflow_dispatch` と `repository_dispatch` を除く。PR を `<BRAND>_TOKEN` で作った・更新したときの `pull_request` は、書き込みの権限のある人の承認を待つ実行にする（本家の挙動）。無限の連鎖を防ぐ。
 - **受け付けの制限**：本家の制限（リポジトリあたり 10 秒に 1,500 イベント、全体で 10 秒に 500 実行の作成）に倣い、リポジトリごとのトークンバケットで絞る（[Actions limits](https://docs.github.com/en/actions/reference/limits)）。
@@ -123,7 +131,7 @@ stateDiagram-v2
 
 - 結論（`conclusion`）は `success`・`failure`・`cancelled`・`skipped`・`timed_out`・`action_required`・`startup_failure`・`neutral`。本家の [Checks API](https://docs.github.com/en/rest/checks/runs) の値にそろえる。
 - 実行の最長は 35 日（本家と同じ）。超えたら `cancelled` にする。
-- 再実行は 1 つの実行につき 50 回まで。再実行は `run_attempt` を増やし、ジョブを作り直す。
+- 再実行は 1 つの実行につき 50 回まで、最初の実行から 30 日以内（本家と同じ。[Re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)、2026-12-24 に確認）。再実行は `run_attempt` を増やし、ジョブを作り直す。
 
 ### 4.2 ジョブ
 
@@ -167,7 +175,7 @@ stateDiagram-v2
 - **状態の遷移は DB の条件付き更新（`UPDATE ... WHERE state = $expected`）で行う。** 同じジョブを 2 つのランナーに渡さない。
 - **assigned から queued に戻すのは、ランナーがまだ受け取りを確認していないときだけ。** ホストされたランナーでは、戻す前に該当の VM を壊す（受け取ったのに確認が届かなかった場合に、同じジョブが 2 回動くのを防ぐ）。
 - **ジョブの完了は outbox に書く。** チェック（check run）の更新、Webhook（`workflow_job`・`workflow_run`・`check_run`）、通知、`needs` で待つジョブの評価は、outbox から非同期に行う。
-- 各ジョブは、対象のコミットのチェック（check run）を 1 つ持つ。ブランチの保護の必須のチェックは、これを見る（[pull-requests.md](pull-requests.md)）。
+- 各ジョブは、チェック（check run）を 1 つ持ち、実行の `head_sha` に付ける（`pull_request` では PR の head。3.1 節）。ブランチの保護の必須のチェックは、これを見る（[pull-requests.md](pull-requests.md)）。
 
 ### 4.3 concurrency
 
@@ -208,6 +216,7 @@ stateDiagram-v2
 - **持ち主の中は FIFO、持ち主の間は順番に回す。** 1 つの持ち主が大量のジョブ（matrix の 256 本など）を積んでも、他の持ち主のジョブが後ろで待ち続けない。
 - 重みは、プランで少し差を付ける（Enterprise を大きく）。ただし Free の持ち主が飢えない下限を持つ。重みの値は負荷試験で決める。
 - キューは Aurora の `workflow_jobs` を正本とし、配る順番の計算は Scheduler が Valkey の上の持ち主ごとのリストで行う。Valkey を失っても、DB の `queued` のジョブから作り直せる。
+- **DB との突き合わせ**：Scheduler は 30 秒ごとに、DB の `queued` のジョブをリストと比べ、ないものを足す（持ち主の中の順番は `queued` になった時刻）。リストに足す前に Scheduler が止まったときと、Valkey の主が替わって最後の書き込みだけが消えたときは、誰も失ったことに気づかず、そのジョブが 24 時間後の取り消しまで待ち続けるため。多めに足しても、渡す時の DB の条件付きの更新が、2 回目の実行を止める。
 - **全体の過負荷**：待機中の VM が尽き、新しい VM の起動も追いつかないときは、ジョブは queued のまま待つ。NFR-007（開始まで p95 60 秒）を外れる前に、Fleet Manager が metal のホストを増やす（8.5 節）。
 
 ### 5.3 環境の保護の規則による待ち
@@ -457,7 +466,7 @@ Firecracker の本番のホストの推奨（[prod-host-setup.md](https://github
 | --- | --- |
 | 入口 | 新しいアカウント（作成から日が浅い、メールの確認がない）の公開リポジトリの同時実行の上限を下げる。fork の PR の承認（6.3 節）で、見知らぬ人の PR から自動では走らせない |
 | 実行中 | VM ごとの CPU の使用率の形（長時間の 100% 張り付き）、採掘のプールへの接続（Stratum のプロトコル、既知のプールのドメインの DNS）を検知する |
-| 判定 | 検知の点数が閾値を超えたらジョブを止め、持ち主の Actions を一時停止し、Trust & Safety の確認の列に入れる。誤検知の申し立ての窓口を持つ |
+| 判定 | 検知の点数が閾値を超えたらジョブを止め、持ち主の Actions を一時停止し、Trust & Safety の確認の列に入れる。一時停止は、検知ごとに 1 件の措置にする。1 件が誤検知と分かっても、ほかが残っていれば止めたままにする（[security.md](security.md) の 6 節）。誤検知の申し立ての窓口を持つ |
 | 外向き | SMTP の遮断、VM ごとの帯域と接続数の上限（8.3 節）。DDoS の踏み台を防ぐ |
 | 事後 | 同じ持ち主・同じワークフローの内容（ハッシュ）・同じ外向きの宛先で、繰り返しを塞ぐ |
 
@@ -477,7 +486,7 @@ Firecracker の本番のホストの推奨（[prod-host-setup.md](https://github
 主なテーブル（列の定義は [data-model/actions.md](data-model/actions.md)）。すべて `repo_id`（または `owner_id`）を持ち、読み取りは ADR-0002 の判定を通す。
 
 ```sql
-workflow_runs (id, repo_id, workflow_path, head_sha, head_ref, event, actor_id, trigger_actor_id,
+workflow_runs (id, repo_id, workflow_path, head_sha, merge_sha, head_ref, event, actor_id, trigger_actor_id,
                status, conclusion, run_attempt, plan JSONB, concurrency_group, created_at, updated_at)
 workflow_jobs (id, run_id, repo_id, owner_id, name, matrix JSONB, labels TEXT[], runner_kind,
                state, conclusion, environment_id, needs BIGINT[], runner_id, assigned_at,

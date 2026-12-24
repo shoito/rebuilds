@@ -4,7 +4,7 @@
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `blocks` | テナントの表 | `verifier`（作成）、`committer`（`live`↔`orphaned`、`ns_ref_count`）、`gc`（`deleting`、削除）、`x1_copy`、`pack-builder`（S2） |
+| `blocks` | テナントの表 | `verifier`（作成、`pin_until`）、`scrubber`（行のないオブジェクトの行の作成）、`committer`（`live`↔`orphaned`、`ns_ref_count`）、`gc`（`deleting`、削除）、`x1_copy`、`pack-builder`（S2） |
 | `ns_block_refs` | 名前空間の表 | `committer` |
 | `uploads`・`upload_blocks`・`upload_session_entries` | テナントの表 | `api`、`verifier`（`upload_blocks.state`） |
 | `block_grants` | テナントの表 | `verifier` |
@@ -152,7 +152,7 @@ erDiagram
 | `ns_ref_count` | `integer` | NOT NULL | `0` | 参照する名前空間の数 |
 | `verified_at` | `timestamptz` | NOT NULL | `now()` | `block-verifier` が確かめた時刻 |
 | `orphaned_at` | `timestamptz` | NULL | — | 参照が 0 になった時刻（7 日の猶予の起点） |
-| `pin_until` | `timestamptz` | NULL | — | アップロード・セッション・復元の作業の間、GC から守る |
+| `pin_until` | `timestamptz` | NULL | — | アップロード・セッション・復元の作業の間、GC から守る。`verifier` は、S3 のオブジェクトを確かめる前に延ばす |
 | `deleting_at` | `timestamptz` | NULL | — | |
 | `chunker_hint` | `smallint` | NULL | — | 最初に送られた時の `chunker_version`（0 か 1。統計だけ） |
 | `pack_id` | `uuid` | NULL | — | S2：パック |
@@ -184,7 +184,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | 名前空間の持ち主のテナント |
 | `ns_id` | `uuid` | NOT NULL | — | |
 | `hash` | `bytea` | NOT NULL | — | |
-| `ref_count` | `bigint` | NOT NULL | — | そのハッシュを一覧に持つ、保持の期間の中のリビジョンの数（D-26） |
+| `ref_count` | `bigint` | NOT NULL | — | そのハッシュを、中身か一覧のブロックとして使う、保持の期間の中のリビジョンの数（D-26） |
 
 - キー：PK `(tenant_id, ns_id, hash)`。FK `(tenant_id, ns_id)` → `namespaces`。
 - 索引：`(tenant_id, hash, ns_id)` — commit の `classify()`：1 回の commit のブロックをまとめて、`app.ns_ids`（主体の読める名前空間）の中で引く。X1 の `copy` の判定も同じ索引（他のテナントの読める名前空間）。
@@ -254,7 +254,8 @@ erDiagram
 | `size` | `integer` | NOT NULL | — | |
 
 - キー：PK `(tenant_id, upload_id, idx)`。FK → `uploads`（`ON DELETE CASCADE`）。
-- `finish` で順に読み、`blocklist_hash` を計算し、S3 の `blocklists` に置く。大きさの和が `expected_size` と一致し、各ブロックが 16 MiB 以下であることを確かめる。
+- `finish` で順に読み、`blocklist_hash` を計算し、一覧をブロックにして置く。大きさの和が `expected_size` と一致し、各ブロックが 16 MiB 以下で、項目が 2,097,152 以下であることを確かめる。
+- 大阪への切り替えの後、一覧のブロックが届いていなければ、この行から作り直す（[infrastructure.md](../infrastructure.md) の 6.4 節）。
 - RLS：テナント。保持：アップロードと同じ。S1 の量：数千万行（2 TiB のファイルで最大 約 210 万行）。
 
 ### 2.6 `block_grants`
@@ -270,7 +271,7 @@ erDiagram
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 7 days` | 過ぎたら `need` に戻る |
 
 - キー：PK `(tenant_id, actor_id, hash, upload_id)`。
-- 索引：PK の前の部分 `(tenant_id, actor_id, hash)` — `classify()` の `granted`（`expires_at > now()`）。`(expires_at)` — 掃除。
+- 索引：PK の前の部分 `(tenant_id, actor_id, hash)` — `classify()` の `granted`（`expires_at > now()`）。`(expires_at)` — 掃除、大阪への切り替えの直前に確かめたブロックの確かめ。
 - 書く：`verifier` だけ（検証が通った後）。
 - RLS：テナント。保持：期限で消す。S1 の量：約 1.4 億行。
 
@@ -305,6 +306,7 @@ DR の切り替えの後、大阪にまだ届いていないブロック（[ADR-
 | `resolved_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id, hash)`。索引：`(state) WHERE state = 'pending'`。
+- `pending`・`lost` のブロックには、commit が `have` と答えない（[block-storage.md](../block-storage.md) の 4.1 節）。
 - このブロックを指すリビジョンを `content_state = pending` にする。端末の送り直しで `verifier` が確かめて `recovered`、そろったリビジョンを `ready` に戻す。
 - RLS：テナント。保持：解決から 90 日（SEV の報告のため。この文書で決めた）。S1 の量：普段は 0。DR の後に 40 万〜160 万の確かめのうち欠けた分。
 

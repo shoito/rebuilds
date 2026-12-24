@@ -95,6 +95,7 @@ erDiagram
 | `name` | `text` | NOT NULL | — | ショップの表示の名前（文書に出す名前は `shop_tax_settings.document_display_name`） |
 | `lifecycle_state` | `text` | NOT NULL | — | 全体の `shops.lifecycle_state` の写し（outbox の `shop/lifecycle`）。DT-PERM-001 の行 1・5、チェックアウトの拒否 |
 | `lifecycle_version` | `bigint` | NOT NULL | `0` | 写しの事象の番号。小さい事象を捨てる |
+| `version_epoch` | `integer` | NOT NULL | `0` | 変更を失った切り替えの回数。アプリに見せる番号の上の桁（[webhooks.md](../webhooks.md) の 5.1 節）。下げる更新を拒む |
 | `plan` | `text` | NOT NULL | — | 写し。`plan_limits_replica` を引く鍵 |
 | `base_currency` | `text` | NOT NULL | `'JPY'` | 基本の通貨。バリエーションの価格の通貨 |
 | `timezone` | `text` | NOT NULL | `'Asia/Tokyo'` | 文書の日付、テーマの `date` |
@@ -136,7 +137,7 @@ erDiagram
 - キー：`roles` PK `(shop_id, role_id)`、UK `(shop_id, name)`、UK `(shop_id, managed_key) WHERE managed_key IS NOT NULL`。`staff_member_roles` PK `(shop_id, account_id, role_id)`、FK → `staff_members`・`roles`（`ON DELETE CASCADE`）。
 - CHECK：`managed_key IS NULL OR cardinality(permissions) = 0`、権限の名前は `^[a-z_]+$`（一覧にあることは `packages/authz` で確かめる）。
 - トリガー：独自の役割は 1 ショップ 30 まで。`staff_manage` の主体が自分の持たない権限を含む役割を割り当てる変更は、アプリの関数で拒む（DB では形だけ）。
-- 変更のたびに Valkey のトークンの写し（`{<shop_id>}:tok:*` のそのスタッフの分）を消す（60 秒以内に効く）。
+- 変更のたびに Valkey のトークンの写し（`{<shop_id>}:tok:*` のそのスタッフの分）を消す（5 秒以内に効く。[app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節）。
 - RLS：テナントの表。S1 の量：役割 約 60 万行（既定 6 × 10 万＋独自）、割り当て 約 30 万行。
 
 ### 2.3 `staff_members`
@@ -147,19 +148,20 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `shop_id`・`account_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `owner`・`staff`・`collaborator` |
-| `state` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`expired` |
+| `state` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`expired`・`removed`（ショップが外したスタッフ） |
 | `partner_id` | `uuid` | NULL | — | 協力者の所属元 |
 | `collaborator_pii_allowed` | `boolean` | NOT NULL | `false` | 協力者に `customers_pii_read`・`customers_export` を明示に与えたか（DT-PERM-001 の行 7） |
 | `expires_at` | `timestamptz` | NULL | — | 協力者は 180 日 |
 | `last_used_at` | `timestamptz` | NULL | — | 協力者は 90 日の未使用で外す |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | |
+| `removed_at` | `timestamptz` | NULL | — | ショップが外した時刻。`removed` の時だけ。これより前に送った招待では戻れない |
 | `membership_version` | `bigint` | NOT NULL | `1` | P4 の事象の番号（`account_shops.source_version`） |
 
 - キー：PK `(shop_id, account_id)`。UK `(shop_id) WHERE kind = 'owner'`（所有者は 1 人）。
-- 索引：`(shop_id, kind, state)` — スタッフの数の上限（協力者を数えない）。`(shop_id, expires_at) WHERE kind = 'collaborator'` — 期限の掃除。
+- 索引：`(shop_id, kind, state)` — スタッフの数の上限（協力者と `removed` を数えない）。`(shop_id, expires_at) WHERE kind = 'collaborator'` — 期限の掃除。
 - CHECK：`kind IN (…)`、`kind <> 'collaborator' OR (partner_id IS NOT NULL AND expires_at IS NOT NULL)`、`kind = 'collaborator' OR NOT collaborator_pii_allowed`。
 - トリガー：スタッフの数（`kind = 'staff'`）を `plan_limits_replica.staff_limit` で絞る。変更は outbox の `staff/membership_changed`（P4）と `audit_events` を同じトランザクションで書く。
-- RLS：テナントの表。保持：外した行は消す（履歴は監査ログ）。S1 の量：約 20 万行。
+- RLS：テナントの表。保持：外した協力者の行は消す（履歴は監査ログ）。外したスタッフの行は、`removed` で残す（[merchant-admin-and-staff.md](../merchant-admin-and-staff.md) の 4.3 節）。S1 の量：約 20 万行。
 
 ### 2.4 `staff_invitations`
 
@@ -173,6 +175,7 @@ erDiagram
 | `role_ids` | `uuid[]` | NOT NULL | — | 受けたときに付ける役割 |
 | `token_hash` | `bytea` | NOT NULL | — | リンクの乱数の SHA-256 |
 | `invited_by` | `uuid` | NOT NULL | — | |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '72 hours'` | |
 | `accepted_at`・`revoked_at` | `timestamptz` | NULL | — | |
 | `accepted_account_id` | `uuid` | NULL | — | |

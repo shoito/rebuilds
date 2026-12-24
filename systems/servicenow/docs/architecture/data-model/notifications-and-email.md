@@ -328,6 +328,7 @@ Web Push の購読。本文にレコードの値を入れない。定義元：[p
 | `subject` | `text` | NULL | — | 復号・NFC の後。PII を含みうる |
 | `s3_key` | `text` | NOT NULL | — | 原本 |
 | `raw_sha256` | `bytea` | NOT NULL | — | |
+| `body_sha256` | `bytea` | NOT NULL | — | 最初の空行より後のハッシュ。二重の転送を見分ける（経路ごとに違うヘッダーを除く） |
 | `auto_kind` | `text` | NOT NULL | — | DT-MAIL-004：`own_loop`・`bounce`・`auto_reply`・`auto_generated`・`human` |
 | `classification` | `text` | NULL | — | DT-MAIL-001：`auto_reply`・`forward`・`reply`・`new` |
 | `sender_trust` | `text` | NULL | — | DT-MAIL-003：`trusted`・`trusted_via_relay`・`untrusted`・`unverified` |
@@ -340,7 +341,7 @@ Web Push の購読。本文にレコードの値を入れない。定義元：[p
 | `processed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id, id, received_at)`。UK `(tenant_id, ses_message_id, received_at)`。
-- 索引：`(tenant_id, rfc_message_id, received_at)` — 二重の転送の検出（7 日の中で `raw_sha256` の先頭も同じなら `duplicate`）。`(tenant_id, status, received_at) WHERE status = 'quarantined'` — 担当者の保留の一覧。`(tenant_id, from_address, received_at)` — 流量の上限（Valkey が落ちたときの数え方）。`(tenant_id, record_id, received_at)` — レコードの画面の原本へのリンク。
+- 索引：`(tenant_id, rfc_message_id, received_at)` — 二重の転送の検出（7 日の中に `body_sha256` も同じ `processed` の行があれば `duplicate`）。`(tenant_id, status, received_at) WHERE status = 'quarantined'` — 担当者の保留の一覧。`(tenant_id, from_address, received_at)` — 流量の上限（Valkey が落ちたときの数え方）。`(tenant_id, record_id, received_at)` — レコードの画面の原本へのリンク。
 - CHECK：`status <> 'processed' OR processed_at IS NOT NULL`。
 - 取り込みの効果（レコードの作成・コメントの追記・添付）と `status = processed` を 1 つのトランザクションで書く。
 - パーティション：`received_at` の月。保持：1 年（`DROP`。L2・L4 の確認待ち）。S1 の量：1 日 約 15 万行。

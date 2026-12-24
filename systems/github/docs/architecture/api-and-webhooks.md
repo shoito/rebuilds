@@ -152,7 +152,7 @@ client ─▶ CloudFront ─▶ ALB ─▶ public-api（Hono）
 | 概念 | 内容 |
 | --- | --- |
 | App | 持ち主（ユーザーか Organization）が登録する。名前、slug、権限（リポジトリ・Organization・アカウントの各権限と水準）、購読する事象、Webhook の URL と秘密、コールバックの URL、公開か非公開（非公開は持ち主のアカウントにだけ入れられる） |
-| インストール | App × アカウント（ユーザーか Organization）。リポジトリの選択（すべて / 選んだもの）、承認済みの権限、停止の状態 |
+| インストール | App × アカウント（ユーザーか Organization）。リポジトリの選択（すべて / 選んだもの）、承認済みの権限、停止。App の持ち主と、入れたアカウントが、別々に止める。止めた側だけが解ける（本家と同じ。[Suspending a GitHub App installation](https://docs.github.com/en/apps/maintaining-github-apps/suspending-a-github-app-installation)、2026-12-24 に確認）。両方が止めたら、両方が解くまで動かない |
 | bot | App ごとに 1 つ（`<slug>[bot]`）。インストールのトークンの主体 |
 | 秘密鍵 | App の持ち主がコンソールで作る。本システムは **公開鍵だけを保存** し、秘密鍵は作成時に 1 回だけ渡す。1 つの App に複数（入れ替え用） |
 | クライアントの秘密 | ユーザーのトークンの取得（OAuth のフロー）に使う |
@@ -388,7 +388,7 @@ Slack の [ADR-0029](../../../slack/docs/decisions/0029-rate-limiting.md) と [r
   - 同じ配信の自動の再試行と手動の再配信で、`X-<Brand>-Delivery` と本文は変わらず、署名は検証に通る。
   - GraphQL：任意の問い合わせで、実行前の費用 ≥ 実行時に読んだ節点の数から求めた費用。読めない節点は `null` で、存在の手がかり（名前、数）が応答に出ない。
   - レート制限：許可された件数が上限を超えない（Slack と同じ）。
-- 結合テスト：Webhook の署名を、本家と同じ方式の検証の実装（`@octokit/webhooks` の `verify` など）に値を渡して確かめる。宛先の検査（私的な IP、リダイレクト、DNS の再束縛）。インストールのトークンの 1 時間の失効と、部分集合への絞り込み。
+- 結合テスト：Webhook の署名を、本家と同じ方式の検証の実装（`@octokit/webhooks` の `verify` など）に値を渡して確かめる。宛先の検査（私的な IP、リダイレクト、DNS リバインディング）。インストールのトークンの 1 時間の失効と、部分集合への絞り込み。
 - 互換の確認：公式の SDK と CLI の代表の操作（リポジトリ・Issue・PR の作成と一覧、Webhook の作成）を通す。
 
 ## 15. 段階ごとの変化

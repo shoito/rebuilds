@@ -76,8 +76,11 @@ Stripe の題材は、加盟店の台帳を追記だけの複式簿記にし（[
 
 ### 取引と台帳のつなぎ方
 
-- 取引の遷移は、core の outbox に `transaction.paid`・`transaction.completed`・`transaction.cancelled` を書く。`ledger` の消費者がそれを受け、上の仕訳を冪等に書く。
-- 残高での購入の引き当ては、購入の前に `ledger` を同期で呼ぶ（[ADR-0002](0002-transaction-state-machine-and-single-purchase.md)）。購入が失敗したら引き当てを戻す。取引に結び付かない引き当ては、15 分で照合の処理が戻す。
+- 取引の遷移は、core の outbox に `transaction.paid`・`transaction.completed`・`transaction.cancelled`・`transaction.payment_expired` を書く。`ledger` の消費者がそれを受け、上の仕訳を冪等に書く。取引を終える 3 つの事象は、提供者で確定した額（`psp_amount`）を持ち、預かりがそれに足りない間、`ledger` は決着を書かずに後で読み直す。
+- 残高での購入の引き当ては、購入の前に `ledger` を同期で呼ぶ（[ADR-0002](0002-transaction-state-machine-and-single-purchase.md)）。購入が失敗したら引き当てを戻す。取引に結び付かない引き当てと、終わった取引の引き当ては、15 分で照合の処理が戻す。
+
+> 2026-12-23 の注記：`payment_expired` と `psp_amount` を足した。前は、ポイントを預かりに移した取引がコンビニ払いの期限で終わると、ポイントが戻らなかった。また、事象は順序が入れ替わって届くので、組み合わせの支払いで `cancelled` を `paid` より先に読むと、ポイントだけを返して決着し、後から預かりに入ったカードの代金が残った（[ledger-and-proceeds.md](../architecture/ledger-and-proceeds.md) の 5.4 節。使い捨てのモデルで確かめた）。
+
 - 売上金は、release の仕訳の確定で残高に出る。完了の事象から仕訳まで p99 1 分（NFR-006）。
 
 ### 照合

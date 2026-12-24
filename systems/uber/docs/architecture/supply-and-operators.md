@@ -64,7 +64,7 @@
 operators (id, legal_name, corporate_number,           -- 法人番号
            taxi_business_permit_no,                   -- 一般乗用旅客自動車運送事業の許可
            invoice_registration_no,                   -- 適格請求書の登録番号
-           status,                                    -- 'applying' | 'reviewing' | 'active' | 'suspended' | 'terminated'
+           status,                                    -- 'applying' | 'reviewing' | 'active' | 'terminated'
            contract_version, contract_signed_at,
            collection_model,                          -- 'agent_collection' | 'operator_merchant'（ADR-0024）
            settlement_cycle,                          -- 'semi_monthly' | 'weekly' | 'monthly'
@@ -90,7 +90,7 @@ vehicles (id, operator_id, office_id,
           seats, make_model, color,
           meter_kind,                                  -- 'integrated' | 'certified_soft' | 'none'（ADR-0019）
           meter_device_id,
-          status,                                      -- 'pending_review' | 'active' | 'suspended' | 'retired'
+          status,                                      -- 'pending_review' | 'active' | 'retired'
           created_at, updated_at)
 
 drivers (id, operator_id, office_id, operator_driver_code,   -- 事業者の中の番号
@@ -119,6 +119,10 @@ insurance_policies (id, vehicle_id, insurer, policy_no_enc,
 
 operator_users (id, operator_id, email, role,          -- 5.1 節
                 office_ids uuid[], mfa_enrolled, status)
+
+supply_suspensions (id, operator_id, subject_type, subject_id,   -- 'operator' | 'vehicle' | 'driver' | 'operator_user'
+                    source,                            -- 'operator' | 'platform_safety'（3.2 節）
+                    kind, reason_code, suspended_by, suspended_at, lifted_by, lifted_at)
 ```
 
 - `service_area_id` は、[maps-and-geodata.md](maps-and-geodata.md) の 9 節の `service_areas.area_id` を指す。営業区域は `kind = eigyo_kuiki`、日本版ライドシェアの区域は `rideshare_zone`。多角形はこの領域で持たない。
@@ -144,17 +148,19 @@ stateDiagram-v2
     draft --> pending_review: 書類の提出
     pending_review --> draft: 差し戻し
     pending_review --> active: 確認の完了
-    active --> suspended: 停止
-    suspended --> active: 再開
-    active --> expired: 書類の期限切れ
-    expired --> active: 書類の更新と確認
     active --> offboarded: 登録の解除
     offboarded --> [*]
+    note right of active: 停止と書類の期限切れは、状態ではなく別に持つ
     note right of offboarded: 終端
 ```
 
-- 停止（`suspended`）は、事業者の操作か、この基盤の安全の担当の操作で入る。理由のコードと監査ログを必須にする。安全の担当の停止は、事業者が解除できない。
+- 停止は、事業者の操作か、この基盤の安全の担当の操作で入る。理由のコードと監査ログを必須にする。安全の担当の停止は、事業者が解除できない。
+- **停止は、1 件ずつ別の行で持つ（`supply_suspensions`）。** 事業者と安全の担当は、別々に止め、自分の行だけを解く。片方が解いても、もう片方が残っていれば止まったままになる。書類が切れているドライバーも、停止中のドライバーも、いつでも止められ、いつでも登録を解除できる。
+- 書類の期限切れも、状態ではなく、書類の期限から求める（3.3 節）。更新した書類を確認しても、停止は消えない。
+- 車両、事業者、事業者の利用者の停止も、同じ表で持つ。
 - 位置の偽装などの自動の検知は、ドライバーを自動では停止しない。候補から外すまでに留め、事業者と運用が確かめてから停止する（[location-ingestion.md](location-ingestion.md) の 13 節）。
+
+> 2026-12-24 の注記：前は、停止と期限切れも 1 つの状態に入れ、止めた側の欄も 1 つだった。事業者が止めたドライバーを安全の担当も止めようとすると、後の停止が記録に残らないか、前の停止を上書きした。どちらでも、片方が解くと出庫できた（使い捨てのモデルで確かめた）。
 
 ### 3.3 書類の種類と要否（DT-SUP-001）
 
@@ -185,9 +191,9 @@ stateDiagram-v2
 
 | # | 条件 | 結果 |
 | --- | --- | --- |
-| 1 | 事業者が `active` でない | 拒否 `operator_inactive` |
-| 2 | ドライバーが `active` でない | 拒否 `driver_inactive` |
-| 3 | 車両が `active` でない、または車両がドライバーの事業者のものでない | 拒否 `vehicle_invalid` |
+| 1 | 事業者が `active` でない、または解いていない停止がある | 拒否 `operator_inactive` |
+| 2 | ドライバーが `active` でない、または解いていない停止がある | 拒否 `driver_inactive` |
+| 3 | 車両が `active` でない、解いていない停止がある、または車両がドライバーの事業者のものでない | 拒否 `vehicle_invalid` |
 | 4 | 選んだサービスの種類が、ドライバーの `service_kinds` か車両の `service_kind` と合わない | 拒否 `service_mismatch` |
 | 5 | DT-SUP-001 の必須の書類・記録のどれかが `accepted` でない、または期限切れ | 拒否 `document_missing:{doc_type}` |
 | 6 | rideshare で、事業者の日本版ライドシェアの許可が有効でない | 拒否 `rideshare_permit_invalid` |
@@ -230,8 +236,11 @@ roll_call_records (id, operator_id, driver_id, office_id, kind,  -- 'pre_duty' |
 ### 4.3 判定のバージョンと配信
 
 - ドライバー・車両・書類・停止・許可・運行枠・稼働の台数のどれかが変わったら、影響するオンラインのセッションの判定をやり直し、`eligibility_ver` を 1 増やす。
+- **判定は、ロックを取ってから元の表を読む。** 判定をやり直す時は、セッションの行を `FOR UPDATE` で取ってから、停止、書類、許可、枠を読む。出庫の時は、まだセッションの行がない。ドライバー・車両・事業者の行を `FOR SHARE` で取ってから読む。停止を足すか解くトランザクションは、対象の行を `FOR UPDATE` で取ってから、オンラインのセッションを探す。出庫どうしは、待たせ合わない。
 - 変化は outbox で `supply.session_changed`（`driver_id`、`session_id`、`eligibility_ver`、オンラインか、サービスの種類、車両の種類、席の数、事業者・営業所、`location_untrusted`、配車に出てよいか）として配る。索引は `eligibility_ver` の大きい事象だけを適用する（[geospatial-index.md](geospatial-index.md) の 4.2 節）。
 - 判定が「出てはいけない」に変わっても、有効な割り当ての乗車は最後まで続ける。新しいオファーだけを止める。Trips の提案の検査（[trips-lifecycle.md](trips-lifecycle.md) の 4.3 節）も同じ表を読む。
+
+> 2026-12-24 の注記：ロックの項目を足した。前は、読む順を決めていなかった。出庫の検査が停止を読む → 安全の担当が止める（オンラインのセッションはまだない）→ セッションができる、の順で、止めたドライバーにオファーが届き続けた。停止と自動の休憩の終わりが重なっても、片方の判定が消えた（使い捨てのモデルで確かめた）。
 
 ## 5. 事業者の管理画面
 
@@ -387,6 +396,7 @@ L(t)     = base(t) + wx(t) + ev(t)
 - **PROP-SUP-003（事業者の分離）**：任意の事業者の利用者のトークンで、他の事業者の行は読めず、書けない。
 - **PROP-SUP-004（判定の収束）**：任意の順序・重複の `supply.session_changed` を索引の規則で適用した結果は、DB の最後の判定と一致する。
 - **PROP-SUP-005（白タクの経路がない）**：任意の API の呼び出しの列で、`operator_id` を持たないドライバー、または事業者の審査が済まない事業者のドライバーのセッションは作られない。
+- **PROP-SUP-006（停止の重なり）**：事業者と安全の担当が任意の順で止めて解き、書類が切れて更新される列で、停止が 1 件でも残る間、そのドライバー・車両・事業者は、新しいオファーを受けない。停止が、出庫や自動の休憩の終わりと同時に走っても同じ。1 件も残らず書類も有効なら、出庫できる。事業者の利用者のトークンで、安全の担当の停止は解けない。
 
 ### 10.3 結合
 
@@ -407,7 +417,7 @@ L(t)     = base(t) + wx(t) + ev(t)
 | E2 | `operator-onboarding` | 3.1 節、許可・認可の登録と 2 人の承認、期限の通知 |
 | E2 | `offices-vehicles-drivers` | 3 節の表、RLS、ドライバーの状態（3.2 節） |
 | E2 | `document-review` | 書類の提出・確認・差し戻し・期限（DT-SUP-001、PROP-SUP-002） |
-| E2 | `driver-sessions-and-eligibility` | 4 節、出庫の可否（DT-SUP-002）、`supply.session_changed` の配信（PROP-SUP-004）。E3 の索引と一緒に |
+| E2 | `driver-sessions-and-eligibility` | 4 節、出庫の可否（DT-SUP-002）、停止の重なり（PROP-SUP-006）、`supply.session_changed` の配信（PROP-SUP-004）。E3 の索引と一緒に |
 | E2 | `roll-call-records` | 点呼の記録の入力と API |
 | E2 | `operator-console-core` | 5 節の役割、多要素の認証、監査ログ、登録の画面 |
 | E2 | `operator-console-trips-and-map` | 乗車の履歴と稼働の地図（9 節の見せ方） |

@@ -63,6 +63,9 @@ date: 2026-11-15
 | BTC | `user_available:BTC`（B）q − fb、`fee_revenue:BTC` fb | `user_hold:BTC`（S）q |
 
 - 冪等キーは `(trade, <pair>, <trade_seq>)` で、一意の制約で 1 回に限る。`ledger-poster` が再実行しても 2 度書かない。
+
+> 2026-12-23 の注記：一意は、`journals` でなく、分割しない `idempotency_keys` の主キーで守る（`journals` は月の分割で、分割の鍵を含まない一意を持てない）。消してよいのは注文の拘束・戻しのキーだけ（13 か月）で、約定を含むほかのキーは消さない（DOC-028）。
+
 - 買い手の指値と約定の価格の差、手数料の上限と実際の手数料の差は、注文が `done` になったときに `user_hold` から `user_available` へ戻す（冪等キー `(order, <order_id>, release)`）。
 
 > 2026-11-15 の注記（統合）：拘束に手数料の上限を含めない（[ADR-0004](0004-order-entry-holds-and-idempotency.md) の注記）。`done` で戻すのは、指値・帯の上の端と約定の価格の差と、約定しなかった残りだけになる。

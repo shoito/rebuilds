@@ -22,12 +22,15 @@ date: 2026-10-10
 
 1 を採用する。詳細は [shops-and-pods.md](../architecture/shops-and-pods.md) の 9・10 節。
 
-- 状態：`trial`（14 日。ストアフロントはパスワードの保護、決済は試験の環境）→ `active`（プランと支払いの手段）。`active` → `frozen`（未払い 14 日・規約の違反・法令の要請）→ `active`（解除）。`active`・`frozen`・`trial` → `closed`。`closed` → `active`（90 日以内の再開）。`closed` → `deleting`（90 日の後）→ `deleted`。
+- 状態：`trial`（14 日。ストアフロントはパスワードの保護、決済は試験の環境）→ `active`（プランと支払いの手段）。`active` → `frozen`（未払い 14 日・規約の違反・法令の要請）→ `active`（理由が 1 つも残っていない時）。`active`・`frozen`・`trial` → `closed`。`closed` → `active`（90 日以内の再開。凍結の理由が残っていれば `frozen`）。`closed` → `deleting`（90 日の後）→ `deleted`。
 - 遷移は `shop-directory` の 1 つの関数だけが書き、`shop_lifecycle_events` に理由と主体を残し、ポッドへ outbox で知らせる。移し替えの停止（`moving`）はライフサイクルに入れず、ポッドの DB の `shop_freeze` で表す（[ADR-0012](0012-shop-mover-logical-decoding-and-cutover.md)）。
 - `frozen`・`closed` の間も、`payment_pending` のチェックアウトの `completeCheckout` と、事業者のデータの書き出し（Admin API の読み出し）は通す。支払い待ちの注文が残る間は `deleting` に進めない。
 - 削除の作業：エッジ → ポッドの DB（1 万行ずつ）→ Valkey → OpenSearch → S3（大阪を含む）→ 全体の行を墓標に → アプリへ `shop/redact`。段ごとに冪等で、30 日で終わらなければ Ops を呼ぶ。
 - 保持の対象（領収書・返還インボイスの写し、注文の記録、監査ログ、本システムの請求の記録）は、削除の前に保持の置き場所（Object Lock）へ写し、`retained_until` まで残す。範囲と期間は法務の確認待ち（L3・L4）。
 - 凍結の理由のうち「規約の違反・法令の要請」の判断と手順は法務の確認待ち（L8・L10）。
+- 凍結の理由は、1 件ずつ別の行（`shop_freeze_causes`）で持ち、状態は残っている行から求める。
+
+> 2026-12-24 の注記：最後の項目と、再開で `frozen` に戻る道を足した。理由を 1 つの欄で持つと、規約の違反で止めたショップが、未払いを払っただけで、または閉めて開け直しただけで開いた（使い捨てのモデルで確かめた）。
 
 ### 他の案を選ばなかった理由
 

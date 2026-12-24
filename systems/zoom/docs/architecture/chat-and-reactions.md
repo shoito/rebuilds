@@ -108,7 +108,7 @@ ADR-0036。
 
 ### 3.6 会議の間の置き場所
 
-- Valkey の Stream（`mtg:{m}:chat`）に、`XADD` で積む。項目は `chat_seq`、`channel`、`ch_seq`、`from`、`text`、`file_id`、`sent_at`、`deleted`。
+- Valkey の Stream（`mtg:{m}:chat:{instance}`。開催ごとに 1 つ）に、`XADD` で積む。会議ごとにすると、終わってから 24 時間の間に同じ会議を開いた時、前の開催の発言が履歴と保存に混ざる。項目は `chat_seq`、`channel`、`ch_seq`、`from`、`text`、`file_id`、`sent_at`、`deleted`。
 - Actor の持ち主が替わったら、新しい Actor は Stream の最後から `chat_seq` と各チャンネルの `ch_seq` を戻す。
 - Stream の TTL は、会議の終了から 24 時間（持ち主の交代と再接続の猶予、録画の合成のため）。その後は消える。
 - Valkey が失われたら、会議の間のチャットの履歴は失われる（クライアントの手元の表示は残る）。チャットの送受信は、新しい Stream で続ける。Valkey は失われてもよい記憶という前提（[ADR-0005](../decisions/0005-meeting-state-and-signaling.md)）に合わせる。
@@ -300,7 +300,7 @@ ADR-0037。
 
 | 置き場所 | 中身 |
 | --- | --- |
-| Valkey `mtg:{m}:chat` | Stream。`chat_seq`、`channel`、`ch_seq`、`from`、`text`（会議の鍵で暗号化）、`file_id`、`sent_at`、`deleted`。TTL は会議の終了から 24 時間 |
+| Valkey `mtg:{m}:chat:{instance}` | 開催ごとの Stream。`chat_seq`、`channel`、`ch_seq`、`from`、`text`（会議の鍵で暗号化）、`file_id`、`sent_at`、`deleted`。TTL は会議の終了から 24 時間 |
 | Valkey `mtg:{m}:chat:cmid:{from}:{client_msg_id}` | 重複の検出。`chat_seq`。TTL 10 分 |
 | Aurora `meeting_chat_messages` | `save_chat` のときだけ。`instance_id`、`chat_seq`、`from_participant_id`、`from_user_id?`、`from_name`、`text_ciphertext`、`file_id?`、`sent_at`、`deleted_at`、`retention_until` |
 | Aurora `chat_files` | `file_id`、`org_id`、`instance_id`、`from_participant_id`、`channel`、`name`、`size`、`content_type`、`s3_key`、`scan_status`（`pending`・`clean`・`infected`・`failed`）、`expires_at` |

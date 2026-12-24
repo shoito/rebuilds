@@ -179,7 +179,7 @@ erDiagram
 | `authenticator_id` | `uuid` | NO | | |
 | `code_hmac` | `bytea` | NO | | HMAC-SHA-256（pepper、`tenant_id|id|code`） |
 | `expires_at` | `timestamptz` | NO | | 作成＋5 分 |
-| `attempts` | `integer` | NO | `0` | 5 回まで |
+| `attempts` | `integer` | NO | `0` | 5 回まで。照合の前に、上限を条件にした更新で足す（[mfa-and-passkeys.md](../mfa-and-passkeys.md) の 7 節） |
 | `consumed_at` | `timestamptz` | YES | | |
 
 - 主キー：`(tenant_id, id)`。

@@ -4,7 +4,7 @@
 
 - 待合室とパスコードの列は `meetings`（[scheduling.md](scheduling.md)）、ロックと待合室の状態は `meeting_instances`（[meeting-runtime.md](meeting-runtime.md)）にある。
 - 流量の制限とパスコードの誤りの数は Valkey（[stores.md](stores.md) の 2 節）。
-- `global_device_bans` は `global` スキーマ。その他はテナントの表（会議の組織）。
+- `global_device_bans` と `operator_stops` は `global` スキーマ。その他はテナントの表（会議の組織）。
 - Trust & Safety の画面は `ts_operator`（`BYPASSRLS`）で組織をまたいで読む。使ったことを `platform_audit_events` に残す。
 
 ## 1. ER 図
@@ -17,6 +17,7 @@ erDiagram
     abuse_reports ||--|{ abuse_report_subjects : "about"
     abuse_reports ||--o{ abuse_report_attachments : "attaches"
     abuse_reports ||--o{ global_device_bans : "leads to"
+    abuse_reports |o--o{ operator_stops : "leads to"
 
     meetings {
         uuid org_id PK
@@ -72,9 +73,18 @@ erDiagram
     }
     global_device_bans {
         uuid ban_id PK
-        bytea device_key_hash UK "unique while active"
+        bytea device_key_hash "one row per decision"
         uuid report_id
         timestamptz expires_at
+    }
+    operator_stops {
+        uuid stop_id PK
+        text subject_kind
+        uuid subject_id "org, user or app"
+        text scope
+        uuid report_id
+        timestamptz expires_at
+        timestamptz lifted_at
     }
 ```
 
@@ -182,7 +192,7 @@ erDiagram
 - CHECK：`size_bytes BETWEEN 1 AND 5242880`、`content_type IN (...)`。3 枚までは作るサービス関数で検査する。
 - 保持：報告と同じ（1 年）。S3 の実体も同時に消す。
 
-## 4. 全体の ban
+## 4. 全体の ban と、運営による停止
 
 ### global_device_bans（global）
 
@@ -200,8 +210,31 @@ Trust & Safety が報告への対処で置く、端末の鍵の全体の ban（9
 | `expires_at` | `timestamptz` | NO | | 作成＋ 90 日 |
 | `lifted_at` | `timestamptz` | YES | | 早めの解除 |
 
-- 一意：`UNIQUE (device_key_hash) WHERE lifted_at IS NULL`。
-- 索引：一意の索引（参加の API がトークンを出す前に引く。期限は `expires_at > now()` で見る）、`(expires_at)`（削除のジョブ）。
+- 索引：`(device_key_hash) WHERE lifted_at IS NULL`（参加の API がトークンを出す前に引く。期限は `expires_at > now()` で見る）、`(expires_at)`（削除のジョブ）。一意にしない。2 件の報告で ban にしたら 2 行にし、片方を解いても、もう片方が残る。
 - 書く主体：`ts_operator`。操作は `platform_audit_events`。
 - 保持：`expires_at` から 30 日で物理削除（既定案）。
+- S1 の規模：数千行。
+
+### operator_stops（global）
+
+運営が組織・ユーザー・アプリを止めた印。**決めたこと 1 つに 1 行**。止まっているかは、残っている行から計算する。組織の側の決定（`organizations.status`、`users.status`、`oauth_apps.status`）とは、同じ列に入れない（[accounts-and-admin.md](../accounts-and-admin.md) の 3.4 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `stop_id` | `uuid` | NO | | 主キー |
+| `subject_kind` | `text` | NO | | `org` / `user` / `app` |
+| `subject_id` | `uuid` | NO | | `org_id`・`user_id`・`app_id`。ユーザーの行は人に付く。別の組織へ移っても効く |
+| `scope` | `text` | NO | `'all'` | `all`（使わせない）/ `hosting`（会議の主催だけを止める。`user` だけ） |
+| `reason` | `text` | NO | | 報告の `category` か `other` |
+| `report_id`、`report_org_id` | `uuid` | YES | | もとの報告（列だけ） |
+| `created_by` | `text` | NO | | 運用者の ID |
+| `created_at` | `timestamptz` | NO | `now()` | |
+| `expires_at` | `timestamptz` | YES | | NULL は期限なし |
+| `lifted_at` | `timestamptz` | YES | | 解いた時刻 |
+
+- 効いている行：`lifted_at IS NULL AND (expires_at IS NULL OR expires_at > now())`。1 行でもあれば止まっている。
+- CHECK：`scope = 'all' OR subject_kind = 'user'`。
+- 索引：`(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の報告で止めたら 2 行）。
+- 書く主体：`ts_operator`。操作は `platform_audit_events`。
+- 保持：解いた時か期限から 30 日で物理削除（既定案）。
 - S1 の規模：数千行。

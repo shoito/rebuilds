@@ -341,7 +341,7 @@ bp_delegations (tenant_id, id, delegator_id, delegate_id, alternate_id,
 | 5 | `rescind`・`correct` | `payroll_finalize` | - | - | 拒む。給与の実行の取消は `payroll_cancel` の業務プロセス（[payroll-engine.md](payroll-engine.md)） |
 | 6 | `rescind`・`correct` | `security_policy_activation`・`bp_definition_activation` | - | - | 拒む。前のバージョンを有効化し直す |
 | 7 | `correct` | 何でも | - | 訂正で有効日を動かす | DT-TEMP-003 に従う |
-| 8 | `rescind`・`correct` | それ以外 | いいえ | - | 受ける |
+| 8 | `rescind`・`correct` | それ以外 | いいえ | - | 受ける。もう始まった給与の期間にかかれば、4 と同じく遡及の候補になる（[payroll-engine.md](payroll-engine.md) の DT-PAY-005） |
 
 ### 8.4 キャンセルと却下
 
@@ -352,7 +352,7 @@ bp_delegations (tenant_id, id, delegator_id, delegate_id, alternate_id,
 
 - 親の案件（`reorganization`、一括の取り込み、退職の後の手続き）は、`sub_process` のステップで子の案件を作る。
 - 子の案件は、親が承認済みなら承認のステップを省く定義（`inherit_approval: true`）で作れる。省いたことを子の案件のイベントに残す。
-- 一括の子の案件は 200 件ずつの束で作り、束ごとに SQS のメッセージにして BP Worker が完了させる。1 テナントの同時の束は 4 まで。
+- 一括の子の案件は 200 件ずつのバッチで作り、バッチごとに SQS のメッセージにして BP Worker が完了させる。1 テナントの同時のバッチは 4 まで。
 - 子の一部が失敗したら、親を `partially_applied` にし、失敗の一覧（子の案件、誤りのコード）を示す。成功した子は取り消さない。直した後に `retry_children` で失敗した子だけを作り直す。
 - 一括の取り込み（表計算の雛形）も、行ごとに子の案件を作る（[integrations-and-bulk.md](integrations-and-bulk.md)）。検証の失敗は、子の案件を作る前に行ごとに返す。
 
@@ -493,7 +493,7 @@ CREATE INDEX ON inbox_items (tenant_id, worker_id, state, due_at);
 | E4 | `bp-routing` | 5 節。担当の決め方、予備の担当、除外（DT-BP-002、PROP-BP-003） |
 | E4 | `bp-delegation` | 7 節（DT-BP-005） |
 | E4 | `bp-rescind-and-correct` | 8 節（DT-BP-003）。遡及の候補の通知 |
-| E4 | `bp-parent-child-and-bulk` | 9 節。束の実行、`partially_applied` |
+| E4 | `bp-parent-child-and-bulk` | 9 節。バッチの実行、`partially_applied` |
 | E4 | `bp-deadlines-and-timers` | 10.1 節（PROP-BP-006） |
 | E4 | `bp-inbox` | 10.2・10.3 節（PROP-BP-007）。画面は E5 |
 | E4 | `bp-definition-validation-and-simulation` | 11.1・11.2 節（DT-BP-004、PROP-BP-008） |

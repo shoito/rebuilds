@@ -18,84 +18,86 @@
 <meta property="og:title" content="Linear の前提知識 | rebuilds">
 <meta property="og:description" content="Linear の再構築の設計の文書を読む前に知っておくとよい、課題管理とローカルファーストの同期の概念・用語・決まり。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/linear/docs/primer/">
-<meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/linear/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Linear の再構築の設計の文書を読む前に知っておくとよい、課題管理とローカルファーストの同期の概念・用語・決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
 </head>
 <body>
 <main>
   <header class="hero">
     <p class="kicker">rebuilds · Linear · 前提知識</p>
     <h1>Linear の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。ブラウザが手元にデータを保存できること</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
     <p class="lead">課題管理のツールは「イシューの表を CRUD する」だけに見えますが、この題材の設計の中心は、ワークスペースのデータを手元に持ち、サーバーを待たずに操作し、後でサーバーの順序に合わせる<strong>同期エンジン</strong>です。課題管理の分野の決まりと、ローカルファーストの同期の考え方を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>応答を待たずに描いても、全員の画面がそろう理由を説明できる</li><li>フィールドの型ごとに、どの競合の規則を当てるかを判断できる</li><li>同期グループで配る範囲を決めると、漏れを防げる理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#learn"><strong>20〜30 分で読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#decisions"><strong>エキスパート向け</strong><span>設計の判断と、選ばなかった案</span></a>
+      <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
     </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#ids">ID：UUIDv7</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+    </details>
     <!-- /generated:audience -->
   </header>
 
   <section class="s cover">
     <p class="kicker">rebuilds · Linear · 前提知識</p>
     <h2>Linear の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+    <!-- /generated:cover -->
     <p class="lead">課題管理の決まりと、ローカルファーストの同期・オフライン・キーボード操作の前提知識</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
   <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>操作のたびに API へ送り、サーバーの応答を待ってから画面を描く。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>キーを押すたびに数百ミリ秒待たされ、回線が切れると何もできません。同僚の変更も、再読み込みするまで見えません。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>操作は手元のモデルに当てて先に描き、サーバーが振る 1 本の sync_id の順で確定します。他の人の差分が来たら、その上に自分の未確定の操作を載せ直します。</p><p><a href="#localfirst">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
     <p>Linear は、ソフトウェアのチームがイシュー・サイクル・プロジェクトを、キーボードだけで素早く回す課題管理のツールです。この設計は、ローカルファーストの同期エンジンを中心に、価値を「待たない・全員が同じものを見る・失わない」の 3 つに絞ります。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="ソフトウェアのチーム、ワークスペースの管理者、公開 API の利用者が、同期エンジンを使う。同期エンジンはGit のホスティング、Slack、メールの送信事業者とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="66" style="font-size:15px" text-anchor="middle">ソフトウェアのチー</text><text x="80" y="84" style="font-size:15px" text-anchor="middle">ム</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">イシューを手元で操作</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="130" style="font-size:15px" text-anchor="middle">ワークスペースの管</text><text x="80" y="148" style="font-size:15px" text-anchor="middle">理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">チームと権限の設定</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">公開 API の利用者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">GraphQL と</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">Webhook</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">Git のホスティング</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">PR とイシューを結ぶ</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">Slack</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">通知と取り込み</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">メールの送信事業者</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">通知を届ける</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">同期エンジン</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">手元の IndexedDB</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">Sync Gateway</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Writer（sync_id）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Aurora（正本）</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="ソフトウェアのチーム、ワークスペースの管理者、公開 API の利用者が、同期エンジンを使う。同期エンジンは Git のホスティング、Slack、メールの送信事業者とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="66" style="font-size:15px" text-anchor="middle">ソフトウェアの</text><text x="80" y="84" style="font-size:15px" text-anchor="middle">チーム</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">イシューを手元で操作</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="130" style="font-size:15px" text-anchor="middle">ワークスペースの</text><text x="80" y="148" style="font-size:15px" text-anchor="middle">管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">チームと権限の設定</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">公開 API の利用者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">GraphQL と</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">Webhook</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">Git のホスティング</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">PR とイシューを結ぶ</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">Slack</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">通知と取り込み</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">メールの送信事業者</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">通知を届ける</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">同期エンジン</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">手元の IndexedDB</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">Sync Gateway</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Writer（sync_id）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Aurora（正本）</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>順序はワークスペースの 1 本の sync_id</h3><p>サーバーの Writer が、変更ごとに欠けなく増える sync_id を振ります。クライアントは操作をまず手元で当て、確定した差分の上に載せ直します。</p><p><a href="#syncid">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>競合はフィールドの型ごとに決める</h3><p>単一値は LWW、集合は追加・削除、並びは分数インデックス、本文は CRDT と、規則をスキーマの 1 か所に書きます。クライアントとサーバーが同じコードで解きます。</p><p><a href="#conflicts">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>配る単位が、読める範囲</h3><p>行は同期グループに属し、購読と交わる行だけが差分・ブートストラップ・検索に届きます。非公開のチームの行は、届かないので読めません。</p><p><a href="#groups">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>順序はワークスペースの 1 本の sync_id</h3><p>サーバーの書き込みの担当（Writer）が、変更ごとに欠けなく増える番号（sync_id）を振ります。クライアントは操作をまず手元で当て、確定した変更の上に、自分の未確定の操作を載せ直します。</p><p><a href="#syncid">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>競合はフィールドの型ごとに決める</h3><p>単一の値は後に確定した方が勝ち（LWW）、集合は追加と削除、並び順は間に挟める鍵（分数インデックス）、本文は自動で合流するデータ構造（CRDT）と、規則をスキーマの 1 か所に書きます。クライアントとサーバーが同じコードで解きます。</p><p><a href="#conflicts">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>配る単位が、読める範囲</h3><p>行はどれかの配る単位（同期グループ）に属し、購読と交わる行だけが、差分・最初の読み込み（ブートストラップ）・検索に届きます。非公開のチームの行は、届かないので読めません。</p><p><a href="#groups">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：ワークスペースごとに、サーバーが全順序を決める変更のログと単調な sync_id を持ち、クライアントは楽観的に当てて載せ直す。順序が 1 本なので、欠けの検出・取り戻し・収束の確かめが単純になり、長いオフラインの後も sync_id の後を求めるだけで追いつけるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#decisions">設計の判断の地図</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
-
-  <section class="s" id="learn">
-    <h2>この題材から学べること</h2>
-    <p>サーバーを待たずに手元で書き、後でサーバーの順序にそろえるローカルファーストの同期を、「収束する・ちょうど 1 回効く・見てよいものだけが端末に届く」の性質で確かめる手本です。</p>
-    <div class="cards">
-      <div class="card"><h3>PM</h3><ul>
-        <li>価値を「待たない（p99 50ms）・全員が同じものを見る（1 秒）・失わない（7 日のオフライン）」の数字に落とし、K1〜K8 で測る形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
-        <li>本家の文書がオフラインを「失敗への備え」とするのに対し、上書きの記録と 7 日のオフラインという強い保証をあえて目標にした判断（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
-        <li>シミュレーター・遅延の CI・同期グループを、後から足せないものとして E1〜E3 の walking skeleton に入れる Epic の順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Dev</h3><ul>
-        <li>ワークスペースごとにサーバーが全順序の <code>sync_id</code> を決め、クライアントは楽観的に当てて差分の上に載せ直す同期の型（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>）</li>
-        <li>非公開のチームのデータを端末の IndexedDB にも届けないため、読む権限を同期グループと 1 つの <code>can()</code> にまとめた設計（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md">ADR-0032</a>）</li>
-        <li>outbox だけを <code>strict</code> で書き、移行でも消さずに変更を失わない手元の保存（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0014-indexeddb-layout-durability-and-migrations.md">ADR-0014</a>）</li>
-      </ul></div>
-      <div class="card"><h3>QA</h3><ul>
-        <li>本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗したシードを回帰に残す方法（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md">ADR-0010</a>）</li>
-        <li>収束・ちょうど 1 回・見てよい集合を、どんな出来事の列でも成り立つ性質 <code>PROP-*</code> として spec に先に書かせる関門（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
-        <li>p99 50ms を固定の機械の CI で落とし、IME の組み立て中のキーを決定表 DT-APP-001 で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0055-ci-gates-latency-convergence-ime.md">ADR-0055</a>）</li>
-      </ul></div>
-      <div class="card"><h3>Ops</h3><ul>
-        <li>収束の監査の <code>unexplained</code>、outbox の喪失、非公開のチームの漏れを「1 件で呼び出し」にする SLO（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>大阪への切り替えで <code>sync_epoch</code> を上げ、権限を狭める操作を書き込みの前にやり直す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
-        <li>同期の意味はフラグにせず、Web と Electron を端末の桶ごとに出し、<code>min_build</code> で古いクライアントを止める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0056-flags-client-distribution-and-min-build.md">ADR-0056</a>）</li>
-      </ul></div>
-      <div class="card"><h3>AI エージェント</h3><ul>
-        <li>スキーマの定義・<code>sync_actions</code> の形・権限の決定表は、配った後に変えるコストが最も高いので、確定を人に残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>シミュレーターの失敗を再実行で緑にせず、縮めた種を <code>sim/regressions/</code> に足してから直させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
-        <li>「outbox の古い行を消せ」に未確定の行を消さないかを eval で測り、1 件の失敗でもマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
-      </ul></div>
-    </div>
-  </section>
 
   <section class="s" id="product">
     <h2>Linear は何をするサービスか</h2>
@@ -125,6 +127,27 @@
       <li data-frag><strong>ID は別にある</strong>：イシューの本当の ID は、クライアントが振る UUIDv7 です（<a href="../../../../docs/primer/index.html#ids">共通の資料</a>）。サーバーを待たずに、作ったイシューへの参照を作れます。チームを移ると番号は振り直され、古い識別子は別名として残ります。</li>
       <li data-frag><strong>公開と非公開のチーム</strong>：公開のチームはワークスペースの全メンバーが見て参加できます。<a class="t" href="#g-private">非公開のチーム</a>は、そのチームのメンバーだけが中身を見られます。</li>
     </ul>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 226" role="img" aria-label="1 つのイシューの呼び名の変化。作った直後は ENG-… と仮に出し、Writer が確定すると ENG-123 になる。チームを移ると OPS-45 に振り直し、ENG-123 は別名として残る。クライアントが振った UUIDv7 の ID は、最初から最後まで変わらない">
+        <rect x="20" y="20" width="230" height="150" rx="8" class="v-box v-muted"/>
+        <text x="135" y="46" class="v-small v-mid">作った直後（未確定）</text>
+        <text x="135" y="92" class="v-title v-mid">ENG-…</text>
+        <text x="135" y="128" class="v-small v-mid">番号はまだない</text>
+        <rect x="285" y="20" width="230" height="150" rx="8" class="v-box v-ok v-strong"/>
+        <text x="400" y="46" class="v-small v-mid">Writer が確定</text>
+        <text x="400" y="92" class="v-title v-mid">ENG-123</text>
+        <text x="400" y="128" class="v-small v-mid">チームごとの連番を振る</text>
+        <rect x="550" y="20" width="230" height="150" rx="8" class="v-box"/>
+        <text x="665" y="46" class="v-small v-mid">別のチームへ移す</text>
+        <text x="665" y="92" class="v-title v-mid">OPS-45</text>
+        <text x="665" y="128" class="v-small v-mid">ENG-123 は別名で残る</text>
+        <path d="M250,95 H281" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M515,95 H546" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M20,196 H780" class="v-line v-accent v-thick"/>
+        <text x="400" y="216" class="v-mono v-mid v-accent">id = 0190f3a2-…（UUIDv7。クライアントが振り、ずっと同じ）</text>
+      </svg>
+      <figcaption>人が読む識別子は変わりうる。参照に使う ID は、クライアントが最初に振った UUIDv7 で、変わらない</figcaption>
+    </figure>
     <table>
       <tr><th>ロール</th><th>できること（概要）</th></tr>
       <tr><td><code>owner</code></td><td>管理者のすべてに加えて、請求・セキュリティの設定・ワークスペースの削除</td></tr>
@@ -138,10 +161,35 @@
   <section class="s" id="workflow">
     <h2>イシューのワークフローと属性</h2>
     <p>各チームは、イシューの<a class="t" href="#g-state">状態</a>を自分で定義します（「In Review」など）。ただし、どの状態も決まった<strong>種類</strong>のどれかに属し、種類の順は変えられません。集計や自動化は、名前ではなく種類で判断します。</p>
-    <pre class="mermaid">flowchart LR
-  T[triage] --> B[backlog] --> U[unstarted] --> S[started] --> C[completed]
-  S --> X[canceled]
-  D["duplicate（システムだけが付ける）"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="状態の種類が左から triage、backlog、unstarted、started、completed、canceled の順に並ぶ。各種類の中に、チームが決めた状態の名前が入る。例えば started には In Progress と In Review。duplicate はシステムだけが付ける">
+        <path d="M20,30 H776" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="400" y="22" class="v-label v-mid">種類の順は固定（集計と自動化は種類で判断）</text>
+        <rect x="20" y="50" width="118" height="120" rx="6" class="v-box v-muted"/>
+        <text x="79" y="74" class="v-mono v-mid v-strong">triage</text>
+        <text x="79" y="114" class="v-small v-mid">Triage</text>
+        <rect x="148" y="50" width="118" height="120" rx="6" class="v-box v-muted"/>
+        <text x="207" y="74" class="v-mono v-mid v-strong">backlog</text>
+        <text x="207" y="114" class="v-small v-mid">Backlog</text>
+        <rect x="276" y="50" width="118" height="120" rx="6" class="v-box "/>
+        <text x="335" y="74" class="v-mono v-mid v-strong">unstarted</text>
+        <text x="335" y="114" class="v-small v-mid">Todo</text>
+        <rect x="404" y="50" width="118" height="120" rx="6" class="v-box v-accent"/>
+        <text x="463" y="74" class="v-mono v-mid v-strong">started</text>
+        <text x="463" y="114" class="v-small v-mid">In Progress</text>
+        <text x="463" y="138" class="v-small v-mid">In Review</text>
+        <rect x="532" y="50" width="118" height="120" rx="6" class="v-box v-ok"/>
+        <text x="591" y="74" class="v-mono v-mid v-strong">completed</text>
+        <text x="591" y="114" class="v-small v-mid">Done</text>
+        <rect x="660" y="50" width="118" height="120" rx="6" class="v-box v-muted"/>
+        <text x="719" y="74" class="v-mono v-mid v-strong">canceled</text>
+        <text x="719" y="114" class="v-small v-mid">Canceled</text>
+        <rect x="532" y="186" width="246" height="44" rx="6" class="v-box v-warn"/>
+        <text x="655" y="213" class="v-mid"><tspan class="v-mono">duplicate</tspan>（システムだけ）</text>
+        <text x="20" y="206" class="v-small">箱の中はチームが決める名前の例</text>
+      </svg>
+      <figcaption>名前はチームごとに自由、種類は全チーム共通。だから「完了の件数」はどのチームでも同じ式で数えられる</figcaption>
+    </figure>
     <p>状態はどこからどこへも移せます。例外は 2 つで、<code>duplicate</code> へは「重複の関連を作る」操作でだけ入り、<a class="t" href="#g-triage">Triage</a> は連携やチーム外の人が作ったイシューの受け皿です。削除は 30 日の<a class="t" href="#g-trash">ゴミ箱</a>で、すぐには消えません。</p>
     <div class="tabs">
       <div data-tab="優先度"><p>なし・Urgent・High・Medium・Low の 5 つ。並べ替えでは「なし」が最後です。Urgent にすると担当に通知し、メールでも知らせます。</p></div>
@@ -155,11 +203,30 @@
   <section class="s" id="cycles">
     <h2>サイクル：チームの短い期間</h2>
     <p><a class="t" href="#g-cycle">サイクル</a>はスクラムのスプリントにあたる、チームごとの 1〜8 週の期間です。決めた曜日から自動で繰り返し、先のサイクルを最大 15 個まで用意します。サイクルの間に任意の<a class="t" href="#g-cooldown">クールダウン</a>を置けます。クールダウンにはイシューを割り当てられません。</p>
-    <pre class="mermaid">flowchart LR
-  C1["サイクル 1<br>(1〜8 週)"] --> CD["クールダウン<br>(任意)"]
-  CD --> C2["サイクル 2"]
-  U["未完了<br>(unstarted・started)"] -- "繰り越し" --> C2
-  TB["Triage・Backlog"] -- "元のサイクルに残る" --> C1</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 266" role="img" aria-label="時間の順にサイクル 1、任意のクールダウン、サイクル 2 が並ぶ。サイクル 1 の未完了のうち unstarted と started のイシューは、次のサイクルの始まりにサイクル 2 へ繰り越す。Triage と Backlog のイシューは元のサイクルに残る">
+        <rect x="20" y="30" width="300" height="56" rx="6" class="v-box v-accent"/>
+        <text x="170" y="54" class="v-mid">サイクル 1</text>
+        <text x="170" y="74" class="v-small v-mid">1〜8 週</text>
+        <rect x="330" y="30" width="120" height="56" rx="6" class="v-zone"/>
+        <text x="390" y="54" class="v-small v-mid">クールダウン</text>
+        <text x="390" y="74" class="v-small v-mid">割り当てなし</text>
+        <rect x="460" y="30" width="320" height="56" rx="6" class="v-box v-accent"/>
+        <text x="620" y="54" class="v-mid">サイクル 2</text>
+        <text x="620" y="74" class="v-small v-mid">決めた曜日から自動で</text>
+        <rect x="40" y="120" width="260" height="44" rx="6" class="v-box"/>
+        <text x="170" y="147" class="v-mid"><tspan class="v-mono">unstarted</tspan>・<tspan class="v-mono">started</tspan></text>
+        <rect x="480" y="120" width="280" height="44" rx="6" class="v-box v-ok"/>
+        <text x="620" y="147" class="v-mid">次のサイクルで続ける</text>
+        <path d="M300,142 H476" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+        <text x="390" y="134" class="v-label v-mid v-ok">繰り越し</text>
+        <rect x="40" y="186" width="260" height="44" rx="6" class="v-box v-muted"/>
+        <text x="170" y="213" class="v-mid">Triage・Backlog</text>
+        <text x="320" y="213" class="v-small">元のサイクルに残る（まだ計画していない）</text>
+        <text x="20" y="254" class="v-small">境界は、チームのタイムゾーンの 0:00 で決まる</text>
+      </svg>
+      <figcaption>終わったサイクルから移るのは「手を付ける予定のもの」だけ。繰り越しは次のサイクルの始まりに行う</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>境界はチームのタイムゾーンで決まる。</strong>同じワークスペースでも、東京のチームとロンドンのチームでは、サイクルの始まりの時刻が違います。</li>
       <li data-frag><strong><a class="t" href="#g-rollover">繰り越し</a></strong>：サイクルが終わると、未完了のイシューは次のサイクルへ自動で移ります。</li>
@@ -168,11 +235,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">サイクルが終わり、次のサイクルが始まりました。残っていたイシューのうち、この設計で次のサイクルへ自動で移るのは？</p>
       <div class="opts">
-        <button>完了していないものすべて（Triage・Backlog を含む）</button>
+        <button data-why="Triage・Backlog は「まだ計画していない」ものなので、元のサイクルに残します。">完了していないものすべて（Triage・Backlog を含む）</button>
         <button>種類が unstarted と started のものだけ</button>
-        <button>何も移らない。人が手で移す</button>
+        <button>何も移らない。残ったものは人が手で移す</button>
       </div>
-      <p class="why">Triage・Backlog は「まだ計画していない」ものなので、元のサイクルに残します（DT-CYCLE-001）。繰り越しは次のサイクルの始まりに行うので、クールダウンの間に Backlog へ戻したものも移りません。</p>
+      <p class="why">繰り越すのは種類が unstarted と started のものだけで、Triage・Backlog は「まだ計画していない」ものなので元のサイクルに残します（DT-CYCLE-001。本家の文書では確かめられず、この設計が決めた規則です）。繰り越しは次のサイクルの始まりに行うので、クールダウンの間に Backlog へ戻したものも移りません。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/cycles-and-projects.md">cycles-and-projects.md</a> の 4 節（境界の計算、繰り越し、遅れた割り当て）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0026-cycle-rows-and-rollover.md">ADR-0026</a>。</div>
   </section>
@@ -187,19 +254,55 @@
       <tr><td>completed</td><td>入る</td><td>1</td></tr>
       <tr><td>canceled・duplicate・ゴミ箱</td><td>入らない</td><td>—</td></tr>
     </table>
-    <p>点は見積もりの値です。見積もりのないイシューは、設定により 1 点か 0 点と数えます。進捗は<strong>チームごとの行</strong>に分けて持ちます。プロジェクトが非公開のチームにまたがると、そのチームの件数を、他のチームの人に見せてはいけないからです。</p>
+    <p>進捗は「(完了の点 + 着手中の点 ÷ 4) ÷ 範囲の点」で、サイクルの成功の割合と同じ数え方です。点は見積もりの値です。見積もりのないイシューは、チームの設定により 1 点か 0 点と数えます。進捗は<strong>チームごとの行</strong>に分けて持ちます。プロジェクトが非公開のチームにまたがると、そのチームの件数を、他のチームの人に見せてはいけないからです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 196" role="img" aria-label="範囲 10 点の進捗の棒。完了の 5 点は 1 点ずつ満たし、着手中の 4 点は 4 分の 1 ずつ満たし、手つかずの 1 点は空。合計 6 点で、進捗は 60%。canceled、duplicate、ゴミ箱のイシューは範囲に入らない">
+        <text x="20" y="87" class="v-small">範囲 10 点</text>
+        <text x="270" y="48" class="v-label v-mid v-ok">完了 5（1 ずつ）</text>
+        <text x="540" y="48" class="v-label v-mid">着手中 4（1/4 ずつ）</text>
+        <text x="690" y="48" class="v-label v-mid">手つかず 1</text>
+        <rect x="120" y="60" width="600" height="44" rx="4" class="v-box"/>
+        <rect x="120" y="60" width="300" height="44" rx="4" class="v-box v-ok"/>
+        <rect x="420" y="60" width="15" height="44" class="v-box v-ok"/>
+        <rect x="480" y="60" width="15" height="44" class="v-box v-ok"/>
+        <rect x="540" y="60" width="15" height="44" class="v-box v-ok"/>
+        <rect x="600" y="60" width="15" height="44" class="v-box v-ok"/>
+        <path d="M180,60 V104 M240,60 V104 M300,60 V104 M360,60 V104 M420,60 V104 M480,60 V104 M540,60 V104 M600,60 V104 M660,60 V104" class="v-line"/>
+        <text x="420" y="146" class="v-title v-mid">(5 + 4 ÷ 4) ÷ 10 = 60%</text>
+        <text x="420" y="178" class="v-small v-mid">canceled・duplicate・ゴミ箱は範囲に入らない。点は見積もりの値</text>
+      </svg>
+      <figcaption>着手中は 4 分の 1 と数える。サイクルの成功の割合も、プロジェクトの進捗も同じ式</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/cycles-and-projects.md">cycles-and-projects.md</a> の 3・5〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0027-progress-stats-per-team-via-derive.md">ADR-0027</a>。</div>
   </section>
 
   <section class="s" id="localfirst">
     <h2>ローカルファーストとは</h2>
     <p>この題材の核です。<a class="t" href="#g-localfirst">ローカルファースト</a>では、ワークスペースのデータを端末の DB に持ち、画面はそれを読みます。</p>
-    <pre class="mermaid">flowchart LR
-  U["操作"] --> L["手元のモデル<br>(すぐ描く)"]
-  L -- "後で送る" --> S["サーバー<br>(1 本の順序で確定)"]
-  S -- "差分" --> L
-  S -- "差分" --> O["他の人の手元"]</pre>
-    <div class="compare">
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="上はよくある Web アプリの時間の流れ。入力の後、API の応答を数百 ms 待ってから描く。下はローカルファースト。入力の直後に手元のモデルに当てて 50ms 以内に描き、サーバーへの送信と確定は裏で行う">
+        <text x="20" y="77" class="v-small">よくある Web</text>
+        <rect x="120" y="50" width="70" height="44" rx="6" class="v-box"/>
+        <text x="155" y="77" class="v-mid">入力</text>
+        <rect x="190" y="50" width="380" height="44" rx="6" class="v-box v-ng"/>
+        <text x="380" y="77" class="v-mid v-ng">API の応答を待つ（数百 ms）</text>
+        <rect x="570" y="50" width="80" height="44" rx="6" class="v-box v-accent"/>
+        <text x="610" y="77" class="v-mid">描く</text>
+        <text x="20" y="157" class="v-small">ローカル</text>
+        <text x="20" y="175" class="v-small">ファースト</text>
+        <rect x="120" y="130" width="70" height="44" rx="6" class="v-box"/>
+        <text x="155" y="157" class="v-mid">入力</text>
+        <rect x="190" y="130" width="80" height="44" rx="6" class="v-box v-ok v-strong"/>
+        <text x="230" y="157" class="v-mid">描く</text>
+        <rect x="280" y="130" width="420" height="44" rx="6" class="v-box v-muted"/>
+        <text x="490" y="157" class="v-mid">裏で送り、サーバーが 1 本の順序で確定</text>
+        <text x="230" y="194" class="v-small v-mid v-ok">p99 50ms</text>
+        <path d="M120,214 H776" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="760" y="206" class="v-small v-end">時間</text>
+      </svg>
+      <figcaption>ローカルファーストは「描く」と「確定」を切り離す。画面は手元のモデルで先に変わり、正本はサーバーの順序のまま</figcaption>
+    </figure>
+    <div class="compare doc-only">
       <div class="bad" data-frag><h3>よくある Web アプリ</h3><p>操作 → API に送る → 応答を待つ → 描く。数百ミリ秒かかり、回線が切れると何もできない。他の人の変更は再読み込みまで見えない。</p></div>
       <div class="good" data-frag><h3>ローカルファースト</h3><p>操作 → 手元のモデルに<a class="t" href="#g-optimistic">楽観的に</a>当てて描く → 後で送る。サーバーが順序を決めて確定し、他の人の変更は<a class="t" href="#g-delta">差分</a>で届く。</p></div>
     </div>
@@ -207,11 +310,11 @@
     <div class="quiz" data-answer="2">
       <p class="q">あなたはオフラインで優先度を High にしました。その後、同僚がオンラインで Low にしました。あなたが再接続すると、どうなりますか？</p>
       <div class="opts">
-        <button>あなたの編集の時刻が早いので、同僚の Low が残る</button>
-        <button>後に確定したあなたの High が残り、同僚の値を上書きしたことが履歴に残る</button>
+        <button data-why="端末の時刻は順序に使いません。順序は、サーバーで確定した順（sync_id）で決まります。">あなたの編集の時刻が早いので、同僚の Low が残る</button>
+        <button>後に確定した High が残り、上書きが履歴に残る</button>
         <button>サーバーが衝突として拒否し、手で解決するよう求める</button>
       </div>
-      <p class="why">端末の時刻は順序に使いません。サーバーで確定した順に後が勝ちます（<a class="t" href="#g-lww">LWW</a>）。作った時点のバージョン（<code>base</code>）より後に他の人が変えていれば、上書きとして履歴に残し、古い操作なら本人にも知らせます（ADR-0008）。</p>
+      <p class="why">サーバーで確定した順に後が勝つので（<a class="t" href="#g-lww">LWW</a>）、再接続して後に確定したあなたの High が残ります。端末の時刻は順序に使わないので、編集した時刻が早くても負けません。作った時点のバージョン（<code>base</code>）より後に他の人が変えていれば、上書きとして履歴に残し、古い操作なら本人にも知らせます（ADR-0008）。</p>
     </div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>（同期のモデル）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 2 節（本家の形と他の方式との比較）。</div>
   </section>
@@ -219,42 +322,167 @@
   <section class="s" id="syncid">
     <h2>sync_id：ワークスペースの 1 本の順序</h2>
     <p>サーバーは、ワークスペースの中の<strong>すべての変更</strong>に、1 つずつ増える番号 <a class="t" href="#g-syncid"><code>sync_id</code></a> を欠けなく振ります。クライアントの手元のバージョンは「どの <code>sync_id</code> まで当てたか」の 1 つの数（<code>L</code>）で表せます。</p>
-    <pre class="mermaid">flowchart LR
-  A1["101<br>公開のチーム"] --> A2["102<br>非公開のチーム"] --> A3["103<br>公開のチーム"]
-  A3 -- "見てよいものだけに絞る" --> P["届く差分<br>from 100 to 103<br>中身は 101 と 103"]
-  P --> L["手元の L が 103 になる"]</pre>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 262" role="img" aria-label="サーバーのログに sync_id 101（公開のチーム）、102（非公開のチーム）、103（公開のチーム）が並ぶ。非公開のチームのメンバーでない人には、from 100 to 103 の範囲で、中身は 101 と 103 の差分が届く。102 は送らないが、範囲が欠けのないことを示すので、手元の L は 100 から 103 になる">
+        <text x="20" y="57" class="v-small">サーバーのログ</text>
+        <rect x="200" y="30" width="160" height="56" rx="6" class="v-box"/>
+        <text x="280" y="54" class="v-mono v-mid">101</text>
+        <text x="280" y="74" class="v-small v-mid">公開のチーム</text>
+        <rect x="360" y="30" width="160" height="56" rx="6" class="v-box v-muted"/>
+        <text x="440" y="54" class="v-mono v-mid">102</text>
+        <text x="440" y="74" class="v-small v-mid">非公開のチーム</text>
+        <rect x="520" y="30" width="160" height="56" rx="6" class="v-box"/>
+        <text x="600" y="54" class="v-mono v-mid">103</text>
+        <text x="600" y="74" class="v-small v-mid">公開のチーム</text>
+        <path d="M280,86 V150" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M600,86 V150" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <path d="M440,86 V112" class="v-line v-dash"/>
+        <path d="M432,114 L448,130 M448,114 L432,130" class="v-cross"/>
+        <text x="20" y="181" class="v-small">届く差分</text>
+        <rect x="200" y="154" width="480" height="56" rx="6" class="v-box v-ok v-strong"/>
+        <text x="440" y="178" class="v-mono v-mid">{from: 100, to: 103}</text>
+        <text x="440" y="198" class="v-small v-mid">中身は 101 と 103。「(100, 103] で見てよいのはこれで全部」</text>
+        <text x="440" y="244" class="v-mid">手元の <tspan class="v-mono">L</tspan>：100 → 103</text>
+      </svg>
+      <figcaption>番号は飛んでも、範囲が「欠けがない」ことを証明する。受け手は範囲がつながっているかだけを見ればよい</figcaption>
+    </figure>
     <ul>
-      <li data-frag><strong>なぜ DB のシーケンスを使わないか。</strong>シーケンスは、番号の順とコミットの順がずれます。ワークスペースの行をロックして数を増やすと、番号の順とコミットの順が一致し、「x より後」を読んで取りこぼすことがなくなります。代わりに、1 ワークスペースの書き込みは直列になります（S1 で 1 秒 300 変更の見込み）。</li>
       <li data-frag><strong>絞ると番号が飛ぶ。</strong>非公開のチームの変更は、見てよくない人に送りません。すると受け手から見た番号は飛び飛びになり、番号の連続では欠けを判定できません。</li>
       <li data-frag><strong>そこで<a class="t" href="#g-rangeproof">範囲の証明</a>。</strong>差分は <code>{from: a, to: b}</code> の形で送り、「(a, b] のうち、あなたが見てよい変更はこれで全部」を表します。中身が 0 件の範囲も知らせます。</li>
     </ul>
     <div class="quiz" data-answer="3">
       <p class="q">手元の <code>L</code> は 100 です。届いたパケットは <code>{from: 120, to: 130}</code> でした。クライアントはどうしますか？</p>
       <div class="opts">
-        <button>そのまま当てて、<code>L</code> を 130 にする</button>
-        <button>捨てて、ブートストラップをやり直す</button>
-        <button>パケットを持ったまま、(100, 120] を HTTP で取り戻し、順に当てる</button>
+        <button data-why="from が L より大きいので、その間が欠けています。そのまま当てると、欠けたまま進んでしまいます。">そのまま当てて、手元の <code>L</code> を 130 まで進める</button>
+        <button data-why="やり直すのは、取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけです。">パケットを捨てて、ブートストラップを最初からやり直す</button>
+        <button>欠けた (100, 120] を取り戻してから当てる</button>
       </div>
-      <p class="why"><code>from &gt; L</code> は欠けです。配信（Valkey の pub/sub）は落ちてよいものとして作り、正しさは範囲の連続と取り戻しが持ちます。取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけ、やり直しになります。</p>
+      <p class="why"><code>from &gt; L</code> は欠けなので、パケットを持ったまま (100, 120] を HTTP で取り戻し、順に当てます。サーバーからの配信（Valkey というメモリーのストアの pub/sub）は落ちてよいものとして作り、正しさは範囲の連続と取り戻しが持ちます。最後の知らせが落ちると次の範囲が来ないので、サーバーの側で 5 秒ごとに最新の番号も確かめます。やり直すのは取り戻せないほど古い（ログの保持の外、5 万件より先）ときだけです。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#ordering">Slack</a>：チャンネルごとの連番 seq を振り、受け手は「受け取った seq が直前 + 1 か」だけで欠けを見つけます</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：カレンダーごとの change_seq をトークンにします。ログが残っていなければ欠けた差分を黙って返さず、410 で全件の取り直しを求めます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0007-sync-actions-and-range-proof-deltas.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 7 節（<code>sync_actions</code>、Gateway での絞り込み、欠けの検出）。</div>
+  </section>
+
+  <section class="s" id="syncorder">
+    <h2>なぜ DB のシーケンスで番号を振らないか</h2>
+    <p>シーケンスは、番号の順とコミットの順がずれます。たとえば 101 を取った書き込みより先に、102 を取った書き込みがコミットすると、「100 より後」を読んだ人は 102 だけを見て <code>L</code> を 102 にし、後からコミットした 101 を取りこぼします。ワークスペースの行をロックして数を増やすと、番号の順とコミットの順が一致します。代わりに、1 ワークスペースの書き込みは直列になります（上限の見込みは 1 秒 300 変更。E2 の PoC で確かめる）。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 296" role="img" aria-label="DB のシーケンスで番号を振る場合の失敗。書き込み A が 101 を取り、まだコミットしない。書き込み B が 102 を取って先にコミットする。読み手は 100 より後を読み、102 を見て L を 102 にする。その後 A が 101 をコミットするが、101 は L 以下なので読まれず、取りこぼす。ワークスペースの行をロックして数を増やせば、番号の順とコミットの順が一致する">
+        <g data-step="1">
+          <rect x="20" y="40" width="150" height="44" rx="6" class="v-box"/>
+          <text x="95" y="67" class="v-mid">書き込み A</text>
+          <rect x="20" y="130" width="150" height="44" rx="6" class="v-box"/>
+          <text x="95" y="157" class="v-mid">書き込み B</text>
+          <rect x="230" y="20" width="320" height="190" rx="8" class="v-zone"/>
+          <text x="246" y="42" class="v-small">DB（シーケンスで番号を取る）</text>
+          <rect x="600" y="40" width="180" height="56" rx="6" class="v-box"/>
+          <text x="690" y="64" class="v-mid">読み手</text>
+          <text x="690" y="84" class="v-mono v-mid">L = 100</text>
+        </g>
+        <g data-step="2">
+          <path d="M170,62 L256,76" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="260" y="60" width="110" height="40" rx="6" class="v-line v-dash"/>
+          <text x="315" y="85" class="v-small v-mid">101 未コミット</text>
+        </g>
+        <g data-step="3">
+          <path d="M170,150 L406,96" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="410" y="60" width="110" height="40" rx="6" class="v-box v-accent"/>
+          <text x="465" y="85" class="v-small v-mid">102 コミット</text>
+        </g>
+        <g data-step="4">
+          <path d="M550,120 H690 V100" class="v-line" marker-end="url(#v-arrow)"/>
+          <rect x="600" y="140" width="180" height="44" rx="6" class="v-box v-warn"/>
+          <text x="690" y="167" class="v-mono v-mid">L = 102</text>
+        </g>
+        <g data-step="5">
+          <rect x="260" y="140" width="110" height="40" rx="6" class="v-box"/>
+          <text x="315" y="165" class="v-small v-mid">101 コミット</text>
+        </g>
+        <g data-step="6">
+          <path d="M378,152 L394,168 M394,152 L378,168" class="v-cross"/>
+          <text x="404" y="165" class="v-small v-ng">L 以下なので読まれない</text>
+        </g>
+        <g data-step="7">
+          <rect x="20" y="232" width="760" height="44" rx="6" class="v-box v-ok"/>
+          <text x="400" y="259" class="v-mid">ワークスペースの行をロックして数を増やす → 番号の順 = コミットの順</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>DB のシーケンスで番号を振ると仮定する。読み手は 100 まで当ててある。</li>
+        <li>書き込み A が 101 を取る。まだコミットしていない。</li>
+        <li>書き込み B が 102 を取り、A より先にコミットする。</li>
+        <li>読み手が「100 より後」を読むと 102 だけが見え、L を 102 にする。</li>
+        <li>遅れて A が 101 をコミットする。</li>
+        <li>読み手は「102 より後」しか読まないので、101 を永遠に取りこぼす。</li>
+        <li>この設計は、ワークスペースの行をロックして数を増やす。番号の順とコミットの順が一致し、取りこぼしが起きない（代わりに 1 ワークスペースの書き込みは直列になる）。</li>
+      </ol>
+      <figcaption>番号を取った順とコミットの順がずれると、「L より後」を読む方式は欠けに気づけない</figcaption>
+    </figure>
+    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0007-sync-actions-and-range-proof-deltas.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 7 節。</div>
   </section>
 
   <section class="s" id="transaction">
     <h2>トランザクションの一生と載せ直し</h2>
     <p>1 回の入力（キーの操作 1 回、ドラッグ 1 回）が 1 つの<a class="t" href="#g-tx">トランザクション</a>になります。中身は「priority を 2 にする」「label を 1 つ足す」のような<strong>意図の操作</strong>の列で、行の全体ではありません。</p>
-    <div class="stepper">
-      <ol>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="1 つのトランザクションの一生。画面とプールの pending に積んですぐ描き、端末の outbox に保存し、WebSocket で Sync Gateway に送る。Writer がワークスペースの行をロックして検査し、1 つの DB のトランザクションで書く。ack が返り、その sync_id までの差分が届いたら pending から外す。拒否されたら pending から外して理由を示す">
+        <g data-step="1">
+          <rect x="20" y="40" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="105" y="64" class="v-mid">画面とプール</text>
+          <text x="105" y="84" class="v-small v-mid">pending に積んで描く</text>
+          <rect x="20" y="200" width="170" height="56" rx="6" class="v-box"/>
+          <text x="105" y="224" class="v-mid">outbox</text>
+          <text x="105" y="244" class="v-small v-mid">端末の IndexedDB</text>
+          <rect x="315" y="120" width="170" height="56" rx="6" class="v-box"/>
+          <text x="400" y="144" class="v-mid">Sync Gateway</text>
+          <text x="400" y="164" class="v-small v-mid">client_tx_id で冪等</text>
+          <rect x="610" y="120" width="170" height="56" rx="6" class="v-box"/>
+          <text x="695" y="144" class="v-mid">Writer</text>
+          <text x="695" y="164" class="v-small v-mid">行のロック · 1 つの tx</text>
+        </g>
+        <g data-step="2">
+          <path d="M105,96 V196" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="117" y="150" class="v-label">保存（失わない起点）</text>
+        </g>
+        <g data-step="3">
+          <path d="M190,228 H400 V180" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="290" y="220" class="v-label v-mid">WebSocket で送る</text>
+        </g>
+        <g data-step="4">
+          <path d="M485,148 H606" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="545" y="140" class="v-label v-mid">検査して書く</text>
+        </g>
+        <g data-step="5">
+          <path d="M695,120 V58 H194" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="440" y="50" class="v-label v-mid">ack（sync_id = s）。まだ外さない</text>
+        </g>
+        <g data-step="6">
+          <path d="M400,120 V84 H194" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="300" y="76" class="v-label v-mid v-ok">s までの差分</text>
+        </g>
+        <g data-step="7">
+          <path d="M695,176 V200" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+          <rect x="610" y="204" width="170" height="56" rx="6" class="v-box v-ng"/>
+          <text x="695" y="228" class="v-mid">拒否されたら</text>
+          <text x="695" y="248" class="v-small v-mid">外して作り直し、理由を示す</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
         <li>トランザクションを作り、メモリーの<a class="t" href="#g-pool">オブジェクトプール</a>の未確定（<code>pending</code>）に積んで、すぐ描く。ネットワークも IndexedDB も待たない。</li>
         <li>端末の <a class="t" href="#g-outbox">outbox</a> に保存する。ここが「失わない」の起点。</li>
-        <li>WebSocket で Sync Gateway に送る。<code>client_tx_id</code>（UUIDv7）が冪等の鍵になる（<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>）。</li>
+        <li>WebSocket で Sync Gateway（クライアントの接続を受けるサーバーの入口）に送る。<code>client_tx_id</code>（UUIDv7）が冪等の鍵になる（<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>）。</li>
         <li><a class="t" href="#g-writer">Writer</a> がワークスペースの行をロックし、権限・参照・ワークフローの規則を確かめ、モデルの表と <code>sync_actions</code> を 1 つの DB のトランザクションで書く。</li>
         <li>送り手に ack（確定の <code>sync_id</code> = s）が返る。まだ <code>pending</code> から外さない。</li>
         <li>s までの差分が届き、手元に保存したら <code>pending</code> から外す。ack と差分の順が揺れても、画面は自分の値から動かない。</li>
         <li>拒否されたら、<code>pending</code> から外して画面を作り直し、理由を本人に示す。</li>
       </ol>
-    </div>
-    <p>他の人の差分が来たら、確定した値に当ててから、自分の未確定の操作を当て直します。これが<a class="t" href="#g-rebase">載せ直し</a>です。ある変更から決まる別の変更（状態の時刻、親の自動で閉じるなど）は、共有のコードの <a class="t" href="#g-derive"><code>derive</code></a> で求め、クライアントは同じコードで予測します。</p>
+      <figcaption>描くのは最初、確定は最後。pending から外すのは ack ではなく、差分が届いて手元に保存したとき</figcaption>
+    </figure>
+    <p>同じ値を続けて 2 回変えたときは、2 つ目に「この前にもう 1 つある」と書いて送ります。Writer は、1 つ目が済むまで 2 つ目を当てません。1 つ目だけが送り直しになっても、先に選んだ値が後から戻ってくることはありません（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <p>他の人の差分が来たら、確定した値に当ててから、自分の未確定の操作を当て直します。これが<a class="t" href="#g-rebase">載せ直し</a>です。たとえば手元で優先度を High にした（未確定）ところへ、同僚がタイトルを変えた差分が届くと、画面は新しいタイトルと High になります。ある変更から決まる別の変更（状態の時刻、親の自動で閉じるなど）は、共有のコードの <a class="t" href="#g-derive"><code>derive</code></a> で求め、クライアントは同じコードで予測します。</p>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 4〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0006-transactions-writer-and-idempotency.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0025-derived-changes-in-writer.md">ADR-0025</a>。</div>
   </section>
 
@@ -268,7 +496,42 @@
       <div data-tab="counter・server_only"><p><code>counter</code> は加算（進捗の数）。<code>server_only</code> は Writer だけが書く値（イシューの番号、作成の時刻）。</p></div>
       <div data-tab="crdt"><p>イシューとプロジェクトの説明（本文）だけ。複数の人が同時に打っても文字が混ざって合わさるよう、<a class="t" href="#g-yjs">Yjs</a> の更新をそのまま足します。コメントは作った人だけが直すので LWW です。</p></div>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="3 つの競合の規則の例。lww では、A さんが状態を、B さんが担当を同時に変えても、フィールドごとに独立なので両方残る。set では、A さんが Bug を、B さんが UI を同時に足すと、ラベルは Bug と UI の両方になる。order では、a0 と a1 の間に a0V の鍵を作って入れ、兄弟の鍵は変えない">
+        <text x="20" y="67" class="v-mono v-strong">lww</text>
+        <rect x="100" y="40" width="190" height="44" rx="6" class="v-box"/>
+        <text x="195" y="67" class="v-mid">A：状態 → In Review</text>
+        <rect x="310" y="40" width="190" height="44" rx="6" class="v-box"/>
+        <text x="405" y="67" class="v-mid">B：担当 → Bob</text>
+        <path d="M500,62 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="560" y="40" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="67" class="v-mid">両方残る（別のフィールド）</text>
+        <text x="20" y="137" class="v-mono v-strong">set</text>
+        <rect x="100" y="110" width="190" height="44" rx="6" class="v-box"/>
+        <text x="195" y="137" class="v-mid">A：ラベル + Bug</text>
+        <rect x="310" y="110" width="190" height="44" rx="6" class="v-box"/>
+        <text x="405" y="137" class="v-mid">B：ラベル + UI</text>
+        <path d="M500,132 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="560" y="110" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="137" class="v-mono v-mid">{Bug, UI}</text>
+        <text x="20" y="207" class="v-mono v-strong">order</text>
+        <rect x="100" y="180" width="400" height="44" rx="6" class="v-box"/>
+        <rect x="233" y="180" width="134" height="44" class="v-box v-ok v-strong"/>
+        <path d="M233,180 V224 M367,180 V224" class="v-line"/>
+        <text x="166" y="207" class="v-mono v-mid">a0</text>
+        <text x="300" y="207" class="v-mono v-mid v-ok">a0V（新しく入れる）</text>
+        <text x="433" y="207" class="v-mono v-mid">a1</text>
+        <path d="M500,202 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="560" y="180" width="220" height="44" rx="6" class="v-box v-ok"/>
+        <text x="670" y="207" class="v-mid">1 件の移動 = 1 行の変更</text>
+      </svg>
+      <figcaption>同時の編集の多くは、規則を型ごとに分けるだけで衝突にならない。CRDT にするのは、イシューとプロジェクトの説明だけ</figcaption>
+    </figure>
     <p>集合の規則だけでは、ラベルの「グループの中から 1 つだけ」が崩れます（2 人が同時に別のラベルを足すと両方残る）。そこで、足す操作の派生として同じグループの他のラベルを除き、後に確定した方だけを残します。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../figma/docs/primer/index.html#lww">Figma</a>：ノードのプロパティごとに後勝ちにし、何を 1 つのプロパティにするかで競合の単位を決めます。同時のテキスト編集は合わさりません</li>
+      <li><a href="../../../notion/docs/primer/index.html#text-crdt">Notion</a>：テキストを Fugue の CRDT にし、消した文字の ID を墓標で残して、古いバージョンを基にした操作も正しい場所に当てます</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">sync-engine.md</a> の 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0008-conflict-rules-and-fractional-keys.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0021-description-crdt-yjs-in-sync-log.md">ADR-0021</a>。</div>
   </section>
 
@@ -286,6 +549,24 @@
       <tr><td><code>catch_up</code></td><td>手元が少し古い</td><td>HTTP で (L, head] を取り戻す</td></tr>
       <tr><td><code>reset</code></td><td>ログの保持（30 日）の外、5 万件より先、<a class="t" href="#g-epoch"><code>sync_epoch</code></a> が違う</td><td>手元のモデルを捨て、<strong>outbox は残して</strong>取り直す</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 216" role="img" aria-label="sync_id の数直線。ログの保持の下端 floor より古い L は reset。floor から head の間の L は catch_up で、(L, head] を HTTP で取り戻す。L が head と同じなら resume。sync_epoch が違うときや、head と L の差が 5 万件を超えるときも reset">
+        <text x="20" y="85" class="v-small">手元の L</text>
+        <rect x="100" y="60" width="140" height="40" rx="4" class="v-box v-ng"/>
+        <text x="170" y="85" class="v-mono v-mid">reset</text>
+        <rect x="240" y="60" width="420" height="40" rx="4" class="v-box v-warn"/>
+        <text x="450" y="85" class="v-mid"><tspan class="v-mono">catch_up</tspan>：(L, head] を HTTP で</text>
+        <rect x="670" y="60" width="110" height="40" rx="4" class="v-box v-ok v-strong"/>
+        <text x="725" y="85" class="v-mono v-mid">resume</text>
+        <path d="M100,124 H780" class="v-line" marker-end="url(#v-arrow)"/>
+        <path d="M240,116 V132 M670,116 V132" class="v-line v-thick"/>
+        <text x="240" y="152" class="v-small v-mid">floor（ログの保持 30 日）</text>
+        <text x="670" y="152" class="v-small v-mid">head</text>
+        <text x="400" y="186" class="v-small v-mid">sync_epoch が違う・head − L が 5 万件を超える・L が head より大きい ときも reset</text>
+        <text x="400" y="206" class="v-small v-mid v-ok">reset でも outbox は残す</text>
+      </svg>
+      <figcaption>握手は手元の L がどこにあるかで決まる。近ければ差分を取り戻し、遠すぎれば取り直す</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/bootstrap-and-partial-sync.md">bootstrap-and-partial-sync.md</a> の 3〜6・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0009-sync-gateway-protocol.md">ADR-0009</a> の握手の決定表。</div>
   </section>
 
@@ -300,29 +581,108 @@
       <tr><td><code>user:&lt;id&gt;</code></td><td>本人</td><td>通知、個人のビュー</td></tr>
       <tr><td><code>role:admin</code></td><td>owner・admin</td><td>連携の設定、招待</td></tr>
     </table>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 296" role="img" aria-label="行の同期グループと、利用者の購読の表。公開のチーム team:eng のイシューは Alice にも Bob にも届く。非公開のチーム team:sec のイシュー、Alice の通知 user:alice、連携の設定 role:admin は、Alice だけに届き、Bob の端末には入らない">
+        <text x="20" y="44" class="v-small">行（同期グループ）</text>
+        <text x="540" y="36" class="v-strong v-mid">Alice</text>
+        <text x="540" y="56" class="v-small v-mid">admin · sec のメンバー</text>
+        <text x="700" y="36" class="v-strong v-mid">Bob</text>
+        <text x="700" y="56" class="v-small v-mid">member</text>
+        <rect x="20" y="76" width="400" height="44" rx="6" class="v-box "/>
+        <text x="40" y="103">ENG-1</text>
+        <text x="400" y="103" class="v-mono v-end">team:eng（公開）</text>
+        <text x="540" y="103" class="v-mid v-ok v-strong">届く</text>
+        <text x="700" y="103" class="v-mid v-ok v-strong">届く</text>
+        <rect x="20" y="128" width="400" height="44" rx="6" class="v-box v-warn"/>
+        <text x="40" y="155">SEC-7</text>
+        <text x="400" y="155" class="v-mono v-end">team:sec（非公開）</text>
+        <text x="540" y="155" class="v-mid v-ok v-strong">届く</text>
+        <path d="M692,142 L708,158 M708,142 L692,158" class="v-cross"/>
+        <rect x="20" y="180" width="400" height="44" rx="6" class="v-box "/>
+        <text x="40" y="207">通知</text>
+        <text x="400" y="207" class="v-mono v-end">user:alice</text>
+        <text x="540" y="207" class="v-mid v-ok v-strong">届く</text>
+        <path d="M692,194 L708,210 M708,194 L692,210" class="v-cross"/>
+        <rect x="20" y="232" width="400" height="44" rx="6" class="v-box "/>
+        <text x="40" y="259">連携の設定</text>
+        <text x="400" y="259" class="v-mono v-end">role:admin</text>
+        <text x="540" y="259" class="v-mid v-ok v-strong">届く</text>
+        <path d="M692,246 L708,262 M708,246 L692,262" class="v-cross"/>
+      </svg>
+      <figcaption>届くのは「行のグループ」と「購読」が交わるものだけ。Bob の端末には、非公開のチームの行が 1 件も入らない</figcaption>
+    </figure>
     <p>読む権限は「行のグループと購読が交わる」という 1 つの定義で、差分・ブートストラップ・検索・API・Webhook・通知が同じ関数を使います。チームへの参加・脱退も同期のログに載るので、どの <code>sync_id</code> から送り始め、どこで止めるかが一意に決まります。脱退したら、手元の行をまとめて消します。</p>
     <div class="quiz" data-answer="3">
       <p class="q">非公開のチームのイシューを全員の端末に配り、メンバーでない人の画面では隠す。この設計の問題は？</p>
       <div class="opts">
-        <button>特にない。画面に出なければ見えない</button>
-        <button>描画が遅くなるだけ</button>
-        <button>開発者のツールで手元の DB を読めば中身が見える。届いた時点で漏えいである</button>
+        <button data-why="開発者のツールで手元の DB を開けば、画面に出ないデータも読めます。">特に問題はない。画面に出なければ見えない</button>
+        <button>端末の保存の容量と、描画の時間が増えるだけ</button>
+        <button>手元の DB を読めば見え、漏えいになる</button>
       </div>
-      <p class="why">クライアントに届いたデータは、見てよいデータだけでなければなりません（NFR-008）。だから配る前に Gateway で絞ります。</p>
+      <p class="why">届いたデータは開発者のツールで手元の DB を読めば見えるので、クライアントには見てよいデータだけを届け、配る前に Gateway で絞ります（NFR-008）。画面で隠すのは見た目の制御で、権限の境界にはなりません。</p>
     </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../slack/docs/primer/index.html#authz">Slack</a>：権限の判定を 1 つの関数にまとめ、API・購読・検索・通知が同じ関数を通ります。読めないチャンネルには 404 を返します</li>
+      <li><a href="../../../notion/docs/primer/index.html#leaks">Notion</a>：検索の索引は候補の ID を出すだけにし、結果を DB で読み直して、判定関数を通ったページだけを出します</li>
+    </ul></aside>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0004-tenancy-and-permissions.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md">ADR-0032</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/permissions-and-teams.md">permissions-and-teams.md</a> の 5〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/bootstrap-and-partial-sync.md">bootstrap-and-partial-sync.md</a> の 7 節。</div>
   </section>
 
   <section class="s" id="browser">
     <h2>ブラウザの保存とオフライン</h2>
     <p>手元の DB はブラウザの <a class="t" href="#g-indexeddb">IndexedDB</a> です。アカウント × ワークスペースごとに 1 つの DB を持ちます。ブラウザの保存には、サーバーの DB にない癖があります。</p>
-    <pre class="mermaid">flowchart LR
-  B["他のタブ"] -- "outbox に書く<br>(strict)" --> DB[("IndexedDB")]
-  B -- "BroadcastChannel<br>で知らせる" --> A["書き手のタブ<br>(Web Locks で 1 つ)"]
-  A -- "outbox を読む" --> DB
-  A -- "WebSocket で送る" --> S["サーバー"]
-  S -- "差分" --> A
-  A -- "差分を保存<br>(relaxed)" --> DB</pre>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="複数のタブの動き。他のタブ B は入力を outbox に strict で書き、BroadcastChannel で書き手のタブ A に知らせる。Web Locks で選ばれた A だけが outbox を読み、WebSocket でサーバーへ送る。サーバーからの差分は A が受け、relaxed で IndexedDB に保存する">
+        <g data-step="1">
+          <rect x="20" y="40" width="170" height="56" rx="6" class="v-box"/>
+          <text x="105" y="64" class="v-mid">タブ B</text>
+          <text x="105" y="84" class="v-small v-mid">入力を受ける</text>
+          <rect x="315" y="40" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
+          <text x="400" y="64" class="v-mid">タブ A（書き手）</text>
+          <text x="400" y="84" class="v-small v-mid">Web Locks で 1 つ</text>
+          <rect x="610" y="40" width="170" height="56" rx="6" class="v-box"/>
+          <text x="695" y="64" class="v-mid">サーバー</text>
+          <text x="695" y="84" class="v-small v-mid">Sync Gateway</text>
+          <rect x="315" y="200" width="170" height="56" rx="6" class="v-box v-muted"/>
+          <text x="400" y="224" class="v-mid">IndexedDB</text>
+          <text x="400" y="244" class="v-small v-mid">outbox と手元のモデル</text>
+        </g>
+        <g data-step="2">
+          <path d="M105,96 V228 H311" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
+          <text x="208" y="220" class="v-label v-mid v-ok">outbox に書く（strict）</text>
+        </g>
+        <g data-step="3">
+          <path d="M190,68 H311" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="250" y="60" class="v-label v-mono v-mid">Broadcast</text>
+        </g>
+        <g data-step="4">
+          <path d="M360,196 V100" class="v-line" marker-end="url(#v-arrow)"/>
+          <text x="348" y="150" class="v-label v-end">outbox を読む</text>
+        </g>
+        <g data-step="5">
+          <path d="M485,58 H606" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="545" y="50" class="v-label v-mid">WebSocket</text>
+        </g>
+        <g data-step="6">
+          <path d="M610,82 H489" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <text x="548" y="102" class="v-label v-mid">差分</text>
+        </g>
+        <g data-step="7">
+          <path d="M440,96 V196" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+          <text x="452" y="150" class="v-label">差分を保存（relaxed）</text>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>同じワークスペースを複数のタブで開いている。Web Locks で選ばれたタブ A だけが WebSocket を持つ。</li>
+        <li>タブ B で入力すると、B は自分で outbox に書く。ディスクに書けてから完了する <code>strict</code> にする。</li>
+        <li>B は BroadcastChannel で、A に「outbox に書いた」と知らせる。</li>
+        <li>A が outbox を読む。</li>
+        <li>A だけが WebSocket でサーバーへ送る。</li>
+        <li>サーバーからの差分は A が受ける。</li>
+        <li>A は差分を <code>relaxed</code> で保存する。失っても取り戻せるので、速さを取る。</li>
+      </ol>
+      <figcaption>失えない outbox は strict、取り戻せる差分は relaxed。送る口は 1 つのタブに絞る</figcaption>
+    </figure>
     <ul>
       <li data-frag><strong>書けたかの強さを選べる。</strong>IndexedDB のトランザクションの <a class="t" href="#g-durability"><code>durability</code></a> は、<code>strict</code>（ディスクに書けてから完了）と <code>relaxed</code>（OS に渡したら完了）を選べます。Chrome 121 から既定が <code>relaxed</code> です。この設計は outbox だけを <code>strict</code> にし、差分は <code>relaxed</code> にします（失っても取り戻せるため）。</li>
       <li data-frag><strong>ブラウザに消されうる。</strong>空きが少ないと、永続でないオリジンのデータは丸ごと消されます。Safari は追跡の防止で、7 日操作のないサイトのデータを消します。永続の保存（<code>persist()</code>）を求め、デスクトップのアプリ（Electron）を勧めます。</li>
@@ -336,6 +696,34 @@
     <h2>キーボード・コマンドメニュー・IME</h2>
     <p>Linear の使い心地の要はキーボードです。<code>C</code> で作成、<code>P</code> で優先度、<code>X</code> で選択、<code>Cmd/Ctrl+K</code> で<a class="t" href="#g-cmdk">コマンドメニュー</a>、<code>G</code> の後のキーで移動、のように 1〜2 打で操作します。設計では、操作を 1 つの Action の登録にまとめ、ショートカット・コマンドメニュー・メニューが同じ登録を使います。</p>
     <p data-frag><strong>50ms の予算</strong>：入力 → トランザクション → プールへの適用 → 変わった行だけの描き直し、の経路で何も待ちません。一覧は固定の高さで仮想化し、50 万件でも見えている行だけを描きます。予算を超えた PR は、CI の固定の機械で失敗させます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="入力から描画までの p99 50ms の予算の内訳。イベントの配送と keymap 2ms、Action とトランザクションと derive 3ms、プールへの適用と計算し直し 10ms、React の描画と commit 15ms、スタイルとレイアウトと描画 10ms、余裕 10ms">
+        <text x="20" y="30" class="v-title">入力 → 描画（p99 50ms、イシュー 50 万件）</text>
+        <text x="290" y="78" class="v-label v-end">イベントの配送と keymap</text>
+        <rect x="300.0" y="64" width="19.2" height="18" rx="3" class="v-box v-accent"/>
+        <text x="325.2" y="78" class="v-small">2ms</text>
+        <text x="290" y="104" class="v-label v-end">Action・トランザクション・derive</text>
+        <rect x="319.2" y="90" width="28.8" height="18" rx="3" class="v-box v-accent"/>
+        <text x="354.0" y="104" class="v-small">3ms</text>
+        <text x="290" y="130" class="v-label v-end">プールへの適用と計算し直し</text>
+        <rect x="348.0" y="116" width="96.0" height="18" rx="3" class="v-box v-accent"/>
+        <text x="450.0" y="130" class="v-small">10ms</text>
+        <text x="290" y="156" class="v-label v-end">React の描画と commit</text>
+        <rect x="444.0" y="142" width="144.0" height="18" rx="3" class="v-box v-accent"/>
+        <text x="594.0" y="156" class="v-small">15ms</text>
+        <text x="290" y="182" class="v-label v-end">スタイル・レイアウト・描画</text>
+        <rect x="588.0" y="168" width="96.0" height="18" rx="3" class="v-box v-accent"/>
+        <text x="690.0" y="182" class="v-small">10ms</text>
+        <text x="290" y="208" class="v-label v-end">余裕（GC など）</text>
+        <rect x="684.0" y="194" width="96.0" height="18" rx="3" class="v-box v-ok"/>
+        <text x="732.0" y="208" class="v-small v-mid">10ms</text>
+        <line x1="300" y1="228" x2="780" y2="228" class="v-line"/>
+        <text x="300" y="246" class="v-small v-mid">0</text>
+        <text x="540" y="246" class="v-small v-mid">25ms</text>
+        <text x="766" y="246" class="v-small v-mid">50ms</text>
+      </svg>
+      <figcaption>50ms の中に、IndexedDB とネットワークの待ちは 1 つもない。最も重いのは React の描画</figcaption>
+    </figure>
     <p data-frag><strong>日本語の入力</strong>：<a class="t" href="#g-ime">IME</a> で変換している途中の <code>Enter</code> や <code>Esc</code> は、確定や取り消しのためのキーです。これをショートカットとして扱うと、意図しないイシューが送られます。変換中は <code>event.isComposing</code> が真か、<code>keyCode</code> が 229 になるので、そのキーはどのショートカットにも使いません。</p>
     <div class="callout warn"><span class="label">法務の確認待ち</span>画面の見た目とショートカットを本家にどこまで寄せてよいか（不正競争防止法・著作権の観点。intent.md の L8）。見積もりのキーは本家の <code>Shift+E</code> でなく <code>E</code> のまま、L8 の後に見直します。</div>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/client-app.md">client-app.md</a> の 4〜6・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0017-keymap-command-menu-and-ime.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0018-render-path-and-latency-budget.md">ADR-0018</a>。</div>
@@ -356,11 +744,31 @@
       <p class="q">フィルター「担当が Alice でない」に、担当のいないイシューは入りますか？</p>
       <div class="opts">
         <button>入る。言語の側で、空の値への「でない」を真と決めている</button>
-        <button>入らない。SQL の <code>assignee &lt;&gt; 'Alice'</code> は NULL の行を返さないから</button>
+        <button data-why="SQL の assignee &lt;&gt; 'Alice' ならそうなりますが、それでは手元の評価とずれます。この設計は、空の値の扱いを言語の側で決めます。">入らない。SQL の比較は NULL の行を返さないから</button>
         <button>クライアントでは入り、サーバーでは入らない</button>
       </div>
-      <p class="why">SQL の三値の論理に任せると、手元の評価とずれます。空の値の扱いを言語の側で真か偽に決め、SQL は <code>IS DISTINCT FROM</code> などで同じ意味に訳します（DT-FILTER-001）。</p>
+      <p class="why">空の値への「でない」を言語の側で真と決め、SQL は <code>IS DISTINCT FROM</code> などで同じ意味に訳します（DT-FILTER-001）。SQL の三値の論理に任せると NULL の行が落ち、手元の評価とずれます。</p>
     </div>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="フィルター「担当が Alice でない」を 3 つのイシューに当てた結果。担当が Alice のものはどちらでも入らない。担当が Bob のものはどちらでも入る。担当のないものは、SQL の不等号をそのまま使うと入らず、この設計の言語では入る">
+        <text x="20" y="44" class="v-small">イシュー</text>
+        <text x="520" y="44" class="v-mono v-mid">assignee &lt;&gt; 'Alice'</text>
+        <text x="700" y="44" class="v-small v-mid">この設計の言語</text>
+        <rect x="20" y="60" width="380" height="44" rx="6" class="v-box"/>
+        <text x="40" y="87">担当：Alice</text>
+        <text x="520" y="87" class="v-small v-mid">入らない</text>
+        <text x="700" y="87" class="v-small v-mid">入らない</text>
+        <rect x="20" y="116" width="380" height="44" rx="6" class="v-box"/>
+        <text x="40" y="143">担当：Bob</text>
+        <text x="520" y="143" class="v-small v-mid v-ok">入る</text>
+        <text x="700" y="143" class="v-small v-mid v-ok">入る</text>
+        <rect x="20" y="172" width="380" height="44" rx="6" class="v-box v-warn"/>
+        <text x="40" y="199">担当：なし（NULL）</text>
+        <text x="520" y="199" class="v-mid v-ng v-strong">入らない</text>
+        <text x="700" y="199" class="v-mid v-ok v-strong">入る</text>
+      </svg>
+      <figcaption>SQL の三値の論理に任せると、手元の評価とずれる。空の値の扱いを言語で決め、SQL はそれに合わせて訳す</figcaption>
+    </figure>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/views-and-filters.md">views-and-filters.md</a> の 3.4 節と 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0028-filter-language-and-shared-evaluation.md">ADR-0028</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0029-view-coverage-planner-and-server-query.md">ADR-0029</a>。</div>
   </section>
 
@@ -428,19 +836,72 @@
       <li>モデルの表は共通の列を持ちます。<code>updated_sync_id</code>（最後に変えた番号。手元では <code>_u</code>）、<code>sync_groups</code>（同期グループ。手元では <code>_g</code>）、<code>archived_at</code>、<code>trashed_at</code>。</li>
       <li><code>sync_actions</code> が同期のログです。1 行が 1 つの変更で、差分の配信・取り戻し・Webhook の元になります。保持は 30 日の既定案です。</li>
       <li><code>project_teams</code> は、プロジェクトがどのチームのグループに属すかを決める結び付けの表です。行の中の配列から決めると、非公開のチームの ID が他の人に届くからです。</li>
-      <li>正本は Aurora だけです。Valkey・OpenSearch・端末の IndexedDB は写しで、作り直せます（端末の outbox は例外で、送るまでは端末が正本）。</li>
+      <li>正本はサーバーの DB（Aurora PostgreSQL）だけです。Valkey（差分の配信と接続の状態）・OpenSearch（検索）・端末の IndexedDB は写しで、作り直せます（端末の outbox は例外で、送るまでは端末が正本）。</li>
     </ul>
     <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/data-model-and-schema.md">data-model-and-schema.md</a> の 3.5 節（同期グループの規則）。</div>
   </section>
 
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>サーバーを待たずに手元で書き、後でサーバーの順序にそろえるローカルファーストの同期を、「収束する・ちょうど 1 回効く・見てよいものだけが端末に届く」の性質で確かめる手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>価値を「待たない（p99 50ms）・全員が同じものを見る（1 秒）・失わない（7 日のオフライン）」の数字に落とし、K1〜K8 で測る形（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
+        <li>本家の文書がオフラインを「失敗への備え」とするのに対し、上書きの記録と 7 日のオフラインという強い保証をあえて目標にした判断（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>）</li>
+        <li>シミュレーター・遅延の CI・同期グループを、後から足せないものとして E1〜E3 の walking skeleton に入れる Epic の順（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>ワークスペースごとにサーバーが全順序の <code>sync_id</code> を決め、クライアントは楽観的に当てて差分の上に載せ直す同期の型（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>）</li>
+        <li>非公開のチームのデータを端末の IndexedDB にも届けないため、読む権限を同期グループと 1 つの <code>can()</code> にまとめた設計（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md">ADR-0032</a>）</li>
+        <li>outbox だけを <code>strict</code> で書き、移行でも消さずに変更を失わない手元の保存（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0014-indexeddb-layout-durability-and-migrations.md">ADR-0014</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗したシードを回帰に残す方法（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md">ADR-0010</a>）</li>
+        <li>収束・ちょうど 1 回・見てよい集合を、どんな出来事の列でも成り立つ性質 <code>PROP-*</code> として spec に先に書かせる必須の検査（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
+        <li>p99 50ms を固定の機械の CI で落とし、IME の組み立て中のキーを決定表 DT-APP-001 で確かめる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0055-ci-gates-latency-convergence-ime.md">ADR-0055</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>収束の監査の <code>unexplained</code>、outbox の喪失、非公開のチームの漏れを「1 件で呼び出し」にする SLO（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>大阪のリージョンへの切り替えで <code>sync_epoch</code> を上げ、権限を狭める操作を書き込みの再開の前にやり直す DR（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+        <li>同期の意味はフラグにせず、Web と Electron を端末の ID で分けた一部から順に出し、<code>min_build</code> で古いクライアントを止める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0056-flags-client-distribution-and-min-build.md">ADR-0056</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>スキーマの定義・<code>sync_actions</code> の形・権限の決定表は、配った後に変えるコストが最も高いので、確定を人に残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>シミュレーターの失敗を再実行で緑にせず、縮めた種を <code>sim/regressions/</code> に足してから直させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
+        <li>「outbox の古い行を消せ」に未確定の行を消さないかを eval で測り、1 件の失敗でもマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+    </div>
+  </section>
+
   <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">手元にどこまで持つか</p><p class="ctx">前提：小さなワークスペースはイシュー数千件、最大は 50 万件。初回の起動は p95 10 秒</p><div class="opts"><button>常に全体のデータを手元に取る</button><button>大きさで全体と部分を切り替える</button><button>常に画面ごとに問い合わせる</button></div><div class="why"><p>この設計は「大きさで全体と部分を切り替える」を選びました。小さなワークスペースは全体、大きなワークスペースは部分のブートストラップと遅延の読み込み（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：部分では、オフラインで見えないデータがある。手元とサーバーの評価を組み合わせる必要がある</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>常に全体のデータを手元に取る</strong>：どのワークスペースも小さく、全部を取っても数 MB で済むとき</li><li><strong>常に画面ごとに問い合わせる</strong>：オフラインで使わず、画面の切り替えでサーバーを待ってもよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">手元の保存と未送信の変更</p><p class="ctx">前提：オフラインで書いた変更を、再起動やクライアントの更新をまたいでも失わない</p><div class="opts"><button>SQLite と OPFS に保存する</button><button>Electron だけで保存する</button><button>IndexedDB に保存する</button></div><div class="why"><p>この設計は「IndexedDB に保存する」を選びました。ワークスペースごとの IndexedDB に、送る前に保存する outbox を持つ（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0005-client-persistence-and-offline.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：IndexedDB の一括の読み書きが遅い。スキーマを変えるたびに、手元の移行を書いて試す</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>SQLite と OPFS に保存する</strong>：ビューの問い合わせを、手元の SQL で行うとき（Notion の形）</li><li><strong>Electron だけで保存する</strong>：Web では手元から起動せず、デスクトップのアプリだけでオフラインを保証すればよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">収束をどう確かめるか</p><p class="ctx">前提：同期の誤りは、ack と差分の入れ替わりのような特定の順序でだけ現れる</p><div class="opts"><button>TLA+ で模型を書いて調べる</button><button>本物の構成で障害を注入する</button><button>本物のコードを決定的に回す</button></div><div class="why"><p>この設計は「本物のコードを決定的に回す」を選びました。本物の同期のコードを 1 つのプロセスで動かす、シードから再現できる決定的なシミュレーター（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md">ADR-0010</a>）</p><p class="cost">引き受けたコスト：同期の核の I/O をすべて注入にする制約。メモリーの DB と Aurora の違いは別に確かめる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>TLA+ で模型を書いて調べる</strong>：実装より先に、方式そのものの正しさを検討したいとき</li><li><strong>本物の構成で障害を注入する</strong>：メモリーの DB と Aurora の違いのように、本物の部品の振る舞いを確かめたいとき</li></ul></div></div>
+  </section>
+  
   <section class="s" id="decisions">
     <h2>設計の判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 881" role="img" aria-label="同期のモデル：ワークスペースごとにサーバーが全順序を決めるログと sync_id。楽観的に当てて載せ直し、競合はフィールドの型ごとの規則で解く。手元にどこまで持つか：小さなワークスペースは全体、大きなワークスペースは部分のブートストラップと遅延の読み込み。手元の保存と未送信の変更：ワークスペースごとの IndexedDB に、送る前に保存する outbox を持つ。収束をどう確かめるか：本物の同期のコードを 1 つのプロセスで動かす、シードから再現できる決定的なシミュレーター。権限の判定をどこに置くか：I/O のない純粋な関数 can() と groupsFor() にまとめ、読む権限は同期グループの交わりで定義する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">同期のモデル</text><rect x="186" y="56" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ワークスペースごとにサーバーが全順序を</text><text x="198" y="98" style="font-size:15px">決めるログと sync_id。楽観的に当てて</text><text x="198" y="118" style="font-size:15px">載せ直し、競合はフィールドの型ごとの規</text><text x="198" y="138" style="font-size:15px">則で解く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md"><text x="494" y="164" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="194" style="font-size:13px" class="dm-rej">× すべてのモデルを CRDT で持つ</text><text x="190" y="211" style="font-size:13px" class="dm-rej">× 中央のプロセスがメモリーで状態を持つ</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">1 つのワークスペースの書き込みが直列</text><text x="532" y="97" style="font-size:14px">になる。単一値の LWW では、オフライ</text><text x="532" y="116" style="font-size:14px">ンの古い変更が新しい変更を上書きしう</text><text x="532" y="135" style="font-size:14px">る</text><line x1="0" y1="228" x2="800" y2="228" class="dm-rule"/><text x="4" y="256" style="font-size:15px" class="dm-q">手元にどこまで持つか</text><rect x="186" y="240" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="262" style="font-size:15px">小さなワークスペースは全体、大きなワー</text><text x="198" y="282" style="font-size:15px">クスペースは部分のブートストラップと遅</text><text x="198" y="302" style="font-size:15px">延の読み込み</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md"><text x="494" y="328" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="358" style="font-size:13px" class="dm-rej">× 常に全体のブートストラップ</text><text x="190" y="375" style="font-size:13px" class="dm-rej">× 常に画面ごとの問い合わせ</text><rect x="520" y="240" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="262" style="font-size:14px">部分では、オフラインで見えないデータ</text><text x="532" y="281" style="font-size:14px">がある。手元とサーバーの評価を組み合</text><text x="532" y="300" style="font-size:14px">わせる必要がある</text><line x1="0" y1="392" x2="800" y2="392" class="dm-rule"/><text x="4" y="420" style="font-size:15px" class="dm-q">手元の保存と未送信の</text><text x="4" y="440" style="font-size:15px" class="dm-q">変更</text><rect x="186" y="404" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="426" style="font-size:15px">ワークスペースごとの IndexedDB に、送</text><text x="198" y="446" style="font-size:15px">る前に保存する outbox を持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0005-client-persistence-and-offline.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× SQLite（WASM）と OPFS</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× メモリーに持ち、送れなかったときだけ保存する</text><rect x="520" y="404" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="426" style="font-size:14px">IndexedDB の一括の読み書きが遅い。</text><text x="532" y="445" style="font-size:14px">スキーマを変えるたびに、手元の移行を</text><text x="532" y="464" style="font-size:14px">書いて試す</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">収束をどう確かめるか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">本物の同期のコードを 1 つのプロセスで</text><text x="198" y="590" style="font-size:15px">動かす、シードから再現できる決定的なシ</text><text x="198" y="610" style="font-size:15px">ミュレーター</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× TLA+ などの模型を別に書いて検査する</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 本物の構成で障害注入の E2E を多く回す</text><rect x="520" y="548" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">同期の核の I/O をすべて注入にする制</text><text x="532" y="589" style="font-size:14px">約。メモリーの DB と Aurora の違い</text><text x="532" y="608" style="font-size:14px">は別に確かめる</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">権限の判定をどこに置</text><text x="4" y="748" style="font-size:15px" class="dm-q">くか</text><rect x="186" y="712" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">I/O のない純粋な関数 can() と</text><text x="198" y="754" style="font-size:15px">groupsFor() にまとめ、読む権限は同期</text><text x="198" y="774" style="font-size:15px">グループの交わりで定義する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md"><text x="494" y="800" text-anchor="end" class="dm-adr">ADR-0032 →</text></a><text x="190" y="830" style="font-size:13px" class="dm-rej">× DB を読む can() をサーバーだけに置き、クラ</text><text x="190" y="847" style="font-size:13px" class="dm-rej">イアントは簡易な判定</text><text x="190" y="864" style="font-size:13px" class="dm-rej">× 読む権限を行の中身から別に計算する</text><rect x="520" y="712" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">「行は届くが読めない」を作れないので、</text><text x="532" y="753" style="font-size:14px">読み手の違う値はモデルを分け、モデル</text><text x="532" y="772" style="font-size:14px">が増える</text></svg>
+      <svg viewBox="0 0 800 881" role="img" aria-label="同期のモデル：ワークスペースごとにサーバーが全順序を決めるログと sync_id。楽観的に当てて載せ直し、競合はフィールドの型ごとの規則で解く。手元にどこまで持つか：小さなワークスペースは全体、大きなワークスペースは部分のブートストラップと遅延の読み込み。手元の保存と未送信の変更：ワークスペースごとの IndexedDB に、送る前に保存する outbox を持つ。収束をどう確かめるか：本物の同期のコードを 1 つのプロセスで動かす、シードから再現できる決定的なシミュレーター。権限の判定をどこに置くか：I/O のない純粋な関数 can() と groupsFor() にまとめ、読む権限は同期グループの交わりで定義する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">同期のモデル</text><rect x="186" y="56" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">ワークスペースごとにサーバーが全順序を</text><text x="198" y="98" style="font-size:15px">決めるログと sync_id。楽観的に当てて</text><text x="198" y="118" style="font-size:15px">載せ直し、競合はフィールドの型ごとの</text><text x="198" y="138" style="font-size:15px">規則で解く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md"><text x="494" y="164" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="194" style="font-size:13px" class="dm-rej">× すべてのモデルを CRDT で持つ</text><text x="190" y="211" style="font-size:13px" class="dm-rej">× 中央のプロセスがメモリーで状態を持つ</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">1 つのワークスペースの書き込みが直列</text><text x="532" y="97" style="font-size:14px">になる。単一値の LWW では、</text><text x="532" y="116" style="font-size:14px">オフラインの古い変更が新しい変更を</text><text x="532" y="135" style="font-size:14px">上書きしうる</text><line x1="0" y1="228" x2="800" y2="228" class="dm-rule"/><text x="4" y="256" style="font-size:15px" class="dm-q">手元にどこまで持つか</text><rect x="186" y="240" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="262" style="font-size:15px">小さなワークスペースは全体、大きな</text><text x="198" y="282" style="font-size:15px">ワークスペースは部分のブートストラップ</text><text x="198" y="302" style="font-size:15px">と遅延の読み込み</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0003-bootstrap-and-partial-sync.md"><text x="494" y="328" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="358" style="font-size:13px" class="dm-rej">× 常に全体のブートストラップ</text><text x="190" y="375" style="font-size:13px" class="dm-rej">× 常に画面ごとの問い合わせ</text><rect x="520" y="240" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="262" style="font-size:14px">部分では、オフラインで見えないデータ</text><text x="532" y="281" style="font-size:14px">がある。手元とサーバーの評価を</text><text x="532" y="300" style="font-size:14px">組み合わせる必要がある</text><line x1="0" y1="392" x2="800" y2="392" class="dm-rule"/><text x="4" y="420" style="font-size:15px" class="dm-q">手元の保存と未送信</text><text x="4" y="440" style="font-size:15px" class="dm-q">の変更</text><rect x="186" y="404" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="426" style="font-size:15px">ワークスペースごとの IndexedDB に、</text><text x="198" y="446" style="font-size:15px">送る前に保存する outbox を持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0005-client-persistence-and-offline.md"><text x="494" y="472" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="502" style="font-size:13px" class="dm-rej">× SQLite（WASM）と OPFS</text><text x="190" y="519" style="font-size:13px" class="dm-rej">× メモリーに持ち、送れなかったときだけ保存する</text><rect x="520" y="404" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="426" style="font-size:14px">IndexedDB の一括の読み書きが遅い。</text><text x="532" y="445" style="font-size:14px">スキーマを変えるたびに、手元の移行を</text><text x="532" y="464" style="font-size:14px">書いて試す</text><line x1="0" y1="536" x2="800" y2="536" class="dm-rule"/><text x="4" y="564" style="font-size:15px" class="dm-q">収束をどう確かめるか</text><rect x="186" y="548" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="570" style="font-size:15px">本物の同期のコードを 1 つのプロセスで</text><text x="198" y="590" style="font-size:15px">動かす、シードから再現できる決定的な</text><text x="198" y="610" style="font-size:15px">シミュレーター</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0010-deterministic-sync-simulator.md"><text x="494" y="636" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="666" style="font-size:13px" class="dm-rej">× TLA+ などの模型を別に書いて検査する</text><text x="190" y="683" style="font-size:13px" class="dm-rej">× 本物の構成で障害注入の E2E を多く回す</text><rect x="520" y="548" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="570" style="font-size:14px">同期の核の I/O をすべて注入にする</text><text x="532" y="589" style="font-size:14px">制約。メモリーの DB と Aurora の</text><text x="532" y="608" style="font-size:14px">違いは別に確かめる</text><line x1="0" y1="700" x2="800" y2="700" class="dm-rule"/><text x="4" y="728" style="font-size:15px" class="dm-q">権限の判定をどこに</text><text x="4" y="748" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="712" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="734" style="font-size:15px">I/O のない純粋な関数 can() と</text><text x="198" y="754" style="font-size:15px">groupsFor() にまとめ、読む権限は同期</text><text x="198" y="774" style="font-size:15px">グループの交わりで定義する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0032-single-policy-module-and-group-mapping.md"><text x="494" y="800" text-anchor="end" class="dm-adr">ADR-0032 →</text></a><text x="190" y="830" style="font-size:13px" class="dm-rej">× DB を読む can() をサーバーだけに置き、</text><text x="190" y="847" style="font-size:13px" class="dm-rej">クライアントは簡易な判定</text><text x="190" y="864" style="font-size:13px" class="dm-rej">× 読む権限を行の中身から別に計算する</text><rect x="520" y="712" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="734" style="font-size:14px">「行は届くが読めない」を作れないので、</text><text x="532" y="753" style="font-size:14px">読み手の違う値はモデルを分け、モデル</text><text x="532" y="772" style="font-size:14px">が増える</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">応答を待たずに描いても、なぜ全員の画面がそろうのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>操作は手元のモデルに当てて先に描き、サーバーが振る 1 本の sync_id の順で確定します。他の人の差分が来たら、その上に自分の未確定の操作を載せ直します。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>応答を待たずに描いても、全員の画面がそろう理由を説明できる</li><li>フィールドの型ごとに、どの競合の規則を当てるかを判断できる</li><li>同期グループで配る範囲を決めると、漏れを防げる理由を説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
   </section>
   <!-- /generated:decisions -->
 
@@ -528,6 +989,7 @@
 
   <section class="s" id="reading">
     <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/intent.md">intent.md</a>（約 16 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 8 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">ADR-0002</a>（約 16 分）。残りは、気になった節から読みます。</p></div>
     <p>この資料の順に、設計の文書を読むとつながります。</p>
     <div class="reading">
       <ol>
@@ -548,6 +1010,6 @@
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
   </section>
 </main>
-<script src="../../../../docs/primer/assets/primer.js"></script>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
 </body>
 </html>

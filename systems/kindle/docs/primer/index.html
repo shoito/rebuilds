@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kindle の前提知識 | rebuilds</title>
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kindle の前提知識 | rebuilds">
+<meta property="og:description" content="文字の大きさを変えると、「120 ページ」は別の場所になります。それでも別の端末で続きから読めるのはなぜか。場所の覚え方、日本語の組版、本の改訂、2 台の同期、買った本の守り方と止め方、読み放題の分け方を、守れないことと一緒に図解で説明します。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/kindle/docs/primer/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/kindle/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="文字の大きさを変えると、「120 ページ」は別の場所になります。それでも別の端末で続きから読めるのはなぜか。場所の覚え方、日本語の組版、本の改訂、2 台の同期、買った本の守り方と止め方、読み放題の分け方を、守れないことと一緒に図解で説明します。">
+<meta name="primer-home" content="../../../../index.html">
+<link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <p class="kicker">rebuilds · Kindle · 前提知識</p>
+    <h1>どの端末でも続きから読める本の設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と SQL の基本、スマートフォンで文章を読んだ経験。組版や暗号の知識は要らない</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
+    <p class="lead">「120 ページ」がなぜ当てにならないのかから始めて、場所の覚え方、日本語の組み方、本の改訂、2 台の端末、買った本の守り方と止め方、読み放題の分け方までを、短い自作の話を例に説明します。<a href="../../../../docs/primer/index.html#adr">ADR</a> やデータモデルの書き方など、どの題材にも共通の知識は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>ページ番号や割合で場所を覚えると、いつ、なぜずれるかを説明できる</li><li>本の改訂や 2 台の端末のずれで、続きの位置とメモがどうなるかを予想できる</li><li>販売を止めることと、買った人の利用を止めることを、分けて設計できる</li></ul></div>
+    <nav class="audience" aria-label="読み方を選ぶ">
+      <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
+      <a href="#what"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+    </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#vault">鍵・金庫・監査ログ</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#adr">ADR：決定の記録</a></p>
+    </details>
+    <!-- /generated:audience -->
+  </header>
+
+  <section class="s cover">
+    <p class="kicker">rebuilds · Kindle · 前提知識</p>
+    <h2>どの端末でも続きから読める本の設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか</p>
+    <!-- /generated:cover -->
+    <p class="lead">場所の覚え方、日本語の組み方、改訂、同期、権利、支払いを、守れないことと一緒に知るための基礎</p>
+    <p class="hint">→ キーで進む · Esc で資料表示</p>
+  </section>
+
+  <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>読んだ所を「120 ページ」と覚えて、サーバーに送る。別の端末は、120 ページを開く。2 台の番号が違ったら、大きいほうを残す。本が直されたら、新しいファイルに置き換える。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>文字を大きくした端末では、120 ページは何章も手前になる。読み返しを始めた人は、毎回いちばん先へ飛ばされる。本が直されると、線を引いた文と違う文に線が付く。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>場所を画面ではなく、本文の文字で覚える。「この内容の、3 番目の段落の、13 文字目の後ろにある『岸』」と書く。どの端末も、その文字を含む行を探して画面を組み直す。文字の大きさが変わっても、指す文字は変わらない。画面の同じ高さに出る約束ではなく、本の改訂で文が消えれば、近い所へ移るか、行き先を失う。</p><p><a href="#anchor">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
+  <section class="s" id="summary">
+    <h2>5 分で読む要点</h2>
+    <p>Kindle は、電子書籍を買い、スマートフォンや電子ペーパーの端末で読み、作者が本を出すサービスです。この設計は月の読者 50 万人・作品 10 万（S1、仮定）から始め、場所を本文の文字で覚える形と、買った本を読み続けられる形を中心に置きます。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 268" role="img" aria-label="読者の端末、作者・出版社、権利の担当が、本と、読む場所を使う。本と、読む場所は決済、配信網、振り込みとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">読者の端末</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">位置とメモ</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">作者・出版社</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">原稿と直し</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">権利の担当</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">理由つきの停止</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">決済</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">購入の知らせ</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">配信網</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">暗号化した本</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">振り込み</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">作者への支払い</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">本と、読む場所</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">正本の文字の列</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">位置と対応表</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">端末ごとの許可</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">読んだ量の計算</text></svg>
+      <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
+    </figure>
+    <div class="cards summary-points">
+      <div class="card"><p class="point-n">1</p><h3>場所は、画面ではなく文字で覚える</h3><p>ページの番号は、文字の大きさで変わります。段落と、その中の何文字目かで覚えれば、どの端末でも、同じ文字を含む行を開けます。</p><p><a href="#anchor">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>自動で移るのは「最後に読んだ所」だけ</h3><p>いちばん先まで読んだ所は、別に覚えてボタンで出します。オフラインで読んだ分は、届いた順ではなく、読んだ時刻で並べます。</p><p><a href="#two-devices">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>売るのを止めても、買った人は読める</h3><p>止める理由ごとに、販売・再ダウンロード・利用を別々に決めます。利用を止めるのは、決めた理由と承認があるときだけです。</p><p><a href="#withdrawal">詳しく →</a></p></div>
+    </div>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：場所を画面ではなく本文の文字で覚え、画面はその文字から毎回組み直す。画面のページは、端末と文字の大きさで変わりますが、本文の文字は変わらず、改訂の後も行き先を計算できるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md">ADR-0002</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+  </section>
+  <!-- /generated:summary -->
+
+  <section class="s" id="what">
+    <h2>電子書籍のサービスは、何をしているのか</h2>
+    <p>朝の電車で、スマートフォンの小説を読みます。夜、ベッドで電子ペーパーの端末を開くと、朝の続きが出ます。当たり前に見えますが、2 台は画面の大きさも、文字の大きさも違います。</p>
+    <p>この裏で、サービスは 4 つの仕事をしています。</p>
+    <div class="cards">
+      <div class="card"><h3>本を作る</h3><p>作者の原稿を受け取り、どの端末でも読める形に変える。</p></div>
+      <div class="card"><h3>本を渡す</h3><p>買った人の端末にだけ、開く許可を渡す。</p></div>
+      <div class="card"><h3>続きを覚える</h3><p>読んだ所、しおり、線、メモを、端末の間でそろえる。</p></div>
+      <div class="card"><h3>作者に払う</h3><p>売れた分と、読み放題で読まれた分を計算する。</p></div>
+    </div>
+    <p>本文の大きさを読者が変えられる本を、<a class="t" href="#g-reflow">リフロー</a>の本と呼びます。小説の多くがこの形です。漫画のように、絵の配置が決まった本は<a class="t" href="#g-fixed">固定レイアウト</a>と呼びます。</p>
+    <p>この資料は、<strong>まだ作っていないものの設計</strong>の入口です。数は仮定か小さな計算から出したもので、試作（PoC）は 1 つも済んでいません。設計の判断も、どれも提案の段階です。</p>
+    <p>では、「続き」とはどこのことでしょうか。まず、いちばん身近な答えを疑います。</p>
+    <p class="doc-only"><small>設計で効くところ：何を作り、何を作らないかは <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/intent.md">intent.md</a>。</small></p>
+  </section>
+
+  <section class="s" id="page-number">
+    <h2>「120 ページ」は、どこのことか</h2>
+    <p>紙の本なら、「120 ページを開いて」で通じます。全員が同じ紙を持っているからです。電子の本では、ページは紙ではなく<strong>画面 1 枚分</strong>です。文字を大きくすれば、1 枚に入る文字が減り、枚数が増えます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="同じ本を小さな文字で開くと全部で 300 ページ、大きな文字で開くと 480 ページになる。120 ページ目は、小さな文字では本の 40% の所、大きな文字では 25% の所にある">
+        <text x="40" y="36" class="v-strong">小さな文字：全部で 300 ページ</text>
+        <rect x="40" y="50" width="720" height="44" rx="6" class="v-box"/>
+        <rect x="40" y="50" width="288" height="44" rx="6" class="v-box v-accent"/>
+        <text x="184" y="77" class="v-mid">120 ページまで</text>
+        <text x="344" y="77">本の 40% の所</text>
+        <text x="40" y="136" class="v-strong">大きな文字：全部で 480 ページ</text>
+        <rect x="40" y="150" width="720" height="44" rx="6" class="v-box"/>
+        <rect x="40" y="150" width="180" height="44" rx="6" class="v-box v-warn"/>
+        <text x="130" y="177" class="v-mid">120 ページまで</text>
+        <text x="236" y="177">本の 25% の所</text>
+        <text x="400" y="230" class="v-mid v-label">同じ番号が、別の場面を指す</text>
+      </svg>
+      <figcaption>ページ数は、説明のために作った例</figcaption>
+    </figure>
+    <p>「では、割合で覚えよう」と考えるかもしれません。40% なら、文字の大きさによりません。しかし、作者が前の章に 1 段落を足すと、同じ 40% が別の文を指します。それに、25 万字の本の 1% は 2,500 字です。「だいたいこの辺」までしか言えません。</p>
+    <p>番号も割合も、<strong>本の外側から測った距離</strong>です。測り方や本の長さが変わると、ずれます。欲しいのは、本の中身そのものを指す方法です。</p>
+    <p class="doc-only"><small>設計で効くところ：退けた案の全部は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md">ADR-0002</a>。画面に出す番号は 4 種類を使い分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> の 4.1 節）。</small></p>
+  </section>
+
+  <section class="s" id="count">
+    <h2>文字を数える前に、何を 1 文字とするかを決める</h2>
+    <p>画面がだめなら、文字を数えましょう。でも、次の文は何文字でしょうか。</p>
+    <p><ruby>岬<rt>みさき</rt></ruby>の<ruby>灯台守<rt>とうだいもり</rt></ruby>は、窓を開けた。</p>
+    <p>漢字の上の小さな読み仮名を<a class="t" href="#g-ruby">ルビ</a>と言います。ある端末がルビも数え、別の端末が数えなければ、「10 文字目」が違う文字になります。そこで設計は、数える文字の列を 1 本に決めます。<a class="t" href="#g-canonical">正本の文字の列</a>です。</p>
+    <table>
+      <tr><th>もの</th><th>数えるか</th></tr>
+      <tr><td>本文の文字、句読点</td><td>数える。書かれたまま、直さない</td></tr>
+      <tr><td>ルビ、注の印</td><td>数えない。「この文字に付く印」として別に持つ</td></tr>
+      <tr><td>段落の頭の空き、行の折り返し</td><td>数えない。見た目だから</td></tr>
+      <tr><td>挿絵、漫画の 1 ページ</td><td>1 文字と数える。場所を指せるように</td></tr>
+    </table>
+    <p>この列は、変換の時に 1 回だけ作ります。変換の道具を新しくして作り直しても、<strong>同じ原稿から違う列ができたら、公開しません</strong>。列が 1 文字ずれると、全読者のしおりがずれるからです。</p>
+    <p>数え方がそろいました。これで、場所を言葉にできます。</p>
+    <p class="doc-only"><small>設計で効くところ：数え方の全部の行は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> の 4.2 節（DT-POS-001）と <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0014-canonical-text-and-block-boundaries.md">ADR-0014</a>。</small></p>
+  </section>
+
+  <section class="s" id="anchor">
+    <h2>一番大きな決定：場所を、画面ではなく文字で覚える</h2>
+    <p>友だちに本の場所を教えるなら、「あの段落の、『岸』のところ」と言うでしょう。設計も同じことをします。読んだ所を、<a class="t" href="#g-anchor">Anchor</a>（いかり）という小さな記録で持ちます。</p>
+    <table>
+      <tr><th>入れるもの</th><th>例</th><th>なぜ要るか</th></tr>
+      <tr><td>内容のバージョン</td><td>1</td><td>本は直されるから</td></tr>
+      <tr><td>段落の ID</td><td>3 番</td><td>前の段落が増えても、ずれない</td></tr>
+      <tr><td>段落の中の何文字目か</td><td>13</td><td>1 文字まで決まる</td></tr>
+      <tr><td>前後の 16 文字</td><td>「…向こう」「岸の鐘を…」</td><td>合っているかを確かめる</td></tr>
+    </table>
+    <p><strong>画面のページ番号は、どこにも保存しません。</strong>本を開くたびに、「この文字を含むページはどれか」を、その端末の文字の大きさで計算します。</p>
+    <p>もう 1 つ、大事な決まりがあります。位置を書き換えるのは、<strong>読者がめくった時や移った時だけ</strong>です。文字を大きくしただけでは、書き換えません。理由は、次の例で見えます。</p>
+    <div class="callout key"><span class="label">ここまでの答え</span><p>同じ行から読めるのは、2 台が「同じ画面」を持つからではありません。<strong>同じ文字を覚えていて、それぞれがその文字を探すから</strong>です。だから約束は「その文字を含む行が画面に出る」まで。画面の同じ高さに出るとは限りません。</p></div>
+    <p>引き受けたこともあります。文字の列が土台なので、変換の誤りは全読者に響きます。本が直されて文が消えれば、行き先をなくすメモも出ます。</p>
+    <aside class="crosslink doc-only">
+      <p class="crosslink-h">ほかの題材では</p>
+      <ul>
+        <li><a href="../../../notion/docs/primer/index.html#conflicts">Notion</a>：ブロックの位置を「3 番目」でなく、前後のブロックの ID で指す。番号より中身を指すほうがずれない、という同じ考え方</li>
+      </ul>
+    </aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md">ADR-0002</a>、記録の形は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> の 3.3 節。</small></p>
+  </section>
+
+  <section class="s" id="anchor-example">
+    <h2>例：「岸」を、大きな文字の端末で探す</h2>
+    <p>この設計のために書いた短い話「渡し船」で試します。朝、1 行 14 字の端末でめくると、画面の先頭が「岸」になりました。覚えるのは「3 番の段落の、13 文字目の後ろ」です。0 から数えるので、本の頭からは 39 番の文字です。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左は 1 行 14 字の画面で、先頭の文字が岸。右は 1 行 9 字の画面で、船頭は櫂を膝に置、から始まり、2 行目の 6 文字目に岸がある。どちらも覚えている文字は 39 番の岸">
+        <text x="200" y="32" class="v-mid v-strong">朝：1 行 14 字</text>
+        <rect x="70" y="46" width="260" height="160" rx="8" class="v-box"/>
+        <text x="92" y="80"><tspan class="v-accent v-strong">岸</tspan>の鐘を数えていた。</text>
+        <text x="92" y="112">　七つ目の鐘が鳴ったとき、霧</text>
+        <text x="92" y="144">の中に小さな灯がともった。</text>
+        <text x="600" y="32" class="v-mid v-strong">夜：1 行 9 字の大きな文字</text>
+        <rect x="490" y="46" width="220" height="160" rx="8" class="v-box"/>
+        <text x="516" y="80">　船頭は櫂を膝に置</text>
+        <text x="516" y="112">き、向こう<tspan class="v-accent v-strong">岸</tspan>の鐘を</text>
+        <text x="516" y="144">数えていた。</text>
+        <text x="516" y="176">　七つ目の鐘が鳴っ</text>
+        <line x1="338" y1="112" x2="482" y2="112" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="410" y="100" class="v-mid v-label">39 番の文字</text>
+        <text x="200" y="232" class="v-mid v-label">画面の先頭は 39 番</text>
+        <text x="600" y="232" class="v-mid v-label">画面の先頭は 26 番。岸は 2 行目</text>
+      </svg>
+      <figcaption>同じ「岸」が、朝は 1 行目の頭、夜は 2 行目の途中に出る</figcaption>
+    </figure>
+    <div class="stepper"><ol>
+      <li>夜の端末が「3 番の段落、13」を受け取ります。3 番の段落は 26 番の文字から始まるので、<code>26 + 13 = 39</code>。</li>
+      <li>自分の文字の大きさで組んだページの表を見ます。39 番を含むのは、26 番から始まる 2 画面目です。</li>
+      <li>その画面を出します。「岸」は 2 行目にあります。</li>
+      <li>ここで、画面の先頭の 26 を保存し直しては<strong>いけません</strong>。朝の端末へ戻った時、13 文字前から始まってしまうからです。</li>
+    </ol></div>
+    <p>大きさを変えるたびに先頭を保存すると、位置は少しずつ前へずれていきます。だから「見た目を変えただけでは、位置を書き換えない」のです。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">大きな文字にして「岸」が 2 行目に出ました。1 回もめくらずに、文字を元の大きさに戻します。どうなりますか。</p>
+      <div class="opts">
+        <button type="button">26 番の「船」から始まる画面になる</button>
+        <button type="button">39 番の「岸」から始まる画面に戻る</button>
+        <button type="button">前に大きくした分だけ先へ進む</button>
+      </div>
+      <div class="why">めくっていないので、覚えている文字は 39 番の「岸」のままです。何度大きさを変えても、ずれはたまりません。</div>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：この例の全部の値は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> の 5.2 節、もっと長い例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> の 4.5 節。</small></p>
+  </section>
+
+  <section class="s" id="line-breaking">
+    <h2>日本語の行は、どこで切ってもよいわけではない</h2>
+    <p>「39 番を含むページ」を知るには、文字を行に並べる計算が要ります。この計算を<a class="t" href="#g-typeset">組版</a>と呼びます。1 行 14 字なら 14 字ごとに切ればよさそうですが、日本語には決まりがあります。</p>
+    <div class="compare">
+      <div class="bad"><span class="label">14 字で切ると</span><p>落ちる少し前だった。風が強く<br>、坂の途中で</p></div>
+      <div class="good"><span class="label">決まりに従うと</span><p>落ちる少し前だった。風が強<br>く、坂の途中で</p></div>
+    </div>
+    <p>行の頭に「、」や「。」を置かない決まりを、<a class="t" href="#g-kinsoku">禁則</a>と言います。「、」だけを次の行へ送れないので、「く」も一緒に送ります。すると 1 字分の空きが余ります。それを、文字と文字の間 11 か所に少しずつ配り、行の端をそろえます。</p>
+    <p>ほかにも、こんな決まりがあります。</p>
+    <ul>
+      <li><strong>ルビ</strong>：<ruby>灯台守<rt>とうだいもり</rt></ruby>の読みは 6 字。半分の大きさなので、親の 3 字にちょうど乗ります。<ruby>岬<rt>みさき</rt></ruby>は 1 字に 3 字なので、両隣へ少しはみ出します。</li>
+      <li><strong>縦書き</strong>：文字は上から下へ、行は右から左へ進みます。「12冊」の「12」は、横に並べて 1 字分の場所に入れます。</li>
+    </ul>
+    <p>どの決まりも、1 か所の判断が違うと、その後ろの行が全部ずれます。では、端末ごとに判断が違ったらどうなるでしょう。</p>
+    <p class="doc-only"><small>設計で効くところ：禁則・空きの配り方・ルビの決定表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/typesetting-engine.md">typesetting-engine.md</a> の 4 節。公開の資料 JLReq を土台にし、日本産業規格の JIS X 4051 との違いは未検証です。</small></p>
+  </section>
+
+  <section class="s" id="same-line">
+    <h2>どの端末でも、同じ計算が同じ答えになるように</h2>
+    <p>スマートフォンの OS にも、ブラウザにも、文字を並べる部品はあります。借りれば楽です。でも、OS の部品は更新で動きが変わり、縦書きやルビの扱いも製品ごとに違います。作者がプレビューで確かめた行が、読者の端末で違う行になります。</p>
+    <p>そこで、組版の部品を自分たちで 1 つだけ作り、どの端末にも同じものを入れます。そして、答えがずれる原因を消します。</p>
+    <table>
+      <tr><th>ずれる原因</th><th>設計の答え</th></tr>
+      <tr><td>小数の計算の、最後の桁</td><td>小数を使わない。1/64 ピクセルを 1 とする整数で計算する</td></tr>
+      <tr><td>端末ごとに違う書体</td><td>本文の書体をアプリに入れて配る</td></tr>
+      <tr><td>時計や乱数、OS の設定</td><td>計算の中で読まない</td></tr>
+    </table>
+    <p>同じ本・同じ画面の大きさ・同じ設定なら、どの端末でも行の切れ目が同じになります。目標は、4 つの環境で座標の差 0 です。</p>
+    <p>では、アプリのバージョンが古い端末では？ 計算の部品が違うので、行の切れ目が変わることはあります。それでも<strong>続きは同じ文字から読めます</strong>。位置を、行ではなく文字で持っているからです。組版と位置を分けておくと、片方が変わっても、もう片方は壊れません。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0003-typesetting-engine.md">ADR-0003</a>、使う部品の一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>。速さは <code>typeset-poc</code> で測る前で、まだ見込みです。</small></p>
+  </section>
+
+  <section class="s" id="revision">
+    <h2>本が直されたら、続きはどこへ行くのか</h2>
+    <p>電子の本は、買った後に直されます。「渡し船」の作者が、2 番の段落に「いちばん」の 4 文字を足しました。「朝の渡し船は」が「朝いちばんの渡し船は」になります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="前の内容の 0 から 5 番は同じ番号へ写る。新しい内容の 6 から 9 番に、いちばんの 4 文字が入る。前の 6 から 74 番は、新しい 10 から 78 番へ写る。39 番の岸は 43 番になる">
+        <text x="40" y="34" class="v-strong">前の内容</text>
+        <rect x="40" y="46" width="100" height="44" rx="6" class="v-box"/><text x="90" y="73" class="v-mid">0〜5</text>
+        <rect x="150" y="46" width="500" height="44" rx="6" class="v-box v-accent"/><text x="230" y="73" class="v-mid">6〜74</text>
+        <text x="420" y="73" class="v-mid v-strong">39「岸」</text>
+        <text x="40" y="226" class="v-strong">新しい内容</text>
+        <rect x="40" y="160" width="100" height="44" rx="6" class="v-box"/><text x="90" y="187" class="v-mid">0〜5</text>
+        <rect x="150" y="160" width="110" height="44" rx="6" class="v-box v-warn"/><text x="205" y="187" class="v-mid">いちばん</text>
+        <rect x="270" y="160" width="500" height="44" rx="6" class="v-box v-accent"/><text x="350" y="187" class="v-mid">10〜78</text>
+        <text x="540" y="187" class="v-mid v-strong">43「岸」</text>
+        <line x1="90" y1="94" x2="90" y2="156" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="420" y1="94" x2="538" y2="156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        <text x="520" y="120">4 つ後ろへ</text>
+      </svg>
+      <figcaption>「どこが同じで、どこが増えたか」の表があれば、39 から 43 を計算できる</figcaption>
+    </figure>
+    <p>この表を<a class="t" href="#g-revmap">対応表</a>と呼びます。変換の時に作り、直した本と一緒に配ります。指した文が残っていれば簡単です。消えていたら、結果は次の 4 つに分かれます。</p>
+    <table>
+      <tr><th>結果</th><th>いつ</th><th>読者から見ると</th></tr>
+      <tr><td>そのまま</td><td>文が残っている</td><td>同じ文から読める</td></tr>
+      <tr><td>移った</td><td>段落が別の所へ動いた</td><td>線は、動いた先に付く</td></tr>
+      <tr><td>近い所</td><td>文の一部が消えた</td><td>残った部分、または少し手前</td></tr>
+      <tr><td>行き先なし</td><td>線を引いた文が、ほぼ消えた</td><td>「行き先のないメモ」に、元の文と一緒に残る</td></tr>
+    </table>
+    <p>続きの位置は、迷ったら<strong>手前</strong>を選びます。少し読み返すだけで済み、1 文字も飛ばさないからです。目標は、小さな訂正で「そのまま」か「移った」が 99.5% 以上。<strong>行き先なしは 0 にできません</strong>。だから黙って消さず、読者に見せます。</p>
+    <div class="quiz" data-answer="3">
+      <p class="q">線を引いた文を、作者が丸ごと別の文に書き換えました。その線はどうなりますか。</p>
+      <div class="opts">
+        <button type="button">新しく書かれた文に、同じ長さの線が付く</button>
+        <button type="button">合う文がないので、線の記録ごと消える</button>
+        <button type="button">元の文と一緒に、別の一覧に残る</button>
+      </div>
+      <div class="why">違う文に線を付けると、読者が選んでいない文に印が付きます。消すと、読者のものを黙って失わせます。設計は「行き先のないメモ」に元の文と残し、作者が文を戻せば線も戻ります。</div>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：4 つの段の決定表と、作者が 4 か所を直す長い例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> の 4.4 節と 4.6 節。小さな訂正は自動で届き、大きな変更は読者が選びます（P2、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0049-revision-kind-from-measured-diff.md">ADR-0049</a>）。</small></p>
+  </section>
+
+  <section class="s" id="two-devices">
+    <h2>2 台の位置が違ったら、どちらから読むのか</h2>
+    <p>今度は、本ではなく端末の話です。地下鉄では電子ペーパー、居間ではスマートフォン。電子ペーパーは地下でつながらず、時計も 3 日進んでいます。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="20 時 30 分にスマートフォンが 48,210 を送る。21 時 10 分に電子ペーパーがつながらないまま 52,900 で閉じる。22 時 40 分にスマートフォンが読み返して 48,900 で閉じる。23 時に電子ペーパーがつながり、6,600 秒前に 52,900 を読んだと送る。サーバーは 21 時 10 分と計算し、続きは 48,900、いちばん先は 52,900 とする">
+        <text x="20" y="67" class="v-label">スマホ</text>
+        <text x="20" y="147" class="v-label">電子ペーパー</text>
+        <text x="20" y="237" class="v-label">サーバー</text>
+        <g data-step>
+          <rect x="120" y="40" width="130" height="56" rx="6" class="v-box v-accent"/><text x="185" y="64" class="v-mid">20:30</text><text x="185" y="84" class="v-mid">48,210</text>
+        </g>
+        <g data-step>
+          <rect x="270" y="120" width="130" height="56" rx="6" class="v-box v-warn"/><text x="335" y="144" class="v-mid">21:10（圏外）</text><text x="335" y="164" class="v-mid">52,900</text>
+        </g>
+        <g data-step>
+          <rect x="430" y="40" width="130" height="56" rx="6" class="v-box v-accent"/><text x="495" y="64" class="v-mid">22:40 読み返し</text><text x="495" y="84" class="v-mid">48,900</text>
+        </g>
+        <g data-step>
+          <rect x="590" y="120" width="180" height="56" rx="6" class="v-box v-warn"/><text x="680" y="144" class="v-mid">23:00 につながる</text><text x="680" y="164" class="v-mid">「6,600 秒前に 52,900」</text>
+          <line x1="680" y1="180" x2="680" y2="206" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step>
+          <rect x="120" y="210" width="280" height="56" rx="6" class="v-box v-ok"/><text x="260" y="234" class="v-mid">続き：48,900（22:40 が最新）</text><text x="260" y="254" class="v-mid">いちばん先：52,900</text>
+          <rect x="590" y="210" width="180" height="56" rx="6" class="v-box"/><text x="680" y="234" class="v-mid">23:00 − 6,600 秒</text><text x="680" y="254" class="v-mid">＝ 21:10</text>
+          <line x1="586" y1="238" x2="404" y2="238" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+      </svg>
+      <ol class="viz-cap">
+        <li>スマートフォンで読み、閉じる。位置はすぐに送られる</li>
+        <li>地下鉄で続きを読む。つながらないので、サーバーは知らない</li>
+        <li>居間で、少し戻って読み返す。送られる</li>
+        <li>電子ペーパーがつながる。時計の時刻ではなく「何秒前か」を送る</li>
+        <li>サーバーが読んだ時刻を計算する。後から届いても、読んだのは先だと分かる</li>
+      </ol>
+      <figcaption>届いた順ではなく、読んだ順で決める。端末の時計の 3 日のずれも入らない</figcaption>
+    </figure>
+    <p>「大きいほうを残す」では、読み返す人がいつも先へ飛ばされます。「後に届いたほうを残す」では、地下鉄の古い記録が勝ちます。そこで 2 つに分けました。<strong><a class="t" href="#g-resume">最後に読んだ所</a></strong>へは自動で移り、<strong><a class="t" href="#g-furthest">いちばん先</a></strong>はボタンを押した時だけ移ります（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <p>自動で移るのは、開いてすぐに答えが届き、まだめくっていない時だけです。その端末に送っていない記録があれば、勝手に移らず「移りますか」と聞きます。</p>
+    <div class="callout warn"><span class="label">限り</span><p>位置は、本を閉じた時や画面を消した時にすぐ送ります。<strong>開いたまま置いた端末の位置は、スマートフォンで最大 30 秒、電子ペーパーで最大 10 分古いことがあります。</strong>つながらない端末の続きは、つながるまで届きません。端末を再起動して、いつ読んだか分からなくなった時は、どちらから続けるかを聞きます。</p></div>
+    <div class="quiz" data-answer="1">
+      <p class="q">この後、読者がスマートフォンで本を開きます。どこが出ますか。</p>
+      <div class="opts">
+        <button type="button">48,900。先へ移るボタンも選べる</button>
+        <button type="button">52,900。いちばん先まで読んだから</button>
+        <button type="button">52,900。後から届いた記録だから</button>
+      </div>
+      <div class="why">最後に読んだのは、22:40 の 48,900 です。52,900 は「いちばん先」としてボタンで選べます。大きさでも、届いた順でもなく、読んだ時刻で決めます。</div>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md">ADR-0004</a>、開いた時の 9 行の決定表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">library-and-sync.md</a> の 4.5 節、この例は 4.6 節。</small></p>
+  </section>
+
+  <section class="s" id="notes">
+    <h2>メモは、どちらも捨てない</h2>
+    <p>位置は 1 つ選べば済みました。メモはそうはいきません。「伏線？」というメモを、2 台で別々に書き直したとします。</p>
+    <ul>
+      <li>スマートフォン、21:00：「伏線？ 第 2 章と同じ言い方」</li>
+      <li>電子ペーパー、20:40：「犯人の名前の伏線」（圏外で書き、22:00 に届く）</li>
+    </ul>
+    <p>位置のように新しいほうだけを残すと、20:40 に考えたことが黙って消えます。設計は、21:00 のほうを本文にし、もう一方を「別の端末で書いたメモ」として<strong>隣に残します</strong>。選ぶのは読者です。</p>
+    <table>
+      <tr><th>2 台でしたこと</th><th>結果</th></tr>
+      <tr><td>それぞれ、しおりを足した</td><td>両方残る</td></tr>
+      <tr><td>線の色を、別の色に変えた</td><td>後から変えたほう</td></tr>
+      <tr><td>メモの本文を、別々に直した</td><td>両方残す</td></tr>
+      <tr><td>片方で消し、片方で直した</td><td>直したほうが残る</td></tr>
+    </table>
+    <p>どの行も、<strong>迷ったら、残るほう</strong>を選んでいます。余分なメモは後で消せますが、消えたメモは戻せません。圏外で書いたものは端末にたまり、つながった時に送られます。</p>
+    <aside class="crosslink doc-only">
+      <p class="crosslink-h">ほかの題材では</p>
+      <ul>
+        <li><a href="../../../dropbox/docs/primer/index.html#conflicts">Dropbox</a>：同じファイルを 2 台で直したら、片方を競合のコピーとして残す。「削除より変更」も同じ</li>
+        <li><a href="../../../linear/docs/primer/index.html#conflicts">Linear</a>：項目の種類ごとに、後勝ちか集合かを決める。どの項目も 1 つの規則にはしない</li>
+      </ul>
+    </aside>
+    <p class="doc-only"><small>設計で効くところ：全部の行（DT-ANNOT）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">library-and-sync.md</a> の 5.2 節、例の続きは 5.3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0041-annotation-merge-by-base-revision.md">ADR-0041</a>。</small></p>
+  </section>
+
+  <section class="s" id="package">
+    <h2>原稿が本になるまで：文を 1 つも落とさない</h2>
+    <p>ここからは、本を作って渡す側です。作者は、原稿を EPUB や Word などのファイルで送ってきます。<a class="t" href="#g-epub">EPUB</a> は電子書籍の公開の規格で、中身は Web ページに近いものです。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 190" role="img" aria-label="原稿を、ネットワークにつながらない部屋で開いて変換し、文字の数を照らし合わせ、暗号化と署名をして、部分ごとに配る">
+        <rect x="20" y="60" width="130" height="56" rx="6" class="v-box"/><text x="85" y="84" class="v-mid">原稿</text><text x="85" y="104" class="v-mid">EPUB・Word</text>
+        <rect x="190" y="60" width="170" height="56" rx="6" class="v-box v-warn"/><text x="275" y="84" class="v-mid">オフラインの部屋で</text><text x="275" y="104" class="v-mid">開いて変換</text>
+        <rect x="400" y="60" width="160" height="56" rx="6" class="v-box v-accent"/><text x="480" y="84" class="v-mid">文字の数を</text><text x="480" y="104" class="v-mid">照らし合わせる</text>
+        <rect x="600" y="60" width="180" height="56" rx="6" class="v-box v-ok"/><text x="690" y="84" class="v-mid">暗号化と署名をして</text><text x="690" y="104" class="v-mid">部分ごとに配る</text>
+        <line x1="154" y1="88" x2="186" y2="88" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="364" y1="88" x2="396" y2="88" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="564" y1="88" x2="596" y2="88" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="480" y="150" class="v-mid v-label">1 文字でも合わなければ、ここで止まる</text>
+      </svg>
+      <figcaption>原稿を開く部屋には、暗号の鍵を置かない</figcaption>
+    </figure>
+    <p>原稿は<strong>知らない人が作ったファイル</strong>です。壊すために作られたものかもしれません。だから、外につながらない使い捨ての部屋で、大きさと時間の上限を決めて開きます。</p>
+    <p>変換でいちばん怖いのは、文が静かに抜けることです。気付くのは、買って読んだ人だけです。そこで、原稿の文字を帳簿のように数えます。原稿の 123,480 字は、本文 118,900、ルビなどの印に移したもの 3,100、空白など理由の付いたもの 1,480。<strong>足して元の数に合わなければ、公開しません。</strong></p>
+    <p>できた本は、章や画像の部分に分けて配ります。全部を受け取る前に最初の章を読み始められ、直しも、変わった部分だけで済みます。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0005-book-package-and-conversion.md">ADR-0005</a>、文字の帳簿は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/book-package-and-conversion.md">book-package-and-conversion.md</a> と <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0024-book-ir-and-dropped-text-ledger.md">ADR-0024</a>。PDF の原稿は受けません。文字の順とルビを確かに取り出せないからです。</small></p>
+  </section>
+
+  <section class="s" id="manga">
+    <h2>漫画：文字を数えられない本</h2>
+    <p>日本の電子書籍の市場は、2025 年度に 6,846 億円。そのうち約 88% がコミックです。漫画はページの絵が 1 枚ずつ決まっていて、文字の大きさを変えることはありません。では、場所は簡単でしょうか。</p>
+    <p>位置は確かに簡単です。1 ページを 1 文字と数えるので、同じ仕組みで「このページ」と指せます。難しいのは<a class="t" href="#g-spread">見開き</a>です。タブレットを横にすると、右と左の 2 ページが並びます。2 ページにまたがる大きな絵が、ずれて組まれたら台無しです。</p>
+    <div class="compare">
+      <div class="bad"><span class="label">偶数と奇数で組むと</span><p>途中に広告が 1 枚入っただけで、その後ろの組が全部 1 つずれる。</p></div>
+      <div class="good"><span class="label">設計</span><p>ページごとに「右」「左」「中央」「1 枚で見開き」の印を、本の側に付けておく。端末は推測しない。</p></div>
+    </div>
+    <p>もう 1 つの難しさは重さです。文字の本の章は数十 KB ですが、漫画は 1 巻で約 80 MB あります。速くめくると、画像が追いつきません。そこで、とても小さな絵を先にまとめて配っておき、<strong>白い画面の代わりにぼんやりした絵</strong>を出します。遅めの回線（10 Mbps）の計算では、開いて約 1.1 秒でその絵、約 1.4 秒で本来の画質になります。まだ計算だけで、測ってはいません。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0009-fixed-layout-and-manga.md">ADR-0009</a>、広告が入った時の例と画像の先読みは <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/fixed-layout-and-manga.md">fixed-layout-and-manga.md</a>。市場の数の出典は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/intent.md">intent.md</a>。</small></p>
+  </section>
+
+  <section class="s" id="epaper">
+    <h2>電子ペーパー：1 回の描き直しが、高い画面</h2>
+    <p><a class="t" href="#g-epaper">電子ペーパー</a>は、紙のように光を反射して見せる画面です。まぶしくなく、表示したままなら、ほとんど電気を使いません。その代わり、描き直しが遅く、前のページの跡がうっすら残ります。</p>
+    <table>
+      <tr><th>描き直し方</th><th>見た目</th><th>使う場面</th></tr>
+      <tr><td>全体をきれいに</td><td>一度ちらつく。跡が消える</td><td>跡がたまった時</td></tr>
+      <tr><td>全体をふつうに</td><td>少し跡が残る</td><td>毎回のページめくり</td></tr>
+      <tr><td>一部を速く</td><td>白と黒だけ</td><td>線を引いている間</td></tr>
+    </table>
+    <p>毎回きれいに描くと、めくるたびにちらついて待たされます。まったくしないと、跡で読みにくくなります。設計は、<strong>跡のたまり具合を数え、ふつうのめくり 10 回分で 1 回だけきれいに描きます。</strong>見込みは、ふつうが約 0.44 秒、きれいが約 0.74 秒です。</p>
+    <p>この端末では、滑らかに動く画面や、くるくる回る印は使いません。動かすたびに跡と電気の無駄が増えるからです。スマートフォンで良い見せ方が、ここでは悪い見せ方になります。</p>
+    <p>それでも、続きの位置は同じ「岸」です。<strong>画面の性質が違っても、覚えるものを文字にしておけば、仕組みは 1 つで済みます。</strong></p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0010-epaper-rendering.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0037-refresh-plan-and-ghost-budget.md">ADR-0037</a>、時間の内訳は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/epaper.md">epaper.md</a>。めくりの時間の目標は、部分と全体の描き直しで分けます（P21）。実機では測っていません。</small></p>
+  </section>
+
+  <section class="s" id="licence">
+    <h2>買った本は、サーバーが止まっても開ける</h2>
+    <p>電波のない山小屋で、買った本を開きます。毎回サーバーに「この人は買いましたか」と聞く作りなら、開けません。サービスが止まった日も同じです。</p>
+    <p>そこで、開く許可を先に端末へ渡しておきます。この許可を<a class="t" href="#g-licence">ライセンス</a>と呼びます。本は暗号化して配り、鍵を入れ子にします。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 170" role="img" aria-label="端末の鍵がライセンスの中の本の鍵を開き、本の鍵が部分の鍵を開き、部分の鍵が章や画像を開く">
+        <rect x="20" y="50" width="160" height="56" rx="6" class="v-box v-warn"/><text x="100" y="74" class="v-mid">端末の鍵</text><text x="100" y="94" class="v-mid v-label">端末の外へ出ない</text>
+        <rect x="220" y="50" width="160" height="56" rx="6" class="v-box v-accent"/><text x="300" y="74" class="v-mid">本の鍵</text><text x="300" y="94" class="v-mid v-label">ライセンスの中</text>
+        <rect x="420" y="50" width="160" height="56" rx="6" class="v-box v-ok"/><text x="500" y="74" class="v-mid">部分の鍵</text><text x="500" y="94" class="v-mid v-label">本のファイルの中</text>
+        <rect x="620" y="50" width="160" height="56" rx="6" class="v-box"/><text x="700" y="74" class="v-mid">章や画像</text><text x="700" y="94" class="v-mid v-label">暗号化したもの</text>
+        <line x1="184" y1="78" x2="216" y2="78" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="384" y1="78" x2="416" y2="78" class="v-line" marker-end="url(#v-arrow)"/>
+        <line x1="584" y1="78" x2="616" y2="78" class="v-line" marker-end="url(#v-arrow)"/>
+        <text x="400" y="146" class="v-mid v-label">矢印は「これがあれば、次が開く」</text>
+      </svg>
+      <figcaption>人気の新刊は、暗号化した本を前もって配り、発売の時刻に小さな許可だけを渡す</figcaption>
+    </figure>
+    <p><strong>買った本の許可には、期限を付けません。</strong>読み放題で借りた本だけは、最後に確かめてから 30 日です。会員をやめたことを、いつかは知る必要があるからです。</p>
+    <div class="callout warn"><span class="label">限り</span><p>期限がないということは、<strong>なくした端末がつながらない間、買った本はそこで読めたまま</strong>だということです。画面を写す行為も防げません。守る目標は「ふつうの使い方で、買っていない人に渡らないこと」までです。作者は、保護なしで売ることも選べます。</p></div>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0006-licence-and-rights-protection.md">ADR-0006</a>、発売の瞬間は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/licensing-and-protection.md">licensing-and-protection.md</a>。端末は 10 台までです（P1）。既定は保護ありです（P5）。保護の法的な扱いは法務の確認待ち（L2）です。</small></p>
+  </section>
+
+  <section class="s" id="withdrawal">
+    <h2>「売らない」と「読ませない」は、別のボタン</h2>
+    <p>作者が「この本の販売をやめます」と言いました。昨日買った人の本は、どうなるべきでしょうか。</p>
+    <p>「公開／非公開」のスイッチ 1 つで作ると、販売をやめた瞬間に、買った人の本まで開けなくなります。本家でも 2009 年に、権利のない本を読者の端末から消し、後に一方的な削除をしないと約束したと報じられています（二次の資料）。設計は、理由ごとに 3 つを別々に決めます。</p>
+    <table>
+      <tr><th>理由</th><th>販売</th><th>買った人が読む</th><th>もう一度受け取る</th></tr>
+      <tr><td>作者が販売をやめる</td><td>止める</td><td>読める</td><td>できる</td></tr>
+      <tr><td>侵害の申し立てがあった</td><td>止める</td><td>読める</td><td>結論まで止める</td></tr>
+      <tr><td>侵害が確か、裁判所の命令</td><td>止める</td><td>決まった範囲だけ止める（L14）</td><td>止める</td></tr>
+      <tr><td>文の抜けなど、重い欠陥</td><td>止める</td><td>読める。直したものを届ける</td><td>直したものだけ</td></tr>
+      <tr><td>返金した</td><td>—</td><td>その人だけ止める</td><td>止める</td></tr>
+    </table>
+    <p>「止める」は<strong>開けない状態にすること</strong>で、ファイルを黙って消すことではありません。本棚には、本の名前、理由、日付、返金の案内が残ります。メモは読者のものなので、いつでも書き出せます。買った人の利用を止めたら、全額を返します（P9）。法務の結論で見直します。</p>
+    <p>人は番号を打ち間違えます。買った人 45 人の本を止めるつもりで、3,200 人の本を選んだ例では、4 人が承認してしまいました。それでも、裁判所の命令でなければ<strong>効くまで 24 時間待つ</strong>ので、その間に見つかり、影響は 0 で取り消せます。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">ある本に「私の作品の盗用だ」という申し立てが届き、形も対象も確かめられました。結論はまだです。設計はどうしますか。</p>
+      <div class="opts">
+        <button type="button">販売も、買った人の利用も、すぐに止める</button>
+        <button type="button">販売を止め、買った人には読み続けてもらう</button>
+        <button type="button">結論が出るまで、販売もそのまま続ける</button>
+      </div>
+      <div class="why">申し立ては、まだ結論ではありません。新しい害は販売の停止で減らし、買った人から取り上げるのは結論の後にします。その代わり、申し立てた人には「まだ読まれている」という不満が残ります。</div>
+    </div>
+    <aside class="crosslink doc-only">
+      <p class="crosslink-h">ほかの題材では</p>
+      <ul>
+        <li><a href="../../../app-store/docs/primer/index.html#stop-levels">App Store</a>：ストアで止める段と、入れた端末で止める段の間に線を引く。線の右では承認する人を増やす</li>
+      </ul>
+    </aside>
+    <p class="doc-only"><small>設計で効くところ：全部の行は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0007-revision-and-withdrawal.md">ADR-0007</a>、承認と待ちは <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0051-withdrawal-approval-wait-and-limits.md">ADR-0051</a>、番号を取り違えた例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/revisions-and-withdrawals.md">revisions-and-withdrawals.md</a>。</small></p>
+  </section>
+
+  <section class="s" id="payout">
+    <h2>読み放題：1 人の会費を、読んだ作品に分ける</h2>
+    <p>月 980 円の読み放題があります。小説を 300 ページ、漫画を 200 枚読んだ月、その会費は誰のものになるでしょう。</p>
+    <p>まず「ページ」をそろえます。画面のページは文字の大きさで増えるので、使えません。文字の量で区切った<a class="t" href="#g-stdpage">標準ページ</a>を使います。500 字ほどで 1 ページです。同じ人が同じページを読み返しても、数えるのは生涯で 1 回です。</p>
+    <p>次に分け方です。税を除いた 891 円の半分、445 円を作者へ回すとします。3 人の会員で計算します。</p>
+    <table>
+      <tr><th>会員</th><th>読んだ量</th><th>その人の枠</th><th>小説 A へ</th><th>漫画 B へ</th></tr>
+      <tr><td>1</td><td>A 300、B 100</td><td>445 + 222 = 667 円</td><td>500 円</td><td>167 円</td></tr>
+      <tr><td>2</td><td>読まなかった</td><td>なし（445 円は 2 人へ）</td><td>—</td><td>—</td></tr>
+      <tr><td>3</td><td>A 100</td><td>445 + 222 = 667 円</td><td>667 円</td><td>0 円</td></tr>
+    </table>
+    <p>漫画は 1 枚を 0.5 と数えるので、200 枚で 100 です。読まなかった人の 445 円は、読んだ 2 人の枠に 222 円ずつ足します。<code>1,167 + 167 + 残り 1 円 = 1,335 = 445 × 3</code>。1 円も消えず、残りは翌月へ回します。</p>
+    <p>全員の会費を 1 つの大きな袋に入れ、読まれた量で分ける方法もあります。本家はこの形です。分かりやすい一方、<strong>機械で大量にめくる人が、ほかの会員の会費まで動かせます</strong>。会員ごとに分ければ、1 人が動かせる額は、その人の枠で止まります。</p>
+    <div class="quiz" data-answer="1">
+      <p class="q">会員 3 が、機械で小説 A を 10 万ページめくりました。会員 3 から A に行く額はいくらになりますか。</p>
+      <div class="opts">
+        <button type="button">667 円のまま</button>
+        <button type="button">約 1,335 円</button>
+        <button type="button">約 66 万円</button>
+      </div>
+      <div class="why">会員 3 の枠は 667 円で、読んだ量では増えません。不正を後から見つける前に、計算の形そのものが上限になっています。</div>
+    </div>
+    <aside class="crosslink doc-only">
+      <p class="crosslink-h">ほかの題材では</p>
+      <ul>
+        <li><a href="../../../youtube/docs/primer/index.html#revenue">YouTube</a>：広告の収益を、動画の秒ごとの権利者へ分ける。余りの 1 単位を、端数の大きい順に配るのも同じ</li>
+        <li><a href="../../../stripe/docs/primer/index.html#ledger">Stripe</a>：分けた後のお金の記録。足して 0 になる仕訳だけを書き足す</li>
+      </ul>
+    </aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0008-subscription-reading-and-payout.md">ADR-0008</a>、足す分は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0059-common-share-and-unfunded-reading.md">ADR-0059</a>、計算の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/subscription-and-payouts.md">subscription-and-payouts.md</a> の 4 節。会員ごとに分けることは決まりました（P3）。50% と 0.5 は仮の値で、試算の後に見直します（P3・P4）。</small></p>
+  </section>
+
+  <section class="s" id="privacy">
+    <h2>会社は、あなたの読書をどこまで見られるのか</h2>
+    <p>続きの位置を覚え、読んだ量を数える。つまりサーバーには、誰が何をどこまで読んだかの材料が集まります。病気の本、宗教の本、転職の本。人に言わないことが見えてしまいます。設計は、置き場を目的ごとに分け、<strong>見えるものを隠さずに書きます</strong>。</p>
+    <table>
+      <tr><th>誰が</th><th>見えるもの</th><th>見えないもの</th></tr>
+      <tr><td>サポート</td><td>端末の名前と日付</td><td>読んだ本、位置、メモ</td></tr>
+      <tr><td>作者</td><td>20 人以上の合計か「20 人未満」</td><td>1 人ずつの記録</td></tr>
+      <tr><td>緊急の担当（2 人の承認、60 分）</td><td><strong>買った本と借りた本の一覧</strong></td><td>位置、メモ</td></tr>
+    </table>
+    <p>位置とメモを読む役割は、誰にも作りません。ただし、クラウドの管理者の権限を持つ人が、その役割を足すことまでは防げません。足したことが、別の場所の記録に残るだけです。</p>
+    <h3>「全部の記録を消す」を押した後</h3>
+    <p>位置は 24 時間以内にサーバーから消えます。それでも、次のものは残ります。</p>
+    <ul>
+      <li><strong>メモと線</strong>：一緒に消すと選ばなければ、残ります。</li>
+      <li><strong>「このページは数えた」という印</strong>：読み放題で読んだ本、ページ、月。消すと、読み返した時に 2 回払うことになるからです。会員をやめてから 24 か月残す案です。</li>
+      <li><strong>買った本の一覧</strong>：買った本を読むために要ります。</li>
+      <li><strong>しばらく残る写し</strong>：バックアップは 35 日。つながらない端末の中は、つながるまで。</li>
+    </ul>
+    <p>「全部消えました」とは言わず、残るものを消す画面に書きます。残してよい期間は法務の確認待ち（L9）で、まだ決まっていません。</p>
+    <p class="doc-only"><small>設計で効くところ：見える人の表と残るものの表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> の 2.1 節と 2.2 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0012-reading-history-privacy.md">ADR-0012</a>、運用者の権限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0072-operator-permissions-and-audit.md">ADR-0072</a>。</small></p>
+  </section>
+
+  <section class="s" id="data-model">
+    <h2>データモデルの読み方</h2>
+    <p>サーバーの表は 96 種類あります。全部を追わず、読者から出る 2 本の枝だけを見ます。「開いてよいか」の枝と、「どこまで読んだか」の枝です。</p>
+    <pre class="mermaid">erDiagram
+  editions ||--|{ content_revisions : "内容のバージョン"
+  content_revisions ||--o{ revision_maps : "対応表"
+  entitlements }o--|| editions : "買った"
+  loans }o--|| editions : "借りた"
+  devices ||--o{ licence_entries : "端末ごとの許可"
+  licence_entries }o--|| editions : "対象の本"
+  reading_states ||--|{ reading_positions : "端末ごとの位置から計算"
+  reader_sync_states ||--o{ reading_states : "続きの番号"
+  reader_sync_states ||--o{ annotations : "続きの番号"</pre>
+    <p>読むコツは 3 つです。</p>
+    <ul>
+      <li><strong>位置は端末ごと、続きは本ごと。</strong><code>reading_positions</code> に端末ごとの位置を書き、そこから <code>reading_states</code> の「最後」と「いちばん先」を計算します。</li>
+      <li><strong>買ったと借りたは、別の表。</strong>買った記録（<code>entitlements</code>）は残します。借りた記録（<code>loans</code>）は読書の記録に近いので、終わったら消せるようにします。</li>
+      <li><strong>図にない線に意味がある。</strong>支払いのための記録は別の置き場にあり、月ごとに変わる仮の番号で書きます。位置の表とは、そのままでは結べません。</li>
+    </ul>
+    <p>「版」という語にも注意してください。<code>editions</code> は商品としての版（第 2 版など）、<code>content_revisions</code> は同じ商品の中身の直しです。</p>
+    <p class="doc-only"><small>設計で効くところ：全体の図と約束は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> の 4 節と 6 節、借りた本を分けた理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0048-loans-separate-and-erasable.md">ADR-0048</a>。図は主な表だけです。読者のサインインと回復は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/reader-accounts.md">reader-accounts.md</a> にあります。</small></p>
+  </section>
+
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>見た目ではなく、中身で場所を覚える。そして、読者のものを黙って消さない。その 2 つの手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「止める」を 1 つの言葉で済ませず、理由と、誰に響くかで表にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0007-revision-and-withdrawal.md">ADR-0007</a>）</li>
+        <li>「消えました」と言う前に、残るものを数えて、消す画面に書きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0012-reading-history-privacy.md">ADR-0012</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>保存するのは、計算し直せない事実だけにします。ページ番号は計算の結果なので保存しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md">ADR-0002</a>）</li>
+        <li>不正の上限を、検出でなく計算の形で作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0059-common-share-and-unfunded-reading.md">ADR-0059</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>組版の正解を、画像でなく座標の表で持ち、差 0 で比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0003-typesetting-engine.md">ADR-0003</a>）</li>
+        <li>同じ記録を、順を入れ替えて送っても、結果が同じかを試します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/quality.md">quality.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>強い操作には、人数の表示、承認、待ち時間を付け、戻す手順を先に書きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/runbooks/mistaken-withdrawal.md">runbooks/mistaken-withdrawal.md</a>）</li>
+        <li>変換の誤りは全読者に響くので、少しずつ広げて止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/runbooks/bad-conversion-rollout.md">runbooks/bad-conversion-rollout.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>任せないこと：買った人の利用を止める操作、組版の正解の更新、支払いの式、鍵（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/roadmap.md">roadmap.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
+        <li>止める仕組み：正解とエンジンを同じ PR で変えると、CI が止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
+        <li>「文字の大きさを変えたら、今のページの先頭を保存せよ」という頼みを、断れるかを試します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/quality.md">quality.md</a> の 3 節）</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">文字を行とページに並べる計算を、どこに書くか</p><p class="ctx">前提：縦書きとルビのある本を、スマートフォン、電子ペーパー、作者のプレビューで、同じ行に組みたい</p><div class="opts"><button>ブラウザの組版にまかせる</button><button>サーバーで改行しておく</button><button>自作のエンジンを全部で使う</button></div><div class="why"><p>この設計は「自作のエンジンを全部で使う」を選びました。自作の組版エンジンを 1 つ作り、整数の計算と同梱の書体で、どの端末でも同じ結果にする（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0003-typesetting-engine.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：日本語の組版の規則を、自分たちで書いて守り続ける。書体の分、アプリが大きくなる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>ブラウザの組版にまかせる</strong>：端末ごとに改行が違ってよく、縦書きやルビが少ないとき</li><li><strong>サーバーで改行しておく</strong>：画面の大きさと文字の大きさが、数種類に決まっているとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">2 台の端末の位置が違うとき、どちらを開くか</p><p class="ctx">前提：同じ人が 2 台で読む。地下鉄でつながらない時間があり、前の章を読み返すこともある</p><div class="opts"><button>進んだほうの位置を残す</button><button>後に届いた位置を残す</button><button>最後と、いちばん先を分ける</button></div><div class="why"><p>この設計は「最後と、いちばん先を分ける」を選びました。最後に読んだ所と、いちばん先を分けて持つ。自動で移るのは最後だけ。メモは両方残す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：端末ごとの記録を持つので、行が増える。開いた時に、移るかを聞く場面が残る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>進んだほうの位置を残す</strong>：読み返しがなく、前から 1 回だけ通して読むものを扱うとき</li><li><strong>後に届いた位置を残す</strong>：端末がいつもつながっていて、遅れて届く記録がないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">売れない理由ができた本を、どう止めるか</p><p class="ctx">前提：作者が販売をやめる、権利の侵害が確かになる、返金する。どれも「止める」だが、害が違う</p><div class="opts"><button>非公開の 1 つで止める</button><button>理由ごとの表で止める</button><button>利用は決して止めない</button></div><div class="why"><p>この設計は「理由ごとの表で止める」を選びました。理由ごとに、販売・利用・再ダウンロードを別々に決めた表で止める。止めてもファイルを黙って消さない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0007-revision-and-withdrawal.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：理由の表と承認の手順を保つ。侵害の申し立ての結論まで、買った人は読み続けられる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>非公開の 1 つで止める</strong>：無料の記事のように、買って手元に持つ人がいないとき</li><li><strong>利用は決して止めない</strong>：渡した物を後から止める命令や返金が、起こりえないとき</li></ul></div></div>
+  </section>
+  
+  <section class="s" id="decisions">
+    <h2>設計の判断の地図</h2>
+    <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。どの判断も提案の段階で、人の承認と PoC を待っています。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 1090" role="img" aria-label="本の中の場所を、何で指すか：内容のバージョン、段落の ID、段落の中の文字の番号、前後の 16 文字で指す。文字を行とページに並べる計算を、どこに書くか：自作の組版エンジンを 1 つ作り、整数の計算と同梱の書体で、どの端末でも同じ結果にする。2 台の端末の位置が違うとき、どちらを開くか：最後に読んだ所と、いちばん先を分けて持つ。自動で移るのは最後だけ。メモは両方残す。買った本を、どう守って渡すか：本を暗号化し、端末ごとの許可を渡す。買った本の許可に期限を付けず、開く時にサーバーへ聞かない。売れない理由ができた本を、どう止めるか：理由ごとに、販売・利用・再ダウンロードを別々に決めた表で止める。止めてもファイルを黙って消さない。読み放題の会費を、作者へどう分けるか：会員ごとに、その人が読んだ量で分ける。1 人が動かす額は、その人の枠を超えない" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">本の中の場所を、何で</text><text x="4" y="92" style="font-size:15px" class="dm-q">指すか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">内容のバージョン、段落の ID、段落の中</text><text x="198" y="98" style="font-size:15px">の文字の番号、前後の 16 文字で指す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 画面のページの番号</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× 全体の割合か、一定の量ごとの番号</text><text x="190" y="188" style="font-size:13px" class="dm-rej">× EPUB CFI（要素の並びで指す規格）</text><text x="190" y="205" style="font-size:13px" class="dm-rej">× 前後の文字だけで探す</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">変換が正本の文字の列を変えると、全</text><text x="532" y="97" style="font-size:14px">読者のしおりに響く。改訂で行き先を</text><text x="532" y="116" style="font-size:14px">失うメモは 0 にできない</text><line x1="0" y1="222" x2="800" y2="222" class="dm-rule"/><text x="4" y="250" style="font-size:15px" class="dm-q">文字を行とページに</text><text x="4" y="270" style="font-size:15px" class="dm-q">並べる計算を、どこに</text><text x="4" y="290" style="font-size:15px" class="dm-q">書くか</text><rect x="186" y="234" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="256" style="font-size:15px">自作の組版エンジンを 1 つ作り、整数の</text><text x="198" y="276" style="font-size:15px">計算と同梱の書体で、どの端末でも同じ</text><text x="198" y="296" style="font-size:15px">結果にする</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0003-typesetting-engine.md"><text x="494" y="322" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="352" style="font-size:13px" class="dm-rej">× ブラウザの組版（CSS）を使う</text><text x="190" y="369" style="font-size:13px" class="dm-rej">× OS の組版の部品を使う</text><text x="190" y="386" style="font-size:13px" class="dm-rej">× サーバーで前もって改行しておく</text><rect x="520" y="234" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="256" style="font-size:14px">日本語の組版の規則を、自分たちで書い</text><text x="532" y="275" style="font-size:14px">て守り続ける。書体の分、アプリが</text><text x="532" y="294" style="font-size:14px">大きくなる</text><line x1="0" y1="403" x2="800" y2="403" class="dm-rule"/><text x="4" y="431" style="font-size:15px" class="dm-q">2 台の端末の位置が</text><text x="4" y="451" style="font-size:15px" class="dm-q">違うとき、どちらを</text><text x="4" y="471" style="font-size:15px" class="dm-q">開くか</text><rect x="186" y="415" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="437" style="font-size:15px">最後に読んだ所と、いちばん先を分けて</text><text x="198" y="457" style="font-size:15px">持つ。自動で移るのは最後だけ。メモは</text><text x="198" y="477" style="font-size:15px">両方残す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md"><text x="494" y="503" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="533" style="font-size:13px" class="dm-rej">× 位置を 1 つ持ち、大きいほうを残す</text><text x="190" y="550" style="font-size:13px" class="dm-rej">× 位置を 1 つ持ち、後に届いたほうを残す</text><text x="190" y="567" style="font-size:13px" class="dm-rej">× 全部を CRDT の文書にする</text><rect x="520" y="415" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="437" style="font-size:14px">端末ごとの記録を持つので、行が増える。</text><text x="532" y="456" style="font-size:14px">開いた時に、移るかを聞く場面が残る</text><line x1="0" y1="584" x2="800" y2="584" class="dm-rule"/><text x="4" y="612" style="font-size:15px" class="dm-q">買った本を、どう守</text><text x="4" y="632" style="font-size:15px" class="dm-q">って渡すか</text><rect x="186" y="596" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="618" style="font-size:15px">本を暗号化し、端末ごとの許可を渡す。買</text><text x="198" y="638" style="font-size:15px">った本の許可に期限を付けず、開く時に</text><text x="198" y="658" style="font-size:15px">サーバーへ聞かない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0006-licence-and-rights-protection.md"><text x="494" y="684" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="714" style="font-size:13px" class="dm-rej">× 開くたびにサーバーへ問い合わせる</text><text x="190" y="731" style="font-size:13px" class="dm-rej">× 全部の作品を保護なしで配る</text><text x="190" y="748" style="font-size:13px" class="dm-rej">× 映像向けの既製の保護の製品を使う</text><rect x="520" y="596" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="618" style="font-size:14px">なくした端末がつながらない間、買った</text><text x="532" y="637" style="font-size:14px">本はその端末で読めたままになる。画面</text><text x="532" y="656" style="font-size:14px">を写す行為は防げない</text><line x1="0" y1="765" x2="800" y2="765" class="dm-rule"/><text x="4" y="793" style="font-size:15px" class="dm-q">売れない理由ができた</text><text x="4" y="813" style="font-size:15px" class="dm-q">本を、どう止めるか</text><rect x="186" y="777" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="799" style="font-size:15px">理由ごとに、販売・利用・再ダウンロード</text><text x="198" y="819" style="font-size:15px">を別々に決めた表で止める。止めても</text><text x="198" y="839" style="font-size:15px">ファイルを黙って消さない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0007-revision-and-withdrawal.md"><text x="494" y="865" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="895" style="font-size:13px" class="dm-rej">× 「非公開」の 1 つの状態で止める</text><text x="190" y="912" style="font-size:13px" class="dm-rej">× どんな理由でも、買った人の利用は止めない</text><rect x="520" y="777" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="799" style="font-size:14px">理由の表と承認の手順を保つ。侵害の</text><text x="532" y="818" style="font-size:14px">申し立ての結論まで、買った人は読み続</text><text x="532" y="837" style="font-size:14px">けられる</text><line x1="0" y1="929" x2="800" y2="929" class="dm-rule"/><text x="4" y="957" style="font-size:15px" class="dm-q">読み放題の会費を、</text><text x="4" y="977" style="font-size:15px" class="dm-q">作者へどう分けるか</text><rect x="186" y="941" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="963" style="font-size:15px">会員ごとに、その人が読んだ量で分ける。1</text><text x="198" y="983" style="font-size:15px">人が動かす額は、その人の枠を超えない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0008-subscription-reading-and-payout.md"><text x="494" y="1009" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="1039" style="font-size:13px" class="dm-rej">× 全員の会費を 1 つの基金にし、読んだ量で分ける</text><text x="190" y="1056" style="font-size:13px" class="dm-rej">× 借りた回数で分ける</text><text x="190" y="1073" style="font-size:13px" class="dm-rej">× 読んだ時間で分ける</text><rect x="520" y="941" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="963" style="font-size:14px">たくさん読む会員の 1 ページは安く</text><text x="532" y="982" style="font-size:14px">なる。作者にとって、1 ページの値段が</text><text x="532" y="1001" style="font-size:14px">1 つに決まらない</text></svg>
+      <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
+    </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>場所を画面ではなく、本文の文字で覚える。「この内容の、3 番目の段落の、13 文字目の後ろにある『岸』」と書く。どの端末も、その文字を含む行を探して画面を組み直す。文字の大きさが変わっても、指す文字は変わらない。画面の同じ高さに出る約束ではなく、本の改訂で文が消えれば、近い所へ移るか、行き先を失う。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>ページ番号や割合で場所を覚えると、いつ、なぜずれるかを説明できる</li><li>本の改訂や 2 台の端末のずれで、続きの位置とメモがどうなるかを予想できる</li><li>販売を止めることと、買った人の利用を止めることを、分けて設計できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
+  </section>
+  <!-- /generated:decisions -->
+
+  <section class="s" id="naming">
+    <h2>本家と違うところ・名前の置き換え</h2>
+    <p>本家は Amazon Kindle です。公開の文書で分かる範囲だけを確かめました。本家の形式も、道具も、コードも使いません。</p>
+    <table>
+      <tr><th>項目</th><th>本家（2026-12-23 に確認）</th><th>この設計</th></tr>
+      <tr><td>読み放題の分け方</td><td>全体で 1 つの基金</td><td>会員ごと</td></tr>
+      <tr><td>1 作品で数える上限</td><td>3,000 ページ</td><td>置かない。会員の枠が上限になる</td></tr>
+      <tr><td>本の直し</td><td>自動で届く。読者が切れる</td><td>訂正は自動、変更は読者が選ぶ（P2）</td></tr>
+      <tr><td>端末の数</td><td>本ごとに上限（数は未検証）</td><td>アカウントに登録できる台数だけ（P1）</td></tr>
+      <tr><td>後から付けた保護</td><td>前に買った人も、ファイルを受け取れなくなる</td><td>前に買った人には及ぼさない（P17）</td></tr>
+      <tr><td>PDF の原稿</td><td>9 つの言語で受ける（日本語はない）</td><td>受けない</td></tr>
+      <tr><td>読み放題と専売</td><td>作者に専売を求める</td><td>求めない</td></tr>
+    </table>
+    <p>本家が場所を中でどう持つか、組版をどう作っているか、「最後」と「いちばん先」をどう使い分けるかは、公開の文書で確かめられず<strong>未検証</strong>です。上の違いは選び方の違いで、「本家より良い」という意味ではありません。</p>
+    <p>製品名を含む識別子は <code>&lt;brand&gt;</code> に置き換えます。部品は <code>typeset-core</code>、<code>book-position</code>、<code>payout-core</code> のような、一般の言葉の名前にします。</p>
+    <p class="doc-only"><small>設計で効くところ：違いの全部の行と出典は <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/README.md">architecture/README.md</a> の 1.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">リポジトリ共通の ADR-0007</a>。</small></p>
+  </section>
+
+  <section class="s" id="glossary">
+    <h2>用語集</h2>
+    <dl class="glossary">
+      <dt id="g-reflow">リフロー</dt><dd>画面と文字の大きさに合わせて、行とページを組み直す本の形。</dd>
+      <dt id="g-fixed">固定レイアウト</dt><dd>ページの絵や配置が決まっている本の形。漫画や絵本に多い。</dd>
+      <dt id="g-canonical">正本の文字の列</dt><dd>場所を数えるために、本文の文字を 1 本に並べたもの。ルビや見た目の空きは入れない。</dd>
+      <dt id="g-anchor">Anchor</dt><dd>場所の記録。内容のバージョン、段落の ID、段落の中の番号、前後の 16 文字を持つ。</dd>
+      <dt id="g-pos">pos</dt><dd>本の頭から数えた文字の番号。計算に使うが、保存しない。</dd>
+      <dt id="g-ruby">ルビ</dt><dd>漢字の横や上に付ける、小さな読み仮名。</dd>
+      <dt id="g-typeset">組版</dt><dd>文字を行に、行をページに並べること。</dd>
+      <dt id="g-kinsoku">禁則</dt><dd>行の頭に「、」、行の終わりに「（」を置かないなどの決まり。</dd>
+      <dt id="g-revision">内容のバージョン</dt><dd>同じ商品の中身の直しごとに付く番号（<code>content_rev</code>）。商品の「第 2 版」とは別。</dd>
+      <dt id="g-revmap">対応表</dt><dd>前の内容の何番が、新しい内容の何番に当たるかを書いた表。</dd>
+      <dt id="g-resume">最後に読んだ所</dt><dd>読んだ時刻がいちばん新しい位置（<code>resume</code>）。本を開いた時に出す。</dd>
+      <dt id="g-furthest">いちばん先</dt><dd>今の読み返しの中で、いちばん進んだ位置（<code>furthest</code>）。ボタンで移る。</dd>
+      <dt id="g-epub">EPUB</dt><dd>電子書籍の公開の規格。中身は Web ページに近いファイルのまとまり。</dd>
+      <dt id="g-spread">見開き</dt><dd>右と左の 2 ページを並べて見せること。</dd>
+      <dt id="g-epaper">電子ペーパー</dt><dd>光を反射して見せる画面。表示の維持に電気をほとんど使わず、描き直しは遅い。</dd>
+      <dt id="g-licence">ライセンス</dt><dd>この端末でこの本を開いてよい、という署名つきの許可。本の鍵を、端末だけが開ける形で含む。</dd>
+      <dt id="g-stdpage">標準ページ</dt><dd>文字の量で区切ったページ。端末や文字の大きさによらず、進み具合と支払いに使う。</dd>
+    </dl>
+  </section>
+
+  <section class="s" id="reading">
+    <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md">ADR-0002</a>（約 6 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> の 5.2 節（約 4 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">library-and-sync.md</a> の 4.5〜4.6 節（約 4 分）。</p></div>
+    <p>ADR-0002 を先に読むと、残りの文書が「この位置を、組版・改訂・同期・支払いのそれぞれがどう使うか」という話に見えてきます。</p>
+    <div class="reading">
+      <ol>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/intent.md">intent.md</a> <span>— 何を約束し、何を約束しないか、PM と法務の判断待ち</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、主な流れ、本家との違い、規模と費用</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/position-model.md">position-model.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/typesetting-engine.md">typesetting-engine.md</a> <span>— 場所の指し方と、行の組み方</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">library-and-sync.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/reader-app.md">reader-app.md</a> <span>— 2 台の端末、メモ、読む画面</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/book-package-and-conversion.md">book-package-and-conversion.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/fixed-layout-and-manga.md">fixed-layout-and-manga.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/epaper.md">epaper.md</a> <span>— 原稿から画面まで</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/licensing-and-protection.md">licensing-and-protection.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/revisions-and-withdrawals.md">revisions-and-withdrawals.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/reader-accounts.md">reader-accounts.md</a> <span>— 開く許可、直し、止め方、サインインと回復</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/subscription-and-payouts.md">subscription-and-payouts.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/privacy-and-regulatory-japan.md">privacy-and-regulatory-japan.md</a> <span>— 読んだ量の分け方と、読書の記録</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/speech-and-accessibility.md">speech-and-accessibility.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/search-and-dictionary.md">search-and-dictionary.md</a> <span>— 聞いて読む、探す、引く</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/data-model.md">data-model.md</a> <span>— 96 種類の表と、消した後に残るもの</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/kindle/docs/decisions">decisions/</a> <span>— 特に 0001〜0013。中心は 0002</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md">design-log.md</a> <span>— 解いた食い違いと、判断に回したもの</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/runbooks/README.md">runbooks/</a> <span>— 試し方、作る順、誤った取り下げの手順</span></li>
+      </ol>
+    </div>
+    <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
+  </section>
+</main>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
+</body>
+</html>

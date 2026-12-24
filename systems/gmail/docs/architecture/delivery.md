@@ -44,7 +44,7 @@
 | 模型 | `smtp-peer-sim`（主な場面）、`sync-sim`（1 万の場面）。触れた部品のときだけ | 同上 |
 | 選別の評価 | `filter-eval --set pr`。規則・モデル・特徴の作り方に触れたときだけ | 同上 |
 | 結合 | Testcontainers（PostgreSQL 18、Valkey）、LocalStack（S3、SQS） | 同上 |
-| 依存と供給網 | 依存の許可の一覧（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0062](../decisions/0062-generic-components-additions-and-supply-chain.md)）、SBOM の照合 | High 以上は直すまでマージしない |
+| 依存とサプライチェーン | 依存の許可の一覧（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0062](../decisions/0062-generic-components-additions-and-supply-chain.md)）、SBOM の照合 | High 以上は直すまでマージしない |
 | 形式 | 形式の登録簿の試験のベクトル（5.2 節）。バージョンを足さずに形を変えたら失敗 | 同上 |
 | 計装 | 禁止の型の検査（[ADR-0067](../decisions/0067-content-free-telemetry-schema.md)）、指標の系列の数 | 同上 |
 | テストの緩和の検出 | テストの削除・skip・期待値の変更、評価の集まりの期待する値の変更は QA の承認を要る | 承認まで止める |
@@ -153,7 +153,7 @@ flowchart LR
     s50 -.-> back
 ```
 
-- 成果物：`filter_version` は、モデル（ONNX）、閾値、規則の束、特徴の作り方のバージョンをまとめたもの（[ADR-0024](../decisions/0024-feedback-training-data-and-model-release.md)）。署名を確かめて読み込む（2.3 節）。
+- 成果物：`filter_version` は、モデル（ONNX）、閾値、規則のバンドル、特徴の作り方のバージョンをまとめたもの（[ADR-0024](../decisions/0024-feedback-training-data-and-model-release.md)）。署名を確かめて読み込む（2.3 節）。
 - 影：`spam-scorer` は今のバージョンと候補のバージョンを同じプロセスに読み込み、すべてのメッセージに両方を当てる。判定に使うのは今のバージョンだけ。候補の点と判定は特徴の記録に `shadow_verdict` として残す（C2）。影の CPU は判定の予算（[spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 4.3 節）の外に置き、候補の推論が予算を超えたら影の記録を落とす（判定を遅らせない）。
 - 組：アカウントの ID のハッシュ（`filter_version` の鍵つき）で 0〜9,999 の番号を決め、段の割合の番号の範囲のアカウントに候補を使う。同じアカウントは段の間で外れない（判定がぶれない）。組織のアカウントは組織の ID で組を決め、組織の中でバージョンが混ざらないようにする。
 - 段の関門（自動）：各段 24 時間以上。[observability.md](observability.md) の 6 節の指標（受信箱の報告の率、迷惑メールではないの率、隔離の解除の率、影の食い違い）を、候補の組と今のバージョンの組で比べ、[ADR-0024](../decisions/0024-feedback-training-data-and-model-release.md) の関門に外れたら自動で前のバージョンに戻す。進めるのは自動で、50% → 100% だけ QA と Dev の承認。

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか | rebuilds</title>
+<meta name="description" content="次に起こることを選んで、預けたパスワードが、盗んだ人に読まれるか、使えなくなる順番を見つけてください。サーバーが丸ごと盗まれた時に備えたパスワードの預かり方を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか">
+<meta property="og:description" content="次に起こることを選んで、預けたパスワードが、盗んだ人に読まれるか、使えなくなる順番を見つけてください。サーバーが丸ごと盗まれた時に備えたパスワードの預かり方を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/bitwarden/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Bitwarden</span></header>
+<main>
+  <h1>サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか</h1>
+  <p class="lead">サイトごとのパスワードをまとめて預け、1 つの「マスターパスワード」で開きます。<strong>次に起こることを選んで、盗んだ人に読まれるか、あなたが使えなくなる順番を見つけてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#theft-all">Bitwarden の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>マスターパスワードを変えるのは、多くの場合、漏れたと疑った時です。そこで、ほかの端末はログアウトさせ、次につながった時に、中も全部消すことにしていました。抜けていたのは、そこにしかない、送る前のパスワードのことです。</p>
+      <p>消すほうが、安全に見えます。別の文書には、自分でログアウトする時は、送っていない分を先に知らせるとありました。けれど、ほかの端末で変えた時のことは、書いてありませんでした。文書は 2026 年 12 月 24 日に、工夫 4 へ直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/login-and-sessions.md">ログインの設計</a>の 4.6 節）。同じ日に、ほかの穴も直しました。たとえば、鍵そのものを作り直すと、前の鍵をすぐに消していました。会社で使う入れ物のうち、その人しか開けないものが、だれにも開けなくなります。今は、前の鍵も、新しい鍵で包んで残します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>パスワードに限りません。大事な物を暗号化して預かる所や、離れた端末をログアウトさせる所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>鍵は、守る物と別の所にあるか。</strong>暗号化してあっても、鍵が隣にあれば、一緒に出ていきます。どこが盗まれたら何が読めるかを、置き場所ごとに書き出します。</li>
+      <li><strong>替えた後に、古いものがどこかで効かないか。</strong>パスワードや権限を替えても、前のもので開く写しが残っていれば、そこから開きます。控えやバックアップ、離れた端末の中も見ます。</li>
+      <li><strong>消す前に、そこにしかない物がないか。</strong>「サーバーにあるから、消してよい」と言えるのは、送り終えた物だけです。送り終えたかどうかを知っているのは、その端末だけです。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>マスターパスワードが弱かったら。</strong>工夫 4 でも、盗まれた時のマスターパスワードを当てられれば、写しは開きます。後から変えても、その写しには効きません。盗まれた後に効くのは、預けていたサイトのほうで、パスワードを変えることだけです。</li>
+      <li><strong>1 か所だけ盗まれたら。</strong>文書では、マスターパスワードを確かめるのに要る秘密を、データベースとは別の所に置きます。そうすれば、片方だけでは推測を始められない、と考えています。暗号の専門家の確認は、まだ受けていません。ここでは、両方とも盗まれたことにしています。</li>
+      <li><strong>バックアップも一緒に盗まれたら。</strong>消した包みも、バックアップには 14 日残ります。変えてから 14 日たたないうちに盗まれると、その写しは、前のマスターパスワードでも開きます。</li>
+      <li><strong>2 回盗まれたら。</strong>マスターパスワードを変えても、包みの中の鍵は同じです。1 回目の写しを開けた人は、その鍵で、2 回目の写しも開けます。だから文書では、全部盗まれた時は、鍵そのものも作り直し、サイトのパスワードを変えるのは、その後にするよう勧めます。</li>
+      <li><strong>スマホをなくしたら。</strong>工夫 4 では、ログインし直すまで、スマホの中は、前のマスターパスワードで開きます。なくした時は、PC で端末の一覧から外します。中が消えるのは、次につながった時です。まだ送っていなかった分は、戻りません。</li>
+      <li><strong>ここに書いていない動き。</strong>文書には、パスキーや、紙に控えた回復コードで開く包みもあります。会社での共有、忘れた時の回復、途中で止まるアプリも、ここには入れていません。それらは、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。人の判断を待っている穴も、まだあります（<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>）。どの動きがどのくらい起きるかも、分かりません。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../dropbox/lab/index.html">2 台で同時に直したファイルは、どちらが残るのか</a>（Dropbox）。こちらも、1 台の中にしかない変更を、うっかり消さないための話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../auth0/lab/index.html">盗まれたトークンに、どうやって気づくのか</a>（Auth0）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k13">長くつながらなかった端末が、戻る</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Bitwarden の設計の資料</a>（約 25 分）。盗まれた場所ごとに読まれるもの、会社での共有と退職、忘れた時の回復、正しいサイトにだけ入力する仕組みまで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 70 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md">鍵を端末で作り、包んで預けるという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0022-device-sessions-and-step-up.md">端末のログインと、中を消す時の決定</a>。文書では、端末で作る鍵をアカウントの鍵（AK）、それを作り直すことを <code>account_rekey</code>、別の所に置く秘密を種と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Bitwarden の運営会社とは関係がなく、実際の Bitwarden の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

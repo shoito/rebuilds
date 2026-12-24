@@ -23,9 +23,11 @@ date: 2026-10-10
 1 を採用する。詳細は [accounts-and-safety.md](../architecture/accounts-and-safety.md) の 7・9 節。
 
 - 段：標準（チャンネルを作る、有効なガイドラインの strike なし）、中間（電話の確認。1 つの番号で 1 年に 2 チャンネルまで）、上級（中間の後 60 日・strike なし・直近 90 日の確定の視聴 1 以上、または外部の身元の確認）。ガイドラインの strike の間は中間と上級を止める。
-- 違反：最初はガイドラインの警告（研修の後 90 日で失効）。strike は発行から 90 日で失効。ガイドラインは 1 回目 7 日・2 回目 14 日の投稿の停止、90 日に 3 つで終了の候補（運用者の確認と異議の期間の後に終了）。著作権の strike は削除の申出に基づく削除だけから出し、照合の一致は strike にしない。重い違反は即時の終了。
-- 状態：`account_standing`（`good`・`warned`・`restricted`・`termination_pending`・`terminated`）をチャンネルごとに持つ。`can()` が停止の機能を拒み、`playable()` は終了したチャンネルの全動画に `deny`（`channel_terminated`）を返し、配信の停止を出す（[ADR-0027](0027-takedown-deny-list-within-60s.md)）。
+- 違反：最初はガイドラインの警告（研修の後 90 日で失効）。strike は発行から 90 日で失効。ガイドラインは 1 回目 7 日・2 回目 14 日の投稿の停止、90 日に 3 つで終了の候補（運用者の確認と異議の期間の後に終了）。著作権の strike は削除の申出に基づく削除だけから出し、照合の一致は strike にしない。重い違反は即時の終了で、これも `strikes` の行（`severe`、失効しない）に持つ。
+- 状態：`account_standing`（`good`・`warned`・`restricted`・`termination_pending`・`terminated`）をチャンネルごとに持つ。`can()` が停止の機能を拒み、`playable()` は終了したチャンネルの全動画に `deny`（`channel_terminated`）を返し、配信の停止を出す（[ADR-0027](0027-takedown-deny-list-within-60s.md)）。状態は、残っている `strikes` の行から決め直す値で、前の状態に戻すことはしない。
 - 終了の前の異議の期間（案：30 日）、通知の文言、関連するチャンネルへの効き目は**法務の確認待ち：L1**。
+
+> 2026-12-24 の注記：前は、即時の終了に行がなかった。3 つ目の strike で終了の候補になっている間に見つかった重い違反は、どこにも書かれず、strike の異議が通るとチャンネルが戻った（使い捨てのモデルで確かめた。[accounts-and-safety.md](../architecture/accounts-and-safety.md) の 9.3 節）。
 
 ### 他の案を選ばなかった理由
 
@@ -43,5 +45,5 @@ date: 2026-10-10
 
 ## Confirmation
 
-- PROP-ACC-003（strike の発行・失効・取り下げの列で状態が決定表と一致）、DT-ACC-002（89・90・91 日の境）、DT-ACC-003（段 × 機能 × strike）。
+- PROP-ACC-003（strike と即時の終了の行の発行・失効・取り下げの列で状態が決定表と一致）、DT-ACC-002（89・90・91 日の境）、DT-ACC-003（段 × 機能 × strike）。
 - 結合：終了の決定から 60 秒でチャンネルの全動画のエッジの 403（見張りの措置と同じ測り方）。

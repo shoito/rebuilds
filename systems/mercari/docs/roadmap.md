@@ -142,7 +142,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `purchase-listing` | `purchaseListing`、条件つきの更新、部分一意の索引、冪等（ADR-0002） |
 | `transaction-state-machine` | 状態と遷移の関数、決定表 DT-TXN-001、事象の記録 |
 | `transaction-deadlines` | 期限の列、`deadline-runner`、紛争の停止と延長、仮想の時計の試験 |
-| `cancellations` | キャンセルの申し出と同意、発送の期限切れ |
+| `cancellations` | キャンセルの申し出と同意、発送の期限切れ、発送されないままの取引の自動の取り消し |
 | `receipt-and-ratings-handoff` | 受取評価、評価の期限、完了 |
 | `price-change-and-negotiation` | 価格の変更（値下げ交渉の後）、古い価格の購入の 409 |
 | `listing-transaction-reconciler` | 出品と取引の照合（5 分ごと） |

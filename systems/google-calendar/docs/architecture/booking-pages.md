@@ -95,7 +95,7 @@ flowchart TD
   P --> W["受け付けの窓<br/>[max(from, now + 最短の予告), min(to, now + 最も先の予約))"]
   W --> AV["受け付けの時間<br/>ページのタイムゾーンの壁時計の範囲を日ごとに resolve"]
   AV --> FB["空き時間（5 節の部品）<br/>空きを確かめるカレンダーの予定あり"]
-  AV --> RS["既存の予約の区間<br/>booking_reservations（held・confirmed）"]
+  AV --> RS["既存の予約の区間<br/>booking_reservations（held・confirmed・needs_review）"]
   FB --> C["刻みごとの開始 s で<br/>[s − 間, s + 長さ + 間) が予定ありと重ならない<br/>[s, s + 長さ + 間) が予約の区間と重ならない<br/>[s, s + 長さ) が受け付けの時間の中"]
   RS --> C
   C --> D["1 日の上限（ページのタイムゾーンの日）"]
@@ -105,7 +105,7 @@ flowchart TD
 1. **受け付けの時間**：範囲の各日について、曜日の範囲（日付の上書きがあればそれ）を、ページのタイムゾーンで `resolve` して UTC の区間にする（[ADR-0002](../decisions/0002-time-representation.md)）。夏時間の切り替えの日も壁時計の範囲を保つ。
 2. **刻み**：各区間の始まりから刻みで開始 s を並べる。開始はページのタイムゾーンの刻みに揃う。
 3. **予定あり**：空きを確かめるカレンダーの区間を、[free-busy-and-scheduling.md](free-busy-and-scheduling.md) の 5 節のキャッシュから取る。DT-FB-001 の `busy`・`busy_unavailable`・`busy_tentative` のどれも塞ぐ（予約は確定なので、仮の予定にも重ねない）。
-4. **予約の区間**：同じ持ち主の、全部のページの `held`・`confirmed` の区間。
+4. **予約の区間**：同じ持ち主の、全部のページの `held`・`confirmed`・`needs_review` の区間。
 5. **判定**：s ごとに 3 つの条件（図）。予定ありとは前後の間の時間を、予約の区間とは後ろの間の時間を含めて比べる。予約の区間は自分の間の時間を後ろに持つので、既存の予約の後ろの間も守られる（6.3 節）。
 6. **1 日の上限**：ページのタイムゾーンの日ごとに、そのページの `held`・`confirmed` の数が上限に達した日の枠を除く。
 7. **応答**：`[{start, end}]`（UTC）と `tzdataVersion`。予約者の画面が、予約者のタイムゾーンで表示する。
@@ -155,10 +155,10 @@ sequenceDiagram
   BK->>BK: 入力の検査、ページの状態、組織の方針
   BK->>W: 予約（origin=booking）
   W->>DB: 持ち主の主のカレンダーの行をロック（change_seq）
-  W->>DB: 期限の切れた held を released に
+  W->>DB: 期限の切れた held を released に。区間のバージョンが古ければ置き直す（6.3 節）
   W->>DB: 空きを確かめるカレンダーの予定ありを、展開の索引で確かめ直す
   W->>DB: 1 日の上限を数える
-  W->>DB: INSERT booking_reservations（排他の制約）
+  W->>DB: needs_review の区間と比べ、INSERT booking_reservations（排他の制約）
   alt 制約に当たる・予定ありと重なる・上限
     W-->>BK: 409 slotUnavailable
     BK-->>B: 「この時間は予約できなくなりました」と新しい枠
@@ -185,7 +185,7 @@ stateDiagram-v2
   [*] --> held: メールの確認を求めるページ
   [*] --> confirmed: 確認を求めないページ
   held --> confirmed: 予約者が 10 分以内にコードを入れた
-  held --> released: 10 分の期限・5 回の誤り
+  held --> released: 10 分の期限・5 回の誤り、置き直しで重なった（6.3 節）
   confirmed --> cancelled: 予約者・持ち主が取り消した、予約者が辞退の REPLY を送った
   confirmed --> rescheduled: 予約者が時刻を変えた（新しい予約が confirmed）
   released --> [*]
@@ -207,7 +207,7 @@ CREATE TABLE booking_reservations (
   page_id          uuid        NOT NULL,
   booking_id       uuid        NOT NULL,
   span             tstzrange   NOT NULL,   -- [開始, 終わり + 間の時間)
-  status           text        NOT NULL CHECK (status IN ('held', 'confirmed', 'released')),
+  status           text        NOT NULL CHECK (status IN ('held', 'confirmed', 'needs_review', 'released')),
   hold_expires_at  timestamptz,
   PRIMARY KEY (tenant_id, id),
   EXCLUDE USING gist (tenant_id WITH =, host_user_id WITH =, span WITH &&)
@@ -218,6 +218,11 @@ CREATE TABLE booking_reservations (
 - `btree_gist` の拡張を使う（Aurora PostgreSQL 18 で使える。[intent.md](../intent.md) の「選定・計測で決めるもの」）。会議室の予約の行（[rooms-and-resources.md](rooms-and-resources.md)）と同じ考え方で、アプリの事前の確かめだけに頼らない（題材の `AGENTS.md`）。
 - 区間に自分の間の時間を後ろに含める。新しい予約 N の区間 `[n, n_end + g_N)` が既存の予約 E の区間 `[e, e_end + g_E)` と重ならないことは、「N は E の後ろの間の時間の中に始まらない」と「N の後ろの間の時間の中に E が始まらない」を同時に表す。ページごとに間の時間が違えば、それぞれのページの値が自分の後ろに効く。
 - 取り消し・変更・期限切れは `status = released` にする（行を消さない。記録として残す）。区間は塞がなくなる。
+- **tzdb の計算し直し**：会議室と同じく、持ち主 1 人の区間を、主のカレンダーの行のロックの中でまとめて置き直す（[rooms-and-resources.md](rooms-and-resources.md) の 8 節、[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md) の「切り替えの窓」）。予約の書き込みは、`calendars.booking_tzdata_version` が今のバージョンと違えば、先に置き直してから判定する。
+  - `confirmed` の行を確定の早い順に戻し、当たった行は `needs_review` にして持ち主に知らせる。予約者には知らせない（予約は確定のまま。`bookings.status` は変えない）。
+  - `held` の行は最後に見て、`confirmed` か `needs_review` の行と重なれば `released` にする。予約者がコードを入れた時に、409 と新しい枠を返す。
+  - `bookings` の `start_utc`・`end_utc` と、予約者へのリマインダーの付け替え（outbox）も、同じトランザクションで書く。
+- `needs_review` の行は制約の外だが、枠の計算と、新しい予約・変更では塞がっているとみなす。重なる相手が消えるか動いたら、同じトランザクションで `confirmed` に戻す。
 - 持ち主の予約の区間を DB で塞ぐのは、予約どうしだけである。持ち主の予定との重なりは、展開の索引の確かめ直し（6.1 節）で防ぐ。予定を `booking_reservations` に入れないのは、予定は会議室と違い、重なってよいもの（持ち主が自分で重ねる）だからである。
 
 ## 7. 取り消しと変更
@@ -242,6 +247,7 @@ CREATE TABLE booking_reservations (
 | 変更・取り消し | 7 節 | 新しい日時と ICS（`REQUEST` か `CANCEL`） |
 | リマインダー | ページの設定（既定は 24 時間前） | 日時、場所、会議の URL、管理のリンク |
 
+- 予約の確認・変更・取り消しのメールは、予約といっしょに書いた予定オブジェクトが、大阪の reader で読めてから送る（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。直後に東京を失っても、消えた予約の確認のメールが予約者に残らない。確認のコードのメールは待たない。
 - 送信は、通知のメールの部品（[reminders-and-notifications.md](reminders-and-notifications.md) の 7.4 節）を使う。From は `"<持ち主の名前>（<Brand>）" <bookings@mail.<brand>.<domain>>`、Reply-To は持ち主のメールアドレス。
 - 予約者へのリマインダーは、`reminder_plans` の `kind = booker` の行として計画する（予約者はアカウントを持たないので、`user_id` の代わりに `booking_id` を持つ）。予約の時刻の変更・取り消しで付け替える。
 - 予約者のメールアドレスの不達・苦情は、iMIP の抑止の一覧（[invitations-and-itip.md](invitations-and-itip.md) の 11.2 節）に入れる。
@@ -288,7 +294,7 @@ CREATE TABLE booking_reservations (
 | メールの送信の止まり | 確認のメールが届かない | 予約は確定している。送りは 24 時間まで再試行。画面に管理のリンクを出す（メールに頼らない） |
 | `held` の期限切れのジョブが止まる | 区間が塞がったまま | 次の予約のトランザクションが同じ持ち主の期限切れを `released` にする（6.1 節） |
 | ボットの洪水 | 予約が埋まる、メールが送られる | WAF、レート制限、1 ページ 1 日 50 で停止 |
-| tzdb の再計算 | 枠と予約の UTC が動く | 予約の予定は `zoned` なので壁時計を保つ。`booking_reservations` の区間を再計算のジョブが同じトランザクションで直す。重なったら、後の予約を持ち主に「要確認」として知らせる（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md) の会議室と同じ扱い） |
+| tzdb の再計算 | 枠と予約の UTC が動く | 予約の予定は `zoned` なので壁時計を保つ。持ち主 1 人の区間をまとめて置き直し、重なったら、後の予約を `needs_review` にして持ち主に知らせる（6.3 節） |
 
 ## 12. セキュリティ
 
@@ -312,6 +318,7 @@ CREATE TABLE booking_reservations (
 - **PROP-BOOK-003（確定と予定）**：主のカレンダーだけを空きの確かめに使うページで、任意の並行の予約と予定の書き込みの列の後、確定した予約は、確定の時点の持ち主の予定ありと重ならない。
 - **PROP-BOOK-004（漏れなし）**：任意の予定（`private` を含む）で、枠の応答に予定の ID・中身が現れない。
 - **PROP-BOOK-005（時刻）**：任意のページのタイムゾーン・予約者のタイムゾーン・夏時間の切り替えで、枠の開始をページのタイムゾーンの壁時計に戻すと、受け付けの時間の中の刻みに揃う。
+- **PROP-BOOK-006（置き直し）**：任意の予約の並びとバージョンの組に、予約・仮押さえ・取り消し・置き直しを任意の順に混ぜた後、すべての区間が今のバージョンの値になり、重なる相手のない `needs_review` の行がなく、`needs_review` の予約の時間を後から来た予約が取らない。続けて並んだ 2 件が一緒に動く場面を、固定の例にも入れる。
 
 結合テスト：排他の制約の違反の応答（409）、`held` の期限切れ、管理のリンクの取り消しと変更、予約者の辞退の `REPLY` での取り消し、WAF の Challenge の通過の印のない要求の拒否（試験の環境）。
 
@@ -323,7 +330,7 @@ CREATE TABLE booking_reservations (
 | --- | --- | --- |
 | E10 | `booking-page-settings` | 4 節の設定と組織の方針（DT-BOOK-003） |
 | E10 | `booking-slot-calculation` | 5 節（ADR-0032。DT-BOOK-001、PROP-BOOK-002・004・005） |
-| E10 | `booking-create-cancel` | 6・7 節（ADR-0033。DT-BOOK-002、PROP-BOOK-001・003） |
+| E10 | `booking-create-cancel` | 6・7 節（ADR-0033。DT-BOOK-002、PROP-BOOK-001・003・006） |
 | E10 | `booking-confirmation` | 6.2 節のメールの確認、8 節のメール。法務：L3・L6 |
 | E10 | `booking-bot-protection` | 9 節 |
 | E10 | `booking-privacy-controls` | 10 節の枠（同意のチェック、ポリシーのリンク、保持のジョブ）。法務：L6 |
@@ -356,7 +363,7 @@ CREATE TABLE booking_reservations (
 
 ### quality.md
 
-- DT-BOOK-001〜003 と PROP-BOOK-001〜005 を E10 のリリースの基準にする。PROP-BOOK-001 は「並行の予約で二重の予約 0」（[quality.md](../quality.md) の 5 節の E10）の判定に使う。
+- DT-BOOK-001〜003 と PROP-BOOK-001〜006 を E10 のリリースの基準にする。PROP-BOOK-001 は「並行の予約で二重の予約 0」（[quality.md](../quality.md) の 5 節の E10）の判定に使う。
 - 漏れの経路の表の「予約ページ」の行に PROP-BOOK-004 を結ぶ。
 - 本番：予約の確定の p99、409 の率、確定した予約と予定ありの重なりの数（6.1 節の幅）、`held` の期限切れの数、WAF で止めた要求の数、`paused` にしたページの数。
 

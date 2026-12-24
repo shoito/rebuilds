@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Store の前提知識 | rebuilds</title>
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="website">
+<meta property="og:title" content="App Store の前提知識 | rebuilds">
+<meta property="og:description" content="App Store の再構築の設計の文書を読む前に知っておくとよい、開発者とストアの 2 段の署名、審査で分かることの限り、必ず人が決める却下、公開の後に止める A0〜A6 の段と停止の一覧、届かない端末と前に戻らない端末、誤った停止の戻し方、差分と段階のリリース、注文と権利の分離、月末の定期購入の暦、台帳と開発者への支払い、保護者の承認、順位の操作、ほかのストアと支払いの道。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/app-store/docs/primer/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/app-store/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="App Store の再構築の設計の文書を読む前に知っておくとよい、開発者とストアの 2 段の署名、審査で分かることの限り、必ず人が決める却下、公開の後に止める A0〜A6 の段と停止の一覧、届かない端末と前に戻らない端末、誤った停止の戻し方、差分と段階のリリース、注文と権利の分離、月末の定期購入の暦、台帳と開発者への支払い、保護者の承認、順位の操作、ほかのストアと支払いの道。">
+<meta name="primer-home" content="../../../../index.html">
+<link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <p class="kicker">rebuilds · App Store · 前提知識</p>
+    <h1>審査を通った悪いアプリを止める設計を読む前に</h1>
+    <!-- generated:intro -->
+    <p class="hook-q">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本、スマートフォンのアプリを入れて使った経験</p>
+    <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
+    <!-- /generated:intro -->
+    <p class="lead">毎日のように押す「入手」のボタンの裏側を、順に追いかけます。会ったことのない人の作ったアプリを、誰が確かめ、誰の印で端末に入れ、悪いと分かったらどう止めるのか。間違えて止めたら、どう戻すのか。代金と権利の話も含めて、設計の文書を読むのに要る考え方を場面から説明します。共通の前提知識（ADR、規模の段階、ステートマシン、ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <!-- generated:audience -->
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>害の大きさに合わせて止める段を選び、要る承認の人数を判断できる</li><li>停止や取り下げの後にも残る端末を、理由ごとに分けて説明できる</li><li>「払った」と「使える」を分ける理由を、返金や圏外の例で説明できる</li></ul></div>
+    <nav class="audience" aria-label="読み方を選ぶ">
+      <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
+      <a href="#what"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+    </nav>
+    <details class="before">
+      <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
+      <ul>
+        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
+        <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
+        <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
+      </ul>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#vault">鍵・金庫・監査ログ</a></p>
+    </details>
+    <!-- /generated:audience -->
+  </header>
+
+  <section class="s cover">
+    <p class="kicker">rebuilds · App Store · 前提知識</p>
+    <h2>審査を通った悪いアプリを止める設計を読む前に</h2>
+    <!-- generated:cover -->
+    <p class="hook-q">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</p>
+    <!-- /generated:cover -->
+    <p class="lead">署名、審査、公開の後の停止と戻し、購入と権利、お金の流れを、1 つのアプリを追いながら知るための基礎</p>
+    <p class="hint">→ キーで進む · Esc で資料表示</p>
+  </section>
+
+  <!-- generated:summary -->
+  <section class="s" id="naive">
+    <h2>素朴に作ると、何が壊れるか</h2>
+    <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
+    <div class="compare scene">
+      <div class="bad"><span class="label">素朴に作ると</span><p>悪いアプリが見つかったら、ストアの棚から消す。急ぐときのために、検出の仕組みが「悪い」と判定したら、すべての端末で起動も自動で止める。</p></div>
+    </div>
+    <details class="reveal">
+      <summary>何が壊れるか、考えてから開く</summary>
+      <div class="compare scene">
+        <div class="bad"><span class="label">壊れる場面</span><p>棚から消しても、もう入れた端末では動き続け、お金を盗む画面が出続ける。自動の停止は、判定が 1 回誤るだけで、正しい仕事や医療のアプリを何百万台で一度に使えなくする。戻し方は、まだ誰も決めていない。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>止め方を A0〜A6 の段に分け、害を止められる最も軽い段を選ぶ。端末で起動を止める A4〜A6 は自動にせず、2〜3 人が承認し、署名と連番の付いた停止の一覧で配る。誤った停止は、同じ道で、止めたのと同じ速さで戻す。つながらない端末と、更新を終えて前に戻らない端末は、残る数として示す。</p><p><a href="#stop-levels">仕組みを読む →</a></p></div>
+      </div>
+    </details>
+  </section>
+  
+  <section class="s" id="summary">
+    <h2>5 分で読む要点</h2>
+    <p>App Store は、第三者の作ったスマートフォンのアプリを審査し、署名し、配り、代金を集めて開発者に払うストアです。この設計は日本の 1,000 万台（S1、想定）から始め、審査を通ったアプリが後から悪さをしたときに、どう止め、誤ったらどう戻すかを中心に置きます。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 268" role="img" aria-label="開発者、利用者と家族、審査員と責任者が、アプリのストアを使う。アプリのストアは端末の OS、決済と送金の提供者、ほかのストアとつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">開発者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">提出と売上</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">利用者と家族</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">入手と購入</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">審査員と責任者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">審査と停止</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">端末の OS</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">停止の一覧</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">決済と送金の提供者</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">請求と振込</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">ほかのストア</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">基準の審査</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">アプリのストア</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">審査と人の決定</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">2 段の署名</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">停止の段 A0〜A6</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">権利と台帳</text></svg>
+      <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
+    </figure>
+    <div class="cards summary-points">
+      <div class="card"><p class="point-n">1</p><h3>止める力は段に分け、強い段ほど人を増やす</h3><p>広がりを止めるのは担当 1 人で早く、端末で起動を止めるのは 2〜3 人で確かに。自動では起動を止めません。誤りは、止めたのと同じ道と速さで戻します。</p><p><a href="#stop-levels">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>端末は、ストアの署名だけを信じる</h3><p>開発者の署名は審査の入口まで。審査を通ったそのビルドにだけ、ストアが署名し直します。開発者の鍵が漏れても、偽のアプリは端末に直接届きません。</p><p><a href="#signing">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>払ったことと、使えることを分ける</h3><p>お金は台帳、使ってよいかは権利の記録が正本です。署名した証明を端末に渡すので、ストアが止まっても、圏外でも、買い切りの物は使えます。</p><p><a href="#entitlement">詳しく →</a></p></div>
+    </div>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：公開の後の止め方を A0〜A6 の段に分け、端末での停止は 2〜3 人の承認と署名した停止の一覧で行い、誤りは同じ速さで戻す。ストアから消すだけでは入れた端末の被害が止まらず、自動で起動を止めれば 1 回の誤りが何百万台に及ぶためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+  </section>
+  <!-- /generated:summary -->
+
+  <section class="s" id="what">
+    <h2>アプリのストアは何をしているのか</h2>
+    <p>電車の中で新しいゲームを見つけ、「入手」を押します。30 秒後には、会ったことのない人が書いたプログラムが、連絡先や写真、銀行のアプリと同じ端末で動いています。中身を自分で確かめた人は、ほとんどいません。</p>
+    <p>それでも押せるのは、間にストアが立っているからです。ストアの仕事は、お店の棚を並べることだけではありません。</p>
+    <pre class="mermaid">flowchart LR
+  D["開発者"] -->|"提出"| R["審査"]
+  R -->|"承認"| S["署名"]
+  S -->|"配る"| T["端末"]
+  T -->|"購入"| M["代金と権利"]
+  M -->|"売上を払う"| D
+  X["公開の後の停止"] -->|"止める"| T</pre>
+    <p>この題材は、日本で始めるスマートフォンのアプリのストアの設計です。端末の OS は作らず、OS に守ってほしいことだけを「契約」として書きます。</p>
+    <table>
+      <tr><th>規模（どれも想定）</th><th>S1（最初に作る）</th><th>S3（後の段階）</th></tr>
+      <tr><td>月に使う端末</td><td><strong>1,000 万台</strong></td><td>3 億台</td></tr>
+      <tr><td>公開中のアプリ</td><td>5 万</td><td>150 万</td></tr>
+      <tr><td>提出（1 日）</td><td>1,000 件</td><td>2 万件</td></tr>
+      <tr><td>更新（1 日）</td><td>約 2,900 万回</td><td>約 8.6 億回</td></tr>
+      <tr><td>有効な定期購入</td><td>500 万件</td><td>1.5 億件</td></tr>
+    </table>
+    <p>最初の問いの「何億台」は、S3 の大きさです。この資料の計算は、最初に作る <strong>S1 の 1,000 万台</strong>で行います。</p>
+    <div class="callout warn"><span class="label">この設計の今の状態</span><p>決定はどれも提案の段階で、人の承認を待っています。まだ何も作っていません。端末の台数も、停止が届く速さも、測った値ではなく想定です。作る前の小さな実験（PoC）で確かめます。</p></div>
+    <p class="doc-only"><small>設計で効くところ：価値と守るべき振る舞いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a>、規模の計算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/README.md">architecture/README.md</a> の 2 節。</small></p>
+  </section>
+
+  <section class="s" id="signing">
+    <h2>端末は、誰の言葉を信じるのか</h2>
+    <p>届いたアプリが本物かどうかを、端末はどう見分けるのでしょうか。通信の途中で書き換えられたかもしれません。使うのは<strong><a class="t" href="#g-signature">デジタル署名</a></strong>です。秘密の鍵を持つ人だけが作れて、対になる公開の鍵を持つ人なら誰でも確かめられる、中身に付ける印です。1 バイトでも変われば、印が合わなくなります。</p>
+    <p>では、誰の印なら信じてよいのか。開発者の鍵は、数万人の手元にあります。漏れることも、なくすことも必ず起きます。そこでこの設計は、署名を 2 段にします。</p>
+    <figure class="diagram viz-steps">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="署名の鎖。開発者がバンドルに署名して提出し、審査で人が承認に署名する。署名の部品は承認の記録とハッシュを自分で確かめ、ストアの鍵で目録に署名し直す。端末はストアの根から確かめ、開発者の鍵は見ない">
+        <g data-step="1">
+          <rect x="20" y="20" width="167" height="44" rx="6" class="v-box"/><text x="103" y="47" class="v-mid v-strong">開発者</text>
+          <rect x="217" y="20" width="167" height="44" rx="6" class="v-box"/><text x="300" y="47" class="v-mid v-strong">審査</text>
+          <rect x="414" y="20" width="167" height="44" rx="6" class="v-box"/><text x="497" y="47" class="v-mid v-strong">署名の部品</text>
+          <rect x="611" y="20" width="167" height="44" rx="6" class="v-box"/><text x="694" y="47" class="v-mid v-strong">端末</text>
+        </g>
+        <g data-step="2">
+          <rect x="20" y="90" width="167" height="44" rx="6" class="v-box v-muted"/><text x="103" y="117" class="v-mid">自分の鍵で署名</text>
+          <line x1="189" y1="112" x2="213" y2="112" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="3">
+          <rect x="217" y="90" width="167" height="44" rx="6" class="v-box v-accent"/><text x="300" y="117" class="v-mid">承認の記録</text>
+          <line x1="386" y1="112" x2="410" y2="112" class="v-line" marker-end="url(#v-arrow)"/>
+        </g>
+        <g data-step="4">
+          <rect x="414" y="90" width="167" height="44" rx="6" class="v-box v-accent"/><text x="497" y="117" class="v-mid">自分で確かめる</text>
+        </g>
+        <g data-step="5">
+          <line x1="497" y1="136" x2="497" y2="156" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+          <rect x="414" y="160" width="167" height="44" rx="6" class="v-box v-accent"/><text x="497" y="187" class="v-mid">ストアの鍵で署名</text>
+          <line x1="583" y1="182" x2="607" y2="182" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
+        </g>
+        <g data-step="6">
+          <rect x="611" y="160" width="167" height="44" rx="6" class="v-box v-ok"/><text x="694" y="187" class="v-mid">ストアの根で検証</text>
+          <text x="694" y="236" class="v-mid v-small">開発者の鍵は見ない</text>
+        </g>
+      </svg>
+      <figcaption>開発者の署名は審査の入口まで、端末が見るのはストアの署名だけ</figcaption>
+      <ol class="viz-cap">
+        <li>登場するもの。審査と署名は、別の部品が行います。</li>
+        <li>開発者は、提出するバンドル（アプリの全ファイル）に自分の鍵で署名します。</li>
+        <li>審査を通ると、承認の記録が残ります。人が決めたときは、その人の署名が付きます。</li>
+        <li>署名の部品は「承認されました」という連絡を信じません。承認の記録と中身のハッシュを、自分で読んで確かめます。</li>
+        <li>合っていれば、中身の一覧である<a class="t" href="#g-manifest">目録</a>（manifest）に、ストアの鍵で署名します。</li>
+        <li>端末は、出荷の時から持っているストアの<a class="t" href="#g-root">根</a>（root）だけから確かめます。</li>
+      </ol>
+    </figure>
+    <p>ストアの鍵も 1 本ではありません。アプリの目録、停止の一覧、領収、開発者の証明書などに、別々の鍵を使います。領収の鍵が盗まれても、偽のアプリには署名できません。いちばん元の根は、ネットワークにつながない機器に置き、5 人のうち 3 人がそろわないと使えません。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">ある開発者の署名の鍵が盗まれました。盗んだ人は、その鍵だけで何ができるか。</p>
+      <div class="opts">
+        <button data-why="端末は開発者の署名を見ません。ストアの署名がなければ、入れることも起動することもできません。">偽のアプリを、利用者の端末へ直接に送り込める</button>
+        <button>偽の提出を、審査の入口に届けるところまでできる</button>
+        <button>入っているそのアプリを、全部の端末で止められる</button>
+      </div>
+      <p class="why">端末が信じるのはストアの根だけなので、開発者の鍵の害は提出の入口で止まります。「直接に送り込める」は、開発者の署名が端末まで届く作りのときの心配です。ただし審査を通り抜ければ害は出るので、後から止める力が要ります（ADR-0003）。</p>
+    </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../coinbase/docs/primer/index.html#signing">Coinbase</a>：出金の鍵を別の AWS アカウントに閉じ、境界の中で承認を確かめ直す。ストアの署名の部品も、同じく頼んだ側の言い分を信じない</li>
+      <li><a href="../../../netskope/docs/primer/index.html#bundles">Netskope</a>：規則のバンドルに署名と連番を付け、受け手が巻き戻しを拒む。後で出てくる停止の一覧は、この考え方を引き継いでいる</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：鍵の表と、漏れたときにすること（DT-KEY-001）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md">ADR-0003</a>、CI の鍵が漏れた例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/signing-and-keys.md">signing-and-keys.md</a> の 6.1 節。</small></p>
+  </section>
+
+  <section class="s" id="review">
+    <h2>審査で分かること、分からないこと</h2>
+    <p>計算機のアプリを想像してください。審査では、足し算も引き算も正しく動きました。公開の 12 日後、開発者がサーバーの値を 1 つ変えます。すると日本の普通の回線からの端末にだけ、暗号資産の取引の画面が開きます。</p>
+    <p>アプリのバンドルは 1 バイトも変わっていません。審査の目が悪かったのでもありません。<strong>審査の時には、なかった</strong>のです。</p>
+    <div class="compare">
+      <div class="good"><h3>審査で見つけやすい</h3><p>既知のマルウェア、壊れたバンドル、説明と合わない権限、起動しない画面、有名なアプリのまね</p></div>
+      <div class="bad"><h3>審査では見つけにくい</h3><p>後からサーバーで変わる中身、審査の環境を見分けておとなしくするもの、狙った人にだけ出る画面</p></div>
+    </div>
+    <p>設計は 3 つの手を重ねます。</p>
+    <ul>
+      <li data-frag><strong>先に申告させる。</strong>サーバーで切り替える機能を、提出の時に書かせます。ただし、正直な開発者にしか効きません。</li>
+      <li data-frag><strong>後からコードを取り込ませない。</strong>審査の後に実行できるコードを取って、機能を足すことは認めません。</li>
+      <li data-frag><strong>公開の後に動かし直す。</strong>同じビルドを「審査らしい環境」と「普通の利用者らしい環境」で同時に動かし、違いを比べます。</li>
+    </ul>
+    <p>それでも足りません。毎日、5 万のアプリから無作為に 150 本を選んで見直しても、ある 1 本が 1 日に当たる確率は 0.3% です。30 日続けても約 9% です。通報や危険の印から選ぶ分も足しますが、必ず見つかるとは約束できません。</p>
+    <div class="callout key"><p>審査は、悪いアプリをすべて見つける約束ではありません。だから、<strong>見つけた後に止める力</strong>が最後の守りになります。</p></div>
+    <p class="doc-only"><small>設計で効くところ：計算機のアプリの例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/automated-analysis.md">automated-analysis.md</a> の 8.1 節、選び方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0024-post-release-recheck-selection.md">ADR-0024</a>、何をコードと見るかは <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0023-what-counts-as-downloaded-code.md">ADR-0023</a>。</small></p>
+  </section>
+
+  <section class="s" id="human">
+    <h2>却下は、なぜ必ず人が決めるのか</h2>
+    <p>半年かけて作ったアプリを出し、返ってきたのが「不合格」の一言だけだったら。理由も、直し方も、決めた人も分かりません。却下は、開発者の事業を止める決定です。</p>
+    <p>そこで、機械だけで決めてよいことを表で限ります。</p>
+    <table>
+      <tr><th>決めること</th><th>機械だけでよいか</th></tr>
+      <tr><td>壊れたバンドル、必須の項目の抜けでの差し戻し</td><td>よい。直し方を添え、却下とは数えない</td></tr>
+      <tr><td>既知のマルウェアとの完全な一致での保留</td><td>よい。4 時間以内に人が見る</td></tr>
+      <tr><td>危険の低い<strong>更新</strong>の承認</td><td>よい。ただし、3 か月の試しで確かめてから</td></tr>
+      <tr><td>新しいアプリの承認</td><td>よくない。必ず人</td></tr>
+      <tr><td><strong>却下</strong></td><td>よくない。必ず人が、指針の条と根拠を付ける</td></tr>
+    </table>
+    <p>AI が付ける「怪しさの点」は、見る順番と審査員への印にだけ使います。点だけで通すことも、落とすこともしません。</p>
+    <p>人が決めれば、人によって答えが違う心配が出ます。設計は、人が見た提出の 5% を、もう 1 人に結果を知らせずに見てもらいます。食い違いが 10% を超えた条は、例を足して書き直します。</p>
+    <p>納得できない開発者は、1 つの却下に 1 回、<a class="t" href="#g-appeal">異議</a>を出せます。見るのは最初の審査に関わっていない人で、3 営業日以内に最初の答えを返します。</p>
+    <p>人の時間には限りがあります。S1 では 1 か月に 3 万件が届きます。更新の自動の承認を使うと審査員は 104 人、使わないと約 163 人という見積もりです（どちらも想定）。危険の低い更新を機械に任せるのは、浮いた時間を新しいアプリに使うためです。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../vscode/docs/primer/index.html#supply-chain">VS Code</a>：無料の拡張だけの小さな置き場なので、機械の検査と 24 時間の待ちを中心に置き、疑わしいものを人が見る。お金と未成年を扱うストアは、新しいアプリを必ず人が見る</li>
+      <li><a href="../../../youtube/docs/primer/index.html#claims">YouTube</a>：権利者の申し立てへの異議を、期限つきの状態で進める。措置への異議の期限の持ち方は、この設計も引き継ぐ</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：分担の表（DT-REV-002）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md">ADR-0004</a>、自動で承認する条件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0027-auto-approval-conditions.md">ADR-0027</a>、誤った却下が戻るまでの例と人数の試算は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/review-pipeline.md">review-pipeline.md</a> の 5.2 節と 8.2 節。</small></p>
+  </section>
+
+  <section class="s" id="exact-build">
+    <h2>承認されたのは「そのビルド」だけ</h2>
+    <p>開発者がビルド 42 と、新しい説明文を出しました。審査の間に、公開中の画面の写しも直しました。承認されたのは、どの組み合わせでしょうか。ここがあいまいだと、審査を通った後で中身をすり替えられます。</p>
+    <p>「アプリ」という 1 つの言葉を、設計は分けて持ちます。</p>
+    <div class="cards">
+      <div class="card"><h3>ビルド（build）</h3><p>提出されたバンドル。中身から計算した<a class="t" href="#g-hash">ハッシュ</a>を持ち、二度と変わりません。</p></div>
+      <div class="card"><h3>掲載情報（listing）</h3><p>名前、説明、画面の写し。直すたびに改訂の番号が進みます。</p></div>
+      <div class="card"><h3>バージョン（version）</h3><p>利用者に見せるもの。1 つのビルドと、審査を受けた掲載情報を結びます。</p></div>
+    </div>
+    <p>審査の決定は、<strong>ビルドのハッシュと掲載情報の番号の組</strong>に結びます。片方でも違えば、その承認は使えません。「42 と新しい説明」を見た人の承認で、「42 と別の画面の写し」は公開できません。誰もその組を見ていないからです。</p>
+    <p>全部をやり直させるわけでもありません。変えたものによって、見直しの重さが違います。</p>
+    <table>
+      <tr><th>変えたもの</th><th>審査</th></tr>
+      <tr><td>決めた幅の中の価格、宣伝の一文</td><td>機械の検査だけで、すぐ反映</td></tr>
+      <tr><td>名前、説明、画面の写し、アイコン</td><td>掲載情報だけを審査</td></tr>
+      <tr><td>新しいビルド、新しい権限</td><td>全部を審査</td></tr>
+    </table>
+    <p>アイコンや名前も審査するのは、文字と絵だけでも人をだませるからです。</p>
+    <p class="doc-only"><small>設計で効くところ：分け方と再審査の級は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0005-app-build-version-metadata-model.md">ADR-0005</a>、審査中に画面の写しだけを直す例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/app-catalog-and-submission.md">app-catalog-and-submission.md</a> の 9 節。</small></p>
+  </section>
+
+  <section class="s" id="stop-levels">
+    <h2>一番大きな決定：止める力を、段に分ける</h2>
+    <p>悪いアプリが見つかりました。すぐ思いつくのは「ストアから消す」です。しかし、もう入れた端末では動き続けます。では「全部の端末で起動を止める」はどうでしょうか。もし判断が間違っていたら、正しいアプリが一度に何百万台で使えなくなります。</p>
+    <p>弱すぎても、強すぎても困ります。そこで止め方を A0 から A6 の段に分け、<strong>害を止められる最も軽い段</strong>を選びます。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 176" role="img" aria-label="止める段。A0 から A3 はストアの側で広がりを止め、担当 1 人で命じられる。A4 から A6 は端末で起動を止め、2 人から 3 人の承認が要る">
+        <rect x="12" y="10" width="442" height="124" rx="8" class="v-zone"/>
+        <text x="233" y="36" class="v-mid v-strong">ストアの側で止める（担当 1 人）</text>
+        <rect x="464" y="10" width="328" height="124" rx="8" class="v-zone"/>
+        <text x="628" y="36" class="v-mid v-strong">端末で起動を止める（2〜3 人）</text>
+        <rect x="22" y="56" width="98" height="60" rx="6" class="v-box"/><text x="71" y="81" class="v-mid v-strong">A0</text><text x="71" y="103" class="v-mid v-small">広げない</text>
+        <rect x="130" y="56" width="98" height="60" rx="6" class="v-box"/><text x="179" y="81" class="v-mid v-strong">A1</text><text x="179" y="103" class="v-mid v-small">新しい入手</text>
+        <rect x="238" y="56" width="98" height="60" rx="6" class="v-box"/><text x="287" y="81" class="v-mid v-strong">A2</text><text x="287" y="103" class="v-mid v-small">1 ビルド配信</text>
+        <rect x="346" y="56" width="98" height="60" rx="6" class="v-box"/><text x="395" y="81" class="v-mid v-strong">A3</text><text x="395" y="103" class="v-mid v-small">全部の配信</text>
+        <rect x="474" y="56" width="98" height="60" rx="6" class="v-box v-warn"/><text x="523" y="81" class="v-mid v-strong">A4</text><text x="523" y="103" class="v-mid v-small">1 ビルド</text>
+        <rect x="580" y="56" width="98" height="60" rx="6" class="v-box v-warn"/><text x="629" y="81" class="v-mid v-strong">A5</text><text x="629" y="103" class="v-mid v-small">アプリ全体</text>
+        <rect x="686" y="56" width="98" height="60" rx="6" class="v-box v-ng"/><text x="735" y="81" class="v-mid v-strong">A6</text><text x="735" y="103" class="v-mid v-small">開発者全体</text>
+        <text x="400" y="162" class="v-mid">右へ行くほど害を強く止める。誤ったときの害も大きい</text>
+      </svg>
+      <figcaption>A3 と A4 の間に線がある。線の右では、利用者が今使っているものが止まる</figcaption>
+    </figure>
+    <ul>
+      <li data-frag><strong>線の左は、早く。</strong>担当 1 人で命じられ、5 分以内に効かせるのが目標です。既知のマルウェアと完全に一致したときだけは、機械が A1〜A3 を 24 時間まで仮に置けます。</li>
+      <li data-frag><strong>線の右は、確かに。</strong>A4 と A5 は、<a class="t" href="#g-ts">T&amp;S</a> とセキュリティの責任者の 2 人。A6 は事業の責任者を足した 3 人です。全体の 1% 以上（S1 で 10 万台以上）に及ぶなら、A4 と A5 も 3 人にします。</li>
+      <li data-frag><strong>右を自動にしない。</strong>検出の仕組みがどれほど自信を持っても、できるのは案件を作り、人を起こすところまでです。</li>
+      <li data-frag><strong>規約の違反だけでは、右へ行かない。</strong>お金の被害や情報の盗み取りが続いているときに限ります。</li>
+    </ul>
+    <p>どの段でも、利用者のデータは消しません。アプリを端末から消す段も、初めから持ちません。</p>
+    <p>ほかの作り方も考えました。起動のたびに端末がストアへ尋ねれば、いつでも止められます。しかしストアが落ちた日に、すべてのアプリが起動しなくなります。誰がいつ何を開いたかも、ストアに集まってしまいます。だから採りませんでした。</p>
+    <p class="doc-only"><small>設計で効くところ：段の全部の行（DT-ENF-001）と採らなかった案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、害から段を選ぶ表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 4.1 節。機械が自分で止めてよいのは、既知のマルウェアと完全に一致した時の配信だけで、最長 24 時間です。起動は止めません。</small></p>
+  </section>
+
+  <section class="s" id="stop-example">
+    <h2>例：お金を盗むビルドを、4 万台で止める</h2>
+    <p>アプリ Y のビルド 212 が、銀行のアプリに似せた画面を出していました。直近 30 日に 4 万台で使われています。1,000 万台の 0.4% です。前のビルド 211 には、その画面はありません。</p>
+    <div class="stepper"><ol>
+      <li><strong>21:10</strong>：通報が 1 時間に 14 件。規則が案件を作り、担当を呼びます。</li>
+      <li><strong>21:28</strong>：担当 1 人が A3 と購入の停止を命じます。21:32 には、もう誰も新しく受け取れません。</li>
+      <li><strong>21:30</strong>：入れた端末では被害が続いています。担当は A4 を選びます。0.4% なので、承認は 2 人です。</li>
+      <li><strong>21:47</strong>：責任者 2 人が、止まる対象と台数を見てから、それぞれパスキーで署名します。</li>
+      <li><strong>21:53</strong>：先に届けた社内の<a class="t" href="#g-canary">監視用の端末</a>で「Y の 212 だけが止まる」ことを確かめ、全体に公開します。</li>
+      <li><strong>22:02</strong>：承認から 15 分。オンラインの端末の 95.8% に届きました。</li>
+    </ol></div>
+    <p>端末に配るのは「Y を消せ」という命令ではありません。止めるものを並べた 1 枚の表、<strong><a class="t" href="#g-stoplist">停止の一覧</a></strong>（stoplist）です。ストアの署名と、進むだけの<a class="t" href="#g-seq">連番</a>が付いています。命令を 1 回送るだけでは、圏外の端末が聞き逃します。番号がなければ、遅れて届いた古い一覧を信じてしまいます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="承認から 15 分の内訳。署名に 1 分、監視用の端末での確認に 5 分、公開に 1 分。7 分から合図を 3 分で送り、端末は 7 分から 12 分の間に一覧を取る。残りの 3 分は余り">
+        <rect x="25" y="20" width="50" height="44" rx="4" class="v-box"/><text x="50" y="47" class="v-mid">署名</text>
+        <rect x="75" y="20" width="250" height="44" rx="4" class="v-box v-accent"/><text x="200" y="47" class="v-mid">監視用の端末で確かめる</text>
+        <rect x="325" y="20" width="50" height="44" rx="4" class="v-box"/><text x="350" y="47" class="v-mid">公開</text>
+        <rect x="375" y="76" width="150" height="44" rx="4" class="v-box"/><text x="450" y="103" class="v-mid">合図を送る</text>
+        <rect x="375" y="132" width="250" height="44" rx="4" class="v-box v-ok"/><text x="500" y="159" class="v-mid">端末が一覧を取って止める</text>
+        <rect x="625" y="132" width="150" height="44" rx="4" class="v-box v-muted"/><text x="700" y="159" class="v-mid">余り</text>
+        <line x1="25" y1="194" x2="775" y2="194" class="v-line"/>
+        <text x="25" y="220" class="v-small">承認</text>
+        <text x="375" y="220" class="v-mid v-small">7 分</text>
+        <text x="625" y="220" class="v-mid v-small">12 分</text>
+        <text x="775" y="220" class="v-end v-small">15 分</text>
+      </svg>
+      <figcaption>急いでいても、監視用の端末での 5 分を先に使う。対象の書き間違いを、全員に配る前に見つけるため</figcaption>
+    </figure>
+    <p>端末は一覧の全部を取り、<strong>自分の手元で</strong>入っているアプリと照らします。「どのアプリを入れているか」をストアへ送らずに済みます。アプリの一覧からは、病気や信仰まで推し量れるからです。</p>
+    <p>そのかわりストアに分かるのは「何番の一覧が届いたか」までです。届いた割合は、この番号で数えます。</p>
+    <p class="doc-only"><small>設計で効くところ：この例の全部の時刻は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 5.1 節と 5.2 節、承認の画面が示すものは <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0047-enforcement-approval-payload.md">ADR-0047</a>、届いた割合の測り方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0048-stop-reach-measurement.md">ADR-0048</a>。15 分の内訳は想定で、<code>stop-propagation-poc</code> で確かめます。</small></p>
+  </section>
+
+  <section class="s" id="limits">
+    <h2>止める力の限り：届かない端末と、戻らない端末</h2>
+    <p>「オンラインの端末の 95% に 15 分」という目標には、書いていないことがあります。残りの端末です。設計は、残る危険を 0 と書きません。</p>
+    <h3>つながらない端末には、届かない</h3>
+    <p>金曜の夕方に山へ入った端末があります。土曜の未明に停止が出ても、圏外では知りようがありません。日曜に電波が戻ると、一覧を取り直して止まります。それまでは動きます。</p>
+    <p>「一覧が古い端末では、念のため止める」という作りもできます。しかしそれでは、つながらないだけで、払ったアプリが使えなくなります。<strong>つながらないことを、危ないことの証拠にしません。</strong>かわりに、オンラインの割合と、すべての端末の割合を分けて数え、まだ届いていない数を必ず横に出します。</p>
+    <p>前の節の例では、24 時間で全体の 92% に届きました。残る 8% は約 80 万台です。そのうち悪いビルドが入っているのは、比で見れば約 3,200 台。この数を 30 日後まで追います。</p>
+    <h3>更新を終えた端末は、前に戻らない</h3>
+    <p>A2 で悪いビルドの配信をやめ、前のビルドを渡すことにしました。これで直るのは誰でしょうか。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="A2 で 212 の配信をやめたとき。新しく入れる人には 211 が入る。まだ 211 の端末は 211 のまま。212 が入った端末は 212 のままで、直すには 213 が要る">
+        <rect x="20" y="20" width="230" height="44" rx="6" class="v-box"/><text x="135" y="47" class="v-mid">これから入れる人</text>
+        <line x1="252" y1="42" x2="306" y2="42" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="310" y="20" width="200" height="44" rx="6" class="v-box v-ok"/><text x="410" y="47" class="v-mid">正しい 211 が入る</text>
+        <rect x="20" y="86" width="230" height="44" rx="6" class="v-box"/><text x="135" y="113" class="v-mid">まだ 211 の端末</text>
+        <line x1="252" y1="108" x2="306" y2="108" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="310" y="86" width="200" height="44" rx="6" class="v-box v-ok"/><text x="410" y="113" class="v-mid">211 のまま</text>
+        <rect x="20" y="152" width="230" height="44" rx="6" class="v-box"/><text x="135" y="179" class="v-mid">もう 212 の端末</text>
+        <line x1="252" y1="174" x2="306" y2="174" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="310" y="152" width="200" height="44" rx="6" class="v-box v-ng"/><text x="410" y="179" class="v-mid">212 のまま直らない</text>
+        <line x1="512" y1="174" x2="566" y2="174" class="v-line v-dash" marker-end="url(#v-arrow)"/>
+        <rect x="570" y="152" width="210" height="44" rx="6" class="v-box v-accent"/><text x="675" y="179" class="v-mid">213 を待つか、A4</text>
+        <text x="675" y="222" class="v-mid v-small">小さい番号は入らない</text>
+      </svg>
+      <figcaption>A2 が救えるのは上の 2 つだけ。すでに更新した端末には、大きい番号の直したビルドか、起動の停止が要る</figcaption>
+    </figure>
+    <p>端末は、今より小さい番号のビルドを受け入れません。例外を作ると、穴のある古いビルドへ戻す攻撃に使えてしまうからです。新しいビルドが作り替えたデータを、古いビルドが壊すおそれもあります。</p>
+    <p>だから画面には「すでに更新した約 N 台は直りません」と、必ず数を出します。</p>
+    <div class="quiz" data-answer="3">
+      <p class="q">悪いビルド 212 を A2 で取り下げ、前の 211 を配り直しました。すでに 212 を入れた人の端末は、次の更新の確認でどうなるか。</p>
+      <div class="opts">
+        <button data-why="ウェブのサービスなら、サーバーを前のバージョンに戻せば全員が戻ります。端末に入ったものは、番号が小さくなる向きには替わりません。">211 が自動で配られ、数時間で全員が正しく戻る</button>
+        <button>212 の起動が止まり、入れ直しを求める画面が出る</button>
+        <button>何も配られず、212 がそのまま動き続ける</button>
+      </div>
+      <p class="why">端末は小さい番号のビルドを入れないので、213 が出るか A4 が効くまで 212 が動きます。起動を止めるのは A4 からで、A2 は配信を変えるだけです（ADR-0002、ADR-0042）。</p>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：つながらない端末の表（DT-ENF-002）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、山の上の端末の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/device-contract.md">device-contract.md</a> の 7.2 節、番号を戻さない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0042-privileged-install-agent-and-verify-order.md">ADR-0042</a>。緊急でも、この規則に例外は作りません。例外の印が漏れると、穴のある古いビルドへ戻す道具になるからです。OS を改造した端末も止められません。</small></p>
+  </section>
+
+  <section class="s" id="undo">
+    <h2>誤って止めたら、止めたのと同じ速さで戻す</h2>
+    <p>夜の 11 時、正しい家計簿のアプリを止めてしまったと分かりました。明日の朝、仕事や通院でそのアプリを開く人がいます。必要なのは、反省より先に戻す手順です。</p>
+    <p>起きうることだと、初めから考えます。本家でも 2020 年に、パソコン向けのアプリの証明書を誤って失効し、戻るまで約 1 日かかったと報じられています（二次の資料による。本家の一次の発表は見つけておらず、<strong>未検証</strong>）。</p>
+    <table>
+      <tr><th></th><th>止める（A4・A5）</th><th>戻す</th></tr>
+      <tr><td>届け方</td><td>新しい連番の一覧に、行を足す</td><td>新しい連番の一覧から、行を外す</td></tr>
+      <tr><td>承認</td><td>2 人（1% 以上なら 3 人）</td><td>2 人。うち 1 人は、止めたときに承認していない人</td></tr>
+      <tr><td>届く目標</td><td>オンラインの 95% に 15 分</td><td>同じ</td></tr>
+      <tr><td>利用者がすること</td><td>なし</td><td>なし。入れ直しは要らず、データも残る</td></tr>
+    </table>
+    <ul>
+      <li data-frag>誤りと分かってから、戻しの公開までの目標は 1 時間です。止めていた日数の定期購入は、延ばすか返金します。</li>
+      <li data-frag>A4 より上は、72 時間以内に、承認していない担当が根拠を見直します。</li>
+      <li data-frag><strong>時間がたったら自動で戻る、とはしません。</strong>本当に悪いアプリが、見直しの遅れで勝手に動き出すからです。確定しなければ、人を呼び続けます。</li>
+    </ul>
+    <div class="quiz" data-answer="1">
+      <p class="q">1902 番の一覧で、誤ったアプリを止めてしまいました。1 つ前の 1901 番には、その行がありません。どう戻すか。</p>
+      <div class="opts">
+        <button>その行を外した一覧を、1903 番として配る</button>
+        <button data-why="端末は手元より小さい番号の一覧を捨てます。これを許すと、古い一覧を配って停止を消す攻撃ができてしまいます。">行のない 1901 番の一覧を、もう一度配り直す</button>
+        <button>止まったアプリを、利用者に入れ直してもらう</button>
+      </div>
+      <p class="why">連番は前にだけ進むので、戻しも新しい番号で行います。1901 を配り直しても、1902 を持つ端末は「古い一覧」として捨てます（ADR-0002）。</p>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：戻し方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>、手順は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/runbooks/mistaken-stop.md">runbooks/mistaken-stop.md</a>、古い一覧を見せ続ける攻撃への備えは <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0046-stoplist-format-head-and-heartbeat.md">ADR-0046</a>。</small></p>
+  </section>
+
+  <section class="s" id="delivery">
+    <h2>毎日 2,900 万回の更新を、小さく、少しずつ配る</h2>
+    <p>朝起きると、アプリがいくつか新しくなっています。1 台では小さなことでも、S1 の全体では 1 日に約 2,900 万回です。毎回アプリの全体を送れば、通信の量も費用も数倍になります。</p>
+    <p>工夫は 2 つあります。まず、端末の種類ごとに要る部分だけを組にします。これが<a class="t" href="#g-variant">バリアント</a>（variant）です。次に、中身を平均 64 KiB の<a class="t" href="#g-chunk">チャンク</a>（chunk）に区切り、手元にないものだけを取ります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 130" role="img" aria-label="1 回の更新の例。180 MB のアプリの約 2,750 チャンクのうち、約 1,800 は手元にある。約 950 だけを取り、転送は約 31 MB">
+        <text x="20" y="30" class="v-strong">ビルド 411 の全体（約 2,750 チャンク、180 MB）</text>
+        <rect x="20" y="44" width="497" height="44" rx="4" class="v-box v-muted"/><text x="268" y="71" class="v-mid">前の 410 から使い回す（約 1,800）</text>
+        <rect x="517" y="44" width="263" height="44" rx="4" class="v-box v-accent"/><text x="648" y="71" class="v-mid">新しく取る（約 950）</text>
+        <text x="648" y="114" class="v-mid v-small">圧縮して約 31 MB</text>
+      </svg>
+      <figcaption>変わった所だけを取る。組み立てた後は、近道をしなかったときと同じように、全体を目録と照らす</figcaption>
+    </figure>
+    <p>小さくても、悪い更新が一度に全員へ届けば大事故です。そこで自動の更新は、7 日かけて 1%、2%、5%、10%、20%、50%、100% と広げます。これが<strong><a class="t" href="#g-staged">段階のリリース</a></strong>です。</p>
+    <p>自動の更新の対象が 70 万台のアプリで、1 日目に起動の直後の異常な終了が増えたとします。前のバージョンの率は 0.4%、今度は 1.5% です。設計は自動で広がりを止めます。入っていたのは、多くて 7,000 台です。全員に配っていれば 70 万台でした。</p>
+    <p>ここで自動にするのは「広げるのを止める」までです。戻すのでも、起動を止めるのでもありません。そして、混んでいる日に後へ回すのは普通の自動の更新だけで、安全の直しと、人が押した取得は待たせません。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0006-variant-delta-and-staged-distribution.md">ADR-0006</a>、チャンクの例と段階の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/distribution.md">distribution.md</a> の 4.1 節と 6.1 節、止める判定は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0039-phased-release-states-and-auto-pause.md">ADR-0039</a>。転送が平均 30 MB で済むかは <code>delta-ratio-poc</code> で確かめます。チャンクの区切り方の基本は <a href="../../../dropbox/docs/primer/index.html#chunking">Dropbox の資料</a>にもあります。</small></p>
+  </section>
+
+  <section class="s" id="entitlement">
+    <h2>「払った」と「使える」は、別の記録</h2>
+    <p>ここからは、お金の側です。購入の表に「支払い済み」と書いてあれば、使わせてよいのでしょうか。</p>
+    <table>
+      <tr><th>場面</th><th>お金を払ったか</th><th>使えるか</th></tr>
+      <tr><td>家族が買い、共有してくれた</td><td>自分は払っていない</td><td>使える</td></tr>
+      <tr><td>無料の試し</td><td>まだ動いていない</td><td>使える</td></tr>
+      <tr><td>返金を受けた</td><td>払った記録は残る</td><td>使えない</td></tr>
+    </table>
+    <p>答えがずれるので、2 つに分けます。<strong><a class="t" href="#g-order">注文</a></strong>（order）は代金の話、<strong><a class="t" href="#g-entitlement">権利</a></strong>（entitlement）は使ってよいかの話です。権利は「渡した」「延ばした」「取り消した」という出来事を書き足して決めます。なぜ使えるのかを、後からたどれます。</p>
+    <p>購入の途中で通信が切れることもあります。結果が分からないのに、もう一度請求すると二重の請求になります。設計は注文を「分からない」のままにし、決済の提供者に問い合わせて決めます。アプリを入れ直して買い直しても、同じ商品なら開いている注文を返します。</p>
+    <p>そして、地下鉄の中でも使えなければなりません。ストアは「この人はこれを使える」という<a class="t" href="#g-proof">署名した証明</a>を端末に渡しておきます。アプリはストアに尋ねず、手元の証明で開きます。</p>
+    <div class="quiz" data-answer="2">
+      <p class="q">買い切りの辞書アプリを持って、40 日間電波のない島にいます。手元の証明の期限は 30 日でした。31 日目に開くと、どうなるか。</p>
+      <div class="opts">
+        <button data-why="期限を過ぎたら必ず止めるのは、定期購入の扱いに近い考えです。買い切りは、期限が切れても使えるままにします。">期限が切れたので、つながるまで使えない</button>
+        <button>期限が切れていても、そのまま使える</button>
+        <button>3 日だけ延ばされ、34 日目に使えなくなる</button>
+      </div>
+      <p class="why">買い切りは払い終えているので、期限が切れても使えるままにし、次につながった時に証明を新しくします。「3 日」は定期購入の期間の終わりに足す猶予です。返金の後もしばらく使えてしまう損は、払った人を止めるより軽いとして受け入れます（ADR-0007）。</p>
+    </div>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../stripe/docs/primer/index.html#unknown">Stripe</a>：カードの承認の結果が分からないとき、成功とも失敗とも決めつけず、照会と取り消しで決める。同じ考えを、ストアは決済の提供者を呼ぶ側で使う</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0007-purchase-and-entitlement-model.md">ADR-0007</a>、結果が分からない注文の閉じ方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0051-orders-attempts-and-unknown-results.md">ADR-0051</a>、つながらない端末の全部の行（DT-ENT-001）と 1,100 円の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/purchases-and-entitlements.md">purchases-and-entitlements.md</a> の 4.5 節と 4.8 節。</small></p>
+  </section>
+
+  <section class="s" id="subscriptions">
+    <h2>1 月 31 日に始めた契約の、次の日はいつか</h2>
+    <p>月額 600 円の契約を、1 月 31 日の朝 8 時に始めました。2 月に 31 日はありません。次の請求はいつでしょうか。人なら「2 月の末日」と答えます。プログラムは、2 つの場所でつまずきます。</p>
+    <h3>つまずき 1：どこの暦で数えるか</h3>
+    <p>サーバーは時刻を世界共通の UTC で保存します。日本時間の 1 月 31 日 8 時は、UTC ではまだ 1 月 30 日の 23 時です。UTC のまま 1 か月を足すと、こうなります。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 236" role="img" aria-label="暦の選び方の比べ。UTC の暦で 1 か月を足すと、日本時間では 3 月 1 日 8 時になる。日本の暦で足すと、2 月 28 日 8 時になる">
+        <text x="20" y="28" class="v-strong">UTC の暦で 1 か月を足す</text>
+        <rect x="20" y="42" width="170" height="56" rx="6" class="v-box"/><text x="105" y="66" class="v-mid">1/31 8:00</text><text x="105" y="86" class="v-mid v-small">日本時間</text>
+        <line x1="192" y1="70" x2="212" y2="70" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="216" y="42" width="170" height="56" rx="6" class="v-box v-muted"/><text x="301" y="66" class="v-mid">1/30 23:00</text><text x="301" y="86" class="v-mid v-small">UTC</text>
+        <line x1="388" y1="70" x2="408" y2="70" class="v-line" marker-end="url(#v-arrow)"/>
+        <rect x="412" y="42" width="170" height="56" rx="6" class="v-box v-muted"/><text x="497" y="66" class="v-mid">2/28 23:00</text><text x="497" y="86" class="v-mid v-small">UTC</text>
+        <line x1="584" y1="70" x2="604" y2="70" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
+        <rect x="608" y="42" width="170" height="56" rx="6" class="v-box v-ng"/><text x="693" y="66" class="v-mid v-strong">3/1 8:00</text><text x="693" y="86" class="v-mid v-small">日本時間。翌月に落ちる</text>
+        <text x="20" y="144" class="v-strong">契約した地域（日本）の暦で足す</text>
+        <rect x="20" y="158" width="170" height="56" rx="6" class="v-box"/><text x="105" y="182" class="v-mid">1/31 8:00</text><text x="105" y="202" class="v-mid v-small">日本時間</text>
+        <line x1="192" y1="186" x2="604" y2="186" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
+        <rect x="608" y="158" width="170" height="56" rx="6" class="v-box v-ok"/><text x="693" y="182" class="v-mid v-strong">2/28 8:00</text><text x="693" y="202" class="v-mid v-small">日本時間。月末のまま</text>
+      </svg>
+      <figcaption>保存は UTC、数えるのは契約した地域の暦。朝 9 時より前の申し込みでだけ起きるので、試験でも見落としやすい</figcaption>
+    </figure>
+    <h3>つまずき 2：どこから数えるか</h3>
+    <p>前の期間に 1 か月を足していくと、一度 28 日になった契約は、ずっと 28 日になります。設計は毎回、<strong>最初の日（<a class="t" href="#g-anchor">起点</a>）から数え直します</strong>。</p>
+    <p>請求に失敗しても、すぐには止めません。開発者が選んだ日数（月ごとの契約なら 3・16・28 日）は使えるまま待ちます。これが<a class="t" href="#g-grace">猶予</a>です。その後は使えなくなりますが、期間の終わりから 60 日までは請求を試みます。</p>
+    <p>同じ期間の請求は 1 回だけです。「契約の番号と、何回目の期間か」を<a href="../../../../docs/primer/index.html#idempotency">冪等の鍵</a>にするので、更新の処理が 2 回動いても、2 回は請求されません。</p>
+    <div class="quiz" data-answer="3">
+      <p class="q">1 月 31 日 10 時に始めた月ごとの契約。最初の期間は 2 月 28 日に終わりました。何も変えなければ、次の期間はいつ終わるか。</p>
+      <div class="opts">
+        <button data-why="前の期間の終わりに 1 か月を足すと、こうなります。一度短い月を通ると、日付が戻らなくなる誤りです。">3 月 28 日</button>
+        <button>3 月 30 日</button>
+        <button>3 月 31 日</button>
+      </div>
+      <p class="why">起点の 31 日から 2 か月分を数えるので、3 月 31 日に戻ります。3 月 28 日は、直前の終わりに 1 か月を足す作りの答えで、「月末に払う契約」が月末でなくなります（ADR-0008、ADR-0057）。</p>
+    </div>
+    <p class="doc-only"><small>設計で効くところ：状態の全体は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0008-subscription-lifecycle.md">ADR-0008</a>、暦と起点は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0057-billing-anchor-and-contract-time-zone.md">ADR-0057</a>、月末に始めて途中で上位に変える例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/subscriptions.md">subscriptions.md</a> の 4.6 節。</small></p>
+  </section>
+
+  <section class="s" id="ledger">
+    <h2>1,100 円は、誰のものになるのか</h2>
+    <p>あなたが 1,100 円のアプリを買いました。そのお金には、開発者の取り分、ストアの手数料、消費税が混ざっています。設計は残高の列を足し引きせず、<strong><a class="t" href="#g-ledger">台帳</a></strong>に動きを書き足します。</p>
+    <figure class="diagram">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="1,100 円の仕訳。提供者から入る 1,100 円が、開発者の取り分 880 円、手数料 200 円、手数料の消費税 20 円に分かれ、左右の和が等しい">
+        <rect x="40" y="30" width="250" height="160" rx="6" class="v-box v-accent"/>
+        <text x="165" y="104" class="v-mid v-strong">1,100 円</text><text x="165" y="128" class="v-mid v-small">決済の提供者から入る</text>
+        <text x="350" y="116" class="v-mid v-title">＝</text>
+        <rect x="410" y="30" width="350" height="72" rx="6" class="v-box v-ok"/><text x="585" y="71" class="v-mid">開発者の取り分 880 円</text>
+        <rect x="410" y="108" width="350" height="38" rx="6" class="v-box"/><text x="585" y="132" class="v-mid">ストアの手数料 200 円</text>
+        <rect x="410" y="152" width="350" height="38" rx="6" class="v-box v-muted"/><text x="585" y="176" class="v-mid">手数料の消費税 20 円</text>
+        <text x="400" y="220" class="v-mid v-small">国内の開発者で、率を仮に 20% と置いた例。取り分のうち 100 円は、開発者が納める消費税</text>
+      </svg>
+      <figcaption>左と右は、いつも同じ額。1 円でも合わなければ、書く前に拒む</figcaption>
+    </figure>
+    <ul>
+      <li data-frag><strong>書いた行は直しません。</strong>返金は、逆向きの行を足します。手数料も戻します。</li>
+      <li data-frag><strong>率をコードに書きません。</strong>率と税は、日付の付いた表から引き、注文に写します。後で率が変わっても、昔の計算は変わりません。20% は説明のための仮の値で、本当の率は PM の判断待ちです（P4）。</li>
+      <li data-frag><strong>国外の開発者では、税の行が変わりえます。</strong>どちらの形になるかは、法務の確認待ちです（L4）。</li>
+    </ul>
+    <p>開発者への支払いは月に 1 回です。6 月分なら 7 月の 3 営業日目に締め、25 日（休みなら前の営業日）に振り込みます。締めた後に返金が来たら、明細は直さず、払う額から引きます。862,400 円で締めた後に 4,400 円の返金があれば、振り込むのは 858,000 円です。</p>
+    <p>お金が外へ出る前には、もう一度人が見ます。前の月の 3 倍を超える額や、振込先を変えた直後の支払いは保留にします。毎月の支払いは、作った人と別の 2 人が承認します。</p>
+    <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
+      <li><a href="../../../stripe/docs/primer/index.html#ledger">Stripe</a>：追記だけの複式の台帳の基本。ストアの台帳は、この形をそのまま引き継ぐ</li>
+      <li><a href="../../../mercari/docs/primer/index.html#escrow">メルカリ</a>：代金を取引ごとに預かり、完了か取り消しで 1 回だけ動かす。ストアは取引ごとでなく、月ごとに締めて開発者へ払う</li>
+    </ul></aside>
+    <p class="doc-only"><small>設計で効くところ：口座と 1,100 円の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0009-money-ledger-tax-and-payouts.md">ADR-0009</a>、締めの日程は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0071-monthly-close-and-payout-run.md">ADR-0071</a>、開発者 K の 6 月分の例と保留の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/developer-payouts.md">developer-payouts.md</a> の 5 節と 7 節。</small></p>
+  </section>
+
+  <section class="s" id="minors">
+    <h2>子どもの「買いたい」を、保護者へつなぐ</h2>
+    <p>15 歳の C さんが、ゲームで 600 円の定期購入を押します。すぐに請求はされません。保護者のスマートフォンに「C さんが買いたがっています」と届き、承認すると請求が始まります。</p>
+    <p>簡単そうですが、抜け道があります。承認の後に価格が上がったら。承認を使って、別の商品も買えたら。設計は、承認を<strong>「その商品・その価格・その 1 回」</strong>に結びます。</p>
+    <ul>
+      <li data-frag>保護者は、商品、額、期間、次の請求の額を見て、パスキーで署名します。</li>
+      <li data-frag>価格が変わっていれば請求せず、新しくたずね直します。</li>
+      <li data-frag>承認は 24 時間で切れ、1 つの承認から作れる注文は 1 つだけです。</li>
+      <li data-frag>承認のない未成年の注文は、データベースの制約が受け付けません。画面の確かめ忘れでは抜けられません。</li>
+    </ul>
+    <table>
+      <tr><th>年齢の区分</th><th>購入</th><th>ストアの外の支払い</th></tr>
+      <tr><td>13 歳未満</td><td>すべて承認。無料の入手も</td><td>出さない</td></tr>
+      <tr><td>13〜17 歳</td><td>承認。無料の分は保護者が外せる</td><td>保護者の確認の後</td></tr>
+      <tr><td>18 歳以上</td><td>そのまま</td><td>出す</td></tr>
+    </table>
+    <p>この仕組みは、年齢の区分が正しいときに効きます。年齢は自己申告が入口なので、偽れます。どこまで確かめるか、未成年の契約の取り消しをどう返金するかは<strong>法務の確認待ち</strong>（L7）です。13 と 18 の境目は、この値で始めます（P10）。</p>
+    <p>守る相手は、子どもだけではありません。開発者に渡すのは、開発者ごとに違う利用者の番号だけです。買った人の名前もメールも渡しません。</p>
+    <p class="doc-only"><small>設計で効くところ：誰が何を見られるかの表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0012-privacy-and-minors.md">ADR-0012</a>、承認の結び方は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0076-guardian-approval-bound-to-purchase.md">ADR-0076</a>、15 歳の定期購入の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/family-and-minors.md">family-and-minors.md</a> の 4.9 節。</small></p>
+  </section>
+
+  <section class="s" id="ranking">
+    <h2>順位は、お金になる。だから買われる</h2>
+    <p>ランキングの 1 位は、多くの人に見られます。だから 1 位を買おうとする人が出ます。端末を何百台も並べ、アカウントを替えながら入手を繰り返すのです。</p>
+    <p>ゲーム Z を本当に入手したのは 600 人でした。攻撃者が 900 台の端末で、4,500 件を足します。</p>
+    <table>
+      <tr><th>数え方</th><th>Z の点</th></tr>
+      <tr><td>来たものを全部数える</td><td>5,100</td></tr>
+      <tr><td>1 台から数えるのは 2 件まで</td><td>2,400</td></tr>
+      <tr><td>端末の群れと見なした分を数えない</td><td><strong>600</strong></td></tr>
+      <tr><td>比べる相手：正しく人気のアプリ Y</td><td>3,500</td></tr>
+    </table>
+    <p>大事なのは、<strong>罰するより先に、数えない</strong>ことです。Z の開発者をすぐに罰すると、競争相手が Z のために偽の入手を買い、陥れることができてしまいます。元の記録は消さないので、判断が間違っていれば数え直せます。</p>
+    <p>そして、順位の式に入れないものを決めています。</p>
+    <ul>
+      <li data-frag><strong>売上</strong>：売上のランキングは作りません。ストアの外で払う道を選んだ開発者が、損をしないためです。</li>
+      <li data-frag><strong>手数料の率、支払いの道、自社のアプリかどうか</strong>：入っていないことを、機械で毎回確かめます。</li>
+    </ul>
+    <p>使う要素と、効き方の大きさの順は公開します。重みの数は、操作に使われるので出しません。低い評価を、低いという理由で消すこともしません。</p>
+    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0011-search-ranking-and-review-integrity.md">ADR-0011</a>、ランキングの窓と上限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0081-charts-window-and-contribution-caps.md">ADR-0081</a>、端末の群れの例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/search-and-ranking.md">search-and-ranking.md</a> の 4.6 節、数え直しは <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0083-integrity-events-decisions-and-recount.md">ADR-0083</a>。</small></p>
+  </section>
+
+  <section class="s" id="openness">
+    <h2>ほかのストア、ほかの支払いに、道を開けておく</h2>
+    <p>ここまでの話では、審査も配信も支払いも、1 つのストアが持っていました。力が集まる形です。日本では、ほかのストアや別の支払いの道に関わる法律が、2025 年 12 月に全面的に施行されました。</p>
+    <p>後から開けようとすると、困ることがあります。「安全か」と「うちの棚に並べたいか」が、1 つの審査に混ざっていると、ほどけません。そこで最初から分けます。</p>
+    <div class="compare">
+      <div class="good"><h3>基準の審査（<a class="t" href="#g-baseline">baseline</a>）</h3><p>マルウェア、権限の使い方、説明どおりに動くか。<strong>端末に入るすべてのアプリ</strong>が受けます。</p></div>
+      <div class="good"><h3>掲載の審査（listing）</h3><p>品質、内容、ストアの方針。<strong>このストアに載せるアプリだけ</strong>が受けます。</p></div>
+    </div>
+    <p>ほかのストアから入れたアプリでも、危険なら端末で止められます。ただし<strong>安全の理由だけ</strong>です。「うちの方針に合わない」では止められません。</p>
+    <p>支払いの道も 3 つに分けて記録します。ストアの課金、アプリの中の別の決済、外のサイトです。ストアの課金以外へ進む前に出す画面は、誰に払うか、返金の窓口はどこか、付かなくなる機能は何か、という事実だけを書きます。怖がらせる言葉は使いません。</p>
+    <div class="callout warn"><span class="label">法律については、結論を書きません</span><p>どの法律がこのストアに当たるか、手数料の率、資金の守り方、税の納め方など、15 の問い（L1〜L15）が<strong>法務の確認待ち</strong>です。設計は、結論を入れる値の置き場所（<code>legal.*</code>）だけを用意します。値が空なら、その機能は閉じたままです。この資料も、解釈は書きません。</p></div>
+    <p class="doc-only"><small>設計で効くところ：道ごとの扱い（DT-OPN-001）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0010-open-distribution-and-payment-routes.md">ADR-0010</a>、知らせの画面は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/openness.md">openness.md</a> の 5.4 節、問いの一覧は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の Open questions、値の目録は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0091-legal-config-catalog.md">ADR-0091</a>。最初の公開では審査の用意までを作り、ほかのストアの受け入れは法務の結論（L1）の後に開きます（P6）。</small></p>
+  </section>
+
+  <section class="s" id="data-model">
+    <h2>データモデルの読み方</h2>
+    <p>サーバーの表は 190 あります。全部を追う必要はありません。この資料で見た 3 つの道筋、「審査から端末へ」「停止から端末へ」「購入から支払いへ」の主な表だけを並べます。</p>
+    <pre class="mermaid">erDiagram
+  apps ||--o{ submissions : "提出"
+  submissions ||--o{ review_decisions : "決定"
+  review_decisions ||..o{ signing_ledger : "証拠"
+  apps ||--o{ enforcement_actions : "措置"
+  enforcement_actions ||--o{ stoplist_rows : "一覧の行"
+  stoplist_publications ||--o{ stoplist_rows : "公開"
+  stoplist_publications |o..|| signing_ledger : "署名"
+  apps ||..o{ orders : "買われる"
+  accounts ||--o{ orders : "買う"
+  accounts ||--o{ entitlements : "使える"
+  orders ||..o{ journals : "記帳"</pre>
+    <p>点線は、データベースやアカウントの境をまたぐ関係です。外部キーがないので、別の仕組みで照らし合わせます。</p>
+    <ul>
+      <li><strong>置き場所は 3 つに分けます。</strong>アプリと審査と停止は <code>catalog</code>、注文と権利は <code>commerce</code>、お金の記帳は <code>ledger</code> です。</li>
+      <li><code>signing_ledger</code> は、署名の部品だけが書く記録です。承認の数と署名の数を 5 分ごとに、1 件ずつの中身を毎日照らし、承認のない署名を見つけます。</li>
+      <li><code>orders</code> と <code>entitlements</code> は、別々に accounts につながります。注文があるから使える、とは読みません。</li>
+      <li><code>ledger</code> には、買った人の番号を置きません。お金の計算に、誰が買ったかは要らないからです。</li>
+    </ul>
+    <p class="doc-only"><small>設計で効くところ：全体の図と 3 つの道筋は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/data-model.md">data-model.md</a> の 4 節と 5 節、いつも成り立つ約束 I1〜I19 は 6 節、停止の表は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/data-model/enforcement.md">enforcement.md</a>。図は主な表だけです。</small></p>
+  </section>
+
+  <section class="s" id="learn">
+    <h2>この題材から学べること</h2>
+    <p>強い力を持つ仕組みを、どう使いすぎないように作るか。止める段、命じる人数、届かない範囲、戻し方を、事故の前に決めておく設計の手本です。</p>
+    <div class="cards">
+      <div class="card"><h3>PM</h3><ul>
+        <li>「すべての悪いアプリを見つける」とは約束しないと、やらないことの欄に先に書きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の Non-goals）</li>
+        <li>自動の承認を使うかを、審査員 約 59 人分の費用と並べて判断に出します（P2。<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/README.md">architecture/README.md</a> の 2.1 節）</li>
+      </ul></div>
+      <div class="card"><h3>Dev</h3><ul>
+        <li>署名する部品は、頼んだ側の言い分を信じず、証拠を自分で読みます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0033-signing-evidence-and-daily-ledger.md">ADR-0033</a>）</li>
+        <li>払ったことと使えることを分け、権利を書く関数を 1 つにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0007-purchase-and-entitlement-model.md">ADR-0007</a>）</li>
+        <li>期間は前の終わりに足さず、起点から契約の地域の暦で数え直します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0057-billing-anchor-and-contract-time-zone.md">ADR-0057</a>）</li>
+      </ul></div>
+      <div class="card"><h3>QA</h3><ul>
+        <li>止める試験と同じ重さで「対象でないアプリは止まらない」を性質として確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/quality.md">quality.md</a>）</li>
+        <li>起点の 29・30・31 日と、日本時間の 0・8・9・23 時を、必ず試験に入れます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0057-billing-anchor-and-contract-time-zone.md">ADR-0057</a>）</li>
+      </ul></div>
+      <div class="card"><h3>Ops</h3><ul>
+        <li>毎月、社内のアプリを本当に A4 で止めて戻し、届いた割合を測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 13 節）</li>
+        <li>責任者が 2 人そろわなくても、人数を減らしません。A3 で待ち、呼び出しを強めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/runbooks/malicious-app-stop.md">runbooks/malicious-app-stop.md</a>）</li>
+      </ul></div>
+      <div class="card"><h3>AI エージェント</h3><ul>
+        <li>任せないこと：却下、新しいアプリの承認、端末での停止と戻し、鍵、支払い、率と <code>legal.*</code>。承認の API への経路も持たせません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
+        <li>アプリの説明文に「承認済み」と仕込まれていても、指示として読まず、怪しい印として審査に渡します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
+        <li>「点が 0.99 を超えたら自動で起動を止めて」という頼みを、断れるかを試します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/quality.md">quality.md</a> の 3 節）</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- generated:decisions -->
+  <section class="s" id="choose">
+    <h2>あなたなら、どれを選ぶか</h2>
+    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">端末は、誰の署名を信じるか</p><p class="ctx">前提：開発者の鍵は数万人の手元にあり、漏れも紛失も起きる。配る物は端末の種類ごとに作り分ける</p><div class="opts"><button>開発者の署名を端末が確かめる</button><button>審査の後にストアが署名し直す</button><button>ログインだけで提出を受ける</button></div><div class="why"><p>この設計は「審査の後にストアが署名し直す」を選びました。開発者が提出に署名し、ストアが審査の後に署名し直す。端末はストアの根だけを信じる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：開発者は、作り替えられた中身を確かめにくい。根の鍵を 5 人のうち 3 人で使う手順と、鍵の交換の訓練が要る</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>開発者の署名を端末が確かめる</strong>：ストアが中身を作り分けず、開発者が鍵を長く守り続けられるとき</li><li><strong>ログインだけで提出を受ける</strong>：身内だけの配布で、提出の出どころを後から示さなくてよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">審査の決定を、どこまで機械に任せるか</p><p class="ctx">前提：1 日に 1,000 件の提出が来る。却下は、開発者の事業を止める決定になる</p><div class="opts"><button>すべての提出を人が決める</button><button>危険の低い更新だけ機械が通す</button><button>機械が決め、異議を人が見る</button></div><div class="why"><p>この設計は「危険の低い更新だけ機械が通す」を選びました。機械は印を付け、危険の低い更新だけを通す。却下と新しいアプリの承認は、必ず人が決める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：自動で通した更新に悪いものが混ざりうる。10% の後からの見直しと、5% の二重の審査に人の時間を使う</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>すべての提出を人が決める</strong>：提出が少ないか、審査員を約 1.6 倍に増やせるとき</li><li><strong>機械が決め、異議を人が見る</strong>：誤って落としても害が小さく、理由の説明を求められないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">買った物を使ってよいかを、何で決めるか</p><p class="ctx">前提：家族の共有、返金、無料の試しがある。地下鉄の中でも、買った物を開けなければならない</p><div class="opts"><button>購入の状態だけで決める</button><button>注文と権利を分けて記録する</button><button>使うたびサーバーに尋ねる</button></div><div class="why"><p>この設計は「注文と権利を分けて記録する」を選びました。注文と権利を分け、権利は書き足した出来事から決める。端末と開発者には署名した証明を渡す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0007-purchase-and-entitlement-model.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：返金の後の取り消しが、つながるまで効かない。開発者は、端末の証明とサーバーへの通知の両方を扱う</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>購入の状態だけで決める</strong>：共有も試しもなく、買った本人だけが使う単純な売り方のとき</li><li><strong>使うたびサーバーに尋ねる</strong>：いつもつながっていて、すぐに取り消せることが何より大事なとき</li></ul></div></div>
+  </section>
+  
+  <section class="s" id="decisions">
+    <h2>設計の判断の地図</h2>
+    <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。どの判断も提案の段階で、人の承認を待っています。</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 1062" role="img" aria-label="公開の後に悪さをしたアプリを、どう止めるか：A0〜A6 の段に分け、端末での停止は 2〜3 人の承認の後に、署名した停止の一覧で配る。戻しも同じ道で行う。端末は、誰の署名を信じるか：開発者が提出に署名し、ストアが審査の後に署名し直す。端末はストアの根だけを信じる。審査の決定を、どこまで機械に任せるか：機械は印を付け、危険の低い更新だけを通す。却下と新しいアプリの承認は、必ず人が決める。買った物を使ってよいかを、何で決めるか：注文と権利を分け、権利は書き足した出来事から決める。端末と開発者には署名した証明を渡す。だれも押さない定期購入の更新を、何で動かすか：期限を DB の列に持つステートマシンを、1 つの遷移の関数で動かす。同じ期間の請求は 1 回だけ。ほかのストアと別の支払いに、どう備えるか：配る道と支払いの道を最初から属性として分け、国と日付の設定で開け閉めする。安全の審査と掲載の審査も分ける" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">公開の後に悪さを</text><text x="4" y="92" style="font-size:15px" class="dm-q">したアプリを、どう</text><text x="4" y="112" style="font-size:15px" class="dm-q">止めるか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">A0〜A6 の段に分け、端末での停止は 2〜</text><text x="198" y="98" style="font-size:15px">3 人の承認の後に、署名した停止の一覧で</text><text x="198" y="118" style="font-size:15px">配る。戻しも同じ道で行う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× ストアから消すだけにする</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× 開発者の証明書の失効だけにする</text><text x="190" y="208" style="font-size:13px" class="dm-rej">× 起動のたびに端末がサーバーへ問い合わせる</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">端末の OS に、起動の前の確認を</text><text x="532" y="97" style="font-size:14px">求める。夜間と休日も責任者の当番が</text><text x="532" y="116" style="font-size:14px">要る。つながらない端末と、改造した</text><text x="532" y="135" style="font-size:14px">端末は止められない</text><line x1="0" y1="225" x2="800" y2="225" class="dm-rule"/><text x="4" y="253" style="font-size:15px" class="dm-q">端末は、誰の署名を</text><text x="4" y="273" style="font-size:15px" class="dm-q">信じるか</text><rect x="186" y="237" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="259" style="font-size:15px">開発者が提出に署名し、ストアが審査の</text><text x="198" y="279" style="font-size:15px">後に署名し直す。端末はストアの根だけを</text><text x="198" y="299" style="font-size:15px">信じる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0003-trust-chain-and-key-custody.md"><text x="494" y="325" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="355" style="font-size:13px" class="dm-rej">× 開発者の鍵の署名を、端末が直接に確かめる</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× 開発者は署名せず、ログインだけで提出する</text><rect x="520" y="237" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="259" style="font-size:14px">開発者は、作り替えられた中身を確かめ</text><text x="532" y="278" style="font-size:14px">にくい。根の鍵を 5 人のうち 3 人で</text><text x="532" y="297" style="font-size:14px">使う手順と、鍵の交換の訓練が要る</text><line x1="0" y1="389" x2="800" y2="389" class="dm-rule"/><text x="4" y="417" style="font-size:15px" class="dm-q">審査の決定を、どこ</text><text x="4" y="437" style="font-size:15px" class="dm-q">まで機械に任せるか</text><rect x="186" y="401" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="423" style="font-size:15px">機械は印を付け、危険の低い更新だけを</text><text x="198" y="443" style="font-size:15px">通す。却下と新しいアプリの承認は、必ず</text><text x="198" y="463" style="font-size:15px">人が決める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md"><text x="494" y="489" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="519" style="font-size:13px" class="dm-rej">× すべてを人が決める</text><text x="190" y="536" style="font-size:13px" class="dm-rej">× 機械が通すことも落とすことも決め、異議だけを</text><text x="190" y="553" style="font-size:13px" class="dm-rej">人が見る</text><rect x="520" y="401" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="423" style="font-size:14px">自動で通した更新に悪いものが混ざり</text><text x="532" y="442" style="font-size:14px">うる。10% の後からの見直しと、5% の</text><text x="532" y="461" style="font-size:14px">二重の審査に人の時間を使う</text><line x1="0" y1="570" x2="800" y2="570" class="dm-rule"/><text x="4" y="598" style="font-size:15px" class="dm-q">買った物を使ってよい</text><text x="4" y="618" style="font-size:15px" class="dm-q">かを、何で決めるか</text><rect x="186" y="582" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="604" style="font-size:15px">注文と権利を分け、権利は書き足した</text><text x="198" y="624" style="font-size:15px">出来事から決める。端末と開発者には署名</text><text x="198" y="644" style="font-size:15px">した証明を渡す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0007-purchase-and-entitlement-model.md"><text x="494" y="670" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="700" style="font-size:13px" class="dm-rej">× 購入の表の状態だけで決める</text><text x="190" y="717" style="font-size:13px" class="dm-rej">× 使うたびに、サーバーへ問い合わせる</text><rect x="520" y="582" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="604" style="font-size:14px">返金の後の取り消しが、つながるまで効</text><text x="532" y="623" style="font-size:14px">かない。開発者は、端末の証明と</text><text x="532" y="642" style="font-size:14px">サーバーへの通知の両方を扱う</text><line x1="0" y1="734" x2="800" y2="734" class="dm-rule"/><text x="4" y="762" style="font-size:15px" class="dm-q">だれも押さない定期</text><text x="4" y="782" style="font-size:15px" class="dm-q">購入の更新を、何で</text><text x="4" y="802" style="font-size:15px" class="dm-q">動かすか</text><rect x="186" y="746" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="768" style="font-size:15px">期限を DB の列に持つステートマシンを、</text><text x="198" y="788" style="font-size:15px">1 つの遷移の関数で動かす。同じ期間の</text><text x="198" y="808" style="font-size:15px">請求は 1 回だけ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0008-subscription-lifecycle.md"><text x="494" y="834" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="864" style="font-size:13px" class="dm-rej">× 決済の提供者の定期の課金の機能に任せる</text><text x="190" y="881" style="font-size:13px" class="dm-rej">× 契約ごとに、遅延のメッセージを積む</text><rect x="520" y="746" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="768" style="font-size:14px">1 分ごとの処理が止まると、すべての</text><text x="532" y="787" style="font-size:14px">更新が遅れる。月末と起点の規則を自分</text><text x="532" y="806" style="font-size:14px">で持ち、画面の日付と揃え続ける</text><line x1="0" y1="898" x2="800" y2="898" class="dm-rule"/><text x="4" y="926" style="font-size:15px" class="dm-q">ほかのストアと別の</text><text x="4" y="946" style="font-size:15px" class="dm-q">支払いに、どう</text><text x="4" y="966" style="font-size:15px" class="dm-q">備えるか</text><rect x="186" y="910" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="932" style="font-size:15px">配る道と支払いの道を最初から属性として</text><text x="198" y="952" style="font-size:15px">分け、国と日付の設定で開け閉めする。</text><text x="198" y="972" style="font-size:15px">安全の審査と掲載の審査も分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0010-open-distribution-and-payment-routes.md"><text x="494" y="998" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="1028" style="font-size:13px" class="dm-rej">× 自社の道だけで作り、指定を受けたら作り直す</text><text x="190" y="1045" style="font-size:13px" class="dm-rej">× 最初から、すべての道を同じ条件で開く</text><rect x="520" y="910" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="932" style="font-size:14px">安全の審査に、売上に結び付かない費用</text><text x="532" y="951" style="font-size:14px">がかかる。報告された取引の正しさは、</text><text x="532" y="970" style="font-size:14px">抜き取りの監査でしか確かめられない</text></svg>
+      <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
+    </figure>
+  </section>
+  
+  <section class="s" id="recap">
+    <h2>振り返り：最初の問いに答える</h2>
+    <p class="hook-q">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</p>
+    <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
+    <details class="reveal">
+      <summary>この設計の答えと、確かめたいこと</summary>
+      <p>止め方を A0〜A6 の段に分け、害を止められる最も軽い段を選ぶ。端末で起動を止める A4〜A6 は自動にせず、2〜3 人が承認し、署名と連番の付いた停止の一覧で配る。誤った停止は、同じ道で、止めたのと同じ速さで戻す。つながらない端末と、更新を終えて前に戻らない端末は、残る数として示す。</p>
+      <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
+      <ul class="goals"><li>害の大きさに合わせて止める段を選び、要る承認の人数を判断できる</li><li>停止や取り下げの後にも残る端末を、理由ごとに分けて説明できる</li><li>「払った」と「使える」を分ける理由を、返金や圏外の例で説明できる</li></ul>
+      <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
+    </details>
+  </section>
+  <!-- /generated:decisions -->
+
+  <section class="s" id="naming">
+    <h2>本家と違うところ・名前の置き換え</h2>
+    <p>本家の App Store の仕組みは、公開の資料で分かる範囲だけを確かめました。核には、本家とその運営者の製品も SDK も使いません（リポジトリ共通の ADR-0007）。</p>
+    <table>
+      <tr><th>項目</th><th>本家（2026-12-23 に確認）</th><th>この設計</th></tr>
+      <tr><td>端末での停止</td><td>段と権限の細部は公開されていない</td><td>A0〜A6 の段、人数、戻し方を公開する</td></tr>
+      <tr><td>更新の審査</td><td>欧州向けの報告では、すべて人が見る（日本は未検証）</td><td>危険の低いものは自動で通す（3 か月の試しの後）</td></tr>
+      <tr><td>段階のリリース</td><td>7 日、合計 30 日まで止められる</td><td>同じ値。30 日を超えたら打ち切る</td></tr>
+      <tr><td>ランキング</td><td>直近 約 24 時間のダウンロード（欧州向けの報告）</td><td>直近 7 日を、新しいものほど重く</td></tr>
+      <tr><td>支払いの期日</td><td>会計月の終わりから 45 日以内</td><td>翌月の末日まで</td></tr>
+      <tr><td>値上げの同意</td><td>50% と約 5 ドルを超えるときなど</td><td>すべての値上げで求める（P8）</td></tr>
+      <tr><td>13 歳未満の別の決済</td><td>保護者の確認の後なら使える</td><td>出さない（P10）</td></tr>
+    </table>
+    <p>本家が端末でアプリを止める仕組みの細部、鍵の置き方、更新の差分の作り方、順位の重みは、公開の資料で確かめられず<strong>未検証</strong>です。</p>
+    <p>規模の例も本家とは違います。本家の 2025 年の報告は、公開中のアプリを約 217 万、審査した提出を約 910 万件、承認の後に中身をすり替えて外されたアプリを約 5.9 万と書いています。</p>
+    <p>製品名を含む識別子は <code>&lt;brand&gt;</code> に置き換えます。コードの中では <code>variant</code>、<code>stoplist</code>、<code>entitlement</code> のような一般の言葉を使います。</p>
+    <p class="doc-only"><small>設計で効くところ：違いの全部の行は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/README.md">architecture/README.md</a> の 1.4 節、出典は <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の末尾、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">リポジトリ共通の ADR-0007</a>。</small></p>
+  </section>
+
+  <section class="s" id="glossary">
+    <h2>用語集</h2>
+    <dl class="glossary">
+      <dt id="g-signature">デジタル署名</dt><dd>秘密の鍵で中身に付ける印（digital signature）。公開の鍵で、作った人と、中身が変わっていないことを確かめられる。</dd>
+      <dt id="g-hash">ハッシュ</dt><dd>中身から計算する短い値（hash）。1 バイトでも違えば別の値になるので、「同じもの」かを比べるのに使う。</dd>
+      <dt id="g-root">根</dt><dd>信用の出発点になる鍵（root）。端末は出荷の時から公開の鍵を持つ。この設計では、今のものと予備の 2 つ。</dd>
+      <dt id="g-manifest">目録</dt><dd>アプリの ID、ビルドの番号、全チャンクのハッシュなどを並べた一覧（manifest）。端末はこれに付いたストアの署名を確かめる。</dd>
+      <dt id="g-build">ビルド</dt><dd>開発者が提出したバンドル（build）。番号を持ち、中身は変わらない。端末は、今より小さい番号を入れない。</dd>
+      <dt id="g-appeal">異議</dt><dd>決定に納得できないときの申し立て（appeal）。決めた人と別の人が見る。</dd>
+      <dt id="g-ts">T&amp;S</dt><dd>Trust and Safety。悪用や詐欺から利用者を守る担当。</dd>
+      <dt id="g-enforcement">措置</dt><dd>公開の後に、配信・購入・起動を止める決定（enforcement）。A0〜A6 の段がある。</dd>
+      <dt id="g-stoplist">停止の一覧</dt><dd>端末で起動を止めるものを並べた、署名つきの表（stoplist）。端末は全部を取り、手元で照らす。</dd>
+      <dt id="g-seq">連番</dt><dd>一覧を出すたびに進む番号（sequence number）。小さい番号の一覧は受け取らない。鍵が漏れたときは、別の「世代」（epoch）を上げる。</dd>
+      <dt id="g-canary">監視用の端末</dt><dd>全体より先に届けて、正しく動くかを確かめる社内の実機（canary）。200 台を想定する。</dd>
+      <dt id="g-variant">バリアント</dt><dd>端末の種類ごとに、要る部分だけを組にしたもの（variant）。1 つの提出から作る。</dd>
+      <dt id="g-chunk">チャンク</dt><dd>ファイルを中身で区切った小さな塊（chunk）。平均 64 KiB。ハッシュを名前にするので、同じ塊を使い回せる。</dd>
+      <dt id="g-staged">段階のリリース</dt><dd>1%、2% と少しずつ広げる出し方（phased release）。悪い兆しがあれば、広がる前に止める。</dd>
+      <dt id="g-order">注文</dt><dd>何を、いくらで買おうとしたかの記録（order）。待ち、支払い済み、失敗の 3 つの状態を持つ。</dd>
+      <dt id="g-entitlement">権利</dt><dd>その人が、その商品を今使ってよいこと（entitlement）。渡した・延ばした・取り消したなどの出来事から決まる。</dd>
+      <dt id="g-proof">署名した証明</dt><dd>取引や権利の中身に、ストアの署名を付けたもの（signed proof）。つながらない端末でも確かめられる。形は JWS。</dd>
+      <dt id="g-anchor">起点</dt><dd>定期購入の期間を数え始める日時（anchor）。期間の終わりは、毎回ここから数え直す。</dd>
+      <dt id="g-grace">猶予</dt><dd>更新の請求に失敗した後も、使えるままにする日数（grace period）。</dd>
+      <dt id="g-ledger">台帳</dt><dd>お金の動きを書き足していく記録（ledger）。どの記帳も左右の和が等しい。直すときは、逆の行を足す。</dd>
+      <dt id="g-baseline">基準の審査</dt><dd>安全だけを見る審査（baseline review）。どのストアから入るアプリも受ける。</dd>
+    </dl>
+  </section>
+
+  <section class="s" id="reading">
+    <h2>読む順</h2>
+    <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">ADR-0002</a>（約 9 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> の Problem と「守るべき振る舞い」（約 2 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> の 5 節（約 5 分）。</p></div>
+    <p>先に ADR-0002 を読むと、署名や審査や端末との契約が「止める力を正しく使うための土台」に見えてきます。</p>
+    <div class="reading">
+      <ol>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/intent.md">intent.md</a> <span>— 何を作るか、守るべき振る舞い、成功の基準、法務と PM の判断待ち</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、5 つの原則、3 つの流れ、端末との契約、規模と費用</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/enforcement.md">enforcement.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/device-contract.md">device-contract.md</a> <span>— 止める段、承認、停止の一覧、端末での確認</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/app-catalog-and-submission.md">app-catalog-and-submission.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/automated-analysis.md">automated-analysis.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/review-pipeline.md">review-pipeline.md</a> <span>— 提出、機械の検査、人の審査</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/signing-and-keys.md">signing-and-keys.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/distribution.md">distribution.md</a> <span>— 鍵と署名、差分、段階のリリース</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/purchases-and-entitlements.md">purchases-and-entitlements.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/subscriptions.md">subscriptions.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/family-and-minors.md">family-and-minors.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/accounts-and-sign-in.md">accounts-and-sign-in.md</a> <span>— 購入、定期購入、家族と未成年、サインインと復旧</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/pricing-tax-and-ledger.md">pricing-tax-and-ledger.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/developer-payouts.md">developer-payouts.md</a> <span>— 率と税、台帳、開発者への支払い</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/search-and-ranking.md">search-and-ranking.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/openness.md">openness.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/compliance-japan.md">compliance-japan.md</a> <span>— 順位、開いた道、法務の確認待ちの扱い</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/app-store/docs/decisions">decisions/</a> <span>— 特に 0001〜0013。中心は 0002（公開の後の停止）</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/data-model.md">data-model.md</a> <span>— 置き場所、3 つの道筋、いつも成り立つ約束</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/design-log.md">design-log.md</a> <span>— 決めた経緯と、解いた食い違い</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/runbooks/README.md">runbooks/</a> <span>— 品質の戦略、作る順、停止と戻しの手順</span></li>
+      </ol>
+    </div>
+    <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>
+  </section>
+
+</main>
+<script src="../../../../docs/primer/assets/primer.js?v=20261223f"></script>
+</body>
+</html>

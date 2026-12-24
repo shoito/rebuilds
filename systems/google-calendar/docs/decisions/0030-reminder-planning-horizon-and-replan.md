@@ -31,7 +31,10 @@ date: 2026-10-04
 
 1 と a を採用する。詳細は [reminders-and-notifications.md](../architecture/reminders-and-notifications.md) の 5 節と 6.3 節。
 
-- 計画の行は `[now − 15 分, now + 7 日]` に送る時刻があるものだけ。`reminder-planner.advance` が毎時、新しく入る 1 時間分を、展開の索引の `[now + 7 日, now + 35 日 + 1 時間)` から足す。
+- 計画の行は `[now − 15 分, now + 7 日 + 1 時間)` に送る時刻があるものだけ。`reminder-planner.advance` が毎時、端の印（`ops.platform_state.reminder_planned_through`）から `now + 7 日 + 1 時間` までに送るものを、展開の索引から足す。行を書き終えてから印を進める。付け替えも、同じ `now + 7 日 + 1 時間` まで書く。
+
+> 2026-12-24 の注記：初めは、付け替えが `now + 7 日` まで書き、`advance` は印を持たず、動いた時刻の 7 日先から 1 時間分を足していた。`advance` の後に予定が動く（または tzdb の再計算が動かす）と、端の 1 時間に入るリマインダーが、付け替えでも次の `advance` でも作られなかった。`advance` が遅れるか飛んだ時も、その分が抜けた（使い捨てのモデルで確かめた）。
+
 - 付け替え：`packages/writer`・`itip-delivery`・`expander` が、DT-REM-002 の事象で outbox に `reminder.replan { tenant_id, user_id?, calendar_id, event_object_id, version }` を書く。`reminder-planner` は、頭のバージョン（`reminder_plan_heads`）より古い依頼を捨て、その（利用者, 予定オブジェクト）の `pending` の行を消して作り直す。`claimed`・`done` は消さない。`now − 15 分` より前の行は作らない。
 - 送る時刻：`zoned`・`utc` は `start_utc − 分`。`floating`・`date` は壁時計の開始（終日は 00:00）から分を引いた壁時計の時刻を、持ち主のカレンダーのタイムゾーンで `resolve`（[ADR-0002](0002-time-representation.md)）。
 - 送信の記録の一意の鍵は a。`reminder_id` を（利用者, 予定オブジェクト, `recurrence_id`, 分）と読み、バージョンを鍵から外す。古いバージョンの時刻で送らない役目は、付け替えでの行の削除と、notifier の送る時の確かめ（回の開始が今と同じか）が持つ。
@@ -52,11 +55,11 @@ date: 2026-10-04
   - タイトルだけの変更で重複しない。
 - 引き受けるコスト：
   - 最初の設計の鍵の書き方と違う。統合の工程で、[architecture/README.md](../architecture/README.md) の 1.3 節、題材の `AGENTS.md`、[ADR-0046](0046-sli-from-ledgers-and-delivery-tracing.md) をこの ADR の鍵に直した（2026-10-04）。
-  - 毎時の端の進めが止まると、7 日先の端の回が計画されない。止まった時間を監視する。
+  - 毎時の端の進めが止まると、新しく範囲に入る回が計画されない。次に動いた時に印から足すので、止まったのが 7 日より短ければ漏れない。印の遅れを監視する。
   - 付け替えの遅れ（p99 10 秒）より近い先のリマインダーは、古い行のまま発火しうる。notifier の確かめで捨てるが、新しい時刻の行が遅れて作られるまでの間は送られない。
 
 ## Confirmation
 
 - 表駆動テスト：DT-REM-001（だれに送るか）、DT-REM-002（付け替えの事象）。
-- 性質ベーステスト：PROP-REM-001（高々 1 回。タイトルだけの変更と遅れた付け替えを含む）、PROP-REM-002（古い時刻を送らない）、PROP-REM-004（送る時刻の計算。夏時間の日の終日の予定を含む）。
-- 本番：付け替えの遅れの p99、`reminder.replan` の列の深さ、端の進めのジョブの最後の成功の時刻。
+- 性質ベーステスト：PROP-REM-001（高々 1 回。タイトルだけの変更と遅れた付け替えを含む）、PROP-REM-002（古い時刻を送らない）、PROP-REM-004（送る時刻の計算。夏時間の日の終日の予定を含む）、PROP-REM-006（計画の端の漏れ）。
+- 本番：付け替えの遅れの p99、`reminder.replan` の列の深さ、端の印（`reminder_planned_through`）の遅れ。

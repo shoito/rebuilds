@@ -163,7 +163,7 @@ erDiagram
   - `basis_kind = 'policy' OR basis_ref IS NOT NULL`、`decided_by_kind = 'human' OR kind IN (...規則に許す種類...)`（最終の判定は `ts_rules.allowed_actions`。PROP-TS-007）
   - `approved_by IS NULL OR approved_by <> decided_by`
 - トリガー：`state`・`state_changed_at`・`approved_by` 以外の `UPDATE` を拒む。`state` の変更は、同じトランザクションで `moderation_action_events` に行があるときだけ許す。`DELETE` を拒む（保持のジョブを除く）。
-- 要約：同じトランザクションで、対象の `posts.mod_flags`・`posts.mod_geo` か `users.account_mod`・`account_mod_detail`（[data-model.md](../data-model.md) の 3.5 節）と `state_version` を、効いている行の畳み込みで計算し直して書く。outbox に `moderation.action_applied`（流れ `moderation`、鍵は対象の ID）。
+- 要約：同じトランザクションで、対象の `posts.mod_flags`・`posts.mod_geo` か `users.account_mod`・`account_mod_detail`（[data-model.md](../data-model.md) の 3.5 節）と `state_version` を、効いている行の畳み込みで計算し直して書く。対象の行を `FOR UPDATE` で取ってから、措置の行を読む。outbox に `moderation.action_applied`（流れ `moderation`、鍵は対象の ID）。
 - 保持：**法務の L1・L8 の確認待ち**。S1 の量：1 日 数万行。
 
 ### 3.2 `moderation_action_events`
@@ -383,7 +383,7 @@ erDiagram
 | `fields` | `text[]` | NOT NULL | — | 取り出す項目（`login_events.ip`・`post_origin_logs.ip`・`user_contacts.phone` など） |
 | `requested_by` | `text` | NOT NULL | — | |
 | `approved_by` | `text` | NULL | — | |
-| `s3_key` | `text` | NULL | — | 暗号化した束（[stores.md](stores.md) の 4 節） |
+| `s3_key` | `text` | NULL | — | 暗号化した一式（[stores.md](stores.md) の 4 節） |
 | `delivered_at` | `timestamptz` | NULL | — | |
 | `expires_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -397,6 +397,6 @@ erDiagram
 | 操作 | 1 つのトランザクションで書く表 |
 | --- | --- |
 | 投稿の措置 | `moderation_actions`、`moderation_action_events`（`applied`）、`posts`（`mod_flags`・`mod_geo`・`state_version`）、`moderation_cases`（`decided`）、`outbox`（`moderation.action_applied`）、`audit_events` |
-| アカウントの措置 | 同上で `users`（`account_mod`・`account_mod_detail`・`state_version`）。`suspend` は続けて Accounts の内部の API で `users.state` を変える（[accounts-and-auth.md](../accounts-and-auth.md) の 8.1 節） |
+| アカウントの措置 | 同上で `users`（`account_mod`・`account_mod_detail`・`state_version`）。`SUSPENDED` のビットは、生成列の `users.state` にそのまま効く。続けて Accounts の内部の API で、セッションを取り消す（[accounts-and-auth.md](../accounts-and-auth.md) の 8.1 節） |
 | 取り消し・期限・置き換え | `moderation_action_events`、`moderation_actions.state`、要約の計算し直し、`outbox`（`moderation.action_reversed` など） |
 | 通報 | `moderation_cases`（なければ作る）、`reports`、`report_evidence` |

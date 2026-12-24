@@ -109,7 +109,7 @@ erDiagram
 | `locked_until` | `timestamptz` | NOT NULL | — | 今 ＋ 60 秒 |
 | `response_status` | `integer` | NULL | — | |
 | `response_body` | `jsonb` | NULL | — | 500 も保存する |
-| `resource_id` | `uuid` | NULL | — | 作ったオブジェクト |
+| `resource_id` | `uuid` | NULL | — | 作ったオブジェクト（確定とキャプチャでは、その Charge）。作るのと同じトランザクションで書く。途中で止まった要求の再送が、続きから進めるため（[api.md](../api.md) の 7.3 節） |
 
 - キー：PK `(account_id, key, created_at)`。**パーティションをまたぐ一意**：挿入の前に `pg_advisory_xact_lock(hashtextextended(account_id::text || key, 0))` を取り、直近 48 時間のパーティションに同じ `(account_id, key)` がないことを確かめてから `INSERT` する。行があれば [api.md](../api.md) の 7.3 節の決定表に従う。
 - 索引：PK が `(account_id, key)` の検索を兼ねる。

@@ -7,7 +7,7 @@ date: 2026-10-10
 
 ## Context
 
-- 本システムは、決済の提供者・提携銀行・運送会社・eKYC・SMS・APNs・FCM に送る。銀行と運送会社は、送り元の IP の登録や閉じた網を求めることがある（相手ごとの能力は**未検証**）。
+- 本システムは、決済の提供者・提携銀行・運送会社・eKYC・SMS・APNs・FCM に送る。銀行と運送会社は、送り元の IP の登録や閉域ネットワークを求めることがある（相手ごとの能力は**未検証**）。
 - 住所は `shipping` だけが復号して運送会社へ渡す（[ADR-0006](0006-shipping-orchestration-via-carriers.md)）。他のサービスが外へ送れると、侵害のときの持ち出しの経路になる。
 - 分類器の推論は Python の別のサービスで、汎用の部品（PyTorch など）と事前学習のモデルを読む（[ADR-0001](0001-platform-and-stack.md)）。依存の面が広い部品を、お金と住所の DB から離したい。
 - 学習のデータは仮名にしたデータレイクだけで作る（[ADR-0009](0009-trust-and-safety-pipeline-boundary.md)、[ADR-0071](0071-data-classes-and-lifecycle.md)）。
@@ -33,7 +33,7 @@ date: 2026-10-10
 
 - アカウント：management、security、log-archive、shared、edge、observability、canary、data、prod、staging、dev。
 - prod の VPC：`/16`、3 AZ、サブネット `lb`・`app`・`ml`・`data`・`egress`。VPC エンドポイント（S3、SQS、SNS、KMS、STS、ECR、Logs、AppConfig、Secrets Manager、SES）。
-- 外への送信：`payments`（提供者）、`payouts`（銀行）、`shipping`（運送会社）、`identity`（eKYC、SMS）、`notifier-send`（APNs、FCM）だけが `egress` への経路を持つ。Network Firewall で SNI の名前の許可の一覧を当て、AZ ごとの固定の IP の NAT で出る。銀行が閉じた網を求めたら shared の Site-to-Site VPN。東京と大阪の両方の固定の IP を相手に登録する。
+- 外への送信：`payments`（提供者）、`payouts`（銀行）、`shipping`（運送会社）、`identity`（eKYC、SMS）、`notifier-send`（APNs、FCM）だけが `egress` への経路を持つ。Network Firewall で SNI の名前の許可の一覧を当て、AZ ごとの固定の IP の NAT で出る。銀行が閉域ネットワークを求めたら shared の Site-to-Site VPN。東京と大阪の両方の固定の IP を相手に登録する。
 - Webhook：`hooks.<brand>.<domain>` の別の配信、WAF（本文 256 KB、公開されていれば送り元の IP）、`hooks` の ALB。
 - `ml-inference`：`ml` のサブネット。入るのは `trust-safety`・`listings`・`search-api` から。出るのは OpenSearch（読み）、Valkey（`price:*` の書きだけ）、S3（写真とモデルの読み）。Aurora、金庫の KMS の鍵、外への経路を持たない。モデルは data のアカウントで学習し、署名して prod の `ml-models` に入れる。
 

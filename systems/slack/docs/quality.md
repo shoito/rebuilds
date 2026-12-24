@@ -68,19 +68,19 @@ QA は Design 段の承認者として、各変更の `spec.md` を次の観点�
 
 | 領域 | 重点のテスト |
 | --- | --- |
-| 認証と権限（[identity-and-access.md](architecture/identity-and-access.md)） | 権限の決定表の表駆動テスト。Better Auth の許可リスト外のパス（例：`/api/auth/sso/register`）が 404 になる。セッションの取り消しが WebSocket に届くまでの時間。SAML の外部ペンテスト |
-| リアルタイム（[realtime.md](architecture/realtime.md)） | 退出の直後のメッセージが外された人に届かない。Valkey のフェイルオーバーと `resync`、再接続の殺到の障害注入 |
-| 通知（[read-state-and-notifications.md](architecture/read-state-and-notifications.md)） | 1 人に最大 1 回の性質。通知の適用順序の表駆動テスト。SQS の送信失敗の障害注入。メンション数の突合 |
-| 検索（[search.md](architecture/search.md)） | TypeScript の判定関数と SQL の `readable_channel_ids()` が同じ集合を返す性質。検索の関数が他テナントの ID を返さない性質（ADR-0027）。読み直しで権限が理由で落ちた件数が 0。インデックスのバージョンの比較 |
+| 認証と権限（[identity-and-access.md](architecture/identity-and-access.md)） | 権限の決定表の表駆動テスト。Better Auth の許可リスト外のパス（例：`/api/auth/sso/register`）が 404 になる。セッションの取り消しが WebSocket に届くまでの時間。ログインの停止（12.1 節）：止める・見直す・開けると、ログイン・手段の追加・アプリへの同意を、どの順に混ぜても、止める途中でプロセスが止まっても、止めている間は入れず、開けた後は、本人が残さなかったものでは入れない。SAML の外部ペンテスト |
+| リアルタイム（[realtime.md](architecture/realtime.md)） | 退出の直後のメッセージが外された人に届かない。接続の途中で外された人にも届かない。表示しているだけの公開チャンネルを非公開にすると、その場で届かなくなる。退出・参加のイベントだけを落としても、次の再検証の後に正しくなる。抜けてすぐ入り直し、古い退出が後から届いても、表から外れない。加えてすぐ外した人に、外した後の投稿が届かない（参加の知らせが遅れ、退出の知らせの片方が落ちたときを含む）。再検証の返事を待つ間に非公開にしても、外した人が表に戻らない。reader を遅らせても、招かれた人の画面からチャンネルが消えず、外された人に、外した後の投稿を返さない。上限より多くタブを開いても、追い出し合いにならない。無効にした直後のメンバーが、キャッシュの古い答えでつながらない。チケットを失っても、ログインし直さずにつながる。つながったまま最後の 1 件の配信だけを落とし、次の投稿がなくても照合の後に出る。差分の途中のイベントが保持の期限で消えていれば `reset` が返る。Valkey のフェイルオーバーと `resync`、再接続の殺到の障害注入 |
+| 通知（[read-state-and-notifications.md](architecture/read-state-and-notifications.md)） | 1 人に最大 1 回の性質。通知の適用順序の表駆動テスト。SQS の送信失敗の障害注入。メンション数の突合。古い世代の既読の要求が、何も書かない |
+| 検索（[search.md](architecture/search.md)） | TypeScript の判定関数と SQL の `readable_channel_ids()` が同じ集合を返す性質。検索の関数が他テナントの ID を返さない性質（ADR-0027）。読み直しで権限が理由で落ちた件数が 0。インデックスのバージョンの比較（reader の遅れ、公開・非公開の切り替え、保持期間による削除を重ねる）。切り替えと復元の後の作り直し |
 | ファイル・プレビュー（[files.md](architecture/files.md)、ADR-0016） | EICAR のテストファイルでのスキャンと隔離。SSRF のテスト（内部の IP、DNS の再バインド、リダイレクト） |
-| クライアント（[client.md](architecture/client.md)） | 同期エンジンの性質ベーステスト（SharedWorker とタブ単体の両方）。送信キューの性質（`client_msg_id` ごとに 1 件）。3 エンジンの E2E（3 タブで WebSocket が 1 本、送信中の再読み込み、IME）。axe で違反 0。見た目の回帰。性能の予算 |
+| クライアント（[client.md](architecture/client.md)） | 同期エンジンの性質ベーステスト（SharedWorker とタブ単体の両方）。読み込みの途中に届いた返信・編集・削除と、`reset` の後のスレッドのペインを含める。保持期間を過ぎた行が、画面と IndexedDB に残らない（オフラインで起動したときと、期限より長く離れてから差分を当てたときを含む）。早く消した行は、読み進めれば戻る。つながっていない間に外されたチャンネルは、つないだ後に端末から消える。送信キューの性質（`client_msg_id` ごとに 1 件）。3 エンジンの E2E（3 タブで WebSocket が 1 本、送信中の再読み込み、IME）。axe で違反 0。見た目の回帰。性能の予算 |
 | MCP（[mcp.md](architecture/mcp.md)） | MCP が返すデータは、同じメンバーが API で読めるデータの部分集合である性質。`aud`・ワークスペース・取り消しの検証。仕様の適合（Protected Resource Metadata、401、古いバージョンへの 405） |
 | 公開 API・アプリ（[public-api.md](architecture/public-api.md)、[apps.md](architecture/apps.md)） | 配信がボットの読める範囲の部分集合である性質。`ui_blocks` を任意に生成しても XSS にならない性質。署名のテストベクター。配信先の SSRF。インストールの判定の決定表。OpenAPI の破壊的変更の検査 |
 | レート制限（[rate-limiting.md](architecture/rate-limiting.md)） | 許可された件数が上限を超えない性質。Valkey の停止中の振る舞い（一般は通す、認証は止める） |
 | 利用状況の計測（ADR-0025） | 送信されるリクエストに本文・名前・ID が含まれない。計測を無効にしたワークスペースで gtag.js が読み込まれない |
 | フィーチャーフラグ（ADR-0026） | release・migration のフラグの両方の状態でのテスト |
 | セキュリティ（[security.md](architecture/security.md) の 10・11 節） | SAST、依存の検査、DAST、定期のペンテスト。脆弱性の期限（Critical は 24 時間で緩和、7 日で修正） |
-| 削除と保持（ADR-0019） | ワークスペースの削除の後に、全テナントテーブルで該当の行が 0 件。復元の訓練で、削除の再適用が行われる |
+| 削除と保持（ADR-0019） | ワークスペースの削除の後に、全テナントテーブルで該当の行が 0 件。編集・削除・保持期間の後に、前の本文が `messages`・`channel_events`・検索のインデックス・予約投稿のどこにも残らない。期限を過ぎた親に、期限内の返信が残っていても、保持の Worker が止まらない。ホールドの対象の内容は失われず、通常の API の応答は、対象でない投稿と区別がつかない。復元の訓練で、削除の再適用が行われる |
 | デプロイ（ADR-0022） | デプロイ中の k6 で、投稿のエラーが 0 件、最終状態が DB と一致 |
 
 ### 2.3 エージェントの確認ループ

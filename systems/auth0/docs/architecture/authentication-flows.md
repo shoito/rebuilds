@@ -221,17 +221,20 @@ sequenceDiagram
   Auth-->>RP: 302 redirect_uri?code・state・iss（form_post なら自動送信の HTML）
   RPS->>Auth: POST /oauth/token（code、code_verifier、redirect_uri、クライアントの認証）
   Note over Auth: 9. クライアントの認証（6 節）
-  Auth->>DB: 10. コードを消費（UPDATE ... WHERE consumed_at IS NULL）
-  Note over Auth: 11. PKCE・redirect_uri・client_id を照合<br/>12. クレームを組み立てる（8 節）
+  Auth->>DB: 10. コードの行を読む（まだ消費しない）
+  Note over Auth: 11. client_id・redirect_uri・PKCE・期限を照合（合わなければ invalid_grant。何も書かない）<br/>12. クレームを組み立てる（8 節）
   Auth->>Signer: 13. 署名を依頼
-  Auth->>DB: 14. リフレッシュトークンの系列を作る（offline_access のとき）
+  Auth->>DB: 14. 1 つのトランザクション：セッションが終わっていないことを確かめ、<br/>コードを消費し、リフレッシュトークンの系列を作る（offline_access のとき）
   Auth-->>RPS: 200 access_token、id_token、refresh_token?、token_type、expires_in、scope
 ```
 
 - 4 の `login_transactions` は、検証を通った認可の要求と、ログインの画面の遷移の間の状態を持つ。表と `__Host-<brand>_tx` の Cookie による結び付け、有効 60 分は universal-login の領域の [ADR-0011](../decisions/0011-universal-login-rendering-and-transaction.md) が決める。この領域は、表に入れる認可の要求の欄（17 節）と、検証を決める。
 - **用語**（[universal-login.md](universal-login.md) の 4 節と同じ）：「ログインのトランザクション」は `login_transactions` の 1 行。その参照の値（256 ビットの乱数。DB には `handle_hash` だけ）を「トランザクションの handle」と呼び、図では `<tx>` と書く。handle は画面の URL の `state` のパラメーター（`/u/login?state=<tx>`。本家の形）で運ぶ。**アプリが `/authorize` に送った OAuth の `state` とは別物**で、アプリの `state` は `authz_request.state` に保存し、最後に `redirect_uri` へそのまま返す。
 - トランザクションの期限切れ・使用済みでアプリへ戻すときのエラーは、`error=invalid_request`、`error_description=login transaction expired`（本システムの決定。`access_denied` は利用者の拒否と区別できなくなるので使わない）。
-- 10 の消費は 1 つの行の条件付きの更新で行い、2 回目の使用を必ず検知する。2 回目なら、そのコードから出したリフレッシュトークンの系列を失効させ（RFC 6749 の 4.1.2 節）、ログに `feacft`（`details.reason` は `code_reuse`。種類のコードは [logs-and-streams.md](logs-and-streams.md) の 3.2 節）を残して `invalid_grant` を返す。発行済みのアクセストークン（JWT）は期限まで止められない（[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md)）。
+- **照合（11）に落ちた要求は、コードを消費せず、系列も失効させない。** コードだけを見た人の要求で、正規のアプリの交換が止まらないようにする。OAuth 2.1 の草案も、`code_verifier` やクライアントの認証の合わない要求では、発行済みのトークンを失効させないよう求めている（[draft-ietf-oauth-v2-1-18](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1) の 7.5.3 節、2026-12-24 に確認）。
+- **署名（13）を先に済ませ、消費と系列の作成（14）を 1 つのトランザクションで行う。** 順に、(1) セッションの行を `FOR SHARE` で取り、`ended_at IS NULL` を確かめる。第三者のアプリなら、`grants` の行も同じように取り、許しが残っていることを確かめる（どちらかを満たさなければ `invalid_grant`）、(2) コードを条件付きで消費する（`UPDATE ... WHERE consumed_at IS NULL`）、(3) 系列を作り、コードの行の `refresh_family_id` に書く。Signer が落ちていたら、コードは消費されていないので、60 秒の内ならアプリは同じコードでもう一度交換できる。
+- 14 の消費が 0 行なら、証明の合う 2 回目の使用である。1 回目の系列は、消費と同じトランザクションで書いてあるので、必ず見つかる。その系列を失効させ（RFC 6749 の 4.1.2 節）、ログに `feacft`（`details.reason` は `code_reuse`。種類のコードは [logs-and-streams.md](logs-and-streams.md) の 3.2 節）を残して `invalid_grant` を返す。発行済みのアクセストークン（JWT）は期限まで止められない（[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md)）。
+- 交換の答えが失われ、アプリが同じコードで交換し直したときも、2 回目の使用になる。アプリは `/authorize` からやり直す。セッションが生きていれば、画面を出さずに通る。
 - 認可コードは 256 ビットの乱数で、`<brand>_ac_` の接頭辞を付けない（URL に出るので短くし、シークレットスキャンの対象にしない。有効 60 秒なので漏れても害が短い）。保存は SHA-256 だけ（[ADR-0004](../decisions/0004-credential-storage.md)）。
 - `form_post` の応答の HTML は、`Content-Security-Policy` で本システムのスクリプトだけを許し、`Cache-Control: no-store` を付ける。
 
@@ -289,15 +292,16 @@ sequenceDiagram
 
 | # | 状況 | 結果 |
 | --- | --- | --- |
-| 1 | 有効なトークン。系列が有効 | 新しいトークンを出し、今のトークンを使用済みにする。アクセストークン・ID トークンを出し直す |
-| 2 | 使用済みのトークン。使用から猶予（既定 0 秒）の内。系列の最新の 1 つ前 | 1 と同じ扱いで、新しいトークンを出す（本家と同じく、直前の 1 つだけを猶予の対象にする） |
-| 3 | 使用済みのトークン。猶予の外か、最新の 2 つ以上前 | 系列のすべてを失効させ、`invalid_grant`。ログに `ferrt`（`details.reason` は `refresh_token_reuse`） |
+| 1 | 未使用のトークン。系列が有効 | 今のトークンを使用済みにし、前もって決めておいた**次のトークン**を渡す。アクセストークン・ID トークンを出し直す。1 つ前のトークンが未使用のまま残っていたら、リージョンの切り替えで使用の記録を失ったものとみなし、それも使用済みにする |
+| 2 | 使用済みのトークン。最初の使用から猶予（既定 60 秒）の内で、次のトークンがまだ使われていない | **1 で渡したものと同じ、次のトークン**を渡す。アクセストークン・ID トークンは出し直す。系列とトークンの行は変えない（猶予も延びない） |
+| 3 | 使用済みのトークンで、2 に当たらないもの（猶予の外か、次のトークンが使われた後） | 系列のすべてを失効させ、`invalid_grant`。ログに `ferrt`（`details.reason` は `refresh_token_reuse`） |
 | 4 | 系列の最終の期限か、使われない期間の期限を過ぎた | `invalid_grant` |
 | 5 | 結び付いたセッションが終わった（[ADR-0029](../decisions/0029-refresh-token-session-binding.md)） | `invalid_grant` |
 | 6 | 別のアプリの認証 | `invalid_grant`。系列は失効させない（盗用の検知は 3 で行う） |
 | 7 | `scope` が元の許可の部分集合 | 通す。新しいアクセストークンのスコープを狭める。系列の許可は変えない |
 | 8 | `scope` が元の許可を超える | `invalid_scope` |
 | 9 | ユーザーがブロック・削除された | `invalid_grant`。系列を失効させる |
+| 10 | 知らないトークン | `invalid_grant`。何も失効させない |
 
 次の図は、表の 1〜3 を、正規の利用者と、リフレッシュトークン RT1 を盗んだ攻撃者の時系列で示す。正は表である。
 
@@ -310,21 +314,32 @@ sequenceDiagram
   U->>Auth: RT1 で更新
   Auth-->>U: RT2 とアクセストークン・ID トークン（表の 1。RT1 は使用済み）
   X->>Auth: RT1 で更新
-  alt 猶予の外か、最新の 2 つ以上前（表の 3）
+  alt 猶予の外か、RT2 が使われた後（表の 3）
     Auth->>Auth: 系列のすべてを失効させる。ログに ferrt
     Auth-->>X: invalid_grant
     Note over U: RT2 も同じ系列なので、もう使えない
-  else 猶予（既定 0 秒）の内で、系列の最新の 1 つ前（表の 2）
-    Auth-->>X: 1 と同じ扱いで、新しいトークン
+  else 猶予（既定 60 秒）の内で、RT2 がまだ使われていない（表の 2）
+    Auth-->>X: 同じ RT2 と、アクセストークン・ID トークン
+    Note over U,X: 2 人が同じ RT2 を持つ。系列は分かれない
+    U->>Auth: RT2 で更新
+    Auth-->>U: RT3 とアクセストークン・ID トークン（表の 1）
+    X->>Auth: RT2 で更新（猶予の外か、RT3 が使われた後）
+    Auth->>Auth: 系列のすべてを失効させる（表の 3）
+    Auth-->>X: invalid_grant
   end
 ```
 
-攻撃者が先に RT1 を使ったときは、正規の利用者が後から RT1 を送った時点で、同じ判定になる。猶予を 0 秒より長くすると、表の 2 の枝で攻撃者にもトークンが出る。
+攻撃者が先に RT1 を使ったときは、正規の利用者が後から RT1 を送った時点で、同じ判定になる。
 
+- **猶予の内の 2 回目には、必ず同じ次のトークンを返す。** 2 回目に別の新しいトークンを出すと、系列が 2 本に分かれる。2 人がそれぞれの枝を使い続け、同じトークンが 2 度と来ないので、写しに気づけない。同じものを返せば系列は 1 本のままなので、その場で気づけなくても、間が猶予より空いた後の更新で 3 に当たる。
+- **次のトークンは、1 つ先まで前もって決めておく。** トークンの行を作るときに、その次のトークンも乱数で作り、行を入れておく。保存するのは、SHA-256 の値と、1 つ前のトークンから導いた鍵で暗号化した値だけにする（列は [data-model/login-and-sessions.md](data-model/login-and-sessions.md) の `refresh_tokens`）。1 つ前のトークンを持って来た要求の中でだけ開けて返す。DB を読めるだけの人は開けられない。
+- **手順**：(1) writer から系列とトークンの行を読み、上の表で仮に判定する。(2) クレームを組み立て、Signer で署名する（断る要求なら要らない）。(3) 1 つのトランザクションで、系列の行を `FOR UPDATE` で取り、トークンの行を読み直して判定し直し、結果を書く。`session` の系列の再利用でセッションも終えるときは、セッションの行を先に取る。(4) 答える。署名を先に済ませるので、Signer に届かず 503 を返したときは、トークンはまだ使われていない。
+- **猶予は、失われた答えを救うためにある。** 答えが届かなかったアプリは、手元のトークンでもう一度送れば、2 で同じ次のトークンを受け取る。既定を 60 秒にするのは、AZ の障害でのフェイルオーバー（通常 60 秒未満。[infrastructure.md](infrastructure.md) の 6.2 節）の間に失われた答えも救うため。0 秒にしたアプリでは、答えが失われるたびに 3 になり、再ログインになる。
+- **リージョンの切り替えの後は、失った範囲（`dr_replay_runs` の `window_start` から `window_end`）に使用の時刻が入るトークンには、猶予の時間の上限を当てない。** 次のトークンがまだ使われていなければ、いつ戻ってきても 2 とする。切り替えの間に失われた答えは、60 秒では取り戻せない。猶予が 0 のアプリには当てない。
 - 公開のクライアントは、ローテーションを必須にする（RFC 9700 の 4.14.2 節）。機密のクライアントは、ローテーションなしも選べる（本家と同じく、アプリの設定）。
 - 1 ユーザー × 1 アプリの有効な系列は 200 個まで（本家と同じ）。超えたら最も古い系列を失効させる。
 - 系列の数え方と、2 の猶予の上限（0〜60 秒）は [ADR-0003](../decisions/0003-token-formats-and-signing-keys.md) にある。
-- 並行の要求（同じトークンを 2 つのタブが同時に送る）は、行のロック（`SELECT ... FOR UPDATE`）で順に処理する。猶予が 0 のとき、遅れた方は 3 になる。SPA の SDK には、トークンの更新を 1 つのタブに寄せるよう文書で勧める。
+- 並行の要求（同じトークンを 2 つのタブが同時に送る）は、行のロック（`SELECT ... FOR UPDATE`）で順に処理する。遅れた方は 2 になり、どのタブも同じ次のトークンを持つ。猶予が 0 のときは 3 になる。SPA の SDK には、トークンの更新を 1 つのタブに寄せることと、もう一度送る前に保存してあるトークンを読み直すこと（別のタブが先に新しいものを得ていれば、それを使う）を文書で勧める。
 
 ### 7.3 クライアントクレデンシャル（`client_credentials`）
 
@@ -360,7 +375,7 @@ sequenceDiagram
 | 項目 | 値 |
 | --- | --- |
 | `device_code` | 256 ビットの乱数。保存は SHA-256 だけ |
-| `user_code` | BASE20（`BCDFGHJKLMNPQRSTVWXZ`）の 8 文字。表示は `XXXX-XXXX`。入力は大文字・小文字と区切りを無視する。保存は SHA-256。エントロピーは約 34.5 ビット（RFC 8628 の 6.1 節の例と同じ） |
+| `user_code` | BASE20（`BCDFGHJKLMNPQRSTVWXZ`）の 8 文字。表示は `XXXX-XXXX`。入力は大文字・小文字と区切りを無視する。保存は pepper の HMAC（短いため。17 節）。エントロピーは約 34.5 ビット（RFC 8628 の 6.1 節の例と同じ） |
 | 有効期間 | 900 秒（本家と同じ） |
 | `interval` | 5 秒。前回の問い合わせから `interval` 未満で来たら `slow_down` を返し、以後の `interval` を 5 秒延ばす（RFC 8628 の 3.5 節） |
 | 確認の画面 | 端末のアプリ名、要求したスコープ、`user_code` を出し、利用者が「許可」を押して初めて承認する（`verification_uri_complete` から来ても、押すまで承認しない。RFC 8628 の 5.4 節の遠隔のフィッシングへの備え） |
@@ -368,6 +383,8 @@ sequenceDiagram
 | 対象のアプリ | Native の種類で、`token_endpoint_auth_method=none`（本家と同じ）。機密のアプリは MVP では受けない |
 
 - 承認の後、`device_code` のトークンの要求は 1 回だけ成功する。2 回目は `invalid_grant`。
+- 承認は、セッションの行を DB で `FOR SHARE` で取り、終わっていないことを確かめてから書く（Valkey のキャッシュで判断しない）。そのときの `users.auth_epoch` を行に写す。
+- トークンの要求では、5.4 節と同じく署名を先に済ませる。その後の 1 つのトランザクションで、ユーザーの行を `FOR SHARE` で取り、`status` が `active` で、`auth_epoch` が写した値と同じことを確かめてから、`consumed` にして系列を作る。第三者のアプリなら、`grants` の許しが残っていることも、5.4 節と同じように確かめる。どれかが違えば `invalid_grant`。承認の後にパスワードの変更やブロックがあれば、端末はトークンを得られない（[sessions-and-sso.md](sessions-and-sso.md) の 5.1 節）。
 - 端末に出すリフレッシュトークンは、利用者のスマートフォンのセッションに結び付けない（[ADR-0029](../decisions/0029-refresh-token-session-binding.md)）。
 
 ### 7.5 持たないグラント
@@ -481,10 +498,11 @@ sequenceDiagram
 | KMS | 続く | 続く | 続く（Signer はメモリーの鍵） | 続く | 続く | 続く |
 | 設定の DB が読めない | 続く | 最後のバージョンのキャッシュで続く | 同左 | 同左 | 同左 | 同左 |
 
-- Signer の障害で、認可コードの発行は続くが交換で 503 になる。コードの有効期間（60 秒）を過ぎたら、RP はログインからやり直す。Signer の回復が 60 秒を超えるなら、コードの有効期間を延ばさずにやり直させる（決定：延ばさない）。
+- Signer の障害で、認可コードの発行は続くが交換で 503 になる。コードは消費されていないので（5.4 節）、60 秒の内に Signer が戻れば、同じコードで交換できる。コードの有効期間（60 秒）を過ぎたら、RP はログインからやり直す。Signer の回復が 60 秒を超えるなら、コードの有効期間を延ばさずにやり直させる（決定：延ばさない）。
 - 失敗の形の一覧：
   - 設定の反映の遅れで、登録を消した `redirect_uri`、失効させたクライアントの秘密が、最大 15 秒通る（[ADR-0032](../decisions/0032-tenant-config-cache.md)）。受け入れると決めた（[tenants-and-applications.md](tenants-and-applications.md) の 13 節の決定）。
-  - リフレッシュの並行の要求で、猶予 0 のとき正当な利用者の系列が失効する（7.2 節）。発生の数を `refresh_token_reuse` のうち「同じ IP・1 秒以内」として数え、多いテナントには猶予の設定を勧める。
+  - 答えを受け取れなかったアプリが、猶予（既定 60 秒）を過ぎてから戻ってくると、正当な利用者の系列が失効する（7.2 節の 3）。`refresh_token_reuse` のうち「次のトークンがまだ使われていなかったもの」として数える。猶予を 0 にしたアプリでは、並行の要求と、失われた答えのたびに起きる。
+  - リフレッシュの答えが失われた後、もう一度送った要求が Signer の障害に当たり、それが猶予より長く続いたときも、同じく 3 になる。
   - 時計のずれで、`private_key_jwt` の `iat`・`exp` の検証が落ちる。30 秒の許容と、タスクの時刻の監視で抑える。
 
 ## 12. セキュリティ
@@ -494,7 +512,7 @@ RFC 9700 の要求と、この文書での対応。security.md のチェック�
 | 脅威（RFC 9700 の節） | 対応 |
 | --- | --- |
 | `redirect_uri` の不正な照合（4.1） | 完全一致（5.2 節）。登録にワイルドカードを許さない |
-| 認可コードの漏えい・注入（4.2、4.3、4.5） | PKCE の S256 を既定で必須、コードは 60 秒・1 回・ハッシュで保存、再利用で系列を失効 |
+| 認可コードの漏えい・注入（4.2、4.3、4.5） | PKCE の S256 を既定で必須、コードは 60 秒・1 回・ハッシュで保存、証明の合う再利用で系列を失効 |
 | PKCE のダウングレード（4.8.2） | `code_challenge` のないコードへの `code_verifier` を拒否（5.3 節） |
 | mix-up（4.4） | 認可の応答に `iss`（RFC 9207）。テナントごとに `issuer` が違う |
 | オープンリダイレクト（4.11） | エラーを未照合の `redirect_uri` へ送らない。`/oidc/logout` も登録の URL だけ |
@@ -520,8 +538,11 @@ RFC 9700 の要求と、この文書での対応。security.md のチェック�
 ### 13.2 性質ベーステスト（fast-check）
 
 - 任意の文字列の `redirect_uri` で、登録の集合との文字列の完全一致（とループバックの規則）のときだけ通る。正規化で一致する別の文字列は通らない。
-- 任意の認可コードの交換の列で、1 つのコードからトークンが出るのは高々 1 回。2 回目の後、そのコードの系列のリフレッシュはすべて失敗する。
+- 任意の認可コードの交換の列（並行と Signer の失敗を含む）で、1 つのコードからトークンが出るのは高々 1 回。証明の合う 2 回目の後、そのコードの系列のリフレッシュはすべて失敗する。証明の合わない要求は、その前後の正しい交換の結果を変えない。
 - 任意のリフレッシュの列（並行を含む）で、再利用を検知した後は系列のどのトークンも交換できない（[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md) の Confirmation）。
+- 任意のリフレッシュの列で、使われていないトークンのうち渡したことのあるものは、1 つの系列に高々 1 つ。
+- 2 人が同じトークンを持ち、時間を空けて更新を続ける任意の列で、どちらも断られないまま 2 人とも更新を続けられることはない。断られた後は、どちらも続けられない。
+- 写しを持つ人のいない任意の列（複数のタブ、失われた答え、Signer の失敗を含む。答えが失われたら、猶予の内に送り直す）で、アプリは断られない。
 - 任意の 2 テナントで、テナント A のホストで得たコード・トークンは、テナント B のホストで使えない。
 - 任意の `scope` の要求で、出したアクセストークンのスコープは、許可の部分集合。
 - 任意のデバイスの要求で、`interval` より速い問い合わせは `slow_down` を受け、`interval` が単調に増える。
@@ -547,7 +568,8 @@ CI での回し方（バージョンの固定、PR と夜間の分け方、`WARN
 ### 13.4 結合・E2E
 
 - 主要な OSS のクライアントのライブラリ（`openid-client`、Spring Security、AppAuth の iOS・Android、本システムの SPA の SDK）でのログイン・リフレッシュ・ログアウトを E2E で回す（K3 のため）。
-- 障害の注入（11 節の表）：Signer の停止、Aurora の writer のフェイルオーバーの間の各エンドポイントの応答。
+- 障害の注入（11 節の表）：Signer の停止、Aurora の writer のフェイルオーバーの間の各エンドポイントの応答。Signer を 90 秒止めて戻した後、コードの交換とリフレッシュで系列が失効していないこと。
+- 並行：全部を終える操作（[sessions-and-sso.md](sessions-and-sso.md) の 5.1 節）のトランザクションの各文の間に、コードの交換・途中のログインの完了・端末の承認・端末のトークンの要求を入れ、終わった後に系列とセッションが 1 つも生き残らないこと。
 
 ## 14. 未解決の問い
 
@@ -574,6 +596,7 @@ CI での回し方（バージョンの固定、PR と夜間の分け方、`WARN
 | --- | --- |
 | 本家のブラウザ向けのアクセストークンの既定、認可コードの有効期間 | 本家の試用のテナントで確かめる（E3）。ID トークンの最大は、本家の資料・OpenAPI に記載がないので、本システムの 86,400 秒のままにする |
 | M2M のトークンの発行のログを失う件数の許容 | E3 の計測 |
+| 答えを受け取れず、猶予（最大 60 秒）より後に戻ってきたアプリを、再ログインにしたままでよいか | 今は 60 秒のままにする（2026-12-24 の PM の決定）。E5 の後に、`refresh_token_reuse` のうち「次のトークンがまだ使われていなかったもの」の件数を見て、もう一度決める。案と代償は [design-log.md](design-log.md) の 2026-12-24 の節 |
 
 ## 15. ADR
 
@@ -592,7 +615,7 @@ CI での回し方（バージョンの固定、PR と夜間の分け方、`WARN
 | E1 | `conformance-plans-for-auth-flows` | [ADR-0064](../decisions/0064-conformance-suite-in-ci.md) の枠に、13.3 節のテストプランと試験用のクライアントの設定を載せる |
 | E3 | `discovery-and-metadata` | discovery と RFC 8414 のメタデータの生成と S3 への書き出し |
 | E3 | `authorize-endpoint` | `/authorize` のパラメーターの検証、`redirect_uri` の照合、`login_transactions` への認可の要求の保存、エラーの画面 |
-| E3 | `authorization-code-grant` | コードの発行・消費・再利用の検知、PKCE、`iss` の応答 |
+| E3 | `authorization-code-grant` | コードの発行・消費・再利用の検知（照合、署名、1 つのトランザクションの順）、PKCE、`iss` の応答 |
 | E3 | `client-authentication` | 4 つの方式、秘密の 2 つまでの並行、`private_key_jwt` の `jti` と `aud`（`issuer` だけ。互換のフラグ `legacy_token_endpoint_aud`） |
 | E3 | `token-claims-and-lifetimes` | ID トークン・アクセストークンのクレーム、8.1 節の値、大きさの上限 |
 | E3 | `client-credentials-grant` | M2M、DB に書かない経路 |
@@ -601,7 +624,7 @@ CI での回し方（バージョンの固定、PR と夜間の分け方、`WARN
 | E3 | `consent-grants` | `grants`、第一者の印、`prompt=consent`、取り消し |
 | E3 | `negative-tests-rfc9700` | 12 節の表の否定のテスト一式 |
 | E3 | `differential-tests-node-oidc-provider` | 差分テストの枠と、違いの一覧 |
-| E5 | `refresh-token-grant` | ローテーション、猶予、再利用の検知、200 個の上限、スコープの縮小 |
+| E5 | `refresh-token-grant` | ローテーション（1 つ先までのトークン）、猶予、再利用の検知、200 個の上限、スコープの縮小 |
 | E5 | `revocation-endpoint` | RFC 7009 |
 | E5 | `device-authorization-grant` | `/oauth/device/code`、`/activate`、ポーリング、`slow_down` |
 | E12 | `openid-certification` | 認証の申請、結果の公開 |
@@ -614,14 +637,15 @@ CI での回し方（バージョンの固定、PR と夜間の分け方、`WARN
 - 認可コードの交換の成功率と、`invalid_grant` の内訳（再利用、期限切れ、PKCE の不一致）。
 - `/oauth/token` の p99（NFR-003）を、グラントごとに分けて測る。Signer の往復の時間を別に出す。
 - `/authorize` から画面の表示までの p99（NFR-002）。
-- `refresh_token_reuse` の件数と、そのうち「同じ IP・1 秒以内」（並行による誤検知の見込み）の割合。
+- `refresh_token_reuse` の件数と、そのうち「次のトークンがまだ使われていなかったもの」（失われた答えによる誤検知の上限。写しの場合も含む）の割合。
+- 前のトークンが未使用のまま、次のトークンが来た件数（7.2 節の 1。平常は 0。リージョンの切り替えの後だけ増える）。
 - 適合試験の結果（対象のプロファイルが `main` で常に通ること。NFR-009）。
 - デバイスのフローの `slow_down` の割合と、`/activate` の誤入力の率。
 
 ### runbooks
 
 - `code-reuse-spike.md`：認可コードの再利用の急増（コードの漏えい・攻撃の疑い）の調べ方。テナントへの連絡。
-- `refresh-reuse-spike.md`：リフレッシュトークンの再利用の急増。誤検知（SDK の並行）と盗用の見分け方。
+- `refresh-reuse-spike.md`：リフレッシュトークンの再利用の急増。誤検知（失われた答え、猶予 0 のアプリの並行）と盗用の見分け方。
 - `conformance-regression.md`：`main` で適合試験が落ちたときの切り分けと、戻し方。
 
 ### data-model（索引への追加の提案）
@@ -632,8 +656,8 @@ CI での回し方（バージョンの固定、PR と夜間の分け方、`WARN
 | `pushed_authorization_requests`（MVP の後） | `tenant_id`、`request_uri_hash`、`client_id`、検証済みの認可の要求の欄、`expires_at`（60 秒）、`consumed_at` |
 | `authorization_codes` | `tenant_id`、`code_hash`、`login_transaction_id`、`user_pk`、`session_id`、`client_id`、`redirect_uri`、`scope`、`audience`、`code_challenge`、`nonce`、`auth_time`、`amr`、`acr`、`organization_id`（E14）、`expires_at`（60 秒）、`consumed_at`、`refresh_family_id`。列の正本は [data-model/login-and-sessions.md](data-model/login-and-sessions.md) |
 | `refresh_token_families` | 列の定義は [data-model/login-and-sessions.md](data-model/login-and-sessions.md) の 2 節にまとめた（この領域、sessions-and-sso、organizations、ADR-0010 の列を合わせたもの） |
-| `refresh_tokens` | `tenant_id`、`family_id`、`token_hash`、`seq`、`issued_at`、`used_at` |
+| `refresh_tokens` | `tenant_id`、`family_id`、`token_hash`、`token_ciphertext`、`seq`、`created_at`、`used_at` |
 | `grants` | `tenant_id`、`user_pk`、`client_id`、`audience`、`scopes`、`created_at`、`updated_at` |
-| `device_authorizations` | `tenant_id`、`id`、`device_code_hash`（SHA-256）、`user_code_hash`（短いので pepper の HMAC）、`client_id`、`scope`、`audience`、`status`（`pending`・`approved`・`denied`・`consumed`・`expired`）、`user_pk`、`interval_seconds`、`last_polled_at`、`expires_at` |
+| `device_authorizations` | `tenant_id`、`id`、`device_code_hash`（SHA-256）、`user_code_hash`（短いので pepper の HMAC）、`client_id`、`scope`、`audience`、`status`（`pending`・`approved`・`denied`・`consumed`・`expired`）、`user_pk`、`auth_epoch`、`interval_seconds`、`last_polled_at`、`expires_at` |
 | `client_assertion_jtis` | `tenant_id`、`client_id`、`jti`、`expires_at`（Valkey が使えないときの置き場所） |
 | クライアントの秘密と公開鍵 | 別の表を持たない。tenants-and-applications の `client_credentials`（`kind` が `secret`・`public_key`）に一本化した（[data-model/tenancy-and-applications.md](data-model/tenancy-and-applications.md) の 3 節） |

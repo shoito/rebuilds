@@ -22,7 +22,10 @@ date: 2026-10-10
 
 1 を採用する。詳細は [payments-and-escrow.md](../architecture/payments-and-escrow.md) の 5・6 節。
 
-- 試行の状態：`created`、`submitted`、`requires_action`、`awaiting_payment`、`unknown`、`succeeded`、`failed`、`voided`、`expired`（終わった状態は後の 4 つ）。状態は条件つきの更新（`WHERE state = $from`）で進め、終わった状態から動かさない。
+- 試行の状態：`created`、`submitted`、`requires_action`、`awaiting_payment`、`unknown`、`succeeded`、`failed`、`voided`、`expired`（終わった状態は後の 4 つ）。状態は条件つきの更新（`WHERE state = $from`）で進め、終わった状態から動かさない。終わった後に入金が見つかったら、状態は変えず `orphan` の印を付けて全額を返す。
+
+> 2026-12-23 の注記：最後の文を足した。[ADR-0031](0031-konbini-pending-payments-and-late-payments.md) は「試行を `succeeded` に記録する」としていたが、終わった状態を動かさない守り（トリガー）と食い違い、返金を始められなかった。カードの試行も、期限で閉じると `voided` に着く。
+
 - 正規の結果：`succeeded`、`failed`、`requires_action`、`pending`、`awaiting_payment`、`expired`。加えて、例外の `mismatch`（確定の額の違い）と `unknown`。
 - 写しの表 DT-PAY-001 を提供者ごとに持つ。見つからない試行は、依頼から 10 分までは `pending`、超えたら `failed`（依頼が届かなかった）。
 - 取引への `payment_succeeded`・`payment_failed` は、試行が `succeeded`・`failed` に着いた時に 1 回だけ出す（試行の行に出した時刻を記録）。

@@ -17,7 +17,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `vk-auth` | `jti:{jti}` | string | 90 秒（チケットの 60 秒＋時計のずれ） | `1`。`SET NX` で使い回しを拒む | Gateway | [permissions-and-sharing.md](../permissions-and-sharing.md) の 5.4 節 |
 | `vk-auth` | `rid:{rid}` | string | 60 秒 | `1`。再開のトークンの使い回しの拒否 | Gateway | 同 5.5 節 |
-| `vk-auth` | `acl_version:{org_id}` | string | 1 日 | 組織の最新の `acl_version`。`acl.changed` を受けた Gateway が大きいときだけ書く（Lua で比べる） | Gateway / Gateway | 同 5.5 節 |
+| `vk-auth` | `acl_version:{org_id}` | string | 1 日 | 組織の最新の `acl_version`。`acl.changed` を受けた時と、チケットで接続を受け入れた時に、大きいときだけ書く（Lua で比べる）。ないときは「変わっていない」と読まず、API の一括の判定に回す | Gateway / Gateway | 同 5.5 節 |
 | `vk-auth` | `revoked_session:{session_id}` | string | 2 分 | `1`。取り消したログインのセッションの印 | Gateway / Gateway | 同 5.5 節、ADR-0043 |
 | `vk-auth` | `rl:{scope}:{subject}:{limit}` | string | 窓＋バースト | トークンバケットの状態（GCRA の `TAT`）。`scope` は `acct`・`org`・`token`・`app`・`ip` | API・Worker | [api-and-webhooks.md](../api-and-webhooks.md) の 5 節、Slack の rate-limiting |
 | `vk-auth` | `px:{token_id}` | string | 1 分 | `/v1/images` の画素の予算（利用者×アプリで 1 分 200 メガピクセル） | API | 同 5 節 |
@@ -78,7 +78,7 @@
 | `render-thumbnail` | Document Server、API（バージョン）、通知の Worker（プレビュー） | `{org_id, file_id, seq, kind: current\|version\|comment_preview, version_id?, comment_id?}` | Render Worker |
 | `notify` | Relay（`comment.created`・`access_request.created`・`seat_request.created`・`invitation.created`・`library.version_published`） | outbox の出来事（5 節） | 通知の Worker |
 | `email` | 通知の Worker（`email_digest_queue` のまとめ） | `{org_id, account_id, file_id, comment_ids[]}` | メールの Worker（SES） |
-| `search-index`（延期） | Relay（`file.checkpointed`・`file.moved`・`acl.changed`） | outbox の出来事。`file_id` で 30 分に 1 回へ間引く | 索引の Worker |
+| `search-index`（延期） | Relay（`file.checkpointed`・`file.moved`・`acl.changed`） | outbox の出来事。`file.checkpointed` だけを、`file_id` で 30 分に 1 回へ間引く | 索引の Worker |
 | `file-storage-jobs` | スケジューラー、API | `{org_id, job_id}` | 保存の Worker（`file_storage_jobs` の手順を進める） |
 | `webhook-delivery` | Relay（`file.edit_idle`・`file.version_created`・`file.deleted`・`comment.created`・`library.version_published`） | `{org_id, event_id, event_type, file_id, …}` | webhook Worker（判定・封筒・署名 → `webhook-egress`） |
 
@@ -88,8 +88,8 @@
 
 | `event_type` | 表 | 中身 | 書く場所 | 送り先 |
 | --- | --- | --- | --- | --- |
-| `acl.changed` | outbox | `{v, org_id, acl_version, file_ids?}`（`file_ids` は分かる範囲） | 権限の変更（[sharing.md](sharing.md)）、移動、ゴミ箱、方針 | `ctl:org`、`search-index` |
-| `file.moved` | outbox | `{v, org_id, file_ids? , project_id?}` | 移動 | `search-index` |
+| `acl.changed` | outbox | `{v, org_id, acl_version, file_ids?, place_changed}`（`file_ids` は分かる範囲。`place_changed` は、一般アクセスかゴミ箱の変更のとき真） | 権限の変更（[sharing.md](sharing.md)）、移動、ゴミ箱、方針 | `ctl:org`、`search-index`（`place_changed` が真のときだけ） |
+| `file.moved` | outbox | `{v, org_id, acl_version, file_ids?, project_id?}` | 移動 | `search-index` |
 | `file.trashed` | outbox | `{v, org_id, file_id}` | ゴミ箱へ | `ctl:org`（Gateway が `Kick(file_deleted)`） |
 | `file.deleted` | outbox | `{v, org_id, file_id}` | 完全な削除の開始 | `webhook-delivery` |
 | `file.maintenance` | outbox | `{v, org_id, file_id, reason}` | `maintenance` の出入り | `ctl:org` |
@@ -127,7 +127,7 @@
 
 ## 7. OpenSearch（MVP の後）
 
-索引 `file_pages`（`routing = org_id`）。文書の ID は `{file_id}:{page_id}`、外部のバージョンは `seq`。フィールドは [search.md](../search.md) の 4.2 節（`org_id`・`team_id`・`project_id`・`file_id`・`page_id`・`drafts_owner_id`・`general_access_org`・`in_trash`・`node_names`・`texts`・`seq`・`indexed_at`）。ファイルの名前・ページの名前は持たない。
+索引 `file_pages`（`routing = org_id`）。文書の ID は `{file_id}:{page_id}`。外部のバージョンは使わず、文字の番号 `seq` と置き場所の番号 `acl_version` を文書に持ち、スクリプトで比べる。フィールドは [search.md](../search.md) の 4.2 節（`org_id`・`team_id`・`project_id`・`file_id`・`page_id`・`drafts_owner_id`・`general_access_org`・`in_trash`・`node_names`・`texts`・`seq`・`acl_version`・`indexed_at`）。ファイルの名前・ページの名前は持たない。
 
 ## 8. AppConfig
 

@@ -11,7 +11,7 @@
 | `groups`、`group_members` | 既定 | 内 | 1.2 |
 | `principal_directory` | `ops` | 外 | 1.2 |
 | `org_domains`、`sso_connections`、`scim_tokens`、`org_settings` | 既定 | 内（組織だけ） | 1.2 |
-| `admin_role_assignments`、`admin_access_grants` | 既定 | 内（組織だけ） | 1.2 |
+| `admin_role_assignments`、`admin_access_grants`、`removed_users`、`org_invitations` | 既定 | 内（組織だけ） | 1.2 |
 | `tenant_moves` | 既定 | 内（行き先の組織） | 1.1 |
 | `moved_event_objects` | `ops` | 外 | 1.1 |
 | `tenant_directory`、`account_directory` | ディレクトリのクラスタ（S2） | 外 | — |
@@ -38,6 +38,7 @@ erDiagram
         text name
         text status "active suspended purging moving"
         timestamptz purge_after
+        timestamptz purge_reminded_at
     }
     auth_user {
         uuid id PK
@@ -121,6 +122,8 @@ erDiagram
     groups ||--o{ admin_role_assignments : "scope"
     users ||--o{ admin_access_grants : "admin views"
     users ||--o{ admin_access_grants : "target employee"
+    tenants ||--o{ removed_users : "removed by an admin"
+    tenants ||--o{ org_invitations : "invited by an admin"
     tenants ||--o{ principal_directory : "email to principal"
 
     groups {
@@ -175,6 +178,18 @@ erDiagram
         timestamptz expires_at
         text status
     }
+    removed_users {
+        uuid tenant_id PK
+        uuid user_id PK "former users.id"
+        bytea email_hmac UK
+        text scim_external_id
+    }
+    org_invitations {
+        uuid tenant_id PK
+        uuid id PK
+        text email_norm
+        bytea token_hash UK
+    }
     principal_directory {
         text email_norm PK
         uuid tenant_id
@@ -208,11 +223,13 @@ erDiagram
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`（解約の手続き、30 日の猶予）・`purging`（`tenant-purge` の実行中）・`moving`（S2 のクラスタの移動の間。書き込みを止める） |
 | `suspended_at` | `timestamptz` | NULL | — | |
 | `purge_after` | `timestamptz` | NULL | — | 猶予の終わり（組織 30 日、個人 7 日） |
+| `purge_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。
-- 索引：`(status, purge_after) WHERE status = 'suspended'` — `tenant-purge` の対象。`(kind) WHERE kind = 'org'` — 組織を順に回す保守のジョブ。
-- CHECK：`kind IN ('personal','org','system')`、`status IN ('active','suspended','purging','moving')`、`(kind = 'org') = (name IS NOT NULL)`。
+- 索引：`(status, purge_after) WHERE status = 'suspended'` — `tenant-purge` の対象。`purge_reminded_at` から 24 時間たっていない行と、`ops.writes_enabled` が偽の間は、進めない。`(kind) WHERE kind = 'org'` — 組織を順に回す保守のジョブ。
+- CHECK：`kind IN ('personal','org','system')`、`status IN ('active','suspended','purging','moving')`、`(kind = 'org') = (name IS NOT NULL)`、`status <> 'purging' OR purge_reminded_at IS NOT NULL`（知らせずに消し始めない）。
+- `status` は、行をロックしてから求める。`tenant-purge` が動いていれば `purging`、移動の間は `moving`、`suspended_at` があれば `suspended`、どれもなければ `active`。移動の終わりに、決め打ちで `active` と書かない（2026-12-24 に決めた。前は決めておらず、解約の手続きの間のテナントが移動の後に開き、期限が来ても消えない順番があった）。
 - RLS：なし（`ops`）。全ロールが読める（中身はテナントの属性だけ）。書くのは `auth`（作成）、`maintenance`（状態）、`tenant_move`。
 - 保持：`tenant-purge` の最後に行を消し、プラットフォームの監査に残す。S1 の量：約 30.3 万行。
 
@@ -229,6 +246,7 @@ erDiagram
 | `image` | `text` | NULL | — | |
 | `locale` | `text` | NOT NULL | `'ja'` | 追加の列 |
 | `status` | `text` | NOT NULL | `'active'` | 追加の列。`active`・`suspended`・`deleted` |
+| `loginLockedAt` | `timestamptz` | NULL | — | 追加の列。乗っ取りの疑いで、本人（知らせの「自分ではない」）かサポートが、ログインを止めた時刻。`status` とは別に持つ。NULL に戻すのは、サポートが本人と見直した後だけ（[security.md](../security.md) の 12 節） |
 | `tenantId` | `uuid` | NOT NULL | — | 追加の列。属するテナント（セッションからテナントを決める） |
 | `userId` | `uuid` | NOT NULL | — | 追加の列。`users.id` |
 | `createdAt`・`updatedAt` | `timestamptz` | NOT NULL | `now()` | |
@@ -290,10 +308,12 @@ CalDAV のアプリ用のパスワード（[accounts-and-orgs.md](../accounts-an
 | `department` | `text` | NULL | — | 部署の表示 |
 | `timezone` | `text` | NOT NULL | `'Asia/Tokyo'` | 利用者のタイムゾーン（毎朝の一覧、勤務の時間の既定） |
 | `locale` | `text` | NOT NULL | `'ja'` | |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`pending`（SCIM で作り、個人のアカウントの移りを待つ）・`suspended`・`deleted` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`pending`（SCIM で作り、個人のアカウントの移りを待つ）・`suspended`・`deleted`。`active` と `suspended` は、下の 2 つの時刻からトリガーが求める |
 | `scim_external_id` | `text` | NULL | — | |
 | `calendar_list_seq` | `bigint` | NOT NULL | `0` | カレンダーの一覧の項目の変更の番号（D-12） |
-| `suspended_at`・`deleted_at` | `timestamptz` | NULL | — | 削除は 30 日の猶予の後に `lifecycle` が消す |
+| `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが付けて消す |
+| `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
+| `deleted_at` | `timestamptz` | NULL | — | 削除は 30 日の猶予の後に `lifecycle` が消す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `account_id`（テナントをまたいで一意。I-22）。UK `(tenant_id, primary_email)`。UK `(tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL`。
@@ -512,6 +532,45 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 - 索引：`(tenant_id, admin_user_id, status)` — `redact()` の入力（今有効な許可）。
 - CHECK：`expires_at <= starts_at + interval '24 hours'`、`approver_user_id IS DISTINCT FROM admin_user_id`、`cardinality(calendar_ids) BETWEEN 1 AND 50`。
 - RLS：テナント。許可と読んだ予定の ID は必ず `tenant_audit_events` に書く。保持：監査と同じ 1 年（L5・L8 の確認待ち）。S1 の量：本番で 0（フラグの裏）。
+
+### 4.7 `removed_users`
+
+管理者が削除し、行を消した後の人。IdP の同期とログインが、同じ人を作り直さないために残す（[accounts-and-orgs.md](../accounts-and-orgs.md) の 15 節）。名前とメールアドレスの平文は持たない。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | `uuid` | NOT NULL | — | |
+| `user_id` | `uuid` | NOT NULL | — | 消した `users.id`。IdP が覚えている SCIM の `id` なので、要求をこの行に結べる |
+| `email_hmac` | `bytea` | NOT NULL | — | 主のメールアドレスの HMAC（鍵は Secrets Manager） |
+| `idp_subject` | `text` | NULL | — | SSO の主体の ID（`NameID`・`sub`）。メールアドレスが変わっても見分ける |
+| `scim_external_id` | `text` | NULL | — | |
+| `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP の印。SCIM の応答の `active` に使う |
+| `removed_at` | `timestamptz` | NOT NULL | — | 管理者が削除した時刻。`users.deleted_at` を写す。行を消した時刻にすると、削除の後に送った招待まで断ってしまう |
+
+- キー：PK `(tenant_id, user_id)`。UK `(tenant_id, email_hmac)`。
+- 索引：`(tenant_id, idp_subject)`・`(tenant_id, scim_external_id)` — ログインと同期の引き当て。
+- 書く時：`lifecycle` が `users` の行を消すトランザクションの中で、管理者の印がある人の分だけを書く。消すのは、管理者の招待が受けられた時。
+- RLS：テナント。保持：組織が SSO か SCIM を使う間（期間は L5 の確認待ち）。S1 の量：数万行（見積もり）。
+
+### 4.8 `org_invitations`
+
+管理者が、メールアドレスで組織に招く（[accounts-and-orgs.md](../accounts-and-orgs.md) の 8.2 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | `uuid` | NOT NULL | — | |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `email_norm` | `text` | NOT NULL | — | 送り先 |
+| `token_hash` | `bytea` | NOT NULL | — | `<brand>_inv_…` の SHA-256 |
+| `invited_by` | `uuid` | NOT NULL | — | 招いた管理者の `users.id` |
+| `expires_at` | `timestamptz` | NOT NULL | `now() + 7 days` | |
+| `accepted_at`・`revoked_at` | `timestamptz` | NULL | — | |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | 削除した人を戻せるのは、これが、管理者の印と `removed_users.removed_at` より後の時だけ |
+
+- キー：PK `(tenant_id, id)`。UK `token_hash`。UK `(tenant_id, email_norm) WHERE accepted_at IS NULL AND revoked_at IS NULL`。
+- 引き当て：リンクに組織の ID を入れ、そのテナントのコンテキストで `token_hash` を引く。RLS の外の関数は作らない。
+- 受け入れ：有効な行を 1 つの `UPDATE` で取り、同じトランザクションで `users` を書く。
+- RLS：テナント。保持：終わってから 90 日（期間は L5 の確認待ち）。S1 の量：数万行（見積もり）。
 
 ## 5. 個人から組織への移り
 

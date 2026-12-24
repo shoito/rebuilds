@@ -6,7 +6,7 @@
 
 - SMTP の時点では安く確かなものだけを拒み、250 はスプールと待ち行列に確定してから返す。受け付けた後に送り返さない（[ADR-0002](../decisions/0002-accept-then-filter.md)）
 - `mx-edge` は Rust で、BYOIP の IP を持つ EC2 の上で NLB の後ろに置く（[ADR-0001](../decisions/0001-platform-and-stack.md)）
-- 受け付けたメッセージは、受け手ごとに `(spool_id, recipient)` で冪等に配る。宛先の解決は RLS の外の `domains`・`address_index` を引く（[ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)、[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X1・X2）
+- 受け付けたメッセージは、受け手ごとに `(spool_id, account_id)` で冪等に配る。宛先の解決は RLS の外の `domains`・`address_index` を引く（[ADR-0003](../decisions/0003-message-storage-layout-and-dedupe.md)、[ADR-0007](../decisions/0007-tenancy-accounts-orgs-and-rls.md) の X1・X2）
 - 接続の情報は C1 で、ログには ID・ドメイン・数・理由のコードだけを書く（[ADR-0008](../decisions/0008-spam-pipeline-boundary-and-secrecy.md)）
 
 この文書で決めたことは次の ADR にある。
@@ -327,10 +327,10 @@ sequenceDiagram
     end
 ```
 
-- 検査の結果（認証の結果、規則の当たり、ハッシュの当たり、時間切れになった検査）は、SQS の依頼の本文と、スプールの頭の封筒（11.1 節）の両方に入れる。依頼の本文は 256 KiB に収まる形（ID と理由のコードだけ）にする。
+- 検査の結果（認証の結果、規則の当たり、ハッシュの当たり、時間切れになった検査）は、SQS の依頼の本文に入れる。依頼の本文は 256 KiB に収まる形（ID と理由のコードだけ）にする。スプールの頭の封筒（10 節）には、PUT を始めた時に終わっていた検査の分だけが入る（検査と PUT を並べるため）。
 - 検査が 10 秒の予算を超えたら、その検査は「判定なし」として受け付ける（[ADR-0002](../decisions/0002-accept-then-filter.md)）。超えた検査の名前は `timed_out_checks` に入れ、受け付けた後の選別がやり直す。
 - 既知のマルウェアのハッシュの検査には MIME の解析が要る。`mx-edge` の中では、message-parsing-and-storage.md の上限の層（[ADR-0029](../decisions/0029-mime-parsing-limits-and-charsets.md)：深さ 32、パート 1,000、時間 2 秒）で解析し、添付の本体のハッシュだけを取る。上限に当たったら、この検査は「判定なし」にする。
-- 検査は S3 の PUT と並べるので、拒むメッセージもいったん S3 に書く。拒んだスプールは `spool-rejected/` の印を書き、ライフサイクルの規則で 1 日後に消える（11.3 節）。
+- 検査は S3 の PUT と並べるので、拒むメッセージもいったん S3 に書く。拒んだスプールは `spool-rejected/` の印を書き、掃除の役が 1 日後に消す（11.3 節）。
 
 ### 9.2 拒む・受け付けるの決定表
 
@@ -344,7 +344,7 @@ sequenceDiagram
 | 10 | `From` がない・2 つ以上、ヘッダーの行が 998 オクテットを超えるものが 100 行以上、ヘッダーの部分が 1 MiB を超える。密輸の印（5.4 節）は 550 5.5.2 |
 | 11 | [sender-authentication.md](sender-authentication.md) の 5.4 節 |
 | 12 | [attachment-and-url-scanning.md](attachment-and-url-scanning.md) の 4.2 節 |
-| 13 | [spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 4.2 節（SMTP の時点の規則の束） |
+| 13 | [spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 4.2 節（SMTP の時点の規則のバンドル） |
 
 ## 10. スプールのレコード
 
@@ -371,23 +371,24 @@ sequenceDiagram
 ### 11.2 配送の依頼
 
 - SQS のメッセージ：`spool_id`、オブジェクトのキー、宛先の一覧（`account_id`・グループの ID）、検査の結果の要約、`attempt`。
-- 可視の時間切れは 5 分。`inbound-pipeline` は受け手ごとに `mailstore.deliver` を呼び、すべての受け手が終わったら（配送か、受け付けた後の配送の不能による DSN の依頼）その `spool_id` をタスクの中の束に足す。束は 10 秒か 1,000 件ごとに、1 つのオブジェクト `spool-done/<yyyy>/<mm>/<dd>/<hh>/<task_id>-<seq>`（`spool_id` の列）として書き、書けてから束の SQS のメッセージを消す（`DeleteMessageBatch`）。束を書く前にタスクが止まったら、その分は可視の時間切れで読み直されるか、掃除の役が載せ直す。配送は冪等なので重複しない（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。
+- 可視の時間切れは 5 分。`inbound-pipeline` は受け手ごとに `mailstore.deliver` を呼び、すべての受け手が終わったら（配送か、受け付けた後の配送の不能による DSN の依頼）その `spool_id` をタスクの中のバッチに足す。バッチは 10 秒か 1,000 件ごとに、1 つのオブジェクト `spool-done/<yyyy>/<mm>/<dd>/<hh>/<task_id>-<seq>`（`spool_id` の列）として書き、書けてからバッチの SQS のメッセージを消す（`DeleteMessageBatch`）。バッチを書く前にタスクが止まったら、その分は可視の時間切れで読み直されるか、掃除の役が載せ直す。配送は冪等なので重複しない（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。
 - **待ち行列を 2 つの層に分ける**：`inbound-delivery`（接続の層が `trusted`・`good`・`neutral`）と `inbound-delivery-low`（`unknown`・`suspicious`）。`mx-edge` は確定の時に層で送り先を選ぶ。`inbound-pipeline` は前者を先に読み、前者が空か 1 秒の間に 10 件未満のときだけ後者を読む。後者にも最低の取り分（読み出しの 1 割）を残し、平時に溜めない。迷惑メールの波（[capacity.md](capacity.md) の 1.2 節）の間も、正規のメールの受信の遅れ（NFR-001）を守る。
 - 10 回読まれても終わらない依頼は DLQ に移し、page のアラートにする（[runbooks/mail-delivery-backlog.md](../runbooks/mail-delivery-backlog.md)）。DLQ の依頼は消さず、原因を直してから戻す。
 
 ### 11.3 掃除の役
 
-- 5 分ごとに、`[今 − 2 時間, 今 − 10 分]` の時間の範囲の `spool/` の一覧と、`spool-done/`・`spool-rejected/` の束（範囲の時間と今まで）の中身を取る。読んだ束はメモリーに覚え、次の回は新しい束だけを読む。`mx-edge` の `spool-rejected/` の印も、台ごとに 10 秒か 1,000 件で束ねる。
-- `spool/` にあって、`spool-done/` にも `spool-rejected/` にもないものは、配送の依頼を載せ直す（`attempt` を足す）。配送は冪等なので、載せ直しで重複しない。
-- S1 の量（1 時間 250 万の受け付け）で、`spool/` の一覧の要求は 1 回の掃除で約 5,000（1 回 1,000 件）。束は 1 日約 30 万（PUT と GET がそれぞれ）。1 通 1 つの印（1 日 6,000 万の PUT）と比べて小さい。
+- 5 分ごとに、`[今 − 2 時間, 今 − 10 分]` の時間の範囲の `spool/` の一覧と、`spool-done/`・`spool-rejected/` のバッチ（範囲の時間と今まで）の中身を取る。読んだバッチはメモリーに覚え、次の回は新しいバッチだけを読む。`mx-edge` の `spool-rejected/` の印も、台ごとに 10 秒か 1,000 件で束ねる。
+- `spool/` にあって、`spool-done/` にも `spool-rejected/` にもないものは、配送の依頼を載せ直す（`attempt` を足す）。配送は冪等なので、載せ直しで重複しない。スプールの頭にない検査の結果は「判定なし」とし、`inbound-pipeline` がやり直す。
+- S1 の量（1 時間 250 万の受け付け）で、`spool/` の一覧の要求は 1 回の掃除で約 5,000（1 回 1,000 件）。バッチは 1 日約 30 万（PUT と GET がそれぞれ）。1 通 1 つの印（1 日 6,000 万の PUT）と比べて小さい。
 - ライフサイクル：`spool/` は 7 日、`spool-done/`・`spool-rejected/` の印は 8 日、拒んだスプールの本体は `spool-rejected/` の印を見て掃除の役が 1 日後に消す。スプールの保持の日数は通信の内容の保持にあたり、**法務の確認待ち**（L6）。
 - 毎時の突き合わせ（[quality.md](../quality.md) の 4.2 節）：250 から 1 時間を過ぎて `spool-done/` のないものを数え、1 件でも SEV1 の候補にする。
 
 ### 11.4 送り手の再送の重複の抑え
 
 - [ADR-0002](../decisions/0002-accept-then-filter.md) のとおり、受け手ごとに `(Message-ID, 本文の SHA-256)` を 24 時間覚え、同じなら 2 通目を配送しない。
-- 置き場所は Valkey の `dup:{account_id}:{hash(Message-ID, body_sha256)}`（寿命 24 時間）。Valkey を失うと 2 通が入りうるが、メールを失うことはない。消失より重複を選ぶ。
-- 判定は `inbound-pipeline` が配送の前に行う。`mx-edge` では行わない（250 の後に送り手が切れたかは、mx-edge には分からないため）。
+- 置き場所は Valkey の `dup:{account_id}:{hash(Message-ID, body_sha256)}`（寿命 24 時間）で、値は印を書いた `spool_id`。Valkey を失うと 2 通が入りうるが、メールを失うことはない。消失より重複を選ぶ。
+- 判定は `inbound-pipeline` が配送の前に行う。印がなければ自分の `spool_id` で書き（`SET NX`）、配送へ進む。印の値が自分の `spool_id` なら、前に自分が書いた印なので、配送へ進む。違う `spool_id` のときだけ、2 通目として `duplicate_suppressed` で終える。`mx-edge` では行わない（250 の後に送り手が切れたかは、mx-edge には分からないため）。
+- 値を比べるのは、印を書いた後、配る前にタスクが止まることがあるため。印があるかどうかだけを見ると、読み直しが自分の印を見て 2 通目と判断し、250 を返したメールが 1 通も届かない。印を配った後に書く形にもしない。2 つのタスクが同時に調べると、どちらも印を見ずに 2 通を配る。
 
 ## 12. 大阪の副 MX
 
@@ -454,13 +455,13 @@ sequenceDiagram
 | 置き場所 | 中身 | 節 |
 | --- | --- | --- |
 | S3 `spool/<yyyy>/<mm>/<dd>/<hh>/<spool_id>`（東京と大阪の別のバケット、SSE-KMS のスプールの鍵） | `SpoolEnvelope`（`spool_version`、`spool_id`、`received_at`、`mx_host`、`region`、`peer_ip`、`peer_range`、`peer_asn`、`helo`、`tls`、`mail_from`、`rcpts[]`（`address_norm`、`account_id`・`group_id`、`tenant_id`、`smtp_policy_class`）、`auth_results`、`sync_checks`、`timed_out_checks`、`size`、`body_sha256`）＋生のメッセージ | 10 |
-| S3 `spool-done/…/<task_id>-<seq>`、`spool-rejected/…/<host>-<seq>` | 終わった・拒んだ `spool_id` の列（束の印） | 11 |
+| S3 `spool-done/…/<task_id>-<seq>`、`spool-rejected/…/<host>-<seq>` | 終わった・拒んだ `spool_id` の列（バッチの印） | 11 |
 | SQS `inbound-delivery`・`inbound-delivery-low`（東京・大阪）と DLQ | `spool_id`、`object_key`、`rcpts[]`（`account_id`・`group_id`）、`checks_summary`、`attempt` | 11.2 |
 | Valkey `rep:ip:{ip}`、`rep:range:{range}` | 層、理由のコード、更新の時刻（評判のサービスが書く） | 6.1 |
 | Valkey `rl:{kind}:{key}` | GCRA の TAT | 6.3 |
 | Valkey `rcpt:{hmac}` | 宛先の状態（`active`・`suspended`・`over_quota`・`none`）、`account_id`、`smtp_policy_class` | 8.1 |
 | Valkey `rrate:{account_id}:{range}`、`rrate:{account_id}` | 宛先ごとの受信の数え | 8.2 |
-| Valkey `dup:{account_id}:{hash}` | 再送の重複の抑え（24 時間） | 11.4 |
+| Valkey `dup:{account_id}:{hash}` | 再送の重複の抑え（24 時間）。値は印を書いた `spool_id` | 11.4 |
 | directory `domains` に足す列：`smtp_policy_class`、`local_part_policy`（点・大文字小文字）、`catch_all`、`mta_sts_hosted`、`mta_sts_mode` | 宛先の解決とトランザクションの分け | 7.2、8 |
 | directory `accounts` に足す列：`quota_state`（`ok`・`over`）、`inbound_rate_multiplier` | 容量の超過と受信の速さ | 8 |
 | directory `system_addresses`（あて先、受け手の種類） | 13 節のシステムのあて先 | 13 |
@@ -471,7 +472,7 @@ sequenceDiagram
 | ID | 性質・試験 |
 | --- | --- |
 | PROP-MX-001 | 任意の S3・SQS の失敗と遅れの注入で、確定していないメッセージに 250 を返さない（[quality.md](../quality.md) の 2.2.1 節 F） |
-| PROP-MX-002 | 任意の確定の途中の停止（PUT の前後、SQS の送信の前後、`spool-done` の前後）と掃除の役の実行の列で、250 を返したメッセージは受け手ごとにちょうど 1 回配られる |
+| PROP-MX-002 | 任意の途中の停止（PUT の前後、SQS の送信の前後、重複の印を書いた後で配る前、`spool-done` の前後）、送り手の送り直し、掃除の役の実行の列で、250 を返したメッセージは受け手ごとにちょうど 1 回配られる（Valkey は失わないとする） |
 | PROP-MX-003 | 任意のコマンドの列（順序の誤り、パイプライン、途中の切断）で、ステートマシンは 5.1 節の遷移だけをとり、接続とメモリーを漏らさない |
 | PROP-MX-004 | 任意のバイトの列の DATA で、終わりと判定するのは `<CRLF>.<CRLF>` と BDAT LAST だけで、密輸の印を含むものは 250 にならない |
 | PROP-MX-005 | 任意の到着の列で、GCRA の許した数は、どの長さ L の窓でも `上限 × L / 60 + バースト + 1` を超えない |
@@ -515,7 +516,7 @@ sequenceDiagram
 
 - **`mx2` の IP**：大阪の別の /24（`in-osa`）に置く（4 節。[ADR-0063](../decisions/0063-network-byoip-ranges-and-egress.md)）。
 - **配送の待ち行列の 2 つの層**：`inbound-delivery` と `inbound-delivery-low`（11.2 節。[capacity.md](capacity.md) の求め）。
-- **終わりの印の束**：1 通 1 つの印をやめ、タスクごとに 10 秒か 1,000 件で束ねる（11.2・11.3 節。[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。S3 の PUT が 1 日 6,000 万減る。
+- **終わりの印のバッチ**：1 通 1 つの印をやめ、タスクごとに 10 秒か 1,000 件で束ねる（11.2・11.3 節。[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。S3 の PUT が 1 日 6,000 万減る。
 - **2 つのリージョンへの同期の確定**：リージョンの喪失でも受け付けたメールを失わない形（250 の前に東京と大阪の両方に確定する）は、ADR-0011 の変更になる。E17 の DR の訓練の後に、250 の遅れと費用を測って Dev と PM が決める（[architecture/README.md](README.md) の 6 節の残る未解決事項）。
 
 ### 持ち越し

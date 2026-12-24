@@ -26,12 +26,14 @@ date: 2026-10-10
 
 1 を採用する。
 
-- 状態は `draft`・`in_review`・`listed`・`snoozed`・`suspended`・`archived`。遷移は `transitionListing()` だけが書く。`suspended` の出入りは T&S の措置の関数だけ。
+- 状態は `draft`・`in_review`・`listed`・`snoozed`・`suspended`・`archived`。遷移は `transitionListing()` だけが書く。`suspended` の出入りは T&S の措置の関数だけ。止まる前の状態を覚え、生きている措置が 1 件もなくなった時だけ、そこへ戻す（2026-12-24 に足した）。
 - 内容は `listing_revisions` と `listing_texts` の行。`published_revision_id` が指す改訂は書き換えない。
 - 重要な項目（種類、定員、寝室とベッド、浴室、題名、説明、写真）を含む編集は、編集中の改訂を審査し、`allow` で入れ替える。審査の間は古い改訂を出し続ける。
 - 重要でない項目（設備、ハウスルール、他の文）は、同期の検査を通れば保存の時に入れ替える。
 - 料金の規則・カレンダー・滞在の規則・チェックインの時刻・即時予約・キャンセルポリシーは改訂に入れない。変化で `listing_version`（見積もりの確かめ）か `calendar_version`（空室）か `pricing_version`（料金。見積もりを無効にしない）を上げる。両方の変化と状態の変化で `search_version` を上げ、検索の文書の外部のバージョンにする。
 - 改訂は消さない。見積もりの写しに `revision_id` を入れる。
+
+> 2026-12-24 の注記：`suspended` からの戻り先を足した。前は、いつも `listed` に戻したので、ホストが休ませていたものも予約できるようになった。
 
 ### 他の案を選ばなかった理由
 

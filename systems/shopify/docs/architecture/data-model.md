@@ -14,7 +14,7 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [data-model/global-directory-and-identity.md](data-model/global-directory-and-identity.md) | ショップ → ポッドの正本、ホストと世代、ライフサイクル、削除の作業、熱い集まり、スタッフのアカウント、セッション、組織と SSO、パートナー、署名の鍵、ポッドの `domains` | 19 |
+| [data-model/global-directory-and-identity.md](data-model/global-directory-and-identity.md) | ショップ → ポッドの正本、ホストと世代、ライフサイクル、凍結の理由、削除の作業、熱い集まり、スタッフのアカウント、セッション、組織と SSO、パートナー、署名の鍵、ポッドの `domains` | 21 |
 | [data-model/shops-and-staff.md](data-model/shops-and-staff.md) | ポッドのショップの設定、スタッフの所属・役割・招待、協力者の依頼、顧客・住所・セッション | 9 |
 | [data-model/catalog-and-media.md](data-model/catalog-and-media.md) | 商品、オプション、バリエーション、価格の履歴、メディア、公開、コレクション、売れた数、メタフィールド、商品の区分 | 14 |
 | [data-model/pricing-taxes-and-invoices.md](data-model/pricing-taxes-and-invoices.md) | マーケット、為替・通貨・言語、税率、ショップの税の設定、注文と返金の税率ごとの値、文書と番号、登録番号 | 17 |
@@ -23,7 +23,7 @@
 | [data-model/carts-and-checkouts.md](data-model/carts-and-checkouts.md) | チェックアウト、行、遷移、価格の写し、送信の冪等、最終確認画面の枠、保存したカート、郵便番号 | 9 |
 | [data-model/discounts.md](data-model/discounts.md) | 割引、バージョン、コード、対象、使用の回数の枠・買い手ごと・引き当て・合計 | 8 |
 | [data-model/payments.md](data-model/payments.md) | 決済の試行と結果、Webhook の inbox、照会の予定、提供者の設定、日次の突き合わせ | 6 |
-| [data-model/orders-and-fulfillment.md](data-model/orders-and-fulfillment.md) | 注文、行、遷移、番号、配送の指示、配送、送料の表、配送の日時、運送会社の型・書き出し・取り込み・連携、通知のひな形 | 21 |
+| [data-model/orders-and-fulfillment.md](data-model/orders-and-fulfillment.md) | 注文、行、遷移、番号、配送の指示と保留、配送、送料の表、配送の日時、運送会社の型・書き出し・取り込み・連携、通知のひな形 | 22 |
 | [data-model/returns-and-refunds.md](data-model/returns-and-refunds.md) | 返品、返品の行と規則、返金、返す単位、返金の遷移 | 6 |
 | [data-model/themes-and-storefront.md](data-model/themes-and-storefront.md) | テーマとバージョン、特定商取引法の表示、スクリプトの許可、ページ、メニュー、Storefront API のトークン、永続化したクエリ、リダイレクト | 9 |
 | [data-model/search.md](data-model/search.md) | 同義語、検索の数え上げ、候補、おすすめ、索引の作り直し | 5 |
@@ -35,15 +35,15 @@
 | [data-model/ops-and-pods.md](data-model/ops-and-pods.md) | ポッドと組、ショップの重さ、移し替え（停止の印、中継の窓、当てた LSN、行の数）、outbox と読み出しの位置、照合の不一致、移行、デプロイ、API のバージョン、DR、段の予定、レビュー、見張りの一覧 | 20 |
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：Valkey（ポッド・全体）、KeyValueStore、S3、SNS・SQS と事象の封筒、Webhook の本文と依頼、価格の写しの JSON、OpenSearch、関数の入出力、Loom の IR、エッジのキャッシュの鍵、トークンの形、AppConfig とログ | — |
 
-合計：Aurora の 205 表。ポッドの DB は 146（`public` のテナントの表 126、`sys` の RLS の外の表 20）、全体の DB は 59。同じ名前で全体とポッドの両方にある参照のデータの表（`tax_rates`・`postal_codes`・`carrier_profiles`・`product_categories`）と `data_keys`・`schema_migrations` は、両方を数えた。ER 図は 22 個（領域ごとに 20 個、4 節の全体図 1 個、5 節の道筋 1 個）。
+合計：Aurora の 208 表。ポッドの DB は 148（`public` のテナントの表 127、`sys` の RLS の外の表 21）、全体の DB は 60。同じ名前で全体とポッドの両方にある参照のデータの表（`tax_rates`・`postal_codes`・`carrier_profiles`・`product_categories`）と `data_keys`・`schema_migrations` は、両方を数えた。ER 図は 22 個（領域ごとに 20 個、4 節の全体図 1 個、5 節の道筋 1 個）。
 
 ## 2. 置き場所
 
 | 置き場所 | 中身 | テナントの分離 | 詳細 |
 | --- | --- | --- | --- |
-| ポッドの Aurora PostgreSQL 18（ポッドごと。大阪に Global Database） | ショップのデータの正本（商品、在庫、チェックアウト、注文、決済、テーマ、顧客、監査）、outbox、全体の写し | FORCE RLS と `SET LOCAL app.shop_id`。RLS の外は `sys` の 20 表だけ（3.3 節） | 3 節、各 `data-model/` |
+| ポッドの Aurora PostgreSQL 18（ポッドごと。大阪に Global Database） | ショップのデータの正本（商品、在庫、チェックアウト、注文、決済、テーマ、顧客、監査）、outbox、全体の写し | FORCE RLS と `SET LOCAL app.shop_id`。RLS の外は `sys` の 21 表だけ（3.3 節） | 3 節、各 `data-model/` |
 | 全体の Aurora PostgreSQL 18（1 つ。大阪に Global Database） | ショップ → ポッド、ホストと世代、スタッフのアカウント、アプリの登録、プランと請求、参照のデータ、待合室の設定、運用 | ショップのデータを持たない（ID・ハンドル・額・数だけ）。サービスごとのスキーマとロール（3.1 節） | 各 `data-model/` |
-| ポッドの Valkey | カート、トークンの写し、費用のバケット、セマフォ、表示の在庫、遮断器 | 鍵の先頭 `{<shop_id>}:`。失ってよい | [stores.md](data-model/stores.md) の 1.1 節 |
+| ポッドの Valkey | カート、トークンの写し、費用のバケット、セマフォ、表示の在庫、サーキットブレーカー | 鍵の先頭 `{<shop_id>}:`。失ってよい | [stores.md](data-model/stores.md) の 1.1 節 |
 | 全体の Valkey | 待合室（`wr:{<sale_id>}:`）、identity（`id:`） | ショップのデータの値を持たない | 同 1.3 節 |
 | CloudFront KeyValueStore | 熱い集まりのホスト → 振り分けの値と世代、`sys:` の値 | 値はショップの短い ID・ポッド・状態・世代だけ | 同 2 節 |
 | S3 | メディア、テーマ、書き出し、一括の操作、送り状、関数の機械語、保持（Object Lock）、監査の写し | ショップのデータは `shops/<shop_id>/…`（ポッドに依らない） | 同 3 節 |
@@ -57,9 +57,9 @@
 
 | DB | スキーマ | 中身 | RLS |
 | --- | --- | --- | --- |
-| ポッド | `public` | ショップのデータの表（126） | 全部 FORCE RLS（3.3 節） |
-| ポッド | `sys` | RLS の外の 20 表（下の一覧）。ショップのデータの列を持たない | なし。ロールで絞る |
-| 全体 | `directory` | `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_deletion_jobs`、`hotset_stats`、`pods`、`pod_groups`、`shop_load`、`shop_moves` | なし。`shop-directory`・`shop-mover`・`placement-planner` のロール |
+| ポッド | `public` | ショップのデータの表（127） | 全部 FORCE RLS（3.3 節） |
+| ポッド | `sys` | RLS の外の 21 表（下の一覧）。ショップのデータの列を持たない | なし。ロールで絞る |
+| 全体 | `directory` | `shops`、`shop_hosts`、`shop_lifecycle_events`、`shop_freeze_causes`、`shop_deletion_jobs`、`hotset_stats`、`pods`、`pod_groups`、`shop_load`、`shop_moves` | なし。`shop-directory`・`shop-mover`・`placement-planner` のロール |
 | 全体 | `identity` | アカウント、セッション、組織、SSO、パートナー、監査、署名の鍵 | なし。`identity` のロール |
 | 全体 | `registry` | 開発者、アプリ、バージョン、埋め込み、審査、関数、機械語 | 開発者の画面の経路だけ RLS（`developer_org_id`。D-2） |
 | 全体 | `billing` | プランの上限、購読、利用量、請求、取り分 | なし。`billing` のロール |
@@ -76,7 +76,7 @@
 | 移し替えの表（注記） | `shop_relocations`、`shop_move_progress` |
 | outbox の読み出しの位置 | `outbox_relay_positions`（D-7） |
 | スキーマの移行の記録 | `schema_migrations` |
-| 全体の写し（`*_replica`、P5） | `app_definitions_replica`、`app_functions_replica`、`plan_limits_replica`、`signing_keys_replica`、`currencies_replica`、`locales_replica`、`fx_rates_replica`、`retention_policies_replica`、`legal_holds_replica`、`redaction_policies_replica` |
+| 全体の写し（`*_replica`、P5） | `app_definitions_replica`、`app_functions_replica`、`plan_limits_replica`、`signing_keys_replica`、`ended_admin_sessions_replica`、`currencies_replica`、`locales_replica`、`fx_rates_replica`、`retention_policies_replica`、`legal_holds_replica`、`redaction_policies_replica` |
 | 全体の参照のデータの写し（P5） | `tax_rates`、`postal_codes`、`carrier_profiles`、`product_categories` |
 | 列の暗号のデータの鍵 | `data_keys` |
 
@@ -176,7 +176,7 @@ X1 の作業は「どのショップに仕事があるか」を、ショップ�
 | P2 移し替え | ポッド → ポッド | `shop_moves`、`sys.shop_freeze`・`shop_relocations`・`shop_move_progress`、全テナントの表、Valkey の鍵 |
 | P3 全体の集計 | ポッド → 全体（SNS → `global-aggregate-in`） | `billing_usage`、`shop_load`、`reindex_jobs` の結果、待合室のセールの設定と在庫の予算（`waiting_room_sales`、Valkey の `wr:{…}:budget`。D-16） |
 | P4 スタッフの所属 | ポッド → 全体 | `staff_members` → `account_shops` |
-| P5 全体の定義の写し | 全体 → ポッド（SNS `global-replica` → `replica-apply`） | `sys` の写しの 14 表（3.1 節） |
+| P5 全体の定義の写し | 全体 → ポッド（SNS `global-replica` → `replica-apply`） | `sys` の写しの 15 表（3.1 節） |
 
 - 写しの行は `source_version`（または `version`）を持ち、ポッドは大きい番号の事象だけを当てる。写しの表は全ポッドに全部の行を持つ（ショップごとに絞らない。ショップのデータでないため）。
 - ポッドの要求は写しだけを読み、全体の Aurora を直接読まない。全体の DB への外部キーは張らない（別の DB）。
@@ -221,9 +221,10 @@ X1 の作業は「どのショップに仕事があるか」を、ショップ�
 | `catalog_version` | `products` | 商品を変えるトランザクションで 1 上げる（下げる更新を拒む） | outbox、検索の外部のバージョン、Webhook の `<brand>_version`（[ADR-0016](../decisions/0016-collection-membership-and-catalog-events.md)） |
 | `order_version` | `orders` | 編集・遷移で 1 上げる | Admin API の比べ、Webhook の `<brand>_version` |
 | `inventory_levels.version` | `inventory_levels` | 熱くない操作と、事象のまとめ（1 品目 1 秒 1 回）で上げる | Webhook の `<brand>_version`（在庫） |
+| `version_epoch` | `shop_settings` | 変更を失った切り替えのたびに 1 上げる（下げない） | アプリに見せる番号の上の桁。`version_epoch × 10^12 ＋ 番号`（[webhooks.md](webhooks.md) の 5.1 節） |
 | `discounts.version` | `discounts`・`discount_versions` | 変更のたびに 1 上げる | 写しの `id@version`、送信の確かめ |
 | `checkouts.version`・カートの `version` | チェックアウト、Valkey | 比べて入れ替え | 並行の更新の検出 |
-| `attempt` | `checkouts`、試行 | 決済の失敗・取り消しで 1 上げる（5 回まで） | 冪等キー `<checkout_id>:<attempt>:<op>` |
+| `attempt` | `checkouts`、試行 | 決済の失敗・取り消しで 1 上げる（5 回まで。5 回目の後は上げずに `expired`） | 冪等キー `<checkout_id>:<attempt>:<op>` |
 | `tax_rules_version` | 3.7 節 | 規則を変えるリリースで上げる | 過去の注文の再計算 |
 | `loom_version` | テーマ | 消さない。足すだけ | 言語の意味（[ADR-0076](../decisions/0076-api-runtime-version-lifecycles.md)） |
 | `loom_ir_version` | `theme_versions`、IR の頭 | レンダラーは今と 1 つ前を読む | IR の形 |
@@ -607,12 +608,12 @@ erDiagram
 | T1 送信 | 1 つ（`createSession` はコミットの後） | ロックの順：`checkouts`（`FOR UPDATE`）→ `purchase_limit_reservations`・カウンター → `checkout_discount_reservations`・枠 → `reservations`・`inventory_slots`（`(location_id, inventory_item_id, slot_no)` の順）→ `payment_attempts`（`created`）→ `checkouts.state = payment_pending`・`checkout_events` | 売り越さない（`available >= 0`）、割引・1 人の上限を超えない、`snapshot_hash` の一致 |
 | 提供者 | トランザクションの外 | `createSession` の後に `payment_attempts.provider_ref`・`session_open`。Webhook は `payment_webhook_inbox` に一意で入れ、照会（`getResult`・`findByReference`）で結果を確かめる | 冪等キー `<checkout_id>:<attempt>:session`、PAN に触れない |
 | T2 `completeCheckout` | 1 つ（照会はトランザクションの外） | `checkouts`（`FOR UPDATE`）→ DT-CHK-001 → `orders`（`checkout_id` 一意）・`order_lines`・`order_tax_lines` → `reservations` を `committed`・枠の `reserved → committed`・`inventory_movements`（`order_committed`）→ 割引・1 人の上限を `used`（取り直せなければ `over_limit_reasons`）→ `fulfillment_orders` → `outbox`（`orders/create`、`payment.capture_requested`）→ `checkouts.state = completed` | 1 回の注文、確定と戻しはどちらか一方、決済だけ済んだ状態を作らない |
-| T3 売上の確定 | `capture-worker` のトランザクション | `payment_attempts`（`captured`）・`payment_attempt_events`・`orders.financial_status = paid`・`captured_amount` | 冪等キー `…:capture`、確定は 1 回 |
+| T3 売上の確定 | `capture-worker` の 2 つのトランザクション（送る前と、答えの後） | 送る前：`orders`（`FOR UPDATE`）→ `payment_attempts` の `capture_planned_amount`・`capture_requested_at`。答えの後：`payment_attempts`（`captured`）・`payment_attempt_events`・`orders.financial_status = paid`・`captured_amount` | 冪等キー `…:capture`、確定は 1 回 |
 | T4 配送 | 1 つ | `fulfillment_orders`（`FOR UPDATE`）→ `shipments`・`shipment_lines` → `order_lines.fulfilled_qty` → 拠点の行の `on_hand`・枠の `committed` → `inventory_movements`（`fulfilled`）→ 軸 → `outbox` | (I1) を保つ、同じ追跡の番号は 1 つ |
 | 非同期 | outbox から | `tax_documents`（`(shop_id, order_id, kind)` で一意）、Webhook、通知、検索 | 文書は写しから作り、税額を計算し直さない |
 
 - 掃除（`reservation-sweeper`）は T1 の引き当てを `reserved → released` にし、割引・1 人の上限の引き当ても同じトランザクションで戻す。T2 と掃除は `WHERE state = 'reserved'` の条件つきの更新で、どちらか一方だけが勝つ。
-- `checkout-reconciler` は 5 分を超えた `payment_pending` で T2 を呼ぶ。提供者で成功して 15 分を超えて注文も返金もないものは呼び出し（`payment-order-mismatch`）。
+- `checkout-reconciler` は 5 分を超えた `payment_pending` で T2 を呼ぶ。提供者で成功した試行ごとに見て、15 分を超えて注文も返金もないものは呼び出し（`payment-order-mismatch`）。
 
 ## 6. 横断の不変条件
 
@@ -622,7 +623,7 @@ erDiagram
 | **確定した数を掃除で戻さない** | `reservations` の遷移は `WHERE state = 'reserved'` の条件つきの更新だけ。`committed`・`released` からの更新をトリガーで拒む | [ADR-0004](../decisions/0004-inventory-reservation-model.md) |
 | **枠の操作は合計を変えない** | 直し・寄せ集め・まとめは 1 つのトランザクションの組の更新（枠の番号の順にロック） | [ADR-0021](../decisions/0021-inventory-slot-probing-and-rebalance.md) |
 | **1 つのチェックアウトに 1 つの注文** | `orders` の UK `(shop_id, checkout_id)`。違反は既存の注文を返す成功。注文は `completeCheckout` だけが作る（lint）。`payment_attempt_id` も一意 | [ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md) |
-| **決済だけ済んで注文がない状態を残さない** | `checkout-reconciler`（1 分、5 分超の `payment_pending`）、`payment_webhook_inbox`（一意、2 分超の未処理）、`payment_inquiries`（24 時間で呼び出し）、日次の突き合わせ P1〜P4。`refund_required` は返金の処理へ。見張り P（15 分）は `reconcile_findings` へ | [ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)、[ADR-0029](../decisions/0029-checkout-completion-decision-table.md)、[ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
+| **決済だけ済んで注文がない状態を残さない** | `checkout-reconciler`（1 分、5 分超の `payment_pending`）、`payment_webhook_inbox`（一意、2 分超の未処理）、`payment_inquiries`（24 時間で呼び出し）、日次の突き合わせ P1〜P4。`refund_required` と、前の試行の成功（DT-CHK-001 の行 0）は返金の処理へ。見張り P（15 分）は `reconcile_findings` へ | [ADR-0005](../decisions/0005-checkout-state-machine-and-exactly-once-orders.md)、[ADR-0029](../decisions/0029-checkout-completion-decision-table.md)、[ADR-0036](../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
 | **金額の一致**：最終確認画面・決済・注文の金額が同じ | 写しの `snapshot_hash`（送信で一致を求める）、`payment_attempts.amount = 写しの合計`、`orders.total_amount` の CHECK（部分の和）、DT-CHK-001 の行 5（不一致は注文を作らない）、見張り M | [ADR-0030](../decisions/0030-price-snapshot-and-final-confirmation.md) |
 | **提供者への要求は冪等** | 冪等キー `<checkout_id>:<attempt>:<op>`・`<refund_id>:refund`・`<invoice_id>:charge:<attempt>`（列から決まる）。`unknown` の間は同じキーで照会だけ | [ADR-0006](../decisions/0006-payments-via-providers.md)、[ADR-0044](../decisions/0044-returns-state-and-restock.md) |
 | **割引の使用の回数の上限** | `discount_usage_slots` の CHECK `remaining >= 0`、`discount_customer_usage` の CHECK `reserved + used <= limit_qty`。決済済みで取り直せない分は `overage` と `over_limit_reasons`（上限の外の数として残す） | [ADR-0034](../decisions/0034-discount-usage-counters.md) |
@@ -648,7 +649,7 @@ erDiagram
 
 | # | 決めたこと | 理由 |
 | --- | --- | --- |
-| D-1 | ポッドの DB は `public`（テナントの表）と `sys`（RLS の外の 20 表）。全体の DB はサービスごとのスキーマ（`directory`・`identity`・`registry`・`billing`・`waiting_room`・`ref`・`security`・`ops`） | ADR-0003 の一覧を表の名前で具体にし、CI で照らせるようにする |
+| D-1 | ポッドの DB は `public`（テナントの表）と `sys`（RLS の外の表。初めは 20、2026-12-24 から 21）。全体の DB はサービスごとのスキーマ（`directory`・`identity`・`registry`・`billing`・`waiting_room`・`ref`・`security`・`ops`） | ADR-0003 の一覧を表の名前で具体にし、CI で照らせるようにする |
 | D-2 | 全体の DB の RLS は、`registry` の開発者の画面の経路だけ（`developer_org_id`）。ほかはサービスのロールとスキーマの権限で分ける | ADR-0003 の「所有者の条件で RLS」を、人の画面が直接読む経路だけに絞る |
 | D-3 | ポッドの側のショップの 1 行 `shop_settings` を置き、`published_theme_version_id`、ライフサイクルとプランの写し、基本の通貨、時間帯、注文の番号の飾り、自動の待合室の設定を集めた | 領域の文書の `shops.published_theme_version_id` は全体の表を指していた。data-model の 5 節の持ち越しを閉じた |
 | D-4 | 在庫の方針（`deny`・`continue`・`untracked`）と重さの正本はバリエーション（ADR-0014）。枠の行に写しの `policy_deny` を持ち、CHECK `NOT policy_deny OR available >= 0` にした。`inventory_items` は方針と重さを持たない | 2 つの領域の文書が同じ値を 2 か所に持っていた。CHECK は他の表を見られないので、枠の行に印が要る |

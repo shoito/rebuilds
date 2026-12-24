@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電源が突然切れても、ファイルはなぜ壊れないのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、書いている途中で電源を切り、ディスクを壊してください。電源がいつ切れても壊れないファイルシステムの設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="電源が突然切れても、ファイルはなぜ壊れないのか">
+<meta property="og:description" content="起こる順番を選んで、書いている途中で電源を切り、ディスクを壊してください。電源がいつ切れても壊れないファイルシステムの設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/unix-like/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>UNIX 系 OS</span></header>
+<main>
+  <h1>電源が突然切れても、ファイルはなぜ壊れないのか</h1>
+  <p class="lead">ディスクを、1 冊のノートに縮めました。<strong>次に起こることを選んで、書いている途中で電源を切り、ノートを壊してください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#journal">UNIX 系 OS の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どこで電源が切れるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>何を先に書き、どこで届くのを待つかは、細かく決めてありました。決めていなかったのは、電源を入れた後に、何から読むかです。表紙が読めなければ起動しない、とだけ書いてありました。</p>
+      <p>書く手順だけを確かめていると、この穴は見えません。「保存した」と答えた時には、控えも印も、ディスクにそろっているからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">ファイルシステムの設計</a>の 7.4 節）。穴はほかにもありました。たとえば、ほかの人の保存を待っている間に頼まれた保存には、ディスクに届く前に「保存した」と答えていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>ディスクに限りません。途中で止まるかもしれない所で、2 か所以上を書き換えるなら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>書いた順に届くと、思い込んでいないか。</strong>順番が大事な所では、前の分が届くのを待ってから、次を書きます。</li>
+      <li><strong>「終わった」の印を、いつ付けて、いつ消すか。</strong>付けるのは、やり直せるようになってから。消すのは、やり直さなくてよくなってからです。</li>
+      <li><strong>直す手順が、壊れているかもしれない所から始まっていないか。</strong>最初に読む所が壊れていると、直し方が書いてある所まで、たどり着けません。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>最後の失敗は、表紙を書いている短い間に電源が切れたときだけ起きます。ここでは、好きな所で切れます。</li>
+      <li><strong>ディスクの答えが正しいかどうか。</strong>このプログラムは、ディスクが「届いた」と言えば、届いたと信じます。そうでないディスクでは、最後の設計でもファイルを失います。</li>
+      <li><strong>待つと、どのくらい遅くなるか。</strong>届くのを待つたびに、保存は遅くなります。どのくらいかは、実物で測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>2 人が同時に保存すること、ファイルを消すこと、書いた後に文字が化けることは入れていません。設計の文書では、控えと印に検査の値も付けて、控えのそろっていない印を見分けます。それでも、待たずに印を付けると、中身のないファイルができます。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a>（Slack）。通信が切れた後に、どこからやり直すかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../github/lab/index.html">なぜ成功と返した push は消えないのか</a>（GitHub）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k9">「済み」の印だけが残る</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">UNIX 系 OS の設計の資料</a>（約 25 分）。起動、メモリ、プロセス、システムコールまで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">控えと印を書く順の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0073-mount-time-replay-and-read-only-fallback.md">起動のときに何から見るかの決定</a>。文書では、控えをジャーナル、印を確定のブロック、表紙をスーパーブロックと呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Linux などの実在の OS の作りとは異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

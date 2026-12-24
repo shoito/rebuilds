@@ -93,7 +93,7 @@ flowchart TB
 ### 1.3 主要な流れ
 
 - **会議への参加と接続の確立**：API で参加のトークンを得て、Gateway で検査し、Actor が待合室などを判定してから、Media Node に transport と producer を作る（[signaling-and-meetings.md](signaling-and-meetings.md) の 4.4 節）
-- **Media Node の障害と付け替え**：Actor が障害と判定し、予備の Node に `media_generation` を上げて付け替え、全員に `media.reattach` を送り、音声から先に戻す（[media-server-sfu.md](media-server-sfu.md) の 9.1 節）
+- **Media Node の障害と付け替え**：受けている人の途絶の報告から障害と判定し、Actor が予備の Node に `media_generation` を上げて付け替え、全員に `media.reattach` を送り、音声から先に戻す（[media-server-sfu.md](media-server-sfu.md) の 9.1 節）
 - **E2EE のグループの作成と参加**：最初の参加者がグループを作り、以後の参加者は Actor が保存した GroupInfo から外部コミットで入る（[e2ee.md](e2ee.md) の 6.4 節）
 
 ### 1.4 本家の形（確かめたこと）
@@ -125,7 +125,7 @@ flowchart TB
 
 ## 2. 規模の段階
 
-帯域は、参加者 1 人あたり **下り 2.5 Mbps（容量の前提）**、上り 0.8 Mbps で見積もる。下りの **期待の平均は 1.5 Mbps** で、費用の見込みには両方を並べる。本家のグループ通話の目安は、720p で上り 2.6 Mbps・下り 1.8 Mbps、音声だけで 60〜80 kbps（[Zoom の帯域の要件](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060748)、2026-09-27 に確認）。
+帯域は、参加者 1 人あたり **下り 2.5 Mbps（容量の前提）**、上り 1.1 Mbps で見積もる。下りの **期待の平均は 1.5 Mbps** で、費用の見込みには両方を並べる。本家のグループ通話の目安は、720p で上り 2.6 Mbps・下り 1.8 Mbps、音声だけで 60〜80 kbps（[Zoom の帯域の要件](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060748)、2026-09-27 に確認）。
 
 - 1.5 Mbps は、カメラを止めた参加者と、小さく表示される映像を含めた見込みである。全員がカメラをつけてギャラリーで見る会議が中心なら、2.5〜3.5 Mbps になる（[capacity.md](capacity.md) の 2 節）。1.5 Mbps は楽観の可能性があるので、容量（台数、送出、IP transit、クォータ）は 2.5 Mbps で見積もる。
 - どちらも**未検証**。E2 のベータで、`qos-report-pipeline` の要約から表示のしかたとカメラの割合を測り、[capacity.md](capacity.md) と [infrastructure.md](infrastructure.md) の 12 節を置き換える。
@@ -211,7 +211,7 @@ K8（参加者・分あたり） = （インターネットへの転送
 | [0010](../decisions/0010-media-node-process-layout.md) | Media Node は vCPU−2 個の mediasoup の worker を持ち、worker ごとの WebRtcServer で固定のポートを共有し、会議を worker の間で pipeToRouter でつなぐ |
 | [0011](../decisions/0011-forwarding-and-layer-selection.md) | 何を誰に送るかは Meeting Actor が決め、帯域の中での層は Media Node が選ぶ。音声は受け手ごとに最大 3 本にし、キーフレームの要求はまとめる |
 | [0012](../decisions/0012-media-assignment-and-cascading.md) | Media Assignment Service は資源の使用率の最大で点を付けて無作為の 2 台から選び、1 台に収まらない会議は PipeTransport で 1 ホップにつなぐ |
-| [0013](../decisions/0013-media-node-failover-and-reattach.md) | Media Node の障害は心拍とクライアントの途絶の報告で判定し、予備の Node へ新しい transport でつなぎ直し、音声を先に戻す |
+| [0013](../decisions/0013-media-node-failover-and-reattach.md) | Media Node の障害は受けている人の途絶の報告で判定し、予備の Node へ新しい transport でつなぎ直し、音声を先に戻す |
 | [0014](../decisions/0014-ice-strategy.md) | Media Node は ICE Lite で公開の host の候補（UDP と ICE-TCP）だけを出し、単独の STUN のサーバーを置かない |
 | [0015](../decisions/0015-turn-coturn-and-ephemeral-credentials.md) | TURN は coturn を自前で動かし、UDP・TCP 3478 と TLS 443 で待ち、一時的な資格情報を使い、中継の相手を Media Node に限る |
 | [0016](../decisions/0016-media-edge-addressing-and-security-groups.md) | Media Node と TURN は公開する範囲の Elastic IP と IPv6 を持ち、メディアのポートだけを全開の規則にして接続の追跡を外す |
@@ -238,8 +238,8 @@ K8（参加者・分あたり） = （インターネットへの転送
 | [0037](../decisions/0037-chat-files-reactions-and-raise-hand.md) | チャットのファイルは検査を通したものだけを別のドメインから配り、リアクションは一時的なイベント、挙手は参加者の状態にする |
 | [0038](../decisions/0038-organizations-users-roles-and-sso.md) | ユーザーは 1 つの組織に属し、ロールは 3 つに固定する。ログインと SSO は Better Auth を自前でホストし、ID の基盤を替えられる境界を保つ |
 | [0039](../decisions/0039-settings-hierarchy-and-locks.md) | 設定は組織・グループ・ユーザー・会議の順に 1 つの関数で解決し、上の鍵は下で変えられない。安全の項目は開催の開始で解決し直す |
-| [0040](../decisions/0040-usage-reports.md) | 利用状況のレポートは Aurora の参加の記録と毎日の集計の表から作り、S1 ではデータの倉庫を持たない |
-| [0041](../decisions/0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話の網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ |
+| [0040](../decisions/0040-usage-reports.md) | 利用状況のレポートは Aurora の参加の記録と毎日の集計の表から作り、S1 ではデータウェアハウスを持たない |
+| [0041](../decisions/0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話網とは国内の事業者の SIP トランクでつなぎ、SIP の入口・IVR・会議の音声との橋を自前で持つ |
 | [0042](../decisions/0042-dial-in-numbers-ivr-and-dial-out-limits.md) | ダイヤルインは共用の 050 の番号と IVR で受け、発信者の番号は下 4 桁だけを見せる。ダイヤルアウトは既定で無効にし、宛先と量を絞る |
 | [0043](../decisions/0043-public-api-oauth-apps-and-rate-limits.md) | 公開 API は別のサービスにし、アプリは OAuth（PKCE 必須）とサーバー間の 2 種類、レート制限は重さで分けた 4 つの分類にする |
 | [0044](../decisions/0044-signed-webhooks-standard-webhooks.md) | Webhook は Standard Webhooks の形で署名し、URL を確かめてから送り、会議の内容を載せずに少なくとも 1 回届ける |
@@ -324,7 +324,7 @@ K8（参加者・分あたり） = （インターネットへの転送
 | [telephony.md](telephony.md) | 電話からの参加（ダイヤルイン・ダイヤルアウト）、SIP の接続 | 0041〜0042 | E14（MVP の後） |
 | [api-and-webhooks.md](api-and-webhooks.md) | 公開 API、Webhook、会議のイベント | 0043〜0044 | E11 |
 | [security.md](security.md) | 脅威モデル、暗号化と鍵、監査ログ、濫用の対策、データのライフサイクル | 0045〜0047 | E1、E2、E3、E7、E10、E12 |
-| [infrastructure.md](infrastructure.md) | AWS の構成、メディアのリージョンと Edge、Media Node のインスタンスと網、冗長化、災害復旧、費用 | 0048〜0050 | E1、E2、E7、E10、E12 |
+| [infrastructure.md](infrastructure.md) | AWS の構成、メディアのリージョンと Edge、Media Node のインスタンスとネットワーク、冗長化、災害復旧、費用 | 0048〜0050 | E1、E2、E7、E10、E12 |
 | [observability.md](observability.md) | メディアの品質の指標（損失、揺らぎ、RTT、フリーズ、MOS の推定）、ログ、トレース、SLI | 0051〜0052 | E1、E4、E7、E12 |
 | [capacity.md](capacity.md) | 負荷のモデル、Media Node 1 台の上限、帯域と PPS、費用と K8、負荷試験 | 0053 | E7、E10、E12 |
 | [delivery.md](delivery.md) | CI/CD、ネットワークの劣化の試験の基盤、Media Node の無停止の入れ替え、クライアントのリリース、フラグ | 0054〜0056 | E1、E2、E10 |
@@ -337,7 +337,7 @@ Epic と Story の計画は [roadmap.md](../roadmap.md) にある（PM が持つ
 
 | Epic | 中身 |
 | --- | --- |
-| E1 基盤と品質の計測 | AWS のアカウントと網（`media-prod`、BYOIP）、制御の側の基盤、RLS、鍵、監査ログ、CI とメディアのパス、回線の劣化のラボ、品質の報告の経路、フラグ |
+| E1 基盤と品質の計測 | AWS のアカウントとネットワーク（`media-prod`、BYOIP）、制御の側の基盤、RLS、鍵、監査ログ、CI とメディアのパス、回線の劣化のラボ、品質の報告の経路、フラグ |
 | E2 会議の骨格と Web クライアント（ベータ） | 会議の作成と参加、Meeting Actor、シグナリング、Media Node と割り当て、ICE と TURN、音声と映像の基本、Web クライアント、主催者のログイン |
 | E3 会議の安全と主催者の操作 | 待合室とパスコードの不変条件、主催者の操作、ban、一時停止、報告、流量の制限と推測の防御 |
 | E4 メディアの品質と帯域の適応 | RED、下りの割り当て、音声の絞り込み、キーフレーム、話者、SVC、`mos_est` の係数、フリーズの SLI |

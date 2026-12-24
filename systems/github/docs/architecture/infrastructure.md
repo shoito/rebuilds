@@ -138,8 +138,8 @@ staging は、ストレージのノード 6 台（AZ ごとに 2）、その他�
   - 直近 7 日に push か fetch のあったリポジトリ（全体の約 20%、約 6 TB と見込む）の読み書き
   - 残りは、アクセスされたものから先に戻し、24 時間以内にすべて戻す。戻るまでは「復元中」と表示し、Git の操作には再試行を促すエラーを返す。
   - この範囲を NFR-009 の定義にした（2026-09-26、既定案。[README.md](README.md) の 3 節と [design-log.md](design-log.md)）。
-- **Git と DB の食い違いを直す。** DB（Global Database）の RPO は通常 1 秒未満、Git は最大 15 分なので、切り替えの後、DB が、Git にないコミットを指すことがある（Pull Request の最新のコミットなど）。Git を正とし（ADR-0005）、DB の写しを作り直す。push の Event の記録から、失った push（リポジトリ、ref、新しいコミット）を列挙し、影響を受けた利用者に、もう一度 push するよう知らせる。
-- **大阪で落とすもの。** Actions（実行環境のアカウントは大阪に作らない。東京の回復を待つか、別の計画作業で作る）、コード検索（作り直す）。Webhook と通知は、DB の outbox から再開する。
+- **Git と DB の食い違いを直す。** DB（Global Database）の RPO は通常 1 秒未満、Git は最大 15 分なので、切り替えの後、DB が、Git にないコミットを指すことがある（Pull Request の最新のコミットなど）。Git を正とし（ADR-0005）、合意の表（`repository_checksums`）と DB の写しを合わせ、失ったマージの PR を `open` に戻す。push の Event の記録から、失った push（リポジトリ、ref、新しいコミット）を列挙し、影響を受けた利用者に、もう一度 push するよう知らせる。
+- **大阪で落とすもの。** Actions（実行環境のアカウントは大阪に作らない。東京の回復を待つか、別の計画作業で作る）、検索（コードの索引も、Issue・Pull Request・リポジトリの索引も、大阪に写しを持たず、作り直す）。Webhook と通知は、DB の outbox から再開する。
 - 大阪に常に置くもの：Aurora の二次クラスタ、Git のバックアップのバケット、S3 のレプリカ、ECR のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC、ストレージのノードの AMI のコピー。ストレージのノードと ECS は、切り替えのときに Terraform で作る。
 - 手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。
 
@@ -153,6 +153,7 @@ staging は、ストレージのノード 6 台（AZ ごとに 2）、その他�
 | ECS | 残る AZ でタスクを起動し直す | 数分 |
 
 - **AZ を失っている間は、ストレージの余裕がない。** 残る 2 つの AZ のどちらかでさらにノードを 1 台失うと、そのノードにあるリポジトリは、合意が取れず push が失敗する（データは失わない）。AZ の障害が 1 時間を超えたら、書き込みの多いリポジトリから順に、残る 2 つの AZ の中に 3 つ目の複製を作る（AZ を分ける規則を一時的に緩める）。AZ が戻ったら、配置を元に戻す（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）。
+- **失った AZ に Aurora の writer があると、フェイルオーバーの間（1 分前後）は読み取りもエラーになる。** DB に届かない間は、3 つの複製のチェックサムがそろったリポジトリだけを読ませるからである（[git-storage.md](git-storage.md) の 4.3 節）。NFR-008 の RTO 5 分には収まる。
 - ルーティングの表と権限の判定は DB にあるので、Aurora のフェイルオーバーの間（1 分前後）は、Git フロントエンドのキャッシュにないリポジトリの操作が失敗しうる。キャッシュの方針は [git-protocols.md](git-protocols.md) と [identity-and-permissions.md](identity-and-permissions.md) で決める。
 
 ## 6. CI/CD

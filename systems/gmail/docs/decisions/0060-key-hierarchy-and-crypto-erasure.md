@@ -27,7 +27,7 @@ date: 2026-10-10
 - 段：KMS の `tenant-root` の鍵（用途・リージョンごと）→ TRK（テナントごと、`GenerateDataKey`、`tenant_keys`）→ 日ごとの KEK（テナント × 書き込みのあった日、TRK で AES-KW、`tenant_keks`）→ blob の鍵・アカウントの索引の鍵（KEK で AES-KW）。列の暗号化の鍵は TRK から HKDF で導く。
 - KMS の `Decrypt` は TRK の解きだけで、テナントごとに 1 時間キャッシュする。`Decrypt` を許すのは `mailstore`・`search-indexer`・`search-node`・`ediscovery-exporter`・`accounts` のタスクのロールだけ。人のロールは鍵の方針で拒む。
 - 鍵を扱うタスク：コアダンプの禁止、`mlock` と `zeroize`、ECS Exec の無効、EC2 の SSM のセッションの禁止、解析・描画の処理と同じプロセスにしない。
-- 破棄：blob の鍵は参照 0 から 1 時間（[ADR-0031](0031-blob-references-gc-and-quota.md)）。日ごとの KEK は包んだ鍵の数が 0 で、日が過ぎたとき。TRK はテナントの消去（解約の 30 日、個人のアカウントの消去の 7 日の後）で、`holds`・`preserved_messages`・`archived` のアカウントがあれば `erasure_blocked` にして止める。
+- 破棄：blob の鍵は参照 0 から 1 時間（[ADR-0031](0031-blob-references-gc-and-quota.md)）。日ごとの KEK は包んだ鍵の数が 0 で、日が過ぎたとき。TRK はテナントの消去（解約の 30 日、個人のアカウントの消去の 7 日の後）で、`holds`・`preserved_messages`・`archived` のアカウントがあれば `erasure_blocked` にして止める。毎日数え直し、1 つもなくなったら破棄する（2026-12-24 に足した）。
 - 漏えいの疑い：テナントの TRK を新しくし、KEK を包み直す（blob を書き直さない）。
 - BYOK は MVP の後。その組織の TRK を組織の KMS の鍵で包む形で足す。
 

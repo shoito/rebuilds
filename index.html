@@ -12,382 +12,219 @@
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rebuilds</title>
+<title>よく使うサービスの設計を、壊して確かめる | rebuilds</title>
+<meta name="description" content="Slack や Stripe を作り直すなら、どう設計するか。30 の問いから選んで、設計を自分の手で壊して確かめるか、図解の資料で読めます。">
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
-<meta property="og:title" content="rebuilds">
-<meta property="og:description" content="有名な SaaS を、AI エージェントが作り直すならどう設計するか。22 のサービスを題材にした設計の記録と、図解つきの前提知識の資料。">
+<meta property="og:title" content="よく使うサービスの設計を、壊して確かめる | rebuilds">
+<meta property="og:description" content="Slack や Stripe を作り直すなら、どう設計するか。30 の問いから選んで、設計を自分の手で壊して確かめるか、図解の資料で読めます。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="有名な SaaS を、AI エージェントが作り直すならどう設計するか。22 のサービスを題材にした設計の記録と、図解つきの前提知識の資料。">
 <link rel="icon" href="docs/primer/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="docs/primer/assets/primer.css">
+<link rel="alternate" type="application/atom+xml" title="rebuilds の更新" href="feed.xml">
 <style>
-  body { border-top: 3px solid var(--accent); }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 16px 64px; }
-  .masthead { padding: 4px 0 20px 18px; border-left: 6px solid var(--accent); border-bottom: 1px solid var(--border); margin-bottom: 28px; }
-  .masthead h1 { font-size: 2em; margin: 0 0 .3em; color: var(--accent-strong); }
-  .lead { color: var(--muted); margin: 0; }
-  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-  .actions .btn { text-decoration: none; }
-  .actions .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-  .card .genre { color: var(--muted); font-size: .78em; font-weight: 700; letter-spacing: .06em; }
-  .card h3 a { color: var(--accent-strong); text-decoration: none; }
-  .card h3 a:hover { text-decoration: underline; }
-  .card { display: flex; flex-direction: column; }
-  .card > p { margin-bottom: 10px; }
-  .card .links { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); font-size: .85em; display: flex; flex-wrap: wrap; gap: 4px 14px; }
-  .card .links a { white-space: nowrap; }
-  .start { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0 0 36px; padding: 14px 16px; background: var(--accent-soft); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); }
-  .start p { margin: 0; flex: 1; min-width: 220px; }
-  .start .btn { background: var(--accent); color: #fff; border-color: var(--accent); text-decoration: none; }
-  .start .btn.alt { background: var(--surface); color: var(--accent); border-color: var(--border); }
-  .paths, .roles { margin: 0 0 36px; }
-  .role-list { margin: .3em 0 0; padding-left: 1.1em; font-size: .88em; color: var(--muted); }
-  .role-list li + li { margin-top: .35em; }
-  .role-list a { font-weight: 700; }
-  .paths .chain { font-weight: 700; margin: .3em 0; }
-  .paths .desc { color: var(--muted); font-size: .88em; margin: 0; }
-  h2 { font-size: 1.15em; margin: 0 0 .8em; padding-bottom: .35em; border-bottom: 2px solid var(--accent); color: var(--accent-strong); }
-  .tagline { font-size: 1.35em; font-weight: 700; line-height: 1.5; margin: 0 0 .5em; color: var(--text); }
-  .note { color: var(--muted); font-size: .8em; margin: 12px 0 0; }
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0 0 36px; padding: 0; list-style: none; counter-reset: step; }
-  .steps li { counter-increment: step; padding: 12px 14px 12px 48px; position: relative; background: var(--accent-soft); border: 1px solid var(--border); border-radius: var(--radius); font-size: .92em; }
-  .steps li::before { content: counter(step); position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; text-align: center; line-height: 24px; font-size: .9em; }
-  .steps li strong { display: block; margin-bottom: .2em; }
-  .subjects { margin: 0 0 36px; }
-  details.more { margin: 0 0 20px; }
-  details.more > summary { cursor: pointer; list-style: none; }
-  details.more > summary::-webkit-details-marker { display: none; }
-  details.more > summary h2 { display: flex; align-items: center; gap: .5em; }
-  details.more > summary h2::after { content: "開く ▾"; margin-left: auto; font-size: .7em; font-weight: 400; color: var(--muted); }
-  details.more[open] > summary h2::after { content: "閉じる ▴"; }
-  .site-foot { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: .82em; }
-  .site-foot p { margin: .3em 0; }
+:root {
+  --ink: #1b2430; --muted: #566170; --line: #d9dfe7; --grid: #eaeef3;
+  --navy: #1f4e8c; --red: #b3261e; --red-soft: #fdeceb; --green: #23694a; --tunnel: #2b3340;
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.8 var(--font); overflow-wrap: anywhere; }
+a { color: var(--navy); }
+a:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+.top { padding: 10px 16px; font-size: 14px; font-weight: 700; color: var(--navy); border-bottom: 1px solid var(--line); }
+main { max-width: 1012px; margin: 0 auto; padding: 0 16px 48px; }
+h1 { margin: 22px 0 8px; font-size: clamp(25px, 6.6vw, 38px); line-height: 1.35; word-break: auto-phrase; text-wrap: balance; }
+h2 { margin: 0; font-size: 20px; line-height: 1.5; word-break: auto-phrase; }
+.lead, .small { margin: 0; }
+.lead, .hero p, .small { text-wrap: pretty; word-break: auto-phrase; }
+.lead { max-width: 46em; }
+.small { font-size: 14px; color: var(--muted); }
+
+.hero { position: relative; margin-top: 20px; padding: 14px 14px 16px; border: 1px solid var(--line); border-radius: 6px; }
+.hero:hover { border-color: var(--navy); }
+.hero p { margin: 4px 0 0; font-size: 15px; line-height: 1.7; }
+.hero svg { display: block; width: 100%; max-width: 440px; margin: 6px auto 0; }
+.hero text { font-family: var(--font); }
+.hero .verdict { margin: 4px 0 12px; padding: 9px 12px; font-size: 16px; font-weight: 700; color: var(--red); background: var(--red-soft); border-radius: 4px; }
+.go { display: block; padding: 11px; font-weight: 700; text-align: center; text-decoration: none; color: #fff; background: var(--navy); border-radius: 4px; }
+.go::after, .q .t::after { content: ""; position: absolute; inset: 0; }
+
+#subjects { margin-top: 40px; }
+.cols { margin-top: 18px; }
+.cols > div { padding-bottom: 28px; }
+h3 { margin: 0 0 6px; font-size: 15px; line-height: 1.6; color: var(--navy); }
+ul { margin: 0; padding: 0; list-style: none; }
+.q li { position: relative; padding: 9px 0; line-height: 1.55; border-top: 1px solid var(--line); }
+.q .t { font-size: 15px; font-weight: 700; text-decoration: none; text-wrap: pretty; word-break: auto-phrase; color: var(--ink); }
+.q li:hover .t { text-decoration: underline; }
+.q p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; font-size: 13px; color: var(--muted); }
+.q p strong { font-weight: 400; color: var(--ink); }
+.q p b { color: var(--green); }
+.q p .min { margin-left: auto; }
+.q p a { position: relative; z-index: 1; }
+
+.more { display: grid; gap: 32px; padding-top: 28px; border-top: 1px solid var(--line); font-size: 15px; }
+.more h2 { font-size: 17px; }
+.more h2 a { margin-left: 8px; font-size: 13px; font-weight: 400; }
+.more li { margin-top: 6px; line-height: 1.7; }
+.updates time { margin-right: 4px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+footer { margin-top: 40px; font-size: 13px; line-height: 1.8; color: var(--muted); }
+footer p { margin: 0 0 6px; }
+footer a { margin-right: 14px; white-space: nowrap; }
+
+@media (min-width: 760px) {
+  .hero { display: grid; grid-template: auto auto 1fr auto / 5fr 6fr; column-gap: 36px; padding: 22px 24px; }
+  .hero h2 { font-size: 23px; }
+  .hero p { font-size: 16px; }
+  .hero svg { grid-area: 1 / 2 / 5 / 3; max-width: none; margin: 0; align-self: center; }
+  .hero .verdict { align-self: end; }
+  .cols { columns: 2; column-gap: 40px; }
+  .cols > div { break-inside: avoid; }
+  .more { grid-template-columns: 1fr 1fr; gap: 40px; }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="masthead">
-  <h1>rebuilds</h1>
-  <p class="tagline">有名な SaaS を、AI エージェントが作り直すなら、どう設計するか。</p>
-  <p class="lead">Slack・Stripe・GitHub など 22 のサービスを題材に、要件、設計の判断、データモデル、テスト、運用までを書いた設計の記録です。題材ごとに、設計を読む前に要る知識を図解でまとめた資料があり、1 本 20〜30 分で読めます。Web の開発の経験があれば、その分野を知らなくても読めるように書いています。</p>
-  <div class="actions">
-    <a class="btn primary" href="systems/slack/docs/primer/index.html">はじめての方：Slack の資料から読む</a>
-    <a class="btn" href="#subjects">題材の一覧</a>
-    <a class="btn" href="https://github.com/shoito/rebuilds">設計の文書（GitHub）</a>
-  </div>
-  <p class="note">非公式の思考実験です。各サービスの運営会社とは関係ありません。公開されている情報をもとに「作り直すなら」を考えたもので、本家の実際の作りとは異なります。</p>
-  </header>
+<header class="top">rebuilds</header>
+<main>
+  <h1>よく使うサービスの設計を、壊して確かめる</h1>
+  <p class="lead">Slack や Stripe を作り直すなら、どう設計するか。文章は AI がもっともらしく書けます。正しいかどうかは、壊してみないと分かりません。</p>
 
-  <h2>読み方</h2>
-  <ol class="steps">
-    <li><strong>題材の資料</strong>気になるサービスを 1 つ選びます。迷ったら <a href="systems/slack/docs/primer/index.html">Slack</a> から。資料は図解つきの読み物で、同じ中身をスライドでも見られます。</li>
-    <li><strong>共通の前提知識</strong>どの題材にも出てくる考え方（同じ要求を 2 回送っても 1 回分にする、など）は<a href="docs/primer/index.html">共通の前提知識</a>に図でまとめています。分からない言葉は<a href="docs/glossary/index.html">用語の索引</a>で引けます。</li>
-    <li><strong>設計の文書</strong>もっと深く知りたくなったら、GitHub の設計の文書（要件、設計の判断の記録、データモデル、運用の手順）を読みます。</li>
-  </ol>
-
-  <section class="subjects" id="subjects">
-  <h2>題材</h2>
-  <p class="hint" style="margin:-.4em 0 14px"><strong>5 分の要点</strong>は全体像の図と要点 3 つ、<strong>資料</strong>は図解つきの読み物、<strong>スライド</strong>は同じ中身を 1 画面ずつ見る形（右上のボタンか S キーで切り替え）、<strong>設計の文書</strong>は GitHub にある設計の本体です。</p>
-  <div class="grid" id="grid">
-    <div class="card">
-      <div class="genre">チャット</div>
-      <h3><a href="systems/slack/docs/primer/index.html">Slack</a></h3>
-      <p>リアルタイム配信、メッセージの順序、既読、検索</p>
-      <div class="links">
-        <a href="systems/slack/docs/primer/index.html">資料</a>
-        <a href="systems/slack/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/slack/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/slack/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">決済</div>
-      <h3><a href="systems/stripe/docs/primer/index.html">Stripe</a></h3>
-      <p>冪等性、複式簿記の台帳、Webhook、カード情報の隔離</p>
-      <div class="links">
-        <a href="systems/stripe/docs/primer/index.html">資料</a>
-        <a href="systems/stripe/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/stripe/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/stripe/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">Git ホスティング</div>
-      <h3><a href="systems/github/docs/primer/index.html">GitHub</a></h3>
-      <p>Git の保存と複製、PR とレビュー、CI、コード検索</p>
-      <div class="links">
-        <a href="systems/github/docs/primer/index.html">資料</a>
-        <a href="systems/github/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/github/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/github/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">ドキュメント / DB</div>
-      <h3><a href="systems/notion/docs/primer/index.html">Notion</a></h3>
-      <p>ブロックのモデル、CRDT の共同編集、権限、シャーディング</p>
-      <div class="links">
-        <a href="systems/notion/docs/primer/index.html">資料</a>
-        <a href="systems/notion/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/notion/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/notion/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">認証基盤</div>
-      <h3><a href="systems/auth0/docs/primer/index.html">Auth0</a></h3>
-      <p>OAuth / OIDC、MFA とパスキー、攻撃の防御、テナントの隔離</p>
-      <div class="links">
-        <a href="systems/auth0/docs/primer/index.html">資料</a>
-        <a href="systems/auth0/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/auth0/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/auth0/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">デザインツール</div>
-      <h3><a href="systems/figma/docs/primer/index.html">Figma</a></h3>
-      <p>権威サーバーでの共同編集、WebGL / WASM の描画、巨大な文書</p>
-      <div class="links">
-        <a href="systems/figma/docs/primer/index.html">資料</a>
-        <a href="systems/figma/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/figma/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/figma/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">ビデオ会議</div>
-      <h3><a href="systems/zoom/docs/primer/index.html">Zoom</a></h3>
-      <p>WebRTC、SFU、帯域の推定、低遅延、録画</p>
-      <div class="links">
-        <a href="systems/zoom/docs/primer/index.html">資料</a>
-        <a href="systems/zoom/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/zoom/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/zoom/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">配車</div>
-      <h3><a href="systems/uber/docs/primer/index.html">Uber</a></h3>
-      <p>マッチング、地理空間の索引、動的な料金、リアルタイムの位置</p>
-      <div class="links">
-        <a href="systems/uber/docs/primer/index.html">資料</a>
-        <a href="systems/uber/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/uber/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/uber/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">イシュー管理</div>
-      <h3><a href="systems/linear/docs/primer/index.html">Linear</a></h3>
-      <p>ローカルファーストの同期、オフライン、即時の操作</p>
-      <div class="links">
-        <a href="systems/linear/docs/primer/index.html">資料</a>
-        <a href="systems/linear/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/linear/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/linear/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">CRM プラットフォーム</div>
-      <h3><a href="systems/salesforce/docs/primer/index.html">Salesforce</a></h3>
-      <p>メタデータ駆動のマルチテナント、共有のモデル、宣言的な自動化</p>
-      <div class="links">
-        <a href="systems/salesforce/docs/primer/index.html">資料</a>
-        <a href="systems/salesforce/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/salesforce/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/salesforce/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">IT サービス管理</div>
-      <h3><a href="systems/servicenow/docs/primer/index.html">ServiceNow</a></h3>
-      <p>継承するテーブル、ワークフローと SLA、CMDB</p>
-      <div class="links">
-        <a href="systems/servicenow/docs/primer/index.html">資料</a>
-        <a href="systems/servicenow/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/servicenow/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/servicenow/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">人事・給与</div>
-      <h3><a href="systems/workday/docs/primer/index.html">Workday</a></h3>
-      <p>有効日付のデータ、業務プロセス、日本の給与計算、マイナンバー</p>
-      <div class="links">
-        <a href="systems/workday/docs/primer/index.html">資料</a>
-        <a href="systems/workday/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/workday/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/workday/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">SNS</div>
-      <h3><a href="systems/x/docs/primer/index.html">X</a></h3>
-      <p>タイムラインのファンアウト、フォローのグラフ、おすすめの順位付け、検索とトレンド、モデレーション</p>
-      <div class="links">
-        <a href="systems/x/docs/primer/index.html">資料</a>
-        <a href="systems/x/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/x/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/x/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">予定管理</div>
-      <h3><a href="systems/google-calendar/docs/primer/index.html">Google カレンダー</a></h3>
-      <p>繰り返しの予定とタイムゾーン、招待（iTIP / iMIP）、空き時間と会議室、CalDAV と差分同期、リマインダー</p>
-      <div class="links">
-        <a href="systems/google-calendar/docs/primer/index.html">資料</a>
-        <a href="systems/google-calendar/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/google-calendar/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/google-calendar/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">ファイル同期</div>
-      <h3><a href="systems/dropbox/docs/primer/index.html">Dropbox</a></h3>
-      <p>同期エンジンと衝突の解決、内容で区切るブロックと重複の排除、名前空間と共有、バージョンと復元、オンデマンドのファイル</p>
-      <div class="links">
-        <a href="systems/dropbox/docs/primer/index.html">資料</a>
-        <a href="systems/dropbox/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/dropbox/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/dropbox/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">監視・オブザーバビリティ</div>
-      <h3><a href="systems/datadog/docs/primer/index.html">Datadog</a></h3>
-      <p>大量の取り込み、自前の時系列 DB、ログの保存と検索、テールサンプリング、モニターの評価</p>
-      <div class="links">
-        <a href="systems/datadog/docs/primer/index.html">資料</a>
-        <a href="systems/datadog/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/datadog/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/datadog/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">EC 基盤</div>
-      <h3><a href="systems/shopify/docs/primer/index.html">Shopify</a></h3>
-      <p>フラッシュセールの在庫と売り越しの防止、チェックアウトと注文の一意、ポッドのシャーディング、テーマの言語、拡張の砂場</p>
-      <div class="links">
-        <a href="systems/shopify/docs/primer/index.html">資料</a>
-        <a href="systems/shopify/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/shopify/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/shopify/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">動画配信</div>
-      <h3><a href="systems/youtube/docs/primer/index.html">YouTube</a></h3>
-      <p>変換とラダー、ABR と CDN、低遅延のライブ、視聴回数の確定、著作物の照合</p>
-      <div class="links">
-        <a href="systems/youtube/docs/primer/index.html">資料</a>
-        <a href="systems/youtube/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/youtube/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/youtube/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">メール</div>
-      <h3><a href="systems/gmail/docs/primer/index.html">Gmail</a></h3>
-      <p>受信と送信の MTA と送信の評判、SPF・DKIM・DMARC、迷惑メールの選別と通信の秘密、ラベルとスレッド、JMAP と IMAP の同期</p>
-      <div class="links">
-        <a href="systems/gmail/docs/primer/index.html">資料</a>
-        <a href="systems/gmail/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/gmail/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/gmail/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">C2C マーケットプレイス</div>
-      <h3><a href="systems/mercari/docs/primer/index.html">メルカリ</a></h3>
-      <p>一品の購入の一回性、預かりと売上金の台帳、匿名の配送、保存した検索、偽ブランドの検知</p>
-      <div class="links">
-        <a href="systems/mercari/docs/primer/index.html">資料</a>
-        <a href="systems/mercari/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/mercari/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/mercari/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">宿泊のマーケットプレイス</div>
-      <h3><a href="systems/airbnb/docs/primer/index.html">Airbnb</a></h3>
-      <p>日付の範囲の空室の検索、二重予約の防止、民泊の 180 日の上限、多通貨の決済とホストへの送金、双方向のレビュー</p>
-      <div class="links">
-        <a href="systems/airbnb/docs/primer/index.html">資料</a>
-        <a href="systems/airbnb/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/airbnb/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/airbnb/docs">設計の文書</a>
-      </div>
-    </div>
-    <div class="card">
-      <div class="genre">暗号資産の取引所</div>
-      <h3><a href="systems/coinbase/docs/primer/index.html">Coinbase</a></h3>
-      <p>板とマッチングエンジン、ホット・コールドのウォレットと鍵、台帳と分別管理、チェーンの確定とリオーグ、日本の法令</p>
-      <div class="links">
-        <a href="systems/coinbase/docs/primer/index.html">資料</a>
-        <a href="systems/coinbase/docs/primer/index.html#summary">5 分の要点</a>
-        <a href="systems/coinbase/docs/primer/index.html?view=slides">スライド</a>
-        <a href="https://github.com/shoito/rebuilds/tree/main/systems/coinbase/docs">設計の文書</a>
-      </div>
-    </div>
-  </div>
+  <!-- The picture is the first stage of systems/slack/lab/, with the tunnel at 51.5. -->
+  <section class="hero">
+    <h2>なぜ電車で切れてもメッセージが抜けないのか</h2>
+    <p>待ち合わせの変更が 3&nbsp;通届きます。トンネルを動かして、失敗させてください。</p>
+    <svg viewBox="0 2 340 192" role="img" aria-label="サーバーの記録には 3 通あるのに、電車の中の画面には 2 通しかない図。3 通目は、トンネルの中にいる間に送られて、届かなかった。">
+      <path d="M14 40V182M33.5 40V182M53 40V182M72.5 40V182M92 40V182M111.5 40V182M131 40V182M150.5 40V182M170 40V182M189.5 40V182M209 40V182M228.5 40V182M248 40V182M267.5 40V182M287 40V182M306.5 40V182M326 40V182" stroke="var(--grid)"/>
+      <line x1="14" y1="40" x2="326" y2="40" stroke="var(--ink)" stroke-width="2"/>
+      <line x1="14" y1="160" x2="326" y2="160" stroke="var(--ink)" stroke-width="2"/>
+      <line x1="76.4" y1="40" x2="99.8" y2="160" stroke="var(--navy)" stroke-width="2"/>
+      <line x1="146.6" y1="40" x2="170" y2="160" stroke="var(--navy)" stroke-width="2"/>
+      <line x1="216.8" y1="40" x2="234" y2="128" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>
+      <path d="M228 122l12 12m0 -12l-12 12" stroke="var(--red)" stroke-width="3" fill="none"/>
+      <circle cx="76.4" cy="40" r="12" fill="var(--navy)" stroke="var(--navy)" stroke-width="2"/>
+      <text x="76.4" y="44" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">傘</text>
+      <circle cx="146.6" cy="40" r="12" fill="var(--navy)" stroke="var(--navy)" stroke-width="2"/>
+      <text x="146.6" y="44" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">南</text>
+      <circle cx="216.8" cy="40" r="12" fill="var(--navy)" stroke="var(--navy)" stroke-width="2"/>
+      <text x="216.8" y="44" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">19</text>
+      <circle cx="99.8" cy="160" r="12" fill="#fff" stroke="var(--navy)" stroke-width="2"/>
+      <text x="99.8" y="164" font-size="11.5" font-weight="700" fill="var(--navy)" text-anchor="middle">傘</text>
+      <circle cx="170" cy="160" r="12" fill="#fff" stroke="var(--navy)" stroke-width="2"/>
+      <text x="170" y="164" font-size="11.5" font-weight="700" fill="var(--navy)" text-anchor="middle">南</text>
+      <text x="12" y="18" font-size="12" fill="var(--muted)" stroke="#fff" stroke-width="4" paint-order="stroke" font-weight="700">サーバーの記録（正本）</text>
+      <text x="12" y="132" font-size="12" fill="var(--muted)" stroke="#fff" stroke-width="4" paint-order="stroke" font-weight="700">電車の中</text>
+      <path class="tunnel" d="M214.9 182V148Q214.9 138 224.9 138H243.9Q253.9 138 253.9 148V182H241.4L234.4 191L227.4 182Z" fill="var(--tunnel)"/>
+      <path d="M226.4 154l-6 6l6 6M242.4 154l6 6l-6 6" stroke="#fff" stroke-width="2.5" fill="none"/>
+    </svg>
+    <p class="verdict">失敗。1 時間早く来ます。</p>
+    <a class="go" href="systems/slack/lab/index.html">動かしてみる（5 分）</a>
   </section>
 
-  <h2>読む順の道筋</h2>
-  <p class="hint" style="margin:-.4em 0 14px">2 つ目からは、目的に合わせて左から順に読むと、前の題材の知識が次の題材の助けになります。テーマごとの詳しい索引は <a href="docs/patterns/index.html">パターンの索引</a> にあります。</p>
-  <div class="grid paths">
-    <div class="card"><div class="genre">はじめの一歩</div><p class="chain"><a href="systems/slack/docs/primer/index.html">Slack</a> → <a href="systems/stripe/docs/primer/index.html">Stripe</a> → <a href="systems/github/docs/primer/index.html">GitHub</a></p><p class="desc">通知を確実に届ける、お金を二重に動かさない、見せてよい人だけに見せる。どの題材にも出る土台</p></div>
-    <div class="card"><div class="genre">お金</div><p class="chain"><a href="systems/stripe/docs/primer/index.html">Stripe</a> → <a href="systems/mercari/docs/primer/index.html">メルカリ</a> → <a href="systems/airbnb/docs/primer/index.html">Airbnb</a> → <a href="systems/shopify/docs/primer/index.html">Shopify</a></p><p class="desc">お金の記録のつけ方、売り手へ払うまでの預かり、在庫の売りすぎを防ぐ</p></div>
-    <div class="card"><div class="genre">共同編集と同期</div><p class="chain"><a href="systems/figma/docs/primer/index.html">Figma</a> → <a href="systems/notion/docs/primer/index.html">Notion</a> → <a href="systems/linear/docs/primer/index.html">Linear</a> → <a href="systems/dropbox/docs/primer/index.html">Dropbox</a> → <a href="systems/google-calendar/docs/primer/index.html">Google カレンダー</a></p><p class="desc">何人が同時に編集しても壊れない仕組み、オフラインでの編集、ファイルの衝突</p></div>
-    <div class="card"><div class="genre">大量のイベント</div><p class="chain"><a href="systems/x/docs/primer/index.html">X</a> → <a href="systems/datadog/docs/primer/index.html">Datadog</a> → <a href="systems/youtube/docs/primer/index.html">YouTube</a></p><p class="desc">多くのフォロワーへの配信、膨大な数の集計と保存、動画の配信</p></div>
-    <div class="card"><div class="genre">業務のプラットフォーム</div><p class="chain"><a href="systems/salesforce/docs/primer/index.html">Salesforce</a> → <a href="systems/servicenow/docs/primer/index.html">ServiceNow</a> → <a href="systems/workday/docs/primer/index.html">Workday</a></p><p class="desc">設定で項目や画面を増やせる仕組み、申請と承認の流れ、日付で変わる人事の記録</p></div>
-    <div class="card"><div class="genre">リアルタイムと位置</div><p class="chain"><a href="systems/slack/docs/primer/index.html">Slack</a> → <a href="systems/zoom/docs/primer/index.html">Zoom</a> → <a href="systems/uber/docs/primer/index.html">Uber</a></p><p class="desc">つなぎっぱなしの通信、映像と音声の中継、近くの車を地図の上で探す</p></div>
-    <div class="card"><div class="genre">信頼と安全</div><p class="chain"><a href="systems/auth0/docs/primer/index.html">Auth0</a> → <a href="systems/gmail/docs/primer/index.html">Gmail</a> → <a href="systems/x/docs/primer/index.html">X</a> → <a href="systems/mercari/docs/primer/index.html">メルカリ</a></p><p class="desc">ログインと攻撃の防御、迷惑メール、不適切な投稿や不正の取り締まり</p></div>
+  <section id="subjects">
+    <!-- generated:questions -->
+    <h2>30 の問い</h2>
+    <p class="small">どの問いも、起こる順番を自分で選んで壊せます。図解で読むなら、「資料」からどうぞ。</p>
+    <div class="cols">
+      <div>
+        <h3>途中で切れる、止まる</h3>
+        <ul class="q">
+          <li data-subject="slack"><a class="t" href="systems/slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a><p><strong>Slack</strong><span>チャット</span><a class="min" href="systems/slack/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="stripe"><a class="t" href="systems/stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a><p><strong>Stripe</strong><span>決済</span><a class="min" href="systems/stripe/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="unix-like"><a class="t" href="systems/unix-like/lab/index.html">電源が突然切れても、ファイルはなぜ壊れないのか</a><p><strong>UNIX 系 OS</strong><span>OS（カーネル）</span><a class="min" href="systems/unix-like/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="github"><a class="t" href="systems/github/lab/index.html">なぜ成功と返した push は消えないのか</a><p><strong>GitHub</strong><span>Git ホスティング</span><a class="min" href="systems/github/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="coinbase"><a class="t" href="systems/coinbase/lab/index.html">取り消せない送金を、どう一度だけ送るのか</a><p><strong>Coinbase</strong><span>暗号資産の取引所</span><a class="min" href="systems/coinbase/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="datadog"><a class="t" href="systems/datadog/lab/index.html">監視のサービス自身が止まったら、誰が気づくのか</a><p><strong>Datadog</strong><span>監視・オブザーバビリティ</span><a class="min" href="systems/datadog/docs/primer/index.html">資料 約 30 分</a></p></li>
+          <li data-subject="netskope"><a class="t" href="systems/netskope/lab/index.html">社員の通信を全部調べる仕組みが落ちたら、通すか止めるか</a><p><strong>Netskope</strong><span>セキュリティ</span><a class="min" href="systems/netskope/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="crowdstrike"><a class="t" href="systems/crowdstrike/lab/index.html">守る道具の更新で、全社の PC を止めないためには</a><p><strong>CrowdStrike</strong><span>セキュリティ</span><a class="min" href="systems/crowdstrike/docs/primer/index.html">資料 約 20 分</a></p></li>
+        </ul>
+      </div>
+      <div>
+        <h3>同時に触る</h3>
+        <ul class="q">
+          <li data-subject="airbnb"><a class="t" href="systems/airbnb/lab/index.html">同じ夜の部屋が、なぜ二重に予約されないのか</a><p><strong>Airbnb</strong><span>宿泊のマーケットプレイス</span><a class="min" href="systems/airbnb/docs/primer/index.html">資料 約 30 分</a></p></li>
+          <li data-subject="mercari"><a class="t" href="systems/mercari/lab/index.html">数千人が同時に押しても、なぜ一人にだけ売れるのか</a><p><strong>メルカリ</strong><span>C2C マーケットプレイス</span><a class="min" href="systems/mercari/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="shopify"><a class="t" href="systems/shopify/lab/index.html">20&nbsp;万人が押し寄せても、なぜ売り越さないのか</a><p><strong>Shopify</strong><span>EC 基盤</span><a class="min" href="systems/shopify/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="figma"><a class="t" href="systems/figma/lab/index.html">2&nbsp;人が同時に同じ図形を触ると、どちらが勝つのか</a><p><strong>Figma</strong><span>デザインツール</span><a class="min" href="systems/figma/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="notion"><a class="t" href="systems/notion/lab/index.html">なぜ同じ段落を同時に打っても文字が消えないのか</a><p><strong>Notion</strong><span>ドキュメント / DB</span><a class="min" href="systems/notion/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="linear"><a class="t" href="systems/linear/lab/index.html">応答を待たずに描いても、なぜ全員の画面がそろうのか</a><p><strong>Linear</strong><span>イシュー管理</span><a class="min" href="systems/linear/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="dropbox"><a class="t" href="systems/dropbox/lab/index.html">2&nbsp;台で同時に直したファイルは、どちらが残るのか</a><p><strong>Dropbox</strong><span>ファイル同期</span><a class="min" href="systems/dropbox/docs/primer/index.html">資料 約 30 分</a></p></li>
+        </ul>
+      </div>
+      <div>
+        <h3>悪い人がいる</h3>
+        <ul class="q">
+          <li data-subject="bitwarden"><a class="t" href="systems/bitwarden/lab/index.html">サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか</a><p><strong>Bitwarden</strong><span>パスワードの保管</span><a class="min" href="systems/bitwarden/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="auth0"><a class="t" href="systems/auth0/lab/index.html">盗まれたトークンに、どうやって気づくのか</a><p><strong>Auth0</strong><span>認証基盤</span><a class="min" href="systems/auth0/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="app-store"><a class="t" href="systems/app-store/lab/index.html">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</a><p><strong>App Store</strong><span>アプリの配布と審査</span><a class="min" href="systems/app-store/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="browser-run"><a class="t" href="systems/browser-run/lab/index.html">AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか</a><p><strong>Browser Run</strong><span>AI に貸すブラウザ</span><a class="min" href="systems/browser-run/docs/primer/index.html">資料 約 30 分</a></p></li>
+          <li data-subject="gmail"><a class="t" href="systems/gmail/lab/index.html">迷惑メールを、なぜその場で突き返さないのか</a><p><strong>Gmail</strong><span>メール</span><a class="min" href="systems/gmail/docs/primer/index.html">資料 約 30 分</a></p></li>
+        </ul>
+      </div>
+      <div>
+        <h3>数が多い</h3>
+        <ul class="q">
+          <li data-subject="x"><a class="t" href="systems/x/lab/index.html">フォロワー 1,000&nbsp;万人へ、投稿をどう届けるのか</a><p><strong>X</strong><span>SNS</span><a class="min" href="systems/x/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="uber"><a class="t" href="systems/uber/lab/index.html">近い車から順に呼ぶと、なぜ全体の待ちが延びるのか</a><p><strong>Uber</strong><span>配車</span><a class="min" href="systems/uber/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="zoom"><a class="t" href="systems/zoom/lab/index.html">一人の回線が悪くても、なぜ全員の映像は乱れないのか</a><p><strong>Zoom</strong><span>ビデオ会議</span><a class="min" href="systems/zoom/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="youtube"><a class="t" href="systems/youtube/lab/index.html">視聴回数は、なぜあとから減ることがあるのか</a><p><strong>YouTube</strong><span>動画配信</span><a class="min" href="systems/youtube/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="vscode"><a class="t" href="systems/vscode/lab/index.html">他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか</a><p><strong>VS Code</strong><span>開発者の道具</span><a class="min" href="systems/vscode/docs/primer/index.html">資料 約 25 分</a></p></li>
+        </ul>
+      </div>
+      <div>
+        <h3>日付や条件が変わる</h3>
+        <ul class="q">
+          <li data-subject="google-calendar"><a class="t" href="systems/google-calendar/lab/index.html">国が夏時間をやめても、なぜ会議は 9&nbsp;時のままなのか</a><p><strong>Google カレンダー</strong><span>予定管理</span><a class="min" href="systems/google-calendar/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="servicenow"><a class="t" href="systems/servicenow/lab/index.html">金曜の夕方に来た障害の期限を、どう数えるのか</a><p><strong>ServiceNow</strong><span>IT サービス管理</span><a class="min" href="systems/servicenow/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="workday"><a class="t" href="systems/workday/lab/index.html">1&nbsp;円もずれない給与をどう計算するのか</a><p><strong>Workday</strong><span>人事・給与</span><a class="min" href="systems/workday/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="kindle"><a class="t" href="systems/kindle/lab/index.html">文字の大きさを変えても、なぜ別の端末で同じ行から読めるのか</a><p><strong>Kindle</strong><span>電子書籍</span><a class="min" href="systems/kindle/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="salesforce"><a class="t" href="systems/salesforce/lab/index.html">項目を自由に足しても、なぜ DB の表は増えないのか</a><p><strong>Salesforce</strong><span>CRM プラットフォーム</span><a class="min" href="systems/salesforce/docs/primer/index.html">資料 約 25 分</a></p></li>
+        </ul>
+      </div>
+    </div>
+    <!-- /generated:questions -->
+  </section>
+
+  <div class="more">
+    <section>
+      <h2>ほかの探し方</h2>
+      <ul>
+        <li><a href="docs/patterns/index.html">テーマ、読む順、ロールから探す</a></li>
+        <li><a href="docs/breaking/index.html">設計が壊れる順番を、18 の型から探す</a></li>
+        <li><a href="docs/agents/index.html">AI エージェントの観点から探す</a></li>
+        <li><a href="docs/primer/index.html">どの題材にも出てくる考え方を、先に読む</a></li>
+        <li><a href="docs/glossary/index.html">用語の索引で引く</a></li>
+      </ul>
+    </section>
+    <section>
+      <h2>最近の更新<a href="feed.xml">フィード</a></h2>
+      <!-- generated:updates -->
+      <ul class="updates">
+        <li><time>2026-12-24</time> <a href="docs/breaking/index.html">30 の題材で見つけた穴を、「壊れる順番の型」18 個にまとめました</a></li>
+        <li><time>2026-12-24</time> <a href="systems/zoom/lab/index.html">動かせるページを公開：Zoom「一人の回線が悪くても、なぜ全員の映像は乱れないのか」</a></li>
+        <li><time>2026-12-24</time> <a href="systems/browser-run/lab/index.html">動かせるページを公開：Browser Run「AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか」</a></li>
+        <li><time>2026-12-24</time> <a href="systems/youtube/lab/index.html">動かせるページを公開：YouTube「視聴回数は、なぜあとから減ることがあるのか」</a></li>
+      </ul>
+      <!-- /generated:updates -->
+    </section>
   </div>
 
-  <details class="more">
-  <summary><h2>ロールから探す</h2></summary>
-  <p class="hint" style="margin:-.4em 0 14px">PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材です。各題材の資料の最初の節「この題材から学べること」に、ロールごとの学びと、読む設計の文書をまとめています。</p>
-  <div class="grid roles">
-    <div class="card"><div class="genre">範囲の切り方、成功の基準、法務の結論待ちの扱い</div><h3>PM</h3><ul class="role-list"><li><a href="systems/slack/docs/primer/index.html#learn">Slack</a>：spec・plan・quality が揃った変更の実例。価値を 3 つに絞り、未読数を近似と割り切る</li><li><a href="systems/mercari/docs/primer/index.html#learn">メルカリ</a>：法令の結論を待つ値を設定に切り出し、結論まで本番で有効にしない</li><li><a href="systems/uber/docs/primer/index.html#learn">Uber</a>：制度の線引き（運送の主体）から範囲を決め、法令の論点をフラグと記録で本番の関門にする</li><li><a href="systems/workday/docs/primer/index.html#learn">Workday</a>：誤り 0 件のゴールデンデータと 3 か月の並行稼働を、切り替えの判定にする</li></ul></div>
-    <div class="card"><div class="genre">不変条件を DB とプロトコルで守る設計</div><h3>Dev</h3><ul class="role-list"><li><a href="systems/airbnb/docs/primer/index.html#learn">Airbnb</a>：日付の範囲の排他の制約で、同じ夜を二度売らないことを DB が拒む</li><li><a href="systems/shopify/docs/primer/index.html#learn">Shopify</a>：熱い在庫の行を分け、注文をちょうど 1 回にし、他人のコードを砂場で動かす</li><li><a href="systems/github/docs/primer/index.html#learn">GitHub</a>：3 つの複製の合意で、成功を返した push を失わない</li><li><a href="systems/notion/docs/primer/index.html#learn">Notion</a>：テキストは CRDT、構造はサーバーの順序と使い分け、最初から論理シャードを持つ</li></ul></div>
-    <div class="card"><div class="genre">性質ベーステスト、シミュレーター、参照の実装</div><h3>QA</h3><ul class="role-list"><li><a href="systems/linear/docs/primer/index.html#learn">Linear</a>：本物の同期のコードを決定的なシミュレーターで毎晩 20 万の列に通す</li><li><a href="systems/stripe/docs/primer/index.html#learn">Stripe</a>：お金の不変条件を性質にし、コネクタの障害注入と照合で確かめ続ける</li><li><a href="systems/workday/docs/primer/index.html#learn">Workday</a>：給与の期待値を、実装と独立したゴールデンデータセットで持つ</li><li><a href="systems/auth0/docs/primer/index.html#learn">Auth0</a>：RFC から拒否の側のテストを作り、通してはいけない要求を先に決める</li></ul></div>
-    <div class="card"><div class="genre">SLO、題材に固有の runbook、外から来る変化への備え</div><h3>Ops</h3><ul class="role-list"><li><a href="systems/datadog/docs/primer/index.html#learn">Datadog</a>：監視のサービス自身を、別のアカウントの自己監視とデッドマンスイッチで見張る</li><li><a href="systems/zoom/docs/primer/index.html#learn">Zoom</a>：音声と映像の体感の品質を、回線の劣化の下の数値の SLO にする</li><li><a href="systems/gmail/docs/primer/index.html#learn">Gmail</a>：送信の評判、IP のブロックリスト、迷惑メールの波を運用の手順で扱う</li><li><a href="systems/google-calendar/docs/primer/index.html#learn">Google カレンダー</a>：tz データベースの改正という、外から来る時限の変更を運用で受ける</li></ul></div>
-  </div>
-  </details>
-
-  <details class="more">
-  <summary><h2>AI エージェントから探す</h2></summary>
-  <p class="hint" style="margin:-.4em 0 14px">このリポジトリの問いは「AI エージェントを主な作り手にするなら、どう設計するか」です。22 題材の答えを <a href="docs/agents/index.html">AI エージェントから読む</a> にまとめ、各題材の資料の「この題材から学べること」にも「AI エージェント」のカードを置いています。</p>
-  <div class="grid roles">
-    <div class="card"><div class="genre">契約の確定、お金、法令、本番の操作に加えて、テストの正解（期待値・閾値）を変えることを任せない</div><h3>任せないこと</h3><ul class="role-list"><li><a href="systems/workday/docs/primer/index.html#learn">Workday</a>：給与の期待値は社労士・税理士が確かめたもので、エージェントは書き換えない</li><li><a href="systems/stripe/docs/primer/index.html#learn">Stripe</a>：お金を動かす変更の承認と、影の実行の結果の判断は人が行う</li></ul></div>
-    <div class="card"><div class="genre">もっともらしいが規則を 1 つ外したコードを、レビューの目でなく機械で落とす</div><h3>誤りを止める仕組み</h3><ul class="role-list"><li><a href="systems/airbnb/docs/primer/index.html#learn">Airbnb</a>：排他の制約を外すマイグレーションは、CI が DDL を解析して拒む</li><li><a href="systems/gmail/docs/primer/index.html#learn">Gmail</a>：メールの中身をログに渡すとコンパイルで落ちる型</li></ul></div>
-    <div class="card"><div class="genre">PR の前に回す検証と、もっともらしい誤った指示に止まれるかを測る eval</div><h3>確認ループと eval</h3><ul class="role-list"><li><a href="systems/dropbox/docs/primer/index.html#learn">Dropbox</a>：「新しいほうで上書きせよ」に止まれるか</li><li><a href="systems/linear/docs/primer/index.html#learn">Linear</a>：本物の同期のコードを毎晩 20 万の列でシミュレーターに通す</li></ul></div>
-    <div class="card"><div class="genre">確認ループが短く、エージェントが扱える形を選ぶ</div><h3>技術の選定</h3><ul class="role-list"><li><a href="systems/uber/docs/primer/index.html#learn">Uber</a>：Go はテストが速い。Rust は修正の往復が増えるので退路に残す</li><li><a href="systems/shopify/docs/primer/index.html#learn">Shopify</a>：エージェントのコード量では条件の書き忘れが出るので、分離を DB で強制する</li></ul></div>
-  </div>
-  </details>
-
-  <footer class="site-foot">
-    <p>rebuilds は非公式の思考実験です。各サービスの名前は、題材を示すためにだけ使っています。各サービスの運営会社とは関係ありません。</p>
-    <p><a href="https://github.com/shoito/rebuilds">GitHub のリポジトリ</a> ・ <a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md">開発の進め方</a> ・ <a href="docs/patterns/index.html">パターンの索引</a> ・ <a href="docs/agents/index.html">AI エージェントから読む</a> ・ <a href="docs/glossary/index.html">用語の索引</a></p>
+  <footer>
+    <p><a href="https://github.com/shoito/rebuilds">設計の全文（GitHub）</a><a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md">作り方と進め方</a><a href="https://github.com/shoito/rebuilds/issues">誤りを知らせる</a></p>
+    <p>AI が書いた非公式の思考実験です。公開されている情報をもとに「作り直すなら」を考えたもので、本家の実際の作りとは異なります。各サービスの名前は題材を示すためにだけ使っており、各サービスの運営会社とは関係ありません。</p>
   </footer>
-</div>
+</main>
 <script>
-  // Mark subjects whose primer was read to the end in this browser (stored by primer.js).
-  (() => {
-    let done = [];
-    try { done = JSON.parse(localStorage.getItem('rebuilds-read') || '[]'); } catch { return; }
-    if (!done.length) return;
-    for (const a of document.querySelectorAll('.grid h3 a')) {
-      const id = (a.getAttribute('href').match(/^systems\/([^/]+)\//) || [])[1];
-      if (done.includes(id)) a.insertAdjacentHTML('afterend', '<span class="read-mark" title="このブラウザで最後まで読んだ資料">読了</span>');
+  // Mark the subjects whose primer was read to the end in this browser (stored by primer.js).
+  try {
+    for (const id of JSON.parse(localStorage.getItem('rebuilds-read') || '[]')) {
+      document.querySelector(`.q [data-subject="${id}"] p`)?.insertAdjacentHTML('beforeend', '<b>読了</b>');
     }
-  })();
+  } catch { /* storage may be unavailable */ }
 </script>
 </body>
 </html>

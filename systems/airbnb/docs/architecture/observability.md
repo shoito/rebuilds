@@ -61,7 +61,7 @@ runbooks の 1 節の SLI ごとの、指標と数える場所。
 
 | SLI（runbooks） | 指標 | 数える場所と方法 |
 | --- | --- | --- |
-| 予約と決済の可用性 | `booking_requests_total{op,outcome}` | `booking`・`pricing`・`payments` の入口。`op` は `quote`・`reserve`・`cancel`・`alter`・`accept`。`outcome` は `ok`・`dates_unavailable`・`quote_expired`・`regulatory_cap_reached`・`regulatory_day_blocked`・`card_declined`・`rejected_bot`・`rate_limited`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`dates_unavailable`〜`rate_limited` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
+| 予約と決済の可用性 | `booking_requests_total{op,outcome}` | `booking`・`pricing`・`payments` の入口。`op` は `quote`・`reserve`・`cancel`・`alter`・`accept`。`outcome` は `ok`・`dates_unavailable`・`listing_unavailable`・`quote_expired`・`regulatory_cap_reached`・`regulatory_day_blocked`・`card_declined`・`rejected_bot`・`rate_limited`・`error`・`timeout`。良い＝`error`・`timeout` 以外。`dates_unavailable`〜`rate_limited` は分母から除く（runbooks の「数えないもの」）。見張りの利用者を除く |
 | 予約の速さ | `reserve_stay_duration_seconds{kind=instant\|request}` | `reserveStay` の始まりから応答まで。提供者のスパンの時間を引く |
 | 負けの応答の速さ | `reserve_stay_duration_seconds{outcome=dates_unavailable\|in_progress}` | 同上。熱い日付の枠のものは `hot=true` |
 | 検索の可用性と速さ | `search_requests_total{kind,outcome}`、`search_duration_seconds{kind}` | `search-api` の入口。`kind` は `dated`・`flexible`・`autocomplete`。NFR-001 の p95・p99 を種類ごとに |
@@ -117,17 +117,17 @@ canary のアカウント（本番と別の資格情報）から、見張りの�
 | 正しさ | `stay_claims`・180 日・予約と台帳の照合の不一致と最後の成功からの時間（繁忙期は 1 分ごと） |
 | 検索 | `search_duration_seconds` の種類ごと、検索の混入の率、空室の鮮度の p95・p99、OpenSearch の CPU とキューの拒否、Valkey の迂回の率、`ops.search_stage1_limit` の今の値 |
 | 外部のカレンダー | iCal の予定どおりの率、PMS の書き込みの率とアプリごとの 429、外部の食い違いの数 |
-| 送金の山 | release の数と遅れ、送金の束の作成の時刻、保留の数 |
+| 送金のピーク | release の数と遅れ、送金のバッチの作成の時刻、保留の数 |
 | エッジ | WAF の拒否とボットのラベル、CloudFront の 5xx |
 
-- 繁忙期は、このダッシュボードを夕方の山の 1 時間前から当番が見る（[runbooks/](../runbooks/README.md) の 5.2 節）。
+- 繁忙期は、このダッシュボードを夕方のピークの 1 時間前から当番が見る（[runbooks/](../runbooks/README.md) の 5.2 節）。
 
 ## 6. 不正・お金・PMS・SSRF のダッシュボード（ADR-0080）
 
 | 面 | パネル | 元 |
 | --- | --- | --- |
 | 乗っ取り | 新しい端末の `otp` のログイン、強い確認の始まりと失敗、`payout_waits` と `payout_holds` の始まり（理由ごと）、「これは私ではない」、`locked` の数、待っている送金の数と額 | AMP（`identity`、`payouts`） |
-| 送金 | 送金の束・実行・失敗、新しい口座の数、同じ口座の HMAC が 2 つ以上のホストのアカウントにある数 | AMP、日次の Athena |
+| 送金 | 送金のバッチ・実行・失敗、新しい口座の数、同じ口座の HMAC が 2 つ以上のホストのアカウントにある数 | AMP、日次の Athena |
 | 予約の不正 | 支払いの方法ごと・アカウントの年齢の帯ごとの、1,000 予約あたりのチャージバックの率、`step_up`・`hold` の率 | 日次の Athena、AMP（`trust-safety`） |
 | 偽のリスティング・パーティー | 理由のコードごとの `hold`・`block`、審査の待ち行列の年齢、措置の取り消しの率、公平さの段の率（[quality.md](../quality.md) の 2.2.1 節 I） | AMP（`trust-safety`）、日次 |
 | 位置のスクレイピング | 検索の経路ごとの速さの上限の拒否、データセンターの IP の率、細かい範囲の検索の繰り返しの数 | WAF のログ、AMP |
@@ -231,7 +231,7 @@ canary のアカウント（本番と別の資格情報）から、見張りの�
 | --- | --- |
 | メッセージの機械の検査の指標に出してよい範囲、外部送信規律の公表 | **法務の確認待ち：L9** |
 | AMP の保持の既定と費用 | E1 の `observability-baseline`（**未検証**） |
-| 抜き取りの 0.1% で、混入の率 0.5% を十分な精度で見られるか | E7 の後の計測（S1 の夕方の山で 1 時間に約 1 万件のリスティングの抜き取り） |
+| 抜き取りの 0.1% で、混入の率 0.5% を十分な精度で見られるか | E7 の後の計測（S1 の夕方のピークで 1 時間に約 1 万件のリスティングの抜き取り） |
 
 ## 出典
 

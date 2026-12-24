@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>なぜ成功と返した push は消えないのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、「成功」と返した push を消してください。コードを 3 台のサーバーに持たせる設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="なぜ成功と返した push は消えないのか">
+<meta property="og:description" content="起こる順番を選んで、「成功」と返した push を消してください。コードを 3 台のサーバーに持たせる設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/github/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/github/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>GitHub</span></header>
+<main>
+  <h1>なぜ成功と返した push は消えないのか</h1>
+  <p class="lead">push を預かる 3 台のサーバーは、いつ壊れるか分かりません。<strong>次に起こることを選んで、「成功」と返した push を消してください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#replication">GitHub の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>2 台に届いてから「成功」と返すことも、台帳と比べて読むことも、30 秒後に片付けることも、決めてありました。決めていなかったのは、片付ける前に、遅れている push を止めることです。</p>
+      <p>30 秒も待てば、もう届かないと思ってしまいます。けれど、遅れに上限はありません。待つ時間を延ばしても、この順番は残ります。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/git-storage.md">Git の置き場所の設計</a>の 5.3 節）。読み方にも、穴がありました。5 秒前までの台帳の値を使ってよいと書いた文書があり、工夫 1 と同じ失敗が残っていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>Git に限りません。同じデータを何台かに持たせる所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>「成功」と返す時、そのデータは何台にあるか。</strong>1 台だけなら、その 1 台が壊れると消えます。</li>
+      <li><strong>遅れているサーバーを、読む前に見分けられるか。</strong>遅れている側は、自分が遅れていると知りません。比べる相手が要ります。</li>
+      <li><strong>「もう止まった」と決める前に、本当に止めたか。</strong>返事のない相手は、遅いだけかもしれません。こちらが決めた後に、続きを始めることがあります。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>最後の失敗は、30 秒より遅れた push が、片付けた後に届いたときだけ起きます。ここでは、好きなだけ遅らせられます。</li>
+      <li><strong>どのくらい遅くなるか。</strong>読むたびに台帳を見て、送る前にも台帳に書くので、その分だけ時間がかかります。どのくらいかは、実物で測るしかありません。</li>
+      <li><strong>2 台が続けて壊れるとき。</strong>残った 1 台が遅れていれば、最後の設計でも、「成功」と返した push は消えます。だから設計の文書では、1 台が壊れたら、別のサーバーに作り直して、3 台に戻します。</li>
+      <li><strong>ここに書いていない動き。</strong>2 つの push が重なること、遅れたサーバーを直すこと、fork は入れていません。上では、push は A、B、C の順に届き、壊れるのは A だけです。ほかの順番と、B や C が壊れる場合は、同じ規則の検査に入れてあります。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../mercari/lab/index.html">数千人が同時に押しても、なぜ一人にだけ売れるのか</a>（Mercari）。こちらも、決める前に、先に締め切る話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../coinbase/lab/index.html">取り消せない送金を、どう一度だけ送るのか</a>（Coinbase）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k3">止まったはずの持ち主が、目を覚ます</a>、<a href="../../../docs/breaking/index.html#k8">残る前に、先へ進む</a>、<a href="../../../docs/breaking/index.html#k12">古い写しで決める</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">GitHub の設計の資料</a>（約 20 分）。Pull Request、権限、CI の安全まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 70 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0003-replicated-git-storage.md">3 台に持たせる決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0006-ref-update-consensus.md">「成功」と返すまでの手順の決定</a>。文書では、サーバーを複製、受付を coordinator、台帳を DB、後片付けの係を回収のワーカーと呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、GitHub の運営会社とは関係がなく、実際の GitHub の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

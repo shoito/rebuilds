@@ -72,8 +72,7 @@ CREATE TABLE users (
   app_metadata     jsonb       NOT NULL DEFAULT '{}',  -- <= 16 KiB serialized
   status           text        NOT NULL DEFAULT 'active', -- active | blocked | deleted (tombstone row, ADR-0055)
   deleted_at       timestamptz,
-  blocked_at       timestamptz,
-  blocked_by       text,                             -- admin | brute_force | scim | breached_password
+  blocked_by_admin_at timestamptz,                   -- set and cleared by the Management API only (7.1)
   webauthn_user_handle bytea   NOT NULL,             -- 64 random bytes (mfa-and-passkeys.md)
   last_login_at    timestamptz,
   last_ip          inet,                             -- PII; see section 11
@@ -96,6 +95,7 @@ CREATE TABLE user_identities (          -- owned jointly with connections.md (AD
   email_normalized text,
   email_verified   boolean NOT NULL DEFAULT false,
   linked_at        timestamptz,          -- null for the identity the user was created with
+  scim_inactive_at timestamptz,          -- set and cleared by the SCIM endpoint of this connection (9)
   created_at       timestamptz NOT NULL,
   PRIMARY KEY (tenant_id, id),
   UNIQUE (tenant_id, connection_id, provider_user_id)
@@ -127,6 +127,7 @@ CREATE TABLE user_tombstones (
 - データベース接続の ID では、同じ接続の中で一意でなければ 409 を返す。
 - ソーシャル接続の ID のメールアドレスは、Management API では変えられない（IdP の値で上書きされるため。`sync_user_profile` が `on_first_login` のときだけ変えられる）。
 - 変更の前のメールアドレスには、変更の通知を送る（テナントの設定。既定は有効）。乗っ取りの早い発見のため。
+- 前のアドレスへ送った確認・再設定のリンクは、変更の後は使えない（[connections.md](connections.md) の 4.5 節）。
 
 ## 4. メタデータ
 
@@ -211,6 +212,7 @@ CREATE TABLE user_tombstones (
   - 外した ID で、新しいユーザーを作る。新しい `user_id` を振る。`profile_data` から、ルートの属性を作る。
   - 主の ID は外せない。外したいときは、先に主を替える（`primary_identity_id` の変更。MVP の後）。
   - 外した ID に紐づくセッションは失効させる。
+  - 外した ID に SCIM の停止の印があれば、印も一緒に移る。両方のユーザーの `status` を求め直す（7.1 節）。
 - 主のユーザーを削除すると、リンクしたすべての ID も消える（本家と同じ）。
 
 ## 6. ユーザーの検索
@@ -272,6 +274,9 @@ stateDiagram-v2
 
 - `status` は `active`・`blocked`・`deleted` の 3 つ。`deleted` の行（墓石）は、外からは「存在しない」（404）に見える。墓石と 30 日の期限は、security の領域の [ADR-0055](../decisions/0055-data-retention-and-deletion.md) の決定に従う。
 - ブルートフォースの防御による「ユーザー × IP のブロック」は、この `status` とは別（[attack-protection.md](attack-protection.md)）。この `status` の `blocked` は、すべての IP・すべての接続でのログインを止める。
+- **ブロックの理由は、別々に持つ。** 管理者のブロックは `users.blocked_by_admin_at`、企業の IdP の停止は、その接続の ID の `user_identities.scim_inactive_at` に置く。1 つでも残る間は `blocked`、1 つもなければ `active` にする。`status` は、ユーザーの行をロックしてから求める。ブルートフォースの防御と漏えいしたパスワードは、それぞれの表で止めるので、ここには書かない（[attack-protection.md](attack-protection.md) の 4・5 節）。
+
+> 2026-12-24 の注記：3 つ目の項目を足し、`blocked_by` を除いた。前は、理由の欄が 1 つだけで、4 つのうち最後の 1 つしか残らなかった。管理者がブロックする → 企業の IdP が、いつもの照合で `active: true` を送る、の順で、ブロックしたはずの人が入れた。2 つの会社の ID をリンクした人では、片方の会社が止めても、もう片方の照合で開いた（使い捨てのモデルで確かめた）。
 
 ### 7.2 ブロック
 
@@ -285,16 +290,16 @@ stateDiagram-v2
 | Management API での取得・検索 | 見える（`status: blocked`） |
 | 発行済みのアクセストークン | 期限まで有効（JWT。[ADR-0003](../decisions/0003-token-formats-and-signing-keys.md)）。すぐに止めたいテナントには短い有効期間を勧める |
 
-- ブロックと解除は Management API（`PATCH /users/{id}` の `blocked`）で行う。`blocked_by` に理由の種類を残す。
-- ブロックすると、outbox から `user.blocked` を出し、Back-Channel Logout を送る（[sessions-and-sso.md](sessions-and-sso.md)）。
+- 管理者のブロックと解除は Management API（`PATCH /users/{id}` の `blocked`）で行い、管理者の印だけを変える。応答には、今の `status` と、残っている理由の一覧（管理者、止めた接続の名前）を返す。
+- `status` の変更、すべてのセッションと系列の終了、Back-Channel Logout の配送の行の作成を、1 つのトランザクションで行う（[sessions-and-sso.md](sessions-and-sso.md) の 5.1 節）。途中のログインと、承認済みでまだトークンを得ていない端末も止まる。outbox の `user.blocked` は、ログとログストリームのために出す。
 
 ### 7.3 削除
 
-- Management API の `DELETE /users/{id}`。[ADR-0055](../decisions/0055-data-retention-and-deletion.md) の手順に、`sub` の再利用の禁止を足す。1 つのトランザクションで次を行う。
-  1. `user_identities`、パスワードの資格情報、MFA の要素、パスキー、リカバリーコード、同意（grants）、ブルートフォースのブロックの行、セッション、リフレッシュトークンの系列を物理削除する。以後、ログインもトークンの更新もできない。
+- Management API の `DELETE /users/{id}`。[ADR-0055](../decisions/0055-data-retention-and-deletion.md) の手順に、`sub` の再利用の禁止を足す。1 つのトランザクションで次を行う。ユーザーの行を最初に取り、セッションと系列は [sessions-and-sso.md](sessions-and-sso.md) の 5.1 節の順で消す。
+  1. `user_identities`、パスワードの資格情報、MFA の要素、パスキー、リカバリーコード、同意（grants）、ブルートフォースのブロックの行、セッション、リフレッシュトークンの系列を物理削除する。以後、ログインもトークンの更新もできない。Back-Channel Logout の配送の行は、セッションを消す前に作る（消した後では、送り先のアプリが分からない）。
   2. `users` の行を墓石にする：`status = deleted`、`deleted_at` を付け、`email`・名前・`picture`・メタデータ・`last_ip` を消す。
   3. `user_tombstones` に `user_id` の HMAC を入れる。
-  4. outbox に `user.deleted`（`user_id` だけ）を入れる。Worker が Back-Channel Logout とログストリームを送る。
+  4. outbox に `user.deleted`（`user_id` だけ）を入れる。Worker がログの仮名化とログストリームを行う。
 - 墓石の行は 30 日後に Worker が物理削除する。`user_tombstones` は消さない（`sub` を再び割り当てないため。個人データは HMAC の値だけ）。
 - 同じメールアドレスでの再登録は、墓石の間も許す（新しい `user_id` になる。ADR-0055）。
 - **認証のログ**：ADR-0055 に従い、非同期のジョブでログの中の個人データ（メールアドレス、名前）を仮名に置き換える。`user_id` と IP は、攻撃の調査のため、ログの保持の期間（[intent.md](../intent.md) の L5）まで残す。法務の L1・L5・L7 の結論で変えうる。
@@ -340,12 +345,14 @@ stateDiagram-v2
 | `userName` | その接続の ID の `profile_data.userName`。SAML・OIDC のログインで届く主体の値と一致させる設定を持つ |
 | `emails[primary]` | `email` |
 | `name.givenName`・`name.familyName` | `given_name`・`family_name` |
-| `active: false` | `status: blocked`（`blocked_by: scim`）。セッションとリフレッシュトークンを失効させる |
+| `active: false` | その接続の ID に印を付け、ユーザーを `blocked` にする（7.1 節）。セッションとリフレッシュトークンを失効させる |
+| `active: true` | その接続の ID の印だけを消す。管理者のブロックと、ほかの接続の停止は残る |
 | `DELETE` | 7.3 の削除 |
 | 企業の拡張（`urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`） | `app_metadata.scim.enterprise` に写す |
 
 - フィルターは `userName eq`、`externalId eq`、`emails.value eq` だけに対応する（`ServiceProviderConfig` で示す）。`PATCH` は `add`・`replace`・`remove` に対応する。一括（Bulk）は持たない。
-- SCIM で作ったユーザーは、その接続の ID を持つ。最初のログインの前から存在する。SCIM の外（Management API）での同じ項目の変更は、次の SCIM の更新で上書きされる。
+- SCIM で作ったユーザーは、その接続の ID を持つ。最初のログインの前から存在する。SCIM の外（Management API）での同じ項目の変更は、次の SCIM の更新で上書きされる。ただし、管理者のブロックは上書きしない。
+- SCIM をやめた接続の印は、自動では消さない。テナントの管理者が確かめて外せる（監査ログに残す）。
 
 ## 10. 障害時の振る舞い
 
@@ -402,13 +409,15 @@ stateDiagram-v2
   - 1 つの `(tenant_id, connection_id, provider_user_id)` は、高々 1 人のユーザーに属する。
   - 一度使われた `user_id` は、削除の後も、別の人に割り当てられない（墓標）。
   - 主のユーザーの `user_id` は、リンクと解除で変わらない。
+- 管理者のブロックと解除、複数の接続の SCIM の `active`、ID のリンクと解除の任意の列で、理由が 1 つでも残る間は `blocked`、1 つもなければ `active` になる。
 - 任意のメタデータの `PATCH` の列で、結果は「最上位の併合、`null` で削除」の参照の実装と一致する。直列化の大きさが上限を超える結果は、どの時点でも保存されない。
 - 任意の 2 テナントで、一方のコンテキストの検索・取得・リンクが、他方のユーザーを返さない・触らない（[ADR-0002](../decisions/0002-tenancy-and-isolation.md)）。
 - 任意の問い合わせの文字列で、構文解析が成功したものは、索引を使う SQL に変換される（`EXPLAIN` で逐次走査が出ないことを、代表のデータで確かめる）。構文解析に失敗したものは 400 になり、SQL に届かない。
 
 ### 12.3 その他
 
-- 結合テスト：ブロックしたユーザーのリフレッシュトークンが、ブロックの直後から `invalid_grant` になる。
+- 結合テスト：ブロックしたユーザーのリフレッシュトークンが、ブロックの直後から `invalid_grant` になる。ブロックの前に MFA の画面まで進んでいたログインも完了しない。
+- 結合テスト：ユーザーを削除すると、そのセッションでトークンを出していたアプリに Back-Channel Logout が届く。
 - 結合テスト：削除したユーザーの `user_id` を指定した作成・インポートが失敗する。
 - 負荷試験（E12）：100 万ユーザーのテナントで、検索の p99 が 2 秒に収まる代表の問い合わせの集合を決める。
 

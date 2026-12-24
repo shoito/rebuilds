@@ -102,8 +102,10 @@ erDiagram
 | `set_at` | `timestamptz` | NOT NULL | |
 | `released_at` | `timestamptz` | NULL | |
 | `released_by` | `uuid[]` | NULL | 外す依頼の作成者と 2 人目 |
+| `kept_items` | `text[]` | NULL | `takeover_lock` だけ。本人が残すと言ったもの（パスキー、端末、TOTP、連絡先、API キー、宛先、出金の口座）の ID |
 
-- キー：PK `(restriction_id)`。外部キー `(reason_code) → restriction_reasons`。CHECK：`(released_at IS NULL) = (released_by IS NULL)`。`kind` は理由の表の `kind` と同じ（トリガー）。
+- キー：PK `(restriction_id)`。外部キー `(reason_code) → restriction_reasons`。CHECK：`(released_at IS NULL) = (released_by IS NULL)`、`reason_code <> 'takeover_lock' OR released_at IS NULL OR kept_items IS NOT NULL`。`kind` は理由の表の `kind` と同じ（トリガー）。`takeover_lock` を外す関数は、`kept_items` にないものが 1 つでも生きていれば拒み、本人のもののほかの全セッションを終える（[kyc-and-accounts.md](../kyc-and-accounts.md) の 5.4 節）。
+- `frozen` を立てる時は、口座の行（`accounts`）をロックする。出金を送る側も同じ行をロックして見るので、止めた後に送る出金はない（[withdrawals.md](../withdrawals.md) の 4.1 節）。
 - 書くと同じトランザクションで outbox に `account.capabilities_changed` を書く。`frozen` は写しを消す依頼を直接にも送り、`order-gateway` は板ごとに `AccountBlock` を送る。全部の行が解けたら `AccountUnblock`。
 - 索引：`(account_id) WHERE released_at IS NULL`。
 - RLS：本人は自分の行の `kind`・`reason_code`・`set_at` だけ（列の GRANT）。画面に理由を出すかは法務の確認の後の文言の型。区分：A。保持：取引の記録と同じ（外した行も残す）。S1 の量：解けていない行は数百〜数千。
@@ -137,18 +139,18 @@ erDiagram
 | `trading_suspended` | `restricted` | compliance | 止める | **止める** | **取り消す** | 止める | 本人の名義だけ | 通す | 作成者と別の人の承認 | ADR-0019 |
 | `surveillance_hold` | `restricted` | surveillance | 止める | 通す | 残す | 止める | 本人の名義だけ | 通す | 監視の責任者（提案者と別） | — |
 | `staff_blackout` | `restricted` | surveillance（重要な情報の台帳） | 止める | 通す（どこまで止めるかは法務の L7） | 残す | 止める | 本人の名義だけ | 通す | 自動（公表の 1 営業日後） | — |
-| `takeover_lock` | `frozen` | user、cs、security、identity | 止める | 止める | 取り消す | 止める | 止める | 止める | CS の社員と 2 人目 | `takeover_suspected`（ADR-0019） |
+| `takeover_lock` | `frozen` | user、cs、security、identity | 止める | 止める | 取り消す | 止める | 止める | 止める | CS の社員と 2 人目。本人の見直しの後 | `takeover_suspected`（ADR-0019） |
 | `sanctions_match` | `frozen` | compliance | 止める | 止める | 取り消す | 止める | 止める | 止める | コンプライアンスの責任者と 2 人目 | ADR-0019 の `frozen` |
 | `legal_order` | `frozen` | compliance | 止める | 止める | 取り消す | 止める | 止める | 止める | コンプライアンスの責任者と法務 | ADR-0019 の `frozen` |
 | `deceased` | `frozen` | compliance | 止める | 止める | 取り消す | 止める | 止める | 止める | 同上 | — |
 | `surveillance_suspension` | `frozen` | surveillance | 止める | 止める | 取り消す | 止める | 止める | 止める | 監視の責任者（提案者と別） | — |
 
-- `restricted` の行は DT-KYC-001 の `restricted` の行と同じ扱い、`frozen` の行は `frozen` の行と同じ扱い（`frozen` は日本円の着金を記帳して拘束する）。**`trading_suspended` だけが DT-KYC-001 の `restricted` の行と違う**（売りも止め、板の注文を取り消す）。DT-KYC-001 にこの違いを足すのは kyc-and-accounts の持ち主（[data-model.md](../data-model.md) の 10 節の G2）。
+- `restricted` の行は DT-KYC-001 の `restricted` の行と同じ扱い、`frozen` の行は `frozen` の行と同じ扱い（`frozen` は日本円の着金を記帳して拘束する）。**`trading_suspended` だけは、DT-KYC-001 でも別の行**（売りも止め、板の注文を取り消す）。仮の扱い（2026-12-23）：この厳しい側にする。確認：法務（L7）・コンプライアンス（DOC-027。[data-model.md](../data-model.md) の 10 節の G2）。
 - ADR-0019 の `kyc_incomplete` と `closing` は行にしない。寿命の状態（`applying`・`verifying`・`review` と `closing`）が DT-KYC-001 で同じ止めを表す。
 
 ### 2.4 `organizations`
 
-法人（PM の判断待ち P1）。実質的支配者の個人の項目は `kyc-vault` の `beneficial_owners`。定義元：同 4.8・15 節。
+法人（P1）。実質的支配者の個人の項目は `kyc-vault` の `beneficial_owners`。定義元：同 4.8・15 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -172,7 +174,7 @@ erDiagram
 | `sessions` | `session_id`（PK）、`account_id`、`device_id`、`refresh_token_hash`、`expires_at`、`revoked_at` | アプリは 30 日の更新のトークン（使うたびに回す）、Web は 30 分・最長 12 時間 |
 
 - キー：`passkeys` UK `(credential_id)`、`sessions` UK `(refresh_token_hash)`。秘密の値はハッシュだけを持つ。
-- 「これは私ではない」で全セッションを消す（`revoked_at`）。
+- 「これは私ではない」で全セッションを消す（`revoked_at`）。`takeover_lock` を外す時にも、本人が使っている 1 つを除いて消す。作る時は、口座の行を `FOR SHARE` で取り、使った手段がまだあることを見る（同 5.1・5.4 節）。
 - RLS：本人。区分：O。保持：`passkeys`・`devices` は口座と同じ、`sessions` は期限の後 30 日。S1 の量：`passkeys` 約 60 万、`sessions` 約 100 万。
 
 ### 2.6 `api_keys`

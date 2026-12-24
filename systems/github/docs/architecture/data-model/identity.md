@@ -241,8 +241,7 @@ Better Auth の `user`。人間、App の bot、ghost（削除した利用者の
 | `two_factor_required_at` | timestamptz | YES | | 2FA が必須になった時刻。45 日＋7 日の起点 |
 | `credential_generation` | integer | NO | 0 | パスワードの再設定で増やす。メールの返信のトークンを無効にする（[notifications.md](../notifications.md) の 7.3 節） |
 | `app_id` | bigint | YES | | bot の元の App |
-| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted` |
-| `state_reason` | text | YES | | 措置の理由とケースの ID |
+| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted`。`deleted` は終わり。ほかは、`enforcement_actions` に残っている行から求める（理由とケースの ID もその行が持つ） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 
@@ -346,7 +345,7 @@ Better Auth の `verification`。メールの確認、パスワードの再設�
 
 主のメールアドレス以外の追加のアドレス。確認済みのものだけをコミットの作者の照合と通知の宛先に使う。出典：同 2.1 節。
 
-- 区分：U（コミットの作者の照合は S）／分割：なし／保持：本人が消すまで／S1：150 万行
+- 区分：U（コミットの作者の照合は S）／分割：なし／保持：本人が外してから 30 日／S1：150 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -354,9 +353,10 @@ Better Auth の `verification`。メールの確認、パスワードの再設�
 | `user_id` | bigint | NO | | |
 | `email` | citext | NO | | |
 | `verified_at` | timestamptz | YES | | |
+| `removed_at` | timestamptz | YES | | 本人が外した時刻。主のアドレスを替えた時は、前のアドレスをここに残す。30 日の間、アカウントの削除の知らせを送るためだけに使う（2026-12-24 に足した） |
 | `created_at` | timestamptz | NO | now() | |
 
-- PK：`id`。FK：`user_id` → `users.id`。UK：`email`（`WHERE verified_at IS NOT NULL`。確認済みのアドレスは 1 人にだけ属す）。
+- PK：`id`。FK：`user_id` → `users.id`。UK：`email`（`WHERE verified_at IS NOT NULL AND removed_at IS NULL`。確認済みのアドレスは 1 人にだけ属す）。
 - 索引：`(user_id)`。
 - バウンス・苦情による停止は、アドレスの単位で `email_suppressions`（[notifications.md](notifications.md)）に持つ。
 
@@ -381,7 +381,7 @@ Organization の設定と方針。出典：同 2.2・4.3 節、[api-and-webhooks
 | `oauth_app_restricted` | boolean | NO | true | 承認した OAuth アプリだけ |
 | `default_repo_labels` | jsonb | YES | | 新しいリポジトリの既定のラベル。NULL なら本家と同じ 10 個 |
 | `enterprise_id` | bigint | YES | | E10 |
-| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted` |
+| `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted`。`users.state` と同じ求め方 |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 
@@ -422,7 +422,7 @@ Organization への招待。受諾で `org_memberships` を作る。出典：同
 | `role` | text | NO | `'member'` | |
 | `team_ids` | bigint[] | NO | `'{}'` | 受諾で入るチーム |
 | `inviter_id` | bigint | NO | | |
-| `expires_at` | timestamptz | NO | | 7 日 |
+| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、今の時刻にする |
 | `accepted_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 

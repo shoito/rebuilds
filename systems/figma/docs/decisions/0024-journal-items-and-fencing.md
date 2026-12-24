@@ -34,9 +34,10 @@ TTL：
 
 1 と a を採用する。詳細は [file-storage-and-history.md](../architecture/file-storage-and-history.md) の 4 節。
 
-- **書き込み**：`TransactWriteItems`（`ConditionCheck journal[file_id, 0] epoch = :mine`、`Put journal[file_id, start_seq] attribute_not_exists`）。`ClientRequestToken = hash(file_id, epoch, start_seq)`。一時的な失敗は同じトークンと同じ中身で再試行し、10 秒書けなければファイルを手放す。条件の失敗は、持ち主でなくなったとみなして手放す。
+- **書き込み**：`TransactWriteItems`（`ConditionCheck journal[file_id, 0] epoch = :mine`、`Put journal[file_id, start_seq] attribute_not_exists`）。`ClientRequestToken = hash(file_id, epoch, start_seq)`。一時的な失敗は同じトークンと同じ中身で再試行し、10 秒書けなければファイルを手放す。条件の失敗は、持ち主でなくなったとみなして手放す。手放したファイルは、同じ `epoch` では持ち直さない（[ADR-0047](0047-router-task-liveness-and-file-assignment.md)）。
 - **フェンス**：新しい持ち主は、Router の割り当ての `epoch`（[ADR-0047](0047-router-task-liveness-and-file-assignment.md)）でフェンスの項目を上げてから（`epoch < :E` を条件に）、ジャーナルを強い整合性で読む。フェンスの後、古い持ち主の書き込みはすべて失敗する。
-- **group commit**：前の書き込みが終わっていて、20ms・256 KiB・500 件のどれかに達したら書く。同時に書くのは 1 つ。まとまりの中で、同じ `(ノード, プロパティ)` の前の操作を除く（間に `Create`・`Delete` がない場合）。
+- **group commit**：前の書き込みが終わっていて、20ms・256 KiB・500 件のどれかに達したら書く。同時に書くのは 1 つ。まとまりの中で、同じ鍵（`map` は要素ごと）の前の操作を除く（間に `Create`・`Delete` がない場合）。`parent_index` の操作は除かない。
+  - > 2026-12-23 の注記：前は `parent_index` も除き、`map` の要素を分けていなかった。途中の移動が消えると、空になったグループの削除などが、もう外へ出たはずの子を巻き込み、作り直した状態からノードが消える（[file-storage-and-history.md](../architecture/file-storage-and-history.md) の 4.3 節）。
 - **大きな変更**：圧縮した本体が 350 KiB を超えたら、S3 に置いてから、項目には `blob_key` とハッシュだけを書く。
 - **TTL**：書いた時点で 30 日。Router は、持ち主のタスクの生存（`ds_liveness`）が切れ、手放しの記録（`released`・`handoff`）がない割り当てを見つけ、5 分以内に回復させてチェックポイントを書かせる（ADR-0047 の回復のジョブ）。1 日を超えて残ればアラーム。表は PITR（35 日）を有効にする。
 - 2 を採らない理由：リースの延長（数秒ごと）とジャーナルの書き込み（毎秒数十回）が同じ項目に当たり、`TransactionConflict` が増える。

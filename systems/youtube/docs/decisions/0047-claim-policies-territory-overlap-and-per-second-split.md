@@ -34,7 +34,9 @@ date: 2026-10-10
 - 決定表（DT-CLM-001）：申し立てなし → `none`、`block`（衝突・許可でない）→ `block`、`monetize`（同）→ `monetize`、他 → `track`。
 - `publish_gate`：配信する全部の地域で `block` なら `block`。一部の地域だけなら `publish` にして `playable()` の入力で止める。
 - 分け方：秒 `t` を覆う収益化の申し立ての集合 `C(t)` で等しく分ける。重みの和は動画の秒の数。日ごとに重みを作る。端数は最大剰余。
-- 預かり：`disputed`・`reinstated`・`appealed`・`takedown_requested` の間、その権利者の分け前を `claim_escrow:{claim_id}` に入れ、権利者の勝ちなら権利者へ、外れなら創作者へ移す。
+- 預かり：`disputed`・`reinstated`・`appealed`・`takedown_requested` の間、その権利者の分け前を `claim_escrow:{claim_id}` に入れ、権利者の勝ちなら権利者へ、外れなら創作者へ移す。移すのは毎日の作業で、終わった申し立ての残りがなくなるまで続ける。
+
+> 2026-12-24 の注記：前は、結末の時に 1 回だけ移していた。収益の計上は 3 日後なので、結末の後に入った分が預かりに残り、だれにも支払われなかった（使い捨てのモデルで確かめた。[copyright-claims-and-disputes.md](../architecture/copyright-claims-and-disputes.md) の 6.3 節）。
 
 ### 他の案を選ばなかった理由
 

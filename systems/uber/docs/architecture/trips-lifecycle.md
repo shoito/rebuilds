@@ -42,7 +42,7 @@ stateDiagram-v2
     offered --> no_driver_found: 10 回目のオファーの辞退・時間切れ、dispatch_deadline
 ```
 
-受諾の後。ドライバーの取り消し（`driver_cancel`）は、理由と期限で行き先が分かれる。理由が安全・迷惑行為でなく、`dispatch_deadline` の前なら、終端にならず `requested` に戻って再配車される（行 21〜23）。
+受諾の後。ドライバーの取り消し（`driver_cancel`）は、理由で行き先が分かれる。理由が安全・迷惑行為でなければ、終端にならず `requested` に戻り、期限を新しくして再配車される（行 21・22）。
 
 ```mermaid
 stateDiagram-v2
@@ -59,8 +59,7 @@ stateDiagram-v2
     arriving --> dc: driver_cancel
     arrived --> dc: driver_cancel
     dc --> cancelled_by_driver: 理由が安全・迷惑行為
-    dc --> requested: それ以外で dispatch_deadline の前（再配車）
-    dc --> no_driver_found: それ以外で dispatch_deadline の後
+    dc --> requested: それ以外（再配車。期限は新しく 3 分）
     on_trip --> on_trip: 区間の分割
     on_trip --> completed: 降車（額が確定）
     on_trip --> awaiting_fare: 降車（額が未定か保留）
@@ -89,10 +88,12 @@ stateDiagram-v2
 | `arrive` / `start_trip` / `segment_split` / `end_trip` | ドライバー | 同上と、発生の時刻、位置（格子のセルに丸めない正確な値は乗車の記録にだけ置く）、`end_trip` はメーターの額か事前確定の確認 |
 | `fare_confirmed` | Pricing（メーターの額の受け取り・保留の確認の後） | 確定の額と `meter_readings` の ID |
 | `rider_cancel` | 乗客 | 理由 |
-| `driver_cancel` | ドライバー | 理由のコード（安全・乗客の迷惑行為・車の故障・その他） |
+| `driver_cancel` | ドライバー | 理由のコード（安全・乗客の迷惑行為・車の故障・流しの客・その他） |
+| `meter_hired` | メーターの連携（端末か車載の機器） | メーターが実車になった時刻と位置 |
+| `rider_aboard` | 乗客 | 「この車に乗っている」の答え |
 | `mark_no_show` | ドライバー | 到着の地点の近くにいること |
 | `system_cancel` | 運用・安全の担当 | 理由と担当の ID |
-| `timer_fired` | タイマーの処理（6 節） | 種類と、設定した時の `trip_version` |
+| `timer_fired` | タイマーの処理（6 節） | 種類と、タイマーの ID |
 
 ### 3.3 遷移の表（DT-TRIP-001）
 
@@ -100,14 +101,16 @@ stateDiagram-v2
 
 | # | 今の状態 | 事象 | 条件 | 次の状態 | 副作用 |
 | --- | --- | --- | --- | --- | --- |
+| 0 | 何でも | `timer_fired(k)` | 乗車の行をロックした後で見て、タイマーが `pending` でない（取り消されたか、もう処理した） | 変わらない | 何もしない |
 | 1 | （なし） | `create` | 同じ `client_request_id` の乗車がある | 変わらない | 既存の乗車を返す |
 | 2 | （なし） | `create` | 乗客に有効な乗車がない、見積もりが有効、決済が `app` | `payment_pending` | 与信の要求（outbox）、タイマー `authorization`（30 秒） |
 | 3 | （なし） | `create` | 同上、決済が `in_vehicle`（タクシーだけ） | `requested` | タイマー `dispatch_deadline`（3 分）、配車のキューへ |
 | 4 | `payment_pending` | `authorization_succeeded` | | `requested` | タイマー `dispatch_deadline` |
-| 5 | `payment_pending` | `authorization_failed`・`timer_fired(authorization)` | | `payment_failed` | 乗客に知らせる |
-| 6 | `requested` | `propose` | 4.3 節の検査にすべて通る | `offered` | 割り当て（= オファー。`offer_id` は割り当ての ID）を作る（epoch を増やす）、タイマー `offer_delivery`（5 秒）と `offer_expiry`（16.5 秒） |
+| 5 | `payment_pending` | `authorization_failed`・`timer_fired(authorization)` | | `payment_failed` | 乗客に知らせる、与信の取り消し（時間切れの後で「取れていた」と分かることがある。[payments-and-payouts.md](payments-and-payouts.md) の 5.4 節） |
+| 5a | `requested`・`offered` | `timer_fired(dispatch_deadline)`・`timer_fired(offer_expiry)`・`timer_fired(offer_delivery)` | 乗車の世代（`trips.region_gen`）が今の世代より古い（大阪への切り替えの後。8.5 節） | `requested` | 割り当てがあれば `undelivered` で解放（epoch を増やす）。`offer_count` を 0 に戻し、タイマー `dispatch_deadline` を今から 3 分で置き直す |
+| 6 | `requested` | `propose` | 4.3 節の検査にすべて通る | `offered` | 割り当て（= オファー。`offer_id` は割り当ての ID）を作る（epoch を増やす）、`offer_count` を 1 増やす、タイマー `offer_delivery`（5 秒）と `offer_expiry`（16.5 秒） |
 | 7 | `requested` | `propose` | 検査に通らない | 変わらない | 拒否の理由を配車に返す |
-| 7a | `offered` | `decline`・`timer_fired(offer_expiry)`・`timer_fired(offer_delivery)` | この乗車のオファーが 10 回目 | `no_driver_found` | 割り当てを解放（epoch を増やす）、与信の取り消し（[dispatch-and-matching.md](dispatch-and-matching.md) の 8.1 節） |
+| 7a | `offered` | `decline`・`timer_fired(offer_expiry)`・`timer_fired(offer_delivery)` | 行 7c か行 10 の条件に当たり、`offer_count` が 10（探し始めてから 10 回目のオファー） | `no_driver_found` | 割り当てを解放（epoch を増やす）、与信の取り消し（[dispatch-and-matching.md](dispatch-and-matching.md) の 8.1 節） |
 | 7b | `offered` | `offer_delivered` | 同じ割り当て | 変わらない | 受信の時刻を記録し、タイマー `offer_delivery` を取り消す |
 | 7c | `offered` | `timer_fired(offer_delivery)` | 受信の確認がない | `requested` | 割り当てを `undelivered` で解放（epoch を増やす）。ドライバーの罰則にしない |
 | 8 | `offered` | `accept` | 割り当てが `offered`、epoch が一致、期限の前 | `accepted` | 迎車の約束の時刻を記録 |
@@ -122,21 +125,27 @@ stateDiagram-v2
 | 17 | `on_trip` | `end_trip` | 額が未定か保留 | `awaiting_fare` | 割り当てを完了（epoch を増やす）、タイマー `fare_escalation`（10 分） |
 | 18 | `awaiting_fare` | `fare_confirmed` | | `completed` | 売上の確定の要求 |
 | 19 | `awaiting_fare` | `timer_fired(fare_escalation)` | | 変わらない | 運用に知らせる（24 時間まで繰り返す） |
-| 20 | `payment_pending`〜`arrived` | `rider_cancel` | | `cancelled_by_rider` | 割り当てがあれば解放（`offered` なら `revoked` にし、ドライバーに `OfferRevoked` を配る）、DT-TRIP-002 でキャンセル料 |
+| 20 | `payment_pending`〜`arrived` | `rider_cancel` | | `cancelled_by_rider` | 割り当てがあれば解放（`offered` なら `revoked` にし、ドライバーに `OfferRevoked` を配る）、DT-TRIP-002 でキャンセル料の額を決める（請求は 7.1 節の確かめの後） |
 | 21 | `accepted`・`arriving`・`arrived` | `driver_cancel` | 理由が「安全」「乗客の迷惑行為」 | `cancelled_by_driver` | 割り当てを解放、乗客への料金なし、安全の担当へ |
-| 22 | `accepted`・`arriving`・`arrived` | `driver_cancel` | それ以外で、`dispatch_deadline` の前 | `requested` | 割り当てを `driver_cancelled` で解放し、優先して再配車（流しの客を乗せるための取り消しもこの行。[dispatch-and-matching.md](dispatch-and-matching.md) の 7 節） |
-| 23 | `accepted`・`arriving`・`arrived` | `driver_cancel` | それ以外で、期限の後 | `no_driver_found` | 割り当てを解放、与信の取り消し |
-| 24 | `arrived` | `mark_no_show` | `no_show_eligible` が過ぎ、ドライバーが乗車地の 200 m 以内 | `no_show` | 割り当てを解放、DT-TRIP-002 で無断キャンセルの料金 |
+| 22 | `accepted`・`arriving`・`arrived` | `driver_cancel` | それ以外 | `requested` | 割り当てを `driver_cancelled` で解放し、優先して再配車。`offer_count` を 0 に戻し、タイマー `dispatch_deadline` を今から 3 分で入れる（流しの客を乗せるための取り消しもこの行。[dispatch-and-matching.md](dispatch-and-matching.md) の 7 節） |
+| 22a | `accepted`・`arriving`・`arrived` | `meter_hired` | | 変わらない | 実車になった位置を記録し、ドライバーと乗客に聞く（[dispatch-and-matching.md](dispatch-and-matching.md) の 7 節）。問いがドライバーの端末に届いたら、タイマー `street_hail_check`（60 秒） |
+| 22b | `accepted`・`arriving`・`arrived` | `rider_aboard` | | 変わらない | タイマー `street_hail_check` を取り消し、「乗車を開始」を押すようドライバーに知らせる |
+| 22c | `accepted`・`arriving`・`arrived` | `timer_fired(street_hail_check)` | 実車になった位置が、乗車地から 200 m より遠い | `requested` | 行 22 と同じ。理由は `street_hail_unanswered`。運用の指標に数える |
+| 22d | `accepted`・`arriving`・`arrived` | `timer_fired(street_hail_check)` | それ以外（近い、位置が分からない） | 変わらない | 運用の指標に数える |
+| 24 | `arrived` | `mark_no_show` | `no_show_eligible` が過ぎ、ドライバーが乗車地の 200 m 以内 | `no_show` | 割り当てを解放、DT-TRIP-003 で無断キャンセルの料金 |
 | 25 | `arrived` | `mark_no_show` | それ以外 | 変わらない | 理由を返す |
 | 26 | 終端以外 | `system_cancel` | | `cancelled_by_system` | 割り当てがあれば解放、料金なし、与信の取り消し |
-| 27 | 何でも | `timer_fired(k)` | 設定した時の `trip_version` と今のバージョンが違う、または状態が k に関係しない | 変わらない | タイマーを `fired` にするだけ |
+| 26a | `cancelled_by_rider` | `timer_fired(fee_confirmation)` | | 変わらない | `trip_conflicts` に `fee_unconfirmed` で記録し、運用に知らせる（7.1 節） |
+| 27 | 何でも | `timer_fired(k)` | 状態が k に関係しない | 変わらない | タイマーを `fired` にするだけ |
 | 28 | 終端 | 何でも | | 変わらない | 遅れて届いたドライバーの操作は 8.4 節 |
 
+- 行 23 は欠番（行 22 にまとめた）。
+- **遅れて適用されるタイマーは、`pending` かどうかだけで見分ける（行 0）。** 乗車のバージョンで見分けると、オファーのたびにバージョンが進むので、`dispatch_deadline` が効かなくなる。状態や割り当ての ID で見分けると、前に探した時の期限が、探し直しを終わらせる。
 - `on_trip` の乗車は、乗客の取り消しで終えない。運用が `system_cancel` で終える（事故・トラブル）。
 - `completed` は乗車の終わりで、支払いの終わりではない。支払いの状態は Payments が持つ。
 - 迎車の間に、ドライバーが動かない・位置が途絶えるときの扱いは、状態を変えずに運用と安全の担当に知らせる（`safety-and-trust.md`）。
 - 到着・無断キャンセル（7.1 節）の位置の判定は、索引の `GetDriverLocation`（[geospatial-index.md](geospatial-index.md) の 6.5 節）で最新の位置を読んで行う。位置の Valkey の写しは持たない（geospatial-index の 5.4 節）。
-- 行 22 のとおり、流しの客を乗せるためのドライバーの取り消しを含め、理由が安全・迷惑行為でない取り消しは再配車に戻り、終端にならない。
+- 行 22 のとおり、流しの客を乗せるためのドライバーの取り消しを含め、理由が安全・迷惑行為でない取り消しは再配車に戻り、終端にならない。受諾から何分たっていても同じで、探す時間（3 分）と回数（10 回）は、その時から数え直す。
 
 ## 4. 割り当てと `assignment_epoch`（[ADR-0021](../decisions/0021-trip-transition-function-and-assignment-fencing.md)）
 
@@ -191,8 +200,8 @@ CREATE UNIQUE INDEX one_active_assignment_per_trip ON driver_assignments (trip_i
 
 **世代（`region_gen`）**（[ADR-0039](../decisions/0039-city-cells-and-osaka-warm-standby.md)）：
 
-- `region_gen` は、大阪への切り替え（と戻し）のたびに 1 上がる AppConfig の値である。Trips は、epoch を増やすトランザクションで今の `region_gen` を `driver_dispatch_state` と `driver_assignments` に書く。
-- epoch の比較と一致の検査は、つねに `(region_gen, assignment_epoch)` の辞書順で行う。切り替えで複製されなかった epoch の増分と同じ値が新しいリージョンで再び使われても、世代が違うので古い操作・古い提案と取り違えない。
+- `region_gen` は、大阪への切り替え（と戻し）のたびに 1 上がる AppConfig の値である。Trips は、epoch を増やすトランザクションで今の `region_gen` を `driver_dispatch_state` と `driver_assignments` に書く。乗車の行（`trips.region_gen`）には、遷移のたびに今の値を書く。
+- epoch の比較と一致の検査は、つねに `(region_gen, assignment_epoch)` の辞書順で行う。切り替えで複製されなかった epoch の増分と同じ値が新しいリージョンで再び使われても、世代が違うので古い操作・古い提案と取り違えない。乗車のバージョンも同じ理由で、`(region_gen, trip_version)` の辞書順で新しさを比べる（8.1 節）。
 - 切り替えの後、`driver_dispatch_state.region_gen` が今の世代より小さい行は、最初の epoch の操作（作成・解放・復元）のときに今の世代で書き直す。epoch の値はそのまま続けて増やす（0 に戻さない）。比較は `(region_gen, assignment_epoch)` の辞書順なので、戻しても戻さなくても正しさは同じである。戻さないのは、ログ・監査・再生で同じドライバーの epoch の値が世代をまたいで重複せず、読み違えを減らせるため（2026-09-28 に確定）。
 - 復元した割り当て（8.5 節）は、今の世代で epoch を 1 増やして結び直し、新しい `(region_gen, assignment_epoch)` をドライバーのアプリに返す。アプリは以後その組を付けて送る。
 
@@ -200,9 +209,9 @@ CREATE UNIQUE INDEX one_active_assignment_per_trip ON driver_assignments (trip_i
 
 1 つのトランザクションで、次をこの順に行う。
 
-1. 乗車の行を `FOR UPDATE` で取る。状態が `requested` で、提案の `trip_version` が今のバージョンと一致すること。
+1. 乗車の行を `FOR UPDATE` で取る。状態が `requested` で、乗車の世代が今の世代と同じで（古い世代の乗車は 8.5 節）、提案の `trip_version` が今のバージョンと一致すること。
 2. ドライバーの `driver_dispatch_state` を `FOR UPDATE` で取る。`(region_gen, assignment_epoch)` が提案の値と一致し、`active_assignment_id` が NULL であること。
-3. ドライバーが、この乗車で辞退・時間切れ・取り下げになっていないこと（`driver_assignments` の終わった行から求める）。
+3. ドライバーが、この乗車で辞退・時間切れ・取り下げになっておらず、受諾の後に取り消してもいないこと（`driver_assignments` の終わった行から求める）。
 4. 供給の条件（同じ Aurora の表を読む）：
    - ドライバーのセッションがオンラインで、`driver_session_id` が提案と一致する。
    - ドライバーと車両が有効（書類の期限の内、停止されていない）。
@@ -218,6 +227,7 @@ CREATE UNIQUE INDEX one_active_assignment_per_trip ON driver_assignments (trip_i
 
 - どの遷移も、**乗車の行 → ドライバーの `driver_dispatch_state` の行** の順でロックする。デッドロックを避けるため、逆の順は使わない。
 - 受諾の要求はドライバーから来るが、先に割り当てから `trip_id` を読み（ロックなし）、乗車の行からロックする。
+- `trip_timers` の行は、乗車の行をロックしてから読み書きする。タイマーを先にロックすると、ドライバーの応答と順序が逆になる。
 - 1 つのトランザクションで 2 つの乗車の行をロックしない。
 
 ### 4.5 一意性の検査（本番）
@@ -275,25 +285,30 @@ CREATE UNIQUE INDEX one_active_trip_per_rider ON trips (rider_id)
 ```sql
 trip_timers (id bigserial PRIMARY KEY,
              trip_id uuid NOT NULL,
-             kind,               -- 'authorization' | 'dispatch_deadline' | 'offer_delivery' | 'offer_expiry' | 'no_show_eligible' | 'fare_escalation'
+             kind,               -- 'authorization' | 'dispatch_deadline' | 'offer_delivery' | 'offer_expiry'
+                                 -- | 'no_show_eligible' | 'fare_escalation' | 'fee_confirmation'
+                                 -- | 'street_hail_check'
              due_at timestamptz NOT NULL,
-             set_at_version bigint NOT NULL,
+             set_at_version bigint NOT NULL, -- 調査のための記録。判定には使わない
              status,             -- 'pending' | 'fired' | 'cancelled'
              fired_at)
 CREATE INDEX trip_timers_due ON trip_timers (due_at) WHERE status = 'pending';
 ```
 
-| 種類 | 期限（既定） | 設定 | 時間切れの遷移 |
-| --- | --- | --- | --- |
-| `authorization` | 作成から 30 秒 | `payment_pending` | `payment_failed` |
-| `dispatch_deadline` | 与信の成功から 3 分。車内払い（与信なし）は作成から 3 分（[ADR-0004](../decisions/0004-batched-dispatch-and-offers.md)） | `requested` | `no_driver_found` |
-| `offer_delivery` | オファーから 5 秒 | `offered` | 受信の確認がなければ `requested`（`undelivered`） |
-| `offer_expiry` | オファーから 16.5 秒（アプリの表示は 15 秒、配信と送信の遅れの猶予 1.5 秒。[dispatch-and-matching.md](dispatch-and-matching.md) の 8.2 節） | `offered` | `requested`（割り当ての解放） |
-| `no_show_eligible` | 到着から 300 秒（事業者の規則） | `arrived` | 状態は変えない。ドライバーのアプリの「無断キャンセル」を押せるようにする事象を配る |
-| `fare_escalation` | `awaiting_fare` から 10 分、以後 1 時間ごと | `awaiting_fare` | 状態は変えない。運用に知らせる |
+| 種類 | 期限（既定） | 設定 | 取り消すとき | 時間切れの遷移 |
+| --- | --- | --- | --- | --- |
+| `authorization` | 作成から 30 秒 | `payment_pending` | `payment_pending` を出たとき | `payment_failed` |
+| `dispatch_deadline` | 与信の成功から 3 分。車内払い（与信なし）は作成から 3 分（[ADR-0004](../decisions/0004-batched-dispatch-and-offers.md)）。ドライバーの取り消しで配車に戻ったときは、その時から 3 分（行 22） | 探し始めるとき（行 3・4・5a・22） | 受諾か終端のとき。**`requested` と `offered` を行き来する間は、取り消しも置き直しもしない** | `no_driver_found` |
+| `offer_delivery` | オファーから 5 秒 | `offered` | 受信の確認があったときと、そのオファーが終わったとき | 受信の確認がなければ `requested`（`undelivered`） |
+| `offer_expiry` | オファーから 16.5 秒（アプリの表示は 15 秒、配信と送信の遅れの猶予 1.5 秒。[dispatch-and-matching.md](dispatch-and-matching.md) の 8.2 節） | `offered` | そのオファーが終わったとき（受諾を含む） | `requested`（割り当ての解放） |
+| `no_show_eligible` | 到着から 300 秒（事業者の規則） | `arrived` | `arrived` を出たとき | 状態は変えない。ドライバーのアプリの「無断キャンセル」を押せるようにする事象を配る |
+| `fare_escalation` | `awaiting_fare` から 10 分、以後 1 時間ごと | `awaiting_fare` | `awaiting_fare` を出たとき | 状態は変えない。運用に知らせる |
+| `fee_confirmation` | 乗客の取り消しから 1 時間（設計値） | `cancelled_by_rider` で、キャンセル料がかかるとき | `CANCEL_SEEN` が届いたときと、運用に回ったとき（8.4 節） | 状態は変えない。運用に知らせる |
+| `street_hail_check` | 問いがドライバーの端末に届いてから 60 秒 | 行 22a | 迎車を出たとき（乗車の開始、取り消し）と、乗客が「乗っている」と答えたとき（行 22b） | 行 22c・22d |
 
-- タイマーは、状態の遷移と同じトランザクションで入れる。状態が変わったら、同じトランザクションで古いタイマーを `cancelled` にする。
-- 処理のタスク（Trips のサービスの中、2 つ以上）は 200 ms ごとに、期限の来た行を `ORDER BY due_at LIMIT 200 FOR UPDATE SKIP LOCKED` で取り、1 行ずつ `apply(timer_fired)` を呼ぶ。行の処理は冪等（3.3 節の行 27）。
+- タイマーは、状態の遷移と同じトランザクションで入れ、表の「取り消すとき」に、同じトランザクションで `cancelled` にする。`requested`・`offered` の乗車には、`pending` の `dispatch_deadline` がいつもちょうど 1 つある（PROP-TRIP-008）。
+- 処理のタスク（Trips のサービスの中、2 つ以上）は 200 ms ごとに、期限の来た `pending` の行を `ORDER BY due_at LIMIT 200` で読み（ロックは取らない）、1 行ずつ `apply(timer_fired)` を呼ぶ。読んでから適用するまでに、ドライバーが答えることがある。そこで `apply` は、乗車の行をロックした後で、タイマーがまだ `pending` かを見る（3.3 節の行 0）。2 つのタスクが同じ行を読んでも、後のほうは何もしない。
+- 大阪への切り替えの後、世代の古い乗車のタイマーは、8.5 節の待ちが終わるまで読む対象から外す（読んで飛ばすだけでは、200 行の上限が古い行で埋まる）。待ちが終わったら、`dispatch_deadline` だけは `due_at` を待たずに読み、行 5a を適用する。
 - 遅れの予算：期限から遷移のコミットまで p99 1 秒。監視は「最古の `pending` の期限切れの行の経過時間」。5 秒を超えたら SEV2。
 - `fired`・`cancelled` の行は 7 日で消す。
 - オファーの時間切れの判定は、タイマーを待たずに `accept` の検査でも行う（`offer_expires_at` を過ぎた受諾は拒否）。タイマーの遅れで古い受諾が通らないようにする。
@@ -322,12 +337,17 @@ CREATE INDEX trip_timers_due ON trip_timers (due_at) WHERE status = 'pending';
 
 - 「約束の到着」は、受諾の時点で乗客に示した迎車の ETA（[eta-and-routing.md](eta-and-routing.md) の 4.2 節の `pickup_at_accept`）から求めた `promised_arrival_at`。
 - 200 m の判定は、Trips が索引の `GetDriverLocation(driver_id, trip_id)`（[geospatial-index.md](geospatial-index.md) の 6.5 節）で最新の位置を読んで行う。位置が 15 秒より古いときは、ドライバーのアプリが送った位置で判定し、その旨を記録する。
-- キャンセル料の請求は Payments が行う（[payments-and-payouts.md](payments-and-payouts.md) の 5.4 節）。料金の受け手が事業者かドライバーか、料金の法的な名目（運送約款の料金か）は、法務の確認待ち（L2・L8）。
+- **キャンセル料は、ドライバーのアプリの記録がそろってから請求する。** 通信が切れていたドライバーが、乗客より先に取り消していたり、もう乗客を乗せていたりすることがあるため。
+  1. 乗客が取り消した時に、上の表で額を求め、`trips.cancellation_fee_yen` に書く。0 円なら、これで決まる。料金がかかるなら、まだ請求せず、乗客には「確認中」と出す。
+  2. ドライバーのアプリは、取り消しを知ると `CANCEL_SEEN` を journal の最後に書く。journal は 1 件ずつ順に送る（8.3 節）ので、これが届けば、その前の操作はすべて届いている。
+  3. Trips は、`CANCEL_SEEN` を受けた時に額を確定し、`cancellation_fee_finalized_at` を入れ、`trip.cancellation_fee_finalized` を outbox に書く。その前に届いた操作によっては、額は 0 円になるか、運用が決める（8.4 節の行 3・3a）。
+  4. 1 時間たっても届かなければ、請求せずに運用へ回す（3.3 節の行 26a）。運用が決めた額も、同じ事象で Payments に伝える。
+- 請求は Payments が行う（[payments-and-payouts.md](payments-and-payouts.md) の 5.4 節）。無断キャンセルの操作は、つながっているときに journal の後で送るので、この確かめは要らない。料金の受け手が事業者かドライバーか、料金の法的な名目（運送約款の料金か）は、法務の確認待ち（L2・L8）。
 - 取り消しの多い乗客への警告や利用の停止は、`safety-and-trust.md` と `support-and-operations-tools.md` で扱う。
 
 ### 7.2 ドライバーの取り消し
 
-- 乗客に料金はかからない。乗車は再配車に戻る（3.3 節の行 22）。
+- 乗客に料金はかからない。乗車は再配車に戻る（3.3 節の行 22）。乗客の取り消しと入れ違ったときも、ドライバーが先なら料金はかからない（8.4 節の行 3a）。
 - 取り消しの回数は、ドライバーと事業者ごとに記録し、事業者の管理画面に出す。この基盤からドライバーへの罰則は付けない。ドライバーの管理は事業者の責任で、労働の位置づけ（L5）にも関わるため。
 
 ## 8. outbox と、通信が切れたときの継続（[ADR-0022](../decisions/0022-trip-outbox-and-offline-continuation.md)）
@@ -338,7 +358,8 @@ CREATE INDEX trip_timers_due ON trip_timers (due_at) WHERE status = 'pending';
 outbox_events (id bigserial PRIMARY KEY,
                aggregate_type,       -- 'trip' | 'driver_assignment'
                aggregate_id uuid,
-               event_type,           -- 'trip.state_changed' | 'driver.assignment_changed' | 'trip.fare_finalized' | ...
+               event_type,           -- 'trip.state_changed' | 'driver.assignment_changed' | 'trip.fare_finalized'
+                                     -- | 'trip.cancellation_fee_finalized' | ...
                payload bytea,        -- Protocol Buffers
                created_at, published_at)
 ```
@@ -347,13 +368,13 @@ outbox_events (id bigserial PRIMARY KEY,
 - 中継のタスク（2 つ以上）は、未配信の行を `ORDER BY id FOR UPDATE SKIP LOCKED` で取り、SNS の標準のトピック `trips-events` に書き、`published_at` を入れる。コミットの通知（`LISTEN/NOTIFY`）で起き、通知がなくても 50 ms ごとに見る。
 - SNS から、購読する側ごとの SQS に配る：索引（[geospatial-index.md](geospatial-index.md)）、配車、Payments、リアルタイムの配信、運賃の水準の集計、分析。
 - **届け方は少なくとも 1 回で、順序は保証しない。** 購読する側は、バージョンで古い事象を捨てる。
-  - `trip.state_changed`：`(trip_id, trip_version)`
+  - `trip.state_changed`：`(trip_id, region_gen, trip_version)`。大阪への切り替えで直近の遷移を失うと、同じ `trip_version` がもう一度、違う中身で使われる。世代を先に比べないと、アプリは新しい状態を古いとみなして捨てる
   - `driver.assignment_changed`：`(driver_id, region_gen, assignment_epoch, trip_version)` と、索引が使う `TripAssignState`（`NONE`・`OFFERED`・`ACCEPTED`・`ARRIVING`・`ARRIVED`・`ON_TRIP`）
 - 配信済みの行は 3 日で消す。未配信の最古の行の経過時間を監視する（2 秒を超えたら警告。NFR-008 の予算を食うため）。
 
 ### 8.2 乗車の要約
 
-- 乗車に関わるすべての応答と、リアルタイムの配信の事象に、署名つきの乗車の要約（`TripSnapshot`）を付ける。中身は `trip_id`、`trip_version`、状態、`assignment_id`・`region_gen`・`assignment_epoch`、乗客と事業者とドライバーの ID、価格の群、見積もりの総額（事前確定なら）、乗車地・降車地（`street` に丸めた値）、発行の時刻。
+- 乗車に関わるすべての応答と、リアルタイムの配信の事象に、署名つきの乗車の要約（`TripSnapshot`）を付ける。中身は `trip_id`、乗車の世代（`trip_region_gen`）と `trip_version`、状態、`assignment_id`・`region_gen`・`assignment_epoch`、乗客と事業者とドライバーの ID、`service_request`・`product_code`・`party_size`・`fare_type`・`payment_mode`、価格の群、見積もりの総額（事前確定なら）、乗車地・降車地（`street` に丸めた値）、発行の時刻。
 - 署名は Ed25519。鍵は KMS で作り、Trips のサービスだけが署名できる。鍵の交代は `security.md` で扱う。
 - アプリは最新の要約を端末に残す。障害の後の復元（8.5 節）に使う。
 
@@ -368,7 +389,7 @@ message TripCommand {
   string assignment_id = 3;
   uint64 assignment_epoch = 4;
   uint64 region_gen = 13;           // 割り当ての世代（ADR-0039）
-  CommandType type = 5;             // ARRIVE / START_TRIP / SEGMENT_SPLIT / END_TRIP / DRIVER_CANCEL / MARK_NO_SHOW ...
+  CommandType type = 5;             // ARRIVE / START_TRIP / SEGMENT_SPLIT / END_TRIP / DRIVER_CANCEL / MARK_NO_SHOW / CANCEL_SEEN ...
   uint32 journal_seq = 6;           // 乗車の中で単調に増える
   string driver_session_id = 7;
   uint64 occurred_elapsed_ms = 8;   // セッションの単調時計（location-ingestion の 4.3 節）
@@ -384,6 +405,7 @@ message TripCommand {
 | 到着・乗車の開始・区間の分割・降車 | はい | 目の前の乗客を待たせない。運賃は事前確定の額かメーターの額で、端末が知っている |
 | 無断キャンセル | いいえ | 待ちの時間と位置をサーバーで確かめ、料金が生じるため |
 | ドライバーの取り消し | 記録はできるが、つながるまで確定しない | 再配車はサーバーが行う |
+| 乗客の取り消しを知った印（`CANCEL_SEEN`） | アプリが自動で書く | これより前の操作がすべて届いたことを、サーバーが知るため（7.1 節） |
 
 - サーバーは、発生の時刻を `anchor_server_time + (occurred_elapsed_ms − anchor_elapsed_ms)` で求める（出庫の時の基準点。[location-ingestion.md](location-ingestion.md) の 4.3 節と、[supply-and-operators.md](supply-and-operators.md) の `driver_sessions`）。受信の時刻より 2 秒以上未来、または前の遷移より前なら、発生の時刻を受信の時刻に置き換え、その旨を記録する。
 - 乗車の記録（`trip_events`）には、発生の時刻と記録の時刻の両方を残す。運賃の時間帯の判定（深夜）と、事業者の日報には発生の時刻を使う。
@@ -395,8 +417,10 @@ message TripCommand {
 | --- | --- | --- | --- |
 | 1 | 操作の前の状態（例：`arrived` に `START_TRIP`） | - | 通常どおり適用し、発生の時刻で記録 |
 | 2 | すでに先の状態（例：`on_trip` に `ARRIVE`） | - | 何もしない（成功として返す） |
-| 3 | `cancelled_by_rider`・`cancelled_by_system` | `START_TRIP`・`END_TRIP` | 状態は変えない。`trip_conflicts` に記録し、運用の確認に回す。キャンセル料の請求を保留する |
-| 4 | `no_driver_found` | 同上 | 同上 |
+| 3 | `cancelled_by_rider`・`cancelled_by_system` | `START_TRIP`・`END_TRIP` | 状態は変えない。`trip_conflicts` に記録し、運用の確認に回す。キャンセル料は運用が決める（自動では請求しない） |
+| 3a | `cancelled_by_rider` | `DRIVER_CANCEL` | 状態は変えない。発生の時刻（8.3 節の置き換えの前の値）が乗客の取り消しより前なら、キャンセル料を 0 円にする。後なら変えない |
+| 3b | `cancelled_by_rider` | `CANCEL_SEEN` | 状態は変えない。先に運用へ回っていなければ、キャンセル料を確定する（7.1 節） |
+| 4 | `no_driver_found` | `START_TRIP`・`END_TRIP` | 3 と同じ |
 | 5 | `completed` | `END_TRIP`（同じ額） | 何もしない |
 | 6 | `completed` | `END_TRIP`（違う額） | `trip_conflicts` に記録し、運用の確認に回す |
 | 7 | 割り当てが解放済み（epoch が違う） | 何でも | 3 と同じ |
@@ -406,13 +430,23 @@ message TripCommand {
 
 ### 8.5 障害の後の復元
 
-- リージョンの障害で大阪へ切り替えると、直近（RPO 1 分以内、NFR-007）のコミットが失われうる。
-- 復元：ドライバーのアプリは、つながった先のサーバーに最新の `TripSnapshot` と、要約より後の journal を送る。
-  - 乗車の行があり、バージョンが要約より古い：journal を 8.3 節のとおりに適用する。足りない遷移（要約にあって DB にない）は、要約の署名を確かめてから、`restored` の印を付けて記録する。
-  - 乗車の行がない：要約の署名を確かめ、`restored` の印を付けて乗車と割り当てを作り直す。与信は Payments が PSP に照会して結び直す（[payments-and-payouts.md](payments-and-payouts.md) の 9 節）。
-  - どちらの場合も、割り当ては今の `region_gen` で epoch を 1 増やして結び直し（4.2 節）、新しい `(region_gen, assignment_epoch)` を応答で返す。要約の古い世代の epoch を持つ操作は、以後すべて拒否される。
-  - 結び直すドライバーに、今の世代で別の有効な割り当てがあれば（切り替えの後に新しいオファーを受けた）、部分一意索引で結び直しが失敗する。その乗車は `trip_conflicts` に記録し、運用が確かめる（二重の割り当てを作らない）。
-- 復元した乗車は、すべて運用の確認の一覧に出す。
+- リージョンの障害で大阪へ切り替えると、直近（RPO 1 分以内、NFR-007）のコミットが失われうる。切り替えには最大 30 分かかるので、大阪の DB に残ったオファーと配車の期限は、どれも過ぎている。その間も、ドライバーは乗客へ向かい、乗客を運んでいる。
+- **待ち**：大阪の DB では配車の途中に見える乗車に、もう受諾したドライバーがいるかもしれない。そこで、入口を大阪へ向けてから 3 分（終わりの時刻は AppConfig の `restore_until`。空の間は待ち続ける）は、ドライバーの端末がつながり直すのを待つ。3 分は、DNS の TTL 60 秒と再接続の待ち（最大 30 秒）に余裕を足した設計値で、**未検証**（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B）。
+  - 待ちの間は、世代の古い乗車への提案を受けず（4.3 節の 1。配車も、今の世代の `requested` だけを読む）、そのタイマーも動かさない（6 節）。新しい依頼は、待ちが終わってから受け付ける。乗客の取り消しは受け付ける。
+  - 待ちが終わっても `requested`・`offered` のままの乗車は、過ぎた期限で終わらせず、配車を最初からやり直す（3.3 節の行 5a）。
+  - 失ったコミットのない切り替え（switchover）と戻しでは、待ちを 0 にする。
+- **復元**：ドライバーのアプリは、つながった先のサーバーに最新の `TripSnapshot` と、要約より後の journal を送る。サーバーは要約の署名を確かめ、次の表（DT-TRIP-005）の最初に一致した行を使う。待ちの後に戻った端末にも、同じ表を使う。
+
+| # | 大阪の DB の乗車 | 結果 |
+| --- | --- | --- |
+| 1 | 要約と同じ世代で、`trip_version` が要約と同じか大きい | 失った遷移はない。journal を 8.3・8.4 節のとおりに適用する |
+| 2 | 行がなく、乗客に別の有効な乗車もない | 乗車と割り当てを、`restored` の印を付けて作り直し、journal を適用する。与信は Payments が PSP に照会して結び直す（[payments-and-payouts.md](payments-and-payouts.md) の 9 節） |
+| 3 | 終端でなく、別のドライバーの割り当てもない | 要約にあって DB にない遷移を、`restored` の印を付けて記録し、journal を適用する |
+| 4 | それ以外（終わっている、別のドライバーに渡っている、行がなく乗客が頼み直している） | 状態は変えない。`trip_conflicts` に `restore_conflict` で記録し、「この乗車は終わった」と返す。アプリは、乗客を乗せる前なら迎車をやめて空車に戻る。乗せた後（journal か要約に `START_TRIP` がある）なら運び続け、もう 1 台の車をどうするかと運賃は、運用が決める |
+
+- 行 2・3 では、割り当てを今の `region_gen` で epoch を 1 増やして結び直し（4.2 節）、新しい `(region_gen, assignment_epoch)` を応答で返す。要約の古い世代の epoch を持つ操作は、以後すべて拒否される。
+- 結び直すドライバーに、今の世代で別の有効な割り当てがあれば（切り替えの後に新しいオファーを受けた）、部分一意索引で結び直しが失敗する。行 4 と同じに扱う（二重の割り当てを作らない）。
+- 復元した乗車と `restore_conflict` は、すべて運用の確認の一覧に出す。
 - 乗客のアプリも要約を持つが、復元には使わない（乗客は乗車を進める操作をしないため）。乗客のアプリは、つながったら今の状態を読み直す。
 
 ## 9. 障害のときの振る舞い
@@ -424,7 +458,7 @@ message TripCommand {
 | SQS の購読する側が遅れる | バージョンで古い事象を捨てるので、追いついた後の結果は同じ |
 | タイマーの処理が止まる | 監視で SEV2。オファーは `accept` の検査で守られるが、再配車が遅れる |
 | 配車が止まる | `requested` の乗車は `dispatch_deadline` で `no_driver_found` になり、与信を取り消す |
-| Payments が遅い | `payment_pending` が 30 秒で `payment_failed` になる。乗客のアプリは再試行を促す（同じ見積もりで、新しい `client_request_id`） |
+| Payments が遅い | `payment_pending` が 30 秒で `payment_failed` になる。乗客のアプリは再試行を促す（同じ見積もりで、新しい `client_request_id`）。後から与信が取れていたと分かれば、Payments が取り消す |
 
 ## 10. セキュリティ
 
@@ -437,7 +471,7 @@ message TripCommand {
 
 ### 11.1 決定表
 
-- DT-TRIP-001（遷移の表）、DT-TRIP-002（乗客の取り消し）、DT-TRIP-003（無断キャンセル）、DT-TRIP-004（遅れて届いた操作）を、`spec.md` から読む表駆動テストにする。
+- DT-TRIP-001（遷移の表）、DT-TRIP-002（乗客の取り消し）、DT-TRIP-003（無断キャンセル）、DT-TRIP-004（遅れて届いた操作）、DT-TRIP-005（切り替えの後の復元）を、`spec.md` から読む表駆動テストにする。
 - 否定の表：3.3 節にない（状態、事象）の組をすべて作り、すべて拒否され、DB が変わらないことを確かめる。
 
 ### 11.2 性質ベーステスト（fast-check、DB は Testcontainers の PostgreSQL）
@@ -449,13 +483,16 @@ message TripCommand {
 - **PROP-TRIP-005（索引の収束）**：outbox の `driver.assignment_changed` を任意の順序・重複で索引の規則（辞書順で新しいものだけ）に適用した結果は、DB の最後の割り当ての状態と一致する。
 - **PROP-TRIP-006（通信の切断）**：ドライバーの journal を任意の位置で切り、任意の遅れで送り直しても、乗客の取り消しがない列では、最後の状態と各遷移の発生の時刻は、切らない場合と同じ。
 - **PROP-TRIP-007（乗客ごとの有効な乗車）**：任意の並行の作成の要求で、乗客ごとの有効な乗車は高々 1 つ。
+- **PROP-TRIP-008（探し続ける）**：任意の事象の列（前のオファーのタイマーが、次のオファーの後に適用される列と、受諾から 3 分を過ぎたドライバーの取り消しを含む）の後で、`requested`・`offered` の乗車には `pending` の `dispatch_deadline` がちょうど 1 つある。オファーを終わらせるタイマーはそのオファーのもの、探すのを終わらせるタイマーはその探し始めのものだけである。
+- **PROP-TRIP-009（切り替えの後の 1 台）**：失う遷移の数と、端末が戻る時刻をどう変えても、待ちの内に戻ったドライバーは乗車を続け、待ちの後に戻ったドライバーと別の車が、同じ乗客へ同時に向かい続けない。
+- **PROP-TRIP-010（キャンセル料）**：ドライバーの journal をどこで切り、どれだけ遅らせても、ドライバーが先に取り消した乗車と、もう乗客を乗せていた乗車で、キャンセル料を自動で請求しない。
 
 ### 11.3 障害注入
 
 - 遷移のトランザクションの途中で接続を切り、同じ `command_id` の送り直しで二重の遷移が起きない。
 - Aurora のフェイルオーバーの間に、オファーの時間切れと受諾を重ねる。
 - 中継のタスクを止めて再開し、索引が追いつくまでの時間を測る。
-- 大阪への切り替えの訓練で、直近の遷移を失わせ、journal と要約で復元できることを確かめる。
+- 大阪への切り替えの訓練で、直近の遷移を失わせ、journal と要約で復元できることを確かめる。待ちの間に戻る端末と、待ちの後に戻る端末の両方で行う。
 
 ## 12. Story の候補
 
@@ -463,11 +500,11 @@ message TripCommand {
 | --- | --- | --- |
 | E6 | `trip-state-machine-core` | 3 節の状態と遷移の表、`decide` と `apply`、`trip_events`、冪等（DT-TRIP-001、PROP-TRIP-003・004） |
 | E6 | `assignment-fencing` | 4 節の表と部分一意索引、epoch、提案の検査、ロックの順序（PROP-TRIP-001・002） |
-| E6 | `trip-timers` | 6 節の表と処理、遅れの監視 |
+| E6 | `trip-timers` | 6 節の表と処理、取り消し、遅れの監視（PROP-TRIP-008） |
 | E6 | `trip-outbox-relay` | 8.1 節、SNS・SQS、バージョンによる捨て方（PROP-TRIP-005）。E3 の索引と一緒に |
-| E6 | `rider-cancellation-and-no-show` | 7 節（DT-TRIP-002・003）。料金の請求は E8 |
-| E6 | `driver-journal-and-replay` | 8.3・8.4 節（DT-TRIP-004、PROP-TRIP-006）。E9 と一緒に |
-| E6 | `trip-snapshot-and-restore` | 8.2・8.5 節の要約の署名と復元。E12 の大阪の訓練（`dr-drill`）で確かめる |
+| E6 | `rider-cancellation-and-no-show` | 7 節（DT-TRIP-002・003）。`CANCEL_SEEN` による確定は `driver-journal-and-replay` と一緒に。料金の請求は E8 |
+| E6 | `driver-journal-and-replay` | 8.3・8.4 節（DT-TRIP-004、PROP-TRIP-006・010）。E9 と一緒に |
+| E6 | `trip-snapshot-and-restore` | 8.2・8.5 節の要約の署名と復元（DT-TRIP-005、PROP-TRIP-009）。E12 の大阪の訓練（`dr-drill`）で確かめる |
 | E6 | `single-assignment-monitor` | 4.5 節の 1 分ごとの検査と SEV1 |
 | E6 | `region-gen-assignment-compare` | 4.2 節の `(region_gen, assignment_epoch)` の比較（Trips・索引・アプリのベクター。infrastructure の Story と同じ） |
 | E6 | `propose-eligibility-recheck` | 4.3 節の提案の時の条件の確かめ直しと `NOT_ELIGIBLE`、共通の決定表のベクター（dispatch の `dispatch-eligibility` と一緒に） |
@@ -500,6 +537,7 @@ message TripCommand {
 | --- | --- |
 | キャンセル料の受け手と名目（L2・L8） | E6 の着手の前に法務が確認する |
 | 迎車の途中でドライバーが止まったときに、自動で再配車するか | 実績（止まった時間の分布）を見て E6 の後に決める |
+| 切り替えの後に、端末を待つ時間（3 分） | 大阪の訓練（`dr-drill`）で、端末がつながり直すまでの時間を測って決める |
 | S3 の規模での Trips の DB の分け方（都市ごと） | infrastructure・capacity で決める |
 | 予約の配車の状態（`scheduled`） | 予約の Epic で。[ADR-0003](../decisions/0003-trip-state-and-single-assignment.md) のとおり、長い流れは Temporal を検討する |
 
@@ -526,7 +564,7 @@ message TripCommand {
 
 | 置き場所 | 中身 |
 | --- | --- |
-| Aurora `trips` | `id`（UUID v7）、`city_id`、`rider_id`、`client_request_id`、`state`、`version`、`service_request`（`taxi`・`taxi_or_rideshare`・`rideshare`）、`pricing_group_id`、`fare_quote_id`、`fare_type`、乗車地・降車地（乗客が確かめたピンだけ：`pickup_pin`・`dropoff_pin`（`lat_e7`・`lng_e7`、`origin=rider_confirmed_pin`）、`pickup_point_id`、乗降の地点を含む区域の `pickup_area_ids`・`dropoff_area_ids`（`service_areas.area_id` とバージョン）。提供者の内容（`place_ref`、提供者の表示の名前・座標）は `trips` に置かず、提供者ごとの保存の期限を持つ `trip_place_refs`（[maps-and-geodata.md](maps-and-geodata.md) の 7.3 節、[ADR-0034](../decisions/0034-geocoding-provider-and-pickup-points.md)）に置く）、`rideshare_consented_at`、`upfront_notice_version`・`upfront_consented_at`、`payment_mode`、`payment_id`、`current_assignment_id`、各時刻、`terminal_reason`、`final_fare_yen`。一意：`(rider_id, client_request_id)`、5.3 節の部分一意索引 |
+| Aurora `trips` | `id`（UUID v7）、`city_id`、`rider_id`、`client_request_id`、`state`、`version`、`region_gen`、`service_request`（`taxi`・`taxi_or_rideshare`・`rideshare`）、`pricing_group_id`、`fare_quote_id`、`fare_type`、乗車地・降車地（乗客が確かめたピンだけ：`pickup_pin`・`dropoff_pin`（`lat_e7`・`lng_e7`、`origin=rider_confirmed_pin`）、`pickup_point_id`、乗降の地点を含む区域の `pickup_area_ids`・`dropoff_area_ids`（`service_areas.area_id` とバージョン）。提供者の内容（`place_ref`、提供者の表示の名前・座標）は `trips` に置かず、提供者ごとの保存の期限を持つ `trip_place_refs`（[maps-and-geodata.md](maps-and-geodata.md) の 7.3 節、[ADR-0034](../decisions/0034-geocoding-provider-and-pickup-points.md)）に置く）、`rideshare_consented_at`、`upfront_notice_version`・`upfront_consented_at`、`payment_mode`、`payment_id`、`current_assignment_id`、各時刻、`terminal_reason`、`final_fare_yen`。一意：`(rider_id, client_request_id)`、5.3 節の部分一意索引 |
 | Aurora `driver_dispatch_state`、`driver_assignments` | 4.1 節 |
 | Aurora `trip_segments`（`trip_id`、`segment_no`、`fare_type`、開始・終了の時刻と位置） | 3.3 節の行 15 |
 | Aurora `trip_events`（`trip_id`、`version`、`from_state`、`to_state`、`event_type`、`actor`、`occurred_at`、`recorded_at`、`command_id`、`restored`） | 追記のみ。月ごとのパーティション |

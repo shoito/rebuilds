@@ -226,11 +226,11 @@ base のブランチごとのキュー。単一ライターのリースを持つ
 | `repo_id` | bigint | NO | | |
 | `base_ref` | text | NO | | |
 | `pull_request_id` | bigint | NO | | |
-| `head_sha` | bytea | NO | | 入れた時点の head |
+| `head_sha` | bytea | NO | | 入れた時点の head。取り込む直前に Git の head と比べる |
 | `position` | bigint | NO | | 先入れ先出しの順 |
 | `group_id` | bigint | YES | | いま属すグループ |
 | `state` | text | NO | `'queued'` | `queued`・`in_group`・`merged`・`dequeued` |
-| `dequeue_reason` | text | YES | | `failed`・`manual`・`conflict`・`base_changed`・`timeout` |
+| `dequeue_reason` | text | YES | | `failed`・`manual`・`conflict`・`base_changed`・`head_changed`・`timeout` |
 | `enqueued_by_id` | bigint | NO | | |
 | `enqueued_at` | timestamptz | NO | now() | |
 | `finished_at` | timestamptz | YES | | |

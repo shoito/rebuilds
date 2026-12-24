@@ -161,7 +161,7 @@ erDiagram
 | `domain_capture` | `text` | NO | `'off'` | `off` / `invite_only` / `auto`（確かめたドメインの新しい登録者を入れるか） |
 | `timezone` | `text` | NO | `'Asia/Tokyo'` | IANA の名前。利用の集計の日付に使う（[data-model.md](../data-model.md) の 11.2 節の 12） |
 | `contracted` | `boolean` | NO | `false` | 契約のある組織か。偽なら同時の会議 1 つ・1 会議 100 人・1 回 60 分（[security.md](../security.md) の 8.1 節） |
-| `status` | `text` | NO | `'active'` | `active` / `suspended`（運営が停止）/ `deleting`（削除の猶予中） |
+| `status` | `text` | NO | `'active'` | `active` / `deleting`（削除の猶予中）。運営の停止は書かない（[safety.md](safety.md) の `operator_stops`） |
 | `deleted_at` | `timestamptz` | YES | | `owner` が削除した時刻 |
 | `purge_after` | `timestamptz` | YES | | `deleted_at + 30 日`。これを過ぎたら全行を消す |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
@@ -170,7 +170,7 @@ erDiagram
 - 外部キー：`(org_id, owner_user_id)` → `app.users`（`DEFERRABLE INITIALLY DEFERRED`。作成の順のため）。`global` から `app` への外部キーはこれだけの例外で、同じ組織の行を指す。
 - CHECK：`status = 'deleting'` と `deleted_at IS NOT NULL AND purge_after IS NOT NULL` は同値。
 - 索引：主キー、`(purge_after) WHERE status = 'deleting'`（削除のジョブ）。
-- 書く主体：API（`owner` の操作、管理の画面）、`ts_operator`（停止）。
+- 書く主体：API（`owner` の操作、管理の画面）。
 - 削除：論理削除。`purge_after` を過ぎたら、テナントの全表と S3 を消し、この行を消す。消したことは `platform_audit_events`。
 - S1 の規模：約 2 万行。
 
@@ -210,7 +210,7 @@ Better Auth の `user`。ログインの主体。`app.users` と同じ ID で 1 
 | `email` | `text` | YES | | 正規化した小文字。削除で NULL |
 | `email_verified` | `boolean` | NO | `false` | |
 | `name` | `text` | YES | | Better Auth が求める表示の名前。組織の中の表示は `users.display_name` |
-| `disabled_at` | `timestamptz` | YES | | `users.status` が `suspended`・`deleted` になったら同じトランザクションで設定する。ログインを拒否する |
+| `disabled_at` | `timestamptz` | YES | | `users.status` が `suspended`・`deleted` になったら同じトランザクションで設定する。ログインを拒否する。運営の停止はここへ写さず、`operator_stops` を見る |
 | `deleted_at` | `timestamptz` | YES | | |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
 
@@ -239,7 +239,7 @@ Better Auth の `account`。外部の IdP（Google、Microsoft、組織の SSO�
 - 主キー：`(id)`。一意：`UNIQUE (provider_id, account_id)`。
 - 索引：`(user_id)`。
 - 既存のユーザーを SSO の身元に結び付けるのは、組織がメールのドメインを確かめている場合だけ（[accounts-and-admin.md](../accounts-and-admin.md) の 4.2 節）。
-- 削除：ユーザーの削除で物理削除。
+- 削除：ユーザーの削除で物理削除。`admin` が削除した人の `sso:` の行だけは、トークンを消して残す。次のログインで、同じ人だと分かるようにするためである（[accounts-and-admin.md](../accounts-and-admin.md) の 3.4 節）。
 - S1 の規模：約 60 万行。
 
 ### sessions
@@ -334,19 +334,18 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 | `display_name` | `text` | NO | | 64 文字まで。削除で「削除されたユーザー」 |
 | `role` | `text` | NO | `'member'` | `owner` / `admin` / `member` |
 | `group_id` | `uuid` | YES | | S1 は 0 か 1 つのグループ |
-| `status` | `text` | NO | `'active'` | `active` / `suspended` / `deleted` |
-| `suspended_reason` | `text` | YES | | `admin` / `trust_safety` |
-| `hosting_suspended_until` | `timestamptz` | YES | | Trust & Safety による主催の停止（[meeting-security.md](../meeting-security.md) の 6.3 節） |
+| `status` | `text` | NO | `'active'` | `active` / `suspended`（組織の `admin` が停止）/ `deleted`。運営の停止と主催の停止は書かない（[safety.md](safety.md) の `operator_stops`） |
 | `timezone` | `text` | NO | `'Asia/Tokyo'` | IANA の名前 |
+| `removed_email_hmac` | `bytea` | YES | | `admin` が削除した人のメールアドレスの HMAC。JIT と `domain_capture` で作り直さないために残す（[accounts-and-admin.md](../accounts-and-admin.md) の 3.4 節）。招待を受けたら NULL |
 | `deleted_at` | `timestamptz` | YES | | |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(org_id, user_id)`。
 - 一意：`UNIQUE (org_id, email) WHERE status <> 'deleted'`、`UNIQUE (org_id) WHERE role = 'owner' AND status <> 'deleted'`（I-20）。
 - 外部キー：`(org_id, group_id)` → `groups`。`user_id` → `global.auth_users.id`。
-- CHECK：`role IN (...)`、`status IN (...)`、`status = 'deleted'` と `deleted_at IS NOT NULL` は同値。
-- 索引：主キー、`(org_id, lower(display_name))`（管理の画面の検索）、`(org_id, group_id)`（グループの設定の解決と一覧）。
-- 書く主体：`identity` のモジュール（作成・移動）、API（管理の操作）、`ts_operator`（停止）。変更は `admin_audit_events`、停止は `platform_audit_events` にも。
+- CHECK：`role IN (...)`、`status IN (...)`、`status = 'deleted'` と `deleted_at IS NOT NULL` は同値、`removed_email_hmac` があるのは `deleted` だけ。
+- 索引：主キー、`(org_id, lower(display_name))`（管理の画面の検索）、`(org_id, group_id)`（グループの設定の解決と一覧）、`(org_id, removed_email_hmac)`（NULL を除く。削除した人の引き当て）。
+- 書く主体：`identity` のモジュール（作成・移動）、API（管理の操作）。変更は `admin_audit_events`。
 - 削除：論理削除。行を残して、`email` を NULL、`display_name` を置き換える。会議と録画は、指定した別のユーザーに移すか消す（[accounts-and-admin.md](../accounts-and-admin.md) の 8 節）。
 - 組織を移る（招待を受けて別の組織へ）：元の行を `deleted` にし、新しい組織に同じ `user_id` で行を作る。`auth_users.org_id` を更新する。元の組織の会議と録画は、元の組織の `owner` に移す。
 - S1 の規模：約 50 万行。

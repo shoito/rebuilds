@@ -30,7 +30,7 @@ date: 2026-11-15
 - 中の価格：`mid = floor(mid_ex × w ＋ mid_ref × (1 − w))`。`w` は 1/100 の整数（既定 50）。`mid_ref` は新しい提供者の値の平均。
 - スプレッド：`s_side = base + min(2 × σ10, 300) + inv_side`（bp）。`base` は BTC 100、ETH 150。`σ10` は参照の価格の 1 秒ごとの変化の直近 5 分から作る 10 秒の変動（整数の平方根）。`inv_side` は [ADR-0025](0025-brokerage-inventory-target-and-replenishment.md) で決める。
 - 価格：買いは切り上げ、売りは切り捨て（円）。上限 500 bp を超えた向きは提示を止める。
-- 止める条件（決定表 DT-BRK-1）：
+- 止める条件（決定表 DT-BRK-001）：
 
 | # | 条件 | 理由のコード |
 | --- | --- | --- |
@@ -64,6 +64,6 @@ date: 2026-11-15
 
 ## Confirmation
 
-- 表駆動のテスト：DT-BRK-1 の全行、DT-BRK-3（式の入力と期待する価格）。
-- 性質（PROP-BRK-4）：買いの価格 ≥ `mid` ≥ 売りの価格。
+- 表駆動のテスト：DT-BRK-001 の全行、DT-BRK-003（式の入力と期待する価格）。
+- 性質（PROP-BRK-004）：買いの価格 ≥ `mid` ≥ 売りの価格。
 - lint：`packages/brokerage` で浮動小数点の型と `Math.round` を禁止する。

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>なぜタイムアウトした決済を失敗と言わないのか | rebuilds</title>
+<meta name="description" content="通信の切れ目を動かして、2 回払わせてください。決済の設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="なぜタイムアウトした決済を失敗と言わないのか">
+<meta property="og:description" content="通信の切れ目を動かして、2 回払わせてください。決済の設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/stripe/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/stripe/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  --ink: #1b2430; --muted: #566170; --line: #d9dfe7; --grid: #eaeef3; --paper: #fff;
+  --navy: #1f4e8c; --red: #b3261e; --red-soft: #fdeceb; --green: #23694a; --green-soft: #eaf5ef; --dark: #2b3340;
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.8 var(--font); overflow-wrap: anywhere; }
+a { color: var(--navy); }
+.top { display: flex; gap: 10px; align-items: center; padding: 10px 16px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.top a { font-weight: 700; text-decoration: none; }
+main { max-width: 760px; margin: 0 auto; padding: 0 16px 64px; }
+h1 { font-size: clamp(25px, 6.6vw, 38px); line-height: 1.35; margin: 22px 0 8px; word-break: auto-phrase; text-wrap: balance; }
+.lead { margin: 0 0 16px; }
+h2 { font-size: 20px; line-height: 1.5; margin: 0; }
+section + section { margin-top: 56px; }
+section > h2 { margin-bottom: 8px; }
+
+#name { font-size: 18px; margin-top: 10px; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.tabs button { height: 36px; padding: 0; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.tabs button[aria-current="step"] { color: #fff; background: var(--ink); border-color: var(--ink); }
+#text { margin: 2px 0 8px; font-size: 15px; line-height: 1.7; }
+
+.dia { position: relative; height: 210px; margin: 0 -4px 10px; }
+.dia svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dia input { position: absolute; z-index: 2; height: 44px; margin: 0; padding: 0; appearance: none; background: none; cursor: grab; touch-action: pan-y; outline: none; }
+.dia input:active { cursor: grabbing; }
+.dia input::-webkit-slider-runnable-track { height: 44px; background: none; }
+.dia input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: 44px; background: none; border: 0; }
+.dia input::-moz-range-track { height: 44px; background: none; }
+.dia input::-moz-range-thumb { width: var(--thumb); height: 44px; background: none; border: 0; border-radius: 0; }
+#cut:focus-visible ~ svg .h-cut .body, #stop:focus-visible ~ svg .h-stop .body, #cancel:focus-visible ~ svg .h-cancel .body { stroke: #f0a500; stroke-width: 3; }
+.dia text { font-family: var(--font); }
+
+.ends { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ends h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 700; }
+.ends ul { display: grid; align-content: start; gap: 5px; margin: 0; padding: 0; list-style: none; min-height: 96px; }
+.ends li { display: flex; justify-content: space-between; gap: 6px; padding: 4px 9px; font-size: 13.5px; line-height: 1.5; background: #f1f4f8; border-radius: 6px; }
+.ends li b { flex: none; font-variant-numeric: tabular-nums; }
+.ends li.old { background: none; color: var(--muted); }
+.ends li.lost { color: var(--red); background: var(--red-soft); }
+
+.verdict { margin: 0 0 12px; padding: 9px 12px; font-weight: 700; line-height: 1.6; border-radius: 4px; color: var(--green); background: var(--green-soft); }
+.verdict.ng { color: var(--red); background: var(--red-soft); }
+.why { margin: 10px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.actions button { flex: 1 1 200px; min-height: 48px; padding: 8px 14px; font: inherit; font-weight: 700; line-height: 1.4; color: var(--ink); background: #fff; border: 1px solid var(--ink); border-radius: 4px; cursor: pointer; }
+.actions .go { color: #fff; background: var(--navy); border-color: var(--navy); }
+.actions button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid #f0a500; outline-offset: 2px; }
+
+.found { margin: 16px 0 0; padding: 12px 14px; background: #f4f6f9; border-radius: 4px; }
+
+.grid { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.grid th, .grid td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: center; }
+.grid thead th { border-top: 0; font-size: 13px; color: var(--muted); }
+.grid tbody th { text-align: left; font-weight: 400; }
+.grid .o { color: var(--green); font-weight: 700; }
+.grid .x { color: var(--red); font-weight: 700; }
+.grid td svg { display: block; width: 100%; height: 14px; }
+.grid th[scope="row"] { white-space: nowrap; }
+.small { font-size: 14px; color: var(--muted); }
+ul.plain { padding-left: 1.3em; }
+@media (min-width: 700px) {
+  .ends li { font-size: 15px; }
+  .grid { font-size: 15px; }
+}
+</style>
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Stripe</span></header>
+<main>
+  <h1>なぜタイムアウトした決済を失敗と言わないのか</h1>
+  <p class="lead">8,000 円のチケットを、カードで 1 枚買います。<strong>黒い「通信の切れ目」を左右に動かして、2 回払わせてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <div class="tabs" role="group" aria-label="工夫を選ぶ"></div>
+    <h2 id="name"></h2>
+    <p id="text"></p>
+    <div class="dia">
+      <input id="cancel" type="range" min="0" step="0.5">
+      <input id="stop" type="range" min="0" step="0.5">
+      <input id="cut" type="range" min="0" step="0.5">
+      <svg aria-hidden="true"></svg>
+    </div>
+    <p class="verdict" id="verdict" role="status"></p>
+    <div class="ends">
+      <div><h3>客の画面に出たこと</h3><ul id="said"></ul></div>
+      <div><h3>カードの明細</h3><ul id="bill"></ul></div>
+    </div>
+    <p class="why" id="why" hidden></p>
+    <div class="actions">
+      <button id="sweep">全部の位置を試す</button>
+      <button id="next"></button>
+    </div>
+    <noscript><p>図と計算を動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#unknown-recovery">Stripe の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>工夫を足すと、失敗する場所が減る</h2>
+    <p>帯は、上の図で動かすものの位置です。赤い所に来ると、画面と明細が食い違います。</p>
+    <table class="grid">
+      <thead><tr><th></th><th>通信が<br>切れる</th><th>サーバーが<br>止まる</th><th>取り消しを<br>押す</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="found"><strong>決済の手順の文書に書いてあったのは、工夫 1 まででした。</strong>カード会社への聞き方は、細かく決めてありました。抜けていたのは、だれが聞き始めるかと、送っている間の取り消しです。これまでの見直しでは気づかず、「どの順番で壊れるか」だけを探して読み直して、見つけました。設計の芯を約 90 行のプログラムに書き直して全部の順番を試すと、直しは 2 つとも要ると分かりました。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md の 3.1 節・7.6 節</a>）。</p>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上の図では、時刻を決めています。実際には、どこで何が遅れるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。支払いは 2 回、障害も 2 回までです。</p>
+    <table class="grid">
+      <thead><tr><th>入れた工夫</th><th>通信が<br>切れる</th><th>サーバーが<br>止まる</th><th>取り消しを<br>押す</th><th>全部<br>まぜる</th></tr></thead>
+      <tbody id="grid"></tbody>
+    </table>
+    <p class="small">○ は、どの順番でも最後に画面と明細が合ったこと、× は、食い違うか、止まったままになる順番があったことを表します。「全部まぜる」には、本人確認（3D セキュア）をはさむ支払いも入れています。</p>
+    <p id="count"></p>
+    <p>工夫 2 と 3 は、片方だけでは足りません。止まった支払いを探すだけでは、送っている間の取り消しを防げません。「処理中」と書くだけでは、止まった支払いが、ずっと処理中のまま残ります。</p>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>決済に限りません。外のサービスに、取り返しのつかないことを頼む所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>返事が来ないことを、「失敗」と呼んでいないか。</strong>失敗したのか、分からないのかを分けます。</li>
+      <li><strong>返事を待つ係がいなくなったら、だれが気づくか。</strong>聞き方だけでなく、聞き始める係を決めます。</li>
+      <li><strong>頼んでいる間のことが、記録に書いてあるか。</strong>書いていないと、ほかの操作が割り込みます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>図では、通信の時間を見えるように引き伸ばしています。</li>
+      <li><strong>カード会社が、本当にこのとおりに答えるか。</strong>聞く窓口がない、答えに時間がかかる、といった接続先もあります。仕様を読み、試験の環境で確かめるしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>図の 8,000 円は、カード会社が承認して押さえた額です。そのあとの売上の確定、返金、異議の申し立て、コンビニ払いは入れていません。売上の確定を送っている間の取り消しにも、同じ形の穴がありました。設計では、同じ直し方をしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 5.3 節）。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../unix-like/lab/index.html">電源が突然切れても、ファイルはなぜ壊れないのか</a>（UNIX 系 OS）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k4">送ったのに、返事が来ない</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Stripe の設計の資料</a>（約 20 分）。台帳、カード番号の守り方、入金まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">結果が分からない決済の決め方</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">決済の状態と、回復の手順</a></li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Stripe の運営会社とは関係がなく、実際の Stripe の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>

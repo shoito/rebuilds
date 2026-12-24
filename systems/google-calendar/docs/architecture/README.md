@@ -38,7 +38,7 @@ flowchart TB
     aurora[("Aurora PostgreSQL<br/>予定オブジェクト、展開の索引、会議室の予約の排他の制約、<br/>calendar_changes、outbox、RLS")]
     relay["Relay"]
     valkey[("Valkey<br/>変更の合図の pub/sub、空き時間のキャッシュ、<br/>レート制限、書き込みの枠")]
-    worker["SNS・SQS → Worker<br/>itip-delivery、imip-inbound・itip-apply、expander、<br/>reminder-scheduler → notifier、push-sender、<br/>ics-fetcher → ics-apply、indexer・auditor・lifecycle・slo-aggregator ほか"]
+    worker["SNS・SQS → Worker<br/>itip-delivery、imip-inbound・itip-apply、expander、<br/>reminder-scheduler → notifier、push → push-sender、<br/>ics-fetcher → ics-apply、indexer・auditor・lifecycle・slo-aggregator ほか"]
     s3[("S3<br/>iMIP の受信の生のメール、ICS の書き出し、<br/>監査ログの写し")]
 
     web -->|"HTTPS（REST、差分の同期）、WebSocket（合図だけ）"| cf
@@ -96,7 +96,7 @@ flowchart TB
 
 1. `tzdata-watch` が新しい tzdb のリリースを見つけ、署名を確かめて、`packages/tzdata` にバージョンを足す PR を作る。CI が、未来の遷移が変わるゾーンと区間の差分の報告を作る。
 2. Dev と Ops が採用を決め、新旧のバージョンを含むイメージをデプロイする（`active` は旧のまま）。AppConfig の `tzdata.active_version` を新しいバージョンに切り替え、全サービスが同時に新しいバージョンで計算する（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
-3. 全タスクが新しいバージョンを報告したら、`expander` が会議室の予約の行を先に、次に施行の近い順に予定オブジェクトを計算し直す。壁時計の時刻を保ち、展開の索引、リマインダーの計画を直し、変わった予定を `calendar_changes` に載せる（[ADR-0002](../decisions/0002-time-representation.md)、[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。
+3. 全タスクが新しいバージョンを報告したら、`expander` が会議室の予約の行を会議室ごとに置き直し、次に施行の近い順に予定オブジェクトを計算し直す。壁時計の時刻を保ち、展開の索引、リマインダーの計画を直し、変わった予定を `calendar_changes` に載せる（[ADR-0002](../decisions/0002-time-representation.md)、[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。
 4. 会議室の予約が重なったら、後から承諾した予約を「要確認」にして知らせる（自動で辞退しない。[ADR-0020](../decisions/0020-room-approval-and-needs-review.md)）。切り替えの窓の扱いは ADR-0012。手順は [runbooks/tzdb-update.md](../runbooks/tzdb-update.md)。
 
 **C. リマインダーを送る**
@@ -272,14 +272,14 @@ flowchart TB
 品質の面のリスクの順位と対策は [quality.md](../quality.md) の 1 節にある。ここは設計の面のリスクを書く。
 
 - **展開の誤り**：RRULE の組み合わせ（`BYSETPOS`、`BYWEEKNO`、月末の `BYMONTHDAY=-1`、`WKST`、閏年の 2 月 29 日）、例外との重なり、夏時間の切り替えの存在しない時刻・2 回ある時刻で、回が増える・欠ける・ずれる。展開の意味を決め（[ADR-0008](../decisions/0008-recurrence-expansion-semantics.md)）、参照の実装との性質ベーステストと、展開の索引とその場の展開の本番の照合で抑える（[ADR-0010](../decisions/0010-occurrence-index-maintenance.md)、[quality.md](../quality.md)）。誤りは前のイメージへ戻して直す（フラグにしない）。
-- **tzdb の更新の取り違え**：本システムの中は AppConfig の 1 つの値でバージョンを揃える（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。外部（CalDAV のクライアント、iMIP の相手）は自分の tzdb を使うので、ずれは残る。VTIMEZONE を本システムの tzdb から作って付け（[ADR-0013](../decisions/0013-external-timezone-definitions.md)）、施行の後に回がある予定の外部の参加者へ同じ `SEQUENCE` の `REQUEST` を送る（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。切り替えの窓では、会議室の排他の制約が新旧のバージョンの区間を比べる（ADR-0012 の「切り替えの窓」）。
+- **tzdb の更新の取り違え**：本システムの中は AppConfig の 1 つの値でバージョンを揃える（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。外部（CalDAV のクライアント、iMIP の相手）は自分の tzdb を使うので、ずれは残る。VTIMEZONE を本システムの tzdb から作って付け（[ADR-0013](../decisions/0013-external-timezone-definitions.md)）、施行の後に回がある予定の外部の参加者へ同じ `SEQUENCE` の `REQUEST` を送る（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)）。会議室の予約の行は、会議室ごとにまとめて置き直す（ADR-0012 の「切り替えの窓」）。
 - **招待の写しの食い違い**：配送の遅れ・順序の入れ替わり・重複で、参加者の写しが古いバージョンのまま残る。状態の転送と `(SEQUENCE, 主催者のバージョン)` で古いメッセージを捨て（[ADR-0014](../decisions/0014-itip-state-transfer-and-sequence.md)）、毎日の照合のジョブで直す（[ADR-0006](../decisions/0006-organizer-and-attendee-copies.md)）。
 - **大きな招待の配送**：グループの招待で参加者が数千人になると、1 回の変更で数千の写しを書く。200 人を超える予定は `itip-bulk` のバッチにし、p99 60 秒にした。グループの展開の上限は MVP で 10,000 人（本家は 100,000 人。[ADR-0016](../decisions/0016-group-invitation-expansion.md)）。
 - **会議室の二重予約と繰り返し**：排他の制約は、展開の索引の範囲の中の回にしか効かない。範囲の外の会議室の予約を受けない（未来 548 日まで）。範囲の端のジョブが止まったら `indexed_through` より先の予約を受けない（[ADR-0019](../decisions/0019-room-booking-rows-and-recurring-acceptance.md)）。
 - **リマインダーの集中**：毎時 50 分 00 秒の 1 秒に約 12 万件が来る（[capacity.md](capacity.md) の 3 節）。時刻で先に広げ（[ADR-0047](../decisions/0047-time-shaped-capacity-and-calendar-write-admission.md)）、送信の記録の一意の鍵で重複を消す（[ADR-0029](../decisions/0029-reminder-clock-buckets-and-timer-wheel.md)、[ADR-0030](../decisions/0030-reminder-planning-horizon-and-replan.md)）。
 - **差分の同期の欠け**：ログに載らない書き込みがあると、クライアントは変化に気づかない。すべての書き込みを `packages/writer` に通し、DB のロールで直接の `UPDATE` を拒む（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)）。番号の欠けを監視する（[runbooks/README.md](../runbooks/README.md) の 4 節）。
 - **権限の漏れ**：経路（CalDAV の `calendar-data`・`text-match`、ICS の公開、検索、通知、Webhook、Web の手元の DB）ごとに漏れうる。`redact()` を 4 段の 1 つの決定表にし（[ADR-0021](../decisions/0021-effective-role-and-redact-table.md)）、漏れの経路の表と応答の監査で確かめる。
-- **テナントをまたぐ経路の増加**：領域の工程で経路が増えた。[ADR-0004](../decisions/0004-tenancy-and-rls.md) の許可リスト（X1〜X11）と RLS の外の表の一覧に限り、CI で照らす。
+- **テナントをまたぐ経路の増加**：領域の工程で経路が増えた。[ADR-0004](../decisions/0004-tenancy-and-rls.md) の許可リスト（X1〜X12）と RLS の外の表の一覧に限り、CI で照らす。
 - **外からの入力**：iMIP の偽の返事、迷惑な招待、巨大な ICS、展開の爆発、SSRF。上限の表と隔離の解析（[ADR-0040](../decisions/0040-untrusted-calendar-input-gate.md)）、送信元の確かめ（[ADR-0015](../decisions/0015-imip-addressing-and-trust.md)）、egress の専用の経路（[ADR-0043](../decisions/0043-accounts-network-ingress-and-service-placement.md)）で抑える。
 - **CalDAV のクライアントの差**：OS ごとに、繰り返しの例外の送り方、VTIMEZONE の有無、`If-Match` の扱いが違う。再生・試験場・手動の 3 段で確かめる（[ADR-0048](../decisions/0048-ci-gates-and-caldav-client-compatibility.md)）。
 - **法令**：法務の確認待ちの事項がある（[intent.md](../intent.md) の「法務の確認待ち」の L1〜L10）。結論が出るまで、そこに挙げた Epic の spec を承認しない。

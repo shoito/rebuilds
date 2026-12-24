@@ -144,7 +144,7 @@ DB のロール：
 | 期間 | `integer`（秒） | 列名に単位を付ける（`session_max_age_seconds`）。`interval` は使わない |
 | 列挙 | `text` ＋ `CHECK (x IN (...))` | PostgreSQL の `ENUM` は使わない（値の追加を expand / contract で扱いやすくするため） |
 | 座標 | `real` | ファイルの中身の `f32` に合わせる |
-| 本文・設定の束 | `jsonb` | Zod で検証してから書く |
+| 本文・設定のまとまり | `jsonb` | Zod で検証してから書く |
 | ID・名前の小さな集合 | `text[]`・`uuid[]` | 増えうるものは子の表にする |
 | ハッシュ・暗号文 | `bytea` | |
 | IP | `inet` | |
@@ -451,7 +451,7 @@ DynamoDB：
 | I-4 | `files.team_id` は `projects.team_id` と等しい（下書きは NULL） | 移動と同じトランザクション、毎日の見張り | 同 9.3 節 |
 | I-5 | ファイルの所有者は 1 人で、`files.owner_account_id` だけで表す | `resource_roles` の CHECK | D-12 |
 | I-6 | 権限に効く変更は、同じトランザクションで `orgs.acl_version` を 1 上げ、監査ログと `acl.changed` を書く | サービス関数、表駆動の結合テスト | ADR-0031 |
-| I-7 | `files.checkpoint_seq` は後退しない。バージョンの行はチェックポイントの更新と同じトランザクションで足す | `WHERE checkpoint_seq < :s` | [file-storage-and-history.md](file-storage-and-history.md) の 5.2 節 |
+| I-7 | `files` の `(checkpoint_gen, checkpoint_seq)` の組は後退しない。バージョンの行は同じトランザクションで足し、更新が 0 行でも足す（`purging` を除く） | `WHERE (checkpoint_gen, checkpoint_seq) < (:g, :s)`、`file_versions` の `id` の一意、PROP-FS-008 | [file-storage-and-history.md](file-storage-and-history.md) の 5.2 節 |
 | I-8 | 画像の重複の除去と署名は、ファイルを持つ組織の `images` の `ready` の行だけで行う | 主キー `(org_id, sha256)`、PROP-EA-002 | ADR-0035 |
 | I-9 | 監査ログは追記だけで、操作と同じトランザクションに 1 件ある | `app` に UPDATE・DELETE を与えない、トリガーで拒否 | ADR-0045 |
 | I-10 | Valkey のキー・チャンネル、S3 のキー、ジョブは、組織かファイルで区切る | [stores.md](data-model/stores.md) の 1 節の形、レビュー | ADR-0005 |
@@ -469,7 +469,7 @@ DynamoDB：
 | J-3 | フェンスの `epoch` は増えるだけで、`file_leases.epoch` と同じ値。新しい持ち主はフェンスを上げてからジャーナルを読む | `epoch < :E` の条件、PROP-FS-007 | ADR-0024、ADR-0047 |
 | J-4 | 1 つの世代の中で、項目の `seq` の範囲は隙間なく続く。飛びがあれば読み込みを止め、`maintenance`（`journal_gap`） | 回復での検査、障害注入 | [file-storage-and-history.md](file-storage-and-history.md) の 4.4 節 |
 | J-5 | 再試行は同じ `ClientRequestToken` と同じ中身で行い、二重に書かれない | `hash(file_id, epoch, start_seq)` | ADR-0024 |
-| J-6 | `session_id` は二度振らない。振ったことをジャーナルに書いてから渡す | `next_session_id` をチェックポイントとジャーナルから戻す | ADR-0007 |
+| J-6 | `session_id` は二度振らない。振ったことをジャーナルに書いてから渡す | `next_session_id` をチェックポイントとジャーナルから戻す。元の世代の状態から回復するときは 2^20 を足す | ADR-0007、ADR-0048 |
 | J-7 | チェックポイント A と `(A, B]` のジャーナルから作った状態は、チェックポイント B と同じバイト列 | 正準形、PROP-FS-002、影の検証 | ADR-0008 |
 
 ### 6.3 木と並び
@@ -487,10 +487,10 @@ DynamoDB：
 | # | 不変条件 | 守り方 | 決めた場所 |
 | --- | --- | --- | --- |
 | G-1 | 世代 `g ≥ 2` のジャーナルは `{file_id}#g{g}`、マニフェストは `checkpoints/g{g}/`、大きな変更は `journal-blobs/g{g}/` に書く。チャンクは世代で分けない | キーを作る関数を 1 つにする | ADR-0048 |
-| G-2 | 新しい世代の `seq` は、フェンスの `base_end_seq + 1` から続く | 回復の手順 | ADR-0048 |
+| G-2 | 新しい世代の `seq` は、フェンスの `base_end_seq + 1` から続く。`base_end_seq` は、受け付けを始める前に書く。`seq` を比べるときは、いつも世代と組にする（チェックポイント、`resume`） | 回復の手順 | ADR-0048 |
 | G-3 | `file_leases.region_gen` が今の世代でない割り当ては「持ち主なし」とみなす | Router | ADR-0047、ADR-0048 |
 | G-4 | 取り戻したバージョンは `salvage/g{g}/` に置き、今のファイルに自動で混ぜない | `file_versions.kind = dr_salvaged` | ADR-0048 |
-| G-5 | 大阪で確定した変更は、東京の遅れた項目が後から届いても失われない | G-1 のキーの分離、性質ベーステスト | ADR-0048 |
+| G-5 | 大阪で確定した変更は、東京の遅れた項目が後から届いても失われない | G-1 のキーの分離、元の世代のマニフェストは `seq ≤ base_end_seq` のものだけを読む、性質ベーステスト | ADR-0048 |
 
 ## 7. テナントの文脈
 

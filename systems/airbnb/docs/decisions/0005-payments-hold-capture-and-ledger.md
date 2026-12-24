@@ -48,7 +48,7 @@ date: 2026-10-10
 - 決済は外部の提供者に任せ、本システムはカード番号に触れない。提供者のアダプターの契約（試行の行、冪等キー、Webhook の inbox、照会）は Shopify の題材の [ADR-0006](../../../shopify/docs/decisions/0006-payments-via-providers.md) と同じ形にする。Stripe の題材は提供者の 1 つとして使い、設計し直さない。
 - **即時予約**：`reserveStay` の後、冪等キー `<reservation_id>:capture` でオーソリと売上の確定を同時に依頼する。3-D セキュアが要れば画面に戻す。結果は応答・Webhook・照会のどれから来ても、同じ関数で予約を `confirmed` か `cancelled` にする。
 - **リクエスト**：冪等キー `<reservation_id>:authorize` でオーソリだけを取る。ホストの承認で `<reservation_id>:capture` の確定を依頼する。24 時間はオーソリの期限の中にある。断り・期限切れ・取り下げでオーソリを取り消す。
-- **日程の変更の差額**：増える分は `<reservation_id>:alter:<seq>:capture` で追加の請求、減る分は返金。
+- **日程の変更の差額**：増える分は `<alteration_id>:capture` で追加の請求、減る分は返金（2026-12-23 に、番号ごとのキーから変更ごとのキーに直した。理由は [ADR-0042](0042-payment-adapter-contract-and-capture-timing.md) の注記）。
 - **支払いの通貨**：見積もりの通貨（[ADR-0008](0008-multi-currency-and-fx.md)）で請求する。
 
 ### 勘定科目（草案）
@@ -90,7 +90,7 @@ date: 2026-10-10
 - `payout_release_at` = チェックインの日の物件の現地のチェックインの時刻 + 24 時間（UTC に直した瞬間。[ADR-0004](0004-booking-state-machine-and-holds.md)）。値（24 時間）は設定。本家に寄せた既定値。
 - `deadline-runner` が時刻を過ぎた予約の release を依頼する。予約が `cancelled`・運用の保留なら依頼しない。
 - ホストが送金の保留（不正の疑い、本人確認の未了、運用の案件）にあるときは、`host_payable` でなく `host_payable_hold` に振り替える。保留の解除で `host_payable` に移す。
-- `payouts` は毎営業日、提携銀行の締めの前に、ホストごとの `host_payable` の残高を束にして送金を依頼する（Stripe の題材の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の考え方）。最低の送金の額は設定（既定なし）。失敗は戻しの仕訳と、ホストへの知らせ。
+- `payouts` は毎営業日、提携銀行の締めの前に、ホストごとの `host_payable` の残高をバッチにして送金を依頼する（Stripe の題材の [ADR-0018](../../../stripe/docs/decisions/0018-payout-execution-via-banking-partner.md) の考え方）。最低の送金の額は設定（既定なし）。失敗は戻しの仕訳と、ホストへの知らせ。
 - MVP は円の国内の振込だけ。国際送金は ledger-and-payouts の領域で、法務の L6 の後に足す。
 
 ### 照合

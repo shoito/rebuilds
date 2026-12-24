@@ -33,7 +33,7 @@ Browser / 連携 ─▶ API ── 主体の解決 ── members（role, kind�
    画面・API・Sync Gateway の購読・検索・通知・Webhook・公開サイト・エクスポート・リレーション
 ```
 
-- **認証はテナントの外、認可はテナントの中** で行う（Slack の [identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) と同じ）。認証の実装（ログインの手段、セッション、MFA、WebSocket のチケット）は Slack の ADR-0012（Better Auth）を先例にし、違いだけをこの文書に書く。
+- **認証はテナントの外、認可はテナントの中** で行う（Slack の [identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) と同じ）。認証の実装（ログインの手段、セッション、MFA、WebSocket のチケット）は Slack の ADR-0012（Better Auth）を先例にし、違いだけをこの文書に書く。乗っ取りの疑いで、1 人のログインを止める手順は、[security.md](security.md) の 7.1 節に書く。
 - 判定は `can(actor, action, block)` の 1 つの関数に集める（ADR-0004）。ブロックの権限は、そのブロックが属するページの権限である。
 - 存在を漏らさないため、読めないページは 404、読めるが水準が足りないときは 403 を返す。
 
@@ -81,6 +81,7 @@ Slack の [ADR-0010](../../../slack/docs/decisions/0010-accounts-and-workspace-m
 
 - **所有者も、ページの権限を迂回しない。** 他のメンバーのプライベートのページやゴミ箱のページは、所有者でも読めない。本家とは違う。本家は、所有者がプライベートのページを含むデータにアクセスしうると明記し、Enterprise では離脱から 30 日以内の利用者のプライベートのページを、所有者が別の利用者へ移せる（[Data your workspace owner can access](https://www.notion.com/help/data-accessible-by-your-workspace-owner)、[Transfer content from a deprovisioned user](https://www.notion.com/help/transfer-content-deprovisioned-user)、2026-09-27 に確認）。本システムは、通常の画面では所有者にも読ませない（差異。2026-09-26 の決定）。無効化したメンバーのプライベートのページは、E10（Enterprise）で、所有者が中身を読まずに別のメンバーへ移せるようにする。無効化から 30 日以内に限り、監査ログに残す（[ADR-0033](../decisions/0033-transfer-private-pages-of-deactivated-members.md)。2026-09-28 の決定）。Enterprise の管理者向けの内容の検索は、監査ログに残す別の経路として E10 で扱う。
 - 最後の所有者は、降格・無効化できない（409）。
+- 無効化したメンバーは、招待では戻れない。招待を受けても 403（`member_deactivated`）を返す。戻すのは、所有者かメンバーの管理者が無効化を解く操作だけである（2026-12-24 に足した。[Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 8.1 節と同じ）。
 
 ### 2.3 ゲストの上限
 
@@ -177,8 +178,8 @@ none < can_view < can_comment < can_edit_content < can_edit < full_access
 | データベースの行を作る・プロパティの値と行のページを編集する | — | — | ○ | ○ | ○ |
 | ページの本文を編集する、データベースの構造・ビューを変える | — | — | — | ○ | ○ |
 | ページの履歴を見る・バージョンを戻す | — | — | — | ○ | ○ |
-| ページを移す（実効の権限が変わらない移動） | — | — | — | ○（移動先の親にも `can_edit`） | ○ |
-| ページを移す（実効の権限が変わる移動） | — | — | — | — | ○（移動先の親に `can_edit`） |
+| ページを移す（実効の権限が変わらない移動。中に含むブロックごと移すときも同じ） | — | — | — | ○（移動先の親にも `can_edit`） | ○ |
+| ページを移す（実効の権限が変わる移動。同上） | — | — | — | — | ○（移動先の親に `can_edit`） |
 | ゴミ箱へ入れる・ゴミ箱から戻す | — | — | — | ○ | ○ |
 | 完全に削除する | — | — | — | — | ○ |
 | 共有の設定・一般アクセス・公開・連携の追加 | — | — | — | — | ○ |
@@ -186,6 +187,7 @@ none < can_view < can_comment < can_edit_content < can_edit < full_access
 
 - 履歴の閲覧と復元に `can_edit` 以上が要るのは本家と同じ（[Duplicate, delete, and restore content](https://www.notion.com/help/duplicate-delete-and-restore-content)）。完全な削除を `full_access` に限るのは [block-model.md](block-model.md) の決定と同じ。
 - 「実効の権限が変わる移動」は、移動するページが ACL を持たず、移動の前後で「最も近い ACL を持つ祖先」か最上位が変わる移動である。移動は共有の設定を変えるのと同じ効果を持つので、`full_access` を要る（ADR-0018）。
+- `database` や、中にページ・`database` を含むブロック（トグルなど）を別のページへ移すと、中のページの権限も変わる。中の最上位のページを 1 つずつ移すのと同じ水準を、そのすべてで要る。`database` は、置いてあるページの水準で決める。
 - ゴミ箱へ入れる操作を `can_edit` に許すことは、本家の振る舞いとしては未検証。
 
 ### 4.3 ACL の保存
@@ -197,7 +199,7 @@ ACL は、設定をしたページにだけ持つ（ADR-0004、[block-model.md](
 | `page_acls` | `workspace_id`、`page_id`、`version`、作成・更新の人と日時。行があれば、そのページは ACL を持つ（中身が空でもよい） |
 | `page_acl_entries` | `workspace_id`、`page_id`、`principal`、`level`、`expires_at`、`granted_by` |
 | `page_general_access` | `page_id`、`scope`（`workspace` / `public`）、`level`、`hide_from_search`、`expires_at` |
-| `workspace_acl_versions` | `workspace_id`、`acl_version`。権限に影響する変更のたびに増える番号（5 節）。[search.md](search.md) の「ワークスペースの権限のバージョン」と同じもの。権限の変更と同じトランザクションで上げるので、`global` ではなくシャードに置く（[data-model.md](data-model.md)） |
+| `workspace_acl_versions` | `workspace_id`、`acl_version`。権限に影響する変更のたびに増える番号（5 節）。[search.md](search.md) の「ワークスペースの権限のバージョン」と同じもの。権限の変更と同じトランザクションで上げるので、`global` ではなくシャードに置く（[data-model.md](data-model.md)）。番号の世代 `seq_epoch`（[collaboration.md](collaboration.md) の 8 節）も同じ行に持つ |
 
 `principal` は、[search.md](search.md) の主体のキーと同じ形にする。
 
@@ -246,13 +248,25 @@ level(actor, page):
 | 上限 | 内容 |
 | --- | --- |
 | メンバーの状態 | 無効化済みなら `none` |
-| ゴミ箱 | ゴミ箱のページは、`can_edit` 以上の人にだけ見え、読み取り専用（戻す・完全に削除するだけ） |
+| ゴミ箱 | ゴミ箱のページは、`can_edit` 以上の人にだけ見える。画面では読み取り専用で、できるのは戻すことと、完全に削除することだけ。ページがゴミ箱に入ったと知らずに書いた分は、4.5 節の 9 行目で受ける |
 | 連携 | 能力で絞る。共有の設定を変える操作は連携に出さない（9 節） |
 | ワークスペースの方針（Enterprise） | 公開の禁止なら `public` を無視する。ゲストとの共有の禁止なら、ゲストの `user:` の項目を無視する |
 
 ### 4.5 判定の決定表
 
-上から評価し、最初に一致した行を採る。
+**先に、ワークスペースが止まっていないかを見る。** 要求の始めに、`acl_version` と同じ読み取りで、`workspace_status`（`global.workspaces.status` の写し。[data-model/global.md](data-model/global.md)）を writer から読む。`active` でなければ、次の表で決める。
+
+| 入口 | 止まっている間 |
+| --- | --- |
+| メンバーでない人のセッション | 404。止まっていることも教えない |
+| 所有者のセッション | 次の 3 つだけを通す：止まっている理由の表示、自分の削除の依頼の取り消し、エクスポート。エクスポートは、運用者の停止（`operator_stops`）がある間は通さない。所有者のアカウントを、ほかの人が使っているかもしれない。ほかは 403（`workspace_suspended`） |
+| ほかのメンバーとゲスト、連携のトークン、MCP | 403（`workspace_suspended`） |
+| 開いている接続 | 判定し直し、`workspace.stopped` を送って閉じる（[collaboration.md](collaboration.md) の 7.2 節） |
+| 公開サイト | 404。写しを書いた後に、CDN のキャッシュも無効にする |
+| 通知・メール・Webhook | 送る直前に見て、送らずに捨てる |
+| 走っているインポート・エクスポート・複製 | 区切りごとに見て止め、できた分も渡さない。3 つの操作で頼んだエクスポートは、上の条件で続ける |
+
+次の表は、`active` の時に、上から評価し、最初に一致した行を採る。
 
 | # | 主体 | メンバーの解決 | ページ | 実効の水準 | 操作に要る水準（4.2） | 結果 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -261,13 +275,18 @@ level(actor, page):
 | 3 | - | 無効化済み | - | - | - | 403（`member_deactivated`） |
 | 4 | - | - | 存在しない、物理削除済み、完全に削除済み | - | - | 404 |
 | 5 | - | - | ゴミ箱 | `can_edit` 未満 | - | 404 |
-| 6 | - | - | ゴミ箱 | `can_edit` 以上 | 読む・戻す | 許可 |
-| 7 | - | - | ゴミ箱 | `full_access` | 完全に削除する | 許可 |
-| 8 | - | - | ゴミ箱 | `can_edit` 以上 | それ以外 | 409（`page_in_trash`） |
-| 9 | - | - | - | `none` | - | 404 |
-| 10 | bot | - | - | `can_view` 以上 | 能力がない | 403（`restricted_resource`） |
-| 11 | - | - | - | 要る水準未満 | - | 403（`insufficient_permission`） |
-| 12 | - | - | - | 要る水準以上 | - | 許可 |
+| 6 | bot | - | - | `can_view` 以上 | 能力がない | 403（`restricted_resource`） |
+| 7 | - | - | ゴミ箱 | `can_edit` 以上 | 読む・戻す | 許可 |
+| 8 | - | - | ゴミ箱 | `full_access` | 完全に削除する | 許可 |
+| 9 | セッション | - | ゴミ箱 | `can_edit` 以上 | エディタのトランザクションの、テキストの編集とブロックの挿入 | 許可 |
+| 10 | - | - | ゴミ箱 | `can_edit` 以上 | それ以外 | 409（`page_in_trash`） |
+| 11 | - | - | - | `none` | - | 404 |
+| 12 | - | - | - | 要る水準未満 | - | 403（`insufficient_permission`） |
+| 13 | - | - | - | 要る水準以上 | - | 許可 |
+
+- 「ゴミ箱」は、対象か、その祖先の鎖（間のブロックを含む）に `trashed_at` があることを指す（[block-model.md](block-model.md) の 9 節）。ページの中のトグルだけがゴミ箱にあるときの、トグルの中のブロックも同じに扱う。
+- 9 行目は、`via = editor` のトランザクションの `text.*` と `block.insert` だけを指す（[collaboration.md](collaboration.md) の 4 節）。オフラインで書いた文字を、ほかの人がページを消したせいで失わないためである（[ADR-0011](../decisions/0011-structural-and-property-conflict-rules.md)）。公開 API・MCP・インポートの書き込みは、同じ操作でも 10 行目になる。
+- エディタのトランザクションは、操作ごとに判定する。10 行目に当たる操作だけを当てず、残りは当てる。404 と 403 では、トランザクション全体を拒否する（[collaboration.md](collaboration.md) の 6 節）。
 
 ### 4.6 共有を変える操作の決定表
 
@@ -307,12 +326,12 @@ level(actor, page):
 
 [ADR-0019](../decisions/0019-workspace-acl-version-cache.md) による。
 
-- ワークスペースに `acl_version`（単調に増える整数）を持つ。権限に影響する変更は、同じトランザクションで `acl_version` を 1 上げる。
-- 要求の始めに、メンバーの解決と同じ読み取りで `acl_version` を得る。キャッシュのキーは、すべて `acl_version` を含む。
+- ワークスペースに `acl_version`（単調に増える整数）を持つ。権限に影響する変更は、同じトランザクションで `acl_version` を 1 上げ、`acl.changed` を 1 つ積む。1 つのトランザクションに変更が 2 つあれば、2 上げて 2 つ積む。受け手が、番号の飛びで抜けに気づけるようにするためである。
+- 要求の始めに、メンバーの解決と同じ読み取りで、**writer から** `acl_version` を得る。キャッシュのキーは、すべて `acl_version` を含む。
   - 主体のキー：`(member_id, acl_version) → keys`
   - ページの `src` と項目：`(page_id, acl_version) → (src, [(principal, level)])`
   - 判定の結果：`(member_id, page_id, acl_version) → level`
-- キャッシュは API のプロセスの中（LRU）に置く（S1）。ミスのときは、再帰の CTE で祖先の鎖（[block-model.md](block-model.md) と共有する）と `page_acls` を 1 回で読む。
+- キャッシュは API のプロセスの中（LRU）に置く（S1）。ミスのときは、再帰の CTE で祖先の鎖（[block-model.md](block-model.md) と共有する）と `page_acls` を 1 回で読む。**同じ問い合わせで `acl_version` も読み、要求の番号より小さければ、writer から読み直す。** reader が遅れていると、取り消す前の権限を新しい番号で覚え、次に権限が変わるまで読ませ続けるためである。
 - 要求は、読んだ `acl_version` の時点で線形化される。変更の確定の後に始まった要求が、古い権限で判定されることはない。
 
 ### 5.2 `acl_version` を上げる変更
@@ -321,14 +340,16 @@ level(actor, page):
 | --- | --- |
 | `page_acls`・`page_acl_entries`・`page_general_access` の変更 | ○ |
 | ページの親の変更（ページの移動）、ゴミ箱へ入れる・戻す、完全に削除する | ○ |
+| `database` と、中にページ・`database` を含むブロックを、別のページへ移す、ゴミ箱へ入れる・戻す | ○（中の最上位のページと `database` ごとに 1） |
 | グループのメンバーの変更、グループの削除 | ○ |
 | チームスペースの参加・退出・ロール・種類・既定の水準の変更 | ○ |
 | メンバーのロールの変更・無効化 | ○ |
 | 連携の能力の変更、トークンの取り消し | ○ |
 | ワークスペースの方針（公開・ゲスト・エクスポートの禁止） | ○ |
-| ブロックの作成・編集・ページ内外の移動、ページのタイトル・本文の変更 | —（ブロックの `page_id` は判定のたびに行から読む） |
+| ワークスペースの状態の写し（停止・再開・削除の依頼とその取り消し。4.5 節） | ○ |
+| 上に当たらないブロックの作成・編集・ページ内外の移動、ページのタイトル・本文の変更 | —（ブロックの `page_id` は判定のたびに行から読む） |
 
-- `acl_version` の行は、権限の変更をワークスペースの中で直列にする。S1 の見込み（大きなワークスペースで毎分数十件）では問題にならない。S2 で競合が問題になれば、分け方を新しい ADR で決める（ADR-0019）。
+- `acl_version` の行は、権限の変更をワークスペースの中で直列にする。上げる直前ではなく、検証の前にロックする（[collaboration.md](collaboration.md) の 7 節）。S1 の見込み（大きなワークスペースで毎分数十件）では問題にならない。S2 で競合が問題になれば、分け方を新しい ADR で決める（ADR-0019）。
 
 ### 5.3 移動と共有の反映
 
@@ -338,7 +359,7 @@ level(actor, page):
 flowchart TB
   TX["権限の変更（1 つのトランザクション）<br/>page_acls・親の変更・メンバー・グループ・チームスペースの変更<br/>acl_version += 1<br/>監査ログ（security.md の 6 節）"]
   EV["outbox：acl.changed<br/>workspace_id, acl_version, root_page_id"]
-  GW["Sync Gateway<br/>祖先の鎖に root_page_id を含む購読を判定し直し、<br/>読めなくなった接続に page.revoked を送る<br/>（collaboration.md の 7.2 節）"]
+  GW["Sync Gateway<br/>祖先の鎖に root_page_id を含む購読と、<br/>番号が飛んだ購読を判定し直し、<br/>読めなくなった接続に page.revoked を送る<br/>（collaboration.md の 7.2 節）"]
   SR["検索<br/>search-acl のキューで access_keys を更新する<br/>（search.md の 5.3 節）"]
   NT["通知・Webhook<br/>送る直前に判定し直すので、ここでは何もしない"]
   TX --> EV
@@ -348,11 +369,12 @@ flowchart TB
 ```
 
 - メンバー・グループ・チームスペースの変更のように、特定のページに結び付かない変更は、`root_page_id` を持たない `acl.changed` として流し、Gateway はそのワークスペースの全購読を判定し直す。
-- Gateway は DB に触れない。取りこぼしに備え、Gateway が送る直前にも確かめる経路と、定期の再検証を持つ（[collaboration.md](collaboration.md)）。
+- ワークスペースの停止も `root_page_id` を持たない。判定の答えが `workspace_suspended` なら、Gateway は `page.revoked` ではなく `workspace.stopped` を送る（同じ節）。
+- Gateway は DB に触れない。取りこぼしに備え、送る直前に `acl_version` を比べ、15 分ごとにすべての購読を判定し直す（[collaboration.md](collaboration.md) の 7.2 節）。
 
 ### 5.4 クライアントのローカルの保存
 
-- `page.revoked` を受けたクライアントは、そのページと子孫のブロックを、ローカルの保存（[ADR-0013](../decisions/0013-offline-availability-policy.md)）から消す。
+- `page.revoked` を受けたクライアントは、そのページと子孫のブロックを、ローカルの保存（[ADR-0013](../decisions/0013-offline-availability-policy.md)）から消す。読み込みの途中だった分は、後から届いても保存しない。保存すると、消したはずのページが端末に戻る。
 - 再接続時の照合（[collaboration.md](collaboration.md) の 11 節）で、読めなくなったページはサーバーが「revoked」として返し、クライアントは消す。
 - オフラインの間に、権限を失ったページへ行った編集は、サーバーが拒否する（403）。クライアントは、本人が入力した未送信の変更だけを「送れなかった変更」として本人に示す。
 - オフラインのまま戻らない端末に残ったデータは消せない。引き受ける危険として [security.md](security.md) に書く。
@@ -364,7 +386,7 @@ intent.md の Non-goals（Enterprise の管理）に従い、MVP では作らな
 | 機能 | 本家 | 本システム |
 | --- | --- | --- |
 | SAML SSO | Business・Enterprise。確認済みのドメインが 1 つ以上必要。ログインの方法は「どれでも」か「SAML だけ」。JIT で自動的にメンバーにできる。Business は 1 つ、Enterprise は最大 25 の設定（[SAML SSO configuration](https://www.notion.com/help/saml-sso-configuration)） | Slack の identity-and-access.md の 5 節（DNS TXT での確認、強制、同じメールの紐付けの表）を先例にする |
-| SCIM | Enterprise。ユーザーとグループの作成・管理（[Pricing](https://www.notion.com/pricing)） | `active=false` と `DELETE` はメンバーの無効化にし、アカウントは消さない。Groups は 2.4 のグループに対応させる。自前で実装する（Slack の identity-and-access.md の 5.4 節と同じ理由） |
+| SCIM | Enterprise。ユーザーとグループの作成・管理（[Pricing](https://www.notion.com/pricing)） | `active=false` と `DELETE` はメンバーの無効化にし、アカウントは消さない。画面での無効化とは別の印で持ち、`active=true` は IdP の印だけを消す。どちらかが残る間は無効のままにする（2026-12-24 に足した。[Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 5.4 節と同じ）。Groups は 2.4 のグループに対応させる。自前で実装する（Slack の identity-and-access.md の 5.4 節と同じ理由） |
 | 監査ログの閲覧 | Enterprise。365 日保持、CSV の出力、SIEM への Webhook（[Audit log](https://www.notion.com/help/audit-log)） | 記録は MVP から行う（[security.md](security.md) の 6 節）。閲覧の画面と出力は後の Epic |
 | メンバーの管理者 | Enterprise | 後の Epic |
 
@@ -397,6 +419,7 @@ intent.md の Non-goals（Enterprise の管理）に従い、MVP では作らな
 | 描画 | 専用の描画サービスが、`public` の主体で判定関数を通し、サーバーで HTML を作る。アプリのスクリプトを読み込まない |
 | 範囲外の中身 | メンション・同期ブロック・リンクしたデータベース・埋め込みのうち、`public` で読めないものは描画しない。コメントは描画しない |
 | 取り下げ | `public` を消し、CDN のキャッシュを無効にする。反映は 1 分以内 |
+| 濫用による停止 | 止めている通報（`abuse_reports` の `stopping`）が 1 件でもあるページと、その下のページは、開かず、公開し直せない。通報を 1 件片付けても、ほかが残っていれば止めたままにする（[security.md](security.md) の 8 節） |
 | 複製（テンプレートとして） | `allow_duplicate` のときだけ。ログインした人が自分のワークスペースへ複製する。ワークスペースをまたぐので非同期のジョブで行う（ADR-0003） |
 
 公開の可否：
@@ -406,17 +429,18 @@ intent.md の Non-goals（Enterprise の管理）に従い、MVP では作らな
 | 1 | 公開を禁止 | - | - | 403（`publishing_disabled`） |
 | 2 | - | `full_access` 未満 | - | 403 |
 | 3 | - | `full_access` | ゴミ箱 | 409（`page_in_trash`） |
-| 4 | - | `full_access` | 濫用で公開を止められている | 403（`publishing_suspended`） |
+| 4 | - | `full_access` | このページか上のページに、公開を止めている通報が 1 件でもある | 403（`publishing_suspended`） |
 | 5 | - | `full_access` | - | 公開する。監査ログに残す |
 
-公開サイトのオリジンでの閲覧：
+公開サイトのオリジンでの閲覧（ワークスペースが止まっていれば、この表の前に 404。4.5 節）：
 
 | # | ページ | `public` の水準 | 期限 | 結果 |
 | --- | --- | --- | --- | --- |
 | 1 | 存在しない・ゴミ箱・完全に削除済み | - | - | 404 |
-| 2 | - | なし | - | 404 |
-| 3 | - | `can_view` | 切れている | 404 |
-| 4 | - | `can_view` | - | 描画する（`search_indexing` でなければ noindex） |
+| 2 | このページか上のページに、公開を止めている通報が 1 件でもある | - | - | 404 |
+| 3 | - | なし | - | 404 |
+| 4 | - | `can_view` | 切れている | 404 |
+| 5 | - | `can_view` | - | 描画する（`search_indexing` でなければ noindex） |
 
 ## 9. 連携の主体
 

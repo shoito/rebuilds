@@ -105,7 +105,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `rebase-and-ack` | 載せ直しの規則、ちらつきの防止、`server_ops` |
 | `fractional-keys` | 分数インデックスの鍵、乱数の接頭辞、重なりと窓の振り直し、Worker の全体の振り直し |
 | `overwrite-record` | `field_sync_ids`、履歴への記録、本人への通知 |
-| `sync-simulator` | シミュレーターと PROP-SYNC-001〜010、回帰の種の保存 |
+| `sync-simulator` | シミュレーターと PROP-SYNC-001〜011、回帰の種の保存 |
 | `sim-in-ci` | シミュレーターの PR（2,000 の列）・夜間（20 万の列）の関門（delivery.md） |
 | `propagation-timestamps` | `committed_at`、`c` の運び、`pong` の時刻、区間のヒストグラム（observability.md の 3.3 節） |
 | `synthetic-sync-clients` | 伝播の合成監視（同 6 節） |
@@ -179,7 +179,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `invitations` | 招待と DT-AUTH-003 |
 | `invite-link-and-domains` | 招待のリンク、許可したドメインと DNS の確認 |
 | `workspace-login-methods` | ワークスペースのログインの制限 |
-| `account-email-change-and-delete` | メールアドレスの変更とアカウントの削除 |
+| `account-email-change-and-delete` | メールアドレスの変更とアカウントの削除の求め（30 日の猶予、知らせ、取り消し） |
 | `remote-wipe` | 遠隔の消去、`401 wipe_required`（security と共同） |
 | `shared-device-mode` | 「この端末に保存しない」の入り方 |
 | `narrowing-journal` | 権限を狭める操作の `narrowing_outbox` と DynamoDB の `narrowing_journal`、Relay の送り直し（ADR-0058。infrastructure と共同） |
@@ -369,7 +369,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `public-sdk` | SDL から公式の SDK を生成（TypeScript） |
 | `import-job-model` | `ImportJob`、状態、`import_secrets`、段置き |
 | `import-mapping-ui` | 対応付けと試しの実行の件数の表 |
-| `import-commit-throttled` | 束、`import` の枠、自動の調整、ID の作り方、DT-IMPORT-002 |
+| `import-commit-throttled` | バッチ、`import` の枠、自動の調整、ID の作り方、DT-IMPORT-002 |
 | `import-csv` | CSV の 2 つの形、文字コードの判定 |
 | `import-adapter-jira` | Jira Cloud の取り出しと正規化。**法務：L3** |
 | `import-adapter-github` | GitHub Issues。**法務：L3** |
@@ -409,7 +409,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `runbooks-e12` | [runbooks/README.md](runbooks/README.md) の 4 節の「E12 で作成」の手順がそろっていることの確かめ |
 | `retention-jobs` | 保持のジョブ（パーティションの落とし） |
 | `workspace-deletion-job` | ワークスペースの削除のジョブ |
-| `account-deletion-pseudonymize` | アカウントの削除と仮名 |
+| `account-deletion-pseudonymize` | 猶予の過ぎたアカウントの削除と仮名（始める前の確かめ。PROP-AUTH-003） |
 | `support-access-grants` | サポートの参照の許し |
 | `attachment-storage-lifecycle` | 添付の消去、`pending` のライフサイクル |
 | `cost-baseline` | 費用の確定、データ転送と permessage-deflate の圧縮の率 |

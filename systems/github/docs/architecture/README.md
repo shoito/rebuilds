@@ -101,7 +101,8 @@ flowchart LR
 
 **本家との意図した違い**：
 
-- **非公開の fork のネットワークでは、到達できない SHA を返さない。** 本家は到達できうるとする。ストレージの層で到達可能性を検査する（[git-storage.md](git-storage.md) の 7.2 節、2026-09-28 の決定）。
+- **非公開の fork のネットワークでは、到達できない SHA を返さない**（ジョブが自分の実行のコミットを取得するときを除く）。本家は到達できうるとする。ストレージの層で到達可能性を検査する（[git-storage.md](git-storage.md) の 7.2 節、2026-09-28 の決定）。
+- **アカウントと Organization の削除は、7 日待ってから始める**（本家は、確かめた後にすぐ消す。入り込んだ人の依頼を、本人が取り消せるようにするため。[ADR-0030](../decisions/0030-data-retention-and-deletion.md)）。
 - **検索の権限は、シャードへの問い合わせの前に絞る**（[ADR-0015](../decisions/0015-search-permission-filtering.md)、[search.md](search.md) の 2 節）。
 - **App のユーザーのトークンの期限を外せない**。Webhook のペイロードは、Webhook ごとに REST のバージョンを固定する。`POST` に冪等性のキーを持つ（[api-and-webhooks.md](api-and-webhooks.md) の 3.3・7・9 節）。
 - **標準のランナーは、公開リポジトリも 2 vCPU・8 GiB にする**（容量の計画を単純にするため。[actions.md](actions.md) の 18 節）。

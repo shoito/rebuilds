@@ -131,6 +131,7 @@ ADR-0038。
 ### 5.3 回を作る
 
 - 窓の中の予定オブジェクトを `expand(object, window, tzdata)` で回にし、表示のタイムゾーンで `toLocal` して並べる。
+- `recurrence` の `UNTIL` は UTC で届く。受け取った時に、応答の `tzdataVersion` で壁時計の時刻に戻して持つ（[events-and-recurrence.md](events-and-recurrence.md) の 3.3 節）。UTC のまま持つと、バージョンが変わって回を作り直す時（5.4 節）に最後の回が消える。
 - 回の識別子は `(event_object_id, recurrence_id)`（[ADR-0003](../decisions/0003-recurrence-storage-and-expansion.md)）。描画の鍵にも使う。
 - 1 つの予定オブジェクトの展開は、展開の量の上限（[events-and-recurrence.md](events-and-recurrence.md) の 4.6 節）を超えたら途中で止め、「表示しきれない回があります」を示す。
 

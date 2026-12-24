@@ -106,6 +106,7 @@ erDiagram
         text holder
         bigint epoch
         timestamptz expires_at
+        timestamptz evaluated_through
     }
     notification_requests {
         uuid tenant_id PK
@@ -128,6 +129,7 @@ erDiagram
         smallint attempts
         timestamptz next_attempt_at
         uuid coalesced_into
+        bigint oncall_seq
     }
     notification_attempts {
         uuid tenant_id PK
@@ -252,6 +254,7 @@ erDiagram
 | `muted` | `boolean` | NOT NULL | `false` | |
 | `value` | `float8` | NULL | — | 値なしは NULL |
 | `complete` | `boolean` | NOT NULL | — | 評価の完全さ |
+| `refused_pct` | `smallint` | NULL | — | 割り当てで断ったデータの割合（%）。断りの区間の外は NULL（[monitors-and-alerting.md](../monitors-and-alerting.md) の 5.3 節） |
 | `decision_row` | `smallint` | NULL | — | 決定表（DT）の行の番号（「なぜ鳴ったか」） |
 | `input_s3_key` | `text` | NULL | — | 入力の写し（4.1 節） |
 | `input_offset` | `bigint` | NULL | — | 写しのファイルの中の位置 |
@@ -315,8 +318,9 @@ erDiagram
 | `cell_id` | `text` | NOT NULL | — | |
 | `shard` | `integer` | NOT NULL | — | 0〜4095 |
 | `holder` | `text` | NULL | — | タスクの ID |
-| `epoch` | `bigint` | NOT NULL | `0` | |
-| `expires_at` | `timestamptz` | NULL | — | 30 秒、10 秒ごとに延ばす |
+| `epoch` | `bigint` | NOT NULL | `0` | 持ち主が変わるたびに 1 上げる。遷移・通知の依頼・`last_snapshot_key` を書くトランザクションで、`FOR SHARE` で読んで確かめる |
+| `expires_at` | `timestamptz` | NULL | — | 30 秒、10 秒ごとに延ばす。延ばすのは評価のループ自身（[monitors-and-alerting.md](../monitors-and-alerting.md) の 5.1 節） |
+| `evaluated_through` | `timestamptz` | NULL | — | 予定の時刻がこれ以前の評価は、すべて完了か抜けの記録になった。延ばすときに一緒に書く。組織の上限で遅らせている評価は数えない |
 | `last_snapshot_key` | `text` | NULL | — | 最後のスナップショット（持ち主の交代で読む） |
 
 - キー：PK `(cell_id, shard)`。CHECK：`shard BETWEEN 0 AND 4095`。
@@ -330,8 +334,8 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`request_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
-| `dedup_key` | `text` | NOT NULL | — | `mon:<monitor_id>:<t のミリ秒>`・`inc:<incident_id>:<event_id>`・`sys:<kind>:<id>`（D-14） |
-| `source_kind` | `text` | NOT NULL | — | `monitor`・`incident`・`system`（溢れ・上限・評価できない、など） |
+| `dedup_key` | `text` | NOT NULL | — | `mon:<monitor_id>:<t のミリ秒>`・`inc:<incident_id>:<event_id>`・`sys:<kind>:<id>`・`hb:<target_id>:<分のミリ秒>`（D-14） |
+| `source_kind` | `text` | NOT NULL | — | `monitor`・`incident`・`system`（溢れ・上限・評価できない、など）・`heartbeat`（利用者への心拍。[notifications-and-integrations.md](../notifications-and-integrations.md) の 7.7 節） |
 | `source_id` | `uuid` | NOT NULL | — | |
 | `source_version` | `integer` | NULL | — | 描くためのモニターのバージョン |
 | `events` | `jsonb` | NOT NULL | — | グループごとの出来事の並び（グループのタグ、種類、前後の状態、`seq`、値、閾値、`suppressed`） |
@@ -341,7 +345,7 @@ erDiagram
 - キー：PK `(tenant_id, request_id, created_at)`。UK `(tenant_id, dedup_key, created_at)`。重ねない鍵は日をまたがない（評価の再試行は同じ日の中）ので、日の分割の中の一意で足りる。読み直しの同じ依頼は `ON CONFLICT DO NOTHING`。
 - 索引：`(created_at) WHERE relayed_at IS NULL` — `relay` の読み出し（X3、`BYPASSRLS`）。
 - 分割：`created_at` の日。保持：30 日（送信の行と同じ）。
-- RLS：テナントの表（書き込みは組織の文脈。読み出しは X3 の `relay`）。S1 の量：1 日 約 500 万行。
+- RLS：テナントの表（書き込みは組織の文脈。読み出しは X3 の `relay`）。S1 の量：1 日 約 500 万行。1,000 の組織がすべて心拍を使うと、1 日 144 万行増える。
 
 ### 2.9 `notification_deliveries`
 
@@ -353,19 +357,20 @@ erDiagram
 | `request_created_at` | `timestamptz` | NOT NULL | — | 依頼の `created_at`。分割の鍵（D-14） |
 | `request_id` | `uuid` | NOT NULL | — | |
 | `target_id` | `uuid` | NOT NULL | — | |
-| `unit` | `text` | NOT NULL | — | まとめの単位：`group:<group_hash の 16 進>`・`summary:<event_kind>`・`rate_summary:<窓>` |
-| `state` | `text` | NOT NULL | `'pending'` | `pending`・`sending`・`delivered`・`retry_wait`・`failed`・`suppressed`・`held`・`delayed`・`coalesced`・`cancelled` |
+| `unit` | `text` | NOT NULL | — | まとめの単位：`group:<group_hash の 16 進>`・`summary:<event_kind>`・`rate_summary:<窓>`。オンコールで今の状態を送り直す行は `confirm:<group_hash の 16 進>:<oncall_seq>` |
+| `state` | `text` | NOT NULL | `'pending'` | `pending`・`sending`・`delivered`・`retry_wait`・`failed`・`suppressed`・`held`・`delayed`・`coalesced`・`cancelled`・`superseded`（オンコールだけ） |
 | `attempts` | `smallint` | NOT NULL | `0` | 8 まで |
 | `next_attempt_at` | `timestamptz` | NULL | — | |
 | `lease_owner`・`lease_expires_at` | — | NULL | — | 60 秒のリース |
 | `coalesced_into` | `uuid` | NULL | — | まとめの 1 通の `delivery_id` |
 | `oncall_dedup_key` | `text` | NULL | — | `<tenant_id>:<monitor_id>:<group のハッシュ>`・`<tenant_id>:incident:<番号>` |
+| `oncall_seq` | `bigint` | NULL | — | オンコールの行だけ。グループの遷移の番号。大きい行があれば、小さい行は送らない（[notifications-and-integrations.md](../notifications-and-integrations.md) の 7.6 節） |
 | `last_error_code` | `text` | NULL | — | 応答の本文は保存しない |
 | `created_at`・`delivered_at` | `timestamptz` | — | — | |
 
 - キー：PK `(tenant_id, delivery_id, request_created_at)`。UK `(tenant_id, request_id, target_id, unit, request_created_at)`（`INSERT … ON CONFLICT DO NOTHING`）。
-- 索引：`(tenant_id, state, next_attempt_at) WHERE state IN ('pending','retry_wait','delayed','held')` — 回復の掃除（X2 で組織ごとに 30 秒。ふだんの再試行は SQS の遅延のメッセージで行う。D-14）。`(tenant_id, target_id, created_at)` — 宛先の履歴、50 回続けての失敗。
-- CHECK：`state IN (…)`、`attempts BETWEEN 0 AND 8`、`state <> 'coalesced' OR coalesced_into IS NOT NULL`。
+- 索引：`(tenant_id, state, next_attempt_at) WHERE state IN ('pending','retry_wait','delayed','held')` — 回復の掃除（X2 で組織ごとに 30 秒。ふだんの再試行は SQS の遅延のメッセージで行う。D-14）。`(tenant_id, target_id, created_at)` — 宛先の履歴、50 回続けての失敗。`(tenant_id, target_id, oncall_dedup_key, oncall_seq) WHERE oncall_dedup_key IS NOT NULL` — オンコールの順番。
+- CHECK：`state IN (…)`、`attempts BETWEEN 0 AND 8`、`state <> 'coalesced' OR coalesced_into IS NOT NULL`、`state <> 'superseded' OR oncall_seq IS NOT NULL`。
 - 分割：`request_created_at` の月。保持：30 日（[ADR-0045](../../decisions/0045-notification-delivery-model.md)。古い分割を `DROP` し、月の途中の分は日次で消す）。
 - RLS：テナントの表。S1 の量：1 日 約 500 万行（初期見積もり）。
 
@@ -393,7 +398,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`target_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `kind` | `text` | NOT NULL | — | `email`・`chat_slack`・`chat_teams`・`webhook`・`oncall_pagerduty`・`oncall_opsgenie` |
+| `kind` | `text` | NOT NULL | — | `email`・`chat_slack`・`chat_teams`・`webhook`・`oncall_pagerduty`・`oncall_opsgenie`・`heartbeat` |
 | `name` | `text` | NOT NULL | — | 雛形の `@chat:<名前>` など。メールはアドレス |
 | `config` | `jsonb` | NOT NULL | `'{}'` | 秘密でない設定（本文の形、Webhook の JSON の雛形、送らない状態） |
 | `secret_id` | `uuid` | NULL | — | `integration_secrets` |

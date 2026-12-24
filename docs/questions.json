@@ -1,0 +1,57 @@
+[
+  {
+    "title": "途中で切れる、止まる",
+    "subjects": [
+      { "id": "slack", "name": "Slack", "genre": "チャット" },
+      { "id": "stripe", "name": "Stripe", "genre": "決済" },
+      { "id": "unix-like", "name": "UNIX 系 OS", "genre": "OS（カーネル）" },
+      { "id": "github", "name": "GitHub", "genre": "Git ホスティング" },
+      { "id": "coinbase", "name": "Coinbase", "genre": "暗号資産の取引所" },
+      { "id": "datadog", "name": "Datadog", "genre": "監視・オブザーバビリティ" },
+      { "id": "netskope", "name": "Netskope", "genre": "セキュリティ" },
+      { "id": "crowdstrike", "name": "CrowdStrike", "genre": "セキュリティ" }
+    ]
+  },
+  {
+    "title": "同時に触る",
+    "subjects": [
+      { "id": "airbnb", "name": "Airbnb", "genre": "宿泊のマーケットプレイス" },
+      { "id": "mercari", "name": "メルカリ", "genre": "C2C マーケットプレイス" },
+      { "id": "shopify", "name": "Shopify", "genre": "EC 基盤" },
+      { "id": "figma", "name": "Figma", "genre": "デザインツール" },
+      { "id": "notion", "name": "Notion", "genre": "ドキュメント / DB" },
+      { "id": "linear", "name": "Linear", "genre": "イシュー管理" },
+      { "id": "dropbox", "name": "Dropbox", "genre": "ファイル同期" }
+    ]
+  },
+  {
+    "title": "悪い人がいる",
+    "subjects": [
+      { "id": "bitwarden", "name": "Bitwarden", "genre": "パスワードの保管" },
+      { "id": "auth0", "name": "Auth0", "genre": "認証基盤" },
+      { "id": "app-store", "name": "App Store", "genre": "アプリの配布と審査" },
+      { "id": "browser-run", "name": "Browser Run", "genre": "AI に貸すブラウザ" },
+      { "id": "gmail", "name": "Gmail", "genre": "メール" }
+    ]
+  },
+  {
+    "title": "数が多い",
+    "subjects": [
+      { "id": "x", "name": "X", "genre": "SNS" },
+      { "id": "uber", "name": "Uber", "genre": "配車" },
+      { "id": "zoom", "name": "Zoom", "genre": "ビデオ会議" },
+      { "id": "youtube", "name": "YouTube", "genre": "動画配信" },
+      { "id": "vscode", "name": "VS Code", "genre": "開発者の道具" }
+    ]
+  },
+  {
+    "title": "日付や条件が変わる",
+    "subjects": [
+      { "id": "google-calendar", "name": "Google カレンダー", "genre": "予定管理" },
+      { "id": "servicenow", "name": "ServiceNow", "genre": "IT サービス管理" },
+      { "id": "workday", "name": "Workday", "genre": "人事・給与" },
+      { "id": "kindle", "name": "Kindle", "genre": "電子書籍" },
+      { "id": "salesforce", "name": "Salesforce", "genre": "CRM プラットフォーム" }
+    ]
+  }
+]

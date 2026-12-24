@@ -76,8 +76,10 @@
 | 11 | `first_factor_done`、`link_proposed`、`mfa_required`、`consent_required` | `completed` | 残りの手順がすべて済んだか、要らない | セッションを作る（[sessions-and-sso.md](sessions-and-sso.md)）。トランザクションを使用済みにする |
 | 12 | `completed` 以外のどれか | `expired` | 60 分の経過 | — |
 | 13 | `completed` 以外のどれか | `aborted` | 利用者の取り消し（`access_denied` で戻す） | — |
+| 14 | 行 11 の前の状態のどれか | `aborted` | 完了のときに、ユーザーの `status` が `active` でないか、`auth_epoch` が記録と違う（下の注） | ログインの画面からやり直す |
 
 - 行 8〜11 は、前の状態の手順が済んだ時点で、上の行から順に条件を確かめ、最初に当てはまる状態へ進む。当てはまらない手順は飛ばす（2026-10-25 に決めた）。
+- **途中でパスワードの変更やブロックがあったログインは、完了させない**（行 14。2026-12-24 に足した）。行 5〜7 で `user_id` を決めるときに、そのユーザーの `users.auth_epoch` も書く。パスワードなら、照合の前にハッシュと同じ文で読んだ値にする。行 11 では、セッションを作る DB のトランザクションの中で、ユーザーの行を `FOR SHARE` で取って比べる（[sessions-and-sso.md](sessions-and-sso.md) の 5.1 節）。ログインの途中で本人がパスワードを決め直したときは、その変更と一緒に、この行の `auth_epoch` も新しい値にする。
 
 次の図は上の表の要約で、表を正とする。期限切れと取り消し（行 12・13）は、`completed` 以外のどの状態からも起きるので、図では矢印を省き、注記にした。
 
@@ -152,6 +154,7 @@ CREATE TABLE login_transactions (
   locale           text        NOT NULL,             -- 'ja' | 'en'
   connection_id    uuid,
   user_pk          uuid,
+  auth_epoch       bigint,                           -- users.auth_epoch when user_pk was set
   amr              text[]      NOT NULL DEFAULT '{}',
   idp_state_hash   bytea,                            -- state sent to a social IdP (ADR-0016)
   idp_nonce_hash   bytea,
@@ -222,7 +225,7 @@ CREATE INDEX ON login_transactions (tenant_id, handle_hash);  -- not UNIQUE: par
 - テーマ：[ADR-0012](../decisions/0012-branding-and-templates.md)。`branding_themes`（テナントに 1 つ、アプリごとの上書き）。
 - 文言：画面 × キー × 言語の既定の文言を、本システムのリポジトリに持つ（`ja`・`en`）。テナントの上書きは `branding_texts` に持つ。
   - 上書きの値は 1 つ 500 文字まで。平文として出す。変数は画面ごとの許可リストだけを展開する。
-- 反映：テナントの設定のキャッシュ（[ADR-0005](../decisions/0005-authentication-path-availability.md)）に載せ、変更は最大 60 秒で反映する（許す古さは tenants-and-applications の領域の値に従う）。
+- 反映：テナントの設定のキャッシュ（[ADR-0005](../decisions/0005-authentication-path-availability.md)）に載せ、変更は最大 15 秒で反映する（[ADR-0032](../decisions/0032-tenant-config-cache.md)）。
 - プレビュー：ダッシュボードから、保存前のテーマと文言で画面を描く `POST /api/v2/branding/preview`（管理の経路で描き、認証の経路を通さない）。
 
 ## 7. 言語
@@ -319,6 +322,7 @@ CREATE INDEX ON login_transactions (tenant_id, handle_hash);  -- not UNIQUE: par
 - 任意の画面の操作の列（戻る、2 つのタブ、同時の送信、期限の経過を含む）で：
   - 認可コードは、ステートマシンで `completed` に着いたトランザクションからだけ、1 回だけ出る。
   - `mfa_required` を通るべきトランザクションが、MFA を経ずに `completed` にならない。
+  - パスワードの変更・再設定・ブロック・「すべての端末からログアウト」より前に最初の要素を通したトランザクションは、その後に `completed` にならない（本人が途中で決め直したときを除く）。
 - 任意のテーマ・文言の値（任意の Unicode、HTML、スクリプトの断片）で、描いた HTML を解析すると、本システムの nonce の付いた `<script>` 以外にスクリプトが実行されうる要素・属性がない。
 - 任意の `ui_locales` と `Accept-Language` で、13.2 の参照の実装と結果が一致する。
 - 任意の 2 テナントで、一方のホスト名で作った `state` を他方のホスト名で使っても進めない。

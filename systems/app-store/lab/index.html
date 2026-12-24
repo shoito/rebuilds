@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか | rebuilds</title>
+<meta name="description" content="次に起こることを選んで、止めたはずのアプリが動く順番か、取り消したのに使えない順番を見つけてください。審査を通った悪いアプリを何億台もの端末で止める設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか">
+<meta property="og:description" content="次に起こることを選んで、止めたはずのアプリが動く順番か、取り消したのに使えない順番を見つけてください。審査を通った悪いアプリを何億台もの端末で止める設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/app-store/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/app-store/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>App Store</span></header>
+<main>
+  <h1>審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</h1>
+  <p class="lead">ストアは、悪さを始めたアプリを止め、誤りだったら取り消します。<strong>次に起こることを選んで、止めたはずのアプリが動く順番か、取り消したのに使えない順番を見つけてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#stop-levels">App Store の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>大阪の控えが少し遅れることは、分かっていました。控えに足りない停止は、配った一覧から書き戻すと決めてありました。抜けていたのは、その逆です。取り消したことがまだ写っていなければ、控えには余分な停止が残ります。それをどうするかが、書いてありませんでした。</p>
+      <p>停止が足りなければ、悪いアプリが動きます。手順が見ていたのは、そちらだけでした。余った停止は、安全な側の誤りに見えます。けれど止まるのは、誤りだと分かって戻したアプリです。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0098-osaka-recovery-with-stop-path-first.md">大阪へ切り替える順序の決定</a>の手順 3）。穴はほかにもありました。アプリを棚から外した後で、端末でも止めると、前の措置は、強い方に置き換わる決まりでした。行き過ぎだったと分かって端末の停止を取り消すと、何も残らず、悪いアプリがまた配られます。今は、1 つずつ効かせ、1 つずつ取り消します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>アプリのストアに限りません。権限を外すこと、値段を直すこと、記事を取り下げることのように、配った後で変える所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>届かなかった相手は、後からどうやって知るか。</strong>1 回だけの知らせは、逃すとそれきりです。今どうなっているかを、相手が後から取りに来られる所に置いておきます。</li>
+      <li><strong>後から届いたものを、新しいと決めつけていないか。</strong>届く順番は、出した順番と同じとは限りません。番号を付けておけば、受け取る側が、古いものを断れます。</li>
+      <li><strong>2 つの記録を合わせると、消したものが戻らないか。</strong>「どちらかにあれば残す」と合わせると、消したことだけが失われます。どちらが新しいかを先に決めて、もう片方をそれに合わせます。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>どのくらいの頻度で起きるか。</strong>東京が丸ごと止まるのも、大阪の控えが 1 秒より遅れるのも、まれだと見込んでいます。ここでは、いちばん悪い瞬間に止められます。</li>
+      <li><strong>何億台に、どのくらいで届くか。</strong>ここには、端末が 1 台しかなく、時計もありません。どの端末も、同じ一覧を自分で取りに来るので、壊れる順番は 1 台で調べられます。届くまでの時間は、分かりません。文書の目標は、つながっている端末の 95% に 15 分で、まだ実機で測っていません。</li>
+      <li><strong>届くまでの間のこと。</strong>圏外の端末では、戻って一覧を受け取るまで、アプリは動きます。文書では、つながらないというだけで、アプリを止めることはしません。ストアや電波の都合で、正しいアプリまで使えなくなるからです。</li>
+      <li><strong>一覧の追い越しが、本当に起きるか。</strong>端末が、答えを受け取ってから次を頼むなら、工夫 2 でも追い越しは起きません。それでも番号を付けるのは、途中の置き場に残っていた古い一覧が、後から届くこともあるからです。</li>
+      <li><strong>ここに書いていない動き。</strong>文書では、端末で止めるにも、取り消すにも、2 人以上の承認が要ります。全体に配る前に、社内の端末でも確かめます。その途中で東京が止まること、署名の鍵を替えること、停止が 2 つ続くこと、棚から外すだけの軽い措置は、入れていません。どれも、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。直した結果、続けて出した 2 つ目の停止は、最大で約 7 分待ちます。文書では、それを受け入れ、毎月の訓練で、2 つ続けて止めた時の時間を測ることにしました。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../coinbase/lab/index.html">取り消せない送金を、どう一度だけ送るのか</a>（Coinbase）。こちらも、大阪の控えが少し遅れている時に、東京が止まる話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../browser-run/lab/index.html">AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか</a>（Browser Run）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k5">最後の知らせが落ちる</a>、<a href="../../../docs/breaking/index.html#k6">古い知らせが、後から着く</a>、<a href="../../../docs/breaking/index.html#k10">引き継いだ側に、最後の数秒がない</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">App Store の設計の資料</a>（約 25 分）。審査と却下、2 段の署名、止める力の段、少しずつ配るリリース、購入と返金まで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md">止める段と、端末への届け方の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0046-stoplist-format-head-and-heartbeat.md">停止の一覧の形の決定</a>。文書では、一覧の番号を「連番」、停止を取り消すことを「戻し」、ストアの側だけで止める軽い段を A0〜A3、端末で止める強い段を A4〜A6 と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、App Store の運営会社とは関係がなく、実際の App Store の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

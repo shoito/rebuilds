@@ -44,7 +44,7 @@
 | `deploy` | デプロイと Sandbox | 検証、適用、戻し、Sandbox の作成・再作成・削除、マスキングの設定 |
 | `data_bulk` | データの大きな操作 | 一括の削除（1 万行以上）、完全な削除、ごみ箱を空にする、エクスポート（レポート、一括の問い合わせ）、所有者の一括の付け替え |
 | `data_override` | 通常の規則を越える操作 | 承認のロックを越えた `system` の自動化の更新（[automation-flows.md](automation-flows.md) の DT-APR-002 の行 2）、重複の規則の `bypass` の選択、`system` の画面のフローの有効化 |
-| `org` | 組織 | エディション、機能の組、ドメイン、削除の申し込みと取り消し、割り当ての上書き（Ops） |
+| `org` | 組織 | エディション、機能の組、ドメイン、削除の申し込みと取り消し、止める理由の追加と解除、割り当ての上書き（Ops） |
 | `support` | 本システムの運用 | サポートの一時の管理者、Ops の割り当ての上書き、安全の設定（[sharing-and-record-access.md](sharing-and-record-access.md) の 10 節） |
 
 - **記録しないもの**：レコードの通常の読み書き（項目の変更の履歴は 5 節で、選んだ項目だけ）、問い合わせの内容。
@@ -149,7 +149,7 @@ field_history(org_id, object_id, record_id, changed_at, source_id, seq, field_no
 ### 5.3 読み
 
 - `GET /api/v1/objects/{object}/records/{id}/history?cursor=`：新しい順、1 ページ 200 件。レコードの画面の「項目の履歴」の関連リスト。レコードの読みの判定は主のクラスタのデータ層で行い、読めたら `history` の reader から `(org_id, record_id)` で引く。
-- レポートの型 `<object>_field_history`（主は履歴、親はレコード）を、有効にしたオブジェクトごとに作る（[reports-and-dashboards.md](reports-and-dashboards.md) の 3.1 節）。主のクラスタのレコードと SQL で結べないので、親のレコードの条件と共有を主の reader で先に絞って ID の束を作り、`history` の reader を ID の束で引いて結ぶ。
+- レポートの型 `<object>_field_history`（主は履歴、親はレコード）を、有効にしたオブジェクトごとに作る（[reports-and-dashboards.md](reports-and-dashboards.md) の 3.1 節）。主のクラスタのレコードと SQL で結べないので、親のレコードの条件と共有を主の reader で先に絞って ID のまとまりを作り、`history` の reader を ID のまとまりで引いて結ぶ。
 - **権限**：
   - そのレコードを `read` 以上で読めること（共有の判定。ごみ箱のレコードは、ごみ箱を読める人だけ）。
   - 行の項目を、**読みの時の**見る人が読めること（FLS）。読めない項目の行は返さない（件数にも出さない）。[sharing-and-record-access.md](sharing-and-record-access.md) の 3.4 節の「項目の変更の履歴」の行と同じ。

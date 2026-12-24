@@ -1,8 +1,8 @@
 # Extensibility: Salesforce
 
-利用者のコード（トリガー）とパッケージの設計。MVP の後の Epic で作る（トリガーは E13、パッケージの配布は E14。[roadmap.md](../roadmap.md)）。TypeScript で書き、JS のエンジンを WASM にしたものを、燃料（命令の数）とメモリーの上限を付けた砂場で動かす。土台は [ADR-0001](../decisions/0001-platform-and-stack.md)（MVP は宣言的な設定だけにし、利用者のコードは MVP の後に WASM の砂場で動かす）。この文書で決めたことは、次の 3 つの ADR にある。
+利用者のコード（トリガー）とパッケージの設計。MVP の後の Epic で作る（トリガーは E13、パッケージの配布は E14。[roadmap.md](../roadmap.md)）。TypeScript で書き、JS のエンジンを WASM にしたものを、燃料（命令の数）とメモリーの上限を付けたサンドボックスで動かす。土台は [ADR-0001](../decisions/0001-platform-and-stack.md)（MVP は宣言的な設定だけにし、利用者のコードは MVP の後に WASM のサンドボックスで動かす）。この文書で決めたことは、次の 3 つの ADR にある。
 
-- **エンジンは QuickJS-ng、実行系は Wasmtime。** 燃料で上限を決定的に判定する。砂場は Runtime・Worker のタスクの中の別のコンテナの別のプロセスで動かし、DB・網・秘密を持たせない（[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)）。
+- **エンジンは QuickJS-ng、実行系は Wasmtime。** 燃料で上限を決定的に判定する。サンドボックスは Runtime・Worker のタスクの中の別のコンテナの別のプロセスで動かし、DB・ネットワーク・秘密を持たせない（[ADR-0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md)）。
 - **トリガーは DML の手順 3b・7a・13 に、フローと並べて置く。** 塊（200 件まで）ごとに 1 回呼び、同じトリガーは同じレコードに 1 トランザクションで 1 回。ホストの API はデータ層の問い合わせと DML の AST だけで、既定は実行する利用者の権限（[ADR-0049](../decisions/0049-triggers-in-dml-order-and-platform-api.md)）。
 - **パッケージは名前空間の接頭辞と署名を持つ。** 上限は組織と共有し、名前空間ごとに計測する。コードは秘密を読めない（[ADR-0050](../decisions/0050-packages-namespaces-and-code-isolation.md)）。
 
@@ -17,7 +17,7 @@
 | ホストの API（プラットフォームの API） | 上限の値の正本（[governor-limits.md](governor-limits.md)） |
 | 燃料・メモリーの上限と計測 | 外向きの呼び出しの宛先の検査（[events-and-integrations.md](events-and-integrations.md) の 6 節） |
 | パッケージ、名前空間、署名、インストール | メタデータの形式とデプロイ（[sandboxes-and-deploy.md](sandboxes-and-deploy.md)） |
-| 砂場の隔離 | ネットワークとアカウント（[infrastructure.md](infrastructure.md)） |
+| サンドボックスの隔離 | ネットワークとアカウント（[infrastructure.md](infrastructure.md)） |
 
 独自の API（利用者のコードで REST の口を作る。本家の Apex REST に相当）、画面の部品のコード、スケジュールで動くコード、利用者のコードのデバッガーは、E13 の後の課題にする（14 節）。
 
@@ -74,7 +74,7 @@ Runtime のタスク（ECS Fargate）
 ```
 
 - `code-runner` は、Runtime と Worker のタスクに 1 つずつ持つ別のコンテナ。Runtime とは、タスクの中の共有のボリュームの UNIX ドメインソケットだけでつなぐ。
-- ホストの API の呼び出しは、ソケットで Runtime に戻る。Runtime が、今開いているトランザクションの中で、データ層を通して実行する。砂場は DB の接続を持たない。
+- ホストの API の呼び出しは、ソケットで Runtime に戻る。Runtime が、今開いているトランザクションの中で、データ層を通して実行する。サンドボックスは DB の接続を持たない。
 - `code-runner` は子プロセスのプール（タスクの vCPU の数）を持ち、1 つの子プロセスは同時に 1 つの呼び出しだけを動かす（9 節）。空きがなければ、呼び出しは 2 秒まで待ち、超えたら 503 にする。
 - `code-runner` のプロセスが落ちても、Runtime のプロセスは落ちない。呼び出し中のトランザクションは巻き戻し、`CODE_RUNNER_UNAVAILABLE` を返す。
 
@@ -164,7 +164,7 @@ Runtime のタスク（ECS Fargate）
 | --- | --- | --- | --- | --- |
 | `tx.code_fuel` | 燃料 | 50 億 | 300 億 | Wasmtime の燃料。トランザクションの全ての呼び出しの合計。値は E13 の `code-engine-poc` で、`tx.cpu_ms` の 10 秒・60 秒に見合うよう決める（今の値は仮。未検証） |
 | `tx.code_memory` | 1 回の呼び出しの線形メモリー | 64MB | 128MB | 実体化の時に確保する大きさ |
-| `tx.code_invocations` | 砂場の呼び出しの数 | 200 | 400 | 1 塊・1 トリガーを 1 |
+| `tx.code_invocations` | サンドボックスの呼び出しの数 | 200 | 400 | 1 塊・1 トリガーを 1 |
 | `code.bundle_size` | 1 つのトリガーのバイトコード | 1MB | — | メタデータの上限 |
 | `code.triggers_per_object` | 1 オブジェクトの有効なトリガー | 20 | — | メタデータの上限 |
 | `code.log_lines` | ログ | 1 呼び出し 100 行・64KB | — | 超えた分は捨てて印を付ける |
@@ -204,8 +204,8 @@ Runtime のタスク（ECS Fargate）
 | 言語の実行系 | QuickJS-ng の中の脆弱性は、WASM の線形メモリーの中に閉じる。WASM から外へは、殻の結び付けたホストの API だけ |
 | WASM の実行系 | Wasmtime の境界。WASI を渡さない。燃料とメモリーの上限。Wasmtime の勧告（セキュリティの告知）を購読し、Critical は 72 時間以内に上げる |
 | プロセス | `code-runner` は別のコンテナ・別のプロセス。読み取り専用のファイルシステム、root でない利用者、資格情報の環境変数なし |
-| ホストの API | 全てデータ層を通る。組織は Runtime のトランザクションの組織に固定され、砂場から変えられない。問い合わせは権限・共有・FLS の条件の付いた AST になる |
-| 秘密 | 砂場に秘密を渡さない。外向きの呼び出しは宛先の名前だけで依頼し、秘密は本体が送信の時に付ける（ADR-0050） |
+| ホストの API | 全てデータ層を通る。組織は Runtime のトランザクションの組織に固定され、サンドボックスから変えられない。問い合わせは権限・共有・FLS の条件の付いた AST になる |
+| 秘密 | サンドボックスに秘密を渡さない。外向きの呼び出しは宛先の名前だけで依頼し、秘密は本体が送信の時に付ける（ADR-0050） |
 | 組織をまたぐ状態 | 呼び出しごとに新しい実体。実体を組織・利用者・トランザクションをまたいで使い回さない |
 | 供給の経路 | パッケージの署名、インストール先でのビルドのし直し |
 
@@ -231,7 +231,7 @@ Runtime のタスク（ECS Fargate）
 | 性質ベーステスト | 各（トリガー、レコード）が 1 トランザクションに 1 回（ADR-0049） |
 | 決定表 | `DT-EXT-001`（手順 × 種類 × 事象 → 順と呼ぶか）、`DT-PKG-001`（部品 × 宣言 × 操作する人 → 変えられるか） |
 | 上限の試験 | 7 節の全て。ちょうどで通り、超えたら巻き戻る。`try`・`catch` で捕まえても巻き戻る |
-| 否定側のテスト | `user` の文脈で読めないレコード・項目が API の結果に出ない。砂場から時計・ファイル・ソケット・秘密に触れない |
+| 否定側のテスト | `user` の文脈で読めないレコード・項目が API の結果に出ない。サンドボックスから時計・ファイル・ソケット・秘密に触れない |
 | セキュリティのテスト | 既知の JS のエンジンの脆弱性の再現（公開の PoC）が線形メモリーの外に出ない。ファジング（殻の値の受け渡し） |
 | 性能テスト（E13 の PoC） | 実体化の時間、200 件の塊の処理の時間、保存の p95 への影響 |
 
@@ -241,7 +241,7 @@ Runtime のタスク（ECS Fargate）
 | --- | --- |
 | [0048](../decisions/0048-user-code-engine-quickjs-ng-on-wasmtime-fuel.md) | 利用者のコードは QuickJS-ng を WASM にしたものを、Runtime の隣の別のプロセスの Wasmtime で燃料とメモリーの上限を付けて動かす |
 | [0049](../decisions/0049-triggers-in-dml-order-and-platform-api.md) | トリガーは DML の手順 3b・7a・13 にフローと並べて置き、塊ごとに 1 回呼ぶ。ホストの API はデータ層の AST だけにし、既定は実行する利用者の権限で動かす |
-| [0050](../decisions/0050-packages-namespaces-and-code-isolation.md) | パッケージは名前空間の接頭辞と署名を持つメタデータの束にし、上限は組織と共有して名前空間ごとに計測する。コードの秘密は宛先の登録だけで渡す |
+| [0050](../decisions/0050-packages-namespaces-and-code-isolation.md) | パッケージは名前空間の接頭辞と署名を持つメタデータのバンドルにし、上限は組織と共有して名前空間ごとに計測する。コードの秘密は宛先の登録だけで渡す |
 
 他の領域への依頼：
 
@@ -264,7 +264,7 @@ Runtime のタスク（ECS Fargate）
 | E13 | 実行の文脈（`user`・`system_with_sharing`）と承認・監査 |
 | E13 | デバッグのログ（7 日）と Setup の画面 |
 | E14 | パッケージ：名前空間の登録、署名、インストール、バージョンの上げ、`locked`、名前空間ごとの上限の内訳（2026-09-28 に E13 から分けた） |
-| E13 | 外部のペンテスト（砂場の脱出、組織をまたぐ状態） |
+| E13 | 外部のペンテスト（サンドボックスの脱出、組織をまたぐ状態） |
 
 ## 14. 未解決の問い
 
@@ -292,7 +292,7 @@ Runtime のタスク（ECS Fargate）
 
 **quality.md**
 
-- リスク：砂場の脱出・組織をまたぐ状態の残り。セキュリティのテスト、ファジング、外部のペンテスト（E13）。
+- リスク：サンドボックスの脱出・組織をまたぐ状態の残り。セキュリティのテスト、ファジング、外部のペンテスト（E13）。
 - リスク：上限の判定がぶれる（燃料の非決定）。決定性の性質ベーステスト。
 - リスク：`user` の文脈でも、ホストの API から読めないデータが出る。否定側のテスト（`LEAK-*` の行を足す）。
 - 上限の試験：7 節の全て。
@@ -304,7 +304,7 @@ Runtime のタスク（ECS Fargate）
 - `code-trigger-errors-spike`：あるトリガーのエラーが急に増えた。組織の管理者に知らせる。
 - `wasm-runtime-advisory`：Wasmtime・QuickJS-ng の勧告への対応（バージョンの上げ、バイトコードの作り直し）。
 - `package-signing-key-revoked`：配布者の鍵の失効と、インストールの停止。
-- SLI の追加の依頼（Ops へ）：砂場の呼び出しの p95、実体化の時間、燃料の使用量の p99、`code_trigger_errors_total`、`code-runner` の再起動の数。
+- SLI の追加の依頼（Ops へ）：サンドボックスの呼び出しの p95、実体化の時間、燃料の使用量の p99、`code_trigger_errors_total`、`code-runner` の再起動の数。
 
 **data-model**
 

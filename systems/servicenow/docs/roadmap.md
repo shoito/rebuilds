@@ -26,9 +26,9 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | E9 ナレッジと検索 | 記事とバージョン、公開の流れ、評価と自己解決、OpenSearch の索引、ACL を効かせた検索、解析器の評価 | 未着手 |
 | E10 CMDB | CI のクラスと識別、1 つの入口、調整、保留と統合、関係と影響の範囲、サービスのモデル、取り込みの API | 未着手 |
 | E11 レポートと API | レポートとダッシュボード、SLA の達成率、定期の配信、REST のテーブルの API、取り込み、Webhook、レート制限 | 未着手 |
-| E12 本番の準備 | 負荷試験（9 時の山）、DR とセルの移動の訓練、外部のペンテスト、保持と削除、SLO の確定、GA の判定 | 未着手（GA の判定は法務：L1・L3・L5） |
+| E12 本番の準備 | 負荷試験（9 時のピーク）、DR とセルの移動の訓練、外部のペンテスト、保持と削除、SLO の確定、GA の判定 | 未着手（GA の判定は法務：L1・L3・L5） |
 | E13 SMS・音声の呼び出し（MVP の後） | 当番の呼び出しの SMS・音声の経路と、その受け付けの本人性 | 未着手（法務：L8） |
-| E14 ディスカバリーとサービスマッピング（MVP の後） | 顧客の網の中のエージェントでの収集を、CMDB の入口の取り込み元として足す | 未着手 |
+| E14 ディスカバリーとサービスマッピング（MVP の後） | 顧客のネットワークの中のエージェントでの収集を、CMDB の入口の取り込み元として足す | 未着手 |
 | E15 本家からの移行（MVP の後） | 本家のインスタンスからのデータの取り出しと取り込み、HTML の記事の変換 | 未着手（法務：L7） |
 
 ## Story
@@ -120,7 +120,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `user-notification-preferences` | 利用者の通知の設定 |
 | `support-access-grant` | 運用者のサポートの参照の許可と運用の画面（[ADR-0052](decisions/0052-keys-encryption-and-operator-access.md)） |
 | `break-glass-and-operator-jit` | 運用者の期限付きの権限と、四半期のアクセスのレビュー |
-| `hr-import-principals` | 人事のシステムからの利用者・部署・上長・グループの取り込み（法務：L1） |
+| `hr-import-principals` | 人事のシステムからの利用者・部署・上長・グループの取り込み、無効の重なり（PROP-ACL-007。法務：L1） |
 
 ### E4 ワークフローと承認
 
@@ -142,7 +142,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `flow-limits-and-fairness` | 上限、テナントの取り分、優先度（`page_escalation`・`bulk_step` を含む。PROP-FLOW-006・007） |
 | `flow-fault-injection-suite` | 障害の点と、PR・夜間の CI への組み込み |
 | `timer-lag-sli` | コミットの時刻での遅れ、期限を過ぎたタイマーの毎分の数え、止まった実行の監視 |
-| `timer-burst-generator` | タイマーの山の生成の道具と、仮の構成での負荷試験 |
+| `timer-burst-generator` | タイマーのピークの生成の道具と、仮の構成での負荷試験 |
 | `schedule-trigger-jitter` | 定期のトリガー・日次のジョブの 0〜5 分のばらつき（[ADR-0061](decisions/0061-load-model-cell-sizing-and-timer-bursts.md)） |
 | `flow-admin-ui` | フローの編集・公開・実行の一覧と詳細・一括の取り消し |
 
@@ -158,10 +158,10 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `tenant-holiday-sets` | テナントの祝日の集合 |
 | `holiday-coverage-monitor` | 収録の範囲の監視 |
 | `sla-definition-model` | SLA の定義とバージョン |
-| `sla-clock-evaluation-in-save` | 保存の時の評価、DT-SLA-001（PROP-SLA-009） |
-| `sla-retroactive-pause` | さかのぼりの一時停止 |
+| `sla-clock-evaluation-in-save` | 保存の時の評価、DT-SLA-001（PROP-SLA-009・011） |
+| `sla-retroactive-pause` | さかのぼりの一時停止、優先度が変わった時の起点（PROP-SLA-012） |
 | `sla-timers-and-notifications` | 警告と違反のタイマー、DT-SLA-002 |
-| `sla-recalculation-job` | 計算し直し、`breach_disputed` と `breach_disputed_at`（PROP-SLA-010） |
+| `sla-recalculation-job` | 計算し直し、`breach_disputed` と `breach_disputed_at`、止まった行の印（PROP-SLA-010・014） |
 | `sla-remaining-time-api` | 残り時間の API と画面の部品 |
 | `sla-correctness-monitors` | 期限を過ぎた未発火の違反、SLA の抜き取りの計算し直し、SLA の合成監視 |
 | `business-time-wait` | フローの業務時間の待ち（workflow-engine と一緒に） |
@@ -241,7 +241,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `requester-acl` | 依頼者の範囲、DT-REQ-002（PROP-REQ-003）とポータルの出口の漏れの試験 |
 | `request-for-others` | 他人のための申請、DT-REQ-003（`delegation.scope = requests`） |
 | `record-producers` | フォームからのレコードの作成（インシデントの報告） |
-| `portal-shell-and-themes` | ポータルの画面の束、テーマ、コントラストの検査 |
+| `portal-shell-and-themes` | ポータルの画面のバンドル、テーマ、コントラストの検査 |
 | `portal-catalog-ui` | カタログと申請の画面 |
 | `portal-approvals-mobile` | スマートフォンでの 1 回の操作の承認 |
 | `web-push-and-pwa` | Web Push、購読、当番の端末のセッション。E5 の呼び出しのプッシュの経路を有効にする |
@@ -334,7 +334,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 
 | Story | 内容 |
 | --- | --- |
-| `timer-burst-load-test` | 9 時のタイマーの山と 1 テナントの暴走の負荷試験（本番の構成。[quality.md](quality.md) の 2.2.1 節） |
+| `timer-burst-load-test` | 9 時のタイマーのピークと 1 テナントの暴走の負荷試験（本番の構成。[quality.md](quality.md) の 2.2.1 節） |
 | `task-table-scale-test` | `task` 7,000 万行のリストとフォーム |
 | `api-load-and-abuse-test` | API のピークとレート制限 |
 | `cmdb-ingest-load-test` | 1,000 CI/秒 |
@@ -346,7 +346,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `dedicated-cell-provisioning` | 専用のセル |
 | `quota-increases` | クォータの引き上げ |
 | `cost-baseline` | 費用の基準とセル別の配分 |
-| `slo-and-alert-tuning` | SLO の確定、アラートの値の調整、9 時の山の系列、キャパシティの見直しの手順 |
+| `slo-and-alert-tuning` | SLO の確定、アラートの値の調整、9 時のピークの系列、キャパシティの見直しの手順 |
 | `tenant-selectable-changes` | 選べる変更（最大 60 日）とガードの確定 |
 | `accessibility-audit` | 手での検査（NVDA・VoiceOver） |
 | `external-pentest` | 外部のペンテスト（出口の推測、成り代わり、分離、SSO、メール、Webhook） |
@@ -370,7 +370,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 
 | Story | 内容 |
 | --- | --- |
-| `discovery-agent-adr` | 顧客の網の中で動く部品の配布・更新・セキュリティの ADR（[cmdb-and-reconciliation.md](architecture/cmdb-and-reconciliation.md) の 1 節） |
+| `discovery-agent-adr` | 顧客のネットワークの中で動く部品の配布・更新・セキュリティの ADR（[cmdb-and-reconciliation.md](architecture/cmdb-and-reconciliation.md) の 1 節） |
 | `discovery-source` | ディスカバリーを入口の取り込み元 `discovery` として足し、優先度の既定を決める |
 | `network-adapter-identification` | アダプターの表の識別が要るなら、別の ADR で足す（[ADR-0036](decisions/0036-ci-classes-and-identification-rules.md)） |
 

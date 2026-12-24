@@ -11,7 +11,7 @@
 ```mermaid
 flowchart TB
     user["個人の投資家<br/>アプリ・Web・API"]
-    mm["法人・マーケットメイカー<br/>API（PM の判断待ち P1）"]
+    mm["法人・マーケットメイカー<br/>API（P1）"]
     staff["運用者・CS・コンプライアンス・財務<br/>運用の画面"]
     sys["本システム<br/>販売所、取引所、台帳、保管、入出金、監視"]
     chain["Bitcoin と Ethereum のネットワーク<br/>自前のノード経由"]
@@ -70,7 +70,7 @@ flowchart TB
     workers --> nodes
     domain --> ext
     ext -->|"Webhook"| domain
-    domain -.->|"署名の依頼の束"| cold
+    domain -.->|"署名の依頼のバンドル"| cold
 ```
 
 | コンテナ | 責務 |
@@ -99,7 +99,7 @@ flowchart TB
 | `reconcilers` | 拘束と未約定の注文、台帳とウォレット（チェーン）、台帳と銀行・信託の照合 |
 | `relay` | outbox を読み、SNS へ流す |
 | 署名の境界 | ホット（自動、上限つき）とウォーム（人の承認）の signer。方針と承認を確かめ直してから署名する。別の AWS アカウントに置く（[ADR-0007](../decisions/0007-signing-service-and-key-custody.md)） |
-| コールド | ネットワークにつながない機器と、複数の人と場所での署名の儀式。オンラインとは、署名の依頼と署名した取引の束（QR や記録媒体）だけでやり取りする |
+| コールド | ネットワークにつながない機器と、複数の人と場所での署名の儀式。オンラインとは、署名の依頼と署名した取引のバンドル（QR や記録媒体）だけでやり取りする |
 | ノード | BTC と ETH のそれぞれ 2 台以上の自前のノード（別の AZ）。入金の確かめ、手数料の見積もり、放送 |
 | Aurora core | 口座、本人確認の状態、注文の記録、出金と入金の状態、宛先の許可の一覧、販売所の提示、コンプライアンスの案件。FORCE RLS |
 | Aurora ledger | 口座、仕訳、残高、拘束、照合の結果。`ledger` のサービスだけが書く |
@@ -194,7 +194,7 @@ sequenceDiagram
     W-->>U: 完了の通知
 ```
 
-1. 宛先は、登録から 24 時間（既定。PM の判断待ち P4）を過ぎた許可の一覧の中にだけ置ける。登録と変更は、パスキーの確認とメールの知らせを要する（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)）。
+1. 宛先は、登録から 24 時間（既定。P4）を過ぎた許可の一覧の中にだけ置ける。登録と変更は、パスキーの確認とメールの知らせを要する（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)）。
 2. スクリーニングを通らない出金（制裁の一致、チェーン分析の点が閾値を超える、トラベルルールの通知を送れない相手）は、`compliance_review` に止め、コンプライアンスの担当が判断する。止めた間も拘束は戻さない（法務の L5・L6）。
 3. 方針は `wallet-orchestrator` と署名の境界の両方で判定する。境界の中の判定は、承認者の署名、方針のバージョン、出金の ID の一回性（同じ出金の ID に 2 度署名しない）を確かめる（[ADR-0007](../decisions/0007-signing-service-and-key-custody.md)）。
 4. 結果が分からない放送は作り直さない。BTC は同じ入力の取引だけ（手数料の引き上げ）、ETH は同じ nonce の取引だけを、新しく作ってよい（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)）。
@@ -242,7 +242,7 @@ sequenceDiagram
 
 1. 利用者が「0.01 BTC を買う」を押すと、`brokerage` は板の写しと参照の価格からスプレッドを足した価格を、期限（既定 10 秒）つきの提示（`quote_id`）として返す（[ADR-0010](../decisions/0010-brokerage-quotes-and-inventory.md)）。
 2. 利用者が期限の中で受け入れると、`brokerage` は ledger の 1 つのトランザクションで、利用者の日本円と本システムの在庫の口座（`house_inventory:BTC`）の間の仕訳を書く。提示を 2 度使えないよう、`quote_id` を冪等キーにする。
-3. 販売所の取引は板を通らない。本システムの在庫が上限に近づくと、提示のスプレッドを広げ、上限で提示を止める。在庫のヘッジは MVP で持たない（PM の判断待ち P3、法務の L7）。
+3. 販売所の取引は板を通らない。本システムの在庫が上限に近づくと、提示のスプレッドを広げ、上限で提示を止める。在庫のヘッジは MVP で持たない（P3、法務の L7）。
 
 **E. 日本円の入金と出金**
 
@@ -262,7 +262,7 @@ sequenceDiagram
 | 板の配信の経路 | `level2` は認証が要り、全部の更新を届ける。認証の要らない `level2_batch` は 50ms ごとにまとめて送る | [Channels](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) |
 | 取引所の置き場所と配備 | 米国の現物の取引所は AWS の US-EAST-1。注文の口・エンジン・配信の AZ の ID に use1-az4 を挙げる。配備は月・水・木の 14 時（米国東部）。どれも予告なく変わるとする | [Exchange Systems & Operations](https://docs.cdp.coinbase.com/exchange/introduction/systems-operations) |
 | マッチングエンジンの 2026 年 5 月の停止 | 1 つの配置グループの Raft のクラスタが、1 つの AZ の障害で定足数を失い、数時間止まった（報道でだけ確かめた） | [InfoQ](https://infoq.com/news/2026/06/coinbase-aws-failure-postmortem)（本家のブログは**未検証**。[infrastructure.md](infrastructure.md) の 3 節） |
-| 宛先の帳簿の待ち | 国際の取引所（INTX）の帳簿の行は `PENDING` の 24 時間の後に `ACTIVE` になる。個人向けの許可の一覧（選んで有効にする、新しい宛先の 48 時間の保留）はヘルプの頁を取得できなかった | [INTX Get Address Book](https://docs.cdp.coinbase.com/api-reference/international-exchange-api/rest-api/address-book/get-address-book)。個人向けは**未検証**（[withdrawals.md](withdrawals.md) の 3 節） |
+| 宛先の帳簿の待ち | 国際の取引所（INTX）の帳簿の行は `PENDING` の 24 時間の後に `ACTIVE` になる。個人向けの許可の一覧（選んで有効にする、新しい宛先の 48 時間の保留）はヘルプのページを取得できなかった | [INTX Get Address Book](https://docs.cdp.coinbase.com/api-reference/international-exchange-api/rest-api/address-book/get-address-book)。個人向けは**未検証**（[withdrawals.md](withdrawals.md) の 3 節） |
 | 手数料の段 | メイカーとテイカーの率は 30 日の取引高で段に分かれる。手数料を取る資産と端数の規則は**未検証** | [Get fees](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/fees/get-fee)（[ledger-and-balances.md](ledger-and-balances.md) の 3 節） |
 | 日本の事業 | 2023 年 1 月に止めると発表した（報道でだけ確かめた） | [Bloomberg](https://www.bloomberg.com/news/articles/2023-01-18/coinbase-stops-japan-operations-after-slump-in-digital-assets)、[CNBC](https://www.cnbc.com/2023/01/18/crypto-exchange-coinbase-says-it-will-halt-japan-operations-.html) |
 | サポートの委託先からの漏えい | 2025 年 5 月、米国の外のサポートの委託先の担当者が買収され、利用者のデータを持ち出した。鍵とウォレットには触れられなかった | [Help Net Security](https://www.helpnetsecurity.com/2025/05/15/coinbase-suffers-data-breach-gets-extorted/)（届出の本文は**未検証**） |
@@ -285,7 +285,7 @@ sequenceDiagram
 | 取引所の置き場所 | US-EAST-1 | 東京、DR は大阪 | 日本の交換業者にする（[infrastructure.md](infrastructure.md) の 3 節） |
 | エンジンの冗長 | 1 つの配置グループの Raft のクラスタ（報道） | 板ごとに単一の書き手のエンジンと、別の AZ の写しのエンジン。板ごとに本番の AZ を互い違いにする | 1 つの物理の障害で板を止めない（[ADR-0072](../decisions/0072-matching-placement-across-azs.md)） |
 | 板の全部の差分の配信 | 認証が要る（`level2`）。認証なしは 50ms のまとめ（`level2_batch`） | 認証なしで、まとめずに配る（`book`） | 日本の利用者の多くは画面で板を見る。認証なしで NFR-002 の速さを出す（[ADR-0021](../decisions/0021-market-data-feed-and-book-seq.md)） |
-| 個人の宛先の許可の一覧 | 選んで有効にする（**未検証**） | 必須（PM の判断待ち P4） | 乗っ取りの後の即時の出金を止める（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)） |
+| 個人の宛先の許可の一覧 | 選んで有効にする（**未検証**） | 必須（P4） | 乗っ取りの後の即時の出金を止める（[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md)） |
 | 新しい宛先の待ち時間 | 個人 48 時間（**未検証**）、INTX 24 時間 | 24 時間（P4） | ADR-0008 の既定 |
 | 手数料の段 | 30 日の取引高の段 | MVP は段を 1 つにする。段は P1（マーケットメイカー）の結論の後（P8） | 個人だけの MVP では段の効果が小さい（[ADR-0027](../decisions/0027-fee-schedules-and-rounding.md)） |
 | 手数料を取る資産 | **未検証** | 受け取る資産から引く（買い手は暗号資産、売り手は日本円）。拘束に手数料を足さない | 拘束の額と受け取りの額を、それぞれ 1 つの資産で閉じる（[ADR-0005](../decisions/0005-ledger-balances-and-trade-settlement.md)、ADR-0004 の 2026-11-15 の注記） |
@@ -370,7 +370,7 @@ sequenceDiagram
 
 ## 5. 主な決定
 
-どれも `proposed`（2026-11-15。人の承認を待つ）。0001〜0011 は最初の設計の起票で、下の表に置く。領域ごとの ADR（0012〜0075）は 7 節の番号の範囲で起票し、一覧は [decisions/README.md](../decisions/README.md) にある。空けた番号は 0016、0030、0038（履行保証暗号資産の額の計算。法務の L2 の後）、0051、0067（漏えい等の報告の手順。法務の L11 の後）。統合の工程（2026-11-15）で、既存の ADR に日付つきの注記を足した（[design-log.md](design-log.md)）。
+どれも `proposed`（2026-11-15。人の承認を待つ）。0001〜0011 は最初の設計の起票で、下の表に置く。領域ごとの ADR（0012〜0076）は 7 節の番号の範囲で起票し、一覧は [decisions/README.md](../decisions/README.md) にある。空けた番号は 0016、0030、0038（履行保証暗号資産の額の計算。法務の L2 の後）、0051、0067（漏えい等の報告の手順。法務の L11 の後）。統合の工程（2026-11-15）で、既存の ADR に日付つきの注記を足した（[design-log.md](design-log.md)）。
 
 | ADR | 決定 |
 | --- | --- |
@@ -419,7 +419,7 @@ sequenceDiagram
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L19） | [intent.md](../intent.md) の「法務の確認待ち」。結論まで、そこに挙げた Story の spec を承認しない |
-| PM の判断待ち（P1〜P14。P1〜P4：法人の口座、API キーの出金の権限、販売所のヘッジ、宛先の待ち時間。P5 以降は領域の文書から足した問いと、本システムの既定の値の合意（P14）） | [intent.md](../intent.md) の「PM の判断待ち」。関わる Epic の spec の前 |
+| PM の決定（P1〜P14。2026-12-23 に PM が決定。P1〜P4：法人の口座、API キーの出金の権限、販売所のヘッジ、宛先の待ち時間。P5 以降は領域の文書から足した問いと、本システムの既定の値の合意（P14）） | [intent.md](../intent.md) の「PM の確認済みの決定」 |
 | MSK の `acks=all` の p99 と、エンジンの処理の速さ、写しのエンジンの遅れ | E9 の前の `engine-latency-poc`。NFR-001 を満たさなければ、入力の記録の方式を見直す ADR を書く |
 | 鍵の保管と署名の方式（HSM・MPC・チェーンの上の複数署名）と提供者 | E6 の前の `custody-signing-poc`（[ADR-0007](../decisions/0007-signing-service-and-key-custody.md)） |
 | ETH の入金のアドレスの方式と集め直しの費用 | E5 の前の `eth-deposit-sweep-poc` |
@@ -442,18 +442,18 @@ sequenceDiagram
 | `brokerage-quotes.md` | 販売所の価格の作り方（板の写し、参照の価格、スプレッド）、提示の期限、受け入れの記帳、在庫の上限、在庫の調整（法務の L7・L8）、表示 | 0024–0026 | QA、法務 | E11 |
 | `ledger-and-balances.md` | 勘定科目（資産ごと、利用者・本システム・ウォレット・仮勘定）、仕訳の型、拘束、約定の記帳、手数料の表と端数、明細と利用者への年間の報告書（法務の L10）、相続・差押え（法務の L14） | 0027–0030 | QA、財務、法務 | E4 |
 | `segregation-and-reconciliation.md` | 台帳とチェーン（ウォレットの段ごと）、台帳と銀行・信託、拘束と注文の照合、仮勘定、日本円の信託の額の計算（法務の L3）、分別管理の日次の報告（法務の L2） | 0031–0033 | QA、財務、法務 | E13 |
-| `custody-and-keys.md` | ウォレットの段と上限、鍵の作成と儀式、鍵の材料の分け方と場所、署名の境界、方針の言語と決定表、承認者の鍵、移し替え（`rebalancer`）、履行保証暗号資産（法務の L2）、提供者の選定（法務の L13） | 0034–0038 | セキュリティ、財務、法務 | E6 |
+| `custody-and-keys.md` | ウォレットの段と上限、鍵の作成と儀式、鍵の材料の分け方と場所、署名の境界、方針の言語と決定表、承認者の鍵、移し替え（`rebalancer`）、履行保証暗号資産（法務の L2）、提供者の選定（法務の L13） | 0034–0038（範囲の外：0076） | セキュリティ、財務、法務 | E6 |
 | `deposits.md` | 入金のアドレスの払い出し（BTC の導出、ETH の方式）、入金の状態、閾値、巻き戻りの扱い、集め直し、入金のスクリーニングとトラベルルールの情報（法務の L5） | 0039–0041 | QA、セキュリティ | E5 |
 | `withdrawals.md` | 出金のステートマシン、宛先の許可の一覧と待ち時間、利用者の出金の手数料の表と、見積もりを使った手数料の引き上げの判断、方針と承認の段、取引の作り直しの規則、詰まった取引、利用者への説明（法務の L12） | 0042–0045 | QA、セキュリティ、法務 | E7 |
 | `chain-nodes-and-confirmations.md` | ノードの構成と台数、クライアントの選定、同期と更新、2 台の比べ、外部の見張り、頭と確定の追跡、ノードからの手数料の見積もり（`fee-estimator`）、放送 | 0046–0048 | Ops、セキュリティ | E5 |
 | `fiat-and-banking.md` | 提携銀行のアダプター、利用者ごとの振込先の口座番号、名義の照合、組戻し、出金の依頼と結果、信託銀行との連携（法務の L3）、銀行の営業日 | 0049–0051 | QA、財務、法務 | E3 |
-| `kyc-and-accounts.md` | 口座の開設、eKYC の方式と状態（法務の L4）、再確認、法人の口座（PM の判断待ち P1）、ログインと端末、API キー、`kyc-vault`、退会と保持（法務の L11）、未成年（法務の L12） | 0052–0054 | セキュリティ、法務 | E2 |
+| `kyc-and-accounts.md` | 口座の開設、eKYC の方式と状態（法務の L4）、再確認、法人の口座（P1）、ログインと端末、API キー、`kyc-vault`、退会と保持（法務の L11）、未成年（法務の L12） | 0052–0054 | セキュリティ、法務 | E2 |
 | `aml-and-travel-rule.md` | 制裁の照合、チェーン分析のスクリーニングと閾値、取引の監視の規則、疑わしい取引の届出の案件（法務の L4・L6）、トラベルルールの通知と受け取り（法務の L5）、提供者の障害の時の既定 | 0055–0058 | QA、コンプライアンス、法務 | E12 |
 | `market-surveillance.md` | 板の入力と約定の記録からの兆しの検出（見せ玉、仮装売買、相場操縦、価格の急変）、案件と調べ、役職員の取引の制限、インサイダー取引の規制への備え（法務の L7） | 0059–0061 | コンプライアンス、法務 | E14 |
 | `regulatory-compliance-japan.md` | 法令の枠組みと移行（法務の L1）、当局と自主規制団体への報告、`legal.*` の値の一覧と変更の手順、税務署への提出の書類（法務の L10。利用者への年間の報告書は ledger-and-balances）、システムのリスクと外部への委託（法務の L13）、自主規制の規則（法務の L9） | 0062–0064 | 法務、コンプライアンス | E15 |
 | `security.md` | 脅威モデル（ウォレット、承認者、内部の者、利用者の乗っ取り、宛先の書き換え）、アカウントの分け方、運用者の期限つきの権限と監査、CS の画面の参照の範囲、個人のデータの扱い、漏えいの対応 | 0065–0067 | セキュリティ | E1、E16 |
 | `observability.md` | ログ・メトリクス・トレース、SLI の計測（受け付け、配信、記帳、照合、ウォレットの割合）、正しさの見張り（要約の比べ、照合）、外からの見張り、秘密を含まない計測の型 | 0068–0069 | Ops | E1、E16 |
-| `capacity.md` | 負荷のモデル（相場の急変、マーケットメイカーの入力、入出金の山）、部品ごとの必要量、費用のモデルと単価、負荷試験 | 0070 | Ops | E16 |
+| `capacity.md` | 負荷のモデル（相場の急変、マーケットメイカーの入力、入出金のピーク）、部品ごとの必要量、費用のモデルと単価、負荷試験 | 0070 | Ops | E16 |
 | `infrastructure.md` | AWS のアカウントとネットワーク、マッチングの EC2 の配置、MSK、3 つの Aurora、ノード、署名の境界のアカウント、egress（銀行・提供者・ノードの P2P）、DR（大阪）と板の再開、段階を上げる基準 | 0071–0073 | Ops、セキュリティ | E1、E16 |
 | `delivery.md` | CI/CD、段階のデプロイ（エンジンは板の停止の時間に入れ替える）、スキーマの変更、フラグ（`release.*`・`ops.*`・`legal.*`）、署名の方針と規則の表の出し方、アプリのリリース | 0074–0075 | QA、Ops | E1、E16 |
 | `data-model.md`・`data-model/` | データモデルの正本 | なし（各領域の ADR を参照する） | QA | 全 Epic |

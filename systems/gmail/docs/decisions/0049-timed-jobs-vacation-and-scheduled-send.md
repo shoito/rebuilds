@@ -27,8 +27,11 @@ date: 2026-10-10
 
 1 を採用する。
 
-- `timers(tenant_id, account_id, timer_id, kind, due_at, ref_id, state)` を、作る操作と同じトランザクションで書く。シャードごとに 2 台の見張りが 1 秒ごとに期限の来た行を 500 行まで `FOR UPDATE SKIP LOCKED` で取り、アカウントの文脈を設定して `mailstore` の操作を呼ぶ。見張りは X4（システムの作業）のロールで動く。
-- 送信の依頼：`pending`（メッセージは `SCHEDULED`）→ 見張りが `releasing`（条件 `state = pending`）→ `outbound-gate` に渡して `released`（`SENT`）。取り消しは条件 `state = pending` の更新で `canceled`（`DRAFT` に戻す）。負けたほうは何もしない。取り消しが負けたら `cannotUnsend`。
+- `timers(tenant_id, account_id, timer_id, kind, due_at, ref_id, state, leased_until)` を、作る操作と同じトランザクションで書く。シャードごとに 2 台の見張りが 1 秒ごとに期限の来た行を 500 行まで `FOR UPDATE SKIP LOCKED` で取り、アカウントの文脈を設定して `mailstore` の操作を呼ぶ。見張りは X4（システムの作業）のロールで動く。
+- 送信の依頼：`pending`（メッセージは `SCHEDULED`）→ 見張りが `releasing`（条件 `state = pending`）→ `outbound-gate` に渡して `released`（`SENT`）。取り消しは条件 `state = pending` の更新で `canceled`（`DRAFT` に戻す）。負けたほうは何もしない。取り消しが負けたら `cannotUnsend`。`releasing` のまま 60 秒（`timers.leased_until`）を過ぎた依頼は、次の見張りが続ける。
+
+> 2026-12-24 の注記：見張りは、`pending` の依頼だけを進めるとしていた。`releasing` にした後、渡す前に関門が止まると、次の見張りは「`pending` でない」と見て何もせず、仕事を終わりにした。送信は送られず、取り消せず、知らせもないままになった（使い捨てのモデルで確かめた）。[outbound-smtp-and-reputation.md](../architecture/outbound-smtp-and-reputation.md) の 13 節は「リースの期限（60 秒）で他の台が拾う」としていたが、リースを持つ列がなかった。
+
 - 予約の送信は 100 通・366 日。解放の時に関門で止まったら、`SCHEDULED` のまま理由を付けて知らせる。
 - 不在の返信：RFC 3834 と本家の条件（迷惑メール・自動のメール・リスト・Bcc に返さない、送り手の認証が通る）、送り手のアドレスの HMAC ごとの `last_sent_at` で 96 時間、空の `MAIL FROM`、`Auto-Submitted: auto-replied`、1 日 500 通。文・開始日を変えたら覚えを消す。
 

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-LRH3HT8NDH"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-LRH3HT8NDH');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盗まれたトークンに、どうやって気づくのか | rebuilds</title>
+<meta name="description" content="起こる順番を選んで、サービスに写しを見逃させるか、本人をログアウトさせてください。写されたトークンが使われたら気づく設計を、自分の手で壊して確かめるページです。">
+<meta property="og:site_name" content="rebuilds">
+<meta property="og:type" content="article">
+<meta property="og:title" content="盗まれたトークンに、どうやって気づくのか">
+<meta property="og:description" content="起こる順番を選んで、サービスに写しを見逃させるか、本人をログアウトさせてください。写されたトークンが使われたら気づく設計を、自分の手で壊して確かめるページです。">
+<meta property="og:url" content="https://shoito.github.io/rebuilds/systems/auth0/lab/">
+<meta property="og:image" content="https://shoito.github.io/rebuilds/systems/auth0/docs/primer/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../docs/lab/lab.css?v=20261223a">
+</head>
+<body>
+<header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Auth0</span></header>
+<main>
+  <h1>盗まれたトークンに、どうやって気づくのか</h1>
+  <p class="lead">ログインを続けるための「トークン」は、写した人も使えます。<strong>次に起こることを選んで、サービスに写しを見逃させるか、本人をログアウトさせてください。</strong></p>
+
+  <section id="play" aria-labelledby="name">
+    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#refresh">Auth0 の設計の資料</a>で読めます。</p></noscript>
+  </section>
+
+  <section>
+    <h2>起こりうる順番を、全部試す</h2>
+    <p>上では、あなたが順番を選びました。実際には、どの順番で使われるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <div id="orders"></div>
+    <div class="found">
+      <p><strong>工夫 2 と工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>どちらになるかは、使い終わったトークンを何秒まで許すかの設定で変わりました。何も決めなければ 0 秒で、工夫 2 です。答えが 1 回消えると、本人がログアウトされます。秒数を入れると工夫 3 になり、写しを見逃す順番がありました。</p>
+      <p>使い終わったトークンが来たら止める、という規則は、正しく書いてありました。けれど、少しも許さなければ本人が困り、許して別のトークンを渡すと写しを見逃します。片方だけを確かめていると、もう片方の穴は見えません。文書は 2026 年 12 月 24 日に、工夫 4 へ直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/authentication-flows.md">ログインの流れの設計</a>の 7.2 節）。穴はほかにもありました。たとえば、「パスワードを忘れた」のメールのリンクが、そのあとで本人がパスワードを変えても、まだ使える手順でした（<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>自分の設計で確かめる 3 つのこと</h2>
+    <p>ログインに限りません。支払いの送り直しや、1 回だけ使える招待のように、同じ物が 2 度届きうる所なら、どこでも同じです。</p>
+    <ul class="plain">
+      <li><strong>2 度届いた理由を、1 つに決めつけていないか。</strong>悪い人が使ったのかもしれず、答えが途中で消えただけかもしれません。どちらだったときも困らない返し方を探します。</li>
+      <li><strong>もう一度頼まれたら、前と同じ答えを返せるか。</strong>そのたびに新しい物を作って渡すと、1 つのはずの物が 2 つに増えます。前の答えを取っておけば、何度頼まれても 1 つのままです。</li>
+      <li><strong>例外を足したあとに、元の約束を試し直したか。</strong>「少しの間は許す」のような例外は、困った人を助けるために足します。その例外が、守りたかった約束に穴を開けることがあります。</li>
+    </ul>
+  </section>
+
+  <section id="limits">
+    <h2>このプログラムで分からないこと</h2>
+    <ul class="plain">
+      <li><strong>写しなのか、答えが消えたのか。</strong>60 秒の内に同じトークンが 2 回来ても、どちらなのかは、工夫 4 でもその場では分かりません。気づくのは、間を 60 秒よりあけて、2 人がまた使ったときです。それまでは、写しも使えます。</li>
+      <li><strong>答えが、どのくらい消えるか。</strong>60 秒は、サーバーが壊れて予備に替わるまでの時間から決めました。実際にどのくらい消えて、何秒で送り直されるかは、まだ測っていません。</li>
+      <li><strong>60 秒より後に送り直したら。</strong>このプログラムのアプリは、答えが来なければ、すぐに送り直します。60 秒を過ぎてから送り直した人は、ログインし直しになります。もっと長く許すかどうかは、作った後に、どのくらい起きるかを数えてから決めます。</li>
+      <li><strong>ここに書いていない動き。</strong>2 つの画面が同時に使うこと、ログアウトやパスワードの変更と重なること、遠くのデータセンターへ切り替えることは、入れていません。こちらは、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>この先へ</h2>
+    <ul class="plain">
+      <li>似た問い：<a href="../../stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe）。こちらも、答えが途中で消えたときに、何が分からなくなるのかの話です。</li>
+      <!-- generated:next -->
+      <li>次の問い：<a href="../../app-store/lab/index.html">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</a>（App Store）</li>
+      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k4">送ったのに、返事が来ない</a></li>
+      <!-- /generated:next -->
+      <li><a href="../docs/primer/index.html">Auth0 の設計の資料</a>（約 25 分）。署名の鍵の守り方、パスワードの保存、パスキーまで広げて読めます。</li>
+      <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
+      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0003-token-formats-and-signing-keys.md">トークンの形と替え方の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0029-refresh-token-session-binding.md">ログアウトとトークンの関係の決定</a>。文書では、このトークンをリフレッシュトークン、60 秒の間を猶予、1 回のログインから続くトークンの列を系列と呼んでいます。</li>
+    </ul>
+    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Auth0 の運営会社とは関係がなく、実際の Auth0 の作りとも異なります。</p>
+  </section>
+</main>
+<script type="module">
+  import { play } from '../../../docs/lab/player.js';
+  import { page } from './page.js';
+  play(page);
+</script>
+</body>
+</html>

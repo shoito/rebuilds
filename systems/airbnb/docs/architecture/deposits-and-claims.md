@@ -138,7 +138,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | 請求の成功 | 型 28 `claim_charge` | `psp_receivable` 25,000 | `claim_funds_held:C` 25,000 |
 | ホストへ | 型 29 `claim_release` | `claim_funds_held:C` 25,000 | `host_payable:H` 25,000 |
-| 送金 | 型 11・12（次の束） | `host_payable:H` 25,000 | `payout_in_transit`・`bank` |
+| 送金 | 型 11・12（次のバッチ） | `host_payable:H` 25,000 | `payout_in_transit`・`bank` |
 
 **例**：請求が 3 回失敗し、運用が 25,000 円の補償を決めた。
 

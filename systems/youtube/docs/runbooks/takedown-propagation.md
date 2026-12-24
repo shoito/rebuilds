@@ -2,7 +2,7 @@
 
 - Owner: Ops
 - 対応するアラート: 措置の停止の遅れ（見張りの措置で 120 秒を超えた。page、SEV2 から）、`delivery_blocks` の段の時刻の遅れ、KeyValueStore の更新の失敗
-- 最終確認日: 2026-10-10
+- 最終確認日: 2026-12-24
 
 設計は [cdn-and-delivery.md](../architecture/cdn-and-delivery.md) の 10 節、[ADR-0027](../decisions/0027-takedown-deny-list-within-60s.md)、[ADR-0062](../decisions/0062-threat-mitigations-and-key-layout.md)（トークンの拒否 `t:`）。目標は NFR-014：決定から新しい配信の 403 まで p99 30 秒、上限 60 秒。
 
@@ -26,10 +26,10 @@
 ## 対処
 
 1. **outbox がない**：措置の記録の誤り。措置の担当に記録を書き直してもらう。手で拒否を置かない（記録のない拒否を作らない）。
-2. **KeyValueStore の更新の失敗**：`delivery-blocker` のやり直しが尽きたら、手で `b:{video_id}` を置く。並べてパスの無効化（`/v/{video_id}/*`。キャッシュの鍵はトークンを取り除いた URI。ワイルドカードは 1 秒に 1 件まで）を出す。マニフェストはパスの途中に `mf` と `caps` があるので、cache tag の `#v:{video_id}` の無効化を出し直して止める。
+2. **KeyValueStore の更新の失敗**：`delivery-blocker` のやり直しが尽きたら、その動画の作業をもう一度動かす（止める元を読み直し、ETag を条件に書く）。手で `b:` を置いたり消したりしない。元が 2 つある動画や、取り消した直後の動画で、逆の状態を残すためである。並べてパスの無効化（`/v/{video_id}/*`。キャッシュの鍵はトークンを取り除いた URI。ワイルドカードは 1 秒に 1 件まで）を出す。マニフェストはパスの途中に `mf` と `caps` があるので、cache tag の `#v:{video_id}` の無効化を出し直して止める。
 3. **置き場が溢れそう**：拒否の鍵の寿命を 24 時間に縮める（トークンの 6 時間より長いので安全）。終了したチャンネルの大量の動画は、直近に再生のあった動画だけに置く（[ADR-0061](../decisions/0061-creator-tiers-strikes-and-account-standing.md)）。
 4. **`playable()` の写し（Valkey）の遅れ**：再生の API とマニフェストは写しを読む。写しを Aurora から作り直す。
-5. **`origin-cache` の拒否の集まり**：SNS の `origin-deny` の配りを確かめ、届いていないノードを再起動して集まりを読み直す。
+5. **`origin-cache` の拒否の集まり**：S3 の `deny/origin.bin` の時刻を見る。2 分より古ければ、`delivery-blocker` の作り直しを動かす。新しければ、そのノードが 1 分ごとの読み直しに失敗している。ノードを輪から外し、再起動する。
 6. **トークンの悪用（措置ではない再配信）**：悪用の分かったトークンは `t:{sig16}` で個別に拒む（`token-abuse.md`、計画）。
 
 ## エスカレーション

@@ -283,7 +283,7 @@ PageChunk（zstd レベル 3。4 MiB を超えたら ID の順に分ける）
 | `opened_seq` | u64 | `session_open` を書いた `seq` |
 | `last_active_at` | u64 | UNIX ミリ秒 |
 
-- `verified_level`（再開のトークンの上限）はメモリにだけ持ち、書かない。
+- `verified_level`（再開のトークンの上限）と `judged_client_seq`（拒否したものを含めて、判定した最後の番号）は、メモリにだけ持ち、書かない（[multiplayer.md](../multiplayer.md) の 4.4 節）。
 - 30 日使われていないセッションは、チェックポイントの表から外す。`next_session_id` は戻さない。
 
 ### 5.3 ジャーナルの本体（`JournalBatch`）
@@ -297,6 +297,7 @@ JournalBatch {                       // zstd で圧縮して journal.body か jo
     server_ops: [Op],                // サーバーが書き換えた値・足した操作
   } ],
   session_opens: [ { session_id: u32, user_id: uuid, seq: u64 } ],
+  feature_changes: [ { seq: u64, features: [FlagId] } ],   // 文書のフラグの切り替え（ADR-0055）
 }
 ```
 

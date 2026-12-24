@@ -26,6 +26,9 @@ date: 2026-10-10
 
 - 足した行：保留と解除（3・4）、古い起動（5）、3-D セキュア（7）、仮押さえが外れた後の成功（9・10）、照会の不明（12・13）、承認と確定の待ち（14〜19）、オーソリの無効（15）、送金の振り替え（28）、日程の変更（29）、チャージバック（30）。
 - 期限の列：`hold_expires_at`、`request_expires_at`、`check_in_at`、`check_out_at`、`payout_release_at`、`alteration_expires_at`、`arrival_info_at`（知らせだけ）、`ts_review_due_at`（T&S の `hold` の判定の期限。統合の工程で足した）。`next_deadline_at` は生きている列の最小。
+- 確定（行 6・9・16・18）は、夜の行を持てたときだけ。持てなければ `dates_lost`（行 10）。終わった予約に届いた成功は、この表の行 1 が返金を依頼する。
+> 2026-12-23 の注記：上の行を足した。行 6・16・18 に行の確かめがなく、行 1 は返金を `payments` に任せていた（[booking-and-holds.md](../architecture/booking-and-holds.md) の 7.2 節）。
+
 - 照会の不明：`hold_expires_at` と `stay_claims.hold_expires_at` を 2 分延ばし、3 回で `cancelled`（`payment_unresolved`）。後で成功すれば全額を返す。
 - 運用の保留（`on_hold`）は `payout_release_at` だけを `next_deadline_at` から外す。
 - 草案の行の意味は変えない。

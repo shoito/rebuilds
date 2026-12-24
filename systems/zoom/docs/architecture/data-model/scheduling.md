@@ -160,6 +160,7 @@ erDiagram
 | `passcode_ciphertext` | `bytea` | YES | | パスコードの暗号文（主催者と管理者の表示用） |
 | `passcode_hmac` | `bytea` | YES | | `HMAC-SHA256(pepper, meeting_id ‖ passcode)`。照合用 |
 | `passcode_pepper_version` | `smallint` | YES | | `passcode_hmac` の pepper のバージョン |
+| `passcode_set_at` | `timestamptz` | YES | | 今のパスコードを設定した時刻。入る時に、参加のトークンの `join_proof` と比べる（[meeting-security.md](../meeting-security.md) の 3.2 節） |
 | `phone_passcode_ciphertext`、`phone_passcode_hmac` | `bytea` | YES | | 英数字のパスコードの会議の、電話用の数字のパスコード（[telephony.md](../telephony.md) の 4.2 節） |
 | `join_before_host` | `boolean` | NO | `false` | 主催者の前に入れる。待合室が無効な会議でだけ真にできる |
 | `bypass` | `jsonb` | NO | `'{}'` | 待合室を省く条件（`org`・`domains`・`invitees`）。解決した値 |
@@ -181,7 +182,7 @@ erDiagram
   - `type <> 'pmi' OR waiting_room`（PMI は待合室が常に有効）。
   - `NOT (join_before_host AND waiting_room)`。
   - `meeting_number ~ '^[1-9][0-9]{10}$'`（`type <> 'pmi'`）、`meeting_number ~ '^[1-9][0-9]{9}$'`（`type = 'pmi'`）。
-  - `(passcode_ciphertext IS NULL) = (passcode_hmac IS NULL)`、`(passcode_hmac IS NULL) = (passcode_pepper_version IS NULL)`。
+  - `(passcode_ciphertext IS NULL) = (passcode_hmac IS NULL)`、`(passcode_hmac IS NULL) = (passcode_pepper_version IS NULL)`、`(passcode_hmac IS NULL) = (passcode_set_at IS NULL)`。
   - `type IN ('scheduled', 'recurring')` と `start_local IS NOT NULL AND timezone IS NOT NULL` は同値。`type = 'recurring'` と `recurrence IS NOT NULL` は同値。
   - `NOT (coalesce((settings ->> 'e2ee.enabled')::boolean, false) AND settings ->> 'recording.auto' = 'cloud')`（I-12。[ADR-0027](../../decisions/0027-capture-consent-and-indicators.md)）。
 - 索引：

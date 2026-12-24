@@ -79,7 +79,7 @@
 | --- | --- | --- |
 | RED | 全サービス | 要求数、エラー数、処理時間のヒストグラム（ルートの型ごと） |
 | USE | Aurora、Valkey、ECS、SQS、ALB、NAT、KMS | 使用率、飽和（接続、ロック待ち、複製の遅延、キュー）、エラー、スロットリング |
-| 認証 | auth | ログインの結果（成功・資格情報の誤り・ブロック・MFA の要求・エラー）、接続別の成功率、トークンの発行（グラント別）、`invalid_grant` の理由、リフレッシュトークンの再利用の検知の件数 |
+| 認証 | auth | ログインの結果（成功・資格情報の誤り・ブロック・MFA の要求・エラー）、接続別の成功率、トークンの発行（グラント別）、`invalid_grant` の理由、リフレッシュトークンの再利用の検知の件数（次のトークンが未使用だったかを分ける）、大阪への複製を確かめられずに完了を返した件数（[ADR-0060](../decisions/0060-disaster-recovery-and-stages.md)） |
 | CPU の重い処理 | auth、signer | ハッシュの待ち行列の長さと待ち時間、ハッシュの計算時間、503 の件数（上限の超過）。署名の件数と時間（`alg` 別）、鍵のキャッシュのヒット率と KMS の `Decrypt` の件数 |
 | 攻撃 | auth、WAF | WAF の Block・Challenge（ルール別）、攻撃の防御のブロック（種類別）、漏えいしたパスワードの検出、ログインの失敗の率（テナント別） |
 | 配信 | relay、worker | outbox の遅れ、ログの反映の遅れ（NFR-010）、Back-Channel Logout の失敗、JWKS の書き出しの遅れ |
@@ -95,7 +95,7 @@
 | ログインの画面の表示（NFR-002） | `/authorize` からログインの画面の表示まで | auth と エッジ | p99 300ms |
 | トークンの発行（NFR-003） | `/oauth/token` の処理時間（Signer を含む） | auth | p99 150ms |
 | 管理の経路の可用性（NFR-004） | Management API の要求のうち、5xx とタイムアウトでないもの | エッジ | 99.9%（30 日） |
-| 管理の経路の処理時間（NFR-004） | 一覧・検索・ログを除く Management API | mgmt | p99 500ms |
+| 管理の経路の処理時間（NFR-004） | 一覧・検索・ログを除く Management API。大阪への複製を確かめる待ちは、別の指標で見る | mgmt | p99 500ms |
 | ログの反映（NFR-010） | イベントから、ログの検索に出るまで | worker | p95 30 秒 |
 | DR の複製の遅延 | `AuroraGlobalDBRPOLag` | CloudWatch | 10 秒以内（[infrastructure.md](infrastructure.md) の 6.3 節） |
 
@@ -217,6 +217,7 @@
 | ログの反映の遅れ | NFR-010 の p95 30 秒を 15 分超える | チケット | `log-ingest-lag.md`（E10） |
 | JWKS の書き出しの遅れ | 鍵の状態の変化から S3 への反映が 60 秒を超える | 呼び出し | [emergency-key-rotation.md](../runbooks/emergency-key-rotation.md) |
 | DR の複製の遅延 | `AuroraGlobalDBRPOLag` が 10 秒を 5 分超える | 呼び出し | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
+| 複製を確かめられずに完了を返した操作 | ログアウト・パスワードの変更などで、2 秒の内に大阪へ届いたことを確かめられなかったものが 1 分に 10 件を超える | チケット（30 分で呼び出し） | [disaster-recovery.md](../runbooks/disaster-recovery.md) の C |
 | 大阪の待機の構成の異常 | 大阪の合成監視の失敗、大阪の Signer の鍵の読み込みの失敗 | チケット（30 分で呼び出し） | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
 | デプロイ中の自動ロールバック、フラグのガード | [delivery.md](delivery.md) の 5.2・6 節 | 呼び出し | [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
 | 監査ログのハッシュの連鎖の検証の失敗 | 日次のジョブ | 呼び出し（SEV2） | [incident-response.md](../runbooks/incident-response.md) |

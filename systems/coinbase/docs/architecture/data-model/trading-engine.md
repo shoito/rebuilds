@@ -103,7 +103,7 @@ erDiagram
 | `pair` | `text` | NOT NULL | |
 | `version` | `integer` | NOT NULL | 板ごとに増える |
 | `config` | `jsonb` | NOT NULL | 価格と数量の刻み、最小・最大の数量、指値と成行の帯、急変の判定、取り消しだけの時間の既定、停止の時間の予定。数は文字列の整数 |
-| `bundle_kind`・`bundle_version` | `text`・`integer` | NOT NULL | 元の設定の束（`instruments`。[regulatory-and-config.md](regulatory-and-config.md) の 2.6 節） |
+| `bundle_kind`・`bundle_version` | `text`・`integer` | NOT NULL | 元の設定のバンドル（`instruments`。[regulatory-and-config.md](regulatory-and-config.md) の 2.6 節） |
 | `approved_by` | `uuid[]` | NOT NULL | Dev と Ops の 2 人 |
 | `status` | `text` | NOT NULL | `pending`・`applied`・`rejected` |
 | `applied_seq` | `bigint` | NULL | `ConfigApplied` を出した入力の `seq` |

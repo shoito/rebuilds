@@ -18,7 +18,7 @@
 | `{<shop_id>}:co:bucket` | トークンバケット（HASH） | — | チェックアウトの作成の速さ | `checkout` | 同上 |
 | `{<shop_id>}:inv:avail:<inventory_item_id>` | 文字列（整数） | 5 秒 | 表示の在庫の和（目安） | `storefront-api`（島） | [inventory-and-reservations.md](../inventory-and-reservations.md) の 11 節 |
 | `{<shop_id>}:sale:<sale_id>:avail:<inventory_item_id>` | 文字列（整数） | 2 秒 | セールの間の在庫の島の値（`workers` が 1 秒ごとに読み出しの写しから書く） | `workers` → `storefront-api` | この文書（[ADR-0051](../../decisions/0051-dynamic-islands-and-uncached-personal-data.md) の「Valkey の目安の値」） |
-| `{<shop_id>}:tok:<token_hash>` | 文字列（JSON：導入、種類、スコープ、スタッフ、期限） | 60 秒 | アクセストークンの写し（削除・所属の変更で消す） | `admin-api` | [ADR-0054](../../decisions/0054-oauth-install-and-expiring-tokens.md) |
+| `{<shop_id>}:tok:<token_hash>` | 文字列（JSON：導入、種類、スコープ、スタッフ、期限） | 60 秒 | アクセストークンの写し（削除・所属の変更・管理のセッションの取り消しで消す）。作る間は「作りかけ」の印（5 秒） | `admin-api` | [ADR-0054](../../decisions/0054-oauth-install-and-expiring-tokens.md) |
 | `{<shop_id>}:cost:<app_id>` | トークンバケット | — | Admin API の（アプリ、ショップ）の費用のバケット | `admin-api`（Lua） | [ADR-0009](../../decisions/0009-admin-api-graphql-and-cost-limits.md) |
 | `{<shop_id>}:cost:_total` | トークンバケット | — | ショップの全アプリの合計の回復 | `admin-api` | 同上（名前はこの文書） |
 | `{<shop_id>}:sfrl:<ip_hash>` | トークンバケット | — | Storefront API の（ショップ、IP）の費用 | `storefront-api` | [ADR-0049](../../decisions/0049-storefront-api-tokens-and-limits.md) |
@@ -28,14 +28,14 @@
 | `{<shop_id>}:ci:window` | 文字列（SET NX） | 2 秒 | キャッシュの世代のまとめの窓の印 | `cache-invalidator` | [storefront-api-and-caching.md](../storefront-api-and-caching.md) の 5.1 節 |
 | `{<shop_id>}:redirects` | HASH（パス → 行先） | 5 分 | `url_redirects` の写し | `storefront-renderer` | 同上の 9 節 |
 | `{<shop_id>}:sec:<theme_version_id>:<section>:<hash>` | 文字列（HTML の断片） | 5 分 | セクションの描画の結果（キャッシュする種類のテンプレートだけ。`<hash>` は設定と読んだ値のハッシュ） | `storefront-renderer` | [storefront-themes.md](../storefront-themes.md) の 6 節 |
-| `{<shop_id>}:pcb:<provider>:<method>` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済の遮断器 | `checkout` | [ADR-0036](../../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
+| `{<shop_id>}:pcb:<provider>:<method>` | HASH（窓の失敗の数、全体の数、状態、開いた時刻） | 10 分 | 決済のサーキットブレーカー | `checkout` | [ADR-0036](../../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
 | `{<shop_id>}:pal:co:<checkout_id>`・`{<shop_id>}:pal:sess:<sid_hash>`・`{<shop_id>}:pal:ip:<ip_hash>` | 時刻の窓の数 | 1 時間 | 支払いの試みの失敗の数（カードテスト） | `checkout` | [ADR-0067](../../decisions/0067-checkout-script-integrity-and-card-testing.md)（領域の文書の `payment_attempt_limits`。名前はこの文書） |
 | `{<shop_id>}:pal:failrate` | 時刻の窓の数（分ごと） | 7 日 | ショップの支払いの失敗の率（7 日の同じ時刻と比べる） | `checkout` | 同上 |
 | `{<shop_id>}:pii:<principal_type>:<principal_id>:<yyyymmddhh>` | HyperLogLog（顧客の ID） | 2 時間 | 保護のデータの項目を返した顧客の数 | `admin-api` | [security.md](../security.md) の 3.8 節（領域の文書の `pii_read_counters`。名前はこの文書） |
 | `{<shop_id>}:clc:<email_hmac>` | HASH（コードのハッシュ、試みの数） | 10 分 | 買い手のログインの 1 回だけのコード | `storefront-renderer` | この文書（D-11） |
 | `{<shop_id>}:clc:rl:<email_hmac>`・`{<shop_id>}:clc:rl:ip:<ip_hash>` | 時刻の窓の数 | 1 時間 | コードの送信の上限（メール 5、IP 50） | 同上 | 同上 |
 | `{<shop_id>}:staffenter:<account_id>` | 文字列 | 60 秒 | 入場の判定の写し（所属・状態） | `admin-api` | [ADR-0063](../../decisions/0063-staff-identity-2fa-sso-and-collaborators.md)（名前はこの文書） |
-| `{<shop_id>}:inv:events:<inventory_item_id>` | 文字列（SET NX） | 1 秒 | `inventory_levels/update` の 1 品目 1 秒 1 回のまとめ | `workers` | [webhooks.md](../webhooks.md) の 4.1 節（名前はこの文書） |
+| `{<shop_id>}:inv:events:<inventory_item_id>:<location_id>` | 文字列（SET NX） | 1 秒 | `inventory_levels/update` のまとめの印（1 拠点の 1 品目につき 1 秒 1 回） | `workers` | [webhooks.md](../webhooks.md) の 4.1 節（名前はこの文書） |
 | `sys:inv:rebalance:<pod_id>` | リスト（`shop_id`・品目・拠点の組） | — | 枠の直しの依頼（失っても次の 0 で再び出る） | `checkout` → `inventory-rebalancer` | [ADR-0021](../../decisions/0021-inventory-slot-probing-and-rebalance.md) |
 | `sys:relay:wake` | pub/sub | — | outbox に行が入った合図（失っても `relay` は 1 秒ごとに読む） | 各サービス → `relay` | この文書 |
 
@@ -167,10 +167,11 @@
 | `pod-<pod>-jobs.fifo` | SQS FIFO | ポッド | 確定、返金、文書の作成、CSV、一括の操作。メッセージ グループは `shop_id`（ショップの公平） | [ADR-0003](../../decisions/0003-tenancy-and-rls.md) |
 | `pod-<pod>-payment-inbox-signal` | SQS | ポッド | inbox の処理の合図（outbox を経ない。失っても 1 秒ごとの読み出しで拾う） | [ADR-0036](../../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
 | `pod-<pod>-webhook-results` | SQS | ポッド | `webhook-dispatcher` の結果（`delivery_id`、状態のコード、時間、誤りの種類） | [ADR-0062](../../decisions/0062-webhook-egress-and-payload-custody.md) |
+| `pod-<pod>-token-cache` | SQS | ポッド | `app/uninstalled`・`staff/membership_changed`・`tokens/revoked`（再利用の検出と漏れの通報）。`workers` が、該当するトークンの写しをもう一度消す | [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節 |
 | `pod-<pod>-replica-apply` | SQS | ポッド | P5 の写しの事象 | [ADR-0010](../../decisions/0010-shop-routing-hot-set-and-custom-domains.md) |
 | `webhook-send-00`〜`15` | SQS（SSE-KMS） | 全体 | Webhook の送りの依頼（5.3 節）。アプリのハッシュで 16 本 | [ADR-0062](../../decisions/0062-webhook-egress-and-payload-custody.md) |
 | `global-webhook-results` | SNS | 全体 | 結果をポッドへ返す（属性 `pod_id`） | 同上 |
-| `global-replica` | SNS | 全体 | P5：アプリの定義、関数、プランの上限、署名の公開鍵、言語・通貨・為替、税率、郵便番号、運送会社の型、商品の区分、保持・保全・削除の方針 | [ADR-0010](../../decisions/0010-shop-routing-hot-set-and-custom-domains.md)（中身の一覧はこの文書） |
+| `global-replica` | SNS | 全体 | P5：アプリの定義、関数、プランの上限、署名の公開鍵、取り消した管理のセッション、言語・通貨・為替、税率、郵便番号、運送会社の型、商品の区分、保持・保全・削除の方針 | [ADR-0010](../../decisions/0010-shop-routing-hot-set-and-custom-domains.md)（中身の一覧はこの文書） |
 | `global-directory-events` | SNS | 全体 | `shop/lifecycle`、`shop/hosts`、プランの変更、パートナーの組織を外れたメンバー | この文書 |
 | `global-aggregate-in` | SQS | 全体 | P3：利用量（`billing_usage`）、`shop_load`、`staff/membership_changed`（P4 の写し）、`reindex_jobs` の結果、待合室のセールの設定と在庫の予算（D-16） | [ADR-0002](../../decisions/0002-pods-and-shop-placement.md)（中身の一覧はこの文書） |
 
@@ -244,10 +245,10 @@
 
 ## 7. OpenSearch（ポッドごと）
 
-- 索引 `products_v<n>`、別名 `products`、主のシャード 3、写し 1、`_routing = shop_id`、文書の ID `<shop_id>:<product_id>`、`version_type=external`・`version=catalog_version`（[ADR-0052](../../decisions/0052-search-index-per-pod-and-japanese-analysis.md) の注記）。
-- 欄（[search-and-recommendations.md](../search-and-recommendations.md) の 4.2 節）：`shop_id`、`product_id`、`channels`、`status_visible_from`、`deleted`、`title`（`title.bigram`・`title.reading`）、`body`、`vendor`、`product_type`、`tags`、`category_path`、`skus`、`barcodes`、`options_kv`（`名前=値`）、`price_min`、`price_max`、`available`、`sales_30d`、`collections`、`metafields_kv`、`created_at`、`published_at`、`catalog_version`。欄の数はショップに依らず固定。
+- 索引 `products_v<n>`、別名 `products`、主のシャード 3、写し 1、`_routing = shop_id`、文書の ID `<shop_id>:<product_id>`、`version_type=external_gte`・`version=catalog_version`、いつも文書の全体を書く（[ADR-0052](../../decisions/0052-search-index-per-pod-and-japanese-analysis.md) の注記）。
+- 欄（[search-and-recommendations.md](../search-and-recommendations.md) の 4.2 節）：`shop_id`、`product_id`、`channels`、`status_visible_from`、`deleted`、`deleted_at`（印を書いた時刻）、`title`（`title.bigram`・`title.reading`）、`body`、`vendor`、`product_type`、`tags`、`category_path`、`skus`、`barcodes`、`options_kv`（`名前=値`）、`price_min`、`price_max`、`available`、`sales_30d`、`collections`、`metafields_kv`、`created_at`、`published_at`、`catalog_version`。欄の数はショップに依らず固定。
 - 個人のデータを入れない（商品の値だけ）。返す前に各件の `_source.shop_id` を `ctx.shop_id` と比べ、違う件は捨てて数える。
-- 削除の印の文書（`deleted: true`）は日次で消す。ショップの削除は `shop_id` の `delete_by_query`。
+- 削除の印の文書（`deleted: true`）は、書いてから 1 日を過ぎたものを日次で消す。ショップの削除は `shop_id` の `delete_by_query`。
 
 ## 8. 関数の入出力
 

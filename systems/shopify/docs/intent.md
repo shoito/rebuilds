@@ -15,7 +15,7 @@
 - **日本の買い方に合わない。** コンビニ払い、銀行振込、キャリア決済、配送の日時の指定、都道府県ごとの送料、特定商取引法の表示と最終確認画面への対応が要る。
 - **拡張が危ない。** アプリやテーマで機能を足すと、他人のコードがチェックアウトで動く。遅いコードがチェックアウトを止め、悪いコードが買い手のデータを抜く。
 
-本家 Shopify は、これらを大きな規模で解いている。ショップをポッドに分けた構成（[A Pods Architecture To Allow Shopify To Scale](https://shopify.engineering/a-pods-architecture-to-allow-shopify-to-scale)）、GraphQL の Admin API と費用による上限、WebAssembly で動く Functions、待合室とボット対策を持つ。2025 年の BFCM では、売上の最大が 1 分 510 万 USD、エッジの要求の最大が 1 分 4.89 億件だった（出典は末尾）。この題材では、日本の市場を最初の対象に、小さなチームと AI エージェントで、これをどこまで作り直せるかを確かめる。核（チェックアウト、在庫のエンジン、テーマの言語、関数の砂場、ポッドへの分け方）は自分で設計する（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
+本家 Shopify は、これらを大きな規模で解いている。ショップをポッドに分けた構成（[A Pods Architecture To Allow Shopify To Scale](https://shopify.engineering/a-pods-architecture-to-allow-shopify-to-scale)）、GraphQL の Admin API と費用による上限、WebAssembly で動く Functions、待合室とボット対策を持つ。2025 年の BFCM では、売上の最大が 1 分 510 万 USD、エッジの要求の最大が 1 分 4.89 億件だった（出典は末尾）。この題材では、日本の市場を最初の対象に、小さなチームと AI エージェントで、これをどこまで作り直せるかを確かめる。核（チェックアウト、在庫のエンジン、テーマの言語、関数のサンドボックス、ポッドへの分け方）は自分で設計する（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
 
 ## Proposed outcome
 
@@ -82,7 +82,7 @@
 | K6 | 金額の正しさ | 税額・割引の按分・返金の額の、参照の計算との差 0 円（NFR-013） | 性質ベーステスト、本番の抜き取りの再計算 |
 | K7 | 可用性 | チェックアウトとストアフロント 月間 99.95%、管理画面と Admin API 月間 99.9%（NFR-007） | 合成監視、5xx の割合 |
 | K8 | 分離 | 他のショップのデータが出た事象 0 件（NFR-008） | 性質ベーステスト、応答の監査 |
-| K9 | 拡張の安全 | 砂場の外への到達 0 件。関数の上限の超過でのチェックアウトの失敗 0 件（NFR-012） | 脱出の試験、本番の指標 |
+| K9 | 拡張の安全 | サンドボックスの外への到達 0 件。関数の上限の超過でのチェックアウトの失敗 0 件（NFR-012） | 脱出の試験、本番の指標 |
 | K10 | 開店の速さ | 新しいショップが、登録から最初の商品の公開まで 10 分以内（中央値） | 製品の計測 |
 
 ## Affected users and systems
@@ -97,8 +97,8 @@
 
 ## Constraints
 
-- **核を自前で設計する。** チェックアウト、在庫のエンジン、テーマの言語、関数の砂場の設計、ポッドへの分け方は自分で作る。本家の Liquid の実装、本家の SDK・CLI・テーマ・内部の形式を使わない。WebAssembly の実行系（Wasmtime）、GraphQL の参照の実装、検索のエンジンは、核の外の汎用の部品として、理由を ADR に書いて使う（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)、[ADR-0001](decisions/0001-platform-and-stack.md)、[ADR-0008](decisions/0008-extension-sandbox-wasm.md)）。
-- 実行基盤と技術は、rebuilds の他の題材の決定（AWS 東京・大阪、TypeScript・Hono、Aurora PostgreSQL、Valkey、S3、SQS・SNS、ECS Fargate、Terraform、OpenTelemetry、AppConfig のフラグ、FORCE RLS と `SET LOCAL`、UUIDv7、outbox）を引き継ぐ。外れるところ（関数の砂場のホストを Rust で書くこと、検索のエンジン）は ADR に理由を書く。
+- **核を自前で設計する。** チェックアウト、在庫のエンジン、テーマの言語、関数のサンドボックスの設計、ポッドへの分け方は自分で作る。本家の Liquid の実装、本家の SDK・CLI・テーマ・内部の形式を使わない。WebAssembly の実行系（Wasmtime）、GraphQL の参照の実装、検索のエンジンは、核の外の汎用の部品として、理由を ADR に書いて使う（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)、[ADR-0001](decisions/0001-platform-and-stack.md)、[ADR-0008](decisions/0008-extension-sandbox-wasm.md)）。
+- 実行基盤と技術は、rebuilds の他の題材の決定（AWS 東京・大阪、TypeScript・Hono、Aurora PostgreSQL、Valkey、S3、SQS・SNS、ECS Fargate、Terraform、OpenTelemetry、AppConfig のフラグ、FORCE RLS と `SET LOCAL`、UUIDv7、outbox）を引き継ぐ。外れるところ（関数のサンドボックスのホストを Rust で書くこと、検索のエンジン）は ADR に理由を書く。
 - **カード処理を設計し直さない。** カード情報の保管、アクワイアラへの接続、台帳は、Stripe の題材の論点である。この題材は、決済の提供者（Stripe の題材の再構築したもの、日本の決済代行など）の API を使う側として設計する（[ADR-0006](decisions/0006-payments-via-providers.md)）。
 - 本家の名前は識別子に使わない。ドメインは `<brand>.<domain>`、ヘッダーは `X-<Brand>-Access-Token`、トークンの接頭辞は `<brand>_at_` の形で書く（[リポジトリ共通の ADR-0006](../../../docs/decisions/0006-brand-neutral-identifiers.md)）。本家の API・テーマ・アプリとそのまま互換にすることは目標にしない。
 - データは日本（東京、DR は大阪）に置く。
@@ -111,7 +111,7 @@
 | --- | --- |
 | カード情報の保管、アクワイアラへの直接の接続、自前の決済の台帳 | Stripe の題材の論点。提供者を通す（[ADR-0006](decisions/0006-payments-via-providers.md)） |
 | 本家の API・テーマ・Liquid の文法・アプリとの完全な互換 | 振る舞いは寄せるが、名前と言語は独自にする（リポジトリ共通の ADR-0006、[ADR-0007](decisions/0007-theme-language-design.md)） |
-| テーマやアプリに任意のサーバーのコード（JavaScript など）を本システムの中で動かさせること | 安全の上限を守れない。関数は WebAssembly の砂場で、決めた入口だけ（[ADR-0008](decisions/0008-extension-sandbox-wasm.md)） |
+| テーマやアプリに任意のサーバーのコード（JavaScript など）を本システムの中で動かさせること | 安全の上限を守れない。関数は WebAssembly のサンドボックスで、決めた入口だけ（[ADR-0008](decisions/0008-extension-sandbox-wasm.md)） |
 | 自前の物流（倉庫の運営） | 運送会社と外部の倉庫の連携までにする |
 | 事業者の会計・在庫の管理のソフトの代わり | 書き出しと API で連携する |
 | オンプレミスでの提供 | 運用の形が別になる |

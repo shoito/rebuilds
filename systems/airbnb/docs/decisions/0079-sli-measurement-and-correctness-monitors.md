@@ -23,7 +23,7 @@ date: 2026-10-10
 
 1 を採用する。詳細は [observability.md](../architecture/observability.md) の 3・4 節。
 
-- **指標の対応**：runbooks の SLI ごとに、指標の名前・数える場所・良いイベントの定義を 1 つの表で持つ。分母から除く結果（`dates_unavailable`、`quote_expired`、`regulatory_*`、カードの拒否、ボット、429）を指標の `outcome` で分ける。
+- **指標の対応**：runbooks の SLI ごとに、指標の名前・数える場所・良いイベントの定義を 1 つの表で持つ。分母から除く結果（`dates_unavailable`、`listing_unavailable`、`quote_expired`、`regulatory_*`、カードの拒否、ボット、429）を指標の `outcome` で分ける。
 - **空室の鮮度**：変化ごとに、`stay_claims` の commit（outbox の行の時刻）から、OpenSearch の bulk の受け付け＋再読み込みの間隔、Valkey の書き込みの応答までを、`source`（予約、ホスト、iCal、PMS、運用）ごとのヒストグラムで測る。古いバージョンで捨てた書き込みは数えない。
 - **検索の混入**：`search-sampler` が検索の結果の 0.1% のリスティングを非同期に、応答の時刻の状態（`stay_claims` の作成・解除の時刻で再現）に `checkStayRules` を当て直して再判定し（[search-and-ranking.md](../architecture/search-and-ranking.md) の 8 節）、`ok`・`unbookable`・`price_out_of_range` を数える。取りこぼしは日次の全件の比べで出す。値は ID と理由のコードだけ記録する。
 - **送金の時期**：release の commit − `payout_release_at` を全件（保留を除く）で測り、`payout_release_at` を過ぎて release のない予約の数を 1 分ごとに数える。

@@ -230,7 +230,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `previous_api_version` | `text` | NULL | — | 戻すときのバージョン |
 | `charges_enabled` | `boolean` | NOT NULL | `false` | 本番の決済ができるか。テストのクラスタでは常に `true` |
 | `payouts_enabled` | `boolean` | NOT NULL | `false` | |
-| `disabled_reason` | `text` | NULL | — | `requirements.past_due`・`rejected.fraud` など本家の値（[merchant-onboarding.md](../merchant-onboarding.md) の 8 節） |
+| `disabled_reason` | `text` | NULL | — | `requirements.past_due`・`rejected.fraud` など本家の値。残っている理由から毎回求める（[merchant-onboarding.md](../merchant-onboarding.md) の 8 節） |
 | `requirements` | `jsonb` | NOT NULL | `'{}'` | `currently_due`・`eventually_due`・`past_due`・`pending_verification`・`errors` |
 | `current_deadline` | `timestamptz` | NULL | — | `currently_due` の期限 |
 | `business_profile` | `jsonb` | NOT NULL | `'{}'` | 商号・屋号、URL、MCC、問い合わせ先。PII（個人事業主の氏名を含みうる） |
@@ -257,7 +257,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `roles` | `text[]` | NOT NULL | — | `super_admin`・`admin`・`iam_admin`・`developer`・`analyst`・`dispute_analyst`・`refund_analyst`・`support_specialist`・`view_only`。複数は和 |
 | `invited_by_user_id` | `uuid` | NULL | — | 招待した人 |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | |
-| `deactivated_at` | `timestamptz` | NULL | — | 削除（行は監査のために残す） |
+| `deactivated_at` | `timestamptz` | NULL | — | 削除（行は監査のために残す）。これより前に作った招待では戻れない |
 
 - キー：PK `(account_id, user_id)`。FK `account_id` → `accounts(id)`、`user_id` → `auth.users(id)`。
 - 索引：`(user_id) WHERE deactivated_at IS NULL` — 利用者が入れるアカウントの一覧。RLS の前に要るので `SECURITY DEFINER` の `auth_list_member_accounts(user_id)` だけで引く。

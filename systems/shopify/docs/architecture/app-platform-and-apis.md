@@ -99,6 +99,12 @@ sequenceDiagram
 
 - 要求の `X-<Brand>-Access-Token` のハッシュで導入の行を引き、`shop_id` を決める。URL のショップと違えば 401（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）。
 - リフレッシュトークンの再利用（一度入れ替えた古いものの使用）は、盗難の印として、一式（同じ導入のアクセストークンとリフレッシュトークンの全部）を取り消し、開発者に知らせる。
+- **Valkey の写しの作り方**：`admin-api` は、次の手順でだけ写しを作る。
+  1. 鍵がないときだけ、自分の番号の「作りかけ」の印を 5 秒置く（`SET NX`）。置けなければ、DB を引いて答え、写しは作らない。
+  2. ポッドの DB の書き込みの主から、トークン、導入、スタッフの所属、終わった管理のセッション（`sys.ended_admin_sessions_replica`）を読む。どれかが終わっていれば 401 を返す。
+  3. 印がまだ自分のものなら、写しに置き換える（Lua で比べて書く）。消えていたら、写しを作らない。
+- トークンの効きを変える操作（アプリの削除、再利用の検出、漏れの通報、所属と役割の変更、管理のセッションの取り消し）は、行と outbox の事象を 1 つのトランザクションで書き、コミットの後に写しを消す。事象を受けた `workers` が、もう一度消す（消す前に止まった時と、Valkey に届かなかった時のため）。5 秒以内に効く。
+- 写しを消すだけだと、その前に行を読んでいた要求が、消した後に古い写しを書き、さらに 60 秒使えた（2026-12-24 に改めた）。
 - オンラインのトークンの効く範囲は、アプリのスコープとスタッフの権限の交わり（`merchant-admin-and-staff.md` の権限の表）。
 - 秘密の漏れの検出（公開のリポジトリの走査の通報）を受ける口を持ち、通報されたトークンを取り消す（`security.md`）。
 
@@ -118,7 +124,7 @@ stateDiagram-v2
     redacted --> [*]
 ```
 
-- **削除**：1 つのトランザクションで、導入の行を `uninstalled` にし、トークンを全部取り消し、ショップごとの購読を消し、関数を外し、アプリの埋め込みを無効にし、outbox に `app/uninstalled` を書く。Valkey のトークンの写しを消す（5 秒以内の効き）。
+- **削除**：1 つのトランザクションで、導入の行を `uninstalled` にし、トークンを全部取り消し、ショップごとの購読を消し、関数を外し、アプリの埋め込みを無効にし、outbox に `app/uninstalled` を書く。Valkey のトークンの写しは、コミットの後と、事象を受けた時の 2 回消す（4.3 節。5 秒以内の効き）。
 - アプリの名前空間のメタフィールド（[catalog-and-pricing.md](catalog-and-pricing.md) の 7 節）は 30 日残し、再導入で戻る。30 日の後に消す。
 - 削除の後にアプリが持つ買い手のデータの扱い（アプリの開発者の義務、削除の依頼の Webhook の法的な位置づけ）は法務の確認待ち（L3）。
 
@@ -215,13 +221,21 @@ query {
 | `userErrors[]`（ミューテーションの結果） | 入力の検証、業務の規則の違反（`field` の道と `code`） |
 | HTTP | 401（トークン）、402（ショップの停止）、403（アプリの停止）、503（ショップの移し替えの停止の間。`Retry-After: 5`）、5xx |
 
-- ミューテーションは `Idempotency-Key` のヘッダーを受け、24 時間、同じ鍵と同じ本文のハッシュに同じ結果を返す（本文が違えば `IDEMPOTENCY_CONFLICT`）。鍵は（導入、鍵）で持つ。
+- ミューテーションは `Idempotency-Key` のヘッダーを受け、24 時間、同じ鍵と同じ本文のハッシュに同じ結果を返す（本文が違えば `IDEMPOTENCY_CONFLICT`）。鍵は（導入、鍵）で持つ。鍵と結果は、ミューテーションの変更と同じトランザクションで書く。
+- 在庫を ±n で動かすミューテーション（調整、入荷、拠点の間の移動）と、返金・行の取り消しのミューテーションは、鍵を必須にする。鍵がなければ、何も変えずに `IDEMPOTENCY_KEY_REQUIRED` を返す。管理画面も鍵を付ける。
+
+> 2026-12-23 の注記：これらの鍵を必須にした。以前は任意だった。答えを受け取れなかったアプリが鍵なしで繰り返すと、在庫では同じ +n を 2 回足し、店にない数まで売れた。返金と行の取り消しでは、もう 1 単位を返すか取り消した。本家も、在庫の調整と返金のミューテーションで、2026-04 のバージョンから冪等の鍵を必須にしている（[Making idempotency mandatory](https://shopify.dev/changelog/making-idempotency-mandatory-for-inventory-adjustments-and-refund-mutations)、2026-12-23 に確認）。
+
 - ショップの移し替えの停止の間（[ADR-0002](../decisions/0002-pods-and-shop-placement.md)）のミューテーションは 503 と `Retry-After: 5`。
 
 ### 5.5 一括の操作
 
 - 読み出し：`bulkOperationRunQuery(query)` は、費用の上限を外したクエリ（コネクションの入れ子 2 段まで、`first` は無視）を受け、ワーカーが読み出しの写しでページを辿り、JSONL（子の行は `__parentId` を持つ）を S3（`shops/<shop_id>/bulk/<id>.jsonl`）に書く。期限 7 日の署名つきの URL。完了で `bulk_operations/finish` の Webhook。
-- 書き込み：`stagedUploadsCreate` で JSONL（100 MB まで）を上げ、`bulkOperationRunMutation(mutation, path)` で 1 行ずつ同じミューテーションを実行する。結果を JSONL で返す。行ごとのトランザクション。
+- 書き込み：`stagedUploadsCreate` で JSONL（100 MB まで）を上げ、`bulkOperationRunMutation(mutation, path)` で 1 行ずつ同じミューテーションを実行する。結果を JSONL で返す。行ごとのトランザクション。各行は、鍵 `<bulk_operation_id>:<行の番号>` を付けた冪等なミューテーションとして実行する（5.4 節）。
+- 書き込みの途中で止まって始め直したら、結果を書き終えていない行から実行する。変更まで済んでいた行は、残した応答を結果に書くだけで、もう一度は変えない。在庫の CSV の取り込みも、鍵 `<import_id>:<まとまりの番号>` で同じようにし、一括の操作と同じく 24 時間で止める。鍵は 24 時間で消えるので、それより後に続けると、済んだ行をもう一度足すためである。
+
+> 2026-12-23 の注記：行の鍵を足した。以前は、済んだかどうかを結果の行だけで見ていた。変更してから結果を書くまでの間に止まると、始め直しで同じ行をもう一度実行した（[design-log.md](design-log.md) の「2026-12-23」）。
+
 - 同時に 1 つ（アプリとショップの組ごとに読み出し 1・書き込み 1）。バケットの費用は使わないが、ショップのジョブの公平なキューで速さを絞る（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）。
 - 状態：`created` → `running` → `completed`・`failed`・`canceled`。24 時間で止める（`failed: TIMEOUT`）。
 
@@ -308,7 +322,7 @@ stateDiagram-v2
 | `app-registry` の障害 | 新しい導入とアプリの更新ができない。導入済みのアプリの Admin API はポッドの写しで続く |
 | アプリの定義の写しの遅れ | スコープを減らした更新が遅れて効く。減らす変更は同期の経路で配り、配りの完了まで新しいバージョンを出さない |
 | JWKS の鍵の入れ替えの誤り | 2 つの鍵を同時に載せ、古い鍵を 7 日残す |
-| 一括の操作の途中の障害 | 読み出しは印から再開。書き込みは行ごとの結果から、未処理の行だけを続ける |
+| 一括の操作の途中の障害 | 読み出しは印から再開。書き込みは結果を書き終えていない行から、同じ鍵で実行し直す（5.5 節） |
 | 課金の承認の画面の離脱 | `pending` のまま 48 時間で `expired` |
 
 ## 11. 上限
@@ -332,7 +346,7 @@ stateDiagram-v2
 | `developer_orgs`、`apps`、`app_versions`（全体） | 開発者、アプリ（`client_id`、`client_secret_hash`、`webhook_secret_ciphertext[2]`、配る範囲）、不変のバージョン（スコープ、保護のデータ、宣言の購読、関数、埋め込み、課金の計画） | 4.1 |
 | `app_definitions_replica`（ポッド、RLS の外の読み出しの写し） | トークンの発行とスコープの判定に要る列だけ | 4.1 |
 | `app_installations`（ポッド） | `(shop_id, app_id)`、`state`、`app_version_id`、`scopes`、`protected_data`、`approved_by`、`installed_at`、`uninstalled_at` | 4.2、4.4 |
-| `app_tokens`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`token_hash`、`family_id`、`staff_id`、`expires_at`、`rotated_from`、`revoked_at` | 4.3 |
+| `app_tokens`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`token_hash`、`family_id`、`staff_id`、`admin_session_id`、`expires_at`、`rotated_from`、`revoked_at` | 4.3 |
 | `oauth_codes`（ポッド） | `(shop_id, code_hash)`、`installation_id`、`expires_at`、`used_at` | 4.2 |
 | `api_idempotency`（ポッド） | `(shop_id, installation_id, key)`、`request_hash`、`response`、`expires_at` | 5.4 |
 | `bulk_operations`（ポッド） | `(shop_id, id)`、`installation_id`、`kind`、`state`、`query`、`s3_key`、`row_count`、`error` | 5.5 |
@@ -349,6 +363,7 @@ stateDiagram-v2
 - **DT-APP-001**：導入の状態 × 事象（承認、削除、停止、スコープの更新）の表。
 - **DT-APP-002**：課金の状態 × 事象の表。
 - 契約の試験：バージョンごとの SDL の写しの比べ。`@requiresScope` の抜けの lint。
+- 一括の書き込みを任意の行で止めて始め直しても、各行の効果は 1 回（PROP-INV-008）。
 - 結合：OAuth の誤り（`redirect_uri` の不一致、コードの再利用、期限切れ）、ブリッジの `origin` の確かめ、削除の 5 秒の効き。
 
 ## 14. Story の候補

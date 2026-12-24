@@ -1,12 +1,12 @@
 # Telephony: Zoom
 
-電話から会議に参加する仕組み（ダイヤルイン・ダイヤルアウト）の設計。通信事業者との SIP トランク、電話の網と会議をつなぐゲートウェイ、日本の電話番号（050・0120・0800・0ABJ）、音声の案内（IVR）、不正な発信への対策を決める。MVP の後の Epic で作る（intent.md の「MVP の後の Epic で扱う」）。番号の取得と事業の手続きは法務の確認待ち（intent.md の L1・L7）で、この文書はどの結論にも対応できる形を示す。
+電話から会議に参加する仕組み（ダイヤルイン・ダイヤルアウト）の設計。通信事業者との SIP トランク、電話網と会議をつなぐゲートウェイ、日本の電話番号（050・0120・0800・0ABJ）、音声の案内（IVR）、不正な発信への対策を決める。MVP の後の Epic で作る（intent.md の「MVP の後の Epic で扱う」）。番号の取得と事業の手続きは法務の確認待ち（intent.md の L1・L7）で、この文書はどの結論にも対応できる形を示す。
 
 前提となる決定は、既定はホップごとの暗号化で E2EE の会議では電話からの参加を動かさないこと（[ADR-0004](../decisions/0004-encryption-and-e2ee.md)）、会議の状態は Meeting Actor が持つこと（[ADR-0005](../decisions/0005-meeting-state-and-signaling.md)）、会議の番号は人が読み上げられる 11 桁（[ADR-0006](../decisions/0006-meeting-id-and-join-url.md)）、パスコードは既定で数字（[ADR-0031](../decisions/0031-waiting-room-and-passcode-rules.md)）、録画の同意（[ADR-0027](../decisions/0027-capture-consent-and-indicators.md)）。この文書で決めたことは次の ADR にある。
 
 | ADR | 決定 |
 | --- | --- |
-| [0041](../decisions/0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話の網とは、国内の通信事業者の SIP トランクでつなぎ、番号は事業者から卸を受ける。SIP の入口（Kamailio）、呼の制御と IVR（FreeSWITCH）、会議の音声との橋（Phone Bridge）を自前で持つ。電話の参加者は、Phone Bridge が SFU の PlainTransport で会議に入る「サーバーの側の参加者」として扱う。CPaaS の音声の流れ（WebSocket）に会議の音声を渡す形は採らない |
+| [0041](../decisions/0041-pstn-via-carrier-sip-trunk-and-own-gateway.md) | 電話網とは、国内の通信事業者の SIP トランクでつなぎ、番号は事業者から卸を受ける。SIP の入口（Kamailio）、呼の制御と IVR（FreeSWITCH）、会議の音声との橋（Phone Bridge）を自前で持つ。電話の参加者は、Phone Bridge が SFU の PlainTransport で会議に入る「サーバーの側の参加者」として扱う。CPaaS の音声の流れ（WebSocket）に会議の音声を渡す形は採らない |
 | [0042](../decisions/0042-dial-in-numbers-ivr-and-dial-out-limits.md) | ダイヤルインの番号は全会議で共用し、IVR で会議の番号とパスコードを押してもらう。番号は 050 を基本にし、0120・0800 は組織の選択にする。発信者の番号は下 4 桁だけを見せる。ダイヤルアウトは組織の設定で既定は無効、国内だけ、特番（0990・0570 など）と国際を拒否し、組織ごとに 1 日の分数の上限を持つ |
 
 ## 1. 目的と範囲
@@ -21,10 +21,10 @@
 | --- | --- | --- |
 | 番号の使用の手続き | 電気通信番号を使う電気通信事業者は、番号の種別ごとに「電気通信番号使用計画」を作り、総務大臣の認定を受ける（2019 年の制度）。自ら番号の指定を受ける場合と、他の事業者から卸を受ける場合で、手続きが分かれる | [電気通信番号を使用するための手続](https://www.soumu.go.jp/main_sosiki/joho_tsusin/top/tel_number/new_framework.html)、[電気通信番号関係の制度改正について](https://www.soumu.go.jp/main_content/000614856.pdf) |
 | 050 の品質 | 050 の IP 電話の総合品質（端末の間）は、R 値 50 超・平均の遅延 400ms 未満。0AB-J の IP 電話は平均の遅延 150ms 未満など、より厳しい | [通信品質等の現行規定について](https://www.soumu.go.jp/main_content/000690836.pdf)（総務省、IP ネットワーク設備委員会の参考資料 58-2、2020-06-04） |
-| 転送の区間の品質と番号の表示 | 固定電話の番号を使う転送電話で、転送の区間が固定電話の網の品質に満たないときは、発信者の番号を通知しないか、050 などの固定電話以外の番号を使う、という整理がある（0AB-J の転送の話で、050 の条件ではない） | [固定電話番号を利用する転送電話サービスの在り方（答申）](https://www.soumu.go.jp/main_content/000583229.pdf)（総務省、2018-11-02） |
+| 転送の区間の品質と番号の表示 | 固定電話の番号を使う転送電話で、転送の区間が固定電話網の品質に満たないときは、発信者の番号を通知しないか、050 などの固定電話以外の番号を使う、という整理がある（0AB-J の転送の話で、050 の条件ではない） | [固定電話番号を利用する転送電話サービスの在り方（答申）](https://www.soumu.go.jp/main_content/000583229.pdf)（総務省、2018-11-02） |
 | 050 の本人確認 | いわゆる 050 のアプリ電話の契約のときの本人確認を、携帯電話不正利用防止法の施行規則の改正で義務にした。2023-08 に公布、2024-04-01 に施行 | [意見募集の結果](https://www.soumu.go.jp/main_content/000897635.pdf)（「令和６年４月１日に施行する」）、[総務省の Q&A](https://www.soumu.go.jp/main_sosiki/joho_tsusin/d_syohi/050526_1.files/Page444.html) |
 | 番号の指定の状況 | 0120・0800（着信課金）、0570、050 などの種別ごとに、指定を受けた事業者の一覧が公表されている | [電気通信番号指定状況](https://www.soumu.go.jp/main_sosiki/joho_tsusin/top/tel_number/number_shitei.html) |
-| CPaaS の日本の番号 | Twilio は日本で National（050）と Toll-Free の番号を扱い、購入の前に規制の書類の束の審査が要る。日本の番号を再販する者は、番号使用計画の書類の提出が要る | [Japanese Phone Number Regulatory Changes](https://help.twilio.com/articles/4405840066715-Japanese-Phone-Number-Regulatory-Changes)、[Resellers of Japanese Phone Numbers](https://help.twilio.com/articles/9956319880859)（検索の結果の要約で確かめた。本文は取得できず**未検証**。E14 の `carrier-selection-and-legal` で確かめる） |
+| CPaaS の日本の番号 | Twilio は日本で National（050）と Toll-Free の番号を扱い、購入の前に規制の書類のバンドルの審査が要る。日本の番号を再販する者は、番号使用計画の書類の提出が要る | [Japanese Phone Number Regulatory Changes](https://help.twilio.com/articles/4405840066715-Japanese-Phone-Number-Regulatory-Changes)、[Resellers of Japanese Phone Numbers](https://help.twilio.com/articles/9956319880859)（検索の結果の要約で確かめた。本文は取得できず**未検証**。E14 の `carrier-selection-and-legal` で確かめる） |
 | Amazon Chime SDK の番号 | 番号を取れる国は API（`ListSupportedPhoneNumberCountries`）で確かめる。身元の書類が要る国の一覧に日本はない | [ListSupportedPhoneNumberCountries](https://docs.aws.amazon.com/chime-sdk/latest/APIReference/API_voice-chime_ListSupportedPhoneNumberCountries.html)、[Country requirements for phone numbers](https://docs.aws.amazon.com/chime-sdk/latest/ag/phone-country-reqs.html)（日本の番号を取れるかは**未検証**。E14 の `carrier-selection-and-legal` で API を呼んで確かめる） |
 | 本家の電話の操作 | 参加者は `*6` でミュートの切り替え、`*9` で挙手の切り替え。主催者は `*4` で会議の終了、`*5` でロック、`*7` で録画、`99` で全員のミュート、`**` で一覧 | [Joining a Zoom meeting or webinar by phone](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060564) |
 
@@ -36,7 +36,7 @@ ADR-0041。
 
 ```
 一般の電話 ── PSTN ── 通信事業者（050・0120 の番号を卸す）
-                          │ SIP トランク（TLS＋SRTP か、閉じた網。事業者の対応による）
+                          │ SIP トランク（TLS＋SRTP か、閉じたネットワーク。事業者の対応による）
                           ▼
                      SIP Edge（Kamailio。事業者の IP だけを受ける、呼の数の制限、振り分け）
                           │
@@ -69,7 +69,7 @@ ADR-0042。
 
 | 種類 | 用途 | 既定 | 備考 |
 | --- | --- | --- | --- |
-| 050 | 共用のダイヤルインの番号 | 使う | 事業者から卸を受ける。品質の条件（R 値 50 超、平均の遅延 400ms 未満）は 2 節。卸の事業者の網と本システムの区間を合わせて満たすかは、E14 の `carrier-selection-and-legal` で事業者と確かめる |
+| 050 | 共用のダイヤルインの番号 | 使う | 事業者から卸を受ける。品質の条件（R 値 50 超、平均の遅延 400ms 未満）は 2 節。卸の事業者の電話網と本システムの区間を合わせて満たすかは、E14 の `carrier-selection-and-legal` で事業者と確かめる |
 | 0120・0800 | 通話料を着信の側（組織）が払う番号 | 組織の選択（別の契約） | 事業者から卸を受ける |
 | 0ABJ（03・06 など） | 信頼感のある番号 | 使わない | 使うときは、取得の条件（地域、品質）を法務と確かめてから新しい ADR にする |
 
@@ -138,10 +138,10 @@ ADR-0042。
 
 ## 6. 音声の品質
 
-- 電話の網の音声は G.711（8 kHz）。会議の側は Opus（48 kHz）。変換は Phone Bridge で行う。
-- 遅れの予算（電話の人の声が Web の参加者に届くまで、p95）：事業者の網 100ms、SIP Edge・Call Controller 20ms、Phone Bridge の符号化 40ms、Media Node と受け手のジッタバッファ 200ms。合計で約 360ms の見込み（**未検証**。E14 の `phone-bridge` で事業者の網の実測と合わせて測る）。050 の総合品質の平均の遅延 400ms 未満（2 節）にも、この予算の中で収める。NFR-001 の音声（p95 200ms）は、Web の参加者どうしの目標であり、電話の参加者には当てない（[architecture/README.md](README.md) の 3 節）。電話の参加者の目標は、[quality.md](../quality.md) の 2.2.1 節の既定（電話の参加者の声が Web の参加者に届くまで p95 400ms）とし、E14 の着手のときに事業者の網の実測で QA が確かめる。
+- 電話網の音声は G.711（8 kHz）。会議の側は Opus（48 kHz）。変換は Phone Bridge で行う。
+- 遅れの予算（電話の人の声が Web の参加者に届くまで、p95）：事業者の電話網 100ms、SIP Edge・Call Controller 20ms、Phone Bridge の符号化 40ms、Media Node と受け手のジッタバッファ 200ms。合計で約 360ms の見込み（**未検証**。E14 の `phone-bridge` で事業者の電話網の実測と合わせて測る）。050 の総合品質の平均の遅延 400ms 未満（2 節）にも、この予算の中で収める。NFR-001 の音声（p95 200ms）は、Web の参加者どうしの目標であり、電話の参加者には当てない（[architecture/README.md](README.md) の 3 節）。電話の参加者の目標は、[quality.md](../quality.md) の 2.2.1 節の既定（電話の参加者の声が Web の参加者に届くまで p95 400ms）とし、E14 の着手のときに事業者の電話網の実測で QA が確かめる。
 - 下りの混ぜ方：話者の絞り込みで受けた最大 4 本を混ぜ、ピークを抑える（リミッター）。自分の声は混ぜない（Media Node は自分の producer の consumer を作らない）。
-- 電話の網の損失は Phone Bridge では補わない。会議の側の損失は Opus の FEC と PLC で補う。
+- 電話網の損失は Phone Bridge では補わない。会議の側の損失は Opus の FEC と PLC で補う。
 
 ## 7. 障害のときの振る舞い
 
@@ -156,12 +156,12 @@ ADR-0042。
 
 ## 8. セキュリティとプライバシー
 
-- 事業者との間は、TLS（SIP）と SRTP を使う。事業者が対応しなければ、閉じた網（専用線・IPsec）でつなぐ。インターネットに平文の SIP・RTP を流さない。
+- 事業者との間は、TLS（SIP）と SRTP を使う。事業者が対応しなければ、閉じたネットワーク（専用線・IPsec）でつなぐ。インターネットに平文の SIP・RTP を流さない。
 - SIP Edge は事業者の IP だけを受ける。SIP のスキャン（総当たりの REGISTER・INVITE）は Edge で捨てる。
 - 発信者の番号をそのまま、ログ・トレース・メトリクスに出さない。出すのは `caller_id_hash` と下 4 桁だけ。
 - DTMF の数字（会議の番号、パスコード）をログに出さない。
 - E2EE の会議では、IVR で会議の番号を受けた時点で断る。API の `phone/join` も `e2ee_incompatible` で拒否する（二重の検査）。
-- 電話の参加者の音声は、SIP トランクと電話の網ではホップごとの暗号化（または閉じた網）であり、端から端までの暗号化ではない。電話から参加できる会議で、そのことを会議の画面に示す（「電話の参加者がいます」）。
+- 電話の参加者の音声は、SIP トランクと電話網ではホップごとの暗号化（または閉じたネットワーク）であり、端から端までの暗号化ではない。電話から参加できる会議で、そのことを会議の画面に示す（「電話の参加者がいます」）。
 - 通信の秘密（L2）、番号と事業の手続き（L1・L7）、緊急通報の扱い（L7）は、法務の確認の後に設計を見直す。本システムは会議への参加の番号だけを持ち、一般の発信（任意の番号への通話の提供）はしない。そのため緊急通報の義務がかからないかを、法務に確認する。
 
 ## 9. テスト
@@ -215,14 +215,14 @@ ADR-0042。
 - **ダイヤルアウト**：既定は無効。国内だけ、特番・国際を拒否、組織の 1 日の上限、相手が 1 を押したときだけ入れる。
 - **事業者の数**：E14 は 1 つの事業者で始める。2 つ目の接続は、電話の参加者の量を見て足す（ADR-0041）。
 - **英語の案内**：MVP の後。E14 は日本語だけ。
-- **電話の参加者の遅れ**：p95 400ms（QA が承認した値。[quality.md](../quality.md)）。E14 で事業者の網を含めて測る。
+- **電話の参加者の遅れ**：p95 400ms（QA が承認した値。[quality.md](../quality.md)）。E14 で事業者の電話網を含めて測る。
 
 ### 持ち越し
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
 | 電気通信事業の登録・届出の区分と、番号使用計画の認定の要否（卸を受ける場合を含む）（L1・L7） | 法務の確認。電話の Epic の着手の前 |
-| 050 の品質の条件（R 値 50 超、平均の遅延 400ms 未満。2 節で確かめた）を卸の網と本システムの区間を合わせて満たすか。満たせない場合の扱い（L7） | E14 の `carrier-selection-and-legal` で法務と事業者に確認 |
+| 050 の品質の条件（R 値 50 超、平均の遅延 400ms 未満。2 節で確かめた）を卸の電話網と本システムの区間を合わせて満たすか。満たせない場合の扱い（L7） | E14 の `carrier-selection-and-legal` で法務と事業者に確認 |
 | 緊急通報の扱い（会議への参加の番号だけの提供で義務がかかるか）（L7） | 法務の確認 |
 | 事業者の選定（国内の事業者か CPaaS か） | 電話の Epic の着手の前に、費用と SIP の TLS・SRTP の対応を比べる |
 | Phone Bridge の実装（Rust か、既存の部品か） | 電話の Epic の着手のときに試作して決める |

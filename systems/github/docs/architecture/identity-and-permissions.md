@@ -37,7 +37,7 @@ REST・GraphQL ─ Bearer トークン ─────────┴─▶ 主�
 
 - ユーザーと Organization は **同じ名前空間** を共有する（`/{owner}/{repo}` の `owner` がどちらでもよいため）。名前は大文字小文字を区別せずに一意にする。
 - 名前の変更は許す。変更前の名前からのリポジトリの URL は、転送（リダイレクト）で当面つなぐ。転送に期限はなく、旧い名前を他のアカウントが取って同じ名前のリポジトリを作ったら止まる（本家と同じ。[Username changes](https://docs.github.com/en/account-and-profile/concepts/username-changes)、2026-09-26 に確認）。細部は 14 節の決定。
-- メールアドレスは、ユーザーに複数を持たせ、確認済みのものだけをコミットの作者の照合に使う。主のメールアドレスは Better Auth の `user.email`、それ以外は自前の `user_emails` に置く。
+- メールアドレスは、ユーザーに複数を持たせ、確認済みのものだけをコミットの作者の照合に使う。主のメールアドレスは Better Auth の `user.email`、それ以外は自前の `user_emails` に置く。外したことは、外したアドレスにも知らせる。アカウントの削除の知らせは、外してから 30 日は、そこにも送る（[ADR-0030](../decisions/0030-data-retention-and-deletion.md)）。
 - 「コミット用の非公開のメールアドレス」（`<id>+<login>@users.noreply.<domain>`）を持たせる（本家と同じ考え方）。
 
 ### 2.2 Organization の中のロール
@@ -51,6 +51,9 @@ REST・GraphQL ─ Bearer トークン ─────────┴─▶ 主�
 
 - Organization には owner を 1 人以上置く。最後の owner は抜けられない。
 - メンバーの追加は招待で行う（受諾で成立）。招待の送信は owner だけ（本家の既定）。外部のコラボレーターの招待は、既定でリポジトリの admin ができ、Organization の設定で owner だけに絞れる。
+- **外した人は、外す前に送った招待では戻れない。** 招待は、1 人に 2 通出ていることがある（利用者あてと、メールアドレスあて）。
+  - 外す側は、同じトランザクションの中で、先に、その人あて（利用者と、確認済みのメールアドレス）の受けていない招待の期限を今の時刻にし、その後で所属の行を消す。リポジトリのコラボレーターを外す時も同じにする。
+  - 受ける側は、有効な招待を 1 つの `UPDATE` で取り、同じトランザクションで所属の行を書く。先に見るだけだと、見た後に外された人が戻る（2026-12-24 に足した。使い捨てのモデルで確かめた）。
 
 ## 3. 認証
 
@@ -291,7 +294,7 @@ accessPredicate(actor): RepoPredicate                       // 検索・一覧�
 | 「メンテナーによる編集を許可」 | 上流で write 以上の人が、PR の head のブランチ（fork 側）に push できる。**ユーザーが持つ fork だけ**（Organization の fork では不可） | fork の出典と同じ |
 
 - **fork のネットワークの中で、公開と非公開を混ぜない。** 上の 2 つの切り離しの規則で、ネットワークの公開の種類は常に 1 つになる。ネットワークはオブジェクトを共有する（[git-storage.md](git-storage.md)）ので、混ぜると非公開のオブジェクトが公開の側から SHA で引けてしまう。
-- **SHA での直接の参照（`/commit/<sha>`、API の `GET /repos/{o}/{r}/commits/{sha}`、Git の `want <sha>`）** は、[ADR-0007](../decisions/0007-fork-network-object-sharing.md) に従う：Git のプロトコル v2 の `fetch` は、広告していない `want` もネットワークの object store にあれば返す（2026-09-26 に確認。[git-storage.md](git-storage.md) の 7.2 節）。**公開のネットワーク**では、Git・Web・API のいずれでも、本家と同じく、同じネットワークの他の fork のコミットが SHA で見えうることを仕様として受け入れ、「このリポジトリのブランチに属さないコミット」と表示する。**非公開のネットワーク**では、ストレージの層で、要求したリポジトリの ref からの到達可能性を既定で検査し、到達できなければ 404（Git は `not our ref`）にする（2026-09-28 の決定。本家との違い）。
+- **SHA での直接の参照（`/commit/<sha>`、API の `GET /repos/{o}/{r}/commits/{sha}`、Git の `want <sha>`）** は、[ADR-0007](../decisions/0007-fork-network-object-sharing.md) に従う：Git のプロトコル v2 の `fetch` は、広告していない `want` もネットワークの object store にあれば返す（2026-09-26 に確認。[git-storage.md](git-storage.md) の 7.2 節）。**公開のネットワーク**では、Git・Web・API のいずれでも、本家と同じく、同じネットワークの他の fork のコミットが SHA で見えうることを仕様として受け入れ、「このリポジトリのブランチに属さないコミット」と表示する。**非公開のネットワーク**では、ストレージの層で、要求したリポジトリの ref からの到達可能性を既定で検査し、到達できなければ 404（Git は `not our ref`）にする（2026-09-28 の決定。本家との違い）。例外は、ジョブが自分の実行のコミットを取得するときだけである（同じ 7.2 節）。
   - `can()` の判定は、要求の URL のリポジトリに対して行う。ネットワークの他のリポジトリへの権限は見ない。
   - 残る危険：非公開のネットワークで、上流を読めるが、ある非公開の fork を読めない人（例：上流の外部のコラボレーター。非公開の fork は上流の **チーム** の権限だけを引き継ぐ）が、その fork のコミットを SHA で見うる（Git の v2 の経路を含む）。本家の文書は「ネットワークのどのリポジトリの Git のデータも、同じネットワークのどのリポジトリからも取得されうる」とだけ書き、この場合を個別には述べていない（本家の非公開のネットワークは観測の手段がない）。この危険は、上の到達可能性の検査で防ぐ（14 節の決定）。
 - 「メンテナーによる編集」は、`can()` の特別な規則として持つ：`contents:write` on fork の branch B ⇔ B を head とする開いた PR があり、`maintainer_can_modify` が真で、主体が base に write 以上。
@@ -314,7 +317,7 @@ MVP の後。S1 の段階では、`can()` の段 4 と資格情報の表に置�
 
 - **Organization の SAML SSO**：有効にすると、メンバーは Web で IdP の認証を済ませたセッション（既定 24 時間、IdP が長さを決める）がないと Organization の資源に入れない。**PAT と SSH の鍵は、Organization ごとに SSO の承認が要る**（[About authentication with SSO](https://docs.github.com/en/enterprise-cloud@latest/authentication/authenticating-with-single-sign-on/about-authentication-with-single-sign-on)、2026-09-26 に確認）。承認は `credential_sso_authorizations`（資格情報 × Organization）に置く。
 - **Enterprise の SAML SSO**：配下の全 Organization に一括でかける。
-- **SCIM**：本家では、Enterprise Managed Users か、Organization の SAML SSO と組み合わせて使う（[About SAML for enterprise IAM](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/about-saml-for-enterprise-iam)、2026-09-26 に確認）。本システムは Organization の SCIM から始め、`active=false` と `DELETE` はメンバーシップの解除にする（アカウントは消さない。Slack の identity-and-access.md の 5.4 節と同じ理由で、Better Auth の SCIM プラグインは使わず自前で実装する）。
+- **SCIM**：本家では、Enterprise Managed Users か、Organization の SAML SSO と組み合わせて使う（[About SAML for enterprise IAM](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/about-saml-for-enterprise-iam)、2026-09-26 に確認）。本システムは Organization の SCIM から始め、`active=false` と `DELETE` はメンバーシップの解除にする（アカウントは消さない。Slack の identity-and-access.md の 5.4 節と同じ理由で、Better Auth の SCIM プラグインは使わず自前で実装する）。所有者が外した人を、IdP の次の同期の `active=true` では戻さない。外した側を分けて持ち、その側だけが戻せるようにする（2026-12-24 に足した。持ち方は E10 の spec で決める）。
 - Enterprise Managed Users（IdP が持つ閉じたアカウント）は、E10 の後の候補とする。
 - IdP のグループとチームの同期は、SCIM の Groups で行う（E10 の後半）。
 
@@ -383,6 +386,8 @@ App と OAuth アプリのテーブルは [api-and-webhooks.md](api-and-webhooks
   - 読み取りが not_found なら、どの操作も 403 ではなく 404 を返す（存在を漏らさない）。
   - 権限の剥奪の後、世代の更新が済んだ時点から、キャッシュを経ても許可が返らない。
   - 任意の fork・公開の種類の変更の列の後で、1 つのネットワークの公開の種類は 1 つである。
+  - 運用者の措置が任意の順で付いて終わる列の後で、リポジトリとアカウントの状態は、残っている措置から求めた値と一致する。措置が 1 件でも残る間は開かない（[security.md](security.md) の 6 節）。
+  - 招待（1 人に 2 通を含む）と外すことの任意の列で、外した人は、その後に送った招待を受けるまで、所属を持たない。
 - **結合テスト**：Git の HTTPS でアカウントのパスワードを拒否する。取り消したトークンが 30 秒以内に拒否される。非公開の fork の持ち主が上流の権限を失うと、fork が消える。
 - 判定の関数の変更は、Dev と QA のレビューを必須にする（ADR-0002）。
 

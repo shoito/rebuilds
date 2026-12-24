@@ -10,7 +10,7 @@
 | `ledger_entries`、`ledger_lines`、`closed_months` | `money` | `svc_ledger` だけ（追記だけ） |
 | `payout_accounts`、`payouts`、`statements`、`tax_profiles`、`withholding_rules` | `money` | `svc_ledger`、`svc_api`（所有者の操作。`can()` と再確認） |
 
-- **積み上げは確定の数だけから作る**。広告の分配は `view_counts_daily`（1 日の確定）と有効な表示（B07 の後）と広告サーバーの確定の報告（D＋3）が揃った動画・日だけを積む（ADR-0007、[data-model.md](../data-model.md) の 6 節）。
+- **積み上げは確定の数だけから作る**。広告の分配は、D から D＋2 までの 1 日の確定（`view_counts_daily`）と有効な表示（B07 の後）と広告サーバーの確定の報告（D＋3）が揃った動画・日だけを積む（ADR-0007、[data-model.md](../data-model.md) の 6 節）。
 - 金額はマイクロ円の整数（`*_micro_jpy`、1 円 ＝ 1,000,000）。支払いと明細だけ円の整数（`*_jpy`）。率は基本点（`*_bps`）。浮動小数点を使わない（3.5 節）。
 - 締めた月の仕訳は書き換えない。直しは知った日の調整の仕訳にする（ADR-0057）。
 - カードの情報・口座の番号は持たない。事業者の ID と状態だけ（ADR-0056、ADR-0058）。
@@ -157,10 +157,12 @@ erDiagram
 | `share_bps_commerce` | `integer` | NOT NULL | `7000` | メンバーシップ |
 | `contract_version` | `integer` | NOT NULL | `1` | 契約の文のバージョン |
 | `applied_at`・`activated_at` | `timestamptz` | NULL | — | |
-| `suspended_reason` | `text` | NULL | — | `policy`・`standing`・`creator_left` |
+| `suspended_reasons` | `text[]` | NOT NULL | `'{}'` | 止めている理由の要約：`policy`・`standing`・`creator_left`。正は、この表の下に書く 3 つの置き場 |
+| `left_at` | `timestamptz` | NULL | — | 創作者が退出した時刻。もう一度の審査で NULL に戻す |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(channel_id)`。CHECK：`share_bps_ads BETWEEN 0 AND 10000`、`share_bps_commerce BETWEEN 0 AND 10000`、`state <> 'active' OR activated_at IS NOT NULL`。
+- キー：PK `(channel_id)`。CHECK：`share_bps_ads BETWEEN 0 AND 10000`、`share_bps_commerce BETWEEN 0 AND 10000`、`state <> 'active' OR activated_at IS NOT NULL`、`(state = 'suspended') = (suspended_reasons <> '{}')`。
+- 止める理由は、`moderation_actions` の取り消していない `monetize_suspend`（1 件 1 行）、`account_standing.state`、`left_at` に別々に持つ。どれかが変わるたびに、この表の行を `FOR UPDATE` で固定してから 3 つを読み、`suspended_reasons` と `state` を決め直す（[monetization-and-payouts.md](../monetization-and-payouts.md) の 3 節）。
 - 取り分を変える契約の改定は `contract_version` を上げ、変更の時刻より後の日の積み上げから使う（過去の日を作り直さない）。
 - RLS（FORCE）：チャンネルの表。`svc_ledger`・`svc_ads` に全行。S1 の量：約 30 万行。
 
@@ -188,7 +190,7 @@ erDiagram
 | `ad_break` | `text` | NOT NULL | — | `pre`・`mid`・`post` |
 | `position_ms` | `bigint` | NOT NULL | `0` | 途中の枠の位置 |
 | `requested_at` | `timestamptz` | NOT NULL | `now()` | |
-| `valid` | `boolean` | NULL | — | 1 日の確定で決める（B07 と視聴の規則） |
+| `valid` | `boolean` | NULL | — | 表示の出来事を受けた日の 1 日の確定で決める（B07 と視聴の規則）。`day` より後の日になることがある（D＋2 まで）。NULL は出来事が来なかった表示で、有効でない。作り直しで書き換える |
 | `billed_micro_jpy` | `bigint` | NULL | — | 広告サーバーの確定の請求 |
 | `reconciled` | `text` | NULL | — | `revenue`（請求あり・有効）・`ivt`（請求あり・無効）・`unbilled`（請求なし・有効） |
 
@@ -272,10 +274,10 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `ledger_entries.yyyymm` | `integer` | NOT NULL | — | 仕訳の月（`day` の年月。分割の鍵） |
 | `entry_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `idempotency_key` | `text` | NOT NULL | — | `accrual:{video_id}:{day}:{kind}`、`membership:{provider_invoice_id}`、`close:{party}:{yyyymm}`、`payout:{party}:{yyyymm}:{step}`、`escrow:{claim_id}:{outcome}`、`adjust:{source}:{id}` |
+| `idempotency_key` | `text` | NOT NULL | — | `accrual:{video_id}:{day}:{kind}`、`membership:{provider_invoice_id}`、`close:{party}:{yyyymm}`、`payout:{party}:{yyyymm}:{step}`、`escrow:{claim_id}:{day}`、`adjust:recompute:{recompute_no}:{video_id}:{view_day}`、`adjust:{source}:{id}` |
 | `kind` | `text` | NOT NULL | — | `ad_accrual`・`membership_accrual`・`escrow_release`・`month_close`・`payout`・`payout_return`・`withholding`・`adjustment` |
 | `day` | `date` | NOT NULL | — | 計上の日（JST） |
-| `video_id` | `uuid` | NULL | — | 広告の積み上げ |
+| `video_id`・`view_day` | `uuid`・`date` | NULL | — | 広告の積み上げと、その調整の、動画と視聴の日。計上した額は、この 2 つで足す |
 | `source_ref` | `text` | NULL | — | 元（`payout_id`、`claim_id`、規則の作り直しの ID など） |
 | `created_at` | `timestamptz` | NOT NULL | `clock_timestamp()` | |
 | `ledger_lines.yyyymm`・`entry_id` | `integer`・`uuid` | NOT NULL | — | |
@@ -285,7 +287,7 @@ erDiagram
 | `debit_micro_jpy`・`credit_micro_jpy` | `bigint` | NOT NULL | `0` | 片方だけが正 |
 
 - キー：`ledger_entries` PK `(yyyymm, entry_id)`、UK `(idempotency_key, yyyymm)`（同じ鍵の仕訳は 1 つ。月をまたぐ鍵は鍵に月を含めて作る）。`ledger_lines` PK `(yyyymm, entry_id, line_no)`、FK `(yyyymm, entry_id) → ledger_entries`。
-- 索引：`ledger_lines (yyyymm, party) WHERE party IS NOT NULL` — 月の締めの相手ごとの和。`ledger_lines (account, yyyymm)` — 勘定の残高と日次の照合。`ledger_entries (video_id, day)` — 動画の明細。
+- 索引：`ledger_lines (yyyymm, party) WHERE party IS NOT NULL` — 月の締めの相手ごとの和。`ledger_lines (account, yyyymm)` — 勘定の残高と日次の照合。`ledger_entries (video_id, day)` — 動画の明細。`ledger_entries (video_id, view_day)` — 作り直しの差を出す時の、計上した額。
 - CHECK：`debit_micro_jpy >= 0 AND credit_micro_jpy >= 0 AND (debit_micro_jpy = 0) <> (credit_micro_jpy = 0)`、`account ~ '^(ad_revenue_clearing|membership_clearing|platform_revenue|ivt_reserve|withholding_payable|payout_in_transit|(creator_accrued|owner_accrued|claim_escrow|payable):[0-9a-z:-]+)$'`。
 - **借方と貸方の和が一致**：遅延の制約のトリガー（`DEFERRABLE INITIALLY DEFERRED`）がコミットの時に仕訳ごとに `Σ debit = Σ credit` を確かめる。
 - **締めた月に書かない**：`closed_months` にある `yyyymm` への INSERT をトリガーで拒む。追記だけ（UPDATE・DELETE をどのロールにも与えない）。
@@ -335,7 +337,7 @@ erDiagram
 
 - キー：PK `(payout_id)`。UK `(party, yyyymm)`、UK `(idempotency_key)`。索引 `(state, scheduled_for)` — 送金の作業と照合。
 - CHECK：`net_jpy = gross_jpy - withholding_jpy`、`gross_jpy >= 1000`（1,000 円未満は行を作らず繰り越す）、`withholding_jpy >= 0`、`state = 'scheduled' OR provider_transfer_id IS NOT NULL OR state = 'failed'`。
-- 状態の遷移ごとに台帳の仕訳（`payout:{party}:{yyyymm}:{step}`）を同じトランザクションで書く。
+- 状態の遷移ごとに台帳の仕訳（`payout:{party}:{yyyymm}:{step}`）を同じトランザクションで書く。`failed`・`returned` は終わりの状態で、`scheduled` に戻さない。額は `payable` に戻り、翌月の行が送る。
 - RLS（FORCE）：チャンネルの表か権利者の表。保持：7 年（L7）。S1 の量：約 3 万行/月。
 
 ### 2.12 `statements`・`withholding_rules`

@@ -39,7 +39,10 @@ date: 2026-10-04
 - 照合で複数のゾーンが当たれば、カレンダーのタイムゾーン、利用者のタイムゾーン、`zone1970.tab` の順で選ぶ。
 - 当たらなければ、DTSTART の時点のオフセットが同じで、遷移の一致が最も多いゾーンに寄せる。それもなければ `Etc/GMT±N`（整数の時間）か `utc` の時刻にする。どちらも `tz_approximated` の印を付けて利用者に示す。
 - 元の TZID は `X-<BRAND>-ORIGINAL-TZID` に残す。
-- 知っている TZID の VTIMEZONE の定義は使わない。送り手と本システムでオフセットが違えば、`vtimezone_mismatch` を数え、壁時計の時刻を保つ。
+- 知っている TZID の VTIMEZONE の定義は、予定の時刻を解くのには使わない。送り手と本システムでオフセットが違えば、`vtimezone_mismatch` を数え、壁時計の時刻を保つ。使うのは、UTC で届いた値（`UNTIL`、UTC の `RECURRENCE-ID` など）がどの回を指すかを読む時だけである（[events-and-recurrence.md](../architecture/events-and-recurrence.md) の 3.3 節）。
+
+> 2026-12-24 の注記：初めは例外なく「使わない」としていた。UTC で届いた値は送り手の規則で計算されている。規則が変わった前後に本システムの規則だけで読むと、どの回とも合わず、端末で動かした回が 2 つに見えた（使い捨てのモデルで確かめた）。
+
 - 書き出す VTIMEZONE は、本システムの tzdb のバージョンから、予定の回の範囲に合わせて作る。`TZID` は IANA の正規の名前にする。
 - 対応表（別名、`windowsZones`、遷移の指紋）は `packages/tzdata` のバージョンに含め、tzdb の更新と同じ流れで更新する。
 

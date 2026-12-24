@@ -23,7 +23,7 @@ date: 2026-10-10
 1 を採用する。詳細は [delivery.md](../architecture/delivery.md) の 3〜5 節。
 
 - **順**：広げる段のマイグレーション → Worker → ドメインのサービス（`ledger` は最後に単独）→ `app-api`・`partner-api`・`ops-api` → Web。新しい事象は消費者が先、新しい API の欄はサービスが先。
-- **スキーマ**：広げる（`CONCURRENTLY`、`NOT VALID`）・移す（小さな束、`VALIDATE`）・縮める（2 回のリリースと 7 日と、古いアプリの最小のバージョンの後）。`lock_timeout = 2s`。`stay_claims`・`reservations`・`regulated_*` は熱い日付と繁忙期の凍結の外だけ。
+- **スキーマ**：広げる（`CONCURRENTLY`、`NOT VALID`）・移す（小さなバッチ、`VALIDATE`）・縮める（2 回のリリースと 7 日と、古いアプリの最小のバージョンの後）。`lock_timeout = 2s`。`stay_claims`・`reservations`・`regulated_*` は熱い日付と繁忙期の凍結の外だけ。
 - **守る物**：`stay_claims` の排他の制約と CHECK、`regulated_years` の CHECK と `regulated_nights` の主キー、予約の冪等と `quote_id` の一意、台帳の釣り合いのトリガーと決着の一意と冪等キーの一意と書き換えの禁止、FORCE RLS とポリシー、`pms_write_sequences` の主キー、vault の読み出しの監査、`email_hmac`・`phone_hmac` の部分一意、設定の表の行の変更の禁止。一覧を `migrations/protected.yaml` に置き、触れる変更はテックリードの承認、外す・緩める DDL は CI が拒む。置き換えは新しい物を先に足す 2 つの PR。
 - **台帳**：`migrations/ledger/` の別の流れ、足すだけの DDL、仕訳の書き換えを権限とトリガーで拒む、前後の不変条件と照合と `ledger-ref` の再生、テックリードと財務の 2 人の承認、単独の日。
 - **設定の表**：サービス料（PM・財務）、キャンセルポリシー（PM・法務）、税（財務・法務）、自治体の規則（法務・Ops）、為替の上乗せ（財務）。`config/<kind>/<version>.json` を JSON Schema と QA の承認した期待する値の試験のベクトルで確かめ、影響の一覧（自治体の規則に反する未来の予約）を出し、`config-loader` が変えられないバージョンの行を入れる。`effective_from` は 24 時間より後。見積もり・予約は使ったバージョンの ID を持つ。

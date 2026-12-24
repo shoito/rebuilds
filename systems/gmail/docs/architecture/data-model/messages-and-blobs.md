@@ -109,7 +109,7 @@ erDiagram
 | `thread_id` | `uuid` | NOT NULL | — | 変えない。合わせで移るときは `object_gen` を進めて移す |
 | `blob_id` | `uuid` | NOT NULL | — | 本文の blob（目録のシャード） |
 | `origin` | `text` | NOT NULL | — | `inbound`・`internal`（本システムの中の送信の受け手）・`submission`（自分の下書き・送信）・`append`（IMAP の `APPEND`）・`system`（DSN・知らせ） |
-| `delivery_id` | `uuid` | NULL | — | `spool_id` か `submission_id`（`inbound`・`internal`）。`delivery_log` と同じ値 |
+| `delivery_id` | `uuid` | NULL | — | `spool_id`・`quarantine_id`（`inbound`）か `submission_id`（`internal`）。`delivery_log` と同じ値 |
 | `submission_id` | `uuid` | NULL | — | 自分の送信（`origin = submission`） |
 | `received_at` | `timestamptz` | NOT NULL | — | 受け付けの時刻（送信は送った時刻、`APPEND` は引数の時刻）。検索の `after:`・`before:` と保持の規則の起点 |
 | `sent_at` | `timestamptz` | NULL | — | `Date` ヘッダー（JMAP の `sentAt`） |
@@ -128,7 +128,7 @@ erDiagram
 | `preview` | `text` | NOT NULL | `''` | 抜粋（256 文字） |
 | `seen` | `boolean` | NOT NULL | `false` | `$seen` |
 | `inbox_before_hide` | `boolean` | NOT NULL | `false` | DT-MBX の `H` |
-| `trash_at`・`spam_at` | `timestamptz` | NULL | — | 30 日の期限の起点（[ADR-0033](../../decisions/0033-label-operations-decision-table.md)） |
+| `trash_at`・`spam_at` | `timestamptz` | NULL | — | 30 日の期限の起点。`TRASH`・`SPAM` の所属がある間だけ値を持つ（[ADR-0033](../../decisions/0033-label-operations-decision-table.md)） |
 | `snooze_until` | `timestamptz` | NULL | — | スヌーズの時刻 |
 | `thread_flags` | `smallint` | NOT NULL | `0` | bit0 `suspicious_join`（[mailbox-model-labels-and-threads.md](../mailbox-model-labels-and-threads.md) の 6.7 節） |
 | `verdict` | `text` | NULL | — | `inbox`・`inbox_warn`・`spam`・`spam_phish`。自分の送信・下書きは NULL |
@@ -137,6 +137,7 @@ erDiagram
 | `filter_version` | `integer` | NULL | — | 判定したバージョン |
 | `feature_id` | `uuid` | NULL | — | 特徴の記録（[spam-and-scanning.md](spam-and-scanning.md) の 3.1 節）。30 日を過ぎたら記録は消えるが列は残す |
 | `rescan_state` | `text` | NOT NULL | `'none'` | `none`・`pending`（層が欠けた）・`done` |
+| `moved_by_user` | `boolean` | NOT NULL | `false` | 利用者が `INBOX`・`SPAM`・`TRASH` を付けた・外した。真なら、後からの選び直しは箱を変えない |
 | `attachment_blocked` | `boolean` | NOT NULL | `false` | 止めた添付がある（重ねる印。`view_edits` に `replace_blocked_part` がある） |
 | `attachment_warn` | `boolean` | NOT NULL | `false` | 警告の添付がある |
 | `url_warn` | `text` | NOT NULL | `'none'` | `none`・`warn`・`post_delivery_phish` |
@@ -175,7 +176,7 @@ blob の場所と状態。目録のシャードは `blob_id` のハッシュで�
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `blob_id` | `uuid` | NOT NULL | — | 配送の鍵から決める（`UUIDv7(spool_id の時刻) ＋ HMAC の下位`）。作成は冪等 |
+| `blob_id` | `uuid` | NOT NULL | — | 配送の鍵（`spool_id`。隔離からの解放は `quarantine_id`）から決める（`UUIDv7(鍵の時刻) ＋ HMAC の下位`）。作成は冪等 |
 | `format_version` | `smallint` | NOT NULL | `1` | blob の形式（[stores.md](stores.md) の 2.1 節） |
 | `location_kind` | `text` | NOT NULL | `'single'` | `single`・`pack` |
 | `object_key` | `text` | NOT NULL | — | `blobs/<shard>/<yyyy>/<mm>/<dd>/<blob_id>` か `packs/<shard>/…/<pack_id>` |
@@ -223,7 +224,7 @@ blob の場所と状態。目録のシャードは `blob_id` のハッシュで�
 | --- | --- | --- | --- | --- |
 | `blob_id` | `uuid` | NOT NULL | — | |
 | `ref_kind` | `text` | NOT NULL | — | `lease`・`mailbox`・`hold`・`outbound` |
-| `ref_id` | `text` | NOT NULL | — | `lease`：`spool:<spool_id>` か `submission:<submission_id>`。`mailbox`：`<message_id>`。`hold`：`hold:<tenant_id>:<message_id>`。`outbound`：`<submission_id>` |
+| `ref_id` | `text` | NOT NULL | — | `lease`：`spool:<spool_id>`（隔離からの解放は `quarantine:<quarantine_id>`）か `submission:<submission_id>`。`mailbox`：`<message_id>`。`hold`：`hold:<tenant_id>:<message_id>`。`outbound`：`<submission_id>` |
 | `tenant_id`・`account_id` | `uuid` | NULL | — | `mailbox`・`hold` のとき。1 時間の確かめでメールボックスのシャードを引く |
 | `added_at` | `timestamptz` | NOT NULL | `now()` | |
 

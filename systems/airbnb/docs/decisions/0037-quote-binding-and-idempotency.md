@@ -21,7 +21,7 @@ date: 2026-10-10
 
 1 を採用する。詳細は [booking-and-holds.md](../architecture/booking-and-holds.md) の 5 節。
 
-- `reserveStay` の確かめ：見積もりがあり主体が作った人（違えば 404）、期限の中、未使用（`reservations.quote_id` の一意）、`listing_version`・`rules_version`・`cancellation_policy_version` が今と同じ、要求の総額と通貨 = 見積もり。
+- `reserveStay` の確かめ：見積もりがあり主体が作った人（違えば 404）、期限の中、未使用（`reservations.quote_id` の一意）、`listing_version`・`rules_version`・`cancellation_policy_version` が今と同じ、要求の総額と通貨 = 見積もり、リスティングが公開中でホストが止まっていない（最後の 1 つは 2026-12-24 に足した。見積もりの 15 分の間に止まることがある）。
 - 料金の上書き・料金の提案の書き込みは見積もりを無効にしない。届出住宅の上限・空室は見積もりで約束しない（予約の時に DB で確かめる）。
 - `reservations` に一意 `(guest_id, idempotency_key)`。同じ鍵は前の予約を返す。予約を作らなかった要求は鍵を記録せず、再送は同じ判定をもう一度する。同じ鍵で本文のハッシュが違えば 422 `idempotency_key_reuse`。
 

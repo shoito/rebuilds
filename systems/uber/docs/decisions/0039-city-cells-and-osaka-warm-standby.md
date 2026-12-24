@@ -49,9 +49,11 @@ date: 2026-09-27
 - **位置**：大阪にも `loc-<city>` を同じシャード数で置く（空）。アプリは同じホスト名（`loc.<domain>`）に送り続け、DNS の切り替えで大阪に届く。東京の流れは複製しない。4 秒ごとに届くので、切り替えの後 35 秒で索引が温まる（[ADR-0011](0011-geo-index-sharding-lease-and-rebuild.md) の再構築）。
 - **リース**：大阪の `geo_shard_leases`（空）から取り直す。
 - **乗車**：Aurora `core` を大阪へ切り替える。複製されなかった直近の遷移と乗車は、ドライバーのアプリの `TripSnapshot` と journal から `restored` の印で戻す（[ADR-0022](0022-trip-outbox-and-offline-continuation.md)）。乗客のアプリは復元に使わない。
+  - **戻る端末を待つ**：入口を大阪へ向けてから 3 分（`restore_until`。設計値、**未検証**）は、東京で始まった `requested`・`offered` の乗車の配車とタイマーを止め、新しい依頼も受けない。待ちの後に残った乗車は、期限を新しくして配車をやり直す。その後で戻ったドライバーには、乗車が終わったことを伝えて迎車を止める（[trips-lifecycle.md](../architecture/trips-lifecycle.md) の 8.5 節）。
+    > 2026-12-24 の注記：当初は、大阪の配車とタイマーがすぐに動くとしていた。切り替えに 3 分より長くかかるので、残っていた期限はどれも過ぎている。だれも探さないまま乗車が終わるか、別の車に渡り、受諾を失ったドライバーも同じ乗客へ走り続けた（使い捨てのモデルで確かめた）。
   - `requested` のまま失われた依頼は戻せない。乗客のアプリは、今の状態を読み直して「依頼が見つからない」を出し、同じ見積もりでの依頼し直しを勧める。
   - **割り当ての世代**：切り替えのたびに AppConfig の `region_gen` を 1 上げる。`assignment_epoch` の比較は `(region_gen, assignment_epoch)` の辞書順にし、失われた epoch の増分と同じ値を、新しいリージョンで再び使わないようにする。復元の経路は、署名を確かめた要約の `assignment_id` で割り当てを結び直し、新しい世代の epoch を返す（形は [trips-lifecycle.md](../architecture/trips-lifecycle.md) の 4.2・8.5 節。統合の工程で [ADR-0003](0003-trip-state-and-single-assignment.md) にも取り込んだ）。
-- **支払い**：Aurora `money` を大阪へ切り替える。PSP への操作は冪等キーと照会で結び直す（[payments-and-payouts.md](../architecture/payments-and-payouts.md) の 9 節）。失われた依頼の与信は、PSP の照会で見つけて取り消す。
+- **支払い**：Aurora `money` を大阪へ切り替える。PSP への操作は冪等キーと照会で結び直す（[payments-and-payouts.md](../architecture/payments-and-payouts.md) の 9 節）。失われた依頼の与信は、PSP の照会で見つけて取り消す。確定も取り消しもしていない与信は、乗車の状態と 1 件ずつ比べる。
 - **切り替えの判断は人が行う。** DNS の自動の切り替えはしない。Aurora の分断を避けるため、東京の書き込みを止める操作（ops フラグ、東京のサービスの台数 0）を先に試みる。
 - 大阪の常の構成：各サービス 1 タスク（Valhalla は 2 タスク）、Aurora の reader 1（`core`・`money`）、Valkey（小）、空の Kinesis とリースの表、ECR・Secrets Manager・KMS のレプリカ、Valhalla のタイルの S3 のレプリカ。
 - 2 を採らない理由：S2 で 12 都市になったとき、1 つの配車の不具合・設定の誤りが全都市を止める。
@@ -71,6 +73,6 @@ date: 2026-09-27
 
 ## Confirmation
 
-- DR の訓練（四半期に 1 回、staging）：負荷の中で複製を止めて切り替え、RPO 1 分以内・RTO 30 分以内、戻した乗車の数と食い違いの数を記録する。
+- DR の訓練（四半期に 1 回、staging）：負荷の中で複製を止めて切り替え、RPO 1 分以内・RTO 30 分以内、戻した乗車の数と食い違いの数、端末が戻るまでの時間を記録する。
 - 性質ベーステスト：切り替えで epoch の増分が失われた任意の列で、`(region_gen, assignment_epoch)` の比較の下で二重の割り当てが起きない（PROP-INFRA-001）。
 - 障害注入：1 つの都市のセルの dispatch を止めても、他の都市の NFR-001 が変わらない（S2 から）。

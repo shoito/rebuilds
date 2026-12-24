@@ -90,7 +90,7 @@ ADR-0048 の 3 段。
 | 種類 | 置き場所 | 評価 | 例 |
 | --- | --- | --- | --- |
 | `release.*`（未完成の振る舞いを隠す。名前は kebab-case） | AppConfig | テナント・利用者の ID のハッシュの割合 | `release.booking-pages`、`release.scim`、`release.cross-tenant-shared-writes`、`release.admin-event-access` |
-| `ops.*`（運用の止め・絞り。名前は snake_case） | AppConfig（60 秒のポーリング） | サーバー | `ops.writes_enabled`、`ops.imip_outbound`（`.<tenant>`）、`ops.web_push`、`ops.webhooks_enabled`、`ops.ics_fetch_interval_min`、`ops.itip_delivery_concurrency`、`ops.tzdata_recompute_rate`、`ops.calendar_write_budget.<origin>`、`ops.search_enabled` |
+| `ops.*`（運用の止め・絞り。名前は snake_case） | AppConfig（60 秒のポーリング） | サーバー | `ops.writes_enabled`、`ops.imip_outbound`（`.<tenant>`）、`ops.mail_waits_for_osaka`、`ops.web_push`、`ops.webhooks_enabled`、`ops.ics_fetch_interval_min`、`ops.itip_delivery_concurrency`、`ops.tzdata_recompute_rate`、`ops.calendar_write_budget.<origin>`、`ops.search_enabled` |
 | データのバージョンの固定 | AppConfig（15 秒のポーリング） | 全サービスが同じ値。割合・テナントの別を持たない | `tzdata.active_version`（6 節） |
 | Web のクライアントのフラグ | サーバーが評価して `GET /v1/flags` で配る | 端末はメモリーと手元の DB に持つ | `release.*` の画面の部分 |
 
@@ -155,13 +155,13 @@ ADR-0049。流れの図は ADR にある。
 | 2 | CI が差分の報告（変わるゾーンと区間、施行までの日数、影響の見積もり、外部への `REQUEST` の見積もり）と、バージョンの差分の試験を出す | 自動 | 施行まで 7 日未満なら「急ぎ」の印と Ops への知らせ |
 | 3 | Dev と Ops が差分の報告を見て採用を判断する | Dev・Ops | エージェントは判断しない（[roadmap.md](../roadmap.md) の「エージェントに任せないこと」） |
 | 4 | マージする。`/tzdata/<version>/` を S3 に置く。新旧のバージョンを含むイメージをデプロイする（`active` は旧のまま） | Ops の承認 | 全サービスが新しいイメージで健全 |
-| 5 | `tzdata.active_version` を新しいバージョンにする（東京と大阪） | Ops | AppConfig の検証の関数が、イメージにないバージョンを拒否する |
+| 5 | 1 つのワークフローで、変わったゾーンの行を `tz_recompute_runs` に足し、大阪で読めてから、`tzdata.active_version` を新しいバージョンにする（東京と大阪） | Ops | AppConfig の検証の関数が、イメージにないバージョンを拒否する |
 | 6 | 全タスクが新しいバージョンを 2 分続けて報告したら、`expander` が計算し直しを始める | 自動 | [observability.md](observability.md) の 7 節の tzdb のダッシュボード |
-| 7 | 古いバージョンの索引の行が 0 になるまで見る。外部への `REQUEST` が 10 万通を超える見積もりなら、送る前に Ops が承認する（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)） | Ops | `stale_tzdata_rows` が 0。採用から 24 時間を過ぎて残れば警報 |
+| 7 | 対象の予定オブジェクトに古いバージョンが 0 になるまで見る。外部への `REQUEST` が 10 万通を超える見積もりなら、送る前に Ops が承認する（[ADR-0012](../decisions/0012-tzdb-update-recompute-and-propagation.md)） | Ops | `stale_tzdata_rows` が 0。採用から 24 時間を過ぎて残れば警報 |
 | 8 | 30 日の後、古いバージョンをイメージから外す PR | 自動 | — |
 
 - **時間帯**：平日 10〜15 時（[runbooks/README.md](../runbooks/README.md) の 3.1 節）。施行まで 7 日を切った改正は凍結を受けない。
-- **戻す**：`tzdata.active_version` を前のバージョンに戻す。行ごとに `tzdata_version` を持つので、計算し直しがどちらの方向にも収束する（PROP-TZ-004）。[runbooks/README.md](../runbooks/README.md) の 3 節の「前のバージョンを新しいバージョンとして出す」と同じ結果を、デプロイなしで得る。
+- **戻す**：同じワークフローで `tzdata.active_version` を前のバージョンに戻す。戻す切り替えも変わったゾーンの行を足すので、計算し直しがどちらの方向にも収束する（PROP-TZ-004）。[runbooks/README.md](../runbooks/README.md) の 3 節の「前のバージョンを新しいバージョンとして出す」と同じ結果を、デプロイなしで得る。
 - **Web のクライアント**：API の応答の `tzdata_version` で、そのバージョンのゾーンを取る（[ADR-0038](../decisions/0038-web-calendar-rendering-and-local-expansion.md)）。資産のデプロイも段階の速めも要らない。
 
 ### 6.2 runbooks との関係

@@ -44,6 +44,9 @@ erDiagram
         text name
         text plan
         text status "active suspended purging"
+        timestamptz deletion_requested_at
+        uuid deletion_requested_by
+        timestamptz deletion_reminded_at
         text data_region "jp"
         timestamptz created_at
     }
@@ -54,6 +57,8 @@ erDiagram
         text display_name
         text locale
         text status "active suspended deleted"
+        timestamptz login_locked_at
+        timestamptz deletion_requested_at
         bigint access_version
         bigint auth_epoch
         timestamptz recent_auth_at
@@ -81,6 +86,8 @@ erDiagram
         uuid account_id UK
         text display_name
         text status "invited active suspended removed"
+        timestamptz suspended_by_admin_at
+        timestamptz suspended_by_idp_at
         uuid root_ns_id FK
         text scim_external_id
         uuid successor_member_id FK
@@ -175,13 +182,15 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `personal`・`team` |
 | `name` | `text` | NULL | — | チームの名前（個人は NULL） |
 | `plan` | `text` | NOT NULL | `'free'` | `tenant_plans.plan` の写し（ログイン時の判定に使う） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`purging` |
-| `status_changed_at` | `timestamptz` | NOT NULL | `now()` | 猶予（個人 7 日、チーム 30 日）の起点 |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`purging`。`purging` になるまでは、`deletion_requested_at` があれば `suspended`、なければ `active`（トリガーが求める） |
+| `deletion_requested_at` | `timestamptz` | NULL | — | 削除の依頼。猶予（個人 7 日、チーム 30 日）の起点。取り消したら NULL |
+| `deletion_requested_by` | `uuid` | NULL | — | 依頼した `account_id` |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は NULL に戻す |
 | `data_region` | `text` | NOT NULL | `'jp'` | S1 は `jp` だけ |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `tenant_id`。
-- 索引：`(status, status_changed_at) WHERE status IN ('suspended','purging')` — 猶予の過ぎたテナントを `tenant-purge` が拾う。
+- 索引：`(status, deletion_requested_at) WHERE status IN ('suspended','purging')` — 猶予の過ぎたテナントを `tenant-purge` が拾う。`purging` に進めるのは、関数 `begin_tenant_purge(tenant_id)` だけにする。依頼した人の `accounts` の行を `FOR SHARE` で取ってから、猶予が過ぎていて、`login_locked_at` が NULL で、`deletion_reminded_at` から 24 時間たった時だけ進める。`ops.writes_enabled` が偽の間は動かない。
 - CHECK：`kind IN ('personal','team')`、`status IN (…)`、`kind = 'team' OR name IS NULL`。
 - RLS：なし。`auth`・`access`・`purge` のロール。
 - 保持：消去の後も行を残す（`purged_at` は `maint.tenant_purge_jobs`）。名前は消去で NULL にする。
@@ -199,11 +208,12 @@ erDiagram
 | `email_verified` | `boolean` | NOT NULL | `false` | |
 | `display_name` | `text` | NOT NULL | — | |
 | `locale` | `text` | NOT NULL | `'ja'` | `ja`・`en` |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`deleted` |
+| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`deleted`。`deleted` になるまでは、`login_locked_at` か `deletion_requested_at` があれば `suspended`、どちらもなければ `active`（トリガーが求める） |
+| `login_locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑いで、運用の人か、本人が知らせの「自分ではない」で、ログインを止めた時刻。本人との見直しが済んだ時だけ NULL に戻す（[security.md](../security.md) の 3.3 節） |
 | `access_version` | `bigint` | NOT NULL | `1` | 読める名前空間の集合が変わるたびに上げる（[namespaces-and-sharing.md](../namespaces-and-sharing.md) の 5.2 節） |
 | `auth_epoch` | `bigint` | NOT NULL | `1` | 全セッションの取り消しで上げる |
 | `recent_auth_at` | `timestamptz` | NULL | — | 最後に認証し直した時刻（`recent_auth` の 10 分） |
-| `deletion_requested_at` | `timestamptz` | NULL | — | 削除の依頼（7 日の猶予） |
+| `deletion_requested_at` | `timestamptz` | NULL | — | 削除の依頼（7 日の猶予）。個人だけ。`tenants` の同じ列と、同じトランザクションで書く |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `account_id`。UK `primary_email`。
@@ -252,12 +262,14 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `member_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `account_id` | `uuid` | NOT NULL | — | |
 | `display_name` | `text` | NOT NULL | — | 管理者が決めた表示の名前（本人のフォルダーのマウントの名前に使う） |
-| `status` | `text` | NOT NULL | `'active'` | `invited`・`active`・`suspended`・`removed` |
+| `status` | `text` | NOT NULL | `'active'` | `invited`・`active`・`suspended`・`removed`。`active` と `suspended` は、下の 2 つの時刻からトリガーが求める |
+| `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが書く。IdP の印がない人を退出させた時も付ける。`removed` の間も残し、後から送った招待が受けられた時に消す |
+| `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
 | `root_ns_id` | `uuid` | NOT NULL | — | 本人の `user_root` の名前空間 |
 | `scim_external_id` | `text` | NULL | — | SCIM の `externalId` |
 | `successor_member_id` | `uuid` | NULL | — | 退出の引き継ぎ先 |
 | `joined_at` | `timestamptz` | NOT NULL | `now()` | |
-| `removed_at` | `timestamptz` | NULL | — | |
+| `removed_at` | `timestamptz` | NULL | — | 退出させた時刻。これより前に送った招待では戻れない |
 
 - キー：PK `(tenant_id, member_id)`。UK `(account_id)`、`(tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL`（SCIM の冪等）。FK `(tenant_id, root_ns_id)` → `namespaces`、`(tenant_id, successor_member_id)` → `members`。
 - 索引：`(tenant_id, status)` — 席の数え、メンバーの一覧。`(tenant_id, removed_at) WHERE status = 'removed' AND successor_member_id IS NULL` — 30 日の引き継ぎの待ち。

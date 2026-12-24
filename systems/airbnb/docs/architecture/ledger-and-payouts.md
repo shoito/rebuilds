@@ -1,6 +1,6 @@
 # Ledger and Payouts: Airbnb
 
-台帳と送金を決める。勘定科目と仕訳の型、予約ごとの預かりと `settlement_seq` での決着、通貨の間の振り替え（`fx_clearing`）と為替の損益、チェックインの予定の時刻 + 24 時間の release、ホストへの送金の束と実行と失敗の戻し、送金の保留、ホストからの未収と相殺、税の預かりの門（法務の確認待ち：L4）、手数料の請求書と明細、3 段の照合を扱う。
+台帳と送金を決める。勘定科目と仕訳の型、予約ごとの預かりと `settlement_seq` での決着、通貨の間の振り替え（`fx_clearing`）と為替の損益、チェックインの予定の時刻 + 24 時間の release、ホストへの送金のバッチと実行と失敗の戻し、送金の保留、ホストからの未収と相殺、税の預かりの門（法務の確認待ち：L4）、手数料の請求書と明細、3 段の照合を扱う。
 
 前提となる決定は次のとおり。
 
@@ -16,7 +16,7 @@
 | --- | --- |
 | [0046](../decisions/0046-chart-of-accounts-and-journal-types.md) | 勘定科目を 22 の口座の種類、仕訳の型を 31 で確定する。ADR-0005 の表に、`payout_in_transit`、`host_receivable`、`unapplied_payments`、`psp_chargeback_held`、`psp_fee_expense`、`fx_gain_loss`、`compensation_expense`、`chargeback_loss_expense`、`cancellation_fee_revenue`、`claim_funds_held` を足す。仕訳の型はコードのバージョンで、フラグで切り替えない |
 | [0047](../decisions/0047-settlement-seq-and-escrow-settlement.md) | `settlement_seq` は予約の「今開いている決着の番号」。1 つの番号に決着の型（release・settle・refund）は 1 つで、決着の後のお金の動き（変更の差額、release の後の返金）は次の番号を開く。決着のたびに預かりは通貨ごとに 0。release とキャンセルの競合は、予約の行のロックと `payout_released_at` で順序を決める |
-| [0048](../decisions/0048-release-payout-batching-and-holds.md) | release は措置の保留がなければ `host_payable`、あれば `host_payable_hold` に振り替える。決まった待ち（口座の変更の後 72 時間は ledger の `payout_holds` の `wait`、連絡先の変更などは core の `payout_waits`。[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）は仕訳を動かさず、送金の束から外すだけ。送金は銀行の営業日の 09:30（日本時間）に、それまでの `host_payable` を束にして提携銀行の API で依頼し、使えなければ全銀の形式のファイルにする。最低の額はない。`host_receivable` は release の時に先に相殺する |
+| [0048](../decisions/0048-release-payout-batching-and-holds.md) | release は措置の保留がなければ `host_payable`、あれば `host_payable_hold` に振り替える。決まった待ち（口座の変更の後 72 時間は ledger の `payout_holds` の `wait`、連絡先の変更などは core の `payout_waits`。[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）は仕訳を動かさず、送金のバッチから外すだけ。送金は銀行の営業日の 09:30（日本時間）に、それまでの `host_payable` をバッチにして提携銀行の API で依頼し、使えなければ全銀の形式のファイルにする。最低の額はない。`host_receivable` は release の時に先に相殺する |
 | [0049](../decisions/0049-reconciliation-and-tax-collection-gate.md) | 照合は予約と台帳（5 分ごと）、台帳の内部（5 分ごと）、台帳・提供者・銀行の 3 者（日次）の 3 段。説明のつかない差は `suspense` に置き 3 営業日で人が確かめる。税の預かり（`tax_payable`）と納付の仕訳は `legal.lodging_tax_collector` が `platform` の管轄だけで使い（[ADR-0034](../decisions/0034-tax-collection-model.md)）、既定の `host` ではホストへの支払いに含めて明細に分けて書く |
 
 ## 1. 範囲
@@ -26,7 +26,7 @@
   - 予約の預かり、`settlement_seq`、決着の排他
   - `fx_clearing`、`fx_positions`、為替の損益
   - release の時刻と行き先（保留、相殺）
-  - 送金の口座（vault）、束、実行、失敗、組戻し
+  - 送金の口座（vault）、バッチ、実行、失敗、組戻し
   - 送金の保留と解除
   - ホストからの未収（罰、チャージバック、release の後の返金）と相殺
   - 税の預かりの門（法務の確認待ち：L4）、手数料の請求書とホストの明細
@@ -52,7 +52,7 @@
 ## 3. 本家の形（確かめたこと）
 
 - 本家は、送金をゲストのチェックインの約 24 時間の後に出す（[ヘルプの記事 3133](https://www.airbnb.com/help/article/3133)、2026-10-10 の統合の工程で確かめた。地域のヘルプは「チェックインの予定の時刻から 24 時間」と書く）。審査では、チェックインから最長 45 日遅れることがある（[ヘルプの記事 425](https://www.airbnb.com/help/article/425)。[intent.md](../intent.md) の出典）。
-- 本家の勘定科目、送金の束の作り方、口座の変更の後の待ち、ホストへの罰の差し引き方は、公式の資料で確かめられなかった（**未検証**）。本システムの値を使う。
+- 本家の勘定科目、送金のバッチの作り方、口座の変更の後の待ち、ホストへの罰の差し引き方は、公式の資料で確かめられなかった（**未検証**）。本システムの値を使う。
 - 日本の銀行の休業日（土日、祝日、12 月 31 日〜1 月 3 日）は一般の知識として使い、出典の条文で確かめていない（**未検証**。銀行の営業日の表 `bank_calendar` は提携銀行の値で入れる）。
 
 ## 4. 勘定科目と仕訳
@@ -69,7 +69,7 @@
 | `psp_chargeback_held` | 提供者 | 借方 | ≥ 0 | チャージバックで提供者が引き落とした額 | 新規 |
 | `guest_funds_held` | 予約 | 貸方 | ≥ 0、決着で 0 | 予約ごとの預かり | ADR-0005 |
 | `guest_refund_payable` | 予約 | 貸方 | ≥ 0 | 返金の依頼の前・途中 | ADR-0005 |
-| `unapplied_payments` | 提供者 | 貸方 | ≥ 0 | 取り消しの後に成功した支払い（返す） | 新規 |
+| `unapplied_payments` | 提供者 | 貸方 | ≥ 0 | 予約か変更が終わった後に成功が届いた支払い（返す） | 新規 |
 | `host_payable` | ホストのアカウント | 貸方 | ≥ 0 | ホストへの支払い（送金の前） | ADR-0005 |
 | `host_payable_hold` | ホストのアカウント | 貸方 | ≥ 0 | 保留のホストへの支払い | ADR-0005 |
 | `host_receivable` | ホストのアカウント | 借方 | ≥ 0 | ホストからの未収（罰、チャージバック、release の後の返金の不足） | 新規 |
@@ -107,9 +107,9 @@
 | 8 | `refund_paid` | `(refund, id, 0, paid)` | `guest_refund_payable` | `psp_receivable` | 返金の成功 |
 | 9 | `post_release_refund` | `(reservation, id, k, post_release_refund)` | `host_payable`（ホストの負担）、`service_fee_revenue`（戻す手数料）、足りなければ `host_receivable` | `guest_refund_payable`（請求の通貨。通貨が違えば型 7 と同じく `fx_clearing` を挟む） | release の後のキャンセル・返金 |
 | 10 | `host_cancellation_fee` | `(reservation, id, k, host_fee)` | `host_payable`、足りなければ `host_receivable` | `cancellation_fee_revenue` | ホストのキャンセルの罰 |
-| 11 | `payout_request` | `(payout, id, 0, request)` | `host_payable` 束の額 | `payout_in_transit` | 送金の依頼 |
+| 11 | `payout_request` | `(payout, id, 0, request)` | `host_payable` バッチの額 | `payout_in_transit` | 送金の依頼 |
 | 12 | `payout_settled` | `(payout, id, 0, settled)` | `payout_in_transit` | `bank` | 銀行の確かめ |
-| 13 | `unapplied_receipt` | `(payment_attempt, id, 0, unapplied)` | `psp_receivable` | `unapplied_payments` | 取り消しの後の成功（[payments-and-fx.md](payments-and-fx.md) の 6.4 節） |
+| 13 | `unapplied_receipt` | `(payment_attempt, id, 0, unapplied)` | `psp_receivable` | `unapplied_payments` | 予約か変更が終わった後の成功（[payments-and-fx.md](payments-and-fx.md) の 6.4 節） |
 | 14 | `unapplied_refund` | `(payment_attempt, id, 0, orphan_refund)` | `unapplied_payments` | `psp_receivable` | その返金 |
 | 15 | `payout_failed` | `(payout, id, 0, failed)` | `payout_in_transit` | `host_payable` | 依頼の時点の不能 |
 | 16 | `payout_returned` | `(payout, id, 0, returned)` | `bank` | `host_payable_hold` | 完了の後の組戻し（口座を直すまで保留） |
@@ -247,8 +247,8 @@ CREATE TABLE escrow_settlements (
 | --- | --- |
 | 12/30（水）15:00 | `check_in_at`。`in_stay` |
 | 12/31（木）15:00 | `payout_release_at`。行 28 → release（`host_payable:H` に 59,000 円） |
-| 12/31〜1/3 | 銀行の休業日（`bank_calendar`）。送金の束を作らない |
-| 1/4（月）09:30 | 送金の束に入れ、提携銀行に依頼（型 11） |
+| 12/31〜1/3 | 銀行の休業日（`bank_calendar`）。送金のバッチを作らない |
+| 1/4（月）09:30 | 送金のバッチに入れ、提携銀行に依頼（型 11） |
 | 1/4 | 銀行の確かめ（型 12）。ホストへの知らせ |
 
 - NFR-008 の「release から次の銀行の締め（営業日）以内」を満たす。release の遅れは p99 5 分（`deadline-runner` の 1 分と outbox の遅れ）。
@@ -259,18 +259,27 @@ CREATE TABLE escrow_settlements (
 
 - 口座（銀行、支店、種類、番号、名義のカナ）は vault に封筒の暗号化で持ち、`payouts` だけが読む（[ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md)、security の領域）。画面には下 4 桁だけを出す。
 - 登録と変更はホストのアカウントの `owner` だけ。変更には再認証（パスキー）を求める。
-- 送金の口座の変更の後 72 時間は、送金の実行を待たせる（[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。口座を持つ `payouts` が、口座の変更と同じ操作で ledger の `payout_holds` に `kind = 'wait'`・理由 `payout_account_changed` の行を書く。待ちは措置ではないので仕訳を動かさない。release は時刻どおりに `host_payable` へ行い、そこに溜まる。
+- 送金の口座の変更の後 72 時間は、送金の実行を待たせる（[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)）。口座を持つ `payouts` が、ledger の `payout_holds` に `kind = 'wait'`・理由 `payout_account_changed` の行を書く。待ちは措置ではないので仕訳を動かさない。release は時刻どおりに `host_payable` へ行い、そこに溜まる。
+- **口座は、次の順に替える。** 口座は vault、セッションは core、待ちは ledger にあり、1 つのトランザクションでは書けない（2026-12-24 に改めた）。
+  1. 新しい口座を `pending` で書く。どこからも使わない。
+  2. `identity` に、セッションが生きていることを聞く。終わっていれば、口座を `removed` にして断る。
+  3. 待ちの行を書く。
+  4. まだ `pending` なら、前の口座を `replaced` に、新しい口座を `active` にする。`pending` でなければ断る。
+- 途中で止まったら、同じ要求の再送が 2 から続ける。1 時間たった `pending` は `removed` にする。待ちだけが残っても、送金が 72 時間遅れるだけである。
+- この順でないと、守れないことが 2 つある（使い捨てのモデルで確かめた）。セッションを見てから口座を書くと、錠の見直しが終わった後に届いた口座が有効になる。口座を替えてから待ちを書くと、その間に作ったバッチが、待たずに新しい口座へ送る。
 - 連絡先の変更、回復、最後のパスキーの削除の後 72 時間の待ちは、`identity` が core の `payout_waits` に書く（accounts の領域。ADR-0072）。これも仕訳を動かさない。
-- `payout-batcher` は束を作る前に、ledger の `payout_holds`（`wait` と `hold`）と core の `payout_waits`（`identity.payoutWaitUntil(host_account)`）の両方を読み、待ち・保留のあるホストを外す。重なれば最も遅い終わりを使う。
+- `payout-batcher` はバッチを作る前に、ledger の `payout_holds`（`wait` と `hold`）と core の `payout_waits`（`identity.payoutWaitUntil(host_account)`）の両方を読み、待ち・保留のあるホストを外す。重なれば最も遅い終わりを使う。ホストのアカウントに錠（`locked_at`）がある間は、`payoutWaitUntil` が終わりのない待ちを返す。
 - 名義と本人確認の名前の照合は identity-verification の領域。合わなければ保留（`kyc_mismatch`）。
 
-### 7.2 束と実行
+### 7.2 バッチと実行
 
 ```mermaid
 flowchart TD
-    A["銀行の営業日 09:00（日本時間）<br/>payout-batcher"] --> B{"host_payable > 0、<br/>保留なし、口座の待ちなし"}
+    A["銀行の営業日 09:00（日本時間）<br/>payout-batcher"] --> B{"host_payable > 0、<br/>保留・待ち・錠なし"}
     B -->|はい| C["payouts 行（pending）と<br/>型 11（host_payable → payout_in_transit）"]
-    C --> D["09:30 提携銀行の API に依頼<br/>冪等キー payout_id"]
+    C --> K{"09:30 もう一度見る<br/>保留・待ち・錠なし、<br/>口座が同じ"}
+    K -->|はい| D["提携銀行の API に依頼<br/>冪等キー payout_id"]
+    K -->|いいえ| F
     D -->|受付| E["submitted"]
     D -->|即時の不能| F["failed：型 15、ホストに知らせる"]
     E --> G["銀行の結果（API・明細）"]
@@ -280,18 +289,19 @@ flowchart TD
 ```
 
 - 1 つのホストのアカウントに 1 日 1 つの送金。額は 09:00 の時点の `host_payable` の残高（相殺の後）。
+- **銀行に頼む直前（09:30）に、もう一度見る。** 09:00 にバッチを作った後に、本人が「これは私ではない」と押すことがある。バッチが待ちを読んだ直後に、口座が替わることもある。待ち・保留・錠（`locked_at`）のどれかがあるか、送金の行の口座（`payout_account_id`）が今の口座と違えば、頼まずに `failed` にし、額を `host_payable` に戻す（型 15）。次の営業日のバッチが、今の口座へ送る。この 30 分の間に本人が口座を変えたときも同じで、その日の分は、72 時間の待ちの後になる。全銀の形式のファイルを作る時も、もう一度見る。
 - 最低の額はない（[ADR-0005](../decisions/0005-payments-hold-capture-and-ledger.md) の既定）。振込の手数料は本システムが負う（`bank_fee_expense`。ホストの明細に出さない）。
 - 送金の状態：`pending` → `submitted` → `paid`・`failed`・`returned`。前にだけ進む。
 - 提携銀行の API の使えないときの全銀の形式のファイルは、Mercari の題材の [payouts-and-points.md](../../../mercari/docs/architecture/payouts-and-points.md) の 6.3 節と同じ形。
-- S1 の量：1 日 6,000 件の予約、ホストのアカウントは 1 日数千件の送金（`payout-batcher` は 1 回の束で 1 万件まで。超えたら 2 回に分ける）。
+- S1 の量：1 日 6,000 件の予約、ホストのアカウントは 1 日数千件の送金（`payout-batcher` は 1 回のバッチで 1 万件まで。超えたら 2 回に分ける）。
 
 ### 7.3 送金の保留
 
-ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・最後のパスキーの削除の待ちはここに持たず、core の `payout_waits`（accounts の領域）に持つ。どちらも束の前に読む（7.1 節）。
+ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・最後のパスキーの削除の待ちはここに持たず、core の `payout_waits`（accounts の領域）に持つ。どちらもバッチの前に読む（7.1 節）。
 
 | 種類 | 理由 | 始める所 | 解く所 | 仕訳 |
 | --- | --- | --- | --- | --- |
-| `wait`（決まった待ち） | `payout_account_changed` | `payouts`（口座の変更。[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)） | 自動（72 時間） | 動かさない。束から外すだけ |
+| `wait`（決まった待ち） | `payout_account_changed` | `payouts`（口座の変更。[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)） | 自動（72 時間） | 動かさない。バッチから外すだけ |
 | `wait` | `new_host_first_stays` | `payouts`：ホストのアカウントの最初の 3 件の予約の release の時（`ledger.released` を数える） | 自動（その予約の `check_out_at` + 24 時間。3 件の中で最も遅い終わり） | 同上 |
 | `hold`（措置の保留） | `fraud_suspected` | trust-and-safety の措置（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md)） | T&S の審査（本家は最長 45 日。**未検証**） | 型 17・18 |
 | `hold` | `kyc_incomplete`・`kyc_mismatch` | identity-verification | 確認の完了 | 型 17・18 |
@@ -299,14 +309,14 @@ ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・
 | `hold` | `ops_case` | 運用（法令の照会、調査） | 運用 | 型 17・18 |
 
 - `hold` の間の release は `host_payable_hold` へ、`hold` を始めた時の `host_payable` の残高は型 17 で移す。すべての `hold` が解けたら型 18 で戻す。
-- `wait`（と core の `payout_waits`）の間は仕訳を動かさず、release は `host_payable` に溜まり、待ちの後の束で送る。待ちは措置の記録・異議の経路の対象ではないので、口座を分けない（ADR-0072 の理由）。7.1 節と同じ規則である。
-- **新しいホストの最初の 3 件**（規則の正本はこの節。[ADR-0048](../decisions/0048-release-payout-batching-and-holds.md)、[ADR-0059](../decisions/0059-fake-listing-signals-and-new-host-holds.md)）：ホストのアカウントの最初の 3 件の予約（release の順）は、release を時刻どおり（`check_in_at` + 24 時間）に `host_payable` へ行い、`payouts` が同じ事象で `payout_holds` に `kind = 'wait'`・理由 `new_host_first_stays`・終わり = その予約の `check_out_at` + 24 時間の行を書く（既にあれば遅いほうへ延ばす）。待ちの間はそのホストのアカウントの送金を束から外す（送金は口座ごとの 1 つの残高なので、他の予約の分も待つ）。待ちの間に「存在しない・内容が違う」の通報が来たら、T&S が措置の保留（`kind = 'hold'`、`fraud_suspected`）をかける。持ち主は `payouts` だけで、T&S は待ちを書かない。
+- `wait`（と core の `payout_waits`）の間は仕訳を動かさず、release は `host_payable` に溜まり、待ちの後のバッチで送る。待ちは措置の記録・異議の経路の対象ではないので、口座を分けない（ADR-0072 の理由）。7.1 節と同じ規則である。
+- **新しいホストの最初の 3 件**（規則の正本はこの節。[ADR-0048](../decisions/0048-release-payout-batching-and-holds.md)、[ADR-0059](../decisions/0059-fake-listing-signals-and-new-host-holds.md)）：ホストのアカウントの最初の 3 件の予約（release の順）は、release を時刻どおり（`check_in_at` + 24 時間）に `host_payable` へ行い、`payouts` が同じ事象で `payout_holds` に `kind = 'wait'`・理由 `new_host_first_stays`・終わり = その予約の `check_out_at` + 24 時間の行を書く（既にあれば遅いほうへ延ばす）。待ちの間はそのホストのアカウントの送金をバッチから外す（送金は口座ごとの 1 つの残高なので、他の予約の分も待つ）。待ちの間に「存在しない・内容が違う」の通報が来たら、T&S が措置の保留（`kind = 'hold'`、`fraud_suspected`）をかける。持ち主は `payouts` だけで、T&S は待ちを書かない。
 - `hold` の判断と解除は Ops・財務・T&S の手順（[roadmap.md](../roadmap.md) の「エージェントに任せないこと」）。自動で解くのは `wait` の時間だけ。
 
 ### 7.4 ホストからの未収
 
 - `host_receivable` は、罰（型 10）、チャージバックのホストの負担（型 22）、release の後の返金の不足（型 9）で増える。
-- release の時（6 節の 2）と、送金の束の前に、`host_payable` から相殺する。
+- release の時（6 節の 2）と、送金のバッチの前に、`host_payable` から相殺する。
 - 90 日を超えて残る未収は、運用の待ち行列に入れる（請求の手続き。法的な扱いは **法務の確認待ち：L5**）。
 
 ## 8. 税の預かりと明細
@@ -359,7 +369,7 @@ ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・
 
 | 対象 | 値 |
 | --- | --- |
-| 送金の束 | 銀行の営業日 1 回（09:00 に作り 09:30 に依頼）、1 回 1 万件 |
+| 送金のバッチ | 銀行の営業日 1 回（09:00 に作り 09:30 に依頼）、1 回 1 万件 |
 | 最低の送金の額 | なし |
 | 口座の変更の後の待ち（ledger の `payout_holds`）・連絡先の変更などの後の待ち（core の `payout_waits`） | 72 時間（[ADR-0072](../decisions/0072-sensitive-operations-payout-holds-and-account-deletion.md)） |
 | 新しいホストの最初の 3 件の待ち | 各予約の `check_out_at` + 24 時間まで |
@@ -376,11 +386,11 @@ ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・
 | `account_balances`（ledger） | 口座ごとの残高の射影 | `account_id` | 4.3 |
 | `escrow_settlements`（ledger） | 予約 × 番号の決着 | `(reservation_id, settlement_seq)` | 5 |
 | `fx_positions`（ledger） | 予約 × 番号の請求の通貨の額、見積もりの相場の額、提供者の換算の額、確定の印 | `(reservation_id, settlement_seq)` | 5.2 |
-| `payouts`（ledger、ホストのアカウントの RLS は読み出しだけ） | ホストのアカウント、額、状態、銀行の参照、束の ID | `id`、`(host_account_id, created_at)`、`(status)` | 7.2 |
-| `payout_batches`（ledger） | 束の時刻、件数、方式（API・全銀） | `id` | 7.2 |
+| `payouts`（ledger、ホストのアカウントの RLS は読み出しだけ） | ホストのアカウント、額、状態、銀行の参照、バッチの ID | `id`、`(host_account_id, created_at)`、`(status)` | 7.2 |
+| `payout_batches`（ledger） | バッチの時刻、件数、方式（API・全銀） | `id` | 7.2 |
 | `payout_holds`（ledger） | 7.3 節（種類 `wait`・`hold`、理由、始まり、終わり、措置の ID） | `id`、`(host_account_id) WHERE ended_at IS NULL` | 7.3 |
 | `payout_waits` の読み出し（core。accounts の領域が持つ） | 連絡先の変更・回復・最後のパスキーの削除の待ち | — | 7.1 |
-| `payout_accounts`（vault） | 口座（封筒の暗号化）、変更の時刻 | `host_account_id` | 7.1 |
+| `payout_accounts`（vault） | 口座（封筒の暗号化）、状態（`pending`・`active`・`replaced`・`removed`）、変更の時刻 | `host_account_id` | 7.1 |
 | `bank_calendar`（ledger） | 銀行の営業日 | `day` | 6.1 |
 | `host_statements`（ledger） | 月ごとの明細の S3 の参照 | `(host_account_id, month)` | 8 |
 | `reconciliation_findings`（ledger） | 9 節の外れ | `(kind, found_at)` | 9 |
@@ -394,9 +404,9 @@ ledger の `payout_holds` は 2 種類を持つ。連絡先の変更・回復・
 - **PROP-LED-004（参照との一致）**：`ledger-ref`（素直な足し引き）と口座ごとの残高が一致する。
 - **PROP-LED-005（相殺）**：`host_receivable` は送金の前に `host_payable` と相殺され、送金の額は相殺の後の残高。
 - **PROP-LED-006（為替）**：`fx_positions` の確定の後、`fx_clearing` の通貨ごとの残高 = 開いた持ち高の和。
-- **PROP-PO-001（送金）**：任意の release・保留・口座の変更・送金の結果の列で、保留の間・口座の変更の後 72 時間に送金はなく、同じ `host_payable` を 2 回送らない。
+- **PROP-PO-001（送金）**：任意の release・保留・口座の変更（途中で止まる場合と、錠と同時に走る場合を含む）・送金の結果の列で、保留の間・口座の変更の後 72 時間・ホストのアカウントに錠がある間（措置と重なって `suspended` に見える時も）に送金はなく、同じ `host_payable` を 2 回送らない。バッチを作った後に錠がかかっても、口座が戻っても、前の口座の行は銀行に出ない。
 - **表駆動**：4.2 節の型ごとの借方・貸方、5.2〜5.4 節の例、7.3 節の保留の表。
-- **仮想の時計**（同 D）：release の時刻（物件のタイムゾーン、年末の銀行の休業日）、送金の束の時刻、72 時間の保留。
+- **仮想の時計**（同 D）：release の時刻（物件のタイムゾーン、年末の銀行の休業日）、送金のバッチの時刻、72 時間の保留。
 - **障害の注入**：ledger の消費者の 10 分の停止、提携銀行の API の停止、組戻し（同 J）。
 
 ## 15. Story の候補

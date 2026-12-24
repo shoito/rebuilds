@@ -83,7 +83,7 @@ Better Auth の `session` のモデル。Web のクッキーのセッション�
 | `session_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `account_id` | `uuid` | NOT NULL | — | |
 | `token_hash` | `bytea` | NOT NULL | — | クッキーの値の SHA-256 |
-| `auth_epoch` | `bigint` | NOT NULL | — | 作った時の `accounts.auth_epoch`。違えば無効 |
+| `auth_epoch` | `bigint` | NOT NULL | — | 手段を確かめた時に読んだ `accounts.auth_epoch`（行を作る時に読み直した値ではない）。今の値と違えば無効 |
 | `user_agent_class` | `text` | NULL | — | ブラウザと OS の種類（一覧の表示） |
 | `ip` | `inet` | NULL | — | 最後の利用の IP（本人と管理者だけに見せる。L3） |
 | `created_at`・`last_used_at` | `timestamptz` | NOT NULL | `now()` | |
