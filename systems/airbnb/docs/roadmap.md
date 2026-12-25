@@ -115,7 +115,7 @@ E1〜E20 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `ical-import-poc` | PoC：取得の間隔、量、相手の条件付きの取得の対応 |
 | `ical-export` | 秘密のアドレス、作り直し、`UID`・`PRODID`（`<Brand>`） |
 | `ical-import` | 取得、正規化、上限、差分、egress の検査、`ical-sim` |
-| `calendar-conflicts` | 食い違いの検出、通知し、運用の待ち行列 |
+| `calendar-conflicts` | 食い違いの検出、通知、運用の待ち行列 |
 | `external-nights-declaration` | 他の掲載先の泊の申告（180 日のカウントへの入力）。数えへの反映は法務：L1 |
 
 ### E7 検索と順位付け

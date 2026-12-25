@@ -44,7 +44,7 @@ PM の方針（本家に合わせ、判断が必要なところは推奨の既�
 - **`incoming` のキー**：`u/<upload_id>/<n>` のまま、`upload_id` を 128 ビットの乱数にして接頭辞の偏りを避ける（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)、[capacity.md](capacity.md) の 4.1 節、[block-storage.md](block-storage.md) の 4.2 節）。
 - **サーバーで組み立てるダウンロード**：フォルダーの ZIP（E7 の `web-download`、共有リンク）と 1 つの URL のダウンロードは、Worker の `export-builder` が S3 から S3 の `exports` へ組み立て、`content.<brand>usercontent.<domain>/x/...` の署名付き URL で返す。10,000 ファイル・20 GiB まで。リクエストを受けるサービスは中身を通さない（[ADR-0054](../decisions/0054-server-assembled-downloads.md)。[ADR-0001](../decisions/0001-platform-and-stack.md)・[ADR-0038](../decisions/0038-public-api-shape-and-change-feeds.md) の注記）。
 - **DR の後の取り直し**：「失った commit を見た端末だけ」に絞る改良は採らず、テックリードの判断に残した。失った commit を自分で確定した端末は、カーソルの位置が切り替えの番号以下でも Synced を失った `rev` へ進めており、取り直しをしないとローカルの中身を古い中身で置き換えうるため（[capacity.md](capacity.md) の 3.3 節）。それまでは全端末の取り直しを 2 時間のウィンドウに散らす（[ADR-0051](../decisions/0051-load-shaping-uploads-signals-and-reconnects.md)）。
-- **本家との意図した違い**：1.4 節に、共有リンクの `members`、Webhook 専用シークレット、Webhook の 24 時間の再試行、すべてのアプリの PKCE、サポートの外の OS での読み出しだけ、巻き戻しのプラン、管理者のアクセスパターン（法務の L7 の確認待ち）を追加した。
+- **本家との意図した違い**：1.4 節に、共有リンクの `members`、Webhook 専用シークレット、Webhook の 24 時間の再試行、すべてのアプリの PKCE、サポートの外の OS での読み出しだけ、巻き戻しのプラン、管理者によるアクセスの方法（法務の L7 の確認待ち）を追加した。
 - **署名付き URL の期限**：PUT の 15 分がモバイルのバックグラウンドの送信に足りるかは持ち越し（`mobile-background-upload-poc`。[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md) の 1 の手順）。
 - **費用と規模**：S1 の前提（アカウント 50 万、物理 13 PB、配信 3.9 PB/月）は README・capacity・infrastructure・ADR で同じ。本番の月の費用は約 79 万 USD で、保存と配信が 89%。保存の約 32 USD/TB は 2.1 節の仮の予算（30〜45 USD）の中にある（2.1 節に書き足した）。CRR の RTC の SLA は転送の既定の割り当て 1 Gbps を超える間は当たらないので、引き上げを E1 で申請する（[capacity.md](capacity.md) の 4.1 節）。
 - **名前の統一**：
@@ -105,7 +105,7 @@ PM の方針（本家に合わせ、判断が必要なところは推奨の既�
 
 | 項目 | いつ・どう決めるか |
 | --- | --- |
-| 法務の確認待ち（L1〜L10） | [intent.md](../intent.md) の「法務の確認待ち」。結論まで、そこに挙げた Story の spec を承認しない。中身を機械で読む処理（プレビュー、本文の索引、検査、`export-builder`）の範囲は L1、ハッシュの照合範囲は L2、管理者のアクセスパターンは L7 |
+| 法務の確認待ち（L1〜L10） | [intent.md](../intent.md) の「法務の確認待ち」。結論まで、そこに挙げた Story の spec を承認しない。中身を機械で読む処理（プレビュー、本文の索引、検査、`export-builder`）の範囲は L1、ハッシュの照合範囲は L2、管理者によるアクセスの方法は L7 |
 | 分割の母数と重複の率 | E2 の前の `chunking-dedupe-poc` |
 | 事前署名の URL でのチェックサムの強制、コピーの速さと費用、Transfer Acceleration の要否 | E2 の前の `presigned-upload-poc`（**未検証**） |
 | モバイルのバックグラウンドの送信で PUT の URL（15 分）が切れる頻度 | E10 の `mobile-background-upload-poc`。多ければモバイルのバックグラウンドの URL の期限を延ばす ADR を起票する |

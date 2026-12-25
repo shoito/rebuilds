@@ -84,7 +84,7 @@ flowchart TB
 
 | コンテナ | 責務 | 主な ADR |
 | --- | --- | --- |
-| `vault-core` | 鍵の導出とラップし、暗号文の形式、マニフェストの検証、競合の統合、オリジンの判定、取り込みと書き出し | [0001](../decisions/0001-platform-and-stack.md)、[0002](../decisions/0002-key-hierarchy-and-server-knowledge.md)、[0004](../decisions/0004-ciphertext-format-and-crypto-agility.md) |
+| `vault-core` | 鍵の導出とラップ、暗号文の形式、マニフェストの検証、競合の統合、オリジンの判定、取り込みと書き出し | [0001](../decisions/0001-platform-and-stack.md)、[0002](../decisions/0002-key-hierarchy-and-server-knowledge.md)、[0004](../decisions/0004-ciphertext-format-and-crypto-agility.md) |
 | `web-client` | 保管庫の画面、組織の管理、契約 | [0009](../decisions/0009-client-integrity-and-distribution.md) |
 | `browser-extension` | 自動入力、パスキー、保存の提案 | [0008](../decisions/0008-autofill-and-passkey-origin.md)、[0010](../decisions/0010-unlocked-state-and-lock.md) |
 | `mobile-apps` | OS の自動入力とパスキーの提供者、生体での再解錠 | [0008](../decisions/0008-autofill-and-passkey-origin.md)、[0010](../decisions/0010-unlocked-state-and-lock.md) |
@@ -327,7 +327,7 @@ S1 の月あたりの見積もり。単価の確認はまだなので、全体�
 | 端末のコア | Rust、WebAssembly、ネイティブのバインディング | 1 つの実装で 4 つの端末 | 型とプロパティベーステストで、暗号の使い方の誤りを狭められる |
 | 暗号 | AES-256-GCM、HKDF、Argon2id、OPAQUE、HPKE、Ed25519、COSE | 公開の標準。テストベクトルがある | 正解のベクトルと比べられる |
 | 画面（Web、拡張） | TypeScript、React | 部品とテストツールがそろう | 例が多い |
-| 画面（スマートフォン） | Swift・SwiftUI、Kotlin・Jetpack Compose | OS の自動入力と鍵の保管のエンドポイントが、OS の言語で出る | OS の文書の例をそのまま確認できる |
+| 画面（スマートフォン） | Swift・SwiftUI、Kotlin・Jetpack Compose | OS の自動入力と鍵の保管の APIが、OS の言語で出る | OS の文書の例をそのまま確認できる |
 | API | TypeScript、Hono、Zod、OpenAPI | 共通の型 | 契約から、クライアントと検査を生成できる |
 | ログインの鍵 | Rust、別の AWS アカウント、KMS | シードを扱うコードを小さくする | 触れる範囲が狭く、レビューしやすい |
 | DB | Aurora PostgreSQL、行の権限（RLS） | トランザクションで暗号文とマニフェストを一緒に書く | 制約を DB に書ける |

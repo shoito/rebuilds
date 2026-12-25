@@ -62,7 +62,7 @@ Stripe の題材は、CDE を別のアカウントに置き、本体との経路
 
 | 経路 | 宛先 | 絞り方 | 出口の IP |
 | --- | --- | --- | --- |
-| ノードの P2P | 任意（P2P の相手） | Network Firewall で、`chain` のサブネットから、クライアントの P2P のエンドポイント（TCP・UDP の番号は `node-ops-poc` で決める）だけを許す。他の口と、`chain` から他のサブネットへの通信を拒否する。既定は外向きだけで、受け付けの P2P を開けるかは `node-ops-poc` で決める | P2P の NAT（銀行に登録しない） |
+| ノードの P2P | 任意（P2P の相手） | Network Firewall で、`chain` のサブネットから、クライアントの P2P のポート（TCP・UDP の番号は `node-ops-poc` で決める）だけを許す。他の口と、`chain` から他のサブネットへの通信を拒否する。既定は外向きだけで、受け付けの P2P を開けるかは `node-ops-poc` で決める | P2P の NAT（銀行に登録しない） |
 | 銀行 | 提携銀行・信託銀行 | 専用線（AWS Direct Connect）か、インターネットと相互 TLS。接続先の条件で選ぶ（Stripe の [infrastructure.md](../../../stripe/docs/architecture/infrastructure.md) の 2.4 節の形） | 銀行の NAT。東京と大阪の固定の IP を最初から銀行に登録する |
 | 提供者 | eKYC、チェーン分析、トラベルルール、参照価格、外部のノードの監視、メール・プッシュ | Network Firewall の FQDN の許可リスト（TLS の SNI） | 提供者の NAT |
 

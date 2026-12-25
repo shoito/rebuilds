@@ -163,7 +163,7 @@ CREATE POLICY sys_pipeline ON <t> FOR ALL TO svc_pipeline USING (true) WITH CHEC
 | 指紋と参照 | S3 `<fp-bucket>`、`match-engine` のメモリ | `svc_match` の IAM ロールだけ。照合のほかに使わない（L8） |
 | 視聴イベント・セッション | MSK、Iceberg | `viewer_key` はハッシュ。生の IP は 1 時間の鍵の暗号文で流れの中だけ。Aurora には集計だけ |
 | チャットの本文 | MSK、Valkey の Stream、Iceberg、S3 のリプレイ | ログ・指標に出さない。保持 90 日（L10・L6） |
-| キャッシュとキャッシュ | Valkey、KeyValueStore、OpenSearch | 失ってよい。鍵は ID だけ。返す前に `playable()` |
+| コピーとキャッシュ | Valkey、KeyValueStore、OpenSearch | 失ってよい。鍵は ID だけ。返す前に `playable()` |
 | シークレット | Secrets Manager、KMS、KeyValueStore の `k:` | 2 つを並べ 30 日で回す（[stores.md](data-model/stores.md) の 6 節） |
 
 ### 3.5 金額

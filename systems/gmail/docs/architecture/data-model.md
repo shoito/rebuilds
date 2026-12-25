@@ -186,7 +186,7 @@ X4 の作業は「どのアカウントに期限の来た行があるか」を�
 | `filter_version`・`feature_version` | `messages`、特徴の記録、`filter_rollouts` | 署名した成果物 | 選別の判定とシャドー評価 |
 | `risk_version` | `signin_events`、`account_send_risk.model_version`、`filter_rollouts` | 同上 | 危険度 |
 | `schema_version` | 各 DB の `schema_versions`、`mailbox_shards` | 広げる・縮める | スキーマの波 |
-| `trk_version` | `tenant_keys`、`tenant_keks`、列の暗号文の先頭 | 漏えいの疑いで上げる | ラップ済みの鍵直し |
+| `trk_version` | `tenant_keys`、`tenant_keks`、列の暗号文の先頭 | 漏えいの疑いで上げる | 再ラップ |
 | `epoch` | `accounts_state` | 大阪への切り替え・切り戻し | JMAP の状態の文字列 |
 | `object_gen` | `messages`、change log | スレッドの合わせ・配った後の編集 | JMAP の Email の ID・`EMAILID`・UID |
 | `version`（方針・規則・保留） | `effective_policies`、`routing_rules`、`retention_rules`、`holds` | 変更で 1 上げる | 配送経路のキャッシュの無効化 |

@@ -1,6 +1,6 @@
 # API and Integrations: Gmail
 
-第三者に開く API を決める。JMAP の公開、IMAP・submission の公開の条件、OAuth のスコープと同意画面、アプリの登録と確認し、組織のアプリの方針、速さと量の上限、第三者向けのプッシュ（EventSource と webhook）、組織の管理の API、公開の REST API（MVP の後）を扱う。
+第三者に開く API を決める。JMAP の公開、IMAP・submission の公開の条件、OAuth のスコープと同意画面、アプリの登録と確認、組織のアプリの方針、速さと量の上限、第三者向けのプッシュ（EventSource と webhook）、組織の管理の API、公開の REST API（MVP の後）を扱う。
 
 前提となる決定は次のとおり。
 
@@ -270,7 +270,7 @@ sequenceDiagram
 | E13 | `app-registration-and-verification` | 開発者の登録、クライアントの種類、確認の区分、審査画面、組織のアプリの方針（5 節） |
 | E8 | `jmap-scope-enforcement` | DT-API-001 の判定（6 節） |
 | E8 | `api-rate-limits` | JMAP の単位と GCRA、429 の形（7.1 節） |
-| E8 | `push-subscriptions-webhook` | `PushSubscription`、確認し、署名、バックオフ（8.2 節） |
+| E8 | `push-subscriptions-webhook` | `PushSubscription`、確認、署名、バックオフ（8.2 節） |
 | E11 | `imap-bandwidth-limits` | IMAP の読み出し・書き込み・コマンドの上限（7.2 節） |
 | E14 | `admin-api` | 組織の管理の API と `admin.*`（4、6 節） |
 

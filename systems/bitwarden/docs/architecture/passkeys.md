@@ -70,7 +70,7 @@
 | `discoverable` | 名前を打たずに使えるか |
 | `created_at`、`last_used_at` | 端末の時刻 |
 
-- 秘密鍵を返す呼び出しは作らない。`vault-core` のエンドポイントは `passkey_create` と `passkey_sign` の 2 つで、返すのは公開の値と署名だけである（[ADR-0013](../decisions/0013-agent-boundaries.md) の `use_item` の形）。
+- 秘密鍵を返す呼び出しは作らない。`vault-core` の API は `passkey_create` と `passkey_sign` の 2 つで、返すのは公開の値と署名だけである（[ADR-0013](../decisions/0013-agent-boundaries.md) の `use_item` の形）。
 - 認証器の種類の番号（AAGUID）は、本製品で 1 つを乱数で決め、公開する。サイトの画面で「どこに保存したか」が分かる。利用者ごとには変えない。
 - 署名カウンターは 0 のまま。認証器の証明は付けない（ADR-0008）。
 - 拡張機能の PRF・大きなデータの保存（largeBlob）は、S1 では「使えない」と返す。サイトがこれで自分のデータを暗号化すると、パスキーを消した時にデータも失う。追加するときは、暗号担当の確認を要する。
@@ -269,7 +269,7 @@ Android の候補には利用者名が入る。OS の画面を通るが、解錠
 | --- | --- | --- |
 | `passkey-origin-poc`（新） | E7 | iOS と Android で、結びつきのないアプリのリクエストが届くか。拡張の中継の互換 |
 | `passkey-core`（新） | E7 | `passkey_create`・`passkey_sign`、記録の形式、ベクトル |
-| `passkey-provider` | E7 | 拡張・iOS・Android のエンドポイント。3 つに分けて出す |
+| `passkey-provider` | E7 | 拡張・iOS・Android の API。3 つに分けて出す |
 | `passkey-durable-registration`（新） | E7 | 保存の順番、BS、停止の試験 |
 | `passkey-lifecycle-ui`（新） | E7 | この端末だけの表示、消す時の案内、サイトからの通知 |
 | `related-origins`（候補） | MVP の後 | 試験のサイトの失敗が 2% を超えたら |

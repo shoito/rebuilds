@@ -44,7 +44,7 @@ Web（React の SPA と PWA）と iOS・Android（React Native、Expo）のク�
 | `packages/api-client` | App API の型付きのクライアント（OpenAPI から生成）。ID はブランド型の文字列 | Web、アプリ |
 | `packages/text` | 重み付きの文字数、URL の 23、メンション・ハッシュタグの抜き出し（[posts-and-ids.md](posts-and-ids.md)） | Web、アプリ、サーバー |
 | `packages/visibility-ui` | `visible()` の結果（`interstitial` の理由）から、警告の表示の文言と操作を決める | Web、アプリ |
-| `packages/client-data` | TanStack Query の問い合わせの鍵、正規化した保存（投稿・利用者を ID で 1 つに）、ローカルの保存のエンドポイント、送信待ち行列 | Web、アプリ |
+| `packages/client-data` | TanStack Query の問い合わせの鍵、正規化した保存（投稿・利用者を ID で 1 つに）、ローカル保存のインターフェース、送信待ち行列 | Web、アプリ |
 | `packages/i18n` | 文言（日本語が既定、英語） | Web、アプリ |
 | `packages/design-tokens` | 色・文字・間隔の値（自前のデザイン。12 節の L10） | Web、アプリ |
 

@@ -63,7 +63,7 @@ flowchart LR
   eg["egress-proxy<br/>（接続の行）"]
   eb[("egress-prod の<br/>バケット")]
   page["VM の中のページ<br/>（rrweb、隔離した世界）"]
-  rw["recording-writer<br/>（確認し、2 回目のマスク）"]
+  rw["recording-writer<br/>（確認、2 回目のマスク）"]
   s3[("S3（東京）<br/>記録ごとの鍵")]
   osa[("S3（大阪）のコピー")]
   db[("台帳")]

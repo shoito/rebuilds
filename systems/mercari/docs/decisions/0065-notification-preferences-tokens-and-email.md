@@ -35,7 +35,7 @@ date: 2026-10-10
 
 1、a、x を採用する。詳細は [notifications.md](../architecture/notifications.md) の 7・8 節。
 
-- `notification_prefs`（content、本人の FORCE RLS）に（`user_id`、`group`、`channel`）→ 値、通知を控える時間帯、時間帯、案内の同意の日時を持つ。既定値は種類の一覧（[ADR-0063](0063-notification-kinds-lanes-and-payload.md)）にあり、既定を変えても利用者の行は変えない。
+- `notification_prefs`（content、本人の FORCE RLS）に（`user_id`、`group`、`channel`）→ 値、通知を控える時間帯、タイムゾーン、案内の同意の日時を持つ。既定値は種類の一覧（[ADR-0063](0063-notification-kinds-lanes-and-payload.md)）にあり、既定を変えても利用者の行は変えない。
 - `security` は切れない。`transactional` は、プッシュとメールの両方を切る更新を 422 で拒否する。`announcement` は同意の日時がある利用者だけに送る。
 - トークンの正本は core の `devices`（`identity` が書く）。`identity` は `device.*` のイベントを outbox に書き、`notifier` は Valkey の `ntf:devices:{user_id}`（期限 24 時間）を読む。APNs の 410・FCM の `UNREGISTERED` で `notifier-send` が `identity` の API でトークンを無効にする。
 - 送る先は、直近 180 日に起動し、OS の通知の許可がある端末だけ。

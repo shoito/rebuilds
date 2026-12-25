@@ -16,7 +16,7 @@
 
 | もの | 担当する領域 |
 | --- | --- |
-| 注文の検査、拘束、`client_order_id` の冪等、再送し、レート制限 | [order-entry-and-risk.md](order-entry-and-risk.md) |
+| 注文の検査、拘束、`client_order_id` の冪等、再送、レート制限 | [order-entry-and-risk.md](order-entry-and-risk.md) |
 | 板の差分・約定・ローソク足の配信 | [market-data.md](market-data.md) |
 | 約定の記帳、手数料の表と端数 | ledger-and-balances |
 | 相場の急変と不公正取引の兆しの検出の規則 | market-surveillance |

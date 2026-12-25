@@ -124,7 +124,7 @@
 
 ### 3.6 保持と消す順
 
-消す時は、保全フラグ、取り消しの待ち、通知し、期限の順に見る。消すのは、配布の停止、ラップ済みの鍵、中身、平文の行の順である。正本は [ADR-0073](../decisions/0073-deletion-order-and-precedence.md)。決まっていなかった表の期間は [ADR-0081](../decisions/0081-row-retention-where-undecided.md)。
+消す時は、保全フラグ、取り消しの待ち、通知、期限の順に見る。消すのは、配布の停止、ラップ済みの鍵、中身、平文の行の順である。正本は [ADR-0073](../decisions/0073-deletion-order-and-precedence.md)。決まっていなかった表の期間は [ADR-0081](../decisions/0081-row-retention-where-undecided.md)。
 
 | きっかけ | 消えるもの | いつ | 残るもの |
 | --- | --- | --- | --- |
@@ -307,7 +307,7 @@ sequenceDiagram
         S->>D: 変わった項目とラップ済みの鍵を読む
         S->>D: vault_delivered と vault_delivery_marks を書く
         D-->>S: 確定
-        S-->>C: 暗号文、ラップし、ヘッダー
+        S-->>C: 暗号文、ラップ済みの鍵、ヘッダー
         C->>C: マニフェストを確認してから開く
     end
 ```

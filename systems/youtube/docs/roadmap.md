@@ -176,7 +176,7 @@ E1〜E15 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `reference-ingest` | 参照のアップロード、指紋、索引への追加、所有の衝突 |
 | `audio-fingerprint-v1` | 音声の指紋（ADR-0008） |
 | `video-fingerprint-v1` | 映像の指紋（ADR-0008） |
-| `match-engine` | 索引のシャードとコピー、投票、確認し、一致の区間 |
+| `match-engine` | 索引のシャードとコピー、投票、確認、一致の区間 |
 | `publish-gate` | 照合結果を条件にした公開の判定 |
 | `match-policies` | 方針（ブロック・収益化・追跡、地域）、重なりの決定表 |
 | `claims-and-disputes` | 一致の通知、異議と再審査（30 日）。手続きの文言は法務：L2 |
@@ -193,7 +193,7 @@ E1〜E15 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `comments` | コメント、返信、高評価、並べ方、保留 |
 | `reports-and-moderation-queue` | 通報、モデレーションの待ち行列、措置の記録と通知。削除基準の公表は法務：L1 |
-| `age-restriction` | 年齢制限と確認し、`playable()` の行 |
+| `age-restriction` | 年齢制限と確認、`playable()` の行 |
 | `made-for-kids-flag` | 子ども向けフラグと、コメント・通知・個人化の停止。法務：L3 |
 | `paid-promotion-disclosure` | タイアップの申告の欄と視聴の画面表示。法務：L4 |
 | `comment-posting-and-hold` | 投稿の判定と保留（ADR-0051）。法務：L6 |

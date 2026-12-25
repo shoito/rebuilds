@@ -26,7 +26,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | E5 チェーンのノードと入金 | ノード、入金アドレス、承認数と確定、巻き戻り、集約、入金のスクリーニング | 未着手（前に `node-ops-poc`・`eth-deposit-sweep-poc`。トラベルルールの受け取りは法務：L5） |
 | E6 保管と署名 | ウォレットの段階、署名の境界、方針の決定表、承認者の鍵、キーセレモニー、`rebalancer`、履行保証暗号資産 | 未着手（前に `custody-signing-poc`。法務：L2・L9・L13） |
 | E7 暗号資産の出金 | 宛先の許可リスト、出金のステートマシン、承認の段階、ブロードキャストと追跡、置き換え、手数料 | 未着手（法務：L5・L12。P4） |
-| E8 注文の受付とリスクの確認 | 注文の検査、拘束、冪等、再送し、レート制限の段階 | 未着手 |
+| E8 注文の受付とリスクの確認 | 注文の検査、拘束、冪等、再送、レート制限の段階 | 未着手 |
 | E9 マッチングエンジンと sequencer | `engine-core`、`engine-ref`、sequencer、MSK の記録、スナップショットとリプレイ、レプリカのエンジン、板の停止と再開 | 未着手（前に `engine-latency-poc`） |
 | E10 板の配信と API | REST と WebSocket、板の差分と全体、約定、ローソク足、通し番号、API キーの署名 | 未着手（日々の売買高の公表は法務：L1） |
 | E11 販売所 | 価格の提示、受け入れ、在庫の上限、表示 | 未着手（法務：L7・L8。P3） |
@@ -193,7 +193,7 @@ flowchart LR
 | `custody-pipeline` | `custody` の分かれたデプロイの経路、2 人の承認、変更の記録（[delivery.md](architecture/delivery.md)） |
 | `approver-keys` | 承認者の FIDO2 の鍵、承認の内容と期限、承認者の一覧の変更手順（ADR-0036） |
 | `wallet-tiers-and-rebalancer` | ホット・ウォーム・コールド、経路の表、目標と幅、移し替えの依頼（コールドへの移動は自動、ウォームとコールドからの移動は 2 人以上の承認）、補充とセレモニーの予定（ADR-0006、ADR-0037。法務：L2） |
-| `house-wallet-allowlist` | 本システムのウォレットの許可リストと、コールドのアドレスのセレモニーの記録との照合し（[custody-and-keys.md](architecture/custody-and-keys.md)） |
+| `house-wallet-allowlist` | 本システムのウォレットの許可リストと、コールドのアドレスのセレモニーの記録との照合（[custody-and-keys.md](architecture/custody-and-keys.md)） |
 | `cold-ceremony` | コールドの鍵作成と署名のセレモニー、3-of-5 の保持者と場所、記録、オフラインの機器のバンドル（ADR-0034。法務：L9） |
 | `key-recovery-drill` | 鍵の復旧訓練の手順と、試験の鍵での年 1 回の訓練（[custody-and-keys.md](architecture/custody-and-keys.md)） |
 | `boundary-tripwires` | 署名の境界の監視と自動停止（ADR-0066。[security.md](architecture/security.md)） |
@@ -203,7 +203,7 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `address-allowlist` | 宛先の許可リスト、登録の確認と待ち時間、通知し、取り消し、境界の記録と時刻（ADR-0045。P4。法務：L12） |
+| `address-allowlist` | 宛先の許可リスト、登録の確認と待ち時間、通知、取り消し、境界の記録と時刻（ADR-0045。P4。法務：L12） |
 | `withdrawal-state-machine` | 出金の状態と遷移の決定表（DT-WD）、`transitionWithdrawal()`、`withdrawal_events`（ADR-0008、ADR-0042） |
 | `withdrawal-approvals` | 額の段階、承認画面と期限、累計の上限、3 営業日の期限、集約（ADR-0008） |
 | `broadcast-and-replacement` | 出金のブロードキャストの依頼と追跡、再ブロードキャスト、詰まり、手数料の引き上げの置き換え、作り直しの確認（ADR-0008、ADR-0044）。ブロードキャストの部品は E5 の `broadcaster-and-tracking` |

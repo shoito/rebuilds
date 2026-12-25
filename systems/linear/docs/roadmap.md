@@ -179,7 +179,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `invitations` | 招待と DT-AUTH-003 |
 | `invite-link-and-domains` | 招待リンク、許可したドメインと DNS の確認 |
 | `workspace-login-methods` | ワークスペースのログインの制限 |
-| `account-email-change-and-delete` | メールアドレスの変更とアカウントの削除依頼（30 日の猶予、通知し、取り消し） |
+| `account-email-change-and-delete` | メールアドレスの変更とアカウントの削除依頼（30 日の猶予、通知、取り消し） |
 | `remote-wipe` | リモート消去、`401 wipe_required`（security と共同） |
 | `shared-device-mode` | 「この端末に保存しない」の入り方 |
 | `narrowing-journal` | 権限を狭める操作の `narrowing_outbox` と DynamoDB の `narrowing_journal`、Relay の再送（ADR-0058。infrastructure と共同） |

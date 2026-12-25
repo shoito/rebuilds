@@ -404,7 +404,7 @@ flowchart TD
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E3 | `photo-upload-and-processing` | 署名付きの URL、検査、向き、メタデータの除去と確認し、変換、ハッシュ、質の点（5.1〜5.5 節） |
+| E3 | `photo-upload-and-processing` | 署名付きの URL、検査、向き、メタデータの除去と確認、変換、ハッシュ、質の点（5.1〜5.5 節） |
 | E3 | `photo-delivery-and-withdrawal` | 配信の URL、停止と隔離（5.6 節） |
 | E3 | `listings-crud-and-drafts` | 作成・編集・下書き・削除・再出品、バージョン、`If-Match`（4 節） |
 | E3 | `listing-states` | ステートマシン、DT-LST-001、取引・措置との結び付き（4.2 節） |

@@ -398,7 +398,7 @@ main へのマージ ─▶ ビルド ─▶ shared の ECR ─▶ dev ─▶ st
 
 ### runbooks
 
-- `disaster-recovery.md`：6.3・6.4 節のワークフロー、`dr-content-check` の進み具合、`lost` の扱いと通知し、東京へ戻す手順。
+- `disaster-recovery.md`：6.3・6.4 節のワークフロー、`dr-content-check` の進み具合、`lost` の扱いと通知、東京へ戻す手順。
 - `cdn-origin-failover.md`：`content` の東京のオリジンの障害の見分けと、大阪からの配信の確認。
 
 ### data-model への項目

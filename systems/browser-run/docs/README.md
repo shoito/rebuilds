@@ -26,7 +26,7 @@
 | [egress-control.md](architecture/egress-control.md) | 送信先の判定、許可リスト、例外の許可、送信元 IP |
 | [secrets.md](architecture/secrets.md) | シークレットの登録と差し込み、漏れの経路 |
 | [live-view-and-handoff.md](architecture/live-view-and-handoff.md) | ライブビュー、操作権、引き渡し |
-| [recording.md](architecture/recording.md) | 操作の記録、画面の記録、マスクし、消去 |
+| [recording.md](architecture/recording.md) | 操作の記録、画面の記録、マスク、消去 |
 | [crawler.md](architecture/crawler.md) | ジョブ、robots.txt、速さ、名乗り |
 | [tenancy-and-access.md](architecture/tenancy-and-access.md) | テナント、役割、API キー、接続トークン、監査 |
 | [metering-and-billing.md](architecture/metering-and-billing.md) | 使用量、同時実行数、不足の段階、請求の行 |

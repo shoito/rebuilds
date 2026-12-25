@@ -3,7 +3,7 @@
 措置、サイトの申し出、全体の禁止リスト、照会と保全、`legal.*` の記録。振る舞いは [abuse-and-legal.md](../abuse-and-legal.md)、方針は [ADR-0089](../../decisions/0089-metadata-signals-and-human-stop.md)・[ADR-0090](../../decisions/0090-site-desk-and-global-denylist.md)・[ADR-0091](../../decisions/0091-legal-value-catalog-and-unset-side.md)。照会の形は [Netskope の ADR-0067](../../../../netskope/docs/decisions/0067-legal-request-and-preservation.md) を引き継ぐ。
 
 - ほとんどの表は RLS の外にある。専用のロールだけが読む。作り手のエージェントに読ませない。
-- 書き込み元の「措置の口」「窓口の口」「法務の口」は、`api` の運用者向けのエンドポイントの中で、役割を分けたものである。
+- 書き込み元の「措置のエンドポイント」「窓口のエンドポイント」「法務用エンドポイント」は、`api` の運用者向けのエンドポイントの中で、役割を分けたものである。
 - 画面・記録・ページの中身を措置の証拠としてコピーしない。
 
 ## 1. ER 図

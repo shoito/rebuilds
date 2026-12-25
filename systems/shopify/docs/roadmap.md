@@ -246,7 +246,7 @@ E1〜E18 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `admin-graphql-schema` | Admin API のスキーマ、バージョン、変換の層。スキーマの確定は法務：L9 |
 | `graphql-cost-and-buckets` | 費用の計算とバケット（ADR-0009） |
 | `bulk-operations` | 一括の読み出しと書き込み |
-| `webhook-subscriptions-and-delivery` | 購読、配信、署名、再送し、停止 |
+| `webhook-subscriptions-and-delivery` | 購読、配信、署名、再送、停止 |
 | `admin-embedding` | 管理画面への埋め込み、セッショントークン |
 | `app-billing` | 定額と従量の課金、開発者への支払い。法務：L5 |
 | `webhook-egress`（統合工程で追加した） | Webhook の隔離した egress と固定の IP（ADR-0062） |

@@ -202,7 +202,7 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | --- | --- |
 | `recovery-code` | 作成、印刷、使用、作り直し。**最初の外部の利用者より前に必要**ので、E9 の残りを待たない |
 | `org-recovery-key` | 回復の鍵、仕事用コレクション |
-| `org-recovery-flow` | 依頼、2 人の承認、通知し、作り直しと再ラップ。`manage` の人が残る時だけ最後まで進める（DT-REC-004 の行 1） |
+| `org-recovery-flow` | 依頼、2 人の承認、通知、作り直しと再ラップ。`manage` の人が残る時だけ最後まで進める（DT-REC-004 の行 1） |
 | `external-review-2` | E8・E9 の外部のレビュー |
 | `recovery-waits` | 24・72 時間の待ち、取り消し、通知（ADR-0035） |
 | `account-reset-and-sealed-vault` | 作り直しと、封印した保管庫の 90 日 |

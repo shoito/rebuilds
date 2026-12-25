@@ -94,7 +94,7 @@ flowchart TB
 | `live-view` | 画面の画像配信、人の入力の受け付け。別のドメイン | Rust | 信頼する |
 | `egress-proxy` | 名前解決、送信先の判定、送信先ごとの速さ | Rust | 信頼する。内部への経路を持たない |
 | `host-agent` | VM の起動と破棄、プール、計測、ファイルの読み書きのエンドポイント（取りに来るのは `file-service`） | Rust | 担当のセッションの範囲だけ |
-| `recording-writer` | 記録の受け取り、2 回目のマスクし、保管 | TypeScript | 信頼する |
+| `recording-writer` | 記録の受け取り、2 回目のマスク、保管 | TypeScript | 信頼する |
 | `guest-agent`・Chromium | ブラウザを動かし、vsock とつなぐ | Rust、第三者 | **信頼しない** |
 
 守る原則は次のとおり。

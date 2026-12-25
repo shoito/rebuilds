@@ -24,7 +24,7 @@
   - 住所・位置・ずらした位置（[location-and-geo.md](location-and-geo.md)）。
   - 料金の規則（[pricing-and-fees.md](pricing-and-fees.md)）、税の表（[taxes.md](taxes.md)）。
   - カレンダー・滞在の規則・`stay_claims`（availability-and-calendars の領域）。
-  - 届出番号・許可番号の形式と確認し、`regulated_properties` との結び付け（regulatory-compliance-japan の領域）。この文書は入力の項目と、公開の条件への組み込みだけを書く。
+  - 届出番号・許可番号の形式と確認、`regulated_properties` との結び付け（regulatory-compliance-japan の領域）。この文書は入力の項目と、公開の条件への組み込みだけを書く。
   - チェックインの案内の中身（入室方法、鍵の番号）と出す時期（booking-and-holds の領域）。
   - 偽のリスティングの判定規則（[trust-and-safety.md](trust-and-safety.md) の 8 節）。
   - 複数のリスティングの一括の編集と PMS の API（host-tools-and-api の領域）。

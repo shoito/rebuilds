@@ -309,7 +309,7 @@ stateDiagram-v2
 | E7 | `reader-sign-in` | 4・5 節、電子ペーパーのコード。`device-registration` より前に作る |
 | E7 | `reader-recovery` | 6 節、仮の枠（L12 の後に承認） |
 | E7 | `sign-out-and-shared-device` | 7 節。E6 の同期の後 |
-| E7 | `account-closing` | 5 節の退会。7 日の待ち、通知し、取り消し、`reader.closed`（法務：L9）。`reader-recovery` の後 |
+| E7 | `account-closing` | 5 節の退会。7 日の待ち、通知、取り消し、`reader.closed`（法務：L9）。`reader-recovery` の後 |
 | E15 | `reader-recovery-survey` | 10 節の想定を測る |
 
 - **法務（L12 に足した）**：子どものアカウントの回復を誰の依頼で、何を確認して行うか。

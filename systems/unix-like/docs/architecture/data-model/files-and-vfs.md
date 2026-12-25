@@ -81,7 +81,7 @@ erDiagram
 | --- | --- | --- |
 | `kind` | 列挙 | `Regular`・`Directory`・`PipeRead`・`PipeWrite`・`Device`・`Proc` |
 | `offset` | `u64` | 読み書きの位置。ディレクトリは `getdents64` の位置（ブロックの番号 × 4096 + 中の位置） |
-| `status_flags` | `u32` | アクセスパターン（読む・書く・両方）と `O_APPEND`・`O_NONBLOCK` など。`fcntl(F_SETFL)` で変わる |
+| `status_flags` | `u32` | アクセスモード（読み取り・書き込み・両方）と `O_APPEND`・`O_NONBLOCK` など。`fcntl(F_SETFL)` で変わる |
 | `refcount` | `u32` | 記述子の項目からの参照数 |
 | `inode` | inode のキャッシュへの参照（NULL 可） | 通常・ディレクトリ・パイプ |
 | `device` | `devfs` の装置（NULL 可） | 装置 |

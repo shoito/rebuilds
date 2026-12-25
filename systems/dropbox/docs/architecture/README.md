@@ -157,7 +157,7 @@ flowchart TB
 | 共有リンクの表示する相手 | 全員、チームのメンバー | 加えて `members`（その名前空間をすでに読める人だけ） | リンクを場所の指し示しに使うとき、権限を広げない（[ADR-0027](../decisions/0027-shared-link-model-and-resolution.md)） |
 | サポートの外の OS | 同期を止めてログアウトさせる | ログアウトさせず、読み出しだけにする（書き込みを 426） | ローカルのファイルと資格情報を残し、更新を促しやすくする（[ADR-0052](../decisions/0052-client-signing-staged-rollout-and-minimum-version.md)） |
 | 巻き戻しのプラン | Basic（無料）では使えない | すべてのプランで、保持期間内で使える | ランサムウェアからの回復を無料の利用者にも出す（[ADR-0030](../decisions/0030-restore-and-rewind-as-journaled-batches.md)）。PM が価格と合わせて見直す |
-| 管理者のアクセスパターン | メンバーとしてログインする | 期限付きのアクセスの許可（最長 24 時間、`read`・`read_write`）。**法務の確認待ち（L7）** で、結論まで `release.admin-member-access` の裏 | 何を誰がいつ見たかを監査ログで追える形にする（[ADR-0043](../decisions/0043-admin-roles-device-wipe-and-member-access.md)）。L7 の結論で形を確定する |
+| 管理者によるアクセスの方法 | メンバーとしてログインする | 期限付きのアクセスの許可（最長 24 時間、`read`・`read_write`）。**法務の確認待ち（L7）** で、結論まで `release.admin-member-access` の裏 | 何を誰がいつ見たかを監査ログで追える形にする（[ADR-0043](../decisions/0043-admin-roles-device-wipe-and-member-access.md)）。L7 の結論で形を確定する |
 
 ## 2. 規模の段階
 
@@ -274,7 +274,7 @@ flowchart TB
 
 | 項目 | いつ・どう決めるか |
 | --- | --- |
-| 法務の確認待ち（L1〜L10） | [intent.md](../intent.md) の「法務の確認待ち」。結論まで、そこに挙げた Story の spec を承認しない。中身を機械で読む処理（プレビュー、本文の索引、検査、`export-builder`）の範囲は L1、ハッシュの照合範囲は L2、管理者のアクセスパターンは L7 |
+| 法務の確認待ち（L1〜L10） | [intent.md](../intent.md) の「法務の確認待ち」。結論まで、そこに挙げた Story の spec を承認しない。中身を機械で読む処理（プレビュー、本文の索引、検査、`export-builder`）の範囲は L1、ハッシュの照合範囲は L2、管理者によるアクセスの方法は L7 |
 | 分割の母数と重複の率 | E2 の前の `chunking-dedupe-poc` |
 | 事前署名の URL でのチェックサムの強制、コピーの速さと費用、Transfer Acceleration の要否 | E2 の前の `presigned-upload-poc`（**未検証**） |
 | モバイルのバックグラウンドの送信で PUT の URL（15 分）が切れる頻度 | E10 の `mobile-background-upload-poc`。多ければモバイルのバックグラウンドの URL の期限を延ばす ADR を起票する |

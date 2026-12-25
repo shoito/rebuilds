@@ -69,7 +69,7 @@ flowchart TB
         fill["自動入力の拡張<br/>呼ばれた時だけ動く"]
         core1["vault-core"]
         core2["vault-core（入力の部分だけ）"]
-        db["共有の DB（SQLite）<br/>暗号文、ラップし、未送信の列"]
+        db["共有の DB（SQLite）<br/>暗号文、ラップ済みの鍵、未送信の列"]
         idx["入力用索引<br/>1 つの暗号文"]
         os["OS の鍵の保管<br/>device_unlock_key"]
     end
@@ -175,7 +175,7 @@ B1 の 1 分は、サイトの画面とアプリを行き来する時間を見�
 - 自動入力サービスは、施錠中、「解錠する」の 1 行だけを返す。件数も名前も出さない。解錠の後に候補を作る。
 - 候補は、キーボードの中か、OS の出す一覧に出る。値は、選んだ後に入る。
 - 保存の依頼には、名乗ったドメインと、確認できたかどうかを、説明に入れる。
-- Credential Manager のエンドポイントは、パスワードとパスキーの両方を受ける。施錠中の応答は同じ形にする。
+- Credential Manager の API は、パスワードとパスキーの両方を受ける。施錠中の応答は同じ形にする。
 - 本製品の画面は、ほかのアプリの重ね合わせを拒否する（`HIDE_OVERLAY_WINDOWS`、Android 12 以上）。Android の文書は、重ね合わせによる盗み見を減らす手段として挙げる（[Secure sensitive activities](https://developer.android.com/security/fraud-prevention/activities)、2026-12-23 に確認）。
 
 ### 4.7 スクリーンショットとクリップボード
@@ -237,7 +237,7 @@ Android の印は、コピーした時のサンプルの表示を隠す（[Copy 
 | 拡張の 1 回の時間 | 60 秒 | B3 |
 | 生体だけで開ける期間 | 30 日 | ADR-0010（暫定値） |
 
-Android の下限は 14 で始める（P15。2026-12-23 に PM が決定）。自動入力だけ 13 以下に広げる余地は残る。広げても、パスキーのエンドポイントはない。
+Android の下限は 14 で始める（P15。2026-12-23 に PM が決定）。自動入力だけ 13 以下に広げる余地は残る。広げても、パスキーの API はない。
 
 ## 7. セキュリティ
 
@@ -266,9 +266,9 @@ Android の下限は 14 で始める（P15。2026-12-23 に PM が決定）。�
 | `mobile-vault` | E6 | 閲覧と編集、ローカル DB、バックアップからの除外 |
 | `biometric-unlock` | E6 | `device_wrap`、DT-LOCK-002、30 日 |
 | `autofill-extension-shell` | E6 | 拡張の枠、メモリ上限の計測、索引 |
-| `content-free-push` | E6 | 通知し、裏での保留 |
+| `content-free-push` | E6 | 通知、裏での保留 |
 | `mobile-screen-privacy`（新） | E6 | 覆い、`FLAG_SECURE`、クリップボード |
-| `mobile-fill` | E7 | iOS と Android のエンドポイント、DT-FILL-APP |
+| `mobile-fill` | E7 | iOS と Android の API、DT-FILL-APP |
 | `browser-allowlist`（新） | E7 | 許可リスト、署名の指紋、`site-sim` での確認 |
 
 ## 10. 決まった問い（intent の P24。2026-12-23）

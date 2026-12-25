@@ -234,7 +234,7 @@ roadmap の E10 の `market-data-publisher`・`ws-gateway`・`daily-volume-publi
 ### runbooks
 
 - [`market-data-degraded.md`](../runbooks/market-data-degraded.md)（2026-11-15 の統合で、ledger-and-balances の領域が出した同じ手順と 1 本にした）：配信の p99 が 500ms を 5 分超えたとき（区間ごとの遅れ、遅い接続の率、`ws-gateway` の CPU、MSK の遅れ）と、タスクの追加。
-- `daily-volume-mismatch.md`（新規）：日々の売買高の照合が合わないとき（記帳の欠落と出力の欠落の調査、公表の保留と通知し、訂正の出し方）。
+- `daily-volume-mismatch.md`（新規）：日々の売買高の照合が合わないとき（記帳の欠落と出力の欠落の調査、公表の保留と通知、訂正の出し方）。
 
 ### data-model
 

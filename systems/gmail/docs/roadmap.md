@@ -190,7 +190,7 @@ E1〜E17 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `sync-convergence-sim` | 同期の収束のモデル（quality.md の 2.2.1 節 E） |
 | `jmap-scope-enforcement` | DT-API-001 の判定（6 節）（[api-and-integrations.md](architecture/api-and-integrations.md)） |
 | `api-rate-limits` | JMAP の単位と GCRA、429 の形（7.1 節）（[api-and-integrations.md](architecture/api-and-integrations.md)） |
-| `push-subscriptions-webhook` | `PushSubscription`、確認し、署名、バックオフ（8.2 節）（[api-and-integrations.md](architecture/api-and-integrations.md)） |
+| `push-subscriptions-webhook` | `PushSubscription`、確認、署名、バックオフ（8.2 節）（[api-and-integrations.md](architecture/api-and-integrations.md)） |
 | `jmap-mailbox-mapping` | メールボックス、役 `all`、非表示の所属、キーワード（6.1〜6.4 節）（[client-sync-and-protocols.md](architecture/client-sync-and-protocols.md)） |
 
 ### E9 Web のクライアント
@@ -210,7 +210,7 @@ E1〜E17 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `one-click-unsubscribe` | 配信停止のボタンの条件と POST（10.1 節）。法務：L2（[sender-authentication.md](architecture/sender-authentication.md)） |
 | `web-offline-and-optimistic` | IndexedDB、待ち行列、再投入（5 節）（[web-client.md](architecture/web-client.md)） |
 | `click-time-link-check` | iframe の押下の受け渡しと、先頭のハッシュ確認（7.5 節。`url-check` は [attachment-and-url-scanning.md](architecture/attachment-and-url-scanning.md)）（[web-client.md](architecture/web-client.md)） |
-| `web-accessibility` | 一覧のキー操作、フォーカスの扱い、通知し、表示の基準（WCAG 2.2 AA。11.1 節）（[web-client.md](architecture/web-client.md)） |
+| `web-accessibility` | 一覧のキー操作、フォーカスの扱い、通知、表示の基準（WCAG 2.2 AA。11.1 節）（[web-client.md](architecture/web-client.md)） |
 
 ### E10 検索
 

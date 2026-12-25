@@ -297,7 +297,7 @@ BTC を 1,000 万円、利用者の暗号資産のうち BTC を 1,050 億円（
 | `wallet-tiers-and-rebalancer` | 経路の表、目標と幅、補充とセレモニーの予定（ADR-0037） |
 | `cold-ceremony` | 3-of-5 の保持者と場所、セレモニーの記録、オフラインの機器のバンドル（ADR-0034） |
 | `performance-guarantee-assets` | 履行保証のウォレット。額の計算は法務の L2 の後 |
-| 新：`house-wallet-allowlist` | 本システムのウォレットの許可リストと、コールドのアドレスのセレモニーの記録との照合し |
+| 新：`house-wallet-allowlist` | 本システムのウォレットの許可リストと、コールドのアドレスのセレモニーの記録との照合 |
 | 新：`key-recovery-drill` | 鍵の復旧訓練の手順と、試験の鍵での年 1 回の訓練 |
 
 ## 13. 未解決の問い

@@ -409,7 +409,7 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
 ### runbooks
 
 - `api-rate-limit-storm.md`：429 の急増の確認方法（1 テナント・1 クライアントの再試行のピーク）と、一時的な上限の変更。
-- `webhook-delivery-backlog.md`：配達の滞留・無効になった購読の確認方法と、再送し。
+- `webhook-delivery-backlog.md`：配達の滞留・無効になった購読の確認方法と、再送の手順。
 - `import-run-stuck-or-failed.md`：取り込みの変換の停止・失敗の調べ方と、変換の対応の修正とやり直し。
 - `leaked-api-credential.md`：シークレットスキャンの通知・漏えいの疑いのときのクライアントシークレット・トークン・Webhook のシークレットの失効。
 

@@ -84,7 +84,7 @@ flowchart TB
 | `live-ingest`・`live-transcoder` | RTMPS・SRT を受け、GPU（NVENC）でライブのラダーに変換し、LL-HLS の部分セグメントを出す。DVR のウィンドウ、ライブからの VOD（[ADR-0006](../decisions/0006-live-ingest-and-latency.md)、[ADR-0028](../decisions/0028-live-ingest-keys-backup-and-source-recording.md)、[ADR-0029](../decisions/0029-live-transcoder-placement-and-standby.md)） |
 | `live-origin` | 配信ごとに直近 60 秒の部分・セグメント・プレイリストをメモリに持ち、LL-HLS のリクエストの保留に答える。配信ごとに 2 つの AZ にコピー（[ADR-0030](../decisions/0030-ll-hls-parameters-and-live-origin.md)） |
 | `fingerprinter`・`match-engine` | 音声と映像の指紋を作り、参照用索引（メモリ、シャード）で照合し、一致の区間と方針を返す。ライブはウィンドウごとに照合する（[ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md)） |
-| `asr-worker` | 日本語・英語の自動字幕。`AsrEngine` のエンドポイントの裏のエンジン（[ADR-0017](../decisions/0017-audio-loudness-and-asr-adapter.md)） |
+| `asr-worker` | 日本語・英語の自動字幕。`AsrEngine` のインターフェースを実装するエンジン（[ADR-0017](../decisions/0017-audio-loudness-and-asr-adapter.md)） |
 | `event-collector`・MSK・`view-validator`・`view-verifier` | 視聴イベントを受けて MSK に書き、流れの中で仮の視聴回数を出し、S3 の Parquet をバッチで検証して確定数・総再生時間・分析を作る（[ADR-0007](../decisions/0007-two-phase-view-counting.md)、[ADR-0034](../decisions/0034-watch-event-envelope-and-ingest.md)〜[0036](../decisions/0036-watch-time-retention-and-analytics-store.md)） |
 | `view-rules`（クレート） | 検証の規則の 1 つの Rust のクレート。`view-validator` と `view-verifier` の両方が同じ関数を呼ぶ（[ADR-0035](../decisions/0035-view-rules-catalog-and-public-count-composition.md)） |
 | `recommender` | ホームと「次の動画」のおすすめ。候補の取り出し → 絞り込み → 特徴 → スコア → 絞り込み → ミキシング（[ADR-0010](../decisions/0010-recommendation-boundary.md)） |
@@ -299,7 +299,7 @@ CloudFront の公開の価格（月 27 PB で約 0.064 USD/GB）は予算 0.02 U
 | 指紋の索引 | 自前のメモリの転置インデックス（Rust）、S3 のコピー | [ADR-0008](../decisions/0008-fingerprinting-and-match-engine.md) | — |
 | 検索 | Amazon OpenSearch Service（kuromoji と N-gram）。X の題材の形（[ADR-0025](../../../x/docs/decisions/0025-search-engine-and-japanese-analysis.md)）に合わせる | [ADR-0041](../decisions/0041-search-index-layout-and-caption-chunks.md) | — |
 | おすすめ | 段階のパイプライン（TypeScript のシェルと Rust の取り出し）、ONNX Runtime、学習は SageMaker（S2 から） | [ADR-0010](../decisions/0010-recommendation-boundary.md) | — |
-| ASR | `AsrEngine` のエンドポイントの裏のエンジン。既定案は GPU で自前でホストする公開の重みのモデル、Amazon Transcribe を 2 つ目の実装に | [ADR-0017](../decisions/0017-audio-loudness-and-asr-adapter.md) | — |
+| ASR | `AsrEngine` のインターフェースを実装するエンジン。既定案は GPU で自前でホストする公開の重みのモデル、Amazon Transcribe を 2 つ目の実装に | [ADR-0017](../decisions/0017-audio-loudness-and-asr-adapter.md) | — |
 | 管理の DB | Aurora PostgreSQL 18、本人だけの表に FORCE RLS と `SET LOCAL`、ID は UUIDv7、outbox | [ADR-0009](../decisions/0009-single-tenant-and-playable.md) | — |
 | キャッシュ | ElastiCache Valkey | 他の題材と同じ。失ってよい部品 | 管理プレーンは他の題材と同じツールで、エージェントと人が検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | 非同期（管理プレーン） | transactional outbox → SNS・SQS | 他の題材と同じ | 管理プレーンは他の題材と同じツールで、エージェントと人が検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
@@ -383,7 +383,7 @@ CloudFront の公開の価格（月 27 PB で約 0.064 USD/GB）は予算 0.02 U
 | [view-counting-and-analytics.md](view-counting-and-analytics.md) | イベントの形式と署名、暫定の数、確定数、検証の規則、エンゲージ ビュー、総再生時間、維持率、創作者の分析、保持（法務の L5） | 0034、0035、0036 | QA、セキュリティ | E7 |
 | [recommendations.md](recommendations.md) | 候補の源、特徴、スコア、絞り込み、ミキシング、ホームと次の動画、視聴履歴、個人化しない並び、オフライン評価と A/B、学習（法務の L5・L8） | 0038、0039 | QA、PM | E11 |
 | [search.md](search.md) | 索引の構造、日本語の解析、字幕の索引、順位、候補の補完、`playable()` での絞り込み | 0041、0042 | QA | E10 |
-| [copyright-matching.md](copyright-matching.md) | 音声と映像の指紋、`fp_version`、参照の登録と所有の衝突、索引のシャード、照合と確認し、ライブの照合、加工した参照の評価 | 0043、0044、0045、0046 | QA | E8 |
+| [copyright-matching.md](copyright-matching.md) | 音声と映像の指紋、`fp_version`、参照の登録と所有の衝突、索引のシャード、照合と確認、ライブの照合、加工した参照の評価 | 0043、0044、0045、0046 | QA | E8 |
 | [copyright-claims-and-disputes.md](copyright-claims-and-disputes.md) | 方針（ブロック・収益化・追跡、地域）、重なりの決定表、収益の分け方、異議と再審査、削除の申出と反対通知、繰り返しの侵害、権利者の誤りの監視（法務の L1・L2） | 0047、0048、0049 | QA、PM | E8 |
 | [comments-and-moderation.md](comments-and-moderation.md) | コメントと返信、高評価、通報、モデレーションの待ち行列、自動の分類、措置、年齢制限、子ども向けフラグ、ステマの表示（法務の L3・L4・L6） | 0050、0051、0052 | QA、PM | E9 |
 | [channels-subscriptions-and-notifications.md](channels-subscriptions-and-notifications.md) | チャンネル、ハンドル、登録、新しい動画とライブの通知（ファンアウト、まとめ）、再生リスト | 0053、0054 | QA | E6 |

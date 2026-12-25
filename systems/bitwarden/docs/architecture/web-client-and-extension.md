@@ -76,7 +76,7 @@ flowchart TB
         ui["拡張のポップアップ<br/>一覧、確認、解錠"]
         holder["鍵を持つ文書<br/>経路、施錠の時刻"]
         core["専用の Worker<br/>vault-core（WebAssembly）"]
-        local["拡張の保存場所<br/>暗号文、ラップし、未送信の列"]
+        local["拡張の保存場所<br/>暗号文、ラップ済みの鍵、未送信の列"]
     end
     api["API"]
 

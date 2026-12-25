@@ -107,7 +107,7 @@ S1 の判定（E16）で、次をすべて満たす。
 
 ## Constraints
 
-- **場所**：AWS 東京。大阪にコピーし。読書の記録を日本国外に置かない（NFR-016）。
+- **場所**：AWS 東京。大阪にコピーを置く。読書の記録を日本国外に置かない（NFR-016）。
 - **本家の実装**：本家の形式・ツール・アプリ・データを使わない（[リポジトリ共通の ADR-0007](../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。識別子に本家の名前を使わない（[リポジトリ共通の ADR-0006](../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
 - **権利の保護**：守る側の設計だけを書く。どの製品についても、保護を外す方法を書かない。
 - **標準**：EPUB 3.3、JLReq、CSS Writing Modes、Unicode（UAX #14・#50）、WCAG 2.2。

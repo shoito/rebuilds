@@ -200,7 +200,7 @@ pnpm test:integration --changed
 | E6 1 回の操作 | 正しさ、壊れたページ、大きいページ | 参照の結果との比較（日本語 20 枚、差 0.1% 以下）、抽出の正しさの基準、DT-QCK-001、PROP-QCK-001〜003、PROP-CRL-004 |
 | E7 シークレットとファイル | 漏れ、差し込みの条件 | DT-SEC-001、DT-LEAK-001、PROP-SEC-001〜005、DT-FILE-001、PROP-FILE-001〜003、漏れ 0 |
 | E8 ライブビュー | 競い合い、仕込まれたスクリプト | DT-CTL-001〜003、PROP-CTL-001〜004、PROP-LV-001、DT-CDP-003、WCAG 2.2 AA |
-| E9 記録 | マスクし、偽の記録の表示方法、消去 | 目印 0 件、消し残し 0、DT-REC-001・002、PROP-REC-001〜003 |
+| E9 記録 | マスク、偽の記録の表示方法、消去 | 目印 0 件、消し残し 0、DT-REC-001・002、PROP-REC-001〜003 |
 | E10 MCP と承認 | 最悪の命令で被害が絞られる | `injection-suite`、DT-MCP-001、DT-APR-001・002、PROP-APR-001〜003、PROP-MCP-001〜003 |
 | E11 クロール | 合計の速さ、robots.txt | PROP-CRL-001〜003、DT-CRL-001〜005、DT-ABU-002 |
 | E12 計測と課金 | 重複と欠落 | DT-MTR-001、PROP-MTR-001〜003、DT-QTA-001・002、PROP-QTA-001・002 |

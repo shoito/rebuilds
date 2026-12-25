@@ -86,7 +86,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `better-auth-login-mfa` | Better Auth のログイン（パスワード、MFA、パスキー、回復の番号）と `DT-AUTH-001`（[ADR-0044](decisions/0044-authentication-better-auth-sso-and-mfa.md)） |
 | `privileged-passkeys` | 特権を持つ利用者（`modify_all_data`・`manage_users`・`customize_application`）のパスキーの必須（TOTP・回復の番号を拒否する、特権の付与でセッションを切って登録を求める）、`sso_bypass` の非常用管理者のハードウェアのキー 2 つ（attestation の確認）、`DT-AUTH-001` の行 4・6・8、`PROP-AUTH-003`（ADR-0044 の注記） |
 | `sessions-and-login-restrictions` | セッション（無操作の期限、絶対の期限、一覧と取り消し）、ログインの時間帯と IP |
-| `org-sso-saml-oidc` | SSO（SAML・OIDC）、`federation_id`、JIT、`sso_bypass`、SSO の MFA の主張の確認（`amr`・`AuthnContextClassRef` の接続ごとの受け入れの一覧、既定で有効、理由を記録した時だけの無効化と監査・通知し、主張がない時の 2 つ目の要素。`DT-AUTH-001` の行 5〜8）（法務：L2） |
+| `org-sso-saml-oidc` | SSO（SAML・OIDC）、`federation_id`、JIT、`sso_bypass`、SSO の MFA の主張の確認（`amr`・`AuthnContextClassRef` の接続ごとの受け入れの一覧、既定で有効、理由を記録した時だけの無効化と監査・通知、主張がない時の 2 つ目の要素。`DT-AUTH-001` の行 5〜8）（法務：L2） |
 | `oauth-clients-and-tokens` | OAuth のクライアント、認可コード＋PKCE、クライアントクレデンシャル、`token_routes`、画面の API をセッションの Cookie だけにする |
 | `org-my-domain` | 組織のドメインと名前変更の転送（90 日） |
 | `login-history-ingest` | ログイン履歴（outbox から、`username_hash`、1 秒のまとめ） |

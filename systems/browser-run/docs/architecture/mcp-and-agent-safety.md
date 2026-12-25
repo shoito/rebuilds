@@ -98,7 +98,7 @@ MCP の仕様（2026-07-28）で、設計に効くもの：
 | `upload` | `session`、`ref`、`file` | 付けてあるファイルを欄に入れる | `write`、承認 |
 | `download_get` | `session`、`file` | 取り出しの URL を得る | 承認 |
 | `request_human` | `session`、`reason`、`visibility` | 引き渡しか、依頼する承認 | — |
-| `status` | `session` | 寿命の残り、操作権、待っている依頼し、ファイルの一覧 | — |
+| `status` | `session` | 寿命の残り、操作権、待っている依頼、ファイルの一覧 | — |
 
 - ADR-0005 の例（`navigate`・`click`・`type`・`snapshot`・`screenshot`・`request_human`）に、選ぶ・動かす・待つ・ファイル・番号の管理を追加した。ADR-0005 は「少ない数」とし、一覧はこの文書に任せている。
 - ツールには、外の世界に触れる印（`openWorldHint`）と、読むだけの印を付ける。クライアントの画面のためのもので、保護には数えない。
@@ -240,7 +240,7 @@ sequenceDiagram
   A->>M: type（欄、secret:crm-login）
   M->>G: typeSecret
   G->>S: 許可はあるか
-  S-->>G: ない。依頼し apr_1 を作った
+  S-->>G: ない。依頼 apr_1 を作った
   G-->>M: needs_approval（apr_1）
   M-->>A: 承認が必要（apr_1、10 分、画面の URL）
   S-->>P: 通知（種類と番号とリンクだけ）

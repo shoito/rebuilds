@@ -1,4 +1,4 @@
-# Data model: リリース、イベント、通知し、監視
+# Data model: リリース、イベント、通知、監視
 
 段階的なリリース、緩める変更の承認、止めるフラグ、outbox、Webhook、監視の結果。振る舞いは [observability-and-release.md](../observability-and-release.md)、方針は [ADR-0100](../../decisions/0100-independent-watch-and-session-canaries.md)・[ADR-0101](../../decisions/0101-staged-rollout-with-automatic-rollback.md)・[ADR-0102](../../decisions/0102-semantic-diff-for-loosening-changes.md)。Webhook の形は [Stripe の ADR-0025](../../../../stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md)。
 

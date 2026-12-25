@@ -1,6 +1,6 @@
 # Data model: 検知とインシデント
 
-検知、つながり、インシデント、判定、通知し、調査のメモ、要約、SIEM への書き出し。振る舞いは [cloud-detection-and-incidents.md](../cloud-detection-and-incidents.md) と [admin-console-and-investigation.md](../admin-console-and-investigation.md)。
+検知、つながり、インシデント、判定、通知、調査のメモ、要約、SIEM への書き出し。振る舞いは [cloud-detection-and-incidents.md](../cloud-detection-and-incidents.md) と [admin-console-and-investigation.md](../admin-console-and-investigation.md)。
 
 表の保持・パーティション・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
 

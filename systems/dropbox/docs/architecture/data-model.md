@@ -279,7 +279,7 @@ CREATE POLICY ns_scope ON <t>
 | `kms-logs` | CloudWatch Logs、Firehose |
 
 - **テナントごとの鍵を持たない。** 消去は行とオブジェクトを本当に消すことで行う。
-- **ハッシュだけを持つシークレット**：アクセストークン・リフレッシュトークン（`device_credentials`、`oauth_tokens`）、認可コード、アプリシークレット、共有リンクのトークン（`link_tokens`）、招待・SCIM・ドメインの確認トークンは SHA-256。共有リンクのパスワードは Argon2id。リフレッシュトークンとリフレッシュトークンは、再送に同じ応答を返すために、1 つ前のトークンでしか開けない暗号文（`device_credentials.token_ciphertext`・`oauth_tokens.token_ciphertext`）も持つ。鍵は、1 つ前のトークンから HKDF-SHA-256 で導き、保存しない。
+- **ハッシュだけを持つシークレット**：アクセストークン・リフレッシュトークン（`device_credentials`、`oauth_tokens`）、認可コード、アプリシークレット、共有リンクのトークン（`link_tokens`）、招待・SCIM・ドメインの確認トークンは SHA-256。共有リンクのパスワードは Argon2id。端末とアプリのリフレッシュトークンは、再送に同じ応答を返すために、1 つ前のトークンでしか開けない暗号文（`device_credentials.token_ciphertext`・`oauth_tokens.token_ciphertext`）も持つ。鍵は、1 つ前のトークンから HKDF-SHA-256 で導き、保存しない。
 - 人のロールは名前の列と中身を読めない（`investigator` のビュー、バケットと鍵の方針）。
 
 ### 3.13 クラスタと S2

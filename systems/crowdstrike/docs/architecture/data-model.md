@@ -28,7 +28,7 @@
 | [devices-and-health.md](data-model/devices-and-health.md) | 端末、証明書、現在の状態、保護の低下 | 13 |
 | [content-and-rollout.md](data-model/content-and-rollout.md) | 規則、センサー、リング、テナントの設定の配布 | 18 |
 | [events-and-search.md](data-model/events-and-search.md) | 記録の番号、ファイルの一覧、照合 | 7 |
-| [detections-and-incidents.md](data-model/detections-and-incidents.md) | 検知、インシデント、判定、通知し、書き出し | 14 |
+| [detections-and-incidents.md](data-model/detections-and-incidents.md) | 検知、インシデント、判定、通知、書き出し | 14 |
 | [response-and-approvals.md](data-model/response-and-approvals.md) | 承認、命令、隔離の状態、社員への通知 | 9 |
 | [signing-boundary.md](data-model/signing-boundary.md) | 台帳、あるべき状態、鍵、番号、署名の記録 | 12（境界） |
 | [legal-and-operations.md](data-model/legal-and-operations.md) | `legal.*`、照会と保全、運用者の権限、outbox | 8 と、`watch` 1、`lab` 1 |

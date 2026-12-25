@@ -9,7 +9,7 @@ date: 2026-12-23
 
 拡張が預かったパスキーを使うには、ページの `navigator.credentials` の呼び出しを受けなければならない。ブラウザは、拡張向けの正式な提供者の API を持っていない（Chrome と Firefox の文書で見つけられなかった。**未検証**）。
 
-- Chrome の `webAuthenticationProxy` は、遠隔のデスクトップのためのエンドポイントである。つなぐと通常の処理がすべて止まり、同時に 1 つの拡張しか使えない。渡される項目の説明はリクエストの中身と番号だけで、どのオリジン・フレームからかの記載がない（[webAuthenticationProxy](https://developer.chrome.com/docs/extensions/reference/api/webAuthenticationProxy)、2026-12-23 に確認）。
+- Chrome の `webAuthenticationProxy` は、リモートデスクトップのための APIである。つなぐと通常の処理がすべて止まり、同時に 1 つの拡張しか使えない。渡される項目の説明はリクエストの中身と番号だけで、どのオリジン・フレームからかの記載がない（[webAuthenticationProxy](https://developer.chrome.com/docs/extensions/reference/api/webAuthenticationProxy)、2026-12-23 に確認）。
 - content script は `MAIN` を指定すると、ページと同じ世界で動く。ページから触られうると警告されている（[content_scripts](https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts)、同日に確認）。
 
 受け取ると、ブラウザが行っていた検査（オリジンと RP ID、iframe の許可、安全な文脈）を、拡張が引き受けることになる。

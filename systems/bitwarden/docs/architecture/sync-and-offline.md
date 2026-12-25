@@ -169,7 +169,7 @@ stateDiagram-v2
 1. 同じ `op_id` のヘッダーがあれば、書かずに前の結果を返す。
 2. `base_manifest_rev` が現在の番号と同じかを見る。違えば 409（`base_rev_stale`）と現在の番号を返す。
 3. 番号が 1 つ進み、前のハッシュ、表・組・暗号文のハッシュがつながることを見る。コレクションでは、署名と、書く権限も見る。
-4. 暗号文、ラップし、組、表、ヘッダーを書く。`vault_seq` を進める。
+4. 暗号文、ラップ済みの鍵、組、表、ヘッダーを書く。`vault_seq` を進める。
 5. コレクションなら、受けたことを監査に書く（[admin-and-audit.md](admin-and-audit.md)）。
 6. outbox に「変わった」の通知を入れる。
 
@@ -295,7 +295,7 @@ gantt
 - 生成した値の下書き（[ADR-0040](../decisions/0040-save-prompt-and-draft-first.md)）も普通の項目で、同じ列とマニフェストで同期する。サーバーは下書きかどうかを知らない。
 - `headers` の「観測した最大の番号」を書き換えられる者は、端末のファイルを書ける者である。攻撃者の表（[ADR-0002](../decisions/0002-key-hierarchy-and-server-knowledge.md)）の「端末のマルウェア」に当たり、保護の対象にしない。
 - 検索用索引は解錠中のメモリにだけ作る。スマートフォンの自動入力の索引は別に持つ（[ADR-0051](../decisions/0051-mobile-local-store-and-fill-index.md)）。
-- **別の端末で `account_rekey` をしたとき**（[ADR-0017](../decisions/0017-account-rekey-replaces-identity.md)）：`queue` は古い鍵でラップされている。端末は、ローカルの包みで古い鍵を開いて `queue` を読み、ログインし直して得た新しい鍵でラップし直す。ラップし直した `queue`、新しいラップし、観測した最大の `ak_epoch`、古いラップ済みの鍵の削除は、ローカルの 1 回の書き込みにする（理由は [crypto-core.md](crypto-core.md) の 4.7 節）。個人の保管庫では、ヘッダーの `key_epoch` は `ak_epoch` を指す。
+- **別の端末で `account_rekey` をしたとき**（[ADR-0017](../decisions/0017-account-rekey-replaces-identity.md)）：`queue` は古い鍵でラップされている。端末は、ローカルの包みで古い鍵を開いて `queue` を読み、ログインし直して得た新しい鍵でラップし直す。ラップし直した `queue`、新しいラップ済みの鍵、観測した最大の `ak_epoch`、古いラップ済みの鍵の削除は、ローカルの 1 回の書き込みにする（理由は [crypto-core.md](crypto-core.md) の 4.7 節）。個人の保管庫では、ヘッダーの `key_epoch` は `ak_epoch` を指す。
 
 ### 4.11 例：電車の中で直したパスワード
 

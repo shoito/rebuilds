@@ -418,7 +418,7 @@ DT-AUTH-003。ログインしたアカウントが、ワークスペースに入
 | E4 | `invitations` | 7.1〜7.3 節と DT-AUTH-003 |
 | E4 | `invite-link-and-domains` | 7.4 節、DNS の確認 |
 | E4 | `workspace-login-methods` | 8 節 |
-| E4 | `account-email-change-and-delete` | 4.2・4.3 節。30 日の猶予、通知し、取り消し、PROP-AUTH-003 |
+| E4 | `account-email-change-and-delete` | 4.2・4.3 節。30 日の猶予、通知、取り消し、PROP-AUTH-003 |
 | E4 | `workspace-directory` | 4.1 節の入り口の表と、ワークスペースの選択画面 |
 | E12 | `auth-pentest-scope` | 12 節のペンテストの範囲 |
 | E13 以降 | `saml-sso`・`scim` | 9 節 |

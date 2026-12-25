@@ -137,7 +137,7 @@
 | 項目の表名と形 | `vault_items`（中身）と `item_key_wraps`（包み、1 項目に 1 行）。端末内は `local_items` | [ADR-0028](../decisions/0028-content-and-key-wrap-in-separate-rows.md) |
 | ラップした鍵の列名 | 共通鍵の封印は `sealed_*`、公開鍵の箱は `*_box`、サーバーが開けるものは `kms_sealed_*` | [data-model.md](data-model.md) の 3.1 節 |
 | `accounts` のすべての列 | 18 列。領域の文書になかったもの（2 つ目のメールアドレス、削除の依頼、止めた時刻など）を足した | [accounts-and-keys.md](data-model/accounts-and-keys.md) の 2 節 |
-| 消す順と優先 | 保全、取り消しの待ち、通知し、期限の順に見る。配布の停止、包み、中身、平文の順に消す | [ADR-0073](../decisions/0073-deletion-order-and-precedence.md) |
+| 消す順と優先 | 保全、取り消しの待ち、通知、期限の順に見る。配布の停止、包み、中身、平文の順に消す | [ADR-0073](../decisions/0073-deletion-order-and-precedence.md) |
 
 ### 名前をそろえたもの
 

@@ -284,7 +284,7 @@ sequenceDiagram
 
 | Story | 内容 |
 | --- | --- |
-| `address-allowlist` | 登録、通知し、取り消し、境界の記録と時刻（ADR-0045）。法務：L12 |
+| `address-allowlist` | 登録、通知、取り消し、境界の記録と時刻（ADR-0045）。法務：L12 |
 | `withdrawal-state-machine` | DT-WD、`transitionWithdrawal()`、`withdrawal_events`（ADR-0042） |
 | `withdrawal-approvals` | 承認画面、期限、3 営業日の期限、集約 |
 | `broadcast-and-replacement` | ブロードキャスト、再ブロードキャスト、詰まり、置き換え、作り直しの確認（ADR-0044） |

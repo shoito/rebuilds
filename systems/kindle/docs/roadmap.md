@@ -193,7 +193,7 @@ flowchart LR
 | `unprotected-download` | 「保護なし」の本の、ファイルの受け取り（P17） |
 | `lost-device` | なくした端末、次の接続での消去 |
 | `reader-recovery` | 回復の強さ、72 時間の待ち、争い、仮の枠（法務：L12。P22） |
-| `account-closing` | 退会。7 日の待ち、通知し、取り消し、`reader.closed`（法務：L9）。`reader-recovery` の後 |
+| `account-closing` | 退会。7 日の待ち、通知、取り消し、`reader.closed`（法務：L9）。`reader-recovery` の後 |
 | `sign-out-and-shared-device` | サインアウトで消す、未送信のメモ、別の読者（P23）。E6 の同期の後 |
 | `service-end-plan` | サービスの終わりの約束と手順（法務：L11。P8） |
 

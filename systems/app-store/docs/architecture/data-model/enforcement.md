@@ -1,6 +1,6 @@
 # Data model: 措置と停止リスト
 
-案件、措置、承認、停止リストの行と公開、通知し、到達率。振る舞いは [enforcement.md](../enforcement.md)。段階・人数は [ADR-0002](../../decisions/0002-stopping-apps-after-release.md) の DT-ENF-001 が正である。
+案件、措置、承認、停止リストの行と公開、通知、到達率。振る舞いは [enforcement.md](../enforcement.md)。段階・人数は [ADR-0002](../../decisions/0002-stopping-apps-after-release.md) の DT-ENF-001 が正である。
 
 - 状態は `transitionEnforcement()`、一覧は `publishStoplist()` だけが書く。どちらも `enforcement-service` にある。
 - 一覧は、効いている `stoplist_rows`（2.5 節）から毎回作り直す。差分を手で書かない。

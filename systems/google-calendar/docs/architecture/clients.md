@@ -369,7 +369,7 @@ E2E（Playwright、時計とタイムゾーンを固定、3 つの `TZ`）：
 | E7 | `calendar-views` | 6.1〜6.4 節（PROP-CLI-002） |
 | E7 | `timezone-display` | 6.5〜6.7 節（PROP-CLI-004） |
 | E7 | `drag-create-move` | 7.1 節、5.5 節の楽観的な描画と 412 |
-| E7 | `event-editor` | 7.2 節の選び方と確認し、7.3 節の出欠 |
+| E7 | `event-editor` | 7.2 節の選び方と確認、7.3 節の出欠 |
 | E7 | `ime-guard` | 8.2 節（DT-CLI-001） |
 | E7 | `keyboard-shortcuts` | 8.1 節。割り当ての確定は法務：L10 |
 | E7 | `offline-read-cache` | 10 節（ADR-0039、PROP-CLI-003）。保持は法務：L5 |

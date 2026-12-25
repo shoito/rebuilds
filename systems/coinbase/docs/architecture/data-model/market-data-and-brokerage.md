@@ -86,7 +86,7 @@ erDiagram
 | `volume_quote` | `numeric(38,0)` | NOT NULL | 代金の円の和 |
 | `trade_count` | `integer` | NOT NULL | |
 | `final` | `boolean` | NOT NULL | `ts` が足の終わり以上の入力を見て確定した |
-| `first_trade_seq`・`last_trade_seq` | `bigint` | NOT NULL | 作り直しの照合し |
+| `first_trade_seq`・`last_trade_seq` | `bigint` | NOT NULL | 作り直しの照合 |
 
 - キー：PK `(pair, granularity, bucket_start)`。CHECK：`low <= open AND low <= close AND high >= open AND high >= close`。`trade_count > 0`。
 - 書き込みは `INSERT … ON CONFLICT DO UPDATE WHERE NOT candles.final`（確定した足は変えない）。

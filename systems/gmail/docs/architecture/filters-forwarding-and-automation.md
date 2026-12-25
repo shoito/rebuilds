@@ -347,7 +347,7 @@ stateDiagram-v2
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E12 | `user-filters` | 条件、動作、評価の順序、合わせ、予算、既存への適用（4 節） |
-| E12 | `verified-forwarding` | 確認し、転送するもの、配信形式、SRS・ARC、ループ、停止、通知（5 節） |
+| E12 | `verified-forwarding` | 確認、転送するもの、配信形式、SRS・ARC、ループ、停止、通知（5 節） |
 | E12 | `vacation-responder` | 条件、96 時間の制限、返すメッセージ（6 節） |
 | E12 | `snooze-and-schedule-workers` | `timers` と監視、送信依頼のステートマシン、スヌーズの再表示（7 節） |
 | E9 | `undo-and-scheduled-send` | 画面（[web-client.md](web-client.md) の 6.1 節）と 7.2・7.3 節 |

@@ -4,7 +4,7 @@
 
 前提となる決定は次のとおり。
 
-- 装置は PCI の上の virtio に限り、デバイスツリーから見つける。最初のコンソールも virtio で、割り込みの前からポーリング（ポーリング）で使う。共通の層で記述子を検査する（[ADR-0003](../decisions/0003-device-model-virtio-over-pci.md)）
+- 装置は PCI の上の virtio に限り、デバイスツリーから見つける。最初のコンソールも virtio で、割り込みの前からポーリングで使う。共通の層で記述子を検査する（[ADR-0003](../decisions/0003-device-model-virtio-over-pci.md)）
 - QEMU は `virtio-blk-pci`、`virtio-serial-pci` と `virtconsole`、`virtio-rng-pci` で同じ形にそろえる（[ADR-0004](../decisions/0004-two-execution-targets-vz-and-qemu.md)）
 - ランチャーは virtio のコンソール・ブロック・乱数を付ける（[ADR-0012](../decisions/0012-host-launcher-on-virtualization-framework.md)）
 - `fsync` の約束はフラッシュの命令をコミット順序の中で出して守る（[ADR-0008](../decisions/0008-own-filesystem-with-metadata-journal.md)）
@@ -14,7 +14,7 @@
 
 | ADR | 決定 |
 | --- | --- |
-| [0080](../decisions/0080-pci-enumeration-and-bar-assignment.md) | PCI は ECAM のウィンドウで、デバイスツリーの `bus-range` の範囲を列挙する。ブリッジ（ブリッジ）の先は S1 では辿らない。BAR はカーネルが、デバイスツリーの `ranges` のウィンドウから自分で割り当てる |
+| [0080](../decisions/0080-pci-enumeration-and-bar-assignment.md) | PCI は ECAM のウィンドウで、デバイスツリーの `bus-range` の範囲を列挙する。ブリッジの先は S1 では辿らない。BAR はカーネルが、デバイスツリーの `ranges` のウィンドウから自分で割り当てる |
 | [0081](../decisions/0081-device-interrupts-intx-and-polling.md) | 装置の割り込みは PCI の INTx を `interrupt-map` で SPI に変換して使う。MSI-X は S1 では使わない。起動の前半とパニックの経路はポーリング方式で動く |
 | [0082](../decisions/0082-virtio-transport-and-virtqueue-validation.md) | virtio は 1.x の現代の形（`VIRTIO_F_VERSION_1` 必須）と分割の仮想キューだけ。キューの大きさは 256 まで。返ってきた記述子の番号と長さを、出したリクエストの表と照合し、合わなければ装置を壊れたものとして止める |
 | [0083](../decisions/0083-virtio-blk-flush-and-request-ordering.md) | virtio-blk は `VIRTIO_BLK_F_FLUSH` がなければ読み出し専用で使う。フラッシュは、それより前に出した書き込みがすべて完了してから出す。リクエストの時間上限 30 秒で `EIO` |

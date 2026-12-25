@@ -1,6 +1,6 @@
 # Webhooks: Shopify
 
-アプリへの Webhook のトピック、購読、イベントから配信までの流れ、本文とヘッダー、署名、少なくとも 1 回の配信と重複、順序、再送し、購読の停止、送信先の制限と隔離した egress、照合のためのイベントの一覧を決める。
+アプリへの Webhook のトピック、購読、イベントから配信までの流れ、本文とヘッダー、署名、少なくとも 1 回の配信と重複、順序、再送、購読の停止、送信先の制限と隔離した egress、照合のためのイベントの一覧を決める。
 
 前提となる決定は、outbox → SNS・SQS（[ADR-0001](../decisions/0001-platform-and-stack.md)）、`webhook-dispatcher` はグローバルプレーンに置き、グローバルプレーンはショップのデータを持たないこと（[ADR-0002](../decisions/0002-pods-and-shop-placement.md)）、ショップとアプリごとの送信のレート制限（[ADR-0003](../decisions/0003-tenancy-and-rls.md)）、スコープと顧客の保護対象データ（[ADR-0055](../decisions/0055-scopes-and-protected-customer-data.md)）、Webhook の署名シークレットはアプリごとに `app-registry` が持つこと（[app-platform-and-apis.md](app-platform-and-apis.md) の 4.1 節）。要件は NFR-010（イベントから最初の配信まで p95 10 秒、少なくとも 1 回、失敗は 4 時間に 8 回まで再送する）、NFR-007（配信の受け付け 月間 99.9%）、NFR-008（購読したアプリと導入したショップのイベントだけ）。この文書で決めたことは次の ADR にある。
 

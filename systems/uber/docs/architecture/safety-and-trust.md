@@ -241,7 +241,7 @@
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E10 | `emergency-dial-on-device` | 4.1 節の端末だけで動く 110・119 の案内と住所の表示（apps と一緒に。PROP-SAFE-001） |
-| E10 | `safety-incident-intake` | `SafetyIncident` の受信、再送し、当番の呼び出しの直接の経路（4.2・4.3 節） |
+| E10 | `safety-incident-intake` | `SafetyIncident` の受信、再送、当番の呼び出しの直接の経路（4.2・4.3 節） |
 | E10 | `safety-agent-console` | 安全担当の一覧、受ける・閉じる、監査付きの位置の閲覧（support と一緒に） |
 | E10 | `share-trip-link` | 3 節のトークン、ページ、期限（PROP-SAFE-002）。`legal.l4.share_trip` の裏。L4 の確認まで spec は承認しない |
 | E10 | `trip-pin-verification` | 5 節の PIN（日本版ライドシェアは必須） |

@@ -88,7 +88,7 @@ flowchart LR
 | T3 | 悪いクライアントの配布 | 署名、ストア、CDN、依存 | 動かした全員の中身 | [client-release.md](client-release.md) |
 | T4 | API の応答の書き換え | `prod` の侵害 | 確認していない公開鍵、新しい端末への古い状態 | 端末側の検証（[ADR-0004](../decisions/0004-ciphertext-format-and-crypto-agility.md)、[ADR-0005](../decisions/0005-organization-sharing-and-key-verification.md)、[ADR-0007](../decisions/0007-encrypted-sync-and-conflicts.md)） |
 | T5 | 他人の暗号文を取る | 認可の誤り | 暗号文と時刻 | RLS、鍵の境界、PROP-SEC-001 |
-| T6 | 偽の回復・端末の追加 | メールの乗っ取り、サポートへのなりすまし | 組織の項目 | 止められない通知し、待ち、サポートに権限がない |
+| T6 | 偽の回復・端末の追加 | メールの乗っ取り、サポートへのなりすまし | 組織の項目 | 止められない通知、待ち、サポートに権限がない |
 | T7 | 運用者の乗っ取り | 端末のマルウェア、フィッシング | 届く組の範囲 | ADR-0075、FIDO2 の鍵、1 時間の権限 |
 | T8 | 記録・問い合わせからの漏れ | 異常の報告、チケットの添付 | 平文の一部 | 送る項目の許可リスト、受け取った平文を消す手順 |
 | T9 | サプライチェーン | crate、npm、CI の部品 | T3 と同じ | 7 日の待ち、固定、2 か所のビルド |

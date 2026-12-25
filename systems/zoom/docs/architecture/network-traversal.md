@@ -177,10 +177,10 @@ TURN（`sg-turn`）：
 | --- | --- | --- | --- | --- |
 | 入り | UDP・TCP | 3478 | 0.0.0.0/0、::/0 | STUN・TURN |
 | 入り | TCP | 443 | 0.0.0.0/0、::/0 | TURN の TLS |
-| 入り | UDP | 49152–65535 | 0.0.0.0/0、::/0 | 中継のエンドポイント（Media Node からの戻り） |
+| 入り | UDP | 49152–65535 | 0.0.0.0/0、::/0 | 中継アドレス（Media Node からの戻り） |
 | 出 | すべて | すべて | 0.0.0.0/0、::/0 | 追跡を外す |
 
-- 中継のエンドポイントへの入りを全開にするのは、追跡を外すためである。中継の相手は coturn の `--allowed-peer-ip` で Media Node の範囲に限るので、他の相手からのパケットは coturn が捨てる（ADR-0015）。
+- 中継アドレスへの受信を全開にするのは、追跡を外すためである。中継の相手は coturn の `--allowed-peer-ip` で Media Node の範囲に限るので、他の相手からのパケットは coturn が捨てる（ADR-0015）。
 - TURN の中継の口と Media Node の間の通信は、両方のパブリック IP の間で行う（VPC の中のインターネットゲートウェイ経由）。プライベート IP を使わないのは、Media Node のプライベート IP を ICE の候補に出さないためである（4 節）。この通信は「Elastic IP を使う同じリージョン内の通信」で、向きごとに 0.01 USD/GB。インターネットへの転送の料金にはならない（[infrastructure.md](infrastructure.md) の 2.4 節、2026-09-27 に確認）。
 
 ### 7.3 顧客に公開する規則
@@ -214,7 +214,7 @@ TURN（`sg-turn`）：
 
 - Media Node と TURN は、IPv4 と IPv6 の両方を持つ（dual stack）。
 - ブラウザは両方の候補を確認し、通った方を使う。IPv6 だけのネットワーク（一部のモバイル）からは、IPv6 で直接つながる。
-- TURN は、クライアントの要求（`REQUESTED-ADDRESS-FAMILY`・`ADDITIONAL-ADDRESS-FAMILY`）に応じて、IPv4・IPv6 の中継のエンドポイントを作る（RFC 8656）。中継の相手の Media Node も両方を持つので、どちらでも届く。
+- TURN は、クライアントの要求（`REQUESTED-ADDRESS-FAMILY`・`ADDITIONAL-ADDRESS-FAMILY`）に応じて、IPv4・IPv6 の中継アドレスを作る（RFC 8656）。中継の相手の Media Node も両方を持つので、どちらでも届く。
 - IPv6 の範囲も 7.3 節の公開一覧に載せる。
 - IPv6 にだけ効く問題（経路の MTU の違い、一部のネットワークでの IPv6 の品質の悪さ）は、候補の選び方で吸収する。IPv6 を選んだ組の品質を、IPv4 と分けて計測する（15 節）。
 - **DDoS の防御モード（`under_attack`）の Node は、IPv6 の候補を出さない。** Shield Advanced は IPv6 を守れない（[ADR-0045](../decisions/0045-ddos-defense-for-media-edge.md) と、その注記）。その Node で新しく作る transport と ICE restart の候補は IPv4（UDP・TCP）だけにする。すでに IPv6 でつながっている参加者は、ICE restart で IPv4 へ移る。IPv6 だけのネットワークの参加者は、TURN（IPv4 と IPv6 の両方の割り当て）を通る。範囲の全体への IPv6 の攻撃は、フラグ `media.ipv6_candidates` で全 Node の IPv6 の候補を止める（[security.md](security.md) の 8.3 節）。

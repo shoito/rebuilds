@@ -178,7 +178,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `calendar-views` | 日・週・月・予定リスト、重なりの配置（PROP-CLI-002） |
 | `timezone-display` | 表示のタイムゾーン、2 つ目のタイムゾーン、夏時間の日、終日（PROP-CLI-004） |
 | `drag-create-move` | ドラッグでの作成・移動・長さの変更、楽観的な描画と 412 |
-| `event-editor` | 予定の編集（繰り返しの選び方と確認し、出欠） |
+| `event-editor` | 予定の編集（繰り返しの選び方と確認、出欠） |
 | `ime-guard` | IME の変換の途中の `Enter` の抑止（DT-CLI-001） |
 | `keyboard-shortcuts` | キーボードの操作。画面の合わせ方は法務：L10 |
 | `offline-read-cache` | 最近の範囲の IndexedDB のキャッシュとオフラインの閲覧（ADR-0039。PROP-CLI-003）。保持は法務：L5 |

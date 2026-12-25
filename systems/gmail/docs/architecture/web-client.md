@@ -313,7 +313,7 @@ sequenceDiagram
 | E9 | `one-click-unsubscribe-button` | 9 節。法務：L2 |
 | E9 | `labels-and-settings-ui` | ラベル、設定、フォルダーの表示 |
 | E9 | `ui-analytics` | 10 節。法務：L8 |
-| E9 | `web-accessibility` | 11.1 節（一覧のキー操作、フォーカス、通知し、表示）。WCAG 2.2 AA |
+| E9 | `web-accessibility` | 11.1 節（一覧のキー操作、フォーカス、通知、表示）。WCAG 2.2 AA |
 
 ## 17. 未解決の問い
 

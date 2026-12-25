@@ -358,7 +358,7 @@ MAU あたりの原価 = 検索（OpenSearch のデータノード、索引の�
 | [transactions-and-state-machine.md](transactions-and-state-machine.md) | `purchaseListing`、状態と遷移の決定表、期限と期限処理、キャンセル、受取評価と評価、コメントでの値下げ交渉と価格変更、出品と取引の照合、オファー（MVP の後）、購入の確認画面（法務の L3） | 0025–0029（使用：0025、0026、0027） | QA、法務 | E7、E12 |
 | [payments-and-escrow.md](payments-and-escrow.md) | 提供者のアダプターの契約、カードとコンビニ払い、売上確定、Webhook の inbox と照会、返金、チャージバック、預かりの性質（法務の L1） | 0030–0033（使用：0030、0031、0032） | QA、セキュリティ、法務 | E8 |
 | [ledger-and-proceeds.md](ledger-and-proceeds.md) | 勘定科目、仕訳の型、預かり・手数料・売上金・仮勘定、手数料の表と端数、売上金の期限（法務の L1）、明細、手数料の請求書（法務の L8）、3 者の照合 | 0034–0037（使用：0034、0035、0036） | QA、財務、法務 | E9 |
-| [payouts-and-points.md](payouts-and-points.md) | 口座の登録と確認し、振込申請・実行・失敗時の戻し入れ、振込の上限（法務の L2）、ポイントの付与と使用と期限（法務の L1・L4）、売上金・ポイントでの購入 | 0038–0041（使用：0038、0039、0040） | QA、財務、法務 | E10 |
+| [payouts-and-points.md](payouts-and-points.md) | 口座の登録と確認、振込申請・実行・失敗時の戻し入れ、振込の上限（法務の L2）、ポイントの付与と使用と期限（法務の L1・L4）、売上金・ポイントでの購入 | 0038–0041（使用：0038、0039、0040） | QA、財務、法務 | E10 |
 | [shipping-integrations.md](shipping-integrations.md) | 配送方法とサイズと料金の表、運送会社のアダプター、匿名配送の受け付けと QR、追跡と状態の Webhook、照会、住所の保管庫と運送会社への渡し方（法務の L5）、配送の事故と補償 | 0042–0045（使用：0042、0043、0044） | QA、セキュリティ | E11 |
 | [messaging-and-comments.md](messaging-and-comments.md) | 商品のコメント、取引のメッセージ、悪用の絞り込み（連絡先・外部の取引への誘導・禁止語）、通信の秘密（法務の L11）、削除の申し出（法務の L9） | 0046–0048（使用：0046、0047） | QA、法務 | E12 |
 | [ratings-and-reputation.md](ratings-and-reputation.md) | 相互の評価、評価の期限、評価の集計と表示、自作自演の検出、評価の表示規則（法務の L4） | 0049–0050（使用：0049、0050） | QA | E13 |

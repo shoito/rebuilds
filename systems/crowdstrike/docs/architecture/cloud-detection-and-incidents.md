@@ -306,7 +306,7 @@ sequenceDiagram
 | E7 | `rarity-table`（新しい候補） | 珍しさの表を毎日作る |
 | E7 | `false-positive-feedback` | 判定、成績、DT-COR-003 |
 | E7 | `rule-stages` | 段階を上げる条件（台数・日、未判定の数え方） |
-| E7 | `incident-notifications`（新しい候補） | まとめ、再送し、過去のイベントの印 |
+| E7 | `incident-notifications`（新しい候補） | まとめ、再送、過去のイベントの印 |
 
 ## 10. 未決の問い（intent へ）
 
