@@ -79,7 +79,7 @@ ADR-0047。
 | Webhook（`webhook-sender`） | egress → 専用の NAT | 利用者の決める宛先。送信の直前に名前を引き、私的・リンクローカル・メタデータのアドレスへの接続を拒否する（SSRF） |
 | IdP のメタデータ・JWKS（SSO） | private → NAT → Network Firewall（チームが登録した IdP のホスト名を許可リストへ自動で追加する） | [accounts-and-teams.md](accounts-and-teams.md) の 10.2 節 |
 | モバイルの通知（APNs・FCM） | private → NAT → Network Firewall（配信サービスのホスト名の許可リスト） | 通知の中身は ID だけ。外国にある第三者への提供は法務の L4 |
-| メール | VPC エンドポイント（SES の API） | — |
+| メール（`mailer`。ログインとアドレスの確認のコードは `auth`） | VPC エンドポイント（SES の API） | — |
 | ハッシュ一覧の取得（中身の検査） | private → NAT → Network Firewall（指定の機関のホスト名） | 法務の L2 の後（[security.md](security.md) の 6 節） |
 
 ## 3. ECS サービスと配置
@@ -126,7 +126,7 @@ ADR-0047。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | ElastiCache（Valkey） | 合図の pub/sub、レート制限、取り消しの一覧、キャッシュ | クラスタモード、レプリカ。失ってよい（取り消しの一覧は DB にもある） |
 | SQS・SNS | 検証、プレビュー、索引、Webhook、通知のキュー | 東京だけ。大阪は空のキュー（outbox から作り直す） |
 | AppConfig | `release.*`、`ops.*`、`content_scan_policy`、クライアントの最低バージョン | 東京・大阪に同じ構成（Terraform）。切り替えは両方に適用する |
-| Secrets Manager | カーソルの HMAC の鍵、CloudFront の署名鍵 ほか | 大阪へレプリカ |
+| Secrets Manager | カーソルの HMAC の鍵、`mail-key`、CloudFront の署名鍵 ほか | 大阪へレプリカ |
 
 ## 5. S1 の構成（初期見積もり）
 

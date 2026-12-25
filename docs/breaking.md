@@ -59,7 +59,7 @@
 
 **試す**：[Airbnb](../systems/airbnb/lab/index.html)（工夫なし、工夫 1）、[メルカリ](../systems/mercari/lab/index.html)（工夫なし）、[Shopify](../systems/shopify/lab/index.html)（工夫なし）、[Dropbox](../systems/dropbox/lab/index.html)（工夫 2）、[Workday](../systems/workday/lab/index.html)（工夫 2）
 
-**同じ型**：[Auth0](../systems/auth0/docs/architecture/design-log.md)（ログアウトの直前に始まった手続きが、後から新しいトークンを出す）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（失効したキーで作りかけていたブラウザが動き出す）、[GitHub](../systems/github/docs/architecture/design-log.md)（マージの直後に push した分が、ブランチの自動削除で消える）、[Salesforce](../systems/salesforce/docs/architecture/design-log.md)（合計を計算し直す処理が、保存する前の値で上書きする）、[メルカリ](../systems/mercari/docs/architecture/design-log.md)（退会を受け付けている途中に、その人の商品が売れる）
+**同じ型**：[Auth0](../systems/auth0/docs/architecture/design-log.md)（ログアウトの直前に始まった手続きが、後から新しいトークンを出す）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（管理者が止めたアプリが、直前に始めた更新で新しいトークンを受け取る）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（失効したキーで作りかけていたブラウザが動き出す）、[GitHub](../systems/github/docs/architecture/design-log.md)（マージの直後に push した分が、ブランチの自動削除で消える）、[Salesforce](../systems/salesforce/docs/architecture/design-log.md)（合計を計算し直す処理が、保存する前の値で上書きする）、[メルカリ](../systems/mercari/docs/architecture/design-log.md)（退会を受け付けている途中に、その人の商品が売れる）
 
 ### 2. 同じことを 2 か所で決めている
 
@@ -332,7 +332,7 @@
 
 **試す**：[Salesforce](../systems/salesforce/lab/index.html)（工夫 1、工夫 3）、[Browser Run](../systems/browser-run/lab/index.html)（工夫 2）
 
-**同じ型**：[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)（参加者が見ていない日時に、承諾が付く）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（フォルダーの削除が、誰も見ていないファイルを巻き込む）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（`Enter` を押すと、画面に出ていない候補が入る）、[Shopify](../systems/shopify/docs/architecture/design-log.md)（ショップを移した後の片付けが、戻ってきたショップの今の行を消す）、[Slack](../systems/slack/docs/architecture/design-log.md)・[Notion](../systems/notion/docs/architecture/design-log.md)（取り消した許可で渡したトークンが、もう一度許可した後にまた使える）
+**同じ型**：[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)（参加者が見ていない日時に、承諾が付く）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（フォルダーの削除が、誰も見ていないファイルを巻き込む）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（`Enter` を押すと、画面に出ていない候補が入る）、[Shopify](../systems/shopify/docs/architecture/design-log.md)（ショップを移した後の片付けが、戻ってきたショップの今の行を消す）、[Slack](../systems/slack/docs/architecture/design-log.md)・[Notion](../systems/notion/docs/architecture/design-log.md)・[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（取り消した許可で渡したトークンが、もう一度許可した後にまた使える）
 
 ### 15. 締めた後に前の分が届く
 

@@ -70,14 +70,29 @@ Relay が `outbox` の行を読み、`topic` ごとに送る（[journal-and-curs
 | `ns_committed` | `{ns_id, from_seq, to_seq}` | Valkey `ns:<ns_id>`・`ns_head:`、SQS `index-names`（FIFO、グループ `ns_id`）、`webhook-fanout`、`activity-export` | Notify、`indexer`、`webhook-fanout`、`activity-exporter` | `seq` の範囲、OpenSearch の外部バージョン |
 | `revision_created` | `{ns_id, rev_id, node_id, size, mime_hint, fulltext}` | SQS `preview-jobs`（先に作る対象だけ）、`text-extract-jobs`（`fulltext` が真）、`scan-jobs`（`content_scan_policy` が `all_uploads`） | `preview-orchestrator`、`content-scanner` の orchestrator | `preview_entries`・`extracted_texts` の主キー |
 | `commit_summary` | `{ns_id, device_id, actor_id, committed_at, counts: {update, delete, rename, rename_ext_changed}, new_ext: {ext: n}}` | SQS `mass-change` | `mass-change-detector` | `outbox_id` |
-| `access_changed` | `{kind: grant\|revoke\|policy\|app_block, account_ids?, tenant_id?, ns_id?}` | Valkey `revoked`、SQS `access-changes` | Notify（購読の解除）、`auth`（アプリのトークンの無効化） | `outbox_id` |
+| `access_changed` | `{kind: grant\|revoke\|policy\|app_block, account_ids?, tenant_id?, ns_id?, app_id?}` | Valkey `revoked`、SQS `access-changes` | Notify（購読の解除）、`auth`（アプリのトークンの無効化） | `outbox_id` |
 | `link_access` | `{ns_id, link_id, at, kind, result, actor_id?, client_ip?, ua_class, reason_code?}` | SQS `link-access` | `activity-exporter`（`link_access_events`、Firehose） | `link_access_events.id` |
 | `content_access` | `{ns_id, rev_id, node_id, op: download\|preview, actor_id, device_id?, via}` | Firehose（`activity_events`） | — | `outbox_id` |
 | `notification` | `{recipient_account_id, recipient_tenant_id, type, ref_kind, ref_id, ref_tenant_id, params}` | SQS `notify-events` | `notifier`（`notification_events`、プッシュ） | `outbox_id` |
-| `mail` | `{template, recipient_account_id \| recipient_email_ref, params}` | SQS `mailer` | `mailer` | `outbox_id` |
+| `mail` | `{template, to: {kind, …}, params}`（`to` は下の表） | SQS `mailer` | `mailer` | `outbox_id` |
 | `scan_requested` | `{ns_id, rev_id, reason: link_public}` | SQS `scan-jobs` | `content-scanner` の orchestrator | `revisions.scan_state` |
 | `export_requested` | `{tenant_id, export_id}` | SQS `export-jobs` | `export-builder` | `export_jobs.state` |
 | `membership_copy` | `{tenant_id, job_id}` | SQS `membership-copy` | `batch-runner` | `membership_copy_jobs.state` |
+
+`mail` の `to` には、アドレスではなく、アドレスの引き方を書く。`mailer` は、送る直前に関数でアドレスを引く（[data-model.md](../data-model.md) の 3.3 節）。1 件のメッセージは、1 人宛てにする。
+
+| `to.kind` | 一緒に書く ID | 引く関数 | 送る相手 |
+| --- | --- | --- | --- |
+| `account` | `account_id` | `auth_mail_address()` | アカウントの現在のアドレス |
+| `previous_email` | `change_id` | `auth_previous_email()` | 変更前のアドレス（30 日以内） |
+| `team_invitation` | `tenant_id`、`invitation_id` | `team_invitation_mail()` | チームに招待した相手 |
+| `ns_invite` | `tenant_id`、`ns_id`、`invite_id` | `ns_invite_mail()` | 共有フォルダーに招待した、アカウントのない相手 |
+
+- 関数は、待ちの招待と、期限内のアドレスだけを返す。何も返らなければ、送らずに終える。取り消した招待のメールは、キューが遅れても送らない。呼び出しに失敗した時は、送信を後でやり直す。
+- 関数は writer で呼ぶ。reader で呼ぶと、書いたばかりの招待がまだ見えず、送らずに終わることがある（使い捨てのモデルで確認した）。
+- 招待のリンクは、`mailer` が招待の ID から作る（5.2 節）。リンクもアドレスも、outbox とキューに入れない。
+- ログインのコードと、新しいアドレスを確認するコードは、このトピックを通さない。`auth` が SES へ直接送る。コードの平文を outbox に残さないためである。
+- 招待した人の名前とフォルダー名は、PM が決めるまで（PM-218）、招待のメールに載せない。
 
 Relay を通らないキュー：
 
@@ -140,7 +155,7 @@ Relay を通らないキュー：
 
 ### 5.2 トークンとシークレット
 
-形はすべて `<接頭辞>` ＋ 32 文字の base62 の乱数（約 190 ビット）＋ 6 文字の base62 の CRC32。CRC32 で、打ち間違いとシークレットの走査の誤検知を DB を引かずに弾く。DB には SHA-256 だけを持つ（`shared_links.token_ciphertext`、端末とアプリのリフレッシュトークンの再送のための暗号文、Webhook のシークレットを除く）。
+形はすべて `<接頭辞>` ＋ 32 文字の base62（約 190 ビット）＋ 6 文字の base62 の CRC32。招待のトークンを除き、32 文字は乱数である。CRC32 で、打ち間違いとシークレットの走査の誤検知を DB を引かずに弾く。DB には SHA-256 だけを持つ（`shared_links.token_ciphertext`、端末とアプリのリフレッシュトークンの再送のための暗号文、Webhook のシークレットを除く）。
 
 | 接頭辞 | 用途 | 期限 | 保存 |
 | --- | --- | --- | --- |
@@ -148,9 +163,11 @@ Relay を通らないキュー：
 | `<brand>_rt_` | リフレッシュトークン | 使うたびに替える。使わないまま 90 日 | `device_credentials.refresh_token_hash`、`oauth_tokens.token_hash` |
 | `<brand>_sl_` | 共有リンク | リンクの期限 | `link_tokens.token_hash`、`shared_links.token_ciphertext` |
 | `<brand>_whsec_` | Webhook の署名シークレット | アプリが作り直すまで | `oauth_apps.webhook_secret_ciphertext` |
-| `<brand>_inv_` | チームの招待（7 日）、共有フォルダーの招待（30 日。D-18） | 1 回限り | `team_invitations.token_hash`、`ns_invites.token_hash` |
+| `<brand>_inv_` | チームの招待（7 日）、共有フォルダーの招待（30 日。D-18） | 1 回限り。招待の ID から作る（下） | `team_invitations.token_hash`、`ns_invites.token_hash` |
 | `<brand>_scim_` | SCIM の Bearer | 作り直すまで | `scim_tokens.token_hash` |
 
+- **招待のトークンは、招待の ID から作る**（2026-12-26 に決定）。種類（チームか共有フォルダーか）と招待の ID を、`mail-key`（[security.md](../security.md) の 5.3 節）で HMAC-SHA-256 に通し、62 の 32 乗で割った余りを base62 の 32 文字で表す。何度作っても同じ値になるので、メールを送り直しても、前に届いたリンクが使える。受け入れるときの照合は、これまでどおり `token_hash` で行う。使った鍵の ID は、招待の行の `mail_key_id` に残す。
+- **「自分ではない」のリンク**：`nm1.<base64url({account_id, kid, exp})>.<mac>`。期限は 30 日。`mac` は `mail-key` の HMAC-SHA-256 で、送り先のアドレスも計算に入れる。URL にアドレスは入れない。開いたときは、アカウントの現在のアドレスと、30 日以内の変更前のアドレスで計算し直し、どれかと合えば有効とする（[accounts-and-teams.md](../accounts-and-teams.md) の 6 節）。
 - ドメインの確認：TXT `_<brand>-challenge.<ドメイン>` に `<brand>-domain-verification=<32 文字の base62>`（`team_domains.verify_token_hash`）。
 - 共有リンクのパスワードの印：Cookie `lk_<link_id>`（12 時間、`HttpOnly`・`Secure`・`SameSite=Lax`、`www` のドメイン）に `{link_id, password_version, exp}` を HMAC で署名したもの。
 - 端末の状態確認（`POST /device/status`）：端末の鍵（Ed25519）で `{device_id, ts, nonce}` に署名する。

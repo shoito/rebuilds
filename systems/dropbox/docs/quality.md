@@ -162,6 +162,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | 中身の検査結果 | `malicious`・`hash_match`・`integrity_mismatch` のリビジョンを共有リンクとプレビューで配らないこと。検査の範囲の `pending` を `anyone` のリンクで配らないこと（[ADR-0046](decisions/0046-content-scanning-framework.md)） |
 | 切り離した端末の資格情報、停止した主体 | 60 秒後に、どの経路（API、同期、Notify、Link、SCIM）でも 401・拒否になること（PROP-DESK-002、[accounts-and-teams.md](architecture/accounts-and-teams.md) の 15 節） |
 | アプリのフォルダーのトークン | その名前空間の外を返さないこと（PROP-API-003） |
+| 止めたアプリのトークン | 無効にする処理の後は、1 つも使えないこと。途中だった認可と更新からも、新しく出ないこと（PROP-API-004） |
 
 **G. 重複排除の 2 つの世界の比べ**
 
@@ -204,7 +205,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | E8 | DT-VER-001〜003 | PROP-VER-001〜006 | [versions-and-recovery.md](architecture/versions-and-recovery.md) |
 | E9 | 中身の検査の `scan_state` と経路の表（[ADR-0046](decisions/0046-content-scanning-framework.md)） | PROP-PREV-001〜003、PROP-SRCH-001〜004 | [previews-and-thumbnails.md](architecture/previews-and-thumbnails.md)、[search.md](architecture/search.md) |
 | E10 | DT-CAM-001 | PROP-CAM-001・002 | [mobile-and-camera-upload.md](architecture/mobile-and-camera-upload.md) |
-| E11 | DT-API-001・002、DT-HOOK-001 | PROP-API-001〜003、PROP-HOOK-001〜003 | [api-and-webhooks.md](architecture/api-and-webhooks.md) |
+| E11 | DT-API-001・002、DT-HOOK-001 | PROP-API-001〜004、PROP-HOOK-001〜003 | [api-and-webhooks.md](architecture/api-and-webhooks.md) |
 | E12 | 再認証の要否、役割と操作、プランと機能、端末のステートマシン（`REQ-ACCT-*`） | 停止の 60 秒、リフレッシュトークンの再使用と再送（`PROP-ACCT-*`） | [accounts-and-teams.md](architecture/accounts-and-teams.md) の 15 節 |
 
 - シミュレーターのサーバーのシミュレーターに、ファイルの削除の `base_rev`、フォルダーの削除の `base_seq`、2 段の置き場所、名前空間をまたぐ移動の保留を入れ、本物の `packages/committer` と契約テストで比べる（[metadata-and-journal.md](architecture/metadata-and-journal.md) の 13 節）。

@@ -73,7 +73,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | [live-view-and-handoff.md](architecture/live-view-and-handoff.md) | DT-CTL-001〜003 | PROP-CTL-001〜004、PROP-LV-001 |
 | [recording.md](architecture/recording.md) | DT-REC-001・002 | PROP-REC-001〜003 |
 | [crawler.md](architecture/crawler.md) | DT-CRL-001〜005 | PROP-CRL-001〜004 |
-| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜008 |
+| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜009 |
 | [metering-and-billing.md](architecture/metering-and-billing.md) | DT-MTR-001、DT-QTA-001・002 | PROP-MTR-001〜003、PROP-QTA-001・002 |
 | [abuse-and-legal.md](architecture/abuse-and-legal.md) | DT-ABU-001・002、DT-LEG-001 | PROP-ABU-001〜003 |
 | [infrastructure.md](architecture/infrastructure.md) | DT-INF-001 | PROP-INF-001・002 |
@@ -94,7 +94,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 
 #### 2.2.3 壊れる順番
 
-2026-12-24 の見直し（[design-log.md](architecture/design-log.md)）で壊れた順番を、障害注入と決定的なモデルのテストにする。手順の途中で止める拡張ポイントを使い、書いた順に動かす。
+2026-12-24 以降の見直し（[design-log.md](architecture/design-log.md)）で壊れた順番を、障害注入と決定的なモデルのテストにする。手順の途中で止める拡張ポイントを使い、書いた順に動かす。
 
 1. A に貸す → `host-agent` だけを、VM を渡した直後に止めて戻す → B が借りる。B には別の VM が渡る。接続トークンの番号を上げた直後に止めても、古い番号のトークンは通らない（PROP-POOL-001）。
 2. ホストとコントロールプレーンの間だけを切る → 利用者が終える。送信先を拒否に追加する、接続トークンを取り消す、も試す。遅くとも 10 秒で効く。その間に `session-service` を入れ替えても、遅れた応答が届いても同じである。線が切れていなくても、狭めた後にページが新しい接続を開かないとき、開いていた接続が切れる（PROP-SES-005）。大阪への切り替えの訓練では、コピーされていない番号の後に、東京に残るセッションの送信先を拒否に追加する。セッションが閉じる。
@@ -106,6 +106,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 8. `click` で「送信」が押される → 応答の前に `mcp-server` を止める。本システムは押し直さず、`snapshot` で済んだことが分かる（PROP-MCP-003）。
 9. キーを失効する → 大阪にコピーされる前に東京を失う → 大阪で貸し出しを再開する → そのキーで作る。所有者が確認する前は、拒否される。移った後に作ったキーでは作れる（PROP-TEN-007）。
 10. 人がエージェントに許可を出す → 会社の IdP がその人を拒否するようになる → エージェントが毎日更新する。最後のサインインから 7 日後には、更新できない。本システムが覚えているサインインの続きで画面を開いても、同じである（PROP-TEN-008）。
+11. 人がエージェントの許可を取り消す → 同じエージェントをもう一度許可する → 前のトークンで呼ぶ。拒否される。取り消した直後に東京を失い、所有者が確認する前に大阪で許可し直した場合も、同じである（PROP-TEN-009）。
 
 ### 2.3 エージェントの確認ループ
 
@@ -204,7 +205,7 @@ pnpm test:integration --changed
 | E10 MCP と承認 | 最悪の命令で被害が絞られる | `injection-suite`、DT-MCP-001、DT-APR-001・002、PROP-APR-001〜003、PROP-MCP-001〜003 |
 | E11 クロール | 合計の速さ、robots.txt | PROP-CRL-001〜003、DT-CRL-001〜005、DT-ABU-002 |
 | E12 計測と課金 | 重複と欠落 | DT-MTR-001、PROP-MTR-001〜003、DT-QTA-001・002、PROP-QTA-001・002 |
-| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜008、DT-ABU-001、PROP-ABU-001〜003 |
+| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜009、DT-ABU-001、PROP-ABU-001〜003 |
 
 ## 6. 責任分担
 

@@ -255,7 +255,7 @@ API キー。値は持たない（[ADR-0080](../../decisions/0080-restricted-key
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
-| `grant_id` | `uuid` | NOT NULL | 主キー |
+| `grant_id` | `uuid` | NOT NULL | 主キー。MCP のトークンにも入れる（[tenancy-and-access.md](../tenancy-and-access.md) の 4.1 節） |
 | `user_id` | `uuid` | NOT NULL | `(tenant_id, user_id)` → `members` |
 | `client_id` | `text` | NOT NULL | OAuth のクライアント |
 | `scopes` | `text[]` | NOT NULL | |
@@ -264,6 +264,9 @@ API キー。値は持たない（[ADR-0080](../../decisions/0080-restricted-key
 | `revoked_at` | `timestamptz` | NULL | |
 
 - 一意：`(tenant_id, user_id, client_id) WHERE revoked_at IS NULL`。
+- **取り消した行は、元に戻さない。** もう一度許可したら、新しい行を作る。取り消す前に渡したトークンは、前の `grant_id` を持つので通らない。
+- 有効な間に範囲や接続の設定だけを選び直したら、同じ行を書き換える。`grant_id` は変わらない。
+- 大阪へ移った後、所有者が確認する前にもう一度許可したら、移る前の行に `revoked_at` を入れ、新しい行を作る。移る直前に取り消したことが、大阪に届いていないことがあるためである。
 - `tenants.idp_required` なら、トークンの更新で、許した人の `members.idp_signed_in_at` が 7 日以内かを見る。古ければ拒否し、この行は残す。
 
 ### 2.10 `support_grants`

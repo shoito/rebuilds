@@ -165,6 +165,7 @@ erDiagram
 - キー：PK `(account_id, app_id)`。FK `app_id` → `oauth_apps`。
 - 索引：`(app_id, account_id) WHERE revoked_at IS NULL` — Webhook の扇（名前空間を読める主体 ∩ Webhook を持つアプリの認可）。`(app_id, account_id) WHERE hook_seq > hook_sent_seq` — 未送のアカウント。`(hook_delivery_id) WHERE hook_delivery_id IS NOT NULL` — 結果の反映。
 - CHECK：`(hook_sending_seq IS NULL) = (hook_delivery_id IS NULL)`。
+- 行は、利用者が同意した時に、認可コードと同じトランザクションで作る。取り消した後にもう一度同意したら、同じ行の `revoked_at` を空に戻し、`scopes` を入れ直す。
 - 保持：取り消しから 1 年（この文書で決めた）。S1 の量：約 50 万行。
 
 ### 2.3 `oauth_tokens`
@@ -207,7 +208,7 @@ erDiagram
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 10 min` | |
 | `used_at` | `timestamptz` | NULL | — | 2 回目の使用で、そのコードから出したトークンを無効にする |
 
-- キー：PK `code_hash`。索引：`(expires_at)` — 掃除。
+- キー：PK `code_hash`。索引：`(expires_at)` — 掃除。`(account_id, app_id) WHERE used_at IS NULL` — 認可を取り消した時に、使っていないコードを消す。
 - 保持：期限の 1 日後に消す。S1 の量：数千行。
 
 ### 2.5 `team_app_policies`
@@ -223,7 +224,7 @@ erDiagram
 | `decided_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, app_id)`。
-- `block` にしたら、同じトランザクションで outbox に `access_changed` を書き、`auth` がそのテナントのメンバーの、そのアプリのトークンを無効にする。
+- `block` にしたら、同じトランザクションで outbox に `access_changed`（`kind: app_block`、`tenant_id`、`app_id`）を書く。`auth` が、そのテナントのメンバーの、そのアプリのトークンを無効にする。`oauth_grants` の行をロックする順番は、[api-and-webhooks.md](../api-and-webhooks.md) の 7.3 節にある。
 - RLS：テナント。Webhook の依頼を作る時の確認は、`webhook_accounts()` が、止めているかどうかだけを返す（[data-model.md](../data-model.md) の 3.3 節の X6）。S1 の量：約 1 万行。
 
 ### 2.6 `webhook_deliveries`

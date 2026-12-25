@@ -194,7 +194,7 @@ stateDiagram-v2
     accepted --> [*]
 ```
 
-- アカウントのないメールアドレスへの招待は、招待のトークン（`<brand>_inv_` の形、ハッシュで持つ。[data-model.md](data-model.md) の D-18）をメールで送り、アカウントを作って受けたときに有効にする。
+- アカウントのないメールアドレスへの招待は、招待のトークン（`<brand>_inv_` の形、ハッシュで持つ。[data-model.md](data-model.md) の D-18）をメールで送り、アカウントを作って受けたときに有効にする。相手のアドレスは、メールを送り直せるように、招待が `pending` の間だけ暗号化して持つ。その後はハッシュだけを残す（[data-model/namespaces-and-membership.md](data-model/namespaces-and-membership.md) の 2.5 節）。
 - チームのフォルダーは招待を経ない。グループに付与すれば、メンバーのチームスペースに載る。
 - 受け入れは、招かれた人のテナントのコンテキストで、本人のルートにマウントのノードを `mount` として書く（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の X5）。
 
@@ -280,7 +280,7 @@ ADR-0024。
 | `ns_grants`（名前空間の表） | 5.1 節 | `(tenant_id, ns_id, principal_type, principal_id)` | 5.1 |
 | `ns_access`（RLS の外） | 主体、名前空間、役割、持ち主のテナント、`inherit`、無効の理由 | `(principal_type, principal_id, ns_id)`、`(ns_id)` | 5.1 |
 | `accounts` に追加する列 | `access_version` | — | 5.2 |
-| `ns_invites`（名前空間の表） | 招く人、相手（アカウントかメールのハッシュ）、役割、状態、トークンのハッシュ、期限 | `(tenant_id, ns_id, invite_id)`、`(token_hash)` | 7.1 |
+| `ns_invites`（名前空間の表） | 招く人、相手（アカウントか、メールのハッシュと暗号文）、役割、状態、トークンのハッシュ、`mail-key` の ID、期限 | `(tenant_id, ns_id, invite_id)`、`(token_hash)` | 7.1 |
 | `team_policies` に追加する列 | 6 節の設定 | `(tenant_id)` | 6 |
 | `tenant_usage` | `bytes`、`computed_at` | `(tenant_id)` | 8 |
 | `membership_copy_jobs`（テナントの表） | コピーの作業：元の名前空間、時点 `seq`、コピー先、許した人、状態 | `(tenant_id, job_id)` | 7.2、9 |

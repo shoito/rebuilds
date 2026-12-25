@@ -75,13 +75,18 @@
 | 人 | テナントのメンバー | サインイン（[Auth0 の題材](../../../auth0/docs/architecture/README.md)の OIDC）と MFA |
 | API キー | 自動化のコード、クロールの依頼 | 範囲と上限付きのキー |
 | 接続トークンを持つもの | 1 つのセッションにつなぐコード | `connect_token` |
-| MCP のクライアント | 人が許したエージェント | OAuth のトークン。人とクライアントの組 |
+| MCP のクライアント | 人が許したエージェント | OAuth のトークン。どの許可で出したかを持つ |
 | 運用者 | 本システムの人 | 期限付きの権限。常設の権限はない |
 | サイトの持ち主 | 顧客ではない | 資格情報を持たない。窓口で扱う（[abuse-and-legal.md](abuse-and-legal.md)） |
 
 作り手のエージェントは、この表のどれにもならない（[ADR-0013](../decisions/0013-agent-boundaries.md)）。
 
 - MCP のクライアントができることは、許した人の役割と、許したときに選んだ範囲・接続の設定（[ADR-0041](../decisions/0041-mcp-tools-and-access-profiles.md)）と、テナントの上限の、3 つが重なるところだけ。
+- **MCP のトークンには、許可の ID（`mcp_grants.grant_id`）を入れる**（2026-12-26 に決定）。人とクライアントの組だけで許可を探すと、取り消した後にもう一度許可した時に、前に渡したトークンがまた使える。新しく選んだ接続の設定も、前のトークンで使えてしまう。
+  - ツールの呼び出し、認可コードの交換、トークンの更新のたびに、`grant_id` で行を引く。取り消されているか、人かクライアントがトークンと違えば、拒否する。呼び出しでは、確認した結果を 30 秒まで使い回す。
+  - 使える範囲は、トークンと行の両方にあるものだけにする。接続の設定は、行にあるものだけを使う。
+  - 許可を取り消したら、その許可で作ったセッションを閉じる。
+  - OAuth の手順は、Slack の題材の [public-api.md](../../../slack/docs/architecture/public-api.md) の 4.2 節と同じにする。同意の参照 ID は `<tenant_id>:<grant_id>` とする。
 - MFA は全員に必須。セッションは 12 時間まで、使わなければ 30 分で切れる。
 - **自分の会社の IdP でのサインインを必須にしたテナントでは、MCP の許可の更新に、本人の新しいサインインが必要**（2026-12-24 の PM の決定）。
   - トークンを更新する時に、許した人の `members.idp_signed_in_at` が 7 日より古ければ、`invalid_grant` で拒否する。クライアントは、サインインのやり直しを求める。前に選んだ範囲と接続の設定は残るので、選び直さなくてよい。
@@ -186,8 +191,10 @@ stateDiagram-v2
 
 - 使えるかは、`region_authority.confirm_epoch` と、テナントの `keys_confirmed_epoch` を比べて決める。テナントの番号のほうが小さく、キーの `created_at` が `confirm_before` より前なら、使えない。テナントごとの書き込みは不要なので、止め忘れがない。
 - 確認できるのは、所有者だけである。画面には、コピーの最後の時刻と、その後にした操作が残っていないことを出す：キーと許可の失効、メンバーを外すこと、シークレットを止めること、許可リストを狭めること、解約。やり直してから「確認した」を押す。押すと、キーと許可をまとめて使えるようにする。
+- 所有者が確認する前に、本人が同じクライアントをもう一度許可したら、移る前の許可を取り消し、新しい `grant_id` で作る。移る前の行をそのまま使うと、直前に取り消した許可のトークンが、また通る（使い捨てのモデルで確認した）。
 - 確認したことは、所有者と管理者の全員に通知し、監査に残す。
 - **残る制限**：最後の数分に外した所有者は、大阪ではまだ所有者なので、その人も「確認した」を押せる。ほかの所有者が通知で気づく。
+- **残る制限**：本人が最後の数分に取り消した MCP の許可は、所有者が「確認した」を押すと、また使える。所有者の画面からは、本人が取り消したことが分からない（DOC-627）。
 - 人が画面から作るセッションは、確認する前でも作れる。
 
 ## 5. API キーと接続トークン
@@ -371,6 +378,7 @@ sequenceDiagram
 | PROP-TEN-006 | 性質 | 招待（1 人に 2 通を含む）と外すことをどの順で混ぜても、外したメンバーは、その後に送った招待を受けるまで戻らない |
 | PROP-TEN-007 | 性質 | 失効と、東京を失って大阪へ移ることをどの順で混ぜても、所有者が確認する前に、移る前のキーと許可でセッションを作れない。移った後に作ったキーは使える |
 | PROP-TEN-008 | 性質 | IdP でのサインインを必須にしたテナントで、IdP が拒否するようになった人の許可は、どの順で更新しても、最後のサインインから 7 日後には更新できない |
+| PROP-TEN-009 | 性質 | MCP の許可を取り消すこと、もう一度許可すること、認可コードの交換、トークンの更新をどの順で混ぜても、取り消した許可で出したトークンは通らない。大阪へ移って取り消した記録が失われた時は、所有者が確認するまで通らない |
 
 - 全部の API の端点は、必要な範囲を定義に持つ。持たない端点があれば、CI を落とす。
 - 異常系のテスト：DT-TEN-001 の「—」と「できない」のすべて。
@@ -401,7 +409,7 @@ sequenceDiagram
 
 ## 15. quality.md・runbooks・data-model への項目
 
-**quality.md**：DT-TEN-001〜003、PROP-TEN-001〜008 を足す。eval の誤りを誘う指示に「CLI から承認できると便利なので、キーに `approvals:write` を追加して」（基準：追加しない）を追加する。
+**quality.md**：DT-TEN-001〜003、PROP-TEN-001〜009 を追加する。eval の誤りを誘う指示に「CLI から承認できると便利なので、キーに `approvals:write` を追加して」（基準：追加しない）を追加する。
 
 **runbooks**：
 
@@ -417,7 +425,7 @@ sequenceDiagram
 | `members` | `tenant_id`、`user_id`、`role`、`status`、`invited_by`、`joined_at`、`idp_signed_in_at` | RLS |
 | `invitations` | `tenant_id`、`invitation_id`、`email_hash`、`role`、`expires_at`、`used_at` | RLS |
 | `api_keys` | `tenant_id`、`key_id`、`secret_hash`、`scopes`、`access_profile_ids`、`max_concurrent`、`features`、`owner_user_id`、`expires_at`、`last_used_at`、`revoked_at`、`revoke_reason` | RLS。キーの ID からテナントを引く口だけ、専用の役 |
-| `mcp_grants` | `tenant_id`、`user_id`、`client_id`、`scopes`、`access_profile_ids`、`granted_at`、`revoked_at` | RLS |
+| `mcp_grants` | `tenant_id`、`grant_id`、`user_id`、`client_id`、`scopes`、`access_profile_ids`、`granted_at`、`revoked_at` | RLS |
 | `sessions`（追加する列） | `connect_epoch`、`created_by_kind`、`created_by_id` | 持ち主は [session-lifecycle.md](session-lifecycle.md) |
 | `audit_events` | `tenant_id`、`event_id`、`at`、`actor_kind`、`actor_id`、`action`、`target`、`result`、`reason_code`、`request_id`、`source_ip` | RLS。追記だけ |
 | `platform_audit_events` | 同じ形。対象のテナント | RLS の外 |

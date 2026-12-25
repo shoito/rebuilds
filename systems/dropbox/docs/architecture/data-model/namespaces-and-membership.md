@@ -92,9 +92,11 @@ erDiagram
         uuid inviter_account_id
         uuid invitee_account_id
         bytea invitee_email_hash
+        bytea invitee_email_ciphertext "while pending"
         text role
         text state
         bytea token_hash UK
+        text mail_key_id
     }
     nodes {
         uuid tenant_id PK
@@ -245,16 +247,20 @@ erDiagram
 | `inviter_account_id` | `uuid` | NOT NULL | — | |
 | `invitee_account_id` | `uuid` | NULL | — | アカウントのある相手 |
 | `invitee_email_hash` | `bytea` | NULL | — | アカウントのない相手のメールアドレス（正規化）の SHA-256 |
+| `invitee_email_ciphertext` | `bytea` | NULL | — | 同じアドレスを `mail-key` で暗号化した値（[security.md](../security.md) の 5.3 節）。`pending` の間だけ持つ |
 | `role` | `text` | NOT NULL | — | `editor`・`viewer` |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`accepted`・`declined`・`revoked`・`expired`・`blocked` |
 | `token_hash` | `bytea` | NULL | — | `<brand>_inv_…` の SHA-256（メールの招待。D-18） |
+| `mail_key_id` | `text` | NULL | — | トークンと暗号文を作った `mail-key` の ID |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 30 days` | |
 | `created_at`・`decided_at` | `timestamptz` | — | — | |
 
 - キー：PK `(tenant_id, ns_id, invite_id)`。UK `token_hash`。FK `(tenant_id, ns_id)` → `namespaces`。
 - 索引：`(invitee_account_id) WHERE state = 'pending'` — 招かれた人の待ちの一覧（`ns_invite_resolve()` の中で引く。D-21）。`(tenant_id, ns_id) WHERE state = 'pending'` — 1 名前空間 1,000 の上限。`(expires_at) WHERE state = 'pending'` — 期限。
-- CHECK：`(invitee_account_id IS NULL) <> (invitee_email_hash IS NULL)`、`invitee_email_hash IS NULL OR token_hash IS NOT NULL`、`role IN ('editor','viewer')`。
-- RLS：名前空間の表。招かれた人の読み出しは `ns_invite_resolve()`（`SECURITY DEFINER`、X5）だけで、招待の状態・役割・共有フォルダーの最上位のノードの名前を返す。
+- CHECK：`(invitee_account_id IS NULL) <> (invitee_email_hash IS NULL)`、`invitee_email_hash IS NULL OR token_hash IS NOT NULL`、`(token_hash IS NULL) = (mail_key_id IS NULL)`、`(invitee_email_ciphertext IS NOT NULL) = (state = 'pending' AND invitee_email_hash IS NOT NULL)`、`role IN ('editor','viewer')`。
+- **招待が `pending` でなくなったら、アドレスの暗号文を同じ `UPDATE` で消す。** 受け入れ、辞退、取り消し、期限切れ、`blocked` のどれでも同じである。暗号文を残す `UPDATE` は、上の CHECK が拒否する。ハッシュは、下の保持期間まで残す。
+- トークンを ID から作るので、`invite_id` は行を書く前に決める（[stores.md](stores.md) の 5.2 節）。
+- RLS：名前空間の表。招かれた人の読み出しは `ns_invite_resolve()`（`SECURITY DEFINER`、X5）だけで、招待の状態・役割・共有フォルダーの最上位のノードの名前を返す。招待のメールの宛先は、`ns_invite_mail()` が返す。呼べるのは `mailer` だけである（[data-model.md](../data-model.md) の 3.3 節）。
 - 保持：決まってから 90 日で消す（この文書で決めた）。S1 の量：数十万行。
 
 ### 2.6 `ns_mounts`（ビュー）

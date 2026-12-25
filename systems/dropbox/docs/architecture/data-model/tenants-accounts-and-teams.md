@@ -5,7 +5,7 @@
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
 | `tenants` | `public`、RLS の外 | `auth`（作成）、`purge`（状態） |
-| `accounts`・`account_emails`・`external_identities`・`verifications`・`passkeys` | `auth` | `auth`（Better Auth）。`accounts.access_version` は `access` |
+| `accounts`・`account_emails`・`previous_emails`・`external_identities`・`verifications`・`passkeys` | `auth` | `auth`（Better Auth）。`accounts.access_version` は `access` |
 | `members`・`groups`・`group_members` | テナントの表 | `auth`（作成、SCIM）、管理の API |
 | `team_domains`・`team_sso_configs`・`scim_tokens`・`team_invitations` | テナントの表 | `auth` |
 | `admin_role_assignments`・`admin_member_access_grants` | テナントの表 | `auth`（管理の API） |
@@ -20,6 +20,7 @@ erDiagram
     accounts ||--o| members : "belongs as"
     tenants ||--o{ accounts : "home tenant"
     accounts ||--|{ account_emails : "addresses"
+    accounts ||--o{ previous_emails : "changed from"
     accounts ||--o{ external_identities : "links"
     accounts ||--o{ passkeys : "registers"
     members ||--o| namespaces : "root namespace"
@@ -67,6 +68,13 @@ erDiagram
         text email_normalized PK
         uuid account_id FK
         boolean verified
+    }
+    previous_emails {
+        uuid change_id PK
+        uuid account_id FK
+        bytea email_ciphertext
+        text mail_key_id
+        timestamptz expires_at "30 days"
     }
     external_identities {
         uuid id PK
@@ -223,7 +231,7 @@ erDiagram
 - 保持：削除の依頼から 7 日の猶予の後、`tenant-purge` で行を消す（L6）。
 - S1 の量：50 万行。
 
-### 2.3 `auth.account_emails`
+### 2.3 `auth.account_emails`・`auth.previous_emails`
 
 メールアドレスからアカウントを引く（[ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md) の「メールアドレスからアカウントの解決」）。
 
@@ -238,6 +246,23 @@ erDiagram
 - 索引：`(account_id)` — アカウントのメールアドレスの一覧。
 - RLS：なし。`auth` と、招待（チームと共有）の関数だけが読む。
 - S1 の量：約 60 万行。
+
+`auth.previous_emails` は、変更前のアドレスを 30 日だけ持つ。アドレスの変更と削除の依頼を、前のアドレスにも通知するためである（[accounts-and-teams.md](../accounts-and-teams.md) の 6 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `change_id` | `uuid` | NOT NULL | `uuidv7()` | 変更 1 回に 1 行 |
+| `account_id` | `uuid` | NOT NULL | — | |
+| `email_ciphertext` | `bytea` | NOT NULL | — | 変更前のアドレス（正規化）を `mail-key` で暗号化した値（[security.md](../security.md) の 5.3 節） |
+| `mail_key_id` | `text` | NOT NULL | — | 使った `mail-key` の ID |
+| `changed_at` | `timestamptz` | NOT NULL | `now()` | |
+| `expires_at` | `timestamptz` | NOT NULL | `now() + 30 days` | |
+
+- キー：PK `change_id`。FK `account_id` → `auth.accounts`（`ON DELETE CASCADE`）。
+- 索引：`(account_id)` — 通知の宛先と、リンクの確認。`(expires_at)` — 掃除。
+- 行は、アドレスを変えるのと同じトランザクションで書く。`accounts` に「前のアドレス」の列を 1 つ持つ形にはしない。続けて 2 回変えられると、最初のアドレスに通知が届かないからである（使い捨てのモデルで確認した）。
+- RLS：なし。読むのは `auth` だけで、`mailer` は `auth_previous_email()` を通して 1 件ずつ引く。
+- 保持：30 日で消す。乗っ取りの後の見直しでは、本人のものではないアドレスをその場で消す。S1 の量：数千行。
 
 ### 2.4 `auth.external_identities`・`auth.verifications`・`auth.passkeys`
 
@@ -354,6 +379,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `invitation_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `email_normalized` | `text` | NOT NULL | — | 送信先 |
 | `token_hash` | `bytea` | NOT NULL | — | `<brand>_inv_…` の SHA-256 |
+| `mail_key_id` | `text` | NOT NULL | — | トークンを作った `mail-key` の ID（[stores.md](stores.md) の 5.2 節） |
 | `invited_by` | `uuid` | NOT NULL | — | `member_id` |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`accepted`・`revoked`・`expired` |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 7 days` | 1 回限り |
@@ -361,7 +387,8 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 
 - キー：PK `(tenant_id, invitation_id)`。UK `token_hash`。UK `(tenant_id, email_normalized) WHERE state = 'pending'`。
 - 索引：`(expires_at) WHERE state = 'pending'` — 期限切れの掃除。
-- RLS：テナント。受け入れの引き当ては `auth` の `team_invitation_resolve(token_hash)`。
+- `email_normalized` は平文で持つ。管理者が見る招待の一覧に表示し、同じ相手を二重に招待することも、上の一意で防ぐためである。
+- RLS：テナント。受け入れの引き当ては `auth` の `team_invitation_resolve(token_hash)`。招待のメールの宛先は `team_invitation_mail()` が返し、呼べるのは `mailer` だけである（[data-model.md](../data-model.md) の 3.3 節）。
 - 保持：受け入れ・期限切れから 90 日で消す（この文書で決めた）。S1 の量：数万行。
 
 ### 2.11 `admin_role_assignments`

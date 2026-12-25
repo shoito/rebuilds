@@ -361,7 +361,7 @@ sequenceDiagram
 
 | Epic | Story | 確認方法 |
 | --- | --- | --- |
-| E10-S1 | MCP サーバーと OAuth、番号の持ち主の確認 | 他人の番号ですべてのツールが拒否される |
+| E10-S1 | MCP サーバーと OAuth、番号の持ち主の確認 | 他人の番号ですべてのツールが拒否される。取り消した許可のトークンも拒否される（PROP-TEN-009） |
 | E10-S2 | ツール、`snapshot`、参照、信頼しない内容の印 | DT-MCP-001、PROP-MCP-002 |
 | E10-S3 | 強制の承認と `request_human` | DT-APR-001・002、PROP-APR-001〜003 |
 | E10-S4（追加） | 接続の設定と、OAuth の同意での選び方 | PROP-MCP-001 |
