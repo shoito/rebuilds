@@ -121,7 +121,7 @@ KMS の鍵は、使える役割を 1 つに決める。
 | シークレットの 1 回の許可 | `api`（人の決定） | 10 分、1 回 | `approvals`、`secret_releases` | 登録を閉じる |
 | ライブビューのリンク | `api` | 5 分、1 回 | `live_tickets` にハッシュ | 行を使い切りにする |
 | 見る人の Cookie | `api` | 60 分か、セッションの終わり | `viewer_sessions` にハッシュ | `revoked_at` |
-| 再生の印 | `api` | 5 分、1 回 | `replay_tickets` にハッシュ | 同上 |
+| 再生のトークン | `api` | 5 分、1 回 | `replay_tickets` にハッシュ | 同上 |
 | ファイルの取り出しの URL | `file-service` | 5 分 | 出したことだけを `file_deliveries` に | 元のファイルを消す |
 | ホストの証明書 | `fleet-api` | 24 時間 | 番号だけを `host_certs` に | 拒否リスト。5 秒 |
 

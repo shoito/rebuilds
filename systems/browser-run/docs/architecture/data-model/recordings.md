@@ -1,6 +1,6 @@
 # Data model: 記録
 
-操作の記録と画面の記録の台帳、設定、再生の印。振る舞いは [recording.md](../recording.md)、方針は [ADR-0009](../../decisions/0009-recording-format-masking-retention.md)・[ADR-0062](../../decisions/0062-secret-fingerprints-for-scrubbing.md)・[ADR-0069](../../decisions/0069-operation-record-writing-and-gaps.md)・[ADR-0070](../../decisions/0070-screen-recording-capture-and-masking.md)・[ADR-0071](../../decisions/0071-recording-keys-erasure-and-hold.md)・[ADR-0072](../../decisions/0072-replay-isolation-and-labels.md)。
+操作の記録と画面の記録の台帳、設定、再生のトークン。振る舞いは [recording.md](../recording.md)、方針は [ADR-0009](../../decisions/0009-recording-format-masking-retention.md)・[ADR-0062](../../decisions/0062-secret-fingerprints-for-scrubbing.md)・[ADR-0069](../../decisions/0069-operation-record-writing-and-gaps.md)・[ADR-0070](../../decisions/0070-screen-recording-capture-and-masking.md)・[ADR-0071](../../decisions/0071-recording-keys-erasure-and-hold.md)・[ADR-0072](../../decisions/0072-replay-isolation-and-labels.md)。
 
 - 中身は S3 にある。この DB にあるのは、場所、鍵、期限、欠落の数だけである。
 - **2 つの記録は信頼が違う。** `operation` は VM の外で書かれ、監査に使える（どの命令を送ったか。結果のコードはブラウザの応答による）。`screen` はページが偽造でき、参考だけである。1 つの行に混ぜない。
@@ -119,7 +119,7 @@ erDiagram
 
 ### 2.4 `replay_tickets`
 
-再生の画面だけに使う印。記録 1 つ、5 分、1 回（[ADR-0072](../../decisions/0072-replay-isolation-and-labels.md)）。
+再生の画面だけに使うトークン。記録 1 つ、5 分、1 回（[ADR-0072](../../decisions/0072-replay-isolation-and-labels.md)）。
 
 - 書き込み元：`api`。見える範囲：テナント。区分 S。
 - 保持：90 日。S1 の量：1 日 数百行（仮定）。

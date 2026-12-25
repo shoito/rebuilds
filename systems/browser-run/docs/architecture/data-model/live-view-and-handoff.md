@@ -40,7 +40,7 @@ erDiagram
 
 ### 2.1 `live_tickets`
 
-リンクの印。5 分、1 回（[ADR-0064](../../decisions/0064-live-view-ticket-redemption.md)）。
+リンクに入れるトークン。5 分、1 回（[ADR-0064](../../decisions/0064-live-view-ticket-redemption.md)）。
 
 - 書き込み元：`api`（`live-view` は内部エンドポイントで依頼する）。見える範囲：テナント。区分 S。
 - 保持：90 日。S1 の量：1 日 数千行（仮定）。
@@ -49,7 +49,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `ticket_id` | `uuid` | NOT NULL | 主キー |
-| `ticket_hash` | `bytea` | NOT NULL | 256 ビットの印のハッシュ。全体で一意。印そのものは持たない |
+| `ticket_hash` | `bytea` | NOT NULL | 256 ビットのトークンのハッシュ。全体で一意。トークンそのものは持たない |
 | `session_id` | `uuid` | NOT NULL | |
 | `audience_user_id` | `uuid` | NULL | NULL は、同じテナントの権限のある人 |
 | `allow_anonymous` | `boolean` | NOT NULL | サインインなし（P4）。真なら `permission = 'view'` だけ |

@@ -234,7 +234,7 @@
 | browser-run | [ADR-0080](../systems/browser-run/docs/decisions/0080-restricted-keys-with-ceilings.md) | API キーは範囲と上限付きの 1 種類にし、キーの上限を超える貸し出しをさせない | 2026-12-23 |
 | browser-run | [ADR-0081](../systems/browser-run/docs/decisions/0081-session-connect-token.md) | つなぐ資格情報は 1 つのセッションだけの署名付きのトークンにし、DB なしで確認する | 2026-12-23 |
 | browser-run | [ADR-0082](../systems/browser-run/docs/decisions/0082-audit-before-granting.md) | 監査は許す部品が許す前に書き、止める操作では後から書く | 2026-12-23 |
-| browser-run | [ADR-0083](../systems/browser-run/docs/decisions/0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証は 1 年、使い終わった印は 90 日で消す | 2026-12-23 |
+| browser-run | [ADR-0083](../systems/browser-run/docs/decisions/0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証拠は 1 年、使い終わったものは 90 日で消す | 2026-12-23 |
 | browser-run | [ADR-0084](../systems/browser-run/docs/decisions/0084-usage-records-from-cumulative-heartbeats.md) | 使用量の行を累計のハートビートから組み立て、終わった日に入れる | 2026-12-23 |
 | browser-run | [ADR-0085](../systems/browser-run/docs/decisions/0085-usage-close-reconciliation-and-corrections.md) | 使用量は 2 つの物差しで照合してから締め、後の訂正は減らす向きだけにする | 2026-12-23 |
 | browser-run | [ADR-0086](../systems/browser-run/docs/decisions/0086-price-structure-hours-and-contracted-concurrency.md) | 価格体系は、ブラウザ時間の従量と、契約した同時実行数にする | 2026-12-23 |

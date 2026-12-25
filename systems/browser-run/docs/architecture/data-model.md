@@ -18,7 +18,7 @@
 | [hosts-and-guests.md](data-model/hosts-and-guests.md) | ホスト、証明書、イメージ、世代、修正の時計、地域の番号 | 7 |
 | [egress-and-policies.md](data-model/egress-and-policies.md) | 許可リスト、署名した方針、10 分の許可 | 3 |
 | [agents-and-quick-actions.md](data-model/agents-and-quick-actions.md) | 接続の設定、承認、1 回だけの操作 | 4 |
-| [live-view-and-handoff.md](data-model/live-view-and-handoff.md) | リンクの印、見る人、引き渡し | 3 |
+| [live-view-and-handoff.md](data-model/live-view-and-handoff.md) | リンクのトークン、見る人、引き渡し | 3 |
 | [secrets-vault.md](data-model/secrets-vault.md) | `vault-prod` のシークレットと署名鍵 | 7 |
 | [recordings.md](data-model/recordings.md) | 記録の台帳と、S3 の内部構造 | 4 |
 | [files.md](data-model/files.md) | ファイルの台帳 | 4 |
@@ -151,7 +151,7 @@
 | --- | --- | --- |
 | UUIDv7 | `uuid` | ほとんどの行。列名は `<もの>_id` にし、`id` とだけ書かない |
 | 外部に公開する ID | `ses_`・`job_`・`file:` などの接頭辞 ＋ ID | API と画面。資格情報ではない |
-| 乱数 | 256 ビット | リンクと再生の印、Cookie。DB にはハッシュだけを置く |
+| 乱数 | 256 ビット | リンクと再生のトークン、Cookie。DB にはハッシュだけを置く |
 | 連番 | `integer`・`bigint` | `policy_seq`（セッションごと）、`record_seq`（記録ごと）、監査の `seq`（テナントごと）、`region_epoch`、`connect_epoch`、`control_epoch`、`lease_epoch` |
 | コンテンツハッシュ | `bytea`（32） | `sha256`、`image_digest`、`target_hash`、監査の `hash` |
 
@@ -197,7 +197,7 @@ CREATE POLICY tenant_isolation ON <t>
 | 記号 | 区分 | 置いてよい場所 | 作り手のエージェント |
 | --- | --- | --- | --- |
 | K | 鍵マテリアル | KMS。表には、ラップした鍵と ARN だけ | 読めない |
-| S | テナントのシークレットと、そのヘッダー・印 | `vault-prod`。`prod` ではハッシュか暗号文 | 読めない |
+| S | テナントのシークレットと、そのヘッダー・トークン | `vault-prod`。`prod` ではハッシュか暗号文 | 読めない |
 | T | ページの中身、URL、記録の中身、ファイル | S3（記録・ファイルごとの鍵）、`crawl_*` | 読めない |
 | P | 個人データ（氏名、メール、申し出た人の連絡先） | 列の暗号 | 読めない |
 | B | 使用量と請求 | Aurora | 合計だけ |

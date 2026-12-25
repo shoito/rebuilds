@@ -69,7 +69,7 @@ Browser Run の再構築に関する決定。リポジトリ共通の決定は [
 | [0080](0080-restricted-keys-with-ceilings.md) | API キーは範囲と上限付きの 1 種類にし、キーの上限を超える貸し出しをさせない | proposed |
 | [0081](0081-session-connect-token.md) | つなぐ資格情報は 1 つのセッションだけの署名付きのトークンにし、DB なしで確認する | proposed |
 | [0082](0082-audit-before-granting.md) | 監査は許す部品が許す前に書き、止める操作では後から書く | proposed |
-| [0083](0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証は 1 年、使い終わった印は 90 日で消す | proposed |
+| [0083](0083-row-retention-where-undecided.md) | 期間の決まっていない行は、証拠は 1 年、使い終わったものは 90 日で消す | proposed |
 | [0084](0084-usage-records-from-cumulative-heartbeats.md) | 使用量の行を累計のハートビートから組み立て、終わった日に入れる | proposed |
 | [0085](0085-usage-close-reconciliation-and-corrections.md) | 使用量は 2 つの物差しで照合してから締め、後の訂正は減らす向きだけにする | proposed |
 | [0086](0086-price-structure-hours-and-contracted-concurrency.md) | 価格体系は、ブラウザ時間の従量と、契約した同時実行数にする | proposed |

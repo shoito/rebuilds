@@ -134,7 +134,7 @@
 ### 新しく決めたこと
 
 - [ADR-0028](../decisions/0028-session-keyed-partitions-and-durable-idempotency.md)：台帳を `session_id` の範囲で日ごとに分け、冪等キーを枠と同じトランザクションで書く。
-- [ADR-0083](../decisions/0083-row-retention-where-undecided.md)：期間の決まっていなかった行の保持。証は 1 年、使い終わった印は 90 日。L5・L8・L9 の後に確定する。
+- [ADR-0083](../decisions/0083-row-retention-where-undecided.md)：期間の決まっていなかった行の保持。証拠は 1 年、使い終わったものは 90 日。L5・L8・L9 の後に確定する。
 - `tenant_slots` の `used <= cap` の制約を外した。契約を減らした時に、走っている数が上限を超えるためである。
 
 ### 持ち越し

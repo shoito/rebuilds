@@ -181,7 +181,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `invitation_id` | `uuid` | NOT NULL | 主キー |
 | `email_hash` | `bytea` | NOT NULL | 鍵付きのハッシュ |
-| `token_hash` | `bytea` | NOT NULL | 印のハッシュ。印そのものは持たない |
+| `token_hash` | `bytea` | NOT NULL | トークンのハッシュ。トークンそのものは持たない |
 | `role` | `text` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | `CHECK (expires_at <= created_at + interval '7 days')` |
 | `created_at` | `timestamptz` | NOT NULL | |
