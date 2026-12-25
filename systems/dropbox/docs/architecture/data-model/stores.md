@@ -53,7 +53,6 @@ ER 図は持たない（表ではないため）。表との結び付きは各�
 | `rl:link_ip:<ip>`、`rl:link_miss:<ip>`、`rl:link:<link_id>`、`rl:link_pw:<link_id>:<ip>`、`rl:link_pw:<link_id>`、`rl:link_create:<account_id>` | 時刻のウィンドウ付きの数 | 1 分〜1 日 | 共有リンクの悪用の対策（[shared-links.md](../shared-links.md) の 9 節の値） | `link`・`api` | [ADR-0028](../../decisions/0028-shared-link-abuse-controls.md)（名前はこの文書） |
 | `lbw:<link_id>:<yyyymmdd>` | 数 | 2 日 | リンクの 1 日の帯域（バイト） | `link` → 日次で `link_bandwidth_daily` | 同上 |
 | `pol:<tenant_id>` | 文字列 | 60 秒 | `team_policies` のコピー（Link の解決のたびの評価） | `link`・`api` | [shared-links.md](../shared-links.md) の 6 節（名前はこの文書） |
-| `appok:<tenant_id>:<app_id>` | 文字列 | 60 秒 | `team_app_policies` と認可のコピー（Webhook の送る前の確認） | `webhook-sender` | [ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)（名前はこの文書） |
 | `tok:<token_hash>` | 文字列 | 30 秒 | トークンの検証結果 `{account_id, device_id?, app_id?, scopes, root_ns?, auth_epoch}` | `auth` → 全サービス | [accounts-and-teams.md](../accounts-and-teams.md) の 5.4 節（名前はこの文書） |
 | `revoked:token:<token_hash>`、`revoked:device:<device_id>`、`revoked:account:<account_id>:<auth_epoch>` | 文字列 | 30 日 | 取り消しの一覧（DB にもある） | `auth` → 全サービス | 同上 |
 | `revoked` | pub/sub | — | `{"k":"token"\|"device"\|"account","id":"…"}`（Notify は 5 秒以内に切る） | `auth` → 全サービス | 同上 |
@@ -72,7 +71,7 @@ Relay が `outbox` の行を読み、`topic` ごとに送る（[journal-and-curs
 | `revision_created` | `{ns_id, rev_id, node_id, size, mime_hint, fulltext}` | SQS `preview-jobs`（先に作る対象だけ）、`text-extract-jobs`（`fulltext` が真）、`scan-jobs`（`content_scan_policy` が `all_uploads`） | `preview-orchestrator`、`content-scanner` の orchestrator | `preview_entries`・`extracted_texts` の主キー |
 | `commit_summary` | `{ns_id, device_id, actor_id, committed_at, counts: {update, delete, rename, rename_ext_changed}, new_ext: {ext: n}}` | SQS `mass-change` | `mass-change-detector` | `outbox_id` |
 | `access_changed` | `{kind: grant\|revoke\|policy\|app_block, account_ids?, tenant_id?, ns_id?}` | Valkey `revoked`、SQS `access-changes` | Notify（購読の解除）、`auth`（アプリのトークンの無効化） | `outbox_id` |
-| `link_access` | `{ns_id, link_id, at, kind, result, actor_id?, client_ip?, ua_class, reason_code?}` | SQS `link-access` | `activity` の Worker（`link_access_events`、Firehose） | `link_access_events.id` |
+| `link_access` | `{ns_id, link_id, at, kind, result, actor_id?, client_ip?, ua_class, reason_code?}` | SQS `link-access` | `activity-exporter`（`link_access_events`、Firehose） | `link_access_events.id` |
 | `content_access` | `{ns_id, rev_id, node_id, op: download\|preview, actor_id, device_id?, via}` | Firehose（`activity_events`） | — | `outbox_id` |
 | `notification` | `{recipient_account_id, recipient_tenant_id, type, ref_kind, ref_id, ref_tenant_id, params}` | SQS `notify-events` | `notifier`（`notification_events`、プッシュ） | `outbox_id` |
 | `mail` | `{template, recipient_account_id \| recipient_email_ref, params}` | SQS `mailer` | `mailer` | `outbox_id` |
@@ -91,9 +90,12 @@ Relay を通らないキュー：
 | `scan-jobs` | orchestrator | 同上の形（出力は判定と `verified_sha256`） | `content-scanner`（sandbox） | [ADR-0046](../../decisions/0046-content-scanning-framework.md) |
 | `sandbox-results` | sandbox のタスク | `{job_id, state, reason_code?, output: {size, sha256}?, verified_sha256?, verdict?}` | `preview-orchestrator`、scan の orchestrator | [ADR-0032](../../decisions/0032-sandboxed-preview-pipeline.md) |
 | `export-results` | `export-builder` | `{tenant_id, export_id, state, reason?, size?}` | `api`（`export_jobs`） | [ADR-0054](../../decisions/0054-server-assembled-downloads.md) |
+| `webhook-send` | `webhook-fanout`、`auth`（`challenge`） | `{delivery_id, kind, url, headers?, body?, challenge?, expires_at}`。見えない時間 30 秒 | `webhook-sender`（egress） | [api-and-webhooks.md](../api-and-webhooks.md) の 9.4 節 |
+| `webhook-results` | `webhook-sender` | `{delivery_id, outcome: ok\|failed\|expired, status?, error?, retry_after?}`。応答の本文は入れない | `webhook-fanout` | 同上 |
+| `mobile-push` | `notifier` | `{tenant_id, account_id, event_id, type}` | `mobile-push` | [ADR-0037](../../decisions/0037-mobile-offline-files-and-content-free-push.md)（`release.mobile-push` の裏） |
 
 - ジョブの本文に名前・パスを入れない。形式の判定は `mime_hint` と先頭のバイトで行う。
-- 新しいキューの名前（`mass-change`、`access-changes`、`link-access`、`notify-events`、`mailer`、`membership-copy`、`webhook-fanout`、`activity-export`）はこの文書で決めた。
+- 新しいキューの名前（`mass-change`、`access-changes`、`link-access`、`notify-events`、`mailer`、`membership-copy`、`webhook-fanout`、`activity-export`、`webhook-send`、`webhook-results`、`mobile-push`）はこの文書で決めた。
 
 ## 4. 合図とプッシュ
 

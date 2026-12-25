@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `shared_links` | 名前空間の表 | `api`（リンク作成の関数。`link_tokens` と同じトランザクション）、方針変更の Worker、`abuse_ops`（`suspended`・`removed`） |
 | `link_tokens` | `public`、RLS の外 | 同上 |
-| `link_access_events` | 名前空間の表、日単位のパーティション | `activity` の Worker（outbox の `link_access` から） |
+| `link_access_events` | 名前空間の表、日単位のパーティション | `activity-exporter`（outbox の `link_access` から） |
 | `link_bandwidth_daily` | テナントの表 | `link`（Valkey の数を日次でコピーする） |
 | `abuse_reports` | `public`、RLS の外 | `abuse_ops` |
 

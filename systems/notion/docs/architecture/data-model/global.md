@@ -89,12 +89,14 @@ erDiagram
     text code_hash PK "SHA-256"
     text kind "integration または mcp"
     uuid workspace_id "対象"
+    uuid grant_id "MCP の同意"
     timestamptz expires_at "10 分"
   }
   mcp_tokens {
     uuid id PK "UUIDv7"
     uuid account_id FK "委任した人"
     uuid workspace_id "対象"
+    uuid grant_id "発行した同意"
     text access_token_hash UK "SHA-256"
     text refresh_token_hash UK "SHA-256"
   }
@@ -464,13 +466,14 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `workspace_id` | uuid | NO | | 対象のワークスペース |
 | `member_id` | uuid | NO | | 認可した人のメンバー |
 | `installation_id` | uuid | YES | | `kind = integration` のとき、シャードの `integration_installations.id` |
+| `grant_id` | uuid | YES | | `kind = mcp` のとき、シャードの `mcp_grants.id`。外部キーは張らない |
 | `scopes` | text[] | NO | `'{}'` | MCP のスコープ |
 | `redirect_uri` | text | NO | | |
 | `code_challenge` | text | NO | | PKCE（S256） |
 | `expires_at` | timestamptz | NO | | 発行から 10 分 |
 | `consumed_at` | timestamptz | YES | | 使った日時 |
 
-- PK `(code_hash)`。FK `account_id` → `accounts(id)`。CHECK `kind IN ('integration','mcp')`、`(kind = 'integration') = (installation_id IS NOT NULL)`。
+- PK `(code_hash)`。FK `account_id` → `accounts(id)`。CHECK `kind IN ('integration','mcp')`、`(kind = 'integration') = (installation_id IS NOT NULL)`、`(kind = 'mcp') = (grant_id IS NOT NULL)`。
 - 索引 `(expires_at)`：期限切れの掃除。
 
 ## mcp_tokens
@@ -487,7 +490,8 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `workspace_id` | uuid | NO | | 対象のワークスペース |
 | `member_id` | uuid | NO | | 委任した人のメンバー |
 | `client_id` | text | NO | | CIMD の URL |
-| `scopes` | text[] | NO | | `content:read` など |
+| `grant_id` | uuid | NO | | どの同意で発行したか（シャードの `mcp_grants.id`）。更新しても変えない。外部キーは張らない |
+| `scopes` | text[] | NO | | `content:read` など。使えるのは、現在の同意にもあるものだけ |
 | `access_token_hash` | text | NO | | SHA-256 |
 | `access_expires_at` | timestamptz | NO | | |
 | `refresh_token_hash` | text | NO | | SHA-256 |
@@ -500,7 +504,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 - PK `(id)`。FK `account_id` → `accounts(id)`、`workspace_id` → `workspaces(id)`。UK `(access_token_hash)`、`(refresh_token_hash)`。CHECK `used_at IS NULL OR response_encrypted IS NULL`。
 - 入れ替える側も取り消す側も、先に `accounts` の行を `FOR NO KEY UPDATE` でロックする（同 3.1 節）。
-- 索引 `(account_id, workspace_id, client_id)`：同意の取り消しで、そのクライアントのトークンを一括で取り消す。
+- 索引 `(grant_id)`：同意の取り消しで、その同意のトークンをすべて失効させる。`(account_id)`：ログインを止めた時に、その人のトークンをすべて失効させる（[security.md](../security.md) の 7.1 節）。
 
 ## account_notification_settings
 

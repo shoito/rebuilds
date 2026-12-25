@@ -4,10 +4,10 @@
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `oauth_apps` | `public`、RLS の外 | 開発者の画面（`auth`）、`webhook-sender`（`webhook_state`） |
-| `oauth_grants`・`oauth_tokens`・`oauth_codes` | `public`、RLS の外 | `auth`（OAuth の認可サーバー）。`oauth_grants` の `hook_*` の 2 列だけは `webhook-fanout`・`webhook-sender` |
+| `oauth_apps` | `public`、RLS の外 | 開発者の画面（`auth`）、`webhook-fanout`（`webhook_state` と `webhook_failing_since`） |
+| `oauth_grants`・`oauth_tokens`・`oauth_codes` | `public`、RLS の外 | `auth`（OAuth の認可サーバー）。`oauth_grants` の `hook_*` の 4 列だけは `webhook-fanout` |
 | `team_app_policies` | テナントの表 | 管理の API |
-| `webhook_deliveries` | `public`、RLS の外 | `webhook-sender` |
+| `webhook_deliveries` | `public`、RLS の外 | `webhook-fanout`、`auth`（`challenge` の依頼と、URL を変えた時に閉じる） |
 | `export_jobs` | テナントの表 | `api`・`link`（作成）、`api`（`export-results` を受けて状態） |
 
 `oauth_*` の表は名前・パスを持たない。`app_subscriptions` の表は作らず、`oauth_grants` と `oauth_apps` の Webhook の状態から引く。
@@ -59,6 +59,8 @@ erDiagram
         uuid app_folder_ns_id
         bigint hook_seq
         bigint hook_sent_seq
+        bigint hook_sending_seq
+        uuid hook_delivery_id
         timestamptz created_at
         timestamptz revoked_at
     }
@@ -88,10 +90,12 @@ erDiagram
     }
     webhook_deliveries {
         uuid delivery_id PK
+        text kind "notify challenge"
         uuid app_id FK
         integer account_count
         integer attempts
         text result
+        timestamptz expires_at
         timestamptz created_at
     }
     export_jobs {
@@ -155,9 +159,12 @@ erDiagram
 | `revoked_at` | `timestamptz` | NULL | — | 取り消しで、すべてのトークンを無効にし、Webhook の対象から外す |
 | `hook_seq` | `bigint` | NOT NULL | `0` | このアカウントに変更があるたびに 1 上げる（1 秒のウィンドウ。Webhook を持つアプリだけ） |
 | `hook_sent_seq` | `bigint` | NOT NULL | `0` | アプリに通知し終えた `hook_seq`。小さい間は「未送」 |
+| `hook_sending_seq` | `bigint` | NULL | — | 途中の依頼に入れた時の `hook_seq`。2xx が返ったら、`hook_sent_seq` をここまで進める |
+| `hook_delivery_id` | `uuid` | NULL | — | 途中の依頼（`webhook_deliveries.delivery_id`）。依頼が終わったら、上の列と一緒に空に戻す |
 
 - キー：PK `(account_id, app_id)`。FK `app_id` → `oauth_apps`。
-- 索引：`(app_id, account_id) WHERE revoked_at IS NULL` — Webhook の扇（名前空間を読める主体 ∩ Webhook を持つアプリの認可）。`(app_id, account_id) WHERE hook_seq > hook_sent_seq` — 未送のアカウント。
+- 索引：`(app_id, account_id) WHERE revoked_at IS NULL` — Webhook の扇（名前空間を読める主体 ∩ Webhook を持つアプリの認可）。`(app_id, account_id) WHERE hook_seq > hook_sent_seq` — 未送のアカウント。`(hook_delivery_id) WHERE hook_delivery_id IS NOT NULL` — 結果の反映。
+- CHECK：`(hook_sending_seq IS NULL) = (hook_delivery_id IS NULL)`。
 - 保持：取り消しから 1 年（この文書で決めた）。S1 の量：約 50 万行。
 
 ### 2.3 `oauth_tokens`
@@ -217,27 +224,38 @@ erDiagram
 
 - キー：PK `(tenant_id, app_id)`。
 - `block` にしたら、同じトランザクションで outbox に `access_changed` を書き、`auth` がそのテナントのメンバーの、そのアプリのトークンを無効にする。
-- RLS：テナント。Webhook の送る前の確認は 60 秒のキャッシュ（Valkey）。S1 の量：約 1 万行。
+- RLS：テナント。Webhook の依頼を作る時の確認は、`webhook_accounts()` が、止めているかどうかだけを返す（[data-model.md](../data-model.md) の 3.3 節の X6）。S1 の量：約 1 万行。
 
 ### 2.6 `webhook_deliveries`
 
-Webhook の送信の記録（[ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)）。本文のアカウントの一覧は持たない（数だけ）。
+Webhook の送信の依頼と記録（[ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)、[api-and-webhooks.md](../api-and-webhooks.md) の 9.4 節）。1 回の送信に 1 行で、再試行も別の行にする。本文のアカウントの一覧は持たない（数だけ）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `delivery_id` | `uuid` | NOT NULL | `uuidv7()` | `<Brand>-Delivery-Id` |
+| `kind` | `text` | NOT NULL | `'notify'` | `notify`・`challenge` |
 | `app_id` | `uuid` | NOT NULL | — | |
-| `account_count` | `integer` | NOT NULL | — | 1,000 まで |
-| `attempts` | `smallint` | NOT NULL | `0` | |
-| `result` | `text` | NOT NULL | `'pending'` | `pending`・`delivered`・`retrying`・`dropped` |
+| `account_count` | `integer` | NOT NULL | — | 1,000 まで。`challenge` は 0 |
+| `attempts` | `smallint` | NOT NULL | `0` | 続けて失敗した回数 |
+| `result` | `text` | NOT NULL | `'pending'` | 下の表 |
 | `last_status` | `smallint` | NULL | — | 最後の HTTP の状態（接続の失敗は NULL） |
-| `last_error` | `text` | NULL | — | `timeout`・`connect`・`redirect`・`private_address`・`tls` |
+| `last_error` | `text` | NULL | — | `timeout`・`connect`・`redirect`・`private_address`・`tls`・`challenge_mismatch`・`expired`（期限切れ）・`no_result`（結果が来ない） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
+| `expires_at` | `timestamptz` | NOT NULL | `now() + 50 s` | 過ぎたら送らない |
 | `next_attempt_at` | `timestamptz` | NULL | — | 10 秒、30 秒、2 分、10 分、30 分、以後 1 時間（±10%） |
 | `delivered_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `delivery_id`。FK `app_id` → `oauth_apps`。
-- 索引：`(app_id, created_at)` — 開発者の画面、送信の失敗の続き。`(next_attempt_at) WHERE result = 'retrying'` — 再試行。
+| `result` | 意味 | 次に起きること |
+| --- | --- | --- |
+| `pending` | 結果を待っている | 結果を反映する。2 分たっても来なければ `dropped` にする |
+| `delivered` | 2xx が返った | 終わり |
+| `retrying` | 受け手が失敗した | `next_attempt_at` に、この行を `failed` にして、次の依頼を作る |
+| `failed` | 受け手の失敗で閉じた | 終わり |
+| `dropped` | 期限切れ、結果が来ない、URL の変更か停止で閉じた | 終わり。未送のアカウントがあれば、次の依頼を作る |
+
+- キー：PK `delivery_id`。FK `app_id` → `oauth_apps`。UK `(app_id) WHERE result IN ('pending','retrying')` — 途中の依頼はアプリごとに 1 つ。
+- 索引：`(app_id, created_at)` — 開発者の画面、送信の失敗の続き。`(next_attempt_at) WHERE result = 'retrying'` — 再試行。`(created_at) WHERE result = 'pending'` — 結果の来ない依頼。
+- `challenge` の結果は、行がまだ `pending` の時だけ反映する。値が合っていれば `webhook_state` を `enabled` にする。
 - 未送のアカウントは、`oauth_grants` の `hook_seq > hook_sent_seq` の行（2.2 節）。
 - 保持：30 日。S1 の量：約 3,000 万行。
 

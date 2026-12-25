@@ -264,7 +264,7 @@ ADR-0040。
 ### 9.1 登録
 
 - アプリの開発者の画面で、アプリごとに 1 つの URL を登録する。`https` で、公開の CA の正しい証明書、私的なアドレスに解決しないもの。
-- 登録と変更のとき、`GET <url>?challenge=<32 バイトの乱数の hex>` を送り、10 秒以内に本文でその値を返したら有効にする（本家と同じ形。3 節）。
+- 登録と変更のとき、`GET <url>?challenge=<32 バイトの乱数の hex>` を送り、10 秒以内に本文でその値を返したら有効にする（本家と同じ形。3 節）。送信は 9.4 節と同じキューで `webhook-sender` に依頼し、値の比較も `webhook-sender` が行う。1 分以内に結果が出なければ失敗と表示し、開発者にもう一度押してもらう。押し直すか URL を変えたら、前の確認の結果は使わない。
 - 署名シークレット `<brand>_whsec_…` を登録時に 1 回だけ表示する。入れ替えでは、新旧の 2 つを 24 時間並べて署名する。
 
 ### 9.2 送る中身
@@ -289,15 +289,36 @@ flowchart LR
   OB["outbox: ns_committed(ns_id, seq)"] --> F["webhook-fanout"]
   F --> R["readers(ns): ns_access の主体を展開"]
   R --> X["∩ app_subscriptions（Webhook を持ち、files.metadata.read を持つアプリの認可）"]
-  X --> P["認可の行の hook_seq を 1 上げる（1 秒窓）"]
-  P --> S["webhook-sender（egress）"]
+  X --> P["認可の行の hook_seq を 1 上げる（1 秒ごとにまとめる）"]
+  P --> S["依頼を作り、webhook-sender が送る（9.4 節）"]
 ```
 
 - `webhook-fanout` は、名前空間の変更ごとに、その名前空間を読める主体（グループを展開）と、Webhook を持つアプリの認可の共通部分を求め、その認可の行（`oauth_grants`）の `hook_seq` を 1 上げる。`hook_seq` が、アプリに通知し終えた番号（`hook_sent_seq`）より大きい行が、「未送のアカウント」である。アプリのフォルダーのアプリは、その名前空間だけを見る。
 - 同じ名前空間の変更は 1 秒のウィンドウでまとめる。
-- 送る直前に、各アカウントについて、アプリの認可が生きていること、チームの方針がアプリを止めていないことを確認する（60 秒のコピー）。外れたアカウントは除く。
+- 依頼を作る時に、各アカウントについて、アプリの認可が取り消されていないことと、チームの方針がアプリを止めていないことを、DB で確認する。外れたアカウントは除く。方針は、止めているかどうかだけを `webhook_accounts()` で引く（[data-model.md](data-model.md) の 3.3 節の X6）。方針で外れたアカウントは、`hook_sent_seq` を `hook_seq` にそろえる。そろえないと、毎秒選ばれ続ける。
 
 ### 9.4 送信と再試行
+
+`webhook-fanout` が依頼を作り、`webhook-sender` が送り、`webhook-fanout` が結果を反映する（2026-12-25 に決定）。`webhook-sender` は、利用者の決めた宛先へ接続するので、DB・Valkey・シークレットに届かない場所に置く。前は、そこから DB に結果を書き、Valkey のコピーを読むことになっていた。
+
+```mermaid
+sequenceDiagram
+    participant F as webhook-fanout
+    participant D as DB
+    participant Q as SQS
+    participant S as webhook-sender
+    participant R as 受け手
+    F->>D: 依頼の行を作り、認可の行に依頼の ID と hook_seq を書く
+    F->>Q: webhook-send（URL、署名済みの本文、期限）
+    Q->>S: 依頼
+    S->>R: POST（期限を過ぎていたら送らない）
+    R-->>S: 応答
+    S->>Q: webhook-results（依頼の ID と結果だけ）
+    Q->>F: 結果
+    F->>D: 依頼がまだ pending なら、hook_sent_seq を進める
+```
+
+アプリの Webhook の状態：
 
 ```mermaid
 stateDiagram-v2
@@ -310,8 +331,13 @@ stateDiagram-v2
     enabled --> disabled_by_developer: developer turns off
 ```
 
-- アプリごとに送信は同時に 1 本。待っている間に増えたアカウントは、次の送信（再試行を含む）に合わせる。少なくとも 1 回届ける。
-- 送る前に読んだ `hook_seq` を、2xx を受けた後に `hook_sent_seq` へ書く。送っている間に同じアカウントがまた変わると、番号が進んでいるので、もう一度送る。書く前に止まったときも、もう一度送る（受け手はカーソルで取りに来るので、重なってよい）。
+- **依頼を作る。** `webhook-fanout` が、1 つのトランザクションでアプリの行をロックし、途中の依頼がないことを確認してから、未送のアカウントを 1,000 まで選ぶ。`webhook_deliveries` に 1 行を作り、選んだ認可の行に、依頼の ID（`hook_delivery_id`）と、その時の `hook_seq`（`hook_sending_seq`）を書く。署名まで済ませ、コミットした後でキューに入れる。
+- **期限は、依頼を作ってから 50 秒にする。** `webhook-sender` は、期限を過ぎた依頼を送らない。認可と方針を確認するのは依頼を作る時だけなので、期限がないと、キューが遅れた時に、取り消された後のアカウントの ID を送ってしまう。
+- **結果は、`delivery_id` が同じで、まだ `pending` の行にだけ反映する。** 2xx なら、その依頼の認可の行の `hook_sent_seq` を `hook_sending_seq` まで進める。現在の `hook_seq` まで進めてはならない。送っている間に同じアカウントがまた変わった分が、通知されずに残る。
+- **2 分たっても結果が来なければ、行を `dropped` にして、新しい依頼を作る。** 期限切れと、結果が来なかった依頼は、受け手の失敗に数えない。数えると、こちらの障害で、正常な受け手を `disabled_failing` にしてしまう。
+- アプリごとに、途中の依頼は 1 つだけにする。待っている間に増えたアカウントは、次の依頼（再試行を含む）に合わせる。少なくとも 1 回届ける。受け手はカーソルで取りに来るので、重なってよい。
+- **送るたびに、再試行でも、新しい `delivery_id` を使う。** 再試行では本文のアカウントが増えることがある。同じ ID を使うと、ID で重複を除く受け手が、増えたアカウントを捨てる。
+- 開発者が URL を変えるか送信を止めたら、`auth` が同じトランザクションで途中の依頼を閉じる。すでにキューに入った依頼は、最長 1 分の間、前の URL に届くことがある。
 - 未送のアカウントを Valkey の集合に置くと、Valkey を失った時に通知が消え、送っている間の 2 回目の変更も消えた。
 - 再試行：10 秒、30 秒、2 分、10 分、30 分、以後 1 時間ごと（±10%）。`Retry-After` は 1 時間まで従う。
 - 24 時間失敗し続けたら `disabled_failing` にし、開発者にメールで通知する。未送のアカウントは捨てる（`hook_sent_seq` を `hook_seq` に揃える。受け手はカーソルで取れるので、中身は失われない）。
@@ -325,6 +351,7 @@ stateDiagram-v2
 | Notify が落ちる | 合図と long-poll が止まる | 端末は 60 秒ごとの確認で追いつく。long-poll は時間切れの扱いで戻る |
 | Valkey の pub/sub が落ちる | 合図が届かない | 同上。合図は失ってよい（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
 | Webhook の受け手が遅い | 送信が詰まる | アプリごとに 1 本で、他のアプリに影響しない。10 秒で切る |
+| `webhook-sender` か、そのキューが止まる | 依頼が期限切れになり、届かない | 2 分後に新しい依頼を作る。受け手の失敗には数えない。期限切れの数を監視し、増えたらチケット（9.4 節） |
 | `webhook-fanout` の遅れ | 送信が遅れる | outbox の遅れとして監視。p95 が 5 分を超えたらチケット（[runbooks](../runbooks/README.md)） |
 | リフレッシュトークンの再使用（60 秒以内の再送を除く） | 盗まれた可能性 | 系列を無効にし、利用者にメールで通知する |
 | 入れ替えの応答がアプリに届かない | アプリは前のトークンしか持たない | 60 秒以内の再送に、同じ応答を返す（7.1 節） |
@@ -335,12 +362,12 @@ stateDiagram-v2
 | 表・保存先 | 中身 | 主キー・索引 | 節 |
 | --- | --- | --- | --- |
 | `oauth_apps`（RLS の外） | アプリ、開発者のアカウント、種類（フル・アプリのフォルダー）、`redirect_uris`、許したスコープ、シークレットのハッシュ、Webhook の URL・状態・シークレット（KMS で暗号化）、状態 | `(app_id)` | 7、9 |
-| `oauth_grants`（RLS の外） | アカウント、アプリ、スコープ、`app_folder_ns_id`、作成・取り消しの時刻、Webhook の番号（`hook_seq`・`hook_sent_seq`） | `(account_id, app_id)`、`(app_id, account_id)` | 7、9 |
+| `oauth_grants`（RLS の外） | アカウント、アプリ、スコープ、`app_folder_ns_id`、作成・取り消しの時刻、Webhook の番号（`hook_seq`・`hook_sent_seq`・`hook_sending_seq`）と、途中の依頼の ID（`hook_delivery_id`） | `(account_id, app_id)`、`(app_id, account_id)` | 7、9 |
 | `oauth_tokens`（RLS の外） | トークンのハッシュ、種類（`at`・`rt`）、系列、期限、使った時刻、取り消し | `(token_hash)`、`(grant_family_id)` | 7.1 |
 | `oauth_codes` | コードのハッシュ、PKCE の `code_challenge`、期限 | `(code_hash)` | 7.1 |
 | `team_app_policies`（テナントの表） | アプリごとの許す・止める | `(tenant_id, app_id)` | 7.3 |
 | `namespaces` に追加する列 | `app_folder`（boolean）、`app_id` | — | 7.3 |
-| `webhook_deliveries`（RLS の外） | `delivery_id`、アプリ、アカウントの数、試行数、結果、時刻。30 日で消す | `(app_id, created_at)` | 9.4 |
+| `webhook_deliveries`（RLS の外） | `delivery_id`、種類（通知・`challenge`）、アプリ、アカウントの数、試行数、結果、期限、時刻。30 日で消す | `(app_id, created_at)`、途中の依頼はアプリごとに 1 つ | 9.1、9.4 |
 | Valkey | レート制限のバケット、long-poll と WebSocket の購読 | — | 5、6、8 |
 
 - `oauth_*` の表は名前・パスを持たない。`app_subscriptions` は `oauth_grants` と `oauth_apps` の Webhook の状態から引く（別の表にしない）。
@@ -351,18 +378,18 @@ stateDiagram-v2
 
 - **DT-API-001（書き込みの方式）**：4.4 節の 3 方式 × 現在の状態（ない・同じ `rev`・違う `rev`・削除済み・読めない）。
 - **DT-API-002（スコープ）**：4.2 節の呼び出し × スコープ × アプリの種類。
-- **DT-HOOK-001（送信の結果）**：9.4 節の応答の種類 × 経過時間 → 状態。
+- **DT-HOOK-001（送信の結果）**：9.4 節の応答の種類（期限切れ、結果が来ない場合を含む）× 経過時間 → 状態。
 
 プロパティベーステスト：
 
 - **PROP-API-001（条件のない書き込みがない）**：API の定義のすべての書き込みの呼び出しが、`files/commit` の条件付きの操作に直る（[ADR-0006](../decisions/0006-sync-conflict-model.md) の Confirmation）。
 - **PROP-API-002（カーソル）**：任意の書き込みの列と任意の時点のカーソルで、`continue` を順に適用した結果が全件の取り直しと一致する（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md) の性質を公開 API の形で確認する）。
 - **PROP-API-003（アプリのフォルダー）**：アプリのフォルダーのトークンで、どの呼び出しも、その名前空間外の名前・中身・有無を返さない。
-- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列（送っている間の変更を含む）、受け手の失敗、`webhook-sender` の停止の列で、24 時間以内に回復した受け手は、変更のあった各アカウントを少なくとも 1 回受ける。
+- **PROP-HOOK-001（取りこぼさない）**：任意の変更の列（送っている間の変更を含む）、受け手の失敗、`webhook-fanout` と `webhook-sender` の停止、キューの遅れと重複の列で、24 時間以内に回復した受け手は、変更のあった各アカウントを少なくとも 1 回受ける。受け手が一度も失敗していなければ、`disabled_failing` にならない。
 - **PROP-HOOK-002（署名）**：本文か `t` を 1 ビット変えると、署名の検査が失敗する。
-- **PROP-HOOK-003（漏れなし）**：送る本文に、アカウントの ID 以外の識別（名前、パス、名前空間の ID）が含まれない。認可を取り消したアカウントは、取り消しの 60 秒後から含まれない。
+- **PROP-HOOK-003（漏れなし）**：送る本文に、アカウントの ID 以外の識別（名前、パス、名前空間の ID）が含まれない。認可を取り消したアカウントは、キューが遅れても、取り消しの 60 秒後から含まれない。
 
-結合テスト：PKCE の検査（`plain` を拒否する）、リフレッシュトークンの再使用での系列の無効化、60 秒以内の再送に同じ応答を返すこと（同時の 2 つと、間の取り消しを含む）、レート制限の各バケット（仮想時計）、Webhook の SSRF の宛先、証明書の検査、`challenge`。
+結合テスト：PKCE の検査（`plain` を拒否する）、リフレッシュトークンの再使用での系列の無効化、60 秒以内の再送に同じ応答を返すこと（同時の 2 つと、間の取り消しを含む）、レート制限の各バケット（仮想時計）、Webhook の SSRF の宛先、証明書の検査、`challenge`（確認の途中で URL を変えた場合を含む）。`webhook-sender` のタスクから、DB・Valkey・Secrets Manager・KMS に届かないこと。
 
 ## 13. Story の候補
 

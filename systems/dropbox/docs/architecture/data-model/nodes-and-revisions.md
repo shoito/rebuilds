@@ -204,7 +204,7 @@ erDiagram
   - `blocklist_external = (block_count > 1024)`、`block_count <= 2097152`、`octet_length(blocklist) = 36 * CASE WHEN blocklist_external THEN (block_count + 262143) / 262144 ELSE block_count END`
   - `content_state IN (…)`、`scan_state IS NULL OR scan_state IN (…)`
 - トリガー：`size`・`content_sha256`・`blocklist_hash`・`blocklist`・`chunker_version`・`node_id`・`created_seq` の更新を拒否する（中身は不変）。現在のリビジョン（`nodes.rev_id` が指す）の削除を拒否する（[ADR-0029](../../decisions/0029-revision-and-placement-retention.md)）。
-- 書く：`committer`（作成、`superseded_at`、消去）、`scan-results` の Worker（`scan_state`・`verified_sha256` の列だけ。`committer` のロールの関数 `set_scan_result()` を通す）、`dr-content-check`（`content_state`）。
+- 書く：`committer`（作成、`superseded_at`、消去）、`scan-results` の Worker（`scan_state`・`verified_sha256` の列だけ。`committer` のロールの関数 `set_scan_result()` を通す）、`dr-content-check`（`content_state` の列だけ。同じく `set_content_state()` を通す）。
 - 作成と同じトランザクションで、中身のブロックと一覧のブロックの、重なりのないハッシュごとに `ns_block_refs.ref_count` を 1 足す（D-26）。消去で 1 減らす。
 - RLS：名前空間の表。
 - 保持：現在のリビジョンは消さない。古いものは `superseded_at` からプランの保持期間（30・180・365 日。L6・L8）。

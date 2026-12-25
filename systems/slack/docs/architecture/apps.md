@@ -154,7 +154,7 @@ privacy_policy_url: https://deploy.example.com/privacy
 5. 承諾 → api が 1 つのトランザクションで：6.4 節の判定、app_installations の作成（または更新）、
    ボットのメンバーの作成、ボットのトークン発行、監査ログ
    → 承認が必要なら pending_approval にして止める（管理者の判断の後、メンバーにインストールをやり直してもらう）
-6. Better Auth が認可コードを発行（consentReferenceId = workspace_id）→ redirect_uri へ
+6. Better Auth が認可コードを発行（consentReferenceId = 同意の参照 ID）→ redirect_uri へ
 7. アプリのサーバー → POST https://app.<domain>/oauth/v1/token（client_secret_basic、code、code_verifier）
    → 応答：ユーザーのトークン（ユーザーのスコープがあれば）、ボットのトークン、workspace_id、installation_id、bot_member_id
 ```
@@ -162,7 +162,7 @@ privacy_policy_url: https://deploy.example.com/privacy
 - **ボットのスコープは、マニフェストから決める。** OAuth の `scope` パラメーターには、ユーザーのスコープだけを載せる。ボットのスコープをリクエストの度に変えられると、同意画面と実際の権限がずれる余地が増えるため。
 - **ボットのトークンは本システムが発行する**（`slk_bot_...`、[identity-and-access.md](identity-and-access.md) の 9 節）。Better Auth の発行するトークンはアカウント（人）に結び付くもので、アカウントを持たないボットに合わないため。ボットのトークンの平文は、5 で作って短時間（10 分）だけ暗号化して置き、7 の応答で 1 回だけ渡して消す。
   - 7 の応答に項目を加える方法は、Better Auth の `customTokenResponseFields` を候補にする（トークンの作成前に呼ばれ、例外を投げれば何も発行されないと文書にある）。このコールバックは非同期でよく（`Awaitable`）、認可コードの交換では同意の `referenceId` を含む検証の値を受け取る（[oauth-provider の文書](https://www.better-auth.com/docs/plugins/oauth-provider)、2026-09-26 に確認）。ただし、ここで一時的な値を読み出して消してよいか（呼ばれた後にトークンの作成が失敗したら、値だけが消える）は、文書に書かれておらず **未検証**。E12 の着手前に PoC で、失敗の経路（コードの二重使用、DB の失敗）での動きを確認する。消してよいと言えなければ、`/oauth/v1/token` を本システムのハンドラでラップし、Better Auth の応答が成功したときだけ項目を追加して値を消す。
-- 5 の選択したワークスペースは、セッション ID をキーにした短命の行に置き、`consentReferenceId`（`{ user, session, scopes }` を受け取る非同期の関数。organization プラグインには依らない）で引いて返す（[public-api.md](public-api.md) の 4.1 節、2026-09-26 に確認）。
+- 3 で選んだワークスペースと同意の参照 ID は、セッション ID をキーにした短命の行に置き、`consentReferenceId`（`{ user, session, scopes }` を受け取る非同期の関数。organization プラグインには依らない）で引いて、参照 ID を返す（[public-api.md](public-api.md) の 4.1・4.2 節、2026-09-26 に確認）。
 - **再インストール**（同じワークスペースにすでにあるアプリ）は、同じインストールとボットのメンバーを使い続け、ボットのトークンを新しく発行する。旧いトークンは 5.3 節の重なりの期間の後に失効させる。
 - ユーザーのスコープだけの追加の認可（すでにインストールされたアプリに、別のメンバーが自分のトークンを与える）も同じ流れで、5 ではインストールを作らず `app_user_authorizations` だけを作る。
 
@@ -574,7 +574,7 @@ type InputElement = Element | { type: "plain_text_input"; action_id: string; mul
 
 | 対象 | 扱い |
 | --- | --- |
-| ボットのトークン、ユーザーのトークン（そのアプリのもの） | すべて失効。Better Auth の同意も取り消す |
+| ボットのトークン、ユーザーのトークン（そのアプリのもの） | すべて失効。Better Auth の同意も、[public-api.md](public-api.md) の 4.2 節の手順で取り消す |
 | ボットのメンバー | 無効化。全チャンネルから外す（5.2 節） |
 | ボットの過去の投稿・ファイル | ワークスペースのデータとして残す（[ADR-0019](../decisions/0019-data-retention-and-deletion.md)）。削除は保持ポリシーと管理者の削除に従う |
 | `ui_blocks` を持つ過去の投稿 | 残す。ボタンなどの操作は「アプリが入っていません」と表示して無効にする |

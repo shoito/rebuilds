@@ -116,27 +116,30 @@ CREATE POLICY ns_scope ON <t>
 
 | 種類 | 表 | 読むロール |
 | --- | --- | --- |
-| アカウントとログイン（`auth`） | `accounts`、`account_emails`、`web_sessions`、`external_identities`、`verifications`、`passkeys`、`devices`、`device_credentials`、`device_wipe_reports`、`push_tokens` | `auth`（`api`・`notify`・`link` はトークンの検証の関数だけ） |
-| 登録簿 | `tenants`、`ns_directory`、`ns_access`、`link_tokens` | `auth`・`access`・`link`・`relay` |
+| アカウントとログイン（`auth`） | `accounts`、`account_emails`、`web_sessions`、`external_identities`、`verifications`、`passkeys`、`devices`、`device_credentials`、`device_wipe_reports`、`push_tokens` | `auth`（`api`・`notify`・`link` はトークンの検証の関数だけ、`mailer`・`mobile_push` は宛先の関数だけ） |
+| 登録簿 | `tenants`、`ns_directory`、`ns_access`、`link_tokens` | `auth`・`access`・`link`・`relay`、`webhook`（`ns_directory`・`ns_access` だけ） |
 | 公開 API | `oauth_apps`、`oauth_grants`、`oauth_tokens`、`oauth_codes`、`webhook_deliveries` | `auth`（OAuth）、`webhook` |
 | 運用 | `abuse_reports`、`plan_features`、`retention_policies` | `abuse_ops`、全ロール（`plan_features`・`retention_policies` は読むだけ） |
 | 保守（`maint`） | `platform_state`、`platform_audit_events`、`audit_chain_heads`、`tenant_purge_jobs`、`delivery_samples`、`slo_minutely`、`integrity_audit_runs`、`tenant_directory`（S2） | `maint`・`slo`・`auditor` |
 
-**テナントをまたぐ経路**（X1〜X5。[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）。それぞれ専用の DB のロールと関数を通す。
+**テナントをまたぐ経路**（X1〜X6。[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）。それぞれ専用の DB のロールと関数を通す。
 
 | 経路 | 中身 | DB のロール・関数 | 触れる表 |
 | --- | --- | --- | --- |
 | X1 | 重複排除のコピー：読める他のテナントの名前空間のブロックを、書き込み先のテナントへ S3 の中でコピーする | `x1_copy`。元のテナントの `ns_block_refs` を `app.ns_ids` の中で読み、先のテナントのコンテキストで `blocks` を書く | `ns_block_refs`、`blocks` |
 | X2 | 共有リンクの解決 | `link`。`link_resolve(token_hash)` が `link_tokens` から `(tenant_id, ns_id, link_id)` を返し、その名前空間の文脈で読む。通報で止めているかは、`node_link_stopped(node_id)` が、はい・いいえだけを返す | `link_tokens`、`shared_links`、`nodes`、`revisions`、`abuse_reports` |
-| X3 | システムの作業（GC、照合、容量の集計、保持期限、テナントの消去、通知の行の作成） | `gc`・`lifecycle`・`quota`・`scrubber`・`purge`・`notifier`。テナントを 1 つずつ `app.tenant_id` に設定し、名前空間は `app.ns_ids` に 1,000 ずつ入れる | 各表 |
+| X3 | システムの作業（GC、照合、容量の集計、保持期限、テナントの消去、通知の行の作成、DR の後の中身の確認） | `gc`・`lifecycle`・`quota`・`scrubber`・`purge`・`notifier`・`dr_check`。テナントを 1 つずつ `app.tenant_id` に設定し、名前空間は `app.ns_ids` に 1,000 ずつ入れる | 各表 |
 | X4 | Relay の outbox の読み出し、SLI の集計 | `relay`（`outbox` の `SELECT` と `sent_at` の `UPDATE` だけ、`BYPASSRLS`）、`slo` | `outbox`、`ns_journal`（集計の読み取りだけ）、`maint.*` |
 | X5 | 共有の参加と退出の反映 | `access`。外したメンバーのルートに `unmount` を書く。参加は招かれた人のテナントのコンテキストで、招待を `ns_invite_resolve()` で引く（D-21） | `ns_grants`、`ns_access`、`ns_invites`、`nodes`、`ns_journal` |
+| X6 | Webhook の依頼を作る時の確認 | `webhook`。`webhook_accounts(app_id, account_ids)` が、`(account_id, tenant_id, app_blocked)` だけを返す | `accounts`、`team_app_policies` |
 
 - ログインの入口でメールアドレスのドメインからチームを引く処理は、ADR-0004 の「メールアドレスからアカウントの解決」に含め、`auth_resolve_domain()` だけで行う（D-20）。
 - **上の関数の所有者は、どれも専用ロール `tenant_resolver` にする**（3.4 節）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。テナントを決める前に RLS のある表を引く `auth_resolve_domain()`（`team_domains`・`team_sso_configs`）と、招いた側の表を引く `ns_invite_resolve()`（`ns_invites`・`nodes`）は、エラーになるか、0 行になる（ローカルの PostgreSQL 17 で確認した）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を、`app.tenant_id` も `app.ns_ids` もない接続から 1 つずつ呼び、決まった列の行が返ることを確認する。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る。
 - **関数の作り方**：`SECURITY DEFINER` の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使うロールだけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて下の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
-  - `link_resolve()`・`node_link_stopped()` は `link`、`ns_invite_resolve()` は `access`、`auth_resolve_domain()` は `auth`、`begin_tenant_purge()` は `purge`、`auth_verify_token()` は `api` と `link`、`set_scan_result()` は `preview`。
+  - `link_resolve()`・`node_link_stopped()` は `link`、`ns_invite_resolve()` は `access`、`auth_resolve_domain()` は `auth`、`begin_tenant_purge()` は `purge`、`auth_verify_token()` は `api` と `link`、`set_scan_result()` は `preview`、`webhook_accounts()` は `webhook`、`auth_mail_address()` は `mailer`、`auth_push_targets()` は `mobile_push`、`set_content_state()` は `dr_check`。
+  - 宛先の 2 つの関数の所有者は `auth` で、1 回に 1 人分だけを返す。`auth_mail_address(account_id)` は、現在のメールアドレスと言語。消したアカウントでは何も返さない。`auth_push_targets(account_id)` は、切り離していない端末の ID、配信サービスの種類、暗号化した通知トークン。
+  - `set_content_state()` の所有者は、`set_scan_result()` と同じ `committer` である。どちらも、呼び出した側の `app.ns_ids` の中の行だけを変える。
 - 一覧にない経路を追加するときは、先に ADR-0004 を直す。
 
 ### 3.4 DB のロール
@@ -150,16 +153,18 @@ CREATE POLICY ns_scope ON <t>
 | `committer_maint` | 保守の経路の埋め | `nodes.name_key_next` の `UPDATE` だけ（D-4） |
 | `api` | `api`・`notify` | 名前空間の表とテナントの表の `SELECT`。`uploads`・`upload_blocks`・`upload_session_entries`・`export_jobs`・`shared_links`（作成の関数）・`pending_purges`・`rewind_jobs` の書き込み |
 | `access` | `packages/access`、X5 | `ns_grants`・`ns_access`・`ns_invites`・`ns_directory`、`accounts.access_version` |
-| `verifier` | `block-verifier` | `blocks`（作成、`pin_until`）、`block_grants` の `INSERT`、`upload_blocks.state` |
+| `verifier` | `block-verifier` | `blocks`（作成、`pin_until`）、`block_grants` の `INSERT`、`upload_blocks.state`、`content_pending_blocks` の `state` と `resolved_at` |
 | `gc` | `block-gc` | `blocks` の `deleting` と削除、`block_gc_log` の `INSERT` |
 | `x1_copy` | X1 | 3.3 節 |
 | `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()`、`node_link_stopped()` |
 | `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans` の書き込み、`auth_resolve_domain()` |
 | `tenant_resolver` | なし（NOLOGIN。3.3 節の関数の所有者） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
-| `webhook` | `webhook-fanout`・`webhook-sender` | `oauth_apps`・`oauth_grants` の読み出し、`webhook_deliveries`、`ns_access` の読み出し |
+| `webhook` | `webhook-fanout`（`webhook-sender` は DB に届かない） | `oauth_apps` の読み出しと、`webhook_state`・`webhook_failing_since` の `UPDATE`。`oauth_grants` の読み出しと、`hook_*` の `UPDATE`。`webhook_deliveries`。`ns_access`・`ns_directory`、名前空間の持ち主のテナントの `members`・`group_members` の読み出し。`webhook_accounts()`。`outbox` の `INSERT`（送信を止めた時の `mail`） |
+| `mailer`・`mobile_push` | 順に `mailer`、`mobile-push` | 順に `auth_mail_address()` だけ、`auth_push_targets()` と `notification_events.pushed_at` の `UPDATE` だけ |
+| `activity` | `activity-exporter` | `ns_journal` の読み出し（`name` の列を除く）、`tenant_plans.plan` の読み出し（チームのプランだけを書き出すため）、`link_access_events` の `INSERT` |
 | `relay` | `relay` | 3.3 節の X4 |
 | `preview`・`indexer`・`mass_change` | 順に `preview-orchestrator`、`indexer`、`mass-change-detector` | 名前空間の表の `SELECT`。書けるのは、順に `preview_entries`・`extracted_texts`、`index_checkpoints`、`mass_change_events` だけ |
-| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier` | X3 の Worker | X3。`purge` は `tenant_purge_jobs` と `begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
+| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier`・`dr_check` | X3 の Worker | X3。`dr_check`（`dr-content-check`）は、`revisions`・`blocks`・`uploads`・`upload_blocks`・`upload_session_entries`・`block_grants`・`ns_block_refs`・`ns_batches` の読み出し、`content_pending_blocks`、`set_content_state()`。`purge` は `tenant_purge_jobs` と `begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
 | `audit_writer` | すべての書き込みのサービス | `tenant_audit_events` の `INSERT` だけ |
 | `auditor` | 監査の画面と書き出し | `tenant_audit_events` の `SELECT`（RLS の中）、名前の列を持たないビュー |
 | `abuse_ops` | 通報の受付 | `abuse_reports` |

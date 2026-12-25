@@ -183,7 +183,7 @@
 
 **試す**：[Datadog](../systems/datadog/lab/index.html)（工夫なし、工夫 1）、[X](../systems/x/lab/index.html)（工夫 3）、[CrowdStrike](../systems/crowdstrike/lab/index.html)（工夫 1）、[Netskope](../systems/netskope/lab/index.html)（工夫 2）、[VS Code](../systems/vscode/lab/index.html)（工夫 3）、[ServiceNow](../systems/servicenow/lab/index.html)（工夫 3）、[Zoom](../systems/zoom/lab/index.html)（工夫 3）
 
-**同じ型**：[Netskope](../systems/netskope/docs/architecture/design-log.md)（何が送られるか分からない接続を、「調べなくてよい」とみなす）、[CrowdStrike](../systems/crowdstrike/docs/architecture/design-log.md)（すぐ固まって報告できない端末を数えずに先へ進む）、[Figma](../systems/figma/docs/architecture/design-log.md)（権限の番号が見つからないのを、「変わっていない」とみなす）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（引き継いだ中継サーバーが、空の一覧を「隠す値はない」とみなす）、[Uber](../systems/uber/docs/architecture/design-log.md)（読み取りのポリシーがないロールに返った 0 行を、「止まっていない」とみなす）
+**同じ型**：[Netskope](../systems/netskope/docs/architecture/design-log.md)（何が送られるか分からない接続を、「調べなくてよい」とみなす）、[CrowdStrike](../systems/crowdstrike/docs/architecture/design-log.md)（すぐ固まって報告できない端末を数えずに先へ進む）、[Figma](../systems/figma/docs/architecture/design-log.md)（権限の番号が見つからないのを、「変わっていない」とみなす）、[Browser Run](../systems/browser-run/docs/architecture/design-log.md)（引き継いだ中継サーバーが、空の一覧を「隠す値はない」とみなす）、[Uber](../systems/uber/docs/architecture/design-log.md)（読み取りのポリシーがないロールに返った 0 行を、「止まっていない」とみなす）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（自分のキューが詰まって結果が来ないのを、相手の失敗とみなし、通知を止める）
 
 ## 途中で止まる、動く場所が替わる
 
@@ -332,7 +332,7 @@
 
 **試す**：[Salesforce](../systems/salesforce/lab/index.html)（工夫 1、工夫 3）、[Browser Run](../systems/browser-run/lab/index.html)（工夫 2）
 
-**同じ型**：[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)（参加者が見ていない日時に、承諾が付く）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（フォルダーの削除が、誰も見ていないファイルを巻き込む）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（`Enter` を押すと、画面に出ていない候補が入る）、[Shopify](../systems/shopify/docs/architecture/design-log.md)（ショップを移した後の片付けが、戻ってきたショップの今の行を消す）
+**同じ型**：[Google カレンダー](../systems/google-calendar/docs/architecture/design-log.md)（参加者が見ていない日時に、承諾が付く）、[Dropbox](../systems/dropbox/docs/architecture/design-log.md)（フォルダーの削除が、誰も見ていないファイルを巻き込む）、[VS Code](../systems/vscode/docs/architecture/design-log.md)（`Enter` を押すと、画面に出ていない候補が入る）、[Shopify](../systems/shopify/docs/architecture/design-log.md)（ショップを移した後の片付けが、戻ってきたショップの今の行を消す）、[Slack](../systems/slack/docs/architecture/design-log.md)・[Notion](../systems/notion/docs/architecture/design-log.md)（取り消した許可で渡したトークンが、もう一度許可した後にまた使える）
 
 ### 15. 締めた後に前の分が届く
 

@@ -118,7 +118,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 開示請求・捜査機関からの照会 | `legal-request.md`（法務の L3 の後に確定） | `audit-log-ui-export` |
 | プレビューの変換の隔離の違反（外への通信の試行）、変換失敗の急増 | `preview-sandbox-incident.md` | `preview-sandbox` |
 | 検索用索引の遅れ（名前の索引の p95 が 10 分） | `search-index-lag.md` | `search-names` |
-| Webhook の送信失敗の増加、`webhook-fanout` の遅れ（p95 5 分） | `webhook-delivery.md` | `webhooks` |
+| Webhook の送信失敗の増加、依頼の期限切れの増加、`webhook-fanout` の遅れ（p95 5 分） | `webhook-delivery.md` | `webhooks` |
 | CRR の遅れ（15 分を超える。page）、Aurora Global Database の遅延（`AuroraGlobalDBRPOLag` 10 秒が 5 分。page）、リージョン障害 | [disaster-recovery.md](disaster-recovery.md) | `osaka-warm-standby`、`dr-failover-workflow`、`dr-failover-drill` |
 | `content` の東京のオリジンの障害 | `cdn-origin-failover.md` | `edge-and-waf` |
 | デプロイ中の自動ロールバック、マイグレーションの失敗 | [deploy-and-rollback.md](deploy-and-rollback.md)、`schema-expand-contract.md` | `ci-pipeline-baseline`、`schema-migration-gates` |

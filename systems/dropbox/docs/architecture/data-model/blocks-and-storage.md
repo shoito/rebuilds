@@ -307,7 +307,7 @@ DR の切り替え後、大阪にまだ届いていないブロック（[ADR-004
 
 - キー：PK `(tenant_id, hash)`。索引：`(state) WHERE state = 'pending'`。
 - `pending`・`lost` のブロックには、commit が `have` と答えない（[block-storage.md](../block-storage.md) の 4.1 節）。
-- このブロックを指すリビジョンを `content_state = pending` にする。端末の再送で `verifier` が確認して `recovered`、そろったリビジョンを `ready` に戻す。
+- このブロックを指すリビジョンを `content_state = pending` にする。端末の再送で `verifier` が確認して `recovered` にする。すべてそろったリビジョンは、`dr-content-check` が 1 分ごとに探して `ready` に戻す。
 - RLS：テナント。保持：解決から 90 日（SEV の報告のため。この文書で決めた）。S1 の量：普段は 0。DR の後に 40 万〜160 万の確認のうち欠けた分。
 
 ### 2.9 `block_packs`（S2）

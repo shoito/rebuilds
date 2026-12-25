@@ -2,7 +2,7 @@
 
 [data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [accounts-and-teams.md](../accounts-and-teams.md) の 5・13 節、[desktop-client.md](../desktop-client.md) の 7 節、[mobile-and-camera-upload.md](../mobile-and-camera-upload.md) の 10 節を正とする。決定は [ADR-0041](../../decisions/0041-accounts-auth-and-device-credentials.md)、[ADR-0043](../../decisions/0043-admin-roles-device-wipe-and-member-access.md)、[ADR-0014](../../decisions/0014-desktop-unlink-and-wipe-execution.md)、[ADR-0037](../../decisions/0037-mobile-offline-files-and-content-free-push.md)。
 
-すべて `auth` スキーマ（RLS の外）。書くのは `auth` のロールだけ。`api`・`notify`・`link` はトークン検証の関数 `auth_verify_token(token_hash)` で引く（結果を 30 秒までローカルに持つ）。
+すべて `auth` スキーマ（RLS の外）。書くのは `auth` のロールだけ。`api`・`notify`・`link` はトークン検証の関数 `auth_verify_token(token_hash)` で引く（結果を 30 秒までローカルに持つ）。`mailer` と `mobile-push` は、宛先を 1 人分だけ返す関数で引く（[data-model.md](../data-model.md) の 3.3 節）。
 
 ## 1. ER 図
 

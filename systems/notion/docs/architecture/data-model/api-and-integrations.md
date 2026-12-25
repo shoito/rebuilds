@@ -20,7 +20,7 @@ erDiagram
   webhook_subscriptions ||--o{ webhook_deliveries : "配送"
   members ||--o{ idempotency_keys : "bot_member_id"
   members ||--o{ mcp_grants : "同意した人"
-  mcp_tokens ||--o{ mcp_grants : "呼び出しのたびに確認する"
+  mcp_grants ||--o{ mcp_tokens : "発行した同意。呼び出しのたびに確認する"
   members ||--o{ import_jobs : "依頼した人"
   members ||--o{ export_jobs : "依頼した人"
 
@@ -85,6 +85,7 @@ erDiagram
   mcp_tokens {
     uuid id PK "global"
     uuid member_id "委任した人"
+    uuid grant_id "発行した同意"
   }
   import_jobs {
     uuid workspace_id PK "テナント"
@@ -262,7 +263,8 @@ erDiagram
 
 - 目的：MCP の同意（`member`：利用者の同意）と、ワークスペースの管理者の許可（`workspace`：クライアント・書き込みの許可）。MCP のサーバーは呼び出しのたびにこれを確認する。トークンは `global.mcp_tokens`。
 - 正：[api-and-integrations.md](../api-and-integrations.md) の 8・12 節、[ADR-0026](../../decisions/0026-remote-mcp-server.md)
-- 保持・削除：取り消しの 30 日後に消す。取り消したら、`global.mcp_tokens` の該当のトークンも取り消す。
+- 同意：有効な間にもう一度同意したら、この行の `scopes` を変える。取り消した後の同意は、新しい行にする。取り消した行を、もう一度有効にはしない。
+- 保持・削除：取り消しの 30 日後に消す。取り消したら、outbox を通して、この行の `id` を `grant_id` に持つ `global.mcp_tokens` の行を失効させる。失効が遅れても、呼び出しのたびにこの行を見るので、前のトークンは通らない。
 - 規模（S1）：数万行
 
 | 列 | 型 | NULL | 既定 | 説明 |

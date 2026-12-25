@@ -39,12 +39,13 @@ ADR-0047。
 | --- | --- | --- |
 | public | `alb-app`、`alb-notify`、NAT ゲートウェイ | Internet Gateway |
 | private | `api`、`link`、`auth`、`notify`、`relay`、`worker-*`（下の 2 つを除く） | NAT → Network Firewall（宛先の許可リスト） |
-| egress | `webhook-sender` | 専用の NAT（Elastic IP を公開する）。VPC エンドポイントと isolated への経路を持たない |
+| egress | `webhook-sender` | 専用の NAT（Elastic IP を公開する）。VPC エンドポイントと isolated への経路を持たない。SQS とログにも、この NAT から公開のエンドポイントで届く |
 | sandbox | `preview-renderer`、`text-extractor`、`content-scanner` | **なし。** S3 のゲートウェイのエンドポイント（方針で `blocks` の GET と `previews` の PUT だけ）と、インターフェースのエンドポイント（ECR、CloudWatch Logs、ジョブの SQS）だけ |
 | isolated | Aurora、ElastiCache（Valkey）、OpenSearch | なし |
 
 - VPC エンドポイント（private）：S3、SQS、SNS、KMS、Secrets Manager、AppConfig、CloudWatch Logs、X-Ray、ECR、STS、SES（API）、Firehose。
 - sandbox のタスクのロールは、イメージの取得、ログの出力、自分のジョブのキュー（`preview-renderer` は `preview-jobs-interactive`・`preview-jobs`、`text-extractor` は `text-extract-jobs`、`content-scanner` は `scan-jobs`）の受信・削除・見えない時間の変更と、結果のキュー `sandbox-results` への送信だけ。S3・DB・KMS の権限を持たない。入出力はジョブごとの署名付き URL で行う（[ADR-0032](../decisions/0032-sandboxed-preview-pipeline.md)、[security.md](security.md) の 3.4 節）。SQS のエンドポイントの方針も、同じ範囲に絞る。
+- `webhook-sender` のタスクのロールは、イメージの取得、ログの出力、`webhook-send` の受信・削除・見えない時間の変更と、`webhook-results` への送信だけにする。DB・Valkey・S3・KMS・Secrets Manager の権限を持たない。署名は、依頼を作る `webhook-fanout` が済ませておく（[api-and-webhooks.md](api-and-webhooks.md) の 9.4 節）。
 - セキュリティグループはサービスごとに入る側と出る側を明示する。
 
 ### 2.2 入口とホスト名
@@ -99,9 +100,9 @@ ADR-0047。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | `worker-indexer` | OpenSearch へ名前と本文 | `indexer` | キューの年齢 |
 | `worker-restore-runner` | 復元と巻き戻しのバッチ | `committer` | ジョブの残り |
 | `worker-mass-change-detector` | 一斉変更の検知 | `mass_change` | キューの年齢 |
-| `webhook-sender`（egress） | Webhook の送信 | なし（egress から DB へは届かない。data-model.md の `webhook` との食い違いは DOC-617） | 同時送信の数 |
+| `webhook-sender`（egress） | Webhook の送信。依頼と結果を、`webhook-fanout` と SQS でやり取りする | なし（egress から DB へは届かない） | キューの年齢、同時送信の数 |
 | `worker-export-builder` | フォルダーの ZIP と 1 つの URL のダウンロードの組み立て（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）。`blocks` の読み出しと `exports` の書き込みだけ | なし | キューの年齢 |
-| `worker-*`（その他） | `quota`、`lifecycle`、`tenant-purge`、`slo-aggregator`、`webhook-fanout`、`batch-runner`、`notifier`、`mailer`、`mobile-push`、`activity-exporter`、`dr-content-check` | 順に `quota`、`lifecycle` と `committer`、`purge` と `committer`、`slo`、`webhook`、`committer`、`notifier`。最後の 4 つは未定（DOC-617） | キューの年齢 |
+| `worker-*`（その他） | `quota`、`lifecycle`、`tenant-purge`、`slo-aggregator`、`webhook-fanout`、`batch-runner`、`notifier`、`mailer`、`mobile-push`、`activity-exporter`、`dr-content-check` | 順に `quota`、`lifecycle` と `committer`、`purge` と `committer`、`slo`、`webhook`、`committer`、`notifier`、`mailer`、`mobile_push`、`activity`、`dr_check` | キューの年齢 |
 
 - `packages/committer` はサービスではなくライブラリで、`api` と `worker-restore-runner`・`lifecycle`・`tenant-purge` の中で動く（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
 - リクエストを受けるサービス（`api`・`link`・`auth`・`notify`）は中身を通さない。`worker-block-verifier` は S3 の中のコピーと属性の読み出しだけを行う（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）。中身を読むのは、sandbox の変換と `worker-export-builder`（解釈せずにつなぐだけ）に限る（[ADR-0054](../decisions/0054-server-assembled-downloads.md)）。
@@ -208,7 +209,7 @@ sequenceDiagram
    - テナントをまたぐ移動とコピーのバッチ（[ADR-0022](../decisions/0022-cross-namespace-batch-move-and-copy.md)）がコピーしたブロック。途中のバッチと、その間に終わったバッチが対象。
 2. 欠けたブロックを `content_pending_blocks(tenant_id, hash, since)` に入れ、それを指すリビジョンを `content_state = pending` にする。大きなファイル一覧のブロック（[block-storage.md](block-storage.md) の 4.4 節）が欠けていれば、その前に `upload_session_entries` から作り直す（どのアップロードかは、`block_grants` の `upload_id` で分かる。行は確定から 7 日残る）。一覧は最後に置くので、中身がすべて届いていても、一覧だけが欠けることがある。
 3. `pending` のリビジョンのダウンロードは 503 `content_pending`（`Retry-After`）を返す。Web と API は「復旧中」を示す。
-4. 端末は `epoch` の取り直しでツリーを読み直す。サーバーは `pending` のノードに印を付けて返す。ローカルのファイルの `content_sha256` がリビジョンと同じ端末は、アップロードのセッション（[block-storage.md](block-storage.md) の 4.4 節）にブロックの一覧を渡し、`need` と答えられたものを送る（`finish` は呼ばない）。待ちのブロックには `have` と答えない（同 4.1 節）。`block-verifier` が確認して `live` にし、すべてそろったリビジョンを `ready` に戻す。
+4. 端末は `epoch` の取り直しでツリーを読み直す。サーバーは `pending` のノードに印を付けて返す。ローカルのファイルの `content_sha256` がリビジョンと同じ端末は、アップロードのセッション（[block-storage.md](block-storage.md) の 4.4 節）にブロックの一覧を渡し、`need` と答えられたものを送る（`finish` は呼ばない）。待ちのブロックには `have` と答えない（同 4.1 節）。`block-verifier` が確認して `live` にし、待ちの行を `recovered` にする。リビジョンを `ready` に戻すのは `dr-content-check` だけで、待ちがなくなるまで 1 分ごとに、すべてそろったものを探して戻す。`block-verifier` に戻させると、最後の 2 つのブロックを同時に確認した時に、どちらも相手の分がまだだと見て、戻らないことがある。
 5. バッチがコピーしたブロックは、`batch-runner` が元のテナントからもう一度コピーする（元のブロックは、移動後も 7 日は残る）。途中のバッチは、待ちのブロックがなくなるまで、移動先に出さない。
 6. 東京が戻ったら、東京の `blocks` から残りをコピーする（CRR が終わるのを待つか、コピーのジョブ）。
 7. 東京を失い、どの端末も持たない中身は失われる。そのリビジョンは `lost` にし、前のリビジョンを残したまま持ち主に通知する。数を SEV1 の報告に入れる（NFR-005 の中身の RPO 15 分を超えたものを数える）。

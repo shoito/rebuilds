@@ -119,7 +119,7 @@ https://api.<domain>/v1/workspaces/{workspace_id}/<リソース>
 MCP のトークン（[mcp.md](mcp.md) の 3.4 節）と同じ手順にする。
 
 1. 署名、期限、`aud` が公開 API であることを確認する。`aud` が MCP のトークンは受け付けない（逆も同じ）。
-2. 同意（アカウント、アプリ、ワークスペース）が取り消されていないか、インストールが有効か、運用者がアプリを止めていないか、アカウントのログインを止めていないか、止めたことがあれば、トークンの発行時刻が、最後に開けた時刻より後か（[identity-and-access.md](identity-and-access.md) の 12.1 節）、メンバーが無効になっていないかを確認する。結果は 30 秒だけキャッシュする。JWT のアクセストークンはサーバー側で個別に取り消せない（Better Auth の文書で確認）ので、この検査で取り消しを反映する。
+2. トークンを発行した同意が取り消されていないか（4.2 節の参照 ID で引く）、インストールが有効か、運用者がアプリを止めていないか、アカウントのログインを止めていないか、止めたことがあれば、トークンの発行時刻が、最後に開けた時刻より後か（[identity-and-access.md](identity-and-access.md) の 12.1 節）、メンバーが無効になっていないかを確認する。結果は 30 秒だけキャッシュする。JWT のアクセストークンはサーバー側で個別に取り消せない（Better Auth の文書で確認）ので、この検査で取り消しを反映する。
 3. `workspace_id` と `member_id` でテナントのコンテキストを設定する。
 
 Better Auth の oauth-provider プラグインについて、2026-09-26 に文書（`better-auth/better-auth` の `docs/content/docs/plugins/oauth-provider.mdx`）で確認したこと：
@@ -129,10 +129,25 @@ Better Auth の oauth-provider プラグインについて、2026-09-26 に文�
 | 機密クライアント（`client_secret_basic` / `client_secret_post` / `private_key_jwt`） | 対応。管理者が登録するクライアントを作れる。DCR は無効のままにする |
 | `client_secret` の入れ替え | 対応（`/oauth2/client/rotate-secret`）。**旧いシークレットは即座に無効になる**。重なりの期間を持てないので、アプリ側の切り替えと同時に行う必要がある（[apps.md](apps.md) の 14.3 節） |
 | リフレッシュトークンの入れ替え | 対応。更新のたびに新しいリフレッシュトークンを出す。`refreshTokenReuseInterval` で、再試行のための短い猶予を設定できる。既定は 0 で、使用済みのトークンが届くとすぐに再使用とみなす。応答が通信の途中で失われただけで連携が切れるので、60 秒にする。猶予の中の再送には、最初と同じ応答が返る（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-12-25 に確認） |
-| ワークスペースへの結び付け | `postLogin`（ログイン後・同意前の選択画面）と `consentReferenceId` で、同意に参照 ID を結び付けられる。文書の例は organization プラグインの `activeOrganizationId` を使うが、`consentReferenceId` は `{ user, session, scopes }` を受け取って参照 ID を返す非同期の関数で、organization プラグインには依らない（[`types/index.ts`](https://github.com/better-auth/better-auth/blob/main/packages/oauth-provider/src/types/index.ts)、2026-09-26 に確認）。本システムは、postLogin の画面で選んだワークスペースを、セッション ID をキーにした短命の行（10 分）に置き、`consentReferenceId` でそれを引いて `workspace_id` を返す。選ばれていなければ例外を投げる（mcp.md も同じ） |
-| アクセストークンに `workspace_id`・`member_id` を載せる | `customAccessTokenClaims` が `referenceId` を受け取り、戻り値は `Awaitable`（非同期でよい）なので、ここで DB を引いて `member_id` を解決できる。メンバーでなくなっていれば例外を投げて発行を止められる（[oauth-provider の文書](https://www.better-auth.com/docs/plugins/oauth-provider)、型定義、2026-09-26 に確認） |
+| ワークスペースへの結び付け | `postLogin`（ログイン後・同意前の選択画面）と `consentReferenceId` で、同意に参照 ID を結び付けられる。文書の例は organization プラグインの `activeOrganizationId` を使うが、`consentReferenceId` は `{ user, session, scopes }` を受け取って参照 ID を返す非同期の関数で、organization プラグインには依らない（[`types/index.ts`](https://github.com/better-auth/better-auth/blob/main/packages/oauth-provider/src/types/index.ts)、2026-09-26 に確認）。本システムは、postLogin の画面で選んだワークスペースを、セッション ID をキーにした短命の行（10 分）に置き、`consentReferenceId` でそれを引いて、同意の参照 ID（4.2 節）を返す。選ばれていなければ例外を投げる（mcp.md も同じ） |
+| アクセストークンに `workspace_id`・`member_id` を載せる | `customAccessTokenClaims` が `referenceId` を受け取り、戻り値は `Awaitable`（非同期でよい）なので、ここで DB を引いて `member_id` を解決できる。メンバーでなくなっていれば例外を投げて発行を止められる（[oauth-provider の文書](https://www.better-auth.com/docs/plugins/oauth-provider)、型定義、2026-09-26 に確認）。コードの交換と更新の両方で呼ばれる（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-12-25 に確認） |
 | 取り消しとイントロスペクション | RFC 7009 の取り消し、RFC 7662 のイントロスペクションに対応。JWT のアクセストークンは取り消せず、リフレッシュトークンは取り消せる |
 | `resource` ごとのスコープの上限とアクセストークンの期間 | `resources` の設定で指定できる |
+
+### 4.2 同意の参照 ID
+
+トークンに、どの同意で発行したかを持たせる（2026-12-25 に決定）。MCP のトークンも同じである。前は、同意の参照 ID を `workspace_id` にし、呼び出しの時に「この組の同意があるか」だけを確認していた。取り消した後にもう一度同意すると、取り消す前のトークンがまた使えた。
+
+- **参照 ID は、同意するたびに変える。** 形は `<workspace_id>:<UUIDv7>` で、同じものを 2 度使わない。postLogin の画面でワークスペースを選ぶたびに新しく作り、クライアントとワークスペースと一緒に `oauth_workspace_selections` に保存する。
+- **`consentReferenceId`** は、同じアカウント・クライアント・ワークスペースに有効な同意があれば、その参照 ID を返す。なければ、保存した参照 ID を返す。同意が有効な間にスコープだけを変えても、参照 ID は変わらない。
+- **トークンを作る時**：参照 ID は、同意から認可コード、リフレッシュトークンへ、Better Auth が引き継ぐ。`customAccessTokenClaims` は、その参照 ID の同意が有効で、本人がまだメンバーであることを確認し、`workspace_id`・`member_id`・参照 ID をトークンに入れる。どちらかを満たさなければ例外を投げ、発行を止める。
+- **呼び出しの時**：トークンの参照 ID で同意を引き、取り消されていれば拒否する。30 秒のキャッシュも、参照 ID をキーにする。使えるスコープは、トークンと現在の同意の両方にあるものだけにする。
+- **取り消す時**：本人の取り消し、ワークスペースの管理者の取り消し、アプリのアンインストールの 3 つから、同じ関数を呼ぶ。1 つのトランザクションで、同意の行に `revoked_at` を入れ、その参照 ID のリフレッシュトークンの行と、その人の `oauth_workspace_selections` の行を消す。1 分後に、リフレッシュトークンの行をもう一度消す。更新と重なると、1 回目の削除から見えない行が残るためである（ローカルの PostgreSQL 17 で確認した）。
+- **リフレッシュトークンの行は、取り消し済みにせずに消す。** 行が残っていると、前の接続が古いトークンを送った時に、Better Auth は再使用とみなし、同じクライアントとアカウントのリフレッシュトークンをすべて消す（[`token.ts`](https://github.com/better-auth/better-auth/blob/main/packages/oauth-provider/src/token.ts)、2026-12-25 に確認）。同意し直した後の接続まで切れてしまう。
+- Better Auth の `/oauth2/delete-consent` は、許可リストに入れない。発行済みのトークンをどう扱うかが、文書に書かれていない。
+- 同じブラウザで 2 つのアプリの同意画面を開くと、後から選んだワークスペースが、先のアプリの同意に使われることがある。承諾を受ける時に、保存した行のクライアントと承諾するクライアントを比べ、違えば選び直してもらう。
+
+Better Auth の実際の動きは、E9 の前に結合テストで確認する（14 節）。
 
 ## 5. リクエストとレスポンス
 
@@ -316,6 +331,7 @@ AI ─▶ mcp（MCP ツール）─────────┘                  
 - 表駆動テスト：4 節のトークンの判別と、[identity-and-access.md](identity-and-access.md) の 6.5 節のスコープの表。
 - 冪等性：5.3 節の決定表。同じ `Idempotency-Key` での並行のリクエストで、作られる行が 1 つだけ。
 - 別のワークスペースのトークン、`aud` が MCP のトークン、取り消し済みのトークンを拒否する。
+- 同意の取り消し（4.2 節）：取り消してから同意し直しても、前のアクセストークンとリフレッシュトークンが使えない。前の接続が古いリフレッシュトークンを何度送っても、新しい接続は切れない。コードの交換と更新の途中で取り消した場合と、開いたままの同意画面から取り消しの後に承諾した場合を含める。
 
 ## 15. 未解決の問い
 

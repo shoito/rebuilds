@@ -67,7 +67,9 @@ erDiagram
         uuid id PK
         uuid account_id FK
         text client_id FK
-        uuid workspace_id "reference id"
+        text reference_id UK "one per consent"
+        uuid workspace_id "taken from reference_id"
+        timestamptz revoked_at
     }
     oauth_access_tokens {
         uuid id PK
@@ -78,10 +80,13 @@ erDiagram
         uuid id PK
         text client_id FK
         uuid account_id FK
+        text reference_id "the consent it came from"
     }
     oauth_workspace_selections {
         uuid session_id PK
+        text client_id
         uuid workspace_id
+        text reference_id "for a new consent"
     }
 ```
 
@@ -373,46 +378,50 @@ Better Auth の oauth-provider が発行するトークン。アクセストー�
 | `client_id` | `text` | NO | | → `oauth_clients.client_id` |
 | `account_id` | `uuid` | NO | | → `accounts.id` |
 | `session_id` | `uuid` | YES | | 発行したときのセッション |
-| `reference_id` | `uuid` | YES | | 同意の参照 ID（= `workspace_id`） |
+| `reference_id` | `text` | YES | | どの同意で発行したか（`oauth_consents.reference_id`）。更新しても変わらない |
 | `scopes` | `text[]` | NO | | |
 | `expires_at` | `timestamptz` | NO | | アクセス 1 時間、リフレッシュ 30 日 |
 | `revoked_at` | `timestamptz` | YES | | |
 | `rotated_at`、`rotation_replay_response`、`rotation_replay_expires_at` | `timestamptz`、`text`、`timestamptz` | YES | | リフレッシュだけ。入れ替えた時刻、再送に返す応答（Better Auth が暗号化する）、その期限。60 秒 |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
-- 一意：`UNIQUE (token)`。索引：`(account_id, client_id)`（一覧と取り消し）、`(expires_at)`（掃除）。
-- 保持：期限切れと取り消し済みを 1 日ごとに消す。
+- 一意：`UNIQUE (token)`。索引：`(account_id, client_id)`（一覧）、`(reference_id)`（同意の取り消し）、`(expires_at)`（掃除）。
+- 保持：期限切れと取り消し済みを 1 日ごとに消す。同意を取り消した時は、その参照 ID の行をすぐに消し、1 分後にもう一度消す（[public-api.md](../public-api.md) の 4.2 節）。
 - S1 の規模：E9（MCP）と E12（公開 API）の利用に比例。数十万行。
 
 ### oauth_consents
 
-同意の記録。（アカウント、クライアント、ワークスペース）の組を単位にする（[mcp.md](../mcp.md) の 3.1 節、[identity-and-access.md](../identity-and-access.md) の 15 節）。
+同意の記録。（アカウント、クライアント、ワークスペース）の組ごとに、有効な行は 1 つだけにする（[mcp.md](../mcp.md) の 3.1 節、[public-api.md](../public-api.md) の 4.2 節、[identity-and-access.md](../identity-and-access.md) の 15 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `account_id` | `uuid` | NO | | → `accounts.id` |
 | `client_id` | `text` | NO | | → `oauth_clients.client_id` |
-| `reference_id` | `uuid` | NO | | `workspace_id`（`consentReferenceId` の戻り値） |
+| `reference_id` | `text` | NO | | `<workspace_id>:<UUIDv7>`。同意するたびに変わる（`consentReferenceId` の戻り値） |
+| `workspace_id` | `uuid` | NO | | 追加の列。`reference_id` の前半から作る生成列（`split_part(reference_id, ':', 1)::uuid`、`STORED`） |
 | `scopes` | `text[]` | NO | | |
+| `revoked_at` | `timestamptz` | YES | | 追加の列。取り消した時刻 |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
-- 一意：`UNIQUE (account_id, client_id, reference_id)`。
-- 取り消すと、そのクライアントのトークンも失効させる。管理者の一覧は、テナントの中の `app_user_authorizations`（アプリ）とこの表（MCP）から作る。
+- 一意：`UNIQUE (account_id, client_id, workspace_id) WHERE revoked_at IS NULL`、`UNIQUE (reference_id)`。後の一意は、取り消した行も含める。取り消した参照 ID が、もう一度有効になることはない。
+- 取り消しは、`revoked_at` を入れる。行を消すのは 30 日後にする。手順は [public-api.md](../public-api.md) の 4.2 節にある。管理者の一覧は、テナントの中の `app_user_authorizations`（アプリ）とこの表（MCP）から作る。
 - S1 の規模：数十万行。
 
 ### oauth_workspace_selections
 
-OAuth の postLogin の画面で選んだワークスペースを、同意までの短い間だけ置く（[public-api.md](../public-api.md) の 4.1 節、[apps.md](../apps.md) の 5.1 節）。
+OAuth の postLogin の画面で選んだワークスペースと、同意の参照 ID を、同意までの短い間だけ置く（[public-api.md](../public-api.md) の 4.1・4.2 節、[apps.md](../apps.md) の 5.1 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `session_id` | `uuid` | NO | | 主キー。→ `sessions.id` |
+| `client_id` | `text` | NO | | どのクライアントのために選んだか。承諾を受ける時に比べる |
 | `workspace_id` | `uuid` | NO | | 選んだワークスペース。外部キーは張らない（テナント外の短命の行） |
+| `reference_id` | `text` | NO | | 新しい同意に使う参照 ID。選ぶたびに作る |
 | `expires_at` | `timestamptz` | NO | | 10 分後 |
 
 - 主キー：`(session_id)`。同じセッションで選び直したら上書きする。
-- 保持：期限切れを 10 分ごとに消す。
+- 保持：期限切れを 10 分ごとに消す。同意を取り消した時は、その人の行をすぐに消す。
 - S1 の規模：数百行。
 
 ## 3. ワークスペース

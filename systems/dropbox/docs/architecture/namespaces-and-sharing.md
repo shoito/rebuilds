@@ -4,7 +4,7 @@
 
 前提となる決定は次のとおり。
 
-- テナントと名前空間、`ns_mounts`、`ns_access`、`can()`、テナントをまたぐ経路 X1〜X5（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）
+- テナントと名前空間、`ns_mounts`、`ns_access`、`can()`、テナントをまたぐ経路 X1〜X6（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）
 - ジャーナルの `mount`・`unmount`、カーソルの `mount_hash`（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)）
 - 衝突の決定表の行 12（役割が下がった・外されたときのローカルの変更。[ADR-0006](../decisions/0006-sync-conflict-model.md)）
 - 重複排除の答えと、容量を論理の大きさで数えること（[ADR-0003](../decisions/0003-dedupe-scope-and-privacy.md)）

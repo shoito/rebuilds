@@ -30,6 +30,8 @@ Slack は、同じ目的のリモートの MCP サーバーを決めている（
 - **ツールは本家の MCP に寄せる**：`search`（全文）、`fetch`（Markdown）、`query_data_source`、`get_comments`、`get_users`、`get_teams`、`create_pages`、`update_page`、`move_pages`、`duplicate_page`、`create_database`、`update_data_source`、`create_comment`。本家の AI 検索・スキル・カスタムエージェントのツールは持たない（intent.md の対象外）。
 - 2 は、第三者のサーバーが利用者のトークンを預かり、統制と監査が効かない。3 は、非公式の持ち出しを促す。
 
+> 2026-12-25 の注記：トークンに、どの同意で発行したかを持たせることにした。前は、アカウント・クライアント・ワークスペースの組で同意を探していたので、取り消した後にもう一度同意すると、前のトークンがまた使えることがあった。Slack の ADR-0028 も同じように改めた（[api-and-integrations.md](../architecture/api-and-integrations.md) の 12 節）。
+
 ## Consequences
 
 - 良くなること：
@@ -43,6 +45,6 @@ Slack は、同じ目的のリモートの MCP サーバーを決めている（
 ## Confirmation
 
 - プロパティベーステスト：任意の利用者とツールの呼び出しで、MCP が返すデータは、同じ利用者が画面で読めるデータの部分集合である。
-- 結合テスト：`aud` が mcp でないトークン、別のワークスペースのトークン、取り消し済みのトークン、スコープにないツールを拒否する。
+- 結合テスト：`aud` が mcp でないトークン、別のワークスペースのトークン、取り消し済みのトークン（同意し直した後を含む）、スコープにないツールを拒否する。
 - CI で MCP の仕様の適合を検査する（Protected Resource Metadata、401 の応答、古いバージョンへの 405）。
 - ツールの説明文と入出力のスキーマのスナップショットで、差分を検知する。
